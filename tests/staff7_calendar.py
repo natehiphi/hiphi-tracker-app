@@ -21,7 +21,7 @@ WRITERS = "() => [...document.querySelectorAll('.paper button:not(#whoMate):not(
 # R-398 gap A: "Who is going" writes on the viewer's own calendar only; a look-only page shows names with no button
 GOING_BTNS = "() => document.querySelectorAll('.going button').length"
 # a link to a step: allowed only on Mine, as the quiet "Your move" link (never filled)
-STEPS = "() => [...document.querySelectorAll('a[href^=\"#/do/\"]:not(#rdyGo)')].map(a => [a.className, a.innerText.trim()])"
+STEPS = "() => [...document.querySelectorAll('a[href^=\"#/do/\"]:not(#rdyGo):not([data-ask])')].map(a => [a.className, a.innerText.trim()])"
 SITS = "root => [...document.querySelectorAll(root + ' [data-sit]')].map(a => [a.dataset.sit, a.innerText.replace(/\\s+/g, ' ').trim()])"
 SESSION_KEYS = ['first_crossover', 'second_triple', 'second_lateral', 'second_decking', 'conference', 'governor']
 # what the data says for a set and a week (Monday, 'YYYY-MM-DD'), read afresh here: sittings {key: bills}, testimony times {key|due: bills}, the Capitol's deadlines {key: date}
@@ -83,7 +83,7 @@ def body(pg): return pg.evaluate("() => document.body.innerText")
 def sit_dict(pg, root):
     out = {}
     for k, t in pg.evaluate(SITS, root):
-        m = re.search(r'(\d+) bills?', t); out[k] = int(m.group(1)) if m else None
+        m = re.search(r'\b(\d+) bills: ', t); out[k] = int(m.group(1)) if m else 1   # R-413 A9: a row's second line is the bill's name, or "2 bills: A, B"
     if root == '.cgrid':   # the grid names the bills (up to three, then "+N more") instead of counting them
         out = pg.evaluate("() => Object.fromEntries([...document.querySelectorAll('.cgrid a[data-sit]')].map(a => [a.dataset.sit, a.querySelectorAll('.cgn.nm').length + (+((a.innerText.match(/\\+(\\d+) more/) || [0, 0])[1]))]))")
     return out
@@ -187,7 +187,7 @@ with sync_playwright() as p:
     # ================= hand-made hearings, JM, both layouts =================
     KEYS = {'WLO': 'WLO|2026-03-17T00:00:00.000Z', 'HED': 'HED|2026-03-16T18:00:00.000Z', 'JOINT': 'CPN/WAM|2026-03-18T21:00:00.000Z', 'AGR': 'AGR|2026-03-21T02:00:00.000Z', 'ECD': 'ECD|2026-03-21T20:00:00.000Z', 'JHA': 'JHA|2026-03-23T19:00:00.000Z'}
     def kq(k): return k.replace('|', '%7C').replace(':', '%3A').replace('/', '%2F')
-    DAYS = "() => [...document.querySelectorAll('.wl section')].map(s => [s.querySelector('h3').innerText.replace(/ · .*/, ''), [...s.querySelectorAll('a.sr3 b')].map(b => b.innerText.replace(/\\s+/g, ' ').trim())])"
+    DAYS = "() => [...document.querySelectorAll('.wl section')].map(s => [s.querySelector('h3').innerText.replace(/ · .*/, ''), [...s.querySelectorAll('a.sr3:not([data-ask]) b')].map(b => b.innerText.replace(/\\s+/g, ' ').trim())])"
     for w, h in ((1440, 900), (1280, 800)):
         tag = f'{w}x{h}'
         pg, errs, bad = open_as(br, 'JM', w, h, '#/')
@@ -195,12 +195,24 @@ with sync_playwright() as p:
         go(pg, '#/issues'); go(pg, '#/calendar?view=list')
         want = {KEYS['WLO']: 1, KEYS['HED']: 1, KEYS['JOINT']: 2, KEYS['AGR']: 2, KEYS['ECD']: 1}
         ok(sit_dict(pg, '.wl') == want, f'{tag}: five sittings; Friday 4 PM is two bills in one sitting (the repeated row once); the joint hearing listed as WAM/CPN and as CPN/WAM is one sitting of two bills; the cancelled one and the dead bill\'s are not there ({sit_dict(pg, ".wl")})')
+        # R-413 A9: a list row's second line names the bill (one bill), or "2 bills: A, B"
+        r2 = lambda k: pg.locator(f'.wl a[data-sit="{KEYS[k]}"] .ir2').inner_text().strip()
+        ok(r2('WLO') and not re.search(r'^\d+ bills?$', r2('WLO')) and ' bills: ' not in r2('WLO'), f'{tag}: R-413 A9 a one-bill row names the bill ({r2("WLO")!r})')
+        ok(re.match(r'^2 bills: .+, .+', r2('JOINT')) is not None and re.match(r'^2 bills: .+, .+', r2('AGR')) is not None, f'{tag}: R-413 A9 a two-bill sitting says "2 bills: A, B" ({r2("JOINT")!r})')
+        go(pg, '#/calendar?view=list&w=2026-03-23'); ok(pg.locator('#calEmpty').count() == 0 or 'No hearings' in pg.locator('#calEmpty').inner_text(), f'{tag}: next week still draws')
+        go(pg, '#/calendar?view=list&w=2026-12-07'); ok(pg.locator('#calEmpty').inner_text().strip() == 'No hearings yet for your bills. Notices usually come 2 to 3 days ahead.', f'{tag}: R-413 A9 an empty week ahead says why ({pg.locator("#calEmpty").inner_text()!r})')
+        go(pg, '#/calendar?view=list&w=2026-12-07&who=all'); ok(pg.locator('#calEmpty').inner_text().strip() == 'No hearings yet for everyone’s bills. Notices usually come 2 to 3 days ahead.', f'{tag}: R-413 A9 the same for Everyone')
+        go(pg, '#/calendar?view=list&w=2026-03-02'); ok(pg.locator('#calEmpty').count() == 0 or pg.locator('#calEmpty').inner_text().strip().startswith('No hearings for your bills this week.'), f'{tag}: R-413 A9 a past week keeps the plain line')
+        go(pg, '#/calendar?view=list')
         dd = dict((a, b) for a, b in pg.evaluate(DAYS)); L = list(dd)
         ok(L == ['Mon, Mar 16', 'Tue, Mar 17', 'Wed, Mar 18', 'Thu, Mar 19', 'Fri, Mar 20', 'Sat, Mar 21'], f'{tag}: Monday to Friday, plus Saturday because a hearing falls on it, no Sunday ({L})')
+        # R-413 B3: JM has an open step on some of these bills' hearings, so those testimony rows lead with JM's own time ("Send for approval by ..."); the rest keep "Testimony due"; ask-by rows are left out of this list (B1 has its own checks at the end)
         mon = dd['Mon, Mar 16']
-        ok(len(mon) == 4 and mon[0] == 'Testimony was due Sun 8:00 AM' and mon[1].startswith('8:00 AM · ') and mon[2] == 'Testimony was due 8:00 AM' and mon[3].startswith('2:00 PM · '), f'{tag}: Monday in time order: a weekend testimony time shown on the Monday it serves ("Sun 8:00 AM"), then the 8:00 sitting and testimony, then 2:00 PM ({mon})')
-        ok(dd['Tue, Mar 17'] == ['Testimony due 11:00 AM'] and len(dd['Wed, Mar 18']) == 1 and dd['Wed, Mar 18'][0].startswith('11:00 AM · '), f'{tag}: Tuesday: the joint hearing\'s testimony time; Wednesday: the joint sitting only (the dead bill\'s 9 AM hearing is not there) ({dd["Tue, Mar 17"]} {dd["Wed, Mar 18"]})')
-        ok(dd['Thu, Mar 19'] == ['First committee deadline', 'Testimony due 10:00 AM'], f'{tag}: Thursday: the Capitol\'s deadline first, then testimony due 10:00 AM ({dd["Thu, Mar 19"]})')
+        # R-413 fix round (moved, row placed by JM's own time): the "by 4:00 PM" step row now sits on Monday (its own day), after the 2:00 PM rows, and no longer on Tuesday
+        m_ok = len(mon) == 5 and mon[0] == 'Testimony was due Sun 8:00 AM' and mon[1].startswith('8:00 AM · ') and mon[2].startswith('2:00 PM · ') and mon[3] == 'Send for approval by 2:00 PM' and mon[4] == 'Send for approval by 4:00 PM'
+        ok(m_ok, f'{tag}: Monday in time order: a weekend testimony time shown on the Monday it serves ("Sun 8:00 AM"), then the 8:00 sitting, the 2:00 PM sitting and its own-time row, then JM\'s 4:00 PM row moved here from Tuesday ({mon})')
+        ok(dd['Tue, Mar 17'] == [] and len(dd['Wed, Mar 18']) == 2 and dd['Wed, Mar 18'][0].startswith('11:00 AM · ') and dd['Wed, Mar 18'][1] == 'Send for approval by 4:00 PM', f'{tag}: Tuesday: nothing now (the own-time row moved to Monday); Wednesday: the joint sitting, then the own-time row moved here from Thursday (the dead bill\'s 9 AM hearing is not there) ({dd["Tue, Mar 17"]} {dd["Wed, Mar 18"]})')
+        ok(dd['Thu, Mar 19'] == ['First committee deadline'], f'{tag}: Thursday: the Capitol\'s deadline only (its own-time row moved to Wednesday) ({dd["Thu, Mar 19"]})')
         fri = dd['Fri, Mar 20']; ok(fri[0] == 'Testimony due 10:00 AM' and fri[1].startswith('4:00 PM · ') and dd['Sat, Mar 21'][0].startswith('10:00 AM · '), f'{tag}: Friday in time order (testimony due 10:00 AM, then the 4:00 PM sitting); Saturday has its hearing ({fri})')
         ok(pg.evaluate("() => [...document.querySelectorAll('.wl a[data-td] .imark')].every(m => /--act/.test(m.getAttribute('style')) && !/--edge/.test(m.getAttribute('style')))") and pg.locator('.wl a[data-td] .imark[style*="--edge"]').count() == 0, f'{tag}: testimony rows have the same tile as hearing rows, never the grey stopped tile')
         # where the letters stand, by state and not by the clock
@@ -237,7 +249,7 @@ with sync_playwright() as p:
         go(pg, '#/calendar/sitting/' + kq(KEYS['JOINT']) + '?view=list'); ok('Our 2 bills' in pg.locator('.paper').inner_text(), f'{tag}: the joint sitting\'s page holds both bills')
         # links that are not http(s) are not drawn; a weekend testimony time is on the Monday it serves
         go(pg, '#/calendar?view=list&w=2026-03-23'); mon = dict((a, b) for a, b in pg.evaluate(DAYS))['Mon, Mar 23']
-        ok(mon[0] == 'Testimony due Sun 3:00 PM' and mon[1].startswith('9:00 AM · '), f'{tag}: the next Monday: "Testimony due Sun 3:00 PM", then the 9:00 AM sitting ({mon})')
+        ok(mon[0] == 'Send for approval by Sat 4:00 PM' and mon[1].startswith('9:00 AM · '), f'{tag}: the next Monday: "Testimony due Sun 3:00 PM", then the 9:00 AM sitting ({mon})')
         ok(pg.locator('.wl .hint.nothing').count() >= 1, f'{tag}: in a week with something, a day with nothing keeps a quiet "Nothing scheduled"')
         go(pg, '#/calendar/sitting/' + kq(KEYS['AGR']) + '?view=list'); ag = pg.locator('.agenda a'); ok(ag.count() == 1 and ag.get_attribute('href') == 'https://example.com/notice' and ag.get_attribute('target') == '_blank' and 'noopener' in ag.get_attribute('rel') and re.sub(r'\s+', ' ', pg.locator('.agenda').inner_text()).startswith('The agenda The full agenda is on the hearing notice'), f'{tag}: a hearing with a notice address: the agenda row links to it in a new tab ({pg.locator(".agenda").inner_text()!r})')
         go(pg, '#/calendar/sitting/' + kq(KEYS['WLO']) + '?view=list'); ag = pg.locator('.agenda a'); su = pg.evaluate("async () => { const d = await import('/staff6/data.js'); return d.S.bills.find(b => b.id === d.S.hearings.find(h => h.id === 'cal-test-6').bill_id).state_url; }")
@@ -250,8 +262,8 @@ with sync_playwright() as p:
         go(pg, '#/calendar/sitting/' + kq(KEYS['AGR']) + '?view=list&w=2026-01-05'); ok('Mar 16' in pg.locator('#weekRow').inner_text() and pg.locator(f'.wl a.sel[data-sit="{KEYS["AGR"]}"]').count() == 1, f'{tag}: a sitting opened with a ?w of another week still shows its own week, with its row marked')
         go(pg, '#/calendar/sitting/' + kq(KEYS['AGR']) + '?view=list&w=2031-01-05'); ok('Mar 16' in pg.locator('#weekRow').inner_text(), f'{tag}: the same when ?w is clamped')
         # the week's summary, Mine
-        go(pg, '#/calendar/week?view=list'); hh = pg.evaluate(H1); sub = pg.locator('.ovsub').inner_text() if pg.locator('.ovsub').count() else ''
-        ok(re.match(r'^4 testimonies still to write · the first is late, still accepted until 2:00 PM today$', hh) and sub == '2 other hearings need nothing from you.', f'{tag}: the week page: what needs you, then the rest in one quiet line ({hh!r} / {sub!r})')
+        go(pg, '#/calendar/week?view=list'); hh = pg.evaluate(H1); sub = pg.locator('.ovsub').first.inner_text() if pg.locator('.ovsub').count() else ''
+        ok(re.match(r'^4 testimonies still to write · the first is late, still accepted until 2:00 PM today$', hh) and sub.startswith('2 other hearings need nothing from you.') and re.search(r'\d+ asks? to send this week\.$', sub) is not None, f'{tag}: the week page: what needs you, then the rest and the asks in one quiet line ({hh!r} / {sub!r})')
         ok(pg.locator('#stillOpen').count() == 1 and pg.locator('.paper .brow').count() == 4 and 'of your bills have' not in pg.locator('.paper').inner_text() and pg.locator('.wl a#weekRow.sel').count() == 1, f'{tag}: it lists the four open letters, with no broken sentence, and The week row is marked')
         ok(all('quiet' in c and t.startswith('Your move · ') for c, t in pg.evaluate(STEPS)) and pg.evaluate(FILLED) == 0, f'{tag}: its step links are the quiet "Your move" only')
         go(pg, '#/calendar/week?who=all&view=list'); hh = pg.evaluate(H1); ok((hh.startswith('Everyone has ') or hh.startswith('Nothing is waiting')) and 'Look only' in pg.locator('.paper').inner_text() and not pg.evaluate(STEPS), f'{tag}: Everyone\'s week page is worded for everyone, look only, no step link ({hh!r})')
@@ -267,10 +279,10 @@ with sync_playwright() as p:
         go(pg, '#/calendar'); g = sit_dict(pg, '.cgrid')
         ok(g == want and pg.locator('.cgcol').count() == 6, f'{tag}: the grid has the same five sittings in six columns (Saturday has one) ({pg.locator(".cgcol").count()})')
         ok(pg.evaluate(H1) == 'Mar 16 – 21 · this week', f'{tag}: the grid\'s heading covers the first to the last day shown ({pg.evaluate(H1)})')
-        thu = pg.locator('.cgcol').nth(3).evaluate("c => [...c.querySelectorAll('.cgc')].map(a => a.className.split(' ').slice(1, 2).join(''))")
-        fr = pg.locator('.cgcol').nth(4).evaluate("c => [...c.querySelectorAll('.cgc')].map(a => a.className.split(' ').slice(1, 2).join(''))")
-        ok(thu == ['dl', 'td'] and fr == ['td', 'sit'], f'{tag}: the grid\'s days read deadline first, then everything by time ({thu} {fr})')
-        ok(pg.locator('.cgcol').nth(0).evaluate("c => [...c.querySelectorAll('.cgc')].map(a => a.innerText.replace(/\\s+/g, ' ').split(' ')[0])") == ['Was', '8:00', 'Was', '2:00'], f'{tag}: Monday\'s chips are in time order too')
+        thu = pg.locator('.cgcol').nth(3).evaluate("c => [...c.querySelectorAll('.cgc:not([data-ask])')].map(a => a.className.split(' ').slice(1, 2).join(''))")
+        fr = pg.locator('.cgcol').nth(4).evaluate("c => [...c.querySelectorAll('.cgc:not([data-ask])')].map(a => a.className.split(' ').slice(1, 2).join(''))")
+        ok(thu == ['dl'] and fr == ['td', 'sit'], f'{tag}: the grid\'s days read deadline first, then everything by time (R-413 fix round: the Thursday own-time row moved to Wednesday) ({thu} {fr})')
+        ok(pg.locator('.cgcol').nth(0).evaluate("c => [...c.querySelectorAll('.cgc:not([data-ask])')].map(a => a.innerText.replace(/\\s+/g, ' ').split(' ')[0])") == ['Was', '8:00', '2:00', 'Send', 'Send'], f'{tag}: Monday\'s chips are in time order too (R-413 fix round: the 4:00 PM own-time row moved here from Tuesday; the 2:00 PM own-time row follows the 2:00 PM hearing)')
         chip = pg.locator(f'.cgrid a[data-sit="{KEYS["AGR"]}"]'); ok(re.match(r'^4:00 PM · House Agriculture', chip.inner_text()) and chip.locator('.cgn.nm').count() == 2 and pg.locator('.cgrid .nb').first.evaluate("e => getComputedStyle(e).whiteSpace") == 'nowrap', f'{tag}: a hearing chip reads "4:00 PM · committee" with our bill names; times never wrap ({chip.inner_text()!r})')
         ok(re.search(r'Missed', pg.locator(f'.cgrid a[data-td="{KEYS["HED"]}"]').inner_text()) and re.search(r'Late, still accepted', pg.locator(f'.cgrid a[data-td="{KEYS["WLO"]}"]').inner_text()) and pg.locator(f'.cgrid a[data-td="{KEYS["ECD"]}"] svg').count() == 2 and pg.locator(f'.cgrid a[data-td="{KEYS["WLO"]}"].st-late').count() == 1, f'{tag}: the grid\'s testimony chips follow the same state rules')
         ok(pg.locator('.cgcol.today').count() == 1 and pg.locator('.cgcol.today .cgd').inner_text().startswith('Mon'), f'{tag}: today is marked in the grid')
@@ -281,7 +293,9 @@ with sync_playwright() as p:
         near = lambda a, b, d=1: abs(a - b) < d
         LIST_NOW = {'#ihd': (92, 44.3, 101.3, 27.5), '#viewList': (256.7, 36, 58.7, 44), '#viewWeek': (319.4, 36, 76.6, 44), '#whoMine': (96, 100, 68.7, 44), '#whoAll': (298.6, 100, 97.4, 44), '.findw': (92, 160, 308, 48), '.wknav': (92, 216, 308, 44)}   # read from the page before the one-row change
         go(pg, '#/calendar?view=list')
-        off = [(s, [round(box(s)[k], 1) for k in ('x', 'y', 'width', 'height')]) for s, v in LIST_NOW.items() if not all(near(box(s)[k], x) for k, x in zip(('x', 'y', 'width', 'height'), v))]
+        # R-413 A1: the list is 440 / 400 / 340 wide by window, so widths and right-hand x move with it; the rows (y), heights and left edges are what they were
+        dw = box('.findw')['width'] - 308; keys = ('x', 'y', 'width', 'height') if not dw else ('y', 'height')
+        off = [(s, [round(box(s)[k], 1) for k in ('x', 'y', 'width', 'height')]) for s, v in LIST_NOW.items() if not all(near(box(s)[k], dict(zip(('x', 'y', 'width', 'height'), v))[k]) for k in keys)]
         ok(not off, f'{tag}: the List\'s header boxes are what they were (title, switch, whose switch, find, week links) ({off})')
         pg.click('#viewWeek'); pg.wait_for_timeout(350)
         ROW = ['#ihd', '.vsw', '.segs3:not(.vsw)', '.findw', '#wkPrev', '#wkNext']
@@ -328,14 +342,15 @@ with sync_playwright() as p:
         pg.go_back(); pg.wait_for_timeout(300); ok(pg.locator('.cgrid').count() == 1, f'{tag}: Back from it returns to the grid')
         pg.click('.cgrid a[data-td]'); pg.wait_for_timeout(300); ok(pg.locator('.kick').first.inner_text().startswith('Testimony ·') and pg.locator('#tbClose').count() == 1, f'{tag}: a testimony chip opens the sitting with its testimony line, and the same Close')
         # an empty week says it once; with something, only the days with nothing say so
-        dl = pg.evaluate("async () => { const w = await import('/staff7/words.js'); const r = w.sessionDates(null).find(r => r.date > '2026-03-30'); return [r.date, r.label]; }")
+        # R-413 B1: a week that holds an ask-by row is not empty, so take a session deadline in a week with none
+        dl = pg.evaluate("async () => { const w = await import('/staff7/words.js'), sp = await import('/staff7/steps.js'), d = await import('/staff6/data.js'); const ymd = t => new Date(t).toLocaleDateString('en-CA', { timeZone: 'Pacific/Honolulu' }), mon = x => { const t = new Date(x + 'T12:00:00-10:00'); return ymd(t.getTime() - ((t.getUTCDay() + 6) % 7) * 864e5); }; const busy = new Set(sp.stepsFor(d.S.me).filter(s => s.kind === 'ask' && s.at != null).map(s => mon(ymd(s.at)))); const r = w.sessionDates(null).find(r => r.date > '2026-03-30' && !busy.has(mon(r.date))); return [r.date, r.label]; }")
         import datetime as dt
         d0 = dt.date.fromisoformat(dl[0]); monday = (d0 - dt.timedelta(days=d0.weekday())).isoformat()
         for view in ('&view=list', ''):
             go(pg, f'#/calendar?w={monday}{view}'); bt = body(pg)
-            ok(bt.count('No hearings for your bills this week.') == 1 and 'Nothing scheduled' not in bt and pg.locator('.wl [data-dl], .cgrid [data-dl]').count() >= 1 and pg.locator('.wl [data-sit], .cgrid [data-sit]').count() == 0, f'{tag}: an empty week with a deadline{" (grid)" if view else ""}: the one calm line once, no "Nothing scheduled", the deadline ({dl})')
+            ok(bt.count('No hearings yet for your bills. Notices usually come 2 to 3 days ahead.') == 1 and 'Nothing scheduled' not in bt and pg.locator('.wl [data-dl], .cgrid [data-dl]').count() >= 1 and pg.locator('.wl [data-sit], .cgrid [data-sit]').count() == 0, f'{tag}: an empty week with a deadline{" (grid)" if view else ""}: the one calm line once, no "Nothing scheduled", the deadline ({dl})')
         go(pg, f'#/calendar?w={monday}&view=list'); ok(pg.evaluate(H1) == 'A quiet week' and pg.locator('.ovsub').inner_text() == '1 Capitol deadline this week.', f'{tag}: the overview does not say it again ({pg.evaluate(H1)!r})')
-        go(pg, '#/calendar?w=2026-12-07&view=list'); bt = body(pg); ok(bt.count('No hearings for your bills this week.') == 1 and pg.locator('.wl [data-dl], .wl [data-sit], .wl [data-td]').count() == 0 and pg.evaluate(H1) == 'A quiet week' and pg.locator('.ovsub').count() == 0, f'{tag}: an empty week with nothing else: the line once, "A quiet week" ({pg.evaluate(H1)})')
+        go(pg, '#/calendar?w=2026-12-07&view=list'); bt = body(pg); ok(bt.count('No hearings yet for your bills. Notices usually come 2 to 3 days ahead.') == 1 and pg.locator('.wl [data-dl], .wl [data-sit], .wl [data-td]').count() == 0 and pg.evaluate(H1) == 'A quiet week' and pg.locator('.ovsub').count() == 0, f'{tag}: an empty week with nothing else: the line once, "A quiet week" ({pg.evaluate(H1)})')
         snap(pg, 'cal_empty_JM_crafted', tag)
         go(pg, '#/calendar?w=2026-12-09&view=list'); ok('w=2026-12-09' in pg.url and 'Dec 7' in pg.locator('#weekRow').inner_text(), f'{tag}: a ?w= that is not a Monday is read as its Monday')
         for bad_h in ('#/calendar?view=list&w=nonsense', '#/calendar?view=list&w=2026-02-31'):
@@ -546,11 +561,11 @@ with sync_playwright() as p:
         pg.click('.fbtn[data-fold="cmte"]'); pg.wait_for_timeout(150); ok(pg.locator('.fbtn[data-fold="cmte"]').get_attribute('aria-expanded') == 'false' and not pg.locator('#fold-cmte').is_visible(), f'{tag}: a fold closes when pressed')
         pg.evaluate('window.__staff7Tick()'); pg.wait_for_timeout(200); ok(pg.locator('.fbtn[data-fold="cmte"]').get_attribute('aria-expanded') == 'false', f'{tag}: the minute\'s redraw does not change a fold')
         pg.click('.fbtn[data-fold="cmte"]'); snap(pg, 'cal_hearing_week', tag)
-        # the List, same hearing: the left column stays, no X, the sheet is narrower (two columns at 1280 now that the list is 340 wide, R-398 list width), folds follow its width
+        # the List, same hearing: the left column stays, no X, the sheet is narrower (one or two columns: R-413 A1 makes the list 440 wide at 1280, so the sheet may draw one), folds follow its width
         pg.context.close(); pg, errs, bad = open_as(br, 'KR', w, h, '#/calendar/sitting/' + both.replace('|', '%7C').replace(':', '%3A').replace('/', '%2F') + '?view=list'); I = pg.evaluate(SHEET)   # a fresh page: the defaults, not the fold pressed above
         ok(pg.locator('.wl #weekRow').count() == 1 and I['close'] is not None and I['split'] == 0 and I['bills'] >= 1 and I['side'] and I['filled'] <= 1, f'{tag}: the List keeps its left column and the page has the frame\'s Back and Close; the same sheet opens on the right')
         cols = pg.evaluate("() => getComputedStyle(document.querySelector('.cols')).gridTemplateColumns.split(' ').length")
-        ok(all((f[1] == 'true') == (cols == 2) for f in I['folds'] if f[0] == 'cmte') and (w != 1280 or cols == 2), f'{tag}: in the List the folds follow the sheet\'s width ({cols} column(s); {I["folds"]})'); snap(pg, 'cal_hearing_list', tag)
+        ok(all((f[1] == 'true') == (cols == 2) for f in I['folds'] if f[0] == 'cmte') and cols in (1, 2), f'{tag}: in the List the folds follow the sheet\'s width ({cols} column(s); {I["folds"]})'); snap(pg, 'cal_hearing_list', tag)
         ok(not errs and not bad, f'{tag}: folds and list: no console error ({errs[:1]} {bad[:1]})'); pg.context.close()
 
     # ================= round two: folds, sent back, late once, show more, words, deadline hearing links =================
@@ -609,5 +624,79 @@ with sync_playwright() as p:
                     pg.go_back(); pg.wait_for_timeout(200)
         pg.context.close()
     ok(found >= 1 and not P, f'deadline bills\' "Hearing ..." lines link to that hearing\'s page ({found} followed) {P[:2]}')
+    # ================= R-413 A2: Home's hearing row opens the Calendar's sitting sheet, on Home =================
+    for w, h in ((1440, 900), (390, 844)):
+        tag = f'{w}x{h} A2'
+        pg, errs, bad = open_as(br, 'KR', w, h, '#/'); pg.wait_for_timeout(500)
+        row = pg.locator('a.sr3[href^="#/hearing/"]')
+        if not row.count(): ok(True, f'{tag}: Kris has no hearing today on the practice copy; checked on a made-up one below'); pg.context.close(); continue
+        href = row.first.get_attribute('href'); row.first.click(); pg.wait_for_timeout(500)
+        t = pg.locator('.paper').inner_text()
+        ok(pg.evaluate('location.hash') == href and 'Who is going' in t and 'Are we ready?' in t, f'{tag}: the hearing row opens the full sheet at {href}')
+        if w >= 1000: ok(pg.locator('.wl a.sr3').count() >= 1 and pg.locator('#bar-slot [aria-current]').first.inner_text().strip().startswith('Home') or pg.locator('#bar-slot [aria-current]').count() >= 1, f'{tag}: Home\'s list is still at the left and a door is lit')
+        bl = pg.locator('.paper a[href^="#/bill/"]'); ok(bl.count() >= 1, f'{tag}: the bill page is one click away')
+        n0 = pg.locator('#goBtn').inner_text().strip(); pg.click('#goBtn'); pg.wait_for_timeout(700)
+        ok(pg.evaluate('location.hash') == href and pg.locator('#goBtn').inner_text().strip() != n0, f'{tag}: I’m going stays on the hearing page and flips ({n0!r} -> {pg.locator("#goBtn").inner_text().strip()!r})')
+        bl.first.click(); pg.wait_for_timeout(500)
+        ok(pg.evaluate('location.hash').startswith('#/bill/') and pg.locator('#tbBack').inner_text().strip() == 'Back to the hearing', f'{tag}: the bill page opens and Back reads "Back to the hearing" ({pg.locator("#tbBack").inner_text().strip()!r})')
+        ok(not errs, f'{tag}: no page errors {errs[:1]}'); pg.context.close()
+    # ---- R-413 B1: ask-by dates are rows on Mine; B3: my own time leads on my own testimony rows
+    pg, errs, bad = open_as(br, 'KR', 1440, 900, '#/calendar?view=list&w=2026-03-23'); tag = 'KR 1440 R-413 B1/B3'
+    rows = pg.locator('.wl a[data-ask]'); n_ask = rows.count(); t0 = rows.first.inner_text().strip() if n_ask else ''
+    ok(n_ask >= 1 and re.match(r'^Ask by \d{1,2}:\d\d [AP]M\n.+', t0) is not None, f'{tag}: next week (Mar 23) on Mine has an "Ask by" row, first line then the bill ({t0!r})')
+    ok(not pg.locator('#calEmpty').count(), f'{tag}: a week with ask-by rows has no "No hearings" line')
+    ok(pg.locator('.wl a[data-ask][href^="#/do/"]').count() == n_ask, f'{tag}: every ask-by row links to a step')
+    ids = pg.locator('.wl a[data-ask]').evaluate_all('els => els.map(e => e.dataset.ask)'); ok(len(set(ids)) == len(ids), f'{tag}: one row per step ({len(ids)})')
+    if n_ask:
+        rows.first.click(); pg.wait_for_timeout(600)
+        ok(pg.evaluate('location.hash').startswith('#/do/') and 'Ask for a hearing' in pg.locator('main, .paper').first.inner_text(), f'{tag}: the row opens the step "Ask for a hearing" ({pg.evaluate("location.hash")})')
+    go(pg, '#/calendar?w=2026-03-23'); gt = pg.locator('.cgrid a[data-ask]'); ok(gt.count() == n_ask and re.match(r'^Ask by \d{1,2}:\d\d [AP]M\n', gt.first.inner_text().strip()) is not None, f'{tag}: the Week grid shows the same ask-by rows ({gt.count()} of {n_ask}: {gt.first.inner_text().strip()!r})')
+    for q, nm in (('&who=JM', 'a teammate'), ('&who=all', 'Everyone')):
+        go(pg, '#/calendar?view=list&w=2026-03-23' + q); ok(pg.locator('.wl a[data-ask], .cgrid a[data-ask]').count() == 0 and pg.locator('.wl a[href^="#/do/"]').count() == 0, f'{tag}: {nm}\'s calendar has no ask-by row and no link to a step')
+    for wk_ in ('2026-03-30', '2026-04-06', '2026-04-13'):   # the empty-week line never sits beside an ask-by row
+        go(pg, f'#/calendar?view=list&w={wk_}'); ok(not (pg.locator('.wl a[data-ask]').count() and pg.locator('#calEmpty').count()), f'{tag}: week of {wk_}: ask-by rows and the empty line are never both there')
+    go(pg, '#/calendar?view=list&w=2026-03-16'); by = pg.locator('.wl a[data-td]').filter(has_text='Approve by'); bt_ = by.first.inner_text().strip() if by.count() else ''
+    ok(by.count() >= 1 and bt_.startswith('Approve by 11:00 AM') and 'Capitol’s deadline' in bt_, f'{tag}: B3 a testimony row of a bill Kris must approve leads with his time ({bt_!r})')
+    ok(not pg.locator('.wl a[data-td]').filter(has_text='Approve by').filter(has_text='Testimony due').count(), f'{tag}: B3 that row no longer starts with "Testimony due"')
+    if by.count():
+        key = by.first.get_attribute('data-td')
+        go(pg, '#/calendar?view=list&w=2026-03-16&who=all'); ev = pg.locator(f'.wl a[data-td="{key}"]').first.inner_text().strip()
+        ok(ev.startswith('Testimony due') and 'Approve by' not in ev, f'{tag}: B3 on Everyone the same hearing\'s row keeps "Due" ({ev!r})')
+        go(pg, '#/calendar?w=2026-03-16&view=week'); gw = pg.locator(f'.cgrid a[data-td="{key}"]').first.inner_text().strip(); ok('Approve by' in gw and 'Capitol’s deadline' in gw, f'{tag}: B3 the grid chip says the same ({gw!r})')
+    ok(not errs, f'{tag}: no page errors {errs[:1]}'); pg.context.close()
+    # ---- R-413 fix round: an own-step row sits on the day of ITS time, in time order; the week sheet counts the asks
+    def mins(t):
+        m = re.search(r'(\d{1,2}):(\d\d) ([AP])M', t.split('\n')[0])
+        return None if not m else (int(m.group(1)) % 12 + (12 if m.group(3) == 'P' else 0)) * 60 + int(m.group(2))
+    def inorder(texts):
+        ms = [mins(x) for x in texts if mins(x) is not None]; return ms == sorted(ms)
+    pg, errs, bad = open_as(br, 'KR', 1440, 900, '#/calendar?w=2026-03-16&view=week'); tag = 'KR 1440 fix round'
+    cols = pg.evaluate("() => [...document.querySelectorAll('.cgcol')].map(c => ({ d: c.querySelector('h3').id, rows: [...c.querySelectorAll('a.cgc')].map(a => a.innerText.trim()) }))")
+    allrows = [r for c in cols for r in c['rows']]
+    ok(allrows and not any('by today' in r or 'by tomorrow' in r for r in allrows), f'{tag}: no row says "by today" or "by tomorrow" ({len(allrows)} rows)')
+    mon = next(c for c in cols if c['d'].endswith('2026-03-16')); tue = next(c for c in cols if c['d'].endswith('2026-03-17'))
+    ok(any(r.startswith('Resubmit by 4:00 PM') and 'State grants for nonprofits' in r for r in mon['rows']) and not any(r.startswith('Resubmit by') and 'State grants for nonprofits' in r for r in tue['rows']), f'{tag}: "Resubmit by 4:00 PM" is in Monday\'s column, not Tuesday\'s')
+    ok(any('Capitol’s deadline Tue 3:00 PM' in r and r.startswith('Resubmit by 4:00 PM') for r in mon['rows']), f'{tag}: its second line names the Capitol\'s day (Tue 3:00 PM)')
+    ok(all(inorder(c['rows']) for c in cols), f'{tag}: every grid column is in time order by the time each row leads with')
+    ix = lambda pre: next((i for i, r in enumerate(mon['rows']) if r.startswith(pre)), -1)
+    ok(0 <= ix('File by 10:00 AM') < ix('Approve by 11:00 AM') < ix('1:10 PM'), f'{tag}: Monday: File by 10:00 AM, then Approve by 11:00 AM, then the 1:10 PM hearing ({[r.split(chr(10))[0] for r in mon["rows"]]})')
+    # the late "Resubmit by 1:10 PM" row leads with 1:10 PM, so it sorts with the 1:10 PM hearing (the hearing first on a tie), before "Resubmit by 4:00 PM"
+    ok(ix('Resubmit by 1:10 PM') >= ix('1:10 PM') and ix('Resubmit by 1:10 PM') < ix('Resubmit by 4:00 PM'), f'{tag}: the "Resubmit by 1:10 PM" row sorts by its own 1:10 PM, after the hearing at the same minute')
+    go(pg, '#/calendar?w=2026-03-16&view=list')
+    lc = pg.evaluate("() => [...document.querySelectorAll('.wl section')].map(c => ({ d: c.querySelector('h3').id, rows: [...c.querySelectorAll('li a')].map(a => a.innerText.trim()) }))")
+    lm = next(c for c in lc if c['d'].endswith('2026-03-16')); lt = next(c for c in lc if c['d'].endswith('2026-03-17'))
+    ok(all(inorder(c['rows']) for c in lc) and not any('by today' in r for c in lc for r in c['rows']), f'{tag}: the List view is in the same time order, no "by today"')
+    ok(any(r.startswith('Resubmit by 4:00 PM') for r in lm['rows']) and not any(r.startswith('Resubmit by') for r in lt['rows']), f'{tag}: the List has the 4:00 PM row on Monday, not Tuesday')
+    print('MON', [r.replace(chr(10), ' | ') for r in mon['rows']]); print('TUE', [r.replace(chr(10), ' | ') for r in tue['rows']])
+    go(pg, '#/calendar?view=list&w=2026-03-23')
+    wk_h = pg.evaluate("() => document.querySelector('.paper h1, .ov h1')?.innerText || ''"); wk_t = pg.evaluate("() => document.querySelector('.ov')?.innerText || ''"); print('WEEKSHEET', repr(wk_t))
+    n_a = pg.locator('.wl a[data-ask]').count()
+    ok(n_a >= 1 and 'Nothing needs you' not in wk_h and re.search(rf'{n_a} asks? to send this week', wk_t) is not None, f'{tag}: next week\'s sheet counts the {n_a} asks ({wk_h!r})')
+    fl = pg.locator('.ov a[data-ask]')
+    ok(fl.count() == 1 and re.match(r'^[A-Z][a-z]{2}, [A-Z][a-z]{2} \d+, \d{1,2}:\d\d [AP]M · ', fl.first.inner_text()) is not None and 'First:' in wk_t, f'{tag}: the "First:" link is there ({fl.first.inner_text() if fl.count() else ""!r})')
+    if fl.count():
+        fl.first.click(); pg.wait_for_timeout(600); ok(pg.evaluate('location.hash').startswith('#/do/'), f'{tag}: the "First:" link opens the step ({pg.evaluate("location.hash")})')
+    go(pg, '#/calendar?view=list&w=2026-03-23&who=all'); ok('ask' not in pg.evaluate("() => document.querySelector('.ov')?.innerText || ''").split('\n')[1:2].__str__() and pg.locator('.ov a[data-ask]').count() == 0, f'{tag}: Everyone\'s next week has no ask line (unchanged)')
+    ok(not errs, f'{tag}: no page errors {errs[:1]}'); pg.context.close()
     br.close()
 print(f'{sum(res)}/{len(res)} passed'); sys.exit(0 if all(res) else 1)

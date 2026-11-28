@@ -377,6 +377,26 @@ with sync_playwright() as p:
     ok(pg.inner_text('#findClosest') == 'No match for every word. Closest:' and pg.locator('#slist [role=option]').count() > 0, 'a long phrase nothing matches in full shows the closest, under "No match for every word. Closest:"')
     go(pg, '#/search?q=zzzzqq'); settle(pg)
     ok(pg.locator('#slist [role=option]').count() == 0 and 'Nothing found for “zzzzqq”.' in pg.inner_text('#findNone') and HINT_TXT in pg.inner_text('#slist') and pg.locator('#findClosest').count() == 0, 'nothing at all: the calm line and the hint')
+    # R-413 A8: a committee's code finds it, and the bills in it
+    ROWS = "() => [...document.querySelectorAll('#slist [role=option]')].map(a => ({ k: a.dataset.k, name: a.querySelector('b').innerText, sub: a.querySelector('.ir2').innerText }))"
+    for code in ('HHS', 'CPN'):
+        go(pg, f'#/search?q={code}&all=issues,bills,people'); settle(pg)
+        rr = pg.evaluate(ROWS); ok(len(rr) > 0 and pg.locator('#findNone').count() == 0, f'R-413 A8: "{code}" returns results ({len(rr)})')
+    go(pg, '#/search?q=HHS&all=issues,bills,people'); settle(pg)
+    rr = pg.evaluate(ROWS); ok(any(r['k'] == 'bill' and '(HHS)' in r['sub'] for r in rr), 'R-413 A8: a bill whose committee is HHS is among the results for "HHS"')
+    # R-413 fix round: the exact code puts the committee first overall, then the bills in it; no row repeats the code as its "why"
+    for code, nm in (('HHS', 'Health and Human Services'), ('hhs', 'Health and Human Services'), ('WAM', 'Ways and Means')):
+        go(pg, f'#/search?q={code}'); settle(pg)
+        rr = pg.evaluate(ROWS); gs = pg.evaluate("() => [...document.querySelectorAll('#slist [data-g]')].map(g => g.dataset.g)")
+        ok(rr and rr[0]['k'] == 'cmte' and rr[0]['name'].endswith(nm) and gs[0] == 'people', f'R-413 fix: door "{code}": the first result is the committee {nm}, its group first ({gs}, {rr[:1]})')
+        ok(any(r['k'] == 'bill' for r in rr[1:]) and not any(r['sub'].upper().startswith(code.upper() + ' \u00b7 ') for r in rr), f'R-413 fix: door "{code}": bills follow and no row starts with the code as a chip')
+        go(pg, '#/'); type_q(pg, code); pg.wait_for_selector('#findList [role=option]', timeout=5000)
+        rp = pg.evaluate("() => [...document.querySelectorAll('#findList [role=option][data-k]')].map(a => ({ k: a.dataset.k, sub: a.querySelector('.ir2').innerText }))")
+        ok(rp and rp[0]['k'] == 'cmte' and not any(r['sub'].upper().startswith(code.upper() + ' \u00b7 ') for r in rp), f'R-413 fix: drop-down "{code}": committee first, no repeated code chip ({rp[:2]})')
+        pg.keyboard.press('Escape')
+    go(pg, '#/search?q=tobacco'); settle(pg)
+    gs = pg.evaluate("() => [...document.querySelectorAll('#slist [data-g]')].map(g => g.dataset.g)"); order = ['issues', 'bills', 'people', 'other']
+    ok(gs == [k for k in order if k in gs] and len(gs) > 0, f'R-413 fix: a plain word keeps the usual group order ({gs})')
     pg.keyboard.press('Escape')
     # D4: a result picked on the door keeps the list where it was; Back and Forward restore it
     go(pg, '#/search?q=health&all=issues,bills,people'); settle(pg)

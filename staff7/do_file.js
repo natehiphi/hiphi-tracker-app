@@ -26,7 +26,7 @@ export function formAnswers(s) {
     { label: 'Organization', value: HIPHI, copy: true }, { label: 'Signed with', value: 'HIPHI', copy: true }];
   for (const c of coals) { const n = String(c.public_name || c.name || '').trim(); if (n) out.push({ label: coals.length > 1 ? `Or for ${c.name}` : 'Or for the coalition', value: n, copy: true, hint: 'Use this if you are filing for the coalition instead.' }); }
   const me = S.me?.id, ids = h ? goingIds(h) : [], meGo = ids.includes(me), act = h ? { label: meGo ? 'Not going' : 'I’m going', hearing: h.id } : null;
-  if (!ch.going) out.push({ label: 'How we testify', value: `Choose: ${ch.words}`, hint: h ? 'Nobody is going yet. Someone speaking?' : 'Someone speaking? Choose In person, or Remote by video.', act });
+  if (!ch.going) out.push({ label: 'How we testify', value: `Choose: ${ch.words}`, hint: h ? 'Nobody yet. Someone speaking?' : 'Someone speaking? Choose In person, or Remote by video.', act });
   else out.push({ label: 'How we testify', value: 'Choose: In person', hintB: goingSentence(ids), hint: ' Speaking by video instead? Choose Remote.', act });
   return out;
 }
@@ -102,7 +102,7 @@ const answerRows = s => formAnswers(s).map(a => `<div class="copyrow"><div class
 
 export function fileSheet(s, ctx) {
   const h0 = s.hearing || (s.draft && draftHearing(s.draft)), code = h0 ? codesOf(h0.committee).join('/') : '';
-  let h = '<div class="pn">' + band(s.issue, 'File testimony', s.name, s.no);
+  let h = '<div class="pn">' + band(s.issue, 'File testimony', s.name, s.no, s.bill);
   const hold = holdFor(s.bill, s.draft);   // gap B: while held, the box says why and nothing offers to file (no Submit, no "I already filed it")
   h += '<div class="pbody">' + (hold ? holdBox(hold, s.bill) : '') + dueStrip(s, { hearing: hearingLine(s.hearing) });
   h += `<div class="stgrid"><div class="stmain">${approvedLine(s)}${letterRow(s, ctx, { pdf: true, pos: false })}`
@@ -136,6 +136,11 @@ function bindGoing(s) {
 export function bindFile(s, ctx) {
   bindLetterRow(); bindCopy(); bindGoing(s);
   const slot = document.getElementById('flSlot'), err = document.getElementById('flErr'), fail = e => { err.textContent = (e && e.message) || 'It did not go. Try again.'; err.hidden = false; };
+  const fileNow = async (b, words) => {
+    err.hidden = true; b.disabled = true; b.classList.add('is-loading'); b.setAttribute('aria-busy', 'true'); b.textContent = 'Saving';
+    try { await ctx.fileIt(s); }
+    catch (e) { b.disabled = false; b.classList.remove('is-loading'); b.removeAttribute('aria-busy'); b.textContent = words; fail(e); b.focus(); }
+  };
   const wire = focus => {
     err.hidden = true;
     const sub = document.getElementById('subBtn'), already = document.getElementById('already'), yes = document.getElementById('yesBtn'), no = document.getElementById('notYet');
@@ -144,13 +149,10 @@ export function bindFile(s, ctx) {
       if (!DEMO) { const url = capitolUrl(s.bill); if (!capitolOK(url)) return fail(new Error('The Capitol’s page address could not be built for this bill.')); window.open(url, '_blank', 'noopener'); }
       ctx.setStage(s.id, 2); slot.innerHTML = foot(s, ctx); wire('#yesBtn'); if (DEMO) toast('In the practice copy the Capitol’s page does not open.');
     });
-    if (already) already.addEventListener('click', () => { ctx.setStage(s.id, 2); slot.innerHTML = foot(s, ctx); wire('#yesBtn'); });
+    // R-413 A11: "I already filed it" files at once (what "Yes, filed" does); no second "Did you file it?"
+    if (already) already.addEventListener('click', () => fileNow(already, 'I already filed it'));
     if (no) no.addEventListener('click', () => { ctx.setStage(s.id, 1); slot.innerHTML = foot(s, ctx); wire('#subBtn'); });
-    if (yes) yes.addEventListener('click', async () => {
-      err.hidden = true; yes.disabled = true; yes.classList.add('is-loading'); yes.setAttribute('aria-busy', 'true'); yes.textContent = 'Saving';
-      try { await ctx.fileIt(s); }
-      catch (e) { yes.disabled = false; yes.classList.remove('is-loading'); yes.removeAttribute('aria-busy'); yes.textContent = 'Yes, filed'; fail(e); yes.focus(); }
-    });
+    if (yes) yes.addEventListener('click', () => fileNow(yes, 'Yes, filed'));
     if (focus) document.querySelector(focus)?.focus();
   };
   wire();

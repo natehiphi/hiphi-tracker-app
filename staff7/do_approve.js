@@ -11,7 +11,7 @@ export const writerOf = s => advocate(s.draft?.submitted_by) || advocate(filerOf
 export function approveSheet(s, ctx) {
   const second = s.kind === 'second', w = writerOf(s), d = s.draft, sent = d?.submitted_at, a1 = second ? advocate(d?.approved_by) : null;
   const who = w ? `<b>${esc(first(w))}</b> wrote this${sent ? ` and sent it ${esc(dayTime(sent))}` : ''}.${a1 ? ` <b>${esc(first(a1))}</b> approved it${d.approved_at ? ` ${esc(dayTime(d.approved_at))}` : ''}.` : ''}` : '';
-  let h = '<div class="pn">' + band(s.issue, second ? 'Second look' : 'Approve testimony', s.name, s.no);
+  let h = '<div class="pn">' + band(s.issue, second ? 'Second look' : 'Approve testimony', s.name, s.no, s.bill);
   h += '<div class="pbody">' + dueStrip(s, { hearing: hearingLine(s.hearing) });
   h += `<div class="stgrid"><div class="stmain">${who ? `<p class="who2">${personMark(w.initials, { small: true })}<span>${who}</span></p>` : ''}${letterBlock(s, ctx, { label: 'The testimony', sub: false, hint: 'It opens in Google Docs. Come back here to approve it or send it back.' })}`
     + `<div class="sbnote" id="sbBox" hidden><label class="lab" for="sbNote">What should change?</label><textarea class="field" id="sbNote" aria-describedby="sbErr" aria-required="true" rows="4"></textarea>`

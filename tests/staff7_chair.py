@@ -238,7 +238,7 @@ with sync_playwright() as p:
         # H1 the step appears after 3 working days (weekend skipped) and not before
         pg, errs, bad = open_as(br, 'KV', w, h, fresh=False); k = key(pg); FU = '#/do/fu-' + enc(pg, k); H = '#/ask/' + enc(pg, k)
         t = [x for x in todo(pg) if 'SB 2175' in x]
-        ok(len(t) == 1 and t[0].startswith('Follow up with the chair · Disposable e-cigarette ban') and 'Today' in t[0] and 'SB 2175' not in ' '.join(waiting(pg)), f'{tag} H1: an ask 4 working days old is a step in To do, no longer a Waiting row ({t})')
+        ok(len(t) == 1 and t[0].startswith('Follow up with the chair · Disposable e-cigarette ban') and 'Today' not in t[0] and 'SB 2175' not in ' '.join(waiting(pg)), f'{tag} H1: an ask 4 working days old is a step in To do, no longer a Waiting row ({t})')
         ok(pg.locator(f'.wl a[href="{FU.replace("|", "%7C")}"]').count() == 1, f'{tag} H1: the step is at #/do/fu-<key>')
         renew(pg, 2); ok(not [x for x in todo(pg) if 'SB 2175' in x] and 'SB 2175' in ' '.join(waiting(pg)), f'{tag} H1: asked Thu 12 Mar (2 working days before Mon 16 Mar), no step yet: the weekend is not counted')
         renew(pg, 3); ok(len([x for x in todo(pg) if 'SB 2175' in x]) == 1, f'{tag} H1: asked Wed 11 Mar (3 working days), the step is due')

@@ -1,4 +1,4 @@
-# Staff7's list column width (R-398) on the practice copy: 340 wide by default on every door, a handle between the list and the page that is dragged or moved with the keys,
+# Staff7's list column width (R-398) on the practice copy: 440 wide by default from 1280 up, 400 from 1100, 340 below (R-413 A1), on every door, a handle between the list and the page that is dragged or moved with the keys,
 # remembered per person on this device, never in the way (no handle on a phone, on Calendar's Week view or on a one-column page), and nothing cut off or scrolling sideways at the smallest width.
 # Rules kept: the largest is min(560, 45% of the page area), the page column is never under 400 at 900 and up, a drag survives a redraw, Escape puts the width back,
 # a click with no movement saves nothing, the phone layout does not change whatever is stored; no console error; nothing leaves 127.0.0.1.
@@ -84,49 +84,49 @@ ECIG = """() => { const out = []; let seen = 0; for (const f of document.querySe
 with sync_playwright() as p:
     br = p.chromium.launch()
 
-    # ============================================================ 340 by default on every door, both desktop sizes
+    # ============================================================ 440 by default on every door, both desktop sizes
     pg = open_as(br, 'NT', 1440, 900, '#/'); ids = pg.evaluate(IDS); pg.context.close()
     DOORS = [('Home', '#/'), ('Issues', '#/issues'), ('an issue page', f'#/issue/{ids["issue"]}'), ('Calendar List', '#/calendar?view=list'), ('Search', '#/search?q=school')]
     for (w, h) in ((1440, 900), (1280, 800)):
         pg = open_as(br, 'NT', w, h, '#/')
         for name, hs in DOORS:
             go(pg, hs)
-            ok(now_w(pg) == 340, f'{w}x{h}: {name}: the list is 340 wide by default ({now_w(pg)})')
+            ok(now_w(pg) == 440, f'{w}x{h}: {name}: the list is 440 wide by default ({now_w(pg)})')
             ok(pg.locator('#wsz').count() == 1 and pg.evaluate("() => { const a = document.getElementById('wl').getBoundingClientRect(), b = document.getElementById('wsz').getBoundingClientRect(); return Math.abs(b.left - (a.right - 4)) < 1.5 && Math.round(b.width) === 20; }"), f'{w}x{h}: {name}: the handle is one 20px strip starting 4px inside the list\'s right edge')
         pg.context.close()
 
-    # ============================================================ drag +100 -> 440; held on the other doors and after a reload; another person has 340
+    # ============================================================ drag +100 -> 540; held on the other doors and after a reload; another person has 440
     pg = open_as(br, 'NT', 1440, 900, '#/issues')
     ok(pg.evaluate("() => { const h = document.getElementById('wsz'); return h.getAttribute('role') === 'separator' && h.getAttribute('aria-orientation') === 'vertical' && h.tabIndex === 0 && h.getAttribute('aria-label') === 'Width of the list' && h.getAttribute('aria-controls') === 'wl' && h.title === 'Drag to change the width. Double-click for the usual width.' && !!document.getElementById(h.getAttribute('aria-describedby'))?.innerText.match(/Arrow keys/) && !!document.getElementById('wl'); }"), 'the handle has its role, label, title, controls and a description for a screen reader')
-    ok(pg.evaluate("() => { const h = document.getElementById('wsz'); return ['valuemin', 'valuemax', 'valuenow'].every(k => /^\\d+$/.test(h.getAttribute('aria-' + k))) && h.getAttribute('aria-valuetext') === '340 pixels wide' && h.getAttribute('aria-valuenow') === '340' && h.getAttribute('aria-valuemin') === '300' && h.getAttribute('aria-valuemax') === '560'; }"), 'at rest the handle says 340 of 300 to 560, in pixels')
+    ok(pg.evaluate("() => { const h = document.getElementById('wsz'); return ['valuemin', 'valuemax', 'valuenow'].every(k => /^\\d+$/.test(h.getAttribute('aria-' + k))) && h.getAttribute('aria-valuetext') === '440 pixels wide' && h.getAttribute('aria-valuenow') === '440' && h.getAttribute('aria-valuemin') === '300' && h.getAttribute('aria-valuemax') === '560'; }"), 'at rest the handle says 440 of 300 to 560, in pixels')
     ok(pg.evaluate("() => getComputedStyle(document.getElementById('wsz'), '::after').opacity") == '0', 'nothing shows at rest')
     snap(pg, 'width_rest.png')
     drag(pg, dx=100)
-    ok(now_w(pg) == 440, f'dragged 100 to the right: 440 ({now_w(pg)})')
-    ok(pg.evaluate("() => document.getElementById('wsz').getAttribute('aria-valuenow') + '|' + document.getElementById('wsz').getAttribute('aria-valuetext')") == '440|440 pixels wide', 'the handle\'s numbers follow the drag')
-    ok(pg.evaluate(STORED, KEY) == {'NT': 440}, f'it is stored under the person\'s initials ({pg.evaluate(STORED, KEY)})')
+    ok(now_w(pg) == 540, f'dragged 100 to the right: 540 ({now_w(pg)})')
+    ok(pg.evaluate("() => document.getElementById('wsz').getAttribute('aria-valuenow') + '|' + document.getElementById('wsz').getAttribute('aria-valuetext')") == '540|540 pixels wide', 'the handle\'s numbers follow the drag')
+    ok(pg.evaluate(STORED, KEY) == {'NT': 540}, f'it is stored under the person\'s initials ({pg.evaluate(STORED, KEY)})')
     ok(not pg.evaluate("() => document.body.classList.contains('wdrag') || document.getElementById('wsz').classList.contains('on')"), 'after the drag the marks are gone')
-    for name, hs in DOORS: go(pg, hs); ok(now_w(pg) == 440, f'{name}: 440 holds on the other doors ({now_w(pg)})')
-    pg.reload(); pg.wait_for_selector('.paper'); pg.wait_for_timeout(500); ok(now_w(pg) == 440, f'after a reload: still 440 ({now_w(pg)})')
+    for name, hs in DOORS: go(pg, hs); ok(now_w(pg) == 540, f'{name}: 540 holds on the other doors ({now_w(pg)})')
+    pg.reload(); pg.wait_for_selector('.paper'); pg.wait_for_timeout(500); ok(now_w(pg) == 540, f'after a reload: still 540 ({now_w(pg)})')
     pg.goto(f'{BASE}/staff7.html?demo=1&as=JM#/issues'); pg.wait_for_selector('.paper'); pg.wait_for_timeout(600)
-    ok(now_w(pg) == 340, f'another person (JM) on the same device has 340 ({now_w(pg)})')
+    ok(now_w(pg) == 440, f'another person (JM) on the same device has 440 ({now_w(pg)})')
     pg.goto(f'{BASE}/staff7.html?demo=1&as=nt#/issues'); pg.wait_for_selector('.paper'); pg.wait_for_timeout(600)
-    ok(now_w(pg) == 440, f'initials are not case sensitive: as=nt has 440 ({now_w(pg)})')
+    ok(now_w(pg) == 540, f'initials are not case sensitive: as=nt has 540 ({now_w(pg)})')
     pg.context.close()
 
     # a click with no movement saves nothing; Escape puts the width back; a stored value that is not a number is ignored, one that is too big is held
     pg = open_as(br, 'NT', 1440, 900, '#/issues')
     b = pg.locator('#wsz').bounding_box(); pg.mouse.click(b['x'] + 10, 450); pg.wait_for_timeout(150)
-    ok(pg.evaluate(STORED, KEY) is None and now_w(pg) == 340, 'a click on the handle with no movement saves nothing')
-    drag(pg, dx=80, release=False); ok(now_w(pg) == 420 and pg.evaluate("() => document.getElementById('wsz').classList.contains('on') && document.body.classList.contains('wdrag')"), 'while dragging the handle shows its line and the page does not select text')
+    ok(pg.evaluate(STORED, KEY) is None and now_w(pg) == 440, 'a click on the handle with no movement saves nothing')
+    drag(pg, dx=80, release=False); ok(now_w(pg) == 520 and pg.evaluate("() => document.getElementById('wsz').classList.contains('on') && document.body.classList.contains('wdrag')"), 'while dragging the handle shows its line and the page does not select text')
     snap(pg, 'width_dragging.png')
     pg.keyboard.press('Escape'); pg.wait_for_timeout(100); pg.mouse.move(900, 450, steps=3); pg.mouse.up(); pg.wait_for_timeout(150)
-    ok(now_w(pg) == 340 and pg.evaluate(STORED, KEY) is None and not pg.evaluate("() => document.body.classList.contains('wdrag')"), f'Escape during a drag puts back the width it started from, saves nothing, and later moves do nothing ({now_w(pg)})')
+    ok(now_w(pg) == 440 and pg.evaluate(STORED, KEY) is None and not pg.evaluate("() => document.body.classList.contains('wdrag')"), f'Escape during a drag puts back the width it started from, saves nothing, and later moves do nothing ({now_w(pg)})')
     pg.context.close()
-    for bad_v, want, why in (('"wide"', 340, 'not a number'), (None, 340, 'null'), (9999, 560, 'too big'), (10, 300, 'too small')):
+    for bad_v, want, why in (('"wide"', 440, 'not a number'), (None, 440, 'null'), (9999, 560, 'too big'), (10, 300, 'too small')):
         pg = open_as(br, 'NT', 1440, 900, '#/issues', store={'NT': json.loads(bad_v) if isinstance(bad_v, str) else bad_v})
         ok(now_w(pg) == want, f'a stored value that is {why} gives {want} ({now_w(pg)})'); pg.context.close()
-    pg = open_as(br, 'NT', 1440, 900, '#/issues', store='not json {'); ok(now_w(pg) == 340 and not ERRS[-1:] , 'a stored value that is not even JSON is ignored'); pg.context.close()
+    pg = open_as(br, 'NT', 1440, 900, '#/issues', store='not json {'); ok(now_w(pg) == 440 and not ERRS[-1:] , 'a stored value that is not even JSON is ignored'); pg.context.close()
 
     # ============================================================ the extremes: 300 on the left; the largest on the right; the page column never under 400
     for (w, h) in ((1440, 900), (1280, 800), (1024, 768), (900, 700)):
@@ -176,11 +176,11 @@ with sync_playwright() as p:
         if b: bad.append((n, b))
     ok(not bad, f'every width from 300 to 360 on Issues: nothing cut off ({bad[:2]})')
     pg.context.close()
-    # the tab padding is tighter only when the column is narrow; at 340 it is what it was
+    # the tab padding is tighter only when the column is narrow; at the usual width it is what it was
     pg = open_as(br, 'NT', 1440, 900, '#/issues')
     pad = lambda: pg.evaluate("() => getComputedStyle(document.querySelector('.segs3 .seg')).paddingLeft")
     a = pad(); pg.evaluate("document.documentElement.style.setProperty('--list-w', '300px')"); pg.wait_for_timeout(100); b = pad()
-    ok(a == '12px' and b == '4px', f'tab padding: 12px at 340, 4px at 300 ({a}, {b})'); pg.context.close()
+    ok(a == '12px' and b == '4px', f'tab padding: 12px at 440, 4px at 300 ({a}, {b})'); pg.context.close()
 
     # ============================================================ keyboard
     pg = open_as(br, 'NT', 1440, 900, '#/issues')
@@ -193,20 +193,20 @@ with sync_playwright() as p:
     line = pg.evaluate("() => { const c = getComputedStyle(document.getElementById('wsz'), '::after'); return [c.opacity, parseFloat(c.width), parseFloat(c.height), c.backgroundColor]; }")
     ok(line[0] == '1' and line[1] >= 2 and line[2] > 300 and line[3] != 'rgba(0, 0, 0, 0)', f'focused, the handle paints a line: opacity {line[0]}, {line[1]}px wide, {line[2]}px tall, {line[3]}')
     snap(pg, 'width_focus.png')
-    seq = [('ArrowRight', 356), ('ArrowRight', 372), ('ArrowLeft', 356), ('Shift+ArrowRight', 420), ('Shift+ArrowLeft', 356), ('Home', 300), ('ArrowLeft', 300), ('End', 560), ('ArrowRight', 560), ('Enter', 340)]
+    seq = [('ArrowRight', 456), ('ArrowRight', 472), ('ArrowLeft', 456), ('Shift+ArrowRight', 520), ('Shift+ArrowLeft', 456), ('Home', 300), ('ArrowLeft', 300), ('End', 560), ('ArrowRight', 560), ('Enter', 440)]
     for k, want in seq:
         pg.keyboard.press(k); pg.wait_for_timeout(60)
         ok(now_w(pg) == want and pg.evaluate("() => document.getElementById('wsz').getAttribute('aria-valuenow')") == str(want) and pg.evaluate("() => document.getElementById('wsz').getAttribute('aria-valuetext')") == f'{want} pixels wide', f'{k}: {want} and the handle says so ({now_w(pg)})')
-        if k == 'ArrowRight' and want == 356: ok(pg.evaluate(STORED, KEY) == {'NT': 356}, 'a key press is stored')
+        if k == 'ArrowRight' and want == 456: ok(pg.evaluate(STORED, KEY) == {'NT': 456}, 'a key press is stored')
         if k == 'Enter': ok(pg.evaluate(STORED, KEY) in ({}, None), f'Enter restores the usual width and clears the stored one ({pg.evaluate(STORED, KEY)})')
     ok(pg.evaluate("() => document.activeElement.id") == 'wsz', 'the handle keeps focus through all of it')
     pg.keyboard.press('Home'); pg.keyboard.press('a'); ok(now_w(pg) == 300, 'a key the handle does not use does nothing')
     pg.context.close()
 
     # ============================================================ double-click
-    pg = open_as(br, 'NT', 1440, 900, '#/issues'); drag(pg, dx=100); ok(now_w(pg) == 440, 'set to 440 to be reset')
+    pg = open_as(br, 'NT', 1440, 900, '#/issues'); drag(pg, dx=100); ok(now_w(pg) == 540, 'set to 540 to be reset')
     b = pg.locator('#wsz').bounding_box(); pg.mouse.dblclick(b['x'] + 10, 450); pg.wait_for_timeout(200)
-    ok(now_w(pg) == 340 and pg.evaluate(STORED, KEY) in ({}, None) and pg.evaluate("() => document.documentElement.style.getPropertyValue('--list-w')") == '', f'double-click: back to 340, the stored value and the inline one are gone ({now_w(pg)}, {pg.evaluate(STORED, KEY)})')
+    ok(now_w(pg) == 440 and pg.evaluate(STORED, KEY) in ({}, None) and pg.evaluate("() => document.documentElement.style.getPropertyValue('--list-w')") == '', f'double-click: back to 440, the stored value and the inline one are gone ({now_w(pg)}, {pg.evaluate(STORED, KEY)})')
     pg.context.close()
 
     # ============================================================ a redraw: focus and width kept; a drag that is going is not broken
@@ -225,12 +225,12 @@ with sync_playwright() as p:
     pg.evaluate("window.__staff7Render({ tick: true })"); pg.wait_for_timeout(100)
     ok(pg.evaluate("() => document.getElementById('wl').__same !== 1 && document.getElementById('wsz').classList.contains('on') && document.body.classList.contains('wdrag')"), 'a forced redraw in the middle of a drag: the new handle carries the drag\'s mark')
     pg.mouse.move(x + 100, y, steps=6); pg.wait_for_timeout(100); pg.mouse.up(); pg.wait_for_timeout(150)
-    ok(now_w(pg) == 440, f'down, move, redraw, move, up: the width followed the last move ({now_w(pg)})')
-    ok(not pg.evaluate("() => document.getElementById('wsz').classList.contains('on') || document.body.classList.contains('wdrag')") and pg.evaluate(STORED, KEY) == {'NT': 440}, 'afterwards the marks are gone and 440 is stored')
-    pg.evaluate("window.__staff7Render({ tick: true })"); pg.mouse.move(x - 200, y, steps=4); pg.wait_for_timeout(100); ok(now_w(pg) == 440, 'a move after the release changes nothing')
+    ok(now_w(pg) == 540, f'down, move, redraw, move, up: the width followed the last move ({now_w(pg)})')
+    ok(not pg.evaluate("() => document.getElementById('wsz').classList.contains('on') || document.body.classList.contains('wdrag')") and pg.evaluate(STORED, KEY) == {'NT': 540}, 'afterwards the marks are gone and 540 is stored')
+    pg.evaluate("window.__staff7Render({ tick: true })"); pg.mouse.move(x - 200, y, steps=4); pg.wait_for_timeout(100); ok(now_w(pg) == 540, 'a move after the release changes nothing')
     # a route change in the middle of a drag (hashchange redraws the page too)
     b = pg.locator('#wsz').bounding_box(); x = b['x'] + b['width'] / 2
-    pg.mouse.move(x, y); pg.mouse.down(); pg.mouse.move(x - 40, y, steps=4); pg.evaluate("location.hash = '#/search?q=school'"); pg.wait_for_timeout(500); pg.mouse.move(x - 140, y, steps=4); pg.mouse.up(); pg.wait_for_timeout(150)
+    pg.mouse.move(x, y); pg.mouse.down(); pg.mouse.move(x - 40, y, steps=4); pg.evaluate("location.hash = '#/search?q=school'"); pg.wait_for_timeout(500); pg.mouse.move(x - 260, y, steps=4); pg.mouse.up(); pg.wait_for_timeout(150)
     ok(now_w(pg) == 300 and pg.evaluate(STORED, KEY) == {'NT': 300}, f'a new page drawn in the middle of a drag does not break it ({now_w(pg)})')
     pg.context.close()
 
@@ -311,7 +311,7 @@ with sync_playwright() as p:
         requestAnimationFrame(() => res([mid, document.body.classList.contains('wdrag'), document.getElementById('wsz').classList.contains('on')])); }))); }"""
     for kind, what in (('buttons', 'a move with no button down'), ('blur', 'the window losing focus')):
         pg = open_as(br, 'NT', 1440, 900, '#/issues'); r = pg.evaluate(SYN, [kind]); w1 = now_w(pg)
-        ok(r == [True, False, False] and w1 > 340, f'a drag is going, then {what}: it ends and the marks go ({r}; width {w1})')
+        ok(r == [True, False, False] and w1 > 440, f'a drag is going, then {what}: it ends and the marks go ({r}; width {w1})')
         pg.mouse.move(600, 450, steps=3); ok(now_w(pg) == w1, 'and a later move does not drag'); pg.context.close()
 
     # ============================================================ the numbers the handle reports never pass its largest
@@ -338,6 +338,35 @@ with sync_playwright() as p:
         ok(f0 == f1, f'a drag then a redraw does not open or close a fold nobody pressed ({f0} -> {f1})')
     else: ok(False, 'a hearing is in the week for the fold check')
     pg.context.close()
+
+    # ============================================================ R-413 A1: the usual width follows the window (440 from 1280, 400 from 1100, 340 below); a person's own width is kept; Enter and double-click go back to the usual one for THIS window
+    for (w, h, want) in ((1440, 900, 440), (1280, 800, 440), (1279, 800, 400), (1100, 800, 400), (1099, 800, 340), (1000, 800, 340)):
+        pg = open_as(br, 'NT', w, h, '#/issues')
+        ok(now_w(pg) == want and pg.evaluate("() => document.getElementById('wsz').getAttribute('aria-valuenow')") == str(want), f'{w}x{h}: the usual list width is {want} ({now_w(pg)})')
+        if w in (1279, 1000):
+            pg.focus('#wsz'); pg.keyboard.press('ArrowRight'); pg.keyboard.press('ArrowRight'); pg.wait_for_timeout(60); moved = now_w(pg)
+            pg.keyboard.press('Enter'); pg.wait_for_timeout(100)
+            ok(moved == want + 32 and now_w(pg) == want and pg.evaluate(STORED, KEY) in ({}, None), f'{w}x{h}: Enter on the handle restores {want} for this window size ({moved} -> {now_w(pg)})')
+            drag(pg, dx=60); b = pg.locator('#wsz').bounding_box(); pg.mouse.dblclick(b['x'] + 10, 450); pg.wait_for_timeout(200)
+            ok(now_w(pg) == want, f'{w}x{h}: double-click on the handle restores {want} ({now_w(pg)})')
+        pg.context.close()
+    pg = open_as(br, 'NT', 1440, 900, '#/issues', store={'NT': 380})
+    ok(now_w(pg) == 380 and pg.evaluate(STORED, KEY) == {'NT': 380}, f'a stored 380 at 1440 stays 380 ({now_w(pg)})'); pg.context.close()
+    pg = open_as(br, 'NT', 1100, 800, '#/issues', store={'NT': 380})
+    ok(now_w(pg) == 380, f'a stored 380 at 1100 stays 380 ({now_w(pg)})'); pg.context.close()
+
+    # ============================================================ R-413 A1 "shows it worked": Kris's Home list at 1440 and 1280, after the fonts: To do rows are no taller than 51, Waiting rows are under 60, and at 1440 the list does not scroll
+    ROWS = """() => { const wl = document.getElementById('wl'), h = e => Math.round(e.getBoundingClientRect().height * 10) / 10;
+      const todo = [...wl.querySelectorAll('section[aria-labelledby="hs"] > ul.srows3 > li')].map(li => [h(li), li.innerText.replace(/\\s+/g, ' ').slice(0, 40)]);
+      const wait = [...wl.querySelectorAll('section[aria-labelledby="hw"] ul.srows3 > li')].map(li => [h(li), li.innerText.replace(/\\s+/g, ' ').slice(0, 40)]);
+      return { todo, wait, over: wl.scrollHeight - wl.clientHeight }; }"""
+    for (w, h) in ((1440, 900), (1280, 800)):
+        pg = open_as(br, 'KR', w, h, '#/'); r = pg.evaluate(ROWS)
+        print(f'     info: {w}x{h} as Kris: To do rows {r["todo"]}; Waiting rows {r["wait"]}; list scrolls by {r["over"]}px')
+        ok(len(r['todo']) > 0 and all(x[0] <= 51.5 for x in r['todo']), f'{w}x{h}: no To do row is taller than 51 (a two-line step row measures 51.5 as a fraction; {[x[0] for x in r["todo"]]})')
+        ok(len(r['wait']) > 0 and all(x[0] < 60 for x in r['wait']), f'{w}x{h}: Waiting on others rows are under 60 ({[x[0] for x in r["wait"]]})')
+        if w == 1440: ok(r['over'] <= 0, f'{w}x{h}: the list does not scroll ({r["over"]}px over)')
+        pg.context.close()
 
     # ============================================================ the whole run
     ok(not ERRS, f'no console error ({ERRS[:2]})')

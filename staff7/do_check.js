@@ -106,7 +106,7 @@ export function checkSteps(me) {
 const writtenTo = p => side(p) === 'support' ? 'to support the bill' : side(p) === 'oppose' ? 'to oppose the bill' : `for the position ${label(p)}`;
 export function checkSheet(s, ctx) {
   const hd = holdFor(s.bill, s.draft) || s.hold, d = s.draft, was = hd.waiting ? 'Sent for approval' : 'Approved', now = label(hd.to);
-  let h = '<div class="pn">' + band(s.issue, 'Check your testimony', s.name, s.no) + '<div class="pbody">';
+  let h = '<div class="pn">' + band(s.issue, 'Check your testimony', s.name, s.no, s.bill) + '<div class="pbody">';
   h += `<div class="strip calm">${ic('clock')}<strong>Check it today</strong><span class="hl">The Capitol’s deadline is ${esc(dayTime(s.due))}.</span><span class="hl">${esc(hearingLine(s.hearing))}</span></div>`;
   h += `<div class="stgrid"><div class="stmain"><h2 class="sh">What changed</h2>`;
   h += `<p class="lead">${esc(`${was} when HIPHI’s position was ${label(hd.from)}. It is now ${now}.`)}${hd.cross ? '' : ' The testimony still argues for the same side.'}</p>`;

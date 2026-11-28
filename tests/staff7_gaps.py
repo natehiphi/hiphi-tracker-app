@@ -56,7 +56,7 @@ with sync_playwright() as p:
     # ---- the File step: nobody going
     goto(pg, step); pg.evaluate(CLEAR); settle(pg)
     c = pg.evaluate(CHOOSE)
-    ok(c and c['val'] == 'Choose: Written testimony only' and c['sub'].startswith('Nobody is going yet. Someone speaking?') and c['btn'] == 'I’m going', f'file step, nobody going: Written testimony only, "Nobody is going yet", quiet I’m going ({c})')
+    ok(c and c['val'] == 'Choose: Written testimony only' and c['sub'].startswith('Nobody yet. Someone speaking?') and c['btn'] == 'I’m going', f'file step, nobody going: Written testimony only, "Nobody yet", quiet I’m going ({c})')
     ok('quiet' in pg.locator('#goBtn').get_attribute('class') and pg.evaluate("() => document.querySelectorAll('.btn.filled').length") == 1, 'file step: I’m going is quiet; the one filled button is still Submit on the Capitol site')
     shot(pg, 'going_file.png')
     # ---- I'm going on the File step

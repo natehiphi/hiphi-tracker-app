@@ -118,9 +118,14 @@ with sync_playwright() as p:
     ok(pos['lead'] and re.fullmatch(r'#/issues\?who=[A-Z]+', pos['lead']), f'{hb}: who leads is a link to that person\'s issues ({pos["lead"]})')
     st = pg.evaluate(STAT)
     exp = L['hearing']['text']
-    ok(len(st) in (3, 4) and st[0].startswith(('Hearing scheduled', 'Decision making scheduled')) and re.match(r'^(Today|Tomorrow|\w{3}) \d+:\d\d [AP]M', st[1]) and st[2].startswith('Testimony ') and 'Hearing scheduled' not in st[1], f'{hb}: the status leads with where the bill is, then the hearing\'s time, then the testimony ({st})')
-    ok(len(st) == 4 and st[3].startswith('After this: ') and (' which must hear it by ' in st[3] or ', which must hear it by ' in st[3] or st[3].endswith('floor vote')), f'{hb}: a muted last line says what comes after this committee ({st[3:]})')
-    ok(pg.locator('#bStat .bln.m').count() == 1 and pg.locator('#bStat .bln:nth-child(4) a[href^="#/search/committee/"]').count() == 1, f'{hb}: that line is muted and names the next committee as a link')
+    ok(len(st) in (4, 5) and st[0].startswith(('Hearing scheduled', 'Decision making scheduled')) and re.match(r'^(Today|Tomorrow|\w{3}) \d+:\d\d [AP]M', st[1]) and st[2].startswith('Who is going: ') and st[3].startswith('Testimony ') and 'Hearing scheduled' not in st[1], f'{hb}: the status leads with where the bill is, then the hearing\'s time, then the testimony ({st})')
+    ok(len(st) == 5 and st[4].startswith('After this: ') and (' which must hear it by ' in st[4] or ', which must hear it by ' in st[4] or st[4].endswith('floor vote')), f'{hb}: a muted last line says what comes after this committee ({st[4:]})')
+    # R-413 B6: who is going, on the hearing's own line group
+    ok(st[2] == 'Who is going: Nobody yet', f'{hb}: nobody is going, so the line says "Who is going: Nobody yet" ({st[2]})')
+    pg.evaluate("async () => { const d = await import('/staff6/data.js'), m = await import('/staff6/model.js'), f = await import('/staff7/do_file.js'); const b = d.S.bills.find(x => x.bill_number.replace(/\\s/g, '') === decodeURIComponent(location.hash.split('/')[2].split('?')[0]).replace(/\\s/g, '')); await f.setGoing(m.hearingAhead(b), true, d.S.advocates.find(a => a.initials === 'JM').id); }")
+    go(pg, '#/'); go(pg, f'#/bill/{hb}?i={hi}&who=all'); st2 = pg.evaluate(STAT)
+    ok(re.fullmatch(r'Who is going: (Jaylen|\w+)( and \w+)*', st2[2]) and 'Nobody' not in st2[2], f'{hb}: after someone is marked as going, the line names them by first name ({st2[2]})')
+    ok(pg.locator('#bStat .bln.m').count() == 1 and pg.locator('#bStat .bln:nth-child(5) a[href^="#/search/committee/"]').count() == 1, f'{hb}: that line is muted and names the next committee as a link')
     ok(exp.split(' · ')[0].replace('Hearing ', '', 1).lower() in st[1].lower(), f'{hb}: the hearing time equals the Issues list ("{exp.split(" · ")[0]}" in "{st[1]}")')
     sit = pg.evaluate("() => { const a = [...document.querySelectorAll('#bStat .bln:nth-child(2) .blt a')].pop(); const t = document.querySelector('#bStat .bln:nth-child(2) .blt').innerText.trim(); return a ? [a.innerText.trim(), a.getAttribute('href'), t.endsWith('See the hearing'), document.querySelectorAll('#bStat .bla').length] : null; }")
     ok(sit and sit[0] == 'See the hearing' and sit[1].startswith('#/calendar/sitting/') and sit[2] and sit[3] == 0 and pg.locator('#bStat .bln:nth-child(3) a[href^="#/calendar"]').count() == 0 and pg.locator('#bStat .bmv').count() == 0, f'{hb}: with no step of mine, "See the hearing" ends the HEARING line inline (no far-right float), not the testimony line ({sit})')
@@ -155,7 +160,7 @@ with sync_playwright() as p:
     jt = pick('joint'); bill(pg, jt); jl = pg.evaluate(STAT)[0]; jn = pg.evaluate("() => document.querySelectorAll('#bStat .bln:first-child a[href^=\"#/search/committee/\"]').length")
     ok(re.search(r' (House|Senate) [A-Z]{2,4}/[A-Z]{2,4}', jl) and jn == 2, f'{jt}: a joint hearing names both committees, each a link ({jl})')
     lt = pick('late'); bill(pg, lt); ls = pg.evaluate(STAT); am = pg.evaluate(AMBER)
-    ok(re.match(r'^Late, still accepted until \d+:\d\d [AP]M( today)? · ', ls[2]) and am and all(x == 'status' for x in am) and pg.locator('#bStat b.riskt svg').count() == 1, f'{lt}: late testimony says it in Calendar\'s own words, in amber with its icon, and nowhere else is amber ({ls[2]})')
+    ok(re.match(r'^Late, still accepted until \d+:\d\d [AP]M( today)? · ', ls[3]) and am and all(x == 'status' for x in am) and pg.locator('#bStat b.riskt svg').count() == 1, f'{lt}: late testimony says it in Calendar\'s own words, in amber with its icon, and nowhere else is amber ({ls[3]})')
     nl = pick('notlate'); bill(pg, nl); ok(not pg.evaluate(AMBER) and pg.locator('.riskt').count() == 0, f'{nl}: testimony not yet due has no amber anywhere')
     snap(pg, 'late_testimony.png')
 
@@ -360,7 +365,7 @@ with sync_playwright() as p:
     pg.evaluate("""async hb => { const d = await import('/staff6/data.js'), S = d.S, b = S.bills.find(x => x.bill_number === hb), hs = S.hearings.filter(h => h.bill_id === b.id && h.status === 'scheduled' && new Date(h.scheduled_at) > Date.now());
       const h = hs[0]; S.hearings.push({ ...h, id: 'synthetic-2', scheduled_at: new Date(new Date(h.scheduled_at).getTime() + 2 * 864e5).toISOString(), notice_url: 'https://example.com/notice' }); h.notice_url = 'https://example.com/agenda'; }""", hb)
     bill(pg, hb); st = pg.evaluate(STAT)
-    ok(len(st) >= 4 and st[3].startswith('Another hearing ') and pg.locator('#bStat a:has-text("Another hearing")').count() == 1 and 'Agenda' in st[1], f'{hb}: a second scheduled hearing adds a short line, a link; the first one\'s Agenda shows (synthetic: {st[3][:60]})')
+    ok(len(st) >= 5 and st[4].startswith('Another hearing ') and pg.locator('#bStat a:has-text("Another hearing")').count() == 1 and 'Agenda' in st[1], f'{hb}: a second scheduled hearing adds a short line, a link; the first one\'s Agenda shows (synthetic: {st[4][:60]})')
     ok(pg.evaluate("() => { const a = [...document.querySelectorAll('#bStat a')].find(x => x.innerText.includes('Agenda')); return a && a.target === '_blank' && a.rel.includes('noopener'); }"), f'{hb}: the Agenda link opens in a new tab with rel=noopener')
     ok(not revisit(pg, [pg.evaluate("() => [...document.querySelectorAll('#bStat a')].find(x => x.innerText.includes('Another hearing')).getAttribute('href')")], 'two'), f'{hb}: the "Another hearing" link opens that sitting')
     pg.evaluate("""async () => { const d = await import('/staff6/data.js'); const b = d.S.bills.find(x => x.bill_number === 'HB1523'); b.position = null; window.__staff7Render({}); }""")

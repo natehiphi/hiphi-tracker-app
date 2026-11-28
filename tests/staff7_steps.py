@@ -181,7 +181,7 @@ with sync_playwright() as p:
         snap(pg, '2_write_with_letter', tag)
         n_before = len(rows(pg)); n_write = len([r for r in rows(pg) if r['text'].startswith('Write testimony')])
         pg.evaluate("() => { const b = document.getElementById('sendBtn'); b.click(); b.click(); }"); pg.wait_for_selector('.done', timeout=20000); pg.wait_for_timeout(300)
-        ok(re.match(r'Sent to \w+', pg.evaluate(H1)) and len([r for r in rows(pg) if r['text'].startswith('Write testimony')]) == n_write - 1, f'{tag}: C2 two clicks send once, the write step leaves the list (an admin\'s own testimony then shows as an approve step)')
+        ok(re.match(r'(Sent to \w+|Sent for approval\.)', pg.evaluate(H1)) and len([r for r in rows(pg) if r['text'].startswith('Write testimony')]) == n_write - 1, f'{tag}: C2 two clicks send once, the write step leaves the list (an admin\'s own testimony then shows as an approve step)')
         ok(pg.locator('.done .btn.filled').inner_text().startswith('Next step: ') and ' · ' not in pg.locator('.done .btn.filled').inner_text() and pg.locator('.done .nxname').count() == 1, f'{tag}: E13 the next step is one line, the bill named under it')
         pg.click('#undoBtn'); pg.wait_for_selector('#openDoc'); pg.wait_for_timeout(300)
         ok(wr['href'] in [r['href'] for r in rows(pg)], f'{tag}: Undo puts the step back')
@@ -397,7 +397,7 @@ with sync_playwright() as p:
         pg.evaluate(f"location.hash = '{wr['href']}'"); pg.wait_for_selector('#makeBtn, #sendBtn'); pg.wait_for_timeout(300)
         if pg.locator('#makeBtn').count(): pg.click('#makeBtn'); pg.wait_for_selector('#sendBtn', timeout=10000); pg.wait_for_timeout(300)
         pg.click('#sendBtn'); pg.wait_for_selector('.done'); pg.wait_for_timeout(300)
-        ok(re.match(r'Sent to you or \w+\.$', pg.evaluate(H1)) and 'you approve' in pg.locator('.done .sub').inner_text() or ' or ' in pg.evaluate(H1), f'{tag}: A6 an admin\'s own letter: the done words say "{pg.evaluate(H1)}"')
+        ok(pg.evaluate(H1) == 'Sent for approval.' and re.match(r'Nothing else needs you on .+ until it is approved\.', pg.locator('.done .sub').first.inner_text()) and 'you approve' not in pg.locator('.done .sub').first.inner_text(), f'{tag}: A5 an admin\'s own letter: the done words say "{pg.evaluate(H1)}" and "{pg.locator(".done .sub").first.inner_text()}"')
         rs = [r['text'] for r in rows(pg)]
         ok(any(x.startswith('Approve testimony') and num[:2] + ' ' + num[2:] in x for x in rs) and 'approve' in pg.evaluate(OWN, num), f'{tag}: A2 the approve step for the testimony he just sent is in the list, as in work(me).own ({pg.evaluate(OWN, num)})')
         ar = next(r for r in rows(pg) if r['text'].startswith('Approve testimony') and num[:2] + ' ' + num[2:] in r['text'])
@@ -442,8 +442,8 @@ with sync_playwright() as p:
 
         # C1, C2, C4: state 2 and the edited email survive a reload; "I already ..." goes to state 2; an unedited email is not kept
         pg, errs, bad, href = open_step('NT', w, h, 'File testimony')
-        pg.click('#already'); pg.wait_for_timeout(300)
-        ok(pg.locator('#yesBtn').count() == 1 and pg.evaluate(FILLED) == 1, f'{tag}: C2 "I already filed it" goes to state 2')
+        pg.click('#subBtn'); pg.wait_for_timeout(300)   # R-413 A11: "I already filed it" now files at once (checked below); state 2 comes from Submit
+        ok(pg.locator('#yesBtn').count() == 1 and pg.evaluate(FILLED) == 1, f'{tag}: C2 Submit goes to state 2')
         pg.reload(); pg.wait_for_selector('.paper'); pg.wait_for_timeout(600)
         ok(pg.locator('#yesBtn').count() == 1, f'{tag}: C1 a reload in state 2 stays in state 2')
         pg.context.close()
@@ -484,6 +484,52 @@ with sync_playwright() as p:
         snap(pg, 'G1_toast_file_state1', tag)
         pg.evaluate("location.hash = '#/'"); pg.wait_for_timeout(400)
         ok(not pg.evaluate("document.getElementById('toast').classList.contains('on')"), f'{tag}: G1 the toast is cleared when the page changes')
+        pg.context.close()
+
+    # ================= R-413 A3, A5, A11, B6: the band links to its bill, one set of approver names, "I already filed it" files at once, going on the done page =================
+    w, h = 1440, 900; tag = f'{w}x{h}'
+    def band_link(pg, what):
+        n = pg.locator('.hband .bsub a.lk'); step = pg.url
+        good = n.count() == 1 and (n.get_attribute('href') or '').startswith('#/bill/')
+        if good:
+            n.click(); pg.wait_for_selector('#tbBack'); pg.wait_for_timeout(500)
+            good = '#/bill/' in pg.url and 'Back to the step' in pg.locator('#tbBack').inner_text()
+            if good: pg.click('#tbBack'); pg.wait_for_timeout(500); good = pg.url == step
+        ok(good, f'{tag}: A3 {what}: the band names the bill as a link to its page; Back reads "Back to the step" and returns')
+    pg, errs = open_as(br, 'NT', w, h)
+    wr = next(r for r in rows(pg) if r['text'].startswith('Write testimony')); num = re.search(r'(HB|SB) (\d+)', wr['text']); num = num.group(1) + ' ' + num.group(2)
+    pg.evaluate(f"location.hash = '{wr['href']}'"); pg.wait_for_selector('#makeBtn, #sendBtn'); pg.wait_for_timeout(300)
+    band_link(pg, 'Write')
+    if pg.locator('#makeBtn').count(): pg.click('#makeBtn'); pg.wait_for_selector('#sendBtn', timeout=10000); pg.wait_for_timeout(300)
+    pg.click('#sendBtn'); pg.wait_for_selector('.done'); pg.wait_for_timeout(300)
+    ok(pg.evaluate(H1) == 'Sent for approval.', f'{tag}: A5 as Nate, an approver who writes: "{pg.evaluate(H1)}"')
+    ar = next(r for r in rows(pg) if r['text'].startswith('Approve testimony') and num in r['text'])
+    pg.evaluate(f"location.hash = '{ar['href']}'"); pg.wait_for_selector('#apBtn'); pg.wait_for_timeout(300)
+    band_link(pg, 'Approve')
+    pg.context.close()
+    pg, errs = open_as(br, 'KV', w, h)
+    pg.click('.srows3 .sr3'); pg.wait_for_selector('#sendBtn'); pg.wait_for_timeout(300)
+    band_link(pg, 'Resubmit')
+    foot = pg.locator('.sfoot .fnote').inner_text(); m1 = re.search(r'send it\. (.+?) approves? before it is filed', foot)
+    pg.click('#sendBtn'); pg.wait_for_selector('.done'); pg.wait_for_timeout(300)
+    m2 = re.match(r'Sent to (.+)\.$', pg.evaluate(H1))
+    ok(m1 and m2 and m1.group(1).lower() == m2.group(1).lower(), f'{tag}: A5 as Kevin the step page ("{foot[-60:]}") and the done page ("{pg.evaluate(H1)}") name the same people in the same order')
+    pg.context.close()
+    for going in (True, False):
+        pg, errs = open_as(br, 'NT', w, h); r = row(pg, 'File testimony'); pg.evaluate(f"location.hash = '{r['href']}'"); pg.wait_for_selector('#subBtn'); pg.wait_for_timeout(400)
+        if going: band_link(pg, 'File')
+        if pg.locator('#goBtn').count() and (pg.locator('#goBtn').inner_text() == 'Not going') == going: pass
+        elif pg.locator('#goBtn').count(): pg.click('#goBtn'); pg.wait_for_timeout(800)
+        had_room = 'Room' in pg.locator('.strip').inner_text()
+        pg.evaluate("window.__fq = false; new MutationObserver(() => { if (document.getElementById('fq')) window.__fq = true; }).observe(document.body, { childList: true, subtree: true })")
+        pg.click('#already'); pg.wait_for_selector('.done', timeout=20000); pg.wait_for_timeout(300)
+        d = pg.locator('.done').inner_text()
+        if going:
+            ok(pg.evaluate(H1) == 'Filed.' and not pg.evaluate('window.__fq') and 'Did you file it?' not in d, f'{tag}: A11 "I already filed it" goes straight to "Filed." with no "Did you file it?" between')
+            gl = re.findall(r'You’re going[^\n]*', d)
+            ok(re.search(r'You’re going .+ [AP]M', d) and (not had_room or 'Room' in d), f'{tag}: B6 after "I’m going" and filing, the done page says {gl}')
+        else:
+            ok('You’re going' not in d, f'{tag}: B6 not going: the done page has no "You’re going" line')
         pg.context.close()
 
     # ================= the look is tokens in one file =================

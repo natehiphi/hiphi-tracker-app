@@ -49,7 +49,7 @@ export function replySheet(key) {
   const cands = a.quiet.length ? a.quiet : a.chairs, answered = a.chairs.filter(c => !a.quiet.includes(c));
   if (pick.key !== key || !cands.some(c => c.id === pick.id)) { pick.key = key; pick.id = cands.length > 1 ? '' : cands[0].id; }   // two chairs: nobody is chosen until the person picks
   const cur = cands.find(c => c.id === pick.id), none = !cur, changing = !none && (!a.quiet.length || answered.includes(cur));
-  let h = '<div class="pn">' + band(issueOf(b), 'Did the chair reply?', billName(b), billNo(b)) + '<div class="pbody">' + strip(a);
+  let h = '<div class="pn">' + band(issueOf(b), 'Did the chair reply?', billName(b), billNo(b), b) + '<div class="pbody">' + strip(a);
   h += '<div class="stgrid"><div class="stmain">';
   h += `<p class="lead tight">${esc(askedSentence(a))}${held}</p>`;
   h += answered.map(chairLine).join('') + (a.quiet.length ? a.quiet.filter(c => c.answer === 'left_message').map(chairLine).join('') : '');
@@ -127,7 +127,7 @@ export function giveSheet(key) {
   const sub = id => bill.has(id) && id === ownerId ? 'Leads this bill and this issue' : bill.has(id) ? 'Leads this bill' : id === ownerId ? 'Leads this issue' : '';
   const leads = people.filter(x => sub(x.id)).sort((x, y) => (bill.has(y.id) ? 1 : 0) - (bill.has(x.id) ? 1 : 0)), rest = people.filter(x => !sub(x.id));
   const card = (x, lead) => `<button class="cch${lead ? ' lead' : ''}" type="button" data-to="${esc(x.id)}">${personMark(x.initials, { small: true })}<span class="cct"><b>${esc(first(x))}</b>${lead ? `<span>${esc(sub(x.id))}</span>` : ''}</span></button>`;
-  return '<div class="pn">' + band(issue, 'Give this ask', billName(b), billNo(b)) + '<div class="pbody">' + strip(a)
+  return '<div class="pn">' + band(issue, 'Give this ask', billName(b), billNo(b), b) + '<div class="pbody">' + strip(a)
     + `<div class="stgrid"><div class="stmain"><h2 class="sh">Who should take this ask over?</h2><p class="hint">Asked of ${esc(whoWords(a))}.</p><div class="cwho">${leads.map(x => card(x, true)).join('')}${rest.map(x => card(x, false)).join('')}</div>`
     + `<p class="errt" id="gvErr" role="alert" hidden></p></div></div></div></div>`;
 }
