@@ -35,13 +35,17 @@
 // and the line of their own becomes a choice, "Write your own words instead" (act.html's "I see it differently", one/write.js): the
 // points give way to one box with the cursor in it, and "Use HIPHI's points" brings them back. The stance line, the points and the
 // sign-off stay as they are. Its Mahalo is pub/v3/thanks.js (helper.js V3), and its bar is drawn there too (V3.foot).
-import { S, DEMO, app, esc, icon, toast, spaced, agrees, myStance, setStance, anyBill, anyHearing, didKind, dueInfo, hearingsOf, openActions, myActions, townWord } from '../core.js';
+import { S, DEMO, app, esc, icon, toast, spaced, agrees, myStance, setStance, anyBill, anyHearing, didKind, dueInfo, hearingsOf, openActions, myActions, townWord, timeWord, roomLabel, validEmail } from '../core.js';
 import { btn } from '../ui.js';
 import { sentence, closingOf } from '../hello.js';
-import { myName, myTitles, storyFor, storyAsk, saveProfile } from '../myprofile.js';
+import { myName, myTitles, storyFor, storyAsk, saveProfile, hasProfile } from '../myprofile.js';
 import { readyLetter } from '../letters.js';
 import { HP, V2, V3 } from '../helper.js';
 
+// Look 4 (R-412, ?look4=1): the kit is fetched only while the switch is on, so with it off nothing of look 4 is loaded and every screen below draws as today.
+// Look 4 draws the letter on pub/l4/letter.css (J2, J3, N5): the same pieces, the same drafts, the same Capitol and mail code; only the page around them.
+const K = app.look4?.() ? await import('../l4/kit.js') : null;
+const L4 = !!K;
 const isEmail = x => x.mode === 'email';
 const sideOf = x => x.stance || HP.hiphiStance(x.b);
 const strongly = b => /^strongly_/.test(b.hiphi_position || '');
@@ -88,7 +92,7 @@ function build(kind, b, h, o) {
     closing: me.closing || 'Mahalo', why: d ? d.why || '' : me.whyBill === b.id ? me.why || '' : saved?.text || '', whyStory: !!saved, offer: null,
     points: [], pointsText: '', tp: { chosen: myTitles(), q: '', more: false, active: -1 }, use: d?.use || null, saveStory: false, noLive: !!d?.noLive,
     letter: '', subject: '', edited: false, built: null, errs: {}, scrollTop: 0, focusId: '', link: '', opener: HP.keyOf(document.activeElement), friend: !!o.friend,
-    stanceOpen: false, touched: false, acctNew: false, v3: !!app.v3?.() };
+    stanceOpen: false, touched: false, acctNew: false, v3: !!app.v3?.() && !L4 };
   // Where they stand: what they marked on the bill page, else a draft's, else HIPHI's side as the starting point (never recorded as theirs
   // until they tap a chip). "Not sure" on the bill page is "Not sure" here.
   x.stance = mine === 'support' || mine === 'oppose' ? mine : mine === 'unsure' ? 'comments' : d?.stance || HP.hiphiStance(b);
@@ -129,12 +133,13 @@ function build(kind, b, h, o) {
 }
 
 // ---------------- the steps ----------------
-V2.seq = () => ['v2l', 'v2s'];   // the same two screens for testimony and email; only the send step differs
-V2.body = x => x.screen === 'v2l' ? letterScreen(x) : x.screen === 'v2s' ? sendScreen(x) : x.screen === 'v2own' ? ownScreen(x) : null;
+V2.seq = x => L4 && x && isEmail(x) ? ['v2l'] : ['v2l', 'v2s'];   // look 4's email is ONE screen (N5)   // the same two screens for testimony and email; only the send step differs
+V2.body = x => x.screen === 'v2l' ? (L4 ? l4Letter(x) : letterScreen(x)) : x.screen === 'v2s' && L4 ? l4Send(x) : x.screen === 'v2s' ? sendScreen(x) : x.screen === 'v2own' ? ownScreen(x) : null;
 
 // ---------------- screen 1: your letter ----------------
 // "Your letter supports it", not "You support it": HIPHI's side is only the starting point until they choose (B-12), so the line claims less.
 const SAYS = { support: 'supports it', oppose: 'opposes it', comments: 'shares your thoughts' };
+const L4SAYS = { support: 'You support this bill', oppose: 'You oppose this bill', comments: 'You’re not sure about this bill' };   // the mockup's words (J2, N5)
 const CHIPS = [['support', 'Support'], ['oppose', 'Oppose'], ['comments', 'Not sure']];
 function stanceLine(x, hint = '') {
   const s = sideOf(x), w = SAYS[s] || SAYS.comments, hs = HP.hiphiStance(x.b), open = !!x.stanceOpen, word = isEmail(x) ? 'email' : 'letter';
@@ -142,7 +147,7 @@ function stanceLine(x, hint = '') {
   // HIPHI holds it strongly: the letter says "strongly" only if they choose to (R-212 #11), one tap under the chips.
   const strong = open && s === hs && strongly(x.b) ? btn(x.mild ? `I strongly ${verb} it, as HIPHI does` : `I ${verb} it, but not strongly`, { kind: 'text', sm: true, cls: 'hp-inl v2-strong', attrs: { 'data-hp': 'v2-strong' } }) : '';
   const from = x.fromBill && s === x.fromBill ? `<p class="hp-quiet v2-frombill">You marked ${s === 'oppose' ? 'Oppose' : s === 'support' ? 'Support' : 'Not sure'} on the bill page.</p>` : '';
-  return `<div class="v2-stancebox"><p class="v2-stance" id="v2-stance-l">Your ${word} <b>${w}</b> · ${btn('change', { kind: 'text', sm: true, cls: 'v2-change', attrs: { 'data-hp': 'v2-change', id: 'v2-change', 'aria-expanded': String(open), 'aria-label': 'Change where you stand' } })}</p>
+  return `<div class="v2-stancebox"><p class="v2-stance" id="v2-stance-l">${L4 ? L4SAYS[s] || L4SAYS.comments : `Your ${word} <b>${w}</b>`} · ${btn('change', { kind: 'text', sm: true, cls: 'v2-change', attrs: { 'data-hp': 'v2-change', id: 'v2-change', 'aria-expanded': String(open), 'aria-label': 'Change where you stand' } })}</p>
     ${open ? `<div class="hp-sugs v2-chips" role="group" aria-labelledby="v2-stance-l">${CHIPS.map(([v, l]) => `<button type="button" class="chip hp-sug" data-hp="v2-stance" data-v="${v}" aria-pressed="${s === v}">${l}</button>`).join('')}</div>${strong}` : ''}${from}${hint}</div>`;
 }
 // One talking point: a line in the letter that is a button. Kept it is the letter's own text with a check; left out it is grey with a plus,
@@ -163,7 +168,7 @@ function signed(x) {
 }
 function ownBox(x) {
   const need = needsOwn(x), saved = x.whyStory && storyFor(HP.catsOf(x.b)), bad = x.errs.why;
-  return `<div class="field v2-own"><label for="hp-why">${need ? 'What you think, and why' : 'Add a line of your own (optional)'}</label>
+  return `<div class="field v2-own"><label for="hp-why">${need ? 'What you think, and why' : L4 ? 'Why it matters to you (optional)' : 'Add a line of your own (optional)'}</label>
     <textarea id="hp-why" name="why" rows="2" placeholder="${need ? 'I think… because…' : esc(storyAsk(true))}" autocapitalize="sentences"${bad ? ' aria-invalid="true" aria-describedby="hp-why-err"' : ''}>${esc(x.why)}</textarea>${bad ? HP.errHTML('why') : ''}
     ${saved && x.why.trim() === saved.text ? `<span class="help" id="hp-why-help">${HP.whyHelp(x)}</span>` : ''}</div>`;
 }
@@ -216,6 +221,116 @@ function letterScreen(x) {
       <div class="v2-sign">${signoffLine(x)}${signed(x)}${x.v3 ? townField(x) : ''}${signoffOptions(x)}</div>
     </article>
     ${says}${HP.aboutNote(x)}`;
+}
+
+// ---------------- look 4 (R-412; mockups J2, J3, N5), only while ?look4=1 ----------------
+// The same letter, drafts, send code and Mahalo as above and in helper.js; only the page around them is drawn again: the ocean top with
+// the day-first deadline block (the kit's), one white sheet for the letter, the optional email, today's public-record paragraph
+// (HP.aboutNote), and the one orange button. The email kind is ONE screen (N5): V2.seq gives it only 'v2l'.
+const HST = 'Pacific/Honolulu';
+// The ocean block: the deadline for testimony, else (an email, or no deadline) the hearing's own day, time and room.
+function l4Hero(x) {
+  const { h } = x;
+  let dl = isEmail(x) ? '' : K.deadline({ due: h.testimony_deadline, hearing: h.scheduled_at });
+  if (!dl) {
+    const wd = new Date(h.scheduled_at).toLocaleDateString('en-US', { timeZone: HST, weekday: 'short' }), md = new Date(h.scheduled_at).toLocaleDateString('en-US', { timeZone: HST, month: 'short', day: 'numeric' });
+    const room = roomLabel(h.room);
+    dl = `<div class="l4-dl" data-dl="hearing"><div class="l4-dl-label">Hearing</div><div class="l4-dl-when"><span class="l4-dl-day">${esc(wd)}</span><span class="l4-dl-time">${esc(timeWord(h.scheduled_at))}</span></div>
+      <div class="l4-dl-count">${esc(md)}${/^Room /.test(room) ? ` · ${esc(room)}` : ''}</div></div>`;
+  }
+  return K.hero({ body: dl });
+}
+// Today's optional email box and its help line, as helper.js's About you draws them (aboutScreen): same words, same ids (hp-email, hp-email-help),
+// so helper.js's own typing, saving and checking-on-leaving run on it. Asked only of someone with no profile yet, as there.
+function l4Email(x) {
+  if (S.session || hasProfile()) return '';
+  const bad = x.errs.email;
+  return `<div class="field l4l-email"><label for="hp-email">Your email <span class="hp-opt">(optional)</span></label>
+      <input id="hp-email" name="email" type="email" inputmode="email" autocomplete="email" autocapitalize="off" spellcheck="false" enterkeyhint="next" value="${esc(x.email)}"
+        aria-describedby="${bad ? 'hp-email-err ' : ''}hp-email-help"${bad ? ' aria-invalid="true"' : ''}>${bad ? HP.errHTML('email') : ''}
+      <span class="help" id="hp-email-help">We’ll email you when a bill on your issues has a hearing. No password.${isEmail(x) ? '' : ' Your email is never part of your letter.'}</span></div>`;
+}
+function l4Letter(x) {
+  const { h } = x, mail = isEmail(x), parts = HP.partsOf(x), due = mail ? null : dueInfo(h), word = mail ? 'email' : 'letter';
+  const ls = lines(x), says = HP.saysBox(x, ['why']);
+  const hint = ls ? '<p class="v2-hint" id="v2-hint">Tap a line to keep it or leave it out.</p>' : mail ? '<p class="v2-hint" id="v2-hint">Read it over and change anything you like.</p>' : '';
+  const nm = x.name.trim();
+  const nameBox = `<div class="field l4l-namef"><label for="hp-name">Your name</label>
+      <input id="hp-name" name="name" type="text" autocomplete="name" autocapitalize="words" enterkeyhint="done" placeholder="Your full name" value="${esc(x.name)}"${x.errs.name ? ' aria-invalid="true" aria-describedby="hp-name-err"' : ''}>${x.errs.name ? HP.errHTML('name') : ''}</div>`;
+  const to = mail ? `<div class="l4l-to"><p class="l4l-lab">To</p>${x.to.map(t => `<p class="l4l-who">${esc(t.label)}</p>`).join('')}
+      <p class="l4l-lab">Subject</p><p class="l4l-subj" data-v2-part="subject">${esc(x.subject)}</p></div>` : '';
+  const top = mail ? '' : `<p class="v2-head">${parts.head.split('\n').map(esc).join('<br>')}</p>`;
+  const sign = mail ? `<div class="v2-sign">${signoffLine(x)}<p class="l4l-sig" data-l4-name>${esc(nm || 'your name')}</p>${signoffOptions(x)}</div>`
+    : `<div class="v2-sign">${signoffLine(x)}${signed(x)}${signoffOptions(x)}</div>`;
+  return `${l4Hero(x)}
+    <div class="l4l-in${mail ? ' l4l-one' : ''}">
+      <h1 class="l4l-h" id="hp-sh" tabindex="-1">${mail ? 'Your message' : 'Your letter'}</h1>
+      <div class="l4l-stance">${stanceLine(x, hint)}</div>
+      ${HP.friendLine(x)}${due?.late ? HP.lateBanner(h) : ''}${HP.welcomeBack()}
+      ${mail ? nameBox + to : ''}
+      <article class="v2-paper" aria-label="Your ${word}">
+        ${top}
+        <p>${esc(parts.dear)}</p>
+        <p data-v2-part="open">${esc(parts.open)}</p>
+        ${ls}
+        ${ownBox(x)}
+        <p data-v2-part="ask"${parts.ask ? '' : ' hidden'}>${esc(parts.ask)}</p>
+        ${sign}
+      </article>
+      ${says}${l4Email(x)}<div class="l4l-note">${HP.aboutNote(x)}</div>
+      ${mail ? l4MailSend(x) : ''}
+      ${l4End(x)}
+    </div>`;
+}
+// The end of each look-4 screen, in the flow (mockups J2, J3, N5: nothing is pinned, so the first big button seen is the send button):
+// J2 the orange "Next: send it", J3 and N5 the outlined "I already sent it"; then "I'll finish later".
+function l4End(x) {
+  const mail = isEmail(x), later = btn('I’ll finish later', { kind: 'text', sm: true, attrs: { 'data-hp': 'later' } });
+  const main = x.busy ? `<button type="button" class="l4-second" aria-busy="true">${icon('loader-circle')}<span>Saving…</span></button>`
+    : x.screen === 'v2l' && !mail ? K.mainButton(`<span>${nextWords(x)}</span>${icon('arrow-right')}`, { 'data-hp': 'next', id: 'l4-next' })
+    : K.secondButton('I already sent it', { 'data-hp': mail ? 'mailsent' : 'sent', id: 'l4-sent' });
+  return `<div class="l4l-end">${main}${x.busy ? '' : later}</div>`;
+}
+// N5, under the letter: "Send your email", the mail app / Gmail / Outlook.com buttons (today's emailSends), and the copy buttons.
+function l4MailSend(x) {
+  return `<section class="l4l-send" aria-labelledby="l4l-send-h"><h2 class="l4l-h2" id="l4l-send-h">Send your email</h2>
+      <p class="l4l-sub">Choose where you write email. Each one opens a new email with everything filled in.${x.autoCopied ? ' It is copied, just in case.' : ''}</p>
+      ${emailSends(x)}
+      <p class="l4l-sub l4l-parts-p">Use another email service? Copy each part and paste it in.</p>
+      <div class="l4l-copies">${[['to', 'Copy address', 'at-sign'], ['subject', 'Copy subject', 'copy'], ['body', 'Copy message', 'copy']].map(([k, l, ic]) => btn(l, { kind: 'text', sm: true, icon: ic, attrs: { 'data-hp': 'copypart', 'data-part': k, id: 'v2-ep-' + k } })).join('')}</div>
+      ${x.partChip ? `<span class="okmsg" role="status">${icon('check')}${esc(x.partChip)}</span>` : ''}
+      ${x.failMsg ? `<div class="inlinemsg" role="alert">${icon('circle-alert')}<span>${esc(x.failMsg)}</span></div>` : ''}</section>`;
+}
+// J3: send the testimony. "Open the Capitol page" (it copies the letter and opens the site, as today), the way out by email under it, the
+// steps on the Capitol page as a card with "Copy my testimony", then the notes, and "What you're sending" folded away.
+function l4Send(x) {
+  const { h } = x, date = new Date(h.scheduled_at).toLocaleDateString('en-US', { timeZone: HST, weekday: 'short', month: 'short', day: 'numeric' });
+  const chairs = HP.chairsTo(h.committee).some(t => t.email || t.url);
+  const first = x.acctStep ? `<p class="l4l-first"><b>First time sending testimony?</b> The Capitol asks for a free account: choose <b>Submit Testimony</b>, then <b>Register</b>. They email you a link to confirm. About 10 minutes the first time.</p>` : '';
+  const steps = [`Pick the hearing on <b class="hp-nw">${esc(date)}</b>`, `Choose <b>${HP.formWord(sideOf(x))}</b>`, 'Choose <b>Individual</b>', 'Choose <b>Written testimony only</b>, unless you’re speaking',
+    'Paste your letter and submit. Look for the <b>green box</b>. That means it went through.'];
+  return `${l4Hero(x)}
+    <div class="l4l-in">
+      <h1 class="l4l-h" id="hp-sh" tabindex="-1">Send your testimony</h1>
+      <p class="l4l-sub l4l-lede">Your testimony goes in on the Capitol’s website.${x.autoCopied ? ' It is copied, just in case.' : ''}</p>
+      ${HP.welcomeBack()}
+      ${DEMO ? notice('Practice: this copies your testimony and opens nothing. On the real tracker it takes you to the Capitol website.') : ''}
+      <div class="l4l-main">${K.mainButton(`<span>Open the Capitol page</span>${icon('external-link')}`, { 'data-hp': 'copyopen', id: 'v2-copyopen' })}
+        <p class="l4l-sendsub">Copies your testimony and opens the Capitol website in a new tab. Paste it there.</p></div>
+      ${chairs ? K.secondButton('Email the chair instead · 2 min, no account', { 'data-hp': 'v2-email', id: 'v2-email' }) : ''}
+      ${first}
+      <section class="l4l-card" aria-labelledby="l4l-cap-h"><h2 class="l4l-h2" id="l4l-cap-h">On the Capitol page</h2>
+        <ol class="l4l-steps">${steps.map((s, i) => `<li><span class="l4l-n" aria-hidden="true">${i + 1}</span><span class="l4l-st">${s}</span>${i === 4 ? `<span class="l4l-ok" aria-hidden="true">${icon('check')}</span>` : ''}</li>`).join('')}</ol>
+        <div class="l4l-tear" aria-hidden="true"></div>
+        ${K.secondButton(`${icon('copy')}<span>Copy my testimony</span>`, { 'data-hp': 'v2-copymine', id: 'v2-copymine' })}
+        <p class="l4l-sendsub" id="v2-mine-sub">${x.chip === 'mine' ? `<span class="okmsg">${icon('check')}Copied</span>` : 'Copies just your testimony.'}</p></section>
+      ${HP.capitolNotes(true)}
+      ${x.failMsg ? `<div class="inlinemsg" role="alert">${icon('circle-alert')}<span>${esc(x.failMsg)}</span></div>` : ''}
+      <details class="l4l-fold" data-l4-fold><summary><span class="l4l-fold-t"><b>What you’re sending</b><small>Read it, change it, or copy the parts one at a time</small></span>${icon('chevron-right')}</summary>
+        ${sendingBox(x)}
+        ${partsRow(x, 'testimony', [['name', 'Copy name', 'user'], ['position', 'Copy position', 'copy'], ['testimony', 'Copy testimony', 'copy']], x.chip && x.chip !== 'mine' && x.chip !== 'fail' ? BITS[x.chip][0] : '')}</details>
+      ${l4End(x)}
+    </div>`;
 }
 
 // ---------------- screen 2: send ----------------
@@ -312,18 +427,20 @@ V2.foot = (x, { row, back, later }) => {
   if (x.v3 && x.screen === 'done' && V3.foot) return V3.foot(x, { row });   // version 3's Mahalo draws its own bar (pub/v3/thanks.js)
   const busy = `<button type="button" class="btn primary hp-main" aria-busy="true">${icon('loader-circle')}<span>Saving…</span></button>`;
   switch (x.screen) {
-    case 'v2l': return row(`<button type="button" class="btn text hp-back" data-hp="close">${icon('chevron-left')}<span>Back</span></button>`
+    case 'v2l': if (L4) return '';   // look 4: no pinned bar; the buttons end the screen, in the flow (l4End)
+      return row(`<button type="button" class="btn text hp-back" data-hp="close">${icon('chevron-left')}<span>Back</span></button>`
       + btn(nextWords(x), { kind: 'primary', iconEnd: 'arrow-right', cls: 'hp-main', attrs: { 'data-hp': 'next' } }), later);
     // The send screen, one for both kinds: Back, then "I already sent it" and "I'll finish later" as text links (the send buttons are in the page).
     // The act is recorded as each kind's own: testimony 'sent' (helper.js's confirmSent), email 'mailsent' (confirmMail).
-    case 'v2s': return row(back + (x.busy ? busy : ''), x.busy ? '' : btn('I already sent it', { kind: 'text', sm: true, attrs: { 'data-hp': isEmail(x) ? 'mailsent' : 'sent' } }) + later);
+    case 'v2s': if (L4) return '';
+      return row(back + (x.busy ? busy : ''), x.busy ? '' : btn('I already sent it', { kind: 'text', sm: true, attrs: { 'data-hp': isEmail(x) ? 'mailsent' : 'sent' } }) + later);
     case 'v2own': return row(back + HP.capitolLink(x.b, x.h, 'Testify at the Capitol site', { kind: 'primary', cls: 'hp-main' }), later);
     default: return null;   // every Mahalo is helper.js's own
   }
 };
 
 // ---------------- taps ----------------
-V2.click = (a, t) => {
+V2.click = (a, t, e) => {
   const x = S.helper;
   if (x.v3 && x.screen === 'done' && V3.click?.(a, t)) return true;   // version 3's Mahalo (pub/v3/thanks.js)
   if (x.v3) switch (a) {
@@ -332,6 +449,10 @@ V2.click = (a, t) => {
     case 'v3-retown': x.townEdit = true; HP.paint({ focus: 'hp-town' }); return true;
   }
   switch (a) {
+    case 'send': if (L4 && isEmail(x)) {   // look 4's email is one screen: the name is asked before the mail opens
+      x.touched = true; const n = dlg()?.querySelector('#hp-name'); if (n) x.name = n.value;
+      if (!x.name.trim()) { e?.preventDefault(); HP.setErr('name', true); dlg()?.querySelector('#hp-name')?.focus(); dlg()?.querySelector('#hp-name')?.scrollIntoView({ block: 'center' }); return true; }
+    } return false;
     case 'v2-change': x.stanceOpen = !x.stanceOpen; HP.paint({ focus: 'v2-change' }); return true;
     case 'v2-stance': pickStance(x, t.dataset.v); return true;
     case 'v2-strong': x.mild = !x.mild; x.touched = true; rewrite(x); HP.paint({ focus: 'v2-change' }); return true;
@@ -403,13 +524,15 @@ function toNext(x) {
   const d = dlg(); if (!d) return;
   for (const f of ['name', 'why']) { const el = d.querySelector('#hp-' + f); if (el) x[f] = el.value; }
   const town = d.querySelector('#hp-town'); if (town) HP.saveMe({ town: town.value.trim() });
-  const bad = [...(!x.name.trim() ? ['name'] : []), ...((needsOwn(x) || (x.v3 && x.ownWords)) && !x.why.trim() ? ['why'] : [])];
+  const em = d.querySelector('#hp-email'), mailBad = !!em && !!em.value.trim() && !validEmail(em.value.trim());   // optional: empty is never an error; typed, it must be an address
+  if (em) { x.email = em.value; HP.setErr('email', mailBad); }
+  const bad = [...(!x.name.trim() ? ['name'] : []), ...(mailBad ? ['email'] : []), ...((needsOwn(x) || (x.v3 && x.ownWords)) && !x.why.trim() ? ['why'] : [])];
   ['name', 'why'].forEach(f => { if (d.querySelector('#hp-' + f)) HP.setErr(f, bad.includes(f)); });
   if (bad.length) {
     // A name shown as plain text is never empty; the box that must be filled gets the focus and the plain message.
     d.querySelector('#hp-' + bad[0])?.focus(); d.querySelector('#hp-' + bad[0])?.scrollIntoView({ block: 'center' }); return;
   }
-  HP.saveMe({ why: x.why, whyBill: x.b.id });   // (the sign-off is kept only when they choose one, setClosing)
+  HP.saveMe({ why: x.why, whyBill: x.b.id, ...(em ? { email: x.email.trim() } : {}) });   // (the sign-off is kept only when they choose one, setClosing)
   if (x.name.trim() && (x.name.trim() !== x.name0 || x.name.trim() !== myName())) { saveProfile({ name: x.name.trim() }).catch(e => console.warn('profile:', e?.message || e)); x.name0 = x.name.trim(); }
   rewrite(x);
   advance(x);
@@ -432,8 +555,8 @@ function toEmail(x) {
   HP.openMark.set({ mode: 'email', b: x.b.id, h: x.h.id, o: { mode: 'email', bill: x.b.id, hearing: x.h.id } });
   const d = dlg(); if (d) { d.dataset.key = [x.mode, x.b.id, x.h.id, x.code].join('|'); d.classList.add('hp-mail'); }
   Object.assign(x, { autoCopied: false, chip: '', partChip: '', failMsg: '', opened: '' });
-  HP.copyText(x.letter).then(ok => { if (S.helper === x && x.screen === 'v2s') { x.autoCopied = ok; HP.paint(); } });
-  HP.goTo('v2s');
+  HP.copyText(x.letter).then(ok => { if (S.helper === x && (x.screen === 'v2s' || x.screen === 'v2l')) { x.autoCopied = ok; HP.paint(); } });
+  HP.goTo(L4 ? 'v2l' : 'v2s');   // look 4's email is one screen
 }
 
 // ---------------- typing ----------------
@@ -452,6 +575,7 @@ V2.input = (e, t) => {
     if (x.errs.name && t.value.trim()) HP.setErr('name', false);
     HP.syncLetter(x);
     patchPaper(x);   // "My name is ..." follows the box; the signature is the box itself
+    dlg()?.querySelectorAll('[data-l4-name]').forEach(el => { el.textContent = t.value.trim() || 'your name'; });   // look 4's email: the signature line under the sign-off
     return true;
   }
   if (t.id === 'hp-town' && x.v3) {   // the town, typed as they go: "I live in Hilo." follows the box
