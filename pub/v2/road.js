@@ -14,6 +14,11 @@
 // ~1.5 s, eased, no overshoot (A-10); under Reduce Motion every timeline jumps to its end.
 import { S, esc, blurb, codesOf, CHAMBER_NAME, DEMO } from '../core.js';
 import { issueBand, CAPITOL } from '../art.js';
+import { app } from '../kernel.js';
+// Look 4 (R-412, ?look4=1): the same road in look 4's colours (pub/l4/road.css). With the switch off nothing below changes.
+const L4 = () => !!(app && app.look4 && app.look4());
+const INK = () => L4() ? '#12303A' : 'var(--p900)', TAGC = () => L4() ? '#12303A' : 'var(--p700)', LGREY = () => L4() ? '#3F535B' : 'var(--n400)', TAGG = () => L4() ? '#4A5E66' : 'var(--n400)';
+if (typeof document !== 'undefined' && L4() && !document.querySelector('link[href$="l4/road.css"]')) { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = new URL('../l4/road.css', import.meta.url).href; document.head.appendChild(l); }
 
 // ---------------------------------------------------------------- the road (360 x 300): two rows joined by one bend
 const NS = 'http://www.w3.org/2000/svg';
@@ -92,10 +97,64 @@ const warm = () => `<rect y="16" width="360" height="22" fill="var(--o50)"/><cir
 // "after Do nothing": the land and sky flatten toward the cool neutrals, a grey cloud in front of the sun
 const dim = () => `<rect width="360" height="300" fill="var(--n100)" opacity=".5"/><circle cx="62" cy="21" r="11" fill="var(--n100)" opacity=".7"/>${cloud(68, 24, 1.05, 'var(--n300)')}`;
 
+
+// ---------------------------------------------------------------- look 4's island (R2-Road.dc.html and its siblings; colours in docs/requests/R-412/ROAD-LOOK4-ISLAND.md)
+// The land's colours are custom properties (pub/l4/road.css registers them) so "Do nothing" can turn the whole island quiet with one class.
+const sheet4 = (grey, k) => `<g data-k="${k}"${grey ? ' style="opacity:0"' : ''}><path d="M0 2Q0 0 2 0H22L28 6V38Q28 40 26 40H2Q0 40 0 38Z" fill="${grey ? '#E9EEEA' : '#FFFFFF'}" stroke="${grey ? '#6C7F86' : '#063B52'}" stroke-width="2"/><rect x="-3" y="5" width="20" height="8" rx="2" fill="${grey ? '#8FA39C' : '#00698E'}"/><path d="M5 22h16M5 29h16" stroke="${grey ? '#B9C5BF' : '#4DBCEA'}" stroke-width="3" stroke-linecap="round"/></g>`;
+const PIN = '--p700:#00698E;--p400:#39BFEE;--o400:#F68B2C;--o600:#AD560F;--n900:#142B35;--n700:#344852;--n500:#52636B;--p900:#093546;';   // HIPHI's people keep today's colours
+function world4() {
+  const V = (n, d) => `var(--l4${n},${d})`;
+  const cap = capitol(88, 232).replace(/var\(--p200\)/g, V('cone', '#4DBCEA')).replace('rx="5" fill="var(--p300)"', `rx="5" fill="${V('pool', '#4DBCEA')}"`).replace(/var\(--p300\)/g, V('coneS', '#00698E')).replace(/var\(--p600\)/g, V('col', '#FFFFFF')).replace(/var\(--p800\)/g, '#063B52').replace(/var\(--p900\)/g, '#12303A').replace(/var\(--p100\)/g, '#E3F4FB');
+  const pm = (x, y, h, f) => palm(x, y, h, f).replace(/#5E9B2A/g, V('palm', '#1F6E52')).replace(/#A8714C/g, V('trunk', '#A8714C'));
+  const bl = (x, y, r, c) => bloom(x, y, r, c).replace('#F9D56E', '#F4B223').replace('var(--o200)', '#FFF8EF');
+  const sh = (cx, cy, r) => `<circle cx="${cx}" cy="${cy}" r="${r}" fill="${V('shrub', '#2F8F6B')}"/>`;
+  return `<g transform="translate(0 18)"><path d="M334 38V51H344Z" fill="#FFFFFF"/><path d="M332 40V51H326Z" fill="#FFFFFF" opacity=".85"/><path d="M324 52H346L342 56H328Z" fill="#4DBCEA"/></g>
+  <path d="${ISLAND}" transform="translate(3 6)" fill="#021F2D" stroke="#021F2D" stroke-width="20" stroke-linejoin="round" opacity=".5"/>
+  <path d="${ISLAND}" fill="#0A5573" stroke="#0A5573" stroke-width="22" stroke-linejoin="round"/><path d="${ISLAND}" fill="#4DBCEA" stroke="#4DBCEA" stroke-width="12" stroke-linejoin="round" opacity=".7"/>
+  <path d="${ISLAND}" fill="#F1E4CF" stroke="#F1E4CF" stroke-width="5" stroke-linejoin="round"/><path d="${ISLAND}" fill="${V('land', '#7BC47F')}"/>
+  <clipPath id="tr-isl"><path d="${ISLAND}"/></clipPath><g clip-path="url(#tr-isl)">${koolau('f', 70, 334, 116, [104, 86, 72, 66, 74, 63, 69, 80, 92, 106], V('farS', '#2F8F6B'), V('farF', '#26795A'))}${koolau('n', 30, 300, 118, [112, 95, 82, 88, 78, 86, 82, 92, 104, 118], V('nearS', '#1F6E52'), V('nearF', '#185A43'))}
+  <path d="M20 104C90 94 160 102 210 98C260 94 310 100 340 106V116H20Z" fill="#FFFFFF" opacity=".3"/><path d="M20 112C90 102 150 109 200 107C250 105 300 107 340 112V140H20Z" fill="${V('land', '#7BC47F')}"/></g>
+  ${pm(40, 100, 24, 1)}${pm(49, 102, 17, -1)}${pm(318, 268, 24, -1)}${pm(309, 270, 17, 1)}${sh(30, 254, 6)}${sh(38, 255, 5)}${bl(28, 252, 4.5)}${bl(36, 251, 4)}${bl(40, 256, 3.6, 'var(--o200)')}${cap}`;
+}
+function roadSVG4(E, o) {
+  const A = stopAt(o); place(A);
+  const nm = ids(E), [bx, by] = (({ x, y }) => [x, y])(pt(rest(A))), num = esc(E.num), w = Math.round((String(E.num).length + 8) * 6.4 + 12), tx = Math.min(Math.max(bx - 3.8, 24 + w / 2), 336 - w / 2);
+  const text = { S1: `${E.start}`, S2: 'committees', V: `${E.start} vote`, C1: `${E.other}`, C2: 'committees', O: `${E.other} vote`, G: nm[4], Law: 'Law' };
+  const grpOf = i => LAB.filter(l => l[0] === i).map(([, x, y, key]) => `<text x="${key === 'C1' || key === 'C2' ? 289 : x}" y="${y}" text-anchor="middle">${esc(text[key])}</text>`).join('');
+  const d = ROAD, F = 'font-family="Figtree, system-ui, -apple-system, sans-serif"';
+  const road = (c1, c2, c3, c4) => `<path d="${d}" transform="translate(0 2)" stroke="${c1[0]}" stroke-width="14" fill="none" stroke-linecap="round" opacity="${c1[1]}"/><path d="${d}" stroke="${c2}" stroke-width="14" fill="none" stroke-linecap="round"/><path d="${d}" transform="translate(0 -.6)" stroke="${c3}" stroke-width="10.5" fill="none" stroke-linecap="round"/><path d="${d}" stroke="${c4}" stroke-width="2.2" stroke-dasharray="4 6" fill="none" stroke-linecap="round"/>`;
+  const tick4 = (i, [x, y]) => `<g transform="translate(${x} ${y})"><g data-k="t${i}" style="opacity:0"><circle r="9" fill="#063B52"/>${check(0, 0, 1).replace('var(--n0)', '#FFFFFF')}</g></g>`;
+  const stop4 = (i, [x, y], r = 9) => `<circle data-k="o${i}" cx="${x}" cy="${y}" r="${r - 1.5}" fill="#FFFFFF" stroke="#00698E" stroke-width="3"/><circle data-k="g${i}" cx="${x}" cy="${y}" r="${r - 1.5}" fill="#F2F5F3" stroke="#8FA39C" stroke-width="3" style="opacity:0"/>`;
+  const card = `<g data-k="card"><g data-k="ce"><rect x="${CARD.x}" y="${CARD.y}" width="${CARD.w}" height="${CARD.h}" rx="7" fill="#FFFFFF" fill-opacity=".7" stroke="#00698E" stroke-width="2" stroke-dasharray="5 4"/><text x="${CARD.x + CARD.w / 2}" y="${CARD.y + 25}" font-size="13" font-weight="700" fill="#4A5E66" text-anchor="middle">Hearing</text></g>
+      <g data-k="cs" style="opacity:0"><rect x="${CARD.x + 2}" y="${CARD.y + 3}" width="${CARD.w}" height="${CARD.h}" rx="7" fill="#063B52" opacity=".18"/><rect x="${CARD.x}" y="${CARD.y}" width="${CARD.w}" height="${CARD.h}" rx="7" fill="#FFFFFF"/>
+        <clipPath id="tr-wipe"><rect data-k="wipe" x="${CARD.x}" y="${CARD.y}" width="0" height="20"/></clipPath><g clip-path="url(#tr-wipe)"><path d="M${CARD.x} ${CARD.y + 7}a7 7 0 0 1 7 -7h${CARD.w - 14}a7 7 0 0 1 7 7v11h-${CARD.w}z" fill="#00698E"/><text x="${CARD.x + CARD.w / 2}" y="${CARD.y + 13.5}" font-size="13" font-weight="700" fill="#FFFFFF" text-anchor="middle">Hearing</text></g>
+        <g transform="translate(${CARD.x + 14} ${CARD.y + 29})"><g data-k="ck"><circle r="7" fill="#00698E"/>${check(0, 0, .75).replace('var(--n0)', '#FFFFFF')}</g></g><path d="M${CARD.x + 27} ${CARD.y + 26}h34M${CARD.x + 27} ${CARD.y + 32.5}h22" stroke="#4DBCEA" stroke-opacity=".45" stroke-width="3" stroke-linecap="round"/></g></g>`;
+  const sign = (k, word) => `<g data-k="${k}" style="opacity:0"><rect x="${CARD.x + 34}" y="${CARD.y + 40}" width="4" height="12" rx="1.5" fill="#4A5E66"/><rect x="${CARD.x - 2}" y="${CARD.y + 3}" width="${CARD.w + 4}" height="41" rx="7" fill="#FFFFFF"/><rect x="${CARD.x - 2}" y="${CARD.y + 3}" width="${CARD.w + 4}" height="5" rx="2.5" fill="#4A5E66"/><text x="${CARD.x + CARD.w / 2}" y="${CARD.y + 29}" font-size="13" font-weight="700" fill="#12303A" text-anchor="middle">${word}</text></g>`;
+  const young4 = `<g data-k="q0">${at(148, 232, .66, young(148, 232))}</g>`;
+  return `<svg class="tr-sv" viewBox="10 48 340 255" aria-hidden="true" focusable="false"><defs><mask id="tr-gm" maskUnits="userSpaceOnUse" x="0" y="0" width="360" height="300"><path data-k="creep" d="${d}" stroke="#fff" stroke-width="32" fill="none" style="stroke-dasharray:0 3000"/></mask></defs>
+    ${world4()}
+    ${road(['#2F8F6B', .45], '#F1E4CF', '#FFF8EF', '#D8C4A0')}<path data-k="trav" d="${d}" stroke="#00698E" stroke-width="4" fill="none" stroke-linecap="round" style="stroke-dasharray:0 3000"/>
+    <g mask="url(#tr-gm)">${road(['#8FA9A0', .45], '#D5DDD8', '#E9EEEA', '#B9C5BF')}</g>
+    ${P.map((p, i) => stop4(i, p, i === 5 ? 10 : 9)).join('')}${P.slice(0, 5).map((p, i) => tick4(i, p)).join('')}
+    <g data-k="h"><circle cx="${P[A][0]}" cy="${P[A][1]}" r="8.25" fill="#4DBCEA" stroke="#063B52" stroke-width="1.5"/><circle cx="${P[A][0]}" cy="${P[A][1]}" r="3.5" fill="#FFFFFF"/></g>
+    <g data-k="cw" transform="translate(-4 4)">${card}
+    <g style="${PIN}"><g data-k="who"><g transform="translate(${PD[0]} ${PD[1]})"><g data-k="p0">${at(168, 230, .62, grown(168, 230))}</g><g data-k="p1">${at(190, 230, .66, `<g data-k="down">${older(190, 230, {}, 0)}</g><g data-k="up" style="opacity:0">${older(190, 230, {}, 1)}</g>`)}</g></g></g>
+    <g data-k="who3"><g transform="translate(${PD[0]} ${PD[1]})"><g data-k="q0">${at(148, 232, .66, young(148, 232))}</g><g data-k="q1">${at(168, 230, .62, grown(168, 230, { shirt: 'var(--p400)', skin: '#C68A5E', hair: '#5A3A22', pants: 'var(--n500)' }))}</g><g data-k="q2">${at(192, 230, .66, `<g data-k="qdown">${older(192, 230, { shirt: '#F4B223', skin: '#A8714C' }, 0)}</g><g data-k="qup" style="opacity:0">${older(192, 230, { shirt: '#F4B223', skin: '#A8714C' }, 1)}</g>`)}</g></g></g></g>
+    <g transform="translate(${CARD.x + 36} ${CARD.y + 18})"><g data-k="mail" style="opacity:0">${mailG}</g></g>
+    ${[0, 1, 2].map(i => `<g transform="translate(${CARD.x + 42 + i * 6} ${CARD.y + 31 - i * 2})"><g data-k="n${i}" style="opacity:0"><g transform="scale(.85)">${noteG}</g></g></g>`).join('')}
+    ${petals('pc')}</g>${petals('px')}
+    ${P.slice(0, 6).map((_, i) => `<g data-k="L${i}" ${F} font-size="13" font-weight="600" letter-spacing="-0.3" stroke="var(--l4land,#7BC47F)" stroke-width="3" stroke-linejoin="round" paint-order="stroke" style="fill:#12303A">${grpOf(i)}</g>`).join('')}
+    <circle data-k="halo" r="18" fill="none" stroke="#4DBCEA" stroke-width="3" style="opacity:0"/>
+    <g data-k="bill" transform="translate(${bx.toFixed(1)} ${by.toFixed(1)})"><g transform="scale(.78) translate(-14 -20)">${sheet4(0, 'bw')}${sheet4(1, 'bg')}</g></g>
+    ${o.none ? '' : `<g data-k="tag" transform="translate(${tx.toFixed(1)} 165)"><rect x="${-w / 2}" y="0" width="${w}" height="17" rx="8.5" fill="#FFFFFF"/><text data-k="tagt" y="12.9" ${F} font-size="13" font-weight="700" fill="#12303A" text-anchor="middle">${num} is here</text></g>`}
+    ${sign('s1', 'No hearing')}${sign('s2', 'Held')}</svg>`;
+}
+
 // ---------------------------------------------------------------- the road drawing
 const ids = E => { const nm = [`${E.start} committees`, `${E.start} vote`, `${E.other} committees`, `${E.other} vote`, E.x && E.x.ballot ? 'The voters' : 'Governor']; return nm; };
 const stopAt = o => { const a = +(o && o.at) || 0; return a === 2 ? 2 : a === 1 || a === 3 ? a : 0; };
 function roadSVG(E, o) {
+  if (L4()) return roadSVG4(E, o);
   const A = stopAt(o); place(A);
   const nm = ids(E), [bx, by] = (({ x, y }) => [x, y])(pt(rest(A))), num = esc(E.num), w = Math.round((num.length + 8) * 6.9 + 14), tx = Math.min(Math.max(bx, 16 + w / 2), 344 - w / 2);
   const text = { S1: `${E.start}`, S2: 'committees', V: `${E.start} vote`, C1: `${E.other}`, C2: 'committees', O: `${E.other} vote`, G: nm[4], Law: 'Law' };
@@ -164,9 +223,9 @@ function reset(A, { card = '', ringAt = A } = {}) {
   ['p0', 'p1', 'q0', 'q1', 'q2'].forEach(k => sty(k, 'opacity', 0));
   sty('up', 'opacity', 0); sty('down', 'opacity', 1); sty('qup', 'opacity', 0); sty('qdown', 'opacity', 1);
   sty('creep', 'strokeDasharray', '0 3000'); sty('trav', 'strokeDasharray', `${rest(A).toFixed(1)} 3000`);
-  for (let i = 0; i < 6; i++) { sty(`g${i}`, 'opacity', 0); sty(`L${i}`, 'fill', 'var(--p900)'); if (i < 5) sty(`t${i}`, 'opacity', i < A ? 1 : 0); const t = el(`t${i}`); if (t) t.removeAttribute('transform'); }
+  for (let i = 0; i < 6; i++) { sty(`g${i}`, 'opacity', 0); sty(`L${i}`, 'fill', INK()); if (i < 5) sty(`t${i}`, 'opacity', i < A ? 1 : 0); const t = el(`t${i}`); if (t) t.removeAttribute('transform'); }
   el('bill').setAttribute('transform', `translate(${b.x.toFixed(1)} ${b.y.toFixed(1)})`); sty('bw', 'opacity', 1); sty('bg', 'opacity', 0);
-  sty('tag', 'opacity', 1); sty('tagt', 'fill', 'var(--p700)');
+  sty('tag', 'opacity', 1); sty('tagt', 'fill', TAGC()); sty('h', 'opacity', 1); if (TS.svg) TS.svg.classList.remove('l4q'); { const cw = el('cw'); if (cw) cw.setAttribute('transform', 'translate(-4 4)'); }
   const h = el('halo'); h.setAttribute('cx', r.x.toFixed(1)); h.setAttribute('cy', r.y.toFixed(1)); h.style.opacity = 0;
   ['pc', 'px'].forEach(k => el(k).querySelectorAll('ellipse').forEach(p => p.setAttribute('opacity', 0)));
   sty('ce', 'opacity', card === 'empty' ? 1 : 0); sty('cs', 'opacity', card === 'set' ? 1 : 0); el('wipe').setAttribute('width', card === 'set' ? CARD.w : 0); sty('ck', 'opacity', 1);
@@ -176,8 +235,9 @@ function reset(A, { card = '', ringAt = A } = {}) {
 function greyOut(A, sign, cardTo) {
   const L0 = rest(A), tot = mp().tot;
   return [{ at: 0, dur: 1100, fn: creep(L0 + 4), ease: t => t },
-    ...[0, 1, 2, 3, 4, 5].filter(i => i >= A).map(i => ({ at: 1100 * Math.max(0, sl(i) - L0) / (tot - L0), dur: 250, fn: e => { sty(`g${i}`, 'opacity', e); if (i > A) sty(`L${i}`, 'fill', e > 0 ? 'var(--n400)' : 'var(--p900)'); } })),
-    { at: 200, dur: 900, fn: opa('dim') }, { at: 300, dur: 500, fn: e => { sty('bw', 'opacity', 1 - e); sty('bg', 'opacity', e); sty('tagt', 'fill', e > .5 ? 'var(--n400)' : 'var(--p700)'); } },
+    ...[0, 1, 2, 3, 4, 5].filter(i => i >= A).map(i => ({ at: 1100 * Math.max(0, sl(i) - L0) / (tot - L0), dur: 250, fn: e => { sty(`g${i}`, 'opacity', e); if (i === A) sty('h', 'opacity', 1 - e); if (i > A) sty(`L${i}`, 'fill', e > 0 ? LGREY() : INK()); } })),
+    { at: 200, dur: 900, fn: L4() ? (e => { if (TS.svg) TS.svg.classList.toggle('l4q', e > 0); }) : opa('dim') }, { at: 300, dur: 500, fn: e => { sty('bw', 'opacity', 1 - e); sty('bg', 'opacity', e); sty('tagt', 'fill', e > .5 ? TAGG() : TAGC()); } },
+    { at: 300, dur: 700, fn: e => { const q = el('cw'); if (q) q.setAttribute('transform', `translate(${(-4 + 4 * e).toFixed(2)} 4)`); } },
     { at: 300, dur: 700, fn: opa('card', 1, cardTo) }, { at: 1000, dur: 350, fn: rise(sign, 12), ease: out }];
 }
 // one scene: what it starts from and the steps that move it to its end picture
@@ -196,7 +256,7 @@ function scene(st, A) {
   if (st === 'no2') return { r: { card: 'set' }, steps: greyOut(A, 's2', .5) };
   // test: three notes arc onto the card one after another, then the bill rides on, the stop it left gets its check and petals
   const hands = [[150, 190], [170, 176], [200, 186]].map(([x, y]) => [x + PD[0], y + PD[1]]), ln = [0, 1, 2].map(i => [CARD.x + 42 + i * 6, CARD.y + 31 - i * 2]);
-  return { r: { card: 'set', ringAt: Math.min(A + 1, 5) }, steps: [{ at: 0, dur: 250, fn: e => sty('tag', 'opacity', 1 - e) },
+  return { r: { card: 'set', ringAt: Math.min(A + 1, 5) }, steps: [{ at: 0, dur: 250, fn: e => { sty('tag', 'opacity', 1 - e); sty('h', 'opacity', 1 - e); } },
     { at: 0, dur: 350, fn: rise('q0', 8), ease: out }, { at: 70, dur: 350, fn: rise('q1', 8), ease: out }, { at: 140, dur: 350, fn: rise('q2', 8), ease: out }, { at: 350, dur: 100, fn: armUp('qup', 'qdown') },
     ...ln.map(([x, y], i) => ({ at: 420 + i * 150, dur: 700, fn: arc(`n${i}`, hands[i][0] - x, hands[i][1] - y, 36, -20) })),
     { at: 1350, dur: 900, fn: ride(L, N) }, { at: 1350, dur: 900, fn: fillTo(L, N) },
@@ -231,10 +291,22 @@ function paperSVG(E) {
     ${T.l.map((l, i) => `<text x="18" y="${66 + i * (T.fs + 4)}" font-size="${T.fs}" font-weight="700" fill="var(--n900)">${esc(l)}</text>`).join('')}
     <path d="M18 ${T.l.length > 1 ? 112 : 100}h110M18 ${T.l.length > 1 ? 124 : 112}h84" stroke="var(--p200)" stroke-width="5" stroke-linecap="round"/></g></g>${stamp}</svg>`;
 }
+
+function paperSVG4(E) {
+  const T = sheetTitle(E.name), num = esc(E.num), nw = Math.max(86, E.num.length * 11 + 22), words = STAMP[E.b.hiphi_position], lines = words ? ['HIPHI', ...words] : [], n = lines.length;
+  const Y = { 2: [4, 21], 3: [-5, 10.5, 26], 4: [-12, 3, 17.5, 32] }[n] || [], fl = { 2: [-30, 1], 3: [-32, 1], 4: [-37, .8] }[n], fs = n >= 4 ? 13 : 14, F = 'font-family="Figtree, system-ui, -apple-system, sans-serif"';
+  const stamp = n ? `<g transform="translate(278.2 196) rotate(-12)"><circle data-k="ink" r="52.5" fill="none" stroke="#F68B2C" stroke-width="2" opacity="0"/><g data-k="stamp"><circle r="52.5" fill="#FFF4EE" stroke="#AD560F" stroke-width="3"/><circle r="48" fill="none" stroke="#AD560F" stroke-width="1.5"/>
+    <g transform="translate(0 ${fl[0]}) scale(${fl[1]})">${[0, 72, 144, 216, 288].map(r => `<ellipse cx="0" cy="-6.5" rx="4.6" ry="6.5" fill="#F68B2C" transform="rotate(${r})"/>`).join('')}<circle r="3" fill="#F9D56E"/></g>
+    <g ${F} font-weight="700" text-anchor="middle" fill="#AD560F">${lines.map((l, i) => `<text x="0" y="${Y[i]}" font-size="${i ? fs : 18}"${i ? ' letter-spacing=".3"' : ''}>${l}</text>`).join('')}</g></g></g>` : '';
+  return `<svg class="tr-sv tr-paper" viewBox="0 0 390 262" aria-hidden="true" focusable="false"><g transform="translate(68 89) rotate(-3) scale(1.18)"><g data-k="paper"><path d="M0 4Q0 0 4 0H148L168 20V136Q168 140 164 140H4Q0 140 0 136Z" fill="#FFFFFF" stroke="#12303A" stroke-width="2"/><path d="M148 0V20H168" fill="#E3F4FB" stroke="#12303A" stroke-width="2" stroke-linejoin="round"/>
+    <rect x="-8" y="14" width="${nw}" height="28" rx="4" fill="#00698E"/><text x="${nw / 2 - 8}" y="34" ${F} font-size="17" font-weight="700" fill="#FFFFFF" text-anchor="middle">${num}</text>
+    ${T.l.map((l, i) => `<text x="18" y="${66 + i * (T.fs + 4)}" ${F} font-size="${T.fs}" font-weight="700" fill="#12303A">${esc(l)}</text>`).join('')}
+    <path d="M18 ${T.l.length > 1 ? 112 : 100}h110M18 ${T.l.length > 1 ? 124 : 112}h84" stroke="#4DBCEA" stroke-opacity=".45" stroke-width="5" stroke-linecap="round" fill="none"/></g></g>${stamp}</svg>`;
+}
 function paperSteps() {
   return [{ at: 0, dur: 550, fn: rise('paper', 22), ease: out },
     { at: 600, dur: 320, fn: e => { const s = el('stamp'); if (s) { s.setAttribute('transform', `scale(${lerp(1.35, 1, e).toFixed(3)})`); s.style.opacity = e <= 0 ? 0 : Math.min(1, e * 1.6); } }, ease: out },
-    { at: 900, dur: 600, fn: e => { const r = el('ink'); if (r) { r.setAttribute('r', lerp(40, 56, e)); r.style.opacity = e <= 0 || e >= 1 ? 0 : .7 * (1 - e); } }, ease: out }];
+    { at: 900, dur: 600, fn: e => { const r = el('ink'); if (r) { const r0 = L4() ? 52.5 : 40; r.setAttribute('r', lerp(r0, r0 + 16, e)); r.style.opacity = e <= 0 || e >= 1 ? 0 : .7 * (1 - e); } }, ease: out }];
 }
 
 // ---------------------------------------------------------------- the words
@@ -306,7 +378,7 @@ function syncHead(k) {
   const ex = document.getElementById('tr-ex'), want = k === 1 && TS.o.example;
   if (want && !ex) { const e = document.createElement('p'); e.className = 'tr-ex'; e.id = 'tr-ex'; e.textContent = 'An example bill'; c.before(e); } else if (!want && ex) ex.remove();
 }
-const picInner = (E, o, k) => k === 1 ? `<div class="tr-band">${issueBand(o.issue || null, DEMO) || CAPITOL}</div>${paperSVG(E)}` : roadSVG(E, o);
+const picInner = (E, o, k) => k === 1 ? `<div class="tr-band">${issueBand(o.issue || null, DEMO) || CAPITOL}</div>${L4() ? paperSVG4(E) : paperSVG(E)}` : roadSVG(E, o);
 
 // ---------------------------------------------------------------- the interface
 export const TEACH_LAST = 4;
@@ -375,16 +447,23 @@ export function teachStop() { TS.run++; clearTimeout(TS.rv); TS.on = false; if (
 export function planPic(E, o = {}) {
   o = begin(E, o); const A = stopAt(o), [fx, fy] = P[A];   // the flower opens ON the stop's circle
   let svg = roadSVG(E, o);
-  const keyG = `<g data-k="key"><rect x="160" y="186" width="140" height="44" rx="10" fill="var(--o50)" stroke="var(--o200)"/>${bloom(176, 200, 6, 'var(--o400)')}<text x="188" y="205" font-size="13" font-weight="700" fill="var(--o600)">Email the chair</text>${bloom(176, 218, 6, 'var(--o400)')}<text x="188" y="223" font-size="13" font-weight="700" fill="var(--o600)">Send testimony</text></g>`;
-  const fl = `<g transform="translate(${fx} ${fy}) scale(1.5)">${[0, 72, 144, 216, 288].map((r, i) => `<g transform="rotate(${r})"><ellipse data-k="fp${i}" cx="0" cy="-6.5" rx="4.6" ry="6.5" fill="var(--o400)" opacity="0"/></g>`).join('')}<circle data-k="fc" r="3" fill="#F9D56E" opacity="0"/></g>`;
+  let keyG, fl;
+  if (L4()) {
+    const bl = (x, y) => bloom(x, y, 6, 'var(--o400)').replace('#F9D56E', '#F4B223');
+    keyG = `<g transform="translate(-8 0)"><g data-k="key"><rect x="162" y="189" width="140" height="44" rx="10" fill="#063B52" opacity=".18"/><rect x="160" y="186" width="140" height="44" rx="10" fill="#FFFFFF"/>${bl(176, 200)}<text x="188" y="204.7" font-size="13" font-weight="700" fill="#12303A">Email the chair</text>${bl(176, 218)}<text x="188" y="222.7" font-size="13" font-weight="700" fill="#12303A">Send testimony</text></g></g>`;
+    fl = `<g transform="translate(${fx} ${fy}) scale(1.5)">${[0, 72, 144, 216, 288].map((r, i) => `<g transform="rotate(${r})"><g data-k="fp${i}" opacity="0"><ellipse cx="0" cy="-6.6" rx="4.6" ry="6.6" fill="#F68B2C"/><ellipse cx="0" cy="-6.2" rx="1.7" ry="4.2" fill="#FBB368"/></g></g>`).join('')}<circle data-k="fc" r="2.8" fill="#F4B223" opacity="0"/></g>`;
+  } else {
+  keyG = `<g data-k="key"><rect x="160" y="186" width="140" height="44" rx="10" fill="var(--o50)" stroke="var(--o200)"/>${bloom(176, 200, 6, 'var(--o400)')}<text x="188" y="205" font-size="13" font-weight="700" fill="var(--o600)">Email the chair</text>${bloom(176, 218, 6, 'var(--o400)')}<text x="188" y="223" font-size="13" font-weight="700" fill="var(--o600)">Send testimony</text></g>`;
+  fl = `<g transform="translate(${fx} ${fy}) scale(1.5)">${[0, 72, 144, 216, 288].map((r, i) => `<g transform="rotate(${r})"><ellipse data-k="fp${i}" cx="0" cy="-6.5" rx="4.6" ry="6.5" fill="var(--o400)" opacity="0"/></g>`).join('')}<circle data-k="fc" r="3" fill="#F9D56E" opacity="0"/></g>`; }
   // on a short phone the sky and the far sea are cropped (the labels keep their size) so the heading and the first field show in the first screenful
   const short = matchMedia('(max-height: 699px) and (max-width: 899px)').matches;
+  if (L4()) { svg = svg.replace('</svg>', `${fl}${keyG}</svg>`).replace('<svg class="tr-sv"', `<svg class="tr-sv tr-plan"`); if (short) svg = svg.replace('viewBox="10 48 340 255"', 'viewBox="10 104 340 184"'); return `<div class="tr-pic" id="tr-pic" data-page="5">${svg}</div>`; }
   svg = svg.replace('</svg>', `${fl}${keyG}</svg>`).replace('<svg class="tr-sv"', `<svg class="tr-sv tr-plan"${short ? ' viewBox="0 104 360 184"' : ''}`).replace('viewBox="0 0 360 300" aria-hidden', short ? 'aria-hidden' : 'viewBox="0 0 360 300" aria-hidden');
   return `<div class="tr-pic" id="tr-pic" data-page="5">${svg}</div>`;
 }
 export function planStart({ instant = false } = {}) {
   teachStop(); const pic = document.getElementById('tr-pic'); TS.svg = pic && pic.querySelector('.tr-sv'); if (!TS.svg) return;
-  const A = stopAt(TS.o); reset(A, { card: '' }); sty('tag', 'opacity', 0); sty(`o${A}`, 'opacity', 0); sty('card', 'opacity', 0); TS.st = 'plan';
+  const A = stopAt(TS.o); reset(A, { card: '' }); sty('tag', 'opacity', 0); sty(`o${A}`, 'opacity', 0); sty('h', 'opacity', 0); sty('card', 'opacity', 0); TS.st = 'plan';
   const pet = [0, 1, 2, 3, 4].map(i => ({ at: 150 + i * 90, dur: 300, fn: e => { const p = el(`fp${i}`); if (p) { p.setAttribute('opacity', e > 0 ? 1 : 0); p.setAttribute('transform', `scale(${e.toFixed(3)})`); } }, ease: out }));
   run([...pet, { at: 600, dur: 200, fn: opa('fc') }, { at: 750, dur: 450, fn: rise('key', 8), ease: out }], instant);
 }
