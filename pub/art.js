@@ -287,7 +287,7 @@ export const issueBand = (iss, demo = false) => iss?.slug && ISSUE_ART[iss.slug]
 // Version 3 and the practice copy show them; the current app never calls this, and MARKS_LIVE turns true on Nate's yes.
 const MARKS_LIVE = false;
 const MARKV = 1;   // bump when a mark changes, so phones fetch the new one
-const MARKS_ON = () => MARKS_LIVE || /[?&](demo|v3)=1(&|$)/.test(location.search);
+const MARKS_ON = () => MARKS_LIVE || /[?&](demo|v3)=1(&|$)/.test(location.search) || !!globalThis.HIPHI_L4?.();   // look 4 (R-412) shows them: its rows were approved with them
 // The disc behind the mark while its file loads, by the issue's topic (the tints in R-363-marks/base.js).
 const MARK_TINT = { food: '#E6F3DC', tobacco: '#E7EAF6', care: '#FBE6E3', family: '#F0E6F4', around: '#E2F2F8', climate: '#DFF2EE' };
 let MARKS = null, marksP = null;

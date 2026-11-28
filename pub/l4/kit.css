@@ -130,3 +130,6 @@ body.l4 .l4-lei { display: block; width: 100%; max-width: 350px; height: auto; }
 /* the organisation's line at the end of a page whose top is its own: back inside the gutters, wrapping */
 body.l4.l4own main > .orgfoot { padding: 8px 20px 0; overflow-wrap: anywhere; }
 body.l4 .orgfoot { color: var(--l4-grey); font: 500 14px/20px var(--font); }
+
+/* A screen with its own hero: the footer keeps to the column (it ran 8px past it on a phone). */
+body.l4.l4own main > .orgfoot { margin-left: 0; margin-right: 0; width: auto; position: static; }
