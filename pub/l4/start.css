@@ -1,0 +1,82 @@
+/* Look 4's first visit (R-412 step 4; mockups J1-Welcome and R1 to R5). Loaded only under ?look4=1, after kit.css. Every rule is under body.l4.
+   The road page frame's numbers are R2-Road's: hero 436px, back 20,12 (44), count right edge 370, headline 20,62 (30/34), PICTURE SLOT 390 x 292.5 at top 94
+   (between the ridge's far and near layers, which sit at top 352), words from y 410, Next 20,724 (350x56) and Skip this part under it. */
+body.l4[data-screen="start"] main { padding: 0; }
+body.l4 .st.l4s { display: flex; flex-direction: column; grid-template-columns: none; max-width: none; width: 100%; margin: 0; padding: 0; gap: 0; min-height: 100vh; min-height: 100dvh; background: var(--l4-sand); color: var(--l4-ink); font: 400 17px/26px var(--font); }
+body.l4 .st.l4s p { max-width: none; }
+body.l4 .l4s-print { position: absolute; left: 0; top: 0; width: 100%; height: 640px; opacity: .07; pointer-events: none; }
+body.l4 .l4s-ridge { display: block; width: 100%; height: 84px; pointer-events: none; }
+
+/* ---- the welcome (J1) ---- */
+body.l4 .l4s-whero { position: relative; flex: none; overflow: hidden; background: var(--l4-ocean); color: #fff; padding: 12px 20px 0; display: flex; flex-direction: column; gap: 10px; }
+body.l4 .l4s-whero > :not(.l4s-print) { position: relative; }
+body.l4 .l4s-wtop { display: flex; align-items: center; gap: 12px; min-height: 40px; }
+body.l4 .l4s-logo { width: 40px; height: 40px; border-radius: 20px; background: #fff; display: flex; align-items: center; justify-content: center; flex: none; }
+body.l4 .l4s-logo .mark { width: 26px; height: 26px; }
+body.l4 .l4s-brand { flex: 1; font: 600 20px/24px var(--font-h); letter-spacing: -.01em; color: #fff; }
+body.l4 .l4s-wtop .lang-pick summary { color: #fff; min-height: 44px; }
+body.l4 .l4s-wtop .lang-pick .ic { color: #fff; }
+body.l4 .l4s-scene { height: 150px; border-radius: 28px; overflow: hidden; }
+body.l4 .l4s-scene svg { display: block; width: 100%; height: 100%; }
+body.l4 .l4s-wh1 { margin: 2px 0 0; font: 800 32px/36px var(--font-h); letter-spacing: -.02em; color: #fff; }
+body.l4 .l4s-wh1 span { color: var(--l4-sky); }
+body.l4 .l4s-wlede { margin: -4px 0 0; font: 400 16px/24px var(--font); color: var(--l4-pale); }
+body.l4 .l4s-whero > .l4s-ridge { width: calc(100% + 40px); margin: 4px -20px 0; }
+body.l4 .l4s-wmain { position: relative; margin-top: -26px; padding: 0 20px 20px; display: flex; flex-direction: column; gap: 14px; }
+body.l4 .l4s-wmain .st-partner { margin: 0; }
+body.l4 .l4s-pickh { margin: 0; font: 700 22px/26px var(--font-h); letter-spacing: -.01em; }
+body.l4 .l4s-wmain .st-say { margin: -6px 0 -4px; min-height: 0; }
+body.l4 .l4s-tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+body.l4 .l4s-tile { display: flex; align-items: center; gap: 10px; min-height: 84px; box-sizing: border-box; padding: 10px 10px 10px 12px; background: #fff; border: 1px solid #EADBC3; border-radius: 16px; text-align: left; font: 600 15px/20px var(--font); color: var(--l4-ink); cursor: pointer; }
+body.l4 .l4s-tile[aria-pressed="true"] { background: #E3F4FB; border-color: var(--l4-link); box-shadow: inset 0 0 0 1px var(--l4-link); }
+body.l4 .l4s-mark { position: relative; flex: none; width: 40px; height: 40px; border-radius: 20px; background: #E3F4FB; color: var(--l4-link); display: flex; align-items: center; justify-content: center; }
+body.l4 .l4s-tile[aria-pressed="true"] .l4s-mark { background: #fff; }
+body.l4 .l4s-check { display: none; position: absolute; top: -5px; right: -5px; width: 20px; height: 20px; border-radius: 10px; background: var(--l4-link); color: #fff; box-shadow: 0 0 0 2px #E3F4FB; align-items: center; justify-content: center; }
+body.l4 .l4s-tile[aria-pressed="true"] .l4s-check { display: flex; }
+body.l4 .l4s-check .ic { width: 12px; height: 12px; stroke-width: 3.6; }
+body.l4 .l4s-tname { flex: 1; min-width: 0; }
+body.l4 .l4s-begin { display: flex; flex-direction: column; gap: 8px; }
+body.l4 .l4s-begin .l4-main { height: 52px; }
+body.l4 .l4s-free { margin: 0; font: 500 14px/20px var(--font); color: var(--l4-grey); text-align: center; text-wrap: balance; }
+
+/* ---- a road page (R1 to R4) and the last page (R5) ---- */
+body.l4 .l4s-rhero { position: relative; flex: none; height: 436px; overflow: hidden; background: var(--l4-ocean); color: #fff; }
+body.l4 .l4s-rhero > .l4s-ridge { position: absolute; left: 0; top: 352px; }
+body.l4 .l4s-slot { position: absolute; left: 50%; top: 94px; width: 390px; max-width: 100%; height: 292.5px; transform: translateX(-50%); overflow: hidden; }
+body.l4 .l4s-slot .tr-pic { margin: 0; width: 100%; height: 100%; border-radius: 0; background: none; overflow: visible; display: flex; align-items: center; justify-content: center; }
+body.l4 .l4s-slot .tr-sv { width: 100%; height: 100%; }
+body.l4 .l4s-rtop { position: absolute; left: 20px; right: 20px; top: 12px; height: 44px; display: flex; align-items: center; justify-content: space-between; z-index: 3; }
+body.l4 .l4s-rmeta { display: flex; align-items: center; gap: 12px; }
+body.l4 .l4s-rmeta p { margin: 0; font: 600 16px/24px var(--font); color: var(--l4-pale); }
+body.l4 .l4s-rmeta p.tr-ex { font-size: 14px; font-weight: 500; }
+body.l4 .l4s-rhero h1 { position: absolute; left: 20px; right: 20px; top: 62px; z-index: 3; margin: 0; font: 800 30px/34px var(--font-h); letter-spacing: -.02em; color: #fff; outline: 0; }
+@media (max-width: 370px) { body.l4 .l4s-rhero h1 { font-size: 26px; } }
+body.l4 .l4s-words { position: relative; margin-top: -26px; padding: 0 20px 12px; display: flex; flex-direction: column; gap: 10px; }
+body.l4 .l4s-words .lx { gap: 10px; max-width: none; }
+body.l4 .l4s-words .lx-scap { display: flex; flex-direction: column; gap: 10px; }
+body.l4 .l4s-words p { margin: 0; font: 400 17px/26px var(--font); color: var(--l4-ink); }
+body.l4 .l4s-words .lx-scap p.tr-q { margin-top: 2px; font-weight: 700; }
+body.l4 .l4s-words .lx-doors { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 0; }
+body.l4 .l4s-words .lx-ch { position: relative; min-height: 64px; flex-direction: row; gap: 10px; padding: 10px 12px; background: #fff; border: 2px solid var(--l4-link); border-radius: 16px; box-shadow: none; font: 600 17px/22px var(--font); color: var(--l4-ink); }
+body.l4 .l4s-words .lx-ch svg { stroke: var(--l4-link); width: 26px; height: 26px; }
+body.l4 .l4s-words .lx-ch[aria-pressed="true"] { background: #E3F4FB; border-color: var(--l4-ocean); box-shadow: none; }
+body.l4 .l4s-words .lx-ch[aria-pressed="true"]::after { content: ""; position: absolute; top: -8px; right: -8px; width: 22px; height: 22px; border-radius: 11px; background: var(--l4-link) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23fff' stroke-width='3.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5'/%3E%3C/svg%3E") center / 14px no-repeat; box-shadow: 0 0 0 2px var(--l4-sand); }
+body.l4 .l4s-words .lx-saidbox { margin: 0; }
+body.l4 .l4s-words .lx-scap p.lx-said { padding: 14px 16px; border: 0; border-radius: 16px; background: #E3F4FB; color: var(--l4-ink); }
+body.l4 .l4s-words .lx-scap p.lx-said-no { background: #F1E4CF; }
+body.l4 .l4s-words .lx-scap p.lx-other { margin-top: 10px; color: var(--l4-grey); }
+body.l4 .l4s-foot { flex: none; margin-top: auto; padding: 0 20px calc(20px + var(--safe-b)); display: flex; flex-direction: column; align-items: center; }
+body.l4 .l4s-nextslot { width: 100%; min-height: 56px; }
+body.l4 .l4s-foot .l4-main { height: 56px; }
+body.l4 .l4s-foot .l4-main[hidden] { display: none; }
+body.l4 .l4s-foot .l4-quiet { justify-content: center; min-height: 44px; padding: 0 16px; text-decoration: none; }
+body.l4 .l4s-lasthero { height: 370px; }
+body.l4 .l4s-lasthero .l4s-slot { top: 44px; }
+body.l4 .l4s-lasthero > .l4s-ridge { top: 286px; }
+body.l4 .l4s-lasthero.l4s-nopic { height: 150px; }
+body.l4 .l4s-lasthero.l4s-nopic > .l4s-ridge { top: 66px; }
+body.l4 .l4s-last .l4s-words { gap: 0; padding-bottom: 18px; }
+body.l4 .l4s-h1 { margin: 0; font: 800 28px/32px var(--font-h); letter-spacing: -.02em; color: var(--l4-ink); }
+body.l4 .l4s-last .l4s-lede { margin: 10px 0 0; }
+body.l4 .l4s-last .st-form { margin: 18px 0 0; }
+body.l4 .l4s-follow { margin-top: 0; }
