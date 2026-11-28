@@ -11,6 +11,7 @@ import { stopped } from '../mybills.js';
 import { pubNow, fromGroups, viaPartner, fromPath, pIssuePath, billsInfo } from '../partners.js';
 import { testifyLabel } from '../letters.js';
 import { t } from '../i18n.js';
+import { loadMarks } from '../art.js';
 import { hero, deadline, deadlineState, dueArgs, mainButton, quietLink, sectionHead, row, billRow } from './kit.js';
 export { headerSuggest } from '../find.js';
 
@@ -211,6 +212,7 @@ export default {
     if (r.name !== 'find') { F0.wire(r); return; }
     const root = document.querySelector('.l4f'); if (!root) return;
     wireSearch(); wireResults(document.getElementById('fd-results'), false);
+    loadMarks().then(() => paint());   // the first draw comes before marks.json: draw the rows once more when it is in (issueMark answers '' until then)
     root.querySelector('.l4f-back')?.addEventListener('click', () => root.querySelector('.fd-clear')?.click());
     const st = document.getElementById('fd-status'); if (st) st.textContent = said();
     if (S.fdFocus) { root.querySelector(S.fdFocus)?.focus({ preventScroll: true }); S.fdFocus = null; }
