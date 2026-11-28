@@ -208,7 +208,8 @@ const ring = (r0, r1) => e => { const q = el('halo'); if (q) { q.setAttribute('r
 const arc = (k, dx, dy, lift, r0) => e => { const q = el(k); if (q) { q.setAttribute('transform', `translate(${(dx * (1 - e)).toFixed(1)} ${(dy * (1 - e) - lift * 4 * e * (1 - e)).toFixed(1)}) rotate(${(r0 * (1 - e)).toFixed(1)})`); q.style.opacity = Math.min(1, e * 4); } };
 const burst = (k, x, y) => e => { const g = el(k); if (!g) return; g.querySelectorAll('ellipse').forEach(p => { const [px, py, pr] = p.dataset.p.split(',').map(Number);
   p.setAttribute('transform', `translate(${x + px * e * .85} ${y + py * e * .85}) rotate(${pr * e})`); p.setAttribute('opacity', e <= 0 || e >= 1 ? 0 : e < .3 ? e / .3 : 1 - (e - .3) / .7); }); };
-const ride = (l0, l1) => e => { const q = el('bill'), p = pt(lerp(l0, l1, e)); if (q) q.setAttribute('transform', `translate(${p.x.toFixed(1)} ${p.y.toFixed(1)})`); };
+// low (look 4, page 2): the paper rides 26 units below the road so it never crosses a stop's label, and rises to its stop over the last tenth.
+const ride = (l0, l1, low = false) => e => { const q = el('bill'), p = pt(lerp(l0, l1, e)); const dy = low ? 26 * Math.min(1, e * 8, (1 - e) * 8) : 0; if (q) q.setAttribute('transform', `translate(${p.x.toFixed(1)} ${(p.y + dy).toFixed(1)})`); };
 const fillTo = (l0, l1) => e => sty('trav', 'strokeDasharray', `${lerp(l0, l1, e).toFixed(1)} 3000`);
 const creep = l0 => e => sty('creep', 'strokeDasharray', `0 ${l0.toFixed(1)} ${((mp().tot - l0 + 30) * e).toFixed(1)} 3000`);
 const armUp = (up, down) => e => { sty(up, 'opacity', e > .5 ? 1 : 0); sty(down, 'opacity', e > .5 ? 0 : 1); };
@@ -243,7 +244,7 @@ function greyOut(A, sign, cardTo) {
 // one scene: what it starts from and the steps that move it to its end picture
 function scene(st, A) {
   const L = rest(A), N = rest(Math.min(A + 1, 5)), [sx, sy] = P[A], cx = CARD.x + 14, cy = CARD.y + 29;
-  if (st === 'road') return { r: { card: '' }, steps: [{ at: 0, dur: 1400, fn: ride(0, L) }, { at: 0, dur: 1400, fn: fillTo(0, L) },
+  if (st === 'road') return { r: { card: '' }, steps: [{ at: 0, dur: 1400, fn: ride(0, L, L4()) }, { at: 0, dur: 1400, fn: fillTo(0, L) },
     ...[0, 1, 2, 3, 4].filter(i => i < A).map(i => ({ at: 1400 * einv(Math.min(1, sl(i) / L)), dur: 260, fn: pop(`t${i}`), ease: out })),
     { at: 1450, dur: 400, fn: opa('tag') }, { at: 1500, dur: 900, fn: ring(14, 30), ease: out }, { at: 2300, dur: 900, fn: ring(14, 30), ease: out }] };
   if (st === 'need') return { r: { card: 'empty' }, steps: [{ at: 0, dur: 500, fn: rise('card', 8), ease: out }, { at: 200, dur: 900, fn: ring(14, 30), ease: out }] };

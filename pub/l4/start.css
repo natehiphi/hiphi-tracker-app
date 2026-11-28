@@ -2,13 +2,15 @@
    The road page frame's numbers are R2-Road's: hero 436px, back 20,12 (44), count right edge 370, headline 20,62 (30/34), PICTURE SLOT 390 x 292.5 at top 94
    (between the ridge's far and near layers, which sit at top 352), words from y 410, Next 20,724 (350x56) and Skip this part under it. */
 body.l4[data-screen="start"] main { padding: 0; }
+/* laptop width: main is a two-column grid there (styles.css); the first visit fills the centred phone column */
+body.l4 main:has(> .l4s) { display: block; grid-template-columns: none; max-width: none; }
 body.l4 .st.l4s { display: flex; flex-direction: column; grid-template-columns: none; max-width: none; width: 100%; margin: 0; padding: 0; gap: 0; min-height: 100vh; min-height: 100dvh; background: var(--l4-sand); color: var(--l4-ink); font: 400 17px/26px var(--font); }
 body.l4 .st.l4s p { max-width: none; }
 body.l4 .l4s-print { position: absolute; left: 0; top: 0; width: 100%; height: 640px; opacity: .07; pointer-events: none; }
 body.l4 .l4s-ridge { display: block; width: 100%; height: 84px; pointer-events: none; }
 
 /* ---- the welcome (J1) ---- */
-body.l4 .l4s-whero { position: relative; flex: none; overflow: hidden; background: var(--l4-ocean); color: #fff; padding: 12px 20px 0; display: flex; flex-direction: column; gap: 10px; }
+body.l4 .l4s-whero { position: relative; flex: none; overflow: hidden; background: var(--l4-ocean); color: #fff; padding: 12px 20px 0; display: flex; flex-direction: column; gap: 8px; }
 body.l4 .l4s-whero > :not(.l4s-print) { position: relative; }
 body.l4 .l4s-wtop { display: flex; align-items: center; gap: 12px; min-height: 40px; }
 body.l4 .l4s-logo { width: 40px; height: 40px; border-radius: 20px; background: #fff; display: flex; align-items: center; justify-content: center; flex: none; }
@@ -16,13 +18,16 @@ body.l4 .l4s-logo .mark { width: 26px; height: 26px; }
 body.l4 .l4s-brand { flex: 1; font: 600 20px/24px var(--font-h); letter-spacing: -.01em; color: #fff; }
 body.l4 .l4s-wtop .lang-pick summary { color: #fff; min-height: 44px; }
 body.l4 .l4s-wtop .lang-pick .ic { color: #fff; }
-body.l4 .l4s-scene { height: 150px; border-radius: 28px; overflow: hidden; }
+body.l4 .l4s-scene { height: 104px; border-radius: 28px; overflow: hidden; }
 body.l4 .l4s-scene svg { display: block; width: 100%; height: 100%; }
-body.l4 .l4s-wh1 { margin: 2px 0 0; font: 800 32px/36px var(--font-h); letter-spacing: -.02em; color: #fff; }
+body.l4 .l4s-wh1 { margin: 0; font: 800 30px/34px var(--font-h); letter-spacing: -.02em; color: #fff; }
 body.l4 .l4s-wh1 span { color: var(--l4-sky); }
 body.l4 .l4s-wlede { margin: -4px 0 0; font: 400 16px/24px var(--font); color: var(--l4-pale); }
-body.l4 .l4s-whero > .l4s-ridge { width: calc(100% + 40px); margin: 4px -20px 0; }
-body.l4 .l4s-wmain { position: relative; margin-top: -26px; padding: 0 20px 20px; display: flex; flex-direction: column; gap: 14px; }
+body.l4 .l4s-whero > .l4s-ridge { width: calc(100% + 40px); margin: 0 -20px 0; height: 72px; }
+body.l4 .l4s-wmain { position: relative; margin-top: -26px; padding: 0 20px 16px; display: flex; flex-direction: column; gap: 12px; }
+body.l4 .l4s-welcome .l4s-tiles { gap: 8px; }
+body.l4 .l4s-welcome .l4-tile { min-height: 72px; }
+@media (max-height: 780px) { body.l4 .l4s-scene { height: 72px; } body.l4 .l4s-wh1 { font-size: 28px; line-height: 32px; } }
 body.l4 .l4s-wmain .st-partner { margin: 0; }
 body.l4 .l4s-pickh { margin: 0; font: 700 22px/26px var(--font-h); letter-spacing: -.01em; }
 body.l4 .l4s-wmain .st-say { margin: -6px 0 -4px; min-height: 0; }
@@ -71,6 +76,30 @@ body.l4 .l4s-h1 { margin: 0; font: 800 28px/32px var(--font-h); letter-spacing: 
 body.l4 .l4s-last .l4s-lede { margin: 10px 0 0; }
 body.l4 .l4s-last .st-form { margin: 18px 0 0; }
 body.l4 .l4s-follow { margin-top: 0; }
+/* R5-Ask's sheet and sizes (the last page was 1074px against its 1010px): the words start at 342, the sheet has 22/20 padding and an 18px gap,
+   fields are 54px, and the small print is R5-Ask's 14/20 (never under 14px). The buttons stay in the flow. */
+body.l4 .l4s-last .l4s-words { margin-top: -28px; padding-bottom: 0; }
+body.l4 .l4s-last .st-form { padding: 22px 20px; gap: 12px; border-radius: 20px; }
+body.l4 .l4s-last .st-form .fv-namefield { margin-bottom: 6px; }
+body.l4 .l4s-last .st-form .field { gap: 6px; }
+body.l4 .l4s-last .st-form .al-field > .err:empty { display: none; }
+body.l4 .l4s-last .st-form label { font: 600 16px/24px var(--font); }
+body.l4 .l4s-last .st-form input:not([type="checkbox"]):not([type="radio"]) { height: 54px; box-sizing: border-box; border-radius: 14px; padding: 0 16px; font-size: 17px; line-height: 24px; }
+body.l4 .l4s-last .st-form .al-lblrow { min-height: 44px; margin-bottom: -6px; }
+body.l4 .l4s-last .st-form .al-swap { font-size: 16px; font-weight: 600; margin-top: 0; }
+body.l4 .l4s-last .st-form p.al-hint { font: 500 14px/20px var(--font); color: #4A5E66; margin: 0; }
+body.l4 .l4s-last .st-form p.al-line { font: 400 16px/24px var(--font); margin: 0; }
+body.l4 .l4s-last .st-form p.al-fine { font: 400 14px/20px var(--font); color: #4A5E66; margin: 0; }
+body.l4 .l4s-last .st-form .al-fine a { display: inline-block; padding: 12px 4px; margin: -12px -4px; }
+body.l4 .l4s-last .l4s-follow { margin-top: 14px; padding-bottom: calc(6px + var(--safe-b)); gap: 4px; }
+body.l4 .l4s-last .l4s-follow .l4-main { height: 52px; }
 
 /* the visit's pages are one screen each: main's own bottom padding (24px) made every page 24px taller than the phone */
 body.l4.l4own main:has(.l4s), body.l4.l4own.notabs main:has(.l4s) { padding-bottom: 0; }
+
+/* welcome to page 1: the old screen fades fully out, then the new one in (150 ms each), so their words never overlap (look 4 only; start.js sets data-l4w around that one change). */
+@keyframes l4w-out { from { opacity: 1; } to { opacity: 0; } }
+@keyframes l4w-in { from { opacity: 0; } to { opacity: 1; } }
+html[data-fxdir][data-l4w]::view-transition-old(fx-main) { animation: l4w-out .15s linear both; mix-blend-mode: normal; }
+html[data-fxdir][data-l4w]::view-transition-new(fx-main) { animation: l4w-in .15s linear .15s both; mix-blend-mode: normal; }
+@media (prefers-reduced-motion: reduce) { html[data-l4w]::view-transition-old(fx-main), html[data-l4w]::view-transition-new(fx-main) { animation: none; } }
