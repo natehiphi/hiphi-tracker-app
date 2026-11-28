@@ -100,7 +100,8 @@ export function dueArgs(b) {
 export function dueLine(s, withCount = false) {
   if (!s) return '';
   const when = s.kind === 'waiting' ? `${s.label} ${s.day}` : s.kind === 'late' ? s.count : `${s.label} ${s.dayLow === 'today' || s.dayLow === 'tomorrow' ? t(s.dayLow) : s.day} ${s.time}`;
-  return withCount && (s.kind === 'due' || s.kind === 'waiting')   // due today says its hours in the block above, as J5 draws the rows: no count ? `${when} · ${s.count}` : when;
+  // due today says its hours in the block above, as J5 draws the rows: no count on a 'last' row
+  return withCount && (s.kind === 'due' || s.kind === 'waiting') ? `${when} · ${s.count}` : when;
 }
 
 // ---- hero ----
