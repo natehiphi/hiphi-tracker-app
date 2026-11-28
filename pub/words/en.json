@@ -53,6 +53,7 @@
   "Newsletter",
   "Next",
   "One list of HIPHI’s bills, grouped by hearing status",
+  "Pick at least one topic to go on.",
   "Pick what you care about, and we’ll keep watch.",
   "Pick what you care about.",
   "Plain answers on hearings, testimony, deadlines and this tracker",
@@ -90,6 +91,6 @@
   "pub/langpick.js": 1,
   "pub/more.js": 48,
   "pub/start-rest.js": 2,
-  "pub/start.js": 41
+  "pub/start.js": 42
  }
 }
