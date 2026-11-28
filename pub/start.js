@@ -47,6 +47,7 @@ import { t, tn, T, trText } from './i18n.js';
 import { langPicker, wireLangPicker } from './langpick.js';
 import { CAPITOL, VOICES, HELLO, MARK, islands, flower } from './art.js';
 import { topics } from './topics.js';
+import { TILE_MARK, tileMarkUrl } from './l4/marks.js';
 import { burst, later, swap, reduced } from './fx.js';
 import { LESSON_TITLES } from './topics.js';
 import { logVisit, visitVia, partnerWelcome } from './visitlog.js';
@@ -424,11 +425,11 @@ function tilesL4(off, yr) {
     return `<div class="l4s-tiles" aria-busy="true" aria-label="Loading">${'<div class="skel" style="min-height:84px"></div>'.repeat(6)}</div>`;
   }
   const sel = new Set(wiz().issues || []);
-  return `<div class="l4s-tiles" role="group" aria-labelledby="l4s-pick">${catList().map(i => {
+  return `<div class="l4-tiles l4s-tiles" role="group" aria-labelledby="l4s-pick">${catList().map(i => {
     const on = sel.has(i.key) || i.names.some(n => sel.has(n));
-    return `<button type="button" class="l4s-tile" data-stissue="${esc(i.names[0])}" aria-pressed="${on}">
-      <span class="l4s-mark">${icon(i.icon, { size: 24 })}<span class="l4s-check" aria-hidden="true">${icon('check', { size: 12 })}</span></span>
-      <span class="l4s-tname">${esc(trText('category.name', i.topicKey, i.key))}</span></button>`;
+    return `<button type="button" class="l4-tile" data-stissue="${esc(i.names[0])}" aria-pressed="${on}">
+      ${TILE_MARK[i.topicKey] ? `<img src="${esc(tileMarkUrl(TILE_MARK[i.topicKey]))}" alt="" width="40" height="40" decoding="async">` : ''}<span>${esc(trText('category.name', i.topicKey, i.key))}</span>
+      <span class="l4-tick" aria-hidden="true">${icon('check', { size: 12 })}</span></button>`;
   }).join('')}</div>`;
 }
 const L4_LEAF = '<svg class="l4s-print" aria-hidden="true" width="390" height="640" viewBox="0 0 390 640"><defs><pattern id="l4sp" width="132" height="132" patternUnits="userSpaceOnUse" patternTransform="rotate(-14)"><g transform="translate(34 34) rotate(-38) scale(0.82)" fill="#FFFFFF"><path d="M0 -20C11 -10 11 10 0 20C-11 10 -11 -10 0 -20Z"/></g><g transform="translate(100 58) rotate(32)" fill="#FFFFFF"><path d="M0 -20C11 -10 11 10 0 20C-11 10 -11 -10 0 -20Z"/></g></pattern></defs><rect width="390" height="640" fill="url(#l4sp)"/></svg>';

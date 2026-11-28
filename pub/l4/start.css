@@ -26,15 +26,6 @@ body.l4 .l4s-wmain { position: relative; margin-top: -26px; padding: 0 20px 20px
 body.l4 .l4s-wmain .st-partner { margin: 0; }
 body.l4 .l4s-pickh { margin: 0; font: 700 22px/26px var(--font-h); letter-spacing: -.01em; }
 body.l4 .l4s-wmain .st-say { margin: -6px 0 -4px; min-height: 0; }
-body.l4 .l4s-tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-body.l4 .l4s-tile { display: flex; align-items: center; gap: 10px; min-height: 84px; box-sizing: border-box; padding: 10px 10px 10px 12px; background: #fff; border: 1px solid #EADBC3; border-radius: 16px; text-align: left; font: 600 15px/20px var(--font); color: var(--l4-ink); cursor: pointer; }
-body.l4 .l4s-tile[aria-pressed="true"] { background: #E3F4FB; border-color: var(--l4-link); box-shadow: inset 0 0 0 1px var(--l4-link); }
-body.l4 .l4s-mark { position: relative; flex: none; width: 40px; height: 40px; border-radius: 20px; background: #E3F4FB; color: var(--l4-link); display: flex; align-items: center; justify-content: center; }
-body.l4 .l4s-tile[aria-pressed="true"] .l4s-mark { background: #fff; }
-body.l4 .l4s-check { display: none; position: absolute; top: -5px; right: -5px; width: 20px; height: 20px; border-radius: 10px; background: var(--l4-link); color: #fff; box-shadow: 0 0 0 2px #E3F4FB; align-items: center; justify-content: center; }
-body.l4 .l4s-tile[aria-pressed="true"] .l4s-check { display: flex; }
-body.l4 .l4s-check .ic { width: 12px; height: 12px; stroke-width: 3.6; }
-body.l4 .l4s-tname { flex: 1; min-width: 0; }
 body.l4 .l4s-begin { display: flex; flex-direction: column; gap: 8px; }
 body.l4 .l4s-begin .l4-main { height: 52px; }
 body.l4 .l4s-free { margin: 0; font: 500 14px/20px var(--font); color: var(--l4-grey); text-align: center; text-wrap: balance; }

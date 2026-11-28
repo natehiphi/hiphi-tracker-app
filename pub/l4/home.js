@@ -11,13 +11,13 @@ import { S, app, esc, nick, billPath, openActions, settledOn, followedIssues, is
 import { btn } from '../ui.js';
 import { t, tn } from '../i18n.js';
 import { actionCard, wireActions, wireNudge, testimonyTime } from '../actions.js';
-import { issueBand, issueMark, loadMarks, CAPITOL, MARK } from '../art.js';
+import { issueBand, issueMark, loadMarks, HELLO, MARK } from '../art.js';
 import { reduced } from '../fx.js';
 import { GOAL } from '../calm/goals.js';
 import { what } from '../mybills.js';
 import calm from '../calm/home.js';
 import { calmParts as P, wireExtras } from '../home.js';
-import { hero, actions, deadline, deadlineState, dueLine, quietLink, sectionHead, row, lei } from './kit.js';
+import { hero, actions, deadline, deadlineState, dueLine, quietLink, sectionHead, row, lei, leiCount } from './kit.js';
 
 export * from '../calm/home.js';
 
@@ -49,7 +49,7 @@ const whoHears = code => { const cs = codesOf(code), ch = CH[S.committees?.[cs[0
 const dayLong = iso => { const d = dayWord(iso);
   if (/^today/.test(d)) return 'today'; if (/^tomorrow/.test(d)) return 'tomorrow';
   return Date.parse(iso) - Date.now() < 6 * 864e5 ? new Date(iso).toLocaleDateString('en-US', { timeZone: HST, weekday: 'long' }) : 'on ' + new Date(iso).toLocaleDateString('en-US', { timeZone: HST, month: 'short', day: 'numeric' }); };
-const picture = b => `<div class="l4h-pic">${(b && issueBand(issueFor(b), DEMO)) || CAPITOL}</div>`;
+const picture = b => `<div class="l4h-pic">${(b && issueBand(issueFor(b), DEMO)) || HELLO.replace('<svg class="art art-hello"', '<svg class="art art-hello" preserveAspectRatio="xMidYMax slice"')}</div>`   // the quiet state draws the welcome's ʻohana (K4-Home-Quiet);
 const mark = b => issueMark(issueFor(b), { size: 44 });
 
 // The action card's own buttons are written once, in actions.js; the hero takes its main button from the card's HTML (as calm/home.js cardParts does).
@@ -113,7 +113,7 @@ function otherRows(m) {
 const waitingRows = m => m.deck.filter(e => e !== m.lead && e.kind === 'ask').map(e => { const { b, st } = e.x;
   return row({ title: name(b), sub: `${t('Needs a hearing by')} ${dateLong(st.deadline.date + 'T12:00:00-10:00')}`, href: billPath(b), mark: mark(b) }); });
 // One flower for each hearing they sent testimony or an email on, or each bill they wrote their legislators about.
-const flowers = () => new Set(myActions().filter(a => a.kind === 'testimony' || a.kind === 'email' || a.kind === 'legislators').map(a => `${a.bill_id}|${a.hearing_id || ''}|${a.kind}`)).size;
+const flowers = () => Math.min(7, leiCount());
 // Asks on issues they do not follow with a hearing this week (calm/home.js alsoDue): Find's "Needs voices this week".
 function alsoDue() {
   const skip = dismissed(), now = Date.now(), week = now + 7 * 864e5;

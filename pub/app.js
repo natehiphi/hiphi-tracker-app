@@ -75,7 +75,7 @@ if (L4()) { const l = document.createElement('link'); l.rel = 'stylesheet'; l.hr
 const V3 = () => new URLSearchParams(location.search).get('v3') === '1';
 app.v3 = V3;
 const calmHome = () => REC() || armOf('layout') === 'calm';   // the redesign is built on the calm Home (everyone's since 11 Oct)
-const start = lazy('start', () => './start.js', { tabs: false, title: 'Welcome' }), home = lazy('home', () => L4() ? './l4/home.js' : V3() ? './v3/home.js' : oldA() ? './a/home.js' : calmHome() ? './calm/home.js' : './home.js', { tab: 'home', title: 'Home' });
+const start = lazy('start', () => './start.js', { tabs: false, ownTop: true, title: 'Welcome' }), home = lazy('home', () => L4() ? './l4/home.js' : V3() ? './v3/home.js' : oldA() ? './a/home.js' : calmHome() ? './calm/home.js' : './home.js', { tab: 'home', title: 'Home' });
 const find = lazy('find', () => L4() ? './l4/find.js' : REC() ? './rec/find.js' : './find.js', { tab: 'find', title: 'Find' }), people = lazy('people', () => './people.js', { tab: 'more', title: 'Your legislators' });
 const more = lazy('more', () => L4() ? './l4/you.js' : './more.js', { tab: 'more', title: 'More' });
 const profile = lazy('profile', () => './profile.js', { tab: 'more', title: 'Your profile' });   // R-147

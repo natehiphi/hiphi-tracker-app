@@ -12,13 +12,10 @@ import { pubNow, fromGroups, viaPartner, fromPath, pIssuePath, billsInfo } from 
 import { testifyLabel } from '../letters.js';
 import { t } from '../i18n.js';
 import { loadMarks } from '../art.js';
-import { hero, deadline, deadlineState, dueArgs, mainButton, quietLink, sectionHead, row, billRow } from './kit.js';
+import { hero, deadline, deadlineState, dueArgs, mainButton, quietLink, sectionHead, row, billRow, TILE_MARK, tileMarkUrl as markUrl } from './kit.js';
 export { headerSuggest } from '../find.js';
 
 const F = S.fd, DAY = 864e5;
-// J1-Welcome's topic marks: one drawn mark a topic (the same values the welcome's tiles use, class .l4-tile in find.css).
-const TILE_MARK = { tobacco: 'disposable-e-cigarette-ban', around: 'safer-walking-near-schools', care: 'keep-preventive-care-covered', food: 'free-school-meals-for-every-student', climate: 'protect-students-from-heat', family: 'paid-family-and-medical-leave' };
-const markUrl = slug => String(new URL(`../issue-marks/${slug}.svg?v=1`, import.meta.url));
 const tile = c => `<a class="l4-tile" href="#/find/category/${esc(c.key)}">${TILE_MARK[c.key] ? `<img src="${esc(markUrl(TILE_MARK[c.key]))}" alt="" width="40" height="40" decoding="async">` : ''}<span>${esc(c.name)}</span></a>`;
 const tiles = () => (S.cats || []).length ? `<div class="l4-tiles">${S.cats.map(tile).join('')}</div>` : '';
 const section = (title, inner, sub = '') => `<section class="l4-section" aria-label="${esc(title)}">${sectionHead(title, sub)}${inner}</section>`;

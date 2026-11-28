@@ -242,13 +242,8 @@ function l4Hero(x) {
 }
 // Today's optional email box and its help line, as helper.js's About you draws them (aboutScreen): same words, same ids (hp-email, hp-email-help),
 // so helper.js's own typing, saving and checking-on-leaving run on it. Asked only of someone with no profile yet, as there.
-function l4Email(x) {
-  if (S.session || hasProfile()) return '';
-  const bad = x.errs.email;
-  return `<div class="field l4l-email"><label for="hp-email">Your email <span class="hp-opt">(optional)</span></label>
-      <input id="hp-email" name="email" type="email" inputmode="email" autocomplete="email" autocapitalize="off" spellcheck="false" enterkeyhint="next" value="${esc(x.email)}"
-        aria-describedby="${bad ? 'hp-email-err ' : ''}hp-email-help"${bad ? ' aria-invalid="true"' : ''}>${bad ? HP.errHTML('email') : ''}
-      <span class="help" id="hp-email-help">We’ll email you when a bill on your issues has a hearing. No password.${isEmail(x) ? '' : ' Your email is never part of your letter.'}</span></div>`;
+function l4Email(x) {   // today's field and help line (helper.js emailField), with look 4's class on it
+  return HP.emailField(x).replace('<div class="field">', '<div class="field l4l-email">');
 }
 function l4Letter(x) {
   const { h } = x, mail = isEmail(x), parts = HP.partsOf(x), due = mail ? null : dueInfo(h), word = mail ? 'email' : 'letter';

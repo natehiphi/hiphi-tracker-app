@@ -81,7 +81,3 @@ body.l4 .l4-ends { display: flex; justify-content: space-between; font: 500 14px
 body.l4 .l4-where .bl-rnow small { text-transform: none; letter-spacing: 0; }
 body.l4 .l4-stance { padding: 0; background: none; box-shadow: none; border: 0; }
 body.l4 .l4-tail .l4-quiet { gap: 8px; text-decoration: none; }
-
-/* Mix-Bill draws the tab bar at the end of the page, not floating over it: on a phone the floating bar covered the quick email and the hearing line. */
-body.l4:has(.l4-bill) .tabs { position: static; transform: none; left: auto; width: auto; max-width: 480px; margin: 0 auto; }
-body.l4:has(.l4-bill) main { padding-bottom: 0; }

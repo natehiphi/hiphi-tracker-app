@@ -13,7 +13,7 @@ import { myName } from '../myprofile.js';
 import { issueMark, loadMarks, MARK } from '../art.js';
 import { issuesOf } from '../core.js';
 import { sessionWhere, wireKept } from '../myletters.js';
-import { hero, heroTop, sectionHead, row, secondButton, quietLink, lei } from './kit.js';
+import { hero, heroTop, sectionHead, row, secondButton, quietLink, lei, leiCount } from './kit.js';
 import more from '../more.js';
 import * as rec from '../rec/you.js';
 export * from '../more.js';
@@ -35,10 +35,9 @@ function actedRows() {
 }
 // What the session page counts as an action: this year's, and "I plan to go" only once the hearing has started.
 function counts() {
-  const si = sessionInfo(), yr = si.phase === 'in' ? si.yr : si.recapYear, now = Date.now();
-  const acts = myActions().filter(a => a.year === yr || !a.year).filter(a => a.kind !== 'attend' || (h => h && new Date(h.scheduled_at) <= now)(anyHearing(a.hearing_id)));
+  const si = sessionInfo(), yr = si.phase === 'in' ? si.yr : si.recapYear, nActs = leiCount();
   const iss = followedIssues().length, nFol = iss || (S.bills || []).filter(b => !b.session_year || b.session_year === yr).length;
-  return { yr, so: si.phase === 'in', actions: acts.length, followed: nFol, ofIssues: !!iss };
+  return { yr, so: si.phase === 'in', actions: nActs, followed: nFol, ofIssues: !!iss };
 }
 const stat = (n, label) => `<div class="l4y-stat"><span class="l4y-n">${n}</span><span class="l4y-l">${esc(label)}</span></div>`;
 
@@ -62,7 +61,7 @@ function youScreen() {
   const body = `<h1 class="l4y-h1">${c.so ? t('Your {y} session so far', { y: c.yr }) : t('Your {y} session', { y: c.yr })}</h1>
     <div class="l4y-stats">${stat(c.actions, c.actions === 1 ? t('action') : t('actions'))}${stat(c.followed, c.ofIssues ? (c.followed === 1 ? t('issue followed') : t('issues followed')) : (c.followed === 1 ? t('bill followed') : t('bills followed')))}</div>`;
   const flowers = Math.min(7, c.actions);
-  const leiSay = c.actions ? `<b>${tn(c.actions, 'flower')} so far.</b> ${t('Each time you speak up, one more opens.')}` : t('Each time you speak up, a flower opens.');
+  const leiSay = c.actions ? `<b>${tn(flowers, 'flower')} so far.</b> ${t('Each time you speak up, one more opens.')}` : t('Each time you speak up, a flower opens.');
   return `<div class="l4y">${hero({ top, body })}
     <div class="l4y-main">
     <section class="l4-section"><div class="l4-head"><h2>${t('Your lei')}</h2></div>${lei(flowers)}<p class="l4y-lei">${leiSay}</p></section>

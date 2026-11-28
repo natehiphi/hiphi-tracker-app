@@ -1162,6 +1162,16 @@ function wireTitles() {
 }
 
 // Screen 1: who you are. Errors show only after someone leaves a field or chooses See my letter (Guide B).
+// The optional email field and its help line (the step 'Your email (optional)'): one place for the words; look 4's letter (pub/v2/letter.js l4Email) draws it too.
+function emailField(x) {
+  if (S.session || hasProfile()) return '';
+  const bad = x.errs.email;
+  return `<div class="field"><label for="hp-email">Your email <span class="hp-opt">(optional)</span></label>
+      <input id="hp-email" name="email" type="email" inputmode="email" autocomplete="email" autocapitalize="off" spellcheck="false" enterkeyhint="next" value="${esc(x.email)}"
+        aria-describedby="${bad ? 'hp-email-err ' : ''}hp-email-help"${bad ? ' aria-invalid="true"' : ''}>${bad ? errHTML('email') : ''}
+      <span class="help" id="hp-email-help">We’ll email you when a bill on your issues has a hearing. No password.${isMail(x) ? '' : ' Your email is never part of your letter.'}</span>
+      ${x.link === 'failed' && x.linkTo === x.email.trim() ? `<span class="hp-quiet" role="status">${icon('info')}<span>We couldn’t send your link just now. We’ll try again when you continue.</span></span>` : ''}</div>`;
+}
 function aboutScreen() {
   const x = S.helper;
   const field = (f, label, ac, extra = '') => {
@@ -1173,11 +1183,7 @@ function aboutScreen() {
   // from their settings, so the field would only be noise.
   const bad = x.errs.email;
   // Someone with a profile (an email, or a text-alert number since R-147) is not asked again in the middle of a letter.
-  const email = S.session || hasProfile() ? '' : `<div class="field"><label for="hp-email">Your email <span class="hp-opt">(optional)</span></label>
-      <input id="hp-email" name="email" type="email" inputmode="email" autocomplete="email" autocapitalize="off" spellcheck="false" enterkeyhint="next" value="${esc(x.email)}"
-        aria-describedby="${bad ? 'hp-email-err ' : ''}hp-email-help"${bad ? ' aria-invalid="true"' : ''}>${bad ? errHTML('email') : ''}
-      <span class="help" id="hp-email-help">We’ll email you when a bill on your issues has a hearing. No password.${isMail(x) ? '' : ' Your email is never part of your letter.'}</span>
-      ${x.link === 'failed' && x.linkTo === x.email.trim() ? `<span class="hp-quiet" role="status">${icon('info')}<span>We couldn’t send your link just now. We’ll try again when you continue.</span></span>` : ''}</div>`;
+  const email = emailField(x);
   const picked = x.points.length, mine = ownPoints(x), asTapped = mine === pointsLine(x.points);
   // The email's note says what the privacy page says (C3-5, R-199): it goes from their own account, HIPHI doesn't send
   // it, and a copy only they can see is kept once they say it went (R-153). "HIPHI never sees it" was untrue of that copy.
@@ -2300,7 +2306,7 @@ export const HP = {
   copyText,   // testimony's send screen (R-357 pH): the copy that also works on an older phone
   sendLinks, SEND, onPhone, shortName,   // the email's send buttons, drawn by version 2's own send screen (pub/v2/letter.js), one for both kinds
   friendLine, lateBanner, aboutNote, saysBox, whyHelp, capitolLink, practiceNote, capitolNotes, formWord, CLOSINGS,
-  emailAsk, unfollowBtn, followWords, doneArt, firstOf, earned, friendOpen, askOpen,   // version 3's Mahalo (R-362, pub/v3/thanks.js) draws these as the Mahalo here does
+  emailField, emailAsk, unfollowBtn, followWords, doneArt, firstOf, earned, friendOpen, askOpen,   // version 3's Mahalo (R-362, pub/v3/thanks.js) draws these as the Mahalo here does
 };
 
 export default {

@@ -8,7 +8,7 @@
 import { esc, icon } from '../kernel.js';
 import { t } from '../i18n.js';
 import { HP, V4 } from '../helper.js';
-import { hero, lei } from './kit.js';
+import { hero, lei, leiCount } from './kit.js';
 
 // The stylesheet comes with this module (pub/app.js's CSS list does not name it yet; see the report's "shared changes").
 const CSS_HREF = 'pub/l4/thanks.css';
@@ -21,7 +21,7 @@ const SPOTS = [[49, 24.5], [91, 32], [133, 36.5], [175, 38], [217, 36.5], [259, 
 
 // The lei with the flower that just opened shown on a soft halo (the halo breathes once, gently; Reduce Motion shows it still: thanks.css).
 function leiBlock(x) {
-  const total = 7, n = Math.min(total, HP.earned().filter(([k]) => k !== 'follow' && k !== 'stance').length);
+  const total = 7, n = Math.min(total, leiCount());
   if (!n) return '';
   const fresh = !!x.milesShown?.length, [cx, cy] = SPOTS[n - 1];
   let svg = lei(n, { total });
