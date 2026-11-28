@@ -117,8 +117,9 @@ function pIssueMatches(q) {
   return hits.length && pwHave(hits.flatMap(i => i.bill_ids || [])) ? hits : [];
 }
 // One bill row in a search (J6/J7): the kit's billRow; a bill with no nickname and no sentence of its own shows its number and kind
-// ("SCR 100 · Resolution") and the Legislature's ALL-CAPS title in sentence case (two lines at most, by CSS), never the number twice.
-const sentence = s => { const x = String(s || '').replace(/\s+/g, ' ').trim().replace(/[.;]+$/, ''), l = x === x.toUpperCase() ? x.toLowerCase() : x; return l.charAt(0).toUpperCase() + l.slice(1); };
+// ("SCR 100 · Resolution") and the Legislature's title as it wrote it (two lines at most, by CSS), never the number twice. Not recased:
+// lowercasing an ALL-CAPS title also lowercased place names ("kailua"), and the Legislature's own titles stay as written.
+const sentence = s => String(s || '').replace(/\s+/g, ' ').trim().replace(/[.;]+$/, '');
 function srow(b, o = {}) {
   if (nick(b) || b.hiphi_summary || b.description) return billRow(b, o);
   const num = spaced(b.bill_number), title = sentence(b.title) || num, p = posInfo(b), line = dueLine(deadlineState(dueArgs(b)), !!o.count);
