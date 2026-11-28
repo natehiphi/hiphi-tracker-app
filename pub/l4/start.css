@@ -133,3 +133,16 @@ body.l4 .l4s-irow[aria-pressed="true"] .l4s-ibox { background: var(--l4-link); b
 body.l4 .l4s-ifoot { position: sticky; bottom: 0; z-index: 5; margin-top: auto; padding: 12px 20px calc(12px + var(--safe-b)); display: flex; flex-direction: column; align-items: center; gap: 2px; background: var(--l4-sand); box-shadow: 0 -8px 16px -8px rgba(18, 48, 58, .16); }
 body.l4 .l4s-ifoot .l4-main { height: 56px; }
 body.l4 .l4s-ifoot .l4-quiet { justify-content: center; }
+/* the issues' one-line descriptions and each topic's quiet "Follow all" (version 2's, restyled: one orange button on the page) */
+body.l4 .l4s-itext { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+body.l4 .l4s-idesc { display: block; font: 400 15px/20px var(--font); color: var(--l4-grey); overflow-wrap: anywhere; }
+body.l4 .l4s-icatall { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 12px; }
+body.l4 .l4s-icatall .btn { min-height: 44px; padding: 0 12px 0 0; background: none; border: 0; box-shadow: none; color: var(--l4-link); font: 600 16px/24px var(--font); }
+body.l4 .l4s-icatall .btn .ic { width: 18px; height: 18px; }
+body.l4 .l4s-icatall .btn.on { color: var(--l4-ink); }
+body.l4 .l4s-icatall .btn:focus-visible { outline: 3px solid var(--l4-link); outline-offset: 2px; }
+body.l4 .l4s-icatall p { margin: 0; font: 400 15px/20px var(--font); color: var(--l4-grey); }
+body.l4 .l4s-iquiet li { display: flex; flex-direction: column; gap: 2px; padding: 10px 12px; background: #fff; border: 1px solid #EADBC3; border-radius: 16px; }
+body.l4 .l4s-iqh { display: flex; align-items: center; gap: 12px; }
+body.l4 .l4s-iqh > span { display: flex; flex-direction: column; }
+body.l4 .l4s-iquiet .l4s-iname { font: 600 16px/22px var(--font); color: var(--l4-ink); }
