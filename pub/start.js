@@ -45,7 +45,7 @@ import { WEIGHT, SOON_DAYS, sidePoints } from './rank.js';
 import { btn, loadFail } from './ui.js';
 import { t, tn, T, trText } from './i18n.js';
 import { langPicker, wireLangPicker } from './langpick.js';
-import { CAPITOL, VOICES, HELLO, islands, flower } from './art.js';
+import { CAPITOL, VOICES, HELLO, MARK, islands, flower } from './art.js';
 import { topics } from './topics.js';
 import { burst, later, swap, reduced } from './fx.js';
 import { LESSON_TITLES } from './topics.js';
@@ -111,6 +111,10 @@ export const v2 = () => { try { return !!(app.v2 && app.v2()); } catch { return 
 // visit (Home's quiet line), name and town for the letter. A shared bill's visit asks to follow its issue, then Home.
 const FLOW_V3 = ['topics', 'issues', 'voice'];
 const FLOW_LINK_V3 = ['followask'];
+// Look 4 (R-412, behind ?look4=1, off for the public): the first visit is the welcome with the topic pick on one screen (J1), then the road's five pages, then Home.
+// "Your issues" has no page of its own: picking topics follows the two most active issues under each (what version 2's page ticks by default; start-rest.js followDefaults).
+export const l4 = () => { try { return !!(app.look4 && app.look4()); } catch { return false; } };
+const FLOW_L4 = ['topics', 'voice', 'alerts'];
 export const v3 = () => { try { return !!(app.v3 && app.v3()); } catch { return false; } };
 // The short version (R-067 #11, Nate 9/27: "teaching can happen in the moment; the educational pieces condensed into one
 // very brief page"): one page on why your voice matters stands where the lesson was, and the lessons are offered where
@@ -122,7 +126,8 @@ const shorten = f => SHORT() ? f.map(n => n === 'bill' ? 'voice' : n) : f;
 // The version that ends on Home (?end=home, R-098) has no "You're all set" screen: the last step goes straight to Home,
 // where the celebration plays (pub/home.js). Since R-293 (Nate 10/15) it has no "Coming up on your issues" either: the
 // bill's story goes straight to Home, which already shows each bill under "What you can do right now".
-const flowOf = off => { if (v3()) return wiz().via ? FLOW_LINK_V3 : FLOW_V3;
+const flowOf = off => { if (l4() && !wiz().via) return FLOW_L4;
+  if (v3()) return wiz().via ? FLOW_LINK_V3 : FLOW_V3;
   const p = planOn(); if (p) return planFlow(p, off);
   if (v2()) return wiz().via ? FLOW_LINK_V2 : FLOW_V2;
   const f = shorten(wiz().via ? FLOW_LINK : off ? FLOW_OFF : FLOW_IN); return endHome() ? f.filter(n => n !== 'done' && n !== 'soon') : f; };
@@ -391,7 +396,7 @@ export function partnerLine() {
 // only a first visit that has not begun opens here (app.js). Not in the plans (they are not live and have their own first
 // screens) or from a shared bill (that visit begins on the bill). The private counts record it as 'arrive' with this
 // path, 'in' or 'off': the name the database already takes for arriving on a shared bill (path 'link'), so no migration.
-export const helloOn = () => !v3() && !planOn() && !wiz().via;   // version 3's welcome is Home's front door (pub/v3/home.js)
+export const helloOn = () => !l4() && !v3() && !planOn() && !wiz().via;   // version 3's welcome is Home's front door (pub/v3/home.js)
 S.stHello ??= false;   // drawn in this page's life: the partner's line is said here, and not again on the topics
 function stepHello() {
   S.stHello = true;
@@ -412,12 +417,50 @@ function wireHello() {
   fitScreen();
 }
 
+// ---- look 4's welcome (mockup J1): the ocean hero with the ohana, "Aloha!" and the heading, the six topics (nothing is counted on them), "Let's begin". ----
+function tilesL4(off, yr) {
+  if (off && !(S.recapPool && S.recapPool.yr === yr) && S.recapFailed !== yr) {
+    if (C) C.ensureRecapPool(yr);
+    return `<div class="l4s-tiles" aria-busy="true" aria-label="Loading">${'<div class="skel" style="min-height:84px"></div>'.repeat(6)}</div>`;
+  }
+  const sel = new Set(wiz().issues || []);
+  return `<div class="l4s-tiles" role="group" aria-labelledby="l4s-pick">${catList().map(i => {
+    const on = sel.has(i.key) || i.names.some(n => sel.has(n));
+    return `<button type="button" class="l4s-tile" data-stissue="${esc(i.names[0])}" aria-pressed="${on}">
+      <span class="l4s-mark">${icon(i.icon, { size: 24 })}<span class="l4s-check" aria-hidden="true">${icon('check', { size: 12 })}</span></span>
+      <span class="l4s-tname">${esc(trText('category.name', i.topicKey, i.key))}</span></button>`;
+  }).join('')}</div>`;
+}
+const L4_LEAF = '<svg class="l4s-print" aria-hidden="true" width="390" height="640" viewBox="0 0 390 640"><defs><pattern id="l4sp" width="132" height="132" patternUnits="userSpaceOnUse" patternTransform="rotate(-14)"><g transform="translate(34 34) rotate(-38) scale(0.82)" fill="#FFFFFF"><path d="M0 -20C11 -10 11 10 0 20C-11 10 -11 -10 0 -20Z"/></g><g transform="translate(100 58) rotate(32)" fill="#FFFFFF"><path d="M0 -20C11 -10 11 10 0 20C-11 10 -11 -10 0 -20Z"/></g></pattern></defs><rect width="390" height="640" fill="url(#l4sp)"/></svg>';
+export const L4_RIDGE_FAR = '<path d="M0 31L47.3 13.7Q52 12 56.9 13.2L107.1 25.8Q112 27 116.8 25.5L173.2 7.5Q178 6 182.8 7.5L233.2 23.5Q238 25 242.8 23.7L297.2 9.3Q302 8 306.8 9.4L347.2 21.6Q352 23 356.8 21.6L390 12L390 84L0 84Z" fill="#0E5473"/>';
+export const L4_RIDGE_NEAR = '<path d="M0 56L37.3 42.7Q42 41 46.9 42.0L81.1 49.0Q86 50 90.7 48.2L147.3 26.8Q152 25 156.7 26.8L197.3 42.2Q202 44 206.9 43.0L259.1 33.0Q264 32 268.8 30.7L317.2 18.3Q322 17 326.4 19.3L357.6 35.7Q362 38 366.8 36.6L390 30L390 84L0 84Z" fill="#FFF8EF"/>';
+export const l4Leaf = () => L4_LEAF;
+export const l4Ridge = (which) => `<svg class="l4s-ridge" aria-hidden="true" viewBox="0 0 390 84" preserveAspectRatio="none">${which === 'far' ? L4_RIDGE_FAR : which === 'near' ? L4_RIDGE_NEAR : L4_RIDGE_FAR + L4_RIDGE_NEAR}</svg>`;
+function stepJ1(step, off, yr) {
+  S.stHello = true;
+  const hello = HELLO.replace('<svg class="art art-hello"', '<svg class="art art-hello" preserveAspectRatio="xMidYMax slice"');
+  return `<div class="st l4s l4s-welcome st-topics">
+    <header class="l4s-whero">${L4_LEAF}
+      <div class="l4s-wtop"><span class="l4s-logo" aria-hidden="true">${MARK}</span><span class="l4s-brand">Bill Tracker</span>${langPicker('st-lang l4s-lang')}</div>
+      <div class="l4s-scene">${hello}</div>
+      <h1 id="st-h" class="l4s-wh1"><span>${t('Aloha!')}</span> ${t('Your voice can shape Hawaiʻi’s future')}</h1>
+      <p class="l4s-wlede">${t('See when lawmakers act on what you care about, and how you can help change what happens.')}</p>
+      ${l4Ridge('both')}</header>
+    <div class="l4s-wmain">${partnerLine()}
+      <h2 id="l4s-pick" class="l4s-pickh">${t('Pick what you care about.')}</h2>
+      <div class="st-say"><p class="st-alert" id="st-alert" role="alert"></p></div>
+      ${tilesL4(off, yr)}
+      <div class="l4s-begin"><button type="button" class="l4-main" data-stnext="1">${t('Let’s begin')}</button>
+      <p class="l4s-free">${t('Free. From HIPHI, the Hawaiʻi Public Health Institute, a nonprofit that follows the health bills.')}</p></div>
+    </div></div>`;
+}
 function stepTopics(step) {
   const si = sessionInfo(), off = si.phase !== 'in', yr = off ? si.recapYear : si.yr;
   const next = si.nextOpen ? +si.nextOpen.slice(0, 4) : yr + 1;
   const w = off && C ? C.winsIn(yr) : null;   // between sessions, the proof it works (R-067); said once core.js is in
   // A plan (R-164) says what its own next steps are, and keeps its own time promise (pub/plans.js).
   const p = planOn();
+  if (l4() && !p) return stepJ1(step, off, yr);
   if (p) {
     const T = PLAN_TOPICS[p], fill = t => esc(t).replace('{next}', String(next)).replace('{open}', esc(shortDay(si.nextOpen || '')));
     const h = off && T.hOff ? T.hOff : T.h, lede = off && T.ledeOff ? T.ledeOff : T.lede;
@@ -585,6 +628,12 @@ function wire(route) {
       // "that can't be right"; C-4: nothing beyond what the ask named). In session a topic only narrows the bills offered on
       // Find a bill, and the one issue behind the bill they choose is followed when they decide (pub/onb.js followBill, or the
       // walkthrough's own follow). Between sessions there is no bill step (plans.js), so this path follows nothing either.
+      if (l4() && !planOn()) {
+        // Look 4: no "Your issues" page; the two most active issues under each picked topic are followed, as version 2's page ticks them.
+        nb.setAttribute('aria-busy', 'true');
+        restLoad().then(() => REST.followDefaults()).catch(e => console.error(e)).finally(() => { nb.removeAttribute('aria-busy'); goStep(step, stepOf('voice', off)); });
+        return;
+      }
       goStep(step, planOn() ? step + 1 : stepOf('issues', off));
     };
   }
@@ -648,10 +697,12 @@ const TITLE = { topics: 'What do you care about?', issues: 'Your issues', alerts
 export default {
   tab: 'home',
   tabs: false,
+  ownTop: route => l4() && route.name !== 'learn',   // look 4 draws its own ocean top on every page of the visit
   // The first visit's A/B versions are fixed as it starts (variant.js lockFirstVisit, R-135), before anything asks which.
   // The alerts screen's tab says what its heading says: "Save your profile" unless the old ask is the version shown (the
   // test 'save', R-184; the tab still said "Get alerts on your issues", R-188).
   title: route => { if (route.name === 'learn') return LESSON_TITLES[learnName(route)]; lockFirstVisit(); if (route.step === 0) return 'Welcome'; const n = nameAt(route.step || 1, isOff());
+    if (l4() && n === 'topics' && !planOn()) return 'Welcome';
     // Once answered, the alerts screen is the "Mahalo!" page (start-rest.js stepThanks, R-140) and its tab says so.
     if (n === 'alerts' && !S.alertEdit && (S.stThanks || textSaved() || mailSent())) return 'Mahalo!';
     if (n === 'join' && !S.alertEdit && S.obThanks) return 'Mahalo!';
@@ -679,6 +730,7 @@ export default {
     const step = route.step || 1, off = isOff();
     if (redirectFor(step, off)) return '';
     const name = nameAt(step, off);
+    if (l4() && !planOn() && !wiz().via && (name === 'topics' || name === 'voice' || (name === 'alerts' && !(!S.alertEdit && (S.stThanks || textSaved() || mailSent()))))) return '';   // look 4 draws its own foot inside the page (start-rest.js l4Foot)
     if (name === 'topics') return topicsBar();
     if (planOn() && PLAN_STEPS.includes(name)) return ONB ? ONB.barStep(name, step, off) : '';
     return REST ? REST.barStep(name, step, off) : '';

@@ -2,7 +2,7 @@
 // why your voice counts, your legislators, the email ask, the finale, and the lessons' own pages. start.js draws the
 // frame and the topics screen with the kernel alone and loads this module right after that first paint; every helper
 // shared with it is imported from start.js (a read-only view of its state: the lessons through lessons()).
-import { askAlerts, plural, isOff, pickedIssues, ranker, issueInfo, byScore, catScore, TOP_PICKS, PER_CAT, andList, skel, loadErr, lessonErr, total, shell, topRow, shown, hasPos, poolBills, viaFollowed, lessonsAsk, LZ, artFor, learnName, mailSent, shortDay, viaIssueOf, sureWide, sayRow, welcome, clearFlash, flash, busy, track, goStep, finish, barRetry, barBusy, bar2, bar1, barSkip, skipWord, lessons, stepOf, coverOn, v2, v3 } from './start.js';
+import { askAlerts, plural, isOff, pickedIssues, ranker, issueInfo, byScore, catScore, TOP_PICKS, PER_CAT, andList, skel, loadErr, lessonErr, total, shell, topRow, shown, hasPos, poolBills, viaFollowed, lessonsAsk, LZ, artFor, learnName, mailSent, shortDay, viaIssueOf, sureWide, sayRow, welcome, clearFlash, flash, busy, track, goStep, finish, barRetry, barBusy, bar2, bar1, barSkip, skipWord, lessons, stepOf, coverOn, v2, v3, l4, l4Leaf, l4Ridge } from './start.js';
 import { situation } from './bill.js';   // the bill page's own reading of where a bill is (R-255: the story leans to one still waiting for a hearing)
 import { S, DEMO, app, esc, icon, blurb, nick, spaced, alive, sessionInfo, wiz, wizSet, HST, hstDay, anyBill, legTitle, legPhoto, ensureRecapPool, issuesIn, issueBills, issueFollowed, followedIssues, followsAnything, viaIssue, setFollows, issuesOf, toggleWatch, timeWord, ensureBill, supa, hearingsOf, didKind, textSaved,
   openActions, waitingBills, chairContacts, askedChair, agrees, dateLong } from './core.js';
@@ -304,10 +304,33 @@ function roadArgs(r) {
   const E = r.E || lessons().exampleFrom(NOBILL, { off: isOff(), via: '' }), pk = r.pk;
   return { E, o: { soft: !!pk.hypo || r.none, example: !!pk.example, issue: pk.issue || null, mine: !!pk.mine, at: pk.example || r.none ? 2 : lessons().roadAt(E), none: r.none } };
 }
+// Look 4's frame of a road page (R-412, mockups R1 to R5; numbers in docs/requests/R-412/R2-Road.dc.html): a 436px ocean hero holding the back button, the count, the headline and the
+// PICTURE SLOT (390 x 292.5, top 94, between the ridge's two layers; v2/road.js fills it), then the words, then the foot: Next (hidden until a choice on pages 3 and 4, its room kept) and "Skip this part".
+const tt = t;   // stepAlerts has a local named t
+const l4Back = step => `<button type="button" class="l4-round l4s-back" data-stback="${step}" aria-label="${t('Back')}">${icon('arrow-left', { size: 24 })}</button>`;
+const l4Foot = (next, skip) => `<div class="l4s-foot"><div class="l4s-nextslot">${next}</div>${skip}</div>`;
+function stepRoadL4(step, head, pic, main) {
+  const m = head.match(/^([\s\S]*?)(<h1[\s\S]*<\/h1>)$/) || ['', '', head];
+  return `<div class="st l4s l4s-road st-lesson st-roadpage"><header class="l4s-rhero">${l4Leaf()}${l4Ridge('far')}<div class="l4s-slot">${pic}</div>
+    <div class="l4s-rtop">${l4Back(step)}<div class="l4s-rmeta">${m[1]}</div></div>${m[2]}${l4Ridge('near')}</header>
+    <div class="l4s-words">${main}</div>
+    ${l4Foot(`<button type="button" class="l4-main" data-stnext="1" hidden>${t('Next')}</button>`, `<button type="button" class="l4-quiet" data-stskip="1">${t(skipWord())}</button>`)}</div>`;
+}
+// Look 4 has no "Your issues" page: Next on the welcome follows what version 2's page ticks (the two most active issues under each picked topic).
+export async function followDefaults() {
+  for (let i = 0; i < 24; i++) {
+    const m = model2();
+    if (m.loading) { await new Promise(r => setTimeout(r, 250)); continue; }
+    if (m.none || m.err || !m.picks) return false;
+    await commitIssues(m); return true;
+  }
+  return false;
+}
 function stepRoad(step) {
   const r = roadState(), top = topRow('voice', step);
   if (!r) return skel(step, 'Finding a bill to show you');
-  const { E, o } = roadArgs(r), { head, pic, main } = lessons().teachHTML(E, o);   // the h1 is the page's title: the teaching changes it as the pages go
+  const { E, o } = roadArgs(r), { head, pic, main } = lessons().teachHTML(E, o);
+  if (l4()) return stepRoadL4(step, head, pic, main);   // the h1 is the page's title: the teaching changes it as the pages go
   return shell('st-lesson st-roadpage', `${top}${head}${pic}`, main);
 }
 function stepVoice(step) {
@@ -448,6 +471,16 @@ function stepAlerts(step) {
     : `${off ? 'Their new bills start in January. ' : ''}At a hearing, lawmakers hear from the public. Hearings are set only about two days ahead.`;
   // Version 2 (R-357): this is the teaching's fifth page: the same road with the bill at its stop, the flower opening, then the ask (pub/v2/road.js planPic)
   const plan = v2() && !codeStep('st-a') ? roadState() : null, pa = plan ? roadArgs(plan) : null;
+  if (l4() && !wiz().via) {
+    const b = alertButton('st-a'), code = codeStep('st-a');
+    const send = v2() && !code ? { label: 'Tell me when', skip: 'Not now' } : { label: b.label, skip: skipWord() };
+    return `<div class="st l4s l4s-last st4 st-alertspage st-planpage st-lesson"><header class="l4s-rhero l4s-lasthero${pa ? '' : ' l4s-nopic'}">${l4Leaf()}${l4Ridge('far')}<div class="l4s-slot">${pa ? lessons().planPic(pa.E, pa.o) : ''}</div>
+      <div class="l4s-rtop">${l4Back(step)}</div>${l4Ridge('near')}</header>
+      <div class="l4s-words"><h1 class="l4s-h1" id="st-h">${code ? 'Check your texts' : pa ? 'That’s where you come in' : prof ? PROFILE_H : `Get alerts on ${what}`}</h1>
+      ${lede ? `<p class="l4s-lede">${lede}</p>` : ''}${body}</div>
+      <div class="l4s-foot l4s-follow"><button type="submit" form="st-aform" id="st-send" class="l4-main">${b.icon ? icon(b.icon) : ''}<span>${tt(send.label)}</span></button>
+      <button type="button" class="l4-quiet" data-stskip="1">${tt(send.skip)}</button></div></div>`;
+  }
   return shell(`st4 st-alertspage${pa ? ' st-planpage' : ''}`, `${topRow('alerts', step)}${pa ? lessons().planPic(pa.E, pa.o) : artFor('alerts')}
     <h1 class="hero" id="st-h">${codeStep('st-a') ? 'Check your texts' : pa ? 'That’s where you come in' : prof ? PROFILE_H : `Get alerts on ${what}`}</h1>
     ${lede ? `<p class="lede">${lede}</p>` : ''}`,
