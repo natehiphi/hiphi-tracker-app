@@ -1,10 +1,11 @@
 /* Look 4 (R-412): the committee pages. Every rule scoped to body.l4. Patterns of topic.css (the folds) and bill.css (the actions). */
-body.l4 .l4c-h1 { font-size: 28px; line-height: 32px; text-wrap: balance; }
+body.l4 .l4c-h1 { font-size: 28px; line-height: 32px; text-wrap: pretty; }
 body.l4 .l4c .l4-hero-in { gap: 12px; }
+body.l4 .l4c-id, body.l4 .l4c-id > * { max-width: none; }
 body.l4 .l4c-id { display: flex; flex-direction: column; gap: 6px; }
-body.l4 .l4c-lede { margin: 0; color: #fff; text-wrap: balance; }
-body.l4 .l4c-say { margin: 14px 0 6px; font: 800 24px/28px var(--font-h); letter-spacing: -.02em; color: #fff; text-wrap: balance; }
-body.l4 .l4c-atext { margin: 0; font: 500 15px/22px var(--font); color: var(--l4-pale); text-wrap: balance; }
+body.l4 .l4c-lede { margin: 0; color: #fff; text-wrap: pretty; }
+body.l4 .l4c-say { margin: 14px 0 6px; font: 800 24px/28px var(--font-h); letter-spacing: -.02em; color: #fff; text-wrap: pretty; }
+body.l4 .l4c-atext { margin: 0; font: 500 15px/22px var(--font); color: var(--l4-pale); text-wrap: pretty; }
 body.l4 .l4c-when { margin: 0; }
 body.l4 .l4c-main { position: relative; margin-top: -20px; padding: 0 20px 20px; display: flex; flex-direction: column; }
 body.l4 .l4c-main.has-actions { margin-top: 28px; }

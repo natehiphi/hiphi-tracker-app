@@ -58,7 +58,9 @@ function detailPage(route) {
     const say = txt(card, '.rc-ah');   // today's card title ("Speak up for Youth mental health app pilot"): the hero names the bill, as Find's soonest-deadline block does
     dl += `${say ? `<h2 class="l4c-say">${esc(say)}</h2>` : ''}<p class="l4c-atext">${esc(txt(card, '.rc-atext'))}</p>`;
     const btn = card.querySelector('a.btn'), more = txt(card, '.rc-amore');
-    if (btn) acts = actions(`<div class="l4-mainwrap">${mainButton(esc(txt(btn)), { href: btn.getAttribute('href') })}${more ? `<span class="l4-note">${esc(more)}</span>` : ''}</div>`, t('Speak up'));
+    // The written deadline has passed: the bill page's words for that state (pub/actions.js testifyLabel), not "Help me write testimony".
+    const late = !(next.h.testimony_deadline && Date.parse(next.h.testimony_deadline) > Date.now());
+    if (btn) acts = actions(`<div class="l4-mainwrap">${mainButton(esc(late ? t('Send late testimony') : txt(btn)), { href: btn.getAttribute('href') })}${more ? `<span class="l4-note">${esc(more)}</span>` : ''}</div>`, t('Speak up'));
   }
   const body = `<div class="l4c-id">${eye ? `<div class="l4-kicker">${esc(eye)}</div>` : ''}<h1 class="l4-h1 l4c-h1">${esc(txt(root, 'h1'))}</h1>${lede ? `<p class="l4-lede l4c-lede">${esc(lede)}</p>` : ''}</div>${dl}`;
   const nextLine = root.querySelector('.cmt-next, .loadfail.inline')?.outerHTML || '';
@@ -75,6 +77,7 @@ function detailPage(route) {
 
 export default {
   ...base,
+  tab: 'find',   // Issues lists Committees, so they belong under it (the lawmaker pages stay under You)
   ownTop: true,
   render(route) { return route.name === 'committee' ? detailPage(route) : listPage(); },
   wire() {
