@@ -12,3 +12,6 @@ body.l4 .l4h[data-l4h="quiet"] .l4h-main { padding-top: 24px; }
 body.l4 .l4h-lei p { margin: 12px 0 0; }
 body.l4 .l4h-more { margin: 16px 0 0; }
 body.l4 .l4h-wait { min-height: 60vh; }
+/* The "Emailed the chair. Mahalo!" line is the bill page's quiet one (l4-done): Undo a small link at its end, not a full-width button. */
+body.l4 .l4h-go .l4-done { padding: 0 0 4px; }
+body.l4 .l4h-go .l4-done .btn { width: auto; flex: none; }
