@@ -28,3 +28,75 @@ body.l4 .l4t-empty { color: var(--l4-grey); }
 @media (prefers-reduced-motion: no-preference) { body.l4 .l4t-fold > summary .ic { transition: transform .2s ease; } }
 /* the organisation's line after the page: base.css gives it negative side margins that push a hero-topped page 8px wide */
 body.l4 .l4t ~ .orgfoot { margin-left: 0; margin-right: 0; width: auto; position: static; box-sizing: border-box; }
+
+/* ---- the topic page's words sit on the left, as every other look-4 hero's do (N4) ---- */
+/* (thanks.css, the Mahalo, also names classes l4t-h1 and l4t-lede, centred and 40px: these rules are one class stronger, so the order the two files load in does not matter) */
+body.l4 .l4t .l4-hero-in, body.l4 .l4t .l4t-h1, body.l4 .l4t .l4t-lede { text-align: left; }
+body.l4 .l4t .l4t-h1 { font-size: 28px; line-height: 32px; }
+body.l4 .rc-cat.l4t .l4-hero .l4-ridge, body.l4 .l4i.l4t .l4-hero .l4-ridge { margin-top: 0; }
+
+/* ---- the single-issue page (pub/l4/issue.js): the topic page's hero, the bill page's action block ---- */
+body.l4 .l4i .l4i-id { display: flex; flex-direction: column; gap: 12px; }
+body.l4 .l4i .l4i-follow { display: flex; }
+body.l4 .l4i .l4-hero-pic { margin-top: 4px; }
+body.l4 .l4i .l4-dl { margin-top: 2px; }
+body.l4 .l4i .l4i-menuwrap { position: relative; display: inline-flex; }
+body.l4 .l4i .l4i-menuwrap .bl-menu { position: absolute; right: 0; top: 50px; z-index: 5; min-width: 220px; background: #fff; border: 1px solid #EADBC3; border-radius: 16px; padding: 6px; box-shadow: 0 8px 24px rgba(18, 48, 58, .18); text-align: left; }
+body.l4 .l4i .l4i-menuwrap .bl-menu[hidden] { display: none; }
+body.l4 .l4i .bl-mi { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 44px; padding: 0 12px; border: 0; background: none; border-radius: 10px; font: 600 15px/22px var(--font); color: var(--l4-ink); text-decoration: none; cursor: pointer; text-align: left; }
+/* Follow: the topic page's white outline pill; once on, today's Following menu opens under it */
+body.l4 .l4i .rc-fwrap { position: relative; }
+body.l4 .l4i .rc-fpill { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; box-sizing: border-box; padding: 0 18px; border: 1.5px solid #fff; border-radius: 999px; background: transparent; color: #fff; font: 600 15px/22px var(--font); cursor: pointer; }
+body.l4 .l4i .rc-fpill .ic { color: #fff; width: 18px; height: 18px; }
+body.l4 .l4i .rc-fpill:hover { background: rgba(255, 255, 255, .12); }
+body.l4 .l4i .rc-fpill:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+body.l4 .l4i .rc-fmenu { position: absolute; left: 0; top: 50px; z-index: 5; width: min(320px, calc(100vw - 40px)); background: #fff; border: 1px solid #EADBC3; border-radius: 16px; padding: 8px; box-shadow: 0 8px 24px rgba(18, 48, 58, .18); color: var(--l4-ink); }
+body.l4 .l4i .rc-fmenu[hidden] { display: none; }
+/* the action card: today's nodes, flat on the sand like the bill page's actions, today's button as the one orange pill */
+body.l4 .l4i .l4-actions { gap: 12px; }
+body.l4 .l4i .l4-actions .card, body.l4 .l4i .l4-actions .bl-ract { background: none; border: 0; box-shadow: none; border-radius: 0; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 10px; color: var(--l4-ink); }
+body.l4 .l4i .l4-actions .bl-sec { margin: 0; padding: 0; }
+body.l4 .l4i .rc-alead { margin: 0; font: 600 14px/20px var(--font); color: var(--l4-grey); }
+body.l4 .l4i .rc-alead a { color: var(--l4-link); }
+body.l4 .l4i .l4-actions h2 { margin: 0; font: 700 22px/26px var(--font-h); letter-spacing: -.01em; color: var(--l4-ink); }
+body.l4 .l4i .l4-actions p { margin: 0; font: 500 15px/22px var(--font); }
+body.l4 .l4i .l4-actions .meta, body.l4 .l4i .l4-actions .proof { color: var(--l4-grey); }
+body.l4 .l4i .l4-actions .btncol { display: flex; flex-direction: column; gap: 4px; }
+body.l4 .l4i .l4-actions .btn.primary.l4-main { height: 52px; width: 100%; border-radius: 999px; background: var(--l4-orange); color: var(--l4-ink); font: 700 18px/24px var(--font); box-shadow: 0 6px 16px rgba(18, 48, 58, .18); }
+body.l4 .l4i .l4-actions .btn.text { color: var(--l4-link); font: 600 16px/24px var(--font); min-height: 44px; }
+body.l4 .l4i .l4-actions .bl-learn a { color: var(--l4-link); font: 600 15px/22px var(--font); }
+body.l4 .l4i .l4i-main { margin-top: 0; padding-top: 28px; }
+body.l4 .l4i .l4i-main.has-actions { padding-top: 32px; }
+body.l4 .l4i .l4i-sec .l4-head { margin-bottom: 16px; }
+body.l4 .l4i .l4i-record { margin-bottom: 28px; }
+body.l4 .l4i .l4i-folds { display: flex; flex-direction: column; margin-bottom: 20px; }
+body.l4 .l4i .l4i-fold + .l4i-fold { border-top: 0; }
+body.l4 .l4i .l4i-rowx > :not(.l4-row) { margin-left: 56px; font: 500 14px/20px var(--font); }
+body.l4 .l4i .l4i-keep { margin-bottom: 28px; }
+body.l4 .l4i .l4-billpic { padding: 0; overflow: hidden; background: #EAF6FB; }
+body.l4 .l4i .l4-billpic > * { display: block; width: 100%; height: 100%; object-fit: cover; border-radius: 0; }
+body.l4 .l4i .bl-learn a { display: flex; align-items: center; gap: 8px; }
+/* where it is now (bill.js recWhere, today's part): the ten steps as pills, as the bill page draws them (l4/bill.css) */
+body.l4 .l4i-keep .bl-rail { padding: 0; }
+body.l4 .l4i-keep .bl-dots { display: flex; align-items: center; gap: 4px; margin: 0; padding: 0; list-style: none; }
+body.l4 .l4i-keep .bl-dots li { flex: 1; min-width: 0; display: block; padding: 0; margin: 0; }
+body.l4 .l4i-keep .bl-dots li.bl-now { flex: 1.5; }
+body.l4 .l4i-keep .bl-dw { display: block; }
+body.l4 .l4i-keep .bl-dot { display: block; width: auto; height: 16px; border-radius: 8px; background: #CDB894; border: 0; box-shadow: none; }
+body.l4 .l4i-keep .bl-dot .ic { display: none; }
+body.l4 .l4i-keep li.bl-done .bl-dot { background: var(--l4-ocean); }
+body.l4 .l4i-keep li.bl-now .bl-dot, body.l4 .l4i-keep li.bl-stop .bl-dot { height: 24px; border-radius: 12px; background: var(--l4-sky); border: 3px solid var(--l4-ocean); box-sizing: border-box; margin: -4px 0; }
+body.l4 .l4i-keep li.bl-stop .bl-dot { background: var(--l4-amber); }
+body.l4 .l4i-keep .bl-dlbl, body.l4 .l4i-keep .bl-nowlbl { display: none; }
+body.l4 .l4i-keep .bl-rail::after { content: attr(data-ends); display: flex; justify-content: space-between; font: 500 14px/20px var(--font); color: var(--l4-grey); margin-top: 8px; }
+body.l4 .l4i-keep .bl-rnow { display: flex; flex-direction: column; gap: 4px; margin: 0; font: 600 18px/24px var(--font-h); color: var(--l4-ink); }
+body.l4 .l4i-keep .bl-rnow small { font: 600 14px/20px var(--font); color: var(--l4-grey); }
+body.l4 .l4i-keep .bl-rsay { margin: 0; font-size: 17px; line-height: 26px; }
+body.l4 .l4i-keep .bl-rwhere, body.l4 .l4i-keep .card { display: flex; flex-direction: column; gap: 16px; }
+body.l4 .l4i-keep .bl-rall > summary { display: inline-flex; align-items: center; gap: 4px; min-height: 44px; list-style: none; font: 600 17px/24px var(--font); color: var(--l4-link); cursor: pointer; }
+body.l4 .l4i-keep .bl-rall > summary::-webkit-details-marker { display: none; }
+body.l4 .l4i-keep .bl-rall > summary .bl-chev { width: 18px; height: 18px; }
+body.l4 .l4i-keep .bl-rnow small { text-transform: none; letter-spacing: 0; }
+body.l4 .l4i-keep .bl-rh { margin: 0 0 16px; font: 700 22px/26px var(--font-h); letter-spacing: -.01em; color: var(--l4-ink); }
+body.l4 .l4i-keep .card { background: none; border: 0; box-shadow: none; padding: 0; }
+body.l4 .l4i-keep ol:not(.bl-dots) { margin: 0; }

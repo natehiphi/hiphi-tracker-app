@@ -105,7 +105,7 @@ const versionsOf = mv => mv.length === 2 && originOf(mv[0]) !== originOf(mv[1]) 
 const versionName = b => originOf(b) === 'S' ? 'Senate version' : 'House version';
 
 // Everything the page and its docked bar draw from, worked out once per draw.
-function model(i) {
+export function model(i) {
   const data = L[i.id]; if (data === undefined) loadBills(i);
   if (!Array.isArray(data)) return { i, state: data === 'err' ? 'err' : 'loading' };
   const yr = yearNow(), now = data.filter(b => !b.session_year || +b.session_year === yr), earlier = data.filter(b => b.session_year && +b.session_year !== yr);
