@@ -279,7 +279,17 @@ function l4Letter(x) {
       </article>
       ${says}${l4Email(x)}<div class="l4l-note">${HP.aboutNote(x)}</div>
       ${mail ? l4MailSend(x) : ''}
+      ${l4End(x)}
     </div>`;
+}
+// The end of each look-4 screen, in the flow (mockups J2, J3, N5: nothing is pinned, so the first big button seen is the send button):
+// J2 the orange "Next: send it", J3 and N5 the outlined "I already sent it"; then "I'll finish later".
+function l4End(x) {
+  const mail = isEmail(x), later = btn('I’ll finish later', { kind: 'text', sm: true, attrs: { 'data-hp': 'later' } });
+  const main = x.busy ? `<button type="button" class="l4-second" aria-busy="true">${icon('loader-circle')}<span>Saving…</span></button>`
+    : x.screen === 'v2l' && !mail ? K.mainButton(`<span>${nextWords(x)}</span>${icon('arrow-right')}`, { 'data-hp': 'next', id: 'l4-next' })
+    : K.secondButton('I already sent it', { 'data-hp': mail ? 'mailsent' : 'sent', id: 'l4-sent' });
+  return `<div class="l4l-end">${main}${x.busy ? '' : later}</div>`;
 }
 // N5, under the letter: "Send your email", the mail app / Gmail / Outlook.com buttons (today's emailSends), and the copy buttons.
 function l4MailSend(x) {
@@ -319,6 +329,7 @@ function l4Send(x) {
       <details class="l4l-fold" data-l4-fold><summary><span class="l4l-fold-t"><b>What you’re sending</b><small>Read it, change it, or copy the parts one at a time</small></span>${icon('chevron-right')}</summary>
         ${sendingBox(x)}
         ${partsRow(x, 'testimony', [['name', 'Copy name', 'user'], ['position', 'Copy position', 'copy'], ['testimony', 'Copy testimony', 'copy']], x.chip && x.chip !== 'mine' && x.chip !== 'fail' ? BITS[x.chip][0] : '')}</details>
+      ${l4End(x)}
     </div>`;
 }
 
@@ -416,13 +427,12 @@ V2.foot = (x, { row, back, later }) => {
   if (x.v3 && x.screen === 'done' && V3.foot) return V3.foot(x, { row });   // version 3's Mahalo draws its own bar (pub/v3/thanks.js)
   const busy = `<button type="button" class="btn primary hp-main" aria-busy="true">${icon('loader-circle')}<span>Saving…</span></button>`;
   switch (x.screen) {
-    case 'v2l': if (L4) return row(isEmail(x) ? (x.busy ? busy : btn('I already sent it', { kind: 'secondary', cls: 'hp-main', attrs: { 'data-hp': 'mailsent' } }))
-      : btn(nextWords(x), { kind: 'primary', iconEnd: 'arrow-right', cls: 'hp-main', attrs: { 'data-hp': 'next' } }), x.busy ? '' : later);
+    case 'v2l': if (L4) return '';   // look 4: no pinned bar; the buttons end the screen, in the flow (l4End)
       return row(`<button type="button" class="btn text hp-back" data-hp="close">${icon('chevron-left')}<span>Back</span></button>`
       + btn(nextWords(x), { kind: 'primary', iconEnd: 'arrow-right', cls: 'hp-main', attrs: { 'data-hp': 'next' } }), later);
     // The send screen, one for both kinds: Back, then "I already sent it" and "I'll finish later" as text links (the send buttons are in the page).
     // The act is recorded as each kind's own: testimony 'sent' (helper.js's confirmSent), email 'mailsent' (confirmMail).
-    case 'v2s': if (L4) return row(x.busy ? busy : btn('I already sent it', { kind: 'secondary', cls: 'hp-main', attrs: { 'data-hp': 'sent' } }), x.busy ? '' : later);
+    case 'v2s': if (L4) return '';
       return row(back + (x.busy ? busy : ''), x.busy ? '' : btn('I already sent it', { kind: 'text', sm: true, attrs: { 'data-hp': isEmail(x) ? 'mailsent' : 'sent' } }) + later);
     case 'v2own': return row(back + HP.capitolLink(x.b, x.h, 'Testify at the Capitol site', { kind: 'primary', cls: 'hp-main' }), later);
     default: return null;   // every Mahalo is helper.js's own

@@ -93,9 +93,9 @@ body.l4 .hp-dlg .l4l-fold[open] summary .ic { transform: rotate(90deg); }
 body.l4 .hp-dlg .l4l-fold .v2-sending, body.l4 .hp-dlg .l4l-fold .hp-other { margin-top: 12px; }
 body.l4 .hp-dlg .l4l-fold .v2-sending-top { display: flex; align-items: center; justify-content: space-between; }
 
-/* the bar: one orange main button (or the outlined "I already sent it") over the quiet "I'll finish later" */
-body.l4 .hp-dlg .hp-foot { background: var(--l4-sand); border-top: 1px solid var(--n200); box-shadow: none; padding: 16px 20px calc(8px + var(--safe-b)); }
-body.l4 .hp-dlg .hp-footin { max-width: 480px; }
-body.l4 .hp-dlg .hp-footin .btn.primary, body.l4 .hp-dlg .hp-footin .btn.secondary { border-radius: 999px; min-height: 52px; }
-body.l4 .hp-dlg .hp-footmore { margin: 0 auto; }
-body.l4 .hp-dlg .hp-footin .btn.secondary, body.l4 .hp-dlg .hp-footin .btn.secondary:hover { background: transparent; }
+/* the end of the screen, in the flow (no pinned bar): the main button, then the quiet "I'll finish later" */
+body.l4 .hp-dlg .hp-frame:has(.l4l-in) .hp-foot { display: none; }
+body.l4 .hp-dlg .l4l-end { display: flex; flex-direction: column; align-items: center; gap: 4px; margin-top: 8px; padding-top: 20px; border-top: 1px solid var(--n200); }
+body.l4 .hp-dlg .l4l-end .l4-main, body.l4 .hp-dlg .l4l-end .l4-second { width: 100%; }
+body.l4 .hp-dlg .l4l-end .l4-second[aria-busy] .ic { animation: spin 1s linear infinite; }
+@media (prefers-reduced-motion: reduce) { body.l4 .hp-dlg .l4l-end .l4-second[aria-busy] .ic { animation: none; } }
