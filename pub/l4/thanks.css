@@ -1,0 +1,52 @@
+/* Look 4's Mahalo (R-412 step 2; pub/l4/thanks.js). Everything is scoped to the sheet's .l4done frame, which helper.js sets only under ?look4=1.
+   Mockups J4-Done and N2-Done-Ask: the ocean hero, the ask card riding up over the ridge, the lei, one orange button in the bar. */
+body.l4 .hp-frame.l4done { background: var(--l4-sand); }
+body.l4 .hp-frame.l4done .hp-head, body.l4 .hp-frame.l4done .hp-prog { display: none; }
+body.l4 .hp-frame.l4done .hp-in { max-width: 480px; padding: 0; gap: 0; }
+body.l4 .l4t-top { position: relative; display: flex; justify-content: center; align-items: flex-start; min-height: 72px; }
+body.l4 .l4t-top .l4-round { position: absolute; left: 0; top: 0; }
+body.l4 .l4t-flower { width: 72px; height: 72px; display: block; }
+body.l4 .l4t-title { display: flex; flex-direction: column; align-items: center; gap: 10px; }
+body.l4 .l4t-h1 { font-size: 40px; line-height: 44px; text-align: center; text-wrap: balance; }
+body.l4 .l4t-chips { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+body.l4 .l4t-chip { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 0 14px 0 10px; border-radius: 999px; background: var(--l4-ocean-2); color: #fff; font: 600 14px/20px var(--font); }
+body.l4 .l4t-chip svg { width: 18px; height: 18px; flex: none; }
+body.l4 .l4t-lede { text-align: center; margin: 0; }
+body.l4 .l4t-hero-note, body.l4 .l4t .l4-hero .notice { background: var(--l4-ocean-2); color: var(--l4-pale); border: 0; border-radius: 14px; }
+body.l4 .l4t .l4-hero .notice .ic { color: var(--l4-pale); }
+body.l4 .l4t .l4-hero .l4-ridge { margin-top: 4px; }
+body.l4 .l4t-main { position: relative; padding: 0 20px 28px; display: flex; flex-direction: column; gap: 24px; }
+body.l4 .l4t-main.has-ask { margin-top: -22px; }
+body.l4 .l4t-asks { display: flex; flex-direction: column; gap: 16px; }
+/* today's cards (the phone and email ask, the story ask, the inbox note) as the mockup's white card; their inner markup and words are untouched */
+body.l4 .l4t-asks > .card, body.l4 .l4t-asks > .nudgecard, body.l4 .l4t-asks .nudgecard { background: #fff; border: 0; border-radius: 20px; box-shadow: 0 1px 2px rgba(120, 80, 30, .10), 0 10px 28px rgba(120, 80, 30, .12); padding: 20px 20px 22px; }
+body.l4 .l4t-asks h3, body.l4 .l4t-asks h2 { font: 700 24px/28px var(--font-h); letter-spacing: -.01em; color: var(--l4-ink); }
+body.l4 .l4t-asks input[type="tel"], body.l4 .l4t-asks input[type="email"], body.l4 .l4t-asks input[type="text"] { min-height: 52px; border-radius: 14px; border: 1.5px solid var(--l4-grey); background: #fff; font-size: 17px; }
+body.l4 .l4t-asks .help, body.l4 .l4t-asks .small, body.l4 .l4t-asks .muted { color: var(--l4-grey); }
+body.l4 .l4t-asks a { color: var(--l4-link); }
+body.l4 .l4t-next { display: flex; gap: 16px; align-items: flex-start; }
+body.l4 .l4t-next > div { min-width: 0; flex: 1; }
+body.l4 .l4t-mark { flex: none; width: 44px; height: 44px; border-radius: 22px; background: #E4E7F5; color: #3A4BA3; display: inline-flex; align-items: center; justify-content: center; }
+body.l4 .l4t-next h2 { margin: 0; font: 600 20px/26px var(--font-h); color: var(--l4-ink); }
+body.l4 .l4t-next p { margin: 2px 0 0; font-size: 15px; line-height: 22px; color: var(--l4-grey); }
+body.l4 .l4t-next .btn.text, body.l4 .l4t-next .hp-goask { margin-top: 4px; }
+body.l4 .l4t-lei { display: flex; flex-direction: column; gap: 12px; padding-top: 8px; }
+body.l4 .l4t-lei p { margin: 0; }
+body.l4 .l4t-halo { transform-box: fill-box; transform-origin: center; }
+body.l4 .l4t-friend { display: flex; flex-direction: column; gap: 8px; }
+body.l4 .l4t-friend .card { background: transparent; border: 0; box-shadow: none; padding: 0; }
+body.l4 .l4t-friend h2 { margin: 0 0 8px; font: 700 26px/30px var(--font-h); letter-spacing: -.01em; color: var(--l4-ink); text-wrap: balance; }
+body.l4 .l4t-friend p { margin: 0; font-size: 17px; line-height: 26px; }
+body.l4 .l4t-after { display: flex; flex-direction: column; gap: 16px; }
+/* the bar: the one orange button first, the quiet one under it, centred (today's buttons, today's order of tapping) */
+body.l4 .hp-frame.l4done .hp-foot { background: var(--l4-sand); border-top: 0; box-shadow: 0 -2px 10px rgba(120, 80, 30, .08); }
+body.l4 .hp-frame.l4done .hp-footin { max-width: 440px; margin: 0 auto; display: flex; flex-direction: column-reverse; align-items: stretch; gap: 4px; }
+body.l4 .hp-frame.l4done .hp-footin .btn { width: 100%; justify-content: center; }
+body.l4 .hp-frame.l4done .hp-footin .btn.primary { min-height: 52px; border-radius: 999px; }
+body.l4 .hp-frame.l4done .hp-footin .btn.text { min-height: 44px; }
+@media (prefers-reduced-motion: no-preference) {
+  body.l4 .l4t-halo { animation: l4t-halo 1.4s ease-out both; }
+  @keyframes l4t-halo { from { opacity: 0; transform: scale(.6); } to { opacity: 1; transform: scale(1); } }
+}
+body.l4 .l4t-next .hp-unf, body.l4 .l4t-next .hp-inl { margin-left: -12px; max-width: calc(100% + 12px); height: auto; text-align: left; overflow-wrap: anywhere; white-space: normal; }
+body.l4 .l4t-next .hp-fix a { overflow-wrap: anywhere; }
