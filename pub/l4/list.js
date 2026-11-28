@@ -13,7 +13,7 @@ import { hero, heroTop, roundButton, sectionHead, billRow, quietLink } from './k
 
 await loadMarks();   // issue marks, practice copy only for now
 const A = S.l4ab ??= { yr: 0, rows: null, busy: false, err: '', q: '', topic: '', pos: '', stand: '', fOpen: false, all: {}, open: {}, topics: new Map(), grp: new Map() };
-const FIRST = 8;   // rows of the open group before "Show all"
+const FIRST = 8, NEXT = 20;   // rows of the open group, and of each folded group, before "Show all"
 const hasPos = b => !!b.hiphi_position && b.hiphi_position !== 'monitor';
 const GROUPS = STANDS.map(s => [s.key, s.word]);
 const posThenNum = l => l.sort((a, b) => hasPos(b) - hasPos(a) || numCmp(a, b));
@@ -97,7 +97,7 @@ function groupsHTML() {
   if (!list.length) return `<p class="l4l-none">${esc(A.q.trim() ? t('No bill matches “{q}”', { q: A.q.trim() }) : asked() ? t('No bill fits these filters') : t('No bills here yet'))}</p>`;
   const groups = GROUPS.filter(([k]) => by[k].length), on = asked();
   return groups.map(([k, title], gi) => {
-    const rows = ORDER[k](by[k]), n = rows.length, first = gi === 0 && k !== 'dead', cut = A.all[k] || !first ? rows : rows.slice(0, FIRST);
+    const rows = ORDER[k](by[k]), n = rows.length, first = gi === 0 && k !== 'dead', cut = A.all[k] ? rows : rows.slice(0, first ? FIRST : NEXT);
     let sub = '';
     if (k === 'hear') {   // "34 in the next 7 days, 4 later": how many are close, as today's list says it
       const wk = rows.filter(b => { const x = ahead(b); return x >= 0 && x < 7 * 864e5; }).length, heard = rows.filter(b => ahead(b) < 0).length, later = n - wk - heard;
@@ -148,7 +148,7 @@ function wire() {
   main.querySelector('[data-l4l-retry]')?.addEventListener('click', () => { A.err = ''; A.yr = 0; app.render(); });
   const f = document.getElementById('l4l-filters'), open = on => { A.fOpen = on; if (f) f.hidden = !on; main.querySelector('[data-l4l-fbtn]')?.setAttribute('aria-expanded', String(on)); };
   main.querySelector('[data-l4l-fbtn]')?.addEventListener('click', () => { open(!A.fOpen); if (A.fOpen) f.querySelector('input,select')?.focus(); });
-  main.querySelector('[data-l4l-search]')?.addEventListener('click', () => { if (f) { open(true); document.getElementById('l4l-q')?.focus(); } });
+  main.querySelector('[data-l4l-search]')?.addEventListener('click', () => app.go('#/find?focus=1'));
   if (f) wireFilters(f);
   const list = document.getElementById('l4l-list'); if (list) wireList(list);
 }

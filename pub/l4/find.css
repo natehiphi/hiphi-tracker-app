@@ -63,3 +63,5 @@ body.l4 .l4f-act .l4-dl-count.amber { color: var(--l4-amber-text); }
 body.l4 .l4f-actbtn { display: flex; flex-direction: column; gap: 8px; }
 body.l4 .l4f-actbtn .l4-note { font: 500 14px/20px var(--font); color: var(--l4-grey); text-align: center; }
 body.l4 .fd-stale { opacity: .5; }
+/* one row everywhere: a long title reads in two lines at most */
+body.l4 .l4f .l4-row-t { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }

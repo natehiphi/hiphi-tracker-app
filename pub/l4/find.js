@@ -4,7 +4,7 @@
 // The search itself is find.js's (its matching rules, its state S.fd, its live queries, its box wiring); this file draws what it finds and
 // puts its painter in findHooks, as pub/rec/find.js does. Nothing here counts a search (no database change). The #/list/<slug>, issue
 // and category pages stay find.js's own render (another builder takes them), drawn under the kit's tokens.
-import { S, app, esc, icon, nick, plain, spaced, billPath, sessionInfo, issuesOf, stopOf, dismissed, suggestionList, recommendations, noteShown, findBill } from '../core.js';
+import { S, app, esc, icon, nick, plain, spaced, billPath, sessionInfo, issuesOf, stopOf, isResolution, dismissed, suggestionList, recommendations, noteShown, findBill } from '../core.js';
 import { posInfo } from '../kernel.js';
 import { skeleton, loadFail } from '../ui.js';
 import F0, { parse, startSearch, capNote, issueMatches, peopleMatches, findHooks, wireSearch, offSeason, hiphis, shows, ensureHearings } from '../find.js';
@@ -12,10 +12,10 @@ import { stopped } from '../mybills.js';
 import { pubNow, fromGroups, viaPartner, fromPath, pIssuePath, billsInfo } from '../partners.js';
 import { testifyLabel } from '../letters.js';
 import { t } from '../i18n.js';
-import { loadMarks } from '../art.js';
+import { loadMarks, issueMark } from '../art.js';
 import { issuesMoving } from './topic.js';
 import { dayShort } from '../v2/slide.js';
-import { hero, deadline, deadlineState, dueArgs, mainButton, quietLink, sectionHead, row, billRow, TILE_MARK, tileMarkUrl as markUrl } from './kit.js';
+import { hero, deadline, deadlineState, dueArgs, dueLine, mainButton, quietLink, sectionHead, row, billRow, TILE_MARK, tileMarkUrl as markUrl } from './kit.js';
 export { headerSuggest } from '../find.js';
 
 const F = S.fd, DAY = 864e5;
@@ -116,19 +116,30 @@ function pIssueMatches(q) {
   const hits = dd.issues.filter(i => ws.every(w => w.pre.test(plain(`${i.name} ${i.description || ''}`)))).slice(0, 6);
   return hits.length && pwHave(hits.flatMap(i => i.bill_ids || [])) ? hits : [];
 }
-const countText = (res, P) => { const n = res.total ?? res.length; return !n ? t('No bills match') : n === 1 ? t('1 bill matches') : `${n}${res.more ? '+' : ''} ${t('bills match')}`; };
+// One bill row in a search (J6/J7): the kit's billRow; a bill with no nickname and no sentence of its own shows its number and kind
+// ("SCR 100 · Resolution") and the Legislature's title as it wrote it (two lines at most, by CSS), never the number twice. Not recased:
+// lowercasing an ALL-CAPS title also lowercased place names ("kailua"), and the Legislature's own titles stay as written.
+const sentence = s => String(s || '').replace(/\s+/g, ' ').trim().replace(/[.;]+$/, '');
+function srow(b, o = {}) {
+  if (nick(b) || b.hiphi_summary || b.description) return billRow(b, o);
+  const num = spaced(b.bill_number), title = sentence(b.title) || num, p = posInfo(b), line = dueLine(deadlineState(dueArgs(b)), !!o.count);
+  return row({ title, sub: line, tone: line ? 'amber' : '', sub2: [num, isResolution(b) ? t('Resolution') : t('Bill'), p?.text].filter(Boolean).join(' · '), href: o.href || billPath(b), mark: issueMark(issuesOf(b)[0], { size: 44 }) });
+}
+let SHOWN = null;   // how many bills the results below actually list: the count in the hero says the same number
+const countText = (res, P) => { const n = SHOWN ?? res.total ?? res.length; return !n ? t('No bills match') : n === 1 ? t('1 bill matches') : `${n}${res.more && SHOWN == null ? '+' : ''} ${t('bills match')}`; };
 function fold(key, title, bills, open) {
   const uniq = [...new Set(bills.map(b => nick(b) || spaced(b.bill_number)))], names = uniq.slice(0, 3).join(', ') + (uniq.length > 3 || bills.length > uniq.length ? ` ${t('and others')}` : '');
-  return `<details class="l4f-fold" data-l4fold="${esc(key)}"${open || F.more['l4f:' + key] ? ' open' : ''}><summary><span class="l4-row-text"><span class="l4-row-t">${esc(title)} · ${bills.length}</span><span class="l4-row-s">${esc(names)}</span></span><span class="l4-chev">${icon('chevron-down', { size: 20 })}</span></summary>${moreList(bills.map(b => billRow(b)), 10, 'g-' + key, `${t('Show all')} ${bills.length}`)}</details>`;
+  return `<details class="l4f-fold" data-l4fold="${esc(key)}"${open || F.more['l4f:' + key] ? ' open' : ''}><summary><span class="l4-row-text"><span class="l4-row-t">${esc(title)} · ${bills.length}</span><span class="l4-row-s">${esc(names)}</span></span><span class="l4-chev">${icon('chevron-down', { size: 20 })}</span></summary>${moreList(bills.map(b => srow(b)), 10, 'g-' + key, `${t('Show all')} ${bills.length}`)}</details>`;
 }
 // J7: under the deadline block the bill's row does not say the deadline again; it says when the hearing is.
 const actRow = x => { const r = billRow(x.b, { href: undefined }), d = dayShort(x.h.scheduled_at);
   return r.replace(/(<span class="l4-row-t">[\s\S]*?<\/span>)<span class="l4-row-s amber">[^<]*<\/span>/, `$1<span class="l4-row-s">${esc(`${t('Hearing')} ${d}`)}</span>`); };
 function resultsBody(q, res) {
-  const P = parse(q);
+  const P = parse(q); SHOWN = null;
   if (P.num) {
     if (!res.length) return `<p class="l4f-empty">${esc(`No bill has the number “${q}”.`)}</p>${quietLink(esc(t('See every bill HIPHI tracks')), { href: '#/allbills' })}`;
-    return `${section(t('Bills'), moreList(res.map(b => billRow(b)), 10, 'n-' + P.key, `${t('Show all')} ${res.length}`))}${capNote(res)}`;
+    SHOWN = res.length;
+    return `${section(t('Bills'), moreList(res.map(b => srow(b)), 10, 'n-' + P.key, `${t('Show all')} ${res.length}`))}${capNote(res)}`;
   }
   const bills = res.filter(b => !/^GM/i.test(b.bill_number));
   const cats = catsFor(P), direct = issueMatches(q), seen = new Set(direct.map(i => i.id)), iss = [...direct];
@@ -136,6 +147,7 @@ function resultsBody(q, res) {
   const pl = places(q), who = whoRows(q), pw = pIssueMatches(q), ls = listsFor(P);
   let live = bills.filter(b => !stopped(b)), gone = bills.filter(stopped);
   if (pl.length && res.fewer) { live = []; gone = []; }
+  SHOWN = live.length + gone.length;
   if (!cats.length && !iss.length && !who.length && !live.length && !gone.length && !pl.length && !pw.length && !ls.length)
     return `<p class="l4f-empty">${esc(`Nothing matches “${q}”. Try one word, like e-cigarettes, a bill number like HB 1563, or a lawmaker’s name.`)}</p>${section(t('Browse by topic'), tiles())}`;
   // The one best match: a topic when a topic's name has the words, else the first issue.
@@ -146,14 +158,16 @@ function resultsBody(q, res) {
   const otherIss = cats[0] ? [] : iss.slice(1, 7);   // J7 is one answer: a topic that matches is the answer, so its issues are not listed again
   const now = Date.now(), hearingOf = b => { const st = stopOf(b); return st.hearingState === 'scheduled' && st.hearing && Date.parse(st.hearing.scheduled_at) > now ? st.hearing : null; };
   const act = live.map(b => ({ b, h: hearingOf(b) })).filter(x => x.h).sort((x, y) => dueAt(x.h) - dueAt(y.h));
-  const actIds = new Set(act.map(x => x.b.id)), moving = live.filter(b => !actIds.has(b.id));
+  // The card holds only the bills due at the deadline its heading names; the other bills with a hearing follow as plain rows with their own day-first lines.
+  const first = act[0], card = first ? act.filter(x => dueAt(x.h) === dueAt(first.h)) : [], cardIds = new Set(card.map(x => x.b.id));
+  const later = act.filter(x => !cardIds.has(x.b.id)).map(x => x.b), actIds = new Set(act.map(x => x.b.id)), moving = [...later, ...live.filter(b => !actIds.has(b.id))];
   let actHtml = '';
-  if (act.length) { const a = act[0], late = !!a.h.testimony_deadline && Date.parse(a.h.testimony_deadline) <= now;
-    actHtml = `<section class="l4-section" aria-label="${esc(t('You can act now'))}"><div class="l4-head"><h2>${esc(t('You can act now'))} · ${act.length}</h2></div><div class="l4f-act">${deadline(dueArgs(a.b))}${list(act.map(x => actRow(x)))}
+  if (card.length) { const a = card[0], late = !!a.h.testimony_deadline && Date.parse(a.h.testimony_deadline) <= now;
+    actHtml = `<section class="l4-section" aria-label="${esc(t('You can act now'))}"><div class="l4-head"><h2>${esc(t('You can act now'))} · ${card.length}</h2></div><div class="l4f-act">${deadline(dueArgs(a.b))}${list(card.map(x => actRow(x)))}
       <div class="l4f-actbtn">${mainButton(esc(testifyLabel(a.b, a.h, late)), { 'data-helper': a.h.id, 'data-bill': a.b.id })}<span class="l4-note">${esc(t('About 10 minutes the first time'))}</span></div></div></section>`; }
   return `${best ? `<section class="l4-section" aria-label="${esc(t('Best match'))}"><h2 class="l4f-small">${esc(t('Best match'))}</h2>${best}</section>` : ''}
     ${pl.length ? `<div class="l4-section">${list(pl)}</div>` : ''}${actHtml}
-    ${moving.length ? section(`${t('Still moving')} · ${moving.length}`, moreList(moving.map(b => billRow(b)), 10, 'm-' + P.key, `${t('Show all')} ${moving.length}`)) : ''}
+    ${moving.length ? section(`${t('Still moving')} · ${moving.length}`, moreList(moving.map(b => srow(b)), 10, 'm-' + P.key, `${t('Show all')} ${moving.length}`)) : ''}
     ${otherIss.length ? section(t('Issues'), list(otherIss.map(i => row({ title: i.name, sub: i.description || '', href: `#/issue/${i.slug}` })))) : ''}
     ${ls.length ? section(ls.length === 1 ? t('A list from HIPHI') : t('Lists from HIPHI'), list(ls.map(l => row({ title: l.title, sub: `${t('Picked by HIPHI')}${l.bills ? ` · ${l.bills} ${l.bills === 1 ? t('bill') : t('bills')}` : ''}`, href: `#/list/${encodeURIComponent(l.slug)}`, mark: disc('list') })))) : ''}
     ${who.length ? section('People and committees', list(who)) : ''}${pw.length ? section('From our partners', list(pw.map(pIssueRow))) : ''}
@@ -172,7 +186,7 @@ function page(q) {
   q = (q || '').trim();
   if (q !== F.cur) F.cur = q;
   if (q) startSearch(q);
-  const busy = !!(q && F.busy), d = dueList();
+  const busy = !!(q && F.busy), d = dueList(), main = q ? results(q) : browse();
   const top = `<div class="l4f-bar"><button type="button" class="l4-round l4f-back" aria-label="${esc(t('Back'))}">${icon('arrow-left', { size: 24 })}</button>
     <form class="fd-search l4f-form" role="search" action="#" novalidate>
       <h1 class="l4f-h1"><label for="q">Find issues and bills</label></h1>
@@ -183,7 +197,7 @@ function page(q) {
     </form></div>`;
   return `<div class="fd l4f${q ? ' is-q' : ''}" data-page="find">${hero({ top, body: `${featured(d)}<p class="l4f-count" id="l4f-count"${q ? '' : ' hidden'}>${q && F.res ? esc(countText(F.res, parse(q))) : ''}</p>` })}
     <p class="sr" role="status" id="fd-status"></p>
-    <div class="l4f-main" id="fd-results">${q ? results(q) : browse()}</div></div>`;
+    <div class="l4f-main" id="fd-results">${main}</div></div>`;
 }
 const said = () => !F.cur ? '' : F.busy ? 'Searching' : F.err ? 'Search did not work' : F.res ? `Results for “${F.cur}”` : '';
 function paint() {
@@ -219,5 +233,10 @@ export default {
     root.querySelector('.l4f-back')?.addEventListener('click', () => root.querySelector('.fd-clear')?.click());
     const st = document.getElementById('fd-status'); if (st) st.textContent = said();
     if (S.fdFocus) { root.querySelector(S.fdFocus)?.focus({ preventScroll: true }); S.fdFocus = null; }
+    // The round search buttons (topic page, Every bill) come here as #/find?focus=1: the field is focused, then the mark leaves the address.
+    if (/[?&]focus=1(&|$)/.test(location.hash)) {
+      const f = () => document.getElementById('q')?.focus({ preventScroll: true }); f(); setTimeout(f, 120);   // after the router's own move of focus to the page
+      try { const h = location.hash.replace(/([?&])focus=1&?/, '$1').replace(/[?&]$/, ''); history.replaceState(history.state, '', h); } catch { /* ignore */ }
+    }
   },
 };

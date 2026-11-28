@@ -37,3 +37,4 @@ body.l4 .l4l-newer { margin: 0; }
 @media (prefers-reduced-motion: no-preference) { body.l4 .l4l-fold > summary .ic { transition: transform .2s ease; } }
 body.l4 .l4l ~ .orgfoot { margin-left: 0; margin-right: 0; width: auto; position: static; box-sizing: border-box; }
 body.l4 .l4l-doc { width: 44px; height: 44px; border-radius: 22px; background: #F1E4CF; color: var(--l4-grey); display: flex; align-items: center; justify-content: center; }
+body.l4 .l4l .l4-row-t { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
