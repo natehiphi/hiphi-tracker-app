@@ -48,8 +48,8 @@ body.l4 .l4s-words .lx-scap { display: flex; flex-direction: column; gap: 10px; 
 body.l4 .l4s-words p { margin: 0; font: 400 17px/26px var(--font); color: var(--l4-ink); }
 body.l4 .l4s-words .lx-scap p.tr-q { margin-top: 2px; font-weight: 700; }
 body.l4 .l4s-words .lx-doors { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 0; }
-body.l4 .l4s-words .lx-ch { position: relative; min-height: 64px; flex-direction: row; gap: 10px; padding: 10px 12px; background: #fff; border: 2px solid var(--l4-link); border-radius: 16px; box-shadow: none; font: 600 17px/22px var(--font); color: var(--l4-ink); }
-body.l4 .l4s-words .lx-ch svg { stroke: var(--l4-link); width: 26px; height: 26px; }
+body.l4 .l4s-words .lx-ch { position: relative; min-height: 64px; flex-direction: column; justify-content: center; text-align: center; gap: 4px; padding: 10px 12px; background: #fff; border: 2px solid var(--l4-link); border-radius: 16px; box-shadow: none; font: 600 17px/22px var(--font); color: var(--l4-ink); }
+body.l4 .l4s-words .lx-ch svg { stroke: var(--l4-link); width: 22px; height: 22px; }
 body.l4 .l4s-words .lx-ch[aria-pressed="true"] { background: #E3F4FB; border-color: var(--l4-ocean); box-shadow: none; }
 body.l4 .l4s-words .lx-ch[aria-pressed="true"]::after { content: ""; position: absolute; top: -8px; right: -8px; width: 22px; height: 22px; border-radius: 11px; background: var(--l4-link) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23fff' stroke-width='3.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5'/%3E%3C/svg%3E") center / 14px no-repeat; box-shadow: 0 0 0 2px var(--l4-sand); }
 body.l4 .l4s-words .lx-saidbox { margin: 0; }
@@ -71,3 +71,6 @@ body.l4 .l4s-h1 { margin: 0; font: 800 28px/32px var(--font-h); letter-spacing: 
 body.l4 .l4s-last .l4s-lede { margin: 10px 0 0; }
 body.l4 .l4s-last .st-form { margin: 18px 0 0; }
 body.l4 .l4s-follow { margin-top: 0; }
+
+/* the visit's pages are one screen each: main's own bottom padding (24px) made every page 24px taller than the phone */
+body.l4.l4own main:has(.l4s), body.l4.l4own.notabs main:has(.l4s) { padding-bottom: 0; }
