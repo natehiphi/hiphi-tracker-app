@@ -12,7 +12,7 @@ import { btn, chip, posChip } from './ui.js';
 import { t } from './i18n.js';   // the bar's "Skip this part" is said in the person's language, as bar2's (start.js)
 import { HELP_WORDS } from './letters.js';   // the testimony button's words (R-296)
 import { testimonyTime } from './actions.js';   // and its one time promise (R-357 Light fixes e; C-15)
-import { CAPITOL, flower } from './art.js';
+import { CAPITOL, flower, issueMark, loadMarks } from './art.js';
 import { createAddressPicker } from './addresspicker.js';
 import { GO_HELP } from './topics.js';
 import { storyMark } from './v2/story.js';   // reading the story to its end hides Home's card for it (R-357 part 4; no side effects on import)
@@ -88,13 +88,16 @@ function model2() {
 // One issue to follow. The whole card is the toggle (a real button). Where its description is cut, a small "What it
 // does" button opens it in place, on the card's bottom edge beside the toggle rather than inside it.
 S.stWhat ??= new Set();
+function issueLine(i) {
+  const text = String(i.description || '').replace(/\s+/g, ' ').trim(), first = (text.match(/^.*?[.!?](?=\s|$)/) || [text])[0].trim();
+  // Cut at a clause when there is one in reach, else at a word.
+  const cut = first.slice(0, 74), at = Math.max(cut.lastIndexOf(';'), cut.lastIndexOf(' – '), cut.lastIndexOf(': ')); return first.length <= 74 ? first : at > 32 ? cut.slice(0, at).replace(/[,;:]$/, '') + '.' : cut.replace(/\s+\S*$/, '').replace(/[,;:]$/, '') + '…';
+}
 function issueCard(x, m, secKey, extra) {
   const i = x.i, on = m.ticked(x);
   // R-139 (Nate 10/5, "Do 1, 2, and 3"): the issue's name and one line, nothing else. The bill count, HIPHI's position, the hearing
   // chip and "What it does" made each card a careful decision; the issue's own page has them all.
-  const text = String(i.description || '').replace(/\s+/g, ' ').trim(), first = (text.match(/^.*?[.!?](?=\s|$)/) || [text])[0].trim();
-  // Cut at a clause when there is one in reach, else at a word.
-  const cut = first.slice(0, 74), at = Math.max(cut.lastIndexOf(';'), cut.lastIndexOf(' – '), cut.lastIndexOf(': ')), line = first.length <= 74 ? first : at > 32 ? cut.slice(0, at).replace(/[,;:]$/, '') + '.' : cut.replace(/\s+\S*$/, '').replace(/[,;:]$/, '') + '…';
+  const line = issueLine(i);
   return `<li class="st-pcard${on ? ' on' : ''}${extra ? ' st-extra' : ''}"${extra && !S.stMore[secKey] ? ' hidden' : ''}>
     <button type="button" class="st-pick" data-stpick="${esc(i.id)}" data-stcat="${esc(secKey)}" aria-pressed="${on}">
       <span class="st-tick" aria-hidden="true">${icon('check')}</span>
@@ -139,6 +142,26 @@ function catSection(p, m) {
 const quietCat = (c, m) => `<li class="card st-quiet"><span class="st-ilead">${icon(c.icon)}</span>
     <span class="st-ibody"><span class="st-iname">${esc(c.key)}</span><span class="st-idesc">Nothing is moving on it right now.</span></span>
     <div class="st-catall" data-stcatall="${esc(c.topicKey)}">${catAll(c, 0, m.catOn.has(c.topicKey))}</div></li>`;
+// Look 4's "Your issues" (R-412, Nate 28 Nov: "bring it back"): the same words, ticks and button as version 2's page above, in look 4's look: the ocean top with
+// the back button (the road pages' frame), the issues as plain rows under each topic's name, and the button in a foot pinned to the bottom of the phone column.
+// Each topic keeps version 2's quiet "Follow all" and its line (same data-stfollowcat wiring), each issue its one-line description.
+let l4Marks = false;
+function stepIssuesL4(step, m, groups, quiet, total, lede) {
+  if (!l4Marks) { l4Marks = true; loadMarks().then(() => app.render()); }   // HIPHI's issue marks: the first draw has none, the next has them
+  const row = (x) => { const on = m.ticked(x), mk = issueMark(x.i, { size: 40 });
+    return `<li><button type="button" class="l4s-irow" data-stpick="${esc(x.i.id)}" aria-pressed="${on}">${mk ? `<span class="l4s-imark">${mk}</span>` : ''}<span class="l4s-itext"><span class="l4s-iname">${esc(x.i.name)}</span>${issueLine(x.i) ? `<span class="l4s-idesc">${esc(issueLine(x.i))}</span>` : ''}</span><span class="l4s-ibox" aria-hidden="true">${icon('check', { size: 16 })}</span></button></li>`; };
+  const sec = p => `<section class="l4s-igrp" aria-labelledby="l4s-g-${esc(p.c.topicKey)}"><h2 class="l4s-igh" id="l4s-g-${esc(p.c.topicKey)}">${esc(p.c.key)}</h2><div class="l4s-icatall" data-stcatall="${esc(p.c.topicKey)}">${catAll(p.c, issuesIn(p.c.topicKey).length, m.catOn.has(p.c.topicKey))}</div><ul class="l4s-ilist" role="list">${p.rows.map(row).join('')}</ul></section>`;
+  const free = `${icon('bell')}<span>Following is free, and you can stop any time. You get at most one alert a day, however many you follow.</span>`;
+  return `<div class="st l4s l4s-issues st-issues-l4"><header class="l4s-ihero">${l4Leaf()}
+      <div class="l4s-rtop">${l4Back(step)}</div>
+      <h1 id="st-h">Your issues</h1><p class="l4s-ilede">${lede}</p>${l4Ridge('both')}</header>
+    <div class="l4s-imain"><div class="st-say"><p class="st-alert" id="st-alert" role="alert"></p></div>
+      ${total ? `<p class="st-free l4s-ifree">${free}</p>` : ''}
+      ${groups.map(sec).join('')}
+      ${quiet.length ? `<ul class="l4s-iquiet" role="list">${quiet.map(c => `<li><span class="l4s-iqh">${icon(c.icon)}<span><span class="l4s-iname">${esc(c.key)}</span><span class="l4s-idesc">Nothing is moving on it right now.</span></span></span><div class="l4s-icatall" data-stcatall="${esc(c.topicKey)}">${catAll(c, 0, m.catOn.has(c.topicKey))}</div></li>`).join('')}</ul>` : ''}</div>
+    <div class="l4s-ifoot"><button type="button" class="l4-main" data-stnext="1">${icon('star')}<span>${followLabel(m.count)}</span></button>
+      <button type="button" class="l4-quiet" data-stskip="1">${t(skipWord())}</button></div></div>`;
+}
 function stepIssues(step) {
   const off = isOff(), m = model2();
   if (m.none || m.loading) return skel(step);
@@ -153,6 +176,7 @@ function stepIssues(step) {
     : v2() ? 'The two most active under each topic are ticked; change them as you like.'   // version 2 (R-357 part 4): what the ticks are, said once (C-14, A-14)
     : off ? `Tick every issue you care about, as many as you like, and their ${next} bills come to you.`
     : ticked ? `Tick every issue you care about. We ticked ${ticked === 1 ? 'one' : ticked} to start.` : 'Tick every issue you care about, as many as you like.';
+  if (l4()) return stepIssuesL4(step, m, groups, quiet, total, lede);
   return shell('st2', `${topRow('issues', step)}
     <h1 class="hero" id="st-h">Your issues</h1><p class="lede">${lede}</p>`,
     `<div class="st-say"><p class="st-alert" id="st-alert" role="alert"></p></div>
