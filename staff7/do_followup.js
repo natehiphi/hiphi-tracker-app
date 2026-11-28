@@ -86,7 +86,7 @@ export function followSheet(s, ctx) {
   const since = Math.max(...ts.map(c => c.at));
   const lead = yes ? `${names(ts.map(c => c.who))} said yes, but no hearing is set yet. A short note often gets the date set.`
     : `${names(ts.map(c => c.who))} ${ts.length > 1 ? 'have' : 'has'} not answered since ${dayWords(since)}. A short second note often gets it scheduled.`;
-  let h = '<div class="pn">' + band(s.issue, s.verb, s.name, s.no) + '<div class="pbody">' + clockStrip(a) + '<div class="stgrid"><div class="stmain">';
+  let h = '<div class="pn">' + band(s.issue, s.verb, s.name, s.no, s.bill) + '<div class="pbody">' + clockStrip(a) + '<div class="stgrid"><div class="stmain">';
   if (a.holder !== a.asker) h += `<p class="lead tight">${esc(first((S.advocates || []).find(x => x.id === a.asker)))} asked ${esc(a.cmte)} first. This ask is yours now.</p>`;
   if (a.callStep) {   // the last chance: the phone first, the public next, the email below as the other way
     h += `<p class="lead">${esc(`The committee must announce the hearing by ${dayWords(a.noticeDay)}${a.noticeDay === ymd(Date.now()) ? ', which is today' : ''}, and ${names(ts.map(c => c.who))} ${yes ? 'has set no hearing yet' : 'has not answered your follow-up'}. A call to the office is the quickest way to get an answer.`)}</p>`
@@ -154,7 +154,7 @@ export function viceSheet(key, ctx, q) {
   const a = askById(key); if (!a || a.ended || !a.saidNo) return '';
   const vid = viceOf(a, q); if (vid == null) return '';
   const m = viceMail(a, vid), id = 'vice:' + key, dr = ctx.mail[id] || { subject: m.subject, body: m.body };
-  let h = '<div class="pn">' + band(issueOf(a.b), 'Ask the vice chair', billName(a.b), billNo(a.b)) + '<div class="pbody">' + decideStrip(a) + '<div class="stgrid"><div class="stmain">';
+  let h = '<div class="pn">' + band(issueOf(a.b), 'Ask the vice chair', billName(a.b), billNo(a.b), a.b) + '<div class="pbody">' + decideStrip(a) + '<div class="stgrid"><div class="stmain">';
   h += `<p class="lead">${esc(names(a.noes.map(c => c.who)))} said no. ${esc(m.who)}, the vice chair of ${esc(a.cmte)}, may be able to help.</p>`;
   h += emailBlock(m, dr, (() => { const p = String(legOf(vid).phone || '').trim(); return p ? `Or call the office: ${p}` : ''; })(), 'Your email to the vice chair');
   h += '</div></div>';
@@ -176,7 +176,7 @@ const choice = (act, title, sub, data = '') => `<button class="cch" type="button
 export function decideSheet(s) {
   const a = askById(s.askKey); if (!a || a.ended || !a.decide) return `<div class="pn"><div class="hband neutral"><div class="ht"><h1 tabindex="-1">That step is done or no longer yours.</h1></div></div></div>`;
   const vices = viceIdsOf(a.code).filter(id => !a.chairs.some(c => c.id === String(id))).slice(0, 2), comp = companionAhead(a.b);
-  let h = '<div class="pn">' + band(s.issue, 'The chair said no', s.name, s.no) + '<div class="pbody">' + decideStrip(a) + '<div class="stgrid"><div class="stmain">';
+  let h = '<div class="pn">' + band(s.issue, 'The chair said no', s.name, s.no, s.bill) + '<div class="pbody">' + decideStrip(a) + '<div class="stgrid"><div class="stmain">';
   h += `<h2 class="sh">What next?</h2><div id="opts">`;
   for (const v of vices) { const l = legOf(v); h += choice('vice', `Ask the vice chair, ${l.chamber === 'S' ? 'Sen.' : 'Rep.'} ${String(l.sort_name || l.name || '').split(',')[0].trim()}`, 'Opens a written email for you to send', ` data-to="${esc(v)}"`); }
   if (comp) h += choice('companion', `Work on the companion, ${niceNo(comp.b)}`, `Has a hearing ${dayTime(comp.h.scheduled_at)}`);

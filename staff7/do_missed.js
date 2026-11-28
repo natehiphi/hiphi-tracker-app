@@ -8,7 +8,7 @@ import { letterRow, bindLetterRow, approvedLine } from './do_file.js';
 
 export function missedSheet(s, ctx) {
   const d = s.draft, ok = d?.status === 'approved';   // only approved testimony can be marked filed (the database refuses the rest)
-  let h = '<div class="pn">' + band(s.issue, 'Did we file?', s.name, s.no);
+  let h = '<div class="pn">' + band(s.issue, 'Did we file?', s.name, s.no, s.bill);
   h += '<div class="pbody">' + dueStrip(s, { hearing: [cmteWords(s.hearing?.committee), roomName(s.hearing?.room)].filter(Boolean).join(' · ') });
   h += `<div class="stgrid"><div class="stmain">${d ? `<p class="lead tight">${ok ? 'The testimony was approved. Nothing says it was filed.' : 'The testimony was never approved, so it cannot be marked filed here.'}</p>` : '<p class="lead tight">Nothing says testimony was made for this hearing.</p>'}${approvedLine(s)}${letterRow(s, ctx)}</div></div>`;
   h += d ? `<div class="sfoot" id="msFoot">${ok ? btn('Yes, filed', { kind: 'filled', id: 'yesBtn' }) : ''}${btn('No, it was not filed', { kind: ok ? 'quiet' : 'filled', id: 'noBtn' })}${ok ? '' : btn('It went in anyway', { kind: 'quiet', id: 'anyway' })}`

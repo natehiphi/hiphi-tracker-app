@@ -257,7 +257,7 @@ with sync_playwright() as p:
       const leads = n => { const b = bills.find(x => num(x) === n), out = new Set(); (S.assignments?.[b.id] || []).forEach(id => out.add(id)); S.billIssues.filter(x => x.bill_id === b.id).forEach(x => { const i = S.issues.find(y => y.id === x.issue_id); if (i?.owner_id) out.add(i.owner_id); }); return [...out].map(id => S.advocates.find(a => a.id === id)?.initials).filter(Boolean); };
       return { total: bills.length, alive: bills.filter(st.isAlive).length, risk, hear: hs.map(h => num(by.get(h.bill_id))), days: [...new Set(hs.map(h => ymd(h.scheduled_at)))], moved: moved.map(num), mateInit: mate ? mate.initials : '', mateFirst: mate ? mate.full_name.split(' ')[0] : '', leads: Object.fromEntries(bills.map(b => [num(b), leads(num(b))])) }; }"""
     SESS = """() => { const q = s => document.querySelector(s), norm = t => String(t).replace(/[\\u00a0\\u202f]/g, ' ');
-      const rows = sel => [...document.querySelectorAll(sel)].map(li => ({ no: li.querySelector('.no').innerText.replace(/\\s/g, ''), name: li.querySelector('b').innerText, hid: li.hidden, face: li.querySelector('.person')?.innerText || '', href: li.querySelector('a.sr3').getAttribute('href'), amber: !!li.querySelector('.ir2.risk'), late: !!li.querySelector('.ir2.late'), text: norm(li.innerText), tag: li.querySelector('a.sr3').tagName }));
+      const rows = sel => [...document.querySelectorAll(sel)].map(li => ({ no: li.querySelector('.no').innerText.replace(/\\s/g, ''), name: li.querySelector('b').innerText, hid: li.hidden, face: li.querySelector('.person')?.innerText || '', href: li.querySelector('a.sr3').getAttribute('href'), amber: !!li.querySelector('.ir2.risk'), late: !!li.querySelector('.ir2.late'), riskt: !!li.querySelector('.ir2.riskt'), riskc: li.querySelector('.ir2.riskt') ? getComputedStyle(li.querySelector('.ir2.riskt')).color : '', text: norm(li.innerText), tag: li.querySelector('a.sr3').tagName }));
       const pos = (a, b) => { const x = q(a), y = q(b); return x && y ? !!(x.compareDocumentPosition(y) & 4) : null; };
       return { label: q('.ovdate')?.innerText.trim(), h1: q('main h1')?.innerText.trim(), sub: q('.ovsub')?.innerText.trim(), heads: [...document.querySelectorAll('.pn h2')].map(h => norm(h.innerText.trim())), dayHeads: [...document.querySelectorAll('#sHear h3')].map(h => h.innerText.trim()),
         touch: rows('#sTouch li'), risk: rows('#sRisk li'), hear: rows('#sHear li'), moved: rows('#sMoved li'), more: q('#sMore')?.innerText.trim() || '', moreTag: q('#sMore')?.tagName || '', noHear: q('#sNoHear')?.innerText.trim() || '', text: norm(q('main').innerText), nextH: norm(q('#sNext')?.innerText || ''),
@@ -276,8 +276,9 @@ with sync_playwright() as p:
             pg, errs, bad = open_as(br, who, w, h, hsh)
             x = pg.evaluate(WEEKX, key); s = pg.evaluate(SESS)
             whose = {'mine': 'your bills', 'all': 'everyone’s bills'}.get(key, f'{x["mateFirst"]}’s bills')
+            sub_who = {'mine': ' on your issues', 'all': ''}.get(key, f' on {x["mateFirst"]}’s issues')   # R-413 A12
             want = (f'{len(x["risk"])} bill{"" if len(x["risk"]) == 1 else "s"} at risk' if x['risk'] else 'Nothing at risk') + ' · ' + (f'{len(x["hear"])} hearing{"" if len(x["hear"]) == 1 else "s"}' if x['hear'] else 'no hearings') + ' in the next 7 days'
-            ok(s['h1'] == want and s['sub'] == f'{x["alive"]} of {x["total"]} bills still alive', f'{tag} {nm}: the h1 answers "{want}" with "{x["alive"]} of {x["total"]} bills still alive" under it (page: "{s["h1"]}" / "{s["sub"]}")')
+            ok(s['h1'] == want and s['sub'] == f'{x["alive"]} of {x["total"]} bills{sub_who} still alive', f'{tag} {nm}: the h1 answers "{want}" with "{x["alive"]} of {x["total"]} bills{sub_who} still alive" under it (page: "{s["h1"]}" / "{s["sub"]}")')
             ok(s['label'] == ('The session' if key == 'mine' else f'The session · {whose}'), f'{tag} {nm}: the label says whose ("{s["label"]}")')
             ok(all(s['order'][:3]) and (s['order'][3] or not x['moved']) and s['heads'][0].startswith('The session') and s['heads'][1].startswith('Next deadline: ') and 'Next 7 days' in s['heads'], f'{tag} {nm}: order is answer, the dates, next deadline, next 7 days, moved ({s["order"]} {s["heads"][:3]})')
             # the next deadline's list: each bill once, at-risk first; Also at risk holds the rest; no bill twice
@@ -287,7 +288,7 @@ with sync_playwright() as p:
             # the hearings: all of them, under their days
             ok([r['no'] for r in s['hear']] == x['hear'] and all(re.fullmatch(r'\w{3}, \w{3} \d+', d) for d in s['dayHeads']) and len(s['dayHeads']) == len(x['days']), f'{tag} {nm}: Next 7 days lists all {len(x["hear"])} hearings in order under {len(x["days"])} days')
             if x['hear']:
-                ok(all(re.search(r'\d{1,2}:\d\d [AP]M · .+', r['text']) and re.search(r'Testimony (due|was due) (today|tomorrow|\w{3})[ ,]', r['text']) for r in s['hear']) and all(r['late'] == ('Testimony was due' in r['text']) for r in s['hear']), f'{tag} {nm}: each hearing has its time, committee and testimony line')
+                ok(all(re.search(r'\d{1,2}:\d\d [AP]M · .+', r['text']) and re.search(r'(Testimony (due|was due) (today|tomorrow|\w{3})[ ,]|Late, still accepted)', r['text']) for r in s['hear']) and all(r['late'] == ('Testimony was due' in r['text']) for r in s['hear'] if 'still accepted' not in r['text']), f'{tag} {nm}: each hearing has its time, committee and testimony line')
             else:
                 ok(s['noHear'] == f'No hearings for {whose} in the next 7 days.', f'{tag} {nm}: an empty week reads calmly ("{s["noHear"]}")')
             # moved
@@ -313,6 +314,9 @@ with sync_playwright() as p:
             ok(pg.evaluate(FILLED) == 0 and pg.evaluate(NOSIDE) and not pg.evaluate(SMALL) and not errs and not bad, f'{tag} {nm}: no filled button, no sideways scroll, 44px rows, no console error ({pg.evaluate(SMALL)[:1]})')
             if w == 1440: fullshots(pg, nm.replace(' ', '_'))
             pg.context.close()
+    pg, errs, bad = open_as(br, 'KR', 1440, 900, '#/issues/session')
+    s = pg.evaluate(SESS); ok(any('still accepted' in r['text'] for r in s['hear']) and not errs, f'R-413 A6: the session panel (as Kris, practice clock) has a late hearing line with "still accepted" ({[r["text"][-60:] for r in s["hear"] if "still accepted" in r["text"]][:1]})')
+    pg.context.close()
     # hand-made data with fixed dates, so the windows are checked without the page's own code: +6 days counts and +7 does not, -6 counts and -7 does not, a dead bill's hearing and a duplicate do not count twice, past-due testimony says so
     pg, errs, bad = open_as(br, 'JM', 1440, 900, '#/issues')
     INJ = """async () => { const d = await import('/staff6/data.js'), st = await import('/staff7/standing.js'), S = d.S, now = Date.now(), DAY = 864e5;
@@ -329,7 +333,8 @@ with sync_playwright() as p:
     ok('HB9901' in hn and 'HB9902' not in hn, f'hand-made: a hearing at +6 days is in Next 7 days, one at +7 days is not')
     ok('HB9903' not in hn and hn.count('HB9904') == 1, f'hand-made: a dead bill\'s hearing is left out; a duplicate hearing shows once ({hn.count("HB9904")})')
     ok('HB9907' in hn, 'hand-made: a hearing from earlier today stays in the list')
-    late = [r for r in s['hear'] if r['no'] == 'HB9904']; ok(late and late[0]['late'] and 'Testimony was due' in late[0]['text'], 'hand-made: past-due testimony says "Testimony was due" in the late style')
+    late = [r for r in s['hear'] if r['no'] == 'HB9904']; ok(late and late[0]['riskt'] and late[0]['riskc'] == 'rgb(122, 74, 0)' and not late[0]['late'] and 'still accepted' in late[0]['text'] and 'Testimony was due' not in late[0]['text'], 'R-413 A6: late testimony for a hearing still ahead says the Calendar\'s words ("Late, still accepted ...") in amber')
+    gone = [r for r in s['hear'] if r['no'] == 'HB9907']; ok(gone and gone[0]['late'] and 'Testimony was due' in gone[0]['text'], 'R-413 A6: when the hearing is gone it keeps "Testimony was due" in red')
     ok([r for r in s['hear'] if r['no'] == 'HB9901'][0]['text'].count('Testimony due') == 1 and not [r for r in s['hear'] if r['no'] == 'HB9901'][0]['late'], 'hand-made: testimony not yet due says "Testimony due"')
     ok('HB9905' in mv and 'HB9906' not in mv, 'hand-made: a move at -6 days is in Moved, one at -7 days is not')
     ok(s['h1'].split(' · ')[-1].startswith(f'{len(s["hear"])} hearing') and not errs, f'hand-made: the h1 counts the hearings listed ({len(s["hear"])})')

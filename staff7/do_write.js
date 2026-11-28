@@ -36,7 +36,7 @@ export function bindLetter(s, ctx) {
 
 export function writeSheet(s, ctx) {
   const rs = s.kind === 'resubmit', apr = approverLine(s.draft, s.hearing, ctx.me), docOK = String(s.draft?.doc_url || '').startsWith(DOCS), ready = !!s.draft, asked = !ready && ctx.asked.has(s.hearing.id);
-  let h = '<div class="pn">' + band(s.issue, rs ? 'Resubmit testimony' : 'Write testimony', s.name, s.no);
+  let h = '<div class="pn">' + band(s.issue, rs ? 'Resubmit testimony' : 'Write testimony', s.name, s.no, s.bill);
   h += '<div class="pbody">' + dueStrip(s, { hearing: hearingLine(s.hearing) });
   if (rs) h += note('Sent back', s.sentBack, { flag: true, mark: `<span class="flagmark">${ic('undo-2')}</span>` });
   h += `<div class="stgrid"><div class="stmain">${letterBlock(s, ctx, { hint: 'It opens in Google Docs. Come back here to send it.' })}</div></div>`;

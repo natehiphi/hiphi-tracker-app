@@ -49,7 +49,7 @@ with sync_playwright() as p:
     r = rows(pg)
     first_todo = next((x for x in r if 'HB 2121' in x or 'Check' in x), '')
     ok(len(step_rows(pg)) == 1 and r.index(step_rows(pg)[0]) == 0, f'Home lists Check your testimony first: {r[:2]}')
-    ok('Today' in step_rows(pg)[0] and 'Past due' not in step_rows(pg)[0], 'its row says Today, not Past due')
+    ok('Today' not in step_rows(pg)[0] and 'Past due' not in step_rows(pg)[0], 'its row has no time word (R-413: not "Today") and does not say Past due')
     h1 = text(pg, 'h1') or ''
     ok('past due' not in h1 and 'One step is' not in h1, f'Home does not call the Check step past due ({h1[:80]})')
     ok(pg.evaluate("async () => { const m = await import('/staff6/data.js'), s = await import('/staff7/steps.js'); const kv = m.S.advocates.find(a => a.initials === 'KV'); return s.stepsFor(kv).filter(x => x.kind === 'check' || x.kind === 'place').every(x => !s.pastDue(x)); }"), 'pastDue() leaves the check and place steps out')

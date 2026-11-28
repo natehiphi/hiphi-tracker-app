@@ -58,7 +58,7 @@ with sync_playwright() as p:
             h1 = pg.evaluate(H1)
             ok(re.match(r'Good (morning|afternoon|evening), \w[\w ]*\. ', h1) and pg.locator('main h1').count() == 1, f'{tag} {who}: one h1, a friendly answer: "{h1}"')
             # R-409 pick 7: a step or hearing due within a day says "N steps need you today"; otherwise "You're on top of it" (past due, at risk and public changes have their own lines before it)
-            if m['nTodo'] and not re.search(r'past due\.$|at risk\.$|need you\.$', h1) and pg.locator('#hs + ul a.sr3[href^="#/public/"]').count() == 0:
+            if m['nTodo'] and not re.search(r'past due\.$|late\.$|at risk\.$|need you\.$', h1) and pg.locator('#hs + ul a.sr3[href^="#/public/"]').count() == 0:
                 want = (('One step needs you today.' if m['nTodo'] == 1 else f'{m["nTodo"]} steps need you today.') if m['dueDay'] else 'You’re on top of it.')
                 ok(h1.endswith(want), f'{tag} {who}: the headline says "{want}" ({h1!r})')
             # To do: only the four urgent kinds (+ Did we file?), the hearings of today
@@ -81,11 +81,15 @@ with sync_playwright() as p:
             wl = pg.locator('.wl').inner_text()
             if not m['todoSteps'] and not m['hearings'] and not m['sortN']: ok('Nothing needs you today' not in wl and ('All clear' in wl if not m['laterIds'] else 'Nothing today · ' in wl and 'All clear' not in wl), f'{tag} {who}: the empty To do does not repeat the headline: only the later line, or "All clear" when nothing is later')
             # fix 3: past due first, said one way ("Past due", with a mark and the late colour), never the amber clock; fix 4a: the next-hearing fact skips a hearing already in To do
-            pastrows = pg.evaluate("() => [...document.querySelectorAll('#hs + ul.srows3 > li')].map(li => !!li.querySelector('.stm.past'))")
-            ok(pastrows == sorted(pastrows, reverse=True) and pastrows == [bool(x) for x in m['todoPast']][:len(pastrows)] and not re.search(r'overdue|\blate\b', pg.evaluate("() => [...document.querySelectorAll('#hs + ul .stm')].map(e => e.innerText).join(' ')") if pastrows else ''), f'{tag} {who}: past-due steps come first in To do and read "Past due" ({sum(pastrows)} of {len(pastrows)})')
-            if sum(pastrows):
-                pm = pg.locator('.stm.past').first
-                ok(re.match(r'^(Past due|Late · until .+)$', pm.inner_text().strip()) and pm.locator('svg').count() == 1 and pg.evaluate("getComputedStyle(document.querySelector('.stm.past')).color") == 'rgb(179, 38, 30)' and pg.locator('.stm.soon:has-text("Past due")').count() == 0, f'{tag} {who}: Past due is a word with its own mark in the late colour, not the amber clock')
+            # R-413 A6: "Past due" (cannot be done any more) is red with the circle; "Late · until ..." (still accepted) is amber with the triangle, class soon; a row that is behind sorts first either way
+            behind = pg.evaluate("() => [...document.querySelectorAll('#hs + ul.srows3 > li')].map(li => !!li.querySelector('.stm.past, .stm.soon:has(svg)') && /^(Past due|Late)/.test(li.querySelector('.stm')?.innerText.trim() || ''))")
+            ok(behind == sorted(behind, reverse=True) and behind == [bool(x) for x in m['todoPast']][:len(behind)], f'{tag} {who}: steps that are behind come first in To do ({sum(behind)} of {len(behind)})')
+            for pm in pg.locator('#hs + ul .stm.past').all():
+                ok(re.match(r'^Past due$', pm.inner_text().strip()) and pm.locator('svg').count() == 1 and pm.evaluate("e => getComputedStyle(e).color") == 'rgb(179, 38, 30)', f'{tag} {who}: a "Past due" row keeps its own mark in the late red')
+            for pm in pg.locator('#hs + ul .stm.soon:has-text("Late")').all():
+                ok(re.match(r'^Late · until .+$', pm.inner_text().strip()) and pm.locator('svg').count() == 1 and pm.evaluate("e => getComputedStyle(e).color") == 'rgb(122, 74, 0)' and pm.get_attribute('class').split() .count('past') == 0, f'{tag} {who}: a "Late · until ..." row is amber with a triangle, not the late red ({pm.inner_text().strip()!r})')
+            ok(pg.locator('.fact').first.get_attribute('href').startswith('#/hearing/') or pg.locator('.fact').first.locator('.fv.mutedv').count() == 1, f'{tag} {who}: "Your next hearing" opens that hearing (the calendar when there is none) (R-413 A2)')
+            ok(pg.locator('.fact').first.get_attribute('href') != '#/calendar' or pg.locator('.fact').first.locator('.fv.mutedv').count() == 1, f'{tag} {who}: "Your next hearing" no longer opens the week')
             ok(not m['nextHearingToday'], f'{tag} {who}: "Your next hearing" is never a hearing already in To do ({m["todayHearings"]} today)')
             # R-409 row 5: on a day with a hearing today (Kris has one) the fact says "after today"; otherwise it stays "Your next hearing"
             nhl = pg.locator('.fact').first.locator('.fl').inner_text().strip()
@@ -125,7 +129,7 @@ with sync_playwright() as p:
         ok(pg.locator('.fv .risk svg').count() == 1 and re.search(r'\d+ at risk', pg.locator('.fv .risk').inner_text()) and pg.evaluate("getComputedStyle(document.querySelector('.fv .risk')).color") == 'rgb(122, 74, 0)', f'{tag} JM: At risk reads in the amber colour with a mark and words ({pg.locator(".fv.iss").inner_text()})')
         ok(re.search(r'\d+ at risk', pg.locator('.fv.iss').inner_text()) and 'not at risk' not in pg.locator('.fv.iss').inner_text() and re.search(r'\d+ (with a hearing|need a hearing|stopped|cleared the deadline|past)', pg.locator('.fv.iss').inner_text()) and pg.locator('.fact').count() == 3, f'{tag} JM: the three facts, the issues one in the Issues page\'s own split ({pg.locator(".fv.iss").inner_text()!r})')
         facts = pg.evaluate("() => [...document.querySelectorAll('.fact')].map(a => [a.getAttribute('href'), a.innerText.replace(/\\s+/g, ' ')])")
-        ok([f[0] for f in facts] == ['#/calendar', '#/issues', '#/issues'] and facts[0][1].startswith('Your next hearing') and facts[1][1].startswith('Your bills') and facts[2][1].startswith('Your issues'), f'{tag} JM: each fact is a link to where it lives ({[f[0] for f in facts]})')
+        ok((facts[0][0].startswith('#/hearing/') or facts[0][0] == '#/calendar') and [f[0] for f in facts][1:] == ['#/issues', '#/issues'] and facts[0][1].startswith('Your next hearing') and facts[1][1].startswith('Your bills') and facts[2][1].startswith('Your issues'), f'{tag} JM: each fact is a link to where it lives ({[f[0] for f in facts]})')
         ok(pg.locator('.sd li').count() >= 4 and pg.locator('.here').count() == 1 and 'You are here' in pg.locator('.here').inner_text(), f'{tag} JM: the session\'s dates, with "You are here"')
         # fix 1: a bill about to stop changes the headline and names the step; fix 2: the second line is a link, no filled button; the issues fact stays a tally
         h1 = pg.evaluate(H1); lk = pg.locator('.ovsub a.ovlink'); rr = pg.locator('#hs + ul .rmark')
@@ -145,21 +149,22 @@ with sync_playwright() as p:
         hr = pg.locator('a.sr3[href^="#/hearing/"]').first
         ok(hr.count() == 1 and hr.inner_text().startswith('Hearing today'), f'{tag} JM: a hearing today is a To do row')
         hr.click(); pg.wait_for_timeout(300)
+        # R-413 A2: the Home row opens the Calendar's own hearing page inside Home (Home's list at the left, Home lit, the address kept)
         t = pg.locator('.paper').inner_text()
-        ok(all(k in t for k in ('When', 'Where', 'Committee', 'Our testimony', 'Going')) and pg.locator('.btn.filled').count() == 0 and pg.locator('.paper a[target=_blank], .paper a[href^="http"], .paper a[href^="mailto"]').count() == 0 and 'Hearing today' in pg.evaluate(H1) and pg.locator('a.sr3[aria-current]').count() == 1, f'{tag} JM: the hearing sheet is read-only (when, where, committee, testimony, who is going), no filled button, nothing that leaves the app, its row marked')
-        # R-409 pick 8: "I'm going" under the Going row: quiet, changes the line at once with a toast and Undo, and shows on the File step
-        gs = lambda: pg.locator('dl.kv div:has(dt:text-is("Going")) dd').inner_text().strip()
-        ok(pg.locator('#hgGo').count() == 1 and pg.locator('#hgGo').inner_text().strip() == 'I’m going' and 'quiet' in pg.locator('#hgGo').get_attribute('class') and 'filled' not in pg.locator('#hgGo').get_attribute('class') and pg.locator('.btn.filled').count() == 0 and 'You' not in gs(), f'{tag} JM: the hearing sheet has a quiet "I’m going" under Going ({gs()!r})')
+        gs = lambda: pg.locator('#going .gwho b').inner_text().strip()
+        ok(all(k in t for k in ('Who is going', 'Nobody yet', 'Are we ready?')) and pg.locator('#goBtn').inner_text().strip() == 'I’m going' and 'quiet' in pg.locator('#goBtn').get_attribute('class') and 'filled' not in pg.locator('#goBtn').get_attribute('class') and pg.locator('.paper a[href^="#/bill/"]').count() >= 1, f'{tag} JM: the hearing page has Who is going, Nobody yet, Are we ready?, a quiet "I’m going" and a link to the bill ({gs()!r})')
+        ok(pg.url.split('#', 1)[1].startswith('/hearing/') and pg.locator('#hs').count() == 1 and pg.locator('.wl a.ovr').count() == 1 and pg.locator('.bi[aria-current]').first.inner_text().strip().startswith('Home'), f'{tag} JM: the address stays #/hearing/..., Home\'s list is still at the left and the Home door is lit')
+        if w == 1440: ok(pg.evaluate("() => document.querySelector('.wl').getBoundingClientRect().right <= document.querySelector('.paper').getBoundingClientRect().left + 1"), f'{tag} JM: Home\'s list sits at the left of the hearing page')
         hid = pg.evaluate("() => decodeURIComponent(location.hash.split('/hearing/')[1])")
-        pg.click('#hgGo'); pg.wait_for_timeout(400)
-        ok(gs() == 'James' and pg.locator('#hgGo').inner_text().strip() == 'Not going' and pg.locator('#toast.on').count() == 1 and pg.locator('#toastUndo:not([hidden])').count() == 1 and pg.locator('a.sr3[aria-current]').count() == 1, f'{tag} JM: pressing it puts James on the Going line at once, the button becomes "Not going", with a toast and Undo ({gs()!r})')
+        pg.click('#goBtn'); pg.wait_for_timeout(500)
+        ok(gs() == 'You' and pg.locator('#goBtn').inner_text().strip() == 'Not going' and pg.locator('#toast.on').count() == 1 and pg.locator('#toastUndo:not([hidden])').count() == 1, f'{tag} JM: pressing it puts the person on the Who is going line at once, the button becomes "Not going", with a toast and Undo ({gs()!r})')
         att = pg.evaluate("async (id) => { const d = await import('/staff6/data.js'), f = await import('/staff7/do_file.js'), h = d.S.hearings.find(x => String(x.id) === id); return f.goingIds(h).includes(d.S.me.id) && f.goingNames(f.goingIds(h)); }", hid)
         ok(att == 'You', f'{tag} JM: the attendance is the one the Calendar and the File step read ({att!r})')
         pg.click('#toastUndo'); pg.wait_for_timeout(400)
-        ok(gs() == 'No one is marked as going yet.' and pg.locator('#hgGo').inner_text().strip() == 'I’m going', f'{tag} JM: Undo takes it back and the empty line is kept ({gs()!r})')
-        pg.click('#hgGo'); pg.wait_for_timeout(300); pg.click('#hgGo'); pg.wait_for_timeout(300)
-        ok(gs() == 'No one is marked as going yet.', f'{tag} JM: "Not going" takes the person off again')
-        pg.click('#hgGo'); pg.wait_for_timeout(300)
+        ok(gs() == 'Nobody yet' and pg.locator('#goBtn').inner_text().strip() == 'I’m going', f'{tag} JM: Undo takes it back and the empty line is kept ({gs()!r})')
+        pg.click('#goBtn'); pg.wait_for_timeout(400); pg.click('#goBtn'); pg.wait_for_timeout(400)
+        ok(gs() == 'Nobody yet', f'{tag} JM: "Not going" takes the person off again')
+        pg.click('#goBtn'); pg.wait_for_timeout(400)
         fs = pg.evaluate("""async (id) => { const d = await import('/staff6/data.js'), s7 = await import('/staff7/steps.js'), f = await import('/staff7/do_file.js'), h = d.S.hearings.find(x => String(x.id) === id);
           const s = s7.stepsFor(d.S.me).find(x => x.hearing?.id === h.id && x.kind === 'file'); return s ? s.id : null; }""", hid)
         if fs:
@@ -168,7 +173,7 @@ with sync_playwright() as p:
         else:
             ok(att == 'You', f'{tag} JM: (James has no File step on this hearing today; the shared attendance read by the File step is checked above)')
         pg.evaluate(f"location.hash = '#/hearing/{hid}'"); pg.wait_for_timeout(300)
-        pg.click('#hgGo'); pg.wait_for_timeout(300)
+        pg.click('#goBtn'); pg.wait_for_timeout(400)
         # R-409 row 6: "before" for one bill, "first deadline" for several; row 7: a draft with a review note reads "Sent back to fix" on the hearing sheet
         pg.click('.bi:has-text("Home")'); pg.wait_for_timeout(300)
         f2 = pg.locator('.fact:nth-child(2)').inner_text().replace('\n', ' '); nb = re.search(r'(\d+) need', f2)
@@ -219,6 +224,46 @@ with sync_playwright() as p:
         ok(lk.count() == 1 and lk.get_attribute('href').startswith('index.html?demo=1') and 'does not have a page in the new app yet' in t and pg.locator('.btn.filled').count() == 0, f'{tag} KR: a suggested step says what it is and offers "For now, do this in the current staff app" as a quiet link ({lk.get_attribute("href")})')
         ok(pg.locator('#suggList').is_visible() and pg.locator('a.sr3[aria-current]').count() == 1, f'{tag} KR: its row stays marked inside the open Suggested list')
         pg.context.close()
+
+        # ---- R-413 A5: the waiting row, its sheet and the step page name the same approvers in the same order ----
+        pg, errs, bad = open_as(br, 'KV', w, h)
+        wr = pg.locator('#hw ~ ul a.sr3[href^="#/waiting/"]').first; wt = wr.inner_text().replace('\n', ' ')
+        pg.click('#hs ~ ul a.sr3'); pg.wait_for_selector('#sendBtn'); pg.wait_for_timeout(300)
+        fn = pg.locator('.sfoot .fnote').inner_text().replace('\n', ' ')
+        who_step = (re.search(r'send it\. (.+?) approves? before it is filed', fn) or [None, ''])[1]
+        pg.evaluate("location.hash = '#/'"); pg.wait_for_timeout(300)
+        row = pg.locator('#hw ~ ul a.sr3[href^="#/waiting/"]').filter(has_text='to approve').first
+        who_row = (re.search(r'Waiting on (.+?) to approve', row.inner_text().replace('\n', ' ')) or [None, ''])[1] if row.count() else ''
+        ok(who_step and who_row == who_step, f'{tag} KV: the waiting row names the approvers the step page names, in its order (row {who_row!r}, step page {who_step!r})')
+        if row.count():
+            row.click(); pg.wait_for_timeout(300)
+            ok(f'Waiting on {who_row} to approve' in pg.locator('.paper .lead').first.inner_text(), f'{tag} KV: the waiting sheet says the same people ({who_row!r})')
+            # R-413 A3: the sheet's bill name is a link to the bill page
+            bl = pg.locator('.hband .bsub a.lk')
+            ok(bl.count() == 1 and bl.get_attribute('href').startswith('#/bill/'), f'{tag} KV: the waiting sheet\'s bill name links to the bill page ({bl.count()})')
+        pg.context.close()
+
+        # ---- R-413 A6 "Shows it worked": Kris on the practice clock has nothing in To do in the late red, and the headline says late ----
+        pg, errs, bad = open_as(br, 'KR', w, h)
+        red = pg.evaluate("() => [...document.querySelectorAll('#hs + ul *')].filter(e => getComputedStyle(e).color === 'rgb(179, 38, 30)').length")
+        h1 = pg.evaluate(H1)
+        ok(red == 0 and re.search(r'(One step is|\d+ steps are) late\.$', h1), f'{tag} KR: nothing in To do is in the late red and the headline reads "late" ({red} red, {h1!r})')
+        pg.context.close()
+
+        # ---- R-413 A10: facts that are true for a person with no bills; no-clock rows carry no time word ----
+        for who in ('JS', 'KR'):
+            pg, errs, bad = open_as(br, who, w, h)
+            fb = pg.locator('.fact:nth-child(2)').inner_text().replace('\n', ' '); fi = pg.locator('.fact:nth-child(3)').inner_text().replace('\n', ' ')
+            nb = pg.evaluate("async () => { const d = await import('/staff6/data.js'); return d.S.bills.filter(b => b.tracked !== false && d.isMine(b)).length; }")
+            ni = pg.locator('.fv.iss').count()
+            if who == 'JS' and nb == 0: ok('You lead no bills yet' in fb and (ni or 'You are not on an issue yet.' in fi), f'{tag} JS: no bills, so "Your bills" says "You lead no bills yet" ({fb!r}, {fi!r})')
+            if who == 'JS': ok(nb == 0 and 'You lead no bills yet' in fb, f'{tag} JS: Jess leads no bills, and the fact says so ({fb!r})')
+            if who == 'KR': ok('You lead no bills yet' not in fb and 'You are not on an issue yet.' not in fi, f'{tag} KR: a person with bills keeps the old facts ({fb!r}, {fi!r})')
+            n = pg.evaluate("async () => { const d = await import('/staff6/data.js'), s = await import('/staff7/sort_data.js'); return s.sorts(d.S.me) ? (s.entryLine(d.S.me)?.n || 0) : 0; }")
+            sr = pg.locator('#hs + ul a.sr3[href="#/issues/new"]')
+            if who == 'JS': ok((sr.count() == 1) == (n > 0), f'{tag} JS: the "Sort N new bills" row stays for a person who sorts ({n}; {sr.count()} row)')
+            ok(pg.locator('#hs + ul a.sr3[href="#/issues/new"] .stm, #hs + ul a.sr3[href="#/do/leads"] .stm').count() == 0 and 'Today' not in ' '.join(pg.locator('#hs + ul a.sr3[href="#/issues/new"], #hs + ul a.sr3[href="#/do/leads"]').all_inner_texts()), f'{tag} {who}: the Sort and lead-change rows show no time word')
+            pg.context.close()
 
         # ---- a step from To do, and Back to overview ----
         pg, errs, bad = open_as(br, 'KV', w, h)

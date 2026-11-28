@@ -2,8 +2,10 @@
 import { S } from '../staff6/data.js';
 import { btn, esc } from './parts.js';
 import { ic } from './icons7.js';
-import { approverLine, orNames, homeRows, laterRows, inWeek, first } from './steps.js';
+import { approverLine, orNames, homeRows, laterRows, inWeek, first, dayTime } from './steps.js';
+import { roomName, draftHearing } from '../staff6/model.js';
 import { writerOf } from './do_approve.js';
+import { goingIds } from './do_file.js';
 
 export const UNDO_MS = 10000;
 export const undoLeft = f => f.noUndo ? 0 : Math.max(0, UNDO_MS - (Date.now() - f.at));
@@ -26,13 +28,16 @@ export function doneSheet(ctx, id, fresh) {
       title = 'Approved.';
       sub = d.status === 'second_review' ? `${orNames((S.advocates || []).filter(a => a.is_active !== false && a.is_reviewer && a.id !== ctx.me?.id && a.id !== d.approved_by))} gives the second look next.` : `${W} can file it.`;
     } else if (f.kind === 'back') { title = `Sent back to ${W}.`; sub = `Nothing else needs you on ${s.name} until ${W} resubmits.`; }
-    else { title = `Sent to ${who}.`; sub = `Nothing else needs you on ${s.name} until ${who} ${/\byou\b/.test(who) ? 'approve' : 'approves'}.${ap.stand ? ` ${ap.stand}.` : ''}`; }
+    else if (/\byou\b/.test(who)) { title = 'Sent for approval.'; sub = `Nothing else needs you on ${s.name} until it is approved.${ap.stand ? ` ${ap.stand}.` : ''}`; }   // R-413 A5: a writer who is also an approver is not "sent to you"
+    else { title = `Sent to ${who}.`; sub = `Nothing else needs you on ${s.name} until ${who} approves.${ap.stand ? ` ${ap.stand}.` : ''}`; }
   }
+  const gh = s.hearing || (s.draft && draftHearing(s.draft)), goes = gh && ctx.me?.id != null && goingIds(gh).includes(ctx.me.id) ? `You’re going ${dayTime(gh.scheduled_at)}${roomName(gh.room) ? ' · ' + roomName(gh.room) : ''}.` : '';
   const week = [...open.filter(inWeek), ...Object.values(ctx.finished).map(x => x.step).filter(inWeek)];
   const doneN = Object.values(ctx.finished).map(x => x.step).filter(inWeek).length;
   const segs = week.map((_, i) => `<i class="${i < doneN ? 'on' : ''}"></i>`).join('');
   return `<div class="pn"><div class="done enter"><div class="dtile">${ic('check')}</div><h1 tabindex="-1">${esc(title)}</h1>`
     + `<p class="sub">${esc(sub)}</p>`
+    + (goes ? `<p class="sub">${esc(goes)}</p>` : '')   // R-413 B6
     + (f.kind === 'filed' || (f.kind === 'recorded' && f.answer === 'yes') ? `<p class="told">The admins were told. If you take this back, the bill’s timeline still shows it.</p>` : '')
     + (week.length && inWeek(s) ? `<div class="segs" role="img" aria-label="${doneN} of ${week.length} done this week">${segs}</div><p class="left">${doneN} of ${week.length} done this week</p>` : '')
     + (reverseWords(f) ? `<p class="undo" id="undoLine">${btn(reverseWords(f), { kind: 'text', id: 'undoBtn' })}</p>`

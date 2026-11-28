@@ -70,7 +70,7 @@ function chairBlock(a, plural, cm) {
 }
 export function askSheet(s, ctx) {
   const a = s.ask, m = mailFor(s), dr = draftOf(s, ctx), plural = (a.m?.n || 1) > 1, cm = cmteWords(a.code);
-  let h = '<div class="pn">' + band(s.issue, s.verb, s.name, s.no);
+  let h = '<div class="pn">' + band(s.issue, s.verb, s.name, s.no, s.bills?.length > 1 ? null : s.bill);   // R-413 A3: a several-bill ask has no one bill to link
   h += '<div class="pbody">' + dueStrip(s, { hearing: why(s) });
   h += '<div class="stgrid"><div class="stmain">';
   if (s.forWhom) {

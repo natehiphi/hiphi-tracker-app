@@ -23,6 +23,7 @@ import { stoppedWords } from './issue_table.js';
 import { placeLine, placeLineHTML, stoppedLineHTML } from './place.js';
 import { backHref } from './bills.js';
 import { editButton, editHTML, mayEdit, bindEdit, posAfterHTML } from './bill_edit.js';
+import { goingIds, goingNames } from './do_file.js';   // R-413 B6: who is going to the hearing
 import { holdFor, holdStrip } from './do_check.js';   // gap B: the position changed after approval
 import { eCig, iconOf, tint, issueHref, issuesHref, noTopic, sameName, hearTxt, stepOn, clearedOf, clearedLabel, sitKeyOf, nextCtx, billHref } from './issues.js';
 
@@ -110,6 +111,7 @@ function statusLines(b, issue, who, open, own, nx, onIssue, others) {
     // the page LEADS with the bill's place (place.js, the same words as every table); the hearing's own line follows without the committee or the status. "See the hearing" ends it (a link to the sitting in Calendar), unless the viewer has a step of their own to do
     out.push(line(boldFirst(placeLineHTML(b, null, { link: true }))));
     out.push(line(`<b>${esc(cap(hearTxt(h.scheduled_at)))}</b>${room ? ` · ${esc(room)}` : ''}${notice}${!step && sit ? ` · <a class="lk" href="${sit}">See the hearing</a>` : ''}`));
+    { const ids = goingIds(h), nm = goingNames(ids); out.push(line(`Who is going: ${esc(nm || 'Nobody yet')}`)); }   // R-413 B6
     const due = testimonyDue(h), st = letterState(h, b), gone = due <= Date.now(), t = hearTxt(due), accepted = new Date(h.scheduled_at).getTime() > Date.now();
     const d = draftFor(h, b), doc = d && http(d.doc_url) ? ` · ${ext(d.doc_url, 'Open the testimony')}` : '';
     // the one amber on the page, in Calendar's own words and icon: testimony that was due, is not filed and is still accepted. Once it can no longer be filed it is a plain fact.

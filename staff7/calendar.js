@@ -113,11 +113,22 @@ export function calendarModel({ me, open, rt, people, phone }) {
   const whose = who.kind === 'mine' ? 'your bills' : who.kind === 'all' ? 'everyone’s bills' : `${first(who.person)}’s bills`;
   const lastDay = addDays(wk, 6), inWeek = d => d >= wk && d <= lastDay;
   const weekSits = sits.filter(s => inWeek(s.day)), tds = dueOf(sits).filter(g => inWeek(shown(ymd(g.due)))), dls = ses.rows.filter(r => inWeek(r.date));
+  // R-413 B1: the viewer's own open "Ask for a hearing" steps are deadline rows on their ask-by day (Mine only; a teammate's and Everyone's calendars never link to a step)
+  const asks = useWho.kind === 'mine' ? (open || []).filter(s => s.kind === 'ask' && s.at != null && inWeek(shown(ymd(s.at)))) : [];
+  // R-413 B3 (fix round): a testimony-time row about the viewer's OWN open step is placed by THEIR time, not the Capitol's: on the day of that time, sorted by it; an own time already gone sits on today (when today is in the shown week) above the day's timed rows; an own time outside the shown week leaves the row on the Capitol's day
+  const OWN = new Set(['write', 'resubmit', 'approve', 'second', 'file']);
+  const ownOf = g => { if (who.kind !== 'mine') return null;
+    // the step must be for THIS hearing: the same bill's step for another hearing is not this row's time
+    const sts = g.rows.map(r => (open || []).find(s => OWN.has(s.kind) && s.at != null && s.bill?.id === r.b.id && s.hearing && String(s.hearing.id) === String(r.h.id) && !(s.kind === 'file' && s.draft && holdFor(r.b, s.draft)))).filter(Boolean).sort((p, q) => p.at - q.at);
+    return sts[0] || null; };
+  const NOW0 = -8e15, place = g => { const st = ownOf(g), cd = shown(ymd(g.due)); if (!st) return { day: cd, t: g.due };
+    if (st.at > Date.now()) { const od = shown(ymd(st.at)); return inWeek(od) ? { day: od, t: st.at } : { day: cd, t: g.due }; }
+    return inWeek(today) ? { day: today, t: NOW0 } : { day: cd, t: g.due }; };
   const days = [0, 1, 2, 3, 4, 5, 6].map(i => addDays(wk, i)).map(d => {
-    const sd = weekSits.filter(s => s.day === d), td = tds.filter(g => shown(ymd(g.due)) === d), dl = dls.filter(r => r.date === d);
-    return { d, dls: dl, items: [...sd.map(s => ({ t: s.t, s })), ...td.map(g => ({ t: g.due, g }))].sort((p, q) => p.t - q.t || (p.s ? 0 : 1) - (q.s ? 0 : 1)) };
+    const sd = weekSits.filter(s => s.day === d), td = tds.map(g => ({ g, p: place(g) })).filter(z => z.p.day === d), dl = dls.filter(r => r.date === d), ak = asks.filter(s => shown(ymd(s.at)) === d);
+    return { d, dls: dl, items: [...sd.map(s => ({ t: s.t, s })), ...td.map(z => ({ t: z.p.t, g: z.g })), ...ak.map(k => ({ t: k.at, k }))].sort((p, q) => p.t - q.t || (p.s ? 0 : 1) - (q.s ? 0 : 1)) };
   }).filter((x, i) => i < 5 || x.dls.length || x.items.some(y => y.s));   // a weekend day only for a hearing or a deadline
-  const empty = !weekSits.length && !tds.length;
+  const empty = !weekSits.length && !tds.length && !asks.length;   // R-413 B1: a week that holds only ask-by rows is not empty, so no "No hearings" line sits beside them
 
   // ---- addresses: who, week and view stay in the address; the defaults (Mine, this week, the Week grid) leave it clean
   const q = (x = {}) => { const p = new URLSearchParams(), w = x.w || wk, v = x.view || view, c = x.who === undefined ? who.code : x.who;
@@ -154,19 +165,28 @@ export function calendarModel({ me, open, rt, people, phone }) {
   // ---- the left column: the row you click is the row marked
   const sitRow = s => { const on = okPick && kind === 'sitting' && item.key === s.key;
     return `<li><a class="sr3 ir cal${on ? ' sel' : ''}"${on ? ' aria-current="true"' : ''} data-sit="${esc(s.key)}" href="${sitHref(s)}"><span class="imark" style="--ic:var(--act)" aria-hidden="true">${ic('calendar')}</span>`
-      + `<span class="sv"><b>${esc(clock(s.t))} · ${esc(cmteWords(s.h.committee))}</b><span class="ir2">${esc(n(s.rows.length, 'bill', 'bills'))}</span></span></a></li>`; };
+      + `<span class="sv"><b>${esc(clock(s.t))} · ${esc(cmteWords(s.h.committee))}</b><span class="ir2">${esc(s.rows.length === 1 ? billName(s.rows[0].b) : `${s.rows.length} bills: ${s.rows.map(r => billName(r.b)).join(', ')}`)}</span></span></a></li>`; };
   const dueWord = t => t <= Date.now() ? 'Testimony was due' : 'Testimony due';
-  const tdRow = (g, moved) => { const on = okPick && kind === 'testimony' && item.key === g.sit.key, i = infoOf(g);
+  // R-413 B3: on Mine, a testimony-time row about the viewer's OWN open step on one of its bills leads with their time ("Approve by 11:00 AM", the verb from the step's own label as readyOf says it), then the Capitol's deadline; other rows keep "Testimony due"
+  // the first line never says today or tomorrow (the day heading says the day); a time on another day than the row's own column carries its weekday
+  const byWords = (g, d) => { const st = ownOf(g); if (!st) return null; const L = LABEL[st.kind], tm = t => ymd(t) === d ? clock(t) : wdClock(t);
+    return { head: st.at > Date.now() ? `${L} by ` : `${L} now`, time: st.at > Date.now() ? tm(st.at) : '', cap: `Capitol’s deadline ${tm(g.due)}` }; };
+  const tdRow = (g, moved, d) => { const on = okPick && kind === 'testimony' && item.key === g.sit.key, i = infoOf(g), by = byWords(g, d);
     return `<li><a class="sr3 ir cal${on ? ' sel' : ''}"${on ? ' aria-current="true"' : ''} data-td="${esc(g.sit.key)}" href="${tdHref(g.sit)}"><span class="imark" style="--ic:var(--act)" aria-hidden="true">${ic('clock')}</span>`
-      + `<span class="sv"><b>${dueWord(g.due)} <span class="nb">${esc(moved ? wdClock(g.due) : clock(g.due))}</span></b><span class="ir2 tdst st-${i.tone}${i.tone === 'late' ? ' risk' : ''}">${i.icon ? ic(i.icon) : ''}<span>${keepWords(esc(i.line))}</span></span></span></a></li>`; };
+      + `<span class="sv"><b>${by ? `${esc(by.head)}${by.time ? `<span class="nb">${esc(by.time)}</span>` : ''}` : `${dueWord(g.due)} <span class="nb">${esc(moved ? wdClock(g.due) : clock(g.due))}</span>`}</b><span class="ir2 tdst st-${i.tone}${i.tone === 'late' ? ' risk' : ''}">${i.icon ? ic(i.icon) : ''}<span>${by ? `${esc(by.cap)} · ` : ''}${keepWords(esc(i.line))}</span></span></span></a></li>`; };
+  // R-413 B1: an ask-by row opens the step itself; its second line is the step's own name (the bill, or the committee and "N bills")
+  const askLine = k => k.members?.length > 1 ? `${k.name} · ${k.no}` : k.name;
+  const askRow = (k, d) => `<li><a class="sr3 ir cal" data-ask="${esc(k.id)}" href="#/do/${enc(k.id)}"><span class="imark" style="--ic:var(--act)" aria-hidden="true">${ic('mail')}</span>`
+    + `<span class="sv"><b>Ask by <span class="nb">${esc(ymd(k.at) === d ? clock(k.at) : wdClock(k.at))}</span></b><span class="ir2">${esc(askLine(k))}</span></span></a></li>`;
   const dlRow = r => { const on = okPick && kind === 'deadline' && item.key === r.key;
     return `<li><a class="sr3 ir cal${on ? ' sel' : ''}"${on ? ' aria-current="true"' : ''} data-dl="${esc(r.key)}" href="${dlHref(r)}"><span class="imark" style="--ic:var(--act)" aria-hidden="true">${ic('flag')}</span><span class="sv"><b>${esc(r.label)}</b><span class="ir2">Capitol deadline</span></span></a></li>`; };
-  const itemRow = (x, d) => x.s ? sitRow(x.s) : tdRow(x.g, ymd(x.g.due) !== d);
+  const itemRow = (x, d) => x.s ? sitRow(x.s) : x.k ? askRow(x.k, d) : tdRow(x.g, ymd(x.g.due) !== d, d);
   const daysHTML = days.filter(x => !empty || x.dls.length).map(x => `<section aria-labelledby="d-${x.d}"><h3 class="glab" id="d-${x.d}">${esc(whenWords(x.d))}</h3>`
     + (x.dls.length || x.items.length ? `<ul class="srows3">${x.dls.map(dlRow).join('')}${x.items.map(y => itemRow(y, x.d)).join('')}</ul>` : '<p class="hint nothing">Nothing scheduled</p>') + '</section>').join('');
   const weekOn = okPick && kind === 'week' && !(phone && id === '');
   const weekRow = `<ul class="srows3 sessrow"><li><a class="sr3 ir${weekOn ? ' sel' : ''}"${weekOn ? ' aria-current="true"' : ''} id="weekRow" href="${weekHref}"><span class="imark" style="--ic:var(--act)" aria-hidden="true">${ic('calendar')}</span><span class="sv"><b>The week</b><span class="ir2">${esc(rangeOf(wk, addDays(wk, 4)))}${wk === thisMon ? ' · this week' : ''}</span></span></a></li></ul>`;
-  const emptyLine = empty ? `<p class="calmnote" id="calEmpty">No hearings for ${esc(whose)} this week.</p>` : '';
+  // R-413 A9: an empty week ahead says why; this week and past weeks keep the plain line
+  const emptyLine = empty ? `<p class="calmnote" id="calEmpty">${wk > thisMon ? `No hearings yet for ${esc(whose)}. Notices usually come 2 to 3 days ahead.` : `No hearings for ${esc(whose)} this week.`}</p>` : '';
   const grid = view === 'week' && !phone;
   const col = grid ? `${header}${emptyLine}` : `${header}${weekRow}${emptyLine}${daysHTML}`;
 
@@ -196,9 +216,10 @@ export function calendarModel({ me, open, rt, people, phone }) {
   const colHTML = (x, pk, quiet) => { const t = x.d === today, cur = on => on ? ' aria-current="true"' : '';
     return `<section class="cgcol${t ? ' today' : ''}" aria-labelledby="g-${x.d}"><h3 class="cgd${quiet ? ' vh' : ''}" id="g-${x.d}">${esc(fmt(x.d, { weekday: 'short' }))}<span>${esc(fmt(x.d, { month: 'short', day: 'numeric' }))}${t ? ' · today' : ''}</span></h3>`
       + x.dls.map(r => `<a class="cgc dl"${cur(pk?.dl === r.key)} data-dl="${esc(r.key)}" href="${dlHref(r)}">${ic('flag')}<span>${esc(r.label)}</span></a>`).join('')
-      + x.items.map(y => { if (y.s) return `<a class="cgc sit"${cur(pk?.sit === y.s.key)} data-sit="${esc(y.s.key)}" href="${sitHref(y.s)}"><span class="cgt"><b class="nb">${esc(clock(y.s.t))}</b> · ${esc(cmteWords(y.s.h.committee))}</span>${nmsOf(y.s)}</a>`;
-        const g = y.g, i = infoOf(g), moved = ymd(g.due) !== x.d;
-        return `<a class="cgc td st-${i.tone}"${cur(pk?.td === g.sit.key && pk.due === g.due)} data-td="${esc(g.sit.key)}" href="${tdHref(g.sit)}"><span class="cgt">${ic('clock')}${g.due <= Date.now() ? 'Was due' : 'Due'} <span class="nb">${esc(moved ? wdClock(g.due) : clock(g.due))}</span></span><span class="cgn tdst st-${i.tone}">${i.icon ? ic(i.icon) : ''}<span>${esc(i.line)}</span></span></a>`; }).join('')
+      + x.items.map(y => { if (y.k) return `<a class="cgc td" data-ask="${esc(y.k.id)}" href="#/do/${enc(y.k.id)}"><span class="cgt">${ic('mail')}Ask by <span class="nb">${esc(ymd(y.k.at) === x.d ? clock(y.k.at) : wdClock(y.k.at))}</span></span><span class="cgn">${esc(askLine(y.k))}</span></a>`;
+        if (y.s) return `<a class="cgc sit"${cur(pk?.sit === y.s.key)} data-sit="${esc(y.s.key)}" href="${sitHref(y.s)}"><span class="cgt"><b class="nb">${esc(clock(y.s.t))}</b> · ${esc(cmteWords(y.s.h.committee))}</span>${nmsOf(y.s)}</a>`;
+        const g = y.g, i = infoOf(g), moved = ymd(g.due) !== x.d, by = byWords(g, x.d);
+        return `<a class="cgc td st-${i.tone}"${cur(pk?.td === g.sit.key && pk.due === g.due)} data-td="${esc(g.sit.key)}" href="${tdHref(g.sit)}"><span class="cgt">${ic('clock')}${by ? `${esc(by.head)}${by.time ? `<span class="nb">${esc(by.time)}</span>` : ''}` : `${g.due <= Date.now() ? 'Was due' : 'Due'} <span class="nb">${esc(moved ? wdClock(g.due) : clock(g.due))}</span>`}</span><span class="cgn tdst st-${i.tone}">${i.icon ? ic(i.icon) : ''}<span>${by ? `${esc(by.cap)} · ` : ''}${esc(i.line)}</span></span></a>`; }).join('')
       + (x.dls.length || x.items.length || empty ? '' : '<p class="hint nothing">Nothing scheduled</p>') + '</section>'; };
 
   // ---- Week view, something picked: the day it sits on in the grid, and the paper that holds that day
@@ -206,11 +227,11 @@ export function calendarModel({ me, open, rt, people, phone }) {
   let pickDay = null, pk = null;
   if (grid && okPick && !gridHome) {
     if (kind === 'sitting') { pickDay = item.day; pk = { sit: item.key }; }
-    else if (kind === 'testimony') { pickDay = shown(ymd(pickTd.due)); pk = { td: item.key, due: pickTd.due }; }
+    else if (kind === 'testimony') { pickDay = place(pickTd).day; pk = { td: item.key, due: pickTd.due }; }
     else if (kind === 'deadline') { pickDay = item.date; pk = { dl: item.key }; }
   }
   const dayPaper = () => { const i = days.findIndex(x => x.d === pickDay), x = days[i]; if (!x) return '';
-    const has = z => z.dls.length || z.items.length, go = z => { const h0 = z.items.find(y => y.s); return h0 ? sitHref(h0.s) : z.dls.length ? dlHref(z.dls[0]) : tdHref(z.items[0].g.sit); };
+    const has = z => z.dls.length || z.items.some(y => y.s || y.g), go = z => { const h0 = z.items.find(y => y.s); return h0 ? sitHref(h0.s) : z.dls.length ? dlHref(z.dls[0]) : tdHref(z.items.find(y => y.g).g.sit); };   // R-413 B1: an ask-by row opens a step, never a Calendar page, so a day of only those is not a stop for the arrows
     const prev = days.slice(0, i).reverse().find(has), next = days.slice(i + 1).find(has);
     const wd = z => fmt(z.d, { weekday: 'short' });
     const arrow = (z, label, icon, aid) => z ? `<a class="dpa" id="${aid}" aria-label="${label}, ${esc(dateWords(z.d))}" href="${go(z)}">${icon === 'chevron-left' ? ic(icon) : ''}<span>${esc(wd(z))}</span>${icon === 'chevron-right' ? ic(icon) : ''}</a>` : `<span class="dpa off" id="${aid}" role="link" aria-disabled="true" aria-label="${label}">${ic(icon)}</span>`;
@@ -305,12 +326,16 @@ export function calendarModel({ me, open, rt, people, phone }) {
     const letters = `${n(nm, 'testimony', 'testimonies')} ${allWrite ? 'still to write' : 'not filed yet'}`;
     const firstDue = nm ? ` · ${f0.r.due > now ? `the first due ${dayTime(f0.r.due)}` : `the first is ${lateLine(f0.s.t, { lower: true })}`}` : '';
     const nothing = who.kind === 'mine' ? 'Nothing needs you this week' : who.kind === 'all' ? 'Nothing is waiting this week' : `Nothing needs ${first(who.person)} this week`;
-    const head = empty ? 'A quiet week' : nm ? `${who1}${letters}${firstDue}` : nothing;
+    // R-413 B1 (fix round): the week's ask-by rows (Mine only) count here too; a week with only asks says them, and "Nothing needs you" shows only when there is no hearing, no testimony time and no ask
+    const na = asks.length, ask1 = na ? asks.slice().sort((p, q) => p.at - q.at)[0] : null, asksSay = `${n(na, 'ask', 'asks')} to send this week`;
+    const head = nm ? `${who1}${letters}${firstDue}` : na ? asksSay : empty ? 'A quiet week' : nothing;
     const k = calm.size, from = who.kind === 'mine' ? 'you' : who.kind === 'all' ? 'anyone' : first(who.person);
-    const sub = empty ? (dls.length ? `${n(dls.length, 'Capitol deadline', 'Capitol deadlines')} this week.` : '') : k ? `${nm ? (k === 1 ? '1 other hearing needs' : `${k} other hearings need`) : (k === 1 ? '1 hearing needs' : `${k} hearings need`)} nothing from ${from}.` : '';
+    const sub0 = empty && !na ? (dls.length ? `${n(dls.length, 'Capitol deadline', 'Capitol deadlines')} this week.` : '') : k ? `${nm ? (k === 1 ? '1 other hearing needs' : `${k} other hearings need`) : (k === 1 ? '1 hearing needs' : `${k} hearings need`)} nothing from ${from}.` : '';
+    const sub = nm && na ? `${[sub0, asksSay].filter(Boolean).join(' ')}.`.replace('..', '.') : sub0;
+    const firstAsk = ask1 ? `<p class="ovsub">First: <a class="lk" data-ask="${esc(ask1.id)}" href="#/do/${enc(ask1.id)}">${esc(`${new Date(ask1.at).toLocaleDateString('en-US', { ...HST, weekday: 'short', month: 'short', day: 'numeric' })}, ${clock(ask1.at)} · ${askLine(ask1)}`)}</a></p>` : '';
     const rows = nm ? `<h2 class="sh" id="stillOpen">Testimony still open</h2><ul class="brows">${need.map(({ s, r, st }) => billLi(r.b, r.issue, `<p class="bmeta">${esc(posLine(r.b, r.issue, me))}</p>`
       + line(esc(`${st.label} · ${dueWord(r.due)} ${dayTime(r.due)} · hearing ${dayTime(s.t)}`), 'bst'), moveOf(r.b))).join('')}</ul>` : '';
-    return `<div class="pn"><div class="ov"><div class="ovtop"><p class="ovdate">Week of ${esc(rangeOf(wk, addDays(wk, 4)))}${who.kind === 'mine' ? '' : ` · ${esc(whose)}`}${lookOnly ? ' · Look only' : ''}</p><h1 tabindex="-1">${esc(head)}</h1>${sub ? `<p class="ovsub">${esc(sub)}</p>` : ''}</div><div class="ovrest">${rows}</div></div></div>`;
+    return `<div class="pn"><div class="ov"><div class="ovtop"><p class="ovdate">Week of ${esc(rangeOf(wk, addDays(wk, 4)))}${who.kind === 'mine' ? '' : ` · ${esc(whose)}`}${lookOnly ? ' · Look only' : ''}</p><h1 tabindex="-1">${esc(head)}</h1>${sub ? `<p class="ovsub">${esc(sub)}</p>` : ''}${firstAsk}</div><div class="ovrest">${rows}</div></div></div>`;
   };
   // the grid: Monday to Friday (a weekend day only for a hearing or a deadline), deadlines at the top of their day, then hearings and testimony times in time order
   const gridSheet = () => `<div class="pn"><div class="cg"><header class="cgh"><p class="ovdate">${esc(title)}${lookOnly ? ' · Look only' : ''}</p><h1 tabindex="-1">${esc(rangeOf(days[0].d, days[days.length - 1].d))}${wk === thisMon ? ' · this week' : ''}</h1></header><div class="cgrid" style="--cols:${days.length}">${days.map(x => colHTML(x, null)).join('')}</div></div></div>`;
@@ -324,6 +349,13 @@ export function calendarModel({ me, open, rt, people, phone }) {
   else { sheet = weekSheet(); label = 'The week'; }
   if (pickDay && !notFoundWhat) { const dp = dayPaper(); if (dp) sheet = `<div class="split">${dp}<div class="sheetp">${sheet}</div></div>`; }
   return { who, door: 'calendar', backLabel: 'Calendar', col, sheet, picked: id !== '' && !gridHome, listOnly: phone && id === '' && !notFoundWhat, label, back: hereHref, bind: bindCal, notFound: !okPick, wide: grid && okPick, split: !!pickDay, weekOf: { mon: wk, sits: weekSits, tds, dls } };
+}
+
+// R-413 A2: Home's "#/hearing/<id>" draws this same sitting sheet (the Calendar's own, on the person's own calendar), so a hearing has one page; null when the Calendar cannot find it
+export function hearingPage({ me, open, id, people, phone }) {
+  const h = (S.hearings || []).find(x => String(x.id) === String(id)); if (!h) return null;
+  const m = calendarModel({ me, open, rt: { r: 'calendar', id: 'sitting/' + sitKey(h), q: new URLSearchParams('view=list') }, people, phone });   // view=list keeps the Week grid's day paper off the sheet
+  return m.notFound || m.picked === false || !/^<div class="pn"><div class="hband/.test(m.sheet) ? null : { sheet: m.sheet, bind: m.bind, label: 'Hearing' };
 }
 
 // Binding: the teammate picker as Issues has it; the two folds (open by default only when the sheet has two columns, then kept in ui so the minute's redraw does not close them); the day paper's and the sheet's scroll kept across that redraw.

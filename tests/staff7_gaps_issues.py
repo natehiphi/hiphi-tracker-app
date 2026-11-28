@@ -221,7 +221,9 @@ with sync_playwright() as p:
     ok(pg.evaluate("() => document.getElementById('bPutIssue').getBoundingClientRect().height >= 43.5"), 'the button is 44px tall')
     shot(pg, 'bill_noissue_390.png')
     pg.click('#bPutIssue'); settle(pg, 600)
-    ok(no_x_overflow(pg) and overlap(pg, '.bchip, #biIn, #biDone'), 'Issues for the bill: nothing overlaps at 390')
+    # R-413 A4: Done docks (sticky) at the window's bottom on a phone, so chips below the fold pass under it while the page scrolls: that is the dock, not a fault. At the end of the page, nothing may lie under it.
+    pg.evaluate("() => window.scrollTo(0, document.documentElement.scrollHeight)"); pg.wait_for_timeout(300)
+    ok(no_x_overflow(pg) and overlap(pg, '.bchip, #biIn, #biDone'), 'Issues for the bill: at the end of the page nothing overlaps at 390')
     ok(pg.evaluate("() => [...document.querySelectorAll('.bchip, #biDone')].every(b => b.getBoundingClientRect().height >= 43.5)"), 'chips and Done are 44px tall')
     shot(pg, 'bill_issue_sheet_390.png')
     ok(not errs, f'no page errors {errs[:2]}'); pg.close()

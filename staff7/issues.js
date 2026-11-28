@@ -10,7 +10,7 @@ import { hearingAhead, wantsHearing as wantsHearingOf, plainAction, stopOf, bill
 import { CHAMBER_NAME, isOneChamber } from '../stops.js';
 import { ic } from './icons7.js';
 import { esc, btn, plainBand, keepWords, keepWordsHTML, keepEcig } from './parts.js';
-import { billName, billNo, posWords, cmteWords, dayTime, first } from './steps.js';
+import { billName, billNo, posWords, cmteWords, dayTime, first, lateLine } from './steps.js';
 import { myIssueStandings, billsOfIssue, issueStanding, deadlineOf, isAmberRisk, amberWhy, riskDate, riskDays, riskWhy, isAlive } from './standing.js';
 import { withMe, sessionHTML } from './home.js';
 import { dateWords, whenWords, sessionDates, touchMap, nextStop, daysTo, dayName } from './words.js';
@@ -428,7 +428,7 @@ function sessionSheet(who, set, me, ses) {
   const hn = wk.hearings.length, riskN = wk.risk.length;
   const answer = `${riskN ? `${n(riskN, 'bill', 'bills')} at risk` : 'Nothing at risk'} · ${hn ? n(hn, 'hearing', 'hearings') : 'no hearings'} in the next 7 days`;
   const label = who.kind === 'mine' ? 'The session' : `The session · ${whose}`;
-  const top = `<p class="ovdate">${esc(label)}</p><h1 tabindex="-1">${esc(answer)}</h1><p class="ovsub">${wk.total ? esc(`${wk.alive} of ${wk.total} bills still alive`) : 'No bills on these issues yet.'}</p>`;
+  const top = `<p class="ovdate">${esc(label)}</p><h1 tabindex="-1">${esc(answer)}</h1><p class="ovsub">${wk.total ? esc(`${wk.alive} of ${wk.total} bills${who.kind === 'mine' ? ' on your issues' : mate ? ` on ${first(mate)}’s issues` : ''} still alive`) : 'No bills on these issues yet.'}</p>`;
 
   // 3. the next deadline and the bills it touches, each once, with their state for it
   let next = '';
@@ -448,7 +448,7 @@ function sessionSheet(who, set, me, ses) {
     const days = []; for (const x of wk.hearings) { const d = ymdOf(x.h.scheduled_at), g = days[days.length - 1]; if (g && g.d === d) g.rows.push(x); else days.push({ d, rows: [x] }); }
     const now = Date.now();
     hear += `<div id="sHear">${days.map(g => `<h3 class="glab">${esc(dateWords(g.d))}</h3><ul class="srows3 brs">${g.rows.map(({ h, b }) => { const due = testimonyDue(h), late = due <= now;
-      return brow(b, line(`<b class="when">${esc(clockOf(h.scheduled_at))}</b> · ${esc(cmteWords(h.committee))}`) + (late ? line(`Testimony was due ${esc(tm(due))}`, 'late', 'circle-alert') : line(`Testimony due ${esc(tm(due))}`)), ` data-h="1"`); }).join('')}</ul>`).join('')}</div>`;
+      return brow(b, line(`<b class="when">${esc(clockOf(h.scheduled_at))}</b> · ${esc(cmteWords(h.committee))}`) + (late ? (new Date(h.scheduled_at).getTime() > now && letterState(h, b).key !== 'filed' ? line(esc(lateLine(h.scheduled_at)), 'riskt', 'triangle-alert') : line(`Testimony was due ${esc(tm(due))}`, 'late', 'circle-alert')) : line(`Testimony due ${esc(tm(due))}`)), ` data-h="1"`); }).join('')}</ul>`).join('')}</div>`;
   }
 
   // 5. what moved, five rows and a button for the rest

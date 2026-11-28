@@ -1,5 +1,6 @@
 // Staff7 parts: the small pieces every page is made of (button, row, due strip, sheet band, file row, note, toast, person and status marks), each with its states in app.css.
 import { ic } from './icons7.js';
+import { billRef } from '../staff6/model.js';
 import { left, soonSoon, dayTime, lateLine, LABEL, pastDue } from './steps.js';
 
 export const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -40,9 +41,11 @@ export function stepRow(s, open, opts = {}) {
   const lateOk = !!(s.late && s.until != null);
   const t = s.at == null ? '' : left(s.at), late = pastDue(s), amber = !opts.quiet && !late && soonSoon(s.at);
   const risk = opts.risk ? `<span class="rmark">${ic('triangle-alert')}<span class="sr">A bill is about to stop. </span></span>` : '';
-  const tm = s.kind === 'missed' || (s.at == null && !late) ? '' : late ? `<span class="stm past">${risk}${ic('circle-alert')}<span>${lateOk ? esc(lateWords(s.until)) : 'Past due'}</span></span>`
+  // R-413 A6: a late step that is still accepted is amber ("soon", triangle); only one that can no longer be done stays red ("Past due")
+  const lateMark = lateOk ? `<span class="stm soon">${risk}${ic('triangle-alert')}<span>${esc(lateWords(s.until))}</span></span>` : `<span class="stm past">${risk}${ic('circle-alert')}<span>Past due</span></span>`;
+  const tm = s.kind === 'missed' || (s.at == null && !late) ? '' : late ? lateMark
     : amber ? `<span class="stm soon">${risk}${ic('clock')}${esc(t)}</span>` : `<span class="stm">${risk}${esc(t)}</span>`;
-  const mark = s.mark ? `<span class="stm">${risk}${ic('clock')}${esc(s.mark)}</span>` : !tm && risk ? `<span class="stm">${risk}</span>` : tm;   // a step with no time of its own says when it is for ("Today")
+  const mark = !tm && risk ? `<span class="stm">${risk}</span>` : tm;   // R-413: a step with no time of its own shows no time word (not "Today"); the risk mark stays
   return `<li><a class="sr3${opts.quiet ? ' lt' : ''}${open ? ' sel' : ''}"${open ? ' aria-current="true"' : ''} href="#/do/${encodeURIComponent(s.id)}">${ic(KIND_ICON[s.kind])}<span class="sv"><b>${esc(s.verb)}</b> <span class="sep" aria-hidden="true">·</span> ${tight(s.name)}&nbsp;<span class="no">${esc(s.no)}</span></span>${mark}</a></li>`;
 }
 
@@ -63,9 +66,9 @@ export function dueStrip(s, { hearing = '' } = {}) {
 export const fileRow = (name, sub, button) => `<div class="pdfrow">${ic('file-text')}<div class="g"><b>${esc(name)}</b>${sub ? `<span>${esc(sub)}</span>` : ''}</div>${button}</div>`;
 
 // Sheet band: the issue's colour, its icon, the step's name and the bill's name with its number after it. The small issue line is left out when it is the bill's own name.
-export function band(issue, title, sub, no) {
+export function band(issue, title, sub, no, bill) {   // R-413 A3: with `bill`, the bill's name links to its page
   const same = String(issue.name).trim().toLowerCase() === String(sub || '').trim().toLowerCase();
-  return `<div class="hband" style="--ic:var(--cat-${esc(issue.cat)}, var(--cat-other))"><span class="imark big" aria-hidden="true">${ic(issue.icon)}</span><div class="ht">${same ? '' : `<span class="crumb">${esc(issue.name)}</span>`}<h1 tabindex="-1">${esc(title)}</h1>${sub ? `<p class="bsub">${esc(sub)}${no ? `<span class="no">${esc(no)}</span>` : ''}</p>` : ''}</div></div>`;
+  return `<div class="hband" style="--ic:var(--cat-${esc(issue.cat)}, var(--cat-other))"><span class="imark big" aria-hidden="true">${ic(issue.icon)}</span><div class="ht">${same ? '' : `<span class="crumb">${esc(issue.name)}</span>`}<h1 tabindex="-1">${esc(title)}</h1>${sub ? `<p class="bsub">${bill ? `<a class="lk" href="#/bill/${billRef(bill).split('/').map(encodeURIComponent).join('/')}">${esc(sub)}</a>` : esc(sub)}${no ? `<span class="no">${esc(no)}</span>` : ''}</p>` : ''}</div></div>`;
 }
 export const plainBand = (title, sub) => `<div class="hband neutral"><div class="ht"><h1 tabindex="-1">${esc(title)}</h1>${sub ? `<p class="bsub">${esc(sub)}</p>` : ''}</div></div>`;
 

@@ -1,7 +1,7 @@
 // Staff7's frame: boots the practice data, routes between Home, a step and its done moment, and draws the doors, the left list and the right sheet.
 import { S, DB, DEMO, hooks, savePractice, myIssueIds, seedPublicV7 } from '../staff6/data.js';
 import { stepsFor, BUILT, hearingLine, left, memoKey, billNo } from './steps.js';
-import { withMe, homeModel, listsHTML, overviewParts, hearingSheet, bindHearing, waitingSheet, suggestedSheet, bindHome, bindWaiting } from './home.js';
+import { withMe, homeModel, listsHTML, overviewParts, waitingSheet, suggestedSheet, bindHome, bindWaiting } from './home.js';
 import { stepRow, dueStrip, band, plainBand, btn, esc, toast, clearToast, wireToast, toastHTML } from './parts.js';
 import { writeSheet, bindWrite, sendStep, undoSend } from './do_write.js';
 import { approveSheet, bindApprove, approveStep, undoApprove, sendBackNow } from './do_approve.js';
@@ -17,7 +17,7 @@ import { ic } from './icons7.js';
 import { issuesModel, ui as issuesUi, eCig } from './issues.js';
 import { issuePage } from './issue.js';
 import { billParent } from './bill.js';
-import { calendarModel } from './calendar.js';
+import { calendarModel, hearingPage } from './calendar.js';
 import { searchModel, noteOpened, bindFind, boxHTML, findOpen } from './find.js';
 import { initWidth, handleHTML, syncHandle, dragging } from './width.js';
 import { hooks7 } from './sort_data.js';
@@ -167,7 +167,16 @@ const missingStepSheet = () => `<div class="pn" data-notfound="1">${plainBand('T
 const noPageSheet = () => `<div class="pn" data-notfound="1">${plainBand('We could not find that page.', 'The link may be old or mistyped.')}<div class="pbody"><p class="lead"><a class="btn text" href="#/search">Search</a></p></div></div>`;
 const missingSheet = () => `<div class="pn">${plainBand('That step is done or no longer yours.', '')}<div class="pbody"></div></div>`;
 const peopleSheet = () => `<div class="pn">${plainBand(`No practice person ${ctx.unknown}.`, 'Pick one of these.')}<div class="pbody"><ul class="people">${people.map(a => `<li><a class="btn quiet" href="?demo=1&as=${encodeURIComponent(a.initials)}">${esc(a.full_name)} · ${esc(a.initials)}</a></li>`).join('')}</ul></div></div>`;
-const sheetFor = s => s.kind === 'write' || s.kind === 'resubmit' ? [writeSheet(s, ctx), () => bindWrite(s, ctx)]
+// R-413 B5: a quiet "How this works" line to the step's Help guide, drawn once for every step kind just BEFORE the footer (so on a phone it sits above the docked bar, not under it)
+const HOW = { write: 'testimony', resubmit: 'testimony', approve: 'testimony', second: 'testimony', file: 'testimony', check: 'testimony', missed: 'testimony', ask: 'ask', chairfu: 'ask', decide: 'ask' };
+const withHow = (s, pair) => {
+  const key = HOW[s.kind]; if (!key || !pair[0]) return pair;
+  const h = pair[0], at = [h.indexOf('<div class="sfoot'), h.indexOf('<div id="flSlot"')].filter(n => n >= 0).sort((x, y) => x - y)[0], line = `<p class="hint how"><a class="btn text" href="#/more/help/${key}">How this works</a></p>`;
+  if (at !== undefined) return [h.slice(0, at) + line + h.slice(at), pair[1]];
+  const end = h.lastIndexOf('</div></div>'); return end < 0 ? pair : [h.slice(0, end) + line + h.slice(end), pair[1]];
+};
+const sheetFor = s => withHow(s, sheetFor0(s));
+const sheetFor0 = s => s.kind === 'write' || s.kind === 'resubmit' ? [writeSheet(s, ctx), () => bindWrite(s, ctx)]
   : s.kind === 'approve' || s.kind === 'second' ? [approveSheet(s, ctx), () => bindApprove(s, ctx)]
   : s.kind === 'file' ? [fileSheet(s, ctx), () => bindFile(s, ctx)] : s.kind === 'check' ? [checkSheet(s, ctx), () => bindCheck(s, ctx)] : s.kind === 'ask' ? [askSheet(s, ctx), () => bindAsk(s, ctx)] : s.kind === 'chairfu' ? [followSheet(s, ctx), () => bindFollow(s, ctx)] : s.kind === 'decide' ? [decideSheet(s), () => bindDecide(s, ctx)] : s.kind === 'missed' ? [missedSheet(s, ctx), () => bindMissed(s, ctx)] : [unbuiltSheet(s), null];
 
@@ -200,7 +209,10 @@ const isDoneLike = h => /^#\/done\/|^#\/team\/done\/|^#\/team\/many\/done/.test(
 // where Back and Close go: the screen before in the trail (skipping this page's own family or flow), else the page's natural parent
 function targetOf(h, fam, nat) {
   let j = trail.i - 1;
-  while (j >= 0 && (/^#\/issue-new/.test(trail.s[j].h) || (!PUB_ISSUE.test(h) && PUB_ISSUE.test(trail.s[j].h)) || (fam && trail.s[j].fam === fam) || (isDoneLike(h) && FLOW.test(trail.s[j].h)))) j--;   // piece 10: public mode for an issue is skipped once used, from every page but its own
+  // R-413 A7: a done page of a step that is open again (after Undo) and a repeat of this very step page are skipped, so Back from the step goes to where the person came from
+  const gone = e => { const w = /^#\/waiting\/(.+)$/.exec(e.h); if (w) { try { const id = decodeURIComponent(w[1]); return !homeModel(ctx.me, ctx.open()).waiting.some(x => x.id === id); } catch { return false; } }   // R-413 fix: the waiting page of testimony taken back is gone; Back from the step that came back goes Home
+    const m = /^#\/done\/(.+)$/.exec(e.h); if (!m) return /^#\/do\//.test(h) && e.h === h; let id = ''; try { id = decodeURIComponent(m[1]); } catch { return false; } return !ctx.finished[id] && ctx.open().some(x => x.id === id); };
+  while (j >= 0 && (gone(trail.s[j]) || /^#\/issue-new/.test(trail.s[j].h) || (!PUB_ISSUE.test(h) && PUB_ISSUE.test(trail.s[j].h)) || (fam && trail.s[j].fam === fam) || (isDoneLike(h) && FLOW.test(trail.s[j].h)))) j--;   // piece 10: public mode for an issue is skipped once used, from every page but its own
   return j >= 0 ? { h: trail.s[j].h, name: trail.s[j].name, steps: trail.i - j } : { h: nat.h, name: nat.name, steps: 0 };
 }
 function leave() {
@@ -319,14 +331,19 @@ function render(opts = {}) {
     const s = open.find(x => x.id === rt.id);
     // R-409: Back from a done page lands on this address again; the step is finished, so show its done page (with Undo) rather than "no longer yours"
     if (!s) { const dn = ctx.finished[rt.id] ? doneSheet(ctx, rt.id, freshDraft) : null; if (dn) { sheet = dn; bindFn = () => bindDone(ctx, rt.id); } else sheet = missingStepSheet(); } else [sheet, bindFn] = sheetFor(s);
-  } else if (rt.r === 'hearing') { sheet = hearingSheet(m, rt.id) || missingSheet(); bindFn = () => bindHearing(m, rt.id); label = 'Hearing today'; }   // R-409 pick 8: I'm going
+  } else if (rt.r === 'hearing') {   // R-413 A2: Home's hearing is the Calendar's sitting sheet (Who is going, Are we ready?, the bill and issue pages), the address stays #/hearing/<id> and Home stays lit
+    const hp = hearingPage({ me: ctx.me, open, id: rt.id, people, phone });
+    if (hp) { sheet = hp.sheet; bindFn = hp.bind; label = hp.label; } else sheet = missingSheet(); }
   else if (rt.r === 'waiting') { sheet = waitingSheet(m, rt.id) || missingSheet(); bindFn = bindWaiting; label = 'Waiting on others'; }
   else if (rt.r === 'ask') { sheet = replySheet(rt.id) || missingSheet(); bindFn = () => bindReply(rt.id, ctx); label = 'Did the chair reply?'; }
   else if (rt.r === 'vice') { sheet = viceSheet(rt.id, ctx, rt.q) || missingSheet(); bindFn = () => bindVice(rt.id, ctx, rt.q); label = 'Ask the vice chair'; }
   else if (rt.r === 'give') { sheet = giveSheet(rt.id) || missingSheet(); bindFn = () => bindGive(rt.id, ctx); label = 'Give this ask'; }
   else if (rt.r === 'suggested') { sheet = suggestedSheet(m, rt.id, new URLSearchParams(location.search).get('as')) || missingSheet(); label = 'Suggested step'; }
   else if (rt.r === 'done') {
-    sheet = doneSheet(ctx, rt.id, freshDraft) || missingSheet(); bindFn = () => bindDone(ctx, rt.id);
+    sheet = doneSheet(ctx, rt.id, freshDraft);
+    // R-413 A7: the done page of a step that is open again (Undo, or "I have not filed it yet") goes to the step, not to a dead page; never while the finished record is still held
+    if (!sheet && open.some(x => x.id === rt.id)) { location.replace('#/do/' + encodeURIComponent(rt.id)); return; }
+    sheet = sheet || missingSheet(); bindFn = () => bindDone(ctx, rt.id);
   } else if (rt.r === 'issues' || rt.r === 'issue' || rt.r === 'bill') {
     cur = 'issues'; im = issuesModel({ me: ctx.me, open, rt, people }); sheet = im.sheet; label = im.label; bindFn = im.bind;
     // an issue's own page is issue.js (the list on the left and the not-found sheet are still issues.js's)

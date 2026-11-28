@@ -19,7 +19,7 @@ import { legislatorSheet } from './legislators.js';
 import { bindPage as bindLegPage } from './legislator.js';   // R-398 piece 12 part 4: a legislator picked in Search shows the full page here
 import { roleLine } from './leg_data.js';
 import { trackBox, trackedSheet, bindTrack } from './do_place.js';   // gap E: Track this bill
-import { placeLine, placeLineHTML, stoppedLine as stoppedWords, stoppedLineHTML } from './place.js';
+import { placeOf, placeLine, placeLineHTML, stoppedLine as stoppedWords, stoppedLineHTML } from './place.js';
 import { eCig, issueHref, billHref, hearTxt, posLine, tint, iconOf, catsOf, statesFor, nextCtx, sitKeyOf, ui as issuesUi, bindFolds } from './issues.js';
 
 const enc = encodeURIComponent;
@@ -32,6 +32,9 @@ const DOOR_ROWS = 5;
 const TITLES = { issues: 'Issues', bills: 'Our bills', people: 'Committees and legislators', other: 'Other bills at the Legislature' };
 const NOUNS = { issues: 'issues', bills: 'bills', people: 'committees and legislators', other: 'other bills' };
 const ORDER = ['issues', 'bills', 'people', 'other'];
+// R-413 A8: what was typed is exactly a committee's code (any case): its group comes first and that committee leads it; any other query keeps ORDER
+const codeOf = q => { const t = String(q || '').trim().toUpperCase(); return t && Object.keys(S.committees || {}).find(c => c.toUpperCase() === t) || ''; };
+const orderFor = q => (codeOf(q) ? ['people', ...ORDER.filter(k => k !== 'people')] : ORDER);
 const WAIT = 150;   // ms after the last key before the Legislature's other bills are asked for
 const SEEN = 36;    // a matched word further along a name than this is behind the row's cut: the name is not marked
 
@@ -85,6 +88,8 @@ const spaced = num => String(num || '').replace(/\s/g, '').replace(/^([A-Za-z]+)
 const bareNo = num => String(num || '').replace(/\s/g, '').toUpperCase();
 
 // ---------------------------------------------------------------------------------- the index: what each thing can be found by (built once for each drawn page, on first use)
+// R-413 A8: the codes the result line prints as "(HHS)" (place.js, the same source)
+const cmteCodes = b => { try { return placeOf(b).cmte.codes || []; } catch { return []; } };
 const live = id => !!id && advocate(id)?.is_active !== false;
 const person = id => (live(id) ? advocate(id) : null);
 const legOf = id => (S.legislators || []).find(l => String(l.id) === String(id));
@@ -106,11 +111,11 @@ function build() {
   const byBill = new Map(); for (const x of S.billIssues || []) { const i = (S.issues || []).find(y => y.id === x.issue_id && !y.archived_at); if (i) byBill.set(x.bill_id, [...(byBill.get(x.bill_id) || []), i]); }
   const bills = (S.bills || []).filter(b => b.tracked !== false).map(b => {
     const iss = byBill.get(b.id) || [], name = billName(b), ids = [...new Set([...(S.assignments?.[b.id] || []), ...iss.map(i => i.owner_id)].filter(live))];
-    const parts = [...iss.map(i => part('issue', eCig(i.name), `${i.name} ${eCig(i.name)}`)), part('title', clip(eCig(titleCaseTitle(b.title || '')), 70), `${b.title} ${eCig(b.title)}`), ...ids.map(id => part('lead', leadPhrase(advocate(id)), advocate(id).full_name))];
+    const parts = [...iss.map(i => part('issue', eCig(i.name), `${i.name} ${eCig(i.name)}`)), part('title', clip(eCig(titleCaseTitle(b.title || '')), 70), `${b.title} ${eCig(b.title)}`), ...ids.map(id => part('lead', leadPhrase(advocate(id)), advocate(id).full_name)), ...cmteCodes(b).map(c => part('cmte', c))];   // R-413 A8: the committee it is in now, found by its code
     const nameHay = norm(`${numForms(b.bill_number)} ${numForms(billNo(b))} ${name}`), own = (S.assignments?.[b.id] || []).includes(S.me?.id) || isMine(b);
     return { kind: 'bill', b, iss, name, nums: [b.bill_number, billNo(b)], nameHay, parts, hay: [nameHay, ...parts.map(p => p.hay)].join(' '), rk: [isAlive(b) ? 0 : 1, isAlive(b) ? soon.get(b.id) ?? Infinity : Infinity, own ? 0 : 1, iss.length ? 0 : 1] };
   });
-  const cm = Object.entries(S.committees || {}).map(([code, c]) => { const name = cmteWords(code), nameHay = norm(name), parts = c.chair ? [part('chair', `Chair ${c.chair}`, c.chair)] : []; return { kind: 'cmte', code, c, name, nameHay, parts, hay: [nameHay, ...parts.map(p => p.hay)].join(' '), rk: [0, Infinity, 1, 0] }; }).sort((x, y) => x.name.localeCompare(y.name, 'en'));
+  const cm = Object.entries(S.committees || {}).map(([code, c]) => { const name = cmteWords(code), nameHay = norm(`${code} ${name}`), parts = c.chair ? [part('chair', `Chair ${c.chair}`, c.chair)] : []; return { kind: 'cmte', code, c, name, nums: [code], nameHay, parts, hay: [nameHay, ...parts.map(p => p.hay)].join(' '), rk: [0, Infinity, 1, 0] }; }).sort((x, y) => x.name.localeCompare(y.name, 'en'));
   const lg = (S.legislators || []).map(l => { const nameHay = norm(l.name), parts = l.places ? [part('places', l.places)] : []; return { kind: 'leg', l, name: l.name, nameHay, parts, hay: [nameHay, ...parts.map(p => p.hay)].join(' '), rk: [0, Infinity, 1, 0] }; }).sort((x, y) => String(x.l.sort_name || x.name).localeCompare(String(y.l.sort_name || y.name), 'en'));
   return { issues, issueBy: new Map(issues.map(e => [String(e.i.id), e])), bills, people: [...cm, ...lg], second: null, taken: new Set((S.bills || []).map(b => bareNo(b.bill_number))) };
 }
@@ -150,7 +155,9 @@ const isBillNo = num => /^(HB|SB)\d/.test(bareNo(num));
 // Why a thing matched when its name did not: the first of its other fields that holds a typed word, marked at the start of its second line
 const whyOf = (e, ws) => { const p = e.parts.find(x => ws.some(alts => alts.some(a => startsWord(x.hay, a)))); return p && p.kind !== 'no' ? p.text : p ? p.text : ''; };
 function toItem(e, recent, ws, nm) {
-  const why = !recent && ws && ws.length && nm === false && e.parts ? whyOf(e, ws) : '';
+  let why = !recent && ws && ws.length && nm === false && e.parts ? whyOf(e, ws) : '';
+  // R-413 A8: a bill found only by its committee's code already prints that code in its own line; the chip would say it twice
+  if (why && e.kind === 'bill' && cmteCodes(e.b).includes(why) && new RegExp(`(^|[^A-Za-z])${why.replace(/[^A-Za-z]/g, '.')}($|[^A-Za-z])`).test(`${hearOf(e.b)}`)) why = '';
   if (e.kind === 'issue') {
     const i = e.i, sc = recent ? null : secondOf(i.id), st = sc ? sc.text || '' : '';
     return { kind: 'issue', key: 'i' + i.id, name: e.name, no: '', why, tile: tile(iconOf(i), tint(i)), path: issueHref(F.who, i.id), sub: recent ? `Issue · ${topicName(i)}` : `Issue · ${billsOfIssue(i).length ? `${issueLead(i)}${st ? ` · ${st}` : ''}` : 'No bill on it this session'}`, subHTML: recent || !billsOfIssue(i).length || !sc?.html ? '' : `Issue · ${esc(issueLead(i))} · ${sc.html}` };
@@ -186,7 +193,7 @@ function local(ws, q, closest) {
   const pick = (arr, nums) => {
     let rows = arr.map((e, idx) => ({ e, idx, cnt: closest ? ws.filter(w => has(e.hay, [w])).length : has(e.hay, ws) ? ws.length : 0 }));
     const best = Math.max(0, ...rows.map(r => r.cnt)); rows = rows.filter(r => r.cnt > 0 && (!closest || r.cnt === best));
-    return rows.map(r => { const nm = has(e0(r).nameHay, ws), t = nm ? tierOf(r.e.name, nq, nums ? r.e.nums : null) : 3; return { ...r, nm, t, key: [t === 0 ? 0 : 1, r.e.rk[0], nm ? 0 : 1, t, r.e.rk[1], r.e.rk[2], r.e.rk[3], r.idx] }; }).sort((a, b) => cmpKey(a.key, b.key));
+    return rows.map(r => { const nm = has(e0(r).nameHay, ws), t = nm ? tierOf(r.e.name, nq, nums || r.e.nums ? r.e.nums : null) : 3; return { ...r, nm, t, key: [t === 0 ? 0 : 1, r.e.rk[0], nm ? 0 : 1, t, r.e.rk[1], r.e.rk[2], r.e.rk[3], r.idx] }; }).sort((a, b) => cmpKey(a.key, b.key));
   };
   out.issues = pick(ix.issues); out.bills = pick(ix.bills, true); out.people = pick(ix.people);
   return out;
@@ -200,6 +207,7 @@ function groupsOf(q, { closest = false } = {}) {
   const g = { ws, issues: L.issues, bills: L.bills, people: L.people, other: o ? o.items : [], capped: !!o?.capped, failed: !!o?.failed, waiting: !!(F.busy || !o), closest: false };
   // several words and nothing has every one of them: the things that have the most of them
   if (closest && ws.length >= 2 && o && !F.busy && !g.failed && !totalOf(g)) { L = local(ws, q, true); g.issues = L.issues; g.bills = L.bills; g.people = L.people; g.closest = totalOf(g) > 0; }
+  const cc = codeOf(q); if (cc) g.people = [...g.people.filter(w => w.e.kind === 'cmte' && w.e.code === cc), ...g.people.filter(w => !(w.e.kind === 'cmte' && w.e.code === cc))];   // R-413 A8
   return g;
 }
 function itemsOf(g, k, limit, q) { return k === 'other' ? g.other.slice(0, limit).map(r => toItem({ kind: 'other', r })) : g[k].slice(0, limit).map(w => toItem(w.e, false, g.ws, w.nm)); }
@@ -253,7 +261,7 @@ export function boxHTML({ who = '', q = '', door = false } = {}) {
 // A panel's groups (inside ONE listbox, each group labelled by its heading) and, for "Also found", the same
 function panelGroups(g, q, { pre = 'fo' } = {}) {
   let ix = 0, h = '';
-  for (const k of ORDER) {
+  for (const k of orderFor(q)) {
     if (k === 'other' && g.failed) { h += `<p class="fhint" id="otherFail" role="presentation">${FAIL}</p>`; continue; }
     const items = itemsOf(g, k, CAPS[k], q); if (!items.length) continue;
     const id = `${pre}g-${k}`;
@@ -264,7 +272,7 @@ function panelGroups(g, q, { pre = 'fo' } = {}) {
 // The Search door's groups: each its own listbox under its heading, five rows (all of them once "Show all" is pressed), then that button
 function doorGroups(g, q, { cur = '', more = new Set() } = {}) {
   let ix = 0, h = ''; ALLQ = [...more].filter(k => ORDER.includes(k)).join(',');
-  for (const k of ORDER) {
+  for (const k of orderFor(q)) {
     const total = g[k].length, open = more.has(k), id = `sl-${k}`;
     if (k === 'other' && g.failed) { h += `<section class="fgrp" data-g="other"><h3 class="glab">${TITLES.other}</h3><p class="fhint" id="otherFail">${FAIL}</p></section>`; continue; }
     if (!total) continue;

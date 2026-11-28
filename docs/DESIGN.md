@@ -135,7 +135,8 @@ that screen worse by demoting every row but the first, for no gain to anybody us
 
 ### A-4 Five type sizes on a staff screen, six on a public one
 
-Staff: 13/14/16/18/22. Public: those plus 28 (and 36 only for `h1.hero` on desktop). Sizes come from
+Staff (the current app): 13/14/16/18/22. The new staff app (staff7, R-398): 14/16/18/22/28, from S-12 in
+`R-398-design.md` (R-413 A14). Public: 13/14/16/18/22 plus 28 (and 36 only for `h1.hero` on desktop). Sizes come from
 the tokens in `pub/base.css`; no screen invents one.
 
 **The first visit is one step larger (R-174, 10/5):** inside it (its lessons opened on their own and its
