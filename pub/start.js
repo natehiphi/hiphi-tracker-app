@@ -632,7 +632,7 @@ function wire(route) {
       if (l4() && !planOn()) {
         // Look 4: no "Your issues" page; the two most active issues under each picked topic are followed, as version 2's page ticks them.
         nb.setAttribute('aria-busy', 'true');
-        restLoad().then(() => REST.followDefaults()).catch(e => console.error(e)).finally(() => { nb.removeAttribute('aria-busy'); goStep(step, stepOf('voice', off)); });
+        restLoad().then(() => REST.followDefaults()).catch(e => console.error(e)).finally(() => { nb.removeAttribute('aria-busy'); document.documentElement.dataset.l4w = '1'; const mv = goStep(step, stepOf('voice', off)); const done = () => { delete document.documentElement.dataset.l4w; }; (mv && mv.then ? mv.then(done, done) : done()); });   // the welcome fades out, then page 1 fades in (start.css)
         return;
       }
       goStep(step, planOn() ? step + 1 : stepOf('issues', off));

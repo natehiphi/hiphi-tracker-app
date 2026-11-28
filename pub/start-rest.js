@@ -662,6 +662,8 @@ export function leaveAlerts(step, r = null) {
   if (wiz().via) { goStep(step, step + 1); return; }
   S.stThanks = r || { kind: 'none' }; S.stThanksSeen = false;
   // R-306: the cover goes up over this screen first, the story is drawn under it, then the cover folds into the band.
+  // Look 4 (R-412): no cover; the last road page's answer (follows and alerts are already saved by now) goes straight to Home.
+  if (l4()) { goStep(step, step + 1); return; }
   if (coverOn()) { coverAndFold(() => goStep(step, step + 1, { quiet: true }), { end: v2() }); return; }
   // The old page (?demo=1&mahalo=old, a plan): the same address, drawn again as the "Mahalo!" page: it slides in like a new screen, and focus goes to its heading
   // (the button that had it, "Text me a code" or "Confirm", is gone).
