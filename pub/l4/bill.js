@@ -12,7 +12,8 @@ import { screen, lookup, mainButton as billMain, recWhere, stanceInner, recCards
 import { issueFor, goalFor, sentBefore } from '../v2/slide.js';
 import { wordsFor, followHtml, issueLine } from '../v2/bill.js';
 import { hero, actions, deadline, dueArgs, mainButton, secondButton, quietLink, roundButton, sectionHead } from './kit.js';
-import { app } from '../core.js';
+import { app, cmteStack } from '../core.js';
+import { capitolUrl } from '../billtext.js';
 
 const topicOf = b => { const i = issueFor(b); return i ? (catOf(i.category)?.name || i.name) : ''; };
 
@@ -89,7 +90,15 @@ function stepBar(b, x) {
   return `<div class="l4-steps" role="img" aria-label="${esc(label)}">${r.names.map((_, i) => `<span class="l4-pill ${at(i)}"></span>`).join('')}</div>
     <div class="l4-ends"><span>${esc(t('Introduced'))}</span><span>${esc(isResolution(b) ? t('Adopted') : t('Law'))}</span></div>`;
 }
-const withBar = (html, b, x) => html.replace(/<div class="bl-rail[\s\S]*?<\/ol><\/div>/, `<div class="l4-bar">${stepBar(b, x)}</div>`);
+// Two or three committees heard together: one heading line ("In two Senate committees, together") and the committees as a sentence under it
+// ("Health and Human Services, with Commerce and Consumer Protection. Passed the House."), from today's cmteStack data, in place of the stacked list.
+function oneLine(html, b, x) {
+  const r = railInfo(b, x), s = r.steps[r.idx], st = s?.kind === 'cmte' && !x.law ? cmteStack(s.code) : null; if (!st) return html;
+  const [a, ...more] = st.names.map(n => n.name), names = more.length ? `${a}, with ${more.join(' and ')}` : a;
+  return html.replace(/(<p class="bl-rnow"><small>[^<]*<\/small>)<span class="bl-cmh">([^<]*?):?<\/span>(?:<span class="bl-stag">[^<]*<\/span>)?<span class="bl-cms"[^>]*>(?:<span class="bl-cm"[^>]*>[\s\S]*?<\/span>)+<\/span>/, '$1$2')
+    .replace(/<p class="bl-rsay">/, `<p class="bl-rsay">${esc(names)}. `);
+}
+const withBar = (html, b, x) => oneLine(html, b, x).replace(/<div class="bl-rail[\s\S]*?<\/ol><\/div>/, `<div class="l4-bar">${stepBar(b, x)}</div>`);
 
 function page(num, b, x) {
   arrived(b);
@@ -100,7 +109,9 @@ function page(num, b, x) {
       <section class="l4-sec l4-where">${withBar(recWhere(b, x), b, x)}</section>
       ${stance}
       <section class="l4-sec l4-more" aria-labelledby="l4-more-h"><h2 id="l4-more-h">${esc(t('More about this bill'))}</h2><div class="bl-rfolds">${recCards(b, x)}</div></section>
-      <div class="l4-tail">${quietLink(`${icon('list-plus', { size: 20 })}${esc(t('Add to a list'))}`, { 'data-bl-addto': '1' })}</div>
+      <div class="l4-tail">${quietLink(`${icon('list-plus', { size: 20 })}${esc(t('Add to a list'))}`, { 'data-bl-addto': '1' })}
+        ${quietLink(`${icon('landmark', { size: 20 })}${esc(t('Capitol bill page'))}${icon('external-link', { size: 16 })}`, { href: capitolUrl(b), target: '_blank', rel: 'noopener', 'data-ab-go': 'capitol' })}
+        ${quietLink(`${icon('printer', { size: 20 })}${esc(t('Print this page'))}`, { 'data-bl-print': '1' })}</div>
     </div></div>`;
 }
 
