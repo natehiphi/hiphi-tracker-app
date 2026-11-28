@@ -17,6 +17,7 @@ import { GOAL } from '../calm/goals.js';
 import { what } from '../mybills.js';
 import calm from '../calm/home.js';
 import { calmParts as P, wireExtras } from '../home.js';
+import { posInfo, icon } from '../kernel.js';
 import { hero, actions, deadline, deadlineState, dueLine, quietLink, sectionHead, row, lei, leiCount } from './kit.js';
 
 export * from '../calm/home.js';
@@ -25,6 +26,8 @@ const CH = { S: 'Senate', H: 'House' }, NUM = ['', 'One', 'Two', 'Three', 'Four'
 const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
 const spaced = b => (b.bill_number || '').replace(/^([A-Z]+)(\d+)$/, '$1 $2');
 const name = b => nick(b) || what(b, 200);
+// The kit's billRow puts "SB 2175 · HIPHI supports" under every bill; Home's rows say their own due line, so the number goes in the same place (a twin has the same short name).
+const idLine = b => [spaced(b), posInfo(b)?.text].filter(Boolean).join(' · ');
 
 // ---- which Home: this one, or today's ----
 const ready = () => !!(S.featured && S.pool);
@@ -58,8 +61,12 @@ function cardGo(b, h, why) {
   const a = tpl.content.querySelector('.acard'), col = a?.querySelector('.btncol'); if (!col) return { go: '', before: '' };
   col.querySelector('[data-moreways]')?.remove();
   const SAID = '.acband, .acrow, .achead, .acwhat, p.meta, p.ask, p.why, p.due, p.proof, p.note, .suggestbar';
-  const before = []; for (const el of a.children) { if (el === col) break; if (!el.matches(SAID)) before.push(el.outerHTML); }
-  return { go: col.innerHTML.trim(), before: before.join('') };
+  // The card's done box (loud, on its own) becomes the bill page's quiet line: the same words and Undo, drawn as l4-done (pub/l4/bill.js).
+  const before = []; let done = ''; for (const el of a.children) { if (el === col) break;
+    if (el.matches('.donebox')) { const u = el.querySelector('[data-undo]'), say = el.querySelector(':scope > span')?.textContent || '';
+      done = `<p class="l4-done v2-done" role="status">${icon('circle-check')}<span>${esc(say)}</span>${u ? u.outerHTML : ''}</p>`; }
+    else if (!el.matches(SAID)) before.push(el.outerHTML); }
+  return { go: col.innerHTML.trim(), before: done + before.join(''), mailed: !!done };
 }
 
 // ---- the model: which state, and what each part says ----
@@ -80,9 +87,9 @@ function heroParts(m) {
     const opp = /oppose/.test(b.hiphi_position || ''), differs = agrees(b) === false;
     const ask = late ? 'You can still send testimony.' : differs ? 'You see this one differently from HIPHI, and you can still tell them what you think.' : b.hiphi_action ? esc(b.hiphi_action) : `A short note from you can help ${opp ? 'stop it' : 'it pass'}.`;
     const g = P.goodNews().find(x => x.b.id === b.id), why = g ? asSentence(P.momentText(g)).replace(/([^.!?])$/, '$1.') + ' ' : '';
-    const { go, before } = cardGo(b, h, g ? P.momentText(g) : undefined);
+    const { go, before, mailed } = cardGo(b, h, g ? P.momentText(g) : undefined);
     const note = late ? 'It will be marked late and may not be read before the vote.' : cap(testimonyTime().replace(/ min\b/, ' minutes'));
-    return { dl: deadline({ due: h.testimony_deadline || h.scheduled_at, hearing: h.scheduled_at }), kicker: spaced(b), h1: goalOf(b), lede: `${esc(why)}${esc(hears)} ${late ? esc(ask) : ask}`, go, before, note, email: { b, h }, art: picture(b) };
+    return { dl: deadline({ due: h.testimony_deadline || h.scheduled_at, hearing: h.scheduled_at }), kicker: spaced(b), h1: goalOf(b), lede: `${esc(why)}${esc(hears)} ${late ? esc(ask) : ask}`, go, before, note, email: mailed ? null : { b, h }, art: picture(b) };
   }
   if (m.kind === 'ask') {
     const { b, st } = m.lead.x, chairs = chairContacts(st.committee).length > 1 ? 'chairs' : 'chair';
@@ -107,11 +114,11 @@ function heroParts(m) {
 function otherRows(m) {
   return m.deck.filter(e => e !== m.lead && (e.kind === 'due' || e.kind === 'late')).map(e => {
     const sub = e.kind === 'late' ? `${t('Deadline passed')} ${lateWas(e.x.h)}` : dueLine(deadlineState({ due: e.x.h.testimony_deadline, hearing: e.x.h.scheduled_at }), true);
-    return { sub, html: row({ title: name(e.b), sub, tone: 'amber', href: billPath(e.b), mark: mark(e.b) }) };
+    return { sub, html: row({ title: name(e.b), sub, sub2: idLine(e.b), tone: 'amber', href: billPath(e.b), mark: mark(e.b) }) };
   });
 }
 const waitingRows = m => m.deck.filter(e => e !== m.lead && e.kind === 'ask').map(e => { const { b, st } = e.x;
-  return row({ title: name(b), sub: `${t('Needs a hearing by')} ${dateLong(st.deadline.date + 'T12:00:00-10:00')}`, href: billPath(b), mark: mark(b) }); });
+  return row({ title: name(b), sub: `${t('Needs a hearing by')} ${dateLong(st.deadline.date + 'T12:00:00-10:00')}`, sub2: idLine(b), href: billPath(b), mark: mark(b) }); });
 // One flower for each hearing they sent testimony or an email on, or each bill they wrote their legislators about.
 const flowers = () => Math.min(7, leiCount());
 // Asks on issues they do not follow with a hearing this week (calm/home.js alsoDue): Find's "Needs voices this week".
@@ -139,7 +146,7 @@ function render(route) {
   if (others.length) sections.push(`<section class="l4-section">${sectionHead(todayOnly ? t('Also today') : t('Also this week'))}<div class="l4-list">${others.map(r => r.html).join('')}</div></section>`);
   if (waits.length) sections.push(`<section class="l4-section">${m.kind === 'ask' ? sectionHead(t('Also waiting for a hearing')) : sectionHead(t('Waiting for a hearing'), t('Open one to ask the chair for a hearing.'))}<div class="l4-list">${waits.join('')}</div></section>`);
   if (m.kind === 'quiet') {
-    const rows = [...followedIssues().map(i => row({ title: i.name, href: `#/issue/${i.slug}`, mark: issueMark(i, { size: 44 }) })), ...looseBills().map(b => row({ title: name(b), href: billPath(b), mark: mark(b) }))];
+    const rows = [...followedIssues().map(i => row({ title: i.name, href: `#/issue/${i.slug}`, mark: issueMark(i, { size: 44 }) })), ...looseBills().map(b => row({ title: name(b), sub2: idLine(b), href: billPath(b), mark: mark(b) }))];
     sections.push(`<section class="l4-section">${sectionHead(t('Your issues'))}<div class="l4-list">${rows.join('')}</div>${alsoDue() ? `<p class="l4h-more">${quietLink(t('See what needs voices this week'), { href: '#/find', 'data-hm-voices': '' })}</p>` : ''}</section>`);
   }
   const n = flowers();
