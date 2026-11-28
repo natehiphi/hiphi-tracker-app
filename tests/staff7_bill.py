@@ -163,6 +163,7 @@ with sync_playwright() as p:
     rk = L['risk']['bill']; go(pg, f'#/bill/{rk}?i={L["risk"]["issue"]}&who=all'); st = pg.evaluate(STAT); lead = L['risk']['text'].split(' · ')[0]
     lm = re.match(r'^Needs a hearing by (\w{3}) · in (\d+) days?$', L['risk']['text'].strip()); pm = re.match(r'^Needs a hearing by (\w{3}), (\w{3} \d+) · (\d+) days?$', st[1]); lead_ok = re.match(r'^.+ \([A-Z]{2,4}\)$|^.+ [A-Z]{2,4}(/[A-Z]{2,4})*$', st[0]) and not re.search(r'none is scheduled|\bin (House|Senate)', ' '.join(st))
     ok(lm and pm and lead_ok and lm.group(1) == pm.group(1) and lm.group(2) == pm.group(3) and 'days left' not in st[1], f'{rk} (at risk): the page leads with where it is ("{st[0]}"), then "{st[1]}", the same weekday and days as the Issues list ("{L["risk"]["text"]}"), in the same date words, with no committee or status said twice')
+    st = [x for x in st if not x.startswith('Ask the chair by')]   # R-409: the new ask-by line is checked on its own below
     ok(len(st) in (3, 4) and st[2].startswith('If it is not heard by then, it stops for the year.'), f'{rk} (at risk): the line after says what happens ({st[2:] })')
     ok(pg.evaluate("() => !!document.querySelector('#bStat a[href^=\"#/search/committee/\"]')"), f'{rk} (at risk): the committee it is in is a link')
     snap(pg, 'at_risk_bill.png')
@@ -180,7 +181,19 @@ with sync_playwright() as p:
         bill(pg, cl2); st = pg.evaluate(STAT); ok(st[1].startswith('Needs a hearing by ') and any(re.match(r'^Cleared \w+’s deadline\.$', s) for s in st[2:]), f'{cl2}: a bill that cleared the next deadline but needs a hearing by a later one leads with the later need and says what it cleared ({st})')
     else: skip('no practice bill cleared the next deadline and needs a hearing by a later one')
     nd = pick('need')
-    bill(pg, nd); st = pg.evaluate(STAT); ok(st[1].startswith('Needs a hearing by ') and len(st) <= 4, f'{nd} (needs a hearing, not at risk): "{st[0]}" then "{st[1]}"')
+    bill(pg, nd); st = [x for x in pg.evaluate(STAT) if not x.startswith('Ask the chair by')]; ok(st[1].startswith('Needs a hearing by ') and len(st) <= 4, f'{nd} (needs a hearing, not at risk): "{st[0]}" then "{st[1]}"')
+    # R-409 pick 1: "Ask the chair by Mon, Mar 23" shows on a bill needing a hearing while the notice time is ahead, and not once it has passed
+    AK = pg.evaluate("""async () => { const d = await import('/staff6/data.js'), m = await import('/staff6/model.js'), sd = await import('/staff7/standing.js'); const o = { ahead: null, passed: null };
+      for (const b of d.S.bills) { if (m.hearingAhead(b) || !sd.isAlive(b) || !sd.deadlineOf(b)) continue; const a = m.askBy(m.stopOf(b)); if (!a || !a.notice) continue;
+        const k = a.passed ? 'passed' : 'ahead'; if (!o[k]) o[k] = { no: b.bill_number.replace(/\\s/g, ''), day: new Date(a.notice).toLocaleDateString('en-US', { timeZone: 'Pacific/Honolulu', weekday: 'short', month: 'short', day: 'numeric' }) }; }
+      return o; }""")
+    if AK['ahead']:
+        bill(pg, AK['ahead']['no']); st = pg.evaluate(STAT)
+        ok(st[1].startswith('Needs a hearing by ') and st[-1].startswith('Ask the chair by ' + AK['ahead']['day']) and re.fullmatch(r' · (today|1 day|\d+ days)', st[-1][len('Ask the chair by ' + AK['ahead']['day']):]), f'{AK["ahead"]["no"]}: the ask-by line "Ask the chair by {AK["ahead"]["day"]}" shows under "Needs a hearing by" ({st})')
+    else: skip('no practice bill has an ask-by time ahead')
+    if AK['passed']:
+        bill(pg, AK['passed']['no']); st = pg.evaluate(STAT); ok(not any(x.startswith('Ask the chair by') for x in st), f'{AK["passed"]["no"]}: the notice time has passed, so there is no ask-by line ({st})')
+    else: skip('no practice bill has an ask-by time that has passed')
     sb = L['stopped']['bill']; go(pg, f'#/bill/{sb}?i={L["stopped"]["issue"]}&who=all'); st = pg.evaluate(STAT); t = L['stopped']['text']
     ok(len(st) in (1, 2) and re.match(r'^Stopped (\w{3} \d+(, \d{4})?)? ?· ', st[0]) and (len(st) == 1 or st[1].startswith('Still alive for this issue: ') or st[1].startswith('No other bill')), f'{sb} (stopped): "Stopped <date> · why", then at most the line about the issue ("{st[0]}"; the Issues list says "{t}")')
     dt = re.match(r'^Stopped (\w{3} \d+)', st[0]).group(1)
@@ -363,7 +376,7 @@ with sync_playwright() as p:
     ask = pg.evaluate("async () => { const d = await import('/staff6/data.js'), ss = await import('/staff7/steps.js'), me = d.S.advocates.find(a => a.initials === 'JM'); const s = ss.stepsFor(me).find(x => x.kind === 'ask' && x.bill && x.members && x.members.length === 1); return s ? { id: s.id, no: s.bill.bill_number, verb: s.verb } : null; }")
     if ask:
         bill(pg, ask['no'], ''); st = pg.evaluate(STAT); btn = pg.evaluate("() => { const a = document.querySelector('#bStat .bmv a'); return a ? [a.innerText.trim(), a.getAttribute('href'), a.className] : null; }")
-        ok(btn and btn[0] == 'Your move · ' + ask['verb'] and btn[1] == '#/do/' + ask['id'] and 'ymove' in btn[2] and 'quiet' in btn[2] and 'text' not in btn[2].split(), f'{ask["no"]}: my own bill with an open step shows the same tonal button the issue page has, "Your move · {ask["verb"]}" ({btn})')
+        ok(btn and btn[0] == 'Your move · ' + ask['verb'] and btn[1] == '#/do/' + ask['id'] and 'ymove' in btn[2] and 'filled' in btn[2] and 'quiet' not in btn[2] and 'text' not in btn[2].split(), f'{ask["no"]}: my own bill with an open step shows the filled button (R-409), "Your move · {ask["verb"]}" ({btn})')
         pos_ = pg.evaluate("() => { const m = document.querySelector('#bStat .bmv .btn').getBoundingClientRect(), l = [...document.querySelectorAll('#bStat .bln')].pop().getBoundingClientRect(), s = document.getElementById('bStat').getBoundingClientRect(), p = document.querySelector('main .bigpath').getBoundingClientRect(); return [m.top - l.bottom, Math.abs(m.left - s.left), p.top - m.bottom]; }")
         ok(0 <= pos_[0] < 40 and pos_[1] < 2 and pos_[2] > 0, f'{ask["no"]}: the button sits on its own line directly under the status lines, left-aligned ({[round(x) for x in pos_]})')
         ok('Look only' not in pg.inner_text('main') and pg.evaluate(NOSIDE), f'{ask["no"]}: no "Look only." line on the bill page')

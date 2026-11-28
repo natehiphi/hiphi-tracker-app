@@ -81,7 +81,7 @@ with sync_playwright() as p:
     ok(pg.get_attribute('#piChange', 'href') == f'#/issue/{R}' and 'Change these words on the issue’s page' in left, 'a link back to the issue\'s page to change the words')
     card = txt(pg, '#pubCard')
     ok('How the public site will show it' in t and 'Preview · a picture, not the real page' in card, 'the preview is headed and says it is a picture')
-    ok('Sample bus rides issue' in card and k['topic'] in card and 'Sample description of the issue.' in card and 'Sample talking point three' in card, 'the preview shows the name, topic, description and talking points')
+    ok('Sample bus rides issue' in card and k['topic'] in card and 'Sample description of the issue.' in card and 'Sample talking point' not in card and 'Sample talking point two' in left, 'the preview shows the name, topic and description and no talking points (R-409: only what the public page shows); the review column beside it still has them')
     sp = lambda x: x.replace(' ', '')
     ok(sp(k['liveNo']) in sp(card) and sp(k['darkNo']) not in sp(card), f"the preview lists only the bill the public sees ({k['liveNo']} yes, {k['darkNo']} no)")
     ok('1 bill on it is not on the public site' in left, 'the left says one bill is not on the public site')

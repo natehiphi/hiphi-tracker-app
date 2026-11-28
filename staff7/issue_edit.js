@@ -7,8 +7,10 @@ import { first, billName, billNo, posWords } from './steps.js';
 import { redrawKeep, norm, matchWords } from './find.js';
 import { eCig } from './issues.js';
 import { isAlive, billsOfIssue } from './standing.js';
+import { addEntry, removeEntry, latestFor } from './admin_log.js';
+import { dateWords } from './words.js';
 
-export const eui = { id: null, lead: null, goal: null, tp: null, bills: null, noLive: null };   // id: the issue the three belong to (issue.js clears them when another issue is drawn); bills: null (closed) or { q } (Change the bills is on, q the words typed); each: null (closed) or { text|sel, busy, err }
+export const eui = { id: null, lead: null, desc: null, goal: null, tp: null, bills: null, noLive: null };   // id: the issue the three belong to (issue.js clears them when another issue is drawn); bills: null (closed) or { q } (Change the bills is on, q the words typed); each: null (closed) or { text|sel, busy, err }
 const $ = id => document.getElementById(id);
 export const mayEditIssue = (issue, me) => !!me && (issue.owner_id === me.id || !!me.is_admin);
 export const pointsOf = issue => (Array.isArray(issue.talking_points) ? issue.talking_points : []).map(x => String(x?.text ?? x ?? '').trim()).filter(Boolean);
@@ -34,6 +36,18 @@ export function goalCell(issue, can) {
     + `<div class="beact">${btn('Save the goal', { kind: 'filled', id: 'iGoalSave', disabled: e.busy, loading: !!e.busy }).replace('type="button"', 'type="submit"')}${btn('Cancel', { kind: 'text', id: 'iGoalCancel' })}</div>${errP('iGoalErr', e.err, FAIL)}</form>`;
   return `${g ? `${esc(eCig(g))} ` : ''}${can ? btn(g ? 'Change' : 'Add a goal', { kind: 'text', id: 'iGoalGo' }) : g ? '' : '<span class="m">None written</span>'}${teamOnly}`;
 }
+// R-409 pick 9: an admin (not the issue's owner) changes the words the public site shows. "Changed by" is the practice copy's in-memory log (admin_log.js).
+export function descCell(issue, isAdmin) {
+  const e = eui.desc, d = String(issue.description || '').replace(/\s+/g, ' ').trim();
+  if (e) return `<form class="bedit" id="iDescF" novalidate><div class="bef"><label class="fl" for="iDescIn">Shown on the public site.</label><textarea class="field" id="iDescIn" aria-label="What we want" rows="4" maxlength="1000">${esc(e.text)}</textarea></div>`
+    + `<div class="beact">${btn('Save', { kind: 'filled', id: 'iDescSave', disabled: e.busy, loading: !!e.busy }).replace('type="button"', 'type="submit"')}${btn('Cancel', { kind: 'text', id: 'iDescCancel' })}</div>${errP('iDescErr', e.err, FAIL)}</form>`;
+  const log = latestFor(issue.id);
+  const words = d ? esc(eCig(d)) : '<span class="m">Not written</span>';
+  if (!isAdmin) return `${words} <span class="to">shown on the public site</span>`;   // a non-admin's row is as it was before R-409
+  // R-409 critic 5: the words, then one quiet line (the tag and Change), then "Changed by"; they no longer run together on one line
+  return `${words}<p class="hint">${'<span class="to" style="margin-left:0">Shown on the public site</span>'} ${btn('Change', { kind: 'text', id: 'iDescGo' })}</p>`
+    + (log ? `<p class="hint" id="iDescBy">Changed by ${esc(log.by)} · ${esc(dateWords(log.at))}</p>` : '');
+}
 // own points: listed; none: the caller says where a bill's points are; `fallback` is that HTML
 export function pointsCell(issue, can, fallback) {
   const e = eui.tp, pts = pointsOf(issue);
@@ -47,20 +61,22 @@ export function pointsCell(issue, can, fallback) {
 const clearErr = (e, id) => { if (e.err) { e.err = false; const p = $(id); if (p) p.hidden = true; } };   // typing or choosing again takes the old failure message away
 const focusLater = id => setTimeout(() => $(id)?.focus(), 0);
 // `prev` null: no Undo (a lead who hands the issue on cannot take it back: the database refuses, so the toast must not offer it)
-async function save(key, issue, patch, prev, words, failFocus) {
+async function save(key, issue, patch, prev, words, failFocus, hooks) {
   const e = eui[key]; if (!e || e.busy) return;
   e.busy = true; e.err = false; redrawKeep();
   try {
     await DB.updateIssue(issue.id, patch);
   } catch { e.busy = false; e.err = true; redrawKeep(); focusLater(failFocus); return; }   // the block stays open, the typed words stay in it
+  hooks?.saved?.();
   if (eui[key] === e) eui[key] = null;   // the person may have moved to another issue while it saved
   redrawKeep();
   if (!prev) { toast(words); return; }
-  toast(words, { undo: async () => { try { await DB.updateIssue(issue.id, prev); redrawKeep(); toast('Put back'); } catch { toast('We could not put that back.'); } } });
+  toast(words, { undo: async () => { try { await DB.updateIssue(issue.id, prev); hooks?.undone?.(); redrawKeep(); toast('Put back'); } catch { toast('We could not put that back.'); } } });
 }
 
 export function bindEdit(issue, me) {
   $('iLeadGo')?.addEventListener('click', () => { eui.lead = { sel: issue.owner_id || '', busy: false, err: false }; redrawKeep(); focusLater('iLeadSel'); });
+  $('iDescGo')?.addEventListener('click', () => { eui.desc = { text: String(issue.description || ''), busy: false, err: false }; redrawKeep(); focusLater('iDescIn'); });
   $('iGoalGo')?.addEventListener('click', () => { eui.goal = { text: String(issue.goal || ''), busy: false, err: false }; redrawKeep(); focusLater('iGoalIn'); });
   $('iTpGo')?.addEventListener('click', () => { eui.tp = { text: pointsOf(issue).join('\n'), busy: false, err: false }; redrawKeep(); focusLater('iTpIn'); });
   const close = (key, goId) => { eui[key] = null; redrawKeep(); focusLater(goId); };
@@ -71,6 +87,17 @@ export function bindEdit(issue, me) {
     lf.addEventListener('submit', ev => { ev.preventDefault(); if (e.sel === issue.owner_id) return; const who = S.advocates.find(a => a.id === e.sel); save('lead', issue, { owner_id: e.sel }, null, `Lead changed to ${who ? first(who) : 'nobody'}.`, 'iLeadSave'); });
     lf.addEventListener('keydown', ev => { if (ev.key === 'Escape') { ev.preventDefault(); ev.stopPropagation(); close('lead', 'iLeadGo'); } });
     $('iLeadCancel').addEventListener('click', () => close('lead', 'iLeadGo'));
+  }
+  const df = $('iDescF');
+  if (df) {
+    const e = eui.desc; $('iDescIn').addEventListener('input', ev => { e.text = ev.target.value; clearErr(e, 'iDescErr'); });
+    df.addEventListener('submit', ev => {
+      ev.preventDefault(); const t = e.text.trim(); if (!t || !me?.is_admin) { focusLater('iDescIn'); return; }   // the public page needs words; admins only
+      let entry; const before = issue.description ?? null;
+      save('desc', issue, { description: t }, { description: before }, 'Saved. The public site now shows these words.', 'iDescSave', { saved: () => { entry = addEntry({ issueId: issue.id, by: first(me), at: new Date().toISOString(), before, after: t }); }, undone: () => removeEntry(entry) });
+    });
+    df.addEventListener('keydown', ev => { if (ev.key === 'Escape') { ev.preventDefault(); ev.stopPropagation(); close('desc', 'iDescGo'); } });
+    $('iDescCancel').addEventListener('click', () => close('desc', 'iDescGo'));
   }
   const gf = $('iGoalF');
   if (gf) {

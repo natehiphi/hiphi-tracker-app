@@ -165,12 +165,12 @@ export function suggestion(m) {
   if (!sugs.has(m.r)) sugs.set(m.r, suggestIssue(m.r, { issues: S.issues || [], billIssues: S.billIssues || [], lookalikeId: m.r.lookalike?.id || null })?.issue || null);
   return sugs.get(m.r);
 }
-// Who leads, and why: the sorter when the sorter owns the issue or owns or helps the coalition; otherwise the issue's owner, then the coalition's owner (active people only); then the sorter.
+// Who leads, and why: the sorter when the sorter owns the issue or owns or helps the coalition; otherwise the issue's owner, then the coalition's owner (active people only); then nobody ("No lead yet", R-409).
 export function leadFor(me, issue, camp) {
   if ((issue && issue.owner_id === me.id) || (camp && (camp.owner_id === me.id || mineCamps().includes(camp.id)))) return { id: me.id, why: '' };
   if (issue && active(issue.owner_id)) return { id: issue.owner_id, why: `${first(advocate(issue.owner_id))} leads ${eCig(issue.name)}` };
   if (camp && active(camp.owner_id)) return { id: camp.owner_id, why: `${first(advocate(camp.owner_id))} leads ${cname(camp)}` };
-  return { id: me.id, why: '' };
+  return { id: '', why: 'No lead yet' };   // R-409 pick 5: a bill nobody owns no longer makes the sorter its lead; the sorter can still pick themself or anyone
 }
 // What the four fields say for a bill now: the defaults, then what this person changed (U.pick). issueId: '' = not chosen yet (nothing suggested), 'none' = No issue yet.
 export function fieldsOf(m, me) {
@@ -190,10 +190,10 @@ export function people(me) {
   const dup = new Set(as.map(first).filter((n, i, all) => all.indexOf(n) !== i));
   return as.map(a => ({ id: a.id, label: a.id === me.id ? 'You' : dup.has(first(a)) ? `${first(a)} (${a.initials})` : first(a) }));
 }
-export const leadName = (me, id) => id === me.id ? 'you' : first(advocate(id));
+export const leadName = (me, id) => !id ? '' : id === me.id ? 'you' : first(advocate(id));
 // The words of a decision: the toast, and the line under a bill in "Just sorted"
 export function trackWords(m, f, me) {
-  const l = f.leadId === me.id ? 'you lead' : `${leadName(me, f.leadId)} leads`;
+  const l = !f.leadId ? 'no lead yet' : f.leadId === me.id ? 'you lead' : `${leadName(me, f.leadId)} leads`;
   return `${posLabel(f.pos)}, ${f.issue ? 'on ' + eCig(f.issue.name) : 'no issue yet'}, ${l}`;
 }
 
@@ -205,17 +205,21 @@ export async function track(m, me) {
   const d = { id: m.id, no: m.no, kind: 'track', m, text: `Tracked: ${trackWords(m, g, me)}`, toast: `${spaced(m.no)} tracked: ${trackWords(m, g, me)}. Not on the public site.` };
   U.decisions.unshift(d); return d;
 }
-export async function notForUs(m) {
+// R-409 pick 9: who set a bill aside as "Not for us", and when. Practice copy only, in memory (gone on reload): a lasting record needs a table in the real database
+// (who and when beside what triage_skip writes), which is database work that waits for Nate's yes.
+export const setAside = [];
+export async function notForUs(m, me) {
   await DB.triageSkip(m.r);
   const d = { id: m.id, no: m.no, kind: 'skip', m, text: 'Off everyone’s list', toast: `${spaced(m.no)} is off everyone’s list.` };
-  U.decisions.unshift(d); return d;
+  U.decisions.unshift(d);
+  setAside.unshift({ billId: m.id, no: m.no, r: m.r, by: me ? me.id : '', at: Date.now() }); return d;
 }
 // Undo: Track's own undo puts back everything Track changed (and tells, plainly, when it cannot); Not for us uses triage_undo. Resolves with the words to say.
 export async function undo(d) {
   if (d.kind === 'track') {
     const r = await DB.triageTrackTeamUndo(d.m.r);
     if (r && r.undone === false) { U.decisions = U.decisions.filter(x => x !== d); return { gone: true, said: `${spaced(d.no)} had nothing to undo. It is back in the list if it was put back already.` }; }
-  } else await DB.triageUndo(d.m.r);
+  } else { await DB.triageUndo(d.m.r); const i = setAside.findIndex(x => x.billId === d.id); if (i >= 0) setAside.splice(i, 1); }
   U.decisions = U.decisions.filter(x => x !== d);
   for (const k of ['matching', 'all']) { const s = Q[k]; if (s && s.rows && !s.rows.some(r => r.id === d.id)) s.rows = [d.m.r, ...s.rows]; }   // a list read again since then no longer has it
   return { said: `${spaced(d.no)} is back in the list.` };

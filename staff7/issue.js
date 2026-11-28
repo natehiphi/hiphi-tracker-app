@@ -16,7 +16,7 @@ import { stoppedISO } from './bill.js';
 import { pathOf } from './path.js';
 import { billsHTML, bindTable, sortedAlive, deadOrder, tui } from './issue_table.js';
 import { placeLineHTML } from './place.js';
-import { leadButton, leadForm, goalCell, pointsCell, mayEditIssue, bindEdit, bindBills, eui } from './issue_edit.js';
+import { leadButton, leadForm, goalCell, descCell, pointsCell, mayEditIssue, bindEdit, bindBills, eui } from './issue_edit.js';
 import { notesHTML, bindNotes, nui } from './issue_notes.js';
 import { shareUrl, onPublicSite } from './issue_data.js';
 import { isDraft, draftMark, draftBlock, bindDraft } from './issue_draft.js';   // R-398 piece 10: a draft's mark, its "Before it goes public" block, Remove
@@ -96,7 +96,7 @@ function statusHTML(issue, bills, row, who, open, own) {
   } else if (alive[1]) out.push(lineFor(alive[1], row, who, issue));
   if (own) {
     const hit = alive.map(a => ({ a, s: stepOn(open, a.b) })).find(x => x.s);
-    if (hit) mine = `<p class="bmv"><a class="btn quiet ymove" href="#/do/${enc(hit.s.id)}">Your move · ${esc(hit.s.verb)}${alive.length > 1 && !hit.s.members && /testimony/i.test(hit.s.verb) ? ` on ${esc(billNo(hit.a.b))}` : ''}</a></p>`;
+    if (hit) mine = `<p class="bmv"><a class="btn filled ymove" href="#/do/${enc(hit.s.id)}">Your move · ${esc(hit.s.verb)}${alive.length > 1 && !hit.s.members && /testimony/i.test(hit.s.verb) ? ` on ${esc(billNo(hit.a.b))}` : ''}</a></p>`;
   }
   return `<div class="bstat" id="iStat">${out.join('')}${mine}</div>`;
 }
@@ -113,7 +113,7 @@ function factsHTML(issue, bills, row, who, can, me) {
     cat ? ['Topic', `<a class="lk" href="#/issues/topic/${enc(cat.key)}${who.code ? `?who=${enc(who.code)}` : ''}">${esc(cat.name)}</a>`] : null,
     ['Lead', owner ? (me && owner.id === me.id ? 'You' : esc(first(owner))) : 'Nobody leads yet']]);
   return kv([
-    ['What we want', `${desc ? esc(eCig(desc)) : '<span class="m">Not written</span>'}<span class="to">shown on the public site</span>`],
+    ['What we want', descCell(issue, !!me?.is_admin)],
     ['Our goal', goalCell(issue, can)],
     cat ? ['Topic', `<a class="lk" href="#/issues/topic/${enc(cat.key)}${who.code ? `?who=${enc(who.code)}` : ''}">${esc(cat.name)}</a>`] : null,
     ['Lead', owner ? (me && owner.id === me.id ? 'You' : esc(first(owner))) : 'Nobody leads yet'],
@@ -126,7 +126,8 @@ function factsHTML(issue, bills, row, who, can, me) {
 export function issuePage({ issue, me, open, who, own, back, backLabel, row: listRow }) {
   // The deadline the table is read against is the one the Issues list beside it uses (its session row), so a bill the list calls "cleared" is never "needs a hearing" here (Nate 16 Nov: the two say the same thing). Alone, the issue's own next deadline.
   const bills = billsOfIssue(issue), row = listRow !== undefined ? (listRow || null) : (sessionOf([{ issue, bills }]).next?.row || null), can = mayEditIssue(issue, me);
-  if (drawnId !== issue.id) { drawnId = issue.id; eui.id = nui.id = issue.id; eui.lead = eui.goal = eui.tp = eui.bills = null; Object.assign(nui, { open: false, text: '', busy: false, err: false }); tui.open.clear(); }   // what was typed on one issue never shows (or saves) on another
+  if (drawnId !== issue.id) { drawnId = issue.id; eui.id = nui.id = issue.id; eui.lead = eui.desc = eui.goal = eui.tp = eui.bills = null; Object.assign(nui, { open: false, text: '', busy: false, err: false }); tui.open.clear(); }   // what was typed on one issue never shows (or saves) on another
+  if (!me?.is_admin) eui.desc = null;
   if (!can) { eui.lead = null; eui.goal = null; eui.tp = null; }   // what was open belongs to someone who could edit
   let h = `<div class="pn">${bandHTML(issue, bills, who, back, backLabel)}<div class="pbody bill">`;
   h += positionHTML(issue, me, can);

@@ -5,8 +5,8 @@ export const GUIDES = {
     'On **Home**, under **To do**, open the step **Write testimony** for the bill.',
     'Press **Make the testimony**. It starts from HIPHI’s template or an earlier testimony and takes a few minutes.',
     'Press **Open the testimony**. It opens in Google Docs. Read it and make it yours. Then come back here.',
-    'Press **Send for approval**. An admin gets the step **Approve testimony**. If it comes back with a note, open the step **Resubmit testimony**, fix it and press **Resubmit**.',
-    'When it is approved you get the step **File testimony**. Press **Submit on the Capitol site**, attach the PDF (**Download the PDF** is on the same page), then come back.',
+    'Press **Send for approval**. An admin gets the step **Approve testimony**. If it comes back with a note, open the step **Resubmit testimony**, fix it and press **Resubmit**. A person’s first testimony also gets a **Second look**.',
+    'When it is approved you get the step **File testimony**. Press **Submit on the Capitol site**, log in with your own Capitol account, attach the PDF (**Download the PDF** is on the same page), then come back.',
     'Press **Yes, filed**. If you filed it another way, press **I already filed it**.',
     'If the bill’s position changed after approval, the step **Check your testimony** comes first. Press **Keep it as written** or **Change the testimony**.'] },
   sort: { title: 'Sort new bills', line: 'Track a bill, or say it is not for us.', need: 'You need this when new bills arrive each night and someone has to decide which ones we track.', steps: [

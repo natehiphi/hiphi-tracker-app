@@ -51,6 +51,8 @@ with sync_playwright() as p:
         ok(pg.evaluate(BACK) == 'Back to Help' and pg.evaluate(LIT)['more'] == 'page', f'2 {k}: Back to Help, More lit')
         ok(pg.evaluate("() => document.querySelector('ol.hp-steps').getBoundingClientRect().width <= 680.5"), f'2 {k}: steps within 680px')
     go(pg, '#/more/help/testimony'); snap(pg, 'help_testimony.png')
+    tt = pg.locator('ol.hp-steps').inner_text()   # R-409 pick 11: the login sentence and the Second look sentence
+    ok('log in with your own Capitol account' in tt and 'A person’s first testimony also gets a Second look.' in tt, '2 testimony guide: the login sentence and the Second look sentence show')
     pg.click('#tbBack'); pg.wait_for_timeout(400)
     ok(pg.evaluate('location.hash') == '#/more/help' and pg.evaluate(H1) == ['Help'], f'2 Back to Help works ({pg.evaluate("location.hash")})')
     pg.click('a.hp-r[href="#/more/help/sort"]'); pg.wait_for_timeout(400)

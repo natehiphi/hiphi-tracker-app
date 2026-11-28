@@ -8,12 +8,16 @@ import { attendees, roomName, sittingDraft, hearingAhead } from '../staff6/model
 import { ic } from './icons7.js';
 import { esc, btn, band, plainBand, fileRow, stepRow, toast } from './parts.js';
 import { stepsFor, draftWaits, noClock, homeRows, laterRows, laterWords, dayTime, left, soonSoon, pastDue, cmteWords, hearingLine, billName, billNo, first, issueOf } from './steps.js';
-import { myIssueStandings, tally, needsHearing, deadlineOf, isAmberRisk, riskDate, riskWhy } from './standing.js';
+import { needsHearing, deadlineOf, isAmberRisk, riskDate, riskWhy } from './standing.js';
 import { dateWords, sessionDates, touchMap } from './words.js';
 import { testimonyDue } from './bill_words.js';
 import { waitingAsks } from './ask_data.js';   // R-398 piece 5: an ask to a chair waits under Waiting on others
 import { waitingRows, toWriteRows, mineRows } from './public_list.js';
 import { stepCount } from './do_leads.js';   // R-398 piece 6: the admin's "Look over N lead changes"
+import { sorts, entryLine } from './sort_data.js';   // R-409 pick 5: Sort N new bills (read-only)
+import { setFor, sessionOf, statesFor, isDraftIssue, STATES } from './issues.js';   // R-409 pick 7: the third fact reads the Issues page's own split (a cycle with issues.js: used only inside functions)
+import { redrawKeep } from './find.js';   // R-409 pick 8: draws the page again with scroll and focus kept
+import { goingIds, changeGoing } from './do_file.js';   // R-409 pick 8: I'm going on the hearing sheet (a cycle with steps.js: used only inside functions)
 import { teamCounts } from './team_data.js';   // R-398 piece 6: the Team line under First up
 import { HOME_APPROVE, HOME_PUBLISH, HOME_FIX, HOME_WRITE_ROW, HOME_SEND_ROW, homeWrite, homeNeedsYou, waitingState, HOME_SENT_BACK_NOTE, missingLine } from './public_data.js';
 
@@ -24,6 +28,10 @@ const clock = t => new Date(t).toLocaleTimeString('en-US', { ...HST, hour: 'nume
 const sameDay = t => ymd(t) === ymd(Date.now());
 export { dateWords };
 // "by 2:00 PM" today, "by Wed 2:00 PM" after
+// R-409: the time column's word for a row with no clock of its own, one constant so no row says "today" beside "Today"
+const TODAY_MARK = 'Today';
+// R-409: what follows "next due " never breaks across lines ("PM" alone on a second line); the visible words are the same
+const laterTxt = r => laterWords(r).replace(/(next due )(.*)$/, (_, a, d) => a + d.replace(/ /g, '\u00a0'));
 const byWord = t => sameDay(t) ? clock(t) : dayTime(t);
 // a day for a step that is not today: "Thu", or "Mar 25" when it is more than 6 days off
 const shortDay = t => Math.abs(new Date(t).getTime() - Date.now()) > 6 * DAY ? new Date(t).toLocaleDateString('en-US', { ...HST, month: 'short', day: 'numeric' }) : new Date(t).toLocaleDateString('en-US', { ...HST, weekday: 'short' });
@@ -145,8 +153,11 @@ export function riskFor(me, steps) {
 // Everything Home draws, for one person. `open` is their steps not yet finished in this visit.
 export function homeModel(me, open) {
   const steps = open || stepsFor(me), hs = hearingsToday(me), pub = publicSteps(me);
+  // R-409 pick 5: someone who sorts new bills sees a To do row while some wait. entryLine only starts the read (sort_data.ensure) and answers null until it lands, so Home's first draw never waits;
+  // the row appears when the queue arrives and the frame draws again (hooks7.render), the same way the Issues row does.
+  const nSort = sorts(me) ? (entryLine(me)?.n || 0) : 0;
   const nLead = me?.is_admin ? stepCount() : 0, pd = x => x.type === 'step' && pastDue(x.s) ? 1 : 0;
-  const todo = [...homeRows(steps).map(s => ({ type: 'step', s, t: s.at })), ...hs.map(hr => ({ type: 'hearing', hr, t: hr.at })), ...pub, ...(nLead ? [{ type: 'leads', n: nLead, t: null }] : [])].sort((x, y) => (pd(y) - pd(x)) || (x.t ?? Infinity) - (y.t ?? Infinity));
+  const todo = [...homeRows(steps).map(s => ({ type: 'step', s, t: s.at })), ...hs.map(hr => ({ type: 'hearing', hr, t: hr.at })), ...pub, ...(nLead ? [{ type: 'leads', n: nLead, t: null }] : []), ...(nSort > 0 ? [{ type: 'sort', n: nSort, t: null }] : [])].sort((x, y) => (pd(y) - pd(x)) || (x.t ?? Infinity) - (y.t ?? Infinity));
   return { me, steps, todo, later: laterRows(steps), hearings: hs, waiting: [...waitingAsks(me), ...waitingFor(me), ...publicWaits(me), ...draftWaits(me)], suggested: suggestedFor(me), risk: riskFor(me, steps) };
 }
 
@@ -154,7 +165,8 @@ export function homeModel(me, open) {
 const pubRow = (p, cur) => { const sel = cur === p.href; return `<li><a class="sr3${sel ? ' sel' : ''}"${sel ? ' aria-current="true"' : ''} href="${esc(p.href)}">${ic(p.icon)}<span class="sv"><b>${esc(p.verb)}</b> <span class="sep" aria-hidden="true">·</span> ${esc(p.name)}${p.no ? `&nbsp;<span class="no">${esc(p.no)}</span>` : ''}${p.lines.map(l => `<span class="pnote">${esc(l)}</span>`).join('')}</span></a></li>`; };
 const todoRow = (x, cur, m) => {
   if (x.type === 'public') return pubRow(x.p, cur);
-  if (x.type === 'leads') return `<li><a class="sr3${cur === '#/do/leads' ? ' sel' : ''}"${cur === '#/do/leads' ? ' aria-current="true"' : ''} href="#/do/leads">${ic('users')}<span class="sv"><b>Look over ${x.n} lead ${x.n === 1 ? 'change' : 'changes'}</b></span><span class="stm">today</span></a></li>`;
+  if (x.type === 'leads') return `<li><a class="sr3${cur === '#/do/leads' ? ' sel' : ''}"${cur === '#/do/leads' ? ' aria-current="true"' : ''} href="#/do/leads">${ic('users')}<span class="sv"><b>Look over ${x.n} lead ${x.n === 1 ? 'change' : 'changes'}</b></span><span class="stm">${TODAY_MARK}</span></a></li>`;
+  if (x.type === 'sort') return `<li><a class="sr3${cur === '#/issues/new' ? ' sel' : ''}"${cur === '#/issues/new' ? ' aria-current="true"' : ''} href="#/issues/new">${ic('layers')}<span class="sv"><b>Sort ${x.n} new ${x.n === 1 ? 'bill' : 'bills'}</b></span><span class="stm">${TODAY_MARK}</span></a></li>`;   // R-409 pick 5
   if (x.type === 'step' && x.s.href) return pubRow({ verb: x.s.verb, name: x.s.name, no: '', icon: x.s.icon, href: x.s.href, lines: [x.s.line] }, cur);   // R-398 piece 10: Finish / Publish a new issue open the draft's own page
   if (x.type === 'step') return stepRow(x.s, cur === '#/do/' + enc(x.s.id), { risk: m.risk.ids.has(x.s.id) });
   const { hr } = x, href = `#/hearing/${enc(hr.id)}`, sel = cur === href;
@@ -172,7 +184,7 @@ export function listsHTML(m, cur) {
   let h = `<ul class="srows3 ovl"><li><a class="ovr${onOv ? ' sel' : ''}"${onOv ? ' aria-current="page"' : ''} href="#/">${ic('house')}<span class="sv"><b>Overview</b></span></a></li></ul>`;
   h += `<section aria-labelledby="hs"><h2 class="lh" id="hs">To do</h2>`;
   if (!none) h += `<ul class="srows3">${m.todo.map(x => todoRow(x, cur, m)).join('')}</ul>`;
-  if (m.later.length) h += `<p class="qline">${toggle('laterBtn', 'laterList', laterOpen, none ? `Nothing today · ${laterWords(m.later)}` : laterWords(m.later))}</p><div id="laterList"${laterOpen ? '' : ' hidden'}><p class="llab">Later</p><ul class="srows3">${m.later.map(s => stepRow(s, cur === '#/do/' + enc(s.id), { quiet: true, risk: m.risk.ids.has(s.id) })).join('')}</ul></div>`;
+  if (m.later.length) h += `<p class="qline">${toggle('laterBtn', 'laterList', laterOpen, none ? `Nothing today · ${laterTxt(m.later)}` : laterTxt(m.later))}</p><div id="laterList"${laterOpen ? '' : ' hidden'}><p class="llab">Later</p><ul class="srows3">${m.later.map(s => stepRow(s, cur === '#/do/' + enc(s.id), { quiet: true, risk: m.risk.ids.has(s.id) })).join('')}</ul></div>`;
   else if (none) h += `<p class="calmnote">All clear</p>`;
   h += '</section>';
   if (m.waiting.length) h += `<section aria-labelledby="hw" class="qsec"><h2 class="lh" id="hw">Waiting on others</h2><ul class="srows3">${m.waiting.map(w =>
@@ -196,7 +208,7 @@ const SUN = '<svg class="calm-pic" viewBox="0 0 96 48" fill="none" stroke="curre
 // The answer to "am I on top of it?": a line, and a second line that says what is first (a link to it). Past due outranks a bill about to stop, which outranks everything else.
 export function headline(m) {
   const hi = `Good ${PART()}, ${esc(first(m.me))}.`, n = m.todo.length;
-  const to = x => x.type === 'step' ? { href: x.s.href || '#/do/' + enc(x.s.id), text: `${x.s.verb} · ${x.s.name}` } : x.type === 'public' ? { href: x.p.href, text: `${x.p.verb} · ${x.p.name}` } : x.type === 'leads' ? { href: '#/do/leads', text: `Look over ${x.n} lead ${x.n === 1 ? 'change' : 'changes'}` } : { href: '#/hearing/' + enc(x.hr.id), text: `Hearing today · ${x.hr.name}` };
+  const to = x => x.type === 'step' ? { href: x.s.href || '#/do/' + enc(x.s.id), text: `${x.s.verb} · ${x.s.name}` } : x.type === 'public' ? { href: x.p.href, text: `${x.p.verb} · ${x.p.name}` } : x.type === 'leads' ? { href: '#/do/leads', text: `Look over ${x.n} lead ${x.n === 1 ? 'change' : 'changes'}` } : x.type === 'sort' ? { href: '#/issues/new', text: `Sort ${x.n} new ${x.n === 1 ? 'bill' : 'bills'}` } : { href: '#/hearing/' + enc(x.hr.id), text: `Hearing today · ${x.hr.name}` };
   const behind = m.todo.filter(x => x.type === 'step' && pastDue(x.s)), rk = m.risk;
   if (behind.length) return { calm: false, h1: `${hi} ${behind.length === 1 ? 'One step is' : `${behind.length} steps are`} past due.`, lead: 'First up: ', link: to(behind[0]) };
   if (rk.bills.length) {
@@ -207,11 +219,14 @@ export function headline(m) {
     const text = many ? `Ask for ${vote ? 'votes' : 'hearings'} on ${st.members.length} bills by ${by}, or they stop for the year.` : why ? `${billName(rk.bill)}: ${why}, or it stops for the year.` : `Ask for ${thing} on ${billName(rk.bill)} by ${by}, or it stops for the year.`;
     return { calm: false, risk: true, h1: `${hi} ${k === 1 ? 'One bill is' : `${k} bills are`} at risk.`, lead: '', link: st ? { href: '#/do/' + enc(st.id), text } : null, plain: st ? '' : text };
   }
-  const top0 = m.todo.find(x => !(x.type === 'step' && noClock(x.s))) || m.todo[0];   // a step with no clock is never First up (R-398 piece 10), unless it is all there is
+  const top0 = m.todo.find(x => !(x.type === 'step' && noClock(x.s)) && x.type !== 'sort') || m.todo[0];   // a step with no clock is never First up (R-398 piece 10), unless it is all there is
   const pubN = m.todo.filter(x => x.type === 'public').length;   // a public change waits for this person: never "on top of it"
   // First up is always the To do list's first row (a testimony due in an hour never drops behind a public change); the line
   // names public changes only when one is that first row, else it counts the steps, so the two never disagree (review fix 6)
   if (pubN) return { calm: false, h1: `${hi} ${top0.type === 'public' ? homeNeedsYou(pubN) : `${n === 1 ? 'One step needs' : `${n} steps need`} you.`}`, lead: 'First up: ', link: to(top0) };
+  // R-409 pick 7: a step or a hearing due within a day says so, counting what To do shows. The Sort row has no clock: it counts in N but never makes the line say "today" by itself.
+  const dueSoon = m.todo.some(x => x.type === 'hearing' || (x.type === 'step' && x.s.at != null && x.s.at - Date.now() < DAY));
+  if (n && dueSoon) return { calm: false, h1: `${hi} ${n === 1 ? 'One step needs' : `${n} steps need`} you today.`, lead: 'First up: ', link: to(top0) };
   if (n) return { calm: false, h1: `${hi} You’re on top of it.`, lead: 'First up: ', link: to(top0) };
   // a calm day: the next later step, named, so the line never repeats the next-hearing fact; no later step, no line
   const nx = [...m.later].sort((x, y) => (x.at ?? Infinity) - (y.at ?? Infinity))[0];
@@ -236,9 +251,16 @@ export function sessionHTML(extra, touch = null) {
     + `<ol class="sd" aria-label="The session’s dates. You are here. ${esc(lbl)}.">${rows.map((r, k) => `${k === (next < 0 ? n : next) ? you : ''}<li class="${[past[k] ? 'past' : k === next ? 'next' : '', touch && !(touch.get(r.key) || []).length ? 'off' : ''].filter(Boolean).join(' ')}"><i class="dot" aria-hidden="true"></i><b>${esc(r.label)}</b><span>${esc(dateWords(r.date))}</span>${touch && !(touch.get(r.key) || []).length ? '<span class="sr">No bill here is waiting on it.</span>' : ''}</li>`).join('')}${next < 0 ? you : ''}</ol></div></section>`;
 }
 
+// The Issues page's summary as pieces, Mine view: [[key, "4 with a hearing"], ...] with no zero, in STATES' order and words (issues.js summaryHTML says "past its committees" for one)
+export function issueSplit(me) {
+  const set = setFor({ kind: 'mine', code: '' }, me), all = statesFor(set, sessionOf(set)).filter(x => !isDraftIssue(x.issue)), t = {};
+  for (const x of all) t[x.k] = (t[x.k] || 0) + 1;
+  return STATES.filter(([k]) => t[k]).map(([k, , w]) => [k, `${t[k]} ${k === 'past' ? (t[k] === 1 ? 'past its committees' : 'past their committees') : w}`]);
+}
+
 // The overview in two parts (the greeting, then the facts and the session): one page on a laptop, and on a phone the lists come between them.
 export function overviewParts(m) {
-  const me = m.me, hl = headline(m), hr = nextHearing(me), standings = myIssueStandings(), tl = tally(standings);
+  const me = m.me, hl = headline(m), hr = nextHearing(me);
   const day = new Date().toLocaleDateString('en-US', { ...HST, weekday: 'long', month: 'long', day: 'numeric' });
   const chev = ic('chevron-right', 'fchev');
   const fact = (href, label, v, mute, sub, vc = '') => `<a class="fact" href="${href}"><span class="fl">${label}</span><span class="fv${mute ? ' mutedv' : ''}${vc}">${v}</span><span class="fs">${sub}</span><span class="fgo">${chev}</span></a>`;
@@ -251,10 +273,8 @@ export function overviewParts(m) {
   const soon = need.map(b => deadlineOf(b)).sort((x, y) => x.date.localeCompare(y.date))[0];
   const f2 = need.length ? fact('#/issues', 'Your bills', `${need.length} ${need.length === 1 ? 'needs' : 'need'} a hearing`, false, `${need.length > 1 ? 'first deadline' : 'before'} ${esc(dateWords(soon.date))}`)   // R-409: with several bills the date is the earliest, not a shared one
     : fact('#/issues', 'Your bills', 'All have a hearing or are past it', true, '');
-  const bits = [];
-  if (tl.risk) bits.push(['risk', `${ic('triangle-alert')}${tl.risk} at risk`]);
-  if (tl.moving) bits.push(['', `${tl.moving} not at risk`]);
-  if (tl.stopped) bits.push(['', `${tl.stopped} stopped`]);
+  // R-409 pick 7: the Issues page's own split, in its words and order, zeros skipped
+  const bits = issueSplit(me).map(([k, t]) => k === 'risk' ? ['risk', `${ic('triangle-alert')}${t}`] : ['', t]);
   const parts = bits.map(([c, t], i) => `<span${c ? ` class="${c}"` : ''}>${t}${i < bits.length - 1 ? '<span class="dotsep" aria-hidden="true"> ·</span>' : ''}</span>`);
   const f3 = parts.length ? fact('#/issues', 'Your issues', parts.join(' '), false, '', ' iss') : fact('#/issues', 'Your issues', 'None followed yet', true, '');
   const sub = hl.link ? `<p class="ovsub">${esc(hl.lead)}<a class="ovlink" href="${hl.link.href}">${esc(hl.link.text)}</a></p>` : hl.plain ? `<p class="ovsub">${esc(hl.plain)}</p>` : '';
@@ -273,14 +293,19 @@ const TEST_WORDS = { draft: 'Being written', review: 'With an approver', second_
 export function hearingSheet(m, id) {
   const hr = m.hearings.find(x => x.id === id); if (!hr) return '';
   const { h, b } = hr, d = sittingDraft(h, b.id), same = m.hearings.filter(x => x.h.committee === h.committee && x.h.scheduled_at === h.scheduled_at && x.id !== id);
-  const step = m.steps.find(s => s.hearing?.id === h.id && s.bill.id === b.id), going = attendees(h).map(first);
+  const step = m.steps.find(s => s.hearing?.id === h.id && s.bill.id === b.id), ids = goingIds(h), going = ids.map(advocate).filter(Boolean).map(first), mine = ids.includes(S.me?.id);
   const t = hr.at, when = `${dayTime(t)} · ${t > Date.now() ? `in ${left(t)}` : `${left(t)} ago`}`;
   return `<div class="pn">${band(issueOf(b), 'Hearing today', billName(b), billNo(b))}<div class="pbody">`
     + kv([['When', esc(when)], ['Where', esc(roomName(h.room) || 'No room is listed yet.')], ['Committee', esc(cmteWords(h.committee))],
       same.length ? ['Also on your bills', same.map(x => `${esc(x.name)}<span class="no"> ${esc(x.no)}</span>`).join('<br>')] : null,
       ['Our testimony', `${esc(d ? (d.status === 'draft' && d.review_note ? 'Sent back to fix' : TEST_WORDS[d.status] || 'In progress') : 'Not started')}${step ? ` · <a class="btn text" href="#/do/${encodeURIComponent(step.id)}">Open the step</a>` : ''}`],
-      ['Going', esc(going.length ? going.join(', ') : 'No one is marked as going yet.')]])
-    + `</div></div>`;
+      ['Going', `<span id="hgNames">${esc(going.length ? going.join(', ') : 'No one is marked as going yet.')}</span>`]])
+    + `<p class="lead">${btn(mine ? 'Not going' : 'I’m going', { kind: 'quiet', id: 'hgGo' })}</p></div></div>`;   // R-409 pick 8: a quiet button, no filled one
+}
+// R-409 pick 8: I'm going / Not going on the hearing sheet. changeGoing gives the toast with Undo; the page is drawn again with the new line.
+export function bindHearing(m, id, redraw = redrawKeep) {
+  const hr = m.hearings.find(x => x.id === id), b = document.getElementById('hgGo'); if (!hr || !b) return;
+  b.addEventListener('click', () => changeGoing(hr.h, !goingIds(hr.h).includes(S.me.id), S.me.id, redraw).catch(e => toast((e && e.message) || 'It did not go. Try again.')));
 }
 export function waitingSheet(m, id) {
   const w = m.waiting.find(x => x.id === id); if (!w) return '';

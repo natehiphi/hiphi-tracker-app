@@ -121,9 +121,12 @@ export const LEAVE_PUBLIC = 'Leave public mode';
 export const PREVIEW_HEAD = 'How the public site will show it';
 export const PREVIEW_TAG = 'Preview · a picture, not the real page';
 export const NOT_ON_SITE_YET = 'Not on the public site yet';
+// R-409 pick 10: the words are the public site's own and only the team's position is ahead of it
+export const POSITION_NOT_ON_SITE = 'Position not on the public site yet';
 export const AFTER_APPROVE = 'After you approve';
 export const SAVE_LATER = 'Save for later';
-export const SAVED_FOR_TEAM = 'Saved for the team. The public site has not changed.';
+// R-409 pick 10: a saved draft lives only in this browser, so it does not say "for the team" (name kept so imports hold)
+export const SAVED_FOR_TEAM = 'Saved on this computer. The public site has not changed.';
 export const DISCARD = 'Discard changes';
 export const TAKE_WORDS_DOWN = "Take HIPHI's words down";
 export const TAKE_WORDS_DOWN_HELP = 'Off the public site at once. Nobody needs to approve this.';
@@ -163,6 +166,10 @@ export const NOTHING_WAITS = 'Nothing waits here.';
 export const LIST_WAITING = 'Waiting for you';
 export const LIST_TO_WRITE = 'Bills to write';
 export const LIST_YOURS = 'Your changes';
+// R-409 pick 9: an admin's list of every public change decided in the last 30 days
+export const LIST_RECENT = 'Public changes · the last 30 days';
+export const LIST_RECENT_HELP = 'Everything approved, sent back, taken back or taken down, and every change an admin made to an issue’s words, by anyone.';
+export const NO_RECENT = 'None yet.';
 export const HOME_APPROVE = 'Approve a public change';
 export const HOME_PUBLISH = 'Publish a public change';
 export const HOME_FIX = 'Fix public words';

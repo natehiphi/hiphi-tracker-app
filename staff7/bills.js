@@ -7,7 +7,7 @@
 // STATE lives in the address (?who= pos coal st q sort dir), so a reload and Back keep the view; a key, a choice or a sort changes the address with replaceState and draws only the table (focus never moves).
 // Nothing here writes anything.
 import { S, POSITIONS, SESSION_YEAR, DEMO } from '../staff6/data.js';
-import { stopOf, hearingAhead } from '../staff6/model.js';
+import { stopOf, hearingAhead, askBy } from '../staff6/model.js';
 import { ic } from './icons7.js';
 import { esc } from './parts.js';
 import { billName, billNo, posWords, first } from './steps.js';
@@ -61,11 +61,13 @@ export function nextDateOf(b, row, w = null) {
   const sig = signalOf(b, row), amber = sig === 'risk' || sig === 'soon';
   if (!isAlive(b)) { const x = w || stoppedWhy(b); return { text: x.date ? stoppedDateOf(x) : '', sig, amber: false, quiet: true, key: null, stop: stoppedISO(b) }; }
   const c = deadlineCell(b, row), st = stopOf(b);
+  // R-409 pick 1: the date to ask the chair by, a separate small element, never part of `text` (other tests match that exactly)
+  const ab = askBy(st), ask = ab && ab.notice && !ab.passed ? `Ask by ${new Date(ab.notice).toLocaleDateString('en-US', { timeZone: 'Pacific/Honolulu', weekday: 'short', month: 'short', day: 'numeric' })}` : '';
   if (c.key === 'hearing' || c.key === 'late') { const h = hearingAhead(b); return { text: `${cap1(hearTxt(h.scheduled_at))}${c.key === 'late' ? ' · after the deadline' : ''}`, sig, amber, quiet: false, key: new Date(h.scheduled_at).getTime(), stop: '' }; }
-  if (c.key === 'risk') { const d = String(deadlineOf(b).date).slice(0, 10); return { text: byWords(d), sig, amber, quiet: false, key: ts(d), stop: '' }; }
+  if (c.key === 'risk') { const d = String(deadlineOf(b).date).slice(0, 10); return { text: byWords(d), ask, sig, amber, quiet: false, key: ts(d), stop: '' }; }
   const dl = st.deadline && !st.deadline.missed ? st.deadline : null;
   if (!dl) return { text: '', sig, amber, quiet: true, key: null, stop: '' };
-  return { text: byWords(String(dl.date).slice(0, 10)), sig, amber, quiet: c.key !== 'need', key: ts(dl.date), stop: '' };
+  return { text: byWords(String(dl.date).slice(0, 10)), ask, sig, amber, quiet: c.key !== 'need', key: ts(dl.date), stop: '' };
 }
 // Where it is: place.js, one line of text ("Waiting for a hearing · Senate Education (EDU)"); the table draws the same two lines (placeCell)
 export const whereOf = (b, w = null) => placeLine(b, w);
@@ -159,7 +161,7 @@ export function rowsFor(recs, f) {
 const titleOf = who => who.kind === 'mine' ? 'Your bills' : who.kind === 'all' ? 'All bills' : `${first(who.person)}’s bills`;
 const posCell = r => !r.pos ? '<span class="pnone">No position yet</span>' : r.pos === 'monitor' ? `<span class="pmon">${esc(posWords(r.b))}</span>` : `<b class="pside">${esc(posWords(r.b))}</b>`;
 // the Next date cell: the mark first (always, so the dates share one left edge), then the words when there are any
-const nextCell = r => `<span class="dl${r.next.amber ? ' amber' : ''}${r.next.quiet && !r.next.amber ? ' quiet' : ''}">${markHTML(r.next.sig, r.row)}${r.next.text ? `<span class="dt">${esc(r.next.text)}</span>` : ''}</span>`;
+const nextCell = r => `<span class="dl${r.next.amber ? ' amber' : ''}${r.next.quiet && !r.next.amber ? ' quiet' : ''}">${markHTML(r.next.sig, r.row)}${r.next.text ? `<span class="dt">${esc(r.next.text)}</span>` : ''}</span>${r.next.ask ? `<span class="dask">${esc(r.next.ask)}</span>` : ''}`;
 // the legend under the count: when the view has an upcoming deadline, its date first (bold), then each mark in view, in SIGNAL_ORDER, as its icon and name, " · " between; nothing when no bill in view has a mark
 const legendOf = (rows, row) => { const have = new Set(rows.map(r => r.next.sig)), marks = SIGNAL_ORDER.filter(k => have.has(k)).map(k => `<span class="lgi"><span aria-hidden="true">${markHTML(k, row)}</span>${nameFor(k, row)}</span>`).join('<span class="lgsep" aria-hidden="true"> · </span>'); return marks && row ? `<b>${esc(legendHead(row))}</b> ${marks}` : marks; };
 const legendTag = (rows, row) => { const h = legendOf(rows, row); return `<p class="sglegend" id="abLegend"${h ? '' : ' hidden'}>${h}</p>`; };

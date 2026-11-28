@@ -177,7 +177,8 @@ with sync_playwright() as p:
     ok(og[0] == 'Suggested' and og[1] == 'No issue yet' and 'All issues' in og and og.index('All issues') > og.index('Suggested') and not any('New issue' in x for x in og), f'Issue groups: Suggested, No issue yet, Same topic, All issues ({og}); no "New issue…"')
     ok(og.index('No issue yet') < og.index('All issues'), 'R-409: "No issue yet" comes before the long "All issues" group')
     people = pg.evaluate("""async () => { const d = await import('/staff6/data.js'); return { opts: [...document.querySelectorAll('#dLead option')].map(o => o.innerText), active: d.S.advocates.filter(a => a.is_active !== false).length, off: d.S.advocates.filter(a => a.is_active === false).length }; }""")
-    ok(len(people['opts']) == people['active'] and people['opts'][0] == 'You', f'Lead offers only active team members, You first ({len(people["opts"])} of {people["active"]})')
+    ok(len(people['opts']) == people['active'] + 1 and people['opts'][0] == 'No lead yet' and people['opts'][1] == 'You', f'R-409: Lead offers No lead yet first, then only active team members, You first ({len(people["opts"])} of {people["active"]} + 1)')
+    ok(pg.evaluate("() => document.querySelector('#dLead option').value") == '', 'R-409: the No lead yet option has an empty value')
     ok(pg.locator('#dCamp option').count() >= 2 and pg.evaluate("() => [...document.querySelectorAll('#dCamp option')].pop().innerText") == 'No coalition', 'Coalition offers the coalitions and "No coalition"')
 
     # no suggested issue: "Choose an issue", Track cannot be pressed
@@ -241,13 +242,13 @@ with sync_playwright() as p:
     ok(pg.evaluate(OPEN) == expect_next and tr['no'] not in nums1 and len(nums1) == n0 - 1, f'Track: the next bill ({expect_next}) opens and the list loses {tr["no"]}')
     ok(intn(pg.evaluate(SUM)) == n0 - 1, f'the count drops by one ({n0} to {pg.evaluate(SUM)!r})')
     tt = pg.evaluate(TOAST)
-    leadw = 'you lead' if lead == 'You' else f'{lead} leads'
+    leadw = 'you lead' if lead == 'You' else 'no lead yet' if lead == 'No lead yet' else f'{lead} leads'   # R-409: a bill nobody owns starts on No lead yet
     ok(tt == f'{spaced(tr["no"])} tracked: Monitor, on {iss}, {leadw}. Not on the public site.', f'the toast says what was done: {tt!r}')
     ok(pg.locator('#toastUndo').is_visible() and pg.locator('#toast').get_attribute('role') == 'status' and pg.locator('#toast').get_attribute('aria-live') == 'polite', 'the toast is announced politely and has Undo')
     calls = pg.evaluate("() => window.__calls")
-    ok(len(calls) == 1 and calls[0]['issueVia'] == 'suggested' and calls[0]['position'] == 'monitor' and calls[0]['leadId'] and calls[0]['issueId'] and calls[0]['campaignId'], f'Track sends the position, issue, coalition and lead, issue via "suggested" ({calls[0]})')
+    ok(len(calls) == 1 and calls[0]['issueVia'] == 'suggested' and calls[0]['position'] == 'monitor' and ((calls[0]['leadId'] == '') == (lead == 'No lead yet')) and calls[0]['issueId'] and calls[0]['campaignId'], f'Track sends the position, issue, coalition and lead (empty when No lead yet), issue via "suggested" ({calls[0]})')
     st = pg.evaluate("""async (no) => { const d = await import('/staff6/data.js'), S = d.S, b = S.bills.find(x => String(x.bill_number) === no); return b ? { tracked: b.tracked, pub: b.is_public, pos: b.position, lead: S.assignments[b.id], camp: S.billCampaigns[b.id], iss: (S.billIssues || []).filter(x => x.bill_id === b.id) } : null; }""", tr['no'])
-    ok(st and st['tracked'] is True and st['pub'] is False and st['pos'] == 'monitor' and st['lead'] and st['iss'] and st['iss'][0]['added_via'] == 'suggested', f'the bill is tracked for the team and NOT public ({st})')
+    ok(st and st['tracked'] is True and st['pub'] is False and st['pos'] == 'monitor' and (st['lead'] or lead == 'No lead yet') and st['iss'] and st['iss'][0]['added_via'] == 'suggested', f'the bill is tracked for the team and NOT public ({st})')
     snap(pg, 'sort_after_track')
     ok(pg.locator('.jgrp #jsBtn').inner_text().startswith('Just sorted · 1'), 'Just sorted · 1 appears at the foot of the list')
     pg.click('#toastUndo'); pg.wait_for_timeout(500)
@@ -380,17 +381,26 @@ with sync_playwright() as p:
     ok(c['issueVia'] == 'staff' and c['issueId'], f'an issue picked where none was suggested is sent as "staff" ({c})')
     go(pg, '#/issues/new/' + b['no']); pg.wait_for_selector('#dIss'); pg.select_option('#dPos', ''); pg.select_option('#dIss', 'none'); pg.wait_for_timeout(150); pg.click('#sTrack'); pg.wait_for_timeout(400)
     c = pg.evaluate("() => window.__calls")[2]
-    ok(c['position'] is None and c['issueId'] is None and c['leadId'], f'No position yet and No issue yet send nothing for them, and a lead is always sent ({c})')
+    ok(c['position'] is None and c['issueId'] is None and 'leadId' in c, f'No position yet and No issue yet send nothing for them ({c})')
     tt = pg.evaluate(TOAST); ok('no issue yet' in tt and tt.startswith(spaced(b['no'])), f'the toast for a bill with no issue: {tt!r}')
     # the lead rule: the sorter when the sorter leads the coalition or issue, else the issue's owner (with a quiet line saying so)
     lead_ok = pg.evaluate("""async () => { const D = await import('/staff7/sort_data.js'), d = await import('/staff6/data.js'), me = d.S.me, out = [];
       for (const m of D.listFor(me, 'matching').rows.slice(0, 80)) { const f = D.fieldsOf(m, me), i = f.issue, c = f.camp;
         const sorter = (i && i.owner_id === me.id) || (c && (c.owner_id === me.id || D.mineCamps().includes(c.id)));
         const act = id => { const a = id && d.advocate(id); return a && a.is_active !== false; };
-        const want = sorter ? me.id : i && act(i.owner_id) ? i.owner_id : c && act(c.owner_id) ? c.owner_id : me.id;
-        out.push(f.leadId === want && (f.leadId === me.id ? f.why === '' : f.why.startsWith(d.advocate(f.leadId).full_name.split(' ')[0] + ' leads '))); }
+        const want = sorter ? me.id : i && act(i.owner_id) ? i.owner_id : c && act(c.owner_id) ? c.owner_id : '';
+        out.push(f.leadId === want && (f.leadId === me.id ? f.why === '' : f.leadId === '' ? f.why === 'No lead yet' : f.why.startsWith(d.advocate(f.leadId).full_name.split(' ')[0] + ' leads '))); }
       return out; }""")
-    ok(lead_ok and all(lead_ok), f'Lead starts on the sorter, else the issue\'s owner, else the coalition\'s owner, and says why when it is not the sorter ({len(lead_ok)} bills checked)')
+    ok(lead_ok and all(lead_ok), f'R-409: Lead starts on the sorter, else the issue\'s owner, else the coalition\'s owner, else No lead yet (never the sorter by default), and says why when it is not the sorter ({len(lead_ok)} bills checked)')
+    # R-409 pick 5: a bill nobody owns is sent with an empty lead, and the toast says so
+    un = pg.evaluate("""async () => { const D = await import('/staff7/sort_data.js'), d = await import('/staff6/data.js'), me = d.S.me; const m = D.listFor(me, 'matching').rows.find(m => { const f = D.fieldsOf(m, me); return f.leadId === '' && f.why === 'No lead yet'; }); return m ? { no: m.no, words: D.trackWords(m, D.fieldsOf(m, me), me) } : null; }""")
+    if un:
+        go(pg, '#/issues/new/' + un['no']); pg.wait_for_selector('#sTrack'); pg.select_option('#dIss', 'none'); pg.wait_for_timeout(150); n_calls = len(pg.evaluate("() => window.__calls"))
+        ok(pg.evaluate("() => document.getElementById('dLead').selectedOptions[0].innerText") == 'No lead yet' and 'no lead yet' in pg.evaluate("() => document.getElementById('dLeadWhy').innerText").lower(), 'R-409: an unowned bill opens with Lead on No lead yet and says so')
+        pg.click('#sTrack'); pg.wait_for_timeout(400)
+        c = pg.evaluate("() => window.__calls"); tt = pg.evaluate(TOAST)
+        ok(len(c) == n_calls + 1 and c[-1]['leadId'] == '' and tt.endswith('no lead yet. Not on the public site.'), f'R-409: an unowned bill is sent with an empty lead and the toast says no lead yet ({tt!r})')
+    else: ok(False, 'R-409: the practice copy has a bill nobody owns')
     pg.context.close()
 
     # ---------------------------------------------------------------- a capped queue: the next bills are read, the count stays true, "All sorted" waits for the end
@@ -446,6 +456,21 @@ with sync_playwright() as p:
     pg.click('.back'); pg.wait_for_timeout(400)
     ok(pg.locator('.wl').is_visible() and pg.locator('.wl a.sr3[data-no]').count() > 0, 'phone: Back to New bills returns to the list')
     ok(not pg.errs and not pg.bad, 'phone: no console errors')
+    pg.context.close()
+    # R-409 pick 9: the "Set aside this week" group, admins only, memory only
+    pg = open_as(br, 'NT', 1440, 900); ready(pg); M = pg.evaluate(MODEL); nos = M['rows'][0]['no']
+    ok(pg.locator('section[aria-label="Set aside this week"]').count() == 0, 'R-409: no Set aside group before anything is set aside')
+    pg.click('.wl a.sr3[data-no="' + nos + '"]'); pg.wait_for_selector('#sNot'); pg.click('#sNot'); pg.wait_for_timeout(450)
+    g = pg.locator('section[aria-label="Set aside this week"]')
+    gt = g.inner_text() if g.count() else ''
+    ok(g.count() == 1 and 'Set aside this week · 1' in gt and spaced(nos) in gt and re.search(r'Not for us\s+.* · \w+ · \w{3}, \w{3} \d+', gt), f'R-409: the admin sees "Set aside this week · 1" with {spaced(nos)}, Not for us, who and when ({gt!r})')
+    ok(pg.evaluate("() => document.querySelector('section[aria-label=\"Set aside this week\"]').compareDocumentPosition(document.querySelector('.jgrp[aria-label=\"Just sorted\"]')) & 2") != 0, 'R-409: the group sits at the bottom, after Just sorted')
+    pg.click('#toastUndo'); pg.wait_for_timeout(450)
+    ok(pg.locator('section[aria-label="Set aside this week"]').count() == 0 and pg.evaluate("async () => (await import('/staff7/sort_data.js')).setAside.length") == 0, 'R-409: Undo removes the bill from Set aside this week')
+    pg.context.close()
+    pg = open_as(br, 'JMM', 1440, 900); ready(pg); M = pg.evaluate(MODEL); nos = M['rows'][0]['no']
+    pg.click('.wl a.sr3[data-no="' + nos + '"]'); pg.wait_for_selector('#sNot'); pg.click('#sNot'); pg.wait_for_timeout(450)
+    ok(pg.locator('.jgrp[aria-label="Just sorted"]').count() == 1 and pg.locator('section[aria-label="Set aside this week"]').count() == 0, 'R-409: a sorter who is not an admin does not see Set aside this week')
     pg.context.close()
     br.close()
 

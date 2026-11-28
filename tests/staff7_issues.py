@@ -149,7 +149,7 @@ with sync_playwright() as p:
         ok(not errs and not bad, f'{tag}: Everyone has no console error')
         # the viewer's own issue under Everyone keeps its step links and button; someone else's is look-only
         rid = INFO['JM']; pg.locator(f'a.sr3[href^="#/issue/{rid}"]').first.click(); pg.wait_for_selector('#iStat'); pg.wait_for_timeout(350)
-        ok('Look only' not in pg.locator('main').inner_text() and steplinks(pg) >= 1 and pg.locator('#iStat .bmv a.btn.quiet').count() == 1 and pg.evaluate(FILLED) == 0, f'{tag}: under Everyone my own at-risk issue keeps its "Your move" step link (quiet, not filled)')
+        ok('Look only' not in pg.locator('main').inner_text() and steplinks(pg) >= 1 and pg.locator('#iStat .bmv a.btn.filled.ymove').count() == 1 and pg.evaluate(FILLED) == 1, f'{tag}: under Everyone my own at-risk issue keeps its "Your move" step link (R-409: filled on the issue\'s own page, the one filled button there)')
         snap(pg, 'issue_all_own_risk', tag)
         other = next(i for i in un['need'] if i not in mineids); go(pg, '#/issues?who=all&show=need')
         pg.click(f'a.sr3[href^="#/issue/{other}"]'); pg.wait_for_selector('#iStat'); pg.wait_for_timeout(350)
@@ -205,7 +205,7 @@ with sync_playwright() as p:
         pg, errs, bad = open_as(br, 'JM', w, h, '#/issues')
         rid = INFO['JM']; pg.click(f'a.sr3[href^="#/issue/{rid}"]'); pg.wait_for_selector('#iStat'); pg.wait_for_timeout(350)
         ok(pg.locator(f'a.sr3[href^="#/issue/{rid}"]').get_attribute('aria-current') == 'true' and pg.locator('a.sr3[aria-current="true"]').count() == 1, f'{tag} JM: the picked issue\'s row is marked open, only one')
-        ok(pg.locator('#iStat .bmv a.ymove').count() == 1 and pg.locator('#iStat .bmv a.ymove').get_attribute('href').startswith('#/do/') and pg.evaluate(FILLED) == 0 and pg.evaluate(NOSIDE) and not pg.evaluate(SMALL) and 'Look only' not in pg.locator('main').inner_text(), f'{tag} JM: my own at-risk issue offers its one "Your move" step, nothing filled, no sideways scroll, 44px, no look-only words')
+        ok(pg.locator('#iStat .bmv a.ymove').count() == 1 and pg.locator('#iStat .bmv a.ymove').get_attribute('href').startswith('#/do/') and pg.locator('#iStat .bmv a.ymove.btn.filled').count() == 1 and pg.evaluate(FILLED) == 1 and pg.evaluate(NOSIDE) and not pg.evaluate(SMALL) and 'Look only' not in pg.locator('main').inner_text(), f'{tag} JM: my own at-risk issue offers its one "Your move" step, filled (R-409) and the only filled button, no sideways scroll, 44px, no look-only words')
         snap(pg, 'issue_page_atrisk_JM', tag)
         pg.locator('#tBills tbody th a').first.click(); pg.wait_for_selector('#bParts'); pg.wait_for_timeout(350)
         ok('#/bill/' in pg.url and pg.locator('main h1').inner_text().strip() and pg.locator(f'a.sr3[href^="#/issue/{rid}"]').get_attribute('aria-current') == 'true', f'{tag} JM: a bill opens from the issue\'s table; the issue is still marked open in the list ({pg.locator("main h1").inner_text().strip()[:30]})')

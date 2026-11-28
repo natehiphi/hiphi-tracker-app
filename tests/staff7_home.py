@@ -22,7 +22,7 @@ MODEL = """async () => { const d = await import('/staff6/data.js'), s7 = await i
   const urgent = s => s.kind === 'approve' || s.kind === 'second' || s.kind === 'missed' || s.kind === 'chairfu' || s.kind === 'decide' || (s.kind === 'ask' ? (s.dlDays != null && s.dlDays <= 3) || pd(s) : s.kind === 'stale' ? pd(s) : s.at != null && new Date(s.at).getTime() - now < 864e5);
   return { all: steps.length, ids: steps.map(s => s.id), todoSteps: m.todo.filter(x => x.type === 'step').map(x => x.s.id), todoUrgent: m.todo.filter(x => x.type === 'step').every(x => urgent(x.s)),
     laterIds: m.later.map(s => s.id), laterAllCalm: m.later.every(s => !urgent(s)), hearings: m.hearings.map(x => x.id), hearingsOk: m.hearings.every(x => hst(x.h.scheduled_at) === hst(now) && x.h.status !== 'cancelled'),
-    waiting: m.waiting.length, suggested: m.suggested.length, laterWords: m.later.length ? s7.laterWords(m.later) : '', todoPast: m.todo.map(x => x.type === 'step' && pd(x.s)), nextHearingToday: (() => { const nh = h.nextHearing(me); return !!nh && hst(nh.h.scheduled_at) === hst(now); })(), todayHearings: m.hearings.length,
+    waiting: m.waiting.length, suggested: m.suggested.length, dueDay: m.todo.some(x => x.type === 'hearing' || (x.type === 'step' && x.s.at != null && x.s.at - now < 864e5)), nTodo: m.todo.length, sortN: m.todo.filter(x => x.type === 'sort').length, laterWords: m.later.length ? s7.laterWords(m.later) : '', todoPast: m.todo.map(x => x.type === 'step' && pd(x.s)), nextHearingToday: (() => { const nh = h.nextHearing(me); return !!nh && hst(nh.h.scheduled_at) === hst(now); })(), todayHearings: m.hearings.length,
     asks: steps.filter(s => s.kind === 'ask').map(s => ({ id: s.id, code: s.ask.code, date: s.ask.st?.deadline?.date, n: (s.members || [1]).length, group: s.ask.m && !s.ask.decide && !s.ask.partial && !s.ask.waitOn && !!s.ask.st?.deadline && !s.ask.st.deadline.missed, key: s.ask.key, who: s.forWhom })),
     uncapped: w.own.filter(i => i.kind === 'chair').length + w.asks.length }; }"""
 
@@ -38,6 +38,8 @@ def open_as(br, who, w, h, hash=''):
     pg.on('pageerror', lambda e: errs.append(str(e))); pg.on('console', lambda m: errs.append(m.text) if m.type == 'error' and 'Failed to load resource' not in m.text and 'ERR_FAILED' not in m.text else None)
     pg.goto(f'{BASE}/staff7.html?demo=1' + (f'&as={who}' if who != 'default' else '') + hash); pg.wait_for_selector('.paper', timeout=60000)
     pg.evaluate("Promise.all([document.fonts.load('600 16px Poppins'), document.fonts.load('400 16px Lato'), document.fonts.load('700 16px Lato'), document.fonts.load('500 16px Poppins')])"); pg.wait_for_timeout(500)
+    # R-409 pick 5: a person who sorts new bills gets a To do row once the queue has landed; wait for it so every check below sees the same Home
+    pg.evaluate("async () => { const d = await import('/staff6/data.js'), s = await import('/staff7/sort_data.js'), t0 = Date.now(); while (s.sorts(d.S.me) && !s.ready(d.S.me, 'matching') && Date.now() - t0 < 10000) await new Promise(r => setTimeout(r, 100)); }"); pg.wait_for_timeout(400)
     return pg, errs, bad
 def snap(pg, name, tag):
     if SHOTS: pg.screenshot(path=os.path.join(SHOTS, f'{name}_{tag}.png'))
@@ -55,16 +57,20 @@ with sync_playwright() as p:
                f'{tag} {who}: Home opens on the overview, no step sheet, no row marked ({pg.url[-30:]})')
             h1 = pg.evaluate(H1)
             ok(re.match(r'Good (morning|afternoon|evening), \w[\w ]*\. ', h1) and pg.locator('main h1').count() == 1, f'{tag} {who}: one h1, a friendly answer: "{h1}"')
+            # R-409 pick 7: a step or hearing due within a day says "N steps need you today"; otherwise "You're on top of it" (past due, at risk and public changes have their own lines before it)
+            if m['nTodo'] and not re.search(r'past due\.$|at risk\.$|need you\.$', h1) and pg.locator('#hs + ul a.sr3[href^="#/public/"]').count() == 0:
+                want = (('One step needs you today.' if m['nTodo'] == 1 else f'{m["nTodo"]} steps need you today.') if m['dueDay'] else 'You’re on top of it.')
+                ok(h1.endswith(want), f'{tag} {who}: the headline says "{want}" ({h1!r})')
             # To do: only the four urgent kinds (+ Did we file?), the hearings of today
             ok(m['todoUrgent'] and m['laterAllCalm'] and m['hearingsOk'], f'{tag} {who}: To do holds only urgent steps and hearings today; every later step is not urgent')
-            todo_n = pg.evaluate("() => document.querySelectorAll('#hs + ul.srows3 > li').length") if m['todoSteps'] or m['hearings'] else 0
-            pub_n = pg.evaluate("() => document.querySelectorAll('#hs + ul.srows3 > li a.sr3[href^=\"#/public/\"], #hs + ul.srows3 > li a.sr3[href=\"#/do/leads\"]').length")   # R-398 part 3: public changes to approve, publish or fix are To do rows too; so is the admin's "Look over N lead changes" (piece 6, #/do/leads)
+            todo_n = pg.evaluate("() => document.querySelectorAll('#hs + ul.srows3 > li').length") if m['todoSteps'] or m['hearings'] or m['sortN'] else 0
+            pub_n = pg.evaluate("() => document.querySelectorAll('#hs + ul.srows3 > li a.sr3[href^=\"#/public/\"], #hs + ul.srows3 > li a.sr3[href=\"#/do/leads\"], #hs + ul.srows3 > li a.sr3[href=\"#/issues/new\"]').length")   # R-409 pick 5: Sort N new bills is a To do row too. R-398 part 3: public changes to approve, publish or fix are To do rows too; so is the admin's "Look over N lead changes" (piece 6, #/do/leads)
             ok(todo_n - pub_n == len(m['todoSteps']) + len(m['hearings']), f'{tag} {who}: the To do list draws every urgent step and hearing today ({todo_n - pub_n} = {len(m["todoSteps"])} + {len(m["hearings"])}, and {pub_n} public change rows)')
             # the later line: later + To do steps = all steps, and opening it shows exactly the later rows
             ok(len(m['todoSteps']) + len(m['laterIds']) == m['all'] and set(m['todoSteps']).isdisjoint(m['laterIds']), f'{tag} {who}: To do steps + later steps = all steps ({len(m["todoSteps"])} + {len(m["laterIds"])} = {m["all"]})')
             if m['laterIds']:
-                btn = pg.locator('#laterBtn'); txt = btn.inner_text().strip()
-                ok(re.match(r'^(Nothing today · )?%d more steps? later$' % len(m['laterIds']), txt) and (txt.startswith('Nothing today') == (not m['todoSteps'] and not m['hearings'])) and btn.get_attribute('aria-expanded') == 'false' and not pg.locator('#laterList').is_visible(), f'{tag} {who}: one quiet line "{txt}", closed')
+                btn = pg.locator('#laterBtn'); txt = btn.inner_text().strip().replace('\u00a0', ' ')   # R-409: the date after "next due" holds no-break spaces
+                ok(re.match(r'^(Nothing today · )?%d more steps?( · next due .+ \d+:\d\d [AP]M)?$' % len(m['laterIds']), txt) and (txt.startswith('Nothing today') == (not m['todoSteps'] and not m['hearings'] and not m['sortN'])) and btn.get_attribute('aria-expanded') == 'false' and not pg.locator('#laterList').is_visible(), f'{tag} {who}: one quiet line "{txt}", closed')
                 before = pg.evaluate("document.querySelector('.paper').innerHTML")
                 btn.click(); pg.wait_for_timeout(250)
                 shown = pg.evaluate("() => [...document.querySelectorAll('#laterList a.sr3')].map(a => a.getAttribute('href'))")
@@ -73,13 +79,13 @@ with sync_playwright() as p:
             else:
                 ok(pg.locator('#laterBtn').count() == 0, f'{tag} {who}: no later steps, no quiet line')
             wl = pg.locator('.wl').inner_text()
-            if not m['todoSteps'] and not m['hearings']: ok('Nothing needs you today' not in wl and ('All clear' in wl if not m['laterIds'] else 'Nothing today · ' in wl and 'All clear' not in wl), f'{tag} {who}: the empty To do does not repeat the headline: only the later line, or "All clear" when nothing is later')
+            if not m['todoSteps'] and not m['hearings'] and not m['sortN']: ok('Nothing needs you today' not in wl and ('All clear' in wl if not m['laterIds'] else 'Nothing today · ' in wl and 'All clear' not in wl), f'{tag} {who}: the empty To do does not repeat the headline: only the later line, or "All clear" when nothing is later')
             # fix 3: past due first, said one way ("Past due", with a mark and the late colour), never the amber clock; fix 4a: the next-hearing fact skips a hearing already in To do
             pastrows = pg.evaluate("() => [...document.querySelectorAll('#hs + ul.srows3 > li')].map(li => !!li.querySelector('.stm.past'))")
             ok(pastrows == sorted(pastrows, reverse=True) and pastrows == [bool(x) for x in m['todoPast']][:len(pastrows)] and not re.search(r'overdue|\blate\b', pg.evaluate("() => [...document.querySelectorAll('#hs + ul .stm')].map(e => e.innerText).join(' ')") if pastrows else ''), f'{tag} {who}: past-due steps come first in To do and read "Past due" ({sum(pastrows)} of {len(pastrows)})')
             if sum(pastrows):
                 pm = pg.locator('.stm.past').first
-                ok(pm.inner_text().strip() == 'Past due' and pm.locator('svg').count() == 1 and pg.evaluate("getComputedStyle(document.querySelector('.stm.past')).color") == 'rgb(179, 38, 30)' and pg.locator('.stm.soon:has-text("Past due")').count() == 0, f'{tag} {who}: Past due is a word with its own mark in the late colour, not the amber clock')
+                ok(re.match(r'^(Past due|Late · until .+)$', pm.inner_text().strip()) and pm.locator('svg').count() == 1 and pg.evaluate("getComputedStyle(document.querySelector('.stm.past')).color") == 'rgb(179, 38, 30)' and pg.locator('.stm.soon:has-text("Past due")').count() == 0, f'{tag} {who}: Past due is a word with its own mark in the late colour, not the amber clock')
             ok(not m['nextHearingToday'], f'{tag} {who}: "Your next hearing" is never a hearing already in To do ({m["todayHearings"]} today)')
             # R-409 row 5: on a day with a hearing today (Kris has one) the fact says "after today"; otherwise it stays "Your next hearing"
             nhl = pg.locator('.fact').first.locator('.fl').inner_text().strip()
@@ -107,16 +113,17 @@ with sync_playwright() as p:
             if who in ('default', 'KV', 'JS', 'MR') or (who == 'JM'): snap(pg, f'home_{who}', tag)
             pg.context.close()
 
-        # ---- the calm person: the designed calm state ----
-        for who in ('MR', 'JMM'):
-            pg, errs, bad = open_as(br, who, w, h); t = pg.locator('.wl').inner_text()
-            ok('Nothing needs you today.' in pg.evaluate(H1) and pg.locator('.calm-pic').count() == 1 and pg.locator('#hw, #suggBtn, #laterBtn').count() == 0 and 'All clear' in t and 'Nothing needs you' not in t and pg.evaluate(FILLED) == 0 and not re.search(r'hearing', pg.locator('.ovsub').inner_text() if pg.locator('.ovsub').count() else ''), f'{tag} {who}: a calm person: the sun, "Nothing needs you today.", no Waiting on others, no Suggested, no later line')
-            pg.context.close()
+        # ---- the calm person: the designed calm state (R-409 pick 5: every practice person who is calm also sorts new bills, so their To do holds the Sort row and they are no longer calm; the calm words are checked from a model with nothing in it) ----
+        pg, errs, bad = open_as(br, 'MR', w, h)
+        calm = pg.evaluate("""async () => { const h = await import('/staff7/home.js'), d = await import('/staff6/data.js'); const m = { me: d.S.me, todo: [], later: [], hearings: [], risk: { bills: [], ids: new Set() } }; const hl = h.headline(m); return { calm: hl.calm, h1: hl.h1, plain: hl.plain, link: hl.link }; }""")
+        ok(calm['calm'] and calm['h1'].endswith('Nothing needs you today.') and not calm['link'], f'{tag} MR: with nothing to do the headline is the calm one, "Nothing needs you today."')
+        ok(pg.locator('#hs + ul a.sr3').count() == 1 and pg.locator('#hs + ul a.sr3').first.get_attribute('href') == '#/issues/new' and re.match(r'^Sort \d+ new bills?$', pg.locator('#hs + ul a.sr3 b').inner_text().strip()) and pg.evaluate(H1).endswith('You’re on top of it.') and pg.evaluate(FILLED) == 0, f'{tag} MR: a sorter with nothing else due sees only "Sort N new bills" in To do, and "You’re on top of it." ({pg.evaluate(H1)!r})')
+        pg.context.close()
 
         # ---- JM: a hearing today, a bill about to stop (At risk in amber, with a mark and words) ----
         pg, errs, bad = open_as(br, 'JM', w, h)
         ok(pg.locator('.fv .risk svg').count() == 1 and re.search(r'\d+ at risk', pg.locator('.fv .risk').inner_text()) and pg.evaluate("getComputedStyle(document.querySelector('.fv .risk')).color") == 'rgb(122, 74, 0)', f'{tag} JM: At risk reads in the amber colour with a mark and words ({pg.locator(".fv.iss").inner_text()})')
-        ok(re.search(r'\d+ not at risk', pg.locator('.fv.iss').inner_text()) and re.search(r'\d+ stopped', pg.locator('.fv.iss').inner_text()) and pg.locator('.fact').count() == 3, f'{tag} JM: the three facts, the issues one as "N at risk · N moving · N stopped"')
+        ok(re.search(r'\d+ at risk', pg.locator('.fv.iss').inner_text()) and 'not at risk' not in pg.locator('.fv.iss').inner_text() and re.search(r'\d+ (with a hearing|need a hearing|stopped|cleared the deadline|past)', pg.locator('.fv.iss').inner_text()) and pg.locator('.fact').count() == 3, f'{tag} JM: the three facts, the issues one in the Issues page\'s own split ({pg.locator(".fv.iss").inner_text()!r})')
         facts = pg.evaluate("() => [...document.querySelectorAll('.fact')].map(a => [a.getAttribute('href'), a.innerText.replace(/\\s+/g, ' ')])")
         ok([f[0] for f in facts] == ['#/calendar', '#/issues', '#/issues'] and facts[0][1].startswith('Your next hearing') and facts[1][1].startswith('Your bills') and facts[2][1].startswith('Your issues'), f'{tag} JM: each fact is a link to where it lives ({[f[0] for f in facts]})')
         ok(pg.locator('.sd li').count() >= 4 and pg.locator('.here').count() == 1 and 'You are here' in pg.locator('.here').inner_text(), f'{tag} JM: the session\'s dates, with "You are here"')
@@ -140,6 +147,28 @@ with sync_playwright() as p:
         hr.click(); pg.wait_for_timeout(300)
         t = pg.locator('.paper').inner_text()
         ok(all(k in t for k in ('When', 'Where', 'Committee', 'Our testimony', 'Going')) and pg.locator('.btn.filled').count() == 0 and pg.locator('.paper a[target=_blank], .paper a[href^="http"], .paper a[href^="mailto"]').count() == 0 and 'Hearing today' in pg.evaluate(H1) and pg.locator('a.sr3[aria-current]').count() == 1, f'{tag} JM: the hearing sheet is read-only (when, where, committee, testimony, who is going), no filled button, nothing that leaves the app, its row marked')
+        # R-409 pick 8: "I'm going" under the Going row: quiet, changes the line at once with a toast and Undo, and shows on the File step
+        gs = lambda: pg.locator('dl.kv div:has(dt:text-is("Going")) dd').inner_text().strip()
+        ok(pg.locator('#hgGo').count() == 1 and pg.locator('#hgGo').inner_text().strip() == 'I’m going' and 'quiet' in pg.locator('#hgGo').get_attribute('class') and 'filled' not in pg.locator('#hgGo').get_attribute('class') and pg.locator('.btn.filled').count() == 0 and 'You' not in gs(), f'{tag} JM: the hearing sheet has a quiet "I’m going" under Going ({gs()!r})')
+        hid = pg.evaluate("() => decodeURIComponent(location.hash.split('/hearing/')[1])")
+        pg.click('#hgGo'); pg.wait_for_timeout(400)
+        ok(gs() == 'James' and pg.locator('#hgGo').inner_text().strip() == 'Not going' and pg.locator('#toast.on').count() == 1 and pg.locator('#toastUndo:not([hidden])').count() == 1 and pg.locator('a.sr3[aria-current]').count() == 1, f'{tag} JM: pressing it puts James on the Going line at once, the button becomes "Not going", with a toast and Undo ({gs()!r})')
+        att = pg.evaluate("async (id) => { const d = await import('/staff6/data.js'), f = await import('/staff7/do_file.js'), h = d.S.hearings.find(x => String(x.id) === id); return f.goingIds(h).includes(d.S.me.id) && f.goingNames(f.goingIds(h)); }", hid)
+        ok(att == 'You', f'{tag} JM: the attendance is the one the Calendar and the File step read ({att!r})')
+        pg.click('#toastUndo'); pg.wait_for_timeout(400)
+        ok(gs() == 'No one is marked as going yet.' and pg.locator('#hgGo').inner_text().strip() == 'I’m going', f'{tag} JM: Undo takes it back and the empty line is kept ({gs()!r})')
+        pg.click('#hgGo'); pg.wait_for_timeout(300); pg.click('#hgGo'); pg.wait_for_timeout(300)
+        ok(gs() == 'No one is marked as going yet.', f'{tag} JM: "Not going" takes the person off again')
+        pg.click('#hgGo'); pg.wait_for_timeout(300)
+        fs = pg.evaluate("""async (id) => { const d = await import('/staff6/data.js'), s7 = await import('/staff7/steps.js'), f = await import('/staff7/do_file.js'), h = d.S.hearings.find(x => String(x.id) === id);
+          const s = s7.stepsFor(d.S.me).find(x => x.hearing?.id === h.id && x.kind === 'file'); return s ? s.id : null; }""", hid)
+        if fs:
+            pg.evaluate(f"location.hash = '#/do/{fs}'"); pg.wait_for_timeout(500)
+            ok('You’re going.' in pg.locator('.paper').inner_text(), f'{tag} JM: the same change shows on the File step ("You’re going.")')
+        else:
+            ok(att == 'You', f'{tag} JM: (James has no File step on this hearing today; the shared attendance read by the File step is checked above)')
+        pg.evaluate(f"location.hash = '#/hearing/{hid}'"); pg.wait_for_timeout(300)
+        pg.click('#hgGo'); pg.wait_for_timeout(300)
         # R-409 row 6: "before" for one bill, "first deadline" for several; row 7: a draft with a review note reads "Sent back to fix" on the hearing sheet
         pg.click('.bi:has-text("Home")'); pg.wait_for_timeout(300)
         f2 = pg.locator('.fact:nth-child(2)').inner_text().replace('\n', ' '); nb = re.search(r'(\d+) need', f2)
@@ -152,6 +181,26 @@ with sync_playwright() as p:
         pg.click('.bi:has-text("Home")'); pg.wait_for_timeout(300)
         ok(pg.locator('.ovtop').count() == 1 and pg.url.split('#')[-1] in ('', '/'), f'{tag} JM: Home in the bar returns to the overview')
         pg.context.close()
+
+        # ---- R-409 pick 7: the third fact is the Issues page's own summary; pick 5: Sort N new bills for people who sort ----
+        for who in ('JM', 'NT', 'KR'):
+            pg, errs, bad = open_as(br, who, w, h)
+            f3 = re.sub(r'\s+', ' ', pg.locator('.fv.iss').inner_text()).strip()
+            pg.evaluate("location.hash = '#/issues'"); pg.wait_for_selector('#summ'); pg.wait_for_timeout(300)
+            sm = re.sub(r'\s+', ' ', pg.locator('#summ').inner_text()).strip(); split = sm.split(': ', 1)[1] if ': ' in sm else ''
+            # R-409: Home's tile puts each piece on its own line with no dot between, so the words are compared without the Issues page's " · "
+            ok(f3 == split.replace(' · ', ' ') and 'not at risk' not in f3, f'{tag} {who}: the third fact says what the Issues page says: "{f3}" = "{split}"')
+            pg.evaluate("location.hash = '#/'"); pg.wait_for_timeout(300)
+            ok(pg.evaluate(NOSIDE) and pg.locator('.fact').count() == 3 and pg.evaluate("() => { const f = document.querySelector('.fv.iss').closest('.fact').getBoundingClientRect(), p = document.querySelector('.paper').getBoundingClientRect(); return f.right <= p.right + 1 && f.left >= p.left - 1; }"), f'{tag} {who}: the longer third fact stays inside the page, no sideways scroll')
+            pg.context.close()
+        for who, want in (('NT', True), ('KV', True), ('JS', False)):
+            pg, errs, bad = open_as(br, who, w, h)
+            sr = pg.locator('#hs + ul a.sr3[href="#/issues/new"]'); n = pg.evaluate("async () => { const d = await import('/staff6/data.js'), s = await import('/staff7/sort_data.js'); return s.sorts(d.S.me) ? (s.entryLine(d.S.me)?.n || 0) : 0; }")
+            ok((sr.count() == 1) == want == (n > 0) and (not want or (sr.inner_text().replace('\n', ' ').startswith(f'Sort {n} new bill' + ('' if n == 1 else 's')) and '#/issues/new' == sr.get_attribute('href') and 'public' not in (sr.get_attribute('class') or ''))), f'{tag} {who}: "Sort N new bills" in To do only for a person who sorts with bills waiting ({n}; {sr.count()} row)')
+            if who == 'NT' and sr.count():
+                sr.click(); pg.wait_for_timeout(400)
+                ok('#/issues/new' in pg.url, f'{tag} {who}: the row opens the new bills page')
+            pg.context.close()
 
         # ---- KV: Waiting on others, read-only sheet; Suggested expanded, its sheet ----
         pg, errs, bad = open_as(br, 'KV', w, h)
@@ -266,11 +315,11 @@ with sync_playwright() as p:
           const mk = (kind, extra) => ({ kind, id: 'x', at: null, tone: 'neutral', ...extra });
           return { groupsHaveKey: groups.every(s => s.id.includes('-' + s.ask.key)), n: groups.length, stale: [s7.isUrgent(mk('stale', { at: now - 36e5 })), s7.isUrgent(mk('stale', { at: now + 36e5 })), s7.isUrgent(mk('stale', { at: null }))],
             missedAsk: s7.isUrgent(mk('ask', { dlDays: null, ask: { st: { deadline: { missed: true } } } })), laterAsk: s7.isUrgent(mk('ask', { dlDays: 5, ask: { st: { deadline: { missed: false } } } })), pastDue: s7.pastDue(mk('write', { at: now - 6e4 })) && !s7.pastDue(mk('missed', { at: now - 6e4 })) && !s7.pastDue(mk('write', { at: now + 6e4 })),
-            words: [s7.laterWords([1]), s7.laterWords([1, 2])] }; }""")
+            words: [s7.laterWords([1]), s7.laterWords([1, 2]), s7.laterWords([{ at: Date.now() + 36e5 * 30 }, { at: null }])] }; }""")
         ok(r['groupsHaveKey'] and r['n'] >= 1, f'{tag}: 15 a group step\'s id holds its kind and person ({r["n"]} groups)')
         ok(r['stale'] == [False, False, False] if False else r['stale'][0] is True and r['stale'][1] is False and r['stale'][2] is False, f'{tag}: 19 a check-testimony step is urgent only when past due ({r["stale"]})')
         ok(r['missedAsk'] and not r['laterAsk'] and r['pastDue'], f'{tag}: 19 an ask past its committee date is urgent; one with days left is not; one word, past due')
-        ok(r['words'] == ['1 more step later', '2 more steps later'], f'{tag}: 7 one phrase, "N more steps later" ({r["words"]})')
+        ok(r['words'][:2] == ['1 more step', '2 more steps'] and re.match(r'^2 more steps · next due (today|tomorrow|\w{3}) \d+:\d\d [AP]M$', r['words'][2]), f'{tag}: 7 one phrase, "N more steps · next due <day time>", no " later" ({r["words"]})')
         r = pg.evaluate("""async () => { const a = await import('/staff7/do_ask.js'), d = await import('/staff6/data.js'); const orig = d.DB.delLegNote; const calls = [];
           d.DB.delLegNote = async (nid, id) => { calls.push(nid); if (nid === 'bad') throw new Error('no'); };
           const u = { parts: [{ bill: { bill_number: 'HB1' }, made: [[{ id: 'bad' }, 1]], closed: [] }, { bill: { bill_number: 'HB2' }, made: [[{ id: 'ok' }, 1]], closed: [] }] };

@@ -64,7 +64,7 @@ with sync_playwright() as p:
     c = pg.evaluate(CHOOSE); t = pg.evaluate(TOAST)
     ok(c['val'] == 'Choose: In person' and c['sub'].startswith('You’re going. Speaking by video instead? Choose Remote.') and c['btn'] == 'Not going', f'file step after I’m going: Choose: In person, "You’re going.", quiet Not going ({c})')
     ok(pg.evaluate("() => getComputedStyle(document.querySelector('.copyrow .gnow')).fontWeight") in ('700', '600', 'bold'), 'file step: "You’re going." is bold')
-    ok(t['on'] and t['undo'] and re.match(r'You’re going to the .+ hearing on (Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday)\.$', t['msg']), f'file step: the toast with Undo ({t["msg"]})')
+    ok(t['on'] and t['undo'] and re.match(r'You’re going to the .+ hearing (today|tomorrow|on (Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday))\.$', t['msg']), f'file step: the toast with Undo ({t["msg"]})')
     shot(pg, 'going_file_on.png')
     r = pg.evaluate("() => ({ b: document.getElementById('goBtn').getBoundingClientRect().bottom, t: document.querySelector('#toast .tin').getBoundingClientRect().top })")
     ok(r['b'] <= r['t'], f'file step 1440x900: the toast does not cover the How we testify row ({r})')
@@ -87,7 +87,7 @@ with sync_playwright() as p:
     ok(c['val'] == 'Choose: Written testimony only', 'Undo of I’m going puts "Written testimony only" back')
     # ---- the other way round: on the Calendar, shows on the File step
     goto(pg, sit); pg.click('#goBtn'); settle(pg); t = pg.evaluate(TOAST); g = pg.evaluate(GOING)
-    ok(g['who'] == 'You' and g['btns'][0] == 'Not going' and re.match(r'You’re going to the .+ hearing on \w+day\.$', t['msg']) and t['undo'], f'calendar I’m going: "You", Not going, toast with Undo ({g}, {t["msg"]})')
+    ok(g['who'] == 'You' and g['btns'][0] == 'Not going' and re.match(r'You’re going to the .+ hearing (today|tomorrow|on \w+day)\.$', t['msg']) and t['undo'], f'calendar I’m going: "You", Not going, toast with Undo ({g}, {t["msg"]})')
     goto(pg, step); c = pg.evaluate(CHOOSE)
     ok(c['val'] == 'Choose: In person' and 'You’re going.' in c['sub'], f'a change made on the Calendar shows on the File step ({c})')
     goto(pg, sit); pg.click('#goBtn'); settle(pg); g = pg.evaluate(GOING)

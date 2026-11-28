@@ -12,7 +12,7 @@ import { roomName, streamOf, hearingAhead, billRef, lateLine } from '../staff6/m
 import { whereWords, actBy } from '../staff6/steps.js';
 import { ic } from './icons7.js';
 import { esc, plainBand, keepWords, btn, toast } from './parts.js';
-import { billName, billNo, cmteWords, dayTime, first, LABEL } from './steps.js';
+import { billName, billNo, cmteWords, dayTime, first, LABEL, stepsFor } from './steps.js';
 import { isAlive, isAtRisk } from './standing.js';
 import { dateWords, whenWords, nameOf, daysTo } from './words.js';
 import { boxHTML } from './find.js';
@@ -47,9 +47,11 @@ function withLeads(set, who, me) {
   if (who.kind === 'all') return set;
   const p = who.kind === 'person' ? who.person : me; if (!p) return set;
   const have = new Set(set.flatMap(x => x.bills.map(b => b.id))), prev = [S.me, S.follows], extra = [];
+  // R-409 pick 8: a bill where this person holds a step (testimony to approve, second, check) is on their Calendar too. stepsFor swaps S.me itself, so it runs outside the swap below.
+  const held = new Set(stepsFor(p).flatMap(s => (s.members ? s.members.map(x => x.bill) : [s.bill]).filter(Boolean).map(b => b.id)));
   try {
     S.me = p; if (p !== prev[0]) S.follows = new Set(Object.entries(S.followersBy || {}).filter(([, ids]) => ids.includes(p.id)).map(([id]) => id));
-    for (const b of S.bills || []) if (b.tracked !== false && (!b.session_year || +b.session_year === +SESSION_YEAR) && !have.has(b.id) && isMine(b)) extra.push(b);
+    for (const b of S.bills || []) if (b.tracked !== false && (!b.session_year || +b.session_year === +SESSION_YEAR) && !have.has(b.id) && (isMine(b) || held.has(b.id))) extra.push(b);
   } finally { [S.me, S.follows] = prev; }
   const by = new Map();
   for (const b of extra) {
@@ -127,7 +129,7 @@ export function calendarModel({ me, open, rt, people, phone }) {
   // ---- what is picked: a sitting, its testimony, a deadline, the week's summary, or (nothing in the address) the next sitting from now, else the summary
   let kind = 'week', item = null, notFoundWhat = '';
   if (who.bad) notFoundWhat = 'that list';
-  else if (id === '') { const next = wk === thisMon ? weekSits.find(s => s.t >= Date.now()) : weekSits[0]; if (next) { kind = 'sitting'; item = next; } }
+  else if (id === '') { const next = wk === thisMon ? weekSits.find(s => s.t >= Date.now()) : weekSits[0]; if (next && !phone) { kind = 'sitting'; item = next; } }   // R-409 LOOK-15: on a phone nothing is preselected, so no sheet sits under the list until a sitting is tapped
   else if (id === 'week') kind = 'week';
   else if (sitId) { if (pickSit) { kind = 'sitting'; item = pickSit; } else notFoundWhat = 'that hearing'; }
   else if (tdId) { if (pickTd) { kind = 'testimony'; item = pickSit; } else notFoundWhat = 'that testimony time'; }
@@ -162,7 +164,7 @@ export function calendarModel({ me, open, rt, people, phone }) {
   const itemRow = (x, d) => x.s ? sitRow(x.s) : tdRow(x.g, ymd(x.g.due) !== d);
   const daysHTML = days.filter(x => !empty || x.dls.length).map(x => `<section aria-labelledby="d-${x.d}"><h3 class="glab" id="d-${x.d}">${esc(whenWords(x.d))}</h3>`
     + (x.dls.length || x.items.length ? `<ul class="srows3">${x.dls.map(dlRow).join('')}${x.items.map(y => itemRow(y, x.d)).join('')}</ul>` : '<p class="hint nothing">Nothing scheduled</p>') + '</section>').join('');
-  const weekOn = okPick && kind === 'week';
+  const weekOn = okPick && kind === 'week' && !(phone && id === '');
   const weekRow = `<ul class="srows3 sessrow"><li><a class="sr3 ir${weekOn ? ' sel' : ''}"${weekOn ? ' aria-current="true"' : ''} id="weekRow" href="${weekHref}"><span class="imark" style="--ic:var(--act)" aria-hidden="true">${ic('calendar')}</span><span class="sv"><b>The week</b><span class="ir2">${esc(rangeOf(wk, addDays(wk, 4)))}${wk === thisMon ? ' · this week' : ''}</span></span></a></li></ul>`;
   const emptyLine = empty ? `<p class="calmnote" id="calEmpty">No hearings for ${esc(whose)} this week.</p>` : '';
   const grid = view === 'week' && !phone;
@@ -321,7 +323,7 @@ export function calendarModel({ me, open, rt, people, phone }) {
   else if (kind === 'deadline') { sheet = deadlineSheet(item); label = 'Deadline'; }
   else { sheet = weekSheet(); label = 'The week'; }
   if (pickDay && !notFoundWhat) { const dp = dayPaper(); if (dp) sheet = `<div class="split">${dp}<div class="sheetp">${sheet}</div></div>`; }
-  return { who, door: 'calendar', backLabel: 'Calendar', col, sheet, picked: id !== '' && !gridHome, label, back: hereHref, bind: bindCal, notFound: !okPick, wide: grid && okPick, split: !!pickDay, weekOf: { mon: wk, sits: weekSits, tds, dls } };
+  return { who, door: 'calendar', backLabel: 'Calendar', col, sheet, picked: id !== '' && !gridHome, listOnly: phone && id === '' && !notFoundWhat, label, back: hereHref, bind: bindCal, notFound: !okPick, wide: grid && okPick, split: !!pickDay, weekOf: { mon: wk, sits: weekSits, tds, dls } };
 }
 
 // Binding: the teammate picker as Issues has it; the two folds (open by default only when the sheet has two columns, then kept in ui so the minute's redraw does not close them); the day paper's and the sheet's scroll kept across that redraw.

@@ -56,3 +56,6 @@
   .mline .ml { min-width: 0; }
   .mline .field { flex: none; width: 100%; }
 }
+/* R-409 pick 1: "Ask by Mar 23" under the Next date on All bills (a separate element, so the date's own words stay as they were); on the phone list it runs on in the same line */
+.atab .dask { display: block; color: var(--muted); font-size: var(--f14); margin-left: calc(var(--sig-icon) + var(--s2)); }   /* under the date's text, not the mark (the .sgm mark's width + the .dl row's gap) */
+@media (max-width: 899px) { .atab .dask { display: inline; margin-left: 0; } .atab .dask::before { content: ' · '; } }
