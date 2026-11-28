@@ -99,3 +99,12 @@ body.l4 .hp-dlg .l4l-end { display: flex; flex-direction: column; align-items: c
 body.l4 .hp-dlg .l4l-end .l4-main, body.l4 .hp-dlg .l4l-end .l4-second { width: 100%; }
 body.l4 .hp-dlg .l4l-end .l4-second[aria-busy] .ic { animation: spin 1s linear infinite; }
 @media (prefers-reduced-motion: reduce) { body.l4 .hp-dlg .l4l-end .l4-second[aria-busy] .ic { animation: none; } }
+
+/* fix round B */
+/* J3: the main button is full width like the outline one under it (an old .l4l-main rule gave it side margins), 16px under the practice note (the column's gap) */
+body.l4 .hp-dlg .l4l-in > .l4l-main { margin: 0; padding: 0; }
+/* "Email the chair instead · 2 min, no account" on one line at 390: 15px, tighter sides */
+body.l4 .hp-dlg .l4l-in > #v2-email { font-size: 15px; padding: 0 10px; }
+/* N5: the recipient's role under the name */
+body.l4 .hp-dlg .l4l-who { display: flex; flex-direction: column; }
+body.l4 .hp-dlg .l4l-role { font: 400 14px/20px var(--font); color: var(--l4-grey); }

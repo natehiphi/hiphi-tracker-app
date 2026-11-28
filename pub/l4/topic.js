@@ -32,12 +32,13 @@ function sideOf(i) {
   const bills = billsOfIssue(i), live = offSeason() ? [] : bills.filter(moving), p = issuePos(live.length ? live : bills, i);
   return p && !/support/.test(p) ? posInfo({ hiphi_position: p })?.text || '' : '';
 }
-const rowOf = ({ i, st }) => {
+export const issuesMoving = key => offSeason() ? 0 : issuesIn(key).filter(i => statusOf(i).g < 4).length;   // Find's best match says the same number
+const rowOf = ({ i, st }, quietRow) => {
   const side = sideOf(i), on = issueFollowed(i);
   return `<a class="l4-row" href="#/issue/${esc(i.slug)}"><span class="l4-mark">${issueMark(i, { size: 44 })}</span><span class="l4-row-text"><span class="l4-row-t">${esc(i.name)}</span>
-    <span class="l4-row-s${st.amber ? ' amber' : ''}">${esc(st.text)}</span>${on ? `<span class="l4-row-s l4t-on">${icon('check', { size: 16 })}${esc(t('Following'))}</span>` : ''}${side ? `<span class="l4-row-s l4t-side">${esc(side)}</span>` : ''}</span><span class="l4-chev">${icon('chevron-right', { size: 20 })}</span></a>`;
+    ${quietRow && st.text === 'Did not advance this year' ? '' : `<span class="l4-row-s${st.amber ? ' amber' : ''}">${esc(st.text)}</span>`}${on ? `<span class="l4-row-s l4t-on">${icon('check', { size: 16 })}${esc(t('Following'))}</span>` : ''}${side ? `<span class="l4-row-s l4t-side">${esc(side)}</span>` : ''}</span><span class="l4-chev">${icon('chevron-right', { size: 20 })}</span></a>`;
 };
-const section = (title, xs) => xs.length ? `<section class="l4-section l4t-sec">${sectionHead(title)}<div class="l4-list">${xs.map(rowOf).join('')}</div></section>` : '';
+const section = (title, xs) => xs.length ? `<section class="l4-section l4t-sec">${sectionHead(title)}<div class="l4-list">${xs.map(x => rowOf(x)).join('')}</div></section>` : '';
 
 function topic(r) {
   const c = catOf(r.key); if (!c) return null;
@@ -53,7 +54,7 @@ function topic(r) {
   const body = `<h1 class="l4-h1 l4t-h1">${esc(c.name)}</h1>${c.description ? `<p class="l4-lede l4t-lede">${esc(c.description)}</p>` : ''}${moved ? `<span class="l4-kicker">${esc(moved === 1 ? t('1 issue moving') : t('{n} issues moving', { n: moved }))}</span>` : ''}${follow}${scene ? `<div class="l4t-scene" aria-hidden="true">${scene}</div>` : ''}`;
   const groups = offSeason() ? section(t('Issues'), all)
     : `${section(t('Needs voices this week'), at(0))}${section(t('Hearing scheduled'), at(1))}${section(t('Waiting for a hearing'), at(2))}${section(t('Still moving'), at(3))}`;
-  const fold = quiet.length ? `<details class="l4t-fold"${live.length ? '' : ' open'}><summary><span class="l4-row-text"><span class="l4-row-t">${esc(t('Nothing moving this year'))}</span><span class="l4-row-s">${esc(names)}</span></span><span class="l4-chev">${icon('chevron-down', { size: 20 })}</span></summary><div class="l4-list">${quiet.map(rowOf).join('')}</div></details>` : '';
+  const fold = quiet.length ? `<details class="l4t-fold"${live.length ? '' : ' open'}><summary><span class="l4-row-text"><span class="l4-row-t">${esc(t('Nothing moving this year'))}</span><span class="l4-row-s">${esc(names)}</span></span><span class="l4-chev">${icon('chevron-down', { size: 20 })}</span></summary><div class="l4-list">${quiet.map(x => rowOf(x, true)).join('')}</div></details>` : '';
   const empty = all.length ? '' : `<p class="l4t-empty">${esc(t('Nothing in {name} yet. Follow it, and new issues come to you as HIPHI takes them up.', { name: c.name }))}</p>`;
   return `<div class="rc-cat l4t">${hero({ top: heroTop({ back: { href: '#/find', label: t('Back to Find') }, right: roundButton('search', t('Search'), { href: '#/find' }) }), body })}<div class="l4t-main">${groups}${empty}${fold}</div></div>`;
 }

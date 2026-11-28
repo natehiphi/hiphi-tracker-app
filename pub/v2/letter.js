@@ -195,7 +195,7 @@ function townField(x) {
 // the same place). The default "Mahalo" is not kept as if they had written it. Empty words fall back to it.
 // The critic's review (30 Oct): the word has a visible "change" beside it, as the name has (a bare underlined word was the only hint), and the
 // name stays directly under it; the ideas and the box open below both.
-const signoffLine = x => `<p class="v2-closing"><span class="v2-cw">${esc(closingOf(x.closing) || 'Mahalo,')}</span>${btn('change', { kind: 'text', sm: true, cls: 'v2-rename v2-signoff', attrs: { 'data-hp': 'v2-closing', id: 'v2-closing', 'aria-expanded': String(!!x.closeOpen), 'aria-label': `Change how you sign off. Now: ${closingOf(x.closing) || 'Mahalo,'}` } })}</p>`;
+const signoffLine = x => `<p class="v2-closing"><span class="v2-cw">${esc(closingOf(x.closing) || 'Mahalo,')}</span>${btn('change', { kind: 'text', sm: true, cls: 'v2-rename v2-signoff', attrs: { 'data-hp': 'v2-closing', id: 'v2-closing', 'aria-expanded': String(!!x.closeOpen), 'aria-label': L4 ? 'Change the closing' : `Change how you sign off. Now: ${closingOf(x.closing) || 'Mahalo,'}` } })}</p>`;
 function signoffOptions(x) {
   if (!x.closeOpen) return '';
   const own = HP.CLOSINGS.includes(x.closing) ? '' : x.closing;
@@ -248,18 +248,18 @@ function l4Email(x) {   // today's field and help line (helper.js emailField), w
 function l4Letter(x) {
   const { h } = x, mail = isEmail(x), parts = HP.partsOf(x), due = mail ? null : dueInfo(h), word = mail ? 'email' : 'letter';
   const ls = lines(x), says = HP.saysBox(x, ['why']);
-  const hint = ls ? '<p class="v2-hint" id="v2-hint">Tap a line to keep it or leave it out.</p>' : mail ? '<p class="v2-hint" id="v2-hint">Read it over and change anything you like.</p>' : '';
+  const hint = mail ? '<p class="v2-hint" id="v2-hint">Read it over and change anything you like.</p>' : ls ? '<p class="v2-hint" id="v2-hint">Tap a line to keep it or leave it out.</p>' : '';
   const nm = x.name.trim();
   const nameBox = `<div class="field l4l-namef"><label for="hp-name">Your name</label>
       <input id="hp-name" name="name" type="text" autocomplete="name" autocapitalize="words" enterkeyhint="done" placeholder="Your full name" value="${esc(x.name)}"${x.errs.name ? ' aria-invalid="true" aria-describedby="hp-name-err"' : ''}>${x.errs.name ? HP.errHTML('name') : ''}</div>`;
-  const to = mail ? `<div class="l4l-to"><p class="l4l-lab">To</p>${x.to.map(t => `<p class="l4l-who">${esc(t.label)}</p>`).join('')}
+  const to = mail ? `<div class="l4l-to"><p class="l4l-lab">To</p>${x.to.map(t => `<p class="l4l-who">${esc(t.label)}${t.role ? `<span class="l4l-role">${esc(t.role)}</span>` : ''}</p>`).join('')}
       <p class="l4l-lab">Subject</p><p class="l4l-subj" data-v2-part="subject">${esc(x.subject)}</p></div>` : '';
   const top = mail ? '' : `<p class="v2-head">${parts.head.split('\n').map(esc).join('<br>')}</p>`;
   const sign = mail ? `<div class="v2-sign">${signoffLine(x)}<p class="l4l-sig" data-l4-name>${esc(nm || 'your name')}</p>${signoffOptions(x)}</div>`
     : `<div class="v2-sign">${signoffLine(x)}${signed(x)}${signoffOptions(x)}</div>`;
   return `${l4Hero(x)}
     <div class="l4l-in${mail ? ' l4l-one' : ''}">
-      <h1 class="l4l-h" id="hp-sh" tabindex="-1">${mail ? 'Your message' : 'Your letter'}</h1>
+      <h2 class="l4l-h" id="hp-sh" tabindex="-1">${mail ? 'Your message' : 'Your letter'}</h2>
       <div class="l4l-stance">${stanceLine(x, hint)}</div>
       ${HP.friendLine(x)}${due?.late ? HP.lateBanner(h) : ''}${HP.welcomeBack()}
       ${mail ? nameBox + to : ''}
