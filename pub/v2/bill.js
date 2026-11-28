@@ -28,7 +28,7 @@ const warnWords = (t, warn) => warn ? `<b class="warn">${esc(t)}</b>` : esc(t);
 // ---------------- what the slide says ----------------
 // The one button is bill.js mainButton (a testimony walkthrough, the ask to the chair, Share, Follow the issue ...), so the page and its
 // docked bar never disagree. Here: the words around it. say is plain text, detail is markup (an amber time), link and done are markup.
-function wordsFor(b, x) {
+export function wordsFor(b, x) {
   const h = x.act?.h || null, late = !!x.act?.late, st = x.st;
   const dl = st.deadline && !st.deadline.missed ? st.deadline : null, chairs = x.chairs.length > 1 ? 'chairs' : 'chair', mail = RMAIL.includes(x.kind);
   const out = { say: '', detail: '', link: '', done: '' };
@@ -78,7 +78,7 @@ function wordsFor(b, x) {
 // Follow this issue: outlined; Following: outlined too, with a check (A-12). A bill with no issue is followed by itself.
 // A newcomer's follow is the one a newcomer has always had (data-bl-newfollow: the profile ask, the moment, the visit's end).
 // Not drawn when the main button already is the follow (a stopped bill whose issue is not followed yet).
-function followHtml(b, x) {
+export function followHtml(b, x) {
   if (followIsMain(b, x)) return '';
   const iss = issuesOf(b), i = iss.length ? textIssue(b) || iss.find(issueFollowed) || iss[0] : null;
   const on = i ? issueFollowed(i) : S.watch.has(b.id), what = i ? 'issue' : 'bill';
@@ -109,7 +109,7 @@ function slide(b, x, main) {
 // ---------------- More about this bill ----------------
 // Its issue, in one line (it was the issue band): the issue's round icon tile in the topic's tint (today's band's look, v2.css), the name, a
 // link to the issue's page. Someone who came by a text keeps the text's level line and its switch (R-299) under it.
-function issueLine(b) {
+export function issueLine(b) {
   const iss = issuesOf(b); if (!iss.length) return '';
   const t = textIssue(b), i = t || iss.find(issueFollowed) || iss[0];
   return `<div class="v2-issue" data-topic="${esc(i.category || '')}"><a class="v2-issuelink" href="#/issue/${esc(i.slug)}"><span class="v2-tile" aria-hidden="true">${icon(issueLead(i))}</span><span class="v2-it">Its issue: <b>${esc(i.name)}</b></span>${icon('chevron-right')}</a>${t ? `<span class="bl-txt">${levelLine(t, TXT)}</span>${levelBox(t, TXT)}` : ''}</div>`;
@@ -118,7 +118,7 @@ function issueLine(b) {
 const rowLine = (b, x) => `What it does, where ${x.law ? 'it ended up' : x.stopped ? 'it stopped' : 'it is'}, who decides`;
 // today's sections, in today's order: the bill's name and what it does, HIPHI's side and Read the bill, its issue, who introduced it,
 // Where it is now with its steps, where the person stands (not on the first screen: the letter asks), then the closed cards.
-function moreBody(b, x) {
+export function moreBody(b, x) {
   const name = nick(b), lede = name && (b.hiphi_summary || cleanDesc(b.description)) ? blurb(b, 320) : '';
   const note = b.sandbox_untracked ? `<div class="notice info bl-note">${icon('info')}<div>This bill is not on HIPHI’s list, so the sandbox has only its number and title. The live tracker shows every bill in full.</div></div>` : '';
   // (The bill's name and number are the small line over the goal, said once: A-14.)
