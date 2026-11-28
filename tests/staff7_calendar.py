@@ -25,7 +25,7 @@ STEPS = "() => [...document.querySelectorAll('a[href^=\"#/do/\"]:not(#rdyGo)')].
 SITS = "root => [...document.querySelectorAll(root + ' [data-sit]')].map(a => [a.dataset.sit, a.innerText.replace(/\\s+/g, ' ').trim()])"
 SESSION_KEYS = ['first_crossover', 'second_triple', 'second_lateral', 'second_decking', 'conference', 'governor']
 # what the data says for a set and a week (Monday, 'YYYY-MM-DD'), read afresh here: sittings {key: bills}, testimony times {key|due: bills}, the Capitol's deadlines {key: date}
-EXPECT = """async ([who, mon]) => { const d = await import('/staff6/data.js'), st = await import('/staff7/standing.js'); const S = d.S;
+EXPECT = """async ([who, mon]) => { const d = await import('/staff6/data.js'), st = await import('/staff7/standing.js'), sp = await import('/staff7/steps.js'); const S = d.S;
   const ymd = t => new Date(t).toLocaleDateString('en-CA', { timeZone: 'Pacific/Honolulu' }), noon = s => new Date(s + 'T12:00:00-10:00').getTime();
   const days = new Set([0,1,2,3,4,5,6].map(i => ymd(noon(mon) + i * 864e5)));
   const me0 = S.me, shown = x => { const w = new Date(noon(x)).getUTCDay(); return w === 6 ? ymd(noon(x) + 2 * 864e5) : w === 0 ? ymd(noon(x) + 864e5) : x; };
@@ -33,8 +33,9 @@ EXPECT = """async ([who, mon]) => { const d = await import('/staff6/data.js'), s
   let ids; if (who === 'all') ids = S.issues.filter(i => !i.archived_at).map(i => String(i.id)); else { const p = who === 'mine' ? S.me : S.advocates.find(a => a.initials === who); ids = withMe(p, () => [...d.myIssueIds()]); }
   const bills = new Map(); for (const id of ids) { const i = S.issues.find(x => String(x.id) === id); if (!i || i.archived_at) continue; for (const b of st.billsOfIssue(i)) if (st.isAlive(b)) bills.set(b.id, b); }
   if (who !== 'all') { const p = who === 'mine' ? me0 : S.advocates.find(a => a.initials === who), pf = S.follows;   // plus any bill the person leads or follows (Home's own reading)
+    const held = new Set(sp.stepsFor(p).flatMap(x => (x.members ? x.members.map(m => m.bill) : [x.bill]).filter(Boolean).map(b => b.id)));   // R-409 pick 8: a bill where the person holds a step (testimony to approve) is on their Calendar
     try { S.me = p; if (who !== 'mine') S.follows = new Set(Object.entries(S.followersBy || {}).filter(([, ids]) => ids.includes(p.id)).map(([id]) => id));
-      for (const b of S.bills) if (b.tracked !== false && (!b.session_year || +b.session_year === +d.SESSION_YEAR) && st.isAlive(b) && d.isMine(b)) bills.set(b.id, b); } finally { S.me = me0; S.follows = pf; } }
+      for (const b of S.bills) if (b.tracked !== false && (!b.session_year || +b.session_year === +d.SESSION_YEAR) && st.isAlive(b) && (d.isMine(b) || held.has(b.id))) bills.set(b.id, b); } finally { S.me = me0; S.follows = pf; } }
   const seen = new Set(), sit = {}, td = {};
   for (const h of S.hearings) { if (h.status === 'cancelled' || !bills.has(h.bill_id)) continue; const dk = h.bill_id + '|' + h.scheduled_at; if (seen.has(dk)) continue; seen.add(dk);
     const k = h.committee.split('/').map(c => c.trim()).sort().join('/') + '|' + new Date(h.scheduled_at).toISOString(); if (days.has(ymd(h.scheduled_at))) sit[k] = (sit[k] || 0) + 1;
@@ -72,7 +73,7 @@ def external_blocker(ctx, bad):
 def open_as(br, who, w, h, hash='#/calendar'):
     ctx = br.new_context(viewport={'width': w, 'height': h}); bad = []; external_blocker(ctx, bad); pg = ctx.new_page(); errs = []
     pg.on('pageerror', lambda e: errs.append(str(e))); pg.on('console', lambda m: errs.append(m.text) if m.type == 'error' and 'Failed to load resource' not in m.text and 'ERR_FAILED' not in m.text else None)
-    pg.goto(f'{BASE}/staff7.html?demo=1' + (f'&as={who}' if who != 'default' else '') + hash); pg.wait_for_selector('.paper', timeout=60000)
+    pg.goto(f'{BASE}/staff7.html?demo=1' + (f'&as={who}' if who != 'default' else '') + hash); pg.wait_for_selector('.paper, .wl a[data-sit]', timeout=60000)
     pg.evaluate("Promise.all([document.fonts.load('600 16px Poppins'), document.fonts.load('400 16px Lato'), document.fonts.load('700 16px Lato'), document.fonts.load('500 16px Poppins')])"); pg.wait_for_timeout(500)
     return pg, errs, bad
 def go(pg, hash): pg.evaluate("h => { window.__staff7TrailReset && window.__staff7TrailReset(); location.hash = h; }", hash); pg.wait_for_timeout(350)
@@ -398,6 +399,16 @@ with sync_playwright() as p:
     ok(pg.locator('.bi[aria-current="page"]').inner_text().strip() == 'Calendar' and pg.locator('#ihd').inner_text() == 'Calendar' and pg.locator('.cgrid').count() == 1, 'Home: that link lands on Calendar, on the week')
     pg.go_back(); pg.wait_for_timeout(300); ok(pg.locator('.bi[aria-current="page"]').inner_text().strip() == 'Home', 'Home: Back returns to Home'); pg.context.close()
 
+    # R-409 pick 8: testimony Kris must approve (HB 1523, "Approve testimony") shows on Kris's own Calendar; the planned sitting is Tue 17 Mar 3:00 PM
+    pg, errs, bad = open_as(br, 'KR', 1440, 900, '#/calendar')
+    held = pg.evaluate("async () => { const d = await import('/staff6/data.js'), sp = await import('/staff7/steps.js'); return sp.stepsFor(d.S.me).filter(s => s.kind === 'approve').map(s => s.bill.bill_number.replace(/\\s/g, '')); }")
+    ok('HB1523' in held, f'KR holds the step Approve testimony on HB 1523 ({held})')
+    card = pg.locator('.cgrid a[data-sit]', has_text='3:00 PM')
+    ok(card.count() >= 1, 'KR Mine: the Tue 17 Mar 3:00 PM sitting of HB 1523 is in the week grid')
+    if card.count():
+        card.first.click(); pg.wait_for_timeout(300); ok('HB 1523' in pg.locator('.paper').last.inner_text().replace('\u00a0', ' '), 'KR Mine: that sitting names HB 1523, a bill Kris approves')
+    pg.context.close()
+
     # ================= phone: the list only, then a picked thing with "Back to Calendar" =================
     pg, errs, bad = open_as(br, 'JM', 390, 844, '#/calendar?view=week')
     ok(pg.locator('#viewWeek').count() == 0 and pg.locator('.cgrid').count() == 0 and pg.locator('.wl').is_visible(), 'phone: no grid and no switch, even from ?view=week: the list shows first')
@@ -422,6 +433,12 @@ with sync_playwright() as p:
     pg.click('#viewList'); pg.wait_for_timeout(250); ok(pg.url.endswith('view=list'), 'List writes view=list')
     ok(not errs and not bad, f'default view: no console error, nothing left 127.0.0.1 ({errs[:1]} {bad[:1]})'); pg.context.close()
     pg, errs, bad = open_as(br, 'KR', 390, 844, '#/calendar')
+    # R-409 LOOK-15: on a phone nothing is preselected, so no sheet and no highlighted row sit under the list until a sitting is tapped
+    ok(pg.evaluate("() => !document.querySelector('.paper') || document.querySelector('.paper').getBoundingClientRect().height === 0 || getComputedStyle(document.querySelector('.paper').closest('.wp') || document.body).display === 'none'") and pg.evaluate("() => document.querySelectorAll('.wl .sr3[aria-current=\"true\"]').length") == 0 and pg.evaluate(NOSIDE), 'phone 390: no sheet shows and no row is marked before a tap, no sideways scroll')
+    ok(pg.evaluate("() => document.documentElement.scrollHeight") < 3000 and pg.locator('.wl').is_visible(), 'phone 390: the page is the list only')
+    snap(pg, 'cal_phone_nosheet', '390x844')
+    pg.locator('.wl a[data-sit]').first.click(); pg.wait_for_timeout(350); ok(pg.locator('.paper').first.is_visible() and pg.locator('.back').count() == 1, 'phone 390: a tap on a sitting then opens its sheet')
+    go(pg, '#/calendar')
     ok(pg.locator('.cgrid').count() == 0 and pg.locator('#weekRow').count() == 1 and pg.locator('#viewWeek').count() == 0, 'phone: #/calendar is the list'); go(pg, '#/calendar?view=list'); ok(pg.locator('#weekRow').count() == 1, 'phone: ?view=list is the list'); pg.context.close()
 
     # ================= every hearing of this week, picked in the grid: five views =================
@@ -587,7 +604,7 @@ with sync_playwright() as p:
                     pg.locator('.paper a.hl').nth(j).click(); pg.wait_for_timeout(250); found += 1
                     if not ('/sitting/' in pg.url and 'view=list' in pg.url and (not who_q or who_q in pg.url) and pg.locator('.kick').first.inner_text().startswith('Hearing ·')): P.append((txt, pg.url[-60:]))
                     else:
-                        day = re.match(r'Hearing (\w{3})', txt).group(1)
+                        day = re.match(r'Hearing (\w+) ?(\d+:\d+ [AP]M)?', txt); day = day.group(1)[:3] if day.group(1) not in ('today', 'tomorrow') else re.search(r'\d+:\d+ [AP]M', txt).group(0)   # R-409: dayTime says "today 1:10 PM" and "tomorrow 9:00 AM" (a weekday otherwise)
                         if day not in pg.locator('.facts').first.inner_text(): P.append((txt, pg.locator('.facts').first.inner_text()))
                     pg.go_back(); pg.wait_for_timeout(200)
         pg.context.close()

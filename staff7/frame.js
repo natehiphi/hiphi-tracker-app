@@ -1,7 +1,7 @@
 // Staff7's frame: boots the practice data, routes between Home, a step and its done moment, and draws the doors, the left list and the right sheet.
 import { S, DB, DEMO, hooks, savePractice, myIssueIds, seedPublicV7 } from '../staff6/data.js';
 import { stepsFor, BUILT, hearingLine, left, memoKey, billNo } from './steps.js';
-import { withMe, homeModel, listsHTML, overviewParts, hearingSheet, waitingSheet, suggestedSheet, bindHome, bindWaiting } from './home.js';
+import { withMe, homeModel, listsHTML, overviewParts, hearingSheet, bindHearing, waitingSheet, suggestedSheet, bindHome, bindWaiting } from './home.js';
 import { stepRow, dueStrip, band, plainBand, btn, esc, toast, clearToast, wireToast, toastHTML } from './parts.js';
 import { writeSheet, bindWrite, sendStep, undoSend } from './do_write.js';
 import { approveSheet, bindApprove, approveStep, undoApprove, sendBackNow } from './do_approve.js';
@@ -319,7 +319,7 @@ function render(opts = {}) {
     const s = open.find(x => x.id === rt.id);
     // R-409: Back from a done page lands on this address again; the step is finished, so show its done page (with Undo) rather than "no longer yours"
     if (!s) { const dn = ctx.finished[rt.id] ? doneSheet(ctx, rt.id, freshDraft) : null; if (dn) { sheet = dn; bindFn = () => bindDone(ctx, rt.id); } else sheet = missingStepSheet(); } else [sheet, bindFn] = sheetFor(s);
-  } else if (rt.r === 'hearing') { sheet = hearingSheet(m, rt.id) || missingSheet(); label = 'Hearing today'; }
+  } else if (rt.r === 'hearing') { sheet = hearingSheet(m, rt.id) || missingSheet(); bindFn = () => bindHearing(m, rt.id); label = 'Hearing today'; }   // R-409 pick 8: I'm going
   else if (rt.r === 'waiting') { sheet = waitingSheet(m, rt.id) || missingSheet(); bindFn = bindWaiting; label = 'Waiting on others'; }
   else if (rt.r === 'ask') { sheet = replySheet(rt.id) || missingSheet(); bindFn = () => bindReply(rt.id, ctx); label = 'Did the chair reply?'; }
   else if (rt.r === 'vice') { sheet = viceSheet(rt.id, ctx, rt.q) || missingSheet(); bindFn = () => bindVice(rt.id, ctx, rt.q); label = 'Ask the vice chair'; }

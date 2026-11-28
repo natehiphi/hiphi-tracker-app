@@ -10,7 +10,7 @@ import { billName, billNo } from './steps.js';
 import { ic } from './icons7.js';
 import { esc, btn, toast } from './parts.js';
 import { bar, needsWords, barMet, sendPublicWords, discardDraftWords, draftWords, saveDraftWords, takeBackChange, takeDownWords, takeDownAsk, WAIT_ON_BILL,
-  NOT_TRACKED, BAND, LEAVE_PUBLIC, LEAVE_SHORT, BACK_HOME, NO_BILL, PREVIEW_HEAD, PREVIEW_TAG, NOT_ON_SITE_YET, SAVE_LATER, SAVED_FOR_TEAM, DISCARD, DISCARD_TOAST,
+  NOT_TRACKED, BAND, LEAVE_PUBLIC, LEAVE_SHORT, BACK_HOME, NO_BILL, PREVIEW_HEAD, PREVIEW_TAG, NOT_ON_SITE_YET, POSITION_NOT_ON_SITE, SAVE_LATER, SAVED_FOR_TEAM, DISCARD, DISCARD_TOAST,
   TAKE_WORDS_DOWN, TAKE_WORDS_DOWN_HELP, WORDS_DOWN_TOAST, TAKE_ASK_DOWN, ASK_DOWN_TOAST, SHOW_ASK_THROUGH, ASK_THROUGH_HELP, ASK_LABEL, ASK_FIELD, ASK_HELP,
   ASK_EXPIRED, ASK_HEARING_LATE, NICKNAME_LABEL, NICKNAME_HELP, NICK_SHORT, SUMMARY_LABEL, SUMMARY_HELP, POINTS_LABEL, POINTS_HELP, ADD_POINT, REMOVE_POINT,
   pointLabel, charsLeft, CHANGE_ON_BILL, TAKE_BACK_BUTTON, SEE_PREVIEW, FOLD_BUTTON, foldLead, pubPositionWords, hearingLine, barRefusal, MONITOR_LINE, BAR_LABEL,
@@ -91,6 +91,8 @@ function previewTag(s) {
   const v = view, B = v.bill, pub = cleanOf(publicWords(B));
   if (v.awaiting) return AFTER_APPROVE;
   const wordsDiffer = WORDS.some(k => JSON.stringify(s.CF[k]) !== JSON.stringify(pub[k])), posDiffer = isLiveBill(B) && (B.position ?? null) !== (B.public_position ?? null);
+  // R-409 pick 10: on the site, words the same, only the position ahead: say so about the position alone
+  if (isLiveBill(B) && !wordsDiffer && posDiffer) return POSITION_NOT_ON_SITE;
   return !isLiveBill(B) || wordsDiffer || posDiffer ? NOT_ON_SITE_YET : '';
 }
 

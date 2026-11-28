@@ -19,6 +19,10 @@ const HOUR = 36e5, DAY = 864e5;
 export function dayTime(t) {
   const d = new Date(t), clock = d.toLocaleTimeString('en-US', { ...HST, hour: 'numeric', minute: '2-digit' });
   const day = d.toLocaleDateString('en-US', { ...HST, weekday: 'short' });
+  // R-409 pick 6: "today 1:10 PM" and "tomorrow 9:00 AM" for those two Hawaii days (the step pages say today); every other day keeps its weekday
+  const ymd = x => new Date(x).toLocaleDateString('en-CA', HST), dn = Math.round((Date.parse(ymd(t)) - Date.parse(ymd(Date.now()))) / DAY);
+  if (dn === 0) return `today ${clock}`;
+  if (dn === 1) return `tomorrow ${clock}`;
   if (Math.abs(d.getTime() - Date.now()) > 6 * DAY) return `${day}, ${d.toLocaleDateString('en-US', { ...HST, month: 'short', day: 'numeric' })}, ${clock}`;
   return `${day} ${clock}`;
 }
@@ -193,19 +197,22 @@ function orphanItems(me) {
 }
 
 // ---- what Home lists (Nate, 14 Nov): To do holds four urgent kinds and "Did we file?"; everything else is one quiet line, "N more steps later" ----
-// testimony due within a day (or past), a letter waiting on this person's approval or second look, a bill about to stop (an ask whose committee deadline is 3 days off or less), and a hearing already past with nothing filed.
+// testimony due within a day (or past), a letter waiting on this person's approval or second look, a bill about to stop (an ask to a chair whose ask-by time is 3 days off or less; R-409 pick 1, it used to be the committee deadline, which is now only the fallback when there is no ask-by time), and a hearing already past with nothing filed.
 export const URGENT_DAYS = 3;
 // Past due, said one way everywhere: the team's time to act has gone (or the letter is late, or an ask's committee date is behind us). A "Did we file?" is a question, not a time.
 export const pastDue = s => s.kind !== 'missed' && s.kind !== 'check' && s.kind !== 'place' && (!!s.late || s.tone === 'overdue' || s.tone === 'late' || (s.at != null && new Date(s.at).getTime() <= Date.now()) || (s.kind === 'ask' && !!s.ask?.st?.deadline?.missed));
 // A "check testimony" step is not one of the four kinds: it waits in the later line unless it is past due. A bill whose committee date has already passed is as urgent as one about to stop.
 export const isUrgent = s => s.kind === 'check' || s.kind === 'place' || noClock(s) || s.kind === 'approve' || s.kind === 'second' || s.kind === 'missed' || s.kind === 'chairfu' || s.kind === 'decide'
-  || (s.kind === 'ask' ? (s.dlDays != null && s.dlDays <= URGENT_DAYS) || pastDue(s) : s.kind === 'stale' ? pastDue(s) : s.at != null && new Date(s.at).getTime() - Date.now() < DAY);
+  || (s.kind === 'ask' ? (s.at != null ? new Date(s.at).getTime() - Date.now() < URGENT_DAYS * DAY : (s.dlDays != null && s.dlDays <= URGENT_DAYS)) || pastDue(s) : s.kind === 'stale' ? pastDue(s) : s.at != null && new Date(s.at).getTime() - Date.now() < DAY);
 const byTime = (x, y) => ((y.kind === 'check' || y.kind === 'place') - (x.kind === 'check' || x.kind === 'place')) || (pastDue(y) - pastDue(x)) || (noClock(x) - noClock(y)) || (x.at ?? Infinity) - (y.at ?? Infinity) || x.id.localeCompare(y.id, 'en', { numeric: true });
 // homeRows(steps) -> the steps To do shows, past due first, then soonest. laterRows(steps) -> the rest, in the order stepsFor gave them.
 export const homeRows = steps => steps.filter(isUrgent).sort(byTime);
 export const laterRows = steps => steps.filter(s => !isUrgent(s));
-// "3 more steps later" (one phrase everywhere), "1 more step later".
-export const laterWords = rest => `${rest.length} more ${rest.length === 1 ? 'step' : 'steps'} later`;
+// R-409 pick 7: "3 more steps · next due Tue 1:00 PM" (the earliest dated step), "1 more step · next due ..."; "3 more steps" when none has a date. Accepts bare numbers (a test passes [1]).
+export const laterWords = rest => {
+  const ats = rest.map(x => x?.at).filter(a => a != null).map(a => new Date(a).getTime()).filter(Number.isFinite);
+  return `${rest.length} more ${rest.length === 1 ? 'step' : 'steps'}${ats.length ? ` · next due ${dayTime(Math.min(...ats))}` : ''}`;
+};
 // The key the page remembers a typed email and its footer under: a step that holds several bills also holds who they are, so a bill joining or leaving never carries old words over.
 export const memoKey = s => s.members?.length > 1 ? `${s.id}|${s.members.map(m => String(m.bill.id)).sort().join(',')}` : s.id;
 

@@ -45,11 +45,18 @@ export async function setGoing(h, on, who = S.me.id) {
   if (on) { if (!goingIds(h).includes(who)) await DB.attend(h.id, true, who); return; }
   for (const r of sittingRows(h)) if ((S.attend?.[r.id] || []).includes(who)) await DB.attend(r.id, false, who);
 }
-const dayName = h => new Date(h.scheduled_at).toLocaleDateString('en-US', { weekday: 'long', timeZone: 'Pacific/Honolulu' });
+const hstDay = t => new Date(t).toLocaleDateString('en-CA', { timeZone: 'Pacific/Honolulu' });
+// R-409: "today" and "tomorrow" when the hearing is, else the weekday ("on Monday")
+const dayName = h => {
+  const t = new Date(h.scheduled_at).getTime(), day = hstDay(t);
+  if (day === hstDay(Date.now())) return 'today';
+  if (day === hstDay(Date.now() + 864e5)) return 'tomorrow';
+  return `on ${new Date(t).toLocaleDateString('en-US', { weekday: 'long', timeZone: 'Pacific/Honolulu' })}`;
+};
 // The toast for a change, with the words for the person it is about (an admin may add a teammate).
 export const goingToast = (h, on, who = S.me.id) => {
   const mine = who === S.me?.id, nm = mine ? 'You’re' : `${first(advocate(who))} is`;
-  return on ? `${nm} going to the ${cmteWords(h.committee)} hearing on ${dayName(h)}.` : `${mine ? 'You’re' : `${first(advocate(who))} is`} not going to the ${cmteWords(h.committee)} hearing.`;
+  return on ? `${nm} going to the ${cmteWords(h.committee)} hearing ${dayName(h)}.` : `${mine ? 'You’re' : `${first(advocate(who))} is`} not going to the ${cmteWords(h.committee)} hearing.`;
 };
 // Change one person's attendance, say it, and offer Undo; `after` redraws the page from the data.
 export async function changeGoing(h, on, who, after) {
@@ -99,7 +106,7 @@ export function fileSheet(s, ctx) {
   const hold = holdFor(s.bill, s.draft);   // gap B: while held, the box says why and nothing offers to file (no Submit, no "I already filed it")
   h += '<div class="pbody">' + (hold ? holdBox(hold, s.bill) : '') + dueStrip(s, { hearing: hearingLine(s.hearing) });
   h += `<div class="stgrid"><div class="stmain">${approvedLine(s)}${letterRow(s, ctx, { pdf: true, pos: false })}`
-    + `<h2 class="sh">The Capitol’s form asks</h2>${code ? `<p class="hint">Log in, press Submit Testimony and pick the ${esc(code)} hearing.</p>` : ''}<div class="copyrows" id="copyRows">${answerRows(s)}</div></div></div>`;
+    + `<h2 class="sh">The Capitol’s form asks</h2>${code ? `<p class="hint">Log in with your own Capitol account, press Submit Testimony and pick the ${esc(code)} hearing.</p>` : ''}<div class="copyrows" id="copyRows">${answerRows(s)}</div></div></div>`;
   return h + `<div id="flSlot" class="fslot">${hold ? '' : foot(s, ctx)}</div><p class="errt" id="flErr" role="alert" hidden></p></div></div>`;
 }
 

@@ -68,7 +68,7 @@ with sync_playwright() as p:
     ok(pg.evaluate("() => /^HIPHI’s position .+ · .+/.test(document.getElementById('iPos').innerText.replace(/\\s+/g, ' ').trim())"), 'the position line reads "HIPHI\'s position ... · ... lead"')
     st = pg.evaluate("() => [...document.querySelectorAll('#iStat .bln')].map(p => p.innerText.replace(/\\s+/g, ' ').trim())")
     ok(1 <= len(st) <= 2 and st[0].startswith(('Hearing ', 'Needs a hearing by ')) , f'where the issue stands is at most two lines, the most urgent first ({st})')
-    ok(pg.locator('#iStat .bmv a.btn.quiet').count() <= 1 and pg.locator('#iStat .btn.filled').count() == 0, 'at most one outlined "Your move" button, never filled')
+    ok(pg.locator('#iStat .bmv a.btn.filled').count() <= 1 and pg.locator('#iStat .btn.quiet').count() == 0 and pg.locator('.pbody .btn.filled').count() == pg.locator('#iStat .bmv a.btn.filled').count(), 'R-409: "Your move" is a filled button, at most one, and the only filled button on the page')
     # the table
     ok(pg.locator('#tBills caption.sr').count() == 1, 'the table has a caption for a screen reader')
     th = pg.evaluate("() => [...document.querySelectorAll('#tBills thead th')].map(t => [t.getAttribute('scope'), t.innerText.trim(), Math.round(t.getBoundingClientRect().height), parseInt(getComputedStyle(t).fontWeight)])")
@@ -104,6 +104,27 @@ with sync_playwright() as p:
     # a goal
     pg.click('#iGoalGo'); pg.fill('#iGoalIn', 'Get one bill through the Senate this session.'); pg.click('#iGoalSave'); pg.wait_for_timeout(400)
     ok('Get one bill through the Senate' in pg.inner_text('#iFacts') and pg.locator('#iGoalF').count() == 0, 'a goal saves and shows')
+    # R-409 pick 9: an admin changes the description; "Changed by" shows; Undo takes both back
+    old = pg.inner_text('#iFacts')
+    ok(pg.locator('#iDescGo').count() == 1 and pg.locator('#iDescBy').count() == 0, 'an admin sees Change on "What we want", and no "Changed by" line yet')
+    pg.click('#iDescGo'); pg.wait_for_selector('#iDescIn'); pg.fill('#iDescIn', 'Keep e-cigarettes away from children.'); pg.click('#iDescSave'); pg.wait_for_timeout(400)
+    ok('Keep e-cigarettes away from children.' in pg.inner_text('#iFacts') and pg.locator('#iDescF').count() == 0, 'the new description saves and shows')
+    ok(re.match(r'^Changed by \w+ · \w{3}, \w{3} \d{1,2}$', pg.inner_text('#iDescBy').strip()), f'"Changed by" line shows ({pg.locator("#iDescBy").inner_text()!r})')
+    ok(pg.inner_text('#toast').strip().startswith('Saved. The public site now shows these words.') and pg.locator('#toastUndo').is_visible(), 'the toast says "Saved. The public site now shows these words." with Undo')
+    # R-409 critic 1: the admin's change is on the 30-day list on Public words; Undo takes it away
+    rowt = pg.evaluate("() => { const e = document.getElementById('iDescBy'); const r = document.querySelector('#iDescGo').closest('p'); return { sameLine: r.contains(e), tag: !!r.querySelector('.to'), tagText: r.querySelector('.to')?.textContent }; }")
+    ok(not rowt['sameLine'] and rowt['tag'] and rowt['tagText'] == 'Shown on the public site', f'critic 5: the tag and Change share one quiet line, "Changed by" is under it ({rowt})')
+    ok(pg.evaluate("async () => (await import('/staff7/admin_log.js')).recentEntries().length") == 1, 'critic 1: the save is in the 30-day record')
+    pg.click('#toastUndo'); pg.wait_for_timeout(500)
+    ok(pg.locator('#iDescBy').count() == 0 and 'Keep e-cigarettes away from children.' not in pg.inner_text('#iFacts') and pg.inner_text('#iFacts').split('Our goal')[0] == old.split('Our goal')[0], 'Undo puts the old words back and takes the "Changed by" line away')
+    ok(pg.evaluate("async () => (await import('/staff7/admin_log.js')).recentEntries().length") == 0, 'critic 1: Undo takes the entry out of the 30-day record')
+    # saved again, the change is on the Public words list (what the admin did reaches the public site with nobody approving it)
+    pg.click('#iDescGo'); pg.wait_for_selector('#iDescIn'); pg.fill('#iDescIn', 'Keep e-cigarettes away from children.'); pg.click('#iDescSave'); pg.wait_for_timeout(400)
+    iid_hash = pg.evaluate("() => location.hash")
+    pg.evaluate("() => { location.hash = '#/public'; }"); pg.wait_for_selector('#pubRoot'); pg.wait_for_timeout(400)
+    rt = pg.inner_text('#pubRoot')
+    ok(re.search(r'What we want changed by \w+ · \w{3}, \w{3} \d{1,2}', rt) is not None and pg.locator('#pubRoot a.pl-link[href^="#/issue/"]', has_text='What we want changed by').count() == 1, 'critic 1: Public words lists the admin\'s "What we want" change, linking to the issue')
+    pg.evaluate("h => { location.hash = h; }", iid_hash); pg.wait_for_selector('#iNoteOpen'); pg.wait_for_timeout(300)
     # a note
     pg.wait_for_selector('#iNoteOpen'); pg.click('#iNoteOpen'); pg.fill('#iNoteIn', 'Called the committee clerk; we are on the list.'); pg.wait_for_timeout(100)
     ok('Practice copy: this note is not saved' in pg.inner_text('#iNoteBox'), 'the note box says the practice note is not saved')
@@ -194,10 +215,21 @@ with sync_playwright() as p:
     ok(pg.locator('#iLeadGo').count() == 0 and pg.locator('#iGoalGo').count() == 0 and pg.locator('#iTpGo').count() == 0, '"Change the lead", the goal and the talking points have no buttons for someone who does not lead it')
     ok(pg.locator('#iLook').count() == 0 and 'Look only' not in pg.inner_text('main') and pg.locator('#iStat .bmv').count() == 0, 'no separate "Look only" line, and no step offered')
     ok(re.search(r'(leads|Nobody leads yet)$', pg.inner_text('#iPos').strip()), f'the position line names the lead ({pg.inner_text("#iPos").strip()!r})')
+    ok(pg.locator('#iDescGo').count() == 0, 'R-409: no description Change button for a non-admin')
+    nr = pg.evaluate("() => { const r = [...document.querySelectorAll('#iFacts > *')].map(e => e.innerText); const t = document.querySelector('#iFacts .to'); const lbl = [...document.querySelectorAll('#iFacts *')].find(e => e.textContent.trim() === 'What we want'); return { tag: t && [...document.querySelectorAll('#iFacts .to')].map(x => x.textContent), by: !!document.getElementById('iDescBy'), hint: !!document.querySelector('#iFacts p.hint .to') }; }")
+    ok(not nr['by'] and not nr['hint'] and 'shown on the public site' in (nr['tag'] or []), f'critic 5: a non-admin\'s "What we want" row is as before, words then the tag ({nr})')
     ok(pg.locator('#iNoteOpen').count() == 1, 'a note can still be added')
     snap(pg, 'F_issue_lookonly.png')
     ok(not errs and not bad, 'no console error, nothing left 127.0.0.1')
     pg.context.close()
+
+    # R-409: the two other non-admins see no description button, even on an issue they lead
+    for who in ('KR', 'KV'):
+        pg, ctx = open_as(br, who, 1440, 900, '#/issues')
+        r = pg.evaluate("async () => { const d = await import('/staff6/data.js'); const m = d.S.me; const i = d.S.issues.find(i => i.owner_id === m.id && !i.archived_at && i.status !== 'draft') || d.S.issues.find(i => !i.archived_at); return { adm: !!m.is_admin, id: i.id }; }")
+        go(pg, f'#/issue/{r["id"]}')
+        ok(not r['adm'] and pg.locator('#iDescGo').count() == 0, f'{who}: not an admin, and no description Change button')
+        pg.context.close()
 
     # ============================================================ a phone
     pg, ctx = open_as(br, 'NT', 390, 844, f'#/issue/{m["id"]}'); errs, bad = ctx._errs, ctx._bad

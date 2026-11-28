@@ -7,9 +7,11 @@ import { leadIds } from './bill_words.js';
 import { billName, billNo } from './steps.js';
 import { esc, personMark, toast } from './parts.js';
 import { ic } from './icons7.js';
+import { recentEntries } from './admin_log.js';
+import { dateWords } from './words.js';
 import { missingLine, readyLine, sentBackLine, saveDraftWords, draftWords, takeBackChange, TAKEN_BACK_HELP, TAKE_BACK_BUTTON, BAND, LEAVE_PUBLIC, LEAVE_SHORT,
   waitingState, APPROVED_STATE, WITHDRAWN_POSITION, positionChange, whatChanged, CHANGE_NAMES, OTHER_LABELS, sentAt, hearingDay, NOTHING_WAITS, LIST_WAITING, LIST_TO_WRITE,
-  LIST_YOURS, LIST_WAITING_HELP, LIST_TO_WRITE_HELP, LIST_YOURS_HELP, PUBLIC_WORDS_HEAD, TAKEN_BACK, firstWordsOf, isFirstWords } from './public_data.js';
+  LIST_YOURS, LIST_RECENT, LIST_RECENT_HELP, NO_RECENT, LIST_WAITING_HELP, LIST_TO_WRITE_HELP, LIST_YOURS_HELP, PUBLIC_WORDS_HEAD, TAKEN_BACK, firstWordsOf, isFirstWords } from './public_data.js';
 
 const enc = encodeURIComponent, $ = id => document.getElementById(id);
 const normNo = s => String(s ?? '').replace(/\s/g, '').toUpperCase();
@@ -77,6 +79,10 @@ export const mineRows = () => {
   return out;
 };
 
+// R-409 pick 9: every public change decided in the last 30 days, anyone's, newest first (an admin's list). A taken-down change is a withdrawn one with taken_down set.
+export const decidedRows = () => (S.publicChanges || []).filter(x => ['approved', 'sent_back', 'withdrawn', 'taken_down'].includes(x.status) && x.decided_at && Date.now() - new Date(x.decided_at) < 30 * 864e5)
+  .sort((a, b) => String(b.decided_at).localeCompare(String(a.decided_at)));
+
 // Home's counts (design 6): waiting for an admin, bills to write, and the person's own changes that wait on Nate or were sent back.
 export function counts(me = S.me) {
   return { waitingForMe: waitingRows(me).length, toWrite: toWriteRows(me).length, mine: mineRows().filter(r => r.pc.status === 'waiting' || r.pc.status === 'sent_back').length };
@@ -122,12 +128,33 @@ function mineRow({ pc, parts }) {
   return `<li class="pl-row">${main}${act}</li>`;
 }
 
+// "Taken down by Kris · Wed Mar 11": who decided it, and the day in Honolulu (R-409 pick 9). Rows are links to the bill's public words; an issue or list change has no page, so it is still.
+const dayOf = t => dateWords(t);   // the app's own day form, with its comma (R-409 critic 10)
+function recentRow(pc) {
+  const t = targetOf(pc), who = firstOf(pc.decided_by);
+  const verb = pc.status === 'approved' ? 'Approved' : pc.status === 'sent_back' ? 'Sent back' : (pc.status === 'taken_down' || pc.taken_down) ? 'Taken down' : TAKEN_BACK;
+  const body = `<span class="pl-body"><span class="pl-title"><span class="pl-name">${esc(t.name)}</span>${t.no ? `<span class="pl-no">${esc(t.no)}</span>` : ''}</span>`
+    + `<span class="pl-meta">${esc(`${verb} by ${who} · ${dayOf(pc.decided_at)}`)}</span></span>`;
+  return `<li class="pl-row">${t.bill ? `<a class="pl-link" href="#/public/${enc(normNo(t.bill.bill_number))}">${body}${chev}</a>` : `<div class="pl-link pl-still">${body}</div>`}</li>`;
+}
+
+// R-409 critic 1: an admin's own change to a published issue's words (admin_log.js) reaches the public site with nobody approving it, so it is listed here too.
+// The record is in memory only on the practice copy; a lasting one comes with the move to the real database.
+function issueWordsRow(en) {
+  const is = (S.issues || []).find(x => x.id === en.issueId);
+  return `<li class="pl-row"><a class="pl-link" href="#/issue/${enc(en.issueId)}"><span class="pl-body"><span class="pl-title"><span class="pl-name">${esc(is ? (is.name || is.title || '') : 'An issue')}</span></span>`
+    + `<span class="pl-meta">${esc(`What we want changed by ${en.by} · ${dayOf(en.at)}`)}</span></span>${chev}</a></li>`;
+}
+const recentList = () => [...decidedRows().map(pc => ({ t: pc.decided_at, html: recentRow(pc) })), ...recentEntries().map(en => ({ t: en.at, html: issueWordsRow(en) }))]
+  .sort((a, b) => String(b.t).localeCompare(String(a.t))).map(x => x.html);
+
 // ---------------------------------------------------------------------------------- the page
 export function publicListPage({ q, back = '' }) {
   const me = S.me, admin = !!me?.is_admin;
-  const wait = waitingRows(me).map(waitingRow), write = toWriteRows(me).map(writeRow), mine = mineRows().map(mineRow);
+  const wait = waitingRows(me).map(waitingRow), write = toWriteRows(me).map(writeRow), mine = mineRows().map(mineRow), recent = admin ? recentList() : [];
   const parts = [
     admin && wait.length ? section(LIST_WAITING, LIST_WAITING_HELP, wait) : '',
+    admin ? section(LIST_RECENT, LIST_RECENT_HELP, recent.length ? recent : [`<li class="pl-none">${esc(NO_RECENT)}</li>`]) : '',
     write.length ? section(LIST_TO_WRITE, LIST_TO_WRITE_HELP, write) : '',
     mine.length ? section(LIST_YOURS, LIST_YOURS_HELP, mine) : '',
   ];

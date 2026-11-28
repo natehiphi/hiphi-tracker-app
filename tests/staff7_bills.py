@@ -17,7 +17,7 @@ NOSIDE = "() => document.documentElement.scrollWidth <= innerWidth && [...docume
 ROWS = """() => [...document.querySelectorAll('#aTab tbody tr')].map(tr => { const g = s => tr.querySelector(s), t = e => e ? e.innerText.replace(/\\s+/g, ' ').trim() : '', cs = getComputedStyle;
   const pe = g('.c-pos b') || g('.c-pos span');
   return { no: tr.dataset.no, stopped: tr.classList.contains('stopped'), nick: !!g('.bsub2'), bill: t(g('a.bn')), sub: t(g('.bsub2') || g('.bdesc')), issue: t(g('.issl')), issueHref: g('.issl') ? g('.issl').getAttribute('href') : '', led: t(g('.ledby')), href: g('a.bn').getAttribute('href'),
-    pos: t(g('.c-pos')), posBold: pe ? +cs(pe).fontWeight >= 700 : false, posMuted: pe ? cs(pe).color : '', lead: g('.c-lead') ? t(g('.c-lead')) : null, coal: t(g('.c-coal')), w1: t(g('.c-where .w1')), w2: t(g('.c-where .w2')), wlabel: g('.c-where') ? (g('.c-where').getAttribute('aria-label') || '') : '', wicon: !!g('.c-where svg, .c-where img'), ccn: tr.querySelectorAll('.c-where .cc[title]').length, where: [t(g('.c-where .w1')), t(g('.c-where .w2'))].filter(Boolean).join(' · '), next: t(g('.c-next')), amber: !!g('.dl.amber'), icon: !!g('.c-next svg') }; })"""
+    pos: t(g('.c-pos')), posBold: pe ? +cs(pe).fontWeight >= 700 : false, posMuted: pe ? cs(pe).color : '', lead: g('.c-lead') ? t(g('.c-lead')) : null, coal: t(g('.c-coal')), w1: t(g('.c-where .w1')), w2: t(g('.c-where .w2')), wlabel: g('.c-where') ? (g('.c-where').getAttribute('aria-label') || '') : '', wicon: !!g('.c-where svg, .c-where img'), ccn: tr.querySelectorAll('.c-where .cc[title]').length, where: [t(g('.c-where .w1')), t(g('.c-where .w2'))].filter(Boolean).join(' · '), next: t(g('.c-next .dl')), ask: t(g('.c-next .dask')), amber: !!g('.dl.amber'), icon: !!g('.c-next svg') }; })"""
 HEADS = "() => [...document.querySelectorAll('#aTab thead th')].map(th => ({ text: th.innerText.trim(), scope: th.getAttribute('scope'), sort: th.getAttribute('aria-sort'), id: th.querySelector('button').id }))"
 COUNT = "() => (document.getElementById('abCount') || {}).innerText || ''"
 H1 = "() => [...document.querySelectorAll('main h1')].find(h => h.getBoundingClientRect().width > 0)?.innerText.trim()"
@@ -192,6 +192,9 @@ with sync_playwright() as p:
     # amber: exactly the at-risk bill (SB 11 on the practice clock), a deadline and never a hearing
     amb = [r['no'] for r in rs if r['amber']]
     ok(amb == ['SB11'] and byno['SB11']['icon'] and re.fullmatch(r'by \w{3}, \w{3} \d+ · \d+ days?', byno['SB11']['next']), f'Everyone: exactly one amber row, SB 11 ("{byno["SB11"]["next"]}"); {amb}')
+    # R-409 pick 1: the ask-by date is a second small element under the date; the date's own words (checked above with fullmatch) are unchanged
+    askd = [r for r in rs if r['ask']]
+    ok(all(re.fullmatch(r'Ask by \w{3}, \w{3} \d+', r['ask']) and r['next'].startswith('by ') for r in askd) and all(not r['ask'] for r in rs if r['stopped']), f'Everyone: the ask-by date is its own element "Ask by Mar 23", only beside a deadline ({len(askd)} rows; {[(r["no"], r["ask"]) for r in askd[:2]]})')
     AMB = model(pg, """const v = B.viewOf({ kind: 'all', code: 'all' }, S.me), ses = I.sessionOf(I.setFor({ kind: 'all', code: 'all' }, S.me)), row = ses.next.row; return v.recs.filter(r => r.alive && St.isAtRisk(r.b) && !r.next.amber).map(r => r.no).concat(v.recs.filter(r => r.next.amber && !St.isAtRisk(r.b)).map(r => 'x' + r.no));""")
     ok(not AMB, f'amber is exactly what the app\'s at-risk rule says (isAtRisk) ({AMB})')
     pg.evaluate("() => { document.querySelector('#aTab tr[data-no=\"SB11\"]').scrollIntoView({ block: 'center' }); }"); pg.wait_for_timeout(200)

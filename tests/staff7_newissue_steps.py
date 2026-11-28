@@ -22,6 +22,7 @@ def snap(pg, name):
     if SHOTS: pg.screenshot(path=os.path.join(SHOTS, name))
 def redraw(pg): pg.evaluate("() => window.__staff7Render({})"); pg.wait_for_timeout(400)
 def rows(pg, sec): return pg.evaluate("(id) => [...document.querySelectorAll('#' + id + ' ~ ul > li, #' + id + ' + ul > li')].map(li => li.innerText.replace(/\\s+/g, ' ').trim())", sec)
+FINL = lambda pg: next((t for t in pg.evaluate(TODO) if t.startswith('Finish a new issue')), '')   # R-409: find the step by its words, not by position (a Sort row can be last)
 TODO = "() => [...document.querySelectorAll('#hs ~ ul.srows3 > li')].map(li => li.innerText.replace(/\\s+/g, ' ').trim())"
 WAIT = "() => [...document.querySelectorAll('#hw ~ ul > li')].map(li => li.innerText.replace(/\\s+/g, ' ').trim())"
 H1 = "() => document.querySelector('main h1')?.innerText.trim()"
@@ -51,7 +52,8 @@ with sync_playwright() as p:
     todo = pg.evaluate(TODO); fin = [t for t in todo if t.startswith('Finish a new issue')]
     ok(len(fin) == 1 and 'Sample finish draft' in fin[0], f'the starter has the step "Finish a new issue · Sample finish draft" ({fin})')
     ok('A description, a goal and three talking points to write, and a bill to put on it' in fin[0], 'its line names everything missing, as words to write and a bill to put on it')
-    ok(todo.index(fin[0]) == len(todo) - 1 and len(todo) > 1, f'it sits below the timed steps (last of {len(todo)})')
+    steps_ = [t for t in todo if not t.startswith('Sort ')]   # R-409: the standing "Sort N new bills" row, when the person sorts, is always the very last row (no clock, not a step)
+    ok(steps_.index(fin[0]) == len(steps_) - 1 and len(steps_) > 1 and (len(steps_) == len(todo) or todo[-1].startswith('Sort ')), f'it sits below the timed steps (last of {len(steps_)} steps; a Sort row, if any, comes after it)')
     ok('Finish a new issue' not in pg.evaluate(SUB), 'it is never First up')
     sr = pg.locator('#hs ~ ul.srows3 a', has_text='Finish a new issue').first
     ok(sr.locator('.stm').count() == 0, 'it has no clock on its row')
@@ -59,13 +61,13 @@ with sync_playwright() as p:
 
     # each step of the line follows the data
     pg.evaluate(SET, [DID, {'description': 'Sample words about the change.'}])
-    ok('A goal and three talking points to write, and a bill to put on it' in pg.evaluate(TODO)[-1], 'with a description, the line starts at "A goal and three talking points to write, and a bill to put on it"')
+    ok('A goal and three talking points to write, and a bill to put on it' in FINL(pg), 'with a description, the line starts at "A goal and three talking points to write, and a bill to put on it"')
     pg.evaluate(SET, [DID, {'goal': 'Sample goal text.'}])
-    last = pg.evaluate(TODO)[-1]; ok('Three talking points to write, and a bill to put on it' in last, f'with a goal, it says "Three talking points to write, and a bill to put on it" ({last})')
+    last = FINL(pg); ok('Three talking points to write, and a bill to put on it' in last, f'with a goal, it says "Three talking points to write, and a bill to put on it" ({last})')
     pg.evaluate(SET, [DID, {'talking_points': ['Sample talking point one', 'Sample talking point two']}])
-    ok('Three talking points to write' in pg.evaluate(TODO)[-1], 'two talking points are not three: the line still names them')
+    ok('Three talking points to write' in FINL(pg), 'two talking points are not three: the line still names them')
     pg.evaluate(SET, [DID, {'talking_points': ['Sample talking point one', 'Sample talking point two', 'Sample talking point three']}])
-    last = pg.evaluate(TODO)[-1]; ok('A bill to put on it' in last and 'talking points' not in last, f'with three talking points, only "A bill to put on it" is left ({last})')
+    last = FINL(pg); ok('A bill to put on it' in last and 'talking points' not in last, f'with three talking points, only "A bill to put on it" is left ({last})')
     # it opens the draft's page
     pg.locator('#hs ~ ul.srows3 a', has_text='Finish a new issue').first.click(); pg.wait_for_selector('#dBlock'); pg.wait_for_timeout(400)
     ok(pg.evaluate("() => location.hash").startswith(f'#/issue/{DID}'), 'the step opens the draft\'s own page')

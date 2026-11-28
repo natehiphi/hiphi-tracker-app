@@ -331,7 +331,7 @@ with sync_playwright() as p:
     HOMEROW = "() => [...document.querySelectorAll('.sr3')].map(a => a.innerText.replace(/\\s+/g, ' ').trim()).filter(t => t.startsWith('Look over'))"
     # a fresh visit: the practice copy's own four lead changes show to the admin, and to nobody else
     pg, _ = open_as(br, 'NT', 1440, 900, hash='#/')
-    ok(pg.evaluate(HOMEROW) == ['Look over 4 lead changes today'], f'10 NT: a fresh visit shows "Look over 4 lead changes" ({pg.evaluate(HOMEROW)})')
+    ok(pg.evaluate(HOMEROW) == ['Look over 4 lead changes Today'], f'10 NT: a fresh visit shows "Look over 4 lead changes" ({pg.evaluate(HOMEROW)})')
     snap(pg, 'team_1440_home_nt_fresh.png')
     go(pg, '#/do/leads'); fr = pg.evaluate("() => [...document.querySelectorAll('.lcr .lc1')].map(e => e.innerText.trim())")
     ok(len(fr) == 4 and any(t.startswith('Kris gave 5 bills to Lauren') for t in fr) and any(t.startswith('Patrick gave ') and t.endswith(' to May Rose') for t in fr) and any(t.startswith('Rick gave ') and t.endswith(' to Kevin') for t in fr) and any(t.startswith('Kris took ') for t in fr), f'10 practice: the four changes are the drawing\'s ({fr})')
@@ -343,7 +343,7 @@ with sync_playwright() as p:
     # a take as KR shows up for NT in the same tab
     nid = pg.evaluate("""async () => { const d = await import('/staff6/data.js'), tm = await import('/staff7/team_data.js'); const b = d.S.bills.find(x => x.tracked !== false && x.position && x.position !== 'monitor' && !(d.S.assignments[x.id] || []).includes(d.S.me.id)); tm.setLead(b.id, d.S.me.id); return b.id; }""")
     pg.goto(f'{BASE}/staff7.html?demo=1&as=NT#/'); pg.wait_for_selector('.paper', state='attached'); pg.wait_for_timeout(800)
-    ok(pg.evaluate(HOMEROW) == ['Look over 5 lead changes today'], f'10 carry-over: a take as KR shows for NT in the same tab ({pg.evaluate(HOMEROW)})')
+    ok(pg.evaluate(HOMEROW) == ['Look over 5 lead changes Today'], f'10 carry-over: a take as KR shows for NT in the same tab ({pg.evaluate(HOMEROW)})')
     pg.close()
     pg, _ = open_as(br, 'KR', 1440, 900, hash='#/'); pg.evaluate(SEED3); pg.wait_for_timeout(300)
     ok(pg.evaluate(HOMEROW) == [], '10 KR: not an admin, so no step even with changes waiting')
@@ -351,7 +351,7 @@ with sync_playwright() as p:
     pg.close()
     pg, _ = open_as(br, 'NT', 1440, 900, hash='#/'); info = pg.evaluate(SEED3); pg.wait_for_timeout(300)
     row = pg.evaluate(HOMEROW)
-    ok(row == ['Look over 4 lead changes today'], f'10 NT: ONE step "Look over 4 lead changes", a group counted as one, with "today" ({row})')
+    ok(row == ['Look over 4 lead changes Today'], f'10 NT: ONE step "Look over 4 lead changes", a group counted as one, with "Today" ({row})')
     ok(pg.locator('a.sr3[href="#/do/leads"] svg').count() == 1, '10 NT: the step has an icon')
     snap(pg, 'team_1440_home_admin.png')
     pg.locator('a.sr3[href="#/do/leads"]').click(); pg.wait_for_timeout(400)

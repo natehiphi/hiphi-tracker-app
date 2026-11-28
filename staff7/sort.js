@@ -2,11 +2,12 @@
 // (what it does and the four fields: Position, Issue, Coalition, Lead), and three ways to decide: Track, Not for us, Skip for now. Every decision shows a toast with Undo for 10 seconds, and
 // "Just sorted" keeps this visit's decisions with an Undo each. The data side (queue, groups, defaults, the calls) is sort_data.js; the practice copy does it all in memory.
 // State is kept in sort_data.js (U), never in the page, because render() replaces #app on every render and on a timed tick: what was chosen on each bill, the list's scroll, what is open.
-import { S, DB, capitolUrl } from '../staff6/data.js';
+import { S, DB, capitolUrl, advocate } from '../staff6/data.js';
+import { dayWords } from './ask_data.js';
 import { keysOn } from '../staff6/ui.js';
 import { ic } from './icons7.js';
 import { esc, btn, toast, clearToast } from './parts.js';
-import { billName, billNo, posWords } from './steps.js';
+import { billName, billNo, posWords, first } from './steps.js';
 import { cmteLabel, codesOf } from './bill_words.js';
 import { sponsorsHTML } from './bill.js';
 import { bui } from './bill.js';
@@ -48,6 +49,14 @@ function justSorted(open) {
   const rows = ds.map(d => `<li><div class="sr3 lt jr"><span class="sv"><b>${esc(D.spaced(d.no))}</b> <span class="stm">${esc(d.text)}</span></span>${btn('Undo', { kind: 'text', attrs: `data-undo="${esc(d.id)}" aria-label="${esc(`Undo ${D.spaced(d.no)}: ${d.text}`)}"` })}</div></li>`).join('');
   return `<section class="jgrp" aria-label="Just sorted"><button class="btn text qt" type="button" id="jsBtn" aria-expanded="${open}" aria-controls="jsList">Just sorted · ${ds.length}${ic('chevron-down')}</button><ul class="srows3" id="jsList"${open ? '' : ' hidden'}>${rows}</ul></section>`;
 }
+// R-409 critic 11: <strong>, not <b>, so the number and "· Not for us" share the first line (the Just sorted rule makes a b a block)
+// R-409 pick 9: for admins, what was set aside as Not for us this week and by whom (the Just sorted pattern; memory only, see sort_data.js setAside)
+function setAsideHTML(me) {
+  if (!D.isAdmin(me)) return '';
+  const wk = Date.now() - 7 * 864e5, rs = D.setAside.filter(x => x.at >= wk); if (!rs.length) return '';
+  const rows = rs.map(x => { const by = x.by ? advocate(x.by) : null; return `<li><div class="sr3 lt jr"><span class="sv"><strong>${esc(D.spaced(x.no))}</strong> <span class="stm">· Not for us</span><span class="ir2"><span>${esc(`${shortTitle(x.r)} · ${by ? first(by) : 'Someone'} · ${dayWords(x.at)}`)}</span></span></span></div></li>`; }).join('');
+  return `<section class="jgrp" aria-label="Set aside this week"><h3 class="glab" id="g-setaside">Set aside this week · ${rs.length}</h3><ul class="srows3" id="saList">${rows}</ul></section>`;
+}
 function emptyWords(me, mode) {
   const admin = D.isAdmin(me), done = D.U.decisions.length, other = admin ? D.otherN(0) : 0;
   if (done) return { h: `All sorted. You decided ${n(done, 'bill', 'bills')}.`, sub: admin && mode === 'matching' && other ? `New bills arrive each night. ${n(other, 'other new bill is', 'other new bills are')} under All new bills.` : 'New bills arrive each night.' };
@@ -70,7 +79,7 @@ function listHTML(me, mode, list, open) {
   h += `<p class="summ" id="sortSum" role="status">${sum}</p>`;
   if (!N) { const w = emptyWords(me, mode); h += `<div class="sortempty"><p class="sortmsg">${esc(w.h)}</p><p class="hint">${esc(w.sub)}</p>${emptyActions(me, mode)}</div>`; }
   for (const g of list.groups) h += `<section aria-labelledby="g-${esc(g.k.replace(/[^a-z0-9]/gi, '_'))}"><h3 class="glab" id="g-${esc(g.k.replace(/[^a-z0-9]/gi, '_'))}">${esc(g.label)} · ${g.rows.length}</h3><ul class="srows3">${g.rows.map(m => rowHTML(m, open && m.id === open.id, mode)).join('')}</ul></section>`;
-  return h + justSorted(D.U.justOpen || !N);
+  return h + justSorted(D.U.justOpen || !N) + setAsideHTML(me);
 }
 
 // ---------------------------------------------------------------------------------- the page for the picked bill
@@ -121,7 +130,7 @@ function decideHTML(m, me) {
   const f = D.fieldsOf(m, me);
   const pos = D.POS_OPTS.map(([v, l]) => `<option value="${esc(v)}"${f.pos === v ? ' selected' : ''}>${esc(l)}</option>`).join('');
   const camps = (S.campaigns || []).map(c => `<option value="${esc(c.id)}"${f.campId === c.id ? ' selected' : ''}>${esc(D.cname(c))}</option>`).join('') + `<option value=""${f.campId === '' ? ' selected' : ''}>No coalition</option>`;
-  const lead = D.people(me).map(p => `<option value="${esc(p.id)}"${f.leadId === p.id ? ' selected' : ''}>${esc(p.label)}</option>`).join('');
+  const lead = `<option value=""${f.leadId ? '' : ' selected'}>No lead yet</option>` + D.people(me).map(p => `<option value="${esc(p.id)}"${f.leadId === p.id ? ' selected' : ''}>${esc(p.label)}</option>`).join('');
   const other = m.also.length ? `Off everyone’s list, including ${m.also.map(D.cname).join(' and ')}’s.` : '';
   return `<div class="decide" id="decide"><div class="dfields">${sel('dPos', 'Position', pos)}${sel('dIss', 'Issue', issueOpts(f), '<button class="btn text dnew" type="button" id="dNewIssue" aria-haspopup="dialog">No issue fits? New issue</button>')}${sel('dCamp', 'Coalition', camps)}${sel('dLead', 'Lead', lead)}</div>`
     + `<div class="dhints"><p class="hint dpos" id="dPosHint">${esc(posHint(f.pos))}</p><p class="hint dwhy" id="dLeadWhy"${f.why ? '' : ' hidden'}>${esc(f.why ? f.why + '.' : '')}</p></div>`
@@ -214,7 +223,7 @@ async function decide(kind) {
   D.U.busy = true; lock(true);
   const next = after(list.rows, m.id);
   try {
-    const d = kind === 'track' ? await D.track(m, me) : await D.notForUs(m);
+    const d = kind === 'track' ? await D.track(m, me) : await D.notForUs(m, me);
     show(next ? next.no : '');
     toast(d.toast, { undo: () => undoOne(d), ms: 10000, key: 'U' });
   } catch (e) {

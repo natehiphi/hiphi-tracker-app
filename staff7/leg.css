@@ -10,7 +10,7 @@
 .lgdi { width: 32px; height: 32px; display: inline-flex; align-items: center; justify-content: center; flex: none; color: var(--muted); }
 .lgt { display: flex; flex-direction: column; min-width: 0; }
 .lgn { font-size: var(--f16); line-height: 1.3; } .lgp { color: var(--muted); font-size: var(--f14); }
-.lgs { font-size: var(--f14); color: var(--muted); line-height: 1.3; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lgs { font-size: var(--f14); color: var(--muted); line-height: 1.3; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }   /* R-409 LOOK-13: two lines, not one cut line ("Chair, House Agriculture a…") */
 .lgjump { margin: var(--s2) 0 0; font-size: var(--f14); color: var(--muted); }
 .lgjb { background: none; border: 0; padding: 0 2px; font: inherit; cursor: pointer; }
 .lgby { display: flex; align-items: center; gap: var(--s2); margin: var(--s2) 0 var(--s1); font-size: var(--f14); color: var(--muted); }
@@ -148,6 +148,8 @@
 .lpst { display: flex; align-items: center; flex-wrap: wrap; justify-content: flex-end; font-size: var(--f14); }
 .lpsl { display: none; } .lpsv { color: var(--muted); margin-right: var(--s1); }
 .lpst select, .lpin select, .lpin input, .lpin textarea, .lptalk select, .lptalk input, .lptalk textarea { font: inherit; font-size: var(--f16); min-height: var(--hit); max-width: 100%; border: 1px solid var(--edge, #aaa); border-radius: var(--r8); padding: 0 var(--s2); background: var(--surface); }
+/* R-409 LOOK-7: the selects on this page wear the app's field look too (see .fsel in app.css); the chevron is two gradient strokes in the --ink token */
+.lpst select, .lpin select, .lptalk select { -webkit-appearance: none; appearance: none; padding: 0 calc(var(--s3) * 2 + var(--s2) * 1.25) 0 var(--s3); background-color: var(--surface); background-image: linear-gradient(to top right, transparent calc(50% - var(--line) / 2), var(--ink) calc(50% - var(--line) / 2), var(--ink) calc(50% + var(--line) / 2), transparent calc(50% + var(--line) / 2)), linear-gradient(to top left, transparent calc(50% - var(--line) / 2), var(--ink) calc(50% - var(--line) / 2), var(--ink) calc(50% + var(--line) / 2), transparent calc(50% + var(--line) / 2)); background-repeat: no-repeat; background-size: calc(var(--s1) * 1.25) calc(var(--s1) * 1.25); background-position: right calc(var(--s3) + var(--s1) * 1.25) center, right var(--s3) center; color: var(--ink); }
 .lpin textarea, .lptalk textarea { width: 100%; padding: var(--s2); min-height: 96px; box-sizing: border-box; }
 .lpin input[type=text], .lpin input[type=tel], .lpin input[type=email] { width: 100%; box-sizing: border-box; }
 .lpin label { display: block; margin: var(--s2) 0 var(--s1); }

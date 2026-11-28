@@ -3,13 +3,13 @@
 // place.js, testimonyDue, bill_words.js), so the list and this page never disagree. Looking never changes anything: only a bill on one of the viewer's own issues has a link to one of their steps.
 // Part B (Team notes, Past hearings, History) is bill_history.js, drawn after the facts; Part C (Change position or lead, Add a note) is bill_edit.js.
 import { S, capitolUrl } from '../staff6/data.js';
-import { hearingAhead, stopOf, roomName, companionsOf, billRef } from '../staff6/model.js';
+import { hearingAhead, stopOf, roomName, companionsOf, billRef, askBy } from '../staff6/model.js';
 import { whoseStep } from '../staff6/steps.js';
 import { ic } from './icons7.js';
 import { esc, btn } from './parts.js';
-import { billName, billNo, posWords, first, lateLine } from './steps.js';
+import { billName, billNo, posWords, first, lateLine, URGENT_DAYS } from './steps.js';
 import { isAlive, deadlineOf, isAtRisk } from './standing.js';
-import { whenWords, dateWords } from './words.js';
+import { whenWords, dateWords, daysTo } from './words.js';
 import { norm } from './find.js';
 import { cap, testimonyDue, letterState, testimonyShort, leadIds, http, draftFor, cmtesLinks, ext } from './bill_words.js';
 import { billTimeline } from './bill_tl.js';
@@ -85,7 +85,7 @@ function sitHref(h, who, own, onIssue) {
   return q == null ? '' : `#/calendar/sitting/${enc(sitKeyOf(h))}${q}`;
 }
 // The viewer's own step as the same tonal button the issue page has, under the lines
-const mineBtn = step => step ? `<p class="bmv"><a class="btn quiet ymove" href="#/do/${enc(step.id)}">Your move · ${esc(step.verb)}</a></p>` : '';
+const mineBtn = step => step ? `<p class="bmv"><a class="btn filled ymove" href="#/do/${enc(step.id)}">Your move · ${esc(step.verb)}</a></p>` : '';
 // "waiting for Nate’s approval" / "waiting for a second look by Kris", when the data names the one person who can give it (whoseStep); else the plain state ("waiting for approval")
 function testimonyState(h, b, st) {
   const dh = draftFor(h, b); if (dh && holdFor(b, dh)) return 'held until it is checked';   // gap B: never "ready to file" while the position and the testimony disagree
@@ -133,6 +133,8 @@ function statusLines(b, issue, who, open, own, nx, onIssue, others) {
     if (!risk && said) out.push(line(esc(said), { muted: true }));
     const asked = cm && !askForBill(b) ? askedWords(b, cm) : '', more = moreAfterHTML(b), l3 = [asked ? `${esc(asked)}.` : '', more].filter(Boolean).join(' ');
     if (l3) out.push(line(l3, { muted: true }));
+    // R-409 pick 1: the chair's real deadline is the notice time, last, so the lines the page always had keep their places; say it while it is still ahead (askBy.notice is set and not passed); the date has the form of the line above
+    const ab = askBy(stopOf(b)); if (ab && ab.notice && !ab.passed) { const nd = new Date(ab.notice).toLocaleDateString('en-CA', { timeZone: 'Pacific/Honolulu' }), w = esc(`Ask the chair by ${whenWords(nd)}`); out.push(line(daysTo(nd) <= URGENT_DAYS ? `<b class="riskt">${w}</b>` : w)); }   // R-409: the form of the deadline line above (date · countdown), amber when 3 days or less
     return out.join('') + mine;
   }
   const where = placeLineHTML(b, null, { link: true });   // place.js: "Waiting for a hearing · Senate Education (EDU)"

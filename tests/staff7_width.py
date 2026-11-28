@@ -26,10 +26,10 @@ def open_as(br, who, w, h, hash='', store=None):
         ctx.add_init_script("(v => { try { if (!sessionStorage.getItem('seeded')) { localStorage.setItem('%s', v); sessionStorage.setItem('seeded', '1'); } } catch (e) {} })(%s)" % (KEY, json.dumps(json.dumps(store))))
     pg = ctx.new_page()
     pg.on('pageerror', lambda e: ERRS.append(str(e))); pg.on('console', lambda m: ERRS.append(m.text) if m.type == 'error' and 'Failed to load resource' not in m.text and 'ERR_FAILED' not in m.text else None)
-    pg.goto(f'{BASE}/staff7.html?demo=1&as={who}' + hash); pg.wait_for_selector('.paper', timeout=60000)
+    pg.goto(f'{BASE}/staff7.html?demo=1&as={who}' + hash); pg.wait_for_selector('.paper, .wl a[data-sit]', timeout=60000)
     pg.evaluate("Promise.all([document.fonts.load('600 16px Poppins'), document.fonts.load('400 16px Lato'), document.fonts.load('700 16px Lato'), document.fonts.load('500 16px Poppins')])"); pg.wait_for_timeout(500)
     return pg
-def go(pg, hash): pg.evaluate("h => { window.__staff7TrailReset && window.__staff7TrailReset(); location.hash = h; }", hash); pg.wait_for_selector('.paper'); pg.wait_for_timeout(600)
+def go(pg, hash): pg.evaluate("h => { window.__staff7TrailReset && window.__staff7TrailReset(); location.hash = h; }", hash); pg.wait_for_selector('.paper, .wl a[data-sit]'); pg.wait_for_timeout(600)
 def snap(pg, name):
     if SHOTS: pg.screenshot(path=os.path.join(SHOTS, name))
 WL = "() => document.getElementById('wl') ? Math.round(document.getElementById('wl').getBoundingClientRect().width) : null"

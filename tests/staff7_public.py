@@ -164,7 +164,7 @@ with sync_playwright() as p:
     ok(w['barRef'] == 'HB 123 now has 2 talking points. It needs 3.', f"(g) the refusal in plain words: {w['barRef']!r}")
     ok(w['sent'] == 'Sent to Nate. The public site has not changed.', f"(g) the sent toast: {w['sent']!r}")
     ok(w['posSame'] and w['posSame'].startswith("HIPHI's position: ") and 'public site' not in w['posSame'], f"(g) the position line, the two the same: {w['posSame']!r}")
-    exp = ['You are changing the public site', 'Leave public mode', 'Preview · a picture, not the real page', 'Save for later', 'Saved for the team. The public site has not changed.',
+    exp = ['You are changing the public site', 'Leave public mode', 'Preview · a picture, not the real page', 'Save for later', 'Saved on this computer. The public site has not changed.',
            "Take HIPHI's words down", 'Off the public site at once. Nobody needs to approve this.', "HIPHI's words are off the public site. Undo",
            'The ask comes down by itself after this day. The rest stays.', 'Monitor bills need nothing here. A nickname and a summary help people find it.',
            'Change what the public sees', 'On the public site 10 seconds after you approve.', 'Approved. On the public site in 10 seconds.',
@@ -405,6 +405,36 @@ with sync_playwright() as p:
        f"(p1) as Nate, #/public lists the two waiting changes first ({secs})")
     ok(P20.evaluate("() => document.documentElement.dataset.mode") == 'public' and P20.locator('nav.bar').count() == 0 and P20.locator('.wl').count() == 0,
        '(p1) #/public is in public mode: plum, no app bar, no left column')
+
+    # (r409-10) pick 10, public mode: the position-only tag, and no Talking points in an issue's preview
+    ptag = P20.evaluate("""() => { const d = T.d, S = d.S; const b = S.bills.find(x => x.tracked !== false && d.isLiveBill(x) && !d.heldFor('bill', x.id) && !d.waitingPosition(x.id) && d.isPublicSide(x.position));
+      if (!b) return null; b.position = b.position === 'oppose' ? 'support' : 'oppose'; return b.bill_number.replace(/\\s/g, '').toUpperCase(); }""")
+    ok(ptag is not None, '(r409-10) a live bill with no waiting change is found for the position-only check')
+    go_hash(P20, '#/public/' + quote(ptag))
+    ok(P20.evaluate("() => document.querySelector('.pub-card .pv-tag')?.innerText || null") == 'Position not on the public site yet',
+       "(r409-10) on the site, words the same, only the position ahead: the tag says 'Position not on the public site yet'")
+    iid = P20.evaluate("""() => { const i = T.d.S.issues.find(x => !x.archived_at); if (!i) return null; i.talking_points = ['One point here', 'Two points here', 'Three points here']; return i.id; }""")
+    go_hash(P20, '#/public/issue/' + quote(str(iid)))
+    pv = P20.evaluate("() => ({ card: document.getElementById('pubCard')?.innerText || '', all: document.getElementById('pubRoot')?.innerText || '' })")
+    ok('Talking points' not in pv['card'] and 'One point here' not in pv['card'] and 'Bills' in pv['card'], '(r409-10) the issue preview shows no Talking points (name, topic, sentence, Bills, follow)')
+    ok('Talking points' in pv['all'] or 'talking points' in pv['all'], "(r409-10) the team's own review column keeps its talking points")
+
+    # (r409-9) the 30-day list: an admin sees it right after Waiting for you; a rows reads who and day; a non-admin does not see it
+    P20b = new_page(br); pages.append(P20b); open_at(P20b, 'NT', '#/public')
+    emp = P20b.evaluate("() => [...document.querySelectorAll('.pl-sec h2')].map(h => h.textContent)")
+    ok(emp[:2] == ['Waiting for you', 'Public changes · the last 30 days'], f"(r409-9) as Nate the 30-day section follows Waiting for you ({emp})")
+    ok('None yet.' in P20b.inner_text('#pubRoot') and 'every change an admin made to an issue’s words' in P20b.inner_text('#pubRoot'), '(r409-9) with none decided, the help line shows and one quiet line says None yet.')
+    P20b.evaluate("""() => { const S = T.d.S, kr = S.advocates.find(a => a.initials === 'KR'), b = S.bills.find(x => x.tracked !== false && x.is_public);
+      const at = h => new Date(Date.now() - h * 36e5).toISOString();
+      S.publicChanges.push({ id: 'pc-r409-a', kind: 'bill', target_id: b.id, fields: {}, before: {}, proposed_by: kr.id, proposed_at: at(60), status: 'withdrawn', taken_down: true, decided_by: kr.id, decided_at: at(50), note: null });
+      S.publicChanges.push({ id: 'pc-r409-b', kind: 'bill', target_id: b.id, fields: {}, before: {}, proposed_by: kr.id, proposed_at: at(900), status: 'approved', decided_by: kr.id, decided_at: at(800), note: null }); }""")
+    go_hash(P20b, '#/'); go_hash(P20b, '#/public')
+    rec = P20b.evaluate("""() => { const s = [...document.querySelectorAll('.pl-sec')].find(x => x.querySelector('h2').textContent === 'Public changes · the last 30 days');
+      return s ? [...s.querySelectorAll('li.pl-row')].map(r => [r.querySelector('.pl-meta').textContent, r.querySelector('a')?.getAttribute('href') || '']) : null; }""")
+    ok(rec and len(rec) == 1 and re.fullmatch(r'Taken down by Kris · (Mon|Tue|Wed|Thu|Fri|Sat|Sun), [A-Z][a-z]{2} \d{1,2}', rec[0][0]) and rec[0][1].startswith('#/public/'),
+       f"(r409-9) a taken-down change reads 'Taken down by Kris · Wed, Mar 11' and links to the bill; one older than 30 days is left out ({rec})")
+    P20k = new_page(br); pages.append(P20k); open_at(P20k, 'KV', '#/public')
+    ok('last 30 days' not in P20k.inner_text('#pubRoot').replace('The last 30 days', ''), '(r409-9) as Kevin the 30-day section is not there')
 
     # (p2) one change: the two cards, the words marked (only the changed words), and the preview tagged "After you approve"
     P21 = new_page(br); pages.append(P21); open_at(P21, 'NT', '#/public/change/pc-seed-1')

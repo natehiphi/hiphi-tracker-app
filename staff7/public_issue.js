@@ -106,7 +106,7 @@ function previewHTML(i, topic, pts, pub) {
     + `<h3 class="pv-title">${esc(eCig(i.name))}</h3>`
     + (topic ? `<p class="pv-pos">${esc(topic)}</p>` : '')
     + ((i.description || '').trim() ? `<p class="pv-sum">${esc(eCig(i.description.trim()))}</p>` : '')
-    + (pts.length ? `<div class="pv-tp"><h4>Talking points</h4><ul>${pts.map(p => `<li>${esc(eCig(p))}</li>`).join('')}</ul></div>` : '')
+    // R-409 pick 10: no Talking points here: the public issue page (pub/rec/issue.js) does not show them
     + `<div class="pv-tp"><h4>Bills</h4>${pub.length ? `<ul>${pub.map(b => `<li>${esc(b.nickname || billName(b))} · ${esc(billNo(b))}</li>`).join('')}</ul>` : '<p class="pv-sum">No bill on it is on the public site yet.</p>'}</div>`
     + `<div class="pi-follow" aria-hidden="true"><b>Follow this issue</b><span>to hear when its bills move</span></div>`;
 }
