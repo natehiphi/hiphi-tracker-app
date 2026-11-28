@@ -525,7 +525,15 @@ function toNext(x) {
   ['name', 'why'].forEach(f => { if (d.querySelector('#hp-' + f)) HP.setErr(f, bad.includes(f)); });
   if (bad.length) {
     // A name shown as plain text is never empty; the box that must be filled gets the focus and the plain message.
-    d.querySelector('#hp-' + bad[0])?.focus(); d.querySelector('#hp-' + bad[0])?.scrollIntoView({ block: 'center' }); return;
+    const el = d.querySelector('#hp-' + bad[0]);
+    if (L4) {   // look 4 (R-412): scrollIntoView also moved the sheet itself (it is overflow:hidden), cutting off its top bar and showing the tab bar under the backdrop; only the sheet's own scroller moves, the field sits a third of the way down
+      const sc = d.querySelector('#hp-body');
+      el?.focus({ preventScroll: true });
+      if (el && sc) sc.scrollTop += el.getBoundingClientRect().top - sc.getBoundingClientRect().top - sc.clientHeight / 3;
+      d.scrollTop = 0;
+      return;
+    }
+    el?.focus(); el?.scrollIntoView({ block: 'center' }); return;
   }
   HP.saveMe({ why: x.why, whyBill: x.b.id, ...(em ? { email: x.email.trim() } : {}) });   // (the sign-off is kept only when they choose one, setClosing)
   if (x.name.trim() && (x.name.trim() !== x.name0 || x.name.trim() !== myName())) { saveProfile({ name: x.name.trim() }).catch(e => console.warn('profile:', e?.message || e)); x.name0 = x.name.trim(); }
@@ -562,6 +570,9 @@ function patchPaper(x) {
   if (isEmail(x)) x.subject = HP.mailSubject(x);
   const p = HP.partsOf(x), set = (k, t) => { const e = d.querySelector(`[data-v2-part="${k}"]`); if (e) { if (e.textContent !== t) e.textContent = t; if ('hidden' in e) e.hidden = !t; } };
   set('open', p.open); set('ask', p.ask || ''); if (isEmail(x)) set('subject', x.subject);
+  // Look 4's email is one screen, so its send buttons are on the page while the name is typed: their links follow the box, so the mail that opens is the text
+  // the paper shows (R-412; today's email draws them on the next screen, after the name was typed).
+  if (L4 && isEmail(x)) { const L = HP.sendLinks(x); d.querySelectorAll('a[data-hp="send"][data-via]').forEach(a => { const l = L[a.dataset.via]; if (l) a.setAttribute('href', l.href); }); }
 }
 V2.input = (e, t) => {
   const x = S.helper;
