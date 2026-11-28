@@ -33,9 +33,9 @@ function billMap() {
 }
 const hearingsAll = () => [...new Map([...(S.hearings || []), ...((S.pool || {}).hearings || []), ...((S.featured || {}).hearings || [])].map(h => [h.id, h])).values()];
 // A bill worth a row or the card here: one the person follows, or one HIPHI takes a side on.
-const ours = b => !!b && (S.watch?.has(b.id) || !!posInfo(b));
+export const ours = b => !!b && (S.watch?.has(b.id) || !!posInfo(b));
 // Hearings still ahead in this committee (a joint hearing counts for both), the soonest first, a followed bill first on a tie.
-function hearingsAt(code, until = Infinity) {
+export function hearingsAt(code, until = Infinity) {
   const bills = billMap(), now = Date.now();
   return hearingsAll().filter(h => h.status === 'scheduled' && Date.parse(h.scheduled_at) > now && Date.parse(h.scheduled_at) < until && codesOf(h.committee).includes(code))
     // only a bill that is at this committee now (the bill page's stop): the practice copy keeps a hearing "scheduled" after

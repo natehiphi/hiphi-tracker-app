@@ -1,1 +1,31 @@
-/* Look 4 (R-412): the committee pages. Every rule scoped to body.l4. */
+/* Look 4 (R-412): the committee pages. Every rule scoped to body.l4. Patterns of topic.css (the folds) and bill.css (the actions). */
+body.l4 .l4c-h1 { font-size: 28px; line-height: 32px; text-wrap: balance; }
+body.l4 .l4c .l4-hero-in { gap: 12px; }
+body.l4 .l4c-id { display: flex; flex-direction: column; gap: 6px; }
+body.l4 .l4c-lede { margin: 0; color: #fff; text-wrap: balance; }
+body.l4 .l4c-atext { margin: 0; font: 500 15px/22px var(--font); color: var(--l4-pale); text-wrap: balance; }
+body.l4 .l4c-when { margin: 0; }
+body.l4 .l4c-main { position: relative; margin-top: -20px; padding: 0 20px 20px; display: flex; flex-direction: column; }
+body.l4 .l4c-main.has-actions { margin-top: 28px; }
+body.l4 .l4c-sec { margin-bottom: 32px; }
+body.l4 .l4c-none, body.l4 .l4c-note { margin: 0 0 12px; font: 400 15px/22px var(--font); color: var(--l4-grey); }
+body.l4 .l4c-next { margin-bottom: 20px; }
+body.l4 .l4c-next .cmt-next { display: flex; align-items: center; gap: 8px; margin: 0; font: 500 15px/22px var(--font); color: var(--l4-ink); }
+body.l4 .l4c-next .cmt-next.muted { color: var(--l4-grey); }
+body.l4 .l4c-people { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; margin-bottom: 32px; }
+body.l4 .l4c-people .l4-row { align-self: stretch; align-items: center; }
+body.l4 .l4c-mail { gap: 8px; }
+body.l4 .l4c-main .l4-mark .cm-photo { width: 44px; height: 44px; border: 0; }
+body.l4 .l4c-all { display: inline-flex; align-items: center; gap: 4px; min-height: 44px; margin-top: 8px; padding: 0; border: 0; background: none; font: 600 16px/24px var(--font); color: var(--l4-link); cursor: pointer; }
+body.l4 .l4c-all:focus-visible, body.l4 .l4c-fold > summary:focus-visible { outline: 3px solid var(--l4-link); outline-offset: 2px; }
+body.l4 .l4c-folds { display: flex; flex-direction: column; }
+body.l4 .l4c-fold { border-top: 1px solid #EADBC3; }
+body.l4 .l4c-fold:last-child { border-bottom: 1px solid #EADBC3; }
+body.l4 .l4c-fold > summary { display: flex; align-items: center; gap: 14px; min-height: 48px; padding: 10px 0; cursor: pointer; list-style: none; }
+body.l4 .l4c-fold > summary::-webkit-details-marker { display: none; }
+body.l4 .l4c-fold[open] > summary .ic { transform: rotate(180deg); }
+body.l4 .l4c-fin { padding: 10px 0 20px; }
+@media (prefers-reduced-motion: no-preference) { body.l4 .l4c-fold > summary .ic { transition: transform .2s ease; } }
+body.l4 .l4c ~ .orgfoot { margin-left: 0; margin-right: 0; width: auto; position: static; box-sizing: border-box; }
+body.l4 .l4c-people .l4-mark { color: var(--l4-ink); margin-top: 0; }
+body.l4 .l4c-people .l4-mark > svg { width: 24px; height: 24px; }
