@@ -111,13 +111,13 @@ export const v2 = () => { try { return !!(app.v2 && app.v2()); } catch { return 
 // visit (Home's quiet line), name and town for the letter. A shared bill's visit asks to follow its issue, then Home.
 const FLOW_V3 = ['topics', 'issues', 'voice'];
 const FLOW_LINK_V3 = ['followask'];
-// Look 4 (R-412, behind ?look4=1, off for the public): the first visit is the welcome with the topic pick on one screen (J1), then the road's five pages, then Home.
-// "Your issues" has no page of its own: picking topics follows the two most active issues under each (what version 2's page ticks by default; start-rest.js followDefaults).
+// Look 4 (R-412, behind ?look4=1, off for the public): the first visit is the welcome with the topic pick on one screen (J1), "Your issues" (version 2's page, the two most
+// active issues under each topic ticked, drawn in look 4's look: start-rest.js stepIssuesL4; Nate 28 Nov: "bring it back"), the road's five pages, then Home.
 export const l4 = () => { try { return !!(app.look4 && app.look4()); } catch { return false; } };
 // Look 4's topic tiles take HIPHI's marks from pub/l4/marks.js, fetched only under the switch, so today's first visit loads no look-4 file (R-122's first load).
 let TILE_MARK = {}, tileMarkUrl = () => '';
 if (l4()) ({ TILE_MARK, tileMarkUrl } = await import('./l4/marks.js'));
-const FLOW_L4 = ['topics', 'voice', 'alerts'];
+const FLOW_L4 = ['topics', 'issues', 'voice', 'alerts'];
 export const v3 = () => { try { return !!(app.v3 && app.v3()); } catch { return false; } };
 // The short version (R-067 #11, Nate 9/27: "teaching can happen in the moment; the educational pieces condensed into one
 // very brief page"): one page on why your voice matters stands where the lesson was, and the lessons are offered where
@@ -631,12 +631,6 @@ function wire(route) {
       // "that can't be right"; C-4: nothing beyond what the ask named). In session a topic only narrows the bills offered on
       // Find a bill, and the one issue behind the bill they choose is followed when they decide (pub/onb.js followBill, or the
       // walkthrough's own follow). Between sessions there is no bill step (plans.js), so this path follows nothing either.
-      if (l4() && !planOn()) {
-        // Look 4: no "Your issues" page; the two most active issues under each picked topic are followed, as version 2's page ticks them.
-        nb.setAttribute('aria-busy', 'true');
-        restLoad().then(() => REST.followDefaults()).catch(e => console.error(e)).finally(() => { nb.removeAttribute('aria-busy'); document.documentElement.dataset.l4w = '1'; const mv = goStep(step, stepOf('voice', off)); const done = () => { delete document.documentElement.dataset.l4w; }; (mv && mv.then ? mv.then(done, done) : done()); });   // the welcome fades out, then page 1 fades in (start.css)
-        return;
-      }
       goStep(step, planOn() ? step + 1 : stepOf('issues', off));
     };
   }
@@ -733,7 +727,7 @@ export default {
     const step = route.step || 1, off = isOff();
     if (redirectFor(step, off)) return '';
     const name = nameAt(step, off);
-    if (l4() && !planOn() && !wiz().via && (name === 'topics' || name === 'voice' || (name === 'alerts' && !(!S.alertEdit && (S.stThanks || textSaved() || mailSent()))))) return '';   // look 4 draws its own foot inside the page (start-rest.js l4Foot)
+    if (l4() && !planOn() && !wiz().via && (name === 'topics' || name === 'issues' || name === 'voice' || (name === 'alerts' && !(!S.alertEdit && (S.stThanks || textSaved() || mailSent()))))) return '';   // look 4 draws its own foot inside the page (start-rest.js l4Foot)
     if (name === 'topics') return topicsBar();
     if (planOn() && PLAN_STEPS.includes(name)) return ONB ? ONB.barStep(name, step, off) : '';
     return REST ? REST.barStep(name, step, off) : '';

@@ -12,7 +12,7 @@ import { btn, chip, posChip } from './ui.js';
 import { t } from './i18n.js';   // the bar's "Skip this part" is said in the person's language, as bar2's (start.js)
 import { HELP_WORDS } from './letters.js';   // the testimony button's words (R-296)
 import { testimonyTime } from './actions.js';   // and its one time promise (R-357 Light fixes e; C-15)
-import { CAPITOL, flower } from './art.js';
+import { CAPITOL, flower, issueMark, loadMarks } from './art.js';
 import { createAddressPicker } from './addresspicker.js';
 import { GO_HELP } from './topics.js';
 import { storyMark } from './v2/story.js';   // reading the story to its end hides Home's card for it (R-357 part 4; no side effects on import)
@@ -139,6 +139,26 @@ function catSection(p, m) {
 const quietCat = (c, m) => `<li class="card st-quiet"><span class="st-ilead">${icon(c.icon)}</span>
     <span class="st-ibody"><span class="st-iname">${esc(c.key)}</span><span class="st-idesc">Nothing is moving on it right now.</span></span>
     <div class="st-catall" data-stcatall="${esc(c.topicKey)}">${catAll(c, 0, m.catOn.has(c.topicKey))}</div></li>`;
+// Look 4's "Your issues" (R-412, Nate 28 Nov: "bring it back"): the same words, ticks and button as version 2's page above, in look 4's look: the ocean top with
+// the back button (the road pages' frame), the issues as plain rows under each topic's name, and the button in a foot pinned to the bottom of the phone column.
+// What it leaves out is version 2's per-topic "Follow all" and the one-line descriptions (the brief asked for plain rows); the rest of a topic is on My issues later.
+let l4Marks = false;
+function stepIssuesL4(step, m, groups, quiet, total, lede) {
+  if (!l4Marks) { l4Marks = true; loadMarks().then(() => app.render()); }   // HIPHI's issue marks: the first draw has none, the next has them
+  const row = (x) => { const on = m.ticked(x), mk = issueMark(x.i, { size: 40 });
+    return `<li><button type="button" class="l4s-irow" data-stpick="${esc(x.i.id)}" aria-pressed="${on}">${mk ? `<span class="l4s-imark">${mk}</span>` : ''}<span class="l4s-iname">${esc(x.i.name)}</span><span class="l4s-ibox" aria-hidden="true">${icon('check', { size: 16 })}</span></button></li>`; };
+  const sec = p => `<section class="l4s-igrp" aria-labelledby="l4s-g-${esc(p.c.topicKey)}"><h2 class="l4s-igh" id="l4s-g-${esc(p.c.topicKey)}">${esc(p.c.key)}</h2><ul class="l4s-ilist" role="list">${p.rows.map(row).join('')}</ul></section>`;
+  const free = `${icon('bell')}<span>Following is free, and you can stop any time. You get at most one alert a day, however many you follow.</span>`;
+  return `<div class="st l4s l4s-issues st-issues-l4"><header class="l4s-ihero">${l4Leaf()}
+      <div class="l4s-rtop">${l4Back(step)}</div>
+      <h1 id="st-h">Your issues</h1><p class="l4s-ilede">${lede}</p>${l4Ridge('both')}</header>
+    <div class="l4s-imain"><div class="st-say"><p class="st-alert" id="st-alert" role="alert"></p></div>
+      ${total ? `<p class="st-free l4s-ifree">${free}</p>` : ''}
+      ${groups.map(sec).join('')}
+      ${quiet.length ? `<ul class="l4s-iquiet" role="list">${quiet.map(c => `<li>${esc(c.key)}: Nothing is moving on it right now.</li>`).join('')}</ul>` : ''}</div>
+    <div class="l4s-ifoot"><button type="button" class="l4-main" data-stnext="1">${icon('star')}<span>${followLabel(m.count)}</span></button>
+      <button type="button" class="l4-quiet" data-stskip="1">${t(skipWord())}</button></div></div>`;
+}
 function stepIssues(step) {
   const off = isOff(), m = model2();
   if (m.none || m.loading) return skel(step);
@@ -153,6 +173,7 @@ function stepIssues(step) {
     : v2() ? 'The two most active under each topic are ticked; change them as you like.'   // version 2 (R-357 part 4): what the ticks are, said once (C-14, A-14)
     : off ? `Tick every issue you care about, as many as you like, and their ${next} bills come to you.`
     : ticked ? `Tick every issue you care about. We ticked ${ticked === 1 ? 'one' : ticked} to start.` : 'Tick every issue you care about, as many as you like.';
+  if (l4()) return stepIssuesL4(step, m, groups, quiet, total, lede);
   return shell('st2', `${topRow('issues', step)}
     <h1 class="hero" id="st-h">Your issues</h1><p class="lede">${lede}</p>`,
     `<div class="st-say"><p class="st-alert" id="st-alert" role="alert"></p></div>

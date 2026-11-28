@@ -103,3 +103,33 @@ body.l4.l4own main:has(.l4s), body.l4.l4own.notabs main:has(.l4s) { padding-bott
 html[data-fxdir][data-l4w]::view-transition-old(fx-main) { animation: l4w-out .15s linear both; mix-blend-mode: normal; }
 html[data-fxdir][data-l4w]::view-transition-new(fx-main) { animation: l4w-in .15s linear .15s both; mix-blend-mode: normal; }
 @media (prefers-reduced-motion: reduce) { html[data-l4w]::view-transition-old(fx-main), html[data-l4w]::view-transition-new(fx-main) { animation: none; } }
+
+/* ---- "Your issues" (Nate 28 Nov: "bring it back"; no mockup was drawn, so it is built from the welcome's ocean and ridge, the road's back button and the kit's rows and picked look) ----
+   The list may scroll (R-265 FIT_EXEMPT); the button and Skip sit in a foot pinned to the bottom of the phone column. */
+body.l4 .l4s-ihero { position: relative; flex: none; overflow: hidden; background: var(--l4-ocean); color: #fff; padding: 12px 20px 0; display: flex; flex-direction: column; gap: 8px; }
+body.l4 .l4s-ihero > :not(.l4s-print) { position: relative; }
+body.l4 .l4s-ihero .l4s-rtop { position: relative; left: auto; right: auto; top: auto; }
+body.l4 .l4s-ihero h1 { margin: 6px 0 0; font: 800 32px/36px var(--font-h); letter-spacing: -.02em; color: #fff; outline: 0; }
+body.l4 .l4s-ilede { margin: 0; font: 400 16px/24px var(--font); color: var(--l4-pale); }
+body.l4 .l4s-ihero > .l4s-ridge { width: calc(100% + 40px); margin: 0 -20px 0; height: 72px; }
+body.l4 .l4s-imain { position: relative; margin-top: -26px; padding: 0 20px 16px; display: flex; flex-direction: column; gap: 14px; }
+body.l4 .l4s-imain .st-say { margin: -6px 0 -4px; min-height: 0; }
+body.l4 .l4s-ifree { display: flex; align-items: flex-start; gap: 8px; margin: 0; font: 500 14px/20px var(--font); color: var(--l4-grey); }
+body.l4 .l4s-ifree .ic { flex: none; width: 18px; height: 18px; margin-top: 1px; }
+body.l4 .l4s-igrp { display: flex; flex-direction: column; gap: 6px; }
+body.l4 .l4s-igh { margin: 0; font: 700 20px/26px var(--font-h); letter-spacing: -.01em; }
+body.l4 .l4s-ilist, body.l4 .l4s-iquiet { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+body.l4 .l4s-iquiet li { font: 500 15px/22px var(--font); color: var(--l4-grey); }
+body.l4 .l4s-irow { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 56px; box-sizing: border-box; padding: 8px 12px; background: #fff; border: 1px solid #EADBC3; border-radius: 16px; text-align: left; color: var(--l4-ink); font: 600 16px/22px var(--font); cursor: pointer; }
+body.l4 .l4s-irow:hover { border-color: var(--l4-link); }
+body.l4 .l4s-irow:focus-visible { outline: 3px solid var(--l4-link); outline-offset: 2px; }
+body.l4 .l4s-irow[aria-pressed="true"] { background: #E3F4FB; border-color: var(--l4-link); box-shadow: inset 0 0 0 1px var(--l4-link); }
+body.l4 .l4s-imark { flex: none; width: 40px; height: 40px; display: flex; }
+body.l4 .l4s-imark img { width: 40px; height: 40px; }
+body.l4 .l4s-iname { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+body.l4 .l4s-ibox { flex: none; width: 28px; height: 28px; box-sizing: border-box; border: 2px solid var(--l4-string); border-radius: 8px; background: #fff; display: flex; align-items: center; justify-content: center; color: transparent; }
+body.l4 .l4s-ibox .ic { stroke-width: 3.6; }
+body.l4 .l4s-irow[aria-pressed="true"] .l4s-ibox { background: var(--l4-link); border-color: var(--l4-link); color: #fff; }
+body.l4 .l4s-ifoot { position: sticky; bottom: 0; z-index: 5; margin-top: auto; padding: 12px 20px calc(12px + var(--safe-b)); display: flex; flex-direction: column; align-items: center; gap: 2px; background: var(--l4-sand); box-shadow: 0 -8px 16px -8px rgba(18, 48, 58, .16); }
+body.l4 .l4s-ifoot .l4-main { height: 56px; }
+body.l4 .l4s-ifoot .l4-quiet { justify-content: center; }
