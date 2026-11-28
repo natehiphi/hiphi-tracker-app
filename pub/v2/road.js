@@ -387,8 +387,9 @@ export const teachLast = () => TEACH_LAST - off();   // 3 when HIPHI supports no
 export const teachPage = () => TS.k - off();
 const keyOf = (E, o) => `${E.id}|${(o.issue && o.issue.id) || ''}|${stopAt(o)}|${!!o.none}`;
 function begin(E, o) { const key = keyOf(E, o); TS.E = E; TS.o = o = { soft: false, example: false, issue: null, mine: false, at: 0, ...o }; if (TS.key !== key) { TS.key = key; TS.k = 1 + off(); TS.picks = {}; } return o; }
-export function teachHTML(E, o = {}) {
+export function teachHTML(E, o = {}, want = 0) {
   o = begin(E, o);
+  if (want >= 1 + off() && want <= TEACH_LAST) TS.k = want;   // look 4 (R-412): the page the address names, with the choices kept
   return { head: head(E, o, TS.k), pic: `<div class="tr-pic${TS.k === 1 ? ' tr-onpaper' : ''}" id="tr-pic" data-page="${TS.k}">${picInner(E, o, TS.k)}</div>`,
     main: `<div class="lx lx-l-road tr-l" data-lx="teach" data-page="${TS.k}"><div class="lx-scap lx-roadcap tr-cap" id="tr-cap">${capHTML(E, o, TS.k)}</div></div>` };
 }
@@ -441,6 +442,7 @@ export function teachStart(E, o = {}, { back = false, redraw = false, onPick = n
   paint(back ? TEACH_LAST : redraw ? TS.k : 1 + off(), { still: back || redraw, swap: false });
 }
 export function teachNext() { if (!TS.on || TS.k >= TEACH_LAST) return false; if (TS.k + 1 >= 3) TS.picks[TS.k + 1] = null; paint(TS.k + 1, { focus: true }); return true; }
+export const teachAt = () => (TS.on ? TS.k : 0);   // the page now showing (look 4 writes it in the address)
 export function teachPrev() { if (!TS.on || TS.k <= 1 + off()) return false; paint(TS.k - 1, { still: true, focus: true }); return true; }
 export function teachStop() { TS.run++; clearTimeout(TS.rv); TS.on = false; if (TS.rz) removeEventListener('resize', TS.rz); TS.rz = null; const r = root(); if (r) r.onclick = null; }
 

@@ -164,6 +164,30 @@ export const track = (step, event, extra = {}) => { try {
 window.addEventListener('pagehide', () => { if (document.body.dataset.screen === 'start' && viewKey) track(viewKey.split('|')[1], 'leave'); });
 
 // ---------- moving between screens: forward steps are tagged, so the on-screen Back can use the real Back ----------
+// Look 4 (R-412): the first visit's address entries are numbered (state.l4n, 1 for the first) so that finishing can step back over them all and
+// leave Home as the entry Back returns to (the finished setup is never a place Back lands on). The road's pages push entries of their own
+// (start-rest.js: #/start/3/2 to /4); the page's own back arrow pops one with the real Back, so the pages behind it stay in step.
+function stampL4() {
+  try { const st = history.state || {};
+    // a new entry is one more than the one before it (this runs after the redirects, so a replaced entry is numbered once)
+    if (st.l4n == null) { const n = (S.l4cur || 0) + 1; history.replaceState({ ...st, l4n: n }, ''); S.l4cur = n; } else S.l4cur = st.l4n;
+  } catch { /* ignore */ }
+}
+function l4RoadBack() {
+  const k = LZ?.teachAt?.() || 0; if (!k || !LZ?.teachPrev) return false;
+  if (k > 1 && /^#\/start\/\d+\/\d/.test(location.hash)) { history.back(); return true; }   // the page's entry goes; Back draws the page before it, choice kept
+  return LZ.teachPrev();
+}
+function leaveSetupL4() {
+  const n = history.state?.l4n || 1;
+  const home = () => app.go('#/', { replace: true });
+  if (n <= 1) { home(); return; }
+  let done = false;
+  const on = e => { if (done) return; done = true; e.stopImmediatePropagation(); window.removeEventListener('popstate', on, true); home(); };
+  window.addEventListener('popstate', on, true);   // before the app's own listener, so the setup is not drawn once more on the way
+  setTimeout(() => { if (!done) { done = true; window.removeEventListener('popstate', on, true); home(); } }, 800);
+  history.go(-(n - 1));
+}
 // Returns the slide's promise (fx.js afterMove): a moment that plays over the new screen waits for the slide to end.
 export function goStep(from, to, { quiet = false } = {}) {
   LZ?.lessonStop();
@@ -207,6 +231,7 @@ export function finish() {
   // The plan is remembered: a later visit's asks (pub/nextask.js, R-237) know whether its first visit told the story.
   wizSet({ done: true, step: 1, ...(endHome() ? { finale: true } : {}), ...(si.phase !== 'in' ? { ready: si.nextOpen } : {}), ...(planOn() ? { plan: planOn() } : {}) });
   welcome();
+  if (l4()) { leaveSetupL4(); return; }
   app.go('#/', { replace: true });
 }
 // ---------- the three named parts at the top: a signpost, not controls (A-12) ----------
@@ -577,6 +602,7 @@ function wire(route) {
   if (to) { setTimeout(() => to > total(off) ? finish() : app.go('#/start/' + to, { replace: true }), 0); return; }
   if (wiz().step !== step || !wiz().begun) wizSet({ step, begun: true });   // begun: the welcome is not shown again (R-297)
   const back = !!S.stBack; S.stBack = false;
+  if (l4()) stampL4();
   // The lesson pages put their button right under the lesson on a wide screen (start.css).
   document.body.classList.toggle('st-lessonpage', name === 'bill' || ((v2() || v3()) && name === 'voice'));   // version 2's road: its Next under the words on a laptop, as the story's
   // The "Mahalo!" page with no card beside it (Skip, or nothing asked) is one column too: its Next sits under the words,
@@ -606,7 +632,7 @@ function wire(route) {
     goStep(step, step + 1);
   });
   // Back leaves the screen (B-4). The story walks back through its stages first (lessonPrev).
-  $$('[data-stback]').forEach(el => el.onclick = () => { if (name === 'bill' && LZ?.lessonPrev('story')) return; if (name === 'voice' && (v2() || v3()) && LZ?.teachPrev()) return; goBack(+el.dataset.stback); });
+  $$('[data-stback]').forEach(el => el.onclick = () => { if (name === 'bill' && LZ?.lessonPrev('story')) return; if (name === 'voice' && (v2() || v3()) && (l4() ? l4RoadBack() : LZ?.teachPrev())) return; goBack(+el.dataset.stback); });
   // A link straight to a named step (the empty "Coming up" page's way back to the tiles, R-249): backwards, like Back, without
   // Back's step arithmetic.
   $$('[data-stgo]').forEach(el => el.onclick = () => { track(name, 'back'); LZ?.lessonStop(); S.stBack = true; swap(() => app.go('#/start/' + el.dataset.stgo), 'back'); });
@@ -625,7 +651,7 @@ function wire(route) {
     });
     const nb = $('[data-stnext]');
     if (nb) nb.onclick = () => {
-      if (!pickedIssues().length) { flash(planOn() ? 'Pick at least one, or select Skip.' : 'Pick at least one issue to go on.'); return; }
+      if (!pickedIssues().length) { flash(planOn() ? 'Pick at least one, or select Skip.' : l4() ? t('Pick at least one topic to go on.') : 'Pick at least one issue to go on.'); return; }
       track(name, 'next', { counts: { cats: pickedIssues().length } });
       // Plan 1 follows nothing here (R-164, Nate 10/10: one topic tick followed the whole topic, 17 issues and about 60 bills,
       // "that can't be right"; C-4: nothing beyond what the ask named). In session a topic only narrows the bills offered on

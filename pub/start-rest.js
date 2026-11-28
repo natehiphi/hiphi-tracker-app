@@ -350,10 +350,13 @@ export async function followDefaults() {
   }
   return false;
 }
+// Look 4 (R-412): each road page has its own address, #/start/3 for page 1 and #/start/3/2 to /4 for the others, so the browser's Back and
+// Forward step a page at a time and a page keeps its choice. Nothing else reads the third part (parseRoute passes it by).
+const roadWant = () => +(/^#\/start\/\d+\/(\d)/.exec(location.hash) || [])[1] || (S.stBack ? 4 : 1);
 function stepRoad(step) {
   const r = roadState(), top = topRow('voice', step);
   if (!r) return skel(step, 'Finding a bill to show you');
-  const { E, o } = roadArgs(r), { head, pic, main } = lessons().teachHTML(E, o);
+  const { E, o } = roadArgs(r), { head, pic, main } = lessons().teachHTML(E, o, l4() ? roadWant() : 0);
   if (l4()) return stepRoadL4(step, head, pic, main);   // the h1 is the page's title: the teaching changes it as the pages go
   return shell('st-lesson st-roadpage', `${top}${head}${pic}`, main);
 }
@@ -1229,17 +1232,17 @@ export function wireStep(name, { step, off, back, fresh, next, $, $$ }) {
       // Version 2's road (R-357, Nate 1 Nov): the choices are counted as 'answer' (an event the database already takes) with the stop
       // as lesson_step (1 the email to the chair, 2 testimony), never which choice, as the story's stage 3 and 4 never counted theirs.
       const r = roadState();
-      if (r) { const { E, o } = roadArgs(r); lessons().teachStart(E, o, { back, redraw: !fresh, onPick: stop => track(name, 'answer', { lesson_step: stop }) }); }
+      if (r) { const { E, o } = roadArgs(r); lessons().teachStart(E, o, { back: back && !l4(), redraw: !fresh || l4(), onPick: stop => track(name, 'answer', { lesson_step: stop }) }); }
       // Next goes to the profile ask (and the issues' Next skips the road for someone who has seen it). Where something is followed and there
       // is nothing to ask (signed in, a number or a link already given) the cover is the follow's celebration and Home follows it, as the
       // issues' Next does in version 1; someone who followed nothing (Skip on Your issues) goes on quietly, and the ask and the cover
       // are passed over. Skip does the same as it does everywhere (start.js), without marking the road seen.
       if (nb) nb.onclick = () => {
-        if (lessons().teachNext()) return;   // the next page of the teaching; only the last page's Next leaves
+        if (lessons().teachNext()) { if (l4()) { const k = lessons().teachAt(), n = (history.state?.l4n || 0) + 1; try { history.pushState({ y: 0, l4n: n }, '', `#/start/${step}/${k}`); S.l4cur = n; } catch { /* ignore */ } } return; }   // the next page of the teaching; only the last page's Next leaves (look 4: one address per page)
         wizSet({ why: true }); track(name, 'next');
         // Version 3 (R-362): the road's last Next is the visit's last tap, straight to Home (finish(), past the last step): no cover, no ask.
         if (v3()) { goStep(step, step + 1); return; }
-        if (followsAnything() && !askAlerts() && !wiz().via) {
+        if (!l4() && followsAnything() && !askAlerts() && !wiz().via) {   // look 4 never shows this cover: page 5 comes next, as the first time
           S.stThanks = { kind: 'none', noAsk: true }; S.stThanksSeen = false;
           if (coverOn()) { coverAndFold(() => goStep(step, step + 2, { quiet: true }), { end: true }); return; }
         }
