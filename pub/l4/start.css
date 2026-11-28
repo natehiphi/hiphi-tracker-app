@@ -18,15 +18,15 @@ body.l4 .l4s-logo .mark { width: 26px; height: 26px; }
 body.l4 .l4s-brand { flex: 1; font: 600 20px/24px var(--font-h); letter-spacing: -.01em; color: #fff; }
 body.l4 .l4s-wtop .lang-pick summary { color: #fff; min-height: 44px; }
 body.l4 .l4s-wtop .lang-pick .ic { color: #fff; }
-body.l4 .l4s-scene { height: 104px; border-radius: 28px; overflow: hidden; }
+body.l4 .l4s-scene { height: 150px; border-radius: 28px; overflow: hidden; }
 body.l4 .l4s-scene svg { display: block; width: 100%; height: 100%; }
-body.l4 .l4s-wh1 { margin: 0; font: 800 30px/34px var(--font-h); letter-spacing: -.02em; color: #fff; }
+body.l4 .l4s-wh1 { margin: 0; font: 800 32px/36px var(--font-h); letter-spacing: -.02em; color: #fff; }
 body.l4 .l4s-wh1 span { color: var(--l4-sky); }
-body.l4 .l4s-wlede { margin: -4px 0 0; font: 400 16px/24px var(--font); color: var(--l4-pale); }
+body.l4 .l4s-wlede { margin: -2px -10px 0 0; letter-spacing: -.01em; font: 400 16px/24px var(--font); color: var(--l4-pale); }
 body.l4 .l4s-whero > .l4s-ridge { width: calc(100% + 40px); margin: 0 -20px 0; height: 72px; }
-body.l4 .l4s-wmain { position: relative; margin-top: -26px; padding: 0 20px 16px; display: flex; flex-direction: column; gap: 12px; }
-body.l4 .l4s-welcome .l4s-tiles { gap: 8px; }
-body.l4 .l4s-welcome .l4-tile { min-height: 72px; }
+body.l4 .l4s-wmain { position: relative; margin-top: -26px; padding: 0 20px 10px; display: flex; flex-direction: column; gap: 14px; }
+body.l4 .l4s-welcome .l4s-tiles { gap: 10px; }
+body.l4 .l4s-welcome .l4-tile { min-height: 84px; }
 @media (max-height: 780px) { body.l4 .l4s-scene { height: 72px; } body.l4 .l4s-wh1 { font-size: 28px; line-height: 32px; } }
 body.l4 .l4s-wmain .st-partner { margin: 0; }
 body.l4 .l4s-pickh { margin: 0; font: 700 22px/26px var(--font-h); letter-spacing: -.01em; }
