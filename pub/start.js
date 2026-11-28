@@ -47,7 +47,6 @@ import { t, tn, T, trText } from './i18n.js';
 import { langPicker, wireLangPicker } from './langpick.js';
 import { CAPITOL, VOICES, HELLO, MARK, islands, flower } from './art.js';
 import { topics } from './topics.js';
-import { TILE_MARK, tileMarkUrl } from './l4/marks.js';
 import { burst, later, swap, reduced } from './fx.js';
 import { LESSON_TITLES } from './topics.js';
 import { logVisit, visitVia, partnerWelcome } from './visitlog.js';
@@ -115,6 +114,9 @@ const FLOW_LINK_V3 = ['followask'];
 // Look 4 (R-412, behind ?look4=1, off for the public): the first visit is the welcome with the topic pick on one screen (J1), then the road's five pages, then Home.
 // "Your issues" has no page of its own: picking topics follows the two most active issues under each (what version 2's page ticks by default; start-rest.js followDefaults).
 export const l4 = () => { try { return !!(app.look4 && app.look4()); } catch { return false; } };
+// Look 4's topic tiles take HIPHI's marks from pub/l4/marks.js, fetched only under the switch, so today's first visit loads no look-4 file (R-122's first load).
+let TILE_MARK = {}, tileMarkUrl = () => '';
+if (l4()) ({ TILE_MARK, tileMarkUrl } = await import('./l4/marks.js'));
 const FLOW_L4 = ['topics', 'voice', 'alerts'];
 export const v3 = () => { try { return !!(app.v3 && app.v3()); } catch { return false; } };
 // The short version (R-067 #11, Nate 9/27: "teaching can happen in the moment; the educational pieces condensed into one
