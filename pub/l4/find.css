@@ -1,0 +1,71 @@
+/* Look 4 (R-412): Find (J5) and search (J7). Values copied from J5-Find, J7-Search and J1-Welcome's tiles. Every rule is under body.l4. */
+body.l4 .l4f .l4-hero-in { gap: 24px; padding-top: 16px; }
+body.l4 .l4f .l4-ridge { margin-top: 8px; }
+body.l4 .l4f-bar { display: flex; align-items: center; gap: 10px; }
+body.l4 .l4f-form { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 10px; margin: 0; }
+body.l4 .l4f-back { display: none; }
+body.l4 .l4f.is-q .l4f-back { display: inline-flex; }
+body.l4 .l4f-h1 { margin: 0; min-height: 44px; display: flex; align-items: center; font: 800 28px/32px var(--font-h); letter-spacing: -.02em; color: #fff; }
+body.l4 .l4f-h1 label { color: #fff; }
+body.l4 .l4f.is-q .l4f-h1 { position: absolute; width: 1px; height: 1px; min-height: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+body.l4 .l4f.is-q .l4-hero-in { gap: 10px; }
+body.l4 .l4f-pill { display: flex; align-items: center; gap: 10px; height: 52px; box-sizing: border-box; padding: 0 4px 0 18px; border-radius: 999px; background: #fff; }
+body.l4 .l4f-pill > .ic { flex: none; color: var(--l4-grey); }
+body.l4 .l4f-pill input { flex: 1; min-width: 0; height: 44px; box-sizing: border-box; border: 0; outline: 0; padding: 0; margin: 0; background: transparent; -webkit-appearance: none; appearance: none; font: 400 16px/24px var(--font); color: var(--l4-ink); box-shadow: none; }
+body.l4 .l4f-pill input::placeholder { color: var(--l4-grey); opacity: 1; }
+body.l4 .l4f-pill:focus-within { box-shadow: 0 0 0 3px var(--l4-sky); }
+body.l4 .l4f-pill .fd-spin { display: none; color: var(--l4-grey); }
+body.l4 .l4f-pill.busy .fd-spin { display: inline-flex; animation: l4fspin 1s linear infinite; }
+@keyframes l4fspin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { body.l4 .l4f-pill.busy .fd-spin { animation: none; } }
+body.l4 .l4f-clear { width: 44px; height: 44px; border: 0; background: transparent; padding: 0; display: flex; align-items: center; justify-content: center; flex: none; cursor: pointer; }
+body.l4 .l4f-clear[hidden] { display: none; }
+body.l4 .l4f-clear span { width: 26px; height: 26px; border-radius: 13px; background: #F1E4CF; display: flex; align-items: center; justify-content: center; color: var(--l4-ink); }
+body.l4 .l4f-count { margin: 0; font: 500 15px/22px var(--font); color: var(--l4-pale); }
+body.l4 .l4f-count[hidden] { display: none; }
+/* the soonest deadline in the big slot */
+body.l4 .l4f.is-q .l4f-feat { display: none; }
+body.l4 .l4f-feat { display: flex; flex-direction: column; gap: 8px; text-decoration: none; color: #fff; }
+body.l4 .l4f-kick { font: 600 14px/20px var(--font); color: var(--l4-sky); }
+body.l4 .l4f-featrow { display: flex; align-items: center; gap: 14px; }
+body.l4 .l4f-feattext { display: flex; flex-direction: column; gap: 12px; flex: 1; min-width: 0; }
+body.l4 .l4f-featname { font: 800 24px/28px var(--font-h); letter-spacing: -.02em; color: #fff; }
+body.l4 .l4f-featnum { display: block; margin-top: -8px; font: 400 15px/22px var(--font); color: var(--l4-pale); }
+body.l4 .l4f-go { width: 44px; height: 44px; border-radius: 22px; background: #fff; display: flex; align-items: center; justify-content: center; flex: none; }
+body.l4 .l4f-go .ic { color: var(--l4-ink); }
+body.l4 .l4f-feat:focus-visible { outline: 3px solid var(--l4-sky); outline-offset: 4px; }
+/* the page under the hero */
+body.l4 .l4f-main { position: relative; margin-top: -20px; display: flex; flex-direction: column; padding: 0 var(--gutter) 20px; }
+body.l4 .l4f-small { margin: 0 0 12px; font: 600 14px/20px var(--font); color: var(--l4-grey); }
+body.l4 .l4f-more { margin-top: 8px; }
+body.l4 .l4f-off, body.l4 .l4f-empty { margin: 0 0 24px; font: 500 15px/22px var(--font); color: var(--l4-grey); text-wrap: pretty; }
+body.l4 .l4f-hlink { color: inherit; text-decoration: none; }
+body.l4 .l4f-chip { align-self: flex-start; height: 24px; box-sizing: border-box; padding: 0 10px; margin-bottom: 4px; border-radius: 999px; background: #E3F4FB; display: flex; align-items: center; font: 600 14px/20px var(--font); color: var(--l4-link); }
+body.l4 .l4f-disc { width: 44px; height: 44px; border-radius: 22px; background: #F1E4CF; display: flex; align-items: center; justify-content: center; color: var(--l4-grey); }
+body.l4 .l4f-disc .ic { color: var(--l4-grey); }
+/* topic tiles: the same values as the welcome's (J1-Welcome), two across at every width */
+body.l4 .l4-tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+body.l4 .l4-tile { display: flex; align-items: center; gap: 10px; min-height: 84px; box-sizing: border-box; padding: 10px 10px 10px 12px; background: #fff; border: 1px solid #EADBC3; border-radius: 16px; text-decoration: none; color: var(--l4-ink); font: 600 15px/20px var(--font); }
+body.l4 .l4-tile:hover { color: var(--l4-ink); border-color: var(--l4-link); }
+body.l4 .l4-tile img { display: block; width: 40px; height: 40px; flex: none; }
+body.l4 .l4-tile span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+body.l4 .l4-tile:focus-visible { outline: 3px solid var(--l4-link); outline-offset: 2px; }
+/* quiet rows at the foot, and the fold */
+body.l4 .l4f-foot { display: flex; flex-direction: column; margin-bottom: 8px; }
+body.l4 .l4f-qrow, body.l4 .l4f-fold > summary { display: flex; align-items: center; gap: 14px; min-height: 48px; box-sizing: border-box; padding: 10px 0; border-top: 1px solid #EADBC3; text-decoration: none; color: var(--l4-ink); cursor: pointer; list-style: none; }
+body.l4 .l4f-fold > summary::-webkit-details-marker { display: none; }
+body.l4 .l4f-fold > summary:focus-visible, body.l4 .l4f-qrow:focus-visible { outline: 3px solid var(--l4-link); outline-offset: 2px; }
+body.l4 .l4f-fold[open] > summary .l4-chev { transform: rotate(180deg); }
+body.l4 .l4f-fold .l4-list { padding-top: 16px; }
+body.l4 .l4f-fold .l4-row-s { font-weight: 500; text-wrap: pretty; }
+body.l4 .l4f-pass { display: flex; align-items: center; justify-content: center; min-height: 44px; margin-top: 8px; font: 600 15px/22px var(--font); text-align: center; color: var(--l4-link); }
+/* "You can act now": the pale blue card; the deadline block's type turns dark on it */
+body.l4 .l4f-act { display: flex; flex-direction: column; gap: 20px; padding: 22px 20px 20px; border-radius: 20px; background: #E3F4FB; }
+body.l4 .l4f-act .l4-dl-label { color: var(--l4-ink); }
+body.l4 .l4f-act .l4-dl-day { color: var(--l4-link); }
+body.l4 .l4f-act .l4-dl-time { color: var(--l4-ink); }
+body.l4 .l4f-act .l4-dl-count { color: var(--l4-grey); }
+body.l4 .l4f-act .l4-dl-count.amber { color: var(--l4-amber-text); }
+body.l4 .l4f-actbtn { display: flex; flex-direction: column; gap: 8px; }
+body.l4 .l4f-actbtn .l4-note { font: 500 14px/20px var(--font); color: var(--l4-grey); text-align: center; }
+body.l4 .fd-stale { opacity: .5; }
