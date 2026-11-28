@@ -24,9 +24,13 @@ function lay(html, route) {
   const title = h1?.textContent || (root.querySelector('h1') ? '' : base.title(route));
   const name = backA?.querySelector('span')?.textContent || '';
   root.querySelector(':scope > .rc-top')?.remove(); head?.remove();
+  // The card's own heading, sentence and hearing chip lead in the hero, over the button they are for (moved, not retyped); the button, its
+  // "About 2 minutes" line, the composer and the other ways stay in the card under the ridge.
+  const lead = aside?.querySelector('.rc-act, .rc-card'); let ask = '';
+  if (lead) for (const sel of ['.rc-awhen', '.rc-ah', '.rc-atext']) { const el = lead.querySelector(sel); if (el) { el.classList.add('l4p-ask-' + sel.slice(4)); ask += el.outerHTML; el.remove(); } }
   const card = aside ? aside.innerHTML : ''; aside?.remove();
   const cols = root.querySelector('.rc-cols'); if (cols) cols.replaceWith(...cols.querySelectorAll(':scope > div'));
-  const body = `${title ? `<div class="l4p-id">${photo ? `<span class="l4p-photo">${photo.outerHTML}</span>` : ''}<div class="l4p-name">${yours ? `<span class="l4-kicker">${esc(yours.textContent.trim())}</span>` : ''}<h1 class="l4-h1 l4p-h1">${esc(title)}</h1>${dist ? `<p class="l4-lede l4p-dist">${esc(dist.textContent)}</p>` : ''}</div></div>${lede ? `<p class="l4-lede l4p-lede">${esc(lede.textContent)}</p>` : ''}` : ''}`;
+  const body = `${title ? `<div class="l4p-id">${photo ? `<span class="l4p-photo">${photo.outerHTML}</span>` : ''}<div class="l4p-name">${yours ? `<span class="l4-kicker">${esc(yours.textContent.trim())}</span>` : ''}<h1 class="l4-h1 l4p-h1">${esc(title)}</h1>${dist ? `<p class="l4-lede l4p-dist">${esc(dist.textContent)}</p>` : ''}</div></div>${lede ? `<p class="l4-lede l4p-lede">${esc(lede.textContent)}</p>` : ''}` : ''}${ask ? `<div class="l4p-ask">${ask}</div>` : ''}`;
   const top = heroTop({ back: backA ? { href: backA.getAttribute('href'), label: t('Back to {name}', { name }) } : null }).replace('<a class="l4-round"', '<a class="l4-round" data-back');
   const cls = `pp rc-pp pp-rec l4p${known ? ' pp-rknown' : ''}${person ? ' pp-rperson' : ''}`;
   return `<div class="${cls}">${hero({ top, body })}${card ? actions(card, t('Take part')) : ''}<div class="l4p-main${card ? '' : ' l4p-up'}">${rows(root.innerHTML)}</div></div>`;

@@ -74,3 +74,11 @@ body.l4 .l4p .rc-tlink { display: inline-flex; align-items: center; min-height: 
 body.l4 .l4p .rc-empty { padding: 4px 0 20px; color: var(--l4-grey); }
 body.l4 .l4p .l4-hero a:not(.l4-round) { color: #fff; }
 @media (prefers-reduced-motion: no-preference) { body.l4 .l4p .rc-fchev { transition: transform .2s ease; } }
+/* the card's heading, sentence and chip, in the hero over the button */
+body.l4 .l4p .l4p-ask { display: flex; flex-direction: column; gap: 8px; }
+body.l4 .l4p .l4p-ask .rc-awhen { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; color: var(--l4-pale); font: 600 14px/20px var(--font); }
+body.l4 .l4p .l4p-ask .rc-awhen.warn { color: #fff; }
+body.l4 .l4p .l4p-ask .rc-ah { margin: 0; font: 800 24px/28px var(--font-h); letter-spacing: -.02em; color: #fff; text-wrap: pretty; }
+body.l4 .l4p .l4p-ask .rc-atext { margin: 0; font: 500 15px/22px var(--font); color: var(--l4-pale); text-wrap: pretty; }
+body.l4 .l4p .l4-actions .rc-card > .btn:first-child { margin-top: 0; }
+body.l4 .l4p .l4p-ask .rc-apill { margin-left: auto; color: var(--l4-ink); font-weight: 700; }
