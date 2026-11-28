@@ -10,6 +10,7 @@ import { moving, becameLaw, byUrgency, billsOfIssue, issueOrder } from '../mybil
 import { t } from '../i18n.js';
 import { hero, heroTop, roundButton, sectionHead, deadlineState, dueLine } from './kit.js';
 import base from '../rec/issue.js';
+import { issuePage, rememberFold } from './issue.js';
 
 await loadMarks();   // the issue marks (practice copy only until Nate says yes to them); rows draw none without them
 const offSeason = () => sessionInfo().phase !== 'in';
@@ -54,13 +55,23 @@ function topic(r) {
   const body = `<h1 class="l4-h1 l4t-h1">${esc(c.name)}</h1>${c.description ? `<p class="l4-lede l4t-lede">${esc(c.description)}</p>` : ''}${moved ? `<span class="l4-kicker">${esc(moved === 1 ? t('1 issue moving') : t('{n} issues moving', { n: moved }))}</span>` : ''}${follow}${scene ? `<div class="l4t-scene" aria-hidden="true">${scene}</div>` : ''}`;
   const groups = offSeason() ? section(t('Issues'), all)
     : `${section(t('Needs voices this week'), at(0))}${section(t('Hearing scheduled'), at(1))}${section(t('Waiting for a hearing'), at(2))}${section(t('Still moving'), at(3))}`;
-  const fold = quiet.length ? `<details class="l4t-fold"${live.length ? '' : ' open'}><summary><span class="l4-row-text"><span class="l4-row-t">${esc(t('Nothing moving this year'))}</span><span class="l4-row-s">${esc(names)}</span></span><span class="l4-chev">${icon('chevron-down', { size: 20 })}</span></summary><div class="l4-list">${quiet.map(x => rowOf(x, true)).join('')}</div></details>` : '';
+  const fold = quiet.length ? `<details class="l4t-fold" data-l4t-fold="${esc(c.key)}"${(S.l4tFold?.[c.key] ?? !live.length) ? ' open' : ''}><summary><span class="l4-row-text"><span class="l4-row-t">${esc(t('Nothing moving this year'))}</span><span class="l4-row-s">${esc(names)}</span></span><span class="l4-chev">${icon('chevron-down', { size: 20 })}</span></summary><div class="l4-list">${quiet.map(x => rowOf(x, true)).join('')}</div></details>` : '';
   const empty = all.length ? '' : `<p class="l4t-empty">${esc(t('Nothing in {name} yet. Follow it, and new issues come to you as HIPHI takes them up.', { name: c.name }))}</p>`;
-  return `<div class="rc-cat l4t">${hero({ top: heroTop({ back: { href: '#/find', label: t('Back to Find') }, right: roundButton('search', t('Search'), { href: '#/find' }) }), body })}<div class="l4t-main">${groups}${empty}${fold}</div></div>`;
+  return `<div class="rc-cat l4t">${hero({ top: heroTop({ back: { href: '#/find', label: t('Back to Find') }, right: roundButton('search', t('Search'), { href: '#/find?focus=1' }) }), body })}<div class="l4t-main">${groups}${empty}${fold}</div></div>`;
 }
 
 export default {
   ...base,
-  ownTop: r => r?.name === 'category' && !!catOf(r.key),
-  render(r) { return (r.name === 'category' && topic(r)) || base.render(r); },
+  ownTop: r => r?.name === 'category' ? !!catOf(r.key) : r?.name === 'issue' && !!S.issueBySlug.get(r.slug),
+  render(r) {
+    if (r.name === 'category') return topic(r) || base.render(r);
+    const html = base.render(r);   // today's page decides what is shown; look 4 draws it again with the kit (pub/l4/issue.js)
+    return issuePage(html, r, S.issueBySlug.get(r.slug)) || html;
+  },
+  wire(r) {
+    base.wire(r);
+    // The topic's fold of quiet issues stays as the person left it for the visit, so Back to the topic finds it open again.
+    document.querySelectorAll('[data-l4t-fold]').forEach(d => d.addEventListener('toggle', () => { (S.l4tFold ??= {})[d.dataset.l4tFold] = d.open; }));
+    document.querySelectorAll('[data-l4i-fold]').forEach(d => d.addEventListener('toggle', () => rememberFold(d.dataset.l4iFold, d.open)));
+  },
 };
