@@ -55,7 +55,8 @@ function detailPage(route) {
   let dl = '', acts = '';
   if (next && card) {
     dl = deadline({ due: next.h.testimony_deadline || '', hearing: next.h.scheduled_at }) || `<p class="l4-kicker l4c-when">${esc(txt(card, '.rc-awhen span'))}</p>`;
-    dl += `<p class="l4c-atext">${esc(txt(card, '.rc-atext'))}</p>`;
+    const say = txt(card, '.rc-ah');   // today's card title ("Speak up for Youth mental health app pilot"): the hero names the bill, as Find's soonest-deadline block does
+    dl += `${say ? `<h2 class="l4c-say">${esc(say)}</h2>` : ''}<p class="l4c-atext">${esc(txt(card, '.rc-atext'))}</p>`;
     const btn = card.querySelector('a.btn'), more = txt(card, '.rc-amore');
     if (btn) acts = actions(`<div class="l4-mainwrap">${mainButton(esc(txt(btn)), { href: btn.getAttribute('href') })}${more ? `<span class="l4-note">${esc(more)}</span>` : ''}</div>`, t('Speak up'));
   }
