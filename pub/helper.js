@@ -603,6 +603,7 @@ function open(billId, hearingId, { view = null, friend = false } = {}) {
     history.replaceState({ ...(history.state || {}), y: window.scrollY }, '');
     if (!history.state?.hp) history.pushState({ ...(history.state || {}), hp: 1 }, '');
   } catch { /* ignore */ }
+  if (app.look4?.()) x.hd = history.state?.hs || 0;   // a reload on a later step keeps its history entries: Back still returns one step
   app.render();
   partnersIn(x);
 }
@@ -747,11 +748,12 @@ const recOf = x => { const stance = x.stance || hiphiStance(x.b);
     sent: new Date().toISOString(), draft: x.b.current_version || '', stance, ours: sameAsHiphi(x.b, stance), pos: x.b.hiphi_position || '',
     name: String(x.name || '').trim(), why: x.why || '', points: x.points || [], pointsText: x.pointsText || '', closing: x.closing || '', letter: x.letter || '', edited: !!x.edited }; };
 
+const x0hd = () => (app.look4?.() && S.helper?.hd) || 0;
 function requestClose() {
   if (!S.helper || closing) return;
   saveDraft();
   if (history.state?.hp) {
-    closing = true; history.back();
+    closing = true; history.go(-(1 + (x0hd() || 0)));   // look 4: one history entry per sheet step too, all taken off together
     setTimeout(() => { if (closing && S.helper) closeNow(); }, 500);   // in case Back never reports
   } else closeNow();
 }
@@ -776,7 +778,16 @@ function closeNow() {
   }, 80);
 }
 // Back (phone button, swipe, browser) leaves the helper's history entry.
-window.addEventListener('popstate', e => { if (S.helper && !e.state?.hp) closeNow(); });
+window.addEventListener('popstate', e => {
+  if (S.helper && !e.state?.hp) { closeNow(); return; }
+  // Look 4 (R-412): Back on a later sheet step (2 of 2) returns to the step before it; one history entry per step, so Back on 1 of 2 closes the sheet.
+  const x = S.helper;
+  if (x && app.look4?.() && (x.hd || 0) > (e.state.hs || 0) && !closing) {
+    x.hd = e.state.hs || 0;
+    if (x.screen === 'done') { requestClose(); return; }   // the Mahalo: Back leaves the sheet, it never returns to the send step
+    const s = seqOf(x), i = s.indexOf(x.screen); if (i > 0) goTo(s[i - 1], true); else requestClose();
+  }
+});
 // Leaving for the Capitol site and coming back is the moment to ask about the green box.
 document.addEventListener('visibilitychange', () => {
   const x = S.helper; if (!x) return;
@@ -837,8 +848,11 @@ const seqOf = x => x.v2 ? V2.seq(x) : x.view ? ['view'] : x.mode === 'intro' ? [
   : x.again && !x.update ? ['stand', 'again', 2, x.acctStep && 'acct', 3].filter(Boolean)
   : ['stand', x.again && 'again', 'know', 1, 2, x.acctStep && 'acct', 3].filter(Boolean);
 const stepNo = x => Math.max(1, seqOf(x).indexOf(x.screen) + 1);
-function goTo(screen) {
+function goTo(screen, fromBack) {
   const x = S.helper; if (!x) return;
+  if (app.look4?.() && !fromBack && seqOf(x).indexOf(screen) > seqOf(x).indexOf(x.screen) && seqOf(x).indexOf(x.screen) >= 0) {   // look 4: a step forward is a history entry (Back returns to the step before)
+    try { x.hd = (x.hd || 0) + 1; history.pushState({ ...(history.state || {}), hp: 1, hs: x.hd }, ''); } catch { /* ignore */ }
+  }
   if (screen === 2 && x.screen === 'again' && !x.letterReady) { x.letter = againLetter(x); x.built = partsOf(x); x.letterReady = true; x.stale = false;
     if (isMail(x)) { x.subject = mailSubject(x); x.subjectEdited = false; } }
   // The bill step's box and the letter are one text (R-141), brought up to date with the answers each time either is shown.
@@ -859,7 +873,7 @@ function goTo(screen) {
   paint({ focus: 'hp-sh', top: true });
 }
 const goNext = () => { const x = S.helper, s = seqOf(x); goTo(s[Math.min(s.length - 1, s.indexOf(x.screen) + 1)]); };
-const goBack = () => { const x = S.helper, s = seqOf(x); const i = s.indexOf(x.screen); if (i > 0) goTo(s[i - 1]); };
+const goBack = () => { const x = S.helper, s = seqOf(x); const i = s.indexOf(x.screen); if (i > 0) { if (app.look4?.() && x.hd) history.back(); else goTo(s[i - 1]); } };
 // The dialog's name: "Testimony on HB 1523", "Email about HB 1523", "Write to Rep. Marten", "Introduce yourself".
 const shortName = t => t.leg ? `${t.leg.chamber === 'S' ? 'Sen.' : 'Rep.'} ${legSurname(t.leg)}` : t.greet;
 const titleOf = x => x.view && x.screen === 'view' ? `Your ${x.view.kind === 'email' ? 'email about' : 'letter on'} ${spaced(x.b.bill_number)}` : x.mode === 'intro' ? 'Introduce yourself' : x.mode === 'legislators' ? `Write to ${x.to.length === 1 ? shortName(x.to[0]) : 'your legislators'}`
@@ -1655,7 +1669,9 @@ function levelUp(x) {
 // The undo for the follow that sending did, right under the sentence that says it (X10-4, R-180): "Don't follow it" sat
 // under "I plan to go" and read as not going to the hearing. It names the issue, which is what is followed (R-018).
 const unfollowBtn = x => x.followedIssue ? btn(`Stop following ${esc(x.followedIssue.name)}`, { kind: 'text', sm: true, cls: 'hp-inl hp-unf', attrs: { 'data-hp': 'unfollow' } }) : '';
-const followWords = (x, n) => x.followedIssue ? `We now follow “${esc(x.followedIssue.name)}” for you, so you’ll see what they decide.` : x.followedNow ? `We added ${esc(n)} to My issues, so you’ll see what they decide.` : 'We’ll show what they decide in My issues.';
+// Look 4 has no "My issues" page (its tabs are Home, Issues and You): followed issues and what was decided on them are on Home (R-412).
+const inIssues = () => app.look4?.() ? 'on Home' : 'in My issues';
+const followWords = (x, n) => x.followedIssue ? `We now follow “${esc(x.followedIssue.name)}” for you, so you’ll see what they decide.` : x.followedNow ? `We added ${esc(n)} to ${app.look4?.() ? 'Home' : 'My issues'}, so you’ll see what they decide.` : `We’ll show what they decide ${inIssues()}.`;
 // Bring one friend along (R-205 M1, M2): right under the thank-you, in the profile ask's place once that is answered (Save,
 // or "Not now"), and at once for anyone with no profile ask (Nate 10/7: the profile ask stays first). One ask at a time on
 // the Mahalo still (R-156): the two never show together. The card says what the friend would do and by when; its button
@@ -1707,7 +1723,7 @@ function mailDoneScreen() {
   const next = x.mode === 'intro' ? 'When a bill on your issues needs a voice, we’ll show you how to reach them here.'
     : h ? `${held ? `The ${cmteLabel(h.committee)} heard it ${when}.` : `The ${cmteLabel(h.committee)} ${codesOf(h.committee).length > 1 ? 'hear' : 'hears'} it ${when}.`} ${followWords(x, n)}`
     : m.kind === 'floor' ? `The full ${CHAMBER_NAME[m.chamber] || 'chamber'} votes on it soon. ${followWords(x, n)}`
-    : `If it gets a hearing, you’ll see it in My issues. ${followWords(x, n)}`;
+    : `If it gets a hearing, you’ll see it ${inIssues()}. ${followWords(x, n)}`;
   const ask = emailAsk(x), up = profileAsk(), story = storyCard(x);   // right under the thank-you (R-184), as doneScreen
   const v = h && streamOf(h);
   const watch = v ? `<a class="btn text hp-watch" href="${esc(v.url)}" target="_blank" rel="noopener">${icon('play')}<span>${v.state === 'live' ? 'Watch live now' : v.state === 'after' ? 'Watch the recording' : 'Watch it live on YouTube'}</span>${icon('external-link')}</a>` : '';
@@ -2295,6 +2311,7 @@ function begin(x, mark) {
     history.replaceState({ ...(history.state || {}), y: window.scrollY }, '');
     if (!history.state?.hp) history.pushState({ ...(history.state || {}), hp: 1 }, '');
   } catch { /* ignore */ }
+  if (app.look4?.()) x.hd = history.state?.hs || 0;   // a reload on a later step keeps its history entries: Back still returns one step
   app.render();
   partnersIn(x);
 }
