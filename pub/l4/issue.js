@@ -66,8 +66,15 @@ export function issuePage(html, r, i) {
   if (card) {
     const c = card.cloneNode(true);
     c.querySelectorAll('.btn.primary').forEach(b => b.classList.add('l4-main'));
-    if (dl) c.querySelectorAll('p.due, p.bl-rwhen').forEach(p => p.remove());   // the hero's block says it, day first
-    acts = actions(c.outerHTML, t('Speak up'));
+    if (dl) {   // the hero's block says it, day first: drop the card's own due line, whichever state's markup it is
+      c.querySelectorAll('p.due, p.bl-rwhen').forEach(p => p.remove());
+      c.querySelectorAll('p, div').forEach(p => { if ([...p.children].every(k => k.tagName === 'SPAN') && /^Needs a hearing by\b/.test(p.textContent.trim())) p.remove(); });
+    }
+    // The one main button goes right under the hero (as the bill page does), with its small time line under it; the rest of the card follows.
+    const btn = c.querySelector('.btn.primary.l4-main'), main = c.querySelector('.bl-slot') ? null : btn, mt = main?.nextElementSibling?.matches('p.bl-rmore') ? main.nextElementSibling : null;
+    let first = '';
+    if (main) { const w = document.createElement('div'); w.className = 'l4-mainwrap'; w.append(main); if (mt) { mt.classList.add('l4-note'); w.append(mt); } first = w.outerHTML; }
+    acts = actions(first + c.outerHTML, t('Speak up'));
   }
   const kind = root.dataset.shape ? ` l4i-s${root.dataset.shape}` : '';
   return `<div class="rc-iss l4i l4t${kind}"${root.dataset.shape ? ` data-shape="${esc(root.dataset.shape)}"` : ''}>${hero({ top: backTop(root, rightOf(root)), body })}${acts}<div class="l4t-main l4i-main${card ? ' has-actions' : ''}">${restOf(rest, lead)}${!card && !rest ? [...root.children].filter(c => !c.matches('.bl-top, .bl-head')).map(c => c.outerHTML).join('') : ''}</div></div>`;

@@ -100,3 +100,13 @@ body.l4 .l4i-keep .bl-rnow small { text-transform: none; letter-spacing: 0; }
 body.l4 .l4i-keep .bl-rh { margin: 0 0 16px; font: 700 22px/26px var(--font-h); letter-spacing: -.01em; color: var(--l4-ink); }
 body.l4 .l4i-keep .card { background: none; border: 0; box-shadow: none; padding: 0; }
 body.l4 .l4i-keep ol:not(.bl-dots) { margin: 0; }
+body.l4 .l4i .l4-actions .l4-mainwrap { display: flex; flex-direction: column; }
+body.l4 .l4i .l4-actions .l4-mainwrap .bl-slot { display: block; }
+body.l4 .l4i .l4-actions .l4-mainwrap .btn.primary.l4-main { display: flex; align-items: center; justify-content: center; gap: 8px; }
+body.l4 .l4i .l4-actions .l4-mainwrap .btn .ic { display: none; }
+body.l4 .l4i .l4-actions .l4-mainwrap p.l4-note { margin: 8px 0 0; font: 500 14px/20px var(--font); color: var(--l4-grey); text-align: center; }
+/* A hearing card's own main button (the .bl-slot that bill.js moves into the card) rides to the top of the actions with order, like the bill page's. */
+body.l4 .l4i .l4-actions > .rc-iact, body.l4 .l4i .l4-actions .rc-iact > .bl-act, body.l4 .l4i .l4-actions .bl-act > .acard, body.l4 .l4i .l4-actions .acard > .btncol { display: contents; }
+body.l4 .l4i .l4-actions .bl-slot { order: -1; display: flex; flex-direction: column; gap: 8px; }
+body.l4 .l4i .l4-actions .bl-slot .btn { width: 100%; }
+body.l4 .l4i .l4-actions .bl-slot .btn .ic { display: none; }
