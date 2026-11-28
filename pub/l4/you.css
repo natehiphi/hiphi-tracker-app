@@ -1,0 +1,68 @@
+/* Look 4: You (N3, R-412 step 6). Scoped to body.l4 .l4y. Values from the N3-You mockup. */
+body.l4 .l4y { background: var(--l4-sand); }
+body.l4 .l4y .l4-top { gap: 12px; }
+body.l4 .l4y-logo { width: 44px; height: 44px; border-radius: 22px; background: #fff; display: inline-flex; align-items: center; justify-content: center; flex: none; }
+body.l4 .l4y-h1 { margin: 0; font: 600 15px/18px var(--font); letter-spacing: 0; color: var(--l4-pale); }
+body.l4 .l4y-stats { display: flex; gap: 28px; margin-top: -8px; }
+body.l4 .l4y-stat { display: flex; align-items: baseline; gap: 8px; height: 40px; padding: 4px 0 6px; white-space: nowrap; box-sizing: content-box; }
+body.l4 .l4y-n { font: 800 48px/40px var(--font-h); letter-spacing: -.03em; color: var(--l4-sky); }
+body.l4 .l4y-l { font: 600 15px/18px var(--font); color: #fff; }
+body.l4 .l4y-main { position: relative; margin-top: -22px; padding: 0 20px 24px; display: flex; flex-direction: column; }
+body.l4 .l4y-lei { margin: 12px 0 0; font-size: 17px; line-height: 26px; }
+body.l4 .l4y .l4-head h2 { margin: 0; }
+body.l4 .l4y .l4-section > .l4-head { margin-bottom: 12px; }
+body.l4 .l4y-act { display: flex; flex-direction: column; }
+body.l4 .l4y-let { margin-left: 58px; display: flex; flex-wrap: wrap; gap: 4px 16px; }
+body.l4 .l4y-let .btn { min-height: 44px; padding: 0; background: none; box-shadow: none; color: var(--l4-link); font: 600 15px/22px var(--font); }
+body.l4 .l4y-let .btn .ic { display: none; }
+/* today's profile block, restyled: the soft blue card, the quiet sign-in line */
+body.l4 .l4y-profile { gap: 4px; margin-bottom: 36px; }
+body.l4 .l4y-profile .yu-me { display: flex; align-items: center; gap: 14px; box-sizing: border-box; padding: 16px 14px 16px 18px; border-radius: 20px; background: #E3F4FB; text-decoration: none; color: var(--l4-ink); }
+body.l4 .l4y-profile .yu-av { display: none; }
+body.l4 .l4y-profile .yu-me:not(.yu-me-new) .yu-av { display: inline-flex; width: 44px; height: 44px; border-radius: 22px; background: #fff; align-items: center; justify-content: center; font: 700 16px var(--font-h); color: var(--l4-ocean); flex: none; }
+body.l4 .l4y-profile .yu-met { display: flex; flex-direction: column; gap: 2px; flex: 1; min-width: 0; }
+body.l4 .l4y-profile .yu-men { font: 600 17px/24px var(--font); }
+body.l4 .l4y-profile .yu-mes { font: 400 15px/22px var(--font); text-wrap: pretty; }
+body.l4 .l4y-profile .yu-me > .ic, body.l4 .l4y-profile .yu-me > svg { flex: none; width: 20px; height: 20px; color: var(--l4-grey); }
+body.l4 .l4y-profile .yu-in { margin: 0; min-height: 44px; display: block; line-height: 44px; text-align: center; font: 500 15px/44px var(--font); }
+body.l4 .l4y-profile .yu-in a { color: var(--l4-link); font-weight: 600; text-decoration: none; display: inline-block; min-height: 44px; }
+body.l4 .l4y-profile .pt-you { display: flex; gap: 12px; align-items: center; padding: 14px 16px; border-radius: 20px; background: #fff; color: var(--l4-ink); text-decoration: none; margin-top: 8px; box-shadow: inset 0 0 0 1px var(--n200); }
+body.l4 .l4y-profile .pt-you-t { display: flex; flex-direction: column; flex: 1; font: 400 14px/20px var(--font); }
+body.l4 .l4y-profile .pt-you-n { font: 600 17px/24px var(--font); }
+body.l4 .l4y-profile .pt-you-ic { display: none; }
+/* the plain rows: your lawmakers, alerts, help */
+body.l4 .l4y-infos { display: flex; flex-direction: column; margin-bottom: 36px; }
+body.l4 .l4y-info { display: flex; align-items: center; gap: 14px; min-height: 48px; box-sizing: border-box; padding: 10px 0; border-top: 1px solid #EADBC3; color: var(--l4-ink); text-decoration: none; }
+body.l4 .l4y-info:last-child { border-bottom: 1px solid #EADBC3; }
+body.l4 .l4y-info-t { display: flex; flex-direction: column; flex: 1; min-width: 0; }
+body.l4 .l4y-info-a { font: 600 17px/24px var(--font); }
+body.l4 .l4y-info-b { font: 500 14px/20px var(--font); color: var(--l4-grey); text-wrap: pretty; }
+body.l4 .l4y-info:first-child .l4y-info-a { font: 500 14px/20px var(--font); color: var(--l4-grey); order: 1; }
+body.l4 .l4y-info:first-child .l4y-info-b { font: 600 17px/24px var(--font); color: var(--l4-ink); order: 2; }
+body.l4 .l4y-info > .ic, body.l4 .l4y-info > svg { color: var(--l4-grey); flex: none; }
+body.l4 .l4y-event { border-bottom: 1px solid #EADBC3; }
+body.l4 .l4y-event .rc-row { display: flex; gap: 12px; align-items: center; padding: 10px 0; color: var(--l4-ink); text-decoration: none; min-height: 48px; }
+body.l4 .l4y-event .rc-rtext { display: flex; flex-direction: column; flex: 1; }
+body.l4 .l4y-event .rc-rname { font: 600 17px/24px var(--font); }
+body.l4 .l4y-event .rc-rstat { font: 500 14px/20px var(--font); color: var(--l4-grey); }
+body.l4 .l4y-event .rc-lead { display: none; }
+body.l4 .l4y-keep { display: flex; flex-direction: column; gap: 8px; margin-bottom: 28px; }
+body.l4 .l4y-keep .l4-note { margin: 0; }
+body.l4 .l4y-foot { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 0 10px; color: var(--l4-grey); }
+body.l4 .l4y-foot .l4-quiet { font-size: 15px; line-height: 22px; text-decoration: none; }
+body.l4 .l4y-about { margin: 8px 0; display: flex; flex-direction: column; background: #fff; border-radius: 20px; padding: 6px 16px; }
+body.l4 .l4y-about[hidden] { display: none; }
+body.l4 .l4y-about .rc-way { display: flex; gap: 12px; align-items: center; min-height: 48px; padding: 8px 0; color: var(--l4-ink); text-decoration: none; }
+body.l4 .l4y-about .rc-wt { font: 600 16px/22px var(--font); display: block; }
+body.l4 .l4y-about .rc-ws { font: 400 14px/20px var(--font); color: var(--l4-grey); display: block; }
+body.l4 .l4y-about .rc-wic { flex: none; width: 28px; display: inline-flex; }
+body.l4 .l4y-about .rc-chev { margin-left: auto; }
+body.l4 .l4y .mr-lang { margin: 20px 0 0; }
+body.l4 .l4y-where { margin-top: 12px; color: var(--l4-grey); }
+body.l4 .l4y-where p { margin: 0 0 8px; font: 400 15px/22px var(--font); color: var(--l4-grey); }
+body.l4 .l4y-where .ic { display: none; }
+body.l4 .l4y-where a { color: var(--l4-link); }
+body.l4 .l4y-logo svg, body.l4 .l4y-logo img { width: 28px; height: 28px; display: block; }
+body.l4 .l4y-event .rc-row { margin: 0; }
+body.l4 .l4y-event { margin: 0; }
+body.l4 .l4y .l4-row-t { display: block; }
