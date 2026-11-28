@@ -25,6 +25,8 @@
 //   billRow(bill, opts)                    J6's one row for a bill: its nickname, or its whole sentence when it has none, then the amber due
 //                                          line (opts.count adds "2 days left"), then "HB 2121 · HIPHI supports". opts.href overrides the link.
 //   lei(n, { total = 7 })                  The lei: n flowers open (orange), the rest buds, on a sand-coloured string.
+//   leiCount()                             How many flowers the person has earned: this session year's actions from myActions(), an "I plan to go"
+//                                          only once its hearing has started. Home, You and the Mahalo all use it (capped at 7 by lei()).
 //   KIT_VERSION                            Bump when a part's markup changes shape.
 //
 // deadline(args) / deadlineState(args): args = { due, hearing, needsBy, now }
@@ -35,13 +37,14 @@
 // States: 'due' (day word large, the time beside it, "N days left"), 'last' (due today: the count is "under N hours left", amber, and a
 // page left open keeps it true), 'late' (due passed, hearing ahead: "Hearing", the hearing's day and time, amber "Testimony deadline passed
 // ..."), 'waiting' ("Needs a hearing by", the date alone, "N days left"), or null (no block). Days are Hawaii calendar days, as today's chips.
-import { esc, icon, hstDay, spaced, posInfo, nick, app, billPath } from '../kernel.js';
+import { esc, icon, hstDay, spaced, posInfo, nick, app, billPath, sessionInfo, myActions } from '../kernel.js';
 import { t } from '../i18n.js';
-import { dayWord, timeWord, dateLong, stopOf, issuesOf } from '../core.js';
+import { dayWord, timeWord, dateLong, stopOf, issuesOf, anyHearing } from '../core.js';
 import { dayShort } from '../v2/slide.js';
 import { issueMark } from '../art.js';
 import { what } from '../mybills.js';
 
+export { TILE_MARK, tileMarkUrl } from './marks.js';   // the topic tiles' marks (welcome and Find)
 export const KIT_VERSION = 1;
 
 const HST_NOON = d => new Date(`${hstDay(d)}T12:00:00-10:00`).getTime();
@@ -97,7 +100,8 @@ export function dueArgs(b) {
 export function dueLine(s, withCount = false) {
   if (!s) return '';
   const when = s.kind === 'waiting' ? `${s.label} ${s.day}` : s.kind === 'late' ? s.count : `${s.label} ${s.dayLow === 'today' || s.dayLow === 'tomorrow' ? t(s.dayLow) : s.day} ${s.time}`;
-  return withCount && (s.kind === 'due' || s.kind === 'last' || s.kind === 'waiting') ? `${when} · ${s.count}` : when;
+  // due today says its hours in the block above, as J5 draws the rows: no count on a 'last' row
+  return withCount && (s.kind === 'due' || s.kind === 'waiting') ? `${when} · ${s.count}` : when;
 }
 
 // ---- hero ----
@@ -134,6 +138,12 @@ const turns = [0, 72, 144, 216, 288];
 const OPEN = `${turns.map(r => FLOWER.replace('R', r)).join('')}${turns.map(r => CORE.replace('R', r)).join('')}<circle cx="0" cy="0" r="2.8" fill="#F4B223"/>`;
 const BUD = '<path d="M0 -11 C7 -6 8.5 3 0 10 C-8.5 3 -7 -6 0 -11Z" fill="#F3C79C"/><path d="M0 -11 C7 -6 8.5 3 0 10 C4.2 4 3.4 -5 0 -11Z" fill="#F8B57A"/>';
 const SPOTS = [[49, 24.5], [91, 32], [133, 36.5], [175, 38], [217, 36.5], [259, 32], [301, 24.5]];
+// One count for every screen that draws the lei. Counts what the session page counts: this year's actions, and an "I plan to go" only once
+// its hearing has started.
+export function leiCount() {
+  const si = sessionInfo(), yr = si.phase === 'in' ? si.yr : si.recapYear, now = Date.now();
+  return myActions().filter(a => a.year === yr || !a.year).filter(a => a.kind !== 'attend' || (h => h && new Date(h.scheduled_at) <= now)(anyHearing(a.hearing_id))).length;
+}
 export function lei(n = 0, { total = 7 } = {}) {
   const open = Math.max(0, Math.min(total, n | 0)), at = SPOTS.slice(0, total);
   const label = open === 1 ? t('A lei with one opened flower and {n} buds', { n: total - 1 }) : t('A lei with {a} opened flowers and {n} buds', { a: open, n: total - open });

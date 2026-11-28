@@ -1,0 +1,14 @@
+/* Look 4 Home (R-412): Mix-Home, K1 to K4, N6. Everything under body.l4; the hero, rows, buttons and lei are the kit's (kit.css). */
+body.l4 .l4h-logo { cursor: default; }
+body.l4 .l4h-logo svg, body.l4 .l4h-logo img { width: 28px; height: 28px; display: block; }
+body.l4 .l4h-words { display: flex; flex-direction: column; gap: 6px; }
+body.l4 .l4h-pic { width: 100%; height: 132px; border-radius: 28px; overflow: hidden; background: var(--l4-ocean-2); }
+body.l4 .l4h-pic > * { display: block; width: 100%; height: 100%; object-fit: cover; }
+body.l4 .l4h-go { display: flex; flex-direction: column; gap: 8px; }
+body.l4 .l4h-go .btn, body.l4 .l4-actions .btn { width: 100%; }
+body.l4 .l4h-go .btn .ic, body.l4 .l4-actions .btn .ic { display: none; }
+body.l4 .l4h-main { padding: 36px 20px 24px; }
+body.l4 .l4h[data-l4h="quiet"] .l4h-main { padding-top: 24px; }
+body.l4 .l4h-lei p { margin: 12px 0 0; }
+body.l4 .l4h-more { margin: 16px 0 0; }
+body.l4 .l4h-wait { min-height: 60vh; }

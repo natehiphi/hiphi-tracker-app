@@ -63,6 +63,7 @@ const REC = () => new URLSearchParams(location.search).get('rec') !== '0';   // 
 // A screen reads it as app.look4(). With it off no pub/l4/ file and no look-4 font is fetched, and no screen changes.
 const L4 = () => new URLSearchParams(location.search).get('look4') === '1';
 app.look4 = L4;
+globalThis.HIPHI_L4 = L4;   // for pub/art.js, which imports nothing: HIPHI's issue marks come with look 4 (its rows were approved with them)
 const V2 = () => new URLSearchParams(location.search).get('v2') === '1' || L4();
 app.v2 = V2;
 // Look 4's two typefaces (Bricolage Grotesque for headings, Figtree for text), asked for only under the switch, never for today's page.
@@ -74,7 +75,7 @@ if (L4()) { const l = document.createElement('link'); l.rel = 'stylesheet'; l.hr
 const V3 = () => new URLSearchParams(location.search).get('v3') === '1';
 app.v3 = V3;
 const calmHome = () => REC() || armOf('layout') === 'calm';   // the redesign is built on the calm Home (everyone's since 11 Oct)
-const start = lazy('start', () => './start.js', { tabs: false, title: 'Welcome' }), home = lazy('home', () => L4() ? './l4/home.js' : V3() ? './v3/home.js' : oldA() ? './a/home.js' : calmHome() ? './calm/home.js' : './home.js', { tab: 'home', title: 'Home' });
+const start = lazy('start', () => './start.js', { tabs: false, ownTop: true, title: 'Welcome' }), home = lazy('home', () => L4() ? './l4/home.js' : V3() ? './v3/home.js' : oldA() ? './a/home.js' : calmHome() ? './calm/home.js' : './home.js', { tab: 'home', title: 'Home' });
 const find = lazy('find', () => L4() ? './l4/find.js' : REC() ? './rec/find.js' : './find.js', { tab: 'find', title: 'Find' }), people = lazy('people', () => './people.js', { tab: 'more', title: 'Your legislators' });
 const more = lazy('more', () => L4() ? './l4/you.js' : './more.js', { tab: 'more', title: 'More' });
 const profile = lazy('profile', () => './profile.js', { tab: 'more', title: 'Your profile' });   // R-147
@@ -102,7 +103,7 @@ const find3 = lazy('find3', () => './v3/bills.js', { tab: 'find', title: 'Find' 
 // is kept (a later file may override an earlier one; wide.css, the last, overrides them all).
 // Off a phone's first wave (R-357 5c): actions.css comes with every screen but the first visit's (cssFor0), wide.css with the first
 // screen only in a window of 900px or more (cssFor) and a moment after it on a phone, print.css after it too (track.html, __hiphiPrint.css).
-const CSS_ORDER = ['base', 'fx', 'actions', 'start', 'next', 'lessons', 'onb', 'onb-p2', 'onb-p3', 'onb-p4', 'home', 'mybills', 'find', 'bill', 'people', 'committees', 'allbills', 'more', 'profile', 'talk', 'helper', 'tour', 'mylists', 'quiz', 'week', 'embedcode', 'partner', 'groups', 'wide', 'rec/rec', 'rec/issue', 'v2/v2', 'v2/letter', 'v3/card', 'v3/home', 'v3/bills', 'v3/week', 'v3/bill', 'v3/thanks', 'a/a', 'l4/kit', 'l4/start', 'l4/home', 'l4/bill', 'l4/find', 'l4/topic', 'l4/list', 'l4/you', 'l4/letter'];
+const CSS_ORDER = ['base', 'fx', 'actions', 'start', 'next', 'lessons', 'onb', 'onb-p2', 'onb-p3', 'onb-p4', 'home', 'mybills', 'find', 'bill', 'people', 'committees', 'allbills', 'more', 'profile', 'talk', 'helper', 'tour', 'mylists', 'quiz', 'week', 'embedcode', 'partner', 'groups', 'wide', 'rec/rec', 'rec/issue', 'v2/v2', 'v2/letter', 'v3/card', 'v3/home', 'v3/bills', 'v3/week', 'v3/bill', 'v3/thanks', 'a/a', 'l4/kit', 'l4/start', 'l4/home', 'l4/bill', 'l4/find', 'l4/topic', 'l4/list', 'l4/you', 'l4/letter', 'l4/thanks'];
 // (SCREEN_CSS, not CSS: that name is the browser’s own object, CSS.escape.)
 // Find, an issue, a category and a list draw their bills with mybills.js's rows, so mybills.css comes with them (R-184: an
 // issue page opened from a shared link drew its rows unstyled for about two seconds, 409px wide on a 375px phone, so the
@@ -173,13 +174,13 @@ let helperMod = null;
 // it every new letter; without the flag neither file is fetched. Version 3 (?v3=1, R-362) uses the same letter, with its own Mahalo
 // (pub/v3/thanks.js, which fills helper.js's V3); a Mahalo that cannot come leaves helper.js's own, so its failure does not stop the letter.
 const v3Thanks = () => V3() ? import('./v3/thanks.js').catch(e => console.error(e)) : null;
-const letterCss = () => [...(V2() || V3() ? ['v2/letter'] : []), ...(V3() ? ['v3/thanks'] : []), ...(L4() ? ['l4/kit', 'l4/letter'] : [])];   // look 4's letter parts come after v2's
+const letterCss = () => [...(V2() || V3() ? ['v2/letter'] : []), ...(V3() ? ['v3/thanks'] : []), ...(L4() ? ['l4/kit', 'l4/letter', 'l4/thanks'] : [])];   // look 4's letter parts come after v2's (its Mahalo: pub/l4/thanks.css)
 const helperLoad = () => helperMod ? Promise.resolve(helperMod) : Promise.all([import('./helper.js'), ensureCss(['actions', 'helper', 'profile', ...letterCss()]), V2() || V3() ? import('./v2/letter.js') : null, v3Thanks()]).then(([m]) => { helperMod = m.default; return helperMod; });
 app.openHelper = (...a) => helperLoad().then(() => app.openHelper(...a));
 app.openMail = o => helperLoad().then(() => app.openMail(o));
 // app.openLetter2(bill, kind, { hearing, resume, friend }): the v2 letter by name, for a screen that wants to open it (Home's "Finish sending
 // your testimony"); until the files are in it answers with a promise of what the real one returns (true when the sheet opened).
-const letter2Load = () => Promise.all([helperLoad(), import('./v2/letter.js'), ensureCss(['v2/letter', ...(V3() ? ['v3/thanks'] : []), ...(L4() ? ['l4/kit', 'l4/letter'] : [])]), v3Thanks()]);
+const letter2Load = () => Promise.all([helperLoad(), import('./v2/letter.js'), ensureCss(['v2/letter', ...(V3() ? ['v3/thanks'] : []), ...(L4() ? ['l4/kit', 'l4/letter', 'l4/thanks'] : [])]), v3Thanks()]);
 app.openLetter2 = (...a) => letter2Load().then(() => app.openLetter2(...a));
 // A tab that reloads with the walkthrough open (iOS does this to a background tab while the person is in their mail app)
 // comes back to it: helper.js's tryReopen runs from its wire(), so when its mark is set (its OPEN_KEY) it loads at once.

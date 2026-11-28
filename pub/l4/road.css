@@ -1,0 +1,28 @@
+/* Look 4's island road (R-412, step 4b): the land's colours are registered custom properties so "Do nothing" turns the whole island quiet by one class (l4q) with a calm fade.
+   Loaded by pub/v2/road.js under ?look4=1 only. */
+@property --l4land { syntax: '<color>'; inherits: true; initial-value: #7BC47F; }
+@property --l4farS { syntax: '<color>'; inherits: true; initial-value: #2F8F6B; }
+@property --l4farF { syntax: '<color>'; inherits: true; initial-value: #26795A; }
+@property --l4nearS { syntax: '<color>'; inherits: true; initial-value: #1F6E52; }
+@property --l4nearF { syntax: '<color>'; inherits: true; initial-value: #185A43; }
+@property --l4palm { syntax: '<color>'; inherits: true; initial-value: #1F6E52; }
+@property --l4trunk { syntax: '<color>'; inherits: true; initial-value: #A8714C; }
+@property --l4shrub { syntax: '<color>'; inherits: true; initial-value: #2F8F6B; }
+@property --l4col { syntax: '<color>'; inherits: true; initial-value: #FFFFFF; }
+@property --l4cone { syntax: '<color>'; inherits: true; initial-value: #4DBCEA; }
+@property --l4coneS { syntax: '<color>'; inherits: true; initial-value: #00698E; }
+@property --l4pool { syntax: '<color>'; inherits: true; initial-value: #4DBCEA; }
+body.l4 .tr-sv { --l4land: #7BC47F; --l4farS: #2F8F6B; --l4farF: #26795A; --l4nearS: #1F6E52; --l4nearF: #185A43; --l4palm: #1F6E52; --l4trunk: #A8714C; --l4shrub: #2F8F6B; --l4col: #FFFFFF; --l4cone: #4DBCEA; --l4coneS: #00698E; --l4pool: #4DBCEA;
+  transition: --l4land .9s ease, --l4farS .9s ease, --l4farF .9s ease, --l4nearS .9s ease, --l4nearF .9s ease, --l4palm .9s ease, --l4trunk .9s ease, --l4shrub .9s ease, --l4col .9s ease, --l4cone .9s ease, --l4coneS .9s ease, --l4pool .9s ease; }
+body.l4 .tr-sv.l4q { --l4land: #C5D9CC; --l4farS: #7FA79A; --l4farF: #6F998C; --l4nearS: #5D8B7E; --l4nearF: #4E7A6E; --l4palm: #5D8B7E; --l4trunk: #9C8D7E; --l4shrub: #7FA79A; --l4col: #F2F5F3; --l4cone: #A9CADA; --l4coneS: #6E97AB; --l4pool: #A9CADA; }
+@media (prefers-reduced-motion: reduce) { body.l4 .tr-sv { transition: none; } }
+body.l4 .tr-sv text { font-family: Figtree, system-ui, -apple-system, 'Segoe UI', sans-serif; }
+body.l4 .tr-sv [data-k^="L"] { transition: fill .25s, stroke .9s; }
+/* the picture sits on the hero's ocean: no card, no rounding, no clipping (the outer reef runs off the screen edges) */
+body.l4 .tr-pic { background: transparent; border-radius: 0; overflow: visible; margin-inline: 0; width: 100%; max-width: 390px; }
+body.l4 .tr-pic > .tr-sv:not(.tr-paper) { width: 100%; height: auto; aspect-ratio: 340 / 255; }
+/* page 1: HIPHI's drawing in a rounded sand box (350 x 170 on 390), the paper laid over it */
+body.l4 .tr-pic[data-page="1"] { aspect-ratio: 390 / 270; container-type: inline-size; position: relative; }
+body.l4 .tr-pic[data-page="1"] .tr-band { position: absolute; left: 5.128%; top: 1.48%; width: 89.744%; aspect-ratio: 350 / 170; border-radius: 7.18cqw; overflow: hidden; background: #F3E3C0; }
+body.l4 .tr-pic[data-page="1"] .tr-band > * { width: 100%; height: auto; aspect-ratio: 350 / 132; object-fit: cover; }
+body.l4 .tr-pic[data-page="1"] .tr-paper { position: absolute; left: 0; top: 3.7%; width: 100%; height: auto; margin: 0; }

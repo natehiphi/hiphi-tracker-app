@@ -89,6 +89,9 @@ export const V2 = {};
 // Version 3 (?v3=1, R-362) fills in its Mahalo (pub/v3/thanks.js sets V3.done) when it loads, which only happens with ?v3=1. A letter
 // opened under it carries x.v3 (pub/v2/letter.js build()); nothing below changes for a letter without it.
 export const V3 = {};
+// Look 4's Mahalo (?look4=1, R-412 step 2, pub/l4/thanks.js sets V4.done, V4.foot) is loaded by begin() below only under app.look4(). It is given
+// today's own Mahalo markup (every word, ask and button of it) and sets it in look 4's layout; without it, or with look 4 off, nothing changes.
+export const V4 = {};
 
 // ---------------- the letter ----------------
 // Public Access Room order (lrb.hawaii.gov/par, tips on testimony): address the chair, vice chair and members;
@@ -870,9 +873,10 @@ function inner() {
     : `<h2 class="hp-title" id="hp-title" tabindex="-1">${esc(title)}</h2><span class="hp-count" aria-hidden="true">${x.v2 ? '' : 'Part '}${step} of ${total}</span>`;
   const v2body = !done && x.v2 ? V2.body?.(x) : null;   // version 2's own screens; its email send step and every Mahalo are this file's
   const v3done = done && x.v3 && V3.done ? V3.done(x) : null;   // version 3's Mahalo (pub/v3/thanks.js), for both kinds
-  const body = v3done != null ? v3done : done ? (isMail(x) ? mailDoneScreen() : doneScreen()) : v2body != null ? v2body : x.screen === 'again' ? againScreen() : x.screen === 'view' ? viewScreen() : x.screen === 'stand' ? standScreen() : x.screen === 'know' ? knowScreen() : x.screen === 1 ? aboutScreen()
+  const body0 = v3done != null ? v3done : done ? (isMail(x) ? mailDoneScreen() : doneScreen()) : v2body != null ? v2body : x.screen === 'again' ? againScreen() : x.screen === 'view' ? viewScreen() : x.screen === 'stand' ? standScreen() : x.screen === 'know' ? knowScreen() : x.screen === 1 ? aboutScreen()
     : x.screen === 2 ? letterScreen() : x.screen === 'mail' ? mailScreen() : x.screen === 'acct' ? acctScreen() : sendScreen();
-  return `<div class="hp-frame" data-screen="${esc(String(x.screen))}">
+  const l4body = done && v3done == null && app.look4?.() && V4.done ? V4.done(x, body0) : null, body = l4body != null ? l4body : body0;   // look 4's Mahalo (pub/l4/thanks.js)
+  return `<div class="hp-frame${l4body != null ? ' l4done' : ''}" data-screen="${esc(String(x.screen))}">
     <header class="hp-head">${iconBtn('x', 'Close', { 'data-hp': 'close' }, 'hp-x')}${head}</header>
     <div class="hp-prog${done ? ' done' : ''}" aria-hidden="true"${x.view ? ' hidden' : ''}>${Array.from({ length: total }, (_, i) => `<i class="${i + 1 < step || done ? 'on' : i + 1 === step ? 'on now' : ''}"></i>`).join('')}</div>
     <div class="hp-body" id="hp-body"><div class="hp-in">${body}</div></div>
@@ -1158,6 +1162,16 @@ function wireTitles() {
 }
 
 // Screen 1: who you are. Errors show only after someone leaves a field or chooses See my letter (Guide B).
+// The optional email field and its help line (the step 'Your email (optional)'): one place for the words; look 4's letter (pub/v2/letter.js l4Email) draws it too.
+function emailField(x) {
+  if (S.session || hasProfile()) return '';
+  const bad = x.errs.email;
+  return `<div class="field"><label for="hp-email">Your email <span class="hp-opt">(optional)</span></label>
+      <input id="hp-email" name="email" type="email" inputmode="email" autocomplete="email" autocapitalize="off" spellcheck="false" enterkeyhint="next" value="${esc(x.email)}"
+        aria-describedby="${bad ? 'hp-email-err ' : ''}hp-email-help"${bad ? ' aria-invalid="true"' : ''}>${bad ? errHTML('email') : ''}
+      <span class="help" id="hp-email-help">We’ll email you when a bill on your issues has a hearing. No password.${isMail(x) ? '' : ' Your email is never part of your letter.'}</span>
+      ${x.link === 'failed' && x.linkTo === x.email.trim() ? `<span class="hp-quiet" role="status">${icon('info')}<span>We couldn’t send your link just now. We’ll try again when you continue.</span></span>` : ''}</div>`;
+}
 function aboutScreen() {
   const x = S.helper;
   const field = (f, label, ac, extra = '') => {
@@ -1169,11 +1183,7 @@ function aboutScreen() {
   // from their settings, so the field would only be noise.
   const bad = x.errs.email;
   // Someone with a profile (an email, or a text-alert number since R-147) is not asked again in the middle of a letter.
-  const email = S.session || hasProfile() ? '' : `<div class="field"><label for="hp-email">Your email <span class="hp-opt">(optional)</span></label>
-      <input id="hp-email" name="email" type="email" inputmode="email" autocomplete="email" autocapitalize="off" spellcheck="false" enterkeyhint="next" value="${esc(x.email)}"
-        aria-describedby="${bad ? 'hp-email-err ' : ''}hp-email-help"${bad ? ' aria-invalid="true"' : ''}>${bad ? errHTML('email') : ''}
-      <span class="help" id="hp-email-help">We’ll email you when a bill on your issues has a hearing. No password.${isMail(x) ? '' : ' Your email is never part of your letter.'}</span>
-      ${x.link === 'failed' && x.linkTo === x.email.trim() ? `<span class="hp-quiet" role="status">${icon('info')}<span>We couldn’t send your link just now. We’ll try again when you continue.</span></span>` : ''}</div>`;
+  const email = emailField(x);
   const picked = x.points.length, mine = ownPoints(x), asTapped = mine === pointsLine(x.points);
   // The email's note says what the privacy page says (C3-5, R-199): it goes from their own account, HIPHI doesn't send
   // it, and a copy only they can see is kept once they say it went (R-153). "HIPHI never sees it" was untrue of that copy.
@@ -1720,6 +1730,7 @@ function mailDoneScreen() {
 // where we never see them leave and come back) and "I'll finish later".
 function foot() {
   const x = S.helper, row = (html, more = '') => `<div class="hp-footin">${html}</div>${more ? `<div class="hp-footmore">${more}</div>` : ''}`;
+  if (x.screen === 'done' && app.look4?.() && V4.foot) { const f = V4.foot(x, { row }); if (f != null) return f; }   // look 4's Mahalo bar (pub/l4/thanks.js)
   const back = `<button type="button" class="btn text hp-back" data-hp="back">${icon('chevron-left')}<span>Back</span></button>`;
   const later = btn('I’ll finish later', { kind: 'text', sm: true, attrs: { 'data-hp': 'later' } });
   if (x.v2) { const f = V2.foot?.(x, { row, back, later }); if (f != null) return f; }   // version 2's screens; its email send step is the one below
@@ -2278,6 +2289,7 @@ function tryReopen() {
 // What version 2's letter (pub/v2/letter.js) reuses from this file, so its screens write, keep and send the letter with the same code as
 // the walkthrough (R-357 Part 2). begin() is open()'s tail: the helper becomes x, one history entry, the page draws the dialog.
 function begin(x, mark) {
+  if (app.look4?.()) import('./l4/thanks.js').catch(e => console.error(e));   // ready before the letter reaches its Mahalo (R-412)
   S.helper = x; openMark.set(mark);
   try {
     history.replaceState({ ...(history.state || {}), y: window.scrollY }, '');
@@ -2294,7 +2306,7 @@ export const HP = {
   copyText,   // testimony's send screen (R-357 pH): the copy that also works on an older phone
   sendLinks, SEND, onPhone, shortName,   // the email's send buttons, drawn by version 2's own send screen (pub/v2/letter.js), one for both kinds
   friendLine, lateBanner, aboutNote, saysBox, whyHelp, capitolLink, practiceNote, capitolNotes, formWord, CLOSINGS,
-  emailAsk, unfollowBtn, followWords, doneArt, firstOf,   // version 3's Mahalo (R-362, pub/v3/thanks.js) draws these as the Mahalo here does
+  emailField, emailAsk, unfollowBtn, followWords, doneArt, firstOf, earned, friendOpen, askOpen,   // version 3's Mahalo (R-362, pub/v3/thanks.js) draws these as the Mahalo here does
 };
 
 export default {

@@ -1,0 +1,110 @@
+/* Look 4's letter, send and quick email (R-412, behind ?look4=1; mockups J2, J3, N5). Loaded after v2/letter.css and kit.css (pub/app.js letterCss);
+   every rule is under body.l4 .hp-dlg, so with the switch off nothing here applies. Colours are the kit's tokens (kit.css), copied from the mockups. */
+
+body.l4 .hp-dlg, body.l4 .hp-dlg .hp-frame { background: var(--l4-sand); color: var(--l4-ink); }
+
+/* the top: ocean, a white round close button, the title, "1 of 2" (helper.js draws the header; the deadline block and ridge are in the body, same colour) */
+body.l4 .hp-dlg .hp-head { background: var(--l4-ocean); padding: calc(var(--safe-t) + 16px) 20px 8px 20px; min-height: 0; gap: 12px; }
+body.l4 .hp-dlg .hp-head .hp-x { flex: none; width: 44px; height: 44px; border-radius: 22px; background: #fff; color: var(--l4-ink); }
+body.l4 .hp-dlg .hp-head .hp-x .ic { color: var(--l4-ink); }
+body.l4 .hp-dlg .hp-title { color: #fff; font: 600 20px/24px var(--font-h); }
+body.l4 .hp-dlg .hp-count { color: var(--l4-pale); font: 500 16px/20px var(--font); }
+body.l4 .hp-dlg .hp-frame:has(.l4l-in) .hp-prog { display: none; }
+body.l4 .hp-dlg .hp-frame:has(.l4l-one) .hp-count { display: none; }
+body.l4 .hp-dlg .hp-frame:has(.l4l-in) .hp-body { background: var(--l4-sand); }
+body.l4 .hp-dlg .hp-frame:has(.l4l-in) .hp-in { max-width: none; padding: 0; gap: 0; }
+body.l4 .hp-dlg .l4-hero-in { padding-top: 4px; }
+
+/* the page */
+body.l4 .hp-dlg .l4l-in { display: flex; flex-direction: column; gap: 16px; padding: 4px 20px 32px; max-width: 480px; margin: 0 auto; width: 100%; box-sizing: border-box; }
+body.l4 .hp-dlg .l4l-h { margin: 8px 0 0; font: 800 32px/36px var(--font-h); letter-spacing: -.02em; color: var(--l4-ink); }
+body.l4 .hp-dlg .l4l-h:focus { outline: none; }
+body.l4 .hp-dlg .l4l-h2 { margin: 0; font: 700 22px/26px var(--font-h); letter-spacing: -.01em; color: var(--l4-ink); }
+body.l4 .hp-dlg .l4l-sub { margin: 0; font: 400 17px/26px var(--font); color: var(--l4-ink); }
+body.l4 .hp-dlg .l4l-lede { margin-top: -8px; }
+body.l4 .hp-dlg .l4l-stance { margin-top: -8px; }
+body.l4 .hp-dlg .v2-stance { font-size: 17px; color: var(--l4-ink); }
+body.l4 .hp-dlg .v2-change { color: var(--l4-link); font-weight: 600; }
+body.l4 .hp-dlg .v2-hint { margin: 4px 0 0; font: 500 14px/20px var(--font); color: var(--l4-grey); }
+
+/* the sheet: one white page, no outline */
+body.l4 .hp-dlg .v2-paper { border: 0; border-radius: 16px; padding: 20px; gap: 16px; background: #fff; box-shadow: 0 2px 14px rgba(120, 80, 30, .12); font: 400 17px/26px var(--font); color: var(--l4-ink); }
+body.l4 .hp-dlg .v2-head, body.l4 .hp-dlg .v2-to { font-size: 17px; line-height: 26px; color: var(--l4-ink); border-bottom-color: var(--n200); }
+body.l4 .hp-dlg .v2-head { font-weight: 500; }
+/* each point is a round check to keep it or leave it out */
+body.l4 .hp-dlg .v2-pt { border-left: 0; border-radius: 12px; margin: 0 -8px; width: calc(100% + 16px); padding: 8px; gap: 14px; color: var(--l4-ink); }
+body.l4 .hp-dlg .v2-pt .ic { width: 28px; height: 28px; margin-top: 0; padding: 5px; box-sizing: border-box; border-radius: 50%; background: var(--l4-link); color: #fff; }
+body.l4 .hp-dlg .v2-pt.out { color: var(--l4-grey); }
+body.l4 .hp-dlg .v2-pt.out .ic { background: transparent; color: transparent; box-shadow: inset 0 0 0 1.5px var(--l4-string); }
+body.l4 .hp-dlg .v2-pt .v2-ptt { padding-top: 1px; }
+body.l4 .hp-dlg .v2-from { font-size: 14px; color: var(--l4-grey); }
+/* boxes */
+body.l4 .hp-dlg .field label { font: 600 14px/20px var(--font); color: var(--l4-grey); }
+body.l4 .hp-dlg .l4l-in input[type="text"], body.l4 .hp-dlg .l4l-in input[type="email"], body.l4 .hp-dlg .l4l-in textarea { box-sizing: border-box; width: 100%; min-height: 56px; padding: 12px 16px; border: 1.5px solid var(--l4-string); border-radius: 12px; background: #fff; font: 400 17px/26px var(--font); color: var(--l4-ink); }
+body.l4 .hp-dlg .l4l-in textarea { border-style: solid; }
+body.l4 .hp-dlg .l4l-in input:focus, body.l4 .hp-dlg .l4l-in textarea:focus { outline: none; border-color: var(--l4-link); box-shadow: 0 0 0 1.5px var(--l4-link); }
+body.l4 .hp-dlg .v2-signed input, body.l4 .hp-dlg .l4l-namef input { border: 2px solid var(--l4-link); }
+body.l4 .hp-dlg .l4l-in .help { font: 400 14px/20px var(--font); color: var(--l4-grey); }
+body.l4 .hp-dlg .l4l-email { gap: 6px; }
+/* today's public-record paragraph (the notice), as plain words under the email box */
+body.l4 .hp-dlg .l4l-note .notice, body.l4 .hp-dlg .l4l-note .hp-aboutnote { background: none; border: 0; padding: 0; gap: 0; box-shadow: none; color: var(--l4-grey); }
+body.l4 .hp-dlg .l4l-note .notice > .ic, body.l4 .hp-dlg .l4l-note .hp-aboutnote > .ic { display: none; }
+body.l4 .hp-dlg .l4l-note p, body.l4 .hp-dlg .l4l-note .hp-aboutnote span { margin: 0; font: 400 16px/24px var(--font); color: var(--l4-grey); }
+
+/* N5: the name, who it goes to, the subject */
+body.l4 .hp-dlg .l4l-to { display: flex; flex-direction: column; gap: 2px; }
+body.l4 .hp-dlg .l4l-lab { margin: 8px 0 0; font: 600 14px/20px var(--font); color: var(--l4-grey); }
+body.l4 .hp-dlg .l4l-who { margin: 0; font: 600 17px/24px var(--font); color: var(--l4-ink); }
+body.l4 .hp-dlg .l4l-subj { margin: 0; font: 600 17px/24px var(--font); }
+body.l4 .hp-dlg .l4l-sig { margin: 0; color: var(--l4-ink); text-decoration: underline dotted var(--l4-grey); text-underline-offset: 4px; width: fit-content; }
+body.l4 .hp-dlg .l4l-send { display: flex; flex-direction: column; gap: 12px; margin-top: 8px; }
+body.l4 .hp-dlg .l4l-parts-p { color: var(--l4-grey); font-size: 16px; margin-top: 4px; }
+body.l4 .hp-dlg .l4l-copies { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 8px; }
+body.l4 .hp-dlg .l4l-copies .btn { padding: 0; }
+
+/* the send buttons: today's .btn.primary / .secondary, full width, one orange */
+body.l4 .hp-dlg .hp-sends { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 12px; }
+body.l4 .hp-dlg .hp-send { border-radius: 999px; }
+body.l4 .hp-dlg .hp-sendsub, body.l4 .hp-dlg .l4l-sendsub { margin: 8px 0 0; text-align: center; font: 500 14px/20px var(--font); color: var(--l4-grey); text-wrap: balance; }
+
+/* J3 */
+body.l4 .hp-dlg .l4l-main .l4-main .ic, body.l4 .hp-dlg .l4l-in .l4-second .ic { width: 20px; height: 20px; }
+body.l4 .hp-dlg .l4l-first { margin: 4px 0 0; font: 400 17px/26px var(--font); color: var(--l4-grey); }
+body.l4 .hp-dlg .l4l-first b { color: var(--l4-ink); }
+body.l4 .hp-dlg .l4l-card { background: var(--p50); border-radius: 24px; padding: 24px 20px; display: flex; flex-direction: column; gap: 16px; margin-top: 4px; }
+body.l4 .hp-dlg .l4l-steps { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 14px; }
+body.l4 .hp-dlg .l4l-steps li { display: flex; align-items: flex-start; gap: 16px; }
+body.l4 .hp-dlg .l4l-n { flex: none; width: 24px; font: 700 26px/28px var(--font-h); color: var(--l4-link); }
+body.l4 .hp-dlg .l4l-st { flex: 1; min-width: 0; font: 400 17px/26px var(--font); }
+body.l4 .hp-dlg .l4l-ok { flex: none; width: 48px; height: 40px; border-radius: 8px; background: #2E7D4F; color: #fff; display: inline-flex; align-items: center; justify-content: center; }
+body.l4 .hp-dlg .l4l-ok .ic { color: #fff; width: 24px; height: 24px; }
+body.l4 .hp-dlg .l4l-tear { border-top: 2px dashed var(--p200); margin: 4px -4px; }
+body.l4 .hp-dlg .l4l-card .l4-second { background: #fff; }
+body.l4 .hp-dlg .l4l-card .l4l-sendsub { margin: -4px 0 0; }
+body.l4 .hp-dlg .l4l-fold { border-top: 1px solid var(--n200); margin-top: 4px; }
+body.l4 .hp-dlg .l4l-fold summary { list-style: none; display: flex; align-items: center; gap: 12px; min-height: 64px; padding: 12px 0; cursor: pointer; }
+body.l4 .hp-dlg .l4l-fold summary::-webkit-details-marker { display: none; }
+body.l4 .hp-dlg .l4l-fold-t { flex: 1; display: flex; flex-direction: column; }
+body.l4 .hp-dlg .l4l-fold-t b { font: 700 20px/26px var(--font-h); }
+body.l4 .hp-dlg .l4l-fold-t small { font: 400 14px/20px var(--font); color: var(--l4-grey); }
+body.l4 .hp-dlg .l4l-fold summary .ic { color: var(--l4-grey); transition: transform .2s; }
+body.l4 .hp-dlg .l4l-fold[open] summary .ic { transform: rotate(90deg); }
+@media (prefers-reduced-motion: reduce) { body.l4 .hp-dlg .l4l-fold summary .ic { transition: none; } }
+body.l4 .hp-dlg .l4l-fold .v2-sending, body.l4 .hp-dlg .l4l-fold .hp-other { margin-top: 12px; }
+body.l4 .hp-dlg .l4l-fold .v2-sending-top { display: flex; align-items: center; justify-content: space-between; }
+
+/* the end of the screen, in the flow (no pinned bar): the main button, then the quiet "I'll finish later" */
+body.l4 .hp-dlg .hp-frame:has(.l4l-in) .hp-foot { display: none; }
+body.l4 .hp-dlg .l4l-end { display: flex; flex-direction: column; align-items: center; gap: 4px; margin-top: 8px; padding-top: 20px; border-top: 1px solid var(--n200); }
+body.l4 .hp-dlg .l4l-end .l4-main, body.l4 .hp-dlg .l4l-end .l4-second { width: 100%; }
+body.l4 .hp-dlg .l4l-end .l4-second[aria-busy] .ic { animation: spin 1s linear infinite; }
+@media (prefers-reduced-motion: reduce) { body.l4 .hp-dlg .l4l-end .l4-second[aria-busy] .ic { animation: none; } }
+
+/* fix round B */
+/* J3: the main button is full width like the outline one under it (an old .l4l-main rule gave it side margins), 16px under the practice note (the column's gap) */
+body.l4 .hp-dlg .l4l-in > .l4l-main { margin: 0; padding: 0; }
+/* "Email the chair instead · 2 min, no account" on one line at 390: 15px, tighter sides */
+body.l4 .hp-dlg .l4l-in > #v2-email { font-size: 15px; padding: 0 10px; }
+/* N5: the recipient's role under the name */
+body.l4 .hp-dlg .l4l-who { display: flex; flex-direction: column; }
+body.l4 .hp-dlg .l4l-role { font: 400 14px/20px var(--font); color: var(--l4-grey); }

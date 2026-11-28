@@ -130,3 +130,23 @@ body.l4 .l4-lei { display: block; width: 100%; max-width: 350px; height: auto; }
 /* the organisation's line at the end of a page whose top is its own: back inside the gutters, wrapping */
 body.l4.l4own main > .orgfoot { padding: 8px 20px 0; overflow-wrap: anywhere; }
 body.l4 .orgfoot { color: var(--l4-grey); font: 500 14px/20px var(--font); }
+
+/* A screen with its own hero: the footer keeps to the column (it ran 8px past it on a phone). */
+body.l4.l4own main > .orgfoot { margin-left: 0; margin-right: 0; width: auto; position: static; }
+
+/* topic tiles (J1-Welcome): one tile for the welcome (a button, aria-pressed) and Find (a link), two across at every width */
+body.l4 .l4-tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+body.l4 .l4-tile { position: relative; display: flex; align-items: center; gap: 10px; min-height: 84px; box-sizing: border-box; padding: 10px 10px 10px 12px; background: #fff; border: 1px solid #EADBC3; border-radius: 16px; text-decoration: none; text-align: left; color: var(--l4-ink); font: 600 15px/20px var(--font); cursor: pointer; }
+body.l4 .l4-tile:hover { color: var(--l4-ink); border-color: var(--l4-link); }
+body.l4 .l4-tile img { display: block; width: 40px; height: 40px; flex: none; }
+body.l4 .l4-tile > span:not(.l4-tick) { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+body.l4 .l4-tile:focus-visible { outline: 3px solid var(--l4-link); outline-offset: 2px; }
+body.l4 .l4-tile[aria-pressed="true"] { background: #E3F4FB; border-color: var(--l4-link); box-shadow: inset 0 0 0 1px var(--l4-link); }
+body.l4 .l4-tick { display: none; position: absolute; top: -6px; right: -6px; width: 20px; height: 20px; border-radius: 10px; background: var(--l4-link); color: #fff; box-shadow: 0 0 0 2px #fff; align-items: center; justify-content: center; }
+body.l4 .l4-tile[aria-pressed="true"] .l4-tick { display: flex; }
+body.l4 .l4-tick .ic { width: 12px; height: 12px; stroke-width: 3.6; }
+
+/* fix round B: a title never leaves one word alone */
+body.l4 h1 { text-wrap: balance; }
+/* touch targets: 44px of tap height by padding, the words stay their size */
+body.l4 .orgfoot .of-site { display: inline-flex; align-items: center; min-height: 44px; padding: 0 6px; box-sizing: border-box; }

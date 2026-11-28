@@ -1,0 +1,30 @@
+/* Look 4's topic page (N4) and the single-issue page. Under body.l4 only (pub/app.js loads this file only with ?look4=1). */
+body.l4 .l4t-h1 { font-size: 28px; line-height: 32px; text-wrap: balance; }
+body.l4 .l4t .l4-hero-in { gap: 12px; }
+body.l4 .l4t-lede { margin: 0; color: #fff; text-wrap: balance; }
+body.l4 .l4t .l4-kicker { font-size: 15px; line-height: 22px; font-weight: 500; margin-top: -6px; }
+body.l4 .l4t-follow, body.l4 .l4t-following { align-self: flex-start; min-height: 44px; box-sizing: border-box; font: 600 15px/22px var(--font); color: #fff; }
+body.l4 .l4t-follow { border: 1.5px solid #fff; border-radius: 999px; background: transparent; padding: 0 18px; cursor: pointer; }
+body.l4 .l4t-follow:hover { background: rgba(255, 255, 255, .12); }
+body.l4 .l4t-follow:focus-visible, body.l4 .l4t-stop:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+body.l4 .l4t-following { display: flex; align-items: center; gap: 8px; margin: 0; }
+body.l4 .l4t-following .ic { color: var(--l4-amber); }
+body.l4 .l4t-stop { min-height: 44px; padding: 0 8px; border: 0; background: none; color: #fff; font: 600 15px/22px var(--font); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+body.l4 .l4t-scene { border-radius: 28px; overflow: hidden; height: 126px; background: #E3F4FB; }
+body.l4 .l4t-scene { position: relative; }
+body.l4 .l4t-scene > svg { display: block; width: 100%; height: 100%; }
+body.l4 .l4t-scene > .art-band-fg { position: absolute; left: 0; top: 0; }   /* the drawing's two layers (art.js svgBand): the people stay whole over the stretched sky */
+body.l4 .l4t-main { position: relative; margin-top: -20px; padding: 0 20px 20px; display: flex; flex-direction: column; gap: 0; }
+body.l4 .l4t-sec { margin-bottom: 36px; }
+body.l4 .l4t-on { display: flex; align-items: center; gap: 4px; color: var(--l4-link); }
+body.l4 .l4t-side { font-weight: 600; color: var(--l4-ink); }
+body.l4 .l4t-fold { border-top: 1px solid #EADBC3; border-bottom: 1px solid #EADBC3; }
+body.l4 .l4t-fold > summary { display: flex; align-items: center; gap: 14px; min-height: 48px; padding: 10px 0; cursor: pointer; list-style: none; }
+body.l4 .l4t-fold > summary::-webkit-details-marker { display: none; }
+body.l4 .l4t-fold > summary:focus-visible { outline: 3px solid var(--l4-link); outline-offset: 2px; }
+body.l4 .l4t-fold[open] > summary .ic { transform: rotate(180deg); }
+body.l4 .l4t-fold > .l4-list { padding: 10px 0 20px; }
+body.l4 .l4t-empty { color: var(--l4-grey); }
+@media (prefers-reduced-motion: no-preference) { body.l4 .l4t-fold > summary .ic { transition: transform .2s ease; } }
+/* the organisation's line after the page: base.css gives it negative side margins that push a hero-topped page 8px wide */
+body.l4 .l4t ~ .orgfoot { margin-left: 0; margin-right: 0; width: auto; position: static; box-sizing: border-box; }
