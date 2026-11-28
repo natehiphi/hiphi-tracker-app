@@ -81,3 +81,9 @@ body.l4 .l4-ends { display: flex; justify-content: space-between; font: 500 14px
 body.l4 .l4-where .bl-rnow small { text-transform: none; letter-spacing: 0; }
 body.l4 .l4-stance { padding: 0; background: none; box-shadow: none; border: 0; }
 body.l4 .l4-tail .l4-quiet { gap: 8px; text-decoration: none; }
+
+/* fix round B: no cream strip between the sandbox band and the ocean (today's .bl-head margin-top is 24px) */
+body.l4 .bl-page.l4-bill > .l4-hero.bl-head { margin-top: 0; }
+/* 44px tap height by padding: "Its issue" link, the Capitol bill page link and a lawmaker's name */
+body.l4 .bl-page .v2-issuelink { box-sizing: border-box; min-height: 44px; padding-top: 12px; padding-bottom: 12px; align-items: center; }
+body.l4 .bl-page a.bl-name, body.l4 .bl-page .bl-rorig a { display: inline-flex; align-items: center; min-height: 44px; box-sizing: border-box; }

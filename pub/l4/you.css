@@ -66,3 +66,6 @@ body.l4 .l4y-logo svg, body.l4 .l4y-logo img { width: 28px; height: 28px; displa
 body.l4 .l4y-event .rc-row { margin: 0; }
 body.l4 .l4y-event { margin: 0; }
 body.l4 .l4y .l4-row-t { display: block; }
+
+/* fix round B: "Sign in" is a 44px-tall target by padding */
+body.l4 .l4y-profile .yu-in a { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 0 12px; box-sizing: border-box; line-height: 22px; }

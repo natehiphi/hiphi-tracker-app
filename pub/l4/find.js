@@ -5,6 +5,7 @@
 // puts its painter in findHooks, as pub/rec/find.js does. Nothing here counts a search (no database change). The #/list/<slug>, issue
 // and category pages stay find.js's own render (another builder takes them), drawn under the kit's tokens.
 import { S, app, esc, icon, nick, plain, spaced, billPath, sessionInfo, issuesOf, stopOf, dismissed, suggestionList, recommendations, noteShown, findBill } from '../core.js';
+import { posInfo } from '../kernel.js';
 import { skeleton, loadFail } from '../ui.js';
 import F0, { parse, startSearch, capNote, issueMatches, peopleMatches, findHooks, wireSearch, offSeason, hiphis, shows, ensureHearings } from '../find.js';
 import { stopped } from '../mybills.js';
@@ -12,6 +13,8 @@ import { pubNow, fromGroups, viaPartner, fromPath, pIssuePath, billsInfo } from 
 import { testifyLabel } from '../letters.js';
 import { t } from '../i18n.js';
 import { loadMarks } from '../art.js';
+import { issuesMoving } from './topic.js';
+import { dayShort } from '../v2/slide.js';
 import { hero, deadline, deadlineState, dueArgs, mainButton, quietLink, sectionHead, row, billRow, TILE_MARK, tileMarkUrl as markUrl } from './kit.js';
 export { headerSuggest } from '../find.js';
 
@@ -46,7 +49,7 @@ function dueList() {
 }
 const withChip = (html, on) => on ? html.replace('<span class="l4-row-text">', `<span class="l4-row-text"><span class="l4f-chip">${esc(t('HIPHI’s pick for you'))}</span>`) : html;
 // "SB 3234 · HIPHI supports": the third line of a bill row, taken from the kit's own row so the words are one source.
-const idLine = b => { const m = /l4-row-s">([^<]*)<\/span><span class="l4-chev/.exec(billRow(b)); return m ? m[1].replace(/&amp;/g, '&').replace(/&#39;/g, "'") : spaced(b.bill_number); };
+const idLine = b => [spaced(b.bill_number), posInfo(b)?.text].filter(Boolean).join(' · ');
 function featured(d) {
   const e = d.feat; if (!e) return '';
   const args = dueArgs(e.b); if (!deadlineState(args)) return '';
@@ -86,7 +89,7 @@ function partnersFind() {
 function browse() {
   const si = sessionInfo(), off = si.phase !== 'in', d = dueList(), pw = partnersFind(), lists = S.lists || [];
   const rows = d.rest.map(e => withChip(billRow(e.b, { count: true }), d.pick && d.pick.b.id === e.b.id));
-  const voices = rows.length ? section(t('Needs voices this week'), moreList(rows, 3, 'voices', t('See more with a hearing this week'))) : '';
+  const voices = rows.length ? section(t('Needs voices this week'), moreList(rows, 2, 'voices', t('See more with a hearing this week'))) : '';
   const listsSec = lists.length ? section(t('Lists from HIPHI'), list(lists.map(l => row({ title: l.title, sub: S.listFollows?.has(l.id) ? 'You follow this list' : l.description || '', href: `#/list/${encodeURIComponent(l.slug)}`, mark: disc('list') }))),
     offSeason() ? 'Follow a list now and its bills come to you as HIPHI adds them.' : 'Follow a list to follow its bills, plus any HIPHI adds later.') : '';
   return `${off ? `<p class="l4f-off">The Legislature is on break until ${esc(openWords(si))}. You can still look up any ${si.recapYear} bill and see what happened to it.</p>` : ''}${pw.top}${voices}
@@ -118,6 +121,9 @@ function fold(key, title, bills, open) {
   const uniq = [...new Set(bills.map(b => nick(b) || spaced(b.bill_number)))], names = uniq.slice(0, 3).join(', ') + (uniq.length > 3 || bills.length > uniq.length ? ` ${t('and others')}` : '');
   return `<details class="l4f-fold" data-l4fold="${esc(key)}"${open || F.more['l4f:' + key] ? ' open' : ''}><summary><span class="l4-row-text"><span class="l4-row-t">${esc(title)} · ${bills.length}</span><span class="l4-row-s">${esc(names)}</span></span><span class="l4-chev">${icon('chevron-down', { size: 20 })}</span></summary>${moreList(bills.map(b => billRow(b)), 10, 'g-' + key, `${t('Show all')} ${bills.length}`)}</details>`;
 }
+// J7: under the deadline block the bill's row does not say the deadline again; it says when the hearing is.
+const actRow = x => { const r = billRow(x.b, { href: undefined }), d = dayShort(x.h.scheduled_at);
+  return r.replace(/(<span class="l4-row-t">[\s\S]*?<\/span>)<span class="l4-row-s amber">[^<]*<\/span>/, `$1<span class="l4-row-s">${esc(`${t('Hearing')} ${d}`)}</span>`); };
 function resultsBody(q, res) {
   const P = parse(q);
   if (P.num) {
@@ -134,8 +140,8 @@ function resultsBody(q, res) {
     return `<p class="l4f-empty">${esc(`Nothing matches “${q}”. Try one word, like e-cigarettes, a bill number like HB 1563, or a lawmaker’s name.`)}</p>${section(t('Browse by topic'), tiles())}`;
   // The one best match: a topic when a topic's name has the words, else the first issue.
   let best = '';
-  if (cats[0]) { const c = cats[0], n = (S.issues || []).filter(i => (i.categories || [i.category]).includes(c.key)).length;
-    best = row({ title: c.name, sub: c.description || '', sub2: `${t('Topic')} · ${n} ${n === 1 ? t('issue') : t('issues')}`, href: `#/find/category/${c.key}`, mark: TILE_MARK[c.key] ? `<img src="${esc(markUrl(TILE_MARK[c.key]))}" alt="" width="44" height="44">` : '' }); }
+  if (cats[0]) { const c = cats[0], n = issuesMoving(c.key);   // the topic page's own count, in its words ("9 issues moving"); off season it draws none
+    best = row({ title: c.name, sub: c.description || '', sub2: n ? `${t('Topic')} · ${n === 1 ? t('1 issue moving') : t('{n} issues moving', { n })}` : t('Topic'), href: `#/find/category/${c.key}`, mark: TILE_MARK[c.key] ? `<img src="${esc(markUrl(TILE_MARK[c.key]))}" alt="" width="44" height="44">` : '' }); }
   else if (iss[0]) best = row({ title: iss[0].name, sub: iss[0].description || '', sub2: t('Issue'), href: `#/issue/${iss[0].slug}` });
   const otherIss = cats[0] ? [] : iss.slice(1, 7);   // J7 is one answer: a topic that matches is the answer, so its issues are not listed again
   const now = Date.now(), hearingOf = b => { const st = stopOf(b); return st.hearingState === 'scheduled' && st.hearing && Date.parse(st.hearing.scheduled_at) > now ? st.hearing : null; };
@@ -143,7 +149,7 @@ function resultsBody(q, res) {
   const actIds = new Set(act.map(x => x.b.id)), moving = live.filter(b => !actIds.has(b.id));
   let actHtml = '';
   if (act.length) { const a = act[0], late = !!a.h.testimony_deadline && Date.parse(a.h.testimony_deadline) <= now;
-    actHtml = `<section class="l4-section" aria-label="${esc(t('You can act now'))}"><div class="l4-head"><h2>${esc(t('You can act now'))} · ${act.length}</h2></div><div class="l4f-act">${deadline(dueArgs(a.b))}${list(act.map(x => billRow(x.b)))}
+    actHtml = `<section class="l4-section" aria-label="${esc(t('You can act now'))}"><div class="l4-head"><h2>${esc(t('You can act now'))} · ${act.length}</h2></div><div class="l4f-act">${deadline(dueArgs(a.b))}${list(act.map(x => actRow(x)))}
       <div class="l4f-actbtn">${mainButton(esc(testifyLabel(a.b, a.h, late)), { 'data-helper': a.h.id, 'data-bill': a.b.id })}<span class="l4-note">${esc(t('About 10 minutes the first time'))}</span></div></div></section>`; }
   return `${best ? `<section class="l4-section" aria-label="${esc(t('Best match'))}"><h2 class="l4f-small">${esc(t('Best match'))}</h2>${best}</section>` : ''}
     ${pl.length ? `<div class="l4-section">${list(pl)}</div>` : ''}${actHtml}
