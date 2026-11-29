@@ -87,3 +87,8 @@ body.l4 .bl-page.l4-bill > .l4-hero.bl-head { margin-top: 0; }
 /* 44px tap height by padding: "Its issue" link, the Capitol bill page link and a lawmaker's name */
 body.l4 .bl-page .v2-issuelink { box-sizing: border-box; min-height: 44px; padding-top: 12px; padding-bottom: 12px; align-items: center; }
 body.l4 .bl-page a.bl-name, body.l4 .bl-page .bl-rorig a { display: inline-flex; align-items: center; min-height: 44px; box-sizing: border-box; }
+
+/* Committee names that open the committee page: underlined inline links (A-5, C-15); the chair's committee line sits under the lawmaker's row. */
+body.l4 .l4-cmlink { color: inherit; text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 1px; font-weight: inherit; }
+body.l4 .l4-cmlink:hover { text-decoration-thickness: 2px; }
+body.l4 .l4-chairof { margin: -4px 0 0 64px; padding: 10px 0 12px; font-size: 14px; line-height: 1.4; color: var(--l4-text-2, inherit); }

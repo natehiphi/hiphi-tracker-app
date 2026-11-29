@@ -92,11 +92,21 @@ function stepBar(b, x) {
 }
 // Two or three committees heard together: one heading line ("In two Senate committees, together") and the committees as a sentence under it
 // ("Health and Human Services, with Commerce and Consumer Protection. Passed the House."), from today's cmteStack data, in place of the stacked list.
+// A committee name that opens the committee page (Nate 29 Nov); plain words when the app has no page for the code. Inline links are underlined (l4-cmlink, bill.css).
+const cmLink = n => S.committees?.[n.code] ? `<a class="l4-cmlink" href="#/committee/${esc(n.code)}">${esc(n.name)}</a>` : esc(n.name);
+// "Who decides next": today's chair row puts "Chair, <committee>" inside the lawmaker's link, and a link cannot hold a link, so the committee line moves under the row
+// and its name becomes its own link.
+const chairLinks = html => html.replace(/<li class="bl-chair">([\s\S]*?)<\/li>/g, (whole, inner) => {
+  const code = (inner.match(/data-bl-chair="([^"]*)"/) || [])[1], m = inner.match(/<span class="bl-role">Chair, ([^<]*)<\/span>/);
+  if (!code || !m || !S.committees?.[code]) return whole;
+  const label = m[1], line = `<p class="l4-chairof">${esc(t('Chair'))}, <a class="l4-cmlink" href="#/committee/${esc(code)}">${label}</a></p>`;
+  return `<li class="bl-chair">${inner.replace(m[0], '').replace(/(<\/a>|<\/div>)(\s*<div class="btnrow">)/, `$1${line}$2`)}</li>`;
+});
 function oneLine(html, b, x) {
   const r = railInfo(b, x), s = r.steps[r.idx], st = s?.kind === 'cmte' && !x.law ? cmteStack(s.code) : null; if (!st) return html;
-  const [a, ...more] = st.names.map(n => n.name), names = more.length ? `${a}, with ${more.join(' and ')}` : a;
+  const [a, ...more] = st.names.map(cmLink), names = more.length ? `${a}, with ${more.join(' and ')}` : a;
   return html.replace(/(<p class="bl-rnow"><small>[^<]*<\/small>)<span class="bl-cmh">([^<]*?):?<\/span>(?:<span class="bl-stag">[^<]*<\/span>)?<span class="bl-cms"[^>]*>(?:<span class="bl-cm"[^>]*>[\s\S]*?<\/span>)+<\/span>/, '$1$2')
-    .replace(/<p class="bl-rsay">/, `<p class="bl-rsay">${esc(names)}. `);
+    .replace(/<p class="bl-rsay">/, `<p class="bl-rsay">${names}. `);
 }
 const withBar = (html, b, x) => oneLine(html, b, x).replace(/<div class="bl-rail[\s\S]*?<\/ol><\/div>/, `<div class="l4-bar">${stepBar(b, x)}</div>`);
 
@@ -108,7 +118,7 @@ function page(num, b, x) {
       ${sideRow(b, x)}
       <section class="l4-sec l4-where">${withBar(recWhere(b, x), b, x)}</section>
       ${stance}
-      <section class="l4-sec l4-more" aria-labelledby="l4-more-h"><h2 id="l4-more-h">${esc(t('More about this bill'))}</h2><div class="bl-rfolds">${recCards(b, x)}</div></section>
+      <section class="l4-sec l4-more" aria-labelledby="l4-more-h"><h2 id="l4-more-h">${esc(t('More about this bill'))}</h2><div class="bl-rfolds">${chairLinks(recCards(b, x))}</div></section>
       <div class="l4-tail">${quietLink(`${icon('list-plus', { size: 20 })}${esc(t('Add to a list'))}`, { 'data-bl-addto': '1' })}
         ${quietLink(`${icon('landmark', { size: 20 })}${esc(t('Capitol bill page'))}${icon('external-link', { size: 16 })}`, { href: capitolUrl(b), target: '_blank', rel: 'noopener', 'data-ab-go': 'capitol' })}
         ${quietLink(`${icon('printer', { size: 20 })}${esc(t('Print this page'))}`, { 'data-bl-print': '1' })}</div>

@@ -89,11 +89,11 @@ function heroParts(m) {
     const g = P.goodNews().find(x => x.b.id === b.id), why = g ? asSentence(P.momentText(g)).replace(/([^.!?])$/, '$1.') + ' ' : '';
     const { go, before, mailed } = cardGo(b, h, g ? P.momentText(g) : undefined);
     const note = late ? 'It will be marked late and may not be read before the vote.' : cap(testimonyTime().replace(/ min\b/, ' minutes'));
-    return { dl: deadline({ due: h.testimony_deadline || h.scheduled_at, hearing: h.scheduled_at }), kicker: spaced(b), h1: goalOf(b), lede: `${esc(why)}${esc(hears)} ${late ? esc(ask) : ask}`, go, before, note, email: mailed ? null : { b, h }, art: picture(b) };
+    return { b, dl: deadline({ due: h.testimony_deadline || h.scheduled_at, hearing: h.scheduled_at }), kicker: spaced(b), h1: goalOf(b), lede: `${esc(why)}${esc(hears)} ${late ? esc(ask) : ask}`, go, before, note, email: mailed ? null : { b, h }, art: picture(b) };
   }
   if (m.kind === 'ask') {
     const { b, st } = m.lead.x, chairs = chairContacts(st.committee).length > 1 ? 'chairs' : 'chair';
-    return { dl: deadline({ needsBy: String(st.deadline.date).slice(0, 10) }), kicker: '', h1: t('{name} needs a hearing', { name: name(b) }), lede: esc(t('Ask the committee chair to schedule one.')),
+    return { b, dl: deadline({ needsBy: String(st.deadline.date).slice(0, 10) }), kicker: '', h1: t('{name} needs a hearing', { name: name(b) }), lede: esc(t('Ask the committee chair to schedule one.')),
       go: btn(`Ask the ${chairs} for a hearing`, { kind: 'primary', icon: 'mail', full: true, href: billPath(b), attrs: { 'data-hm-ask': b.bill_number, 'data-hm-act': '1' } }), note: t('About 2 minutes'), art: picture(b) };
   }
   if (m.kind === 'good') {
@@ -101,7 +101,7 @@ function heroParts(m) {
     const when = new Date(g.h ? g.h.scheduled_at : g.at), day = when.toLocaleDateString('en-US', { timeZone: HST, weekday: 'short', month: 'short', day: 'numeric' });
     const cm = g.h ? P.who(g.h.committee) : '', count = [day, cm && (/Committee$/.test(cm) ? cm : `${cm} ${t('Committee')}`)].filter(Boolean).join(' · ');
     const dl = `<div class="l4-dl" data-dl="good"><div class="l4-dl-label">${esc(t('Good news'))}</div><div class="l4-dl-when"><span class="l4-dl-day">${esc(K[0])}</span>${K[1] ? `<span class="l4-dl-time">${esc(K[1])}</span>` : ''}</div><div class="l4-dl-count">${esc(count)}</div></div>`;
-    return { dl, kicker: spaced(g.b), h1: name(g.b), lede: esc(P.momentText(g)), go: btn(t('Share the good news'), { kind: 'primary', full: true, attrs: { 'data-l4-share': g.b.id } }),
+    return { b: g.b, dl, kicker: spaced(g.b), h1: name(g.b), lede: esc(P.momentText(g)), go: btn(t('Share the good news'), { kind: 'primary', full: true, attrs: { 'data-l4-share': g.b.id } }),
       note: t('Send this bill to someone who cares about it.'), art: picture(g.b), label: t('Spread the word') };
   }
   const iss = followedIssues(), ids = new Set(iss.flatMap(issueBills)), bs = S.bills.filter(x => ids.has(x.id)), over = bs.length && !bs.some(alive) && !looseBills().some(alive);
@@ -128,6 +128,9 @@ function alsoDue() {
   return suggestionList(4).some(ok) || recommendations(200).some(ok);
 }
 
+// The bill's name (and its number line) is one link to the bill's page (Nate 29 Nov); the orange button stays the one main action. No bill named (quiet): plain words.
+const nameLink = p => { const k = p.kicker ? `<div class="l4-kicker">${esc(p.kicker)}</div>` : '', h = `<h1 class="l4-h1">${esc(p.h1)}</h1>`;
+  return p.b ? `<a class="l4h-name" href="${esc(billPath(p.b))}">${k}${h}</a>` : k + h; };
 let marksAsked = false, state = null;
 function render(route) {
   if (!ready()) return '<div class="l4h-wait" aria-busy="true"></div>';
@@ -136,7 +139,7 @@ function render(route) {
   const m = state = model(), p = heroParts(m), nm = P.myName(), fin = P.welcomed() && P.finNow();
   const hi = fin ? (nm ? t('Mahalo, {name}!', { name: nm }) : t('Mahalo for joining in!')) : `${t('Aloha')}${nm ? `, ${nm}` : ''}`;
   const top = `<div class="l4-top"><span class="l4-round l4h-logo" role="img" aria-label="Hawaiʻi Public Health Institute">${MARK}</span><div class="l4-greet">${esc(hi)}</div></div>`;
-  const body = `${p.dl}<div class="l4h-words">${p.kicker ? `<div class="l4-kicker">${esc(p.kicker)}</div>` : ''}<h1 class="l4-h1">${esc(p.h1)}</h1><p class="l4-lede">${p.lede}</p></div>${p.art}`;
+  const body = `${p.dl}<div class="l4h-words">${nameLink(p)}<p class="l4-lede">${p.lede}</p></div>${p.art}`;
   const second = p.email ? btn(t('Send a quick email · 2 min'), { kind: 'secondary', full: true, attrs: { 'data-mailwalk': `${p.email.b.id}|${p.email.h.id}` } }) : '';
   const act = p.go ? actions(`<div class="l4h-go">${p.before || ''}${p.go}${p.note ? `<span class="l4-note">${esc(p.note)}</span>` : ''}</div>${second}`, p.label || t('Speak up')) : '';
   const others = otherRows(m), waits = waitingRows(m);

@@ -155,7 +155,12 @@ function resultsBody(q, res) {
   if (cats[0]) { const c = cats[0], n = issuesMoving(c.key);   // the topic page's own count, in its words ("9 issues moving"); off season it draws none
     best = row({ title: c.name, sub: c.description || '', sub2: n ? `${t('Topic')} · ${n === 1 ? t('1 issue moving') : t('{n} issues moving', { n })}` : t('Topic'), href: `#/find/category/${c.key}`, mark: TILE_MARK[c.key] ? `<img src="${esc(markUrl(TILE_MARK[c.key]))}" alt="" width="44" height="44">` : '' }); }
   else if (iss[0]) best = row({ title: iss[0].name, sub: iss[0].description || '', sub2: t('Issue'), href: `#/issue/${iss[0].slug}` });
-  const otherIss = cats[0] ? [] : iss.slice(1, 7);   // J7 is one answer: a topic that matches is the answer, so its issues are not listed again
+  // Names first (Nate 29 Nov): words that match a lawmaker's or a committee's name put that person or committee in Best match, and the rest of "People and committees"
+  // sits directly under it, above the bills. (peopleMatches is empty for a bill number, which stays bill-first above.) The topic or issue it displaces goes down to "Issues".
+  const nameFirst = who.length > 0, bestWho = nameFirst ? who[0] : '', whoRest = nameFirst ? who.slice(1) : [];
+  const topicRow = nameFirst && best ? [best] : [];
+  if (nameFirst) best = bestWho;
+  const otherIss = cats[0] ? [] : iss.slice(nameFirst ? 0 : 1, 7);   // J7 is one answer: a topic that matches is the answer, so its issues are not listed again
   const now = Date.now(), hearingOf = b => { const st = stopOf(b); return st.hearingState === 'scheduled' && st.hearing && Date.parse(st.hearing.scheduled_at) > now ? st.hearing : null; };
   const act = live.map(b => ({ b, h: hearingOf(b) })).filter(x => x.h).sort((x, y) => dueAt(x.h) - dueAt(y.h));
   // The card holds only the bills due at the deadline its heading names; the other bills with a hearing follow as plain rows with their own day-first lines.
@@ -166,11 +171,12 @@ function resultsBody(q, res) {
     actHtml = `<section class="l4-section" aria-label="${esc(t('You can act now'))}"><div class="l4-head"><h2>${esc(t('You can act now'))} · ${card.length}</h2></div><div class="l4f-act">${deadline(dueArgs(a.b))}${list(card.map(x => actRow(x)))}
       <div class="l4f-actbtn">${mainButton(esc(testifyLabel(a.b, a.h, late)), { 'data-helper': a.h.id, 'data-bill': a.b.id })}<span class="l4-note">${esc(t('About 10 minutes the first time'))}</span></div></div></section>`; }
   return `${best ? `<section class="l4-section" aria-label="${esc(t('Best match'))}"><h2 class="l4f-small">${esc(t('Best match'))}</h2>${best}</section>` : ''}
+    ${whoRest.length ? section('People and committees', list(whoRest)) : ''}
     ${pl.length ? `<div class="l4-section">${list(pl)}</div>` : ''}${actHtml}
     ${moving.length ? section(`${t('Still moving')} · ${moving.length}`, moreList(moving.map(b => srow(b)), 10, 'm-' + P.key, `${t('Show all')} ${moving.length}`)) : ''}
-    ${otherIss.length ? section(t('Issues'), list(otherIss.map(i => row({ title: i.name, sub: i.description || '', href: `#/issue/${i.slug}` })))) : ''}
+    ${otherIss.length || topicRow.length ? section(t('Issues'), list([...topicRow, ...otherIss.map(i => row({ title: i.name, sub: i.description || '', href: `#/issue/${i.slug}` }))]))  : ''}
     ${ls.length ? section(ls.length === 1 ? t('A list from HIPHI') : t('Lists from HIPHI'), list(ls.map(l => row({ title: l.title, sub: `${t('Picked by HIPHI')}${l.bills ? ` · ${l.bills} ${l.bills === 1 ? t('bill') : t('bills')}` : ''}`, href: `#/list/${encodeURIComponent(l.slug)}`, mark: disc('list') })))) : ''}
-    ${who.length ? section('People and committees', list(who)) : ''}${pw.length ? section('From our partners', list(pw.map(pIssueRow))) : ''}
+    ${!nameFirst && who.length ? section('People and committees', list(who)) : ''}${pw.length ? section('From our partners', list(pw.map(pIssueRow))) : ''}
     ${gone.length ? fold('gone', t('Did not advance this year'), gone, !cats.length && !iss.length && !moving.length && !act.length) : ''}${capNote(res)}`;
 }
 function results(q) {
