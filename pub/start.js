@@ -156,6 +156,7 @@ function myIsland() {
 // ---------- the private visit counts (R-023 decision 8): one row per screen reached and how it was left ----------
 let viewKey = '', viewAt = 0;
 export const track = (step, event, extra = {}) => { try {
+  if (replayOn()) return;   // look 4's "see the first visit again" is not a new first visit in the counts (R-418)
   // Reaching the end (the finale, or Home in the version that ends there) is the first-visit tests' measure (R-135).
   if ((step === 'done' || step === 'wrap') && (event === 'view' || event === 'done')) abEvent('finished');
   logVisit(step, event, { path: pathKey(), seconds: viewAt ? Math.round((Date.now() - viewAt) / 1000) : undefined, ...extra }); } catch { /* never in the way */ } };
@@ -178,9 +179,9 @@ function l4RoadBack() {
   if (k > 1 && /^#\/start\/\d+\/\d/.test(location.hash)) { history.back(); return true; }   // the page's entry goes; Back draws the page before it, choice kept
   return LZ.teachPrev();
 }
-function leaveSetupL4() {
+function leaveSetupL4(land = () => app.go('#/', { replace: true })) {
   const n = history.state?.l4n || 1;
-  const home = () => app.go('#/', { replace: true });
+  const home = land;
   if (n <= 1) { home(); return; }
   let done = false;
   const on = e => { if (done) return; done = true; e.stopImmediatePropagation(); window.removeEventListener('popstate', on, true); home(); };
@@ -188,6 +189,50 @@ function leaveSetupL4() {
   setTimeout(() => { if (!done) { done = true; window.removeEventListener('popstate', on, true); home(); } }, 800);
   history.go(-(n - 1));
 }
+// ---------- look 4: the first visit again (R-418, Nate 29 Nov: "easy for someone to start the first visit over, especially after they've finished") ----------
+// The replay is today's first visit on top of what the person already has: nothing is deleted, followed twice or asked again. While it runs, sessionStorage
+// holds its marker and the wizard's own record as it was (hiphi_wiz, the only thing the replay itself changes besides the follows its Follow button makes);
+// leaving it half-way (a tap on a link out of the visit, Back past its first page) puts that record back, and finishing drops the marker. It sends none of the
+// first visit's counts (track() above): a replay is not a new first visit (R-414).
+const REPLAY_KEY = 'hiphi_replay';
+let REPLAY;
+function replayState() { if (REPLAY === undefined) { try { REPLAY = JSON.parse(sessionStorage.getItem(REPLAY_KEY) || 'null'); } catch { REPLAY = null; } } return REPLAY; }
+export function replayOn() { return !!replayState() && l4(); }
+// The topics the person had picked when the replay began (the welcome shows them picked; only a topic picked beyond these gets today's two-a-topic defaults).
+export const replayTopics = () => replayState()?.topics || [];
+function replayClear() { REPLAY = null; try { sessionStorage.removeItem(REPLAY_KEY); } catch { /* private mode */ } }
+function replayAbandon() {
+  const r = replayState(); if (!r) return;
+  replayClear();
+  try { if (r.wiz == null) localStorage.removeItem('hiphi_wiz'); else { localStorage.setItem('hiphi_wiz', r.wiz); const was = JSON.parse(r.wiz).issues; if (Array.isArray(was)) wizSet({ issues: was }); } } catch { /* ignore */ }
+}
+let replayWatching = false;
+function replayWatch() {
+  if (replayWatching) return; replayWatching = true;
+  const inside = h => /^#\/(start|learn)(\/|$)/.test(h || '');
+  window.addEventListener('popstate', () => setTimeout(() => { if (replayState() && !inside(location.hash)) replayAbandon(); }, 0));
+  document.addEventListener('click', e => { const a = e.target.closest?.('a[href^="#/"]'); if (a && replayState() && !inside(a.getAttribute('href'))) replayAbandon(); }, true);
+}
+export function replayBegin() {
+  if (!l4()) return;
+  let raw = null; try { raw = localStorage.getItem('hiphi_wiz'); } catch { /* ignore */ }
+  if (replayState()) raw = replayState().wiz;   // starting over again inside a replay keeps the record as it was before the first replay
+  // The welcome's topics: the ones picked before, and any topic holding an issue they follow (or followed whole).
+  const topics = new Set(wiz().issues || []);
+  for (const c of S.cats || []) if (S.catFollows.has(c.key) || followedIssues().some(i => (i.categories || [i.category]).includes(c.key))) topics.add(c.key);
+  REPLAY = { wiz: raw, topics: [...topics], at: Date.now() };
+  try { sessionStorage.setItem(REPLAY_KEY, JSON.stringify(REPLAY)); } catch { /* private mode: the replay still runs, it just cannot survive a reload */ }
+  wizSet({ issues: [...topics], picksFor: null, picks: null });   // picks: Your issues starts from what they follow now, not from the first visit's ticks
+  S.l4cur = 0; viewKey = ''; S.alertsShown = false; S.stThanks = null; S.stThanksSeen = false; S.stBand = false; S.stBandSeen = false; S.alertEdit = false; S.stBack = false;
+  replayWatch();
+}
+// The quiet link on the celebration page: start over from where the visit ends. The visit that is ending is counted as finished first (it was; only Home is left).
+export function replayFromEnd() {
+  if (!replayState()) track('done', 'done');
+  replayBegin();
+  leaveSetupL4(() => { S.l4cur = 0; viewKey = ''; app.go('#/start/1', { replace: true }); });   // the entry numbering starts again at 1 here
+}
+if (replayState() && l4()) replayWatch();
 // Returns the slide's promise (fx.js afterMove): a moment that plays over the new screen waits for the slide to end.
 export function goStep(from, to, { quiet = false } = {}) {
   LZ?.lessonStop();
@@ -220,6 +265,8 @@ export const welcome = () => { try { sessionStorage.setItem('hiphi_welcome', '1'
 // Finishing the first visit. Between sessions we also note when the next session opens, so the start can greet them
 // with HIPHI's picks then (core: readyForSession).
 export function finish() {
+  // Look 4's replay (R-418) ends where a first visit does, without the first visit's counts or its off-season promise (what they follow is theirs already).
+  if (replayOn()) { replayClear(); wizSet({ done: true, step: 1 }); welcome(); leaveSetupL4(); return; }
   const si = sessionInfo();
   // The version that ends on Home (R-098) has no finale screen, so the finale's count is taken here, and Home plays the
   // celebration once for this page (S.hmFinale, pub/home.js).
@@ -568,6 +615,8 @@ function redirectFor(step, off) {
   if (step > T) return T;
   // R-306: no "Mahalo!" page; once answered, the alerts screen is passed over (Back from the story goes to the issues);
   // Change on the story's band opens the box again (S.alertEdit).
+  // Look 4's replay (R-418): page 5 never asks again for a number or email that is saved (nor clears it); the way on is the celebration (wire(), replayCover).
+  if (n === 'alerts' && replayOn()) return !S.alertEdit && (textSaved() || mailSent() || S.session) ? step + 1 : 0;
   if (n === 'alerts' && coverOn() && !S.alertEdit && (S.stThanks || textSaved() || mailSent())) return step + 1;
   if (n === 'alerts') return S.alertsShown || askAlerts() || S.stThanks ? 0 : step + 1;   // or its "Mahalo!" page (R-140)
   if (wiz().via) return n === 'followask' && (viaFollowed() || wiz().viaSkipAsk) ? step + 1 : 0;
@@ -599,7 +648,7 @@ function wire(route) {
   const $ = s => document.querySelector(s), $$ = s => document.querySelectorAll(s);
   const to = redirectFor(step, off);
   // Past the last step is Home (version 2 ends on the profile ask, which is passed over when there is nothing to ask).
-  if (to) { setTimeout(() => to > total(off) ? finish() : app.go('#/start/' + to, { replace: true }), 0); return; }
+  if (to) { setTimeout(() => to > total(off) ? (replayOn() && name === 'alerts' && REST ? (stampL4(), REST.replayCover(step)) : finish()) : app.go('#/start/' + to, { replace: true }), 0); return; }
   if (wiz().step !== step || !wiz().begun) wizSet({ step, begun: true });   // begun: the welcome is not shown again (R-297)
   const back = !!S.stBack; S.stBack = false;
   if (l4()) stampL4();
@@ -727,7 +776,7 @@ export default {
   title: route => { if (route.name === 'learn') return LESSON_TITLES[learnName(route)]; lockFirstVisit(); if (route.step === 0) return 'Welcome'; const n = nameAt(route.step || 1, isOff());
     if (l4() && n === 'topics' && !planOn()) return 'Welcome';
     // Once answered, the alerts screen is the "Mahalo!" page (start-rest.js stepThanks, R-140) and its tab says so.
-    if (n === 'alerts' && !S.alertEdit && (S.stThanks || textSaved() || mailSent())) return 'Mahalo!';
+    if (n === 'alerts' && !l4() && !S.alertEdit && (S.stThanks || textSaved() || mailSent())) return 'Mahalo!';
     if (n === 'join' && !S.alertEdit && S.obThanks) return 'Mahalo!';
     if (n === 'alerts' && armOf('save') === 'profile') return 'Save your profile';
     if (n === 'voice' && (v2() || v3())) return 'How a bill moves';
@@ -753,7 +802,7 @@ export default {
     const step = route.step || 1, off = isOff();
     if (redirectFor(step, off)) return '';
     const name = nameAt(step, off);
-    if (l4() && !planOn() && !wiz().via && (name === 'topics' || name === 'issues' || name === 'voice' || (name === 'alerts' && !(!S.alertEdit && (S.stThanks || textSaved() || mailSent()))))) return '';   // look 4 draws its own foot inside the page (start-rest.js l4Foot)
+    if (l4() && !planOn() && !wiz().via && (name === 'topics' || name === 'issues' || name === 'voice' || name === 'alerts')) return '';   // look 4 draws its own foot inside the page (start-rest.js l4Foot)
     if (name === 'topics') return topicsBar();
     if (planOn() && PLAN_STEPS.includes(name)) return ONB ? ONB.barStep(name, step, off) : '';
     return REST ? REST.barStep(name, step, off) : '';

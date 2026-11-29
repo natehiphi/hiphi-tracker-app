@@ -2,7 +2,7 @@
 // why your voice counts, your legislators, the email ask, the finale, and the lessons' own pages. start.js draws the
 // frame and the topics screen with the kernel alone and loads this module right after that first paint; every helper
 // shared with it is imported from start.js (a read-only view of its state: the lessons through lessons()).
-import { askAlerts, plural, isOff, pickedIssues, ranker, issueInfo, byScore, catScore, TOP_PICKS, PER_CAT, andList, skel, loadErr, lessonErr, total, shell, topRow, shown, hasPos, poolBills, viaFollowed, lessonsAsk, LZ, artFor, learnName, mailSent, shortDay, viaIssueOf, sureWide, sayRow, welcome, clearFlash, flash, busy, track, goStep, finish, barRetry, barBusy, bar2, bar1, barSkip, skipWord, lessons, stepOf, coverOn, v2, v3, l4, l4Leaf, l4Ridge } from './start.js';
+import { askAlerts, plural, isOff, pickedIssues, ranker, issueInfo, byScore, catScore, TOP_PICKS, PER_CAT, andList, skel, loadErr, lessonErr, total, shell, topRow, shown, hasPos, poolBills, viaFollowed, lessonsAsk, LZ, artFor, learnName, mailSent, shortDay, viaIssueOf, sureWide, sayRow, welcome, clearFlash, flash, busy, track, goStep, finish, barRetry, barBusy, bar2, bar1, barSkip, skipWord, lessons, stepOf, coverOn, v2, v3, l4, l4Leaf, l4Ridge, replayOn, replayTopics, replayFromEnd } from './start.js';
 import { situation } from './bill.js';   // the bill page's own reading of where a bill is (R-255: the story leans to one still waiting for a hearing)
 import { S, DEMO, app, esc, icon, blurb, nick, spaced, alive, sessionInfo, wiz, wizSet, HST, hstDay, anyBill, legTitle, legPhoto, ensureRecapPool, issuesIn, issueBills, issueFollowed, followedIssues, followsAnything, viaIssue, setFollows, issuesOf, toggleWatch, timeWord, ensureBill, supa, hearingsOf, didKind, textSaved,
   openActions, waitingBills, chairContacts, askedChair, agrees, dateLong } from './core.js';
@@ -62,6 +62,11 @@ function model2() {
   const all = per.flatMap(p => p.rows);
   // What is ticked: what the person chose on this screen once they have touched it, else HIPHI's defaults.
   let picks = w.picksFor === sig && w.picks && !Array.isArray(w.picks) ? w.picks : null;
+  // Look 4's replay (R-418): the ticks are what they follow now (whole topics too); a topic picked beyond the ones they had gets today's two-a-topic defaults. Anything not on the page is left alone.
+  if (!picks && replayOn()) {
+    const had = new Set(replayTopics());
+    picks = { issues: [...new Set(per.flatMap(p => [...p.rows.filter(x => issueFollowed(x.i)), ...(had.has(p.c.topicKey) ? [] : p.rows.slice(0, 2))].map(x => x.i.id)))], cats: [...S.catFollows].filter(k => per.some(p => p.c.topicKey === k)) };
+  }
   // Version 3 (R-362 part 2): nothing starts ticked; the person ticks what they care about (C-4: nothing followed without a yes).
   if (!picks && v3()) picks = { issues: [], cats: [] };
   if (!picks && v2()) {
@@ -481,12 +486,12 @@ function stepYou(step) {
 // issues", after the story and the address, where most people never reached it.
 function stepAlerts(step) {
   const off = isOff(), n = followedIssues().length, t = textSaved(), sent = mailSent();
-  if (!S.alertEdit && (S.stThanks || t || sent)) return stepThanks(step);
+  if (!l4() && !S.alertEdit && (S.stThanks || t || sent)) return stepThanks(step);   // look 4 never draws the old "Mahalo!" page: a number or email already given is passed over (start.js redirectFor) and the road ends on the celebration
   // "your 2&nbsp;issues": the heading never breaks with "issues" alone on its line (the review, A-19).
   const what = n ? (n === 1 ? 'your issue' : `your ${n}&nbsp;issues`) : 'your bills';
   // "Save your profile" (R-184): the same box, named for what a number or an email makes; "Get alerts on your issues" is
   // the test 'save''s second version. Met here only while the box shows.
-  const prof = profileAsk(); abSeen('save');
+  const prof = profileAsk(); if (!replayOn()) abSeen('save');
   const body = `<form class="card st-form st-askcard st-alertform" id="st-aform" novalidate>${codeStep('st-a') ? '' : nameField('st-a')}${alertFields('st-a')}</form>`;
   // The lede says what a hearing is: the story that teaches it comes after this screen, so the promise of hearing alerts
   // has to make sense on its own (the review, 10/4). In the profile ask (R-188) the code step says what the code does for
@@ -591,7 +596,7 @@ function coverEnd(go) {
   el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-labelledby', 'st-cvh'); el.setAttribute('aria-describedby', 'st-cvs');
   const art = fxOn('follow') ? rooster('small-win', { size: 168, cls: 'st-cvro', delay: 420 }) : bloom();
   el.innerHTML = `<div class="st-cvin"><div class="st-cvflower">${art}${drift()}</div>
-    <p class="st-cvtitle" id="st-cvh">${esc(W.title)}</p><p class="st-cvsub" id="st-cvs">${esc(W.sub)}</p>${btn(GO_HELP, { kind: 'primary', iconEnd: 'arrow-right', cls: l4() ? 'st-cvgo l4-main' : 'st-cvgo' })}</div>`;
+    <p class="st-cvtitle" id="st-cvh">${esc(W.title)}</p><p class="st-cvsub" id="st-cvs">${esc(W.sub)}</p>${btn(GO_HELP, { kind: 'primary', iconEnd: 'arrow-right', cls: l4() ? 'st-cvgo l4-main' : 'st-cvgo' })}${l4() ? `<button type="button" class="l4-quiet st-cvover">${t('Start over')}</button>` : ''}</div>`;
   document.body.appendChild(el);
   // The page under it is out of reach (taps, keys and screen readers) until it leaves: Enter on a button that is still focused under
   // the cover would press it again. Focus is on the cover's button, and Tab stays there.
@@ -623,8 +628,13 @@ function coverEnd(go) {
     el.classList.add('st-cvout'); setTimeout(() => el.remove(), 240);
   };
   go1.addEventListener('click', leave);
+  // Look 4 (R-418): "Start over" takes the cover away and plays the first visit again from the welcome (start.js replayFromEnd); what they follow stays.
+  el.querySelector('.st-cvover')?.addEventListener('click', () => { if (left) return; left = true; clearTimeout(timer); window.removeEventListener('popstate', onPop);
+    document.removeEventListener('keydown', onKey, true); if (page) page.inert = false; el.remove(); replayFromEnd(); });
   if (COVER_END_MS) timer = setTimeout(leave, COVER_END_MS);
 }
+// Look 4's replay (R-418): someone whose alerts are already on has nothing to ask on page 5, so the road goes from page 4 straight to the celebration.
+export function replayCover(step) { coverAndFold(() => goStep(step, step + 1, { quiet: true }), { end: true }); }
 function coverAndFold(go, { end = false } = {}) {
   if (end) { coverEnd(go); return; }
   S.stBand = true; S.stBandSeen = true;
@@ -1023,10 +1033,13 @@ async function followVia() {
 async function commitIssues(m) {
   const w = wiz(), catsOn = [...m.picks.cats];
   const issuesOn = m.picks.issues.filter(id => !(S.issueById.get(id)?.categories || []).some(c => catsOn.includes(c)));
-  const issuesOff = (w.followedIssues || []).filter(id => !issuesOn.includes(id)), catsOff = (w.followedCats || []).filter(k => !catsOn.includes(k));
+  let issuesOff = (w.followedIssues || []).filter(id => !issuesOn.includes(id)), catsOff = (w.followedCats || []).filter(k => !catsOn.includes(k));
+  // Look 4's replay (R-418): only what the page showed can be taken off; an issue followed earlier under a topic that is not on the page stays followed.
+  const replay = replayOn();
+  if (replay) { const shown = new Set(m.all.map(x => x.i.id)); issuesOff = issuesOff.filter(id => shown.has(id)); catsOff = catsOff.filter(k => m.per.some(p => p.c.topicKey === k)); }
   await setFollows({ issuesOn, catsOn, issuesOff, catsOff });
   // done: Home stops sending them back here even if they later unfollow everything. ready: the off-season promise is kept.
-  wizSet({ done: true, ready: null, followedIssues: issuesOn, followedCats: catsOn });
+  wizSet({ done: true, ready: null, followedIssues: replay ? [...new Set([...(w.followedIssues || []).filter(id => !issuesOff.includes(id)), ...issuesOn])] : issuesOn, followedCats: replay ? [...new Set([...(w.followedCats || []).filter(k => !catsOff.includes(k)), ...catsOn])] : catsOn, ...(replay ? { picksFor: m.sig, picks: m.picks } : {}) });   // a replay keeps its ticks the way the first visit does, so "Edit my issues" later starts from them
   welcome();
 }
 let learnWired = '';
@@ -1140,7 +1153,7 @@ export function wireStep(name, { step, off, back, fresh, next, $, $$ }) {
       // Version 2 (R-357 part 4): the teaching (the road) is next; it passes to the profile ask, and the profile ask to Home.
       // The teaching is seen once: someone who comes back to change their issues (Home's "Edit my issues") has seen it (wiz().why,
       // set by the road's Next) and goes straight on (C-8); Back still finds it.
-      if (v2() && !wiz().via) { goStep(step, wiz().why ? stepOf('alerts', isOff()) : step + 1); return; }
+      if (v2() && !wiz().via) { goStep(step, wiz().why && !replayOn() ? stepOf('alerts', isOff()) : step + 1); return; }   // a replay shows the road again
       // Version 3 (R-362): the road next, then Home; someone who has seen the road (changing their issues later) goes straight Home.
       if (v3() && !wiz().via) { goStep(step, wiz().why ? total(isOff()) + 1 : step + 1); return; }
       // The alerts ask comes next, and the "Mahalo!" page after it (R-146, R-140). With nothing to ask (signed in, already
