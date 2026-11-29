@@ -224,11 +224,19 @@ export function unfollowIssue(i) {
   return setFollows({ issuesOff: [i.id], catsOff: cats, issuesOn: others });
 }
 export function saveListFollows() { try { localStorage.setItem(LISTS_KEY, JSON.stringify([...S.listFollows])); } catch {} }
+// The same read, started early (R-419): app.js boot() asks for it as soon as core.js is in, since it needs neither the catalog nor the person,
+// and loadLists() takes the answer. Kept once, and taken (cleared) by the first loadLists(), so Try again and a sign-in ask the network again.
+const listsQ = () => S.supa.from('public_lists_v').select('*').order('featured', { ascending: false }).order('sort_order');
+export function prefetchLists() {
+  if (DEMO || S.listsP) return;
+  S.listsP = Promise.resolve(listsQ());
+  S.listsP.catch(() => {});   // nobody may be waiting yet; loadLists() still sees the failure when it takes it
+}
 export async function loadLists() {
   if (DEMO) { S.lists = D.lists.map(l => ({ ...l, bills: D.listBills.filter(x => x.list_id === l.id).length, followers: l.followers || 0, curated_by: 'HIPHI' })); }
   // HIPHI's lists are not something the first screen needs, so a failure does not stop the page (R-212 #49): it is marked
   // (S.listsErr), a list's page says it could not load instead of "We couldn't find that list", and Try again asks here again.
-  else { const { data, error } = await S.supa.from('public_lists_v').select('*').order('featured', { ascending: false }).order('sort_order');
+  else { const early = S.listsP; S.listsP = null; const { data, error } = await (early || listsQ());
     S.listsErr = !!error; if (!error || !S.lists) S.lists = data || []; }
   if (!S.user) S.listFollows = localListFollows();
 }

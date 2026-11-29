@@ -31,11 +31,28 @@ const tree = entry => {
   }
   return [...seen];
 };
-const named = f => html.includes(`href="${f}"`) || html.includes(`'${f}'`);
+// Each screen is held to its own list (R-419): Home's list once missed myprofile.js and titles.js because the bill's list names them, and
+// a check that looked for a name anywhere in the page let it pass; each was a round trip nobody preloaded. A screen's modules are named in
+// the head's modulepreload lines or in the lists its inline script puts together for it: core + home (calm Home), core + bill, start,
+// and under look 4 (?look4=1) those plus startL4, homeL4, billL4. A dynamic import a screen awaits before it draws is one more entry.
+const headLinks = new Set([...html.matchAll(/<link rel="modulepreload" href="([^"]+)"/g)].map(m => m[1]));
+const listOf = name => { const m = new RegExp(`var ${name} = \\[([^\\]]*)\\]`).exec(html); if (!m) { bad.push(`track.html has no "var ${name} = [...]" list in its inline script`); return []; } return [...m[1].matchAll(/'([^']+)'/g)].map(x => x[1]); };
+const L = Object.fromEntries(['core', 'start', 'bill', 'home', 'startL4', 'homeL4', 'billL4'].map(n => [n, listOf(n)]));
+if (!/new URLSearchParams\(location\.search\)\.get\('look4'\) === '1'/.test(html)) bad.push("track.html's inline script does not test look 4 the way pub/app.js L4() does (look4 equal to '1')");
 const unnamed = new Map();
-for (const [what, entry] of [['the first wave', 'pub/app.js'], ['a first visit', 'pub/start.js'], ['a returner\u2019s Home', 'pub/calm/home.js'], ['a bill link', 'pub/bill.js']])
-  for (const f of tree(entry)) if (!named(f)) unnamed.set(f, [...(unnamed.get(f) || []), what]);
-for (const [f, whats] of unnamed) bad.push(`track.html does not name ${f}, which ${whats.join(' and ')} import${whats.length > 1 ? '' : 's'}: add it to the modulepreload lines or the inline script's lists`);
+const need = (what, entries, lists, files = []) => {
+  const have = new Set([...headLinks, ...lists.flat()]), used = new Set();
+  for (const e of entries) for (const f of tree(e)) { used.add(f); if (!have.has(f)) unnamed.set(f, [...(unnamed.get(f) || []), what]); }
+  for (const f of files) if (!used.has(f)) bad.push(`track.html's list for ${what} names ${f}, which nothing of its screen imports: a download for nothing`);
+};
+need('the first wave', ['pub/app.js'], []);
+need('a first visit', ['pub/start.js'], [L.start], L.start);
+need('a first visit in look 4 (its welcome awaits l4/marks.js)', ['pub/start.js', 'pub/l4/marks.js'], [L.start, L.startL4], [...L.start, ...L.startL4]);
+need('a returner\u2019s Home', ['pub/calm/home.js'], [L.core, L.home], L.home);
+need('a returner\u2019s Home in look 4', ['pub/l4/home.js'], [L.core, L.home, L.homeL4], [...L.home, ...L.homeL4]);
+need('a bill link', ['pub/bill.js'], [L.core, L.bill], L.bill);
+need('a bill link in look 4', ['pub/l4/bill.js'], [L.core, L.bill, L.billL4], [...L.bill, ...L.billL4]);
+for (const [f, whats] of unnamed) bad.push(`track.html does not name ${f}, which ${whats.join(' and ')} import${whats.length > 1 ? '' : 's'}: add it to the modulepreload lines or to that screen's list in the inline script`);
 // 6. what a phone's first wave leaves out (R-357 5c). The first screen asks for these in pub/app.js (or, for print.css, track.html's
 //    printer does once the screen is drawn): none is named in track.html outside <noscript>, and the sending half of the counts is
 //    imported by no first-wave module (pub/visitlog.js, the small shell, carries every call and loads it after the first screen).
