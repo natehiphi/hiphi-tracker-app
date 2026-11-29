@@ -587,11 +587,11 @@ function coverEnd(go) {
   S.stBand = false; S.stBandSeen = true;
   const W = thanksWords(thanksGiven());
   document.getElementById('st-cover')?.remove();
-  const el = document.createElement('div'); el.id = 'st-cover'; el.className = 'st-cover st-cvend';
+  const el = document.createElement('div'); el.id = 'st-cover'; el.className = `st-cover st-cvend${l4() ? ' st-cvl4' : ''}`;
   el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-labelledby', 'st-cvh'); el.setAttribute('aria-describedby', 'st-cvs');
   const art = fxOn('follow') ? rooster('small-win', { size: 168, cls: 'st-cvro', delay: 420 }) : bloom();
   el.innerHTML = `<div class="st-cvin"><div class="st-cvflower">${art}${drift()}</div>
-    <p class="st-cvtitle" id="st-cvh">${esc(W.title)}</p><p class="st-cvsub" id="st-cvs">${esc(W.sub)}</p>${btn(GO_HELP, { kind: 'primary', iconEnd: 'arrow-right', cls: 'st-cvgo' })}</div>`;
+    <p class="st-cvtitle" id="st-cvh">${esc(W.title)}</p><p class="st-cvsub" id="st-cvs">${esc(W.sub)}</p>${btn(GO_HELP, { kind: 'primary', iconEnd: 'arrow-right', cls: l4() ? 'st-cvgo l4-main' : 'st-cvgo' })}</div>`;
   document.body.appendChild(el);
   // The page under it is out of reach (taps, keys and screen readers) until it leaves: Enter on a button that is still focused under
   // the cover would press it again. Focus is on the cover's button, and Tab stays there.
@@ -601,10 +601,15 @@ function coverEnd(go) {
   const onKey = e => { if (e.key === 'Tab') { e.preventDefault(); go1.focus({ preventScroll: true }); } };
   document.addEventListener('keydown', onKey, true);
   let left = false, timer = 0;
+  // Look 4 (R-418): Back (the phone's, or the browser's) while the celebration shows takes it away and leaves the road's last page, as it was
+  // (its number and answer are saved already); without this the page under would change behind a cover that says the visit is over.
+  const onPop = () => { if (left) return; left = true; clearTimeout(timer); window.removeEventListener('popstate', onPop);
+    document.removeEventListener('keydown', onKey, true); if (page) page.inert = false; el.remove(); };
+  if (l4()) window.addEventListener('popstate', onPop);
   // Pressed: the flow moves on now, so Home is drawn (and does its own arriving: its tips, its greeting) where it can be seen, and the
   // cover fades off it once it is up (at most 4 s: a slow phone still gets Home, and the button says it is working).
   const leave = async () => {
-    if (left) return; left = true; clearTimeout(timer);
+    if (left) return; left = true; clearTimeout(timer); window.removeEventListener('popstate', onPop);
     go1.setAttribute('aria-busy', 'true');
     try {
       go();
@@ -689,9 +694,9 @@ export function leaveAlerts(step, r = null) {
   if (wiz().via) { goStep(step, step + 1); return; }
   S.stThanks = r || { kind: 'none' }; S.stThanksSeen = false;
   // R-306: the cover goes up over this screen first, the story is drawn under it, then the cover folds into the band.
-  // Look 4 (R-412): no cover; the last road page's answer (follows and alerts are already saved by now) goes straight to Home.
-  if (l4()) { goStep(step, step + 1); return; }
-  if (coverOn()) { coverAndFold(() => goStep(step, step + 1, { quiet: true }), { end: v2() }); return; }
+  // Look 4 (R-418, Nate 29 Nov: "put the celebration flower animation back in after the phone number sign-up screen"): the same last page as
+  // today's island road, drawn in look 4's colours (coverEnd, .st-cvl4 in l4/start.css); its button is the way on to Home.
+  if (coverOn()) { coverAndFold(() => goStep(step, step + 1, { quiet: true }), { end: v2() || l4() }); return; }
   // The old page (?demo=1&mahalo=old, a plan): the same address, drawn again as the "Mahalo!" page: it slides in like a new screen, and focus goes to its heading
   // (the button that had it, "Text me a code" or "Confirm", is gone).
   afterMove(swap(() => { app.render(); window.scrollTo(0, 0); }, 'fwd'), () => document.getElementById('st-h')?.focus({ preventScroll: true }));
