@@ -201,7 +201,11 @@ const TABS_A = [...TABS.slice(0, 3), ['more', '#/more', 'circle-user', 'You']];
 const TABS_V3 = [TABS[0], ['bills', '#/bills', 'calendar', 'This week'], ...TABS_A.slice(2)];
 // Look 4's three tabs (R-412): Home, Issues (Find's address), You (More's). "My issues" (#/bills) stays reachable but has no tab.
 const TABS_L4 = [TABS[0], ['find', '#/find', 'search', 'Issues'], ['more', '#/more', 'flower', 'You']];
-const tabsNow = () => L4() ? TABS_L4 : V3() ? TABS_V3 : oldA() || REC() ? TABS_A : TABS;
+// R-418, try-it: &tabs=5 with ?look4=1 draws five tabs (the Bold Aloha bar): Home, Issues (My issues), a raised Speak up (#/speak, pub/l4/tabs5.js), Find, You.
+const T5 = () => L4() && new URLSearchParams(location.search).get('tabs') === '5';
+const TABS_L4_5 = [TABS[0], ['bills', '#/bills', 'star', 'Issues'], ['speak', '#/speak', 'megaphone', 'Speak up'], ['find', '#/find', 'search', 'Find'], ['more', '#/more', 'flower', 'You']];
+if (T5()) SCREENS.speak = lazy('speak', () => './l4/tabs5.js', { tab: 'speak', title: 'Speak up' });
+const tabsNow = () => L4() ? (T5() ? TABS_L4_5 : TABS_L4) : V3() ? TABS_V3 : oldA() || REC() ? TABS_A : TABS;
 // Version A keeps My issues lit on an issue the person follows (R-070 problem 8: it lit Find).
 // Under ?rec=1 an issue or a bill lights the tab the person came from (R-303 decision 3): opened from My issues it lights My
 // issues, from Find Find, from Home Home, and a bill opened from that issue keeps it. go() writes the tab lit on the page a
@@ -380,7 +384,7 @@ const ownTopOf = (route, scr) => L4() && !!(typeof scr.ownTop === 'function' ? s
 function tabbar(route, scr) {
   // R-147: the More tab carries the person's initials once they have a profile, so having one shows from every screen.
   const me = whoAmI(), tab = tabOf(route, scr);
-  return `<nav class="tabs" aria-label="Main">${tabsNow().map(([t, href, ic, label]) => `<a href="${href}" ${tab === t ? 'aria-current="page"' : ''}><span class="pill">${t === 'more' && me && !L4() ? avatar(me, 'tab-av') : icon(ic, { size: 24 })}</span>${label}</a>`).join('')}</nav>`;
+  return `<nav class="tabs" aria-label="Main">${tabsNow().map(([t, href, ic, label]) => `<a href="${href}" ${t === 'speak' ? 'class="tab-speak" aria-label="Speak up on the soonest ask" ' : ''}${tab === t ? 'aria-current="page"' : ''}><span class="pill">${t === 'more' && me && !L4() ? avatar(me, 'tab-av') : icon(ic, { size: 24 })}</span>${label}</a>`).join('')}</nav>`;
 }
 // The practice copy's next day (R-187): Monday 16 March to Tuesday to Wednesday, with that day's real committee decisions
 // (pub/testbed.js). A tester who has just finished the first visit sees Home in its welcome shape for the rest of that
@@ -450,6 +454,7 @@ export function render() {
   try { draw.wire && draw.wire(route); } catch (e) { console.error(e); }
   helperMod?.wire();
   wireFrame();
+  if (tabs && T5()) import('./l4/tabs5.js').then(m => m.mark()).catch(() => {});   // R-418, try-it: the Speak up button's quiet state
   // The layout test (R-187) is met where its versions differ on screen: Home, in session with something followed once the
   // first visit is behind them (the calm Home's .cm-met, version A's .ah, or today's everyday one).
   if (styled && route.name === 'home' && $app().querySelector('#main .cm-met, #main .ah, #main .hm-follow:not(.hm-welcome)')) abSeen('layout');
