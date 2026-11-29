@@ -199,20 +199,19 @@ const TABS = [['home', '#/', 'house', 'Home'], ['bills', '#/bills', 'star', 'My 
 const TABS_A = [...TABS.slice(0, 3), ['more', '#/more', 'circle-user', 'You']];
 // Version 3's (R-362): This week in My issues' place, on its address (#/bills).
 const TABS_V3 = [TABS[0], ['bills', '#/bills', 'calendar', 'This week'], ...TABS_A.slice(2)];
-// Look 4's three tabs (R-412): Home, Issues (Find's address), You (More's). "My issues" (#/bills) stays reachable but has no tab.
-const TABS_L4 = [TABS[0], ['find', '#/find', 'search', 'Issues'], ['more', '#/more', 'flower', 'You']];
-// R-418, try-it: &tabs=5 with ?look4=1 draws five tabs (the Bold Aloha bar): Home, Issues (My issues), a raised Speak up (#/speak, pub/l4/tabs5.js), Find, You.
-const T5 = () => L4() && new URLSearchParams(location.search).get('tabs') === '5';
-const TABS_L4_5 = [TABS[0], ['bills', '#/bills', 'star', 'Issues'], ['speak', '#/speak', 'megaphone', 'Speak up'], ['find', '#/find', 'search', 'Find'], ['more', '#/more', 'flower', 'You']];
-if (T5()) SCREENS.speak = lazy('speak', () => './l4/tabs5.js', { tab: 'speak', title: 'Speak up' });
-const tabsNow = () => L4() ? (T5() ? TABS_L4_5 : TABS_L4) : V3() ? TABS_V3 : oldA() || REC() ? TABS_A : TABS;
+// Look 4's five tabs (R-412, R-418; Nate's pick 29 Nov): Home, Issues (My issues, #/bills), a raised round Speak up (#/speak, pub/l4/speak.js), Find, You.
+const TABS_L4 = [TABS[0], ['bills', '#/bills', 'star', 'Issues'], ['speak', '#/speak', 'megaphone', 'Speak up'], ['find', '#/find', 'search', 'Find'], ['more', '#/more', 'flower', 'You']];
+if (L4()) SCREENS.speak = lazy('speak', () => './l4/speak.js', { tab: 'speak', title: 'Speak up' });
+const tabsNow = () => L4() ? TABS_L4 : V3() ? TABS_V3 : oldA() || REC() ? TABS_A : TABS;
 // Version A keeps My issues lit on an issue the person follows (R-070 problem 8: it lit Find).
 // Under ?rec=1 an issue or a bill lights the tab the person came from (R-303 decision 3): opened from My issues it lights My
 // issues, from Find Find, from Home Home, and a bill opened from that issue keeps it. go() writes the tab lit on the page a
 // link was followed from into the new entry's history.state.from; Back returns to an entry with its own. Opened directly
 // (a shared link), an issue they follow lights My issues and any other Find, as version A did.
 const LIT_FOLLOWS = ['issue', 'bill'];
-const tabOf = (route, scr) => REC() && LIT_FOLLOWS.includes(route.name) && history.state?.from ? history.state.from
+// Look 4 (R-418): a bill or an issue lights the tab it was opened from, and none when opened directly (a link); lawmakers light Find.
+const tabOf = (route, scr) => L4() ? (LIT_FOLLOWS.includes(route.name) ? history.state?.from || '' : route.name === 'legislators' || route.name === 'legislator' ? 'find' : scr.tab)
+  : REC() && LIT_FOLLOWS.includes(route.name) && history.state?.from ? history.state.from
   : (oldA() || REC()) && !V3() && !L4() && route.name === 'issue' && issueFollowed(S.issueBySlug.get(route.slug)) ? 'bills' : scr.tab;
 let litTab = '';   // the tab lit on the page drawn last (go() hands it on)
 
@@ -454,7 +453,7 @@ export function render() {
   try { draw.wire && draw.wire(route); } catch (e) { console.error(e); }
   helperMod?.wire();
   wireFrame();
-  if (tabs && T5()) import('./l4/tabs5.js').then(m => m.mark()).catch(() => {});   // R-418, try-it: the Speak up button's quiet state
+  if (tabs && L4()) import('./l4/speak.js').then(m => m.mark()).catch(() => {});   // R-418: the Speak up button's quiet state
   // The layout test (R-187) is met where its versions differ on screen: Home, in session with something followed once the
   // first visit is behind them (the calm Home's .cm-met, version A's .ah, or today's everyday one).
   if (styled && route.name === 'home' && $app().querySelector('#main .cm-met, #main .ah, #main .hm-follow:not(.hm-welcome)')) abSeen('layout');
