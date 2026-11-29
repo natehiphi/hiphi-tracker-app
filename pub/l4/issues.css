@@ -1,0 +1,41 @@
+/* Look 4: Issues (My issues at #/bills, R-418 round 2). Scoped to body.l4 .l4m. Today's page, laid out in the kit's parts. */
+body.l4 .l4m { background: var(--l4-sand); }
+body.l4 .l4m .l4-top { gap: 12px; }
+body.l4 .l4m-h1 { font-size: 32px; line-height: 36px; }
+body.l4 .l4m-edit { height: 44px; box-sizing: border-box; border: 1.5px solid var(--l4-pale); border-radius: 999px; background: transparent; padding: 0 20px; display: inline-flex; align-items: center; font: 600 15px/22px var(--font); color: #fff; cursor: pointer; }
+body.l4 .l4m-edit:hover { background: rgba(255, 255, 255, .12); }
+body.l4 .l4m-edit:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+body.l4 .l4m-main { position: relative; margin-top: -24px; padding: 20px 20px 28px; display: flex; flex-direction: column; gap: 0; }
+body.l4 .l4m-main > * { margin-top: 0; margin-bottom: 0; }
+body.l4 .l4m .rc-rows { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 22px; }
+body.l4 .l4m .rc-rows > li { display: flex; flex-wrap: wrap; align-items: center; gap: 0 8px; margin: 0; padding: 0; border: 0; background: none; }
+body.l4 .l4m .rc-rows > li > .l4-row { flex: 1; min-width: 0; }
+body.l4 .l4m .l4-row .l4-mark { flex: none; }
+body.l4 .l4m .l4-row .l4-mark:empty { display: none; }
+body.l4 .l4m .rc-rows > li > .rc-draft { flex-basis: 100%; margin: 4px 0 0 58px; min-height: 44px; display: flex; align-items: flex-start; gap: 6px; font: 600 14px/20px var(--font); color: var(--l4-link); text-decoration: none; }
+body.l4 .l4m .rc-rows > li > .rc-draft .ic { width: 18px; height: 18px; flex: none; margin-top: 1px; }
+body.l4 .l4m .rc-new { display: inline-block; width: 10px; height: 10px; border-radius: 5px; background: var(--l4-link); margin-right: 8px; vertical-align: 1px; }
+body.l4 .l4m .rc-stop, body.l4 .l4m .rc-ulnew, body.l4 .l4m .rc-wkbtn, body.l4 .l4m .rc-wkagain, body.l4 .l4m [data-rc-stopcat] { min-height: 44px; padding: 0 4px; border: 0; background: none; box-shadow: none; font: 600 15px/22px var(--font); color: var(--l4-link); cursor: pointer; display: inline-flex; align-items: center; gap: 6px; }
+body.l4 .l4m .rc-wkcal { display: flex; flex-wrap: wrap; align-items: center; gap: 0 8px; margin: 0 0 20px; min-height: 44px; color: var(--l4-ink); font: 400 15px/22px var(--font); }
+body.l4 .l4m .rc-wkcal .rc-wkbtn { margin-left: -4px; text-align: left; }
+body.l4 .l4m .rc-wholes { display: flex; flex-direction: column; gap: 4px; margin-bottom: 20px; }
+body.l4 .l4m .rc-whole { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 0; padding: 12px 16px; border-radius: 16px; background: #fff; box-shadow: 0 0 0 1px #EADBC3; font: 500 15px/22px var(--font); }
+body.l4 .l4m .rc-sec { margin-top: 36px; }
+body.l4 .l4m .rc-shead { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 16px; }
+body.l4 .l4m .rc-h2 { margin: 0; font: 700 22px/26px var(--font-h); letter-spacing: -.01em; color: var(--l4-ink); }
+body.l4 .l4m .rc-note { margin: 0; font: 400 15px/22px var(--font); color: var(--l4-grey); }
+body.l4 .l4m .rc-ulhint { margin-top: 28px; display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }
+body.l4 .l4m .rc-ulhint p { margin: 0; display: flex; gap: 10px; font: 400 15px/22px var(--font); color: var(--l4-grey); }
+body.l4 .l4m .rc-ulhint p .ic { flex: none; width: 20px; height: 20px; margin-top: 1px; }
+body.l4 .l4m .rc-links { margin-top: 28px; display: flex; flex-direction: column; align-items: flex-start; gap: 0; }
+body.l4 .l4m .rc-links .btn { min-height: 44px; padding: 0; border: 0; background: none; box-shadow: none; font: 600 16px/24px var(--font); color: var(--l4-link); text-decoration: underline; text-underline-offset: 3px; display: inline-flex; align-items: center; gap: 4px; }
+body.l4 .l4m .l4m-send { margin: 0 0 16px; align-self: flex-start; text-decoration: none; gap: 8px; }
+body.l4 .l4m .l4m-send .sr, body.l4 .l4m .l4m-send .rc-sendx { font: inherit; }
+body.l4 .l4m .l4m-art { display: block; margin: 8px auto 0; max-width: 260px; }
+body.l4 .l4m .l4m-art svg { width: 100%; height: auto; }
+body.l4 .l4m .rc-empty { padding: 20px 0 0; text-align: center; color: var(--l4-ink); }
+body.l4 .l4m .rc-empty p { margin: 0 0 20px; font: 400 17px/26px var(--font); text-wrap: balance; }
+body.l4 .l4m .rc-ebtns { display: flex; flex-direction: column; align-items: center; gap: 8px; }
+body.l4 .l4m .rc-ebtns .l4-quiet { justify-content: center; }
+body.l4 .l4m .rc-links .btn, body.l4 .l4m .rc-ulnew, body.l4 .l4m .l4m-send, body.l4 .l4m .rc-wkbtn { margin-left: 0; }
+body.l4 .l4m .rc-stop { margin-right: 0; }
