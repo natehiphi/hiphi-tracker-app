@@ -38,13 +38,12 @@ body.l4 :is(.cols, .cols.even, .grid2, .grid3) { display: block; }
 body.l4 .cols > .side { position: static; }
 body.l4 .hdr .hnav, body.l4 .hdr .hsearch { display: none; }
 body.l4 .hdr .hsearchbtn { display: inline-flex; }
-body.l4 .tabs { display: grid; grid-template-columns: repeat(3, 1fr); }
-/* the five-tab try-it (R-418, ?look4=1&tabs=5): Speak up raised and round in the middle, sky blue (orange stays the one main action on a screen) */
-body.l4 .tabs:has(.tab-speak) { grid-template-columns: repeat(5, 1fr); padding-left: 8px; padding-right: 8px; }
-body.l4 .tabs:has(.tab-speak) a { min-width: 0; }
-body.l4 .tabs:has(.tab-speak) a:not(.tab-speak) .pill { width: 48px; }
-body.l4 .tabs .tab-speak { color: var(--l4-ink); font-weight: 700; }
-body.l4 .tabs .tab-speak .pill { width: 64px; height: 64px; margin-top: -30px; border-radius: 50%; box-sizing: border-box; background: var(--l4-sky); border: 3px solid var(--l4-ocean); box-shadow: 0 6px 16px rgba(6, 59, 82, .25); color: var(--l4-ink); }
+/* look 4's five tabs (R-418, Nate 29 Nov): Speak up raised and round in the middle, sky blue (orange stays the one main action on a screen) */
+body.l4 .tabs { display: grid; grid-template-columns: repeat(5, 1fr); padding-left: 8px; padding-right: 8px; }
+body.l4 .tabs a { min-width: 0; }
+body.l4 .tabs a:not(.tab-speak) .pill { width: 48px; }
+body.l4 .tabs .tab-speak { color: var(--l4-ink); font-weight: 700 }
+body.l4 .tabs .tab-speak .pill { width: 52px; height: 52px; margin-top: -18px; border-radius: 50%; box-sizing: border-box; background: var(--l4-sky); border: 3px solid var(--l4-ocean); box-shadow: 0 6px 16px rgba(6, 59, 82, .25); color: var(--l4-ink); }
 body.l4 .tabs .tab-speak .pill .ic { color: var(--l4-ink); }
 body.l4 .tabs .tab-speak.quiet .pill { background: var(--l4-pale); box-shadow: 0 2px 6px rgba(6, 59, 82, .15); }
 body.l4 .tabs .tab-speak[aria-current="page"] .pill { background: var(--l4-sky); }

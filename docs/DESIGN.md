@@ -687,6 +687,8 @@ Reviewed whenever a destination is added.
 screen, not just its own. Rarely-used entries dilute the ones that matter and push real content down,
 which is A-1 again.
 
+**Look 4 exception (R-418, Nate 29 Nov 2026):** Look 4's bar has five tabs, Nate's pick ("Keep 5 tabs"): Home, Issues (the issues a person follows, #/bills), Speak up, Find (#/find) and You. Speak up is a raised round sky-blue button in the middle that opens the soonest ask (the one Home's orange button points at, else the soonest across HIPHI's bills, else a short all-caught-up page); it is blue, never orange, and rises only a little above the bar so it never covers a control on the first screen. A bill or an issue lights the tab it was opened from (Speak up for a bill reached through it), and none when opened from a link.
+
 ### B-14 Things to do are never folded away, and the button that leads to them says so
 
 On Home, every thing a person can do this week is on the page: the soonest as the slide (R-295: drawing, goal heading, one full-width button, like a first-visit screen), the rest one line each, none

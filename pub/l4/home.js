@@ -131,6 +131,11 @@ function alsoDue() {
 // The bill's name (and its number line) is one link to the bill's page (Nate 29 Nov); the orange button stays the one main action. No bill named (quiet): plain words.
 const nameLink = p => { const k = p.kicker ? `<div class="l4-kicker">${esc(p.kicker)}</div>` : '', h = `<h1 class="l4-h1">${esc(p.h1)}</h1>`;
   return p.b ? `<a class="l4h-name" href="${esc(billPath(p.b))}">${k}${h}</a>` : k + h; };
+// What the orange button points at (pub/l4/speak.js, the Speak up tab): { href, kind: 'due' | 'late' | 'ask' } from the same model Home draws, or null.
+export function askTarget() {
+  if (!ready() || handsOver({ name: 'home' })) return null;
+  const m = model(); return m.lead && ['due', 'late', 'ask'].includes(m.kind) ? { href: billPath(m.lead.b), kind: m.kind } : null;
+}
 let marksAsked = false, state = null;
 function render(route) {
   if (!ready()) return '<div class="l4h-wait" aria-busy="true"></div>';

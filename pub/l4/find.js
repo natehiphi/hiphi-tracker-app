@@ -1,4 +1,4 @@
-// Look 4 (R-412): Issues, the Find tab. J5 (the first screen: one search box, the soonest deadline in the big slot, the others due soon,
+// Look 4 (R-412): Find, the Find tab. J5 (the first screen: one search box, the soonest deadline in the big slot, the others due soon,
 // six topic tiles, HIPHI's lists, every bill and committees as quiet rows) and J7 (a search: one answer, the best match, "You can act now"
 // with the one orange button, "Still moving", HIPHI's list, and the ones that did not advance folded last).
 // The search itself is find.js's (its matching rules, its state S.fd, its live queries, its box wiring); this file draws what it finds and
