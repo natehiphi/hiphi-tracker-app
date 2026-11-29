@@ -39,6 +39,19 @@ body.l4 .cols > .side { position: static; }
 body.l4 .hdr .hnav, body.l4 .hdr .hsearch { display: none; }
 body.l4 .hdr .hsearchbtn { display: inline-flex; }
 body.l4 .tabs { display: grid; grid-template-columns: repeat(3, 1fr); }
+/* the five-tab try-it (R-418, ?look4=1&tabs=5): Speak up raised and round in the middle, sky blue (orange stays the one main action on a screen) */
+body.l4 .tabs:has(.tab-speak) { grid-template-columns: repeat(5, 1fr); padding-left: 8px; padding-right: 8px; }
+body.l4 .tabs:has(.tab-speak) a { min-width: 0; }
+body.l4 .tabs:has(.tab-speak) a:not(.tab-speak) .pill { width: 48px; }
+body.l4 .tabs .tab-speak { color: var(--l4-ink); font-weight: 700; }
+body.l4 .tabs .tab-speak .pill { width: 64px; height: 64px; margin-top: -30px; border-radius: 50%; box-sizing: border-box; background: var(--l4-sky); border: 3px solid var(--l4-ocean); box-shadow: 0 6px 16px rgba(6, 59, 82, .25); color: var(--l4-ink); }
+body.l4 .tabs .tab-speak .pill .ic { color: var(--l4-ink); }
+body.l4 .tabs .tab-speak.quiet .pill { background: var(--l4-pale); box-shadow: 0 2px 6px rgba(6, 59, 82, .15); }
+body.l4 .tabs .tab-speak[aria-current="page"] .pill { background: var(--l4-sky); }
+body.l4 .tabs .tab-speak:focus-visible { outline: 3px solid var(--l4-link); outline-offset: 2px; border-radius: 12px; }
+body.l4 .l4-nothing { padding: 16px 0; max-width: 34em; }
+body.l4 .l4-title { margin: 0 0 12px; font: 800 28px/32px var(--font-h); letter-spacing: -.02em; color: var(--l4-ink); }
+body.l4 .l4-nothing p { margin: 0 0 12px; font-size: 17px; line-height: 26px; color: var(--l4-grey); text-wrap: balance; }
 body.l4.hasbar.withtabs .actionbar { bottom: calc(var(--tabbar) + var(--safe-b)); }
 
 /* the plain look-4 top bar (today's header, restyled): ocean, white words */
