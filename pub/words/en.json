@@ -64,6 +64,7 @@
   "Skip",
   "Skip this part",
   "Speak up for a healthier Hawaiʻi",
+  "Start over",
   "Stay connected",
   "Support HIPHI’s work",
   "The 2026 session’s bills, for practice or a class. Nothing is sent.",
@@ -90,7 +91,7 @@
  "files": {
   "pub/langpick.js": 1,
   "pub/more.js": 48,
-  "pub/start-rest.js": 2,
+  "pub/start-rest.js": 3,
   "pub/start.js": 42
  }
 }
