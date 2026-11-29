@@ -172,3 +172,12 @@ body.l4 .nx-l4 .nx-quote { background: #fff; border: 1px solid #EADBC3; border-l
 body.l4 .nx-l4 .st-pcard { background: #fff; border: 1px solid #EADBC3; border-radius: 16px; }
 body.l4 .nx-l4 .st-pcard.on { background: #E3F4FB; border-color: var(--l4-link); }
 body.l4 .nx-l4 .st-form.card { background: #fff; border-radius: 20px; }
+
+/* The last page of the first visit (R-418, Nate 29 Nov: the celebration flower back after the number page): start-rest.js coverEnd with
+   look 4's ground and words. The motion is today's, unchanged (fx.css: the flower opens from 0.3 s, six petals drift once, the words
+   rise); only colours and type change. The flower's orange is the lei's (#F68B2C). Its one button is the orange main action, there
+   from the first frame (today's rises at 0.95 s; here a tap never waits for it). Reduce Motion: start.css's .st-cvend rules. */
+body.l4 .st-cover.st-cvl4 { background: radial-gradient(circle at 50% 42%, #fff 0, var(--l4-sand) 62%); }
+body.l4 .st-cvl4 .st-cvtitle { max-width: 15ch; font: 800 30px/34px var(--font-h); letter-spacing: -.02em; color: var(--l4-ink); }
+body.l4 .st-cvl4 .st-cvsub { margin-top: 6px; font: 400 17px/26px var(--font); color: var(--l4-grey); }
+body.l4 .st-cvl4 .st-cvin .st-cvgo { height: 56px; margin-top: 28px; min-width: min(100%, 280px); animation: none; }
