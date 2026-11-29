@@ -146,3 +146,29 @@ body.l4 .l4s-iquiet li { display: flex; flex-direction: column; gap: 2px; paddin
 body.l4 .l4s-iqh { display: flex; align-items: center; gap: 12px; }
 body.l4 .l4s-iqh > span { display: flex; flex-direction: column; }
 body.l4 .l4s-iquiet .l4s-iname { font: 600 16px/22px var(--font); color: var(--l4-ink); }
+
+/* ---- a later visit's one ask (R-412; pub/nextask.js; Nate 29 Nov: "Look 4 style, not on deadline days") ----
+   The "Your issues" page's ocean top, ridge and foot, with the ask's own words. Every rule is under .nx-l4, so today's page is untouched. */
+body.l4 .nx-l4 .nx-eyebrow { display: flex; align-items: center; gap: 6px; margin: 6px 0 0; font: 600 14px/20px var(--font); color: var(--l4-pale); }
+body.l4 .nx-l4 .nx-eyebrow .ic { width: 16px; height: 16px; flex: none; }
+body.l4 .nx-l4 .l4s-ihero h1 { margin-top: 4px; }
+body.l4 .nx-l4main { gap: 16px; }
+body.l4 .nx-l4 .nx-foot .l4-second { width: 100%; }
+body.l4 .nx-l4 .field { display: flex; flex-direction: column; gap: 6px; margin: 0; }
+body.l4 .nx-l4 .field label { font: 600 16px/24px var(--font); color: var(--l4-ink); }
+body.l4 .nx-l4 .field input { height: 54px; box-sizing: border-box; border-radius: 14px; padding: 0 16px; font-size: 17px; line-height: 24px; }
+body.l4 .nx-l4 .field .help, body.l4[data-screen="next"] .nx-l4 .field .help { font: 400 14px/20px var(--font); color: #4A5E66; }
+body.l4 .nx-l4 .st-sugs { display: flex; flex-direction: column; gap: 8px; margin-top: 10px; }
+body.l4 .nx-l4 .st-sug { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 56px; box-sizing: border-box; padding: 8px 14px; background: #fff; border: 1px solid #EADBC3; border-radius: 16px; text-align: left; color: var(--l4-ink); font: 600 16px/22px var(--font); cursor: pointer; }
+body.l4 .nx-l4 .st-sug .ic { flex: none; color: var(--l4-link); }
+body.l4 .nx-l4 .st-sug:hover { border-color: var(--l4-link); }
+body.l4 .nx-l4 .st-sug:focus-visible { outline: 3px solid var(--l4-link); outline-offset: 2px; }
+body.l4 .nx-l4 .st-leg { background: #fff; border: 1px solid #EADBC3; border-radius: 16px; }
+body.l4 .nx-l4 .st-addrline, body.l4 .nx-l4 .st-connect, body.l4 .nx-l4 .st-info-small { font: 400 16px/24px var(--font); color: var(--l4-ink); }
+body.l4 .nx-l4 .nx-moments li { background: #fff; border: 1px solid #EADBC3; border-radius: 16px; padding: 10px 12px; }
+body.l4 .nx-l4 .nx-mic { background: #E3F4FB; color: var(--l4-link); }
+body.l4 .nx-l4 .nx-moments li span span, body.l4 .nx-l4 .nx-quotel { color: var(--l4-grey); }
+body.l4 .nx-l4 .nx-quote { background: #fff; border: 1px solid #EADBC3; border-left: 4px solid var(--l4-link); border-radius: 16px; color: var(--l4-ink); }
+body.l4 .nx-l4 .st-pcard { background: #fff; border: 1px solid #EADBC3; border-radius: 16px; }
+body.l4 .nx-l4 .st-pcard.on { background: #E3F4FB; border-color: var(--l4-link); }
+body.l4 .nx-l4 .st-form.card { background: #fff; border-radius: 20px; }

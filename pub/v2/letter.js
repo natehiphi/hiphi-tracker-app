@@ -62,12 +62,14 @@ V2.open = (kind, o = {}) => {
   if (!o.force && !app.v2?.() && !app.v3?.()) return false;
   if (S.helper) return true;
   const email = kind === 'email';
-  if (email && ((o.mode && o.mode !== 'email') || !o.hearing || o.remind)) return false;   // asking a chair for a hearing, the reminder, an email to legislators: the older steps
-  const h = anyHearing(o.hearing), b = anyBill(o.bill || h?.bill_id);
-  if (!b || !h) return false;
+  // Look 4 (Nate 29 Nov: "One-screen email"): asking a chair for a hearing (no hearing set, o.code names the committee) is the same one screen.
+  const ask = L4 && email && (!o.mode || o.mode === 'email') && !o.hearing && !o.remind && !!o.code && !!anyBill(o.bill);
+  if (email && !ask && ((o.mode && o.mode !== 'email') || !o.hearing || o.remind)) return false;   // the reminder, an email to legislators (and without look 4 the hearing ask): the older steps
+  const h = ask ? null : anyHearing(o.hearing), b = anyBill(o.bill || h?.bill_id);
+  if (!b || (!h && !ask)) return false;
   const x = build(kind, b, h, o);
   if (!x) return x === null;   // null: a toast said why (no address for the chair); false: an older draft, left to helper.js
-  HP.begin(x, email ? { mode: 'email', b: b.id, h: h.id, o: { mode: 'email', bill: b.id, hearing: h.id, ...(o.chair ? { chair: o.chair } : {}) } } : { mode: 'testimony', b: b.id, h: h.id });
+  HP.begin(x, email ? { mode: 'email', b: b.id, h: h?.id || '', o: { mode: 'email', bill: b.id, ...(h ? { hearing: h.id } : { code: o.code }), ...(o.chair ? { chair: o.chair } : {}) } } : { mode: 'testimony', b: b.id, h: h.id });
   return true;
 };
 // app.openLetter2(bill, kind = 'testimony', { hearing, resume, friend }): for a screen that wants this sheet by name. bill is an id or a bill;
@@ -82,7 +84,7 @@ app.openLetter2 = (bill, kind = 'testimony', o = {}) => {
 };
 
 function build(kind, b, h, o) {
-  const me = HP.loadMe(), email = kind === 'email', code = email ? h.committee : null;
+  const me = HP.loadMe(), email = kind === 'email', code = email ? (h ? h.committee : o.code) : null;
   const to = email ? HP.chairsTo(code).filter(t => (!o.chair || t.code === o.chair) && (t.email || t.url)) : [];
   if (email && !to.length) { toast('We couldn’t open the email helper. Try again in a moment.', { err: true }); return null; }
   const d = email ? (me.mail || {})[HP.mailKey({ mode: 'email', b, h, code })] : (me.drafts || {})[h.id];
@@ -231,6 +233,7 @@ const HST = 'Pacific/Honolulu';
 // The ocean block: the deadline for testimony, else (an email, or no deadline) the hearing's own day, time and room.
 function l4Hero(x) {
   const { h } = x;
+  if (!h) return K.hero({ body: K.deadline(K.dueArgs(x.b)) });   // the hearing ask: "Needs a hearing by …", the kit's block as the bill page shows it
   let dl = isEmail(x) ? '' : K.deadline({ due: h.testimony_deadline, hearing: h.scheduled_at });
   if (!dl) {
     const wd = new Date(h.scheduled_at).toLocaleDateString('en-US', { timeZone: HST, weekday: 'short' }), md = new Date(h.scheduled_at).toLocaleDateString('en-US', { timeZone: HST, month: 'short', day: 'numeric' });
