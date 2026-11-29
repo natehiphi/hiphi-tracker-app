@@ -107,7 +107,15 @@
   var bill = ['pub/bill.js', 'pub/mylists.js', 'pub/mybills.js', 'pub/actions.js', 'pub/speakup.js', 'pub/capitol.js', 'pub/letters.js', 'pub/titles.js', 'pub/hello.js',
     'pub/myprofile.js', 'pub/alerts.js', 'pub/billtext.js', 'pub/issuehealth.js', 'pub/partners.js', 'pub/stands.js', 'pub/sharepic.js', 'pub/phone.js'];
   var home = ['pub/calm/home.js', 'pub/home.js', 'pub/calm/goals.js', 'pub/rec/kit.js', 'pub/myletters.js', 'pub/actions.js', 'pub/speakup.js', 'pub/alerts.js', 'pub/letters.js',
-    'pub/capitol.js', 'pub/stands.js', 'pub/sharepic.js', 'pub/phone.js'];
+    'pub/capitol.js', 'pub/stands.js', 'pub/sharepic.js', 'pub/phone.js', 'pub/myprofile.js', 'pub/titles.js'];   // (myprofile.js and titles.js: home.js imports them; missing, each cost its own round trip, one after the other, R-419)
+  // Look 4 (?look4=1, tested as pub/app.js L4() does) draws its own screens, which import more: the same rule, one list each, added to
+  // today's (R-419: Home and a shared bill each waited three module hops and their stylesheets on a slow phone). A newcomer's welcome
+  // awaits l4/marks.js before it draws (pub/start.js), so it is named too. check_split.mjs rule 5 holds each list to its screen's tree.
+  var l4 = false; try { l4 = new URLSearchParams(location.search).get('look4') === '1'; } catch (e) { /* no look 4 */ }
+  var startL4 = ['pub/l4/marks.js'];
+  var homeL4 = ['pub/l4/home.js', 'pub/l4/kit.js', 'pub/l4/marks.js', 'pub/mybills.js', 'pub/mylists.js', 'pub/v2/slide.js'];
+  var billL4 = ['pub/l4/bill.js', 'pub/l4/kit.js', 'pub/l4/marks.js', 'pub/v2/slide.js', 'pub/v2/bill.js', 'pub/calm/goals.js'];
+  if (l4) { start = start.concat(startL4); home = home.concat(homeL4); bill = bill.concat(billL4); }
   var paths = onBill ? core.concat(bill) : first ? start : core.concat(home);
   if (/[?&]demo=1/.test(location.search)) paths = paths.concat(core, ['pub/demo.js']);
   // The library and its parts. A first visit asks for them all at once after its first screen (pub/kernel.js makeClient,
@@ -124,6 +132,9 @@
   // (rec/rec.css comes with every screen but the first visit's since the calm redesign became everyone's, pub/app.js cssFor.)
   // actions.css goes with every screen but the first visit's, wide.css only with a window of 900px or more (pub/app.js cssFor; R-357 5c).
   var css = onBill ? ['actions', 'bill', 'mylists', 'rec/rec'] : first ? ['start'] : ['actions', 'home', 'rec/rec'];
+  // Look 4 adds its kit sheet and the screen's own after those (pub/app.js cssFor: l4/kit, L4_CSS; a bill also v2/v2, V2() is true under
+  // look 4), in the same names ensureCss asks for, so the one download is used.
+  if (l4) css = css.concat(onBill ? ['v2/v2', 'l4/kit', 'l4/bill'] : first ? ['l4/kit', 'l4/start'] : ['l4/kit', 'l4/home']);
   if (window.matchMedia && window.matchMedia('(min-width: 900px)').matches) css.push('wide');
   for (var j = 0; j < css.length; j++) { var s = document.createElement('link'); s.rel = 'preload'; s.as = 'style'; s.href = 'pub/' + css[j] + '.css'; document.head.appendChild(s); }
 })();
