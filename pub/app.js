@@ -630,7 +630,7 @@ async function boot() {
     // The bill-level code (core.js: the bills, the lists, the reference data) comes after the first screen (R-122): the
     // kernel is all app.js carries; track.html preloads core.js for a browser that has been here before.
     const C = await import('./core.js');
-    if (!DEMO) { C.loadReference().catch(() => {}); C.loadPool().catch(() => {}); }
+    if (!DEMO) { C.loadReference().catch(() => {}); C.loadPool().catch(() => {}); C.prefetchLists?.(); }
     // A first visit's first screen needs only the categories and issues (R-122): a copy kept from the last visit draws
     // it before the network answers, the live catalog draws it as soon as it lands, and the bills and lists follow.
     // Only when firstVisit() can already be trusted: never for a signed-in person (their actions come with the bills)
