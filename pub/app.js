@@ -81,7 +81,7 @@ const more = lazy('more', () => L4() ? './l4/you.js' : './more.js', { tab: 'more
 const profile = lazy('profile', () => './profile.js', { tab: 'more', title: 'Your profile' });   // R-147
 const nextask = lazy('next', () => './nextask.js', { tabs: false, title: 'Welcome back' });   // R-237
 const quiz = lazy('quiz', () => './quiz.js', { tab: 'more', title: 'What kind of advocate are you?' });   // R-217, a draft: the practice copy only (parseRoute)
-const bill = lazy('bill', () => L4() ? './l4/bill.js' : V3() ? './v3/bill.js' : oldA() ? './a/bill.js' : V2() ? './v2/bill.js' : './bill.js', { tabs: false, title: 'Bill' }), mybills = lazy('mybills', () => REC() ? './rec/mybills.js' : './mybills.js', { tab: 'bills', title: 'My issues' });
+const bill = lazy('bill', () => L4() ? './l4/bill.js' : V3() ? './v3/bill.js' : oldA() ? './a/bill.js' : V2() ? './v2/bill.js' : './bill.js', { tabs: false, title: 'Bill' }), mybills = lazy('mybills', () => L4() ? './l4/issues.js' : REC() ? './rec/mybills.js' : './mybills.js', { tab: 'bills', title: 'My issues' });
 const mylists = lazy('mylists', () => './mylists.js', { tab: 'bills', title: 'A list' });
 const committees = lazy('committees', () => L4() ? './l4/committee.js' : './committees.js'), allbills = lazy('allbills', () => L4() ? './l4/list.js' : './allbills.js')   // look 4's list (J6) is the all-bills page; the #/list/<slug> pages stay with find;
 const week = lazy('week', () => './week.js', { tab: 'find', title: 'This week’s asks' });   // R-212 #36, a row on Find
@@ -103,7 +103,7 @@ const find3 = lazy('find3', () => './v3/bills.js', { tab: 'find', title: 'Find' 
 // is kept (a later file may override an earlier one; wide.css, the last, overrides them all).
 // Off a phone's first wave (R-357 5c): actions.css comes with every screen but the first visit's (cssFor0), wide.css with the first
 // screen only in a window of 900px or more (cssFor) and a moment after it on a phone, print.css after it too (track.html, __hiphiPrint.css).
-const CSS_ORDER = ['base', 'fx', 'actions', 'start', 'next', 'lessons', 'onb', 'onb-p2', 'onb-p3', 'onb-p4', 'home', 'mybills', 'find', 'bill', 'people', 'committees', 'allbills', 'more', 'profile', 'talk', 'helper', 'tour', 'mylists', 'quiz', 'week', 'embedcode', 'partner', 'groups', 'wide', 'rec/rec', 'rec/issue', 'v2/v2', 'v2/letter', 'v3/card', 'v3/home', 'v3/bills', 'v3/week', 'v3/bill', 'v3/thanks', 'a/a', 'l4/kit', 'l4/start', 'l4/home', 'l4/bill', 'l4/find', 'l4/topic', 'l4/list', 'l4/you', 'l4/letter', 'l4/thanks', 'l4/committee', 'l4/people'];
+const CSS_ORDER = ['base', 'fx', 'actions', 'start', 'next', 'lessons', 'onb', 'onb-p2', 'onb-p3', 'onb-p4', 'home', 'mybills', 'find', 'bill', 'people', 'committees', 'allbills', 'more', 'profile', 'talk', 'helper', 'tour', 'mylists', 'quiz', 'week', 'embedcode', 'partner', 'groups', 'wide', 'rec/rec', 'rec/issue', 'v2/v2', 'v2/letter', 'v3/card', 'v3/home', 'v3/bills', 'v3/week', 'v3/bill', 'v3/thanks', 'a/a', 'l4/kit', 'l4/start', 'l4/home', 'l4/bill', 'l4/find', 'l4/topic', 'l4/list', 'l4/you', 'l4/letter', 'l4/thanks', 'l4/committee', 'l4/people', 'l4/issues'];
 // (SCREEN_CSS, not CSS: that name is the browser’s own object, CSS.escape.)
 // Find, an issue, a category and a list draw their bills with mybills.js's rows, so mybills.css comes with them (R-184: an
 // issue page opened from a shared link drew its rows unstyled for about two seconds, 409px wide on a 375px phone, so the
@@ -131,7 +131,7 @@ const V3_CSS = { home: ['v3/card', 'v3/home'], find: ['v3/bills'], bills: ['v3/c
 // look-4 part is for the first visit's routes, letter.css for the letter (letterCss below).
 const L4_CSS = { start: ['l4/start'], learn: ['l4/start'], next: ['l4/start'], home: ['l4/home'], recap: ['l4/home'], bill: ['l4/bill'], find: ['l4/find'], issue: ['l4/topic'], category: ['l4/topic'], allbills: ['l4/list'],
   more: ['l4/you'], help: ['l4/you'], signin: ['l4/you'], alerts: ['l4/you'], privacy: ['l4/you'], committees: ['l4/committee'], committee: ['l4/committee'],
-  legislators: ['l4/people'], legislator: ['l4/people'] };   // the committee and lawmaker pages (Nate 28 Nov: "clicking on a committee doesn't look right")
+  legislators: ['l4/people'], legislator: ['l4/people'], bills: ['l4/issues'] };   // the committee and lawmaker pages (Nate 28 Nov: "clicking on a committee doesn't look right")
 const wideCss = () => matchMedia('(min-width: 900px)').matches ? ['wide'] : [];   // R-357 5c: a wide window's first screen needs it; a phone's comes after
 const cssFor = name => { const base = REC() && !FIRST_VISIT.includes(name) ? [...(cssFor0(name) || []), ...(REC_CSS[name] || []), 'rec/rec'] : cssFor0(name);
   const own2 = V2() && V2_CSS[name] ? [...(base || []), ...V2_CSS[name]] : base;
