@@ -68,7 +68,7 @@ function youScreen() {
     ${acted.length ? `<section class="l4-section">${sectionHead(t('After you acted'))}<div class="l4-list">${acted.slice(0, 3).map(r => `<div class="l4y-act"><a class="l4-row" href="${esc(r.href)}">${r.mark ? `<span class="l4-mark">${r.mark}</span>` : ''}<span class="l4-row-text"><span class="l4-row-t">${r.title}</span><span class="l4-row-s">${r.said}</span>${r.next ? `<span class="l4-row-s">${r.next}</span>` : ''}</span><span class="l4-chev">${icon('chevron-right', { size: 20 })}</span></a>${r.letters ? `<div class="l4y-let">${r.letters}</div>` : ''}</div>`).join('')}</div>${acted.length > 3 ? quietLink(t('See all {n}', { n: acted.length }), { href: '#/recap' }) : ''}</section>` : ''}
     <section class="l4-section l4y-profile">${p.me}${p.signin}${p.group}</section>
     ${iss.length ? `<section class="l4-section">${sectionHead(t('Your issues'))}<div class="l4-list">${iss.map(i => row({ title: i.name, href: `#/issue/${i.slug}`, mark: issueMark(i, { size: 44 }) })).join('')}</div>${quietLink(`${t('Follow more issues')} ›`, { href: '#/find' })}</section>` : `<section class="l4-section">${quietLink(`${t('Follow more issues')} ›`, { href: '#/find' })}</section>`}
-    <nav class="l4y-infos" aria-label="${esc(t('You'))}">${p.rows.map(infoRow).join('')}${p.event ? `<div class="l4y-event">${p.event}</div>` : ''}</nav>
+    <nav class="l4y-infos" aria-label="${esc(t('You'))}">${p.rows.map(infoRow).join('')}<button type="button" class="l4y-info l4y-again" data-l4y-again><span class="l4y-info-t"><span class="l4y-info-a">${t('See the first visit again')}</span><span class="l4y-info-b">${t('What you follow stays as it is.')}</span></span>${icon('chevron-right', { size: 20 })}</button>${p.event ? `<div class="l4y-event">${p.event}</div>` : ''}</nav>
     ${issuesLink() ? `<div class="l4y-keep">${secondButton(t('Send my issues to a friend'), { 'data-mr-keep': '1' })}<span class="l4-note">${t('A link that follows your issues on any phone. No account needed.')}</span></div>` : ''}
     <nav class="l4y-foot" aria-label="${esc(t('About this tracker'))}">
       <button type="button" class="l4-quiet" data-yu-about aria-expanded="${!!S.yuAbout}" aria-controls="yu-about">${t('About HIPHI')}</button><span aria-hidden="true">·</span>
@@ -85,6 +85,8 @@ function wireYou() {
   wireLangPicker(); wireKept(root);
   const b = root.querySelector('[data-yu-about]'), box = root.querySelector('#yu-about');
   if (b && box) b.onclick = () => { S.yuAbout = !S.yuAbout; b.setAttribute('aria-expanded', String(S.yuAbout)); box.hidden = !S.yuAbout; };
+  // R-418: the first visit again, from the welcome; start.js is asked for at the tap (nothing new is fetched before it).
+  root.querySelector('[data-l4y-again]')?.addEventListener('click', async () => { try { (await import('../start.js')).replayBegin(); app.go('#/start/1'); } catch (e) { console.error(e); } });
   root.querySelector('[data-mr-keep]')?.addEventListener('click', async () => { (await import('../askfriend.js')).askFriend({ mine: true }); });
 }
 

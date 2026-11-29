@@ -69,3 +69,10 @@ body.l4 .l4y .l4-row-t { display: block; }
 
 /* fix round B: "Sign in" is a 44px-tall target by padding */
 body.l4 .l4y-profile .yu-in a { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 0 12px; box-sizing: border-box; line-height: 22px; }
+
+/* R-418: "See the first visit again", a button that looks like its neighbours; the first-row swap of words above is for the profile row only. */
+body.l4 .l4y-again { width: 100%; background: none; border-left: 0; border-right: 0; border-bottom: 0; font: inherit; text-align: left; cursor: pointer; }
+body.l4 .l4y-again:last-child { border-bottom: 1px solid #EADBC3; }
+body.l4 .l4y-info.l4y-again .l4y-info-a { font: 600 17px/24px var(--font); color: var(--l4-ink); order: 0; }
+body.l4 .l4y-info.l4y-again .l4y-info-b { font: 500 14px/20px var(--font); color: var(--l4-grey); order: 0; }
+body.l4 .l4y-again:focus-visible { outline: 3px solid var(--l4-link); outline-offset: 2px; }
