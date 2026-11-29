@@ -17,7 +17,7 @@
 // Version 2 (?v2=1, R-357 part A; Nate 28 Oct) adds one ask, `title`: the title that the older letter asked in About you now waits for
 // a later visit, after the profile ask, for someone who has sent a letter or an email, has a profile and no title.
 import { S, DEMO, app, esc, icon, toast, friendly, wiz, nudgeOk, followsAnything, myActions, openActions, actedOn, legTitle, legPhoto,
-  issueFollowed, setFollows, followedIssues, CONSENT_KEY, firstVisit } from './core.js';
+  issueFollowed, setFollows, followedIssues, CONSENT_KEY, firstVisit, hstDay } from './core.js';
 import { btn } from './ui.js';
 import { CAPITOL, ALERTS_ART, SHARE_ART, VOICES, islands } from './art.js';
 import { hasProfile, myTitles, saveProfile } from './myprofile.js';
@@ -30,6 +30,10 @@ import { newIssues } from './home.js';
 import { burst, later, fxOn, rooster, coverFold, fxBand } from './fx.js';
 import { abSeen, armOf } from './variant.js';
 import { logAsk } from './visitlog.js';
+// Look 4 (R-412): the page is drawn in look 4's first visit's way (its ocean top and ridge are start.js's), fetched only under the switch.
+const L4 = () => !!app.look4?.();
+let l4Leaf, l4Ridge;
+if (L4()) ({ l4Leaf, l4Ridge } = await import('./start.js'));
 
 // ---------------- what was answered ----------------
 const KEY = 'hiphi_asks';   // { [kind]: { no: n, at: iso } | { done: true } }; the practice copy keeps its own (kernel.js)
@@ -84,10 +88,13 @@ const ASKS = {
   phone: () => !standalone() && myActions().length > 0 && (window.innerWidth || 0) < 900 && !(() => { try { return localStorage.getItem('hiphi_hs_no') === '1'; } catch { return false; } })(),
 };
 // Testimony on something they follow due within a day, not yet acted on: Home, with that bill on top, comes first.
+// Look 4 (Nate 29 Nov: "not on deadline days"): due today or tomorrow, by Hawaiʻi's calendar, so a person arriving the morning before a
+// 9:30 AM deadline (24 and a half hours off) still goes straight to Home. Today's reading is the plain 24 hours.
+const soonDay = (due, now) => (Date.parse(hstDay(due) + 'T00:00:00Z') - Date.parse(hstDay(now) + 'T00:00:00Z')) / 864e5 <= 1;
 function dueSoon() {
   const now = Date.now();
   return openActions(S.bills, S.hearings).some(({ b, h, late }) => S.watch.has(b.id) && !late && h.testimony_deadline
-    && new Date(h.testimony_deadline) - now < 864e5 && !actedOn(b, h));
+    && (L4() ? soonDay(h.testimony_deadline, now) : new Date(h.testimony_deadline) - now < 864e5) && !actedOn(b, h));
 }
 export function pickAsk() {
   if (firstVisit() || !wiz().done || welcomed() || resting() || dueSoon()) return '';
@@ -118,13 +125,28 @@ function notNow(k) {
 // "Not now" is an outlined button beside the filled one, as on the first visit's own asks (C-3: an equal choice; the review
 // of 10/11). The line over the drawing says why the page is here and where both answers lead (P-4, C-6).
 // `top` (R-308 on trial): a band that takes the eyebrow's and the drawing's place at the top (fx.js fxBand).
-const shell = (k, art, h, lede, main, top = '') => `<div class="st st1 nx nx-${k}"><div class="st-intro">
+// The bar is described once (what the buttons are) and drawn in either look: today's actionbar under the page, or look 4's foot
+// inside it (orange main button, "Not now" the quiet choice beside it; with no main button, "Not now" alone is the outlined one).
+const NOW = { 'data-nxno': '1' };
+const bar = (label, opt = {}, attrs = { 'data-nxgo': '1' }) => ({ label, opt, attrs, no: true });
+const barOne = (label, ic = 'arrow-right', attrs = { 'data-nxdone': '1' }) => ({ label, opt: { iconEnd: ic }, attrs, no: false });
+const barNo = () => ({ no: true });
+const barOld = d => !d ? '' : d.label === undefined ? `<div class="st-bar st-one">${btn('Not now', { kind: 'secondary', attrs: NOW })}</div>`
+  : d.no ? `<div class="st-bar"><div class="st-btns">${btn('Not now', { kind: 'secondary', attrs: NOW })}${btn(d.label, { kind: 'primary', ...d.opt, attrs: d.attrs })}</div></div>`
+  : `<div class="st-bar st-one">${btn(d.label, { kind: 'primary', ...d.opt, attrs: d.attrs })}</div>`;
+const attrStr = a => Object.entries(a).filter(([n]) => n !== 'type').map(([n, v]) => ` ${n}="${esc(v)}"`).join('');
+const barL4 = d => !d ? '' : `<div class="l4s-ifoot nx-foot">${d.label === undefined
+  ? `<button type="button" class="l4-second" data-nxno="1">Not now</button>`
+  : `<button type="${esc(d.attrs.type || 'button')}" class="l4-main"${attrStr(d.attrs)}>${d.opt.icon ? icon(d.opt.icon) : ''}<span>${d.label}</span>${d.opt.iconEnd ? icon(d.opt.iconEnd) : ''}</button>${d.no ? `<button type="button" class="l4-quiet" data-nxno="1">Not now</button>` : ''}`}</div>`;
+let nowKind = '';
+const shell = (k, art, h, lede, main, top = '') => L4()
+  ? `<div class="st l4s l4s-issues nx nx-${k} nx-l4${k === 'alerts' || k === 'legs' ? ' l4s-last' : ''}"><header class="l4s-ihero">${l4Leaf()}
+      <p class="nx-eyebrow">${icon('sparkles')}<span>Welcome back · one quick thing, then Home</span></p>
+      <h1 id="st-h">${h}</h1>${lede ? `<p class="l4s-ilede">${lede}</p>` : ''}${l4Ridge('both')}</header>
+    <div class="l4s-imain nx-l4main">${main}</div>${barL4(barOf({ kind: nowKind }))}</div>`
+  : `<div class="st st1 nx nx-${k}"><div class="st-intro">
     ${top || `<p class="nx-eyebrow">${icon('sparkles')}<span>Welcome back · one quick thing, then Home</span></p><div class="st-art">${art}</div>`}
     <h1 class="hero" id="st-h">${h}</h1>${lede ? `<p class="lede">${lede}</p>` : ''}</div><div class="st-main">${main}</div></div>`;
-const bar = (label, opt = {}, attrs = { 'data-nxgo': '1' }) => `<div class="st-bar"><div class="st-btns">
-  ${btn('Not now', { kind: 'secondary', attrs: { 'data-nxno': '1' } })}${btn(label, { kind: 'primary', ...opt, attrs })}</div></div>`;
-const barOne = (label, ic = 'arrow-right', attrs = { 'data-nxdone': '1' }) => `<div class="st-bar st-one">${btn(label, { kind: 'primary', iconEnd: ic, attrs })}</div>`;
-const barNo = () => `<div class="st-bar st-one">${btn('Not now', { kind: 'secondary', attrs: { 'data-nxno': '1' } })}</div>`;
 
 // ---------------- legs: who speaks for you (the first visit's address step until R-232) ----------------
 // A street address only; it is used to find the districts and never saved, and staff never see it (CLAUDE.md rule 3).
@@ -292,6 +314,20 @@ async function saveTitle(go) {
   return true;
 }
 
+function barOf(route) {
+  switch (route.kind) {
+    case 'legs': return S.nxAddr.pick ? barOne('Done') : barNo();
+    case 'alerts': { if (S.nxAlert) return barOne('Done');
+      const b = alertButton('nx-a'); return bar(b.label, { icon: b.icon }, { type: 'submit', form: 'nx-aform', id: 'nx-send' }); }
+    case 'title': return bar('Save', { icon: 'check' });
+    case 'issues': return newIssues().some(issueFollowed) ? barOne('Done') : barNo();
+    case 'learn': return bar('Show Me', { iconEnd: 'arrow-right' });
+    case 'share': return bar('Share', { icon: 'share-2' });
+    case 'phone': return S.installPrompt ? bar('Add to Home Screen', { icon: 'smartphone' }) : bar('Done', { iconEnd: 'check' }, { 'data-nxdone': '1' });
+    default: return '';
+  }
+}
+
 const PAGES = { legs: legsPage, alerts: alertsPage, title: titlePage, issues: issuesPage, learn: learnPage, share: sharePage, phone: phonePage };
 const TITLES = { legs: 'Who speaks for you', alerts: 'Save your profile', title: 'Add a title', issues: 'New issues', learn: 'The three moments', share: 'Bring a friend along', phone: 'Keep it on your phone' };
 
@@ -303,21 +339,11 @@ export default {
     if (!page) { setTimeout(() => leave(), 0); return ''; }
     S.nudgedThisVisit = true;   // one ask a visit (C-3): this page is it
     if (!shownNow.has(route.kind)) { shownNow.add(route.kind); count(route.kind, 'shown'); }
+    nowKind = route.kind;
     return page();
   },
-  bar(route) {
-    switch (route.kind) {
-      case 'legs': return S.nxAddr.pick ? barOne('Done') : barNo();
-      case 'alerts': { if (S.nxAlert) return barOne('Done');
-        const b = alertButton('nx-a'); return bar(b.label, { icon: b.icon }, { type: 'submit', form: 'nx-aform', id: 'nx-send' }); }
-      case 'title': return bar('Save', { icon: 'check' });
-      case 'issues': return newIssues().some(issueFollowed) ? barOne('Done') : barNo();
-      case 'learn': return bar('Show Me', { iconEnd: 'arrow-right' });
-      case 'share': return bar('Share', { icon: 'share-2' });
-      case 'phone': return S.installPrompt ? bar('Add to Home Screen', { icon: 'smartphone' }) : bar('Done', { iconEnd: 'check' }, { 'data-nxdone': '1' });
-      default: return '';
-    }
-  },
+  bar: route => L4() ? '' : barOld(barOf(route)),
+  ownTop: () => L4(),
   wire(route) {
     const k = route.kind;
     document.querySelectorAll('[data-nxno]').forEach(el => el.onclick = () => notNow(k));
