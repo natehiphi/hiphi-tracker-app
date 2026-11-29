@@ -209,8 +209,8 @@ const tabsNow = () => L4() ? TABS_L4 : V3() ? TABS_V3 : oldA() || REC() ? TABS_A
 // link was followed from into the new entry's history.state.from; Back returns to an entry with its own. Opened directly
 // (a shared link), an issue they follow lights My issues and any other Find, as version A did.
 const LIT_FOLLOWS = ['issue', 'bill'];
-// Look 4 (R-418): a bill or an issue lights the tab it was opened from, and none when opened directly (a link); lawmakers light Find.
-const tabOf = (route, scr) => L4() ? (LIT_FOLLOWS.includes(route.name) ? history.state?.from || '' : route.name === 'legislators' || route.name === 'legislator' ? 'find' : scr.tab)
+// Look 4 (R-418): a bill or an issue lights the tab it was opened from, and none when opened directly (a link); lawmakers light the tab they were opened from (You or Find), else You.
+const tabOf = (route, scr) => L4() ? (LIT_FOLLOWS.includes(route.name) ? history.state?.from || '' : route.name === 'legislators' || route.name === 'legislator' ? history.state?.from || scr.tab : scr.tab)
   : REC() && LIT_FOLLOWS.includes(route.name) && history.state?.from ? history.state.from
   : (oldA() || REC()) && !V3() && !L4() && route.name === 'issue' && issueFollowed(S.issueBySlug.get(route.slug)) ? 'bills' : scr.tab;
 let litTab = '';   // the tab lit on the page drawn last (go() hands it on)
