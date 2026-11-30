@@ -8,8 +8,15 @@ import { errArt, S, DEMO, SUPABASE_URL, SUPABASE_KEY, app, esc, icon, toast, blu
   dueInfo, dayWord, timeWord, hearingWhen, dateLong, fmtDate, posInfo, issueOf, countOk, openActions, actedOn, didKind, doneKey, markDone, saveDone, ensureBill,
   pickBill, billRef, billPath, dueWords, toggleWatch, supa, hearingsOf, outcomeOf, OUTCOME_PLAIN, chairContacts, legsOf, legTitle, legPhoto, streamOf, sessionInfo,
   firstVisit, myStance, setStance, agrees, titleCase, reduceMotion, hstDay, CHAMBER_NAME, askMark, askedChair, companionsOf,
-  issuesOf, issueFollowed, setFollows, issueLead, wizSet, HST, ensureHistory, followsAnything, myActions, wiz, testimonyDraft, isResolution, isOneChamber, billTourSeen, sameIdeaLaw, sameIdeaWords, sponsorsOf,
+  issuesOf as coreIssuesOf, issueFollowed, setFollows, issueLead, wizSet, HST, ensureHistory, followsAnything, myActions, wiz, testimonyDraft, isResolution, isOneChamber, billTourSeen, sameIdeaLaw, sameIdeaWords, sponsorsOf,
   codesOf, cmteWords, theCmteWords, cmteStack, actionWords, pageBill } from './core.js';
+// A bill's issues. A newcomer's first draw has only the slim catalog (issues without bill_ids), so the core lookup is empty;
+// the bill's own hiphi_issues (when the row carries them) name the same issues, so the chips draw at once and nothing moves later.
+export const issuesOf = b => { const r = coreIssuesOf(b); if (r.length || !b || typeof b === 'string') return r;
+  return (Array.isArray(b.hiphi_issues) ? b.hiphi_issues : []).map(id => S.issueById?.get(id)).filter(Boolean); };
+// While the first draw is made from the time-zero answer (S.early), the lawmakers, chairs and lists are not in yet: whatever depends on
+// them shows its loading state, never the wrong button or a sentence saying something is absent.
+const loadBlock = (h, w = '') => `<div class="skel" aria-busy="true" aria-label="Loading" style="height:${h}px${w ? `;width:${w}` : ''}"></div>`;
 import { actionRank } from './capitol.js';   // a same-day action's place in the day (R-212 #45)
 import { draftName, draftRank, draftLabel, draftNotes, testifyLabel, mailLabel, letterOn } from './letters.js';
 // "Send my email to the Senate chairs" (R-153): who it goes to now, so "again" never reads as "my email failed".
@@ -276,6 +283,9 @@ export function situation(b) {
   // person says they sent it, this stage is not offered again (askMark with the stage as its key).
   const stepKey = !live || act || !/support|oppose/.test(b.hiphi_position || '') ? ''
     : b.stage === 'governor' || st.phase === 'governor' ? 'governor' : st.phase === 'conference' ? 'conference' : st.phase === 'floor' ? 'floor-' + st.chamber : '';
+  // Early draw: the chairs' real addresses and the person's own lawmakers are not in, so an ask the page would offer (or "Spread the word"
+  // in its place) cannot be told yet. The button is a loading block of its size; the kind settles when the lawmakers land.
+  const pending = !!S.early && !act && ((waiting && !!pos && !asked(b, code)) || (kind === 'share' && !!stepKey && !S.done.has(askMark(b, stepKey))));
   let to = [], conf = false;
   if (kind === 'share' && stepKey && !S.done.has(askMark(b, stepKey))) {
     if (stepKey === 'governor') kind = 'governor';
@@ -284,7 +294,8 @@ export function situation(b) {
     else { to = [myLeg(st.chamber)].filter(Boolean); kind = 'floor'; }
     to = to.filter(l => l.email);
   }
-  return { st, hs, pos, law, ballot, stopped, live, differs, act, code, chairs, waiting, kind, stepKey, to, conf, k: act ? `${b.id}|${act.h.id}` : '', qKey: `${b.id}|sentq` };
+  if (pending) kind = 'pending';
+  return { st, hs, pos, law, ballot, stopped, live, differs, act, code, chairs, waiting, kind, pending, stepKey, to, conf, k: act ? `${b.id}|${act.h.id}` : '', qKey: `${b.id}|sentq` };
 }
 
 // A ready-to-send email to one or more chairs. Greeting by surname ("Dear Chair San Buenaventura"), the person's
@@ -374,6 +385,7 @@ export function mainButton(b, x) {
     ${btn('Yes, I sent it', { kind: 'primary', sm: true, attrs: { 'data-bl-sent': 'yes' } })}${btn('Not yet', { kind: 'text', sm: true, attrs: { 'data-bl-sent': 'no' } })}</div>`;
   if (x.act && S.compose === x.k) return '';
   switch (x.kind) {
+    case 'pending': return `<div class="skel bl-mainskel" aria-busy="true" aria-label="Loading" style="height:48px;border-radius:var(--pill);width:100%"></div>`;
     case 'email': return btn('Send a quick email · 2 min', { kind: 'primary', icon: 'mail', full: true, attrs: { 'data-bl-go': 'compose' } });
     case 'testify': return btn(testifyLabel(b, x.act?.h, x.act?.late), { kind: 'primary', icon: 'notebook-pen', full: true, attrs: { 'data-bl-go': 'testify' } });
     case 'capitol': return btn(x.act ? 'Testify at the Capitol site' : 'See the Capitol bill page', { kind: 'primary', icon: 'landmark', iconEnd: 'external-link', full: true, href: capitolUrl(b), attrs: { 'data-bl-go': 'capitol', target: '_blank', rel: 'noopener' } });
@@ -625,7 +637,7 @@ export function shareAsk(b, x = situation(b)) {
 // and the Governor's form open in another app, which a page may only do on a tap, so there the main button is put in
 // front of them. When the ask has closed by the time the link is opened, the page shows what can be done now and says
 // so. The legislators and committees load a moment after the bill, so the chairs are waited for (up to 8 seconds).
-const refReady = () => S.deadlines.length > 0 && (S.legislators || []).length > 0;
+const refReady = () => S.deadlines.length > 0 && (S.legislators || []).length > 0 && !S.refSeeded;   // refSeeded: the answer's few committees stand in until the real reference lands
 function openAsk(b, want, tries = 0) {
   if (want === 'changes') return showDrafts(b);   // needs no chairs or deadlines: not waited for
   if (!refReady() && tries < 20) return setTimeout(() => openAsk(b, want, tries + 1), 400);
@@ -1026,6 +1038,9 @@ function sameLine(b) {
   const L = sameIdeaLaw(b);
   if (!L) {
     const key = `${b.id}`;
+    // Early draw with no companions in the answer and no database library yet: the ask cannot be made, so a line-sized loading block
+    // holds the place (it is asked once the library is in; sameTried is not set, so it is). Never a throw: S.supa is null here.
+    if (!S.sameTried.has(key) && S.early && !S.supa && !(pageBill(b) && Array.isArray(pageBill(b).companions) && Array.isArray(pageBill(b).same_idea))) return `<p class="bl-sameidea" aria-busy="true">${loadBlock(20)}</p>`;
     if (!S.sameTried.has(key)) { S.sameTried.add(key);
       // First load of a bill link: the answer holds the companions (same session, three at most) and the session's enacted bills on the
       // bill's issues, the rows the two reads below would bring; they only join the bills the page knows (S.extra), and the line draws now.
@@ -1036,7 +1051,7 @@ function sameLine(b) {
       }
       // not loaded yet: the companions by number, and the other chamber's bills on its issues by id
       const ids = issuesOf(b).flatMap(i => (i.bill_ids || []).filter((id, k) => +(i.bill_years || [])[k] === +b.session_year && id !== b.id));
-      const byId = ids.length && !DEMO ? S.supa.from('public_all_bills').select('*').in('id', [...new Set(ids)].slice(0, 40)).eq('stage', 'enacted').then(r => { (r.data || []).forEach(c => { if (!S.bills.some(x => x.id === c.id)) S.extra[c.id] = c; }); }) : Promise.resolve();
+      const byId = ids.length && !DEMO && S.supa ? S.supa.from('public_all_bills').select('*').in('id', [...new Set(ids)].slice(0, 40)).eq('stage', 'enacted').then(r => { (r.data || []).forEach(c => { if (!S.bills.some(x => x.id === c.id)) S.extra[c.id] = c; }); }) : Promise.resolve();
       Promise.all([byId, ...companionsOf(b).slice(0, 3).map(n => ensureBill(n, b.session_year).catch(() => null))]).then(() => { if (sameIdeaLaw(b)) app.render(); }).catch(() => {});
     }
     return '';
@@ -1093,6 +1108,7 @@ function stepCard(b, x) {
 // Wide screens, no hearing ahead: the side panel still leads with the one thing worth doing, and says why.
 export function doWords(b, x) {
   const off = sessionInfo().phase !== 'in', many = x.chairs.length > 1;
+  if (x.pending) return ['What you can do', ''];
   return stepCard(b, x) || {
     ask: ['Ask for a hearing', `The committee ${many ? 'chairs decide' : 'chair decides'} if this bill gets a hearing. A short, polite email helps.`],
     hold: ['Ask the chair to hold it', 'HIPHI opposes this bill. A short, polite note asking the chair not to hear it helps.'],
@@ -1104,10 +1120,14 @@ export function doWords(b, x) {
 }
 function doCard(b, x) {
   const main = mainButton(b, x); if (!main) return '';
+  if (x.pending) return `<section class="card bl-do" aria-busy="true" aria-label="Loading">${loadBlock(24, '60%')}<div style="height:8px"></div>${loadBlock(40)}<div style="height:12px"></div>${main}</section>`;
   const [title, text] = doWords(b, x);
   return `<section class="card bl-do" aria-labelledby="bl-do-h"><h2 id="bl-do-h">${title}</h2><p class="small">${esc(text)}</p>${main}</section>`;
 }
 function whoDecides(b, x, { bare = false } = {}) {
+  // Early draw: the chairs' names, photos and addresses come with the lawmakers. A block the size of one chair row holds the place.
+  if (S.early && x.code && x.live) return bare ? `<div class="bl-whoskel">${loadBlock(20)}<div style="height:12px"></div>${loadBlock(76)}</div>`
+    : `<section class="bl-sec" aria-busy="true" aria-label="Loading"><div class="sechead"><h2 id="bl-who-h">Who decides next</h2></div><div class="card bl-whocard">${loadBlock(20)}<div style="height:12px"></div>${loadBlock(76)}</div></section>`;
   if (!x.code || !x.chairs.length) return '';
   const d = myDistricts(), plural = x.chairs.length > 1, chairIds = new Set(x.chairs.map(c => c.leg?.id).filter(Boolean));
   const others = legsOf(x.code).filter(m => m.role !== 'chair' && !chairIds.has(m.l.id)), joint = x.chairs.length > 1;
@@ -1453,6 +1473,8 @@ function issueBand(b, x) {
 // name links to their page; "and 6 others" opens every name in place, each linked (S.blSpons, for the visit).
 export function sponsorLine(b) {
   const list = sponsorsOf(b); if (!list.length) return '';
+  // Early draw: names come with their title ("Rep.") and link once the lawmakers are in; a line-sized block until then, so the words do not change under the reader.
+  if (S.early && !(S.legislators || []).length) return `<p class="bl-rspons" aria-busy="true">${loadBlock(20, '70%')}</p>`;
   const from = `?from=${encodeURIComponent(billRef(b))}`, open = S.blSpons?.has(b.id);
   const link = s => s.l ? `<a href="#/legislator/${s.l.id}${from}">${esc(s.name)}</a>` : esc(s.name);
   const rest = list.length - 1, all = list.map(link);

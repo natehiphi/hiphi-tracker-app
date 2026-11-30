@@ -29,7 +29,8 @@
 /* The catalog (categories, issues, their links) is asked for before any module arrives (R-122): three plain fetches with
    the public key in the address (a simple request, so no CORS preflight), and pub/core.js's loadCatalog() takes the
    answer. The issues come slim, only what the topics screen shows (the bill lists and the outlook are two thirds of the
-   rows); the full rows follow with the bills. The address and key are pub/core.js's SUPABASE_URL and SUPABASE_KEY (tests/errlog.py checks they match). */
+   rows) for a first visit; a returner's come full (R-423: the early screen builds what they follow from each issue's bill lists, and
+   boot() then does not ask again). The address and key are pub/core.js's SUPABASE_URL and SUPABASE_KEY (tests/errlog.py checks they match). */
 (function () {
   try {
     if (/[?&]demo=1/.test(location.search)) return;
@@ -41,7 +42,9 @@
     var get = function (q) {
       return fetch(U + q + '&apikey=' + K).then(function (r) { if (!r.ok) { bad(); throw new Error('catalog ' + r.status); } N.ok++; return r.json(); }, function (e) { bad(); throw e; });
     };
-    var all = Promise.all([get('public_categories?select=*&order=sort_order'), get('public_issues?select=id,slug,name,description,category,categories,sort_order,first_visit,top_priority&order=sort_order'), get('public_issue_links?select=issue_a,issue_b')]);
+    var ret = false;   /* a returner (the same test as the next script's): the full issue rows, about 18 KB against 9 slim (R-423) */
+    try { var w0 = JSON.parse(localStorage.getItem('hiphi_wiz') || '{}'); ret = !!(w0.done || w0.skipped); } catch (e) { /* storage blocked: a first visit */ }
+    var all = Promise.all([get('public_categories?select=*&order=sort_order'), get(ret ? 'public_issues?select=*&order=sort_order' : 'public_issues?select=id,slug,name,description,category,categories,sort_order,first_visit,top_priority&order=sort_order'), get('public_issue_links?select=issue_a,issue_b')]);
     var late = new Promise(function (_, rej) { setTimeout(function () { rej(new Error('catalog slow')); }, 10000); });
     window.__hiphiCatalog = Promise.race([all, late]);   // settles within ten seconds, so nothing waits on it longer
     window.__hiphiCatalog.catch(function () { /* boot() asks again with the library */ });
@@ -125,7 +128,15 @@
     'https://cdn.jsdelivr.net/npm/@supabase/realtime-js@2.117.2/+esm', 'https://cdn.jsdelivr.net/npm/@supabase/storage-js@2.117.2/+esm',
     'https://cdn.jsdelivr.net/npm/@supabase/functions-js@2.117.2/+esm', 'https://cdn.jsdelivr.net/npm/@supabase/phoenix@0.4.5/+esm',
     'https://cdn.jsdelivr.net/npm/tslib@2.8.1/+esm', 'https://cdn.jsdelivr.net/npm/iceberg-js@0.8.1/+esm'];
-  if (!first || onBill || /[?&]demo=1/.test(location.search)) paths = paths.concat(lib);
+  // Not at time zero when the early screen can draw (R-423: pub/core.js earlyPage; no stored sign-in, not the practice copy or version 3,
+  // English, a bill address or a returner's plain Home): its 68 KB would share the thin pipe with the screen's own files. The library is
+  // asked for after that draw (pub/kernel.js makeClient preloads these same nine). A wrong guess costs the library arriving a little later.
+  var early = false;
+  try {
+    var hd = location.hash || ''; try { hd = decodeURIComponent(hd); } catch (e) { /* as typed */ }
+    early = !localStorage.getItem('hiphi-public-auth') && !localStorage.getItem('hiphi_lang') && !/[?&](demo|v3)=1/.test(location.search) && (onBill || (!first && /^#?\/?(\?.*)?$/.test(hd)));
+  } catch (e) { /* storage blocked: as before */ }
+  if (!early && (!first || onBill || /[?&]demo=1/.test(location.search))) paths = paths.concat(lib);
   for (var i = 0; i < paths.length; i++) { var l = document.createElement('link'); l.rel = 'modulepreload'; l.href = paths[i]; if (paths[i].indexOf('https:') === 0) l.crossOrigin = 'anonymous'; document.head.appendChild(l); }
   // The first screen's stylesheet starts downloading now; pub/app.js puts it in the page in its place (before wide.css,
   // the order of CSS_ORDER) once the module is in, from the cache this preload fills.

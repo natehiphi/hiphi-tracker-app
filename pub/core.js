@@ -11,7 +11,7 @@ import { cmteName as stepName, theCmteName, cmteStack as stackOf, cmteInfo, capi
 // Filled in by app.js: the screens call app.render() / app.go() without importing app.js (no import cycle).
 // The kernel (R-122): what the first screen needs lives in kernel.js and is re-exported here, so every screen keeps
 // importing from this module; the modules on the first load import from kernel.js and never from here.
-import { app, SUPABASE_URL, SUPABASE_KEY, DEMO, LOCAL_KEY, SEASON_OFF, DEMO_ASOF, $, esc, HST, hstDay, toast, friendly, cleanDesc, nick, blurb, groups, S, LISTS_KEY, ISSUES_KEY, CATS_KEY, SKIPS_KEY, CONSENT_KEY, SUPABASE_JS, init, D, DONE_KEY, localDone, saveDone, doneKey, DONE_AT_KEY, localDoneAt, saveDoneAt, KINDS, STANCE_KEY, localStances, saveStances, localWatch, saveLocal, followYear, issueFollowed, issuesOf, viaIssue, issueBills, issuesIn, followedIssues, issuesLink, calendarUrl, restoreFollows, followsAnything, issuePos, recomputeWatch, loadCatalog, applyCachedCatalog, setFollows, loadUser, localListFollows, supa, onb, onbSet, bill, alive, nudgeOk, nudge, thirdWed, hiT, sessionInfo, myActions, wiz, wizSet, EMOJI_TO_ICON, issueIcon, issues, posInfo, firstVisit, readyForSession, yearPrefix, billRef, billPath, yearRef, spaced, syncText, timed, must } from './kernel.js';
+import { initLang, isEn, app, SUPABASE_URL, SUPABASE_KEY, DEMO, LOCAL_KEY, SEASON_OFF, DEMO_ASOF, $, esc, HST, hstDay, toast, friendly, cleanDesc, nick, blurb, groups, S, LISTS_KEY, ISSUES_KEY, CATS_KEY, SKIPS_KEY, CONSENT_KEY, SUPABASE_JS, init, D, DONE_KEY, localDone, saveDone, doneKey, DONE_AT_KEY, localDoneAt, saveDoneAt, KINDS, STANCE_KEY, localStances, saveStances, localWatch, saveLocal, followYear, issueFollowed, issuesOf, viaIssue, issueBills, issuesIn, followedIssues, issuesLink, calendarUrl, restoreFollows, followsAnything, issuePos, recomputeWatch, loadCatalog, applyCachedCatalog, setFollows, loadUser, localListFollows, supa, onb, onbSet, bill, alive, nudgeOk, nudge, thirdWed, hiT, sessionInfo, myActions, wiz, wizSet, EMOJI_TO_ICON, issueIcon, issues, posInfo, firstVisit, readyForSession, yearPrefix, billRef, billPath, yearRef, spaced, syncText, timed, must } from './kernel.js';
 export * from './kernel.js';
 export { billStop, COLUMNS, BOARD_EXPLAINER, CHAMBER_NAME, hearingStream, pathwayStops, isResolution, isOneChamber, HELD_RE };
 // Where a bill stands, in six words, and the one rule for which (R-212 #44): stands.js holds the words, standOf below.
@@ -135,6 +135,68 @@ export async function loadActions(ids) {
   S.billStances = { ...(S.billStances || {}), ...Object.fromEntries(st.map(r => [r.bill_id, r])) };
   S.totals = {};   // community-wide totals are no longer shown (9/19); numbers live inside one bill or one hearing
 }
+// ---------------- the early screen (R-423) ----------------
+// On a weak phone line Home and a shared bill drew at 15 s although the page's code was in by 12 and its answer (the one question at
+// time zero) by 6 to 9: boot() first waits for the 68 KB Supabase library and a dozen reads the screen does not need to start. This draws the screen
+// from the answer alone, with the library not yet asked for; boot() then runs as it always did and replaces it (S.early is
+// true from this draw until boot's last render, app.js). What the answer does not hold (the lawmakers, the committees' members, HIPHI's
+// pool, the lists) stays empty and the screens show their loading state for it, never a sentence saying it is absent.
+// ctx comes from app.js (render, ensureScreen, firstScreenDone, abSettled, parseRoute). Returns true when it drew; false (or an error,
+// after S.early = false) leaves everything to the start as it was. Gates: not the practice copy, not version 3, no stored
+// sign-in, English, an answer on hand, and a bill address or a returner's plain Home (app.js checks the cheap ones before it imports this).
+const VIA_PARTNER = /[?&]via=[a-z0-9-]{2,40}(&|$)/i, VIA_PLAIN = /[?&]via=(share|text|week|quiz|alert)(&|$)/i;   // app.js boot's own tests for a partner's link
+const pooled = b => b && b.hiphi_position && b.hiphi_position !== 'monitor' && !['dead', 'vetoed', 'enacted', 'governor'].includes(b.stage) && alive(b);   // loadPool0's filter
+function seedReference(A) {
+  if (Array.isArray(A.deadlines) && A.deadlines.length) S.deadlines = [...A.deadlines].sort((a, b) => a.deadline_date.localeCompare(b.deadline_date));
+  if (Array.isArray(A.committees)) S.committees = Object.fromEntries(A.committees.map(y => [y.code, y]));
+  S.refSeeded = true;   // loadBills asks for the whole reference set anyway (applyReference clears this)
+}
+export async function earlyPage(ctx) {
+  try {
+    if (DEMO || !window.__hiphiPage || S.session) return false;
+    initLang(); if (!isEn()) return false;   // another language waits for its words (boot): today's path
+    const route = ctx.parseRoute(), isBill = route.name === 'bill' && !route.legacy, isHome = route.name === 'home' && !route.unknown && !route.legacy;
+    if (!isBill && !isHome) return false;
+    if (isHome && VIA_PARTNER.test(location.search) && !VIA_PLAIN.test(location.search)) return false;
+    // The catalog: the kept full copy, and the network's rows from time zero (a returner's are full; a newcomer's slim, which a bill may use).
+    // Home needs the full ones: S.watch is built from each issue's bill_ids.
+    const kept = applyCachedCatalog();
+    if (isHome) { if (window.__hiphiCatalog) await loadCatalog(); } else if (!kept) await loadCatalog();
+    if (isHome && !(S.catalogLive === 'full' || (kept && S.catalogLive !== 'slim'))) return false;
+    if (isBill) {
+      const a = await billAnswer(route.num, route.year); if (!a) return false;
+      seedReference(a);   // before loadUser: the follows' session year reads the deadlines
+      await loadUser();
+      if (!(await ensureBill(route.num, route.year))) return false;
+    } else {
+      const A = await homeAnswer(); if (!A) return false;
+      seedReference(A);
+      await loadUser();
+      if (firstVisit() || !followsAnything()) return false;
+      const ids = [...S.watch], H = homeRows(A, ids);
+      if (!ids.length || H.miss.length || !H.activity) return false;
+      const now = Date.now(), until = now + 8 * 864e5, wk = A.week.hearings.filter(h => h.status === 'scheduled' && +new Date(h.scheduled_at) > now && +new Date(h.scheduled_at) < until);
+      const wkIds = new Set(wk.map(h => h.bill_id)), seen = new Set(), fb = [];
+      for (const b of [...A.week.bills, ...A.bills.filter(b => wkIds.has(b.id))]) if (!seen.has(b.id) && wkIds.has(b.id) && pooled(b)) { seen.add(b.id); fb.push(b); }
+      S.featured = { hearings: wk.filter(h => seen.has(h.bill_id)), bills: fb, early: true };   // loadBills replaces it from the pool
+      S.bills = H.bills; S.hearings = H.hearings;
+      S.activity = H.activity.slice().sort((x, y) => y.occurred_at.localeCompare(x.occurred_at)).slice(0, 300);
+      Object.assign(S.outcomes, Object.fromEntries(H.outcomes.map(x => [x.hearing_id, x])));
+      await loadActions([...ids, ...fb.map(b => b.id)]);   // all of it is in the answer: no read is made (the ids it lacks would be asked for)
+      // A new day's first arrival may be sent to the one ask (R-237; app.js boot, welcomeBack): decided here on the same state, with
+      // none of welcomeBack's writes. An ask means today's path.
+      const last = onb().lastVisit ? Date.parse(onb().lastVisit) : 0;
+      if (last && hstDay(last) !== hstDay(Date.now()) && (await import('./nextask.js')).pickAsk()) return false;
+    }
+    S.prevVisit = onb().lastVisit || null; S.arrivedOn = route.name;
+    await Promise.all([ctx.ensureScreen(route), ctx.abSettled()]);
+    if (ctx.parseRoute().name !== route.name) return false;   // they moved on while the screen's files came
+    S.early = true;
+    ctx.render(); ctx.firstScreenDone();
+    try { performance.mark('hiphi-early-screen'); } catch { /* no timeline */ }
+    return true;
+  } catch (e) { S.early = false; console.error(e); return false; }
+}
 export async function markDone(billId, hearingId, kind, on = true, { quiet = false, sp = '' } = {}) {   // sp: a share's way out (R-205 K2)
   const k = doneKey(billId, hearingId, kind);
   const firstTestimony = on && kind === 'testimony' && ![...S.done].some(x => x.endsWith('|testimony'));   // across devices once signed in
@@ -245,7 +307,7 @@ export async function listBillsFor(slug) {
   const l = S.lists.find(x => x.slug === slug); if (!l) return null;
   let rows, bills;
   if (DEMO) { rows = D.listBills.filter(x => x.list_id === l.id); bills = D.bills.filter(b => rows.some(r => r.bill_id === b.id)); }
-  else { const r = must(await S.supa.from('public_list_bills_v').select('*').eq('slug', slug)); rows = r.data || [];
+  else { if (!S.supa) await supa(); const r = must(await S.supa.from('public_list_bills_v').select('*').eq('slug', slug)); rows = r.data || [];
     const ids = rows.map(x => x.bill_id); bills = ids.length ? must(await S.supa.from('public_all_bills').select('*').in('id', ids)).data || [] : []; }
   const out = rows.sort((a, b) => a.sort_order - b.sort_order || String(a.added_at).localeCompare(String(b.added_at))).map(x => ({ note: x.note, b: bills.find(b => b.id === x.bill_id) })).filter(x => x.b);
   out.forEach(({ b }) => { S.extra[b.id] = b; });
@@ -257,6 +319,7 @@ export async function followList(slug, on, { quiet = false } = {}) {
   const rows = await listBillsFor(slug) || [];
   if (on) S.listFollows.add(l.id); else S.listFollows.delete(l.id);
   if (S.user && !DEMO) {
+    if (!S.supa) await supa();
     const r = on ? await S.supa.rpc('follow_list', { p_list: l.id }) : await S.supa.rpc('unfollow_list', { p_list: l.id });
     if (r.error) { toast(r.error, true); if (on) S.listFollows.delete(l.id); else S.listFollows.add(l.id); return; }
   } else saveListFollows();
@@ -407,10 +470,12 @@ export function legDraft(l, b) {
 }
 export async function loadBills() {
   const ids = [...S.watch];
+  // A tap on the early screen (R-423) can reach here before the library is in: wait for it rather than throw on S.supa.
+  if (!DEMO && !S.supa) await supa();
   // HIPHI's moving bills and their hearings are what Home and the first screen are made of, so a failure stops the start
   // and says so (app.js boot, R-212 #49): an empty pool read as "Nothing needs you this week" and "No testimony is due".
   if (!S.pool) await loadPool();
-  if (!S.featured) { try { await loadFeatured(); } catch { S.featured = { hearings: [], bills: [] }; } }
+  if (!S.featured || S.featured.early) { try { await loadFeatured(); } catch { S.featured = { hearings: [], bills: [] }; } }
   if (DEMO) {
     const w = new Set(ids);
     S.bills = D.bills.filter(b => w.has(b.id)); S.hearings = D.hearings.filter(h => w.has(h.bill_id));
@@ -436,7 +501,7 @@ export async function loadBills() {
     Object.assign(S.outcomes, Object.fromEntries((H ? [...H.outcomes, ...o] : o).map(x => [x.hearing_id, x])));
   }
   try { await loadActions([...ids, ...((S.featured || {}).bills || []).map(b => b.id)]); } catch { /* counts are decoration */ }
-  if (!S.deadlines.length || S.refErr?.any) {
+  if (!S.deadlines.length || S.refErr?.any || S.refSeeded) {   // refSeeded: the early screen's copy from the answer (R-423) holds no lawmakers, so ask for the whole
     applyReference(await loadReference());
     // The session dates are known now; if they change which session's bills an issue brings, load those instead.
     const had = [...S.watch].sort().join(); recomputeWatch();
@@ -457,9 +522,9 @@ async function inChunks(ids, make, size = 80) {
 // follows, so app.js starts it with the other first requests instead of after them (R-067 speed: it was the last of
 // five waves). Asked once; loadBills waits for it.
 export function loadReference() {
-  return S.refP ??= Promise.all([S.supa.from('public_deadlines').select('*'), S.supa.from('public_committees').select('*'),
+  return S.refP ??= (S.supa || DEMO ? Promise.resolve() : supa()).then(() => Promise.all([S.supa.from('public_deadlines').select('*'), S.supa.from('public_committees').select('*'),
     S.supa.from('public_committee_slots').select('*'), S.supa.from('public_coalitions').select('*'),
-    S.supa.from('public_legislators').select('*').order('chamber').order('district'), S.supa.from('public_committee_members').select('*'), S.supa.from('public_committee_counterparts').select('*')])
+    S.supa.from('public_legislators').select('*').order('chamber').order('district'), S.supa.from('public_committee_members').select('*'), S.supa.from('public_committee_counterparts').select('*')]))
     .catch(e => { S.refP = null; throw e; });
 }
 // The lawmakers and committees are not what Home or the first screen needs, so a failure does not stop the page (R-212 #49):
@@ -468,6 +533,7 @@ export function loadReference() {
 // again (reloadReference). The answer that failed is not kept, so the next ask goes to the network.
 const refKeep = (r, had, fn) => r.error ? had : fn(r.data || []);
 function applyReference([d, c, sl, co, lg, cm, cp]) {
+  S.refSeeded = false;   // the whole set is in (or has failed and is marked): the early copy from the page's answer is no longer standing in (R-423)
   const bad = [d, c, sl, co, lg, cm, cp].some(r => r?.error);
   S.refErr = { any: bad, legislators: !!lg.error, committees: !!(c.error || cm.error || sl.error) };
   if (bad) S.refP = null;
@@ -491,6 +557,7 @@ export async function loadPool() {
   return loadPool0();
 }
 async function loadPool0() {
+  if (!DEMO && !S.supa) await supa();   // (early screen, R-423)
   const now = Date.now(), until = new Date(now + 15 * 864e5).toISOString();
   if (DEMO) {
     const bills = D.bills.filter(b => alive(b) && b.hiphi_position && b.hiphi_position !== 'monitor');
@@ -530,6 +597,7 @@ export const EARLIER_WINS = [
 // The bills HIPHI backed that became law in a session, from the recap pool (null until it has loaded).
 export const winsIn = yr => S.recapPool && S.recapPool.yr === yr ? S.recapPool.bills.filter(b => b.stage === 'enacted' && /support/.test(b.hiphi_position || '')) : null;
 export function ensureRecapPool(yr) {
+  if (S.early) return;   // the early screen (R-423) asks for no library read: boot's render asks, and the screen shows its loading state meanwhile
   if ((S.recapPool && S.recapPool.yr === yr) || S.recapLoading || S.recapFailed === yr) return;
   S.recapLoading = true;
   // One that never answers fails too (R-212 #49): the lesson's bill waited for it behind a skeleton that never went away.
@@ -542,6 +610,7 @@ export function ensureRecapPool(yr) {
 // A failed light read is only logged: the tiles then wait for the full rows, exactly as they did.
 const RECAP_TILE_COLS = 'id,bill_number,session_year,stage,hiphi_position,hiphi_recommended,last_action';
 export function ensureRecapLite(yr) {
+  if (S.early) return;   // (as ensureRecapPool)
   if (!DEMO && !(S.recapPool && S.recapPool.yr === yr) && !(S.recapLite && S.recapLite.yr === yr) && !S.recapLiteLoading && S.recapLiteFailed !== yr && S.recapFailed !== yr) {
     S.recapLiteLoading = true;
     timed((async () => {
@@ -679,7 +748,7 @@ export async function toggleWatch(id) {
 export async function search(q) {
   if (DEMO) return [...D.bills.filter(b => dmatch(b, q)), ...D.index.filter(b => dmatch(b, q))].slice(0, 25);
   const safe = q.replace(/[%,()]/g, ' ').trim();
-  const { data, error } = await S.supa.from('public_all_bills').select('*')
+  const { data, error } = await (S.supa || await supa()).from('public_all_bills').select('*')
     .or(`bill_number.ilike.%${safe.replace(/\s/g, '')}%,title.ilike.%${safe}%,description.ilike.%${safe}%`)
     .order('bill_number').limit(25);
   if (error) throw error; return data;
@@ -688,7 +757,7 @@ export async function search(q) {
 export async function browseCoalition(name) {
   const names = groupNames(name);
   if (DEMO) { S.browse = { name: names[0], rows: D.bills.filter(b => b.coalitions.some(n => names.includes(n))) }; S.results = null; S.q = ''; return; }
-  const { data, error } = await S.supa.from('public_all_bills').select('*').overlaps('coalitions', names).order('bill_number').limit(300);
+  const { data, error } = await (S.supa || await supa()).from('public_all_bills').select('*').overlaps('coalitions', names).order('bill_number').limit(300);
   if (error) throw error;
   S.browse = { name: names[0], rows: data || [] }; S.results = null; S.q = '';
 }

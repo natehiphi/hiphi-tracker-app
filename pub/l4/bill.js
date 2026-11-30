@@ -1,14 +1,14 @@
 // Look 4 (R-412): the bill page (Mix-Bill testimony due, N7-Bill-After the day after a hearing). Built on today's page: the screen's loading,
 // bars and wiring come from pub/bill.js screen(), the sentences and the follow from pub/v2/bill.js, every section from today's parts
 // (recWhere, stanceInner, recCards); this file draws the look-4 layout around them and pub/l4/bill.css restyles them.
-import { S, DEMO, esc, icon, nick, spaced, blurb, cleanDesc, posInfo, issuesOf, issueFollowed, hearingsOf, outcomeOf, OUTCOME_PLAIN, hearingText, countOk,
+import { S, DEMO, esc, icon, nick, spaced, blurb, cleanDesc, posInfo, issueFollowed, hearingsOf, outcomeOf, OUTCOME_PLAIN, hearingText, countOk,
   didKind, dateLong, timeWord, hstDay, catOf, isResolution, CHAMBER_NAME } from '../core.js';
 import { t } from '../i18n.js';
 import { issueBand, CAPITOL } from '../art.js';
 import { mailLabel, letterOn } from '../letters.js';
 import { onListsLine } from '../mylists.js';
 import { screen, lookup, mainButton as billMain, recWhere, stanceInner, recCards, sponsorLine, partnerSide, welcomeLine, friendCard, storyLine, headChips, readLink,
-  plainHead, newbie, textIssue, wide, fold, arrived, situation, recTop, railInfo } from '../bill.js';
+  plainHead, newbie, textIssue, issuesOf, wide, fold, arrived, situation, recTop, railInfo } from '../bill.js';
 import { issueFor, goalFor, sentBefore } from '../v2/slide.js';
 import { wordsFor, followHtml, issueLine } from '../v2/bill.js';
 import { hero, actions, deadline, dueArgs, mainButton, secondButton, quietLink, roundButton, sectionHead } from './kit.js';
@@ -64,7 +64,8 @@ function actionsOf(b, x) {
   if (h && !sent && !mailed && !x.differs && x.kind === 'testify') {
     parts.push(secondButton(mailLabel(b, 'email|' + h.id, t('Send a quick email · 2 min')), { 'data-mailwalk': x.k }));
   }
-  if (!h && w.say) parts.push(`<p class="l4-say">${esc(w.say)}</p>`);
+  if (!h && x.pending) parts.push('<p class="l4-say" aria-busy="true"><span class="skel" style="display:block;height:20px"></span></p>');   // early draw: the line that goes with the ask waits for the lawmakers
+  else if (!h && w.say) parts.push(`<p class="l4-say">${esc(w.say)}</p>`);
   if (h && !sent) {
     const voices = countOk((S.voices || {})[h.id]);
     parts.push(`<div class="l4-facts"><span>${esc(hearingText(h))}</span>${voices ? `<span>${esc(t('{n} people have acted on this hearing through HIPHI', { n: voices }))}</span>` : ''}</div>`);

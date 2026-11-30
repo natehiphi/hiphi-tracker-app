@@ -455,7 +455,7 @@ function loopCard(skip = new Set()) {
 // HIPHI opposes, no hearing is the good outcome), only while a chair is known, and not once the person has asked.
 // Someone who sees the bill differently from HIPHI is not handed HIPHI's ask.
 const ASK_DAYS = 21;
-const askList = () => waitingBills(S.bills).filter(({ b, st }) => st.deadline.days <= ASK_DAYS && !/oppose/.test(b.hiphi_position || '')
+const askList = () => S.early ? [] : waitingBills(S.bills).filter(({ b, st }) => st.deadline.days <= ASK_DAYS && !/oppose/.test(b.hiphi_position || '')
   && agrees(b) !== false && chairContacts(st.committee).length && !askedChair(b, st.committee));
 // One idea once, for the calm Home's card (pub/calm/home.js; A-14; the review of R-222: "Disposable e-cigarette ban" was a
 // card for HB 2121 and, a few lines down, a hearing ask for its Senate twin SB 2175, with opposite news). Twins by the
@@ -915,7 +915,9 @@ function offView(si) {
   // sentence, the peak at the end (C-7), the first time Home shows them the session as over. wire() shows it.
   S.hmRecapMoment = acted.length && !welcome && !recapMomentSeen(yr) ? { yr, said } : null;
   const mine = myIssues(yr), lists = (S.lists || []).filter(l => S.listFollows?.has(l.id)), known = districtsKnown();
-  const nothingYet = !rows.length && !mine.length && !lists.length;
+  // R-423: the lists are not in yet while early; if they follow some, their section waits as one row's room and "Start with what you care about" is not said.
+  const listsWait = !!S.early && !(S.lists || []).length && !!S.listFollows?.size;
+  const nothingYet = !rows.length && !mine.length && !lists.length && !listsWait;
   const askBtn = !S.session && !S.nudge && !S.nudgedThisVisit && !alertsGiven();
   const lede = `${welcome ? `The Legislature is on break${opens ? ` until ${esc(opens)}` : ''}. When it opens,` : `${opens ? `The ${nextYr} session opens ${esc(opens)}. ` : ''}When hearings start,`} HIPHI’s ${nextYr} bills${mine.length ? ' for your issues' : ''} will show up here, with simple ways to help.`;
   // One real thing to do between sessions (R-067): lawmakers shape next session's bills now, and a hello from their
@@ -927,6 +929,7 @@ function offView(si) {
   // is its own page now, one link under the greeting (R-222: the recap card was a second record of it on Home).
   const setup = `${mine.length ? `<section class="hm-sec" aria-labelledby="hm-mi"><div class="hm-sechead"><h2 id="hm-mi">Your issues</h2>${btn('Edit', { kind: 'text', sm: true, icon: 'pencil', href: '#/start/1', attrs: { 'aria-label': 'Edit your issues' } })}</div>
       <div class="rows">${mine.map(issueRow).join('')}</div></section>` : ''}
+    ${listsWait ? `<section class="hm-sec" aria-busy="true" aria-label="Loading your lists"><div class="skel" style="height:64px"></div></section>` : ''}
     ${lists.length ? `<section class="hm-sec" aria-labelledby="hm-ml"><h2 id="hm-ml">Lists you follow</h2>
       <div class="rows">${lists.map(l => row({ lead: issueIcon(l.icon, 'list'), title: esc(l.title), sub: `HIPHI’s ${nextYr} bills will show up here as they are added.`, href: `#/list/${encodeURIComponent(l.slug)}` })).join('')}</div></section>` : ''}`;
   // The version that ends on Home (R-098): the first visit's last moment happens here, "What you can do right now" is the
@@ -1047,6 +1050,7 @@ function meetCard() {
 // HIPHI takes up later ever count as new.
 const SEEN_KEY = DEMO ? 'hiphi_seen_issues_demo' : 'hiphi_seen_issues';
 export function newIssues() {
+  if (S.early) return [];   // R-423: worked out and written (hiphi_seen_issues) once, from the real draw, not from the answer's early one
   if (S.hmNew) return S.hmNew;   // worked out once per visit, so the note stays until they act on it or leave
   let seen = null; try { seen = JSON.parse(localStorage.getItem(SEEN_KEY) || 'null'); } catch { /* private mode */ }
   const known = new Set(seen || S.issues.map(i => i.id));
@@ -1120,8 +1124,12 @@ export default {
   tab: 'home',
   title: route => route?.name === 'recap' ? 'Your session' : 'Home',
   render(route) {
-    if (!S.featured || !S.pool) return skeleton(4);
+    // R-423: an early draw has no pool and may have no featured week; the parts that need them (askList, the lists, suggestions) wait below.
+    if (!S.early && (!S.featured || !S.pool)) return skeleton(4);
     if (route?.name === 'recap') return recapView();
+    // In session, this Home's lists of things to do, its suggestion and its "all caught up" all read the asks and the pool, so while early it
+    // stays the skeleton (it is the old Home; the calm Home draws these parts one by one). Between sessions it draws, with the lists below.
+    if (S.early && sessionInfo().phase === 'in') return skeleton(4);
     // A fresh arrival on Home (not a re-render after a tap) decides which Home to show and notes what was already
     // done. Re-renders keep the same shape, so following the first bill from "explore" does not swap the page under
     // the person's finger.
@@ -1131,7 +1139,7 @@ export default {
       S.hmSug = null; S.hmArrived = new Set(S.done || []);
       S.hmMode = si.phase !== 'in' ? 'off' : S.watch.size ? 'follow' : 'explore';
       // First visit, email step skipped: Home asks once, inline (nudge() keeps core's one-per-visit and "Not now" rules).
-      if (S.hmMode === 'follow' && welcomed() && !S.nudge && !S.session && !alertsGiven()) nudge('follow');
+      if (S.hmMode === 'follow' && welcomed() && !S.nudge && !S.session && !alertsGiven() && !S.early) nudge('follow');
     }
     const mode = si.phase !== 'in' ? 'off' : S.hmMode === 'explore' || !S.watch.size ? 'explore' : 'follow';
     S.hmLoopB = new Set();   // the bills "What you did" names on this drawing (loopCard); none until it is drawn

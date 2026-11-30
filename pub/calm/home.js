@@ -255,7 +255,16 @@ function quietSlide(c, hl) {
   return quiet('cm-quiet', 'Nothing needs you this week',
     `We’re watching your ${nIss ? plural(nIss, 'issue') : c.noun} every day. When ${nIss === 1 ? 'it has' : 'one has'} a hearing, a simple way to help shows up here.`);
 }
+// R-423: while the first draw is from the time-zero answer (S.early), the hearing asks, the pool and the lawmakers are not in, so the
+// lead could still change (an ask with an earlier cut-off, or a first thing to do where there is none yet). It is drawn as the
+// slide's own shape in grey, the drawing's room and the column's (the same 152px / 220px as the slide), not as a sentence that
+// says nothing is due. The real draw replaces it as the rest lands.
+function slideWait() {
+  return `<section class="cm-slide" aria-busy="true" aria-label="Loading"><div class="cm-art" aria-hidden="true"><div class="skel" style="position:absolute;inset:0;border-radius:0"></div></div>
+    <div class="cm-col" aria-hidden="true"><div class="skel" style="height:76px"></div><div class="skel" style="height:72px"></div><div class="skel" style="height:52px"></div></div></section>`;
+}
 function theSlide(c) {
+  if (c.wait) return slideWait();
   const hl = c.welcome ? 'h2' : 'h1', k = c.card.kind;
   if (k === 'go') return `<section class="cm-card" aria-label="Your plan">${goingCard(c.card.plans)}</section>`;
   if (!c.entry) return quietSlide(c, hl);
@@ -288,7 +297,7 @@ function deckOf(due, late, asks, reminds = []) {
 function placeIn(deck) {
   if (!deck.length) return -1;
   let i = S.cmAt ? deck.findIndex(e => e.key === S.cmAt) : 0;
-  if (i < 0) { i = Math.min(S.cmIdx || 0, deck.length - 1); S.cmAt = deck[i].key; }
+  if (i < 0) { i = Math.min(S.cmIdx || 0, deck.length - 1); if (!S.early) S.cmAt = deck[i].key; }   // R-423: an early draw never pins the slide (the asks and the pool are not in, so the deck will change)
   S.cmIdx = i; return i;
 }
 
@@ -463,7 +472,8 @@ function weekBlock(rows, also) {   // also: there are asks on issues they do not
   const li = (r, n) => { const same = !!r.day && r.day === prev; prev = r.day || null;
     const h = weekRowHtml(r, { same, word: n === first }); return long && n >= FOLD ? h.replace('<li>', '<li data-cm-more hidden>') : h; };
   // The row for the other asks: no day (a day beside it read like a missed deadline), a name that says what they are in plain words.
-  const alsoRow = also ? `<li><a class="cm-row cm-wk cm-also" href="#/find" data-hm-voices><span class="cm-day" aria-hidden="true"></span><span class="cm-rtext"><span class="cm-rname">Other bills that need voices this week</span>
+  const alsoWait = also === 'wait' ? `<li aria-hidden="true"><div class="skel" style="height:64px;margin:0 0 4px"></div></li>` : '';   // R-423: the pool is not in; one row's room until it is
+  const alsoRow = also === 'wait' ? alsoWait : also ? `<li><a class="cm-row cm-wk cm-also" href="#/find" data-hm-voices><span class="cm-day" aria-hidden="true"></span><span class="cm-rtext"><span class="cm-rname">Other bills that need voices this week</span>
     <span class="cm-rstat">On issues you don’t follow</span></span>${icon('chevron-right', { cls: 'cm-chev' })}</a></li>` : '';
   return `<section class="cm-issues cm-week" aria-labelledby="cm-iss-h"><h2 id="cm-iss-h" class="cm-h">This week</h2>
     <ul class="cm-rows" role="list">${rows.map((r, n) => (long && n === FOLD ? more : '') + li(r, n)).join('')}${alsoRow}${editRow}</ul></section>`;
@@ -488,7 +498,7 @@ function greeting(c) {
   // One line and no count (R-300, Nate 17 Oct: "Remove the XYZ things you can do this week. If it's a lot it can be
   // overwhelming"; it reverses R-295's count). What changed is a dot on its row, and a result on a bill with a slide opens
   // that slide's sentence (A-14), so the greeting says hello and what the page is for. Words for Nate's look.
-  const line = ['due', 'late', 'ask', 'remind'].includes(c.card.kind) ? 'Here’s how you can help.'
+  const line = c.wait ? '' : ['due', 'late', 'ask', 'remind'].includes(c.card.kind) ? 'Here’s how you can help.'
     : c.freshN ? `There’s news on your ${c.noun} below.` : prevVisit() ? `Nothing new since ${esc(sinceWhen())}.` : '';   // the slide says we keep watch (A-14)
   return `<header class="cm-head"><p class="cm-hi"><b>${hi}.</b>${line ? ` <span>${line}</span>` : ''}</p></header>`;
 }
@@ -503,7 +513,9 @@ function thanksNow() {
   return S.cmThanks;
 }
 function inSession(si, { welcome, fin }) {
-  const due = dueAll(), asksAll = P.oneIdeaAsks(due), plans = goingPlans(), late = lateAll();
+  const early = !!S.early, due = dueAll(), plans = goingPlans(), late = lateAll();
+  // R-423: while early the asks wait (they need the chairs, and `who()` would say "the committee"); the lead and the also-due row show loading.
+  const asksAll = early ? [] : P.oneIdeaAsks(due);
   const deck = deckOf(due, late, asksAll, remindAll(due)), at = placeIn(deck), entry = deck[at] || null;
   // Good news on a bill with a slide opens that slide's sentence (the R-295 rule, now for every slide of the deck); it is seen
   // once the slide is shown. A law they spoke up for still gets its full-screen moment (C-7) wherever its row is.
@@ -512,10 +524,11 @@ function inSession(si, { welcome, fin }) {
   const law = gn.find(x => x.kind === 'law' && x !== entry?.g), soon = plans.filter(p => p.soon);
   // On the day of a hearing they are going to or speaking at on Zoom (R-212 #32), that plan leads: the deck waits a day.
   const today = soon.filter(p => p.today);
+  const thanks = thanksNow(), wait = early && !today.length && !entry && !thanks;   // a lead that could change when the rest lands waits as a skeleton
   const card = today.length ? { kind: 'go', plans: today, bill: today[0].b } : entry ? (entry.kind === 'ask' ? { kind: 'ask', ask: entry.x, bill: entry.b } : { kind: entry.kind, items: [entry.x], bill: entry.b })
-    : soon.length ? { kind: 'go', plans: soon, bill: soon[0].b } : { kind: '' };
-  const c = { si, welcome, fin, due, late, asksAll, plans, card, deck, entry, at, moments: [entry?.g, law].filter(Boolean),
-    open: openActions(S.bills, S.hearings).filter(x => !settledOn(x.b, x.h)), thanks: thanksNow() };
+    : soon.length && !wait ? { kind: 'go', plans: soon, bill: soon[0].b } : { kind: '' };
+  const c = { si, welcome, fin, due, late, asksAll, plans, card, deck, entry, at, wait, early, moments: early ? [] : [entry?.g, law].filter(Boolean),
+    open: openActions(S.bills, S.hearings).filter(x => !settledOn(x.b, x.h)), thanks };
   S.cmKeys = deck.map(e => e.key); S.cmMk = entry ? (entry.kind === 'ask' || entry.kind === 'remind' ? entry.key : `${entry.b.id}|${entry.x.h.id}`) : null;
   const iss = followedIssues(), own = looseBills().filter(b => b.id !== card.bill?.id);
   // The slide's own issue: its row is lit and stays where it ranks; it says only what else on it is due (nothing due is left off
@@ -532,7 +545,7 @@ function inSession(si, { welcome, fin }) {
   c.freshN = rows.filter(r => r.fresh).length; c.noun = !iss.length && looseBills().length ? 'bills' : 'issues';   // someone who follows only bills has no issues
 
   const head = greeting(c);
-  S.cmMoments = c.moments;
+  S.cmMoments = c.moments;   // none while early: a moment is marked seen only on the real draw, so it happens once
   S.cmShown = card.kind === 'due' || card.kind === 'late' ? { b: card.items[0].b, h: card.items[0].h } : null;
   // Version 2: "See your 2026 session" is a row on the You tab (more.js), not a line here.
   const lines = [welcome || v2 ? '' : P.sessionLink(si.yr), P.profileLine()].filter(Boolean).join('');
@@ -541,7 +554,7 @@ function inSession(si, { welcome, fin }) {
     ${head}
     ${theSlide(c)}
     ${storyNow ? storyNow.html : ''}
-    ${v2 ? weekBlock(rows, alsoDue()) : issuesBlock(rows)}
+    ${v2 ? weekBlock(rows, early ? 'wait' : alsoDue()) : issuesBlock(rows)}
     ${lines ? `<div class="cm-lines">${lines}</div>` : ''}
   </div>`;
 }
@@ -633,7 +646,9 @@ export default {
   tab: 'home',
   title: route => today.title(route),
   render(route) {
-    if (!S.featured || !S.pool) return skeleton(4);
+    // R-423: an early draw (S.early, from the time-zero answer) has no pool and may have no featured week: each part that needs them shows its own
+    // loading state (inSession), so the page draws now and again when the rest lands.
+    if (!S.early && (!S.featured || !S.pool)) return skeleton(4);
     storyNow = null;
     const welcome = P.welcomed(), fin = !!wiz().finale;
     delegated = route?.name === 'recap' || !followsAnything();
@@ -641,7 +656,9 @@ export default {
     const si = sessionInfo();
     // A fresh arrival on the first visit's own Home, the email step skipped: one ask, as a line (core's nudge rules).
     // Not after the one ask of the visit was shown and skipped, even across a reload (alerts.js askedThisVisit; C-3, R-357 Light fixes h).
-    if (!document.querySelector('#main .cm') && welcome && !S.nudge && !S.session && !P.alertsGiven() && !askedThisVisit()) nudge('follow');
+    // nudge() is core's once-a-visit ask: not from an early draw (R-423), and the real draw after it still counts as the fresh arrival.
+    const afterEarly = !!S.cmEarlyDrawn; S.cmEarlyDrawn = !!S.early;
+    if (!S.early && (!document.querySelector('#main .cm') || afterEarly) && welcome && !S.nudge && !S.session && !P.alertsGiven() && !askedThisVisit()) nudge('follow');
     return si.phase === 'in' ? inSession(si, { welcome, fin }) : offSession(si, { welcome });
   },
   wire(route) {

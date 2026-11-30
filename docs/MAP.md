@@ -330,6 +330,21 @@ Reads only `public_*` views and RPCs; no account needed; magic-link sign-in.
   3. Progress is the person's own. Community numbers appear only inside one bill or hearing, from 10 people.
 - Parked at Nate's request: exact YouTube hearing links (needs a YouTube Data API key in Settings).
 
+  **The early screen** (R-423): Home and a bill link draw from that answer alone, before the Supabase library is asked for (on weak 3G a returner's Home
+  drew at 15 s with its data in at 6 to 9). `pub/core.js` `earlyPage(ctx)` (core.js is preloaded for those visits already; app.js `earlyAnswer`
+  imports it only after the cheap gates: not `?demo=1`, not `?v3=1`, no `hiphi-public-auth`, `window.__hiphiPage` set) runs inside the first clock's race
+  after `earlyFirst`. It also needs English and, for Home, a plain address (no partner `?via=`), not a first visit, a followed set, the FULL catalog
+  (kept copy or a returner's full issue rows, which track.html now asks for at time zero: about 18 KB against 9 slim) and an answer holding every followed
+  bill with its activity; and, on a new day's first arrival, `pickAsk()` naming no ask (else today's path). It fills `S.bills/hearings/activity/outcomes`
+  and the numbers (`loadActions` reads the answer, no request), seeds `S.featured` from `week` (`early: true`), `S.deadlines` and `S.committees` from
+  the answer with `S.refSeeded = true`, and leaves `S.pool`, the lawmakers, the committee members and the lists empty: the screens show their loading
+  state for those. `S.early` is true from that draw to boot's last render (`S.early = false` just before it): another route drawn meanwhile is the
+  skeleton stand-in and the tour waits. After a draw `firstClock = null`, so `initP` and `boot` run on clocks of their own; boot skips the ask redirect
+  (decided already), `loadBills` loads the whole reference when `S.refSeeded` and replaces an `early` featured from the pool, and every loader a tap can
+  reach (`loadBills`, `loadPool0`, `loadReference`, `listBillsFor`, `followList`, `search`) waits for `supa()` instead of reading `S.supa` null. The mark
+  `hiphi-early-screen` is set at the draw. track.html does not preload the library or its eight parts at time zero when this path can run
+  (`early` in its second script); `makeClient`'s `preloadLib()` asks for all nine after the draw.
+
 ### Version 2 (?v2=1, R-357)
 
 Nate, 30 Oct 2026: "make the bold changes but keep the my issues tab".
