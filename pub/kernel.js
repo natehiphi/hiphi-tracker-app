@@ -180,7 +180,32 @@ export const libFailed = () => libFails > 0;
 // them here, together, when the library is wanted (10/5: on a slow line the full catalog came 5 s after the topics).
 const preloadLib = () => { for (const href of window.__hiphiLib || []) { if (document.querySelector(`link[rel="modulepreload"][href="${href}"]`)) continue;
   const l = document.createElement('link'); l.rel = 'modulepreload'; l.href = href; l.crossOrigin = 'anonymous'; document.head.appendChild(l); } };
-const makeClient = () => clientP ??= (preloadLib(), import(libFails ? `${SUPABASE_JS}?r=${libFails}` : SUPABASE_JS)).then(({ createClient }) => (S.supa = previewClient(createClient(SUPABASE_URL, SUPABASE_KEY, AUTH))))
+// Every read supabase-js makes carries its own headers (the key, x-client-info, accept-profile), so the browser first sends
+// a preflight (OPTIONS) and waits for it: about 0.7 s each on a weak phone signal, 13 on a first load (R-420). A plain read
+// needs none, as the early fetches in track.html show: the key goes in the address and no header is set. This moves that
+// key to the address for a not-signed-in GET or HEAD to the data (/rest/v1/) and leaves every other request exactly as it
+// was: writes, RPCs, counts (their prefer header), a signed-in person's token, other schemas, sign-in, functions, storage,
+// other hosts, a Request object. accept-profile: public is dropped because public is the database's default schema, the
+// one the head's plain reads use. Anything it is unsure of goes out unchanged. fetch is looked up at call time so
+// pub/preview.js's guard on window.fetch still applies.
+export function plainRead(input, init) {
+  try {
+    if (typeof input === 'string' || input instanceof URL) {
+      const url = String(input), method = String(init?.method || 'GET').toUpperCase();
+      if ((method === 'GET' || method === 'HEAD') && !init?.body && !url.includes('#') && url.startsWith(`${SUPABASE_URL}/rest/v1/`)) {
+        const h = new Headers(init?.headers), auth = h.get('authorization'), prof = h.get('accept-profile');
+        if (h.get('apikey') === SUPABASE_KEY && (auth === null || auth === `Bearer ${SUPABASE_KEY}`) && (prof === null || prof === 'public')) {
+          for (const k of ['apikey', 'authorization', 'x-client-info', 'accept-profile']) h.delete(k);
+          const left = [...h.keys()], accept = h.get('accept');
+          if (left.every(k => k === 'accept') && (accept === null || (accept.length <= 128 && !/["():<>?@[\\\]{}\x7f\x00-\x08\x0a-\x1f]/.test(accept))))
+            return fetch(url + (url.includes('?') ? '&' : '?') + 'apikey=' + encodeURIComponent(SUPABASE_KEY), { ...init, headers: h });
+        }
+      }
+    }
+  } catch { /* anything unexpected: send it as given */ }
+  return fetch(input, init);
+}
+const makeClient = () => clientP ??= (preloadLib(), import(libFails ? `${SUPABASE_JS}?r=${libFails}` : SUPABASE_JS)).then(({ createClient }) => (S.supa = previewClient(createClient(SUPABASE_URL, SUPABASE_KEY, { ...AUTH, global: { fetch: plainRead } }))))
   .catch(e => { clientP = null; libFails++; throw e; });
 // A request that never answers ends in "We couldn’t load" (ui.js loadFail), never in a skeleton that never goes away
 // (R-212 #49, DESIGN B-8). The request itself is left to finish; its answer is simply no longer waited for.
