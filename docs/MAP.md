@@ -151,6 +151,11 @@ session is dark (until January 2027).
   079; drafted by `backend/tools/apply_outlooks.js`, edited by staff in the issue form) shows on Home's issue rows, the
   issue page and "Your issues, this year and next". `meetCard()` shows the Meet HIPHI card staff post in Staff v2
   (Make a link page; `site_cards`, `public_site_cards`). Home between sessions offers "Write to my legislators".
+- **The published copy is trimmed** (R-422, 29 Nov 2026): the Publish job (`.github/workflows/pages.yml`) runs
+  `tools/trim.mjs` (esbuild, whitespace and comments only, pinned; `pub/`, `one/`, `icons.js`, `icons-drawn.js`,
+  `share-icon.js`, `stops.js`), checks the copy (module syntax, the same imports, none bigger, `check_split.mjs` on the source,
+  `tools/trim_smoke.py` on live data) and only then publishes; about 38% less code after gzip. Each trimmed file has a
+  `.map`: `node tools/unmap.mjs pub/home.js:1:23456` turns an error report's position into the repo's line.
 - **Speed** (R-067): the Supabase library is pinned (`SUPABASE_JS` in core.js, preloaded in track.html; change both
   together), and boot starts `loadReference()` and `loadPool()` alongside the catalog instead of after it.
   **No preflight on public reads** (R-420): `plainRead` in kernel.js is the client's fetch; a not-signed-in GET/HEAD to
