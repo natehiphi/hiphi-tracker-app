@@ -1,7 +1,11 @@
 # hiphi-tracker-app (frontend): Claude Code instructions
 
-Public repo `natehiphi/hiphi-tracker-app`, deployed by GitHub Pages from `main` at
-https://natehiphi.github.io/hiphi-tracker-app/. The backend (schema, migrations, sync, runbooks, `HANDOFF.md`, the items in
+Public repo `natehiphi/hiphi-tracker-app`, published from `main` at
+https://natehiphi.github.io/hiphi-tracker-app/ by the Publish job (R-422, 29 Nov 2026: `.github/workflows/pages.yml`):
+on every push it publishes a trimmed copy (the public tracker's comments and indentation out, `tools/trim.mjs`; the repo's
+files never change), only after its checks pass; a failed check publishes nothing and the last good site stays.
+`published.txt` on the site names the commit that is live. Rollback: Settings, Pages, Source "Deploy from a branch",
+`main`, `/ (root)`. The backend (schema, migrations, sync, runbooks, `HANDOFF.md`, the items in
 `work/`) is the private repo in `../backend`; its CLAUDE.md says how work flows (the items, the build brief, the lock, the
 three lanes) and holds the rules that bind both repos. This file is the frontend's rules and where to look; it is short on
 purpose (R-230). **The map of the code is `docs/MAP.md`**, moved out of here word for word: where things stand, the three
@@ -92,8 +96,8 @@ the design-rule notes in the README: `streak` conflicts with C-7 and `idle` with
 2. Run the test file(s) for what changed and LOOK at phone and desktop screenshots. Several bad UIs shipped
    when this was skipped.
 3. `git diff --stat`: only the files you meant.
-4. Commit (end the message with the attribution line the session gives you), push, wait for Pages (about a
-   minute), then load the published page and confirm no console errors. Nate has said: push live as you go.
+4. Commit (end the message with the attribution line the session gives you), push, wait for the Publish job (about
+   two minutes, until `published.txt` names your commit), then load the published page and confirm no console errors. Nate has said: push live as you go.
 5. Record the work in `../backend/HANDOFF.md` (a new 3.1x entry) and push the backend too.
 
 ## Working with parallel agents
