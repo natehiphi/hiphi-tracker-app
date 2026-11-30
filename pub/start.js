@@ -385,7 +385,7 @@ export function ranker() {
 // One issue as the first visit sees it: its bills (this session's, or last session's between sessions), HIPHI's
 // position on it, what is happening, and how important it is.
 export function issueInfo(i, R) {
-  const off = isOff(), from = off ? ((S.recapPool && S.recapPool.bills) || []) : poolBills();
+  const off = isOff(), from = off ? ((S.recapPool && S.recapPool.bills) || (S.recapLite && S.recapLite.bills) || []) : poolBills();
   const bills = issueBills(i).map(id => from.find(b => b.id === id) || billById(id)).filter(Boolean);
   const live = bills.filter(b => alive(b) || b.stage === 'governor');
   const lead = (off ? bills : live).slice().sort(R.cmp)[0] || bills[0] || null;
@@ -436,12 +436,14 @@ const sure1 = () => v3() ? 'About 2 minutes. Free.' : t(SURE1);
 // the one who speaks up, and the app helps them do it ("an active tool rather than just an alert system"). Today's version
 // keeps its words, so the ending test (R-135) compares the two first visits whole.
 const promise = () => `<ol class="st-promise" role="list" aria-label="${t('What happens next')}"><li>${icon('eye')}<span>${t('We keep watch')}</span></li><li>${icon(endHome() ? 'notebook-pen' : 'bell')}<span>${endHome() ? t('When it’s time, we help you speak up') : t('We tell you when it’s your moment')}</span></li><li>${icon('circle-check')}<span>${t('You see what happened')}</span></li></ol>`;
+// The tiles can draw once last session's bills are in, whole or (R-421, core.js ensureRecapLite) as the 7 columns they count from.
+const recapIn = yr => !!((S.recapPool && S.recapPool.yr === yr) || (S.recapLite && S.recapLite.yr === yr));
 function tiles(off, yr) {
   // Between sessions the tiles count last session's wins, which live in the recap pool. It used to load only on
   // screen 2, so a newcomer never saw a win here, and the tiles reordered under their finger on Back (R-067). Hold
-  // the six tiles for the moment it takes; if it fails they fall back to issue counts.
-  if (off && !(S.recapPool && S.recapPool.yr === yr) && S.recapFailed !== yr) {
-    if (C) C.ensureRecapPool(yr);   // once the bill-level code is in (wire() asks for it right after this paint)
+  // the six tiles for the moment it takes (the light read, R-421); if it fails they fall back to issue counts.
+  if (off && !recapIn(yr) && S.recapFailed !== yr) {
+    if (C) C.ensureRecapLite(yr);   // once the bill-level code is in (wire() asks for it right after this paint)
     return `<div class="st-tiles" aria-busy="true" aria-label="Loading">${'<div class="skel" style="min-height:176px"></div>'.repeat(6)}</div>`;
   }
   const sel = new Set(wiz().issues || []);
@@ -494,8 +496,8 @@ function wireHello() {
 
 // ---- look 4's welcome (mockup J1): the ocean hero with the ohana, "Aloha!" and the heading, the six topics (nothing is counted on them), "Let's begin". ----
 function tilesL4(off, yr) {
-  if (off && !(S.recapPool && S.recapPool.yr === yr) && S.recapFailed !== yr) {
-    if (C) C.ensureRecapPool(yr);
+  if (off && !recapIn(yr) && S.recapFailed !== yr) {
+    if (C) C.ensureRecapLite(yr);
     return `<div class="l4s-tiles" aria-busy="true" aria-label="Loading">${'<div class="skel" style="min-height:84px"></div>'.repeat(6)}</div>`;
   }
   const sel = new Set(wiz().issues || []);

@@ -535,6 +535,25 @@ export function ensureRecapPool(yr) {
   // One that never answers fails too (R-212 #49): the lesson's bill waited for it behind a skeleton that never went away.
   timed(loadRecapPool(yr)).catch(e => { console.error(e); S.recapFailed = yr; }).finally(() => { S.recapLoading = false; app.render(); });
 }
+// R-421: the first visit's topic tiles only count bills (stage, position, last action), so between sessions they draw from
+// these 7 columns, about 10 KB on the wire instead of the full rows' 135 KB (half of that is talking points, descriptions
+// and summaries). The light read is sent first; the full rows are asked at the same moment as ever and every other screen
+// waits for them as before. S.recapLite is read by the tiles alone (start.js) and only while S.recapPool is not in.
+// A failed light read is only logged: the tiles then wait for the full rows, exactly as they did.
+const RECAP_TILE_COLS = 'id,bill_number,session_year,stage,hiphi_position,hiphi_recommended,last_action';
+export function ensureRecapLite(yr) {
+  if (!DEMO && !(S.recapPool && S.recapPool.yr === yr) && !(S.recapLite && S.recapLite.yr === yr) && !S.recapLiteLoading && S.recapLiteFailed !== yr && S.recapFailed !== yr) {
+    S.recapLiteLoading = true;
+    timed((async () => {
+      const { data, error } = await (await supa()).from('public_all_bills').select(RECAP_TILE_COLS).eq('session_year', yr).not('hiphi_position', 'is', null).neq('hiphi_position', 'monitor').limit(1000);
+      if (error) throw error;
+      return data || [];
+    })()).then(bills => {
+      if (!(S.recapPool && S.recapPool.yr === yr)) { S.recapLite = { yr, bills }; app.render(); }
+    }).catch(e => { console.error(e); S.recapLiteFailed = yr; }).finally(() => { S.recapLiteLoading = false; });   // asked once: a redraw must not ask again
+  }
+  ensureRecapPool(yr);
+}
 // The topic keys picked in the guided start ('food', 'tobacco'...). Since 9/20 the start stores topics, not
 // coalition names, so anything matching picks against b.coalitions has to ask topicOf() as well (R-019).
 // A bill in a category this person cares about (likedCats). A bill with no issue yet falls back to the old word
