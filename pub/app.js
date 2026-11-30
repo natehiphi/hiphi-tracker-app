@@ -440,13 +440,15 @@ export function render() {
   const need = cssFor(route.name), inline = route.name === 'start' && route.step === 0 && !wideCss().length && baseIn(), styled = cssReady(need) || inline;
   if (!styled) ensureCss(need).then(() => render()).catch(e => console.error(e));
   else if (inline) ensureCss(need).catch(e => console.error(e));
-  const draw = styled ? scr : { render: () => `<div class="skelpage">${skeleton(4)}</div>`, wire() {} };
+  // The early screen (R-423) holds the data of the page it drew and no more: another route is a stand-in until boot's render.
+  const earlyOther = !!S.early && route.name !== S.arrivedOn;
+  const draw = styled && !earlyOther ? scr : { render: () => `<div class="skelpage">${skeleton(4)}</div>`, wire() {} };
   let main;
   try { main = draw.render(route); } catch (e) { console.error(e); reportError('render', e); main = loadFail({ what: 'this page', retry: { onclick: 'location.reload()' } }); }
   const keep = location.hash === lastRouteKey ? focusKey(document.activeElement) : null;
   // The sticky action bar is part of the page's main content (it holds the page's main button), so it sits inside <main>.
   $app().innerHTML = `<button type="button" class="skip" data-skip>Skip to content</button>${header(route, scr)}
-    <main id="main" tabindex="-1">${main}${FIRST_VISIT.includes(route.name) || !styled ? '' : orgFoot()}${bar ? `<div class="actionbar"><div class="inner">${bar}</div></div>` : ''}</main>
+    <main id="main" tabindex="-1">${main}${FIRST_VISIT.includes(route.name) || !styled || earlyOther ? '' : orgFoot()}${bar ? `<div class="actionbar"><div class="inner">${bar}</div></div>` : ''}</main>
     ${tabs ? tabbar(route, scr) : ''}
     ${helperMod ? helperMod.render() : ''}`;
   document.title = (scr.title ? scr.title(route) + ' · ' : '') + 'HIPHI Bill Tracker';
@@ -461,7 +463,7 @@ export function render() {
   const key = location.hash;
   if (key !== lastRouteKey) { lastRouteKey = key; if (document.activeElement === document.body || !$app().contains(document.activeElement)) $app().querySelector('main')?.focus({ preventScroll: true }); }
   // The first bill page anyone opens gets a short tour (R-062, pub/tour.js); it decides for itself, and closes if the page moves on.
-  try { if (tourMod) tourMod.after(route); else if (tourWanted(route)) tourLoad().then(t => t.after(parseRoute())).catch(e => console.error(e)); } catch (e) { console.error(e); }
+  try { if (S.early) { /* the tour waits for boot's render */ } else if (tourMod) tourMod.after(route); else if (tourWanted(route)) tourLoad().then(t => t.after(parseRoute())).catch(e => console.error(e)); } catch (e) { console.error(e); }
 }
 // ---- after the first screen (R-357 5c) ----
 // Called where a screen has been drawn (the early welcome, boot's last render, the welcome kept after a failed start), not from render():
@@ -540,7 +542,7 @@ let bootFailed = false;
 // screen) and the card comes when they go on to the topics. Not for anyone who may be signed in: that is known once the library answers.
 const welcomeStays = () => { if (storedSession()) return false; const r = parseRoute(); return (r.name === 'start' && r.step === 0 && !V3()) || (r.name === 'home' && firstVisit() && !V3()); };
 function failBoot() {
-  bootFailed = true;
+  bootFailed = true; S.early = false;
   if (!welcomeStays()) { drawBootCard(); return; }
   if (!(document.body.dataset.screen === 'start' && document.querySelector('#app .st-hellopage'))) render();
   firstScreenDone();
@@ -640,7 +642,7 @@ async function boot() {
     // and never in the practice copy (one file, so nothing is early; and its seeded actions come with the bills too).
     // 10/1: an early render that judged wrong rewrote the address to #/start/1, and the bills' arrival could not undo it.
     const early = () => { if (!DEMO && !V3() && !S.session && firstVisit() && parseRoute().name === 'home') start.load().then(() => render()).catch(e => console.error(e)); };
-    if (!DEMO && applyCachedCatalog()) { await loadUser(); early(); }
+    if (!DEMO && S.catalogLive !== 'full' && applyCachedCatalog()) { await loadUser(); early(); }   // (not over the network's full rows the early screen took, R-423)
     await Promise.race([(async () => { await loadCatalog(); await loadUser(); early(); await C.loadLists(); await C.loadBills(); })(), timeout]);
     // What Home and the first screen are made of must be in, or the start says it could not load (R-212 #49): an empty
     // catalog read as "You're not following any issues yet" and sent a shared issue link to Find with no topics. The copy
@@ -678,13 +680,14 @@ async function boot() {
     // A later visit's one ask (R-237): only when they opened the tracker itself (plain Home), never on arrival from an alert,
     // an email or a shared link (those open their own address), and only on a new day's first arrival. pickAsk says which,
     // if any (none with testimony due within a day on what they follow).
-    if (fresh && !V3() && r.name === 'home' && !r.unknown && !place && !viaOpened) {
+    if (fresh && !S.early && !V3() && r.name === 'home' && !r.unknown && !place && !viaOpened) {
       try { const k = (await import('./nextask.js')).pickAsk(); if (k) { history.replaceState({ y: 0 }, '', `#/next/${k}`); await ensureScreen(parseRoute()); } } catch (e) { console.error(e); }
     }
     if (r.legacy) {
       if (firstVisit()) { history.replaceState({ y: 0 }, '', '#/find'); history.pushState({ y: 0, arrived: true, prev: '#/find' }, '', toHash(r)); }
       else history.replaceState({ y: 0 }, '', toHash(r));
     }
+    S.early = false;   // the early screen (R-423) is replaced by the whole one
     render(); firstScreenDone();
     if (window.__hiphiErrs) window.__hiphiErrs.booted = true;   // track.html's catcher: the app started (R-111)
     if (window.__hiphiNet) window.__hiphiNet.done = true;       // the database was reached: watchDb stops
@@ -737,8 +740,17 @@ async function earlyFirst() {
   if (applyCachedCatalog()) await draw();
   if (window.__hiphiCatalog) { await loadCatalog(); if (S.cats.length) await draw(); }
 }
+// Home and a bill drawn from the one question at time zero, before the library (R-423; pub/core.js earlyPage has the rules). Only the cheap
+// gates are tested here, so a first visit's welcome never imports core.js early (check_split.mjs). After a draw the first clock no longer
+// ends the page (the library only starts now): initP and boot make clocks of their own, and the "Try again" card comes after a fresh 20 s.
+async function earlyAnswer() {
+  if (DEMO || V3() || storedSession() || !window.__hiphiPage) return;
+  const n = parseRoute().name; if (n !== 'home' && n !== 'bill') return;
+  const C = await import('./core.js');
+  if (await C.earlyPage({ render, ensureScreen, firstScreenDone, abSettled, parseRoute })) firstClock = null;
+}
 // The library and the session, on the start's one clock (the practice copy: its own minute, as before).
 const initP = () => window.__hiphiNet?.down ? Promise.reject(new Error('unreachable')) : Promise.race([init(), firstClock || clock(DEMO ? 60000 : START_MS)]);   // (the library is not fetched for a database that is not answering)
 // An ended tester link (R-204): track.html is already on its way to test-ended.html, so the app does not start.
-if (!(DEMO && new URLSearchParams(location.search).has('ended'))) (firstClock ? Promise.race([earlyFirst(), firstClock]) : earlyFirst()).catch(e => console.error(e)).then(initP).then(boot)
+if (!(DEMO && new URLSearchParams(location.search).has('ended'))) (firstClock ? Promise.race([earlyFirst().then(earlyAnswer), firstClock]) : earlyFirst()).catch(e => console.error(e)).then(initP).then(boot)
   .catch(e => { console.error(e); reportError('boot', e); failBoot(); });

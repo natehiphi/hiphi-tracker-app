@@ -244,7 +244,11 @@ export function saveLocal() { writeSet(LOCAL_KEY, S.direct); writeSet(ISSUES_KEY
 // The session whose bills an issue brings: this one, or between sessions the one just ended (so its outcomes show).
 export const followYear = () => { const si = sessionInfo(); return si.phase === 'in' ? si.yr : si.recapYear; };
 export const issueFollowed = i => !!i && (S.issueFollows.has(i.id) || (i.categories || [i.category]).some(c => S.catFollows.has(c)));
-export const issuesOf = b => (b && S.issuesByBill.get(typeof b === 'string' ? b : b.id)) || [];
+// While only the slim catalog is in (a newcomer's first draw: issues without bill_ids) the lookup is empty; the bill's own hiphi_issues
+// name the same issues, so the chips draw at once and nothing moves when the full catalog arrives.
+export const issuesOf = b => { const r = b && S.issuesByBill.get(typeof b === 'string' ? b : b.id); if (r) return r;
+  if (S.catalogLive !== 'slim' || !b || typeof b === 'string' || !Array.isArray(b.hiphi_issues)) return [];
+  return b.hiphi_issues.map(id => S.issueById?.get(id)).filter(Boolean); };
 // The issue a bill is followed through, or null when it is followed on its own (or not at all).
 export const viaIssue = b => issuesOf(b).find(issueFollowed) || null;
 export const issueBills = i => (i.bill_ids || []).filter((id, k) => +(i.bill_years || [])[k] === followYear());

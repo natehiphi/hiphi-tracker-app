@@ -147,7 +147,8 @@ export async function loadActions(ids) {
 const VIA_PARTNER = /[?&]via=[a-z0-9-]{2,40}(&|$)/i, VIA_PLAIN = /[?&]via=(share|text|week|quiz|alert)(&|$)/i;   // app.js boot's own tests for a partner's link
 const pooled = b => b && b.hiphi_position && b.hiphi_position !== 'monitor' && !['dead', 'vetoed', 'enacted', 'governor'].includes(b.stage) && alive(b);   // loadPool0's filter
 function seedReference(A) {
-  if (Array.isArray(A.deadlines) && A.deadlines.length) S.deadlines = [...A.deadlines].sort((a, b) => a.deadline_date.localeCompare(b.deadline_date));
+  // A bill's answer carries only that bill's own session year's deadlines: for an older session's bill they would make sessionInfo() take that year.
+  if (Array.isArray(A.deadlines) && A.deadlines.length && (!A.bill || +A.bill.session_year >= new Date().getFullYear())) S.deadlines = [...A.deadlines].sort((a, b) => a.deadline_date.localeCompare(b.deadline_date));
   if (Array.isArray(A.committees)) S.committees = Object.fromEntries(A.committees.map(y => [y.code, y]));
   S.refSeeded = true;   // loadBills asks for the whole reference set anyway (applyReference clears this)
 }

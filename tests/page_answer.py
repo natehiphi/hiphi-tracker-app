@@ -105,22 +105,28 @@ def load(br, url, rpc=None, init='', rest_mocks=None, viewport=(390, 844), settl
     if rpc: ctx.route(re.compile(r'.*/rest/v1/rpc/public_(bill_page|home)\b.*'), rpc_route)
     for pat, rows in (rest_mocks or {}).items():   # pat: the part of the address after /rest/v1/, as a regular expression
         ctx.route(re.compile(r'.*/rest/v1/' + pat + r'.*'), lambda route, request=None, rows=rows: route.fulfill(status=200, content_type='application/json', headers=CORS, body=json.dumps(rows)))
-    pg = ctx.new_page(); t0 = time.time(); last = [t0]
+    pg = ctx.new_page(); t0 = time.time(); last = [t0]; flying = set()   # database reads not answered yet (the time-zero question aside: a hung one never ends)
     def seen(r):
         if 'supabase.co' in r.url:
             out['reqs'].append((r.method, path_of(r.url), {k.lower() for k in r.headers})); last[0] = time.time()
-    pg.on('request', seen)
+            if not re.search(r'rpc/public_(bill_page|home)', r.url): flying.add(r)
+    def landed(r):
+        if r in flying: flying.discard(r); last[0] = time.time()
+    pg.on('request', seen); pg.on('requestfinished', landed); pg.on('requestfailed', landed)
     pg.on('response', lambda r: out['status'].__setitem__(path_of(r.url).split('?')[0], r.status) if 'rpc/public_bill_page' in r.url or 'rpc/public_home' in r.url else None)
     pg.on('pageerror', lambda e: out['errs'].append(str(e)[:200]))
     try:
         pg.goto(url, wait_until='commit', timeout=60000)
-        pg.wait_for_function(ready, timeout=limit * 1000)
+        # the early screen (R-423) is quiet a few seconds before boot's reads start (the library comes from jsdelivr, which `last` does not count):
+        # wait for the start to have finished too, or the early screen is what gets judged
+        pg.wait_for_function('(' + ready + ')() && !!(window.__hiphiErrs || {}).booted', timeout=limit * 1000)
         out['secs'] = time.time() - t0
-        # quiet: no new database request for `settle` seconds and the words have stopped changing
+        # quiet: no database read in flight, none new for `settle` seconds, and the words have stopped changing (a late read, such as the
+        # recap's pool, can take longer than `settle` on a busy machine)
         prev = None
         for _ in range(60):
             pg.wait_for_timeout(500); w = pg.evaluate(WORDS)
-            if w == prev and time.time() - last[0] > settle: break
+            if w == prev and not flying and time.time() - last[0] > settle: break
             prev = w
         out['words'] = pg.evaluate(WORDS); out['state'] = pg.evaluate(STATE)
         out['h1'] = pg.evaluate("() => (document.querySelector('main h1') || {}).textContent || ''")

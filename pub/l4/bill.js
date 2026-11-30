@@ -1,14 +1,14 @@
 // Look 4 (R-412): the bill page (Mix-Bill testimony due, N7-Bill-After the day after a hearing). Built on today's page: the screen's loading,
 // bars and wiring come from pub/bill.js screen(), the sentences and the follow from pub/v2/bill.js, every section from today's parts
 // (recWhere, stanceInner, recCards); this file draws the look-4 layout around them and pub/l4/bill.css restyles them.
-import { S, DEMO, esc, icon, nick, spaced, blurb, cleanDesc, posInfo, issueFollowed, hearingsOf, outcomeOf, OUTCOME_PLAIN, hearingText, countOk,
+import { S, DEMO, esc, icon, nick, spaced, blurb, cleanDesc, posInfo, issuesOf, issueFollowed, hearingsOf, outcomeOf, OUTCOME_PLAIN, hearingText, countOk,
   didKind, dateLong, timeWord, hstDay, catOf, isResolution, CHAMBER_NAME } from '../core.js';
 import { t } from '../i18n.js';
 import { issueBand, CAPITOL } from '../art.js';
 import { mailLabel, letterOn } from '../letters.js';
 import { onListsLine } from '../mylists.js';
 import { screen, lookup, mainButton as billMain, recWhere, stanceInner, recCards, sponsorLine, partnerSide, welcomeLine, friendCard, storyLine, headChips, readLink,
-  plainHead, newbie, textIssue, issuesOf, wide, fold, arrived, situation, recTop, railInfo } from '../bill.js';
+  plainHead, newbie, textIssue, wide, fold, arrived, situation, recTop, railInfo } from '../bill.js';
 import { issueFor, goalFor, sentBefore } from '../v2/slide.js';
 import { wordsFor, followHtml, issueLine } from '../v2/bill.js';
 import { hero, actions, deadline, dueArgs, mainButton, secondButton, quietLink, roundButton, sectionHead } from './kit.js';

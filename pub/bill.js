@@ -8,12 +8,8 @@ import { errArt, S, DEMO, SUPABASE_URL, SUPABASE_KEY, app, esc, icon, toast, blu
   dueInfo, dayWord, timeWord, hearingWhen, dateLong, fmtDate, posInfo, issueOf, countOk, openActions, actedOn, didKind, doneKey, markDone, saveDone, ensureBill,
   pickBill, billRef, billPath, dueWords, toggleWatch, supa, hearingsOf, outcomeOf, OUTCOME_PLAIN, chairContacts, legsOf, legTitle, legPhoto, streamOf, sessionInfo,
   firstVisit, myStance, setStance, agrees, titleCase, reduceMotion, hstDay, CHAMBER_NAME, askMark, askedChair, companionsOf,
-  issuesOf as coreIssuesOf, issueFollowed, setFollows, issueLead, wizSet, HST, ensureHistory, followsAnything, myActions, wiz, testimonyDraft, isResolution, isOneChamber, billTourSeen, sameIdeaLaw, sameIdeaWords, sponsorsOf,
+  issuesOf, issueFollowed, setFollows, issueLead, wizSet, HST, ensureHistory, followsAnything, myActions, wiz, testimonyDraft, isResolution, isOneChamber, billTourSeen, sameIdeaLaw, sameIdeaWords, sponsorsOf,
   codesOf, cmteWords, theCmteWords, cmteStack, actionWords, pageBill } from './core.js';
-// A bill's issues. A newcomer's first draw has only the slim catalog (issues without bill_ids), so the core lookup is empty;
-// the bill's own hiphi_issues (when the row carries them) name the same issues, so the chips draw at once and nothing moves later.
-export const issuesOf = b => { const r = coreIssuesOf(b); if (r.length || !b || typeof b === 'string') return r;
-  return (Array.isArray(b.hiphi_issues) ? b.hiphi_issues : []).map(id => S.issueById?.get(id)).filter(Boolean); };
 // While the first draw is made from the time-zero answer (S.early), the lawmakers, chairs and lists are not in yet: whatever depends on
 // them shows its loading state, never the wrong button or a sentence saying something is absent.
 const loadBlock = (h, w = '') => `<div class="skel" aria-busy="true" aria-label="Loading" style="height:${h}px${w ? `;width:${w}` : ''}"></div>`;
