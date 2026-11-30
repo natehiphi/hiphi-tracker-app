@@ -153,6 +153,9 @@ session is dark (until January 2027).
   (Make a link page; `site_cards`, `public_site_cards`). Home between sessions offers "Write to my legislators".
 - **Speed** (R-067): the Supabase library is pinned (`SUPABASE_JS` in core.js, preloaded in track.html; change both
   together), and boot starts `loadReference()` and `loadPool()` alongside the catalog instead of after it.
+  **No preflight on public reads** (R-420): `plainRead` in kernel.js is the client's fetch; a not-signed-in GET/HEAD to
+  `/rest/v1/` goes with the key in the address and no custom header (as track.html's early reads do), so the browser sends
+  no OPTIONS first. Writes, RPC POSTs, counts (`prefer`), a signed-in token, sign-in and functions go out unchanged.
 - **Testimony leads** (R-068, Nate 9/27): wherever there is a hearing the main action is "Help me write testimony" (R-296; "Write my testimony" before 10/17) (bill page
   and action cards), for everyone whatever they think of the bill; the quick email is under More ways to help. The
   walkthrough (`pub/helper.js`) is a sequence (`seqOf`): "Where do you stand?" only when they have not said Support or
@@ -789,6 +792,7 @@ python3 tests/uptime.py             # the published page draws four screens with
 python3 tests/share_links.py        # one share everywhere, the link newcomer, the share pages passing ?via= on, Staff v2's hearing back link and Help words (R-112, R-113, R-114); 24 checks
 python3 tests/share_asks.py         # a shared link opens the ask it names, as a newcomer on a phone; every built share page leads with its ask, no instant redirect, no og:url, the ask's picture; the practice copy's own pages (R-169); 19 checks
 python3 tests/links_keep.py         # the walkthrough link, the My issues link restored in a fresh browser, "What's next", the calendar feed, and the finale on a phone with no issues link (it lives only under More since 10/10, R-123 (a)) (R-123 to R-126); 14 checks
+python3 tests/no_preflight.py       # R-420: which requests plainRead changes and which it leaves alone (15 cases), plus one live read with no preflight; 24 checks
 python3 tests/perf.py               # the first screen's speed on the published site, throttled the same way every time (R-122): slow phone and 4G, three runs each, the middle one reported
 python3 tests/boot_live.py          # the staged boot on the published site (R-122): a newcomer's first screen, the kept catalog (waited for, up to 30 s, and how long it took is printed), someone with an action lands on Home, and every way in ends with the full catalog (R-136); 13 checks
 python3 tests/home_now.py           # Home's first card counts the day's deadlines; twin bills are one card naming the twin (R-131); 5 checks
