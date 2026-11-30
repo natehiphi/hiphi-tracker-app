@@ -45,7 +45,6 @@ body.l4 .tabs a:not(.tab-speak) .pill { width: 48px; }
 body.l4 .tabs .tab-speak { color: var(--l4-ink); font-weight: 700 }
 body.l4 .tabs .tab-speak .pill { width: 52px; height: 52px; margin-top: -18px; border-radius: 50%; box-sizing: border-box; background: var(--l4-sky); border: 3px solid var(--l4-ocean); box-shadow: 0 6px 16px rgba(6, 59, 82, .25); color: var(--l4-ink); }
 body.l4 .tabs .tab-speak .pill .ic { color: var(--l4-ink); }
-body.l4 .tabs .tab-speak.quiet .pill { background: var(--l4-pale); box-shadow: 0 2px 6px rgba(6, 59, 82, .15); }
 body.l4 .tabs .tab-speak[aria-current="page"] .pill { background: var(--l4-sky); }
 body.l4 .tabs .tab-speak:focus-visible { outline: 3px solid var(--l4-link); outline-offset: 2px; border-radius: 12px; }
 body.l4 .l4-nothing { padding: 16px 0; max-width: 34em; }
