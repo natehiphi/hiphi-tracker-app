@@ -542,7 +542,7 @@ export function ensureRecapPool(yr) {
 // A failed light read is only logged: the tiles then wait for the full rows, exactly as they did.
 const RECAP_TILE_COLS = 'id,bill_number,session_year,stage,hiphi_position,hiphi_recommended,last_action';
 export function ensureRecapLite(yr) {
-  if (!DEMO && !(S.recapPool && S.recapPool.yr === yr) && !(S.recapLite && S.recapLite.yr === yr) && !S.recapLiteLoading && S.recapFailed !== yr) {
+  if (!DEMO && !(S.recapPool && S.recapPool.yr === yr) && !(S.recapLite && S.recapLite.yr === yr) && !S.recapLiteLoading && S.recapLiteFailed !== yr && S.recapFailed !== yr) {
     S.recapLiteLoading = true;
     timed((async () => {
       const { data, error } = await (await supa()).from('public_all_bills').select(RECAP_TILE_COLS).eq('session_year', yr).not('hiphi_position', 'is', null).neq('hiphi_position', 'monitor').limit(1000);
@@ -550,7 +550,7 @@ export function ensureRecapLite(yr) {
       return data || [];
     })()).then(bills => {
       if (!(S.recapPool && S.recapPool.yr === yr)) { S.recapLite = { yr, bills }; app.render(); }
-    }).catch(e => console.error(e)).finally(() => { S.recapLiteLoading = false; });
+    }).catch(e => { console.error(e); S.recapLiteFailed = yr; }).finally(() => { S.recapLiteLoading = false; });   // asked once: a redraw must not ask again
   }
   ensureRecapPool(yr);
 }
