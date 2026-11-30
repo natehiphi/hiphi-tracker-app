@@ -1,0 +1,112 @@
+# Publish the site (R-422, the owner's yes of 29 Nov 2026). The published copy of the public tracker is a trimmed one: the
+# code's comments and indentation taken out (tools/trim.mjs), the code in the repository left exactly as it is. Measured
+# after gzip, comments and indentation are 34-39% of each first screen's JavaScript and 45% of its stylesheets, about
+# 3 seconds on a weak 3G phone. Each trimmed file gets a .map beside it, so an error report's file:line:col can be
+# turned back into the repository's own line (node tools/unmap.mjs pub/home.js:1:23456).
+# What a run does: builds the trimmed copy in a scratch folder, checks it (every file still parses as a module, has the
+# same imports as its original and is no bigger; then tools/trim_smoke.py loads the welcome, a returner's Home and a
+# bill page in both looks, and the practice copy, in a phone-sized browser with the privacy signal set, so no visit is
+# counted), and only then publishes it. A failed check publishes nothing, so the last good site stays up and GitHub emails
+# whoever pushed. The repository's files are never changed by this.
+# Why "workflow_run": share-pages and test-shots commit with the job's own token, and GitHub starts no push run for
+# those, so without this their pages and pictures would never be published. share-pages runs hourly January to June and
+# usually changes nothing, so a run that follows one of them first asks the live site which commit it shows
+# (published.txt, written by tools/trim.mjs: line 1 the commit, line 2 the UTC time) and stops at once, before any install,
+# when that is the commit it would publish. It cannot lose a push this way: a push run, and a manual one, always builds.
+# If published.txt is missing or cannot be fetched (true until Pages is switched), it builds. published.txt also tells
+# anyone which commit is live: https://natehiphi.github.io/hiphi-tracker-app/published.txt
+# Until Settings > Pages > Source is "GitHub Actions" the run builds and checks, says so, and publishes nothing; the site
+# is still published from the main branch as before. Cost: this repository is public, so the minutes are free; about 3 minutes
+# of runner time for a run that publishes (esbuild 0.28.2 and Playwright 1.60.0 installs, the trim about 10 seconds, the
+# checks about 1 minute, the upload and deploy about 30 seconds), under 1 minute for one that finds nothing new.
+# There is no Jekyll step any more: the six .md notes files lose the .html copies Jekyll made of them (nothing links to them).
+# To go back: Settings > Pages > Build and deployment > Source: "Deploy from a branch", branch main, folder / (root).
+# That is the one setting; this workflow then sees the branch source and publishes nothing.
+name: Publish
+on:
+  push:
+    branches: [main]
+  workflow_run:
+    workflows: [share-pages, test-shots]
+    types: [completed]
+  workflow_dispatch:
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: pages
+  cancel-in-progress: false   # a deploy in progress finishes; a newer push replaces any run still waiting
+jobs:
+  build:
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    outputs:
+      publish: ${{ steps.gate.outputs.publish }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Is this commit already live? (after share-pages or test-shots only)
+        id: news
+        if: github.event_name == 'workflow_run'
+        run: |
+          live=$(curl -sf --max-time 20 "https://natehiphi.github.io/hiphi-tracker-app/published.txt?t=$(date +%s)" | head -n 1 || true)
+          if [ -n "$live" ] && [ "$live" = "$(git rev-parse HEAD)" ]; then
+            echo "The live site already shows this commit; there is nothing new to publish."
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/setup-node@v4
+        if: steps.news.outputs.skip != 'true'
+        with:
+          node-version: 22
+      # Its patterns read the source's line structure, so it runs on the source, before trimming.
+      - name: The page's first load is still split the way R-122 made it
+        if: steps.news.outputs.skip != 'true'
+        run: node tools/check_split.mjs
+      - name: esbuild (an exact version, kept out of the repository)
+        if: steps.news.outputs.skip != 'true'
+        run: npm install --prefix "$RUNNER_TEMP/deps" esbuild@0.28.2 --no-audit --no-fund --loglevel=error
+      - name: Trim, and check the trimmed files
+        if: steps.news.outputs.skip != 'true'
+        run: node tools/trim.mjs . "$RUNNER_TEMP/site" --deps "$RUNNER_TEMP/deps"
+      - uses: actions/setup-python@v5
+        if: steps.news.outputs.skip != 'true'
+        with:
+          python-version: '3.12'
+      - name: Playwright (the runner's own Google Chrome is used, so no browser download)
+        if: steps.news.outputs.skip != 'true'
+        run: pip install --quiet playwright==1.60.0
+      - name: Load the trimmed site
+        if: steps.news.outputs.skip != 'true'
+        run: |
+          python3 tools/trim_smoke.py --serve "$RUNNER_TEMP/site" 8832 > /dev/null 2>&1 &
+          for i in $(seq 1 20); do curl -sf -o /dev/null http://127.0.0.1:8832/track.html && break; sleep 0.5; done
+          TRIM_CHROME=chrome python3 tools/trim_smoke.py http://127.0.0.1:8832/
+      - name: Is Pages set to publish from this workflow?
+        id: gate
+        if: steps.news.outputs.skip != 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          kind=$(gh api "repos/${{ github.repository }}/pages" --jq .build_type 2>/dev/null || echo none)
+          if [ "$kind" = "workflow" ]; then
+            echo "publish=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice::Pages still publishes from the branch (source: $kind); checked, nothing published."
+            echo "publish=false" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/upload-pages-artifact@v4
+        if: steps.gate.outputs.publish == 'true'
+        with:
+          path: ${{ runner.temp }}/site
+  deploy:
+    needs: build
+    if: needs.build.outputs.publish == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
