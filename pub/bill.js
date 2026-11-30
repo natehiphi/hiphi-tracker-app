@@ -1373,14 +1373,18 @@ function recDo(b, x, { lead = '' } = {}) {
   const left = !dl ? '' : dl.days === 0 ? 'Today' : dl.days === 1 ? '1 day left' : `${dl.days} days left`;
   const mail = RMAIL.includes(x.kind), n = countOk((S.actionCounts[b.id] || {}).emails);
   const more = mail ? `About 2 minutes${n ? ` · ${n} people have ${/ask|remind/.test(x.kind) ? 'asked' : 'written'} so far` : ''}` : '';
+  // Early draw (kind not known until the chairs land): the sentence (two lines, 42px), the time line and the More ways to help row
+  // are held at the size of the ask card they most often become, so the redraw moves nothing below the card (B-7, R-423).
+  const pendWords = x.pending ? `<div class="bl-rtext" aria-busy="true" aria-label="Loading" style="display:flex;flex-direction:column;gap:6px;height:42px"><div class="skel" style="flex:1;width:96%"></div><div class="skel" style="flex:1;width:62%"></div></div>` : '';
+  const pendRest = x.pending ? `<p class="bl-rmore" aria-busy="true"><span class="skel" style="display:block;height:19.5px;width:34%"></span></p><div class="bl-rways" aria-busy="true"><div class="skel" style="height:48px;border-radius:12px"></div></div>` : '';
   const row = (ic, t, s, attrs) => `<${attrs.href ? 'a' : 'button type="button"'} class="bl-rway" ${Object.entries(attrs).map(([k, v]) => `${k}="${esc(v)}"`).join(' ')}><span class="bl-rwic">${icon(ic)}</span><span><span class="bl-rwt">${esc(t)}</span><span class="bl-rws">${esc(s)}</span></span>${icon('chevron-right', { cls: 'bl-chevr' })}</${attrs.href ? 'a' : 'button'}>`;
   const ways = x.live && asking(x) ? `<details class="bl-rways" ${fold(b, 'ways')}><summary><span>More ways to help</span>${icon('chevron-down', { cls: 'bl-chev' })}</summary>
     ${x.kind === 'floor' ? '' : row('user', myDistricts() ? 'Write to your own lawmakers' : 'Find your own lawmakers', 'They listen most to the people they represent.', { href: `#/legislators?from=${encodeURIComponent(billRef(b))}` })}
     ${row('share-2', 'Ask a friend to ask too', 'More voices carry more weight.', { 'data-bl-share': '1' })}</details>` : '';
   return `<section class="card bl-ract" aria-labelledby="bl-do-h">${lead}${when ? `<p class="bl-rwhen${dl.days < 1 ? ' bl-w' : ''}">${icon('clock')}<span>${esc(when)}</span><span class="bl-rpill">${esc(left)}</span></p>` : ''}
-    <h2 id="bl-do-h">${esc(title)}</h2><p class="bl-rtext">${esc(text)}</p>
+    <h2 id="bl-do-h">${esc(title)}</h2>${x.pending ? pendWords : `<p class="bl-rtext">${esc(text)}</p>`}
     ${b.hiphi_action && x.live && !x.differs ? `<p class="bl-rask"><b>HIPHI asks:</b> ${esc(b.hiphi_action)}</p>` : ''}
-    ${main}${more ? `<p class="bl-rmore">${esc(more)}</p>` : ''}${ways}</section>`;
+    ${main}${x.pending ? pendRest : `${more ? `<p class="bl-rmore">${esc(more)}</p>` : ''}${ways}`}</section>`;
 }
 const recAct = (b, x, o = {}) => x.act ? actionSection(b, x, o) : recDo(b, x, o);
 // Where a bill stands in one line, in this page's words, for a row that names it elsewhere (the issue page's "Bills on this
@@ -1470,7 +1474,15 @@ function issueBand(b, x) {
 export function sponsorLine(b) {
   const list = sponsorsOf(b); if (!list.length) return '';
   // Early draw: names come with their title ("Rep.") and link once the lawmakers are in; a line-sized block until then, so the words do not change under the reader.
-  if (S.early && !(S.legislators || []).length) return `<p class="bl-rspons" aria-busy="true">${loadBlock(20, '70%')}</p>`;
+  if (S.early && !(S.legislators || []).length) {
+    // "Introduced by Sen. … and 5 others" is two lines under 480px (the width the page's own CSS treats as a phone) and one above. Measured on
+    // the live SB 2175 with the fonts in: 66px on a phone (a 21px line, then the "5 others" button, a 44px tap target) and 45px on a laptop
+    // (the button sets the line). Without the button (one or two sponsors) it is plain 21px lines. The block takes that room.
+    const two = window.matchMedia('(max-width: 479px)').matches, more = list.length > 2;
+    const h = more ? (two ? 66 : 45) : list.length > 1 && two ? 42 : 21;
+    const bar = (hh, w) => `<span class="skel" style="display:block;height:${hh}px;width:${w}"></span>`;
+    return `<p class="bl-rspons" aria-busy="true" aria-label="Loading" style="display:flex;flex-direction:column;justify-content:space-around;height:${h}px">${h > 45 || h === 42 ? bar(16, '92%') + bar(16, '38%') : bar(16, '70%')}</p>`;
+  }
   const from = `?from=${encodeURIComponent(billRef(b))}`, open = S.blSpons?.has(b.id);
   const link = s => s.l ? `<a href="#/legislator/${s.l.id}${from}">${esc(s.name)}</a>` : esc(s.name);
   const rest = list.length - 1, all = list.map(link);

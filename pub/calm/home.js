@@ -258,10 +258,12 @@ function quietSlide(c, hl) {
 // R-423: while the first draw is from the time-zero answer (S.early), the hearing asks, the pool and the lawmakers are not in, so the
 // lead could still change (an ask with an earlier cut-off, or a first thing to do where there is none yet). It is drawn as the
 // slide's own shape in grey, the drawing's room and the column's (the same 152px / 220px as the slide), not as a sentence that
-// says nothing is due. The real draw replaces it as the rest lands.
+// says nothing is due. The real draw replaces it as the rest lands. The column's blocks add up to 157px (+ two 12px gaps = the quiet
+// slide's column on a phone, the smaller of the slides), so the redraw grows the lead rather than pulling "Your issues" up; on a wide
+// screen the 220px drawing sets the slide's height, so nothing moves.
 function slideWait() {
   return `<section class="cm-slide" aria-busy="true" aria-label="Loading"><div class="cm-art" aria-hidden="true"><div class="skel" style="position:absolute;inset:0;border-radius:0"></div></div>
-    <div class="cm-col" aria-hidden="true"><div class="skel" style="height:76px"></div><div class="skel" style="height:72px"></div><div class="skel" style="height:52px"></div></div></section>`;
+    <div class="cm-col" aria-hidden="true"><div class="skel" style="height:52px"></div><div class="skel" style="height:48px"></div><div class="skel" style="height:33px"></div></div></section>`;
 }
 function theSlide(c) {
   if (c.wait) return slideWait();
@@ -472,7 +474,9 @@ function weekBlock(rows, also) {   // also: there are asks on issues they do not
   const li = (r, n) => { const same = !!r.day && r.day === prev; prev = r.day || null;
     const h = weekRowHtml(r, { same, word: n === first }); return long && n >= FOLD ? h.replace('<li>', '<li data-cm-more hidden>') : h; };
   // The row for the other asks: no day (a day beside it read like a missed deadline), a name that says what they are in plain words.
-  const alsoWait = also === 'wait' ? `<li aria-hidden="true"><div class="skel" style="height:64px;margin:0 0 4px"></div></li>` : '';   // R-423: the pool is not in; one row's room until it is
+  // R-423: the pool is not in; the room of the row it becomes until it is. Measured: 95px where "Other bills that need voices this week"
+  // wraps to two lines (under 480px, the page's phone width) and 72.5px where it does not; the old 64px + 4px margin came up short by 4 to 27px.
+  const alsoWait = also === 'wait' ? `<li aria-hidden="true"><div class="skel" style="height:${window.matchMedia('(max-width: 479px)').matches ? 95 : 72.5}px;margin:0"></div></li>` : '';
   const alsoRow = also === 'wait' ? alsoWait : also ? `<li><a class="cm-row cm-wk cm-also" href="#/find" data-hm-voices><span class="cm-day" aria-hidden="true"></span><span class="cm-rtext"><span class="cm-rname">Other bills that need voices this week</span>
     <span class="cm-rstat">On issues you don’t follow</span></span>${icon('chevron-right', { cls: 'cm-chev' })}</a></li>` : '';
   return `<section class="cm-issues cm-week" aria-labelledby="cm-iss-h"><h2 id="cm-iss-h" class="cm-h">This week</h2>
@@ -566,7 +570,10 @@ function offSession(si, { welcome }) {
   const yr = si.recapYear, next = si.nextOpen, nextYr = next ? +next.slice(0, 4) : yr + 1, name = P.myName();
   const opens = next ? new Date(next + 'T12:00:00-10:00').toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', timeZone: HST }) : '';
   ensureRecapPool(yr); const wins = winsIn(yr);
-  const lede = `The Legislature is on break${opens ? ` until ${esc(opens)}` : ''}.${wins && wins.length ? ` In ${yr}, ${esc(plural(wins.length, 'bill'))} HIPHI backed became law.` : ''}`;
+  // R-423: until the recap pool is in (it lands after the first draw), the sentence's room in grey: on a phone it wraps to a line of its
+  // own, and its arrival pushed the page down 27px. About the sentence's width, so it wraps where the sentence would (B-7).
+  const winsWait = wins === null && S.recapFailed !== yr ? ' <span class="skel" aria-hidden="true" style="display:inline-block;width:22ch;max-width:100%;height:1em;vertical-align:-0.15em"></span>' : '';
+  const lede = `The Legislature is on break${opens ? ` until ${esc(opens)}` : ''}.${wins && wins.length ? ` In ${yr}, ${esc(plural(wins.length, 'bill'))} HIPHI backed became law.` : winsWait}`;
   const known = P.districtsKnown();
   const ready = known ? [`Say aloha before ${nextYr}`, `Lawmakers are writing their ${nextYr} bills now. A short hello from someone in their district tells them what you care about. It takes about 2 minutes.`]
     : ['Get ready for January', 'Know who represents you before the first hearing. It takes 30 seconds.'];
