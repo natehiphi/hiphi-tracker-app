@@ -244,7 +244,11 @@ export function saveLocal() { writeSet(LOCAL_KEY, S.direct); writeSet(ISSUES_KEY
 // The session whose bills an issue brings: this one, or between sessions the one just ended (so its outcomes show).
 export const followYear = () => { const si = sessionInfo(); return si.phase === 'in' ? si.yr : si.recapYear; };
 export const issueFollowed = i => !!i && (S.issueFollows.has(i.id) || (i.categories || [i.category]).some(c => S.catFollows.has(c)));
-export const issuesOf = b => (b && S.issuesByBill.get(typeof b === 'string' ? b : b.id)) || [];
+// While only the slim catalog is in (a newcomer's first draw: issues without bill_ids) the lookup is empty; the bill's own hiphi_issues
+// name the same issues, so the chips draw at once and nothing moves when the full catalog arrives.
+export const issuesOf = b => { const r = b && S.issuesByBill.get(typeof b === 'string' ? b : b.id); if (r) return r;
+  if (S.catalogLive !== 'slim' || !b || typeof b === 'string' || !Array.isArray(b.hiphi_issues)) return [];
+  return b.hiphi_issues.map(id => S.issueById?.get(id)).filter(Boolean); };
 // The issue a bill is followed through, or null when it is followed on its own (or not at all).
 export const viaIssue = b => issuesOf(b).find(issueFollowed) || null;
 export const issueBills = i => (i.bill_ids || []).filter((id, k) => +(i.bill_years || [])[k] === followYear());
@@ -316,8 +320,9 @@ export async function loadCatalog() {
   if (DEMO) { cats = D.cats; issues = D.issues; links = D.issueLinks; got = true; }
   else {
     // track.html asks for the catalog before any module arrives (plain fetches, the key in the address, so no preflight),
-    // with the issues slim: only what the topics screen shows. Its answer is taken first; the full rows (the bill lists,
-    // the outlook) come with the library, and only they are kept for next time. Without either the page still works, by bills.
+    // with the issues slim for a first visit: only what the topics screen shows. Its answer is taken first; the full rows (the bill lists,
+    // the outlook) come with the library, and only they are kept for next time. A returner's come full at time zero (track.html, R-423:
+    // the early screen needs the bill lists), so they are marked 'full' and kept here and boot() does not ask again. Without either the page still works, by bills.
     // The slim answer only before the library is in (app.js's earlyFirst): boot() comes with the library and must get the
     // full rows. 10/4: a first visit opened at #/start/1, a reload half-way through, or a stored sign-in skips the early
     // path, so boot() took the slim answer itself and kept it: no issue had a bill, and every count said 0 (R-136).

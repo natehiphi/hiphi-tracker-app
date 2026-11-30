@@ -31,7 +31,8 @@ const idLine = b => [spaced(b), posInfo(b)?.text].filter(Boolean).join(' · ');
 
 // ---- which Home: this one, or today's ----
 const ready = () => !!(S.featured && S.pool);
-const handsOver = route => ready() && (route?.name === 'recap' || !followsAnything() || sessionInfo().phase !== 'in');
+// While the first draw is early (S.early: the pool is not in yet) the calm Home draws the between-sessions and recap cases; in session it waits.
+const handsOver = route => (ready() || S.early) && (route?.name === 'recap' || !followsAnything() || sessionInfo().phase !== 'in');
 
 // ---- what there is to do (the same choices as calm/home.js dueAll, lateAll, deckOf) ----
 const dueAll = () => { const week = Date.now() + 7 * 864e5;
@@ -150,8 +151,8 @@ export function takeAction() {
 }
 let marksAsked = false, state = null;
 function render(route) {
-  if (!ready()) return '<div class="l4h-wait" aria-busy="true"></div>';
   if (handsOver(route)) { state = null; return calm.render(route); }
+  if (!ready()) return '<div class="l4h-wait" aria-busy="true"></div>';
   if (!marksAsked) { marksAsked = true; loadMarks().then(() => { if (document.querySelector('#main .l4h')) app.render(); }); }
   const m = state = model(), p = heroParts(m), nm = P.myName(), fin = P.welcomed() && P.finNow();
   const hi = fin ? (nm ? t('Mahalo, {name}!', { name: nm }) : t('Mahalo for joining in!')) : `${t('Aloha')}${nm ? `, ${nm}` : ''}`;

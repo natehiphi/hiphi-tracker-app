@@ -59,12 +59,14 @@ function actionsOf(b, x) {
   if (w.done && h) parts.push(w.done.replace('class="v2-done', 'class="l4-done v2-done'));
   if (main) {
     const note = h && !sent && x.kind === 'testify' ? `<span class="l4-note">${esc(sentBefore() ? t('About 3 minutes') : t('About 10 minutes the first time'))}</span>` : '';
-    parts.push(`<div class="l4-mainwrap">${main}${note}</div>`);
+    // Early draw: Look 4's real button is 52px tall, the shared stand-in 48px, so it grows to match (R-423, B-7).
+    parts.push(`<div class="l4-mainwrap">${x.pending ? main.replace('height:48px', 'height:52px') : main}${note}</div>`);
   }
   if (h && !sent && !mailed && !x.differs && x.kind === 'testify') {
     parts.push(secondButton(mailLabel(b, 'email|' + h.id, t('Send a quick email · 2 min')), { 'data-mailwalk': x.k }));
   }
-  if (!h && w.say) parts.push(`<p class="l4-say">${esc(w.say)}</p>`);
+  if (!h && x.pending) parts.push('<p class="l4-say" aria-busy="true" style="display:flex;flex-direction:column;gap:12px"><span class="skel" style="display:block;height:16px"></span><span class="skel" style="display:block;height:16px"></span><span class="skel" style="display:block;height:16px;width:55%;align-self:center"></span></p>');   // early draw: the line that goes with the ask waits for the lawmakers; three bars take its 72px (three 24px lines on a phone and a laptop)
+  else if (!h && w.say) parts.push(`<p class="l4-say">${esc(w.say)}</p>`);
   if (h && !sent) {
     const voices = countOk((S.voices || {})[h.id]);
     parts.push(`<div class="l4-facts"><span>${esc(hearingText(h))}</span>${voices ? `<span>${esc(t('{n} people have acted on this hearing through HIPHI', { n: voices }))}</span>` : ''}</div>`);
