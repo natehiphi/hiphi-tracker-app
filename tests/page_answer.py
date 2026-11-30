@@ -17,6 +17,9 @@ DB = 'https://eivzjbnygscguqqiiuvh.supabase.co/rest/v1/'
 KEY = 'sb_publishable_uvEtw8ru3zB9lDOxAjzrUA_JEFvKyul'   # the publishable key already in track.html
 res = []
 def ok(c, m): res.append(bool(c)); print('PASS' if c else 'FAIL', m)
+def wdiff(a, b):   # where two pages' words part, for a failing "the same words" line
+    import difflib
+    return ''.join(f'\n   {op}: {a[max(0, i1 - 50):i2 + 20]!r} => {b[max(0, j1 - 50):j2 + 20]!r}' for op, i1, i2, j1, j2 in difflib.SequenceMatcher(None, a, b).get_opcodes()[:8] if op != 'equal')
 QUIET = "Object.defineProperty(navigator, 'globalPrivacyControl', { value: true });"
 
 # ---- the database, read-only ----
@@ -209,12 +212,12 @@ with sync_playwright() as p:
     ok(all(ro[k] for k in ['bill', 'hearings', 'outcomes', 'drafts', 'history']), f'd. the old reads happen (asked: {names(ro)})')
     # e. "no such bill" in an answer is not believed on its own; an error, and an answer that never comes, leave the old reads
     nul = load(br, URL, rpc=('json', {**A, 'bill': None})); ok(nul['words'] == W0 and bill_reads(nul, B)['bill'], 'e. an answer with bill: null: the page looks the bill up itself and draws it')
-    er = load(br, URL, rpc=('status', 500)); ok(er['words'] == W0 and bill_reads(er, B)['hearings'], 'e. a 500 from the function: the old reads, the same words')
+    er = load(br, URL, rpc=('status', 500)); ok(er['words'] == W0 and bill_reads(er, B)['hearings'], 'e. a 500 from the function: the old reads, the same words' + wdiff(W0, er['words']))
     hang = load(br, URL, rpc='hang', limit=60); ok(hang['words'] == W0 and bill_reads(hang, B)['hearings'], f'e. an answer that never comes: the page waits about four seconds, then asks the old way, the same words (drawn at {hang["secs"] and round(hang["secs"], 1)} s)')
     ok(hang['secs'] is not None and hang['secs'] < 14, 'e. and does not hang for the ten seconds track.html allows more than that')
     # f. the network answers for itself (a 404 today; the answer once the functions are applied)
     real = load(br, URL); st_real = real['status'].get('rpc/public_bill_page')
-    ok(real['words'] == W0, f'f. the real network (rpc/public_bill_page answered {st_real}): the same words')
+    ok(real['words'] == W0, f'f. the real network (rpc/public_bill_page answered {st_real}): the same words' + wdiff(W0, real['words']))
     rr = bill_reads(real, B)
     ok((st_real == 200 and not rr['stances']) or (st_real != 200 and rr['hearings']), f'f. and the reads are consistent with it (asked: {names(rr)})')
     # a partner's own link (?via=<a group's slug>) still reads the partner tables, as it always did: the page needs the group's welcome line
