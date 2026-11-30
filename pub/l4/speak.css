@@ -1,0 +1,13 @@
+/* Look 4: Take action (#/speak, R-424). Scoped to body.l4 .l4s. The hero, deadline block, button and rows are the kit's and Home's (home.css, kit.css). */
+body.l4 .l4s { background: var(--l4-sand); }
+body.l4 .l4s [hidden] { display: none !important; }
+body.l4 .l4s .l4-h1 { font-size: 30px; line-height: 34px; }
+body.l4 .l4s .l4h-words .l4-h1 { font-size: 24px; line-height: 28px; }
+/* the last row or button scrolls clear of the tab bar and the raised circle */
+body.l4 .l4s-main { position: relative; padding: 24px 20px calc(var(--tabbar, 64px) + var(--safe-b, 0px) + 48px); }
+body.l4 .l4s[data-l4s="mine"] .l4s-main { padding-top: 28px; }
+body.l4 .l4s-main .l4-list { display: flex; flex-direction: column; }
+body.l4 .l4s-more { margin-top: 0; }
+body.l4 .l4s-all { margin: 8px 0 0; }
+body.l4 .l4s .l4-hero-in { gap: 10px; }
+body.l4 .l4s[data-l4s="hiphi"] .l4s-main { padding-top: 4px; }
