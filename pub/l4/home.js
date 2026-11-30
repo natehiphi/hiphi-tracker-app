@@ -111,12 +111,14 @@ function heroParts(m) {
 }
 
 // ---- rows ----
-function otherRows(m) {
-  return m.deck.filter(e => e !== m.lead && (e.kind === 'due' || e.kind === 'late')).map(e => {
-    const sub = e.kind === 'late' ? `${t('Deadline passed')} ${lateWas(e.x.h)}` : dueLine(deadlineState({ due: e.x.h.testimony_deadline, hearing: e.x.h.scheduled_at }), true);
-    return { sub, html: row({ title: name(e.b), sub, sub2: idLine(e.b), tone: 'amber', href: billPath(e.b), mark: mark(e.b) }) };
-  });
+// One look-4 row for a deck entry (Home's "Also this week" and "Waiting" rows, and the Take action page's rows, R-424): same words either way.
+function rowOf(e) {
+  if (e.kind === 'ask') { const { b, st } = e.x;
+    return { sub: `${t('Needs a hearing by')} ${dateLong(st.deadline.date + 'T12:00:00-10:00')}`, html: row({ title: name(b), sub: `${t('Needs a hearing by')} ${dateLong(st.deadline.date + 'T12:00:00-10:00')}`, sub2: idLine(b), href: billPath(b), mark: mark(b) }) }; }
+  const sub = e.kind === 'late' ? `${t('Deadline passed')} ${lateWas(e.x.h)}` : dueLine(deadlineState({ due: e.x.h.testimony_deadline, hearing: e.x.h.scheduled_at }), true);
+  return { sub, html: row({ title: name(e.b), sub, sub2: idLine(e.b), tone: 'amber', href: billPath(e.b), mark: mark(e.b) }) };
 }
+function otherRows(m) { return m.deck.filter(e => e !== m.lead && (e.kind === 'due' || e.kind === 'late')).map(rowOf); }
 const waitingRows = m => m.deck.filter(e => e !== m.lead && e.kind === 'ask').map(e => { const { b, st } = e.x;
   return row({ title: name(b), sub: `${t('Needs a hearing by')} ${dateLong(st.deadline.date + 'T12:00:00-10:00')}`, sub2: idLine(b), href: billPath(b), mark: mark(b) }); });
 // One flower for each hearing they sent testimony or an email on, or each bill they wrote their legislators about.
@@ -135,6 +137,16 @@ const nameLink = p => { const k = p.kicker ? `<div class="l4-kicker">${esc(p.kic
 export function askTarget() {
   if (!ready() || handsOver({ name: 'home' })) return null;
   const m = model(); return m.lead && ['due', 'late', 'ask'].includes(m.kind) ? { href: billPath(m.lead.b), kind: m.kind } : null;
+}
+// The Take action page (pub/l4/speak.js, R-424): the person's own items in Home's order, the first drawn as Home's lead, the rest as rows.
+// null until the data is in. Marks are loaded here too, so the rows' issue marks fill in.
+export function takeAction() {
+  if (!ready()) return null;
+  if (!marksAsked) { marksAsked = true; loadMarks().then(() => { if (document.querySelector('#main .l4s')) app.render(); }); }
+  const due = dueAll(), deck = deckOf(due, lateAll(), P.oneIdeaAsks(due)), lead = deck[0] || null;
+  state = { deck, lead, kind: lead ? lead.kind : '' };
+  const p = lead && ['due', 'late', 'ask'].includes(lead.kind) ? heroParts(state) : null;
+  return { lead: p && { kind: lead.kind, ...p, nameLink: nameLink(p) }, rows: deck.slice(1).map(rowOf) };
 }
 let marksAsked = false, state = null;
 function render(route) {
@@ -165,7 +177,12 @@ function render(route) {
 function wire(route) {
   if (handsOver(route)) { calm.wire?.(route); return; }
   const root = document.querySelector('#main .l4h'); if (!root) return;
-  wireActions(root); wireNudge(root); wireExtras(root); P.finFx?.();
+  wireRoot(root); P.finFx?.();
+  wireRest(root);
+}
+// The orange button, the nudge and the letter buttons: shared by Home and the Take action page (the page's root is any element holding them).
+export function wireRoot(root) {
+  wireActions(root); wireNudge(root); wireExtras(root);
   // The letter buttons open the three-screen letter (app.openLetter2) the moment it exists, as Home does under ?v2=1 (calm/home.js wireWeek).
   root.querySelectorAll('[data-helper], [data-mailwalk]').forEach(el => {
     const was = el.onclick, email = el.hasAttribute('data-mailwalk'), [bid, hid] = email ? el.dataset.mailwalk.split('|') : [el.dataset.bill, el.dataset.helper];
@@ -173,6 +190,8 @@ function wire(route) {
       if (!(app.openLetter2 && b)) return was?.call(el, e);
       app.openLetter2(b, email ? 'email' : 'testimony', !email && testimonyDraft(S.hearings.find(x => x.id === hid)) ? { resume: true } : undefined); };
   });
+}
+function wireRest(root) {
   // "See what needs voices this week": Find, then down to its heading.
   root.querySelectorAll('[data-hm-voices]').forEach(el => el.addEventListener('click', () => { const t0 = performance.now(), tick = () => { const h = document.getElementById('fd-voices-h');
     if (h) { h.setAttribute('tabindex', '-1'); h.scrollIntoView({ block: 'start', behavior: reduced() ? 'auto' : 'smooth' }); h.focus({ preventScroll: true }); return; }

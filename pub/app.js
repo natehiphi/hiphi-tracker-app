@@ -103,7 +103,7 @@ const find3 = lazy('find3', () => './v3/bills.js', { tab: 'find', title: 'Find' 
 // is kept (a later file may override an earlier one; wide.css, the last, overrides them all).
 // Off a phone's first wave (R-357 5c): actions.css comes with every screen but the first visit's (cssFor0), wide.css with the first
 // screen only in a window of 900px or more (cssFor) and a moment after it on a phone, print.css after it too (track.html, __hiphiPrint.css).
-const CSS_ORDER = ['base', 'fx', 'actions', 'start', 'next', 'lessons', 'onb', 'onb-p2', 'onb-p3', 'onb-p4', 'home', 'mybills', 'find', 'bill', 'people', 'committees', 'allbills', 'more', 'profile', 'talk', 'helper', 'tour', 'mylists', 'quiz', 'week', 'embedcode', 'partner', 'groups', 'wide', 'rec/rec', 'rec/issue', 'v2/v2', 'v2/letter', 'v3/card', 'v3/home', 'v3/bills', 'v3/week', 'v3/bill', 'v3/thanks', 'a/a', 'l4/kit', 'l4/start', 'l4/home', 'l4/bill', 'l4/find', 'l4/topic', 'l4/list', 'l4/you', 'l4/letter', 'l4/thanks', 'l4/committee', 'l4/people', 'l4/issues'];
+const CSS_ORDER = ['base', 'fx', 'actions', 'start', 'next', 'lessons', 'onb', 'onb-p2', 'onb-p3', 'onb-p4', 'home', 'mybills', 'find', 'bill', 'people', 'committees', 'allbills', 'more', 'profile', 'talk', 'helper', 'tour', 'mylists', 'quiz', 'week', 'embedcode', 'partner', 'groups', 'wide', 'rec/rec', 'rec/issue', 'v2/v2', 'v2/letter', 'v3/card', 'v3/home', 'v3/bills', 'v3/week', 'v3/bill', 'v3/thanks', 'a/a', 'l4/kit', 'l4/start', 'l4/home', 'l4/bill', 'l4/find', 'l4/topic', 'l4/list', 'l4/you', 'l4/letter', 'l4/thanks', 'l4/committee', 'l4/people', 'l4/issues', 'l4/speak'];
 // (SCREEN_CSS, not CSS: that name is the browser’s own object, CSS.escape.)
 // Find, an issue, a category and a list draw their bills with mybills.js's rows, so mybills.css comes with them (R-184: an
 // issue page opened from a shared link drew its rows unstyled for about two seconds, 409px wide on a 375px phone, so the
@@ -131,7 +131,7 @@ const V3_CSS = { home: ['v3/card', 'v3/home'], find: ['v3/bills'], bills: ['v3/c
 // look-4 part is for the first visit's routes, letter.css for the letter (letterCss below).
 const L4_CSS = { start: ['l4/start'], learn: ['l4/start'], next: ['l4/start'], home: ['l4/home'], recap: ['l4/home'], bill: ['l4/bill'], find: ['l4/find'], issue: ['l4/topic'], category: ['l4/topic'], allbills: ['l4/list'],
   more: ['l4/you'], help: ['l4/you'], signin: ['l4/you'], alerts: ['l4/you'], privacy: ['l4/you'], committees: ['l4/committee'], committee: ['l4/committee'],
-  legislators: ['l4/people'], legislator: ['l4/people'], bills: ['l4/issues'] };   // the committee and lawmaker pages (Nate 28 Nov: "clicking on a committee doesn't look right")
+  legislators: ['l4/people'], legislator: ['l4/people'], bills: ['l4/issues'], speak: ['l4/home', 'l4/speak'] };   // the committee and lawmaker pages (Nate 28 Nov: "clicking on a committee doesn't look right")
 const wideCss = () => matchMedia('(min-width: 900px)').matches ? ['wide'] : [];   // R-357 5c: a wide window's first screen needs it; a phone's comes after
 const cssFor = name => { const base = REC() && !FIRST_VISIT.includes(name) ? [...(cssFor0(name) || []), ...(REC_CSS[name] || []), 'rec/rec'] : cssFor0(name);
   const own2 = V2() && V2_CSS[name] ? [...(base || []), ...V2_CSS[name]] : base;
@@ -201,7 +201,7 @@ const TABS_A = [...TABS.slice(0, 3), ['more', '#/more', 'circle-user', 'You']];
 const TABS_V3 = [TABS[0], ['bills', '#/bills', 'calendar', 'This week'], ...TABS_A.slice(2)];
 // Look 4's five tabs (R-412, R-418; Nate's pick 29 Nov): Home, Issues (My issues, #/bills), a raised round Speak up (#/speak, pub/l4/speak.js), Find, You.
 const TABS_L4 = [TABS[0], ['bills', '#/bills', 'star', 'Issues'], ['speak', '#/speak', 'megaphone', 'Speak up'], ['find', '#/find', 'search', 'Find'], ['more', '#/more', 'flower', 'You']];
-if (L4()) SCREENS.speak = lazy('speak', () => './l4/speak.js', { tab: 'speak', title: 'Speak up' });
+if (L4()) SCREENS.speak = lazy('speak', () => './l4/speak.js', { tab: 'speak', title: 'Take action' });
 const tabsNow = () => L4() ? TABS_L4 : V3() ? TABS_V3 : oldA() || REC() ? TABS_A : TABS;
 // Version A keeps My issues lit on an issue the person follows (R-070 problem 8: it lit Find).
 // Under ?rec=1 an issue or a bill lights the tab the person came from (R-303 decision 3): opened from My issues it lights My
@@ -383,7 +383,7 @@ const ownTopOf = (route, scr) => L4() && !!(typeof scr.ownTop === 'function' ? s
 function tabbar(route, scr) {
   // R-147: the More tab carries the person's initials once they have a profile, so having one shows from every screen.
   const me = whoAmI(), tab = tabOf(route, scr);
-  return `<nav class="tabs" aria-label="Main">${tabsNow().map(([t, href, ic, label]) => `<a href="${href}" ${t === 'speak' ? 'class="tab-speak" aria-label="Speak up on the soonest ask" ' : ''}${tab === t ? 'aria-current="page"' : ''}><span class="pill">${t === 'more' && me && !L4() ? avatar(me, 'tab-av') : icon(ic, { size: 24 })}</span>${label}</a>`).join('')}</nav>`;
+  return `<nav class="tabs" aria-label="Main">${tabsNow().map(([t, href, ic, label]) => `<a href="${href}" ${t === 'speak' ? 'class="tab-speak" aria-label="Take action" ' : ''}${tab === t ? 'aria-current="page"' : ''}><span class="pill">${t === 'more' && me && !L4() ? avatar(me, 'tab-av') : icon(ic, { size: 24 })}</span>${label}</a>`).join('')}</nav>`;
 }
 // The practice copy's next day (R-187): Monday 16 March to Tuesday to Wednesday, with that day's real committee decisions
 // (pub/testbed.js). A tester who has just finished the first visit sees Home in its welcome shape for the rest of that
@@ -453,7 +453,6 @@ export function render() {
   try { draw.wire && draw.wire(route); } catch (e) { console.error(e); }
   helperMod?.wire();
   wireFrame();
-  if (tabs && L4()) import('./l4/speak.js').then(m => m.mark()).catch(() => {});   // R-418: the Speak up button's quiet state
   // The layout test (R-187) is met where its versions differ on screen: Home, in session with something followed once the
   // first visit is behind them (the calm Home's .cm-met, version A's .ah, or today's everyday one).
   if (styled && route.name === 'home' && $app().querySelector('#main .cm-met, #main .ah, #main .hm-follow:not(.hm-welcome)')) abSeen('layout');
