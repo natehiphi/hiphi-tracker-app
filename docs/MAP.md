@@ -161,6 +161,11 @@ session is dark (until January 2027).
   **No preflight on public reads** (R-420): `plainRead` in kernel.js is the client's fetch; a not-signed-in GET/HEAD to
   `/rest/v1/` goes with the key in the address and no custom header (as track.html's early reads do), so the browser sends
   no OPTIONS first. Writes, RPC POSTs, counts (`prefer`), a signed-in token, sign-in and functions go out unchanged.
+  **The topic tiles count from a light read** (R-421): between sessions `start.js` `tiles()`/`tilesL4()` call
+  `core.js` `ensureRecapLite`, which asks last session's bills for the 7 columns the tiles count from (`RECAP_TILE_COLS`, about
+  11 KB instead of 135 KB) and, at the same moment, the full rows (`ensureRecapPool`, unchanged). Only the tiles read
+  `S.recapLite`, and only while `S.recapPool` is not in; every other screen waits for the full rows. A column the tiles
+  start to read goes in `RECAP_TILE_COLS`.
 - **Testimony leads** (R-068, Nate 9/27): wherever there is a hearing the main action is "Help me write testimony" (R-296; "Write my testimony" before 10/17) (bill page
   and action cards), for everyone whatever they think of the bill; the quick email is under More ways to help. The
   walkthrough (`pub/helper.js`) is a sequence (`seqOf`): "Where do you stand?" only when they have not said Support or
