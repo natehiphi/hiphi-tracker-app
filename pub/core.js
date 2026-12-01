@@ -152,6 +152,20 @@ function seedReference(A) {
   if (Array.isArray(A.committees)) S.committees = Object.fromEntries(A.committees.map(y => [y.code, y]));
   S.refSeeded = true;   // loadBills asks for the whole reference set anyway (applyReference clears this)
 }
+// The reference reads (R-427) with plain fetch, the way kernel.js plainRead sends a not-signed-in GET, so they need not wait for the
+// supabase-js library (which the early path starts only after its draw). Same { data, error } shape; a failure is a result, never a throw,
+// so applyReference marks it in S.refErr and boot asks again. S.refP is set so loadReference/loadBills reuse it (one request each).
+const plainGet = (view, extra = '') => fetch(`${SUPABASE_URL}/rest/v1/${view}?select=*${extra}&apikey=${encodeURIComponent(SUPABASE_KEY)}`)
+  .then(async r => r.ok ? { data: await r.json(), error: null } : { data: null, error: new Error(`${view} ${r.status}`) })
+  .catch(error => ({ data: null, error }));
+function plainReference(ctx) {
+  if (S.refP) return;
+  const p = S.refP = Promise.all([plainGet('public_deadlines'), plainGet('public_committees'), plainGet('public_committee_slots'), plainGet('public_coalitions'),
+    plainGet('public_legislators', '&order=chamber.asc,district.asc'), plainGet('public_committee_members'), plainGet('public_committee_counterparts')]);
+  p.then(r => { if (S.early && S.refSeeded && S.refP === p) { applyReference(r); ctx.render(); } }).catch(console.error);
+}
+// True while the early screen stands in for the lawmakers, chairs and lists: what needs them waits on this, not on the whole early start.
+export const refWaiting = () => !!S.early && !!S.refSeeded;
 export async function earlyPage(ctx) {
   try {
     if (DEMO || !window.__hiphiPage || S.session) return false;
@@ -195,6 +209,7 @@ export async function earlyPage(ctx) {
     S.early = true;
     ctx.render(); ctx.firstScreenDone();
     try { performance.mark('hiphi-early-screen'); } catch { /* no timeline */ }
+    plainReference(ctx);   // the lawmakers and committees come now, without the library (R-427)
     return true;
   } catch (e) { S.early = false; console.error(e); return false; }
 }
