@@ -155,7 +155,7 @@ function seedReference(A) {
 // The reference reads (R-427) with plain fetch, the way kernel.js plainRead sends a not-signed-in GET, so they need not wait for the
 // supabase-js library (which the early path starts only after its draw). Same { data, error } shape; a failure is a result, never a throw,
 // so applyReference marks it in S.refErr and boot asks again. S.refP is set so loadReference/loadBills reuse it (one request each).
-const plainGet = (view, extra = '') => fetch(`${SUPABASE_URL}/rest/v1/${view}?select=*${extra}&apikey=${encodeURIComponent(SUPABASE_KEY)}`)
+const plainGet = (view, extra = '', cols = '*') => fetch(`${SUPABASE_URL}/rest/v1/${view}?select=${cols}${extra}&apikey=${encodeURIComponent(SUPABASE_KEY)}`)
   .then(async r => r.ok ? { data: await r.json(), error: null } : { data: null, error: new Error(`${view} ${r.status}`) })
   .catch(error => ({ data: null, error }));
 function plainReference(ctx) {
@@ -210,6 +210,7 @@ export async function earlyPage(ctx) {
     ctx.render(); ctx.firstScreenDone();
     try { performance.mark('hiphi-early-screen'); } catch { /* no timeline */ }
     plainReference(ctx);   // the lawmakers and committees come now, without the library (R-427)
+    if (isHome) plainRecapLite();   // Home's one sentence about last session's wins, the same way (R-428)
     return true;
   } catch (e) { S.early = false; console.error(e); return false; }
 }
@@ -638,6 +639,21 @@ export function ensureRecapLite(yr) {
     }).catch(e => { console.error(e); S.recapLiteFailed = yr; }).finally(() => { S.recapLiteLoading = false; });   // asked once: a redraw must not ask again
   }
   ensureRecapPool(yr);
+}
+// R-428: Home's early screen (R-423) has one grey bar left between sessions, the sentence "In 2026, N bills HIPHI backed became
+// law", which waited for the light read through the library (S.early makes ensureRecapLite return at once). Asked right after the
+// early draw with a plain fetch, the same address as ensureRecapLite's and plainGet's { data, error }: S.recapLite is set when it
+// lands and the page redrawn (also after the early screen, when it is still the first to come in). S.recapLiteLoading is held
+// meanwhile, so the start's ensureRecapLite does not ask a second time. A failure (or no answer in 12 s) is only a result: the flag
+// is released and the start asks through the library as before (only once the early screen has ended, so it is never asked twice).
+function plainRecapLite() {
+  const si = sessionInfo(), yr = si.recapYear;
+  if (si.phase === 'in' || S.recapLiteLoading || (S.recapLite && S.recapLite.yr === yr) || (S.recapPool && S.recapPool.yr === yr) || S.recapLiteFailed === yr || S.recapFailed === yr) return;
+  S.recapLiteLoading = true;
+  timed(plainGet('public_all_bills', `&session_year=eq.${yr}&hiphi_position=not.is.null&hiphi_position=neq.monitor&limit=1000`, RECAP_TILE_COLS).then(r => { if (r.error) throw r.error; return r.data || []; }))
+    .then(bills => { S.recapLiteLoading = false; if (!(S.recapPool && S.recapPool.yr === yr)) { S.recapLite = { yr, bills }; app.render(); } },
+      () => { S.recapLiteLoading = false; if (!S.early) ensureRecapLite(yr); })   // the library asks (now if the early screen is over, else at its end)
+    .catch(console.error);
 }
 // The topic keys picked in the guided start ('food', 'tobacco'...). Since 9/20 the start stores topics, not
 // coalition names, so anything matching picks against b.coalitions has to ask topicOf() as well (R-019).
