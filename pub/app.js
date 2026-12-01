@@ -403,6 +403,9 @@ export function render() {
   // language's words arriving, the first visit's own timers) never puts back a screen with nothing to draw from. Except a first
   // visit's welcome, which needs no data (welcomeStays): it stays, and the card comes when they go on (R-357 5c).
   skelUp = false; document.body.classList.remove('sk');
+  // A page kept after a failed start (keepEarly) stays while the address is the same: a late redraw (a lazy file arriving, a timer) has
+  // nothing better to draw it from. Another address, a tap on a link or Back, is the card (it has nothing to draw that page from either).
+  if (bootFailed && keptHash !== null) { if (location.hash === keptHash) return; keptHash = null; }
   if (bootFailed && !welcomeStays()) { drawBootCard(); return; }
   document.body.classList.remove('bootfail');
   let route = parseRoute();
@@ -541,11 +544,40 @@ let bootFailed = false;
 // A first visit's welcome needs no data (R-357 5c): when the start cannot finish, a newcomer still gets it (or keeps it, if it is on the
 // screen) and the card comes when they go on to the topics. Not for anyone who may be signed in: that is known once the library answers.
 const welcomeStays = () => { if (storedSession()) return false; const r = parseRoute(); return (r.name === 'start' && r.step === 0 && !V3()) || (r.name === 'home' && firstVisit() && !V3()); };
+let keptHash = null;   // the address of an early screen a failed start kept (keepEarly); null when none
 function failBoot() {
+  const early = !!S.early;   // the early screen (R-423) was drawn and the rest of the start failed
   bootFailed = true; S.early = false;
+  if (early && keepEarly()) { keptHash = location.hash; return; }
   if (!welcomeStays()) { drawBootCard(); return; }
   if (!(document.body.dataset.screen === 'start' && document.querySelector('#app .st-hellopage'))) render();
   firstScreenDone();
+}
+// A start that fails after the early screen (R-423) drew Home or a bill from the first answer keeps that page: the grey blocks of what
+// had not come yet are replaced by one line, in the page's own place, saying what could not load and a Try again (B-8, loadFail inline).
+// Not the card that hid a whole page the person was already reading. A redraw at the same address changes nothing (render()); another address is the card,
+// as before (render() with bootFailed). Without a page to keep (they moved on to the stand-in, or it is not there) the
+// card, as for any start that fails before a draw. The line goes where the first block was; blocks that held a whole part alone
+// (a card of grey bars) go with their empty wrappers; with no block left it opens the page's main.
+const EARLY_WHAT = { bill: 'part of this bill' };
+function keepEarly() {
+  const main = $app()?.querySelector('main#main');
+  if (!main || document.body.classList.contains('bootfail') || main.querySelector('.skelpage') || parseRoute().name !== S.arrivedOn) return false;
+  const tpl = document.createElement('template');
+  tpl.innerHTML = loadFail({ what: EARLY_WHAT[S.arrivedOn] || 'part of this page', inline: true, retry: { onclick: 'location.reload()' } });
+  const note = tpl.content.firstElementChild, blocks = [...main.querySelectorAll('.skel')], parents = blocks.map(b => b.parentElement);
+  // bare: nothing is left in it but grey blocks' leftovers (spacers). heads: its headings may stay and it is still bare (a card titled
+  // "Who decides next" holding only grey bars); never the page's own h1.
+  const bare = (e, heads) => { if (e.querySelector('a, button, img, svg, input, select, textarea, h1')) return false;
+    const c = heads ? e.cloneNode(true) : e; if (heads) c.querySelectorAll('h2, h3, h4, h5, h6').forEach(h => h.remove());
+    return !c.textContent.trim() && (heads || !e.querySelector('h2, h3, h4, h5, h6')); };
+  const host = blocks.length ? blocks[0].parentElement.closest('p, li, section, article, div') : null;
+  blocks.forEach(b => b.remove());
+  if (host && host !== main && main.contains(host)) { if (bare(host)) host.replaceWith(note); else host.after(note); }
+  else main.prepend(note);
+  parents.forEach(p => { while (p && p !== main && p.isConnected && bare(p, true)) { const up = p.parentElement; p.remove(); p = up; } });
+  main.querySelectorAll('[aria-busy="true"]').forEach(e => { e.removeAttribute('aria-busy'); if (e.getAttribute('aria-label') === 'Loading') e.removeAttribute('aria-label'); });
+  return true;
 }
 // Named for the link it was opening: a bill, an issue, else the tracker. On My issues it also says the follows are safe: they
 // are kept in this browser (or the account) and a start that fails never changes them (kernel.js loadUser reads them only).
@@ -626,7 +658,7 @@ function watchDb() {
 }
 watchDb();
 async function boot() {
-  bootFailed = false;
+  bootFailed = false; keptHash = null;
   await initLang(); if (!isEn()) loadDbTranslations();   // the person's language (R-166 step 3): English at once; another language waits for its words, so no screen is drawn half in each
   const timeout = firstClock || clock(DEMO ? 45000 : START_MS); firstClock = null;
   try {
