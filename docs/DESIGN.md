@@ -624,6 +624,7 @@ Try again that asks again in place. A failed load is never drawn as "not found",
 *Reason.* NN/g heuristic 9, WCAG 3.3.1/3.3.3.
 
 **A start that cannot reach the database says so within 3 seconds** (R-357 5c), not after its clocks (`watchDb` in `pub/app.js`: the card comes when every early request failed or none answered in 3 s); a first visit's welcome needs no data (C-1), so it is drawn or left on screen when the start fails, and the card comes when the person goes on.
+A start that fails after Home or a bill link was drawn from the first answer (R-423) keeps that page: one inline `loadFail` line, in the place of the grey blocks, says what could not load, with a Try again; the full card would hide a page the person was already reading, and grey blocks must never stay for good (`tests/early_fail.py`).
 
 ### B-9 Nothing important lives behind hover
 
