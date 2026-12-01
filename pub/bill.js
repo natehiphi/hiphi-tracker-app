@@ -9,7 +9,7 @@ import { errArt, S, DEMO, SUPABASE_URL, SUPABASE_KEY, app, esc, icon, toast, blu
   pickBill, billRef, billPath, dueWords, toggleWatch, supa, hearingsOf, outcomeOf, OUTCOME_PLAIN, chairContacts, legsOf, legTitle, legPhoto, streamOf, sessionInfo,
   firstVisit, myStance, setStance, agrees, titleCase, reduceMotion, hstDay, CHAMBER_NAME, askMark, askedChair, companionsOf,
   issuesOf, issueFollowed, setFollows, issueLead, wizSet, HST, ensureHistory, followsAnything, myActions, wiz, testimonyDraft, isResolution, isOneChamber, billTourSeen, sameIdeaLaw, sameIdeaWords, sponsorsOf,
-  codesOf, cmteWords, theCmteWords, cmteStack, actionWords, pageBill } from './core.js';
+  codesOf, cmteWords, theCmteWords, cmteStack, actionWords, pageBill, refWaiting } from './core.js';
 // While the first draw is made from the time-zero answer (S.early), the lawmakers, chairs and lists are not in yet: whatever depends on
 // them shows its loading state, never the wrong button or a sentence saying something is absent.
 const loadBlock = (h, w = '') => `<div class="skel" aria-busy="true" aria-label="Loading" style="height:${h}px${w ? `;width:${w}` : ''}"></div>`;
@@ -281,7 +281,7 @@ export function situation(b) {
     : b.stage === 'governor' || st.phase === 'governor' ? 'governor' : st.phase === 'conference' ? 'conference' : st.phase === 'floor' ? 'floor-' + st.chamber : '';
   // Early draw: the chairs' real addresses and the person's own lawmakers are not in, so an ask the page would offer (or "Spread the word"
   // in its place) cannot be told yet. The button is a loading block of its size; the kind settles when the lawmakers land.
-  const pending = !!S.early && !act && ((waiting && !!pos && !asked(b, code)) || (kind === 'share' && !!stepKey && !S.done.has(askMark(b, stepKey))));
+  const pending = refWaiting() && !act && ((waiting && !!pos && !asked(b, code)) || (kind === 'share' && !!stepKey && !S.done.has(askMark(b, stepKey))));
   let to = [], conf = false;
   if (kind === 'share' && stepKey && !S.done.has(askMark(b, stepKey))) {
     if (stepKey === 'governor') kind = 'governor';
@@ -1122,7 +1122,7 @@ function doCard(b, x) {
 }
 function whoDecides(b, x, { bare = false } = {}) {
   // Early draw: the chairs' names, photos and addresses come with the lawmakers. A block the size of one chair row holds the place.
-  if (S.early && x.code && x.live) return bare ? `<div class="bl-whoskel">${loadBlock(20)}<div style="height:12px"></div>${loadBlock(76)}</div>`
+  if (refWaiting() && x.code && x.live) return bare ? `<div class="bl-whoskel">${loadBlock(20)}<div style="height:12px"></div>${loadBlock(76)}</div>`
     : `<section class="bl-sec" aria-busy="true" aria-label="Loading"><div class="sechead"><h2 id="bl-who-h">Who decides next</h2></div><div class="card bl-whocard">${loadBlock(20)}<div style="height:12px"></div>${loadBlock(76)}</div></section>`;
   if (!x.code || !x.chairs.length) return '';
   const d = myDistricts(), plural = x.chairs.length > 1, chairIds = new Set(x.chairs.map(c => c.leg?.id).filter(Boolean));

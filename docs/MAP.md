@@ -347,7 +347,7 @@ Reads only `public_*` views and RPCs; no account needed; magic-link sign-in.
   skeleton stand-in and the tour waits. After a draw `firstClock = null`, so `initP` and `boot` run on clocks of their own; boot skips the ask redirect
   (decided already), `loadBills` loads the whole reference when `S.refSeeded` and replaces an `early` featured from the pool, and every loader a tap can
   reach (`loadBills`, `loadPool0`, `loadReference`, `listBillsFor`, `followList`, `search`) waits for `supa()` instead of reading `S.supa` null. The mark
-  `hiphi-early-screen` is set at the draw. track.html does not preload the library or its eight parts at time zero when this path can run
+  `hiphi-early-screen` is set at the draw. Right after it `plainReference` (core.js) asks the seven reference reads with plain `fetch` (no library; `S.refP`, so `loadReference` and `loadBills` reuse it), applies them and re-renders while `S.early` still holds; `refWaiting()` (`S.early && S.refSeeded`) is what the bill page's ask button and "Who decides next" wait on (R-427). track.html does not preload the library or its eight parts at time zero when this path can run
   (`early` in its second script); `makeClient`'s `preloadLib()` asks for all nine after the draw.
 
 ### Version 2 (?v2=1, R-357)
