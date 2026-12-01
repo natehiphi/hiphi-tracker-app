@@ -37,7 +37,7 @@
 // the whole tab to today's Home, so every new person's first Home was the old one, its wins card included.
 import { S, app, esc, icon, nick, headline, billPath, alive, openActions, dayWord, timeWord, dateLong, hstDay, hiT, HST,
   followedIssues, issueBills, outcomeOf, didKind, sessionInfo, followsAnything, wiz, settledOn, plainStatus, testimonyDraft,
-  followSummary, winsIn, ensureRecapPool, isResolution, nudge, catOf, issueOf, DEMO, issuesOf, codesOf, agrees, asSentence, chairContacts, myActions, anyBill, anyHearing,
+  followSummary, winsIn, ensureRecapPool, ensureRecapLite, isResolution, nudge, catOf, issueOf, DEMO, issuesOf, codesOf, agrees, asSentence, chairContacts, myActions, anyBill, anyHearing,
   issueFollowed, dismissed, suggestionList, recommendations } from '../core.js';
 import { btn, chip, skeleton } from '../ui.js';
 import { actionCard, wireActions, wireNudge, goingPlans, goingCard, moreRow, downloadCutoffIcs, remindWhen, remindDone, testimonyTime } from '../actions.js';
@@ -569,7 +569,10 @@ function inSession(si, { welcome, fin }) {
 function offSession(si, { welcome }) {
   const yr = si.recapYear, next = si.nextOpen, nextYr = next ? +next.slice(0, 4) : yr + 1, name = P.myName();
   const opens = next ? new Date(next + 'T12:00:00-10:00').toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', timeZone: HST }) : '';
-  ensureRecapPool(yr); const wins = winsIn(yr);
+  // The count comes from R-421's light read (7 columns, about 10 KB) when it lands before the full rows (135 KB): it names the same
+  // bills (HIPHI's positions, stage), so the sentence fills seconds sooner on a slow line (R-423). ensureRecapLite asks for both.
+  ensureRecapLite(yr); const lite = S.recapLite && S.recapLite.yr === yr ? S.recapLite.bills.filter(b => b.stage === 'enacted' && /support/.test(b.hiphi_position || '')) : null;
+  const wins = winsIn(yr) || lite;
   // R-423: until the recap pool is in (it lands after the first draw), the sentence's room in grey: on a phone it wraps to a line of its
   // own, and its arrival pushed the page down 27px. About the sentence's width, so it wraps where the sentence would (B-7).
   const winsWait = wins === null && S.recapFailed !== yr ? ' <span class="skel" aria-hidden="true" style="display:inline-block;width:22ch;max-width:100%;height:1em;vertical-align:-0.15em"></span>' : '';
