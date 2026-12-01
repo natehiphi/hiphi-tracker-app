@@ -81,6 +81,9 @@ jobs:
       - name: "When a screen cannot load: one message in plain words next to the thing, Try again that asks again in place, nothing typed lost (R-212 #49)"
         if: ${{ !cancelled() && matrix.shard == 5 }}
         run: python3 tests/load_fail.py http://localhost:8832 /tmp
+      - name: "A start that fails after the early screen keeps the page, one line and a Try again in place of the grey blocks; a saved English still takes the early draw (R-423)"
+        if: ${{ !cancelled() && matrix.shard == 5 }}
+        run: python3 tests/early_fail.py http://localhost:8832 /tmp
       - name: "A new draft on My issues and the issue page: its words and links, the letter case, 44px, none in Edit or between sessions, /changes lands on the drafts, the honesty rule (R-212 #50)"
         if: ${{ !cancelled() && matrix.shard == 6 }}
         run: python3 tests/new_draft.py http://localhost:8832 /tmp

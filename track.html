@@ -134,7 +134,7 @@
   var early = false;
   try {
     var hd = location.hash || ''; try { hd = decodeURIComponent(hd); } catch (e) { /* as typed */ }
-    early = !localStorage.getItem('hiphi-public-auth') && !localStorage.getItem('hiphi_lang') && !/[?&](demo|v3)=1/.test(location.search) && (onBill || (!first && /^#?\/?(\?.*)?$/.test(hd)));
+    early = !localStorage.getItem('hiphi-public-auth') && (localStorage.getItem('hiphi_lang') || 'en') === 'en' && !/[?&](demo|v3)=1/.test(location.search) && (onBill || (!first && /^#?\/?(\?.*)?$/.test(hd)));
   } catch (e) { /* storage blocked: as before */ }
   if (!early && (!first || onBill || /[?&]demo=1/.test(location.search))) paths = paths.concat(lib);
   for (var i = 0; i < paths.length; i++) { var l = document.createElement('link'); l.rel = 'modulepreload'; l.href = paths[i]; if (paths[i].indexOf('https:') === 0) l.crossOrigin = 'anonymous'; document.head.appendChild(l); }

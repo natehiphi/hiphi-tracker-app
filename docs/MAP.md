@@ -349,6 +349,13 @@ Reads only `public_*` views and RPCs; no account needed; magic-link sign-in.
   reach (`loadBills`, `loadPool0`, `loadReference`, `listBillsFor`, `followList`, `search`) waits for `supa()` instead of reading `S.supa` null. The mark
   `hiphi-early-screen` is set at the draw. Right after it `plainReference` (core.js) asks the seven reference reads with plain `fetch` (no library; `S.refP`, so `loadReference` and `loadBills` reuse it), applies them and re-renders while `S.early` still holds; `refWaiting()` (`S.early && S.refSeeded`) is what the bill page's ask button and "Who decides next" wait on (R-427). track.html does not preload the library or its eight parts at time zero when this path can run
   (`early` in its second script); `makeClient`'s `preloadLib()` asks for all nine after the draw.
+  **A start that fails after that draw** (a read 500s, the library never arrives, the 20 s clock): `failBoot` (`pub/app.js`) sees `S.early` was true
+  and `keepEarly()` keeps the drawn page, replacing every grey `.skel` block (and the wrappers they leave empty) with one `loadFail` inline line, "We couldn't
+  load part of this page / bill", where the first block was (at the top of `#main` when none is left) and a Try again that reloads, as the card's does.
+  `render()` ignores a redraw at the same address while it is kept (`keptHash`: a lazy file such as `more.js` arriving would otherwise put the card back
+  seconds later); another address is the card, as for any failed start. A start that fails before any draw keeps today's card. `tests/early_fail.py` checks
+  both on a phone and a laptop. track.html's `early` flag also holds for a saved English (`hiphi_lang` = `en`: `setLang` removes the key for English, an
+  older save may hold it), so the library is not preloaded at time zero for them either.
 
 ### Version 2 (?v2=1, R-357)
 
