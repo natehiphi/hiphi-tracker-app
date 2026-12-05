@@ -50,6 +50,13 @@
  },
  {
   "img": "ask",
+  "slug": "end-non-medical-vaccine-exemptions",
+  "name": "End non-medical vaccine exemptions",
+  "category": "care",
+  "have": true
+ },
+ {
+  "img": "ask",
   "slug": "family-caregiver-tax-credit",
   "name": "Tax credit for family caregivers",
   "category": "family",
@@ -141,6 +148,13 @@
  },
  {
   "img": "ask",
+  "slug": "higher-tobacco-and-e-cigarette-taxes",
+  "name": "Higher tobacco and e-cigarette taxes",
+  "category": "tobacco",
+  "have": true
+ },
+ {
+  "img": "ask",
   "slug": "homes-for-local-residents",
   "name": "Pilot to keep homes for local residents",
   "category": "family",
@@ -204,8 +218,22 @@
  },
  {
   "img": "ask",
+  "slug": "more-snap-help",
+  "name": "More SNAP help for more families",
+  "category": "food",
+  "have": true
+ },
+ {
+  "img": "ask",
   "slug": "no-surveillance-pricing",
   "name": "No prices based on your personal data",
+  "category": "food",
+  "have": true
+ },
+ {
+  "img": "ask",
+  "slug": "no-tax-on-groceries",
+  "name": "No tax on groceries",
   "category": "food",
   "have": true
  },
@@ -235,6 +263,13 @@
   "slug": "poverty-is-not-neglect",
   "name": "Poverty alone is not child neglect",
   "category": "family",
+  "have": true
+ },
+ {
+  "img": "ask",
+  "slug": "protect-abortion-and-contraception",
+  "name": "Protect abortion and birth control",
+  "category": "care",
   "have": true
  },
  {
@@ -274,6 +309,20 @@
  },
  {
   "img": "ask",
+  "slug": "right-to-a-clean-environment",
+  "name": "Right to a clean environment amendment",
+  "category": "climate",
+  "have": true
+ },
+ {
+  "img": "ask",
+  "slug": "rural-community-health-workers",
+  "name": "Rural community health worker pilot",
+  "category": "care",
+  "have": true
+ },
+ {
+  "img": "ask",
   "slug": "safer-pedestrian-signals",
   "name": "Safer pedestrian signals at crossings",
   "category": "around",
@@ -302,6 +351,13 @@
  },
  {
   "img": "ask",
+  "slug": "single-payer-health-care",
+  "name": "Single-payer health care for Hawaiʻi",
+  "category": "care",
+  "have": true
+ },
+ {
+  "img": "ask",
   "slug": "snap-before-prison-release",
   "name": "SNAP sign-up before prison release",
   "category": "food",
@@ -311,6 +367,20 @@
   "img": "ask",
   "slug": "snap-nutrition-education",
   "name": "SNAP nutrition education",
+  "category": "food",
+  "have": true
+ },
+ {
+  "img": "ask",
+  "slug": "state-buys-vaccines",
+  "name": "State buys vaccines for providers",
+  "category": "care",
+  "have": true
+ },
+ {
+  "img": "ask",
+  "slug": "sugary-drink-warning-labels",
+  "name": "Warning labels on sugary drinks",
   "category": "food",
   "have": true
  },
@@ -351,6 +421,13 @@
  },
  {
   "img": "ask",
+  "slug": "update-sex-marker",
+  "name": "Update sex marker on birth certificates",
+  "category": "care",
+  "have": true
+ },
+ {
+  "img": "ask",
   "slug": "wildfire-prevention",
   "name": "Wildfire hazard map and brush clearing",
   "category": "climate",
@@ -361,6 +438,13 @@
   "slug": "youth-mental-health-app",
   "name": "Youth mental health app pilot",
   "category": "care",
+  "have": true
+ },
+ {
+  "img": "ask",
+  "slug": "youth-substance-misuse-prevention",
+  "name": "Youth substance misuse prevention funds",
+  "category": "tobacco",
   "have": true
  },
  {
@@ -1254,6 +1338,20 @@
  },
  {
   "img": "hold",
+  "slug": "canadian-dental-licenses",
+  "name": "Licenses for Canadian dental grads",
+  "category": "care",
+  "have": true
+ },
+ {
+  "img": "hold",
+  "slug": "higher-minimum-wage",
+  "name": "A higher minimum wage",
+  "category": "family",
+  "have": true
+ },
+ {
+  "img": "hold",
   "slug": "looser-alcohol-sales-rules",
   "name": "Looser alcohol sales rules",
   "category": "tobacco",
@@ -1373,6 +1471,13 @@
  },
  {
   "img": "testify",
+  "slug": "canadian-dental-licenses",
+  "name": "Licenses for Canadian dental grads",
+  "category": "care",
+  "have": true
+ },
+ {
+  "img": "testify",
   "slug": "child-and-dependent-care-credit",
   "name": "Bigger child and dependent care credit",
   "category": "family",
@@ -1411,6 +1516,13 @@
   "slug": "dui-limit-05",
   "name": "Lower the DUI limit to .05",
   "category": "tobacco",
+  "have": true
+ },
+ {
+  "img": "testify",
+  "slug": "end-non-medical-vaccine-exemptions",
+  "name": "End non-medical vaccine exemptions",
+  "category": "care",
   "have": true
  },
  {
@@ -1499,9 +1611,23 @@
  },
  {
   "img": "testify",
+  "slug": "higher-minimum-wage",
+  "name": "A higher minimum wage",
+  "category": "family",
+  "have": true
+ },
+ {
+  "img": "testify",
   "slug": "higher-taxes-on-top-earners",
   "name": "Higher taxes on top earners",
   "category": "family",
+  "have": true
+ },
+ {
+  "img": "testify",
+  "slug": "higher-tobacco-and-e-cigarette-taxes",
+  "name": "Higher tobacco and e-cigarette taxes",
+  "category": "tobacco",
   "have": true
  },
  {
@@ -1576,8 +1702,22 @@
  },
  {
   "img": "testify",
+  "slug": "more-snap-help",
+  "name": "More SNAP help for more families",
+  "category": "food",
+  "have": true
+ },
+ {
+  "img": "testify",
   "slug": "no-surveillance-pricing",
   "name": "No prices based on your personal data",
+  "category": "food",
+  "have": true
+ },
+ {
+  "img": "testify",
+  "slug": "no-tax-on-groceries",
+  "name": "No tax on groceries",
   "category": "food",
   "have": true
  },
@@ -1625,6 +1765,13 @@
  },
  {
   "img": "testify",
+  "slug": "protect-abortion-and-contraception",
+  "name": "Protect abortion and birth control",
+  "category": "care",
+  "have": true
+ },
+ {
+  "img": "testify",
   "slug": "protect-gender-affirming-care",
   "name": "Protect gender-affirming care",
   "category": "care",
@@ -1667,6 +1814,20 @@
  },
  {
   "img": "testify",
+  "slug": "right-to-a-clean-environment",
+  "name": "Right to a clean environment amendment",
+  "category": "climate",
+  "have": true
+ },
+ {
+  "img": "testify",
+  "slug": "rural-community-health-workers",
+  "name": "Rural community health worker pilot",
+  "category": "care",
+  "have": true
+ },
+ {
+  "img": "testify",
   "slug": "safer-pedestrian-signals",
   "name": "Safer pedestrian signals at crossings",
   "category": "around",
@@ -1695,6 +1856,13 @@
  },
  {
   "img": "testify",
+  "slug": "single-payer-health-care",
+  "name": "Single-payer health care for Hawaiʻi",
+  "category": "care",
+  "have": true
+ },
+ {
+  "img": "testify",
   "slug": "snap-before-prison-release",
   "name": "SNAP sign-up before prison release",
   "category": "food",
@@ -1704,6 +1872,20 @@
   "img": "testify",
   "slug": "snap-nutrition-education",
   "name": "SNAP nutrition education",
+  "category": "food",
+  "have": true
+ },
+ {
+  "img": "testify",
+  "slug": "state-buys-vaccines",
+  "name": "State buys vaccines for providers",
+  "category": "care",
+  "have": true
+ },
+ {
+  "img": "testify",
+  "slug": "sugary-drink-warning-labels",
+  "name": "Warning labels on sugary drinks",
   "category": "food",
   "have": true
  },
@@ -1744,6 +1926,13 @@
  },
  {
   "img": "testify",
+  "slug": "update-sex-marker",
+  "name": "Update sex marker on birth certificates",
+  "category": "care",
+  "have": true
+ },
+ {
+  "img": "testify",
   "slug": "wildfire-prevention",
   "name": "Wildfire hazard map and brush clearing",
   "category": "climate",
@@ -1754,6 +1943,13 @@
   "slug": "youth-mental-health-app",
   "name": "Youth mental health app pilot",
   "category": "care",
+  "have": true
+ },
+ {
+  "img": "testify",
+  "slug": "youth-substance-misuse-prevention",
+  "name": "Youth substance misuse prevention funds",
+  "category": "tobacco",
   "have": true
  }
 ]
