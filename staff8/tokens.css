@@ -1,0 +1,84 @@
+/* staff8 tokens: A's warm look (R-430 spec section 2). The ONLY file in staff8 that names a raw colour, font or type size.
+   Everything else says var(--name). Foundation owns this file: ask for a new token, do not add a raw value elsewhere. */
+:root {
+  /* ---- colour ---- */
+  --paper: #f5f0e6;        /* the page */
+  --paper-2: #efe8da;      /* a shade under the paper: the band, a pressed pill, a list row under the pointer */
+  --card: #fffdf9;         /* cards, boxes, fields */
+  --white: #fff;           /* text on a filled button or a dark pill */
+  --ink: #1c2925;          /* text; the lit door */
+  --mut: #56645d;          /* secondary text (5.5:1 on paper) */
+  --line: #e0d7c6;         /* hairlines, card borders */
+  --edge: #8f8570;         /* the border of a field or a quiet button (3:1 on card and paper) */
+  --green: #1e5a48;        /* the ONE action colour: links, filled buttons, focus */
+  --green-2: #174a3b;      /* the filled button under the pointer */
+  --gsoft: #e2eee7;
+  --gline: #b5d2c3;
+  --coral: #c23c1c;        /* urgent only: due within hours, past due */
+  --coral-2: #a53216;      /* coral text on --csoft; the hot button under the pointer */
+  --csoft: #fbe7de;
+  --cline: #efc3b3;
+  --gold: #7d5b0c;         /* amber: late but still accepted, watch */
+  --ysoft: #f5e9c8;
+  --yline: #dcc88f;
+  --blue: #2c5f8a;         /* "hearing scheduled" marks (6.6:1 on card) */
+  --bsoft: #e3ecf4;
+  --bline: #b9cde0;
+  --grey: #5c615b;         /* stopped */
+  --ssoft: #ece7dc;
+  --sline: #d3cbb9;
+  --dark: #3b2a24;         /* the Oppose pills */
+  --scrim: rgba(28, 41, 37, .28);   /* behind a phone sheet */
+
+  /* ---- type: two families, one fixed scale ---- */
+  --serif: "Fraunces", Georgia, "Times New Roman", serif;                              /* headlines and the large time-left numbers */
+  --sans: "Source Sans 3", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;   /* everything else */
+  --mono: ui-monospace, SFMono-Regular, Menlo, monospace;                              /* the parts kit's labels only */
+  --t-14: 14px;            /* kickers, labels */
+  --t-16: 16px;            /* secondary */
+  --t-17: 17px;            /* body */
+  --t-20: 20px;            /* lede; small serif headings */
+  --t-24: 24px;            /* card and section titles in a narrow column (a phone) */
+  --t-28: 28px;            /* card and section titles */
+  --t-32: 32px;            /* Home's greeting h1 on a phone; an opened page's h1 */
+  --t-44: 44px;            /* Home's greeting h1 on a laptop */
+  --h2: 600 var(--t-24)/1.25 var(--serif);   /* THE section heading under a page's h1, on every page (R-430 review C4: four sizes had drifted in) */
+  --h3: 600 var(--t-20)/1.3 var(--serif);    /* a folded section's heading, and a heading inside a box */
+  --lh: 1.5;
+  --lh-tight: 1.15;
+  --track: .06em;          /* the letter-spacing of a kicker */
+
+  /* ---- space ---- */
+  --s1: 4px; --s2: 8px; --s3: 12px; --s4: 16px; --s5: 22px; --s6: 28px; --s7: 40px; --s8: 56px;
+  --pad: 32px;             /* the page's side padding on a laptop */
+  --pad-phone: 18px;
+
+  /* ---- shape ---- */
+  --r-card: 16px;
+  --r-box: 12px;
+  --r-btn: 10px;
+  --r-pill: 999px;
+  --tap: 44px;             /* the smallest target */
+  --ic: 18px;              /* an icon in running text */
+  --hot-ring: 0 0 0 4px var(--csoft);
+  --pop: 0 12px 32px rgba(28, 41, 37, .14), 0 1px 3px rgba(28, 41, 37, .08);   /* menus and the toast */
+  --focus: 3px solid var(--green);
+  --focus-off: 2px;
+
+  /* ---- motion: calm, opacity and small moves only ---- */
+  --fast: 150ms;
+  --slow: 250ms;
+  --ease: cubic-bezier(.2, .7, .3, 1);
+
+  /* ---- layout ---- */
+  --wrap: 1180px;
+  --rail: 320px;
+  --list-w: 400px;
+  --measure: 680px;
+  --gutter: 56px;
+  --clock-w: 164px;        /* the clock column of a card */
+  --av: 32px;              /* the initials circle */
+  --av-sm: 26px;
+  --tabs-h: 62px;          /* the phone's bottom tab bar */
+}
+@media (min-width: 1280px) { :root { --list-w: 440px; } }

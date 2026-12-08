@@ -1,0 +1,136 @@
+/* staff8/home.css · Home, both ways, and '#/later' (R-430 spec sections 2 and 5). Every rule sits under .home (the root class of
+   Home's own markup); the shared parts keep base.css's look. Colours, sizes and spaces only from tokens.css. */
+
+/* ---- the head: date, greeting, lede ---- */
+.home .hello { max-width: 17em; }
+.home .lede { margin-bottom: var(--s2); }
+.home .home-next { margin-top: var(--s4); font-size: var(--t-17); }
+.home .home-next a { display: inline-flex; align-items: center; min-height: var(--tap); padding: var(--s1) 0; }
+
+/* ---- the cards: one per thing that needs you ---- */
+.home .home-cards { display: grid; gap: var(--s5); margin-top: var(--s6); }
+.home .home-cards > li { min-width: 0; container-type: inline-size; }
+.home .home-cards .facts { color: var(--ink); }
+.home .after { margin-top: var(--s6); }
+
+/* ---- the Guide's compact rows: everything after the first card, one line each ---- */
+.home .lede a { color: inherit; text-decoration-thickness: 1px; text-underline-offset: 3px; }
+.home .lede a:hover { color: var(--green); }
+.home .home-next + .home-next { margin-top: 0; }
+.home .then-h { margin: var(--s5) 0 var(--s1); }
+.home .home-then { display: grid; gap: 2px; margin: 0 calc(var(--s3) * -1); }
+.home .home-then + .after { margin-top: var(--s4); }
+.home .then-i { display: grid; grid-template-columns: calc(var(--clock-w) + 2 * var(--s6) - var(--s4) + 1px) minmax(0, 1fr) auto; align-items: baseline; gap: 0 var(--s4); min-height: var(--tap); padding: var(--s2) var(--s3); border-radius: var(--r-box); color: var(--ink); text-decoration: none; line-height: 1.35; transition: background var(--fast); }
+.home .then-i:hover { background: var(--paper-2); }
+.home .then-w { font-weight: 700; color: var(--green); white-space: nowrap; }
+.home .then-i.hot .then-w { color: var(--coral); }
+.home .then-i.amber .then-w { color: var(--gold); }
+.home .then-w.none { font-weight: 400; color: var(--mut); }
+.home .then-m { min-width: 0; text-wrap: pretty; }
+.home .then-m b { font-weight: 600; margin-right: var(--s1); }
+.home .then-i svg { width: var(--ic); height: var(--ic); color: var(--mut); align-self: center; }
+/* one line each on a laptop, so a busy day's rows fit the first screen (R-430 fix check: a long title made one row two lines); the
+   whole title is in the link's name and its hover title, and on the bill's own page */
+@container (min-width: 621px) {
+  .home .then-m { display: flex; align-items: baseline; column-gap: .3em; min-width: 0; white-space: nowrap; }
+  .home .then-m b { flex: none; }
+  .home .then-b { display: flex; align-items: baseline; min-width: 0; }
+  .home .then-t { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  .home .then-b .bn-no { flex: none; margin-left: .3em; }   /* the number never shortens: only the title does */
+}
+@container (max-width: 620px) {
+  .home .then-i { grid-template-columns: minmax(0, 1fr) auto; }
+  .home .then-w { grid-column: 1; font-size: var(--t-16); }
+  .home .then-m { grid-column: 1; }
+  .home .then-m b { display: block; }
+  .home .then-i svg { grid-column: 2; grid-row: 1 / span 2; }
+}
+/* Waiting on others, open: the soonest need on its heading line */
+.home .sec-need { font: 600 var(--t-16)/1.3 var(--sans); color: var(--gold); white-space: nowrap; }
+
+/* ---- the one quiet later line ---- */
+.home .home-later { margin-top: var(--s4); }
+.home .after + .home-later { margin-top: var(--s2); }
+.home .home-later a { display: inline-flex; align-items: center; gap: var(--s1); min-height: var(--tap); font-weight: 600; text-decoration: none; border-radius: var(--s2); }
+.home .home-later a:hover span { text-decoration: underline; text-underline-offset: 3px; }
+.home .home-later a svg { width: var(--ic); height: var(--ic); }
+.home.calm .home-later { margin-top: var(--s5); }
+
+/* ---- rows (the List, the folds, '#/later') ---- */
+.home .home-rows { display: grid; gap: 2px; margin: 0 calc(var(--s3) * -1); }
+.home .sec.fold .home-rows { margin-top: calc(var(--s2) * -1); }
+.home .sec.fold { margin-top: var(--s6); }
+.home .sec.fold + .sec.fold { margin-top: 0; }
+
+/* ---- the rail: this week, the team, what moved ---- */
+.home .rail > section + section { margin-top: var(--s6); }
+.home .wk-row + .wk-row { margin-top: var(--s4); }
+.home .wk .wk-l { font: 700 var(--t-16)/1.4 var(--sans); letter-spacing: 0; text-transform: none; color: var(--ink); border: 0; padding: 0; margin: 0 0 var(--s1); }
+.home .wk-i { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; gap: 0 var(--s3); min-height: var(--tap); padding: var(--s2) var(--s3); margin: 0 calc(var(--s3) * -1); border-radius: var(--r-box); color: var(--ink); text-decoration: none; font-size: var(--t-16); line-height: 1.4; transition: background var(--fast); }
+.home .wk-i:hover { background: var(--paper-2); }
+.home .wk-w { font-weight: 600; white-space: nowrap; }
+.home .wk-i.mine .wk-w i { display: inline-block; width: 8px; height: 8px; margin-right: var(--s2); border-radius: 50%; background: var(--green); vertical-align: 1px; }
+.home .wk-x { color: var(--mut); font-size: var(--t-14); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.home .wk-i .state { justify-self: end; }
+.home .wk-b { grid-column: 1 / -1; color: var(--mut); text-wrap: pretty; }
+/* who has a letter that is not mine to act on, in the Calendar's words: one short grey line under the bill */
+.home .wk-h { grid-column: 1 / -1; color: var(--mut); font-size: var(--t-14); }
+.home .wk-none { color: var(--mut); font-size: var(--t-16); padding: var(--s1) 0; }
+.home .wk-dl { margin-top: var(--s4); padding-top: var(--s3); border-top: 1px solid var(--line); }
+.home .wk-dl a { display: flex; align-items: center; gap: var(--s2); min-height: var(--tap); color: var(--gold); font-weight: 600; font-size: var(--t-16); text-decoration: none; }
+.home .wk-dl a:hover span { text-decoration: underline; text-underline-offset: 3px; }
+.home .wk-dl a { align-items: flex-start; padding: var(--s2) 0; }
+.home .wk-dl a svg { flex: none; margin-top: 3px; }
+.home .wk-dl small { display: block; font-size: var(--t-14); font-weight: 400; color: var(--mut); }
+.home .wk-dl.other a { color: var(--mut); font-weight: 400; }   /* a deadline that touches none of my bills: grey, and it says so */
+.home .wk-all { margin-top: var(--s1); }
+.home .home-team a { display: inline-flex; align-items: center; min-height: var(--tap); font-weight: 600; }
+.home .home-moved li { padding: var(--s2) 0; font-size: var(--t-16); line-height: 1.45; text-wrap: pretty; }
+.home .home-moved a { font-weight: 600; }
+.home .rail .quietline { font-size: var(--t-16); padding: 0; }
+
+/* ---- the List Home: the left list ---- */
+.home.hl-list > .kick { margin: var(--s5) 0 var(--s2); }
+.home.hl-list .home-end { color: var(--mut); font-size: var(--t-16); margin-top: var(--s2); text-wrap: pretty; }
+.home.hl-list .home-later { margin-top: 0; font-size: var(--t-16); }
+.home.hl-list .home-later a { display: flex; justify-content: space-between; margin: 0 calc(var(--s3) * -1); padding: var(--s2) var(--s3); border-radius: var(--r-box); }
+.home.hl-list .home-later a[aria-current] { background: var(--card); box-shadow: inset 0 0 0 1px var(--line), inset 3px 0 0 var(--green); color: var(--ink); }
+.home.hl-list .sec.fold { margin-top: var(--s5); }
+.home.hl-list .sec-h { font: 700 var(--t-14)/1.4 var(--sans); letter-spacing: var(--track); text-transform: uppercase; color: var(--mut); }
+
+/* ---- the List Home: the overview ---- */
+.home.hl > .kick { margin: var(--s6) 0 var(--s2); }
+.home.hl .home-end { color: var(--mut); margin-top: var(--s3); }
+.home.hl .hl-more { margin-top: var(--s7); padding-top: var(--s5); border-top: 1px solid var(--line); display: grid; gap: var(--s6); }
+.home.hl .hl-more .kick { margin-bottom: var(--s3); }
+@container page (min-width: 720px) {
+  .home.hl .wk { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s4) var(--s8); align-items: start; }
+  .home.hl .wk-row + .wk-row { margin-top: 0; }
+  .home.hl .wk-dl { grid-column: 1 / -1; margin-top: 0; }
+}
+
+/* ---- '#/later' ---- */
+.home.hlt .hlt-g { margin-top: var(--s6); }
+.home.hlt .hlt-g .kick { margin-bottom: var(--s2); }
+
+/* ---- "Sort N new bills": a quiet line under the later line ---- */
+.home .home-later + .home-sort, .home .after + .home-sort { margin-top: 0; }
+.home.hl-list .hl-sort { margin-top: var(--s5); padding-top: var(--s3); border-top: 1px solid var(--line); }
+
+/* a bill with no nickname is named by its long title: two lines at most in a week line */
+.home .wk-b { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+
+/* ---- a short laptop window (1280x800): the Guide's busy day in one screen (R-430 fix round 2, H5) ----
+   Under 860px tall the first card and four "Then" rows ran past the fold. Spacing only: the gaps around the head, the card and the
+   rows step down one token; no type changes, nothing from 860px tall up, and nothing on a phone (which keeps its 44px targets). */
+@media (min-width: 900px) and (max-height: 859px) {
+  .home.hg { padding-top: var(--s4); }
+  .home.hg .hello { margin-bottom: var(--s2); }
+  .home.hg .home-cards { margin-top: var(--s4); }
+  .home.hg .home-cards .card { padding: var(--s5); }
+  .home.hg .home-cards .card-t { margin-bottom: var(--s2); }
+  .home.hg .home-cards .acts { margin-top: var(--s4); }
+  .home.hg .then-h { margin-top: var(--s4); }
+  .home.hg .home-then { gap: 0; }
+  .home.hg .then-i { min-height: calc(var(--tap) - var(--s1)); padding-top: var(--s1); padding-bottom: var(--s1); }
+}

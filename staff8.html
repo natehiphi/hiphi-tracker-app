@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<!-- staff8 is practice-only: with no ?demo in the address (the data layer's own test) it sends itself to ?demo=1 BEFORE any module loads; staff8/app.js
+     then checks the same thing again before it imports anything, so a real sign-in or a real write can never happen from this page. -->
+<script>if (!new URLSearchParams(location.search).has('demo')) { var q = new URLSearchParams(location.search); q.set('demo', '1'); location.replace(location.pathname + '?' + q.toString() + location.hash); }</script>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="only light">
+<meta name="robots" content="noindex">
+<title>HIPHI Tracker</title>
+<link rel="icon" href="pub/icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&family=Source+Sans+3:wght@400;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="staff8/tokens.css">
+<link rel="stylesheet" href="staff8/base.css">
+<link rel="stylesheet" href="staff8/home.css">
+<link rel="stylesheet" href="staff8/letter.css">
+<link rel="stylesheet" href="staff8/act.css">
+<link rel="stylesheet" href="staff8/calendar.css">
+<link rel="stylesheet" href="staff8/bills.css">
+<link rel="stylesheet" href="staff8/bill.css">
+<link rel="stylesheet" href="staff8/issues.css">
+<link rel="stylesheet" href="staff8/search.css">
+</head>
+<body>
+<a class="skip" href="#app">Skip to content</a>
+<div id="band-slot"></div>
+<div id="bar-slot"></div>
+<main id="app" tabindex="-1"></main>
+<div id="toast-slot"></div>
+<script type="module" src="staff8/app.js"></script>
+</body>
+</html>

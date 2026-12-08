@@ -1,0 +1,146 @@
+/* staff8/letter.css · Testimony (R-430 spec section 6): one hearing's letter. Every rule is under .lt (the page's root); colours, fonts
+   and sizes come only from tokens.css. The page is laid out by the width of its own column (the container named page: <main>, or the
+   List Home's right pane), never the window, so it reads the same full-width, beside the list and on a phone. */
+.wrap.lt { max-width: 1040px; --lt-pad: var(--pad); }
+.split-pane > .wrap.lt { --lt-pad: var(--s7); }
+@media (max-width: 899px) { .wrap.lt, .split-pane > .wrap.lt { --lt-pad: var(--pad-phone); } }
+
+/* ---- the header: the bill, its position, the hearing in one line; the due box beside it ---- */
+.lt .lt-head { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--s4) var(--s6); align-items: start; }
+.lt .lt-id .kick { margin-bottom: var(--s1); }
+.lt .lt-no { color: var(--mut); font-weight: 500; white-space: nowrap; }
+.lt .lt-facts { margin-top: var(--s2); max-width: 44em; text-wrap: pretty; }
+.lt .lt-facts .pill { margin-right: var(--s1); }
+.lt .lt-facts a { white-space: nowrap; font-weight: 600; }
+.lt .lt-facts a + a { margin-left: var(--s4); }   /* two links side by side read as two */
+.lt .lt-done { background: var(--gsoft); border: 1px solid var(--gline); border-radius: var(--r-box); padding: var(--s3) var(--s5); text-align: right; white-space: nowrap; }
+.lt .lt-done > span { display: block; font: 700 var(--t-14)/1.5 var(--sans); letter-spacing: var(--track); text-transform: uppercase; color: var(--green); }
+.lt .lt-done b { display: block; font: 600 var(--t-24)/1.2 var(--serif); }
+.lt .lt-done i { display: block; font-style: normal; font-weight: 600; color: var(--green); }
+.lt .lt-done.past { background: var(--card); border-color: var(--line); }
+.lt .lt-done.past > span { color: var(--mut); }
+
+/* ---- the open stage ---- */
+.lt .lt-pane { padding-top: var(--s6); max-width: 780px; }
+.lt .lt-h { font: var(--h2); margin-bottom: var(--s2); }
+.lt .lt-sub { color: var(--mut); max-width: 40em; text-wrap: pretty; }
+.lt .lt-sub:empty { display: none; }
+.lt .lt-sub + .lt-sub { margin-top: var(--s2); }
+.lt .lt-stands { margin: var(--s2) 0; }
+.lt .lt-stands .state { white-space: normal; align-items: flex-start; }   /* a whole sentence here, so it may wrap */
+.lt .lt-stands .state svg { align-self: flex-start; margin-top: 4px; }
+.lt .lt-fnote { color: var(--mut); font-size: var(--t-16); margin-top: var(--s3); max-width: 40em; }
+.lt .lt-err { display: flex; align-items: center; gap: var(--s2); color: var(--coral-2); font-weight: 600; margin-top: var(--s3); }
+.lt .lt-card { background: var(--card); border: 1px solid var(--line); border-radius: var(--r-card); padding: var(--s5) var(--s6); margin-top: var(--s5); }
+.lt .lt-card .kv > div + div { border-top: 1px solid var(--line); padding-top: var(--s3); }
+.lt .lt-card dd .out { width: 15px; height: 15px; margin-left: var(--s1); }
+.lt .lt-card .person { vertical-align: middle; margin-right: var(--s2); }
+.lt .lt-times { display: flex; flex-wrap: wrap; gap: 2px var(--s5); }
+.lt .lt-time b { font-weight: 600; }
+.lt .lt-time.gone, .lt .lt-time.gone b { color: var(--mut); font-weight: 400; }
+.lt .lt-also li + li { margin-top: var(--s1); }
+.lt .lt-also .state { margin-left: var(--s2); }
+
+/* ---- the foot: the stage's one filled button and its line, always in view (R-430 review WALKH-1, C1; staff7's .sfoot). It sticks to the
+   bottom of the window (above the tab bar on a phone) until the page is scrolled to its own place, and runs the whole width of the
+   page's column: --lt-edge is how far the page's text sits in from that column's edge. ---- */
+.lt .lt-foot { --lt-edge: calc(max((100cqw - 1040px) / 2, 0px) + var(--lt-pad)); position: sticky; bottom: 0; z-index: 5; display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2) var(--s5);
+  box-sizing: border-box; width: 100cqw; margin: var(--s6) 0 0 calc(var(--lt-edge) * -1); padding: var(--s3) var(--lt-edge); background: var(--card); border-top: 1px solid var(--line); }
+.lt .lt-foot .acts { margin-top: 0; }
+.lt .lt-foot .acts[hidden] { display: none; }
+.lt .lt-foot .lt-fnote { flex: 1 1 16em; margin-top: 0; max-width: 34em; text-wrap: pretty; }
+.lt .lt-foot .lt-err { flex: 1 0 100%; margin-top: 0; }
+.lt .lt-foot .lt-err[hidden] { display: none; }
+.lt .lt-foot + .lt-next { margin-top: var(--s6); border-top: 0; }
+/* the toast stays clear of the foot while one is on the page: letter.js keeps --lt-foot-up at how far the foot's top is above the
+   window's bottom, and marks the foot data-clear when the toast fits under it in its usual place */
+body:has(.lt-foot:not([data-clear])) .toast { bottom: calc(var(--lt-foot-up, 84px) + var(--s3)); }
+@media (max-width: 899px) {
+  .lt .lt-foot { bottom: calc(var(--tabs-h) + env(safe-area-inset-bottom, 0px)); margin-top: var(--s5); padding-top: var(--s2); padding-bottom: var(--s2); }
+  .lt .lt-foot .acts { flex: 1 0 100%; flex-wrap: nowrap; gap: var(--s2); }
+  .lt .lt-foot .acts > .btn.filled, .lt .lt-foot .acts > .btn.hot { flex: 1 1 auto; width: auto; }
+  .lt .lt-foot .acts > .btn.quiet { flex: 0 1 auto; width: auto; }
+  .lt .lt-foot .lt-fnote { flex-basis: 100%; font-size: var(--t-14); line-height: 1.35; }
+  /* File's two buttons (the way to the Capitol, then "I filed it") share one line on a phone: tighter sides, the quiet one without its
+     icon. On the narrowest phones (under 360) smaller words and no icons keep them on one line: stacked, the foot grows too tall to stay
+     in view above the tab bar */
+  .lt .lt-foot .lt-file-acts > .btn { flex: 1 1 auto; min-width: 0; padding: 0 var(--s3); }
+  .lt .lt-foot .lt-file-acts > .btn.quiet svg { display: none; }
+  body:has(.lt-foot:not([data-clear])) .toast { bottom: calc(var(--lt-foot-up, 192px) + var(--s3)); }
+}
+@media (max-width: 359px) {
+  .lt .lt-foot .lt-file-acts > .btn { padding: 0 var(--s2); font-size: var(--t-14); }
+  .lt .lt-foot .lt-file-acts > .btn svg { display: none; }
+}
+
+/* the letter: one row that opens its Google Doc */
+.lt .lt-doc { display: flex; align-items: center; gap: var(--s4); background: var(--card); border: 1px solid var(--line); border-radius: var(--r-box); padding: var(--s4) var(--s5); margin-top: var(--s5); }
+.lt .lt-doc > svg { width: 26px; height: 26px; color: var(--green); }
+.lt .lt-doc-m { flex: 1; min-width: 0; }
+.lt .lt-doc-m b { display: block; font-weight: 600; }
+.lt .lt-doc-m span { display: block; color: var(--mut); font-size: var(--t-16); line-height: 1.4; }
+.lt .lt-pos { margin-top: var(--s4); color: var(--mut); }
+.lt .lt-pos b { color: var(--ink); }
+.lt .sec.fold { margin-top: var(--s5); }
+.lt .lt-tp { padding-left: 1.2em; list-style: disc; max-width: 40em; }
+.lt .lt-tp li + li { margin-top: var(--s2); }
+
+/* a note on top of a stage: sent back, the bill changed, filing held */
+.lt .lt-note { display: flex; gap: var(--s3); margin-top: var(--s5); padding: var(--s4) var(--s5); border: 1px solid var(--yline); border-radius: var(--r-box); background: var(--ysoft); }
+.lt .lt-note > svg { color: var(--gold); margin-top: 3px; }
+.lt .lt-note b { display: block; color: var(--gold); }
+.lt .lt-note p { text-wrap: pretty; }
+.lt .lt-back { margin-top: var(--s5); }
+.lt .lt-back label { display: block; margin-bottom: var(--s2); }
+.lt .lt-back textarea[aria-invalid="true"] { border-color: var(--coral); }
+.lt .lt-looking { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--s2); margin: calc(var(--s3) * -1) 0 var(--s4); color: var(--mut); font-size: var(--t-16); }
+.lt .lt-looking .btn.link { font-size: var(--t-16); }
+
+/* ---- File: A's three numbered rows ---- */
+.lt .lt-steps { margin-top: var(--s5); border-bottom: 1px solid var(--line); }
+.lt .lt-steps li { display: grid; grid-template-columns: 34px minmax(0, 1fr) auto; gap: var(--s3) var(--s4); align-items: center; padding: var(--s5) 0; border-top: 1px solid var(--line); }
+.lt .lt-steps li > b { display: grid; place-items: center; width: 34px; height: 34px; border: 2px solid var(--edge); border-radius: 50%; font: 700 var(--t-16)/1 var(--sans); color: var(--mut); align-self: start; }
+.lt .lt-step-m p { color: var(--mut); font-size: var(--t-16); margin-top: 2px; text-wrap: pretty; }
+.lt .lt-step-m p b { color: var(--ink); }
+.lt .lt-step-a { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2) var(--s4); }
+.lt .lt-steps li.wide .lt-step-a { grid-column: 2 / -1; display: block; }
+.lt .lt-seg { display: inline-flex; border: 1px solid var(--edge); border-radius: var(--r-btn); overflow: hidden; background: var(--card); }
+.lt .lt-seg button { min-height: var(--tap); padding: 0 var(--s5); border: 0; border-left: 1px solid var(--edge); background: transparent; color: var(--mut); font-weight: 600; transition: background var(--fast), color var(--fast); }
+.lt .lt-seg button:first-child { border-left: 0; }
+.lt .lt-seg button:hover { color: var(--ink); background: var(--paper-2); }
+.lt .lt-seg button[aria-checked="true"] { background: var(--ink); color: var(--white); }
+.lt .lt-seg button:focus-visible { outline-offset: -3px; }
+.lt .lt-seg button.is-loading { opacity: .7; }
+.lt .lt-copy { margin-top: var(--s3); font-size: var(--t-16); }
+.lt .lt-copy > div { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--s3); }
+.lt .lt-copy dt { color: var(--mut); min-width: 8.5em; }
+.lt .lt-copy dd { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--s3); font-weight: 600; }
+.lt .lt-copy .btn.link { font-size: var(--t-16); }
+
+/* ---- Filed, and what is next for me ---- */
+.lt .lt-tick { display: grid; place-items: center; width: 56px; height: 56px; border-radius: 50%; background: var(--green); color: var(--white); margin-bottom: var(--s4); }
+.lt .lt-tick svg { width: 28px; height: 28px; stroke-width: 2.5; }
+.lt .lt-filed .lt-sub { font-size: var(--t-20); line-height: 1.4; }
+.lt .lt-filed .lt-sub + .lt-sub { font-size: var(--t-17); }
+.lt .lt-next { margin-top: var(--s7); padding-top: var(--s5); border-top: 1px solid var(--line); }
+.lt .lt-next-t { margin-top: var(--s1); text-wrap: pretty; }
+.lt .lt-next .acts { margin-top: var(--s4); }
+
+/* ---- a narrow column: a phone, or the pane beside the List Home's list ---- */
+@container page (max-width: 700px) {
+  .lt .lt-head { grid-template-columns: minmax(0, 1fr); }
+  .lt .lt-head .due, .lt .lt-done { text-align: left; width: auto; white-space: normal; }
+  .lt .lt-pane { padding-top: var(--s5); }
+  .lt .lt-filed .lt-sub { font-size: var(--t-17); }
+}
+@container page (max-width: 560px) {
+  .lt .lt-card { padding: var(--s4) var(--s5); }
+  .lt .lt-doc { flex-wrap: wrap; padding: var(--s4); }
+  .lt .lt-doc .btn { width: 100%; }
+  .lt .lt-steps li { grid-template-columns: 34px minmax(0, 1fr); }
+  .lt .lt-steps li .lt-step-a { grid-column: 2; }
+  .lt .lt-seg { display: flex; }
+  .lt .lt-seg button { flex: 1; padding: 0 var(--s2); font-size: var(--t-16); line-height: 1.2; }
+  .lt .acts > .btn.filled, .lt .acts > .btn.quiet { width: 100%; }
+  .lt .lt-copy dt { min-width: 100%; }
+}
