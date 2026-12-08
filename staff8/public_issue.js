@@ -15,13 +15,14 @@ import { adminFirst, PUBLISH_BUTTON } from '../staff7/public_data.js';
 // The page's words and the rule of what an issue still needs are staff7's own exports, reused (never copied). staff7/public_issue.js is a
 // staff7 page module, but nothing of its drawing is used, and everything it imports is already loaded in staff8 (issue_model.js loads issue_edit.js).
 import { issueMissing, ISSUE_PUBLISH_LINE, TAKE_OFF, TAKE_OFF_LINE, BACK_TO_ISSUE, GOAL_LINE, CHANGE_WORDS } from '../staff7/public_issue.js';
-import { pointsOf } from '../staff7/issue_edit.js';   // an issue's talking points as plain strings
+import { pointsOf } from '../staff7/issue_edit.js';
+import { ISSUE_POINTS_SEEN } from './issue_model.js';   // an issue's talking points as plain strings
 import { esc, ic, btn } from './parts.js';
 import { TEN, $, enc, firstOf, repaint, shell, empty, side, preview, goBtn, dock } from './public_parts.js';
 
 export { issueMissing };   // the list (public.js) says what each draft still needs with the same rule
 // private in staff7/public_issue.js (lines 24 to 33), so copied here
-const POINTS_HELP = 'They show under the issue. People tap them into testimony sent in their own name.';
+const POINTS_HELP = ISSUE_POINTS_SEEN;   // R-431 review STRUCT-1: staff7's line said they show under the issue; they do not (R-409 pick 10)
 const NUM = { 3: 'three', 4: 'four', 5: 'five' };
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 const joinAnd = l => l.length < 2 ? l.join('') : `${l.slice(0, -1).join(', ')} and ${l[l.length - 1]}`;

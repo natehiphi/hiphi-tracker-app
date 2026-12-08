@@ -10,7 +10,7 @@ import { esc, ic, btn, billText } from './parts.js';
 import { S, DB, DEMO } from '../staff6/data.js';
 import { first } from '../staff7/steps.js';
 import { billsOfIssue } from '../staff7/standing.js';
-import { issueName, topicOf, topics, rowFor, peopleOf, checks, missingOf, billRows, closingLine, mayFill, mayRemove, doneCount, pointsOf, adminFirst, adminIsMe, findClash, clashWords, NAME_MIN, NAME_MAX, DESC_MAX, tidy } from './issue_model.js';
+import { issueName, topicOf, topics, rowFor, peopleOf, checks, missingOf, billRows, closingLine, mayFill, mayRemove, doneCount, pointsOf, adminFirst, adminIsMe, findClash, clashWords, NAME_MIN, NAME_MAX, DESC_MAX, tidy, ISSUE_POINTS_SEEN } from './issue_model.js';
 import { eui, editsFor, whoHTML, leadParts, billsSecHTML, bindEdits } from './issue_page.js';
 
 const enc = encodeURIComponent;
@@ -117,8 +117,9 @@ const tpField = (i, v) => `<div class="iss-tp"><label for="issD-tp-${i}">Talking
 const ptsList = pts => `<ul class="iss-pts">${pts.map(t => `<li>${esc(tidy(t))}</li>`).join('')}</ul>`;
 function tpRow(issue, me, done) {
   const can = mayFill(issue, me), pts = dui.txt.tp ?? pointsOf(issue), editing = !!dui.edit.tp || !done;
-  // R-409 pick 10 (27 Nov): the public page shows no talking points, so the hint says they are the team's (staff7's draft hint predates it)
-  let body = editing && can ? '<p class="iss-hint">Up to five, each under 200 characters. Only the team sees them.</p>' : '', act = '';
+  // R-409 pick 10 (27 Nov): the public issue page shows no talking points, but a bill put on the issue takes them (091), so the
+  // hint says both (ISSUE_POINTS_SEEN, R-431 review STRUCT-1)
+  let body = editing && can ? `<p class="iss-hint">Up to five, each under 200 characters. ${esc(ISSUE_POINTS_SEEN)}</p>` : '', act = '';
   if (!can) body += pts.length ? ptsList(pts) : '<p class="iss-none-w">Not written yet.</p>';
   else if (editing) {
     const k = Math.min(5, Math.max(3, dui.tpN, pts.length));

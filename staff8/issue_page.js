@@ -15,7 +15,7 @@ import { first, pastDue } from '../staff7/steps.js';
 import { norm, matchWords } from '../staff7/find.js';
 import { billsOfIssue } from '../staff7/standing.js';
 import { addEntry, removeEntry, latestFor } from '../staff7/admin_log.js';
-import { billGroups, statusOf, peopleOf, topicOf, issueName, tidy, n, whoName, billHref, ymdOf, isAlive, isAmberRisk, billNo, dateWords, clockOf, mayEditIssue, pointsOf, andList } from './issue_model.js';
+import { billGroups, statusOf, peopleOf, topicOf, issueName, tidy, n, whoName, billHref, ymdOf, isAlive, isAmberRisk, billNo, dateWords, clockOf, mayEditIssue, pointsOf, andList, ISSUE_POINTS_SEEN } from './issue_model.js';
 import { daysTo } from '../staff7/words.js';
 // The Bills page's own rows and groups (bills.js exports them "for Search and Issues"), read through a namespace so that a renamed export there
 // falls back to this page's own rows instead of stopping the app from loading.
@@ -252,7 +252,7 @@ function goalHTML(issue, can) {
 const ptsList = pts => `<ul class="iss-pts">${pts.map(t => `<li>${esc(tidy(t))}</li>`).join('')}</ul>`;
 function pointsHTML(issue, bills, can) {
   const e = eui.tp, pts = pointsOf(issue);
-  if (e) return `<form class="iss-edit" id="issTpF" data-esc novalidate><label for="issTpIn">Talking points: 3 to 5 short points, one on each line. Only the team sees them.</label><textarea id="issTpIn" rows="6">${esc(e.text)}</textarea>`
+  if (e) return `<form class="iss-edit" id="issTpF" data-esc novalidate><label for="issTpIn">Talking points: 3 to 5 short points, one on each line.</label><p class="iss-hint" id="issTpHint">${esc(ISSUE_POINTS_SEEN)}</p><textarea id="issTpIn" rows="6" aria-describedby="issTpHint">${esc(e.text)}</textarea>`
     + `${formActs('issTpSave', 'Save the points', 'issTpX', e)}${errP('issTpErr', !!e.err, e.err === 'count' ? 'Write 3 to 5 points, one on each line, or none.' : FAIL)}</form>`;
   const go = can ? `<p class="iss-go">${btn({ label: pts.length ? 'Change the points' : 'Write the issue’s own', kind: 'link', id: 'issTpGo' })}</p>` : '';
   if (pts.length) return ptsList(pts) + go;
