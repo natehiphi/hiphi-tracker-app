@@ -1,0 +1,345 @@
+# staff8 public mode (R-431, BUILD.md "PUBLIC"): the Public builder's own browser test.
+# As NT, KR, JS, JM, KV and MR at 1440x900, 1280x800 and 390x844, on Public words (#/public), a bill's public words, two waiting changes
+# (words, and a position), an issue's public page and a page that is not there: no page error, no console error, no request outside this
+# server and Google Fonts, no sideways scroll, exactly one visible h1, at most one filled button in view, the mode mark with "Leave public
+# mode" on every page, and at 390 every visible button and link in <main> at least 44px tall (inline links in running text left out).
+# The minute's tick runs once on each page. Then what the pages do:
+#   - the list's counts (Waiting for you, Bills to write, Your changes) match staff7's own Public words list for the same practice person
+#   - the dock: on a phone the buttons alone (two rows at most) with the line above them; on a laptop one row with its line; a field
+#     brought into view or being typed in with the keyboard up (a 390 x 460 view) stands clear of it (checker P1, 8 Dec)
+#   - a writer (KR): typing shows in the picture at once; a short nickname and a missing talking point switch the button off and say why;
+#     Send shows its toast and Undo takes it back; sent and left for 10 seconds it is held for an admin (the public site unchanged), with
+#     Take back on the bill's page and on the list
+#   - arriving from the ask step (?ask=1) folds the words and lands on the ask; staff7's own address (#/public/HB1518) opens the same page
+#   - an admin (NT): Approve moves on to the next waiting change with a toast, and Undo comes back; Send back keeps its note through Undo;
+#     approved and left for 10 seconds the words are on the public site and the list's numbers move; taking HIPHI's words down and Undo
+#   - an admin's own position change: listed under Bills to write, published from position-<bill number> after 10 seconds
+#   - anyone else on an admin's page is told calmly; an issue comes off the public site (and, missing its goal and talking points, cannot
+#     go back on but by Undo); given them, it is published and taken back with Undo
+#   - Back and Close, and "Leave public mode" goes back to the tracker page the person came from (else the page's own tracker place);
+#     on a phone the band is one line, its button "Leave" (named "Leave public mode")
+# Pictures of each page at 1440x900 and 390x844 go to shots-r431/public/.
+#   python3 tests/staff8_public.py [base]        base defaults to http://127.0.0.1:8872
+import os, sys
+from playwright.sync_api import sync_playwright
+
+args = [a for a in sys.argv[1:] if not a.startswith('--')]
+BASE = (args[0] if args else 'http://127.0.0.1:8872').rstrip('/')
+PEOPLE = ['NT', 'KR', 'JS', 'JM', 'KV', 'MR']
+SIZES = [(1440, 900), (1280, 800), (390, 844)]
+SHOTS = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'shots-r431', 'public'))
+SHOOT = {'NT', 'KR'}
+BILL = 'HB1518'                 # KR leads it; its words are written and not on the public site (practice copy)
+WORDS_CHANGE = 'pc-seed-1'      # Kevin's change to HB 10's summary, waiting for an admin
+POS_CHANGE = 'pc-seed-2'        # Kevin's change to HB 1075's position, waiting for an admin
+ISSUE = '17191959-2852-4300-8a2d-4ed924eeed2e'   # an issue on the public site
+PAGES = [('#/public', 'list'), (f'#/public/bill/{BILL}', 'bill'), (f'#/public/change/{WORDS_CHANGE}', 'change-words'),
+         (f'#/public/change/{POS_CHANGE}', 'change-position'), (f'#/public/issue/{ISSUE}', 'issue'), ('#/public/change/none-such', 'gone')]
+
+res = []
+def ok(c, m):
+    res.append(bool(c))
+    print('PASS' if c else 'FAIL', m, flush=True)
+
+FONTS = "Promise.all([document.fonts.load('600 28px Fraunces'), document.fonts.load('500 32px Fraunces'), document.fonts.load('400 17px \"Source Sans 3\"'), document.fonts.load('600 17px \"Source Sans 3\"'), document.fonts.load('700 17px \"Source Sans 3\"')])"
+GO = """h => new Promise(done => { const fin = () => requestAnimationFrame(() => requestAnimationFrame(() => done(location.hash)));
+  if ((location.hash || '#/') === h) { window.__staff8.draw(); fin(); } else { addEventListener('hashchange', fin, { once: true }); location.hash = h; } })"""
+CHECK = """() => { const main = document.querySelector('main'), seen = e => { const r = e.getBoundingClientRect(), s = getComputedStyle(e); return r.width > 0 && r.height > 0 && s.visibility !== 'hidden'; };
+  const inView = e => { const r = e.getBoundingClientRect(); return r.top < innerHeight && r.bottom > 0; };
+  const inline = a => a.tagName === 'A' && getComputedStyle(a).display === 'inline';
+  const leave = document.querySelector('#pubLeave');
+  return { side: document.documentElement.scrollWidth - innerWidth, h1: [...main.querySelectorAll('h1')].filter(seen).map(h => h.innerText.trim()),
+    filled: [...document.querySelectorAll('.btn.filled')].filter(b => seen(b) && inView(b)).map(b => b.innerText.trim()),
+    small: [...main.querySelectorAll('a, button')].filter(e => seen(e) && !inline(e) && e.getBoundingClientRect().height < 43.5).map(e => (e.className || e.tagName) + ' "' + e.innerText.trim().slice(0, 30) + '" ' + Math.round(e.getBoundingClientRect().height)),
+    mark: (document.querySelector('.pub-mode')?.innerText || '').replace(/\\s+/g, ' '), leave: leave ? leave.getAttribute('href') : null,
+    leaveName: leave ? (leave.getAttribute('aria-label') || leave.innerText.trim()) : '', markH: Math.round(document.querySelector('.pub-mode')?.getBoundingClientRect().height || 0),
+    back: !!main.querySelector('.backbar a[data-back]'), close: !!main.querySelector('.backbar button[data-back]'),
+    text: main.innerText } }"""
+TXT = "s => { const e = document.querySelector(s); return e ? e.innerText.replace(/\\s+/g, ' ').trim() : null; }"
+VIS = "s => { const e = document.querySelector(s); if (!e) return false; const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0; }"
+ROWS8 = "() => Object.fromEntries(['pubWaiting', 'pubToWrite', 'pubYours'].map(id => [id, document.querySelectorAll('#' + id + ' .pub-r').length]))"
+ROWS7 = """() => { const o = { pubWaiting: 0, pubToWrite: 0, pubYours: 0 }, names = { 'Waiting for you': 'pubWaiting', 'Bills to write': 'pubToWrite', 'Your changes': 'pubYours' };
+  document.querySelectorAll('#pubRoot .pl-sec').forEach(s => { const k = names[s.querySelector('h2').innerText.trim()]; if (k) o[k] = s.querySelectorAll('.pl-row').length; }); return o; }"""
+TOAST = "() => { const t = document.querySelector('#toast'); return t && t.classList.contains('on') ? { msg: document.querySelector('#toastMsg').innerText.trim(), undo: !document.querySelector('#toastUndo').hidden } : null; }"
+# the part of the dock that stays in view: the whole dock on a laptop, the buttons alone on a phone (its wrappers step aside there)
+STUCK = "() => [document.querySelector('#pubDock'), document.querySelector('.pub-dock-b')].find(e => e && getComputedStyle(e).position === 'sticky' && getComputedStyle(e).display !== 'contents')"
+DOCKM = """() => { const st = (%s)(), b = document.querySelector('.pub-dock-b'), l = document.querySelector('.pub-dock-line'); if (!st) return null; const r = st.getBoundingClientRect();
+  return { h: Math.round(r.height), lineIn: st.contains(l), rows: new Set([...b.children].filter(e => e.getBoundingClientRect().height > 0).map(e => Math.round(e.getBoundingClientRect().top))).size }; }""" % STUCK
+# text: the bottom of the box's words (inside its padding and border), where the last line being typed sits
+CLEAR = """s => { const e = document.querySelector(s), st = (%s)(), r = e.getBoundingClientRect(), top = st.getBoundingClientRect().top, cs = getComputedStyle(e);
+  return { top: Math.round(r.top), bottom: Math.round(r.bottom), text: Math.round(r.bottom - parseFloat(cs.paddingBottom) - parseFloat(cs.borderBottomWidth)), dock: Math.round(top),
+    clear: r.top >= 0 && r.bottom <= top + 0.5, act: document.activeElement.id }; }""" % STUCK
+
+def check(pg, errs, bad, tag, h, phone):
+    pg.wait_for_timeout(120)
+    c = pg.evaluate(CHECK)
+    pg.evaluate('() => window.__staff8.tick()')   # the minute must not break the page or take what is on it away
+    pg.wait_for_timeout(60)
+    c2 = pg.evaluate(CHECK)
+    probs = []
+    if errs: probs.append('errors: ' + ' | '.join(errs[:3]))
+    if bad: probs.append('outside requests: ' + ', '.join(bad[:3]))
+    if c['side'] > 0: probs.append(f"sideways scroll by {c['side']}px")
+    if len(c['h1']) != 1: probs.append(f"{len(c['h1'])} visible h1 {c['h1']}")
+    if c2['h1'] != c['h1']: probs.append(f"the minute changed the h1 {c2['h1']}")
+    if len(c['filled']) > 1: probs.append(f"{len(c['filled'])} filled buttons in view {c['filled']}")
+    if 'You are changing the public site' not in c['mark'] or c['leaveName'] != 'Leave public mode': probs.append(f"no mode mark [{c['mark'][:60]}] [{c['leaveName']}]")
+    if phone and (c['markH'] > 76 or 'Leave' not in c['mark']): probs.append(f"the phone's band is {c['markH']}px tall [{c['mark'][:60]}]")
+    if not c['leave'] or c['leave'].startswith('#/public'): probs.append(f"Leave public mode goes to {c['leave']}")
+    if not (c['back'] and c['close']): probs.append('no Back or no Close')
+    low = c['text'].lower()
+    if 'vape' in low or 'vaping' in low: probs.append('says "vape"')
+    if 'staff7' in low: probs.append('names staff7')
+    if phone and c['small']: probs.append('under 44px: ' + '; '.join(c['small'][:6]))
+    ok(not probs, f"{tag} {h}" + (f" [{c['h1'][0][:60]}]" if len(c['h1']) == 1 else '') + (': ' + ' ;; '.join(probs) if probs else ''))
+    del errs[:]; del bad[:]
+
+def start(br, who, w=1440, hgt=900, h='', app='staff8'):
+    ctx = br.new_context(viewport={'width': w, 'height': hgt}); errs = []; bad = []
+    def block(route, bad=bad):
+        u = route.request.url
+        if 'fonts.g' in u: return route.continue_()
+        bad.append(u); route.abort()
+    ctx.route(lambda u: '127.0.0.1' not in u.split('/')[2], block)
+    pg = ctx.new_page()
+    pg.on('pageerror', lambda e, errs=errs: errs.append('page error: ' + str(e)))
+    pg.on('console', lambda m, errs=errs: errs.append(m.text) if m.type == 'error' and 'Failed to load resource' not in m.text and 'ERR_FAILED' not in m.text else None)
+    pg.goto(f'{BASE}/{app}.html?demo=1&as={who}{h}')
+    pg.wait_for_selector('html[data-ready]', timeout=60000)
+    if app == 'staff8': pg.evaluate(FONTS)
+    pg.wait_for_timeout(250)
+    return ctx, pg, errs, bad
+
+def go(pg, h):
+    pg.evaluate(GO, h); pg.wait_for_timeout(150)
+
+def click_to(pg, sel):
+    """click something that changes the address, and wait for the new page"""
+    before = pg.evaluate('() => location.hash')
+    pg.click(sel)
+    pg.wait_for_function('h => location.hash !== h', arg=before, timeout=10000)
+    pg.wait_for_timeout(250)
+    return pg.evaluate('() => location.hash')
+
+os.makedirs(SHOTS, exist_ok=True)
+with sync_playwright() as p:
+    br = p.chromium.launch()
+
+    # ---------------------------------------------------------------- every page, every person, three sizes
+    for w, hgt in SIZES:
+        phone = w < 900
+        for who in PEOPLE:
+            tag = f'{w}x{hgt} {who}'
+            try: ctx, pg, errs, bad = start(br, who, w, hgt)
+            except Exception as e:
+                ok(False, f'{tag}: the app did not start ({str(e)[:80]})'); continue
+            shoot = who in SHOOT and (w, hgt) in [(1440, 900), (390, 844)]
+            for h, name in PAGES:
+                go(pg, h); check(pg, errs, bad, tag, h, phone)
+                if shoot:
+                    pg.evaluate(FONTS); pg.wait_for_timeout(120)
+                    pg.screenshot(path=os.path.join(SHOTS, f'{w}-{who}-{name}.png'), full_page=False)
+            ctx.close()
+
+    # ---------------------------------------------------------------- the list's counts match staff7's
+    for who in PEOPLE:
+        ctx, pg, errs, bad = start(br, who, h='#/public')
+        mine = pg.evaluate(ROWS8); ctx.close()
+        try:
+            ctx, pg, errs, bad = start(br, who, h='#/public', app='staff7'); pg.wait_for_selector('#pubRoot', timeout=20000)
+            theirs = pg.evaluate(ROWS7); ctx.close()
+        except Exception as e:
+            theirs = {'error': str(e)[:80]}
+        ok(mine == theirs, f'{who}: Public words rows match staff7 {mine}' + ('' if mine == theirs else f' against {theirs}'))
+
+    # ---------------------------------------------------------------- the dock (checker P1, 8 Dec): on a phone the buttons alone, two rows at
+    # most, with the line above them (design 5); on a laptop one row with its line. A field brought into view, and one being typed in with
+    # the keyboard up (a 390 x 460 view, about what a phone shows above its keyboard), stands clear of the dock.
+    for w, hgt, who, h, most in [(390, 844, 'KR', f'#/public/bill/{BILL}', 120), (320, 640, 'KR', f'#/public/bill/{BILL}', 120),
+                                 (390, 844, 'NT', f'#/public/change/{WORDS_CHANGE}', 70), (1440, 900, 'KR', f'#/public/bill/{BILL}', 80)]:
+        ctx, pg, errs, bad = start(br, who, w, hgt, h=h)
+        d = pg.evaluate(DOCKM); phone = w < 900
+        ok(d and d['h'] <= most and d['lineIn'] != phone and d['rows'] <= (2 if phone else 1),
+           f"{w}x{hgt} {who} {h}: the dock is {d and d['h']}px, " + ('the buttons alone' if phone else 'one row with its line') + f' {d}')
+        if phone:
+            pg.evaluate('() => scrollTo(0, document.documentElement.scrollHeight)'); pg.wait_for_timeout(120)
+            lb = pg.evaluate("() => { const l = document.querySelector('.pub-dock-line').getBoundingClientRect(), b = document.querySelector('.pub-dock-b').getBoundingClientRect(); return { line: Math.round(l.bottom), dock: Math.round(b.top), h: Math.round(l.height) }; }")
+            ok(lb['h'] > 0 and lb['line'] <= lb['dock'], f'{w}x{hgt} {who}: at the end of the page the line sits just above the dock {lb}')
+        ctx.close()
+    for w in (390, 1440):
+        ctx, pg, errs, bad = start(br, 'KR', w, 460, h=f'#/public/bill/{BILL}')
+        for f in ['pNick', 'pSum', 'pPt0', 'pAsk', 'pUntil']:
+            pg.evaluate('() => scrollTo(0, 0)'); pg.focus(f'#{f}'); pg.wait_for_timeout(100)
+            c = pg.evaluate(CLEAR, f'#{f}')
+            ok(c['clear'] and c['act'] == f, f'{w}x460 KR (the keyboard up): #{f} brought into view stands clear of the dock {c}')
+        pg.focus('#pSum'); pg.evaluate("() => { const t = document.querySelector('#pSum'); t.setSelectionRange(t.value.length, t.value.length); }")
+        pg.keyboard.type(' People leave with food help in place, and fewer go hungry in their first weeks home.'); pg.wait_for_timeout(600)
+        c = pg.evaluate(CLEAR, '#pSum')
+        ok(c['act'] == 'pSum' and 0 < c['text'] <= c['dock'], f'{w}x460 KR: typing at the end of the summary, the line being typed stays above the dock {c}')
+        if w == 390: pg.screenshot(path=os.path.join(SHOTS, '390x460-KR-typing.png'))
+        ok(not errs and not bad, f'{w}x460 KR: no error while typing {errs[:2]} {bad[:2]}')
+        ctx.close()
+
+    # ---------------------------------------------------------------- a writer (KR) writes, sends, takes back
+    ctx, pg, errs, bad = start(br, 'KR', h=f'#/public/bill/{BILL}')
+    ok('HB 1518' in pg.evaluate(TXT, '#pubH1') and 'SNAP' in pg.evaluate(TXT, '#pubH1'), f"KR bill: the h1 leads with our name and shows the number [{pg.evaluate(TXT, '#pubH1')}]")
+    ok(pg.evaluate("() => document.querySelector('#pubLeave').getAttribute('href')") == f'#/bill/{BILL}', 'KR bill: Leave public mode goes to the bill\'s own page')
+    ok("the Legislature's title only" in pg.evaluate(TXT, '#pubStatus'), f"KR bill: says what the public site shows now [{pg.evaluate(TXT, '#pubStatus')}]")
+    ok(pg.evaluate(TXT, '#pubGo') == 'Send to Nate to publish' and pg.get_attribute('#pubGo', 'aria-disabled') == 'false', 'KR bill: the button is "Send to Nate to publish", on')
+    ok('Nate approves before the public sees them' in pg.evaluate(TXT, '#pubLine'), f"KR bill: the line says what the press does [{pg.evaluate(TXT, '#pubLine')}]")
+    ok('Not on the public site yet' in pg.evaluate(TXT, '#pubCard') and 'HIPHI supports this bill' in pg.evaluate(TXT, '#pubCard'), 'KR bill: the picture is tagged "Not on the public site yet" and shows the position')
+    pg.fill('#pNick', 'Food help before release')
+    ok('Food help before release' in pg.evaluate(TXT, '#pubCard') and pg.evaluate("() => document.activeElement.id") == 'pNick', 'KR bill: typing a nickname shows in the picture at once and the field keeps the focus')
+    ok(pg.evaluate("() => document.querySelector('#pNick').classList.contains('pub-chg')"), 'KR bill: the changed field is marked')
+    pg.evaluate('() => window.__staff8.tick()'); pg.wait_for_timeout(60)
+    ok(pg.input_value('#pNick') == 'Food help before release', 'KR bill: the minute leaves what was typed alone')
+    pg.fill('#pNick', 'Fo')
+    ok(pg.evaluate(VIS, '#wNick') and pg.get_attribute('#pubGo', 'aria-disabled') == 'true' and 'at least 3 characters' in pg.evaluate(TXT, '#pubLine'), 'KR bill: a two-letter nickname switches the button off and says why')
+    pg.fill('#pNick', 'Food help before release')
+    pg.click('[data-rm="2"]'); pg.wait_for_timeout(120)
+    ok('2 so far' in pg.evaluate(TXT, '#pubBarBox') and pg.get_attribute('#pubGo', 'aria-disabled') == 'true' and '1 thing still needed' in pg.evaluate(TXT, '#pubLine'), f"KR bill: with two talking points the bar says so and the button is off [{pg.evaluate(TXT, '#pubLine')}]")
+    pg.click('#pubAddPt'); pg.wait_for_timeout(120)
+    ok(pg.evaluate("() => document.activeElement.id") == 'pPt2', 'KR bill: Add a point opens a new box with the focus in it')
+    pg.fill('#pPt2', 'People should not leave prison hungry.')
+    ok(pg.get_attribute('#pubGo', 'aria-disabled') == 'false', 'KR bill: three talking points again and the button is on')
+    pg.click('#pubGo'); pg.wait_for_timeout(200)
+    t = pg.evaluate(TOAST)
+    ok(t and t['msg'] == 'Sent to Nate. The public site has not changed.' and t['undo'], f'KR bill: Send shows its toast with Undo at once {t}')
+    ok(pg.get_attribute('#pubGo', 'aria-disabled') == 'true', 'KR bill: the button is off while the 10 seconds run')
+    pg.click('#toastUndo'); pg.wait_for_timeout(250)
+    ok(pg.get_attribute('#pubGo', 'aria-disabled') == 'false' and not pg.evaluate(VIS, '#pubTake') and pg.input_value('#pNick') == 'Food help before release', 'KR bill: Undo takes the send back and keeps the words')
+    pg.click('#pubGo'); pg.wait_for_timeout(10800)
+    st = pg.evaluate(TXT, '#pubStatus')
+    ok('Waiting on Nate to publish' in st and "the Legislature's title only" in st and pg.evaluate(VIS, '#pubTake'), f'KR bill: after 10 seconds the change is held for an admin and the public site is unchanged [{st}]')
+    ok(not errs, f'KR bill: no error through the send {errs[:2]}'); del errs[:]
+    go(pg, '#/public')
+    rows = pg.evaluate(ROWS8)
+    ok(rows['pubYours'] == 1 and rows['pubToWrite'] == 2 and 'Waiting on Nate to publish' in pg.evaluate(TXT, '#pubYours'), f'KR list: the sent bill is under Your changes, no longer under Bills to write {rows}')
+    ok(pg.evaluate("() => document.querySelector('.backbar .back').innerText.trim()").startswith('Back to'), 'KR list: Back says where it goes')
+    pg.click('#pubYours [data-take]'); pg.wait_for_timeout(300)
+    t = pg.evaluate(TOAST); rows = pg.evaluate(ROWS8)
+    ok(t and 'Taken back' in t['msg'] and rows['pubToWrite'] == 3, f'KR list: Take back says so and the bill is back under Bills to write {rows} {t}')
+    h = click_to(pg, f'#pubToWrite a[href="#/public/bill/{BILL}"]')
+    ok(h == f'#/public/bill/{BILL}' and pg.input_value('#pNick') == 'Food help before release', 'KR: the taken back words are kept on the bill\'s page')
+    ok(pg.evaluate("() => document.querySelector('.backbar .back').innerText.trim()") == 'Back to Public words', 'KR bill: Back to Public words')
+    pg.click('.backbar .back'); pg.wait_for_function("() => location.hash === '#/public'", timeout=10000)
+    ok(True, 'KR bill: Back returns to the list')
+    h = click_to(pg, f'#pubToWrite a[href="#/public/bill/{BILL}"]')
+    pg.click('.backbar .xbtn'); pg.wait_for_function("() => location.hash === '#/public'", timeout=10000)
+    ok(True, 'KR bill: Close returns to the list')
+    ok(not errs and not bad, f'KR: no error and no outside request through the flow {errs[:2]} {bad[:2]}')
+    ctx.close()
+
+    # arriving from the ask step, staff7's own address, someone else's page; Leave goes back where KR came from
+    ctx, pg, errs, bad = start(br, 'KR', h='#/')
+    go(pg, f'#/public/bill/{BILL}?ask=1'); pg.wait_for_timeout(200)
+    ok(pg.evaluate("() => document.querySelector('#pubLeave').getAttribute('href')") == '#/', 'KR bill from Home: Leave public mode goes back to Home')
+    ok(not pg.evaluate(VIS, '#pubFields') and pg.evaluate("() => document.activeElement.id") == 'pAsk', 'KR bill ?ask=1: the words are folded and the ask has the focus')
+    pg.click('#pubUnfold'); pg.wait_for_timeout(150)
+    ok(pg.evaluate(VIS, '#pubFields') and pg.evaluate("() => document.activeElement.id") == 'pNick', 'KR bill ?ask=1: "Change them" opens the words')
+    pg.fill('#pAsk', 'Tell the committee why this matters to you.')
+    ok('HIPHI asks: Tell the committee' in pg.evaluate(TXT, '#pubCard'), 'KR bill: the ask shows in the picture as "HIPHI asks:"')
+    go(pg, f'#/public/{BILL}')
+    ok('HB 1518' in (pg.evaluate(TXT, '#pubH1') or ''), "staff7's own address for a bill's public words opens the same page")
+    go(pg, '#/bills'); go(pg, '#/public')
+    ok(pg.evaluate("() => document.querySelector('#pubLeave').getAttribute('href')") == '#/bills', 'KR list from Bills: Leave public mode goes back to Bills')
+    h = click_to(pg, '#pubLeave')
+    ok(h == '#/bills' and not pg.evaluate("() => !!document.querySelector('.pub-mode')"), f'KR: Leave public mode leaves it [{h}]')
+    go(pg, f'#/public/change/{WORDS_CHANGE}')
+    ok('Only an admin decides a public change.' in pg.evaluate(TXT, 'main') and not pg.evaluate(VIS, '#pcGo'), 'KR on a waiting change: told only an admin decides, with no button')
+    go(pg, f'#/public/issue/{ISSUE}')
+    ok('Only Nate publishes an issue.' in pg.evaluate(TXT, '#pubH1') and not pg.evaluate(VIS, '#piOff'), 'KR on an issue\'s public page: only Nate publishes')
+    go(pg, '#/public/bill/HB10')
+    ok(pg.evaluate("() => document.querySelector('#pNick').readOnly") and 'Kevin' in pg.evaluate(TXT, '#pubLine') and pg.get_attribute('#pubGo', 'aria-disabled') == 'true', f"KR on a bill with Kevin's change waiting: read only, and it says whose change waits [{pg.evaluate(TXT, '#pubLine')}]")
+    ok(not errs, f'KR: no error on these pages {errs[:2]}')
+    ctx.close()
+
+    # ---------------------------------------------------------------- an admin (NT) approves, sends back, publishes, takes down
+    ctx, pg, errs, bad = start(br, 'NT', h=f'#/public/change/{WORDS_CHANGE}')
+    ok(pg.evaluate(TXT, '#pubH1') == 'Approve a public change' and 'HB 10' in pg.evaluate(TXT, '.pub-about'), 'NT change: "Approve a public change" and the bill by name and number')
+    ok(pg.evaluate("() => !!document.querySelector('.pub-c.is-new ins')") and 'After you approve' in pg.evaluate(TXT, '#pubCard'), 'NT change: the new words are marked beside the public site\'s, and the picture is tagged "After you approve"')
+    ok(pg.evaluate(TXT, '#pcGo') == 'Approve' and pg.evaluate(VIS, '#pcSendOpen'), 'NT change: Approve and Send back')
+    h = click_to(pg, '#pcGo'); t = pg.evaluate(TOAST)
+    ok(h == f'#/public/change/{POS_CHANGE}' and t and t['msg'] == 'Approved. On the public site in 10 seconds.' and t['undo'], f'NT change: Approve moves on to the next waiting change with its toast and Undo [{h}] {t}')
+    ok('Position' in pg.evaluate(TXT, '.pub-pair') and 'Oppose' in pg.evaluate(TXT, '.pub-c.is-new') and 'The team already sees' in pg.evaluate(TXT, 'main'), 'NT position change: the position now and the change, and what the team already sees')
+    pg.click('#toastUndo'); pg.wait_for_function("h => location.hash === h", arg=f'#/public/change/{WORDS_CHANGE}', timeout=10000); pg.wait_for_timeout(250)
+    ok(pg.evaluate(TXT, '#pcGo') == 'Approve', 'NT change: Undo comes back to the change, still waiting')
+    pg.click('#pcSendOpen'); pg.wait_for_timeout(150)
+    ok(pg.evaluate("() => document.activeElement.id") == 'pcNote' and pg.evaluate(TXT, '#pcSendBack') == 'Send back' and 'Kevin hears it with your note' in pg.evaluate(TXT, 'main'), 'NT change: Send back opens the note, and says who hears it')
+    pg.fill('#pcNote', 'Drop the last sentence.')
+    h = click_to(pg, '#pcSendBack'); t = pg.evaluate(TOAST)
+    ok(t and t['msg'] == 'Sent back.' and t['undo'], f'NT change: Send back shows its toast with Undo {t}')
+    pg.click('#toastUndo'); pg.wait_for_function("h => location.hash === h", arg=f'#/public/change/{WORDS_CHANGE}', timeout=10000); pg.wait_for_timeout(250)
+    ok(pg.evaluate(VIS, '#pcNote') and pg.input_value('#pcNote') == 'Drop the last sentence.', 'NT change: Undo comes back with the note still there')
+    pg.click('#pcCancel'); pg.wait_for_timeout(150)
+    ok(not pg.evaluate(VIS, '#pcNote') and pg.evaluate(VIS, '#pcGo'), 'NT change: Cancel closes the note')
+    pg.click('.backbar .xbtn'); pg.wait_for_timeout(300)
+    go(pg, f'#/public/change/{WORDS_CHANGE}')
+    click_to(pg, '#pcGo'); pg.wait_for_timeout(10800)
+    go(pg, '#/public')
+    rows = pg.evaluate(ROWS8)
+    pg.evaluate("() => { document.querySelector('#pubRecent').open = true; }")
+    ok(rows['pubWaiting'] == 1 and 'Approved by Nate' in pg.evaluate(TXT, '#pubRecent'), f"NT list: after 10 seconds one change waits and the record says Approved by Nate {rows}")
+    h = click_to(pg, '#pubRecent a[href="#/public/bill/HB10"]')
+    ok('Ask your legislators to take a stand.' in pg.input_value('#pSum') and "HIPHI's words" in pg.evaluate(TXT, '#pubStatus'), f"NT bill: the approved words are on the public site [{pg.evaluate(TXT, '#pubStatus')}]")
+    ok(pg.evaluate(TXT, '#pubGo') == 'Publish to the public site' and pg.get_attribute('#pubGo', 'aria-disabled') == 'true' and 'Nothing new to publish' in pg.evaluate(TXT, '#pubLine'), 'NT bill: an admin\'s button is "Publish to the public site", off while nothing changed')
+    pg.click('#pubDown'); pg.wait_for_timeout(250)
+    t = pg.evaluate(TOAST)
+    ok(t and "HIPHI's words are off the public site." == t['msg'] and t['undo'] and "the Legislature's title only" in pg.evaluate(TXT, '#pubStatus'), f"NT bill: Take HIPHI's words down is at once, with Undo {t}")
+    pg.click('#toastUndo'); pg.wait_for_timeout(300)
+    ok("HIPHI's words" in pg.evaluate(TXT, '#pubStatus') and pg.evaluate(VIS, '#pubDown'), 'NT bill: Undo puts the words back on the public site')
+    ok(not errs and not bad, f'NT: no error and no outside request through the flow {errs[:2]} {bad[:2]}'); del errs[:]
+
+    # an admin's own position change on a bill whose words are public: saved for the team on the bill page (the data layer's own call,
+    # DB.updateBill, as staff7/bill_edit.js makes it), then listed under Bills to write and published from public mode
+    pos = pg.evaluate("""async () => { const d = await import('./staff6/data.js'), w = await import('./staff7/public_data.js'), S = d.S;
+      const b = S.bills.find(x => d.isLiveBill(x) && x.position === 'support' && x.public_position === 'support' && w.barMet(x) && !d.heldFor('bill', x.id) && !d.waitingPosition(x.id));
+      if (!b) return null; await d.DB.updateBill(b.id, { position: 'strongly_support' });
+      return { no: b.bill_number.replace(/\\s/g, ''), pub: b.public_position, team: b.position, pending: d.publicPositionPending(b) }; }""")
+    ok(pos and pos['pub'] == 'support' and pos['team'] == 'strongly_support' and pos['pending'], f'NT: an admin\'s position change on a public bill is the team\'s only {pos}')
+    if pos:
+        go(pg, '#/public')
+        href = f"#/public/change/position-{pos['no']}"
+        ok(pg.evaluate("h => !!document.querySelector(`#pubToWrite a[href=\"${h}\"]`)", href), f'NT list: the own position is under Bills to write, opening {href}')
+        h = click_to(pg, f'#pubToWrite a[href="{href}"]')
+        ok(pg.evaluate(TXT, '#pubH1') == 'Publish a public change' and pg.evaluate(TXT, '#pcGo') == 'Publish to the public site' and not pg.evaluate(VIS, '#pcSendOpen')
+           and 'You changed our position' in pg.evaluate(TXT, 'main'), f"NT position: \"Publish a public change\" with one button [{pg.evaluate(TXT, '#pubH1')}]")
+        h = click_to(pg, '#pcGo'); t = pg.evaluate(TOAST)
+        ok(t and t['msg'] == 'On the public site in 10 seconds.' and t['undo'], f'NT position: Publish toasts at once, with Undo, and moves on [{h}] {t}')
+        pg.wait_for_timeout(10800)
+        now = pg.evaluate("""async no => { const d = await import('./staff6/data.js'); const b = d.S.bills.find(x => x.bill_number.replace(/\\s/g, '') === no); return b.public_position; }""", pos['no'])
+        ok(now == 'strongly_support', f'NT position: after 10 seconds the public site shows the new position [{now}]')
+    ok(not errs and not bad, f'NT position: no error and no outside request {errs[:2]} {bad[:2]}'); del errs[:]
+
+    # an issue: off the public site and back on
+    go(pg, f'#/public/issue/{ISSUE}')
+    ok('On the public site' in pg.evaluate(TXT, '#piStatus') and pg.evaluate(TXT, '#piOff') == 'Take it off the public site' and 'Follow this issue' in pg.evaluate(TXT, '#pubCard'), 'NT issue: on the public site, with its picture and "Take it off the public site"')
+    ok(pg.evaluate("() => document.querySelector('#pubLeave').getAttribute('href')") == f'#/issue/{ISSUE}', 'NT issue: Leave public mode goes to the issue\'s own page')
+    pg.click('#piOff'); pg.wait_for_timeout(300)
+    t = pg.evaluate(TOAST)
+    ok(t and t['msg'].endswith('is off the public site.') and t['undo'] and pg.evaluate(TXT, '#piGo') == 'Publish to the public site', f'NT issue: taken off at once, with Undo, and the button is now Publish {t}')
+    ok(pg.get_attribute('#piGo', 'aria-disabled') == 'true' and 'It needs a goal and three talking points before it can be published.' in pg.evaluate(TXT, '#pubLine'),
+       f"NT issue: off the site, it cannot go back on without a goal and three talking points, and says so [{pg.evaluate(TXT, '#pubLine')}]")
+    pg.click('#toastUndo'); pg.wait_for_timeout(300)
+    ok(pg.evaluate(VIS, '#piOff') and 'On the public site' in pg.evaluate(TXT, '#piStatus'), 'NT issue: Undo puts it back on the public site')
+    # given a goal and three talking points (the issue page's own call, DB.updateIssue), it can be published again
+    pg.evaluate("""async id => { const d = await import('./staff6/data.js');
+      await d.DB.updateIssue(id, { goal: 'Keep rent within reach.', talking_points: ['Rent rose faster than pay.', 'A cap keeps families housed.', 'Other states cap rent.'] }); }""", ISSUE)
+    go(pg, f'#/public/issue/{ISSUE}')
+    pg.click('#piOff'); pg.wait_for_timeout(300)
+    ok(pg.get_attribute('#piGo', 'aria-disabled') == 'false' and 'The public can find and follow it from then on.' in pg.evaluate(TXT, '#pubLine'), 'NT issue: complete and off the site, Publish is on')
+    pg.click('#piGo'); pg.wait_for_timeout(300)
+    t = pg.evaluate(TOAST)
+    ok(t and t['msg'].startswith('Published. The public can find and follow') and t['undo'] and pg.evaluate(VIS, '#piOff'), f'NT issue: Publish is at once, with Undo {t}')
+    pg.click('#toastUndo'); pg.wait_for_timeout(300)
+    ok(pg.evaluate(VIS, '#piGo') and 'Not on the public site yet' in pg.evaluate(TXT, '#piStatus'), 'NT issue: Undo makes it a draft again')
+    go(pg, '#/public')
+    ok(pg.evaluate("() => document.querySelectorAll('#pubDrafts .pub-r').length") == 1 and 'Ready to publish' in pg.evaluate(TXT, '#pubDrafts'), 'NT list: the draft issue is listed as Ready to publish')
+    h = click_to(pg, f'#pubDrafts a[href="#/public/issue/{ISSUE}"]')
+    ok(h == f'#/public/issue/{ISSUE}' and pg.evaluate(VIS, '#piGo'), 'NT list: the draft opens its public-mode page')
+    ok(not errs and not bad, f'NT issue: no error and no outside request {errs[:2]} {bad[:2]}')
+    ctx.close()
+    br.close()
+
+print(f"\n{sum(res)} of {len(res)} checks passed")
+sys.exit(0 if all(res) else 1)

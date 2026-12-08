@@ -13,7 +13,7 @@
 import sys, json, re
 from playwright.sync_api import sync_playwright
 args = [a for a in sys.argv[1:] if not a.startswith('--')]
-BASE = (args[0] if args else 'http://127.0.0.1:8871').rstrip('/')
+BASE = (args[0] if args else 'http://127.0.0.1:8872').rstrip('/')
 PEOPLE = ['NT', 'KR', 'JS', 'JM', 'KV', 'MR']
 DEEP = ['KR', 'NT', 'MR']
 SIZES = [(1440, 900), (1280, 800), (390, 844)]
@@ -57,6 +57,11 @@ LOOK = """() => { const main = document.querySelector('main'), cs = e => getComp
     tabs: [...main.querySelectorAll('.bl-head .tabs a')].map(a => a.innerText.replace(/\\s+/g, ' ').trim()), kick: !!main.querySelector('.bl-head .kick'),
     h2: [...main.querySelectorAll('.sec:not(.fold) > .sec-top .sec-h')].map(h => cs(h).fontSize + ' ' + cs(h).fontFamily.split(',')[0]) }; }"""
 
+SORT_LINE = """async () => { const D = await import('/staff7/sort_data.js'), me = window.__staff8.ctx.me, sorts = D.sorts(me);
+  if (sorts) { D.ensure(me, 'matching'); for (let i = 0; i < 80 && !D.ready(me, 'matching'); i++) await new Promise(r => setTimeout(r, 100)); }
+  await new Promise(r => setTimeout(r, 500));
+  const a = document.querySelector('.bills .bl-sort a'), e = sorts ? D.entryLine(me) : null;
+  return { sorts, href: a ? a.getAttribute('href') : null, text: a ? a.innerText.trim() : '', want: e ? e.text : null, h: a ? a.getBoundingClientRect().height : 0 }; }"""
 def check(pg, errs, bad, tag, h, phone):
     c = pg.evaluate(CHECK); probs = []
     if errs: probs.append('errors: ' + ' | '.join(errs[:3]))
@@ -160,7 +165,8 @@ def deep(pg, who, tag):
     ok(pg.evaluate("() => location.hash") == '#/search?q=SB%2015', f"{tag} the page: Enter on 'SB 15' stays on the results ({pg.evaluate('() => location.hash')})")
     pg.evaluate(GO, '#/search?q=SB%204999'); pg.wait_for_timeout(500)
     ok('No bill numbered SB 4999.' in pg.locator('main').inner_text(), f"{tag} 'SB 4999': the page says there is no bill with that number")
-    for q, want in [('HB 1523', '#/bill/HB1523'), ('SB 5', '#/search/other/SB5')]:
+    # R-431: a bill nobody tracks now opens its own bill page (search.js), where it can be tracked, not Search's page for it
+    for q, want in [('HB 1523', '#/bill/HB1523'), ('SB 5', '#/bill/SB5')]:
         pg.evaluate(GO, '#/bills'); pg.click('#findIn'); pg.keyboard.type(q); pg.wait_for_timeout(700); pg.keyboard.press('Enter'); pg.wait_for_timeout(500)
         ok(pg.evaluate("() => location.hash") == want, f"{tag} the bar: {q!r} + Enter opens {want} ({pg.evaluate('() => location.hash')})")
     # CODE-3: a bill put on an issue is found by the issue's words at once (the index is read again after a write)
@@ -187,7 +193,10 @@ def deep(pg, who, tag):
     pg.evaluate(GO, '#/search/committee/HHS'); t = pg.locator('main h1').inner_text()
     ok('Health and Human Services' in t and pg.locator('main .bl-row').count() > 0, f"{tag} the HHS committee page: {t!r}, {pg.locator('main .bl-row').count()} of our bills")
     pg.evaluate(GO, '#/search/other/SB1523'); t = pg.locator('main h1').inner_text()
-    ok('SB 1523' in t and pg.locator('main a', has_text='Track it in staff7').count() == 1, f"{tag} a bill nobody tracks: {t[:60]!r}")
+    ok('SB 1523' in t, f"{tag} a bill nobody tracks: {t[:60]!r}")
+    # R-431: Track is on the bill's own page in staff8 (#/bill/<no>, bill.js); Search's page for it belongs to another builder
+    pg.evaluate(GO, '#/bill/SB1523'); pg.wait_for_timeout(200)
+    ok(pg.locator('main #trackGo', has_text='Track this bill').count() == 1 and pg.locator('main a[href*="staff7"]').count() == 0, f"{tag} #/bill/SB1523: a bill nobody tracks offers Track this bill, in staff8")
 
 with sync_playwright() as p:
     br = p.chromium.launch()
@@ -214,6 +223,14 @@ with sync_playwright() as p:
                 if h.startswith('#/bills') and w >= 1280:
                     L = pg.evaluate(LOOK)
                     ok(L['narrow'] == 0 and not L['shortWrapped'], f"{tag} {h}: the name is never narrower than the status, and no short name wraps {L['shortWrapped']}")
+            # R-431: "Sort N new bills" on Bills, for the people who sort (admins, a coalition's owner or helpers); the number is staff7's own count
+            pg.evaluate(GO, '#/bills'); sl = pg.evaluate(SORT_LINE)
+            if sl['sorts'] and sl['want']:
+                num = sl['want'].replace(' to sort', '')
+                ok(sl['href'] == '#/sort' and sl['text'] in (f'Sort {num} new bills', 'Sort 1 new bill') and (w >= 900 or sl['h'] >= 43.5), f"{tag} #/bills: {sl['text']!r} opens #/sort (staff7 says {sl['want']!r})")
+            else:
+                ok(sl['href'] is None, f"{tag} #/bills: no sort line for someone who does not sort (or with nothing to sort)")
+            check(pg, errs, bad, tag, '#/bills with the sort line', w < 900)
             if w == 1440 and who in DEEP:
                 try: deep(pg, who, tag)
                 except Exception as e: ok(False, f'{tag} the deeper checks stopped: {str(e)[:200]}')

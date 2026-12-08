@@ -11,6 +11,7 @@ import { isAlive, isAtRisk, amberWhy, deadlineOf } from '../staff7/standing.js';
 import { placeOf, lineOf } from '../staff7/place.js';
 import { stoppedDateOf } from '../staff7/issue_table.js';
 import { leadIds } from '../staff7/bill_words.js';
+import { sorts, entryLine, ready as sortReady, failed as sortFailed } from '../staff7/sort_data.js';
 import { weekBounds, billName as nameWords, billNo, dayTime, issueOf } from '../staff7/steps.js';
 
 // ---------------------------------------------------------------------------------- the filters
@@ -160,6 +161,29 @@ const FOLD_KEY = f => `hiphi8_bills_stopped_${f}`;
 const foldWas = f => { try { const v = sessionStorage.getItem(FOLD_KEY(f)); return v == null ? null : v === '1'; } catch { return null; } };
 let refocus = '';   // a filter or the watch line was used: it keeps the focus once the page is drawn again
 
+// R-431: "Sort 38 new bills", for the people who sort (admins, a coalition's owner or helpers), while there is something to sort or in the
+// opening weeks (staff7's sort_data.js entryLine: its rule and its count, "400+" when the list is capped). The queue is read after the
+// first draw; the page draws again when it lands.
+let sortWait = 0;
+function sortLine(ctx) {
+  const me = ctx.me; if (!sorts(me)) return '';
+  const e = entryLine(me);
+  if (!e) {
+    if (!sortReady(me, 'matching') && !sortFailed(me, 'matching') && !sortWait) {
+      const start = Date.now();
+      sortWait = setInterval(() => {
+        const done = sortReady(me, 'matching') || sortFailed(me, 'matching');
+        if (!done && Date.now() - start < 30000) return;
+        clearInterval(sortWait); sortWait = 0;
+        if (done && /^#\/bills(\?|$)/.test(location.hash) && !document.querySelector('main :focus')) ctx.refresh();
+      }, 150);
+    }
+    return '';
+  }
+  const num = e.text.replace(/ to sort$/, ''), words = e.n === 1 ? 'Sort 1 new bill' : `Sort ${num} new bills`;
+  return `<p class="bl-sort"><a href="#/sort" id="blSort">${ic('inbox')}<span>${esc(words)}</span>${ic('chevron-right')}</a><span class="bl-sort-s">New bills arrive each night.</span></p>`;
+}
+
 export function page(route, ctx) {
   const f = filterOf(route.q), watch = route.q.get('watch') === '1', all = tracked(), wEnd = weekBounds()[1];
   const inView = all.filter(f.of), hidden = inView.filter(watchOnly), shown = watch ? inView : inView.filter(b => !watchOnly(b));
@@ -181,7 +205,7 @@ export function page(route, ctx) {
       + `<span class="bl-watch-s">${watch ? 'Monitor bills are in the groups above.' : 'Bills the team monitors and takes no position on.'}</span></p>`
     : '';
   const html = `<div class="wrap bills">`
-    + `<header class="bl-head"><h1 class="page-h">Bills</h1><p class="lede">${esc(lede)}</p>${tabsHTML}</header>`
+    + `<header class="bl-head"><h1 class="page-h">Bills</h1><p class="lede">${esc(lede)}</p>${sortLine(ctx)}${tabsHTML}</header>`
     + `<div class="bl-groups">${body}</div>${watchLine}</div>`;
   return {
     title: f.key === 'mine' ? 'Bills' : `Bills · ${f.label}`,

@@ -1,8 +1,10 @@
 // staff8/bill_view.js · owner: the Bill page builder (R-430 spec section 8). The bill page's parts, each an HTML string: the head, "Where it
 // stands" (its two lines, the track and the Next box), Hearings, Our testimony, Team notes, What the public sees, Latest from the Legislature
 // and the folded facts. Every fact is read through staff6's and staff7's own helpers (imported, never copied), so the bill reads here the way
-// it reads on every other page. Nothing here writes: the one write on this page (a team note) is bill.js's.
-import { S, capitolUrl, isLiveBill, heldFor, waitingPosition, advocate } from '../staff6/data.js';
+// it reads on every other page. Nothing here writes: the page's writes (a team note, the position and the lead, the bill's issues, Track) are
+// bill.js's. R-431: the form for the position and the lead and the issue chips are drawn here, in staff8 itself (staff7's bill_edit.js and
+// bill_issues.js say what they hold and who may use them); the public part opens staff8's own public mode.
+import { S, capitolUrl, isLiveBill, heldFor, waitingPosition, advocate, POSITIONS, publicPositionPending, barMet } from '../staff6/data.js';
 import { hearingAhead, isDecision, roomName, titleCaseTitle, sponsorName, draftHearing, companionsOf, billByNum, billRef, billKey } from '../staff6/model.js';
 import { whoseStep } from '../staff6/steps.js';
 import { billExtras, memoryExtras, known, followersOf } from '../staff7/bill_data.js';
@@ -14,9 +16,11 @@ import { placeOf, lineOf } from '../staff7/place.js';
 import { dateWords } from '../staff7/words.js';
 import { VERB, billNo, billName as nameWords, first, issueOf } from '../staff7/steps.js';
 import { isNoLead } from '../staff7/team_data.js';
-import { nowLine, waitingLine, publicPositionLine, MONITOR_LINE } from '../staff7/public_data.js';
+import { nowLine, waitingLine, publicPositionLine, MONITOR_LINE, positionSaveNote, positionStillSays, missingLine, waitingState, PUBLISH_CHANGE, SEE_IT, WRITE_THEM } from '../staff7/public_data.js';
+import { rankIssues } from '../staff7/bill_issues.js';
+import { matchWords, norm } from '../staff7/find.js';
 import { eCig } from '../staff7/issues.js';
-import { esc, ic, btn, pill, posPill, stateOf, stateMark, mark, toneOf, dayTime, leftExact, avatar, section, kv, quiet } from './parts.js';
+import { esc, ic, btn, pill, posPill, posWords, stateOf, stateMark, mark, toneOf, dayTime, leftExact, avatar, section, kv, quiet } from './parts.js';
 import { and, cmteFull, cmteRow, atWords, stands, track } from './bill_track.js';
 import { approves } from './letter_stages.js';
 
@@ -34,7 +38,7 @@ const who = (id, ctx) => (ctx.me && id === ctx.me.id ? 'you' : first(advocate(id
 export const writesLetters = b => !!b.position && b.position !== 'monitor';
 
 /** ui: what the person opened on the page (the "Show all" lists) and typed (the note), kept across the frame's redraws for the visit. */
-export const ui = { open: new Set(), typed: new Map() };
+export const ui = { open: new Set(), typed: new Map(), edit: null, iss: null, tracked: new Map() };   // edit: the open position-and-lead form { id, pos, lead, err, busy }; iss: the open issue chips { id, q }; tracked: bills tracked from this page in this visit
 
 // A list drawn in full with the rows after `lim` hidden and one control for it (bill.js toggles it in place, nothing else moves).
 // key names the list for the person's open/closed choice; what says which list a screen reader hears ("notes").
@@ -65,8 +69,90 @@ export function headHTML(b, ctx) {
   const tags = [posPill(b), b.priority === 1 ? pill('Top priority', 'plain') : '', leadTag(b, ctx),
     typeof f === 'number' && f > 0 ? `<span class="bh-tag">${ic('users')}<span>${esc(f === 1 ? '1 person follows it' : `${f.toLocaleString('en-US')} people follow it`)}</span></span>` : '',
     b.tracked === false ? `<span class="bh-tag">${ic('circle-dashed')}<span>Not tracked</span></span>` : ''].filter(Boolean).join('');
-  const change = btn({ label: 'Change position or lead', kind: 'quiet', href: ctx.staff7(`#/bill/${billRef(b)}`), attrs: 'title="Opens this bill in staff7"' });
-  return `<header class="bill-head"><div class="bh-text"><h1 class="page-h">${h1}</h1>${lede}${official}<div class="bh-tags">${tags}</div></div><div class="bh-acts">${change}</div></header>`;
+  const on = b.tracked !== false, noLead = isNoLead(b), onIssue = onIssues(b).length > 0;
+  // the page's own controls (R-431): the form and the chips open in place, under the head. With no lead, the lead is taken or given on Team (staff7's bill page: Take it, Give to…)
+  const acts = !on ? '' : [
+    mayEdit(b, ctx.me) ? btn({ label: noLead ? 'Change position' : 'Change position or lead', kind: 'quiet', id: 'b8EditGo', attrs: `aria-expanded="${ui.edit?.id === b.id}" aria-controls="b8Edit"` }) : '',
+    btn({ label: onIssue ? 'Change its issues' : 'Put it on an issue', kind: 'quiet', id: 'b8IssGo', attrs: `aria-expanded="${ui.iss?.id === b.id}" aria-controls="b8Iss"` }),
+    noLead ? btn({ label: 'Take it', kind: 'quiet', id: 'b8Take', href: ctx.place(`#/team/bill/${enc(b.id)}`) }) + btn({ label: 'Give to…', kind: 'quiet', id: 'b8Give', href: ctx.place(`#/team/give/${enc(b.id)}`) }) : '',
+  ].join('');
+  const noIssue = on && !onIssue ? `<span class="bh-tag" id="b8NoIssue">${ic('circle-dashed')}<span>On no issue yet</span></span>` : '';
+  return `<header class="bill-head"><div class="bh-text"><h1 class="page-h">${h1}</h1>${lede}${official}<div class="bh-tags">${tags}${noIssue}</div>${posAfterHTML(b, ctx)}</div>${acts ? `<div class="bh-acts">${acts}</div>` : ''}</header>`;
+}
+
+// ---------------------------------------------------------------------------------- R-431: the position and the lead, changed here
+/** mayEdit(b, me): who may change the position or the lead (Nate, staff7/bill_edit.js mayEdit): the bill's assigned lead, the owner of
+ *  the bill's issue, or an admin. Not a follower or a helper. */
+export const mayEdit = (b, me) => { const i = issueRow(b); return !!me && ((S.assignments?.[b.id] || []).includes(me.id) || (!!i && i.owner_id === me.id) || !!me.is_admin); };
+/** realLeads(b): the bill's REAL assignment, never the issue owner who stands in for it on the page (the form edits this one). */
+export const realLeads = b => [...(S.assignments?.[b.id] || [])];
+const onIssues = b => (S.billIssues || []).filter(x => x.bill_id === b.id).map(x => x.issue_id);
+// the picker's order (staff7): support first, then Monitor and Comments, then Oppose; clearing is allowed ("No position yet")
+const POS_ORDER = ['strongly_support', 'support', 'support_amend', 'monitor', 'neutral', 'oppose', 'strongly_oppose'];
+const posRank = v => { const i = POS_ORDER.indexOf(v); return i < 0 ? POS_ORDER.length : i; };
+export const POS_OPTS = [...POSITIONS.filter(p => p[0]).sort((x, y) => posRank(x[0]) - posRank(y[0])), ['', 'No position yet']];
+export const posLabel = v => (POS_OPTS.find(o => o[0] === v) || [])[1] || 'No position yet';
+/** pubDiff(b, pos): the team's position would differ from the public site's while the bill's words are public (the form says so before saving). */
+export const pubDiff = (b, pos) => isLiveBill(b) && (pos || null) !== (b.public_position ?? null);
+export const editDirty = b => { const e = ui.edit; return !!e && e.id === b.id && (e.pos !== (b.position || '') || e.lead !== (realLeads(b)[0] || '')); };
+// "The public site still says Support · Waiting on Nate to publish · See it" (staff7 bill_edit.js posAfterHTML, R-398 part 3), its links into staff8's public mode
+function posAfterHTML(b, ctx) {
+  if (b.tracked === false || !publicPositionPending(b)) return '';
+  const no = billKey(b.bill_number), a = (h, t) => `<a href="${esc(ctx.place(h))}">${esc(t)}</a>`, miss = missingLine(b);
+  const rest = ctx.me?.is_admin ? a(`#/public/change/${enc('position-' + no)}`, PUBLISH_CHANGE)
+    : (barMet(b) || !miss) ? `${esc(waitingState())} · ${a(`#/public/${enc(no)}`, SEE_IT)}` : `${esc(miss.replace(/^Needs /, 'needs '))} · ${a(`#/public/${enc(no)}`, WRITE_THEM)}`;
+  return `<p class="b8-posafter" id="b8PosAfter">${ic('globe')}<span>${esc(positionStillSays(posLabel(b.public_position || '')))} · ${rest}</span></p>`;
+}
+/** editHTML(b, ctx): the open form ('' while closed): open, pick, Save (R-430 CHK-1: three steps at most). */
+export function editHTML(b, ctx) {
+  const e = ui.edit; if (!e || e.id !== b.id) return '';
+  const me = ctx.me, issue = issueRow(b), owner = issue && issue.owner_id ? (S.advocates || []).find(a => a.id === issue.owner_id && a.is_active !== false) : null;
+  const people = (S.advocates || []).filter(a => a.is_active !== false || a.id === e.lead).slice().sort((x, y) => (y.id === me?.id) - (x.id === me?.id) || first(x).localeCompare(first(y), 'en'));
+  const radios = POS_OPTS.map(([v, l]) => `<label class="b8-opt"><input type="radio" name="b8pos" id="b8p-${v || 'none'}" value="${esc(v)}"${e.pos === v ? ' checked' : ''}><span>${esc(l)}</span></label>`).join('');
+  const none = owner ? `${first(owner)}, who leads the issue` : 'Nobody';   // with no one assigned the page names the issue's owner as lead: the empty choice says so
+  const sel = `<option value=""${e.lead === '' ? ' selected' : ''}>${esc(none)}</option>${people.map(a => `<option value="${esc(a.id)}"${e.lead === a.id ? ' selected' : ''}>${esc(a.id === me?.id ? `${first(a)} (you)` : first(a))}</option>`).join('')}`;
+  const err = e.err === 'held' ? 'We could not save the lead. The position still waits for an admin’s yes.' : e.err ? (typeof e.err === 'string' && e.err.length > 4 ? e.err : 'We could not save that. Try again.') : '';
+  return `<form class="box b8-edit" id="b8Edit" novalidate aria-labelledby="b8EditH"${e.busy ? ' data-hold' : ''}><h2 class="sec-h" id="b8EditH">Change position or lead</h2>`
+    + `<fieldset class="b8-ef"><legend class="b8-fl">Position</legend><div class="b8-seg">${radios}</div></fieldset>`
+    + `<div class="b8-ef"><label class="b8-fl" for="b8Lead">Lead</label><select id="b8Lead">${sel}</select></div>`
+    + `<p class="b8-hint" id="b8PosSave"${pubDiff(b, e.pos) ? '' : ' hidden'}>${esc(positionSaveNote(posLabel(b.public_position || '')))}</p>`
+    + `<div class="b8-eact">${btn({ label: 'Save', kind: 'filled', id: 'b8Save', disabled: !editDirty(b) || e.busy }).replace('type="button"', 'type="submit"')}${btn({ label: 'Cancel', kind: 'quiet', id: 'b8Cancel' })}`
+    + `${b.is_public ? '' : '<span class="b8-hint">The public site shows HIPHI’s position once its words are published.</span>'}</div>`
+    + `<p class="b8-err" id="b8EditErr" role="alert"${err ? '' : ' hidden'}>${esc(err)}</p></form>`;
+}
+
+// ---------------------------------------------------------------------------------- R-431: the bill's issues, changed here
+// staff7's "Issues for <bill>" (bill_issues.js, R-398 piece 9 gap C): a field to search the issues and the issues as chips; a picked one
+// shows a check; every pick saves at once; a bill may be on more than one. Without a search: the picked ones, then those that share words
+// with the bill, then the person's own, then A to Z (staff7's one helper, rankIssues), ten in all.
+const ISS_LIMIT = 10;
+export function issueChips(b) {
+  const q = ui.iss?.q || '', picked = new Set(onIssues(b)), ws = matchWords(q), searching = !!q.trim();
+  let all = (S.issues || []).filter(i => !i.archived_at);
+  if (searching) all = ws.length ? all.filter(i => { const h = ' ' + norm(eCig(i.name)); return ws.every(alts => alts.some(a => h.includes(' ' + a))); }) : [];
+  all = rankIssues(b, all, picked);
+  const shown = all.slice(0, ISS_LIMIT);
+  return (shown.length ? `<ul class="b8-chips" aria-label="Issues">${shown.map(i => `<li><button type="button" class="b8-chip" id="b8c-${esc(i.id)}" data-issue="${esc(i.id)}" aria-pressed="${picked.has(i.id)}">${ic(picked.has(i.id) ? 'check' : 'plus')}<span>${esc(and(eCig(i.name)))}</span></button></li>`).join('')}</ul>`
+    : '<p class="b8-hint">No issue matches that. Try other words.</p>')
+    + (all.length > ISS_LIMIT ? `<p class="b8-hint" id="b8IssMore">Showing ${ISS_LIMIT} of ${all.length} ${searching ? 'issues that match' : 'issues'}. Search to find ${searching ? 'it' : 'another'}.</p>` : '');
+}
+export function issuesHTML(b) {
+  const s = ui.iss; if (!s || s.id !== b.id) return '';
+  return `<section class="box b8-iss" id="b8Iss" aria-labelledby="b8IssH"><h2 class="sec-h" id="b8IssH">Issues for ${esc(billNo(b))}</h2>`
+    + `<p class="b8-hint" id="b8IssHint">Pick an issue. Each pick saves at once, and a bill can be on more than one.</p>`
+    + `<p class="b8-ef"><label class="b8-fl" for="b8IssIn">Search the issues</label><input type="search" id="b8IssIn" autocomplete="off" spellcheck="false" placeholder="Issue name or words" value="${esc(s.q || '')}"></p>`
+    + `<div id="b8IssChips">${issueChips(b)}</div><div class="b8-eact">${btn({ label: 'Close the issues', kind: 'quiet', id: 'b8IssDone', icon: 'check' })}</div></section>`;
+}
+
+// ---------------------------------------------------------------------------------- R-431: just tracked from this page
+/** trackedHTML(b, ctx): "HIPHI now tracks HB 100. You lead it." (staff7/do_place.js trackedSheet) while its position and issue are not both
+ *  set. The step itself is the Next box's (Set position and issue); when the person's steps do not hold it, the button is here. */
+export function trackedHTML(b, ctx) {
+  if (!ui.tracked.has(b.id)) return '';
+  const set = !!b.position && onIssues(b).length > 0, leads = realLeads(b).includes(ctx.me?.id);
+  const inNext = stepsOn(b, ctx).length > 0;
+  const go = set || inNext ? '' : `<p class="b8-eact">${btn({ label: 'Set its position and issue', kind: 'filled', id: 'b8Place', href: `#/do/${enc('pl-' + billKey(b.bill_number))}` })}</p>`;
+  return `<section class="box b8-tracked" id="b8Tracked" tabindex="-1" role="status" aria-label="Just tracked"><p class="b8-tk">${ic('check')}<span><b>${esc(`HIPHI now tracks ${billNo(b)}.${leads ? ' You lead it.' : ''}`)}</b> ${set ? 'Its position and issue are set.' : 'Its position and issue are not set yet.'}</span></p>${go}</section>`;
 }
 
 // ---------------------------------------------------------------------------------- Where it stands: the two lines, the track, the Next box
@@ -133,7 +219,7 @@ function nextHTML(b, ctx) {
     return `<div class="bnext none">${ic('circle-check')}<div class="bn-m"><p class="bn-t">Nothing to do on it now.</p>${o ? `<p class="bn-d">${esc(nbt(o))}</p>` : ''}</div></div>`;
   }
   const s = mine[0], tone = toneOf(s), what = whatWords(s, b), note = String(s.sentBack || '').trim();
-  const go = btn({ label: s.verb || VERB[s.kind] || 'Open it', kind: tone === 'hot' ? 'hot' : 'filled', href: `#/do/${enc(s.id)}`, id: 'b8Next' });
+  const go = btn({ label: s.verb || VERB[s.kind] || 'Open it', kind: ui.edit?.id === b.id ? 'quiet' : tone === 'hot' ? 'hot' : 'filled', href: `#/do/${enc(s.id)}`, id: 'b8Next' });
   const also = mine.slice(1).map(x => `<a href="#/do/${enc(x.id)}">${esc(x.verb || VERB[x.kind] || 'Open it')}</a>`);
   return `<div class="bnext ${tone}"><div class="bn-m"><p class="kick">Next for you</p><p class="bn-t">${esc(nbt(dueWords(s, tone)))}</p>`
     + `${what ? `<p class="bn-d">${esc(nbt(what))}</p>` : ''}${note ? `<p class="bn-d bn-note">Sent back: “${esc(eCig(note))}”</p>` : ''}`
@@ -233,7 +319,7 @@ export function notesHTML(b) {
   return `<section class="box bill-notes" aria-labelledby="b8NotesH">${boxTop('b8NotesH', 'Team notes', '<span class="bx-note">Only the team sees these</span>')}${body}${form}</section>`;
 }
 
-// ---------------------------------------------------------------------------------- What the public sees (read only; changed in staff7's public mode)
+// ---------------------------------------------------------------------------------- What the public sees (read only here; changed in staff8's public mode)
 export function publicHTML(b, ctx) {
   const live = isLiveBill(b), pts = (Array.isArray(b.talking_points) ? b.talking_points : []).map(p => String(p?.text ?? p ?? '').trim()).filter(Boolean).length;
   const nick = String(b.nickname || '').trim(), offTitle = titleCaseTitle(String(b.title || '').trim()), sum = String(b.public_summary || '').trim();
@@ -250,9 +336,12 @@ export function publicHTML(b, ctx) {
   else if (String(b.public_summary || '').trim() || pts) facts.push(`Our words are written (${[b.public_summary ? 'a summary' : '', pts ? plural(pts, 'talking point', 'talking points') : ''].filter(Boolean).join(' and ')}) but not on the public site.`);
   const pc = heldFor('bill', b.id) || waitingPosition(b.id);
   if (pc) facts.push(waitingLine(pc));
-  const go = btn({ label: 'Change it in staff7’s public mode', kind: 'link', href: ctx.staff7(`#/public/${enc(billKey(b.bill_number))}`) });
+  // R-431: staff8's own public mode (#/public/bill/<no>). The link shows to everyone on a bill the team tracks, as staff7's door does (bill_more.js
+  // publicHTML, `b.tracked !== false`): a non-admin's change there waits for an admin's yes (staff6 data.js), and public mode has nothing to change
+  // on a bill the team does not track, so that bill gets no link (the R-431 check, B4).
+  const go = b.tracked === false ? '' : btn({ label: 'Change it in public mode', kind: 'link', href: ctx.place(`#/public/${enc(billKey(b.bill_number))}`) });
   return `<section class="box bill-pub" aria-labelledby="b8PubH">${boxTop('b8PubH', 'What the public sees')}<p class="b8-now">${ic(live ? 'globe' : 'eye')}<span>${esc(nowLine(b))}</span></p>${card}`
-    + `${facts.length ? `<ul class="b8-facts">${facts.map(f => `<li>${esc(f)}</li>`).join('')}</ul>` : ''}<p class="b8-go">${go}</p></section>`;
+    + `${facts.length ? `<ul class="b8-facts">${facts.map(f => `<li>${esc(f)}</li>`).join('')}</ul>` : ''}${go ? `<p class="b8-go">${go}</p>` : ''}</section>`;
 }
 
 // ---------------------------------------------------------------------------------- Latest from the Legislature: newest 5, then Show all

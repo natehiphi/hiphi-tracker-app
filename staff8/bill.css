@@ -148,3 +148,41 @@
   .bill8 .b8-lets > li { grid-template-columns: minmax(0, 1fr); gap: var(--s1); }
   .bill8 .b8-notes > li { grid-template-columns: minmax(0, 1fr); }
 }
+
+/* ---- R-431: the page's own controls. The head's buttons stand in a column on a laptop and wrap in a row on a phone; the form for the
+   position and the lead, the issue chips and the "just tracked" line open in place, each in a box under the head. ---- */
+.bill8 .bh-acts { display: flex; flex-direction: column; align-items: stretch; gap: var(--s2); }
+.bill8 .bh-acts .btn { justify-content: center; }
+.bill8 .b8-posafter { display: flex; align-items: flex-start; gap: var(--s2); margin-top: var(--s3); color: var(--mut); font-size: var(--t-16); }
+.bill8 .b8-posafter svg { flex: none; width: 17px; height: 17px; margin-top: 3px; }
+.bill8 .b8-posafter a { font-weight: 600; }
+.bill8 .b8-edit, .bill8 .b8-iss, .bill8 .b8-tracked { margin: 0 0 var(--s5); }
+.bill8 .b8-edit .sec-h, .bill8 .b8-iss .sec-h { font: var(--h3); }
+.bill8 .b8-ef { border: 0; padding: 0; margin: var(--s4) 0 0; min-width: 0; }
+.bill8 .b8-fl { display: block; padding: 0; margin-bottom: var(--s2); font-size: var(--t-14); font-weight: 600; letter-spacing: var(--track); text-transform: uppercase; color: var(--mut); }
+.bill8 .b8-seg { display: flex; flex-wrap: wrap; gap: var(--s2); }
+.bill8 .b8-opt { display: inline-flex; align-items: center; gap: var(--s2); min-height: var(--tap); padding: 0 var(--s4) 0 var(--s3); border: 1px solid var(--edge); border-radius: var(--r-pill); background: var(--card); cursor: pointer; }
+.bill8 .b8-opt:hover { background: var(--paper); }
+.bill8 .b8-opt:has(input:checked) { border-color: var(--green); background: var(--gsoft); font-weight: 600; }
+.bill8 .b8-opt:has(input:focus-visible) { outline: var(--focus); outline-offset: var(--focus-off); }
+.bill8 .b8-opt input { flex: none; margin: 0; }
+.bill8 .b8-edit select, .bill8 .b8-iss input[type=search] { width: 100%; max-width: 420px; padding: 0 var(--s4); }
+.bill8 .b8-hint { margin-top: var(--s3); color: var(--mut); font-size: var(--t-16); }
+.bill8 .b8-eact { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2) var(--s4); margin-top: var(--s5); }
+.bill8 .b8-eact .b8-hint { margin-top: 0; flex: 1 1 240px; }
+.bill8 .b8-err { margin-top: var(--s3); color: var(--coral-2); font-weight: 600; }
+.bill8 .b8-chips { display: flex; flex-wrap: wrap; gap: var(--s2); margin-top: var(--s4); padding: 0; list-style: none; }
+.bill8 .b8-chip { display: inline-flex; align-items: center; gap: var(--s2); min-height: var(--tap); max-width: 100%; padding: 0 var(--s4) 0 var(--s3); border: 1px solid var(--edge); border-radius: var(--r-pill); background: var(--card); text-align: left; cursor: pointer; }
+.bill8 .b8-chip:hover { background: var(--paper); }
+.bill8 .b8-chip[aria-pressed="true"] { border-color: var(--green); background: var(--gsoft); font-weight: 600; }
+.bill8 .b8-chip svg { flex: none; width: 17px; height: 17px; }
+.bill8 .b8-chip[disabled] { opacity: .6; cursor: default; }
+.bill8 .b8-tracked { border-color: var(--gline); background: var(--gsoft); }
+.bill8 .b8-tracked:focus { outline: none; }
+.bill8 .b8-tk { display: flex; align-items: flex-start; gap: var(--s2); }
+.bill8 .b8-tk svg { flex: none; margin-top: 2px; color: var(--green); }
+.bill8 .msg .b8-tracknote { margin: var(--s4) 0 0; font-size: var(--t-16); }
+@media (max-width: 899px) {
+  .bill8 .bh-acts { flex-direction: row; flex-wrap: wrap; }
+  .bill8 .b8-edit select, .bill8 .b8-iss input[type=search] { max-width: none; }
+}

@@ -12,16 +12,21 @@
 # who approves a letter is named as its letter page names them, the same people in the same order, the stand-ins in brackets (P2: MR on
 # HB 1523, "approval from Kris or Nate (Jaylen or Jess can stand in)"; KR's HB 1562 once resubmitted on the practice copy, "Nate’s approval").
 # Screenshots of each page as KR at 1440x900 and 390x844 go to shots-r430/bill/.
-#   python3 tests/staff8_bill.py [base]      base defaults to http://127.0.0.1:8871
+# R-431 (BILLS): nothing on the page opens staff7. An untracked bill offers Track here; What the public sees opens staff8's public mode
+# (#/public/bill/<no>); and a second part at the end of this file, r431(), tries the page's new controls: Change position or lead (who may,
+# open, pick, Save, Undo, the lead change on the admins' look-over, the record that makes Check your testimony follow), the bill's issues
+# (a chip on and off, Undo, the search), Track on an untracked bill and its Undo, and Take it / Give to… on a bill with no lead.
+# Pictures of those go to shots-r431/bills/.
+#   python3 tests/staff8_bill.py [base]      base defaults to http://127.0.0.1:8872
 import os, sys, re
 from playwright.sync_api import sync_playwright
 
 args = [a for a in sys.argv[1:] if not a.startswith('--')]
-BASE = (args[0] if args else 'http://127.0.0.1:8871').rstrip('/')
+BASE = (args[0] if args else 'http://127.0.0.1:8872').rstrip('/')
 PEOPLE = ['NT', 'KR', 'JS', 'JM', 'KV', 'MR']
 SIZES = [(1440, 900), (1280, 800), (390, 844)]
 PAGES = ['HB1562', 'SB3025', 'SB11', 'HB10', 'SB17', 'HB1079', 'HB2300', 'HB2121', 'HB9999', 'GM1101']
-SHOTS = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'shots-r430', 'bill')
+SHOTS = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'shots-r431', 'bills')
 os.makedirs(SHOTS, exist_ok=True)
 
 res = []
@@ -126,7 +131,7 @@ with sync_playwright() as p:
                     if ref == 'HB9999':
                         ok(c['h1'] == ['We could not find that bill.'] and pg.locator('main a[href="#/search?q=HB9999"]').count() == 1, f'{tag} {h}: the calm "not found" page offers Search')
                     else:
-                        ok(c['h1'] == ['GM 1101 is not one we track.'] and pg.locator(f'main a[href*="staff7.html?demo=1&as={who}#/search/other/GM1101"]').count() == 1, f'{tag} {h}: an untracked bill offers Track it in staff7')
+                        ok(c['h1'] == ['GM 1101 is not one we track.'] and pg.locator('main #trackGo.btn.filled', has_text='Track this bill').count() == 1 and pg.locator('main a[href*="staff7"]').count() == 0, f'{tag} {h}: an untracked bill offers Track this bill, here')
                 else:
                     ok(number_of(ref) in f['h1'], f'{tag} {h}: the h1 holds the number ({f["h1"]!r})')
                     n = pg.evaluate(NEXT)
@@ -136,7 +141,7 @@ with sync_playwright() as p:
                         ok(n['none'] and n['href'] is None and 'Nothing to do on it now.' in n['words'], f'{tag} {h}: no step of mine, so "Nothing to do on it now."')
                     ok(f['stops'] >= 2 and (f['now'] == 1 or f['x'] == 1), f'{tag} {h}: the track ({f["stops"]} stops, one marked now or stopped)')
                     ok(f['facts'] and f['leg'] >= 1 and f['legShown'] <= 5, f'{tag} {h}: the folded facts, and the Legislature\'s newest {f["legShown"]} of {f["leg"]}')
-                    ok(f'staff7.html?demo=1&as={who}#/public/{ref}' in f['pubHref'], f"{tag} {h}: What the public sees links to staff7's public mode")
+                    ok(f['pubHref'] == f'#/public/bill/{ref}' and pg.locator('.bill-pub .b8-go a', has_text='Change it in public mode').count() == 1 and pg.locator('main a[href*="staff7"]').count() == 0, f"{tag} {h}: What the public sees opens staff8's public mode ({f['pubHref']}), and nothing on the page opens staff7")
                     ok(all(d == 'Open the letter' for d in f['docs']) and f['boxH'] and all(x == '20px' for x in f['boxH']), f"{tag} {h}: the Doc is 'Open the letter' ({len(f['docs'])}), the boxes' headings at 20px (--h3)")
                 # what each bill should say, whoever looks
                 if ref == 'HB1562':
@@ -227,6 +232,154 @@ with sync_playwright() as p:
                 go(pg, '#/bill/HB1523')
                 pg.evaluate(GO, pg.evaluate("() => document.querySelector('.bill-hear a.b8-hs[href^=\"#/letter/\"]').getAttribute('href')")); pg.wait_for_timeout(300)
                 approval_agrees(pg, tag, '#/bill/HB1523', 'approval from Kris or Nate (Jaylen or Jess can stand in)')
+            ctx.close()
+    br.close()
+
+# ---------------------------------------------------------------------------------- R-431: the page's own controls
+STATE = """async no => { const D = await import('/staff6/data.js'), V = await import('/staff8/bill_view.js'), T = await import('/staff7/team_data.js'), K = await import('/staff7/do_check.js'), P = await import('/staff8/parts.js');
+  const S = D.S, b = S.bills.find(x => x.bill_number === no && x.tracked !== false), me = window.__staff8.ctx.me; if (!b) return null;
+  return { id: b.id, pos: b.position || '', label: P.posWords(b.position || ''), leads: [...(S.assignments[b.id] || [])], may: V.mayEdit(b, me), me: me.id, noLead: T.isNoLead(b),
+    issues: (S.billIssues || []).filter(x => x.bill_id === b.id).map(x => String(x.issue_id)), recs: (S.leadChanges || []).filter(r => r.bill_id === b.id).length, holds: K.holdsOf(b).length,
+    place: window.__staff8.ctx.steps().filter(s => s.kind === 'place' && s.bill && s.bill.id === b.id).map(s => s.id) }; }"""
+TOAST = "() => { const t = document.querySelector('#toast.on'); return t ? { text: document.getElementById('toastMsg').textContent, undo: !document.getElementById('toastUndo').hidden } : { text: '', undo: false }; }"
+# a bill whose approved letter would be held if its position crossed sides (found by trying it in memory and putting it straight back)
+HOLD_BILL = """async () => { const D = await import('/staff6/data.js'), K = await import('/staff7/do_check.js'), S = D.S;
+  for (const b of S.bills) { if (b.tracked === false || !['support', 'strongly_support', 'oppose', 'strongly_oppose'].includes(b.position) || !(S.drafts?.[b.id] || []).length || K.holdsOf(b).length) continue;
+    const was = b.position, to = /support/.test(was) ? 'oppose' : 'support'; K.noteChange(b, was, to); b.position = to; const n = K.holdsOf(b).length; b.position = was; K.dropChange(b);
+    if (n) return { no: b.bill_number, to }; }
+  return null; }"""
+NOLEAD = "async () => { const D = await import('/staff6/data.js'), T = await import('/staff7/team_data.js'); const b = D.S.bills.find(x => T.isNoLead(x)); return b ? { no: b.bill_number, id: b.id } : null; }"
+
+def open_as(br, who, w, hgt):
+    ctx = br.new_context(viewport={'width': w, 'height': hgt}); errs = []; bad = []
+    def block(route, bad=bad):
+        u = route.request.url
+        if 'fonts.g' in u: return route.continue_()
+        bad.append(u); route.abort()
+    ctx.route(lambda u: '127.0.0.1' not in u.split('/')[2], block)
+    pg = ctx.new_page()
+    pg.on('pageerror', lambda e, errs=errs: errs.append('page error: ' + str(e)))
+    pg.on('console', lambda m, errs=errs: errs.append(m.text) if m.type == 'error' and 'Failed to load resource' not in m.text and 'ERR_FAILED' not in m.text else None)
+    pg.goto(f'{BASE}/staff8.html?demo=1&as={who}'); pg.wait_for_selector('html[data-ready]', timeout=60000)
+    pg.evaluate(FONTS); pg.wait_for_timeout(300)
+    return ctx, pg, errs, bad
+def shot(pg, name, w):
+    pg.screenshot(path=os.path.join(SHOTS, f'{name}_{w}.png'), full_page=True)
+def undo(pg):
+    pg.locator('#toastUndo').click(); pg.wait_for_timeout(450)
+
+def edit_flow(pg, errs, bad, tag, w, phone):
+    h = '#/bill/HB1562'; go(pg, h); st = pg.evaluate(STATE, 'HB1562')
+    pg.locator('#b8EditGo').click(); pg.wait_for_timeout(200)
+    f = pg.evaluate("() => ({ form: !!document.querySelector('#b8Edit'), dis: document.querySelector('#b8Save')?.disabled, exp: document.querySelector('#b8EditGo')?.getAttribute('aria-expanded'), inForm: !!document.activeElement.closest('#b8Edit'), labels: [...document.querySelectorAll('#b8Edit label')].length, radios: document.querySelectorAll('#b8Edit input[type=radio]').length })")
+    ok(f['form'] and f['dis'] is True and f['exp'] == 'true' and f['inForm'] and f['radios'] == 8, f'{tag} {h}: step 1, Change position or lead opens the form in place (Save waits for a change, the focus is in the form) {f}')
+    check(pg, errs, bad, tag, h + ' with the form open', phone)
+    shot(pg, 'bill_edit_open_KR', w)
+    new = 'oppose' if st['pos'] != 'oppose' else 'support'
+    pg.locator(f'#b8p-{new}').check(); pg.wait_for_timeout(80)
+    ok(pg.evaluate("() => document.querySelector('#b8Save').disabled") is False, f'{tag} {h}: step 2, a pick lets Save be pressed')
+    pg.locator('#b8Save').click(); pg.wait_for_timeout(500)
+    s2 = pg.evaluate(STATE, 'HB1562'); t = pg.evaluate(TOAST); pill = pg.evaluate("() => (document.querySelector('.bill-head .bh-tags .pill') || {}).innerText || ''")
+    gone = pg.locator('#b8Edit').count() == 0
+    if s2['pos'] == new:
+        ok(gone and pill.strip() == s2['label'] and t['undo'] and ('Position: ' in t['text'] or t['text'].startswith('Saved.')), f"{tag} {h}: step 3, Save: the page shows {pill.strip()!r} at once, the toast offers Undo ({t['text'][:70]!r})")
+        undo(pg); s3 = pg.evaluate(STATE, 'HB1562')
+        ok(s3['pos'] == st['pos'] and pg.evaluate("() => (document.querySelector('.bill-head .bh-tags .pill') || {}).innerText || ''").strip() == st['label'], f"{tag} {h}: Undo puts the position back ({st['label']})")
+    else:
+        ok(gone and 'waits for an admin' in t['text'], f"{tag} {h}: step 3, Save: the position is held for an admin's yes, and the toast says so ({t['text'][:70]!r})")
+    # the lead: saved through the data layer's setLeads, so the admins' look-over holds a record
+    pg.locator('#b8EditGo').click(); pg.wait_for_timeout(200)
+    to = pg.evaluate("cur => { const o = [...document.querySelectorAll('#b8Lead option')].filter(x => x.value && x.value !== cur)[0]; return o ? { v: o.value, name: o.textContent.replace(' (you)', '') } : null; }", (st['leads'] or [''])[0])
+    pg.select_option('#b8Lead', to['v']); pg.locator('#b8Save').click(); pg.wait_for_timeout(500)
+    s4 = pg.evaluate(STATE, 'HB1562'); t = pg.evaluate(TOAST); lead = pg.evaluate("() => (document.querySelector('.bill-head .bh-lead') || {}).innerText || ''")
+    ok(s4['leads'] == [to['v']] and s4['recs'] == st['recs'] + 1 and (to['name'] in lead or 'You lead it' in lead) and f"Lead: {to['name']}" in t['text'] and (t['undo'] or len(st['leads']) > 1),
+       f"{tag} {h}: the lead changes at once ({lead.strip()!r}), with a record for the admins' look-over ({s4['recs'] - st['recs']} new) and a toast ({t['text'][:60]!r})")
+    if t['undo']:
+        undo(pg); s5 = pg.evaluate(STATE, 'HB1562')
+        ok(s5['leads'] == st['leads'] and s5['recs'] == st['recs'], f"{tag} {h}: Undo puts the lead back and takes the record away")
+    pg.locator('#b8EditGo').click(); pg.wait_for_timeout(150); pg.keyboard.press('Escape'); pg.wait_for_timeout(150)
+    ok(pg.locator('#b8Edit').count() == 0 and pg.evaluate("() => document.activeElement.id") == 'b8EditGo', f'{tag} {h}: Escape closes the form and the focus goes back to its button')
+    check(pg, errs, bad, tag, h + ' after the saves', phone)
+
+def issue_flow(pg, errs, bad, tag, w, phone):
+    h = '#/bill/HB1562'; go(pg, h); st = pg.evaluate(STATE, 'HB1562')
+    pg.locator('#b8IssGo').click(); pg.wait_for_timeout(200)
+    chips = pg.evaluate("() => [...document.querySelectorAll('#b8IssChips .b8-chip')].map(c => [c.dataset.issue, c.getAttribute('aria-pressed'), c.innerText.trim()])")
+    on = [c for c in chips if c[1] == 'true']; off = [c for c in chips if c[1] == 'false']
+    ok(len(chips) > 0 and sorted(c[0] for c in on) == sorted(st['issues']) and pg.evaluate("() => document.activeElement.id") == 'b8IssIn', f"{tag} {h}: the issues open in place: {len(chips)} chips, the bill's own {len(on)} picked first")
+    check(pg, errs, bad, tag, h + ' with the issues open', phone)
+    shot(pg, 'bill_issues_open_JM', w)
+    pick = off[0]
+    pg.locator(f'.b8-chip[data-issue="{pick[0]}"]').click(); pg.wait_for_timeout(450)
+    s2 = pg.evaluate(STATE, 'HB1562'); t = pg.evaluate(TOAST)
+    pressed = pg.evaluate("id => document.querySelector(`.b8-chip[data-issue=\"${id}\"]`)?.getAttribute('aria-pressed')", pick[0])
+    ok(pick[0] in s2['issues'] and pressed == 'true' and t['undo'] and t['text'].startswith('HB 1562 is on '), f"{tag} {h}: a pick saves at once ({t['text'][:70]!r})")
+    undo(pg); s3 = pg.evaluate(STATE, 'HB1562')
+    ok(sorted(s3['issues']) == sorted(st['issues']), f'{tag} {h}: Undo takes the bill off that issue again')
+    if on:
+        pg.locator(f'.b8-chip[data-issue="{on[0][0]}"]').click(); pg.wait_for_timeout(450)
+        s4 = pg.evaluate(STATE, 'HB1562'); t = pg.evaluate(TOAST)
+        ok(on[0][0] not in s4['issues'] and t['text'].startswith('HB 1562 is off '), f"{tag} {h}: a picked chip taken again takes the bill off ({t['text'][:60]!r})")
+        undo(pg); ok(sorted(pg.evaluate(STATE, 'HB1562')['issues']) == sorted(st['issues']), f'{tag} {h}: and Undo puts it back on')
+    pg.fill('#b8IssIn', 'zzqx'); pg.wait_for_timeout(100); none = pg.locator('#b8IssChips', has_text='No issue matches that.').count() == 1
+    pg.fill('#b8IssIn', ''); pg.wait_for_timeout(100)
+    ok(none and pg.locator('#b8IssChips .b8-chip').count() == len(chips), f'{tag} {h}: the search narrows the chips, and clearing it brings them back')
+    pg.locator('#b8IssDone').click(); pg.wait_for_timeout(150)
+    ok(pg.locator('#b8Iss').count() == 0 and pg.evaluate("() => document.activeElement.id") == 'b8IssGo', f'{tag} {h}: Close the issues closes them')
+
+def track_flow(pg, errs, bad, tag, w, phone):
+    h = '#/bill/GM1101'; go(pg, h); shot(pg, 'bill_untracked_JM', w)
+    pg.locator('#trackGo').click(); pg.wait_for_timeout(700)
+    st = pg.evaluate(STATE, 'GM1101'); t = pg.evaluate(TOAST)
+    line = pg.evaluate("() => (document.querySelector('#b8Tracked') || {}).innerText || ''")
+    ok(bool(st) and st['leads'] == [st['me']] and 'HIPHI now tracks GM 1101. You lead it.' in line and t['undo'] and 'HIPHI now tracks GM 1101' in t['text'], f"{tag} {h}: Track this bill: tracked, you lead it, the page says so ({line.strip()[:70]!r})")
+    ok(bool(st) and st['place'] == ['pl-GM1101'] and pg.locator('main a[href="#/do/pl-GM1101"]').count() == 1, f"{tag} {h}: the step Set position and issue follows, and the page opens it ({st and st['place']})")
+    check(pg, errs, bad, tag, h + ' just tracked', phone)
+    shot(pg, 'bill_tracked_JM', w)
+    undo(pg); pg.wait_for_timeout(500)
+    ok(pg.evaluate(STATE, 'GM1101') is None and pg.locator('main h1').inner_text().strip() == 'GM 1101 is not one we track.', f'{tag} {h}: Undo takes it off the tracker again')
+    pg.locator('#trackGo').click(); pg.wait_for_timeout(700)
+    pg.evaluate(GO, '#/do/pl-GM1101'); pg.wait_for_timeout(400)
+    ok(pg.locator('main h1').count() >= 1 and 'GM 1101' in pg.locator('main').inner_text() and not errs, f"{tag} #/do/pl-GM1101: tracked again, the step's own page opens ({pg.locator('main h1').first.inner_text().strip()[:50]!r}) {errs[:2]}")
+    del errs[:]; del bad[:]
+
+def admin_flow(pg, errs, bad, tag, w, phone):
+    c = pg.evaluate(HOLD_BILL)
+    if c:
+        h = '#/bill/' + c['no']; go(pg, h); before = pg.evaluate(STATE, c['no'])
+        pg.locator('#b8EditGo').click(); pg.wait_for_timeout(150); pg.locator(f"#b8p-{c['to']}").check(); pg.locator('#b8Save').click(); pg.wait_for_timeout(500)
+        after = pg.evaluate(STATE, c['no'])
+        ok(before['holds'] == 0 and after['pos'] == c['to'] and after['holds'] >= 1, f"{tag} {h}: the position crossed sides after a letter was approved, so Check your testimony follows ({after['holds']} held)")
+        undo(pg); back = pg.evaluate(STATE, c['no'])
+        ok(back['pos'] == before['pos'] and back['holds'] == 0, f'{tag} {h}: Undo puts the position back and the letter is no longer held')
+    else: ok(True, f'{tag}: no bill on the practice copy has an approved letter to hold (nothing to try)')
+    nl = pg.evaluate(NOLEAD)
+    if nl:
+        h = '#/bill/' + nl['no']; go(pg, h)
+        a = pg.evaluate("() => ({ take: document.querySelector('#b8Take')?.getAttribute('href'), give: document.querySelector('#b8Give')?.getAttribute('href'), words: [...document.querySelectorAll('.bh-acts .btn')].map(x => x.innerText.trim()) })")
+        ok(a['take'] == f"#/team/bill/{nl['id']}" and a['give'] == f"#/team/give/{nl['id']}" and 'Change position' in a['words'] and 'Take it' in a['words'] and 'Give to…' in a['words'], f"{tag} {h}: a bill with no lead offers Take it and Give to… (Team's pages) and Change position {a['words']}")
+        check(pg, errs, bad, tag, h + ' (no lead)', phone)
+    else: ok(True, f'{tag}: every tracked bill has a lead on the practice copy (nothing to try)')
+
+with sync_playwright() as p:
+    br = p.chromium.launch()
+    for w, hgt in [(1440, 900), (390, 844)]:
+        phone = w < 900
+        for who in PEOPLE:
+            tag = f'R-431 {w}x{hgt} {who}'
+            try:
+                ctx, pg, errs, bad = open_as(br, who, w, hgt)
+            except Exception as e:
+                ok(False, f'{tag}: the app did not start ({str(e)[:80]})'); continue
+            try:
+                go(pg, '#/bill/HB1562'); st = pg.evaluate(STATE, 'HB1562')
+                has = pg.locator('#b8EditGo').count() == 1
+                ok(has == st['may'] and pg.locator('#b8IssGo').count() == 1, f"{tag} #/bill/HB1562: Change position or lead {'shows' if has else 'does not show'} (the lead, the issue's owner or an admin: {st['may']}); the issues button shows for everyone")
+                if who == 'KR' and st['may']: edit_flow(pg, errs, bad, tag, w, phone)
+                if who == 'JM': issue_flow(pg, errs, bad, tag, w, phone); track_flow(pg, errs, bad, tag, w, phone)
+                if who == 'NT': admin_flow(pg, errs, bad, tag, w, phone)
+            except Exception as e:
+                ok(False, f'{tag}: the checks stopped: {str(e)[:260]}')
             ctx.close()
     br.close()
 

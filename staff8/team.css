@@ -1,1 +1,117 @@
 /* staff8 · Team (R-431): teammates' late steps, bills nobody leads, hand-offs (also #/give, #/waiting, #/suggested). Only this page's own rules; the look is tokens.css and base.css. */
+
+/* ---- the head: Team, its one line, and the two ways to look ---- */
+.team-head { display: flex; align-items: flex-end; justify-content: space-between; flex-wrap: wrap; gap: var(--s4) var(--s6); margin-bottom: var(--s6); }
+.team-head .lede { margin-top: var(--s1); }
+.team .kick { margin-bottom: var(--s2); }
+.team .kick .count { margin-left: var(--s1); }
+
+/* ---- One at a time: the list, and the picked sheet beside it ---- */
+.team-cols { display: grid; grid-template-columns: minmax(300px, 420px) minmax(0, 1fr); gap: var(--gutter); align-items: start; }
+.team-list { min-width: 0; }
+.team-sec + .team-sec { margin-top: var(--s6); }
+.team-rows { list-style: none; }
+.team-rows > li + li { border-top: 1px solid var(--line); }
+.team-row { align-items: flex-start; }
+.team-row .row-i { min-height: 24px; }
+.team-row .row-r { display: inline-flex; align-items: center; gap: var(--s1); }
+.team-row .row-r svg { width: 16px; height: 16px; }
+.team-row .row-t { overflow-wrap: anywhere; }
+.team-more { margin-top: var(--s1); color: var(--mut); font-size: var(--t-16); }
+.team-calm { background: var(--card); border: 1px solid var(--line); border-radius: var(--r-card); padding: var(--s6); }
+
+/* ---- a sheet: one thing to do with the one picked ---- */
+.team-sheet { background: var(--card); border: 1px solid var(--line); border-radius: var(--r-card); padding: var(--s6) var(--s7); min-width: 0; }
+.team-sheet.alone { background: none; border: 0; border-radius: 0; padding: 0; }
+.team-h { font: 500 var(--t-28)/var(--lh-tight) var(--serif); letter-spacing: -.01em; text-wrap: balance; }
+h1.team-h { font-size: var(--t-32); }
+.team-h2 { font: var(--h3); margin-top: var(--s6); }
+.team-bill { margin-top: var(--s2); font-size: var(--t-17); }
+.team-p { margin-top: var(--s4); max-width: 38em; text-wrap: pretty; }
+.team-mut { color: var(--mut); }
+.team-fnote { margin-top: var(--s3); color: var(--mut); font-size: var(--t-16); line-height: 1.45; max-width: 40em; text-wrap: pretty; }
+.team .kv { margin-top: var(--s5); }
+.team-due { display: flex; align-items: flex-start; gap: var(--s2); margin-top: var(--s5); padding: var(--s3) var(--s4); border: 1px solid var(--line); border-radius: var(--r-box); background: var(--paper-2); }
+.team-due svg { flex: none; margin-top: 2px; }
+.team-due strong { font-weight: 700; margin-right: var(--s1); }
+.team-due span { color: var(--mut); }
+.team-due.amber { background: var(--ysoft); border-color: var(--yline); }
+.team-due.amber strong, .team-due.amber svg { color: var(--gold); }
+.team-due.hot { background: var(--csoft); border-color: var(--cline); }
+.team-due.hot strong, .team-due.hot svg { color: var(--coral); }
+.team-say { display: flex; align-items: flex-start; gap: var(--s3); margin-top: var(--s5); padding: var(--s4); border: 1px solid var(--line); border-radius: var(--r-box); background: var(--paper); }
+.team-say-who { font-weight: 700; }
+.team-told { display: inline-flex; align-items: center; gap: var(--s1); min-height: var(--tap); color: var(--green); font-weight: 700; }
+
+/* ---- done, and the words each person is told ---- */
+.team-tick { display: grid; place-items: center; width: 44px; height: 44px; margin-bottom: var(--s4); border-radius: 50%; background: var(--gsoft); border: 1px solid var(--gline); color: var(--green); }
+.team-msgs { margin-top: var(--s5); padding: var(--s4) var(--s5); border: 1px solid var(--line); border-radius: var(--r-box); background: var(--paper); }
+.team-sheet.alone .team-msgs, .wrap.reading > .team-msgs, .wrap.reading > .team-done > .team-msgs { background: var(--card); }
+.team-msg + .team-msg { margin-top: var(--s4); padding-top: var(--s4); border-top: 1px solid var(--line); }
+.team-msg-to { font: 700 var(--t-14)/1.4 var(--sans); letter-spacing: var(--track); text-transform: uppercase; color: var(--mut); margin-bottom: var(--s1); }
+/* Waiting on others: "Take it back" sits apart from the testimony's button (staff7's R-413 fix: not crowded together) */
+.team-takeback { margin-top: var(--s6); padding-top: var(--s4); border-top: 1px solid var(--line); }
+
+/* ---- the people to pick from ---- */
+.team-pick { list-style: none; display: grid; gap: var(--s2); margin-top: var(--s5); }
+.team-who { display: flex; align-items: center; gap: var(--s3); width: 100%; min-height: 56px; padding: var(--s2) var(--s4); border: 1px solid var(--line); border-radius: var(--r-box); background: var(--card); text-align: left; cursor: pointer; transition: background var(--fast), border-color var(--fast); }
+.team-who:hover { border-color: var(--green); }
+.team-who.on { background: var(--gsoft); border-color: var(--green); box-shadow: inset 0 0 0 1px var(--green); }
+.team-who-n { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 var(--s3); min-width: 0; flex: 1; }
+.team-who-l { color: var(--mut); font-size: var(--t-16); }
+.team-flag { display: inline-flex; align-items: center; gap: var(--s1); color: var(--green); font-size: var(--t-16); font-weight: 600; }
+.team-flag svg { width: 16px; height: 16px; }
+.team-who-t { flex: none; color: var(--green); visibility: hidden; }
+.team-who.on .team-who-t { visibility: visible; }
+.team-who-go { flex: none; color: var(--mut); }
+.team-err { margin-top: var(--s3); color: var(--coral); font-weight: 600; }
+
+/* ---- Many at once ---- */
+.team-tool { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--s3) var(--s5); margin-bottom: var(--s6); }
+.team-f { display: grid; gap: var(--s1); min-width: 0; }
+.team-f > span { color: var(--mut); font-size: var(--t-16); font-weight: 600; }
+.team-f select { max-width: 100%; width: 240px; }
+.team-all { display: inline-flex; align-items: center; gap: var(--s2); min-height: var(--tap); margin-left: auto; font-weight: 600; cursor: pointer; }
+.team-mrows { list-style: none; border: 1px solid var(--line); border-radius: var(--r-card); background: var(--card); overflow: hidden; }
+.team-mrows > li + li { border-top: 1px solid var(--line); }
+.team-m { display: grid; grid-template-columns: 18px minmax(0, 2.2fr) minmax(0, 1.8fr) minmax(0, 1.2fr) minmax(0, 1.6fr); align-items: center; gap: var(--s2) var(--s4); min-height: 52px; padding: var(--s2) var(--s4); cursor: pointer; transition: background var(--fast); }
+.team-m:hover { background: var(--paper-2); }
+.team-m.on { background: var(--gsoft); }
+.team-m-b { overflow-wrap: anywhere; }
+.team-m-i, .team-m-w { color: var(--mut); font-size: var(--t-16); }
+.team-foot { position: sticky; bottom: 0; display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2) var(--s4); margin-top: var(--s5); padding: var(--s3) 0; background: var(--paper); border-top: 1px solid var(--line); }
+.team-picked { margin-right: auto; font-weight: 600; }
+
+/* ---- the admins' look-over of lead changes ---- */
+.team-lcs { list-style: none; margin-top: var(--s5); border: 1px solid var(--line); border-radius: var(--r-card); background: var(--card); }
+.team-lc { display: flex; align-items: flex-start; gap: var(--s3); padding: var(--s4) var(--s5); }
+.team-lc + .team-lc { border-top: 1px solid var(--line); }
+.team-lc-t { flex: 1; min-width: 0; }
+.team-lc-1 { overflow-wrap: anywhere; }
+.team-lc-2 { color: var(--mut); font-size: var(--t-16); }
+.team-lc-2 .btn.link { min-height: 0; font-size: inherit; display: inline; }
+.team-lc-bills { margin: var(--s2) 0 0 var(--s5); font-size: var(--t-16); }
+.team-lc-a { display: flex; flex: none; gap: var(--s2); }
+
+/* ---- a phone ---- */
+@media (max-width: 899px) {
+  .team-head { align-items: flex-start; flex-direction: column; margin-bottom: var(--s5); }
+  .team-sheet { padding: var(--s5); }
+  .team-sheet.alone { padding: 0; }
+  .team-row { flex-wrap: wrap; }
+  .team-row .row-r { flex-basis: 100%; margin-left: 0; padding-left: calc(var(--av-sm) + var(--s3)); white-space: normal; }
+  .team .kv > div { grid-template-columns: minmax(0, 1fr); gap: 0; }
+  .team-f { flex: 1 1 100%; }
+  .team-f select { width: 100%; }
+  .team-all { margin-left: 0; }
+  .team-m { grid-template-columns: 18px minmax(0, 1fr); align-items: start; padding: var(--s3) var(--s4); }
+  .team-m > input { margin-top: 3px; }
+  .team-m > span { grid-column: 2; }
+  .team-foot { bottom: calc(var(--tabs-h) + env(safe-area-inset-bottom, 0px)); }
+  .team-foot .btn { flex: 1 1 auto; }
+  .team-picked { flex-basis: 100%; }
+  .team-lc { flex-wrap: wrap; }
+  .team-lc-a { flex-basis: 100%; padding-left: calc(var(--av-sm) + var(--s3)); }
+  .team-lc-a .btn { flex: 1; }
+  .team-lc-2 .btn.link { display: inline-flex; min-height: var(--tap); }
+}
