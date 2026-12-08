@@ -151,6 +151,24 @@
 /* less bold (C8): names and headings keep their weight; times, status lines and state words are regular in their colour */
 .cal .state, .cal .row-r { font-weight: 400; }
 .cal .cal-go { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2) var(--s4); }
+/* an admin's "Add a teammate" (R-431, as staff7's hearing page): a fold under who is going, its summary a link's look; the team's names
+   are toggles, a check when going and a plus when not (act.css's chips, in the Calendar's own names; .cal-chip is the week's deadline) */
+.cal .cal-add { margin-top: var(--s1); }
+.cal .cal-add > summary { display: inline-flex; align-items: center; gap: var(--s2); min-height: var(--tap); color: var(--green); font-weight: 600; cursor: pointer; list-style: none; }
+.cal .cal-add > summary::-webkit-details-marker { display: none; }
+.cal .cal-add > summary span { text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 1px; }
+.cal .cal-add > summary:hover span { text-decoration-thickness: 2px; }
+.cal .cal-add > summary svg { flex: none; width: 18px; height: 18px; }
+.cal .cal-add > summary .chev { transition: transform var(--fast) var(--ease); }
+.cal .cal-add[open] > summary .chev { transform: rotate(180deg); }
+.cal .cal-add-h { margin-top: var(--s1); color: var(--mut); font-size: var(--t-16); }
+.cal .cal-addl { list-style: none; display: flex; flex-wrap: wrap; gap: var(--s2); margin-top: var(--s3); }
+.cal .cal-addn { display: inline-flex; align-items: center; gap: var(--s2); max-width: 100%; min-height: var(--tap); padding: var(--s1) var(--s4); border: 1px solid var(--edge); border-radius: var(--r-pill); background: var(--card); color: var(--ink); font: inherit; font-weight: 600; text-align: left; cursor: pointer; transition: border-color var(--fast), background var(--fast); }
+.cal .cal-addn svg { flex: none; width: 18px; height: 18px; color: var(--mut); }
+.cal .cal-addn:hover { border-color: var(--green); }
+.cal .cal-addn[aria-pressed="true"] { border-color: var(--green); background: var(--gsoft); color: var(--green); }
+.cal .cal-addn[aria-pressed="true"] svg { color: var(--green); }
+.cal .cal-addn:disabled { cursor: progress; opacity: .6; }
 .cal .cal-h3 { margin: var(--s5) 0 var(--s2); }   /* a kicker (.kick) naming a part of the background */
 .cal .cal-h3:first-child { margin-top: 0; }
 .cal .cal-agenda { display: grid; gap: var(--s2); }

@@ -262,12 +262,14 @@ function bindCal(root, ctx) {
   wireOnce();
 }
 // Once for the module: Escape and a click outside close an open teammate list (the frame leaves Escape to a page while a details.pop is open).
+// Escape also closes the hearing page's "Add a teammate" fold, before it would leave the page; a click outside leaves that one open, as
+// staff7's does, since it stays open while names are picked.
 let wired = false;
 function wireOnce() {
   if (wired) return; wired = true;
   document.addEventListener('keydown', e => {
     if (e.key !== 'Escape' || e.defaultPrevented) return;
-    const d = document.querySelector('details.cal-mate[open]'); if (!d) return;
+    const d = document.querySelector('details.cal-mate[open], details.cal-add[open]'); if (!d) return;
     e.preventDefault(); d.open = false; d.querySelector('summary')?.focus({ preventScroll: true });
   });
   document.addEventListener('pointerdown', e => { const d = document.querySelector('details.cal-mate[open]'); if (d && !d.contains(e.target)) d.open = false; });

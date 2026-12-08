@@ -55,12 +55,14 @@ const title7 = l => (l.chamber === 'S' ? 'Sen. ' : 'Rep. ') + l.name;
 const RANK = { chair: 0, vice_chair: 1 };   // a chair of one committee and a member of the other: the chair's seat is the one that matters here
 const seatIn = (l, code, role) => { const m = (S.committeeMembers || []).filter(x => String(x.legislator_id) === String(l.id) && codesOf(code).includes(x.committee) && (!role || x.role === role)).sort((x, y) => (RANK[x.role] ?? 2) - (RANK[y.role] ?? 2))[0];
   return m ? `${m.role === 'chair' ? 'Chair' : m.role === 'vice_chair' ? 'Vice chair' : 'Member'}, ${cfull(m.committee)}` : ''; };
-/** peopleBox(title, ids, code, note): the chairs (or the vice chair) with their seat, office, phone and email: the quiet pair, never a button */
+/** peopleBox(title, ids, code, note): the chairs (or the vice chair) with their seat, office, phone and email: the quiet pair, never a button.
+ *  Each name opens the lawmaker's own page in staff8 (#/lawmaker/<id>, R-431), as staff7's ask page links each chair to theirs
+ *  (staff7/do_ask.js chairBlock) and as the Calendar's committee names do. */
 export function peopleBox(title, ids, code, { note = '' } = {}) {
   const ls = [...new Set(ids.map(String))].map(legOf).filter(Boolean);
   if (!ls.length) return sbox(title, `<p class="act-quiet">No one is listed for ${esc(cmteOnly(code))} yet.</p>`);
   const one = l => { const tel = String(l.phone || '').trim(), mail = String(l.email || '').trim();
-    return `<li class="act-who"><b>${esc(title7(l))}</b>${seatIn(l, code) ? `<span>${esc(seatIn(l, code))}</span>` : ''}${l.room ? `<span>Room ${esc(l.room)}</span>` : ''}`
+    return `<li class="act-who"><a class="act-nm" href="#/lawmaker/${esc(enc(l.id))}"><b>${esc(title7(l))}</b></a>${seatIn(l, code) ? `<span>${esc(seatIn(l, code))}</span>` : ''}${l.room ? `<span>Room ${esc(l.room)}</span>` : ''}`
       + `${tel || mail ? `<span class="act-reach">${tel ? `<a href="tel:${esc(tel.replace(/[^\d+]/g, ''))}">${ic('phone')}${esc(tel)}</a>` : ''}${mail ? `<span class="act-ad">${ic('mail')}${esc(mail)}</span>` : ''}</span>` : ''}</li>`; };
   return sbox(title, `<ul class="act-people">${ls.map(one).join('')}</ul>${note ? `<p class="act-quiet">${esc(note)}</p>` : ''}`);
 }
@@ -152,7 +154,7 @@ export function fresh(ctx) {
 export function donePage(ctx, key) {
   const d = mem.done[key]; if (!d) return null;
   const open = ctx.steps(), nx = homeRows(open)[0] || laterRows(open)[0];
-  const go = nx ? (nx.href && /^(finish|publish)$/.test(nx.kind) ? nx.href : `#/do/${enc(nx.id)}`) : '';
+  const go = nx ? (nx.href && /^(finish|publish)$/.test(nx.kind) ? ctx.place(nx.href) : `#/do/${enc(nx.id)}`) : '';   // a new issue: its own page in staff8 (R-431)
   const next = d.next != null ? d.next : nx
     ? `<p class="kick">Next up</p>${btn({ label: nx.verb, kind: 'filled', href: go, icon: 'arrow-right' })}<p class="act-nx">${esc(nx.name)}${nx.no ? ` <span class="bn-no">· ${esc(nx.no)}</span>` : ''}</p>`
     : `<p class="act-nx">Nothing else needs you right now.</p>${btn({ label: 'Go to Home', kind: 'quiet', href: '#/', icon: 'house' })}`;

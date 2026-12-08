@@ -9,7 +9,7 @@ import { homeModel, nextHearing, headline, waitText, withMe } from '../staff7/ho
 import { LABEL, pastDue, laterWords, dayTime, left, cmteWords, weekBounds, first, billName as nameOf, billNo } from '../staff7/steps.js';
 import { dateWords, daysTo, sessionDates, touchMap } from '../staff7/words.js';
 import { teamCounts } from '../staff7/team_data.js';
-import { homeNeedsYou } from '../staff7/public_data.js';
+import { homeNeedsYou, HOME_APPROVE, HOME_PUBLISH, HOME_FIX } from '../staff7/public_data.js';
 import { needsHearing, deadlineOf } from '../staff7/standing.js';
 import { clean } from '../staff7/issues.js';
 import { hooks7 } from '../staff7/sort_data.js';
@@ -31,8 +31,11 @@ const numWord = n => NUM[n] || String(n);
 const nb = s => String(s).replace(/(next due )(.*)$/, (_, a, d) => a + d.replace(/ /g, ' '));   // "PM" never alone on a second line
 const billHref = b => `#/bill/${billRef(b).split('/').map(enc).join('/')}`;
 const LETTER = new Set(['write', 'resubmit', 'approve', 'second', 'file', 'missed', 'stale']);
-// the one button's words: staff7's LABEL for a letter, and a verb for the other steps
-const BUTTON = { ...LABEL, ask: 'Ask the chair', chairfu: 'Follow up', decide: 'Decide what next', check: 'Check it', place: 'Set position and issue' };
+// the one button's words: staff7's LABEL for a letter, and a verb for the other steps. A new issue to finish or publish opens the draft's
+// own page (staff8's #/issue/<id> since R-431); the button names the act done there, as every other card's does.
+const BUTTON = { ...LABEL, ask: 'Ask the chair', chairfu: 'Follow up', decide: 'Decide what next', check: 'Check it', place: 'Set position and issue', finish: 'Finish the draft', publish: 'Publish the issue' };
+// a public change's button: an admin looks a held change over (approve it or send it back); a change sent back is the writer's to fix
+const PUB_BUTTON = { [HOME_APPROVE]: 'Look it over', [HOME_PUBLISH]: 'Look it over', [HOME_FIX]: 'Fix the words' };
 
 // ---------------------------------------------------------------------------------- why it is yours, by kind
 function whyLead(s, me) {
@@ -87,12 +90,12 @@ const needWords = at => { const now = Date.now(); return at <= now ? `needed ${l
 // ---------------------------------------------------------------------------------- one To do entry -> one card model
 function itemOf(x, me, ctx) {
   if (x.type === 'step') {
-    const s = x.s, ext = !!s.href, many = s.kind === 'ask' && s.members?.length > 1, href = ext ? ctx.staff7(s.href) : `#/do/${enc(s.id)}`;
+    const s = x.s, many = s.kind === 'ask' && s.members?.length > 1, href = s.href ? ctx.place(s.href) : `#/do/${enc(s.id)}`;   // R-431: a step that names its own place (finish, publish) opens staff8's page for it
     return { id: s.id, type: 'step', kind: s.kind, step: s, kicker: s.verb, title: and(s.name), no: s.no, bill: many ? null : s.bill, href,
       facts: many ? s.members.map(k => `${k.name} · ${k.no}`).join('; ') + '.' : LETTER.has(s.kind) ? hearingFacts(s.hearing) : '',
       reason: reasonOf(s, me), tone: toneOf(s), clock: s.at == null && !pastDue(s) ? '' : undefined, when: whenOf(s), time: rowTime(s),
       today: pastDue(s) || (s.at != null && s.at - Date.now() < DAY),   // the spec's rule: "need you today" counts only what is due within a day
-      button: { label: ext ? 'Open it in staff7' : s.kind === 'write' && !s.draft ? 'Start writing' : BUTTON[s.kind] || 'Open the step', href },   // no letter yet: nothing to send, so the letter page's own first words
+      button: { label: s.kind === 'write' && !s.draft ? 'Start writing' : BUTTON[s.kind] || 'Open the step', href },   // no letter yet: nothing to send, so the letter page's own first words
       link: !many && s.bill ? { label: 'Open the bill', href: billHref(s.bill) } : null };
   }
   if (x.type === 'hearing') {
@@ -102,12 +105,12 @@ function itemOf(x, me, ctx) {
       clock: `<div class="clock calm"><b>${esc(clockOf(hr.at))}</b><span>today</span><small>${esc(ahead ? `Starts in ${mins(left(hr.at))}` : `Started ${mins(left(hr.at))} ago`)}</small></div>`,
       when: `a hearing at ${clockOf(hr.at)}`, time: clockOf(hr.at), today: true, button: { label: 'Open the hearing', href }, link: { label: 'Open the bill', href: billHref(hr.b) } };
   }
-  // the entries staff7 owns (spec section 9): a public change, the lead changes. Each opens the same place there.
+  // a public change and the lead changes: each opens staff8's own page for it (R-431: public mode's change page, Team's look-over)
   const base = { type: x.type, kind: x.type, step: null, bill: null, facts: '', tone: 'calm', clock: '', when: '', time: '', today: false, link: null, no: '' };
-  if (x.type === 'public') { const href = ctx.staff7(x.p.href);
-    return { ...base, id: `p-${x.p.href}`, kicker: x.p.verb, title: x.p.name, no: x.p.no, href, reason: (x.p.lines || []).join(' ') || 'Public words are checked and published in staff7’s public mode.', button: { label: 'Open it in staff7', href } }; }
-  if (x.type === 'leads') { const href = ctx.staff7('#/do/leads');
-    return { ...base, id: 'leads', kicker: 'Lead changes', title: `Look over ${x.n} lead ${x.n === 1 ? 'change' : 'changes'}`, href, reason: 'Teammates handed bills to each other. An admin looks each change over.', button: { label: 'Open it in staff7', href } }; }
+  if (x.type === 'public') { const href = ctx.place(x.p.href);   // #/public/change/<id>, or a sent-back bill's #/public/bill/<no>
+    return { ...base, id: `p-${x.p.href}`, kicker: x.p.verb, title: x.p.name, no: x.p.no, href, reason: (x.p.lines || []).join(' ') || 'Public words are checked and published in public mode.', button: { label: PUB_BUTTON[x.p.verb] || 'Look it over', href } }; }
+  if (x.type === 'leads') { const href = '#/team/changes';
+    return { ...base, id: 'leads', kicker: 'Lead changes', title: `Look over ${x.n} lead ${x.n === 1 ? 'change' : 'changes'}`, href, reason: 'Teammates handed bills to each other. An admin looks each change over.', button: { label: x.n === 1 ? 'Look it over' : 'Look them over', href } }; }
   return null;
 }
 
@@ -157,7 +160,7 @@ export function todayModel(ctx) {
   // Sort new bills is a standing chore with no clock, not one of today's cards: it is its own quiet line (the List's last row), and the
   // headline counts what the cards show, so "3 steps need you today." always sits over three cards and a quiet day stays one line.
   const sortX = m.todo.find(x => x.type === 'sort'), todo = m.todo.filter(x => x.type !== 'sort'), hl = headline({ ...m, todo });
-  const sort = sortX ? { n: sortX.n, text: `Sort ${sortX.n} new ${sortX.n === 1 ? 'bill' : 'bills'} in staff7`, href: ctx.staff7('#/issues/new') } : null;
+  const sort = sortX ? { n: sortX.n, text: `Sort ${sortX.n} new ${sortX.n === 1 ? 'bill' : 'bills'}`, href: '#/sort' } : null;   // staff8's own Sort new bills (R-431)
   const items = todo.map(x => itemOf(x, me, ctx)).filter(Boolean), n = items.length;
   // the end of the list: "After these four, nothing else is waiting on you today." only when all four are today's; a list that holds
   // tomorrow's approvals says only what is true of today (R-430 fix check: Jess's rows were due tomorrow under "One step needs you today.")
@@ -165,8 +168,10 @@ export function todayModel(ctx) {
   const later = m.later.length ? { n: m.later.length, words: nb(laterWords(m.later)), ids: new Set(m.later.map(s => s.id)) } : null;
   const waiting = m.waiting.map(w => ({ id: w.id, title: and(w.name), no: w.no || '', at: w.at != null ? new Date(w.at).getTime() : null,
     line: w.kind === 'public' || w.kind === 'ask' ? w.line : waitText(w).replace(/ · needed .*$/, '') + (w.at != null ? ` · ${needWords(new Date(w.at).getTime())}` : ''),
-    href: w.kind === 'ask' ? w.href : w.kind === 'letter' && w.b && w.h ? `#/letter/${enc(w.b.id)}/${enc(w.h.id)}` : ctx.staff7(w.href || `#/waiting/${enc(w.id)}`) }));
-  const suggested = m.suggested.map(x => ({ id: x.id, title: x.verb, sub: [x.name, x.no].filter(Boolean).join(' · '), icon: x.icon || 'lightbulb', href: ctx.staff7(x.href || `#/suggested/${enc(x.id)}`) }));
+    // a letter opens its letter page; an ask its reply page, a public change or a draft issue its own page; any other its Waiting on others page
+    href: w.kind === 'letter' && w.b && w.h ? `#/letter/${enc(w.b.id)}/${enc(w.h.id)}` : ctx.place(w.href || `#/waiting/${enc(w.id)}`) }));
+  // the public ask opens the bill's public words at the ask (#/public/bill/<no>?ask=1), Write public words the list; any other its Suggested page
+  const suggested = m.suggested.map(x => ({ id: x.id, title: x.verb, sub: [x.name, x.no].filter(Boolean).join(' · '), icon: x.icon || 'lightbulb', href: ctx.place(x.href || `#/suggested/${enc(x.id)}`) }));
   // "N steps need you today." counts steps only, and only those due within a day (spec section 1): a hearing, a public change, the
   // lead changes and a waiting row are not steps, so the headline and the lede never count the same things two ways (R-430 fix round
   // 2, H1). Approvals and second looks due tomorrow, or a hearing with no step due, are "You're on top of it." and the lede or the
@@ -186,7 +191,7 @@ export function todayModel(ctx) {
   if (!n) {
     const nx = [...m.later].sort((x, y) => (x.at ?? Infinity) - (y.at ?? Infinity))[0];
     if (nx && hl.plain) { const head = `Your next step is ${nx.verb} on ${nx.name}`, no = nx.no && !/ bills$/.test(nx.no) ? nx.no : '';
-      lede = and(hl.plain.startsWith(head) && no ? `${head} · ${no}${hl.plain.slice(head.length)}` : hl.plain); ledeHref = nx.href ? ctx.staff7(nx.href) : `#/do/${enc(nx.id)}`;
+      lede = and(hl.plain.startsWith(head) && no ? `${head} · ${no}${hl.plain.slice(head.length)}` : hl.plain); ledeHref = nx.href ? ctx.place(nx.href) : `#/do/${enc(nx.id)}`;
       if (later && later.n === 1) later.hide = true; }   // the later line would only repeat that sentence
     else lede = hl.plain || '';
     const nh = nextHearing(me); if (nh) nexts.push({ text: `Your next hearing is ${dayTime(nh.h.scheduled_at)}: ${and(nameOf(nh.b))} · ${billNo(nh.b)}, ${cmte(nh.h.committee)}.`, href: `#/calendar/hearing/${enc(nh.h.id)}` });
@@ -276,12 +281,15 @@ export const todoRow = (it, cur = '') => `<li data-id="${esc(it.id)}">${row({ hr
   right: esc(it.time), current: cur === it.href, tone: it.tone === 'calm' ? '' : it.tone })}</li>`;
 /** thenHTML(items) -> the Guide's compact rows for everything after the first card, under a small "Then": the time or the state on the
  *  left in the clock's colour, the verb, the bill and its number; the row is the link to the step. One line on a laptop. */
-export const thenHTML = items => !items.length ? '' : `<h2 class="kick then-h" id="hgThen">Then</h2><ol class="home-then" aria-labelledby="hgThen" data-list="todo">${items.map(it => { const no = it.no && !/ bills$/.test(it.no) ? it.no : '', w = it.time || (it.step ? 'No due date' : /staff7\.html/.test(it.href || '') ? 'In staff7' : '');   // a row done in staff7 says so where its time would be, not an empty hole
-  return `<li data-id="${esc(it.id)}" data-kind="${esc(it.kind)}"><a class="then-i${it.tone === 'calm' ? '' : ' ' + it.tone}" href="${esc(it.href)}" title="${esc(`${it.kicker}: ${it.title}${no ? ` · ${no}` : ''}`)}"><span class="then-w${it.time ? '' : ' none'}">${esc(w)}</span><span class="then-m"><b>${esc(it.kicker)}</b> <span class="then-b"><span class="then-t">${esc(it.title)}</span>${no ? ` <span class="bn-no">· ${esc(no)}</span>` : ''}</span></span>${ic('chevron-right')}</a></li>`; }).join('')}</ol>`;
+export const thenHTML = items => !items.length ? '' : `<h2 class="kick then-h" id="hgThen">Then</h2><ol class="home-then" aria-labelledby="hgThen" data-list="todo">${items.map(it => { const no = it.no && !/ bills$/.test(it.no) ? it.no : '';
+  // a row with no clock (a follow-up, a new issue, a public change, the lead changes) shows no time word, as Nate decided for Home's rows
+  // (R-413, 28 Nov: "No time word on those rows") and as staff7's Home and the List's rows do; the empty slot keeps the verbs in one column
+  const w = it.time ? `<span class="then-w">${esc(it.time)}</span>` : '<span class="then-w none" aria-hidden="true"></span>';
+  return `<li data-id="${esc(it.id)}" data-kind="${esc(it.kind)}"><a class="then-i${it.tone === 'calm' ? '' : ' ' + it.tone}" href="${esc(it.href)}" title="${esc(`${it.kicker}: ${it.title}${no ? ` · ${no}` : ''}`)}">${w}<span class="then-m"><b>${esc(it.kicker)}</b> <span class="then-b"><span class="then-t">${esc(it.title)}</span>${no ? ` <span class="bn-no">· ${esc(no)}</span>` : ''}</span></span>${ic('chevron-right')}</a></li>`; }).join('')}</ol>`;
 /** laterHTML(t, { current }) -> the one quiet line for the later steps; it opens the full list. Not drawn on a quiet day whose one later
  *  step the lede already names and links (later.hide), unless force: the List's left list draws it while that step is open, to mark it. */
 export const laterHTML = (t, { current = false, force = false } = {}) => !t.later || (t.later.hide && !force) ? '' : `<p class="home-later"><a href="#/later"${current ? ' aria-current="true"' : ''}><span>${esc(t.items.length ? t.later.words : `Nothing today · ${t.later.words}`)}</span>${ic('chevron-right')}</a></p>`;
-/** sortHTML(t) -> "Sort N new bills", for a person who sorts while some wait: a quiet line that opens staff7's Sort new bills. */
+/** sortHTML(t) -> "Sort N new bills", for a person who sorts while some wait: a quiet line that opens Sort new bills (#/sort). */
 export const sortHTML = t => !t.sort ? '' : `<p class="home-later home-sort"><a href="${esc(t.sort.href)}"><span>${esc(t.sort.text)}</span>${ic('chevron-right')}</a></p>`;
 export const waitingRows = (t, cur = '') => `<ul class="home-rows">${t.waiting.map(w => `<li>${row({ href: w.href, title: w.title, no: w.no, sub: esc(w.line), icon: 'hourglass', current: cur === w.href })}</li>`).join('')}</ul>`;
 export const suggestedRows = t => `<ul class="home-rows">${t.suggested.map(x => `<li>${row({ href: x.href, title: x.title, sub: esc(x.sub), icon: x.icon })}</li>`).join('')}</ul>`;
@@ -319,10 +327,10 @@ export function weekHTML(ctx, { h = 3, cap: CAP = 3, t = null, waiting = false }
   return `<div class="wk"><div class="wk-row"><h${h} class="wk-l">Testimony due</h${h}>${due}</div><div class="wk-row"><h${h} class="wk-l">Hearings</h${h}>${hear}</div>${dls}</div>`
     + `<p class="wk-all">${btn({ label: 'Open the week', kind: 'link', href: '#/calendar' })}</p>`;
 }
-/** teamHTML(ctx) -> the one Team line; it opens staff7's Team. */
+/** teamHTML(ctx) -> the one Team line; it opens Team (#/team). */
 export function teamHTML(ctx) {
   const line = teamOf(ctx);
-  return `<p class="home-team"><a href="${esc(ctx.staff7('#/team'))}">${esc(line || 'None of your teammates’ steps is late or due within a day')}</a></p>`;
+  return `<p class="home-team"><a href="#/team">${esc(line || 'None of your teammates’ steps is late or due within a day')}</a></p>`;
 }
 /** movedHTML(ctx) -> { title, html }: what moved on my bills since the last working day, in plain words. */
 export function movedHTML(ctx) {

@@ -11,17 +11,19 @@
 #    Resubmit (WALKH-5); Back's trail calls this page "the letter" and the kicker names the act and the committee (S3); a link to the
 #    hearing page (S8); a done stage has its own address, so the browser's Back returns to the current stage (WALKH-10); the stage
 #    heading is the shared --h2 (C4).
+# F. R-431 (LINKS): no letter page links to staff7 or names it (checked on every page in A); a letter on a bill nobody leads says so and
+#    its "Give it to someone" opens Team's Give to for that bill in staff8 (#/team/give/<bill id>), in this tab.
 # Every request that is not this server or Google Fonts is blocked, and counts as a failure.
-#   python3 tests/staff8_letter.py [base] [--shots]     base defaults to http://127.0.0.1:8871 ; --shots writes shots-r430/letter/*.png
+#   python3 tests/staff8_letter.py [base] [--shots]     base defaults to http://127.0.0.1:8872 ; --shots writes shots-r431/links/letter-*.png
 import os, sys
 from playwright.sync_api import sync_playwright
 
 args = [a for a in sys.argv[1:] if not a.startswith('--')]
 SHOTS = '--shots' in sys.argv
-BASE = (args[0] if args else 'http://127.0.0.1:8871').rstrip('/')
+BASE = (args[0] if args else 'http://127.0.0.1:8872').rstrip('/')
 PEOPLE = ['NT', 'KR', 'JS', 'JM', 'KV', 'MR']
 SIZES = [(1440, 900), (1280, 800), (390, 844)]
-OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'shots-r430', 'letter')
+OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'shots-r431', 'links')
 if SHOTS: os.makedirs(OUT, exist_ok=True)
 
 res = []
@@ -42,7 +44,8 @@ CHECK = """() => { const main = document.querySelector('main'), seen = e => { co
     small: [...main.querySelectorAll('a, button')].filter(e => seen(e) && !inline(e) && e.getBoundingClientRect().height < 43.5).map(e => (e.className || e.tagName) + ' "' + e.innerText.trim().slice(0, 30) + '" ' + Math.round(e.getBoundingClientRect().height)),
     lt: !!lt, stages: lt ? lt.querySelectorAll('.stepper li').length : 0, stage: lt ? lt.dataset.stage : '', mine: lt ? !!lt.dataset.mine : false,
     over: lt ? [...lt.querySelectorAll('*')].filter(e => seen(e) && e.getBoundingClientRect().right > document.documentElement.clientWidth + 1).length : 0,
-    vape: /\\bvap(e|es|ing)\\b/i.test(lt ? lt.innerText : ''), amp: lt ? /&/.test(lt.querySelector('.lt-facts')?.innerText || '') : false, title: document.title }; }"""
+    vape: /\\bvap(e|es|ing)\\b/i.test(lt ? lt.innerText : ''), amp: lt ? /&/.test(lt.querySelector('.lt-facts')?.innerText || '') : false, title: document.title,
+    s7: [...main.querySelectorAll('a[href*="staff7"]')].length, words7: /staff7/i.test(main.innerText) }; }"""
 # what a letter page says now
 NOW = """() => { const lt = document.querySelector('main .lt'), seen = e => !!e && e.getBoundingClientRect().width > 0; if (!lt) return { none: true, text: document.querySelector('main').innerText };
   const t = document.getElementById('toast');
@@ -82,7 +85,7 @@ def shot(pg, name):
     pg.wait_for_timeout(350)
     # a full-page picture freezes the phone's fixed tab bar in the middle of the page: lay it at the page's foot for the picture only
     pg.evaluate("() => { const s = document.createElement('style'); s.id = 'shotFix'; s.textContent = '.tabbar{position:static!important}main{padding-bottom:0!important}'; document.head.appendChild(s); }")
-    pg.screenshot(path=os.path.join(OUT, name + '.png'), full_page=True)
+    pg.screenshot(path=os.path.join(OUT, 'letter-' + name + '.png'), full_page=True)
     pg.evaluate("() => document.getElementById('shotFix')?.remove()")
 
 def act(pg, name, until):
@@ -121,6 +124,7 @@ with sync_playwright() as p:
                 if h.startswith('#/do/') and not (c['mine'] and c['allFilled'] == 1): probs.append(f"my own step has no one filled button (mine {c['mine']}, filled {c['allFilled']})")
                 if w < 900 and c['small']: probs.append('under 44px: ' + '; '.join(c['small'][:6]))
                 if c['vape'] or c['amp']: probs.append('a banned word or an & in the committee name')
+                if c['s7'] or c['words7']: probs.append('links to staff7 or names it')   # R-431: nothing in staff8 links to staff7
                 if 'HIPHI Tracker' not in c['title'] or ' · ' not in c['title']: probs.append('title ' + c['title'])
                 ok(not probs, f"{tag} {h[:34]} [stage {c['stage']}{' mine' if c['mine'] else ''}] {c['h1'][0][:40] if c['h1'] else ''}" + (': ' + ' ;; '.join(probs) if probs else ''))
                 del errs[:]; del bad[:]
@@ -381,6 +385,21 @@ with sync_playwright() as p:
         n = act(pg, 'file', ST(5)); ok(n['stage'] == 5 and n['h'] == 'Filed.' and n['undo'], f'E {w} L1: I filed it still files, with Undo')
         n = undo(pg, ST(4)); ok(n['stage'] == 4 and n['filled'] == ['I filed it'], f"E {w} L1: Undo brings the step back with I filed it filled ({n['filled']})")
         ok(not errs, f'E {w} KR: no errors {errs[:2]}'); ctx.close()
+
+    # ================= F. R-431 (LINKS): a letter on a bill nobody leads: Give it to someone opens Team's Give to, in staff8 =================
+    # HB 1839's coming hearing has no letter yet; its lead (and any coalition helper) is taken off in memory, so nobody holds the letter.
+    # May Rose holds no step on it, so she sees where it stands: "Nobody leads HB 1839 yet." and the notice's "No owner yet."
+    NOBODY = """() => { const c = window.__staff8.ctx, S = c.S, b = S.bills.find(b => b.bill_number.replace(/\\s/g, '') === 'HB1839');
+      S.assignments[b.id] = []; if (S.billCampaigns) S.billCampaigns[b.id] = []; c.refresh(); return '#/team/give/' + encodeURIComponent(b.id); }"""
+    GIVE = "() => [...document.querySelectorAll('main .lt a')].filter(a => /Give it to someone/.test(a.innerText)).map(a => [a.innerText.trim(), a.getAttribute('href'), a.target || ''])"
+    for w, hgt in [(1440, 900), (390, 844)]:
+        ctx, pg, errs, bad = open_as(br, 'MR', w, hgt)
+        want = pg.evaluate(NOBODY); pg.evaluate(GO, pg.evaluate(IDS)['fresh']); pg.wait_for_timeout(150)
+        g = pg.evaluate(GIVE); c = pg.evaluate(CHECK); t = pg.evaluate("() => document.querySelector('main .lt')?.innerText || ''")
+        ok(len(g) == 2 and all(x == ['Give it to someone', want, ''] for x in g) and 'Nobody leads HB 1839 yet.' in t and 'No owner yet.' in t and not c['s7'] and not c['words7'] and not errs and not bad,
+           f"F {w}x{hgt} MR: a letter nobody leads says so, and Give it to someone opens {want} here ({g}) {errs[:1]}")
+        shot(pg, f'nobody_leads_MR_{w}')
+        ctx.close()
 
     br.close()
 

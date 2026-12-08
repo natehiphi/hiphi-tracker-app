@@ -59,7 +59,9 @@ export function standsWords(m) {
   }
 }
 const stands = m => `<p class="lt-stands">${stateMark(m.st.key, { label: standsWords(m) })}</p>`;
-const noOwner = (m, ctx) => (m.bs?.nobody ? `<p class="lt-fnote">Nobody leads ${esc(noOnly(m.b))} yet. <a href="${esc(ctx.staff7('#/team'))}">Give it to someone in staff7</a></p>` : '');
+// a bill nobody leads: Team's Give to for this one bill (#/team/give/<bill id>, R-431), in this app
+const giveHref = b => `#/team/give/${encodeURIComponent(b.id)}`;
+const noOwner = m => (m.bs?.nobody ? `<p class="lt-fnote">Nobody leads ${esc(noOnly(m.b))} yet. <a href="${esc(giveHref(m.b))}">Give it to someone</a></p>` : '');
 
 // ---- why the step is this person's ----
 function why(m) {
@@ -117,7 +119,7 @@ function notice(m, o) {
   const lead = owners(b).filter(a => a.is_active !== false);
   const whose = m.held && m.step && ['write', 'resubmit', 'file', 'missed'].includes(m.step.kind) ? `Yours. ${esc(why(m))}`
     : lead.length ? `${lead.map(a => person(a, { small: true })).join(' ')} <span>${lead.some(a => a.id === me.id) ? `You lead ${esc(noOnly(b))}, so you write its testimony.` : `${esc(lead.map(first).join(' and '))} ${lead.length > 1 ? 'lead' : 'leads'} ${esc(noOnly(b))} and ${lead.length > 1 ? 'write' : 'writes'} its testimony.`}</span>`
-    : `No owner yet. <a href="${esc(o.ctx.staff7('#/team'))}">Give it to someone in staff7</a>`;
+    : `No owner yet. <a href="${esc(giveHref(b))}">Give it to someone</a>`;
   const rows = [
     ['Committee', `<b>${esc(cmte(h.committee))}</b> (${esc(code)})`],
     ['Hearing', `${esc(longDay(h.scheduled_at))}${room ? `, ${esc(room)}` : ''}`],

@@ -1,8 +1,11 @@
-# staff8's smoke crawl (R-430, foundation): every door, the pages they link to and the first steps, as six practice people at three sizes.
+# staff8's smoke crawl (R-430, foundation; R-431: the More door and every new place): every door, the pages they link to, each place
+# staff8 now has of its own (Team, Sort new bills, public mode, lawmakers and committees, My alerts, Help, a new issue) and the first steps,
+# as six practice people at three sizes.
 # On every page: no page error, no console error, no sideways scroll, exactly one visible h1, at most one visible filled button in view,
 # and at 390 wide every visible button and link in <main> at least 44px tall (inline links inside running text are left out).
-# Every request that is not this server or Google Fonts is blocked, and counts as a failure.
-#   python3 tests/staff8_smoke.py [base] [--quick|--frame]   base defaults to http://127.0.0.1:8871 ; --quick is KR only at 1440x900 and 390x844
+# Every request that is not this server or Google Fonts is blocked, and counts as a failure. R-431: no page links to staff7 (the practice
+# band's one "Compare in staff7" is the only link there, outside <main>).
+#   python3 tests/staff8_smoke.py [base] [--quick|--frame]   base defaults to http://127.0.0.1:8872 ; --quick is KR only at 1440x900 and 390x844
 #   (no crawl of the frame's own checks); the full run starts with the frame's own checks (frame_checks below), --frame runs only those.
 import sys
 from playwright.sync_api import sync_playwright
@@ -10,10 +13,14 @@ from playwright.sync_api import sync_playwright
 args = [a for a in sys.argv[1:] if not a.startswith('--')]
 QUICK = '--quick' in sys.argv
 FRAME_ONLY = '--frame' in sys.argv
-BASE = (args[0] if args else 'http://127.0.0.1:8871').rstrip('/')
+BASE = (args[0] if args else 'http://127.0.0.1:8872').rstrip('/')
 PEOPLE = ['KR'] if QUICK else ['NT', 'KR', 'JS', 'JM', 'KV', 'MR']
 SIZES = [] if FRAME_ONLY else [(1440, 900), (390, 844)] if QUICK else [(1440, 900), (1280, 800), (390, 844)]
-DOORS = ['#/', '#/calendar', '#/bills', '#/issues', '#/search?q=HB', '#/kit']
+DOORS = ['#/', '#/calendar', '#/bills', '#/issues', '#/more', '#/search?q=HB', '#/kit']
+# R-431: the places staff8 has of its own now (the route table of docs/requests/R-431/BUILD.md section 2); the More door's links reach most
+# of them, and each is also visited by itself
+NEW = ['#/team', '#/team/many', '#/team/changes', '#/sort', '#/public', '#/lawmakers', '#/lawmakers?view=directory', '#/committees',
+       '#/alerts', '#/help', '#/help/where', '#/help/words', '#/issues/new']
 FOLLOW = 12
 
 res = []
@@ -31,7 +38,8 @@ CHECK = """() => { const main = document.querySelector('main'), seen = e => { co
   return { side: document.documentElement.scrollWidth - innerWidth, h1: [...main.querySelectorAll('h1')].filter(seen).map(h => h.innerText.trim()),
     filled: [...document.querySelectorAll('.btn.filled')].filter(b => seen(b) && inView(b)).map(b => b.innerText.trim()),
     small: [...main.querySelectorAll('a, button')].filter(e => seen(e) && !inline(e) && e.getBoundingClientRect().height < 43.5).map(e => (e.className || e.tagName) + ' "' + e.innerText.trim().slice(0, 30) + '" ' + Math.round(e.getBoundingClientRect().height)),
-    links: [...new Set([...main.querySelectorAll('a[href^="#/"]')].filter(seen).map(a => a.getAttribute('href')))], title: document.title }; }"""
+    links: [...new Set([...main.querySelectorAll('a[href^="#/"]')].filter(seen).map(a => a.getAttribute('href')))], title: document.title,
+    s7: [...main.querySelectorAll('a[href*="staff7.html"]')].map(a => a.textContent.replace(/\\s+/g, ' ').trim().slice(0, 40)) }; }"""
 
 def check(pg, errs, bad, tag, h, phone):
     c = pg.evaluate(CHECK)
@@ -42,6 +50,7 @@ def check(pg, errs, bad, tag, h, phone):
     if len(c['h1']) != 1: probs.append(f"{len(c['h1'])} visible h1 {c['h1']}")
     if len(c['filled']) > 1: probs.append(f"{len(c['filled'])} filled buttons in view {c['filled']}")
     if phone and c['small']: probs.append('under 44px: ' + '; '.join(c['small'][:6]))
+    if c['s7']: probs.append(f"{len(c['s7'])} link(s) to staff7 {c['s7'][:3]}")   # R-431: nothing in staff8 links to staff7
     ok(not probs, f"{tag} {h}" + (f" [{c['h1'][0]}]" if len(c['h1']) == 1 else '') + (': ' + ' ;; '.join(probs) if probs else ''))
     del errs[:]; del bad[:]
     return c['links']
@@ -181,12 +190,20 @@ def frame_checks(br):
         ok(s5['list'] and s5['mark'] and pg.evaluate(LIT) == 'home' and pg.evaluate(BACK) == 'Back to Home', f"frame S5: a waiting letter opens beside the list, its row marked ({s5}; {pg.evaluate(BACK)!r})")
     ok(not errs, 'frame KR list: no console errors ' + ' | '.join(errs[:2])); c.close()
 
-    # WALKF-4, S1: every link to staff7 opens in a new tab, marked once, and says so
+    # R-431 (was WALKF-4, S1): the one link to staff7 is the practice band's "Compare in staff7": a new tab, marked once, it says so, and it
+    # names the same place in staff7. The person menu has none: the practice person switch, My alerts, Help, and Sign out greyed.
     c, pg, errs = frame_page(br, 'NT')
-    pg.evaluate(GO, '#/'); links = pg.evaluate(S7, 'main a')
-    pg.click('#meBtn'); links_m = pg.evaluate(S7, '#meMenu a'); pg.keyboard.press('Escape')
-    bad = [x for x in links + links_m if x['t'] != '_blank' or 'noopener' not in x['r'] or x['marks'] != 1 or not x['name'].endswith(', opens staff7 in a new tab')]
-    ok(links and links_m and not bad, f'frame WALKF-4/S1 NT Home and the menu: {len(links)} + {len(links_m)} staff7 links open in a new tab, marked once ({bad[:2]})')
+    pg.evaluate(GO, '#/'); pg.click('#meBtn')
+    m = pg.evaluate("""() => ({ s7: [...document.querySelectorAll('#meMenu a')].filter(a => /staff7/.test(a.getAttribute('href'))).length,
+      mine: [...document.querySelectorAll('#meMenu .menu-more a')].map(a => a.getAttribute('href')), people: document.querySelectorAll('#meMenu .menu-people a').length,
+      off: (b => b ? b.getAttribute('aria-disabled') + ' ' + b.innerText.replace(/\\s+/g, ' ').trim() : '')(document.querySelector('#meMenu .menu-off')) })""")
+    pg.keyboard.press('Escape')
+    band = pg.evaluate(S7, '#band-slot a'); every = pg.evaluate("() => [...document.querySelectorAll('a[href*=\"staff7.html\"]')].filter(a => !a.closest('main')).length")   # the frame's own; a page's are the sweep's
+    pg.evaluate(GO, '#/lawmakers'); h7 = pg.evaluate("() => document.getElementById('bandS7').getAttribute('href')")
+    ok(m['s7'] == 0 and m['mine'] == ['#/alerts', '#/help'] and m['people'] >= 6 and m['off'] == 'true Sign out Not in the practice copy'
+       and len(band) == 1 and every == 1 and band[0]['t'] == '_blank' and 'noopener' in band[0]['r'] and band[0]['marks'] == 1
+       and band[0]['name'] == 'Compare in staff7, opens staff7 in a new tab' and h7 == 'staff7.html?demo=1&as=NT#/more/legislators',
+       f"frame R-431 NT: the menu has no staff7 link ({m}); the band's one link opens staff7 in a new tab at the same place ({band}; {every} outside the page; on Lawmakers: {h7})")
     ok(not errs, 'frame NT: no console errors ' + ' | '.join(errs[:2])); c.close()
 
     # C10: a stand-alone link has no inset and a 44px target on a phone
@@ -227,6 +244,7 @@ with sync_playwright() as p:
             for door in DOORS:
                 links = visit(door)
                 for h in [x for x in links if x not in done][:FOLLOW]: visit(h)
+            for h in NEW: visit(h)
             for sid in pg.evaluate("() => window.__staff8.ctx.steps().slice(0, 3).map(s => s.id)"):
                 visit('#/do/' + sid)
             visit('#/no-such-page')

@@ -16,18 +16,23 @@
 # HB 1523 is said the letter page's way, the main approvers then the stand-ins in brackets, avatars in that order (C2); the week's
 # sentence names Thursday's deadline (C3, laptop and phone); the folded day's earlier and later links read "Tue" in the week and
 # "Thu, Mar 12" across it (C4).
+# R-431 (LINKS): no Calendar page links to staff7 or names it; the hearing page's committee names its lawmakers, each opening their own
+# page in staff8 (#/lawmaker/<id>).
+# R-431 check L1: on a coming hearing an admin (NT, JS) has "Add a teammate" under who is going, as staff7's hearing page has: a fold of
+# the team's names, the viewer first; a name puts that person on the list (said in a toast, with Undo) and again takes them off; the fold
+# stays open and the name keeps the focus through the redraw; Escape closes the fold and stays. Nobody else sees it.
 #   python3 tests/staff8_calendar.py [base] [--quick] [--shots]
-#   base defaults to http://127.0.0.1:8871 ; --quick is KR only at 1440x900 and 390x844 ; --shots saves the pages into shots-r430/calendar/
+#   base defaults to http://127.0.0.1:8872 ; --quick is KR only at 1440x900 and 390x844 ; --shots saves the pages into shots-r431/links/calendar-*
 import os, re, sys
 from playwright.sync_api import sync_playwright
 
 args = [a for a in sys.argv[1:] if not a.startswith('--')]
 QUICK, SHOTS = '--quick' in sys.argv, '--shots' in sys.argv
-BASE = (args[0] if args else 'http://127.0.0.1:8871').rstrip('/')
+BASE = (args[0] if args else 'http://127.0.0.1:8872').rstrip('/')
 PEOPLE = ['KR'] if QUICK else ['NT', 'KR', 'JS', 'JM', 'KV', 'MR']
 SIZES = [(1440, 900), (390, 844)] if QUICK else [(1440, 900), (1280, 800), (390, 844)]
 THIS, NEXT = '2026-03-16', '2026-03-23'   # the practice clock stands at Mon 16 Mar 2026, 9:00 AM in Honolulu
-SHOT_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'shots-r430', 'calendar')
+SHOT_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'shots-r431', 'links')
 
 res = []
 def ok(c, m):
@@ -50,7 +55,8 @@ CHECK = """() => { const main = document.querySelector('main'), seen = e => { co
   return { side: document.documentElement.scrollWidth - innerWidth, h1: [...main.querySelectorAll('h1')].filter(seen).map(h => h.innerText.trim()),
     filled: [...document.querySelectorAll('.btn.filled')].filter(b => seen(b) && inView(b)).map(b => b.innerText.trim()),
     small: [...main.querySelectorAll('a, button, summary')].filter(e => seen(e) && !inline(e) && e.getBoundingClientRect().height < 43.5).map(e => (e.className || e.tagName) + ' "' + e.innerText.trim().slice(0, 30) + '" ' + Math.round(e.getBoundingClientRect().height)),
-    banned: (words.match(/\\bvap(e|es|ing)\\b/gi) || []).length, amp: (words.match(/[^\\s]* & [^\\s]*/g) || []).slice(0, 3), title: document.title }; }"""
+    banned: (words.match(/\\bvap(e|es|ing)\\b/gi) || []).length, amp: (words.match(/[^\\s]* & [^\\s]*/g) || []).slice(0, 3), title: document.title,
+    s7: [...main.querySelectorAll('a[href*="staff7"]')].length, words7: /staff7/i.test(words) }; }"""
 # staff7's own calendar model for the same person, view and week, beside what staff8's week shows
 XCHECK = """async ([who, w]) => {
   const [{ calendarModel }, { stepsFor }, { S }] = await Promise.all([import('/staff7/calendar.js'), import('/staff7/steps.js'), import('/staff6/data.js')]);
@@ -74,13 +80,14 @@ def check(pg, errs, bad, tag, h, phone):
     if phone and c['small']: probs.append('under 44px: ' + '; '.join(c['small'][:6]))
     if c['banned']: probs.append(f"a banned word for e-cigarettes {c['banned']} times")
     if c['amp']: probs.append(f"'&' in {c['amp']}")
+    if c['s7'] or c['words7']: probs.append('links to staff7 or names it')   # R-431: nothing in staff8 links to staff7
     ok(not probs, f"{tag} {h}" + (f" [{c['h1'][0]}]" if len(c['h1']) == 1 else '') + (': ' + ' ;; '.join(probs) if probs else ''))
     del errs[:]; del bad[:]
 
 def shot(pg, name, full=False):
     if SHOTS:
         pg.evaluate(FONTS); pg.wait_for_timeout(250)
-        pg.screenshot(path=os.path.join(SHOT_DIR, name), full_page=full)
+        pg.screenshot(path=os.path.join(SHOT_DIR, 'calendar-' + name), full_page=full)
 
 def same_week(pg, tag, who, w):
     x = pg.evaluate(XCHECK, [who, w])
@@ -143,6 +150,9 @@ def fixes(pg, errs, bad, tag, wide):
        f"{tag} WALKH-4, S2, C11: no 'Open the letter' on the hearing page, at most two actions a row, the issue in Background ({t['open']}, {t['acts']}, {t['issRow']}, {t['issBg']})")
     ok(t['tx'].count('1:10 PM') == 1 and t['room'] == 1 and t['late'] == 1, f"{tag} C6: the hearing page says the time, the room and Late once each ({t['tx'].count('1:10 PM')}, {t['room']}, {t['late']})")
     ok(t['heavy'] == 0 and t['rh'], f"{tag} C8 and headings: state words regular, the box heading in Fraunces ({t['heavy']}, {t['rh']})")
+    # R-431: the committee's chair, vice chair and members each open the lawmaker's own page in staff8, in this tab
+    lm = pg.evaluate("() => [...document.querySelectorAll('main .cal-cm a')].filter(a => !/^tel:/.test(a.getAttribute('href'))).map(a => [a.getAttribute('href'), a.target || ''])")
+    ok(lm and all(re.match(r'^#/lawmaker/[^/?#]+$', h) and not tg for h, tg in lm), f"{tag} R-431: the committee's lawmakers open #/lawmaker/<id> ({len(lm)}: {[h for h, _ in lm[:2]]})")
     pg.evaluate(GO, f'#/calendar/due/{DUE}'); check(pg, errs, bad, tag, f'#/calendar/due/{DUE}', False); t = pg.evaluate(PAGE)
     ok(t['open'] == 0 and t['card'] == 1 and t['late'] == 1, f"{tag} WALKH-4, S2: the picked testimony has one action and no 'Open the letter'; Late once ({t['open']}, {t['card']}, {t['late']})")
     # S11: a bill page's link to a hearing opens the Calendar's page, and Back goes back to the bill
@@ -150,6 +160,37 @@ def fixes(pg, errs, bad, tag, wide):
     st = pg.evaluate("() => ({ fold: !!document.querySelector('main .cal-fold'), h1: document.querySelector('main h1')?.innerText })")
     back = pg.evaluate(BACK)
     ok(st['fold'] and st['h1'] == 'Senate Health and Human Services' and back.startswith('#/bill/'), f'{tag} S11: #/hearing/<id> from a bill page is the folded Calendar page, and Back returns to the bill ({st}, {back})')
+
+# R-431 check L1: an admin's "Add a teammate" on today's coming hearing (TODAY_H, 1:10 PM)
+ADD = """t => { const d = document.querySelector('#calAdd'), b = t && document.getElementById(t), on = !!document.querySelector('#toast.on');
+  return { add: !!d, open: !!d && d.open, sum: d ? d.querySelector('summary').innerText.trim() : '', who: document.querySelector('#calGoingWho')?.innerText || '',
+    chips: d ? d.querySelectorAll('.cal-addn').length : 0, people: window.__staff8.ctx.people.length, me: d ? (d.querySelector('.cal-addn')?.textContent || '').trim() : '',
+    pressed: b ? b.getAttribute('aria-pressed') : null, focus: document.activeElement?.id || document.activeElement?.tagName || '', hash: location.hash,
+    toast: on ? document.querySelector('#toastMsg').innerText : '', undo: on && !document.querySelector('#toastUndo').hidden }; }"""
+PRESSED = "([t, v]) => document.getElementById(t)?.getAttribute('aria-pressed') === v"
+def add_mate(pg, errs, bad, tag, who, phone, snap):
+    h = f'#/calendar/hearing/{TODAY_H}'
+    pg.evaluate(GO, h); admin = pg.evaluate('() => !!window.__staff8.ctx.me.is_admin'); s = pg.evaluate(ADD, None)
+    if not admin:
+        ok(not s['add'], f'{tag} L1: Add a teammate is for an admin only (not shown to {who})'); return
+    ok(s['add'] and not s['open'] and s['sum'] == 'Add a teammate' and s['chips'] >= s['people'] and s['me'].endswith('(you)'),
+       f"{tag} L1: an admin has Add a teammate under who is going, folded, with the whole team, the viewer first ({s['chips']} names, first {s['me']!r})")
+    before = s['who']
+    pg.click('#calAdd > summary')
+    t = pg.evaluate("() => [...document.querySelectorAll('#calAdd .cal-addn')].find(b => b.getAttribute('aria-pressed') === 'false' && !b.textContent.includes('(you)'))?.id || ''")
+    first = pg.evaluate("t => (document.getElementById(t)?.textContent || '').trim().split(' ')[0]", t)
+    pg.click('#' + t); pg.wait_for_function(PRESSED, arg=[t, 'true'], timeout=5000); s = pg.evaluate(ADD, t)
+    ok(s['open'] and s['focus'] == t and first in s['who'] and s['toast'].startswith(f'{first} is going to the ') and s['undo'] and '&' not in s['toast'],
+       f"{tag} L1: picking {first} puts them on the list, said with Undo; the fold stays open and the name keeps the focus ({s['who']} / {s['toast']})")
+    check(pg, errs, bad, tag, h + ' with Add a teammate open', phone)
+    if snap: shot(pg, f"{'phone' if phone else 'laptop'}-add-teammate-{who}.png")
+    pg.click('#toastUndo'); pg.wait_for_function(PRESSED, arg=[t, 'false'], timeout=5000); s = pg.evaluate(ADD, t)
+    ok(s['who'] == before and s['open'], f"{tag} L1: Undo takes {first} off the list again ({s['who']})")
+    pg.click('#' + t); pg.wait_for_function(PRESSED, arg=[t, 'true'], timeout=5000)
+    pg.click('#' + t); pg.wait_for_function(PRESSED, arg=[t, 'false'], timeout=5000); s = pg.evaluate(ADD, t)
+    ok(s['who'] == before and s['toast'].startswith(f'{first} is not going to the ') and s['undo'], f"{tag} L1: picking {first} again takes them off, with Undo ({s['toast']})")
+    pg.focus('#' + t); pg.keyboard.press('Escape'); pg.wait_for_timeout(150); s = pg.evaluate(ADD, t)
+    ok(not s['open'] and s['hash'] == h and s['focus'] == 'SUMMARY', f"{tag} L1: Escape closes the fold and stays on the hearing (focus {s['focus']})")
 
 if SHOTS: os.makedirs(SHOT_DIR, exist_ok=True)
 with sync_playwright() as p:
@@ -269,6 +310,7 @@ with sync_playwright() as p:
                     k = pg.evaluate(WK2)
                     ok(k['lede'].endswith(' ' + DL_SAYS) and k['ap'] and k['ap']['vh'] == '. With you or Nate (Jaylen or Jess can stand in)',
                        f"{tag} C3 and C2 on the phone ({k['lede']} ;; {k['ap']})")
+            add_mate(pg, errs, bad, tag, who, phone, snap and who == 'NT')
             ctx.close()
     br.close()
 

@@ -1,12 +1,13 @@
 // staff8/issue_list.js · owner: the Issues builder (R-430 spec sections 1 and 8). The left column of Issues: whose issues (Mine · A teammate ·
-// Everyone), a find box that narrows the list in place, The session as the first row, then the issues in staff7's groups, each with its count and
-// one line in spec section 1's marks. Looking never changes anything. The find box's words, the open folds and each list's scroll are kept for
-// the tab (lui), so picking an issue or the minute's redraw never loses them.
+// Everyone), Start a new issue (R-431: in staff8 itself, #/issues/new), a find box that narrows the list in place, The session as the first row,
+// the Drafts group when there is a draft (R-398 piece 10: Mine and a teammate's, the drafts that person leads or started; Everyone's, every
+// draft), then the issues in staff7's groups, each with its count and one line in spec section 1's marks. Looking never changes anything. The
+// find box's words, the open folds and each list's scroll are kept for the tab (lui), so picking an issue or the minute's redraw never loses them.
 import { esc, ic, btn, mark, avatar, row } from './parts.js';
-import { issueHits, matchWords } from '../staff7/find.js';
+import { issueHits, matchWords, norm } from '../staff7/find.js';
 import { first } from '../staff7/steps.js';
 import { advocate } from '../staff6/data.js';
-import { lineOf, listHref, sessionHref, issueHref, listTitle, issueName, whenWords, n } from './issue_model.js';
+import { lineOf, listHref, sessionHref, issueHref, listTitle, issueName, whenWords, n, draftsOf, missingOf } from './issue_model.js';
 
 /** what the list keeps for this tab: q (the find box), top (each view's scroll), folds (groups opened or closed by hand), mates (the teammate list open), cur (the row last shown) */
 export const lui = { q: '', top: {}, folds: {}, mates: false, cur: '' };
@@ -22,6 +23,15 @@ function issueRow(x, view, ses, current, folded = false) {
   return `<li data-issue="${esc(x.issue.id)}"${folded ? ' class="iss-x" hidden' : ''}>${row({ href: issueHref(view, x.issue.id), title: issueName(x.issue), sub, right, current })}</li>`;
 }
 
+// a draft's row: its name, "Draft" with its own mark (an open circle, never colour alone) and whether it is ready; the lead's initials as above
+function draftRow(i, view, current) {
+  const lead = i.owner_id ? advocate(i.owner_id) : null, ready = !missingOf(i).length;
+  const showLead = view.kind !== 'mine' && lead && lead.is_active !== false && !(view.kind === 'person' && lead.id === view.person.id);
+  const sub = `<span class="state st-mut iss-dmark">${ic('circle-dashed')}<span>Draft</span></span> <span class="iss-rest">· ${ready ? 'ready to publish' : 'only the team sees it'}</span>`;
+  const right = showLead ? `${avatar(lead, { small: true })}<span class="vh">Led by ${esc(first(lead))}</span>` : '';
+  return `<li data-issue="${esc(i.id)}" data-draft="1">${row({ href: issueHref(view, i.id), title: issueName(i), sub, right, current: String(i.id) === String(current.issue || '') })}</li>`;
+}
+
 /** listHTML({ view, m, ctx, current, h1 }) -> the left column's inside. current: { session } or { issue: id } (the row whose page shows); h1: the
  *  list's title is the page's h1 (on #/issues; an opened issue or the session has its own). */
 export function listHTML({ view, m, ctx, current = {}, h1 = false }) {
@@ -29,7 +39,7 @@ export function listHTML({ view, m, ctx, current = {}, h1 = false }) {
   const mates = ctx.people.filter(a => a.id !== me?.id).sort((p, q) => String(p.full_name).localeCompare(String(q.full_name), 'en'));
   const seg = (label, href, on, id) => `<a class="iss-seg" id="${id}" href="${href}"${on ? ' aria-current="true"' : ''}>${esc(label)}</a>`;
   const open = lui.mates;
-  let h = `<div class="iss-head"><${H} class="iss-title" id="issListH">${esc(listTitle(view))}</${H}>`
+  let h = `<div class="iss-head"><div class="iss-hrow"><${H} class="iss-title" id="issListH">${esc(listTitle(view))}</${H}>${btn({ label: 'Start a new issue', kind: 'quiet', icon: 'plus', href: '#/issues/new', id: 'issNewGo' })}</div>`
     + `<div class="iss-who" role="group" aria-label="Whose issues">${seg('Mine', listHref({ code: '' }), view.kind === 'mine' && !view.bad, 'issMine')}`
     + `<button class="iss-seg" type="button" id="issMate" aria-expanded="${open}" aria-controls="issMates"${mate ? ' aria-current="true"' : ''}><span>${mate ? esc(first(view.person)) : 'A teammate'}</span>${ic('chevron-down', 'iss-chev')}</button>`
     + `${seg('Everyone', listHref({ code: 'everyone' }), view.kind === 'all', 'issAll')}</div>`
@@ -38,9 +48,11 @@ export function listHTML({ view, m, ctx, current = {}, h1 = false }) {
   if (view.bad) h += `<p class="iss-note-bad">Nobody on the team goes by “${esc(view.bad)}”. These are your issues.</p>`;
   const nx = m.ses.next, sline = nx ? `${nx.row.label} · ${whenWords(nx.row.date)}` : 'The session has ended';
   h += `<ul class="iss-rows iss-sess" id="issSessRow"><li>${row({ href: sessionHref(view), title: 'The session', sub: esc(sline), icon: 'flag', current: !!current.session })}</li></ul>`;
-  if (!m.rows.length) {
+  const drafts = draftsOf(view, me);
+  if (!m.rows.length && !drafts.length) {
     h += `<p class="iss-empty">${view.kind === 'mine' ? 'You are not on an issue yet.' : view.kind === 'person' ? `${esc(first(view.person))} is not on an issue yet.` : 'No issue has a bill this session.'}${view.kind !== 'all' ? ` <a href="${esc(listHref({ code: 'everyone' }))}">See everyone’s issues</a>` : ''}</p>`;
   }
+  if (drafts.length) h += `<section class="iss-g" data-g="drafts" aria-labelledby="ig-drafts"><h3 class="kick iss-gh" id="ig-drafts">Drafts <span class="iss-n" data-n="${drafts.length}">· ${drafts.length}</span></h3><ul class="iss-rows" id="il-drafts">${drafts.map(i => draftRow(i, view, current)).join('')}</ul></section>`;
   for (const g of m.groups) {
     // a long group shows its first rows and "Show all N" (staff7 folds the same way); the issue being shown is never folded away
     const gkey = `${viewKey(view)}|${g.k}`, isCur = x => String(x.issue.id) === String(current.issue || '');
@@ -55,7 +67,6 @@ export function listHTML({ view, m, ctx, current = {}, h1 = false }) {
     } else h += `<section class="iss-g" data-g="${g.k}" aria-labelledby="ig-${g.k}">${head}<ul class="iss-rows" id="il-${g.k}">${rows}</ul>${more}</section>`;
   }
   h += `<p class="iss-none" id="issNone" role="status" hidden></p>`;
-  h += `<p class="iss-staff7">${ic('plus')}<a href="${esc(ctx.staff7('#/issue-new'))}">Start a new issue in staff7</a></p>`;
   return h;
 }
 
@@ -63,6 +74,7 @@ export function listHTML({ view, m, ctx, current = {}, h1 = false }) {
 function applyFind(list, m, q, ctx) {
   const words = matchWords(q).length ? q : '';
   const ids = words ? new Set(issueHits(m.rows.map(x => x.issue), words).map(i => String(i.id))) : null;
+  if (ids) { const ws = matchWords(words); list.querySelectorAll('li[data-draft]').forEach(li => { const hay = ' ' + norm(li.querySelector('.row-t')?.textContent || ''); if (ws.every(alts => alts.some(a => hay.includes(' ' + a)))) ids.add(li.dataset.issue); }); }
   // while words are typed every match shows, folded or not; with none, a long group is folded again as it was
   list.querySelectorAll('li[data-issue]').forEach(li => { li.hidden = ids ? !ids.has(li.dataset.issue) : li.classList.contains('iss-x'); });
   list.querySelectorAll('.iss-g .iss-more').forEach(p => { p.hidden = !!ids; });

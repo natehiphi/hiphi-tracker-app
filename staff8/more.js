@@ -1,6 +1,82 @@
-// staff8 · More (R-431): every place staff8 has, one line each (and, on a phone, the search box).
-// A stub so the frame can route here while the page is built; its builder replaces this whole file.
-import { backBar } from './parts.js';
+// staff8 · More (#/more; R-431, rebuilt from staff7's piece 11 "Explore" and its More menu: staff7/more.js, work/R-398.md 20 Nov):
+// every place staff8 has that no door leads to, one line each saying what it is for, in a few calm groups.
+// Nate on the first Explore drawings (20 Nov): "far too busy, far too many options. Also many things repeat from the side menu." So nothing
+// here repeats a door (Home, Calendar, Bills, Issues), each person sees only what they can use (an admin also sees Look over lead changes;
+// Sort new bills shows only to someone who sorts), and a count shows only where it helps ("788 new bills to sort"), read from the same
+// data the owning page reads. Nate, 8 Dec (R-431): "a More tab", on a laptop and a phone: staff7's More was a short menu; staff8's is this
+// page, the newer decision. On a phone the bar is not shown, so this page also holds the search box (the frame lends it the bar's own
+// box, with search.js's suggestions, in the [data-find] slot) and, under You, the person: the practice person switch and Sign out.
+import { waitingChanges } from '../staff6/data.js';
+import { sorts, entryLine, hooks7 } from '../staff7/sort_data.js';
+import { teamCounts, pendingUnits } from '../staff7/team_data.js';
+import { esc, ic, avatar, row } from './parts.js';
+
+// the sort queue is read after the first draw (sort_data.ensure): when it lands the page is drawn again, as the minute draws it (Home's
+// today.js sets the same hook first; this is only in case it has not)
+if (!hooks7.render) hooks7.render = () => { try { window.__staff8?.tick(); } catch { /* the minute's tick draws it */ } };
+
+const n0 = n => Number(n).toLocaleString('en-US');
+const safe = (f, dflt) => { try { return f(); } catch { return dflt; } };   // a count that cannot be read leaves its line as it is: the page still draws
+// one row per bill for the public changes that wait (a bill's words and its position change are one row, one approval), as the Public words
+// list counts them: the key of staff7/public_list.js line 43 (groupWaiting), which is a page module
+const billKey = pc => (pc.kind === 'bill' || pc.kind === 'position') ? 'b:' + pc.target_id : 'x:' + pc.id;
+const waitingRows = () => new Set(waitingChanges().map(billKey)).size;
+
+/** teamLine(counts) -> what the Team row says: Home's Team line in the same words (today.js teamOf), or that no teammate is late. The counts
+ *  are the ones Team's own page lists for this person, admin or not (lateSteps(me) and noLeadBills()); they leave out the person's own late
+ *  steps (those are on Home), so the calm line says "No teammate", not "Nobody". */
+function teamLine(c) {
+  if (!c) return 'Steps that are late, and bills nobody leads';
+  const out = [];
+  if (c.late) out.push(`${n0(c.late)} of your teammates’ steps ${c.late === 1 ? 'is' : 'are'} late or due within a day`);
+  if (c.noLead) out.push(`${n0(c.noLead)} ${c.noLead === 1 ? 'bill has' : 'bills have'} no lead`);
+  return out.length ? out.join(' · ') : 'No teammate has a late step, and every bill has a lead';
+}
+
+/** groups(ctx) -> [{ id, title, rows: [{ href, icon, title, sub } | { person }] }]: only what this person can use. */
+export function groups(ctx) {
+  const me = ctx.me, admin = !!me?.is_admin;
+  const work = [{ href: '#/team', icon: 'users', title: 'Team', sub: teamLine(safe(() => teamCounts(me), null)) }];
+  if (admin) {
+    const n = safe(() => pendingUnits().length, 0);
+    work.push({ href: '#/team/changes', icon: 'user-check', title: 'Look over lead changes',
+      sub: n ? `${n0(n)} ${n === 1 ? 'change waits' : 'changes wait'} for you to approve or put back` : 'Approve or put back a teammate’s change of lead' });
+  }
+  if (safe(() => sorts(me), false)) {
+    const e = safe(() => entryLine(me), null);   // null until the queue lands; then { n, text: "788 to sort" | "400+ to sort" }
+    work.push({ href: '#/sort', icon: 'inbox', title: 'Sort new bills',
+      sub: e && e.n ? `${String(e.text).replace(/ to sort$/, '')} new ${e.n === 1 ? 'bill' : 'bills'} to sort` : 'New bills that match your coalitions’ words' });
+  }
+  const nPub = admin ? safe(waitingRows, 0) : 0;
+  const you = [{ href: '#/alerts', icon: 'bell', title: 'My alerts', sub: 'Where the tracker’s alerts reach you, and when' }];
+  if (ctx.phone && me) you.push({ person: me });   // a phone does not show the bar's person button: its menu opens from here too
+  return [
+    { id: 'work', title: 'Your work', rows: work },
+    { id: 'public', title: 'What the public sees', rows: [{ href: '#/public', icon: 'globe', title: 'Public words',
+      sub: nPub ? `${n0(nPub)} ${nPub === 1 ? 'change waits' : 'changes wait'} for you to approve` : 'What the public site says about our bills and issues' }] },
+    { id: 'capitol', title: 'People at the Capitol', rows: [
+      { href: '#/lawmakers', icon: 'user', title: 'Lawmakers', sub: 'How to reach each lawmaker, and our bills with them' },
+      { href: '#/committees', icon: 'landmark', title: 'Committees', sub: 'Each committee, its members and our bills there' }] },
+    { id: 'you', title: 'You', rows: you },
+    { id: 'help', title: 'Help', rows: [
+      // named as the page it opens names itself (help.js's h1) and as the person menu names it
+      { href: '#/help', icon: 'circle-help', title: 'Help', sub: 'How to do the main jobs, step by step, and where things are' },
+      { href: '#/help/words', icon: 'book-open', title: 'Capitol words', sub: 'What the Capitol’s words mean, in plain language' }] },
+  ];
+}
+
+const go = () => ic('chevron-right');
+const personRow = a => `<button type="button" class="row more-me" data-menu aria-haspopup="dialog" aria-expanded="false"><span class="row-i">${avatar(a, { small: true })}</span>`
+  + `<span class="row-m"><span class="row-t">${esc(a.full_name || 'You')}</span><span class="row-s">Practice person · switch to someone else</span></span><span class="row-r">${go()}</span></button>`;
+const rowHTML = r => r.person ? personRow(r.person) : row({ href: r.href, icon: r.icon, title: r.title, sub: esc(r.sub), right: go() });
+
 export function page(rt, ctx) {
-  return { title: 'More', html: `<div class="wrap">${backBar(ctx)}<div class="msg"><h1>More</h1><p>This page is being built.</p></div></div>` };
+  const gs = groups(ctx);
+  return {
+    title: 'More', name: 'More',
+    html: `<div class="wrap more"><header class="more-head"><h1 class="page-h">More</h1><p class="lede">Everything else in the tracker, one place each.</p></header>`
+      + (ctx.phone ? '<div class="more-find" data-find></div>' : '')
+      + `<div class="more-groups">${gs.map(g => `<section class="more-g" aria-labelledby="more-g-${g.id}"><h2 class="kick more-gh" id="more-g-${g.id}">${esc(g.title)}</h2>`
+        + `<ul class="more-list">${g.rows.map(r => `<li>${rowHTML(r)}</li>`).join('')}</ul></section>`).join('')}</div></div>`,
+  };
 }

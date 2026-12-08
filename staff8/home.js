@@ -26,7 +26,7 @@ function laterPage(ctx) {
   // a step that can still be done late is its own group only when it is the amber kind; the rest of "past due" keeps its words
   const sorted = [...groups.values()].sort((x, y) => x.key.localeCompare(y.key));
   for (const g of sorted) g.rows.sort((x, y) => x.t - y.t);
-  const line = ({ s }) => { const tone = toneOf(s), href = s.href ? ctx.staff7(s.href) : `#/do/${encodeURIComponent(s.id)}`;
+  const line = ({ s }) => { const tone = toneOf(s), href = s.href ? ctx.place(s.href) : `#/do/${encodeURIComponent(s.id)}`;   // a step that names its own place (a new issue) opens staff8's page for it (R-431)
     return `<li data-id="${esc(s.id)}">${row({ href, title: s.verb, sub: esc(`${and(s.name)} · ${s.no}`), right: esc(s.late && s.until != null ? `until ${clockOf(s.until)}` : s.at != null && !pastDue(s) ? clockOf(s.at) : s.at != null ? `was ${dayTime(s.at)}` : ''), tone: tone === 'calm' ? '' : tone })}</li>`; };
   const n = steps.length;
   const body = n ? sorted.map((g, i) => `<section class="hlt-g" aria-labelledby="hlt${i}"><h2 class="kick" id="hlt${i}">${esc(g.label)}</h2><ul class="home-rows">${g.rows.map(line).join('')}</ul></section>`).join('')

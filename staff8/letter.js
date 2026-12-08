@@ -100,7 +100,7 @@ function nextBlock(m, ctx) {
   if (!mem.did || mem.did.key !== m.key || (m.step && m.held)) return '';
   const open = ctx.steps(), nx = homeRows(open)[0] || laterRows(open)[0];
   if (!nx) return `<div class="lt-next"><p class="kick">Next for you</p><p class="lt-next-t">Nothing else is waiting on you.</p><div class="acts">${btn({ label: 'Go to Home', kind: 'quiet', href: '#/', icon: 'house' })}</div></div>`;
-  const href = nx.href && /^(finish|publish)$/.test(nx.kind) ? ctx.staff7(nx.href) : '#/do/' + encodeURIComponent(nx.id);
+  const href = nx.href && /^(finish|publish)$/.test(nx.kind) ? ctx.place(nx.href) : '#/do/' + encodeURIComponent(nx.id);   // a new issue to finish or publish: its own page, #/issue/<id> (R-431)
   return `<div class="lt-next"><p class="kick">Next for you</p><p class="lt-next-t"><b>${esc(nx.verb)}</b> · ${esc(nx.name)}${nx.no ? ` <span class="bn-no">· ${esc(nx.no)}</span>` : ''}${nx.at != null ? ` <span class="mut">· ${esc(dayTime(nx.at))}</span>` : ''}</p>
     <div class="acts">${btn({ label: `Next step: ${nx.verb}`, kind: 'filled', href })}${btn({ label: 'Go to Home', kind: 'link', href: '#/' })}</div></div>`;
 }

@@ -7,17 +7,21 @@
 # Fix round 2 (8 Dec): the headline counts steps only and the lede never repeats its count (H1); the rail's week is the Calendar's Mine
 # week less what this screen already shows, a letter that waits on others says who has it (H2); no filed letter under Testimony due
 # (H3); the team line says "your teammates' steps" (H4); Kris's card and four rows fit 1280x800 (H5); the time left is exact (H6).
-#   python3 tests/staff8_home.py [base] [--shots]     base defaults to http://127.0.0.1:8871 ; --shots also writes shots-r430/home/*.png
+# R-431 check L4: the Guide's Then rows with no clock show no time word (Nate's R-413 decision), never "No due date".
+# R-431 (LINKS): nothing on Home links to staff7 or says it; every entry opens staff8's own place: Sort new bills #/sort, the team line
+# #/team, the admins' lead changes #/team/changes, a public change #/public/change/<id> (a sent-back one #/public/bill/<no>), Waiting
+# on others and Suggested rows their own pages (#/waiting/<id>, #/suggested/<id>, #/ask/<key>, #/public...), a new issue #/issue/<id>.
+#   python3 tests/staff8_home.py [base] [--shots]     base defaults to http://127.0.0.1:8872 ; --shots also writes shots-r431/links/home-*.png
 import sys, os
 import re
 from playwright.sync_api import sync_playwright
 
 args = [a for a in sys.argv[1:] if not a.startswith('--')]
 SHOTS = '--shots' in sys.argv
-BASE = (args[0] if args else 'http://127.0.0.1:8871').rstrip('/')
+BASE = (args[0] if args else 'http://127.0.0.1:8872').rstrip('/')
 PEOPLE = ['NT', 'KR', 'JS', 'JM', 'KV', 'MR', 'PT']
 SIZES = [(1440, 900), (1280, 800), (390, 844)]
-OUT = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'shots-r430', 'home')
+OUT = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'shots-r431', 'links')
 
 res = []
 def ok(c, m):
@@ -61,6 +65,14 @@ CHECK = """() => { const main = document.querySelector('main'), seen = e => { co
     dueRows: [...main.querySelectorAll('.wk .wk-row:first-child a.wk-i')].map(a => [a.classList.contains('mine'), txt(a.querySelector('.wk-h'))]),
     waitOpen: !!(main.querySelector('#homeWaiting') || {}).open, waitHead: txt(main.querySelector('#homeWaiting summary')),
     dl: [...main.querySelectorAll('.wk-dl')].filter(seen).map(p => [p.classList.contains('other'), txt(p), getComputedStyle(p.querySelector('a')).color]),
+    s7: [...main.querySelectorAll('a[href*="staff7"]')].map(a => txt(a).slice(0, 40)), words7: /staff7/i.test(main.innerText),
+    sortHref: ([...main.querySelectorAll('.home-sort a, .hl-sort a')].filter(seen)[0] || { getAttribute: () => '' }).getAttribute('href') || '',
+    teamHref: (main.querySelector('.home-team a') || { getAttribute: () => '' }).getAttribute('href') || '',
+    goes: Object.fromEntries([...main.querySelectorAll('.home-cards > li[data-id]')].map(li => [li.dataset.id, (li.querySelector('.acts .btn:not(.link)') || li.querySelector('a')).getAttribute('href')])
+      .concat([...main.querySelectorAll('[data-list="todo"] > li[data-id]')].map(li => [li.dataset.id, li.querySelector('a').getAttribute('href')]))),
+    btns: [...main.querySelectorAll('.home-cards .acts .btn')].map(txt),
+    thenW: [...main.querySelectorAll('.home-then .then-w')].map(e => [e.textContent.trim(), e.getAttribute('aria-hidden') === 'true']),
+    rowHrefs: [...main.querySelectorAll('#homeWaiting a.row, #hlWait + .home-rows a.row, #homeSuggested a.row')].map(a => a.getAttribute('href')),
     twice: (() => { const a = new Set([...main.querySelectorAll('.home-cards .card-t a, .home-cards .acts a:not(.link), [data-list="todo"] a, #homeWaiting[open] a.row, #hlWait + .home-rows a.row')].filter(seen).map(x => x.getAttribute('href'))); return [...main.querySelectorAll('.wk a.wk-i')].filter(seen).map(x => x.getAttribute('href')).filter(h => a.has(h)); })() }; }"""
 
 def gold_of(pg):
@@ -75,6 +87,7 @@ def basics(c, errs, bad, phone):
     if len(c['filled']) > 1: probs.append(f"{len(c['filled'])} filled buttons in view {c['filled']}")
     if phone and c['small']: probs.append('under 44px: ' + '; '.join(c['small'][:6]))
     if 'vape' in c['text'].lower() or 'vaping' in c['text'].lower(): probs.append('says "vape"')
+    if c['s7'] or c['words7']: probs.append(f"links to staff7 or names it {c['s7'][:3]}")   # R-431: nothing in staff8 links to staff7
     del errs[:]; del bad[:]
     return probs
 
@@ -111,6 +124,10 @@ with sync_playwright() as p:
                     shown = c['cards'] + c['rows']
                     ok(shown == want['ids'] and c['cards'] == want['ids'][:1], f"{tag} the first To do entry is a card and the rest are rows under Then, in homeModel's order ({n})" + ('' if shown == want['ids'] and c['cards'] == want['ids'][:1] else f": cards {c['cards']} rows {c['rows']} vs {want['ids']}"))
                     ok(not c['split'] and c['week'] == 2 and 'Team:' not in c['team'] and 'late or due within a day' in c['team'], f"{tag} the rail has This week (two rows) and the team line [{c['team']}]")
+                    # R-431 check L4: a row with no clock (a follow-up, a new issue, a public change, the lead changes) shows no time word, as Nate
+                    # decided for Home's rows (R-413) and as the List does; its empty slot is hidden from screen readers
+                    words = [t for t, _ in c['thenW']]
+                    ok(not any(t in ('No due date', 'In staff7') for t in words) and all(hid for t, hid in c['thenW'] if not t), f"{tag} L4: Then rows with no clock show no time word ({sum(1 for t in words if not t)} of {len(words)}: {sorted(set(words))[:5]})")
                     ok(c['waitOpen'] == bool(want['waitSoon']) and (not want['waitSoon'] or 'needed' in c['waitHead']), f"{tag} Waiting on others is {'open, with the soonest need on its heading' if want['waitSoon'] else 'folded'} [{c['waitHead']}]")
                     if who == 'KR' and not phone:   # 1440x900, and 1280x800 by spacing alone (fix round 2, H5)
                         ok(c['h1Top'] >= 0 and 0 < c['thenBottom'] <= c['vh'], f"{tag} the headline, the first card and every row are in the first screen (rows end at {round(c['thenBottom'])} of {c['vh']})")
@@ -146,17 +163,23 @@ with sync_playwright() as p:
                 ok('your teammates’ steps' in c['team'] and 'the team’s steps' not in c['team'], f"{tag} the team line says whose steps it counts (H4) [{c['team'][:60]}]")
                 ok(not c['twice'], f"{tag} This week repeats no card or row of this screen {c['twice']}")
                 ok(all((other == ('none of your bills' in t)) and (other != (col == gold_of(pg))) for other, t, col in c['dl']), f"{tag} a deadline is gold only when it touches one of my bills {c['dl']}")
-                if want['sort']: ok('in staff7' in c['sort'], f"{tag} the Sort line says where it goes [{c['sort']}]")
+                if want['sort']: ok(c['sortHref'] == '#/sort' and 'staff7' not in c['sort'], f"{tag} the Sort line opens staff8's Sort new bills [{c['sort']} -> {c['sortHref']}]")
+                # R-431: every entry opens staff8's own place, by kind
+                wrong = {k: v for k, v in c['goes'].items() if not (v == '#/team/changes' if k == 'leads' else re.match(r'^#/public/(change|bill)/', v or '') if k.startswith('p-') else re.match(r'^#/(issue/|do/|calendar/hearing/)', v or ''))}
+                ok(c['goes'] and not wrong if n else not c['goes'], f"{tag} each To do entry opens staff8's own place ({len(c['goes'])}){': ' + str(wrong) if wrong else ''}")
+                ok(c['teamHref'] == '#/team', f"{tag} the team line opens Team [{c['teamHref']}]")
+                ok(all(re.match(r'^#/(letter|waiting|suggested|ask|public|issue)(/|$|\?)', h or '') for h in c['rowHrefs']), f"{tag} Waiting on others and Suggested rows open staff8's pages {sorted(set(h.split('/')[1] for h in c['rowHrefs'] if h))}")
+                ok(not any('staff7' in b or b == 'Open the step' for b in c['btns']), f"{tag} every card's button says what it does {c['btns'][:4]}")
                 if var == 'list' and who == 'KR' and not phone: ok('Late · until' in c['text'], f'{tag} a late row says until when')
                 one_later = not n and want['laterN'] == 1 and c['ledeHref']
-                if not n and want['laterN']: ok(c['ledeHref'].startswith('#/do/') or 'staff7' in c['ledeHref'], f"{tag} a quiet day's sentence is the link to my next step [{c['ledeHref']}]")
+                if not n and want['laterN']: ok(c['ledeHref'].startswith('#/'), f"{tag} a quiet day's sentence is the link to my next step [{c['ledeHref']}]")
                 if one_later: ok(c['laterN'] == 0, f'{tag} the later line is not drawn when it would only repeat that sentence')
                 else: ok((want['later'] in c['later'] and c['laterN'] == 1) if want['later'] else c['laterN'] == 0, f"{tag} the later line is staff7's [{want['later'] or 'none'}]" + ('' if (want['later'] in c['later']) else f" but shows [{c['later']}]"))
                 if not n: ok('Nothing needs you today.' in c['h1'][0] and not c['cards'], f'{tag} a quiet day is one line and no card')
                 if (w, hgt) == (1280, 800) and n:
                     ok(c['h1Top'] >= 0 and c['firstBottom'] <= c['vh'], f"{tag} the greeting and the whole first card are in view without scrolling (card ends at {round(c['firstBottom'])} of {c['vh']})")
                 if SHOTS and who in ('KR', 'JM', 'MR', 'NT') and (w, hgt) != (1280, 800):
-                    os.makedirs(OUT, exist_ok=True); pg.screenshot(path=os.path.join(OUT, f'{var}-{who}-{w}.png'), full_page=True)
+                    os.makedirs(OUT, exist_ok=True); pg.screenshot(path=os.path.join(OUT, f'home-{var}-{who}-{w}.png'), full_page=True)
                 # the list marks what the right shows
                 if var == 'list' and not phone and want['firstStep']:
                     h = '#/do/' + pg.evaluate('encodeURIComponent', want['firstStep']); pg.evaluate(GO, h); c2 = pg.evaluate(CHECK)
@@ -173,7 +196,7 @@ with sync_playwright() as p:
                 all_rows = c['laterRows'] + ([i for i in want['ids'] if i in want['steps']] if var == 'list' and not phone else [])
                 ok(sorted(all_rows) == sorted(want['steps']), f"{tag} #/later lists every open step once ({len(want['steps'])})" + ('' if sorted(all_rows) == sorted(want['steps']) else f": {len(all_rows)} rows"))
                 if SHOTS and who == 'KR' and var == 'guide' and (w, hgt) != (1280, 800):
-                    os.makedirs(OUT, exist_ok=True); pg.screenshot(path=os.path.join(OUT, f'later-{who}-{w}.png'), full_page=True)
+                    os.makedirs(OUT, exist_ok=True); pg.screenshot(path=os.path.join(OUT, f'home-later-{who}-{w}.png'), full_page=True)
                 ctx.close()
     br.close()
 

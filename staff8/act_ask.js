@@ -16,8 +16,10 @@ const bare = b => String(b.bill_number || '').replace(/\s/g, '').toUpperCase();
 const dayOf = d => (d ? dayWords(String(d).slice(0, 10)) : '');
 const isLead = b => (S.assignments?.[b.id] || []).includes(me()?.id);
 const openBill = b => btn({ label: 'Open the bill', kind: 'link', href: billRoute(b) });
-const public7 = (ctx, b) => ctx.staff7(`#/public/${enc(bare(b))}`);
-const give7 = (ctx, key) => btn({ label: 'Give this ask to someone else', kind: 'link', href: ctx.staff7(`#/give/${enc(key)}`) });
+// R-431: both are staff8's own pages now. The public ask is the bill's public words in public mode, opened at the ask (as staff7's
+// Suggested "Write the public ask" opens it); handing the ask on is Team's #/give/<ask key>.
+const publicAsk = b => `#/public/bill/${enc(bare(b))}?ask=1`;
+const giveAsk = key => btn({ label: 'Give this ask to someone else', kind: 'link', href: `#/give/${enc(key)}` });
 // the ask's committee deadline as the due box says it
 const needsBy = (dl, decide = false) => dl && !dl.missed && dl.date ? dayBox({ head: decide ? 'Needs a vote by' : 'Needs a hearing by', big: dayOf(dl.date), sub: daysWords(dl.days) }) : '';
 const isLong = (m, dr) => !!m && linkOf(m, dr).length > TOO_LONG;
@@ -97,7 +99,7 @@ export function followPage(s, ctx) {
     : yes ? `${who} said yes, but no hearing is set yet. A short note often gets the date set.`
       : `${who} ${ts.length > 1 ? 'have' : 'has'} not answered since ${dayWords(Math.max(...ts.map(c => c.at)))}. A short second note often gets it scheduled.`;
   const handed = a.holder !== a.asker ? `<p class="act-why">${esc(`${firstOf(advocate(a.asker))} asked ${cmteOnly(a.code)} first. This ask is yours now.`)}</p>` : '';
-  const pub = ph ? `<p class="act-also">${btn({ label: 'Ask partners and the public', kind: 'link', href: public7(ctx, a.b) })} <span class="mut">in staff7</span></p>` : '';
+  const pub = ph ? `<p class="act-also">${btn({ label: 'Ask partners and the public', kind: 'link', href: publicAsk(a.b) })}</p>` : '';
   const replied = btn({ label: 'The chair replied', kind: ph ? 'link' : 'quiet', href: `#/ask/${enc(a.key)}` });
   // the last chance: the call is the filled button, the email is the other way; otherwise the email is
   const foot = (stage, long) => ph && stage !== 2
@@ -105,7 +107,7 @@ export function followPage(s, ctx) {
     : mailFoot({ stage, ok: !!m.to, long, extra: replied });
   const main = mailBlock(m, dr, { title: ph ? 'Or email them again' : `Your follow-up to the chair${ts.length > 1 ? 's' : ''}`, who })
     + `<div id="footSlot">${foot(mem.stage[key] || 1, isLong(m, dr))}</div>${errLine()}`;
-  const side = peopleBox(ts.length > 1 ? 'The chairs' : 'The chair', ts.map(c => c.id), a.code, { note: askedSentence(a) }) + `<p class="act-give">${give7(ctx, a.key)}</p>`;
+  const side = peopleBox(ts.length > 1 ? 'The chairs' : 'The chair', ts.map(c => c.id), a.code, { note: askedSentence(a) }) + `<p class="act-give">${giveAsk(a.key)}</p>`;
   const html = `<div class="wrap act">${backBar(ctx)}${head({ ...H, due })}${body({ lede: `<p class="lede">${esc(lede)}</p>${handed}${pub}`, side, main })}</div>`;
   return { title: `${s.verb} · ${s.no}`, name: 'the follow-up', html, bind(root) {
     bindMail(root, { ctx, key, m, foot,
@@ -115,7 +117,7 @@ export function followPage(s, ctx) {
         const again = last && now.callOn > day ? ` If there is no reply by ${dayWords(now.callOn)}, you get ${p ? 'Call the chair’s office' : 'Follow up with the chair'} on Home.` : ' If there is still no reply, call the office or ask partners and the public.';
         const sub = last ? `The committee must announce the hearing by ${dayWords(now.noticeDay)}${now.noticeDay === day ? ', which is today' : ''}.${again}`
           : `We remind you again on ${dayWords(now?.remindOn || was.clockOn)} if there is still no reply. Nothing else needs you on ${billNo(was.b)} until then.`;
-        const more = last ? `<p class="act-also">${p ? btn({ label: `Call ${p}`, kind: 'quiet', icon: 'phone', href: telOf(p) }) : ''}${btn({ label: 'Ask partners and the public', kind: 'link', href: public7(ctx, was.b) })} <span class="mut">in staff7</span></p>` : '';
+        const more = last ? `<p class="act-also">${p ? btn({ label: `Call ${p}`, kind: 'quiet', icon: 'phone', href: telOf(p) }) : ''}${btn({ label: 'Ask partners and the public', kind: 'link', href: publicAsk(was.b) })}</p>` : '';
         finish(ctx, `do:${s.id}`, { head: H, name: 'the follow-up', title: 'Followed up.', sub, more, keep: true, mailKey: key, reverse: 'I have not sent it yet',
           undo: () => undoRecord(u), undone: 'Put back. The follow-up is not recorded.' }, 'Followed up. Recorded on the bill.');
       } });
@@ -143,7 +145,7 @@ export function decidePage(s, ctx) {
   const opts = [
     ...vices.map(id => ({ kind: 'vice', title: `Ask the vice chair, ${legName(id)}`, sub: 'Opens a written email for you to send', href: viceHref(id), lead: `${legName(id)} is the vice chair of ${cmteOnly(a.code)} and may be able to help. The email asks for help, never for a promise.`, label: 'Write to the vice chair' })),
     ...(comp ? [{ kind: 'companion', title: `Work on the companion, ${niceNo(comp.b)}`, sub: `It has a hearing ${dayTime(comp.h.scheduled_at)}`, act: 'companion', href: billRoute(comp.b), lead: `${niceNo(comp.b)}, the companion bill, has a hearing ${dayTime(comp.h.scheduled_at)}. Your testimony there carries the same idea.`, label: 'Open the companion' }] : []),
-    { kind: 'public', title: 'Ask partners and the public', sub: 'Opens public mode in staff7', act: 'public', href: public7(ctx, a.b), lead: 'Partners and the public can ask the committee too. Public mode in staff7 writes the alert.', label: 'Open public mode in staff7' },
+    { kind: 'public', title: 'Ask partners and the public', sub: 'Opens the bill’s public words at the ask', act: 'public', href: publicAsk(a.b), lead: 'Partners and the public can ask the committee too. The public ask, written in public mode, asks supporters to testify or show up.', label: 'Write the public ask' },
     { kind: 'leave', title: 'Leave it for now', sub: 'It stays on your list. You still hear if it is at risk or does not advance.', act: 'leave' },
   ];
   const best = opts[0], rest = opts.slice(1);
@@ -159,8 +161,13 @@ export function decidePage(s, ctx) {
       const el = ev.target.closest('[data-act]'); if (!el) return;
       const now = askById(key); if (!now || now.ended) return;
       const act = el.dataset.act, mark = via => setLeft(key, { at: now.noAt, via }), unmark = () => setLeft(key, null);
-      if (act === 'public') { mark('public'); return; }   // the link goes on to staff7's public mode, the choice already kept
-      if (act === 'companion') { mark('companion'); ctx.toast(`Decided: work on the companion, ${niceNo(comp.b)}.`, { undo: () => { unmark(); ctx.toast('Put back. Decide what next is on your list again.'); } }); return; }
+      // The companion and the public ask open their page in this tab (the public ask is staff8's own since R-431): the choice is kept and
+      // said in a toast with Undo, and ctx.go takes the toast along to that page (a link's own navigation would leave it behind, R-430
+      // CHK-8). A click with a modifier key opens a new tab instead, and this page and its toast stay.
+      const goWith = () => { if (ev.metaKey || ev.ctrlKey || ev.shiftKey || ev.altKey || ev.button) return; ev.preventDefault(); ctx.go(el.getAttribute('href')); };
+      const putBack = () => { unmark(); ctx.toast('Put back. Decide what next is on your list again.'); };
+      if (act === 'public') { mark('public'); ctx.toast('Decided: ask partners and the public.', { undo: putBack }); goWith(); return; }
+      if (act === 'companion') { mark('companion'); ctx.toast(`Decided: work on the companion, ${niceNo(comp.b)}.`, { undo: putBack }); goWith(); return; }
       if (act === 'leave') {
         mark('leave');
         finish(ctx, `do:${s.id}`, { head: H, name: 'what next', title: 'Left for now.', keep: true, sub: `${billNo(now.b)} stays on your list. You still hear if it is at risk or does not advance.`,
@@ -212,7 +219,7 @@ export function replyPage(key, ctx) {
   const lines = [...answered, ...a.quiet.filter(c => c.answer === 'left_message')].map(saidLine).join('');
   const whoQ = cands.length > 1 ? `<fieldset class="act-set"><legend class="act-sh">Who replied?</legend><div class="act-opts">${cands.map(c => radio('rpChair', c.id, c.id === pick.chair, c.who, chairSeat(c))).join('')}</div></fieldset>` : '';
   const whatQ = `<fieldset class="act-set" id="rpWhat"${cur ? '' : ' disabled'}><legend class="act-sh" id="rpQ">${esc(cur ? `What did ${cur.who} say?` : 'What did they say?')}</legend>${cur ? '' : '<p class="act-hint" id="rpFirst">Pick who replied first.</p>'}<div class="act-opts">${OPTS.map(([k, t, sub]) => radio('rpAns', k, pick.ans === k, t, sub, !cur)).join('')}</div></fieldset>`;
-  const main = `${whoQ}${whatQ}<div class="act-foot" id="rpFoot">${btn({ label: 'Save the reply', kind: 'filled', id: 'rpSave', disabled: !(cur && pick.ans) })}${give7(ctx, key)}</div>${errLine()}${sentMail(a)}`;
+  const main = `${whoQ}${whatQ}<div class="act-foot" id="rpFoot">${btn({ label: 'Save the reply', kind: 'filled', id: 'rpSave', disabled: !(cur && pick.ans) })}${giveAsk(key)}</div>${errLine()}${sentMail(a)}`;
   const side = peopleBox(a.chairs.length > 1 ? 'The chairs' : 'The chair', a.chairs.map(c => c.id), a.code);
   const lede = `<p class="lede">${esc(askedSentence(a) + held)}</p>${lines ? `<ul class="act-saids">${lines}</ul>` : ''}`;
   const html = `<div class="wrap act">${backBar(ctx)}${head({ ...H, due: needsBy(a.deadline) })}${body({ lede, side, main })}</div>`;

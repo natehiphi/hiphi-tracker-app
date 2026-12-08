@@ -1,1 +1,92 @@
 /* staff8 · My alerts (R-431): where each kind of alert reaches me. Only this page's own rules; the look is tokens.css and base.css. */
+.al-sec { margin-top: var(--s7); }
+.al-h { font: var(--h2); }
+.al-h.sm { font: var(--h3); }
+.al-hint { color: var(--mut); font-size: var(--t-16); margin-top: var(--s1); }
+
+/* the one choice: three rows on a card. The radio's dot says which is picked; the row's tint follows it (never the tint alone). */
+.al-choices { margin-top: var(--s4); background: var(--card); border: 1px solid var(--line); border-radius: var(--r-card); overflow: hidden; }
+.al-choice { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: var(--s4); align-items: center; min-height: 64px; padding: var(--s4) var(--s5); font-weight: 400; cursor: pointer; transition: background var(--fast); }
+.al-choice + .al-choice { border-top: 1px solid var(--line); }
+.al-choice input { grid-row: 1; width: 20px; height: 20px; margin: 0; }
+.al-ct { display: inline-flex; align-items: center; gap: var(--s2); font-weight: 700; }
+.al-ct svg { color: var(--mut); }
+.al-cn { grid-column: 2; margin-top: var(--s1); color: var(--mut); font-size: var(--t-16); line-height: 1.4; }
+.al-choice:has(input:checked) { background: var(--gsoft); }
+.al-choice:has(input:checked) .al-ct svg { color: var(--green); }
+@media (hover: hover) { .al-choice:not(:has(input:checked)):hover { background: var(--paper); } }
+
+/* the lines under a choice: what is true now, or why a change was not saved */
+.al-line { display: flex; align-items: flex-start; gap: var(--s2); margin-top: var(--s3); font-size: var(--t-16); line-height: 1.45; }
+.al-line svg { flex: none; margin-top: 2px; color: var(--mut); }
+.al-line.muted { color: var(--mut); }
+.al-line.err { color: var(--coral-2); font-weight: 600; }
+.al-line.err svg { color: var(--coral); }
+.al-reach { margin-top: var(--s4); color: var(--mut); font-size: var(--t-16); line-height: 1.45; }
+
+/* the test: one filled button, then what happened to it in a box */
+.al-test { margin-top: var(--s5); }
+.al-practice { display: flex; align-items: center; gap: var(--s2); margin-top: var(--s3); color: var(--mut); font-size: var(--t-16); }
+.al-practice svg { flex: none; }
+.al-box { display: flex; align-items: flex-start; gap: var(--s3); padding: var(--s4) var(--s5); background: var(--card); border: 1px solid var(--line); border-radius: var(--r-box); }
+.al-box > svg { flex: none; margin-top: 3px; color: var(--mut); }
+.al-box p { line-height: 1.45; }
+.al-box.ok { background: var(--gsoft); border-color: var(--gline); }
+.al-box.ok > svg { color: var(--green); }
+.al-box.err { background: var(--csoft); border-color: var(--cline); }
+.al-box.err > svg { color: var(--coral); }
+
+/* the two folds, ruled together above and below (base.css .sec.fold) */
+.al-folds { margin-top: var(--s7); }
+.al-folds > .sec.fold { margin-top: 0; }
+.al-sum { display: block; margin-top: 2px; font: 400 var(--t-16)/1.4 var(--sans); color: var(--mut); }
+.al-fold[open] .al-sum { display: none; }
+.al-fold > .sec-b > .al-hint { margin-top: 0; }
+
+/* each kind: its words, then a Slack and an Email chip (a real checkbox in each; the tick says it, the tint follows) */
+.al-kinds { margin-top: var(--s2); }
+.al-kind { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: var(--s3) var(--s5); padding: var(--s4) 0; border-top: 1px solid var(--line); }
+.al-kind:first-child { border-top: 0; }
+.al-kn { display: block; font-weight: 700; }
+.al-ks { display: block; margin-top: 2px; color: var(--mut); font-size: var(--t-16); line-height: 1.4; }
+.al-kind .al-line { margin-top: var(--s2); }
+.al-kc { display: flex; gap: var(--s2); }
+.al-chip { display: inline-flex; align-items: center; gap: var(--s2); min-height: var(--tap); padding: 0 var(--s4) 0 var(--s3); background: var(--card); border: 1px solid var(--edge); border-radius: var(--r-pill); font-weight: 600; cursor: pointer; transition: background var(--fast), border-color var(--fast); }
+.al-chip input { margin: 0; }
+.al-chip:has(input:checked) { background: var(--gsoft); border-color: var(--green); color: var(--green-2); }
+.al-chip:has(input:focus-visible) { outline: var(--focus); outline-offset: var(--focus-off); }
+.al-chip input:focus-visible { outline: none; }
+@media (hover: hover) { .al-chip:hover { border-color: var(--green); } }
+
+/* the deadline alerts: a switch, its words, and its time */
+.al-rems { margin-top: var(--s2); }
+.al-rem { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; column-gap: var(--s3); padding: var(--s3) 0; border-top: 1px solid var(--line); }
+.al-rem:first-child { border-top: 0; }
+.al-remlab { font-weight: 600; cursor: pointer; }
+.al-rem.off .al-remlab { color: var(--mut); }
+.al-remf { display: inline-flex; align-items: center; gap: var(--s2); }
+.al-rem > .al-line { grid-column: 2 / -1; margin-top: var(--s2); }
+.al-in { min-height: var(--tap); padding: var(--s2) var(--s3); background: var(--card); border: 1px solid var(--edge); border-radius: var(--r-box); color: var(--ink); font: inherit; }
+.al-time { min-width: 9.5em; }   /* the whole time, AM or PM included, never cut */
+.al-num { width: 5.5em; }
+.al-in:disabled { background: var(--paper-2); border-color: var(--line); color: var(--mut); }
+.al-in.bad { border-color: var(--coral); box-shadow: 0 0 0 3px var(--csoft); }
+.al-unit { color: var(--mut); }
+.al-teamtimes { margin-top: var(--s2); }
+/* the switch: a 44px target. On is said by the knob's place and its check, not by the colour alone. */
+.al-sw { display: grid; place-items: center; width: var(--tap); height: var(--tap); padding: 0; background: none; border: 0; border-radius: var(--r-pill); cursor: pointer; }
+.al-swt { position: relative; width: 44px; height: 26px; background: var(--ssoft); border: 1px solid var(--mut); border-radius: var(--r-pill); transition: background var(--fast), border-color var(--fast); }
+.al-swk { position: absolute; top: 2px; left: 2px; display: grid; place-items: center; width: 20px; height: 20px; background: var(--white); border: 1px solid var(--mut); border-radius: 50%; transition: transform var(--fast) var(--ease); }
+.al-swk svg { width: 13px; height: 13px; color: var(--green); opacity: 0; }
+.al-sw[aria-checked="true"] .al-swt { background: var(--green); border-color: var(--green); }
+.al-sw[aria-checked="true"] .al-swk { transform: translateX(18px); border-color: var(--green); }
+.al-sw[aria-checked="true"] .al-swk svg { opacity: 1; }
+
+.al-teamline p { margin-top: var(--s2); color: var(--mut); }
+
+@media (max-width: 599px) {
+  .al-choice { padding: var(--s3) var(--s4); }
+  .al-kind { grid-template-columns: minmax(0, 1fr); }
+  .al-rem { grid-template-columns: auto minmax(0, 1fr); }
+  .al-remf { grid-column: 2; margin-bottom: var(--s1); }
+}

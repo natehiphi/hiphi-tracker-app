@@ -1,1 +1,54 @@
 /* staff8 · Help (R-431): how-to guides, where things are, the Capitol's words. Only this page's own rules; the look is tokens.css and base.css. */
+.help-sec { margin-top: var(--s7); }
+.help-h { font: var(--h2); margin-bottom: var(--s3); }
+.help-h.sm { font: var(--h3); margin-bottom: var(--s2); }
+.help-intro { margin: calc(var(--s1) * -1) 0 var(--s3); color: var(--mut); font-size: var(--t-16); }
+
+/* a list of places or guides on one card: each line opens its page (parts.js row) */
+.help-list { padding: var(--s2); background: var(--card); border: 1px solid var(--line); border-radius: var(--r-card); }
+.help-list > li + li { border-top: 1px solid var(--line); }
+.help-list .row { padding: var(--s3); }
+.help-list .row-i { width: 40px; height: 40px; background: var(--gsoft); border-radius: var(--r-box); color: var(--green); }
+.help-list .row-t { font-size: var(--t-17); }
+.help-list .row-r { color: var(--mut); }
+
+/* who to ask: a quiet close to every Help page */
+.help-ask { margin-top: var(--s7); padding: var(--s5) var(--s6); background: var(--paper-2); border-radius: var(--r-card); }
+.help-ask p { color: var(--ink); }
+
+/* a guide: numbered steps on one card, each button named in bold */
+.help-steps { margin-top: var(--s6); padding: var(--s2) var(--s6); background: var(--card); border: 1px solid var(--line); border-radius: var(--r-card); }
+.help-steps > li { display: grid; grid-template-columns: 32px minmax(0, 1fr); gap: var(--s4); padding: var(--s4) 0; }
+.help-steps > li + li { border-top: 1px solid var(--line); }
+.help-n { display: grid; place-items: center; width: 32px; height: 32px; background: var(--gsoft); border-radius: 50%; color: var(--green-2); font: 600 var(--t-17)/1 var(--serif); }
+.help-t { padding-top: 3px; line-height: 1.5; text-wrap: pretty; }
+.help-t b { font-weight: 700; }
+.help-go { margin-top: var(--s5); }
+
+/* where things are: the ways around, as plain facts */
+.help-ways { display: grid; gap: var(--s4); padding: var(--s5) var(--s6); background: var(--card); border: 1px solid var(--line); border-radius: var(--r-card); }
+.help-ways dt { font-weight: 700; }
+.help-ways dd { margin-top: 2px; color: var(--mut); font-size: var(--t-16); line-height: 1.45; }
+
+/* the Capitol's words: a box that narrows the list, and the list on one card */
+.help-find { margin-top: var(--s6); }
+.help-find label { display: block; margin-bottom: var(--s2); }
+.help-box { position: relative; max-width: 420px; }
+.help-box > svg { position: absolute; top: 50%; left: 14px; transform: translateY(-50%); color: var(--mut); pointer-events: none; }
+.help-box input { width: 100%; padding-left: 42px; }
+.help-count { margin-top: var(--s3); color: var(--mut); font-size: var(--t-16); }
+.help-words { margin-top: var(--s3); padding: var(--s2) var(--s6); background: var(--card); border: 1px solid var(--line); border-radius: var(--r-card); }
+.help-words:empty { display: none; }
+.help-w { padding: var(--s4) 0; }
+.help-w + .help-w { border-top: 1px solid var(--line); }
+.help-wh { font: var(--h3); }
+.help-wc { font: 400 var(--t-16)/1.4 var(--sans); color: var(--mut); }
+.help-w p { margin-top: var(--s1); line-height: 1.5; text-wrap: pretty; }
+.help-words mark { padding: 0 1px; background: var(--ysoft); border-radius: 3px; color: inherit; }
+.help-none { margin-top: var(--s4); color: var(--mut); }
+
+@media (max-width: 599px) {
+  .help-steps, .help-words { padding-left: var(--s4); padding-right: var(--s4); }
+  .help-ways, .help-ask { padding: var(--s4); }
+  .help-steps > li { gap: var(--s3); }
+}

@@ -93,6 +93,19 @@ const goingLine = (ids, me, past) => {
   if (past) return `${names} went.`;
   return ids.length === 1 && ids[0] === me ? 'You’re going.' : `${names} ${ids.length > 1 || ids.includes(me) ? 'are' : 'is'} going.`;
 };
+// "Add a teammate" (staff7/calendar.js goingBlock, R-398 gap A: an admin may put a teammate on the list, as DB.attend takes who). A fold
+// under who is going with the team's names, the viewer first, each a toggle (pressed: going); someone no longer on the team stays listed
+// while marked going, so they can be taken off. The frame keeps a fold open through the redraw after a press and finds the name again by its id.
+const chipId = id => `calAdd-${String(id).replace(/[^A-Za-z0-9_-]/g, '')}`;
+function addHtml(h, ids, me) {
+  const team = (S.advocates || []).filter(a => a.is_active !== false || ids.includes(a.id))
+    .sort((x, y) => (x.id === me ? -1 : y.id === me ? 1 : 0) || String(x.full_name).localeCompare(String(y.full_name)));
+  const chip = a => { const on = ids.includes(a.id);
+    return `<li><button type="button" class="cal-addn" id="${esc(chipId(a.id))}" data-act="going-for" data-who="${esc(String(a.id))}" aria-pressed="${on}">${ic(on ? 'check' : 'plus')}<span>${esc(a.id === me ? `${a.full_name} (you)` : a.full_name)}</span></button></li>`; };
+  return `<details class="pop cal-add" id="calAdd" data-h="${esc(String(h.id))}"><summary>${ic('user-plus')}<span>Add a teammate</span>${ic('chevron-down', 'chev')}</summary>`
+    + (team.length ? `<p class="cal-add-h" id="calAddH">Pick who is going. Pick a name again to take them off.</p><ul class="cal-addl" aria-labelledby="calAddH">${team.map(chip).join('')}</ul>`
+      : '<p class="cal-add-h">There is no one on the team yet.</p>') + '</details>';
+}
 const LATE = 'late, still accepted until the hearing starts';   // the page's own time is the hearing's, so the late words do not repeat it
 function readyHead(letters) {
   const k = letters.length, filed = letters.filter(L => L.st.base === 'filed').length, open = letters.filter(L => L.open);
@@ -128,6 +141,7 @@ export function hearingHtml(ctx, hm, who) {
   // ---- the facts: when (a past hearing's; a coming one's is in the kicker), where, the video, the notice, who goes
   const stream = streamOf(h), ids = goingIds(h), going = ids.includes(me);
   const goBtn = past || hm.cancelled ? '' : btn({ label: going ? 'Not going' : 'I’m going', kind: 'quiet', id: 'calGoing', attrs: `data-act="going" data-h="${esc(String(h.id))}" data-on="${going ? '1' : '0'}"` });
+  const addPick = goBtn && ctx.me?.is_admin ? addHtml(h, ids, me) : '';   // an admin only, on a hearing still to come
   const notice = http(h.notice_url) ? ext(h.notice_url, 'The hearing notice') : http(sit.rows[0]?.b?.state_url) ? `${ext(sit.rows[0].b.state_url, 'On the bill’s Capitol page')}` : '';
   const watch = stream && http(stream.url) ? `${ext(stream.url, stream.state === 'after' || past ? 'Watch the recording' : 'Watch it live')}${stream.channel ? ` <span class="sub">${esc(stream.channel)}</span>` : ''}` : '';
   const facts = kv([
@@ -135,7 +149,7 @@ export function hearingHtml(ctx, hm, who) {
     ['Where', `${esc(room || 'No room is listed yet')}${room ? ', State Capitol' : ''}`],
     ['Watch', watch || `<span class="sub">${past ? 'No recording link.' : 'No video link yet.'}</span>`],
     ['The notice', notice],
-    [past ? 'Who went' : 'Who is going', `<span class="cal-go"><span id="calGoingWho">${esc(goingLine(ids, me, past))}</span>${goBtn}</span>`],
+    [past ? 'Who went' : 'Who is going', `<span class="cal-go"><span id="calGoingWho">${esc(goingLine(ids, me, past))}</span>${goBtn}</span>${addPick}`],
   ]);
 
   // ---- the background, folded: the issues our bills are in, the agenda's other tracked bills, the committee
@@ -146,7 +160,7 @@ export function hearingHtml(ctx, hm, who) {
   const people = codes.map(code => {
     const ms = (S.committeeMembers || []).filter(m => m.committee === code).map(m => ({ role: m.role, l: (S.legislators || []).find(l => l.id === m.legislator_id) })).filter(x => x.l);
     if (!ms.length) return '';
-    const leg = l => `<a href="${esc(ctx.staff7(`#/more/legislators/${enc(l.id)}`))}">${esc(l.name)}</a>`;
+    const leg = l => `<a href="#/lawmaker/${esc(enc(l.id))}">${esc(l.name)}</a>`;   // the lawmaker's own page in staff8 (R-431)
     const contact = l => [l.room ? `Room ${esc(l.room)}` : '', l.phone ? `<a href="${esc(phoneHref(l))}">${esc(l.phone)}</a>` : ''].filter(Boolean).join(' · ');
     const lead = [...ms.filter(x => x.role === 'chair').map(x => ['Chair', x.l]), ...ms.filter(x => x.role === 'vice_chair').map(x => ['Vice chair', x.l])];
     const rest = ms.filter(x => x.role !== 'chair' && x.role !== 'vice_chair').map(x => x.l).sort((a, b) => String(a.sort_name).localeCompare(String(b.sort_name)));
@@ -238,8 +252,8 @@ export function deadlineHtml(ctx, dm, who) {
 }
 
 // ---------------------------------------------------------------------------------- what the pages do
-/** bindPages(root, ctx): "I'm going" (DB.attend through staff7's setGoing, read across the sitting) with a 10-second Undo; a past
- *  hearing's missing results asked for once. */
+/** bindPages(root, ctx): "I'm going" (DB.attend through staff7's setGoing, read across the sitting) with a 10-second Undo; an admin's
+ *  "Add a teammate", the same for the person picked; a past hearing's missing results asked for once. */
 const asked = new Set();
 export function bindPages(root, ctx) {
   // a past hearing whose result the app does not hold yet (it keeps the last two weeks of results): ask for the bill's hearings once,
@@ -261,6 +275,21 @@ export function bindPages(root, ctx) {
       await setGoing(h, on, me);
       ctx.refresh();
       ctx.toast(plain(goingToast(h, on, me)), { undo: () => setGoing(h, !on, me) });
+    } catch (e) {
+      console.error(e); ctx.refresh(); ctx.toast((e && e.message) || 'It did not go. Try again.');
+    }
+  }));
+  // "Add a teammate": a name puts that person on the list or takes them off (staff7's setGoing with who, as its changeGoing), said in a
+  // toast with a 10-second Undo (the frame draws the page again after it). The fold stays open and the name keeps the focus.
+  root.querySelectorAll('[data-act="going-for"]').forEach(b => b.addEventListener('click', async () => {
+    const h = (S.hearings || []).find(x => String(x.id) === b.closest('[data-h]')?.dataset.h), who = b.dataset.who;
+    if (!h || !who || !ctx.me?.is_admin || b.disabled) return;
+    const on = b.getAttribute('aria-pressed') !== 'true';
+    b.disabled = true; b.setAttribute('aria-busy', 'true');
+    try {
+      await setGoing(h, on, who);
+      ctx.refresh();
+      ctx.toast(plain(goingToast(h, on, who)), { undo: () => setGoing(h, !on, who) });
     } catch (e) {
       console.error(e); ctx.refresh(); ctx.toast((e && e.message) || 'It did not go. Try again.');
     }

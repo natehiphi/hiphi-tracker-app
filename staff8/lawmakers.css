@@ -1,1 +1,205 @@
-/* staff8 · Lawmakers (R-431): the lawmakers, one lawmaker's page, the committees (also #/lawmaker, #/committees, #/committee). Only this page's own rules; the look is tokens.css and base.css. */
+/* staff8 · Lawmakers (R-431 LAWMAKERS): the list and the Directory (#/lawmakers), one lawmaker (#/lawmaker/<id>), the committees
+   (#/committees, #/committee/<code>). Only these pages' own rules, every class starting .law-; colours, fonts and sizes from tokens.css. */
+
+/* ---- the initials circle (no photo: the Capitol's photos are on its own server, see lawmaker_parts.js) ---- */
+.law-ph { display: inline-grid; place-items: center; flex: none; width: 36px; height: 36px; border-radius: 50%; background: var(--gsoft); color: var(--green); font: 700 var(--t-14)/1 var(--sans); letter-spacing: .02em; }
+.law-ph.md { width: 56px; height: 56px; font: 600 var(--t-20)/1 var(--serif); }
+.law-ph.lg { width: 72px; height: 72px; font: 600 var(--t-28)/1 var(--serif); }
+.law-ph.law-phi { background: var(--paper-2); color: var(--green); }
+.law-ph svg { width: 18px; height: 18px; }
+
+/* ---- words used on every page ---- */
+.law-k { color: var(--mut); font-size: var(--t-14); font-weight: 600; letter-spacing: .01em; }
+.law-mut { color: var(--mut); }
+.law-opt { color: var(--mut); font-weight: 400; font-size: var(--t-16); }
+.law-hint { color: var(--mut); font-size: var(--t-14); line-height: 1.45; }
+.law-err { color: var(--coral-2); font-weight: 600; margin-top: var(--s3); }
+
+/* ---- the segmented switch: a choice made in place (Mine · Everyone, Group by, the Directory's views, the Log's filter, a talk's kind).
+   Drawn like base.css .tabs: outlined, the pressed one soft green, never the bar's dark door. ---- */
+.law-seg { display: inline-flex; flex-wrap: wrap; gap: 2px; max-width: 100%; padding: 3px; border: 1px solid var(--line); border-radius: var(--r-btn); background: var(--card); }
+.law-seg button { display: inline-flex; align-items: center; gap: 6px; min-height: 34px; padding: 0 var(--s4); border: 0; border-radius: calc(var(--r-btn) - 3px); background: none; color: var(--mut); font-size: var(--t-16); font-weight: 600; transition: background var(--fast), color var(--fast); }
+.law-seg button:hover:not([disabled]) { background: var(--paper-2); color: var(--ink); }
+.law-seg button[aria-pressed="true"] { background: var(--gsoft); color: var(--green); box-shadow: inset 0 0 0 1px var(--gline); }
+.law-seg button[aria-pressed="true"] .count { color: var(--green); }
+.law-seg button[disabled] { opacity: .55; cursor: not-allowed; }
+
+/* ---- the list (the left column on a laptop; the page on a phone) ---- */
+.law-lt { font: 500 var(--t-28)/1.2 var(--serif); margin: 0 0 var(--s4); }
+.law-find { position: relative; display: flex; align-items: center; margin-bottom: var(--s3); }
+.law-find > svg { position: absolute; left: var(--s3); color: var(--mut); pointer-events: none; }
+.law-find input[type=search] { width: 100%; min-height: var(--tap); padding: 0 var(--tap) 0 var(--s7); border-radius: var(--r-pill); font-size: var(--t-16); }
+.law-find input::placeholder { color: var(--mut); opacity: 1; }
+.law-find input::-webkit-search-cancel-button { display: none; }
+.law-find input:focus-visible { border-radius: var(--r-pill); }
+.law-x { position: absolute; right: 0; display: grid; place-items: center; width: var(--tap); height: var(--tap); padding: 0; border: 0; border-radius: 50%; background: none; color: var(--mut); }
+.law-x:hover { background: var(--paper-2); color: var(--ink); }
+.law-r { display: flex; align-items: center; gap: var(--s3); min-height: 52px; padding: 6px var(--s3); border-radius: var(--r-box); color: var(--ink); text-decoration: none; transition: background var(--fast); }
+.law-r:hover { background: var(--paper-2); }
+.law-r[aria-current] { background: var(--card); box-shadow: inset 0 0 0 1px var(--line), inset 3px 0 0 var(--green); }
+.law-rm { flex: 1; min-width: 0; }
+.law-rn { display: block; font-weight: 600; line-height: 1.3; }
+.law-rs { display: block; color: var(--mut); font-size: var(--t-16); line-height: 1.35; }
+.law-places { display: grid; gap: 2px; margin: 0 calc(var(--s3) * -1) var(--s3); padding-bottom: var(--s3); border-bottom: 1px solid var(--line); }
+.law-by { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2) var(--s3); margin: var(--s3) 0 var(--s1); }
+.law-jump { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--s4); }
+.law-jump .btn.link { font-size: var(--t-16); }
+.law-found { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 var(--s3); color: var(--mut); }
+.law-g { margin-top: var(--s5); }
+.law-gh { padding: 0 0 var(--s1); font: 700 var(--t-14)/1.4 var(--sans); letter-spacing: var(--track); text-transform: uppercase; color: var(--mut); }
+.law-gh .count { font-size: var(--t-14); }
+.law-why { color: var(--mut); font-size: var(--t-14); margin-bottom: var(--s1); }
+.law-rows { display: grid; gap: 1px; margin: 0 calc(var(--s3) * -1); }
+.law-nomatch { margin-top: var(--s4); }
+
+/* ---- the Directory ---- */
+.law-dh { font: 500 var(--t-32)/var(--lh-tight) var(--serif); }
+.law-dir > .lede { margin-bottom: var(--s5); }
+.law-dir > .law-find { max-width: 520px; }
+.law-mine { margin-bottom: var(--s6); padding: var(--s5) var(--s6); background: var(--gsoft); border: 1px solid var(--gline); border-radius: var(--r-card); }
+.law-mh { font: var(--h3); }
+.law-mine > .law-mut { margin-top: var(--s1); font-size: var(--t-16); }
+.law-mcs { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: var(--s4) var(--s6); margin-top: var(--s4); }
+.law-mc { display: flex; align-items: flex-start; gap: var(--s3); cursor: pointer; }
+.law-mc .law-ph { background: var(--card); }
+.law-mct { min-width: 0; }
+.law-mct .law-mut { font-size: var(--t-16); line-height: 1.4; margin-top: 2px; }
+.law-cn { font: 600 var(--t-17)/1.3 var(--sans); }
+.law-cn a { color: var(--ink); text-decoration: none; }
+.law-cn a:hover { color: var(--green); text-decoration: underline; }
+.law-dbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s3); margin-bottom: var(--s5); }
+.law-ds + .law-ds { margin-top: var(--s7); }
+.law-dsh { font: var(--h2); margin-bottom: var(--s4); }
+.law-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: var(--s4); }
+.law-card { display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-rows: 1fr auto; gap: var(--s2) var(--s4); padding: var(--s5); background: var(--card); border: 1px solid var(--line); border-radius: var(--r-card); cursor: pointer; transition: border-color var(--fast); }
+.law-card:hover { border-color: var(--gline); }
+.law-ct { min-width: 0; }
+.law-ct p { font-size: var(--t-16); line-height: 1.4; margin-top: 2px; }
+.law-cl { font-weight: 600; }
+.law-tag { display: inline-block; margin-top: var(--s2) !important; padding: 1px 10px; border: 1px solid var(--gline); border-radius: var(--r-pill); background: var(--gsoft); color: var(--green); font: 700 var(--t-14)/1.45 var(--sans) !important; }
+.law-card > .law-rch { grid-column: 1 / -1; align-self: end; }
+.law-rch { display: flex; flex-wrap: wrap; gap: 0 var(--s5); }
+.law-reach { display: inline-flex; align-items: center; gap: 6px; min-height: var(--tap); font-size: var(--t-16); white-space: nowrap; }
+
+/* ---- one lawmaker ---- */
+.law-head { display: flex; align-items: flex-start; gap: var(--s5); margin-top: var(--s2); }
+.law-hm { min-width: 0; }
+.law-hm .kick { margin-bottom: var(--s1); }
+.law-towns { color: var(--mut); }
+.law-seats { margin-top: var(--s2); font-size: var(--t-16); line-height: 1.5; text-wrap: pretty; }
+.law-acts { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s3); margin-top: var(--s5); }
+.law-room { display: inline-flex; align-items: center; gap: 6px; min-height: var(--tap); padding: 0 var(--s2); color: var(--mut); }
+.law-staff { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--s3); margin-top: var(--s3); }
+.law-src { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--s3); margin-top: var(--s1); color: var(--mut); font-size: var(--t-14); }
+.law-src .btn.link { font-size: var(--t-14); }
+.law-staffform { margin-top: var(--s4); padding: var(--s4) var(--s5); background: var(--card); border: 1px solid var(--line); border-radius: var(--r-box); }
+.law-f3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 0 var(--s4); }
+#lawTalkBox:not(:empty) { margin-top: var(--s5); }
+.law-talk { padding: var(--s5) var(--s6); background: var(--card); border: 1px solid var(--line); border-radius: var(--r-card); }
+.law-fh { font: var(--h3); }
+.law-f { display: grid; gap: var(--s1); margin-top: var(--s4); }
+.law-f label, .law-fl { font-weight: 600; }
+.law-f2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 0 var(--s5); align-items: start; }
+.law-fr { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2) var(--s3); }
+.law-talk select, .law-talk textarea { width: 100%; }
+.law input[type=date], .law input[type=tel] { min-height: var(--tap); max-width: 100%; padding: var(--s2) var(--s4); border: 1px solid var(--edge); border-radius: var(--r-box); background: var(--card); }
+.law input[type=date]:focus-visible, .law input[type=tel]:focus-visible { outline-offset: 0; border-color: var(--green); }
+.law-talk .acts { margin-top: var(--s5); }
+.law-main { margin-top: var(--s7); }
+.law-sw { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2) var(--s3); }
+.law-none { margin-top: var(--s2); font-size: var(--t-16); }
+.law-sec { margin-top: var(--s7); }
+.law-sw + .law-sec, .law-none + .law-sec { margin-top: var(--s5); }
+.law-h2 { font: var(--h2); margin-bottom: var(--s3); }
+.law-h2 .count { margin-left: var(--s1); }
+.law-now li { display: flex; gap: var(--s3); padding: var(--s3) 0; border-top: 1px solid var(--line); }
+.law-now li:first-child { border-top: 0; padding-top: 0; }
+.law-now .law-mut { font-size: var(--t-16); margin-top: 2px; }
+.law-ni { flex: none; padding-top: 2px; color: var(--mut); }
+.law-bg { border-top: 1px solid var(--line); }
+.law-bg:last-of-type { border-bottom: 1px solid var(--line); }
+.law-bg > summary { display: flex; align-items: center; justify-content: space-between; gap: var(--s3); min-height: 52px; cursor: pointer; list-style: none; border-radius: var(--s2); }
+.law-bg > summary::-webkit-details-marker { display: none; }
+.law-bg > summary .chev { width: 20px; height: 20px; color: var(--mut); transition: transform var(--fast) var(--ease); }
+.law-bg[open] > summary .chev { transform: rotate(180deg); }
+.law-bg > summary:hover .law-bgh { color: var(--green); }
+.law-bgh { font: var(--h3); }
+.law-bills { padding-bottom: var(--s3); }
+.law-b { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, auto); align-items: start; gap: var(--s2) var(--s5); padding: var(--s3) 0; border-top: 1px solid var(--line); }
+.law-b:first-child { border-top: 0; }
+.law-bn { line-height: 1.4; }
+.law-bn .pill { margin-left: var(--s1); }
+.law-bm .law-mut { font-size: var(--t-16); margin-top: 2px; }
+.law-bs { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 0 var(--s2); max-width: 320px; text-align: right; }
+.law-sv { font-weight: 700; }
+.law-sv.unk { color: var(--mut); font-weight: 600; }
+.law-stx { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2) var(--s3); }
+
+/* the Notes: the card, then the Log */
+.law-nc { padding: var(--s1) var(--s6); background: var(--card); border: 1px solid var(--line); border-radius: var(--r-card); }
+.law-nr { display: grid; grid-template-columns: 160px minmax(0, 1fr); gap: var(--s1) var(--s5); padding: var(--s4) 0; border-top: 1px solid var(--line); }
+.law-nr:first-child { border-top: 0; }
+.law-nr.law-n1 { grid-template-columns: minmax(0, 1fr); }
+.law-nk { color: var(--mut); font-weight: 600; font-size: var(--t-16); }
+.law-nv > * + * { margin-top: var(--s2); }
+.law-na { display: flex; flex-wrap: wrap; gap: 0 var(--s5); }
+.law-pins li + li, .law-stands li + li, .law-fu + .law-fu { margin-top: var(--s2); }
+.law-meta { color: var(--mut); font-size: var(--t-14); }
+.law-meta .btn.link { font-size: var(--t-14); }
+@media (min-width: 900px) { .law-meta .btn.link { min-height: 0; padding-block: 0; } }
+/* a laptop: the list column is a screen tall but starts below the top bar, so its last rows need room to scroll up into sight */
+@media (min-width: 900px) { .split-list.law-col { padding-bottom: calc(var(--s7) + 7rem); } }   /* a laptop: Remove stays on its pin's line */
+.law-tags { display: flex; flex-wrap: wrap; gap: var(--s2); }
+.law-tags li { padding: 1px 10px; border: 1px solid var(--line); border-radius: var(--r-pill); font-size: var(--t-14); font-weight: 600; }
+.law-form { display: grid; gap: var(--s2); }
+.law-form textarea, .law-form input[type=text], .law-form select { width: 100%; }
+.law-fb { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2) var(--s4); margin-top: var(--s1); }
+.law-lh { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s3); margin-top: var(--s6); }
+.law-lh h3 { font: var(--h3); }
+.law-lh h3 .count { margin-left: var(--s1); }
+.law-lh + .law-mut { margin-top: var(--s2); }
+.law-tl { margin-top: var(--s3); }
+.law-e { display: grid; grid-template-columns: 124px 36px minmax(0, 1fr); gap: var(--s3); padding: var(--s3) 0; border-top: 1px solid var(--line); }
+.law-ed b { display: block; font-size: var(--t-16); font-weight: 600; }
+.law-ed span { color: var(--mut); font-size: var(--t-14); }
+.law-ei { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; background: var(--paper-2); color: var(--mut); }
+.law-e[data-g="talks"] .law-ei { background: var(--gsoft); color: var(--green); }
+.law-ec { min-width: 0; }
+.law-e-sm .law-ec { color: var(--mut); font-size: var(--t-16); padding-top: 6px; }
+.law-eh { font-size: var(--t-16); }
+.law-eb { margin-top: var(--s1); text-wrap: pretty; }
+.law-gap { padding: var(--s1) 0 var(--s1) calc(124px + 36px + 2 * var(--s3)); border-top: 1px solid var(--line); }
+.law-more { margin-top: var(--s1); }
+
+/* ---- the committees ---- */
+.law-crows, .law-hear { display: grid; gap: 2px; margin: 0 calc(var(--s3) * -1); }
+.law-crows .row-r svg, .law-hear .row-r svg { color: var(--mut); }
+.law-hear .row-i { color: var(--blue); }
+.law-facts { margin-top: var(--s4); }
+.law-m { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2) var(--s3); padding: var(--s3) 0; border-top: 1px solid var(--line); }
+.law-m:first-child { border-top: 0; }
+.law-mm { flex: 1; min-width: 12em; }
+.law-mn { font-weight: 600; }
+.law-mm .law-mut { font-size: var(--t-16); }
+.law-m > .law-rch { margin-left: auto; }
+
+/* ---- a narrow column (a phone, or a pane under 700px) ---- */
+@container page (max-width: 700px) {
+  .law-b { grid-template-columns: minmax(0, 1fr); }
+  .law-bs { justify-content: flex-start; max-width: none; text-align: left; }
+  .law-nr { grid-template-columns: minmax(0, 1fr); padding: var(--s3) 0; }
+  .law-nc { padding: var(--s1) var(--s5); }
+  .law-e { grid-template-columns: 36px minmax(0, 1fr); }
+  .law-ed { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 var(--s2); }
+  .law-gap { padding-left: 0; }
+  .law-talk, .law-mine { padding: var(--s4) var(--s5); }
+}
+@media (max-width: 899px) {
+  .law-seg button { min-height: var(--tap); padding: 0 var(--s3); }
+  .law-head { gap: var(--s4); }
+  .law-ph.lg { width: 56px; height: 56px; font-size: var(--t-24); }
+  .law-acts .btn { flex: 1 1 auto; }
+  .law-acts .btn.filled { flex-basis: 100%; }
+  .law-cards { grid-template-columns: minmax(0, 1fr); }
+  .law-m > .law-rch { margin-left: calc(36px + var(--s3)); }
+}
