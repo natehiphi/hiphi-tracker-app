@@ -14,6 +14,13 @@
 #   - Waiting on others and Suggested open pages of this app only; Back and Close; a phone opens a row full screen with "Back to Team"
 #   - a follow-up with a supporter (NT): Mark done with Undo, and Call and Email beside it
 #   - Take it back on the waiting page of testimony I sent (KV), with Undo; not offered to someone else who waits on it (PH)
+#   - the R-431 review fixes: rows near staff7's height with the time on the holder's line, the list 440px wide from 1280 up, the titles whole in
+#     two lines at most (CR-4); the count said once and the sheet's box not repeating its message (CR-6); group labels drawn as the Issues
+#     page draws its own (CR-7); Many at once opening on my own bills when every bill has a lead, "Pick all N" as words in the bar (WALKL-3);
+#     the person whose bills these are not offered, and a give that changes nothing saying so (WALKA-2); "Back to Many at once" (STRUCT-8);
+#     the rows in the Bills page's words (WALKA-10); the Undo after Take it back sending the letter again with DB.transition (CODE-5)
+#   - STRUCT-5: the practice copy's two bills nobody leads (staff8/practice.js) are under No lead yet, staff7's counts are the same but for them,
+#     and Many at once opens on my own bills once they are led again
 # Screenshots of each page at 1440x900 and 390x844 go to shots-r431/team/.
 #   python3 tests/staff8_team.py [base]        base defaults to http://127.0.0.1:8872
 import os, sys
@@ -63,6 +70,8 @@ ORPHAN = """async () => { const c = window.__staff8.ctx, S = c.S, t = await impo
   if (!b) return null; const was = [...S.assignments[b.id]]; S.assignments[b.id] = []; const x = t.rowOf(b); window.__staff8.draw();
   return { id: b.id, no: x.no, name: x.name, was, lead: x.issue.lead ? { id: x.issue.lead.id, name: x.issue.lead.full_name } : null }; }"""
 LEADS = "id => [...(window.__staff8.ctx.S.assignments[id] || [])]"
+# R-431 review STRUCT-5: staff8's practice copy makes two bills nobody leads (staff8/practice.js; a second call changes nothing); staff7's shows 0 there
+PRACTICE = "async () => { const p = await import('./staff8/practice.js'), nos = p.practiceNoLead(); return window.__staff8.ctx.S.bills.filter(b => nos.includes(b.bill_number)).map(b => b.id); }"
 
 def sweep(pg):
     pg.evaluate('() => window.__staff8.tick()'); pg.wait_for_timeout(40)
@@ -112,15 +121,59 @@ with sync_playwright() as p:
     for who in ['NT', 'KR', 'JM']:
         pg, errs, bad = open_as(who, 1440, 900)
         m = pg.evaluate(MODEL)
-        n8 = pg.evaluate("() => [...document.querySelectorAll('.team-sec .kick .count')].map(e => +e.innerText)")
+        n8 = pg.evaluate("() => [...document.querySelectorAll('.team-sec h2.team-gh .team-n')].map(e => +e.dataset.n)")
         lede8 = pg.evaluate(TXT, '.team-head .lede')
         ok(n8 == [len(m['late']), len(m['leads'])], f'{who}: the two counts are the model\'s ({n8} against {len(m["late"])}, {len(m["leads"])})')
+        # CR-6: each count is said once, in its group label ("Late or due within a day · 6"); the line under Team says what to do
+        heads8 = pg.evaluate("() => [...document.querySelectorAll('.team-sec h2.team-gh')].map(h => h.textContent.replace(/\\s+/g, ' ').trim())")
+        want = 'Pick a step to tell the teammate or take it over.' if m['late'] else 'Pick a bill to take it or give it to a teammate.' if m['leads'] else 'Nothing needs the team today.'
+        ok(lede8 == want and not any(ch.isdigit() for ch in lede8), f'{who}: the line under Team says what to do, with no count in it ("{lede8}")')
+        ok(heads8 == [f'Late or due within a day · {len(m["late"])}', f'No lead yet · {len(m["leads"])}'], f'{who}: each group label says its count once, after " · " ({heads8})')
         p7 = br.new_page(viewport={'width': 1440, 'height': 900})
         p7.goto(f'{BASE}/staff7.html?demo=1&as={who}#/team'); p7.wait_for_selector('.tmh', timeout=15000)
-        lede7 = p7.evaluate(TXT, '.tmh'); heads7 = p7.evaluate("() => [...document.querySelectorAll('h2.lh')].map(e => parseInt(e.innerText.split('·').pop(), 10))")
-        ok(lede7 == lede8, f'{who}: the one line is staff7\'s ("{lede8}" against "{lede7}")')
-        ok(heads7 == n8, f'{who}: the two counts are staff7\'s ({n8} against {heads7})')
+        heads7 = p7.evaluate("() => [...document.querySelectorAll('h2.lh')].map(e => parseInt(e.innerText.split('·').pop(), 10))")
+        pl = pg.evaluate(PRACTICE)
+        ok(len(pl) == 2 and all(i in m['leads'] for i in pl), f'{who}: the practice copy\'s two bills nobody leads are under No lead yet ({len(pl)})')
+        ok(heads7 == [n8[0], n8[1] - len(pl)], f'{who}: the two counts are staff7\'s, but for the practice copy\'s {len(pl)} bills nobody leads ({n8} against {heads7})')
         p7.close(); pg.close()
+
+    # ------------------------------------------------------------------ the R-431 review: rows near staff7's height (CR-4), one label style (CR-7), no sentence twice (CR-6)
+    ROWS = """() => [...document.querySelectorAll('.team-list a.team-row')].filter(a => a.offsetParent).map(a => { const t = a.querySelector('.row-t'), s = a.querySelector('.row-s'), w = s && s.querySelector('.team-when');
+      return { h: Math.round(a.getBoundingClientRect().height), lines: Math.round(t.clientHeight / parseFloat(getComputedStyle(t).lineHeight)), whole: t.scrollHeight <= t.clientHeight + 1,
+        late: a.getAttribute('href').startsWith('#/team/step/'), sub: s ? s.textContent.replace(/\\s+/g, ' ').trim() : '', when: !!w, tone: w ? (w.classList.contains('amber') ? 'amber' : w.classList.contains('hot') ? 'hot' : '') : '',
+        whenColor: w ? getComputedStyle(w).color : '', subColor: s ? getComputedStyle(s).color : '', right: !!a.querySelector('.row-r') }; })"""
+    LABEL = "s => { const h = document.querySelector(s), n = h && h.querySelector('.team-n, .iss-n'), a = h && getComputedStyle(h), b = n && getComputedStyle(n); return h && n ? [a.fontWeight, a.fontSize, a.textTransform, a.letterSpacing, b.fontWeight, b.fontSize, b.textTransform, n.textContent.trim().startsWith('· ')] : null; }"
+    for (w, h) in [(1440, 900), (1280, 800), (390, 844)]:
+        pg, errs, bad = open_as('NT', w, h)
+        rs = pg.evaluate(ROWS)
+        ok(rs and all(r['lines'] <= 2 and r['whole'] for r in rs), f'NT {w}: every row\'s title shows whole, its number included, in two lines at most ({[(r["lines"], r["whole"]) for r in rs]})')
+        ok(rs and all(r['h'] <= 96 for r in rs), f'NT {w}: the rows are as tall as the Issues page\'s two-line rows (94px), none over 96px (were 115; {[r["h"] for r in rs]})')
+        if w == 390:
+            clamp = pg.evaluate("() => getComputedStyle(document.querySelector('.team-list .row-t')).webkitLineClamp")
+            ok(clamp in ('none', '', None), f'NT 390: no line clamp on a row\'s title, so a longer name wraps rather than hide the bill\'s number ({clamp})')
+        lr = [r for r in rs if r['late']]   # the late rows (the No lead yet rows under them have no holder and no time)
+        ok(lr and all(r['when'] and ' has this · ' in r['sub'] and not r['right'] for r in lr) and not any(r['right'] for r in rs), f'NT {w}: the time is on the holder\'s line ("{lr[0]["sub"] if lr else ""}"), with no column beside the title')
+        ok(any(r['tone'] for r in lr) and all(r['whenColor'] != r['subColor'] for r in lr if r['tone']), f'NT {w}: a late time keeps its amber (or coral) on that line')
+        if w >= 1280:
+            lw = pg.evaluate("() => Math.round(document.querySelector('.team-list').getBoundingClientRect().width)")
+            ok(lw == 440, f'NT {w}: the list is as wide as a .split list from 1280 up (440px; {lw})')
+        if w == 1440:
+            top = pg.evaluate("() => Math.round(document.querySelector('#teamLeadH').getBoundingClientRect().bottom)")
+            ok(top < 900, f'NT 1440: "No lead yet" is in the first screen (its label ends at {top}px)')
+            # CR-6 and its check: the sheet says each fact once. The box says only how late ("19 hours late"); the message (the words Tell
+            # sends) says when it was due and until when the Capitol still takes it
+            d = pg.evaluate("""() => { const box = document.querySelector('.team-sheet .team-due'), msg = document.querySelector('.team-sheet .team-say-msg'), sh = document.querySelector('.team-sheet');
+              const b = box ? box.textContent.replace(/\\s+/g, ' ').trim() : '', t = sh ? sh.textContent : '';
+              return { box: b, msg: msg ? msg.textContent : '', short: / late$|^Past due$|^Due /.test(b) && !/takes it|was due|is due/.test(b),
+                until: (t.match(/takes it until/g) || []).length, due: (t.match(/ (was|is) due /g) || []).length }; }""")
+            ok(d['msg'] and d['short'] and d['until'] <= 1 and d['due'] <= 1, f'NT: the sheet\'s box says only how late ("{d["box"]}"); its message says the rest, once ("{d["msg"]}")')
+            # CR-7: Team's group labels are drawn as the Issues page draws its own
+            t8 = pg.evaluate(LABEL, '#teamLateH')
+            go(pg, '#/issues'); pg.wait_for_timeout(250)
+            i8 = pg.evaluate(LABEL, '.iss-gh')
+            ok(t8 and t8 == i8 and t8[0] == '700' and t8[-1], f'NT: Team\'s group label is drawn as the Issues page\'s ({t8} against {i8})')
+        ok(not errs, f'NT {w}: no error' + ('' if not errs else f' :: {errs[:3]}'))
+        pg.close()
 
     # ------------------------------------------------------------------ Tell and Undo; Take this step and Undo (NT, laptop)
     pg, errs, bad = open_as('NT', 1440, 900)
@@ -156,12 +209,13 @@ with sync_playwright() as p:
 
     # ------------------------------------------------------------------ a bill nobody leads: Take it, Give to (KR, laptop)
     pg, errs, bad = open_as('KR', 1440, 900)
+    nl0 = len(pg.evaluate(MODEL)['leads'])   # the practice copy's own bills nobody leads (2, STRUCT-5)
     o = pg.evaluate(ORPHAN)
     ok(o is not None, f'KR: a practice bill is made a bill nobody leads ({o and o["no"]})')
     go(pg, '#/team/bill/' + quote(o['id'], safe=''))
     ok(pg.evaluate(TXT, '#teamSheetH') == 'Nobody leads this bill.' and pg.evaluate(TXT, '#teamTakeIt') == 'Take it', 'KR: the sheet says "Nobody leads this bill." with Nate\'s "Take it"')
     ok(pg.evaluate("() => [...document.querySelectorAll('.team-sheet .acts .btn')].map(b => b.innerText.trim())") == ['Take it', 'Give to…'], 'KR: Take it is the filled button, Give to… the quiet one')
-    ok(pg.evaluate("() => +document.querySelectorAll('.team-sec .kick .count')[1].innerText") == 1, 'KR: No lead yet counts 1')
+    ok(pg.evaluate("() => +document.querySelectorAll('.team-sec .team-gh .team-n')[1].dataset.n") == nl0 + 1, f'KR: No lead yet counts {nl0 + 1} (the practice copy\'s {nl0} and this one)')
     pg.click('#teamTakeIt'); pg.wait_for_timeout(300)
     ok(pg.evaluate(TXT, '#teamSheetH') == f'You lead {o["name"]} now.' and pg.evaluate(LEADS, o['id']) == [pg.evaluate(MODEL)['me']], f'KR: Take it: "{pg.evaluate(TXT, "#teamSheetH")}"')
     pg.click('#toastUndo'); pg.wait_for_timeout(400)
@@ -220,19 +274,34 @@ with sync_playwright() as p:
         tag = f'many {w}'
         pg, errs, bad = open_as('NT', w, h, '#/team/many')
         kr = pg.evaluate("() => { const a = window.__staff8.ctx.S.advocates.find(a => a.initials === 'KR'); return { id: a.id, name: a.full_name }; }")
-        if pg.evaluate("() => +document.querySelector('#teamManyH .count').innerText") == 0:   # every bill has a lead: the empty list stays calm
-            ok(pg.evaluate(TXT, '.team-head .lede') == 'Every bill has a lead.' and pg.evaluate("() => !document.querySelector('#teamAll, #teamFoot, #teamIssue, #teamPos')") and 'pick the teammate under Whose bills' in pg.evaluate(MAIN),
-               f'{tag}: with every bill led, the page says so and shows only Whose bills (no Select all, no empty foot)')
+        m = pg.evaluate(MODEL)
+        mine = pg.evaluate("async () => { const t = await import('./staff7/team_data.js'); return t.leadsOf(window.__staff8.ctx.me); }")
+        who0 = pg.evaluate("() => document.querySelector('#teamWho').value"); opt0 = pg.evaluate("() => { const s = document.querySelector('#teamWho'); return s.options[s.selectedIndex].text; }")
+        if not m['leads'] and mine:   # WALKL-3: no bill lacks a lead, so the page opens on my own bills
+            ok(who0 == m['me'] and opt0 == f'Your bills · {mine}' and pg.evaluate("() => document.querySelector('#teamManyH').textContent.replace(/\\s+/g, ' ').trim()") == f'Your bills · {mine}' and pg.evaluate(TXT, '.team-head .lede') == f'You lead {mine} bills.',
+               f'{tag}: with every bill led it opens on my own bills ("{opt0}", "{pg.evaluate(TXT, ".team-head .lede")}")')
+        else:
+            ok(who0 == 'nolead', f'{tag}: with a bill nobody leads it opens on No lead yet ({who0})')
+        ok(pg.evaluate("() => !document.querySelector('#teamAll, .team-all, .team-tool input[type=checkbox]')"), f'{tag}: no "Select all" tick box above the rows')
+        pg.focus('#teamWho'); pg.select_option('#teamWho', 'nolead'); pg.wait_for_timeout(250)
+        if not m['leads']:   # the empty list stays calm, and its hint names both uses
+            ok(pg.evaluate(TXT, '.team-head .lede') == 'Every bill has a lead.' and pg.evaluate("() => !document.querySelector('#teamPickAll, #teamFoot, #teamIssue, #teamPos')") and 'To hand your bills or a teammate’s to someone else, pick whose bills.' in pg.evaluate(MAIN),
+               f'{tag}: No lead yet, with every bill led: the page says so, its hint names both uses, and nothing else shows')
         pg.focus('#teamWho')   # as a person does: the box has the focus when its choice changes
         pg.select_option('#teamWho', kr['id']); pg.wait_for_timeout(250)
-        n = pg.evaluate("() => +document.querySelector('#teamManyH .count').innerText")
+        n = pg.evaluate("() => +document.querySelector('#teamManyH .team-n').dataset.n")
         led = pg.evaluate("async id => { const t = await import('./staff7/team_data.js'); return t.leadsOf(window.__staff8.ctx.S.advocates.find(a => a.id === id)); }", kr['id'])
         ok(n == led and pg.evaluate(TXT, '.team-head .lede') == f'{kr["name"]} leads {led} bills.', f'{tag}: Whose bills = Kris lists the {led} bills Kris leads ({n})')
         ok(pg.evaluate("() => document.activeElement && document.activeElement.id") == 'teamWho', f'{tag}: the filter keeps the focus after the list is drawn again')
+        ok(pg.evaluate("() => document.querySelector('#teamManyH').textContent.replace(/\\s+/g, ' ').trim()") == f'{kr["name"]}’s bills · {n}', f'{tag}: the list\'s label is "{kr["name"]}’s bills · {n}"')
+        # WALKA-10: each row says what the bill waits on in the Bills page's words
+        wd = pg.evaluate("""async () => { const B = await import('./staff8/bills.js'), S = window.__staff8.ctx.S;
+          return [...document.querySelectorAll('.team-m')].map(l => { const b = S.bills.find(x => x.id === l.querySelector('.team-chk').dataset.id); return [l.querySelector('.team-m-w').textContent.trim(), B.nextOf(b).words]; }).filter(([a, b]) => a !== b); }""")
+        ok(not wd, f'{tag}: each row says what the bill waits on in the Bills page\'s words ({wd[:3]})')
         if w == 1440:
             pos = pg.evaluate("() => [...document.querySelector('#teamPos').options].map(o => o.value).filter(Boolean)")
             pg.select_option('#teamPos', pos[0]); pg.wait_for_timeout(250)
-            n2 = pg.evaluate("() => +document.querySelector('#teamManyH .count').innerText")
+            n2 = pg.evaluate("() => +document.querySelector('#teamManyH .team-n').dataset.n")
             ok(0 < n2 <= n and pg.evaluate("p => [...document.querySelectorAll('.team-chk')].every(c => window.__staff8.ctx.S.bills.find(b => b.id === c.dataset.id).position === p)", pos[0]), f'{tag}: the position filter narrows the list ({n} to {n2})')
             pg.select_option('#teamPos', ''); pg.wait_for_timeout(250)
             ok(pg.evaluate(TXT, '.team-more span') == f'Showing 11 of {n}', f'{tag}: the first 11 show, with "Show all"')
@@ -240,14 +309,24 @@ with sync_playwright() as p:
         ids = pg.evaluate("() => { const cs = [...document.querySelectorAll('.team-chk')].slice(0, 2); cs.forEach(c => c.click()); return cs.map(c => c.dataset.id); }"); pg.wait_for_timeout(100)
         nos = pg.evaluate("() => [...document.querySelectorAll('.team-chk')].slice(0, 2).map(c => c.closest('.team-m').querySelector('.bn-no').innerText.replace(/\\s+/g, ' ').trim())")   # "· HB 1562"
         ok(pg.evaluate(TXT, '#teamPicked') == '2 bills picked' and pg.evaluate(TXT, '#teamGiveN') == 'Give 2 to…' and pg.evaluate(TXT, '#teamTakeN') == 'Take 2', f'{tag}: two ticks: "2 bills picked", "Give 2 to…", "Take 2"')
-        ok(pg.evaluate("() => document.querySelector('#teamAll').indeterminate"), f'{tag}: "Select all" shows some are ticked')
+        ok(pg.evaluate(TXT, '#teamPickAll') == f'Pick all {n}' and pg.evaluate("() => !!document.querySelector('#teamFoot #teamPickAll') && document.querySelector('#teamPickAll').tagName === 'BUTTON'"), f'{tag}: "Pick all {n}" is words in the bar under the list, apart from the rows\' boxes')
         c = pg.evaluate(CHECK); ok(len(c['filled']) <= 1 and c['side'] <= 0, f'{tag}: one filled button, no sideways scroll with the foot showing')
         pg.click('#teamGiveN'); pg.wait_for_timeout(300)
         ok(pg.evaluate('() => location.hash') == '#/team/many/give' and pg.evaluate(TXT, 'main h1') == 'Who should lead these 2 bills?', f'{tag}: "Give 2 to…" asks who ("{pg.evaluate(TXT, "main h1")}")')
+        ok(pg.evaluate(TXT, '.backbar .back') == 'Back to Many at once', f'{tag}: Back says "Back to Many at once" ("{pg.evaluate(TXT, ".backbar .back")}")')
+        gv = pg.evaluate("id => { const bs = [...document.querySelectorAll('.team-who')], on = bs.find(b => b.getAttribute('aria-checked') === 'true'); return { kris: bs.some(b => b.dataset.id === id), on: on ? ((on.querySelector('.team-flag') || {}).textContent || 'no flag') : '' }; }", kr['id'])
+        ok(not gv['kris'] and (gv['on'] == '' or 'leads the issue for' in gv['on']), f'{tag}: Kris, whose bills these are, is not offered; the one chosen first leads the issue, or nobody is chosen ({gv})')
         lede = pg.evaluate(TXT, 'main .lede') or ''
         ok(len(nos) == 2 and all(x in lede for x in nos), f'{tag}: the give page names both bills with their numbers ("{lede}")')
         pick = pg.evaluate("me => { const b = [...document.querySelectorAll('.team-who')].find(b => b.dataset.name !== 'Kris'); b.click(); return { id: b.dataset.id, name: b.dataset.name }; }", '')
         ok(pg.evaluate(TXT, '#teamGiveGo') == f'Give 2 to {pick["name"]}', f'{tag}: the button names the person ("{pg.evaluate(TXT, "#teamGiveGo")}")')
+        # WALKA-2: a give that would change nothing says so (here the two bills became theirs first, as from another window), and nothing is recorded
+        nc0 = pg.evaluate("() => (window.__staff8.ctx.S.leadChanges || []).length")
+        pg.evaluate("([ids, to]) => ids.forEach(i => { window.__staff8.ctx.S.assignments[i] = [to]; })", [ids, pick['id']])
+        pg.click('#teamGiveGo'); pg.wait_for_timeout(300)
+        t = pg.evaluate(TOAST)
+        ok(t and t['text'] == f'{pick["name"]} already leads these 2 bills.' and pg.evaluate('() => location.hash') == '#/team/many/give' and pg.evaluate("() => (window.__staff8.ctx.S.leadChanges || []).length") == nc0, f'{tag}: a give that changes nothing says so ({t})')
+        pg.evaluate("([ids, to]) => ids.forEach(i => { window.__staff8.ctx.S.assignments[i] = [to]; })", [ids, kr['id']])
         n0 = pg.evaluate("() => (window.__staff8.ctx.S.leadChanges || []).length")
         pg.click('#teamGiveGo'); pg.wait_for_timeout(300)
         t = pg.evaluate(TOAST)
@@ -264,14 +343,31 @@ with sync_playwright() as p:
         ok(pg.evaluate(TXT, 'main h1') == 'You lead 1 more bill now.' and pg.evaluate(LEADS, ids[0]) == [pg.evaluate(MODEL)['me']], f'{tag}: Take 1: "{pg.evaluate(TXT, "main h1")}"')
         pg.click('#toastUndo'); pg.wait_for_timeout(400)
         ok(pg.evaluate(LEADS, ids[0]) == [kr['id']], f'{tag}: Undo gives it back to Kris')
-        pg.click('#teamAll'); pg.wait_for_timeout(100)
-        ok(pg.evaluate(TXT, '#teamPicked') == f'{n} bills picked', f'{tag}: Select all ticks all {n}')
+        pg.click('#teamPickAll'); pg.wait_for_timeout(100)
+        ok(pg.evaluate(TXT, '#teamPicked') == f'{n} bills picked' and pg.evaluate("() => !document.querySelector('#teamPickAll') && document.activeElement && document.activeElement.id") == 'teamClear', f'{tag}: Pick all ticks all {n}, and the focus moves to Clear the ticks')
         pg.click('#teamClear'); pg.wait_for_timeout(100)
-        ok(pg.evaluate(TXT, '#teamPicked') == 'Tick the bills first.', f'{tag}: Clear the ticks')
+        ok(pg.evaluate(TXT, '#teamPicked') == 'Tick the bills first.' and pg.evaluate("() => document.activeElement && document.activeElement.id") == 'teamPickAll', f'{tag}: Clear the ticks, and the focus moves to Pick all')
         go(pg, '#/team/many/give')
         ok(pg.evaluate(TXT, 'main h1') == 'Team', f'{tag}: the give page with nothing ticked is the list')
         ok(not errs, f'{tag}: no error' + ('' if not errs else f' :: {errs[:3]}'))
         pg.close()
+
+    # WALKL-3 with every bill led: the practice copy's two bills nobody leads (STRUCT-5) are given to me in practice memory before Many at once
+    # first opens, so it opens on my own bills, and No lead yet says every bill has a lead
+    pg, errs, bad = open_as('NT', 1440, 900, '#/team')
+    me = pg.evaluate(MODEL)['me']
+    pg.evaluate("([ids, me]) => ids.forEach(i => { window.__staff8.ctx.S.assignments[i] = [me]; })", [pg.evaluate(PRACTICE), me])
+    m = pg.evaluate(MODEL)
+    mine = pg.evaluate("async () => { const t = await import('./staff7/team_data.js'); return t.leadsOf(window.__staff8.ctx.me); }")
+    go(pg, '#/team/many')
+    who0 = pg.evaluate("() => document.querySelector('#teamWho').value"); opt0 = pg.evaluate("() => { const s = document.querySelector('#teamWho'); return s.options[s.selectedIndex].text; }")
+    ok(not m['leads'] and mine and who0 == me and opt0 == f'Your bills · {mine}' and pg.evaluate("() => document.querySelector('#teamManyH').textContent.replace(/\\s+/g, ' ').trim()") == f'Your bills · {mine}' and pg.evaluate(TXT, '.team-head .lede') == f'You lead {mine} bills.',
+       f'many 1440: with every bill led it opens on my own bills ("{opt0}", "{pg.evaluate(TXT, ".team-head .lede")}")')
+    pg.focus('#teamWho'); pg.select_option('#teamWho', 'nolead'); pg.wait_for_timeout(250)
+    ok(pg.evaluate(TXT, '.team-head .lede') == 'Every bill has a lead.' and pg.evaluate("() => !document.querySelector('#teamPickAll, #teamFoot, #teamIssue, #teamPos')") and 'To hand your bills or a teammate’s to someone else, pick whose bills.' in pg.evaluate(MAIN),
+       'many 1440: No lead yet, with every bill led: the page says so, its hint names both uses, and nothing else shows')
+    ok(not errs, 'many 1440, every bill led: no error' + ('' if not errs else f' :: {errs[:3]}'))
+    pg.close()
 
     # ------------------------------------------------------------------ the admins' look-over of lead changes
     pg, errs, bad = open_as('NT', 1440, 900, '#/team/changes')
@@ -390,6 +486,8 @@ with sync_playwright() as p:
         st0 = pg.evaluate(DRAFT, [bid, did])
         ok(pg.evaluate(TXT, '#teamTakeBack') == 'Take it back' and 'The approver is not told.' in pg.evaluate(MAIN), 'KV: the waiting page offers "Take it back" and says the approver is not told')
         c = pg.evaluate(CHECK); ok(len(c['filled']) == 0 and len(c['h1']) == 1, f'KV: the waiting page has no filled button ({c["filled"]})')
+        # CODE-5: every letter change goes through the data layer; note which calls are made
+        pg.evaluate("() => { const DB = window.__staff8.ctx.DB; window.__tr = []; if (!DB.__spy) { const f = DB.transition; DB.transition = function (...a) { window.__tr.push(a[2]); return f.apply(this, a); }; DB.__spy = 1; } }")
         pg.click('#teamTakeBack'); pg.wait_for_timeout(400)
         t = pg.evaluate(TOAST); st1 = pg.evaluate(DRAFT, [bid, did])
         ok(pg.evaluate('() => location.hash').startswith('#/letter/' + quote(bid, safe='') + '/') and st1 and st1['status'] != 'review' and t and t['undo'] and t['text'] == 'Taken back. You can change it and send it again.',
@@ -398,6 +496,7 @@ with sync_playwright() as p:
         pg.click('#toastUndo'); pg.wait_for_timeout(400)
         ok(pg.evaluate(DRAFT, [bid, did]) == st0 and pg.evaluate('() => location.hash') == '#/waiting/' + quote(wid, safe='') and pg.evaluate(TXT, '#teamTakeBack') == 'Take it back',
            f'KV: Undo puts it back with the approver, and the waiting page back ({pg.evaluate(DRAFT, [bid, did])})')
+        ok(pg.evaluate("() => window.__tr") == ['withdraw', 'submit'], f'KV: Take it back is the data layer\'s withdraw, and its Undo sends the letter again with the letter page\'s submit ({pg.evaluate("() => window.__tr")})')
         pg.click('#teamTakeBack'); pg.wait_for_timeout(400)
         pg.click('.backbar .back'); pg.wait_for_timeout(300)
         ok(not pg.evaluate('() => location.hash').startswith('#/waiting/'), f'KV: Back from the letter after Take it back skips the waiting page ({pg.evaluate("() => location.hash")})')

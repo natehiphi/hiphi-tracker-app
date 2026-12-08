@@ -12,7 +12,8 @@ import {
   stepIsLate, stepIsTeamLate, LATE_CAP, LEAD_CAP,
 } from '../staff7/team_data.js';
 import { backBar, btn, esc, ic, kv, quiet, avatar, billName, posPill, dayTime, timeLeft } from './parts.js';
-import { enc, pn, undoMs, billHref, plural, setLabel, teamTabs, msgBox, pickList, bindPick, gonePage } from './team_kit.js';
+import { enc, pn, undoMs, billHref, setLabel, teamTabs, msgBox, pickList, bindPick, gonePage, groupHead } from './team_kit.js';
+import { nextOf as billNext } from './bills.js';   // the Bills page's words for what a bill waits on, the same on every bill row (R-431 review WALKA-10)
 import { manyPage } from './team_many.js';
 import { changesPage } from './team_changes.js';
 import { giveAskPage, waitingPage, suggestedPage } from './team_more.js';
@@ -32,31 +33,31 @@ export function page(rt, ctx) {
 }
 
 // ---------------------------------------------------------------------------------- the list
-// a late step: who has it, what it is, how late. Late and still accepted is amber; late with nothing left to wait for is coral; the words say it either way.
+// a late step: what it is, across the row's whole width (two lines at most), then who has it and how late on one line, "Kris has this · 19 hours
+// late" (R-431 review CR-4: rows near staff7's height). Late and still accepted is amber; late with nothing left to wait for is coral; the words
+// say it either way.
 function lateRow(r, sel) {
   const s = r.step, h = r.holder, tone = r.late ? (r.until != null ? ' amber' : ' hot') : '';
-  return `<a class="row team-row${tone}" href="#/team/step/${enc(r.id)}"${sel ? ' aria-current="true"' : ''}><span class="row-i">${h ? avatar(h, { small: true }) : ic('user')}</span>`
-    + `<span class="row-m"><span class="row-t">${esc(s.verb)} · ${esc(s.name)}&nbsp;<span class="bn-no">· ${esc(s.no)}</span></span><span class="row-s">${h ? `${esc(pn(h))} has this` : 'Nobody has this'}</span></span>`
-    + `<span class="row-r">${r.late ? ic('clock') : ''}${esc(lateWords(r))}</span></a>`;
+  return `<a class="row team-row" href="#/team/step/${enc(r.id)}"${sel ? ' aria-current="true"' : ''}><span class="row-i">${h ? avatar(h, { small: true }) : ic('user')}</span>`
+    + `<span class="row-m"><span class="row-t">${esc(s.verb)} · ${esc(s.name)}&nbsp;<span class="bn-no">· ${esc(s.no)}</span></span>`
+    + `<span class="row-s">${h ? `${esc(pn(h))} has this` : 'Nobody has this'} · <span class="team-when${tone}">${r.late ? ic('clock') : ''}${esc(lateWords(r))}</span></span></span></a>`;
 }
 function leadRow(x, sel) {
   const i = x.issue;
   return `<a class="row team-row" href="#/team/bill/${enc(x.id)}"${sel ? ' aria-current="true"' : ''}><span class="row-i">${ic(i.icon || 'circle')}</span>`
-    + `<span class="row-m"><span class="row-t">${esc(x.name)}&nbsp;<span class="bn-no">· ${esc(x.no)}</span></span><span class="row-s">${sameNick(x.name, i) ? '' : `${esc(i.name)} · `}${esc(x.next.words)}</span></span></a>`;
+    + `<span class="row-m"><span class="row-t">${esc(x.name)}&nbsp;<span class="bn-no">· ${esc(x.no)}</span></span><span class="row-s">${sameNick(x.name, i) ? '' : `${esc(i.name)} · `}${esc(billNext(x.b).words)}</span></span></a>`;
 }
 // a group's rows: the first `cap` show, the rest wait behind "N more" (open when the picked row is among them)
 function group(list, cap, open, id, rowFn, selId) {
   const lis = list.map((x, k) => `<li${k < cap || open ? '' : ' hidden data-extra'}>${rowFn(x, x.id === selId)}</li>`).join(''), n = list.length - cap;
   return `<ul class="team-rows" id="${id}L">${lis}</ul>${n > 0 ? `<p class="team-more">${btn({ label: open ? 'Show fewer' : `Show ${n} more`, kind: 'link', id, attrs: `aria-expanded="${open}" data-n="${n}"` })}</p>` : ''}`;
 }
-function headline(n, m) {
-  const a = n ? `${plural(n, 'step is', 'steps are')} late or due within a day.` : '', b = m ? `${plural(m, 'bill has', 'bills have')} no lead.` : '';
-  return a || b ? `${a} ${b}`.trim() : 'Nothing needs the team today.';
-}
+// the line under Team says what to do here; each count is said once, in its group's label (R-431 review CR-6)
+const headline = (n, m) => (n ? 'Pick a step to tell the teammate or take it over.' : m ? 'Pick a bill to take it or give it to a teammate.' : 'Nothing needs the team today.');
 function listHTML(ctx, rows, leads, lateSel, leadSel) {
   const now = Date.now(), ownLate = ctx.steps().filter(s => stepIsTeamLate(s, now) && stepIsLate(s, now)).length;
-  return `<section class="team-sec" aria-labelledby="teamLateH"><h2 class="kick" id="teamLateH">Late or due within a day <span class="count">${rows.length}</span></h2>${rows.length ? group(rows, LATE_CAP, ui.moreLate, 'teamMoreLate', lateRow, lateSel) : quiet('Nothing is late.', { icon: 'circle-check' })}</section>`
-    + `<section class="team-sec" aria-labelledby="teamLeadH"><h2 class="kick" id="teamLeadH">No lead yet <span class="count">${leads.length}</span></h2>${leads.length ? group(leads, LEAD_CAP, ui.moreLead, 'teamMoreLead', leadRow, leadSel) : quiet('Every bill has a lead.', { icon: 'circle-check' })}</section>`
+  return `<section class="team-sec" aria-labelledby="teamLateH">${groupHead('teamLateH', 'Late or due within a day', rows.length)}${rows.length ? group(rows, LATE_CAP, ui.moreLate, 'teamMoreLate', lateRow, lateSel) : quiet('Nothing is late.', { icon: 'circle-check' })}</section>`
+    + `<section class="team-sec" aria-labelledby="teamLeadH">${groupHead('teamLeadH', 'No lead yet', leads.length)}${leads.length ? group(leads, LEAD_CAP, ui.moreLead, 'teamMoreLead', leadRow, leadSel) : quiet('Every bill has a lead.', { icon: 'circle-check' })}</section>`
     + (ownLate ? `<p class="team-fnote">${ownLate === 1 ? 'Your own late step is on' : `Your own ${ownLate} late steps are on`} <a href="#/">Home</a>.</p>` : '');
 }
 
@@ -67,14 +68,17 @@ const issueLine = (name, lead, billNm) => (sameNick(billNm, { name }) ? (lead ? 
   : `${esc(name)}${lead ? ` <span class="team-mut">· ${esc(pn(lead))} leads this issue</span>` : ''}`);
 const sheetTop = (H, kick, title, b) => `${kick ? `<p class="kick">${esc(kick)}</p>` : ''}<h${H} class="team-h"${H === 1 ? '' : ' id="teamSheetH"'}>${esc(title)}</h${H}><p class="team-bill">${billName(b, { href: billHref(b) })}</p>`;
 
+// the box under a step's heading says only how late ("19 hours late"); the message below it says when it was due and until when the Capitol
+// still takes it, so the sheet says each fact once (R-431 review CR-6 and its check). The message is the words Tell sends (staff7/team_data.js
+// messageWords), so the box is the one that gives way. With nobody to tell there is no message, so the box keeps staff7's whole words.
 function stepSheet(r, me, H) {
   const s = r.step, h = r.holder, t = told.get(r.id), at = r.at;
   const title = h ? `${pn(h)}’s move: ${s.verb}` : s.verb;
   const strong = r.late ? (at != null ? `${timeLeft(at)} late` : 'Past due') : at != null ? `Due in ${timeLeft(at)}` : 'Due soon';
-  const due = `<div class="team-due${r.late ? (r.until != null ? ' amber' : ' hot') : ''}">${r.late ? ic('clock') : ''}<p><strong>${esc(strong)}</strong> <span>${esc(whatWords(r))}</span></p></div>`;
+  const due = `<div class="team-due${r.late ? (r.until != null ? ' amber' : ' hot') : ''}">${r.late ? ic('clock') : ''}<p><strong>${esc(strong)}</strong>${h ? '' : ` <span>${esc(whatWords(r))}</span>`}</p></div>`;
   const facts = kv([['HIPHI’s position', posPill(s.bill)], s.hearing?.scheduled_at ? ['Hearing', esc(cap1(dayTime(s.hearing.scheduled_at)))] : null, ['Issue', issueLine(s.issue.name, leadOfIssue(s), s.name)]]);
   const say = !h ? '<p class="team-p">Nobody has this step yet.</p>'
-    : `<div class="team-say">${avatar(me, { small: true })}<div><p class="team-say-who">${esc(pn(me))}</p><p>${esc(messageWords(r))}</p><p class="team-fnote" id="teamToldLine">${t ? `${esc(pn(h))} was told ${esc(clockWords(t.at))}.` : `${esc(pn(h))} has not been told yet.`}</p></div></div>`;
+    : `<div class="team-say">${avatar(me, { small: true })}<div><p class="team-say-who">${esc(pn(me))}</p><p class="team-say-msg">${esc(messageWords(r))}</p><p class="team-fnote" id="teamToldLine">${t ? `${esc(pn(h))} was told ${esc(clockWords(t.at))}.` : `${esc(pn(h))} has not been told yet.`}</p></div></div>`;
   const acts = h
     ? `<div class="acts">${t ? `<span class="team-told">${ic('check')}<span>Told ${esc(clockWords(t.at))}</span></span>${btn({ label: 'Undo', kind: 'link', id: 'teamUntell', attrs: `aria-label="Undo telling ${esc(pn(h))}"` })}` : btn({ label: `Tell ${pn(h)}`, kind: 'filled', id: 'teamTell' })}`
       + `${btn({ label: 'Take this step', kind: 'quiet', id: 'teamTakeStep' })}${btn({ label: 'Open the bill', kind: 'link', href: billHref(s.bill) })}</div>`

@@ -229,6 +229,9 @@ export function weekOf(ctx) {
   let wm = null; try { wm = weekModel(ctx, whoFrom('', ctx)); } catch (e) { console.error(e); }
   for (const L of wm ? wm.letters : []) {
     const s = L.mine;
+    // no testimony planned (a bill we only monitor, or with no position, and no letter sent): never testimony due, by the steps' own rule
+    // (calendar_model.js plannedLetter; weekModel already leaves these out, R-431 fix round WALKA-1)
+    if (L.planned === false) continue;
     if (!L.open && !(s && L.st.base === 'missed')) continue;   // filed, or missed with nothing left for me to do
     const k = `${L.b.id}|${L.h.id}`, state = L.st.base === 'missed' ? 'missed' : L.st.key;
     if (s) { const behind = pastDue(s), t = s.at ?? L.at;

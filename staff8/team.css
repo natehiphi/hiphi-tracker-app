@@ -4,19 +4,27 @@
 .team-head { display: flex; align-items: flex-end; justify-content: space-between; flex-wrap: wrap; gap: var(--s4) var(--s6); margin-bottom: var(--s6); }
 .team-head .lede { margin-top: var(--s1); }
 .team .kick { margin-bottom: var(--s2); }
-.team .kick .count { margin-left: var(--s1); }
+/* a list's group label: the Issues page's (issues.css .iss-gh, .iss-n; R-431 review CR-7): the kicker, then " · 6" in plain weight */
+.team .team-gh { display: flex; align-items: baseline; gap: 6px; padding: 0 var(--s3); margin-bottom: var(--s1); }
+.team .team-n { font-weight: 400; letter-spacing: 0; text-transform: none; font-size: var(--t-14); }
 
 /* ---- One at a time: the list, and the picked sheet beside it ---- */
-.team-cols { display: grid; grid-template-columns: minmax(300px, 420px) minmax(0, 1fr); gap: var(--gutter); align-items: start; }
+/* the list as wide as a .split's list: 400px, 440px from 1280 up (tokens.css --list-w; R-431 review CR-4) */
+.team-cols { display: grid; grid-template-columns: minmax(300px, var(--list-w)) minmax(0, 1fr); gap: var(--gutter); align-items: start; }
 .team-list { min-width: 0; }
 .team-sec + .team-sec { margin-top: var(--s6); }
 .team-rows { list-style: none; }
 .team-rows > li + li { border-top: 1px solid var(--line); }
-.team-row { align-items: flex-start; }
+/* a row as tall as the Issues page's rows (R-431 review CR-4): the title takes the row's whole width (two lines for every practice step at 390
+   and at 440px); who has it and how late share the line under it. No line clamp: a longer name wraps to a third line rather than hide the bill's
+   number (BUILD.md: always show the number). */
+.team-row { align-items: flex-start; padding: var(--s3); }
 .team-row .row-i { min-height: 24px; }
-.team-row .row-r { display: inline-flex; align-items: center; gap: var(--s1); }
-.team-row .row-r svg { width: 16px; height: 16px; }
 .team-row .row-t { overflow-wrap: anywhere; }
+.team-when { font-weight: 600; white-space: nowrap; }
+.team-when svg { width: 14px; height: 14px; margin-right: 3px; vertical-align: -2px; }
+.team-when.amber { color: var(--gold); }
+.team-when.hot { color: var(--coral); }
 .team-more { margin-top: var(--s1); color: var(--mut); font-size: var(--t-16); }
 .team-calm { background: var(--card); border: 1px solid var(--line); border-radius: var(--r-card); padding: var(--s6); }
 
@@ -71,7 +79,6 @@ h1.team-h { font-size: var(--t-32); }
 .team-f { display: grid; gap: var(--s1); min-width: 0; }
 .team-f > span { color: var(--mut); font-size: var(--t-16); font-weight: 600; }
 .team-f select { max-width: 100%; width: 240px; }
-.team-all { display: inline-flex; align-items: center; gap: var(--s2); min-height: var(--tap); margin-left: auto; font-weight: 600; cursor: pointer; }
 .team-mrows { list-style: none; border: 1px solid var(--line); border-radius: var(--r-card); background: var(--card); overflow: hidden; }
 .team-mrows > li + li { border-top: 1px solid var(--line); }
 .team-m { display: grid; grid-template-columns: 18px minmax(0, 2.2fr) minmax(0, 1.8fr) minmax(0, 1.2fr) minmax(0, 1.6fr); align-items: center; gap: var(--s2) var(--s4); min-height: 52px; padding: var(--s2) var(--s4); cursor: pointer; transition: background var(--fast); }
@@ -80,7 +87,9 @@ h1.team-h { font-size: var(--t-32); }
 .team-m-b { overflow-wrap: anywhere; }
 .team-m-i, .team-m-w { color: var(--mut); font-size: var(--t-16); }
 .team-foot { position: sticky; bottom: 0; display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2) var(--s4); margin-top: var(--s5); padding: var(--s3) 0; background: var(--paper); border-top: 1px solid var(--line); }
-.team-picked { margin-right: auto; font-weight: 600; }
+/* how many are picked, with Pick all and Clear the ticks beside it as words; Give and Take to the right */
+.team-picked { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--s4); margin-right: auto; }
+.team-picked > p { font-weight: 600; }
 
 /* ---- the admins' look-over of lead changes ---- */
 .team-lcs { list-style: none; margin-top: var(--s5); border: 1px solid var(--line); border-radius: var(--r-card); background: var(--card); }
@@ -98,17 +107,14 @@ h1.team-h { font-size: var(--t-32); }
   .team-head { align-items: flex-start; flex-direction: column; margin-bottom: var(--s5); }
   .team-sheet { padding: var(--s5); }
   .team-sheet.alone { padding: 0; }
-  .team-row { flex-wrap: wrap; }
-  .team-row .row-r { flex-basis: 100%; margin-left: 0; padding-left: calc(var(--av-sm) + var(--s3)); white-space: normal; }
   .team .kv > div { grid-template-columns: minmax(0, 1fr); gap: 0; }
   .team-f { flex: 1 1 100%; }
   .team-f select { width: 100%; }
-  .team-all { margin-left: 0; }
   .team-m { grid-template-columns: 18px minmax(0, 1fr); align-items: start; padding: var(--s3) var(--s4); }
   .team-m > input { margin-top: 3px; }
   .team-m > span { grid-column: 2; }
   .team-foot { bottom: calc(var(--tabs-h) + env(safe-area-inset-bottom, 0px)); }
-  .team-foot .btn { flex: 1 1 auto; }
+  .team-foot > .btn { flex: 1 1 auto; }
   .team-picked { flex-basis: 100%; }
   .team-lc { flex-wrap: wrap; }
   .team-lc-a { flex-basis: 100%; padding-left: calc(var(--av-sm) + var(--s3)); }

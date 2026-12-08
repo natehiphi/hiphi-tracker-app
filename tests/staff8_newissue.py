@@ -5,6 +5,9 @@
 # visible button and link in <main> at least 44px tall (inline links inside running text left out). Then what the pages do:
 #   - "Start a new issue" on Issues opens #/issues/new: the name, the topic (one of the six) and the description that can wait; on a phone
 #     each topic chip is a 44px target (a tap at its top or bottom edge picks it, though its round button is 18px: R-431 checker I-1)
+#   - R-431 fix round: on a laptop (1440x900, 1280x800) Save as draft is in view on arrival, with the intro on one line and the description
+#     folded behind "Add a description (can wait)" (review CR-2); each topic's round button is centred on its words (CR-12); pressing Add a
+#     description opens the field with the cursor in it, and words put back by Undo show it open
 #   - Save as draft with nothing filled says "Give the issue a name." and "Choose a topic." and puts the cursor in the name
 #   - a name the team already uses is refused, with "Use that one" to that issue
 #   - Escape leaves the form and keeps the words; coming back shows them
@@ -52,6 +55,11 @@ TXT = "s => { const e = document.querySelector(s); return e ? e.innerText.replac
 FOCUS = "() => document.activeElement && document.activeElement.id"
 ISS = "([id, k]) => { const i = (window.__staff8.ctx.S.issues || []).find(x => String(x.id) === id); return i ? i[k] ?? null : 'missing'; }"
 DONE = "k => !!document.querySelector('#issCk-' + k + '.done')"
+# the form on arrival: where Save as draft ends, the intro's lines, the description folded or open, each topic button's centre less its words'
+LAYOUT = """() => { const q = s => document.querySelector(s), d = q('.iss-top .iss-desc'), b = q('#issNewSave').getBoundingClientRect();
+  return { save: Math.round(b.bottom), lines: Math.round(d.getBoundingClientRect().height / parseFloat(getComputedStyle(d).lineHeight)), desc: !!q('#issNewDesc'),
+    go: q('#issNewDescGo') ? q('#issNewDescGo').innerText.trim() : '', radio: [...document.querySelectorAll('#issNewTopic label.iss-topic')].map(l => {
+      const a = l.querySelector('input').getBoundingClientRect(), t = l.querySelector('span').getBoundingClientRect(); return +((a.top + a.height / 2) - (t.top + t.height / 2)).toFixed(2); }) }; }"""
 DRAFTS = "() => [...document.querySelectorAll('#issList .iss-g[data-g=drafts] li a')].map(a => [a.getAttribute('href'), a.innerText.replace(/\\s+/g, ' ').trim()])"
 # a draft that someone else leads, made in the page itself (practice drafts live only in the tab): staff6's DB.createIssue, then its lead set
 MAKE_OTHER = """async ([who, name]) => { const c = window.__staff8.ctx; const i = await c.DB.createIssue({ name, description: 'Someone else wrote this.', category: c.S.categories[0].key });
@@ -124,6 +132,9 @@ with sync_playwright() as p:
                 tops = pg.evaluate("() => [...document.querySelectorAll('#issNewTopic input[name=issCat]')].length")
                 ok(hh == '#/issues/new' and h1 == 'Start a new issue' and back.startswith('Back to') and tops == 6 and pg.evaluate(TXT, '#issNewSave') == 'Save as draft',
                    f'{tag} Start a new issue opens the form: {hh} {h1!r} {back!r} topics={tops}')
+                lay = pg.evaluate(LAYOUT)
+                ok(not lay['desc'] and lay['go'] == 'Add a description (can wait)' and (phone or (lay['save'] <= hgt and lay['lines'] == 1)) and lay['radio'] and max(abs(x) for x in lay['radio']) <= 0.5,
+                   f"{tag} the form on arrival: Save as draft ends at {lay['save']} of {hgt}, intro lines {lay['lines']}, description folded {not lay['desc']}, topic buttons off centre {lay['radio']}")
                 check(pg, errs, bad, tag, '#/issues/new', phone); shoot('new')
 
                 pg.click('#issNewSave'); pg.wait_for_timeout(200)
@@ -152,7 +163,10 @@ with sync_playwright() as p:
                 ok(he == '#/issues' and hb == '#/issues/new' and kept[0] == CLASH[0] and kept[1], f'{tag} Escape leaves the form and the words are kept: {he} then {kept}')
 
                 # ---- Save as draft, Undo, Save again
-                pg.fill('#issNewName', name); pg.fill('#issNewDesc', desc)
+                pg.fill('#issNewName', name); pg.click('#issNewDescGo'); pg.wait_for_timeout(100)
+                ok(pg.evaluate(FOCUS) == 'issNewDesc' and not pg.evaluate("() => !!document.querySelector('#issNewDescGo')") and pg.evaluate(TXT, '#issNewDescF label') == 'Description Can wait',
+                   f"{tag} Add a description (can wait) opens the field with the cursor in it: focus={pg.evaluate(FOCUS)} {pg.evaluate(TXT, '#issNewDescF label')!r}")
+                pg.fill('#issNewDesc', desc)
                 hs = nav_click(pg, '#issNewSave'); t = toast_text(pg)
                 did = hs.split('/issue/')[-1] if '/issue/' in hs else ''
                 want = 'Saved as a draft.' if admin else 'Saved as a draft. Nate has been told.'

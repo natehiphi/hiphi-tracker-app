@@ -12,7 +12,10 @@
 //   · "No issue fits?" makes a new issue, and the draft is picked for the bill (R-398 piece 10; staff7's panel is staff8's own New issue
 //     page here, and the pick is made on the way back: takeNew below).
 // Only the look is staff8's: one page under one h1, the bill to decide in a card beside (on a phone: above) the list of what is left; on a
-// phone that list shows the next few until "Show all", so "Just sorted" stays within reach.
+// phone that list shows the next few until "Show all", so "Just sorted" stays within reach. R-431 fix round: the three ways to decide are
+// docked at the card's foot, so they are in view on arrival on a laptop and on a phone (WALKA-3, CR-2); the count sits on the h1's line
+// with the switch beside it, each tab carries its own count and the card says "1 of 788 matching", one count story (WALKA-4, STRUCT-6,
+// CR-8); the keys are named once in a quiet line; the issues the bill's words match come first in the Issue field (WALKA-7).
 // State lives in sort_data.js (U, Q), never in the page, so a redraw loses nothing. A decision is not a place to go back to: the address
 // changes in place (no new step in Back's trail).
 import { S, capitolUrl, advocate } from '../staff6/data.js';
@@ -25,6 +28,7 @@ import { cmteLabel, codesOf } from '../staff7/bill_words.js';
 import { billTextUrl } from '../staff7/bill_more.js';
 import { eCig } from '../staff7/issues.js';
 import { adminFirst } from '../staff7/public_data.js';
+import { wordsOf } from '../staff6/suggest_issue.js';
 import { esc, ic, btn, tabs, kv, backBar, posWords } from './parts.js';
 
 const enc = encodeURIComponent, $ = id => document.getElementById(id);
@@ -91,7 +95,6 @@ function listHTML(me, mode, list, open) {
 
 // ---------------------------------------------------------------------------------- the bill to decide
 const ext = (href, t) => `<a class="sort-out" target="_blank" rel="noopener" href="${esc(href)}">${esc(t)}${ic('external-link')}</a>`;
-const keyHint = k => (keysOn() ? ` <kbd class="sort-key" aria-hidden="true">${k}</kbd>` : '');
 // the Capitol's words, with the real word matches marked (a word counts only when it starts a word)
 function mark(text, terms) {
   if (!terms.length) return esc(text);
@@ -132,13 +135,29 @@ function factsHTML(m, list, mode) {
   if (r.followers) rows.push(['Followed by', `${esc(n(r.followers, 'person', 'people'))} on the public site`]);
   return kv(rows);
 }
-// the Issue field's choices: Suggested (or the placeholder), No issue yet, Same topic (the suggestion's topic), All issues
-function issueOpts(f) {
-  const sg = f.sg, L = D.liveIssues().slice().sort((a, b) => eCig(a.name).localeCompare(eCig(b.name), 'en')), near = sg ? L.filter(i => i !== sg && i.category === sg.category) : [], rest = L.filter(i => i !== sg && !near.includes(i));
+// The issues the bill's words match (R-431 WALKA-7), so a sorter rarely scrolls the ninety: the words are the suggestion's own
+// (staff6/suggest_issue.js wordsOf: short and common words left out); an issue matches when it shares two words or more with the bill's
+// title and description, a word in the issue's name counting three times one in its description; five at most, the suggestion left out.
+const matchMemo = new WeakMap();
+function matchesOf(m, sg) {
+  if (!matchMemo.has(m.r)) {
+    const bw = new Set(wordsOf(`${m.r.title || ''} ${m.r.description || ''}`));
+    matchMemo.set(m.r, D.liveIssues().map(i => { const nm = new Set(wordsOf(i.name)); let k = 0, s = 0; for (const w of new Set([...nm, ...wordsOf(i.description)])) if (bw.has(w)) { k++; s += nm.has(w) ? 3 : 1; } return { i, k, s }; })
+      .filter(x => x.k >= 2).sort((a, b) => b.s - a.s || eCig(a.i.name).localeCompare(eCig(b.i.name), 'en')).map(x => x.i));
+  }
+  const live = new Set(D.liveIssues());
+  return matchMemo.get(m.r).filter(i => i !== sg && live.has(i)).slice(0, 5);
+}
+// the Issue field's choices: Suggested (or the placeholder), No issue yet, Matches this bill, Same topic (the suggestion's topic), All issues
+// (each issue listed once)
+function issueOpts(f, m) {
+  const sg = f.sg, L = D.liveIssues().slice().sort((a, b) => eCig(a.name).localeCompare(eCig(b.name), 'en')), match = matchesOf(m, sg);
+  const near = sg ? L.filter(i => i !== sg && i.category === sg.category && !match.includes(i)) : [], rest = L.filter(i => i !== sg && !near.includes(i) && !match.includes(i));
   const o = i => `<option value="${esc(i.id)}"${f.issueId === i.id ? ' selected' : ''}>${esc(and(eCig(i.name)))}${i.published_at ? '' : ' (draft)'}</option>`;   // a draft says so wherever it is listed (R-398 piece 10)
   // R-409: "No issue yet" sits straight after the first entry, above the long All issues list
   return (sg ? `<optgroup label="Suggested">${o(sg)}</optgroup>` : `<option value=""${f.issueId === '' ? ' selected' : ''} disabled>Choose an issue</option>`)
     + `<option value="none"${f.issueId === 'none' ? ' selected' : ''}>No issue yet</option>`
+    + (match.length ? `<optgroup label="Matches this bill">${match.map(o).join('')}</optgroup>` : '')
     + (near.length ? `<optgroup label="Same topic">${near.map(o).join('')}</optgroup>` : '') + `<optgroup label="All issues">${rest.map(o).join('')}</optgroup>`;
 }
 const posHint = pos => (pos === 'monitor' ? 'Watching, no stance yet.' : '');
@@ -152,21 +171,28 @@ function decideHTML(m, me) {
   const other = m.also.length ? `Off everyone’s list, including ${and(m.also.map(D.cname).join(' and '))}’s.` : '';
   return `<div class="sort-decide" id="sortDecide"><div class="sort-fields">`
     + field('sortPos', 'Position', pos, `<p class="sort-hint" id="sortPosHint">${esc(posHint(f.pos))}</p>`)
-    + field('sortIss', 'Issue', issueOpts(f), `<p class="sort-hint"><a id="sortNewIssue" href="#/issues/new">No issue fits? Make a new issue</a></p>`)
+    + field('sortIss', 'Issue', issueOpts(f, m), `<p class="sort-hint"><a id="sortNewIssue" href="#/issues/new">No issue fits? Make a new issue</a></p>`)
     + field('sortCamp', 'Coalition', camps)
     + field('sortLead', 'Lead', lead, `<p class="sort-hint" id="sortLeadWhy"${f.why ? '' : ' hidden'}>${esc(f.why ? and(f.why) + '.' : '')}</p>`)
-    + `</div><div class="sort-btns">`
-    + `<button class="btn filled" type="button" id="sortTrack" aria-keyshortcuts="T" aria-describedby="sortTrackNote"${f.canTrack ? '' : ' disabled'}>${ic('bookmark')}<span>Track</span>${keyHint('T')}</button>`
-    + `<button class="btn quiet" type="button" id="sortNot" aria-keyshortcuts="N"><span>Not for us</span>${keyHint('N')}</button>`
-    + `<button class="btn link" type="button" id="sortSkip" aria-keyshortcuts="S"><span>Skip for now</span>${keyHint('S')}</button></div>`
-    + `<p class="sort-hint" id="sortTrackNote">${esc(and(trackNote(f, me)))}</p><p class="sort-hint" id="sortNotNote"${other ? '' : ' hidden'}>${esc(other)}</p></div>`;
+    + `</div><p class="sort-hint" id="sortTrackNote">${esc(and(trackNote(f, me)))}</p><p class="sort-hint" id="sortNotNote"${other ? '' : ' hidden'}>${esc(other)}</p></div>`;
 }
-function billHTML(m, me, list, mode) {
+// the three ways to decide, docked at the card's foot (sticky, as public mode docks its buttons), so they are in view on arrival on a
+// laptop and on a phone; the keys are named once, in a quiet line a phone leaves out (the buttons keep aria-keyshortcuts)
+function dockHTML(m, me) {
+  const f = D.fieldsOf(m, me);
+  return `<div class="sort-dock" id="sortDock">`
+    + `<button class="btn filled" type="button" id="sortTrack" aria-keyshortcuts="T" aria-describedby="sortTrackNote"${f.canTrack ? '' : ' disabled'}>${ic('bookmark')}<span>Track</span></button>`
+    + `<button class="btn quiet" type="button" id="sortNot" aria-keyshortcuts="N"><span>Not for us</span></button>`
+    + `<button class="btn link" type="button" id="sortSkip" aria-keyshortcuts="S"><span>Skip for now</span></button>`
+    + `${keysOn() ? '<p class="sort-keys">Keys: T, N, S</p>' : ''}</div>`;
+}
+// "1 of 788 matching" (the Matching words list) or "1 of 5,398" (All new bills): the same number its tab and the h1's line say
+function billHTML(m, me, list, mode, total) {
   const r = m.r, no = D.spaced(m.no), at = list.rows.findIndex(x => x.id === m.id) + 1;
-  return `<article class="sort-card" id="sortCard" aria-labelledby="sortBillH"><p class="sort-kick"><span class="sort-no">${esc(no)}</span><span class="sort-of">${at} of ${list.rows.length.toLocaleString('en-US')}</span></p>`
+  return `<article class="sort-card" id="sortCard" aria-labelledby="sortBillH"><p class="sort-kick"><span class="sort-no">${esc(no)}</span><span class="sort-of">${at.toLocaleString('en-US')} of ${esc(total)}${mode === 'all' ? '' : ' matching'}</span></p>`
     + `<h2 class="sort-bh" id="sortBillH" tabindex="-1">${esc(D.capTitle(r.title))}</h2>`
     + `<p class="sort-links">${ext(capitolUrl(r), 'The Capitol’s page')}${ext(billTextUrl(r), 'Read the bill')}</p>`
-    + `${factsHTML(m, list, mode)}${decideHTML(m, me)}</article>`;
+    + `${factsHTML(m, list, mode)}${decideHTML(m, me)}${dockHTML(m, me)}</article>`;
 }
 function emptyHTML(me, mode) {
   const w = emptyWords(me, mode);
@@ -174,7 +200,10 @@ function emptyHTML(me, mode) {
 }
 
 // ---------------------------------------------------------------------------------- the page
-const shell = (ctx, head, body) => `<div class="wrap sort8">${backBar(ctx)}<header class="sort-head"><h1 class="page-h">Sort new bills</h1>${head}</header>${body}</div>`;
+// the head: the h1 with the count on its line, and beside it (an admin's) the switch between the two lists, each with its own count
+const shell = (ctx, sub, body, side = '') => `<div class="wrap sort8">${backBar(ctx)}<header class="sort-head"><div class="sort-top"><h1 class="page-h">Sort new bills</h1>${sub}</div>${side}</header>${body}</div>`;
+const fmt = k => (typeof k === 'number' ? k.toLocaleString('en-US') : k);
+const matchN = c => (c ? (c.capped ? '400+' : c.n.toLocaleString('en-US')) : null);   // the Matching words count as countText says it
 export function page(route, ctx) {
   const me = ctx.me;
   if (!D.sorts(me)) {
@@ -185,7 +214,8 @@ export function page(route, ctx) {
   const mode = route.q.get('show') === 'all' && D.isAdmin(me) ? 'all' : 'matching', want = bare(route.parts[0] || '').toUpperCase();
   if (!D.hooks7.draw) D.hooks7.draw = () => { if (onSort()) ctx.refresh(); };   // a refill, or one bill's introducers, landed: draw again
   D.ensure(me, mode);
-  const modeTabs = D.isAdmin(me) ? tabs([{ label: 'Matching words', href: hashFor('', 'matching'), on: mode === 'matching' }, { label: 'All new bills', href: hashFor('', 'all'), on: mode === 'all' }], { label: 'Which new bills' }) : '';
+  const c = D.countOf(me), tot = D.totalAll();
+  const modeTabs = D.isAdmin(me) ? tabs([{ label: 'Matching words', count: matchN(c), href: hashFor('', 'matching'), on: mode === 'matching' }, { label: 'All new bills', count: tot != null ? fmt(tot) : null, href: hashFor('', 'all'), on: mode === 'all' }], { label: 'Which new bills' }) : '';
   if (!D.ready(me, mode)) {
     cur = null; const bad = D.failed(me, mode);
     if (!bad) waitReady(me, mode, ctx);
@@ -197,17 +227,19 @@ export function page(route, ctx) {
   if (list.capped && rows.length < D.LOW) D.refill(me, mode);   // the server's list stopped at 400 and the rows are running low: read the next ones
   if (!rows.length && D.more(me, mode)) {
     cur = null;
-    return { title: 'Sort new bills', name: 'Sort new bills', html: shell(ctx, `<p class="lede" id="sortSum" role="status">Loading more new bills…</p>${modeTabs}`, `<div class="sort-cols"><div class="sort-list">${justSorted(true)}</div></div>`), bind: root => bindSort(root, ctx) };
+    return { title: 'Sort new bills', name: 'Sort new bills', html: shell(ctx, '<p class="lede" id="sortSum" role="status">Loading more new bills…</p>', `<div class="sort-cols"><div class="sort-list">${justSorted(true)}</div></div>`, modeTabs), bind: root => bindSort(root, ctx) };
   }
   takeNew(me, rows);   // back from making a new issue for a bill: the new draft is picked for that bill, which opens (unless the address names another)
   const found = rows.find(x => x.no === want), m = found || (want ? rows[0] : rows.find(x => x.id === D.U.sel) || rows[0]) || null;
   if (want && !found && onSort()) history.replaceState(history.state, '', hashFor(m ? m.no : '', mode));   // an unknown or already sorted number: the first bill opens and the address says so
   if (m) D.U.sel = m.id;
   cur = { me, mode, list, m, ctx };
-  const tot = D.totalAll(), qn = rows.filter(x => x.q).length, c = D.countOf(me);
-  const sum = mode === 'all' ? `${qn.toLocaleString('en-US')}${tot != null ? ` of ${tot.toLocaleString('en-US')}` : ''} new bills · bills that match words come first · <a id="sortSearchLink" href="#/search">Search every bill</a>` : esc(c ? D.countText(c) : `${rows.length} to sort`);
-  const html = shell(ctx, `<p class="lede" id="sortSum" role="status">${sum}</p>${modeTabs}`,
-    `<div class="sort-cols"><div class="sort-pane">${m ? billHTML(m, me, list, mode) : emptyHTML(me, mode)}</div><nav class="sort-list${allOpen ? ' all' : ''}" id="sortListBox" aria-labelledby="sortListH">${listHTML(me, mode, list, m)}</nav></div>`);
+  // one count story: the h1's line says the open list's count, its tab says the same, and the card says "1 of" it
+  const total = mode === 'all' ? fmt(tot != null ? tot : rows.length) : (matchN(c) || fmt(rows.length));
+  const sum = mode === 'all' ? `${total} to sort` : (c ? D.countText(c) : `${fmt(rows.length)} to sort`);
+  const note = mode === 'all' ? `<p class="sort-note">Bills that match words come first. <a id="sortSearchLink" href="#/search">Search every bill</a></p>` : '';
+  const html = shell(ctx, `<p class="sort-sum" id="sortSum" role="status">${esc(sum)}</p>`,
+    `<div class="sort-cols"><div class="sort-pane">${m ? billHTML(m, me, list, mode, total) : emptyHTML(me, mode)}</div><nav class="sort-list${allOpen ? ' all' : ''}" id="sortListBox" aria-labelledby="sortListH">${listHTML(me, mode, list, m)}</nav></div>`, modeTabs + note);
   return { title: m ? `Sort new bills · ${D.spaced(m.no)}` : 'Sort new bills', name: 'Sort new bills', html, bind: root => bindSort(root, ctx) };
 }
 // R-398 piece 10 (door two): "No issue fits?" opens staff8's own New issue page. staff7 opened that form as a panel over this page and
@@ -246,7 +278,7 @@ function show(no, ctx, { focus = true } = {}) {
   const hd = $('sortBillH'); if (hd) { hd.focus({ preventScroll: true }); if (ctx.phone || matchMedia('(max-width: 899px)').matches) $('sortCard')?.scrollIntoView({ block: 'start' }); }
 }
 const after = (rows, id) => { const i = rows.findIndex(x => x.id === id), rest = rows.filter(x => x.id !== id); return rest[i] || rest[i - 1] || null; };
-function lock(on) { document.querySelectorAll('#sortDecide .btn, #sortDecide select').forEach(e => { if (on) { e.dataset.was = e.disabled ? '1' : ''; e.disabled = true; } else if (e.dataset.was !== undefined) { e.disabled = e.dataset.was === '1'; delete e.dataset.was; } }); }
+function lock(on) { document.querySelectorAll('#sortDecide select, #sortDock .btn').forEach(e => { if (on) { e.dataset.was = e.disabled ? '1' : ''; e.disabled = true; } else if (e.dataset.was !== undefined) { e.disabled = e.dataset.was === '1'; delete e.dataset.was; } }); }
 async function decide(kind) {
   const c = cur; if (!c || !c.m || D.U.busy || !onSort()) return;
   const { me, m, list, ctx } = c;
@@ -305,6 +337,10 @@ function bindSort(root, ctx) {
   }
   el.addEventListener('click', e => {
     if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    const tab = e.target.closest('.sort-head .tabs a[href]');
+    // Matching words / All new bills: the same page with the other list, so it takes this page's place in Back's trail (the frame's
+    // go with replace): Back still names where the person came from, never "Back to Sort new bills" (R-431 fix round check)
+    if (tab) { e.preventDefault(); ctx.go(tab.getAttribute('href'), { replace: true }); return; }
     if (e.target.closest('#sortNewIssue')) { if (cur?.m) newFor = { id: cur.m.id, no: cur.m.no, by: cur.me.id, had: new Set((S.issues || []).map(i => String(i.id))) }; return; }   // the link goes on to #/issues/new
     const all = e.target.closest('#sortAll');
     if (all) {   // a phone's "Show all" / "Show fewer": the rows are drawn already; only the list's class changes, and the button stays in view

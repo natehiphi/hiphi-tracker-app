@@ -7,7 +7,7 @@
 // #/search/committee/<CODE> and #/search/other/<NUMBER> lead there. Nothing here links to staff7.
 // Matching is staff7's (find.js norm and matchWords: case, the ʻokina, kahakō and spaces do not matter, "hb1523", "HB 1523" and "1523"
 // all find HB 1523, "vape" finds the e-cigarette bills); the bills nobody tracks come from the data layer (DB.searchUntracked).
-import { esc, ic, posPill, posWords, quiet, btn } from './parts.js';
+import { esc, ic, posPill, posWords, quiet, btn, backBar, FIND_WORDS } from './parts.js';
 import { S, DB, advocate, isMine, myIssueIds } from '../staff6/data.js';
 import { billRef, billByRef, titleCaseTitle, hearingAhead } from '../staff6/model.js';
 import { billName as nameWords, billNo } from '../staff7/steps.js';
@@ -234,15 +234,18 @@ function noneNumbered(q, g = results(q)) {
 // the line under the box (read out as it changes); "No bill numbered SB 5." is said there too, for those who hear the page, and shown once, above the results
 const countHTML = q => { if (!q) return ''; const g = results(q); if (!g.ws.length) return ''; const none = noneNumbered(q, g); return g.total ? `${none ? `<span class="vh">No bill numbered ${esc(none)}. </span>` : ''}${plural(g.total, 'result', 'results')}${g.busy ? ' so far' : ''}` : g.busy ? 'Looking…' : esc(none ? `No bill numbered ${none}.` : 'No results'); };
 
+// On a phone Search is a place inside More (R-431: no Search tab), so it opens as every opened page does: "Back to More" (or wherever the
+// person came from) and the X, first on the page. Its box asks in the same words as the bar's box and More's (parts.js FIND_WORDS; the
+// frame's fitFind shortens them where the box is narrow). R-431 review STRUCT-9.
 function searchPage(route, ctx) {
   forget();   // the page draws: read the bills as they are now (a write since the last search shows at once)
   const key = keyNow(); if (fresh) { MEM.delete(key); fresh = false; }
   const q = (MEM.has(key) ? MEM.get(key) : route.q.get('q') || '').slice(0, 200), t = q.trim();
   return {
     title: t ? `Search: ${t}` : 'Search', name: 'Search',
-    html: `<div class="wrap reading search"><header class="sr-head"><h1 class="page-h">Search</h1>`
+    html: `<div class="wrap reading search">${ctx.phone ? backBar(ctx) : ''}<header class="sr-head"><h1 class="page-h">Search</h1>`
       + `<form class="sr-box" id="srForm" role="search" action="#"><label class="vh" for="srIn">Search bills, issues, lawmakers, people and committees</label>${ic('search')}`
-      + `<input id="srIn" type="search" value="${esc(q)}" placeholder="A bill number, a name, an issue or a person" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="go" aria-describedby="srCount" aria-keyshortcuts="/">`
+      + `<input id="srIn" type="search" value="${esc(q)}" placeholder="${esc(FIND_WORDS[0])}" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="go" aria-describedby="srCount" aria-keyshortcuts="/">`
       + `<button class="sr-x" type="button" id="srClear" aria-label="Clear the search"${q ? '' : ' hidden'}>${ic('x')}</button></form>`
       + `<p class="sr-count" id="srCount" aria-live="polite">${countHTML(t)}</p></header>`
       + `<div class="sr-res" id="srRes">${pageResultsHTML(t)}</div></div>`,

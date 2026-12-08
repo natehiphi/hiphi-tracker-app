@@ -61,16 +61,8 @@ body:has(.lt-foot:not([data-clear])) .toast { bottom: calc(var(--lt-foot-up, 84p
   .lt .lt-foot .acts > .btn.filled, .lt .lt-foot .acts > .btn.hot { flex: 1 1 auto; width: auto; }
   .lt .lt-foot .acts > .btn.quiet { flex: 0 1 auto; width: auto; }
   .lt .lt-foot .lt-fnote { flex-basis: 100%; font-size: var(--t-14); line-height: 1.35; }
-  /* File's two buttons (the way to the Capitol, then "I filed it") share one line on a phone: tighter sides, the quiet one without its
-     icon. On the narrowest phones (under 360) smaller words and no icons keep them on one line: stacked, the foot grows too tall to stay
-     in view above the tab bar */
-  .lt .lt-foot .lt-file-acts > .btn { flex: 1 1 auto; min-width: 0; padding: 0 var(--s3); }
-  .lt .lt-foot .lt-file-acts > .btn.quiet svg { display: none; }
+  /* File's foot holds one button, "I filed it" (spec 6.4; R-431 fix round, WALKL-5): drawn like every other stage's one filled button */
   body:has(.lt-foot:not([data-clear])) .toast { bottom: calc(var(--lt-foot-up, 192px) + var(--s3)); }
-}
-@media (max-width: 359px) {
-  .lt .lt-foot .lt-file-acts > .btn { padding: 0 var(--s2); font-size: var(--t-14); }
-  .lt .lt-foot .lt-file-acts > .btn svg { display: none; }
 }
 
 /* the letter: one row that opens its Google Doc */

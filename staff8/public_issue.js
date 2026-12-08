@@ -16,7 +16,7 @@ import { adminFirst, PUBLISH_BUTTON } from '../staff7/public_data.js';
 // staff7 page module, but nothing of its drawing is used, and everything it imports is already loaded in staff8 (issue_model.js loads issue_edit.js).
 import { issueMissing, ISSUE_PUBLISH_LINE, TAKE_OFF, TAKE_OFF_LINE, BACK_TO_ISSUE, GOAL_LINE, CHANGE_WORDS } from '../staff7/public_issue.js';
 import { pointsOf } from '../staff7/issue_edit.js';
-import { ISSUE_POINTS_SEEN } from './issue_model.js';   // an issue's talking points as plain strings
+import { ISSUE_POINTS_SEEN, tidy } from './issue_model.js';   // an issue's talking points as plain strings; tidy: "and", never "&"
 import { esc, ic, btn } from './parts.js';
 import { TEN, $, enc, firstOf, repaint, shell, empty, side, preview, goBtn, dock } from './public_parts.js';
 
@@ -27,7 +27,9 @@ const NUM = { 3: 'three', 4: 'four', 5: 'five' };
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 const joinAnd = l => l.length < 2 ? l.join('') : `${l.slice(0, -1).join(', ')} and ${l[l.length - 1]}`;
 const issueOf = id => (S.issues || []).find(x => String(x.id) === String(id)) || null;
-const topicName = i => (S.categories || []).find(c => c.key === i.category)?.name || '';
+const topicName = i => (S.categories || []).find(c => c.key === i.category)?.name || '';   // the public site's own spelling ("Food & Nutrition")
+// the topic as staff read it everywhere else in staff8 ("Food and Nutrition", issue_model.js tidy); only the preview keeps the site's spelling (R-431 review WALKA-9)
+const topicWords = i => tidy(topicName(i));
 const billsOn = i => (S.billIssues || []).filter(x => x.issue_id === i.id).map(x => (S.bills || []).find(b => b.id === x.bill_id)).filter(Boolean);
 // what the public would really see of its bills: tracked, on the public site, not archived
 const publicBillsOn = i => billsOn(i).filter(b => isLiveBill(b) && !b.archived_at);
@@ -49,14 +51,14 @@ export function issuePage(id, rt, c) {
   ctx = c; at = id;
   const i = issueOf(id), me = S.me;
   if (!i || i.archived_at) return { title: 'Public words', gone: true, html: empty({ ctx, h1: 'That issue is not here.', links: [btn({ label: 'See all public words', kind: 'link', href: '#/public' })] }), tick() {} };
-  const name = eCig(i.name);
+  const name = tidy(i.name);   // as the issue page names it ("and", never "&"); only the preview keeps eCig(i.name), the site's own (WALKA-9)
   if (!me?.is_admin) return { title: `Public words · ${name}`, name: 'the issue’s public page', html: empty({ ctx, h1: `Only ${adminFirst() || 'an admin'} publishes an issue.`, about: name, leave: toIssue(id),
     links: [btn({ label: BACK_TO_ISSUE, kind: 'quiet', href: toIssue(id), attrs: 'data-issue-back' })] }), tick() {} };
   return { title: `Public words · ${name}`, name: 'the issue’s public page', html: reviewHTML(i, name), bind, tick() {} };
 }
 
 function reviewHTML(i, name) {
-  const live = !!i.published_at, m = issueMissing(i), pts = pointsOf(i), all = billsOn(i), pub = publicBillsOn(i), topic = topicName(i);
+  const live = !!i.published_at, m = issueMissing(i), pts = pointsOf(i), all = billsOn(i), pub = publicBillsOn(i), topic = topicWords(i);
   const status = live
     ? `<p class="pub-st1">${ic('globe')}<span><b>On the public site</b></span></p><p class="pub-st2"><span>The public can find and follow it now. The words below are the words they see.</span></p>`
     : `<p class="pub-st1">${ic('eye')}<span>Not on the public site yet</span></p><p class="pub-st2"><span>${esc(startedLine(i))}</span></p>`;
@@ -74,7 +76,7 @@ function reviewHTML(i, name) {
   const docked = live
     ? dock('pubLine', TAKE_OFF_LINE, btn({ label: TAKE_OFF, kind: 'quiet', id: 'piOff', attrs: 'aria-describedby="pubLine"' }))
     : dock('pubLine', m.length ? needsLine(m) : ISSUE_PUBLISH_LINE, goBtn(PUBLISH_BUTTON, 'piGo', m.length > 0, 'pubLine'));
-  return shell({ ctx, about: name, leave: toIssue(i.id), cls: 'pub-issue', body: `<div class="pub-grid">${left}${side(previewHTML(i, topic, pub))}</div>`, dock: `<div class="pub-dock-in" id="pubDockIn">${docked}</div>` });
+  return shell({ ctx, leave: toIssue(i.id), cls: 'pub-issue', body: `<div class="pub-grid">${left}${side(previewHTML(i, topicName(i), pub))}</div>`, dock: `<div class="pub-dock-in" id="pubDockIn">${docked}</div>` });
 }
 // The picture of the public issue page (pub/rec/issue.js): the name, the topic, the one sentence, its bills the public sees, and the follow row. Not pressable.
 // R-409 pick 10: no talking points here, because the public issue page does not show them.
@@ -101,7 +103,7 @@ async function publish() {
   const go = $('piGo'); if (go) go.setAttribute('aria-disabled', 'true');
   try { await DB.updateIssue(i.id, { published_at: now, prep_state: 'approved', wording_checked_at: i.wording_checked_at || now, outlook_checked_at: i.outlook_checked_at || now, proposal: 'keep', proposal_into: null }); }
   catch (e) { ctx.toast((e && e.message) || 'It did not go. The issue is still a draft.', { ms: 6000 }); if (go) go.setAttribute('aria-disabled', 'false'); return; }
-  const name = eCig(i.name);
+  const name = tidy(i.name);
   ctx.toast(`Published. The public can find and follow ${name}.`, { ms: TEN, undo: async () => {
     await DB.updateIssue(i.id, { ...prev, published_at: null });   // the frame draws the page again after an Undo, and says so if it could not be undone
   } });
@@ -112,6 +114,6 @@ async function takeOff() {
   const was = i.published_at;
   try { await DB.updateIssue(i.id, { published_at: null }); }
   catch (e) { ctx.toast((e && e.message) || 'It did not go. It is still on the public site.', { ms: 6000 }); return; }
-  ctx.toast(`${eCig(i.name)} is off the public site.`, { ms: TEN, undo: async () => { await DB.updateIssue(i.id, { published_at: was }); } });
+  ctx.toast(`${tidy(i.name)} is off the public site.`, { ms: TEN, undo: async () => { await DB.updateIssue(i.id, { published_at: was }); } });
   if (here(i.id)) paint('piGo');
 }

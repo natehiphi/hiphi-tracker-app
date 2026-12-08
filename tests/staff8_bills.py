@@ -191,12 +191,13 @@ def deep(pg, who, tag):
        f"{tag} search 'pesticide': no icon in a group of one kind, no dangling dot, every number shown, {len(c['sums'])} summaries in one regular line, headings at 24px {c if not (c['icons'] == 0 and c['dots'] == 0) else ''}")
     # a committee, and a bill nobody tracks
     pg.evaluate(GO, '#/search/committee/HHS'); t = pg.locator('main h1').inner_text()
-    ok('Health and Human Services' in t and pg.locator('main .bl-row').count() > 0, f"{tag} the HHS committee page: {t!r}, {pg.locator('main .bl-row').count()} of our bills")
+    nb = pg.locator('main a[href^="#/bill/"]').count()   # the committee page's own rows (lawmakers.js draws them; any class): links to our bills
+    ok('Health and Human Services' in t and nb > 0, f"{tag} the HHS committee page: {t!r}, {nb} links to our bills")
     pg.evaluate(GO, '#/search/other/SB1523'); t = pg.locator('main h1').inner_text()
     ok('SB 1523' in t, f"{tag} a bill nobody tracks: {t[:60]!r}")
     # R-431: Track is on the bill's own page in staff8 (#/bill/<no>, bill.js); Search's page for it belongs to another builder
     pg.evaluate(GO, '#/bill/SB1523'); pg.wait_for_timeout(200)
-    ok(pg.locator('main #trackGo', has_text='Track this bill').count() == 1 and pg.locator('main a[href*="staff7"]').count() == 0, f"{tag} #/bill/SB1523: a bill nobody tracks offers Track this bill, in staff8")
+    ok(pg.locator('main #b8TrackGo', has_text='Track this bill').count() == 1 and pg.locator('main a[href*="staff7"]').count() == 0, f"{tag} #/bill/SB1523: a bill nobody tracks offers Track this bill, in staff8")
 
 with sync_playwright() as p:
     br = p.chromium.launch()

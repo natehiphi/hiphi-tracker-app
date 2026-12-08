@@ -4,11 +4,17 @@
 // from the Legislature across both, and the folded facts. The parts are drawn in bill_view.js and bill_track.js; this file routes, and
 // answers the page's controls: the "Show all" lists, Try again, adding a team note, and (R-431, all in staff8 itself, nothing opens staff7):
 //   · Change position or lead: open, pick, Save. The calls and the rules are staff7/bill_edit.js's (who may, a held position, the record
-//     that makes "Check your testimony" follow, the history line, Undo); the lead is set through the data layer's setLeads, the one call
-//     every lead change goes through, so it lands on the admins' "Look over lead changes" like a take or a give on Team.
-//   · The bill's issues: chips that save at once (the data layer's setBillIssue, as staff8's own Set position and issue step does).
-//   · Track, on the page of a bill nobody tracks (staff7's #/search/other/<no>): staff7/do_place.js trackIt itself, so its record makes
-//     the Home step "Set position and issue" follow here too.
+//     that makes "Check your testimony" follow, the history line, Undo), with one departure kept on purpose (R-431 CODE-2): staff7's bill
+//     page sets the lead with DB.setOwner; this page sets it with the data layer's setLeads, the one call every other lead change in staff8
+//     goes through (Team, Many at once, Track, Sort), so a lead changed here lands on the admins' "Look over lead changes" like a take or a
+//     give on Team. On real data setLeads is the database's set_bill_leads, made by backend migration 205, which is not applied yet: 205
+//     must be applied at the live switch before this page can save a lead there (until then the save is refused and the form says so).
+//     205 writes no history row of its own, so the page's own "Lead changed" line is the only one (no double line).
+//   · The bill's issues: chips that save at once (the data layer's setBillIssue, as staff8's own Set position and issue step does). A bill
+//     nobody leads gets the issue's owner as its lead when it goes on (the database's 091, mirrored in data.js): the toast says so, and Undo
+//     puts the lead back as well as the talking points (staff7 issue_edit.js snap, restore and extrasOf; R-431 CODE-1).
+//   · Track, on the page of a bill nobody tracks (staff7's #/search/other/<no>): trackNow below (staff7/do_place.js trackIt, so its record
+//     makes the Home step "Set position and issue" follow here too), with this page's own busy state, toast and Undo.
 // staff7's bill_data.js asks for the Legislature's record once per bill ('loading' until it lands); staff7 redraws its own page when it
 // does, staff8 does not hear that, so the page watches the answer and draws itself again in place when it comes.
 import { S, DB, DEMO, DEMO_TL, SESSION_YEAR, capitolUrl, isLiveBill, publicPositionPending } from '../staff6/data.js';
@@ -17,12 +23,11 @@ import { billNo, billName as nameWords, first } from '../staff7/steps.js';
 import { cache, retry, refreshTimeline } from '../staff7/bill_data.js';
 import { setLeads, undoLeads } from '../staff7/team_data.js';
 import { noteChange, dropChange } from '../staff7/do_check.js';
-import { trackIt, bindTrack } from '../staff7/do_place.js';
-import { otherBillRow } from '../staff7/find.js';
+import { trackIt } from '../staff7/do_place.js';
+import { otherBillRow, dropIdx } from '../staff7/find.js';
 import { eCig } from '../staff7/issues.js';
 import { publicKeeps, positionSavedNote } from '../staff7/public_data.js';
 import { esc, btn, backBar } from './parts.js';
-import { catch7 } from './act_parts.js';
 import { ui, headHTML, whereHTML, hearingsHTML, testimonyHTML, notesHTML, publicHTML, legHTML, factsHTML,
   editHTML, issuesHTML, issueChips, trackedHTML, mayEdit, realLeads, editDirty, pubDiff, posLabel } from './bill_view.js';
 
@@ -45,10 +50,10 @@ function missing(ref, ctx) {
     const title = String(known.title || '').trim().replace(/\.$/, '');
     return { title: spaced(num), name: spaced(num), html: `<div class="wrap bill8" data-other="${esc(num)}">${backBar(ctx)}<div class="msg"><h1>${esc(spaced(num))} is not one we track.</h1>`
       + `<p>${title ? `The Legislature calls it “${esc(titleCaseTitle(title))}”. ` : ''}Nobody on the team tracks this bill.</p>`
-      + `<div class="msg-acts">${btn({ label: 'Track this bill', kind: 'filled', icon: 'bookmark', id: 'trackGo', attrs: `data-num="${esc(num)}" aria-describedby="b8TrackNote"` })}`
+      + `<div class="msg-acts">${btn({ label: 'Track this bill', kind: 'filled', icon: 'bookmark', id: 'b8TrackGo', attrs: `data-num="${esc(num)}" aria-describedby="b8TrackNote"` })}`
       + `${btn({ label: 'The Capitol’s page', kind: 'link', href: capitolUrl({ bill_number: num, session_year: r.year || undefined }), newTab: true })}</div>`
       + `<p class="b8-tracknote" id="b8TrackNote">You become its lead. You then set its position and issue.</p></div></div>`,
-      bind: root => root.querySelector('#trackGo')?.addEventListener('click', ev => trackNow(num, ctx, ev.currentTarget)) };
+      bind: root => root.querySelector('#b8TrackGo')?.addEventListener('click', ev => trackNow(num, ctx, ev.currentTarget)) };
   }
   return { title: 'Bill not found', name: num ? spaced(num) : 'the bill', html: `<div class="wrap bill8">${backBar(ctx)}<div class="msg"><h1>We could not find that bill.</h1>`
     + `<p>${num ? `No bill the team tracks has the number ${esc(spaced(num))}${r.year ? ` in ${esc(r.year)}` : ''}.` : 'The address names no bill.'} Search finds bills by number or by words.</p>`
@@ -132,7 +137,10 @@ async function addNote(b, ctx, input, go) {
   try {
     const m = await DB.sendMessage(b.id, text);
     ui.typed.delete(b.id);
-    ctx.toast('Note added.', { undo: () => DB.deleteMessage(m) });
+    // Undo says what it did, as the page's other Undos do (staff7 bill_edit.js; R-431 CODE-7)
+    ctx.toast('Note added.', { undo: async () => {
+      try { await DB.deleteMessage(m); if (here(b)) ctx.refresh(); ctx.toast('Put back.'); } catch { ctx.toast('We could not put that back.'); }
+    } });
     ctx.refresh();
   } catch {
     go.removeAttribute('aria-busy'); go.disabled = false;
@@ -202,50 +210,81 @@ function openIssues(b, ctx) {
   ctx.refresh(); focusOn('b8IssIn'); $('b8Iss')?.scrollIntoView({ block: 'nearest' });
 }
 function closeIssues(ctx) { ui.iss = null; ctx.refresh(); focusOn('b8IssGo'); }
-// A pick, on or off (the data layer's setBillIssue). Putting a bill on an issue gives a bill with no talking points the issue's (the
-// database does it and data.js mirrors it); Undo puts the bill's own back for a bill not yet public (staff7 issue_edit.js restore).
+// A pick, on or off (the data layer's setBillIssue). Putting a bill on an issue does what the database does (091, mirrored in data.js): a
+// bill nobody leads gets the issue's owner as its lead, and a bill with no talking points gets the issue's. Taking it off again undoes
+// neither, so Undo writes the old lead and points back (staff7 issue_edit.js snap, restore and extrasOf, copied here as staff8's
+// issue_page.js has them; R-431 CODE-1: Undo used to leave the issue's owner as the lead, so the bill left Team's "nobody leads" list).
+const sameJSON = (x, y) => JSON.stringify(x ?? null) === JSON.stringify(y ?? null);
+const snap = b => ({ owner: (S.assignments?.[b.id] || []).slice(), tp: b.talking_points ?? null, at: b.talking_points_edited_at ?? null });
+// The lead can always be put back. The talking points of a bill on the public site are held for an admin when someone else changes them
+// (data.js HELD_COLS), so the copy cannot be taken back then: restore answers true, and the toast says so.
+async function restore(b, s, me) {
+  if ((S.assignments?.[b.id] || []).join() !== s.owner.join()) await DB.setOwner(b.id, s.owner[0] || null);
+  if (sameJSON(b.talking_points, s.tp)) return false;
+  if (!me?.is_admin && isLiveBill(b)) return true;
+  await DB.updateBill(b.id, { talking_points: s.tp, talking_points_edited_at: s.at });
+  return false;
+}
+// what the toast says after a put-on: who now leads the bill and that it uses the issue's points ('' when neither happened)
+function extrasOf(b, s0, me) {
+  const o = (S.assignments?.[b.id] || [])[0], lead = !s0.owner.length && o ? (S.advocates || []).find(a => a.id === o) : null;
+  const pts = !sameJSON(b.talking_points, s0.tp) && !!(b.talking_points || []).length;
+  const l = lead ? (me && lead.id === me.id ? 'You now lead it' : `${first(lead)} now leads it`) : '';
+  return l && pts ? `${l}, and it uses the issue’s talking points.` : l ? `${l}.` : pts ? 'It uses the issue’s talking points.' : '';
+}
 async function toggleIssue(b, chip, ctx) {
   const issue = (S.issues || []).find(i => String(i.id) === chip.dataset.issue); if (!issue) return;
-  const on = chip.getAttribute('aria-pressed') !== 'true', tp = b.talking_points ?? null, at = b.talking_points_edited_at ?? null, nm = eCig(issue.name), no = billNo(b), id = chip.id;
+  const on = chip.getAttribute('aria-pressed') !== 'true', s0 = snap(b), me = ctx.me, nm = eCig(issue.name), no = billNo(b), id = chip.id;
   const others = on ? (S.billIssues || []).filter(x => x.bill_id === b.id && x.issue_id !== issue.id).map(x => (S.issues || []).find(i => i.id === x.issue_id)).filter(Boolean).map(i => eCig(i.name)) : [];
   chip.disabled = true; chip.setAttribute('aria-busy', 'true');
   try { await DB.setBillIssue(b.id, issue.id, on); }
   catch { chip.disabled = false; chip.removeAttribute('aria-busy'); ctx.toast(on ? 'We could not put it on that issue. Try again.' : 'We could not take it off that issue. Try again.'); return; }
-  const copied = on && JSON.stringify(b.talking_points ?? null) !== JSON.stringify(tp);
+  const extra = on ? extrasOf(b, s0, me) : '';
   if (here(b)) { ctx.refresh(); focusOn(id); }
-  ctx.toast(`${no} is ${on ? 'on' : 'off'} ${nm}.${copied ? ' It uses the issue’s talking points.' : ''}${others.length ? ` It stays on ${others.join(', ')} too.` : ''}`, { undo: async () => {
-    await DB.setBillIssue(b.id, issue.id, !on);
-    if (copied && !isLiveBill(b)) await DB.updateBill(b.id, { talking_points: tp, talking_points_edited_at: at });
-    ctx.toast('Put back.');
+  ctx.toast(`${no} is ${on ? 'on' : 'off'} ${nm}.${extra ? ` ${extra}` : ''}${others.length ? ` It stays on ${others.join(', ')} too.` : ''}`, { undo: async () => {
+    try {
+      await DB.setBillIssue(b.id, issue.id, !on);
+      const kept = await restore(b, s0, me);
+      if (here(b)) ctx.refresh();
+      ctx.toast(kept ? `Put back. ${no} keeps the talking points it copied; change them in public mode.` : 'Put back.');
+    } catch { ctx.toast('We could not put that back.'); }
   } });
 }
 
 // ---------------------------------------------------------------------------------- R-431: Track a bill nobody tracks
-// staff7/do_place.js trackIt does it (DB.track, then the lead through setLeads, then its own record "tracked from Search by me", which is
-// what makes the Home step "Set position and issue" appear); that record has no setter to import, so its own function is the one way to
-// write it. It talks through staff7's toast when it fails: a stand-in (act_parts.js catch7) hands those words to staff8's toast.
+// This page's own busy state, toast and Undo (R-431 CODE-4: no stand-in toast, no stand-in button). Track itself is staff7/do_place.js
+// trackIt: DB.track, then the lead through setLeads, then do_place.js's private record "tracked from Search by me", which is what makes
+// the Home step "Set position and issue" appear (R-398 gap E, step 4). That record has no setter to import (do_place.js is staff7's and
+// stays untouched), so calling DB.track and setLeads here alone would lose the Home step. trackIt raises no toast when it works and finds
+// no button of its own on this page (this one is #b8TrackGo); when it fails it says so in staff7's toast, which this page's own toast
+// replaces at once. Undo is the data layer's own calls, in the order do_place.js's undo makes them: the lead back (undoLeads), then
+// DB.untrack. (The record stays; it counts only for a bill that is tracked, that the person leads and that has no position and issue.)
 let tracking = false;
 async function trackNow(num, ctx, go) {
   if (tracking) return; tracking = true;
-  const c = catch7();
+  const busy = on => { if (!go?.isConnected) return; go.disabled = on; if (on) go.setAttribute('aria-busy', 'true'); else go.removeAttribute('aria-busy'); };
+  busy(true);
+  const had = new Set((S.leadChanges || []).map(r => r.id));
   try { await trackIt(num); } catch (e) { console.error(e); }
-  const said = c.done(); tracking = false;
+  tracking = false;
   const b = (S.bills || []).find(x => billKey(x.bill_number) === num && x.tracked !== false);
-  if (!b) { if (go?.isConnected) { go.disabled = false; go.removeAttribute('aria-busy'); go.classList.remove('is-loading'); } ctx.toast(said.text || 'We could not track that bill. Try again.'); return; }
+  // it worked only if the bill is tracked and this person now leads it: trackIt untracks again when the lead is refused, and if that untrack
+  // fails too the bill stays tracked with nobody leading it; staff7 then says it could not track it, and so does this page (never "You lead it")
+  if (!b || !(S.assignments?.[b.id] || []).includes(ctx.me?.id)) { busy(false); ctx.toast('We could not track that bill. Try again.'); return; }
+  // the lead record trackIt made, for Undo: the practice copy keeps each one in S.leadChanges; live the database keeps them, and Undo needs
+  // only the bill and who led it before (nobody: nobody tracked it)
+  const made = (S.leadChanges || []).filter(r => !had.has(r.id) && r.bill_id === b.id), recs = made.length ? made : [{ bill_id: b.id, from: [], group: null }];
   ui.tracked.set(b.id, Date.now());
   ctx.refresh(); focusOn('b8Tracked');
-  ctx.toast(`HIPHI now tracks ${billNo(b)}. You lead it.`, { undo: () => untrackNow(num, b, ctx) });
+  ctx.toast(`HIPHI now tracks ${billNo(b)}. You lead it.`, { undo: () => untrackNow(b, recs, ctx) });
 }
-// Undo, for the toast's 10 seconds (staff7: one Undo on the page for 10 seconds): staff7's own undo (the lead record, then untrack), reached
-// the one way it can be, through the handler bindTrack puts on a #trackUndo button; a stand-in button takes it.
-async function untrackNow(num, b, ctx) {
-  const c = catch7(), u = document.createElement('button'); u.type = 'button'; u.id = 'trackUndo'; u.dataset.num = num; c.box.append(u);
-  const msg = c.box.querySelector('#toastMsg'), gone = () => !(S.bills || []).some(x => x.id === b.id && x.tracked !== false);
-  try { bindTrack(); u.click(); } catch (e) { console.error(e); }
-  for (let i = 0; i < 160 && !gone() && !msg.textContent; i++) await new Promise(r => setTimeout(r, 50));   // staff7's undo is not awaited there: wait for what it did or said
-  const said = c.done();
-  if (!gone()) throw new Error(said.text || 'We could not undo that. Try again.');
+// Undo, for the toast's 10 seconds (staff7: one Undo on the page for 10 seconds). A refusal throws its words: the frame's toast says them.
+async function untrackNow(b, recs, ctx) {
+  const u = await undoLeads(recs); if (u?.refused) throw new Error('We could not undo that. Try again.');
+  try { await DB.untrack(b.id); } catch { throw new Error('We could not undo that. Try again.'); }
+  dropIdx();   // staff7 find.js: Search reads the team's bills again (do_place.js does the same)
   ui.tracked.delete(b.id);
+  ctx.refresh();
   ctx.toast('Not tracked again.');
 }
 

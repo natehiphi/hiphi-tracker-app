@@ -17,6 +17,9 @@ import { esc, btn, ic, backBar, row } from './parts.js';
 
 // ---- the guides ----
 // **bold** marks a button, a step or a place exactly as staff8 spells it. Plain words, no outside links. who: shown on Help only to them.
+// R-431 fix round (WALKF-4): the lawmaker guide names the short way (the search box, which finds lawmakers) beside More, then Lawmakers, and
+// the stance button's two words (Set while nothing is known, Change once it is: lawmaker_page.js); the sort guide names all four boxes. Words
+// for places other fixers were changing at the same time (Sort's docked buttons, public mode's strip) say only what stays true either way.
 const GUIDES = {
   testimony: { title: 'Write and file testimony', icon: 'pen-line', line: 'From Start writing to I filed it.',
     need: 'You need this when a bill you lead has a hearing and HIPHI will testify.', go: ['Go to Home', '#/', 'house'], steps: [
@@ -38,7 +41,7 @@ const GUIDES = {
     need: 'You need this when new bills arrive and someone decides which ones the team tracks.', go: ['Open Sort new bills', '#/sort', 'inbox'], steps: [
       'Open **More**, then **Sort new bills**. When new bills wait, **Bills** and **Home** also say how many, with a link to them.',
       'The bills come one at a time. Read what the bill does and where it was sent.',
-      'To keep it, pick its position, an issue and a lead, then press **Track**.',
+      'To keep it, check the **Position**, **Issue** (or **No issue yet**), **Coalition** and **Lead**. Suggested choices are filled in for you. Then press **Track**.',
       'Press **Not for us** if it is not the team’s work, or **Skip for now** if you cannot tell yet. Skip for now saves nothing.',
       'Each choice has **Undo** for 10 seconds. When none are left, the page says so.'] },
   ask: { title: 'Ask for a hearing', icon: 'mail', line: 'Write to the chair, then follow up.',
@@ -59,9 +62,9 @@ const GUIDES = {
       'Every change has **Undo** for 10 seconds.'] },
   legislator: { title: 'Talk with a lawmaker', icon: 'landmark', line: 'Find them, log a talk, and note where they stand.',
     need: 'You need this when you speak or write to a lawmaker and want the team to know what was said.', go: ['Open Lawmakers', '#/lawmakers', 'landmark'], steps: [
-      'Open **More**, then **Lawmakers**, and find them by name or district. How to reach them is at the top of their page.',
+      'Type their name in the search box (on a phone, it is at the top of **More**), or open **More**, then **Lawmakers**, and find them by name or district. How to reach them is at the top of their page.',
       'After you talk, press **Log a talk** and write what was said. Pick the bill if it was about one.',
-      'Their page shows our bills they chair or sit on, and where they stand on each. Change it there when they tell you.',
+      'Their page shows our bills they chair or sit on, and where they stand on each. When they tell you, press **Set** beside the bill (**Change** once it is known).',
       '**Committees**, also in More, lists each committee and its members.'] },
   public: { title: 'Change what the public sees', icon: 'globe', line: 'A bill’s nickname, summary, talking points and the ask.',
     need: 'You need this when the public site should say something new about a bill, or stop saying it.', go: ['Open Public words', '#/public', 'globe'], steps: [

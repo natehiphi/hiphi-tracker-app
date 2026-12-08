@@ -20,9 +20,18 @@ const same = (a, b) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
 const errHTML = (id, words, extra = '') => `<p class="iss-err" id="${id}" role="alert"${words ? '' : ' hidden'}>${words ? `${ic('circle-alert')}<span>${esc(words)}${extra}</span>` : ''}</p>`;
 
 // ---------------------------------------------------------------------------------- the form: Start a new issue
-const blank = () => ({ name: '', cat: '', desc: '', err: { name: '', cat: '', clash: null }, busy: false });
+const blank = () => ({ name: '', cat: '', desc: '', descOpen: false, err: { name: '', cat: '', clash: null }, busy: false });
 /** the form's words, kept for the tab: a redraw, Back or Escape never loses them; a save empties them (staff7 pageState) */
 export const nst = blank();
+
+// The description can wait, so it folds behind one named control (DESIGN B-12) and Save as draft is in view on a laptop on arrival (R-431
+// review CR-2: it sat at y=878 on a 1280x800 screen; the intro is one line for the same reason). Words already in it (kept after Escape, or
+// put back by Undo) show it open.
+const descField = () => `<div class="iss-f" id="issNewDescF"><label for="issNewDesc">Description <span class="iss-req iss-wait">Can wait</span></label>`
+  + `<textarea id="issNewDesc" rows="3" maxlength="${DESC_MAX}" aria-describedby="issNewDescHint">${esc(nst.desc)}</textarea>`
+  + `<p class="iss-hint" id="issNewDescHint">One sentence on what would change. Needed before it goes public; the public sees it then.</p></div>`;
+const descHTML = () => (nst.descOpen || nst.desc ? descField()
+  : `<div class="iss-f iss-descgo" id="issNewDescF">${btn({ label: 'Add a description (can wait)', kind: 'link', icon: 'plus', id: 'issNewDescGo' })}</div>`);
 
 /** newHTML(ctx) -> the form's page (inside the pane's .wrap, under the back bar) */
 export function newHTML() {
@@ -30,16 +39,14 @@ export function newHTML() {
   const use = e.clash ? ` <a href="#/issue/${enc(e.clash.id)}" id="issNewUse">Use that one</a>` : '';
   const tops = topics().map(c => `<label class="iss-topic"><input type="radio" name="issCat" value="${esc(c.key)}"${nst.cat === c.key ? ' checked' : ''}><span>${esc(c.name)}</span></label>`).join('');
   return `<header class="iss-top"><p class="kick">New issue</p><h1 class="iss-h" id="issPaneH">Start a new issue</h1>`
-    + `<p class="iss-desc">Name it and pick its topic. It saves as a draft that only the team sees; you add the goal, the talking points and its bills on its own page.</p></header>`
+    + `<p class="iss-desc">Name it and pick its topic. You add the goal, talking points and bills next.</p></header>`
     + `<form class="iss-form" id="issNewF" novalidate>`
     + `<div class="iss-f"><label for="issNewName">Name <span class="iss-req">Required</span></label>`
     + `<input id="issNewName" type="text" maxlength="${NAME_MAX}" autocomplete="off" placeholder="Free school meals for every student" value="${esc(nst.name)}" aria-describedby="${nameErr ? 'issNewNameErr ' : ''}issNewNameHint"${nameErr ? ' aria-invalid="true"' : ''}>`
     + errHTML('issNewNameErr', nameErr, use)
     + `<p class="iss-hint" id="issNewNameHint">A policy people recognize, in everyday words. The public will follow it by this name.</p></div>`
     + `<fieldset class="iss-f iss-topics${e.cat ? ' bad' : ''}" id="issNewTopic"${e.cat ? ' aria-describedby="issNewCatErr"' : ''}><legend>Topic <span class="iss-req">Required</span></legend><div class="iss-tops">${tops}</div>${errHTML('issNewCatErr', e.cat)}</fieldset>`
-    + `<div class="iss-f"><label for="issNewDesc">Description <span class="iss-req iss-wait">Can wait</span></label>`
-    + `<textarea id="issNewDesc" rows="3" maxlength="${DESC_MAX}" aria-describedby="issNewDescHint">${esc(nst.desc)}</textarea>`
-    + `<p class="iss-hint" id="issNewDescHint">One sentence on what would change. Needed before it goes public; the public sees it then.</p></div>`
+    + descHTML()
     + `<div class="acts iss-new-acts">${submit(btn({ label: 'Save as draft', kind: 'filled', id: 'issNewSave', disabled: nst.busy, loading: nst.busy }))}</div>`
     + `<p class="iss-hint" id="issNewWho">You will lead it. Only the team sees a draft until ${adminIsMe() ? 'you publish' : `${esc(adminFirst())} publishes`} it.${DEMO ? ' Practice copy: the draft stays in this tab only.' : ''}</p></form>`;
 }
@@ -70,10 +77,10 @@ async function saveNew(ctx) {
   } });
 }
 
-/** bindNew(root, ctx): the form's words kept as they are typed; Escape leaves with them kept; Save as draft */
+/** bindNew(root, ctx): the form's words kept as they are typed; Add a description opens its field; Escape leaves with them kept; Save as draft */
 export function bindNew(root, ctx) {
   const f = root.querySelector('#issNewF'); if (!f) return;
-  const name = f.querySelector('#issNewName'), desc = f.querySelector('#issNewDesc');
+  const name = f.querySelector('#issNewName');
   name.addEventListener('input', () => {
     nst.name = name.value;
     if (!nst.err.name && !nst.err.clash) return;
@@ -81,7 +88,11 @@ export function bindNew(root, ctx) {
     const p = f.querySelector('#issNewNameErr'); p.hidden = true; p.innerHTML = '';
     name.removeAttribute('aria-invalid'); name.setAttribute('aria-describedby', 'issNewNameHint');
   });
-  desc.addEventListener('input', () => { nst.desc = desc.value; });
+  f.addEventListener('input', ev => { if (ev.target.id === 'issNewDesc') nst.desc = ev.target.value; });   // the field may open later
+  f.addEventListener('click', ev => {   // Add a description (can wait): the field takes the control's place, with the cursor in it
+    if (!ev.target.closest('#issNewDescGo')) return;
+    nst.descOpen = true; const w = f.querySelector('#issNewDescF'); if (w) w.outerHTML = descField(); focusId('issNewDesc');
+  });
   f.addEventListener('change', ev => {
     if (ev.target.name !== 'issCat') return;
     nst.cat = ev.target.value;

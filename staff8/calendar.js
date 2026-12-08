@@ -50,8 +50,8 @@ function ltTime(L, day) {
 }
 const pickAttrs = (cur, replace) => `${replace ? ' data-replace' : ''}${cur ? ' aria-current="true"' : ''}`;
 function ltItem(L, day, href, ctx, { cur = false, replace = false, clip = false } = {}) {
-  // marked mine when the letter is a step on my own list (Home's), the same "yours" the lede counts: a bill I lead with no letter
-  // planned (a Monitor bill, Not started) shows my initials but is not work waiting on me
+  // marked mine when the letter is a step on my own list (Home's), the same "yours" the lede counts. A bill with no letter planned (one we
+  // only monitor, or with no position) is not here at all: calendar_model.js plannedLetter leaves it out, and its hearing shows as a hearing
   // who approves is named as the letter page names them (calendar_pages.js approvalOf): the main approvers, then the stand-ins in
   // brackets, and the avatars in that order
   const me = ctx.me?.id, mine = !!L.mine, ap = L.st.base === 'approval' ? approvalOf(L, ctx) : null, ids = ap ? ap.ids : meFirst(L.ids, me);

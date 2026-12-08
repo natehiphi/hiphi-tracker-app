@@ -12,6 +12,10 @@
 #   - Help: the guides each person can use (Approve testimony for approvers and second-look reviewers, Sort new bills as on Where things are), each guide opened from
 #     Help with Back and Close, the guide's way to its place, Where things are (admins see Look over lead changes; every place opens a page of
 #     staff8's own), the Capitol's words (18, as staff7's; the box narrows and marks, a miss is said, ?q= fills it), staff7's old addresses
+#   - R-431 fix round: a test pressed 300 ms after a pick waits for that pick's save and keeps its answer (WALKF-1); the lawmaker guide names
+#     the search box and Set (Change once known), and the screen agrees: the bar's box finds a lawmaker whose page says Set beside Not known,
+#     and on a phone More has the search box at its top; the sort guide's four boxes and three buttons are on Sort new bills; public mode's
+#     way back to the tracker is at the top (WALKF-4)
 # Pictures of each page at 1440x900 and 390x844 go to shots-r431/alerts/.
 #   python3 tests/staff8_alerts_help.py [base]        base defaults to http://127.0.0.1:8872
 import os, sys, json
@@ -225,6 +229,26 @@ def help_deep(pg, who, tag, words7):
     ok(nav_click(pg, '.backbar .back') == '#/help', f'{tag} Back from a guide returns to Help')
     pg.evaluate(GO, '#/help/lead')
     ok(nav_click(pg, '.backbar .xbtn') == '#/help', f'{tag} the Close X returns to Help')
+    # WALKF-4: the lawmaker guide names the short way and the stance button's two words, and the screen agrees
+    pg.evaluate(GO, '#/help/legislator')
+    st = pg.evaluate("() => [...document.querySelectorAll('.help-steps .help-t')].map(e => e.innerText.replace(/\\s+/g, ' ').trim())")
+    ok(st[0].startswith('Type their name in the search box (on a phone, it is at the top of More), or open More, then Lawmakers') and 'press Set beside the bill (Change once it is known)' in st[2],
+       f'{tag} the lawmaker guide names the search box and Set: {st[0][:60]!r} {st[2][-55:]!r}')
+    pg.fill('#findIn', 'Keohokalole')
+    try: pg.wait_for_selector('#findPanel a[href^="#/lawmaker/"]', timeout=5000); found = nav_click(pg, '#findPanel a[href^="#/lawmaker/"]')
+    except Exception: found = ''
+    pg.evaluate("() => { const i = document.querySelector('#findIn'); if (i) { i.value = ''; i.blur(); } }")
+    sets = pg.evaluate("() => [...document.querySelectorAll('[data-act=\"law-stance\"]')].map(b => [!!(b.previousElementSibling && b.previousElementSibling.classList.contains('unk')), b.textContent.trim()])")
+    ok(found.startswith('#/lawmaker/') and any(u for u, _ in sets) and all((t == 'Set') == u and t in ('Set', 'Change') for u, t in sets),
+       f'{tag} the bar\'s search box finds a lawmaker, whose page says Set where nothing is known: {found} {sets[:3]}')
+    if sorter:   # the sort guide's four boxes and three buttons are on Sort new bills (or the page says none are left)
+        pg.evaluate(GO, '#/sort'); pg.wait_for_timeout(300)
+        so = pg.evaluate("() => ({ labels: [...document.querySelectorAll('#sortCard label')].map(l => l.textContent.trim()), btns: [...document.querySelectorAll('#sortCard button')].map(b => b.textContent.trim()), done: !!document.querySelector('#sortCard.sort-done') })")
+        ok(so['done'] or (all(x in so['labels'] for x in ['Position', 'Issue', 'Coalition', 'Lead']) and all(x in so['btns'] for x in ['Track', 'Not for us', 'Skip for now'])),
+           f"{tag} the sort guide's boxes and buttons are on Sort new bills: {so['labels']} {so['btns'][:4]}")
+    pg.evaluate(GO, '#/public'); pg.wait_for_timeout(200)
+    lv = pg.evaluate("() => { const a = document.querySelector('#pubLeave'); return a ? [a.textContent.trim(), Math.round(a.getBoundingClientRect().top)] : null; }")
+    ok(lv and lv[0] == 'Leave public mode' and lv[1] < 200, f"{tag} public mode's way back to the tracker is at the top, as the public guide says: {lv}")
     # the Capitol's words
     pg.evaluate(GO, '#/help/words')
     n = pg.evaluate("() => document.querySelectorAll('#hwList .help-w').length")
@@ -286,6 +310,12 @@ with sync_playwright() as p:
             visit('#/help/where', 'where')
             visit('#/help/words', 'words')
             visit('#/help/words?q=deck', 'words-find')
+            if phone:   # the guides say search is at the top of More on a phone (WALKF-4): the screen agrees
+                pg.evaluate(GO, '#/more')
+                try: pg.wait_for_selector('main [data-find] input[type=search]', timeout=3000)
+                except Exception: pass
+                top = pg.evaluate("() => { const i = document.querySelector('main [data-find] input[type=search]'), r = document.querySelector('main .row'); return !!(i && r && i.getBoundingClientRect().top < r.getBoundingClientRect().top); }")
+                ok(top, f'{tag} on a phone More has the search box at its top, as the guides say')
 
             # ---- My alerts beside staff7's, and its folds open (a picture of each person who is photographed)
             pg.evaluate(GO, '#/alerts')
@@ -308,6 +338,14 @@ with sync_playwright() as p:
                 pg.click('label[for=alR-email]')
                 ok(toast_is(pg, 'Saved. Alerts reach you by email.') and pg.evaluate(PICKED) == 'email', f'{tag} Email saves at once')
                 ok(undo(pg) and pg.evaluate(STATE) == before and pg.evaluate(PICKED) == (s7.get('pick') or ''), f'{tag} Undo puts back exactly what was saved')
+                # WALKF-1: a test pressed 300 ms after a pick waits for that pick's save, goes where it was just picked, and keeps its answer
+                to = 'slack' if s7.get('pick') == 'slack,email' else 'slack,email'
+                pg.click(f"label[for=alR-{to.replace(',', '-')}]"); pg.wait_for_timeout(300); pg.click('#alTest'); pg.wait_for_timeout(2500)
+                want = 'Practice copy: a test would be on its way to Slack.' + (' The test email was held: email to the team is not turned on yet.' if to == 'slack,email' else '') + ' Nothing is sent.'
+                saved = 'Saved. Alerts reach you by ' + ('Slack and email.' if to == 'slack,email' else 'Slack.')
+                box, tt = pg.evaluate(TXT, '#alBox p'), pg.evaluate(TXT, '#toast.on #toastMsg') or ''
+                ok(box == want and pg.evaluate(PICKED) == to and tt.startswith(saved), f'{tag} a test pressed 300 ms after a pick keeps its answer: {box!r} toast={tt!r}')
+                ok(undo(pg) and pg.evaluate(STATE) == before, f'{tag} Undo puts the pick back after the test')
                 if who in ('KV', 'NT'):
                     alerts_deep(pg, who, tag)
                 help_deep(pg, who, tag, words7)

@@ -234,3 +234,9 @@ export const tabs = (items, { label = 'Show' } = {}) => `<nav class="tabs" aria-
 /** backBar(ctx, { close }) -> "Back to <where you came from>" top left and a Close X top right (close: false leaves the X out).
  *  The frame answers both (and Escape); the words come from ctx.backLabel(). Put it first in an opened page, above the h1. */
 export const backBar = (ctx, { close = true } = {}) => `<div class="backbar"><a class="back" data-back href="${esc(ctx.backHref())}">${ic('chevron-left')}<span>${esc(ctx.backLabel())}</span></a>${close ? `<button class="xbtn" type="button" data-back aria-label="Close">${ic('x')}</button>` : ''}</div>`;
+
+// ---- the search boxes' words ----
+/** FIND_WORDS: the one placeholder of every search box (the bar's, the one More lends it on a phone, the Search page's own), then the
+ *  shorter words a narrow box shows so no width cuts them mid-word (R-430 fix round 2, F3; R-431 review STRUCT-9: one search, one ask).
+ *  The frame's fitFind() picks the first that fits each box. */
+export const FIND_WORDS = ['Find a bill, issue or person', 'Bill, issue or person'];

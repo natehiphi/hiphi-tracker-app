@@ -17,8 +17,13 @@
 #   - search: a lawmaker opens #/lawmaker/<id>, a committee #/committee/<code>, an untracked bill #/bill/<number>; the old search pages
 #     lead there; the bar's suggestions do the same
 # Screenshots at 1440x900 and 390x844 go to shots-r431/lawmakers/.
+# R-431 fix round (8 Dec): CR-3 a laptop's Directory draws each lawmaker once (no list beside it, one grouping switch, a plain card on top);
+# CR-10 a phone's Directory is one row each with 44px Call and Email; CR-11 the initials in one face and two sizes, never the teammates'
+# green; CR-7 a list's group labels are kickers with " · N"; WALKF-2 Log a talk's bills in three groups by name, the one now with them
+# picked; WALKF-5 Mine 0 shows Everyone and says so, and a pick is kept; WALKF-6 a talk without a kind reads "Talk"; WALKF-7 the committee
+# page names a bill first, then its number.
 #   python3 tests/staff8_lawmakers.py [base]        base defaults to http://127.0.0.1:8872
-import os, sys
+import os, re, sys
 from playwright.sync_api import sync_playwright
 
 args = [a for a in sys.argv[1:] if not a.startswith('--')]
@@ -77,6 +82,30 @@ ROLE = """async () => { const D = await import('/staff7/leg_data.js'), out = { o
   return out; }"""
 KEEP = """() => { const l = document.querySelector('#lawList'), r = l && l.querySelector('.law-rows .law-r[aria-current]'); if (!r) return null;
   const a = l.getBoundingClientRect(), b = r.getBoundingClientRect(); return b.top >= Math.max(a.top, 0) - 1 && b.bottom <= Math.min(a.bottom, innerHeight) + 1; }"""
+# ---- the R-431 fix round's checks
+DIR1 = """() => { const L = document.querySelector('#lawList'), mine = document.querySelector('.law-mine'), card = document.querySelector('.law-card');
+  return { rows: L ? L.querySelectorAll('a[href^="#/lawmaker/"]').length : -1, groupBy: !!document.querySelector('[data-group]'), dview: document.querySelectorAll('[data-dview]').length,
+    places: L ? [...L.querySelectorAll('.law-places .law-rn')].map(e => e.innerText.trim()) : [], plain: !mine || !card || getComputedStyle(mine).backgroundColor === getComputedStyle(card).backgroundColor }; }"""
+PHONEDIR = """() => { const r = [...document.querySelectorAll('#lawDirBody .law-dr')], hs = r.map(x => x.getBoundingClientRect().height).sort((a, b) => a - b);
+  const ok44 = r.every(x => [...x.querySelectorAll('.law-ib')].every(a => a.getBoundingClientRect().height >= 44 && a.getBoundingClientRect().width >= 44 && /^(Call|Email) /.test(a.getAttribute('aria-label') || '')));
+  return { rows: r.length, cards: document.querySelectorAll('#lawDirBody .law-card').length, med: Math.round(hs[hs.length >> 1] || 0), h: document.documentElement.scrollHeight, ok44,
+    tel: r.filter(x => x.querySelector('a[href^="tel:"]')).length, first: r[0] ? r[0].innerText.split('\\n')[0] : '' }; }"""
+PH = """() => { const av = document.querySelector('.av'), t = av ? getComputedStyle(av).backgroundColor : '';
+  return [...new Set([...document.querySelectorAll('main .law-ph:not(.law-phi)')].filter(e => e.getBoundingClientRect().width > 0).map(e => { const s = getComputedStyle(e);
+    return [Math.round(e.getBoundingClientRect().width), s.fontFamily.includes('Fraunces') ? 'serif' : 'sans', s.fontWeight, s.backgroundColor === t ? 'teammate' : 'own'].join(' '); }))]; }"""
+LABELS = """s => [...document.querySelectorAll(s)].filter(e => e.getBoundingClientRect().width > 0).map(e => [e.classList.contains('kick'), getComputedStyle(e).fontFamily.includes('Fraunces'), e.innerText.replace(/\\s+/g, ' ').trim()])"""
+CBILLS = "() => [...document.querySelectorAll('main .law-cb .law-b .law-bn')].map(e => e.innerText.trim())"
+TALKSEL = """() => { const s = document.querySelector('#lawTalkBill'); if (!s) return null; const o = s.options[s.selectedIndex];
+  return { picked: o ? o.text : '', n: s.options.length, groups: [...s.querySelectorAll('optgroup')].map(g => { const t = [...g.children].map(x => x.text);
+    return [g.label, t.length, t.every((x, i) => !i || t[i - 1].localeCompare(x, 'en', { numeric: true }) <= 0)]; }) }; }"""
+SW = "() => { const m = document.querySelector('#lawPane button[data-view=\"mine\"]'), e = document.querySelector('#lawPane button[data-view=\"everyone\"]'); return m && e ? [m.disabled, e.getAttribute('aria-pressed')] : null; }"
+BHN = "() => +((((document.querySelector('#lawBillsH') || {}).innerText || '').match(/\\d+/)) || [0])[0]"
+# a lawmaker the person leads none of the bills with, though the team has some (WALKF-5)
+LEG0 = """async () => { const D = await import('/staff7/leg_data.js'), me = window.__staff8.ctx.me;
+  const l = D.allLegs().find(l => { const o = D.ourBills(l, me); return o.yours === 0 && o.team > 0; }); return l ? String(l.id) : ''; }"""
+ALLN = "async id => { const D = await import('/staff7/leg_data.js'); return D.ourBills(D.legOf(id), window.__staff8.ctx.me).all.length; }"
+def kickers(lb):
+    return bool(lb) and all(k and not serif and re.search(r'· \d+$', t) for k, serif, t in lb)
 
 def check(pg, errs, bad, tag, h, phone):
     pg.wait_for_timeout(150)
@@ -161,17 +190,38 @@ with sync_playwright() as p:
 
             # ---- every page
             visit('#/lawmakers', 'list')
-            rl = pg.evaluate(ROLE)
-            ok(not rl['off'] and rl['mine'] == rl['chairs'], f"{tag} each row says the seat first, then any leadership title; Mine: {rl['chairs']} of {rl['mine']} say Chair" + (f"; off: {rl['off'][:2]}" if rl['off'] else ''))
+            if phone: rl = pg.evaluate(ROLE)
+            else:   # CR-3: a laptop's Directory draws each lawmaker once: no list beside it, one grouping switch, a plain card on top
+                d1 = pg.evaluate(DIR1)
+                ok(d1['rows'] == 0 and not d1['groupBy'] and d1['dview'] == 4 and d1['places'] == ['Directory', 'Committees'] and d1['plain'], f'{tag} CR-3 the Directory shows each lawmaker once: {d1}')
             visit('#/lawmakers?view=directory', 'directory')
+            if phone:   # CR-10: a phone's Directory is one row each, with 44px Call and Email buttons
+                pd = pg.evaluate(PHONEDIR)
+                ok(pd['rows'] == 77 and pd['cards'] == 0 and pd['med'] <= 110 and pd['ok44'] and pd['tel'] > 60 and pd['h'] < 10000 and ' · District ' in pd['first'], f'{tag} CR-10 the phone Directory is one row each: {pd}')
+            else:
+                ok(pg.evaluate(DIR1)['rows'] == 0, f'{tag} CR-3 the Directory by its own address is the same page')
+            phs = pg.evaluate(PH); dl = pg.evaluate(LABELS, '#lawDirBody .law-dsh')
             visit(f'#/lawmaker/{LEG}', 'lawmaker')
+            if not phone: rl = pg.evaluate(ROLE)   # the list is beside a picked lawmaker on a laptop
+            ok(not rl['off'] and rl['mine'] == rl['chairs'], f"{tag} each row says the seat first, then any leadership title; Mine: {rl['chairs']} of {rl['mine']} say Chair" + (f"; off: {rl['off'][:2]}" if rl['off'] else ''))
+            phs = sorted(set(phs + pg.evaluate(PH)))
+            ok(phs and all(x.split()[0] in ('32', '72') and x.split()[1] == 'sans' and x.split()[2] == '700' and x.endswith('own') for x in phs) and any(x.startswith('72 ') for x in phs),
+               f'{tag} CR-11 the initials: one face, 32px and 72px, never the teammates\' ground: {phs}')
+            lb = pg.evaluate(LABELS, '#lawGroups .law-gh, #lawPane .law-bgh')
+            ok(kickers(lb) and kickers(dl), f'{tag} CR-7 list group labels are kickers with " · N": {lb[:3]} {dl[:2]}')
             if EMPTY and not EMPTY.startswith('error'):
                 visit(f'#/lawmaker/{EMPTY}', 'lawmaker-quiet')
                 e8 = pg.evaluate(N8_LEG)
                 st = pg.evaluate("() => { const m = document.querySelector('#lawPane button[data-view=\"mine\"]'), e = document.querySelector('#lawPane button[data-view=\"everyone\"]'); return m && e ? [m.disabled, e.getAttribute('aria-pressed')] : null; }")
                 ok((st is None and e8['everyone'] == 0) or (st and (e8['mine'] > 0 or (st[0] and st[1] == 'true'))), f'{tag} the quietest lawmaker ({EMPTY}): {e8}; when none are mine, Mine is off and Everyone shows: {st}')
+                nl = pg.evaluate(TXT, '#lawPane .law-none') or ''
+                ok(not st or e8['mine'] > 0 or ('whole team' in nl and pg.evaluate(BHN) == e8['everyone']), f'{tag} WALKF-5 with none of theirs, the bills are the whole team\'s and the page says so: {nl!r}')
             visit('#/committees', 'committees')
+            cl = pg.evaluate(LABELS, 'main .law-gh')
+            ok(len(cl) == 2 and kickers(cl), f'{tag} CR-7 the committees are grouped under kickers with " · N": {cl}')
             visit('#/committee/HLT', 'committee')
+            cb = pg.evaluate(CBILLS); old = pg.evaluate("() => document.querySelectorAll('main .bl-row').length")
+            ok(cb and old == 0 and all(not re.match(r'^[A-Z]{2,3} ?\d', t) and re.search(r'· [A-Z]{2,3} ?\d+', t) for t in cb), f'{tag} WALKF-7 the committee page names each bill first, then its number: {cb[:2]}')
             visit('#/lawmaker/99999', 'missing')
             h1a = pg.evaluate(H1)
             visit('#/committee/ZZZ')
@@ -182,7 +232,8 @@ with sync_playwright() as p:
             # ---- the counts match staff7's (once per person, on a laptop); a committee's members are the practice copy's
             if w == 1440:
                 n7 = staff7_numbers(br, who)
-                pg.evaluate(GO, '#/lawmakers'); l8 = pg.evaluate(N8_LIST); d8 = pg.evaluate("() => document.querySelectorAll('#lawDirBody .law-card').length")
+                pg.evaluate(GO, '#/lawmakers'); d8 = pg.evaluate("() => document.querySelectorAll('#lawDirBody .law-card').length")
+                pg.evaluate(GO, f'#/lawmaker/{LEG}'); l8 = pg.evaluate(N8_LIST)   # on a laptop the list is beside a picked lawmaker (CR-3)
                 ok('error' not in n7 and l8 == n7.get('list'), f"{tag} the list's groups match staff7: staff8 {l8} · staff7 {n7.get('list')} {n7.get('error', '')}")
                 ok(d8 and d8 == n7.get('dir'), f"{tag} the Directory's cards match staff7: {d8} · {n7.get('dir')}")
                 pg.evaluate(GO, f'#/lawmaker/{LEG}'); g8 = pg.evaluate(N8_LEG)
@@ -196,22 +247,24 @@ with sync_playwright() as p:
 
             # ---- KR on a laptop: the find box, the Directory's views, every edit on Takayama's page with its Undo, picks, Back, search
             if who == 'KR' and w == 1440:
-                pg.evaluate(GO, '#/lawmakers')
+                me = f'#/lawmaker/{LEG}'
+                pg.evaluate(GO, me)   # the list's find box: beside a picked lawmaker on a laptop (the Directory has no list beside it, CR-3)
                 total = len(pg.evaluate(ROWS)); found = {}
                 for q in ['takayama', 'kailua', '34', 'health']:
                     pg.fill('#lawIn', q); pg.wait_for_timeout(120); found[q] = pg.evaluate(ROWS)
-                ctl = pg.evaluate(TXT, '#lawCtl') or ''; dn = pg.evaluate(TXT, '#lawDirN') or ''
-                me = f'#/lawmaker/{LEG}'
+                ctl = pg.evaluate(TXT, '#lawCtl') or ''
                 ok(me in found['takayama'] and len(found['takayama']) < total and found['kailua'] and me in found['34'] and me in found['health'],
                    f"{tag} find narrows the list: takayama {len(found['takayama'])}, kailua {len(found['kailua'])}, 34 {len(found['34'])}, health {len(found['health'])} of {total}")
-                ok('found' in ctl and ' of ' in dn, f'{tag} while finding, the list says how many and the Directory beside narrows too: {ctl!r} {dn!r}')
                 pg.fill('#lawIn', 'zzqx'); pg.wait_for_timeout(120)
                 none = pg.evaluate(TXT, '#lawGroups') or ''
-                ok('No lawmaker matches' in none and not pg.evaluate(ROWS), f'{tag} find with no match says so: {none[:60]!r}')
+                ok('found' in ctl and 'No lawmaker matches' in none and not pg.evaluate(ROWS), f'{tag} while finding, the list says how many, and with no match says so: {ctl!r} {none[:60]!r}')
                 pg.press('#lawIn', 'Escape'); pg.wait_for_timeout(120)
-                ok(pg.evaluate("() => document.querySelector('#lawIn').value") == '' and len(pg.evaluate(ROWS)) == total and pg.evaluate('() => location.hash') == '#/lawmakers',
+                ok(pg.evaluate("() => document.querySelector('#lawIn').value") == '' and len(pg.evaluate(ROWS)) == total and pg.evaluate('() => location.hash') == me,
                    f'{tag} Escape clears the box and stays on the page')
+                pg.evaluate(GO, '#/lawmakers')   # the same box beside the Directory narrows the Directory; Enter opens the first found
                 pg.fill('#lawIn', 'takayama'); pg.wait_for_timeout(120)
+                dn = pg.evaluate(TXT, '#lawDirN') or ''; dc = pg.evaluate("() => document.querySelectorAll('#lawDirBody .law-card').length")
+                ok(dn.startswith('1 of') and dc == 1 and not pg.evaluate(VIS, '.law-mine'), f'{tag} the find box narrows the Directory: {dn!r} {dc} card(s)')
                 before = pg.evaluate('() => location.hash'); pg.press('#lawIn', 'Enter')
                 pg.wait_for_function('h => location.hash !== h', arg=before, timeout=10000); pg.wait_for_timeout(150)
                 ok(pg.evaluate('() => location.hash') == me, f'{tag} Enter opens the first lawmaker found')
@@ -297,7 +350,8 @@ with sync_playwright() as p:
 
                 # picks beside the list take each other's place, so Back still says "Back to Lawmakers"; a far pick stays in sight
                 pg.evaluate(GO, '#/'); pg.evaluate(GO, '#/lawmakers')
-                links = pg.evaluate(HREFS, '#lawList .law-rows .law-r')
+                h0 = nav_click(pg, '#lawDirBody .law-card .law-cn a')   # a name in the Directory opens them, with the list beside
+                links = [x for x in pg.evaluate(HREFS, '#lawList .law-rows .law-r') if x != h0]
                 a = nav_click(pg, f'#lawList .law-rows .law-r[href="{links[0]}"]'); l1 = pg.evaluate(TXT, '#lawPane .backbar .back')
                 b = nav_click(pg, f'#lawList .law-rows .law-r[href="{links[1]}"]'); l2 = pg.evaluate(TXT, '#lawPane .backbar .back')
                 cur = pg.evaluate("() => { const r = document.querySelector('#lawList .law-r[aria-current]'); return r ? r.getAttribute('href') : null; }")
@@ -339,6 +393,27 @@ with sync_playwright() as p:
                 pg.press('#findIn', 'Escape'); pg.wait_for_timeout(100)
                 check(pg, errs, bad, tag, '#/lawmakers after the bar', phone)
 
+            # ---- KV on a laptop (the reviewers' case, Keohokalole): Log a talk's bills (WALKF-2), a talk without a kind (WALKF-6), Mine 0 (WALKF-5)
+            if who == 'KV' and w == 1440:
+                pg.evaluate(GO, '#/lawmaker/187')
+                nowb = sorted(set(pg.evaluate("() => [...document.querySelectorAll('#lawPane .law-now .bn')].map(e => e.innerText.trim())")))
+                pg.click('#lawTalkBtn'); pg.wait_for_selector('#lawTalk'); ts = pg.evaluate(TALKSEL); alln = pg.evaluate(ALLN, '187')
+                labels = [g[0] for g in ts['groups']]
+                ok(labels == ['Now with them', 'Your bills with them', 'The team’s other bills with them'] and all(g[2] for g in ts['groups']) and ts['groups'][0][1] == len(nowb) and ts['n'] - 1 == alln
+                   and (len(nowb) != 1 or ts['picked'] == nowb[0]), f"{tag} WALKF-2 Log a talk's bills in three groups by name, the one now with them picked: {ts} now {nowb} of {alln}")
+                pg.fill('#lawTalkBody', TALK); pg.click('#lawTalkSave'); pg.wait_for_timeout(250)
+                top = pg.evaluate("() => (document.querySelector('#lawPane .law-e .law-eh') || {}).innerText || ''")
+                ok(top.startswith('Talk · You') and (len(nowb) != 1 or nowb[0] in top), f'{tag} WALKF-6 a talk saved without a kind reads Talk in the Log: {top!r}')
+                pg.click('#toastUndo'); pg.wait_for_timeout(250)
+                l0 = pg.evaluate(LEG0)
+                pg.click('#lawPane button[data-view="everyone"]'); pg.wait_for_timeout(120)
+                pg.evaluate(GO, f'#/lawmaker/{l0}'); z = pg.evaluate(N8_LEG); s0 = pg.evaluate(SW); bh = pg.evaluate(BHN); nl = pg.evaluate(TXT, '#lawPane .law-none') or ''
+                pg.evaluate(GO, '#/lawmaker/187'); kept = pg.evaluate(SW)
+                pg.click('#lawPane button[data-view="mine"]'); pg.wait_for_timeout(120)
+                ok(l0 and z['mine'] == 0 and z['everyone'] > 0 and s0 == [True, 'true'] and bh == z['everyone'] and 'whole team' in nl and kept == [False, 'true'],
+                   f'{tag} WALKF-5 Mine 0 opens on Everyone and says so ({l0}: {z} {s0} {bh} {nl!r}); a pick of Everyone is kept: {kept}')
+                check(pg, errs, bad, tag, '#/lawmaker/187 after the talk checks', phone)
+
             # ---- KR on a phone: the list is the page; a lawmaker opens full screen with Back and Close; the Directory's own find box
             if who == 'KR' and phone:
                 me = f'#/lawmaker/{LEG}'
@@ -356,7 +431,7 @@ with sync_playwright() as p:
                 pg.evaluate(GO, '#/lawmakers?view=directory')
                 h1 = pg.evaluate(H1)
                 pg.fill('#lawDirIn', 'takayama'); pg.wait_for_timeout(150)
-                shown = pg.evaluate("() => [...document.querySelectorAll('#lawDirBody .law-card')].filter(c => c.getBoundingClientRect().height > 0).length")
+                shown = pg.evaluate("() => [...document.querySelectorAll('#lawDirBody .law-dr')].filter(c => c.getBoundingClientRect().height > 0).length")
                 dn = pg.evaluate(TXT, '#lawDirN') or ''
                 ok(h1 == ['Directory'] and shown == 1 and dn.startswith('1 of'), f"{tag} the Directory's own find box: {h1} {shown} {dn!r}")
                 pg.press('#lawDirIn', 'Escape'); pg.wait_for_timeout(100)

@@ -20,7 +20,8 @@ export function initials(l) {
   if (!w.length) return '?';
   return (w[0][0] + (w.length > 1 ? w[w.length - 1][0] : '')).toUpperCase();
 }
-/** lawPh(l, size) -> the initials circle (decorative: the name always sits beside it). size: '' (a list row), 'md' (a card), 'lg' (the page) */
+/** lawPh(l, size) -> the initials circle (decorative: the name always sits beside it). size: '' (32px: rows and cards), 'lg' (72px: their own
+ *  page). R-431 CR-11: one face (sans 700), two sizes, and a blue ground (--bsoft), never the teammates' green, so a lawmaker never looks like one of the team. */
 export const lawPh = (l, size = '') => `<span class="law-ph${size ? ' ' + size : ''}" aria-hidden="true">${esc(initials(l))}</span>`;
 /** whoLine(l) -> "Representative · Democrat · District 34" */
 export const whoLine = l => [chamberWord(l), partyWord(l), `District ${l.district}`].filter(Boolean).join(' · ');
@@ -31,6 +32,13 @@ export function reach(l) {
   const tel = l.phone ? `<a class="law-reach" href="${esc(phoneHref(l))}" aria-label="Call ${esc(l.name)} at ${esc(l.phone)}">${ic('phone')}<span>${esc(l.phone)}</span></a>` : '';
   const mail = l.email ? `<a class="law-reach" href="mailto:${esc(l.email)}" aria-label="Email ${esc(l.name)}">${ic('mail')}<span>Email</span></a>` : '';
   return tel || mail ? `<div class="law-rch">${tel}${mail}</div>` : '';
+}
+/** reachIcons(l) -> html: a phone's Directory row's office phone and Email, as two 44px quiet buttons named for a screen reader (R-431 CR-10;
+ *  the number itself is on the lawmaker's page). Nothing when neither is on file. */
+export function reachIcons(l) {
+  const tel = l.phone ? `<a class="law-ib" href="${esc(phoneHref(l))}" aria-label="Call ${esc(l.name)} at ${esc(l.phone)}">${ic('phone')}</a>` : '';
+  const mail = l.email ? `<a class="law-ib" href="mailto:${esc(l.email)}" aria-label="Email ${esc(l.name)}">${ic('mail')}</a>` : '';
+  return tel || mail ? `<div class="law-ibs">${tel}${mail}</div>` : '';
 }
 
 /** seg(items, { label, name }) -> a quiet segmented switch of buttons, drawn like parts.js tabs() but for a choice made in place:

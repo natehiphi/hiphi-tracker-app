@@ -60,7 +60,21 @@ LOOK = """async () => { const D = await import('/staff7/sort_data.js'), X = awai
     fields: ['sortPos', 'sortIss', 'sortCamp', 'sortLead'].map(id => (q('#' + id) || {}).value), track: q('#sortTrack') ? !q('#sortTrack').disabled : null,
     note: t('#sortTrackNote'), posHint: t('#sortPosHint'), why: q('#sortLeadWhy') && !q('#sortLeadWhy').hidden ? t('#sortLeadWhy') : '',
     just: ((q('#sortJustBtn') || {}).textContent || '').replace(/\\s+/g, ' ').trim(), justRows: [...document.querySelectorAll('#sortJust > li')].map(li => li.innerText.replace(/\\s+/g, ' ').trim()), aside: ((q('#sortAsideH') || {}).textContent || '').trim(), decided: D.U.decisions.length,
-    backHref: (q('.backbar a.back') || {}).getAttribute?.('href') || '', lede: t('.sort-head .lede'), tracked: !!b }; }"""
+    backHref: (q('.backbar a.back') || {}).getAttribute?.('href') || '', lede: t('.sort-head .lede'), tracked: !!b, tot: D.totalAll(), snote: t('.sort-note') }; }"""
+# R-431 fix round: the three ways to decide are in view on arrival (docked at the card's foot, not under the phone's tab bar); the keys are
+# named once in a quiet line (a laptop's only), no key chips; the Issue field lists each issue once, No issue yet second, then the ones
+# that match the bill's words
+DOCK = """() => { const out = {};
+  for (const id of ['sortTrack', 'sortNot', 'sortSkip']) { const e = document.getElementById(id); if (!e) { out[id] = 'missing'; continue; }
+    const r = e.getBoundingClientRect(), hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2), mine = !!hit && (hit === e || e.contains(hit));
+    out[id] = r.top >= 0 && r.bottom <= innerHeight && mine ? 'in view' : `top ${Math.round(r.top)} of ${innerHeight}${mine ? '' : ' (covered)'}`; }
+  const k = document.querySelector('.sort-keys');
+  return { out, keys: k && k.getClientRects().length ? k.innerText.trim() : '', chips: document.querySelectorAll('.sort-key, #sortCard kbd').length }; }"""
+ISS = """() => { const s = document.getElementById('sortIss'); if (!s) return null;
+  const kids = [...s.children].map(k => k.tagName === 'OPTGROUP' ? 'G:' + k.label : 'O:' + k.textContent.trim()), vals = [...s.querySelectorAll('option')].map(o => o.value).filter(v => v && v !== 'none');
+  const m = s.querySelector('optgroup[label="Matches this bill"]');
+  return { kids, dup: vals.length - new Set(vals).size, match: m ? m.children.length : 0, hasNew: !!document.querySelector('#sortNewIssue') }; }"""
+tabw = lambda a: [' '.join(t[0].split()) for t in a['tabs']]
 BILL = """async no => { const X = await import('/staff6/data.js'), S = X.S, b = S.bills.find(x => String(x.bill_number).replace(/\\s/g, '') === no && x.tracked !== false);
   return b ? { pos: b.position || '', pub: !!b.is_public, leads: [...(S.assignments[b.id] || [])], issues: (S.billIssues || []).filter(x => x.bill_id === b.id).map(x => String(x.issue_id)) } : null; }"""
 TOAST = "() => { const t = document.querySelector('#toast.on'); return t ? { text: document.getElementById('toastMsg').textContent, undo: !document.getElementById('toastUndo').hidden } : { text: '', undo: false }; }"
@@ -115,6 +129,22 @@ PH = """() => { const seen = e => e.getClientRects().length > 0, rows = [...docu
   return { all: rows.length, shown: rows.filter(seen).length, btn: b && seen(b) ? b.innerText.trim() : '', exp: b ? b.getAttribute('aria-expanded') : '', h: document.documentElement.scrollHeight,
     cur: !!document.querySelector('.sort-row[aria-current="true"]') && seen(document.querySelector('.sort-row[aria-current="true"]')) }; }"""
 NEWNAME = 'Sorting test issue for new bills'
+
+def tab_back(pg, tag):
+    # ---- the switch is one page with another list: a tab takes the page's place in Back's trail, so Back still names where the person
+    # came from (fix round check: on the All tab Back said "Back to Sort new bills"), and Back goes there
+    BK = "() => ({ back: ((document.querySelector('main .backbar a.back') || {}).innerText || '').trim(), hash: location.hash, hist: history.length, on: ((document.querySelector('.sort-head .tabs a[aria-current=\"true\"]') || {}).innerText || '').split(/\\s+/).slice(0, 2).join(' ') })"
+    pg.evaluate(GO, '#/bills'); go(pg, '#/sort'); k0 = pg.evaluate(BK)
+    tab_all = pg.locator('.sort-head .tabs a', has_text='All new bills').first
+    if tab_all.count() and tab_all.is_visible():
+        tab_all.click(); pg.wait_for_timeout(300); pg.evaluate(READY); pg.wait_for_timeout(150); k1 = pg.evaluate(BK)
+        pg.locator('.sort-head .tabs a', has_text='Matching words').first.click(); pg.wait_for_timeout(300); pg.evaluate(READY); pg.wait_for_timeout(150); k2 = pg.evaluate(BK)
+        pg.locator('main .backbar a.back').click(); pg.wait_for_timeout(400); k3 = pg.evaluate("() => location.hash")
+        ok(k0['back'] == 'Back to Bills' and k1['back'] == k0['back'] and k2['back'] == k0['back'] and k1['hist'] == k0['hist'] == k2['hist']
+           and 'show=all' in k1['hash'] and k1['on'] == 'All new' and 'show=all' not in k2['hash'] and k2['on'] == 'Matching words' and k3 == '#/bills',
+           f"{tag} the All new bills and Matching words tabs keep Back on {k0['back']!r} ({k1['back']!r}, {k2['back']!r}; history {k0['hist']}, {k1['hist']}, {k2['hist']}) and Back goes to {k3}")
+    else:
+        ok(False, f"{tag}: an admin sees the All new bills tab on #/sort")
 
 def behave(pg, errs, bad, tag, w, phone, who):
     h = '#/sort'; go(pg, h); a = pg.evaluate(LOOK)
@@ -189,8 +219,11 @@ def behave(pg, errs, bad, tag, w, phone, who):
     # ---- an admin's other list
     if a['admin']:
         go(pg, '#/sort?show=all'); z = pg.evaluate(LOOK)
-        ok(['All new bills', 'true'] in z['tabs'] and ' of ' in z['sum'] and 'Search every bill' in z['sum'] and z['rows'] == z['listN'] and z['rows'] > 0, f"{tag} #/sort?show=all: All new bills ({z['sum'][:60]!r}, {z['rows']} rows)")
+        on_all = [' '.join(t[0].split()) for t in z['tabs'] if t[1] == 'true']
+        ok(on_all == [f"All new bills {z['tot']:,}"] and z['sum'] == f"{z['tot']:,} to sort" and z['of'].endswith(f" of {z['tot']:,}") and 'Search every bill' in z['snote'] and z['rows'] == z['listN'] and z['rows'] > 0,
+           f"{tag} #/sort?show=all: All new bills, one count story ({z['sum']!r}, the card {z['of']!r}, the tab {on_all}; {z['snote'][:40]!r}; {z['rows']} rows)")
         check(pg, errs, bad, tag, '#/sort?show=all', phone)
+        tab_back(pg, tag)
     else:
         ok(a['tabs'] == [], f"{tag}: a coalition's sorter has no Matching words / All new bills switch")
     # ---- R-398 piece 10, door two: "No issue fits? Make a new issue" opens staff8's New issue page; the draft saved there is picked for the
@@ -223,6 +256,15 @@ with sync_playwright() as p:
                 check(pg, errs, bad, tag, '#/sort', phone)
                 if w in (1440, 390): pg.screenshot(path=os.path.join(SHOTS, f'sort_{who}_{w}.png'), full_page=True)
                 if sorts:
+                    dk = pg.evaluate(DOCK)
+                    ok(all(v == 'in view' for v in dk['out'].values()) and dk['chips'] == 0 and dk['keys'] == ('' if phone else 'Keys: T, N, S'),
+                       f"{tag} #/sort on arrival: Track, Not for us and Skip for now are in view, docked at the card's foot ({dk['out']}); the keys named once ({dk['keys']!r}), no key chips (R-431 WALKA-3, CR-2, CR-8)")
+                    num = a['want'].replace(' to sort', '')
+                    ok(a['of'] == f'1 of {num} matching' and (not a['admin'] or tabw(a) == [f'Matching words {num}', f"All new bills {a['tot']:,}"]),
+                       f"{tag} #/sort: one count story: {a['sum']!r} on the h1's line, the card says {a['of']!r}, the tabs {tabw(a)} (R-431 WALKA-4, STRUCT-6)")
+                    iv = pg.evaluate(ISS)
+                    ok(bool(iv) and iv['dup'] == 0 and iv['kids'][1] == 'O:No issue yet' and iv['match'] <= 5 and (iv['match'] == 0 or iv['kids'][2] == 'G:Matches this bill') and iv['hasNew'],
+                       f"{tag} #/sort: the Issue field lists each issue once, No issue yet second, then {iv and iv['match']} that match this bill (R-431 WALKA-7)")
                     ok(a['sum'] == a['want'] and a['rows'] == a['listN'] and a['rows'] > 0 and a['no'] and a['title'] and a['cur'] == a['no'] and a['of'].startswith('1 of '),
                        f"{tag} #/sort: {a['sum']!r} (staff7's count {a['want']!r}), {a['rows']} rows in {len(a['groups'])} groups, the first bill open ({a['no']})")
                     ok((len(a['tabs']) == 2) == a['admin'] and a['fields'][3] is not None and (a['track'] or 'Choose an issue' in a['note']), f"{tag} #/sort: the four fields are filled in; Track waits only for an issue ({a['note'][:50]!r})")
@@ -231,6 +273,12 @@ with sync_playwright() as p:
                         ok(s7[who] == a['sum'], f"{tag} #/sort: the count agrees with staff7's own page ({s7[who]!r})")
                     if (w == 1440 and a['admin'] and who in ('NT', 'JS')) or (not a['admin'] and who in ('JM', 'KV', 'MR')) or (w == 390 and who == 'KR'):
                         behave(pg, errs, bad, tag, w, phone, who)
+                    elif a['admin']: tab_back(pg, tag)   # behave covers the tabs at 1440; an admin's switch keeps Back at the other sizes too
+                    if w == 1440 and who == 'NT':   # R-431 WALKA-7: "Matches this bill" shows where the bill's words match issues
+                        seen = []
+                        for no in pg.evaluate("() => [...document.querySelectorAll('.sort-row')].slice(0, 8).map(r => r.dataset.no)"):
+                            go(pg, '#/sort/' + no); seen.append(pg.evaluate(ISS)['match'])
+                        ok(any(seen), f"{tag} #/sort: Matches this bill shows for bills whose words match issues ({seen} for the first eight)")
                 else:
                     ok('admins' in a['lede'] and a['rows'] == 0 and pg.locator('main a[href="#/bills"]').count() == 1, f"{tag} #/sort: someone who does not sort is told who does ({a['lede'][:60]!r})")
             except Exception as e:

@@ -16,7 +16,7 @@ import { placeOf, lineOf } from '../staff7/place.js';
 import { dateWords } from '../staff7/words.js';
 import { VERB, billNo, billName as nameWords, first, issueOf } from '../staff7/steps.js';
 import { isNoLead } from '../staff7/team_data.js';
-import { nowLine, waitingLine, publicPositionLine, MONITOR_LINE, positionSaveNote, positionStillSays, missingLine, waitingState, PUBLISH_CHANGE, SEE_IT, WRITE_THEM } from '../staff7/public_data.js';
+import { nowLine, waitingLine, publicPositionLine, MONITOR_LINE, positionSaveNote, positionStillSays, missingLine, waitingState, PUBLISH_CHANGE, SEE_IT, WRITE_THEM, WAITING_FOR_YOU, OPEN_IT } from '../staff7/public_data.js';
 import { rankIssues } from '../staff7/bill_issues.js';
 import { matchWords, norm } from '../staff7/find.js';
 import { eCig } from '../staff7/issues.js';
@@ -54,8 +54,15 @@ const skeleton = (n, label) => `<ul class="b8-log b8-skel" aria-busy="true"><li 
 // ---------------------------------------------------------------------------------- the head
 const issueRow = b => { const id = issueOf(b).id; return id == null ? null : (S.issues || []).find(i => i.id === id) || null; };
 function leadTag(b, ctx) {
+  // A bill nobody leads says so even when its issue's lead stands in for it in lists (staff7/bill_words.js leadIds): this page offers
+  // Take it and Give to… for it by Team's rule (staff7/team_data.js isNoLead), so its head must not also say "Nate leads it" (R-431 fix
+  // round: the two practice bills with no lead, staff8/practice.js, showed both). The issue's lead is named, as Give to… offers them first.
+  if (isNoLead(b)) {
+    const o = issueRow(b)?.owner_id, by = o != null ? advocate(o) : null, who = by && by.is_active !== false ? (o === ctx.me?.id ? 'you lead' : `${first(by)} leads`) : '';
+    return `<span class="bh-tag">${ic('user')}<span>${esc(who ? `No lead yet · ${who} its issue` : 'No lead yet')}</span></span>`;
+  }
   const ids = leadIds(b, issueRow(b));
-  if (!ids.length) return isNoLead(b) ? `<span class="bh-tag">${ic('user')}<span>No lead yet</span></span>` : '';
+  if (!ids.length) return '';
   const me = ctx.me?.id, names = ids.map(id => (id === me ? 'You' : first(advocate(id)))), you = ids.includes(me);
   const words = names.length === 1 ? `${names[0]} ${you ? 'lead' : 'leads'} it` : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]} lead it`;
   return `<span class="bh-tag bh-lead">${ids.slice(0, 2).map(id => avatar(id, { small: true })).join('')}<span>${esc(words)}</span></span>`;
@@ -109,8 +116,10 @@ export function editHTML(b, ctx) {
   const me = ctx.me, issue = issueRow(b), owner = issue && issue.owner_id ? (S.advocates || []).find(a => a.id === issue.owner_id && a.is_active !== false) : null;
   const people = (S.advocates || []).filter(a => a.is_active !== false || a.id === e.lead).slice().sort((x, y) => (y.id === me?.id) - (x.id === me?.id) || first(x).localeCompare(first(y), 'en'));
   const radios = POS_OPTS.map(([v, l]) => `<label class="b8-opt"><input type="radio" name="b8pos" id="b8p-${v || 'none'}" value="${esc(v)}"${e.pos === v ? ' checked' : ''}><span>${esc(l)}</span></label>`).join('');
-  const none = owner ? `${first(owner)}, who leads the issue` : 'Nobody';   // with no one assigned the page names the issue's owner as lead: the empty choice says so
-  const sel = `<option value=""${e.lead === '' ? ' selected' : ''}>${esc(none)}</option>${people.map(a => `<option value="${esc(a.id)}"${e.lead === a.id ? ' selected' : ''}>${esc(a.id === me?.id ? `${first(a)} (you)` : first(a))}</option>`).join('')}`;
+  // the empty choice: nobody assigned, so the issue's owner stands in as the page's lead. It says so and comes last, so it is never taken
+  // for the person of the same name (R-431 WALKL-4: "Kris, who leads the issue" sat just above "Kris (you)")
+  const none = owner ? `No one (${owner.id === me?.id ? 'you lead' : `${first(owner)} leads`} its issue)` : 'No one';
+  const sel = `${people.map(a => `<option value="${esc(a.id)}"${e.lead === a.id ? ' selected' : ''}>${esc(a.id === me?.id ? `${first(a)} (you)` : first(a))}</option>`).join('')}<option value=""${e.lead === '' ? ' selected' : ''}>${esc(none)}</option>`;
   const err = e.err === 'held' ? 'We could not save the lead. The position still waits for an admin’s yes.' : e.err ? (typeof e.err === 'string' && e.err.length > 4 ? e.err : 'We could not save that. Try again.') : '';
   return `<form class="box b8-edit" id="b8Edit" novalidate aria-labelledby="b8EditH"${e.busy ? ' data-hold' : ''}><h2 class="sec-h" id="b8EditH">Change position or lead</h2>`
     + `<fieldset class="b8-ef"><legend class="b8-fl">Position</legend><div class="b8-seg">${radios}</div></fieldset>`
@@ -335,13 +344,18 @@ export function publicHTML(b, ctx) {
   } else if (b.position === 'monitor') facts.push(MONITOR_LINE);
   else if (String(b.public_summary || '').trim() || pts) facts.push(`Our words are written (${[b.public_summary ? 'a summary' : '', pts ? plural(pts, 'talking point', 'talking points') : ''].filter(Boolean).join(' and ')}) but not on the public site.`);
   const pc = heldFor('bill', b.id) || waitingPosition(b.id);
-  if (pc) facts.push(waitingLine(pc));
+  // an admin sees someone else's change as waiting for them, with the way straight to it (staff7 bill_more.js publicHTML, its fix 7;
+  // R-431 WALKA-6); anyone else sees the wait
+  const decide = !!pc && !!ctx.me?.is_admin && pc.proposed_by !== ctx.me.id;
+  if (pc && !decide) facts.push(waitingLine(pc));
+  const factsH = facts.map(f => `<li>${esc(f)}</li>`).join('')
+    + (decide ? `<li id="b8PubWait">${esc(WAITING_FOR_YOU)} · <a href="${esc(ctx.place(`#/public/change/${enc(pc.id)}`))}">${esc(OPEN_IT)}</a></li>` : '');
   // R-431: staff8's own public mode (#/public/bill/<no>). The link shows to everyone on a bill the team tracks, as staff7's door does (bill_more.js
   // publicHTML, `b.tracked !== false`): a non-admin's change there waits for an admin's yes (staff6 data.js), and public mode has nothing to change
   // on a bill the team does not track, so that bill gets no link (the R-431 check, B4).
   const go = b.tracked === false ? '' : btn({ label: 'Change it in public mode', kind: 'link', href: ctx.place(`#/public/${enc(billKey(b.bill_number))}`) });
   return `<section class="box bill-pub" aria-labelledby="b8PubH">${boxTop('b8PubH', 'What the public sees')}<p class="b8-now">${ic(live ? 'globe' : 'eye')}<span>${esc(nowLine(b))}</span></p>${card}`
-    + `${facts.length ? `<ul class="b8-facts">${facts.map(f => `<li>${esc(f)}</li>`).join('')}</ul>` : ''}${go ? `<p class="b8-go">${go}</p>` : ''}</section>`;
+    + `${factsH ? `<ul class="b8-facts">${factsH}</ul>` : ''}${go ? `<p class="b8-go">${go}</p>` : ''}</section>`;
 }
 
 // ---------------------------------------------------------------------------------- Latest from the Legislature: newest 5, then Show all

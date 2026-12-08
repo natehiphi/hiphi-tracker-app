@@ -131,7 +131,7 @@ with sync_playwright() as p:
                     if ref == 'HB9999':
                         ok(c['h1'] == ['We could not find that bill.'] and pg.locator('main a[href="#/search?q=HB9999"]').count() == 1, f'{tag} {h}: the calm "not found" page offers Search')
                     else:
-                        ok(c['h1'] == ['GM 1101 is not one we track.'] and pg.locator('main #trackGo.btn.filled', has_text='Track this bill').count() == 1 and pg.locator('main a[href*="staff7"]').count() == 0, f'{tag} {h}: an untracked bill offers Track this bill, here')
+                        ok(c['h1'] == ['GM 1101 is not one we track.'] and pg.locator('main #b8TrackGo.btn.filled', has_text='Track this bill').count() == 1 and pg.locator('main a[href*="staff7"]').count() == 0, f'{tag} {h}: an untracked bill offers Track this bill, here')
                 else:
                     ok(number_of(ref) in f['h1'], f'{tag} {h}: the h1 holds the number ({f["h1"]!r})')
                     n = pg.evaluate(NEXT)
@@ -195,7 +195,7 @@ with sync_playwright() as p:
                 ok(note in first and pg.locator('#toast.on').count() == 1 and 'Note added.' in pg.locator('#toastMsg').inner_text(), f'{tag}: the note shows first, with a toast and Undo')
                 ok(pg.locator('#b8Note').input_value() == '', f'{tag}: the field is empty again')
                 pg.locator('#toastUndo').click(); pg.wait_for_timeout(300)
-                ok(note not in pg.locator('.bill-notes').inner_text(), f'{tag}: Undo takes the note away')
+                ok(note not in pg.locator('.bill-notes').inner_text() and pg.locator('#toastMsg').inner_text().strip() == 'Put back.', f"{tag}: Undo takes the note away and says so ('Put back.', R-431 CODE-7)")
                 check(pg, errs, bad, tag, '#/bill/HB1562 after the note', phone)
 
                 # the record loading (a calm skeleton, no layout jump of the Legislature box), then failing, then Try again
@@ -329,19 +329,61 @@ def issue_flow(pg, errs, bad, tag, w, phone):
 
 def track_flow(pg, errs, bad, tag, w, phone):
     h = '#/bill/GM1101'; go(pg, h); shot(pg, 'bill_untracked_JM', w)
-    pg.locator('#trackGo').click(); pg.wait_for_timeout(700)
+    pg.locator('#b8TrackGo').click(); pg.wait_for_timeout(700)
     st = pg.evaluate(STATE, 'GM1101'); t = pg.evaluate(TOAST)
     line = pg.evaluate("() => (document.querySelector('#b8Tracked') || {}).innerText || ''")
     ok(bool(st) and st['leads'] == [st['me']] and 'HIPHI now tracks GM 1101. You lead it.' in line and t['undo'] and 'HIPHI now tracks GM 1101' in t['text'], f"{tag} {h}: Track this bill: tracked, you lead it, the page says so ({line.strip()[:70]!r})")
+    ok(pg.evaluate("() => document.querySelectorAll('#toast, #toastMsg, #toastUndo, #trackUndo').length") == 3, f"{tag} {h}: one toast on the page, no stand-in copy or button (R-431 CODE-4)")
     ok(bool(st) and st['place'] == ['pl-GM1101'] and pg.locator('main a[href="#/do/pl-GM1101"]').count() == 1, f"{tag} {h}: the step Set position and issue follows, and the page opens it ({st and st['place']})")
     check(pg, errs, bad, tag, h + ' just tracked', phone)
     shot(pg, 'bill_tracked_JM', w)
     undo(pg); pg.wait_for_timeout(500)
-    ok(pg.evaluate(STATE, 'GM1101') is None and pg.locator('main h1').inner_text().strip() == 'GM 1101 is not one we track.', f'{tag} {h}: Undo takes it off the tracker again')
-    pg.locator('#trackGo').click(); pg.wait_for_timeout(700)
+    ok(pg.evaluate(STATE, 'GM1101') is None and pg.locator('main h1').inner_text().strip() == 'GM 1101 is not one we track.' and 'Not tracked again.' in pg.locator('#toastMsg').inner_text(), f'{tag} {h}: Undo takes it off the tracker again, and says so')
+    pg.locator('#b8TrackGo').click(); pg.wait_for_timeout(700)
     pg.evaluate(GO, '#/do/pl-GM1101'); pg.wait_for_timeout(400)
     ok(pg.locator('main h1').count() >= 1 and 'GM 1101' in pg.locator('main').inner_text() and not errs, f"{tag} #/do/pl-GM1101: tracked again, the step's own page opens ({pg.locator('main h1').first.inner_text().strip()[:50]!r}) {errs[:2]}")
     del errs[:]; del bad[:]
+
+# R-431 CODE-1: a bill nobody leads, put on an issue whose owner then leads it (the database's 091); Undo puts the lead back too
+LEADPICK = """async () => { const D = await import('/staff6/data.js'), S = D.S, me = window.__staff8.ctx.me;
+  const b = S.bills.find(x => x.tracked !== false && !(S.assignments[x.id] || []).length && !(S.billIssues || []).some(y => y.bill_id === x.id));
+  const i = (S.issues || []).find(x => !x.archived_at && x.owner_id && x.owner_id !== me.id && S.advocates.some(a => a.id === x.owner_id && a.is_active !== false));
+  if (!b || !i) return null; const o = S.advocates.find(a => a.id === i.owner_id);
+  return { no: b.bill_number.replace(/\\s/g, ''), id: b.id, issue: String(i.id), name: i.name, owner: i.owner_id, first: (o.full_name || '').split(' ')[0] }; }"""
+LEADS = "async id => { const D = await import('/staff6/data.js'); return { leads: [...(D.S.assignments[id] || [])], issues: (D.S.billIssues || []).filter(x => x.bill_id === id).map(x => String(x.issue_id)) }; }"
+def lead_issue_flow(pg, errs, bad, tag, w, phone):
+    p = pg.evaluate(LEADPICK)
+    if not p: ok(False, f'{tag}: no bill nobody leads and on no issue to try (R-431 CODE-1)'); return
+    lead = "() => ((document.querySelector('.bill-head .bh-lead') || {}).innerText || '').trim()"
+    h = '#/bill/' + p['no']; go(pg, h); head0 = pg.evaluate(lead)
+    pg.locator('#b8IssGo').click(); pg.wait_for_timeout(200); pg.fill('#b8IssIn', p['name']); pg.wait_for_timeout(200)
+    pg.locator(f'.b8-chip[data-issue="{p["issue"]}"]').click(); pg.wait_for_timeout(450)
+    s1 = pg.evaluate(LEADS, p['id']); t = pg.evaluate(TOAST); head1 = pg.evaluate(lead)
+    ok(head0 == '' and head1.endswith(f"{p['first']} leads it") and s1['leads'] == [p['owner']] and p['issue'] in s1['issues'] and f"{p['first']} now leads it" in t['text'] and t['undo'],
+       f"{tag} {h}: a bill nobody leads goes on {p['name'][:30]!r}; its owner now leads it and the toast says so ({t['text'][:90]!r})")
+    undo(pg); pg.wait_for_timeout(200)
+    s2 = pg.evaluate(LEADS, p['id']); t2 = pg.evaluate(TOAST); head2 = pg.evaluate(lead)
+    ok(s2['leads'] == [] and p['issue'] not in s2['issues'] and head2 == '' and t2['text'].startswith('Put back'),
+       f"{tag} {h}: Undo takes it off the issue and puts the lead back: nobody leads it, the head names no lead again ({head1!r} before Undo; {t2['text'][:60]!r}) (R-431 CODE-1)")
+    check(pg, errs, bad, tag, h + ' after the issue Undo', phone)
+
+# R-431 WALKA-6: an admin reads someone else's waiting change as his to approve, with the way straight to it; anyone else keeps the wait
+def pub_wait(pg, tag, who):
+    go(pg, '#/bill/HB10'); txt = pg.locator('.bill-pub').inner_text()
+    href = pg.evaluate("() => { const a = document.querySelector('#b8PubWait a'); return a ? a.getAttribute('href') : ''; }")
+    if who == 'NT':
+        ok('Waiting for you to approve' in txt and href.endswith('/public/change/pc-seed-1') and 'Waiting on Nate' not in txt, f"{tag} #/bill/HB10: the admin reads the waiting change as his to approve, with Open it straight to it ({href!r}) (R-431 WALKA-6)")
+    else:
+        ok('Waiting on Nate to publish' in txt and not href, f"{tag} #/bill/HB10: anyone else keeps 'Waiting on Nate to publish' (R-431 WALKA-6)")
+
+# R-431 WALKL-4: the lead choices name each person once; the empty choice says who stands in and comes last
+def lead_choices(pg, tag):
+    go(pg, '#/bill/HB1562'); pg.locator('#b8EditGo').click(); pg.wait_for_timeout(200)
+    opts = pg.evaluate("() => [...document.querySelectorAll('#b8Lead option')].map(o => [o.value, o.textContent.trim()])")
+    pg.keyboard.press('Escape'); pg.wait_for_timeout(150)
+    names = [o[1].replace(' (you)', '') for o in opts if o[0]]; last = opts[-1][1] if opts else ''
+    ok(bool(opts) and opts[-1][0] == '' and last.startswith('No one') and len(names) == len(set(names)) and not any('who leads the issue' in o[1] for o in opts),
+       f"{tag} #/bill/HB1562: the lead choices name each person once; the empty one comes last ({last!r}) (R-431 WALKL-4)")
 
 def admin_flow(pg, errs, bad, tag, w, phone):
     c = pg.evaluate(HOLD_BILL)
@@ -375,9 +417,10 @@ with sync_playwright() as p:
                 go(pg, '#/bill/HB1562'); st = pg.evaluate(STATE, 'HB1562')
                 has = pg.locator('#b8EditGo').count() == 1
                 ok(has == st['may'] and pg.locator('#b8IssGo').count() == 1, f"{tag} #/bill/HB1562: Change position or lead {'shows' if has else 'does not show'} (the lead, the issue's owner or an admin: {st['may']}); the issues button shows for everyone")
-                if who == 'KR' and st['may']: edit_flow(pg, errs, bad, tag, w, phone)
+                if who == 'KR' and st['may']: edit_flow(pg, errs, bad, tag, w, phone); lead_choices(pg, tag)
                 if who == 'JM': issue_flow(pg, errs, bad, tag, w, phone); track_flow(pg, errs, bad, tag, w, phone)
-                if who == 'NT': admin_flow(pg, errs, bad, tag, w, phone)
+                if who == 'NT': admin_flow(pg, errs, bad, tag, w, phone); lead_issue_flow(pg, errs, bad, tag, w, phone)
+                if who in ('NT', 'KR'): pub_wait(pg, tag, who)
             except Exception as e:
                 ok(False, f'{tag}: the checks stopped: {str(e)[:260]}')
             ctx.close()

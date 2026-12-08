@@ -44,13 +44,22 @@ export function whoFrom(raw, ctx) {
 
 // The steps of mine that hold one hearing's letter (a held letter's own step is Check your testimony).
 const OWN = new Set(['write', 'resubmit', 'approve', 'second', 'file', 'missed', 'stale', 'check']);
+// Whether a hearing's letter is planned at all: the steps' own rule (R-431 fix round, WALKL-1 and WALKA-1), so the Calendar, Home's This
+// week and the letter page never call testimony due where nobody has a step. staff6/today.js build (work(me).own) gives no write step for a
+// hearing of a bill whose position is Monitor or not set yet (isPos), and skips that bill's draft until someone sent it for approval or it
+// was sent back (submitted_at, review_note); staff7/steps.js orphanItems skips those bills too. A filed letter stays a letter. Such a
+// bill's hearing still shows on the Calendar, as a hearing; its words are the bill page's own (bill_view.js "Our testimony").
+export const takesTestimony = b => !!b && !!b.position && b.position !== 'monitor';
+export const plannedLetter = (b, d, step) => takesTestimony(b) || !!step || (!!d && (d.status === 'filed' || !!d.submitted_at || !!d.review_note));
+export const noLetterWords = b => (b && b.position === 'monitor' ? 'We monitor this bill, so no testimony is planned.' : 'No testimony yet. The bill has no position.');
 /** letterKey(b, h) -> "t-HB1523-<hearing id>": the same id stepsFor gives the letter's step, so a due page and a step name one letter alike. */
 // the viewer leads the people who hold a letter (the faces on a chip and the words on its page say "you" first)
 export const meFirst = (ids, me) => (me && ids.includes(me) ? [me, ...ids.filter(x => x !== me)] : ids);
 export const letterKey = (b, h) => `t-${num(b)}-${h.id}`;
 
 /** letterOf(row, sit, ctx) -> one hearing's letter as the Calendar shows it:
- *  { key, b, h, issue, d, st (parts.js stateOf), open, held, ids (who holds it now), mine (my open step on it, or null),
+ *  { key, b, h, issue, d, st (parts.js stateOf), open, held, ids (who holds it now), mine (my open step on it, or null), planned (plannedLetter:
+ *    false for a bill we only monitor or that has no position, with no letter sent: nobody holds it and it is never testimony due),
  *    due (the Capitol's deadline), until (the hearing), at (the time it sits at), when ('team'|'now'|'late'|'done'), tone ('hot'|'amber'|'calm'|'done'|'missed') } */
 export function letterOf(r, sit, ctx) {
   const { h, b } = r, d = draftFor(h, b) || null, now = Date.now();
@@ -58,8 +67,10 @@ export function letterOf(r, sit, ctx) {
   const bs = billStep(b, { viewer: ctx.me, d, h }), act = (bs && bs.act) || {};
   const open = st.base !== 'filed' && st.base !== 'missed', held = open && !!d && st.base === 'ready' && !!holdFor(b, d);
   const mine = open || st.base === 'missed' ? ctx.steps().find(s => OWN.has(s.kind) && s.bill?.id === b.id && s.hearing && String(s.hearing.id) === String(h.id)) || null : null;
-  let ids = st.base === 'filed' ? [d?.filed_by].filter(Boolean) : [...(bs?.whose?.ids || [])];
-  if (!ids.length && open) ids = leadsFor(b).slice(0, 1);   // "whoever leads the bill writes its testimony" (staff7 rule 1 of 14 Nov)
+  const planned = plannedLetter(b, d, mine);
+  let ids = !planned ? [] : st.base === 'filed' ? [d?.filed_by].filter(Boolean) : [...(bs?.whose?.ids || [])];
+  // "whoever leads the bill writes its testimony" (staff7 rule 1 of 14 Nov): only where testimony is planned (orphanItems skips the rest)
+  if (!ids.length && open && planned) ids = leadsFor(b).slice(0, 1);
   const due = r.due ?? testimonyDue(h), until = new Date(h.scheduled_at).getTime();
   let at = due, when = 'done';
   if (open && (act.kind === 'late' || st.late)) { at = until; when = 'late'; }
@@ -67,7 +78,7 @@ export function letterOf(r, sit, ctx) {
   else if (open && act.kind === 'now') { at = due; when = 'now'; }
   else if (open) when = 'team';
   const tone = !open ? (st.base === 'filed' ? 'done' : 'missed') : when === 'late' ? 'amber' : at - now < HOT ? 'hot' : 'calm';
-  return { key: letterKey(b, h), b, h, issue: r.issue || null, d, st, open, held, ids, mine, due, until, at, when, tone, sit };
+  return { key: letterKey(b, h), b, h, issue: r.issue || null, d, st, open, held, ids, mine, planned, due, until, at, when, tone, sit };
 }
 
 // ---- the week ----
@@ -85,10 +96,13 @@ export function weekModel(ctx, who, wk) {
   const m = calendarModel({ me: ctx.me, open: steps, rt: { r: 'calendar', name: 'calendar', id: 'week', parts: ['week'], q }, people: ctx.people || [], phone: false });
   const w = m.weekOf, mon = w.mon, last = addDays(mon, 6), today = ymd(Date.now()), inWk = d => d >= mon && d <= last;
   const thisMon = mondayOf(today);
-  // each letter: the Capitol's testimony times that fall in this week (staff7's), placed at the team's time
+  // each letter: the Capitol's testimony times that fall in this week (staff7's), placed at the team's time. A letter that is not planned
+  // (a bill we only monitor, or with no position: plannedLetter) is left out: its hearing is still in sits, so it shows as a hearing.
+  // staff7's own week lists those as testimony times too, though its steps hold none (R-431 fix round, WALKL-1).
   const letters = [];
   for (const g of w.tds) for (const r of g.rows) {
     const L = letterOf(r, g.sit, ctx);
+    if (!L.planned) continue;
     let day = shown(ymd(L.at));
     if (L.when === 'late' || (L.open && L.at <= Date.now())) day = inWk(today) ? today : shown(ymd(L.due));   // gone but still doable: today
     if (day < mon) day = mon;   // a team time before this Monday (a weekend deadline): its Monday, the day it serves

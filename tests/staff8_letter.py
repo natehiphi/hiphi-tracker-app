@@ -11,8 +11,13 @@
 #    Resubmit (WALKH-5); Back's trail calls this page "the letter" and the kicker names the act and the committee (S3); a link to the
 #    hearing page (S8); a done stage has its own address, so the browser's Back returns to the current stage (WALKH-10); the stage
 #    heading is the shared --h2 (C4).
+# E. R-431 fix round, WALKL-5 (spec 6.4, replacing R-430 fix round 2's L1 trade): on File the Capitol's page is opened once, from row 2
+#    (a quiet button), and the foot holds one button, "I filed it", always the filled one (coral within hours). The site is never loaded.
 # F. R-431 (LINKS): no letter page links to staff7 or names it (checked on every page in A); a letter on a bill nobody leads says so and
 #    its "Give it to someone" opens Team's Give to for that bill in staff8 (#/team/give/<bill id>), in this tab.
+# G. R-431 fix round, WALKL-1: a hearing of a bill we only monitor (James's SB 17) has no testimony planned: its letter page has no due box,
+#    no team times, nobody "writes its testimony" and nothing "not started"; it says the bill page's words ("We monitor this bill, so no
+#    testimony is planned.") and has no filled button.
 # Every request that is not this server or Google Fonts is blocked, and counts as a failure.
 #   python3 tests/staff8_letter.py [base] [--shots]     base defaults to http://127.0.0.1:8872 ; --shots writes shots-r431/links/letter-*.png
 import os, sys
@@ -200,11 +205,11 @@ with sync_playwright() as p:
     sid = pg.evaluate("() => window.__staff8.ctx.steps().find(s => s.kind === 'file').id")
     pg.evaluate(GO, '#/do/' + sid); n = pg.evaluate(NOW)
     rows = pg.locator('main .lt .lt-steps > li h3').all_inner_texts()
-    ok(n['stage'] == 4 and n['filled'] == ['Open capitol.hawaii.gov'] and rows == ['Save the letter as a PDF', 'Open the Capitol’s testimony page', 'Choose the position and how you will testify'] and pg.locator('.lt-seg [role=radio]').all_inner_texts() == ['Written only', 'In person', 'On Zoom'], f"B3 KR file: the three numbered rows and one filled button, the way to the Capitol ({rows}, {n['filled']})")
+    ok(n['stage'] == 4 and n['filled'] == ['I filed it'] and rows == ['Save the letter as a PDF', 'Open the Capitol’s testimony page', 'Choose the position and how you will testify'] and pg.locator('.lt-seg [role=radio]').all_inner_texts() == ['Written only', 'In person', 'On Zoom'], f"B3 KR file: the three numbered rows and one filled button, I filed it (spec 6.4) ({rows}, {n['filled']})")
     ok('FILE BY' in n['due'].upper() and 'Today 10:00 AM' in n['due'], f"B3 KR file: the due box leads with the team's time ({n['due']!r})")
     shot(pg, 'file_KR_1440')
     pg.locator('main .lt .lt-steps [data-act="capitol"]').click(); pg.wait_for_timeout(150); n = pg.evaluate(NOW)
-    ok('does not open' in n['toast'] and len(ctx.pages) == 1 and n['filled'] == ['I filed it'], f"B3 KR file: the practice copy opens no Capitol page; step 2's link counts as opening it ({n['filled']})")
+    ok('does not open' in n['toast'] and len(ctx.pages) == 1 and n['filled'] == ['I filed it'], f"B3 KR file: the practice copy opens no Capitol page; I filed it stays the filled button ({n['filled']})")
     pg.locator('.lt-seg [data-how="person"]').click(); pg.wait_for_function("() => document.querySelector('.lt-seg [data-how=person]')?.getAttribute('aria-checked') === 'true'", timeout=5000)
     going = pg.evaluate("() => { const c = window.__staff8.ctx, s = c.steps().find(x => x.kind === 'file'); return (c.S.attend[s.hearing.id] || []).includes(c.me.id); }")
     ok(going and 'going' in pg.evaluate(NOW)['toast'], f"B3 KR file: In person records I'm going through the data layer ({pg.evaluate(NOW)['toast']!r})")
@@ -310,7 +315,7 @@ with sync_playwright() as p:
     BACKW = "() => ([...document.querySelectorAll('main a, main button')].map(a => a.innerText.trim()).find(t => /^Back to/.test(t)) || '')"
     STEP = "([k, n]) => { const s = window.__staff8.ctx.steps().find(s => s.kind === k && (!n || s.id.includes(n))); return s ? '#/do/' + s.id : ''; }"
     for w, hgt in SIZES:
-        for who, kind, no, label in [('KR', 'resubmit', 'HB1562', 'Resubmit'), ('KR', 'file', 'SB3025', 'Open capitol.hawaii.gov'), ('NT', 'approve', '', 'Approve'), ('JS', 'second', '', 'Approve')]:
+        for who, kind, no, label in [('KR', 'resubmit', 'HB1562', 'Resubmit'), ('KR', 'file', 'SB3025', 'I filed it'), ('NT', 'approve', '', 'Approve'), ('JS', 'second', '', 'Approve')]:
             ctx, pg, errs, bad = open_as(br, who, w, hgt)
             h = pg.evaluate(STEP, [kind, no])
             if not h: ok(False, f'D {w} {who}: no {kind} step to open'); ctx.close(); continue
@@ -352,38 +357,36 @@ with sync_playwright() as p:
         ok(pg.evaluate(CLEAR), f'D {w} WALKH-7: the toast is clear of the foot after Take it back ({where})')
         ok(not errs and not bad, f'D {w} KR: no errors {errs[:2]}'); ctx.close()
 
-    # ================= E. fix round 2, L1: on File the act comes first =================
-    # Until the Capitol's page has been opened from this letter the one filled button is the way there and "I filed it" is the quiet one
-    # beside it; after, they trade, in the same places. The Capitol's site is never loaded here.
+    # ================= E. R-431 fix round, WALKL-5: on File the Capitol's page is opened once, from row 2; "I filed it" is the filled button =================
+    # The spec (R-430 section 6, item 4): row 2 "Open the Capitol's testimony page" is the one exit; then "I filed it" (filled) records it.
+    # The foot holds that one button from the start (coral with 59 minutes left), and opening the Capitol's page changes nothing on this one.
     FILE = """() => { const f = document.querySelector('main .lt .lt-foot'), seen = b => { const r = b.getBoundingClientRect(); return r.width > 0 && r.top < innerHeight && r.bottom > 0; };
       const tb = document.querySelector('.tabbar')?.getBoundingClientRect(), lim = tb && tb.height ? tb.top : innerHeight;
       return { foot: [...f.querySelectorAll('.btn')].map(b => b.innerText.trim() + (b.classList.contains('filled') ? ' [filled]' : ' [quiet]')), hot: [...f.querySelectorAll('.btn.hot')].map(b => b.innerText.trim()),
-        x: [...f.querySelectorAll('.btn')].map(b => Math.round(b.getBoundingClientRect().left)), small: [...f.querySelectorAll('.btn')].filter(b => b.getBoundingClientRect().height < 43.5).length,
+        small: [...f.querySelectorAll('.btn')].filter(b => b.getBoundingClientRect().height < 43.5).length,
         in: [...f.querySelectorAll('.btn')].every(b => { const r = b.getBoundingClientRect(); return r.top >= 0 && r.bottom <= lim + 0.5 && r.right <= innerWidth; }),
         note: f.querySelector('.lt-fnote').innerText.trim(), filled: [...document.querySelectorAll('.btn.filled')].filter(seen).map(b => b.innerText.trim()),
-        row: [...document.querySelectorAll('main .lt .lt-steps > li:nth-child(2) [data-act=capitol]')].map(b => b.className), side: document.documentElement.scrollWidth - innerWidth, focus: document.activeElement?.innerText?.trim() || '' }; }"""
+        caps: [...document.querySelectorAll('main [data-act=capitol]')].map(b => b.innerText.trim() + ' ' + b.className + ' ' + (b.closest('.lt-steps > li:nth-child(2)') ? 'row2' : 'elsewhere')),
+        side: document.documentElement.scrollWidth - innerWidth }; }"""
     for w, hgt in [(1440, 900), (390, 844), (320, 700)]:
         ctx, pg, errs, bad = open_as(br, 'KR', w, hgt)
         ctx.route('**/capitol.hawaii.gov/**', lambda r: r.abort())
-        pg.evaluate(GO, pg.evaluate(STEP, ['file', 'SB3025'])); pg.wait_for_timeout(250); f = pg.evaluate(FILE); x0 = f['x']
-        tiny = w < 360   # at 320 wide the check is one line of two buttons and no sideways scroll; the page's head is too tall there for any stage's foot to be in view on opening
+        pg.evaluate(GO, pg.evaluate(STEP, ['file', 'SB3025'])); pg.wait_for_timeout(250); f = pg.evaluate(FILE)
+        tiny = w < 360   # at 320 wide the check is the one button and no sideways scroll; the page's head is too tall there for any stage's foot to be in view on opening
         if tiny: pg.evaluate("() => document.querySelector('main .lt .lt-foot').scrollIntoView({ block: 'end' })"); pg.wait_for_timeout(150); f = pg.evaluate(FILE)
-        ok(f['foot'] == ['Open capitol.hawaii.gov [filled]', 'I filed it [quiet]'] and f['filled'] == ['Open capitol.hawaii.gov'] and f['hot'] == ['Open capitol.hawaii.gov'] and f['in'] and not f['small'] and f['side'] <= 0 and len(set(f['x'])) == 2,
-           f"E {w}x{hgt} L1 before: the one filled button is the way to the Capitol (coral, 59 min left), I filed it quiet beside it, both in view ({f['foot']}, side {f['side']})")
-        ok('opens in a new tab' in f['note'] and 'press I filed it' in f['note'] and f['row'] == ['btn link'], f"E {w} L1 before: the line says what the filled button does; step 2 keeps a link, not a second button ({f['note']!r}, {f['row']})")
-        if (w, hgt) == (390, 844): shot(pg, 'file_KR_before_capitol_390')
-        pg.locator('main .lt .lt-foot [data-act="capitol"]').click(); pg.wait_for_timeout(250)
-        for extra in ctx.pages[1:]: extra.close()
-        f = pg.evaluate(FILE)
-        ok(f['foot'] == ['Open capitol.hawaii.gov [quiet]', 'I filed it [filled]'] and f['filled'] == ['I filed it'] and f['hot'] == ['I filed it'] and f['in'] and f['side'] <= 0 and (w < 900 or f['x'] == x0),
-           f"E {w}x{hgt} L1 after its click: the filled button is I filed it and the Capitol one is quiet, in the same places ({f['foot']}, {x0} -> {f['x']})")
-        ok(f['note'] == 'It is recorded on the bill for the team. Undo is there for 10 seconds.' and f['focus'] == 'Open capitol.hawaii.gov' and not any('capitol.hawaii.gov' in u for u in bad), f"E {w} L1 after: the line is the filing's own; focus stays on the button pressed; the Capitol's site was not loaded ({f['focus']!r})")
+        ok(f['foot'] == ['I filed it [filled]'] and f['filled'] == ['I filed it'] and f['hot'] == ['I filed it'] and f['in'] and not f['small'] and f['side'] <= 0,
+           f"E {w}x{hgt} WALKL-5: the foot's one button is I filed it, filled (coral, 59 min left), in view ({f['foot']}, side {f['side']})")
+        ok(f['caps'] == ['Open capitol.hawaii.gov btn quiet row2'] and 'once the letter is in' in f['note'] and 'Undo' in f['note'], f"E {w} WALKL-5: the Capitol's page is one quiet button, in row 2 only; the foot's line says when to press I filed it ({f['caps']}, {f['note']!r})")
+        if (w, hgt) == (390, 844): shot(pg, 'file_KR_390')
+        pg.locator('main .lt .lt-steps [data-act="capitol"]').click(); pg.wait_for_timeout(250)
+        extra = len(ctx.pages) - 1
+        for x in ctx.pages[1:]: x.close()
+        f2 = pg.evaluate(FILE); t = pg.evaluate(NOW)['toast']
+        ok(f2['foot'] == f['foot'] and f2['filled'] == ['I filed it'] and 'does not open' in t and not extra and not any('capitol.hawaii.gov' in u for u in bad), f"E {w}x{hgt} WALKL-5: row 2's button opens nothing in the practice copy and the foot stays I filed it ({f2['foot']}, {t!r})")
         if (w, hgt) == (1440, 900): shot(pg, 'file_KR_after_capitol_1440')
-        pg.evaluate(GO, '#/'); pg.evaluate(GO, pg.evaluate(STEP, ['file', 'SB3025'])); pg.wait_for_timeout(200)
-        ok(pg.evaluate(FILE)['foot'][1] == 'I filed it [filled]', f'E {w} L1: it is remembered for this letter while the tab is open')
         pg.evaluate("() => document.getElementById('toast').classList.remove('on')")
-        n = act(pg, 'file', ST(5)); ok(n['stage'] == 5 and n['h'] == 'Filed.' and n['undo'], f'E {w} L1: I filed it still files, with Undo')
-        n = undo(pg, ST(4)); ok(n['stage'] == 4 and n['filled'] == ['I filed it'], f"E {w} L1: Undo brings the step back with I filed it filled ({n['filled']})")
+        n = act(pg, 'file', ST(5)); ok(n['stage'] == 5 and n['h'] == 'Filed.' and n['undo'], f'E {w} WALKL-5: I filed it files, with Undo')
+        n = undo(pg, ST(4)); ok(n['stage'] == 4 and n['filled'] == ['I filed it'], f"E {w} WALKL-5: Undo brings the step back with I filed it filled ({n['filled']})")
         ok(not errs, f'E {w} KR: no errors {errs[:2]}'); ctx.close()
 
     # ================= F. R-431 (LINKS): a letter on a bill nobody leads: Give it to someone opens Team's Give to, in staff8 =================
@@ -399,6 +402,21 @@ with sync_playwright() as p:
         ok(len(g) == 2 and all(x == ['Give it to someone', want, ''] for x in g) and 'Nobody leads HB 1839 yet.' in t and 'No owner yet.' in t and not c['s7'] and not c['words7'] and not errs and not bad,
            f"F {w}x{hgt} MR: a letter nobody leads says so, and Give it to someone opens {want} here ({g}) {errs[:1]}")
         shot(pg, f'nobody_leads_MR_{w}')
+        ctx.close()
+
+    # ================= G. R-431 fix round, WALKL-1: a hearing of a bill we only monitor has no testimony planned =================
+    MON = """() => { const S = window.__staff8.ctx.S, b = S.bills.find(b => b.bill_number.replace(/\\s/g, '') === 'SB17'), h = S.hearings.find(h => h.bill_id === b.id && new Date(h.scheduled_at) > Date.now());
+      return { href: '#/letter/' + b.id + '/' + h.id, pos: b.position }; }"""
+    for w, hgt in [(1440, 900), (390, 844)]:
+        ctx, pg, errs, bad = open_as(br, 'JM', w, hgt)
+        mon = pg.evaluate(MON); pg.evaluate(GO, mon['href']); pg.wait_for_timeout(150)
+        n = pg.evaluate(NOW); c = pg.evaluate(CHECK); whole = pg.evaluate("() => document.querySelector('main .lt')?.innerText || ''")
+        probs = [x for x, bad_ in [('a due box', bool(n.get('due'))), ('"write its testimony"', 'write its testimony' in whole), ('"not started it"', 'not started it' in whole),
+                                   ('our own times', 'Our own times' in whole or 'SEND FOR APPROVAL BY' in whole.upper()), ('no bill page words', 'We monitor this bill, so no testimony is planned.' not in whole),
+                                   ('a filled button', bool(n.get('filled'))), ('Start writing', 'Start writing' in whole)] if bad_]
+        ok(mon['pos'] == 'monitor' and n.get('stage') == 1 and not probs and len(c['h1']) == 1 and c['side'] <= 0 and not errs and not bad,
+           f"G {w}x{hgt} JM WALKL-1: SB 17 (Monitor) says no testimony is planned, with no due box, team times or writer {probs} {errs[:1]}")
+        shot(pg, f'letter_monitor_JM_{w}')
         ctx.close()
 
     br.close()

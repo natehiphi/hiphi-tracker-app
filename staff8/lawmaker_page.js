@@ -8,6 +8,10 @@
 // The practice-only extras (staffer, contact, cares about, Good to know) are memory only, with Undo, as staff7 keeps them.
 // R-409 ENG-1 (a logged talk must show): live, a lawmaker's notes are loaded on the first look (DB.legNotes), so a saved talk appears; on the
 // practice copy every note is already in memory and nothing is asked for.
+// R-431 fix round, 8 Dec: WALKF-2, Log a talk lists "Now with them" first (the bills this page shows under "Now with <surname>"), then "Your
+// bills with them", then "The team's other bills with them", each by name, and starts on the one bill now with them when there is one.
+// WALKF-5: someone who leads none of the bills with them sees Everyone and the line under the switch says so; a pick they make is kept.
+// CR-7: the groups of Our bills with them are labelled as Issues labels a list's groups (the small-capital kicker, " · N").
 import { S, DB, DEMO } from '../staff6/data.js';
 import { billRef } from '../staff6/model.js';
 import { esc, ic, btn, billName, posPill, quiet } from './parts.js';
@@ -64,8 +68,10 @@ function staffHTML(l) {
 function switchHTML(l, me) {
   const { ob, none, view } = viewOf(l, me);
   return `<div class="law-sw"><span class="law-k" id="lawShowL">Showing</span>${seg([{ key: 'mine', label: 'Mine', count: ob.yours, on: view === 'mine', disabled: none }, { key: 'everyone', label: 'Everyone', count: ob.team, on: view === 'everyone' }], { label: 'Showing the bills', name: 'view' })}</div>`
-    + (none ? `<p class="law-mut law-none">You lead none of the bills with them.</p>` : '');
+    + (none ? `<p class="law-mut law-none">You lead none of the bills with them, so this shows the whole team’s.</p>` : '');
 }
+// the bills under "Now with <surname>" as this person sees them now (Mine or Everyone); Log a talk lists them first (WALKF-2)
+const nowBills = (l, me) => [...new Set(D.nowItems(l, viewOf(l, me).view === 'everyone' ? 'team' : 'yours', me).filter(it => it.kind !== 'followup' && it.b).map(it => it.b))];
 function nowHTML(l, me, ctx) {
   const { view } = viewOf(l, me), team = view === 'everyone';
   // follow-ups are said once, in Notes, so they are not listed here (staff7/legislator.js:39)
@@ -92,7 +98,7 @@ function billsHTML(l, me) {
   const n = groups.reduce((a, g) => a + g[2].length, 0);
   const lead = b => { const w = D.leadName(b); return w === 'No lead' ? 'Nobody leads it yet' : D.isYours(b, me) ? 'You lead it' : `${firstName(w)} leads it`; };
   const rows = bs => bs.map(b => `<li class="law-b" data-bill="${esc(b.id)}"><div class="law-bm"><p class="law-bn">${billName(b, { href: billHref(b) })} ${posPill(b)}</p><p class="law-mut">${esc(D.whereWords(b))}${team ? ` · ${esc(lead(b))}` : ''}</p></div><div class="law-bs">${stanceCell(l, b)}</div></li>`).join('');
-  const group = ([k, w, bs], i) => `<details class="law-bg" data-g="${k}"${i === 0 || bs.some(b => b.id === P.stance) ? ' open' : ''}><summary><h3 class="law-bgh">${esc(w)} <span class="count">${bs.length}</span></h3>${ic('chevron-down', 'chev')}</summary><ul class="law-bills">${rows(bs)}</ul></details>`;
+  const group = ([k, w, bs], i) => `<details class="law-bg" data-g="${k}"${i === 0 || bs.some(b => b.id === P.stance) ? ' open' : ''}><summary><h3 class="kick law-gh law-bgh">${esc(w)} <span class="law-n">· ${bs.length}</span></h3>${ic('chevron-down', 'chev')}</summary><ul class="law-bills">${rows(bs)}</ul></details>`;
   return `<section class="law-sec" aria-labelledby="lawBillsH"><h2 class="law-h2" id="lawBillsH" tabindex="-1">Our bills with them <span class="count">${n}</span></h2>`
     + (n ? groups.map(group).join('') : quiet(team ? 'No bill the team tracks is with them now.' : 'You lead none of the bills with them.')) + `</section>`;
 }
@@ -103,7 +109,7 @@ export function lawmakerPane(l, ctx) {
   if (P.leg !== l.id) { Object.assign(P, { leg: l.id, talk: !!(TALK[l.id]?.body || '').trim(), stance: '', form: '', staff: false, all: false, lf: 'all' }); }   // words typed before they left are still there (S-11)
   // R-409 ENG-1: live, this lawmaker's notes are read on the first look, so their talks (and one just saved) show; never on the practice copy
   if (!DEMO && !S.legNotes?.[l.id] && !P.loading) { P.loading = true; Promise.resolve().then(() => DB.legNotes(l.id)).then(() => { P.loading = false; ctx.refresh(); }, () => { P.loading = false; }); }
-  const html = `${headHTML(l)}${contactHTML(l)}<div id="lawTalkBox">${P.talk ? talkFormHTML(l, TALK[l.id]) : ''}</div>`
+  const html = `${headHTML(l)}${contactHTML(l)}<div id="lawTalkBox">${P.talk ? talkFormHTML(l, TALK[l.id], { now: nowBills(l, me) }) : ''}</div>`
     + `<div class="law-main">${switchHTML(l, me)}${nowHTML(l, me, ctx)}${billsHTML(l, me)}${P.loading ? quiet('Reading the team’s notes…', { icon: 'clock' }) : notesHTML(l, P)}</div>`;
   return { html, bind: el => bindPane(el, l, ctx) };
 }

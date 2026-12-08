@@ -2,9 +2,10 @@
    (#/committees, #/committee/<code>). Only these pages' own rules, every class starting .law-; colours, fonts and sizes from tokens.css. */
 
 /* ---- the initials circle (no photo: the Capitol's photos are on its own server, see lawmaker_parts.js) ---- */
-.law-ph { display: inline-grid; place-items: center; flex: none; width: 36px; height: 36px; border-radius: 50%; background: var(--gsoft); color: var(--green); font: 700 var(--t-14)/1 var(--sans); letter-spacing: .02em; }
-.law-ph.md { width: 56px; height: 56px; font: 600 var(--t-20)/1 var(--serif); }
-.law-ph.lg { width: 72px; height: 72px; font: 600 var(--t-28)/1 var(--serif); }
+/* R-431 CR-11: one face (sans 700) and two sizes, 32px in rows and cards and 72px on their own page; a blue ground (--bsoft), never the
+   teammates' green (--gsoft, base.css .av), so a lawmaker never reads as one of the team */
+.law-ph { display: inline-grid; place-items: center; flex: none; width: 32px; height: 32px; border-radius: 50%; background: var(--bsoft); color: var(--blue); font: 700 var(--t-14)/1 var(--sans); letter-spacing: .02em; }
+.law-ph.lg { width: 72px; height: 72px; font: 700 var(--t-28)/1 var(--sans); }
 .law-ph.law-phi { background: var(--paper-2); color: var(--green); }
 .law-ph svg { width: 18px; height: 18px; }
 
@@ -41,13 +42,15 @@
 .law-rn { display: block; font-weight: 600; line-height: 1.3; }
 .law-rs { display: block; color: var(--mut); font-size: var(--t-16); line-height: 1.35; }
 .law-places { display: grid; gap: 2px; margin: 0 calc(var(--s3) * -1) var(--s3); padding-bottom: var(--s3); border-bottom: 1px solid var(--line); }
+.law-list > .law-places:last-child { border-bottom: 0; }   /* a laptop's Directory: the list is not drawn under the places (CR-3) */
 .law-by { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2) var(--s3); margin: var(--s3) 0 var(--s1); }
 .law-jump { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--s4); }
 .law-jump .btn.link { font-size: var(--t-16); }
 .law-found { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 var(--s3); color: var(--mut); }
 .law-g { margin-top: var(--s5); }
-.law-gh { padding: 0 0 var(--s1); font: 700 var(--t-14)/1.4 var(--sans); letter-spacing: var(--track); text-transform: uppercase; color: var(--mut); }
-.law-gh .count { font-size: var(--t-14); }
+/* a list's group label, in the one style Issues uses (issues.css .iss-gh and .iss-n): the small-capital kicker (base.css .kick), then " · N" */
+.law-gh { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 6px; margin: 0 0 var(--s1); }
+.law-n { font-weight: 400; letter-spacing: 0; text-transform: none; font-size: var(--t-14); }
 .law-why { color: var(--mut); font-size: var(--t-14); margin-bottom: var(--s1); }
 .law-rows { display: grid; gap: 1px; margin: 0 calc(var(--s3) * -1); }
 .law-nomatch { margin-top: var(--s4); }
@@ -56,12 +59,12 @@
 .law-dh { font: 500 var(--t-32)/var(--lh-tight) var(--serif); }
 .law-dir > .lede { margin-bottom: var(--s5); }
 .law-dir > .law-find { max-width: 520px; }
-.law-mine { margin-bottom: var(--s6); padding: var(--s5) var(--s6); background: var(--gsoft); border: 1px solid var(--gline); border-radius: var(--r-card); }
+.law-mine { margin-bottom: var(--s6); padding: var(--s5) var(--s6); background: var(--card); border: 1px solid var(--line); border-radius: var(--r-card); }
 .law-mh { font: var(--h3); }
 .law-mine > .law-mut { margin-top: var(--s1); font-size: var(--t-16); }
 .law-mcs { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: var(--s4) var(--s6); margin-top: var(--s4); }
 .law-mc { display: flex; align-items: flex-start; gap: var(--s3); cursor: pointer; }
-.law-mc .law-ph { background: var(--card); }
+
 .law-mct { min-width: 0; }
 .law-mct .law-mut { font-size: var(--t-16); line-height: 1.4; margin-top: 2px; }
 .law-cn { font: 600 var(--t-17)/1.3 var(--sans); }
@@ -69,7 +72,7 @@
 .law-cn a:hover { color: var(--green); text-decoration: underline; }
 .law-dbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s3); margin-bottom: var(--s5); }
 .law-ds + .law-ds { margin-top: var(--s7); }
-.law-dsh { font: var(--h2); margin-bottom: var(--s4); }
+.law-dsh { margin-bottom: var(--s3); }
 .law-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: var(--s4); }
 .law-card { display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-rows: 1fr auto; gap: var(--s2) var(--s4); padding: var(--s5); background: var(--card); border: 1px solid var(--line); border-radius: var(--r-card); cursor: pointer; transition: border-color var(--fast); }
 .law-card:hover { border-color: var(--gline); }
@@ -80,6 +83,21 @@
 .law-card > .law-rch { grid-column: 1 / -1; align-self: end; }
 .law-rch { display: flex; flex-wrap: wrap; gap: 0 var(--s5); }
 .law-reach { display: inline-flex; align-items: center; gap: 6px; min-height: var(--tap); font-size: var(--t-16); white-space: nowrap; }
+/* a phone's Directory: one row each, Call and Email as two 44px buttons on the right (R-431 CR-10) */
+.law-drows { display: grid; }
+.law-dr { display: flex; align-items: center; gap: var(--s3); padding: var(--s3) 0; border-top: 1px solid var(--line); cursor: pointer; }
+.law-dr:first-child { border-top: 0; padding-top: 0; }
+.law-drm { flex: 1; min-width: 0; }
+.law-drn { font: 600 var(--t-17)/1.3 var(--sans); }
+.law-drn a { color: var(--ink); text-decoration: none; }
+.law-drn a:hover { color: var(--green); text-decoration: underline; }
+.law-drd { color: var(--mut); font-weight: 400; font-size: var(--t-16); }
+.law-drs { margin-top: 2px; color: var(--mut); font-size: var(--t-16); line-height: 1.35; }
+.law-drs .law-tag { margin: 0 0 0 var(--s1) !important; vertical-align: 1px; }
+.law-ibs { display: flex; flex: none; gap: var(--s2); }
+.law-ib { display: grid; place-items: center; width: var(--tap); height: var(--tap); border: 1px solid var(--edge); border-radius: var(--r-btn); background: var(--card); color: var(--green); }
+.law-ib:hover { border-color: var(--green); }
+.law-ib svg { width: 20px; height: 20px; }
 
 /* ---- one lawmaker ---- */
 .law-head { display: flex; align-items: flex-start; gap: var(--s5); margin-top: var(--s2); }
@@ -123,7 +141,7 @@
 .law-bg > summary .chev { width: 20px; height: 20px; color: var(--mut); transition: transform var(--fast) var(--ease); }
 .law-bg[open] > summary .chev { transform: rotate(180deg); }
 .law-bg > summary:hover .law-bgh { color: var(--green); }
-.law-bgh { font: var(--h3); }
+.law-bgh { margin: 0; }
 .law-bills { padding-bottom: var(--s3); }
 .law-b { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, auto); align-items: start; gap: var(--s2) var(--s5); padding: var(--s3) 0; border-top: 1px solid var(--line); }
 .law-b:first-child { border-top: 0; }
@@ -197,9 +215,9 @@
 @media (max-width: 899px) {
   .law-seg button { min-height: var(--tap); padding: 0 var(--s3); }
   .law-head { gap: var(--s4); }
-  .law-ph.lg { width: 56px; height: 56px; font-size: var(--t-24); }
+
   .law-acts .btn { flex: 1 1 auto; }
   .law-acts .btn.filled { flex-basis: 100%; }
   .law-cards { grid-template-columns: minmax(0, 1fr); }
-  .law-m > .law-rch { margin-left: calc(36px + var(--s3)); }
+  .law-m > .law-rch { margin-left: calc(32px + var(--s3)); }
 }

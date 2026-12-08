@@ -21,6 +21,11 @@
 # R-431 check L1: on a coming hearing an admin (NT, JS) has "Add a teammate" under who is going, as staff7's hearing page has: a fold of
 # the team's names, the viewer first; a name puts that person on the list (said in a toast, with Undo) and again takes them off; the fold
 # stays open and the name keeps the focus through the redraw; Escape closes the fold and stays. Nobody else sees it.
+# R-431 fix round (WALKL-1, WALKA-1): a bill we only monitor, or with no position, has no testimony planned (the steps hold no write step
+# for it), so it is never a testimony time on the week, nor a letter that "you" write: its hearing still shows, as a hearing. Here staff8
+# differs from staff7 on purpose: staff7's week lists a testimony time for those bills although its steps hold none, so the match below
+# leaves them out of staff7's testimony times. Every letter on the week is a planned one, and every letter that waits on the viewer's
+# writing is a step of theirs. James's SB 17 hearing page says "No testimony is planned for this hearing." in the bill page's words.
 #   python3 tests/staff8_calendar.py [base] [--quick] [--shots]
 #   base defaults to http://127.0.0.1:8872 ; --quick is KR only at 1440x900 and 390x844 ; --shots saves the pages into shots-r431/links/calendar-*
 import os, re, sys
@@ -59,15 +64,34 @@ CHECK = """() => { const main = document.querySelector('main'), seen = e => { co
     s7: [...main.querySelectorAll('a[href*="staff7"]')].length, words7: /staff7/i.test(words) }; }"""
 # staff7's own calendar model for the same person, view and week, beside what staff8's week shows
 XCHECK = """async ([who, w]) => {
-  const [{ calendarModel }, { stepsFor }, { S }] = await Promise.all([import('/staff7/calendar.js'), import('/staff7/steps.js'), import('/staff6/data.js')]);
+  const [{ calendarModel }, { stepsFor }, { S }, { draftFor }] = await Promise.all([import('/staff7/calendar.js'), import('/staff7/steps.js'), import('/staff6/data.js'), import('/staff7/bill_words.js')]);
+  // WALKL-1: only letters the steps plan (a position other than Monitor, or a letter sent, sent back or filed) are testimony times
+  const planned = r => (!!r.b.position && r.b.position !== 'monitor') || (d => !!d && (d.status === 'filed' || !!d.submitted_at || !!d.review_note))(draftFor(r.h, r.b));
   const me = window.__staff8.ctx.me, people = S.advocates.filter(a => a.is_active !== false), q = new URLSearchParams();
   if (who) q.set('who', who === 'everyone' ? 'all' : who); if (w) q.set('w', w);   // staff7 calls Everyone 'all'
   const m = calendarModel({ me, open: stepsFor(me), rt: { r: 'calendar', name: 'calendar', id: '', parts: [], q }, people, phone: false }).weekOf;
   const num = b => String(b.bill_number).replace(/\\s/g, ''), last = a => decodeURIComponent(a.getAttribute('href').split('?')[0].split('/').pop());
-  const want = { mon: m.mon, hear: m.sits.map(s => `${s.h.id}@${s.day}`).sort(), due: [...new Set(m.tds.flatMap(g => g.rows.map(r => `t-${num(r.b)}-${r.h.id}`)))].sort() };
+  const want = { mon: m.mon, hear: m.sits.map(s => `${s.h.id}@${s.day}`).sort(), due: [...new Set(m.tds.flatMap(g => g.rows.filter(planned).map(r => `t-${num(r.b)}-${r.h.id}`)))].sort() };
   const got = { hear: [...document.querySelectorAll('main .cal-wk a.cal-hr')].map(a => `${last(a)}@${a.closest('.cal-day').getAttribute('aria-labelledby').slice(3)}`).sort(),
     due: [...document.querySelectorAll('main .cal-wk a.cal-lt')].map(last).sort() };
   return { want, got }; }"""
+
+# WALKL-1, WALKA-1: on the person's own week, every letter is planned (the rule written here on its own, from the steps) and every open
+# letter waiting on the viewer's writing is a write step of theirs; on the screen no letter is a bill with no testimony planned
+PLANNED = """async () => { const ctx = window.__staff8.ctx, { S } = await import('/staff6/data.js'), { draftFor } = await import('/staff7/bill_words.js'), C = await import('/staff8/calendar_model.js');
+  const steps = ctx.steps(), me = ctx.me.id, probs = [], takes = b => !!b && !!b.position && b.position !== 'monitor';
+  const sent = (b, h) => { const d = h ? draftFor(h, b) : null; return !!d && (d.status === 'filed' || !!d.submitted_at || !!d.review_note); };
+  const num = b => String(b.bill_number).replace(/\\s/g, ''), wm = C.weekModel(ctx, C.whoFrom('', ctx));
+  for (const L of wm.letters) {
+    if (!takes(L.b) && !sent(L.b, L.h)) probs.push(`no testimony planned: ${num(L.b)}`);
+    if (L.open && L.ids.includes(me) && ['not-started', 'writing', 'sent-back'].includes(L.st.base) && !steps.some(s => (s.kind === 'write' || s.kind === 'resubmit') && s.bill && s.bill.id === L.b.id && s.hearing && String(s.hearing.id) === String(L.h.id)))
+      probs.push(`yours to write with no write step: ${num(L.b)}`); }
+  for (const a of document.querySelectorAll('main a.cal-lt')) { const k = /t-([A-Za-z]+\\d+)-([^?]+)/.exec(decodeURIComponent(a.getAttribute('href') || '')); if (!k) continue;
+    const b = (S.bills || []).find(x => num(x) === k[1]), h = (S.hearings || []).find(x => String(x.id) === k[2]);
+    if (b && !takes(b) && !sent(b, h)) probs.push(`on screen: ${k[1]}`); }
+  return { probs, n: wm.letters.length, lt: [...document.querySelectorAll('main a.cal-lt .cal-no')].map(e => e.innerText.trim()),
+    hr: [...document.querySelectorAll('main a.cal-hr')].map(a => (a.getAttribute('title') || '') + ' ' + a.innerText).join(' | ') }; }"""
+MONITOR = {'JM': ['SB 17'], 'NT': ['HB 1878', 'HB 1864']}   # bills we only monitor with a hearing this week: hearings, never testimony
 
 def check(pg, errs, bad, tag, h, phone):
     c = pg.evaluate(CHECK)
@@ -224,6 +248,23 @@ with sync_playwright() as p:
                 elif snap and v == '' and not wk: shot(pg, f'{size}-week-mine-{who}.png')
 
             pg.evaluate(GO, '#/calendar')
+            pl = pg.evaluate(PLANNED)
+            ok(not pl['probs'], f"{tag} WALKL-1/WALKA-1: every letter on the week is planned, and every one waiting on my writing is my write step ({pl['n']} letters){': ' + '; '.join(pl['probs'][:3]) if pl['probs'] else ''}")
+            if not phone:
+                for no in MONITOR.get(who, []):
+                    ok(no not in pl['lt'] and no in pl['hr'], f"{tag} WALKL-1/WALKA-1: {no}, a bill we only monitor, shows as a hearing and never as testimony due ({pl['lt']})")
+            if who == 'JM' and (w, hgt) == (1440, 900):
+                # James's SB 17 hearing: no testimony planned, in the bill page's words; its old testimony address says the same, with no clock
+                hid = pg.evaluate("() => { const S = window.__staff8.ctx.S, b = S.bills.find(b => b.bill_number.replace(/\\s/g, '') === 'SB17'); return S.hearings.find(h => h.bill_id === b.id && new Date(h.scheduled_at) > Date.now()).id; }")
+                pg.evaluate(GO, f'#/calendar/hearing/{hid}'); check(pg, errs, bad, tag, f'#/calendar/hearing/{hid}', phone)
+                t = pg.evaluate("() => document.querySelector('main .cal-hearing')?.innerText || ''")
+                ok('No testimony is planned for this hearing.' in t and 'We monitor this bill, so no testimony is planned.' in t and 'write it' not in t and 'Not started' not in t and 'See where it stands' not in t,
+                   f'{tag} WALKL-1: the SB 17 hearing says no testimony is planned, in the bill page\'s words, with no writer and no state [{t[:160]!r}]')
+                if snap: shot(pg, 'laptop-hearing-monitor-JM.png', full=True)
+                pg.evaluate(GO, f'#/calendar/due/t-SB17-{hid}'); check(pg, errs, bad, tag, f'#/calendar/due/t-SB17-{hid}', phone)
+                d = pg.evaluate("() => ({ t: document.querySelector('main .cal-due')?.innerText || '', clock: !!document.querySelector('main .cal-due .card-clock') })")
+                ok('We monitor this bill, so no testimony is planned.' in d['t'] and not d['clock'] and 'write it' not in d['t'], f"{tag} WALKL-1: SB 17's testimony address says no testimony is planned, with no clock [{d['t'][:120]!r}]")
+                pg.evaluate(GO, '#/calendar')
             if not phone:
                 # ---- the arrows and Today
                 r = pg.evaluate(CLICK, '#calNext'); h1 = pg.evaluate("() => document.querySelector('main h1')?.innerText")

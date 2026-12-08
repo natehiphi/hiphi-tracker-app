@@ -340,11 +340,13 @@ input:focus-visible, textarea:focus-visible, select:focus-visible { outline-offs
 }
 
 /* ---- the toast ---- */
-.toast { position: fixed; left: 50%; bottom: var(--s6); z-index: 30; display: flex; align-items: center; gap: var(--s4); max-width: min(560px, calc(100vw - 24px)); padding: var(--s2) var(--s5); min-height: 52px; background: var(--ink); color: var(--white); border-radius: var(--r-box); box-shadow: var(--pop); opacity: 0; visibility: hidden; transform: translate(-50%, 8px); transition: opacity var(--slow) var(--ease), transform var(--slow) var(--ease), visibility 0s var(--slow); }
+/* It sits above any docked row too: a page whose dock stays at the foot of the screen (public mode's) sets --dock-h on the root, the
+   height the dock takes there, while it shows; with no dock it is 0 (R-431 fix round). */
+.toast { position: fixed; left: 50%; bottom: calc(var(--s6) + var(--dock-h, 0px)); z-index: 30; display: flex; align-items: center; gap: var(--s4); max-width: min(560px, calc(100vw - 24px)); padding: var(--s2) var(--s5); min-height: 52px; background: var(--ink); color: var(--white); border-radius: var(--r-box); box-shadow: var(--pop); opacity: 0; visibility: hidden; transform: translate(-50%, 8px); transition: opacity var(--slow) var(--ease), transform var(--slow) var(--ease), visibility 0s var(--slow); }
 .toast.on { opacity: 1; visibility: visible; transform: translate(-50%, 0); transition-delay: 0s; }
 .toast .btn.link { color: var(--white); font-weight: 700; padding: 0 var(--s2); margin-right: calc(var(--s3) * -1); }
 .toast .btn.link:focus-visible { outline-color: var(--white); }
-@media (max-width: 899px) { .toast { bottom: calc(var(--tabs-h) + var(--s3) + env(safe-area-inset-bottom, 0px)); width: max-content; } }
+@media (max-width: 899px) { .toast { bottom: calc(var(--tabs-h) + var(--s3) + env(safe-area-inset-bottom, 0px) + var(--dock-h, 0px)); width: max-content; } }
 
 /* ---- the frame's own pages: not found, done, staff7, the gate ---- */
 .msg { max-width: var(--measure); margin: var(--s8) auto 0; }

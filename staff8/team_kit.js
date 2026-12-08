@@ -12,6 +12,9 @@ export const billHref = b => `#/bill/${enc(String(b.bill_number).replace(/\s/g, 
 export const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 /** teamTabs(view) -> the two ways to look at the team: 'one' | 'many' */
 export const teamTabs = view => tabs([{ label: 'One at a time', href: '#/team', on: view === 'one' }, { label: 'Many at once', href: '#/team/many', on: view === 'many' }], { label: 'How to look at the team' });
+/** groupHead(id, label, n) -> a list's group label in the one style the Issues page uses (staff8/issue_list.js and issues.css: .iss-gh and
+ *  .iss-n; R-431 review CR-7): the small-capital kicker at 700, then the count after " · " ("LATE OR DUE WITHIN A DAY · 6"). data-n holds the number. */
+export const groupHead = (id, label, n) => `<h2 class="kick team-gh" id="${esc(id)}">${esc(label)} <span class="team-n" data-n="${n}">· ${n}</span></h2>`;
 /** setLabel(button, words): parts.js btn() keeps its words in a span */
 export const setLabel = (el, words) => { if (!el) return; const s = el.querySelector('span'); if (s) s.textContent = words; else el.textContent = words; };
 

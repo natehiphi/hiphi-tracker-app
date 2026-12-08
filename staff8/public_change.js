@@ -11,12 +11,13 @@ import { testimonyDue, dateY } from '../staff7/bill_words.js';
 import { billName as nameWords, billNo } from '../staff7/steps.js';
 import { decidePublicChangeV7, publicStateOf, publishPosition, barMet, AFTER_APPROVE, AFTER_PUBLISH, HEAD_APPROVE, HEAD_PUBLISH, APPROVE_BUTTON, SEND_BACK_BUTTON,
   PUBLISH_BUTTON, SEND_BACK_NOTE_LABEL, SEND_BACK_NOTE_HELP, sendBackHears, ON_SITE_AFTER_APPROVE, PUBLISH_IN_10, SEND_BACK_IN_10, CANCEL, APPROVED_TOAST, SENT_BACK_TOAST,
-  WORDS_ON_SITE_TOAST, barRefusal, hearingLine, pubPositionWords, ASK_LABEL, POINTS_LABEL, POINTS_NOW, POSITION_LABEL, CHANGE_NOW_HEAD, changeHead, partName, LEG_TITLE_ONLY,
-  NOTHING_THERE, TAKEN_OUT, NO_LAST_DAY, NO_WORD_CHANGE, sentThis, changedOurs, ownSaved, positionCheck, teamAlreadySees, posWord, CHANGE_NAMES, OTHER_LABELS,
-  ASK_EXPIRED_CHANGE, CHANGED_HELP, ONLY_ADMIN, BILL_WORDS_LINK, BACK_PUBLIC, GONE_CHANGE, DECIDED_BY, CHANGED_SINCE, NOT_TRACKED, TAKEN_BACK_HELP, waitingLine, pointLabel,
+  WORDS_ON_SITE_TOAST, barRefusal, pubPositionWords, ASK_LABEL, POINTS_LABEL, POINTS_NOW, POSITION_LABEL, CHANGE_NOW_HEAD, changeHead, partName, LEG_TITLE_ONLY,
+  NOTHING_THERE, TAKEN_OUT, NO_LAST_DAY, NO_WORD_CHANGE, positionCheck, teamAlreadySees, posWord, CHANGE_NAMES,
+  ASK_EXPIRED_CHANGE, CHANGED_HELP, ONLY_ADMIN, BILL_WORDS_LINK, BACK_PUBLIC, GONE_CHANGE, DECIDED_BY, CHANGED_SINCE, NOT_TRACKED, TAKEN_BACK_HELP, pointLabel,
   YES_WORD, NO_WORD, YOU_CHANGED_POS, NOW_LEGISLATURE, isFirstWords } from '../staff7/public_data.js';
 import { esc, ic, btn, avatar, billName } from './parts.js';
-import { TEN, $, txt, normNo, findBill, firstOf, same, WORD_KEYS, billWords, billHref, changeHref, trackerBill, publicWords, keep, repaint, shell, empty, side, preview, goBtn, dock, grow, growAll } from './public_parts.js';
+import { TEN, $, txt, normNo, findBill, firstOf, same, WORD_KEYS, billWords, billHref, changeHref, trackerBill, publicWords, keep, repaint, shell, empty, side, preview, goBtn, dock, grow, growAll,
+  hearWords, waitWords, sentThisWords, changedOursWords, ownSavedWords, itemName, topicLabel, fieldLabel } from './public_parts.js';   // staff7's lines in staff8's day words (R-431 review WALKL-2)
 
 const POS = 'position-';
 let cur = null, ctx = null;      // the page as drawn: { id, model, noteOpen, note, status }
@@ -61,7 +62,7 @@ function build(id) {
 function buildItem(m, pc) {
   const me = S.me, row = pc.kind === 'issue' ? (S.issues || []).find(x => x.id === pc.target_id) : (S.lists || []).find(x => x.id === pc.target_id);
   if (!row) { m.gone = GONE_CHANGE; return m; }
-  m.item = { name: row.name || row.title || '', row };
+  m.item = { name: itemName(row), row };
   if (pc.status !== 'waiting') { m.state = pc.status === 'withdrawn' && pc.proposed_by === me.id ? 'taken' : 'decided'; m.by = firstOf(pc.decided_by); return m; }
   m.parts = [{ kind: 'item', pc }];
   m.own = pc.proposed_by === me.id;
@@ -94,16 +95,22 @@ export function changePage(id, rt, c) {
     cur = { id, model: build(id), noteOpen: !!kept, note: kept ? kept.note : '', status: '' };
   }
   const m = cur.model, about = m.bill ? billWords(m.bill) : m.item ? m.item.name : '';
-  const title = `${headOf(m)}${about ? ' · ' + about : ''}`;
+  const title = `${h1Of(m)}${about ? ' · ' + about : ''}`;
   if (m.gone || m.state || !m.admin) return { title, name: 'the public change', gone: !!(m.gone || m.state), html: emptyHTML(m, about), tick() {} };
   return { title, name: 'the public change', html: pageHTML(m, about), bind, tick() {} };
 }
-const headOf = m => m.own ? HEAD_PUBLISH : HEAD_APPROVE;
+// A page that holds two changes (a bill's words and its position) says so, on its h1 and its button (R-431 review WALKA-8); one keeps its words.
+const TWO_APPROVE = 'Approve two changes', TWO_PUBLISH = 'Publish two changes', APPROVE_BOTH = 'Approve both';
+const headOf = m => m.parts.length > 1 ? (m.own ? TWO_PUBLISH : TWO_APPROVE) : m.own ? HEAD_PUBLISH : HEAD_APPROVE;
+const goLabel = m => m.own ? PUBLISH_BUTTON : m.parts.length > 1 ? APPROVE_BOTH : APPROVE_BUTTON;
+// A change already decided says so on its h1, and one taken back by its writer says that (R-431 review WALKA-5); someone who is not an
+// admin, or a change no longer here, keeps "Approve a public change"; else the page's own head.
+const h1Of = m => m.state === 'decided' ? DECIDED_BY(m.by) : m.state === 'taken' ? 'Taken back' : m.gone || !m.admin ? HEAD_APPROVE : headOf(m);
 const leaveOf = m => m.bill ? trackerBill(m.bill) : '#/';
 function bind() { const root = $('pubRoot'); if (!root) return; root.addEventListener('input', onInput); root.addEventListener('click', onClick); growAll(); }
 
 function pageHTML(m, about) {
-  return shell({ ctx, about, leave: leaveOf(m), cls: 'pub-change', body: `<div class="pub-grid${m.item ? ' pub-one' : ''}">${formHTML(m)}${m.item ? '' : side(previewHTML(m))}</div>`,
+  return shell({ ctx, leave: leaveOf(m), cls: 'pub-change', body: `<div class="pub-grid${m.item ? ' pub-one' : ''}">${formHTML(m)}${m.item ? '' : side(previewHTML(m))}</div>`,
     dock: `<div class="pub-dock-in" id="pubDockIn">${dockHTML(m)}</div>` });
 }
 // Not an admin, or the change is gone or decided: a calm line and the ways on (design 8, 10.8).
@@ -111,9 +118,9 @@ function emptyHTML(m, about) {
   const links = [m.bill && !m.gone ? btn({ label: BILL_WORDS_LINK, kind: 'link', href: billHref(m.bill) }) : '', btn({ label: BACK_PUBLIC, kind: 'link', href: '#/public' })].filter(Boolean);
   let lines;
   if (m.gone) lines = [m.gone];
-  else if (m.state) lines = [m.state === 'taken' ? TAKEN_BACK_HELP : DECIDED_BY(m.by)];
-  else { const mine = m.parts.map(p => p.pc).find(x => x && x.proposed_by === S.me?.id); lines = [ONLY_ADMIN, mine ? waitingLine(mine) : '']; }
-  return empty({ ctx, h1: HEAD_APPROVE, lines, links, about, leave: leaveOf(m) });
+  else if (m.state) lines = m.state === 'taken' ? [TAKEN_BACK_HELP.replace(/^Taken back\.\s*/, '')] : [];   // the h1 says it (h1Of)
+  else { const mine = m.parts.map(p => p.pc).find(x => x && x.proposed_by === S.me?.id); lines = [ONLY_ADMIN, mine ? waitWords(mine) : '']; }
+  return empty({ ctx, h1: h1Of(m), lines, links, about, leave: leaveOf(m) });
 }
 
 function formHTML(m) {
@@ -121,7 +128,7 @@ function formHTML(m) {
   out.push(`<p class="kick">Public change</p><h1 class="page-h" id="pubH1" tabindex="-1">${esc(headOf(m))}</h1>`);
   out.push(`<p class="pub-about">${B ? billName(B) : esc(m.item.name)}</p>`);
   const h = B ? hearingAhead(B) : null;
-  if (h) out.push(`<p class="pub-hear">${ic('calendar')}<span>${esc(hearingLine(h.scheduled_at, new Date(testimonyDue(h)).toISOString()))}</span></p>`);
+  if (h) out.push(`<p class="pub-hear">${ic('calendar')}<span>${esc(hearWords(h.scheduled_at, new Date(testimonyDue(h)).toISOString()))}</span></p>`);
   out.push(`<div class="pub-note${cur.status ? '' : ' is-none'}" id="pcStatus" role="status">${cur.status ? `${ic('info')}<span>${esc(cur.status)}</span>` : ''}</div>`);
   for (const p of m.parts) out.push(partHTML(m, p, multi));
   if (asksExpired(m)) out.push(`<p class="pub-note">${ic('info')}<span>${esc(ASK_EXPIRED_CHANGE)}</span></p>`);
@@ -142,8 +149,8 @@ function sentLine(p) {
   const who = mine ? 'You' : firstOf(pc.proposed_by);
   let text;
   if (p.kind === 'position' && !pc) text = YOU_CHANGED_POS;
-  else if (p.kind === 'position') text = mine ? changedOurs('You', pc.proposed_at) : changedOurs(who, pc.proposed_at);
-  else text = mine ? ownSaved(pc.proposed_at) : sentThis(who, pc.proposed_at);
+  else if (p.kind === 'position') text = changedOursWords(who, pc.proposed_at);
+  else text = mine ? ownSavedWords(pc.proposed_at) : sentThisWords(who, pc.proposed_at);
   const rest = text.startsWith(who) ? text.slice(who.length) : ` ${text}`;
   return `<p class="pub-sent">${a ? avatar(a, { small: true }) : ''}<span><b>${esc(who)}</b>${esc(rest)}</span></p>`;
 }
@@ -229,7 +236,9 @@ function itemBody(m, p) {
   for (const k of Object.keys(pc.fields || {})) {
     const a = before[k] ?? row?.[k] ?? null, b = pc.fields[k] ?? null;
     if (norm(a) === norm(b)) continue;
-    const label = OTHER_LABELS[k] || 'Other words';
+    const label = fieldLabel(k);
+    // a topic is picked whole, so it shows by its name ("Food and Nutrition"), never its key, and without a word-by-word mark (WALKA-9)
+    if (k === 'category') { const ta = a && (topicLabel(a) || a), tb = b && (topicLabel(b) || b); out.push(pair(label, ta ? esc(ta) : none(NOTHING_THERE), tb ? esc(tb) : none(TAKEN_OUT), who, own)); continue; }
     if (typeof a === 'boolean' || typeof b === 'boolean') out.push(pair(label, esc(a ? YES_WORD : NO_WORD), esc(b ? YES_WORD : NO_WORD), who, own));
     else out.push(textPair(label, norm(a), norm(b), true, who, own));
   }
@@ -262,7 +271,7 @@ function dockHTML(m) {
   if (cur.noteOpen) return dock('pcLine', SEND_BACK_IN_10, `${btn({ label: SEND_BACK_BUTTON, kind: 'filled', id: 'pcSendBack', attrs: 'aria-describedby="pcLine"' })}${btn({ label: CANCEL, kind: 'quiet', id: 'pcCancel' })}`);
   const off = offReason(m), own = m.own;
   const second = own ? '' : btn({ label: SEND_BACK_BUTTON, kind: 'quiet', id: 'pcSendOpen' });
-  return dock('pcLine', off || (own ? PUBLISH_IN_10 : ON_SITE_AFTER_APPROVE), `${goBtn(own ? PUBLISH_BUTTON : APPROVE_BUTTON, 'pcGo', !!off, 'pcLine')}${second}`);
+  return dock('pcLine', off || (own ? PUBLISH_IN_10 : ON_SITE_AFTER_APPROVE), `${goBtn(goLabel(m), 'pcGo', !!off, 'pcLine')}${second}`);
 }
 
 // ---------------------------------------------------------------------------------- the presses
@@ -296,10 +305,12 @@ function decideNow(kind, note) {
   const t = setTimeout(() => settle(key), TEN);
   pendings.set(key, { ids, t, run, back, note, id: m.id });
   const msg = kind === 'back' ? SENT_BACK_TOAST : kind === 'publish' ? WORDS_ON_SITE_TOAST : APPROVED_TOAST;
-  const undo = () => { const p = pendings.get(key); if (!p) return; clearTimeout(p.t); pendings.delete(key); keptNote = p.note ? { id: p.id, note: p.note } : null; ctx.go(p.back); };
+  // the change decided gives its place in Back's trail to the page it moves on to, and Undo gives it back, so Back never returns to a
+  // change already decided (R-431 review WALKA-5)
+  const undo = () => { const p = pendings.get(key); if (!p) return; clearTimeout(p.t); pendings.delete(key); keptNote = p.note ? { id: p.id, note: p.note } : null; ctx.go(p.back, { replace: true }); };
   // the toast is raised with the move, so the frame keeps it (and its Undo) on the page the person lands on
   ctx.toast(msg, { undo, ms: TEN });
-  ctx.go(next ? changeHref(next.id) : '#/');
+  ctx.go(next ? changeHref(next.id) : '#/', { replace: true });
 }
 // The next waiting change that no page and no pending decision holds (the order of Waiting for you).
 function nextChange(ids) {

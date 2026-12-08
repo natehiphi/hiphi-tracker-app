@@ -1,6 +1,6 @@
 // staff8 · Lawmakers (R-431 LAWMAKERS): staff7's Legislators area (R-398 pieces 12 to 14: legislators.js, leg_dir.js, legislator.js,
 // more_committees.js) in staff8's look, on staff7's leg_data.js.
-//   #/lawmakers                  the list (a find box, Mine, then House and Senate, or by committee) and, on a laptop, the Directory beside it
+//   #/lawmakers                  a phone: the list (a find box, Mine, then House and Senate, or by committee); a laptop: the find box beside the Directory
 //   #/lawmakers?view=directory   the Directory: everyone with their office phone and email (on a phone, a page of its own)
 //   #/lawmaker/<id>              one lawmaker (lawmaker_page.js), beside the list on a laptop
 //   #/committees, #/committee/<code>   every committee, and one committee with its members (lawmaker_cmte.js)
@@ -10,9 +10,14 @@
 // opened when someone selects legislators from the more tab ... highly organized", 22 Nov), warm: "Who your bills are with now" on top, then
 // everyone as cards By chamber, By island, By committee or A to Z, both the phone and Email on each in the quiet style (23 Nov), a
 // leadership title in words with the chamber, and "3 of your bills" as a short tag. R-409 FLOW-15: the viewer's own are "Mine", never "Yours".
+// R-431 fix round, 8 Dec (CR-3): on a laptop, while the Directory is open the left column keeps the find box and the Directory and Committees
+// rows only, so each lawmaker shows once and the Directory's switch is the one grouping on screen; the list (and its Group by) comes back
+// beside a picked lawmaker, where 21 Nov put it. "Who your bills are with now" is a plain card (--gsoft means a picked choice elsewhere).
+// CR-10: on a phone the Directory is a phone book, one row each (name and district, the seat, then Call and Email as 44px buttons); the
+// whole card is the lawmaker's own page. CR-7: a list's group labels are the small-capital kicker with " · N", as Issues draws them.
 import { esc, ic, backBar, quiet, btn } from './parts.js';
 import * as D from '../staff7/leg_data.js';
-import { lawPh, legHref, reach, seg, pressed } from './lawmaker_parts.js';
+import { lawPh, legHref, reach, reachIcons, seg, pressed } from './lawmaker_parts.js';
 import { lawmakerPane } from './lawmaker_page.js';
 import { committeesPage, committeePage } from './lawmaker_cmte.js';
 
@@ -34,7 +39,7 @@ function rowHTML(l, { picked, note } = {}) {
   const sub = note ? `District ${l.district} · ${note}` : [`District ${l.district}`, roleWords(l)].filter(Boolean).join(' · ');
   return `<a class="law-r" href="${esc(legHref(l))}" data-id="${esc(l.id)}"${on ? ' aria-current="true"' : ''}>${lawPh(l)}<span class="law-rm"><span class="law-rn">${esc(l.name)}</span><span class="law-rs">${esc(sub)}</span></span></a>`;
 }
-const groupHTML = (key, title, rows, n, lv, why = '') => `<section class="law-g" id="law-g-${esc(key)}" aria-labelledby="law-gh-${esc(key)}"><h${lv} class="law-gh" id="law-gh-${esc(key)}">${esc(title)} <span class="count">${n}</span></h${lv}>${why ? `<p class="law-why">${esc(why)}</p>` : ''}<div class="law-rows">${rows}</div></section>`;
+const groupHTML = (key, title, rows, n, lv, why = '') => `<section class="law-g" id="law-g-${esc(key)}" aria-labelledby="law-gh-${esc(key)}"><h${lv} class="kick law-gh" id="law-gh-${esc(key)}">${esc(title)} <span class="law-n">· ${n}</span></h${lv}>${why ? `<p class="law-why">${esc(why)}</p>` : ''}<div class="law-rows">${rows}</div></section>`;
 function groupsHTML(me, picked, lv) {
   const f = D.findLegs(U.q);
   if (f.q) {
@@ -52,7 +57,7 @@ function ctlHTML(me) {
   const gs = D.listGroups(me, 'name').filter(g => g.items.length);
   return by + `<p class="law-jump"><span class="law-k">Jump to</span>${gs.map(g => `<button class="btn link" type="button" data-jump="law-g-${esc(g.key)}">${esc(mineTitle(g))}</button>`).join('')}</p>`;
 }
-function listHTML(me, { picked = null, dirOn = false, h1 = false } = {}) {
+function listHTML(me, { picked = null, dirOn = false, h1 = false, rows = true } = {}) {
   const lv = h1 ? 1 : 2, total = D.allLegs().length;
   return `<div class="law-list"><h${lv} class="law-lt">Lawmakers</h${lv}>`
     + `<form class="law-find" id="lawFind" role="search" action="#"><label class="vh" for="lawIn">Find a lawmaker by name, district, town or committee</label>${ic('search')}`
@@ -61,7 +66,7 @@ function listHTML(me, { picked = null, dirOn = false, h1 = false } = {}) {
     + `<p class="vh" id="lawLive" role="status" aria-live="polite"></p>`
     + `<nav class="law-places" aria-label="Lawmakers and committees"><a class="law-r law-pl" href="${DIR}"${dirOn ? ' aria-current="true"' : ''}><span class="law-ph law-phi" aria-hidden="true">${ic('list')}</span><span class="law-rm"><span class="law-rn">Directory</span><span class="law-rs">Phones and emails for all ${total}</span></span></a>`
     + `<a class="law-r law-pl" href="#/committees"><span class="law-ph law-phi" aria-hidden="true">${ic('landmark')}</span><span class="law-rm"><span class="law-rn">Committees</span><span class="law-rs">Every House and Senate committee and its members</span></span></a></nav>`
-    + `<div id="lawCtl">${ctlHTML(me)}</div><div id="lawGroups">${groupsHTML(me, picked, lv + 1)}</div></div>`;
+    + (rows ? `<div id="lawCtl">${ctlHTML(me)}</div><div id="lawGroups">${groupsHTML(me, picked, lv + 1)}</div>` : '') + `</div>`;
 }
 
 // ---------------------------------------------------------------------------------- the Directory
@@ -80,22 +85,29 @@ function mineBlock(me, ids, lv) {
   const head = src === 'chairs' ? 'Who your bills are with now' : 'People you keep in touch with';
   const card = l => {
     const sent = src === 'chairs' ? D.chairLine(l, me) : ob(l).yours > 0 ? `Has a say on ${ob(l).yours} of your bills.` : roleWords(l);
-    return `<li class="law-mc" data-href="${esc(legHref(l))}">${lawPh(l, 'md')}<div class="law-mct"><p class="law-cn"><a href="${esc(legHref(l))}">${esc(l.name)}</a></p>${sent ? `<p class="law-mut">${esc(sent)}</p>` : ''}${reach(l)}</div></li>`;
+    return `<li class="law-mc" data-href="${esc(legHref(l))}">${lawPh(l)}<div class="law-mct"><p class="law-cn"><a href="${esc(legHref(l))}">${esc(l.name)}</a></p>${sent ? `<p class="law-mut">${esc(sent)}</p>` : ''}${reach(l)}</div></li>`;
   };
   return `<section class="law-mine" aria-labelledby="lawMineH"><h${lv} class="law-mh" id="lawMineH">${head}</h${lv}>${src === 'chairs' ? '<p class="law-mut">The chairs of the committees holding your bills.</p>' : ''}<ul class="law-mcs">${legs.map(card).join('')}</ul></section>`;
 }
-function dirCard(r, view, me, cache, q, lv) {
+function dirCard(r, view, me, cache, q, lv, phone = false) {
   const l = r.l, ob = cache.get(l.id) || (cache.set(l.id, D.ourBills(l, me)), cache.get(l.id)), more = D.seatsOf(l.id).length - 1;
   const seat = view === 'committee' ? r.seats : (D.roleLine(l) ? D.roleLine(l) + (more > 0 ? ` and${NB}${more}${NB}more` : '') : '');
-  const lead = D.leaderTitle(l), where = `${D.partyWord(l)} · ${view === 'chamber' ? '' : (l.chamber === 'S' ? 'Senate ' : 'House ')}District ${l.district}`, t = townsLine(l, q);
-  return `<li class="law-card" data-href="${esc(legHref(l))}">${lawPh(l, 'md')}<div class="law-ct"><h${lv} class="law-cn"><a href="${esc(legHref(l))}">${esc(l.name)}</a></h${lv}>`
+  const lead = D.leaderTitle(l), dist = `${view === 'chamber' ? '' : (l.chamber === 'S' ? 'Senate ' : 'House ')}District ${l.district}`;
+  if (phone) {   // CR-10: one row: the name and district, their first seat (and any leadership title), then Call and Email as two 44px buttons
+    const line = [view === 'committee' ? r.seats : D.roleLine(l), lead].filter(Boolean).join(' · ');
+    const tag = ob.yours > 0 ? ` <span class="law-tag" aria-label="Has a say on ${ob.yours} of your bills">${ob.yours} of your bills</span>` : '';
+    return `<li class="law-dr" data-href="${esc(legHref(l))}"><div class="law-drm"><h${lv} class="law-drn"><a href="${esc(legHref(l))}">${esc(l.name)}</a> <span class="law-drd">· ${esc(dist)}</span></h${lv}>`
+      + `${line || tag ? `<p class="law-drs">${esc(line)}${tag}</p>` : ''}</div>${reachIcons(l)}</li>`;
+  }
+  const where = `${D.partyWord(l)} · ${dist}`, t = townsLine(l, q);
+  return `<li class="law-card" data-href="${esc(legHref(l))}">${lawPh(l)}<div class="law-ct"><h${lv} class="law-cn"><a href="${esc(legHref(l))}">${esc(l.name)}</a></h${lv}>`
     + `<p class="law-cd">${esc(where)}</p>${t ? `<p class="law-mut">${esc(t)}</p>` : ''}${lead ? `<p class="law-cl">${esc(lead)}</p>` : ''}${seat ? `<p class="law-mut">${esc(seat)}</p>` : ''}`
     + `${ob.yours > 0 ? `<p class="law-tag" aria-label="Has a say on ${ob.yours} of your bills">${ob.yours} of your bills</p>` : ''}</div>${reach(l)}</li>`;
 }
-function dirBody(me, ids, lv) {
+function dirBody(me, ids, lv, phone = false) {
   const secs = D.directorySections(U.view, ids), cache = new Map(), q = ids ? U.q : '';
   if (!secs.length) return `<div class="law-nomatch">${quiet('No one matches.', { icon: 'search' })}<p class="law-mut">Try a name, a district number, a town or a committee.</p></div>`;
-  return secs.map(s => `<section class="law-ds" aria-labelledby="law-ds-${esc(s.key)}"><h${lv} class="law-dsh" id="law-ds-${esc(s.key)}">${esc(s.title)} <span class="count">${s.count}</span></h${lv}><ul class="law-cards">${s.rows.map(r => dirCard(r, U.view, me, cache, q, lv + 1)).join('')}</ul></section>`).join('');
+  return secs.map(s => `<section class="law-ds" aria-labelledby="law-ds-${esc(s.key)}"><h${lv} class="kick law-gh law-dsh" id="law-ds-${esc(s.key)}">${esc(s.title)} <span class="law-n">· ${s.count}</span></h${lv}><ul class="${phone ? 'law-drows' : 'law-cards'}">${s.rows.map(r => dirCard(r, U.view, me, cache, q, lv + 1, phone)).join('')}</ul></section>`).join('');
 }
 const countText = (ids, total) => ids ? `${ids.size} of ${total}` : `${total} in all`;
 function dirHTML(me, { h1 = false, phone = false } = {}) {
@@ -105,7 +117,7 @@ function dirHTML(me, { h1 = false, phone = false } = {}) {
   return `<div class="law-dir"><h${lv} class="page-h law-dh" id="lawDirH">Directory</h${lv}><p class="lede">Everyone in the Senate and House, and the quickest way to reach each one.</p>${find}`
     + `<div id="lawDirMine">${mineBlock(me, ids, lv + 1)}</div>`
     + `<div class="law-dbar">${seg(VIEWS.map(([k, w]) => ({ key: k, label: w, on: U.view === k })), { label: 'Show the directory', name: 'dview' })}<span class="law-mut" id="lawDirN">${countText(ids, total)}</span></div>`
-    + `<div id="lawDirBody">${dirBody(me, ids, lv + 1)}</div></div>`;
+    + `<div id="lawDirBody">${dirBody(me, ids, lv + 1, phone)}</div></div>`;
 }
 
 // ---------------------------------------------------------------------------------- the page
@@ -136,7 +148,7 @@ export function page(rt, ctx) {
   // the list is the page (a phone), or the list with the Directory beside it (a laptop)
   return {
     title: 'Lawmakers', name: 'Lawmakers', tick() {},
-    html: `<div class="split law"><aside class="split-list law-col" id="lawList" aria-label="Lawmakers">${phone ? backBar(ctx) : ''}${listHTML(me, { dirOn: !phone, h1: true })}</aside>`
+    html: `<div class="split law"><aside class="split-list law-col" id="lawList" aria-label="Lawmakers">${phone ? backBar(ctx) : ''}${listHTML(me, { dirOn: !phone, h1: true, rows: phone })}</aside>`
       + `<section class="split-pane" id="lawPane"${phone ? '' : ' aria-labelledby="lawDirH"'}>${phone ? '' : `<div class="wrap law-page">${backBar(ctx)}${dirHTML(me)}</div>`}</section></div>`,
     bind(root) { bindList(root.querySelector('#lawList'), ctx, {}); if (!phone) bindDir(root.querySelector('#lawPane'), ctx); },
   };
@@ -153,7 +165,7 @@ function redrawFind(ctx) {
   if ($('lawLive')) $('lawLive').textContent = f.q ? (f.total ? `${f.total} found` : 'No lawmaker matches.') : '';
   const dlv = +($('lawDirH')?.tagName.slice(1) || 2), ids = f.q ? f.ids : null;
   if ($('lawDirMine')) $('lawDirMine').innerHTML = mineBlock(me, ids, dlv + 1);
-  if ($('lawDirBody')) $('lawDirBody').innerHTML = dirBody(me, ids, dlv + 1);
+  if ($('lawDirBody')) $('lawDirBody').innerHTML = dirBody(me, ids, dlv + 1, ctx.phone);
   if ($('lawDirN')) $('lawDirN').textContent = countText(ids, total);
   for (const id of ['lawIn', 'lawDirIn']) { const b = $(id); if (b && b !== document.activeElement && b.value !== U.q) b.value = U.q; }
 }
@@ -164,8 +176,8 @@ function bindFindBox(box, ctx) {
   // Enter opens the first lawmaker found (the list's first row, else the Directory's first card)
   box.closest('form')?.addEventListener('submit', e => {
     e.preventDefault();
-    const a = document.querySelector('#lawGroups .law-r, #lawDirBody .law-card .law-cn a');
-    if (U.q.trim() && a) ctx.go(a.getAttribute('href'));
+    const a = document.querySelector('#lawGroups .law-r'), h = a ? a.getAttribute('href') : document.querySelector('#lawDirBody [data-href]')?.dataset.href;
+    if (U.q.trim() && h) ctx.go(h);
   });
 }
 // a laptop: the picked lawmaker's row stays in sight in the list column (one opened from search or a link may sit far down the list)
@@ -191,8 +203,8 @@ function bindDir(el, ctx) {
   bindFindBox(el.querySelector('#lawDirIn'), ctx);
   el.addEventListener('click', e => {
     const t = e.target.closest('[data-dview]');
-    if (t) { U.view = t.dataset.dview; pressed(t.closest('.law-seg'), 'dview', U.view); const f = D.findLegs(U.q), lv = +(document.getElementById('lawDirH')?.tagName.slice(1) || 2); el.querySelector('#lawDirBody').innerHTML = dirBody(ctx.me, f.q ? f.ids : null, lv + 1); return; }
+    if (t) { U.view = t.dataset.dview; pressed(t.closest('.law-seg'), 'dview', U.view); const f = D.findLegs(U.q), lv = +(document.getElementById('lawDirH')?.tagName.slice(1) || 2); el.querySelector('#lawDirBody').innerHTML = dirBody(ctx.me, f.q ? f.ids : null, lv + 1, ctx.phone); return; }
     if (e.target.closest('a, button')) return;   // the name, the phone and Email keep their own job
-    const c = e.target.closest('.law-card, .law-mc'); if (c && c.dataset.href && !getSelection()?.toString()) ctx.go(c.dataset.href);   // a click anywhere on a card opens the lawmaker
+    const c = e.target.closest('.law-card, .law-mc, .law-dr'); if (c && c.dataset.href && !getSelection()?.toString()) ctx.go(c.dataset.href);   // a click anywhere on a card opens the lawmaker
   });
 }

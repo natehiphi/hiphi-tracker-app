@@ -13,6 +13,10 @@
 #     no door there); the More tab pressed again on More goes to the box; at a laptop width the box is back in the bar and still suggests
 #   - the person menu: the practice people, My alerts and Help (staff8's own), Sign out greyed; Escape, a place, the phone's ways in
 #   - the practice band: one "Compare in staff7" link, a new tab, naming the same place in staff7; old staff7 addresses become staff8's
+#   - the fix round (R-431 review): on a phone More's box comes first, above the h1 (STRUCT-3); the phone's Search page has "Back to More"
+#     and the X, and every search box asks in one set of words that fit (STRUCT-9); Sort new bills lights the door it was opened from, Bills
+#     when nothing came before (STRUCT-10); More's group labels are Issues' kickers with no counts (CR-7); the toast sits above a docked row
+#     (--dock-h) on a laptop and a phone
 # Pictures of More and the menu at 1440x900 and 390x844 go to shots-r431/frame/.
 #   python3 tests/staff8_more.py [base]        base defaults to http://127.0.0.1:8872
 import os, re, sys
@@ -133,7 +137,8 @@ def more_page(br, who, w, h):
     m1, m2 = re.match(r'([\d,]+) of your teammates', s_team or ''), re.search(r'([\d,]+) bills? ha(?:s|ve) no lead', s_team or '')
     said = [int(m.group(1).replace(',', '')) if m else 0 for m in (m1, m2)]
     pg.evaluate(GO, '#/team'); pg.wait_for_timeout(200)
-    listed = pg.evaluate("() => [...document.querySelectorAll('main .team-sec h2 .count')].map(e => +e.textContent.replace(/,/g, ''))")
+    # Team's group heads come from team_kit.js groupHead() since CR-7: the number sits in data-n ("· 6" on screen); .count was the older head
+    listed = pg.evaluate("() => [...document.querySelectorAll('main .team-sec h2 [data-n], main .team-sec h2 .count')].map(e => e.dataset.n != null ? +e.dataset.n : +e.textContent.replace(/[^0-9]/g, ''))")
     ok(said == listed, f"{tag} the Team row's numbers are what Team lists for this person (late, no lead: More {said}; Team {listed})")
     ok(not errs, f'{tag}: no console errors ' + ' | '.join(errs[:2]))
     c.close()
@@ -149,7 +154,7 @@ def walk_back(br, who, w, h):
         hh, lit, bl, h1 = pg.evaluate('() => location.hash'), pg.evaluate(LIT), pg.evaluate(BACK), pg.evaluate(H1)
         pg.evaluate('() => window.__staff8.ctx.back()'); pg.wait_for_timeout(500); back = pg.evaluate('() => location.hash')
         named = bool(h1) and all(x in h1.lower() for x in r['t'].lower().split())   # the page names itself as the row does ("Look over 4 lead changes")
-        good = hh == r['h'] and lit == ('bills' if r['h'] == '#/sort' else 'more') and bl == 'Back to More' and back == '#/more' and named
+        good = hh == r['h'] and lit == 'more' and bl == 'Back to More' and back == '#/more' and named   # Sort too: the door it was opened from (STRUCT-10)
         seen.append(good)
         ok(good, f"{tag} More -> {r['t']} ({hh}, door {lit!r}, {bl!r}, h1 {h1!r}{'' if named else ' does not name it as the row does'}) -> Back -> {back}")
     ok(len(seen) >= 7, f'{tag} walked {len(seen)} places from More')
@@ -236,6 +241,60 @@ def band_and_old(br):
     ok(not moved, f"1440 KR: staff7's old addresses open staff8's own place, and Back still goes where the person came from ({moved[:3]})")
     c.close()
 
+ORDER = """() => { const w = document.querySelector('main .wrap.more'), f = document.getElementById('findIn'), h = w && [...w.querySelectorAll('h1')].find(e => e.getBoundingClientRect().width > 0);
+  return { first: !!w && !!w.firstElementChild && w.firstElementChild.matches('.more-find') && w.firstElementChild.contains(f), above: !!h && f.getBoundingClientRect().bottom <= h.getBoundingClientRect().top,
+    top: Math.round(f.getBoundingClientRect().top) }; }"""
+SRBAR = """() => { const b = document.querySelector('main .backbar'), a = b && b.querySelector('a.back'), x = b && b.querySelector('button.xbtn[data-back]'), s = document.getElementById('srIn');
+  const fit = () => { if (!s) return null; const st = getComputedStyle(s), c = document.createElement('canvas').getContext('2d'); c.font = `${st.fontStyle} ${st.fontWeight} ${st.fontSize} ${st.fontFamily}`;
+    return c.measureText(s.placeholder).width <= s.clientWidth - parseFloat(st.paddingLeft) - parseFloat(st.paddingRight); };
+  return { back: a ? a.innerText.trim() : '', x: !!x && x.getBoundingClientRect().width > 0, first: !!b && b === b.parentElement.firstElementChild, ph: s ? s.placeholder : '', fits: fit() }; }"""
+KICK = """sel => [...document.querySelectorAll(sel)].filter(e => e.getBoundingClientRect().width > 0).map(e => { const s = getComputedStyle(e);
+  return { k: [s.fontFamily, s.fontSize, s.fontWeight, s.textTransform, s.letterSpacing, s.color].join(' | '), t: e.textContent.trim(), n: !!e.querySelector('.count, [class$="-n"]') || /\\d/.test(e.textContent) }; })"""
+TOASTY = """async dock => { if (dock) document.documentElement.style.setProperty('--dock-h', dock + 'px'); else document.documentElement.style.removeProperty('--dock-h');
+  window.__staff8.toast('Saved.'); await new Promise(r => setTimeout(r, 400)); const t = document.getElementById('toast').getBoundingClientRect();
+  return Math.round(innerHeight - t.bottom); }"""
+
+def fix_round(br):
+    # STRUCT-3: on a phone More's box is the first thing on the page, above the h1; the More tab pressed again goes to it
+    c, pg, errs, bad = page_for(br, 'KR', 390, 844)
+    pg.evaluate(GO, '#/bills'); pg.locator('#bar-slot .tabbar [data-door="more"]').click(); pg.wait_for_timeout(300); o = pg.evaluate(ORDER)
+    pg.locator('#bar-slot .tabbar [data-door="more"]').click(); pg.wait_for_timeout(300); a = pg.evaluate(ACTIVE)
+    ok(o['first'] and o['above'] and o['top'] < 100 and a == 'findIn', f'390 KR STRUCT-3: one tap on More shows the box first, above the h1 ({o}); pressed again it has the focus ({a!r})')
+    # STRUCT-9: the phone's Search page opens as every opened page does, "Back to More" and the X, its box in the bar's words
+    pg.fill('#findIn', 'zzzz qqqq'); pg.keyboard.press('Enter'); pg.wait_for_timeout(800); sb = pg.evaluate(SRBAR); lit = pg.evaluate(LIT)
+    pg.locator('main .backbar .xbtn').click(); pg.wait_for_timeout(500); hh = pg.evaluate('() => location.hash')
+    ok(sb['back'] == 'Back to More' and sb['x'] and sb['first'] and sb['ph'] == 'Find a bill, issue or person' and sb['fits'] and lit == 'more' and hh == '#/more',
+       f'390 KR STRUCT-9: Search from More has Back and the X first ({sb}), More lit ({lit!r}); the X goes back to More ({hh})')
+    pg.screenshot(path=os.path.join(SHOTS, 'more_KR_390_boxfirst.png'))
+    pg.evaluate(GO, '#/search?q=HB'); pg.wait_for_timeout(600); pg.screenshot(path=os.path.join(SHOTS, 'search_KR_390.png'))   # after the page's fade-in
+    pg.set_viewport_size({'width': 320, 'height': 700}); pg.evaluate(GO, '#/search?q='); pg.wait_for_timeout(300); s3 = pg.evaluate(SRBAR)
+    side = pg.evaluate('() => document.documentElement.scrollWidth - innerWidth')
+    ok(s3['ph'] in ('Find a bill, issue or person', 'Bill, issue or person') and s3['fits'] and side <= 0, f'320 KR STRUCT-9: the Search box says the bar\'s words, whole ({s3["ph"]!r}, fits {s3["fits"]}; sideways {side}px)')
+    ok(not errs and not bad, '390 KR fix round: no console errors or outside requests ' + ' | '.join((errs + bad)[:2]))
+    c.close()
+    c, pg, errs, bad = page_for(br, 'KR', 390, 844, '#/search?q=HB'); sb = pg.evaluate(SRBAR)
+    ok(sb['back'] == 'Back to More', f'390 KR STRUCT-9: Search opened by its address goes back to More, the place it lives in on a phone ({sb["back"]!r})')
+    c.close()
+    # STRUCT-10: Sort new bills lights the door it was opened from (More from More, Bills from Bills), and Bills with nothing before
+    c, pg, errs, bad = page_for(br, 'NT', 1440, 900, '#/sort'); l0, b0 = pg.evaluate(LIT), pg.evaluate(BACK)
+    pg.evaluate(GO, '#/bills'); sl = pg.locator('main a[href="#/sort"]')
+    if sl.count(): sl.first.click(); pg.wait_for_timeout(500)
+    else: pg.evaluate(GO, '#/sort')
+    l1, b1 = pg.evaluate(LIT), pg.evaluate(BACK)
+    pg.evaluate(GO, '#/more'); pg.locator('main a[href="#/sort"]').first.click(); pg.wait_for_timeout(500); l2, b2 = pg.evaluate(LIT), pg.evaluate(BACK)
+    ok(l0 == 'bills' and b0 == 'Back to Bills' and l1 == 'bills' and b1 == 'Back to Bills' and l2 == 'more' and b2 == 'Back to More',
+       f'1440 NT STRUCT-10: Sort by its address lights Bills ({l0!r}, {b0!r}); from Bills, Bills ({l1!r}, {b1!r}); from More, More ({l2!r}, {b2!r})')
+    # CR-7: More's group labels are the kicker Issues gives its groups, with no counts
+    pg.evaluate(GO, '#/more'); mk = pg.evaluate(KICK, 'main .more-gh'); pg.evaluate(GO, '#/issues'); ik = pg.evaluate(KICK, 'main .iss-gh')
+    ok(mk and ik and all(m['k'] == ik[0]['k'] and not m['n'] for m in mk), f"1440 NT CR-7: More's labels are Issues' kickers, no counts ({[m['t'] for m in mk]}: {mk[0]['k'] if mk else None}; Issues {ik[0]['k'] if ik else None})")
+    # the toast sits above a docked row: --dock-h (public mode's dock) lifts it, on a laptop and a phone
+    pg.evaluate(GO, '#/more'); t0, t1 = pg.evaluate(TOASTY, 0), pg.evaluate(TOASTY, 120)
+    pg.set_viewport_size({'width': 390, 'height': 844}); pg.evaluate(GO, '#/more'); pg.wait_for_timeout(300); p0, p1 = pg.evaluate(TOASTY, 0), pg.evaluate(TOASTY, 120)
+    pg.evaluate('() => document.documentElement.style.removeProperty("--dock-h")')
+    ok(abs(t1 - t0 - 120) <= 1 and abs(p1 - p0 - 120) <= 1 and p0 >= 62, f'the toast stands {t0}px, then {t1}px off the foot with a 120px dock (laptop); {p0}px, then {p1}px on a phone, over the tab bar')
+    ok(not errs and not bad, '1440 NT fix round: no console errors or outside requests ' + ' | '.join((errs + bad)[:2]))
+    c.close()
+
 with sync_playwright() as p:
     os.makedirs(SHOTS, exist_ok=True)
     br = p.chromium.launch()
@@ -246,7 +305,7 @@ with sync_playwright() as p:
     for who, w, h in (('NT', 1440, 900), ('KR', 390, 844)):
         try: walk_back(br, who, w, h)
         except Exception as e: ok(False, f'{w}x{h} {who} walk: {str(e)[:160]}')
-    for f in (phone_search, menus, band_and_old):
+    for f in (phone_search, menus, band_and_old, fix_round):
         try: f(br)
         except Exception as e: ok(False, f'{f.__name__}: {str(e)[:200]}')
     br.close()

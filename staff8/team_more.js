@@ -90,20 +90,24 @@ function canTakeBack(w, me) {
   if (!DEMO || !w || w.kind !== 'letter' || !w.b || !w.h || !me) return false;
   const d = liveDraft(w); return !!d && d.status === 'review' && !!d.submitted_by && d.submitted_by === me.id;
 }
-// the letter as it was, to put back on Undo (the practice copy changes the draft in place; staff8/letter.js `snap` does the same for its own Take it back)
-const snapshot = d => { const was = { ...d }; return () => { for (const k of Object.keys(d)) if (!(k in was)) Reflect.deleteProperty(d, k); Object.assign(d, was); }; };
 function bindTakeBack(root, ctx, w, id) {
   const tb = root.querySelector('#teamTakeBack'); if (!tb) return;
   let busy = false;
   tb.addEventListener('click', async () => {
     const d = liveDraft(w); if (busy || !d || !canTakeBack(w, ctx.me)) return;
     busy = true; tb.disabled = true;
-    const back = snapshot(d), billId = w.b.id, hearingId = w.h.id;
-    try { await undoSend({ billId, draftId: d.id, noteWas: d.review_note || null }); }   // staff7/take_back.js: the same take-back the send's Undo runs, pressed later
+    const billId = w.b.id, hearingId = w.h.id, draftId = d.id;
+    try { await undoSend({ billId, draftId, noteWas: d.review_note || null }); }   // staff7/take_back.js: the same take-back the send's Undo runs, pressed later
     catch (e) { busy = false; tb.disabled = false; ctx.toast((e && e.message) || 'It could not be taken back.', { ms: 6000 }); return; }
     // the letter is mine again: its page takes this one's place (this row is gone now, so Back skips it and goes where this page's Back went)
     ctx.go(`#/letter/${enc(billId)}/${enc(hearingId)}`, { replace: true });
-    ctx.toast('Taken back. You can change it and send it again.', { undo: () => { back(); ctx.go(`#/waiting/${enc(id)}`, { replace: true }); } });
+    // Undo sends it again through the letter page's own send, the call staff7/do_write.js makes (DB.transition 'submit'), so the data layer hears
+    // a send, never a copy put back in memory (R-431 review CODE-5). If it was sent again already, the toast says why nothing changed.
+    ctx.toast('Taken back. You can change it and send it again.', { undo: async () => {
+      try { await DB.transition(billId, draftId, 'submit'); }
+      catch (e) { ctx.toast((e && e.message) || 'It could not be sent again. Open the testimony and send it from there.', { ms: 6000 }); return; }
+      ctx.go(`#/waiting/${enc(id)}`, { replace: true });
+    } });
   });
 }
 

@@ -16,8 +16,12 @@
 #   - an admin's own position change: listed under Bills to write, published from position-<bill number> after 10 seconds
 #   - anyone else on an admin's page is told calmly; an issue comes off the public site (and, missing its goal and talking points, cannot
 #     go back on but by Undo); given them, it is published and taken back with Undo
-#   - Back and Close, and "Leave public mode" goes back to the tracker page the person came from (else the page's own tracker place);
-#     on a phone the band is one line, its button "Leave" (named "Leave public mode")
+#   - Back and Close, and "Leave public mode" goes back to the tracker page the person came from (else the page's own tracker place)
+# R-431 fix round (the six reviewers): the mode strip is one slim line, pinned under the bar at every scroll position on a laptop and a
+# phone, with "Leave public mode" as a link (STRUCT-2, CR-1, CR-5, STRUCT-7); Leave goes back to where public mode was entered, and so
+# does Back after Approve (WALKA-5); the dock sits on paper at the foot (CR-9) and sets --dock-h, so the toast stands above it; staff8's
+# day words (WALKL-2); "Approve two changes" and "Approve both" (WALKA-8); the topic with "and" (WALKA-9); the list's kicker labels (CR-7).
+# Second pass (WALKA-9): every issue's public page, a new draft and a waiting topic change name the topic and the issue with "and".
 # Pictures of each page at 1440x900 and 390x844 go to shots-r431/public/.
 #   python3 tests/staff8_public.py [base]        base defaults to http://127.0.0.1:8872
 import os, sys
@@ -47,12 +51,13 @@ GO = """h => new Promise(done => { const fin = () => requestAnimationFrame(() =>
 CHECK = """() => { const main = document.querySelector('main'), seen = e => { const r = e.getBoundingClientRect(), s = getComputedStyle(e); return r.width > 0 && r.height > 0 && s.visibility !== 'hidden'; };
   const inView = e => { const r = e.getBoundingClientRect(); return r.top < innerHeight && r.bottom > 0; };
   const inline = a => a.tagName === 'A' && getComputedStyle(a).display === 'inline';
-  const leave = document.querySelector('#pubLeave');
+  const leave = document.querySelector('#pubLeave'), mode = document.querySelector('.pub-mode');
   return { side: document.documentElement.scrollWidth - innerWidth, h1: [...main.querySelectorAll('h1')].filter(seen).map(h => h.innerText.trim()),
     filled: [...document.querySelectorAll('.btn.filled')].filter(b => seen(b) && inView(b)).map(b => b.innerText.trim()),
     small: [...main.querySelectorAll('a, button')].filter(e => seen(e) && !inline(e) && e.getBoundingClientRect().height < 43.5).map(e => (e.className || e.tagName) + ' "' + e.innerText.trim().slice(0, 30) + '" ' + Math.round(e.getBoundingClientRect().height)),
     mark: (document.querySelector('.pub-mode')?.innerText || '').replace(/\\s+/g, ' '), leave: leave ? leave.getAttribute('href') : null,
-    leaveName: leave ? (leave.getAttribute('aria-label') || leave.innerText.trim()) : '', markH: Math.round(document.querySelector('.pub-mode')?.getBoundingClientRect().height || 0),
+    leaveName: leave ? (leave.getAttribute('aria-label') || leave.innerText.trim()) : '', markH: Math.round(mode?.getBoundingClientRect().height || 0),
+    markPos: mode ? getComputedStyle(mode).position : '', leaveSolid: leave ? (leave.classList.contains('btn') || getComputedStyle(leave).backgroundColor !== 'rgba(0, 0, 0, 0)') : true,
     back: !!main.querySelector('.backbar a[data-back]'), close: !!main.querySelector('.backbar button[data-back]'),
     text: main.innerText } }"""
 TXT = "s => { const e = document.querySelector(s); return e ? e.innerText.replace(/\\s+/g, ' ').trim() : null; }"
@@ -68,7 +73,7 @@ DOCKM = """() => { const st = (%s)(), b = document.querySelector('.pub-dock-b'),
 # text: the bottom of the box's words (inside its padding and border), where the last line being typed sits
 CLEAR = """s => { const e = document.querySelector(s), st = (%s)(), r = e.getBoundingClientRect(), top = st.getBoundingClientRect().top, cs = getComputedStyle(e);
   return { top: Math.round(r.top), bottom: Math.round(r.bottom), text: Math.round(r.bottom - parseFloat(cs.paddingBottom) - parseFloat(cs.borderBottomWidth)), dock: Math.round(top),
-    clear: r.top >= 0 && r.bottom <= top + 0.5, act: document.activeElement.id }; }""" % STUCK
+    clear: r.top >= (document.querySelector('.pub-mode')?.getBoundingClientRect().bottom || 0) - 0.5 && r.bottom <= top + 0.5, act: document.activeElement.id }; }""" % STUCK   # clear of the strip above and the dock below
 
 def check(pg, errs, bad, tag, h, phone):
     pg.wait_for_timeout(120)
@@ -83,8 +88,9 @@ def check(pg, errs, bad, tag, h, phone):
     if len(c['h1']) != 1: probs.append(f"{len(c['h1'])} visible h1 {c['h1']}")
     if c2['h1'] != c['h1']: probs.append(f"the minute changed the h1 {c2['h1']}")
     if len(c['filled']) > 1: probs.append(f"{len(c['filled'])} filled buttons in view {c['filled']}")
-    if 'You are changing the public site' not in c['mark'] or c['leaveName'] != 'Leave public mode': probs.append(f"no mode mark [{c['mark'][:60]}] [{c['leaveName']}]")
-    if phone and (c['markH'] > 76 or 'Leave' not in c['mark']): probs.append(f"the phone's band is {c['markH']}px tall [{c['mark'][:60]}]")
+    if 'public mode' not in c['mark'].lower() or 'you are changing the public site' not in c['mark'].lower() or c['leaveName'] != 'Leave public mode': probs.append(f"no mode mark [{c['mark'][:60]}] [{c['leaveName']}]")
+    if c['markH'] > 50 or c['markPos'] != 'sticky' or 'Leave public mode' not in c['mark']: probs.append(f"the strip is {c['markH']}px tall, {c['markPos']} [{c['mark'][:70]}]")
+    if c['leaveSolid']: probs.append('Leave public mode is a solid button, not a link')
     if not c['leave'] or c['leave'].startswith('#/public'): probs.append(f"Leave public mode goes to {c['leave']}")
     if not (c['back'] and c['close']): probs.append('no Back or no Close')
     low = c['text'].lower()
@@ -156,7 +162,7 @@ with sync_playwright() as p:
     # most, with the line above them (design 5); on a laptop one row with its line. A field brought into view, and one being typed in with
     # the keyboard up (a 390 x 460 view, about what a phone shows above its keyboard), stands clear of the dock.
     for w, hgt, who, h, most in [(390, 844, 'KR', f'#/public/bill/{BILL}', 120), (320, 640, 'KR', f'#/public/bill/{BILL}', 120),
-                                 (390, 844, 'NT', f'#/public/change/{WORDS_CHANGE}', 70), (1440, 900, 'KR', f'#/public/bill/{BILL}', 80)]:
+                                 (390, 844, 'NT', f'#/public/change/{WORDS_CHANGE}', 70), (1440, 900, 'KR', f'#/public/bill/{BILL}', 100)]:   # a laptop's dock: its card and the paper under it (CR-9)
         ctx, pg, errs, bad = start(br, who, w, hgt, h=h)
         d = pg.evaluate(DOCKM); phone = w < 900
         ok(d and d['h'] <= most and d['lineIn'] != phone and d['rows'] <= (2 if phone else 1),
@@ -205,12 +211,14 @@ with sync_playwright() as p:
     pg.click('#pubGo'); pg.wait_for_timeout(200)
     t = pg.evaluate(TOAST)
     ok(t and t['msg'] == 'Sent to Nate. The public site has not changed.' and t['undo'], f'KR bill: Send shows its toast with Undo at once {t}')
+    tb = pg.evaluate("() => ({ toast: Math.round(document.querySelector('#toast').getBoundingClientRect().bottom), dock: Math.round((%s)().getBoundingClientRect().top), dh: getComputedStyle(document.documentElement).getPropertyValue('--dock-h').trim() })" % STUCK)
+    ok(tb['toast'] <= tb['dock'] and tb['dh'], f'KR bill: the toast stands above the dock (--dock-h set) {tb}')
     ok(pg.get_attribute('#pubGo', 'aria-disabled') == 'true', 'KR bill: the button is off while the 10 seconds run')
     pg.click('#toastUndo'); pg.wait_for_timeout(250)
     ok(pg.get_attribute('#pubGo', 'aria-disabled') == 'false' and not pg.evaluate(VIS, '#pubTake') and pg.input_value('#pNick') == 'Food help before release', 'KR bill: Undo takes the send back and keeps the words')
     pg.click('#pubGo'); pg.wait_for_timeout(10800)
     st = pg.evaluate(TXT, '#pubStatus')
-    ok('Waiting on Nate to publish' in st and "the Legislature's title only" in st and pg.evaluate(VIS, '#pubTake'), f'KR bill: after 10 seconds the change is held for an admin and the public site is unchanged [{st}]')
+    ok('Waiting on Nate to publish · sent today' in st and "the Legislature's title only" in st and pg.evaluate(VIS, '#pubTake'), f'KR bill: after 10 seconds the change is held for an admin (sent today, staff8\'s day words) and the public site is unchanged [{st}]')
     ok(not errs, f'KR bill: no error through the send {errs[:2]}'); del errs[:]
     go(pg, '#/public')
     rows = pg.evaluate(ROWS8)
@@ -280,6 +288,12 @@ with sync_playwright() as p:
     rows = pg.evaluate(ROWS8)
     pg.evaluate("() => { document.querySelector('#pubRecent').open = true; }")
     ok(rows['pubWaiting'] == 1 and 'Approved by Nate' in pg.evaluate(TXT, '#pubRecent'), f"NT list: after 10 seconds one change waits and the record says Approved by Nate {rows}")
+    g = pg.evaluate("() => [...document.querySelectorAll('#pubRoot h2')].map(h => ({ t: h.innerText.replace(/\\s+/g, ' ').trim(), w: getComputedStyle(h).fontWeight, s: getComputedStyle(h).fontSize, u: getComputedStyle(h).textTransform }))")
+    ok(g and all(x['w'] == '700' and x['s'] == '14px' and x['u'] == 'uppercase' for x in g) and any(' · 1' in x['t'] for x in g), f"NT list: the group labels are Issues' small-capital kickers with ' · N' (CR-7) {[x['t'] for x in g]}")
+    go(pg, f'#/public/change/{WORDS_CHANGE}')
+    ok(pg.evaluate(TXT, '#pubH1') == 'Already decided by Nate' and 'HB 10' in (pg.evaluate(TXT, '.pub-about') or ''), f"NT: a change already decided says so on its h1, the bill under it [{pg.evaluate(TXT, '#pubH1')}]")
+    go(pg, '#/public')
+    pg.evaluate("() => { document.querySelector('#pubRecent').open = true; }")
     h = click_to(pg, '#pubRecent a[href="#/public/bill/HB10"]')
     ok('Ask your legislators to take a stand.' in pg.input_value('#pSum') and "HIPHI's words" in pg.evaluate(TXT, '#pubStatus'), f"NT bill: the approved words are on the public site [{pg.evaluate(TXT, '#pubStatus')}]")
     ok(pg.evaluate(TXT, '#pubGo') == 'Publish to the public site' and pg.get_attribute('#pubGo', 'aria-disabled') == 'true' and 'Nothing new to publish' in pg.evaluate(TXT, '#pubLine'), 'NT bill: an admin\'s button is "Publish to the public site", off while nothing changed')
@@ -314,7 +328,8 @@ with sync_playwright() as p:
     # an issue: off the public site and back on
     go(pg, f'#/public/issue/{ISSUE}')
     ok('On the public site' in pg.evaluate(TXT, '#piStatus') and pg.evaluate(TXT, '#piOff') == 'Take it off the public site' and 'Follow this issue' in pg.evaluate(TXT, '#pubCard'), 'NT issue: on the public site, with its picture and "Take it off the public site"')
-    ok(pg.evaluate("() => document.querySelector('#pubLeave').getAttribute('href')") == f'#/issue/{ISSUE}', 'NT issue: Leave public mode goes to the issue\'s own page')
+    k, bx, pv = pg.evaluate(TXT, '.pub-form .kick'), pg.evaluate(TXT, '.pub-box'), pg.evaluate(TXT, '.pub-pv-pos')
+    ok('&' not in k + bx and ' AND ' in k.upper() and '&' in pv, f'NT issue: the topic says "and" where staff read it, the preview keeps the public site\'s spelling (WALKA-9) [{k}] [{pv}]')
     pg.click('#piOff'); pg.wait_for_timeout(300)
     t = pg.evaluate(TOAST)
     ok(t and t['msg'].endswith('is off the public site.') and t['undo'] and pg.evaluate(TXT, '#piGo') == 'Publish to the public site', f'NT issue: taken off at once, with Undo, and the button is now Publish {t}')
@@ -338,6 +353,113 @@ with sync_playwright() as p:
     h = click_to(pg, f'#pubDrafts a[href="#/public/issue/{ISSUE}"]')
     ok(h == f'#/public/issue/{ISSUE}' and pg.evaluate(VIS, '#piGo'), 'NT list: the draft opens its public-mode page')
     ok(not errs and not bad, f'NT issue: no error and no outside request {errs[:2]} {bad[:2]}')
+    ctx.close()
+
+    # ---------------------------------------------------------------- the R-431 fix round: the strip, the dock, the ways out
+    STRIP = """() => { const m = document.querySelector('.pub-mode'), r = m.getBoundingClientRect(), above = ['#bar-slot .bar', '#band-slot .band'].map(s => document.querySelector(s))
+        .filter(e => e && e.getBoundingClientRect().height > 0).reduce((a, e) => Math.max(a, e.getBoundingClientRect().bottom + scrollY), 0);
+      const hit = document.elementFromPoint(Math.round(r.left + r.width / 2), Math.round(r.top + r.height / 2)), h1 = document.querySelector('#pubH1');
+      return { top: Math.round(r.top), h: Math.round(r.height), under: Math.round(above), onTop: m.contains(hit), y: Math.round(scrollY), h1: Math.round(h1.getBoundingClientRect().top + scrollY),
+        text: m.innerText.replace(/\\s+/g, ' ').trim() }; }"""
+    UNDER = """() => { const st = (%s)(), tb = document.querySelector('.tabbar'), tr = tb && tb.getBoundingClientRect(), floor = tr && tr.height > 0 ? tr.top : innerHeight;
+      const card = st.id === 'pubDock' ? document.querySelector('.pub-dock-in') : st, c = card.getBoundingClientRect(), hit = document.elementFromPoint(Math.round(c.left + c.width / 2), Math.round((c.bottom + floor) / 2));
+      return { gap: Math.round(floor - c.bottom), under: hit ? String(hit.className || hit.tagName) : '', paper: !!hit && st.contains(hit), stH: Math.round(st.getBoundingClientRect().height), stBottom: Math.round(st.getBoundingClientRect().bottom), floor: Math.round(floor),
+        dh: getComputedStyle(document.documentElement).getPropertyValue('--dock-h').trim(), stuck: st.id === 'pubDock' ? 'dock' : 'buttons' }; }""" % STUCK
+    for w, hgt in [(1440, 900), (390, 844)]:
+        phone = w < 900
+        ctx, pg, errs, bad = start(br, 'KR', w, hgt, h='#/bill/HB1562')
+        go(pg, '#/public/bill/HB1562'); pg.wait_for_timeout(150)
+        s0 = pg.evaluate(STRIP)
+        ok(s0['top'] == s0['under'] and s0['h'] <= 50 and s0['onTop'] and ('Public mode: you are changing the public site' in s0['text'] if not phone else s0['text'].startswith('Public mode')) and 'Leave public mode' in s0['text']
+           and (phone or s0['h1'] <= 250), f'{w}x{hgt} KR HB 1562: one slim strip right under the ' + ('band' if phone else 'bar') + f', the h1 under it (STRUCT-2, CR-1, CR-5) {s0}')
+        if not phone: ok(pg.evaluate(TXT, '.pub-hear') == 'Hearing today 1:10 PM · testimony was due Sun 1:10 PM (late testimony is taken until 1:10 PM)', f"KR HB 1562: today and the passed deadline in staff8's day words (WALKL-2) [{pg.evaluate(TXT, '.pub-hear')}]")
+        pg.focus('#pAsk'); pg.evaluate("() => document.querySelector('#pAsk').scrollIntoView({ block: 'center' })"); pg.wait_for_timeout(150)
+        s1 = pg.evaluate(STRIP)
+        pg.evaluate('() => scrollTo(0, 1e6)'); pg.wait_for_timeout(150)
+        s2 = pg.evaluate(STRIP)
+        ok(all(x['top'] == 0 and x['onTop'] and x['y'] > 300 for x in (s1, s2)), f'{w}x{hgt} KR HB 1562: typing the ask and at the end of the page the strip is pinned at the top, on top {s1} {s2}')
+        pg.evaluate('() => scrollTo(0, 400)'); pg.wait_for_timeout(150)
+        u = pg.evaluate(UNDER)
+        ok(u['paper'] and u['gap'] > 0 and abs(int(float(u['dh'][:-2] or 0)) - (u['stH'] + (8 if phone else 0))) <= 1 and (phone or u['stBottom'] == u['floor']),
+           f'{w}x{hgt} KR HB 1562: nothing shows through under the dock (CR-9), and --dock-h is its height {u}')
+        h = click_to(pg, '#pubLeave')
+        b = pg.evaluate("() => ({ back: window.__staff8.ctx.backHref(), dh: getComputedStyle(document.documentElement).getPropertyValue('--dock-h').trim(), mode: !!document.querySelector('.pub-mode') })")
+        ok(h == '#/bill/HB1562' and not b['back'].startswith('#/public') and not b['dh'] and not b['mode'], f'{w}x{hgt} KR: Leave public mode goes back to the bill it was entered from; its Back does not lead into public mode, and --dock-h is gone [{h}] {b}')
+        ok(not errs and not bad, f'{w}x{hgt} KR: no error on the strip and dock checks {errs[:2]} {bad[:2]}')
+        ctx.close()
+    # opened from an address, an issue's public page leaves for the issue's own page, in its place in the trail
+    ctx, pg, errs, bad = start(br, 'NT', h=f'#/public/issue/{ISSUE}')
+    ok(pg.evaluate("() => document.querySelector('#pubLeave').getAttribute('href')") == f'#/issue/{ISSUE}', 'NT issue opened from its address: Leave public mode goes to the issue\'s own page')
+    h = click_to(pg, '#pubLeave')
+    ok(h == f'#/issue/{ISSUE}' and not pg.evaluate("() => window.__staff8.ctx.backHref()").startswith('#/public'), f'NT: Leave lands on the issue, whose Back does not lead into public mode [{h}]')
+    ctx.close()
+    # STRUCT-7: More > Public words > a change, on a phone; Leave goes back to More
+    ctx, pg, errs, bad = start(br, 'KR', 390, 844, h='#/')
+    go(pg, '#/more'); go(pg, '#/public'); go(pg, f'#/public/change/{POS_CHANGE}')
+    ok(pg.evaluate("() => document.querySelector('#pubLeave').getAttribute('href')") == '#/more' and pg.evaluate(TXT, '#pubLeave') == 'Leave public mode', 'KR 390 a change from More: "Leave public mode" in full, going back to More (STRUCT-7)')
+    h = click_to(pg, '#pubLeave')
+    ok(h == '#/more' and not pg.evaluate("() => window.__staff8.ctx.backHref()").startswith('#/public'), f'KR 390: Leave lands on More, whose Back does not lead into public mode [{h}]')
+    ctx.close()
+    # WALKA-5: Approve opens the next change in the decided one's place; Undo gives it back
+    ctx, pg, errs, bad = start(br, 'NT', h='#/')
+    go(pg, '#/public')
+    ok('sent today' in (pg.evaluate(TXT, '#pubWaiting') or ''), f"NT list: the rows say the day in staff8's words (WALKL-2) [{(pg.evaluate(TXT, '#pubWaiting') or '')[:120]}]")
+    go(pg, f'#/public/change/{POS_CHANGE}')
+    h = click_to(pg, '#pcGo'); pg.wait_for_timeout(150)
+    bk, lv = pg.evaluate("() => document.querySelector('.backbar .back').innerText.trim()"), pg.evaluate("() => document.querySelector('#pubLeave').getAttribute('href')")
+    ok(h == f'#/public/change/{WORDS_CHANGE}' and bk == 'Back to Public words' and lv == '#/', f'NT: after Approve the next change says Back to Public words, and Leave goes Home (WALKA-5) [{h}] [{bk}] [{lv}]')
+    pg.click('#toastUndo'); pg.wait_for_function("h => location.hash === h", arg=f'#/public/change/{POS_CHANGE}', timeout=10000); pg.wait_for_timeout(250)
+    ok(pg.evaluate("() => document.querySelector('.backbar .back').innerText.trim()") == 'Back to Public words', 'NT: Undo gives the change its place back (Back to Public words)')
+    ctx.close()
+    # WALKA-8: Kevin's words and Nate's own position on one page
+    ctx, pg, errs, bad = start(br, 'NT', h='#/')
+    two = pg.evaluate("""async () => { const d = await import('./staff6/data.js'), b = d.S.bills.find(x => x.bill_number.replace(/\\s/g, '') === 'HB10');
+      await d.DB.updateBill(b.id, { position: b.position === 'oppose' ? 'support' : 'oppose' }); return d.positionIsMine(b, d.S.me); }""")
+    for hh in [f'#/public/change/{WORDS_CHANGE}', '#/public/change/position-HB10']:
+        go(pg, hh)
+        ok(two and pg.evaluate(TXT, '#pubH1') == 'Approve two changes' and pg.evaluate(TXT, '#pcGo') == 'Approve both' and len(pg.evaluate("() => [...document.querySelectorAll('.pub-part-h')]")) == 2,
+           f"NT {hh}: two changes on one page say so on the h1 and the button (WALKA-8) [{pg.evaluate(TXT, '#pubH1')}] [{pg.evaluate(TXT, '#pcGo')}]")
+    ok(not errs and not bad, f'NT: no error on the two-change page {errs[:2]} {bad[:2]}')
+    ctx.close()
+    # WALKA-9, second pass: the topic and the issue's name say "and" wherever staff read them in public mode, on every issue's public page,
+    # a new draft (the reviewer's own steps) and a topic change waiting for an admin; only the preview keeps the public site's own "&"
+    ctx, pg, errs, bad = start(br, 'NT', h='#/public')
+    sw = pg.evaluate("""async () => { const d = await import('./staff6/data.js'), out = { n: 0, bad: [] };
+      const t = s => (document.querySelector(s)?.innerText || '').replace(/\\s+/g, ' ').trim();
+      for (const i of d.S.issues.filter(x => !x.archived_at)) {
+        await new Promise(r => { addEventListener('hashchange', () => requestAnimationFrame(() => requestAnimationFrame(r)), { once: true }); location.hash = '#/public/issue/' + encodeURIComponent(i.id); });
+        out.n++;
+        const cat = (d.S.categories.find(c => c.key === i.category) || {}).name || '', said = cat.replace(/\\s&\\s/g, ' and ').toUpperCase();
+        const k = t('.pub-form .kick'), h = t('#pubH1'), tp = t('.pub-box .pub-t'), pv = t('.pub-pv-pos');
+        if (/&/.test(k + h + tp) || (said && !(k.toUpperCase().endsWith(' · ' + said) && tp.toUpperCase() === said)) || (cat.includes('&') && !pv.includes('&')))
+          out.bad.push([i.id.slice(0, 8), k, h, tp, pv].join(' | '));
+      } return out; }""")
+    ok(sw['n'] > 50 and not sw['bad'], f"NT: all {sw['n']} issues' public pages say the topic with \"and\" in the kicker and the Topic line, and the preview keeps \"&\" (WALKA-9) {sw['bad'][:3]}")
+    dr = pg.evaluate("""async () => { const d = await import('./staff6/data.js');
+      const i = await d.DB.createIssue({ name: 'Food & water at school', description: 'Clean water and fresh food at every public school.', category: 'food' }); return i ? i.id : null; }""")
+    go(pg, f'#/public/issue/{dr}')
+    k, h1, tp, pv = (pg.evaluate(TXT, s) or '' for s in ['.pub-form .kick', '#pubH1', '.pub-box .pub-t', '.pub-pv-pos'])
+    ok(bool(dr) and k.upper() == 'ISSUE · FOOD AND NUTRITION' and h1 == 'Food and water at school' and tp == 'Food and Nutrition' and '&' in pv,
+       f'NT a new draft in Food: the kicker, the h1 and the Topic line say "and", and the preview keeps the site\'s "&" (WALKA-9) [{k}] [{h1}] [{tp}] [{pv}]')
+    go(pg, '#/public')
+    rows = pg.evaluate("id => [...document.querySelectorAll('main a:not([data-back])')].filter(a => (a.getAttribute('href') || '').endsWith(encodeURIComponent(id))).map(a => a.textContent.replace(/\\s+/g, ' ').trim())", dr)
+    ok(rows and all('Food and water at school' in r and '&' not in r for r in rows), f'NT list: the new draft is named with "and" [{rows[:1]}]')
+    ok(not errs and not bad, f'NT: no error on the issue sweep {errs[:2]} {bad[:2]}')
+    ctx.close()
+    # Kevin changes a published issue's topic; it waits for an admin, and Nate reads it as "Topic", by its name, never "Category" or its key
+    ctx, pg, errs, bad = start(br, 'KV', h='#/')
+    held = pg.evaluate("""async id => { const d = await import('./staff6/data.js'); await d.DB.updateIssue(id, { category: 'food' }); d.savePractice();
+      const pc = (d.S.publicChanges || []).find(x => x.kind === 'issue' && x.target_id === id && x.status === 'waiting' && 'category' in (x.fields || {})); return pc ? pc.id : null; }""", ISSUE)
+    pg.goto(f'{BASE}/staff8.html?demo=1&as=NT#/public'); pg.wait_for_selector('html[data-ready]', timeout=60000); pg.wait_for_timeout(250)
+    wt = pg.evaluate("() => (document.querySelector('#pubWaiting')?.textContent || '').replace(/\\s+/g, ' ')")
+    ok(held and 'Topic' in wt and 'Category' not in wt, f'NT list: the waiting topic change is named "Topic" (WALKA-9) [{held}] [{wt[:200]}]')
+    go(pg, f'#/public/change/{held}')
+    tx = pg.evaluate("() => { const m = document.querySelector('main').cloneNode(true); m.querySelectorAll('#pubCard').forEach(e => e.remove()); return m.textContent.replace(/\\s+/g, ' '); }")
+    ok(pg.evaluate(TXT, '#pubH1') == 'Approve a public change' and 'Topic' in tx and 'Category' not in tx and 'Family and Economic Security' in tx and 'Food and Nutrition' in tx and '&' not in tx
+       and not pg.evaluate("() => !!document.querySelector('main .pub-pair del, main .pub-pair ins, main .pub-pair mark')"),
+       f'NT the topic change: the card says "Topic" with both topics\' whole names, "and", no word marks (WALKA-9) [{tx[:400]}]')
+    pg.screenshot(path=os.path.join(SHOTS, 'nt-1440-change-topic.png'))
+    ok(not errs and not bad, f'NT: no error on the topic change {errs[:2]} {bad[:2]}')
     ctx.close()
     br.close()
 

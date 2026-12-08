@@ -8,7 +8,8 @@ import { cmteWords, first, approverLine } from '../staff7/steps.js';
 import { draftFor, http } from '../staff7/bill_words.js';
 import { formAnswers, goingIds, goingNames, pdfUrl } from '../staff7/do_file.js';
 import { holdFor, checkId } from '../staff7/do_check.js';
-import { esc, btn, ic, dayTime, stateMark, stateOf, person, section, kv, billText } from './parts.js';
+import { esc, btn, ic, dayTime, stateMark, stateOf, person, section, kv, billText, quiet } from './parts.js';
+import { noLetterWords } from './calendar_model.js';   // the bill page's own words for a bill with no testimony planned
 
 export const STAGES = ['The notice', 'Write', 'Approval', 'File', 'Filed'];
 const DOCS = 'https://docs.google.com/';
@@ -58,10 +59,12 @@ export function standsWords(m) {
     default: return '';
   }
 }
-const stands = m => `<p class="lt-stands">${stateMark(m.st.key, { label: standsWords(m) })}</p>`;
+// a letter that is not planned (m.planned false: a bill we only monitor, or with no position, with no letter sent) is nobody's: the bill
+// page's own words, in the bill page's quiet line, instead of whose it is and a time (R-431 fix round, WALKL-1)
+const stands = m => (m.planned === false ? quiet(noLetterWords(m.b), { icon: 'file-text' }) : `<p class="lt-stands">${stateMark(m.st.key, { label: standsWords(m) })}</p>`);
 // a bill nobody leads: Team's Give to for this one bill (#/team/give/<bill id>, R-431), in this app
 const giveHref = b => `#/team/give/${encodeURIComponent(b.id)}`;
-const noOwner = m => (m.bs?.nobody ? `<p class="lt-fnote">Nobody leads ${esc(noOnly(m.b))} yet. <a href="${esc(giveHref(m.b))}">Give it to someone</a></p>` : '');
+const noOwner = m => (m.bs?.nobody && m.planned !== false ? `<p class="lt-fnote">Nobody leads ${esc(noOnly(m.b))} yet. <a href="${esc(giveHref(m.b))}">Give it to someone</a></p>` : '');
 
 // ---- why the step is this person's ----
 function why(m) {
@@ -114,10 +117,10 @@ function notice(m, o) {
   const also = others.length ? `<ul class="lt-also">${others.slice(0, 6).map(({ x, ob }) => {
     const st = ob.position && ob.position !== 'monitor' ? stateOf(draftFor(x, ob), ob, x) : null;
     return `<li><a href="${esc(letterHref(ob, x))}">${esc(nameOnly(ob))}</a> <span class="bn-no">· ${esc(noOnly(ob))}</span>${st ? ` ${stateMark(st.key, { small: true })}` : ''}</li>`; }).join('')}${others.length > 6 ? `<li class="mut">and ${others.length - 6} more</li>` : ''}</ul>` : 'No other bill we track.';
-  const times = due != null && !m.past ? [['Send for approval by', handTime(due, 12)], ['Approval by', handTime(due, 4)], ['File by', handTime(due, 2)]]
+  const times = due != null && !m.past && m.planned !== false ? [['Send for approval by', handTime(due, 12)], ['Approval by', handTime(due, 4)], ['File by', handTime(due, 2)]]
     .map(([l, t]) => `<span class="lt-time${t <= now ? ' gone' : ''}">${esc(l)} <b>${esc(dayTime(t))}</b></span>`).join('') : '';
   const lead = owners(b).filter(a => a.is_active !== false);
-  const whose = m.held && m.step && ['write', 'resubmit', 'file', 'missed'].includes(m.step.kind) ? `Yours. ${esc(why(m))}`
+  const whose = m.planned === false ? '' : m.held && m.step && ['write', 'resubmit', 'file', 'missed'].includes(m.step.kind) ? `Yours. ${esc(why(m))}`
     : lead.length ? `${lead.map(a => person(a, { small: true })).join(' ')} <span>${lead.some(a => a.id === me.id) ? `You lead ${esc(noOnly(b))}, so you write its testimony.` : `${esc(lead.map(first).join(' and '))} ${lead.length > 1 ? 'lead' : 'leads'} ${esc(noOnly(b))} and ${lead.length > 1 ? 'write' : 'writes'} its testimony.`}</span>`
     : `No owner yet. <a href="${esc(giveHref(b))}">Give it to someone</a>`;
   const rows = [
@@ -131,7 +134,7 @@ function notice(m, o) {
   ];
   let end = '';
   if (mineToStart) end = foot(`<div class="acts">${btn({ label: 'Start writing', kind: 'filled', act: 'start', icon: 'pen-line' })}</div>`, 'Makes the letter’s Google Doc from HIPHI’s template. You write it there.');
-  else if (!o.looking && m.st.base === 'not-started') end = stands(m) + noOwner(m, o.ctx);
+  else if (!o.looking && (m.st.base === 'not-started' || m.planned === false)) end = stands(m) + noOwner(m, o.ctx);
   return `${h2('A hearing was set.')}${sub('Everything below came from the Legislature. Nothing to type.')}<div class="lt-card">${kv(rows)}</div>${end}`;
 }
 
@@ -178,10 +181,6 @@ function chooser(m) {
   return `<div class="lt-seg" role="radiogroup" aria-label="How you will testify">${opt('written', 'Written only')}${opt('person', 'In person')}${opt('zoom', 'On Zoom')}</div>`
     + (others.length ? `<p class="lt-fnote">${esc(goingNames(others))} ${others.length > 1 ? 'are' : 'is'} going to the hearing.</p>` : '');
 }
-// has the Capitol's page been opened from this letter, in this tab? Kept for the tab only (sessionStorage), by the letter's ids.
-const wentKey = m => `s8.capitol.${m.b.id}|${m.h.id}|${m.d?.id ?? ''}`;
-export const capitolOpened = m => { try { return sessionStorage.getItem(wentKey(m)) === '1'; } catch { return false; } };
-export const markCapitolOpened = m => { try { sessionStorage.setItem(wentKey(m), '1'); } catch { /* a browser that refuses storage keeps the Capitol button filled */ } };
 function file(m, o) {
   const { d, b, h, me } = m, W = m.writer ? first(m.writer) : 'The writer';
   if (m.st.base === 'missed') return missed(m, o);
@@ -198,18 +197,17 @@ function file(m, o) {
   const code = codesOf(h.committee).join('/');
   const rows = [
     ['Save the letter as a PDF', 'From the approved Google Doc. The Capitol’s form takes a file.', `${pdfUrl(d?.doc_url) || docOK(d) ? btn({ label: 'Download the PDF', kind: 'quiet', act: 'pdf', icon: 'download' }) : ''}${docOK(d) ? btn({ label: 'Open the letter', kind: 'link', act: 'open-doc' }) : ''}`],
-    ['Open the Capitol’s testimony page', `Sign in with your own Capitol account, press Submit Testimony and pick the ${esc(code)} hearing.`, btn({ label: 'Open capitol.hawaii.gov', kind: 'link', act: 'capitol', newTab: true })],   // a link here: the foot holds the button, so one view never has two equal Capitol buttons
+    ['Open the Capitol’s testimony page', `Sign in with your own Capitol account, press Submit Testimony and pick the ${esc(code)} hearing.`, btn({ label: 'Open capitol.hawaii.gov', kind: 'quiet', act: 'capitol', newTab: true })],   // the one exit to the Capitol (spec 6.4): only here, never again in the foot
     ['Choose the position and how you will testify', `On their form the position is <b>${esc(pos)}</b>. And how you will testify:`, chooser({ ...m, how: o.mem.how[h.id] })
       + `<dl class="lt-copy">${copies.map(a => `<div><dt>${esc(a.label)}</dt><dd><span>${esc(a.value)}</span>${btn({ label: 'Copy', kind: 'link', act: 'copy', attrs: `data-copy="${esc(a.value)}" aria-label="Copy ${esc(a.label.toLowerCase())}: ${esc(a.value)}"` })}</dd></div>`).join('')}</dl>`],
   ];
-  // the act comes first (R-430 fix round 2, L1): until the Capitol's page has been opened from this letter the one filled button is the way
-  // there and "I filed it" is the quiet one; after, they trade. The two keep their places, so a second click never lands on the other button.
-  // Coral only when the deadline is within hours, whichever is filled.
-  const went = capitolOpened(m), fill = m.clockOf && (m.clockOf.at ?? Infinity) - Date.now() < 4 * 36e5 && !m.clockOf.late ? 'hot' : 'filled';
+  // spec 6.4 (R-431 fix round, WALKL-5, replacing R-430 fix round 2's L1 trade): the Capitol's page is opened once, from row 2, and the
+  // foot holds one button, "I filed it", always the filled one; coral only when the deadline is within hours
+  const fill = m.clockOf && (m.clockOf.at ?? Infinity) - Date.now() < 4 * 36e5 && !m.clockOf.late ? 'hot' : 'filled';
   return `${h2('File it on the Capitol’s site.')}${sub(`Testimony goes in on capitol.hawaii.gov, not here. Three steps, then come back and say it went.${approved ? ` ${esc(approved)}` : ''}`)}${staleNote(m)}
     <ol class="lt-steps">${rows.map(([t, s, a], i) => `<li${i === 2 ? ' class="wide"' : ''}><b aria-hidden="true">${i + 1}</b><div class="lt-step-m"><h3>${esc(t)}</h3><p>${s}</p></div><div class="lt-step-a">${a}</div></li>`).join('')}</ol>
-    ${foot(`<div class="acts lt-file-acts">${btn({ label: 'Open capitol.hawaii.gov', kind: went ? 'quiet' : fill, act: 'capitol', newTab: true, big: true })}${btn({ label: 'I filed it', kind: went ? fill : 'quiet', act: 'file', icon: 'check', big: true })}</div>`,
-      went ? 'It is recorded on the bill for the team. Undo is there for 10 seconds.' : 'The Capitol’s page opens in a new tab. File the letter there, then come back here and press I filed it.')}`;
+    ${foot(`<div class="acts lt-file-acts">${btn({ label: 'I filed it', kind: fill, act: 'file', icon: 'check', big: true })}</div>`,
+      'Press it once the letter is in on the Capitol’s site. It is recorded on the bill for the team, with Undo for 10 seconds.')}`;
 }
 function missed(m, o) {
   const { d, me } = m, ok = d?.status === 'approved', said = !!d && !!S.v6NoFile?.has(String(d.id));

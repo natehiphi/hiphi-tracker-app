@@ -6,6 +6,9 @@
 // data the owning page reads. Nate, 8 Dec (R-431): "a More tab", on a laptop and a phone: staff7's More was a short menu; staff8's is this
 // page, the newer decision. On a phone the bar is not shown, so this page also holds the search box (the frame lends it the bar's own
 // box, with search.js's suggestions, in the [data-find] slot) and, under You, the person: the practice person switch and Sign out.
+// The box comes first on a phone, above the h1, so it is in sight the moment More opens, and the More tab pressed again goes straight to
+// it (frame.js); Nate's five tabs stay as they are (R-431 review STRUCT-3).
+// The groups' labels are small-capital kickers (.kick, 700), the one style Issues gives its groups, with no counts (R-431 review CR-7).
 import { waitingChanges } from '../staff6/data.js';
 import { sorts, entryLine, hooks7 } from '../staff7/sort_data.js';
 import { teamCounts, pendingUnits } from '../staff7/team_data.js';
@@ -74,8 +77,8 @@ export function page(rt, ctx) {
   const gs = groups(ctx);
   return {
     title: 'More', name: 'More',
-    html: `<div class="wrap more"><header class="more-head"><h1 class="page-h">More</h1><p class="lede">Everything else in the tracker, one place each.</p></header>`
-      + (ctx.phone ? '<div class="more-find" data-find></div>' : '')
+    html: `<div class="wrap more">${ctx.phone ? '<div class="more-find" data-find></div>' : ''}`
+      + `<header class="more-head"><h1 class="page-h">More</h1><p class="lede">Everything else in the tracker, one place each.</p></header>`
       + `<div class="more-groups">${gs.map(g => `<section class="more-g" aria-labelledby="more-g-${g.id}"><h2 class="kick more-gh" id="more-g-${g.id}">${esc(g.title)}</h2>`
         + `<ul class="more-list">${g.rows.map(r => `<li>${rowHTML(r)}</li>`).join('')}</ul></section>`).join('')}</div></div>`,
   };

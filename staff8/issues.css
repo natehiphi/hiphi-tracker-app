@@ -180,6 +180,10 @@
 .iss .iss-topic:has(input:checked) { border-color: var(--green); background: var(--gsoft); color: var(--green); font-weight: 600; }
 .iss .iss-topic:has(input:focus-visible) { outline: var(--focus); outline-offset: var(--focus-off); }
 .iss .iss-topic input:focus-visible { outline: none; }
+/* the browser's own radio margin (3px above, none below) sat each round button 1.5px under its words (R-431 review CR-12) */
+.iss .iss-topic input { margin: 0; }
+/* Add a description (can wait): the folded field's one control, at the left like the labels (a grid would stretch it) */
+.iss .iss-descgo { justify-items: start; }
 .iss .iss-new-acts { margin-top: 0; }
 /* a field's problem: an icon and words (never colour alone) */
 .iss .iss-err { display: flex; align-items: flex-start; gap: var(--s2); color: var(--coral-2); font-size: var(--t-16); font-weight: 600; text-wrap: pretty; }

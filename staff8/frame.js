@@ -4,7 +4,8 @@
 import { S, DB, DEMO, hooks, savePractice, seedPublicV7 } from '../staff6/data.js';
 import { stepsFor } from '../staff7/steps.js';
 import { seedAsks } from '../staff7/ask_data.js';
-import { esc, btn, ic, avatar, retime } from './parts.js';
+import { practiceNoLead } from './practice.js';
+import { esc, btn, ic, avatar, retime, FIND_WORDS } from './parts.js';
 import * as home from './home.js';
 import { listPane } from './home_list.js';
 import * as letter from './letter.js';
@@ -53,10 +54,13 @@ const own = (o, k) => Object.hasOwn(o, k);
 const doorName = name => (own(DOOR_OF, name) ? DOOR_OF[name] : '');
 // a step, letter or ask page lights the door of the place it was opened from, when Back goes there (R-430 S9)
 const STEPPY = new Set(['do', 'letter', 'ask', 'vice', 'give', 'waiting', 'suggested']), FROM_DOORS = new Set(['calendar', 'bills', 'issues', 'search', 'more']);
+// Sort new bills lights the door it was opened from too: More from More, Bills from Bills, Home from Home's "Sort N new bills"; Bills, its
+// own door, when nothing came before (R-431 review STRUCT-10: opened from More it lit Bills while Back said "Back to More")
+const SORT_FROM = new Set(['home', ...FROM_DOORS]);
 const MORE_PLACES = new Set(['alerts', 'help', 'team', 'public', 'lawmakers', 'lawmaker', 'committees', 'committee']);
 const natural = rt => rt.name === 'bill' || rt.name === 'sort' ? { h: '#/bills', name: 'Bills' } : rt.name === 'issue' ? { h: '#/issues', name: 'Issues' }
   : rt.name === 'hearing' || (rt.name === 'calendar' && rt.parts.length) ? { h: '#/calendar', name: 'Calendar' }
-  : MORE_PLACES.has(rt.name) || (rt.name === 'more' && rt.parts.length) ? { h: '#/more', name: 'More' } : { h: '#/', name: 'Home' };
+  : MORE_PLACES.has(rt.name) || (rt.name === 'more' && rt.parts.length) || (rt.name === 'search' && PHONE.matches) ? { h: '#/more', name: 'More' } : { h: '#/', name: 'Home' };
 
 /** parse(hash) -> route = { name, parts, id, q, hash }. "#/" is home; parts are the decoded pieces after the name; id is parts joined
  *  with "/"; q is the URLSearchParams after the hash's own "?". An address that cannot be read is { name: 'missing' }. */
@@ -260,13 +264,13 @@ function drawBar() {
   try { search.bindBox?.({ input: $('findIn'), panel: $('findPanel'), form: $('findForm'), ctx }); } catch (e) { console.error(e); }
   fitFind();
 }
-// the bar's box shows its whole ask where it fits and fewer words where the box is narrower (220px up to 1040 wide), so no width cuts it
-// mid-word ("Find a bill, issue or p": R-430 fix round 2, F3). Measured in the box's own font, again when the fonts land and on a resize;
-// the label a screen reader hears and the "/" hint stay as they are.
-const FIND_WORDS = ['Find a bill, issue or person', 'Bill, issue or person'];
+// every search box (the bar's, the one More lends it on a phone, the Search page's own) says one ask, parts.js FIND_WORDS: the whole ask
+// where it fits and fewer words where the box is narrower (the bar's box from 900 up to 1040 wide, the Search page's at 320), so no width
+// cuts it mid-word ("Find a bill, issue or p": R-430 fix round 2, F3; R-431 review STRUCT-9). Measured in the box's own font, after every
+// draw, again when the fonts land and on a resize; the label a screen reader hears and the "/" hint stay as they are.
 let pen = null;
-function fitFind() {
-  const box = $('findIn'); if (!box || !box.offsetWidth) return;   // a phone's tab bar, or Search's own page: no box on screen to fit
+function fitBox(box) {
+  if (!box || !box.offsetWidth) return;   // not on screen (a phone's bar; the bar's box on Search's own page)
   const s = getComputedStyle(box), room = box.clientWidth - parseFloat(s.paddingLeft) - parseFloat(s.paddingRight);
   pen ||= document.createElement('canvas').getContext('2d');
   if (!pen) return;
@@ -274,16 +278,19 @@ function fitFind() {
   const words = FIND_WORDS.find(w => pen.measureText(w).width + 2 <= room) || FIND_WORDS[FIND_WORDS.length - 1];
   if (box.placeholder !== words) box.placeholder = words;
 }
+function fitFind() { fitBox($('findIn')); fitBox($('srIn')); }
 document.fonts?.ready.then(fitFind); document.fonts?.addEventListener?.('loadingdone', fitFind);
 /** doorFor(rt, split) -> the door to light: the route's own; for a step, letter or ask page the door of the place Back goes to when that
- *  is Calendar, Bills, Issues, Search or More, else Home; always Home while the List Home's split is on screen. Search's own pages say
- *  'search' here (the trail keeps it, so a step opened from Search still says so); lightDoor() turns it into the door the width shows. */
+ *  is Calendar, Bills, Issues, Search or More, else Home; always Home while the List Home's split is on screen. Sort new bills: the door of
+ *  the place Back goes to, else Bills (SORT_FROM). Search's own pages say 'search' here (the trail keeps it, so a step opened from Search
+ *  still says so); lightDoor() turns it into the door the width shows. */
 function doorFor(rt, split) {
-  if (!STEPPY.has(rt.name)) return doorName(rt.name);
+  const sort = rt.name === 'sort';
+  if (!STEPPY.has(rt.name) && !sort) return doorName(rt.name);
   if (split) return 'home';
   const t = backTarget(), e = t.steps > 0 ? trail.s[trail.i - t.steps] : null;
-  const from = e ? (e.door != null ? e.door : doorName(parse(e.h).name)) : 'home';
-  return FROM_DOORS.has(from) ? from : 'home';
+  const from = e ? (e.door != null ? e.door : doorName(parse(e.h).name)) : '';
+  return sort ? (SORT_FROM.has(from) ? from : 'bills') : FROM_DOORS.has(from) ? from : 'home';
 }
 // Search has no door of its own (R-431): on a phone it is reached from the More tab, which stays lit on its pages; on a laptop the bar's box
 // is the way in, and no door is lit
@@ -304,7 +311,8 @@ function lightDoor(rt, door = doorName(rt.name)) {
   const d = searchDoor(door);
   document.querySelectorAll('#bar-slot [data-door]').forEach(a => { if (a.dataset.door === d) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
   const box = $('findIn'); if (box && document.activeElement !== box) box.value = rt.name === 'search' ? rt.q.get('q') || '' : '';
-  const form = $('findForm'); if (form) { form.hidden = rt.name === 'search'; if (!form.hidden) fitFind(); }   // Search has its own big box; two boxes on one laptop page read as two different searches
+  const form = $('findForm'); if (form) form.hidden = rt.name === 'search';   // Search has its own big box; two boxes on one laptop page read as two different searches
+  fitFind();   // the box on show, the bar's or the Search page's, in words that fit it
 }
 
 // ---- the practice band: one quiet line at the very top ----
@@ -660,6 +668,7 @@ async function start() {
   // source, so every page that names a committee from S.committees reads the same. Only this page's copy of the data changes.
   for (const c of Object.values(S.committees || {})) if (c && typeof c.name === 'string') c.name = c.name.replace(/\s*&\s*/g, ' and ');
   seedAsks();                            // the practice copy's chair ask (Kevin, SB 2175)
+  practiceNoLead();                      // R-431 review STRUCT-5: two practice bills nobody leads, so Take it and Give to… can be tried (practice.js)
   boot(); seedPublicV7();                 // the person (?as=), then public mode's practice rules, as staff7's start
   ctx.homeVariant = readVariant();
   wireToast();

@@ -11,6 +11,9 @@
 # R-431 (LINKS): nothing on Home links to staff7 or says it; every entry opens staff8's own place: Sort new bills #/sort, the team line
 # #/team, the admins' lead changes #/team/changes, a public change #/public/change/<id> (a sent-back one #/public/bill/<no>), Waiting
 # on others and Suggested rows their own pages (#/waiting/<id>, #/suggested/<id>, #/ask/<key>, #/public...), a new issue #/issue/<id>.
+# R-431 fix round (WALKL-1, WALKA-1): Testimony due holds only letters the steps plan (a bill we only monitor, or with no position, has no
+# write step, so it is never due: James's SB 17, Nate's HB 1878 and HB 1864 show as hearings only), and every "You write it" row has a
+# matching open write step; checked against the data for every person, in the model and on the screen.
 #   python3 tests/staff8_home.py [base] [--shots]     base defaults to http://127.0.0.1:8872 ; --shots also writes shots-r431/links/home-*.png
 import sys, os
 import re
@@ -75,6 +78,27 @@ CHECK = """() => { const main = document.querySelector('main'), seen = e => { co
     rowHrefs: [...main.querySelectorAll('#homeWaiting a.row, #hlWait + .home-rows a.row, #homeSuggested a.row')].map(a => a.getAttribute('href')),
     twice: (() => { const a = new Set([...main.querySelectorAll('.home-cards .card-t a, .home-cards .acts a:not(.link), [data-list="todo"] a, #homeWaiting[open] a.row, #hlWait + .home-rows a.row')].filter(seen).map(x => x.getAttribute('href'))); return [...main.querySelectorAll('.wk a.wk-i')].filter(seen).map(x => x.getAttribute('href')).filter(h => a.has(h)); })() }; }"""
 
+# R-431 fix round (WALKL-1, WALKA-1): the rule is written here on its own, from the steps (staff6/today.js build: no write step for a bill
+# whose position is Monitor or not set, and its draft counts only once it was sent or sent back), not read from staff8's code
+WEEKRULE = """async () => { const ctx = window.__staff8.ctx, { S } = await import('/staff6/data.js'), { draftFor } = await import('/staff7/bill_words.js'), T = await import('/staff8/today.js');
+  const steps = ctx.steps(), probs = [], takes = b => !!b && !!b.position && b.position !== 'monitor';
+  const sent = (b, h) => { const d = h ? draftFor(h, b) : null; return !!d && (d.status === 'filed' || !!d.submitted_at || !!d.review_note); };
+  const writes = (bid, hid) => steps.some(s => (s.kind === 'write' || s.kind === 'resubmit') && s.bill && s.bill.id === bid && s.hearing && String(s.hearing.id) === String(hid));
+  const hear = id => (S.hearings || []).find(x => String(x.id) === String(id));
+  for (const r of T.weekOf(ctx).due) { const [bid, hid] = r.k.split('|');
+    if (!takes(r.bill) && !sent(r.bill, hear(hid))) probs.push(`due with no testimony planned: ${r.bill.bill_number} (${r.bill.position || 'no position'})`);
+    if (/you write it/i.test(r.who) && !writes(bid, hid)) probs.push(`"${r.who}" with no write step: ${r.bill.bill_number}`); }
+  const rows = [...document.querySelectorAll('main .wk .wk-row:first-child a.wk-i')];
+  for (const a of rows) { const href = a.getAttribute('href'), m1 = /^#\\/letter\\/([^/]+)\\/([^/?]+)/.exec(href), m2 = /^#\\/do\\/(.+)$/.exec(href); let bid = '', hid = '';
+    if (m1) { bid = decodeURIComponent(m1[1]); hid = decodeURIComponent(m1[2]); } else if (m2) { const s = steps.find(x => x.id === decodeURIComponent(m2[1])); bid = s && s.bill ? s.bill.id : ''; hid = s && s.hearing ? s.hearing.id : ''; }
+    const b = (S.bills || []).find(x => x.id === bid);
+    if (b && !takes(b) && !sent(b, hear(hid))) probs.push(`on screen, due with no testimony planned: ${b.bill_number}`);
+    if (/You write it/.test(a.innerText) && !writes(bid, hid)) probs.push(`on screen, "You write it" with no write step: ${b ? b.bill_number : href}`); }
+  const txt = e => e ? e.innerText.replace(/\\u00a0/g, ' ') : '';
+  return { probs, n: rows.length, due: txt(document.querySelector('main .wk .wk-row:first-child')), hear: txt(document.querySelectorAll('main .wk .wk-row')[1]) }; }"""
+# the Monitor bills each person's week holds, as hearings only (WALKL-1: James's SB 17; WALKA-1: Nate's HB 1878 and HB 1864)
+MONITOR = {'JM': ['SB 17'], 'NT': ['HB 1878', 'HB 1864']}
+
 def gold_of(pg):
     return pg.evaluate("() => { const e = document.createElement('i'); e.style.color = 'var(--gold)'; document.body.append(e); const c = getComputedStyle(e).color; e.remove(); return c; }")
 
@@ -119,6 +143,11 @@ with sync_playwright() as p:
                 want = pg.evaluate(WANT); c = pg.evaluate(CHECK); n = len(want['ids'])
                 probs = basics(c, errs, bad, phone)
                 ok(not probs, f'{tag} #/ basics' + (': ' + ' ;; '.join(probs) if probs else ''))
+                wr = pg.evaluate(WEEKRULE)
+                ok(not wr['probs'], f"{tag} WALKL-1/WALKA-1: Testimony due holds only planned letters, and every 'You write it' has an open write step ({wr['n']} rows){': ' + '; '.join(wr['probs'][:3]) if wr['probs'] else ''}")
+                for no in MONITOR.get(who, []):
+                    ok(no not in wr['due'], f"{tag} WALKL-1/WALKA-1: {no}, a bill we only monitor, is not under Testimony due")
+                if who == 'JM': ok('SB 17' in wr['hear'], f"{tag} WALKL-1: SB 17's hearing still shows under Hearings [{wr['hear'][:80]}]")
                 ok(c['h1'] == [want['h1']], f"{tag} the headline is staff7's [{want['h1']}]" + ('' if c['h1'] == [want['h1']] else f" but shows {c['h1']}"))
                 if var == 'guide':
                     shown = c['cards'] + c['rows']

@@ -4,13 +4,13 @@
 //   #/committee/<code>  one committee: its chair and vice chair, our bills in it now, its coming hearings and its members. This is the one
 //                       page per committee: staff8's Search used to draw its own (#/search/committee/<code>), which now opens this one.
 import { S } from '../staff6/data.js';
-import { esc, ic, backBar, quiet, section, kv, row } from './parts.js';
-import { billNo } from '../staff7/steps.js';
+import { esc, ic, backBar, quiet, section, kv, row, billName, billText, posPill } from './parts.js';
+import { billRef } from '../staff6/model.js';
 import { isAlive } from '../staff7/standing.js';
 import { placeOf } from '../staff7/place.js';
 import * as D from '../staff7/leg_data.js';
-import { infoOf, billRowHTML, rowsStyle } from './bills.js';
-import { lawPh, legHref, cmteHref, reach, enc } from './lawmaker_parts.js';
+import { infoOf } from './bills.js';
+import { lawPh, legHref, cmteHref, reach, enc, firstName } from './lawmaker_parts.js';
 
 const CHAMBER = { S: 'Senate', H: 'House' };
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
@@ -39,7 +39,8 @@ export function committeesPage(ctx) {
     const sub = [ch ? `Chair ${esc(ch)}` : 'No chair listed', k ? plural(k, 'of our bills is in it now', 'of our bills are in it now').replace(/^1 of our bills is/, 'One of our bills is') : ''].filter(Boolean).join(' · ');
     return `<li>${row({ href: cmteHref(c.code), title: D.plain(c.name || c.code), no: c.code, sub, icon: 'landmark', right: ic('chevron-right') })}</li>`;
   };
-  const body = groups.map(([name, list]) => section(name, `<ul class="law-crows">${list.map(rowOf).join('')}</ul>`, { count: list.length, id: 'law-c-' + name.toLowerCase() })).join('');
+  // each chamber's committees under a list label in the one style Issues uses: the small-capital kicker, then " · N" (R-431 CR-7)
+  const body = groups.map(([name, list]) => { const k = name.toLowerCase(); return `<section class="law-g" id="law-c-${k}" aria-labelledby="law-ch-${k}"><h2 class="kick law-gh" id="law-ch-${k}">${esc(name)} <span class="law-n">· ${list.length}</span></h2><ul class="law-crows">${list.map(rowOf).join('')}</ul></section>`; }).join('');
   return {
     title: 'Committees', name: 'Committees',
     html: `<div class="wrap reading law law-cmtes">${backBar(ctx)}<h1 class="page-h">Committees</h1><p class="lede">Every House and Senate committee this session. Open one to see our bills in it, its hearings and its members.</p>`
@@ -55,7 +56,7 @@ export function committeePage(code0, ctx) {
     return { title: 'Committee not found', html: `<div class="wrap reading law">${backBar(ctx)}<h1 class="page-h">We could not find that committee.</h1><p class="lede">The link may be old or mistyped.</p><p class="acts"><a class="btn quiet" href="#/committees">See every committee</a></p></div>` };
   }
   const k = c.code || key, ch = CHAMBER[c.chamber] || '', name = D.plain(c.name || k);
-  const ours = oursIn(k).map(b => infoOf(b)).sort((x, y) => (x.next.t ?? Infinity) - (y.next.t ?? Infinity) || billNo(x.b).localeCompare(billNo(y.b), 'en', { numeric: true }));
+  const ours = oursIn(k).map(b => infoOf(b)).sort((x, y) => (x.next.t ?? Infinity) - (y.next.t ?? Infinity) || billText(x.b).localeCompare(billText(y.b), 'en', { numeric: true }));
   // coming hearings: one line per sitting (the same time and room), linked to the hearing's own page
   const now = Date.now(), sits = new Map();
   for (const h of S.hearings || []) {
@@ -65,11 +66,17 @@ export function committeePage(code0, ctx) {
   const hs = [...sits.values()].sort((a, b) => a.h.scheduled_at.localeCompare(b.h.scheduled_at));
   const when = t => new Date(t).toLocaleString('en-US', { timeZone: 'Pacific/Honolulu', weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
   const mem = membersOf(k), chair = mem.find(x => x.role === 'chair'), vice = mem.find(x => x.role === 'vice_chair');
+  // a bill's row as the lawmaker page draws one: our name first, then the number (parts.js billName), its position, then when it is next
+  // heard, where it is and who leads it (R-431 WALKF-7: the committee page had put the number first, one press after the name-first page)
+  const me = ctx.me || S.me, lead = b => { const w = D.leadName(b); return w === 'No lead' ? 'Nobody leads it yet' : D.isYours(b, me) ? 'You lead it' : `${firstName(w)} leads it`; };
+  // where it is, in the lawmaker page's words; a hearing's day and time take the place of "Hearing scheduled" so it is said once
+  const where = x => { const w = D.whereWords(x.b), h = x.next.kind === 'hearing' && x.next.words; return !h ? w : /^Hearing scheduled\b/.test(w) ? w.replace(/^Hearing scheduled/, h) : `${h} · ${w}`; };
+  const billRow = x => `<li class="law-b"><div class="law-bm"><p class="law-bn">${billName(x.b, { href: '#/bill/' + enc(billRef(x.b)) })} ${posPill(x.b)}</p><p class="law-mut">${esc([where(x), lead(x.b)].filter(Boolean).join(' · '))}</p></div></li>`;
   const personLink = (x, text) => x ? `<a href="${esc(legHref(x.l))}">${esc(x.l.name)}</a>` : esc(text || 'None listed');
   const memRow = x => `<li class="law-m">${lawPh(x.l)}<div class="law-mm"><p><a class="law-mn" href="${esc(legHref(x.l))}">${esc(x.l.name)}</a></p><p class="law-mut">${esc([ROLE[x.role] || 'Member', D.partyWord(x.l), `District ${x.l.district}`].filter(Boolean).join(' · '))}</p></div>${reach(x.l)}</li>`;
   const html = `<div class="wrap reading law law-cmte">${backBar(ctx)}<p class="kick">${esc(ch ? `${ch} committee` : 'Committee')}</p><h1 class="page-h">${esc(name)} <span class="bn-no">· ${esc(k)}</span></h1>`
     + `<div class="law-facts">${kv([['Chair', personLink(chair, c.chair)], ['Vice chair', personLink(vice, c.vice_chair)]])}</div>`
-    + section('Our bills in it now', ours.length ? `<div class="bl-rows" style="${rowsStyle(ours)}">${ours.map(x => billRowHTML(x)).join('')}</div>` : quiet('None of the team’s bills is in this committee now.'), { count: ours.length })
+    + section('Our bills in it now', ours.length ? `<ul class="law-bills law-cb">${ours.map(billRow).join('')}</ul>` : quiet('None of the team’s bills is in this committee now.'), { count: ours.length })
     + section('Coming hearings', hs.length ? `<ul class="law-hear">${hs.map(s => `<li><a class="row" href="#/hearing/${enc(s.h.id)}"><span class="row-i">${ic('calendar')}</span><span class="row-m"><span class="row-t">${esc(when(s.h.scheduled_at))}</span><span class="row-s">${esc([s.h.room ? `Room ${String(s.h.room).replace(/^(conference )?room\s*/i, '')}` : '', plural(s.n, 'of our bills', 'of our bills').replace(/^1 of our bills$/, 'One of our bills')].filter(Boolean).join(' · '))}</span></span><span class="row-r">${ic('chevron-right')}</span></a></li>`).join('')}</ul>` : quiet('No hearing is scheduled.'), { count: hs.length })
     + section('Members', mem.length ? `<ul class="law-ms">${mem.map(memRow).join('')}</ul>` : quiet('No members are listed.'), { count: mem.length })
     + `</div>`;

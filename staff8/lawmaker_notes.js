@@ -137,7 +137,7 @@ function entryHTML(e) {
     const txt = e.g === 'asks' ? `Asked for a hearing · ${bn(e.b)} · ${esc(e.ans)}` : `Testimony sent · ${bn(e.b)}${e.to ? ' · to ' + esc(e.to) : ''}`;
     return `<li class="law-e law-e-sm" data-g="${e.g}">${when}<span class="law-ei">${ic(e.g === 'asks' ? 'gavel' : 'scroll-text')}</span><div class="law-ec"><p>${txt}</p></div></li>`;
   }
-  const t = e.t, [word, icon] = KINDS[t.kind] || ['Note', 'message-square'];
+  const t = e.t, [word, icon] = KINDS[t.kind] || ['Talk', 'message-square'];   // a talk saved without a kind is a Talk: the button's and the filter's word (WALKF-6)
   return `<li class="law-e" data-g="talks">${when}<span class="law-ei">${ic(icon)}</span><div class="law-ec"><p class="law-eh"><b>${esc(word)}</b> · ${esc(whoName(t.who))}${t.bill ? ' · About ' + bn(t.bill) : ''}</p><p class="law-eb">${esc(D.eCig(t.body))}</p></div></li>`;
 }
 const FILTERS = [['all', 'All'], ['talks', 'Talks'], ['asks', 'Asks'], ['testimony', 'Testimony']];
@@ -159,13 +159,20 @@ export function notesHTML(l, P) {
 
 // ------------------------------------------------------------------ Log a talk (staff7/leg_talk.js, in staff8's look)
 /** talkFormHTML(l, draft) -> the form that opens in place under the lawmaker's name */
-export function talkFormHTML(l, d = {}) {
-  const bills = D.ourBills(l, S.me).all, date = d.date || today();
+// R-431 WALKF-2: the bills come in three groups, each by name: the ones now with them (as the page shows them, passed in), the person's own,
+// then the team's other bills. With exactly one bill now with them, the form starts on it; a choice already made ("No bill" too) is kept.
+export function talkFormHTML(l, d = {}, { now = [] } = {}) {
+  d = d || {};
+  const date = d.date || today(), byName = (a, b) => billText(a).localeCompare(billText(b), 'en', { numeric: true });
+  const nowIds = new Set(now.map(b => String(b.id))), others = D.ourBills(l, S.me).all.filter(b => !nowIds.has(String(b.id)));
+  const groups = [['Now with them', [...now].sort(byName)], ['Your bills with them', others.filter(b => D.isYours(b, S.me)).sort(byName)], ['The team’s other bills with them', others.filter(b => !D.isYours(b, S.me)).sort(byName)]];
+  const pick = String(d.bill !== undefined ? d.bill : now.length === 1 ? now[0].id : '');
+  const opts = groups.filter(g => g[1].length).map(([w, bs]) => `<optgroup label="${esc(w)}">${bs.map(b => `<option value="${esc(b.id)}"${pick && pick === String(b.id) ? ' selected' : ''}>${esc(billText(b))}</option>`).join('')}</optgroup>`).join('');
   const kinds = extras() ? `<div class="law-f"><p class="law-fl" id="lawKindL">Kind <span class="law-opt">optional</span></p><div class="law-seg law-kind" role="group" aria-labelledby="lawKindL">${KIND_OPTS.map(([k, w]) => `<button type="button" data-kind="${k}" aria-pressed="${d.kind === k}">${w}</button>`).join('')}</div></div>` : '';
   const fu = extras() ? `<div class="law-f"><label for="lawTalkFu">Follow up by <span class="law-opt">optional</span></label><div class="law-fr"><input type="date" id="lawTalkFu" value="${esc(d.fu || '')}" min="${esc(today())}" aria-describedby="lawTalkFuH"><span class="law-opt" id="lawTalkFuW">${d.fu ? esc(dateWords(d.fu)) : ''}</span></div><p class="law-hint" id="lawTalkFuH">It shows at the top of their notes until you log your next talk with them.</p></div>` : '';
   return `<form class="law-talk" id="lawTalk" data-form="talk" novalidate aria-labelledby="lawTalkH"><h2 class="law-fh" id="lawTalkH">Log a talk with ${esc(l.name)}</h2>${kinds}`
     + `<div class="law-f"><label for="lawTalkBody">What was said</label><textarea id="lawTalkBody" rows="4" aria-describedby="lawTalkHint">${esc(d.body || '')}</textarea><p class="law-hint" id="lawTalkHint">Write only what was said and their public role. Others on staff can read notes.</p></div>`
-    + `<div class="law-f"><label for="lawTalkBill">About a bill <span class="law-opt">optional</span></label><select id="lawTalkBill"><option value="">No bill</option>${bills.map(b => `<option value="${esc(b.id)}"${d.bill === b.id ? ' selected' : ''}>${esc(billText(b))}</option>`).join('')}</select></div>`
+    + `<div class="law-f"><label for="lawTalkBill">About a bill <span class="law-opt">optional</span></label><select id="lawTalkBill"><option value="">No bill</option>${opts}</select></div>`
     + `<div class="law-f2"><div class="law-f"><label for="lawTalkDate">When</label><div class="law-fr"><input type="date" id="lawTalkDate" value="${esc(date)}" max="${esc(today())}"><span class="law-opt" id="lawTalkWhen">${esc(dateWords(date))}</span></div></div>${fu}</div>`
     + `<p class="law-err" id="lawTalkErr" role="alert" hidden></p>`
     + `<div class="acts"><button class="btn filled" type="submit" id="lawTalkSave"><span>Save the talk</span></button>${btn({ label: 'Cancel', kind: 'quiet', act: 'law-talk-x' })}</div></form>`;

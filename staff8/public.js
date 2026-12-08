@@ -12,14 +12,13 @@ import { S, pubPoints, publicPositionPending } from '../staff6/data.js';
 import { hearingAhead } from '../staff6/model.js';
 import { billName as nameWords, billNo } from '../staff7/steps.js';
 import { dateWords } from '../staff7/words.js';
-import { eCig } from '../staff7/issues.js';
 import { recentEntries } from '../staff7/admin_log.js';
 import { waitingRows, toWriteRows, mineRows, decidedRows } from '../staff7/public_list.js';   // the rows only; nothing of staff7's page is drawn
 import { missingLine, readyLine, sentBackLine, saveDraftWords, draftWords, takeBackChange, TAKEN_BACK_HELP, TAKE_BACK_BUTTON, waitingState, APPROVED_STATE,
-  WITHDRAWN_POSITION, positionChange, whatChanged, CHANGE_NAMES, OTHER_LABELS, sentAt, hearingDay, NOTHING_WAITS, LIST_WAITING, LIST_TO_WRITE, LIST_YOURS, LIST_RECENT,
+  WITHDRAWN_POSITION, positionChange, whatChanged, CHANGE_NAMES, NOTHING_WAITS, LIST_WAITING, LIST_TO_WRITE, LIST_YOURS, LIST_RECENT,
   LIST_RECENT_HELP, NO_RECENT, LIST_WAITING_HELP, LIST_TO_WRITE_HELP, LIST_YOURS_HELP, PUBLIC_WORDS_HEAD, TAKEN_BACK, firstWordsOf, isFirstWords } from '../staff7/public_data.js';
-import { esc, ic, btn, section, quiet, avatar, pill } from './parts.js';
-import { $, enc, normNo, findBill, firstOf, WORD_KEYS, billHref, changeHref, shell, empty } from './public_parts.js';
+import { esc, ic, btn, quiet, avatar, pill } from './parts.js';
+import { $, enc, normNo, findBill, firstOf, WORD_KEYS, billHref, changeHref, shell, empty, sentWords, dayOnly, itemName, fieldLabel } from './public_parts.js';
 import { billPage } from './public_bill.js';
 import { changePage } from './public_change.js';
 import { issuePage, issueMissing, issueHref } from './public_issue.js';
@@ -43,7 +42,7 @@ const norm = v => Array.isArray(v) ? v.map(x => String(x?.text ?? x ?? '').trim(
 const changedKeys = pc => Object.keys(pc.fields || {}).filter(k => WORD_KEYS.includes(k) && k in CHANGE_NAMES && norm(pc.fields[k]) !== norm(pc.before?.[k]));
 function changeWords(pc, b) {
   if (pc.kind === 'position') return positionChange(pc.before?.position ?? b?.public_position ?? null, pc.fields?.position ?? null);
-  if (pc.kind === 'issue' || pc.kind === 'list') return whatChanged(Object.keys(pc.fields || {}).map(k => OTHER_LABELS[k] || 'Other words'));
+  if (pc.kind === 'issue' || pc.kind === 'list') return whatChanged(Object.keys(pc.fields || {}).map(k => fieldLabel(k)));   // an issue's category is its "Topic" (WALKA-9)
   if (isFirstWords(pc)) return firstWordsOf(pc);   // a bill's first public words are named once, by what was sent
   return whatChanged(changedKeys(pc).map(k => CHANGE_NAMES[k]));
 }
@@ -53,7 +52,7 @@ const changeWordsOf = (parts, b) => parts.map(pc => changeWords(pc, b)).filter(B
 function targetOf(pc) {
   if (pc.kind === 'bill' || pc.kind === 'position') { const b = S.bills.find(x => x.id === pc.target_id) || null; return { bill: b, name: b ? nameWords(b) : 'A bill', no: b ? billNo(b) : '' }; }
   const row = pc.kind === 'issue' ? (S.issues || []).find(x => x.id === pc.target_id) : (S.lists || []).find(x => x.id === pc.target_id);
-  return { bill: null, name: row ? eCig(row.name || row.title || '') : '', no: '' };
+  return { bill: null, name: row ? itemName(row) : '', no: '' };
 }
 
 // ---------------------------------------------------------------------------------- the rows
@@ -66,11 +65,19 @@ function line({ href = '', name, no = '', meta = '', state = '', tone = '', who 
   return `<li class="pub-r">${main}${act}</li>`;
 }
 const list = rows => `<ul class="pub-rows">${rows.join('')}</ul>`;
+// A group of the list: its label in the one style Issues' list uses (R-431 review CR-7; issue_list.js .iss-gh): a small-capital kicker with
+// " · N". fold: closed until opened, as parts.js section() folds.
+function group(title, body, { count = null, fold = false, id = '' } = {}) {
+  const head = `<h2 class="kick pub-gh">${esc(title)}${count != null ? ` <span class="pub-n">· ${esc(count)}</span>` : ''}</h2>`;
+  return fold
+    ? `<details class="sec fold pub-g"${id ? ` id="${esc(id)}"` : ''}><summary>${head}${ic('chevron-down', 'chev')}</summary><div class="sec-b">${body}</div></details>`
+    : `<section class="pub-g"${id ? ` id="${esc(id)}"` : ''}>${head}<div class="sec-b">${body}</div></section>`;
+}
 const help = t => `<p class="pub-help pub-sec-help">${esc(t)}</p>`;
 
 function waitingRow({ pc, parts }) {
   const t = targetOf(pc), h = t.bill ? hearingAhead(t.bill) : null;
-  const meta = [firstOf(pc.proposed_by), changeWordsOf(parts, t.bill), sentAt(pc.proposed_at), h ? hearingDay(h.scheduled_at) : ''].filter(Boolean).join(' · ');
+  const meta = [firstOf(pc.proposed_by), changeWordsOf(parts, t.bill), sentWords(pc.proposed_at), h ? `Hearing ${dayOnly(h.scheduled_at)}` : ''].filter(Boolean).join(' · ');   // staff8's day words (R-431 review WALKL-2)
   return line({ href: changeHref(pc.id), name: t.name, no: t.no, meta, who: pc.proposed_by });
 }
 function writeRow({ b, own }) {
@@ -81,7 +88,7 @@ function writeRow({ b, own }) {
 // The person's own change: its state in the row's own words. A sent back or taken back row opens the bill's public words with the person's words there.
 // A row with a words change still waiting has Take back; a position change cannot be taken back (change the position back instead).
 function mineRow({ pc, parts }) {
-  const t = targetOf(pc), what = changeWordsOf(parts, t.bill), meta = [what, sentAt(pc.proposed_at)].filter(Boolean).join(' · ');
+  const t = targetOf(pc), what = changeWordsOf(parts, t.bill), meta = [what, sentWords(pc.proposed_at)].filter(Boolean).join(' · ');
   let state = '', href = '', act = '';
   if (pc.status === 'waiting') {
     state = waitingState();
@@ -102,7 +109,7 @@ function recentRow(pc) {
 // (staff7/admin_log.js keeps it in memory only on the practice copy).
 function issueWordsRow(en) {
   const is = (S.issues || []).find(x => x.id === en.issueId);
-  return line({ href: `#/issue/${enc(en.issueId)}`, name: is ? eCig(is.name || is.title || '') : 'An issue', meta: `What we want changed by ${en.by} · ${dateWords(en.at)}` });
+  return line({ href: `#/issue/${enc(en.issueId)}`, name: is ? itemName(is) : 'An issue', meta: `What we want changed by ${en.by} · ${dateWords(en.at)}` });
 }
 const recentList = () => [...decidedRows().map(pc => ({ t: pc.decided_at, html: recentRow(pc) })), ...recentEntries().map(en => ({ t: en.at, html: issueWordsRow(en) }))]
   .sort((a, b) => String(b.t).localeCompare(String(a.t))).map(x => x.html);
@@ -110,7 +117,7 @@ const recentList = () => [...decidedRows().map(pc => ({ t: pc.decided_at, html: 
 const joinAnd = l => l.length < 2 ? l.join('') : `${l.slice(0, -1).join(', ')} and ${l[l.length - 1]}`;
 function issueRow(i) {
   const m = i.published_at ? [] : issueMissing(i);
-  return line({ href: issueHref(i.id), name: eCig(i.name || ''), state: i.published_at ? 'On the public site' : m.length ? `Needs ${joinAnd(m)}` : 'Ready to publish', tone: !i.published_at && !m.length ? 'green' : '' });
+  return line({ href: issueHref(i.id), name: itemName(i), state: i.published_at ? 'On the public site' : m.length ? `Needs ${joinAnd(m)}` : 'Ready to publish', tone: !i.published_at && !m.length ? 'green' : '' });
 }
 
 // ---------------------------------------------------------------------------------- the page
@@ -121,12 +128,12 @@ function listPage() {
   const drafts = issues.filter(i => !i.published_at), live = issues.filter(i => i.published_at);
   // an admin sees Waiting for you first; a lead sees Bills to write first (design 9). The admin's record of the last 30 days comes last, folded.
   const parts = [
-    admin && wait.length ? section(LIST_WAITING, help(LIST_WAITING_HELP) + list(wait), { count: wait.length, id: 'pubWaiting' }) : '',
-    write.length ? section(LIST_TO_WRITE, help(LIST_TO_WRITE_HELP) + list(write), { count: write.length, id: 'pubToWrite' }) : '',
-    mine.length ? section(LIST_YOURS, help(LIST_YOURS_HELP) + list(mine), { count: mine.length, id: 'pubYours' }) : '',
-    admin && drafts.length ? section('Issues not on the public site yet', help('A draft goes on the public site from its own page here, once it has everything it needs.') + list(drafts.map(issueRow)), { count: drafts.length, id: 'pubDrafts' }) : '',
-    admin && live.length ? section('Issues on the public site', list(live.map(issueRow)), { count: live.length, fold: true, id: 'pubLive' }) : '',
-    admin ? section(LIST_RECENT, help(LIST_RECENT_HELP) + (recent.length ? list(recent) : quiet(NO_RECENT)), { count: recent.length || null, fold: true, id: 'pubRecent' }) : '',
+    admin && wait.length ? group(LIST_WAITING, help(LIST_WAITING_HELP) + list(wait), { count: wait.length, id: 'pubWaiting' }) : '',
+    write.length ? group(LIST_TO_WRITE, help(LIST_TO_WRITE_HELP) + list(write), { count: write.length, id: 'pubToWrite' }) : '',
+    mine.length ? group(LIST_YOURS, help(LIST_YOURS_HELP) + list(mine), { count: mine.length, id: 'pubYours' }) : '',
+    admin && drafts.length ? group('Issues not on the public site yet', help('A draft goes on the public site from its own page here, once it has everything it needs.') + list(drafts.map(issueRow)), { count: drafts.length, id: 'pubDrafts' }) : '',
+    admin && live.length ? group('Issues on the public site', list(live.map(issueRow)), { count: live.length, fold: true, id: 'pubLive' }) : '',
+    admin ? group(LIST_RECENT, help(LIST_RECENT_HELP) + (recent.length ? list(recent) : quiet(NO_RECENT)), { count: recent.length || null, fold: true, id: 'pubRecent' }) : '',
   ].filter(Boolean);
   const nothing = !wait.length && !write.length && !mine.length;
   const body = `<h1 class="page-h" id="pubH1" tabindex="-1">${esc(PUBLIC_WORDS_HEAD)}</h1>`

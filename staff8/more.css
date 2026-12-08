@@ -1,11 +1,11 @@
-/* staff8 · More (R-431): every place staff8 has that no door leads to, one line each, in calm groups; on a phone the bar's search box at the
-   top (lent by the frame) and the person under You. Only this page's own rules; the look is tokens.css and base.css. */
+/* staff8 · More (R-431): every place staff8 has that no door leads to, one line each, in calm groups; on a phone the bar's search box first,
+   above the h1 (lent by the frame; review STRUCT-3), and the person under You. Only this page's own rules; the look is tokens.css and base.css. */
 .more-head { margin-bottom: var(--s6); }
-.more-head:has(+ .more-find) { margin-bottom: var(--s4); }
 .more-head .lede { margin-top: var(--s1); }
 
-/* the bar's own box, lent to the page on a phone: the whole width, 44px tall, no "/" hint (no keyboard), its suggestions under it */
-.more-find { margin: 0 0 var(--s6); }
+/* the bar's own box, lent to the page on a phone: first on the page, the whole width, 44px tall, no "/" hint (no keyboard), its suggestions
+   under it, over the heading and the rows */
+.more-find { margin: 0 0 var(--s5); }
 .more-find .find { margin-left: 0; width: 100%; }
 .more-find .find input[type=search] { width: 100%; height: var(--tap); font-size: var(--t-17); }
 .more-find .find kbd { display: none; }

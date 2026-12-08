@@ -12,11 +12,12 @@ import { bar, needsWords, barMet, sendPublicWords, discardDraftWords, draftWords
   NOT_TRACKED, NO_BILL, NOT_ON_SITE_YET, POSITION_NOT_ON_SITE, SAVE_LATER, SAVED_FOR_TEAM, DISCARD, DISCARD_TOAST,
   TAKE_WORDS_DOWN, TAKE_WORDS_DOWN_HELP, WORDS_DOWN_TOAST, TAKE_ASK_DOWN, ASK_DOWN_TOAST, SHOW_ASK_THROUGH, ASK_THROUGH_HELP, ASK_LABEL, ASK_FIELD, ASK_HELP,
   ASK_EXPIRED, ASK_HEARING_LATE, NICKNAME_LABEL, NICKNAME_HELP, NICK_SHORT, SUMMARY_LABEL, SUMMARY_HELP, POINTS_LABEL, POINTS_HELP, ADD_POINT, REMOVE_POINT,
-  pointLabel, charsLeft, CHANGE_ON_BILL, TAKE_BACK_BUTTON, SEE_PREVIEW, FOLD_BUTTON, foldLead, pubPositionWords, hearingLine, barRefusal, MONITOR_LINE, BAR_LABEL,
-  nowLine, waitingLine, sentBackLine, TAKEN_BACK_HELP, publicPositionLine, dockLine, sendLabel, adminFirst, sentToast, WORDS_ON_SITE_TOAST, SENT_ON_SITE, NOTHING_TO_SEND,
+  pointLabel, charsLeft, CHANGE_ON_BILL, TAKE_BACK_BUTTON, SEE_PREVIEW, FOLD_BUTTON, foldLead, pubPositionWords, barRefusal, MONITOR_LINE, BAR_LABEL,
+  sentBackLine, TAKEN_BACK_HELP, publicPositionLine, dockLine, sendLabel, adminFirst, sentToast, WORDS_ON_SITE_TOAST, SENT_ON_SITE, NOTHING_TO_SEND,
   AFTER_APPROVE, WAITING_FOR_YOU, OPEN_IT, OPEN_CHANGE_LINE } from '../staff7/public_data.js';
 import { esc, ic, btn, billName } from './parts.js';
-import { TEN, $, normNo, findBill, firstOf, WORD_KEYS, billWords, changeHref, trackerBill, publicWords, keep, repaint, shell, empty, side, preview, goBtn, dock, growAll, onPage } from './public_parts.js';
+import { TEN, $, normNo, findBill, firstOf, WORD_KEYS, billWords, changeHref, trackerBill, publicWords, keep, repaint, shell, empty, side, preview, goBtn, dock, growAll, onPage,
+  hearWords, waitWords, nowWords } from './public_parts.js';   // the last three: staff7's lines in staff8's day words (R-431 review WALKL-2)
 
 const MAX_POINTS = 5, LIMIT = { nickname: 40, public_summary: 280, public_action: 280, point: 200 };
 const TEXT = ['nickname', 'public_summary', 'public_action', 'public_action_until'];
@@ -107,7 +108,7 @@ function bind() { const root = $('pubRoot'); if (!root) return; root.addEventLis
 
 function pageHTML() {
   const B = view.bill;
-  return shell({ ctx, about: billWords(B), leave: trackerBill(B), cls: 'pub-bill',
+  return shell({ ctx, leave: trackerBill(B), cls: 'pub-bill',
     body: `<div class="pub-grid">${formHTML()}${side('')}</div>`, dock: '<div class="pub-dock-in" id="pubDockIn"></div>' });
 }
 
@@ -115,7 +116,7 @@ const field = (inner, cls = '') => `<div class="pub-f${cls ? ' ' + cls : ''}">${
 function formHTML() {
   const v = view, B = v.bill, F = v.fields, s = state(), M = s.M, ro = v.readOnly ? ' readonly' : '';
   const chg = k => s.changed.includes(k) ? ' pub-chg' : '';
-  const h = hearingAhead(B), hd = h ? hearingLine(h.scheduled_at, new Date(testimonyDue(h)).toISOString()) : '';
+  const h = hearingAhead(B), hd = h ? hearWords(h.scheduled_at, new Date(testimonyDue(h)).toISOString()) : '';
   const nick = field(`<label class="pub-lab" for="pNick">${esc(NICKNAME_LABEL)}</label><p class="pub-help" id="pNickH">${esc(NICKNAME_HELP)}</p>`
     + `<input id="pNick" class="pub-in${chg('nickname')}" type="text" maxlength="${LIMIT.nickname}" value="${esc(F.nickname)}" aria-describedby="pNickH cNick wNick"${ro}>`
     + `<p class="pub-warn" id="wNick" hidden></p><p class="pub-count" id="cNick" hidden></p>`);
@@ -135,12 +136,12 @@ function formHTML() {
       + `<input id="pUntil" class="pub-in pub-date${chg('public_action_until')}" type="date" value="${esc(F.public_action_until)}" aria-describedby="pUntilH wUntil"${ro}><p class="pub-warn" id="wUntil" hidden></p>`)
     + (s.live && B.public_action && !v.readOnly ? `<p class="pub-acts">${btn({ label: TAKE_ASK_DOWN, kind: 'quiet', id: 'pubAskDown' })}</p>` : '') + `</section>`;
   const down = s.live && !v.readOnly ? `<section class="pub-box pub-down" aria-label="${esc(TAKE_WORDS_DOWN)}"><p class="pub-acts">${btn({ label: TAKE_WORDS_DOWN, kind: 'quiet', id: 'pubDown' })}</p><p class="pub-help">${esc(TAKE_WORDS_DOWN_HELP)}</p></section>` : '';
-  const st = [`<p class="pub-st1">${ic(s.live ? 'globe' : 'eye')}<span>${esc(nowLine(B))}</span></p>`];
+  const st = [`<p class="pub-st1">${ic(s.live ? 'globe' : 'eye')}<span>${esc(nowWords(B))}</span></p>`];
   if (v.awaiting) st.push(`<p class="pub-st2"><span>${esc(WAITING_FOR_YOU)}</span>${btn({ label: OPEN_IT, kind: 'quiet', href: changeHref(v.awaiting.id), id: 'pubOpenChange' })}</p>`);
   else if (v.readOnly) st.push(`<p class="pub-st2"><span>${esc(WAIT_ON_BILL(v.other))}</span></p>`);
   else {
-    if (v.mine) st.push(`<p class="pub-st2"><span>${esc(waitingLine(v.mine))}</span>${btn({ label: TAKE_BACK_BUTTON, kind: 'quiet', id: 'pubTake' })}</p>`);
-    if (v.posMine) st.push(`<p class="pub-st2"><span>${esc(waitingLine(v.posMine))}</span></p>`);
+    if (v.mine) st.push(`<p class="pub-st2"><span>${esc(waitWords(v.mine))}</span>${btn({ label: TAKE_BACK_BUTTON, kind: 'quiet', id: 'pubTake' })}</p>`);
+    if (v.posMine) st.push(`<p class="pub-st2"><span>${esc(waitWords(v.posMine))}</span></p>`);
     if (v.sentBack) st.push(`<p class="pub-st2 pub-back">${ic('undo-2')}<span>${esc(sentBackLine(v.sentBack))}</span></p>`);
   }
   const status = `<div class="pub-status" role="status" id="pubStatus">${st.join('')}</div>`;

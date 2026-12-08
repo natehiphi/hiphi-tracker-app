@@ -156,10 +156,15 @@ function draw({ focus = '', keep = false } = {}) {
   if (again && !again.disabled && again !== document.activeElement) again.focus({ preventScroll: true });
 }
 // Save, say so with a 10-second Undo; or put the control back and say why beside it. fn saves and returns what Undo needs.
+// A save that lands clears the test's answer (it was about where alerts went before), but only a test begun before this save began: R-431
+// WALKF-1, a test pressed within a second of a pick lost its answer when that pick's save landed after it. Each save is numbered, and kept in
+// `inflight` until it lands, so runTest can wait for it and stamp itself with the saves begun so far (ui.test.from).
+let saves = 0; const inflight = new Set();
 async function commit(fn, msg, errKind, undo, { keep = false } = {}) {
+  const n = ++saves, p = (async () => fn())(); inflight.add(p);
   let before;
-  try { before = await fn(); } catch { if (errKind === 'times') ui.timesErr = true; else ui.err = errKind; draw(); return; }
-  ui.err = ''; ui.timesErr = false; ui.test = null; draw({ keep });
+  try { before = await p; } catch { if (errKind === 'times') ui.timesErr = true; else ui.err = errKind; draw(); return; } finally { inflight.delete(p); }
+  ui.err = ''; ui.timesErr = false; if (!(ui.test && ui.test.from >= n)) ui.test = null; draw({ keep });
   if (document.getElementById('alRoot') && ctxNow) ctxNow.toast(msg, { undo: () => undo(before) });   // the person has left: saved, and no toast on another page
 }
 // Undo: what was saved goes back; the frame then draws the page again from it
@@ -171,8 +176,13 @@ const undoer = restore => async before => {
 const undoPick = undoer(D.restore), undoTimes = undoer(D.restoreReminders);
 
 // Arrow keys walk through the radios and each one changes: a burst is one save, one toast, and Undo goes back to before the burst (staff7).
-let pickT = 0, remT = 0;
-function pick(val) { clearTimeout(pickT); pickT = setTimeout(() => savePick(val), 600); }
+// A typed time or a stepped number is saved the same way once the fingers stop. later(k, go) waits 600 ms; flush() saves at once whatever still
+// waits, which the test does first, so a test pressed right after a pick goes where the person just picked (R-431 WALKF-1).
+const waiting = new Map();
+const drop = k => { clearTimeout(waiting.get(k)?.t); waiting.delete(k); };
+const later = (k, go) => { drop(k); waiting.set(k, { go, t: setTimeout(() => { waiting.delete(k); go(); }, 600) }); };
+const flush = () => { for (const [k, w] of [...waiting]) { drop(k); w.go(); } };
+function pick(val) { later('pick', () => savePick(val)); }
 function savePick(val) {
   const me = S.me, was = D.overall(me), want = val.split(',');
   if (!was.mixed && was.pick === val) return;   // the burst came back to where it started: nothing to save
@@ -196,21 +206,23 @@ function saveRem(change, msg, opts) {
 // a time typed or a number stepped is saved once the fingers stop (a time field reports each part as it is typed): one save, one Undo
 function fieldChanged(t) {
   const k = t.dataset.remv, v = t.value;
-  clearTimeout(remT);
+  drop('rem');
   if (k === 'hours_before') {
     if (!D.validHours(v)) { ui.typedHours = v; ui.hoursBad = true; draw({ keep: true }); return; }   // the typed words stay, with the reason beside them
     ui.typedHours = null; ui.hoursBad = false;
-    remT = setTimeout(() => saveRem({ hours_before: Number(v) }, r => `Saved. Alert ${D.hoursWord(r.hours_before)} before it is due.`, { keep: true }), 600);
+    later('rem', () => saveRem({ hours_before: Number(v) }, r => `Saved. Alert ${D.hoursWord(r.hours_before)} before it is due.`, { keep: true }));
   } else if (!v) { ui.timeBad = k; draw({ focus: t.id }); }   // a cleared time is not saved: the saved time comes back, and why is said beside it
-  else remT = setTimeout(() => saveRem({ [k]: v }, r => (k === 'morning' ? `Saved. Morning alert at ${D.hhmm(r.morning)}.` : `Saved. Alert at ${D.hhmm(r.after)} if it is not filed.`), { keep: true }), 600);
+  else later('rem', () => saveRem({ [k]: v }, r => (k === 'morning' ? `Saved. Morning alert at ${D.hhmm(r.morning)}.` : `Saved. Alert at ${D.hhmm(r.after)} if it is not filed.`), { keep: true }));
 }
 async function runTest(only) {
+  flush();   // a pick (or a time) still waiting for the fingers to stop is saved now
+  const keep = ui.test && ui.test.res ? ui.test : null, from = saves;
+  ui.test = { ...(keep || {}), busy: true, from }; draw({ focus: keep ? 'alAgain' : 'alTest' });
+  await Promise.allSettled([...inflight]);   // then the places are read once what was just picked is saved (a refused save leaves them as they were)
   const me = S.me; let ps = only || D.usedPlaces(me); const none = !ps.length; if (none) ps = ['slack'];
-  const keep = ui.test && ui.test.res ? ui.test : null;
-  ui.test = { ...(keep || {}), busy: true }; draw({ focus: keep ? 'alAgain' : 'alTest' });
   const res = {};
-  try { for (const p of ps) res[p] = await D.testTo(p); } catch { ui.test = { fail: true }; draw({ focus: 'alAgain' }); return; }
-  ui.test = { res, none, practice: D.practiceWords() }; ui.announce = true; draw({ focus: 'alAgain' });
+  try { for (const p of ps) res[p] = await D.testTo(p); } catch { ui.test = { fail: true, from }; draw({ focus: 'alAgain' }); return; }
+  ui.test = { res, none, practice: D.practiceWords(), from }; ui.announce = true; draw({ focus: 'alAgain' });
 }
 
 function bind(root) {

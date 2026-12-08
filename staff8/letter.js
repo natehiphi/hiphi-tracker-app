@@ -13,7 +13,8 @@ import { approveStep, undoApprove, sendBackNow, writerOf } from '../staff7/do_ap
 import { fileStep, undoFile, setGoing, goingIds, goingToast, capitolOK } from '../staff7/do_file.js';
 import { notFiledStep } from '../staff7/do_missed.js';
 import { esc, btn, dayTime, posPill, stateOf, dueBox, stepper, backBar, billText, quiet } from './parts.js';
-import { STAGES, stageHtml, cmte, cap, nameOf, noOnly, nameOnly, letterHref, capitolOpened, markCapitolOpened } from './letter_stages.js';
+import { STAGES, stageHtml, cmte, cap, nameOf, noOnly, nameOnly, letterHref } from './letter_stages.js';
+import { plannedLetter } from './calendar_model.js';   // the steps' rule for whether a hearing's letter is planned at all (R-431 fix round, WALKL-1)
 
 export { letterHref };
 const KINDS = new Set(['write', 'resubmit', 'approve', 'second', 'file', 'missed', 'stale']);
@@ -66,9 +67,12 @@ function model(route, ctx) {
   const step = route.step && KINDS.has(route.step.kind) ? route.step : mine;
   const bs = st ? billStep(b, { viewer: me, d, h }) : null;   // the data layer's own reading: whose step it is, the team's time, the Capitol's
   const due = h.status === 'cancelled' ? null : testimonyDue(h);
+  // a bill we only monitor, or with no position, with no letter sent: no testimony is planned, so no due box and nobody writes it (the stages
+  // say the bill page's own words instead)
+  const planned = plannedLetter(b, d, step);
   // the clock of the due box: my step's, or the same facts for whoever holds it
-  const clockOf = step || (bs && !['filed', 'missed'].includes(st.base) ? { kind: bs.kind, at: bs.act?.at ?? bs.due ?? due, due: bs.due ?? due, until: bs.until ?? ms(h.scheduled_at), late: bs.act?.kind === 'late', tone: shownStatus(bs)?.tone || 'neutral' } : null);
-  return { b, h, d, st, step, bs, key, me, due, clockOf, writer: d ? writerOf({ draft: d }) : null, cancelled: h.status === 'cancelled' || !st,
+  const clockOf = !planned ? null : step || (bs && !['filed', 'missed'].includes(st.base) ? { kind: bs.kind, at: bs.act?.at ?? bs.due ?? due, due: bs.due ?? due, until: bs.until ?? ms(h.scheduled_at), late: bs.act?.kind === 'late', tone: shownStatus(bs)?.tone || 'neutral' } : null);
+  return { b, h, d, st, step, bs, key, me, due, clockOf, planned, writer: d ? writerOf({ draft: d }) : null, cancelled: h.status === 'cancelled' || !st,
     held: !!step && (step.kind !== 'stale' || !!bs?.whose?.you),   // a "check testimony" step acts only where the stage is the person's own
     past: ms(h.scheduled_at) <= Date.now() };
 }
@@ -191,12 +195,10 @@ function bind(root, m, ctx, { path, looking }) {
     }
     else if (act === 'pdf') ctx.toast('In the practice copy the PDF does not download.');
     else if (act === 'capitol') {
-      // the one exit: a new tab on the Capitol's own site and nowhere else; the practice copy opens nothing
+      // the one exit (File's row 2): a new tab on the Capitol's own site and nowhere else; the practice copy opens nothing. The foot's
+      // filled button is always "I filed it" (spec 6.4; R-431 fix round, WALKL-5), so nothing here redraws.
       if (DEMO) ctx.toast('In the practice copy the Capitol’s page does not open.');
       else { const url = capitolUrl(m.b); if (capitolOK(url)) window.open(url, '_blank', 'noopener'); else { fail(new Error('The Capitol’s page address could not be built for this bill.')); return; } }
-      // once it has been opened from this letter, the foot's filled button becomes "I filed it" (letter_stages.js file); focus stays on the
-      // button that was pressed, which keeps its place
-      if (m.step && m.held && !capitolOpened(m)) { markCapitolOpened(m); const foot = !!b.closest('.lt-foot'); ctx.refresh(); if (foot) document.querySelector('main .lt .lt-foot [data-act="capitol"]')?.focus({ preventScroll: true }); }
     }
     else if (act === 'copy') {
       const text = b.dataset.copy, lab = b.querySelector('span'), hand = () => ctx.toast(`Copying is blocked in this browser. Select it instead: ${text}`);

@@ -2,12 +2,16 @@
    tokens.css and base.css. One page under one h1: the bill to decide in a card, and beside it (on a phone: under it) what is left,
    grouped by the coalition each bill will go under, then "Just sorted". */
 
-.sort8 .sort-head .lede { margin-top: var(--s2); }
-.sort8 .sort-head .lede a { font-weight: 600; }
-.sort8 .sort-head .tabs { margin-top: var(--s5); }
+/* the head, tightened (R-431 WALKA-3, CR-2): the count on the h1's line, an admin's switch beside them; a longer line goes under them */
+.sort8 .sort-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s3) var(--s5); }
+.sort8 .sort-top { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--s1) var(--s4); min-width: 0; }
+.sort8 .sort-top > .lede { flex-basis: 100%; margin-top: var(--s1); }
+.sort8 .sort-sum { color: var(--mut); font-size: var(--t-20); font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.sort8 .sort-note { flex-basis: 100%; color: var(--mut); font-size: var(--t-16); }
+.sort8 .sort-note a { font-weight: 600; }
 .sort8 .sort-acts { display: flex; flex-wrap: wrap; gap: var(--s2) var(--s4); margin-top: var(--s5); }
 
-.sort8 .sort-cols { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: var(--s6); align-items: start; margin-top: var(--s6); }
+.sort8 .sort-cols { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: var(--s6); align-items: start; margin-top: var(--s5); }
 .sort8 .sort-pane { min-width: 0; }
 
 /* ---- the bill to decide ---- */
@@ -32,9 +36,13 @@
 .sort8 .sort-hint { margin-top: var(--s1); color: var(--mut); font-size: var(--t-16); }
 .sort8 .sort-hint:empty { display: none; }
 .sort8 .sort-hint a { font-weight: 600; }
-.sort8 .sort-btns { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2) var(--s4); margin-top: var(--s6); }
-.sort8 .sort-btns + .sort-hint { margin-top: var(--s3); }
-.sort8 .sort-key { margin-left: var(--s2); padding: 0 6px; border: 1px solid currentColor; border-radius: 5px; font: 600 12px/18px var(--sans); opacity: .75; }
+/* the three ways to decide, docked at the card's foot: sticky within the card, so on arrival they sit at the bottom of the screen and,
+   once the card's end is reached, in their own place (public mode's dock, public.css .pub-dock). The keys are named once, quietly. */
+.sort8 .sort-dock { position: sticky; bottom: var(--s4); z-index: 5; display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2) var(--s4); margin-top: var(--s5);
+  padding: var(--s3) var(--s4); background: var(--card); border: 1px solid var(--line); border-radius: var(--r-box); box-shadow: var(--pop); }
+.sort8 .sort-keys { margin-left: auto; color: var(--mut); font-size: var(--t-14); font-variant-numeric: tabular-nums; }
+/* a field brought into view (Tab, a tap) stops above the dock, never under it */
+html:has(#sortDock) { scroll-padding-bottom: calc(var(--s4) + var(--tap) + 2 * var(--s3) + 2px + var(--s3)); }
 
 .sort8 .sort-done { text-align: left; }
 .sort8 .sort-tile { display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; border-radius: var(--r-box); background: var(--gsoft); color: var(--green); margin-bottom: var(--s3); }
@@ -70,7 +78,12 @@
   .sort8 .sort-bh { font-size: var(--t-24); }
   .sort8 .sort-fields { grid-template-columns: minmax(0, 1fr); }
   .sort8 .sort-list { position: static; max-height: none; overflow: visible; padding-right: 0; }
-  .sort8 .sort-btns .btn.filled, .sort8 .sort-btns .btn.quiet { flex: 1 1 140px; justify-content: center; }
+  /* on a phone the dock clears the tab bar; the buttons share its width, up to two rows; no keyboard, so no keys line */
+  .sort8 .sort-dock { bottom: calc(var(--tabs-h) + env(safe-area-inset-bottom, 0px) + var(--s2)); padding: var(--s2); gap: var(--s2); }
+  .sort8 .sort-dock .btn.filled, .sort8 .sort-dock .btn.quiet { flex: 1 1 120px; justify-content: center; }
+  .sort8 .sort-dock .btn.link { flex: 1 1 auto; justify-content: center; }
+  .sort8 .sort-keys { display: none; }
+  html:has(#sortDock) { scroll-padding-bottom: calc(var(--tabs-h) + env(safe-area-inset-bottom, 0px) + var(--s2) + 2 * var(--tap) + 3 * var(--s2) + 2px + var(--s3)); }
   .sort8 .sort-sub { font-size: var(--t-17); }
 }
 
