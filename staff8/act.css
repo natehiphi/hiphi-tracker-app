@@ -1,0 +1,137 @@
+/* staff8/act.css · owner: the Other steps builder (R-430 spec sections 7 and 10). Use only the tokens in tokens.css.
+   The other steps (act.js): Ask for a hearing, Follow up, Decide what next, Ask the vice chair, the chair's reply, Check your testimony,
+   Set position and issue. Every rule sits under .act (the page's root); the shared parts (buttons, pills, boxes, the due box, cards)
+   keep their own look from base.css. The page lays out by the width of its container (<main> or the List Home's right pane). */
+
+/* ---- the head: kicker, the bill (name first, number after), the facts line; the due box on the right ---- */
+.act .act-h { display: flex; align-items: flex-end; justify-content: space-between; gap: var(--s4) var(--s6); }
+.act .act-ht { min-width: 0; }
+.act .act-h .kick { margin-bottom: var(--s1); }
+.act .act-h .page-h em { font-style: normal; font-weight: 400; color: var(--mut); white-space: nowrap; }
+.act .act-h .page-h em::before { content: "· "; }
+.act .act-nw { white-space: nowrap; }   /* "e-cigarette" never breaks at its hyphen */
+.act .act-sub { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--s3); color: var(--mut); font-size: var(--t-16); }
+.act .act-sub .btn.link { padding-left: 0; }
+.act .act-h .due { flex: none; }
+
+/* ---- the body: why (and who) on the left, the people on the right, the work under the why ---- */
+.act .act-body { display: grid; grid-template-columns: minmax(0, 1fr) var(--rail); grid-template-areas: "lede side" "main side"; gap: 0 var(--gutter); align-items: start; margin-top: var(--s6); }
+.act .act-body.one { grid-template-columns: minmax(0, var(--measure)); grid-template-areas: "lede" "main"; }
+.act .act-lede { grid-area: lede; min-width: 0; }
+.act .act-side { grid-area: side; min-width: 0; }
+.act .act-main { grid-area: main; min-width: 0; margin-top: var(--s6); }
+.act .act-why { margin-top: var(--s3); color: var(--mut); max-width: 40em; text-wrap: pretty; }
+.act .act-also { margin-top: var(--s2); color: var(--mut); }
+.act .act-also .btn.link { padding-left: 0; }
+.act .act-quiet { color: var(--mut); }
+.act .act-hint { margin-top: var(--s2); color: var(--mut); font-size: var(--t-16); }
+.act .act-err { margin-top: var(--s3); color: var(--coral); font-weight: 600; }
+.act .act-sh { font: 600 var(--t-20)/1.3 var(--serif); margin-bottom: var(--s3); }
+.act .act-side .box + .box, .act .act-side .box + p { margin-top: var(--s4); }
+.act .act-give .btn.link { padding-left: 0; text-align: left; }
+
+/* ---- the people: name, seat, office, and a quiet phone and email pair (the email is sent from the button, not from here) ---- */
+.act .act-people { list-style: none; display: grid; gap: var(--s4); }
+.act .act-who { display: grid; gap: 2px; }
+.act .act-who > span { color: var(--mut); font-size: var(--t-16); }
+.act .act-reach { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--s4); }
+.act .act-reach a, .act .act-reach .act-ad { display: inline-flex; align-items: center; gap: var(--s2); min-height: var(--tap); }
+.act .act-reach a { font-weight: 600; text-decoration: none; }
+.act .act-reach a:hover { text-decoration: underline; }
+.act .act-reach svg { flex: none; color: var(--mut); }
+.act .act-ad { overflow-wrap: anywhere; }
+.act .act-people + .act-quiet { margin-top: var(--s3); font-size: var(--t-16); }
+.act .act-bills { list-style: none; display: grid; gap: var(--s3); }
+.act .act-bills li { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: var(--s1) var(--s3); }
+
+/* ---- the email: To, Subject, Message, on one card; the footer under it ---- */
+.act .act-mail { background: var(--card); border: 1px solid var(--line); border-radius: var(--r-card); padding: var(--s5) var(--s6) var(--s6); }
+.act .act-to { display: grid; grid-template-columns: 6.5em minmax(0, 1fr); gap: var(--s3); align-items: baseline; padding: var(--s2) 0; border-bottom: 1px solid var(--line); }
+.act .act-to .act-ad { color: var(--mut); }
+.act .act-lab { font: 700 var(--t-14)/1.4 var(--sans); letter-spacing: var(--track); text-transform: uppercase; color: var(--mut); }
+.act .act-field { display: grid; gap: var(--s2); margin-top: var(--s4); }
+.act .act-field input, .act .act-field textarea { width: 100%; }
+.act .act-field textarea { min-height: 16em; }
+.act .act-foot { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s3) var(--s4); margin-top: var(--s5); }
+.act .act-note { flex-basis: 100%; color: var(--mut); font-size: var(--t-16); }
+.act .act-note .btn.link { min-height: var(--tap); vertical-align: middle; }
+.act .act-q { flex-basis: 100%; font: 600 var(--t-20)/1.3 var(--serif); }
+.act .act-ask { padding: var(--s4) var(--s5); border: 1px solid var(--gline); border-radius: var(--r-box); background: var(--gsoft); }
+
+/* ---- choices: Decide what next's other ways, the reply's answers, the positions ---- */
+.act .act-or { margin: var(--s6) 0 var(--s3); font: 700 var(--t-14)/1.4 var(--sans); letter-spacing: var(--track); text-transform: uppercase; color: var(--mut); }
+.act .act-opts { list-style: none; display: grid; gap: var(--s2); }
+.act .act-grid { grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); }
+.act .act-opt { display: flex; align-items: center; gap: var(--s4); width: 100%; min-height: 60px; padding: var(--s3) var(--s5); border: 1px solid var(--line); border-radius: var(--r-box); background: var(--card); color: var(--ink); text-align: left; text-decoration: none; cursor: pointer; transition: border-color var(--fast), background var(--fast); }
+.act .act-opt:hover { border-color: var(--green); }
+.act .act-opt > svg { flex: none; margin-left: auto; color: var(--mut); }
+.act .act-ot { display: grid; gap: 2px; flex: 1; min-width: 0; }
+.act .act-ot b { font-weight: 700; }
+.act .act-ot small { color: var(--mut); font-size: var(--t-16); line-height: 1.35; }
+.act .act-radio { font-weight: 400; }
+.act .act-radio input { flex: none; margin: 0; }
+.act .act-radio:has(input:checked) { border-color: var(--green); background: var(--gsoft); box-shadow: inset 0 0 0 1px var(--green); }
+.act .act-radio:has(input:focus-visible) { outline: var(--focus); outline-offset: var(--focus-off); }
+.act .act-radio:has(input:disabled) { cursor: default; opacity: .6; }
+.act .act-radio:has(input:disabled):hover { border-color: var(--line); }
+.act .act-set { min-width: 0; margin: 0 0 var(--s6); padding: 0; border: 0; }
+.act .act-set legend { padding: 0; }
+.act .act-set .act-hint { margin: calc(var(--s2) * -1) 0 var(--s3); }
+.act .act-main > .card + .act-or { margin-top: var(--s6); }
+
+/* ---- what was said, and the email as sent ---- */
+.act .act-saids { list-style: none; display: grid; gap: var(--s2); margin-top: var(--s4); }
+.act .act-said { display: flex; align-items: flex-start; gap: var(--s2); }
+.act .act-said svg { flex: none; margin-top: 3px; color: var(--mut); }
+.act .act-said.act-yes svg { color: var(--green); }
+.act .act-said.act-no svg { color: var(--coral); }
+.act .act-fold { margin-top: var(--s7); border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+.act .act-fold > summary { display: flex; align-items: center; gap: var(--s2); min-height: 52px; list-style: none; cursor: pointer; font-weight: 600; color: var(--green); }
+.act .act-fold > summary::-webkit-details-marker { display: none; }
+.act .act-fold > summary .chev { margin-left: auto; color: var(--mut); transition: transform var(--fast) var(--ease); }
+.act .act-fold[open] > summary .chev { transform: rotate(180deg); }
+.act .act-fold > summary:hover span { text-decoration: underline; text-underline-offset: 3px; }
+.act .act-foldb { padding-bottom: var(--s5); }
+.act .act-pre { margin-top: var(--s3); padding: var(--s4) var(--s5); border-radius: var(--r-box); background: var(--paper-2); font: 400 var(--t-16)/1.55 var(--sans); white-space: pre-wrap; overflow-wrap: anywhere; }
+
+/* ---- Check your testimony: the letter; Set position and issue: the issue chips ---- */
+.act .act-doc { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s3) var(--s4); }
+.act .act-doc > svg { flex: none; color: var(--mut); }
+.act .act-doc > span { display: grid; flex: 1; min-width: 12em; }
+.act .act-doc small { color: var(--mut); font-size: var(--t-16); }
+.act .act-main > .box + .act-foot { margin-top: var(--s5); }
+.act .act-chips { list-style: none; display: flex; flex-wrap: wrap; gap: var(--s2); margin-top: var(--s3); }
+.act .act-chip { display: inline-flex; align-items: center; gap: var(--s2); max-width: 100%; min-height: var(--tap); padding: var(--s1) var(--s4); border: 1px solid var(--edge); border-radius: var(--r-pill); background: var(--card); color: var(--ink); font-weight: 600; text-align: left; transition: border-color var(--fast), background var(--fast); }
+.act .act-chip svg { flex: none; color: var(--mut); }
+.act .act-chip:hover { border-color: var(--green); }
+.act .act-chip[aria-pressed="true"] { border-color: var(--green); background: var(--gsoft); color: var(--green); }
+.act .act-chip[aria-pressed="true"] svg { color: var(--green); }
+.act .act-chip:disabled { cursor: progress; opacity: .6; }
+.act .act-chips + .act-hint { margin-top: var(--s3); }
+.act #plFind { width: 100%; }
+
+/* ---- the done state: a green check, what happened, then the next step (the one filled button) ---- */
+.act .act-done { display: grid; justify-items: center; gap: var(--s3); max-width: var(--measure); margin: var(--s7) auto 0; text-align: center; }
+.act .act-tick { display: grid; place-items: center; width: 56px; height: 56px; border-radius: 50%; background: var(--green); color: var(--white); animation: s8-in var(--slow) var(--ease) both; }
+.act .act-tick svg { width: 28px; height: 28px; stroke-width: 3; }
+.act .act-dsub { font-size: var(--t-20); line-height: 1.4; color: var(--mut); text-wrap: pretty; }
+.act .act-done .act-also { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: var(--s2) var(--s4); }
+.act .act-next { display: grid; justify-items: center; gap: var(--s2); width: 100%; margin-top: var(--s4); padding-top: var(--s5); border-top: 1px solid var(--line); }
+.act .act-nx { color: var(--mut); }
+
+/* ---- narrower: one column (why, the work, then who), from the List Home's pane at 1280 down ---- */
+@container page (max-width: 940px) {
+  .act .act-body, .act .act-body.one { grid-template-columns: minmax(0, 1fr); grid-template-areas: "lede" "main" "side"; }
+  .act .act-main { margin-top: var(--s5); }
+  .act .act-side { margin-top: var(--s7); }
+}
+/* ---- a phone, or a narrow pane: the head stacks, the due box goes under the name, the filled button takes the row ---- */
+@container page (max-width: 640px) {
+  .act .act-h { flex-direction: column; align-items: stretch; gap: var(--s4); }
+  .act .act-mail { padding: var(--s4) var(--s4) var(--s5); }
+  .act .act-to { grid-template-columns: minmax(0, 1fr); gap: 0; }
+  .act .act-foot > .btn.filled { width: 100%; }
+  .act .act-opt { padding: var(--s3) var(--s4); gap: var(--s3); }
+  .act .act-done { margin-top: var(--s6); }
+  .act .act-next .btn.filled { width: 100%; }
+}

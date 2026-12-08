@@ -1,0 +1,52 @@
+/* staff8/bills.css · owner: the Bills and Search builder (R-430 spec section 10). Use only the tokens in tokens.css.
+   The Bills door (.bills) and A's bill rows (.bl-rows, also used by Search's committee page and open to Issues).
+   A row is one link: number, our name, position, where it is, the next date, the lead. The columns line up on a laptop
+   (the pill column's width comes from the page, --bl-pos), fold to two lines on a narrow window, and stack on a phone. */
+
+.bills .bl-head .lede { margin-top: var(--s2); }
+.bills .bl-head .tabs { margin-top: var(--s5); }
+.bills .bl-groups > .sec:first-child { margin-top: var(--s6); }
+.bills .bl-empty { margin-top: var(--s6); }
+.bills .bl-try { color: var(--mut); }
+.bills .bl-try a { display: inline-flex; align-items: center; min-height: var(--tap); font-weight: 600; }
+.bills .bl-watch { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--s3); margin-top: var(--s6); padding-top: var(--s3); border-top: 1px solid var(--line); }
+.bills .bl-watch a { display: inline-flex; align-items: center; gap: var(--s2); min-height: var(--tap); font-weight: 600; }
+.bills .bl-watch-s { color: var(--mut); font-size: var(--t-16); }
+
+/* ---- the rows ---- */
+.bl-rows { display: grid; gap: var(--s2); }
+.bl-rows .bl-row {
+  display: grid; grid-template-columns: 5.25rem minmax(0, 1.1fr) var(--bl-pos, 7.5rem) minmax(0, 1.7fr) 14.5rem 6.75rem;
+  align-items: center; gap: var(--s2) var(--s4); min-height: 64px; padding: var(--s3) var(--s4);
+  background: var(--card); border: 1px solid var(--line); border-radius: var(--r-box); color: var(--ink); text-decoration: none;
+  transition: border-color var(--fast), box-shadow var(--fast);
+}
+.bl-rows .bl-row:hover { border-color: var(--gline); box-shadow: 0 1px 0 var(--gline); }
+.bl-rows .bl-row:hover .bl-name { color: var(--green); }
+.bl-rows .bl-row:focus-visible { border-radius: var(--r-box); }
+.bl-rows .bl-no { font-weight: 700; white-space: nowrap; }
+.bl-rows .bl-name { font-weight: 600; line-height: 1.35; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.bl-rows .bl-pos { min-width: 0; overflow: hidden; }
+.bl-rows .bl-st { color: var(--mut); font-size: var(--t-16); line-height: 1.45; }
+.bl-rows .bl-next { min-width: 0; font-size: var(--t-16); }
+.bl-rows .bl-lead { min-width: 0; color: var(--mut); font-size: var(--t-16); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bl-rows .bl-who { color: var(--ink); }
+.bl-rows .bl-more { color: var(--mut); }
+.bl-rows .bl-nolead { font-style: italic; }
+
+/* a narrower window: two lines, the status and the lead under the name */
+@container page (max-width: 1099px) {
+  .bl-rows .bl-row { grid-template-columns: 5.25rem minmax(0, 1fr) var(--bl-pos, 7.5rem) 14.5rem; grid-template-areas: "no name pos next" ". st st lead"; row-gap: var(--s1); }
+  .bl-rows .bl-no { grid-area: no; } .bl-rows .bl-name { grid-area: name; } .bl-rows .bl-pos { grid-area: pos; }
+  .bl-rows .bl-st { grid-area: st; } .bl-rows .bl-next { grid-area: next; } .bl-rows .bl-lead { grid-area: lead; }
+}
+/* a phone: our name first, then the number and the position, where it is, the next date and the lead */
+@container page (max-width: 699px) {
+  .bl-rows .bl-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s1) var(--s3); padding: var(--s3) var(--s4); }
+  .bl-rows .bl-name { order: 1; flex: 1 1 100%; }
+  .bl-rows .bl-no { order: 2; font-weight: 600; color: var(--mut); }
+  .bl-rows .bl-pos { order: 3; overflow: visible; }
+  .bl-rows .bl-st { order: 4; flex: 1 1 100%; }
+  .bl-rows .bl-next { order: 5; }
+  .bl-rows .bl-lead { order: 6; margin-left: auto; }
+}
