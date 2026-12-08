@@ -15,6 +15,17 @@ import * as bill from './bill.js';
 import * as issues from './issues.js';
 import * as search from './search.js';
 import * as kit from './kit.js';
+// R-431: the places staff8 now has of its own, as staff7 had them (Nate, 8 Dec: "Ready to replace staff7", every page in staff8's look).
+// Each is loaded at boot, and one that fails to load fails alone (its pages say "This page hit a problem"), never the whole app.
+const OWN = {
+  more: [() => import('./more.js'), ['more']],                                         // More: every place, one line each
+  alerts: [() => import('./alerts.js'), ['alerts']],                                   // My alerts
+  help: [() => import('./help.js'), ['help']],                                         // Help: guides, where things are, the Capitol's words
+  team: [() => import('./team.js'), ['team', 'give', 'waiting', 'suggested']],         // Team and hand-offs
+  sort: [() => import('./sort.js'), ['sort']],                                         // Sort new bills
+  public: [() => import('./public.js'), ['public']],                                   // public mode: what the public sees
+  lawmakers: [() => import('./lawmakers.js'), ['lawmakers', 'lawmaker', 'committees', 'committee']],
+};
 
 const $ = id => document.getElementById(id);
 // staff7's and staff6's modules are reused for their data and words; a few of them add their own stylesheet as they load. staff8 draws
@@ -27,19 +38,25 @@ const SITE = 'HIPHI Tracker';
 
 // ---- the routes ----
 const PAGES = { home, later: home, letter, ask: act, vice: act, calendar, hearing: calendar, bills, bill, issues, issue: issues, search, kit };
-const DOOR_OF = { home: 'home', later: 'home', do: 'home', letter: 'home', ask: 'home', vice: 'home', calendar: 'calendar', hearing: 'calendar', bills: 'bills', bill: 'bills', issues: 'issues', issue: 'issues', search: 'search' };
-const DOORS = [['home', 'Home', 'house', '#/'], ['calendar', 'Calendar', 'calendar', '#/calendar'], ['bills', 'Bills', 'scroll-text', '#/bills'], ['issues', 'Issues', 'layers', '#/issues'], ['search', 'Search', 'search', '#/search']];
+const DOOR_OF = { home: 'home', later: 'home', do: 'home', letter: 'home', ask: 'home', vice: 'home', calendar: 'calendar', hearing: 'calendar', bills: 'bills', bill: 'bills', issues: 'issues', issue: 'issues', search: 'search',
+  sort: 'bills', give: 'home', waiting: 'home', suggested: 'home',
+  more: 'more', alerts: 'more', help: 'more', team: 'more', public: 'more', lawmakers: 'more', lawmaker: 'more', committees: 'more', committee: 'more' };
+// the doors, on a laptop as pills and on a phone as the tab bar (Nate, 8 Dec: "A More tab": Home, Calendar, Bills, Issues, More on both)
+const DOORS = [['home', 'Home', 'house', '#/'], ['calendar', 'Calendar', 'calendar', '#/calendar'], ['bills', 'Bills', 'scroll-text', '#/bills'], ['issues', 'Issues', 'layers', '#/issues'], ['more', 'More', 'ellipsis', '#/more']];
 const LETTER_KINDS = new Set(['write', 'resubmit', 'approve', 'second', 'file', 'missed', 'stale']);
 const ACT_KINDS = new Set(['ask', 'chairfu', 'decide', 'check', 'place']);
 // what a later page calls this one in "Back to ..." (a page may give its own with `name` in what it returns), and where Back goes when nothing came before
-const NAMES = { home: 'Home', later: 'your steps', do: 'the step', letter: 'the letter', ask: 'the ask', vice: 'the ask', calendar: 'Calendar', hearing: 'the hearing', bills: 'Bills', bill: 'the bill', issues: 'Issues', issue: 'the issue', search: 'Search', kit: 'the parts kit' };
+const NAMES = { home: 'Home', later: 'your steps', do: 'the step', letter: 'the letter', ask: 'the ask', vice: 'the ask', calendar: 'Calendar', hearing: 'the hearing', bills: 'Bills', bill: 'the bill', issues: 'Issues', issue: 'the issue', search: 'Search', kit: 'the parts kit',
+  more: 'More', alerts: 'My alerts', help: 'Help', team: 'Team', give: 'the ask', waiting: 'the step', suggested: 'the suggestion', sort: 'Sort new bills', public: 'Public words', lawmakers: 'Lawmakers', lawmaker: 'the lawmaker', committees: 'Committees', committee: 'the committee' };
 // route names are the objects' OWN keys only: "#/constructor" or "#/__proto__" is an unknown page, not a built-in (R-430 CODE-7)
 const own = (o, k) => Object.hasOwn(o, k);
 const doorName = name => (own(DOOR_OF, name) ? DOOR_OF[name] : '');
 // a step, letter or ask page lights the door of the place it was opened from, when Back goes there (R-430 S9)
-const STEPPY = new Set(['do', 'letter', 'ask', 'vice']), FROM_DOORS = new Set(['calendar', 'bills', 'issues', 'search']);
-const natural = rt => rt.name === 'bill' ? { h: '#/bills', name: 'Bills' } : rt.name === 'issue' ? { h: '#/issues', name: 'Issues' }
-  : rt.name === 'hearing' || (rt.name === 'calendar' && rt.parts.length) ? { h: '#/calendar', name: 'Calendar' } : { h: '#/', name: 'Home' };
+const STEPPY = new Set(['do', 'letter', 'ask', 'vice', 'give', 'waiting', 'suggested']), FROM_DOORS = new Set(['calendar', 'bills', 'issues', 'search', 'more']);
+const MORE_PLACES = new Set(['alerts', 'help', 'team', 'public', 'lawmakers', 'lawmaker', 'committees', 'committee']);
+const natural = rt => rt.name === 'bill' || rt.name === 'sort' ? { h: '#/bills', name: 'Bills' } : rt.name === 'issue' ? { h: '#/issues', name: 'Issues' }
+  : rt.name === 'hearing' || (rt.name === 'calendar' && rt.parts.length) ? { h: '#/calendar', name: 'Calendar' }
+  : MORE_PLACES.has(rt.name) || (rt.name === 'more' && rt.parts.length) ? { h: '#/more', name: 'More' } : { h: '#/', name: 'Home' };
 
 /** parse(hash) -> route = { name, parts, id, q, hash }. "#/" is home; parts are the decoded pieces after the name; id is parts joined
  *  with "/"; q is the URLSearchParams after the hash's own "?". An address that cannot be read is { name: 'missing' }. */
@@ -69,9 +86,38 @@ const ctx = {
   toast(text, opts) { toast(text, opts); },
   /** refresh(): the data changed; work the steps out again and draw this page again in place (scroll and focus kept) */
   refresh() { stepsCache = null; draw({ soft: true }); },
-  /** staff7(hash) -> the address of the same place in staff7, as the same practice person */
+  /** staff7(hash) -> the address of the same place in staff7, as the same practice person (only to compare the two apps) */
   staff7(hash = '#/') { return `staff7.html?demo=1${ctx.me?.initials ? '&as=' + encodeURIComponent(ctx.me.initials) : ''}${hash}`; },
+  /** place(hash7) -> staff8's address for a place named by staff7's address. staff7's data modules (steps.js, home.js, ask_data.js ...)
+   *  hand out staff7 hashes in their rows' href; every one of them is a page of staff8's own now (R-431). Only a place staff8 still does
+   *  not have falls back to staff7, in a new tab. */
+  place(hash7 = '#/') { const h = placeOf(hash7); return servedHere(h) ? h : ctx.staff7(hash7); },
 };
+/** placeOf(hash7) -> the staff8 hash for a staff7 hash (whether or not staff8 serves it yet; place() checks). */
+function placeOf(hash7) {
+  const [path, ...qr] = String(hash7 || '#/').replace(/^#\/?/, '').split('?'), q = qr.length ? '?' + qr.join('?') : '';
+  const p = path.split('/').filter(x => x !== ''), [a, b, c] = p, from = n => p.slice(n).join('/');
+  switch (a) {
+    case undefined: return '#/' + q;
+    case 'do': return b === 'leads' ? '#/team/changes' : `#/${path}${q}`;
+    case 'done': return `#/do/${from(1)}${q}`;
+    case 'issues': return b === 'new' ? `#/sort${c ? '/' + from(2) : ''}${q}` : `#/${path}${q}`;   // staff7's Sort new bills lives at #/issues/new
+    case 'issue-new': return '#/issues/new' + q;
+    case 'bill-issues': return `#/bill/${from(1)}${q}`;
+    case 'public': return !b ? '#/public' + q : b === 'change' || b === 'issue' ? `#/public/${from(1)}${q}` : `#/public/bill/${from(1)}${q}`;
+    case 'more':
+      if (b === 'legislators') return c === 'directory' ? '#/lawmakers?view=directory' : c ? `#/lawmaker/${from(2)}${q}` : '#/lawmakers' + q;
+      if (b === 'committees') return '#/committees' + q;
+      if (b === 'help') return `#/help${c ? '/' + from(2) : ''}${q}`;
+      if (b === 'words') return '#/help/words';
+      return '#/more' + q;
+    case 'me': return b === 'alerts' ? '#/alerts' : '#/more';
+    case 'search': return b === 'other' && c ? `#/bill/${c}` : `#/${path}${q}`;
+    default: return `#/${path}${q}`;   // the same name in both apps: bill, issue, give, waiting, suggested, ask, vice, calendar, hearing, team ...
+  }
+}
+/** servedHere(hash) -> true when staff8 has the page that hash names */
+function servedHere(h) { const n = parse(h).name; return n === 'home' || n === 'do' || own(PAGES, n); }
 
 // ---- Home, two ways: ?home=guide|list, kept for the tab ----
 const HK = 'hiphi8_home';
@@ -139,8 +185,17 @@ const peoplePage = () => ({ title: 'Pick a practice person', html: `<div class="
 function resolve(rt) {
   if (rt.name === 'do') {
     if (!rt.id) return notFound();
+    if (rt.id === 'leads') { const r2 = parse('#/team/changes'); r2.hash = rt.hash; return resolve(r2); }   // staff7's address for the admins' look-over
     const s = ctx.step(rt.id); rt.step = s;
-    if (s && !LETTER_KINDS.has(s.kind) && !ACT_KINDS.has(s.kind)) return inStaff7(s);
+    if (s && !LETTER_KINDS.has(s.kind) && !ACT_KINDS.has(s.kind)) {
+      // a step of another kind is drawn by the page that owns it, at this address (R-431): the admins' look-over of lead changes is
+      // Team's, a new issue to finish or publish is the issue's page, and a row that names its own place (href) is drawn by that place
+      const to = s.kind === 'leads' ? '#/team/changes' : s.kind === 'finish' || s.kind === 'publish' ? `#/issue/${encodeURIComponent(String(s.id).replace(/^(fi|pi)-/, ''))}`
+        : s.href ? placeOf(s.href) : '';
+      const r2 = to ? parse(to) : null;
+      if (r2 && r2.name !== 'do' && servedHere(to)) { r2.hash = rt.hash; r2.step = s; return resolve(r2); }
+      return inStaff7(s);
+    }
     const mod = (s ? LETTER_KINDS.has(s.kind) : /^t-/.test(rt.id)) ? letter : act;
     return mod.page(rt, ctx) || stepGone();
   }
@@ -220,9 +275,8 @@ function openMenu(by) {
   layer.innerHTML = `<div class="scrim" data-close></div><div class="menu" id="meMenu" role="dialog" aria-label="Practice person, and more in staff7">
     <div class="menu-top"><h2 class="kick" id="meH">Practice person</h2><button class="xbtn" type="button" data-close aria-label="Close">${ic('x')}</button></div>
     <ul class="menu-people" aria-labelledby="meH">${people.map(a => `<li><a href="${esc(switchHref(a))}"${a.id === ctx.me?.id ? ' aria-current="true"' : ''}>${avatar(a, { small: true })}<span>${esc(a.full_name)}</span>${a.id === ctx.me?.id ? ic('check') : ''}</a></li>`).join('')}</ul>
-    <h2 class="kick" id="moH">More in staff7</h2>
-    <ul class="menu-more" aria-labelledby="moH">${MORE.map(([n, i, h]) => `<li><a href="${esc(ctx.staff7(h))}">${ic(i)}<span>${n}</span></a></li>`).join('')}</ul>
-    <p class="menu-note">These open staff7, the earlier practice app, in a new tab, as ${esc(firstName(ctx.me))}.</p></div>`;
+    <h2 class="kick" id="moH">More</h2>
+    <ul class="menu-more" aria-labelledby="moH">${MORE.map(([n, i, h]) => `<li><a href="${esc(ctx.place(h))}">${ic(i)}<span>${n}</span></a></li>`).join('')}</ul></div>`;
   outLinks(layer); document.body.appendChild(layer);
   by.setAttribute('aria-expanded', 'true');
   const m = $('meMenu'), r = by.getBoundingClientRect();
@@ -522,7 +576,10 @@ function boot() {
 }
 async function start() {
   if (!DEMO) throw new Error('staff8 is practice-only');   // the second lock, before anything is loaded
+  const own8 = Promise.all(Object.values(OWN).map(([load, names]) => load().then(m => { for (const n of names) PAGES[n] = m; },
+    e => { console.error(e); for (const n of names) PAGES[n] = { page: () => broke() }; })));
   await DB.init(); await DB.loadAll();
+  await own8;
   await DB.chairAsks().catch(() => {});   // as staff7: a teammate's recorded ask is known (the practice copy answers with none)
   // The Legislature names some committees with "&" ("Water & Land"); the app says "and" (staff7 leg_data plain). Said once here, at the
   // source, so every page that names a committee from S.committees reads the same. Only this page's copy of the data changes.
