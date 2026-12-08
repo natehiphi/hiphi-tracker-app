@@ -2,14 +2,20 @@
 # Both Homes are checked against staff7's own homeModel and headline (the same ids in the same order, the same headline, the same
 # later line), so the two Homes and staff7 never disagree. On every page: no page error, no console error, no outside request,
 # no sideways scroll, one visible h1, at most one filled button in view, and at 390 wide 44px targets.
+# The fix round (8 Dec): the Guide is the first card and compact rows; the headline counts only what is due within a day; the lede names
+# the count past two; Waiting on others opens when something is needed within a day; nothing in This week repeats a card or a row.
+# Fix round 2 (8 Dec): the headline counts steps only and the lede never repeats its count (H1); the rail's week is the Calendar's Mine
+# week less what this screen already shows, a letter that waits on others says who has it (H2); no filed letter under Testimony due
+# (H3); the team line says "your teammates' steps" (H4); Kris's card and four rows fit 1280x800 (H5); the time left is exact (H6).
 #   python3 tests/staff8_home.py [base] [--shots]     base defaults to http://127.0.0.1:8871 ; --shots also writes shots-r430/home/*.png
 import sys, os
+import re
 from playwright.sync_api import sync_playwright
 
 args = [a for a in sys.argv[1:] if not a.startswith('--')]
 SHOTS = '--shots' in sys.argv
 BASE = (args[0] if args else 'http://127.0.0.1:8871').rstrip('/')
-PEOPLE = ['NT', 'KR', 'JS', 'JM', 'KV', 'MR']
+PEOPLE = ['NT', 'KR', 'JS', 'JM', 'KV', 'MR', 'PT']
 SIZES = [(1440, 900), (1280, 800), (390, 844)]
 OUT = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'shots-r430', 'home')
 
@@ -25,7 +31,12 @@ GO = """h => new Promise(done => { const fin = () => requestAnimationFrame(() =>
 WANT = """async () => { const H = await import('/staff7/home.js'), T = await import('/staff7/steps.js'), ctx = window.__staff8.ctx, m = H.homeModel(ctx.me, ctx.steps());
   const sort = m.todo.find(x => x.type === 'sort'), todo = m.todo.filter(x => x.type !== 'sort');   // Sort new bills is its own quiet line, not a card
   const el = document.createElement('p'); el.innerHTML = H.headline({ ...m, todo }).h1;
-  return { sort: sort ? sort.n : 0, ids: todo.map(x => x.type === 'step' ? x.s.id : x.type === 'hearing' ? 'h-' + x.hr.id : x.type === 'public' ? 'p-' + x.p.href : x.type), h1: el.textContent,
+  // "N steps need you today." counts steps only, and only those due within a day (spec section 1; fix round 2, H1): never a hearing, a public change or the lead changes
+  const nToday = todo.filter(x => x.type === 'step' && (T.pastDue(x.s) || (x.s.at != null && x.s.at - Date.now() < 864e5))).length, pubN = todo.filter(x => x.type === 'public').length;
+  const h1 = el.textContent.replace(/(?:One step needs|\d+ steps need) you(?: today)?\.$/, nToday ? (nToday === 1 ? 'One step needs' : nToday + ' steps need') + ' you today.' : pubN ? (pubN === 1 ? 'One public change needs you.' : pubN + ' public changes need you.') : 'You’re on top of it.');
+  // the Calendar's own week for this person's Mine view: the rail's This week holds the same hearings and open letters
+  const C = await import('/staff8/calendar_model.js'), wm = C.weekModel(ctx, C.whoFrom('', ctx));
+  return { sits: wm.sits.length, openLetters: wm.letters.filter(L => L.open).length, nToday, sort: sort ? sort.n : 0, ids: todo.map(x => x.type === 'step' ? x.s.id : x.type === 'hearing' ? 'h-' + x.hr.id : x.type === 'public' ? 'p-' + x.p.href : x.type), h1, laterN: m.later.length, waitSoon: m.waiting.some(w => w.at != null && new Date(w.at).getTime() - Date.now() < 864e5),
     later: m.later.length ? T.laterWords(m.later) : '', waiting: m.waiting.length, suggested: m.suggested.length, steps: ctx.steps().map(s => s.id),
     firstStep: (m.todo.find(x => x.type === 'step' && !x.s.href) || {}).s?.id || '', laterStep: (m.later.find(s => !s.href) || {}).id || '' }; }"""
 CHECK = """() => { const main = document.querySelector('main'), seen = e => { const r = e.getBoundingClientRect(), s = getComputedStyle(e); return r.width > 0 && r.height > 0 && s.visibility !== 'hidden'; };
@@ -42,7 +53,18 @@ CHECK = """() => { const main = document.querySelector('main'), seen = e => { co
     cur: [...main.querySelectorAll('.split-list [aria-current]')].map(a => a.getAttribute('href')),
     later: txt(main.querySelector('.home-later:not(.home-sort)')), laterN: main.querySelectorAll('.home-later:not(.home-sort)').length, sort: txt([...main.querySelectorAll('.home-sort a, .hl-sort a')].filter(seen)[0]), folds: [...main.querySelectorAll('details.sec.fold')].map(d => txt(d.querySelector('summary'))),
     waitRows: main.querySelectorAll('#homeWaiting .row, #hlWait + .home-rows .row').length, text: txt(main), split: !!main.querySelector('.split'),
-    week: main.querySelectorAll('.wk .wk-l').length, team: txt(main.querySelector('.home-team')), laterRows: [...main.querySelectorAll('.hlt [data-id]')].map(li => li.dataset.id) }; }"""
+    week: main.querySelectorAll('.wk .wk-l').length, team: txt(main.querySelector('.home-team')), laterRows: [...main.querySelectorAll('.hlt [data-id]')].map(li => li.dataset.id),
+    lede: txt(main.querySelector('.lede')), ledeHref: (main.querySelector('.lede a') || { getAttribute: () => '' }).getAttribute('href') || '',
+    thenBottom: Math.max(0, ...[...main.querySelectorAll('.home-then > li')].map(li => li.getBoundingClientRect().bottom)),
+    wk: txt(main.querySelector('.wk')), wkFiled: main.querySelectorAll('.wk [data-state="filed"]').length,
+    hear: (() => { const r = main.querySelectorAll('.wk .wk-row')[1]; if (!r) return [0, 0]; const more = /and (\d+) more on the calendar/.exec(r.innerText); return [r.querySelectorAll('a.wk-i').length, more ? +more[1] : 0]; })(),
+    dueRows: [...main.querySelectorAll('.wk .wk-row:first-child a.wk-i')].map(a => [a.classList.contains('mine'), txt(a.querySelector('.wk-h'))]),
+    waitOpen: !!(main.querySelector('#homeWaiting') || {}).open, waitHead: txt(main.querySelector('#homeWaiting summary')),
+    dl: [...main.querySelectorAll('.wk-dl')].filter(seen).map(p => [p.classList.contains('other'), txt(p), getComputedStyle(p.querySelector('a')).color]),
+    twice: (() => { const a = new Set([...main.querySelectorAll('.home-cards .card-t a, .home-cards .acts a:not(.link), [data-list="todo"] a, #homeWaiting[open] a.row, #hlWait + .home-rows a.row')].filter(seen).map(x => x.getAttribute('href'))); return [...main.querySelectorAll('.wk a.wk-i')].filter(seen).map(x => x.getAttribute('href')).filter(h => a.has(h)); })() }; }"""
+
+def gold_of(pg):
+    return pg.evaluate("() => { const e = document.createElement('i'); e.style.color = 'var(--gold)'; document.body.append(e); const c = getComputedStyle(e).color; e.remove(); return c; }")
 
 def basics(c, errs, bad, phone):
     probs = []
@@ -86,20 +108,50 @@ with sync_playwright() as p:
                 ok(not probs, f'{tag} #/ basics' + (': ' + ' ;; '.join(probs) if probs else ''))
                 ok(c['h1'] == [want['h1']], f"{tag} the headline is staff7's [{want['h1']}]" + ('' if c['h1'] == [want['h1']] else f" but shows {c['h1']}"))
                 if var == 'guide':
-                    ok(c['cards'] == want['ids'], f"{tag} one card per To do entry, in homeModel's order ({n})" + ('' if c['cards'] == want['ids'] else f": {c['cards']} vs {want['ids']}"))
-                    ok(not c['split'] and c['week'] == 2 and c['team'].startswith('Team:'), f'{tag} the rail has This week (two rows) and the team line')
+                    shown = c['cards'] + c['rows']
+                    ok(shown == want['ids'] and c['cards'] == want['ids'][:1], f"{tag} the first To do entry is a card and the rest are rows under Then, in homeModel's order ({n})" + ('' if shown == want['ids'] and c['cards'] == want['ids'][:1] else f": cards {c['cards']} rows {c['rows']} vs {want['ids']}"))
+                    ok(not c['split'] and c['week'] == 2 and 'Team:' not in c['team'] and 'late or due within a day' in c['team'], f"{tag} the rail has This week (two rows) and the team line [{c['team']}]")
+                    ok(c['waitOpen'] == bool(want['waitSoon']) and (not want['waitSoon'] or 'needed' in c['waitHead']), f"{tag} Waiting on others is {'open, with the soonest need on its heading' if want['waitSoon'] else 'folded'} [{c['waitHead']}]")
+                    if who == 'KR' and not phone:   # 1440x900, and 1280x800 by spacing alone (fix round 2, H5)
+                        ok(c['h1Top'] >= 0 and 0 < c['thenBottom'] <= c['vh'], f"{tag} the headline, the first card and every row are in the first screen (rows end at {round(c['thenBottom'])} of {c['vh']})")
+                    # H2: one rule for "my bills": the hearings shown, "and N more" and the hearing already a card or row here add up to the Calendar's count
+                    onScreen = len([i for i in want['ids'] if i.startswith('h-')])
+                    ok(c['hear'][0] + c['hear'][1] + onScreen == want['sits'], f"{tag} the rail's hearings ({c['hear'][0]} shown, {c['hear'][1]} more, {onScreen} on this screen) add up to the Calendar's {want['sits']}")
+                    ok(all(bool(holder) != mine for mine, holder in c['dueRows']), f"{tag} a letter with no step of mine on it says who has it, in the Calendar's words {[h for _, h in c['dueRows'] if h][:3]}")
+                    if who == 'KR':
+                        ok('With Jaylen or Jess' in c['wk'] and 'HB 1523' in c['wk'].split('Hearings')[-1], f"{tag} Kris's waiting letters name Jaylen or Jess, and Tuesday's HB 1523 hearing is listed")
+                        ok('6 hr 59 min' in c['text'] and '6 hours' not in c['text'], f'{tag} the time left is exact (6 hr 59 min, H6)')
+                    if who == 'KV': ok('4 hr 59 min' in c['text'], f'{tag} the time left is exact (4 hr 59 min, H6)')
+                    if not want['openLetters']: ok('No testimony is due on your bills this week.' in c['wk'], f'{tag} with no open letter, Testimony due says so')
+                    ok('Nothing else is due on your bills this week.' not in c['wk'] or not c['dueRows'], f'{tag} Testimony due never says nothing else is due over rows that wait')
+                    if who == 'KV':
+                        ok('needed by tomorrow 7:00 PM' in c['text'] and 'Wed 9:30 AM' not in c['text'], f'{tag} a teammate\'s letter shows at the team\'s time never the Capitol\'s, and once on the screen')
                     exp_folds = (1 if want['waiting'] else 0) + (1 if want['suggested'] else 0)
                     ok(len(c['folds']) == exp_folds and c['waitRows'] == want['waiting'], f"{tag} Waiting on others ({want['waiting']}) and Suggested ({want['suggested']}) are folded sections {c['folds']}")
                 else:
                     shown = c['cards'] + c['rows'] if phone else c['rows']
                     ok(shown == want['ids'] and c['cards'] == want['ids'][:1], f"{tag} the list holds every To do entry in homeModel's order ({n}) and the overview only the first card" + ('' if shown == want['ids'] and c['cards'] == want['ids'][:1] else f": cards {c['cards']} rows {c['rows']} vs {want['ids']}"))
-                    ok(c['split'] == (not phone) and (phone or c['cur'] == ['#/']) and c['week'] == 2 and c['team'].startswith('Team:'), f"{tag} the split is {'off on a phone' if phone else 'on and Overview is marked'}; This week and the team line show")
+                    ok(c['split'] == (not phone) and (phone or c['cur'] == ['#/']) and c['week'] == 2 and 'Team:' not in c['team'] and 'late or due within a day' in c['team'], f"{tag} the split is {'off on a phone' if phone else 'on and Overview is marked'}; This week and the team line show")
                     ok(c['waitRows'] == want['waiting'], f"{tag} Waiting on others has {want['waiting']} rows")
                 good = c['cardBtn'][:1] in ([], ['filled']) and all(b == 'quiet' for b in c['cardBtn'][1:]) and c['allFilled'] <= 1
                 ok(good, f"{tag} only the first card's button is filled {c['cardBtn']}")
                 ok(not n or (c['kick'] and c['kick'][0].lower().startswith('first ·')), f"{tag} the first card says First" + (f" {c['kick'][:1]}" if n else ' (a quiet day: no card)'))
                 ok((f"Sort {want['sort']} new bill" in c['sort']) if want['sort'] else not c['sort'], f"{tag} Sort new bills shows for a person who sorts [{c['sort'] or 'none'}]")
-                ok((want['later'] in c['later'] and c['laterN'] == 1) if want['later'] else c['laterN'] == 0, f"{tag} the later line is staff7's [{want['later'] or 'none'}]" + ('' if (want['later'] in c['later']) else f" but shows [{c['later']}]"))
+                # H1: a headline that holds the count ("N steps need you today.") is never followed by a second count of the same things;
+                # a headline with no count (late, on top of it) and more than two things: the lede names the count
+                counted = bool(re.search(r'(One step needs|\d+ steps need) you today\.$', c['h1'][0] if c['h1'] else ''))
+                if counted: ok(not re.match(r'^(One|Two|Three|Four|Five|Six|Seven|Eight|Nine|Ten|Eleven|Twelve|\d+) (things?|letters?) ', c['lede']) and 'things today' not in c['lede'] and re.match(r'^(It is|One is|The first is) ', c['lede']), f"{tag} under a counted headline the lede says only when, then what else waits [{c['lede'][:90]}]")
+                elif n > 2: ok(re.match(r'^(Three|Four|Five|Six|Seven|Eight|Nine|Ten|Eleven|Twelve|\d+) (things today|letters wait|things wait)', c['lede']), f"{tag} the lede names the count [{c['lede'][:70]}]")
+                ok(c['wkFiled'] == 0, f'{tag} no filed letter under Testimony due (H3)')
+                ok('your teammates’ steps' in c['team'] and 'the team’s steps' not in c['team'], f"{tag} the team line says whose steps it counts (H4) [{c['team'][:60]}]")
+                ok(not c['twice'], f"{tag} This week repeats no card or row of this screen {c['twice']}")
+                ok(all((other == ('none of your bills' in t)) and (other != (col == gold_of(pg))) for other, t, col in c['dl']), f"{tag} a deadline is gold only when it touches one of my bills {c['dl']}")
+                if want['sort']: ok('in staff7' in c['sort'], f"{tag} the Sort line says where it goes [{c['sort']}]")
+                if var == 'list' and who == 'KR' and not phone: ok('Late · until' in c['text'], f'{tag} a late row says until when')
+                one_later = not n and want['laterN'] == 1 and c['ledeHref']
+                if not n and want['laterN']: ok(c['ledeHref'].startswith('#/do/') or 'staff7' in c['ledeHref'], f"{tag} a quiet day's sentence is the link to my next step [{c['ledeHref']}]")
+                if one_later: ok(c['laterN'] == 0, f'{tag} the later line is not drawn when it would only repeat that sentence')
+                else: ok((want['later'] in c['later'] and c['laterN'] == 1) if want['later'] else c['laterN'] == 0, f"{tag} the later line is staff7's [{want['later'] or 'none'}]" + ('' if (want['later'] in c['later']) else f" but shows [{c['later']}]"))
                 if not n: ok('Nothing needs you today.' in c['h1'][0] and not c['cards'], f'{tag} a quiet day is one line and no card')
                 if (w, hgt) == (1280, 800) and n:
                     ok(c['h1Top'] >= 0 and c['firstBottom'] <= c['vh'], f"{tag} the greeting and the whole first card are in view without scrolling (card ends at {round(c['firstBottom'])} of {c['vh']})")
@@ -117,7 +169,9 @@ with sync_playwright() as p:
                 # '#/later': every open step, each once
                 pg.evaluate(GO, '#/later'); c = pg.evaluate(CHECK); probs = basics(c, errs, bad, phone)
                 ok(not probs, f'{tag} #/later basics' + (': ' + ' ;; '.join(probs) if probs else ''))
-                ok(sorted(c['laterRows']) == sorted(want['steps']), f"{tag} #/later lists every open step once ({len(want['steps'])})" + ('' if sorted(c['laterRows']) == sorted(want['steps']) else f": {len(c['laterRows'])} rows"))
+                # beside the List's list the urgent steps are the rows on the left; the page holds the rest
+                all_rows = c['laterRows'] + ([i for i in want['ids'] if i in want['steps']] if var == 'list' and not phone else [])
+                ok(sorted(all_rows) == sorted(want['steps']), f"{tag} #/later lists every open step once ({len(want['steps'])})" + ('' if sorted(all_rows) == sorted(want['steps']) else f": {len(all_rows)} rows"))
                 if SHOTS and who == 'KR' and var == 'guide' and (w, hgt) != (1280, 800):
                     os.makedirs(OUT, exist_ok=True); pg.screenshot(path=os.path.join(OUT, f'later-{who}-{w}.png'), full_page=True)
                 ctx.close()

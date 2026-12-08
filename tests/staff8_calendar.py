@@ -6,10 +6,19 @@
 # The week matches staff7's calendar for the same person, view and week (Mine, Everyone, a teammate; this week and next): every hearing
 # staff7 shows is on staff8's week on the same day, every testimony time (t-<bill>-<hearing>) staff7 lists is on it once, and nothing more.
 # Then: picking a letter folds the week to its day with that letter marked; Whole week goes back; the arrows and Today change the week;
-# "I'm going" says so in a toast and Undo takes it back; Escape closes the teammate list and stays; the phone's strip changes the day.
+# "I'm going" says so in a toast and Undo takes it back; Escape closes the teammate list and stays; the phone's strip changes the day;
+# #/hearing/<id> draws the Calendar's own hearing page (the day folded beside it on a laptop) and Back leaves for where it came from.
+# The fixes of 8 Dec (KR): at 1440x900 the week shows its first hearings, the day head is one short line with the deadline as a chip,
+# and a letter card tells one colour story (WALKH-C3); a past hearing says what happened, our testimony, then when and where (WALKH-3);
+# "Open the letter" is not on the Calendar's pages and a row has at most two actions (WALKH-4, S2, C11); the hearing page says the
+# time, the room and "Late" once each (C6); state words and times are regular weight (C8); section headings use --h2 or --h3.
+# Fix round 2 (KR): the week's hearing card names its one or two bills by number on one line, the names on hover (C1); who approves
+# HB 1523 is said the letter page's way, the main approvers then the stand-ins in brackets, avatars in that order (C2); the week's
+# sentence names Thursday's deadline (C3, laptop and phone); the folded day's earlier and later links read "Tue" in the week and
+# "Thu, Mar 12" across it (C4).
 #   python3 tests/staff8_calendar.py [base] [--quick] [--shots]
 #   base defaults to http://127.0.0.1:8871 ; --quick is KR only at 1440x900 and 390x844 ; --shots saves the pages into shots-r430/calendar/
-import os, sys
+import os, re, sys
 from playwright.sync_api import sync_playwright
 
 args = [a for a in sys.argv[1:] if not a.startswith('--')]
@@ -83,6 +92,64 @@ def same_week(pg, tag, who, w):
         + ([f'testimony missing {miss_d[:3]}'] if miss_d else []) + ([f'testimony not in staff7 {more_d[:3]}'] if more_d else []) \
         + ([f'shown twice {twice[:3]}'] if twice else [])
     ok(not probs, f"{tag} matches staff7 · who={who or 'mine'} week {want['mon']}: {len(want['hear'])} hearings, {len(want['due'])} testimony times" + (': ' + ' ;; '.join(probs) if probs else ''))
+
+PAST, TODAY_H, DUE = '09065cbd-cac9-4b6e-b5d3-703fd14b3c70', '8cf53ba8-df76-4834-b789-e98bf65db85c', 't-HB1562-8cf53ba8-df76-4834-b789-e98bf65db85c'
+TUE_H, DUE_AP = 'dc759486-df75-4aa8-9760-26ac0e49cec3', 't-HB1523-dc759486-df75-4aa8-9760-26ac0e49cec3'   # Tuesday's hearing; its HB 1523 letter waits on approval
+DL_SAYS = 'Thursday is the first committee deadline.'
+AP_SAYS = 'With you or Nate for approval by today at 11:00 AM (Jaylen or Jess can stand in).'
+# round 2: the week's sentence, its hearing cards' bill line, HB 1523's card (read-out words and avatars), the folded day's step links
+WK2 = """() => { const lt = [...document.querySelectorAll('main a.cal-lt')].find(a => a.textContent.includes('HB 1523'));
+  return { lede: document.querySelector('main .lede')?.innerText || '',
+    hrs: [...document.querySelectorAll('main .cal-wk a.cal-hr')].map(a => { const m = a.querySelector('.cal-m'); return { m: m.innerText.trim(), h: Math.round(m.getBoundingClientRect().height), title: a.title }; }),
+    ap: lt ? { vh: lt.querySelector('.vh')?.textContent || '', av: [...lt.querySelectorAll('.cal-av .av')].map(e => e.textContent.trim()) } : null,
+    steps: [...document.querySelectorAll('main .cal-sn .cal-step')].map(a => a.innerText.trim()) }; }"""
+def round2(pg, tag):
+    """Fix round 2 on a laptop, as KR: C1 to C4."""
+    pg.evaluate(GO, '#/calendar'); pg.evaluate(FONTS); k = pg.evaluate(WK2)
+    c1 = [x for x in k['hrs'] if not (re.fullmatch(r'(HB|SB) \d+( and (HB|SB) \d+)?|\d+ bills', x['m']) and x['h'] <= 24 and (' · ' in x['title'] or x['m'].endswith('bills')))]
+    ok(k['hrs'] and not c1, f"{tag} C1: each hearing in the week names its bill on one line, the name on hover ({[x['m'] for x in k['hrs']]}{' ;; not so: ' + str(c1) if c1 else ''})")
+    ok(k['lede'].endswith(' ' + DL_SAYS), f"{tag} C3: the week's sentence names Thursday's deadline ({k['lede']})")
+    ok(k['ap'] and k['ap']['vh'] == '. With you or Nate (Jaylen or Jess can stand in)' and k['ap']['av'] == ['KR', 'NT'],
+       f"{tag} C2: HB 1523's card names who approves the letter page's way, avatars in that order ({k['ap']})")
+    pg.evaluate(GO, f'#/calendar/due/{DUE_AP}'); t = pg.evaluate("() => document.querySelector('#calCard')?.innerText || ''")
+    ok(AP_SAYS in t, f"{tag} C2: HB 1523's testimony page says '{AP_SAYS}' ({' / '.join(l for l in t.splitlines() if 'With' in l)})")
+    pg.evaluate(GO, f'#/calendar/hearing/{TUE_H}'); t = pg.evaluate("() => [...document.querySelectorAll('main .cal-lr-w')].map(e => e.innerText).join(' / ')")
+    ok(AP_SAYS in t, f"{tag} C2: Tuesday's hearing page says the same ({t})")
+    s1 = pg.evaluate(WK2)['steps']; pg.evaluate(GO, f'#/calendar/due/{DUE}'); s2 = pg.evaluate(WK2)['steps']
+    ok(s1 == ['Mon', 'Wed'] and s2 == ['Thu, Mar 12', 'Tue'], f"{tag} C4: the folded day's links say the weekday in this week, the weekday and date across it ({s1}, {s2})")
+WEEK = """() => { const cs = e => getComputedStyle(e), wk = document.querySelector('main .cal-wk'), hr = document.querySelector('main .cal-c2 a.cal-hr');
+  const chip = document.querySelector('main .cal-wk a.cal-chip'), lts = [...document.querySelectorAll('main .cal-wk a.cal-lt')], card = cs(wk).backgroundColor;
+  return { hr: hr ? Math.round(hr.getBoundingClientRect().bottom) : 9999, vh: innerHeight, top: Math.max(...[...document.querySelectorAll('main .cal-top')].map(e => Math.round(e.getBoundingClientRect().height))),
+    chip: chip ? { h: Math.round(chip.getBoundingClientRect().height), title: chip.title } : null,
+    fills: lts.filter(a => cs(a).backgroundColor !== card).length, rings: lts.filter(a => /rgb[(]194, 60, 28[)]|rgb[(]251, 231, 222[)]/.test(cs(a).boxShadow + ' ' + cs(a).borderColor)).length,
+    mine: lts.some(a => a.classList.contains('is-mine')) && lts.filter(a => a.classList.contains('is-mine')).every(a => cs(a).boxShadow.includes('inset')),
+    bold: lts.concat([...document.querySelectorAll('main .cal-wk a.cal-hr')]).filter(a => +cs(a.querySelector('.cal-t b')).fontWeight > 400).length, dh: cs(document.querySelector('main .cal-dh')).fontFamily.includes('Fraunces') }; }"""
+PAGE = """() => { const a = document.querySelector('main .cal-pg'), tx = a.innerText, n = re => (tx.match(re) || []).length;
+  return { hs: [...a.querySelectorAll('.sec-h')].map(h => h.childNodes[0].textContent.trim()), tx, open: n(/Open the letter/g), late: n(/\\b[Ll]ate\\b/g), room: n(/Room \\d+/g),
+    acts: Math.max(0, ...[...a.querySelectorAll('.cal-lr-a')].map(x => x.querySelectorAll('a, button').length)), issRow: !!a.querySelector('.cal-lr a[href^="#/issue/"]'),
+    issBg: !!a.querySelector('#calBg a[href^="#/issue/"]'), heavy: [...a.querySelectorAll('.state')].filter(e => +getComputedStyle(e).fontWeight > 400).length,
+    rh: a.querySelector('.cal-rh') ? getComputedStyle(a.querySelector('.cal-rh')).fontFamily.includes('Fraunces') : null, card: a.querySelectorAll('#calCard .btn').length }; }"""
+def fixes(pg, errs, bad, tag, wide):
+    """The fixes of 8 Dec, as KR on a laptop (C3 only where it was found: 1440x900)."""
+    if wide:
+        pg.evaluate(GO, '#/calendar'); g = pg.evaluate(WEEK)
+        ok(g['hr'] <= g['vh'] and g['top'] <= 56 and g['chip'] and g['chip']['h'] <= 30 and g['chip']['title'] and not g['fills'] and not g['rings'] and g['mine'] and not g['bold'] and g['dh'],
+           f'{tag} C3: the first hearings in view, a one-line day head with the deadline chip, one colour story, regular times ({g})')
+    pg.evaluate(GO, f'#/calendar/hearing/{PAST}'); check(pg, errs, bad, tag, f'#/calendar/hearing/{PAST}', False); t = pg.evaluate(PAGE)
+    ok(t['hs'] == ['What happened', 'Our testimony', 'When and where', 'Background'] and all(x in t['tx'] for x in ('Passed, no changes', 'Passed with changes', 'Filed by you', 'Watch the recording', 'Thursday, February 26 at 10:00 AM'))
+       and t['tx'].count('10:00 AM') == 1 and t['room'] == 1 and 'I’m going' not in t['tx'], f"{tag} WALKH-3: a past hearing says what happened, our testimony, when and where ({t['hs']})")
+    pg.evaluate(GO, f'#/calendar/hearing/{TODAY_H}'); check(pg, errs, bad, tag, f'#/calendar/hearing/{TODAY_H}', False); t = pg.evaluate(PAGE)
+    ok(t['hs'] == ['Are we ready?', 'How to get there', 'Background'] and t['open'] == 0 and t['acts'] <= 2 and not t['issRow'] and t['issBg'],
+       f"{tag} WALKH-4, S2, C11: no 'Open the letter' on the hearing page, at most two actions a row, the issue in Background ({t['open']}, {t['acts']}, {t['issRow']}, {t['issBg']})")
+    ok(t['tx'].count('1:10 PM') == 1 and t['room'] == 1 and t['late'] == 1, f"{tag} C6: the hearing page says the time, the room and Late once each ({t['tx'].count('1:10 PM')}, {t['room']}, {t['late']})")
+    ok(t['heavy'] == 0 and t['rh'], f"{tag} C8 and headings: state words regular, the box heading in Fraunces ({t['heavy']}, {t['rh']})")
+    pg.evaluate(GO, f'#/calendar/due/{DUE}'); check(pg, errs, bad, tag, f'#/calendar/due/{DUE}', False); t = pg.evaluate(PAGE)
+    ok(t['open'] == 0 and t['card'] == 1 and t['late'] == 1, f"{tag} WALKH-4, S2: the picked testimony has one action and no 'Open the letter'; Late once ({t['open']}, {t['card']}, {t['late']})")
+    # S11: a bill page's link to a hearing opens the Calendar's page, and Back goes back to the bill
+    pg.evaluate(GO, '#/bill/HB1562'); pg.evaluate(GO, f'#/hearing/{TODAY_H}'); check(pg, errs, bad, tag, f'#/hearing/{TODAY_H}', False)
+    st = pg.evaluate("() => ({ fold: !!document.querySelector('main .cal-fold'), h1: document.querySelector('main h1')?.innerText })")
+    back = pg.evaluate(BACK)
+    ok(st['fold'] and st['h1'] == 'Senate Health and Human Services' and back.startswith('#/bill/'), f'{tag} S11: #/hearing/<id> from a bill page is the folded Calendar page, and Back returns to the bill ({st}, {back})')
 
 if SHOTS: os.makedirs(SHOT_DIR, exist_ok=True)
 with sync_playwright() as p:
@@ -159,13 +226,15 @@ with sync_playwright() as p:
                 hid = (hr or '').split('?')[0].split('/')[-1]
                 if hid:
                     pg.evaluate(GO, f'#/hearing/{hid}'); check(pg, errs, bad, tag, f'#/hearing/{hid}', phone)
-                    ok(pg.evaluate("() => !!document.querySelector('main .cal-solo .backbar, main .cal-solo a')"), f'{tag} the hearing page stands alone with Back')
+                    st = pg.evaluate("() => ({ fold: !!document.querySelector('main .cal-fold .cal-side .is-cur'), back: !!document.querySelector('main .cal-pg .backbar [data-back]'), h1: document.querySelector('main h1')?.innerText })")
+                    ok(st['fold'] and st['back'], f'{tag} #/hearing/<id> is the Calendar’s hearing page, its day folded beside it, with Back (S11) ({st})')
                     if snap and who == 'KR': shot(pg, 'laptop-hearing-alone.png', full=True)
                 pg.evaluate(GO, '#/calendar')
-                r = pg.evaluate(CLICK, 'main .cal-wk a.cal-dl')
+                r = pg.evaluate(CLICK, 'main .cal-wk a.cal-chip')
                 if r:
                     check(pg, errs, bad, tag, r, phone)
                     if snap and who == 'KR': shot(pg, 'laptop-fold-deadline.png')
+                if who == 'KR': fixes(pg, errs, bad, tag, (w, hgt) == (1440, 900)); round2(pg, tag)
             else:
                 # ---- the phone: the strip changes the day; an item opens full screen and Back returns
                 before = pg.evaluate("() => document.querySelector('#calDayH')?.innerText")
@@ -191,7 +260,15 @@ with sync_playwright() as p:
                     ok(back.startswith('#/calendar') and '/' not in back[len('#/calendar'):].split('?')[0], f'{tag} Back returns to the week ({back})')
                 if hid:
                     pg.evaluate(GO, f'#/hearing/{hid}'); check(pg, errs, bad, tag, f'#/hearing/{hid}', phone)
+                    ok(pg.evaluate("() => !!document.querySelector('main .cal-solo .backbar')"), f'{tag} #/hearing/<id> on a phone is the hearing page on its own, with Back')
                     if snap and who == 'KR': shot(pg, 'phone-hearing-alone.png', full=True)
+                pg.evaluate(GO, '#/calendar')
+                f = pg.evaluate("() => { const s = getComputedStyle(document.querySelector('#calDayH')); return [s.fontFamily.includes('Fraunces'), s.fontSize]; }")
+                ok(f[0] and f[1] == '24px', f'{tag} the day heading uses --h2 ({f})')
+                if who == 'KR':   # round 2 on the phone: the same sentence names the deadline; today's list says who approves HB 1523 the letter page's way
+                    k = pg.evaluate(WK2)
+                    ok(k['lede'].endswith(' ' + DL_SAYS) and k['ap'] and k['ap']['vh'] == '. With you or Nate (Jaylen or Jess can stand in)',
+                       f"{tag} C3 and C2 on the phone ({k['lede']} ;; {k['ap']})")
             ctx.close()
     br.close()
 

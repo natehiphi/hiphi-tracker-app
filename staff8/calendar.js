@@ -1,13 +1,17 @@
 // staff8/calendar.js · owner: the Calendar builder (R-430 spec sections 1 and 8).
 // The week, Monday to Friday, in two rows (B): "Testimony due" (each letter at the team's time, its state mark and who holds it; the ones
-// I hold tinted) above "Hearings" (time, committee, room, how many of our bills), the session deadlines on their day, and on Mine my own
+// I hold tinted) above "Hearings" (time, committee, room, which of our bills: one or two by number, more counted), the session deadlines
+// on their day (named in the week's sentence), and on Mine my own
 // asks for a hearing on their ask-by day. ‹ Week of March 16 › with Today; Mine · Everyone · a teammate.
 // Mine LEAVES OUT what is not mine rather than dimming it: it is the calmer of the two (nothing grey to read past, a third fewer items
 // on a busy week) and it is the set staff7's Mine shows, so the two apps never disagree; Everyone is one click away.
 // Picking an item folds the week to that day (earlier and later day, Whole week) and opens its page beside it (Nate's "E, one day",
 // 14 Nov); the page's own top row has Back and the Close X. A phone gets a Mon to Fri strip and one day's list; a picked item opens
 // full screen with Back. Routes: #/calendar (?w=<Monday>, ?who=mine|everyone|<initials>, ?d=<day> on a phone),
-// #/calendar/hearing/<id>, #/calendar/due/<letter key>, #/calendar/deadline/<key>, and #/hearing/<id> (the hearing page on its own).
+// #/calendar/hearing/<id>, #/calendar/due/<letter key>, #/calendar/deadline/<key>, and #/hearing/<id> (a session page's or a bill
+// page's link to a hearing: drawn exactly as #/calendar/hearing/<id>, so one hearing always opens one way).
+// One rule for a letter's colour: mine carries a quiet green edge; its time turns coral when it is due within hours and amber when
+// it is late; nothing else is tinted.
 import { advocate } from '../staff6/data.js';
 import { roomName, lateLine } from '../staff6/model.js';
 import { billName as nameWords, billNo, first } from '../staff7/steps.js';
@@ -15,7 +19,7 @@ import { goingIds } from '../staff7/do_file.js';
 import { plain } from '../staff7/leg_data.js';
 import { esc, ic, btn, tabs, quiet, stateMark, avatar } from './parts.js';
 import { weekModel, whoFrom, hearingModel, dueModel, deadlineModel, ymd, addDays, mondayOf, validDay, clockOf, fmtDay, meFirst } from './calendar_model.js';
-import { hearingHtml, dueHtml, deadlineHtml, bindPages, cmteText, atWords } from './calendar_pages.js';
+import { hearingHtml, dueHtml, deadlineHtml, bindPages, cmteText, atWords, approvalOf } from './calendar_pages.js';
 
 const enc = encodeURIComponent;
 const n = (k, one, many) => `${k} ${k === 1 ? one : many}`;
@@ -38,30 +42,37 @@ function hrefsFor(who, thisMon) {
 }
 
 // ---------------------------------------------------------------------------------- the items, as the grid, the day list and the phone draw them
-const avs = (ids, me) => { const a = meFirst(ids, me);
-  return a.length ? `<span class="cal-av">${a.slice(0, 2).map(id => avatar(id, { small: true })).join('')}${a.length > 2 ? `<span class="cal-plus">+${a.length - 2}</span>` : ''}</span>` : ''; };
-const holderOf = (L, me) => meFirst(L.ids, me).map(id => (id === me ? 'you' : first(advocate(id))));
+const avs = a => (a.length ? `<span class="cal-av">${a.slice(0, 2).map(id => avatar(id, { small: true })).join('')}${a.length > 2 ? `<span class="cal-plus">+${a.length - 2}</span>` : ''}</span>` : '');
 // the time a letter sits at: the team's time; once that has gone, "By" the Capitol's (coral: within hours); late, "Until" the hearing; another day's time carries its weekday
 function ltTime(L, day) {
   const c = t => (ymd(t) !== day ? `${fmtDay(ymd(t), { weekday: 'short' })} ${clockOf(t)}` : clockOf(t));
   return L.when === 'late' ? `Until ${c(L.until)}` : L.when === 'now' ? `By ${c(L.due)}` : c(L.at);
 }
 const pickAttrs = (cur, replace) => `${replace ? ' data-replace' : ''}${cur ? ' aria-current="true"' : ''}`;
-function ltItem(L, day, href, ctx, { cur = false, replace = false } = {}) {
-  // tinted when the letter is a step on my own list (Home's), the same "yours" the lede counts: a bill I lead with no letter planned
-  // (a Monitor bill, Not started) shows my initials but is not work waiting on me
-  const me = ctx.me?.id, mine = !!L.mine, who = holderOf(L, me);
+function ltItem(L, day, href, ctx, { cur = false, replace = false, clip = false } = {}) {
+  // marked mine when the letter is a step on my own list (Home's), the same "yours" the lede counts: a bill I lead with no letter
+  // planned (a Monitor bill, Not started) shows my initials but is not work waiting on me
+  // who approves is named as the letter page names them (calendar_pages.js approvalOf): the main approvers, then the stand-ins in
+  // brackets, and the avatars in that order
+  const me = ctx.me?.id, mine = !!L.mine, ap = L.st.base === 'approval' ? approvalOf(L, ctx) : null, ids = ap ? ap.ids : meFirst(L.ids, me);
+  const who = ids.map(id => (id === me ? 'you' : first(advocate(id))));
+  const says = ap ? `With ${ap.main}${ap.stand ? ` (${ap.stand})` : ''}` : `${L.st.base === 'filed' ? 'Filed by' : 'With'} ${who.join(' or ')}`;
   const cls = `cal-it cal-lt t-${L.tone}${mine ? ' is-mine' : ''}${cur ? ' is-cur' : ''}`;
   const st = L.held ? stateMark('approval', { small: true, label: 'Held to check' }) : stateMark(L.st.key, { small: true });
-  // the name leads (it may wrap, at most three lines), the number always shows on the line under it, with the state
-  return `<li><a class="${cls}" href="${esc(href)}"${pickAttrs(cur, replace)}><span class="cal-t"><b>${esc(ltTime(L, day))}</b>${avs(L.ids, me)}</span>`
+  // three short lines: the time and who holds it, the name (one line in the week, its whole words on hover), the number and the state
+  const tip = clip ? ` title="${esc(`${nameWords(L.b)} · ${billNo(L.b)}`)}"` : '';
+  return `<li><a class="${cls}" href="${esc(href)}"${pickAttrs(cur, replace)}${tip}><span class="cal-t"><b>${esc(ltTime(L, day))}</b>${avs(ids)}</span>`
     + `<span class="cal-n">${esc(nameWords(L.b))}</span><span class="cal-s"><span class="cal-no">${esc(billNo(L.b))}</span>${st}</span>`
-    + `${who.length ? `<span class="vh">. ${L.st.base === 'filed' ? 'Filed by' : 'With'} ${esc(who.join(' or '))}${mine && !who.includes('you') ? ', yours' : ''}</span>` : ''}</a></li>`;
+    + `${who.length || ap ? `<span class="vh">. ${esc(says)}${mine && !who.includes('you') ? ', yours' : ''}</span>` : ''}</a></li>`;
 }
 function hrItem(s, href, ctx, { cur = false, replace = false, names = false } = {}) {
   const past = s.t <= Date.now(), going = goingIds(s.h).includes(ctx.me?.id), room = roomName(s.h.room), k = s.rows.length;
-  const what = names && k <= 2 ? s.rows.map(r => `${esc(nameWords(r.b))} <span class="bn-no">· ${esc(billNo(r.b))}</span>`).join('; ') : esc(n(k, 'bill', 'bills'));
-  return `<li><a class="cal-it cal-hr${past ? ' is-past' : ''}${cur ? ' is-cur' : ''}" href="${esc(href)}"${pickAttrs(cur, replace)}>`
+  // which of the view's bills it hears: one or two are named (in full in a day's list; by their numbers on the week's one line, which
+  // keeps the card one line tall, their names on hover as a letter's are), more are counted
+  const what = !k || k > 2 ? esc(n(k, 'bill', 'bills')) : names ? s.rows.map(r => `${esc(nameWords(r.b))} <span class="bn-no">· ${esc(billNo(r.b))}</span>`).join('; ')
+    : s.rows.map(r => `<span class="cal-no">${esc(billNo(r.b))}</span>`).join(' and ');
+  const tip = !names && k ? ` title="${esc(s.rows.map(r => `${nameWords(r.b)} · ${billNo(r.b)}`).join('; '))}"` : '';
+  return `<li><a class="cal-it cal-hr${past ? ' is-past' : ''}${cur ? ' is-cur' : ''}" href="${esc(href)}"${pickAttrs(cur, replace)}${tip}>`
     + `<span class="cal-t"><b>${esc(clockOf(s.t))}</b>${room ? `<span class="cal-room">${esc(room)}</span>` : ''}</span>`
     + `<span class="cal-n">${esc(cmteText(s.h.committee))}</span>`
     + `<span class="cal-m">${ic('calendar')}<span>${what}${going ? `<span class="cal-going"> · ${past ? 'you went' : 'you’re going'}</span>` : ''}</span></span></a></li>`;
@@ -73,9 +84,9 @@ function askItem(s, day) {
   return `<li><a class="cal-it cal-ask" href="#/do/${enc(s.id)}"><span class="cal-t">${ic('mail')}<b>Ask by ${esc(c)}</b></span>`
     + `<span class="cal-n">${esc(many ? plain(s.name) : nameWords(b))} <span class="bn-no">· ${esc(s.no)}</span></span></a></li>`;
 }
-// the top of a day: its session deadlines, then my asks (more than two fold behind one line)
-function topsOf(x, H, pick, replace) {
-  const dl = x.dls.map(r => dlItem(r, H.deadline(r), { cur: pick?.dl === r.key, replace })).join('');
+// the top of a day: its session deadlines (the week draws them as chips beside the date instead), then my asks (more than two fold behind one line)
+function topsOf(x, H, pick, replace, { dls = true } = {}) {
+  const dl = dls ? x.dls.map(r => dlItem(r, H.deadline(r), { cur: pick?.dl === r.key, replace })).join('') : '';
   const ak = x.asks.length > 2
     ? `<li><details class="cal-asks"><summary>${ic('mail')}<span>${esc(n(x.asks.length, 'ask', 'asks'))} for a hearing</span>${ic('chevron-down', 'chev')}</summary><ul class="cal-list">${x.asks.map(s => askItem(s, x.d)).join('')}</ul></details></li>`
     : x.asks.map(s => askItem(s, x.d)).join('');
@@ -83,7 +94,18 @@ function topsOf(x, H, pick, replace) {
 }
 
 // ---------------------------------------------------------------------------------- the head: whose, which week, the week in a sentence
-function ledeOf(m) {
+// The week's session deadlines in words, after the rest ("Thursday is the first committee deadline."): the chip beside the date says one
+// word, "Deadline", so the sentence says which. staff7's names that end in "deadline" are said as they are; the others as the deadline they are.
+const DL_SAY = { 'Crossed to the other chamber': 'the deadline to cross to the other chamber', 'Crossed back to the first chamber': 'the deadline to cross back to the first chamber',
+  'House and Senate must agree': 'the deadline for the House and Senate to agree', 'Session ends': 'the session’s last day' };
+const dlSay = l => DL_SAY[l] || (/deadline$/i.test(l) ? `the ${l.replace(/^./, c => c.toLowerCase())}` : `a Capitol deadline (${l})`);
+const andJoin = a => (a.length < 2 ? a[0] || '' : `${a.slice(0, -1).join(', ')} and ${a[a.length - 1]}`);
+function dlLine(m) {
+  const per = m.days.filter(x => x.dls.length).map(x => `${x.d === m.today ? 'today' : fmtDay(x.d, { weekday: 'long' })} ${x.d < m.today ? 'was' : 'is'} ${andJoin([...new Set(x.dls.map(r => dlSay(r.label)))])}`);
+  return per.length ? `${andJoin(per).replace(/^./, c => c.toUpperCase())}.` : '';
+}
+const ledeOf = m => [weekLine(m), dlLine(m)].filter(Boolean).join(' ');
+function weekLine(m) {
   const open = m.letters.filter(L => L.open), k = m.sits.length, past = m.wk < m.thisMon, next = m.wk > m.thisMon;
   const whose = m.who.kind === 'mine' ? 'your bills' : m.who.kind === 'all' ? 'the team’s bills' : `${first(m.who.person)}’s bills`;
   const that = past ? 'That week' : !next ? 'This week' : m.wk === addDays(m.thisMon, 7) ? 'Next week' : `The week of ${fmtDay(m.wk, { month: 'long', day: 'numeric' })}`;
@@ -126,10 +148,16 @@ function gridHtml(m, H, ctx) {
   const band = (row, name, note) => `<div class="cal-band" style="grid-row:${row}" aria-hidden="true"><b>${name}</b><span>${note}</span></div>`;
   const col = (x, i) => {
     const t = x.d === m.today, past = x.d < m.today;
-    // each day is placed in its own column outright: the bands cross every column, so auto-placement would push the days past the grid
+    // each day is placed in its own column outright: the bands cross every column, so auto-placement would push the days past the grid.
+    // A session deadline is a one-line chip beside the date (its whole words on hover, its page one click away), so a day without one
+    // never holds an empty band open above the week
+    // The chip says one short word, "Deadline", so it stays beside the date and the week keeps one-line day heads (its whole name, such
+    // as "First committee deadline", was either cut to "First co…" or pushed every day head to two lines and the hearings below a
+    // laptop's first screen); the name is on hover, read out, and on the page the chip opens
+    const chips = x.dls.map(r => `<a class="cal-chip" href="${esc(H.deadline(r))}" title="${esc(r.label)}" aria-label="${esc(`${r.label}, a Capitol deadline`)}">${ic('flag')}<span class="cal-cw" aria-hidden="true">Deadline</span></a>`).join('');
     return `<section class="cal-day${t ? ' is-today' : ''}${past ? ' is-past' : ''}" style="grid-column:${i + 1}" aria-labelledby="cd-${x.d}">`
-      + `<div class="cal-top"><h2 class="cal-dh" id="cd-${x.d}"><span class="cal-dw">${esc(fmtDay(x.d, { weekday: 'short' }))}</span> <span class="cal-dd">${esc(fmtDay(x.d, { month: 'short', day: 'numeric' }))}</span>${t ? '<span class="cal-tday">Today</span>' : ''}</h2>${topsOf(x, H, null, false)}</div>`
-      + `<div class="cal-cell cal-c1"><h3 class="vh">Testimony due</h3>${x.letters.length ? `<ul class="cal-list">${x.letters.map(L => ltItem(L, x.d, H.due(L), ctx)).join('')}</ul>` : '<p class="vh">Nothing</p>'}</div>`
+      + `<div class="cal-top"><div class="cal-dhr"><h2 class="cal-dh" id="cd-${x.d}"><span class="cal-dw">${esc(fmtDay(x.d, { weekday: 'short' }))}</span> <span class="cal-dd">${esc(fmtDay(x.d, { month: 'short', day: 'numeric' }))}</span>${t ? '<span class="cal-tday">Today</span>' : ''}</h2>${chips}</div>${topsOf(x, H, null, false, { dls: false })}</div>`
+      + `<div class="cal-cell cal-c1"><h3 class="vh">Testimony due</h3>${x.letters.length ? `<ul class="cal-list">${x.letters.map(L => ltItem(L, x.d, H.due(L), ctx, { clip: true })).join('')}</ul>` : '<p class="vh">Nothing</p>'}</div>`
       + `<div class="cal-cell cal-c2"><h3 class="vh">Hearings</h3>${x.sits.length ? `<ul class="cal-list">${x.sits.map(s => hrItem(s, H.hearing(s), ctx)).join('')}</ul>` : '<p class="vh">Nothing</p>'}</div></section>`;
   };
   return `<div class="cal-wk" style="--cols:${m.days.length}">${m.days.map(col).join('')}${band(2, 'Testimony due', 'the team’s time to act')}${band(4, 'Hearings', 'at the State Capitol')}</div>`;
@@ -138,8 +166,8 @@ function gridHtml(m, H, ctx) {
 // ---------------------------------------------------------------------------------- one day's list: the phone, and the folded week's day
 function dayList(x, H, ctx, { pick = null, replace = false } = {}) {
   const tops = topsOf(x, H, pick, replace);
-  const lt = x.letters.length ? `<h3 class="cal-gh">Testimony due</h3><ul class="cal-list">${x.letters.map(L => ltItem(L, x.d, H.due(L), ctx, { cur: pick?.due === L.key, replace })).join('')}</ul>` : '';
-  const hr = x.sits.length ? `<h3 class="cal-gh">Hearings</h3><ul class="cal-list">${x.sits.map(s => hrItem(s, H.hearing(s), ctx, { cur: !!pick?.sit && pick.sit === s.key, replace, names: true })).join('')}</ul>` : '';
+  const lt = x.letters.length ? `<h3 class="kick cal-gh">Testimony due</h3><ul class="cal-list">${x.letters.map(L => ltItem(L, x.d, H.due(L), ctx, { cur: pick?.due === L.key, replace })).join('')}</ul>` : '';
+  const hr = x.sits.length ? `<h3 class="kick cal-gh">Hearings</h3><ul class="cal-list">${x.sits.map(s => hrItem(s, H.hearing(s), ctx, { cur: !!pick?.sit && pick.sit === s.key, replace, names: true })).join('')}</ul>` : '';
   return tops || lt || hr ? `${tops}${lt}${hr}` : quiet('Nothing on this day.', { icon: 'circle-check' });
 }
 const firstHref = (z, H) => (z.dls[0] ? H.deadline(z.dls[0]) : z.letters[0] ? H.due(z.letters[0]) : z.sits[0] ? H.hearing(z.sits[0]) : '');
@@ -164,8 +192,9 @@ function foldHtml(m, H, ctx, day, pick, pageHtml) {
   let next = (i < 0 ? m.days.filter(z => z.d > day) : m.days.slice(i + 1)).find(hasItems) || null;
   if (!prev) { const pm = near(-1); prev = (pm && pm.days.slice().reverse().find(hasItems)) || null; }
   if (!next) { const nm = near(1); next = (nm && nm.days.find(hasItems)) || null; }
-  // a day in this week is named by its weekday; one across in the week before or after by its date, so "Thu" never means last week
-  const stepWord = d => d < m.wk || d > addDays(m.wk, 6) ? fmtDay(d, { month: 'short', day: 'numeric' }) : fmtDay(d, { weekday: 'short' });
+  // a day in this week is named by its weekday ("Wed"); one across in the week before or after by its weekday and date ("Thu, Mar 12"),
+  // so "Thu" never means last week and both links read alike
+  const stepWord = d => fmtDay(d, d < m.wk || d > addDays(m.wk, 6) ? { weekday: 'short', month: 'short', day: 'numeric' } : { weekday: 'short' });
   const arrow = (z, label, icon) => z
     ? `<a class="cal-step" href="${esc(firstHref(z, H))}" data-replace aria-label="${esc(`${label}, ${longDay(z.d)}`)}">${icon === 'chevron-left' ? ic(icon) : ''}<span>${esc(stepWord(z.d))}</span>${icon === 'chevron-right' ? ic(icon) : ''}</a>`
     : `<span class="cal-step off" aria-hidden="true">${ic(icon)}</span>`;
@@ -182,19 +211,18 @@ function foldHtml(m, H, ctx, day, pick, pageHtml) {
 /** page(route, ctx): #/calendar, #/calendar/hearing|due|deadline/<id>, #/hearing/<id>. Null for anything else (the frame's "We could not find that page."). */
 export function page(route, ctx) {
   const bind = root => bindCal(root, ctx);
-  if (route.name === 'hearing') {   // the hearing page on its own (Home, a bill page): the person's own calendar, with Back
-    const me = whoFrom('', ctx), hm = route.parts.length === 1 ? hearingModel(ctx, me, route.parts[0]) : null;
-    if (!hm) return null;
-    return { title: `${cmteText(hm.h.committee)} hearing`, name: 'the hearing', html: `<div class="wrap reading cal cal-solo">${hearingHtml(ctx, hm, me)}</div>`, bind };
-  }
-  const who = whoFrom(route.q.get('who'), ctx), [kind, id] = route.parts;
+  // #/hearing/<id> (a session page's or a bill page's link) is the Calendar's hearing page itself: the day folded beside it on a
+  // laptop, on its own on a phone. Its picks inside the day take its place in Back's trail, so Back still leaves for where it came from
+  const solo = route.name === 'hearing';
+  if (solo && route.parts.length !== 1) return null;
+  const who = whoFrom(route.q.get('who'), ctx), [kind, id] = solo ? ['hearing', route.parts[0]] : route.parts;
   if (!kind) {   // the week
     const wq = route.q.get('w'), m = weekModel(ctx, who, validDay(wq) ? mondayOf(wq) : ''), H = hrefsFor(who, m.thisMon);
     const body = ctx.phone ? phoneHtml(m, H, ctx, route.q.get('d')) : gridHtml(m, H, ctx);
     return { title: m.wk === m.thisMon ? 'Calendar' : `Calendar · week of ${fmtDay(m.wk, { month: 'long', day: 'numeric' })}`, name: 'Calendar',
       html: `<div class="wrap cal cal-week${ctx.phone ? ' is-phone' : ''}">${headHtml(m, H, ctx, { phone: ctx.phone })}${body}</div>`, bind };
   }
-  if (route.parts.length !== 2) return null;
+  if (!solo && route.parts.length !== 2) return null;
   let day, wk, pick, html, title, name;
   if (kind === 'hearing') {
     const hm = hearingModel(ctx, who, id); if (!hm) return null;

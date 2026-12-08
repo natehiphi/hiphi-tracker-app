@@ -120,7 +120,7 @@ main.enter > *:not(.split), main.enter .split-pane > * { animation: s8-in var(--
 .btn.filled.hot:hover { background: var(--coral-2); }
 .btn.quiet { background: transparent; color: var(--green); border-color: var(--edge); }
 .btn.quiet:hover { background: var(--card); border-color: var(--green); }
-.btn.link { min-height: var(--tap); padding: 0 var(--s1); border: 0; background: none; color: var(--green); font-weight: 600; text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 1px; white-space: normal; text-align: left; }   /* a link's words wrap: an issue name as a link pushed a phone sideways (calendar builder) */
+.btn.link { min-height: var(--tap); padding: 0; border: 0; background: none; color: var(--green); font-weight: 600; text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 1px; white-space: normal; text-align: left; }   /* a link's words wrap: an issue name as a link pushed a phone sideways (calendar builder) */
 .btn.link:hover { text-decoration-thickness: 2px; }
 .btn.big { min-height: 52px; padding: 0 var(--s6); }
 .btn.full { display: flex; width: 100%; }
@@ -131,18 +131,24 @@ main.enter > *:not(.split), main.enter .split-pane > * { animation: s8-in var(--
 .btn.filled.hot.is-loading { background: var(--coral); border-color: var(--coral); }
 .btn.quiet.is-loading { background: transparent; border-color: var(--edge); color: var(--green); }
 .btn .spin { animation: s8-spin 900ms linear infinite; }
-.btn .out { width: 15px; height: 15px; opacity: .85; }
+/* the outside-link mark: a link that leaves staff8 (staff7, the Capitol) ends with a small arrow; the frame adds it to every staff7 link */
+svg.out { width: 15px; height: 15px; opacity: .85; }
+a:not(.btn):not(.row) > svg.out { margin-left: 3px; vertical-align: -.12em; }
+.row > svg.out { margin-left: var(--s2); color: var(--mut); }
+.menu-more a .out { margin-left: auto; }
+/* a time, a room, a date or a bill number never breaks across lines: the frame wraps each in .nw after every draw (R-430 C5) */
+.nw { white-space: nowrap; }
 .acts { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2) var(--s5); margin-top: var(--s5); }
 .xbtn { display: grid; place-items: center; width: var(--tap); height: var(--tap); padding: 0; border: 0; border-radius: 50%; background: transparent; color: var(--mut); transition: background var(--fast), color var(--fast); }
 .xbtn:hover { background: var(--paper-2); color: var(--ink); }
 .xbtn svg { width: 22px; height: 22px; }
 
 /* ---- fields ---- */
-input[type=text], input[type=search], input[type=email], input[type=url], textarea, select { border: 1px solid var(--edge); border-radius: var(--r-btn); background: var(--card); min-height: var(--tap); padding: var(--s2) var(--s3); max-width: 100%; }
-textarea { width: 100%; padding: var(--s4) var(--s5); line-height: 1.55; resize: vertical; border-radius: var(--r-box); }
+input[type=text], input[type=search], input[type=email], input[type=url], textarea, select { border: 1px solid var(--edge); border-radius: var(--r-box); background: var(--card); min-height: var(--tap); padding: var(--s2) var(--s4); max-width: 100%; }
+textarea { width: 100%; padding: var(--s3) var(--s4); line-height: 1.55; resize: vertical; }
 input[type=checkbox], input[type=radio] { accent-color: var(--green); width: 18px; height: 18px; }
 label { font-weight: 600; }
-input:focus-visible, textarea:focus-visible, select:focus-visible { outline-offset: 0; border-radius: var(--r-btn); border-color: var(--green); }
+input:focus-visible, textarea:focus-visible, select:focus-visible { outline-offset: 0; border-radius: var(--r-box); border-color: var(--green); }
 .find input:focus-visible { border-radius: var(--r-pill); }
 
 /* ---- pills ---- */
@@ -271,12 +277,12 @@ input:focus-visible, textarea:focus-visible, select:focus-visible { outline-offs
 /* ---- boxes and facts ---- */
 .box { background: var(--card); border: 1px solid var(--line); border-radius: var(--r-card); padding: var(--s5) var(--s6); }
 .box + .box { margin-top: var(--s5); }
-.box-h { margin-bottom: var(--s2); }
+.box-h { font: var(--h3); margin-bottom: var(--s2); }
 .box-h small { font: 400 var(--t-16)/1 var(--sans); color: var(--mut); margin-left: var(--s2); }
 .box.hot { background: var(--csoft); border-color: var(--cline); }
 .box.green { background: var(--gsoft); border-color: var(--gline); }
 .kv { display: grid; gap: var(--s3); }
-.kv > div { display: grid; grid-template-columns: 170px minmax(0, 1fr); gap: var(--s1) var(--s5); }
+.kv > div { display: grid; grid-template-columns: 170px minmax(0, 1fr); gap: var(--s1) var(--s5); align-items: baseline; }
 .kv dt { color: var(--mut); }
 @container (max-width: 560px) { .kv > div { grid-template-columns: minmax(0, 1fr); } .box { padding: var(--s4) var(--s5); } }
 
@@ -291,12 +297,14 @@ input:focus-visible, textarea:focus-visible, select:focus-visible { outline-offs
 .row-r { margin-left: auto; padding-left: var(--s2); color: var(--mut); font-size: var(--t-16); font-weight: 600; white-space: nowrap; }
 .row.hot .row-r { color: var(--coral); }
 .row.amber .row-r { color: var(--gold); }
-.tabs { display: flex; flex-wrap: wrap; gap: var(--s2); }
-.tabs a { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 var(--s4); border: 1px solid var(--edge); border-radius: var(--r-pill); color: var(--mut); font-weight: 600; text-decoration: none; transition: background var(--fast), color var(--fast); }
-.tabs a:hover { background: var(--card); color: var(--ink); }
-.tabs a[aria-current] { background: var(--ink); border-color: var(--ink); color: var(--white); }
-.tabs a[aria-current] .count { color: var(--white); }
-@media (max-width: 899px) { .tabs a { min-height: var(--tap); } }
+/* the filter switch (Mine · Top priority · All tracked): it shows the same list another way, so it never looks like the bar's lit door,
+   the ink pill that goes to another page (A-12; R-430 C9). A quiet segmented control: outlined, the lit one soft green, shorter than a door. */
+.tabs { display: flex; flex-wrap: wrap; gap: 2px; width: fit-content; max-width: 100%; padding: 3px; border: 1px solid var(--line); border-radius: var(--r-btn); background: var(--card); }
+.tabs a { display: inline-flex; align-items: center; gap: 6px; min-height: 34px; padding: 0 var(--s4); border-radius: calc(var(--r-btn) - 3px); color: var(--mut); font-size: var(--t-16); font-weight: 600; text-decoration: none; transition: background var(--fast), color var(--fast); }
+.tabs a:hover { background: var(--paper-2); color: var(--ink); }
+.tabs a[aria-current] { background: var(--gsoft); color: var(--green); box-shadow: inset 0 0 0 1px var(--gline); }
+.tabs a[aria-current] .count { color: var(--green); }
+@media (max-width: 899px) { .tabs a { min-height: var(--tap); padding: 0 var(--s3); } }
 
 /* ---- the top row of an opened page ---- */
 .backbar { display: flex; align-items: center; justify-content: space-between; gap: var(--s4); margin: calc(var(--s3) * -1) 0 var(--s3); }
@@ -344,7 +352,7 @@ main > .msg { padding: 0 var(--pad); }
 @media (max-width: 899px) { .msg { margin-top: var(--s6); } .msg p { font-size: var(--t-17); } }
 
 /* ---- the parts kit (#/kit) ---- */
-main .kit > h2 { margin: var(--s8) 0 var(--s2); padding-top: var(--s5); border-top: 1px solid var(--line); }
+main .kit > h2 { font: var(--h2); margin: var(--s8) 0 var(--s2); padding-top: var(--s5); border-top: 1px solid var(--line); }
 .kit > h2 + p { color: var(--mut); margin-bottom: var(--s5); max-width: var(--measure); }
 .kit-grid { display: flex; flex-wrap: wrap; gap: var(--s5) var(--s6); align-items: flex-end; }
 .kit-item { display: flex; flex-direction: column; gap: var(--s2); align-items: flex-start; min-width: 0; }

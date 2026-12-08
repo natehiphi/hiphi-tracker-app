@@ -1,7 +1,9 @@
 /* staff8/letter.css · Testimony (R-430 spec section 6): one hearing's letter. Every rule is under .lt (the page's root); colours, fonts
    and sizes come only from tokens.css. The page is laid out by the width of its own column (the container named page: <main>, or the
    List Home's right pane), never the window, so it reads the same full-width, beside the list and on a phone. */
-.wrap.lt { max-width: 1040px; }
+.wrap.lt { max-width: 1040px; --lt-pad: var(--pad); }
+.split-pane > .wrap.lt { --lt-pad: var(--s7); }
+@media (max-width: 899px) { .wrap.lt, .split-pane > .wrap.lt { --lt-pad: var(--pad-phone); } }
 
 /* ---- the header: the bill, its position, the hearing in one line; the due box beside it ---- */
 .lt .lt-head { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--s4) var(--s6); align-items: start; }
@@ -10,6 +12,7 @@
 .lt .lt-facts { margin-top: var(--s2); max-width: 44em; text-wrap: pretty; }
 .lt .lt-facts .pill { margin-right: var(--s1); }
 .lt .lt-facts a { white-space: nowrap; font-weight: 600; }
+.lt .lt-facts a + a { margin-left: var(--s4); }   /* two links side by side read as two */
 .lt .lt-done { background: var(--gsoft); border: 1px solid var(--gline); border-radius: var(--r-box); padding: var(--s3) var(--s5); text-align: right; white-space: nowrap; }
 .lt .lt-done > span { display: block; font: 700 var(--t-14)/1.5 var(--sans); letter-spacing: var(--track); text-transform: uppercase; color: var(--green); }
 .lt .lt-done b { display: block; font: 600 var(--t-24)/1.2 var(--serif); }
@@ -19,7 +22,7 @@
 
 /* ---- the open stage ---- */
 .lt .lt-pane { padding-top: var(--s6); max-width: 780px; }
-.lt .lt-h { font: 500 var(--t-28)/1.2 var(--serif); margin-bottom: var(--s2); }
+.lt .lt-h { font: var(--h2); margin-bottom: var(--s2); }
 .lt .lt-sub { color: var(--mut); max-width: 40em; text-wrap: pretty; }
 .lt .lt-sub:empty { display: none; }
 .lt .lt-sub + .lt-sub { margin-top: var(--s2); }
@@ -37,6 +40,38 @@
 .lt .lt-time.gone, .lt .lt-time.gone b { color: var(--mut); font-weight: 400; }
 .lt .lt-also li + li { margin-top: var(--s1); }
 .lt .lt-also .state { margin-left: var(--s2); }
+
+/* ---- the foot: the stage's one filled button and its line, always in view (R-430 review WALKH-1, C1; staff7's .sfoot). It sticks to the
+   bottom of the window (above the tab bar on a phone) until the page is scrolled to its own place, and runs the whole width of the
+   page's column: --lt-edge is how far the page's text sits in from that column's edge. ---- */
+.lt .lt-foot { --lt-edge: calc(max((100cqw - 1040px) / 2, 0px) + var(--lt-pad)); position: sticky; bottom: 0; z-index: 5; display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2) var(--s5);
+  box-sizing: border-box; width: 100cqw; margin: var(--s6) 0 0 calc(var(--lt-edge) * -1); padding: var(--s3) var(--lt-edge); background: var(--card); border-top: 1px solid var(--line); }
+.lt .lt-foot .acts { margin-top: 0; }
+.lt .lt-foot .acts[hidden] { display: none; }
+.lt .lt-foot .lt-fnote { flex: 1 1 16em; margin-top: 0; max-width: 34em; text-wrap: pretty; }
+.lt .lt-foot .lt-err { flex: 1 0 100%; margin-top: 0; }
+.lt .lt-foot .lt-err[hidden] { display: none; }
+.lt .lt-foot + .lt-next { margin-top: var(--s6); border-top: 0; }
+/* the toast stays clear of the foot while one is on the page: letter.js keeps --lt-foot-up at how far the foot's top is above the
+   window's bottom, and marks the foot data-clear when the toast fits under it in its usual place */
+body:has(.lt-foot:not([data-clear])) .toast { bottom: calc(var(--lt-foot-up, 84px) + var(--s3)); }
+@media (max-width: 899px) {
+  .lt .lt-foot { bottom: calc(var(--tabs-h) + env(safe-area-inset-bottom, 0px)); margin-top: var(--s5); padding-top: var(--s2); padding-bottom: var(--s2); }
+  .lt .lt-foot .acts { flex: 1 0 100%; flex-wrap: nowrap; gap: var(--s2); }
+  .lt .lt-foot .acts > .btn.filled, .lt .lt-foot .acts > .btn.hot { flex: 1 1 auto; width: auto; }
+  .lt .lt-foot .acts > .btn.quiet { flex: 0 1 auto; width: auto; }
+  .lt .lt-foot .lt-fnote { flex-basis: 100%; font-size: var(--t-14); line-height: 1.35; }
+  /* File's two buttons (the way to the Capitol, then "I filed it") share one line on a phone: tighter sides, the quiet one without its
+     icon. On the narrowest phones (under 360) smaller words and no icons keep them on one line: stacked, the foot grows too tall to stay
+     in view above the tab bar */
+  .lt .lt-foot .lt-file-acts > .btn { flex: 1 1 auto; min-width: 0; padding: 0 var(--s3); }
+  .lt .lt-foot .lt-file-acts > .btn.quiet svg { display: none; }
+  body:has(.lt-foot:not([data-clear])) .toast { bottom: calc(var(--lt-foot-up, 192px) + var(--s3)); }
+}
+@media (max-width: 359px) {
+  .lt .lt-foot .lt-file-acts > .btn { padding: 0 var(--s2); font-size: var(--t-14); }
+  .lt .lt-foot .lt-file-acts > .btn svg { display: none; }
+}
 
 /* the letter: one row that opens its Google Doc */
 .lt .lt-doc { display: flex; align-items: center; gap: var(--s4); background: var(--card); border: 1px solid var(--line); border-radius: var(--r-box); padding: var(--s4) var(--s5); margin-top: var(--s5); }
@@ -96,7 +131,6 @@
   .lt .lt-head { grid-template-columns: minmax(0, 1fr); }
   .lt .lt-head .due, .lt .lt-done { text-align: left; width: auto; white-space: normal; }
   .lt .lt-pane { padding-top: var(--s5); }
-  .lt .lt-h { font-size: var(--t-24); }
   .lt .lt-filed .lt-sub { font-size: var(--t-17); }
 }
 @container page (max-width: 560px) {

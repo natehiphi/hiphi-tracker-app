@@ -42,8 +42,24 @@ function tierOf(e, nq, ws) {
 // a bill number marked whole when it was typed whole without its space ("hb1523")
 const hlNo = (no, q) => { const c = norm(q).replace(/ /g, ''), m = hl(no, q); if (m.includes('<mark>')) return m; return c && /\d/.test(c) && bare(no).toLowerCase().startsWith(c) ? `<mark>${esc(no)}</mark>` : esc(no); };
 
+// a whole bill number, typed to open that one bill ("SB 5", "hb1562"): the number in capitals with no space or leading zero, else ''.
+// A bare "1562" is not one (it is HB 1562 and SB 1562): Enter opens the first result, which is the bill with that number when one is ours.
+const canonNo = s => bare(s).replace(/^([A-Z]+)0+(\d)/, '$1$2');
+const wholeNo = q => { const t = canonNo(q); return /^(HB|SB|HR|SR|HCR|SCR|GM)\d+$/.test(t) ? t : ''; };
+const sameNo = (no, w) => !!no && canonNo(no) === w;   // is this result's number the one typed?
+/** pickOf(q, links) -> what Enter opens: the first result; for a whole bill number only the result with that very number, or null
+ *  (R-430 WALKF-5: "SB 5" opened SB 1494 with no word; now it stays on the results page, which says "No bill numbered SB 5."). */
+const pickOf = (q, links) => { const w = wholeNo(q); return w ? links.find(a => sameNo(a.dataset.no, w)) || null : links[0] || null; };
+// "Funds an online reporting tool. Makes ..." -> its first sentence (a bill with no nickname is named by its summary; R-430 C12)
+const firstSentence = s => { const m = /^(.{24,}?[.!?])\s+(?=[A-Z“"(])/.exec(String(s || '')); return m ? m[1] : String(s || ''); };
+
 // ---------------------------------------------------------------------------------- the index: what each thing can be found by
+// Built once and kept while a person types; dropped whenever a page draws (a route change, refresh() after a write, the minute) and
+// when the bar's box takes the focus, so a bill just put on an issue or given a lead is found by it at once (R-430 CODE-3: writes change
+// the bills, issue links and leads in place, so the same S.bills array said nothing about them).
 let IX = null;
+/** forget(): drop the index; the next search reads the bills, issues, leads and people as they are now. */
+export function forget() { IX = null; }
 function index() {
   if (IX && IX.src === S.bills && IX.n === (S.bills || []).length && Date.now() - IX.at < 60000) return IX;
   const live = id => !!id && !!advocate(id) && advocate(id).is_active !== false;
@@ -55,7 +71,8 @@ function index() {
     const leads = [...new Set([...(S.assignments?.[b.id] || []), ...iss.map(i => i.owner_id)])].filter(live).map(advocate);
     const nameHay = norm(`${numForms(b.bill_number)} ${numForms(no)} ${name} ${eCig(name)}`);
     const hay = norm(`${nameHay} ${b.nickname || ''} ${b.title || ''} ${eCig(b.title || '')} ${iss.map(i => `${i.name} ${eCig(i.name)}`).join(' ')} ${leads.map(a => a.full_name).join(' ')}`);
-    return { kind: 'bill', b, name, no, nums: [b.bill_number, no], nameHay, hay, href: '#/bill/' + enc(billRef(b)), rk: [isAlive(b) ? 0 : 1, isMine(b) ? 0 : 1, h ? Date.parse(h.scheduled_at) : Infinity] };
+    const sum = !String(b.nickname || '').trim();   // no nickname yet: named by its summary, drawn as one quiet line (C12)
+    return { kind: 'bill', b, name, show: sum ? firstSentence(name) : name, sum, no, nums: [b.bill_number, no], nameHay, hay, href: '#/bill/' + enc(billRef(b)), rk: [isAlive(b) ? 0 : 1, isMine(b) ? 0 : 1, h ? Date.parse(h.scheduled_at) : Infinity] };
   });
   const iss = issues.map(i => {
     const name = eCig(i.name), lead = live(i.owner_id) ? advocate(i.owner_id) : null, bs = billsOfIssue(i);
@@ -84,7 +101,8 @@ function askOther(q, done) {
   if (!matchWords(q).length) { OTHER.busy = false; return; }
   OTHER.busy = true; const seq = ++OTHER.seq;
   OTHER.t = setTimeout(() => {
-    Promise.resolve().then(() => DB.searchUntracked(q)).then(r => {
+    // a whole number is asked for as the Legislature writes it ("SB5"): the data layer reads "SB 5" as two words and misses SB 5 itself
+    Promise.resolve().then(() => DB.searchUntracked(wholeNo(q) || q)).then(r => {
       if (seq !== OTHER.seq) return;
       const taken = index().taken, c = norm(q).replace(/ /g, '');
       OTHER.items = (r || []).filter(x => x && x.bill_number && !taken.has(bare(x.bill_number)))
@@ -93,15 +111,17 @@ function askOther(q, done) {
     }, () => { if (seq === OTHER.seq) OTHER.failed = true; }).finally(() => { if (seq !== OTHER.seq) return; OTHER.busy = false; if (done) done(); });
   }, 150);
 }
-const otherItem = r => ({ kind: 'other', r, name: eCig(titleCaseTitle(r.title || '')) || spaced(r.bill_number), no: spaced(r.bill_number), href: `#/search/other/${enc(bare(r.bill_number))}` });
+const otherItem = r => { const name = eCig(titleCaseTitle(r.title || '')) || spaced(r.bill_number); return { kind: 'other', r, name, show: firstSentence(name), sum: true, no: spaced(r.bill_number), href: `#/search/other/${enc(bare(r.bill_number))}` }; };
 
 /** results(q) -> { ws, bills, issues, people, cmtes, other, busy, failed, total }: every match, best first. */
 function results(q) {
   const ws = matchWords(q), nq = norm(q), out = { ws, bills: [], issues: [], people: [], cmtes: [], other: [], busy: false, failed: false, total: 0, order: ORDER };
   if (!ws.length) return out;
+  // a whole bill number with no bill of its own ("SB 5"): the closest are the numbers that start with it (SB 50, SB 552), nearest first
+  const w = wholeNo(q), near = e => { if (!w || !e.no || e.kind === 'cmte') return [1, 0, 0]; const n = canonNo(e.no); return n.startsWith(w) ? [0, n.length, +n.replace(/\D/g, '') || 0] : [1, 0, 0]; };
   const ix = index(), best = {}, pick = (k, arr) => {
-    const r = arr.map((e, i) => (has(e.hay, ws) ? { e, i, t: tierOf(e, nq, ws) } : null)).filter(Boolean)
-      .sort((a, b) => (a.t === 0 ? 0 : 1) - (b.t === 0 ? 0 : 1) || cmp(a.e.rk, b.e.rk) || a.t - b.t || a.i - b.i);
+    const r = arr.map((e, i) => (has(e.hay, ws) ? { e, i, t: tierOf(e, nq, ws), n: near(e) } : null)).filter(Boolean)
+      .sort((a, b) => (a.t === 0 ? 0 : 1) - (b.t === 0 ? 0 : 1) || cmp(a.n, b.n) || cmp(a.e.rk, b.e.rk) || a.t - b.t || a.i - b.i);
     best[k] = r.length ? Math.min(...r.map(x => x.t)) : 9; return r.map(x => x.e);
   };
   out.bills = pick('bills', ix.bills); out.issues = pick('issues', ix.issues); out.people = pick('people', ix.people); out.cmtes = pick('cmtes', ix.cmtes);
@@ -122,12 +142,15 @@ function subOf(e, compact) {
   if (e.kind === 'cmte') return `${e.ch ? `${e.ch} committee` : 'Committee'}${e.c.chair ? ` · Chair ${e.c.chair}` : ''}`;
   return `Not tracked · ${kindOf(e.r?.bill_number || e.no)}`;
 }
-function rowHTML(e, q, { id = '', option = false, compact = false } = {}) {
+// R-430 C12: the name leads the row on its own line (a nickname at 600; a summary, the bills with no nickname and the bills nobody tracks,
+// one quiet line); the number opens the second line, so it always shows and never dangles; the kind's icon only where kinds mix (icon).
+function rowHTML(e, q, { id = '', option = false, compact = false, icon = false } = {}) {
   const attrs = option ? ` role="option" id="${id}" aria-selected="false"` : '';
-  const no = e.no && e.kind !== 'cmte' ? ` <span class="bn-no">· ${hlNo(e.no, q)}</span>` : e.kind === 'cmte' ? ` <span class="bn-no">· ${hlNo(e.no, q)}</span>` : '';
+  const no = e.no ? `<span class="sr-no">${hlNo(e.no, q)}</span> · ` : '';
   const right = !compact && e.kind === 'bill' ? `<span class="sr-r">${posPill(e.b)}</span>` : '';
-  return `<a class="sr-row" href="${esc(e.href)}" data-k="${e.kind}"${attrs}${option ? ' tabindex="-1"' : ''}><span class="sr-ic" aria-hidden="true">${ic(ICON[e.kind])}</span>`
-    + `<span class="sr-m"><span class="sr-t"><span class="sr-n">${hl(e.name, q)}</span>${no}</span><span class="sr-s">${right ? `<span class="sr-pw">${esc(posWords(e.b.position))} · </span>` : ''}${esc(subOf(e, compact))}</span></span>${right}</a>`;
+  const num = e.no && (e.kind === 'bill' || e.kind === 'other') ? ` data-no="${esc(bare(e.no))}"` : '';
+  return `<a class="sr-row${e.sum ? ' sum' : ''}" href="${esc(e.href)}" data-k="${e.kind}"${num}${attrs}${option ? ' tabindex="-1"' : ''}>${icon ? `<span class="sr-ic" aria-hidden="true">${ic(ICON[e.kind])}</span>` : ''}`
+    + `<span class="sr-m"><span class="sr-t"><span class="sr-n">${hl(e.show || e.name, q)}</span></span><span class="sr-s">${no}${right ? `<span class="sr-pw">${esc(posWords(e.b.position))} · </span>` : ''}${esc(subOf(e, compact))}</span></span>${right}</a>`;
 }
 
 // ---------------------------------------------------------------------------------- recently opened (the last five, in this tab)
@@ -140,7 +163,7 @@ function thing(x) {
   if (x.k === 'bill') { const b = billByRef(String(x.id)); return b && b.tracked !== false ? ix.bills.find(e => e.b.id === b.id) || null : null; }
   if (x.k === 'issue') return ix.issues.find(e => String(e.i.id) === String(x.id)) || null;
   if (x.k === 'cmte') return ix.cmtes.find(e => e.code === x.id) || null;
-  if (x.k === 'other') return ix.taken.has(bare(x.id)) ? null : { kind: 'other', r: { bill_number: x.id }, name: x.name || spaced(x.id), no: spaced(x.id), href: `#/search/other/${enc(bare(x.id))}` };
+  if (x.k === 'other') { if (ix.taken.has(bare(x.id))) return null; const name = x.name || spaced(x.id); return { kind: 'other', r: { bill_number: x.id }, name, show: firstSentence(name), sum: true, no: spaced(x.id), href: `#/search/other/${enc(bare(x.id))}` }; }
   return null;
 }
 const recents = () => recentRead().map(thing).filter(Boolean).slice(0, 5);
@@ -174,14 +197,14 @@ const MORE = { q: '', open: new Set() };   // the groups opened in full ("Show a
 function pageResultsHTML(q) {
   if (!q) {
     const rs = recents();
-    return (rs.length ? `<section class="sr-g" aria-labelledby="sr-g-recent"><h2 class="sr-gh" id="sr-g-recent">Recently opened</h2><ul class="sr-list">${rs.map(e => `<li>${rowHTML(e, '')}</li>`).join('')}</ul></section>` : '')
+    return (rs.length ? `<section class="sr-g" aria-labelledby="sr-g-recent"><h2 class="sr-gh" id="sr-g-recent">Recently opened</h2><ul class="sr-list">${rs.map(e => `<li>${rowHTML(e, '', { icon: true })}</li>`).join('')}</ul></section>` : '')
       + `<p class="sr-hint">Find a bill by its number or name, an issue, someone on the team or a committee. “HB 1523”, “hb1523” and “1523” all find HB 1523.</p>`;
   }
-  const g = results(q);
+  const g = results(q), none = noneNumbered(q, g);
   if (!g.ws.length) return `<p class="sr-hint">Keep typing: a word of two letters or more.</p>`;
-  if (!g.total) return g.busy ? `<p class="sr-hint" aria-busy="true">Looking…</p>` : `<div class="sr-none">${quiet(`Nothing found for “${q}”.`, { icon: 'search' })}<p class="sr-hint">Check the number, or try fewer words.${g.failed ? ' The bills nobody tracks could not be searched just now.' : ''}</p></div>`;
+  if (!g.total) return g.busy ? `<p class="sr-hint" aria-busy="true">Looking…</p>` : `<div class="sr-none">${quiet(none ? `No bill numbered ${none}.` : `Nothing found for “${q}”.`, { icon: 'search' })}<p class="sr-hint">${none ? 'Check the number.' : 'Check the number, or try fewer words.'}${g.failed ? ' The bills nobody tracks could not be searched just now.' : ''}</p></div>`;
   if (MORE.q !== q) { MORE.q = q; MORE.open = new Set(); }
-  return g.order.map(k => {
+  return (none ? `<p class="sr-nonum">${ic('info')}<span><b>No bill numbered ${esc(none)}.</b> These are the closest.</span></p>` : '') + g.order.map(k => {
     const list = g[k]; if (!list.length) return '';
     const all = MORE.open.has(k), cap = all ? 200 : CAP_PAGE[k], shown = list.slice(0, cap);
     const more = list.length > shown.length ? `<p class="sr-more">${btn({ label: all ? `Show ${list.length - shown.length} more` : `Show all ${list.length}`, kind: 'link', act: `more-${k}`, icon: 'chevron-down' })}</p>` : '';
@@ -189,9 +212,16 @@ function pageResultsHTML(q) {
       + `<ul class="sr-list">${shown.map(e => `<li>${rowHTML(e, q)}</li>`).join('')}</ul>${more}</section>`;
   }).join('');
 }
-const countWords = q => { if (!q) return ''; const g = results(q); if (!g.ws.length) return ''; return g.total ? `${plural(g.total, 'result', 'results')}${g.busy ? ' so far' : ''}` : g.busy ? 'Looking…' : 'No results'; };
+// a whole bill number that no result carries, once every group has answered: "SB 5" (spaced, for the words), else ''
+function noneNumbered(q, g = results(q)) {
+  const w = wholeNo(q); if (!w || g.busy) return '';
+  return [...g.bills, ...g.other].some(e => sameNo(e.no, w)) ? '' : spaced(w);
+}
+// the line under the box (read out as it changes); "No bill numbered SB 5." is said there too, for those who hear the page, and shown once, above the results
+const countHTML = q => { if (!q) return ''; const g = results(q); if (!g.ws.length) return ''; const none = noneNumbered(q, g); return g.total ? `${none ? `<span class="vh">No bill numbered ${esc(none)}. </span>` : ''}${plural(g.total, 'result', 'results')}${g.busy ? ' so far' : ''}` : g.busy ? 'Looking…' : esc(none ? `No bill numbered ${none}.` : 'No results'); };
 
 function searchPage(route, ctx) {
+  forget();   // the page draws: read the bills as they are now (a write since the last search shows at once)
   const key = keyNow(); if (fresh) { MEM.delete(key); fresh = false; }
   const q = (MEM.has(key) ? MEM.get(key) : route.q.get('q') || '').slice(0, 200), t = q.trim();
   return {
@@ -200,7 +230,7 @@ function searchPage(route, ctx) {
       + `<form class="sr-box" id="srForm" role="search" action="#"><label class="vh" for="srIn">Search bills, issues, people and committees</label>${ic('search')}`
       + `<input id="srIn" type="search" value="${esc(q)}" placeholder="A bill number, a name, an issue or a person" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="go" aria-describedby="srCount" aria-keyshortcuts="/">`
       + `<button class="sr-x" type="button" id="srClear" aria-label="Clear the search"${q ? '' : ' hidden'}>${ic('x')}</button></form>`
-      + `<p class="sr-count" id="srCount" aria-live="polite">${esc(countWords(t))}</p></header>`
+      + `<p class="sr-count" id="srCount" aria-live="polite">${countHTML(t)}</p></header>`
       + `<div class="sr-res" id="srRes">${pageResultsHTML(t)}</div></div>`,
     bind(root) {
       const input = root.querySelector('#srIn'), res = root.querySelector('#srRes'), count = root.querySelector('#srCount'), clear = root.querySelector('#srClear');
@@ -208,12 +238,19 @@ function searchPage(route, ctx) {
       const rows = () => [...res.querySelectorAll('a.sr-row')];
       const draw = () => {
         const v = input.value.trim(), had = document.activeElement && res.contains(document.activeElement) ? document.activeElement.getAttribute('href') : '';
-        res.innerHTML = pageResultsHTML(v); count.textContent = countWords(v); clear.hidden = !input.value;
+        res.innerHTML = pageResultsHTML(v); count.innerHTML = countHTML(v); clear.hidden = !input.value;
         if (had) { const a = rows().find(x => x.getAttribute('href') === had); if (a) a.focus({ preventScroll: true }); }
       };
       const later = () => { if (input.isConnected) draw(); };
       const run = () => { MEM.set(keyNow(), input.value); const v = input.value.trim(); draw(); askOther(v, later); const bar = document.getElementById('findIn'); if (bar && document.activeElement !== bar) bar.value = input.value; };
-      const open = () => { if (!input.value.trim()) return; const a = rows()[0]; if (a) ctx.go(a.getAttribute('href')); else if (OTHER.busy && OTHER.q === input.value.trim()) { const q0 = OTHER.q; const wait = setInterval(() => { if (OTHER.q !== q0 || !input.isConnected) return clearInterval(wait); if (!OTHER.busy) { clearInterval(wait); const b = rows()[0]; if (b) ctx.go(b.getAttribute('href')); } }, 50); } };
+      // Enter: the first result, or for a whole bill number the bill with that number; while the bills nobody tracks are still being
+      // asked for, it waits for them; a number nothing carries stays here, where the page says so (pickOf)
+      const open = () => {
+        const v = input.value.trim(); if (!v) return;
+        const a = pickOf(v, rows()); if (a) { ctx.go(a.getAttribute('href')); return; }
+        if (!(OTHER.busy && OTHER.q === v)) return;
+        const wait = setInterval(() => { if (OTHER.q !== v || !input.isConnected) return clearInterval(wait); if (!OTHER.busy) { clearInterval(wait); const b = pickOf(v, rows()); if (b) ctx.go(b.getAttribute('href')); } }, 50);
+      };
       input.addEventListener('input', run);
       root.querySelector('#srForm').addEventListener('submit', e => { e.preventDefault(); open(); });
       input.addEventListener('keydown', e => {
@@ -306,7 +343,7 @@ const BAR = { input: null, panel: null, ctx: null, act: -1, q: null };
 const onSearch = () => /^#\/search(\?|$)/.test(location.hash) && !!document.getElementById('srIn');
 function barHTML(q) {
   let groups = [], i = 0;
-  const opt = (e, qq) => rowHTML(e, qq, { id: `fp-${i++}`, option: true, compact: true });
+  const opt = (e, qq) => rowHTML(e, qq, { id: `fp-${i++}`, option: true, compact: true, icon: !qq });   // the kind's icon only in Recently opened, where kinds mix
   if (!q) {
     const rs = recents(); if (!rs.length) return '';
     groups.push(`<div role="group" aria-labelledby="fp-g-r"><p class="fp-gh" id="fp-g-r" role="presentation">Recently opened</p>${rs.map(e => opt(e, '')).join('')}</div>`);
@@ -345,17 +382,18 @@ export function bindBox({ input, panel, form, ctx }) {
     if (onSearch()) { const box = document.getElementById('srIn'); box.value = input.value; box.dispatchEvent(new Event('input')); return; }   // on Search the page's own list answers
     barShow(); askOther(input.value.trim(), later);
   });
-  input.addEventListener('focus', () => { barShow(); if (input.value.trim()) askOther(input.value.trim(), later); });
+  input.addEventListener('focus', () => { forget(); barShow(); if (input.value.trim()) askOther(input.value.trim(), later); });   // a new search reads the bills as they are now
   input.addEventListener('blur', () => setTimeout(() => { if (document.activeElement !== input) barClose(); }, 0));
   input.addEventListener('keydown', e => {
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { if (panel.hidden) barShow(); if (!panel.hidden) { e.preventDefault(); barMove(e.key === 'ArrowDown' ? 1 : -1); } }
     else if (e.key === 'Escape') { if (!panel.hidden) { e.preventDefault(); barClose(); } else if (input.value) { e.preventDefault(); input.value = ''; } }
     else if (e.key === 'Enter' && !e.isComposing) {
-      const opts = panel.hidden ? [] : [...panel.querySelectorAll('[role="option"]')], pick = opts[BAR.act] || (onSearch() ? null : opts.find(o => !o.classList.contains('fp-all')));
-      const box = onSearch() && document.getElementById('srIn');
-      if (box) { e.preventDefault(); const a = document.querySelector('#srRes a.sr-row'); if (a) ctx.go(a.getAttribute('href')); return; }
+      const q = input.value.trim(), box = onSearch() && document.getElementById('srIn');
+      if (box) { e.preventDefault(); const a = pickOf(q, [...document.querySelectorAll('#srRes a.sr-row')]); if (a) ctx.go(a.getAttribute('href')); return; }
+      const opts = panel.hidden ? [] : [...panel.querySelectorAll('[role="option"]')];
+      const pick = opts[BAR.act] || pickOf(q, opts.filter(o => !o.classList.contains('fp-all')));   // a row picked with the arrows opens as it is
       if (pick) { e.preventDefault(); barClose(); input.blur(); ctx.go(pick.getAttribute('href')); }
-      // nothing to pick: the form goes to the results page (the frame's submit)
+      // nothing to pick, or a whole bill number no row carries ("SB 5"): the form goes to the results page (the frame's submit), which says so
     }
   });
   addEventListener('hashchange', () => { barClose(); });

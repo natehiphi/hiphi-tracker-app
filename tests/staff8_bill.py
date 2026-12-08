@@ -6,6 +6,11 @@
 # a hearing this week with a letter (HB 1562, SB 3025), an ask at risk (SB 11), a stopped bill (HB 10), Monitor bills (SB 17 with a hearing,
 # HB 1079 in conference), public words (HB 2300, HB 2121), an unknown number (HB 9999) and an untracked one (GM 1101).
 # As KR at each size: Show all and its redraw, a team note added and undone, the Legislature's record loading, failing and Try again.
+# The R-430 fix round: a coming hearing's row opens the hearing page and its letter's state opens the letter page (S8); the Google Doc is
+# "Open the letter" (WALKH-4); the boxes' headings use --h3.
+# Fix round 2, at 1440x900: the Next box gives the exact time left, as Home does (P3: KR's HB 2116 "Due today 4:00 PM · 6 hr 59 min left");
+# who approves a letter is named as its letter page names them, the same people in the same order, the stand-ins in brackets (P2: MR on
+# HB 1523, "approval from Kris or Nate (Jaylen or Jess can stand in)"; KR's HB 1562 once resubmitted on the practice copy, "Nate’s approval").
 # Screenshots of each page as KR at 1440x900 and 390x844 go to shots-r430/bill/.
 #   python3 tests/staff8_bill.py [base]      base defaults to http://127.0.0.1:8871
 import os, sys, re
@@ -49,7 +54,8 @@ NEXT = """() => { const el = document.querySelector('.bill8[data-bill]'); if (!e
 FACTS = """() => { const q = s => document.querySelector(s), t = s => ((q(s) || {}).innerText || '').replace(/\\u00a0/g, ' ');
   return { mark: (q('.bill-where .bx-top [data-mark]') || {}).dataset?.mark || '', l1: t('.bw-l1'), l2: [...document.querySelectorAll('.bw-l2')].map(e => e.innerText.replace(/\\u00a0/g, ' ')).join(' | '),
     now: document.querySelectorAll('.btrack .tk.now').length, x: document.querySelectorAll('.btrack .tk.x').length, stops: document.querySelectorAll('.btrack .tk').length,
-    coming: [...document.querySelectorAll('.bill-hear .b8-rows a.row')].map(a => [a.getAttribute('href'), a.innerText.replace(/\\s+/g, ' ').trim()]),
+    coming: [...document.querySelectorAll('.bill-hear .b8-hrow')].map(r => [(r.querySelector('a.b8-hl') || {}).getAttribute?.('href') || '', (r.querySelector('a.b8-hs') || {}).getAttribute?.('href') || '', r.innerText.replace(/\\s+/g, ' ').trim()]),
+    docs: [...document.querySelectorAll('.bill-test a.b8-out')].map(a => a.innerText.trim()), boxH: [...document.querySelectorAll('.bill8 .bx-top .sec-h')].map(h => getComputedStyle(h).fontSize),
     test: t('.bill-test'), pub: t('.bill-pub'), pubHref: (q('.bill-pub .b8-go a') || {}).getAttribute?.('href') || '', leg: document.querySelectorAll('.bill-leg .b8-log > li').length,
     legShown: [...document.querySelectorAll('.bill-leg .b8-log > li')].filter(li => !li.hidden).length, notes: t('.bill-notes'), facts: !!q('#b8Facts'), h1: t('main h1') }; }"""
 
@@ -74,6 +80,18 @@ def go(pg, h):
     try: pg.wait_for_function(SETTLED, timeout=8000)
     except Exception: pass
     pg.wait_for_timeout(150)
+
+# P2: on the letter page now open, who approves it ("Kris or Nate approves it (Jaylen or Jess can stand in)"); then the bill page's two lines
+# (no step of mine: "The letter for the hearing … waits for <want>."; Our testimony: "Waiting for <want>") name the same people in that order
+LETTER_SAYS = r"([A-Z][^()·.]*?) approves? it(?: \(([^)]*)\))?"
+def approval_agrees(pg, tag, bill_h, want):
+    said = pg.evaluate("() => [...document.querySelectorAll('main p, main li, main div')].map(e => e.innerText).filter(t => / approves? it/.test(t) && t.length < 200).pop() || ''")
+    m = re.search(LETTER_SAYS, said); who_ = (m.group(1), m.group(2) or '') if m else ('', '')
+    go(pg, bill_h)
+    d = pg.evaluate("() => [...document.querySelectorAll('.bnext .bn-d')].map(e => e.innerText.replace(/\\u00a0/g, ' ')).join(' / ')")
+    hold = pg.evaluate("() => [...document.querySelectorAll('.bill-test .b8-s')].map(e => e.innerText).filter(t => /approv/.test(t)).join(' / ')")
+    same = bool(m) and who_[0].replace('You', 'you') in want and (who_[1] in want)
+    ok(same and f'waits for {want}.' in d and f'Waiting for {want}' in hold, f'{tag} {bill_h}: who approves, as the letter page says it ({said[:70]!r}): {d[-90:]!r} · {hold!r}')
 
 def number_of(ref):
     m = re.match(r'^([A-Z]+)(\d+)$', ref); return f'{m.group(1)} {m.group(2)}'
@@ -119,11 +137,15 @@ with sync_playwright() as p:
                     ok(f['stops'] >= 2 and (f['now'] == 1 or f['x'] == 1), f'{tag} {h}: the track ({f["stops"]} stops, one marked now or stopped)')
                     ok(f['facts'] and f['leg'] >= 1 and f['legShown'] <= 5, f'{tag} {h}: the folded facts, and the Legislature\'s newest {f["legShown"]} of {f["leg"]}')
                     ok(f'staff7.html?demo=1&as={who}#/public/{ref}' in f['pubHref'], f"{tag} {h}: What the public sees links to staff7's public mode")
+                    ok(all(d == 'Open the letter' for d in f['docs']) and f['boxH'] and all(x == '20px' for x in f['boxH']), f"{tag} {h}: the Doc is 'Open the letter' ({len(f['docs'])}), the boxes' headings at 20px (--h3)")
                 # what each bill should say, whoever looks
                 if ref == 'HB1562':
                     ok(f['mark'] == 'hearing' and 'hears it today at 1:10 PM' in f['l1'], f'{tag} {h}: a hearing today, said in Where it stands ({f["l1"]!r})')
-                    ok(any(a.startswith('#/letter/') and ('Late' in t or 'Sent back' in t or 'Writing' in t) for a, t in f['coming']), f'{tag} {h}: the coming hearing links to its letter, with the letter\'s state {f["coming"]}')
+                    ok(any(a.startswith('#/calendar/hearing/') and l.startswith('#/letter/') and ('Late' in t or 'Sent back' in t or 'Writing' in t) for a, l, t in f['coming']), f'{tag} {h}: the coming hearing opens the hearing page, its letter\'s state the letter page {f["coming"]}')
                 if ref == 'HB1562' and who == 'KR':
+                    hl = pg.locator('.bill-hear a.b8-hl').first; want = hl.get_attribute('href'); hl.click(); pg.wait_for_timeout(500)
+                    ok(pg.evaluate("() => location.hash") == want and pg.locator('main h1').count() >= 1 and 'not find' not in pg.locator('main h1').first.inner_text(), f'{tag} {h}: the hearing row opens the hearing page ({want}, {pg.locator("main h1").first.inner_text()[:50]!r})')
+                    go(pg, h)
                     n = pg.evaluate(NEXT)
                     ok(n['tone'] == 'amber' and 'Late, still accepted' in n['words'] and n['label'] == 'Resubmit testimony' and not n['hot'], f'{tag} {h}: KR\'s Next is amber, late but still accepted ({n["words"][:80]!r})')
                 if ref == 'SB3025' and who == 'KR':
@@ -137,7 +159,7 @@ with sync_playwright() as p:
                 if ref == 'HB10':
                     ok(f['mark'] == 'stopped' and 'No hearing in House Health (HLT).' in f['l2'] and f['x'] == 1, f'{tag} {h}: stopped, "No hearing in House Health (HLT)."')
                 if ref == 'SB17':
-                    ok(any(a.startswith('#/hearing/') and 'No letter' in t for a, t in f['coming']) and 'We monitor this bill' in f['test'], f'{tag} {h}: a Monitor bill\'s hearing opens the hearing, no letter planned')
+                    ok(any(a.startswith('#/calendar/hearing/') and not l and 'No letter' in t for a, l, t in f['coming']) and 'We monitor this bill' in f['test'], f'{tag} {h}: a Monitor bill\'s hearing opens the hearing, no letter planned')
                 if ref == 'HB1079':
                     ok('in conference' in f['l1'] and 'We monitor this bill' in f['test'], f'{tag} {h}: a Monitor bill in conference')
                 if ref in ('HB2300', 'HB2121'):
@@ -193,6 +215,18 @@ with sync_playwright() as p:
                 except Exception: pass
                 ok(pg.locator('.bill-leg .b8-log:not(.b8-skel) > li').count() > 0, f'{tag}: Try again loads the record and the page draws itself again')
                 check(pg, errs, bad, tag, '#/bill/HB2121 after Try again', phone)
+
+            # ---- fix round 2 (P2, P3), once on a laptop ----
+            if w == 1440 and who == 'KR':
+                go(pg, '#/bill/HB2116'); n = pg.evaluate(NEXT); words = n['words'].replace(' ', ' ')
+                ok('Due today 4:00 PM · 6 hr 59 min left' in words, f'{tag} #/bill/HB2116: the exact time left, as Home says it ({words[:70]!r})')
+                go(pg, '#/bill/HB1562'); step = pg.evaluate(NEXT)['href']
+                go(pg, step); pg.locator('.lt-foot .btn.filled, .lt-foot .btn.hot').first.click(); pg.wait_for_timeout(600)   # Resubmit, on the practice copy
+                approval_agrees(pg, tag, '#/bill/HB1562', 'Nate’s approval (Jaylen or Jess can stand in)')
+            if w == 1440 and who == 'MR':
+                go(pg, '#/bill/HB1523')
+                pg.evaluate(GO, pg.evaluate("() => document.querySelector('.bill-hear a.b8-hs[href^=\"#/letter/\"]').getAttribute('href')")); pg.wait_for_timeout(300)
+                approval_agrees(pg, tag, '#/bill/HB1523', 'approval from Kris or Nate (Jaylen or Jess can stand in)')
             ctx.close()
     br.close()
 

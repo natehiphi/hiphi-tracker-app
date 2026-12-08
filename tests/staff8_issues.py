@@ -9,6 +9,8 @@
 #   - a laptop: picks beside the list take each other's place, so Back still says "Back to Issues"
 #   - the find box narrows the list in place (a bill number, no match, Escape, Enter opens the first); the teammate list; the stopped fold
 #   - a team note is added and taken back with Undo (practice memory only); a missing issue and unknown initials are said calmly
+#   - fix round 2, P1: the time beside my step reads as Home's rows read it. KR's late HB 1562 letter is the amber "Late · until 1:10 PM"
+#     with the late mark, never "Due"; HB 2116 and SB 3025 give the day and time and the exact time left (coral within hours); JM's ask too
 # Screenshots of each page at 1440x900 and 390x844 go to shots-r430/issues/.
 #   python3 tests/staff8_issues.py [base]        base defaults to http://127.0.0.1:8871
 import os, sys
@@ -21,6 +23,15 @@ SIZES = [(1440, 900), (1280, 800), (390, 844)]
 SHOTS = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'shots-r430', 'issues'))
 SHOOT = {'JM', 'KR'}            # whose pages are photographed (at 1440x900 and 390x844)
 JM_RISK = 'af1314ec-37df-4208-9823-438b79b2543e'   # JM's at-risk issue on the practice copy: Wildfire hazard map and brush clearing (SB 11)
+# fix round 2, P1: an issue page's line beside my step, and what it must say at 9:00 AM on the practice clock (Home's rows: "Late · until
+# 1:10 PM", "6 hr 59 min", "59 min", "23 hours"). Colours are tokens.css --gold (late, still accepted) and --coral (within hours).
+DUE_LINES = [('KR', 'e336663a-0a6b-4dd2-a313-8f6ba0de2d10', 'Late · until 1:10 PM', 'late'),            # HB 1562: late, still accepted
+             ('KR', 'b636541e-aef7-46e8-8a99-fb4b0cf38b50', 'Due today 4:00 PM · 6 hr 59 min left', ''),   # HB 2116
+             ('KR', '8b1a1b4d-0699-4d8a-970e-4c4ff8d84a1f', 'Due today 10:00 AM · 59 min left', 'hot'),    # SB 3025, within hours
+             ('JM', JM_RISK, 'Due tomorrow 8:30 AM · 23 hours left', '')]                                 # SB 11's ask
+GOLD, CORAL = 'rgb(125, 91, 12)', 'rgb(194, 60, 28)'
+DUE = """() => { const d = document.querySelector('#issPane .iss-due') || document.querySelector('main .iss-due'); if (!d) return null; const m = d.querySelector('.state');
+  return { text: d.innerText.replace(/\\s+/g, ' ').trim(), state: m ? m.dataset.state : '', icon: !!(m && m.querySelector('svg')), color: getComputedStyle(m || d).color, hot: d.classList.contains('hot') }; }"""
 
 res = []
 def ok(c, m):
@@ -194,6 +205,15 @@ with sync_playwright() as p:
                     pg.click('#issFindX'); pg.wait_for_timeout(80)
                     ok(pg.evaluate("() => document.querySelector('#issFind').value") == '', f'{tag} the clear button empties the box')
                     del errs[:]; del bad[:]
+
+            # ---- fix round 2, P1: the line beside my step on an issue, in Home's row words; a late letter is amber "Late", never "Due"
+            for p_who, iid, want, kind in DUE_LINES:
+                if p_who != who: continue
+                h = f'#/issue/{iid}'
+                pg.evaluate(GO, h); d = pg.evaluate(DUE) or {}
+                tone_ok = (d.get('state') == 'late' and d.get('icon') and d.get('color') == GOLD) if kind == 'late' else (d.get('hot') and d.get('color') == CORAL) if kind == 'hot' else (not d.get('hot') and not d.get('state'))
+                ok(d.get('text') == want and tone_ok, f'{tag} {h}: beside my step "{want}" ({kind or "calm"}): {d}')   # want for the late letter holds no "Due"
+                check(pg, errs, bad, tag, h, phone)
 
             # ---- KR on a laptop: picks beside the list replace each other in Back's trail; the teammate list; the fold; a missing issue
             if who == 'KR' and w == 1440:

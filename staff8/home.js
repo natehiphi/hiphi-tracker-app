@@ -4,6 +4,7 @@ import { pastDue, dayTime } from '../staff7/steps.js';
 import { esc, backBar, quiet, row, toneOf } from './parts.js';
 import * as guide from './home_guide.js';
 import * as list from './home_list.js';
+import { todayModel } from './today.js';
 
 const HST = { timeZone: 'Pacific/Honolulu' };
 const ymd = t => new Date(t).toLocaleDateString('en-CA', HST);
@@ -11,7 +12,9 @@ const clockOf = t => new Date(t).toLocaleTimeString('en-US', { ...HST, hour: 'nu
 const and = s => String(s || '').replace(/\s*&\s*/g, ' and ');
 
 function laterPage(ctx) {
-  const steps = ctx.steps(), today = ymd(Date.now()), groups = new Map();
+  // beside the List Home's list (a laptop), the urgent steps are already rows on the left: this page holds the rest (R-430 S6)
+  const shown = ctx.inPane && ctx.homeVariant === 'list' ? new Set(todayModel(ctx).items.filter(i => i.step).map(i => i.id)) : null;
+  const steps = shown ? ctx.steps().filter(s => !shown.has(s.id)) : ctx.steps(), today = ymd(Date.now()), groups = new Map();
   const put = (key, label, s, t) => { if (!groups.has(key)) groups.set(key, { key, label, rows: [] }); groups.get(key).rows.push({ s, t }); };
   for (const s of steps) {
     if (pastDue(s)) put('0', s.late && s.until != null ? 'Late, still accepted' : 'Past due', s, s.at ?? 0);
@@ -29,7 +32,7 @@ function laterPage(ctx) {
   const body = n ? sorted.map((g, i) => `<section class="hlt-g" aria-labelledby="hlt${i}"><h2 class="kick" id="hlt${i}">${esc(g.label)}</h2><ul class="home-rows">${g.rows.map(line).join('')}</ul></section>`).join('')
     : quiet('You have no open steps.', { icon: 'check' });
   return { title: 'Your steps', name: 'your steps',
-    html: `<div class="wrap reading home hlt">${backBar(ctx)}<h1 class="page-h">Your steps</h1><p class="lede">${n ? `${n === 1 ? 'One open step' : `${n} open steps`}, the soonest first.` : 'Nothing is open.'}</p>${body}</div>` };
+    html: `<div class="wrap reading home hlt">${backBar(ctx)}<h1 class="page-h">Your steps</h1><p class="lede">${n ? `${n === 1 ? (shown && shown.size ? 'One more step' : 'One open step') : `${n} ${shown && shown.size ? 'more' : 'open'} steps`}, the soonest first.` : shown && shown.size ? 'Nothing more is open.' : 'Nothing is open.'}</p>${body}</div>` };
 }
 
 /** page(route, ctx) -> { title, html, bind?(root), tick?(), name? } */

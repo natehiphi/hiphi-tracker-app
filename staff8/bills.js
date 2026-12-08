@@ -3,7 +3,7 @@
 // The bills are grouped by what is happening to them, not by number: Hearing this week, Moving, no hearing date yet, Stopped
 // or quiet (and, only when there are any, Hearing after this week and Became law). Every fact comes from the data layer's own
 // helpers (staff6 and staff7), so a bill says the same thing here as on Issues, the bill page and staff7.
-// Exported for Search and Issues: GROUPS, infoOf, groupOf, nextOf, statusText, billRowHTML, rowsStyle, groupedHTML (rows need bills.css: .bl-rows).
+// Exported for Search and Issues: GROUPS, SORT, infoOf, groupOf, nextOf, statusText, billRowHTML, rowsStyle, groupedHTML (rows need bills.css: .bl-rows).
 import { esc, ic, mark, posPill, posWords, section, quiet, tabs } from './parts.js';
 import { S, isMine, priorityOf, advocate } from '../staff6/data.js';
 import { hearingAhead, stopOf, carryIdle, isDecision, billRef } from '../staff6/model.js';
@@ -108,21 +108,23 @@ export function infoOf(b, wEnd = weekBounds()[1]) {
 }
 const numCmp = (x, y) => billNo(x.b).localeCompare(billNo(y.b), 'en', { numeric: true });
 const RANK = { soon: 0, waiting: 1, hearing: 1, cleared: 2, stopped: 2 };
-const SORT = {
+/** SORT[groupKey](x, y): the order of the rows inside each group (the Issues page sorts an issue's bills with it too) */
+export const SORT = {
   week: (x, y) => (x.next.t ?? 0) - (y.next.t ?? 0) || numCmp(x, y),
   later: (x, y) => (x.next.t ?? 0) - (y.next.t ?? 0) || numCmp(x, y),
   // at risk first, then the soonest deadline, then by number
-  moving: (x, y) => RANK[x.next.kind] - RANK[y.next.kind] || (x.next.t ?? Infinity) - (y.next.t ?? Infinity) || numCmp(x, y),
+  moving: (x, y) => (RANK[x.next.kind] ?? 3) - (RANK[y.next.kind] ?? 3) || (x.next.t ?? Infinity) - (y.next.t ?? Infinity) || numCmp(x, y),
   passed: numCmp,
   // quiet (still alive) first, then the most recently stopped
   stopped: (x, y) => isAlive(y.b) - isAlive(x.b) || String(y.b.last_action_date || '').localeCompare(String(x.b.last_action_date || '')) || numCmp(x, y),
 };
 
 // ---------------------------------------------------------------------------------- one row
+// the lead's first name; the person looking is "You", named first (R-430 C7: Mine said "Kris" on every row to Kris)
 const leadHTML = ids => {
-  const a = ids.map(id => advocate(id)).filter(Boolean);
+  const me = S.me?.id, a = ids.map(id => advocate(id)).filter(Boolean).sort((x, y) => (y.id === me) - (x.id === me));
   if (!a.length) return '<span class="bl-nolead">No lead yet</span>';
-  const first = String(a[0].full_name || '').split(' ')[0] || a[0].initials;
+  const first = a[0].id === me ? 'You' : String(a[0].full_name || '').split(' ')[0] || a[0].initials;
   return `<span class="vh">Lead: </span><span class="bl-who" title="${esc(a.map(x => x.full_name).join(', '))}">${esc(first)}${a.length > 1 ? ` <span class="bl-more">+${a.length - 1}</span>` : ''}</span>`;
 };
 /** billRowHTML(info, { href }) -> A's row: number, our name, position, where it is, the next date, the lead. One link to the bill. */
@@ -165,7 +167,8 @@ export function page(route, ctx) {
   const lede = f.key === 'mine'
     ? (inView.length ? `${inView.length === 1 ? 'The 1 bill' : `The ${inView.length} bills`} you lead or follow, and the bills on your issues.` : 'You do not lead or follow a bill yet, and none of your issues has one.')
     : f.key === 'top' ? `${top === 1 ? 'The 1 bill' : `The ${top} bills`} the team strongly supports.` : `Every bill the team tracks this session.`;
-  const tabsHTML = tabs(FILTERS.map(x => ({ label: x.label, href: hrefOf(x.key, watch), on: x.key === f.key })), { label: 'Show bills' });
+  // each filter says how many bills it holds on its own pill (R-430 C7: the counts were a kicker above the Mine tab)
+  const tabsHTML = tabs(FILTERS.map(x => ({ label: x.label, href: hrefOf(x.key, watch), on: x.key === f.key, count: x.key === f.key ? inView.length : all.filter(x.of).length })), { label: 'Show bills' });
   let body;
   if (!inView.length) {
     body = `<div class="bl-empty"><p class="bl-try">${f.key === 'mine' ? 'A bill shows here when you lead or follow it, or when it is on one of your issues.' : 'No bill is here yet.'} `
@@ -178,7 +181,7 @@ export function page(route, ctx) {
       + `<span class="bl-watch-s">${watch ? 'Monitor bills are in the groups above.' : 'Bills the team monitors and takes no position on.'}</span></p>`
     : '';
   const html = `<div class="wrap bills">`
-    + `<header class="bl-head"><p class="kick">${all.length} bills tracked · ${top} top priority</p><h1 class="page-h">Bills</h1><p class="lede">${esc(lede)}</p>${tabsHTML}</header>`
+    + `<header class="bl-head"><h1 class="page-h">Bills</h1><p class="lede">${esc(lede)}</p>${tabsHTML}</header>`
     + `<div class="bl-groups">${body}</div>${watchLine}</div>`;
   return {
     title: f.key === 'mine' ? 'Bills' : `Bills · ${f.label}`,

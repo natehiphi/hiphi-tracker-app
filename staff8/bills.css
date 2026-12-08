@@ -13,38 +13,42 @@
 .bills .bl-watch a { display: inline-flex; align-items: center; gap: var(--s2); min-height: var(--tap); font-weight: 600; }
 .bills .bl-watch-s { color: var(--mut); font-size: var(--t-16); }
 
-/* ---- the rows ---- */
-.bl-rows { display: grid; gap: var(--s2); }
+/* ---- the rows: one card per group, the rows divided by hairlines (R-430 C7; DESIGN A-8: a list of tappable rows sits in one box) ----
+   The name and where the bill is share one column, the name over its status line, so a short name keeps to one line and the status
+   has room (a column of its own squeezed one or the other); the position, the next date and the lead stand at the right. */
+.bl-rows { background: var(--card); border: 1px solid var(--line); border-radius: var(--r-card); overflow: hidden; }
 .bl-rows .bl-row {
-  display: grid; grid-template-columns: 5.25rem minmax(0, 1.1fr) var(--bl-pos, 7.5rem) minmax(0, 1.7fr) 14.5rem 6.75rem;
-  align-items: center; gap: var(--s2) var(--s4); min-height: 64px; padding: var(--s3) var(--s4);
-  background: var(--card); border: 1px solid var(--line); border-radius: var(--r-box); color: var(--ink); text-decoration: none;
-  transition: border-color var(--fast), box-shadow var(--fast);
+  display: grid; grid-template-columns: 4.75rem minmax(0, 1fr) var(--bl-pos, 7.5rem) 13.5rem 6rem;
+  grid-template-areas: "no name pos next lead" ". st pos next lead";
+  align-items: center; gap: 2px var(--s4); min-height: 64px; padding: var(--s3) var(--s5);
+  color: var(--ink); text-decoration: none; transition: background var(--fast);
 }
-.bl-rows .bl-row:hover { border-color: var(--gline); box-shadow: 0 1px 0 var(--gline); }
+.bl-rows .bl-row + .bl-row { border-top: 1px solid var(--line); }
+.bl-rows .bl-row:hover { background: var(--paper); }
 .bl-rows .bl-row:hover .bl-name { color: var(--green); }
-.bl-rows .bl-row:focus-visible { border-radius: var(--r-box); }
-.bl-rows .bl-no { font-weight: 700; white-space: nowrap; }
-.bl-rows .bl-name { font-weight: 600; line-height: 1.35; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
-.bl-rows .bl-pos { min-width: 0; overflow: hidden; }
-.bl-rows .bl-st { color: var(--mut); font-size: var(--t-16); line-height: 1.45; }
-.bl-rows .bl-next { min-width: 0; font-size: var(--t-16); }
-.bl-rows .bl-lead { min-width: 0; color: var(--mut); font-size: var(--t-16); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bl-rows .bl-row:focus-visible { outline-offset: -3px; border-radius: calc(var(--r-card) - 1px); }   /* the ring inside the card, which clips */
+.bl-rows .bl-no { grid-area: no; align-self: start; font-weight: 600; line-height: 1.35; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.bl-rows .bl-name { grid-area: name; align-self: start; font-weight: 600; line-height: 1.35; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.bl-rows .bl-pos { grid-area: pos; min-width: 0; overflow: hidden; }
+.bl-rows .bl-st { grid-area: st; align-self: start; color: var(--mut); font-size: var(--t-16); line-height: 1.45; text-wrap: pretty; }
+.bl-rows .bl-next { grid-area: next; min-width: 0; font-size: var(--t-16); }
+.bl-rows .bl-next .state { font-weight: 400; white-space: normal; }   /* a time or a date in its colour, at the body's weight (R-430 C8) */
+.bl-rows .bl-lead { grid-area: lead; min-width: 0; color: var(--mut); font-size: var(--t-16); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .bl-rows .bl-who { color: var(--ink); }
 .bl-rows .bl-more { color: var(--mut); }
 .bl-rows .bl-nolead { font-style: italic; }
 
-/* a narrower window: two lines, the status and the lead under the name */
+/* a narrower window: the lead goes under the next date, and the status line runs under the position too */
 @container page (max-width: 1099px) {
-  .bl-rows .bl-row { grid-template-columns: 5.25rem minmax(0, 1fr) var(--bl-pos, 7.5rem) 14.5rem; grid-template-areas: "no name pos next" ". st st lead"; row-gap: var(--s1); }
-  .bl-rows .bl-no { grid-area: no; } .bl-rows .bl-name { grid-area: name; } .bl-rows .bl-pos { grid-area: pos; }
-  .bl-rows .bl-st { grid-area: st; } .bl-rows .bl-next { grid-area: next; } .bl-rows .bl-lead { grid-area: lead; }
+  .bl-rows .bl-row { grid-template-columns: 4.75rem minmax(0, 1fr) var(--bl-pos, 7.5rem) 13.5rem; grid-template-areas: "no name pos next" ". st st lead"; row-gap: var(--s1); }
 }
+/* a narrow page: the filter pills keep to one line; the lede says the count */
+@container page (max-width: 520px) { .bills .bl-head .tabs .count { display: none; } }
 /* a phone: our name first, then the number and the position, where it is, the next date and the lead */
 @container page (max-width: 699px) {
   .bl-rows .bl-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s1) var(--s3); padding: var(--s3) var(--s4); }
   .bl-rows .bl-name { order: 1; flex: 1 1 100%; }
-  .bl-rows .bl-no { order: 2; font-weight: 600; color: var(--mut); }
+  .bl-rows .bl-no { order: 2; align-self: center; color: var(--mut); }
   .bl-rows .bl-pos { order: 3; overflow: visible; }
   .bl-rows .bl-st { order: 4; flex: 1 1 100%; }
   .bl-rows .bl-next { order: 5; }

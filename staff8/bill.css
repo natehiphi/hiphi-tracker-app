@@ -18,6 +18,7 @@
 /* ---- a box's top line: its heading, and a mark or a quiet note at the right ---- */
 .bill8 .bx-top { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: var(--s1) var(--s4); margin-bottom: var(--s3); }
 .bill8 .bx-top > .state { align-self: center; }
+.bill8 .bx-top .sec-h { font: var(--h3); }   /* a heading inside a box (tokens.css --h3) */
 .bill8 .bx-note { color: var(--mut); font-size: var(--t-14); }
 .bill8 .b8-k { margin: var(--s5) 0 var(--s1); }
 .bill8 .bx-top + .b8-k { margin-top: 0; }
@@ -96,6 +97,13 @@
 .bill8 .b8-more { margin-top: var(--s1); }
 .bill8 .b8-more .btn.link { padding-left: 0; }
 .bill8 .b8-rows { margin: 0 calc(var(--s3) * -1); }
+/* a coming hearing: the row opens the hearing page; our letter's state at its right opens the letter page (R-430 S8) */
+.bill8 .b8-hrow { display: flex; align-items: center; gap: var(--s1); }
+.bill8 .b8-hrow > .b8-hl { flex: 1; min-width: 0; }
+.bill8 .b8-hrow > div.b8-hl:hover { background: none; }
+.bill8 .b8-hs { flex: none; display: inline-flex; align-items: center; min-height: var(--tap); padding: 0 var(--s3); border-radius: var(--r-box); color: var(--ink); text-decoration: none; transition: background var(--fast); }
+.bill8 a.b8-hs:hover { background: var(--paper-2); }
+.bill8 a.b8-hs:hover .state > span { text-decoration: underline; text-underline-offset: 3px; }
 .bill8 .b8-out { white-space: nowrap; }
 .bill8 .b8-out svg { width: 15px; height: 15px; margin-left: 3px; vertical-align: -2px; }
 

@@ -6,6 +6,11 @@
 # B. The flows, end to end, each with its Undo: resubmit (KV), approve and send back (KR), approve (NT, after KV's send), second look (JS),
 #    file with "In person" (KR), take it back (KV, the writer waiting), start writing (NT), and "Did we file?" (KV, by moving a hearing's
 #    time in memory as staff7's tests do). After each act the step leaves or changes in the person's own step list (what Home reads).
+# D. The fix round of 8 Dec (R-430 reviews): the stage's filled button sits in a foot that is in view when the stage opens (WALKH-1, C1) and
+#    the toast stays clear of it; one wording for who approves, before and after sending (WALKH-2); Take it back restores the note and
+#    Resubmit (WALKH-5); Back's trail calls this page "the letter" and the kicker names the act and the committee (S3); a link to the
+#    hearing page (S8); a done stage has its own address, so the browser's Back returns to the current stage (WALKH-10); the stage
+#    heading is the shared --h2 (C4).
 # Every request that is not this server or Google Fonts is blocked, and counts as a failure.
 #   python3 tests/staff8_letter.py [base] [--shots]     base defaults to http://127.0.0.1:8871 ; --shots writes shots-r430/letter/*.png
 import os, sys
@@ -148,7 +153,7 @@ with sync_playwright() as p:
     shot(pg, 'write_resubmit_KV_1440')
     k0 = pg.evaluate(KINDS)
     n = act(pg, 'send', ST(3)); k1 = pg.evaluate(KINDS)
-    ok(n['stage'] == 3 and not n['mine'] and 'for approval' in n['text'] and 'needed by' in n['text'] and 'take-back' in n['acts'] and n['undo'] and 'Resubmitted' in n['toast'], f"B1 KV after Resubmit: stage 3 says who has it and by when, with Take it back and a 10 second Undo ({n['text'][:90]!r}; toast {n['toast']!r})")
+    ok(n['stage'] == 3 and not n['mine'] and 'approves it' in n['text'] and 'needed by' in n['text'] and 'take-back' in n['acts'] and n['undo'] and 'resubmitted for approval' in n['toast'], f"B1 KV after Resubmit: stage 3 says who has it and by when, with Take it back and a 10 second Undo ({n['text'][:90]!r}; toast {n['toast']!r})")
     ok(any(x.startswith('resubmit SB 3076') for x in k0) and not any('SB 3076' in x for x in k1) and 'next for you' in n['text'].lower(), f"B1 KV after Resubmit: the step left my list and the page says what is next ({k0} -> {k1})")
     shot(pg, 'approval_waiting_writer_KV_1440')
     n = undo(pg, ST(2)); k2 = pg.evaluate(KINDS)
@@ -191,11 +196,11 @@ with sync_playwright() as p:
     sid = pg.evaluate("() => window.__staff8.ctx.steps().find(s => s.kind === 'file').id")
     pg.evaluate(GO, '#/do/' + sid); n = pg.evaluate(NOW)
     rows = pg.locator('main .lt .lt-steps > li h3').all_inner_texts()
-    ok(n['stage'] == 4 and n['filled'] == ['I filed it'] and rows == ['Save the letter as a PDF', 'Open the Capitol’s testimony page', 'Choose the position and how you will testify'] and pg.locator('.lt-seg [role=radio]').all_inner_texts() == ['Written only', 'In person', 'On Zoom'], f"B3 KR file: the three numbered rows and one filled I filed it ({rows})")
+    ok(n['stage'] == 4 and n['filled'] == ['Open capitol.hawaii.gov'] and rows == ['Save the letter as a PDF', 'Open the Capitol’s testimony page', 'Choose the position and how you will testify'] and pg.locator('.lt-seg [role=radio]').all_inner_texts() == ['Written only', 'In person', 'On Zoom'], f"B3 KR file: the three numbered rows and one filled button, the way to the Capitol ({rows}, {n['filled']})")
     ok('FILE BY' in n['due'].upper() and 'Today 10:00 AM' in n['due'], f"B3 KR file: the due box leads with the team's time ({n['due']!r})")
     shot(pg, 'file_KR_1440')
-    pg.locator('main .lt [data-act="capitol"]').click(); pg.wait_for_timeout(150)
-    ok('does not open' in pg.evaluate(NOW)['toast'] and len(ctx.pages) == 1, 'B3 KR file: the practice copy opens no Capitol page')
+    pg.locator('main .lt .lt-steps [data-act="capitol"]').click(); pg.wait_for_timeout(150); n = pg.evaluate(NOW)
+    ok('does not open' in n['toast'] and len(ctx.pages) == 1 and n['filled'] == ['I filed it'], f"B3 KR file: the practice copy opens no Capitol page; step 2's link counts as opening it ({n['filled']})")
     pg.locator('.lt-seg [data-how="person"]').click(); pg.wait_for_function("() => document.querySelector('.lt-seg [data-how=person]')?.getAttribute('aria-checked') === 'true'", timeout=5000)
     going = pg.evaluate("() => { const c = window.__staff8.ctx, s = c.steps().find(x => x.kind === 'file'); return (c.S.attend[s.hearing.id] || []).includes(c.me.id); }")
     ok(going and 'going' in pg.evaluate(NOW)['toast'], f"B3 KR file: In person records I'm going through the data layer ({pg.evaluate(NOW)['toast']!r})")
@@ -211,8 +216,10 @@ with sync_playwright() as p:
     pg.locator('main .lt [data-act="look-now"]').click(); pg.wait_for_function("() => document.querySelector('main .lt').dataset.view === '5'")
     pg.locator('main .lt .stepper li:nth-child(1) a').click(); pg.wait_for_function("() => document.querySelector('main .lt').dataset.view === '1'"); n = pg.evaluate(NOW)
     ok(n['h'] == 'A hearing was set.' and 'The Capitol’s deadline' in n['text'] and 'Whose it is' in n['text'] and 'Also on this agenda' in n['text'], 'B3 KR: looking back at The notice shows the hearing facts')
+    pg.locator('main .backbar .back').click(); pg.wait_for_function("() => document.querySelector('main .lt')?.dataset.view === '5'"); pg.wait_for_timeout(250)
+    ok('stage=' not in pg.evaluate("() => location.hash") and '/do/' in pg.evaluate("() => location.hash"), f"B3 KR: Back from a looked-back stage returns to the stage the letter is at ({pg.evaluate('() => location.hash')[-14:]})")
     pg.locator('main .backbar .back').click(); pg.wait_for_timeout(250)
-    ok(pg.evaluate("() => location.hash") in ('#/', ''), f"B3 KR: Back leaves the letter for where I came from ({pg.evaluate('() => location.hash')})")
+    ok(pg.evaluate("() => location.hash") in ('#/', ''), f"B3 KR: Back again leaves the letter for where I came from ({pg.evaluate('() => location.hash')})")
     ok(not errs and not bad, f'B3 KR: no errors {errs[:2]}'); ctx.close()
 
     # ---- B4 JS gives the second look ----
@@ -229,7 +236,7 @@ with sync_playwright() as p:
     # ---- B5 KV, the writer waiting on approval: Take it back ----
     ctx, pg, errs, bad = open_as(br, 'KV')
     pg.evaluate(GO, pg.evaluate(IDS)['approval']); n = pg.evaluate(NOW)
-    ok(n['stage'] == 3 and not n['mine'] and not n['filled'] and 'for approval' in n['text'] and 'needed by' in n['text'] and 'take-back' in n['acts'] and 'APPROVE BY' in n['due'].upper(), f"B5 KV waiting: says who has it and by when, with a quiet Take it back ({n['text'][:90]!r})")
+    ok(n['stage'] == 3 and not n['mine'] and not n['filled'] and 'approves it' in n['text'] and 'needed by' in n['text'] and 'take-back' in n['acts'] and 'APPROVE BY' in n['due'].upper(), f"B5 KV waiting: says who has it and by when, with a quiet Take it back ({n['text'][:90]!r})")
     n = act(pg, 'take-back', ST(2))
     ok(n['stage'] == 2 and n['mine'] and n['filled'] == ['Send for approval'] and any(x == 'write HB 1523' for x in pg.evaluate(KINDS)) and n['undo'], f"B5 KV Take it back: the letter is mine to write again ({pg.evaluate(KINDS)})")
     n = undo(pg, ST(3)); ok(n['stage'] == 3 and 'take-back' in n['acts'] and not any('HB 1523' in x for x in pg.evaluate(KINDS)), 'B5 KV Undo: it is waiting for approval again')
@@ -265,7 +272,7 @@ with sync_playwright() as p:
     ok(n['stage'] == 2 and n['mine'] and n['filled'] == ['Send for approval'] and 'Open the letter' in n['text'], f"B7 NT Start writing: the letter is made and Write opens ({n['filled']})")
     shot(pg, 'write_NT_1440')
     n = act(pg, 'send', ST(3))   # an admin may approve a letter he sent himself (the data layer's rule), so Nate's next step on it is Approve
-    ok(n['stage'] == 3 and n['undo'] and 'Sent for approval' in n['toast'] and n['filled'] == ['Approve'] and 'You wrote it' in n['text'], f"B7 NT Send for approval: stage 3, Undo on offer ({n['text'][:70]!r})")
+    ok(n['stage'] == 3 and n['undo'] and 'sent for approval' in n['toast'] and n['filled'] == ['Approve'] and 'You wrote it' in n['text'], f"B7 NT Send for approval: stage 3, Undo on offer ({n['text'][:70]!r})")
     pg.evaluate(GO, '#/do/no-such-step'); ok('done or no longer yours' in pg.evaluate("() => document.querySelector('main').innerText"), 'B7: a step id that names no letter gets the frame\'s calm page')
     pg.evaluate(GO, '#/letter/HB0000/nope'); ok('could not find' in pg.evaluate("() => document.querySelector('main').innerText"), 'B7: a letter address that names nothing gets the frame\'s not-found page')
     ok(not errs and not bad, f'B7 NT: no errors {errs[:2]}'); ctx.close()
@@ -291,6 +298,90 @@ with sync_playwright() as p:
             ctx, pg, errs, bad = open_as(br, who, 1440, 900)
             h = pg.evaluate(IDS)[key] if key else '#/do/' + pg.evaluate("() => window.__staff8.ctx.steps().find(s => s.kind === 'resubmit' && s.late).id")
             pg.evaluate(GO, h); shot(pg, f'{name}_1440'); ctx.close()
+    # ================= D. the fix round: the foot, the approver's one wording, Take it back, Back's names, the hearing link =================
+    FOOT = """() => { const f = document.querySelector('main .lt .lt-foot'); if (!f) return null; const b = [...f.querySelectorAll('.btn.filled')].find(x => x.getBoundingClientRect().width > 0), r = b && b.getBoundingClientRect(), fr = f.getBoundingClientRect();
+      const tb = document.querySelector('.tabbar')?.getBoundingClientRect(), lim = tb && tb.height ? tb.top : innerHeight, n = f.querySelector('.lt-fnote')?.getBoundingClientRect(), c = (document.querySelector('.split-pane') || document.querySelector('main')).getBoundingClientRect();
+      return { btn: b ? b.innerText.trim() : '', seen: !!r && r.top >= 0 && r.bottom <= lim + 0.5 && (!n || n.bottom <= lim + 0.5), wide: Math.abs(fr.left - c.left) < 1 && Math.abs(fr.right - c.right) < 1, sticky: getComputedStyle(f).position, h2: getComputedStyle(document.querySelector('main .lt .lt-h')).fontSize }; }"""
+    CLEAR = """() => { const el = document.getElementById('toast'), t = el.getBoundingClientRect(), f = document.querySelector('main .lt .lt-foot')?.getBoundingClientRect(); return el.classList.contains('on') && (!f || t.bottom <= f.top + 0.5 || t.top >= f.bottom - 0.5); }"""
+    BACKW = "() => ([...document.querySelectorAll('main a, main button')].map(a => a.innerText.trim()).find(t => /^Back to/.test(t)) || '')"
+    STEP = "([k, n]) => { const s = window.__staff8.ctx.steps().find(s => s.kind === k && (!n || s.id.includes(n))); return s ? '#/do/' + s.id : ''; }"
+    for w, hgt in SIZES:
+        for who, kind, no, label in [('KR', 'resubmit', 'HB1562', 'Resubmit'), ('KR', 'file', 'SB3025', 'Open capitol.hawaii.gov'), ('NT', 'approve', '', 'Approve'), ('JS', 'second', '', 'Approve')]:
+            ctx, pg, errs, bad = open_as(br, who, w, hgt)
+            h = pg.evaluate(STEP, [kind, no])
+            if not h: ok(False, f'D {w} {who}: no {kind} step to open'); ctx.close(); continue
+            pg.evaluate(GO, h); pg.wait_for_timeout(250); f = pg.evaluate(FOOT)
+            ok(f and f['btn'] == label and f['seen'] and f['wide'] and f['sticky'] == 'sticky' and f['h2'] == '24px' and not errs, f"D {w}x{hgt} {who} {kind}: '{label}' and its line are in view when the stage opens, in a foot the width of the page; the heading is 24px ({f})")
+            if kind == 'file':
+                pg.evaluate("() => window.__staff8.toast('A word from the app.', { undo: () => {} })"); pg.wait_for_timeout(350)
+                ok(pg.evaluate(CLEAR), f'D {w}x{hgt} {who}: the toast sits clear of the foot')
+            ctx.close()
+    for w, hgt in [(1440, 900), (390, 844)]:
+        ctx, pg, errs, bad = open_as(br, 'KR', w, hgt)
+        h = pg.evaluate(STEP, ['resubmit', 'HB1562']); pg.evaluate(GO, h); pg.wait_for_timeout(200)
+        T = "() => ({ kick: document.querySelector('main .lt .kick').innerText, fnote: document.querySelector('main .lt .lt-fnote')?.innerText || '', stands: document.querySelector('main .lt .lt-stands')?.innerText || '', note: document.querySelector('main .lt .lt-note')?.innerText || '', links: [...document.querySelectorAll('main .lt .lt-facts a')].map(a => a.innerText.trim() + ' ' + a.getAttribute('href')), h1: document.querySelector('main h1').innerText })"
+        t0 = pg.evaluate(T); who0 = t0['fnote'].rstrip('.')
+        ok(t0['kick'].upper().startswith('RESUBMIT TESTIMONY · SENATE HEALTH AND HUMAN SERVICES') and 'HB 1562' in t0['h1'], f"D {w} S3: the kicker names the act and the committee ({t0['kick']!r})")
+        ok('approves it' in who0 and 'Lead with the fiscal note' in t0['note'], f"D {w}: before sending, who approves ({who0!r}) and the approver's note")
+        hl = [x for x in t0['links'] if x.startswith('Open the hearing #/calendar/hearing/')]
+        ok(len(hl) == 1, f"D {w} S8: the letter links to its hearing page ({t0['links']})")
+        # a done stage has its own address; the browser's Back returns to the stage the letter is at
+        pg.locator('main .lt .stepper li:nth-child(1) a').click(); pg.wait_for_function("() => document.querySelector('main .lt')?.dataset.view === '1'"); pg.wait_for_timeout(150)
+        ok('?stage=1' in pg.evaluate('location.hash') and pg.evaluate(BACKW) == 'Back to the HB 1562 letter', f"D {w} WALKH-10: looking back is in the address ({pg.evaluate('location.hash')[-10:]}; {pg.evaluate(BACKW)!r})")
+        pg.go_back(); pg.wait_for_function("() => document.querySelector('main .lt')?.dataset.view === '2'"); pg.wait_for_timeout(150)
+        ok(pg.evaluate('location.hash') == h, f'D {w} WALKH-10: the browser\'s Back returns to the current stage')
+        # Back's trail names this page "the letter" on the hearing page and on the bill's own page
+        pg.locator('main .lt .lt-facts a[href^="#/calendar/hearing/"]').click(); pg.wait_for_function("() => !document.querySelector('main .lt')"); pg.wait_for_timeout(250)
+        ok(pg.evaluate(BACKW) == 'Back to the HB 1562 letter' and 'Senate Health and Human Services' in pg.evaluate("() => document.querySelector('main h1')?.innerText || ''"), f"D {w} S8: Open the hearing lands on the hearing page ({pg.evaluate(BACKW)!r})")
+        pg.go_back(); pg.wait_for_selector('main .lt'); pg.wait_for_timeout(150)
+        pg.locator('main .lt .lt-facts a[href^="#/bill"]').click(); pg.wait_for_function("() => !document.querySelector('main .lt')"); pg.wait_for_timeout(250)
+        ok(pg.evaluate(BACKW) == 'Back to the HB 1562 letter', f"D {w} S3: on the bill's own page Back names the letter, not the bill alone ({pg.evaluate(BACKW)!r})")
+        pg.go_back(); pg.wait_for_selector('main .lt'); pg.wait_for_timeout(150)
+        # resubmit: the same words for who approves; then Take it back puts the note and Resubmit back
+        n = act(pg, 'send', ST(3)); t1 = pg.evaluate(T)
+        ok(t1['stands'].startswith(who0) and 'HB 1562 resubmitted for approval' in n['toast'], f"D {w} WALKH-2: after sending, the same words for who approves ({t1['stands']!r}); the toast names its bill ({n['toast']!r})")
+        pg.evaluate("() => document.getElementById('toast').classList.remove('on')")
+        n = act(pg, 'take-back', ST(2)); t2 = pg.evaluate(T)
+        ok(n['filled'] == ['Resubmit'] and 'Lead with the fiscal note' in t2['note'] and t2['kick'].upper().startswith('RESUBMIT') and t2['fnote'].rstrip('.') == who0, f"D {w} WALKH-5: Take it back restores the note and the Resubmit step ({n['filled']}, {t2['note'][:40]!r})")
+        pg.wait_for_timeout(450)   # the toast's own move-in is over
+        where = pg.evaluate("() => { const el = document.getElementById('toast'), t = el.getBoundingClientRect(), f = document.querySelector('main .lt .lt-foot')?.getBoundingClientRect(); return [el.className, Math.round(t.top), Math.round(t.bottom), f ? Math.round(f.top) : null, el.getAttribute('style'), scrollY]; }")
+        ok(pg.evaluate(CLEAR), f'D {w} WALKH-7: the toast is clear of the foot after Take it back ({where})')
+        ok(not errs and not bad, f'D {w} KR: no errors {errs[:2]}'); ctx.close()
+
+    # ================= E. fix round 2, L1: on File the act comes first =================
+    # Until the Capitol's page has been opened from this letter the one filled button is the way there and "I filed it" is the quiet one
+    # beside it; after, they trade, in the same places. The Capitol's site is never loaded here.
+    FILE = """() => { const f = document.querySelector('main .lt .lt-foot'), seen = b => { const r = b.getBoundingClientRect(); return r.width > 0 && r.top < innerHeight && r.bottom > 0; };
+      const tb = document.querySelector('.tabbar')?.getBoundingClientRect(), lim = tb && tb.height ? tb.top : innerHeight;
+      return { foot: [...f.querySelectorAll('.btn')].map(b => b.innerText.trim() + (b.classList.contains('filled') ? ' [filled]' : ' [quiet]')), hot: [...f.querySelectorAll('.btn.hot')].map(b => b.innerText.trim()),
+        x: [...f.querySelectorAll('.btn')].map(b => Math.round(b.getBoundingClientRect().left)), small: [...f.querySelectorAll('.btn')].filter(b => b.getBoundingClientRect().height < 43.5).length,
+        in: [...f.querySelectorAll('.btn')].every(b => { const r = b.getBoundingClientRect(); return r.top >= 0 && r.bottom <= lim + 0.5 && r.right <= innerWidth; }),
+        note: f.querySelector('.lt-fnote').innerText.trim(), filled: [...document.querySelectorAll('.btn.filled')].filter(seen).map(b => b.innerText.trim()),
+        row: [...document.querySelectorAll('main .lt .lt-steps > li:nth-child(2) [data-act=capitol]')].map(b => b.className), side: document.documentElement.scrollWidth - innerWidth, focus: document.activeElement?.innerText?.trim() || '' }; }"""
+    for w, hgt in [(1440, 900), (390, 844), (320, 700)]:
+        ctx, pg, errs, bad = open_as(br, 'KR', w, hgt)
+        ctx.route('**/capitol.hawaii.gov/**', lambda r: r.abort())
+        pg.evaluate(GO, pg.evaluate(STEP, ['file', 'SB3025'])); pg.wait_for_timeout(250); f = pg.evaluate(FILE); x0 = f['x']
+        tiny = w < 360   # at 320 wide the check is one line of two buttons and no sideways scroll; the page's head is too tall there for any stage's foot to be in view on opening
+        if tiny: pg.evaluate("() => document.querySelector('main .lt .lt-foot').scrollIntoView({ block: 'end' })"); pg.wait_for_timeout(150); f = pg.evaluate(FILE)
+        ok(f['foot'] == ['Open capitol.hawaii.gov [filled]', 'I filed it [quiet]'] and f['filled'] == ['Open capitol.hawaii.gov'] and f['hot'] == ['Open capitol.hawaii.gov'] and f['in'] and not f['small'] and f['side'] <= 0 and len(set(f['x'])) == 2,
+           f"E {w}x{hgt} L1 before: the one filled button is the way to the Capitol (coral, 59 min left), I filed it quiet beside it, both in view ({f['foot']}, side {f['side']})")
+        ok('opens in a new tab' in f['note'] and 'press I filed it' in f['note'] and f['row'] == ['btn link'], f"E {w} L1 before: the line says what the filled button does; step 2 keeps a link, not a second button ({f['note']!r}, {f['row']})")
+        if (w, hgt) == (390, 844): shot(pg, 'file_KR_before_capitol_390')
+        pg.locator('main .lt .lt-foot [data-act="capitol"]').click(); pg.wait_for_timeout(250)
+        for extra in ctx.pages[1:]: extra.close()
+        f = pg.evaluate(FILE)
+        ok(f['foot'] == ['Open capitol.hawaii.gov [quiet]', 'I filed it [filled]'] and f['filled'] == ['I filed it'] and f['hot'] == ['I filed it'] and f['in'] and f['side'] <= 0 and (w < 900 or f['x'] == x0),
+           f"E {w}x{hgt} L1 after its click: the filled button is I filed it and the Capitol one is quiet, in the same places ({f['foot']}, {x0} -> {f['x']})")
+        ok(f['note'] == 'It is recorded on the bill for the team. Undo is there for 10 seconds.' and f['focus'] == 'Open capitol.hawaii.gov' and not any('capitol.hawaii.gov' in u for u in bad), f"E {w} L1 after: the line is the filing's own; focus stays on the button pressed; the Capitol's site was not loaded ({f['focus']!r})")
+        if (w, hgt) == (1440, 900): shot(pg, 'file_KR_after_capitol_1440')
+        pg.evaluate(GO, '#/'); pg.evaluate(GO, pg.evaluate(STEP, ['file', 'SB3025'])); pg.wait_for_timeout(200)
+        ok(pg.evaluate(FILE)['foot'][1] == 'I filed it [filled]', f'E {w} L1: it is remembered for this letter while the tab is open')
+        pg.evaluate("() => document.getElementById('toast').classList.remove('on')")
+        n = act(pg, 'file', ST(5)); ok(n['stage'] == 5 and n['h'] == 'Filed.' and n['undo'], f'E {w} L1: I filed it still files, with Undo')
+        n = undo(pg, ST(4)); ok(n['stage'] == 4 and n['filled'] == ['I filed it'], f"E {w} L1: Undo brings the step back with I filed it filled ({n['filled']})")
+        ok(not errs, f'E {w} KR: no errors {errs[:2]}'); ctx.close()
+
     br.close()
 
 n = len(res); bad_n = res.count(False)

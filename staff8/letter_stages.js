@@ -2,7 +2,7 @@
 // answers the buttons (data-act). Every stage is drawn two ways: for the person who holds the step (one filled button), and for everyone
 // else (where it stands, in one line). A done stage looked back at is read-only.
 import { S, advocate, owners, POSITIONS } from '../staff6/data.js';
-import { roomName, codesOf, billRoute } from '../staff6/model.js';
+import { roomName, codesOf, billRoute, standingIn } from '../staff6/model.js';
 import { handTime } from '../staff6/steps.js';
 import { cmteWords, first, approverLine } from '../staff7/steps.js';
 import { draftFor, http } from '../staff7/bill_words.js';
@@ -26,6 +26,20 @@ const longDay = t => new Date(t).toLocaleString('en-US', { ...HST, weekday: 'lon
 const h2 = text => `<h2 class="lt-h" id="ltH">${esc(text)}</h2>`;
 const sub = html => (html ? `<p class="lt-sub">${html}</p>` : '');
 const err = '<p class="lt-err" id="ltErr" role="alert" hidden></p>';
+// the stage's action: its one filled button and its one line, in a foot that stays in view (letter.css .lt-foot), as staff7's does
+const foot = (acts, line = '') => `<div class="lt-foot">${acts}${line ? `<p class="lt-fnote">${line}</p>` : ''}${err}</div>`;
+/** approves(m) -> who approves this letter, said one way before and after it is sent: "Nate approves it (Jaylen or Jess can stand in)".
+ *  The names are staff7's approverLine (the main approvers, then who can stand in), so this page never decides who approves. */
+export function approves(m) {
+  const ap = approverLine(m.d, m.h, m.me), main = ap.main || 'an admin';
+  let stand = ap.stand;
+  if (!stand) {   // approverLine stops naming the stand-ins once the Capitol's deadline has passed, yet the data still gives them the step (staff6 standingIn): say so
+    const xs = (S.advocates || []).filter(a => a.is_active !== false && a.id !== m.d?.submitted_by && standingIn(a, m.h)), meIn = xs.some(a => a.id === m.me?.id);
+    const ns = [...(meIn ? ['you'] : []), ...xs.filter(a => a.id !== m.me?.id).map(first)];
+    if (ns.length) stand = `${ns.length < 2 ? ns[0] : `${ns.slice(0, -1).join(', ')} or ${ns[ns.length - 1]}`} can stand in`;
+  }
+  return `${cap(main)} ${main === 'you' ? 'approve' : 'approves'} it${stand ? ` (${stand})` : ''}`;
+}
 
 // ---- where it stands, for everyone who does not hold the step: "With Kris or Nate for approval · needed by today 11:00 AM" ----
 export function standsWords(m) {
@@ -37,7 +51,7 @@ export function standsWords(m) {
     case 'not-started': return `${N} ${you ? 'have' : 'has'} not started it${tail('send for approval by')}`;
     case 'writing': return `${N} ${you ? 'are' : 'is'} writing${tail('due')}`;
     case 'sent-back': return `Sent back to ${w.words}${tail('due')}`;
-    case 'approval': return `With ${w.words} for approval${tail('needed by')}`;
+    case 'approval': return `${approves(m)}${tail('needed by')}`;
     case 'second': return `With ${w.words} for a second look${tail('needed by')}`;
     case 'ready': return `${N} ${you ? 'file' : 'files'} it${tail('by')}`;
     case 'missed': return `${N} ${you ? 'are' : 'is'} asked whether it was filed`;
@@ -113,10 +127,10 @@ function notice(m, o) {
     ['Also on this agenda', also],
     ['Whose it is', whose],
   ];
-  let foot = '';
-  if (mineToStart) foot = `<div class="acts">${btn({ label: 'Start writing', kind: 'filled', act: 'start', icon: 'pen-line' })}</div><p class="lt-fnote">Makes the letter’s Google Doc from HIPHI’s template. You write it there.</p>${err}`;
-  else if (!o.looking && m.st.base === 'not-started') foot = stands(m) + noOwner(m, o.ctx);
-  return `${h2('A hearing was set.')}${sub('Everything below came from the Legislature. Nothing to type.')}<div class="lt-card">${kv(rows)}</div>${foot}`;
+  let end = '';
+  if (mineToStart) end = foot(`<div class="acts">${btn({ label: 'Start writing', kind: 'filled', act: 'start', icon: 'pen-line' })}</div>`, 'Makes the letter’s Google Doc from HIPHI’s template. You write it there.');
+  else if (!o.looking && m.st.base === 'not-started') end = stands(m) + noOwner(m, o.ctx);
+  return `${h2('A hearing was set.')}${sub('Everything below came from the Legislature. Nothing to type.')}<div class="lt-card">${kv(rows)}</div>${end}`;
 }
 
 // ---- 2 Write ----
@@ -127,11 +141,11 @@ function write(m, o) {
     const justBack = o.mem.did?.key === m.key && o.mem.did.kind === 'back';
     return `${h2(justBack ? `Sent back to ${m.writer ? first(m.writer) : 'the writer'}.` : m.st.sentBack ? 'Sent back to be changed.' : 'Being written.')}${stands(m)}${noOwner(m, o.ctx)}${staleNote(m)}${backNote(m)}${docRow(m)}${points(m)}`;
   }
-  const rs = m.st.sentBack, ap = approverLine(d, m.h, me), ok = docOK(d);
-  const fnote = !ok ? 'The letter’s link is missing, so it cannot be sent yet.' : `${cap(ap.main)} ${/\byou\b/i.test(ap.main) ? 'approve' : 'approves'} it before it is filed.${ap.stand ? ` ${cap(ap.stand)}.` : ''}`;
-  return `${h2(rs ? 'Change it, then resubmit.' : 'Write it in the Google Doc.')}${sub(`${esc(why(m))} The letter lives in its Google Doc. Come back here to send it.`)}${staleNote(m)}${backNote(m)}
+  const rs = m.st.sentBack, ok = docOK(d);
+  const fnote = !ok ? 'The letter’s link is missing, so it cannot be sent yet.' : `${approves(m)}.`;
+  return `${h2(rs ? 'Change it, then resubmit.' : 'Write it in the Google Doc.')}${sub(esc(why(m)))}${staleNote(m)}${backNote(m)}
     ${docRow(m)}${posLine(m)}${points(m)}
-    <div class="acts">${btn({ label: rs ? 'Resubmit' : 'Send for approval', kind: 'filled', act: 'send', icon: 'send', disabled: !ok })}</div><p class="lt-fnote">${esc(fnote)}</p>${err}`;
+    ${foot(`<div class="acts">${btn({ label: rs ? 'Resubmit' : 'Send for approval', kind: 'filled', act: 'send', icon: 'send', disabled: !ok })}</div>`, esc(fnote))}`;
 }
 
 // ---- 3 Approval ----
@@ -145,9 +159,8 @@ function approval(m, o) {
       ${docRow(m, { words: 'Read it in its Google Doc, then come back here.' })}${posLine(m)}${points(m)}
       <div class="lt-back" id="ltBack" hidden><label for="ltNote">What should change?</label><textarea id="ltNote" rows="4" aria-describedby="ltNoteErr" aria-required="true" placeholder="Say what to change. A note is required to send it back."></textarea>
         <p class="lt-err" id="ltNoteErr" hidden>${ic('circle-alert')}<span>Write what should change, so ${esc(W)} knows.</span></p></div>
-      <div class="acts" id="ltActsA">${btn({ label: 'Approve', kind: 'filled', act: 'approve', icon: 'check' })}${btn({ label: 'Send back', kind: 'quiet', act: 'back-open' })}</div>
-      <div class="acts" id="ltActsB" hidden>${btn({ label: 'Send back with this note', kind: 'filled', act: 'back-send' })}${btn({ label: 'Cancel', kind: 'quiet', act: 'back-cancel' })}</div>
-      <p class="lt-fnote">${esc(second ? `${W} files it once it has its second look.` : `${W} files it once it is approved.`)}</p>${err}`;
+      ${foot(`<div class="acts" id="ltActsA">${btn({ label: 'Approve', kind: 'filled', act: 'approve', icon: 'check' })}${btn({ label: 'Send back', kind: 'quiet', act: 'back-open' })}</div>
+      <div class="acts" id="ltActsB" hidden>${btn({ label: 'Send back with this note', kind: 'filled', act: 'back-send' })}${btn({ label: 'Cancel', kind: 'quiet', act: 'back-cancel' })}</div>`, esc(second ? `${W} files it once it has its second look.` : `${W} files it once it is approved.`))}`;
   }
   const iWrote = d?.submitted_by === me.id, iApproved = d?.approved_by === me.id;
   const head = iApproved && second ? 'Approved. A second look comes next.' : iWrote ? 'Waiting for approval.' : second ? 'Waiting for a second look.' : 'Waiting for approval.';
@@ -163,6 +176,10 @@ function chooser(m) {
   return `<div class="lt-seg" role="radiogroup" aria-label="How you will testify">${opt('written', 'Written only')}${opt('person', 'In person')}${opt('zoom', 'On Zoom')}</div>`
     + (others.length ? `<p class="lt-fnote">${esc(goingNames(others))} ${others.length > 1 ? 'are' : 'is'} going to the hearing.</p>` : '');
 }
+// has the Capitol's page been opened from this letter, in this tab? Kept for the tab only (sessionStorage), by the letter's ids.
+const wentKey = m => `s8.capitol.${m.b.id}|${m.h.id}|${m.d?.id ?? ''}`;
+export const capitolOpened = m => { try { return sessionStorage.getItem(wentKey(m)) === '1'; } catch { return false; } };
+export const markCapitolOpened = m => { try { sessionStorage.setItem(wentKey(m), '1'); } catch { /* a browser that refuses storage keeps the Capitol button filled */ } };
 function file(m, o) {
   const { d, b, h, me } = m, W = m.writer ? first(m.writer) : 'The writer';
   if (m.st.base === 'missed') return missed(m, o);
@@ -174,18 +191,23 @@ function file(m, o) {
   }
   const hold = holdFor(b, d);
   if (hold) return `${h2('Filing is held.')}<div class="lt-note hold">${ic('triangle-alert')}<div><b>HIPHI’s position changed after this letter was approved</b><p>Check the letter against the new position before it is filed.</p></div></div>
-    ${docRow(m, { words: 'The approved letter · a Google Doc' })}<div class="acts">${btn({ label: 'Check your testimony', kind: 'filled', href: '#/do/' + encodeURIComponent(checkId(b, h)) })}</div>`;
+    ${docRow(m, { words: 'The approved letter · a Google Doc' })}${foot(`<div class="acts">${btn({ label: 'Check your testimony', kind: 'filled', href: '#/do/' + encodeURIComponent(checkId(b, h)) })}</div>`)}`;
   const ans = formAnswers({ bill: b, hearing: h, draft: d }), pos = String(ans[0]?.value || '').replace(/^Choose: /, ''), copies = ans.filter(a => a.copy);
   const code = codesOf(h.committee).join('/');
   const rows = [
     ['Save the letter as a PDF', 'From the approved Google Doc. The Capitol’s form takes a file.', `${pdfUrl(d?.doc_url) || docOK(d) ? btn({ label: 'Download the PDF', kind: 'quiet', act: 'pdf', icon: 'download' }) : ''}${docOK(d) ? btn({ label: 'Open the letter', kind: 'link', act: 'open-doc' }) : ''}`],
-    ['Open the Capitol’s testimony page', `Sign in with your own Capitol account, press Submit Testimony and pick the ${esc(code)} hearing.`, btn({ label: 'Open capitol.hawaii.gov', kind: 'quiet', act: 'capitol', newTab: true })],
+    ['Open the Capitol’s testimony page', `Sign in with your own Capitol account, press Submit Testimony and pick the ${esc(code)} hearing.`, btn({ label: 'Open capitol.hawaii.gov', kind: 'link', act: 'capitol', newTab: true })],   // a link here: the foot holds the button, so one view never has two equal Capitol buttons
     ['Choose the position and how you will testify', `On their form the position is <b>${esc(pos)}</b>. And how you will testify:`, chooser({ ...m, how: o.mem.how[h.id] })
       + `<dl class="lt-copy">${copies.map(a => `<div><dt>${esc(a.label)}</dt><dd><span>${esc(a.value)}</span>${btn({ label: 'Copy', kind: 'link', act: 'copy', attrs: `data-copy="${esc(a.value)}" aria-label="Copy ${esc(a.label.toLowerCase())}: ${esc(a.value)}"` })}</dd></div>`).join('')}</dl>`],
   ];
+  // the act comes first (R-430 fix round 2, L1): until the Capitol's page has been opened from this letter the one filled button is the way
+  // there and "I filed it" is the quiet one; after, they trade. The two keep their places, so a second click never lands on the other button.
+  // Coral only when the deadline is within hours, whichever is filled.
+  const went = capitolOpened(m), fill = m.clockOf && (m.clockOf.at ?? Infinity) - Date.now() < 4 * 36e5 && !m.clockOf.late ? 'hot' : 'filled';
   return `${h2('File it on the Capitol’s site.')}${sub(`Testimony goes in on capitol.hawaii.gov, not here. Three steps, then come back and say it went.${approved ? ` ${esc(approved)}` : ''}`)}${staleNote(m)}
     <ol class="lt-steps">${rows.map(([t, s, a], i) => `<li${i === 2 ? ' class="wide"' : ''}><b aria-hidden="true">${i + 1}</b><div class="lt-step-m"><h3>${esc(t)}</h3><p>${s}</p></div><div class="lt-step-a">${a}</div></li>`).join('')}</ol>
-    <div class="acts">${btn({ label: 'I filed it', kind: m.clockOf && (m.clockOf.at ?? Infinity) - Date.now() < 4 * 36e5 && !m.clockOf.late ? 'hot' : 'filled', act: 'file', icon: 'check', big: true })}</div><p class="lt-fnote">It is recorded on the bill for the team. Undo is there for 10 seconds.</p>${err}`;
+    ${foot(`<div class="acts lt-file-acts">${btn({ label: 'Open capitol.hawaii.gov', kind: went ? 'quiet' : fill, act: 'capitol', newTab: true, big: true })}${btn({ label: 'I filed it', kind: went ? fill : 'quiet', act: 'file', icon: 'check', big: true })}</div>`,
+      went ? 'It is recorded on the bill for the team. Undo is there for 10 seconds.' : 'The Capitol’s page opens in a new tab. File the letter there, then come back here and press I filed it.')}`;
 }
 function missed(m, o) {
   const { d, me } = m, ok = d?.status === 'approved', said = !!d && !!S.v6NoFile?.has(String(d.id));
@@ -194,8 +216,8 @@ function missed(m, o) {
   if (!(m.held && m.step?.kind === 'missed')) return `${h2('The hearing started with nothing filed.')}${stands(m)}${sub(esc(`${started} ${d ? approvedLines(d, me).join(' ') : 'Nothing says a letter was made for it.'}`))}${d ? docRow(m) : ''}`;
   const lead = !d ? 'Nothing says a letter was made for this hearing.' : ok ? 'The letter was approved. Nothing says it was filed.' : 'The letter was never approved, so it cannot be marked filed here.';
   return `${h2('Did we file?')}${sub(esc(`${started} ${lead} ${approvedLines(d, me).join(' ')}`))}${d ? docRow(m) : ''}
-    ${d ? `<div class="acts">${ok ? btn({ label: 'Yes, filed', kind: 'filled', act: 'yes-filed', icon: 'check' }) : ''}${btn({ label: 'No, it was not filed', kind: ok ? 'quiet' : 'filled', act: 'not-filed' })}</div>
-    <p class="lt-fnote">It is noted on the bill for the team, and nobody is blamed. No cannot be changed afterwards.</p>` : `<div class="acts">${btn({ label: 'Open the bill', kind: 'quiet', href: billRoute(m.b) })}</div>`}${err}`;
+    ${d ? foot(`<div class="acts">${ok ? btn({ label: 'Yes, filed', kind: 'filled', act: 'yes-filed', icon: 'check' }) : ''}${btn({ label: 'No, it was not filed', kind: ok ? 'quiet' : 'filled', act: 'not-filed' })}</div>`,
+      'It is noted on the bill for the team, and nobody is blamed. No cannot be changed afterwards.') : `<div class="acts">${btn({ label: 'Open the bill', kind: 'quiet', href: billRoute(m.b) })}</div>${err}`}`;
 }
 
 // ---- 5 Filed ----

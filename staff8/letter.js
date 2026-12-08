@@ -13,7 +13,7 @@ import { approveStep, undoApprove, sendBackNow, writerOf } from '../staff7/do_ap
 import { fileStep, undoFile, setGoing, goingIds, goingToast, capitolOK } from '../staff7/do_file.js';
 import { notFiledStep } from '../staff7/do_missed.js';
 import { esc, btn, dayTime, posPill, stateOf, dueBox, stepper, backBar, billText, quiet } from './parts.js';
-import { STAGES, stageHtml, cmte, cap, nameOf, noOnly, nameOnly, letterHref } from './letter_stages.js';
+import { STAGES, stageHtml, cmte, cap, nameOf, noOnly, nameOnly, letterHref, capitolOpened, markCapitolOpened } from './letter_stages.js';
 
 export { letterHref };
 const KINDS = new Set(['write', 'resubmit', 'approve', 'second', 'file', 'missed', 'stale']);
@@ -26,6 +26,7 @@ const mem = {
   did: null,                    // { key, kind }: what I just did on this letter, so the page says what is next for me
   notes: Object.create(null),   // letter key -> the send-back note being typed (kept through Undo)
   how: Object.create(null),     // hearing id -> 'zoom' when the person said they testify on Zoom (attendance itself is the data layer's)
+  sent: Object.create(null),    // letter key -> what the send returned (the note it cleared), so Take it back puts the letter back as it was sent from
   open: '',                     // the letter key whose send-back note is open (kept through a redraw in place)
   hash: '',
 };
@@ -86,10 +87,12 @@ function head(m) {
   else if (st.base === 'filed') due = `<div class="lt-done"><span>Filed</span><b>${esc(d?.filed_at ? cap(dayTime(d.filed_at)) : 'On record')}</b>${d?.filed_by ? `<i>by ${esc(nameOf(d.filed_by, m.me))}</i>` : ''}</div>`;
   else if (st.base === 'missed') due = `<div class="lt-done past"><span>The hearing started</span><b>${esc(cap(dayTime(m.h.scheduled_at)))}</b></div>`;
   else if (m.clockOf) due = dueBox(m.clockOf, m.clockOf.late || (m.clockOf.at != null && m.clockOf.at <= Date.now()) ? {} : { label: LABEL_BY[st.base] || 'Due' });
-  const kick = step && m.held ? VERB[step.kind] || 'Testimony' : 'Testimony';
+  // the kicker names the act and the committee, so this page and the bill's own page (the same h1) are told apart at a glance (R-430 review S3)
+  const kick = `${step && m.held ? VERB[step.kind] || 'Testimony' : 'Testimony'} · ${cmte(m.h.committee)}`;
+  const hear = m.h.status !== 'cancelled' && (S.hearings || []).some(x => x.id === m.h.id) ? ` <a href="#/calendar/hearing/${encodeURIComponent(m.h.id)}">Open the hearing</a>` : '';   // Watch it live, the notice and "I'm going" live there (S8)
   return `<header class="lt-head"><div class="lt-id"><p class="kick">${esc(kick)}</p>
     <h1 class="page-h">${esc(nameOnly(b))} <span class="lt-no">· ${esc(noOnly(b))}</span></h1>
-    <p class="lt-facts">${posPill(b)} <span>${esc(hearingLine(m))}</span> <a href="${esc(billRoute(b))}">Open the bill</a></p></div>${due}</header>`;
+    <p class="lt-facts">${posPill(b)} <span>${esc(hearingLine(m))}</span>${hear} <a href="${esc(billRoute(b))}">Open the bill</a></p></div>${due}</header>`;
 }
 
 // ---- what is next for me, after I acted on this letter ----
@@ -110,7 +113,7 @@ export function page(route, ctx) {
   const title = `${m.step && m.held ? VERB[m.step.kind] : 'Testimony'} · ${billText(m.b)}`;
   if (m.cancelled) {
     mem.hash = route.hash; mem.look = null;
-    return { title, name: noOnly(m.b), html: `<div class="wrap lt" data-letter="${esc(m.key)}">${backBar(ctx)}${head(m)}<section class="lt-pane">${quiet('This hearing was cancelled with no new date yet, so there is no letter to write for it.', { icon: 'calendar' })}
+    return { title, name: `the ${noOnly(m.b)} letter`, html: `<div class="wrap lt" data-letter="${esc(m.key)}">${backBar(ctx)}${head(m)}<section class="lt-pane">${quiet('This hearing was cancelled with no new date yet, so there is no letter to write for it.', { icon: 'calendar' })}
       <div class="acts">${btn({ label: 'Open the bill', kind: 'quiet', href: billRoute(m.b) })}</div></section></div>` };
   }
   const cur = m.st.stage, q = route.q.get('stage');
@@ -122,7 +125,7 @@ export function page(route, ctx) {
   const steps = stepper(STAGES.map((label, i) => ({ label, href: `${path}?stage=${i + 1}` })), cur, { viewing: view, label: 'The letter’s stages' });
   const html = `<div class="wrap lt" data-letter="${esc(m.key)}" data-stage="${cur + 1}" data-view="${view + 1}" data-state="${esc(m.st.key)}"${m.step && m.held ? ' data-mine="1"' : ''}>${backBar(ctx)}${head(m)}${steps}
     <section class="lt-pane" aria-labelledby="ltH">${stageHtml(m, view, { ctx, mem, looking: view !== cur })}${view === cur ? nextBlock(m, ctx) : ''}</section></div>`;
-  return { title, html, name: noOnly(m.b), bind: root => bind(root, m, ctx) };
+  return { title, html, name: `the ${noOnly(m.b)} letter`, bind: root => bind(root, m, ctx, { path, looking: view !== cur }) };
 }
 
 // ---- the acts ----
@@ -131,8 +134,22 @@ const snap = d => { const was = { ...d }; return () => { for (const k of Object.
 const liveDraft = m => (m.d ? (S.drafts[m.b.id] || []).find(x => x.id === m.d.id) || m.d : null);
 const stepOf = m => ({ ...(m.step || {}), id: m.step?.id || `t-${num(m.b)}-${m.h.id}`, bill: m.b, hearing: m.h, draft: liveDraft(m) });
 
-function bind(root, m, ctx) {
+function bind(root, m, ctx, { path, looking }) {
   const wrap = root.querySelector('.lt'); if (!wrap) return;
+  // the toast stays clear of the foot wherever the foot is: pinned to the window's bottom, or at its own place once the page is scrolled to
+  // its end. letter.css lifts the toast by --lt-foot-up (how far the foot's top is above the window's bottom); when the foot sits high
+  // enough for the toast to fit under it, the toast keeps its usual place (data-clear).
+  const footEl = wrap.querySelector('.lt-foot');
+  if (footEl) {
+    const tell = () => {
+      if (!footEl.isConnected) { removeEventListener('scroll', tell); removeEventListener('resize', tell); return; }
+      const r = footEl.getBoundingClientRect(), under = innerHeight - r.bottom;
+      if (under >= (ctx.phone ? 160 : 112) || r.bottom <= 0) footEl.dataset.clear = '1'; else footEl.removeAttribute('data-clear');
+      document.documentElement.style.setProperty('--lt-foot-up', `${Math.max(0, Math.ceil(innerHeight - r.top))}px`);
+    };
+    tell(); addEventListener('scroll', tell, { passive: true }); addEventListener('resize', tell);
+    if (typeof ResizeObserver === 'function') new ResizeObserver(tell).observe(footEl);
+  }
   const err = wrap.querySelector('#ltErr');
   const fail = e => { const t = (e && e.message) || 'It did not go. Try again.'; if (err) { err.textContent = t; err.hidden = false; } else ctx.toast(t); };
   const busy = (b, on) => { b.disabled = on; b.classList.toggle('is-loading', on); if (on) b.setAttribute('aria-busy', 'true'); else b.removeAttribute('aria-busy'); };
@@ -146,11 +163,13 @@ function bind(root, m, ctx) {
   const did = kind => { mem.did = { key: m.key, kind }; };
   const undid = () => { mem.did = null; };
 
-  // the stepper: a done stage opens in place, so Back still leaves the letter
+  // the stepper: a done stage has its own address (?stage=2), so the browser's Back returns to the stage the letter is at (R-430 review
+  // WALKH-10). Going from one done stage to another takes its place in Back's trail, so looking around never piles pages up.
+  const toNow = () => { if (ctx.backHref() === path) ctx.back(); else ctx.go(path, { replace: true }); };
   wrap.querySelector('.stepper')?.addEventListener('click', e => {
     const a = e.target.closest('a[href]'); if (!a || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
     const n = +new URLSearchParams(a.getAttribute('href').split('?')[1] || '').get('stage') - 1; if (!(n >= 0)) return;
-    e.preventDefault(); mem.look = n < m.st.stage ? { key: m.key, stage: n } : null; ctx.refresh();
+    e.preventDefault(); if (n < m.st.stage) ctx.go(`${path}?stage=${n + 1}`, { replace: looking }); else toNow();
   });
 
   const box = wrap.querySelector('#ltBack'), note = wrap.querySelector('#ltNote'), bad = wrap.querySelector('#ltNoteErr');
@@ -166,7 +185,7 @@ function bind(root, m, ctx) {
   wrap.addEventListener('click', e => {
     const b = e.target.closest('[data-act]'); if (!b || b.disabled) return;
     const act = b.dataset.act, s = stepOf(m), d = s.draft, W = m.writer ? first(m.writer) : 'the writer';
-    if (act === 'look-now') { mem.look = null; ctx.refresh(); }
+    if (act === 'look-now') { if (looking && /[?&]stage=/.test(location.hash)) toNow(); else { mem.look = null; ctx.refresh(); } }
     else if (act === 'open-doc') {
       if (DEMO) ctx.toast('In the practice copy the letter does not open.'); else if (d?.doc_url) window.open(d.doc_url, '_blank', 'noopener');
     }
@@ -174,7 +193,10 @@ function bind(root, m, ctx) {
     else if (act === 'capitol') {
       // the one exit: a new tab on the Capitol's own site and nowhere else; the practice copy opens nothing
       if (DEMO) ctx.toast('In the practice copy the Capitol’s page does not open.');
-      else { const url = capitolUrl(m.b); if (capitolOK(url)) window.open(url, '_blank', 'noopener'); else fail(new Error('The Capitol’s page address could not be built for this bill.')); }
+      else { const url = capitolUrl(m.b); if (capitolOK(url)) window.open(url, '_blank', 'noopener'); else { fail(new Error('The Capitol’s page address could not be built for this bill.')); return; } }
+      // once it has been opened from this letter, the foot's filled button becomes "I filed it" (letter_stages.js file); focus stays on the
+      // button that was pressed, which keeps its place
+      if (m.step && m.held && !capitolOpened(m)) { markCapitolOpened(m); const foot = !!b.closest('.lt-foot'); ctx.refresh(); if (foot) document.querySelector('main .lt .lt-foot [data-act="capitol"]')?.focus({ preventScroll: true }); }
     }
     else if (act === 'copy') {
       const text = b.dataset.copy, lab = b.querySelector('span'), hand = () => ctx.toast(`Copying is blocked in this browser. Select it instead: ${text}`);
@@ -185,11 +207,15 @@ function bind(root, m, ctx) {
       await DB.draftNow(m.h); ctx.toast('The letter’s Google Doc is made. Write it there.');
     });
     else if (act === 'send') run(b, async () => {
-      const again = !!d?.review_note, u = await sendStep(s); did('sent');
-      ctx.toast(again ? 'Resubmitted for approval.' : 'Sent for approval.', { undo: async () => { await undoSend(u); undid(); } });
+      const again = !!d?.review_note, u = await sendStep(s); mem.sent[m.key] = u; did('sent');
+      ctx.toast(`${noOnly(m.b)} ${again ? 'resubmitted' : 'sent'} for approval.`,   // the toast names its bill (WALKH-7); it closes when the person goes to another page (frame.js draw)
+        { undo: async () => { await undoSend(u); undid(); } });
     });
     else if (act === 'take-back') run(b, async () => {
-      const back = snap(d); await undoSend({ billId: m.b.id, draftId: d.id, noteWas: d.review_note || null }); undid();
+      // the send cleared the approver's note; what it returned still holds it, so the letter goes back to the state it was sent from: the note
+      // and the Resubmit step, as the toast's Undo does (R-430 review WALKH-5). After a reload the note is no longer known to this tab.
+      const u = mem.sent[m.key], back = snap(d);
+      await undoSend(u && u.draftId === d.id ? u : { billId: m.b.id, draftId: d.id, noteWas: d.review_note || null }); undid();
       ctx.toast('Taken back. You can change it and send it again.', { undo: () => back() });
     });
     else if (act === 'approve') run(b, async () => {

@@ -8,7 +8,7 @@ import { rankIssues } from '../staff7/bill_issues.js';
 import { matchWords, norm } from '../staff7/find.js';
 import { plain, eCig } from '../staff7/leg_data.js';
 import { positionSavedNote } from '../staff7/public_data.js';
-import { esc, btn, ic, posPill, posWords, backBar, box, person } from './parts.js';
+import { esc, btn, ic, posPill, posWords, backBar, box, person, leftExact } from './parts.js';
 import { enc, head, dayBox, body, errLine, catch7, goFresh, fresh, sbox } from './act_parts.js';
 
 // ---------------------------------------------------------------------------------- Check your testimony
@@ -26,7 +26,7 @@ export function checkPage(s, ctx) {
   const H = { kicker: s.verb, title: s.name, no: s.no, sub: `${posPill(s.bill)}<span>${esc(plain(hearingLine(s.hearing)))}</span>${btn({ label: 'Open the bill', kind: 'link', href: billRoute(s.bill) })}` };
   // the team's word is Today; the Capitol's deadline under it, coral (with the time left) once it is within hours
   const dueMs = s.due ? new Date(s.due).getTime() : null, now = Date.now(), soon = dueMs != null && dueMs > now && dueMs - now < 12 * 36e5;
-  const due = dayBox({ head: 'Check it', big: 'Today', sub: soon ? `${left(dueMs)} left` : '', tone: soon ? 'hot' : 'calm',
+  const due = dayBox({ head: 'Check it', big: 'Today', sub: soon ? `${leftExact(dueMs)} left` : '', tone: soon ? 'hot' : 'calm',
     small: dueMs != null ? `The Capitol’s deadline ${dueMs <= now ? 'was' : 'is'} ${dayTime(s.due)}` : '' });
   const lede = `<p class="lede">${esc(`${was} when HIPHI’s position was ${posWords(hd.from)}. It is now ${posWords(hd.to)}.`)}</p>`
     + `<p class="act-why">${esc(hd.cross ? `It was written ${writtenTo(hd.from)}. ${nowSays(hd.to)}, so it cannot be filed as written.` : 'The letter still argues for the same side. Read it, then keep it or change it.')}</p>`;

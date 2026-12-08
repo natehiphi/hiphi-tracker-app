@@ -5,13 +5,48 @@
 .home .hello { max-width: 17em; }
 .home .lede { margin-bottom: var(--s2); }
 .home .home-next { margin-top: var(--s4); font-size: var(--t-17); }
-.home .home-next a { display: inline-block; padding: var(--s2) 0; }
+.home .home-next a { display: inline-flex; align-items: center; min-height: var(--tap); padding: var(--s1) 0; }
 
 /* ---- the cards: one per thing that needs you ---- */
 .home .home-cards { display: grid; gap: var(--s5); margin-top: var(--s6); }
 .home .home-cards > li { min-width: 0; container-type: inline-size; }
 .home .home-cards .facts { color: var(--ink); }
 .home .after { margin-top: var(--s6); }
+
+/* ---- the Guide's compact rows: everything after the first card, one line each ---- */
+.home .lede a { color: inherit; text-decoration-thickness: 1px; text-underline-offset: 3px; }
+.home .lede a:hover { color: var(--green); }
+.home .home-next + .home-next { margin-top: 0; }
+.home .then-h { margin: var(--s5) 0 var(--s1); }
+.home .home-then { display: grid; gap: 2px; margin: 0 calc(var(--s3) * -1); }
+.home .home-then + .after { margin-top: var(--s4); }
+.home .then-i { display: grid; grid-template-columns: calc(var(--clock-w) + 2 * var(--s6) - var(--s4) + 1px) minmax(0, 1fr) auto; align-items: baseline; gap: 0 var(--s4); min-height: var(--tap); padding: var(--s2) var(--s3); border-radius: var(--r-box); color: var(--ink); text-decoration: none; line-height: 1.35; transition: background var(--fast); }
+.home .then-i:hover { background: var(--paper-2); }
+.home .then-w { font-weight: 700; color: var(--green); white-space: nowrap; }
+.home .then-i.hot .then-w { color: var(--coral); }
+.home .then-i.amber .then-w { color: var(--gold); }
+.home .then-w.none { font-weight: 400; color: var(--mut); }
+.home .then-m { min-width: 0; text-wrap: pretty; }
+.home .then-m b { font-weight: 600; margin-right: var(--s1); }
+.home .then-i svg { width: var(--ic); height: var(--ic); color: var(--mut); align-self: center; }
+/* one line each on a laptop, so a busy day's rows fit the first screen (R-430 fix check: a long title made one row two lines); the
+   whole title is in the link's name and its hover title, and on the bill's own page */
+@container (min-width: 621px) {
+  .home .then-m { display: flex; align-items: baseline; column-gap: .3em; min-width: 0; white-space: nowrap; }
+  .home .then-m b { flex: none; }
+  .home .then-b { display: flex; align-items: baseline; min-width: 0; }
+  .home .then-t { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  .home .then-b .bn-no { flex: none; margin-left: .3em; }   /* the number never shortens: only the title does */
+}
+@container (max-width: 620px) {
+  .home .then-i { grid-template-columns: minmax(0, 1fr) auto; }
+  .home .then-w { grid-column: 1; font-size: var(--t-16); }
+  .home .then-m { grid-column: 1; }
+  .home .then-m b { display: block; }
+  .home .then-i svg { grid-column: 2; grid-row: 1 / span 2; }
+}
+/* Waiting on others, open: the soonest need on its heading line */
+.home .sec-need { font: 600 var(--t-16)/1.3 var(--sans); color: var(--gold); white-space: nowrap; }
 
 /* ---- the one quiet later line ---- */
 .home .home-later { margin-top: var(--s4); }
@@ -38,10 +73,16 @@
 .home .wk-x { color: var(--mut); font-size: var(--t-14); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 .home .wk-i .state { justify-self: end; }
 .home .wk-b { grid-column: 1 / -1; color: var(--mut); text-wrap: pretty; }
+/* who has a letter that is not mine to act on, in the Calendar's words: one short grey line under the bill */
+.home .wk-h { grid-column: 1 / -1; color: var(--mut); font-size: var(--t-14); }
 .home .wk-none { color: var(--mut); font-size: var(--t-16); padding: var(--s1) 0; }
 .home .wk-dl { margin-top: var(--s4); padding-top: var(--s3); border-top: 1px solid var(--line); }
 .home .wk-dl a { display: flex; align-items: center; gap: var(--s2); min-height: var(--tap); color: var(--gold); font-weight: 600; font-size: var(--t-16); text-decoration: none; }
 .home .wk-dl a:hover span { text-decoration: underline; text-underline-offset: 3px; }
+.home .wk-dl a { align-items: flex-start; padding: var(--s2) 0; }
+.home .wk-dl a svg { flex: none; margin-top: 3px; }
+.home .wk-dl small { display: block; font-size: var(--t-14); font-weight: 400; color: var(--mut); }
+.home .wk-dl.other a { color: var(--mut); font-weight: 400; }   /* a deadline that touches none of my bills: grey, and it says so */
 .home .wk-all { margin-top: var(--s1); }
 .home .home-team a { display: inline-flex; align-items: center; min-height: var(--tap); font-weight: 600; }
 .home .home-moved li { padding: var(--s2) 0; font-size: var(--t-16); line-height: 1.45; text-wrap: pretty; }
@@ -78,3 +119,18 @@
 
 /* a bill with no nickname is named by its long title: two lines at most in a week line */
 .home .wk-b { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+
+/* ---- a short laptop window (1280x800): the Guide's busy day in one screen (R-430 fix round 2, H5) ----
+   Under 860px tall the first card and four "Then" rows ran past the fold. Spacing only: the gaps around the head, the card and the
+   rows step down one token; no type changes, nothing from 860px tall up, and nothing on a phone (which keeps its 44px targets). */
+@media (min-width: 900px) and (max-height: 859px) {
+  .home.hg { padding-top: var(--s4); }
+  .home.hg .hello { margin-bottom: var(--s2); }
+  .home.hg .home-cards { margin-top: var(--s4); }
+  .home.hg .home-cards .card { padding: var(--s5); }
+  .home.hg .home-cards .card-t { margin-bottom: var(--s2); }
+  .home.hg .home-cards .acts { margin-top: var(--s4); }
+  .home.hg .then-h { margin-top: var(--s4); }
+  .home.hg .home-then { gap: 0; }
+  .home.hg .then-i { min-height: calc(var(--tap) - var(--s1)); padding-top: var(--s1); padding-bottom: var(--s1); }
+}

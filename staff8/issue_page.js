@@ -2,10 +2,11 @@
 // we want, HIPHI's position, who leads and who helps, one status sentence with the one filled "Ask for a hearing" when an at-risk bill is mine,
 // its bills grouped as on the Bills page (each with its next date and lead, each opening its bill page) and the team's notes. Looking never
 // changes anything; the only write is a team note, kept in this tab on the practice copy (staff7/issue_data.js addNote).
-import { esc, ic, btn, mark, posPill, avatar, toneOf, dayTime } from './parts.js';
+import { esc, ic, btn, mark, posPill, avatar, toneOf, dayTime, stateMark } from './parts.js';
 import { feedOf, addNote, deleteNote } from '../staff7/issue_data.js';
 import { DEMO, advocate } from '../staff6/data.js';
-import { first } from '../staff7/steps.js';
+import { first, pastDue } from '../staff7/steps.js';
+import { dueLeft } from './bill_view.js';
 import { billGroups, statusOf, peopleOf, topicOf, issueName, tidy, n, whoName, billHref, ymdOf, isAlive, isAmberRisk, billNo, dateWords, clockOf } from './issue_model.js';
 import { daysTo } from '../staff7/words.js';
 // The Bills page's own rows and groups (bills.js exports them "for Search and Issues"), read through a namespace so that a renamed export there
@@ -38,14 +39,24 @@ function myMove(bills, ctx) {
   const other = steps.find(s => bills.some(b => on(s, b)));
   return other ? { s: other, filled: false } : null;
 }
-const dueWords = s => (s.at == null ? '' : new Date(s.at).getTime() <= Date.now() ? `Was due ${dayTime(s.at)}` : `Due ${dayTime(s.at)}`);
+// the time beside my step's button, in Home's row words (today.js rowTime), so one step reads one way on Home, its letter and here: a late
+// letter still accepted is amber "Late · until 1:10 PM" with the late mark, never "Due" (R-430 C-1); "Past due"; else its time and the
+// exact time left, as the bill page's Next box says them. "Was due" only once the late window (s.until) is over.
+function dueHTML(s) {
+  const t = x => (x == null ? null : new Date(x).getTime()), now = Date.now(), at = t(s.at), until = t(s.until), was = s.due ?? s.at;
+  const line = (text, hot) => `<span class="iss-due${hot ? ' hot' : ''}">${esc(text)}</span>`;
+  if (s.kind === 'missed' || (until != null && until <= now)) return was == null ? '' : line(`Was due ${dayTime(was)}`, true);
+  if (s.late && until != null) return `<span class="iss-due">${stateMark('late', { label: `Late · until ${daysTo(ymdOf(until)) === 0 ? clockOf(until) : dayTime(until)}` })}</span>`;
+  if (pastDue(s)) return line('Past due', true);
+  return at == null ? '' : line(dueLeft(at), toneOf(s) === 'hot');
+}
 
 function statusHTML(x, row, ctx) {
   const st = statusOf(x, row), mv = x.bills.length ? myMove(x.bills, ctx) : null;
   let acts = '';
   if (mv) {
     const s = mv.s, label = mv.filled ? s.verb : `${s.verb}${s.no ? ` · ${s.no}` : ''}`;
-    acts = `<div class="acts iss-acts">${btn({ label, kind: mv.filled ? (toneOf(s) === 'hot' ? 'hot' : 'filled') : 'quiet', href: `#/do/${enc(s.id)}`, icon: mv.filled ? '' : 'arrow-right' })}${dueWords(s) ? `<span class="iss-due">${esc(dueWords(s))}</span>` : ''}</div>`;
+    acts = `<div class="acts iss-acts">${btn({ label, kind: mv.filled ? (toneOf(s) === 'hot' ? 'hot' : 'filled') : 'quiet', href: `#/do/${enc(s.id)}`, icon: mv.filled ? '' : 'arrow-right' })}${dueHTML(s)}</div>`;
   }
   const tone = x.k === 'risk' ? ' amber' : '';
   return `<section class="iss-status${tone}" aria-label="Where it stands">${st.kind ? `<p class="iss-state">${mark(st.kind, st.label)}</p>` : ''}<p class="iss-say">${esc(st.text)}</p>${acts}</section>`;

@@ -23,16 +23,18 @@ export function page(route, ctx) {
     <h1 class="hello">Every part, in every state.</h1>
     <p class="lede">Copy the call under each one. Names in <code>code</code> are exports of staff8/parts.js or classes in staff8/base.css; colours, fonts and sizes come only from staff8/tokens.css.</p>
 
-    <h2>Type</h2><p>Fraunces for headlines and the large time-left numbers; Source Sans 3 for everything else. One scale: 14, 16, 17, 20, 28, 44 (32 on a phone; 24 for titles in a narrow column).</p>
+    <h2>Type</h2><p>Fraunces for headlines and the large time-left numbers; Source Sans 3 for everything else. One scale: 14, 16, 17, 20, 24, 28, 32, 44. A section has two headings only: <code>var(--h2)</code> (24) is THE section heading under a page’s h1, on every page; <code>var(--h3)</code> (20) is a folded section’s heading or a heading inside a box. A page’s own section heading says <code>font: var(--h2)</code> or <code>font: var(--h3)</code>, nothing else.</p>
     <div class="kit-type">
       ${item('h1.hello · 44 (32 on a phone)', '<p class="hello" style="margin:0;font-family:var(--serif);font-weight:500">You’re on top of it.</p>', 'wide')}
-      ${item('h1 / h1.page-h · 32', '<p style="font:500 var(--t-32)/var(--lh-tight) var(--serif)">Disposable e-cigarette ban</p>', 'wide')}
-      ${item('h2 and .card-t · 28', '<p style="font:600 var(--t-28)/1.2 var(--serif)">State program to forgive medical debt</p>', 'wide')}
-      ${item('h3 and .sec-h · 20', '<h3>Waiting on others</h3>', 'wide')}
+      ${item('h1 / h1.page-h · 32 (28 on a phone)', '<p style="font:500 var(--t-32)/var(--lh-tight) var(--serif)">Disposable e-cigarette ban</p>', 'wide')}
+      ${item('.card-t · 28 (24 in a narrow column)', '<p style="font:600 var(--t-28)/1.2 var(--serif)">State program to forgive medical debt</p>', 'wide')}
+      ${item('font: var(--h2) · .sec-h · 24: the section heading under a page’s h1', '<p style="font:var(--h2)">Waiting on others</p>', 'wide')}
+      ${item('font: var(--h3) · a folded .sec-h, .box-h · 20', '<p style="font:var(--h3)">Where it stands</p>', 'wide')}
       ${item('p.lede · 20', '<p class="lede">One is due in 59 minutes. The other is due at 3:00 PM.</p>', 'wide')}
       ${item('body · 17', '<p>Senate Health and Human Services hears it tomorrow at 10:00 AM in room 225.</p>', 'wide')}
       ${item('.sub, .mut · 16', '<p class="sub">It came to you because you lead SB 3025.</p>', 'wide')}
       ${item('.kick · 14', '<p class="kick">File testimony</p>', 'wide')}
+      ${item('.nw: a time, a room, a date or a bill number never breaks across lines (the frame wraps them after every draw)', '<p class="kit-narrow">House Health hears HB 1562 on Monday, March 16 at 1:10 PM in Room 329.</p>', 'wide')}
     </div>
 
     <h2>Colour</h2><p>Green is the one action colour. Coral is urgent only: due within hours, or past due. Amber is late but still accepted. Blue marks a scheduled hearing, grey a stopped bill. Never colour alone: a word or a shape says it too.</p>
@@ -43,9 +45,10 @@ export function page(route, ctx) {
       item("kind: 'filled'", btn({ label: 'Send for approval', kind: 'filled', act: 'kit' })),
       item("kind: 'hot' (the filled button, urgent)", btn({ label: 'File', kind: 'quiet', act: 'kit', attrs: 'style="background:var(--coral);color:var(--white);border-color:var(--coral)"' })),
       item("kind: 'quiet'", btn({ label: 'Send back', kind: 'quiet', act: 'kit' })),
-      item("kind: 'link'", btn({ label: 'Open the bill', kind: 'link', href: '#/kit' })),
+      item("kind: 'link' (lines up with the text above it)", `<p class="sub">Two letters are waiting on others.</p>${btn({ label: 'Open the bill', kind: 'link', href: '#/kit' })}`),
+      item('href: ctx.staff7(hash): the frame opens it in a new tab, marked', btn({ label: 'Open it in staff7', kind: 'link', href: ctx.staff7('#/team') })),
       item("quiet, icon: 'file-text'", btn({ label: 'Open the letter', kind: 'quiet', icon: 'file-text', act: 'kit' })),
-      item('quiet, newTab: true', btn({ label: 'Open the Capitol’s testimony page', kind: 'quiet', href: '#/kit', newTab: true })),
+      item('quiet, newTab: true', btn({ label: 'Open capitol.hawaii.gov', kind: 'quiet', href: '#/kit', newTab: true })),
       item('quiet, big: true', btn({ label: 'I filed it', kind: 'quiet', big: true, act: 'kit' })),
       item('disabled: true', btn({ label: 'Send back', kind: 'quiet', disabled: true })),
       item('loading: true', btn({ label: 'Sending', kind: 'quiet', loading: true })),
@@ -64,7 +67,7 @@ export function page(route, ctx) {
 
     <h2>The clock</h2><p>A’s time-left block: the number in Fraunces, a word, the exact time under it. <code>clock(step)</code> reads step.at, step.until, step.late, step.tone, step.kind.</p>
     ${grid([item('due within hours (hot)', clock(soon)), item('tomorrow', clock(calm)), item('days away', clock(far)), item('late, still accepted (amber)', clock(late)), item('past due (red)', clock(past)), item('no time', clock(none))])}
-    <p style="margin-top:var(--s5)">The due box of a step’s page: the team’s time first, the Capitol’s under it. <code>dueBox(step)</code></p>
+    <p style="margin-top:var(--s5)">The due box of a step’s page: the team’s time first, the Capitol’s under it. <code>dueBox(step)</code> While a field has the focus the page is not drawn again, but the minute still draws every clock and due box again in place; a page’s own sentence that says the time left uses <code>leftSpan(t)</code> to move with them.</p>
     ${grid([item('hot', dueBox(soon)), item('calm', dueBox(calm)), item('late, still accepted', dueBox(late)), item('past due', dueBox(past))])}
 
     <h2>The card</h2><p>One thing that needs you: why it is yours, the time left, one button, at most one quiet link. <code>card({ step, kicker, title, no, href, pos, facts, reason, state, button, link })</code></p>
@@ -91,7 +94,7 @@ export function page(route, ctx) {
     ${item('an empty section', section('Team notes', quiet('No notes yet.')), 'wide')}
     ${item('fold: true (closed), then fold: true, open: true', section('Waiting on others', quiet('Nothing is waiting on others.'), { count: 0, fold: true }) + section('Suggested', `<ul><li>${row({ href: '#/kit', title: 'Follow up with the chair', sub: 'Tax liquor by alcohol content · HB 1991', icon: 'mail' })}</li></ul>`, { count: 1, fold: true, open: true }), 'wide')}
 
-    <h2>Rows and tabs</h2><p>A line of a list that opens something, and the filter pills. <code>row({ href, title, no, sub, icon, right, current, tone })</code>, <code>tabs(items)</code></p>
+    <h2>Rows and tabs</h2><p>A line of a list that opens something, and the filter switch: a quiet segmented control, since it shows the same list another way (the bar’s lit door is the only ink pill). <code>row({ href, title, no, sub, icon, right, current, tone })</code>, <code>tabs(items)</code></p>
     ${item('tabs([{ label, href, on, count }])', tabs([{ label: 'Mine', href: '#/kit', on: true, count: 12 }, { label: 'Top priority', href: '#/kit' }, { label: 'All tracked', href: '#/kit', count: 148 }], { label: 'Sample filter' }), 'wide')}
     ${item('rows: plain, hot, amber, current', `<ul class="reading">
       <li>${row({ href: '#/kit', title: 'Approve testimony', sub: 'Let people cross during the countdown · HB 1523', icon: 'circle-check', right: 'tomorrow' })}</li>
@@ -109,11 +112,11 @@ export function page(route, ctx) {
     <h2>The top row of an opened page</h2><p>Back to where you came from, and a Close X. The frame answers both, and Escape. <code>backBar(ctx)</code></p>
     ${item('backBar(ctx)', backBar(ctx), 'wide')}
 
-    <h2>Fields</h2><p>A label on every control.</p>
+    <h2>Fields</h2><p>A label on every control. Every field has one padding and one radius, so their words start at the same place.</p>
     ${grid([item('input[type=text]', '<label class="vh" for="kitT">A sample field</label><input type="text" id="kitT" placeholder="Add a note">'), item('select', '<label class="vh" for="kitS">A sample choice</label><select id="kitS"><option>Written only</option><option>In person</option><option>On Zoom</option></select>'), item('checkbox', '<label style="display:inline-flex;gap:var(--s2);align-items:center;min-height:var(--tap);font-weight:400"><input type="checkbox"> I’m going</label>')])}
     ${item('textarea', '<label class="vh" for="kitA">A sample note</label><textarea id="kitA" rows="3" placeholder="Say what to change. A note is required to send it back."></textarea>', 'wide')}
 
-    <h2>The toast</h2><p>One line after an act, with Undo for 10 seconds when it can be taken back. It stays through a page change and never covers the filled button. <code>ctx.toast(text, { undo, ms })</code></p>
+    <h2>The toast</h2><p>One line after an act, with Undo for 10 seconds when it can be taken back. It belongs to its page: going to another page closes it (the page an act opens itself keeps it). It never covers the filled button. <code>ctx.toast(text, { undo, ms })</code></p>
     ${grid([item("ctx.toast('Approved.', { undo })", btn({ label: 'Show a toast with Undo', kind: 'quiet', act: 'toast-undo' })), item("ctx.toast('Saved.')", btn({ label: 'Show a plain toast', kind: 'quiet', act: 'toast' }))])}
 
     <h2>Layout</h2><p><code>.wrap</code> (1180px, A’s padding), <code>.two</code> (a main column and a 320px rail), <code>.split</code> with <code>.split-list</code> and <code>.split-pane</code> (a list on the left, the picked thing on the right; one pane at a time under 900px, <code>.picked</code> shows the right one), <code>.reading</code> (a 680px measure). Lay a page out by its own column with <code>@container page (max-width: …)</code>: &lt;main&gt; and the split’s right pane are both containers named page, so the same page works full-width and beside the List Home’s list.</p>

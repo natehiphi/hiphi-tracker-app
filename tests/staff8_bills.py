@@ -5,6 +5,10 @@
 # watch line keep the focus, a row opens its bill and Back finds the row again; Search finds HB 1523 by "HB 1523", "hb1523",
 # "1523" and a word of its nickname, "e-cigarette" finds the e-cigarette bills, an empty search, no result, Enter opens the first,
 # the arrow keys move, "/" focuses the box, recently opened, the bar's box and its list, a committee and a bill nobody tracks.
+# The R-430 fix round: a whole bill number no bill carries ("SB 15") goes to the results page, which says so (WALKF-5); a bill put on an
+# issue is found by the issue's words at once (CODE-3); each group is one card with hairlines, the counts on the filter pills, "You" for
+# the viewer, the name never narrower than the status at 1280 and up (C7); Search rows without a repeated icon or a dangling dot, a
+# summary for a name in one quiet line (C12); section headings in the --h2 face.
 #   python3 tests/staff8_bills.py [base]      base defaults to http://127.0.0.1:8871
 import sys, json, re
 from playwright.sync_api import sync_playwright
@@ -42,6 +46,16 @@ MODEL = """async () => {
 SEEN = """() => [...document.querySelectorAll('main .sec')].map(s => ({ id: s.id, n: +((s.querySelector('.sec-h .count') || {}).textContent || -1), rows: s.querySelectorAll('.bl-row').length }))"""
 ACT = "() => { const a = document.activeElement; return a ? (a.id || a.getAttribute('href') || a.tagName) : '' }"
 ROWS = "() => [...document.querySelectorAll('main a.sr-row')].map(a => a.getAttribute('href'))"
+# the Bills rows' look (C7): one card per group, rows without their own border, the name column at least as wide as the status
+LOOK = """() => { const main = document.querySelector('main'), cs = e => getComputedStyle(e), seen = e => { const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0 && r.top < innerHeight && r.bottom > 0; };
+  const rows = [...main.querySelectorAll('.bl-row')].filter(a => !a.closest('details:not([open])') && a.getBoundingClientRect().width > 0);   // a closed fold's rows are not drawn
+  return { cards: [...main.querySelectorAll('.sec .bl-rows')].map(c => cs(c).borderTopStyle !== 'none' && parseFloat(cs(c).borderTopWidth) > 0 && parseFloat(cs(c).borderTopLeftRadius) >= 12).filter(Boolean).length,
+    groups: [...main.querySelectorAll('.sec .bl-rows')].length, rowBorders: rows.filter(a => cs(a).borderLeftStyle !== 'none' && parseFloat(cs(a).borderLeftWidth) > 0).length,
+    bordered: [...main.querySelectorAll('*')].filter(e => seen(e) && cs(e).borderLeftStyle !== 'none' && parseFloat(cs(e).borderLeftWidth) > 0 && cs(e).borderTopStyle !== 'none' && parseFloat(cs(e).borderTopWidth) > 0).length,
+    narrow: rows.filter(a => a.querySelector('.bl-name').getBoundingClientRect().width + 1 < a.querySelector('.bl-st').getBoundingClientRect().width).length,
+    shortWrapped: rows.filter(a => { const n = a.querySelector('.bl-name'); return n.innerText.trim().length <= 32 && n.getBoundingClientRect().height > 1.6 * parseFloat(cs(n).lineHeight); }).map(a => a.querySelector('.bl-name').innerText.trim()).slice(0, 3),
+    tabs: [...main.querySelectorAll('.bl-head .tabs a')].map(a => a.innerText.replace(/\\s+/g, ' ').trim()), kick: !!main.querySelector('.bl-head .kick'),
+    h2: [...main.querySelectorAll('.sec:not(.fold) > .sec-top .sec-h')].map(h => cs(h).fontSize + ' ' + cs(h).fontFamily.split(',')[0]) }; }"""
 
 def check(pg, errs, bad, tag, h, phone):
     c = pg.evaluate(CHECK); probs = []
@@ -90,6 +104,14 @@ def deep(pg, who, tag):
     pg.locator('main .bl-watch a').click(); pg.wait_for_timeout(300)
     ok(pg.evaluate("() => location.hash") == '#/bills?f=all&watch=1' and pg.locator('main .bl-row').count() == before + model['all']['watch'] and 'Hide the' in pg.locator('main .bl-watch a').inner_text(),
        f"{tag} the watch line shows the {model['all']['watch']} Monitor bills ({before} -> {pg.locator('main .bl-row').count()})")
+    # C7: one card per group with hairlines, counts on the pills, "You" for the viewer
+    pg.evaluate(GO, '#/bills'); L = pg.evaluate(LOOK)
+    me = pg.evaluate("async () => { const { S } = await import('/staff6/data.js'); return S.me.full_name.split(' ')[0]; }")
+    leads = pg.evaluate("() => [...document.querySelectorAll('main .bl-row .bl-lead')].map(e => e.innerText.replace('Lead:', '').trim())")
+    ok(L['cards'] == L['groups'] > 0 and L['rowBorders'] == 0 and L['bordered'] <= 10 and not L['kick'], f"{tag} Bills: one card per group ({L['cards']} of {L['groups']}), no row of its own border, {L['bordered']} bordered things in view, no kicker")
+    ok(len(L['tabs']) == 3 and all(re.search(r'\d', t) for t in L['tabs']) and f"All tracked {model['all']['n']}" in L['tabs'][2] and f"Mine {model['mine']['n']}" in L['tabs'][0], f"{tag} the counts are on the filter pills {L['tabs']}")
+    ok(leads and me not in leads and (who != 'KR' or 'You' in leads), f"{tag} the lead column says You, never {me!r} ({sorted(set(leads))[:5]})")
+    ok(all(h.startswith('24px Fraunces') for h in L['h2']), f"{tag} the group headings use --h2 ({L['h2'][:2]})")
     # a row opens its bill; Back finds the row again
     pg.evaluate(GO, '#/bills?f=all'); first = pg.locator('main .bl-row').first; href = first.get_attribute('href'); first.click(); pg.wait_for_timeout(300)
     at = pg.evaluate("() => location.hash"); pg.evaluate("() => history.back()"); pg.wait_for_timeout(400)
@@ -128,6 +150,39 @@ def deep(pg, who, tag):
     pg.keyboard.press('Escape'); closed = pg.locator('#findPanel').is_hidden()
     pg.keyboard.press('ArrowDown'); pg.keyboard.press('Enter'); pg.wait_for_timeout(300)
     ok(ad == 'fp-0' and closed and pg.evaluate("() => location.hash") == '#/bill/HB1523', f"{tag} the bar's list: arrows, Escape closes, Enter opens ({ad}, {closed}, {pg.evaluate('() => location.hash')})")
+    # WALKF-5: a whole bill number no bill carries (SB 15: the session has SB 150 and SB 1504, no SB 15) goes to the results page, which says
+    # so above the closest; a number that is a bill opens it, ours (HB 1523) or one nobody tracks (SB 5, asked of the data layer as "SB5")
+    pg.evaluate(GO, '#/bills'); pg.click('#findIn'); pg.keyboard.type('SB 15'); pg.wait_for_timeout(700); pg.keyboard.press('Enter'); pg.wait_for_timeout(600)
+    at = pg.evaluate("() => location.hash"); note = pg.locator('main .sr-nonum').inner_text() if pg.locator('main .sr-nonum').count() else ''
+    nos = pg.evaluate("() => [...document.querySelectorAll('main a.sr-row[data-no]')].map(a => a.dataset.no)")
+    ok(at == '#/search?q=SB%2015' and 'No bill numbered SB 15.' in note and nos and nos[0].startswith('SB15') and 'SB15' not in nos, f"{tag} the bar: 'SB 15' + Enter goes to the results page, which says {note!r} above the closest {nos[:3]}")
+    pg.focus('#srIn'); pg.keyboard.press('Enter'); pg.wait_for_timeout(500)
+    ok(pg.evaluate("() => location.hash") == '#/search?q=SB%2015', f"{tag} the page: Enter on 'SB 15' stays on the results ({pg.evaluate('() => location.hash')})")
+    pg.evaluate(GO, '#/search?q=SB%204999'); pg.wait_for_timeout(500)
+    ok('No bill numbered SB 4999.' in pg.locator('main').inner_text(), f"{tag} 'SB 4999': the page says there is no bill with that number")
+    for q, want in [('HB 1523', '#/bill/HB1523'), ('SB 5', '#/search/other/SB5')]:
+        pg.evaluate(GO, '#/bills'); pg.click('#findIn'); pg.keyboard.type(q); pg.wait_for_timeout(700); pg.keyboard.press('Enter'); pg.wait_for_timeout(500)
+        ok(pg.evaluate("() => location.hash") == want, f"{tag} the bar: {q!r} + Enter opens {want} ({pg.evaluate('() => location.hash')})")
+    # CODE-3: a bill put on an issue is found by the issue's words at once (the index is read again after a write)
+    search(pg, '1562')
+    iss = pg.evaluate("""async () => { const d = await import('/staff6/data.js'); const b = d.S.bills.find(x => x.bill_number === 'HB1562');
+      const i = d.S.issues.find(x => !x.archived_at && !(d.S.billIssues || []).some(l => l.bill_id === b.id && l.issue_id === x.id) && x.name.split(' ').length >= 3);
+      await d.DB.setBillIssue(b.id, i.id, true); return { id: i.id, words: i.name.split(' ').slice(0, 3).join(' ') }; }""")
+    r = search(pg, iss['words'])
+    pg.evaluate(GO, '#/bills'); pg.click('#findIn'); pg.keyboard.type(iss['words']); pg.wait_for_timeout(450)
+    opts = pg.evaluate("() => [...document.querySelectorAll('#findPanel [role=option]')].map(a => a.getAttribute('href'))"); pg.keyboard.press('Escape')
+    ok('#/bill/HB1562' in r and '#/bill/HB1562' in opts, f"{tag} HB 1562 put on {iss['words']!r}: Search finds it by the issue's words at once (page {('#/bill/HB1562' in r)}, bar {('#/bill/HB1562' in opts)})")
+    pg.evaluate("async id => { const d = await import('/staff6/data.js'); const b = d.S.bills.find(x => x.bill_number === 'HB1562'); await d.DB.setBillIssue(b.id, id, false); }", iss['id'])
+    # C12: no repeated icon, the number without a dot, a summary for a name in one quiet line; headings in --h2
+    search(pg, 'pesticide'); pg.wait_for_timeout(500)
+    c = pg.evaluate("""() => { const cs = e => getComputedStyle(e), gs = [...document.querySelectorAll('main .sr-g')];
+      return { icons: gs.filter(g => g.id !== 'sr-g-recent' && g.querySelector('.sr-gh').id !== 'sr-g-recent').reduce((n, g) => n + g.querySelectorAll('.sr-ic').length, 0),
+        dots: [...document.querySelectorAll('main .sr-row')].filter(a => /^\\s*·/.test((a.querySelector('.sr-no') || a.querySelector('.bn-no') || {}).textContent || '')).length,
+        sums: [...document.querySelectorAll('main .sr-row.sum')].map(a => { const n = a.querySelector('.sr-n'); return [cs(a.querySelector('.sr-t')).fontWeight, Math.round(n.getBoundingClientRect().height / parseFloat(cs(n).lineHeight))]; }),
+        nums: [...document.querySelectorAll('main .sr-row[data-k="bill"]')].every(a => /^[A-Z]+ \\d+$/.test((a.querySelector('.sr-no') || {}).textContent || '')),
+        h2: gs.map(g => cs(g.querySelector('.sr-gh')).fontSize).filter(x => x !== '24px').length }; }""")
+    ok(c['icons'] == 0 and c['dots'] == 0 and c['nums'] and c['sums'] and all(w == '400' and l == 1 for w, l in c['sums']) and c['h2'] == 0,
+       f"{tag} search 'pesticide': no icon in a group of one kind, no dangling dot, every number shown, {len(c['sums'])} summaries in one regular line, headings at 24px {c if not (c['icons'] == 0 and c['dots'] == 0) else ''}")
     # a committee, and a bill nobody tracks
     pg.evaluate(GO, '#/search/committee/HHS'); t = pg.locator('main h1').inner_text()
     ok('Health and Human Services' in t and pg.locator('main .bl-row').count() > 0, f"{tag} the HHS committee page: {t!r}, {pg.locator('main .bl-row').count()} of our bills")
@@ -156,6 +211,9 @@ with sync_playwright() as p:
             for h in PAGES:
                 pg.evaluate(GO, h); pg.wait_for_timeout(250 if h.startswith('#/search') else 0)
                 check(pg, errs, bad, tag, h, w < 900)
+                if h.startswith('#/bills') and w >= 1280:
+                    L = pg.evaluate(LOOK)
+                    ok(L['narrow'] == 0 and not L['shortWrapped'], f"{tag} {h}: the name is never narrower than the status, and no short name wraps {L['shortWrapped']}")
             if w == 1440 and who in DEEP:
                 try: deep(pg, who, tag)
                 except Exception as e: ok(False, f'{tag} the deeper checks stopped: {str(e)[:200]}')

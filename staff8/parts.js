@@ -13,11 +13,13 @@ export const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;'
 export { dayTime };
 /** timeLeft(t) -> "59 min", "6 hours", "3 days": the distance to t, rounded down (staff7's left()). */
 export const timeLeft = left;
-/** leftExact(t) -> the time left that never rounds a deadline away: "59 min", "1 hr 59 min", "2 hr"; from 3 hours on, staff7's
- *  left() ("6 hours", "3 days"). Under 3 hours an hour rounded down was set in the largest type over the exact time (R-430 WALKH-6). */
+/** leftExact(t) -> the time left that never rounds a deadline away: "59 min", "1 hr 59 min", "6 hr 59 min", "2 hr"; from 12 hours
+ *  on, staff7's left() ("13 hours", "3 days"). A working day is said exactly: rounded down, 4:00 PM at 9:00 AM read "6 hours" beside
+ *  "1 hr 59 min" (R-430 WALKH-6, then the final check's C-5 and CHK-4). Exact minutes never overstate the time, so R-022's
+ *  rule (round down: a day early is safe) still holds. */
 export function leftExact(t) {
   const a = Math.abs(new Date(t).getTime() - Date.now());
-  if (a >= 3 * 36e5) return left(t);
+  if (a >= 12 * 36e5) return left(t);
   if (a < 6e4) return 'under a minute';
   const h = Math.floor(a / 36e5), m = Math.floor((a % 36e5) / 6e4);
   return h ? `${h} hr${m ? ` ${m} min` : ''}` : `${m} min`;
@@ -118,12 +120,16 @@ const clockWords = s => {
   if (/^tomorrow/.test(words) && at - now >= 12 * 36e5) return { tone, big: 'Tomorrow', word: '', small: `Due ${words}` };
   return { tone, big: leftExact(at), word: 'left', small: `Due ${words}` };
 };
+// A clock or a due box with a time carries what it was drawn from (data-clock: the step's times and marks, never its words), so the
+// frame's minute can draw it again in place while the page itself is not drawn again because a field has the focus (R-430 CODE-1,
+// then the final check's CHK-5: "1 hr 58 min left" stood still while a note was typed). retime() below does it.
+const drawnFrom = (k, s, o) => (ms(s.at) == null ? '' : ` data-clock="${esc(JSON.stringify({ k, o, s: { at: ms(s.at), until: ms(s.until), due: ms(s.due), late: !!s.late, tone: s.tone || '', kind: s.kind || '' } }))}"`);
 /** clock(stepOrTime) -> A's time-left block: a large Fraunces number, a word, the exact time under it. Coral when due within
  *  hours or past due; amber when late but still accepted. Reads step.at (the team's time), step.until, step.late, step.tone, step.kind. */
 export function clock(s) {
   if (s == null || typeof s !== 'object' || s instanceof Date) s = { at: s };
   const c = clockWords(s);
-  return `<div class="clock ${c.tone}"><b>${esc(c.big)}</b>${c.word ? `<span>${esc(c.word)}</span>` : ''}${c.small ? `<small>${esc(c.small)}</small>` : ''}</div>`;
+  return `<div class="clock ${c.tone}"${drawnFrom('clock', s)}><b>${esc(c.big)}</b>${c.word ? `<span>${esc(c.word)}</span>` : ''}${c.small ? `<small>${esc(c.small)}</small>` : ''}</div>`;
 }
 /** dueBox(step, { label }) -> the due box of a step's page: the team's own time first (step.at), the time left, and the
  *  Capitol's deadline under it (step.due) when it differs. Coral within hours; amber "Late, still accepted". */
@@ -133,7 +139,26 @@ export function dueBox(s, { label = '' } = {}) {
   const big = late ? cap(c.small) : at != null ? cap(dayTime(at)) : c.big;
   const sub = late || c.big === 'Past due' || at == null ? '' : c.word ? `${c.big} ${c.word}` : '';
   const capitol = due != null && due !== at ? `The Capitol’s deadline ${due <= Date.now() ? 'was' : 'is'} ${dayTime(due)}` : '';
-  return `<div class="due ${c.tone}"><span>${esc(head)}</span><b>${esc(big)}</b>${sub ? `<i>${esc(sub)}</i>` : ''}${capitol ? `<small>${esc(capitol)}</small>` : ''}</div>`;
+  return `<div class="due ${c.tone}"${drawnFrom('due', s, { label })}><span>${esc(head)}</span><b>${esc(big)}</b>${sub ? `<i>${esc(sub)}</i>` : ''}${capitol ? `<small>${esc(capitol)}</small>` : ''}</div>`;
+}
+/** leftSpan(t) -> html: leftExact(t) in a span the frame's minute says again in place (retime), for a page's own sentence ("due in
+ *  <leftSpan>") on a page that keeps a field. Only the distance is said again; the words around it are the page's until it is drawn again. */
+export const leftSpan = t => `<span data-left="${ms(t)}">${esc(leftExact(t))}</span>`;
+const TONES = ['hot', 'amber', 'calm'], toneIn = el => TONES.find(t => el.classList.contains(t)) || '';
+/** retime(root): the time left said again in place, without drawing the page again (the frame's minute, while a field has the focus):
+ *  every clock and due box is drawn again from what it was drawn from (so its words, its tone and "Past due" are exactly what a new
+ *  drawing would say), a card follows its own clock's tone, and every leftSpan says leftExact again. Nothing that takes the focus is touched. */
+export function retime(root) {
+  for (const el of root.querySelectorAll('[data-clock]')) {
+    let d; try { d = JSON.parse(el.dataset.clock); } catch { continue; }
+    const tp = document.createElement('template'); tp.innerHTML = d.k === 'due' ? dueBox(d.s, d.o || {}) : clock(d.s);
+    const nu = tp.content.firstElementChild;
+    if (!nu || (nu.className === el.className && nu.textContent === el.textContent)) continue;   // the same words: nothing to do
+    const was = toneIn(el), is = toneIn(nu), card = el.closest('.card.next');
+    el.replaceWith(nu);
+    if (card && was !== is && card.classList.contains(was)) card.classList.replace(was, is);   // a card drawn in its clock's tone keeps it
+  }
+  for (const el of root.querySelectorAll('[data-left]')) { const w = leftExact(+el.dataset.left); if (el.textContent !== w) el.textContent = w; }
 }
 
 // ---- names ----

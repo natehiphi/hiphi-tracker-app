@@ -16,8 +16,9 @@ import { VERB, billNo, billName as nameWords, first, issueOf } from '../staff7/s
 import { isNoLead } from '../staff7/team_data.js';
 import { nowLine, waitingLine, publicPositionLine, MONITOR_LINE } from '../staff7/public_data.js';
 import { eCig } from '../staff7/issues.js';
-import { esc, ic, btn, pill, posPill, stateOf, stateMark, mark, toneOf, dayTime, timeLeft, avatar, section, kv, row, quiet } from './parts.js';
+import { esc, ic, btn, pill, posPill, stateOf, stateMark, mark, toneOf, dayTime, leftExact, avatar, section, kv, quiet } from './parts.js';
 import { and, cmteFull, cmteRow, atWords, stands, track } from './bill_track.js';
+import { approves } from './letter_stages.js';
 
 const enc = encodeURIComponent;
 const cap = s => String(s || '').replace(/^./, c => c.toUpperCase());
@@ -86,7 +87,19 @@ function dueWords(s, tone) {
   if (tone === 'amber') { const u = s.until ?? s.at; return u != null ? `Late, still accepted until ${dayTime(u)}` : 'Late, still accepted'; }
   if (at == null) return 'When you can';
   if (at <= Date.now()) return `Past due · it was due ${dayTime(at)}`;
-  return `Due ${dayTime(at)} · ${timeLeft(at)} left`;
+  return dueLeft(at);
+}
+/** dueLeft(at) -> "Due today 4:00 PM · 6 hr 59 min left": a step's time and the time left as Home's cards and rows say it (parts.js
+ *  leftExact: exact under 12 hours and never rounded up), so this page, the issue page and Home never disagree (R-430 fix round 2, P3). */
+export const dueLeft = at => `Due ${dayTime(at)} · ${leftExact(at)} left`;
+// who approves a letter, named as its letter page names them (letter_stages.js approves: "Nate approves it (Jaylen or Jess can stand
+// in)"), the same people in the same order: "Nate’s approval (Jaylen or Jess can stand in)", "approval from you or Kris (…)". '' if
+// approves() ever says it another way, and the caller keeps its own words.
+function approval(d, h, ctx) {
+  const m = /^(.+?) approves? it(?: \((.+)\))?$/.exec(approves({ d, h, me: ctx.me }));
+  if (!m) return '';
+  const main = m[1].replace(/^(You|An admin)\b/, w => w.toLowerCase()), one = !/,| or /.test(main);   // approves() capitalises its first word
+  return `${one ? `${main === 'you' ? 'your' : `${main}’s`} approval` : `approval from ${main}`}${m[2] ? ` (${m[2]})` : ''}`;
 }
 function whatWords(s, b) {
   const out = [];
@@ -108,7 +121,7 @@ function othersLine(b, ctx) {
   if (!w.key || w.you) return '';
   if (w.key === 'filed') return `Our letter for the hearing ${when} is filed.`;
   if (w.key === 'write') return w.nobody ? `No one has the letter for the hearing ${when} yet.` : `${cap(words)} ${w.ids.length > 1 ? 'have' : 'has'} the letter for the hearing ${when}.`;
-  if (w.key === 'approve') return `The letter for the hearing ${when} waits for approval from ${words}.`;
+  if (w.key === 'approve') return `The letter for the hearing ${when} waits for ${approval(d, h, ctx) || `approval from ${words}`}.`;
   if (w.key === 'second') return `The letter for the hearing ${when} waits for a second look from ${words}.`;
   if (w.key === 'file') return `The letter for the hearing ${when} is ready for ${words} to file.`;
   return '';
@@ -141,12 +154,18 @@ export function hearingsHTML(b) {
   const replaced = h => h.status !== 'scheduled' && kn.hearings.some(o => o !== h && ahead(o) && codesKey(o.committee) === codesKey(h.committee) && ymdH(o.scheduled_at) === ymdH(h.scheduled_at));
   const asc = (p, q) => String(p.scheduled_at).localeCompare(String(q.scheduled_at));
   const coming = kn.hearings.filter(h => fut(h) && !replaced(h)).sort(asc);
+  // R-430 S8: a coming hearing has two ways in: the row opens the hearing page (the notice, Watch it live, "I'm going"), and our letter's
+  // state at its right opens the letter page. A hearing the calendar does not hold (only in the Legislature's record) is not a link.
+  const onCal = h => (S.hearings || []).some(x => String(x.id) === String(h.id));
   const comingRows = coming.map(h => {
     const off = h.status !== 'scheduled', d = draftFor(h, b) || null, letter = !off && (d || writesLetters(b));
     const st = letter ? stateOf(d, b, h) : null;
     const sub = off ? `${cap(STATUS[h.status] || 'Cancelled')}, no new date yet` : [cap(dayTime(h.scheduled_at)), roomName(h.room), isDecision(h) ? 'Decision making' : ''].filter(Boolean).join(' · ');
-    return row({ href: letter ? `#/letter/${enc(b.id)}/${enc(h.id)}` : `#/hearing/${enc(h.id)}`, icon: 'calendar', title: cmteRow(h.committee, b), sub: esc(sub),
-      right: st ? stateMark(st.key, { small: true }) : off ? '' : `<span class="b8-quiet">No letter</span>` });
+    const inner = `<span class="row-i">${ic('calendar')}</span><span class="row-m"><span class="row-t">${esc(cmteRow(h.committee, b))}</span><span class="row-s">${esc(sub)}</span></span>`;
+    const main = onCal(h) ? `<a class="row b8-hl" href="#/calendar/hearing/${enc(h.id)}">${inner}</a>` : `<div class="row b8-hl">${inner}</div>`;
+    const right = st ? `<a class="b8-hs" href="#/letter/${enc(b.id)}/${enc(h.id)}"><span class="vh">Our letter: </span>${stateMark(st.key, { small: true })}</a>`
+      : off ? '' : `<span class="b8-hs b8-quiet">No letter</span>`;
+    return `<div class="b8-hrow">${main}${right}</div>`;
   });
   // past: one result recorded against a hearing and the vote a few days later are one row, dated by the first (as staff7's bill page reads them)
   const past = kn.hearings.filter(h => !fut(h) && !replaced(h)).sort(asc), groups = [], by = new Map();
@@ -170,11 +189,12 @@ export function hearingsHTML(b) {
 }
 
 // ---------------------------------------------------------------------------------- Our testimony: each letter, its committee, state, date and Doc
+// "Open the letter" is the Google Doc's one name in staff8 (as on the letter page; R-430 WALKH-4); the committee opens the letter page.
 function holderWords(d, b, h, st, ctx) {
   if (st?.base === 'filed' || d.status === 'filed') return `Filed${d.filed_at ? ` ${monD(d.filed_at)}` : ''}${d.filed_by ? ` by ${who(d.filed_by, ctx)}` : ''}`;
   const w = whoseStep(d, b, { viewer: ctx.me, h: h || null });
   if (w.role === 'write') return w.nobody ? 'No one has it yet' : st?.sentBack ? `Sent back to ${w.words}` : `With ${w.words}`;
-  if (w.role === 'approve') return `Waiting for approval from ${w.words}`;
+  if (w.role === 'approve') return `Waiting for ${approval(d, h, ctx) || `approval from ${w.words}`}`;
   if (w.role === 'second') return `Waiting for a second look from ${w.words}`;
   if (w.role === 'file') return `Ready for ${w.words} to file`;
   if (w.role === 'close') return 'Not filed';
@@ -189,7 +209,7 @@ export function testimonyHTML(b, ctx) {
     const name = h ? `<a href="#/letter/${enc(b.id)}/${enc(h.id)}">${esc(cm)}</a>` : esc(cm);
     const line = [h ? `${h.status === 'cancelled' ? 'Hearing cancelled' : 'Hearing'} ${day(h.scheduled_at)}` : '', holderWords(d, b, h, st, ctx)].filter(Boolean).join(' · ');
     const markH = st ? stateMark(st.key, { small: true }) : stateMark('', { small: true, label: 'Hearing cancelled' });
-    return `<div class="b8-lm"><p class="b8-t">${name}</p>${line ? `<p class="b8-s">${esc(line)}</p>` : ''}${http(d.doc_url) ? `<p class="b8-s">${ext(d.doc_url, 'Open the Doc')}</p>` : ''}</div><div class="b8-lr">${markH}</div>`;
+    return `<div class="b8-lm"><p class="b8-t">${name}</p>${line ? `<p class="b8-s">${esc(line)}</p>` : ''}${http(d.doc_url) ? `<p class="b8-s">${ext(d.doc_url, 'Open the letter')}</p>` : ''}</div><div class="b8-lr">${markH}</div>`;
   });
   const empty = writesLetters(b) ? 'No testimony yet.' : b.position === 'monitor' ? 'We monitor this bill, so no testimony is planned.' : 'No testimony yet. The bill has no position.';
   return `<section class="box bill-test" aria-labelledby="b8TestH">${boxTop('b8TestH', 'Our testimony')}${items.length ? list(b, 'test', items, 4, 'letters', 'b8-lets') : quiet(empty, { icon: 'file-text' })}</section>`;

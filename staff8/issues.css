@@ -2,22 +2,27 @@
    Every rule sits under .iss (the Issues page's own root), so nothing here restyles a shared part anywhere else. The list on the left is plain
    rows on the paper; the picked page on the right reads like the bill page: a head, one status box, then lists on cards. */
 
+/* ---------------------------------------------------------------- the weight of words (R-430 C8; DESIGN A-4: bold kept for headings)
+   A row's name may be 600; times, status lines and state words are 400 in their own colour, so the names stand out in a list. */
+.iss .state { font-weight: 400; }
+.iss .row-r { font-weight: 400; }
+
 /* ---------------------------------------------------------------- the list */
 .iss .iss-head { display: grid; gap: var(--s3); margin-bottom: var(--s4); padding: 0 var(--s1); }
 .iss .iss-title { font: 500 var(--t-28)/var(--lh-tight) var(--serif); letter-spacing: -.01em; }
 
 /* whose issues: three pills, as the Bills page's filter pills */
-.iss .iss-who { display: flex; flex-wrap: wrap; gap: var(--s2); }
-.iss .iss-seg { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 var(--s4); border: 1px solid var(--edge); border-radius: var(--r-pill);
+.iss .iss-who { display: flex; flex-wrap: wrap; gap: 2px; width: fit-content; max-width: 100%; padding: 3px; border: 1px solid var(--line); border-radius: var(--r-btn); background: var(--card); }   /* the same quiet switch as base.css .tabs (Bills, Calendar): not the bar's lit door (R-430 C9) */
+.iss .iss-seg { display: inline-flex; align-items: center; gap: 6px; min-height: 34px; padding: 0 var(--s4); border: 0; border-radius: calc(var(--r-btn) - 3px);
   background: transparent; color: var(--mut); font: 600 var(--t-16)/1.2 var(--sans); text-decoration: none; white-space: nowrap; transition: background var(--fast), color var(--fast); }
-.iss .iss-seg:hover { background: var(--card); color: var(--ink); }
-.iss .iss-seg[aria-current] { background: var(--ink); border-color: var(--ink); color: var(--white); }
+.iss .iss-seg:hover { background: var(--paper-2); color: var(--ink); }
+.iss .iss-seg[aria-current] { background: var(--gsoft); color: var(--green); box-shadow: inset 0 0 0 1px var(--gline); }
 .iss .iss-chev { width: 16px; height: 16px; transition: transform var(--fast) var(--ease); }
 .iss .iss-seg[aria-expanded="true"] .iss-chev { transform: rotate(180deg); }
 .iss .iss-mates { background: var(--card); border: 1px solid var(--line); border-radius: var(--r-box); padding: var(--s1); max-height: 340px; overflow-y: auto; overscroll-behavior: contain; }
 .iss .iss-mates a { display: flex; align-items: center; gap: var(--s3); min-height: var(--tap); padding: 0 var(--s3); border-radius: var(--r-btn); color: var(--ink); text-decoration: none; }
 .iss .iss-mates a:hover { background: var(--paper-2); }
-.iss .iss-mates a[aria-current] { font-weight: 700; background: var(--paper-2); }
+.iss .iss-mates a[aria-current] { font-weight: 600; background: var(--paper-2); }
 
 /* the find box: narrows the list in place */
 .iss .iss-find { position: relative; display: flex; align-items: center; }
@@ -57,7 +62,7 @@
 .iss .iss-h { font: 500 var(--t-32)/var(--lh-tight) var(--serif); letter-spacing: -.01em; text-wrap: balance; max-width: 30em; }
 .iss .iss-desc { margin-top: var(--s3); color: var(--mut); font-size: var(--t-17); max-width: var(--measure); text-wrap: pretty; }
 .iss .iss-tags { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2) var(--s5); margin-top: var(--s4); }
-.iss .iss-p { display: inline-flex; align-items: center; gap: var(--s2); font-size: var(--t-16); font-weight: 600; color: var(--ink); }
+.iss .iss-p { display: inline-flex; align-items: center; gap: var(--s2); font-size: var(--t-16); font-weight: 400; color: var(--ink); }
 .iss .iss-p-none { color: var(--mut); font-weight: 400; }
 .iss .iss-avs { display: inline-flex; }
 .iss .iss-avs .av + .av { margin-left: -6px; box-shadow: 0 0 0 2px var(--paper); }
@@ -69,10 +74,11 @@
 .iss .iss-say { font-size: var(--t-20); line-height: 1.45; text-wrap: pretty; max-width: 40em; }
 .iss .iss-acts { margin-top: var(--s4); }
 .iss .iss-due { color: var(--mut); font-size: var(--t-16); }
+.iss .iss-due.hot { color: var(--coral); font-weight: 600; }   /* due within hours, or past due: coral, as Home's rows and cards say it; late (amber) is its own state mark */
 
 /* sections */
 .iss .iss-sec { margin-top: var(--s7); }
-.iss .iss-sec-h { display: flex; align-items: baseline; flex-wrap: wrap; gap: var(--s1) var(--s3); font: 600 var(--t-24)/1.25 var(--serif); margin-bottom: var(--s3); }
+.iss .iss-sec-h { display: flex; align-items: baseline; flex-wrap: wrap; gap: var(--s1) var(--s3); font: var(--h2); margin-bottom: var(--s3); }   /* THE section heading (R-430 C4) */
 .iss .iss-sec-h .count { font-size: var(--t-16); }
 
 /* the issue's bills, in the Bills page's groups: a card of rows; columns on a wide page, stacked in a narrow one */
@@ -85,13 +91,13 @@
   padding: var(--s4) var(--s5); color: var(--ink); text-decoration: none; transition: background var(--fast); }
 .iss .iss-bill:hover { background: var(--paper); }
 .iss .iss-bill:hover .ib-name { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px; }
-.iss .ib-no { grid-area: no; font: 700 var(--t-14)/1.4 var(--sans); letter-spacing: .02em; color: var(--mut); white-space: nowrap; }
+.iss .ib-no { grid-area: no; font: 600 var(--t-14)/1.4 var(--sans); letter-spacing: .02em; color: var(--mut); white-space: nowrap; }
 .iss .ib-main { grid-area: main; min-width: 0; }
 .iss .ib-name { font-weight: 600; margin-right: var(--s1); }
 .iss .ib-main .pill { vertical-align: 2px; }
 .iss .ib-where { display: block; margin-top: 2px; color: var(--mut); font-size: var(--t-16); line-height: 1.4; text-wrap: pretty; }
 .iss .ib-next { grid-area: next; display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 var(--s2); margin-top: var(--s1); font-size: var(--t-16); min-width: 0; }
-.iss .ib-plain { font-weight: 600; color: var(--mut); }
+.iss .ib-plain { font-weight: 400; color: var(--mut); }
 .iss .ib-rest { color: var(--mut); }
 .iss .ib-lead { grid-area: lead; display: inline-flex; align-items: center; gap: 6px; justify-self: end; font-size: var(--t-16); color: var(--mut); white-space: nowrap; }
 .iss .ib-none { font-style: normal; }
@@ -124,11 +130,11 @@
 .iss .iss-pane .iss-staff7 { margin-top: var(--s7); padding: 0; }
 
 /* ---------------------------------------------------------------- the session page */
-.iss .iss-when { color: var(--ink); font-weight: 600; }
+.iss .iss-when { color: var(--ink); font-weight: 400; }
 .iss .iss-says { color: var(--mut); margin: var(--s1) 0 var(--s4); max-width: var(--measure); text-wrap: pretty; }
 .iss .iss-day { margin: var(--s5) 0 var(--s2); }
 .iss .iss-sec-h + .iss-day { margin-top: 0; }
-.iss .iss-time { color: var(--ink); font-weight: 600; }
+.iss .iss-time { color: var(--ink); font-weight: 400; }
 .iss .iss-st { white-space: nowrap; }
 .iss .iss-pane .iss-rows .row { border-radius: 0; padding: var(--s3) var(--s4); }
 .iss .iss-pane .iss-rows .row:hover { background: var(--paper); }
@@ -139,12 +145,12 @@
 .iss .iss-track li::before { content: ""; position: absolute; top: 6px; left: 0; right: 0; height: 2px; background: var(--line); }
 .iss .iss-track li:last-child::before { display: none; }
 .iss .iss-track li::after { content: ""; position: absolute; top: 0; left: 0; width: 14px; height: 14px; border-radius: 50%; background: var(--card); border: 2px solid var(--sline); }
-.iss .iss-track b { display: block; color: var(--ink); font-weight: 700; text-wrap: balance; }
+.iss .iss-track b { display: block; color: var(--ink); font-weight: 600; text-wrap: balance; }
 .iss .iss-track .done::before { background: var(--green); }
 .iss .iss-track .done::after { background: var(--green); border-color: var(--green); }
-.iss .iss-track .done b { color: var(--mut); font-weight: 600; }
+.iss .iss-track .done b { color: var(--mut); font-weight: 400; }
 .iss .iss-track .now::after { background: var(--ink); border-color: var(--ink); box-shadow: 0 0 0 4px var(--paper-2); }
-.iss .iss-track .off b { color: var(--mut); font-weight: 600; }
+.iss .iss-track .off b { color: var(--mut); font-weight: 400; }
 @container page (max-width: 640px) {
   .iss .iss-track { display: block; }
   .iss .iss-track li { padding: 0 0 var(--s3) var(--s6); }
@@ -158,7 +164,7 @@
   .iss .iss-h { font-size: var(--t-28); }
   .iss .iss-status { padding: var(--s4) var(--s5); }
   .iss .iss-say { font-size: var(--t-17); }
-  .iss .iss-acts .btn.filled { width: 100%; }
+  .iss .iss-acts .btn { width: 100%; white-space: normal; }   /* the quiet step button too: "Resubmit testimony · HB 1562" ran 17px off a 320 screen */
   .iss .iss-bill { padding: var(--s3) var(--s4); }
 }
 @media (max-width: 899px) {
