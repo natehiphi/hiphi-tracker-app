@@ -9,13 +9,12 @@ import { billStep } from '../staff6/steps.js';
 import { calendarModel } from '../staff7/calendar.js';
 import { whoOf } from '../staff7/issues.js';
 import { draftFor, testimonyDue } from '../staff7/bill_words.js';
-import { holdFor } from '../staff7/do_check.js';
 import { sittingRows } from '../staff7/do_file.js';
 import { leadsFor } from '../staff7/steps.js';
 import { billsFor } from '../staff7/bills.js';
 import { sessionDates, touchMap } from '../staff7/words.js';
 import { isAtRisk } from '../staff7/standing.js';
-import { stateOf } from './parts.js';
+import { stateOf, heldOf, isOffered, nowOf, toneOf, stepWhen } from './parts.js';   // ONE rule for a step's state, time and words (R-431 last pass)
 
 const HST = { timeZone: 'Pacific/Honolulu' }, DAY = 864e5, HOT = 4 * 36e5;
 // ---- Honolulu days as yyyy-mm-dd ----
@@ -58,28 +57,42 @@ export const meFirst = (ids, me) => (me && ids.includes(me) ? [me, ...ids.filter
 export const letterKey = (b, h) => `t-${num(b)}-${h.id}`;
 
 /** letterOf(row, sit, ctx) -> one hearing's letter as the Calendar shows it:
- *  { key, b, h, issue, d, st (parts.js stateOf), open, held, ids (who holds it now), mine (my open step on it, or null), planned (plannedLetter:
+ *  { key, b, h, issue, d, st (parts.js stateOf), open, held, hold (parts.js heldOf, or null), ids (who holds it now), mine (my open step on it,
+ *    the one parts.js isOffered offers, or null), planned (plannedLetter:
  *    false for a bill we only monitor or that has no position, with no letter sent: nobody holds it and it is never testimony due),
  *    due (the Capitol's deadline), until (the hearing), at (the time it sits at), when ('team'|'now'|'late'|'done'), tone ('hot'|'amber'|'calm'|'done'|'missed') } */
 export function letterOf(r, sit, ctx) {
   const { h, b } = r, d = draftFor(h, b) || null, now = Date.now();
   const st = stateOf(d, b, h) || stateOf(null, b, h);
   const bs = billStep(b, { viewer: ctx.me, d, h }), act = (bs && bs.act) || {};
-  const open = st.base !== 'filed' && st.base !== 'missed', held = open && !!d && st.base === 'ready' && !!holdFor(b, d);
-  const mine = open || st.base === 'missed' ? ctx.steps().find(s => OWN.has(s.kind) && s.bill?.id === b.id && s.hearing && String(s.hearing.id) === String(h.id)) || null : null;
+  const open = st.base !== 'filed' && st.base !== 'missed';
+  // a letter approved before HIPHI's position changed is held (parts.js heldOf, staff7's holdFor): its File step is offered to nobody
+  // (isOffered, as staff7/calendar.js:202), whoever checks it has Check your testimony instead, and it is with them (R-431 last pass, X1, X9)
+  const hold = open && d && st.base === 'ready' ? heldOf({ bill: b, draft: d }, { me: ctx.me }) : null, held = !!hold;
+  const mine = open || st.base === 'missed' ? ctx.steps().find(s => OWN.has(s.kind) && isOffered(s) && s.bill?.id === b.id && s.hearing && String(s.hearing.id) === String(h.id)) || null : null;
   const planned = plannedLetter(b, d, mine);
-  let ids = !planned ? [] : st.base === 'filed' ? [d?.filed_by].filter(Boolean) : [...(bs?.whose?.ids || [])];
+  let ids = !planned ? [] : st.base === 'filed' ? [d?.filed_by].filter(Boolean) : held && hold.checker ? [hold.checker] : [...(bs?.whose?.ids || [])];
   // "whoever leads the bill writes its testimony" (staff7 rule 1 of 14 Nov): only where testimony is planned (orphanItems skips the rest)
   if (!ids.length && open && planned) ids = leadsFor(b).slice(0, 1);
   const due = r.due ?? testimonyDue(h), until = new Date(h.scheduled_at).getTime();
   let at = due, when = 'done';
   if (open && (act.kind === 'late' || st.late)) { at = until; when = 'late'; }
+  else if (held) { at = due; when = 'team'; }   // held: the check is due by the Capitol's deadline (parts.js stepAt), never "now"
+  else if (open && (mine ? nowOf(mine) : act.kind === 'now')) { at = due; when = 'now'; }   // my step says it as its own page does (parts.js nowOf)
   else if (open && (act.kind === 'hand' || act.kind === 'due') && act.at != null) { at = act.at; when = 'team'; }
-  else if (open && act.kind === 'now') { at = due; when = 'now'; }
   else if (open) when = 'team';
-  const tone = !open ? (st.base === 'filed' ? 'done' : 'missed') : when === 'late' ? 'amber' : at - now < HOT ? 'hot' : 'calm';
-  return { key: letterKey(b, h), b, h, issue: r.issue || null, d, st, open, held, ids, mine, planned, due, until, at, when, tone, sit };
+  // my step's tone is the rule's (parts.js toneOf), so the Calendar, Home and the step's page agree; a held letter that is not mine is amber, as
+  // its File step is; the team's own time gone ('now') is coral however far the Capitol's deadline is (R-431 F7)
+  const tone = !open ? (st.base === 'filed' ? 'done' : 'missed') : mine ? toneOf(mine) : held || when === 'late' ? 'amber' : when === 'now' || at - now < HOT ? 'hot' : 'calm';
+  return { key: letterKey(b, h), b, h, issue: r.issue || null, d, st, open, held, hold, ids, mine, planned, due, until, at, when, tone, sit };
 }
+/** letterStep(L) -> what parts.js's rule reads for one letter: my own step on it, else the letter at its time (held: its bill and draft, so
+ *  heldOf names who checks it; the team's time gone: "now"; late: until the hearing). */
+export const letterStep = L => L.mine || { at: L.when === 'late' ? L.until : L.at, due: L.due, until: L.until, late: L.when === 'late', hearing: L.h,
+  ...(L.held ? { bill: L.b, draft: L.d } : {}), ...(L.when === 'now' ? { act: { kind: 'now' } } : {}) };
+/** letterWhen(L, ctx, { short }) -> parts.js stepWhen for one letter: "due today 10:00 AM", "due now: the Capitol’s deadline is today 2:00 PM",
+ *  "held until James checks it", "late, still accepted until today 1:10 PM". */
+export const letterWhen = (L, ctx, o = {}) => stepWhen(letterStep(L), { me: ctx.me, ...o });
 
 // ---- the week ----
 // One model per person, view and week while the steps stay the same (the frame works the steps out again after refresh() and each minute).

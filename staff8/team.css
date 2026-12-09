@@ -21,7 +21,8 @@
 .team-row { align-items: flex-start; padding: var(--s3); }
 .team-row .row-i { min-height: 24px; }
 .team-row .row-t { overflow-wrap: anywhere; }
-.team-when { font-weight: 600; white-space: nowrap; }
+.team-when { font-weight: 600; display: inline-block; max-width: 100%; }   /* the rule's phrase (parts.js stepWhen) as one block: a line of its own when it does not fit */
+.team-w1 { white-space: nowrap; }
 .team-when svg { width: 14px; height: 14px; margin-right: 3px; vertical-align: -2px; }
 .team-when.amber { color: var(--gold); }
 .team-when.hot { color: var(--coral); }
@@ -57,6 +58,16 @@ h1.team-h { font-size: var(--t-32); }
 .team-sheet.alone .team-msgs, .wrap.reading > .team-msgs, .wrap.reading > .team-done > .team-msgs { background: var(--card); }
 .team-msg + .team-msg { margin-top: var(--s4); padding-top: var(--s4); border-top: 1px solid var(--line); }
 .team-msg-to { font: 700 var(--t-14)/1.4 var(--sans); letter-spacing: var(--track); text-transform: uppercase; color: var(--mut); margin-bottom: var(--s1); }
+/* the open steps a lead change leaves with someone else (R-431 final fix F3): a box like the message's, a plain line for each */
+.team-stay { margin-top: var(--s5); padding: var(--s4) var(--s5); border: 1px solid var(--line); border-radius: var(--r-box); background: var(--paper); }
+.team-sheet.alone .team-stay, .wrap.reading > .team-done > .team-stay { background: var(--card); }
+.team .team-stay .team-gh { padding: 0; }
+.team-stay ul { list-style: none; display: grid; gap: var(--s3); }
+.team-stay li { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--s3); }
+.team-stay li > span { text-wrap: pretty; }
+/* after giving an ask: my next open step, as staff7's done page offers it (F8), in the letter page's "Next for you" look */
+.team-next { margin-top: var(--s6); padding-top: var(--s5); border-top: 1px solid var(--line); }
+.team-next-t { margin-top: var(--s1); text-wrap: pretty; }
 /* Waiting on others: "Take it back" sits apart from the testimony's button (staff7's R-413 fix: not crowded together) */
 .team-takeback { margin-top: var(--s6); padding-top: var(--s4); border-top: 1px solid var(--line); }
 

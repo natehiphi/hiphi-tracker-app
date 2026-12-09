@@ -63,7 +63,11 @@ N7_LEG = "() => { " + LASTNUM + " return { mine: n('button[data-view=\"yours\"]'
 S7 = [('list', '#/more/legislators', '.lgr', N7_LIST),
       ('dir', '#/more/legislators/directory', '.lgd-card', "() => document.querySelectorAll('.lgd-card').length"),
       ('leg', f'#/more/legislators/{LEG}', 'button[data-view="team"]', N7_LEG),
-      ('cmtes', '#/more/committees', '.mc-r', "() => document.querySelectorAll('.mc-r').length")]
+      ('cmtes', '#/more/committees', '.mc-r', "() => document.querySelectorAll('.mc-r').length"),
+      # who leads each of Takayama's bills in staff7, which has no practice no-lead seed: staff8's practice copy takes the lead off
+      # two bills (staff8/practice.js practiceNoLead), so the person's Mine may be lower by exactly the seeded bills they led
+      ('leads', f'#/more/legislators/{LEG}', 'button[data-view="team"]', """async () => { const D = await import('/staff7/leg_data.js'), bw = await import('/staff7/bill_words.js');
+        return Object.fromEntries(D.ourBills(D.legOf('130')).all.map(b => [b.bill_number, bw.leadIds(b)])); }""")]
 # the quietest lawmaker (the fewest of our bills), from the same practice data the pages read (the same module the app loaded)
 EMPTY_JS = """async () => { try { const D = await import('/staff7/leg_data.js'); const n = x => Array.isArray(x) ? x.length : (+x || 0);
   const ls = D.allLegs().map(l => { const ob = D.ourBills(l) || {}; return [n(ob.all) || n(ob.team), l]; }).sort((a, b) => a[0] - b[0]);
@@ -237,7 +241,9 @@ with sync_playwright() as p:
                 ok('error' not in n7 and l8 == n7.get('list'), f"{tag} the list's groups match staff7: staff8 {l8} · staff7 {n7.get('list')} {n7.get('error', '')}")
                 ok(d8 and d8 == n7.get('dir'), f"{tag} the Directory's cards match staff7: {d8} · {n7.get('dir')}")
                 pg.evaluate(GO, f'#/lawmaker/{LEG}'); g8 = pg.evaluate(N8_LEG)
-                ok(g8 == n7.get('leg') and g8['everyone'] > 0 and g8['log'] > 0, f"{tag} Takayama's Mine, Everyone and Log match staff7: staff8 {g8} · staff7 {n7.get('leg')}")
+                seeded = pg.evaluate("async leads => { const P = await import('/staff8/practice.js'), me = window.__staff8.ctx.me?.id; return P.practiceNoLead().filter(n => (leads || {})[n] && leads[n].includes(me)); }", n7.get('leads'))
+                want = dict(n7.get('leg') or {}); want['mine'] = want.get('mine', 0) - len(seeded)
+                ok(g8 == want and g8['everyone'] > 0 and g8['log'] > 0, f"{tag} Takayama's Mine, Everyone and Log match staff7 (less the practice copy's no-lead bills they led {seeded}): staff8 {g8} · staff7 {n7.get('leg')}")
                 pg.evaluate(GO, '#/committees'); c8 = pg.evaluate("() => document.querySelectorAll('main .law-crows a[href^=\"#/committee/\"]').length")
                 ok(c8 and c8 == n7.get('cmtes'), f'{tag} the committees match staff7: {c8} · {n7.get("cmtes")}')
                 pg.evaluate(GO, '#/committee/HLT')

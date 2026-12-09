@@ -29,6 +29,8 @@
 .sort8 mark { background: var(--ysoft); color: inherit; border-radius: 3px; padding: 0 2px; font-weight: 600; }
 
 .sort8 .sort-decide { margin-top: var(--s6); padding-top: var(--s5); border-top: 1px solid var(--line); }
+/* on a phone the fields come first (sort.js billHTML, R-431 RV1) and the facts follow them, each part under its own rule */
+.sort8 .sort-decide + .kv { margin-top: var(--s5); }
 .sort8 .sort-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s4) var(--s5); }
 .sort8 .sort-f { min-width: 0; }
 .sort8 .sort-f label { display: block; margin-bottom: var(--s1); font-size: var(--t-14); font-weight: 600; letter-spacing: var(--track); text-transform: uppercase; color: var(--mut); }
@@ -71,6 +73,16 @@ html:has(#sortDock) { scroll-padding-bottom: calc(var(--s4) + var(--tap) + 2 * v
 
 @media (max-width: 1099px) {
   .sort8 .sort-cols { grid-template-columns: minmax(0, 1fr) 300px; gap: var(--s5); }
+}
+/* R-431 last pass (the BILL checker): on a laptop the dock sits at the screen's foot on arrival, and at 1280x800 it covered 16-30px of the
+   Position and Issue boxes (KR, JM, KV). The settled order stays (the facts, then the fields, then the buttons: R-398-sort-design.md); the
+   card's two rules sit closer to their words and the dock is a little slimmer, so the first row of fields clears it on arrival */
+@media (min-width: 900px) {
+  .sort8 .sort-links { margin-top: var(--s1); }
+  .sort8 .sort-card .kv { margin-top: var(--s3); padding-top: var(--s3); }
+  .sort8 .sort-decide { margin-top: var(--s5); padding-top: var(--s3); }
+  .sort8 .sort-dock { bottom: var(--s2); padding: var(--s2) var(--s4); }
+  html:has(#sortDock) { scroll-padding-bottom: calc(var(--s2) + var(--tap) + 2 * var(--s2) + 2px + var(--s3)); }
 }
 @media (max-width: 899px) {
   .sort8 .sort-cols { grid-template-columns: minmax(0, 1fr); gap: var(--s6); margin-top: var(--s5); }

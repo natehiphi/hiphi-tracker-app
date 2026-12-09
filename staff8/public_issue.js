@@ -75,7 +75,7 @@ function reviewHTML(i, name) {
     + `</section><p class="pub-goal">${esc(GOAL_LINE)} <a id="piChange" href="${esc(toIssue(i.id))}">${esc(CHANGE_WORDS)}</a></p></section>`;
   const docked = live
     ? dock('pubLine', TAKE_OFF_LINE, btn({ label: TAKE_OFF, kind: 'quiet', id: 'piOff', attrs: 'aria-describedby="pubLine"' }))
-    : dock('pubLine', m.length ? needsLine(m) : ISSUE_PUBLISH_LINE, goBtn(PUBLISH_BUTTON, 'piGo', m.length > 0, 'pubLine'));
+    : dock('pubLine', m.length ? needsLine(m) : ISSUE_PUBLISH_LINE, goBtn(PUBLISH_BUTTON, 'piGo', m.length > 0, 'pubLine'), m.length > 0);   // off: its reason under the buttons on a phone (F10)
   return shell({ ctx, leave: toIssue(i.id), cls: 'pub-issue', body: `<div class="pub-grid">${left}${side(previewHTML(i, topicName(i), pub))}</div>`, dock: `<div class="pub-dock-in" id="pubDockIn">${docked}</div>` });
 }
 // The picture of the public issue page (pub/rec/issue.js): the name, the topic, the one sentence, its bills the public sees, and the follow row. Not pressable.

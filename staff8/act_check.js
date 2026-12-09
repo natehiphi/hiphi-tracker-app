@@ -2,13 +2,14 @@
 // after the letter was approved) and Set position and issue (staff7/do_place.js: a bill someone tracked from Search and leads), in staff8's look.
 import { S, DB, DEMO, POSITIONS, publicPositionPending, isLiveBill } from '../staff6/data.js';
 import { billRoute, titleCaseTitle } from '../staff6/model.js';
-import { hearingLine, billNo, first, dayTime, stepsFor, left } from '../staff7/steps.js';
+import { hearingLine, billNo, dayTime, stepsFor, left } from '../staff7/steps.js';
 import { holdFor, bindCheck, noteChange, dropChange } from '../staff7/do_check.js';
 import { rankIssues } from '../staff7/bill_issues.js';
 import { matchWords, norm } from '../staff7/find.js';
 import { plain, eCig } from '../staff7/leg_data.js';
 import { positionSavedNote } from '../staff7/public_data.js';
-import { esc, btn, ic, posPill, posWords, backBar, box, person, leftExact } from './parts.js';
+import { esc, btn, ic, posPill, posWords, backBar, box, person, leftExact, toneOf } from './parts.js';
+import { approvedLines } from './letter_stages.js';   // who approved it and when, in the letter page's own words (R-431 F4)
 import { enc, head, dayBox, body, errLine, catch7, goFresh, fresh, sbox } from './act_parts.js';
 
 // ---------------------------------------------------------------------------------- Check your testimony
@@ -17,20 +18,19 @@ const SIDE = { strongly_support: 'support', support: 'support', support_amend: '
 const side = p => SIDE[p] || (p ? `other:${p}` : 'none');
 const writtenTo = p => side(p) === 'support' ? 'to support the bill' : side(p) === 'oppose' ? 'to oppose the bill' : `for the position ${posWords(p)}`;
 const nowSays = p => side(p) === 'oppose' ? 'HIPHI now opposes the bill' : side(p) === 'support' ? 'HIPHI now supports the bill' : `HIPHI’s position is now ${posWords(p)}`;
-const approvedBy = d => { const who = (S.advocates || []).find(a => a.id === (d.second_approved_by || d.approved_by)), at = d.second_approved_at || d.approved_at;
-  return who ? `${first(who)} approved it${at ? ` ${dayTime(at)}` : ''}.` : ''; };
 
 export function checkPage(s, ctx) {
   const hd = holdFor(s.bill, s.draft) || s.hold; if (!hd) return null;
   const d = s.draft, was = hd.waiting ? 'Sent for approval' : 'Approved';
   const H = { kicker: s.verb, title: s.name, no: s.no, sub: `${posPill(s.bill)}<span>${esc(plain(hearingLine(s.hearing)))}</span>${btn({ label: 'Open the bill', kind: 'link', href: billRoute(s.bill) })}` };
-  // the team's word is Today; the Capitol's deadline under it, coral (with the time left) once it is within hours
+  // the team's word is Today; the Capitol's deadline under it, with the time left once it is within hours. Its time is that deadline, the
+  // one Home's row and the bill page count down to (parts.js stepAt), and its colour is theirs: toneOf, coral within 4 hours (R-431 F2)
   const dueMs = s.due ? new Date(s.due).getTime() : null, now = Date.now(), soon = dueMs != null && dueMs > now && dueMs - now < 12 * 36e5;
-  const due = dayBox({ head: 'Check it', big: 'Today', sub: soon ? `${leftExact(dueMs)} left` : '', tone: soon ? 'hot' : 'calm',
+  const due = dayBox({ head: 'Check it', big: 'Today', sub: soon ? `${leftExact(dueMs)} left` : '', tone: dueMs == null ? 'calm' : toneOf(s),   // the rule's tone: coral within hours, amber once late
     small: dueMs != null ? `The Capitol’s deadline ${dueMs <= now ? 'was' : 'is'} ${dayTime(s.due)}` : '' });
   const lede = `<p class="lede">${esc(`${was} when HIPHI’s position was ${posWords(hd.from)}. It is now ${posWords(hd.to)}.`)}</p>`
     + `<p class="act-why">${esc(hd.cross ? `It was written ${writtenTo(hd.from)}. ${nowSays(hd.to)}, so it cannot be filed as written.` : 'The letter still argues for the same side. Read it, then keep it or change it.')}</p>`;
-  const letter = sbox('The letter', `<p class="act-doc">${ic('file-text')}<span><b>${esc(s.name)}</b><small>${esc(approvedBy(d) || (hd.waiting ? 'It waits for approval.' : ''))}</small></span>${btn({ label: 'Open the letter', kind: 'quiet', id: 'ckDoc', icon: 'external-link' })}</p>`);
+  const letter = sbox('The letter', `<p class="act-doc">${ic('file-text')}<span><b>${esc(s.name)}</b><small>${esc(approvedLines(d, ctx.me).join(' ') || (hd.waiting ? 'It waits for approval.' : ''))}</small></span>${btn({ label: 'Open the letter', kind: 'quiet', id: 'ckDoc', icon: 'external-link' })}</p>`);
   const main = `${letter}<div class="act-foot" id="ckFoot">${btn({ label: 'Change the letter', kind: 'filled', id: 'ckChange' })}${hd.cross ? '' : btn({ label: 'Keep it as written', kind: 'quiet', id: 'ckKeep' })}`
     + `<p class="act-note">Changing it sends it back to writing, then to approval again.${hd.cross ? '' : ' Keeping it lets it be filed as it is.'}</p></div>${errLine()}`;
   const html = `<div class="wrap act">${backBar(ctx)}${head({ ...H, due })}${body({ lede, main })}</div>`;

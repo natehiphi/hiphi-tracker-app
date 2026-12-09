@@ -3,7 +3,8 @@
 // decisions of this visit, and the calls: DB.triageTrackTeam, triageSkip and their undos; the practice copy keeps it all in memory).
 // What Nate decided is kept (docs/requests/R-398-sort-design.md, 16 Nov; R-409 picks 5 and 9):
 //   · who sorts: an admin sees every new bill; a coalition's owner or helper sees the bills that match their coalition's words;
-//   · one bill at a time: the picked bill with what it does, then four labelled fields (Position, Issue, Coalition, Lead), all prefilled
+//   · one bill at a time: the picked bill with what it does, then four labelled fields (Position, Issue, Coalition, Lead; on a phone the
+//     fields come first, R-431 RV1), all prefilled
 //     and changeable, and three ways to decide: Track (one press), Not for us (for everyone), Skip for now (saves nothing);
 //   · after a decision the next bill opens, the count drops, and a toast offers Undo for 10 seconds; "Just sorted" keeps this visit's
 //     decisions with an Undo each; admins also see what was set aside as Not for us this week, and by whom (R-409 pick 9, practice memory);
@@ -186,13 +187,16 @@ function dockHTML(m, me) {
     + `<button class="btn link" type="button" id="sortSkip" aria-keyshortcuts="S"><span>Skip for now</span></button>`
     + `${keysOn() ? '<p class="sort-keys">Keys: T, N, S</p>' : ''}</div>`;
 }
-// "1 of 788 matching" (the Matching words list) or "1 of 5,398" (All new bills): the same number its tab and the h1's line say
-function billHTML(m, me, list, mode, total) {
+// "1 of 788 matching" (the Matching words list) or "1 of 5,398" (All new bills): the same number its tab and the h1's line say.
+// On a phone the fields come before the facts (R-431 RV1): the dock is docked at the screen's foot on arrival, where it covered the
+// Position and Issue boxes (Track waits for an issue, so the box it waits for has to be in view); the facts read on under them. The
+// order is the page's own, so the focus order and the reading order stay the order seen; the frame draws it again at the other width.
+function billHTML(m, me, list, mode, total, phone = false) {
   const r = m.r, no = D.spaced(m.no), at = list.rows.findIndex(x => x.id === m.id) + 1;
   return `<article class="sort-card" id="sortCard" aria-labelledby="sortBillH"><p class="sort-kick"><span class="sort-no">${esc(no)}</span><span class="sort-of">${at.toLocaleString('en-US')} of ${esc(total)}${mode === 'all' ? '' : ' matching'}</span></p>`
     + `<h2 class="sort-bh" id="sortBillH" tabindex="-1">${esc(D.capTitle(r.title))}</h2>`
     + `<p class="sort-links">${ext(capitolUrl(r), 'The Capitol’s page')}${ext(billTextUrl(r), 'Read the bill')}</p>`
-    + `${factsHTML(m, list, mode)}${decideHTML(m, me)}${dockHTML(m, me)}</article>`;
+    + `${phone ? decideHTML(m, me) + factsHTML(m, list, mode) : factsHTML(m, list, mode) + decideHTML(m, me)}${dockHTML(m, me)}</article>`;
 }
 function emptyHTML(me, mode) {
   const w = emptyWords(me, mode);
@@ -239,7 +243,7 @@ export function page(route, ctx) {
   const sum = mode === 'all' ? `${total} to sort` : (c ? D.countText(c) : `${fmt(rows.length)} to sort`);
   const note = mode === 'all' ? `<p class="sort-note">Bills that match words come first. <a id="sortSearchLink" href="#/search">Search every bill</a></p>` : '';
   const html = shell(ctx, `<p class="sort-sum" id="sortSum" role="status">${esc(sum)}</p>`,
-    `<div class="sort-cols"><div class="sort-pane">${m ? billHTML(m, me, list, mode, total) : emptyHTML(me, mode)}</div><nav class="sort-list${allOpen ? ' all' : ''}" id="sortListBox" aria-labelledby="sortListH">${listHTML(me, mode, list, m)}</nav></div>`, modeTabs + note);
+    `<div class="sort-cols"><div class="sort-pane">${m ? billHTML(m, me, list, mode, total, !!ctx.phone) : emptyHTML(me, mode)}</div><nav class="sort-list${allOpen ? ' all' : ''}" id="sortListBox" aria-labelledby="sortListH">${listHTML(me, mode, list, m)}</nav></div>`, modeTabs + note);
   return { title: m ? `Sort new bills · ${D.spaced(m.no)}` : 'Sort new bills', name: 'Sort new bills', html, bind: root => bindSort(root, ctx) };
 }
 // R-398 piece 10 (door two): "No issue fits?" opens staff8's own New issue page. staff7 opened that form as a panel over this page and

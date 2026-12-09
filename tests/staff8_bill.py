@@ -377,6 +377,138 @@ def pub_wait(pg, tag, who):
         ok('Waiting on Nate to publish' in txt and not href, f"{tag} #/bill/HB10: anyone else keeps 'Waiting on Nate to publish' (R-431 WALKA-6)")
 
 # R-431 WALKL-4: the lead choices name each person once; the empty choice says who stands in and comes last
+# R-431 F1 and F2: a position change after a letter was approved holds its filing (staff7/do_check.js holdFor, staff7/bill.js:92). The bill
+# page then never says "Ready to file": the chip reads "Held until checked", one line under the position names who checks it, the Next box
+# never offers File for it, the save toast says so; and Check your testimony's time is the filing deadline its own page counts down to.
+HELD = """() => { const t = s => [...document.querySelectorAll(s)].map(e => e.innerText.replace(/\\s+/g, ' ').trim()).join(' | ');
+  return { hold: t('#b8Hold'), test: t('.bill-test .b8-lets > li'), heldTest: document.querySelectorAll('.bill-test [data-state="held"]').length, heldHear: document.querySelectorAll('.bill-hear [data-state="held"]').length,
+    ready: document.querySelectorAll('.bill-test [data-state="ready"], .bill-hear [data-state="ready"]').length, amber: !!document.querySelector('.bill-test [data-state="held"].st-gold'),
+    holdTone: getComputedStyle(document.querySelector('#b8Hold') || document.body).color }; }"""
+# fix round 2 (a checker's note): on a phone a coming hearing's letter state takes its own line under the time, lined up with the row's words,
+# so "Held until checked" no longer squeezes the time onto three lines
+HROW = """() => { const r = document.querySelector('.bill-hear .b8-hrow'), R = e => e.getBoundingClientRect(); if (!r) return null;
+  const s = r.querySelector('.row-s'), t = r.querySelector('.row-t'), c = r.querySelector('a.b8-hs'); if (!s || !t || !c) return null;
+  return { below: R(c).top >= R(s).bottom - 1, timeLines: Math.round(R(s).height / parseFloat(getComputedStyle(s).lineHeight)), chipH: Math.round(R(c).height),
+    chipX: Math.round(R(c).left + parseFloat(getComputedStyle(c).paddingLeft)), textX: Math.round(R(t).left) }; }"""
+LEFT = r"(?:(\d+) hr)? ?(?:(\d+) min)? left"
+def mins(txt):
+    m = re.search(LEFT, txt or '')
+    return None if not m or not (m.group(1) or m.group(2)) else int(m.group(1) or 0) * 60 + int(m.group(2) or 0)
+def save_pos(pg, pos, lead=None):
+    pg.locator('#b8EditGo').click(); pg.wait_for_timeout(150); pg.locator(f'#b8p-{pos}').check()
+    if lead: pg.select_option('#b8Lead', lead)
+    pg.locator('#b8Save').click(); pg.wait_for_timeout(600)
+# R-431 last pass: the page asks parts.js, the ONE rule (CONTRACT.md), never a copy: the held line's last sentence is heldOf's line, the chip is
+# heldMark's markup, and the Next box offers what isOffered offers (a held File step to nobody)
+RULE = """async no => { const P = await import('/staff8/parts.js'), D = await import('/staff6/data.js'), S = D.S, b = S.bills.find(x => x.bill_number === no && x.tracked !== false);
+  const hs = (S.drafts?.[b.id] || []).map(d => P.heldOf({ bill: b, draft: d })).filter(Boolean), chip = document.querySelector('.bill-hear [data-state="held"]');
+  const mine = window.__staff8.ctx.steps().filter(s => s.bill?.id === b.id), box = document.querySelector('.bnext'), go = box && box.querySelector('.btn.filled, .btn.hot');
+  const also = box ? [...box.querySelectorAll('.bn-d a')].map(a => a.getAttribute('href')) : [];
+  const shown = [go ? go.getAttribute('href') : null, ...also].filter(Boolean), kindOf = h => (mine.find(s => '#/do/' + encodeURIComponent(s.id) === h) || {}).kind;
+  return { line: hs[0] ? hs[0].line : '', chip: chip ? chip.outerHTML : '', mark: (tp => { tp.innerHTML = P.heldMark(true); return tp.innerHTML; })(document.createElement('template')), offered: mine.filter(P.isOffered).map(s => s.kind), all: mine.map(s => s.kind), next: shown.map(kindOf) }; }"""
+def hold_flow(pg, errs, bad, tag, w, phone):
+    h = '#/bill/SB3025'; go(pg, h); st = pg.evaluate(STATE, 'SB3025'); n0 = pg.evaluate(NEXT); x0 = pg.evaluate(HELD)
+    ok(st and st['holds'] == 0 and n0['label'] == 'File testimony' and x0['ready'] >= 1 and not x0['hold'], f"{tag} {h}: before, the approved letter is Ready to file and KR's Next is File testimony")
+    save_pos(pg, 'oppose')
+    t = pg.evaluate(TOAST); x = pg.evaluate(HELD); n = pg.evaluate(NEXT); words = n['words'].replace('\u00a0', ' ')
+    r = pg.evaluate(RULE, 'SB3025')
+    ok(t['text'].endswith('Filing is held until you check it.') and t['undo'], f"{tag} {h} F1: the save toast says filing is held, in parts.js heldOf's words ({t['text'][:110]!r})")
+    ok(bool(r['line']) and x['hold'].endswith(' ' + r['line']) and r['chip'] == r['mark'] and r['next'] == r['offered'] and 'file' not in r['offered'] and 'file' in r['all'],
+       f"{tag} {h} last pass: the page asks the ONE rule: its line ends with heldOf's line, its chip is heldMark's markup, Next offers isOffered's steps ({r['offered']} of {r['all']})")
+    ok(x['hold'] == '1 approved letter says Support. Filing is held until you check it.', f"{tag} {h} F1: one line under the position ({x['hold']!r})")
+    ok(x['heldTest'] == 1 and x['heldHear'] == 1 and x['ready'] == 0 and x['amber'] and 'Filing is held until you check it' in x['test'] and 'Ready for you to file' not in x['test'],
+       f"{tag} {h} F1: the letter's chip reads Held until checked, amber, in Our testimony and Hearings; nothing says Ready to file ({x['test'][:90]!r})")
+    ok(n['label'] == 'Check your testimony' and 'File testimony' not in words and 'Past due' not in words and '12:00 AM' not in words and 'Due today 10:00 AM · ' in words and mins(words) is not None,
+       f"{tag} {h} F1/F2: Next is Check your testimony, due at the filing deadline it holds up, and never offers File ({words[:110]!r})")
+    check(pg, errs, bad, tag, h + ' with a letter held', phone)
+    shot(pg, 'bill_held_KR', w)
+    if phone:
+        g = pg.evaluate(HROW)
+        ok(bool(g) and g['below'] and g['timeLines'] == 1 and g['chipH'] >= 44 and abs(g['chipX'] - g['textX']) <= 1,
+           f"{tag} {h}: on a phone the held letter's state has its own line under the hearing's time, lined up with its words; the time keeps one line ({g})")
+    if t['undo']: undo(pg)
+    x2 = pg.evaluate(HELD); n2 = pg.evaluate(NEXT)
+    ok(pg.evaluate(STATE, 'SB3025')['holds'] == 0 and not x2['hold'] and x2['ready'] >= 1 and n2['label'] == 'File testimony', f"{tag} {h} F1: Undo, and the letter is Ready to file again and Next is File testimony")
+    # F2: the check page's own time (its Capitol's deadline and the time left) is the one the bill page says
+    save_pos(pg, 'oppose'); n = pg.evaluate(NEXT); words = n['words'].replace('\u00a0', ' ')
+    if n['href'] and n['href'].startswith('#/do/ck-'):
+        go(pg, n['href']); cp = pg.evaluate("() => document.querySelector('main').innerText.replace(/\\s+/g, ' ')")
+        a1, b1 = mins(words), mins(cp)
+        ok('The Capitol’s deadline is today 10:00 AM' in cp and a1 is not None and b1 is not None and abs(a1 - b1) <= 1,
+           f"{tag} {h} F2: the bill page and the check page say one due time (bill: {a1} min left; check page: {b1} min left; today 10:00 AM)")
+        go(pg, h)
+    else: ok(False, f"{tag} {h} F2: after the change KR's Next is not Check your testimony ({n['href']!r})")
+    save_pos(pg, st['pos'] or 'support'); go(pg, h)   # put back by hand: the position goes back, so the hold ends by itself (staff7 S-10)
+    ok(pg.evaluate(STATE, 'SB3025')['holds'] == 0 and not pg.evaluate(HELD)['hold'], f"{tag} {h} F1: the position put back by hand ends the hold")
+    # the same change with the lead given to James in one Save: Kris is offered nothing, and the page names James
+    pg.locator('#b8EditGo').click(); pg.wait_for_timeout(150)
+    jm = pg.evaluate("() => { const o = [...document.querySelectorAll('#b8Lead option')].find(x => x.textContent.trim() === 'James'); return o ? o.value : ''; }")
+    pg.locator('#b8Cancel').click(); pg.wait_for_timeout(150)
+    save_pos(pg, 'oppose', jm)
+    t = pg.evaluate(TOAST); x = pg.evaluate(HELD); n = pg.evaluate(NEXT); words = n['words'].replace('\u00a0', ' ')
+    ok(bool(jm) and 'Lead: James' in t['text'] and t['text'].endswith('Filing is held until James checks it.'), f"{tag} {h} F1: with the lead given to James, the toast says filing is held until James checks it ({t['text'][:110]!r})")
+    stay = pg.evaluate("() => ((document.querySelector('#b8Stay') || {}).innerText || '').trim()")
+    ok('File testimony' not in stay, f"{tag} {h} X8: what stays where never names the held File step ({stay[:110]!r})")
+    ok(x['hold'] == '1 approved letter says Support. Filing is held until James checks it.' and 'Filing is held until James checks it' in x['test'] and x['ready'] == 0,
+       f"{tag} {h} F1: the page names James as the one who checks it ({x['hold']!r})")
+    ok(n['none'] and 'File testimony' not in words and 'is held until James checks it.' in words, f"{tag} {h} F1: KR's Next offers no File for the held letter ({words[:110]!r})")
+    shot(pg, 'bill_held_lead_JM_KR', w)
+    if t['undo']: undo(pg)
+    back = pg.evaluate(STATE, 'SB3025')
+    ok(back['pos'] == st['pos'] and back['leads'] == st['leads'] and back['holds'] == 0, f"{tag} {h}: Undo puts the position and the lead back, and nothing is held")
+# R-431 last pass (X3): the Next box's time is the ONE rule's (parts.js nowOf, nowWords, stepWhen). When the team's own time has gone it says
+# "<verb> now" and the Capitol's deadline, the very words of the step's own due box, never a calm "Due today 2:00 PM · 4 hr 59 min left":
+# KV's SB 3076 (sent back: "Resubmit now") and HB 1523 after Take it back on its letter page ("Send for approval now")
+BNT = "() => { const e = document.querySelector('.bnext .bn-t'); return e ? e.innerText.replace(/\\u00a0/g, ' ').replace(/\\s+/g, ' ').trim() : ''; }"
+DUEBOX = "() => { const d = document.querySelector('main .due'); return d ? { cls: d.className, b: (d.querySelector('b') || {}).innerText || '', small: [...d.querySelectorAll('small')].map(e => e.innerText.replace(/\\u00a0/g, ' ').trim()) } : null; }"
+def now_case(pg, errs, bad, tag, no, verb, cap, phone, w):
+    h = f'#/bill/{no}'; go(pg, h); n = pg.evaluate(NEXT); line = pg.evaluate(BNT)
+    ok(line.startswith(f'{verb} · The Capitol’s deadline is today {cap}, in ') and mins(line.replace(', in ', ' ') + ' left') is not None and n['tone'] == 'hot' and n['hot'] and 'left' not in line,
+       f"{tag} {h} X3: Next says {verb!r} and the Capitol's deadline, in coral ({line!r}, {n['tone']})")
+    check(pg, errs, bad, tag, h + ' with a step due now', phone)
+    if no == 'SB3076': shot(pg, 'bill_now_KV', w)
+    if n['href']:
+        go(pg, n['href']); d = pg.evaluate(DUEBOX)
+        ok(bool(d) and 'now' in d['cls'].split() and d['small'] and line == f"{d['b']} · {d['small'][0]}", f"{tag} {h} X3: the bill page says what the step's own due box says ({d and d['b']!r} · {d and d['small'][:1]!r})")
+        go(pg, h)
+def now_flow(pg, errs, bad, tag, w, phone):
+    now_case(pg, errs, bad, tag, 'SB3076', 'Resubmit now', '2:00 PM', phone, w)
+    go(pg, '#/bill/HB1523'); n0 = pg.evaluate(NEXT)
+    href = pg.evaluate("() => { const a = document.querySelector('.bill-hear a.b8-hs'); return a ? a.getAttribute('href') : ''; }")
+    if not href: ok(False, f'{tag} #/bill/HB1523: no letter page to take the letter back on'); return
+    go(pg, href); tb = pg.locator('[data-act="take-back"]')
+    if tb.count() != 1: ok(False, f'{tag} {href}: no Take it back ({n0["words"][:80]!r})'); return
+    tb.first.click(); pg.wait_for_timeout(500)
+    now_case(pg, errs, bad, tag, 'HB1523', 'Send for approval now', '3:00 PM', phone, w)
+
+# R-431 last pass (X8): a lead changed on the bill page says, in one line under the lead, which open steps stay where they were, in Team's done
+# page's own words (team_kit.js openSteps and stayHTML): NT gives HB 1562 to James, and Kris keeps the late Resubmit (James has it too)
+STAY = """async no => { const D = await import('/staff6/data.js'), K = await import('/staff8/team_kit.js'), P = await import('/staff8/parts.js'), S = D.S;
+  const b = S.bills.find(x => x.bill_number === no && x.tracked !== false), lead = (S.assignments[b.id] || [])[0], me = window.__staff8.ctx.me;
+  const tp = document.createElement('template'); tp.innerHTML = K.stayHTML(K.openSteps([b.id]).filter(e => P.isOffered(e.s)), lead ? D.advocate(lead) : null, me) || '';
+  const team = [...tp.content.querySelectorAll('li')].map(li => (li.querySelector('span') || li).textContent.replace(/\\s+/g, ' ').trim()).join(' ');
+  const el = document.querySelector('#b8Stay'), lt = el && document.querySelector('.bill-head .bh-tags'), line = el ? el.innerText.replace(/\\u00a0/g, ' ').replace(/\\s+/g, ' ').trim() : '';
+  const when = K.openSteps([b.id]).filter(e => e.holders.some(a => a.id !== lead)).map(e => P.stepWhen(e.s));
+  return { line, team: team.replace(/\\u00a0/g, ' '), under: !!el && !!lt && el.getBoundingClientRect().top >= lt.getBoundingClientRect().bottom - 1, when }; }"""
+def stay_flow(pg, errs, bad, tag, w, phone):
+    h = '#/bill/HB1562'; go(pg, h); st = pg.evaluate(STATE, 'HB1562')
+    pg.locator('#b8EditGo').click(); pg.wait_for_timeout(150)
+    jm = pg.evaluate("() => { const o = [...document.querySelectorAll('#b8Lead option')].find(x => x.textContent.trim() === 'James'); return o ? o.value : ''; }")
+    pg.select_option('#b8Lead', jm); pg.locator('#b8Save').click(); pg.wait_for_timeout(700)
+    t = pg.evaluate(TOAST); x = pg.evaluate(STAY, 'HB1562')
+    ok(t['text'].startswith('Lead: James.') and t['undo'] and x['under'] and x['line'] == x['team'] and x['line'].startswith('Kris still has Resubmit testimony on HB 1562, ') and x['line'].endswith('James has it too.'),
+       f"{tag} {h} X8: Lead James, and one line under the lead says what stays where, in Team's words ({x['line'][:120]!r})")
+    if x['when'] and not all(wd in x['line'] for wd in x['when']): print(f"NOTE {tag} {h} X8: Team's words for the step's time ({x['line'][:120]!r}) are not parts.js stepWhen's ({x['when']}): team_kit.js whenWords (TEAM's X7)")
+    check(pg, errs, bad, tag, h + ' after a lead change', phone)
+    shot(pg, 'bill_lead_stay_NT', w)
+    if t['undo']: undo(pg)
+    s2 = pg.evaluate(STATE, 'HB1562'); gone = pg.locator('#b8Stay').count() == 0
+    ok(s2['leads'] == st['leads'] and gone, f"{tag} {h} X8: Undo puts the lead back, and the line goes with it")
+    pg.locator('#b8EditGo').click(); pg.wait_for_timeout(150); pg.select_option('#b8Lead', jm); pg.locator('#b8Save').click(); pg.wait_for_timeout(700)
+    on = pg.locator('#b8Stay').count() == 1; go(pg, '#/'); go(pg, h)
+    ok(on and pg.locator('#b8Stay').count() == 0, f"{tag} {h} X8: the line is said for that visit only; back on the page later it is gone")
+    pg.locator('#b8EditGo').click(); pg.wait_for_timeout(150); pg.select_option('#b8Lead', st['leads'][0] if st['leads'] else ''); pg.locator('#b8Save').click(); pg.wait_for_timeout(700)   # put back by hand
+
 def lead_choices(pg, tag):
     go(pg, '#/bill/HB1562'); pg.locator('#b8EditGo').click(); pg.wait_for_timeout(200)
     opts = pg.evaluate("() => [...document.querySelectorAll('#b8Lead option')].map(o => [o.value, o.textContent.trim()])")
@@ -417,9 +549,10 @@ with sync_playwright() as p:
                 go(pg, '#/bill/HB1562'); st = pg.evaluate(STATE, 'HB1562')
                 has = pg.locator('#b8EditGo').count() == 1
                 ok(has == st['may'] and pg.locator('#b8IssGo').count() == 1, f"{tag} #/bill/HB1562: Change position or lead {'shows' if has else 'does not show'} (the lead, the issue's owner or an admin: {st['may']}); the issues button shows for everyone")
-                if who == 'KR' and st['may']: edit_flow(pg, errs, bad, tag, w, phone); lead_choices(pg, tag)
+                if who == 'KR' and st['may']: edit_flow(pg, errs, bad, tag, w, phone); lead_choices(pg, tag); hold_flow(pg, errs, bad, tag, w, phone)
                 if who == 'JM': issue_flow(pg, errs, bad, tag, w, phone); track_flow(pg, errs, bad, tag, w, phone)
-                if who == 'NT': admin_flow(pg, errs, bad, tag, w, phone); lead_issue_flow(pg, errs, bad, tag, w, phone)
+                if who == 'NT': admin_flow(pg, errs, bad, tag, w, phone); lead_issue_flow(pg, errs, bad, tag, w, phone); stay_flow(pg, errs, bad, tag, w, phone)
+                if who == 'KV': now_flow(pg, errs, bad, tag, w, phone)
                 if who in ('NT', 'KR'): pub_wait(pg, tag, who)
             except Exception as e:
                 ok(False, f'{tag}: the checks stopped: {str(e)[:260]}')

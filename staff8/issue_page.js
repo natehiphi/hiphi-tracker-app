@@ -8,7 +8,7 @@
 // the same and the live switch needs nothing new. Each save says what happened, with Undo where it can be taken back; a failed save keeps
 // what was typed. What is open or typed lives in `eui`, so the minute's redraw keeps it; leaving the issue closes it (staff7 piece 10 fix
 // round: "the bills editor closes when you leave"). The draft's own page (issue_new.js) uses the lead and the bills parts below.
-import { esc, ic, btn, mark, posPill, posWords, avatar, toneOf, dayTime, stateMark, leftExact, billName as bnHTML, billText } from './parts.js';
+import { esc, ic, btn, mark, posPill, posWords, avatar, toneOf, dayTime, stateMark, leftExact, billName as bnHTML, billText, isOffered, shownStep, nowOf, stepWhen } from './parts.js';
 import { feedOf, addNote, deleteNote, shareUrl, onPublicSite } from '../staff7/issue_data.js';
 import { S, DB, DEMO, advocate, SESSION_YEAR, isLiveBill } from '../staff6/data.js';
 import { first, pastDue } from '../staff7/steps.js';
@@ -93,7 +93,8 @@ function descHTML(issue, me) {
 // the steps of mine on this issue's bills: the ask for an at-risk bill (the one filled button), else my first other step on them (a quiet one)
 function myMove(bills, ctx) {
   const on = (s, b) => s.bill?.id === b.id || (s.members || []).some(x => x.bill?.id === b.id);
-  const steps = ctx.steps(), risk = bills.filter(b => isAlive(b) && isAmberRisk(b));
+  // a held letter's File step is offered to nobody (parts.js isOffered): its checker's Check your testimony is the move instead (R-431 last pass)
+  const steps = ctx.steps().filter(isOffered), risk = bills.filter(b => isAlive(b) && isAmberRisk(b));
   const ask = steps.find(s => s.kind === 'ask' && risk.some(b => on(s, b)));
   if (ask) return { s: ask, filled: true };
   const other = steps.find(s => bills.some(b => on(s, b)));
@@ -102,12 +103,17 @@ function myMove(bills, ctx) {
 // the time beside my step's button, in Home's row words (today.js rowTime), so one step reads one way on Home, its letter and here: a late
 // letter still accepted is amber "Late · until 1:10 PM" with the late mark, never "Due" (R-430 C-1); "Past due"; else its time and the
 // exact time left, as the bill page's Next box says them. "Was due" only once the late window (s.until) is over.
-function dueHTML(s) {
-  const t = x => (x == null ? null : new Date(x).getTime()), now = Date.now(), at = t(s.at), until = t(s.until), was = s.due ?? s.at;
+// The rule's own times (parts.js): Check your testimony counts down to its letter's deadline (shownStep), and a step whose team time has gone
+// says "Due now: the Capitol’s deadline is today 2:00 PM" in coral (stepWhen), as Home and its own page say it (R-431 last pass).
+function dueHTML(s0) {
+  const s = shownStep(s0), t = x => (x == null ? null : new Date(x).getTime()), now = Date.now(), at = t(s.at), until = t(s.until), was = s.due ?? s.at;
   const line = (text, hot) => `<span class="iss-due${hot ? ' hot' : ''}">${esc(text)}</span>`;
   if (s.kind === 'missed' || (until != null && until <= now)) return was == null ? '' : line(`Was due ${dayTime(was)}`, true);
-  if (s.late && until != null) return `<span class="iss-due">${stateMark('late', { label: `Late · until ${daysTo(ymdOf(until)) === 0 ? clockOf(until) : dayTime(until)}` })}</span>`;
-  if (pastDue(s)) return line('Past due', true);
+  // late and past due are the rule's (stepWhen), so a Check your testimony past its letter's deadline with the hearing ahead is "Late · until"
+  const w = stepWhen(s, { short: true }), late = /^late, still accepted until (.+)$/.exec(w);
+  if (late) return `<span class="iss-due">${stateMark('late', { label: `Late · until ${late[1]}` })}</span>`;
+  if (pastDue(s) || /^past due/.test(w)) return line('Past due', true);
+  if (nowOf(s)) return line(stepWhen(s).replace(/^./, c => c.toUpperCase()), true);
   return at == null ? '' : line(dueLeft(at), toneOf(s) === 'hot');
 }
 function statusHTML(x, row, ctx) {
@@ -115,7 +121,7 @@ function statusHTML(x, row, ctx) {
   let acts = '';
   if (mv) {
     const s = mv.s, label = mv.filled ? s.verb : `${s.verb}${s.no ? ` · ${s.no}` : ''}`;
-    acts = `<div class="acts iss-acts">${btn({ label, kind: mv.filled ? (toneOf(s) === 'hot' ? 'hot' : 'filled') : 'quiet', href: `#/do/${enc(s.id)}`, icon: mv.filled ? '' : 'arrow-right' })}${dueHTML(s)}</div>`;
+    acts = `<div class="acts iss-acts">${btn({ label, kind: mv.filled ? (toneOf(shownStep(s)) === 'hot' ? 'hot' : 'filled') : 'quiet', href: `#/do/${enc(s.id)}`, icon: mv.filled ? '' : 'arrow-right' })}${dueHTML(s)}</div>`;
   }
   const tone = x.k === 'risk' ? ' amber' : '';
   return `<section class="iss-status${tone}" aria-label="Where it stands">${st.kind ? `<p class="iss-state">${mark(st.kind, st.label)}</p>` : ''}<p class="iss-say">${esc(st.text)}</p>${acts}</section>`;

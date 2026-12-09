@@ -14,6 +14,11 @@
 # R-431 fix round (WALKL-1, WALKA-1): Testimony due holds only letters the steps plan (a bill we only monitor, or with no position, has no
 # write step, so it is never due: James's SB 17, Nate's HB 1878 and HB 1864 show as hearings only), and every "You write it" row has a
 # matching open write step; checked against the data for every person, in the model and on the screen.
+# R-431 final fix round (LETTER group): F7, a step whose team time has gone says "now" (Kevin's SB 3076: "Resubmit it now: the Capitol’s
+# deadline is 2:00 PM, and it still needs approval and filing.", a coral "Now" card, and HB 1523 after Take it back a coral "Now" row), never
+# a calm count of the time to spare; F2, Check your testimony is timed by its letter's deadline (Kris after a flip to Oppose: "59 min",
+# never "9 hr"), the same as its own page; F5, James's at-risk sentence names the bill as the link to its ask, and that ask's Then row
+# carries an amber "Stops Thu if not heard" tag (also on the List's row). At 1440x900 and 390x844, both Homes.
 #   python3 tests/staff8_home.py [base] [--shots]     base defaults to http://127.0.0.1:8872 ; --shots also writes shots-r431/links/home-*.png
 import sys, os
 import re
@@ -35,7 +40,8 @@ FONTS = "Promise.all([document.fonts.load('600 28px Fraunces'), document.fonts.l
 GO = """h => new Promise(done => { const fin = () => requestAnimationFrame(() => requestAnimationFrame(() => done(location.hash)));
   if ((location.hash || '#/') === h) { window.__staff8.draw(); fin(); } else { addEventListener('hashchange', fin, { once: true }); location.hash = h; } })"""
 # what staff7 says Home holds, for the person shown
-WANT = """async () => { const H = await import('/staff7/home.js'), T = await import('/staff7/steps.js'), ctx = window.__staff8.ctx, m = H.homeModel(ctx.me, ctx.steps());
+# (R-431 last pass: a held letter's File step is offered to nobody, parts.js isOffered, so staff7's model is asked with the steps Home offers)
+WANT = """async () => { const H = await import('/staff7/home.js'), T = await import('/staff7/steps.js'), P = await import('/staff8/parts.js'), ctx = window.__staff8.ctx, m = H.homeModel(ctx.me, ctx.steps().filter(P.isOffered));
   const sort = m.todo.find(x => x.type === 'sort'), todo = m.todo.filter(x => x.type !== 'sort');   // Sort new bills is its own quiet line, not a card
   const el = document.createElement('p'); el.innerHTML = H.headline({ ...m, todo }).h1;
   // "N steps need you today." counts steps only, and only those due within a day (spec section 1; fix round 2, H1): never a hearing, a public change or the lead changes
@@ -167,7 +173,8 @@ with sync_playwright() as p:
                     if who == 'KR':
                         ok('With Jaylen or Jess' in c['wk'] and 'HB 1523' in c['wk'].split('Hearings')[-1], f"{tag} Kris's waiting letters name Jaylen or Jess, and Tuesday's HB 1523 hearing is listed")
                         ok('6 hr 59 min' in c['text'] and '6 hours' not in c['text'], f'{tag} the time left is exact (6 hr 59 min, H6)')
-                    if who == 'KV': ok('4 hr 59 min' in c['text'], f'{tag} the time left is exact (4 hr 59 min, H6)')
+                    # H6 for Kevin, since R-431 F7: his own time for SB 3076 has gone, so it is said as now with the Capitol's deadline, never a rounded "4 hours"
+                    if who == 'KV': ok('Resubmit it now: the Capitol’s deadline is 2:00 PM' in c['text'] and '4 hours' not in c['text'], f'{tag} the time is said as now with the deadline, never rounded (H6, F7)')
                     if not want['openLetters']: ok('No testimony is due on your bills this week.' in c['wk'], f'{tag} with no open letter, Testimony due says so')
                     ok('Nothing else is due on your bills this week.' not in c['wk'] or not c['dueRows'], f'{tag} Testimony due never says nothing else is due over rows that wait')
                     if who == 'KV':
@@ -186,7 +193,7 @@ with sync_playwright() as p:
                 # H1: a headline that holds the count ("N steps need you today.") is never followed by a second count of the same things;
                 # a headline with no count (late, on top of it) and more than two things: the lede names the count
                 counted = bool(re.search(r'(One step needs|\d+ steps need) you today\.$', c['h1'][0] if c['h1'] else ''))
-                if counted: ok(not re.match(r'^(One|Two|Three|Four|Five|Six|Seven|Eight|Nine|Ten|Eleven|Twelve|\d+) (things?|letters?) ', c['lede']) and 'things today' not in c['lede'] and re.match(r'^(It is|One is|The first is) ', c['lede']), f"{tag} under a counted headline the lede says only when, then what else waits [{c['lede'][:90]}]")
+                if counted: ok(not re.match(r'^(One|Two|Three|Four|Five|Six|Seven|Eight|Nine|Ten|Eleven|Twelve|\d+) (things?|letters?) ', c['lede']) and 'things today' not in c['lede'] and re.match(r'^(It is|One is|The first is|(Send it for approval|Resubmit it|Approve it|Give it the second look|File it) now:) ', c['lede']), f"{tag} under a counted headline the lede says only when, then what else waits [{c['lede'][:90]}]")
                 elif n > 2: ok(re.match(r'^(Three|Four|Five|Six|Seven|Eight|Nine|Ten|Eleven|Twelve|\d+) (things today|letters wait|things wait)', c['lede']), f"{tag} the lede names the count [{c['lede'][:70]}]")
                 ok(c['wkFiled'] == 0, f'{tag} no filed letter under Testimony due (H3)')
                 ok('your teammates’ steps' in c['team'] and 'the team’s steps' not in c['team'], f"{tag} the team line says whose steps it counts (H4) [{c['team'][:60]}]")
@@ -227,6 +234,168 @@ with sync_playwright() as p:
                 if SHOTS and who == 'KR' and var == 'guide' and (w, hgt) != (1280, 800):
                     os.makedirs(OUT, exist_ok=True); pg.screenshot(path=os.path.join(OUT, f'home-later-{who}-{w}.png'), full_page=True)
                 ctx.close()
+    # ================= R-431 final fix round (LETTER group): F7, F2, F5 =================
+    HF = """() => { const m = document.querySelector('main'), seen = e => !!e && e.getBoundingClientRect().width > 0;
+      const first = m.querySelector('.home-cards > li'), clk = first && first.querySelector('.clock');
+      return { lede: (m.querySelector('.lede') || {}).innerText || '', links: [...m.querySelectorAll('.lede a')].map(a => [a.innerText.trim(), a.getAttribute('href')]),
+        clock: clk ? clk.innerText.replace(/\\n+/g, ' | ') : '', clockHot: !!clk && clk.classList.contains('hot'), firstId: first ? first.dataset.id : '',
+        rows: [...m.querySelectorAll('[data-list="todo"] > li')].filter(seen).map(li => ({ id: li.dataset.id, text: li.innerText.replace(/\\n+/g, ' | '), hot: !!li.querySelector('.hot'), time: ((li.querySelector('.then-w, .row-r') || {}).innerText || '').trim(),
+          tag: (li.querySelector('.home-tag') || {}).innerText || '', tagOut: (() => { const t = li.querySelector('.home-tag'); if (!t) return 0; const r = t.getBoundingClientRect(), a = li.getBoundingClientRect(); return Math.max(0, Math.round(r.right - a.right)); })() })),
+        side: document.documentElement.scrollWidth - innerWidth }; }"""
+    SEEDF = """async to => { const d6 = await import('/staff6/data.js'), ck = await import('/staff7/do_check.js'), x = window.__staff8.ctx, S = d6.S;
+      for (const b of S.bills) {
+        if (!(S.drafts?.[b.id] || []).some(d => d.status === 'approved') || !['support', 'strongly_support'].includes(b.position)) continue;
+        const prev = b.position, held = (await d6.DB.updateBill(b.id, { position: to })) || [];
+        if (held.includes('position')) continue;
+        ck.noteChange(b, prev, to); x.refresh();
+        const s = x.steps().find(s => s.kind === 'check' && s.bill.id === b.id);
+        if (s) return { id: s.id, due: new Date(s.due).getTime() };
+        await d6.DB.updateBill(b.id, { position: prev }); ck.dropChange(b); x.refresh();
+      } return null; }"""
+    def openF(who, w, hgt, var):
+        ctx = br.new_context(viewport={'width': w, 'height': hgt}); errs = []; bad = []
+        def block(route, bad=bad):
+            u = route.request.url
+            if 'fonts.g' in u: return route.continue_()
+            bad.append(u); route.abort()
+        ctx.route(lambda u: '127.0.0.1' not in u.split('/')[2], block)
+        pg = ctx.new_page()
+        pg.on('pageerror', lambda e, errs=errs: errs.append('page error: ' + str(e)))
+        pg.on('console', lambda m, errs=errs: errs.append(m.text) if m.type == 'error' and 'Failed to load resource' not in m.text and 'ERR_FAILED' not in m.text else None)
+        pg.goto(f'{BASE}/staff8.html?demo=1&as={who}&home={var}'); pg.wait_for_selector('html[data-ready]', timeout=60000); pg.evaluate(FONTS); pg.wait_for_timeout(300)
+        return ctx, pg, errs, bad
+    for w, hgt in [(1440, 900), (390, 844)]:
+        for var in ['guide', 'list']:
+            tag = f'F {w} {var}'
+            # F7: Kevin's SB 3076 resubmit, his own time gone (staff6 actBy 'now'); then HB 1523 after Take it back
+            ctx, pg, errs, bad = openF('KV', w, hgt, var); c = pg.evaluate(HF)
+            ok(c['lede'].startswith('Resubmit it now: the Capitol’s deadline is 2:00 PM') and 'and it still needs approval and filing.' in c['lede'] and 'due at' not in c['lede'].split('.')[0],
+               f"{tag} F7 KV: the sentence says to resubmit now, in staff7's deadline words [{c['lede'][:110]}]")
+            ok(c['firstId'].startswith('t-SB3076') and c['clockHot'] and c['clock'].startswith('Now') and 'The Capitol’s deadline is today 2:00 PM' in c['clock'] and 'left' not in c['clock'],
+               f"{tag} F7 KV: the first card is coral Now with the Capitol's deadline, no calm time left [{c['clock']}]")
+            ids = pg.evaluate("""() => { const S = window.__staff8.ctx.S, b = S.bills.find(b => b.bill_number.replace(/\\s/g, '') === 'HB1523'), d = (S.drafts[b.id] || []).find(x => x.status === 'review'); return '#/letter/' + b.id + '/' + d.hearing_id; }""")
+            pg.evaluate(GO, ids); pg.locator('main .lt [data-act="take-back"]:visible').first.click()
+            pg.wait_for_function("() => document.querySelector('main .lt')?.dataset.stage === '2'", timeout=8000); pg.wait_for_timeout(150)
+            pg.evaluate(GO, '#/'); pg.wait_for_timeout(150); c = pg.evaluate(HF)
+            r = [x for x in c['rows'] if 'HB 1523' in x['text']]
+            ok(r and r[0]['hot'] and r[0]['time'] == 'Now', f"{tag} F7 KV after Take it back: HB 1523's row is a coral Now, not a calm 5 hr 59 min [{(r[0]['time'] + ' / ' + r[0]['text'][:60]) if r else 'no row'}]")
+            # (R-431 last pass: one short, true sentence in the rule's short words, parts.js stepWhen)
+            ok(c['lede'].startswith('One is due now, Capitol’s deadline 2:00 PM. The other is due now, Capitol’s deadline 3:00 PM.'), f"{tag} F7 KV after Take it back: both are due now, each with its deadline [{c['lede'][:120]}]")
+            pg.evaluate(GO, '#/later'); pg.wait_for_timeout(120)
+            yl = pg.evaluate("() => [...document.querySelectorAll('main .hlt [data-id], main .hl-list [data-list=\"todo\"] > li[data-id]')].filter(li => /SB 3076|HB 1523/.test(li.innerText)).map(li => [li.innerText.replace(/\\n+/g, ' | '), !!li.querySelector('.row.hot')])")
+            ok(len(yl) == 2 and all(x[0].endswith('| Now') and x[1] for x in yl), f"{tag} F7 KV Your steps: both say Now, in coral, as Home's rows {yl}")
+            ok(not errs and not bad and c['side'] <= 0, f'{tag} F7 KV: no errors, no outside request, no sideways scroll {errs[:2]} {bad[:2]}')
+            if SHOTS and var == 'guide': os.makedirs(OUT, exist_ok=True); pg.screenshot(path=os.path.join(OUT, f'home-F7-KV-{w}.png'), full_page=True)
+            ctx.close()
+            # F2: Kris flips an approved letter's bill to Oppose; its Check your testimony is timed by the letter's deadline, as its own page is
+            ctx, pg, errs, bad = openF('KR', w, hgt, var)
+            ck = pg.evaluate(SEEDF, 'oppose')
+            if not ck: ok(False, f'{tag} F2 KR: could not seed a Check your testimony step')
+            else:
+                pg.evaluate(GO, '#/'); pg.wait_for_timeout(150); c = pg.evaluate(HF)
+                left = pg.evaluate("t => { const a = Math.abs(t - Date.now()), h = Math.floor(a / 36e5), m = Math.floor((a % 36e5) / 6e4); return h ? h + ' hr' + (m ? ' ' + m + ' min' : '') : m + ' min'; }", ck['due'])
+                r = [x for x in c['rows'] if x['id'] == ck['id']] or ([{'text': c['clock'], 'time': c['clock'].split(' | ')[0], 'hot': c['clockHot']}] if c['firstId'] == ck['id'] else [])
+                ok(r and r[0]['time'] == left and r[0]['hot'] and '9 hr' not in r[0]['text'], f"{tag} F2 KR: the check's row counts down to its letter's deadline, {left} in coral [{(r[0]['time'] + ' / ' + r[0]['text'][:50]) if r else 'no row'}]")
+                ok('9 hr' not in c['lede'], f"{tag} F2 KR: the sentence never says 9 hr [{c['lede'][:110]}]")
+                pg.evaluate(GO, '#/do/' + pg.evaluate('encodeURIComponent', ck['id'])); pg.wait_for_timeout(150)
+                due = pg.evaluate("() => (document.querySelector('main .act-h .due, main .due') || {}).innerText || ''")
+                ok(f'{left} left' in due, f"{tag} F2 KR: the check page says the same time left [{due.replace(chr(10), ' | ')}]")
+            ok(not errs and not bad, f'{tag} F2 KR: no errors {errs[:2]}'); ctx.close()
+            # F5: James's bill at risk: the sentence's bill name links to the ask; the ask's row carries the amber tag in words
+            ctx, pg, errs, bad = openF('JM', w, hgt, var); c = pg.evaluate(HF)
+            ask = pg.evaluate("() => { const x = window.__staff8.ctx.steps().find(s => s.kind === 'ask' && /SB 11\\b/.test(s.no)); return x ? x.id : ''; }")
+            ok(c['links'] and c['links'][0][0] == 'Wildfire hazard map and brush clearing · SB 11' and c['links'][0][1] == '#/do/' + ask, f"{tag} F5 JM: the at-risk sentence's bill name is the link to its ask {c['links']}")
+            r = [x for x in c['rows'] if x['id'] == ask]
+            ok(r and r[0]['tag'] == 'Stops Thu if not heard' and r[0]['tagOut'] == 0, f"{tag} F5 JM: the ask's row carries the amber tag, inside the row [{r[0]['tag'] if r else 'no row'}]")
+            if r:
+                col = pg.evaluate("() => getComputedStyle(document.querySelector('main .home-tag')).color"); ok(col == gold_of(pg), f'{tag} F5 JM: the tag is amber ({col})')
+            if c['links']:
+                pg.click('main .lede a'); pg.wait_for_function(f"() => location.hash === {('#/do/' + ask)!r}", timeout=8000)
+                ok(pg.evaluate('location.hash') == '#/do/' + ask, f'{tag} F5 JM: the link opens the ask')
+            ok(not errs and not bad and c['side'] <= 0, f'{tag} F5 JM: no errors, no sideways scroll {errs[:2]}')
+            if SHOTS and var == 'guide': os.makedirs(OUT, exist_ok=True); pg.goto(f'{BASE}/staff8.html?demo=1&as=JM&home=guide'); pg.wait_for_selector('html[data-ready]'); pg.evaluate(FONTS); pg.wait_for_timeout(300); pg.screenshot(path=os.path.join(OUT, f'home-F5-JM-{w}.png'), full_page=True)
+            ctx.close()
+    # ================= G. R-431 last pass (HOME): ONE rule for a step's state, time and words (parts.js isOffered, heldOf, stepWhen) =================
+    # Kris opposes SB 3025 (its approved letter is held), then Nate gives the lead to James. A held letter's File step is offered to nobody: Kris's
+    # Home and Your steps list her Check your testimony (59 min, coral) and never File testimony; once James checks it she has neither, and her
+    # headline and sentence count neither; James's FIRST card is the check and his Waiting on others leaves the letter out (X4); a waiting row
+    # that names the held letter says "Waiting on James to check it". The rail's This week wears the bill page's chip and heldOf's line.
+    G_HOME = """() => { const m = document.querySelector('main'), t = e => e ? e.textContent.replace(/\\s+/g, ' ').trim() : '';
+      const ids = [...new Set([...m.querySelectorAll('.home-cards > li[data-id], [data-list="todo"] > li[data-id]')].map(li => li.dataset.id))];
+      return { ids, h1: t(m.querySelector('h1')), lede: t(m.querySelector('.lede')), first: m.querySelector('.home-cards > li')?.dataset.id || '', text: m.innerText,
+        rows: [...m.querySelectorAll('[data-list="todo"] > li, .home-cards > li')].map(li => [li.dataset.id, ((li.querySelector('.then-w, .row-r, .clock b') || {}).textContent || '').trim(), !!li.querySelector('.hot')]),
+        wait: [...m.querySelectorAll('#homeWaiting .row, #hlWait + .home-rows .row')].map(t), week: t(m.querySelector('.wk')),
+        side: document.documentElement.scrollWidth - innerWidth }; }"""
+    # Your steps, and beside it on a laptop's List Home the list's own rows (that page then holds only the steps the list does not)
+    G_LATER = "() => [...document.querySelectorAll('main .hlt [data-id], main .hl-list [data-list=\"todo\"] > li[data-id]')].map(li => [li.dataset.id, li.innerText.replace(/\\n+/g, ' | ')])"
+    G_SB = """() => { const x = window.__staff8.ctx, S = x.S, b = S.bills.find(b => b.bill_number.replace(/\\s/g, '') === 'SB3025'), d = (S.drafts[b.id] || []).find(x => x.status === 'approved');
+      return { file: 't-SB3025-' + d.hearing_id, ck: 'ck-SB3025-' + d.hearing_id }; }"""
+    def g_home(pg, T, who, var):
+        pg.evaluate(GO, '#/'); pg.wait_for_timeout(150); c = pg.evaluate(G_HOME); want = pg.evaluate(WANT)
+        ok(c['ids'] == [i for i in want['ids'] if i in c['ids']] and not [i for i in want['ids'] if i not in c['ids'] and not i.startswith('h-')] and c['side'] <= 0,
+           f"{T} {who} {var}: Home holds staff7's model asked with the steps it offers ({c['ids']} / {want['ids']})")
+        return c
+    # the team line counts the rows Team lists under "Late or due within a day" (today.js teamLateRows, the rows of team.js teamRows): after a hold
+    # the held File step is left out and its checker's Check your testimony counted instead (Home said 6 for James where Team listed 5, 3 for Kris
+    # where it listed 4)
+    G_TEAMN = "() => { const t = (document.querySelector('.home-team') || {}).textContent || ''; const m = t.match(/^\\s*(\\d+) of your teammates/); return m ? +m[1] : (t ? 0 : -1); }"
+    G_TEAMLIST = "() => { const t = (document.querySelector('#teamLateH') || {}).textContent || ''; const m = t.match(/(\\d+)\\s*$/); return t ? (m ? +m[1] : 0) : -1; }"
+    def g_team(pg, T, who):
+        pg.evaluate(GO, '#/'); pg.wait_for_timeout(150); hn = pg.evaluate(G_TEAMN)
+        pg.evaluate(GO, '#/team'); pg.wait_for_selector('#teamLateH', timeout=15000); pg.wait_for_timeout(150); tn = pg.evaluate(G_TEAMLIST)
+        pg.evaluate(GO, '#/'); pg.wait_for_timeout(150)
+        ok(hn >= 0 and hn == tn, f"{T} {who}: Home's team line counts what Team lists under Late or due within a day (Home {hn} / Team {tn})")
+    # X4's other half, which no practice person reaches (only the checker had the held letter in Waiting on others): today.js waitRow, asked
+    # with SB 3025's held letter for four people, says "Waiting on <checker> to check it · needed in …" to all but the checker, who has it as
+    # their own Check your testimony
+    G_WAIT = """async () => { const t = await import('/staff8/today.js'), x = window.__staff8.ctx, S = x.S;
+      const b = S.bills.find(b => b.bill_number.replace(/\\s/g, '') === 'SB3025'), d = (S.drafts[b.id] || []).find(d => d.status === 'approved');
+      const h = (S.hearings || []).find(h => h.id === d.hearing_id), by = f => (S.advocates || []).find(a => (a.full_name || '').startsWith(f));
+      const w = { id: 'w-unit', kind: 'letter', b, h, d, name: 'State program to forgive medical debt', no: 'SB 3025', who: 'Nate', at: null }, out = {};
+      for (const f of ['Kris', 'James', 'Nate', 'Kevin']) { const r = t.waitRow(w, by(f), x); out[f] = r.length ? r[0].line : ''; }
+      return out; }"""
+    def g_wait(pg, T, checker):
+        ww = pg.evaluate(G_WAIT)
+        ok(all((ww[f] == '') if f == checker else re.match(rf'^Waiting on {checker} to check it · needed in \d+ min$', ww[f]) for f in ww),
+           f"{T} waitRow (X4): the held SB 3025 waits on {checker} for everyone but {checker}, who checks it {ww}")
+    for w, hgt in [(1440, 900), (390, 844)]:
+        for var in ['guide', 'list']:
+            T = f'G {w}x{hgt} {var}'
+            ctx, pg, errs, bad = openF('KR', w, hgt, var); sb = pg.evaluate(G_SB)
+            pg.evaluate(GO, '#/bill/SB3025'); pg.wait_for_timeout(200)
+            pg.locator('#b8EditGo').click(); pg.wait_for_timeout(150); pg.locator('#b8p-oppose').check(); pg.locator('#b8Save').click(); pg.wait_for_timeout(700)
+            c = g_home(pg, T, 'KR', var); r = [x for x in c['rows'] if x[0] == sb['ck']]
+            ok(sb['file'] not in c['ids'] and r and r[0][1] in ('59 min', '59 min left') and r[0][2] and 'due now' not in c['lede'] and 'File testimony · State program to forgive medical debt' not in c['text'],
+               f"{T} KR after Oppose: Check your testimony 59 min in coral, never the held File step [{r} ; {c['lede'][:110]}]")
+            pg.evaluate(GO, '#/later'); pg.wait_for_timeout(120); yl = pg.evaluate(G_LATER)
+            ok(any(i == sb['ck'] and (x.endswith('10:00 AM') or x.endswith('59 min')) for i, x in yl) and not any(i == sb['file'] for i, x in yl), f"{T} KR Your steps: the check at 10:00 AM, no File step {[x for x in yl if 'SB 3025' in x[1]]}")
+            g_wait(pg, T, 'Kris')
+            # Nate gives the lead to James (the practice store goes along in the tab)
+            pg.goto(f'{BASE}/staff8.html?demo=1&as=NT&home={var}#/bill/SB3025'); pg.wait_for_selector('html[data-ready]', timeout=60000); pg.wait_for_timeout(250)
+            pg.locator('#b8EditGo').click(); pg.wait_for_timeout(150)
+            jm = pg.evaluate("() => { const o = [...document.querySelectorAll('#b8Lead option')].find(x => x.textContent.trim() === 'James'); return o ? o.value : ''; }")
+            pg.select_option('#b8Lead', jm); pg.locator('#b8Save').click(); pg.wait_for_timeout(700)
+            c = g_home(pg, T, 'NT', var)
+            ok(not any('SB 3025' in x and 'approve' in x for x in c['wait']) and sb['file'] not in c['ids'], f"{T} NT: nothing says the held SB 3025 waits on an approval {c['wait']}")
+            g_wait(pg, T, 'James'); g_team(pg, T, 'NT')
+            pg.goto(f'{BASE}/staff8.html?demo=1&as=JM&home={var}#/'); pg.wait_for_selector('html[data-ready]', timeout=60000); pg.wait_for_timeout(250)
+            c = g_home(pg, T, 'JM', var)
+            ok(c['first'] == sb['ck'] and not any('SB 3025' in x for x in c['wait']), f"{T} JM (X4): his FIRST card is the check and Waiting on others leaves SB 3025 out [{c['first']} ; {c['wait']}]")
+            g_team(pg, T, 'JM')
+            pg.evaluate(GO, '#/later'); pg.wait_for_timeout(120); yl = pg.evaluate(G_LATER)
+            ok(any(i == sb['ck'] for i, x in yl), f"{T} JM Your steps: Check your testimony SB 3025 {[x for x in yl if 'SB 3025' in x[1]]}")
+            pg.goto(f'{BASE}/staff8.html?demo=1&as=KR&home={var}#/'); pg.wait_for_selector('html[data-ready]', timeout=60000); pg.wait_for_timeout(250)
+            c = g_home(pg, T, 'KR', var)
+            ok(sb['file'] not in c['ids'] and sb['ck'] not in c['ids'] and 'due now' not in c['lede'] and all('Waiting on James to check it' in x for x in c['wait'] if 'SB 3025' in x and 'publish' not in x) and not any('SB 3025' in x and 'approve' in x for x in c['wait']),
+               f"{T} KR after the lead moved (X2): no File and no check row for SB 3025, and the sentence counts neither [{c['lede'][:110]} ; {[x for x in c['wait'] if 'SB 3025' in x]}]")
+            if var == 'guide' and w == 1440:
+                ok(all(x in c['week'] for x in ['Held until checked', 'State program to forgive medical debt · SB 3025', 'Filing is held until James checks it']), f"{T} KR This week: the held letter wears the chip and heldOf's line [{c['week'][:200]}]")
+            g_team(pg, T, 'KR')
+            pg.evaluate(GO, '#/later'); pg.wait_for_timeout(120); yl = pg.evaluate(G_LATER)
+            ok(not any('SB 3025' in x for i, x in yl), f"{T} KR Your steps after the lead moved: nothing on SB 3025 {[x for x in yl if 'SB 3025' in x[1]]}")
+            ok(not errs and not bad, f'{T} no errors {errs[:2]} {bad[:2]}')
+            if SHOTS and var == 'guide': os.makedirs(OUT, exist_ok=True); pg.evaluate(GO, '#/'); pg.wait_for_timeout(200); pg.screenshot(path=os.path.join(OUT, f'home-G-KR-after-lead-{w}.png'), full_page=True)
+            ctx.close()
     br.close()
 
 n = len(res); bad_n = res.count(False)

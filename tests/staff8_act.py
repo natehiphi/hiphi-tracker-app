@@ -5,7 +5,8 @@
 #   NT  Ask for a hearing, one committee across its bills: the bills listed, one email, Asked. for all of them, Undo
 #   KV  Follow up (SB 2175), Followed up., Undo; the chair's reply (will schedule, Undo; said no) -> Decide what next -> Ask the vice chair
 #       (Asked the vice chair., Undo) and Leave it for now (Undo)
-#   KR  Check your testimony (seeded: the position changed after approval): Change the letter and Undo; Keep it as written and Undo;
+#   KR  Check your testimony (seeded: the position changed after approval): Change the letter and Undo; Keep it as written and Undo; its box
+#       is the rule's tone and time, and the File step it holds is offered to nobody (R-431 last pass, parts.js toneOf, stepWhen, isOffered);
 #       Set position and issue (seeded: a bill KR tracked and leads, with no position): a position with Undo, an issue with Undo, Done
 # On every page: no page error, no console error, no outside request (Google Fonts aside), no sideways scroll, exactly one visible h1,
 # at most one filled button in view, and at 390 wide every visible button and link in <main> at least 44px tall (inline links in text aside).
@@ -262,6 +263,11 @@ with sync_playwright() as p:
                     sid = ck['id']; go('#/do/' + enc(sid)); wait('#ckChange'); check('Check your testimony (now the other side)')
                     ok('It is now Oppose' in text('.act-lede .lede') and pg.locator('#ckKeep').count() == 0, f'{T} check: says the change; no Keep across sides ({text(".act-lede .lede")})')
                     shot('check')
+                    # R-431 last pass (the rule, parts.js): the check's box is toneOf's colour and its time is stepWhen's; the File step it holds is offered to nobody
+                    r = pg.evaluate("""async id => { const P = await import('/staff8/parts.js'), st = window.__staff8.ctx.steps(), f = st.find(s => s.kind === 'file' && s.bill.id === id), c = st.find(s => s.kind === 'check' && s.bill.id === id);
+                      return { box: (document.querySelector('main .act-h .due') || {}).className || '', tone: c ? P.toneOf(c) : '', cwhen: c ? P.stepWhen(c) : '', file: !!f, offered: f ? P.isOffered(f) : null, when: f ? P.stepWhen(f) : '' }; }""", ck['bill'])
+                    ok(r['tone'] in r['box'].split() and r['cwhen'].startswith('due ') and (not r['file'] or (r['offered'] is False and r['when'].startswith('held until'))),
+                       f"{T} check (the rule): the box is toneOf's {r['tone']} ({r['box']}), {r['cwhen']!r}; the held File step is not offered ({r['file']}, {r['when']!r})")
                     pg.click('#ckChange'); hash_is("!h.startsWith('#/do/ck-')")
                     ok(toast().startswith('Sent back to writing.'), f'{T} check: Change the letter ({toast()}) -> {pg.evaluate("location.hash")[:40]}')
                     ok(not has(sid), f'{T} check: the step is off the list')

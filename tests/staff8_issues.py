@@ -39,7 +39,7 @@ KR_ISSUE = '9a70eb2b-91c3-4df0-a963-251b6401b2cd'  # KR leads it: SNAP nutrition
 # 1:10 PM", "6 hr 59 min", "59 min", "23 hours"). Colours are tokens.css --gold (late, still accepted) and --coral (within hours).
 DUE_LINES = [('KR', 'e336663a-0a6b-4dd2-a313-8f6ba0de2d10', 'Late · until 1:10 PM', 'late'),            # HB 1562: late, still accepted
              ('KR', 'b636541e-aef7-46e8-8a99-fb4b0cf38b50', 'Due today 4:00 PM · 6 hr 59 min left', ''),   # HB 2116
-             ('KR', '8b1a1b4d-0699-4d8a-970e-4c4ff8d84a1f', 'Due today 10:00 AM · 59 min left', 'hot'),    # SB 3025, within hours
+             ('KR', '8b1a1b4d-0699-4d8a-970e-4c4ff8d84a1f', 'Due now: the Capitol’s deadline is today 10:00 AM', 'hot'),    # SB 3025: her File step's own time has gone (R-431 last pass: stepWhen, as its page's "File now")
              ('JM', JM_RISK, 'Due tomorrow 8:30 AM · 23 hours left', '')]                                 # SB 11's ask
 GOLD, CORAL = 'rgb(125, 91, 12)', 'rgb(194, 60, 28)'
 DUE = """() => { const d = document.querySelector('#issPane .iss-due') || document.querySelector('main .iss-due'); if (!d) return null; const m = d.querySelector('.state');
@@ -406,6 +406,42 @@ with sync_playwright() as p:
                 ok(False, f'{tag} changing an issue stopped: {str(e)[:300]}')
             if who in ('KR', 'NT', 'JS'): check(pg, errs, bad, tag, f'#/issue/{KR_ISSUE} after the changes', phone)
             ctx.close()
+    # ---- R-431 last pass (HOME): the issue page's move and its time ask parts.js's one rule. Kris opposes SB 3025 (its approved letter is held):
+    # her move is Check your testimony, counting down to the letter's deadline (never "Due today 12:00 AM · 9 hr left", never File testimony);
+    # once Nate gives the lead to James it is James's move and Kris has none on that bill. Kevin's SB 3076, and HB 1523 after Take it back, are
+    # "Due now: the Capitol’s deadline is today ..." in coral, as their step pages' "Resubmit now" / "Send for approval now".
+    MOVE = """() => { const a = document.querySelector('main .iss-acts'); if (!a) return null; const b = a.querySelector('.btn'), d = a.querySelector('.iss-due');
+      return { btn: b ? b.innerText.trim() : '', href: b ? b.getAttribute('href') : '', due: d ? d.innerText.replace(/\\s+/g, ' ').trim() : '', hot: !!d && d.classList.contains('hot') }; }"""
+    SB_ISSUE, KV_ISSUE, HB_ISSUE = '8b1a1b4d-0699-4d8a-970e-4c4ff8d84a1f', 'a26e0f87-9d98-4b8e-a326-517f0ec6aa7f', '257867b0-ada6-476b-8eaa-a4914e52da1c'
+    def gopen(who, w, hgt, h):
+        ctx = br.new_context(viewport={'width': w, 'height': hgt}); pg = ctx.new_page(); errs = []
+        pg.on('pageerror', lambda e, errs=errs: errs.append(str(e)))
+        pg.goto(f'{BASE}/staff8.html?demo=1&as={who}{h}'); pg.wait_for_selector('html[data-ready]', timeout=60000); pg.wait_for_timeout(300)
+        return ctx, pg, errs
+    for w, hgt in [(1440, 900), (390, 844)]:
+        T = f'G {w}x{hgt}'
+        ctx, pg, errs = gopen('KR', w, hgt, '#/bill/SB3025')
+        pg.locator('#b8EditGo').click(); pg.wait_for_timeout(150); pg.locator('#b8p-oppose').check(); pg.locator('#b8Save').click(); pg.wait_for_timeout(700)
+        pg.evaluate(GO, f'#/issue/{SB_ISSUE}'); m = pg.evaluate(MOVE)
+        ok(m and m['btn'] == 'Check your testimony · SB 3025' and m['href'].startswith('#/do/ck-SB3025-') and m['due'] == 'Due today 10:00 AM · 59 min left' and m['hot'],
+           f'{T} KR after Oppose: the move is the check, 59 min to the letter\'s deadline, in coral ({m})')
+        pg.goto(f'{BASE}/staff8.html?demo=1&as=NT#/bill/SB3025'); pg.wait_for_selector('html[data-ready]', timeout=60000); pg.wait_for_timeout(250)
+        pg.locator('#b8EditGo').click(); pg.wait_for_timeout(150)
+        jm = pg.evaluate("() => { const o = [...document.querySelectorAll('#b8Lead option')].find(x => x.textContent.trim() === 'James'); return o ? o.value : ''; }")
+        pg.select_option('#b8Lead', jm); pg.locator('#b8Save').click(); pg.wait_for_timeout(700)
+        pg.goto(f'{BASE}/staff8.html?demo=1&as=JM#/issue/{SB_ISSUE}'); pg.wait_for_selector('html[data-ready]', timeout=60000); pg.wait_for_timeout(250); m = pg.evaluate(MOVE)
+        ok(m and m['btn'] == 'Check your testimony · SB 3025' and m['due'] == 'Due today 10:00 AM · 59 min left', f'{T} JM after the lead moved: the check is his move ({m})')
+        pg.goto(f'{BASE}/staff8.html?demo=1&as=KR#/issue/{SB_ISSUE}'); pg.wait_for_selector('html[data-ready]', timeout=60000); pg.wait_for_timeout(250); m = pg.evaluate(MOVE)
+        ok(not m or 'SB 3025' not in m['btn'], f'{T} KR after the lead moved: the held File step is never her move ({m})')
+        ok(not errs, f'{T} KR, NT, JM: no page error {errs[:2]}'); ctx.close()
+        ctx, pg, errs = gopen('KV', w, hgt, f'#/issue/{KV_ISSUE}'); m = pg.evaluate(MOVE)
+        ok(m and m['btn'] == 'Resubmit testimony · SB 3076' and m['due'] == 'Due now: the Capitol’s deadline is today 2:00 PM' and m['hot'], f'{T} KV SB 3076: due now, in coral ({m})')
+        lt = pg.evaluate("""() => { const S = window.__staff8.ctx.S, b = S.bills.find(b => b.bill_number.replace(/\\s/g, '') === 'HB1523'), d = (S.drafts[b.id] || []).find(x => x.status === 'review'); return '#/letter/' + b.id + '/' + d.hearing_id; }""")
+        pg.evaluate(GO, lt); pg.locator('main .lt [data-act="take-back"]:visible').first.click()
+        pg.wait_for_function("() => document.querySelector('main .lt')?.dataset.stage === '2'", timeout=8000); pg.wait_for_timeout(150)
+        pg.evaluate(GO, f'#/issue/{HB_ISSUE}'); m = pg.evaluate(MOVE)
+        ok(m and m['btn'] == 'Write testimony · HB 1523' and m['due'] == 'Due now: the Capitol’s deadline is today 3:00 PM' and m['hot'], f'{T} KV HB 1523 after Take it back: due now, in coral ({m})')
+        ok(not errs, f'{T} KV: no page error {errs[:2]}'); ctx.close()
     br.close()
 
 n = len(res); bad_n = res.count(False)

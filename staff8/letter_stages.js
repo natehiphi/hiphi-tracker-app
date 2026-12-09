@@ -8,7 +8,7 @@ import { cmteWords, first, approverLine } from '../staff7/steps.js';
 import { draftFor, http } from '../staff7/bill_words.js';
 import { formAnswers, goingIds, goingNames, pdfUrl } from '../staff7/do_file.js';
 import { holdFor, checkId } from '../staff7/do_check.js';
-import { esc, btn, ic, dayTime, stateMark, stateOf, person, section, kv, billText, quiet } from './parts.js';
+import { esc, btn, ic, dayTime, stateMark, stateOf, person, section, kv, billText, quiet, nowOf, toneOf, posWords } from './parts.js';
 import { noLetterWords } from './calendar_model.js';   // the bill page's own words for a bill with no testimony planned
 
 export const STAGES = ['The notice', 'Write', 'Approval', 'File', 'Filed'];
@@ -45,9 +45,11 @@ export function approves(m) {
 // ---- where it stands, for everyone who does not hold the step: "With Kris or Nate for approval · needed by today 11:00 AM" ----
 export function standsWords(m) {
   const { st, bs } = m, w = bs?.whose || { words: 'someone' }, c = m.clockOf, you = !!w.you, N = cap(w.words);
+  if (m.heldAtFile && m.hold) return m.hold.line;   // held (parts.js heldOf): never "<name> files it" (R-431 F1)
   if (bs?.nobody) return 'No owner yet';
   const late = c?.late && c.until != null ? `late, still accepted until ${dayTime(c.until)}` : '';
-  const t = c?.at != null ? dayTime(c.at) : '', tail = (word, alt) => (late ? ` · ${late}` : t ? ` · ${word} ${t}` : alt || '');
+  // the team's own time gone (nowOf): "needed now", "due now", as the due box beside it says "Approve now" (R-431 F7)
+  const t = c?.at != null ? dayTime(c.at) : '', now = nowOf(c), tail = (word, alt) => (late ? ` · ${late}` : now ? ` · ${word === 'by' ? 'due' : word.replace(/ by$/, '')} now` : t ? ` · ${word} ${t}` : alt || '');
   switch (st.base) {
     case 'not-started': return `${N} ${you ? 'have' : 'has'} not started it${tail('send for approval by')}`;
     case 'writing': return `${N} ${you ? 'are' : 'is'} writing${tail('due')}`;
@@ -61,7 +63,7 @@ export function standsWords(m) {
 }
 // a letter that is not planned (m.planned false: a bill we only monitor, or with no position, with no letter sent) is nobody's: the bill
 // page's own words, in the bill page's quiet line, instead of whose it is and a time (R-431 fix round, WALKL-1)
-const stands = m => (m.planned === false ? quiet(noLetterWords(m.b), { icon: 'file-text' }) : `<p class="lt-stands">${stateMark(m.st.key, { label: standsWords(m) })}</p>`);
+const stands = m => (m.planned === false ? quiet(noLetterWords(m.b), { icon: 'file-text' }) : `<p class="lt-stands">${stateMark(m.heldAtFile && m.hold ? 'held' : m.st.key, { label: standsWords(m) })}</p>`);
 // a bill nobody leads: Team's Give to for this one bill (#/team/give/<bill id>, R-431), in this app
 const giveHref = b => `#/team/give/${encodeURIComponent(b.id)}`;
 const noOwner = m => (m.bs?.nobody && m.planned !== false ? `<p class="lt-fnote">Nobody leads ${esc(noOnly(m.b))} yet. <a href="${esc(giveHref(m.b))}">Give it to someone</a></p>` : '');
@@ -90,7 +92,8 @@ function docRow(m, { words = '' } = {}) {
   const line = !d ? 'The letter is not made yet.' : !docOK(d) ? 'The letter’s link is missing.' : words || `${startedFrom(d)} · a Google Doc`;
   return `<div class="lt-doc">${ic('file-text')}<div class="lt-doc-m"><b>${esc(name)}</b><span>${esc(line)}</span></div>${docOK(d) ? btn({ label: 'Open the letter', kind: 'quiet', act: 'open-doc', newTab: true }) : ''}</div>`;
 }
-const posLine = m => `<p class="lt-pos">HIPHI’s position on ${esc(noOnly(m.b))} is <b>${esc(posName(m.b))}</b>. The letter argues that.</p>`;
+// a held letter argues the old position (its note says which), so it is never said to argue the new one
+const posLine = m => `<p class="lt-pos">HIPHI’s position on ${esc(noOnly(m.b))} is <b>${esc(posName(m.b))}</b>.${m.hold ? '' : ' The letter argues that.'}</p>`;
 const posName = b => (POSITIONS.find(p => p[0] === b.position) || [])[1] || 'not set yet';
 function points(m) {
   const tp = (m.b.talking_points || []).filter(Boolean); if (!tp.length) return '';
@@ -99,7 +102,10 @@ function points(m) {
 const note = (title, html, tone = 'gold') => `<div class="lt-note ${tone}">${ic(tone === 'gold' ? 'corner-up-left' : tone === 'hold' ? 'triangle-alert' : 'check')}<div><b>${esc(title)}</b>${html}</div></div>`;
 const backNote = m => (m.st.sentBack && m.d?.review_note ? note('Sent back with a note', `<p>${esc(m.d.review_note)}</p>`) : '');
 const staleNote = m => (m.st.stale ? `<div class="lt-note hold">${ic('triangle-alert')}<div><b>The bill has changed since this letter was written</b><p>${m.b.current_version ? `It is now ${esc(m.b.current_version)}. ` : ''}Check that the letter still fits before it goes further.</p></div></div>` : '');
-function approvedLines(d, me) {
+/** approvedLines(draft, me) -> ["Nate approved it Sun 11:00 PM.", "Jess gave it the second look today 3:00 AM."]: who approved a letter and
+ *  when, and only when there was one, who gave it the second look and when. The letter page and Check your testimony both say it with
+ *  this, so one approval has one time (R-431 F4). */
+export function approvedLines(d, me) {
   if (!d) return [];
   const out = [];
   if (d.approved_by) out.push(`${cap(nameOf(d.approved_by, me))} approved it${d.approved_at ? ` ${dayTime(d.approved_at)}` : ''}.`);
@@ -154,13 +160,27 @@ function write(m, o) {
 }
 
 // ---- 3 Approval ----
+// ---- a held letter (R-431 F1, X1, X6): HIPHI's position changed after it was approved (or sent for approval), so it is not filed until it is
+// checked (parts.js heldOf, staff7/do_check.js holdFor). Every viewer reads the same File stage: heldOf's one line naming who checks it ("Filing
+// is held until James checks it.") as its heading, and what changed; never "ready to file" or "<name> files it". Only the holder of the step Check your testimony (staff7's
+// checkSteps: whoever checks it) gets its button.
+function holdNote(m) {
+  const x = m.hold?.hold; if (!x) return '';
+  return note(`HIPHI’s position changed after this letter was ${x.waiting ? 'sent for approval' : 'approved'}`, `<p>${esc(`${x.waiting ? 'Sent for approval' : 'Approved'} when HIPHI’s position was ${posWords(x.from)}. It is now ${posWords(x.to)}.`)}</p>`, 'hold');
+}
+function heldPane(m, o) {
+  const { b, h, d, me } = m, ck = checkId(b, h), mine = !!o.ctx?.steps?.().some(s => s.kind === 'check' && s.id === ck);
+  return `${h2(m.hold?.line || 'Filing is held.')}${sub(esc(approvedLines(d, me).join(' ')))}${holdNote(m)}${docRow(m, { words: 'The approved letter · a Google Doc' })}`   // heldOf's line is the heading: said once
+    + (mine ? foot(`<div class="acts">${btn({ label: 'Check your testimony', kind: 'filled', href: '#/do/' + encodeURIComponent(ck) })}</div>`) : '');
+}
+
 function approval(m, o) {
   const { d, me } = m, W = m.writer ? first(m.writer) : 'The writer', second = m.st.base === 'second';
   if (o.looking) return `${h2('Approved.')}${sub(esc(approvedLines(d, me).join(' ')))}${docRow(m)}`;
   const sent = d?.submitted_at ? `${cap(nameOf(m.writer?.id, me))} wrote ${m.writer?.id === me.id ? 'it' : 'this'} and sent it for approval ${dayTime(d.submitted_at)}.` : '';
   const facts = [sent, second ? approvedLines(d, me)[0] || '' : ''].filter(Boolean).join(' ');
   if (m.held && m.step.kind !== 'stale' ? ['approve', 'second'].includes(m.step.kind) : m.held) {
-    return `${h2(second ? 'Give it a second look.' : 'Read it, then approve it or send it back.')}${sub(esc([facts, why(m)].filter(Boolean).join(' ')))}${staleNote(m)}
+    return `${h2(second ? 'Give it a second look.' : 'Read it, then approve it or send it back.')}${sub(esc([facts, why(m)].filter(Boolean).join(' ')))}${staleNote(m)}${holdNote(m)}
       ${docRow(m, { words: 'Read it in its Google Doc, then come back here.' })}${posLine(m)}${points(m)}
       <div class="lt-back" id="ltBack" hidden><label for="ltNote">What should change?</label><textarea id="ltNote" rows="4" aria-describedby="ltNoteErr" aria-required="true" placeholder="Say what to change. A note is required to send it back."></textarea>
         <p class="lt-err" id="ltNoteErr" hidden>${ic('circle-alert')}<span>Write what should change, so ${esc(W)} knows.</span></p></div>
@@ -170,7 +190,7 @@ function approval(m, o) {
   const iWrote = d?.submitted_by === me.id, iApproved = d?.approved_by === me.id;
   const head = iApproved && second ? 'Approved. A second look comes next.' : iWrote ? 'Waiting for approval.' : second ? 'Waiting for a second look.' : 'Waiting for approval.';
   const take = iWrote && d.status === 'review' ? `<div class="acts">${btn({ label: 'Take it back', kind: 'quiet', act: 'take-back', icon: 'undo-2' })}</div><p class="lt-fnote">You can change it and send it again. The approver is not told.</p>${err}` : '';
-  return `${h2(head)}${stands(m)}${sub(esc(facts))}${staleNote(m)}${docRow(m)}${take}`;
+  return `${h2(head)}${stands(m)}${sub(esc(facts))}${staleNote(m)}${holdNote(m)}${docRow(m)}${take}`;
 }
 
 // ---- 4 File ----
@@ -185,14 +205,13 @@ function file(m, o) {
   const { d, b, h, me } = m, W = m.writer ? first(m.writer) : 'The writer';
   if (m.st.base === 'missed') return missed(m, o);
   if (o.looking) return `${h2('Filed on the Capitol’s site.')}${sub(esc(d?.filed_by ? `${cap(nameOf(d.filed_by, me))} filed it${d.filed_at ? ` ${at(d.filed_at)}` : ''}.` : 'It is on record as filed.'))}${docRow(m)}`;
+  if (m.heldAtFile) return heldPane(m, o);   // before whose step it is: held is the same for every viewer (R-431 X1)
   const approved = approvedLines(d, me).join(' ');
   if (!m.held) {
     const mineApproval = d?.approved_by === me.id || d?.second_approved_by === me.id, filer = m.bs?.whose?.words || W;
     return `${h2(mineApproval ? `Approved. It goes to ${filer === 'you' ? 'you' : filer} to file.` : 'Approved and ready to file.')}${stands(m)}${noOwner(m, o.ctx)}${sub(esc(approved))}${staleNote(m)}${docRow(m, { words: 'The approved letter · a Google Doc' })}`;
   }
-  const hold = holdFor(b, d);
-  if (hold) return `${h2('Filing is held.')}<div class="lt-note hold">${ic('triangle-alert')}<div><b>HIPHI’s position changed after this letter was approved</b><p>Check the letter against the new position before it is filed.</p></div></div>
-    ${docRow(m, { words: 'The approved letter · a Google Doc' })}${foot(`<div class="acts">${btn({ label: 'Check your testimony', kind: 'filled', href: '#/do/' + encodeURIComponent(checkId(b, h)) })}</div>`)}`;
+  if (holdFor(b, d)) return heldPane(m, o);   // the data changed under the page: still never offered to file
   const ans = formAnswers({ bill: b, hearing: h, draft: d }), pos = String(ans[0]?.value || '').replace(/^Choose: /, ''), copies = ans.filter(a => a.copy);
   const code = codesOf(h.committee).join('/');
   const rows = [
@@ -203,7 +222,7 @@ function file(m, o) {
   ];
   // spec 6.4 (R-431 fix round, WALKL-5, replacing R-430 fix round 2's L1 trade): the Capitol's page is opened once, from row 2, and the
   // foot holds one button, "I filed it", always the filled one; coral only when the deadline is within hours
-  const fill = m.clockOf && (m.clockOf.at ?? Infinity) - Date.now() < 4 * 36e5 && !m.clockOf.late ? 'hot' : 'filled';
+  const fill = toneOf(m.clockOf) === 'hot' ? 'hot' : 'filled';   // within hours, or the team's own time gone (R-431 F7); amber late stays green
   return `${h2('File it on the Capitol’s site.')}${sub(`Testimony goes in on capitol.hawaii.gov, not here. Three steps, then come back and say it went.${approved ? ` ${esc(approved)}` : ''}`)}${staleNote(m)}
     <ol class="lt-steps">${rows.map(([t, s, a], i) => `<li${i === 2 ? ' class="wide"' : ''}><b aria-hidden="true">${i + 1}</b><div class="lt-step-m"><h3>${esc(t)}</h3><p>${s}</p></div><div class="lt-step-a">${a}</div></li>`).join('')}</ol>
     ${foot(`<div class="acts lt-file-acts">${btn({ label: 'I filed it', kind: fill, act: 'file', icon: 'check', big: true })}</div>`,

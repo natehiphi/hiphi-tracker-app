@@ -29,7 +29,7 @@ import { eCig } from '../staff7/issues.js';
 import { publicKeeps, positionSavedNote } from '../staff7/public_data.js';
 import { esc, btn, backBar } from './parts.js';
 import { ui, headHTML, whereHTML, hearingsHTML, testimonyHTML, notesHTML, publicHTML, legHTML, factsHTML,
-  editHTML, issuesHTML, issueChips, trackedHTML, mayEdit, realLeads, editDirty, pubDiff, posLabel } from './bill_view.js';
+  editHTML, issuesHTML, issueChips, trackedHTML, mayEdit, realLeads, editDirty, pubDiff, posLabel, heldOn, noteStay } from './bill_view.js';
 
 const spaced = n => String(n || '').replace(/^([A-Z]+)(\d)/, '$1 $2');   // "HB9999" -> "HB 9999"
 const $ = id => document.getElementById(id);
@@ -77,6 +77,7 @@ export function page(route, ctx) {
   if (!b) return missing(ref, ctx);
   if (ui.edit && (ui.edit.id !== b.id || !mayEdit(b, ctx.me))) ui.edit = null;   // a form open on another bill, or one this person may not use, is dropped
   if (ui.iss && ui.iss.id !== b.id) ui.iss = null;
+  if (ui.stay && ui.stay.id !== b.id) ui.stay = null;   // what a lead change left where it was is said on that bill's page only
   const html = `<div class="wrap bill8" data-bill="${esc(b.id)}">${backBar(ctx)}${headHTML(b, ctx)}${trackedHTML(b, ctx)}${editHTML(b, ctx)}${issuesHTML(b)}${whereHTML(b, ctx)}`
     + `<div class="bill-grid">${hearingsHTML(b)}${testimonyHTML(b, ctx)}${notesHTML(b)}${publicHTML(b, ctx)}${legHTML(b)}</div>${factsHTML(b)}</div>`;
   return { title: b.nickname ? `${nameWords(b)} · ${billNo(b)}` : billNo(b), name: billNo(b), html, bind: root => bind(root, b, ctx) };
@@ -185,11 +186,13 @@ async function saveEdit(b, ctx) {
   const after = e.lead, leadName = e.lead ? first((S.advocates || []).find(a => a.id === e.lead)) : 'Nobody';
   const said = [posDone ? `Position: ${posLabel(e.pos)}` : '', leadChanged ? `Lead: ${leadName}` : ''].filter(Boolean).join(' · ');
   ui.edit = null;
+  // R-431 last pass (X8): a lead change says, under the lead, which open steps stay where they were (Team's done page's words), for this visit
+  if (leadChanged) { noteStay(b, e.lead, ctx.me); const was = ui.stay, h0 = location.hash; if (was) addEventListener('hashchange', () => { if (ui.stay === was && location.hash !== h0) ui.stay = null; }, { once: true }); }
   if (here(b)) { ctx.refresh(); focusOn('b8EditGo'); }
   const undo = async () => {
     try {
       if (posDone) { await DB.updateBill(b.id, { position: prev.pos || null }); dropChange(b); }
-      if (leadChanged) { const u = await undoLeads(recs); if (u?.refused) throw new Error(u.refused); }
+      if (leadChanged) { const u = await undoLeads(recs); if (u?.refused) throw new Error(u.refused); if (ui.stay?.id === b.id) ui.stay = null; }   // the lead is back: nothing stays anywhere (the frame draws the page again)
       // practice: the rows this save added come back out of the history; live: Undo is another save, so it is recorded like one
       if (DEMO) rows.forEach(r => { const i = DEMO_TL.indexOf(r); if (i >= 0) DEMO_TL.splice(i, 1); });
       else if (leadChanged) await DB.addActivity(b.id, 'field_change', 'Lead changed', JSON.stringify({ field: 'lead', old: after || null, new: prev.leads[0] || null })).catch(() => {});
@@ -199,9 +202,12 @@ async function saveEdit(b, ctx) {
   // Undo only when something was saved, and not for a lead change that replaced SEVERAL assigned leads (live, the list could not be put back exactly; staff7's rule)
   const canUndo = (posDone || leadChanged) && !(leadChanged && prev.leads.length > 1), opts = canUndo ? { undo } : {};
   const pubPending = posDone && isLiveBill(b) && publicPositionPending(b), pubLabel = posLabel(b.public_position || ''), admin = !!ctx.me?.is_admin;
+  // R-431 F1: a letter approved before this change is now held, and the toast says so in the words the page says it (parts.js heldOf's line:
+  // "Filing is held until you check it.", "…until James checks it." when the lead went to James in the same Save)
+  const hd = posDone ? heldOn(b, ctx.me)[0] : null, hold = hd ? ` ${hd.line}` : '';
   if (!posDone && !leadChanged) ctx.toast('Saved. The position waits for an admin’s yes.');
-  else if (pubPending) ctx.toast(leadChanged ? `${said}. ${publicKeeps(pubLabel, admin)}` : positionSavedNote(pubLabel, admin), opts);
-  else ctx.toast(held.includes('position') ? `${said}. The position waits for an admin’s yes.` : `${said}.`, opts);
+  else if (pubPending) ctx.toast(`${leadChanged ? `${said}. ${publicKeeps(pubLabel, admin)}` : positionSavedNote(pubLabel, admin)}${hold}`, opts);
+  else ctx.toast(held.includes('position') ? `${said}. The position waits for an admin’s yes.` : `${said}.${hold}`, opts);
 }
 
 // ---------------------------------------------------------------------------------- R-431: the bill's issues

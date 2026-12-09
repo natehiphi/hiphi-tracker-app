@@ -156,6 +156,12 @@
 .bill8 .b8-posafter { display: flex; align-items: flex-start; gap: var(--s2); margin-top: var(--s3); color: var(--mut); font-size: var(--t-16); }
 .bill8 .b8-posafter svg { flex: none; width: 17px; height: 17px; margin-top: 3px; }
 .bill8 .b8-posafter a { font-weight: 600; }
+/* R-431 F1: a letter held because the position changed after it was approved, one amber line under the position (staff7's strip) */
+.bill8 .b8-hold { display: flex; align-items: flex-start; gap: var(--s2); margin-top: var(--s3); color: var(--gold); font-size: var(--t-16); font-weight: 600; }
+.bill8 .b8-hold svg { flex: none; width: 17px; height: 17px; margin-top: 3px; }
+/* R-431 last pass (X8): after a lead change here, one quiet line under the lead says which open steps stay where they were (Team's words) */
+.bill8 .b8-stay { display: flex; align-items: flex-start; gap: var(--s2); margin-top: var(--s3); color: var(--mut); font-size: var(--t-16); text-wrap: pretty; }
+.bill8 .b8-stay svg { flex: none; width: 17px; height: 17px; margin-top: 3px; }
 .bill8 .b8-edit, .bill8 .b8-iss, .bill8 .b8-tracked { margin: 0 0 var(--s5); }
 .bill8 .b8-edit .sec-h, .bill8 .b8-iss .sec-h { font: var(--h3); }
 .bill8 .b8-ef { border: 0; padding: 0; margin: var(--s4) 0 0; min-width: 0; }
@@ -185,4 +191,9 @@
 @media (max-width: 899px) {
   .bill8 .bh-acts { flex-direction: row; flex-wrap: wrap; }
   .bill8 .b8-edit select, .bill8 .b8-iss input[type=search] { max-width: none; }
+  /* R-431 fix round 2: on a phone a coming hearing's letter state takes its own line under the time, lined up with the row's words (past
+     the row's icon and its gap), so a long state ("Held until checked") never squeezes the time onto three lines; it keeps its 44px target */
+  .bill8 .b8-hrow { flex-wrap: wrap; row-gap: 0; }
+  .bill8 .b8-hrow > .b8-hl { flex-basis: 100%; }
+  .bill8 .b8-hrow > .b8-hs { margin: calc(var(--s2) * -1) 0 0 calc(var(--ic) + var(--s3)); }
 }

@@ -13,13 +13,13 @@
 // One rule for a letter's colour: mine carries a quiet green edge; its time turns coral when it is due within hours and amber when
 // it is late; nothing else is tinted.
 import { advocate } from '../staff6/data.js';
-import { roomName, lateLine } from '../staff6/model.js';
+import { roomName } from '../staff6/model.js';
 import { billName as nameWords, billNo, first } from '../staff7/steps.js';
 import { goingIds } from '../staff7/do_file.js';
 import { plain } from '../staff7/leg_data.js';
-import { esc, ic, btn, tabs, quiet, stateMark, avatar } from './parts.js';
-import { weekModel, whoFrom, hearingModel, dueModel, deadlineModel, ymd, addDays, mondayOf, validDay, clockOf, fmtDay, meFirst } from './calendar_model.js';
-import { hearingHtml, dueHtml, deadlineHtml, bindPages, cmteText, atWords, approvalOf } from './calendar_pages.js';
+import { esc, ic, btn, tabs, quiet, stateMark, heldMark, avatar } from './parts.js';
+import { weekModel, whoFrom, hearingModel, dueModel, deadlineModel, ymd, addDays, mondayOf, validDay, clockOf, fmtDay, meFirst, letterWhen } from './calendar_model.js';
+import { hearingHtml, dueHtml, deadlineHtml, bindPages, cmteText, approvalOf } from './calendar_pages.js';
 
 const enc = encodeURIComponent;
 const n = (k, one, many) => `${k} ${k === 1 ? one : many}`;
@@ -43,10 +43,12 @@ function hrefsFor(who, thisMon) {
 
 // ---------------------------------------------------------------------------------- the items, as the grid, the day list and the phone draw them
 const avs = a => (a.length ? `<span class="cal-av">${a.slice(0, 2).map(id => avatar(id, { small: true })).join('')}${a.length > 2 ? `<span class="cal-plus">+${a.length - 2}</span>` : ''}</span>` : '');
-// the time a letter sits at: the team's time; once that has gone, "By" the Capitol's (coral: within hours); late, "Until" the hearing; another day's time carries its weekday
+// the time a letter sits at: the team's time; once that has gone, "Now · by" the Capitol's deadline (coral, as Home's "Now" and the step's own
+// "Resubmit now": parts.js nowOf, R-431 X3); late, "Until" the hearing; held, the Capitol's deadline its check is due by; another day's time
+// carries its weekday
 function ltTime(L, day) {
   const c = t => (ymd(t) !== day ? `${fmtDay(ymd(t), { weekday: 'short' })} ${clockOf(t)}` : clockOf(t));
-  return L.when === 'late' ? `Until ${c(L.until)}` : L.when === 'now' ? `By ${c(L.due)}` : c(L.at);
+  return L.when === 'late' ? `Until ${c(L.until)}` : L.when === 'now' ? `Now · by ${c(L.due)}` : c(L.at);
 }
 const pickAttrs = (cur, replace) => `${replace ? ' data-replace' : ''}${cur ? ' aria-current="true"' : ''}`;
 function ltItem(L, day, href, ctx, { cur = false, replace = false, clip = false } = {}) {
@@ -56,9 +58,10 @@ function ltItem(L, day, href, ctx, { cur = false, replace = false, clip = false 
   // brackets, and the avatars in that order
   const me = ctx.me?.id, mine = !!L.mine, ap = L.st.base === 'approval' ? approvalOf(L, ctx) : null, ids = ap ? ap.ids : meFirst(L.ids, me);
   const who = ids.map(id => (id === me ? 'you' : first(advocate(id))));
-  const says = ap ? `With ${ap.main}${ap.stand ? ` (${ap.stand})` : ''}` : `${L.st.base === 'filed' ? 'Filed by' : 'With'} ${who.join(' or ')}`;
+  // a held letter says heldOf's line, as every page does ("Filing is held until James checks it")
+  const says = L.held ? L.hold.line.replace(/\.$/, '') : ap ? `With ${ap.main}${ap.stand ? ` (${ap.stand})` : ''}` : `${L.st.base === 'filed' ? 'Filed by' : 'With'} ${who.join(' or ')}`;
   const cls = `cal-it cal-lt t-${L.tone}${mine ? ' is-mine' : ''}${cur ? ' is-cur' : ''}`;
-  const st = L.held ? stateMark('approval', { small: true, label: 'Held to check' }) : stateMark(L.st.key, { small: true });
+  const st = L.held ? heldMark(true) : stateMark(L.st.key, { small: true });   // the bill page's own chip, "Held until checked" (R-431 X9)
   // three short lines: the time and who holds it, the name (one line in the week, its whole words on hover), the number and the state
   const tip = clip ? ` title="${esc(`${nameWords(L.b)} · ${billNo(L.b)}`)}"` : '';
   return `<li><a class="${cls}" href="${esc(href)}"${pickAttrs(cur, replace)}${tip}><span class="cal-t"><b>${esc(ltTime(L, day))}</b>${avs(ids)}</span>`
@@ -104,8 +107,8 @@ function dlLine(m) {
   const per = m.days.filter(x => x.dls.length).map(x => `${x.d === m.today ? 'today' : fmtDay(x.d, { weekday: 'long' })} ${x.d < m.today ? 'was' : 'is'} ${andJoin([...new Set(x.dls.map(r => dlSay(r.label)))])}`);
   return per.length ? `${andJoin(per).replace(/^./, c => c.toUpperCase())}.` : '';
 }
-const ledeOf = m => [weekLine(m), dlLine(m)].filter(Boolean).join(' ');
-function weekLine(m) {
+const ledeOf = (m, ctx) => [weekLine(m, ctx), dlLine(m)].filter(Boolean).join(' ');
+function weekLine(m, ctx) {
   const open = m.letters.filter(L => L.open), k = m.sits.length, past = m.wk < m.thisMon, next = m.wk > m.thisMon;
   const whose = m.who.kind === 'mine' ? 'your bills' : m.who.kind === 'all' ? 'the team’s bills' : `${first(m.who.person)}’s bills`;
   const that = past ? 'That week' : !next ? 'This week' : m.wk === addDays(m.thisMon, 7) ? 'Next week' : `The week of ${fmtDay(m.wk, { month: 'long', day: 'numeric' })}`;
@@ -121,7 +124,9 @@ function weekLine(m) {
     : `${that}: ${hs || 'no hearings'}${m.letters.length ? ', and every testimony is filed' : ''}.`;
   const mine = m.who.kind === 'person' ? [] : open.filter(L => L.mine).sort((x, y) => x.sortT - y.sortT || x.at - y.at);
   if (!mine.length) return s1;
-  const f = mine[0], when = f.when === 'late' ? lateLine(f.until, { lower: true }) : `due ${atWords(f.when === 'now' ? f.due : f.at)}`;
+  // my first one's time in the rule's words (parts.js stepWhen), the same as Home's and its page's: "due today 10:00 AM", "due now: the Capitol’s
+  // deadline is today 2:00 PM", "late, still accepted until today 1:10 PM" (R-431 X3); the rule's words already read as part of a sentence
+  const f = mine[0], when = letterWhen(f, ctx);
   return `${s1} ${mine.length === 1 ? `One is yours, ${when}.` : `${mine.length} are yours; the first is ${when}.`}`;
 }
 function headHtml(m, H, ctx, { phone }) {
@@ -139,7 +144,7 @@ function headHtml(m, H, ctx, { phone }) {
   return `<header class="cal-head"><div class="cal-hl"><p class="kick">${esc(kick)}</p>`
     + `<div class="cal-title">${arrow(prev, 'Previous week', 'chevron-left', 'calPrev')}<h1 class="page-h">Week of ${esc(wkName(mon))}</h1>${arrow(next, 'Next week', 'chevron-right', 'calNext')}`
     + `${isThis ? '' : btn({ label: 'Today', kind: 'quiet', href: H.week(m.thisMon), id: 'calToday' })}</div>`
-    + `<p class="lede">${esc(ledeOf(m))}</p>${bad}</div>${phone ? '' : whoSwitch}</header>${phone ? whoSwitch : ''}`;
+    + `<p class="lede">${esc(ledeOf(m, ctx))}</p>${bad}</div>${phone ? '' : whoSwitch}</header>${phone ? whoSwitch : ''}`;
 }
 
 // ---------------------------------------------------------------------------------- the week, laptop: the two-row grid

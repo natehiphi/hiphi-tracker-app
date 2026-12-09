@@ -133,6 +133,8 @@ html:has(#pubDock) { scroll-padding-bottom: calc(var(--s4) + var(--tap) + 2 * va
 .wrap.pub-page:has(> .pub-dock) { padding-bottom: 0; }
 .btn.filled.pub-off { background: var(--ssoft); border-color: var(--ssoft); color: var(--grey); cursor: not-allowed; }
 #pubSeePrev { display: none; }
+/* the grey button's reason, again under the docked buttons: a phone's only (R-431 review F10); on a laptop the line sits beside the button */
+.pub-dock-why { display: none; }
 
 /* ---- Public words: the list ---- */
 .pub-list .lede { margin-bottom: var(--s2); }
@@ -180,7 +182,16 @@ a.pub-r-a:hover { background: var(--paper-2); }
   .wrap.pub-page:has(> .pub-dock) { padding-bottom: var(--s2); }   /* main keeps the tab bar's room below */
   .pub-dock-b > * { flex: 1 1 auto; }
   .pub-dock-b > .btn:not(.link) { padding: 0 var(--s4); }
-  html:has(#pubDock) { scroll-padding-bottom: calc(var(--tabs-h) + env(safe-area-inset-bottom, 0px) + var(--s2) + 2 * var(--tap) + 3 * var(--s2) + 2px + var(--s3)); }
+  /* R-431 review F10: while the main button is grey, the reason a page's length away at the foot is no use to someone looking at the
+     button, so its words show here, one small line (two where they must wrap) under the buttons, and the dock is its usual size again
+     once the button turns on. The line at the foot steps out of sight then, so the words are not seen twice; it is still read out, as
+     the button's description and when it changes. */
+  .pub-dock-b > .pub-dock-why { display: block; flex: 1 1 100%; margin-top: calc(-1 * var(--s1)); padding: 0 var(--s1); color: var(--mut); font-size: var(--t-14); line-height: 1.3; text-wrap: pretty; }
+  .pub-dock-line:has(+ .pub-dock-b > .pub-dock-why) { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .pub-dock-line:has(+ .pub-dock-b > .pub-dock-why) + .pub-dock-b { margin-top: var(--s7); }
+  /* a field brought into view stops above the docked buttons, however tall they are now (--dock-h: their height and the gap under them,
+     public_parts.js); before it is measured, two rows of buttons */
+  html:has(#pubDock) { scroll-padding-bottom: calc(var(--tabs-h) + env(safe-area-inset-bottom, 0px) + var(--dock-h, calc(var(--s2) + 2 * var(--tap) + 3 * var(--s2) + 2px)) + var(--s3)); }
   .pub-cards { grid-template-columns: minmax(0, 1fr); }
   .pub-r { flex-wrap: wrap; }
   .pub-r > .btn { margin: 0 0 var(--s3) var(--s2); }

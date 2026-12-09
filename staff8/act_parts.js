@@ -7,7 +7,7 @@ import { homeRows, laterRows, cmteWords } from '../staff7/steps.js';
 import { plain, legOf, cfull } from '../staff7/leg_data.js';
 import { linkOf, TOO_LONG } from '../staff7/do_ask.js';
 import { wireToast as wire7 } from '../staff7/parts.js';
-import { esc, btn, ic, box, backBar } from './parts.js';
+import { esc, btn, ic, box, backBar, isOffered } from './parts.js';
 
 export const enc = encodeURIComponent;
 export const names = l => l.length < 3 ? l.join(' and ') : `${l.slice(0, -1).join(', ')} and ${l.at(-1)}`;
@@ -153,7 +153,7 @@ export function fresh(ctx) {
 /** donePage(ctx, key) -> the page of a step just done: its head, a green check, what happened and what is next (the next step, the one filled button) */
 export function donePage(ctx, key) {
   const d = mem.done[key]; if (!d) return null;
-  const open = ctx.steps(), nx = homeRows(open)[0] || laterRows(open)[0];
+  const open = ctx.steps().filter(isOffered), nx = homeRows(open)[0] || laterRows(open)[0];   // never a held File step (parts.js isOffered, R-431)
   const go = nx ? (nx.href && /^(finish|publish)$/.test(nx.kind) ? ctx.place(nx.href) : `#/do/${enc(nx.id)}`) : '';   // a new issue: its own page in staff8 (R-431)
   const next = d.next != null ? d.next : nx
     ? `<p class="kick">Next up</p>${btn({ label: nx.verb, kind: 'filled', href: go, icon: 'arrow-right' })}<p class="act-nx">${esc(nx.name)}${nx.no ? ` <span class="bn-no">· ${esc(nx.no)}</span>` : ''}</p>`

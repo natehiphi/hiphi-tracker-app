@@ -21,6 +21,16 @@
 #     the rows in the Bills page's words (WALKA-10); the Undo after Take it back sending the letter again with DB.transition (CODE-5)
 #   - STRUCT-5: the practice copy's two bills nobody leads (staff8/practice.js) are under No lead yet, staff7's counts are the same but for them,
 #     and Many at once opens on my own bills once they are led again
+#   - the R-431 final fixes: F3, giving a bill with an open step (Kris gives HB 1562 to James in Many at once; a bill nobody leads given in
+#     Team): the done page says each open step that stays with someone else, the step stays with its writer, and the new lead's message names
+#     the bill's real next open step and who has it (never a stage that is not open); F8, giving an ask from its follow-up step (Kevin):
+#     Back reads "Back to Home" and lands there, never on "That step is done", and the done page offers staff7's "Next step"
+#   - the R-431 last pass, ONE rule (staff8/parts.js stepWhen, toneOf, isOffered, heldOf): every row's time is stepWhen's short phrase in
+#     toneOf's colour (X3: Kevin's SB 3076 and, after Take it back, Patti's HB 1523 say "due now, Capitol's deadline …"; X7: Kris's HB 1562 says
+#     "late, still accepted until 1:10 PM", as Home does), the sheet's box the state and Tell's message stepWhen's whole phrase; X5: after
+#     Kris opposes SB 3025, its held File step is off the list (its address says heldOf's line) and its Check your testimony is on it with its
+#     checker, Kris, then James once Nate gives him the lead; Tell never asks anyone to file it; James's waiting row for the letter sends him
+#     to his own step, never "Waiting on …"; a bill with no lead names only a real open step as Next (the TEAM check)
 # Screenshots of each page at 1440x900 and 390x844 go to shots-r431/team/.
 #   python3 tests/staff8_team.py [base]        base defaults to http://127.0.0.1:8872
 import os, sys
@@ -72,6 +82,14 @@ ORPHAN = """async () => { const c = window.__staff8.ctx, S = c.S, t = await impo
 LEADS = "id => [...(window.__staff8.ctx.S.assignments[id] || [])]"
 # R-431 review STRUCT-5: staff8's practice copy makes two bills nobody leads (staff8/practice.js; a second call changes nothing); staff7's shows 0 there
 PRACTICE = "async () => { const p = await import('./staff8/practice.js'), nos = p.practiceNoLead(); return window.__staff8.ctx.S.bills.filter(b => nos.includes(b.bill_number)).map(b => b.id); }"
+
+# F3: the open steps on these bills as the steps model has them (every person's stepsFor), each once: [{ id, verb, kind, holders (ids) }]
+OPEN = """async ids => { const st = await import('./staff7/steps.js'), t = await import('./staff7/team_data.js'), set = new Set(ids), by = new Map();
+  for (const a of t.people()) for (const s of st.stepsFor(a)) { if (s.orphan) continue; const bs = s.members ? s.members.map(m => m.bill) : [s.bill];
+    if (!bs.some(b => b && set.has(b.id))) continue; const e = by.get(s.id) || by.set(s.id, { id: s.id, verb: s.verb, kind: s.kind, holders: [] }).get(s.id); if (!e.holders.includes(a.id)) e.holders.push(a.id); }
+  (await import('./staff6/today.js')).t6Fresh(); return [...by.values()]; }"""
+# the words one person is sent, from the done page's message box
+MSG = "n => { const m = [...document.querySelectorAll('.team-msg')].find(x => x.querySelector('.team-msg-to').textContent.trim() === 'In Slack, to ' + n); return m ? m.querySelectorAll('p')[1].textContent.replace(/\\s+/g, ' ').trim() : ''; }"
 
 def sweep(pg):
     pg.evaluate('() => window.__staff8.tick()'); pg.wait_for_timeout(40)
@@ -141,13 +159,17 @@ with sync_playwright() as p:
     ROWS = """() => [...document.querySelectorAll('.team-list a.team-row')].filter(a => a.offsetParent).map(a => { const t = a.querySelector('.row-t'), s = a.querySelector('.row-s'), w = s && s.querySelector('.team-when');
       return { h: Math.round(a.getBoundingClientRect().height), lines: Math.round(t.clientHeight / parseFloat(getComputedStyle(t).lineHeight)), whole: t.scrollHeight <= t.clientHeight + 1,
         late: a.getAttribute('href').startsWith('#/team/step/'), sub: s ? s.textContent.replace(/\\s+/g, ' ').trim() : '', when: !!w, tone: w ? (w.classList.contains('amber') ? 'amber' : w.classList.contains('hot') ? 'hot' : '') : '',
+        subLines: s ? Math.round(s.clientHeight / parseFloat(getComputedStyle(s).lineHeight)) : 0, whenRight: w ? Math.round(w.getBoundingClientRect().right - a.getBoundingClientRect().right) : -1,
         whenColor: w ? getComputedStyle(w).color : '', subColor: s ? getComputedStyle(s).color : '', right: !!a.querySelector('.row-r') }; })"""
     LABEL = "s => { const h = document.querySelector(s), n = h && h.querySelector('.team-n, .iss-n'), a = h && getComputedStyle(h), b = n && getComputedStyle(n); return h && n ? [a.fontWeight, a.fontSize, a.textTransform, a.letterSpacing, b.fontWeight, b.fontSize, b.textTransform, n.textContent.trim().startsWith('· ')] : null; }"
     for (w, h) in [(1440, 900), (1280, 800), (390, 844)]:
         pg, errs, bad = open_as('NT', w, h)
         rs = pg.evaluate(ROWS)
         ok(rs and all(r['lines'] <= 2 and r['whole'] for r in rs), f'NT {w}: every row\'s title shows whole, its number included, in two lines at most ({[(r["lines"], r["whole"]) for r in rs]})')
-        ok(rs and all(r['h'] <= 96 for r in rs), f'NT {w}: the rows are as tall as the Issues page\'s two-line rows (94px), none over 96px (were 115; {[r["h"] for r in rs]})')
+        # R-431 last pass: the time is the rule's phrase (stepWhen), longer than staff7's "due 2:00 PM"; on a laptop it still fits beside the name,
+        # on a phone it may take a line of its own under the name (two lines of title, two of holder and time), and never runs past the row
+        ok(rs and all(r['h'] <= 96 or (w < 900 and r['subLines'] == 2 and r['h'] <= 120) for r in rs), f'NT {w}: the rows are as tall as the Issues page\'s two-line rows (94px), none over 96px; on a phone a row whose time takes its own line, none over 120px ({[(r["h"], r["subLines"]) for r in rs]})')
+        ok(all(r['whenRight'] <= 0 for r in rs if r['when']), f'NT {w}: each row\'s time stays inside its row ({[r["whenRight"] for r in rs if r["when"]]})')
         if w == 390:
             clamp = pg.evaluate("() => getComputedStyle(document.querySelector('.team-list .row-t')).webkitLineClamp")
             ok(clamp in ('none', '', None), f'NT 390: no line clamp on a row\'s title, so a longer name wraps rather than hide the bill\'s number ({clamp})')
@@ -160,13 +182,13 @@ with sync_playwright() as p:
         if w == 1440:
             top = pg.evaluate("() => Math.round(document.querySelector('#teamLeadH').getBoundingClientRect().bottom)")
             ok(top < 900, f'NT 1440: "No lead yet" is in the first screen (its label ends at {top}px)')
-            # CR-6 and its check: the sheet says each fact once. The box says only how late ("19 hours late"); the message (the words Tell
-            # sends) says when it was due and until when the Capitol still takes it
+            # CR-6 and its check: the sheet says each fact once. The box says only the state ("Late, still accepted", "Resubmit now", "Due in
+            # 59 min"); the message (the words Tell sends) says the step's time in the rule's phrase (R-431 last pass: stepWhen)
             d = pg.evaluate("""() => { const box = document.querySelector('.team-sheet .team-due'), msg = document.querySelector('.team-sheet .team-say-msg'), sh = document.querySelector('.team-sheet');
               const b = box ? box.textContent.replace(/\\s+/g, ' ').trim() : '', t = sh ? sh.textContent : '';
-              return { box: b, msg: msg ? msg.textContent : '', short: / late$|^Past due$|^Due /.test(b) && !/takes it|was due|is due/.test(b),
-                until: (t.match(/takes it until/g) || []).length, due: (t.match(/ (was|is) due /g) || []).length }; }""")
-            ok(d['msg'] and d['short'] and d['until'] <= 1 and d['due'] <= 1, f'NT: the sheet\'s box says only how late ("{d["box"]}"); its message says the rest, once ("{d["msg"]}")')
+              return { box: b, msg: msg ? msg.textContent : '', short: /^(Late, still accepted|Past due|Due in \\d.*|[A-Z][a-z ]+ now)$/.test(b) && !/until|deadline|was due|is due/.test(b),
+                until: (t.match(/ until /g) || []).length, due: (t.match(/ (was|is) (due|late|past due)/g) || []).length }; }""")
+            ok(d['msg'] and d['short'] and d['until'] <= 1 and d['due'] <= 1, f'NT: the sheet\'s box says only the state ("{d["box"]}"); its message says the time, once ("{d["msg"]}")')
             # CR-7: Team's group labels are drawn as the Issues page draws its own
             t8 = pg.evaluate(LABEL, '#teamLateH')
             go(pg, '#/issues'); pg.wait_for_timeout(250)
@@ -237,6 +259,12 @@ with sync_playwright() as p:
     txt = pg.evaluate(MAINT)
     ok(pg.evaluate(TXT, '#teamSheetH') == f'{pick["name"]} leads {o["name"]} now.' and pg.evaluate(LEADS, o['id']) == [pick['id']], f'KR: Give: "{pg.evaluate(TXT, "#teamSheetH")}"')
     ok(f'In Slack, to {pick["name"]}' in txt and 'gave you' in txt and f'{pick["name"]} is told.' in txt, 'KR: the done page shows the words the new lead is told')
+    # F3: "Next:" is an open step on the bill (or left out when none is open), and each open step that stays with someone else is listed
+    opn, msg = pg.evaluate(OPEN, [o['id']]), pg.evaluate(MSG, pick['name'])
+    nx = msg.split('Next: ', 1)[1] if 'Next: ' in msg else ''
+    ok((nx and any(nx.startswith(x['verb']) for x in opn)) or (not nx and not opn), f'KR: the new lead\'s "Next:" names an open step on the bill, or is left out with none open (F3) ("{msg}"; open: {[x["verb"] for x in opn]})')
+    want = [x for x in opn if any(h != pick['id'] for h in x['holders'])]
+    ok(pg.evaluate("() => document.querySelectorAll('.team-stay li').length") == len(want), f'KR: the done page lists each open step that stays with someone else (F3) ({[x["verb"] for x in want]})')
     ok(pg.evaluate(MODEL)['units'] >= 1, 'KR: the change waits for an admin\'s look')
     pg.click('#toastUndo'); pg.wait_for_timeout(400)
     ok(pg.evaluate(LEADS, o['id']) == [], 'KR: Undo: nobody leads it again')
@@ -351,6 +379,33 @@ with sync_playwright() as p:
         ok(pg.evaluate(TXT, 'main h1') == 'Team', f'{tag}: the give page with nothing ticked is the list')
         ok(not errs, f'{tag}: no error' + ('' if not errs else f' :: {errs[:3]}'))
         pg.close()
+
+    # ------------------------------------------------------------------ R-431 final fix F3: Kris gives HB 1562, where she has Resubmit testimony, to James
+    pg, errs, bad = open_as('KR', 1440, 900, '#/team/many')
+    ppl = pg.evaluate("() => Object.fromEntries(window.__staff8.ctx.S.advocates.filter(a => ['KR', 'JM'].includes(a.initials)).map(a => [a.initials, { id: a.id, name: a.full_name }]))")
+    kr, jm = ppl['KR'], ppl['JM']
+    hb = pg.evaluate("() => window.__staff8.ctx.S.bills.find(b => String(b.bill_number).replace(/\\s/g, '') === 'HB1562').id")
+    rs = [x['holders'] for x in pg.evaluate(OPEN, [hb]) if x['kind'] == 'resubmit']
+    ok(rs == [[kr['id']]], f'F3: before the give, Kris has Resubmit testimony on HB 1562 ({rs})')
+    pg.focus('#teamWho'); pg.select_option('#teamWho', kr['id']); pg.wait_for_timeout(250)
+    pg.evaluate("() => { const b = document.querySelector('#teamShowAll'); if (b && b.innerText.trim() === 'Show all') b.click(); }"); pg.wait_for_timeout(200)
+    pg.evaluate("id => document.querySelector(`.team-chk[data-id='${id}']`).click()", hb); pg.wait_for_timeout(100)
+    pg.click('#teamGiveN'); pg.wait_for_timeout(300)
+    pg.evaluate("id => [...document.querySelectorAll('.team-who')].find(b => b.dataset.id === id).click()", jm['id']); pg.wait_for_timeout(100)
+    pg.click('#teamGiveGo'); pg.wait_for_timeout(400)
+    ok(pg.evaluate(TXT, 'main h1') == f'{jm["name"]} leads 1 more bill now.' and pg.evaluate(LEADS, hb) == [jm['id']], f'F3: done: "{pg.evaluate(TXT, "main h1")}"')
+    stay = pg.evaluate(TXT, '.team-stay') or ''
+    ok(f'You still have Resubmit testimony on HB 1562, late, still accepted until today 1:10 PM. {jm["name"]} has it too.' in stay, f'F3 and X7: the done page says the open step stays with Kris, in Home\'s words, and James has it too ("{stay}")')
+    msg = pg.evaluate(MSG, jm['name'])
+    ok(msg == f'{kr["name"]} gave you Youth mental health app pilot HB 1562. Next: Resubmit testimony, late, still accepted until today 1:10 PM. {kr["name"]} has it too.' and 'Write testimony' not in msg, f'F3 and X7: James is told the real next step, in Home\'s words, and who else has it ("{msg}")')
+    rs = [x['holders'] for x in pg.evaluate(OPEN, [hb]) if x['kind'] == 'resubmit']
+    ok(len(rs) == 1 and sorted(rs[0]) == sorted([kr['id'], jm['id']]) and any(s.startswith('t-HB1562-') for s in pg.evaluate("() => window.__staff8.ctx.steps().map(s => s.id)")), f'F3: the step stays on Kris\'s Home (the writer keeps the letter, as in staff7) and is on James\'s too ({rs})')
+    c = pg.evaluate(CHECK); ok(len(c['h1']) == 1 and len(c['filled']) <= 1 and c['side'] <= 0, f'F3: one h1, at most one filled button, no sideways scroll ({c["filled"]})')
+    pg.screenshot(path=os.path.join(SHOTS, 'f3-give-KR-1440.png'), full_page=True)
+    pg.click('#toastUndo'); pg.wait_for_timeout(400)
+    ok(pg.evaluate(LEADS, hb) == [kr['id']], 'F3: Undo gives HB 1562 back to Kris')
+    ok(not errs, 'F3: no error' + ('' if not errs else f' :: {errs[:3]}'))
+    pg.close()
 
     # WALKL-3 with every bill led: the practice copy's two bills nobody leads (STRUCT-5) are given to me in practice memory before Many at once
     # first opens, so it opens on my own bills, and No lead yet says every bill has a lead
@@ -510,6 +565,143 @@ with sync_playwright() as p:
         ok(pg.evaluate(TXT, '#teamTakeBack') is None and 'Nothing for you to do.' in pg.evaluate(MAIN), 'PH: a letter someone else sent waits here without "Take it back"')
     ok(not errs, 'PH: no error' + ('' if not errs else f' :: {errs[:3]}'))
     pg.close()
+
+    # ------------------------------------------------------------------ R-431 final fix F8: Kevin gives an ask from its follow-up step
+    NEXT = "async () => { const st = await import('./staff7/steps.js'), P = await import('./staff8/parts.js'), o = window.__staff8.ctx.steps().filter(P.isOffered), n = st.homeRows(o)[0] || st.laterRows(o)[0]; return n ? [n.verb, P.stepWhen(n)] : ['', '']; }"
+    for (w, h) in [(390, 844), (1440, 900)]:
+        pg, errs, bad = open_as('KV', w, h, '#/')
+        fu = pg.evaluate("() => window.__staff8.ctx.steps().filter(s => (s.kind === 'chairfu' || s.kind === 'decide') && s.askKey).map(s => ({ id: s.id, key: s.askKey }))")
+        ok(bool(fu), f'F8 {w}: Kevin has a step an ask made ({fu[:1]})')
+        if fu:
+            go(pg, '#/do/' + quote(fu[0]['id'], safe=''))
+            pg.click('main a[href^="#/give/"]'); pg.wait_for_timeout(300)
+            ok(pg.evaluate(TXT, 'main h1') == 'Give this ask', f'F8 {w}: the step\'s "Give this ask" link opens the give page ({pg.evaluate(TXT, ".backbar .back")})')
+            to = pg.evaluate("() => { const b = document.querySelector('[data-to]'); b.click(); return { id: b.dataset.to, name: b.querySelector('b').innerText }; }"); pg.wait_for_timeout(500)
+            t = pg.evaluate(TOAST)
+            ok(pg.evaluate('() => location.hash').startswith('#/give/') and pg.evaluate(TXT, 'main h1') == f'{to["name"]} has this ask now.' and t and t['undo'], f'F8 {w}: given: "{pg.evaluate(TXT, "main h1")}", Undo in the toast ({t})')
+            ok(pg.evaluate(TXT, '.backbar .back') == 'Back to Home', f'F8 {w}: Back reads "Back to Home", not the follow-up that is gone ("{pg.evaluate(TXT, ".backbar .back")}")')
+            (want, when), nx = pg.evaluate(NEXT), pg.evaluate(TXT, '.team-next') or ''
+            ok((want and f'Next step: {want}' in nx and (not when or f'· {when}' in nx)) or (not want and 'Nothing else is waiting on you.' in nx), f'F8 {w}: the done page offers staff7\'s "Next step", its time in the rule\'s words ("{nx}"; {when!r})')
+            c = pg.evaluate(CHECK)
+            ok(len(c['h1']) == 1 and len(c['filled']) <= 1 and c['side'] <= 0 and (w >= 900 or not c['small']), f'F8 {w}: one h1, at most one filled button, no sideways scroll, 44px targets ({c["filled"]}, {c["small"]})')
+            pg.screenshot(path=os.path.join(SHOTS, f'f8-given-KV-{w}.png'), full_page=True)
+            if w == 1440:
+                pg.click('#toastUndo'); pg.wait_for_timeout(400)
+                ok(pg.evaluate(TXT, 'main h1') == 'Give this ask' and pg.evaluate("async k => { const a = await import('./staff7/ask_data.js'); return a.askById(k).holder; }", fu[0]['key']) == pg.evaluate(MODEL)['me'], 'F8 1440: Undo puts the ask back with Kevin')
+            pg.click('.backbar .back'); pg.wait_for_timeout(400)
+            ok(pg.evaluate('() => location.hash') in ('#/', '') and pg.evaluate(TXT, 'main h1') != 'That step is done or no longer yours.', f'F8 {w}: Back lands on Home ("{pg.evaluate(TXT, "main h1")}")')
+        ok(not errs, f'F8 {w}: no error' + ('' if not errs else f' :: {errs[:3]}'))
+        pg.close()
+
+    # ------------------------------------------------------------------ R-431 last pass: Team reads the one rule (staff8/parts.js)
+    # every row's step, found in every person's steps: its time (stepWhen short) and colour (toneOf) as the rule says them, and whether it is offered
+    RULEROWS = """async () => { const P = await import('./staff8/parts.js'), st = await import('./staff7/steps.js'), t = await import('./staff7/team_data.js'), all = new Map();
+      for (const a of t.people()) for (const s of st.stepsFor(a)) if (!all.has(s.id)) all.set(s.id, s);
+      (await import('./staff6/today.js')).t6Fresh();
+      return [...document.querySelectorAll('.team-list a.team-row[href^="#/team/step/"]')].map(a => { const id = decodeURIComponent(a.getAttribute('href').slice(12)), s = all.get(id), w = a.querySelector('.team-when');
+        return { id, no: s ? s.no : '', kind: s ? s.kind : '', when: w ? w.textContent.replace(/\\s+/g, ' ').trim() : '', want: s ? P.stepWhen(s, { short: true }) : null,
+          tone: w ? (['hot', 'amber'].find(c => w.classList.contains(c)) || 'calm') : '', wantTone: s ? P.toneOf(s) : null, offered: s ? P.isOffered(s) : null,
+          sub: a.querySelector('.row-s').textContent.replace(/\\s+/g, ' ').trim() }; }); }"""
+    SHEETX = """() => { const sh = document.querySelector('.team-sheet'); if (!sh) return null; const box = sh.querySelector('.team-due'), msg = sh.querySelector('.team-say-msg');
+      return { h: (sh.querySelector('.team-h') || {}).textContent || '', box: box ? box.textContent.replace(/\\s+/g, ' ').trim() : '', tone: box ? (['hot', 'amber'].find(c => box.classList.contains(c)) || 'calm') : '',
+        msg: msg ? msg.textContent : '', all: sh.textContent.replace(/\\s+/g, ' '), tell: (sh.querySelector('#teamTell') || {}).textContent || '' }; }"""
+    WANT = """async id => { const P = await import('./staff8/parts.js'), st = await import('./staff7/steps.js'), t = await import('./staff7/team_data.js'); let s = null;
+      for (const a of t.people()) { s = st.stepsFor(a).find(x => x.id === id); if (s) break; } (await import('./staff6/today.js')).t6Fresh();
+      return s ? { long: P.stepWhen(s), verb: s.verb, name: s.name, tone: P.toneOf(s) } : null; }"""
+    # the open steps on a bill, nobody's included, never a held File step
+    OPENALL = """async ids => { const st = await import('./staff7/steps.js'), t = await import('./staff7/team_data.js'), P = await import('./staff8/parts.js'), set = new Set(ids), by = new Map();
+      for (const a of t.people()) for (const s of st.stepsFor(a)) { const bs = s.members ? s.members.map(m => m.bill) : [s.bill];
+        if (P.isOffered(s) && bs.some(b => b && set.has(b.id))) by.set(s.id, { id: s.id, verb: s.verb, kind: s.kind }); }
+      (await import('./staff6/today.js')).t6Fresh(); return [...by.values()]; }"""
+    SB3025 = """() => { const S = window.__staff8.ctx.S, b = S.bills.find(b => b.bill_number.replace(/\\s/g, '') === 'SB3025'), d = (S.drafts[b.id] || []).find(x => x.status === 'approved');
+      return { bill: b.id, file: 't-SB3025-' + d.hearing_id, ck: 'ck-SB3025-' + d.hearing_id }; }"""
+    LASTNOTE = "() => { const all = Object.values(window.__staff8.ctx.S.messages || {}).flat(); return all.length ? all[all.length - 1].body : ''; }"
+    NEXTROW = "() => { const d = [...document.querySelectorAll('.team-sheet .kv > div')].find(x => x.querySelector('dt').textContent.trim() === 'Next'); return d ? d.querySelector('dd').textContent.trim() : ''; }"
+    def switch(pg, who, hash_='#/'):
+        # the same tab as another practice person: the practice copy's writes come along (saved on pagehide), as the letter test walks it
+        pg.goto(f'{BASE}/staff8.html?demo=1&as={who}{hash_}'); pg.wait_for_selector('html[data-ready="1"]', timeout=60000); pg.evaluate(FONTS); pg.wait_for_timeout(200)
+    def row_of(rr, sid):
+        return next((r for r in rr if r['id'] == sid), None)
+    for (w, h) in [(1440, 900), (390, 844)]:
+        T = f'LAST {w}'
+        # X3, X7: every row is the rule's; HB 1562 (late) and SB 3076 (now) as Home and their step pages say them
+        pg, errs, bad = open_as('NT', w, h)
+        rr = pg.evaluate(RULEROWS)
+        off = [(r['no'], r['when'], r['want'], r['tone'], r['wantTone']) for r in rr if r['when'] != r['want'] or r['tone'] != r['wantTone'] or not r['offered']]
+        ok(rr and not off, f'{T}: every row\'s time is stepWhen\'s short phrase in toneOf\'s colour, and every row is offered ({len(rr)} rows; off: {off[:2]})')
+        x7 = next((r for r in rr if r['no'] == 'HB 1562' and r['kind'] == 'resubmit'), None)
+        ok(x7 and x7['sub'] == 'Kris has this · late, still accepted until 1:10 PM' and x7['tone'] == 'amber', f'{T} X7: Kris\'s HB 1562 row says Home\'s words in amber ({x7 and x7["sub"]!r})')
+        x3 = next((r for r in rr if r['no'] == 'SB 3076'), None)
+        ok(x3 and x3['sub'] == 'Kevin has this · due now, Capitol’s deadline 2:00 PM' and x3['tone'] == 'hot', f'{T} X3: Kevin\'s SB 3076 row says due now in coral, as its page says Resubmit now ({x3 and x3["sub"]!r})')
+        for r, box in [(x7, 'Late, still accepted'), (x3, 'Resubmit now')]:
+            if not r: continue
+            go(pg, '#/team/step/' + quote(r['id'], safe='')); s, want = pg.evaluate(SHEETX), pg.evaluate(WANT, r['id'])
+            ok(s and want and s['box'] == box and s['tone'] == want['tone'] and s['msg'] == f"{want['verb']} for {want['name']} is {want['long']}." and s['all'].count(want['long']) == 1,
+               f'{T} {r["no"]}: the sheet\'s box says the state ("{s and s["box"]}"), Tell\'s message the rule\'s whole phrase, once ("{s and s["msg"]}")')
+        if x3:
+            who3 = (s['h'] or '').split('’s move')[0]
+            pg.click('#teamTell'); pg.wait_for_timeout(150); note = pg.evaluate(LASTNOTE)
+            ok(note == f'@{who3} {s["msg"]}', f'{T}: Tell sends the sheet\'s words ("{note}")')
+            pg.click('#teamUntell'); pg.wait_for_timeout(150)
+        # the TEAM check: a bill with no lead names only a real open step as Next, or leaves the row out (staff7 guessed "Ask for a hearing by …")
+        for bid in pg.evaluate("() => [...document.querySelectorAll('.team-list a.team-row[href^=\"#/team/bill/\"]')].map(a => decodeURIComponent(a.getAttribute('href').slice(12)))")[:2]:
+            go(pg, '#/team/bill/' + quote(bid, safe='')); nxt, opn = pg.evaluate(NEXTROW), pg.evaluate(OPENALL, [bid])
+            ok((not opn and not nxt) or (opn and any(nxt.startswith(o['verb']) for o in opn)), f'{T}: a bill with no lead names a real open step as Next, or no Next ({nxt!r}; open: {[o["verb"] for o in opn]})')
+        ok(not errs, f'{T}: no error' + ('' if not errs else f' :: {errs[:3]}'))
+        pg.close()
+
+        # X3: after Kevin takes HB 1523 back, its Write testimony is due now for whoever has it
+        pg, errs, bad = open_as('KV', w, h, '#/')
+        hb1523 = pg.evaluate("() => window.__staff8.ctx.S.bills.find(b => String(b.bill_number).replace(/\\s/g, '') === 'HB1523').id")
+        tb = next((x for x in pg.evaluate(MODEL)['takeback'] if x[1] == hb1523), None)
+        ok(tb is not None, f'{T} X3: Kevin\'s HB 1523 letter waits for approval, with Take it back ({tb and tb[0]})')
+        if tb:
+            go(pg, '#/waiting/' + quote(tb[0], safe='')); pg.click('#teamTakeBack'); pg.wait_for_timeout(500)
+            switch(pg, 'NT', '#/team'); rr = pg.evaluate(RULEROWS)
+            x = next((r for r in rr if r['no'] == 'HB 1523' and r['kind'] == 'write'), None)
+            ok(x and x['sub'].endswith(' has this · due now, Capitol’s deadline 3:00 PM') and x['tone'] == 'hot' and x['when'] == x['want'], f'{T} X3: HB 1523\'s Write testimony row says due now in coral ({x and x["sub"]!r})')
+        ok(not errs, f'{T} X3: no error' + ('' if not errs else f' :: {errs[:3]}'))
+        pg.close()
+
+        # X5: Kris opposes SB 3025: its approved letter is held. The File step is off the list; Check your testimony is on it, with its checker
+        pg, errs, bad = open_as('KR', w, h, '#/bill/SB3025')
+        ids = pg.evaluate(SB3025)
+        pg.locator('#b8EditGo').click(); pg.wait_for_timeout(150); pg.locator('#b8p-oppose').check(); pg.locator('#b8Save').click(); pg.wait_for_timeout(700)
+        go(pg, '#/team/step/' + quote(ids['file'], safe=''))
+        ok(pg.evaluate(TXT, 'main h1') == 'Filing is held until you check it.' and 'Your step, Check your testimony, is on Home.' in pg.evaluate(MAIN), f'{T} X5: Kris, who checks it, reads at the File step\'s Team address that it is held until she checks it, her step on Home ("{pg.evaluate(TXT, "main h1")}")')
+        switch(pg, 'NT', '#/team'); rr = pg.evaluate(RULEROWS); ck = row_of(rr, ids['ck'])
+        ok(row_of(rr, ids['file']) is None and ck and ck['sub'] == 'Kris has this · due 10:00 AM' and ck['tone'] == 'hot', f'{T} X5: no File step for SB 3025; Check your testimony is listed, "Kris has this · due 10:00 AM" ({ck and ck["sub"]!r})')
+        go(pg, '#/team/step/' + quote(ids['ck'], safe='')); s = pg.evaluate(SHEETX)
+        ok(s and s['h'] == 'Kris’s move: Check your testimony' and s['box'].startswith('Due in ') and s['box'].endswith(' min') and s['tone'] == 'hot' and s['msg'] == 'Check your testimony for State program to forgive medical debt is due today 10:00 AM.'
+           and 'File testimony' not in s['all'] and 'file it' not in s['all'].lower() and s['tell'] == 'Tell Kris', f'{T} X5: the check\'s sheet offers Tell Kris to check it, never to file it ({s and s["box"]!r}, {s and s["msg"]!r})')
+        pg.screenshot(path=os.path.join(SHOTS, f'last-check-NT-{w}.png'), full_page=True)
+        pg.click('#teamTell'); pg.wait_for_timeout(150); note = pg.evaluate(LASTNOTE)
+        ok(note.startswith('@Kris Check your testimony') and 'file' not in note.lower(), f'{T} X5: Tell asks Kris to check it, never to file it ("{note}")')
+        pg.click('#teamUntell'); pg.wait_for_timeout(150)
+        go(pg, '#/team/step/' + quote(ids['file'], safe=''))
+        ok(pg.evaluate(TXT, 'main h1') == 'Filing is held until Kris checks it.', f'{T} X5: the held File step\'s address says heldOf\'s line ("{pg.evaluate(TXT, "main h1")}")')
+        # Nate gives the lead to James: James checks it now
+        go(pg, '#/bill/SB3025'); pg.locator('#b8EditGo').click(); pg.wait_for_timeout(150)
+        jm = pg.evaluate("() => { const o = [...document.querySelectorAll('#b8Lead option')].find(x => x.textContent.trim() === 'James'); return o ? o.value : ''; }")
+        pg.select_option('#b8Lead', jm); pg.locator('#b8Save').click(); pg.wait_for_timeout(700)
+        go(pg, '#/team'); rr = pg.evaluate(RULEROWS); ck = row_of(rr, ids['ck'])
+        ok(row_of(rr, ids['file']) is None and ck and ck['sub'] == 'James has this · due 10:00 AM', f'{T} X5: after the lead moves, Check your testimony is James\'s ({ck and ck["sub"]!r})')
+        pg.screenshot(path=os.path.join(SHOTS, f'last-team-NT-{w}.png'), full_page=True)
+        go(pg, '#/team/step/' + quote(ids['file'], safe=''))
+        ok(pg.evaluate(TXT, 'main h1') == 'Filing is held until James checks it.', f'{T} X5: the held File step\'s address names James ("{pg.evaluate(TXT, "main h1")}")')
+        switch(pg, 'KR', '#/team'); rr = pg.evaluate(RULEROWS); ck = row_of(rr, ids['ck'])
+        ok(row_of(rr, ids['file']) is None and ck and ck['sub'] == 'James has this · due 10:00 AM', f'{T} X5: Kris\'s Team says James has the check, and no File step ({ck and ck["sub"]!r})')
+        switch(pg, 'JM', '#/team'); rr = pg.evaluate(RULEROWS)
+        ok(row_of(rr, ids['file']) is None and row_of(rr, ids['ck']) is None, f'{T} X5: James\'s Team leaves out his own check and the held File step')
+        # the Waiting page: James's waiting row for the letter (if his list has it) sends him to his own step, never "Waiting on …"
+        wr = [x[0] for x in pg.evaluate(MODEL)['waiting'] if x[1] == 'letter' and x[0].startswith('w:' + ids['bill'] + ':')]
+        for wid in wr:
+            go(pg, '#/waiting/' + quote(wid, safe='')); c = pg.evaluate(CHECK)
+            ok(pg.evaluate(TXT, 'main h1') == 'Filing is held until you check it.' and 'Waiting on' not in pg.evaluate(MAIN) and c['filled'] == ['Check your testimony']
+               and pg.evaluate("() => (document.querySelector('main .btn.filled') || {}).getAttribute?.('href') || ''") == '#/do/' + quote(ids['ck'], safe=''),
+               f'{T} Waiting: James\'s row for the held letter says it waits on him and opens his check ({pg.evaluate(TXT, "main h1")!r}, {c["filled"]})')
+        ok(not errs, f'{T} X5: no error' + ('' if not errs else f' :: {errs[:3]}'))
+        pg.close()
 
     # ------------------------------------------------------------------ kinds the six do not have: LR's ask that waits on a chair, SY's public ask suggestion
     for who, part in [('LR', 'waiting'), ('SY', 'suggested')]:

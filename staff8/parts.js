@@ -1,7 +1,8 @@
 // staff8 parts (foundation; R-430 spec section 3): the small pieces every page is made of, styled in base.css and shown in every
 // state on #/kit. Each returns an HTML string. Unless a line says "html", an argument is plain text and is escaped here.
-import { POSITIONS, advocate } from '../staff6/data.js';
-import { dayTime, left, billName as nameWords, billNo, noClock } from '../staff7/steps.js';
+import { S, POSITIONS, advocate } from '../staff6/data.js';
+import { dayTime, left, billName as nameWords, billNo, noClock, LABEL, first } from '../staff7/steps.js';
+import { holdFor } from '../staff7/do_check.js';   // staff7's hold (gap B): a letter approved before HIPHI's position changed is not filed until checked
 import { ic } from './icons.js';
 import { testimonyState } from '../staff6/steps.js';   // the data layer's one wording per testimony state; stateOf below maps it
 import { draftHearing } from '../staff6/model.js';
@@ -57,14 +58,15 @@ export const posPill = x => { const key = (x && typeof x === 'object' ? x.positi
 // ---- state marks: an icon shape AND a word, never colour alone ----
 const STATES = {
   'not-started': ['Not started', 'circle-dashed', 'mut'], writing: ['Writing', 'pen-line', 'ink'], approval: ['Approval', 'hourglass', 'ink'],
-  second: ['Second look', 'eye', 'ink'], ready: ['Ready to file', 'send', 'green'], filed: ['Filed', 'circle-check', 'green'],
+  second: ['Second look', 'eye', 'ink'], ready: ['Ready to file', 'send', 'green'], held: ['Held until checked', 'triangle-alert', 'gold'], filed: ['Filed', 'circle-check', 'green'],
   'sent-back': ['Sent back', 'corner-up-left', 'gold'], late: ['Late', 'triangle-alert', 'gold'], missed: ['Missed', 'circle-x', 'coral'],
 };
-const STATE_ALIAS = { 'second-look': 'second', 'ready-to-file': 'ready', 'sentback': 'sent-back', 'changes_requested': 'sent-back', draft: 'writing', submitted: 'approval', approved: 'ready', review: 'approval', second_review: 'second' };
+const STATE_ALIAS = { 'second-look': 'second', 'ready-to-file': 'ready', 'held-until-checked': 'held', 'sentback': 'sent-back', 'changes_requested': 'sent-back', draft: 'writing', submitted: 'approval', approved: 'ready', review: 'approval', second_review: 'second' };
 /** STATE_KEYS: the testimony states stateMark knows, in the order a letter moves through them. */
 export const STATE_KEYS = Object.keys(STATES);
-/** stateMark(state, { label, small }) -> a testimony state. state: not-started, writing, approval, second, ready, filed, sent-back,
- *  late (amber, still accepted), missed (red); the printed words work too ("Ready to file"). label replaces the words
+/** stateMark(state, { label, small }) -> a testimony state. state: not-started, writing, approval, second, ready, held (amber: filing
+ *  is held until the letter is checked, heldOf), filed, sent-back, late (amber, still accepted), missed (red); the printed words work too
+ *  ("Ready to file"). label replaces the words
  *  ("Late, still accepted until 1:10 PM") but the shape stays. */
 export function stateMark(state, { label = '', small = false } = {}) {
   let k = String(state || '').trim().toLowerCase().replace(/\s+/g, '-'); k = STATE_ALIAS[k] || k;
@@ -98,23 +100,94 @@ export function mark(kind, words = '') {
   return `<span class="state st-${tone}" data-mark="${esc(kind)}">${ic(icon)}<span>${esc(words || w)}</span></span>`;
 }
 
+// ---- a letter held for a position change: ONE rule for a step's state, time and words (R-431 last pass, CONTRACT.md) ----
+// staff7's model (do_check.js holdFor, gap B): a letter approved (or sent for approval) before HIPHI's position changed is held. Its File step
+// is offered to nobody (staff7/calendar.js:202 leaves it out), the person who checks it (staff7's writerOf: the bill's lead first; none, an
+// admin) has the step Check your testimony instead, and every page says it with heldOf's line. Pages ask these; they never copy them.
+const idOf = me => (me && typeof me === 'object' ? me.id : me) ?? null;
+/** heldOf(step, { me }) -> null, or { checker, who, line, hold } when the letter of step (step.bill, step.draft) is held (staff7/do_check.js
+ *  holdFor). checker: the id of whoever checks it (null: an admin); who: "you" when checker is me, else the first name, else "an admin";
+ *  line: the one sentence every page uses, "Filing is held until James checks it." ("until you check it."); hold: staff7's own record
+ *  ({ from, to, waiting, cross, h, d, writer }). me (an advocate or an id) defaults to the person looking; { me: null } names everyone. */
+export function heldOf(s, { me = S.me } = {}) {
+  if (s == null || typeof s !== 'object' || s instanceof Date || !s.bill || !s.draft) return null;
+  const hd = holdFor(s.bill, s.draft); if (!hd) return null;
+  const checker = hd.writer || null, you = !!checker && checker === idOf(me);
+  const who = you ? 'you' : checker ? first(advocate(checker)) : 'an admin';
+  return { checker, who, line: `Filing is held until ${who} ${you ? 'check' : 'checks'} it.`, hold: hd };
+}
+/** isOffered(step) -> false for a File step (kind 'file') whose letter is held (heldOf); true for every other step. Every list of someone's
+ *  steps filters with it (Home, Your steps, Calendar, Team, the bill page's NEXT FOR YOU, Waiting, a page's "Next for you"), as
+ *  staff7/calendar.js:202 does; the person who checks it sees Check your testimony instead, its own step. */
+export const isOffered = s => !(s && typeof s === 'object' && s.kind === 'file' && heldOf(s, { me: null }));
+/** heldMark(small) -> the amber chip "Held until checked" (a triangle and the words): stateMark('held'). */
+export const heldMark = small => stateMark('held', { small: !!small });
+// the hold as the time parts below read it: a File step (or a letter with no kind) whose letter is held, or the hold a clock or due box was
+// drawn with (data-clock: retime has no bill to ask). Check your testimony is never held: it is the step that is due.
+const holdIn = (s, me = S.me) => {
+  if (s == null || typeof s !== 'object' || s instanceof Date || s.kind === 'check') return null;
+  if (!s.bill && s.held && typeof s.held === 'object' && s.held.line) return s.held;
+  return !s.kind || s.kind === 'file' ? heldOf(s, { me }) : null;
+};
+
 // ---- time ----
 const HOT_MS = 4 * 36e5;   // "due within hours"
-/** toneOf(step) -> 'hot' (due within 4 hours, or past due and no longer accepted), 'amber' (late, still accepted) or 'calm'.
- *  Cards, clocks and due boxes all ask this, so they agree. Also takes { at } or a time. */
+// The letter steps whose team time is handed on before the Capitol's deadline (staff6/steps.js HAND): once that time has gone, the
+// step's time is the deadline itself (staff6 actBy's 'now').
+const HANDED = new Set(['write', 'resubmit', 'approve', 'second', 'file']);
+/** stepAt(step) -> the time a step is shown with, the same on every staff8 page: its own `at` (the team's time), except Check your
+ *  testimony, whose time is the Capitol's deadline of the letter it holds back from filing, as its own page says (R-431 F2: staff7's
+ *  step keeps the start of the day as its `at`, which Home read as "9 hr" to go when it was 9 hours ago). Also takes a time. */
+export function stepAt(s) {
+  if (s == null || typeof s !== 'object' || s instanceof Date) return ms(s);
+  return s.kind === 'check' && s.due != null ? ms(s.due) : ms(s.at);
+}
+/** shownStep(step) -> the step itself, with stepAt(step) as its `at`: for code that reads step.at on its own (a row's time, a sentence). */
+export const shownStep = s => (s && typeof s === 'object' && !(s instanceof Date) && s.kind === 'check' && s.due != null && ms(s.at) !== ms(s.due) ? { ...s, at: ms(s.due) } : s);
+// late, still accepted: the step says so (staff6's act 'late'), or Check your testimony once its letter's deadline has gone while the hearing is
+// still ahead (staff7 never calls that step past due: steps.js pastDue). untilOf: until when it is still accepted (the hearing's start).
+const startOf = s => ms(s.hearing?.scheduled_at);
+const lateOf = s => !!(s.late || s.tone === 'late') || (s.kind === 'check' && stepAt(s) != null && stepAt(s) <= Date.now() && (startOf(s) ?? -Infinity) > Date.now());
+const untilOf = s => ms(s.until) ?? startOf(s);
+/** nowOf(step) -> true when the team's own time for a letter step has run out and the Capitol's deadline is still ahead, so the step is
+ *  to be done now (staff6 actBy's 'now'; staff7: "Resubmit now. The Capitol’s deadline is today 2:00 PM, in 4 hours.", staff7/parts.js:59).
+ *  Clocks, due boxes and tones all say it one way (R-431 F7): coral, never a calm count of the time to spare. */
+export function nowOf(s) {
+  if (s == null || typeof s !== 'object' || s instanceof Date || s.late || s.kind === 'missed' || s.tone === 'overdue' || holdIn(s)) return false;   // held: nothing to do now
+  const due = ms(s.due);
+  if (due == null || due <= Date.now()) return false;
+  return s.act?.kind === 'now' || (HANDED.has(s.kind) && ms(s.at) === due);
+}
+/** nowWords(step, label) -> "Resubmit now", "Send for approval now": a due box's "… by" label made "… now", else the step's own verb
+ *  (staff7's LABEL), else "Do it now" (staff7's words). */
+export const nowWords = (s, label = '') => (/\sby$/.test(label) ? label.replace(/\s+by$/, ' now') : `${LABEL[s?.kind] || 'Do it'} now`);
+/** toneOf(step) -> 'hot' (due within 4 hours, to be done now, or past due and no longer accepted), 'amber' (held until checked, heldOf;
+ *  or late, still accepted) or 'calm'. Cards, clocks and due boxes all ask this, so they agree. Also takes { at } or a time. */
 export function toneOf(s) {
   if (s == null) return 'calm';
   if (typeof s !== 'object' || s instanceof Date) s = { at: s };
-  const at = ms(s.at), now = Date.now();
+  const at = stepAt(s), now = Date.now();
+  if (holdIn(s)) return 'amber';
   if (s.kind === 'missed' || s.tone === 'overdue') return 'hot';
-  if (s.late || s.tone === 'late') return 'amber';
+  if (lateOf(s)) return 'amber';
+  if (nowOf(s)) return 'hot';
   if (at == null) return 'calm';
   return at - now < HOT_MS ? 'hot' : 'calm';
 }
+// under a held step: the Capitol's deadline and the time to it; once that has gone, until when late testimony is still accepted
+const heldDue = s => {
+  const due = ms(s.due), u = untilOf(s), now = Date.now();
+  if (due == null) return '';
+  if (due > now) return `The Capitol’s deadline is ${dayTime(due)}, in ${leftExact(due)}.`;
+  return `The Capitol’s deadline was ${dayTime(due)}.${u != null && u > now ? ` Late, still accepted until ${dayTime(u)}.` : ''}`;
+};
 const clockWords = s => {
-  const at = ms(s.at), now = Date.now(), tone = toneOf(s);
-  if (tone === 'amber') { const u = ms(s.until) ?? at; return { tone, big: 'Late', word: 'still accepted', small: u != null ? `Until ${dayTime(u)}` : '' }; }
+  const at = stepAt(s), now = Date.now(), hd = holdIn(s);
+  if (hd) return { tone: 'amber', big: 'Held', word: 'until checked', small: `${hd.line} ${heldDue(s)}`.trim() };
+  const tone = toneOf(s);
+  if (tone === 'amber') { const u = untilOf(s) ?? at; return { tone, big: 'Late', word: 'still accepted', small: u != null ? `Until ${dayTime(u)}` : '' }; }
   if (s.kind === 'missed' || s.tone === 'overdue' || (at != null && at <= now)) return { tone: 'hot', big: 'Past due', word: '', small: at != null ? `Was due ${dayTime(at)}` : '' };
+  if (nowOf(s)) return { tone: 'hot', big: 'Now', word: '', small: `The Capitol’s deadline is ${dayTime(ms(s.due))}` };
   if (at == null) return { tone, big: s.kind && noClock(s) ? 'No due date' : 'When you can', word: '', small: '' };
   const words = dayTime(at);
   if (/^tomorrow/.test(words) && at - now >= 12 * 36e5) return { tone, big: 'Tomorrow', word: '', small: `Due ${words}` };
@@ -123,23 +196,63 @@ const clockWords = s => {
 // A clock or a due box with a time carries what it was drawn from (data-clock: the step's times and marks, never its words), so the
 // frame's minute can draw it again in place while the page itself is not drawn again because a field has the focus (R-430 CODE-1,
 // then the final check's CHK-5: "1 hr 58 min left" stood still while a note was typed). retime() below does it.
-const drawnFrom = (k, s, o) => (ms(s.at) == null ? '' : ` data-clock="${esc(JSON.stringify({ k, o, s: { at: ms(s.at), until: ms(s.until), due: ms(s.due), late: !!s.late, tone: s.tone || '', kind: s.kind || '' } }))}"`);
+const drawnFrom = (k, s, o) => {
+  if (stepAt(s) == null) return '';
+  const hd = holdIn(s);   // a held step keeps its hold (and its line) for retime, which has no bill to ask
+  return ` data-clock="${esc(JSON.stringify({ k, o, s: { at: stepAt(s), until: untilOf(s), due: ms(s.due), late: lateOf(s), tone: s.tone || '', kind: s.kind || '', ...(nowOf(s) ? { act: { kind: 'now' } } : {}), ...(hd ? { held: { checker: hd.checker, who: hd.who, line: hd.line } } : {}) } }))}"`;
+};
 /** clock(stepOrTime) -> A's time-left block: a large Fraunces number, a word, the exact time under it. Coral when due within
- *  hours or past due; amber when late but still accepted. Reads step.at (the team's time), step.until, step.late, step.tone, step.kind. */
+ *  hours, past due or to be done now (nowOf: "Now", the Capitol's deadline under it); amber when late but still accepted, and when held
+ *  ("Held until checked", heldOf's line and the Capitol's deadline under it; never "Now"). Reads step.at
+ *  (the team's time; stepAt), step.due, step.act, step.until, step.late, step.tone, step.kind. */
 export function clock(s) {
   if (s == null || typeof s !== 'object' || s instanceof Date) s = { at: s };
   const c = clockWords(s);
   return `<div class="clock ${c.tone}"${drawnFrom('clock', s)}><b>${esc(c.big)}</b>${c.word ? `<span>${esc(c.word)}</span>` : ''}${c.small ? `<small>${esc(c.small)}</small>` : ''}</div>`;
 }
 /** dueBox(step, { label }) -> the due box of a step's page: the team's own time first (step.at), the time left, and the
- *  Capitol's deadline under it (step.due) when it differs. Coral within hours; amber "Late, still accepted". */
+ *  Capitol's deadline under it (step.due) when it differs. Coral within hours; amber "Late, still accepted". When the team's own time has
+ *  gone (nowOf) it says "Resubmit now" (the label's verb) in coral, with "The Capitol’s deadline is today 2:00 PM, in 4 hr 59 min" under it.
+ *  A held step (heldOf: step.bill and step.draft) is amber "Held until checked", with "Filing is held until James checks it." and "The
+ *  Capitol’s deadline is today 10:00 AM, in 59 min." under it. */
 export function dueBox(s, { label = '' } = {}) {
-  const c = clockWords(s), at = ms(s.at), due = ms(s.due), late = c.tone === 'amber';
+  const hd = holdIn(s);
+  if (hd) {   // held (R-431 last pass, X2): amber "Held until checked", heldOf's line and the Capitol's deadline under it, never "File now"
+    const t = heldDue(s);
+    return `<div class="due amber held"${drawnFrom('due', s, { label })}><b>Held until checked</b><small>${esc(hd.line)}</small>${t ? `<small>${esc(t)}</small>` : ''}</div>`;
+  }
+  if (nowOf(s)) {   // the team's own time has gone: the step's verb and "now", the Capitol's deadline and the time to it under (R-431 F7, staff7/parts.js:59)
+    const due = ms(s.due);
+    return `<div class="due hot now"${drawnFrom('due', s, { label })}><b>${esc(nowWords(s, label))}</b><small>${esc(`The Capitol’s deadline is ${dayTime(due)}, in ${leftExact(due)}`)}</small></div>`;
+  }
+  const c = clockWords(s), at = stepAt(s), due = ms(s.due), late = c.tone === 'amber';
   const head = label || (late ? 'Late, still accepted' : c.big === 'Past due' ? 'Past due' : 'Due');
   const big = late ? cap(c.small) : at != null ? cap(dayTime(at)) : c.big;
   const sub = late || c.big === 'Past due' || at == null ? '' : c.word ? `${c.big} ${c.word}` : '';
   const capitol = due != null && due !== at ? `The Capitol’s deadline ${due <= Date.now() ? 'was' : 'is'} ${dayTime(due)}` : '';
   return `<div class="due ${c.tone}"${drawnFrom('due', s, { label })}><span>${esc(head)}</span><b>${esc(big)}</b>${sub ? `<i>${esc(sub)}</i>` : ''}${capitol ? `<small>${esc(capitol)}</small>` : ''}</div>`;
+}
+/** stepWhen(step, { me, short }) -> the one phrase for a step's time, lower case so it can follow a name ("Kris has this · <stepWhen>"),
+ *  the same in a row, a sentence, a toast or a Slack line. Asked in this order:
+ *    held      "held until James checks it" ("held until you check it"; a File step whose letter is held, heldOf)
+ *    past due  "past due since today 9:00 AM" (a Did we file?, or a step no longer accepted)
+ *    late      "late, still accepted until today 1:10 PM" (until the hearing starts)
+ *    now       "due now: the Capitol’s deadline is today 2:00 PM" (the team's own time has gone, nowOf; a colon, so it can end a sentence:
+ *              "Resubmit testimony for … is due now: the Capitol’s deadline is today 2:00 PM.")
+ *    past due  "past due since today 9:00 AM" (its own time has gone)
+ *    due       "due today 2:00 PM" (Check your testimony: its letter's deadline, stepAt)
+ *  short (a row or a Slack line about today) says the day only when it is not today: "due now, Capitol’s deadline 2:00 PM", "late, still
+ *  accepted until 1:10 PM", "past due since 9:00 AM", "due 2:00 PM", "due tomorrow 9:00 AM". '' for a step with no time. Also takes a time. */
+export function stepWhen(s, { me = S.me, short = false } = {}) {
+  if (s == null) return '';
+  if (typeof s !== 'object' || s instanceof Date) s = { at: s };
+  const day = t => (short ? dayTime(t).replace(/^today /, '') : dayTime(t)), hd = holdIn(s, me), at = stepAt(s);
+  if (hd) return `held until ${hd.who} ${hd.who === 'you' ? 'check' : 'checks'} it`;
+  if (s.kind === 'missed' || s.tone === 'overdue') return at != null ? `past due since ${day(at)}` : 'past due';
+  if (lateOf(s)) { const u = untilOf(s) ?? at; return u != null ? `late, still accepted until ${day(u)}` : 'late, still accepted'; }
+  if (nowOf(s)) return short ? `due now, Capitol’s deadline ${day(ms(s.due))}` : `due now: the Capitol’s deadline is ${day(ms(s.due))}`;
+  if (at == null) return '';
+  return at <= Date.now() ? `past due since ${day(at)}` : `due ${day(at)}`;
 }
 /** leftSpan(t) -> html: leftExact(t) in a span the frame's minute says again in place (retime), for a page's own sentence ("due in
  *  <leftSpan>") on a page that keeps a field. Only the distance is said again; the words around it are the page's until it is drawn again. */

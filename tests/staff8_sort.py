@@ -69,7 +69,13 @@ DOCK = """() => { const out = {};
     const r = e.getBoundingClientRect(), hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2), mine = !!hit && (hit === e || e.contains(hit));
     out[id] = r.top >= 0 && r.bottom <= innerHeight && mine ? 'in view' : `top ${Math.round(r.top)} of ${innerHeight}${mine ? '' : ' (covered)'}`; }
   const k = document.querySelector('.sort-keys');
-  return { out, keys: k && k.getClientRects().length ? k.innerText.trim() : '', chips: document.querySelectorAll('.sort-key, #sortCard kbd').length }; }"""
+  // R-431 RV1: on arrival the Position and Issue boxes are in view and clear of the dock (it covered both on a phone; Track waits for the issue).
+  // R-431 last pass (the BILL checker): on a laptop too, the boxes with the line under each ("No issue fits? Make a new issue")
+  const dk = document.getElementById('sortDock'), dt = dk ? dk.getBoundingClientRect().top : innerHeight, clear = {}, whole = {};
+  for (const id of ['sortPos', 'sortIss']) { const e = document.getElementById(id); if (!e) { clear[id] = whole[id] = 'missing'; continue; }
+    const at = r => (r.top >= 0 && r.bottom <= Math.min(dt, innerHeight) ? 'clear' : `${Math.round(r.top)}-${Math.round(r.bottom)} (dock from ${Math.round(dt)})`);
+    clear[id] = at(e.getBoundingClientRect()); whole[id] = at((e.closest('.sort-f') || e).getBoundingClientRect()); }
+  return { out, clear, whole, keys: k && k.getClientRects().length ? k.innerText.trim() : '', chips: document.querySelectorAll('.sort-key, #sortCard kbd').length }; }"""
 ISS = """() => { const s = document.getElementById('sortIss'); if (!s) return null;
   const kids = [...s.children].map(k => k.tagName === 'OPTGROUP' ? 'G:' + k.label : 'O:' + k.textContent.trim()), vals = [...s.querySelectorAll('option')].map(o => o.value).filter(v => v && v !== 'none');
   const m = s.querySelector('optgroup[label="Matches this bill"]');
@@ -259,6 +265,15 @@ with sync_playwright() as p:
                     dk = pg.evaluate(DOCK)
                     ok(all(v == 'in view' for v in dk['out'].values()) and dk['chips'] == 0 and dk['keys'] == ('' if phone else 'Keys: T, N, S'),
                        f"{tag} #/sort on arrival: Track, Not for us and Skip for now are in view, docked at the card's foot ({dk['out']}); the keys named once ({dk['keys']!r}), no key chips (R-431 WALKA-3, CR-2, CR-8)")
+                    # RV1 on a phone: there the fields come first. A laptop keeps the settled order (R-398-sort-design.md: the facts, then the
+                    # fields, then the buttons); its card's rules sit closer and its dock is slimmer, so at 1280x800 the first row of fields, with
+                    # the line under each, clears the dock on arrival (R-431 last pass: the BILL checker saw it cover 16-30px of both boxes)
+                    if phone: ok(all(v == 'clear' for v in dk['clear'].values()), f"{tag} #/sort on arrival: the Position and Issue boxes are in view, clear of the dock ({dk['clear']}) (R-431 RV1)")
+                    else: ok(all(v == 'clear' for v in dk['whole'].values()), f"{tag} #/sort on arrival at {w}x{hgt}: the Position and Issue boxes and the line under each are in view, clear of the dock ({dk['whole']}) (R-431 last pass)")
+                    if phone:
+                        o = pg.evaluate("() => { const c = document.getElementById('sortCard'); return c ? [...c.children].map(e => e.id || e.className.split(' ')[0]) : []; }")
+                        ok(o.index('sortDecide') < o.index('kv') < o.index('sortDock') if all(x in o for x in ('sortDecide', 'kv', 'sortDock')) else False,
+                           f"{tag} #/sort on a phone: the fields come before the facts in the page itself, so the reading and focus order is the order seen ({o})")
                     num = a['want'].replace(' to sort', '')
                     ok(a['of'] == f'1 of {num} matching' and (not a['admin'] or tabw(a) == [f'Matching words {num}', f"All new bills {a['tot']:,}"]),
                        f"{tag} #/sort: one count story: {a['sum']!r} on the h1's line, the card says {a['of']!r}, the tabs {tabw(a)} (R-431 WALKA-4, STRUCT-6)")

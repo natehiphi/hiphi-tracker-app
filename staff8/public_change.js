@@ -271,7 +271,7 @@ function dockHTML(m) {
   if (cur.noteOpen) return dock('pcLine', SEND_BACK_IN_10, `${btn({ label: SEND_BACK_BUTTON, kind: 'filled', id: 'pcSendBack', attrs: 'aria-describedby="pcLine"' })}${btn({ label: CANCEL, kind: 'quiet', id: 'pcCancel' })}`);
   const off = offReason(m), own = m.own;
   const second = own ? '' : btn({ label: SEND_BACK_BUTTON, kind: 'quiet', id: 'pcSendOpen' });
-  return dock('pcLine', off || (own ? PUBLISH_IN_10 : ON_SITE_AFTER_APPROVE), `${goBtn(goLabel(m), 'pcGo', !!off, 'pcLine')}${second}`);
+  return dock('pcLine', off || (own ? PUBLISH_IN_10 : ON_SITE_AFTER_APPROVE), `${goBtn(goLabel(m), 'pcGo', !!off, 'pcLine')}${second}`, !!off);   // off: its reason under the buttons on a phone (F10)
 }
 
 // ---------------------------------------------------------------------------------- the presses

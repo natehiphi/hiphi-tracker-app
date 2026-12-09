@@ -161,9 +161,10 @@ function barInner(M) {
 const previewInner = (M, tag) => preview({ kicker: billNo(view.bill), tag, title: M.nickname || nameWords(view.bill), pos: pubPositionWords(M.position), sum: M.public_summary,
   askLabel: ASK_LABEL, ask: M.public_action, listHead: M.talking_points.filter(Boolean).length ? POINTS_LABEL : '', list: M.talking_points.filter(Boolean) });
 // The docked row: the line that says what the press does, the main button (off until something changed and the bar is met) and the second button.
+// Off, its reason also shows under the buttons on a phone (R-431 review F10); not while a press counts down, when the toast says what is happening.
 function dockInner(s) {
   const second = s.second ? btn({ label: s.second, kind: 'quiet', id: 'pubSecond' }) : '';
-  return dock('pubLine', s.line, `${goBtn(sendLabel(S.me), 'pubGo', !s.canSend, 'pubLine')}${second}${btn({ label: SEE_PREVIEW, kind: 'link', id: 'pubSeePrev' })}`);
+  return dock('pubLine', s.line, `${goBtn(sendLabel(S.me), 'pubGo', !s.canSend, 'pubLine')}${second}${btn({ label: SEE_PREVIEW, kind: 'link', id: 'pubSeePrev' })}`, !s.canSend && !pending);
 }
 
 // Redraws the parts that change as the person types: the marks, the counts, the warnings, the bar, the preview and the dock. The fields keep focus.

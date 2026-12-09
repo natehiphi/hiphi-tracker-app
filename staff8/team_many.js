@@ -4,9 +4,9 @@
 // The filters and the ticks are kept for the visit. The write is staff7's: setLeads(ids, to, leadGroupId()) and undoLeadChanges(recs).
 import { S, advocate, POSITIONS, setLeads, undoLeadChanges, leadGroupId } from '../staff6/data.js';
 import { posWords as posOf } from '../staff7/steps.js';
-import { noLeadBills, ledBills, leadsOf, rowOf, sortRows, people, whileSaving, overseer, sameNick, leadMessages } from '../staff7/team_data.js';
+import { noLeadBills, ledBills, leadsOf, rowOf, sortRows, people, whileSaving, overseer, sameNick } from '../staff7/team_data.js';
 import { backBar, btn, esc, ic, quiet, posPill } from './parts.js';
-import { enc, pn, undoMs, plural, setLabel, teamTabs, msgBox, pickList, bindPick, gonePage, groupHead } from './team_kit.js';
+import { enc, pn, undoMs, plural, setLabel, teamTabs, msgBox, pickList, bindPick, gonePage, groupHead, openSteps, stayHTML, giveMessages } from './team_kit.js';
 import { nextOf as billNext } from './bills.js';   // the Bills page's words for what a bill waits on, the same on every bill row (R-431 review WALKA-10)
 
 const CAP = 11;
@@ -102,7 +102,7 @@ const doneTitle = d => (d.kind === 'give' ? `${pn(d.to)} leads ${d.n} more ${d.n
 function donePage(ctx, d) {
   const w = overseer(ctx.me), look = w ? `${pn(w)} will look over the change.` : 'An admin will look over the change.';
   const sub = d.kind === 'give' ? `${pn(d.to)} gets one message listing ${d.n === 1 ? 'it' : 'them'}. ${look}` : `${look} Nothing else needs you.`;
-  const html = `<div class="wrap reading team">${backBar(ctx)}<div class="team-done"><span class="team-tick">${ic('check')}</span><h1 class="page-h">${esc(doneTitle(d))}</h1><p class="lede">${namesLine(d.rows)}</p><p class="team-p">${esc(sub)}</p>${msgBox(leadMessages(d.recs))}`
+  const html = `<div class="wrap reading team">${backBar(ctx)}<div class="team-done"><span class="team-tick">${ic('check')}</span><h1 class="page-h">${esc(doneTitle(d))}</h1><p class="lede">${namesLine(d.rows)}</p><p class="team-p">${esc(sub)}</p>${stayHTML(d.after, d.to, ctx.me)}${msgBox(giveMessages(d.recs, d.after))}`
     + `<div class="acts">${btn({ label: 'Open the list again', kind: 'quiet', href: '#/team/many' })}</div></div></div>`;
   return { title: 'Done', name: 'the change', html };
 }
@@ -124,7 +124,8 @@ async function apply(ctx, rows, to, btnEl) {   // to: a teammate (give) or me (t
   if (res.refused) { ctx.toast(res.refused, { ms: 6000 }); if (recs.length) ctx.refresh(); return; }   // some of the bills may have changed before the one that failed: the page shows them as they are now
   // nothing changed (each bill had this lead already, perhaps from another window): say so, rather than nothing (R-431 review WALKA-2)
   if (!recs.length) { const k = chosen.length || picked.length, these = k === 1 ? 'this bill' : `these ${k} bills`; ctx.toast(to.id === me.id ? `You already lead ${these}.` : `${pn(to)} already leads ${these}.`, { ms: 6000 }); return; }
-  const d = { kind: to.id === me.id ? 'take' : 'give', to, n: recs.length, rows: chosen, recs };
+  // the open steps on these bills, worked out once now: the done page says which stay with someone else, and the message names the real next one (F3)
+  const d = { kind: to.id === me.id ? 'take' : 'give', to, n: recs.length, rows: chosen, recs, after: openSteps(recs.map(r => r.bill_id)) };
   ui.done[group] = d; ui.ticked.clear();
   ctx.toast(d.kind === 'give' ? `${bills(d.n)} given to ${pn(to)}.` : doneTitle(d), { undo: () => undo(ctx, group), ms: undoMs() });
   ctx.go(`#/team/many/done/${enc(group)}`, { replace: true });

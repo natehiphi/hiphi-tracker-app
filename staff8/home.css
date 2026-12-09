@@ -45,6 +45,12 @@
   .home .then-m b { display: block; }
   .home .then-i svg { grid-column: 2; grid-row: 1 / span 2; }
 }
+/* an ask that holds a bill about to stop: an amber tag in words, on the Then row and the List's row (R-431 F5; staff7 marks the row
+   "A bill is about to stop."). The words say it, so the colour is never alone; on a laptop the title shortens before the tag does. */
+.home .home-tag { display: inline-flex; align-items: center; gap: var(--s1); flex: none; margin-left: var(--s2); padding: 0 var(--s2); border: 1px solid var(--yline); border-radius: var(--r-pill); background: var(--ysoft); color: var(--gold); font: 600 var(--t-14)/1.6 var(--sans); white-space: nowrap; vertical-align: baseline; }
+.home .then-i .home-tag svg, .home .home-tag svg { width: 14px; height: 14px; color: var(--gold); flex: none; }
+.home .row-s .home-tag { margin: var(--s1) 0 0; }
+@container (max-width: 620px) { .home .then-m .home-tag { margin: var(--s1) 0 0; } }
 /* Waiting on others, open: the soonest need on its heading line */
 .home .sec-need { font: 600 var(--t-16)/1.3 var(--sans); color: var(--gold); white-space: nowrap; }
 

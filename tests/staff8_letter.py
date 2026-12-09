@@ -19,6 +19,13 @@
 #    no team times, nobody "writes its testimony" and nothing "not started"; it says the bill page's words ("We monitor this bill, so no
 #    testimony is planned.") and has no filled button.
 # Every request that is not this server or Google Fonts is blocked, and counts as a failure.
+# H. R-431 final fix round (LETTER group): F7, a step whose team time has gone says "now" in coral over the Capitol's deadline and the time to
+#    it, never "Resubmit by" the deadline with a calm count (Kevin's SB 3076, HB 1523 after Take it back, Kris's SB 3025 file; at 1440x900
+#    and 390x844), and whoever watches the letter reads "needed now" / "due now"; the File stage's button is coral then. F4, one approval has
+#    one time on the letter page and on Check your testimony ("Nate approved it Sun 11:00 PM.", and a second-look line only when there was one).
+# I. R-431 last pass, ONE rule (parts.js heldOf, isOffered, stepWhen, heldMark): each form's words; Kris opposes SB 3025, then Nate gives the
+#    lead to James: the letter page and the File step's page say heldOf's line to KR, NT and JM, the box is amber "Held until checked" (never
+#    "File now"), only the checker has Check your testimony (F1, X1, X2, X6); Kevin's "now" steps say the rule's words beside their boxes.
 #   python3 tests/staff8_letter.py [base] [--shots]     base defaults to http://127.0.0.1:8872 ; --shots writes shots-r431/links/letter-*.png
 import os, sys
 from playwright.sync_api import sync_playwright
@@ -158,7 +165,7 @@ with sync_playwright() as p:
     sid = pg.evaluate("() => window.__staff8.ctx.steps().find(s => s.kind === 'resubmit').id")
     pg.evaluate(GO, '#/do/' + sid); n = pg.evaluate(NOW)
     ok(n['stage'] == 2 and n['mine'] and n['filled'] == ['Resubmit'] and 'Sent back with a note' in n['text'] and 'Cite the 2024 BRFSS' in n['text'] and 'Open the letter' in n['text'] and 'position' in n['text'] and 'Talking points' in n['text'], f"B1 KV resubmit: stage 2 Write with the reviewer's note on top, the Doc row, the position, talking points folded, one filled Resubmit ({n['filled']})")
-    ok('RESUBMIT BY' in n['due'].upper() or 'LATE' in n['due'].upper() or 'DUE' in n['due'].upper(), f"B1 KV resubmit: the due box leads with the team's time ({n['due']!r})")
+    ok(n['due'].startswith('Resubmit now') and 'The Capitol’s deadline is today 2:00 PM, in ' in n['due'], f"B1 KV resubmit: his own time has gone, so the due box says Resubmit now over the Capitol's deadline (R-431 F7) ({n['due']!r})")
     shot(pg, 'write_resubmit_KV_1440')
     k0 = pg.evaluate(KINDS)
     n = act(pg, 'send', ST(3)); k1 = pg.evaluate(KINDS)
@@ -206,7 +213,7 @@ with sync_playwright() as p:
     pg.evaluate(GO, '#/do/' + sid); n = pg.evaluate(NOW)
     rows = pg.locator('main .lt .lt-steps > li h3').all_inner_texts()
     ok(n['stage'] == 4 and n['filled'] == ['I filed it'] and rows == ['Save the letter as a PDF', 'Open the Capitol’s testimony page', 'Choose the position and how you will testify'] and pg.locator('.lt-seg [role=radio]').all_inner_texts() == ['Written only', 'In person', 'On Zoom'], f"B3 KR file: the three numbered rows and one filled button, I filed it (spec 6.4) ({rows}, {n['filled']})")
-    ok('FILE BY' in n['due'].upper() and 'Today 10:00 AM' in n['due'], f"B3 KR file: the due box leads with the team's time ({n['due']!r})")
+    ok(n['due'].startswith('File now') and 'The Capitol’s deadline is today 10:00 AM, in ' in n['due'], f"B3 KR file: her own time (8:00 AM) has gone, so the due box says File now over the Capitol's deadline (R-431 F7) ({n['due']!r})")
     shot(pg, 'file_KR_1440')
     pg.locator('main .lt .lt-steps [data-act="capitol"]').click(); pg.wait_for_timeout(150); n = pg.evaluate(NOW)
     ok('does not open' in n['toast'] and len(ctx.pages) == 1 and n['filled'] == ['I filed it'], f"B3 KR file: the practice copy opens no Capitol page; I filed it stays the filled button ({n['filled']})")
@@ -418,6 +425,133 @@ with sync_playwright() as p:
            f"G {w}x{hgt} JM WALKL-1: SB 17 (Monitor) says no testimony is planned, with no due box, team times or writer {probs} {errs[:1]}")
         shot(pg, f'letter_monitor_JM_{w}')
         ctx.close()
+
+    # ================= H. R-431 final fix round: F7 "now", F4 one approval time =================
+    DUEX = """() => { const d = document.querySelector('main .lt-head .due'); return d ? { text: d.innerText.replace(/\\n+/g, ' | '), hot: d.classList.contains('hot'), now: d.classList.contains('now'),
+      right: Math.round(d.getBoundingClientRect().right - document.documentElement.clientWidth) } : null; }"""
+    for w, hgt in [(1440, 900), (390, 844)]:
+        T = f'H {w}x{hgt}'
+        ctx, pg, errs, bad = open_as(br, 'KV', w, hgt)
+        sid = pg.evaluate("() => window.__staff8.ctx.steps().find(s => s.kind === 'resubmit' && s.no === 'SB 3076').id")
+        pg.evaluate(GO, '#/do/' + sid); d = pg.evaluate(DUEX); c = pg.evaluate(CHECK)
+        ok(d and d['hot'] and d['now'] and d['text'].startswith('Resubmit now | The Capitol’s deadline is today 2:00 PM, in ') and 'BY' not in d['text'].upper().split('|')[0] and d['right'] <= 0,
+           f"{T} F7 KV SB 3076: Resubmit now in coral, the Capitol's deadline and the time to it under ({d})")
+        ok(len(c['h1']) == 1 and c['side'] <= 0 and len(c['filled']) <= 1, f"{T} F7 KV SB 3076: one h1, no sideways scroll, one filled button ({c['h1']}, {c['side']}, {c['filled']})")
+        shot(pg, f'F7_resubmit_now_KV_{w}')
+        ids = pg.evaluate(IDS); pg.evaluate(GO, ids['approval']); d0 = pg.evaluate(DUEX)
+        ok(d0 and d0['text'].startswith('APPROVE BY') or (d0 and d0['text'].upper().startswith('APPROVE BY')), f"{T} F7 KV HB 1523 waiting: the approver's own time is still ahead, so Approve by ({d0})")
+        n = act(pg, 'take-back', ST(2)); d = pg.evaluate(DUEX)
+        ok(d and d['hot'] and d['text'].startswith('Send for approval now | The Capitol’s deadline is today 3:00 PM, in ') and d['right'] <= 0,
+           f"{T} F7 KV HB 1523 after Take it back: Send for approval now in coral, never a calm Send for approval by 3:00 PM ({d})")
+        shot(pg, f'F7_send_now_KV_{w}')
+        ok(not errs and not bad, f'{T} F7 KV: no errors {errs[:2]} {bad[:2]}'); ctx.close()
+        # whoever watches it: Nate sees Kevin's SB 3076 as due now, with the same coral box
+        ctx, pg, errs, bad = open_as(br, 'NT', w, hgt)
+        href = pg.evaluate("""() => { const S = window.__staff8.ctx.S, b = S.bills.find(b => b.bill_number.replace(/\\s/g, '') === 'SB3076'), d = (S.drafts[b.id] || []).find(x => x.review_note && !['filed', 'approved'].includes(x.status)); return d ? '#/letter/' + b.id + '/' + d.hearing_id : ''; }""")
+        if href:
+            pg.evaluate(GO, href); d = pg.evaluate(DUEX); t = pg.evaluate("() => document.querySelector('main .lt-pane')?.innerText || ''")
+            ok(d and d['hot'] and 'now' in d['text'].split('|')[0] and 'The Capitol’s deadline is today 2:00 PM' in d['text'] and 'due now' in t and 'due today 2:00 PM' not in t,
+               f"{T} F7 NT watching SB 3076: the box and where it stands both say now ({d}; {t[:120]!r})")
+        else: ok(False, f'{T} F7 NT: could not find the sent-back SB 3076 letter')
+        ok(not errs and not bad, f'{T} F7 NT: no errors {errs[:2]}'); ctx.close()
+        # Kris's file step: File now, and the stage's one button is coral (her own time has gone)
+        ctx, pg, errs, bad = open_as(br, 'KR', w, hgt)
+        fid = pg.evaluate("() => window.__staff8.ctx.steps().find(s => s.kind === 'file' && s.no === 'SB 3025').id")
+        pg.evaluate(GO, '#/do/' + fid); d = pg.evaluate(DUEX)
+        hot = pg.evaluate("() => !!document.querySelector('main .lt [data-act=\"file\"].btn.hot')")
+        ok(d and d['hot'] and d['text'].startswith('File now | The Capitol’s deadline is today 10:00 AM, in ') and hot, f"{T} F7 KR SB 3025: File now over the Capitol's deadline, and I filed it is coral ({d}, coral button {hot})")
+        # F4: the file step and Check your testimony say the same approval, at the same time
+        file_ap = pg.evaluate("() => (document.querySelector('main .lt-pane')?.innerText.match(/(?:Nate|You|Kris|Jess|Jaylen) (?:approved it|gave it the second look)[^.]*\\./g) || []).join(' ')")
+        ck = pg.evaluate("""async to => { const d6 = await import('/staff6/data.js'), ck = await import('/staff7/do_check.js'), x = window.__staff8.ctx, S = d6.S;
+          const b = S.bills.find(b => b.bill_number.replace(/\\s/g, '') === 'SB3025'), prev = b.position; await d6.DB.updateBill(b.id, { position: to }); ck.noteChange(b, prev, to); x.refresh();
+          const s = x.steps().find(s => s.kind === 'check' && s.bill.id === b.id); return s ? s.id : ''; }""", 'oppose')
+        if ck:
+            pg.evaluate(GO, '#/do/' + pg.evaluate('encodeURIComponent', ck)); pg.wait_for_timeout(150)
+            ck_ap = pg.evaluate("() => (document.querySelector('main .act-doc small') || {}).innerText || ''")
+            ok(file_ap == 'Nate approved it Sun 11:00 PM.' and ck_ap == file_ap, f"{T} F4 KR SB 3025: one approval, one time, on the file step and the check ({file_ap!r} / {ck_ap!r})")
+            shot(pg, f'F4_check_KR_{w}')
+        else: ok(False, f'{T} F4 KR: could not make the Check your testimony step')
+        ok(not errs and not bad, f'{T} F7/F4 KR: no errors {errs[:2]}'); ctx.close()
+
+    # ================= I. R-431 last pass: ONE rule for a step's state, time and words (parts.js heldOf, isOffered, stepWhen, heldMark) =================
+    # I1. the exports, each form's words, on steps made at fixed times today (the practice clock is Mon 16 Mar 2026 9:00 AM HST)
+    FORMS = """async () => { const P = await import('/staff8/parts.js'), ymd = new Date(Date.now()).toLocaleDateString('en-CA', { timeZone: 'Pacific/Honolulu' });
+      const T = (h, m = 0) => Date.parse(`${ymd}T${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:00-10:00`);
+      const due = { kind: 'write', at: T(14), due: T(16) }, nw = { kind: 'resubmit', at: T(14), due: T(14), act: { kind: 'now' } },
+        late = { kind: 'resubmit', at: T(8), due: T(8), until: T(13, 10), late: true }, past = { kind: 'approve', at: T(9), due: T(12) };
+      const W = s => [P.stepWhen(s), P.stepWhen(s, { short: true })];
+      return { due: W(due), now: W(nw), late: W(late), past: W(past), none: P.stepWhen({ kind: 'finish' }), time: P.stepWhen(T(14)), offered: [due, nw, late, past].every(P.isOffered),
+        mark: P.heldMark(true), big: P.heldMark(), state: P.stateMark('held'), heldNone: P.heldOf(due), tones: [P.toneOf(due), P.toneOf(nw), P.toneOf(late)] }; }"""
+    ctx, pg, errs, bad = open_as(br, 'NT')
+    f = pg.evaluate(FORMS)
+    for k, want in [('due', ['due today 2:00 PM', 'due 2:00 PM']), ('now', ['due now: the Capitol’s deadline is today 2:00 PM', 'due now, Capitol’s deadline 2:00 PM']),
+                    ('late', ['late, still accepted until today 1:10 PM', 'late, still accepted until 1:10 PM']), ('past', ['past due since today 9:00 AM', 'past due since 9:00 AM'])]:
+        ok(f[k] == want, f'I1 stepWhen {k}: {f[k]} (want {want})')
+    ok(f['none'] == '' and f['time'] == 'due today 2:00 PM' and f['offered'] and f['heldNone'] is None and f['tones'] == ['calm', 'hot', 'amber'],
+       f"I1 no time says nothing, a bare time is due, nothing unheld is held or left out, tones calm/hot/amber ({f['none']!r}, {f['time']!r}, {f['tones']})")
+    ok(all('data-state="held"' in x and 'st-gold' in x and '<span>Held until checked</span>' in x and 'triangle' in x for x in [f['mark'], f['big'], f['state']]) and ' sm"' in f['mark'] and ' sm"' not in f['big'],
+       f"I1 heldMark: the amber chip Held until checked, with its triangle, small or not ({f['mark'][:70]!r})")
+    ok(not errs and not bad, f'I1 no errors {errs[:2]}'); ctx.close()
+
+    # I2. Kris opposes SB 3025 (its approved letter is held), then Nate gives the lead to James. The letter page and the File step's own page
+    # say heldOf's line to every viewer, the box is amber "Held until checked" over the Capitol's deadline (never "File now"), and only the
+    # holder of Check your testimony gets its button. Fresh context per size; the practice store goes from person to person in the tab.
+    RULE = """async () => { const P = await import('/staff8/parts.js'), x = window.__staff8.ctx, st = x.steps(), f = st.find(s => s.kind === 'file' && s.no === 'SB 3025'), c = st.find(s => s.kind === 'check' && s.no === 'SB 3025');
+      const h = f && P.heldOf(f), box = document.createElement('div'); box.innerHTML = f ? P.dueBox(f, { label: 'File by' }) + P.clock(f) : ''; document.body.append(box);
+      const before = box.innerText; P.retime(box); const after = box.innerText; box.remove();
+      return { file: !!f, check: c ? c.id : '', line: h ? h.line : null, offered: f ? P.isOffered(f) : null, listed: st.filter(P.isOffered).some(s => s.kind === 'file' && s.no === 'SB 3025'),
+        when: f ? P.stepWhen(f) : '', short: f ? P.stepWhen(f, { short: true }) : '', cwhen: c ? P.stepWhen(c) : '', tone: f ? P.toneOf(f) : '', now: f ? P.nowOf(f) : null, ctone: c ? P.toneOf(c) : '',
+        box: before.replace(/\\n+/g, ' | '), same: after === before }; }"""
+    LTX = """() => { const lt = document.querySelector('main .lt'), seen = e => !!e && e.getBoundingClientRect().width > 0, d = lt && lt.querySelector('.lt-head .due');
+      return lt ? { h: (lt.querySelector('#ltH') || {}).innerText || '', kick: (lt.querySelector('.lt-head .kick') || {}).innerText || '', due: d ? d.innerText.replace(/\\n+/g, ' | ') : '',
+        amber: !!d && d.classList.contains('amber') && !d.classList.contains('hot'), all: lt.innerText, side: document.documentElement.scrollWidth - innerWidth,
+        filled: [...lt.querySelectorAll('.btn.filled')].filter(seen).map(b => b.innerText.trim() + ' ' + (b.getAttribute('href') || '')), right: d ? Math.round(d.getBoundingClientRect().right - document.documentElement.clientWidth) : 0 } : null; }"""
+    WHERE = """() => { const S = window.__staff8.ctx.S, b = S.bills.find(b => b.bill_number.replace(/\\s/g, '') === 'SB3025'), d = (S.drafts[b.id] || []).find(x => x.status === 'approved');
+      const f = window.__staff8.ctx.steps().find(s => s.kind === 'file' && s.no === 'SB 3025');
+      return { letter: '#/letter/' + b.id + '/' + d.hearing_id, file: f ? '#/do/' + f.id : '', ck: '#/do/ck-SB3025-' + d.hearing_id }; }"""
+    def held_page(pg, T, who, where, line, mine):
+        pg.evaluate(GO, where); pg.wait_for_timeout(150); x = pg.evaluate(LTX)
+        if not x: ok(False, f'{T} {who} {where[:30]}: no letter page'); return
+        said = (x['all'] + ' ' + x['due']).lower()
+        never = [w for w in ['file now', 'ready to file', 'files it', 'i filed it', 'due now'] if w in said]
+        ok(x['h'] == line and x['due'].startswith(f'Held until checked | {line} | The Capitol’s deadline is today 10:00 AM, in ') and x['amber'] and not never and x['kick'].upper().startswith('TESTIMONY'),
+           f"{T} {who} {where[:26]}: heldOf's line is the heading and the box is amber Held until checked, never {never} ({x['h']!r}; {x['due']!r}; {x['kick'][:20]!r})")
+        want = [f"Check your testimony {wh['ck']}"] if mine else []
+        ok(x['filled'] == want and x['side'] <= 0 and x['right'] <= 0, f"{T} {who}: {'the checker gets Check your testimony' if mine else 'no button: the step is not theirs'} ({x['filled']}, side {x['side']}, box {x['right']})")
+    for w, hgt in [(1440, 900), (390, 844)]:
+        T = f'I2 {w}x{hgt}'
+        ctx, pg, errs, bad = open_as(br, 'KR', w, hgt)
+        pg.evaluate(GO, '#/bill/SB3025'); pg.wait_for_timeout(200); wh = pg.evaluate(WHERE)
+        pg.locator('#b8EditGo').click(); pg.wait_for_timeout(150); pg.locator('#b8p-oppose').check(); pg.locator('#b8Save').click(); pg.wait_for_timeout(700)
+        r = pg.evaluate(RULE)
+        ok(r['file'] and r['line'] == 'Filing is held until you check it.' and r['offered'] is False and not r['listed'] and r['when'] == r['short'] == 'held until you check it' and r['tone'] == 'amber' and r['now'] is False,
+           f"{T} KR rule: the File step is held, not offered, held until you check it, amber, never now ({r['line']!r}, {r['when']!r}, {r['tone']}, now {r['now']})")
+        ok(r['check'] and r['cwhen'] == 'due today 10:00 AM' and r['ctone'] == 'hot' and r['box'].startswith('Held until checked | Filing is held until you check it. | The Capitol’s deadline is today 10:00 AM, in ') and 'Held | until checked' in r['box'] and r['same'],
+           f"{T} KR rule: Check your testimony is due today 10:00 AM (coral); dueBox and clock say held, and retime keeps them held ({r['cwhen']!r}, {r['box'][:150]!r})")
+        held_page(pg, T, 'KR', wh['letter'], 'Filing is held until you check it.', True)
+        held_page(pg, T, 'KR', wh['file'], 'Filing is held until you check it.', True); shot(pg, f'held_KR_file_{w}')
+        switch(pg, 'NT', '#/bill/SB3025'); pg.locator('#b8EditGo').click(); pg.wait_for_timeout(150)
+        jm = pg.evaluate("() => { const o = [...document.querySelectorAll('#b8Lead option')].find(x => x.textContent.trim() === 'James'); return o ? o.value : ''; }")
+        pg.select_option('#b8Lead', jm); pg.locator('#b8Save').click(); pg.wait_for_timeout(700)
+        held_page(pg, T, 'NT', wh['letter'], 'Filing is held until James checks it.', False); shot(pg, f'held_NT_letter_{w}')
+        switch(pg, 'JM'); held_page(pg, T, 'JM', wh['letter'], 'Filing is held until you check it.', True); shot(pg, f'held_JM_letter_{w}')
+        r = pg.evaluate(RULE); ok(r['check'] and r['cwhen'] == 'due today 10:00 AM' and not r['file'], f"{T} JM rule: James has Check your testimony, due today 10:00 AM, and no File step ({r['cwhen']!r})")
+        switch(pg, 'KR'); held_page(pg, T, 'KR', wh['letter'], 'Filing is held until James checks it.', False)
+        held_page(pg, T, 'KR', wh['file'], 'Filing is held until James checks it.', False); shot(pg, f'held_KR_after_lead_{w}')
+        r = pg.evaluate(RULE)
+        ok(not r['check'] and (not r['file'] or (r['offered'] is False and r['when'] == 'held until James checks it' and r['tone'] == 'amber' and r['box'].startswith('Held until checked | Filing is held until James checks it.'))),
+           f"{T} KR rule after the lead moved: no check step; her File step is held until James checks it ({r['when']!r}, {r['box'][:90]!r})")
+        ok(not errs and not bad, f'{T} no errors {errs[:2]} {bad[:2]}'); ctx.close()
+
+    # I3. Kevin's steps whose own time has gone: the rule's words agree with their "now" boxes (section H) and the due box does not change
+    ctx, pg, errs, bad = open_as(br, 'KV')
+    WHEN = """async no => { const P = await import('/staff8/parts.js'), s = window.__staff8.ctx.steps().find(s => /^t-/.test(s.id) && s.no === no); return s ? [s.kind, P.stepWhen(s), P.stepWhen(s, { short: true }), P.toneOf(s)] : null; }"""
+    a = pg.evaluate(WHEN, 'SB 3076')
+    ok(a == ['resubmit', 'due now: the Capitol’s deadline is today 2:00 PM', 'due now, Capitol’s deadline 2:00 PM', 'hot'], f'I3 KV SB 3076: {a}')
+    pg.evaluate(GO, pg.evaluate(IDS)['approval']); act(pg, 'take-back', ST(2)); d = pg.evaluate(DUEX); b = pg.evaluate(WHEN, 'HB 1523')
+    ok(b == ['write', 'due now: the Capitol’s deadline is today 3:00 PM', 'due now, Capitol’s deadline 3:00 PM', 'hot'] and d and d['text'].startswith('Send for approval now | The Capitol’s deadline is today 3:00 PM, in '),
+       f"I3 KV HB 1523 after Take it back: {b}; the box {d['text'] if d else None!r}")
+    ok(not errs and not bad, f'I3 no errors {errs[:2]}'); ctx.close()
 
     br.close()
 

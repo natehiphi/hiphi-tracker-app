@@ -22,6 +22,8 @@
 # does Back after Approve (WALKA-5); the dock sits on paper at the foot (CR-9) and sets --dock-h, so the toast stands above it; staff8's
 # day words (WALKL-2); "Approve two changes" and "Approve both" (WALKA-8); the topic with "and" (WALKA-9); the list's kicker labels (CR-7).
 # Second pass (WALKA-9): every issue's public page, a new draft and a waiting topic change name the topic and the issue with "and".
+# Last fix round (two cold reviewers): the hearing's deadline is said as the public's time, never "testimony due" (F9), on every page;
+# on a phone a grey main button's reason is one small line under the docked buttons, and the dock is its usual size once it turns on (F10).
 # Pictures of each page at 1440x900 and 390x844 go to shots-r431/public/.
 #   python3 tests/staff8_public.py [base]        base defaults to http://127.0.0.1:8872
 import os, sys
@@ -96,6 +98,7 @@ def check(pg, errs, bad, tag, h, phone):
     low = c['text'].lower()
     if 'vape' in low or 'vaping' in low: probs.append('says "vape"')
     if 'staff7' in low: probs.append('names staff7')
+    if 'testimony due' in low or 'testimony was due' in low: probs.append('says "testimony due", the team\'s own time on Home (F9)')
     if phone and c['small']: probs.append('under 44px: ' + '; '.join(c['small'][:6]))
     ok(not probs, f"{tag} {h}" + (f" [{c['h1'][0][:60]}]" if len(c['h1']) == 1 else '') + (': ' + ' ;; '.join(probs) if probs else ''))
     del errs[:]; del bad[:]
@@ -372,7 +375,8 @@ with sync_playwright() as p:
         s0 = pg.evaluate(STRIP)
         ok(s0['top'] == s0['under'] and s0['h'] <= 50 and s0['onTop'] and ('Public mode: you are changing the public site' in s0['text'] if not phone else s0['text'].startswith('Public mode')) and 'Leave public mode' in s0['text']
            and (phone or s0['h1'] <= 250), f'{w}x{hgt} KR HB 1562: one slim strip right under the ' + ('band' if phone else 'bar') + f', the h1 under it (STRUCT-2, CR-1, CR-5) {s0}')
-        if not phone: ok(pg.evaluate(TXT, '.pub-hear') == 'Hearing today 1:10 PM · testimony was due Sun 1:10 PM (late testimony is taken until 1:10 PM)', f"KR HB 1562: today and the passed deadline in staff8's day words (WALKL-2) [{pg.evaluate(TXT, '.pub-hear')}]")
+        if not phone: ok(pg.evaluate(TXT, '.pub-hear') == 'Hearing today 1:10 PM. The Capitol’s deadline passed Sun 1:10 PM; the public can still send testimony, marked late, until the hearing starts.',
+                         f"KR HB 1562: today and the passed deadline in staff8's day words (WALKL-2), said as the public's time, never \"testimony due\" (F9) [{pg.evaluate(TXT, '.pub-hear')}]")
         pg.focus('#pAsk'); pg.evaluate("() => document.querySelector('#pAsk').scrollIntoView({ block: 'center' })"); pg.wait_for_timeout(150)
         s1 = pg.evaluate(STRIP)
         pg.evaluate('() => scrollTo(0, 1e6)'); pg.wait_for_timeout(150)
@@ -420,6 +424,62 @@ with sync_playwright() as p:
         ok(two and pg.evaluate(TXT, '#pubH1') == 'Approve two changes' and pg.evaluate(TXT, '#pcGo') == 'Approve both' and len(pg.evaluate("() => [...document.querySelectorAll('.pub-part-h')]")) == 2,
            f"NT {hh}: two changes on one page say so on the h1 and the button (WALKA-8) [{pg.evaluate(TXT, '#pubH1')}] [{pg.evaluate(TXT, '#pcGo')}]")
     ok(not errs and not bad, f'NT: no error on the two-change page {errs[:2]} {bad[:2]}')
+    ctx.close()
+    # ---------------------------------------------------------------- R-431 last fix round (two cold reviewers)
+    # F9: public mode says the hearing's deadline as the public's time ("The public can send testimony until ..."), never "testimony due",
+    # which is the team's own earlier time on Home. F10: on a phone a grey main button's reason shows in the dock, one small line under the
+    # buttons (the line at the foot steps out of sight; the button still names it with aria-describedby, and the copy is aria-hidden); the
+    # dock stays near its earlier size and is that size again once the button turns on; on a laptop the line stays beside the button.
+    F9 = 'Hearing Wed 1:00 PM. The public can send testimony until tomorrow 1:00 PM.'
+    WHY = """() => { const b = document.querySelector('.pub-dock-b'), y = document.querySelector('.pub-dock-why'), g = document.querySelector('.pub-dock-b .btn.filled'), l = document.querySelector('.pub-dock-line'), st = (%s)();
+      const seen = e => !!e && getComputedStyle(e).display !== 'none' && e.getBoundingClientRect().height > 1;
+      const btns = [...b.children].filter(e => e !== y && e.getBoundingClientRect().height > 0), low = Math.max(...btns.map(e => e.getBoundingClientRect().bottom));
+      return { off: g ? g.getAttribute('aria-disabled') : null, desc: g ? g.getAttribute('aria-describedby') : null, why: seen(y) ? y.innerText.replace(/\\s+/g, ' ').trim() : '',
+        whyIn: !!y && !!st && st.contains(y), under: seen(y) && y.getBoundingClientRect().top >= low - 0.5, hidden: y ? y.getAttribute('aria-hidden') : null,
+        line: l.textContent.replace(/\\s+/g, ' ').trim(), lineSeen: seen(l), h: st ? Math.round(st.getBoundingClientRect().height) : 0,
+        inView: !!st && st.getBoundingClientRect().top >= 0 && st.getBoundingClientRect().bottom <= innerHeight + 0.5 }; }""" % STUCK
+    # on: the dock's usual height once a change turns the button on, with Discard changes beside it (two rows at 390; at 320 "Discard changes"
+    # and "See the preview" need about 291px side by side in a 266px dock, so they take a row each, as they did before this round)
+    for w, hgt, most, on in [(390, 844, 114, 120), (320, 640, 160, 170), (1440, 900, 100, None)]:
+        phone = w < 900
+        ctx, pg, errs, bad = start(br, 'KR', w, hgt, h='#/public/bill/HB1591')
+        hear = pg.evaluate(TXT, '.pub-hear')
+        ok(hear == F9 and 'testimony due' not in pg.evaluate(TXT, 'main').lower(), f'{w}x{hgt} KR HB 1591: the deadline is the public\'s, said as theirs (F9) [{hear}]')
+        y = pg.evaluate(WHY)
+        if phone:
+            ok(y['off'] == 'true' and y['desc'] == 'pubLine' and y['why'] == y['line'] and 'Change anything to send it to Nate' in y['why'] and y['whyIn'] and y['under'] and y['hidden'] == 'true'
+               and not y['lineSeen'] and y['h'] <= most and y['inView'], f'{w}x{hgt} KR HB 1591: the grey button\'s reason is one small line under it in the dock, the button still described by the line, the dock {y["h"]}px (F10) {y}')
+            if w == 390: pg.screenshot(path=os.path.join(SHOTS, '390-KR-grey-button-reason.png'))
+            pg.focus('#pSum'); pg.evaluate("() => { const t = document.querySelector('#pSum'); t.setSelectionRange(t.value.length, t.value.length); }")
+            pg.keyboard.type(' More.'); pg.wait_for_timeout(250)
+            y2 = pg.evaluate(WHY)
+            ok(y2['off'] == 'false' and not y2['why'] and y2['hidden'] is None and y2['h'] <= on and 'Sending: the summary' in y2['line'] and pg.evaluate("() => document.activeElement.id") == 'pSum',
+               f'{w}x{hgt} KR HB 1591: changed, the button is on, the reason under it is gone and the dock is its usual size again (F10) {y2}')
+            pg.evaluate('() => scrollTo(0, 1e6)'); pg.wait_for_timeout(150)
+            ok(pg.evaluate(WHY)['lineSeen'], f'{w}x{hgt} KR HB 1591: with the button on, the line at the foot shows again')
+        else:
+            ok(y['off'] == 'true' and not y['why'] and y['lineSeen'] and y['h'] <= most and 'Change anything to send it to Nate' in y['line'], f'{w}x{hgt} KR HB 1591: on a laptop the reason is the line beside the button, not said twice (F10) {y}')
+        ok(not errs and not bad, f'{w}x{hgt} KR HB 1591: no error {errs[:2]} {bad[:2]}')
+        ctx.close()
+    # the button off while writing (a side bill one talking point short): the reason docked, a field brought into view with the keyboard up
+    # (390 x 460) still stands clear of the taller dock, the line being typed stays above it, and a toast stands above it (--dock-h)
+    ctx, pg, errs, bad = start(br, 'KR', 390, 460, h=f'#/public/bill/{BILL}')
+    pg.click('[data-rm="2"]'); pg.wait_for_timeout(200)
+    y = pg.evaluate(WHY)
+    ok(y['off'] == 'true' and y['why'] == '1 thing still needed' and y['under'], f'390x460 KR: a talking point short, the button is off and the dock says why under it (F10) {y}')
+    for f in ['pNick', 'pSum', 'pPt0', 'pPt1', 'pAsk', 'pUntil']:
+        pg.evaluate('() => scrollTo(0, 0)'); pg.focus(f'#{f}'); pg.wait_for_timeout(100)
+        c = pg.evaluate(CLEAR, f'#{f}')
+        ok(c['clear'] and c['act'] == f, f'390x460 KR (the keyboard up, the reason docked): #{f} brought into view stands clear of the dock {c}')
+    pg.focus('#pPt1'); pg.evaluate("() => { const t = document.querySelector('#pPt1'); t.setSelectionRange(t.value.length, t.value.length); }")
+    pg.keyboard.type(' And people leave with food help in place, so fewer go hungry in their first weeks home.'); pg.wait_for_timeout(500)
+    c = pg.evaluate(CLEAR, '#pPt1')
+    ok(c['act'] == 'pPt1' and 0 < c['text'] <= c['dock'], f'390x460 KR (the reason docked): the line being typed stays above the dock {c}')
+    pg.screenshot(path=os.path.join(SHOTS, '390x460-KR-typing-reason-docked.png'))
+    pg.click('#pubSecond'); pg.wait_for_timeout(250)
+    tb = pg.evaluate("() => ({ toast: Math.round(document.querySelector('#toast').getBoundingClientRect().bottom), dock: Math.round((%s)().getBoundingClientRect().top), dh: getComputedStyle(document.documentElement).getPropertyValue('--dock-h').trim(), on: document.querySelector('#toast').classList.contains('on') })" % STUCK)
+    ok(tb['on'] and tb['toast'] <= tb['dock'], f'390x460 KR: Save for later\'s toast stands above the dock with its reason (--dock-h) {tb}')
+    ok(not errs and not bad, f'390x460 KR: no error with the reason docked {errs[:2]} {bad[:2]}')
     ctx.close()
     # WALKA-9, second pass: the topic and the issue's name say "and" wherever staff read them in public mode, on every issue's public page,
     # a new draft (the reviewer's own steps) and a topic change waiting for an admin; only the preview keeps the public site's own "&"

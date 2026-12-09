@@ -49,12 +49,15 @@ export function repaint(ctx, focusId = 'pubH1', { scroll = false } = {}) {
 const ms = t => new Date(t).getTime();
 /** dayOnly(t) -> "today", "tomorrow", "Wed", "Mon, Mar 23": the day without its time (a list row's "Hearing today") */
 export const dayOnly = t => dayTime(t).replace(/,? \d{1,2}:\d{2}\s?[AP]M$/, '');
-/** "Hearing today 1:10 PM · testimony due tomorrow 9:00 AM"; once the Capitol's deadline has passed and the hearing has not started, it says
- *  so, as the letter page does: "Hearing today 1:10 PM · testimony was due Sun 1:10 PM (late testimony is taken until 1:10 PM)" */
+/** "Hearing Wed 1:00 PM. The public can send testimony until tomorrow 1:00 PM." Public mode says whose time this is, the public's (the
+ *  Capitol's deadline): "testimony due" is the team's own earlier time on Home and the letter page, so it is never said here (R-431 review
+ *  F9: the same words named two times three hours apart). Once the Capitol's deadline has passed and the hearing has not started, it says so
+ *  in the public site's words (pub/bill.js "You can still send it, marked late") and the letter page's ("The Capitol's deadline"):
+ *  "Hearing today 1:10 PM. The Capitol's deadline passed Sun 1:10 PM; the public can still send testimony, marked late, until the hearing starts." */
 export function hearWords(hearingAt, dueAt) {
   const now = Date.now(), late = ms(dueAt) <= now && now < ms(hearingAt);
-  return late ? `Hearing ${dayTime(hearingAt)} · testimony was due ${dayTime(dueAt)} (late testimony is taken until ${dayTime(hearingAt).replace(/^today /, '')})`
-    : `Hearing ${dayTime(hearingAt)} · testimony due ${dayTime(dueAt)}`;
+  return late ? `Hearing ${dayTime(hearingAt)}. The Capitol’s deadline passed ${dayTime(dueAt)}; the public can still send testimony, marked late, until the hearing starts.`
+    : `Hearing ${dayTime(hearingAt)}. The public can send testimony until ${dayTime(dueAt)}.`;
 }
 const adminOr = () => adminFirst() || 'an admin';
 /** staff7/public_data.js waitingLine (line 58) in staff8's day words: "Waiting on Nate to publish · sent today 9:00 AM" */
@@ -161,10 +164,14 @@ export function preview({ kicker = '', tag = '', title = '', pos = '', sum = '',
  *  line: the id of the dock's line, which says what the press does; it is read with the button, since on a phone the line sits apart from it. */
 export const goBtn = (label, id, off, line = '') => `<button type="button" class="btn filled${off ? ' pub-off' : ''}" id="${esc(id)}" aria-disabled="${off ? 'true' : 'false'}"`
   + `${line ? ` aria-describedby="${esc(line)}"` : ''}><span>${esc(label)}</span></button>`;
-/** dock(line, buttons) -> the inside of the docked row: the line that says what the press does, then the buttons (html). The line comes
- *  first in the page's order: on a laptop the CSS puts it after the buttons in the one docked row; on a phone it sits above the docked
- *  buttons and scrolls with the page, so the dock stays two rows at most (design 5; checker P1, 8 Dec). lineId: the line's id. */
-export const dock = (lineId, line, buttons) => `<p class="pub-dock-line" id="${esc(lineId)}" aria-live="polite">${esc(line)}</p><div class="pub-dock-b">${buttons}</div>`;
+/** dock(lineId, line, buttons, why) -> the inside of the docked row: the line that says what the press does, then the buttons (html). The
+ *  line comes first in the page's order: on a laptop the CSS puts it after the buttons in the one docked row; on a phone it sits above the
+ *  docked buttons and scrolls with the page, so the dock stays two rows at most (design 5; checker P1, 8 Dec). lineId: the line's id.
+ *  why: true while the page's main button is off (grey). On a phone its reason must not be a page's length away from it (R-431 review F10),
+ *  so the line's words show again, small, under the docked buttons, and the line at the foot steps out of sight (public.css). That copy is
+ *  hidden from screen readers: they hear the line itself, which the button names with aria-describedby. */
+export const dock = (lineId, line, buttons, why = false) => `<p class="pub-dock-line" id="${esc(lineId)}" aria-live="polite">${esc(line)}</p>`
+  + `<div class="pub-dock-b">${buttons}${why && line ? `<p class="pub-dock-why" aria-hidden="true">${esc(line)}</p>` : ''}</div>`;
 /** Every text box grows to fit its words: no inner scrollbar, nothing clipped (staff7 public.js, fault 3). */
 export function grow(el) { const border = el.offsetHeight - el.clientHeight; el.style.height = 'auto'; el.style.height = (el.scrollHeight + border) + 'px'; }
 export const growAll = () => document.querySelectorAll('#pubRoot textarea').forEach(grow);

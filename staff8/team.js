@@ -8,11 +8,12 @@
 // Every write is the call staff7's page makes: setLeads / undoLeadChanges (staff6/data.js), tell / untell (staff7/team_data.js).
 import { S, advocate, setLeads, undoLeadChanges, leadsLiveOn } from '../staff6/data.js';
 import {
-  lateSteps, noLeadBills, lateWords, whatWords, messageWords, billFacts, leadMessages, overseer, sameNick, people, whileSaving, tell, untell, told, clockWords,
+  lateSteps, noLeadBills, lateWords, messageWords, billFacts, overseer, sameNick, people, whileSaving, tell, untell, told, clockWords,
   stepIsLate, stepIsTeamLate, LATE_CAP, LEAD_CAP,
 } from '../staff7/team_data.js';
-import { backBar, btn, esc, ic, kv, quiet, avatar, billName, posPill, dayTime, timeLeft } from './parts.js';
-import { enc, pn, undoMs, billHref, setLabel, teamTabs, msgBox, pickList, bindPick, gonePage, groupHead } from './team_kit.js';
+import { checkSteps } from '../staff7/do_check.js';   // each person's Check your testimony (staff7's model: the letter's checker has it)
+import { backBar, btn, esc, ic, kv, quiet, avatar, billName, posPill, dayTime, stepWhen, toneOf, nowOf, nowWords, stepAt, leftExact, isOffered, heldOf } from './parts.js';
+import { enc, pn, undoMs, billHref, setLabel, teamTabs, msgBox, pickList, bindPick, gonePage, groupHead, openSteps, stayHTML, giveMessages, nextOpen, nextWords } from './team_kit.js';
 import { nextOf as billNext } from './bills.js';   // the Bills page's words for what a bill waits on, the same on every bill row (R-431 review WALKA-10)
 import { manyPage } from './team_many.js';
 import { changesPage } from './team_changes.js';
@@ -21,6 +22,42 @@ import { giveAskPage, waitingPage, suggestedPage } from './team_more.js';
 const ui = { moreLate: false, moreLead: false, give: { bill: '', pick: '' }, done: Object.create(null) };
 const one = (billId, toId) => setLeads([billId], toId, null, { skipSame: false });   // staff7/team.js: one bill, one record
 const cap1 = s => String(s).replace(/^./, c => c.toUpperCase());
+const DAY = 864e5;
+
+// ---------------------------------------------------------------------------------- the rows: staff7's late list, read through the one rule
+// (R-431 last pass, parts.js). staff7's list (team_data.js lateSteps: every other person's steps late or due within a day), less a File step
+// whose letter is held (isOffered: nobody files it until it is checked, staff7/calendar.js:202), with each other person's Check your
+// testimony that is late or due within a day instead (staff7's list leaves checks out, team_data.js NEVER_LATE). A check is held by its
+// letter's checker (heldOf's, the person whose stepsFor has it) and timed at its letter's deadline (stepAt). { rows, held }: held is the
+// File steps left out, so their address can say why.
+function teamRows(me, now = Date.now()) {
+  const all = lateSteps(me, now), rows = all.filter(r => isOffered(r.step)), held = all.filter(r => !isOffered(r.step));
+  for (const a of people()) {
+    if (a.id === me?.id) continue;   // my own check is on my Home, as my other steps are
+    for (const s of checkSteps(a)) {
+      const at = stepAt(s);
+      if (at == null || at - now >= DAY || rows.some(r => r.id === s.id)) continue;
+      const late = at <= now, start = s.hearing?.scheduled_at ? new Date(s.hearing.scheduled_at).getTime() : null;
+      rows.push({ id: s.id, step: s, holder: a, late, at, until: late ? start : null });
+    }
+  }
+  rows.sort((x, y) => (y.late - x.late) || (x.at ?? Infinity) - (y.at ?? Infinity) || x.id.localeCompare(y.id, 'en', { numeric: true }));   // staff7's order
+  return { rows, held };
+}
+// a step's time on its row and in its sheet: parts.js stepWhen and toneOf, so Team says what Home, the bill page and the step's own page say
+// ("late, still accepted until 1:10 PM", "due now, Capitol’s deadline 2:00 PM"; R-431 last pass X3, X7). staff7's words only if it has no time.
+const toneCls = s => { const t = toneOf(s); return t === 'calm' ? '' : ` ${t}`; };
+const rowWhen = r => stepWhen(r.step, { short: true }) || lateWords(r);
+// the sheet's box gives way to the message under it (R-431 review CR-6: each fact once): the state alone, in parts.js dueBox's own heads
+// ("Late, still accepted", "Past due", "Resubmit now"), or the time left; the message has stepWhen's whole phrase
+function boxWords(s) {
+  const w = stepWhen(s), at = stepAt(s);
+  return /^late\b/.test(w) ? 'Late, still accepted' : /^past due/.test(w) ? 'Past due' : nowOf(s) ? nowWords(s) : at != null ? `Due in ${leftExact(at)}` : 'Due soon';
+}
+// the words Tell sends, as the viewer, to the person who has the step: the step and stepWhen's phrase, "Resubmit testimony for Youth mental
+// health app pilot is late, still accepted until today 1:10 PM." (staff7's messageWords said "was due Sun 6:00 PM" for the same step). Never
+// a held File step: those are not on the list.
+const sayWords = r => { const w = stepWhen(r.step, { me: r.holder }); return w ? `${r.step.verb} for ${r.step.name} is ${w}.` : messageWords(r); };
 
 export function page(rt, ctx) {
   if (rt.name === 'give') return giveAskPage(rt, ctx);
@@ -33,14 +70,20 @@ export function page(rt, ctx) {
 }
 
 // ---------------------------------------------------------------------------------- the list
-// a late step: what it is, across the row's whole width (two lines at most), then who has it and how late on one line, "Kris has this · 19 hours
-// late" (R-431 review CR-4: rows near staff7's height). Late and still accepted is amber; late with nothing left to wait for is coral; the words
-// say it either way.
+// a late step: what it is, across the row's whole width (two lines at most), then who has it and when on one line, "Kris has this · late, still
+// accepted until 1:10 PM" (R-431 review CR-4: rows near staff7's height). The time and its colour are the rule's (rowWhen, toneOf): amber
+// when late and still accepted, coral when due within hours, to be done now or past due.
 function lateRow(r, sel) {
-  const s = r.step, h = r.holder, tone = r.late ? (r.until != null ? ' amber' : ' hot') : '';
+  const s = r.step, h = r.holder, tone = toneCls(s);
   return `<a class="row team-row" href="#/team/step/${enc(r.id)}"${sel ? ' aria-current="true"' : ''}><span class="row-i">${h ? avatar(h, { small: true }) : ic('user')}</span>`
     + `<span class="row-m"><span class="row-t">${esc(s.verb)} · ${esc(s.name)}&nbsp;<span class="bn-no">· ${esc(s.no)}</span></span>`
-    + `<span class="row-s">${h ? `${esc(pn(h))} has this` : 'Nobody has this'} · <span class="team-when${tone}">${r.late ? ic('clock') : ''}${esc(lateWords(r))}</span></span></span></a>`;
+    + `<span class="row-s">${h ? `${esc(pn(h))} has this` : 'Nobody has this'} · ${whenHTML(rowWhen(r), tone)}</span></span></a>`;
+}
+// the time on its row: one block that starts a line of its own when it does not fit after the name, and wraps inside on a phone ("late, still
+// accepted until tomorrow 10:00 AM" is wider than a phone's row); the clock icon is held to the first word, so it never ends a line alone
+function whenHTML(words, tone) {
+  const [w1, ...rest] = String(words).split(' '), more = rest.length ? ` ${esc(rest.join(' '))}` : '';
+  return `<span class="team-when${tone}">${tone ? `<span class="team-w1">${ic('clock')}${esc(w1)}</span>${more}` : esc(words)}</span>`;
 }
 function leadRow(x, sel) {
   const i = x.issue;
@@ -55,7 +98,7 @@ function group(list, cap, open, id, rowFn, selId) {
 // the line under Team says what to do here; each count is said once, in its group's label (R-431 review CR-6)
 const headline = (n, m) => (n ? 'Pick a step to tell the teammate or take it over.' : m ? 'Pick a bill to take it or give it to a teammate.' : 'Nothing needs the team today.');
 function listHTML(ctx, rows, leads, lateSel, leadSel) {
-  const now = Date.now(), ownLate = ctx.steps().filter(s => stepIsTeamLate(s, now) && stepIsLate(s, now)).length;
+  const now = Date.now(), ownLate = ctx.steps().filter(s => isOffered(s) && stepIsTeamLate(s, now) && stepIsLate(s, now)).length;   // never a held File step
   return `<section class="team-sec" aria-labelledby="teamLateH">${groupHead('teamLateH', 'Late or due within a day', rows.length)}${rows.length ? group(rows, LATE_CAP, ui.moreLate, 'teamMoreLate', lateRow, lateSel) : quiet('Nothing is late.', { icon: 'circle-check' })}</section>`
     + `<section class="team-sec" aria-labelledby="teamLeadH">${groupHead('teamLeadH', 'No lead yet', leads.length)}${leads.length ? group(leads, LEAD_CAP, ui.moreLead, 'teamMoreLead', leadRow, leadSel) : quiet('Every bill has a lead.', { icon: 'circle-check' })}</section>`
     + (ownLate ? `<p class="team-fnote">${ownLate === 1 ? 'Your own late step is on' : `Your own ${ownLate} late steps are on`} <a href="#/">Home</a>.</p>` : '');
@@ -68,17 +111,17 @@ const issueLine = (name, lead, billNm) => (sameNick(billNm, { name }) ? (lead ? 
   : `${esc(name)}${lead ? ` <span class="team-mut">· ${esc(pn(lead))} leads this issue</span>` : ''}`);
 const sheetTop = (H, kick, title, b) => `${kick ? `<p class="kick">${esc(kick)}</p>` : ''}<h${H} class="team-h"${H === 1 ? '' : ' id="teamSheetH"'}>${esc(title)}</h${H}><p class="team-bill">${billName(b, { href: billHref(b) })}</p>`;
 
-// the box under a step's heading says only how late ("19 hours late"); the message below it says when it was due and until when the Capitol
-// still takes it, so the sheet says each fact once (R-431 review CR-6 and its check). The message is the words Tell sends (staff7/team_data.js
-// messageWords), so the box is the one that gives way. With nobody to tell there is no message, so the box keeps staff7's whole words.
+// the box under a step's heading says only the state ("Late, still accepted", "Resubmit now", "Due in 59 min"); the message below it says the
+// step's time in stepWhen's whole phrase, so the sheet says each fact once (R-431 review CR-6 and its check). The message is the words Tell
+// sends (sayWords), so the box is the one that gives way. With nobody to tell there is no message, so the box keeps the whole phrase.
 function stepSheet(r, me, H) {
-  const s = r.step, h = r.holder, t = told.get(r.id), at = r.at;
+  const s = r.step, h = r.holder, t = told.get(r.id), tone = toneCls(s);
   const title = h ? `${pn(h)}’s move: ${s.verb}` : s.verb;
-  const strong = r.late ? (at != null ? `${timeLeft(at)} late` : 'Past due') : at != null ? `Due in ${timeLeft(at)}` : 'Due soon';
-  const due = `<div class="team-due${r.late ? (r.until != null ? ' amber' : ' hot') : ''}">${r.late ? ic('clock') : ''}<p><strong>${esc(strong)}</strong>${h ? '' : ` <span>${esc(whatWords(r))}</span>`}</p></div>`;
+  const strong = h ? boxWords(s) : cap1(stepWhen(s) || boxWords(s));
+  const due = `<div class="team-due${tone}">${tone ? ic('clock') : ''}<p><strong>${esc(strong)}</strong></p></div>`;
   const facts = kv([['HIPHI’s position', posPill(s.bill)], s.hearing?.scheduled_at ? ['Hearing', esc(cap1(dayTime(s.hearing.scheduled_at)))] : null, ['Issue', issueLine(s.issue.name, leadOfIssue(s), s.name)]]);
   const say = !h ? '<p class="team-p">Nobody has this step yet.</p>'
-    : `<div class="team-say">${avatar(me, { small: true })}<div><p class="team-say-who">${esc(pn(me))}</p><p class="team-say-msg">${esc(messageWords(r))}</p><p class="team-fnote" id="teamToldLine">${t ? `${esc(pn(h))} was told ${esc(clockWords(t.at))}.` : `${esc(pn(h))} has not been told yet.`}</p></div></div>`;
+    : `<div class="team-say">${avatar(me, { small: true })}<div><p class="team-say-who">${esc(pn(me))}</p><p class="team-say-msg">${esc(sayWords(r))}</p><p class="team-fnote" id="teamToldLine">${t ? `${esc(pn(h))} was told ${esc(clockWords(t.at))}.` : `${esc(pn(h))} has not been told yet.`}</p></div></div>`;
   const acts = h
     ? `<div class="acts">${t ? `<span class="team-told">${ic('check')}<span>Told ${esc(clockWords(t.at))}</span></span>${btn({ label: 'Undo', kind: 'link', id: 'teamUntell', attrs: `aria-label="Undo telling ${esc(pn(h))}"` })}` : btn({ label: `Tell ${pn(h)}`, kind: 'filled', id: 'teamTell' })}`
       + `${btn({ label: 'Take this step', kind: 'quiet', id: 'teamTakeStep' })}${btn({ label: 'Open the bill', kind: 'link', href: billHref(s.bill) })}</div>`
@@ -86,9 +129,12 @@ function stepSheet(r, me, H) {
     : `<div class="acts">${btn({ label: 'Take this step', kind: 'filled', id: 'teamTakeStep' })}${btn({ label: 'Open the bill', kind: 'link', href: billHref(s.bill) })}</div><p class="team-fnote">If you take the step, you lead the bill.</p>`;
   return sheetTop(H, s.issue?.name && !sameNick(s.name, s.issue) ? s.issue.name : '', title, s.bill) + due + facts + say + acts;
 }
+// Next: the bill's real next open step (the steps model, nobody's step included: a bill with no lead has no one to hold it), in stepWhen's
+// words; with none open the row is left out. staff7 guessed it from the stage (team_data.js billFacts: "Write testimony, due Sun 1:10 PM"),
+// which could name a step that is not open (R-431 last pass, the TEAM check).
 function billSheet(x, H) {
-  const f = billFacts(x.b), i = f.issue;
-  const facts = kv([['HIPHI’s position', posPill(x.b)], ['Issue', issueLine(i.name, i.lead, x.name)], ['Where it stands', esc(f.stands)], f.next ? ['Next', esc(f.next)] : null]);
+  const f = billFacts(x.b), i = f.issue, nx = nextOpen(openSteps([x.id], { orphans: true }), x.id);
+  const facts = kv([['HIPHI’s position', posPill(x.b)], ['Issue', issueLine(i.name, i.lead, x.name)], ['Where it stands', esc(f.stands)], nx ? ['Next', esc(cap1(nextWords(nx)) + '.')] : null]);
   return sheetTop(H, 'A bill with no lead', 'Nobody leads this bill.', x.b) + facts + '<p class="team-p">Take it to lead it yourself, or give it to a teammate.</p>'
     + `<div class="acts">${btn({ label: 'Take it', kind: 'filled', id: 'teamTakeIt' })}${btn({ label: 'Give to…', kind: 'quiet', href: `#/team/give/${enc(x.id)}` })}</div>`;
 }
@@ -96,7 +142,7 @@ const doneTitle = d => (d.kind === 'give' ? `${pn(d.to)} leads ${d.bill.name} no
 function doneSheet(d, me, nextHref, H) {
   const b = d.bill, who = overseer(me), look = who ? `${pn(who)} will look over the change.` : 'An admin will look over the change.';
   const sub = d.kind === 'give' ? `${look} ${pn(d.to)} is told.` : d.kind === 'step' ? `${look} ${d.holder ? `${pn(d.holder)} is told.` : 'Nothing else needs you.'}` : `${look} Nothing else needs you.`;
-  return `<div class="team-done"><span class="team-tick">${ic('check')}</span><h${H} class="team-h"${H === 1 ? '' : ' id="teamSheetH"'}>${esc(doneTitle(d))}</h${H}><p class="team-bill">${billName(b.b, { href: billHref(b.b) })}</p><p class="team-p">${esc(sub)}</p>${msgBox(leadMessages([d.rec]))}`
+  return `<div class="team-done"><span class="team-tick">${ic('check')}</span><h${H} class="team-h"${H === 1 ? '' : ' id="teamSheetH"'}>${esc(doneTitle(d))}</h${H}><p class="team-bill">${billName(b.b, { href: billHref(b.b) })}</p><p class="team-p">${esc(sub)}</p>${d.kind === 'step' ? '' : stayHTML(d.after, d.to, me)}${msgBox(giveMessages([d.rec], d.after))}`
     + `${nextHref ? `<div class="acts">${btn({ label: 'Open the next bill with no lead', kind: 'quiet', href: nextHref })}</div>` : ''}</div>`;
 }
 
@@ -129,11 +175,11 @@ function givePage(x, ctx) {
 // ---------------------------------------------------------------------------------- the page
 function onePage(rt, ctx) {
   const me = ctx.me, [kind = '', ...rest] = rt.parts, key = rest.join('/'), phone = ctx.phone;
-  const rows = lateSteps(me), leads = noLeadBills();
+  const { rows, held } = teamRows(me), leads = noLeadBills();
   if (kind === 'give') { const x = leads.find(y => y.id === key); return x ? givePage(x, ctx) : gonePage(ctx, 'That bill has a lead now.', 'Someone took it, or it has stopped.'); }
   if (kind && !['step', 'bill', 'done'].includes(kind)) return gonePage(ctx, 'That is not a page of Team.', '');
   let r = null, x = null, d = null;
-  if (kind === 'step') { r = rows.find(y => y.id === key); if (!r) return gonePage(ctx, 'That step is not late any more.', 'It may have been done, or someone took it.'); }
+  if (kind === 'step') { r = rows.find(y => y.id === key); if (!r) return stepGone(ctx, held.find(y => y.id === key)?.step || ctx.steps().find(s => s.id === key && !isOffered(s)), me); }   // the held one: another's, or my own
   else if (kind === 'bill') { x = leads.find(y => y.id === key); if (!x) return gonePage(ctx, 'That bill has a lead now.', 'Someone took it, or it has stopped.'); }
   else if (kind === 'done') { d = ui.done[key]; if (!d) return gonePage(ctx, 'That change is not on this page any more.', ''); }
   else if (!phone) { if (rows[0]) r = rows[0]; else if (leads[0]) x = leads[0]; }   // a laptop: the first row is open beside the list
@@ -154,8 +200,20 @@ function onePage(rt, ctx) {
   return { title, name: alone ? (r ? 'the step' : x ? 'the bill' : 'Team') : 'Team', html, bind: root => bind(root, ctx, { r, x }) };
 }
 
+// a step's address that is not on the list: a File step whose letter is held says so in heldOf's words (its Check your testimony is listed
+// instead, and nobody is told to file it; R-431 last pass X5); any other is gone
+function stepGone(ctx, s, me) {
+  const hd = s ? heldOf(s, { me }) : null;
+  if (!hd) return gonePage(ctx, 'That step is not late any more.', 'It may have been done, or someone took it.');
+  const why = 'HIPHI’s position changed after this letter was approved.', mine = hd.who === 'you';
+  // the checker's own step is on their Home (as every step of mine is); anyone else's is on this list; an admin's check is nobody's step yet
+  const where = mine ? ' Your step, Check your testimony, is on Home.' : hd.checker ? ` Team lists ${hd.who}’s step, Check your testimony.` : '';
+  return gonePage(ctx, hd.line, why + where, { title: 'Filing is held', home: mine });
+}
+
 // ---------------------------------------------------------------------------------- what the buttons do
 function afterDone(ctx, rec, d) {
+  d.after = openSteps([d.bill.id]);   // the bill's open steps right after the change: which stay with someone else, and the real next one (F3)
   ui.done[rec.id] = d;
   ctx.toast(doneTitle(d), { undo: () => undoMove(ctx, rec), ms: undoMs() });
   ctx.go(`#/team/done/${enc(rec.id)}`, { replace: true });   // the done page takes the sheet's place, so Back goes where the sheet's Back went
@@ -181,7 +239,8 @@ function bind(root, ctx, { r, x }) {
     e.preventDefault(); ctx.go(a.getAttribute('href'), { replace: true });
   }));
   if (r) {
-    on('teamTell', () => { if (told.has(r.id)) return; tell(r, me); ctx.refresh(); });   // once per step: a second click finds it told already
+    // once per step: a second click finds it told already. staff7's tell keeps the note and its Undo; the note says the sheet's words (sayWords)
+    on('teamTell', () => { if (told.has(r.id)) return; const m = tell(r, me); if (m) m.body = `@${pn(r.holder)} ${sayWords(r)}`; ctx.refresh(); });
     on('teamUntell', () => { untell(r.id); ctx.refresh(); });
     on('teamTakeStep', async e => {
       const s = r.step, bill = { b: s.bill, id: s.bill.id, name: s.name, no: s.no }, from = [...(S.assignments?.[s.bill.id] || [])].map(advocate).filter(Boolean);

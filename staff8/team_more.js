@@ -8,12 +8,12 @@
 //                       staff7 only pointed to the old app for it.
 // Nothing here links to another app. The rows come from staff7/home.js homeModel, the same model Home reads.
 import { S, DB, DEMO } from '../staff6/data.js';
-import { first, issueOf, hearingLine } from '../staff7/steps.js';
+import { first, issueOf, hearingLine, stepsFor, homeRows, laterRows } from '../staff7/steps.js';
 import { homeModel, waitText } from '../staff7/home.js';
 import { askById, dayWords, whoWords } from '../staff7/ask_data.js';
 import { giveStep, undoRecord } from '../staff7/do_reply.js';
 import { undoSend } from '../staff7/do_write.js';   // Take it back is staff7's withdraw (take_back.js calls it), as the letter page's own Take it back is
-import { backBar, btn, esc, ic, avatar, billName } from './parts.js';
+import { backBar, btn, esc, ic, avatar, billName, timeLeft, stepWhen, isOffered, heldOf } from './parts.js';
 import { enc, billHref, gonePage } from './team_kit.js';
 
 // gave: ask key -> { title, sub }, the ask I just gave; followed: suggestion key -> { name, what }, the follow-up I just marked done.
@@ -28,7 +28,7 @@ export function giveAskPage(rt, ctx) {
   const b = a.b, issue = issueOf(b), top = `${issue?.name ? `<p class="kick">${esc(issue.name)}</p>` : ''}`;
   if (g) return { title: 'Give this ask', name: 'the ask',
     html: `<div class="wrap reading team">${backBar(ctx)}<div class="team-done"><span class="team-tick">${ic('check')}</span><h1 class="page-h">${esc(g.title)}</h1><p class="team-bill">${billName(b, { href: billHref(b) })}</p><p class="team-p">${esc(g.sub)}</p>`
-      + `<div class="acts">${btn({ label: 'Go to Home', kind: 'quiet', href: '#/', icon: 'house' })}</div></div></div>` };
+      + `${nextCard(ctx)}</div></div>` };
   const iss = (S.issues || []).find(i => i.id === issue?.id), led = new Set(S.assignments?.[b.id] || []), ownerId = iss?.owner_id;
   const people = (S.advocates || []).filter(x => x.is_active !== false && x.id !== a.holder);
   const sub = id => (led.has(id) && id === ownerId ? 'Leads this bill and this issue' : led.has(id) ? 'Leads this bill' : id === ownerId ? 'Leads this issue' : '');
@@ -41,21 +41,47 @@ export function giveAskPage(rt, ctx) {
     + `<h2 class="team-h2" id="teamAskQ">Who should take this ask over?</h2><p class="team-fnote">Asked of ${esc(whoWords(a))}. Pick a person and it is theirs at once; Undo is there for 10 seconds.</p>`
     + `<ul class="team-pick" aria-labelledby="teamAskQ">${leads.map(card).join('')}${rest.map(card).join('')}</ul><p class="team-err" id="teamAskErr" role="alert" hidden></p></div>`;
   return { title: 'Give this ask', name: 'the ask', html, bind: root => {
-    let busy = false;
+    let busy = false, leaving = false;
     root.querySelectorAll('[data-to]').forEach(bt => bt.addEventListener('click', () => {
-      const ask = askById(key); if (!ask || busy) return; busy = true;
+      const ask = askById(key); if (!ask || busy || leaving) return; busy = true;
       try {
-        const to = bt.dataset.to, p = person(to), mine = to === S.me?.id, who = mine ? 'You' : first(p);
+        const to = bt.dataset.to, p = person(to), mine = to === S.me?.id, who = mine ? 'You' : first(p), before = ctx.backHref();
         const u = giveStep(ask, to), day = dayWords(ask.askedAt), chair = whoWords(ask);
         const title = `${who} ${mine ? 'have' : 'has'} this ask now.`;
-        mem.gave[key] = { title, sub: mine ? `You wait on ${chair}’s reply to the ${day} email. If there is no reply, you get the step Follow up with the chair.`
+        const words = { title, sub: mine ? `You wait on ${chair}’s reply to the ${day} email. If there is no reply, you get the step Follow up with the chair.`
           : `${who} waits on ${chair}’s reply to the ${day} email. If there is no reply, ${who} gets the step Follow up with the chair. In the practice copy no message is sent.` };
-        ctx.toast(title, { undo: async () => { await undoRecord(u); delete mem.gave[key]; }, ms: 10000 });
-        ctx.refresh();
+        const done = () => { mem.gave[key] = words; ctx.toast(title, { undo: async () => { await undoRecord(u); delete mem.gave[key]; }, ms: 10000 }); };
+        // R-431 final fix F8: this page is often opened from the step the ask made for me (Follow up with the chair, Decide what next). Once the
+        // ask is someone else's that step is gone, and Back would open "That step is done". So the done page takes the step's place in Back's
+        // trail: Back goes where the step's Back went (Home, or the tab it was opened from). Back goes there first; the moment the frame has
+        // drawn the step's address, this page replaces it, and is drawn again in the same moment, so the step's page is never seen.
+        const was = /^#\/do\/([^?]+)/.exec(before);
+        let sid = ''; try { sid = was ? decodeURIComponent(was[1]) : ''; } catch { sid = ''; }
+        if (sid && !stepsFor(ctx.me).some(s => s.id === sid)) {
+          leaving = true;
+          let fired = false;
+          const on = () => { fired = true; done(); if (location.hash === before) { ctx.go(rt.hash, { replace: true }); ctx.go(rt.hash); } };
+          addEventListener('hashchange', on, { once: true });
+          // Back never arrived (it always does; this is the safety net): the done page is drawn here instead, and nothing waits for a later page
+          setTimeout(() => { if (!fired) { removeEventListener('hashchange', on); leaving = false; done(); ctx.refresh(); } }, 1500);
+          ctx.back();
+          return;
+        }
+        done(); ctx.refresh();
       } catch (e) { const err = root.querySelector('#teamAskErr'); if (err) { err.textContent = (e && e.message) || 'It did not save. Try again.'; err.hidden = false; } }
       finally { busy = false; }
     }));
   } };
+}
+// staff7's "Next step" on its done page (staff7/done.js: the first of homeRows, else of laterRows), in the look and words of the letter page's
+// own "Next for you" (staff8/letter.js nextBlock): never a held File step (parts.js isOffered), its time in stepWhen's words. With nothing
+// open, "Go to Home" alone.
+function nextCard(ctx) {
+  const open = ctx.steps().filter(isOffered), nx = homeRows(open)[0] || laterRows(open)[0], when = nx ? stepWhen(nx, { me: ctx.me }) : '';
+  if (!nx) return `<div class="team-next"><p class="kick">Next for you</p><p class="team-next-t">Nothing else is waiting on you.</p><div class="acts">${btn({ label: 'Go to Home', kind: 'quiet', href: '#/', icon: 'house' })}</div></div>`;
+  const href = nx.href && /^(finish|publish)$/.test(nx.kind) ? ctx.place(nx.href) : '#/do/' + enc(nx.id);   // a new issue to finish or publish: its own page
+  return `<div class="team-next"><p class="kick">Next for you</p><p class="team-next-t"><b>${esc(nx.verb)}</b> · ${esc(nx.name)}${nx.no ? ` <span class="bn-no">· ${esc(nx.no)}</span>` : ''}${when ? ` <span class="team-mut">· ${esc(when)}</span>` : ''}</p>`
+    + `<div class="acts">${btn({ label: `Next step: ${nx.verb}`, kind: 'filled', href })}${btn({ label: 'Go to Home', kind: 'link', href: '#/' })}</div></div>`;
 }
 /** The "X has this ask now" and "Followed up with X." pages are for the visit that made them: leaving forgets them, so a later visit to a give
  *  address offers the people again */
@@ -69,7 +95,9 @@ addEventListener('hashchange', e => {
 export function waitingPage(rt, ctx) {
   const id = rt.parts.join('/'), m = homeModel(ctx.me, ctx.steps()), w = m.waiting.find(x => x.id === id);
   if (!w) return gonePage(ctx, 'That is not waiting on anyone now.', 'It may have been approved, sent back or taken back. Your open steps are on Home.', { title: 'Waiting on others', home: true });
-  const letter = w.kind === 'letter' && w.b && w.h, line = w.kind === 'public' || w.kind === 'ask' ? w.line : waitText(w);
+  const letter = w.kind === 'letter' && w.b && w.h, hd = letter ? heldLetter(w, ctx.me) : null;
+  if (hd && hd.who === 'you') return mineToCheck(ctx, w, hd);   // it waits on me, not on others: never "Waiting on …" to the checker
+  const line = hd ? heldWait(w, hd) : w.kind === 'public' || w.kind === 'ask' ? w.line : waitText(w);
   // the heading is the bill's name as words (no staff8 page makes its h1 a link); the bill page is the quiet "Open the bill" beside the button
   const name = w.b ? billName(w.b) : esc(w.name || '');
   const take = canTakeBack(w, ctx.me);
@@ -83,6 +111,24 @@ export function waitingPage(rt, ctx) {
     + `${take ? `<div class="team-takeback"><div class="acts">${btn({ label: 'Take it back', kind: 'quiet', id: 'teamTakeBack', icon: 'undo-2' })}</div><p class="team-fnote">You can change it and send it again. The approver is not told.</p></div>` : ''}</div>`;
   return { title: 'Waiting on others', name: 'the step', html, bind: root => bindTakeBack(root, ctx, w, id) };
 }
+// ---- a letter held for a position change (R-431 last pass, parts.js heldOf): an approved letter waits on whoever checks it, not on an approver
+// (a letter still waiting for approval keeps its approver's words: its approval step stays offered, as in staff7). heldWait says it as
+// staff7's waitText does, "Waiting on James to check it · needed in 59 min"; the checker themself is sent to the step instead (mineToCheck).
+function heldLetter(w, me) {
+  const hd = heldOf({ bill: w.b, draft: liveDraft(w) || w.d }, { me });
+  return hd && !hd.hold?.waiting ? hd : null;
+}
+const needWords = at => (at == null ? '' : new Date(at).getTime() > Date.now() ? `needed in ${timeLeft(at)}` : `needed ${timeLeft(at)} ago`);   // staff7/home.js waitNeed
+const heldWait = (w, hd) => `Waiting on ${hd.who} to check it${w.at != null ? ` · ${needWords(w.at)}` : ''}`;
+// the checker opens the letter's waiting row (an old link, or a list that still has it): heldOf's line, and their own step, Check your testimony
+function mineToCheck(ctx, w, hd) {
+  const ck = ctx.steps().find(s => s.kind === 'check' && s.bill?.id === w.b.id && String(s.hearing?.id) === String(w.h.id));
+  const go = ck ? btn({ label: 'Check your testimony', kind: 'filled', href: `#/do/${enc(ck.id)}` }) : btn({ label: 'Go to Home', kind: 'quiet', href: '#/', icon: 'house' });
+  return { title: 'Filing is held', name: 'the step', gone: true,
+    html: `<div class="wrap reading team">${backBar(ctx)}<div class="msg"><h1>${esc(hd.line)}</h1><p>${esc(`${rowName(w)}: HIPHI’s position changed after this letter was approved. It waits on you, not on others.`)}</p><p class="msg-acts">${go}</p></div></div>` };
+}
+const rowName = w => `${w.name || ''}${w.no ? ` · ${w.no}` : ''}`;
+
 // R-413 B4 (staff7/take_back.js): the sender takes back testimony that waits for its first approval (a second look keeps the first approval on
 // the letter, so it is not offered then). Practice copy only, as in staff7: the live withdraw waits for Nate's yes.
 const liveDraft = w => (w.b && w.d ? (S.drafts?.[w.b.id] || []).find(x => String(x.id) === String(w.d.id)) || null : null);
