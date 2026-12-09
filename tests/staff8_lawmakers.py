@@ -201,6 +201,9 @@ with sync_playwright() as p:
                 ok(d1['rows'] == 0 and not d1['groupBy'] and d1['dview'] == 4 and d1['places'] == ['Directory', 'Committees'] and d1['plain'], f'{tag} CR-3 the Directory shows each lawmaker once: {d1}')
             visit('#/lawmakers?view=directory', 'directory')
             if phone:   # CR-10: a phone's Directory is one row each, with 44px Call and Email buttons
+                # measured at rest: during the page's entrance (base.css s8-in, a 6px slide) Chrome reads a 44px button from its moving box as
+                # 43.99px, so the check failed now and then for one person (R-431 clean run). Waits at most 1.5 s, for any animation still running
+                pg.evaluate("() => Promise.race([Promise.all(document.getAnimations().map(a => a.finished.catch(() => 0))), new Promise(r => setTimeout(r, 1500))])")
                 pd = pg.evaluate(PHONEDIR)
                 ok(pd['rows'] == 77 and pd['cards'] == 0 and pd['med'] <= 110 and pd['ok44'] and pd['tel'] > 60 and pd['h'] < 10000 and ' · District ' in pd['first'], f'{tag} CR-10 the phone Directory is one row each: {pd}')
             else:
