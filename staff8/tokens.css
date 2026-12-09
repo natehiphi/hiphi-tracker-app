@@ -8,6 +8,11 @@
   --white: #fff;           /* text on a filled button or a dark pill */
   --ink: #1c2925;          /* text; the lit door */
   --mut: #56645d;          /* secondary text (5.5:1 on paper) */
+  /* public mode only (R-431, Nate 9 Dec: "a more dramatic color change" so the public site is never edited by mistake): staff7's plum,
+     never used on any other page, so the whole screen says which mode it is in */
+  --plum: #3d1a47;         /* the strip and the frame round the screen (white on it 14.6:1) */
+  --plum-wash: #f1e4ef;    /* the page behind the forms (ink on it 12.3:1, --mut 5.1:1, --green 5.2:1) */
+  --plum-pink: #f6c9d4;    /* the globe and Leave on the strip (9.9:1 on plum) */
   --line: #e0d7c6;         /* hairlines, card borders */
   --edge: #8f8570;         /* the border of a field or a quiet button (3:1 on card and paper) */
   --green: #1e5a48;        /* the ONE action colour: links, filled buttons, focus */
