@@ -1,11 +1,11 @@
 // staff8 parts (foundation; R-430 spec section 3): the small pieces every page is made of, styled in base.css and shown in every
 // state on #/kit. Each returns an HTML string. Unless a line says "html", an argument is plain text and is escaped here.
 import { S, POSITIONS, advocate } from '../staff6/data.js';
-import { dayTime, left, billName as nameWords, billNo, noClock, LABEL, first } from '../staff7/steps.js';
+import { dayTime, left, billName as nameWords, billNo, noClock, LABEL, first, approverLine } from '../staff7/steps.js';
 import { holdFor } from '../staff7/do_check.js';   // staff7's hold (gap B): a letter approved before HIPHI's position changed is not filed until checked
 import { ic } from './icons.js';
 import { testimonyState } from '../staff6/steps.js';   // the data layer's one wording per testimony state; stateOf below maps it
-import { draftHearing } from '../staff6/model.js';
+import { draftHearing, standingIn } from '../staff6/model.js';
 
 export { ic };
 /** esc(text) -> text safe to put in HTML or an attribute. */
@@ -120,6 +120,26 @@ export function heldOf(s, { me = S.me } = {}) {
  *  steps filters with it (Home, Your steps, Calendar, Team, the bill page's NEXT FOR YOU, Waiting, a page's "Next for you"), as
  *  staff7/calendar.js:202 does; the person who checks it sees Check your testimony instead, its own step. */
 export const isOffered = s => !(s && typeof s === 'object' && s.kind === 'file' && heldOf(s, { me: null }));
+/** approvesOf({ draft, hearing }, { me }) -> who approves a letter, said one way on every page that names it (the letter page, Team's rows and
+ *  sheets; R-431 re-score: Team said "Jaylen has this" for an approval the letter page gives to "Kris or Nate"):
+ *  { words: "Kris or Nate approves it (Jaylen or Jess can stand in)", main: [the main approvers, as advocates, in the words' order] }.
+ *  The names are staff7's approverLine (staff6 approverWords: the main approvers, then who can stand in), so no page decides who approves.
+ *  approverLine stops naming the stand-ins once the Capitol's deadline has passed, yet the data still gives them the step (staff6
+ *  standingIn): they are named here. main follows approverWords' own pick (an admin, or an approver who did not send it), "you" first.
+ *  names: the main approvers in the words' own form ("Kris or Nate", "you or Kris", "an admin"), for a sentence of a page's own, as Home's
+ *  "Kevin sent it for Kris or Nate's approval; you can stand in." (R-431 re-score: a stand-in read "sent it for your approval"). */
+export function approvesOf(s, { me = S.me } = {}) {
+  const d = s?.draft ?? null, h = s?.hearing ?? (d ? draftHearing(d) : null), m = me && typeof me === 'object' ? me : advocate(me) || null;
+  const ap = approverLine(d, h, m), main = ap.main || 'an admin';
+  let stand = ap.stand;
+  if (!stand) {
+    const xs = (S.advocates || []).filter(a => a.is_active !== false && a.id !== d?.submitted_by && standingIn(a, h)), meIn = xs.some(a => a.id === m?.id);
+    const ns = [...(meIn ? ['you'] : []), ...xs.filter(a => a.id !== m?.id).map(first)];
+    if (ns.length) stand = `${ns.length < 2 ? ns[0] : `${ns.slice(0, -1).join(', ')} or ${ns[ns.length - 1]}`} can stand in`;
+  }
+  const act = (S.advocates || []).filter(a => a.is_active !== false && (a.is_admin || (a.can_approve && a.id !== d?.submitted_by)));
+  return { words: `${cap(main)} ${main === 'you' ? 'approve' : 'approves'} it${stand ? ` (${stand})` : ''}`, names: main, main: [...act.filter(a => a.id === m?.id), ...act.filter(a => a.id !== m?.id)] };
+}
 /** heldMark(small) -> the amber chip "Held until checked" (a triangle and the words): stateMark('held'). */
 export const heldMark = small => stateMark('held', { small: !!small });
 // the hold as the time parts below read it: a File step (or a letter with no kind) whose letter is held, or the hold a clock or due box was
@@ -308,12 +328,14 @@ export function card({ step = null, kicker = '', title = '', no = '', href = '',
 // ---- stepper ----
 /** stepper(stages, current, { viewing, label }) -> A's numbered stepper. stages: ['The notice', 'Write', ...] or
  *  [{ label, href }]; current: the index of the stage the letter is at. Stages before it are done (a check) and are links when
- *  they have an href; viewing: the index being looked at when the person looks back. In a narrow column only the open stage is named. */
+ *  they have an href; viewing: the index being looked at when the person looks back. In a narrow column only the open stage is named.
+ *  A screen reader hears every stage by its own words at any width ("Write, done"): the drawn label is hidden in a narrow column
+ *  (base.css), so the name is a hidden copy and the drawn label and number stay out of it (R-431 re-score P7: a done stage was "(done)"). */
 export function stepper(stages, current = 0, { viewing = null, label = 'Progress' } = {}) {
   const view = viewing == null ? current : viewing;
   return `<ol class="stepper" aria-label="${esc(label)}">${stages.map((s, i) => {
     const o = typeof s === 'string' ? { label: s } : s, done = i < current, cur = i === current, on = i === view;
-    const inner = `<b aria-hidden="true">${done ? ic('check') : i + 1}</b><span class="stp-l">${esc(o.label)}</span>${done ? '<span class="vh"> (done)</span>' : ''}`;
+    const inner = `<b aria-hidden="true">${done ? ic('check') : i + 1}</b><span class="stp-l" aria-hidden="true">${esc(o.label)}</span><span class="vh">${esc(o.label)}${done ? ', done' : ''}</span>`;
     const cls = `${done ? 'done' : cur ? 'cur' : 'todo'}${on ? ' on' : ''}`;
     return `<li class="${cls}"${cur ? ' aria-current="step"' : ''}>${(done || (cur && view !== current)) && o.href ? `<a href="${esc(o.href)}">${inner}</a>` : `<span class="stp">${inner}</span>`}</li>`;
   }).join('')}</ol>`;

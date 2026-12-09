@@ -27,6 +27,9 @@
 .bill8 .bill-where { container: bwhere / inline-size; }
 .bill8 .bw-l1 { max-width: 46em; font-size: var(--t-20); line-height: 1.4; text-wrap: pretty; }
 .bill8 .bw-l2 { max-width: 56em; margin-top: var(--s1); color: var(--mut); text-wrap: pretty; }
+/* R-431 re-score P5: the quiet way from the hearing line to the public ask (bill_view.js askDoor) */
+.bill8 .bw-ask { margin-top: var(--s1); }
+.bill8 .bw-ask .btn.link { padding-left: 0; }
 
 /* the track: a dot per stop on one line; passed green, now ink with a ring, to come hollow, where it stopped grey */
 .bill8 .btrack { display: flex; margin-top: var(--s6); }

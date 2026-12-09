@@ -34,6 +34,13 @@ const ERR_HOURS = 'Use a number of hours from 0.5 to 48.';
 const NO_DEADLINES = 'No deadline alerts. Testimony due on your bills will show on Home only.';
 const NAME = { slack: 'Slack', email: 'email', 'slack,email': 'Slack and email' };
 const nameOf = ps => NAME[ps.join(',')] || '';
+// R-431 re-score L3, P4: while email to the team is off, the pick's toast says what the page says under the choice (Email: held; Both:
+// Slack only for now), never "reach you by email". The choice saved is the person's own, as picked; once email is on the toasts are as before.
+const SAVED_EMAIL_OFF = { email: 'Saved. Email is not on yet, so these alerts are held. Pick Both to get them in Slack now.', 'slack,email': 'Saved. Alerts reach you by Slack; email starts when {turns} it on.' };
+const savedWords = (want, mixed, me) => {
+  const off = !D.teamEmailOn() && SAVED_EMAIL_OFF[want.join(',')];   // the same flag that puts the email-off words under Email and Both
+  return off ? said(off, me) : mixed ? `Saved. Every kind now goes to ${nameOf(want)}.` : `Saved. Alerts reach you by ${nameOf(want)}.`;
+};
 
 // ---- what the page remembers while it is open (what a person saved is in S.me.prefs, never here) ----
 const fresh = () => ({ kinds: null, times: false, test: null, err: '', timesErr: false, typedHours: null, hoursBad: false, timeBad: '', announce: false });
@@ -186,7 +193,7 @@ function pick(val) { later('pick', () => savePick(val)); }
 function savePick(val) {
   const me = S.me, was = D.overall(me), want = val.split(',');
   if (!was.mixed && was.pick === val) return;   // the burst came back to where it started: nothing to save
-  commit(() => D.saveRoute(D.routeFor(me, want)), was.mixed ? `Saved. Every kind now goes to ${nameOf(want)}.` : `Saved. Alerts reach you by ${nameOf(want)}.`, 'pick', undoPick);
+  commit(() => D.saveRoute(D.routeFor(me, want)), savedWords(want, was.mixed, me), 'pick', undoPick);
 }
 function tickKind(k, p, on) {
   const me = S.me, row = D.KINDS.find(r => r.k === k); if (!row) return;

@@ -1,7 +1,7 @@
 // staff8/act_ask.js · owner: the Other steps builder (R-430 spec section 7). The asks to a chair: Ask for a hearing (staff7/do_ask.js),
 // Follow up with the chair, Decide what next and Ask the vice chair (do_followup.js), and the chair's reply (do_reply.js). The emails, the
 // records and their Undo are staff7's own calls; this file draws them in staff8's look, one filled button each, and says what is next.
-import { S, advocate } from '../staff6/data.js';
+import { S, DB, DEMO, advocate } from '../staff6/data.js';
 import { billRoute, chairIdsOf, chairMail } from '../staff6/model.js';
 import { memoKey, billName, billNo, dayTime } from '../staff7/steps.js';
 import { askById, askKey, dayWords, ymd, followTargets, phoneOf, companionAhead, viceIdsOf, setLeft, askedSentence, whoWords, WAIT_DAYS } from '../staff7/ask_data.js';
@@ -10,6 +10,8 @@ import { followMail, viceMail, recordFollow, recordVice } from '../staff7/do_fol
 import { recordStep, undoRecord } from '../staff7/do_reply.js';
 import { esc, btn, ic, posPill, dueBox, card, backBar, box, billName as billHTML } from './parts.js';
 import { enc, names, firstOf, cmte, cmteOnly, daysWords, mem, head, dayBox, body, peopleBox, mailBlock, mailFoot, errLine, bindMail, finish, donePage, goFresh, sbox } from './act_parts.js';
+import { legOf } from '../staff7/leg_data.js';
+import { latestTalk, talkWhen } from './lawmaker_notes.js';
 
 const me = () => S.me;
 const bare = b => String(b.bill_number || '').replace(/\s/g, '').toUpperCase();
@@ -24,8 +26,30 @@ const giveAsk = key => btn({ label: 'Give this ask to someone else', kind: 'link
 const needsBy = (dl, decide = false) => dl && !dl.missed && dl.date ? dayBox({ head: decide ? 'Needs a vote by' : 'Needs a hearing by', big: dayOf(dl.date), sub: daysWords(dl.days) }) : '';
 const isLong = (m, dr) => !!m && linkOf(m, dr).length > TOO_LONG;
 // the team's ask-by time first (parts.js dueBox), and under it the day the committee must act, which dueBox does not know
-const withDeadline = (html, dl, decide) => dl?.date && !dl.missed && !html.includes('<small>')
-  ? html.replace(/<\/div>$/, `<small>${esc(`${decide ? 'Needs a vote by' : 'Needs a hearing by'} ${dayOf(dl.date)}`)}</small></div>`) : html;
+const addSmall = (html, words) => words && !html.includes('<small>') ? html.replace(/<\/div>$/, `<small>${esc(words)}</small></div>`) : html;
+const withDeadline = (html, dl, decide) => dl?.date && !dl.missed ? addSmall(html, `${decide ? 'Needs a vote by' : 'Needs a hearing by'} ${dayOf(dl.date)}`) : html;
+// R-431 re-score L4: the newest talk with the chair (or chairs) about the ask's bill, in one line under why (lawmaker_notes.js latestTalk,
+// the Log's own talks): whoever holds the ask sees the chair was already called, and the name opens the lawmaker's page, where the Log says
+// what was said. staff7's ask pages and its bill page say nothing of talks, so this line is staff8's own, on the ask's pages only.
+function talkLine(ids, bills) {
+  const bs = bills.filter(Boolean), found = [...new Set(ids.filter(x => x != null).map(String))].map(id => { const l = legOf(id), t = l ? latestTalk(l, bs) : null; return t ? { l, t } : null; })
+    .filter(Boolean).sort((x, y) => y.t.day.localeCompare(x.t.day) || y.t.at - x.t.at);
+  if (!found.length) return '';
+  const { l, t } = found[0], who = t.who === me()?.id ? 'You' : firstOf(advocate(t.who));
+  return `<p class="act-talk">${ic('message-square')}<span>${esc(who)} talked with <a href="#/lawmaker/${esc(enc(l.id))}">${esc(legName(l.id))}</a>${bs.length > 1 ? ` about ${esc(billNo(t.bill))}` : ''} ${esc(talkWhen(t))}.</span></p>`;
+}
+const chairIds = a => (a.chairs || []).map(c => c.id);
+// Live, a lawmaker's notes are read only when someone looks (staff6 DB.legNotes; the lawmaker page reads them on its first look, R-409 ENG-1).
+// The ask's pages read their chairs' once, then draw again, so the talk line is true live and not only on the practice copy (where every
+// note is already in memory). One try per lawmaker in this visit: a failed read leaves the line out rather than asking again and again.
+const reading = new Set();
+function readTalks(ids, ctx) {
+  if (DEMO) return;
+  const want = [...new Set(ids.filter(x => x != null).map(String))].filter(id => !S.legNotes?.[id] && !reading.has(id));
+  if (!want.length) return;
+  want.forEach(id => reading.add(id));
+  Promise.all(want.map(id => Promise.resolve().then(() => DB.legNotes(id)).catch(() => null))).then(() => ctx.refresh());
+}
 
 // ---------------------------------------------------------------------------------- Ask for a hearing
 // One step covers one committee and one deadline across its bills (staff7 steps.js): the email lists them all.
@@ -62,7 +86,9 @@ export function askPage(s, ctx) {
     + (many ? sbox('The bills', `<ul class="act-bills">${s.bills.map(x => `<li>${billHTML(x.bill, { href: billRoute(x.bill) })}<span>${posPill(x.bill)}</span></li>`).join('')}</ul>`) : '');
   const main = (m ? mailBlock(m, dr, { title: `Your email to the chair${plural ? 's' : ''}`, who: a.m?.who }) : `<p class="act-quiet">No chair is listed for ${esc(cmteOnly(a.code))} yet, so there is no one to write to.</p>`)
     + `<div id="footSlot">${mailFoot({ stage: mem.stage[mk] || 1, ok: !!m, long: isLong(m, dr), none: 'No chair is listed for this committee yet.' })}</div>${errLine()}`;
-  const html = `<div class="wrap act">${backBar(ctx)}${head({ ...H, due })}${body({ lede: `<p class="lede">${esc(whyAsk(s))}</p><p class="act-why">${esc(whyYou(s))}</p>`, side, main })}</div>`;
+  readTalks([...ids, ...chairIdsOf(a.code)], ctx);
+  const talk = talkLine([...ids, ...chairIdsOf(a.code)], many ? s.bills.map(x => x.bill) : [s.bill]);
+  const html = `<div class="wrap act">${backBar(ctx)}${head({ ...H, due })}${body({ lede: `<p class="lede">${esc(whyAsk(s))}</p><p class="act-why">${esc(whyYou(s))}</p>${talk}`, side, main })}</div>`;
   return { title: `${s.verb} · ${many ? cmteOnly(a.code) : s.no}`, name: 'the ask', html, bind(root) {
     if (!m) return;
     bindMail(root, { ctx, key: mk, m, foot: (stage, long) => mailFoot({ stage, long }),
@@ -93,7 +119,11 @@ export function followPage(s, ctx) {
   const m = followMail(a), dr = mem.mail[key] || { subject: m.subject, body: m.body }, ts = followTargets(a), yes = !a.quiet.length, who = names(ts.map(c => c.who));
   const ph = a.callStep ? callPhone(a) : '', dl = a.deadline && !a.deadline.missed ? a.deadline : null, today = a.noticeDay === ymd(Date.now());
   const H = { kicker: s.verb, title: s.name, no: s.no, sub: askedOn(a) };
-  const due = dayBox({ head: ph ? 'Call' : 'Follow up', big: 'Today', small: dl ? `Needs a hearing by ${dayOf(dl.date)}` : a.noticeDay ? `Announced by ${dayWords(a.noticeDay)}` : '' });
+  readTalks(chairIds(a), ctx);
+  // R-431 re-score P2: the step has no time of its own (staff7's chairSteps: at null), and Home does not count it among today's (today.js: only
+  // what is due within a day), so its day box is the rule's for a step with no time (parts.js dueBox: "Follow up / When you can"), never
+  // "Today", with the committee's need under it ("Needs a hearing by Mon, Mar 30")
+  const due = addSmall(dueBox(s, { label: ph ? 'Call' : 'Follow up' }), dl ? `Needs a hearing by ${dayOf(dl.date)}` : a.noticeDay ? `Announced by ${dayWords(a.noticeDay)}` : '');
   const lede = ph
     ? `The committee must announce the hearing by ${dayWords(a.noticeDay)}${today ? ', which is today' : ''}, and ${who} ${yes ? 'has set no hearing yet' : 'has not answered your follow-up'}. A call to the office is the quickest way to get an answer.`
     : yes ? `${who} said yes, but no hearing is set yet. A short note often gets the date set.`
@@ -108,7 +138,7 @@ export function followPage(s, ctx) {
   const main = mailBlock(m, dr, { title: ph ? 'Or email them again' : `Your follow-up to the chair${ts.length > 1 ? 's' : ''}`, who })
     + `<div id="footSlot">${foot(mem.stage[key] || 1, isLong(m, dr))}</div>${errLine()}`;
   const side = peopleBox(ts.length > 1 ? 'The chairs' : 'The chair', ts.map(c => c.id), a.code, { note: askedSentence(a) }) + `<p class="act-give">${giveAsk(a.key)}</p>`;
-  const html = `<div class="wrap act">${backBar(ctx)}${head({ ...H, due })}${body({ lede: `<p class="lede">${esc(lede)}</p>${handed}${pub}`, side, main })}</div>`;
+  const html = `<div class="wrap act">${backBar(ctx)}${head({ ...H, due })}${body({ lede: `<p class="lede">${esc(lede)}</p>${handed}${talkLine(chairIds(a), [a.b])}${pub}`, side, main })}</div>`;
   return { title: `${s.verb} · ${s.no}`, name: 'the follow-up', html, bind(root) {
     bindMail(root, { ctx, key, m, foot,
       record: async () => { const was = askById(a.key); if (!was || was.ended) throw new Error('This ask is no longer open, so nothing was saved. Go back to Home.'); return { u: await recordFollow(was), was }; },
@@ -139,6 +169,7 @@ function sentMail(a) {
 }
 export function decidePage(s, ctx) {
   const a = askById(s.askKey); if (!a || a.ended || !a.decide) return null;
+  readTalks(chairIds(a), ctx);
   const key = a.key, vices = viceIdsOf(a.code).filter(id => !a.chairs.some(c => c.id === String(id))).slice(0, 2), comp = companionAhead(a.b), noWho = names(a.noes.map(c => c.who));
   const H = { kicker: s.verb, title: s.name, no: s.no, sub: askedOn(a) };
   const viceHref = id => `#/vice/${enc(key)}?to=${enc(id)}`;
@@ -154,7 +185,7 @@ export function decidePage(s, ctx) {
   const main = `${top}<h2 class="act-sh act-or">Or</h2><ul class="act-opts" id="actOpts">${rest.map(choice).join('')}</ul>${sentMail(a)}`;
   const side = peopleBox(a.noes.length > 1 ? 'The chairs' : 'The chair', a.noes.map(c => c.id), a.code, { note: askedSentence(a) });
   const lede = `${noWho} said no to a hearing${a.noAt ? ` on ${dayWords(a.noAt)}` : ''}. There is still time to try another way${a.deadline?.date && !a.deadline.missed ? ` before ${dayOf(a.deadline.date)}` : ''}.`;
-  const html = `<div class="wrap act">${backBar(ctx)}${head({ ...H, due: needsBy(a.deadline) })}${body({ lede: `<p class="lede">${esc(lede)}</p>`, side, main })}</div>`;
+  const html = `<div class="wrap act">${backBar(ctx)}${head({ ...H, due: needsBy(a.deadline) })}${body({ lede: `<p class="lede">${esc(lede)}</p>${talkLine(chairIds(a), [a.b])}`, side, main })}</div>`;
   return { title: `${s.verb} · ${s.no}`, name: 'what next', html, bind(root) {
     const host = root.querySelector('.act');   // not root itself: <main> outlives this page, and a listener on it would pile up
     host?.addEventListener('click', ev => {
@@ -184,10 +215,11 @@ export function vicePage(key, ctx, route) {
   const dk = `vice:${key}`, a = askById(key), vid = a && !a.ended && a.saidNo ? viceOf(a, route.q) : null;
   if (vid == null) return donePage(ctx, dk);
   delete mem.done[dk];   // the ask stands open at a no again (Undo): the email page, not the done one
+  readTalks([vid, ...chairIds(a)], ctx);
   const m = viceMail(a, vid), dr = mem.mail[dk] || { subject: m.subject, body: m.body }, noWho = names(a.noes.map(c => c.who));
   const H = { kicker: 'Ask the vice chair', title: billName(a.b), no: billNo(a.b), sub: askedOn(a) };
   const main = mailBlock(m, dr, { title: 'Your email to the vice chair', who: m.who }) + `<div id="footSlot">${mailFoot({ stage: mem.stage[dk] || 1, ok: !!m.to, long: isLong(m, dr) })}</div>${errLine()}`;
-  const html = `<div class="wrap act">${backBar(ctx)}${head({ ...H, due: needsBy(a.deadline) })}${body({ lede: `<p class="lede">${esc(`${noWho} said no${a.noAt ? ` on ${dayWords(a.noAt)}` : ''}. ${m.who}, the vice chair of ${cmteOnly(a.code)}, may be able to help.`)}</p>`, side: peopleBox('The vice chair', [vid], a.code), main })}</div>`;
+  const html = `<div class="wrap act">${backBar(ctx)}${head({ ...H, due: needsBy(a.deadline) })}${body({ lede: `<p class="lede">${esc(`${noWho} said no${a.noAt ? ` on ${dayWords(a.noAt)}` : ''}. ${m.who}, the vice chair of ${cmteOnly(a.code)}, may be able to help.`)}</p>${talkLine([vid, ...chairIds(a)], [a.b])}`, side: peopleBox('The vice chair', [vid], a.code), main })}</div>`;
   return { title: `Ask the vice chair · ${billNo(a.b)}`, name: 'the vice chair ask', html, bind(root) {
     bindMail(root, { ctx, key: dk, m, foot: (stage, long) => mailFoot({ stage, long }),
       record: async () => { const was = askById(key); if (!was || was.ended || !was.saidNo) throw new Error('This ask is no longer open, so nothing was saved. Go back to Home.'); return { u: await recordVice(was, vid), was }; },
@@ -211,6 +243,7 @@ const chairSeat = c => cmteOnly((S.committeeMembers || []).find(m => String(m.le
 export function replyPage(key, ctx) {
   const dk = `ask:${key}`; if (mem.done[dk]) return donePage(ctx, dk);
   const a = askById(key); if (!a || a.ended) return null;
+  readTalks(chairIds(a), ctx);
   const cands = a.quiet.length ? a.quiet : a.chairs, answered = a.chairs.filter(c => !a.quiet.includes(c));
   if (pick.key !== key || !cands.some(c => c.id === pick.chair)) Object.assign(pick, { key, chair: cands.length > 1 ? '' : cands[0].id, ans: '' });   // two chairs: nobody is chosen until the person picks
   const seenAt = Object.fromEntries(cands.map(c => [c.id, c.at]));   // each chair's word as this page showed it: a newer one at the click is a teammate's
@@ -221,7 +254,7 @@ export function replyPage(key, ctx) {
   const whatQ = `<fieldset class="act-set" id="rpWhat"${cur ? '' : ' disabled'}><legend class="act-sh" id="rpQ">${esc(cur ? `What did ${cur.who} say?` : 'What did they say?')}</legend>${cur ? '' : '<p class="act-hint" id="rpFirst">Pick who replied first.</p>'}<div class="act-opts">${OPTS.map(([k, t, sub]) => radio('rpAns', k, pick.ans === k, t, sub, !cur)).join('')}</div></fieldset>`;
   const main = `${whoQ}${whatQ}<div class="act-foot" id="rpFoot">${btn({ label: 'Save the reply', kind: 'filled', id: 'rpSave', disabled: !(cur && pick.ans) })}${giveAsk(key)}</div>${errLine()}${sentMail(a)}`;
   const side = peopleBox(a.chairs.length > 1 ? 'The chairs' : 'The chair', a.chairs.map(c => c.id), a.code);
-  const lede = `<p class="lede">${esc(askedSentence(a) + held)}</p>${lines ? `<ul class="act-saids">${lines}</ul>` : ''}`;
+  const lede = `<p class="lede">${esc(askedSentence(a) + held)}</p>${lines ? `<ul class="act-saids">${lines}</ul>` : ''}${talkLine(chairIds(a), [a.b])}`;
   const html = `<div class="wrap act">${backBar(ctx)}${head({ ...H, due: needsBy(a.deadline) })}${body({ lede, side, main })}</div>`;
   return { title: `The chair’s reply · ${billNo(a.b)}`, name: 'the chair’s reply', html, bind(root) {
     const save = root.querySelector('#rpSave'), err = root.querySelector('#actErr'), what = root.querySelector('#rpWhat');

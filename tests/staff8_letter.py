@@ -26,6 +26,11 @@
 # I. R-431 last pass, ONE rule (parts.js heldOf, isOffered, stepWhen, heldMark): each form's words; Kris opposes SB 3025, then Nate gives the
 #    lead to James: the letter page and the File step's page say heldOf's line to KR, NT and JM, the box is amber "Held until checked" (never
 #    "File now"), only the checker has Check your testimony (F1, X1, X2, X6); Kevin's "now" steps say the rule's words beside their boxes.
+# J. R-431 re-score (LETTER): P1 the due box is worded by who is looking: whoever holds the step (Nate, Jess standing in) keeps "Approve by" in
+#    its tone; the writer who sent it (Kevin) and a teammate read a calm "With Kris or Nate · They approve by today 11:00 AM · Nothing for you
+#    to do. It comes back to you if it needs you.", and the same at the second look and at File; P6 after Take it back the write stage says
+#    "You took it back today 9:00 AM. Change it, then send it for approval again."; P7 every stage of the stepper has a name of its own words
+#    ("Write, done") at 390 and 1440, never "(done)" alone, and the stage the letter is at has one when looking back.
 #   python3 tests/staff8_letter.py [base] [--shots]     base defaults to http://127.0.0.1:8872 ; --shots writes shots-r431/links/letter-*.png
 import os, sys
 from playwright.sync_api import sync_playwright
@@ -252,7 +257,7 @@ with sync_playwright() as p:
     # ---- B5 KV, the writer waiting on approval: Take it back ----
     ctx, pg, errs, bad = open_as(br, 'KV')
     pg.evaluate(GO, pg.evaluate(IDS)['approval']); n = pg.evaluate(NOW)
-    ok(n['stage'] == 3 and not n['mine'] and not n['filled'] and 'approves it' in n['text'] and 'needed by' in n['text'] and 'take-back' in n['acts'] and 'APPROVE BY' in n['due'].upper(), f"B5 KV waiting: says who has it and by when, with a quiet Take it back ({n['text'][:90]!r})")
+    ok(n['stage'] == 3 and not n['mine'] and not n['filled'] and 'approves it' in n['text'] and 'needed by' in n['text'] and 'take-back' in n['acts'] and n['due'].upper().startswith('WITH KRIS OR NATE') and not n['due'].upper().startswith('APPROVE BY') and 'Nothing for you to do.' in n['due'], f"B5 KV waiting: says who has it and by when, with a quiet Take it back; the box is the calm With Kris or Nate (P1) ({n['text'][:90]!r}; {n['due'][:60]!r})")
     n = act(pg, 'take-back', ST(2))
     ok(n['stage'] == 2 and n['mine'] and n['filled'] == ['Send for approval'] and any(x == 'write HB 1523' for x in pg.evaluate(KINDS)) and n['undo'], f"B5 KV Take it back: the letter is mine to write again ({pg.evaluate(KINDS)})")
     n = undo(pg, ST(3)); ok(n['stage'] == 3 and 'take-back' in n['acts'] and not any('HB 1523' in x for x in pg.evaluate(KINDS)), 'B5 KV Undo: it is waiting for approval again')
@@ -439,18 +444,19 @@ with sync_playwright() as p:
         ok(len(c['h1']) == 1 and c['side'] <= 0 and len(c['filled']) <= 1, f"{T} F7 KV SB 3076: one h1, no sideways scroll, one filled button ({c['h1']}, {c['side']}, {c['filled']})")
         shot(pg, f'F7_resubmit_now_KV_{w}')
         ids = pg.evaluate(IDS); pg.evaluate(GO, ids['approval']); d0 = pg.evaluate(DUEX)
-        ok(d0 and d0['text'].startswith('APPROVE BY') or (d0 and d0['text'].upper().startswith('APPROVE BY')), f"{T} F7 KV HB 1523 waiting: the approver's own time is still ahead, so Approve by ({d0})")
+        ok(d0 and not d0['hot'] and d0['text'].startswith('WITH KRIS OR NATE | They approve by today 11:00 AM'), f"{T} F7/P1 KV HB 1523 waiting: the approvers' own time is still ahead, said calmly to the writer, who cannot approve ({d0})")
         n = act(pg, 'take-back', ST(2)); d = pg.evaluate(DUEX)
         ok(d and d['hot'] and d['text'].startswith('Send for approval now | The Capitol’s deadline is today 3:00 PM, in ') and d['right'] <= 0,
            f"{T} F7 KV HB 1523 after Take it back: Send for approval now in coral, never a calm Send for approval by 3:00 PM ({d})")
         shot(pg, f'F7_send_now_KV_{w}')
         ok(not errs and not bad, f'{T} F7 KV: no errors {errs[:2]} {bad[:2]}'); ctx.close()
-        # whoever watches it: Nate sees Kevin's SB 3076 as due now, with the same coral box
+        # whoever watches it: Nate sees Kevin's SB 3076 as due now, in both the box and where it stands; since the re-score's P1 check the box is the
+        # calm With Kevin (Nate cannot resubmit it), as for any letter that sits with someone else, never a coral act-now box
         ctx, pg, errs, bad = open_as(br, 'NT', w, hgt)
         href = pg.evaluate("""() => { const S = window.__staff8.ctx.S, b = S.bills.find(b => b.bill_number.replace(/\\s/g, '') === 'SB3076'), d = (S.drafts[b.id] || []).find(x => x.review_note && !['filed', 'approved'].includes(x.status)); return d ? '#/letter/' + b.id + '/' + d.hearing_id : ''; }""")
         if href:
             pg.evaluate(GO, href); d = pg.evaluate(DUEX); t = pg.evaluate("() => document.querySelector('main .lt-pane')?.innerText || ''")
-            ok(d and d['hot'] and 'now' in d['text'].split('|')[0] and 'The Capitol’s deadline is today 2:00 PM' in d['text'] and 'due now' in t and 'due today 2:00 PM' not in t,
+            ok(d and not d['hot'] and d['text'].startswith('WITH KEVIN | Due now: the Capitol’s deadline is today 2:00 PM | Nothing for you to do.') and 'due now' in t and 'due today 2:00 PM' not in t,
                f"{T} F7 NT watching SB 3076: the box and where it stands both say now ({d}; {t[:120]!r})")
         else: ok(False, f'{T} F7 NT: could not find the sent-back SB 3076 letter')
         ok(not errs and not bad, f'{T} F7 NT: no errors {errs[:2]}'); ctx.close()
@@ -552,6 +558,66 @@ with sync_playwright() as p:
     ok(b == ['write', 'due now: the Capitol’s deadline is today 3:00 PM', 'due now, Capitol’s deadline 3:00 PM', 'hot'] and d and d['text'].startswith('Send for approval now | The Capitol’s deadline is today 3:00 PM, in '),
        f"I3 KV HB 1523 after Take it back: {b}; the box {d['text'] if d else None!r}")
     ok(not errs and not bad, f'I3 no errors {errs[:2]}'); ctx.close()
+
+    # ================= J. R-431 re-score (LETTER): P1 the due box by who is looking, P6 the line after Take it back, P7 the stepper's names =================
+    WITHX = """() => { const d = document.querySelector('main .lt-head .due'); return d ? { text: d.innerText.replace(/\\n+/g, ' | '), hot: d.classList.contains('hot'), calm: d.classList.contains('calm'),
+      right: Math.round(d.getBoundingClientRect().right - document.documentElement.clientWidth), side: document.documentElement.scrollWidth - innerWidth } : null; }"""
+    LET = """no => { const S = window.__staff8.ctx.S, b = S.bills.find(b => b.bill_number.replace(/\\s/g, '') === no), d = (S.drafts[b.id] || []).find(x => ['review', 'second_review', 'approved'].includes(x.status)); return d ? '#/letter/' + b.id + '/' + d.hearing_id : ''; }"""
+    WAITL = 'Nothing for you to do. It comes back to you if it needs you.'
+    for w, hgt in [(1440, 900), (390, 844)]:
+        T = f'J {w}x{hgt}'
+        cases = [('KV', 'HB1523', f'WITH KRIS OR NATE | They approve by today 11:00 AM | {WAITL}', False), ('NT', 'HB1523', 'APPROVE BY | Today 11:00 AM | ', True)]
+        if w == 1440:
+            cases += [('JS', 'HB1523', 'APPROVE BY | Today 11:00 AM | ', True), ('MR', 'HB1523', f'WITH KRIS OR NATE | They approve by today 11:00 AM | {WAITL}', False),
+                      ('KV', 'HB1573', f'WITH JAYLEN OR JESS | They give it a second look by tomorrow 7:00 PM | {WAITL}', False),
+                      ('NT', 'HB2121', f'WITH KEVIN | Kevin files it by Wed 7:30 AM | {WAITL}', False),
+                      ('NT', 'SB3025', f'WITH KRIS | Due now: the Capitol’s deadline is today 10:00 AM | {WAITL}', False)]
+        for who, no, want, hot in cases:
+            ctx, pg, errs, bad = open_as(br, who, w, hgt)
+            pg.evaluate(GO, pg.evaluate(LET, no)); pg.wait_for_timeout(120); d = pg.evaluate(WITHX)
+            good = bool(d) and d['text'].startswith(want) and d['hot'] == hot and (hot or (d['calm'] and 'BY |' not in d['text'].split('|')[0] + '|')) and d['right'] <= 0 and d['side'] <= 0
+            ok(good and not errs and not bad, f"{T} P1 {who} {no}: {'whoever acts keeps the box in its tone' if hot else 'a calm box for someone who cannot act'} ({d}) {errs[:1]}")
+            if who in ('KV', 'NT') and no == 'HB1523': shot(pg, f'P1_{who}_{w}')
+            ctx.close()
+    # P1, its check: after Kevin takes HB 1523 back, whoever is not writing it (Nate, Kris, James) reads the calm With box, never a coral
+    # "Send for approval now" they cannot act on; Kevin, who writes it, keeps his own coral box
+    for w, hgt in [(1440, 900), (390, 844)]:
+        ctx, pg, errs, bad = open_as(br, 'KV', w, hgt)
+        hb = pg.evaluate(LET, 'HB1523'); pg.evaluate(GO, hb); pg.wait_for_timeout(150); act(pg, 'take-back', ST(2))
+        for who, want, hot in [('KV', 'Send for approval now | The Capitol’s deadline is today 3:00 PM', True), ('NT', f'WITH KEVIN OR PATTI | Due now: the Capitol’s deadline is today 3:00 PM | {WAITL}', False),
+                               ('KR', f'WITH KEVIN OR PATTI | Due now: the Capitol’s deadline is today 3:00 PM | {WAITL}', False), ('JM', f'WITH KEVIN OR PATTI | Due now: the Capitol’s deadline is today 3:00 PM | {WAITL}', False)]:
+            switch(pg, who, hb); pg.wait_for_timeout(120); d = pg.evaluate(WITHX)
+            ok(bool(d) and d['text'].startswith(want) and d['hot'] == hot and (hot or d['calm']) and d['right'] <= 0 and d['side'] <= 0,
+               f"J {w} P1 after Take it back, {who}: {'the writer keeps Send for approval now' if hot else 'a calm With box for someone who cannot act'} ({d})")
+            if who == 'NT': shot(pg, f'P1_NT_after_takeback_{w}')
+        ok(not errs and not bad, f'J {w} P1 after Take it back: no errors {errs[:2]}'); ctx.close()
+    # P6: after Take it back the write stage says when it was taken back, never "because you sent this letter for approval"; Undo, and it waits again
+    SUB = "() => document.querySelector('main .lt-pane .lt-sub')?.innerText || ''"
+    for w, hgt in [(390, 844), (1440, 900)]:
+        ctx, pg, errs, bad = open_as(br, 'KV', w, hgt)
+        pg.evaluate(GO, pg.evaluate(IDS)['approval']); n = act(pg, 'take-back', ST(2)); sub = pg.evaluate(SUB)
+        ok(sub.startswith('You took it back today 9:') and sub.endswith(' AM. Change it, then send it for approval again.') and 'because you sent' not in n['text'] and n['filled'] == ['Send for approval'],
+           f"J {w} P6 KV after Take it back: {sub!r} ({n['filled']})")
+        shot(pg, f'P6_took_back_KV_{w}')
+        n = undo(pg, ST(3)); ok(n['stage'] == 3 and n['due'].upper().startswith('WITH KRIS OR NATE') and 'take-back' in n['acts'], f"J {w} P6 KV Undo: waiting for approval again, the calm box ({n['due'][:40]!r})")
+        # the letter itself says it was taken back when this tab did not see when (here: taken back, sent again, then Undo on the send's toast)
+        act(pg, 'take-back', ST(2)); act(pg, 'send', ST(3)); n = undo(pg, ST(2)); sub = pg.evaluate(SUB)
+        ok(sub == 'You took it back. Change it, then send it for approval again.' and 'because you sent' not in n['text'] and n['filled'] == ['Send for approval'],
+           f"J {w} P6 KV after Undo on the send: {sub!r} ({n['filled']})")
+        ok(not errs and not bad, f'J {w} P6 no errors {errs[:2]}'); ctx.close()
+    # P7: each stage is named by its own words for a screen reader at any width ("Write, done"); the drawn stepper is unchanged
+    for w, hgt in [(390, 844), (1440, 900)]:
+        ctx, pg, errs, bad = open_as(br, 'KV', w, hgt)
+        pg.evaluate(GO, pg.evaluate(IDS)['approval']); pg.wait_for_timeout(120)
+        snap = pg.locator('main .lt .stepper').aria_snapshot()
+        names = [pg.get_by_role('link', name=x, exact=True).count() for x in ['The notice, done', 'Write, done']]
+        drawn = pg.evaluate("() => [...document.querySelectorAll('main .lt .stepper .stp-l')].filter(e => e.getBoundingClientRect().width > 0).map(e => e.innerText.trim())")
+        ok(names == [1, 1] and '(done)' not in snap and '", done"' not in snap and all(x in snap for x in ['Approval', 'File', 'Filed']), f'J {w} P7: the done stages are links named "The notice, done" and "Write, done" ({names}; {snap[:220]!r})')
+        ok(drawn == (['The notice', 'Write', 'Approval', 'File', 'Filed'] if w > 900 else ['Approval']), f'J {w} P7: the drawn labels are as before ({drawn})')
+        pg.locator('main .lt .stepper li:nth-child(1) a').click(); pg.wait_for_function("() => document.querySelector('main .lt')?.dataset.view === '1'"); pg.wait_for_timeout(120)
+        ok(pg.get_by_role('link', name='Approval', exact=True).count() == 1 and pg.get_by_role('link', name='Write, done', exact=True).count() == 1,
+           f'J {w} P7: looking back, the stage the letter is at is a link named Approval ({pg.locator("main .lt .stepper").aria_snapshot()[:200]!r})')
+        ok(not errs and not bad, f'J {w} P7 no errors {errs[:2]}'); ctx.close()
 
     br.close()
 

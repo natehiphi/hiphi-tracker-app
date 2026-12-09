@@ -521,6 +521,16 @@ with sync_playwright() as p:
     pg.screenshot(path=os.path.join(SHOTS, 'nt-1440-change-topic.png'))
     ok(not errs and not bad, f'NT: no error on the topic change {errs[:2]} {bad[:2]}')
     ctx.close()
+    # R-431 re-score P7: the tick list of what a side bill needs names each thing and whether it is there for a screen reader ("A nickname,
+    # done"), never "(done)" alone, as the letter's stepper names its stages; the tick is the only mark drawn
+    for w, hgt in [(390, 844), (1440, 900)]:
+        ctx, pg, errs, bad = start(br, 'NT', w, hgt, h='#/public/bill/SB3025')
+        t = pg.evaluate("() => [...document.querySelectorAll('main .pub-ticks li')].map(li => [li.classList.contains('is-done'), li.textContent.replace(/\\s+/g, ' ').trim(), (li.querySelector('.vh') || {}).textContent || ''])")
+        snap = pg.locator('main .pub-ticks').aria_snapshot() if t else ''
+        ok(len(t) >= 3 and all(txt.endswith(', done' if dn else ', not yet') and vh == (', done' if dn else ', not yet') and len(txt) > len(vh) + 3 for dn, txt, vh in t) and '(done)' not in snap and '(not yet)' not in snap,
+           f'P7 {w} NT SB 3025: each tick reads "<the thing>, done" or ", not yet" ({t}; {snap[:200]!r})')
+        ok(not errs and not bad, f'P7 {w} NT: no errors {errs[:2]} {bad[:2]}')
+        ctx.close()
     br.close()
 
 print(f"\n{sum(res)} of {len(res)} checks passed")

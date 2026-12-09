@@ -5,7 +5,7 @@
 // bill.js's. R-431: the form for the position and the lead and the issue chips are drawn here, in staff8 itself (staff7's bill_edit.js and
 // bill_issues.js say what they hold and who may use them); the public part opens staff8's own public mode.
 import { S, capitolUrl, isLiveBill, heldFor, waitingPosition, advocate, POSITIONS, publicPositionPending, barMet } from '../staff6/data.js';
-import { hearingAhead, isDecision, roomName, titleCaseTitle, sponsorName, draftHearing, companionsOf, billByNum, billRef, billKey } from '../staff6/model.js';
+import { hearingAhead, isDecision, roomName, titleCaseTitle, sponsorName, draftHearing, companionsOf, billByNum, billRef, billKey, liveAsk } from '../staff6/model.js';
 import { whoseStep } from '../staff6/steps.js';
 import { billExtras, memoryExtras, known, followersOf } from '../staff7/bill_data.js';
 import { capitolItems, voteWords } from '../staff7/bill_history.js';
@@ -16,7 +16,8 @@ import { placeOf, lineOf } from '../staff7/place.js';
 import { dateWords } from '../staff7/words.js';
 import { VERB, billNo, billName as nameWords, first, issueOf, noClock } from '../staff7/steps.js';
 import { isNoLead } from '../staff7/team_data.js';
-import { nowLine, waitingLine, publicPositionLine, MONITOR_LINE, positionSaveNote, positionStillSays, missingLine, waitingState, PUBLISH_CHANGE, SEE_IT, WRITE_THEM, WAITING_FOR_YOU, OPEN_IT } from '../staff7/public_data.js';
+import { nowLine, publicPositionLine, MONITOR_LINE, positionSaveNote, positionStillSays, missingLine, waitingState, PUBLISH_CHANGE, SEE_IT, WRITE_THEM, WAITING_FOR_YOU, OPEN_IT } from '../staff7/public_data.js';
+import { waitWords } from './public_parts.js';   // public mode's day words for a waiting change (one wording on every page)
 import { rankIssues } from '../staff7/bill_issues.js';
 import { matchWords, norm } from '../staff7/find.js';
 import { eCig } from '../staff7/issues.js';
@@ -272,10 +273,22 @@ function nextHTML(b, ctx) {
     + `${what ? `<p class="bn-d">${esc(nbt(what))}</p>` : ''}${note ? `<p class="bn-d bn-note">Sent back: “${esc(eCig(note))}”</p>` : ''}`
     + `${also.length ? `<p class="bn-d">Also yours on this bill: ${also.join(', ')}</p>` : ''}</div><div class="bn-a">${go}</div></div>`;
 }
+// R-431 re-score P5: a bill we take a side on (any support or oppose; not Monitor or Comments), with a hearing ahead and no public ask up
+// (staff6 model.js liveAsk) nor one written and waiting for an admin's yes: the hearing line carries one quiet link to the ask, at the
+// address Home's Suggested uses (today.js, staff7's "Write the public ask": #/public/bill/<no>?ask=1), so on a phone it is one tap from
+// the hearing, not a scroll to What the public sees. Public mode has nothing to change on a bill the team does not track: no link there.
+// Words waiting for an admin's yes hide it too when they hold an ask already, or are a teammate's: public mode shows a teammate's waiting
+// words read-only until an admin decides them (public_bill.js), so the link would open a page where nothing can be written.
+const SIDES = new Set(['strongly_support', 'support', 'support_amend', 'strongly_oppose', 'oppose']);
+export function askDoor(b) {
+  if (!b || b.tracked === false || !SIDES.has(b.position) || !hearingAhead(b) || liveAsk(b)) return '';
+  const pc = heldFor('bill', b.id); if (pc && (String(pc.fields?.public_action || '').trim() || pc.proposed_by !== S.me?.id)) return '';
+  return `<p class="bw-ask">${btn({ label: 'Write the public ask', kind: 'link', href: `#/public/bill/${enc(billKey(b.bill_number))}?ask=1` })}</p>`;
+}
 export function whereHTML(b, ctx) {
   const s = stands(b), also = s.also ? `<p class="bw-l2">Its companion <a href="#/bill/${esc(billRef(s.also))}">${esc(nameWords(s.also))} · ${esc(billNo(s.also))}</a> is still moving.</p>` : '';
   return `<section class="box bill-where" aria-labelledby="b8WhereH">${boxTop('b8WhereH', 'Where it stands', s.mark ? mark(s.mark, s.markWords || '') : '')}`
-    + `<p class="bw-l1">${esc(s.l1)}</p>${s.l2 ? `<p class="bw-l2">${esc(s.l2)}</p>` : ''}${also}${trackHTML(track(b))}${nextHTML(b, ctx)}</section>`;
+    + `<p class="bw-l1">${esc(s.l1)}</p>${s.mark === 'hearing' ? askDoor(b) : ''}${s.l2 ? `<p class="bw-l2">${esc(s.l2)}</p>` : ''}${also}${trackHTML(track(b))}${nextHTML(b, ctx)}</section>`;
 }
 
 // ---------------------------------------------------------------------------------- Hearings: coming (with our letter's state), then past (with outcomes)
@@ -385,7 +398,9 @@ export function publicHTML(b, ctx) {
   // an admin sees someone else's change as waiting for them, with the way straight to it (staff7 bill_more.js publicHTML, its fix 7;
   // R-431 WALKA-6); anyone else sees the wait
   const decide = !!pc && !!ctx.me?.is_admin && pc.proposed_by !== ctx.me.id;
-  if (pc && !decide) facts.push(waitingLine(pc));
+  // staff7's waitingLine in staff8's day words (public_parts.js waitWords), as public mode says the same change: "sent today 9:00 AM", never
+  // "sent Mon 9:00 AM" on the bill page beside "sent today 9:00 AM" in Public words (R-431 re-score, last reader)
+  if (pc && !decide) facts.push(waitWords(pc));
   const factsH = facts.map(f => `<li>${esc(f)}</li>`).join('')
     + (decide ? `<li id="b8PubWait">${esc(WAITING_FOR_YOU)} · <a href="${esc(ctx.place(`#/public/change/${enc(pc.id)}`))}">${esc(OPEN_IT)}</a></li>` : '');
   // R-431: staff8's own public mode (#/public/bill/<no>). The link shows to everyone on a bill the team tracks, as staff7's door does (bill_more.js

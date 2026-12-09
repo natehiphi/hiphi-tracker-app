@@ -15,6 +15,10 @@
 # with the choice said in a toast and Undo putting Decide what next back.
 # R-431 check L2: on the ask, follow-up, chair's reply, Decide what next and vice chair pages each chair's (or vice chair's) name opens that
 # lawmaker's own page in staff8 (#/lawmaker/<id>, the legislator named), in this tab, as staff7's ask page links each chair to theirs.
+# R-431 re-score: L4 (JM) the chair's name on SB 11's ask opens their page, where Log a talk starts on SB 11; saved, the ask says "You talked
+# with Rep. <surname> today 9:00 AM." (a teammate's by first name; a talk about another bill is not shown); (KV) a teammate's talk on the
+# follow-up page. P2 (KV) a follow-up has no time of its own and Home does not count it today, so its day box is the rule's "When you can"
+# with the hearing need under it, never "Today".
 #   python3 tests/staff8_act.py [base] [--shots] [--only=1440x900] [--as=JM,KV]   base defaults to http://127.0.0.1:8872 ; --shots saves pictures in shots-r431/links/act-*
 import os, re, sys
 from urllib.parse import quote
@@ -159,6 +163,32 @@ with sync_playwright() as p:
                     pg.click('#mailOpen'); wait('#mailYes'); pg.click('#mailYes'); wait('#actReverse'); pg.click('#actReverse'); wait('#mailOpen')
                     ok(has(sid), f'{T} ask: "I have not sent it yet" puts it back')
                 step('ask, one bill', ask_one)
+                def talk():   # R-431 re-score L4
+                    if not has(sid): ok(False, f'{T} JM has no step {sid}'); return
+                    go('#/do/' + sid)
+                    ok(pg.locator('.act-talk').count() == 0, f'{T} talk: no talk line before anyone has talked with the chair ({text(".act-talk")!r})')
+                    a = pg.locator('.act-side a.act-nm').first; lh = a.get_attribute('href'); a.click(); hash_is(f'h === {lh!r}')
+                    pg.click('#lawTalkBtn'); wait('#lawTalkBill')
+                    picked = pg.evaluate("() => { const s = document.querySelector('#lawTalkBill'); return s.options[s.selectedIndex].text; }")
+                    ok(picked.endswith('· SB 11'), f'{T} talk: Log a talk from SB 11\'s ask starts on SB 11 ({picked!r})')
+                    pg.fill('#lawTalkBody', 'Called the office about SB 11. They will look at the schedule.'); pg.click('#lawTalkSave')
+                    pg.wait_for_function("() => (document.getElementById('toastMsg') || {}).textContent?.startsWith('Saved the talk')", timeout=4000)
+                    go('#/do/' + sid); line = text('.act-talk'); th = pg.evaluate("() => document.querySelector('.act-talk a')?.getAttribute('href')")
+                    ok(re.fullmatch(r'You talked with (Rep|Sen)\. [A-Z][\w’\'-]+ today \d{1,2}:\d{2} [AP]M\.', line) is not None and th == lh,
+                       f'{T} talk: the ask says the talk in one line, the name opening their page ({line!r} {th})')
+                    check('Ask for a hearing, SB 11, after a talk'); shot('ask-talk')
+                    # a teammate's talk reads with their first name; a talk about another bill is not this ask's
+                    who2 = pg.evaluate("""async () => { const { S } = await import('/staff6/data.js'), n = S.demoNotes.find(x => x.body.startsWith('Called the office about SB 11'));
+                      const o = S.advocates.find(x => x.id !== S.me.id && x.is_active !== false); n.advocate_id = o.id; window.__staff8.ctx.refresh(); return o.full_name.split(' ')[0]; }""")
+                    pg.wait_for_timeout(150); line2 = text('.act-talk')
+                    ok(line2.startswith(f'{who2} talked with '), f'{T} talk: a teammate\'s talk names them ({line2!r})')
+                    pg.evaluate("""async () => { const { S } = await import('/staff6/data.js'), n = S.demoNotes.find(x => x.body.startsWith('Called the office about SB 11'));
+                      n.bill_id = S.bills.find(b => b.bill_number.replace(/\\s/g, '') === 'SB3025').id; window.__staff8.ctx.refresh(); }""")
+                    pg.wait_for_timeout(150)
+                    ok(pg.locator('.act-talk').count() == 0, f'{T} talk: a talk about another bill is not shown on this ask ({text(".act-talk")!r})')
+                    pg.evaluate("""async () => { const { S } = await import('/staff6/data.js'), gone = n => !n.body.startsWith('Called the office about SB 11');
+                      S.demoNotes = S.demoNotes.filter(gone); for (const k of Object.keys(S.legNotes || {})) S.legNotes[k] = S.legNotes[k].filter(gone); window.__staff8.ctx.refresh(); }""")
+                step('talk with the chair, from the ask', talk)
                 def pane():
                     if w < 900: return
                     start('&home=list#/do/' + sid); pg.wait_for_timeout(200)
@@ -191,7 +221,18 @@ with sync_playwright() as p:
                 def follow():
                     if not fu: ok(False, f'{T} KV has no follow-up on SB 2175'); return
                     go('#/do/' + enc(fu)); check('Follow up with the chair, SB 2175')
-                    ok('Today' in text('.act-h .due'), f'{T} follow-up: due today ({text(".act-h .due")!r})')
+                    due = text('.act-h .due'); at = pg.evaluate('id => window.__staff8.ctx.step(id).at', fu)
+                    ok(at is None and not re.search(r'\btoday\b', due, re.I) and 'When you can' in due and ('Needs a hearing by' in due or 'Announced by' in due),
+                       f'{T} follow-up: P2 no time of its own (at {at}), so not "Today" (Home does not count it today): the rule\'s words and the hearing need ({due!r})')
+                    # L4: a teammate's talk with the chair about this bill shows in one line, by their first name
+                    nm = pg.evaluate("""async id => { const { S, DB } = await import('/staff6/data.js'), s = window.__staff8.ctx.step(id), leg = document.querySelector('.act-side a.act-nm').getAttribute('href').split('/').pop();
+                      const o = S.advocates.find(x => x.id !== S.me.id && x.is_active !== false), r = await DB.addLegNote(decodeURIComponent(leg), s.bill.id, 'Talked with the chair after the floor session.', {});
+                      r.advocate_id = o.id; window.__staff8.ctx.refresh(); return o.full_name.split(' ')[0]; }""", fu)
+                    pg.wait_for_timeout(150); tl = text('.act-talk')
+                    ok(re.fullmatch(nm + r' talked with (Rep|Sen)\. \S+ today \d{1,2}:\d{2} [AP]M\.', tl) is not None, f'{T} follow-up: L4 a teammate\'s talk with the chair shows in one line ({tl!r})')
+                    pg.evaluate("""async () => { const { S } = await import('/staff6/data.js'), gone = n => n.body !== 'Talked with the chair after the floor session.';
+                      S.demoNotes = S.demoNotes.filter(gone); for (const k of Object.keys(S.legNotes || {})) S.legNotes[k] = S.legNotes[k].filter(gone); window.__staff8.ctx.refresh(); }""")
+                    pg.wait_for_timeout(150)
                     g = pg.locator('main .act-give a')
                     ok(g.count() == 1 and g.get_attribute('href') == '#/give/' + enc(key) and g.inner_text().strip() == 'Give this ask to someone else', f"{T} follow-up: Give this ask to someone else opens #/give/<ask key> ({g.get_attribute('href') if g.count() else 'none'})")
                     chairs_ok(pg, T, 'follow-up')

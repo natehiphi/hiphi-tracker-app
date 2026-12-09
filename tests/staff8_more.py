@@ -17,9 +17,14 @@
 #     and the X, and every search box asks in one set of words that fit (STRUCT-9); Sort new bills lights the door it was opened from, Bills
 #     when nothing came before (STRUCT-10); More's group labels are Issues' kickers with no counts (CR-7); the toast sits above a docked row
 #     (--dock-h) on a laptop and a phone
+#   - R-431 re-score: Search cleans a typed bill number ("H.B. 1523", "HB1523 HD1", "hb 1523 sd2", "S.B.1523") and finds that bill, never
+#     the other chamber's of the same number, on the page, with Enter and under the bar's box (P3); words that nothing has all of show staff7's
+#     "No match for every word. Closest:" (P3); the practice copy leaves out Capitol documents dated after its clock (GM 1322 of July 2026 under
+#     SB3025, GM 1101 of 20 March), and keeps one dated before it (GM 1 of December 2025) (L9)
 # Pictures of More and the menu at 1440x900 and 390x844 go to shots-r431/frame/.
 #   python3 tests/staff8_more.py [base]        base defaults to http://127.0.0.1:8872
 import os, re, sys
+from urllib.parse import quote
 from playwright.sync_api import sync_playwright
 
 args = [a for a in sys.argv[1:] if not a.startswith('--')]
@@ -295,6 +300,48 @@ def fix_round(br):
     ok(not errs and not bad, '1440 NT fix round: no console errors or outside requests ' + ' | '.join((errs + bad)[:2]))
     c.close()
 
+SRNOS = "() => [...document.querySelectorAll('#srRes a.sr-row')].map(a => a.dataset.no || '')"
+SETTLED = "() => { const c = document.getElementById('srCount'); return !!c && !/so far|Looking/.test(c.textContent) && !document.querySelector('#srRes [aria-busy=true]'); }"
+
+def settle(pg):
+    try: pg.wait_for_function(SETTLED, timeout=5000)
+    except Exception: pass
+    pg.wait_for_timeout(150)
+
+def rescore(br):
+    c, pg, errs, bad = page_for(br, 'KR', 1440, 900, '#/search')
+    # P3: a bill number typed as flyers print it finds that bill first, and never the other chamber's bill of the same number
+    for typed, want, never in (('H.B. 1523', 'HB1523', 'SB1523'), ('HB1523 HD1', 'HB1523', 'SB1523'), ('hb 1523 sd2', 'HB1523', 'SB1523'), ('S.B.1523', 'SB1523', 'HB1523')):
+        pg.evaluate(GO, '#/search?q=' + quote(typed)); settle(pg); nos = pg.evaluate(SRNOS)
+        ok(nos[:1] == [want] and never not in nos and pg.evaluate("() => document.querySelector('#srIn').value") == typed,
+           f'1440 KR P3: "{typed}" finds {want} first, never {never}, and the box keeps what was typed: {nos[:4]}')
+    pg.evaluate(GO, '#/search'); pg.fill('#srIn', 'hb 1523 sd2'); settle(pg)
+    href = pg.evaluate("() => (document.querySelector('#srRes a.sr-row[data-no=HB1523]') || {}).getAttribute?.('href') || ''")
+    pg.press('#srIn', 'Enter'); pg.wait_for_timeout(500); h = pg.evaluate('() => location.hash')
+    ok(href and h == href, f'1440 KR P3: Enter on "hb 1523 sd2" opens HB 1523 ({h})')
+    pg.evaluate(GO, '#/bills'); pg.click('#findIn'); pg.keyboard.type('H.B. 1523'); pg.wait_for_timeout(900)
+    bar = pg.evaluate("() => [...document.querySelectorAll('#findPanel a.sr-row')].map(a => a.dataset.no || '')")
+    ok(bar[:1] == ['HB1523'] and 'SB1523' not in bar, f"1440 KR P3: under the bar's box \"H.B. 1523\" suggests HB 1523 first, never SB 1523: {bar[:4]}")
+    pg.keyboard.press('Escape'); pg.locator('main h1').first.click()
+    # P3: words nothing has all of: staff7's "No match for every word. Closest:", with what has the most of them
+    pg.evaluate(GO, '#/search?q=' + quote('tobacco zzzz')); settle(pg)
+    note, n = pg.evaluate("() => ((document.querySelector('#srClosest') || {}).textContent || '').trim()"), len(pg.evaluate(SRNOS))   # trim: the info icon's own white space
+    ok(note == 'No match for every word. Closest:' and n > 0, f'1440 KR P3: "tobacco zzzz" shows staff7\'s closest note ({note!r}) and {n} rows')
+    pg.evaluate(GO, '#/search?q=' + quote('zzzz qqqq')); settle(pg)
+    ok(not pg.evaluate("() => !!document.querySelector('#srClosest')") and 'Nothing found' in (pg.evaluate("() => document.querySelector('#srRes').innerText") or ''), '1440 KR P3: words found nowhere still say Nothing found')
+    pg.evaluate(GO, '#/bills'); pg.click('#findIn'); pg.keyboard.type('tobacco zzzz'); pg.wait_for_timeout(1200)
+    fp = pg.evaluate("() => [(document.querySelector('#findPanel #fp-closest') || {}).textContent || '', document.querySelectorAll('#findPanel a.sr-row').length]")
+    ok(fp[0] == 'No match for every word. Closest:' and fp[1] > 0, f"1440 KR P3: the bar's box says it above the closest too {fp}")
+    pg.keyboard.press('Escape'); pg.locator('main h1').first.click()
+    # L9: the practice copy leaves out Capitol documents dated after its clock (Mon 16 Mar 2026), and keeps those dated before it
+    pg.evaluate(GO, '#/search?q=SB3025'); settle(pg); nos, txt = pg.evaluate(SRNOS), pg.evaluate("() => document.querySelector('#srRes').innerText")
+    ok('GM1322' not in nos and 'July 9, 2026' not in txt and 'signed the following bill into law' not in txt, f'1440 KR L9: SB3025 lists no governor\'s message from after the practice day: {nos[:5]}')
+    pg.evaluate(GO, '#/search?q=GM1101'); settle(pg); n1 = pg.evaluate(SRNOS)
+    pg.evaluate(GO, '#/search?q=GM1'); settle(pg); n2 = pg.evaluate(SRNOS)
+    ok('GM1101' not in n1 and 'GM1101' not in n2 and n2[:1] == ['GM1'], f'1440 KR L9: GM 1101 (20 Mar) left out, GM 1 (Dec 2025) kept: {n1[:3]} / {n2[:3]}')
+    ok(not errs and not bad, '1440 KR re-score search: no console errors or outside requests ' + ' | '.join((errs + bad)[:2]))
+    c.close()
+
 with sync_playwright() as p:
     os.makedirs(SHOTS, exist_ok=True)
     br = p.chromium.launch()
@@ -305,7 +352,7 @@ with sync_playwright() as p:
     for who, w, h in (('NT', 1440, 900), ('KR', 390, 844)):
         try: walk_back(br, who, w, h)
         except Exception as e: ok(False, f'{w}x{h} {who} walk: {str(e)[:160]}')
-    for f in (phone_search, menus, band_and_old, fix_round):
+    for f in (phone_search, menus, band_and_old, fix_round, rescore):
         try: f(br)
         except Exception as e: ok(False, f'{f.__name__}: {str(e)[:200]}')
     br.close()

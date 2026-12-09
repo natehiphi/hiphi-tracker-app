@@ -6,13 +6,13 @@
 import { S, DB, DEMO, capitolUrl } from '../staff6/data.js';
 import { draftHearing, billRoute, roomName, codesOf } from '../staff6/model.js';
 import { billStep, shownStatus } from '../staff6/steps.js';
-import { VERB, first, homeRows, laterRows } from '../staff7/steps.js';
+import { VERB, first, homeRows, laterRows, approverLine } from '../staff7/steps.js';
 import { draftFor, testimonyDue } from '../staff7/bill_words.js';
 import { sendStep, undoSend } from '../staff7/do_write.js';
 import { approveStep, undoApprove, sendBackNow, writerOf } from '../staff7/do_approve.js';
 import { fileStep, undoFile, setGoing, goingIds, goingToast, capitolOK } from '../staff7/do_file.js';
 import { notFiledStep } from '../staff7/do_missed.js';
-import { esc, btn, dayTime, posPill, stateOf, dueBox, stepper, backBar, billText, quiet, heldOf, isOffered, stepWhen } from './parts.js';
+import { esc, btn, dayTime, posPill, stateOf, dueBox, stepper, backBar, billText, quiet, heldOf, isOffered, stepWhen, stepAt } from './parts.js';
 import { STAGES, stageHtml, cmte, cap, nameOf, noOnly, nameOnly, letterHref } from './letter_stages.js';
 import { plannedLetter } from './calendar_model.js';   // the steps' rule for whether a hearing's letter is planned at all (R-431 fix round, WALKL-1)
 
@@ -28,6 +28,7 @@ const mem = {
   notes: Object.create(null),   // letter key -> the send-back note being typed (kept through Undo)
   how: Object.create(null),     // hearing id -> 'zoom' when the person said they testify on Zoom (attendance itself is the data layer's)
   sent: Object.create(null),    // letter key -> what the send returned (the note it cleared), so Take it back puts the letter back as it was sent from
+  took: null,                   // { key, at }: the letter I just took back, and when, so the write stage says so (R-431 re-score P6)
   open: '',                     // the letter key whose send-back note is open (kept through a redraw in place)
   hash: '',
 };
@@ -76,7 +77,8 @@ function model(route, ctx) {
   // held: HIPHI's position changed after this letter was approved (or sent for approval). One rule for every viewer (parts.js heldOf): at File
   // nobody is offered to file it, and every page says heldOf's line (R-431 F1, X1, X6)
   const hold = d ? heldOf({ bill: b, draft: d }, { me }) : null, heldAtFile = !!hold && st?.base === 'ready';
-  return { b, h, d, st, step, bs, key, me, due, clockOf, planned, hold, heldAtFile, writer: d ? writerOf({ draft: d }) : null, cancelled: h.status === 'cancelled' || !st,
+  const took = mem.took && mem.took.key === key && d?.status === 'draft' ? mem.took.at : null;   // taken back in this tab, and still not sent again
+  return { b, h, d, st, step, bs, key, me, due, clockOf, planned, hold, heldAtFile, took, writer: d ? writerOf({ draft: d }) : null, cancelled: h.status === 'cancelled' || !st,
     held: !!step && (step.kind !== 'stale' || !!bs?.whose?.you),   // a "check testimony" step acts only where the stage is the person's own
     past: ms(h.scheduled_at) <= Date.now() };
 }
@@ -88,12 +90,35 @@ function hearingLine(m) {
   if (h.status === 'cancelled') return `${cmte(h.committee)} (${code}) cancelled this hearing. No new date yet.`;
   return `${cmte(h.committee)} (${code}) ${m.past ? 'heard' : 'hears'} it ${dayTime(h.scheduled_at)}${room ? ` in ${room}` : ''}.`;
 }
+// The due box of a letter that sits with someone else (R-431 re-score P1). At a hand-on stage (approval, second look, file) it is worded by
+// who is looking: whoever holds the step (an approver, a stand-in in their window, the filer) keeps "Approve by" in its tone; everyone else
+// (the writer who sent it, a teammate) reads a calm box, who has it and when they act, with staff7's waiting line under it (staff7/home.js
+// waitingSheet), never an act-now box they cannot act on. Its time and words are the rule's (parts.js stepAt, stepWhen). A letter held at File
+// keeps the rule's amber box for everyone (X2); one held while it waits for approval is still the approvers' to approve or send back (nobody
+// has Check your testimony yet), so it reads as any waiting letter; a letter nobody holds keeps its own box (anyone may give it to someone).
+// The write stages too (R-431 re-score P1, its check): after the writer takes a letter back, an approver read a coral "Send for approval now" over
+// "Being written. Kevin or Patti is writing · due now" with only Open the letter to press; whoever is not writing it reads "With Kevin or Patti".
+const SEND = ['send it for approval', 'sends it for approval'];
+const HAND_ON = { 'not-started': SEND, writing: SEND, 'sent-back': ['resubmit it', 'resubmits it'], approval: ['approve', 'approves'], second: ['give it a second look', 'gives it a second look'], ready: ['file it', 'files it'] };
+const WAIT_LINE = 'Nothing for you to do. It comes back to you if it needs you.';   // staff7's words (staff7/home.js waitingSheet)
+function withWho(m) {   // who has the letter, when the box is the calm one; '' when it is not
+  if (!HAND_ON[m.st.base] || (m.step && m.held) || m.bs?.whose?.you || m.bs?.nobody || m.heldAtFile) return '';
+  const names = m.st.base === 'approval' ? approverLine(m.d, m.h, m.me).main : m.bs?.whose?.words || '';
+  return names && !/\byou\b/i.test(names) ? names : '';
+}
+function withBox(m, names) {
+  const c = m.clockOf, many = /,| or | and /.test(names), [them, one] = HAND_ON[m.st.base], at = stepAt(c), when = stepWhen(c, { me: m.me });
+  // its own time still ahead: "They approve by today 11:00 AM"; else the rule's own words ("Due now: the Capitol's deadline is today 10:00 AM")
+  const big = at != null && /^due (?!now)/.test(when) ? `${many ? 'They' : cap(names)} ${many ? them : one} by ${dayTime(at)}` : cap(when || 'No time set yet');
+  return `<div class="due calm lt-with"><span>${esc(`With ${names}`)}</span><b>${esc(big)}</b><small>${esc(WAIT_LINE)}</small></div>`;
+}
 function head(m) {
   const { b, st, step, d } = m;
-  let due = '';
+  let due = '', who = '';
   if (m.cancelled) due = '';
   else if (st.base === 'filed') due = `<div class="lt-done"><span>Filed</span><b>${esc(d?.filed_at ? cap(dayTime(d.filed_at)) : 'On record')}</b>${d?.filed_by ? `<i>by ${esc(nameOf(d.filed_by, m.me))}</i>` : ''}</div>`;
   else if (st.base === 'missed') due = `<div class="lt-done past"><span>The hearing started</span><b>${esc(cap(dayTime(m.h.scheduled_at)))}</b></div>`;
+  else if (m.clockOf && (who = withWho(m))) due = withBox(m, who);
   else if (m.clockOf) due = dueBox(m.clockOf, m.clockOf.late || (m.clockOf.at != null && m.clockOf.at <= Date.now()) ? {} : { label: LABEL_BY[st.base] || 'Due' });
   // the kicker names the act and the committee, so this page and the bill's own page (the same h1) are told apart at a glance (R-430 review S3)
   const kick = `${step && m.held && !m.heldAtFile ? VERB[step.kind] || 'Testimony' : 'Testimony'} · ${cmte(m.h.committee)}`;   // a held letter is nobody's to file
@@ -213,7 +238,7 @@ function bind(root, m, ctx, { path, looking }) {
       await DB.draftNow(m.h); ctx.toast('The letter’s Google Doc is made. Write it there.');
     });
     else if (act === 'send') run(b, async () => {
-      const again = !!d?.review_note, u = await sendStep(s); mem.sent[m.key] = u; did('sent');
+      const again = !!d?.review_note, u = await sendStep(s); mem.sent[m.key] = u; did('sent'); if (mem.took?.key === m.key) mem.took = null;
       ctx.toast(`${noOnly(m.b)} ${again ? 'resubmitted' : 'sent'} for approval.`,   // the toast names its bill (WALKH-7); it closes when the person goes to another page (frame.js draw)
         { undo: async () => { await undoSend(u); undid(); } });
     });
@@ -222,7 +247,8 @@ function bind(root, m, ctx, { path, looking }) {
       // and the Resubmit step, as the toast's Undo does (R-430 review WALKH-5). After a reload the note is no longer known to this tab.
       const u = mem.sent[m.key], back = snap(d);
       await undoSend(u && u.draftId === d.id ? u : { billId: m.b.id, draftId: d.id, noteWas: d.review_note || null }); undid();
-      ctx.toast('Taken back. You can change it and send it again.', { undo: () => back() });
+      mem.took = { key: m.key, at: Date.now() };   // the write stage says "You took it back today 9:00 AM." (R-431 re-score P6)
+      ctx.toast('Taken back. You can change it and send it again.', { undo: () => { back(); if (mem.took?.key === m.key) mem.took = null; } });
     });
     else if (act === 'approve') run(b, async () => {
       const u = await approveStep(s); did('approved');

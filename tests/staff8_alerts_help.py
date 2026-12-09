@@ -16,6 +16,9 @@
 #     the search box and Set (Change once known), and the screen agrees: the bar's box finds a lawmaker whose page says Set beside Not known,
 #     and on a phone More has the search box at its top; the sort guide's four boxes and three buttons are on Sort new bills; public mode's
 #     way back to the tracker is at the top (WALKF-4)
+#   - R-431 re-score: while email to the team is off, a pick's toast says what the page says (Email: held, pick Both; Both: Slack until
+#     email is on, "Nate turns" or "you turn"), and the choice saved is the one picked; with email on the toasts are as before (L3, P4).
+#     The testimony guide names the letter's stages from letter_stages.js STAGES, the names the letter page's stepper shows (L8)
 # Pictures of each page at 1440x900 and 390x844 go to shots-r431/alerts/.
 #   python3 tests/staff8_alerts_help.py [base]        base defaults to http://127.0.0.1:8872
 import os, sys, json
@@ -50,6 +53,8 @@ TXT = "s => { const e = document.querySelector(s); return e ? e.innerText.replac
 VIS = "s => { const e = document.querySelector(s); if (!e) return false; const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0; }"
 STATE = "() => JSON.stringify(window.__alerts7.state())"
 PICKED = "() => (document.querySelector('input[name=alWhere]:checked') || {}).value || ''"
+EMAIL_HELD = 'Saved. Email is not on yet, so these alerts are held. Pick Both to get them in Slack now.'
+BOTH_OFF = 'Saved. Alerts reach you by Slack; email starts when {} it on.'
 TOAST = "t => { const e = document.querySelector('#toast.on #toastMsg'); return !!e && e.textContent === t; }"
 
 def check(pg, errs, bad, tag, h, phone):
@@ -130,7 +135,7 @@ def alerts_deep(pg, who, tag):
     # pick Email: email-only, team email off: the test is held, then "Send a test to Slack"
     before = pg.evaluate(STATE)
     pg.click('label[for=alR-email]'); pg.wait_for_timeout(50)
-    ok(toast_is(pg, 'Saved. Alerts reach you by email.') and pg.evaluate("() => !document.querySelector('#toastUndo').hidden"), f'{tag} Email saves with Undo')
+    ok(toast_is(pg, EMAIL_HELD) and pg.evaluate("() => !document.querySelector('#toastUndo').hidden"), f'{tag} Email saves with Undo, and the toast says email-only alerts are held (L3)')
     st = json.loads(pg.evaluate(STATE))
     ok(all(v == ['email'] for k, v in st['prefs']['route'].items() if k != 'admin' or admin or st['prefs']['route'][k] == ['email']) and st['prefs']['route']['hearings'] == ['email'], f"{tag} every kind goes to email: {st['prefs']['route']}")
     held = pg.evaluate("() => [...document.querySelectorAll('.al-kind .al-line')].filter(l => l.textContent.includes('Tick Slack too')).length")
@@ -159,7 +164,8 @@ def alerts_deep(pg, who, tag):
     ok(pg.evaluate(PICKED) == 'slack' and pg.evaluate(TXT, '.al-where .al-line.err') == 'Not saved, so alerts still go to Slack. Pick again. If it fails twice, message Nate.' and pg.evaluate(STATE) == before,
        f"{tag} a refused save: {pg.evaluate(TXT, '.al-where .al-line.err')}")
     pg.click('label[for=alR-slack-email]')
-    ok(toast_is(pg, 'Saved. Alerts reach you by Slack and email.') and pg.evaluate("() => !document.querySelector('.al-where .al-line.err')"), f'{tag} picked again, it saves and the error goes')
+    ok(toast_is(pg, BOTH_OFF.format(turns)) and pg.evaluate("() => !document.querySelector('.al-where .al-line.err')") and json.loads(pg.evaluate(STATE))['prefs']['route']['hearings'] == ['slack', 'email'],
+       f'{tag} picked again, it saves Both as picked, the toast says Slack until {turns} it on (P4), and the error goes')
     ok(undo(pg) and pg.evaluate(STATE) == before, f'{tag} Undo')
     # the deadline alerts (people who lead bills)
     if pg.evaluate("() => !!document.querySelector('#alTimesF')"):
@@ -189,6 +195,11 @@ def alerts_deep(pg, who, tag):
     pg.evaluate('() => { window.__alerts7.setTeamEmail(true); window.__alerts7.setSlackLinked(false); }'); pg.evaluate(GO, '#/alerts')
     ok(not pg.evaluate("() => !!document.querySelector('#alRn-email, #alRn-slack-email')") and 'the tracker finds you by your email the first time it messages you' in (pg.evaluate(TXT, '.al-reach') or ''),
        f'{tag} team email on: no held words; Slack not linked: how it finds you')
+    pg.click('label[for=alR-email]')
+    ok(toast_is(pg, 'Saved. Alerts reach you by email.'), f'{tag} team email on: Email says alerts reach you by email')
+    undo(pg); pg.click('label[for=alR-slack-email]')
+    ok(toast_is(pg, 'Saved. Alerts reach you by Slack and email.'), f'{tag} team email on: Both says Slack and email')
+    undo(pg)
     pg.evaluate('() => { window.__alerts7.setTeamEmail(false); window.__alerts7.setSlackLinked(true); }')
     # a mixed choice saved earlier opens the kinds fold by itself
     st = json.loads(before); route = dict(st['prefs'].get('route') or {})
@@ -226,6 +237,17 @@ def help_deep(pg, who, tag, words7):
         if g == 'testimony':
             t = pg.evaluate(TXT, '.help-steps')
             ok('A person’s first testimony also gets a Second look.' in t and 'your own Capitol account' in t and 'Send for approval' in t and 'I filed it' in t, f"{tag} Nate's kept words in the testimony guide")
+            stages = pg.evaluate("async () => (await import('./staff8/letter_stages.js')).STAGES")
+            ok(f"The letter’s page shows where it stands: {', '.join(stages)}." in t and stages[-1] == 'Filed' and len(stages) == 5, f"{tag} the testimony guide names the letter's {len(stages)} stages as its stepper does (L8): {stages}")
+            if who == 'JM':   # the stepper on a real letter page says the same names
+                pg.evaluate(GO, '#/'); pg.wait_for_timeout(300)
+                lh = pg.evaluate("() => (document.querySelector('main a[href^=\"#/letter/\"]') || {}).getAttribute?.('href') || ''")
+                if not lh:
+                    pg.evaluate(GO, '#/bill/SB3025'); pg.wait_for_timeout(300)
+                    lh = pg.evaluate("() => (document.querySelector('main a[href^=\"#/letter/\"]') || {}).getAttribute?.('href') || ''")
+                if lh: pg.evaluate(GO, lh); pg.wait_for_timeout(300)
+                steps = pg.evaluate("() => [...document.querySelectorAll('main .stepper .stp-l')].map(e => e.textContent.trim())")
+                ok(lh and steps == stages, f"{tag} the letter page's stepper ({lh}) shows the guide's stages: {steps}")
     ok(nav_click(pg, '.backbar .back') == '#/help', f'{tag} Back from a guide returns to Help')
     pg.evaluate(GO, '#/help/lead')
     ok(nav_click(pg, '.backbar .xbtn') == '#/help', f'{tag} the Close X returns to Help')
@@ -336,13 +358,14 @@ with sync_playwright() as p:
                 pg.evaluate(GO, '#/alerts')
                 before = pg.evaluate(STATE)
                 pg.click('label[for=alR-email]')
-                ok(toast_is(pg, 'Saved. Alerts reach you by email.') and pg.evaluate(PICKED) == 'email', f'{tag} Email saves at once')
+                ok(toast_is(pg, EMAIL_HELD) and pg.evaluate(PICKED) == 'email' and json.loads(pg.evaluate(STATE))['prefs']['route']['hearings'] == ['email'],
+                   f'{tag} Email saves at once as picked (every kind to email), and the toast says they are held while email is off (L3)')
                 ok(undo(pg) and pg.evaluate(STATE) == before and pg.evaluate(PICKED) == (s7.get('pick') or ''), f'{tag} Undo puts back exactly what was saved')
                 # WALKF-1: a test pressed 300 ms after a pick waits for that pick's save, goes where it was just picked, and keeps its answer
                 to = 'slack' if s7.get('pick') == 'slack,email' else 'slack,email'
                 pg.click(f"label[for=alR-{to.replace(',', '-')}]"); pg.wait_for_timeout(300); pg.click('#alTest'); pg.wait_for_timeout(2500)
                 want = 'Practice copy: a test would be on its way to Slack.' + (' The test email was held: email to the team is not turned on yet.' if to == 'slack,email' else '') + ' Nothing is sent.'
-                saved = 'Saved. Alerts reach you by ' + ('Slack and email.' if to == 'slack,email' else 'Slack.')
+                saved = BOTH_OFF.format('you turn' if pg.evaluate('() => !!window.__staff8.ctx.me.is_admin') else 'Nate turns') if to == 'slack,email' else 'Saved. Alerts reach you by Slack.'
                 box, tt = pg.evaluate(TXT, '#alBox p'), pg.evaluate(TXT, '#toast.on #toastMsg') or ''
                 ok(box == want and pg.evaluate(PICKED) == to and tt.startswith(saved), f'{tag} a test pressed 300 ms after a pick keeps its answer: {box!r} toast={tt!r}')
                 ok(undo(pg) and pg.evaluate(STATE) == before, f'{tag} Undo puts the pick back after the test')
