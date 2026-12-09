@@ -22,6 +22,7 @@
 # green; CR-7 a list's group labels are kickers with " · N"; WALKF-2 Log a talk's bills in three groups by name, the one now with them
 # picked; WALKF-5 Mine 0 shows Everyone and says so, and a pick is kept; WALKF-6 a talk without a kind reads "Talk"; WALKF-7 the committee
 # page names a bill first, then its number.
+# R-431 re-score L4 (KV, laptop): Log a talk opened after a bill page starts on that bill; "No bill" picked in the form is kept.
 #   python3 tests/staff8_lawmakers.py [base]        base defaults to http://127.0.0.1:8872
 import os, re, sys
 from playwright.sync_api import sync_playwright
@@ -419,6 +420,22 @@ with sync_playwright() as p:
                 ok(l0 and z['mine'] == 0 and z['everyone'] > 0 and s0 == [True, 'true'] and bh == z['everyone'] and 'whole team' in nl and kept == [False, 'true'],
                    f'{tag} WALKF-5 Mine 0 opens on Everyone and says so ({l0}: {z} {s0} {bh} {nl!r}); a pick of Everyone is kept: {kept}')
                 check(pg, errs, bad, tag, '#/lawmaker/187 after the talk checks', phone)
+                # R-431 re-score L4: Log a talk starts on the bill the person came from (here a bill page; the ask's own case is in staff8_act.py),
+                # ahead of the one bill now with them; a choice made in the form ("No bill" too) is kept when they come back
+                pg.click('#lawTalkBtn'); pg.wait_for_selector('#lawTalk')
+                opts = pg.evaluate("() => { const s = document.querySelector('#lawTalkBill'); return { picked: s.value, all: [...s.options].map(o => [o.value, o.text]) }; }")
+                tgt = next((o for o in opts['all'] if o[0] and o[0] != opts['picked']), None)
+                pg.click('#lawTalk [data-act="law-talk-x"]'); pg.wait_for_timeout(120)
+                if tgt:
+                    ref = pg.evaluate("async id => { const { S } = await import('/staff6/data.js'), m = await import('/staff6/model.js'); return m.billRef(S.bills.find(b => String(b.id) === id)); }", tgt[0])
+                    pg.evaluate(GO, f'#/bill/{ref}'); pg.wait_for_timeout(150); pg.evaluate(GO, '#/lawmaker/187')
+                    pg.click('#lawTalkBtn'); pg.wait_for_selector('#lawTalk'); came = pg.evaluate(TALKSEL)
+                    pg.select_option('#lawTalkBill', ''); pg.fill('#lawTalkBody', 'A word with the chair.')
+                    pg.evaluate(GO, f'#/bill/{ref}'); pg.wait_for_timeout(150); pg.evaluate(GO, '#/lawmaker/187'); pg.wait_for_selector('#lawTalk'); kept = pg.evaluate(TALKSEL)
+                    ok(came['picked'] == tgt[1] and kept['picked'] == 'No bill', f"{tag} L4 Log a talk from #/bill/{ref} starts on it ({came['picked']!r}, the default was {opts['picked']!r}); 'No bill' picked is kept ({kept['picked']!r})")
+                    pg.click('#lawTalk [data-act="law-talk-x"]'); pg.wait_for_timeout(120)
+                else: ok(False, f'{tag} L4 no second bill with Keohokalole to come from ({opts})')
+                check(pg, errs, bad, tag, '#/lawmaker/187 after the trail checks', phone)
 
             # ---- KR on a phone: the list is the page; a lawmaker opens full screen with Back and Close; the Directory's own find box
             if who == 'KR' and phone:

@@ -12,7 +12,9 @@ import {
   stepIsLate, stepIsTeamLate, LATE_CAP, LEAD_CAP,
 } from '../staff7/team_data.js';
 import { checkSteps } from '../staff7/do_check.js';   // each person's Check your testimony (staff7's model: the letter's checker has it)
-import { backBar, btn, esc, ic, kv, quiet, avatar, billName, posPill, dayTime, stepWhen, toneOf, nowOf, nowWords, stepAt, leftExact, isOffered, heldOf } from './parts.js';
+import { stepsFor } from '../staff7/steps.js';   // the steps model every Home reads: which steps would follow the lead (takeGives)
+import { t6Fresh } from '../staff6/today.js';
+import { backBar, btn, esc, ic, kv, quiet, avatar, billName, posPill, dayTime, stepWhen, toneOf, nowOf, nowWords, stepAt, leftExact, isOffered, heldOf, approvesOf } from './parts.js';
 import { enc, pn, undoMs, billHref, setLabel, teamTabs, msgBox, pickList, bindPick, gonePage, groupHead, openSteps, stayHTML, giveMessages, nextOpen, nextWords } from './team_kit.js';
 import { nextOf as billNext } from './bills.js';   // the Bills page's words for what a bill waits on, the same on every bill row (R-431 review WALKA-10)
 import { manyPage } from './team_many.js';
@@ -42,7 +44,28 @@ function teamRows(me, now = Date.now()) {
     }
   }
   rows.sort((x, y) => (y.late - x.late) || (x.at ?? Infinity) - (y.at ?? Infinity) || x.id.localeCompare(y.id, 'en', { numeric: true }));   // staff7's order
+  // an approval is offered to several people (the approvers, and stand-ins in their window): staff7's list names whoever it met first, a
+  // stand-in ("Jaylen has this"), where the letter page says "Kris or Nate approves it (Jaylen or Jess can stand in)". The row says the
+  // rule's words (parts.js approvesOf, as the letter page asks it), with the main approvers' marks, and Tell goes to the first of them.
+  // Tell goes to everyone the rule names, "Tell Kris and Nate" (R-431 re-score: it told Kris alone, and Nate, the other approver, never heard)
+  for (const r of rows) {
+    if (r.step?.kind === 'approve' && r.step.draft) { r.who = approvesOf(r.step, { me }); r.holder = r.who.main[0] || r.holder; }
+    const main = r.who ? r.who.main.filter(a => a.id !== me?.id) : [];
+    r.tell = main.length ? main : r.holder ? [r.holder] : [];
+  }
   return { rows, held };
+}
+const andNames = as => (as.length <= 1 ? as.map(pn).join('') : `${as.slice(0, -1).map(pn).join(', ')} and ${pn(as[as.length - 1])}`);
+// whether Take this step gives the viewer the step (R-431 re-score, the Team check). Take this step makes the viewer the bill's lead (staff6
+// setLeads: the bill's assignments become [me]), and the steps model decides which steps follow the lead: an approval stays with its
+// approvers, a second look with its reviewers, a letter's File step with the one who wrote it ("Kris still has File testimony"). staff7's
+// sheet offered the button on every row, so Kevin "took" an approval he cannot give and moved the bill's lead. Asked of the model itself, as
+// setLeads would leave it, then put back (staff7's stepsFor sets S.me the same way), never a list of kinds: no button where it gives nothing.
+function takeGives(s, me) {
+  const id = s?.bill?.id; if (!me || id == null) return false;
+  const A = (S.assignments ??= {}), had = Object.prototype.hasOwnProperty.call(A, id), was = A[id];
+  A[id] = [me.id];
+  try { return stepsFor(me).some(x => x.id === s.id); } finally { if (had) A[id] = was; else delete A[id]; t6Fresh(); }
 }
 // a step's time on its row and in its sheet: parts.js stepWhen and toneOf, so Team says what Home, the bill page and the step's own page say
 // ("late, still accepted until 1:10 PM", "due now, Capitol’s deadline 2:00 PM"; R-431 last pass X3, X7). staff7's words only if it has no time.
@@ -74,10 +97,11 @@ export function page(rt, ctx) {
 // accepted until 1:10 PM" (R-431 review CR-4: rows near staff7's height). The time and its colour are the rule's (rowWhen, toneOf): amber
 // when late and still accepted, coral when due within hours, to be done now or past due.
 function lateRow(r, sel) {
-  const s = r.step, h = r.holder, tone = toneCls(s);
-  return `<a class="row team-row" href="#/team/step/${enc(r.id)}"${sel ? ' aria-current="true"' : ''}><span class="row-i">${h ? avatar(h, { small: true }) : ic('user')}</span>`
+  const s = r.step, h = r.holder, tone = toneCls(s), many = r.who?.main?.length ? r.who.main.slice(0, 2) : null;
+  const mark = many ? `<span class="row-i team-avs">${many.map(a => avatar(a, { small: true })).join('')}</span>` : `<span class="row-i">${h ? avatar(h, { small: true }) : ic('user')}</span>`;
+  return `<a class="row team-row" href="#/team/step/${enc(r.id)}"${sel ? ' aria-current="true"' : ''}>${mark}`
     + `<span class="row-m"><span class="row-t">${esc(s.verb)} · ${esc(s.name)}&nbsp;<span class="bn-no">· ${esc(s.no)}</span></span>`
-    + `<span class="row-s">${h ? `${esc(pn(h))} has this` : 'Nobody has this'} · ${whenHTML(rowWhen(r), tone)}</span></span></a>`;
+    + `<span class="row-s">${r.who ? esc(r.who.words) : h ? `${esc(pn(h))} has this` : 'Nobody has this'} · ${whenHTML(rowWhen(r), tone)}</span></span></a>`;
 }
 // the time on its row: one block that starts a line of its own when it does not fit after the name, and wraps inside on a phone ("late, still
 // accepted until tomorrow 10:00 AM" is wider than a phone's row); the clock icon is held to the first word, so it never ends a line alone
@@ -115,18 +139,19 @@ const sheetTop = (H, kick, title, b) => `${kick ? `<p class="kick">${esc(kick)}<
 // step's time in stepWhen's whole phrase, so the sheet says each fact once (R-431 review CR-6 and its check). The message is the words Tell
 // sends (sayWords), so the box is the one that gives way. With nobody to tell there is no message, so the box keeps the whole phrase.
 function stepSheet(r, me, H) {
-  const s = r.step, h = r.holder, t = told.get(r.id), tone = toneCls(s);
-  const title = h ? `${pn(h)}’s move: ${s.verb}` : s.verb;
+  const s = r.step, h = r.holder, t = told.get(r.id), tone = toneCls(s), to = r.tell?.length ? r.tell : h ? [h] : [], names = andNames(to), many = to.length > 1;
+  const take = takeGives(s, me);   // never a button that moves the bill's lead and leaves the step where it was
+  const title = h && !r.who ? `${pn(h)}’s move: ${s.verb}` : s.verb;   // an approval is several people's: the sheet says whose in the rule's words
   const strong = h ? boxWords(s) : cap1(stepWhen(s) || boxWords(s));
   const due = `<div class="team-due${tone}">${tone ? ic('clock') : ''}<p><strong>${esc(strong)}</strong></p></div>`;
-  const facts = kv([['HIPHI’s position', posPill(s.bill)], s.hearing?.scheduled_at ? ['Hearing', esc(cap1(dayTime(s.hearing.scheduled_at)))] : null, ['Issue', issueLine(s.issue.name, leadOfIssue(s), s.name)]]);
+  const facts = kv([r.who ? ['Whose it is', esc(r.who.words)] : null, ['HIPHI’s position', posPill(s.bill)], s.hearing?.scheduled_at ? ['Hearing', esc(cap1(dayTime(s.hearing.scheduled_at)))] : null, ['Issue', issueLine(s.issue.name, leadOfIssue(s), s.name)]]);
   const say = !h ? '<p class="team-p">Nobody has this step yet.</p>'
-    : `<div class="team-say">${avatar(me, { small: true })}<div><p class="team-say-who">${esc(pn(me))}</p><p class="team-say-msg">${esc(sayWords(r))}</p><p class="team-fnote" id="teamToldLine">${t ? `${esc(pn(h))} was told ${esc(clockWords(t.at))}.` : `${esc(pn(h))} has not been told yet.`}</p></div></div>`;
+    : `<div class="team-say">${avatar(me, { small: true })}<div><p class="team-say-who">${esc(pn(me))}</p><p class="team-say-msg">${esc(sayWords(r))}</p><p class="team-fnote" id="teamToldLine">${t ? `${esc(names)} ${many ? 'were' : 'was'} told ${esc(clockWords(t.at))}.` : `${esc(names)} ${many ? 'have' : 'has'} not been told yet.`}</p></div></div>`;
   const acts = h
-    ? `<div class="acts">${t ? `<span class="team-told">${ic('check')}<span>Told ${esc(clockWords(t.at))}</span></span>${btn({ label: 'Undo', kind: 'link', id: 'teamUntell', attrs: `aria-label="Undo telling ${esc(pn(h))}"` })}` : btn({ label: `Tell ${pn(h)}`, kind: 'filled', id: 'teamTell' })}`
-      + `${btn({ label: 'Take this step', kind: 'quiet', id: 'teamTakeStep' })}${btn({ label: 'Open the bill', kind: 'link', href: billHref(s.bill) })}</div>`
-      + `<p class="team-fnote">${esc(pn(h))} gets this in Slack. If you take the step, ${esc(pn(h))} is told too.${leadsLiveOn() ? '' : ' On the practice copy nothing is sent.'}</p>`
-    : `<div class="acts">${btn({ label: 'Take this step', kind: 'filled', id: 'teamTakeStep' })}${btn({ label: 'Open the bill', kind: 'link', href: billHref(s.bill) })}</div><p class="team-fnote">If you take the step, you lead the bill.</p>`;
+    ? `<div class="acts">${t ? `<span class="team-told">${ic('check')}<span>Told ${esc(clockWords(t.at))}</span></span>${btn({ label: 'Undo', kind: 'link', id: 'teamUntell', attrs: `aria-label="Undo telling ${esc(names)}"` })}` : btn({ label: `Tell ${names}`, kind: 'filled', id: 'teamTell' })}`
+      + `${take ? btn({ label: 'Take this step', kind: 'quiet', id: 'teamTakeStep' }) : ''}${btn({ label: 'Open the bill', kind: 'link', href: billHref(s.bill) })}</div>`
+      + `<p class="team-fnote">${esc(names)} ${many ? 'get' : 'gets'} this in Slack.${take ? ` If you take the step, ${esc(names)} ${many ? 'are' : 'is'} told too.` : ''}${leadsLiveOn() ? '' : ' On the practice copy nothing is sent.'}</p>`
+    : `<div class="acts">${take ? btn({ label: 'Take this step', kind: 'filled', id: 'teamTakeStep' }) : ''}${btn({ label: 'Open the bill', kind: 'link', href: billHref(s.bill) })}</div>${take ? '<p class="team-fnote">If you take the step, you lead the bill.</p>' : ''}`;
   return sheetTop(H, s.issue?.name && !sameNick(s.name, s.issue) ? s.issue.name : '', title, s.bill) + due + facts + say + acts;
 }
 // Next: the bill's real next open step (the steps model, nobody's step included: a bill with no lead has no one to hold it), in stepWhen's
@@ -138,11 +163,12 @@ function billSheet(x, H) {
   return sheetTop(H, 'A bill with no lead', 'Nobody leads this bill.', x.b) + facts + '<p class="team-p">Take it to lead it yourself, or give it to a teammate.</p>'
     + `<div class="acts">${btn({ label: 'Take it', kind: 'filled', id: 'teamTakeIt' })}${btn({ label: 'Give to…', kind: 'quiet', href: `#/team/give/${enc(x.id)}` })}</div>`;
 }
-const doneTitle = d => (d.kind === 'give' ? `${pn(d.to)} leads ${d.bill.name} now.` : d.kind === 'step' ? `You have ${d.verb} on ${d.bill.name} now.` : `You lead ${d.bill.name} now.`);
+// "You have <step> now" only when the steps model gives the viewer the step after the change (d.mine); else the lead is all that moved
+const doneTitle = d => (d.kind === 'give' ? `${pn(d.to)} leads ${d.bill.name} now.` : d.kind === 'step' && d.mine ? `You have ${d.verb} on ${d.bill.name} now.` : `You lead ${d.bill.name} now.`);
 function doneSheet(d, me, nextHref, H) {
   const b = d.bill, who = overseer(me), look = who ? `${pn(who)} will look over the change.` : 'An admin will look over the change.';
-  const sub = d.kind === 'give' ? `${look} ${pn(d.to)} is told.` : d.kind === 'step' ? `${look} ${d.holder ? `${pn(d.holder)} is told.` : 'Nothing else needs you.'}` : `${look} Nothing else needs you.`;
-  return `<div class="team-done"><span class="team-tick">${ic('check')}</span><h${H} class="team-h"${H === 1 ? '' : ' id="teamSheetH"'}>${esc(doneTitle(d))}</h${H}><p class="team-bill">${billName(b.b, { href: billHref(b.b) })}</p><p class="team-p">${esc(sub)}</p>${d.kind === 'step' ? '' : stayHTML(d.after, d.to, me)}${msgBox(giveMessages([d.rec], d.after))}`
+  const sub = d.kind === 'give' ? `${look} ${pn(d.to)} is told.` : d.kind === 'step' && d.mine ? `${look} ${d.holder ? `${pn(d.holder)} is told.` : 'Nothing else needs you.'}` : `${look} Nothing else needs you.`;
+  return `<div class="team-done"><span class="team-tick">${ic('check')}</span><h${H} class="team-h"${H === 1 ? '' : ' id="teamSheetH"'}>${esc(doneTitle(d))}</h${H}><p class="team-bill">${billName(b.b, { href: billHref(b.b) })}</p><p class="team-p">${esc(sub)}</p>${stayHTML(d.after, d.to, me)}${msgBox(giveMessages([d.rec], d.after))}`
     + `${nextHref ? `<div class="acts">${btn({ label: 'Open the next bill with no lead', kind: 'quiet', href: nextHref })}</div>` : ''}</div>`;
 }
 
@@ -179,7 +205,8 @@ function onePage(rt, ctx) {
   if (kind === 'give') { const x = leads.find(y => y.id === key); return x ? givePage(x, ctx) : gonePage(ctx, 'That bill has a lead now.', 'Someone took it, or it has stopped.'); }
   if (kind && !['step', 'bill', 'done'].includes(kind)) return gonePage(ctx, 'That is not a page of Team.', '');
   let r = null, x = null, d = null;
-  if (kind === 'step') { r = rows.find(y => y.id === key); if (!r) return stepGone(ctx, held.find(y => y.id === key)?.step || ctx.steps().find(s => s.id === key && !isOffered(s)), me); }   // the held one: another's, or my own
+  if (kind === 'step') { r = rows.find(y => y.id === key); if (!r) { const own = ctx.steps().find(s => s.id === key && isOffered(s)); if (own) return ownPage(ctx, own);
+    return stepGone(ctx, held.find(y => y.id === key)?.step || ctx.steps().find(s => s.id === key && !isOffered(s)), me); } }   // the held one: another's, or my own
   else if (kind === 'bill') { x = leads.find(y => y.id === key); if (!x) return gonePage(ctx, 'That bill has a lead now.', 'Someone took it, or it has stopped.'); }
   else if (kind === 'done') { d = ui.done[key]; if (!d) return gonePage(ctx, 'That change is not on this page any more.', ''); }
   else if (!phone) { if (rows[0]) r = rows[0]; else if (leads[0]) x = leads[0]; }   // a laptop: the first row is open beside the list
@@ -200,6 +227,13 @@ function onePage(rt, ctx) {
   return { title, name: alone ? (r ? 'the step' : x ? 'the bill' : 'Team') : 'Team', html, bind: root => bind(root, ctx, { r, x }) };
 }
 
+// a step of my own reached by a saved or shared Team address (Team lists only other people's steps, staff7 lateSteps): it is not gone, it is
+// mine, so the page says so with its time in the rule's words and opens it (R-431 re-score, last reader: an approver read "That step is not
+// late any more" for an approval due today 11:00 AM, the first card on their own Home)
+const ownPage = (ctx, s) => ({ title: s.verb, name: 'the step',
+  html: `<div class="wrap reading team">${backBar(ctx)}<div class="msg"><h1>${esc(`This step is yours: ${s.verb}`)}</h1>`
+    + `<p>${esc(`${s.name} · ${s.no}${stepWhen(s) ? `, ${stepWhen(s)}` : ''}. It is on your Home.`)}</p>`
+    + `<p class="msg-acts">${btn({ label: 'Open it', kind: 'filled', href: `#/do/${enc(s.id)}` })}</p></div></div>` });
 // a step's address that is not on the list: a File step whose letter is held says so in heldOf's words (its Check your testimony is listed
 // instead, and nobody is told to file it; R-431 last pass X5); any other is gone
 function stepGone(ctx, s, me) {
@@ -213,7 +247,7 @@ function stepGone(ctx, s, me) {
 
 // ---------------------------------------------------------------------------------- what the buttons do
 function afterDone(ctx, rec, d) {
-  d.after = openSteps([d.bill.id]);   // the bill's open steps right after the change: which stay with someone else, and the real next one (F3)
+  d.after ??= openSteps([d.bill.id]);   // the bill's open steps right after the change: which stay with someone else, and the real next one (F3)
   ui.done[rec.id] = d;
   ctx.toast(doneTitle(d), { undo: () => undoMove(ctx, rec), ms: undoMs() });
   ctx.go(`#/team/done/${enc(rec.id)}`, { replace: true });   // the done page takes the sheet's place, so Back goes where the sheet's Back went
@@ -240,20 +274,21 @@ function bind(root, ctx, { r, x }) {
   }));
   if (r) {
     // once per step: a second click finds it told already. staff7's tell keeps the note and its Undo; the note says the sheet's words (sayWords)
-    on('teamTell', () => { if (told.has(r.id)) return; const m = tell(r, me); if (m) m.body = `@${pn(r.holder)} ${sayWords(r)}`; ctx.refresh(); });
+    on('teamTell', () => { if (told.has(r.id)) return; const m = tell(r, me); if (m) m.body = `${(r.tell?.length ? r.tell : [r.holder]).map(a => '@' + pn(a)).join(' ')} ${sayWords(r)}`; ctx.refresh(); });
     on('teamUntell', () => { untell(r.id); ctx.refresh(); });
     on('teamTakeStep', async e => {
       const s = r.step, bill = { b: s.bill, id: s.bill.id, name: s.name, no: s.no }, from = [...(S.assignments?.[s.bill.id] || [])].map(advocate).filter(Boolean);
       const res = await whileSaving(e.currentTarget, 'Taking', one(s.bill.id, me.id));
       if (res.refused) return ctx.toast(res.refused, { ms: 6000 });
-      const rec = res.recs[0];
+      const rec = res.recs[0], after = openSteps([s.bill.id]), mine = after.some(e => e.s.id === s.id && e.holders.some(a => a.id === me.id));
       let msgId = null;
-      // live, the database tells the old lead itself (Slack); this in-memory note is the practice copy's (staff7/team.js)
-      if (r.holder && !leadsLiveOn()) {
+      // live, the database tells the old lead itself (Slack); this in-memory note is the practice copy's (staff7/team.js). Only a step that
+      // moved is "took": the button is offered only where it does (takeGives), and the done page says what really happened (d.mine)
+      if (mine && r.holder && !leadsLiveOn()) {
         const m = { id: 'tm-' + Date.now().toString(36), bill_id: s.bill.id, advocate_id: me.id, body: `@${pn(r.holder)} ${pn(me)} took ${s.verb} for ${s.name}.`, created_at: new Date().toISOString(), to: r.holder.id };
         (S.messages ??= {})[m.bill_id] ??= []; S.messages[m.bill_id].push(m); msgId = m.id;
       }
-      afterDone(ctx, rec, { kind: 'step', rec, bill, from, to: me, verb: s.verb, holder: r.holder, stepId: r.id, msgId });
+      afterDone(ctx, rec, { kind: 'step', rec, bill, from, to: me, verb: s.verb, holder: r.holder, stepId: r.id, msgId, after, mine });
     });
   }
   if (x) on('teamTakeIt', async e => {

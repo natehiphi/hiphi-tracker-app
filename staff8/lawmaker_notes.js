@@ -9,7 +9,7 @@
 // Log a talk saves through DB.addLegNote exactly as staff7/leg_talk.js:39-47 does; on the practice copy it sits in memory, with Undo.
 import { S, DEMO } from '../staff6/data.js';
 import * as m from '../staff6/model.js';
-import { esc, ic, btn, billName, billText } from './parts.js';
+import { esc, ic, btn, billName, billText, dayTime } from './parts.js';
 import { dateWords } from '../staff7/words.js';
 import * as D from '../staff7/leg_data.js';
 import { enc, firstName } from './lawmaker_parts.js';
@@ -83,6 +83,19 @@ function pickRows(entries, open, lf = 'all') {
   const top = shown.slice(0, 3), ti = shown.findIndex(e => e.g === 'talks');
   if (top.some(e => e.g === 'talks') || ti < 0) return top;
   return [shown[0], shown[1], { gap: ti - 2 }, shown[ti]];
+}
+/** latestTalk(l, bills) -> the newest talk with them about one of these bills, as the Log has it ({ who, day, at, bill, ... }), or null.
+ *  R-431 re-score L4: the ask's page says it in one line, so whoever holds the ask sees the chair was already called (act_ask.js talkLine).
+ *  A talk saved with no bill is not counted: it is not known to be about the ask. */
+export function latestTalk(l, bills = []) {
+  const on = new Set(bills.filter(Boolean).map(b => String(b.id)));
+  return talksOf(l).filter(t => t.bill && on.has(String(t.bill.id))).sort((a, b) => b.day.localeCompare(a.day) || b.at - a.at)[0] || null;
+}
+/** talkWhen(t) -> when a talk was, to follow its sentence: "today 9:00 AM" (a talk saved today, for today), "yesterday", "on Fri, Mar 13" */
+export function talkWhen(t) {
+  const d = t.day, t0 = today();
+  if (d === t0) return new Date(t.at).toLocaleDateString('en-CA', HST) === t0 ? dayTime(t.at) : 'today';
+  return d === shift(-1) ? 'yesterday' : `on ${new Date(dayMs(d)).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', timeZone: HST.timeZone })}`;
 }
 /** contactOf(l) -> the teammate who keeps in touch with them (practice: chosen here, else the viewer when they are among "Mine") */
 export const contactOf = l => X.contact[l.id] ?? D.contactName(l, S.me);
@@ -161,12 +174,16 @@ export function notesHTML(l, P) {
 /** talkFormHTML(l, draft) -> the form that opens in place under the lawmaker's name */
 // R-431 WALKF-2: the bills come in three groups, each by name: the ones now with them (as the page shows them, passed in), the person's own,
 // then the team's other bills. With exactly one bill now with them, the form starts on it; a choice already made ("No bill" too) is kept.
-export function talkFormHTML(l, d = {}, { now = [] } = {}) {
+// R-431 re-score L4: `from` is the bill (or bills) of the place the person came from (lawmaker_page.js cameFrom: an ask or other step, the
+// chair's reply, a letter, a bill page). When exactly one of them is among the bills here, the form starts on it, ahead of the one bill now
+// with them: called from SB 11's ask, the talk is about SB 11 without a press (staff7's form starts on "No bill", staff7/leg_talk.js:20).
+export function talkFormHTML(l, d = {}, { now = [], from = [] } = {}) {
   d = d || {};
   const date = d.date || today(), byName = (a, b) => billText(a).localeCompare(billText(b), 'en', { numeric: true });
   const nowIds = new Set(now.map(b => String(b.id))), others = D.ourBills(l, S.me).all.filter(b => !nowIds.has(String(b.id)));
   const groups = [['Now with them', [...now].sort(byName)], ['Your bills with them', others.filter(b => D.isYours(b, S.me)).sort(byName)], ['The team’s other bills with them', others.filter(b => !D.isYours(b, S.me)).sort(byName)]];
-  const pick = String(d.bill !== undefined ? d.bill : now.length === 1 ? now[0].id : '');
+  const here = new Set(groups.flatMap(g => g[1]).map(b => String(b.id))), came = [...new Set((from || []).filter(b => b && here.has(String(b.id))).map(b => String(b.id)))];
+  const pick = String(d.bill !== undefined ? d.bill : came.length === 1 ? came[0] : now.length === 1 ? now[0].id : '');
   const opts = groups.filter(g => g[1].length).map(([w, bs]) => `<optgroup label="${esc(w)}">${bs.map(b => `<option value="${esc(b.id)}"${pick && pick === String(b.id) ? ' selected' : ''}>${esc(billText(b))}</option>`).join('')}</optgroup>`).join('');
   const kinds = extras() ? `<div class="law-f"><p class="law-fl" id="lawKindL">Kind <span class="law-opt">optional</span></p><div class="law-seg law-kind" role="group" aria-labelledby="lawKindL">${KIND_OPTS.map(([k, w]) => `<button type="button" data-kind="${k}" aria-pressed="${d.kind === k}">${w}</button>`).join('')}</div></div>` : '';
   const fu = extras() ? `<div class="law-f"><label for="lawTalkFu">Follow up by <span class="law-opt">optional</span></label><div class="law-fr"><input type="date" id="lawTalkFu" value="${esc(d.fu || '')}" min="${esc(today())}" aria-describedby="lawTalkFuH"><span class="law-opt" id="lawTalkFuW">${d.fu ? esc(dateWords(d.fu)) : ''}</span></div><p class="law-hint" id="lawTalkFuH">It shows at the top of their notes until you log your next talk with them.</p></div>` : '';

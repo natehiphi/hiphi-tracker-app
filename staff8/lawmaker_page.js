@@ -13,7 +13,8 @@
 // WALKF-5: someone who leads none of the bills with them sees Everyone and the line under the switch says so; a pick they make is kept.
 // CR-7: the groups of Our bills with them are labelled as Issues labels a list's groups (the small-capital kicker, " · N").
 import { S, DB, DEMO } from '../staff6/data.js';
-import { billRef } from '../staff6/model.js';
+import { billRef, billByRef } from '../staff6/model.js';
+import { askById } from '../staff7/ask_data.js';
 import { esc, ic, btn, billName, posPill, quiet } from './parts.js';
 import * as D from '../staff7/leg_data.js';
 import { dateWords } from '../staff7/words.js';
@@ -70,6 +71,19 @@ function switchHTML(l, me) {
   return `<div class="law-sw"><span class="law-k" id="lawShowL">Showing</span>${seg([{ key: 'mine', label: 'Mine', count: ob.yours, on: view === 'mine', disabled: none }, { key: 'everyone', label: 'Everyone', count: ob.team, on: view === 'everyone' }], { label: 'Showing the bills', name: 'view' })}</div>`
     + (none ? `<p class="law-mut law-none">You lead none of the bills with them, so this shows the whole team’s.</p>` : '');
 }
+// R-431 re-score L4: the bill of the place the person came from (Back's place, the frame's trail): a step about a bill (an ask, a follow-up,
+// a letter step), the chair's reply or the vice chair ask, a letter, a bill page. Log a talk starts on it when it is one of the bills with
+// them (lawmaker_notes.js talkFormHTML), so a chair called from SB 11's ask is logged about SB 11 without a press.
+export function cameFrom(ctx) {
+  let h = ''; try { h = ctx.backHref ? String(ctx.backHref() || '') : ''; } catch { return []; }
+  let p; try { p = h.replace(/^#\/?/, '').split('?')[0].split('/').filter(x => x !== '').map(decodeURIComponent); } catch { return []; }
+  const [name, ...rest] = p, id = rest.join('/');
+  if (name === 'bill') { const b = billByRef(/^\d{4}$/.test(rest[0] || '') ? rest.slice(0, 2).join('/') : rest[0] || ''); return b ? [b] : []; }
+  if (name === 'do') { const s = ctx.step?.(id); return s ? [s.bill, ...(s.bills || []).map(x => x.bill), ...(s.members || []).map(x => x.bill)].filter(Boolean) : []; }
+  if (name === 'ask' || name === 'vice' || name === 'give') { const a = askById(id); return a?.b ? [a.b] : []; }
+  if (name === 'letter') { const b = (S.bills || []).find(x => String(x.id) === rest[0]); return b ? [b] : []; }
+  return [];
+}
 // the bills under "Now with <surname>" as this person sees them now (Mine or Everyone); Log a talk lists them first (WALKF-2)
 const nowBills = (l, me) => [...new Set(D.nowItems(l, viewOf(l, me).view === 'everyone' ? 'team' : 'yours', me).filter(it => it.kind !== 'followup' && it.b).map(it => it.b))];
 function nowHTML(l, me, ctx) {
@@ -109,7 +123,7 @@ export function lawmakerPane(l, ctx) {
   if (P.leg !== l.id) { Object.assign(P, { leg: l.id, talk: !!(TALK[l.id]?.body || '').trim(), stance: '', form: '', staff: false, all: false, lf: 'all' }); }   // words typed before they left are still there (S-11)
   // R-409 ENG-1: live, this lawmaker's notes are read on the first look, so their talks (and one just saved) show; never on the practice copy
   if (!DEMO && !S.legNotes?.[l.id] && !P.loading) { P.loading = true; Promise.resolve().then(() => DB.legNotes(l.id)).then(() => { P.loading = false; ctx.refresh(); }, () => { P.loading = false; }); }
-  const html = `${headHTML(l)}${contactHTML(l)}<div id="lawTalkBox">${P.talk ? talkFormHTML(l, TALK[l.id], { now: nowBills(l, me) }) : ''}</div>`
+  const html = `${headHTML(l)}${contactHTML(l)}<div id="lawTalkBox">${P.talk ? talkFormHTML(l, TALK[l.id], { now: nowBills(l, me), from: cameFrom(ctx) }) : ''}</div>`
     + `<div class="law-main">${switchHTML(l, me)}${nowHTML(l, me, ctx)}${billsHTML(l, me)}${P.loading ? quiet('Reading the team’s notes…', { icon: 'clock' }) : notesHTML(l, P)}</div>`;
   return { html, bind: el => bindPane(el, l, ctx) };
 }

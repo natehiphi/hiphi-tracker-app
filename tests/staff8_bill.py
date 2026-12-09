@@ -17,6 +17,8 @@
 # open, pick, Save, Undo, the lead change on the admins' look-over, the record that makes Check your testimony follow), the bill's issues
 # (a chip on and off, Undo, the search), Track on an untracked bill and its Undo, and Take it / Give to… on a bill with no lead.
 # Pictures of those go to shots-r431/bills/.
+# R-431 re-score P5 (KR): SB 3025's hearing line carries one quiet Write the public ask (#/public/bill/SB3025?ask=1), near the top on a phone;
+# none on a Monitor bill or once an ask is up.
 #   python3 tests/staff8_bill.py [base]      base defaults to http://127.0.0.1:8872
 import os, sys, re
 from playwright.sync_api import sync_playwright
@@ -375,6 +377,10 @@ def pub_wait(pg, tag, who):
         ok('Waiting for you to approve' in txt and href.endswith('/public/change/pc-seed-1') and 'Waiting on Nate' not in txt, f"{tag} #/bill/HB10: the admin reads the waiting change as his to approve, with Open it straight to it ({href!r}) (R-431 WALKA-6)")
     else:
         ok('Waiting on Nate to publish' in txt and not href, f"{tag} #/bill/HB10: anyone else keeps 'Waiting on Nate to publish' (R-431 WALKA-6)")
+        # R-431 re-score, last reader: the waiting change says when it was sent in public mode's day words ("sent today 4:00 AM", parts.js
+        # dayTime), never staff7's "sent Mon 4:00 AM" beside public mode's "sent today 4:00 AM" for the same change
+        ok(re.search(r'Waiting on Nate to publish · sent today \d', txt) and not re.search(r'sent (Mon|Tue|Wed|Thu|Fri|Sat|Sun)\b', txt),
+           f"{tag} #/bill/HB10: the waiting change says 'sent today …' as public mode does ({txt[:120]!r})")
 
 # R-431 WALKL-4: the lead choices name each person once; the empty choice says who stands in and comes last
 # R-431 F1 and F2: a position change after a letter was approved holds its filing (staff7/do_check.js holdFor, staff7/bill.js:92). The bill
@@ -438,6 +444,15 @@ def hold_flow(pg, errs, bad, tag, w, phone):
            f"{tag} {h} F2: the bill page and the check page say one due time (bill: {a1} min left; check page: {b1} min left; today 10:00 AM)")
         go(pg, h)
     else: ok(False, f"{tag} {h} F2: after the change KR's Next is not Check your testimony ({n['href']!r})")
+    # R-431 re-score: the lead alone given to James while the letter is held moves its check to him; the toast says so in heldOf's line
+    pg.locator('#b8EditGo').click(); pg.wait_for_timeout(150)
+    jm0 = pg.evaluate("() => { const o = [...document.querySelectorAll('#b8Lead option')].find(x => x.textContent.trim() === 'James'); return o ? o.value : ''; }")
+    pg.locator('#b8Cancel').click(); pg.wait_for_timeout(150)
+    save_pos(pg, 'oppose', jm0); t = pg.evaluate(TOAST)
+    ok(bool(jm0) and t['text'].startswith('Lead: James.') and t['text'].endswith('Filing is held until James checks it.') and 'Position' not in t['text'],
+       f"{tag} {h} re-score: a lead change alone on a held letter says who checks it now ({t['text'][:110]!r})")
+    if t['undo']: undo(pg)
+    go(pg, h)
     save_pos(pg, st['pos'] or 'support'); go(pg, h)   # put back by hand: the position goes back, so the hold ends by itself (staff7 S-10)
     ok(pg.evaluate(STATE, 'SB3025')['holds'] == 0 and not pg.evaluate(HELD)['hold'], f"{tag} {h} F1: the position put back by hand ends the hold")
     # the same change with the lead given to James in one Save: Kris is offered nothing, and the page names James
@@ -471,6 +486,37 @@ def now_case(pg, errs, bad, tag, no, verb, cap, phone, w):
         go(pg, n['href']); d = pg.evaluate(DUEBOX)
         ok(bool(d) and 'now' in d['cls'].split() and d['small'] and line == f"{d['b']} · {d['small'][0]}", f"{tag} {h} X3: the bill page says what the step's own due box says ({d and d['b']!r} · {d and d['small'][:1]!r})")
         go(pg, h)
+# R-431 re-score P5: a bill we take a side on, with a hearing ahead and no public ask up, carries one quiet "Write the public ask" on the
+# hearing line under Where it stands, to #/public/bill/<no>?ask=1 (Home's Suggested address), never a filled button; on a phone it sits
+# near the top, well above What the public sees (the scorer: "Change it in public mode" about 2,564px down SB 3025). A Monitor bill has
+# none, and once an ask is up (public_action until a day ahead) the link goes.
+DOOR = """() => { const a = [...document.querySelectorAll('.bill-where a')].filter(x => x.innerText.trim() === 'Write the public ask'), pub = document.querySelector('.bill-pub');
+  const y = e => Math.round(e.getBoundingClientRect().top + scrollY);
+  return { n: a.length, href: a[0] ? a[0].getAttribute('href') : '', link: !!a[0] && a[0].classList.contains('link') && !a[0].classList.contains('filled'),
+    under: !!a[0] && !!a[0].closest('.bw-ask') && a[0].closest('.bw-ask').previousElementSibling?.classList.contains('bw-l1'), y: a[0] ? y(a[0]) : -1, pub: pub ? y(pub) : -1 }; }"""
+def ask_door(pg, errs, bad, tag, w, phone):
+    h = '#/bill/SB3025'; go(pg, h); d = pg.evaluate(DOOR)
+    ok(d['n'] == 1 and d['href'] == '#/public/bill/SB3025?ask=1' and d['link'] and d['under'], f"{tag} {h}: P5 the hearing line carries one quiet Write the public ask to the ask ({d})")
+    if phone: ok(0 <= d['y'] < 1300 and d['y'] < d['pub'], f"{tag} {h}: P5 on a phone it sits {d['y']}px down, above What the public sees ({d['pub']}px)")
+    check(pg, errs, bad, tag, h + ' (the public ask link)', phone)
+    go(pg, '#/bill/SB17'); ok(pg.evaluate(DOOR)['n'] == 0, f'{tag} #/bill/SB17: P5 a Monitor bill has no public ask link')
+    put = pg.evaluate("""async () => { const { S } = await import('/staff6/data.js'), b = S.bills.find(x => x.bill_number.replace(/\\s/g, '') === 'SB3025');
+      const was = [b.public_action, b.public_action_until]; b.public_action = 'Testify in support.'; b.public_action_until = '2026-12-31'; window.__p5 = was; return true; }""")
+    go(pg, h); up = pg.evaluate(DOOR)['n']
+    pg.evaluate("""async () => { const { S } = await import('/staff6/data.js'), b = S.bills.find(x => x.bill_number.replace(/\\s/g, '') === 'SB3025'); [b.public_action, b.public_action_until] = window.__p5; }""")
+    go(pg, h); again = pg.evaluate(DOOR)['n']
+    ok(put and up == 0 and again == 1, f'{tag} {h}: P5 with a public ask up there is no link ({up}); taken down, it is back ({again})')
+    # a teammate's words waiting for an admin (public mode shows them read-only) hide it; my own waiting words without an ask do not
+    held = pg.evaluate("""async () => { const { S } = await import('/staff6/data.js'), b = S.bills.find(x => x.bill_number.replace(/\\s/g, '') === 'SB3025');
+      const o = S.advocates.find(x => x.id !== S.me.id && x.is_active !== false), pc = { id: 'p5-test', kind: 'bill', target_id: b.id, status: 'waiting', proposed_by: o.id, fields: { public_summary: 'A short summary.' } };
+      S.publicChanges = [...(S.publicChanges || []), pc]; return true; }""")
+    go(pg, h); theirs = pg.evaluate(DOOR)['n']
+    pg.evaluate("async () => { const { S } = await import('/staff6/data.js'); S.publicChanges.find(x => x.id === 'p5-test').proposed_by = S.me.id; }")
+    go(pg, h); mine = pg.evaluate(DOOR)['n']
+    pg.evaluate("async () => { const { S } = await import('/staff6/data.js'); S.publicChanges = S.publicChanges.filter(x => x.id !== 'p5-test'); }")
+    go(pg, h); back = pg.evaluate(DOOR)['n']
+    ok(held and theirs == 0 and mine == 1 and back == 1, f"{tag} {h}: P5 a teammate's waiting words hide the link ({theirs}); my own without an ask keep it ({mine}); gone, it is back ({back})")
+
 def now_flow(pg, errs, bad, tag, w, phone):
     now_case(pg, errs, bad, tag, 'SB3076', 'Resubmit now', '2:00 PM', phone, w)
     go(pg, '#/bill/HB1523'); n0 = pg.evaluate(NEXT)
@@ -554,6 +600,7 @@ with sync_playwright() as p:
                 if who == 'NT': admin_flow(pg, errs, bad, tag, w, phone); lead_issue_flow(pg, errs, bad, tag, w, phone); stay_flow(pg, errs, bad, tag, w, phone)
                 if who == 'KV': now_flow(pg, errs, bad, tag, w, phone)
                 if who in ('NT', 'KR'): pub_wait(pg, tag, who)
+                if who == 'KR': ask_door(pg, errs, bad, tag, w, phone)
             except Exception as e:
                 ok(False, f'{tag}: the checks stopped: {str(e)[:260]}')
             ctx.close()

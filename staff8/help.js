@@ -14,6 +14,7 @@ import { WORDS } from '../staff7/words.js';
 import { CAPITOL_WORDS } from '../staff7/capitol_words.js';
 import { sorts } from '../staff7/sort_data.js';
 import { esc, btn, ic, backBar, row } from './parts.js';
+import { STAGES } from './letter_stages.js';   // the letter page's stepper names its stages from these: the guide says the same (R-431 re-score L8)
 
 // ---- the guides ----
 // **bold** marks a button, a step or a place exactly as staff8 spells it. Plain words, no outside links. who: shown on Help only to them.
@@ -23,7 +24,7 @@ import { esc, btn, ic, backBar, row } from './parts.js';
 const GUIDES = {
   testimony: { title: 'Write and file testimony', icon: 'pen-line', line: 'From Start writing to I filed it.',
     need: 'You need this when a bill you lead has a hearing and HIPHI will testify.', go: ['Go to Home', '#/', 'house'], steps: [
-      'On **Home**, open the card **Write testimony** for the bill. The letter’s page shows where it stands: The notice, Write, Approval, File.',
+      `On **Home**, open the card **Write testimony** for the bill. The letter’s page shows where it stands: ${STAGES.join(', ')}.`,
       'Press **Start writing**. It makes the letter’s Google Doc from HIPHI’s template. Write it there and make it yours, then come back.',
       'Press **Send for approval**. An approver gets the step **Approve testimony**. A person’s first testimony also gets a **Second look**. While it waits for its first approval, **Take it back** lets you change it.',
       'If it comes back **Sent back**, read the note, change the Doc and press **Resubmit**.',

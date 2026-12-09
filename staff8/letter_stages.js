@@ -2,13 +2,13 @@
 // answers the buttons (data-act). Every stage is drawn two ways: for the person who holds the step (one filled button), and for everyone
 // else (where it stands, in one line). A done stage looked back at is read-only.
 import { S, advocate, owners, POSITIONS } from '../staff6/data.js';
-import { roomName, codesOf, billRoute, standingIn } from '../staff6/model.js';
+import { roomName, codesOf, billRoute } from '../staff6/model.js';
 import { handTime } from '../staff6/steps.js';
-import { cmteWords, first, approverLine } from '../staff7/steps.js';
+import { cmteWords, first } from '../staff7/steps.js';
 import { draftFor, http } from '../staff7/bill_words.js';
 import { formAnswers, goingIds, goingNames, pdfUrl } from '../staff7/do_file.js';
 import { holdFor, checkId } from '../staff7/do_check.js';
-import { esc, btn, ic, dayTime, stateMark, stateOf, person, section, kv, billText, quiet, nowOf, toneOf, posWords } from './parts.js';
+import { esc, btn, ic, dayTime, stateMark, stateOf, person, section, kv, billText, quiet, nowOf, toneOf, posWords, approvesOf } from './parts.js';
 import { noLetterWords } from './calendar_model.js';   // the bill page's own words for a bill with no testimony planned
 
 export const STAGES = ['The notice', 'Write', 'Approval', 'File', 'Filed'];
@@ -30,17 +30,9 @@ const err = '<p class="lt-err" id="ltErr" role="alert" hidden></p>';
 // the stage's action: its one filled button and its one line, in a foot that stays in view (letter.css .lt-foot), as staff7's does
 const foot = (acts, line = '') => `<div class="lt-foot">${acts}${line ? `<p class="lt-fnote">${line}</p>` : ''}${err}</div>`;
 /** approves(m) -> who approves this letter, said one way before and after it is sent: "Nate approves it (Jaylen or Jess can stand in)".
- *  The names are staff7's approverLine (the main approvers, then who can stand in), so this page never decides who approves. */
-export function approves(m) {
-  const ap = approverLine(m.d, m.h, m.me), main = ap.main || 'an admin';
-  let stand = ap.stand;
-  if (!stand) {   // approverLine stops naming the stand-ins once the Capitol's deadline has passed, yet the data still gives them the step (staff6 standingIn): say so
-    const xs = (S.advocates || []).filter(a => a.is_active !== false && a.id !== m.d?.submitted_by && standingIn(a, m.h)), meIn = xs.some(a => a.id === m.me?.id);
-    const ns = [...(meIn ? ['you'] : []), ...xs.filter(a => a.id !== m.me?.id).map(first)];
-    if (ns.length) stand = `${ns.length < 2 ? ns[0] : `${ns.slice(0, -1).join(', ')} or ${ns[ns.length - 1]}`} can stand in`;
-  }
-  return `${cap(main)} ${main === 'you' ? 'approve' : 'approves'} it${stand ? ` (${stand})` : ''}`;
-}
+ *  The words are the rule's (parts.js approvesOf: staff7's approverLine, the stand-ins named after the deadline too), so this page and
+ *  Team never decide who approves, nor say it two ways. */
+export const approves = m => approvesOf({ draft: m.d, hearing: m.h }, { me: m.me }).words;
 
 // ---- where it stands, for everyone who does not hold the step: "With Kris or Nate for approval · needed by today 11:00 AM" ----
 export function standsWords(m) {
@@ -74,6 +66,11 @@ function why(m) {
   const no = noOnly(b), W = m.writer ? first(m.writer) : 'The writer';
   if (s.kind === 'approve') return d?.submitted_by === me.id ? 'An admin may approve a letter he or she sent.' : me.is_admin || me.can_approve ? 'It is yours to approve.' : 'As a reviewer you can stand in for the approvers close to the deadline.';
   if (s.kind === 'second') return 'A first letter on a bill gets a second look; you are a reviewer.';
+  // taken back: it is with me because I took it back, not because I sent it (R-431 re-score P6). The time when this tab saw it (letter.js
+  // mem.took); else the letter itself says so (a letter I sent that is back in writing with no note to change it: Take it back after a
+  // reload, or Undo on the send's toast), with no time
+  const tookBack = m.took != null || (s.kind === 'write' && d?.submitted_by === me.id && d?.status === 'draft' && !m.st?.sentBack);
+  if (tookBack && ['write', 'resubmit'].includes(s.kind)) return `You took it back${m.took != null ? ` ${dayTime(m.took)}` : ''}.${s.kind === 'write' ? ' Change it, then send it for approval again.' : ''}`;
   if (s.orphan) return `Nobody leads ${no} yet, so it came to you.`;
   if (owners(b).some(a => a.id === me.id)) return `It came to you because you lead ${no}.`;
   if (d?.submitted_by === me.id) return 'It came to you because you sent this letter for approval.';

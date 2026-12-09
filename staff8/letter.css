@@ -19,6 +19,11 @@
 .lt .lt-done i { display: block; font-style: normal; font-weight: 600; color: var(--green); }
 .lt .lt-done.past { background: var(--card); border-color: var(--line); }
 .lt .lt-done.past > span { color: var(--mut); }
+/* a letter that sits with someone else, for whoever does not hold its step (R-431 re-score P1): a calm box, who has it and when they act,
+   with staff7's waiting line; a sentence, so it wraps and reads from the left */
+.lt .lt-head .due.lt-with { white-space: normal; text-align: left; max-width: 20rem; }
+.lt .lt-head .due.lt-with b { font-size: var(--t-20); line-height: 1.3; margin-top: 2px; text-wrap: pretty; }
+.lt .lt-head .due.lt-with small { margin-top: var(--s2); text-wrap: pretty; }
 
 /* ---- the open stage ---- */
 .lt .lt-pane { padding-top: var(--s6); max-width: 780px; }
@@ -122,6 +127,7 @@ body:has(.lt-foot:not([data-clear])) .toast { bottom: calc(var(--lt-foot-up, 84p
 @container page (max-width: 700px) {
   .lt .lt-head { grid-template-columns: minmax(0, 1fr); }
   .lt .lt-head .due, .lt .lt-done { text-align: left; width: auto; white-space: normal; }
+  .lt .lt-head .due.lt-with { max-width: none; }
   .lt .lt-pane { padding-top: var(--s5); }
   .lt .lt-filed .lt-sub { font-size: var(--t-17); }
 }

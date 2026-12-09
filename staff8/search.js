@@ -8,7 +8,7 @@
 // Matching is staff7's (find.js norm and matchWords: case, the ʻokina, kahakō and spaces do not matter, "hb1523", "HB 1523" and "1523"
 // all find HB 1523, "vape" finds the e-cigarette bills); the bills nobody tracks come from the data layer (DB.searchUntracked).
 import { esc, ic, posPill, posWords, quiet, btn, backBar, FIND_WORDS } from './parts.js';
-import { S, DB, advocate, isMine, myIssueIds } from '../staff6/data.js';
+import { S, DB, DEMO, advocate, isMine, myIssueIds } from '../staff6/data.js';
 import { billRef, billByRef, titleCaseTitle, hearingAhead } from '../staff6/model.js';
 import { billName as nameWords, billNo } from '../staff7/steps.js';
 import { billsOfIssue, isAlive } from '../staff7/standing.js';
@@ -30,6 +30,19 @@ const CHAMBER = { S: 'Senate', H: 'House' };
 const KIND = { HB: 'Bill', SB: 'Bill', HR: 'Resolution', SR: 'Resolution', HCR: 'Concurrent resolution', SCR: 'Concurrent resolution', GM: 'Governor’s message' };
 const kindOf = num => KIND[(/^[A-Z]+/.exec(bare(num)) || [''])[0]] || 'Measure';
 
+// ---------------------------------------------------------------------------------- a typed bill number, cleaned before anything is matched
+// R-431 re-score P3: a bill number as flyers and the Capitol print it ("H.B. 1523", "HB1523 HD1", "hb 1523 sd2", "S.B.1523", "H.C.R. No. 12")
+// is read as the Legislature writes the number, "HB1523": the dots and spaces go, and so does the draft it is at (HD1, SD2, CD1, any number of
+// them), which the bill's page shows anyway. The number is then matched exactly, so "H.B. 1523" finds HB 1523 and never SB 1523 (the letters
+// "h" and "b" no longer stand as words of their own). Everything else typed is left as it was.
+const PREFIXES = new Set(['HB', 'SB', 'HR', 'SR', 'HCR', 'SCR', 'GM']);
+const DRAFT = '(?:[\\s.,_-]*[hsc][\\s.]*d[\\s.]*\\d{1,2})';
+const NUM_TYPED = new RegExp(`(^|[^a-z0-9])([hsg])[\\s.]*(c[\\s.]*)?([brm])[\\s.]*(?:no[\\s.]+)?0*(\\d{1,5})${DRAFT}*(?![a-z0-9])`, 'gi');
+const NUM_DRAFT = new RegExp(`(^|\\s)(\\d{1,5})${DRAFT}+(?![a-z0-9])`, 'gi');   // "1523 HD1": the number alone
+export const clean = q => String(q ?? '')
+  .replace(NUM_TYPED, (all, pre, a, c, b, n) => { const p = `${a}${c ? 'c' : ''}${b}`.toUpperCase(); return PREFIXES.has(p) ? `${pre}${p}${n}` : all; })
+  .replace(NUM_DRAFT, '$1$2');
+
 // ---------------------------------------------------------------------------------- matching (the words are staff7's matchWords)
 const startsWord = (hay, a) => (' ' + hay).includes(' ' + a);
 const has = (hay, ws) => ws.length > 0 && ws.every(alts => alts.some(a => startsWord(hay, a)));
@@ -47,7 +60,7 @@ const hlNo = (no, q) => { const c = norm(q).replace(/ /g, ''), m = hl(no, q); if
 // a whole bill number, typed to open that one bill ("SB 5", "hb1562"): the number in capitals with no space or leading zero, else ''.
 // A bare "1562" is not one (it is HB 1562 and SB 1562): Enter opens the first result, which is the bill with that number when one is ours.
 const canonNo = s => bare(s).replace(/^([A-Z]+)0+(\d)/, '$1$2');
-const wholeNo = q => { const t = canonNo(q); return /^(HB|SB|HR|SR|HCR|SCR|GM)\d+$/.test(t) ? t : ''; };
+const wholeNo = q => { const t = canonNo(clean(q)); return /^(HB|SB|HR|SR|HCR|SCR|GM)\d+$/.test(t) ? t : ''; };
 const sameNo = (no, w) => !!no && canonNo(no) === w;   // is this result's number the one typed?
 /** pickOf(q, links) -> what Enter opens: the first result; for a whole bill number only the result with that very number, or null
  *  (R-430 WALKF-5: "SB 5" opened SB 1494 with no word; now it stays on the results page, which says "No bill numbered SB 5."). */
@@ -104,7 +117,19 @@ const codeOf = q => { const t = bare(q); return t && S.committees?.[t] ? t : '';
 
 // ---------------------------------------------------------------------------------- the bills nobody on the team tracks (asked of the data layer, after a short pause)
 const OTHER = { q: '', items: [], busy: false, failed: false, seq: 0, t: 0 };
-function askOther(q, done) {
+// R-431 re-score L9: the practice copy's clock stands on a day in March while its list of the Capitol's documents runs to the session's end.
+// A document dated at its head after the practice day ("Informing the Legislature that on July 9, 2026, the Governor signed ...", "Letter
+// dated 04-02-2026, ...") had not been written yet on that day, so the practice copy leaves it out. Live, nothing is left out.
+const MONTHS = ['january', 'february', 'march', 'april', 'may', 'june', 'july', 'august', 'september', 'october', 'november', 'december'];
+const DATED = /^\s*(?:informing the \w+ that on|(?:letter )?dated)\s+(?:([a-z]+)\.?\s+(\d{1,2}),?\s+(\d{4})|(\d{1,2})[-/](\d{1,2})[-/](\d{4}))/i;
+function datedAfterClock(r) {
+  const m = DATED.exec(String(r?.title || '')); if (!m) return false;
+  const mo = m[1] ? MONTHS.indexOf(m[1].toLowerCase()) : +m[4] - 1, d = +(m[2] || m[5]), y = +(m[3] || m[6]);
+  if (mo < 0 || mo > 11 || !d) return false;
+  return Date.UTC(y, mo, d, 10) > Date.now();   // that day's first minute in Honolulu (UTC-10) is still ahead of the practice clock
+}
+function askOther(q0, done) {
+  const q = clean(q0);   // the bills nobody tracks are asked for by the cleaned number too (P3): "H.B. 1523" asks for HB1523, never 1523
   if (OTHER.q === q) return;
   OTHER.q = q; OTHER.items = []; OTHER.failed = false; clearTimeout(OTHER.t);
   if (!matchWords(q).length) { OTHER.busy = false; return; }
@@ -114,7 +139,7 @@ function askOther(q, done) {
     Promise.resolve().then(() => DB.searchUntracked(wholeNo(q) || q)).then(r => {
       if (seq !== OTHER.seq) return;
       const taken = index().taken, c = norm(q).replace(/ /g, '');
-      OTHER.items = (r || []).filter(x => x && x.bill_number && !taken.has(bare(x.bill_number)))
+      OTHER.items = (r || []).filter(x => x && x.bill_number && !taken.has(bare(x.bill_number)) && !(DEMO && datedAfterClock(x)))
         .map((r, i) => ({ r, i, k: [bare(r.bill_number).toLowerCase() === c ? 0 : 1, /^(HB|SB)\d/.test(bare(r.bill_number)) ? 0 : 1] }))
         .sort((a, b) => cmp(a.k, b.k) || a.i - b.i).map(x => otherItem(x.r));
     }, () => { if (seq === OTHER.seq) OTHER.failed = true; }).finally(() => { if (seq !== OTHER.seq) return; OTHER.busy = false; if (done) done(); });
@@ -122,26 +147,37 @@ function askOther(q, done) {
 }
 const otherItem = r => { const name = eCig(titleCaseTitle(r.title || '')) || spaced(r.bill_number); return { kind: 'other', r, name, show: firstSentence(name), sum: true, no: spaced(r.bill_number), href: `#/bill/${enc(bare(r.bill_number))}` }; };
 
-/** results(q) -> { ws, bills, issues, legs, people, cmtes, other, busy, failed, total }: every match, best first. */
-function results(q) {
-  const ws = matchWords(q), nq = norm(q), out = { ws, bills: [], issues: [], legs: [], people: [], cmtes: [], other: [], busy: false, failed: false, total: 0, order: ORDER };
+/** results(typed) -> { q, ws, bills, issues, legs, people, cmtes, other, busy, failed, closest, total }: every match, best first. q: the
+ *  words as matched (a typed bill number cleaned, P3), which the rows mark. closest: nothing had every word, so these have the most of them. */
+const LOCAL = ['bills', 'issues', 'legs', 'people', 'cmtes'];
+function results(typed) {
+  const q = clean(typed), ws = matchWords(q), nq = norm(q), out = { q, ws, bills: [], issues: [], legs: [], people: [], cmtes: [], other: [], busy: false, failed: false, closest: false, total: 0, order: ORDER };
   if (!ws.length) return out;
   // a whole bill number with no bill of its own ("SB 5"): the closest are the numbers that start with it (SB 50, SB 552), nearest first
   const w = wholeNo(q), near = e => { if (!w || !e.no || e.kind === 'cmte') return [1, 0, 0]; const n = canonNo(e.no); return n.startsWith(w) ? [0, n.length, +n.replace(/\D/g, '') || 0] : [1, 0, 0]; };
-  const ix = index(), best = {}, pick = (k, arr) => {
-    const r = arr.map((e, i) => (has(e.hay, ws) ? { e, i, t: tierOf(e, nq, ws), n: near(e) } : null)).filter(Boolean)
+  const ix = index(), best = {}, pick = (k, arr, keep = e => has(e.hay, ws)) => {
+    const r = arr.map((e, i) => (keep(e) ? { e, i, t: tierOf(e, nq, ws), n: near(e) } : null)).filter(Boolean)
       .sort((a, b) => (a.t === 0 ? 0 : 1) - (b.t === 0 ? 0 : 1) || cmp(a.n, b.n) || cmp(a.e.rk, b.e.rk) || a.t - b.t || a.i - b.i);
     best[k] = r.length ? Math.min(...r.map(x => x.t)) : 9; return r.map(x => x.e);
   };
-  out.bills = pick('bills', ix.bills); out.issues = pick('issues', ix.issues); out.legs = pick('legs', ix.legs); out.people = pick('people', ix.people); out.cmtes = pick('cmtes', ix.cmtes);
-  const cc = codeOf(q); if (cc) out.cmtes = [...out.cmtes.filter(e => e.code === cc), ...out.cmtes.filter(e => e.code !== cc)];
+  for (const k of LOCAL) out[k] = pick(k, ix[k]);
   if (OTHER.q === q) { out.other = OTHER.items; out.busy = OTHER.busy; out.failed = OTHER.failed; } else out.busy = true;
+  const sum = () => LOCAL.reduce((n, k) => n + out[k].length, 0) + out.other.length;
+  // two words or more, nothing has every one of them, and the bills nobody tracks have answered: what has the most of them, in each group,
+  // under "No match for every word. Closest:" (staff7/find.js groupsOf, which leaves the bills nobody tracks out of it too)
+  if (ws.length >= 2 && !out.busy && !out.failed && !sum()) {
+    const most = arr => { const n = e => ws.filter(x => has(e.hay, [x])).length, top = Math.max(0, ...arr.map(n)); return e => top > 0 && n(e) === top; };
+    for (const k of LOCAL) out[k] = pick(k, ix[k], most(ix[k]));
+    out.closest = sum() > 0;
+  }
+  const cc = codeOf(q); if (cc) out.cmtes = [...out.cmtes.filter(e => e.code === cc), ...out.cmtes.filter(e => e.code !== cc)];
   const c = nq.replace(/ /g, ''); best.other = out.other.some(e => bare(e.no).toLowerCase() === c) ? 0 : out.other.length ? 3 : 9;
   // the group that fits best comes first ("Kevin" is a person before the bills Kevin leads; "HHS" is a committee); a tie keeps ORDER
   out.order = ORDER.map((k, i) => ({ k, i, t: best[k] })).sort((a, b) => a.t - b.t || a.i - b.i).map(x => x.k);
-  out.total = out.bills.length + out.issues.length + out.legs.length + out.people.length + out.cmtes.length + out.other.length;
+  out.total = sum();
   return out;
 }
+const CLOSEST = 'No match for every word. Closest:';   // staff7/find.js noteLine
 
 // ---------------------------------------------------------------------------------- one result, drawn the same in the page and under the bar's box
 function subOf(e, compact) {
@@ -218,12 +254,13 @@ function pageResultsHTML(q) {
   if (!g.ws.length) return `<p class="sr-hint">Keep typing: a word of two letters or more.</p>`;
   if (!g.total) return g.busy ? `<p class="sr-hint" aria-busy="true">Looking…</p>` : `<div class="sr-none">${quiet(none ? `No bill numbered ${none}.` : `Nothing found for “${q}”.`, { icon: 'search' })}<p class="sr-hint">${none ? 'Check the number.' : 'Check the number, or try fewer words.'}${g.failed ? ' The bills nobody tracks could not be searched just now.' : ''}</p></div>`;
   if (MORE.q !== q) { MORE.q = q; MORE.open = new Set(); }
-  return (none ? `<p class="sr-nonum">${ic('info')}<span><b>No bill numbered ${esc(none)}.</b> These are the closest.</span></p>` : '') + g.order.map(k => {
+  return (none ? `<p class="sr-nonum">${ic('info')}<span><b>No bill numbered ${esc(none)}.</b> These are the closest.</span></p>` : '')
+    + (g.closest ? `<p class="sr-nonum" id="srClosest">${ic('info')}<span>${CLOSEST}</span></p>` : '') + g.order.map(k => {
     const list = g[k]; if (!list.length) return '';
     const all = MORE.open.has(k), cap = all ? 200 : CAP_PAGE[k], shown = list.slice(0, cap);
     const more = list.length > shown.length ? `<p class="sr-more">${btn({ label: all ? `Show ${list.length - shown.length} more` : `Show all ${list.length}`, kind: 'link', act: `more-${k}`, icon: 'chevron-down' })}</p>` : '';
     return `<section class="sr-g" aria-labelledby="sr-g-${k}"><h2 class="sr-gh" id="sr-g-${k}">${TITLE[k]} <span class="count">${list.length}${k === 'other' && list.length >= 40 ? '+' : ''}</span></h2>`
-      + `<ul class="sr-list">${shown.map(e => `<li>${rowHTML(e, q)}</li>`).join('')}</ul>${more}</section>`;
+      + `<ul class="sr-list">${shown.map(e => `<li>${rowHTML(e, g.q)}</li>`).join('')}</ul>${more}</section>`;
   }).join('');
 }
 // a whole bill number that no result carries, once every group has answered: "SB 5" (spaced, for the words), else ''
@@ -232,7 +269,7 @@ function noneNumbered(q, g = results(q)) {
   return [...g.bills, ...g.other].some(e => sameNo(e.no, w)) ? '' : spaced(w);
 }
 // the line under the box (read out as it changes); "No bill numbered SB 5." is said there too, for those who hear the page, and shown once, above the results
-const countHTML = q => { if (!q) return ''; const g = results(q); if (!g.ws.length) return ''; const none = noneNumbered(q, g); return g.total ? `${none ? `<span class="vh">No bill numbered ${esc(none)}. </span>` : ''}${plural(g.total, 'result', 'results')}${g.busy ? ' so far' : ''}` : g.busy ? 'Looking…' : esc(none ? `No bill numbered ${none}.` : 'No results'); };
+const countHTML = q => { if (!q) return ''; const g = results(q); if (!g.ws.length) return ''; const none = noneNumbered(q, g); return g.total ? `${none ? `<span class="vh">No bill numbered ${esc(none)}. </span>` : ''}${g.closest ? `<span class="vh">${CLOSEST} </span>` : ''}${plural(g.total, 'result', 'results')}${g.busy ? ' so far' : ''}` : g.busy ? 'Looking…' : esc(none ? `No bill numbered ${none}.` : 'No results'); };
 
 // On a phone Search is a place inside More (R-431: no Search tab), so it opens as every opened page does: "Back to More" (or wherever the
 // person came from) and the X, first on the page. Its box asks in the same words as the bar's box and More's (parts.js FIND_WORDS; the
@@ -265,8 +302,8 @@ function searchPage(route, ctx) {
       const open = () => {
         const v = input.value.trim(); if (!v) return;
         const a = pickOf(v, rows()); if (a) { ctx.go(a.getAttribute('href')); return; }
-        if (!(OTHER.busy && OTHER.q === v)) return;
-        const wait = setInterval(() => { if (OTHER.q !== v || !input.isConnected) return clearInterval(wait); if (!OTHER.busy) { clearInterval(wait); const b = pickOf(v, rows()); if (b) ctx.go(b.getAttribute('href')); } }, 50);
+        const cv = clean(v); if (!(OTHER.busy && OTHER.q === cv)) return;
+        const wait = setInterval(() => { if (OTHER.q !== cv || !input.isConnected) return clearInterval(wait); if (!OTHER.busy) { clearInterval(wait); const b = pickOf(v, rows()); if (b) ctx.go(b.getAttribute('href')); } }, 50);
       };
       input.addEventListener('input', run);
       root.querySelector('#srForm').addEventListener('submit', e => { e.preventDefault(); open(); });
@@ -331,7 +368,8 @@ function barHTML(q) {
   }
   const g = results(q);
   if (!g.ws.length) return '';
-  for (const k of g.order) { const list = g[k].slice(0, CAP_BAR[k]); if (list.length) groups.push(`<div role="group" aria-labelledby="fp-g-${k}"><p class="fp-gh" id="fp-g-${k}" role="presentation">${TITLE[k]}</p>${list.map(e => opt(e, q)).join('')}</div>`); }
+  if (g.closest) groups.push(`<p class="fp-note" id="fp-closest" role="presentation">${CLOSEST}</p>`);   // staff7's panel says it above the list too
+  for (const k of g.order) { const list = g[k].slice(0, CAP_BAR[k]); if (list.length) groups.push(`<div role="group" aria-labelledby="fp-g-${k}"><p class="fp-gh" id="fp-g-${k}" role="presentation">${TITLE[k]}</p>${list.map(e => opt(e, g.q)).join('')}</div>`); }
   const all = `<a class="fp-all" role="option" id="fp-${i++}" tabindex="-1" aria-selected="false" href="#/search?q=${enc(q)}">${ic('search')}<span>${g.total ? `See all ${plural(g.total, 'result', 'results')}${g.busy ? '' : ''}` : g.busy ? 'Looking…' : `Nothing found for “${esc(q)}”`}</span></a>`;
   return `<div class="fp">${groups.join('')}${all}</div>`;
 }

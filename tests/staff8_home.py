@@ -19,6 +19,10 @@
 # a calm count of the time to spare; F2, Check your testimony is timed by its letter's deadline (Kris after a flip to Oppose: "59 min",
 # never "9 hr"), the same as its own page; F5, James's at-risk sentence names the bill as the link to its ask, and that ask's Then row
 # carries an amber "Stops Thu if not heard" tag (also on the List's row). At 1440x900 and 390x844, both Homes.
+# R-431 re-score (HOME, section H): L1, an approved letter waits on whoever files it, in the rule's words, as the letter page and Team say it
+# (Nate gives SB 3025 to James: "Waiting on Kris to file · due now, Capitol’s deadline 10:00 AM", never "Waiting on Nate to approve"); L2, a bill
+# at risk is said only to whoever leads it or holds its ask, by the ask's own time (James gives his bills to Jess: his Home stops telling him to
+# ask, hers says the time her ask's page says); L7, Nate's FIRST card for a public change says the deadline it sorts by, with the time left, in coral.
 #   python3 tests/staff8_home.py [base] [--shots]     base defaults to http://127.0.0.1:8872 ; --shots also writes shots-r431/links/home-*.png
 import sys, os
 import re
@@ -396,6 +400,115 @@ with sync_playwright() as p:
             ok(not errs and not bad, f'{T} no errors {errs[:2]} {bad[:2]}')
             if SHOTS and var == 'guide': os.makedirs(OUT, exist_ok=True); pg.evaluate(GO, '#/'); pg.wait_for_timeout(200); pg.screenshot(path=os.path.join(OUT, f'home-G-KR-after-lead-{w}.png'), full_page=True)
             ctx.close()
+    # ================= H. R-431 re-score (HOME): L1, L2, L7, at 1440x900 as the scorers walked them, both Homes =================
+    nb = lambda s: (s or '').replace(' ', ' ')
+    H_LT = "() => { const S = window.__staff8.ctx.S, b = S.bills.find(b => b.bill_number.replace(/\\s/g, '') === 'SB3025'), d = (S.drafts[b.id] || []).find(x => x.status === 'approved'); return '#/letter/' + b.id + '/' + d.hearing_id; }"
+    H_CARD = """() => { const li = document.querySelector('main .home-cards > li'), c = li && li.querySelector('.card'), t = e => e ? e.textContent.replace(/\\s+/g, ' ').trim() : '';
+      return li ? { id: li.dataset.id, kick: t(li.querySelector('.kick')), facts: t(li.querySelector('.facts')), cls: c ? c.className : '', href: (li.querySelector('.card-t a') || { getAttribute: () => '' }).getAttribute('href'),
+        btns: [...li.querySelectorAll('.acts a, .acts button')].map(a => [t(a), a.className]) } : null; }"""
+    standin = []   # (Home, person, whether the approval's reason line is the rule's): the R-431 re-score stand-in check
+    for var in ['guide', 'list']:
+        T = f'H 1440x900 {var}'
+        # L1: Nate gives SB 3025 to James, no position change. Its approved letter is Kris's to file: James's Home says "Waiting on Kris to file ·
+        # <stepWhen>", never "Waiting on Nate to approve"; the letter page says "Kris files it · due now"; Team "Kris has this · <stepWhen>"
+        ctx, pg, errs, bad = openF('NT', 1440, 900, var)
+        pg.evaluate(GO, '#/bill/SB3025'); pg.wait_for_timeout(200); pg.locator('#b8EditGo').click(); pg.wait_for_timeout(150)
+        jm = pg.evaluate("() => { const o = [...document.querySelectorAll('#b8Lead option')].find(x => x.textContent.trim() === 'James'); return o ? o.value : ''; }")
+        pg.select_option('#b8Lead', jm); pg.locator('#b8Save').click(); pg.wait_for_timeout(700)
+        pg.goto(f'{BASE}/staff8.html?demo=1&as=JM&home={var}#/'); pg.wait_for_selector('html[data-ready]', timeout=60000); pg.wait_for_timeout(250)
+        c = pg.evaluate(G_HOME); hw = [nb(x) for x in c['wait'] if 'SB 3025' in nb(x)]
+        pg.evaluate(GO, pg.evaluate(H_LT)); pg.wait_for_timeout(300); lt = nb(pg.evaluate("() => document.querySelector('main').innerText"))
+        pg.evaluate(GO, '#/team'); pg.wait_for_selector('#teamLateH', timeout=15000); pg.wait_for_timeout(150)
+        tm = [nb(x) for x in pg.evaluate("() => [...document.querySelectorAll('main li')].filter(li => /File testimony/.test(li.innerText) && /SB 3025/.test(li.innerText)).map(li => li.innerText.replace(/\\n+/g, ' | '))")]
+        hm = re.search(r'Waiting on (\w+) to file · (.+)$', hw[0]) if hw else None
+        tw = re.search(r'(\w+) has this · ([^|]+)', tm[0]) if tm else None
+        lw = re.search(r'(\w+) files it · ([^\n]+)', lt)
+        ok(hm and tw and lw and hm.group(1) == tw.group(1) == lw.group(1) == 'Kris' and hm.group(2).strip() == tw.group(2).strip() and hm.group(2).startswith(lw.group(2).strip()) and hm.group(2).startswith('due now'),
+           f"{T} L1 JM: Home, the letter page and Team agree: Kris files SB 3025, due now [{hw} / {lw.group(0) if lw else 'no letter line'} / {tm[:1]}]")
+        ok(len(hw) == 1 and 'approve' not in hw[0], f"{T} L1 JM: nothing says the approved SB 3025 waits on an approval {hw}")
+        # L1, its check: the heading of Waiting on others says its soonest row's time in that row's own words, never "needed in 59 min" over
+        # "due now, Capitol's deadline 10:00 AM" (the Guide puts it on the heading; the List leaves the heading bare)
+        pg.evaluate(GO, '#/'); pg.wait_for_timeout(200)
+        need = nb(pg.evaluate("() => ((document.querySelector('#homeWaiting summary .sec-need') || {}).textContent || '').trim()"))
+        nw = re.sub(r'^· (one )?', '', need)
+        ok((need and hm and nw == hm.group(2).strip()) if var == 'guide' else (not need or (hm and nw == hm.group(2).strip())),
+           f"{T} L1 JM: the Waiting on others heading says the row's own time words [{need!r} / {hm.group(2) if hm else None!r}]")
+        ok(not errs and not bad, f'{T} L1: no errors {errs[:2]} {bad[:2]}'); ctx.close()
+        # L2: James gives his bills to Jess with Many at once. He neither leads SB 11 nor holds its ask, so his Home no longer tells him to ask;
+        # Jess's tells her, by her ask's own time, the time her ask's page says under Ask by
+        ctx, pg, errs, bad = openF('JM', 1440, 900, var)
+        pg.evaluate(GO, '#/team/many'); pg.wait_for_selector('#teamWho', timeout=15000)
+        v = pg.evaluate("() => [...document.querySelectorAll('#teamWho option')].map(o => [o.value, o.textContent])")
+        pg.select_option('#teamWho', [x[0] for x in v if x[1].startswith('Your bills')][0]); pg.wait_for_timeout(300)
+        pg.click('#teamPickAll'); pg.wait_for_timeout(150); pg.click('#teamGiveN'); pg.wait_for_selector('#teamGiveGo', timeout=8000)
+        pg.locator('main button', has_text='Jess').first.click(); pg.wait_for_timeout(150); pg.click('#teamGiveGo'); pg.wait_for_timeout(700)
+        pg.evaluate(GO, '#/'); pg.wait_for_timeout(200); c = pg.evaluate(G_HOME)
+        ok('at risk' not in c['h1'] and 'Ask for' not in c['lede'] and 'Wildfire hazard map' not in c['lede'], f"{T} L2 JM after giving SB 11 away: nothing tells him to ask [{c['h1']} / {c['lede'][:100]}]")
+        H_TAGS = "() => [...document.querySelectorAll('main .home-tag')].map(e => e.textContent.trim())"
+        tg = pg.evaluate(H_TAGS); ok(not tg, f"{T} L2 JM: no stop tag is left on his Home {tg}")
+        pg.goto(f'{BASE}/staff8.html?demo=1&as=JS&home={var}#/'); pg.wait_for_selector('html[data-ready]', timeout=60000); pg.wait_for_timeout(250)
+        c = pg.evaluate(G_HOME); lm = re.search(r'Ask for a hearing on Wildfire hazard map and brush clearing · SB 11 by (.+?), or it stops for the year\.', nb(c['lede']))
+        ask = pg.evaluate("() => { const x = window.__staff8.ctx.steps().find(s => s.kind === 'ask' && /SB 11\\b/.test(s.no)); return x ? x.id : ''; }")
+        # the tag goes with the ask step: on Jess's row for it (the List's row, or a Then row), in staff7's words; a FIRST card carries none (the lede says it)
+        tr = pg.evaluate("id => { const li = [...document.querySelectorAll('main [data-list=\"todo\"] > li')].find(l => l.dataset.id === id); return li ? ((li.querySelector('.home-tag') || {}).textContent || 'no tag').trim() : null; }", ask) if ask else None
+        ok(tr is None or re.fullmatch(r'Stops \w+ if not heard', tr), f"{T} L2 JS: her row for the ask carries the stop tag [{tr}]")
+        due = ''
+        if ask: pg.evaluate(GO, '#/do/' + pg.evaluate('encodeURIComponent', ask)); pg.wait_for_timeout(250); due = pg.evaluate("() => ((document.querySelector('main .due b') || {}).textContent || '').trim()")
+        ok('at risk' in c['h1'] and lm and ask and lm.group(1).lower() == due.lower(), f"{T} L2 JS: her Home tells her to ask, by the time her ask's page says [{lm.group(1) if lm else c['lede'][:100]} / {due}]")
+        ok(not errs and not bad, f'{T} L2: no errors {errs[:2]} {bad[:2]}'); ctx.close()
+        # L2, a lead whose ask someone else holds (the re-score checker's untested branch; no practice data reaches it): James hands SB 11's ask
+        # to Jess the way the app hands one (staff6/push.js assignAsk, then the app's own redraw). He still leads SB 11, so his Home keeps it at
+        # risk and says who asks and by when, the name linking to the bill; he has no ask row and no stop tag; Jess's ask page says the same time
+        H_HAND = """async () => { const d6 = await import('/staff6/data.js'), M = await import('/staff6/model.js'), P = await import('/staff6/push.js'), S = d6.S;
+          const b = S.bills.find(b => b.bill_number.replace(/\\s/g, '') === 'SB11'), st = M.stopOf(b), js = S.advocates.find(a => a.initials === 'JS');
+          await P.assignAsk([{ b, st }], st.committee, js.id, () => window.__staff8.ctx.refresh()); d6.savePractice(); }"""
+        ctx, pg, errs, bad = openF('JM', 1440, 900, var)
+        pg.evaluate(H_HAND); pg.evaluate(GO, '#/'); pg.wait_for_timeout(250); c = pg.evaluate(G_HOME)
+        hm = re.fullmatch(r'Wildfire hazard map and brush clearing · SB 11 is at risk: Jess asks the chair for a hearing by (.+)\.', nb(c['lede']))
+        ll = pg.evaluate("() => [...document.querySelectorAll('main .lede a')].map(a => [a.textContent.replace(/\\s+/g, ' ').trim(), a.getAttribute('href')])")
+        ok('One bill is at risk.' in c['h1'] and hm and [[nb(t), h] for t, h in ll] == [['Wildfire hazard map and brush clearing · SB 11', '#/bill/SB11']],
+           f"{T} L2 JM leads SB 11, Jess holds its ask: his Home says she asks, and by when [{c['h1']} / {c['lede'][:140]} / {ll}]")
+        ok(not any(i.startswith('ask-SB11') for i in c['ids']) and 'Ask for a hearing on Wildfire' not in nb(c['text']) and not pg.evaluate(H_TAGS),
+           f"{T} L2 JM: no ask row, no 'Ask for' and no stop tag of his for the ask Jess holds {[i for i in c['ids'] if i.startswith('ask')]}")
+        pg.goto(f'{BASE}/staff8.html?demo=1&as=JS&home={var}#/'); pg.wait_for_selector('html[data-ready]', timeout=60000); pg.wait_for_timeout(250)
+        ask = pg.evaluate("() => { const x = window.__staff8.ctx.steps().find(s => s.kind === 'ask' && /SB 11\\b/.test(s.no)); return x ? x.id : ''; }"); due = ''
+        if ask: pg.evaluate(GO, '#/do/' + pg.evaluate('encodeURIComponent', ask)); pg.wait_for_timeout(250); due = pg.evaluate("() => ((document.querySelector('main .due b') || {}).textContent || '').trim()")
+        ok(hm and ask and due and hm.group(1).lower() == due.lower(), f"{T} L2 JS holds the handed ask: James's Home and her ask page give one time [{hm.group(1) if hm else ''} / {due}]")
+        ok(not errs and not bad, f'{T} L2 handed ask: no errors {errs[:2]} {bad[:2]}'); ctx.close()
+        # L7: Kris opposes SB 3025. Nate's FIRST card, Approve a public change, sorts by the bill's testimony deadline 59 min away: it says that time
+        # in public mode's words with the time left, in the rule's coral (within hours), and keeps Nate's verbs; its approval page says the same time.
+        # Its row has no time word and stays calm (Nate's R-413)
+        ctx, pg, errs, bad = openF('KR', 1440, 900, var)
+        pg.evaluate(GO, '#/bill/SB3025'); pg.wait_for_timeout(200)
+        pg.locator('#b8EditGo').click(); pg.wait_for_timeout(150); pg.locator('#b8p-oppose').check(); pg.locator('#b8Save').click(); pg.wait_for_timeout(700)
+        pg.goto(f'{BASE}/staff8.html?demo=1&as=NT&home={var}#/'); pg.wait_for_selector('html[data-ready]', timeout=60000); pg.wait_for_timeout(250)
+        k = pg.evaluate(H_CARD); g = pg.evaluate(G_HOME)
+        fm = re.search(r'The public can send testimony until (today \d{1,2}:\d{2} [AP]M) · (\d+ min)\.', nb(k['facts'])) if k else None
+        ok(k and k['kick'] == 'First · Approve a public change' and fm and ' hot' in k['cls'] and k['btns'] and k['btns'][0][0] == 'Look it over' and 'hot' in k['btns'][0][1],
+           f"{T} L7 NT: the first public change card says its deadline and time left, in coral, with Nate's verbs [{k}]")
+        ok(all(t == '' and not h for i, t, h in g['rows'] if i.startswith('p-') and i != (k or {}).get('id')), f"{T} L7 NT: public change rows keep no time word and stay calm {[x for x in g['rows'] if x[0].startswith('p-')]}")
+        # L7, its check: the opening sentence never names a later time than the first card's ("One is due in 1 hr 59 min." over a card at 59 min):
+        # every time it names is a card's, and the first card's time is among them
+        lede = nb(g['lede']); lt = re.findall(r'due in (\d+ hr(?: \d+ min)?|\d+ min)', lede)
+        ok(fm and lt and lt[0] == fm.group(2), f"{T} L7 NT: the opening sentence says the first card's time first [{lede!r} / card {fm.group(2) if fm else None!r}]")
+        # the rows themselves (the List's row for the first change too): the card's time and coral never reach a row
+        pr = pg.evaluate("() => [...document.querySelectorAll('main [data-list=\"todo\"] > li')].filter(l => l.dataset.id.startsWith('p-')).map(l => [l.dataset.id, ((l.querySelector('.then-w, .row-r') || {}).textContent || '').trim(), !!l.querySelector('.hot'), /testimony until/.test(l.textContent)])")
+        ok(pr and all(t == '' and not h and not f for i, t, h, f in pr), f"{T} L7 NT: no public change row says a time or turns coral {pr}")
+        if k and fm:
+            pg.evaluate(GO, k['href']); pg.wait_for_timeout(300); pt = nb(pg.evaluate("() => document.querySelector('main').innerText"))
+            ok(f'The public can send testimony until {fm.group(1)}' in pt, f"{T} L7 NT: the approval page says the same time [{fm.group(1)}]")
+        ok(not errs and not bad, f'{T} L7: no errors {errs[:2]} {bad[:2]}')
+        if SHOTS and var == 'guide': os.makedirs(OUT, exist_ok=True); pg.evaluate(GO, '#/'); pg.wait_for_timeout(200); pg.screenshot(path=os.path.join(OUT, 'home-L7-NT-1440.png'))
+        ctx.close()
+        # R-431 re-score: Jess stands in for the HB 1523 approval; her card said "Kevin sent it for your approval." as Nate's does. Hers says whose
+        # approval it is in the rule's words (parts.js approvesOf, as her Calendar's "With Kris or Nate (you or Jaylen can stand in)"); Nate's keeps his
+        for who, want in [('JS', 'Kevin sent it for Kris or Nate’s approval; you can stand in.'), ('NT', 'Kevin sent it for your approval.')]:
+            for (w, hh) in [(1440, 900), (390, 844)]:
+                ctx, pg, errs, bad = openF(who, w, hh, var); tx = nb(pg.evaluate("() => document.querySelector('main').textContent"))
+                standin.append((var, who, want in tx))
+                ok(('Kevin sent it' not in tx or want in tx) and (who == 'NT' or 'for your approval' not in tx), f"{T} {who} {w}: an approval's reason is the rule's [{tx[tx.find('Kevin sent'):][:70] if 'Kevin sent' in tx else 'no reason line'}]")
+                ok(not errs and not bad, f'{T} {who} {w} stand-in: no errors {errs[:2]} {bad[:2]}'); ctx.close()
+    ok(any(x[2] for x in standin if x[1] == 'JS') and any(x[2] for x in standin if x[1] == 'NT'), f'stand-in: some Home shows each reason line {standin}')
     br.close()
 
 n = len(res); bad_n = res.count(False)

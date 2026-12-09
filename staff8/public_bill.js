@@ -151,11 +151,12 @@ function formHTML() {
 }
 const ptChg = i => { const v = view; return String(v.fields.talking_points[i] ?? '').trim() !== String(v.saved.talking_points[i] ?? '').trim() ? ' pub-chg' : ''; };
 
-// The three things a side bill needs, as a tick list, or the Monitor line (design 5).
+// The three things a side bill needs, as a tick list, or the Monitor line (design 5). A screen reader hears each by its own words, then
+// whether it is there ("A nickname, done"), as the letter's stepper says its stages (R-431 re-score P7); the tick alone is drawn.
 function barInner(M) {
   if (!needsWords(M)) return `<p class="pub-help">${esc(MONITOR_LINE)}</p>`;
   return `<p class="pub-lab" id="pubBarLab">${esc(BAR_LABEL)}</p><ul class="pub-ticks" aria-labelledby="pubBarLab">`
-    + bar(M).list.map(x => `<li class="${x.done ? 'is-done' : 'is-todo'}"><span class="pub-tick" aria-hidden="true">${ic(x.done ? 'check' : 'circle')}</span><span>${esc(x.label)}</span><span class="vh">${x.done ? ' (done)' : ' (not yet)'}</span></li>`).join('') + `</ul>`;
+    + bar(M).list.map(x => `<li class="${x.done ? 'is-done' : 'is-todo'}"><span class="pub-tick" aria-hidden="true">${ic(x.done ? 'check' : 'circle')}</span><span>${esc(x.label)}</span><span class="vh">${x.done ? ', done' : ', not yet'}</span></li>`).join('') + `</ul>`;
 }
 // The preview: a picture of the public page, from the words as they are written now (design 3.3).
 const previewInner = (M, tag) => preview({ kicker: billNo(view.bill), tag, title: M.nickname || nameWords(view.bill), pos: pubPositionWords(M.position), sum: M.public_summary,

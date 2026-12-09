@@ -23,6 +23,9 @@
 .act .act-why { margin-top: var(--s3); color: var(--mut); max-width: 40em; text-wrap: pretty; }
 .act .act-also { margin-top: var(--s2); color: var(--mut); }
 .act .act-also .btn.link { padding-left: 0; }
+/* R-431 re-score L4: the newest talk with the chair, one quiet line with its icon (act_ask.js talkLine); the name is an inline link */
+.act .act-talk { display: flex; gap: var(--s2); align-items: flex-start; margin-top: var(--s3); color: var(--mut); max-width: 40em; text-wrap: pretty; }
+.act .act-talk svg.ic { margin-top: 3px; }
 .act .act-quiet { color: var(--mut); }
 .act .act-hint { margin-top: var(--s2); color: var(--mut); font-size: var(--t-16); }
 .act .act-err { margin-top: var(--s3); color: var(--coral); font-weight: 600; }

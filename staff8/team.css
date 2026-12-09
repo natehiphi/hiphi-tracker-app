@@ -20,6 +20,8 @@
    number (BUILD.md: always show the number). */
 .team-row { align-items: flex-start; padding: var(--s3); }
 .team-row .row-i { min-height: 24px; }
+.team-row .team-avs { display: flex; place-items: start; }   /* an approval's main approvers, as the bill page stacks its leads */
+.team-row .team-avs .av + .av { margin-left: -8px; box-shadow: 0 0 0 2px var(--paper); }
 .team-row .row-t { overflow-wrap: anywhere; }
 .team-when { font-weight: 600; display: inline-block; max-width: 100%; }   /* the rule's phrase (parts.js stepWhen) as one block: a line of its own when it does not fit */
 .team-w1 { white-space: nowrap; }

@@ -14,8 +14,9 @@ import { homeNeedsYou, HOME_APPROVE, HOME_PUBLISH, HOME_FIX } from '../staff7/pu
 import { needsHearing, deadlineOf } from '../staff7/standing.js';
 import { clean } from '../staff7/issues.js';
 import { hooks7 } from '../staff7/sort_data.js';
-import { esc, ic, btn, card, clock, leftExact, posPill, stateMark, toneOf, row, section, quiet, nowOf, shownStep, isOffered, heldOf, stepWhen, stepAt } from './parts.js';   // ONE rule for a step's state, time and words (R-431 last pass)
+import { esc, ic, btn, card, clock, leftExact, posPill, stateMark, toneOf, row, section, quiet, nowOf, shownStep, isOffered, heldOf, stepWhen, stepAt, stateOf, approvesOf } from './parts.js';   // ONE rule for a step's state, time and words (R-431 last pass)
 import { testimonyDue } from '../staff7/bill_words.js';
+import { billStep, shownStatus } from '../staff6/steps.js';   // the data layer's own reading of a letter or an ask: whose step it is and its time (as the letter page reads it)
 import { weekModel, whoFrom } from './calendar_model.js';   // the Calendar's own week for this person's Mine view: one rule for "my bills", one time for a letter, on Home and the Calendar
 import { holderWords } from './calendar_pages.js';   // who has a letter now, in the Calendar's words
 
@@ -51,7 +52,12 @@ function reasonOf(s, me) {
     case 'write': return whyLead(s, me);
     case 'resubmit': return s.sentBack ? `It was sent back to you: “${String(s.sentBack).trim()}”` : 'It was sent back to you to fix.';
     case 'file': return `It is approved and ready. ${whyLead(s, me)}`;
-    case 'approve': return sender ? `${first(sender)} sent it for your approval.` : 'It was sent for your approval.';
+    case 'approve': {
+      if (me.is_admin || me.can_approve) return sender ? `${first(sender)} sent it for your approval.` : 'It was sent for your approval.';
+      // a stand-in (R-431 re-score): whose approval it is in the rule's words (parts.js approvesOf), as the letter page and the Calendar say
+      // "Kris or Nate approves it (you or Jaylen can stand in)"; "for your approval" was true only for the approvers
+      return `${sender ? `${first(sender)} sent it` : 'It was sent'} for ${approvesOf(s, { me }).names}’s approval; you can stand in.`;
+    }
     case 'second': return 'A first letter on a bill gets a second look; you are a reviewer.';
     case 'missed': return 'The hearing has passed and no filing is on record.';
     case 'stale': return `${s.no} has a new version since this letter was written.`;
@@ -132,8 +138,14 @@ function itemOf(x, me, ctx, risk = null) {
   }
   // a public change and the lead changes: each opens staff8's own page for it (R-431: public mode's change page, Team's look-over)
   const base = { type: x.type, kind: x.type, step: null, bill: null, facts: '', tone: 'calm', clock: '', when: '', time: '', today: false, link: null, no: '' };
-  if (x.type === 'public') { const href = ctx.place(x.p.href);   // #/public/change/<id>, or a sent-back bill's #/public/bill/<no>
-    return { ...base, id: `p-${x.p.href}`, kicker: x.p.verb, title: x.p.name, no: x.p.no, href, reason: (x.p.lines || []).join(' ') || 'Public words are checked and published in public mode.', button: { label: PUB_BUTTON[x.p.verb] || 'Look it over', href } }; }
+  if (x.type === 'public') { const href = ctx.place(x.p.href), t = x.t == null ? null : new Date(x.t).getTime();   // #/public/change/<id>, or a sent-back bill's #/public/bill/<no>
+    // R-431 L7: a change sorts by its bill's testimony deadline (staff7's public rows, x.t), so its card says that time, the public's, in public
+    // mode's own words (public_parts.js hearWords: "The public can send testimony until today 10:00 AM.") with the time left, and wears the
+    // rule's tone (parts.js toneOf; only the first card shows it). Its row keeps no time word and stays calm (Nate's R-413: "No time word on those rows").
+    const facts = t == null ? '' : t > Date.now() ? `The public can send testimony until ${dayTime(t)} · ${leftExact(t)}.` : `The Capitol’s deadline passed ${dayTime(t)}.`;
+    // when: the same time for the lede, in the rule's words (whenOf: "due in 59 min"), so "Five things wait for you." is never followed by a
+    // later time than the first card says (R-431 re-score L7: "One is due in 1 hr 59 min." over a first card at 59 min). Not on the row (time: '').
+    return { ...base, id: `p-${x.p.href}`, kicker: x.p.verb, title: x.p.name, no: x.p.no, href, facts, when: t != null && t > Date.now() ? whenOf({ at: t }) : '', cardTone: t == null ? '' : toneOf({ at: t }), reason: (x.p.lines || []).join(' ') || 'Public words are checked and published in public mode.', button: { label: PUB_BUTTON[x.p.verb] || 'Look it over', href } }; }
   if (x.type === 'leads') { const href = '#/team/changes';
     return { ...base, id: 'leads', kicker: 'Lead changes', title: `Look over ${x.n} lead ${x.n === 1 ? 'change' : 'changes'}`, href, reason: 'Teammates handed bills to each other. An admin looks each change over.', button: { label: x.n === 1 ? 'Look it over' : 'Look them over', href } }; }
   return null;
@@ -176,15 +188,47 @@ function ledeOf(hl, items, counted = false) {
 // a field being typed in). staff7's frame sets this hook for itself; staff8's frame does not yet, so Home does.
 if (!hooks7.render) hooks7.render = () => { memo.v = null; try { window.__staff8?.tick(); } catch { /* the minute's tick draws it */ } };
 let memo = { steps: null, me: null, at: 0, v: null };   // the List Home asks twice in one draw (the list and the overview): worked out once
+// An approved letter's File step as the data layer reads it for the person looking (staff6 billStep, the letter page's own reading, with the
+// facts its due box is drawn from), so the time is the rule's (parts.js stepWhen, short, as Team's rows say it):
+// { who: "Kris", you, nobody, when: "due now, Capitol’s deadline 10:00 AM" }, or null when the data holds no File step for it.
+function fileOf(w, me) {
+  let bs = null;
+  try { bs = withMe(me, () => billStep(w.b, { viewer: me, d: w.d, h: w.h })); } catch (e) { console.error(e); return null; }
+  if (!bs || bs.kind !== 'file') return null;
+  const due = testimonyDue(w.h), start = w.h.scheduled_at ? new Date(w.h.scheduled_at).getTime() : null;
+  const s = { kind: 'file', bill: w.b, draft: w.d, hearing: w.h, at: bs.act?.at ?? bs.due ?? due, due: bs.due ?? due, until: bs.until ?? start,
+    late: bs.act?.kind === 'late', tone: shownStatus(bs)?.tone || 'neutral', act: bs.act ? { kind: bs.act.kind } : null };
+  return { who: bs.whose?.words || '', you: !!bs.whose?.you, nobody: !!(bs.nobody || bs.whose?.nobody), when: stepWhen(s, { me, short: true }) };
+}
+// R-431 L2: a bill at risk is said only to whoever leads it or holds its ask. staff7's riskFor takes every bill of mine, so one I follow, or one
+// under an issue I lead, stayed at risk on my Home after I gave it away ("Ask for a hearing on … by Thu, Mar 19" to James, while Jess, who
+// holds the ask, read "by tomorrow 8:30 AM"). The steps that hold a bill and staff7's order stay as they were.
+const leadsIt = (me, b) => (S.assignments?.[b.id] || []).includes(me?.id);
+const asksFor = (s, b) => s.kind === 'ask' && (s.members ? s.members.map(x => x.bill) : [s.bill]).some(x => x?.id === b.id);
+export function riskOf(me, rk, steps) {
+  if (!rk?.bills?.length) return rk;
+  const bills = rk.bills.filter(b => leadsIt(me, b) || steps.some(s => asksFor(s, b)));
+  return bills.length === rk.bills.length ? rk : { ...rk, bills, bill: rk.step ? rk.bill : bills[0] || null };
+}
 /** waitRow(w, me, ctx) -> [] or [{ id, title, no, at, line, href }]: one entry of staff7's Waiting on others as Home shows it. A held letter
  *  (parts.js heldOf) waits on whoever checks it, by its Capitol deadline (the check's own time): "Waiting on James to check it · needed in
  *  59 min". For that person it is their own Check your testimony, so it is not waiting on others (an admin's, when nobody leads; R-431 X4). */
 export function waitRow(w, me, ctx) {
   const hd = w.kind === 'letter' && w.b && w.d ? heldOf({ bill: w.b, draft: w.d }, { me }) : null;
   if (hd && (hd.checker ? hd.checker === me?.id : !!me?.is_admin)) return [];
+  // R-431 L1: an approved letter waits on whoever files it, never "to approve" (staff7's waitText knows only approving and a second look). Its
+  // state is the letter page's (parts.js stateOf), its filer and its time the data layer's File step (billStep, as the letter page's due box
+  // reads it), said in the rule's words (parts.js stepWhen): "Waiting on Kris to file · due now, Capitol’s deadline 10:00 AM", as Team says it
+  const fs = !hd && w.kind === 'letter' && w.b && w.h && w.d && stateOf(w.d, w.b, w.h)?.base === 'ready' ? fileOf(w, me) : null;
+  if (fs?.you) return [];   // the filing is my own step, in my To do: it does not wait on others (as a check does not for its checker)
   const at = hd && w.h ? new Date(testimonyDue(w.h)).getTime() : w.at != null ? new Date(w.at).getTime() : null;
-  return [{ id: w.id, title: and(w.name), no: w.no || '', at,
-    line: w.kind === 'public' || w.kind === 'ask' ? w.line : `${hd ? `Waiting on ${hd.who} to check it` : waitText(w).replace(/ · needed .*$/, '')}${at != null ? ` · ${needWords(at)}` : ''}`,
+  // when: the time words the row says, which the section's heading repeats for its soonest row (R-431 re-score L1: the heading said "needed
+  // in 59 min" over a row that said "due now, Capitol’s deadline 10:00 AM" for the same filing)
+  const when = fs ? fs.when || '' : at != null ? needWords(at) : '';
+  const said = fs ? `${fs.nobody ? 'No owner yet' : `Waiting on ${fs.who} to file`}${when ? ` · ${when}` : ''}`
+    : `${hd ? `Waiting on ${hd.who} to check it` : waitText(w).replace(/ · needed .*$/, '')}${when ? ` · ${when}` : ''}`;
+  return [{ id: w.id, title: and(w.name), no: w.no || '', at, when,
+    line: w.kind === 'public' || w.kind === 'ask' ? w.line : said,
     // a letter opens its letter page; an ask its reply page, a public change or a draft issue its own page; any other its Waiting on others page
     href: w.kind === 'letter' && w.b && w.h ? `#/letter/${enc(w.b.id)}/${enc(w.h.id)}` : ctx.place(w.href || `#/waiting/${enc(w.id)}`) }];
 }
@@ -195,7 +239,7 @@ export function todayModel(ctx) {
   if (memo.v && memo.steps === all && memo.me === me && Math.abs(now - memo.at) < 500) return memo.v;
   // a held letter's File step is offered to nobody (parts.js isOffered, as staff7/calendar.js:202 leaves it out): whoever checks the letter has
   // Check your testimony instead, so the cards, the rows, the headline and the later line count that, never the filing (R-431 last pass, X2)
-  const steps = all.filter(isOffered), m = homeModel(me, steps);
+  const steps = all.filter(isOffered), m0 = homeModel(me, steps), m = { ...m0, risk: riskOf(me, m0.risk, steps) };
   // Sort new bills is a standing chore with no clock, not one of today's cards: it is its own quiet line (the List's last row), and the
   // headline counts what the cards show, so "3 steps need you today." always sits over three cards and a quiet day stays one line.
   const sortX = m.todo.find(x => x.type === 'sort'), todo = m.todo.filter(x => x.type !== 'sort'), hl = headline({ ...m, todo });
@@ -223,13 +267,22 @@ export function todayModel(ctx) {
   // a quiet day says, at most, what comes next: my next step (the sentence is the link to it, with the bill's number), the next
   // hearing of a bill of mine, and the next session deadline that touches my bills when this week's strip does not show it
   let lede = ledeOf(hl, items, counted), ledeHref = '', ledeLink = null;
-  // a bill at risk: the sentence names the bill, with its number, and the name is the link to the ask (R-431 F5)
-  const rs = hl.risk && hl.link ? m.risk?.step : null;
+  // a bill at risk: the sentence names the bill, with its number, and the name is the link to the ask (R-431 F5). It is built from the ask
+  // itself (R-431 L2): my ask says its own ask-by time (parts.js stepAt, the time its page's "Ask by" says); a bill I lead whose ask someone
+  // else holds says who asks and by when, as the data layer reads that ask (billStep). Nobody else is told to ask (riskOf).
+  const rk = m.risk, rs = hl.risk ? rk?.step : null;
   if (rs) {
-    const many = rs.members?.length > 1, name = many ? `${rs.members.length} bills` : and(nameOf(m.risk.bill)), no = many ? '' : billNo(m.risk.bill);
-    lede = and(lede);
-    const i = lede.indexOf(name);
-    if (i >= 0) { const text = no ? `${name} · ${no}` : name; lede = lede.slice(0, i) + text + lede.slice(i + name.length); ledeLink = { text, href: `#/do/${enc(rs.id)}` }; }
+    const many = rs.members?.length > 1, vote = !!rs.ask?.decide, at = stepAt(rs), name = many ? `${rs.members.length} bills` : and(nameOf(rk.bill)), no = many ? '' : billNo(rk.bill), text = no ? `${name} · ${no}` : name;
+    if (at != null) lede = many ? `Ask for ${vote ? 'votes' : 'hearings'} on ${text} by ${dayTime(at)}, or they stop for the year.` : `Ask for ${vote ? 'a vote' : 'a hearing'} on ${text} by ${dayTime(at)}, or it stops for the year.`;
+    else { lede = and(lede); const i = lede.indexOf(name); if (i >= 0) lede = lede.slice(0, i) + text + lede.slice(i + name.length); }
+    if (lede.includes(text)) ledeLink = { text, href: `#/do/${enc(rs.id)}` };
+  } else if (hl.risk && rk?.bill) {
+    const b = rk.bill, name = and(nameOf(b)), text = `${name} · ${billNo(b)}`;
+    let bs = null; try { bs = withMe(me, () => billStep(b, { viewer: me })); } catch (e) { console.error(e); }
+    const w = bs?.kind === 'chair' ? bs.whose : null, at = bs?.act?.at ?? null;
+    if (w && !w.you && !w.nobody && w.words && at != null) lede = `${text} is at risk: ${cap(w.words)} asks the chair for ${bs.ask?.decide ? 'a vote' : 'a hearing'} by ${dayTime(at)}.`;
+    else { lede = and(lede); const i = lede.indexOf(name); if (i >= 0 && !lede.includes(text)) lede = lede.slice(0, i) + text + lede.slice(i + name.length); }
+    if (lede.includes(text)) ledeLink = { text, href: billHref(b) };
   }
   const nexts = [];
   if (!n) {
@@ -346,10 +399,10 @@ export function movedOf(ctx) {
 export function cardsHTML(items, { from = 0, h = 2 } = {}) {
   return `<ol class="home-cards">${items.map((it, k) => { const i = from + k, top = i === 0;
     // only the first card wears the coral or amber frame (spec section 5); a later card that is due within hours says so with its coral number alone
-    const clk = it.clock !== undefined ? it.clock : it.step ? clock(it.step) : '';
-    return `<li data-id="${esc(it.id)}" data-kind="${esc(it.kind)}">${card({ tone: top ? it.tone : 'calm', clock: clk, kicker: `${top ? 'First · ' : ''}${it.kicker}`, title: it.title, no: it.no, href: it.href, h,
+    const clk = it.clock !== undefined ? it.clock : it.step ? clock(it.step) : '', tone = it.cardTone || it.tone;   // cardTone: a public change's deadline (L7), on its card only
+    return `<li data-id="${esc(it.id)}" data-kind="${esc(it.kind)}">${card({ tone: top ? tone : 'calm', clock: clk, kicker: `${top ? 'First · ' : ''}${it.kicker}`, title: it.title, no: it.no, href: it.href, h,
       pos: it.bill ? posPill(it.bill) : '', facts: esc(it.facts), reason: esc(it.reason),
-      button: btn({ label: it.button.label, kind: top ? (it.tone === 'hot' ? 'hot' : 'filled') : 'quiet', href: it.button.href }),
+      button: btn({ label: it.button.label, kind: top ? (tone === 'hot' ? 'hot' : 'filled') : 'quiet', href: it.button.href }),
       link: it.link ? btn({ label: it.link.label, kind: 'link', href: it.link.href }) : '' })}</li>`; }).join('')}</ol>`;
 }
 /** todoRow(item, activeHash) -> one line of the List: the verb and the bill, the time on the right. */
@@ -373,9 +426,9 @@ export const suggestedRows = t => `<ul class="home-rows">${t.suggested.map(x => 
  *  others is drawn open when anything in it is needed within a day, with the soonest need on its heading line (R-430 WALKF-2). */
 export const waitSoon = t => t.waiting.filter(w => w.at != null && w.at - Date.now() < DAY).sort((x, y) => x.at - y.at)[0] || null;
 export function foldsHTML(t, { guide = false } = {}) {
-  const n = t.waiting.length, soon = guide ? waitSoon(t) : null;
+  const n = t.waiting.length, soon = guide ? waitSoon(t) : null, need = soon ? soon.when ?? needWords(soon.at) : '';   // the soonest row's own time words (L1)
   const wait = !n ? '' : !soon ? section('Waiting on others', waitingRows(t), { count: n, fold: true, id: 'homeWaiting' })
-    : `<details class="sec fold" id="homeWaiting" open><summary><h2 class="sec-h">Waiting on others <span class="count">${n}</span> <span class="sec-need">· ${esc(`${n > 1 ? 'one ' : ''}${needWords(soon.at)}`)}</span></h2>${ic('chevron-down', 'chev')}</summary><div class="sec-b">${waitingRows(t)}</div></details>`;
+    : `<details class="sec fold" id="homeWaiting" open><summary><h2 class="sec-h">Waiting on others <span class="count">${n}</span>${need ? ` <span class="sec-need">· ${esc(`${n > 1 ? 'one ' : ''}${need}`)}</span>` : ''}</h2>${ic('chevron-down', 'chev')}</summary><div class="sec-b">${waitingRows(t)}</div></details>`;
   return wait + (t.suggested.length ? section('Suggested', suggestedRows(t), { count: t.suggested.length, fold: true, id: 'homeSuggested' }) : '');
 }
 

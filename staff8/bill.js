@@ -203,8 +203,10 @@ async function saveEdit(b, ctx) {
   const canUndo = (posDone || leadChanged) && !(leadChanged && prev.leads.length > 1), opts = canUndo ? { undo } : {};
   const pubPending = posDone && isLiveBill(b) && publicPositionPending(b), pubLabel = posLabel(b.public_position || ''), admin = !!ctx.me?.is_admin;
   // R-431 F1: a letter approved before this change is now held, and the toast says so in the words the page says it (parts.js heldOf's line:
-  // "Filing is held until you check it.", "…until James checks it." when the lead went to James in the same Save)
-  const hd = posDone ? heldOn(b, ctx.me)[0] : null, hold = hd ? ` ${hd.line}` : '';
+  // "Filing is held until you check it.", "…until James checks it." when the lead went to James in the same Save). A lead change alone moves the
+  // check of a letter already held to the new lead (staff7's writerOf, the lead first), so its toast says the same line (R-431 re-score: "Lead: James."
+  // told Nate nothing of the check James now has)
+  const hd = posDone || leadChanged ? heldOn(b, ctx.me)[0] : null, hold = hd ? ` ${hd.line}` : '';
   if (!posDone && !leadChanged) ctx.toast('Saved. The position waits for an admin’s yes.');
   else if (pubPending) ctx.toast(`${leadChanged ? `${said}. ${publicKeeps(pubLabel, admin)}` : positionSavedNote(pubLabel, admin)}${hold}`, opts);
   else ctx.toast(held.includes('position') ? `${said}. The position waits for an admin’s yes.` : `${said}.${hold}`, opts);

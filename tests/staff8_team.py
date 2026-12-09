@@ -214,6 +214,9 @@ with sync_playwright() as p:
     ok('Told' in (pg.evaluate(TXT, '.team-told') or '') and len(pg.evaluate(CHECK)['filled']) == 0, 'NT: after Tell the sheet shows "Told <time>" and no filled button')
     pg.click('#teamUntell'); pg.wait_for_timeout(150)
     ok(pg.evaluate("() => Object.values(window.__staff8.ctx.S.messages || {}).flat().length") == msgs0 and pg.evaluate(TXT, '#teamTell') == tell, 'NT: Undo takes the note away and Tell is back')
+    # Take this step is offered only where taking the lead gives the step (R-431 re-score, the Team check): the first late row that offers it
+    sid = next((x for x in m['late'] if go(pg, '#/team/step/' + quote(x, safe='')) or pg.evaluate("() => !!document.querySelector('#teamTakeStep')")), None)
+    ok(sid is not None, f'NT: a late row offers Take this step ({sid})')
     bill = pg.evaluate("async id => { const t = await import('./staff7/team_data.js'); const r = t.lateSteps(window.__staff8.ctx.me).find(x => x.id === id); return { id: r.step.bill.id, verb: r.step.verb, name: r.step.name }; }", sid)
     was = pg.evaluate(LEADS, bill['id']); n0 = pg.evaluate("() => (window.__staff8.ctx.S.leadChanges || []).length")
     pg.click('#teamTakeStep'); pg.wait_for_timeout(300)
@@ -615,6 +618,14 @@ with sync_playwright() as p:
       (await import('./staff6/today.js')).t6Fresh(); return [...by.values()]; }"""
     SB3025 = """() => { const S = window.__staff8.ctx.S, b = S.bills.find(b => b.bill_number.replace(/\\s/g, '') === 'SB3025'), d = (S.drafts[b.id] || []).find(x => x.status === 'approved');
       return { bill: b.id, file: 't-SB3025-' + d.hearing_id, ck: 'ck-SB3025-' + d.hearing_id }; }"""
+    # what Take this step would really do: the bill's lead change as staff6 makes it (setLeads), whether the steps model then gives the viewer
+    # this step, then the change undone. An independent check of the sheet's button (team.js takeGives asks the model without saving a change)
+    GIVES = """async id => { const c = window.__staff8.ctx, d = await import('./staff6/data.js'), st = await import('./staff7/steps.js'), t = await import('./staff7/team_data.js');
+      const r = t.lateSteps(c.me).find(x => x.id === id); if (!r) return null;
+      const res = await d.setLeads([r.step.bill.id], c.me.id, null, { skipSame: false }), gives = st.stepsFor(c.me).some(x => x.id === id);
+      await d.undoLeadChanges(res.recs); (await import('./staff6/today.js')).t6Fresh(); window.__staff8.draw(); return gives; }"""
+    # the note Tell kept for one step (staff7's told map: its message id and bill), not the last of all notes: bills' notes are kept per bill
+    NOTEOF = "async id => { const t = await import('./staff7/team_data.js'), x = t.told.get(id); if (!x) return ''; const m = (window.__staff8.ctx.S.messages[x.billId] || []).find(y => y.id === x.msgId); return m ? m.body : ''; }"
     LASTNOTE = "() => { const all = Object.values(window.__staff8.ctx.S.messages || {}).flat(); return all.length ? all[all.length - 1].body : ''; }"
     NEXTROW = "() => { const d = [...document.querySelectorAll('.team-sheet .kv > div')].find(x => x.querySelector('dt').textContent.trim() === 'Next'); return d ? d.querySelector('dd').textContent.trim() : ''; }"
     def switch(pg, who, hash_='#/'):
@@ -715,6 +726,63 @@ with sync_playwright() as p:
             ok(len(c['h1']) == 1 and not c['out'] and good, f'{who} {part} {kind}: "{pg.evaluate(TXT, "main h1")}", its button opens a page of this app ({hrefs})')
         ok(not errs, f'{who}: no error' + ('' if not errs else f' :: {errs[:3]}'))
         pg.close()
+
+    # ------------------------------------------------------------------ R-431 re-score: an approval offered to several people
+    # Team named whoever staff7's list met first, a stand-in ("Jaylen has this"), where the letter page says "Kris or Nate approves it (Jaylen
+    # or Jess can stand in)". The row says the letter page's words (parts.js approvesOf, the rule both ask) and its time, with the main
+    # approvers' marks; its sheet says whose it is in the same words, and Tell goes to the first approver, never a stand-in
+    import re
+    LT1523 = """() => { const S = window.__staff8.ctx.S, b = S.bills.find(x => String(x.bill_number).replace(/\\s/g, '') === 'HB1523'), d = (S.drafts[b.id] || []).find(x => x.status === 'review'); return d ? '#/letter/' + b.id + '/' + d.hearing_id : ''; }"""
+    MARKS = "id => { const a = [...document.querySelectorAll('.team-list a.team-row')].find(x => decodeURIComponent(x.getAttribute('href').slice(12)) === id); return a ? [...a.querySelectorAll('.row-i .av')].map(e => e.textContent.trim()) : []; }"
+    for (w, h) in [(1440, 900), (390, 844)]:
+        for who in ['KV', 'JM']:
+            T = f'APPROVE {who} {w}'
+            pg, errs, bad = open_as(who, w, h)
+            rr = pg.evaluate(RULEROWS); ap = next((r for r in rr if r['no'] == 'HB 1523' and r['kind'] == 'approve'), None); mk = pg.evaluate(MARKS, ap['id']) if ap else []
+            go(pg, pg.evaluate(LT1523)); pg.wait_for_timeout(150); lw = re.search(r'(Kris or Nate approves it(?: \([^)]*\))?)', pg.evaluate(MAIN))
+            ok(ap and lw and ap['sub'] == f"{lw.group(1)} · {ap['want']}" and ap['when'] == ap['want'] and mk == ['KR', 'NT'] and 'Jaylen' not in ap['sub'].split(' approves')[0],
+               f'{T}: the HB 1523 approval row says the letter page\'s words and the rule\'s time, with Kris\'s and Nate\'s marks ({ap and ap["sub"]!r}; letter: {lw and lw.group(1)!r}; marks {mk})')
+            if ap:
+                go(pg, '#/team/step/' + quote(ap['id'], safe='')); sh = pg.evaluate(TXT, '.team-sheet') or ''
+                ok(lw and f'Whose it is {lw.group(1)}' in sh and 'Tell Kris' in sh and '’s move' not in sh and 'Tell Jaylen' not in sh,
+                   f'{T}: its sheet says whose it is in the same words and tells Kris ({sh[:160]!r})')
+                # R-431 re-score (the Team check): Kevin, who wrote it, and James pressed Take this step; the bill's lead moved and the approval did
+                # not ("You have Approve testimony … now"). Taking the lead never gives an approval, so it is not offered; Tell goes to both approvers
+                tk = pg.evaluate("() => !!document.querySelector('#teamTakeStep')"); gv = pg.evaluate(GIVES, ap['id'])
+                ok(not tk and not gv and 'If you take the step' not in sh and 'Kris and Nate get this in Slack.' in sh and pg.evaluate(TXT, '#teamToldLine') == 'Kris and Nate have not been told yet.'
+                   and pg.evaluate(TXT, '#teamTell') == 'Tell Kris and Nate', f'{T}: no Take this step on an approval (a real lead change gives it: {gv}); Tell names Kris and Nate ({sh[-200:]!r})')
+                pg.click('#teamTell'); pg.wait_for_timeout(150); note = pg.evaluate(NOTEOF, ap['id']); tl = pg.evaluate(TXT, '#teamToldLine') or ''
+                ok(note.startswith('@Kris @Nate Approve testimony for Let people cross during the countdown is ') and tl.startswith('Kris and Nate were told '),
+                   f'{T}: Tell sends one note naming Kris and Nate, and says both were told ({note!r}, {tl!r})')
+                pg.click('#teamUntell'); pg.wait_for_timeout(150)
+            # every other row the same way: the button is there exactly when a real lead change gives the viewer the step (a File step stays
+            # with the one who wrote the letter, "Kris still has File testimony"), so the done page never says "You have …" for nothing
+            for fr in [r for r in rr if r['kind'] != 'approve'][:3]:
+                go(pg, '#/team/step/' + quote(fr['id'], safe='')); tk = pg.evaluate("() => !!document.querySelector('#teamTakeStep')"); gv = pg.evaluate(GIVES, fr['id'])
+                ok(tk == bool(gv) and (tk or 'If you take the step' not in (pg.evaluate(TXT, '.team-sheet') or '')), f'{T} {fr["no"]} {fr["kind"]}: Take this step offered ({tk}) exactly when taking the lead gives the step ({gv})')
+            side = pg.evaluate("() => document.documentElement.scrollWidth - innerWidth")
+            ok(not errs and not bad and side <= 0, f'{T}: no error, no sideways scroll ({side})' + ('' if not errs else f' :: {errs[:3]}'))
+            pg.close()
+
+    # ------------------------------------------------------------------ R-431 re-score, last reader: a Team address to a step of my own
+    # (a saved or shared link; Team lists only other people's steps) said "That step is not late any more" to an approver whose first card it
+    # was. It says the step is theirs, with the rule's time, and Open it opens the step's own page
+    OWNAP = "() => { const s = window.__staff8.ctx.steps().find(x => x.kind === 'approve' && String(x.no).replace(/\\s/g, '') === 'HB1523'); return s ? { id: s.id } : null; }"
+    for (w, h) in [(1440, 900), (390, 844)]:
+        for who in ['NT', 'JS']:
+            T = f'OWN {who} {w}'
+            pg, errs, bad = open_as(who, w, h)
+            s = pg.evaluate(OWNAP)
+            ok(s is not None, f'{T}: the HB 1523 approval is one of {who}\'s own steps')
+            if s:
+                go(pg, '#/team/step/' + quote(s['id'], safe='')); m = pg.evaluate(MAIN)
+                ok('This step is yours: Approve testimony' in m and 'HB 1523, due today 11:00 AM. It is on your Home.' in m and 'not late any more' not in m,
+                   f'{T}: the Team address of my own approval says it is mine, with its time ({m[:200]!r})')
+                pg.click('a:has-text("Open it")'); pg.wait_for_timeout(300); hh = pg.evaluate("() => location.hash")
+                ok(hh == '#/do/' + quote(s['id'], safe=''), f'{T}: Open it opens the step\'s own page ({hh!r})')
+            side = pg.evaluate("() => document.documentElement.scrollWidth - innerWidth")
+            ok(not errs and not bad and side <= 0, f'{T}: no error, no sideways scroll ({side})' + ('' if not errs else f' :: {errs[:3]}'))
+            pg.close()
     br.close()
 
 print(f'\n{sum(res)} of {len(res)} checks passed')

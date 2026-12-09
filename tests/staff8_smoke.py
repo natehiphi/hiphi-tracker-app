@@ -39,7 +39,11 @@ CHECK = """() => { const main = document.querySelector('main'), seen = e => { co
     filled: [...document.querySelectorAll('.btn.filled')].filter(b => seen(b) && inView(b)).map(b => b.innerText.trim()),
     small: [...main.querySelectorAll('a, button')].filter(e => seen(e) && !inline(e) && e.getBoundingClientRect().height < 43.5).map(e => (e.className || e.tagName) + ' "' + e.innerText.trim().slice(0, 30) + '" ' + Math.round(e.getBoundingClientRect().height)),
     links: [...new Set([...main.querySelectorAll('a[href^="#/"]')].filter(seen).map(a => a.getAttribute('href')))], title: document.title,
-    s7: [...main.querySelectorAll('a[href*="staff7.html"]')].map(a => a.textContent.replace(/\\s+/g, ' ').trim().slice(0, 40)) }; }"""
+    s7: [...main.querySelectorAll('a[href*="staff7.html"]')].map(a => a.textContent.replace(/\\s+/g, ' ').trim().slice(0, 40)),
+    // R-431 re-score P7: a link or button a screen reader hears only as a state ("(done)", ", not yet"), with no name of its own
+    bare: [...main.querySelectorAll('a, button')].filter(seen).map(e => e.getAttribute('aria-label') || (function heard(n) { return [...n.childNodes].map(c => c.nodeType === 3 ? c.textContent
+      : c.nodeType === 1 && c.getAttribute('aria-hidden') !== 'true' && getComputedStyle(c).display !== 'none' ? heard(c) : '').join(''); })(e).replace(/\\s+/g, ' ').trim())
+      .filter(x => /^[(,]?\\s*(done|not yet)\\)?$/i.test(x)) }; }"""
 
 def check(pg, errs, bad, tag, h, phone):
     c = pg.evaluate(CHECK)
@@ -51,6 +55,7 @@ def check(pg, errs, bad, tag, h, phone):
     if len(c['filled']) > 1: probs.append(f"{len(c['filled'])} filled buttons in view {c['filled']}")
     if phone and c['small']: probs.append('under 44px: ' + '; '.join(c['small'][:6]))
     if c['s7']: probs.append(f"{len(c['s7'])} link(s) to staff7 {c['s7'][:3]}")   # R-431: nothing in staff8 links to staff7
+    if c['bare']: probs.append(f"{len(c['bare'])} link(s) or button(s) named only by a state {c['bare'][:3]}")   # R-431 re-score P7
     ok(not probs, f"{tag} {h}" + (f" [{c['h1'][0]}]" if len(c['h1']) == 1 else '') + (': ' + ' ;; '.join(probs) if probs else ''))
     del errs[:]; del bad[:]
     return c['links']
