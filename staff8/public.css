@@ -1,0 +1,203 @@
+/* staff8 · public mode (R-431): the pages that change the public site. Only these pages' own rules; the look is tokens.css and base.css.
+   The mode mark is staff8's own: a slim ink strip with a globe, in the warm look (staff7 turned the whole window plum). Every class here
+   starts .pub-. */
+
+/* ---- the mode strip (R-431 review STRUCT-2, CR-1, CR-5): one slim line on every public-mode page, right under the app's bar, that stays
+   pinned at the top of the screen at every scroll position, on a laptop and a phone, so "you are changing the public site" is in view
+   wherever the words are being typed. Leave is a link, not a button: the page's one filled button stays the only solid one (A-3, A-13).
+   --pub-top is set only were the app's bar ever to stick (public_parts.js). ---- */
+.pub-mode { position: sticky; top: var(--pub-top, 0px); z-index: 10; background: var(--ink); color: var(--white); }
+.pub-mode-in { display: flex; align-items: center; gap: var(--s3); max-width: var(--wrap); min-height: var(--tap); margin: 0 auto; padding: 0 var(--pad); }
+.pub-mode-i { display: inline-flex; flex: none; color: var(--gline); }
+.pub-mode-i svg { width: 20px; height: 20px; }
+.pub-mode-w { flex: 1 1 auto; min-width: 0; font-size: var(--t-16); line-height: 1.3; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pub-mode-w b { font-weight: 700; }
+.pub-leave { flex: none; display: inline-flex; align-items: center; min-height: var(--tap); padding: 0 var(--s1); color: var(--paper-2); font-size: var(--t-16); font-weight: 600; white-space: nowrap; text-decoration: underline; text-underline-offset: 3px; }
+.pub-leave:hover { color: var(--white); }
+.pub-leave:focus-visible { outline-color: var(--white); }
+/* the page under the strip: the h1 near where every opened page has it; a field brought into view stops under the strip, never behind it */
+.wrap.pub-page { padding-top: var(--s5); }
+html:has(.pub-mode) { scroll-padding-top: calc(var(--pub-top, 0px) + var(--tap) + var(--s3)); }
+
+/* ---- the page: the form and, beside it, the picture of the public page ---- */
+.pub-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 400px); gap: var(--gutter); align-items: start; }
+.pub-grid.pub-one { grid-template-columns: minmax(0, var(--measure)); }
+.pub-form { min-width: 0; }
+.pub-form > .kick { margin-bottom: var(--s1); }
+.pub-side { min-width: 0; position: sticky; top: calc(var(--pub-top, 0px) + var(--tap) + var(--s5)); }
+.pub-pv-h { font: var(--h3); margin-bottom: var(--s3); }
+.pub-card { background: var(--card); border: 1px dashed var(--edge); border-radius: var(--r-card); padding: var(--s5); overflow-wrap: anywhere; }
+.pub-pv-top { display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--s1) var(--s3); font-size: var(--t-14); color: var(--mut); font-weight: 600; }
+.pub-pv-label { font-weight: 400; }
+.pub-pv-tag { display: inline-flex; align-items: center; gap: var(--s2); margin-top: var(--s3); padding: var(--s1) var(--s3); background: var(--ysoft); border: 1px solid var(--yline); border-radius: var(--r-pill); font-size: var(--t-14); font-weight: 600; color: var(--ink); }
+.pub-pv-tag svg { width: 16px; height: 16px; flex: none; }
+.pub-pv-title { font: 600 var(--t-24)/1.2 var(--serif); margin-top: var(--s3); text-wrap: balance; }
+.pub-pv-pos { margin-top: var(--s2); font-weight: 700; color: var(--green); }
+.pub-pv-sum { margin-top: var(--s3); }
+.pub-pv-ask { margin-top: var(--s4); padding: var(--s3) var(--s4); background: var(--gsoft); border: 1px solid var(--gline); border-radius: var(--r-box); }
+.pub-pv-list { margin-top: var(--s4); }
+.pub-pv-list h4 { font: 700 var(--t-14)/1.4 var(--sans); letter-spacing: var(--track); text-transform: uppercase; color: var(--mut); margin-bottom: var(--s1); }
+.pub-pv-list ul { padding-left: var(--s5); list-style: disc; }
+.pub-pv-list li + li { margin-top: var(--s1); }
+.pub-pv-follow { display: flex; flex-direction: column; margin-top: var(--s4); padding: var(--s3) var(--s4); border: 1px solid var(--line); border-radius: var(--r-box); background: var(--paper); }
+.pub-pv-follow span { color: var(--mut); font-size: var(--t-16); }
+
+/* ---- the words about the bill, above the form ---- */
+.pub-pos { margin-top: var(--s2); color: var(--mut); }
+.pub-pos span { margin-right: var(--s2); }
+.pub-about { font-size: var(--t-20); margin-top: var(--s1); }
+.pub-hear { display: flex; align-items: center; gap: var(--s2); margin-top: var(--s3); color: var(--mut); }
+.pub-hear svg { flex: none; }
+.pub-status { margin-top: var(--s4); padding: var(--s3) var(--s4); background: var(--paper-2); border: 1px solid var(--line); border-radius: var(--r-box); }
+.pub-st1 { display: flex; align-items: center; gap: var(--s2); font-weight: 600; }
+.pub-st1 svg, .pub-st2 svg { flex: none; }
+.pub-st2 { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s2) var(--s4); margin-top: var(--s2); color: var(--mut); }
+.pub-st2 > span { flex: 1 1 14em; min-width: 0; }
+.pub-st2.pub-back { justify-content: flex-start; color: var(--ink); }
+.pub-note { display: flex; align-items: flex-start; gap: var(--s2); margin-top: var(--s4); padding: var(--s3) var(--s4); background: var(--ysoft); border: 1px solid var(--yline); border-radius: var(--r-box); }
+.pub-note.is-none { display: none; }
+.pub-note svg { flex: none; margin-top: 2px; }
+
+/* ---- the form ---- */
+.pub-box { margin-top: var(--s5); padding: var(--s5) var(--s6); background: var(--card); border: 1px solid var(--line); border-radius: var(--r-card); }
+.pub-h2 { font: var(--h3); }
+.pub-box .pub-h2 + .pub-t { margin-top: var(--s1); }
+.pub-box .pub-t + .pub-h2, .pub-box .pub-ol + .pub-h2 { margin-top: var(--s5); }
+.pub-f { margin-top: var(--s5); }
+.pub-fields > .pub-f:first-child { margin-top: var(--s3); }
+.pub-lab { display: block; font: 700 var(--t-17)/1.4 var(--sans); }
+.pub-lab-s { font-weight: 600; font-size: var(--t-16); color: var(--mut); }
+.pub-help { color: var(--mut); font-size: var(--t-16); line-height: 1.45; max-width: 44em; text-wrap: pretty; }
+.pub-in { display: block; width: 100%; margin-top: var(--s2); background: var(--white); }
+.pub-in[readonly] { background: var(--paper); }
+textarea.pub-in { resize: none; overflow: hidden; }
+input[type=date].pub-date { width: auto; min-width: 12em; min-height: var(--tap); padding: var(--s2) var(--s4); border: 1px solid var(--edge); border-radius: var(--r-box); }
+input[type=date].pub-date.pub-chg { border-color: var(--green); }
+.pub-chg { border-color: var(--green); box-shadow: inset 4px 0 0 var(--green); }
+.pub-count { margin-top: var(--s1); font-size: var(--t-14); color: var(--mut); text-align: right; }
+.pub-warn { display: flex; margin-top: var(--s1); font-size: var(--t-16); font-weight: 600; color: var(--coral-2); }
+.pub-warn[hidden] { display: none; }
+.pub-pt { margin-top: var(--s4); }
+.pub-ptfoot { display: flex; justify-content: flex-end; margin-top: var(--s1); }
+.pub-pt + .pub-ptfoot { justify-content: flex-start; margin-top: var(--s4); }
+.pub-fold { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s1) var(--s4); margin-top: var(--s2); color: var(--mut); }
+.pub-fold[hidden] { display: none; }
+.pub-acts { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2) var(--s4); margin-top: var(--s5); }
+.pub-down .pub-acts { margin-top: 0; }
+.pub-down .pub-help { margin-top: var(--s2); }
+.pub-ticks { margin-top: var(--s2); }
+.pub-ticks li { display: flex; align-items: center; gap: var(--s2); padding: var(--s1) 0; }
+.pub-ticks .pub-tick { display: inline-flex; flex: none; }
+.pub-ticks .is-done { font-weight: 600; }
+.pub-ticks .is-done .pub-tick { color: var(--green); }
+.pub-ticks .is-todo { color: var(--mut); }
+.pub-goal { margin-top: var(--s5); color: var(--mut); }
+.pub-t { max-width: 44em; }
+.pub-ol { margin-top: var(--s2); padding-left: var(--s5); list-style: decimal; max-width: 44em; }
+.pub-ol li + li { margin-top: var(--s2); }
+.pub-none { color: var(--mut); font-style: italic; }
+
+/* ---- a waiting change: the public site now, and the change, side by side ---- */
+.pub-part { margin-top: var(--s5); }
+.pub-part-h { margin-bottom: var(--s2); }
+.pub-sent { display: flex; align-items: center; gap: var(--s2); color: var(--mut); }
+.pub-sent b { color: var(--ink); }
+.pub-pair { margin-top: var(--s5); }
+.pub-cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s3); margin-top: var(--s2); }
+.pub-c { min-width: 0; padding: var(--s3) var(--s4); border: 1px solid var(--line); border-radius: var(--r-box); background: var(--paper-2); overflow-wrap: anywhere; }
+.pub-c.is-new { background: var(--card); border-color: var(--gline); }
+.pub-c-h { font: 700 var(--t-14)/1.4 var(--sans); letter-spacing: var(--track); text-transform: uppercase; color: var(--mut); margin-bottom: var(--s1); }
+.pub-c-b del { background: var(--csoft); color: var(--coral-2); text-decoration: line-through; }
+.pub-c-b ins { background: var(--gsoft); color: var(--ink); text-decoration: underline; text-underline-offset: 3px; font-weight: 600; }
+.pub-c-b ul { padding-left: var(--s5); list-style: disc; }
+.pub-big { font: 600 var(--t-24)/1.2 var(--serif); }
+.pub-first { margin-top: var(--s3); }
+.pub-kv { margin-top: var(--s4); }
+.pub-line { margin-top: var(--s3); color: var(--mut); }
+.pub-pts { margin-top: var(--s5); }
+.pub-pts ul { margin-top: var(--s1); padding-left: var(--s5); list-style: disc; }
+.pub-sendnote { border-color: var(--edge); }
+
+/* ---- the docked row: the page's one filled button and the line that says what the press does, always in view ---- */
+/* it sits at the foot of the screen on a paper strip, so nothing of the page shows through under it (R-431 review CR-9) */
+.pub-dock { position: sticky; bottom: 0; z-index: 5; margin-top: var(--s7); padding-bottom: var(--s4); background: var(--paper); }
+.pub-dock-in { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2) var(--s5); padding: var(--s3) var(--s5); background: var(--card); border: 1px solid var(--line); border-radius: var(--r-card); box-shadow: var(--pop); }
+.pub-dock-b { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2) var(--s4); }
+/* the line comes first in the page's order (on a phone it sits above the docked buttons); in the laptop's one row it follows them */
+.pub-dock-line { order: 1; flex: 1 1 18em; min-width: 0; color: var(--mut); font-size: var(--t-16); line-height: 1.4; text-wrap: pretty; }
+/* a field or button brought into view (a tap, Tab, the ask step's arrival) stops above the dock, never under it: the dock's height and its
+   gap, as staff7's --dock-clear did */
+html:has(#pubDock) { scroll-padding-bottom: calc(var(--s4) + var(--tap) + 2 * var(--s3) + 2px + var(--s3)); }
+/* the dock is the last thing on its page, so at the very end of the page it rests exactly where it sticks: the toast that stands above it
+   (--dock-h) never covers it, scrolled to the end or not */
+.wrap.pub-page:has(> .pub-dock) { padding-bottom: 0; }
+.btn.filled.pub-off { background: var(--ssoft); border-color: var(--ssoft); color: var(--grey); cursor: not-allowed; }
+#pubSeePrev { display: none; }
+/* the grey button's reason, again under the docked buttons: a phone's only (R-431 review F10); on a laptop the line sits beside the button */
+.pub-dock-why { display: none; }
+
+/* ---- Public words: the list ---- */
+.pub-list .lede { margin-bottom: var(--s2); }
+.pub-list .sec, .pub-list .sec-b, .pub-list .pub-g, .pub-msg { max-width: calc(var(--measure) + 200px); }
+/* a group's label in the one style Issues' list uses (R-431 review CR-7; issues.css .iss-gh and .iss-n): a small-capital kicker, 700, " · N" */
+.pub-g { margin-top: var(--s6); }
+.pub-gh { display: flex; align-items: baseline; flex-wrap: wrap; gap: 6px; margin-bottom: var(--s1); }
+.pub-n { font-weight: 400; letter-spacing: 0; text-transform: none; font-size: var(--t-14); }
+.sec.fold.pub-g > summary .pub-gh { margin: 0; }
+.pub-sec-help { margin-bottom: var(--s2); }
+.pub-rows { border-top: 1px solid var(--line); }
+.pub-r { display: flex; align-items: center; gap: var(--s3); border-bottom: 1px solid var(--line); }
+.pub-r-a { flex: 1 1 auto; min-width: 0; display: flex; align-items: center; gap: var(--s3); min-height: var(--tap); padding: var(--s3) var(--s2); color: var(--ink); text-decoration: none; border-radius: var(--r-box); }
+a.pub-r-a:hover { background: var(--paper-2); }
+.pub-r-m { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.pub-r-t { font-weight: 700; overflow-wrap: anywhere; }
+.pub-r-s { display: flex; align-items: center; gap: var(--s2); color: var(--mut); font-size: var(--t-16); }
+.pub-r-st { color: var(--mut); font-size: var(--t-16); }
+.pub-r-go { flex: none; color: var(--mut); }
+.pub-r > .btn { flex: none; margin-right: var(--s2); }
+.pub-ways { display: flex; flex-wrap: wrap; gap: var(--s2) var(--s5); margin-top: var(--s5); }
+.pub-msg .lede + .lede { margin-top: var(--s2); }
+
+/* ---- narrower: one column, the picture under the form ---- */
+@media (max-width: 1039px) {
+  .pub-grid { grid-template-columns: minmax(0, 1fr); gap: var(--s6); }
+  .pub-side { position: static; }
+  #pubSeePrev { display: inline-flex; }
+  /* the dock's line wraps under its buttons here (up to two lines), so the dock is taller */
+  html:has(#pubDock) { scroll-padding-bottom: calc(var(--s4) + var(--tap) + 2 * var(--s3) + 2px + var(--s2) + 3rem + var(--s3)); }
+}
+@media (max-width: 899px) {
+  /* the strip at the top of the phone's screen, one line; "Leave public mode" in full, never a bare "Leave" (R-431 review STRUCT-7) */
+  .pub-mode-in { padding: 0 var(--pad-phone); }
+  .pub-box { padding: var(--s4); }
+  /* the dock on a phone is the buttons alone, two rows at most (design 5: the button; Save for later and See the preview). The line that
+     says what the press does sits above it and scrolls with the page, so the words being typed keep the screen (checker P1, 8 Dec: the
+     dock with its line was 169px tall at 390 and 241px at 320). The two wrappers step aside so the buttons stick within the whole page. */
+  .pub-dock, .pub-dock-in { display: contents; }
+  .pub-dock-line { margin-top: var(--s7); }
+  .pub-dock-b { position: sticky; bottom: calc(var(--tabs-h) + env(safe-area-inset-bottom, 0px) + var(--s2)); z-index: 5; margin-top: var(--s3); gap: var(--s2);
+    padding: var(--s2); background: var(--card); border: 1px solid var(--line); border-radius: var(--r-card); box-shadow: var(--pop); }
+  /* the gap between the docked buttons and the tab bar is paper too, so nothing shows through under them (CR-9) */
+  .pub-dock-b::after { content: ""; position: absolute; left: -1px; right: -1px; top: 100%; height: calc(var(--s2) + 1px); background: var(--paper); }
+  .wrap.pub-page:has(> .pub-dock) { padding-bottom: var(--s2); }   /* main keeps the tab bar's room below */
+  .pub-dock-b > * { flex: 1 1 auto; }
+  .pub-dock-b > .btn:not(.link) { padding: 0 var(--s4); }
+  /* R-431 review F10: while the main button is grey, the reason a page's length away at the foot is no use to someone looking at the
+     button, so its words show here, one small line (two where they must wrap) under the buttons, and the dock is its usual size again
+     once the button turns on. The line at the foot steps out of sight then, so the words are not seen twice; it is still read out, as
+     the button's description and when it changes. */
+  .pub-dock-b > .pub-dock-why { display: block; flex: 1 1 100%; margin-top: calc(-1 * var(--s1)); padding: 0 var(--s1); color: var(--mut); font-size: var(--t-14); line-height: 1.3; text-wrap: pretty; }
+  .pub-dock-line:has(+ .pub-dock-b > .pub-dock-why) { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .pub-dock-line:has(+ .pub-dock-b > .pub-dock-why) + .pub-dock-b { margin-top: var(--s7); }
+  /* a field brought into view stops above the docked buttons, however tall they are now (--dock-h: their height and the gap under them,
+     public_parts.js); before it is measured, two rows of buttons */
+  html:has(#pubDock) { scroll-padding-bottom: calc(var(--tabs-h) + env(safe-area-inset-bottom, 0px) + var(--dock-h, calc(var(--s2) + 2 * var(--tap) + 3 * var(--s2) + 2px)) + var(--s3)); }
+  .pub-cards { grid-template-columns: minmax(0, 1fr); }
+  .pub-r { flex-wrap: wrap; }
+  .pub-r > .btn { margin: 0 0 var(--s3) var(--s2); }
+}
+/* where "Public mode: you are changing the public site" does not fit on one line beside "Leave public mode", the strip says "Public mode";
+   the rest of the sentence is still read out */
+@media (max-width: 639px) {
+  .pub-mode-r { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+}

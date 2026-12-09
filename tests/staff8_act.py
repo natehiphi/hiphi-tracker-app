@@ -5,18 +5,24 @@
 #   NT  Ask for a hearing, one committee across its bills: the bills listed, one email, Asked. for all of them, Undo
 #   KV  Follow up (SB 2175), Followed up., Undo; the chair's reply (will schedule, Undo; said no) -> Decide what next -> Ask the vice chair
 #       (Asked the vice chair., Undo) and Leave it for now (Undo)
-#   KR  Check your testimony (seeded: the position changed after approval): Change the letter and Undo; Keep it as written and Undo;
+#   KR  Check your testimony (seeded: the position changed after approval): Change the letter and Undo; Keep it as written and Undo; its box
+#       is the rule's tone and time, and the File step it holds is offered to nobody (R-431 last pass, parts.js toneOf, stepWhen, isOffered);
 #       Set position and issue (seeded: a bill KR tracked and leads, with no position): a position with Undo, an issue with Undo, Done
 # On every page: no page error, no console error, no outside request (Google Fonts aside), no sideways scroll, exactly one visible h1,
 # at most one filled button in view, and at 390 wide every visible button and link in <main> at least 44px tall (inline links in text aside).
-#   python3 tests/staff8_act.py [base] [--shots] [--only=1440x900] [--as=JM,KV]   base defaults to http://127.0.0.1:8871 ; --shots saves pictures in shots-r430/act/
-import os, sys
+# R-431 (LINKS): no page links to staff7 or names it; "Give this ask to someone else" opens #/give/<ask key> (follow-up and reply pages);
+# Decide what next's "Ask partners and the public" opens the bill's public words at the ask (#/public/bill/<no>?ask=1) in this tab,
+# with the choice said in a toast and Undo putting Decide what next back.
+# R-431 check L2: on the ask, follow-up, chair's reply, Decide what next and vice chair pages each chair's (or vice chair's) name opens that
+# lawmaker's own page in staff8 (#/lawmaker/<id>, the legislator named), in this tab, as staff7's ask page links each chair to theirs.
+#   python3 tests/staff8_act.py [base] [--shots] [--only=1440x900] [--as=JM,KV]   base defaults to http://127.0.0.1:8872 ; --shots saves pictures in shots-r431/links/act-*
+import os, re, sys
 from urllib.parse import quote
 from playwright.sync_api import sync_playwright
 
 args = [a for a in sys.argv[1:] if not a.startswith('--')]
 SHOTS = '--shots' in sys.argv
-BASE = (args[0] if args else 'http://127.0.0.1:8871').rstrip('/')
+BASE = (args[0] if args else 'http://127.0.0.1:8872').rstrip('/')
 PEOPLE = ['NT', 'KR', 'JS', 'JM', 'KV', 'MR']
 SIZES = [(1440, 900), (1280, 800), (390, 844)]
 # while building: --only=1440x900 and --as=JM,KV narrow the run
@@ -24,8 +30,18 @@ for a in sys.argv[1:]:
     if a.startswith('--only='): SIZES = [tuple(int(x) for x in v.split('x')) for v in a[7:].split(',')]
     if a.startswith('--as='): PEOPLE = a[5:].split(',')
 KINDS = ['ask', 'chairfu', 'decide', 'check', 'place']
-SHOT_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'shots-r430', 'act')
+SHOT_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'shots-r431', 'links')
 enc = lambda s: quote(s, safe='')
+
+# R-431 check L2: the people named in the side box, each a link to their own lawmaker page
+CHAIRS = """async () => { const { S } = await import('/staff6/data.js');
+  return [...document.querySelectorAll('main .act-side .act-who')].map(li => { const a = li.querySelector('a.act-nm'), h = a ? a.getAttribute('href') : '';
+    const id = decodeURIComponent(h.split('/').pop() || ''), l = (S.legislators || []).find(x => String(x.id) === id);
+    return { h, t: (a || li).innerText.trim().split('\\n')[0], tab: a ? a.target : '', name: l ? l.name : '' }; }); }"""
+def chairs_ok(pg, T, where):
+    cs = pg.evaluate(CHAIRS)
+    good = bool(cs) and all(re.match(r'^#/lawmaker/[^/?#]+$', c['h']) and c['name'] and c['name'] in c['t'] and not c['tab'] for c in cs)
+    ok(good, f"{T} {where}: each name in the side box opens that lawmaker's own page ({[(c['t'], c['h']) for c in cs]})")
 
 res = []
 def ok(c, m):
@@ -40,7 +56,8 @@ CHECK = """() => { const main = document.querySelector('main'), seen = e => { co
   const inline = a => a.tagName === 'A' && getComputedStyle(a).display === 'inline';
   return { side: document.documentElement.scrollWidth - innerWidth, h1: [...main.querySelectorAll('h1')].filter(seen).map(h => h.innerText.trim()),
     filled: [...document.querySelectorAll('.btn.filled')].filter(b => seen(b) && inView(b)).map(b => b.innerText.trim()),
-    small: [...main.querySelectorAll('a, button')].filter(e => seen(e) && !inline(e) && e.getBoundingClientRect().height < 43.5).map(e => (e.className || e.tagName) + ' "' + e.innerText.trim().slice(0, 30) + '" ' + Math.round(e.getBoundingClientRect().height)) }; }"""
+    small: [...main.querySelectorAll('a, button')].filter(e => seen(e) && !inline(e) && e.getBoundingClientRect().height < 43.5).map(e => (e.className || e.tagName) + ' "' + e.innerText.trim().slice(0, 30) + '" ' + Math.round(e.getBoundingClientRect().height)),
+    s7: [...main.querySelectorAll('a[href*="staff7"]')].map(a => a.innerText.trim().slice(0, 40)), words7: /staff7/i.test(main.innerText) }; }"""
 TOAST = "() => { const t = document.getElementById('toast'); return t && t.classList.contains('on') ? document.getElementById('toastMsg').textContent : ''; }"
 UNDO_ON = "() => { const t = document.getElementById('toast'), u = document.getElementById('toastUndo'); return !!(t && t.classList.contains('on') && u && !u.hidden); }"
 
@@ -71,6 +88,7 @@ with sync_playwright() as p:
                 if len(c['h1']) != 1: probs.append(f"{len(c['h1'])} visible h1 {c['h1']}")
                 if len(c['filled']) > 1: probs.append(f"{len(c['filled'])} filled buttons in view {c['filled']}")
                 if phone and c['small']: probs.append('under 44px: ' + '; '.join(c['small'][:6]))
+                if c['s7'] or c['words7']: probs.append(f"links to staff7 or names it {c['s7'][:3]}")   # R-431: nothing in staff8 links to staff7
                 ok(not probs, f"{T} {tag}" + (f" [{c['h1'][0][:60]}]" if len(c['h1']) == 1 else '') + (': ' + ' ;; '.join(probs) if probs else ''))
                 del errs[:]; del bad[:]
             go = lambda h: pg.evaluate(GO, h)
@@ -85,7 +103,7 @@ with sync_playwright() as p:
             def shot(name):
                 if SHOTS and w in (1440, 390) and hgt in (900, 844):
                     os.makedirs(SHOT_DIR, exist_ok=True); pg.wait_for_timeout(350)
-                    pg.screenshot(path=os.path.join(SHOT_DIR, f'{name}-{w}.png'), full_page=True)
+                    pg.screenshot(path=os.path.join(SHOT_DIR, f'act-{name}-{w}.png'), full_page=True)
             def step(tag, fn):   # one flow: a failure is one FAIL line, and the next flow still runs
                 try: fn()
                 except Exception as e: ok(False, f'{T} {tag}: {str(e).splitlines()[0][:160]}'); del errs[:]; del bad[:]
@@ -120,6 +138,7 @@ with sync_playwright() as p:
                     lede = text('.act-lede .lede')
                     ok(lede.startswith('SB 11 stops for the year if ') and ' by ' in lede, f'{T} ask: why now names the committee and the day ({lede})')
                     ok(pg.locator('.act-side .act-who').count() >= 1, f'{T} ask: the chair is named ({text(".act-side .act-who b")})')
+                    chairs_ok(pg, T, 'ask')
                     ok('ask by' in text('.act-h .due').lower() or 'needs a' in text('.act-h .due').lower(), f'{T} ask: the due box ({text(".act-h .due")!r})')
                     body = pg.input_value('#mailBody'); ok(len(body) > 80, f'{T} ask: the email is written ({len(body)} characters)')
                     pg.fill('#mailBody', body + '\nMahalo.'); pg.evaluate('() => window.__staff8.ctx.refresh()')
@@ -173,6 +192,9 @@ with sync_playwright() as p:
                     if not fu: ok(False, f'{T} KV has no follow-up on SB 2175'); return
                     go('#/do/' + enc(fu)); check('Follow up with the chair, SB 2175')
                     ok('Today' in text('.act-h .due'), f'{T} follow-up: due today ({text(".act-h .due")!r})')
+                    g = pg.locator('main .act-give a')
+                    ok(g.count() == 1 and g.get_attribute('href') == '#/give/' + enc(key) and g.inner_text().strip() == 'Give this ask to someone else', f"{T} follow-up: Give this ask to someone else opens #/give/<ask key> ({g.get_attribute('href') if g.count() else 'none'})")
+                    chairs_ok(pg, T, 'follow-up')
                     shot('follow')
                     send('follow-up')
                     ok(text('#doneH') == 'Followed up.', f'{T} follow-up: done ({text(".act-dsub")[:80]})')
@@ -183,6 +205,9 @@ with sync_playwright() as p:
                 def reply():
                     if not key: return
                     go('#/ask/' + enc(key)); wait('#rpSave'); check('the chair\'s reply')
+                    g = pg.locator('main #rpFoot a', has_text='Give this ask to someone else')
+                    ok(g.count() == 1 and g.get_attribute('href') == '#/give/' + enc(key), f"{T} reply: Give this ask to someone else opens #/give/<ask key> ({g.get_attribute('href') if g.count() else 'none'})")
+                    chairs_ok(pg, T, 'reply')
                     if pg.locator('input[name=rpChair]').count(): pg.locator('input[name=rpChair]').first.check()
                     ok(pg.locator('#rpSave').is_disabled(), f'{T} reply: Save waits for an answer')
                     pg.check('input[name=rpAns][value=will_schedule]'); shot('reply')
@@ -195,10 +220,12 @@ with sync_playwright() as p:
                     hash_is("h.startsWith('#/do/dc-')"); wait('.act .card')
                     ok('said no' in toast(), f'{T} reply: said no opens Decide what next ({toast()})')
                     check('Decide what next'); shot('decide')
+                    chairs_ok(pg, T, 'decide')
                     v = pg.locator('main a[href^="#/vice/"]')
                     if v.count():
                         v.first.click(); hash_is("h.startsWith('#/vice/')"); wait('#mailOpen')
                         check('Ask the vice chair'); shot('vice')
+                        chairs_ok(pg, T, 'vice chair')
                         send('vice chair')
                         ok(text('#doneH') == 'Asked the vice chair.', f'{T} vice chair: done ({text(".act-dsub")[:80]})')
                         check('vice chair: done')
@@ -208,6 +235,15 @@ with sync_playwright() as p:
                     ok(text('#doneH') == 'Left for now.', f'{T} decide: Leave it for now ({text(".act-dsub")[:80]})')
                     check('decide: Left for now.'); shot('decide-left')
                     undo(); wait('.act .card'); ok(has('dc-' + key), f'{T} decide: Undo puts Decide what next back')
+                    # R-431: Ask partners and the public is staff8's public mode, at the bill's ask, in this tab, with Undo
+                    pub = pg.locator('main [data-act=public]').first
+                    want = '#/public/bill/SB2175?ask=1'
+                    ok(pub.count() == 1 and pub.get_attribute('href') == want and 'staff7' not in pub.inner_text() and pub.get_attribute('target') is None, f"{T} decide: Ask partners and the public opens {want} here ({pub.get_attribute('href') if pub.count() else 'none'}: {pub.inner_text().replace(chr(10), ' | ')[:80] if pub.count() else ''})")
+                    pub.click(); hash_is(f"h === {want!r}")
+                    ok(toast() == 'Decided: ask partners and the public.' and pg.evaluate(UNDO_ON) and not has('dc-' + key), f'{T} decide: the choice is said on the page it opens, with Undo ({toast()})')
+                    del errs[:]; del bad[:]   # the page it opens is public mode's (another builder's, tested there); this test checks the address and the words
+                    undo(); ok(has('dc-' + key) and 'Put back' in toast(), f'{T} decide: Undo of the public ask puts Decide what next back ({toast()})')
+                    del errs[:]; del bad[:]
                 step('reply and decide', reply)
 
             if who == 'KR':
@@ -227,6 +263,11 @@ with sync_playwright() as p:
                     sid = ck['id']; go('#/do/' + enc(sid)); wait('#ckChange'); check('Check your testimony (now the other side)')
                     ok('It is now Oppose' in text('.act-lede .lede') and pg.locator('#ckKeep').count() == 0, f'{T} check: says the change; no Keep across sides ({text(".act-lede .lede")})')
                     shot('check')
+                    # R-431 last pass (the rule, parts.js): the check's box is toneOf's colour and its time is stepWhen's; the File step it holds is offered to nobody
+                    r = pg.evaluate("""async id => { const P = await import('/staff8/parts.js'), st = window.__staff8.ctx.steps(), f = st.find(s => s.kind === 'file' && s.bill.id === id), c = st.find(s => s.kind === 'check' && s.bill.id === id);
+                      return { box: (document.querySelector('main .act-h .due') || {}).className || '', tone: c ? P.toneOf(c) : '', cwhen: c ? P.stepWhen(c) : '', file: !!f, offered: f ? P.isOffered(f) : null, when: f ? P.stepWhen(f) : '' }; }""", ck['bill'])
+                    ok(r['tone'] in r['box'].split() and r['cwhen'].startswith('due ') and (not r['file'] or (r['offered'] is False and r['when'].startswith('held until'))),
+                       f"{T} check (the rule): the box is toneOf's {r['tone']} ({r['box']}), {r['cwhen']!r}; the held File step is not offered ({r['file']}, {r['when']!r})")
                     pg.click('#ckChange'); hash_is("!h.startsWith('#/do/ck-')")
                     ok(toast().startswith('Sent back to writing.'), f'{T} check: Change the letter ({toast()}) -> {pg.evaluate("location.hash")[:40]}')
                     ok(not has(sid), f'{T} check: the step is off the list')

@@ -18,8 +18,8 @@ import { eCig } from '../staff7/issues.js';
 import { known } from '../staff7/bill_data.js';
 import { voteWords } from '../staff7/bill_history.js';
 import { monD, ymdH } from '../staff7/bill_words.js';
-import { esc, ic, btn, posPill, stateMark, mark, card, section, kv, row, quiet, billName, dayTime, backBar } from './parts.js';
-import { letterOf, ymd, fmtDay, clockOf, meFirst } from './calendar_model.js';
+import { esc, ic, btn, posPill, stateMark, heldMark, mark, card, section, kv, row, quiet, billName, dayTime, backBar, stepWhen } from './parts.js';
+import { letterOf, ymd, fmtDay, clockOf, meFirst, noLetterWords, letterStep, letterWhen } from './calendar_model.js';
 import { approves } from './letter_stages.js';
 
 const enc = encodeURIComponent;
@@ -50,8 +50,10 @@ export function approvalOf(L, ctx) {
 }
 
 /** holderWords(L, ctx) -> where one letter stands and who has it now: "Kris files it by today at 10:00 AM.",
- *  "With you or Nate for approval by 11:00 AM (Jaylen or Jess can stand in).", "Filed by Kris, today at 8:47 AM." */
+ *  "With you or Nate for approval by 11:00 AM (Jaylen or Jess can stand in).", "Filed by Kris, today at 8:47 AM.", and a held letter in
+ *  heldOf's own line, "Filing is held until James checks it." */
 export function holderWords(L, ctx, { lateSaid = false } = {}) {
+  if (L.planned === false) return noLetterWords(L.b);   // no testimony planned (a bill we only monitor, or with no position): nobody holds a letter
   const me = ctx.me?.id, names = meFirst(L.ids, me).map(id => (id === me ? 'you' : first(advocate(id)))), who = names.length ? orJoin(names) : 'no one yet';
   const you1 = L.ids.length === 1 && L.ids[0] === me;
   // the time in two parts, so who can stand in sits between them: " by 11:00 AM" or " now", then the Capitol's deadline once the team's time has gone
@@ -62,7 +64,7 @@ export function holderWords(L, ctx, { lateSaid = false } = {}) {
     case 'missed': return 'Not filed before the hearing.';
     case 'approval': { const ap = approvalOf(L, ctx); s = `With ${ap.main} for approval${at}${ap.stand ? ` (${ap.stand})` : ''}${then}`; break; }
     case 'second': s = `With ${who} for a second look${by}`; break;
-    case 'ready': s = L.held ? 'Held until it is checked' : `${cap(who)} ${you1 ? 'file' : 'files'} it${by}`; break;
+    case 'ready': s = L.held ? L.hold.line.replace(/\.$/, '') : `${cap(who)} ${you1 ? 'file' : 'files'} it${by}`; break;   // held: parts.js heldOf's line, as every page says it
     case 'sent-back': s = `${cap(who)} ${you1 ? 'fix' : 'fixes'} it${by}`; break;   // the state mark beside these words already says Sent back
     default: s = `${cap(who)} ${you1 ? 'write' : 'writes'} it${by}`;
   }
@@ -93,23 +95,43 @@ const goingLine = (ids, me, past) => {
   if (past) return `${names} went.`;
   return ids.length === 1 && ids[0] === me ? 'You’re going.' : `${names} ${ids.length > 1 || ids.includes(me) ? 'are' : 'is'} going.`;
 };
+// "Add a teammate" (staff7/calendar.js goingBlock, R-398 gap A: an admin may put a teammate on the list, as DB.attend takes who). A fold
+// under who is going with the team's names, the viewer first, each a toggle (pressed: going); someone no longer on the team stays listed
+// while marked going, so they can be taken off. The frame keeps a fold open through the redraw after a press and finds the name again by its id.
+const chipId = id => `calAdd-${String(id).replace(/[^A-Za-z0-9_-]/g, '')}`;
+function addHtml(h, ids, me) {
+  const team = (S.advocates || []).filter(a => a.is_active !== false || ids.includes(a.id))
+    .sort((x, y) => (x.id === me ? -1 : y.id === me ? 1 : 0) || String(x.full_name).localeCompare(String(y.full_name)));
+  const chip = a => { const on = ids.includes(a.id);
+    return `<li><button type="button" class="cal-addn" id="${esc(chipId(a.id))}" data-act="going-for" data-who="${esc(String(a.id))}" aria-pressed="${on}">${ic(on ? 'check' : 'plus')}<span>${esc(a.id === me ? `${a.full_name} (you)` : a.full_name)}</span></button></li>`; };
+  return `<details class="pop cal-add" id="calAdd" data-h="${esc(String(h.id))}"><summary>${ic('user-plus')}<span>Add a teammate</span>${ic('chevron-down', 'chev')}</summary>`
+    + (team.length ? `<p class="cal-add-h" id="calAddH">Pick who is going. Pick a name again to take them off.</p><ul class="cal-addl" aria-labelledby="calAddH">${team.map(chip).join('')}</ul>`
+      : '<p class="cal-add-h">There is no one on the team yet.</p>') + '</details>';
+}
 const LATE = 'late, still accepted until the hearing starts';   // the page's own time is the hearing's, so the late words do not repeat it
-function readyHead(letters) {
+function readyHead(letters, unplanned, ctx) {
   const k = letters.length, filed = letters.filter(L => L.st.base === 'filed').length, open = letters.filter(L => L.open);
-  if (!k) return { tone: 'calm', icon: '', head: 'No testimony is on record for this hearing.' };
+  if (!k) return { tone: 'calm', icon: '', head: unplanned ? 'No testimony is planned for this hearing.' : 'No testimony is on record for this hearing.' };
   if (filed === k) return { tone: 'done', icon: 'circle-check', head: k === 1 ? 'Our testimony is filed.' : `All ${k} testimonies are filed.` };
   const late = open.filter(L => L.when === 'late'), count = filed ? `${filed} of ${k} filed` : `${k} testimonies, none filed yet`;
   // all of them late: the heading says it and each row shows the step it is at; some late: the rows say which
   if (late.length && late.length === k) return { tone: 'amber', icon: 'triangle-alert', lateSaid: true, head: k === 1 ? `${cap(LATE)}.` : `All ${k} are ${LATE}.` };
   if (late.length) return { tone: 'amber', icon: 'triangle-alert', head: `${count}.` };
-  const next = open.slice().sort((x, y) => x.at - y.at)[0];
-  return { tone: 'calm', icon: '', head: `${filed ? count : k === 1 ? 'Not filed yet' : count}. The ${filed || k > 1 ? 'next' : 'letter'} is due ${atWords(next.at)}.` };
+  // the next one's time in the rule's words (parts.js stepWhen, through letterWhen): "due today 10:00 AM", "due now: the Capitol’s deadline is
+  // today 2:00 PM", "held until James checks it", as Home, the Calendar's week and the step's own page say it (R-431 X3)
+  const next = open.slice().sort((x, y) => x.at - y.at)[0], lead = filed ? count : k === 1 ? 'Not filed yet' : count, which = filed || k > 1 ? 'next' : 'letter';
+  // a held letter is said held, whoever looks, with the deadline it waits against (the person who checks it has the check as their own
+  // step, whose time is that deadline, so letterWhen alone would call it only "due"): the cross-check's last polish point
+  if (next.held) return { tone: 'amber', icon: 'triangle-alert', head: `${lead}. The ${which} is ${stepWhen({ bill: next.b, draft: next.d }, { me: ctx.me })}; the Capitol’s deadline is ${dayTime(next.due)}.` };
+  return { tone: 'calm', icon: '', head: `${lead}. The ${which} is ${letterWhen(next, ctx)}.` };
 }
 const lrow = (b, state, rest = '') => `<li class="cal-lr"><p class="cal-lr-n">${billName(b, { href: billRoute(b) })}</p><p class="cal-lr-s">${state}</p>${rest}</li>`;
 /** hearingHtml(ctx, hm, who) -> the hearing page (hm: calendar_model.js hearingModel). */
 export function hearingHtml(ctx, hm, who) {
   const { h, sit } = hm, t = sit.t, past = t <= Date.now(), me = ctx.me?.id;
-  const letters = sit.rows.map(r => letterOf(r, sit, ctx)), act = canAct(who) && hm.fallback !== 'everyone';
+  // our bills heard here (all), and the letters among them: a bill we only monitor, or with no position, has no testimony planned
+  // (calendar_model.js plannedLetter, the steps' rule): its row says so in the bill page's words, with no state and no step
+  const all = sit.rows.map(r => letterOf(r, sit, ctx)), letters = all.filter(L => L.planned), unplanned = all.filter(L => !L.planned), act = canAct(who) && hm.fallback !== 'everyone';
   const cmte = cmteText(h.committee), room = roomName(h.room);
   const kicker = [past ? 'Past hearing' : `Hearing · ${atWords(t)}`, lookOnly(who)].filter(Boolean).join(' · ');
   const note = hm.cancelled ? `<p class="cal-note amber">${ic('triangle-alert')}<span>This hearing was cancelled. No new date has been set yet.</span></p>`
@@ -128,6 +150,7 @@ export function hearingHtml(ctx, hm, who) {
   // ---- the facts: when (a past hearing's; a coming one's is in the kicker), where, the video, the notice, who goes
   const stream = streamOf(h), ids = goingIds(h), going = ids.includes(me);
   const goBtn = past || hm.cancelled ? '' : btn({ label: going ? 'Not going' : 'I’m going', kind: 'quiet', id: 'calGoing', attrs: `data-act="going" data-h="${esc(String(h.id))}" data-on="${going ? '1' : '0'}"` });
+  const addPick = goBtn && ctx.me?.is_admin ? addHtml(h, ids, me) : '';   // an admin only, on a hearing still to come
   const notice = http(h.notice_url) ? ext(h.notice_url, 'The hearing notice') : http(sit.rows[0]?.b?.state_url) ? `${ext(sit.rows[0].b.state_url, 'On the bill’s Capitol page')}` : '';
   const watch = stream && http(stream.url) ? `${ext(stream.url, stream.state === 'after' || past ? 'Watch the recording' : 'Watch it live')}${stream.channel ? ` <span class="sub">${esc(stream.channel)}</span>` : ''}` : '';
   const facts = kv([
@@ -135,18 +158,18 @@ export function hearingHtml(ctx, hm, who) {
     ['Where', `${esc(room || 'No room is listed yet')}${room ? ', State Capitol' : ''}`],
     ['Watch', watch || `<span class="sub">${past ? 'No recording link.' : 'No video link yet.'}</span>`],
     ['The notice', notice],
-    [past ? 'Who went' : 'Who is going', `<span class="cal-go"><span id="calGoingWho">${esc(goingLine(ids, me, past))}</span>${goBtn}</span>`],
+    [past ? 'Who went' : 'Who is going', `<span class="cal-go"><span id="calGoingWho">${esc(goingLine(ids, me, past))}</span>${goBtn}</span>${addPick}`],
   ]);
 
   // ---- the background, folded: the issues our bills are in, the agenda's other tracked bills, the committee
-  const issues = [...new Map(letters.filter(L => L.issue && L.issue.id != null && L.issue.name).map(L => [String(L.issue.id), L.issue])).values()];
+  const issues = [...new Map(all.filter(L => L.issue && L.issue.id != null && L.issue.name).map(L => [String(L.issue.id), L.issue])).values()];
   const issueList = issues.length ? `<h3 class="kick cal-h3">${issues.length === 1 ? 'The issue' : 'The issues'}</h3><ul class="cal-agenda">${issues.map(i => `<li><a class="cal-iss" href="#/issue/${enc(i.id)}">${ic('layers')}<span>${esc(eCig(i.name))}</span></a></li>`).join('')}</ul>` : '';
   const others = hm.others.length ? `<ul class="cal-agenda">${hm.others.map(b => `<li>${billName(b, { href: billRoute(b) })} ${posPill(b)}</li>`).join('')}</ul>` : quiet('No other bills we track are on this agenda.');
   const codes = [...new Set(String(h.committee || '').split('/').map(c => c.trim()).filter(Boolean))];
   const people = codes.map(code => {
     const ms = (S.committeeMembers || []).filter(m => m.committee === code).map(m => ({ role: m.role, l: (S.legislators || []).find(l => l.id === m.legislator_id) })).filter(x => x.l);
     if (!ms.length) return '';
-    const leg = l => `<a href="${esc(ctx.staff7(`#/more/legislators/${enc(l.id)}`))}">${esc(l.name)}</a>`;
+    const leg = l => `<a href="#/lawmaker/${esc(enc(l.id))}">${esc(l.name)}</a>`;   // the lawmaker's own page in staff8 (R-431)
     const contact = l => [l.room ? `Room ${esc(l.room)}` : '', l.phone ? `<a href="${esc(phoneHref(l))}">${esc(l.phone)}</a>` : ''].filter(Boolean).join(' · ');
     const lead = [...ms.filter(x => x.role === 'chair').map(x => ['Chair', x.l]), ...ms.filter(x => x.role === 'vice_chair').map(x => ['Vice chair', x.l])];
     const rest = ms.filter(x => x.role !== 'chair' && x.role !== 'vice_chair').map(x => x.l).sort((a, b) => String(a.sort_name).localeCompare(String(b.sort_name)));
@@ -155,16 +178,16 @@ export function hearingHtml(ctx, hm, who) {
   }).join('');
   const bg = `${issueList}<h3 class="kick cal-h3">Also on this agenda</h3>${others}${people ? `<h3 class="kick cal-h3">The committee</h3>${people}` : ''}`;
   const top = `<article class="cal-pg cal-hearing">${backBar(ctx)}<p class="kick">${esc(kicker)}</p><h1 class="page-h">${esc(cmte)}</h1>${note}`;
-  const count = letters.length > 1 ? `${letters.length} bills` : null;
+  const count = all.length > 1 ? `${all.length} bills` : null;
 
   if (past) {
     // ---- what happened: each of our bills with its result, then our testimony (who filed it, when)
-    const results = letters.map(L => { const x = resultOf(L);
+    const results = all.map(L => { const x = resultOf(L);
       return lrow(L.b, `<span class="state st-${x.tone}"${x.unknown ? ` data-result-of="${esc(String(L.b.id))}"` : ''}>${ic(x.icon)}<span>${esc(x.words)}</span></span>${x.vote ? `<span class="sub">${esc(x.vote)}</span>` : ''}`); }).join('');
     const filed = letters.map(L => { const go = actOf(L, { filedQuiet: true });
       return lrow(L.b, `${stateMark(L.st.key, { label: holderWords(L, ctx).replace(/\.$/, '') })}${posPill(L.b)}`, go ? `<div class="cal-lr-a">${go}</div>` : ''); }).join('');
     return top
-      + section('What happened', letters.length ? `<div class="cal-box"><ul class="cal-lrs">${results}</ul></div>` : quiet('None of the bills we track were heard here.'), { count })
+      + section('What happened', all.length ? `<div class="cal-box"><ul class="cal-lrs">${results}</ul></div>` : quiet('None of the bills we track were heard here.'), { count })
       + section('Our testimony', letters.length ? `<div class="cal-box"><ul class="cal-lrs">${filed}</ul></div>` : quiet('No testimony is on record for this hearing.'))
       + section('When and where', facts)
       + section('Background', bg, { fold: true, id: 'calBg' })
@@ -172,14 +195,15 @@ export function hearingHtml(ctx, hm, who) {
   }
 
   // ---- are we ready: each letter's state and who has it, with my step or where it stands
-  const rd = readyHead(letters);
+  const rd = readyHead(letters, unplanned.length, ctx);
   const rows = letters.map(L => {
-    const key = L.held ? 'approval' : rd.lateSaid && L.st.key === 'late' ? L.st.base : L.st.key;
+    const key = rd.lateSaid && L.st.key === 'late' ? L.st.base : L.st.key;
     return `<li class="cal-lr${act && L.mine ? ' is-mine' : ''}"><p class="cal-lr-n">${billName(L.b, { href: billRoute(L.b) })}</p>`
-      + `<p class="cal-lr-s">${stateMark(key, L.held ? { label: 'Held until it is checked' } : {})}${posPill(L.b)}</p>`
+      + `<p class="cal-lr-s">${L.held ? heldMark() : stateMark(key)}${posPill(L.b)}</p>`
       + `<p class="cal-lr-w">${esc(holderWords(L, ctx, { lateSaid: true }))}</p><div class="cal-lr-a">${actOf(L)}</div></li>`;
-  }).join('');
-  const ready = `<div class="cal-ready t-${rd.tone}"><p class="cal-rh">${rd.icon ? ic(rd.icon) : ''}<span>${esc(rd.head)}</span></p>${letters.length ? `<ul class="cal-lrs">${rows}</ul>` : ''}</div>`;
+  }).join('') + unplanned.map(L => `<li class="cal-lr cal-lr-none"><p class="cal-lr-n">${billName(L.b, { href: billRoute(L.b) })}</p><p class="cal-lr-s">${posPill(L.b)}</p>`
+    + `<p class="cal-lr-w">${esc(noLetterWords(L.b))}</p></li>`).join('');
+  const ready = `<div class="cal-ready t-${rd.tone}"><p class="cal-rh">${rd.icon ? ic(rd.icon) : ''}<span>${esc(rd.head)}</span></p>${all.length ? `<ul class="cal-lrs">${rows}</ul>` : ''}</div>`;
   return top
     + section('Are we ready?', ready, { count })
     + section('How to get there', facts)
@@ -192,20 +216,23 @@ export function hearingHtml(ctx, hm, who) {
 export function dueHtml(ctx, dm, who, { hearingHref, dueHref }) {
   const L = dm.L, b = L.b, h = L.h, sit = dm.hm.sit, my = canAct(who) && dm.hm.fallback !== 'everyone' ? L.mine : null;
   const room = roomName(h.room), cmte = cmteText(h.committee);
-  const clk = L.open ? { at: L.when === 'late' ? L.until : L.at, due: L.due, until: L.until, late: L.when === 'late', kind: my?.kind || '' } : null;
+  // the clock is the rule's (parts.js clock): my own step when I hold one (Check your testimony counts down to its letter's deadline), else the
+  // letter at its time, held ("Held until checked", heldOf's line) or to be done now ("Now", the Capitol's deadline) as its pages say it
+  const clk = L.open && L.planned ? my || letterStep({ ...L, mine: null }) : null;
   const main = my && my.kind !== 'check' ? btn({ label: LABEL[my.kind] || my.verb, kind: L.tone === 'hot' ? 'hot' : 'filled', href: `#/do/${enc(my.id)}` })
     : my ? btn({ label: my.verb || 'Check your testimony', kind: 'filled', href: `#/do/${enc(my.id)}` })
+    : !L.planned ? ''   // no testimony planned: nothing to open but the bill (the card's title) and the hearing (below)
     : btn({ label: 'See where it stands', kind: 'quiet', href: letterHref(L) });   // "Open the letter" is the Google Doc (the letter page); this is the letter's page
   const kicker = [my ? VERB[my.kind] || my.verb : 'Testimony', lookOnly(who)].filter(Boolean).join(' · ');
   const c = card({ kicker, title: nameWords(b), no: billNo(b), href: billRoute(b), pos: posPill(b),
     facts: esc(`${cmte} hears it ${atWords(L.until)}${room ? ` in ${room}` : ''}.`),
     // late once: the card's clock says it, so the mark shows the step the letter is at and the words leave it out
-    state: `${stateMark(L.held ? 'approval' : clk?.late && L.st.key === 'late' ? L.st.base : L.st.key, L.held ? { label: 'Held until it is checked' } : {})} <span>${esc(holderWords(L, ctx, { lateSaid: !!clk?.late }))}</span>`,
+    state: !L.planned ? `<span>${esc(noLetterWords(b))}</span>` : `${L.held ? heldMark() : stateMark(L.when === 'late' && L.st.key === 'late' ? L.st.base : L.st.key)} <span>${esc(holderWords(L, ctx, { lateSaid: L.when === 'late' }))}</span>`,
     button: main, h: 1, id: 'calCard',   // my step opens the letter's page itself: no second link to the same place
     ...(clk ? { step: clk } : { clock: '', tone: 'calm' }) });
   const others = sit.rows.filter(r => r.b.id !== b.id).map(r => letterOf(r, sit, ctx));
   const hearRow = row({ href: hearingHref, title: `${cmte} hearing`, icon: 'calendar', sub: esc(n(sit.rows.length, 'bill', 'bills')) });   // its time and room are in the card's facts above
-  const otherRows = others.map(x => row({ href: dueHref(x), title: nameWords(x.b), no: billNo(x.b), sub: esc(holderWords(x, ctx)), right: stateMark(x.st.key, { small: true }) })).join('');
+  const otherRows = others.map(x => row({ href: x.planned ? dueHref(x) : billRoute(x.b), title: nameWords(x.b), no: billNo(x.b), sub: esc(holderWords(x, ctx)), right: !x.planned ? '' : x.held ? heldMark(true) : stateMark(x.st.key, { small: true }) })).join('');
   return `<article class="cal-pg cal-due">${backBar(ctx)}${c}`
     + section('The hearing', hearRow)
     + (otherRows ? section('Also at this hearing', `<div class="cal-rows">${otherRows}</div>`, { count: others.length }) : '')
@@ -238,8 +265,8 @@ export function deadlineHtml(ctx, dm, who) {
 }
 
 // ---------------------------------------------------------------------------------- what the pages do
-/** bindPages(root, ctx): "I'm going" (DB.attend through staff7's setGoing, read across the sitting) with a 10-second Undo; a past
- *  hearing's missing results asked for once. */
+/** bindPages(root, ctx): "I'm going" (DB.attend through staff7's setGoing, read across the sitting) with a 10-second Undo; an admin's
+ *  "Add a teammate", the same for the person picked; a past hearing's missing results asked for once. */
 const asked = new Set();
 export function bindPages(root, ctx) {
   // a past hearing whose result the app does not hold yet (it keeps the last two weeks of results): ask for the bill's hearings once,
@@ -261,6 +288,21 @@ export function bindPages(root, ctx) {
       await setGoing(h, on, me);
       ctx.refresh();
       ctx.toast(plain(goingToast(h, on, me)), { undo: () => setGoing(h, !on, me) });
+    } catch (e) {
+      console.error(e); ctx.refresh(); ctx.toast((e && e.message) || 'It did not go. Try again.');
+    }
+  }));
+  // "Add a teammate": a name puts that person on the list or takes them off (staff7's setGoing with who, as its changeGoing), said in a
+  // toast with a 10-second Undo (the frame draws the page again after it). The fold stays open and the name keeps the focus.
+  root.querySelectorAll('[data-act="going-for"]').forEach(b => b.addEventListener('click', async () => {
+    const h = (S.hearings || []).find(x => String(x.id) === b.closest('[data-h]')?.dataset.h), who = b.dataset.who;
+    if (!h || !who || !ctx.me?.is_admin || b.disabled) return;
+    const on = b.getAttribute('aria-pressed') !== 'true';
+    b.disabled = true; b.setAttribute('aria-busy', 'true');
+    try {
+      await setGoing(h, on, who);
+      ctx.refresh();
+      ctx.toast(plain(goingToast(h, on, who)), { undo: () => setGoing(h, !on, who) });
     } catch (e) {
       console.error(e); ctx.refresh(); ctx.toast((e && e.message) || 'It did not go. Try again.');
     }

@@ -1,0 +1,37 @@
+/* staff8 · More (R-431): every place staff8 has that no door leads to, one line each, in calm groups; on a phone the bar's search box first,
+   above the h1 (lent by the frame; review STRUCT-3), and the person under You. Only this page's own rules; the look is tokens.css and base.css. */
+.more-head { margin-bottom: var(--s6); }
+.more-head .lede { margin-top: var(--s1); }
+
+/* the bar's own box, lent to the page on a phone: first on the page, the whole width, 44px tall, no "/" hint (no keyboard), its suggestions
+   under it, over the heading and the rows */
+.more-find { margin: 0 0 var(--s5); }
+.more-find .find { margin-left: 0; width: 100%; }
+.more-find .find input[type=search] { width: 100%; height: var(--tap); font-size: var(--t-17); }
+.more-find .find kbd { display: none; }
+.more-find .find-panel { left: 0; right: 0; width: auto; }
+
+/* the groups: a quiet label over one card of rows */
+.more-groups { display: grid; gap: var(--s6); }
+.more-g { min-width: 0; }
+.more-gh { margin: 0 0 var(--s2); padding: 0 var(--s1); }
+.more-list { list-style: none; margin: 0; padding: 0; background: var(--card); border: 1px solid var(--line); border-radius: var(--r-card); }
+.more-list > li + li { border-top: 1px solid var(--line); }
+.more-list .row { min-height: 64px; padding: var(--s3) var(--s4); border-radius: 0; }
+.more-list > li:first-child > .row { border-radius: var(--r-card) var(--r-card) 0 0; }
+.more-list > li:last-child > .row { border-bottom-left-radius: var(--r-card); border-bottom-right-radius: var(--r-card); }
+.more-list .row:focus-visible { outline-offset: -3px; }
+.more-list .row-i { width: var(--av-sm); }   /* an icon's column as wide as the person's circle, so every title starts at one place */
+.more-list .row-i svg { width: 22px; height: 22px; }
+.more-list .row-r svg { width: 18px; height: 18px; }
+.more-list .row-s { text-wrap: pretty; }
+
+/* the person on a phone: a row that opens the person menu (the practice person switch, My alerts, Help, Sign out) */
+.more-me { width: 100%; border: 0; background: none; font: inherit; color: var(--ink); text-align: left; cursor: pointer; }
+.more-me .row-i .av { width: var(--av-sm); height: var(--av-sm); }
+
+/* a laptop: two columns, so every place shows in one screen; each group stays whole */
+@media (min-width: 1024px) {
+  .more-groups { display: block; columns: 2; column-gap: var(--s7); }
+  .more-g { break-inside: avoid; margin-bottom: var(--s6); }
+}

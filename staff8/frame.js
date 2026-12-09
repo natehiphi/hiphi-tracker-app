@@ -4,7 +4,8 @@
 import { S, DB, DEMO, hooks, savePractice, seedPublicV7 } from '../staff6/data.js';
 import { stepsFor } from '../staff7/steps.js';
 import { seedAsks } from '../staff7/ask_data.js';
-import { esc, btn, ic, avatar, retime } from './parts.js';
+import { practiceNoLead } from './practice.js';
+import { esc, btn, ic, avatar, retime, FIND_WORDS } from './parts.js';
 import * as home from './home.js';
 import { listPane } from './home_list.js';
 import * as letter from './letter.js';
@@ -15,6 +16,17 @@ import * as bill from './bill.js';
 import * as issues from './issues.js';
 import * as search from './search.js';
 import * as kit from './kit.js';
+// R-431: the places staff8 now has of its own, as staff7 had them (Nate, 8 Dec: "Ready to replace staff7", every page in staff8's look).
+// Each is loaded at boot, and one that fails to load fails alone (its pages say "This page hit a problem"), never the whole app.
+const OWN = {
+  more: [() => import('./more.js'), ['more']],                                         // More: every place, one line each
+  alerts: [() => import('./alerts.js'), ['alerts']],                                   // My alerts
+  help: [() => import('./help.js'), ['help']],                                         // Help: guides, where things are, the Capitol's words
+  team: [() => import('./team.js'), ['team', 'give', 'waiting', 'suggested']],         // Team and hand-offs
+  sort: [() => import('./sort.js'), ['sort']],                                         // Sort new bills
+  public: [() => import('./public.js'), ['public']],                                   // public mode: what the public sees
+  lawmakers: [() => import('./lawmakers.js'), ['lawmakers', 'lawmaker', 'committees', 'committee']],
+};
 
 const $ = id => document.getElementById(id);
 // staff7's and staff6's modules are reused for their data and words; a few of them add their own stylesheet as they load. staff8 draws
@@ -27,19 +39,28 @@ const SITE = 'HIPHI Tracker';
 
 // ---- the routes ----
 const PAGES = { home, later: home, letter, ask: act, vice: act, calendar, hearing: calendar, bills, bill, issues, issue: issues, search, kit };
-const DOOR_OF = { home: 'home', later: 'home', do: 'home', letter: 'home', ask: 'home', vice: 'home', calendar: 'calendar', hearing: 'calendar', bills: 'bills', bill: 'bills', issues: 'issues', issue: 'issues', search: 'search' };
-const DOORS = [['home', 'Home', 'house', '#/'], ['calendar', 'Calendar', 'calendar', '#/calendar'], ['bills', 'Bills', 'scroll-text', '#/bills'], ['issues', 'Issues', 'layers', '#/issues'], ['search', 'Search', 'search', '#/search']];
+const DOOR_OF = { home: 'home', later: 'home', do: 'home', letter: 'home', ask: 'home', vice: 'home', calendar: 'calendar', hearing: 'calendar', bills: 'bills', bill: 'bills', issues: 'issues', issue: 'issues', search: 'search',
+  sort: 'bills', give: 'home', waiting: 'home', suggested: 'home',
+  more: 'more', alerts: 'more', help: 'more', team: 'more', public: 'more', lawmakers: 'more', lawmaker: 'more', committees: 'more', committee: 'more' };
+// the doors, on a laptop as pills and on a phone as the tab bar (Nate, 8 Dec: "A More tab": Home, Calendar, Bills, Issues, More on both)
+const DOORS = [['home', 'Home', 'house', '#/'], ['calendar', 'Calendar', 'calendar', '#/calendar'], ['bills', 'Bills', 'scroll-text', '#/bills'], ['issues', 'Issues', 'layers', '#/issues'], ['more', 'More', 'ellipsis', '#/more']];
 const LETTER_KINDS = new Set(['write', 'resubmit', 'approve', 'second', 'file', 'missed', 'stale']);
 const ACT_KINDS = new Set(['ask', 'chairfu', 'decide', 'check', 'place']);
 // what a later page calls this one in "Back to ..." (a page may give its own with `name` in what it returns), and where Back goes when nothing came before
-const NAMES = { home: 'Home', later: 'your steps', do: 'the step', letter: 'the letter', ask: 'the ask', vice: 'the ask', calendar: 'Calendar', hearing: 'the hearing', bills: 'Bills', bill: 'the bill', issues: 'Issues', issue: 'the issue', search: 'Search', kit: 'the parts kit' };
+const NAMES = { home: 'Home', later: 'your steps', do: 'the step', letter: 'the letter', ask: 'the ask', vice: 'the ask', calendar: 'Calendar', hearing: 'the hearing', bills: 'Bills', bill: 'the bill', issues: 'Issues', issue: 'the issue', search: 'Search', kit: 'the parts kit',
+  more: 'More', alerts: 'My alerts', help: 'Help', team: 'Team', give: 'the ask', waiting: 'the step', suggested: 'the suggestion', sort: 'Sort new bills', public: 'Public words', lawmakers: 'Lawmakers', lawmaker: 'the lawmaker', committees: 'Committees', committee: 'the committee' };
 // route names are the objects' OWN keys only: "#/constructor" or "#/__proto__" is an unknown page, not a built-in (R-430 CODE-7)
 const own = (o, k) => Object.hasOwn(o, k);
 const doorName = name => (own(DOOR_OF, name) ? DOOR_OF[name] : '');
 // a step, letter or ask page lights the door of the place it was opened from, when Back goes there (R-430 S9)
-const STEPPY = new Set(['do', 'letter', 'ask', 'vice']), FROM_DOORS = new Set(['calendar', 'bills', 'issues', 'search']);
-const natural = rt => rt.name === 'bill' ? { h: '#/bills', name: 'Bills' } : rt.name === 'issue' ? { h: '#/issues', name: 'Issues' }
-  : rt.name === 'hearing' || (rt.name === 'calendar' && rt.parts.length) ? { h: '#/calendar', name: 'Calendar' } : { h: '#/', name: 'Home' };
+const STEPPY = new Set(['do', 'letter', 'ask', 'vice', 'give', 'waiting', 'suggested']), FROM_DOORS = new Set(['calendar', 'bills', 'issues', 'search', 'more']);
+// Sort new bills lights the door it was opened from too: More from More, Bills from Bills, Home from Home's "Sort N new bills"; Bills, its
+// own door, when nothing came before (R-431 review STRUCT-10: opened from More it lit Bills while Back said "Back to More")
+const SORT_FROM = new Set(['home', ...FROM_DOORS]);
+const MORE_PLACES = new Set(['alerts', 'help', 'team', 'public', 'lawmakers', 'lawmaker', 'committees', 'committee']);
+const natural = rt => rt.name === 'bill' || rt.name === 'sort' ? { h: '#/bills', name: 'Bills' } : rt.name === 'issue' ? { h: '#/issues', name: 'Issues' }
+  : rt.name === 'hearing' || (rt.name === 'calendar' && rt.parts.length) ? { h: '#/calendar', name: 'Calendar' }
+  : MORE_PLACES.has(rt.name) || (rt.name === 'more' && rt.parts.length) || (rt.name === 'search' && PHONE.matches) ? { h: '#/more', name: 'More' } : { h: '#/', name: 'Home' };
 
 /** parse(hash) -> route = { name, parts, id, q, hash }. "#/" is home; parts are the decoded pieces after the name; id is parts joined
  *  with "/"; q is the URLSearchParams after the hash's own "?". An address that cannot be read is { name: 'missing' }. */
@@ -69,9 +90,72 @@ const ctx = {
   toast(text, opts) { toast(text, opts); },
   /** refresh(): the data changed; work the steps out again and draw this page again in place (scroll and focus kept) */
   refresh() { stepsCache = null; draw({ soft: true }); },
-  /** staff7(hash) -> the address of the same place in staff7, as the same practice person */
+  /** staff7(hash) -> the address of a place in staff7, as the same practice person. Only the practice band's "Compare in staff7" link uses it
+   *  (R-431: nothing else in staff8 links to staff7); a page never does: an href from staff7's data modules goes through place(). */
   staff7(hash = '#/') { return `staff7.html?demo=1${ctx.me?.initials ? '&as=' + encodeURIComponent(ctx.me.initials) : ''}${hash}`; },
+  /** place(hash7) -> staff8's address for a place named by staff7's address. staff7's data modules (steps.js, home.js, ask_data.js ...)
+   *  hand out staff7 hashes in their rows' href; every one of them is a page of staff8's own now (R-431). The safety net: a place staff8
+   *  could not serve (none today) would fall back to staff7, in a new tab, rather than to a dead end. */
+  place(hash7 = '#/') { const h = placeOf(hash7); return servedHere(h) ? h : ctx.staff7(hash7); },
 };
+/** placeOf(hash7) -> the staff8 hash for a staff7 hash (whether or not staff8 serves it yet; place() checks). */
+function placeOf(hash7) {
+  const [path, ...qr] = String(hash7 || '#/').replace(/^#\/?/, '').split('?'), q = qr.length ? '?' + qr.join('?') : '';
+  const p = path.split('/').filter(x => x !== ''), [a, b, c] = p, from = n => p.slice(n).join('/');
+  switch (a) {
+    case undefined: return '#/' + q;
+    case 'do': return b === 'leads' ? '#/team/changes' : `#/${path}${q}`;
+    case 'done': return `#/do/${from(1)}${q}`;
+    case 'issues': return b === 'new' ? `#/sort${c ? '/' + from(2) : ''}${q}` : `#/${path}${q}`;   // staff7's Sort new bills lives at #/issues/new
+    case 'issue-new': return '#/issues/new' + q;
+    case 'bill-issues': return `#/bill/${from(1)}${q}`;
+    case 'public': return !b ? '#/public' + q : b === 'change' || b === 'issue' ? `#/public/${from(1)}${q}` : `#/public/bill/${from(1)}${q}`;
+    case 'more':
+      if (b === 'legislators') return c === 'directory' ? '#/lawmakers?view=directory' : c ? `#/lawmaker/${from(2)}${q}` : '#/lawmakers' + q;
+      if (b === 'committees') return '#/committees' + q;
+      if (b === 'help') return `#/help${c ? '/' + from(2) : ''}${q}`;
+      if (b === 'words') return '#/help/words';
+      return '#/more' + q;
+    case 'me': return b === 'alerts' ? '#/alerts' : '#/more';
+    case 'search': return b === 'other' && c ? `#/bill/${c}` : `#/${path}${q}`;
+    default: return `#/${path}${q}`;   // the same name in both apps: bill, issue, give, waiting, suggested, ask, vice, calendar, hearing, team ...
+  }
+}
+/** servedHere(hash) -> true when staff8 has the page that hash names */
+function servedHere(h) { const n = parse(h).name; return n === 'home' || n === 'do' || own(PAGES, n); }
+/** sevenOf(hash8) -> the same place in staff7, for the practice band's one "Compare in staff7" link (placeOf the other way round).
+ *  A place staff7 has no page for (More, the parts kit, the full list of steps) is staff7's Home. */
+function sevenOf(hash8) {
+  const rt = parse(hash8), [a, b] = rt.parts, all = rt.parts.map(encodeURIComponent).join('/'), from = n => rt.parts.slice(n).map(encodeURIComponent).join('/');
+  const q = rt.q.toString() ? '?' + rt.q.toString() : '';
+  switch (rt.name) {
+    case 'bills': return '#/issues/bills';
+    case 'bill': return `#/bill/${all}`;
+    case 'issues': return a === 'new' ? '#/issue-new' : `#/issues${all ? '/' + all : ''}${q}`;
+    case 'issue': case 'do': case 'ask': case 'vice': case 'give': case 'waiting': case 'suggested': case 'hearing': return all ? `#/${rt.name}/${all}${q}` : '#/';
+    case 'letter': { const bl = (S.bills || []).find(x => x.id === a); return bl ? `#/bill/${encodeURIComponent(String(bl.bill_number || '').replace(/\s/g, ''))}` : '#/'; }
+    case 'calendar': return a === 'hearing' && b ? `#/hearing/${from(1)}` : a === 'deadline' && b ? `#/calendar/deadline/${from(1)}` : '#/calendar';
+    case 'search': return `#/search${all ? '/' + all : ''}${q}`;
+    case 'sort': return `#/issues/new${all ? '/' + all : ''}`;
+    case 'team': return a === 'changes' ? '#/do/leads' : `#/team${all ? '/' + all : ''}`;
+    case 'public': return !a ? '#/public' : a === 'bill' && b ? `#/public/${from(1)}${q}` : a === 'change' || a === 'issue' ? `#/public/${all}` : '#/public';
+    case 'lawmakers': return rt.q.get('view') === 'directory' ? '#/more/legislators/directory' : '#/more/legislators';
+    case 'lawmaker': return all ? `#/more/legislators/${all}` : '#/more/legislators';
+    case 'committees': return '#/more/committees';
+    case 'committee': return all ? `#/search/committee/${all}` : '#/more/committees';
+    case 'alerts': return '#/me/alerts';
+    case 'help': return `#/more/help${all ? '/' + all : ''}`;
+    default: return '#/';   // Home, More, the full list of steps, the parts kit, a page that is not found
+  }
+}
+// staff7's own names for places staff8 has under another name (an old link, a bookmark, an address typed from staff7): the address
+// becomes staff8's before the page is drawn, so the trail, the lit door and Back all speak of staff8's place
+const OLD7 = new Set(['me', 'issue-new', 'bill-issues', 'done', 'explore']);
+function oldAddress(rt) {
+  if (!(OLD7.has(rt.name) || (rt.name === 'more' && rt.parts.length))) return '';
+  const to = rt.name === 'explore' ? '#/' : placeOf(rt.hash);
+  return to !== rt.hash && servedHere(to) ? to : '';
+}
 
 // ---- Home, two ways: ?home=guide|list, kept for the tab ----
 const HK = 'hiphi8_home';
@@ -139,8 +223,17 @@ const peoplePage = () => ({ title: 'Pick a practice person', html: `<div class="
 function resolve(rt) {
   if (rt.name === 'do') {
     if (!rt.id) return notFound();
+    if (rt.id === 'leads') { const r2 = parse('#/team/changes'); r2.hash = rt.hash; return resolve(r2); }   // staff7's address for the admins' look-over
     const s = ctx.step(rt.id); rt.step = s;
-    if (s && !LETTER_KINDS.has(s.kind) && !ACT_KINDS.has(s.kind)) return inStaff7(s);
+    if (s && !LETTER_KINDS.has(s.kind) && !ACT_KINDS.has(s.kind)) {
+      // a step of another kind is drawn by the page that owns it, at this address (R-431): the admins' look-over of lead changes is
+      // Team's, a new issue to finish or publish is the issue's page, and a row that names its own place (href) is drawn by that place
+      const to = s.kind === 'leads' ? '#/team/changes' : s.kind === 'finish' || s.kind === 'publish' ? `#/issue/${encodeURIComponent(String(s.id).replace(/^(fi|pi)-/, ''))}`
+        : s.href ? placeOf(s.href) : '';
+      const r2 = to ? parse(to) : null;
+      if (r2 && r2.name !== 'do' && servedHere(to)) { r2.hash = rt.hash; r2.step = s; return resolve(r2); }
+      return inStaff7(s);
+    }
     const mod = (s ? LETTER_KINDS.has(s.kind) : /^t-/.test(rt.id)) ? letter : act;
     return mod.page(rt, ctx) || stepGone();
   }
@@ -160,17 +253,24 @@ function drawBar() {
   <nav class="tabbar" aria-label="Main">${DOORS.map(([k, n, i, h]) => `<a href="${h}" data-door="${k}">${ic(i)}<span>${n}</span></a>`).join('')}</nav>`;
   $('findForm').addEventListener('submit', e => { e.preventDefault(); const v = $('findIn').value.trim(); ctx.go('#/search' + (v ? '?q=' + encodeURIComponent(v) : '')); });
   $('meBtn').addEventListener('click', () => toggleMenu($('meBtn')));
+  findForm = $('findForm'); findHome = findForm.parentNode; findNext = $('meBtn');
+  // the More tab pressed again on the More page goes to its search box (a phone's one tap to search, once More is open)
+  document.querySelector('#bar-slot .tabbar [data-door="more"]')?.addEventListener('click', e => {
+    const rt = parse(), box = $('findIn');
+    if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || rt.name !== 'more' || rt.parts.length || !vis(box) || !main.contains(box)) return;
+    e.preventDefault(); scrollTo(0, 0); box.focus();
+  });
   // search.js may take the box over (suggestions under it): export function bindBox({ input, panel, form, ctx })
   try { search.bindBox?.({ input: $('findIn'), panel: $('findPanel'), form: $('findForm'), ctx }); } catch (e) { console.error(e); }
   fitFind();
 }
-// the bar's box shows its whole ask where it fits and fewer words where the box is narrower (220px up to 1040 wide), so no width cuts it
-// mid-word ("Find a bill, issue or p": R-430 fix round 2, F3). Measured in the box's own font, again when the fonts land and on a resize;
-// the label a screen reader hears and the "/" hint stay as they are.
-const FIND_WORDS = ['Find a bill, issue or person', 'Bill, issue or person'];
+// every search box (the bar's, the one More lends it on a phone, the Search page's own) says one ask, parts.js FIND_WORDS: the whole ask
+// where it fits and fewer words where the box is narrower (the bar's box from 900 up to 1040 wide, the Search page's at 320), so no width
+// cuts it mid-word ("Find a bill, issue or p": R-430 fix round 2, F3; R-431 review STRUCT-9). Measured in the box's own font, after every
+// draw, again when the fonts land and on a resize; the label a screen reader hears and the "/" hint stay as they are.
 let pen = null;
-function fitFind() {
-  const box = $('findIn'); if (!box || !box.offsetWidth) return;   // a phone's tab bar, or Search's own page: no box on screen to fit
+function fitBox(box) {
+  if (!box || !box.offsetWidth) return;   // not on screen (a phone's bar; the bar's box on Search's own page)
   const s = getComputedStyle(box), room = box.clientWidth - parseFloat(s.paddingLeft) - parseFloat(s.paddingRight);
   pen ||= document.createElement('canvas').getContext('2d');
   if (!pen) return;
@@ -178,20 +278,41 @@ function fitFind() {
   const words = FIND_WORDS.find(w => pen.measureText(w).width + 2 <= room) || FIND_WORDS[FIND_WORDS.length - 1];
   if (box.placeholder !== words) box.placeholder = words;
 }
+function fitFind() { fitBox($('findIn')); fitBox($('srIn')); }
 document.fonts?.ready.then(fitFind); document.fonts?.addEventListener?.('loadingdone', fitFind);
 /** doorFor(rt, split) -> the door to light: the route's own; for a step, letter or ask page the door of the place Back goes to when that
- *  is Calendar, Bills, Issues or Search, else Home; always Home while the List Home's split is on screen. */
+ *  is Calendar, Bills, Issues, Search or More, else Home; always Home while the List Home's split is on screen. Sort new bills: the door of
+ *  the place Back goes to, else Bills (SORT_FROM). Search's own pages say 'search' here (the trail keeps it, so a step opened from Search
+ *  still says so); lightDoor() turns it into the door the width shows. */
 function doorFor(rt, split) {
-  if (!STEPPY.has(rt.name)) return doorName(rt.name);
+  const sort = rt.name === 'sort';
+  if (!STEPPY.has(rt.name) && !sort) return doorName(rt.name);
   if (split) return 'home';
   const t = backTarget(), e = t.steps > 0 ? trail.s[trail.i - t.steps] : null;
-  const from = e ? (e.door != null ? e.door : doorName(parse(e.h).name)) : 'home';
-  return FROM_DOORS.has(from) ? from : 'home';
+  const from = e ? (e.door != null ? e.door : doorName(parse(e.h).name)) : '';
+  return sort ? (SORT_FROM.has(from) ? from : 'bills') : FROM_DOORS.has(from) ? from : 'home';
+}
+// Search has no door of its own (R-431): on a phone it is reached from the More tab, which stays lit on its pages; on a laptop the bar's box
+// is the way in, and no door is lit
+const searchDoor = d => (d === 'search' ? (PHONE.matches ? 'more' : '') : d);
+
+// ---- the bar's one search box, lent to a page on a phone (R-431) ----
+// The bar is not shown under 900px, so a phone reaches search from the More page: it holds a slot, <div data-find></div>, and the frame puts
+// the bar's own box in it (the same box, with the same suggestions search.js gave it when the bar was drawn: never a second copy). On a
+// laptop, or on any page without a slot, the box is back in the bar, in its own place before the person button.
+let findForm = null, findHome = null, findNext = null;
+function placeFind() {
+  const f = findForm; if (!f) return;
+  const slot = PHONE.matches ? main.querySelector('[data-find]') : null;
+  if (slot) { if (f.parentNode !== slot) slot.appendChild(f); return; }
+  if (f.parentNode !== findHome) findHome.insertBefore(f, findNext);
 }
 function lightDoor(rt, door = doorName(rt.name)) {
-  document.querySelectorAll('#bar-slot [data-door]').forEach(a => { if (a.dataset.door === door) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
+  const d = searchDoor(door);
+  document.querySelectorAll('#bar-slot [data-door]').forEach(a => { if (a.dataset.door === d) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
   const box = $('findIn'); if (box && document.activeElement !== box) box.value = rt.name === 'search' ? rt.q.get('q') || '' : '';
-  const form = $('findForm'); if (form) { form.hidden = rt.name === 'search'; if (!form.hidden) fitFind(); }   // Search has its own big box; two boxes on one laptop page read as two different searches
+  const form = $('findForm'); if (form) form.hidden = rt.name === 'search';   // Search has its own big box; two boxes on one laptop page read as two different searches
+  fitFind();   // the box on show, the bar's or the Search page's, in words that fit it
 }
 
 // ---- the practice band: one quiet line at the very top ----
@@ -201,28 +322,32 @@ function drawBand() {
   const slot = $('band-slot');
   if (!slot.firstChild) {
     slot.innerHTML = `<aside class="band" aria-label="Practice copy"><div class="band-in"><span class="band-a"><b>Practice copy</b><span class="dot" aria-hidden="true">·</span><time id="bandNow"></time></span>
-      <span class="band-b"><span>You are <button type="button" class="band-l" id="bandMe" aria-haspopup="dialog" aria-expanded="false"></button></span><span class="dot" aria-hidden="true">·</span><span class="band-home" role="group" aria-label="Home, two ways">Home: <a id="bandGuide" data-home="guide">Guide</a><span aria-hidden="true"> · </span><a id="bandList" data-home="list">List</a></span></span></div></aside>`;
+      <span class="band-b"><span>You are <button type="button" class="band-l" id="bandMe" aria-haspopup="dialog" aria-expanded="false"></button></span><span class="dot" aria-hidden="true">·</span><span class="band-home" role="group" aria-label="Home, two ways">Home: <a id="bandGuide" data-home="guide">Guide</a><span aria-hidden="true"> · </span><a id="bandList" data-home="list">List</a></span><span class="dot" aria-hidden="true">·</span><a id="bandS7" class="band-s7" target="_blank" rel="noopener">Compare in staff7<span class="vh">, opens staff7 in a new tab</span>${ic('external-link', 'out')}</a></span></div></aside>`;
     $('bandMe').addEventListener('click', () => toggleMenu($('bandMe')));
     slot.querySelectorAll('[data-home]').forEach(a => a.addEventListener('click', e => { if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return; e.preventDefault(); setVariant(a.dataset.home); }));
   }
   $('bandNow').textContent = nowWords();
   $('bandMe').textContent = firstName(ctx.me);
+  // the one link to staff7 in staff8 (R-431): the same place there, as the same practice person, in a new tab, while both apps exist
+  $('bandS7').href = ctx.staff7(sevenOf(location.hash || '#/'));
   slot.querySelectorAll('[data-home]').forEach(a => { a.href = variantHref(a.dataset.home); if (a.dataset.home === ctx.homeVariant) a.setAttribute('aria-current', 'true'); else a.removeAttribute('aria-current'); });
 }
 
-// ---- the person menu: the practice person switch, and the places that live in staff7 ----
-const MORE = [['Team', 'users', '#/team'], ['Sort new bills', 'inbox', '#/issues/new'], ['Public words', 'globe', '#/public'], ['Legislators', 'user', '#/more/legislators'], ['My alerts', 'bell', '#/me/alerts'], ['Help', 'circle-help', '#/more/help']];
+// ---- the person menu: the practice person switch, then the person's own places (R-431: no "More in staff7"; the rest is on the More page) ----
+// Sign out is greyed, as staff7's initials menu has it (staff7/me_menu.js): the practice copy has nobody signed in; it is made real at the switch.
+const MINE = [['My alerts', 'bell', '#/alerts', 'alerts'], ['Help', 'circle-help', '#/help', 'help']];
+const SIGN_OUT_NOTE = 'Not in the practice copy';
 let menuBy = null;
 const switchHref = a => `${location.pathname}?demo=1&as=${encodeURIComponent(a.initials)}${ctx.homeVariant === 'list' ? '&home=list' : ''}#/`;
 function openMenu(by) {
   closeMenu(false); menuBy = by;
   const layer = document.createElement('div'); layer.className = 'menu-layer'; layer.id = 'meLayer';
-  layer.innerHTML = `<div class="scrim" data-close></div><div class="menu" id="meMenu" role="dialog" aria-label="Practice person, and more in staff7">
+  const here = parse().name;
+  layer.innerHTML = `<div class="scrim" data-close></div><div class="menu" id="meMenu" role="dialog" aria-label="Practice person, My alerts and Help">
     <div class="menu-top"><h2 class="kick" id="meH">Practice person</h2><button class="xbtn" type="button" data-close aria-label="Close">${ic('x')}</button></div>
     <ul class="menu-people" aria-labelledby="meH">${people.map(a => `<li><a href="${esc(switchHref(a))}"${a.id === ctx.me?.id ? ' aria-current="true"' : ''}>${avatar(a, { small: true })}<span>${esc(a.full_name)}</span>${a.id === ctx.me?.id ? ic('check') : ''}</a></li>`).join('')}</ul>
-    <h2 class="kick" id="moH">More in staff7</h2>
-    <ul class="menu-more" aria-labelledby="moH">${MORE.map(([n, i, h]) => `<li><a href="${esc(ctx.staff7(h))}">${ic(i)}<span>${n}</span></a></li>`).join('')}</ul>
-    <p class="menu-note">These open staff7, the earlier practice app, in a new tab, as ${esc(firstName(ctx.me))}.</p></div>`;
+    <ul class="menu-more">${MINE.map(([n, i, h, k]) => `<li><a href="${h}"${here === k ? ' aria-current="page"' : ''}>${ic(i)}<span>${n}</span></a></li>`).join('')}
+      <li><button type="button" class="menu-off" aria-disabled="true" aria-describedby="meOff">${ic('log-out')}<span>Sign out<small id="meOff">${SIGN_OUT_NOTE}</small></span></button></li></ul></div>`;
   outLinks(layer); document.body.appendChild(layer);
   by.setAttribute('aria-expanded', 'true');
   const m = $('meMenu'), r = by.getBoundingClientRect();
@@ -231,7 +356,10 @@ function openMenu(by) {
     if (r.left + r.width / 2 > innerWidth / 2) m.style.right = `${Math.max(12, Math.round(innerWidth - r.right))}px`; else m.style.left = `${Math.max(12, Math.round(r.left))}px`;
     m.style.maxHeight = `${Math.max(240, innerHeight - Math.round(r.bottom) - 24)}px`;
   }
-  layer.addEventListener('click', e => { if (e.target.closest('[data-close]')) closeMenu(); });
+  layer.addEventListener('click', e => {
+    if (e.target.closest('[data-close]')) closeMenu();
+    else if (e.target.closest('a[href^="#/"]')) setTimeout(() => closeMenu(false), 0);   // a place of this app opens and the menu goes (even when it is the page already showing)
+  });
   layer.addEventListener('focusout', e => { if (menuBy && e.relatedTarget && !layer.contains(e.relatedTarget)) closeMenu(false); });
   (m.querySelector('[aria-current]') || m.querySelector('a'))?.focus({ preventScroll: true });
 }
@@ -241,6 +369,12 @@ function closeMenu(refocus = true) {
 }
 const toggleMenu = by => (menuBy === by ? closeMenu() : openMenu(by));
 addEventListener('pointerdown', e => { if (menuBy && !e.target.closest?.('#meLayer') && !menuBy.contains(e.target)) closeMenu(false); });
+// a page may offer the same menu from its own control (the More page's "You" row on a phone, where the bar and its circle are not shown):
+// <button type="button" data-menu aria-haspopup="dialog" aria-expanded="false">
+addEventListener('click', e => {
+  const b = e.target.closest?.('[data-menu]'); if (!b || !main.contains(b) || e.button !== 0) return;
+  e.preventDefault(); toggleMenu(b);
+});
 
 // ---- the toast: one line, with Undo when the act can be taken back; it belongs to its page and never covers the filled button ----
 // Going to another page closes it, so it never covers the next page and its Undo never acts on a letter no longer in view (R-430 CHK-8).
@@ -430,7 +564,9 @@ function putFields(saved) {
  *  and open folds kept. fields (the minute, a resize): what was typed and not yet sent goes back in (putFields). */
 function draw({ soft = false, fields = false } = {}) {
   if (unknown) { const pg = peoplePage(); $('bar-slot').innerHTML = ''; main.innerHTML = pg.html; document.title = `${pg.title} · ${SITE}`; document.documentElement.dataset.ready = '1'; return; }
-  const rt = parse(), split = splitFor(rt), wasList = $('splitList');
+  const moved = soft ? '' : oldAddress(parse());
+  if (moved) { try { history.replaceState(history.state, '', moved); } catch { /* the old address stays; the page below is still staff8's */ } }
+  const rt = moved && location.hash !== moved ? { ...parse(moved), hash: location.hash } : parse(), split = splitFor(rt), wasList = $('splitList');
   const keep = { y: scrollY, listTop: wasList ? wasList.scrollTop : null, focus: soft ? focusNow() : null, fields: soft && fields ? takeFields() : null,
     folds: soft ? [...main.querySelectorAll('details')].map(d => d.open) : null };
   ctx.phone = PHONE.matches; ctx.inPane = split;
@@ -443,6 +579,7 @@ function draw({ soft = false, fields = false } = {}) {
   // a page with nothing to come back to (the frame's own, or a page's "... not found"): the next page's Back skips it (R-430 CODE-6)
   if (entry) { if (!soft && pg.name) entry.name = pg.name; entry.dead = !!pg.gone || /\bnot found\b/i.test(pg.title || ''); }
   main.innerHTML = split ? `<div class="split"><aside class="split-list" id="splitList" aria-label="Your steps"></aside><section class="split-pane" id="splitPane">${pg.html}</section></div>` : pg.html;
+  placeFind();
   main.dataset.route = rt.name; main.classList.toggle('enter', !soft && !first);
   document.title = `${pg.title || SITE} · ${SITE}`;
   const door = doorFor(rt, split); lightDoor(rt, door); if (entry) entry.door = door;
@@ -522,12 +659,16 @@ function boot() {
 }
 async function start() {
   if (!DEMO) throw new Error('staff8 is practice-only');   // the second lock, before anything is loaded
+  const own8 = Promise.all(Object.values(OWN).map(([load, names]) => load().then(m => { for (const n of names) PAGES[n] = m; },
+    e => { console.error(e); for (const n of names) PAGES[n] = { page: () => broke() }; })));
   await DB.init(); await DB.loadAll();
+  await own8;
   await DB.chairAsks().catch(() => {});   // as staff7: a teammate's recorded ask is known (the practice copy answers with none)
   // The Legislature names some committees with "&" ("Water & Land"); the app says "and" (staff7 leg_data plain). Said once here, at the
   // source, so every page that names a committee from S.committees reads the same. Only this page's copy of the data changes.
   for (const c of Object.values(S.committees || {})) if (c && typeof c.name === 'string') c.name = c.name.replace(/\s*&\s*/g, ' and ');
   seedAsks();                            // the practice copy's chair ask (Kevin, SB 2175)
+  practiceNoLead();                      // R-431 review STRUCT-5: two practice bills nobody leads, so Take it and Give to… can be tried (practice.js)
   boot(); seedPublicV7();                 // the person (?as=), then public mode's practice rules, as staff7's start
   ctx.homeVariant = readVariant();
   wireToast();

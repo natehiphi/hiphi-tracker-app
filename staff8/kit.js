@@ -46,7 +46,7 @@ export function page(route, ctx) {
       item("kind: 'hot' (the filled button, urgent)", btn({ label: 'File', kind: 'quiet', act: 'kit', attrs: 'style="background:var(--coral);color:var(--white);border-color:var(--coral)"' })),
       item("kind: 'quiet'", btn({ label: 'Send back', kind: 'quiet', act: 'kit' })),
       item("kind: 'link' (lines up with the text above it)", `<p class="sub">Two letters are waiting on others.</p>${btn({ label: 'Open the bill', kind: 'link', href: '#/kit' })}`),
-      item('href: ctx.staff7(hash): the frame opens it in a new tab, marked', btn({ label: 'Open it in staff7', kind: 'link', href: ctx.staff7('#/team') })),
+      item('href: ctx.place(hash7): a staff7 address from staff7’s data modules (a row’s href) made staff8’s own place', btn({ label: 'Open Team', kind: 'link', href: ctx.place('#/team') })),
       item("quiet, icon: 'file-text'", btn({ label: 'Open the letter', kind: 'quiet', icon: 'file-text', act: 'kit' })),
       item('quiet, newTab: true', btn({ label: 'Open capitol.hawaii.gov', kind: 'quiet', href: '#/kit', newTab: true })),
       item('quiet, big: true', btn({ label: 'I filed it', kind: 'quiet', big: true, act: 'kit' })),

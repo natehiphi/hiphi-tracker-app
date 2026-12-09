@@ -54,3 +54,9 @@
   .bl-rows .bl-next { order: 5; }
   .bl-rows .bl-lead { order: 6; margin-left: auto; }
 }
+
+/* R-431: "Sort 38 new bills", above the filters, for the people who sort */
+.bills .bl-sort { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--s3); margin-top: var(--s4); }
+.bills .bl-sort a { display: inline-flex; align-items: center; gap: var(--s2); min-height: var(--tap); font-weight: 600; }
+.bills .bl-sort a svg:last-child { width: 16px; height: 16px; }
+.bills .bl-sort-s { color: var(--mut); font-size: var(--t-16); }

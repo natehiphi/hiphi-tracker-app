@@ -51,9 +51,9 @@
 .iss .iss-rows .row-s .state { font-size: var(--t-16); }
 .iss .iss-rest { color: var(--mut); font-weight: 400; }
 .iss .iss-list .row-r .av { vertical-align: middle; }
-.iss .iss-staff7 { display: flex; align-items: center; gap: var(--s2); margin-top: var(--s6); padding: 0 var(--s3); color: var(--mut); font-size: var(--t-16); }
-.iss .iss-staff7 svg { width: 16px; height: 16px; }
-.iss .iss-staff7 a { display: inline-flex; align-items: center; min-height: var(--tap); }
+.iss .iss-back { display: flex; align-items: center; gap: var(--s2); margin-top: var(--s6); padding: 0 var(--s3); color: var(--mut); font-size: var(--t-16); }
+.iss .iss-back svg { width: 16px; height: 16px; }
+.iss .iss-back a { display: inline-flex; align-items: center; min-height: var(--tap); }
 .iss .iss-g .iss-more { padding: 0 var(--s2); }
 
 /* ---------------------------------------------------------------- the picked page: the head */
@@ -127,7 +127,7 @@
 .iss .iss-add-f label { font-size: var(--t-16); }
 .iss .iss-add-f .acts { margin-top: var(--s1); }
 .iss .iss-hint { color: var(--mut); font-size: var(--t-16); }
-.iss .iss-pane .iss-staff7 { margin-top: var(--s7); padding: 0; }
+.iss .iss-pane .iss-back { margin-top: var(--s7); padding: 0; }
 
 /* ---------------------------------------------------------------- the session page */
 .iss .iss-when { color: var(--ink); font-weight: 400; }
@@ -159,6 +159,108 @@
   .iss .iss-track b { display: inline; margin-right: var(--s2); }
 }
 
+/* ---------------------------------------------------------------- R-431: Start a new issue, the Drafts group, a draft's page, the edits */
+/* the list's head: its title and Start a new issue on one line, the button under the title when the column is narrow */
+.iss .iss-hrow { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s2) var(--s4); }
+.iss .iss-hrow .btn { padding: 0 var(--s4); font-size: var(--t-16); }
+.iss .iss-dmark { color: var(--mut); }
+.iss .iss-dmark svg { width: 15px; height: 15px; }
+
+/* the form */
+.iss .iss-form { display: grid; gap: var(--s6); max-width: 40em; margin-top: var(--s2); }
+.iss .iss-f { display: grid; gap: var(--s2); min-width: 0; margin: 0; padding: 0; border: 0; }
+.iss .iss-f > label, .iss .iss-f > legend { font-size: var(--t-17); font-weight: 600; }
+.iss .iss-f > legend { padding: 0; margin-bottom: var(--s2); }
+.iss .iss-req { margin-left: var(--s2); font-size: var(--t-14); font-weight: 400; color: var(--mut); }
+.iss .iss-f input[type=text] { width: 100%; }
+.iss .iss-tops { display: flex; flex-wrap: wrap; gap: var(--s2); }
+.iss .iss-topic { display: inline-flex; align-items: center; gap: var(--s2); min-height: var(--tap); padding: 0 var(--s4); border: 1px solid var(--edge); border-radius: var(--r-pill);
+  background: var(--card); font-weight: 400; cursor: pointer; transition: background var(--fast), border-color var(--fast); }
+.iss .iss-topic:hover { border-color: var(--green); }
+.iss .iss-topic:has(input:checked) { border-color: var(--green); background: var(--gsoft); color: var(--green); font-weight: 600; }
+.iss .iss-topic:has(input:focus-visible) { outline: var(--focus); outline-offset: var(--focus-off); }
+.iss .iss-topic input:focus-visible { outline: none; }
+/* the browser's own radio margin (3px above, none below) sat each round button 1.5px under its words (R-431 review CR-12) */
+.iss .iss-topic input { margin: 0; }
+/* Add a description (can wait): the folded field's one control, at the left like the labels (a grid would stretch it) */
+.iss .iss-descgo { justify-items: start; }
+.iss .iss-new-acts { margin-top: 0; }
+/* a field's problem: an icon and words (never colour alone) */
+.iss .iss-err { display: flex; align-items: flex-start; gap: var(--s2); color: var(--coral-2); font-size: var(--t-16); font-weight: 600; text-wrap: pretty; }
+.iss .iss-err[hidden] { display: none; }
+.iss .iss-err svg { flex: none; width: 18px; height: 18px; margin-top: 2px; }
+.iss .iss-err a { color: var(--green); font-weight: 600; }
+
+/* a draft's mark under its name */
+.iss .iss-draft { display: inline-flex; align-items: center; gap: var(--s2); margin-top: var(--s3); padding: 2px var(--s3); border: 1px dashed var(--edge); border-radius: var(--r-pill); color: var(--mut); font-size: var(--t-16); }
+.iss .iss-draft b { color: var(--ink); font-weight: 600; }
+.iss .iss-draft svg { width: 16px; height: 16px; }
+
+/* Before it goes public: four lines, each ticked from the data */
+.iss .iss-check { margin-top: var(--s5); padding: var(--s5) var(--s6); background: var(--card); border: 1px solid var(--line); border-radius: var(--r-card); max-width: 54em; }
+.iss .iss-check-h { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: var(--s1) var(--s4); }
+.iss .iss-check-h .iss-sec-h { margin-bottom: 0; }
+.iss .iss-count { color: var(--mut); font-size: var(--t-16); }
+.iss .iss-ck-intro { margin: var(--s1) 0 var(--s3); }
+.iss .iss-ck { padding: var(--s4) 0; border-top: 1px solid var(--line); }
+.iss .iss-ck-h { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s1) var(--s3); }
+.iss .iss-ck-h h3 { font: 600 var(--t-17)/1.3 var(--sans); }
+.iss .iss-ck-h .btn.link { margin-left: auto; }
+.iss .iss-tick { display: inline-grid; color: var(--mut); }
+.iss .iss-tick.on { color: var(--green); }
+.iss .iss-tick svg { width: 20px; height: 20px; }
+.iss .iss-saved { display: inline-flex; align-items: center; gap: var(--s1); color: var(--green); font-size: var(--t-14); font-weight: 600; }
+.iss .iss-saved[hidden] { display: none; }
+.iss .iss-saved svg { width: 15px; height: 15px; }
+.iss .iss-ck-b { display: grid; gap: var(--s2); margin-top: var(--s2); padding-left: calc(20px + var(--s3)); min-width: 0; }
+.iss .iss-tpl { display: grid; gap: var(--s3); }
+.iss .iss-tp { display: grid; gap: var(--s1); }
+.iss .iss-tp label { font-size: var(--t-16); }
+.iss .iss-tp input { width: 100%; }
+.iss .iss-close { display: flex; align-items: flex-start; gap: var(--s2); padding-top: var(--s4); border-top: 1px solid var(--line); font-weight: 600; text-wrap: pretty; }
+.iss .iss-close.ok { color: var(--green); }
+.iss .iss-close svg { flex: none; width: 20px; height: 20px; margin-top: 1px; }
+.iss .iss-rm { margin-top: var(--s2); }
+.iss .iss-ready { display: grid; justify-items: start; gap: var(--s2); margin-top: var(--s5); }
+.iss .iss-ready:empty { display: none; }
+
+/* the edits: the lead, the public words, the goal, the points (a quiet card under what they change) */
+.iss .iss-edit { display: grid; gap: var(--s2); margin-top: var(--s4); padding: var(--s4) var(--s5); max-width: 46em; background: var(--card); border: 1px solid var(--line); border-radius: var(--r-box); }
+.iss .iss-edit > label { font-size: var(--t-16); }
+.iss .iss-edit select { width: fit-content; min-width: 14em; }
+.iss .iss-edit .acts { margin-top: var(--s1); }
+.iss .iss-kv .iss-edit { margin-top: 0; }
+.iss .iss-pubw { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--s3); margin-top: var(--s2); color: var(--mut); font-size: var(--t-16); }
+.iss .iss-pubw > svg { width: 16px; height: 16px; }
+.iss .iss-by { color: var(--mut); }
+
+/* a section's heading with its one tool (Bills: Change the bills, Done) */
+.iss .iss-sec-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s2) var(--s4); margin-bottom: var(--s3); }
+.iss .iss-sec-top .iss-sec-h { margin-bottom: 0; }
+
+/* About this issue */
+.iss .iss-kv { background: var(--card); border: 1px solid var(--line); border-radius: var(--r-card); max-width: 54em; }
+.iss .iss-kv > div { display: grid; grid-template-columns: 10em minmax(0, 1fr); gap: var(--s2) var(--s5); padding: var(--s4) var(--s5); }
+.iss .iss-kv > div + div { border-top: 1px solid var(--line); }
+.iss .iss-kv dt { font-weight: 600; }
+.iss .iss-kv dd { min-width: 0; display: grid; gap: var(--s1); justify-items: start; }
+.iss .iss-to { display: block; margin-top: 2px; font-size: var(--t-14); font-weight: 400; color: var(--mut); }
+.iss .iss-pts { list-style: disc; padding-left: 1.2em; display: grid; gap: var(--s1); text-wrap: pretty; }
+.iss .iss-none-w { color: var(--mut); }
+.iss .iss-text { text-wrap: pretty; overflow-wrap: anywhere; }
+.iss .iss-acts-s { margin-top: 0; gap: 0 var(--s5); }
+
+/* Change the bills: find a bill and put it on; each bill on the issue with Take off */
+.iss .iss-put { display: grid; gap: var(--s2); margin-bottom: var(--s5); padding: var(--s4) var(--s5); background: var(--card); border: 1px solid var(--line); border-radius: var(--r-card); }
+.iss .iss-put > label { font-size: var(--t-17); }
+.iss .iss-put-f { max-width: 30em; }
+.iss .iss-on { background: var(--card); border: 1px solid var(--line); border-radius: var(--r-card); overflow: hidden; }
+.iss .iss-on > li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s2) var(--s4); padding: var(--s3) var(--s4); }
+.iss .iss-on > li + li { border-top: 1px solid var(--line); }
+.iss .iss-on-m { display: grid; gap: 2px; min-width: 0; flex: 1 1 15em; }
+.iss .iss-on-s { color: var(--mut); font-size: var(--t-16); text-wrap: pretty; }
+.iss .iss-res { margin-top: var(--s2); background: var(--paper); }
+
 /* ---------------------------------------------------------------- a phone, and a narrow page */
 @container page (max-width: 560px) {
   .iss .iss-h { font-size: var(--t-28); }
@@ -166,12 +268,22 @@
   .iss .iss-say { font-size: var(--t-17); }
   .iss .iss-acts .btn { width: 100%; white-space: normal; }   /* the quiet step button too: "Resubmit testimony · HB 1562" ran 17px off a 320 screen */
   .iss .iss-bill { padding: var(--s3) var(--s4); }
+  .iss .iss-check { padding: var(--s4); }
+  .iss .iss-ck-b { padding-left: 0; }
+  .iss .iss-ready .btn, .iss .iss-new-acts .btn { width: 100%; white-space: normal; }
+  .iss .iss-kv > div { grid-template-columns: minmax(0, 1fr); gap: var(--s1); padding: var(--s4); }
+  .iss .iss-edit, .iss .iss-put { padding: var(--s4); }
+  .iss .iss-edit select { width: 100%; min-width: 0; }
 }
 @media (max-width: 899px) {
   .iss .iss-seg { min-height: var(--tap); padding: 0 var(--s3); }
   .iss .iss-head { padding: 0; }
   .iss .iss-title { font-size: var(--t-28); }
+  /* a team note's bill number ("SB 11") is a link on its own, not words in a sentence, so it gets a 44px target on a phone (BUILD.md
+     section 2; R-431 checker I-2: it measured 22px). The negative margins give the extra height back, so the line and the note look
+     exactly as before; position: relative keeps the note's words below from taking the taps in the grown part. */
+  .iss .iss-nt-h a { position: relative; display: inline-flex; align-items: center; min-height: var(--tap); margin-block: calc((1lh - var(--tap)) / 2); }
 }
 @media (prefers-reduced-motion: reduce) {
-  .iss .iss-chev, .iss .iss-seg, .iss .iss-bill { transition: none; }
+  .iss .iss-chev, .iss .iss-seg, .iss .iss-bill, .iss .iss-topic { transition: none; }
 }

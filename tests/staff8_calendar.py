@@ -16,18 +16,28 @@
 # HB 1523 is said the letter page's way, the main approvers then the stand-ins in brackets, avatars in that order (C2); the week's
 # sentence names Thursday's deadline (C3, laptop and phone); the folded day's earlier and later links read "Tue" in the week and
 # "Thu, Mar 12" across it (C4).
+# R-431 (LINKS): no Calendar page links to staff7 or names it; the hearing page's committee names its lawmakers, each opening their own
+# page in staff8 (#/lawmaker/<id>).
+# R-431 check L1: on a coming hearing an admin (NT, JS) has "Add a teammate" under who is going, as staff7's hearing page has: a fold of
+# the team's names, the viewer first; a name puts that person on the list (said in a toast, with Undo) and again takes them off; the fold
+# stays open and the name keeps the focus through the redraw; Escape closes the fold and stays. Nobody else sees it.
+# R-431 fix round (WALKL-1, WALKA-1): a bill we only monitor, or with no position, has no testimony planned (the steps hold no write step
+# for it), so it is never a testimony time on the week, nor a letter that "you" write: its hearing still shows, as a hearing. Here staff8
+# differs from staff7 on purpose: staff7's week lists a testimony time for those bills although its steps hold none, so the match below
+# leaves them out of staff7's testimony times. Every letter on the week is a planned one, and every letter that waits on the viewer's
+# writing is a step of theirs. James's SB 17 hearing page says "No testimony is planned for this hearing." in the bill page's words.
 #   python3 tests/staff8_calendar.py [base] [--quick] [--shots]
-#   base defaults to http://127.0.0.1:8871 ; --quick is KR only at 1440x900 and 390x844 ; --shots saves the pages into shots-r430/calendar/
+#   base defaults to http://127.0.0.1:8872 ; --quick is KR only at 1440x900 and 390x844 ; --shots saves the pages into shots-r431/links/calendar-*
 import os, re, sys
 from playwright.sync_api import sync_playwright
 
 args = [a for a in sys.argv[1:] if not a.startswith('--')]
 QUICK, SHOTS = '--quick' in sys.argv, '--shots' in sys.argv
-BASE = (args[0] if args else 'http://127.0.0.1:8871').rstrip('/')
+BASE = (args[0] if args else 'http://127.0.0.1:8872').rstrip('/')
 PEOPLE = ['KR'] if QUICK else ['NT', 'KR', 'JS', 'JM', 'KV', 'MR']
 SIZES = [(1440, 900), (390, 844)] if QUICK else [(1440, 900), (1280, 800), (390, 844)]
 THIS, NEXT = '2026-03-16', '2026-03-23'   # the practice clock stands at Mon 16 Mar 2026, 9:00 AM in Honolulu
-SHOT_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'shots-r430', 'calendar')
+SHOT_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'shots-r431', 'links')
 
 res = []
 def ok(c, m):
@@ -50,18 +60,38 @@ CHECK = """() => { const main = document.querySelector('main'), seen = e => { co
   return { side: document.documentElement.scrollWidth - innerWidth, h1: [...main.querySelectorAll('h1')].filter(seen).map(h => h.innerText.trim()),
     filled: [...document.querySelectorAll('.btn.filled')].filter(b => seen(b) && inView(b)).map(b => b.innerText.trim()),
     small: [...main.querySelectorAll('a, button, summary')].filter(e => seen(e) && !inline(e) && e.getBoundingClientRect().height < 43.5).map(e => (e.className || e.tagName) + ' "' + e.innerText.trim().slice(0, 30) + '" ' + Math.round(e.getBoundingClientRect().height)),
-    banned: (words.match(/\\bvap(e|es|ing)\\b/gi) || []).length, amp: (words.match(/[^\\s]* & [^\\s]*/g) || []).slice(0, 3), title: document.title }; }"""
+    banned: (words.match(/\\bvap(e|es|ing)\\b/gi) || []).length, amp: (words.match(/[^\\s]* & [^\\s]*/g) || []).slice(0, 3), title: document.title,
+    s7: [...main.querySelectorAll('a[href*="staff7"]')].length, words7: /staff7/i.test(words) }; }"""
 # staff7's own calendar model for the same person, view and week, beside what staff8's week shows
 XCHECK = """async ([who, w]) => {
-  const [{ calendarModel }, { stepsFor }, { S }] = await Promise.all([import('/staff7/calendar.js'), import('/staff7/steps.js'), import('/staff6/data.js')]);
+  const [{ calendarModel }, { stepsFor }, { S }, { draftFor }] = await Promise.all([import('/staff7/calendar.js'), import('/staff7/steps.js'), import('/staff6/data.js'), import('/staff7/bill_words.js')]);
+  // WALKL-1: only letters the steps plan (a position other than Monitor, or a letter sent, sent back or filed) are testimony times
+  const planned = r => (!!r.b.position && r.b.position !== 'monitor') || (d => !!d && (d.status === 'filed' || !!d.submitted_at || !!d.review_note))(draftFor(r.h, r.b));
   const me = window.__staff8.ctx.me, people = S.advocates.filter(a => a.is_active !== false), q = new URLSearchParams();
   if (who) q.set('who', who === 'everyone' ? 'all' : who); if (w) q.set('w', w);   // staff7 calls Everyone 'all'
   const m = calendarModel({ me, open: stepsFor(me), rt: { r: 'calendar', name: 'calendar', id: '', parts: [], q }, people, phone: false }).weekOf;
   const num = b => String(b.bill_number).replace(/\\s/g, ''), last = a => decodeURIComponent(a.getAttribute('href').split('?')[0].split('/').pop());
-  const want = { mon: m.mon, hear: m.sits.map(s => `${s.h.id}@${s.day}`).sort(), due: [...new Set(m.tds.flatMap(g => g.rows.map(r => `t-${num(r.b)}-${r.h.id}`)))].sort() };
+  const want = { mon: m.mon, hear: m.sits.map(s => `${s.h.id}@${s.day}`).sort(), due: [...new Set(m.tds.flatMap(g => g.rows.filter(planned).map(r => `t-${num(r.b)}-${r.h.id}`)))].sort() };
   const got = { hear: [...document.querySelectorAll('main .cal-wk a.cal-hr')].map(a => `${last(a)}@${a.closest('.cal-day').getAttribute('aria-labelledby').slice(3)}`).sort(),
     due: [...document.querySelectorAll('main .cal-wk a.cal-lt')].map(last).sort() };
   return { want, got }; }"""
+
+# WALKL-1, WALKA-1: on the person's own week, every letter is planned (the rule written here on its own, from the steps) and every open
+# letter waiting on the viewer's writing is a write step of theirs; on the screen no letter is a bill with no testimony planned
+PLANNED = """async () => { const ctx = window.__staff8.ctx, { S } = await import('/staff6/data.js'), { draftFor } = await import('/staff7/bill_words.js'), C = await import('/staff8/calendar_model.js');
+  const steps = ctx.steps(), me = ctx.me.id, probs = [], takes = b => !!b && !!b.position && b.position !== 'monitor';
+  const sent = (b, h) => { const d = h ? draftFor(h, b) : null; return !!d && (d.status === 'filed' || !!d.submitted_at || !!d.review_note); };
+  const num = b => String(b.bill_number).replace(/\\s/g, ''), wm = C.weekModel(ctx, C.whoFrom('', ctx));
+  for (const L of wm.letters) {
+    if (!takes(L.b) && !sent(L.b, L.h)) probs.push(`no testimony planned: ${num(L.b)}`);
+    if (L.open && L.ids.includes(me) && ['not-started', 'writing', 'sent-back'].includes(L.st.base) && !steps.some(s => (s.kind === 'write' || s.kind === 'resubmit') && s.bill && s.bill.id === L.b.id && s.hearing && String(s.hearing.id) === String(L.h.id)))
+      probs.push(`yours to write with no write step: ${num(L.b)}`); }
+  for (const a of document.querySelectorAll('main a.cal-lt')) { const k = /t-([A-Za-z]+\\d+)-([^?]+)/.exec(decodeURIComponent(a.getAttribute('href') || '')); if (!k) continue;
+    const b = (S.bills || []).find(x => num(x) === k[1]), h = (S.hearings || []).find(x => String(x.id) === k[2]);
+    if (b && !takes(b) && !sent(b, h)) probs.push(`on screen: ${k[1]}`); }
+  return { probs, n: wm.letters.length, lt: [...document.querySelectorAll('main a.cal-lt .cal-no')].map(e => e.innerText.trim()),
+    hr: [...document.querySelectorAll('main a.cal-hr')].map(a => (a.getAttribute('title') || '') + ' ' + a.innerText).join(' | ') }; }"""
+MONITOR = {'JM': ['SB 17'], 'NT': ['HB 1878', 'HB 1864']}   # bills we only monitor with a hearing this week: hearings, never testimony
 
 def check(pg, errs, bad, tag, h, phone):
     c = pg.evaluate(CHECK)
@@ -74,13 +104,14 @@ def check(pg, errs, bad, tag, h, phone):
     if phone and c['small']: probs.append('under 44px: ' + '; '.join(c['small'][:6]))
     if c['banned']: probs.append(f"a banned word for e-cigarettes {c['banned']} times")
     if c['amp']: probs.append(f"'&' in {c['amp']}")
+    if c['s7'] or c['words7']: probs.append('links to staff7 or names it')   # R-431: nothing in staff8 links to staff7
     ok(not probs, f"{tag} {h}" + (f" [{c['h1'][0]}]" if len(c['h1']) == 1 else '') + (': ' + ' ;; '.join(probs) if probs else ''))
     del errs[:]; del bad[:]
 
 def shot(pg, name, full=False):
     if SHOTS:
         pg.evaluate(FONTS); pg.wait_for_timeout(250)
-        pg.screenshot(path=os.path.join(SHOT_DIR, name), full_page=full)
+        pg.screenshot(path=os.path.join(SHOT_DIR, 'calendar-' + name), full_page=full)
 
 def same_week(pg, tag, who, w):
     x = pg.evaluate(XCHECK, [who, w])
@@ -143,6 +174,9 @@ def fixes(pg, errs, bad, tag, wide):
        f"{tag} WALKH-4, S2, C11: no 'Open the letter' on the hearing page, at most two actions a row, the issue in Background ({t['open']}, {t['acts']}, {t['issRow']}, {t['issBg']})")
     ok(t['tx'].count('1:10 PM') == 1 and t['room'] == 1 and t['late'] == 1, f"{tag} C6: the hearing page says the time, the room and Late once each ({t['tx'].count('1:10 PM')}, {t['room']}, {t['late']})")
     ok(t['heavy'] == 0 and t['rh'], f"{tag} C8 and headings: state words regular, the box heading in Fraunces ({t['heavy']}, {t['rh']})")
+    # R-431: the committee's chair, vice chair and members each open the lawmaker's own page in staff8, in this tab
+    lm = pg.evaluate("() => [...document.querySelectorAll('main .cal-cm a')].filter(a => !/^tel:/.test(a.getAttribute('href'))).map(a => [a.getAttribute('href'), a.target || ''])")
+    ok(lm and all(re.match(r'^#/lawmaker/[^/?#]+$', h) and not tg for h, tg in lm), f"{tag} R-431: the committee's lawmakers open #/lawmaker/<id> ({len(lm)}: {[h for h, _ in lm[:2]]})")
     pg.evaluate(GO, f'#/calendar/due/{DUE}'); check(pg, errs, bad, tag, f'#/calendar/due/{DUE}', False); t = pg.evaluate(PAGE)
     ok(t['open'] == 0 and t['card'] == 1 and t['late'] == 1, f"{tag} WALKH-4, S2: the picked testimony has one action and no 'Open the letter'; Late once ({t['open']}, {t['card']}, {t['late']})")
     # S11: a bill page's link to a hearing opens the Calendar's page, and Back goes back to the bill
@@ -150,6 +184,37 @@ def fixes(pg, errs, bad, tag, wide):
     st = pg.evaluate("() => ({ fold: !!document.querySelector('main .cal-fold'), h1: document.querySelector('main h1')?.innerText })")
     back = pg.evaluate(BACK)
     ok(st['fold'] and st['h1'] == 'Senate Health and Human Services' and back.startswith('#/bill/'), f'{tag} S11: #/hearing/<id> from a bill page is the folded Calendar page, and Back returns to the bill ({st}, {back})')
+
+# R-431 check L1: an admin's "Add a teammate" on today's coming hearing (TODAY_H, 1:10 PM)
+ADD = """t => { const d = document.querySelector('#calAdd'), b = t && document.getElementById(t), on = !!document.querySelector('#toast.on');
+  return { add: !!d, open: !!d && d.open, sum: d ? d.querySelector('summary').innerText.trim() : '', who: document.querySelector('#calGoingWho')?.innerText || '',
+    chips: d ? d.querySelectorAll('.cal-addn').length : 0, people: window.__staff8.ctx.people.length, me: d ? (d.querySelector('.cal-addn')?.textContent || '').trim() : '',
+    pressed: b ? b.getAttribute('aria-pressed') : null, focus: document.activeElement?.id || document.activeElement?.tagName || '', hash: location.hash,
+    toast: on ? document.querySelector('#toastMsg').innerText : '', undo: on && !document.querySelector('#toastUndo').hidden }; }"""
+PRESSED = "([t, v]) => document.getElementById(t)?.getAttribute('aria-pressed') === v"
+def add_mate(pg, errs, bad, tag, who, phone, snap):
+    h = f'#/calendar/hearing/{TODAY_H}'
+    pg.evaluate(GO, h); admin = pg.evaluate('() => !!window.__staff8.ctx.me.is_admin'); s = pg.evaluate(ADD, None)
+    if not admin:
+        ok(not s['add'], f'{tag} L1: Add a teammate is for an admin only (not shown to {who})'); return
+    ok(s['add'] and not s['open'] and s['sum'] == 'Add a teammate' and s['chips'] >= s['people'] and s['me'].endswith('(you)'),
+       f"{tag} L1: an admin has Add a teammate under who is going, folded, with the whole team, the viewer first ({s['chips']} names, first {s['me']!r})")
+    before = s['who']
+    pg.click('#calAdd > summary')
+    t = pg.evaluate("() => [...document.querySelectorAll('#calAdd .cal-addn')].find(b => b.getAttribute('aria-pressed') === 'false' && !b.textContent.includes('(you)'))?.id || ''")
+    first = pg.evaluate("t => (document.getElementById(t)?.textContent || '').trim().split(' ')[0]", t)
+    pg.click('#' + t); pg.wait_for_function(PRESSED, arg=[t, 'true'], timeout=5000); s = pg.evaluate(ADD, t)
+    ok(s['open'] and s['focus'] == t and first in s['who'] and s['toast'].startswith(f'{first} is going to the ') and s['undo'] and '&' not in s['toast'],
+       f"{tag} L1: picking {first} puts them on the list, said with Undo; the fold stays open and the name keeps the focus ({s['who']} / {s['toast']})")
+    check(pg, errs, bad, tag, h + ' with Add a teammate open', phone)
+    if snap: shot(pg, f"{'phone' if phone else 'laptop'}-add-teammate-{who}.png")
+    pg.click('#toastUndo'); pg.wait_for_function(PRESSED, arg=[t, 'false'], timeout=5000); s = pg.evaluate(ADD, t)
+    ok(s['who'] == before and s['open'], f"{tag} L1: Undo takes {first} off the list again ({s['who']})")
+    pg.click('#' + t); pg.wait_for_function(PRESSED, arg=[t, 'true'], timeout=5000)
+    pg.click('#' + t); pg.wait_for_function(PRESSED, arg=[t, 'false'], timeout=5000); s = pg.evaluate(ADD, t)
+    ok(s['who'] == before and s['toast'].startswith(f'{first} is not going to the ') and s['undo'], f"{tag} L1: picking {first} again takes them off, with Undo ({s['toast']})")
+    pg.focus('#' + t); pg.keyboard.press('Escape'); pg.wait_for_timeout(150); s = pg.evaluate(ADD, t)
+    ok(not s['open'] and s['hash'] == h and s['focus'] == 'SUMMARY', f"{tag} L1: Escape closes the fold and stays on the hearing (focus {s['focus']})")
 
 if SHOTS: os.makedirs(SHOT_DIR, exist_ok=True)
 with sync_playwright() as p:
@@ -183,6 +248,23 @@ with sync_playwright() as p:
                 elif snap and v == '' and not wk: shot(pg, f'{size}-week-mine-{who}.png')
 
             pg.evaluate(GO, '#/calendar')
+            pl = pg.evaluate(PLANNED)
+            ok(not pl['probs'], f"{tag} WALKL-1/WALKA-1: every letter on the week is planned, and every one waiting on my writing is my write step ({pl['n']} letters){': ' + '; '.join(pl['probs'][:3]) if pl['probs'] else ''}")
+            if not phone:
+                for no in MONITOR.get(who, []):
+                    ok(no not in pl['lt'] and no in pl['hr'], f"{tag} WALKL-1/WALKA-1: {no}, a bill we only monitor, shows as a hearing and never as testimony due ({pl['lt']})")
+            if who == 'JM' and (w, hgt) == (1440, 900):
+                # James's SB 17 hearing: no testimony planned, in the bill page's words; its old testimony address says the same, with no clock
+                hid = pg.evaluate("() => { const S = window.__staff8.ctx.S, b = S.bills.find(b => b.bill_number.replace(/\\s/g, '') === 'SB17'); return S.hearings.find(h => h.bill_id === b.id && new Date(h.scheduled_at) > Date.now()).id; }")
+                pg.evaluate(GO, f'#/calendar/hearing/{hid}'); check(pg, errs, bad, tag, f'#/calendar/hearing/{hid}', phone)
+                t = pg.evaluate("() => document.querySelector('main .cal-hearing')?.innerText || ''")
+                ok('No testimony is planned for this hearing.' in t and 'We monitor this bill, so no testimony is planned.' in t and 'write it' not in t and 'Not started' not in t and 'See where it stands' not in t,
+                   f'{tag} WALKL-1: the SB 17 hearing says no testimony is planned, in the bill page\'s words, with no writer and no state [{t[:160]!r}]')
+                if snap: shot(pg, 'laptop-hearing-monitor-JM.png', full=True)
+                pg.evaluate(GO, f'#/calendar/due/t-SB17-{hid}'); check(pg, errs, bad, tag, f'#/calendar/due/t-SB17-{hid}', phone)
+                d = pg.evaluate("() => ({ t: document.querySelector('main .cal-due')?.innerText || '', clock: !!document.querySelector('main .cal-due .card-clock') })")
+                ok('We monitor this bill, so no testimony is planned.' in d['t'] and not d['clock'] and 'write it' not in d['t'], f"{tag} WALKL-1: SB 17's testimony address says no testimony is planned, with no clock [{d['t'][:120]!r}]")
+                pg.evaluate(GO, '#/calendar')
             if not phone:
                 # ---- the arrows and Today
                 r = pg.evaluate(CLICK, '#calNext'); h1 = pg.evaluate("() => document.querySelector('main h1')?.innerText")
@@ -269,7 +351,93 @@ with sync_playwright() as p:
                     k = pg.evaluate(WK2)
                     ok(k['lede'].endswith(' ' + DL_SAYS) and k['ap'] and k['ap']['vh'] == '. With you or Nate (Jaylen or Jess can stand in)',
                        f"{tag} C3 and C2 on the phone ({k['lede']} ;; {k['ap']})")
+            add_mate(pg, errs, bad, tag, who, phone, snap and who == 'NT')
             ctx.close()
+    # R-431 final fix round (LETTER group), F7: a letter whose team time has gone ('now') is coral on the Calendar too, as its due box and
+    # Home say it, however far the Capitol's deadline is (Kevin's SB 3076: his time went Sun 4:00 PM; the Capitol's deadline is today 2:00 PM)
+    for w, hgt in [(1440, 900), (390, 844)]:
+        ctx = br.new_context(viewport={'width': w, 'height': hgt}); pg = ctx.new_page(); errs = []
+        pg.on('pageerror', lambda e, errs=errs: errs.append(str(e)))
+        pg.goto(f'{BASE}/staff8.html?demo=1&as=KV#/calendar'); pg.wait_for_selector('html[data-ready]', timeout=60000); pg.wait_for_timeout(400)
+        k = pg.evaluate("""async () => { const C = await import('/staff8/calendar_model.js'), ctx = window.__staff8.ctx, wm = C.weekModel(ctx, C.whoFrom('', ctx));
+          const L = wm.letters.find(L => String(L.b.bill_number).replace(/\\s/g, '') === 'SB3076' && L.open);
+          const el = [...document.querySelectorAll('main .cal-lt')].find(e => /SB 3076/.test(e.textContent));
+          return { when: L ? L.when : '', tone: L ? L.tone : '', cls: el ? el.className : '', text: el ? el.innerText.replace(/\\n+/g, ' | ').slice(0, 90) : '' }; }""")
+        ok(k['when'] == 'now' and k['tone'] == 'hot' and (('t-hot' in k['cls']) if k['cls'] else w < 900), f"F7 {w} KV: SB 3076's letter on the Calendar is now, in coral ({k})")
+        ok(not errs, f'F7 {w} KV calendar: no page error {errs[:1]}'); ctx.close()
+    # R-431 last pass (HOME, X1 X2 X3 X9): the Calendar asks parts.js's one rule. Kris opposes SB 3025 (its approved letter is held), then Nate
+    # gives the lead to James: the held letter wears the bill page's chip "Held until checked" (never "Held to check") and heldOf's line, at the
+    # Capitol's deadline its check is due by (never "By", never "now"); it is "mine" only for whoever checks it, never by the held File step.
+    # Kevin's steps whose team time has gone say "Now · by" the Capitol's deadline, and the week's and the hearing's sentences say it in the
+    # rule's words (stepWhen), as Home and the step's own page do.
+    LT = """no => { const el = [...document.querySelectorAll('main .cal-lt')].find(e => e.textContent.includes(no)); if (!el) return null; const st = el.querySelector('.state');
+      return { t: el.querySelector('.cal-t b').innerText.trim(), mine: el.classList.contains('is-mine'), tone: [...el.classList].find(c => /^t-/.test(c)) || '',
+        chip: st ? st.innerText.trim() : '', state: st ? st.dataset.state : '', vh: (el.querySelector('.vh') || {}).textContent || '' }; }"""
+    LEDE = "() => (document.querySelector('main .cal-head .lede') || {}).innerText || ''"
+    CARD = """() => { const c = document.querySelector('main #calCard'), seen = e => !!e && e.getBoundingClientRect().width > 0; if (!c) return null; const k = c.querySelector('.clock');
+      return { clock: k ? k.innerText.replace(/\\n+/g, ' | ') : '', tone: k ? [...k.classList].find(x => ['hot', 'amber', 'calm'].includes(x)) || '' : '', state: (c.querySelector('.card-state') || {}).innerText || '',
+        filled: [...c.querySelectorAll('.btn.filled')].filter(seen).map(b => b.innerText.trim()) }; }"""
+    HROW = """no => { const li = [...document.querySelectorAll('main .cal-ready .cal-lr')].find(e => e.textContent.includes(no)); return li ? { chip: (li.querySelector('.state') || {}).innerText || '', w: (li.querySelector('.cal-lr-w') || {}).innerText || '' } : null; }"""
+    HEAD = "() => (document.querySelector('main .cal-ready .cal-rh') || {}).innerText || ''"
+    # a letter's two Calendar pages, from the Calendar's own week (Mine): its testimony time and its hearing
+    KEYS = """async no => { const C = await import('/staff8/calendar_model.js'), x = window.__staff8.ctx, L = C.weekModel(x, C.whoFrom('', x)).letters.find(L => String(L.b.bill_number).replace(/\\s/g, '') === no && L.open);
+      return L ? { due: '#/calendar/due/' + encodeURIComponent(L.key), hearing: '#/calendar/hearing/' + encodeURIComponent(L.h.id) } : null; }"""
+    def gopen(who, w, hgt, h='#/calendar'):
+        ctx = br.new_context(viewport={'width': w, 'height': hgt}); pg = ctx.new_page(); errs = []
+        pg.on('pageerror', lambda e, errs=errs: errs.append(str(e)))
+        pg.on('console', lambda m, errs=errs: errs.append(m.text) if m.type == 'error' and 'Failed to load resource' not in m.text and 'ERR_FAILED' not in m.text else None)
+        pg.goto(f'{BASE}/staff8.html?demo=1&as={who}{h}'); pg.wait_for_selector('html[data-ready]', timeout=60000); pg.wait_for_timeout(300)
+        return ctx, pg, errs
+    def gas(pg, who, h='#/calendar'):
+        pg.goto(f'{BASE}/staff8.html?demo=1&as={who}{h}'); pg.wait_for_selector('html[data-ready]', timeout=60000); pg.wait_for_timeout(250)
+    for w, hgt in [(1440, 900), (390, 844)]:
+        T = f'G {w}x{hgt}'
+        ctx, pg, errs = gopen('KR', w, hgt, '#/bill/SB3025'); k3025 = pg.evaluate(KEYS, 'SB3025')
+        pg.locator('#b8EditGo').click(); pg.wait_for_timeout(150); pg.locator('#b8p-oppose').check(); pg.locator('#b8Save').click(); pg.wait_for_timeout(700)
+        pg.evaluate(GO, '#/calendar'); x = pg.evaluate(LT, 'SB 3025')
+        ok(x and x['t'] == '10:00 AM' and x['mine'] and x['tone'] == 't-hot' and x['state'] == 'held' and x['chip'] == 'Held until checked' and 'Filing is held until you check it' in x['vh'],
+           f"{T} KR after Oppose: the held letter is hers to check, 10:00 AM in coral, with the chip and heldOf's line ({x})")
+        pg.evaluate(GO, k3025['due']); c = pg.evaluate(CARD)
+        ok(c and c['clock'].startswith('59 min | left') and c['tone'] == 'hot' and c['state'].startswith('Held until checked') and 'Filing is held until you check it.' in c['state'] and c['filled'] == ['Check your testimony'],
+           f"{T} KR due page: the check counts down to the deadline, held until you check it ({c})")
+        pg.evaluate(GO, k3025['hearing']); r = pg.evaluate(HROW, 'SB 3025')
+        ok(r and r['chip'] == 'Held until checked' and r['w'] == 'Filing is held until you check it.', f"{T} KR hearing page: the row says the hold one way ({r})")
+        hd = pg.evaluate(HEAD)   # the cross-check's last polish: the heading said "The letter is due today 10:00 AM" above the held chip
+        ok('is held until you check it; the Capitol’s deadline is today 10:00 AM.' in hd and 'is due today' not in hd, f"{T} KR hearing page: the heading says the letter is held, with its deadline ({hd!r})")
+        gas(pg, 'NT', '#/bill/SB3025'); pg.locator('#b8EditGo').click(); pg.wait_for_timeout(150)
+        jm = pg.evaluate("() => { const o = [...document.querySelectorAll('#b8Lead option')].find(x => x.textContent.trim() === 'James'); return o ? o.value : ''; }")
+        pg.select_option('#b8Lead', jm); pg.locator('#b8Save').click(); pg.wait_for_timeout(700)
+        pg.evaluate(GO, '#/calendar?who=everyone'); x = pg.evaluate(LT, 'SB 3025')
+        ok(x and x['t'] == '10:00 AM' and not x['mine'] and x['tone'] == 't-amber' and x['chip'] == 'Held until checked' and 'Filing is held until James checks it' in x['vh'],
+           f"{T} NT Everyone: held until James checks it, amber, not Nate's ({x})")
+        gas(pg, 'JM'); x = pg.evaluate(LT, 'SB 3025'); lede = pg.evaluate(LEDE)
+        ok(x and x['mine'] and x['tone'] == 't-hot' and x['t'] == '10:00 AM' and 'Filing is held until you check it' in x['vh'] and 'One is yours, due today 10:00 AM.' in lede,
+           f"{T} JM: the held letter is his to check by 10:00 AM, and the week says so ({x} ;; {lede[:140]})")
+        gas(pg, 'KR'); x = pg.evaluate(LT, 'SB 3025')
+        ok(x and not x['mine'] and x['tone'] == 't-amber' and x['t'] == '10:00 AM' and 'Filing is held until James checks it' in x['vh'], f"{T} KR after the lead moved: not hers, amber, held until James checks it ({x})")
+        pg.evaluate(GO, k3025['due']); c = pg.evaluate(CARD)
+        ok(c and c['clock'].startswith('Held | until checked | Filing is held until James checks it. The Capitol’s deadline is today 10:00 AM, in ') and c['tone'] == 'amber' and not c['filled'],
+           f"{T} KR due page after the lead moved: the clock is held, amber, and offers her nothing to do ({c})")
+        pg.evaluate(GO, k3025['hearing']); hd = pg.evaluate(HEAD)
+        ok('is held until James checks it; the Capitol’s deadline is today 10:00 AM.' in hd, f"{T} KR hearing page after the lead moved: held until James checks it ({hd!r})")
+        ok('Held to check' not in pg.evaluate("() => document.querySelector('main').innerText") and not errs, f'{T} never "Held to check"; no errors {errs[:2]}')
+        ctx.close()
+        # Kevin: his steps whose team time has gone, before and after Take it back on HB 1523
+        ctx, pg, errs = gopen('KV', w, hgt); x = pg.evaluate(LT, 'SB 3076'); lede = pg.evaluate(LEDE)
+        ok(x and x['t'] == 'Now · by 2:00 PM' and x['tone'] == 't-hot' and x['mine'] and 'the first is due now: the Capitol’s deadline is today 2:00 PM.' in lede and 'due today at 2:00 PM' not in lede,
+           f"{T} KV (X3): SB 3076 is Now · by 2:00 PM, and the week says due now ({x} ;; {lede[:150]})")
+        k3076 = pg.evaluate(KEYS, 'SB3076'); pg.evaluate(GO, k3076['hearing']); hd = pg.evaluate(HEAD); r = pg.evaluate(HROW, 'SB 3076')
+        ok('is due now: the Capitol’s deadline is today 2:00 PM.' in hd and 'due today at 2:00 PM' not in hd and r and r['w'].startswith('You fix it now.'), f'{T} KV hearing page: the letter is due now ({hd!r} ;; {r})')
+        pg.evaluate(GO, k3076['due']); c = pg.evaluate(CARD)
+        ok(c and c['clock'].startswith('Now | The Capitol’s deadline is today 2:00 PM') and c['tone'] == 'hot' and c['filled'] == ['Resubmit'], f'{T} KV due page: Now, as the step page ({c})')
+        lt = pg.evaluate("""() => { const S = window.__staff8.ctx.S, b = S.bills.find(b => b.bill_number.replace(/\\s/g, '') === 'HB1523'), d = (S.drafts[b.id] || []).find(x => x.status === 'review'); return '#/letter/' + b.id + '/' + d.hearing_id; }""")
+        pg.evaluate(GO, lt); pg.locator('main .lt [data-act="take-back"]:visible').first.click()
+        pg.wait_for_function("() => document.querySelector('main .lt')?.dataset.stage === '2'", timeout=8000); pg.wait_for_timeout(150)
+        pg.evaluate(GO, '#/calendar'); x = pg.evaluate(LT, 'HB 1523')
+        ok(x and x['t'] == 'Now · by 3:00 PM' and x['tone'] == 't-hot' and x['mine'], f'{T} KV after Take it back (X3): HB 1523 is Now · by 3:00 PM, in coral ({x})')
+        ok(not errs, f'{T} KV: no errors {errs[:2]}')
+        if SHOTS and w == 1440: shot(pg, 'G-KV-now-1440.png', full=True)
+        ctx.close()
     br.close()
 
 n = len(res); f = res.count(False)

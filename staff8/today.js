@@ -8,12 +8,14 @@ import { roomName, plainAction, billRef } from '../staff6/model.js';
 import { homeModel, nextHearing, headline, waitText, withMe } from '../staff7/home.js';
 import { LABEL, pastDue, laterWords, dayTime, left, cmteWords, weekBounds, first, billName as nameOf, billNo } from '../staff7/steps.js';
 import { dateWords, daysTo, sessionDates, touchMap } from '../staff7/words.js';
-import { teamCounts } from '../staff7/team_data.js';
-import { homeNeedsYou } from '../staff7/public_data.js';
+import { lateSteps, noLeadBills, people } from '../staff7/team_data.js';
+import { checkSteps } from '../staff7/do_check.js';   // each person's Check your testimony (staff7's model: the letter's checker has it)
+import { homeNeedsYou, HOME_APPROVE, HOME_PUBLISH, HOME_FIX } from '../staff7/public_data.js';
 import { needsHearing, deadlineOf } from '../staff7/standing.js';
 import { clean } from '../staff7/issues.js';
 import { hooks7 } from '../staff7/sort_data.js';
-import { esc, ic, btn, card, clock, leftExact, posPill, stateMark, toneOf, row, section, quiet } from './parts.js';
+import { esc, ic, btn, card, clock, leftExact, posPill, stateMark, toneOf, row, section, quiet, nowOf, shownStep, isOffered, heldOf, stepWhen, stepAt } from './parts.js';   // ONE rule for a step's state, time and words (R-431 last pass)
+import { testimonyDue } from '../staff7/bill_words.js';
 import { weekModel, whoFrom } from './calendar_model.js';   // the Calendar's own week for this person's Mine view: one rule for "my bills", one time for a letter, on Home and the Calendar
 import { holderWords } from './calendar_pages.js';   // who has a letter now, in the Calendar's words
 
@@ -31,8 +33,11 @@ const numWord = n => NUM[n] || String(n);
 const nb = s => String(s).replace(/(next due )(.*)$/, (_, a, d) => a + d.replace(/ /g, ' '));   // "PM" never alone on a second line
 const billHref = b => `#/bill/${billRef(b).split('/').map(enc).join('/')}`;
 const LETTER = new Set(['write', 'resubmit', 'approve', 'second', 'file', 'missed', 'stale']);
-// the one button's words: staff7's LABEL for a letter, and a verb for the other steps
-const BUTTON = { ...LABEL, ask: 'Ask the chair', chairfu: 'Follow up', decide: 'Decide what next', check: 'Check it', place: 'Set position and issue' };
+// the one button's words: staff7's LABEL for a letter, and a verb for the other steps. A new issue to finish or publish opens the draft's
+// own page (staff8's #/issue/<id> since R-431); the button names the act done there, as every other card's does.
+const BUTTON = { ...LABEL, ask: 'Ask the chair', chairfu: 'Follow up', decide: 'Decide what next', check: 'Check it', place: 'Set position and issue', finish: 'Finish the draft', publish: 'Publish the issue' };
+// a public change's button: an admin looks a held change over (approve it or send it back); a change sent back is the writer's to fix
+const PUB_BUTTON = { [HOME_APPROVE]: 'Look it over', [HOME_PUBLISH]: 'Look it over', [HOME_FIX]: 'Fix the words' };
 
 // ---------------------------------------------------------------------------------- why it is yours, by kind
 function whyLead(s, me) {
@@ -70,29 +75,52 @@ const hearingFacts = h => !h ? '' : h.status === 'cancelled' ? 'Its hearing was 
 // "due in 59 min", "due at 3:00 PM", "late, still accepted until 1:10 PM": how the lede says one entry's time. The time left is
 // parts.js leftExact, the card's own, so the sentence and the card never disagree.
 const mins = w => w.replace(/^1 min$/, '1 minute').replace(/ min$/, ' minutes');
-const untilOf = s => sameDay(s.until) ? clockOf(s.until) : dayTime(s.until);
+// a step whose time is behind us: staff7's pastDue, and a Check your testimony whose letter's deadline has passed (pastDue leaves checks out;
+// its time is that deadline here, parts.js shownStep), so a time behind us is never read as time to go (R-431 F2: "9 hr" was 9 hours ago)
+const behind = s => pastDue(s) || (s.kind === 'check' && s.at != null && new Date(s.at).getTime() <= Date.now());
+// the team's own time gone (parts.js nowOf, R-431 F7): staff7's words, "The Capitol’s deadline is 2:00 PM, in 59 min" (staff7/parts.js:59)
+const dueAt = s => new Date(s.due).getTime();
+const capitolIs = s => { const d = dueAt(s); return `the Capitol’s deadline is ${sameDay(d) ? clockOf(d) : dayTime(d)}${d - Date.now() < 4 * HOUR ? `, in ${leftExact(d)}` : ''}`; };
+// A step's time in a sentence is the rule's short phrase (parts.js stepWhen: "due now, Capitol’s deadline 2:00 PM", "late, still accepted until
+// 1:10 PM", "past due since 9:00 AM"; R-431 last pass: one short, true sentence); a step simply due keeps the time left, as its card's clock says it
 function whenOf(s) {
-  const now = Date.now();
-  if (s.late && s.until != null && s.until > now) return `late, still accepted until ${untilOf(s)}`;
-  if (pastDue(s)) return 'past due';
-  if (s.at == null) return '';
-  return s.at - now < 4 * HOUR ? `due in ${leftExact(s.at)}` : sameDay(s.at) ? `due at ${clockOf(s.at)}` : `due ${dayTime(s.at)}`;
+  const w = stepWhen(s, { short: true });
+  if (!/^due (?!now)/.test(w)) return w;
+  return s.at - Date.now() < 4 * HOUR ? `due in ${leftExact(s.at)}` : sameDay(s.at) ? `due at ${clockOf(s.at)}` : `due ${dayTime(s.at)}`;
 }
+// one step to do now, said as its act: "Resubmit it now: the Capitol’s deadline is 2:00 PM, and it still needs approval and filing."
+// (R-431 F7; the reviewer's "the Capitol closes" is left out: R-370 found it read as the building closing, staff6/model.js capitolAt)
+const NOW_SAY = { write: 'Send it for approval now', resubmit: 'Resubmit it now', approve: 'Approve it now', second: 'Give it the second look now', file: 'File it now' };
+const stillNeeds = s => s.kind === 'write' || s.kind === 'resubmit' ? 'approval and filing' : s.kind === 'approve' ? (s.draft?.first_for_bill ? 'a second look and filing' : 'filing') : s.kind === 'second' ? 'filing' : '';
+const nowSentence = s => { const still = stillNeeds(s); return `${NOW_SAY[s.kind] || 'Do it now'}: ${capitolIs(s)}${still ? `, and it still needs ${still}` : ''}.`; };
 // the time on a row (the List's rows, the Guide's "Then" rows): the time left as staff7's rows say it ("59 min", "Late · until 1:10 PM");
-// past a day, the day and the time
-const rowTime = s => s.late && s.until != null ? `Late · until ${untilOf(s)}` : pastDue(s) ? 'Past due' : s.at == null ? '' : s.at - Date.now() < DAY ? leftExact(s.at) : cap(dayTime(s.at));
+// past a day, the day and the time. Late and past due are the rule's (parts.js stepWhen), so a Check your testimony past its letter's deadline
+// with the hearing still ahead is "Late · until" the hearing, as its page says, never "Past due"
+const rowTime = s => { const w = stepWhen(s, { short: true }), late = /^late, still accepted until (.+)$/.exec(w);
+  return late ? `Late · until ${late[1]}` : /^past due/.test(w) ? 'Past due' : !w ? '' : nowOf(s) ? 'Now' : s.at - Date.now() < DAY ? leftExact(s.at) : cap(dayTime(s.at)); };
 // "needed in 1 hr" within a day, else the day and the time the Calendar shows for the same letter
 const needWords = at => { const now = Date.now(); return at <= now ? `needed ${leftExact(at)} ago` : at - now < DAY ? `needed in ${leftExact(at)}` : `needed by ${dayTime(at)}`; };
 
+// an at-risk ask's tag, in staff7's words (its Home marks the row "A bill is about to stop."; R-431 F5): "Stops Thu if not heard"
+function stopTag(s) {
+  const a = s.ask || {}, dl = a.st?.deadline, many = s.members?.length > 1, what = a.decide ? 'no vote' : 'not heard';
+  if (!dl?.date || dl.missed) return 'A bill is about to stop.';
+  const d = String(dl.date).slice(0, 10), k = daysTo(d);
+  const day = k <= 0 ? 'today' : k === 1 ? 'tomorrow' : k < 7 ? new Date(`${d}T12:00:00-10:00`).toLocaleDateString('en-US', { ...HST, weekday: 'short' }) : dateWords(d).split(', ').pop();
+  return `${many ? 'They stop' : 'Stops'} ${day} if ${what}`;
+}
+export const stopHTML = it => it.stop ? `<span class="home-tag">${ic('triangle-alert')}<span>${esc(it.stop)}</span></span>` : '';
+
 // ---------------------------------------------------------------------------------- one To do entry -> one card model
-function itemOf(x, me, ctx) {
+function itemOf(x, me, ctx, risk = null) {
   if (x.type === 'step') {
-    const s = x.s, ext = !!s.href, many = s.kind === 'ask' && s.members?.length > 1, href = ext ? ctx.staff7(s.href) : `#/do/${enc(s.id)}`;
+    const s = shownStep(x.s), many = s.kind === 'ask' && s.members?.length > 1, href = s.href ? ctx.place(s.href) : `#/do/${enc(s.id)}`;   // R-431: a step that names its own place (finish, publish) opens staff8's page for it
     return { id: s.id, type: 'step', kind: s.kind, step: s, kicker: s.verb, title: and(s.name), no: s.no, bill: many ? null : s.bill, href,
       facts: many ? s.members.map(k => `${k.name} · ${k.no}`).join('; ') + '.' : LETTER.has(s.kind) ? hearingFacts(s.hearing) : '',
-      reason: reasonOf(s, me), tone: toneOf(s), clock: s.at == null && !pastDue(s) ? '' : undefined, when: whenOf(s), time: rowTime(s),
-      today: pastDue(s) || (s.at != null && s.at - Date.now() < DAY),   // the spec's rule: "need you today" counts only what is due within a day
-      button: { label: ext ? 'Open it in staff7' : s.kind === 'write' && !s.draft ? 'Start writing' : BUTTON[s.kind] || 'Open the step', href },   // no letter yet: nothing to send, so the letter page's own first words
+      reason: reasonOf(s, me), tone: toneOf(s), clock: s.at == null && !behind(s) ? '' : undefined, when: whenOf(s), time: rowTime(s),
+      stop: risk?.ids?.has(s.id) ? stopTag(s) : '',   // an ask that holds a bill about to stop (staff7's homeModel risk.ids)
+      today: behind(s) || (s.at != null && s.at - Date.now() < DAY),   // the spec's rule: "need you today" counts only what is due within a day
+      button: { label: s.kind === 'write' && !s.draft ? 'Start writing' : BUTTON[s.kind] || 'Open the step', href },   // no letter yet: nothing to send, so the letter page's own first words
       link: !many && s.bill ? { label: 'Open the bill', href: billHref(s.bill) } : null };
   }
   if (x.type === 'hearing') {
@@ -102,12 +130,12 @@ function itemOf(x, me, ctx) {
       clock: `<div class="clock calm"><b>${esc(clockOf(hr.at))}</b><span>today</span><small>${esc(ahead ? `Starts in ${mins(left(hr.at))}` : `Started ${mins(left(hr.at))} ago`)}</small></div>`,
       when: `a hearing at ${clockOf(hr.at)}`, time: clockOf(hr.at), today: true, button: { label: 'Open the hearing', href }, link: { label: 'Open the bill', href: billHref(hr.b) } };
   }
-  // the entries staff7 owns (spec section 9): a public change, the lead changes. Each opens the same place there.
+  // a public change and the lead changes: each opens staff8's own page for it (R-431: public mode's change page, Team's look-over)
   const base = { type: x.type, kind: x.type, step: null, bill: null, facts: '', tone: 'calm', clock: '', when: '', time: '', today: false, link: null, no: '' };
-  if (x.type === 'public') { const href = ctx.staff7(x.p.href);
-    return { ...base, id: `p-${x.p.href}`, kicker: x.p.verb, title: x.p.name, no: x.p.no, href, reason: (x.p.lines || []).join(' ') || 'Public words are checked and published in staff7’s public mode.', button: { label: 'Open it in staff7', href } }; }
-  if (x.type === 'leads') { const href = ctx.staff7('#/do/leads');
-    return { ...base, id: 'leads', kicker: 'Lead changes', title: `Look over ${x.n} lead ${x.n === 1 ? 'change' : 'changes'}`, href, reason: 'Teammates handed bills to each other. An admin looks each change over.', button: { label: 'Open it in staff7', href } }; }
+  if (x.type === 'public') { const href = ctx.place(x.p.href);   // #/public/change/<id>, or a sent-back bill's #/public/bill/<no>
+    return { ...base, id: `p-${x.p.href}`, kicker: x.p.verb, title: x.p.name, no: x.p.no, href, reason: (x.p.lines || []).join(' ') || 'Public words are checked and published in public mode.', button: { label: PUB_BUTTON[x.p.verb] || 'Look it over', href } }; }
+  if (x.type === 'leads') { const href = '#/team/changes';
+    return { ...base, id: 'leads', kicker: 'Lead changes', title: `Look over ${x.n} lead ${x.n === 1 ? 'change' : 'changes'}`, href, reason: 'Teammates handed bills to each other. An admin looks each change over.', button: { label: x.n === 1 ? 'Look it over' : 'Look them over', href } }; }
   return null;
 }
 
@@ -132,12 +160,12 @@ function ledeOf(hl, items, counted = false) {
   if (hl.risk) return hl.link?.text || hl.plain || '';
   if (counted) {
     const mine = items.filter(i => i.type === 'step' && i.today), w = mine.map(i => i.when).filter(Boolean), rest = items.filter(i => !mine.includes(i) && i.type !== 'hearing');
-    const due = !w.length ? '' : mine.length === 1 ? `It is ${w[0]}.` : mine.length === 2 ? (w.length === 1 ? `One is ${w[0]}.` : `One is ${w[0]}. The other is ${w[1]}.`) : w.length === 1 ? `The first is ${w[0]}.` : `The first is ${w[0]}; the next is ${w[1]}.`;
+    const due = !w.length ? '' : mine.length === 1 && nowOf(mine[0].step) ? nowSentence(mine[0].step) : mine.length === 1 ? `It is ${w[0]}.` : mine.length === 2 ? (w.length === 1 ? `One is ${w[0]}.` : `One is ${w[0]}. The other is ${w[1]}.`) : w.length === 1 ? `The first is ${w[0]}.` : `The first is ${w[0]}; the next is ${w[1]}.`;
     return [due, rest.length ? moreWords(rest) : ''].filter(Boolean).join(' ');
   }
   const w = items.map(i => i.when).filter(Boolean), n = items.length;
   if (!w.length) return '';
-  if (n === 1) return items[0].type === 'hearing' ? `Your hearing is today at ${items[0].time}.` : `It is ${w[0]}.`;
+  if (n === 1) return items[0].type === 'hearing' ? `Your hearing is today at ${items[0].time}.` : nowOf(items[0].step) ? nowSentence(items[0].step) : `It is ${w[0]}.`;
   if (n === 2) return w.length === 1 ? `One is ${w[0]}.` : `One is ${w[0]}. The other is ${w[1]}.`;
   const soon = items.some(i => i.today), count = items.every(i => i.today) ? `${cap(numWord(n))} things today.` : waitWords(items);
   return w.length === 1 ? `${count} One is ${w[0]}.` : soon ? `${count} The first is ${w[0]}; the next is ${w[1]}.` : `${count} The first is ${w[0]}.`;
@@ -148,25 +176,38 @@ function ledeOf(hl, items, counted = false) {
 // a field being typed in). staff7's frame sets this hook for itself; staff8's frame does not yet, so Home does.
 if (!hooks7.render) hooks7.render = () => { memo.v = null; try { window.__staff8?.tick(); } catch { /* the minute's tick draws it */ } };
 let memo = { steps: null, me: null, at: 0, v: null };   // the List Home asks twice in one draw (the list and the overview): worked out once
+/** waitRow(w, me, ctx) -> [] or [{ id, title, no, at, line, href }]: one entry of staff7's Waiting on others as Home shows it. A held letter
+ *  (parts.js heldOf) waits on whoever checks it, by its Capitol deadline (the check's own time): "Waiting on James to check it · needed in
+ *  59 min". For that person it is their own Check your testimony, so it is not waiting on others (an admin's, when nobody leads; R-431 X4). */
+export function waitRow(w, me, ctx) {
+  const hd = w.kind === 'letter' && w.b && w.d ? heldOf({ bill: w.b, draft: w.d }, { me }) : null;
+  if (hd && (hd.checker ? hd.checker === me?.id : !!me?.is_admin)) return [];
+  const at = hd && w.h ? new Date(testimonyDue(w.h)).getTime() : w.at != null ? new Date(w.at).getTime() : null;
+  return [{ id: w.id, title: and(w.name), no: w.no || '', at,
+    line: w.kind === 'public' || w.kind === 'ask' ? w.line : `${hd ? `Waiting on ${hd.who} to check it` : waitText(w).replace(/ · needed .*$/, '')}${at != null ? ` · ${needWords(at)}` : ''}`,
+    // a letter opens its letter page; an ask its reply page, a public change or a draft issue its own page; any other its Waiting on others page
+    href: w.kind === 'letter' && w.b && w.h ? `#/letter/${enc(w.b.id)}/${enc(w.h.id)}` : ctx.place(w.href || `#/waiting/${enc(w.id)}`) }];
+}
 /** todayModel(ctx) -> what Home holds for ctx.me: { me, m (staff7's homeModel), day, h1 (html), lede, calm, items (one per To do entry but Sort, in
  *  homeModel's order), end, later: { n, words, ids, hide? } | null, sort: { n, text, href } | null, waiting (each with at), suggested, ledeHref (a quiet day: the lede links my next step), nexts: [{ text, href }] }. */
 export function todayModel(ctx) {
-  const me = ctx.me, steps = ctx.steps(), now = Date.now();
-  if (memo.v && memo.steps === steps && memo.me === me && Math.abs(now - memo.at) < 500) return memo.v;
-  const m = homeModel(me, steps);
+  const me = ctx.me, all = ctx.steps(), now = Date.now();
+  if (memo.v && memo.steps === all && memo.me === me && Math.abs(now - memo.at) < 500) return memo.v;
+  // a held letter's File step is offered to nobody (parts.js isOffered, as staff7/calendar.js:202 leaves it out): whoever checks the letter has
+  // Check your testimony instead, so the cards, the rows, the headline and the later line count that, never the filing (R-431 last pass, X2)
+  const steps = all.filter(isOffered), m = homeModel(me, steps);
   // Sort new bills is a standing chore with no clock, not one of today's cards: it is its own quiet line (the List's last row), and the
   // headline counts what the cards show, so "3 steps need you today." always sits over three cards and a quiet day stays one line.
   const sortX = m.todo.find(x => x.type === 'sort'), todo = m.todo.filter(x => x.type !== 'sort'), hl = headline({ ...m, todo });
-  const sort = sortX ? { n: sortX.n, text: `Sort ${sortX.n} new ${sortX.n === 1 ? 'bill' : 'bills'} in staff7`, href: ctx.staff7('#/issues/new') } : null;
-  const items = todo.map(x => itemOf(x, me, ctx)).filter(Boolean), n = items.length;
+  const sort = sortX ? { n: sortX.n, text: `Sort ${sortX.n} new ${sortX.n === 1 ? 'bill' : 'bills'}`, href: '#/sort' } : null;   // staff8's own Sort new bills (R-431)
+  const items = todo.map(x => itemOf(x, me, ctx, m.risk)).filter(Boolean), n = items.length;
   // the end of the list: "After these four, nothing else is waiting on you today." only when all four are today's; a list that holds
   // tomorrow's approvals says only what is true of today (R-430 fix check: Jess's rows were due tomorrow under "One step needs you today.")
   const nT = items.filter(i => i.today).length;
   const later = m.later.length ? { n: m.later.length, words: nb(laterWords(m.later)), ids: new Set(m.later.map(s => s.id)) } : null;
-  const waiting = m.waiting.map(w => ({ id: w.id, title: and(w.name), no: w.no || '', at: w.at != null ? new Date(w.at).getTime() : null,
-    line: w.kind === 'public' || w.kind === 'ask' ? w.line : waitText(w).replace(/ · needed .*$/, '') + (w.at != null ? ` · ${needWords(new Date(w.at).getTime())}` : ''),
-    href: w.kind === 'ask' ? w.href : w.kind === 'letter' && w.b && w.h ? `#/letter/${enc(w.b.id)}/${enc(w.h.id)}` : ctx.staff7(w.href || `#/waiting/${enc(w.id)}`) }));
-  const suggested = m.suggested.map(x => ({ id: x.id, title: x.verb, sub: [x.name, x.no].filter(Boolean).join(' · '), icon: x.icon || 'lightbulb', href: ctx.staff7(x.href || `#/suggested/${enc(x.id)}`) }));
+  const waiting = m.waiting.flatMap(w => waitRow(w, me, ctx));
+  // the public ask opens the bill's public words at the ask (#/public/bill/<no>?ask=1), Write public words the list; any other its Suggested page
+  const suggested = m.suggested.map(x => ({ id: x.id, title: x.verb, sub: [x.name, x.no].filter(Boolean).join(' · '), icon: x.icon || 'lightbulb', href: ctx.place(x.href || `#/suggested/${enc(x.id)}`) }));
   // "N steps need you today." counts steps only, and only those due within a day (spec section 1): a hearing, a public change, the
   // lead changes and a waiting row are not steps, so the headline and the lede never count the same things two ways (R-430 fix round
   // 2, H1). Approvals and second looks due tomorrow, or a hearing with no step due, are "You're on top of it." and the lede or the
@@ -181,12 +222,20 @@ export function todayModel(ctx) {
     : nT ? 'Nothing else is due today.' : 'Nothing is due today.';
   // a quiet day says, at most, what comes next: my next step (the sentence is the link to it, with the bill's number), the next
   // hearing of a bill of mine, and the next session deadline that touches my bills when this week's strip does not show it
-  let lede = ledeOf(hl, items, counted), ledeHref = '';
+  let lede = ledeOf(hl, items, counted), ledeHref = '', ledeLink = null;
+  // a bill at risk: the sentence names the bill, with its number, and the name is the link to the ask (R-431 F5)
+  const rs = hl.risk && hl.link ? m.risk?.step : null;
+  if (rs) {
+    const many = rs.members?.length > 1, name = many ? `${rs.members.length} bills` : and(nameOf(m.risk.bill)), no = many ? '' : billNo(m.risk.bill);
+    lede = and(lede);
+    const i = lede.indexOf(name);
+    if (i >= 0) { const text = no ? `${name} · ${no}` : name; lede = lede.slice(0, i) + text + lede.slice(i + name.length); ledeLink = { text, href: `#/do/${enc(rs.id)}` }; }
+  }
   const nexts = [];
   if (!n) {
     const nx = [...m.later].sort((x, y) => (x.at ?? Infinity) - (y.at ?? Infinity))[0];
     if (nx && hl.plain) { const head = `Your next step is ${nx.verb} on ${nx.name}`, no = nx.no && !/ bills$/.test(nx.no) ? nx.no : '';
-      lede = and(hl.plain.startsWith(head) && no ? `${head} · ${no}${hl.plain.slice(head.length)}` : hl.plain); ledeHref = nx.href ? ctx.staff7(nx.href) : `#/do/${enc(nx.id)}`;
+      lede = and(hl.plain.startsWith(head) && no ? `${head} · ${no}${hl.plain.slice(head.length)}` : hl.plain); ledeHref = nx.href ? ctx.place(nx.href) : `#/do/${enc(nx.id)}`;
       if (later && later.n === 1) later.hide = true; }   // the later line would only repeat that sentence
     else lede = hl.plain || '';
     const nh = nextHearing(me); if (nh) nexts.push({ text: `Your next hearing is ${dayTime(nh.h.scheduled_at)}: ${and(nameOf(nh.b))} · ${billNo(nh.b)}, ${cmte(nh.h.committee)}.`, href: `#/calendar/hearing/${enc(nh.h.id)}` });
@@ -197,8 +246,8 @@ export function todayModel(ctx) {
       text: k === 1 ? `1 bill needs a hearing by ${dateWords(d0)}` : `${k} bills need a hearing, the first by ${dateWords(d0)}` });
   }
   const day = new Date().toLocaleDateString('en-US', { ...HST, weekday: 'long', month: 'long', day: 'numeric' });
-  const v = { me, m, day, h1, lede, ledeHref, calm: !!hl.calm, items, end, later, sort, waiting, suggested, nexts };
-  memo = { steps, me, at: now, v };
+  const v = { me, m, day, h1, lede, ledeHref, ledeLink, calm: !!hl.calm, items, end, later, sort, waiting, suggested, nexts };
+  memo = { steps: all, me, at: now, v };
   return v;
 }
 
@@ -223,13 +272,17 @@ export function weekOf(ctx) {
   const whenW = t => cap(dayTime(t)), until = t => `Until ${sameDay(t) ? clockOf(t) : dayTime(t)}`, due = [], hearings = [];
   let wm = null; try { wm = weekModel(ctx, whoFrom('', ctx)); } catch (e) { console.error(e); }
   for (const L of wm ? wm.letters : []) {
-    const s = L.mine;
+    const s = L.mine && shownStep(L.mine);   // my step as the rule times it (Check your testimony: its letter's deadline)
+    // no testimony planned (a bill we only monitor, or with no position, and no letter sent): never testimony due, by the steps' own rule
+    // (calendar_model.js plannedLetter; weekModel already leaves these out, R-431 fix round WALKA-1)
+    if (L.planned === false) continue;
     if (!L.open && !(s && L.st.base === 'missed')) continue;   // filed, or missed with nothing left for me to do
-    const k = `${L.b.id}|${L.h.id}`, state = L.st.base === 'missed' ? 'missed' : L.st.key;
+    // a held letter wears the bill page's chip, "Held until checked" (parts.js heldMark); a step whose team time has gone says "Now", as Home's rows
+    const k = `${L.b.id}|${L.h.id}`, state = L.held ? 'held' : L.st.base === 'missed' ? 'missed' : L.st.key;
     if (s) { const behind = pastDue(s), t = s.at ?? L.at;
-      due.push({ t: behind ? now : t, when: behind ? (s.late && s.until != null ? until(s.until) : 'Past due') : whenW(t), bill: L.b, state, href: `#/do/${enc(s.id)}`, mine: true, who: '', k }); }
+      due.push({ t: behind ? now : t, when: behind ? (s.late && s.until != null ? until(s.until) : 'Past due') : nowOf(s) ? 'Now' : whenW(t), bill: L.b, state, href: `#/do/${enc(s.id)}`, mine: true, who: '', k }); }
     else { const late = L.when === 'late';
-      due.push({ t: late ? now : L.at, when: late ? until(L.at) : whenW(L.at), bill: L.b, state, href: `#/letter/${enc(L.b.id)}/${enc(L.h.id)}`, mine: false, who: holderOf(L, ctx), k }); }
+      due.push({ t: late ? now : L.at, when: late ? until(L.at) : L.when === 'now' ? 'Now' : whenW(L.at), bill: L.b, state, href: `#/letter/${enc(L.b.id)}/${enc(L.h.id)}`, mine: false, who: holderOf(L, ctx), k }); }
   }
   for (const s of wm ? wm.sits : []) hearings.push({ t: s.t, when: whenW(s.t), bills: s.rows.map(r => r.b), where: [String(s.h.committee || ''), roomName(s.h.room)].filter(Boolean).join(' · '),
     href: `#/calendar/hearing/${enc(s.h.id)}`, ids: s.rows.map(r => String(r.h.id)) });
@@ -239,12 +292,40 @@ export function weekOf(ctx) {
   const touch = touchMap(withMe(me, () => (S.bills || []).filter(b => b.tracked !== false && isMine(b))));
   return { due, hearings, deadlines: sessionDates().filter(r => r.date >= monD && r.date <= friD).map(r => ({ ...r, mine: (touch.get(r.key) || []).length })) };
 }
-/** teamOf(ctx) -> the team line ("7 of your teammates’ steps are late or due within a day · 2 bills have no lead": the count leaves out my own steps, and the words say so), or '' when the team has neither. Costly: ask once per draw. */
+/** teamLateRows(me, now) -> { rows, held }: the steps Team lists under "Late or due within a day" for me, so Home's team line counts what
+ *  Team shows (R-431 last pass: after a hold Home said 6 for James where Team listed 5, and 3 for Kris where it listed 4). staff7's late list
+ *  (team_data.js lateSteps: every other person's steps late or due within a day) less a File step whose letter is held (parts.js isOffered:
+ *  nobody files it until it is checked, staff7/calendar.js:202), with each other person's Check your testimony that is late or due within a
+ *  day instead (staff7's list leaves checks out), held by its letter's checker and timed at its letter's deadline (stepAt). held: the File
+ *  steps left out. The same rows as staff8/team.js teamRows, in staff7's order; today.js is always loaded, so Team can take them from here. */
+export function teamLateRows(me, now = Date.now()) {
+  const all = lateSteps(me, now), rows = all.filter(r => isOffered(r.step)), held = all.filter(r => !isOffered(r.step));
+  for (const a of people()) {
+    if (a.id === me?.id) continue;   // my own check is on my Home, as my other steps are
+    for (const s of checkSteps(a)) {
+      const at = stepAt(s);
+      if (at == null || at - now >= DAY || rows.some(r => r.id === s.id)) continue;
+      const late = at <= now, start = s.hearing?.scheduled_at ? new Date(s.hearing.scheduled_at).getTime() : null;
+      rows.push({ id: s.id, step: s, holder: a, late, at, until: late ? start : null });
+    }
+  }
+  rows.sort((x, y) => (y.late - x.late) || (x.at ?? Infinity) - (y.at ?? Infinity) || x.id.localeCompare(y.id, 'en', { numeric: true }));   // staff7's order
+  return { rows, held };
+}
+/** teamOf(ctx) -> the team line ("7 of your teammates’ steps are late or due within a day · 2 bills have no lead": the count is the rows Team
+ *  lists, teamLateRows, and leaves out my own steps, and the words say so), or '' when the team has neither. Costly (staff7's lateSteps
+ *  works out every person's steps, about a third of a second): kept until the app works my steps out again (ctx.steps() is a new list after
+ *  refresh() and each minute) and while the leads and the active people stay as they were (staff7's teamCounts key), where staff7 kept
+ *  its count 3 seconds. */
+let teamMemo = { steps: null, key: '', v: '' };
 export function teamOf(ctx) {
-  const { late, noLead } = teamCounts(ctx.me), out = [];
+  const mine = ctx.steps(), key = `${ctx.me?.id}|${JSON.stringify(S.assignments)}|${(S.advocates || []).map(a => a.is_active !== false ? 1 : 0).join('')}`;
+  if (teamMemo.steps === mine && teamMemo.key === key) return teamMemo.v;
+  const late = teamLateRows(ctx.me).rows.length, noLead = noLeadBills().length, out = [];
   if (late) out.push(`${late} of your teammates’ steps ${late === 1 ? 'is' : 'are'} late or due within a day`);
   if (noLead) out.push(`${noLead} ${noLead === 1 ? 'bill has' : 'bills have'} no lead`);
-  return out.join(' · ');
+  teamMemo = { steps: mine, key, v: out.join(' · ') };
+  return teamMemo.v;
 }
 // a hearing notice is not a move: hearings are said under This week (staff7/issues.js keeps the same rule for its "Moved" list)
 const NOTICE = /^(?:Hearing|Decision making) (?:set|moved|cancelled)|^Taken off|^Hearing notice/i;
@@ -273,15 +354,18 @@ export function cardsHTML(items, { from = 0, h = 2 } = {}) {
 }
 /** todoRow(item, activeHash) -> one line of the List: the verb and the bill, the time on the right. */
 export const todoRow = (it, cur = '') => `<li data-id="${esc(it.id)}">${row({ href: it.href, title: it.step || it.type === 'hearing' || it.type === 'public' ? `${it.kicker} · ${it.title}` : it.title, no: it.no && !/ bills$/.test(it.no) ? it.no : '',
-  right: esc(it.time), current: cur === it.href, tone: it.tone === 'calm' ? '' : it.tone })}</li>`;
+  sub: stopHTML(it), right: esc(it.time), current: cur === it.href, tone: it.tone === 'calm' ? '' : it.tone })}</li>`;
 /** thenHTML(items) -> the Guide's compact rows for everything after the first card, under a small "Then": the time or the state on the
  *  left in the clock's colour, the verb, the bill and its number; the row is the link to the step. One line on a laptop. */
-export const thenHTML = items => !items.length ? '' : `<h2 class="kick then-h" id="hgThen">Then</h2><ol class="home-then" aria-labelledby="hgThen" data-list="todo">${items.map(it => { const no = it.no && !/ bills$/.test(it.no) ? it.no : '', w = it.time || (it.step ? 'No due date' : /staff7\.html/.test(it.href || '') ? 'In staff7' : '');   // a row done in staff7 says so where its time would be, not an empty hole
-  return `<li data-id="${esc(it.id)}" data-kind="${esc(it.kind)}"><a class="then-i${it.tone === 'calm' ? '' : ' ' + it.tone}" href="${esc(it.href)}" title="${esc(`${it.kicker}: ${it.title}${no ? ` · ${no}` : ''}`)}"><span class="then-w${it.time ? '' : ' none'}">${esc(w)}</span><span class="then-m"><b>${esc(it.kicker)}</b> <span class="then-b"><span class="then-t">${esc(it.title)}</span>${no ? ` <span class="bn-no">· ${esc(no)}</span>` : ''}</span></span>${ic('chevron-right')}</a></li>`; }).join('')}</ol>`;
+export const thenHTML = items => !items.length ? '' : `<h2 class="kick then-h" id="hgThen">Then</h2><ol class="home-then" aria-labelledby="hgThen" data-list="todo">${items.map(it => { const no = it.no && !/ bills$/.test(it.no) ? it.no : '';
+  // a row with no clock (a follow-up, a new issue, a public change, the lead changes) shows no time word, as Nate decided for Home's rows
+  // (R-413, 28 Nov: "No time word on those rows") and as staff7's Home and the List's rows do; the empty slot keeps the verbs in one column
+  const w = it.time ? `<span class="then-w">${esc(it.time)}</span>` : '<span class="then-w none" aria-hidden="true"></span>';
+  return `<li data-id="${esc(it.id)}" data-kind="${esc(it.kind)}"><a class="then-i${it.tone === 'calm' ? '' : ' ' + it.tone}" href="${esc(it.href)}" title="${esc(`${it.kicker}: ${it.title}${no ? ` · ${no}` : ''}${it.stop ? `. ${it.stop}` : ''}`)}">${w}<span class="then-m"><b>${esc(it.kicker)}</b> <span class="then-b"><span class="then-t">${esc(it.title)}</span>${no ? ` <span class="bn-no">· ${esc(no)}</span>` : ''}</span>${stopHTML(it)}</span>${ic('chevron-right')}</a></li>`; }).join('')}</ol>`;
 /** laterHTML(t, { current }) -> the one quiet line for the later steps; it opens the full list. Not drawn on a quiet day whose one later
  *  step the lede already names and links (later.hide), unless force: the List's left list draws it while that step is open, to mark it. */
 export const laterHTML = (t, { current = false, force = false } = {}) => !t.later || (t.later.hide && !force) ? '' : `<p class="home-later"><a href="#/later"${current ? ' aria-current="true"' : ''}><span>${esc(t.items.length ? t.later.words : `Nothing today · ${t.later.words}`)}</span>${ic('chevron-right')}</a></p>`;
-/** sortHTML(t) -> "Sort N new bills", for a person who sorts while some wait: a quiet line that opens staff7's Sort new bills. */
+/** sortHTML(t) -> "Sort N new bills", for a person who sorts while some wait: a quiet line that opens Sort new bills (#/sort). */
 export const sortHTML = t => !t.sort ? '' : `<p class="home-later home-sort"><a href="${esc(t.sort.href)}"><span>${esc(t.sort.text)}</span>${ic('chevron-right')}</a></p>`;
 export const waitingRows = (t, cur = '') => `<ul class="home-rows">${t.waiting.map(w => `<li>${row({ href: w.href, title: w.title, no: w.no, sub: esc(w.line), icon: 'hourglass', current: cur === w.href })}</li>`).join('')}</ul>`;
 export const suggestedRows = t => `<ul class="home-rows">${t.suggested.map(x => `<li>${row({ href: x.href, title: x.title, sub: esc(x.sub), icon: x.icon })}</li>`).join('')}</ul>`;
@@ -319,10 +403,10 @@ export function weekHTML(ctx, { h = 3, cap: CAP = 3, t = null, waiting = false }
   return `<div class="wk"><div class="wk-row"><h${h} class="wk-l">Testimony due</h${h}>${due}</div><div class="wk-row"><h${h} class="wk-l">Hearings</h${h}>${hear}</div>${dls}</div>`
     + `<p class="wk-all">${btn({ label: 'Open the week', kind: 'link', href: '#/calendar' })}</p>`;
 }
-/** teamHTML(ctx) -> the one Team line; it opens staff7's Team. */
+/** teamHTML(ctx) -> the one Team line; it opens Team (#/team). */
 export function teamHTML(ctx) {
   const line = teamOf(ctx);
-  return `<p class="home-team"><a href="${esc(ctx.staff7('#/team'))}">${esc(line || 'None of your teammates’ steps is late or due within a day')}</a></p>`;
+  return `<p class="home-team"><a href="#/team">${esc(line || 'None of your teammates’ steps is late or due within a day')}</a></p>`;
 }
 /** movedHTML(ctx) -> { title, html }: what moved on my bills since the last working day, in plain words. */
 export function movedHTML(ctx) {
@@ -331,5 +415,8 @@ export function movedHTML(ctx) {
 }
 /** headHTML(t) -> the date, the greeting h1 and the lede; on a quiet day the lede is the link to my next step, and under it, at most,
  *  what comes next (the next hearing, my next deadline). */
-export const headHTML = t => `<p class="date">${esc(t.day)}</p><h1 class="hello">${t.h1}</h1>${t.lede ? `<p class="lede">${t.ledeHref ? `<a href="${esc(t.ledeHref)}">${esc(t.lede)}</a>` : esc(t.lede)}</p>` : ''}`
+const ledeHTML = t => { const L = t.ledeLink, i = L ? t.lede.indexOf(L.text) : -1;
+  if (t.ledeHref) return `<a href="${esc(t.ledeHref)}">${esc(t.lede)}</a>`;
+  return i < 0 ? esc(t.lede) : `${esc(t.lede.slice(0, i))}<a href="${esc(L.href)}">${esc(L.text)}</a>${esc(t.lede.slice(i + L.text.length))}`; };
+export const headHTML = t => `<p class="date">${esc(t.day)}</p><h1 class="hello">${t.h1}</h1>${t.lede ? `<p class="lede">${ledeHTML(t)}</p>` : ''}`
   + t.nexts.map(x => `<p class="home-next"><a href="${esc(x.href)}">${esc(x.text)}</a></p>`).join('');

@@ -12,8 +12,9 @@ import { sendStep, undoSend } from '../staff7/do_write.js';
 import { approveStep, undoApprove, sendBackNow, writerOf } from '../staff7/do_approve.js';
 import { fileStep, undoFile, setGoing, goingIds, goingToast, capitolOK } from '../staff7/do_file.js';
 import { notFiledStep } from '../staff7/do_missed.js';
-import { esc, btn, dayTime, posPill, stateOf, dueBox, stepper, backBar, billText, quiet } from './parts.js';
-import { STAGES, stageHtml, cmte, cap, nameOf, noOnly, nameOnly, letterHref, capitolOpened, markCapitolOpened } from './letter_stages.js';
+import { esc, btn, dayTime, posPill, stateOf, dueBox, stepper, backBar, billText, quiet, heldOf, isOffered, stepWhen } from './parts.js';
+import { STAGES, stageHtml, cmte, cap, nameOf, noOnly, nameOnly, letterHref } from './letter_stages.js';
+import { plannedLetter } from './calendar_model.js';   // the steps' rule for whether a hearing's letter is planned at all (R-431 fix round, WALKL-1)
 
 export { letterHref };
 const KINDS = new Set(['write', 'resubmit', 'approve', 'second', 'file', 'missed', 'stale']);
@@ -66,9 +67,16 @@ function model(route, ctx) {
   const step = route.step && KINDS.has(route.step.kind) ? route.step : mine;
   const bs = st ? billStep(b, { viewer: me, d, h }) : null;   // the data layer's own reading: whose step it is, the team's time, the Capitol's
   const due = h.status === 'cancelled' ? null : testimonyDue(h);
+  // a bill we only monitor, or with no position, with no letter sent: no testimony is planned, so no due box and nobody writes it (the stages
+  // say the bill page's own words instead)
+  const planned = plannedLetter(b, d, step);
   // the clock of the due box: my step's, or the same facts for whoever holds it
-  const clockOf = step || (bs && !['filed', 'missed'].includes(st.base) ? { kind: bs.kind, at: bs.act?.at ?? bs.due ?? due, due: bs.due ?? due, until: bs.until ?? ms(h.scheduled_at), late: bs.act?.kind === 'late', tone: shownStatus(bs)?.tone || 'neutral' } : null);
-  return { b, h, d, st, step, bs, key, me, due, clockOf, writer: d ? writerOf({ draft: d }) : null, cancelled: h.status === 'cancelled' || !st,
+  // bill and draft: the rule (parts.js heldOf) reads them, so a held letter's box says "Held until checked" to everyone, never "File now" (R-431 X2)
+  const clockOf = !planned ? null : step || (bs && !['filed', 'missed'].includes(st.base) ? { kind: bs.kind, bill: b, draft: d, hearing: h, at: bs.act?.at ?? bs.due ?? due, due: bs.due ?? due, until: bs.until ?? ms(h.scheduled_at), late: bs.act?.kind === 'late', tone: shownStatus(bs)?.tone || 'neutral', act: bs.act ? { kind: bs.act.kind } : null } : null);   // act: the team's time gone, so the due box says "Approve now" (R-431 F7)
+  // held: HIPHI's position changed after this letter was approved (or sent for approval). One rule for every viewer (parts.js heldOf): at File
+  // nobody is offered to file it, and every page says heldOf's line (R-431 F1, X1, X6)
+  const hold = d ? heldOf({ bill: b, draft: d }, { me }) : null, heldAtFile = !!hold && st?.base === 'ready';
+  return { b, h, d, st, step, bs, key, me, due, clockOf, planned, hold, heldAtFile, writer: d ? writerOf({ draft: d }) : null, cancelled: h.status === 'cancelled' || !st,
     held: !!step && (step.kind !== 'stale' || !!bs?.whose?.you),   // a "check testimony" step acts only where the stage is the person's own
     past: ms(h.scheduled_at) <= Date.now() };
 }
@@ -88,7 +96,7 @@ function head(m) {
   else if (st.base === 'missed') due = `<div class="lt-done past"><span>The hearing started</span><b>${esc(cap(dayTime(m.h.scheduled_at)))}</b></div>`;
   else if (m.clockOf) due = dueBox(m.clockOf, m.clockOf.late || (m.clockOf.at != null && m.clockOf.at <= Date.now()) ? {} : { label: LABEL_BY[st.base] || 'Due' });
   // the kicker names the act and the committee, so this page and the bill's own page (the same h1) are told apart at a glance (R-430 review S3)
-  const kick = `${step && m.held ? VERB[step.kind] || 'Testimony' : 'Testimony'} · ${cmte(m.h.committee)}`;
+  const kick = `${step && m.held && !m.heldAtFile ? VERB[step.kind] || 'Testimony' : 'Testimony'} · ${cmte(m.h.committee)}`;   // a held letter is nobody's to file
   const hear = m.h.status !== 'cancelled' && (S.hearings || []).some(x => x.id === m.h.id) ? ` <a href="#/calendar/hearing/${encodeURIComponent(m.h.id)}">Open the hearing</a>` : '';   // Watch it live, the notice and "I'm going" live there (S8)
   return `<header class="lt-head"><div class="lt-id"><p class="kick">${esc(kick)}</p>
     <h1 class="page-h">${esc(nameOnly(b))} <span class="lt-no">· ${esc(noOnly(b))}</span></h1>
@@ -98,10 +106,10 @@ function head(m) {
 // ---- what is next for me, after I acted on this letter ----
 function nextBlock(m, ctx) {
   if (!mem.did || mem.did.key !== m.key || (m.step && m.held)) return '';
-  const open = ctx.steps(), nx = homeRows(open)[0] || laterRows(open)[0];
+  const open = ctx.steps().filter(isOffered), nx = homeRows(open)[0] || laterRows(open)[0], when = nx ? stepWhen(nx, { me: m.me }) : '';   // never a held File step (the rule)
   if (!nx) return `<div class="lt-next"><p class="kick">Next for you</p><p class="lt-next-t">Nothing else is waiting on you.</p><div class="acts">${btn({ label: 'Go to Home', kind: 'quiet', href: '#/', icon: 'house' })}</div></div>`;
-  const href = nx.href && /^(finish|publish)$/.test(nx.kind) ? ctx.staff7(nx.href) : '#/do/' + encodeURIComponent(nx.id);
-  return `<div class="lt-next"><p class="kick">Next for you</p><p class="lt-next-t"><b>${esc(nx.verb)}</b> · ${esc(nx.name)}${nx.no ? ` <span class="bn-no">· ${esc(nx.no)}</span>` : ''}${nx.at != null ? ` <span class="mut">· ${esc(dayTime(nx.at))}</span>` : ''}</p>
+  const href = nx.href && /^(finish|publish)$/.test(nx.kind) ? ctx.place(nx.href) : '#/do/' + encodeURIComponent(nx.id);   // a new issue to finish or publish: its own page, #/issue/<id> (R-431)
+  return `<div class="lt-next"><p class="kick">Next for you</p><p class="lt-next-t"><b>${esc(nx.verb)}</b> · ${esc(nx.name)}${nx.no ? ` <span class="bn-no">· ${esc(nx.no)}</span>` : ''}${when ? ` <span class="mut">· ${esc(when)}</span>` : ''}</p>
     <div class="acts">${btn({ label: `Next step: ${nx.verb}`, kind: 'filled', href })}${btn({ label: 'Go to Home', kind: 'link', href: '#/' })}</div></div>`;
 }
 
@@ -110,7 +118,7 @@ export function page(route, ctx) {
   let m; try { m = model(route, ctx); } catch (e) { console.error(e); m = null; }
   if (!m) return null;
   const path = route.hash.split('?')[0];
-  const title = `${m.step && m.held ? VERB[m.step.kind] : 'Testimony'} · ${billText(m.b)}`;
+  const title = `${m.step && m.held && !m.heldAtFile ? VERB[m.step.kind] : 'Testimony'} · ${billText(m.b)}`;
   if (m.cancelled) {
     mem.hash = route.hash; mem.look = null;
     return { title, name: `the ${noOnly(m.b)} letter`, html: `<div class="wrap lt" data-letter="${esc(m.key)}">${backBar(ctx)}${head(m)}<section class="lt-pane">${quiet('This hearing was cancelled with no new date yet, so there is no letter to write for it.', { icon: 'calendar' })}
@@ -191,12 +199,10 @@ function bind(root, m, ctx, { path, looking }) {
     }
     else if (act === 'pdf') ctx.toast('In the practice copy the PDF does not download.');
     else if (act === 'capitol') {
-      // the one exit: a new tab on the Capitol's own site and nowhere else; the practice copy opens nothing
+      // the one exit (File's row 2): a new tab on the Capitol's own site and nowhere else; the practice copy opens nothing. The foot's
+      // filled button is always "I filed it" (spec 6.4; R-431 fix round, WALKL-5), so nothing here redraws.
       if (DEMO) ctx.toast('In the practice copy the Capitol’s page does not open.');
       else { const url = capitolUrl(m.b); if (capitolOK(url)) window.open(url, '_blank', 'noopener'); else { fail(new Error('The Capitol’s page address could not be built for this bill.')); return; } }
-      // once it has been opened from this letter, the foot's filled button becomes "I filed it" (letter_stages.js file); focus stays on the
-      // button that was pressed, which keeps its place
-      if (m.step && m.held && !capitolOpened(m)) { markCapitolOpened(m); const foot = !!b.closest('.lt-foot'); ctx.refresh(); if (foot) document.querySelector('main .lt .lt-foot [data-act="capitol"]')?.focus({ preventScroll: true }); }
     }
     else if (act === 'copy') {
       const text = b.dataset.copy, lab = b.querySelector('span'), hand = () => ctx.toast(`Copying is blocked in this browser. Select it instead: ${text}`);

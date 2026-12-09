@@ -13,6 +13,11 @@ import { billName, billNo, first, cmteWords } from '../staff7/steps.js';
 import { leadIds } from '../staff7/bill_words.js';
 import { plainer } from '../staff7/bill_history.js';
 import { CHAMBER_NAME } from '../stops.js';
+// R-431: a new issue and its draft (R-398 piece 10) and an issue's edits, read through staff7's own helpers so the checklist here, Home's
+// "Finish a new issue" and "Publish a new issue" steps (staff7/steps.js reads the same missingOf) and staff7's pages never disagree
+import { checks, missingOf, billRows, closingLine, mayFill, mayRemove, doneCount } from '../staff7/issue_draft.js';
+import { pointsOf, mayEditIssue } from '../staff7/issue_edit.js';
+import { adminFirst, adminIsMe, adminWho, findClash, clashWords, NAME_MIN, NAME_MAX, DESC_MAX } from '../staff7/issue_new.js';
 
 const HST = { timeZone: 'Pacific/Honolulu' };
 const DAY = 864e5;
@@ -20,6 +25,10 @@ export const ymdOf = t => new Date(t).toLocaleDateString('en-CA', HST);
 const clockOf = t => new Date(t).toLocaleTimeString('en-US', { ...HST, hour: 'numeric', minute: '2-digit' });
 /** "and", never "&", in a committee's or a topic's name (spec section 1); an issue's name is HIPHI's own words, so it always says "e-cigarettes" (R-158, staff7's eCig). */
 export const tidy = s => eCig(String(s ?? '')).replace(/\s&\s/g, ' and ');
+// Who sees an issue's talking points (R-431 review STRUCT-1). The public issue page shows none (R-409 pick 10), but a bill put on
+// the issue takes them when it has none (database trigger issue_bill_defaults, 091; staff6 setBillIssue in practice), and a
+// bill's points reach the public in the testimony helper once the bill is public (pub/helper.js). One sentence, used everywhere.
+export const ISSUE_POINTS_SEEN = 'The public site does not show them with the issue. A bill put on this issue gets them if it has none of its own, and the public sees a bill’s points once the bill is on the public site.';
 export const n = (k, one, many) => `${k} ${k === 1 ? one : many}`;
 /** "Mar 19": the date without its weekday. */
 export const shortDate = d => dateWords(d).split(', ')[1] || dateWords(d);
@@ -256,4 +265,18 @@ export function weekOf(ses) {
 }
 /** the issue a bill is on, within a set */
 export const issueOfBill = (set, b) => (set.find(x => x.bills.some(y => y.id === b.id)) || {}).issue || null;
+
+// ---------------------------------------------------------------------------------- drafts (R-398 piece 10)
+/** draftsOf(view, me) -> the drafts a list shows in its Drafts group (staff7/issues.js draftsOf): Mine and a teammate's, the drafts that person
+ *  leads or started; Everyone's, every draft. Newest first. A draft has no standing yet, so it is never in the groups below it. */
+export function draftsOf(view, me) {
+  const id = view.kind === 'person' ? view.person.id : me?.id;
+  return (S.issues || []).filter(i => isDraftIssue(i) && (view.kind === 'all' || (!!id && (i.owner_id === id || i.created_by === id))))
+    .sort((a, b) => String(b.created_at || '').localeCompare(String(a.created_at || '')) || tidy(a.name).localeCompare(tidy(b.name), 'en', { numeric: true }));
+}
+/** "a goal and three talking points": what a draft still needs, in one phrase */
+export const andList = a => (a.length < 2 ? a.join('') : `${a.slice(0, -1).join(', ')} and ${a[a.length - 1]}`);
+/** the topics a new issue may take, in the data's own order, with "and" for "&" */
+export const topics = () => (S.categories || []).slice().sort((a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0)).map(c => ({ key: c.key, name: tidy(c.name) }));
+export { isDraftIssue, checks, missingOf, billRows, closingLine, mayFill, mayRemove, doneCount, pointsOf, mayEditIssue, adminFirst, adminIsMe, adminWho, findClash, clashWords, NAME_MIN, NAME_MAX, DESC_MAX };
 export { whenWords, dateWords, clockOf, isAlive, isAmberRisk, riskWhy, riskDate, hearingAhead, billName, billNo };
