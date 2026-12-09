@@ -6,17 +6,23 @@
    pinned at the top of the screen at every scroll position, on a laptop and a phone, so "you are changing the public site" is in view
    wherever the words are being typed. Leave is a link, not a button: the page's one filled button stays the only solid one (A-3, A-13).
    --pub-top is set only were the app's bar ever to stick (public_parts.js). ---- */
-.pub-mode { position: sticky; top: var(--pub-top, 0px); z-index: 10; background: var(--ink); color: var(--white); }
+.pub-mode { position: sticky; top: var(--pub-top, 0px); z-index: 10; background: var(--plum); color: var(--white); }
 .pub-mode-in { display: flex; align-items: center; gap: var(--s3); max-width: var(--wrap); min-height: var(--tap); margin: 0 auto; padding: 0 var(--pad); }
-.pub-mode-i { display: inline-flex; flex: none; color: var(--gline); }
+.pub-mode-i { display: inline-flex; flex: none; color: var(--plum-pink); }
 .pub-mode-i svg { width: 20px; height: 20px; }
 .pub-mode-w { flex: 1 1 auto; min-width: 0; font-size: var(--t-16); line-height: 1.3; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .pub-mode-w b { font-weight: 700; }
-.pub-leave { flex: none; display: inline-flex; align-items: center; min-height: var(--tap); padding: 0 var(--s1); color: var(--paper-2); font-size: var(--t-16); font-weight: 600; white-space: nowrap; text-decoration: underline; text-underline-offset: 3px; }
+.pub-leave { flex: none; display: inline-flex; align-items: center; min-height: var(--tap); padding: 0 var(--s1); color: var(--plum-pink); font-size: var(--t-16); font-weight: 600; white-space: nowrap; text-decoration: underline; text-underline-offset: 3px; }
 .pub-leave:hover { color: var(--white); }
 .pub-leave:focus-visible { outline-color: var(--white); }
 /* the page under the strip: the h1 near where every opened page has it; a field brought into view stops under the strip, never behind it */
 .wrap.pub-page { padding-top: var(--s5); }
+/* the whole screen changes while a page changes the public site (Nate, 9 Dec: "a more dramatic color change to make it clear that things
+   aren't being edited by mistake"): a plum wash behind everything, the app's bar included, and a plum frame round the screen's edge that
+   no scroll moves. Fields, cards and the preview stay white, so the words being typed read as before. Every other page keeps the paper. */
+html:has(.pub-mode) body, html:has(.pub-mode) .pub-dock, html:has(.pub-mode) .pub-dock-b::after { background: var(--plum-wash); }
+html:has(.pub-mode) body::after { content: ''; position: fixed; inset: 0; z-index: 35; border: 6px solid var(--plum); pointer-events: none; }
+@media (max-width: 899px) { html:has(.pub-mode) body::after { border-width: 4px; } }
 html:has(.pub-mode) { scroll-padding-top: calc(var(--pub-top, 0px) + var(--tap) + var(--s3)); }
 
 /* ---- the page: the form and, beside it, the picture of the public page ---- */

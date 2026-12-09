@@ -531,6 +531,20 @@ with sync_playwright() as p:
            f'P7 {w} NT SB 3025: each tick reads "<the thing>, done" or ", not yet" ({t}; {snap[:200]!r})')
         ok(not errs and not bad, f'P7 {w} NT: no errors {errs[:2]} {bad[:2]}')
         ctx.close()
+    # Nate, 9 Dec: public mode needs "a more dramatic color change". On a public-mode page the strip is plum, the page behind the forms a plum
+    # wash and a plum frame runs round the screen; fields stay white; leaving public mode gives the paper back with no frame
+    PLUM = """() => { const cs = (e, p) => e ? getComputedStyle(e)[p] : null, f = getComputedStyle(document.body, '::after');
+      return { strip: cs(document.querySelector('.pub-mode'), 'backgroundColor'), body: cs(document.body, 'backgroundColor'), frame: f.content !== 'none' && f.content !== 'normal' ? f.borderTopColor + ' ' + f.borderTopWidth : '',
+        field: cs(document.querySelector('main textarea, main input[type=text]'), 'backgroundColor'), side: document.documentElement.scrollWidth - innerWidth }; }"""
+    for w, hgt in [(390, 844), (1440, 900)]:
+        ctx, pg, errs, bad = start(br, 'KR', w, hgt, h='#/public/bill/HB1562')
+        r = pg.evaluate(PLUM)
+        ok(r['strip'] == 'rgb(61, 26, 71)' and r['body'] == 'rgb(241, 228, 239)' and r['frame'].startswith('rgb(61, 26, 71) ' + ('4px' if w < 900 else '6px'))
+           and r['field'] in (None, 'rgb(255, 253, 249)', 'rgb(255, 255, 255)') and r['side'] <= 0, f'PLUM {w} KR: public mode is plum, strip, wash and frame; fields stay white ({r})')
+        pg.click('#pubLeave'); pg.wait_for_timeout(500); r2 = pg.evaluate(PLUM)
+        ok(r2['strip'] is None and r2['body'] == 'rgb(245, 240, 230)' and not r2['frame'], f'PLUM {w} KR: leaving public mode gives the paper back, no frame ({r2})')
+        ok(not errs and not bad, f'PLUM {w} KR: no errors {errs[:2]} {bad[:2]}')
+        ctx.close()
     br.close()
 
 print(f"\n{sum(res)} of {len(res)} checks passed")
