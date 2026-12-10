@@ -1,0 +1,283 @@
+"""A fake Supabase for Playwright (R-432): the staff apps' LIVE code path against local data.
+
+    from fake_supa import install
+    rec = install(context)                      # or a page; before the first goto
+    page.goto('http://127.0.0.1:8874/staff6.html')      # no ?demo
+    ...press something...
+    rec.writes_to('bills')                      # [{'method':'PATCH','path':'/rest/v1/bills','query':{'id':'eq.…'},'body':{...}}]
+
+Every request to https://eivzjbnygscguqqiiuvh.supabase.co is answered here; every request to any other *.supabase.co host
+is aborted, so nothing reaches a real database. Rows come from demo/snapshot.json (the practice snapshot) at run time.
+Writes are recorded in rec.writes AND applied to the in-memory rows, so a later read sees them.
+"""
+import json, re, uuid, base64, time, pathlib, urllib.parse
+
+PROJECT = 'eivzjbnygscguqqiiuvh'
+HOST = f'https://{PROJECT}.supabase.co'
+ROOT = pathlib.Path(__file__).resolve().parent.parent
+CORS = {'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*',
+        'access-control-expose-headers': 'content-range,content-type', 'access-control-max-age': '600'}
+
+# table or view the app reads -> snapshot key (None = no rows)
+TABLES = {
+    'advocates': 'advocates', 'bills': 'bills', 'bill_assignments': 'assignments', 'campaigns': 'campaigns',
+    'bill_campaigns': 'billCampaigns', 'hearings': 'hearings', 'activity_log': 'activity', 'hearing_outcomes': 'outcomes',
+    'committees': 'committees', 'committee_slots': 'slots', 'session_deadlines': 'deadlines',
+    'session_calendar': 'calendar', 'public_lists': 'lists', 'public_list_bills': 'listBills',
+    'legislators': 'legislators', 'committee_members': 'committeeMembers', 'committee_counterparts': 'counterparts',
+    'people': 'people', 'people_segments': 'segments', 'people_followups': 'followups', 'categories': 'categories',
+    'issues': 'issues', 'issue_categories': 'issueCategories', 'bill_issues': 'billIssues', 'issue_links': 'issueLinks',
+    'testimony_drafts': 'drafts',
+}
+# read with no rows in the snapshot (answered []): bill_pulse bill_todos bill_follows hearing_attendance bill_messages
+# bill_message_reads public_action_counts follower_counts legislator_stances action_alerts bill_mutes issue_helpers
+# issue_link_choices staff_issue_follows sync_runs public_changes partner_issue_words
+RPC = {'claim_advocate': 'ME', 'my_inbox': [], 'list_follow_counts': [], 'partner_queue': []}
+# embeds: select=alias:table(...) or table!inner(...) -> (table, local foreign key)
+EMBED_FK = {'bills': 'bill_id', 'people': 'person_id', 'person': 'person_id', 'advocates': 'advocate_id', 'hearings': 'hearing_id'}
+
+
+def _b64(o):
+    return base64.urlsafe_b64encode(json.dumps(o).encode()).rstrip(b'=').decode()
+
+
+def _jwt(sub, email, exp):
+    return '.'.join([_b64({'alg': 'HS256', 'typ': 'JWT'}),
+                     _b64({'sub': sub, 'email': email, 'role': 'authenticated', 'aud': 'authenticated', 'exp': exp}), 'fakesignature'])
+
+
+class Recorder:
+    def __init__(self):
+        self.writes, self.reads, self.rpcs, self.functions, self.unknown, self.blocked = [], [], [], [], [], []
+        self.data, self.me, self.session = {}, None, None
+
+    def writes_to(self, table, method=None):
+        return [w for w in self.writes if w['path'] == f'/rest/v1/{table}' and (method is None or w['method'] == method)]
+
+    def rpc_calls(self, fn):
+        return [r for r in self.rpcs if r['path'] == f'/rest/v1/rpc/{fn}']
+
+
+def build_data(snapshot_path=None):
+    snap = json.load(open(snapshot_path or ROOT / 'demo' / 'snapshot.json'))
+    data = {}
+    for t, k in TABLES.items():
+        rows = [dict(r) for r in (snap.get(k) or [])]
+        if t == 'activity_log':
+            for i, r in enumerate(rows): r.setdefault('id', i + 1)
+        if t == 'issue_links':
+            for r in rows: r['related'] = True
+        if t == 'people_followups':
+            for r in rows: r.setdefault('done_at', None)
+        if t == 'legislators':
+            for r in rows: r.setdefault('active', True)
+        data[t] = rows
+    data['app_settings'] = [{'key': 'email', 'value': {'enabled': False}}]
+    return data
+
+
+def _cast(v):
+    if v in ('true', 'false'): return v == 'true'
+    if v == 'null': return None
+    return v
+
+
+def _cmp(a, b):
+    try:
+        return (float(a) > float(b)) - (float(a) < float(b))
+    except (TypeError, ValueError):
+        a, b = str(a), str(b); return (a > b) - (a < b)
+
+
+def _test(val, expr):
+    """One PostgREST condition 'op.value' against a cell value."""
+    neg = False
+    if expr.startswith('not.'): neg, expr = True, expr[4:]
+    op, _, v = expr.partition('.')
+    if op == 'eq': r = (val == _cast(v)) if isinstance(val, bool) or val is None else str(val) == v
+    elif op == 'neq': r = str(val) != v
+    elif op == 'is': r = (val is None) if v == 'null' else (val is _cast(v))
+    elif op == 'in':
+        items = [x.strip('"') for x in re.findall(r'"[^"]*"|[^,()]+', v)]
+        r = str(val) in items
+    elif op in ('gt', 'gte', 'lt', 'lte'):
+        if val is None: r = False
+        else:
+            c = _cmp(val, v); r = {'gt': c > 0, 'gte': c >= 0, 'lt': c < 0, 'lte': c <= 0}[op]
+    elif op in ('like', 'ilike'):
+        r = re.fullmatch(re.escape(v).replace('\\*', '.*').replace('%', '.*'), str(val), re.I if op == 'ilike' else 0) is not None
+    elif op in ('cs', 'ov'): r = True
+    else: r = True
+    return (not r) if neg else r
+
+
+def _get(row, key):
+    cur = row
+    for p in key.split('.'):
+        cur = cur.get(p) if isinstance(cur, dict) else None
+    return cur
+
+
+def _split_top(s):
+    out, depth, cur = [], 0, ''
+    for ch in s:
+        if ch == '(' : depth += 1
+        if ch == ')': depth -= 1
+        if ch == ',' and depth == 0: out.append(cur); cur = ''
+        else: cur += ch
+    return out + ([cur] if cur else [])
+
+
+def _or_ok(row, expr):
+    expr = expr.strip()
+    if expr.startswith('(') and expr.endswith(')'): expr = expr[1:-1]
+    for part in _split_top(expr):
+        if part.startswith('and('):
+            if all(_or_ok(row, p) for p in _split_top(part[4:-1])): return True
+        else:
+            col, _, rest = part.partition('.')
+            if _test(row.get(col), rest): return True
+    return False
+
+
+class Fake:
+    def __init__(self, rec, data, me_email):
+        self.rec, self.me_email = rec, me_email
+        rec.data = data
+        adv = data['advocates']
+        me = next((a for a in adv if a.get('email') == me_email), None) or next((a for a in adv if a.get('is_admin')), adv[0])
+        me['email'] = me_email                      # the app matches S.me by id (claim_advocate) or by this email
+        rec.me = me
+        exp = int(time.time()) + 10 * 365 * 86400
+        self.user = {'id': me['id'], 'aud': 'authenticated', 'role': 'authenticated', 'email': me_email,
+                     'app_metadata': {'provider': 'email'}, 'user_metadata': {}, 'created_at': '2026-01-01T00:00:00Z'}
+        rec.session = {'access_token': _jwt(me['id'], me_email, exp), 'refresh_token': 'fake-refresh-token', 'token_type': 'bearer',
+                       'expires_in': 10 * 365 * 86400, 'expires_at': exp, 'user': self.user}
+
+    def embed(self, rows, select):
+        for m in re.finditer(r'(?:(\w+):)?(\w+)(?:!\w+)?\(([^)]*)\)', select or ''):
+            alias, table, cols = m.group(1) or m.group(2), m.group(2), m.group(3)
+            fk = EMBED_FK.get(alias) or EMBED_FK.get(table)
+            src = {r.get('id'): r for r in self.rec.data.get(table, [])}
+            keep = None if cols.strip() in ('', '*') else [c.strip() for c in cols.split(',')]
+            for r in rows:
+                t = src.get(r.get(fk)) if fk else None
+                r[alias] = ({k: t.get(k) for k in keep} if keep and t else t) if t else None
+        return rows
+
+    def query(self, table, q, single=False):
+        rows = [dict(r) for r in self.rec.data.get(table, [])]
+        sel = (q.get('select') or ['*'])[-1]
+        if '(' in sel: rows = self.embed(rows, sel)
+        for key, vals in q.items():
+            if key in ('select', 'order', 'limit', 'offset', 'columns', 'on_conflict'): continue
+            for v in vals:
+                if key == 'or': rows = [r for r in rows if _or_ok(r, v)]
+                elif key == 'and': rows = [r for r in rows if _or_ok(r, v)]
+                else:
+                    if '.' in key and _get(rows[0], key) is None if rows else False: pass
+                    rows = [r for r in rows if _test(_get(r, key), v)]
+        for o in reversed([x for x in (q.get('order') or [''])[-1].split(',') if x]):
+            col, *mods = o.split('.')
+            nullsfirst = 'nullsfirst' in mods
+            def k(r, col=col): v = _get(r, col); return (v is None) != nullsfirst, '' if v is None else v
+            try: rows.sort(key=k, reverse='desc' in mods)
+            except TypeError: rows.sort(key=lambda r: str(_get(r, col)), reverse='desc' in mods)
+        total = len(rows)
+        off, lim = int((q.get('offset') or ['0'])[-1]), (q.get('limit') or [None])[-1]
+        rows = rows[off:off + int(lim)] if lim is not None else rows[off:]
+        if sel.strip() != '*' and 'select' in q:
+            cols = [c.strip() for c in _split_top(sel)]
+            plain = [c.split(':')[-1] for c in cols if '(' not in c]
+            embeds = [re.match(r'(?:(\w+):)?(\w+)', c).group(1) or re.match(r'(?:(\w+):)?(\w+)', c).group(2) for c in cols if '(' in c]
+            if '*' not in plain and plain:
+                rows = [{k: r.get(k) for k in plain + embeds if k in r} for r in rows]
+        return rows, total, off
+
+    def handle(self, route):
+        req = route.request
+        u = urllib.parse.urlparse(req.url)
+        path, method = u.path, req.method
+        if method == 'OPTIONS':
+            return route.fulfill(status=204, headers=CORS)
+        q = urllib.parse.parse_qs(u.query, keep_blank_values=True)
+        body = None
+        if req.post_data:
+            try: body = json.loads(req.post_data)
+            except ValueError: body = req.post_data
+        entry = {'method': method, 'path': path, 'query': {k: (v[0] if len(v) == 1 else v) for k, v in q.items()}, 'body': body}
+        hdrs = {k.lower(): v for k, v in req.headers.items()}
+        prefer, accept = hdrs.get('prefer', ''), hdrs.get('accept', '')
+
+        def send(status, payload=None, extra=None):
+            h = dict(CORS); h.update(extra or {})
+            if payload is None: return route.fulfill(status=status, headers=h)
+            h['content-type'] = 'application/json'
+            return route.fulfill(status=status, headers=h, body=json.dumps(payload))
+
+        if path == '/auth/v1/user': return send(200, self.user)
+        if path == '/auth/v1/token': return send(200, self.rec.session)
+        if path == '/auth/v1/logout': return send(204)
+        if path.startswith('/auth/v1/'): self.rec.unknown.append(entry); return send(404, {'message': 'fake_supa: unknown auth route'})
+        if path.startswith('/functions/v1/'):
+            self.rec.functions.append(entry); return send(200, {})   # edge functions: recorded, never run
+        m = re.fullmatch(r'/rest/v1/rpc/(\w+)', path)
+        if m and method in ('POST', 'GET'):
+            self.rec.rpcs.append(entry)
+            out = RPC.get(m.group(1))
+            if out == 'ME': out = self.rec.me['id']
+            return send(200, out)
+        m = re.fullmatch(r'/rest/v1/(\w+)', path)
+        if not m: self.rec.unknown.append(entry); return send(404, {'message': 'fake_supa: unknown route'})
+        table = m.group(1)
+        store = self.rec.data.setdefault(table, [])
+        single = 'vnd.pgrst.object' in accept
+        if method in ('GET', 'HEAD'):
+            self.rec.reads.append(entry)
+            rows, total, off = self.query(table, q)
+            cr = {'content-range': f'{off}-{off + len(rows) - 1 if rows else 0}/{total}' if rows else f'*/{total}'}
+            if method == 'HEAD': return send(200, None, cr)
+            if single:
+                if len(rows) != 1: return send(406, {'code': 'PGRST116', 'message': 'JSON object requested, multiple (or no) rows returned'})
+                return send(200, rows[0], cr)
+            return send(200, rows, cr)
+        if method in ('POST', 'PATCH', 'DELETE'):
+            self.rec.writes.append(entry)
+            if method == 'POST':
+                items = body if isinstance(body, list) else [body]
+                out = []
+                for it in items:
+                    it = dict(it)
+                    it.setdefault('id', str(uuid.uuid4())) if table not in ('bill_assignments', 'bill_campaigns') else None
+                    old = next((r for r in store if 'id' in it and r.get('id') == it['id']), None)
+                    if old is not None and 'merge-duplicates' in prefer: old.update(it); out.append(dict(old))
+                    else: store.append(it); out.append(dict(it))
+            else:
+                rows, _, _ = self.query(table, q)
+                ids = {id(r) for r in rows}
+                targets = [r for r in store if any(r.get('id') is not None and r.get('id') == x.get('id') for x in rows)] if rows and 'id' in rows[0] else []
+                if method == 'PATCH':
+                    for r in targets: r.update(body)
+                    out = [dict(r) for r in targets]
+                else:
+                    out = [dict(r) for r in targets]
+                    for r in targets: store.remove(r)
+            if 'return=representation' not in prefer: return send(204 if method != 'POST' else 201)
+            return send(201 if method == 'POST' else 200, out[0] if single and out else out)
+        self.rec.unknown.append(entry)
+        return send(404, {'message': 'fake_supa: unsupported method'})
+
+
+def install(target, data=None, me_email='nate@example.test', snapshot_path=None):
+    """target: a Playwright Page or BrowserContext (sync API). Call before the first goto. Returns a Recorder."""
+    rec = Recorder()
+    fake = Fake(rec, data if data is not None else build_data(snapshot_path), me_email)
+    # Broadest first: Playwright tries the most recently added route first, so the project route below wins for its host.
+    def block(route):
+        rec.blocked.append(route.request.url)
+        route.abort()
+    target.route(re.compile(r'^https?://[^/]*supabase\.(co|in)(/|$)'), block)
+    target.route(re.compile(r'^https://' + PROJECT + r'\.supabase\.co(/|$)'), fake.handle)
+    key = f'sb-{PROJECT}-auth-token'
+    target.add_init_script(f"try{{ if(!localStorage.getItem('{key}')) localStorage.setItem('{key}', {json.dumps(json.dumps(rec.session))}); }}catch(e){{}}")
+    return rec

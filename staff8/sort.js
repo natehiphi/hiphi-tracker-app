@@ -19,7 +19,8 @@
 // CR-8); the keys are named once in a quiet line; the issues the bill's words match come first in the Issue field (WALKA-7).
 // State lives in sort_data.js (U, Q), never in the page, so a redraw loses nothing. A decision is not a place to go back to: the address
 // changes in place (no new step in Back's trail).
-import { S, capitolUrl, advocate } from '../staff6/data.js';
+import { S, DEMO, capitolUrl, advocate } from '../staff6/data.js';
+import { setAsideLive } from './live.js';
 import { billRef, sponsorName } from '../staff6/model.js';
 import { keysOn } from '../staff6/ui.js';
 import * as D from '../staff7/sort_data.js';
@@ -58,10 +59,11 @@ function justSorted(open) {
   return `<section class="sort-just" aria-label="Just sorted"><button class="sort-fold" type="button" id="sortJustBtn" aria-expanded="${open}" aria-controls="sortJust"><span>Just sorted · ${ds.length}</span>${ic('chevron-down')}</button><ul class="sort-jl" id="sortJust"${open ? '' : ' hidden'}>${rows}</ul></section>`;
 }
 const shortTitle = r => String(r.nickname || '').trim() || D.capTitle(r.title);
-// R-409 pick 9: for admins, what was set aside as Not for us this week and by whom (memory only, see sort_data.js setAside)
+// R-409 pick 9: for admins, what was set aside as Not for us this week and by whom (memory on the practice copy, see sort_data.js setAside; bill_triage live, see live.js)
 function setAsideHTML(me) {
   if (!D.isAdmin(me)) return '';
-  const wk = Date.now() - 7 * 864e5, rs = D.setAside.filter(x => x.at >= wk); if (!rs.length) return '';
+  // live (R-432): bill_triage keeps who set a bill aside and when, so the list is read from it (live.js); the practice copy keeps its own in memory
+  const wk = Date.now() - 7 * 864e5, rs = (DEMO ? D.setAside : setAsideLive(D.setAside, () => D.hooks7.draw?.())).filter(x => x.at >= wk); if (!rs.length) return '';
   const rows = rs.map(x => { const by = x.by ? advocate(x.by) : null; return `<li><span class="sort-jt"><b>${esc(D.spaced(x.no))}</b> Not for us<span class="sort-r2">${esc(`${shortTitle(x.r)} · ${by ? first(by) : 'Someone'} · ${dayWords(x.at)}`)}</span></span></li>`; }).join('');
   return `<section class="sort-just" aria-labelledby="sortAsideH"><h3 class="sort-gh" id="sortAsideH">Set aside this week · ${rs.length}</h3><ul class="sort-jl" id="sortAside">${rows}</ul></section>`;
 }
