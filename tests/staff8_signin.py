@@ -58,6 +58,14 @@ with sync_playwright() as p:
     ok(pg.evaluate("document.querySelector('main h1')?.innerText") == 'Staff sign in', 'live: ?as=NT and an old link still show sign-in')
     ok(pg.evaluate("location.hash") == '#bill=HB123', 'live: the old link is left as it was while signed out (kept for after sign-in)')
     ctx.close()
+    # 2b. a tab coming back (a phone switching apps, a hidden window shown) leaves the sign-in page alone: the minute tick drew Home over it on 10 Dec
+    ctx, pg, errs = new_page(b, 390, 844)
+    pg.goto(BASE + '/staff8.html'); ready(pg)
+    pg.evaluate("document.dispatchEvent(new Event('visibilitychange'))"); pg.wait_for_timeout(300)
+    ok(pg.evaluate("document.querySelector('main h1')?.innerText") == 'Staff sign in', 'live: a tab coming back still shows sign-in, not Home')
+    ok(not pg.evaluate("!!document.querySelector('.bar') || !!document.querySelector('.hello')"), 'live: no bar and no Home after the tab comes back')
+    ok(not errs, f'live: no error after the tab comes back {errs[:2]}')
+    ctx.close()
     # 3. old link forms, on the practice copy as Nate
     ctx, pg, errs = new_page(b, 1440, 900)
     pg.goto(BASE + '/staff8.html?demo=1&as=NT'); ready(pg)

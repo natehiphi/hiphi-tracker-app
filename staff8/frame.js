@@ -74,6 +74,7 @@ function parse(hash = location.hash) {
 }
 
 // ---- ctx: what every page is handed ----
+let started = false;   // R-432: true once start() has drawn the app; the minute tick and a tab coming back draw nothing before it (the sign-in page, a load still under way)
 let people = [], unknown = '', stepsCache = null, current = null, currentList = null, first = true, lastHash = '', leftFrom = '', replacing = false;
 const ctx = {
   S, DB, me: null, people: [], phone: PHONE.matches, inPane: false, homeVariant: 'guide',
@@ -623,7 +624,7 @@ function draw({ soft = false, fields = false } = {}) {
 function typing() { const a = document.activeElement; return !!a && main.contains(a) && (/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) || a.isContentEditable); }
 function held() { return !!main.querySelector('[data-hold], [aria-busy="true"], .is-loading') || (toastOn() && !$('toastUndo').hidden); }
 function tick() {
-  if (document.visibilityState !== 'visible' || unknown) return;
+  if (!started || document.visibilityState !== 'visible' || unknown) return;
   stepsCache = null; drawBand();
   const still = typing() || held();
   if (!still && !current?.tick) { draw({ soft: true, fields: true }); return; }
@@ -694,6 +695,7 @@ async function start() {
   addEventListener('hashchange', () => draw());
   PHONE.addEventListener('change', () => draw({ soft: true, fields: true }));   // the same page at another width: what was typed stays
   setInterval(tick, 60000);
+  started = true;
   draw();
   if (!DEMO) { const w = welcome(); if (w) toast(w); }
 }
