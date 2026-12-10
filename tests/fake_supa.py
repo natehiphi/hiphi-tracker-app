@@ -32,7 +32,23 @@ TABLES = {
 # read with no rows in the snapshot (answered []): bill_pulse bill_todos bill_follows hearing_attendance bill_messages
 # bill_message_reads public_action_counts follower_counts legislator_stances action_alerts bill_mutes issue_helpers
 # issue_link_choices staff_issue_follows sync_runs public_changes partner_issue_words
-RPC = {'claim_advocate': 'ME', 'my_inbox': [], 'list_follow_counts': [], 'partner_queue': []}
+def _transition(body, rec):
+    """testimony_transition(p_draft, p_action, p_note, p_url): moves the draft as the database would (the app's own rules decide which action)."""
+    d = next((x for x in rec.data.get('testimony_drafts', []) if x['id'] == body.get('p_draft')), None)
+    if d is None: return None
+    a, now, me = body.get('p_action'), time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime()), rec.me['id']
+    if a == 'submit': d.update(status='review', submitted_by=me, submitted_at=now, review_note=None)
+    elif a == 'withdraw': d.update(status='draft')
+    elif a == 'request_changes': d.update(status='draft', review_note=body.get('p_note'))
+    elif a == 'approve': d.update(status='approved', approved_by=me, approved_at=now)
+    elif a == 'file': d.update(status='filed', filed_by=me, filed_at=now, filed_url=body.get('p_url'))
+    d['updated_at'] = now
+    return dict(d)
+
+
+RPC = {'claim_advocate': 'ME', 'my_inbox': [], 'list_follow_counts': [], 'partner_queue': [], 'testimony_transition': _transition,
+       'triage_followed': [], 'triage_queue': [], 'triage_counts': {'year': 2026, 'introduced': 0, 'tracked': 0, 'undecided': 0, 'suggested': 0}}
+# a test may set RPC[name] to a value or to a function (body, rec) -> answer, and put it back after.
 # embeds: select=alias:table(...) or table!inner(...) -> (table, local foreign key)
 EMBED_FK = {'bills': 'bill_id', 'people': 'person_id', 'person': 'person_id', 'advocates': 'advocate_id', 'hearings': 'hearing_id'}
 
@@ -217,7 +233,7 @@ class Fake:
 
         if path == '/auth/v1/user': return send(200, self.user)
         if path == '/auth/v1/token': return send(200, self.rec.session)
-        if path == '/auth/v1/logout': return send(204)
+        if path == '/auth/v1/logout': self.rec.logouts = getattr(self.rec, 'logouts', 0) + 1; return send(204)
         if path.startswith('/auth/v1/'): self.rec.unknown.append(entry); return send(404, {'message': 'fake_supa: unknown auth route'})
         if path.startswith('/functions/v1/'):
             self.rec.functions.append(entry); return send(200, {})   # edge functions: recorded, never run
@@ -226,6 +242,7 @@ class Fake:
             self.rec.rpcs.append(entry)
             out = RPC.get(m.group(1))
             if out == 'ME': out = self.rec.me['id']
+            elif callable(out): out = out(body or {}, self.rec)
             return send(200, out)
         m = re.fullmatch(r'/rest/v1/(\w+)', path)
         if not m: self.rec.unknown.append(entry); return send(404, {'message': 'fake_supa: unknown route'})
@@ -279,5 +296,7 @@ def install(target, data=None, me_email='nate@example.test', snapshot_path=None)
     target.route(re.compile(r'^https?://[^/]*supabase\.(co|in)(/|$)'), block)
     target.route(re.compile(r'^https://' + PROJECT + r'\.supabase\.co(/|$)'), fake.handle)
     key = f'sb-{PROJECT}-auth-token'
-    target.add_init_script(f"try{{ if(!localStorage.getItem('{key}')) localStorage.setItem('{key}', {json.dumps(json.dumps(rec.session))}); }}catch(e){{}}")
+    # A sign-out removes the key; the tab then remembers it (sessionStorage survives the reload) so the sign-in page can show.
+    target.add_init_script(f"try{{ const K='{key}', rm=Storage.prototype.removeItem; Storage.prototype.removeItem=function(k){{ if(k===K) sessionStorage.setItem('fake_supa_signed_out','1'); return rm.call(this,k); }};"
+                           f" if(!localStorage.getItem(K) && !sessionStorage.getItem('fake_supa_signed_out')) localStorage.setItem(K, {json.dumps(json.dumps(rec.session))}); }}catch(e){{}}")
     return rec

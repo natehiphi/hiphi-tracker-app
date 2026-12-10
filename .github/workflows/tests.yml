@@ -298,3 +298,6 @@ jobs:
       - name: "staff8 live path against a fake database: the harness itself, on staff6 (R-432)"
         if: ${{ !cancelled() && matrix.shard == 3 }}
         run: python3 tests/fake_supa_check.py http://127.0.0.1:8833
+      - name: "staff8 live path against a fake database: sign-in, every main page, and the actions' writes (R-432)"
+        if: ${{ !cancelled() && matrix.shard == 4 }}
+        run: python3 tests/staff8_live.py http://127.0.0.1:8833

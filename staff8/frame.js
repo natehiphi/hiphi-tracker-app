@@ -355,7 +355,7 @@ function openMenu(by) {
     <ul class="menu-more">${MINE.map(([n, i, h, k]) => `<li><a href="${h}"${here === k ? ' aria-current="page"' : ''}>${ic(i)}<span>${n}</span></a></li>`).join('')}
       <li>${DEMO ? `<button type="button" class="menu-off" aria-disabled="true" aria-describedby="meOff">${ic('log-out')}<span>Sign out<small id="meOff">${SIGN_OUT_NOTE}</small></span></button>`
         : `<button type="button" class="menu-out" id="meOut">${ic('log-out')}<span>Sign out</span></button>`}</li></ul></div>`;
-  $('meOut')?.addEventListener('click', () => { closeMenu(false); DB.logout(); });   // live: the data layer signs out, then hooks.onAuth reloads to the sign-in page
+  layer.querySelector('#meOut')?.addEventListener('click', () => { closeMenu(false); DB.logout(); });   // live: found in the layer (not yet in the page, so $() would miss it); the data layer signs out, then hooks.onAuth reloads to the sign-in page
   outLinks(layer); document.body.appendChild(layer);
   by.setAttribute('aria-expanded', 'true');
   const m = $('meMenu'), r = by.getBoundingClientRect();
