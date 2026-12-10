@@ -1,7 +1,9 @@
-// staff8's frame (foundation; R-430 spec sections 3 and 4): boots the practice data exactly as staff7 does, then owns the bar, the practice
-// band, the routes, the title, focus, Back (a remembered trail), scroll, the minute tick, the toast and the person menu.
+// staff8's frame (foundation; R-430 spec sections 3 and 4): boots the data (the practice copy with ?demo=1, the live database without it, R-432),
+// then owns the bar, the practice band (live: one slim line), the routes, the title, focus, Back (a remembered trail), scroll, the minute tick, the toast and the person menu.
 // Every page module exports page(route, ctx) -> { title, html, bind?(root), tick?(), name? } and owns its own layout inside <main>.
 import { S, DB, DEMO, hooks, savePractice, seedPublicV7 } from '../staff6/data.js';
+import { needsSignIn, show as showSignIn, notTeammate, welcome } from './signin.js';
+import { replaceOld, sixOf } from './links.js';
 import { stepsFor } from '../staff7/steps.js';
 import { seedAsks } from '../staff7/ask_data.js';
 import { practiceNoLead } from './practice.js';
@@ -92,7 +94,7 @@ const ctx = {
   refresh() { stepsCache = null; draw({ soft: true }); },
   /** staff7(hash) -> the address of a place in staff7, as the same practice person. Only the practice band's "Compare in staff7" link uses it
    *  (R-431: nothing else in staff8 links to staff7); a page never does: an href from staff7's data modules goes through place(). */
-  staff7(hash = '#/') { return `staff7.html?demo=1${ctx.me?.initials ? '&as=' + encodeURIComponent(ctx.me.initials) : ''}${hash}`; },
+  staff7(hash = '#/') { return DEMO ? `staff7.html?demo=1${ctx.me?.initials ? '&as=' + encodeURIComponent(ctx.me.initials) : ''}${hash}` : sixOf(hash); },   // live: staff7 is practice-only, so staff6 (the live old app until 15 Feb 2027) is the fallback
   /** place(hash7) -> staff8's address for a place named by staff7's address. staff7's data modules (steps.js, home.js, ask_data.js ...)
    *  hand out staff7 hashes in their rows' href; every one of them is a page of staff8's own now (R-431). The safety net: a place staff8
    *  could not serve (none today) would fall back to staff7, in a new tab, rather than to a dead end. */
@@ -211,8 +213,8 @@ const gone = pg => ({ ...pg, gone: true });   // a page with nothing to come bac
 const msgPage = (title, h1, p, extra = '') => ({ title, html: `<div class="wrap"><div class="msg"><h1>${esc(h1)}</h1>${p ? `<p>${esc(p)}</p>` : ''}${extra}</div></div>` });
 const notFound = () => gone(msgPage('Page not found', 'We could not find that page.', 'The link may be old or mistyped.', `<p>${btn({ label: 'Go to Home', kind: 'quiet', href: '#/', icon: 'house' })}</p>`));
 const stepGone = () => gone(msgPage('Step done', 'That step is done or no longer yours.', 'It may have been finished by you or a teammate, or handed to someone else. Your open steps are on Home.', `<p>${btn({ label: 'Go to Home', kind: 'quiet', href: '#/', icon: 'house' })}</p>`));
-const inStaff7 = s => msgPage(s.verb || 'A step', 'This one is done in staff7', `${s.verb || 'This step'} · ${s.name || ''}${s.no ? ' · ' + s.no : ''}. It opens there as you, in the same practice copy.`,
-  `<p class="msg-acts">${btn({ label: 'Open it in staff7', kind: 'filled', href: ctx.staff7('#/do/' + encodeURIComponent(s.id)) })}${btn({ label: ctx.backLabel(), kind: 'link', href: ctx.backHref(), attrs: 'data-back' })}</p>`);
+const inStaff7 = s => msgPage(s.verb || 'A step', DEMO ? 'This one is done in staff7' : 'This one is done in the old app', `${s.verb || 'This step'} · ${s.name || ''}${s.no ? ' · ' + s.no : ''}. ${DEMO ? 'It opens there as you, in the same practice copy.' : 'It opens there as you.'}`,
+  `<p class="msg-acts">${btn({ label: DEMO ? 'Open it in staff7' : 'Open it in the old app', kind: 'filled', href: ctx.staff7('#/do/' + encodeURIComponent(s.id)) })}${btn({ label: ctx.backLabel(), kind: 'link', href: ctx.backHref(), attrs: 'data-back' })}</p>`);
 const broke = () => gone(msgPage('Something went wrong', 'This page hit a problem.', 'Nothing was lost. Go back and try again.', `<p>${btn({ label: 'Go to Home', kind: 'quiet', href: '#/', icon: 'house' })}</p>`));
 const peoplePage = () => ({ title: 'Pick a practice person', html: `<div class="wrap"><div class="msg"><h1>No practice person ${esc(unknown)}.</h1><p>Pick one of these.</p><ul class="pick">${people.map(a =>
   `<li><a class="btn quiet" href="?demo=1&as=${encodeURIComponent(a.initials)}">${avatar(a, { small: true })}<span>${esc(a.full_name)} · ${esc(a.initials)}</span></a></li>`).join('')}</ul></div></div>` });
@@ -248,7 +250,7 @@ function drawBar() {
     <a class="logo" href="#/" aria-label="${SITE}, Home"><span>HIPHI</span><small>Tracker</small></a>
     <nav class="doors" aria-label="Main">${DOORS.filter(d => d[0] !== 'search').map(([k, n, , h]) => `<a href="${h}" data-door="${k}">${n}</a>`).join('')}</nav>
     <form class="find" id="findForm" role="search"><label class="vh" for="findIn">Find a bill, issue or person</label>${ic('search')}<input id="findIn" type="search" placeholder="Find a bill, issue or person" autocomplete="off" spellcheck="false" aria-keyshortcuts="/"><kbd aria-hidden="true">/</kbd><div class="find-panel" id="findPanel" hidden></div></form>
-    <button class="me" id="meBtn" type="button" aria-haspopup="dialog" aria-expanded="false" aria-label="${esc(name)}, practice person. Open the menu">${avatar(me)}</button>
+    <button class="me" id="meBtn" type="button" aria-haspopup="dialog" aria-expanded="false" aria-label="${esc(name)}, ${DEMO ? 'practice person. ' : ''}Open the menu">${avatar(me)}</button>
   </div></header>
   <nav class="tabbar" aria-label="Main">${DOORS.map(([k, n, i, h]) => `<a href="${h}" data-door="${k}">${ic(i)}<span>${n}</span></a>`).join('')}</nav>`;
   $('findForm').addEventListener('submit', e => { e.preventDefault(); const v = $('findIn').value.trim(); ctx.go('#/search' + (v ? '?q=' + encodeURIComponent(v) : '')); });
@@ -321,15 +323,19 @@ const firstName = a => String(a?.full_name || 'you').trim().split(/\s+/)[0];
 function drawBand() {
   const slot = $('band-slot');
   if (!slot.firstChild) {
-    slot.innerHTML = `<aside class="band" aria-label="Practice copy"><div class="band-in"><span class="band-a"><b>Practice copy</b><span class="dot" aria-hidden="true">·</span><time id="bandNow"></time></span>
-      <span class="band-b"><span>You are <button type="button" class="band-l" id="bandMe" aria-haspopup="dialog" aria-expanded="false"></button></span><span class="dot" aria-hidden="true">·</span><span class="band-home" role="group" aria-label="Home, two ways">Home: <a id="bandGuide" data-home="guide">Guide</a><span aria-hidden="true"> · </span><a id="bandList" data-home="list">List</a></span><span class="dot" aria-hidden="true">·</span><a id="bandS7" class="band-s7" target="_blank" rel="noopener">Compare in staff7<span class="vh">, opens staff7 in a new tab</span>${ic('external-link', 'out')}</a></span></div></aside>`;
-    $('bandMe').addEventListener('click', () => toggleMenu($('bandMe')));
+    // live (R-432): no practice band, only the Home Guide/List choice, in the band's own slim line
+    slot.innerHTML = DEMO ? `<aside class="band" aria-label="Practice copy"><div class="band-in"><span class="band-a"><b>Practice copy</b><span class="dot" aria-hidden="true">·</span><time id="bandNow"></time></span>
+      <span class="band-b"><span>You are <button type="button" class="band-l" id="bandMe" aria-haspopup="dialog" aria-expanded="false"></button></span><span class="dot" aria-hidden="true">·</span><span class="band-home" role="group" aria-label="Home, two ways">Home: <a id="bandGuide" data-home="guide">Guide</a><span aria-hidden="true"> · </span><a id="bandList" data-home="list">List</a></span><span class="dot" aria-hidden="true">·</span><a id="bandS7" class="band-s7" target="_blank" rel="noopener">Compare in staff7<span class="vh">, opens staff7 in a new tab</span>${ic('external-link', 'out')}</a></span></div></aside>`
+      : `<aside class="band" aria-label="Home view"><div class="band-in"><span class="band-b"><span class="band-home" role="group" aria-label="Home, two ways">Home: <a id="bandGuide" data-home="guide">Guide</a><span aria-hidden="true"> · </span><a id="bandList" data-home="list">List</a></span></span></div></aside>`;
+    if (DEMO) $('bandMe').addEventListener('click', () => toggleMenu($('bandMe')));
     slot.querySelectorAll('[data-home]').forEach(a => a.addEventListener('click', e => { if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return; e.preventDefault(); setVariant(a.dataset.home); }));
   }
-  $('bandNow').textContent = nowWords();
-  $('bandMe').textContent = firstName(ctx.me);
-  // the one link to staff7 in staff8 (R-431): the same place there, as the same practice person, in a new tab, while both apps exist
-  $('bandS7').href = ctx.staff7(sevenOf(location.hash || '#/'));
+  if (DEMO) {
+    $('bandNow').textContent = nowWords();
+    $('bandMe').textContent = firstName(ctx.me);
+    // the one link to staff7 in staff8 (R-431): the same place there, as the same practice person, in a new tab, while both apps exist
+    $('bandS7').href = ctx.staff7(sevenOf(location.hash || '#/'));
+  }
   slot.querySelectorAll('[data-home]').forEach(a => { a.href = variantHref(a.dataset.home); if (a.dataset.home === ctx.homeVariant) a.setAttribute('aria-current', 'true'); else a.removeAttribute('aria-current'); });
 }
 
@@ -343,11 +349,13 @@ function openMenu(by) {
   closeMenu(false); menuBy = by;
   const layer = document.createElement('div'); layer.className = 'menu-layer'; layer.id = 'meLayer';
   const here = parse().name;
-  layer.innerHTML = `<div class="scrim" data-close></div><div class="menu" id="meMenu" role="dialog" aria-label="Practice person, My alerts and Help">
-    <div class="menu-top"><h2 class="kick" id="meH">Practice person</h2><button class="xbtn" type="button" data-close aria-label="Close">${ic('x')}</button></div>
-    <ul class="menu-people" aria-labelledby="meH">${people.map(a => `<li><a href="${esc(switchHref(a))}"${a.id === ctx.me?.id ? ' aria-current="true"' : ''}>${avatar(a, { small: true })}<span>${esc(a.full_name)}</span>${a.id === ctx.me?.id ? ic('check') : ''}</a></li>`).join('')}</ul>
+  layer.innerHTML = `<div class="scrim" data-close></div><div class="menu" id="meMenu" role="dialog" aria-label="${DEMO ? 'Practice person, My alerts and Help' : 'Your menu: My alerts, Help and Sign out'}">
+    <div class="menu-top"><h2 class="kick" id="meH">${DEMO ? 'Practice person' : esc(ctx.me?.full_name || 'You')}</h2><button class="xbtn" type="button" data-close aria-label="Close">${ic('x')}</button></div>
+    ${DEMO ? `<ul class="menu-people" aria-labelledby="meH">${people.map(a => `<li><a href="${esc(switchHref(a))}"${a.id === ctx.me?.id ? ' aria-current="true"' : ''}>${avatar(a, { small: true })}<span>${esc(a.full_name)}</span>${a.id === ctx.me?.id ? ic('check') : ''}</a></li>`).join('')}</ul>` : ''}
     <ul class="menu-more">${MINE.map(([n, i, h, k]) => `<li><a href="${h}"${here === k ? ' aria-current="page"' : ''}>${ic(i)}<span>${n}</span></a></li>`).join('')}
-      <li><button type="button" class="menu-off" aria-disabled="true" aria-describedby="meOff">${ic('log-out')}<span>Sign out<small id="meOff">${SIGN_OUT_NOTE}</small></span></button></li></ul></div>`;
+      <li>${DEMO ? `<button type="button" class="menu-off" aria-disabled="true" aria-describedby="meOff">${ic('log-out')}<span>Sign out<small id="meOff">${SIGN_OUT_NOTE}</small></span></button>`
+        : `<button type="button" class="menu-out" id="meOut">${ic('log-out')}<span>Sign out</span></button>`}</li></ul></div>`;
+  layer.querySelector('#meOut')?.addEventListener('click', () => { closeMenu(false); DB.logout(); });   // live: found in the layer (not yet in the page, so $() would miss it); the data layer signs out, then hooks.onAuth reloads to the sign-in page
   outLinks(layer); document.body.appendChild(layer);
   by.setAttribute('aria-expanded', 'true');
   const m = $('meMenu'), r = by.getBoundingClientRect();
@@ -416,7 +424,7 @@ function wireToast() {
 hooks.toast = m => toast(m);   // the data layer's own messages
 
 // ---- after every draw, over <main> (the List pane is in it) and the person menu: two passes no page has to remember ----
-const S7_WORDS = ', opens staff7 in a new tab';
+const S7_WORDS = DEMO ? ', opens staff7 in a new tab' : ', opens the old app in a new tab';
 /** outLinks(root): every link to staff7 opens in a new tab, so staff8 stays where it was (R-430 WALKF-4, S1): rel=noopener, the
  *  outside-link mark once (as the Capitol's link has it), and its name ends ", opens staff7 in a new tab". */
 function outLinks(root) {
@@ -424,6 +432,7 @@ function outLinks(root) {
   for (const a of links) {
     if (a.dataset.s7) continue;
     a.dataset.s7 = '1'; a.target = '_blank'; a.rel = 'noopener';
+    if (!DEMO) a.setAttribute('href', sixOf((a.getAttribute('href') || '').replace(/^.*staff7\.html(?:\?[^#]*)?/, '') || '#/'));   // live: staff7 is practice-only, the old app is staff6
     const p = a.previousElementSibling, kids = [...a.children], last = kids[kids.length - 1];
     if (a.querySelector('svg.ic-external-link') || p?.matches('svg.ic-external-link')) { /* it is marked already: once is enough */ }
     // a trailing "go" arrow becomes the outside mark, in the arrow's own place (two arrows would say one thing twice)
@@ -564,6 +573,7 @@ function putFields(saved) {
  *  and open folds kept. fields (the minute, a resize): what was typed and not yet sent goes back in (putFields). */
 function draw({ soft = false, fields = false } = {}) {
   if (unknown) { const pg = peoplePage(); $('bar-slot').innerHTML = ''; main.innerHTML = pg.html; document.title = `${pg.title} · ${SITE}`; document.documentElement.dataset.ready = '1'; return; }
+  if (!soft) replaceOld();   // the database's old link forms (#bill=HB123, #emails ...) become staff8's own address before anything reads it (links.js)
   const moved = soft ? '' : oldAddress(parse());
   if (moved) { try { history.replaceState(history.state, '', moved); } catch { /* the old address stays; the page below is still staff8's */ } }
   const rt = moved && location.hash !== moved ? { ...parse(moved), hash: location.hash } : parse(), split = splitFor(rt), wasList = $('splitList');
@@ -640,7 +650,7 @@ addEventListener('keydown', e => {
     if ([...main.querySelectorAll('[data-back]')].some(vis)) { e.preventDefault(); ctx.back(); }
   } else if (e.key === '/' && !field && vis($('findIn'))) { e.preventDefault(); $('findIn').focus(); }
 });
-addEventListener('pagehide', () => savePractice(), true);
+addEventListener('pagehide', () => { if (DEMO) savePractice(); }, true);   // savePractice already returns when live; the guard says so
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') tick(); });
 addEventListener('resize', () => { if (toastOn()) placeToast(); fitFind(); });
 
@@ -649,7 +659,7 @@ window.__staff8 = { ctx, tick, draw, parse, trail, toast };
 
 function boot() {
   people = S.advocates.filter(a => a.is_active !== false); ctx.people = people;
-  const as = new URLSearchParams(location.search).get('as');
+  const as = DEMO ? new URLSearchParams(location.search).get('as') : null;   // ?as= is the practice person switch: ignored live, where the person is whoever signed in
   if (as) {
     const a = S.advocates.find(x => (x.initials || '').toUpperCase() === as.toUpperCase());
     if (!a) { unknown = as; return; }
@@ -658,18 +668,26 @@ function boot() {
   ctx.me = S.me;
 }
 async function start() {
-  if (!DEMO) throw new Error('staff8 is practice-only');   // the second lock, before anything is loaded
+  // R-432: staff8 runs live. With ?demo=1 it is the practice copy as before; without, it is the real database, behind a sign-in. The test is
+  // the data layer's own (DEMO), so staff8 and the data it writes to can never disagree about which one this is.
   const own8 = Promise.all(Object.values(OWN).map(([load, names]) => load().then(m => { for (const n of names) PAGES[n] = m; },
     e => { console.error(e); for (const n of names) PAGES[n] = { page: () => broke() }; })));
-  await DB.init(); await DB.loadAll();
+  if (!DEMO) {   // set before init: a recovery link is read while the client starts
+    hooks.onAuth = () => location.reload();                  // signed in or out: start clean as the new person (or at the sign-in page)
+    hooks.onRecovery = () => showSignIn();                   // a recovery link made a session: choose a new password first
+  }
+  await DB.init();
+  if (!DEMO && needsSignIn()) { showSignIn(); return; }
+  await DB.loadAll();
   await own8;
+  if (!DEMO && (!S.me || S.me.is_active === false)) { notTeammate(); return; }
   await DB.chairAsks().catch(() => {});   // as staff7: a teammate's recorded ask is known (the practice copy answers with none)
   // The Legislature names some committees with "&" ("Water & Land"); the app says "and" (staff7 leg_data plain). Said once here, at the
   // source, so every page that names a committee from S.committees reads the same. Only this page's copy of the data changes.
   for (const c of Object.values(S.committees || {})) if (c && typeof c.name === 'string') c.name = c.name.replace(/\s*&\s*/g, ' and ');
-  seedAsks();                            // the practice copy's chair ask (Kevin, SB 2175)
-  practiceNoLead();                      // R-431 review STRUCT-5: two practice bills nobody leads, so Take it and Give to… can be tried (practice.js)
-  boot(); seedPublicV7();                 // the person (?as=), then public mode's practice rules, as staff7's start
+  if (DEMO) { seedAsks(); practiceNoLead(); }   // the practice copy's chair ask (Kevin, SB 2175) and two practice bills nobody leads (practice.js): never live
+  boot(); seedPublicV7();                 // the person (?as= when practising), then public mode's rules (live: the lead changes' own reads)
+  if (!DEMO) await Promise.resolve(S.leadsReady).catch(() => {});
   ctx.homeVariant = readVariant();
   wireToast();
   if (!unknown) { drawBar(); drawBand(); }
@@ -677,5 +695,6 @@ async function start() {
   PHONE.addEventListener('change', () => draw({ soft: true, fields: true }));   // the same page at another width: what was typed stays
   setInterval(tick, 60000);
   draw();
+  if (!DEMO) { const w = welcome(); if (w) toast(w); }
 }
-start().catch(e => { console.error(e); main.innerHTML = '<div class="wrap"><div class="msg"><h1>We could not load the practice copy</h1><p>Reload the page to try again.</p></div></div>'; });
+start().catch(e => { console.error(e); main.innerHTML = `<div class="wrap"><div class="msg"><h1>We could not load ${DEMO ? 'the practice copy' : 'the tracker'}</h1><p>${DEMO ? 'Reload the page to try again.' : 'Check your connection and reload the page to try again.'}</p></div></div>`; });

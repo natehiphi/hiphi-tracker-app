@@ -7,7 +7,7 @@
 //                       a supporter is done right here: the old app's Mark done with its Undo, and its Call and Email (staff6/today.js), since
 //                       staff7 only pointed to the old app for it.
 // Nothing here links to another app. The rows come from staff7/home.js homeModel, the same model Home reads.
-import { S, DB, DEMO } from '../staff6/data.js';
+import { S, DB } from '../staff6/data.js';
 import { first, issueOf, hearingLine, stepsFor, homeRows, laterRows } from '../staff7/steps.js';
 import { homeModel, waitText } from '../staff7/home.js';
 import { askById, dayWords, whoWords } from '../staff7/ask_data.js';
@@ -130,10 +130,11 @@ function mineToCheck(ctx, w, hd) {
 const rowName = w => `${w.name || ''}${w.no ? ` · ${w.no}` : ''}`;
 
 // R-413 B4 (staff7/take_back.js): the sender takes back testimony that waits for its first approval (a second look keeps the first approval on
-// the letter, so it is not offered then). Practice copy only, as in staff7: the live withdraw waits for Nate's yes.
+// the letter, so it is not offered then). Live too (R-432): it is DB.transition(..., 'withdraw'), the same testimony_transition call staff6's Withdraw
+// makes (migrations 008 and 058: the sender, while the letter waits in review), so nothing new is needed on the database.
 const liveDraft = w => (w.b && w.d ? (S.drafts?.[w.b.id] || []).find(x => String(x.id) === String(w.d.id)) || null : null);
 function canTakeBack(w, me) {
-  if (!DEMO || !w || w.kind !== 'letter' || !w.b || !w.h || !me) return false;
+  if (!w || w.kind !== 'letter' || !w.b || !w.h || !me) return false;
   const d = liveDraft(w); return !!d && d.status === 'review' && !!d.submitted_by && d.submitted_by === me.id;
 }
 function bindTakeBack(root, ctx, w, id) {

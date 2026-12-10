@@ -2,9 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<!-- staff8 is practice-only: with no ?demo in the address (the data layer's own test) it sends itself to ?demo=1 BEFORE any module loads; staff8/app.js
-     then checks the same thing again before it imports anything, so a real sign-in or a real write can never happen from this page. -->
-<script>if (!new URLSearchParams(location.search).has('demo')) { var q = new URLSearchParams(location.search); q.set('demo', '1'); location.replace(location.pathname + '?' + q.toString() + location.hash); }</script>
+<!-- staff8 runs live (R-432): no ?demo is the real database behind a sign-in; ?demo=1 is the practice copy, as before. The data layer's own DEMO decides, in staff8/frame.js. -->
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="only light">
 <meta name="robots" content="noindex">

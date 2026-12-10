@@ -374,3 +374,24 @@ main .kit > h2 { font: var(--h2); margin: var(--s8) 0 var(--s2); padding-top: va
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
 }
+
+/* ---- sign in and a new password (R-432, staff8/signin.js; live page only) ---- */
+.signin { max-width: 440px; margin-top: var(--s7); }
+.signin-brand { display: flex; align-items: center; gap: var(--s2); margin: 0 0 var(--s4); font: 600 var(--t-20)/1 var(--serif); color: var(--ink); }
+.signin h1 { margin-bottom: var(--s5); }
+.signin-card { display: grid; gap: var(--s4); padding: var(--s6); background: var(--card); border: 1px solid var(--line); border-radius: var(--r-box); }
+.signin-card p { font-size: var(--t-17); margin: 0; }
+.signin .field { display: grid; gap: var(--s1); }
+.signin .field label { font-weight: 600; font-size: var(--t-16); }
+.signin input[type=email], .signin input[type=password] { width: 100%; box-sizing: border-box; border: 1px solid var(--edge); border-radius: var(--r-box); background: var(--card); min-height: var(--tap); padding: var(--s2) var(--s4); font: inherit; color: var(--ink); }
+.signin input[aria-invalid=true] { border-color: var(--coral); }
+.signin-note { font-size: var(--t-14); color: var(--mut); }
+.signin-err { display: flex; gap: var(--s2); align-items: flex-start; margin: 0; color: var(--coral-2); font-size: var(--t-16); }
+.signin-help { margin: 0; color: var(--mut); font-size: var(--t-16); }
+.signin .btn.link { justify-self: start; }
+.signin .btn[aria-busy=true] { opacity: .6; pointer-events: none; }
+@media (max-width: 899px) { .signin { margin-top: var(--s5); } .signin-card { padding: var(--s5) var(--s4); } }
+/* the person menu's live Sign out (the practice copy's is the greyed .menu-off) */
+.menu-out { display: flex; align-items: center; gap: var(--s2); width: 100%; min-height: 40px; padding: var(--s1) var(--s2); border: 0; border-radius: var(--s2); background: none; color: var(--ink); font: inherit; font-size: var(--t-16); text-align: left; cursor: pointer; }
+.menu-out:hover { background: var(--paper-2); }
+@media (max-width: 899px) { .menu-out { min-height: var(--tap); } }

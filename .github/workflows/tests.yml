@@ -36,7 +36,7 @@ jobs:
         shard: [1, 2, 3, 4, 5, 6, 7, 8]
     name: Tests ${{ matrix.shard }} of 8
     runs-on: ubuntu-latest
-    timeout-minutes: 30   # a shard is about 8 minutes green; a red one waits out its browser timeouts. Minutes are free here.
+    timeout-minutes: 45   # a shard is about 8 minutes green; a red one waits out its browser timeouts. Minutes are free here.
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -59,6 +59,8 @@ jobs:
         if: ${{ !cancelled() }}
         run: |
           python3 -m http.server 8832 > /dev/null 2>&1 &
+          sleep 1
+          python3 tools/serve_tests.py . 8833 > /dev/null 2>&1 &   # staff8's tests (R-432): a server that keeps up with many modules
           sleep 1
       - name: Every public screen, three kinds of person, sandbox and live
         if: ${{ !cancelled() && matrix.shard == 3 }}
@@ -244,3 +246,58 @@ jobs:
       - name: "Version 3 behind ?v3=1: the first visit to Home in 11 taps, Home's one thing, Find by issue (closed rows), This week, the bill page, the letter and its Mahalo (R-362)"
         if: ${{ !cancelled() && matrix.shard == 3 }}
         run: python3 tests/v3_screens.py http://localhost:8832
+      # R-432 (9 Dec 2026): staff8 becomes the team's app, so its tests guard every push, two files per machine, on their own server (8833).
+      - name: "staff8: bill (R-432)"
+        if: ${{ !cancelled() && matrix.shard == 1 }}
+        run: python3 tests/staff8_bill.py http://127.0.0.1:8833
+      - name: "staff8: home (R-432)"
+        if: ${{ !cancelled() && matrix.shard == 2 }}
+        run: python3 tests/staff8_home.py http://127.0.0.1:8833
+      - name: "staff8: smoke (R-432)"
+        if: ${{ !cancelled() && matrix.shard == 3 }}
+        run: python3 tests/staff8_smoke.py http://127.0.0.1:8833
+      - name: "staff8: act (R-432)"
+        if: ${{ !cancelled() && matrix.shard == 4 }}
+        run: python3 tests/staff8_act.py http://127.0.0.1:8833
+      - name: "staff8: calendar (R-432)"
+        if: ${{ !cancelled() && matrix.shard == 5 }}
+        run: python3 tests/staff8_calendar.py http://127.0.0.1:8833
+      - name: "staff8: issues (R-432)"
+        if: ${{ !cancelled() && matrix.shard == 6 }}
+        run: python3 tests/staff8_issues.py http://127.0.0.1:8833
+      - name: "staff8: team (R-432)"
+        if: ${{ !cancelled() && matrix.shard == 7 }}
+        run: python3 tests/staff8_team.py http://127.0.0.1:8833
+      - name: "staff8: lawmakers (R-432)"
+        if: ${{ !cancelled() && matrix.shard == 8 }}
+        run: python3 tests/staff8_lawmakers.py http://127.0.0.1:8833
+      - name: "staff8: letter (R-432)"
+        if: ${{ !cancelled() && matrix.shard == 1 }}
+        run: python3 tests/staff8_letter.py http://127.0.0.1:8833
+      - name: "staff8: public (R-432)"
+        if: ${{ !cancelled() && matrix.shard == 2 }}
+        run: python3 tests/staff8_public.py http://127.0.0.1:8833
+      - name: "staff8: more (R-432)"
+        if: ${{ !cancelled() && matrix.shard == 3 }}
+        run: python3 tests/staff8_more.py http://127.0.0.1:8833
+      - name: "staff8: sort (R-432)"
+        if: ${{ !cancelled() && matrix.shard == 4 }}
+        run: python3 tests/staff8_sort.py http://127.0.0.1:8833
+      - name: "staff8: alerts and help (R-432)"
+        if: ${{ !cancelled() && matrix.shard == 5 }}
+        run: python3 tests/staff8_alerts_help.py http://127.0.0.1:8833
+      - name: "staff8: newissue (R-432)"
+        if: ${{ !cancelled() && matrix.shard == 6 }}
+        run: python3 tests/staff8_newissue.py http://127.0.0.1:8833
+      - name: "staff8: bills (R-432)"
+        if: ${{ !cancelled() && matrix.shard == 7 }}
+        run: python3 tests/staff8_bills.py http://127.0.0.1:8833
+      - name: "staff8: signin (R-432)"
+        if: ${{ !cancelled() && matrix.shard == 8 }}
+        run: python3 tests/staff8_signin.py http://127.0.0.1:8833
+      - name: "staff8 live path against a fake database: the harness itself, on staff6 (R-432)"
+        if: ${{ !cancelled() && matrix.shard == 3 }}
+        run: python3 tests/fake_supa_check.py http://127.0.0.1:8833
+      - name: "staff8 live path against a fake database: sign-in, every main page, and the actions' writes (R-432)"
+        if: ${{ !cancelled() && matrix.shard == 4 }}
+        run: python3 tests/staff8_live.py http://127.0.0.1:8833

@@ -5,11 +5,11 @@
 // Sort new bills shows only to someone who sorts), and a count shows only where it helps ("788 new bills to sort"), read from the same
 // data the owning page reads. Nate, 8 Dec (R-431): "a More tab", on a laptop and a phone: staff7's More was a short menu; staff8's is this
 // page, the newer decision. On a phone the bar is not shown, so this page also holds the search box (the frame lends it the bar's own
-// box, with search.js's suggestions, in the [data-find] slot) and, under You, the person: the practice person switch and Sign out.
+// box, with search.js's suggestions, in the [data-find] slot) and, under You, the person: the practice person switch (live: Sign out) and the old-app row.
 // The box comes first on a phone, above the h1, so it is in sight the moment More opens, and the More tab pressed again goes straight to
 // it (frame.js); Nate's five tabs stay as they are (R-431 review STRUCT-3).
 // The groups' labels are small-capital kickers (.kick, 700), the one style Issues gives its groups, with no counts (R-431 review CR-7).
-import { waitingChanges } from '../staff6/data.js';
+import { waitingChanges, DEMO } from '../staff6/data.js';
 import { sorts, entryLine, hooks7 } from '../staff7/sort_data.js';
 import { teamCounts, pendingUnits } from '../staff7/team_data.js';
 import { esc, ic, avatar, row } from './parts.js';
@@ -52,6 +52,8 @@ export function groups(ctx) {
   }
   const nPub = admin ? safe(waitingRows, 0) : 0;
   const you = [{ href: '#/alerts', icon: 'bell', title: 'My alerts', sub: 'Where the tracker’s alerts reach you, and when' }];
+  // R-432: the old app stays one tap away on the live page until 15 Feb 2027 (staff6 is the live fallback while the team settles in)
+  if (!DEMO && Date.now() < Date.parse('2027-02-15T00:00:00-10:00')) you.push({ href: 'staff6.html', icon: 'external-link', title: 'Open the old app', sub: 'The earlier version of the tracker, in this tab, until 15 February' });
   if (ctx.phone && me) you.push({ person: me });   // a phone does not show the bar's person button: its menu opens from here too
   return [
     { id: 'work', title: 'Your work', rows: work },
@@ -70,7 +72,7 @@ export function groups(ctx) {
 
 const go = () => ic('chevron-right');
 const personRow = a => `<button type="button" class="row more-me" data-menu aria-haspopup="dialog" aria-expanded="false"><span class="row-i">${avatar(a, { small: true })}</span>`
-  + `<span class="row-m"><span class="row-t">${esc(a.full_name || 'You')}</span><span class="row-s">Practice person · switch to someone else</span></span><span class="row-r">${go()}</span></button>`;
+  + `<span class="row-m"><span class="row-t">${esc(a.full_name || 'You')}</span><span class="row-s">${DEMO ? 'Practice person · switch to someone else' : 'Your menu · Sign out'}</span></span><span class="row-r">${go()}</span></button>`;
 const rowHTML = r => r.person ? personRow(r.person) : row({ href: r.href, icon: r.icon, title: r.title, sub: esc(r.sub), right: go() });
 
 export function page(rt, ctx) {

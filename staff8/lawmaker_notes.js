@@ -4,10 +4,12 @@
 // it), Cares about, Our contact and Where they stand; the Log is one line in time of talks (with their kind), asks for a hearing and
 // testimony sent (not stance changes), "The last 3" first, then Show all with a filter that counts; a talk has an optional one-tap kind
 // (Call, Meeting, Email, In passing; "Yes, one tap"); whose notes: "The whole team's, always", the writer's name on each.
-// The staff-entered extras (staffer, contact, cares about, Good to know, the follow-up date, the kind) are practice-copy only: live, their
-// tables (migration 206 and a small new one) are not applied, so they stay hidden there (extras(), as staff7/leg_notes.js:15 has it).
+// The staff-entered extras: the staffer, the contact, cares about and the follow-up date are migration 206 (legislator_team_info, legislator_notes.
+// follow_up_on): live they show once that table answers (extras(), live.js) and stay hidden while it is not there. Good to know and a talk's kind
+// have no table or column anywhere, so they are practice-copy only (smalls()), as staff7/leg_notes.js:15 has it.
 // Log a talk saves through DB.addLegNote exactly as staff7/leg_talk.js:39-47 does; on the practice copy it sits in memory, with Undo.
 import { S, DEMO } from '../staff6/data.js';
+import { legInfoReady } from './live.js';
 import * as m from '../staff6/model.js';
 import { esc, ic, btn, billName, billText, dayTime } from './parts.js';
 import { dateWords } from '../staff7/words.js';
@@ -15,8 +17,10 @@ import * as D from '../staff7/leg_data.js';
 import { enc, firstName } from './lawmaker_parts.js';
 
 const HST = { timeZone: 'Pacific/Honolulu' };
-/** extras() -> true where the staff-entered extras show (the practice copy); live they wait for their tables (staff7/leg_notes.js:15) */
-export const extras = () => DEMO;
+/** extras() -> true where the staff-entered extras show: the practice copy, or live once migration 206's table has answered (live.js) */
+export const extras = () => DEMO || legInfoReady();
+/** smalls() -> true where Good to know lines and a talk's kind show: the practice copy only, live they have nowhere to be saved */
+export const smalls = () => DEMO;
 /** today() -> "2026-03-16" in Honolulu (staff7/leg_talk.js:10) */
 export const today = () => new Date().toLocaleDateString('en-CA', HST);
 // date words, copied from staff7/leg_notes.js:17-23 (private there)
@@ -66,7 +70,7 @@ const KINDS = { call: ['Call', 'phone'], meeting: ['Meeting', 'users'], email: [
 const KIND_OPTS = [['call', 'Call'], ['meeting', 'Meeting'], ['email', 'Email'], ['passing', 'In passing']];
 
 // the talks, the follow-ups, the Log (staff7/leg_notes.js:51-54, 109-114, 126-132; private there)
-const talksOf = l => [...D.notesOf(l).filter(n => !m.isAskNote(n)).map(n => ({ id: n.id, who: n.advocate_id, kind: extras() ? n.kind || '' : '', bill: S.bills.find(b => b.id === n.bill_id) || null, body: n.body, day: dayOf(n), at: new Date(n.created_at).getTime(), fu: extras() && n.follow_up_on ? String(n.follow_up_on).slice(0, 10) : '' })), ...sampleTalks(l)];
+const talksOf = l => [...D.notesOf(l).filter(n => !m.isAskNote(n)).map(n => ({ id: n.id, who: n.advocate_id, kind: smalls() ? n.kind || '' : '', bill: S.bills.find(b => b.id === n.bill_id) || null, body: n.body, day: dayOf(n), at: new Date(n.created_at).getTime(), fu: extras() && n.follow_up_on ? String(n.follow_up_on).slice(0, 10) : '' })), ...sampleTalks(l)];
 // a follow-up clears by itself when its writer has logged a later talk with this lawmaker (S-10: no tick box)
 const followUps = (l, talks) => talks.filter(t => t.fu && !talks.some(u => u.who === t.who && (u.day > t.day || (u.day === t.day && u.at > t.at))))
   .sort((a, b) => (mineId(b.who) - mineId(a.who)) || a.fu.localeCompare(b.fu));
@@ -121,7 +125,7 @@ function cardHTML(l, P, talks, nLog) {
   const fus = followUps(l, talks), pins = pinsOf(l), cares = X.cares[l.id] || { tags: [], text: '' }, c = contactOf(l), f = P.form;
   const hasCares = cares.tags.length || cares.text, sur = D.surnameOf(l);
   if (!fus.length && !pins.length && !hasCares && !c && !nLog && !['contact', 'cares', 'line'].includes(f)) {
-    return `<div class="law-nc"><div class="law-nr law-n1"><div class="law-nv"><p>Nothing is on file for ${esc(sur)} yet.</p><p class="law-na">${Q('Choose a contact', 'law-contact')}${Q('Add what they care about', 'law-cares')}${Q('Add a line', 'law-line')}</p></div></div>${stand}</div>`;
+    return `<div class="law-nc"><div class="law-nr law-n1"><div class="law-nv"><p>Nothing is on file for ${esc(sur)} yet.</p><p class="law-na">${Q('Choose a contact', 'law-contact')}${Q('Add what they care about', 'law-cares')}${smalls() ? Q('Add a line', 'law-line') : ''}</p></div></div>${stand}</div>`;
   }
   const rows = [];
   if (fus.length) {
@@ -131,7 +135,7 @@ function cardHTML(l, P, talks, nLog) {
   const adding = f === 'line';
   const lines = pins.length ? `<ul class="law-pins">${pins.map(p => `<li><span>${esc(D.eCig(p.text))}</span> <span class="law-meta">${esc(whoName(p.who))} · ${esc(longDay(p.day))} · ${Q('Remove', 'law-pin-x', `data-id="${esc(p.id)}" aria-label="Remove the line: ${esc(D.eCig(p.text).slice(0, 40))}"`)}</span></li>`).join('')}</ul>` : `<p class="law-mut">Nothing pinned yet.</p>`;
   const lineForm = `<form class="law-form" data-form="line"><label for="lawLine">Add a line</label><textarea id="lawLine" rows="2" maxlength="200" aria-describedby="lawLineH"></textarea><p class="law-hint" id="lawLineH">Others on staff can read this. Write only what helps the next talk.</p>${formBtns()}</form>`;
-  rows.push(R('Good to know', adding ? lines + lineForm : lines, adding ? '' : Q('Add a line', 'law-line')));
+  if (smalls()) rows.push(R('Good to know', adding ? lines + lineForm : lines, adding ? '' : Q('Add a line', 'law-line')));
   const caresForm = `<form class="law-form" data-form="cares"><label for="lawCareT">Topics <span class="law-opt">separate them with commas</span></label><input id="lawCareT" type="text" value="${esc(cares.tags.join(', '))}"><label for="lawCareN">In their words</label><textarea id="lawCareN" rows="3">${esc(cares.text)}</textarea>${formBtns()}</form>`;
   const caresView = hasCares ? `${cares.tags.length ? `<ul class="law-tags">${cares.tags.map(t => `<li>${esc(D.eCig(t))}</li>`).join('')}</ul>` : ''}${cares.text ? `<p class="law-words">${esc(D.eCig(cares.text))}</p>` : ''}` : `<p class="law-mut">Nothing written yet.</p>`;
   rows.push(R('Cares about', f === 'cares' ? caresForm : caresView, f === 'cares' ? '' : Q(hasCares ? 'Change it' : 'Add it', 'law-cares', 'aria-label="Change what they care about"')));
@@ -185,7 +189,7 @@ export function talkFormHTML(l, d = {}, { now = [], from = [] } = {}) {
   const here = new Set(groups.flatMap(g => g[1]).map(b => String(b.id))), came = [...new Set((from || []).filter(b => b && here.has(String(b.id))).map(b => String(b.id)))];
   const pick = String(d.bill !== undefined ? d.bill : came.length === 1 ? came[0] : now.length === 1 ? now[0].id : '');
   const opts = groups.filter(g => g[1].length).map(([w, bs]) => `<optgroup label="${esc(w)}">${bs.map(b => `<option value="${esc(b.id)}"${pick && pick === String(b.id) ? ' selected' : ''}>${esc(billText(b))}</option>`).join('')}</optgroup>`).join('');
-  const kinds = extras() ? `<div class="law-f"><p class="law-fl" id="lawKindL">Kind <span class="law-opt">optional</span></p><div class="law-seg law-kind" role="group" aria-labelledby="lawKindL">${KIND_OPTS.map(([k, w]) => `<button type="button" data-kind="${k}" aria-pressed="${d.kind === k}">${w}</button>`).join('')}</div></div>` : '';
+  const kinds = smalls() ? `<div class="law-f"><p class="law-fl" id="lawKindL">Kind <span class="law-opt">optional</span></p><div class="law-seg law-kind" role="group" aria-labelledby="lawKindL">${KIND_OPTS.map(([k, w]) => `<button type="button" data-kind="${k}" aria-pressed="${d.kind === k}">${w}</button>`).join('')}</div></div>` : '';
   const fu = extras() ? `<div class="law-f"><label for="lawTalkFu">Follow up by <span class="law-opt">optional</span></label><div class="law-fr"><input type="date" id="lawTalkFu" value="${esc(d.fu || '')}" min="${esc(today())}" aria-describedby="lawTalkFuH"><span class="law-opt" id="lawTalkFuW">${d.fu ? esc(dateWords(d.fu)) : ''}</span></div><p class="law-hint" id="lawTalkFuH">It shows at the top of their notes until you log your next talk with them.</p></div>` : '';
   return `<form class="law-talk" id="lawTalk" data-form="talk" novalidate aria-labelledby="lawTalkH"><h2 class="law-fh" id="lawTalkH">Log a talk with ${esc(l.name)}</h2>${kinds}`
     + `<div class="law-f"><label for="lawTalkBody">What was said</label><textarea id="lawTalkBody" rows="4" aria-describedby="lawTalkHint">${esc(d.body || '')}</textarea><p class="law-hint" id="lawTalkHint">Write only what was said and their public role. Others on staff can read notes.</p></div>`
@@ -211,7 +215,11 @@ export async function saveTalk(l, d, DB) {
     if (d.fu) row.follow_up_on = d.fu;
     if (d.kind) row.kind = d.kind;
   }
+  // live (R-432): the follow-up date is migration 206's column on the note; it goes on right after the note is saved. If that step fails the talk
+  // stands (saving it again would write it twice), so the caller says the date did not save.
+  let fuFailed = false;
+  if (!DEMO && d.fu) { try { await DB.updateLegNote(row.id, { follow_up_on: d.fu }); } catch { fuFailed = true; } }
   delete TALK[l.id];
   const undo = () => { S.demoNotes = (S.demoNotes || []).filter(n => n.id !== row.id); for (const k of Object.keys(S.legNotes || {})) S.legNotes[k] = S.legNotes[k].filter(n => n.id !== row.id); };
-  return { row, undo };
+  return { row, undo, fuFailed };
 }

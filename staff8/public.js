@@ -12,7 +12,8 @@ import { S, pubPoints, publicPositionPending } from '../staff6/data.js';
 import { hearingAhead } from '../staff6/model.js';
 import { billName as nameWords, billNo } from '../staff7/steps.js';
 import { dateWords } from '../staff7/words.js';
-import { recentEntries } from '../staff7/admin_log.js';
+import { recentEntries as practiceEntries } from '../staff7/admin_log.js';
+import { DEMO } from '../staff6/data.js';
 import { waitingRows, toWriteRows, mineRows, decidedRows } from '../staff7/public_list.js';   // the rows only; nothing of staff7's page is drawn
 import { missingLine, readyLine, sentBackLine, saveDraftWords, draftWords, takeBackChange, TAKEN_BACK_HELP, TAKE_BACK_BUTTON, waitingState, APPROVED_STATE,
   WITHDRAWN_POSITION, positionChange, whatChanged, CHANGE_NAMES, NOTHING_WAITS, LIST_WAITING, LIST_TO_WRITE, LIST_YOURS, LIST_RECENT,
@@ -106,7 +107,9 @@ function recentRow(pc) {
   return line({ href: t.bill ? billHref(t.bill) : '', name: t.name, no: t.no, meta: `${verb} by ${who} · ${dateWords(pc.decided_at)}` });
 }
 // R-409 critic 1: an admin's own change to a published issue's words reaches the public site with nobody approving it, so it is listed too
-// (staff7/admin_log.js keeps it in memory only on the practice copy).
+// (staff7/admin_log.js keeps it in memory only on the practice copy). The database keeps no record of who changed an issue's words (no column or
+// table for it), so live the list shows the decided public changes only, never a partial record that empties on reload (R-432).
+const recentEntries = () => DEMO ? practiceEntries() : [];
 function issueWordsRow(en) {
   const is = (S.issues || []).find(x => x.id === en.issueId);
   return line({ href: `#/issue/${enc(en.issueId)}`, name: is ? itemName(is) : 'An issue', meta: `What we want changed by ${en.by} · ${dateWords(en.at)}` });

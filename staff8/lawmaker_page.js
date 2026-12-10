@@ -20,6 +20,7 @@ import * as D from '../staff7/leg_data.js';
 import { dateWords } from '../staff7/words.js';
 import { lawPh, whoLine, cmteHref, seg, enc, firstName } from './lawmaker_parts.js';
 import { notesHTML, talkFormHTML, keepTalk, readTalk, saveTalk, TALK, X, pinsOf, extras, today } from './lawmaker_notes.js';
+import { loadLegInfo, hydrate, saveLegInfo, caresProblem } from './live.js';
 
 const store = (k, v) => { try { if (v === undefined) return sessionStorage.getItem('law8.' + k); sessionStorage.setItem('law8.' + k, v); } catch { /* storage may be blocked */ } return null; };
 // the page's state, kept for the tab; what is open resets when another lawmaker is opened (staff7/legislator.js:14, 138)
@@ -123,6 +124,8 @@ export function lawmakerPane(l, ctx) {
   if (P.leg !== l.id) { Object.assign(P, { leg: l.id, talk: !!(TALK[l.id]?.body || '').trim(), stance: '', form: '', staff: false, all: false, lf: 'all' }); }   // words typed before they left are still there (S-11)
   // R-409 ENG-1: live, this lawmaker's notes are read on the first look, so their talks (and one just saved) show; never on the practice copy
   if (!DEMO && !S.legNotes?.[l.id] && !P.loading) { P.loading = true; Promise.resolve().then(() => DB.legNotes(l.id)).then(() => { P.loading = false; ctx.refresh(); }, () => { P.loading = false; }); }
+  // live (R-432): the team extras (migration 206) are read once; the page draws them in when the table answers, and never shows them when it is not there yet
+  if (!DEMO) { loadLegInfo(() => ctx.refresh()); hydrate(X); }
   const html = `${headHTML(l)}${contactHTML(l)}<div id="lawTalkBox">${P.talk ? talkFormHTML(l, TALK[l.id], { now: nowBills(l, me), from: cameFrom(ctx) }) : ''}</div>`
     + `<div class="law-main">${switchHTML(l, me)}${nowHTML(l, me, ctx)}${billsHTML(l, me)}${P.loading ? quiet('Reading the team’s notes…', { icon: 'clock' }) : notesHTML(l, P)}</div>`;
   return { html, bind: el => bindPane(el, l, ctx) };
@@ -198,9 +201,9 @@ function bindPane(el, l, ctx) {
       if (d.date && d.date > today()) { err.textContent = 'A talk cannot be in the future. Pick today or an earlier day.'; err.hidden = false; $('lawTalkDate').focus(); return; }
       const sv = $('lawTalkSave'); sv.disabled = true; sv.setAttribute('aria-busy', 'true');
       try {
-        const { undo } = await saveTalk(l, d, DB);
+        const { undo, fuFailed } = await saveTalk(l, d, DB);
         P.talk = false; P.all = false; P.lf = 'all';
-        ctx.toast(`Saved the talk with ${surname}.`, { undo: DEMO ? undo : null });
+        ctx.toast(fuFailed ? `Saved the talk with ${surname}, but the follow-up date did not save.` : `Saved the talk with ${surname}.`, { undo: DEMO ? undo : null, ...(fuFailed ? { ms: 8000 } : {}) });
         redo('#lawTalkBtn');
       } catch (x) { sv.disabled = false; sv.removeAttribute('aria-busy'); err.textContent = (x && x.message) || 'It did not save. Try again.'; err.hidden = false; }
       return;
@@ -208,8 +211,11 @@ function bindPane(el, l, ctx) {
     if (kind === 'staff') {
       const v = { name: $('lawSN').value.trim(), phone: $('lawSP').value.trim(), email: $('lawSE').value.trim() };
       if (!v.name) { const er = $('lawSErr'); er.textContent = 'Write the staffer’s name first.'; er.hidden = false; $('lawSN').focus(); return; }
-      const was = X.staff[l.id]; X.staff[l.id] = v; P.staff = false;
-      ctx.toast(`Saved ${firstName(v.name)} as their staffer for health.`, { undo: () => { if (was) X.staff[l.id] = was; else delete X.staff[l.id]; } });
+      const was = X.staff[l.id], cols = s => ({ health_aide_name: s?.name || null, health_aide_phone: s?.phone || null, health_aide_email: s?.email || null });
+      if (!DEMO) { try { await saveLegInfo(l.id, cols(v)); } catch (x) { const er = $('lawSErr'); er.textContent = (x && x.message) || 'It did not save. Try again.'; er.hidden = false; return; } }   // live: nothing shows as saved until the database has it (R-432)
+      X.staff[l.id] = v; P.staff = false;
+      const back = () => { if (was) X.staff[l.id] = was; else delete X.staff[l.id]; };
+      ctx.toast(`Saved ${firstName(v.name)} as their staffer for health.`, { undo: async () => { if (!DEMO) { try { await saveLegInfo(l.id, cols(was)); } catch { ctx.toast('It could not be put back. Try again.'); return; } } back(); if (!DEMO) redo('[data-act="law-staff"]'); } });
       redo('[data-act="law-staff"]'); return;
     }
     if (kind === 'line') {
@@ -219,13 +225,21 @@ function bindPane(el, l, ctx) {
       redo('[data-act="law-line"]'); return;
     }
     if (kind === 'contact') {
-      const was = X.contact[l.id], v = $('lawCt').value; X.contact[l.id] = v; P.form = '';
-      ctx.toast(v ? `${firstName(v)} keeps in touch with ${surname} now.` : `No one keeps in touch with ${surname} now.`, { undo: () => { if (was === undefined) delete X.contact[l.id]; else X.contact[l.id] = was; } });
+      const was = X.contact[l.id], v = $('lawCt').value, idOf = n => (S.advocates || []).find(a => a.full_name === n)?.id ?? null;   // live keeps the teammate's id (owner_advocate_id)
+      if (!DEMO) { try { await saveLegInfo(l.id, { owner_advocate_id: idOf(v) }); } catch (x) { ctx.toast((x && x.message) || 'It did not save. Try again.'); return; } }
+      X.contact[l.id] = v; P.form = '';
+      ctx.toast(v ? `${firstName(v)} keeps in touch with ${surname} now.` : `No one keeps in touch with ${surname} now.`, { undo: async () => { if (!DEMO) { try { await saveLegInfo(l.id, { owner_advocate_id: idOf(was || '') }); } catch { ctx.toast('It could not be put back. Try again.'); return; } } if (was === undefined) delete X.contact[l.id]; else X.contact[l.id] = was; if (!DEMO) redo('[data-act="law-contact"]'); } });
       redo('[data-act="law-contact"]'); return;
     }
     if (kind === 'cares') {
-      const was = X.cares[l.id]; X.cares[l.id] = { tags: $('lawCareT').value.split(',').map(x => x.trim()).filter(Boolean), text: $('lawCareN').value.trim() }; P.form = '';
-      ctx.toast('Saved what they care about.', { undo: () => { if (was) X.cares[l.id] = was; else delete X.cares[l.id]; } });
+      const was = X.cares[l.id], v = { tags: $('lawCareT').value.split(',').map(x => x.trim()).filter(Boolean), text: $('lawCareN').value.trim() };
+      const cols = c => ({ care_tags: c?.tags || [], care_line: c?.text || null });
+      if (!DEMO) {
+        const bad = caresProblem(v.tags, v.text); if (bad) { ctx.toast(bad); return; }
+        try { await saveLegInfo(l.id, cols(v)); } catch (x) { ctx.toast((x && x.message) || 'It did not save. Try again.'); return; }
+      }
+      X.cares[l.id] = v; P.form = '';
+      ctx.toast('Saved what they care about.', { undo: async () => { if (!DEMO) { try { await saveLegInfo(l.id, cols(was)); } catch { ctx.toast('It could not be put back. Try again.'); return; } } if (was) X.cares[l.id] = was; else delete X.cares[l.id]; if (!DEMO) redo('[data-act="law-cares"]'); } });
       redo('[data-act="law-cares"]');
     }
   });

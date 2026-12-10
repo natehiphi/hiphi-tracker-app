@@ -20,6 +20,7 @@ import * as D from '../staff7/leg_data.js';
 import { lawPh, legHref, reach, reachIcons, seg, pressed } from './lawmaker_parts.js';
 import { lawmakerPane } from './lawmaker_page.js';
 import { committeesPage, committeePage } from './lawmaker_cmte.js';
+import { loadLegInfo } from './live.js';
 
 // what the person typed and chose, kept for the tab (staff7/legislators.js:17); never saved anywhere
 const U = { q: '', group: 'name', view: 'chamber' };
@@ -125,6 +126,9 @@ function dirHTML(me, { h1 = false, phone = false } = {}) {
 export function page(rt, ctx) {
   if (rt.name === 'committees') return rt.parts.length ? null : committeesPage(ctx);
   if (rt.name === 'committee') return rt.parts.length === 1 ? committeePage(rt.parts[0], ctx) : null;
+  // live (R-432): Mine is the lawmakers whose team contact is me (migration 206), so the list reads the team's extras once, as a lawmaker's
+  // page does, and draws again when they answer; on the practice copy and once read this does nothing
+  loadLegInfo(() => ctx.refresh?.());
   const me = ctx.me, phone = ctx.phone;
   if (rt.name === 'lawmaker') {
     if (rt.parts.length !== 1) return null;
