@@ -74,3 +74,16 @@ button.bi { font: 500 var(--f14)/1.2 var(--head); }
   .mc-go { grid-column: 2; grid-row: 1 / span 2; }
 }
 @media (prefers-reduced-motion: reduce) { .mlayer.phone .msheet { transition: none; } }
+
+/* R-433: Switch user, the phone's page of practice people */
+.swlist { list-style: none; margin: 0; padding: 0; max-width: var(--read); display: flex; flex-direction: column; gap: var(--s1); }
+.swp { display: flex; align-items: center; gap: var(--s3); min-height: var(--hit-big); box-sizing: border-box; padding: var(--s2) var(--s3); border-radius: var(--r8); color: var(--ink); text-decoration: none; }
+@media (hover: hover) { .swp:hover { background: var(--tint); } }
+.swp:focus-visible { outline: var(--mark) solid var(--ring); outline-offset: calc(var(--line2) * -1); }
+.swp .person { flex: none; box-sizing: border-box; border: var(--line) solid var(--edge); }
+.swp.cur { background: var(--tint); }
+.swp.cur .person { box-shadow: 0 0 0 var(--mark) var(--act); }
+.swn { flex: 1; }
+.swn b { display: block; font: 600 var(--f16)/1.4 var(--head); }
+.swn span { display: block; font-size: var(--f14); color: var(--muted); }
+.swp > svg { flex: none; color: var(--act); }

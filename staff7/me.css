@@ -29,6 +29,15 @@
 .memt span { display: block; font-size: var(--f14); color: var(--muted); line-height: 1.4; }
 .memi.dis { color: var(--muted); cursor: not-allowed; }
 .memi.dis:hover, .memi.dis:focus { background: transparent; }
+/* R-433: "Switch user" is a button among the links; the people list scrolls inside the menu when the window is short */
+button.memi { width: 100%; background: none; border: 0; font: inherit; text-align: left; }
+.memback { border-bottom: var(--line) solid var(--rule); border-radius: var(--r8) var(--r8) 0 0; margin-bottom: var(--s1); }
+.mempeople { max-height: min(60vh, calc(var(--hit) * 8)); overflow-y: auto; }
+.memp { align-items: center; }
+.memp .person { flex: none; box-sizing: border-box; border: var(--line) solid var(--edge); }
+.memp .memt { flex: 1; }
+.memp.cur .person { box-shadow: 0 0 0 var(--mark) var(--act); }
+.memck { flex: none; color: var(--act); }
 
 /* ---------- the page ---------- */
 .al-body { padding-bottom: var(--s6); }
