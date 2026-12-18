@@ -87,7 +87,7 @@ with sync_playwright() as p:
     items = pg.evaluate(ITEMS)
     ok(info['role'] == 'dialog' and info['modal'] == 'true' and info['back'] and info['above'], f'2 phone: a modal sheet above the bar with a backdrop ({info})')
     ok(info['closeText'] == 'Close' and info['cw'] >= 44 and info['ch'] >= 44 and info['cright'] < 40 and info['ctop'] < 80, f'2 phone: a visible Close at the sheet\'s top right, 44px ({info["cw"]}x{info["ch"]})')
-    ok(len(items) == 6 and all(i['h'] >= 48 for i in items), f'2 phone: six rows of at least 48px ({[round(i["h"]) for i in items]})')
+    ok(len(items) == 7 and all(i['h'] >= 48 for i in items), f'2 phone: seven rows of at least 48px (R-433 adds Switch user) ({[round(i["h"]) for i in items]})')
     ok(pg.evaluate("() => document.getElementById('moreBtn').getBoundingClientRect().width") > 0 and pg.evaluate(PILL)[-1]['shadow'] != 'none', '2 phone: More is the fifth tab and shows pressed')
     snap(pg, 'menu_390.png')
     inside = []

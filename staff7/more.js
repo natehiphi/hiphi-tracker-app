@@ -5,7 +5,8 @@ import { ic } from './icons7.js';
 import { esc } from './parts.js';
 import { legislatorsModel } from './legislators.js';   // R-398 piece 12 part 1: the Legislators list and Directory
 import { committeesPage } from './more_committees.js';
-import { helpModel, helpName } from './help.js';   // R-398 piece 12: Help, its guides and Capitol words
+import { helpModel, helpName } from './help.js';
+import { S } from '../staff6/data.js';   // R-433: the practice people, for Switch user   // R-398 piece 12: Help, its guides and Capitol words
 
 try { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = new URL('./more.css', import.meta.url).href; document.head.appendChild(l); } catch { /* the page still works unstyled */ }
 
@@ -19,6 +20,7 @@ export const ITEMS = [
   { href: '#/more/help', icon: 'circle-help', name: 'Help', line: '' },
   { rule: true },
   { href: '#/me/alerts', icon: 'bell', name: 'My alerts', line: 'Where the tracker’s alerts reach you, and a test message.' },
+  { href: '#/more/switch', icon: 'users', name: 'Switch user', line: 'See the practice copy as someone else', phone: true },   // R-433: on a laptop it is in the name menu (me_menu.js); a phone has no name menu
 ];
 let isOpen = false, layer = null, wasPhone = false;
 export const moreIsOpen = () => isOpen;
@@ -34,7 +36,7 @@ export function open() {
   if (isOpen) return; const b = btn(); if (!b) return;
   wasPhone = PHONE.matches; isOpen = true;
   layer = document.createElement('div'); layer.id = 'moreLayer'; layer.className = wasPhone ? 'mlayer phone' : 'mlayer';
-  const list = `<ul class="mlist"${wasPhone ? '' : ' role="menu" aria-label="More"'}>${ITEMS.map(itemHTML).join('')}</ul>`;
+  const list = `<ul class="mlist"${wasPhone ? '' : ' role="menu" aria-label="More"'}>${ITEMS.filter(it => wasPhone || !it.phone).map(itemHTML).join('')}</ul>`;
   layer.innerHTML = wasPhone
     ? `<div class="mback" data-mclose></div><div class="msheet" id="moreMenu" role="dialog" aria-modal="true" aria-label="More"><div class="mgrip" aria-hidden="true"></div><div class="mtop"><button class="btn text mclose" type="button">Close</button></div>${list}</div>`
     : `<div class="msheet" id="moreMenu">${list}</div>`;
@@ -88,7 +90,7 @@ addEventListener('hashchange', () => close(false));
 PHONE.addEventListener('change', () => close(false));
 
 // ---- the pages opened from More ----
-const PAGES = { words: ['Capitol words', 'Capitol words'], committees: ['Committees', 'Committees'] };
+const PAGES = { words: ['Capitol words', 'Capitol words'], committees: ['Committees', 'Committees'], switch: ['Switch user', 'Switch user'] };
 export const moreName = id => { id = String(id || '').replace(/\/+$/, ''); return id === 'legislators' || id.startsWith('legislators/') ? 'Legislators' : id === 'help' ? 'Help' : id.startsWith('help/') ? helpName(id.slice(5)) : id === 'words' ? 'Capitol words' : (PAGES[id] || ['the page'])[0]; };
 // the model the frame draws: sheet, list column, label, bind, and where Back goes
 export function moreModel({ me, rt, phone }) {
@@ -96,6 +98,17 @@ export function moreModel({ me, rt, phone }) {
   if (id === 'legislators' || id.startsWith('legislators/')) return legislatorsModel({ me, rt: { ...rt, id }, phone });
   if (id === 'help' || id.startsWith('help/')) return helpModel(id.slice(5));
   if (id === 'words') { try { history.replaceState(history.state, '', '#/more/help/words'); } catch { /* the address stays */ } return helpModel('words'); }   // the old address now lives under Help
+  if (id === 'switch') return switchPage(me);   // R-433
   if (id === 'committees') { const p = committeesPage(); return { sheet: p.html, bind: p.bind, label: 'Committees', solo: true, back: '#/', backLabel: 'Home', col: '' }; }
   return { sheet: '<div class="pn"><div class="hband neutral"><div class="ht"><h1 tabindex="-1">That page is not here.</h1></div></div><div class="pbody"></div></div>', bind: null, label: 'More', solo: true, back: '#/', backLabel: 'Home', col: '' };
+}
+
+// R-433 (Nate, 18 Dec): Switch user, the page a phone opens from More. Each person is a link that opens this practice copy as them, at Home
+// (?as= is read once at boot, as frame.js does). Practice only: staff7 never signs anyone in.
+function switchPage(me) {
+  const ppl = (S.advocates || []).filter(a => a.is_active !== false && a.initials);
+  const row = a => { const cur = me && a.id === me.id;
+    return `<li><a class="swp${cur ? ' cur' : ''}" href="?demo=1&as=${encodeURIComponent(a.initials)}#/"${cur ? ' aria-current="true"' : ''}><span class="person" aria-hidden="true">${esc(a.initials)}</span><span class="swn"><b>${esc(a.full_name)}</b>${cur ? '<span>You are here now</span>' : ''}</span>${cur ? ic('check') : ''}</a></li>`; };
+  const html = `<div class="pn"><div class="hband neutral"><div class="ht"><h1 tabindex="-1">Switch user</h1><p class="bsub">See the practice copy as someone else.</p></div></div><div class="pbody"><ul class="swlist">${ppl.map(row).join('')}</ul></div></div>`;
+  return { sheet: html, bind: null, label: 'Switch user', solo: true, back: '#/', backLabel: 'Home', col: '' };
 }
