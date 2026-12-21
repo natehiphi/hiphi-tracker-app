@@ -649,7 +649,8 @@ export function nudge(kind) { if ((kind === 'follow' || kind === 'back') && late
 export const thirdWed = y => { const dow = new Date(Date.UTC(y, 0, 1)).getUTCDay(); return `${y}-01-${String(1 + ((3 - dow + 7) % 7) + 14).padStart(2, '0')}`; };
 export const hiT = d => new Date(String(d).slice(0, 10) + 'T12:00:00-10:00').getTime();
 export function sessionInfo() {
-  const sd = S.deadlines.find(d => d.key === 'sine_die') || S.deadlines[S.deadlines.length - 1];
+  // The LATEST sine die: the table keeps past sessions' rows, so the first one is last year's once the new calendar is loaded (R-012).
+  const sd = S.deadlines.filter(d => d.key === 'sine_die').sort((a, b) => String(b.deadline_date).localeCompare(String(a.deadline_date)))[0] || S.deadlines[S.deadlines.length - 1];
   const yr = sd ? +String(sd.deadline_date).slice(0, 4) : new Date().getFullYear(), end = sd ? String(sd.deadline_date).slice(0, 10) : `${yr}-05-08`, open = thirdWed(yr);
   let phase = Date.now() < hiT(open) ? 'before' : Date.now() <= hiT(end) + 864e5 ? 'in' : 'after';
   if (DEMO && new URLSearchParams(location.search).get('season') === 'off') phase = 'after';   // sandbox preview of the recap
