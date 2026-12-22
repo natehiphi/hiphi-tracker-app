@@ -161,6 +161,7 @@
   /* switch log-talk (R-434): the name and the phone keep their row, and Log a talk goes under them, so nothing is squeezed at 320 */
   html[data-on~="log-talk"] .bill8 .bw-ch { display: grid; grid-template-columns: minmax(0, 1fr) auto; justify-items: start; }
   html[data-on~="log-talk"] .bill8 .bw-ch > [data-talk] { grid-column: 1 / -1; }
+  html[data-on~="log-talk"] .bill8 .bw-ch + .bw-ch { margin-top: var(--s4); }   /* two chairs read as two people, not four rows (A-8) */
   .bill8 .b8-log > li { grid-template-columns: 56px minmax(0, 1fr); }
   .bill8 .b8-lets > li { grid-template-columns: minmax(0, 1fr); gap: var(--s1); }
   .bill8 .b8-notes > li { grid-template-columns: minmax(0, 1fr); }
