@@ -113,6 +113,7 @@
 .law-staffform { margin-top: var(--s4); padding: var(--s4) var(--s5); background: var(--card); border: 1px solid var(--line); border-radius: var(--r-box); }
 .law-f3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 0 var(--s4); }
 #lawTalkBox:not(:empty) { margin-top: var(--s5); }
+html[data-on~="log-talk"] .law-talk, html[data-on~="log-talk"] .law-e { scroll-margin: var(--s4); }   /* opened from a bill, or just saved, it is scrolled to with a little room (R-434) */
 .law-talk { padding: var(--s5) var(--s6); background: var(--card); border: 1px solid var(--line); border-radius: var(--r-card); }
 .law-fh { font: var(--h3); }
 .law-f { display: grid; gap: var(--s1); margin-top: var(--s4); }

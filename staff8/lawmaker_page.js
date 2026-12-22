@@ -21,6 +21,7 @@ import { dateWords } from '../staff7/words.js';
 import { lawPh, whoLine, cmteHref, seg, enc, firstName } from './lawmaker_parts.js';
 import { notesHTML, talkFormHTML, keepTalk, readTalk, saveTalk, TALK, X, pinsOf, extras, today } from './lawmaker_notes.js';
 import { loadLegInfo, hydrate, saveLegInfo, caresProblem } from './live.js';
+import { on } from './switches.js';
 
 const store = (k, v) => { try { if (v === undefined) return sessionStorage.getItem('law8.' + k); sessionStorage.setItem('law8.' + k, v); } catch { /* storage may be blocked */ } return null; };
 // the page's state, kept for the tab; what is open resets when another lawmaker is opened (staff7/legislator.js:14, 138)
@@ -122,13 +123,28 @@ function billsHTML(l, me) {
 export function lawmakerPane(l, ctx) {
   const me = ctx.me || S.me;
   if (P.leg !== l.id) { Object.assign(P, { leg: l.id, talk: !!(TALK[l.id]?.body || '').trim(), stance: '', form: '', staff: false, all: false, lf: 'all' }); }   // words typed before they left are still there (S-11)
+  // log-talk (R-434, task T15): ?talk=1 is the bill page's Log a talk. It opens the form once per arrival: the mark is kept on this history
+  // entry, so the minute's redraw, refresh(), Back to here, Cancel and Save never open it again, and pressing the link again (a new entry) does.
+  // Words already typed stay, with the bill they were about; with no words, the bill the person came from is chosen.
+  const linked = on('log-talk') && /[?&]talk=1(&|$)/.test(location.hash), arrive = linked && !history.state?.talkOpened;
+  if (arrive) {
+    try { history.replaceState({ ...(history.state || {}), talkOpened: 1 }, ''); } catch { /* it may open again on a redraw */ }
+    P.talk = true; if (!(TALK[l.id]?.body || '').trim()) delete TALK[l.id];
+  }
+  // a bill the team does not track is not in "our bills", but the link says the talk is about it, so the list holds it
+  const talkBills = () => { const now = nowBills(l, me), from = cameFrom(ctx); if (!linked) return { now, from };
+    const have = new Set([...now, ...D.ourBills(l, me).all].map(b => String(b.id))); return { now: [...now, ...from.filter(b => !have.has(String(b.id)))], from }; };
   // R-409 ENG-1: live, this lawmaker's notes are read on the first look, so their talks (and one just saved) show; never on the practice copy
   if (!DEMO && !S.legNotes?.[l.id] && !P.loading) { P.loading = true; Promise.resolve().then(() => DB.legNotes(l.id)).then(() => { P.loading = false; ctx.refresh(); }, () => { P.loading = false; }); }
   // live (R-432): the team extras (migration 206) are read once; the page draws them in when the table answers, and never shows them when it is not there yet
   if (!DEMO) { loadLegInfo(() => ctx.refresh()); hydrate(X); }
-  const html = `${headHTML(l)}${contactHTML(l)}<div id="lawTalkBox">${P.talk ? talkFormHTML(l, TALK[l.id], { now: nowBills(l, me), from: cameFrom(ctx) }) : ''}</div>`
+  const html = `${headHTML(l)}${contactHTML(l)}<div id="lawTalkBox">${P.talk ? talkFormHTML(l, TALK[l.id], talkBills()) : ''}</div>`
     + `<div class="law-main">${switchHTML(l, me)}${nowHTML(l, me, ctx)}${billsHTML(l, me)}${P.loading ? quiet('Reading the team’s notes…', { icon: 'clock' }) : notesHTML(l, P)}</div>`;
-  return { html, bind: el => bindPane(el, l, ctx) };
+  // after the frame's own focus on the heading and its scroll to the top: the form comes into view, and on a laptop the cursor is in "What was
+  // said" (on a phone that would throw the keyboard over the form before the person has seen it)
+  const show = el => requestAnimationFrame(() => { const f = el?.querySelector('#lawTalk'); if (!f) return;
+    f.scrollIntoView({ block: ctx.phone ? 'start' : 'nearest' }); if (!ctx.phone) f.querySelector('#lawTalkBody')?.focus({ preventScroll: true }); });
+  return { html, bind: el => { bindPane(el, l, ctx); if (arrive) show(el); } };
 }
 
 // ------------------------------------------------------------------ what the page does
@@ -140,6 +156,12 @@ function bindPane(el, l, ctx) {
   const talkForm = () => el.querySelector('#lawTalk');
   const openTalk = () => { P.talk = true; redo('#lawTalkBody'); document.querySelector('#lawTalk')?.scrollIntoView?.({ block: 'nearest' }); };
   const closeTalk = () => { delete TALK[l.id]; P.talk = false; redo('#lawTalkBtn'); };
+  // log-talk (R-434): after Save the person sees the talk where teammates will, in the Log; an older day can sit under "Show all", so that opens
+  const showSaved = body => {
+    const find = () => [...document.querySelectorAll('.law-notes .law-eb')].find(p => p.textContent === D.eCig(body))?.closest('.law-e');
+    let row = find(); if (!row) { P.all = true; redo('#lawTalkBtn'); row = find(); }
+    row?.scrollIntoView({ block: 'center' });   // the middle: the toast sits along the bottom
+  };
   const closeForm = () => { const was = P.form; P.form = ''; redo(was === 'line' ? '[data-act="law-line"]' : was === 'cares' ? '[data-act="law-cares"]' : was === 'contact' ? '[data-act="law-contact"]' : '#lawNotesH'); };
 
   el.addEventListener('click', e => {
@@ -205,6 +227,7 @@ function bindPane(el, l, ctx) {
         P.talk = false; P.all = false; P.lf = 'all';
         ctx.toast(fuFailed ? `Saved the talk with ${surname}, but the follow-up date did not save.` : `Saved the talk with ${surname}.`, { undo: DEMO ? undo : null, ...(fuFailed ? { ms: 8000 } : {}) });
         redo('#lawTalkBtn');
+        if (on('log-talk')) showSaved(d.body.trim());
       } catch (x) { sv.disabled = false; sv.removeAttribute('aria-busy'); err.textContent = (x && x.message) || 'It did not save. Try again.'; err.hidden = false; }
       return;
     }

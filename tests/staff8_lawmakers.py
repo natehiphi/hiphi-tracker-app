@@ -473,6 +473,52 @@ with sync_playwright() as p:
             ctx.close()
     br.close()
 
+# ---- R-434 log-talk: from a bill, the chair's page opens with the form, the bill chosen; Cancel and Save hold; Back goes to the bill
+FORM = """() => { const f = document.querySelector('#lawTalk'); if (!f) return null; const s = f.querySelector('#lawTalkBill'), r = f.getBoundingClientRect();
+  return { bill: s.options[s.selectedIndex].text, top: Math.round(r.top), seen: r.top >= 0 && r.top < innerHeight / 2, focus: document.activeElement?.id || '', body: f.querySelector('#lawTalkBody').value }; }"""
+def log_talk_flow():
+    with sync_playwright() as p:
+        br = p.chromium.launch()
+        for w, hgt in [(1440, 900), (390, 844)]:
+            phone = w < 900
+            for ref, no in (('SB2175', 'SB 2175'), ('SB3234', 'SB 3234'), ('HB2121', 'HB 2121')):
+                tag = f'R-434 {w}x{hgt} {ref}'
+                pg = br.new_page(viewport={'width': w, 'height': hgt}); errs = []
+                pg.on('pageerror', lambda e, errs=errs: errs.append(str(e)))
+                pg.goto(f'{BASE}/staff8.html?demo=1&as=KV'); pg.wait_for_selector('html[data-ready]', timeout=60000)
+                pg.evaluate(FONTS); pg.wait_for_timeout(200)
+                def open_link():
+                    pg.evaluate(GO, f'#/bill/{ref}'); pg.wait_for_selector('.bw-ch a[data-talk]')
+                    h = pg.get_attribute('.bw-ch a[data-talk]', 'href'); nav_click(pg, '.bw-ch a[data-talk]'); return h
+                try:
+                    h = open_link(); f = pg.evaluate(FORM)
+                    ok(bool(f) and no in f['bill'] and f['seen'] and (phone or f['focus'] == 'lawTalkBody'), f'{tag} the link opens the form, in view, with the bill chosen: {h} {f}')
+                    pg.fill('#lawTalkBody', 'Words kept.'); pg.evaluate("() => { document.activeElement.blur(); window.__staff8.tick(); }"); pg.wait_for_timeout(100)
+                    ok((pg.evaluate(FORM) or {}).get('body') == 'Words kept.', f"{tag} the minute's redraw keeps the words")
+                    pg.click('#lawTalk [data-act="law-talk-x"]'); pg.wait_for_timeout(150); pg.evaluate('() => window.__staff8.draw({ soft: true })'); pg.wait_for_timeout(100)
+                    ok(pg.evaluate(FORM) is None, f'{tag} Cancel closes it, and a redraw does not open it again')
+                    nav_click(pg, '#lawPane .backbar .back')
+                    ok(pg.evaluate('() => location.hash') == f'#/bill/{ref}', f'{tag} Back returns to the bill')
+                    open_link(); f = pg.evaluate(FORM)
+                    ok(bool(f) and no in f['bill'] and f['body'] == '', f'{tag} pressed again it opens again: {f}')
+                    pg.fill('#lawTalkBody', TALK); pg.click('#lawTalkSave'); pg.wait_for_selector('#toastMsg', state='visible'); pg.wait_for_timeout(300)
+                    seen = pg.evaluate("t => { const p = [...document.querySelectorAll('.law-notes .law-eb')].find(x => x.textContent === t); if (!p) return false; const r = p.getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight; }", TALK)
+                    pg.evaluate('() => window.__staff8.draw({ soft: true })'); pg.wait_for_timeout(100)
+                    ok(toast(pg).startswith('Saved the talk with') and seen and pg.evaluate(FORM) is None, f'{tag} saved: the toast, the talk in the Log and in view, the form stays closed: {toast(pg)!r} {seen}')
+                    nav_click(pg, '#lawPane .backbar .back')
+                    ok(pg.evaluate('() => location.hash') == f'#/bill/{ref}', f'{tag} Back after Save returns to the bill')
+                    open_link()
+                    ok(pg.evaluate(FORM) is not None, f'{tag} after a save, the link opens the form again')
+                    ok(pg.evaluate('() => document.documentElement.scrollWidth <= innerWidth') and not errs, f'{tag} no sideways scroll, no page error {errs[:2]}')
+                except Exception as e:
+                    ok(False, f'{tag}: the checks stopped: {str(e)[:220]}')
+                pg.close()
+        pg = br.new_page(viewport={'width': 1440, 'height': 900})
+        pg.goto(f'{BASE}/staff8.html?demo=1&as=KV&off=log-talk#/lawmaker/{LEG}?talk=1'); pg.wait_for_selector('html[data-ready]', timeout=60000); pg.wait_for_timeout(300)
+        ok(pg.evaluate(FORM) is None and pg.evaluate(VIS, '#lawTalkBtn'), 'R-434 log-talk off: ?talk=1 opens no form')
+        br.close()
+log_talk_flow()
+
 n = len(res); bad_n = res.count(False)
 print(f'\n{n - bad_n} PASS, {bad_n} FAIL of {n} checks ({len(PEOPLE)} people x {len(SIZES)} sizes)')
 sys.exit(1 if bad_n else 0)

@@ -8,7 +8,10 @@ import { DEMO } from '../staff6/data.js';
 
 export const SWITCHES = {
   'phone-find': 'keep',  // the search box at the top of Bills on a phone (21 Dec 2026, task T11): it was only inside More
-  'hearing-chair': 'try',  // the committee's chair, phone and email in the open on a hearing's page and under Where it stands on a bill's (21 Dec 2026, task T16): it was only inside a hearing's Background
+  'hearing-chair': 'keep',  // the committee's chair, phone and email in the open on a hearing's page and under Where it stands on a bill's (21 Dec 2026, task T16): it was only inside a hearing's Background
+  'team-first': 'try',  // Team lists the step whose time runs out first on top, and Home's team line opens the late steps and the bills with no lead apart (21 Dec 2026, tasks T20 and T10)
+  'week-list': 'try',  // a phone's Calendar shows the whole week as one list, the day strip jumping to a day (21 Dec 2026, task T06): it showed one day at a time
+  'log-talk': 'try',  // "Log a talk" beside the committee chair on a bill's page, opening the form on the chair's page with the bill chosen (21 Dec 2026, task T15)
 };
 
 /** isOn(state, demo, off, id): the whole rule, with nothing read from the page, so the test can ask about the live app too */
