@@ -106,6 +106,15 @@
 .cal .cal-pdh { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2) var(--s3); margin-bottom: var(--s3); font: var(--h2); }
 .cal .cal-gh { margin: var(--s5) 0 var(--s2); }   /* a kicker (.kick) naming a group of the day */
 .cal.is-phone .cal-who { margin: 0 0 var(--s2); }
+/* switch week-list: the week down one page. Space sets the days apart, not boxes; an empty day is one quiet line */
+html[data-on~="week-list"] .cal .cal-plist > * + *, html[data-on~="week-list"] .cal .cal-earlier > .cal-pday { margin-top: var(--s7); }
+html[data-on~="week-list"] .cal .cal-pdh { scroll-margin-top: var(--s4); }   /* air above a heading jumped to */
+html[data-on~="week-list"] .cal .cal-none { color: var(--mut); font-size: var(--t-16); }
+html[data-on~="week-list"] .cal .cal-earlier > summary { display: flex; align-items: center; justify-content: space-between; gap: var(--s2); min-height: var(--tap); color: var(--green); font-size: var(--t-16); font-weight: 600; cursor: pointer; list-style: none; }
+html[data-on~="week-list"] .cal .cal-earlier > summary::-webkit-details-marker { display: none; }
+html[data-on~="week-list"] .cal .cal-earlier > summary .chev { flex: none; transition: transform var(--fast) var(--ease); }
+html[data-on~="week-list"] .cal .cal-earlier[open] > summary .chev { transform: rotate(180deg); }
+html[data-on~="week-list"] .cal .cal-earlier > summary + .cal-pday { margin-top: var(--s3); }
 
 /* ---- the folded week: the picked day in the foundation's split list on the left, its page in the split pane beside it ---- */
 .cal-fold .cal-side-in { margin: calc(-1 * var(--s2)) 0 0; }

@@ -6,8 +6,8 @@
 // Mine LEAVES OUT what is not mine rather than dimming it: it is the calmer of the two (nothing grey to read past, a third fewer items
 // on a busy week) and it is the set staff7's Mine shows, so the two apps never disagree; Everyone is one click away.
 // Picking an item folds the week to that day (earlier and later day, Whole week) and opens its page beside it (Nate's "E, one day",
-// 14 Nov); the page's own top row has Back and the Close X. A phone gets a Mon to Fri strip and one day's list; a picked item opens
-// full screen with Back. Routes: #/calendar (?w=<Monday>, ?who=mine|everyone|<initials>, ?d=<day> on a phone),
+// 14 Nov); the page's own top row has Back and the Close X. A phone gets a Mon to Fri strip and one day's list (switch week-list: the whole
+// week as one list, the strip jumping to a day); a picked item opens full screen with Back. Routes: #/calendar (?w=<Monday>, ?who=mine|everyone|<initials>, ?d=<day> on a phone),
 // #/calendar/hearing/<id>, #/calendar/due/<letter key>, #/calendar/deadline/<key>, and #/hearing/<id> (a session page's or a bill
 // page's link to a hearing: drawn exactly as #/calendar/hearing/<id>, so one hearing always opens one way).
 // One rule for a letter's colour: mine carries a quiet green edge; its time turns coral when it is due within hours and amber when
@@ -17,6 +17,7 @@ import { roomName } from '../staff6/model.js';
 import { billName as nameWords, billNo, first } from '../staff7/steps.js';
 import { goingIds } from '../staff7/do_file.js';
 import { plain } from '../staff7/leg_data.js';
+import { on } from './switches.js';
 import { esc, ic, btn, tabs, quiet, stateMark, heldMark, avatar } from './parts.js';
 import { weekModel, whoFrom, hearingModel, dueModel, deadlineModel, ymd, addDays, mondayOf, validDay, clockOf, fmtDay, meFirst, letterWhen } from './calendar_model.js';
 import { hearingHtml, dueHtml, deadlineHtml, bindPages, cmteText, approvalOf } from './calendar_pages.js';
@@ -178,13 +179,75 @@ function dayList(x, H, ctx, { pick = null, replace = false } = {}) {
 const firstHref = (z, H) => (z.dls[0] ? H.deadline(z.dls[0]) : z.letters[0] ? H.due(z.letters[0]) : z.sits[0] ? H.hearing(z.sits[0]) : '');
 const hasItems = z => z.dls.length || z.letters.length || z.sits.length;   // an ask opens a step, never a Calendar page: a day of only asks is not a stop
 
+// ---- switch week-list (R-434, T06): the whole week down one page. One day at a time made people tap every day to collect their week, and
+// they missed hearings. What was tapped and whether the earlier days are open belong to one entry in Back's trail, so the minute's
+// redraw and Back from an item keep them, and a new visit starts clean.
+const seen = new Map();   // entry -> { d: the day tapped, open: the earlier days, landed: ?d= already jumped to }
+const entryState = () => { const k = `${history.state?.t8}|${location.hash}`; let v = seen.get(k); if (!v) seen.set(k, v = { d: '', open: null, landed: false }); return v; };
+// what the closed line says the earlier days hold, so nothing is hidden without a word (B-14; a letter still open sits on today, calendar_model.js)
+function holds(days) {
+  const sum = f => days.reduce((k, z) => k + f(z), 0), h = sum(z => z.sits.length), t = sum(z => z.letters.length), dl = sum(z => z.dls.length), a = sum(z => z.asks.length);
+  return [h && n(h, 'hearing', 'hearings'), t && n(t, 'testimony', 'testimonies'), dl && n(dl, 'deadline', 'deadlines'), a && `${n(a, 'ask', 'asks')} for a hearing`].filter(Boolean).join(', ');
+}
+function weekListHtml(m, H, ctx, mark) {
+  const st = entryState(), before = m.wk === m.thisMon ? m.days.filter(z => z.d < m.today) : [], after = m.days.filter(z => !before.includes(z));
+  const said = holds(before);
+  const day = z => {
+    const id = z.d === mark ? 'calDayH' : `calD-${z.d}`, any = z.dls.length || z.asks.length || z.letters.length || z.sits.length;
+    return `<section class="cal-pday" data-day="${z.d}" aria-labelledby="${id}"><h2 class="cal-pdh" id="${id}" tabindex="-1">${esc(longDay(z.d))}${z.d === m.today ? '<span class="cal-tday">Today</span>' : ''}</h2>`
+      + `${any ? dayList(z, H, ctx) : '<p class="cal-none">Nothing on this day.</p>'}</section>`;
+  };
+  // earlier days with nothing in them have no line to open; one is drawn only when the address or a tap asks for it. On a weekend, when
+  // no day is left from today on, the earlier days are the week, so they start open
+  const fold = said ? `<details class="cal-earlier"${(st.open ?? (before.some(z => z.d === mark) || !after.length)) ? ' open' : ''}><summary><span>Earlier this week · ${esc(said)}</span>${ic('chevron-down', 'chev')}</summary>${before.map(day).join('')}</details>`
+    : before.filter(z => z.d === mark).map(day).join('');
+  return `<div class="cal-plist">${fold}${after.map(day).join('')}</div>`;
+}
+// a day's heading, marked: the strip's day and the id the rest of the app knows it by move to it together
+function markDay(root, d) {
+  root.querySelectorAll('.cal-strip a').forEach(a => { if (a.dataset.jump === d) a.setAttribute('aria-current', 'true'); else a.removeAttribute('aria-current'); });
+  const sec = root.querySelector(`.cal-plist [data-day="${d}"]`); if (!sec) return null;
+  const old = root.querySelector('#calDayH'), h = sec.querySelector('h2');
+  if (old && old !== h) { const s = old.closest('section'); old.id = `calD-${s.dataset.day}`; s.setAttribute('aria-labelledby', old.id); }
+  h.id = 'calDayH'; sec.setAttribute('aria-labelledby', h.id);
+  return sec;
+}
+function goDay(root, d, smooth) {
+  let sec = markDay(root, d);
+  if (!sec) {   // an earlier day with nothing and no line to open: it is drawn above today so the tap has somewhere to go
+    const list = root.querySelector('.cal-plist');
+    list.insertAdjacentHTML('afterbegin', `<section class="cal-pday" data-day="${d}"><h2 class="cal-pdh" tabindex="-1">${esc(longDay(d))}</h2><p class="cal-none">Nothing on this day.</p></section>`);
+    sec = markDay(root, d);
+  }
+  const fold = sec.closest('details'); if (fold) fold.open = true;
+  const h = sec.querySelector('h2');
+  h.scrollIntoView({ block: 'start', behavior: smooth && !matchMedia('(prefers-reduced-motion: reduce)').matches ? 'smooth' : 'auto' });
+  h.focus({ preventScroll: true });
+}
+function bindWeekList(root) {
+  if (!root.querySelector('.cal-plist')) return;
+  const st = entryState();
+  root.querySelector('.cal-earlier')?.addEventListener('toggle', e => { st.open = e.target.open; });
+  root.querySelectorAll('.cal-strip a[data-jump]').forEach(a => a.addEventListener('click', e => {
+    if (!plainClick(e)) return; e.preventDefault(); st.d = a.dataset.jump; goDay(root, st.d, true);   // no new address: Back still leaves the Calendar
+  }));
+  // ?d= lands on its day, once: the frame sets the scroll after this runs, and a place it has restored (Back) is left alone
+  const dq = new URLSearchParams(location.hash.split('?')[1] || '').get('d');
+  if (!st.landed) requestAnimationFrame(() => {
+    if (st.landed || !root.querySelector('.cal-plist')) return; st.landed = true;
+    if (scrollY === 0 && root.querySelector(`.cal-strip a[data-jump="${CSS.escape(dq || '')}"]`)) goDay(root, dq, false);
+  });
+}
+
 function phoneHtml(m, H, ctx, dq) {
-  const days = m.days, d = days.some(x => x.d === dq) ? dq : days.some(x => x.d === m.today) ? m.today : (days.find(hasItems) || days[0]).d;
+  const list = on('week-list'), tapped = list ? entryState().d : '';
+  const days = m.days, d = days.some(x => x.d === tapped) ? tapped : days.some(x => x.d === dq) ? dq : days.some(x => x.d === m.today) ? m.today : (days.find(hasItems) || days[0]).d;
   const x = days.find(z => z.d === d);
   const dots = z => { const k = Math.min(4, z.letters.length + z.sits.length + z.dls.length); return `<span class="cal-dots" aria-hidden="true">${'<i></i>'.repeat(k)}</span>`; };
   const says = z => [z.letters.length ? `${n(z.letters.length, 'testimony', 'testimonies')} due` : '', z.sits.length ? n(z.sits.length, 'hearing', 'hearings') : '', z.dls.length ? n(z.dls.length, 'deadline', 'deadlines') : ''].filter(Boolean).join(', ') || 'nothing';
-  const strip = `<nav class="cal-strip" aria-label="Days of the week">${days.map(z => `<a href="${esc(H.week(m.wk, { d: z.d }))}" data-replace${z.d === d ? ' aria-current="true"' : ''}${z.d === m.today ? ' class="is-today"' : ''}>`
+  const strip = `<nav class="cal-strip" aria-label="Days of the week">${days.map(z => `<a href="${esc(H.week(m.wk, { d: z.d }))}" ${list ? `data-jump="${z.d}"` : 'data-replace'}${z.d === d ? ' aria-current="true"' : ''}${z.d === m.today ? ' class="is-today"' : ''}>`
     + `<span class="cal-sw">${esc(fmtDay(z.d, { weekday: 'short' }))}</span><span class="cal-sd">${esc(fmtDay(z.d, { day: 'numeric' }))}</span>${dots(z)}<span class="vh">, ${esc(fmtDay(z.d, { month: 'long' }))}${z.d === m.today ? ', today' : ''}: ${esc(says(z))}</span></a>`).join('')}</nav>`;
+  if (list) return `${strip}${weekListHtml(m, H, ctx, d)}`;
   return `${strip}<section class="cal-pday" aria-labelledby="calDayH"><h2 class="cal-pdh" id="calDayH">${esc(longDay(d))}${d === m.today ? '<span class="cal-tday">Today</span>' : ''}</h2>${dayList(x, H, ctx)}</section>`;
 }
 
@@ -264,6 +327,7 @@ function bindCal(root, ctx) {
   if (cur && side.scrollHeight > side.clientHeight) { const r = cur.getBoundingClientRect(), s = side.getBoundingClientRect(); if (r.bottom > s.bottom || r.top < s.top) side.scrollTop += r.top - s.top - 80; }
   // the teammate list closes after a pick
   root.querySelectorAll('details.cal-mate a').forEach(a => a.addEventListener('click', () => { a.closest('details').open = false; }));
+  if (on('week-list')) bindWeekList(root);
   wireOnce();
 }
 // Once for the module: Escape and a click outside close an open teammate list (the frame leaves Escape to a page while a details.pop is open).
