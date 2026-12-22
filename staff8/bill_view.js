@@ -291,11 +291,13 @@ export function askDoor(b) {
 // hearing-chair (R-434, task T16): who chairs the committee that has the bill now, with the office phone; the name opens the lawmaker's page (their
 // email, room and our talks with them). Always with the committee's code ("TRN chair"): the line above names the committees that come after. The hearing's page says the same (calendar_pages.js).
 // On a phone it comes after the Next box, so it never pushes the step that is due further down (P-1).
+// log-talk (R-434, task T15): people who had just spoken with a chair looked for where to write it down beside the chair's name, and found the
+// form only on the chair's own page. The link opens it there with this bill chosen; a quiet link, so the line stays light (B-1).
 function chairLine(b) {
   if (!on('hearing-chair')) return '';
   const codes = cmteNow(b), cs = codes.flatMap(code => (S.committeeMembers || []).filter(m => m.committee === code && m.role === 'chair').map(m => ({ code, l: (S.legislators || []).find(l => l.id === m.legislator_id) }))).filter(x => x.l);
   if (!cs.length) return '';
-  const one = ({ code, l }) => `<span class="bw-ch"><span class="bw-chn"><span class="bw-chl">${esc(code)} chair</span> <a href="${esc(legHref(l))}">${esc(l.name)}</a></span>${l.phone ? ` <a class="bw-tel" href="${esc(phoneHref(l))}" aria-label="Call ${esc(l.name)} at ${esc(l.phone)}">${ic('phone')}<span class="bw-no">${esc(l.phone)}</span></a>` : ''}</span>`;
+  const one = ({ code, l }) => `<span class="bw-ch"><span class="bw-chn"><span class="bw-chl">${esc(code)} chair</span> <a href="${esc(legHref(l))}">${esc(l.name)}</a></span>${l.phone ? ` <a class="bw-tel" href="${esc(phoneHref(l))}" aria-label="Call ${esc(l.name)} at ${esc(l.phone)}">${ic('phone')}<span class="bw-no">${esc(l.phone)}</span></a>` : ''}${on('log-talk') ? btn({ label: 'Log a talk', kind: 'link', href: `${legHref(l)}?talk=1`, icon: 'notebook-pen', attrs: `aria-label="Log a talk with ${esc(l.name)}" data-talk` }) : ''}</span>`;
   return `<p class="bw-chair">${cs.map(one).join('')}</p>`;
 }
 export function whereHTML(b, ctx) {
