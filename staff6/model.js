@@ -2,7 +2,7 @@
 // commit ac1acb7: filters and facets, deadlines and risk, drafts and their steps, legislators and stances, the weekly
 // memo, people search and CSV, inbox rows, alert helpers), with `export` added and the two UI calls in loadTriage
 // routed through hooks. v2's own logic (Today, review queue) lives in the screen modules that use it.
-import { $, DB, DEADLINES, DEADLINE_ROWS, DEMO, S, SESSION_OVER, SESSION_YEAR, STAGE_LABEL, SUPABASE_KEY, SUPABASE_URL, advocate, billStop, effStage, esc, fmtDT, fmtDate, hearingStream, hooks, isMine } from './data.js';
+import { $, DB, DEADLINES, DEADLINE_ROWS, DEMO, S, SESSION_OVER, SESSION_YEAR, SESSION_BOTH, inSession, newestOf, STAGE_LABEL, SUPABASE_KEY, SUPABASE_URL, advocate, billStop, effStage, esc, fmtDT, fmtDate, hearingStream, hooks, isMine } from './data.js';
 import { changedSince, VB } from './data.js';   // R-316 W24: staleFromLine
 import { CHAMBER_NAME, HELD_RE, isResolution, stoppedAt } from '../stops.js';
 // R-316 W2: one rule on every staff screen. HIPHI never asks a chair to hear a bill it opposes (the public page already
@@ -295,8 +295,7 @@ export const atRisk = b => !!riskOf(b);
 export const HEALTH = { risk: 'At risk', ontrack: 'On track', stopped: 'Nothing moving', won: 'Done', none: 'No bills yet' };
 const THROUGH_PHASES = new Set(['governor', 'law', 'ballot']);
 export function issueHealth(i) {
-  const sess = b => !b.session_year || +b.session_year === +SESSION_YEAR;
-  const bills = (S.billIssues || []).filter(x => x.issue_id === i.id).map(x => (S.bills || []).find(b => b.id === x.bill_id)).filter(b => b && sess(b) && b.tracked !== false);
+  const bills = newestOf((S.billIssues || []).filter(x => x.issue_id === i.id).map(x => (S.bills || []).find(b => b.id === x.bill_id)).filter(b => b && inSession(b) && b.tracked !== false));
   const against = i.stance === 'oppose', going = bills.filter(b => !diedish(b) && !carryIdle(b)), idle = bills.filter(carryIdle), law = bills.some(b => effStage(b) === 'enacted');
   const out = key => ({ key, word: HEALTH[key], bills, going, idle });   // idle: carryovers not moving (R-388)
   if (!bills.length) return out('none');
@@ -859,7 +858,7 @@ export const blurb = (b, n = 90) => { const t = (b.public_summary || b.descripti
 export const priCls = b => b.priority === 1 ? ' p3' : '';   // class name kept; P1 rows are double height
 export const byPri = (x, y) => (x.b.priority || 9) - (y.b.priority || 9);
 // An earlier session's bill says so ("HB5 (2026)"), so two bills of one number are never two identical rows (R-152 B).
-export const billNum = b => b.bill_number + (b.current_version ? ' ' + b.current_version : '') + (billYearPart(b) ? ` (${b.session_year})` : '');
+export const billNum = b => b.bill_number + (b.current_version ? ' ' + b.current_version : '') + yearTag(b);
 // R-271 (Nate 10/13): staff remember a bill by its nickname, not its number. Where a bill is listed, its nickname leads
 // in bold and its number follows, smaller and grey (\`bn-num\`); a bill with no nickname (one we only monitor) is named by
 // its number and its plain summary, as before. \`billSay\` is the same in plain words, for labels, titles and toasts.
@@ -868,7 +867,7 @@ export const billTag = (b, n = 80) => b.nickname ? `<b class="bn-nick">${esc(b.n
 // Staff v6 (D15): toasts, sheet titles and labels name a bill the way staff and chairs say it, its nickname and its number
 // with its space and no draft code: "Easier local food buying for schools (SB 659)", not "(SB659 HD1)". The same words as
 // steps.js sayWords; the code stays in About this bill and the filing card.
-const spacedNum = b => `${String(b.bill_number || '').replace(/^([A-Z]+)\s*(\d)/, '$1 $2')}${billYearPart(b) ? ` (${b.session_year})` : ''}`;
+const spacedNum = b => `${String(b.bill_number || '').replace(/^([A-Z]+)\s*(\d)/, '$1 $2')}${yearTag(b)}`;
 export const billSay = b => b ? (b.nickname ? `${b.nickname} (${spacedNum(b)})` : spacedNum(b)) : '';
 export const roomShort = r => r ? roomName(r) : 'room TBD';   // R-277 fix 3: "Room 430" everywhere, not "Rm 430" here and "Room 430" there
 export function chairMail(code) {
@@ -1244,6 +1243,8 @@ export function plainAction(t) {
 // session's, else the newest), and parseBillRef reads "2026/HB2121" back.
 export const billKey = n => String(n || '').replace(/\s/g, '').toUpperCase();
 export const billYearPart = b => b && b.session_year && +b.session_year !== +SESSION_YEAR ? `${b.session_year}/` : '';
+// " (2026)" after a bill's number when it is not the current session's, and on every bill while two sessions share the lists (R-012).
+export const yearTag = b => b && b.session_year && (SESSION_BOTH || +b.session_year !== +SESSION_YEAR) ? ` (${b.session_year})` : '';
 export const billRef = b => billYearPart(b) + billKey(b.bill_number);
 export const billRoute = (b, tab = '') => `#/bill/${billRef(b)}${tab && tab !== 'overview' ? '/' + tab : ''}`;
 export function parseBillRef(str) {

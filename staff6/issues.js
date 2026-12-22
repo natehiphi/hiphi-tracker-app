@@ -16,7 +16,7 @@
 // with an icon), then its week (coalition.js: hearings and the bills that need a hearing, status only, V07), its bills as
 // rows, and the 2027 prep card (inline steps, prep.js). Its public side is guarded: only the owner or an admin flips
 // "Show in the first visit" (X27, V18).
-import { S, DB, SESSION_YEAR, SESSION_OVER, hooks, esc, advocate, fmtDate, effStage, STAGE_LABEL } from './data.js';
+import { S, DB, SESSION_YEAR, inSession, SESSION_OVER, hooks, esc, advocate, fmtDate, effStage, STAGE_LABEL } from './data.js';
 import { billById, plain, PUBLIC_APP, billRef, billByRef, billRoute, stopOf, riskOf, diedish, hearingAhead, whenAt, wantsHearing } from './model.js';
 import { ownerFirst } from './model.js';   // R-316 W28
 import { icon, btn, iconBtn, empty, toast, openSheet, closeSheet, menuSheet, confirmSheet, switchRow, pickerSheet, pickerChip, ownerOf } from './ui.js';
@@ -50,7 +50,7 @@ export const issuesOfBill = billId => { const on = new Set((S.billIssues || []).
 export const issueLinkHref = (i, b) => `#/issue/${encodeURIComponent(i.id)}?from=${encodeURIComponent(billRef(b))}`;
 export const billFrom = route => { const ref = route?.q?.from; return ref && !['prep', 'board', 'mine'].includes(ref) ? billByRef(ref) || null : null; };
 export const billsOn = i => (S.billIssues || []).filter(x => x.issue_id === i.id).map(x => billById(x.bill_id)).filter(Boolean);
-const thisSession = b => !b.session_year || +b.session_year === +SESSION_YEAR;
+const thisSession = b => inSession(b);
 // Whether a bill reaches the people who follow its issues: the database's own test (follow_set, 063).
 export const whyNot = b => b.tracked === false ? 'No longer tracked, so its followers do not get it'
   : !b.is_public ? 'Not on the public page, so its followers do not get it'

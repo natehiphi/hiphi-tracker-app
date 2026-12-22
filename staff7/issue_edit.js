@@ -1,7 +1,7 @@
 // The issue page's edits (R-398): "Change the lead", the issue's goal and its own talking points. Only the issue's lead or an admin sees the buttons; everyone else looks. Every save goes through
 // DB.updateIssue (the data layer's own call, so the same code works live), shows the page's usual saved/failed message and, when it fails, keeps what was typed. What is open or typed lives in `eui`,
 // so the minute's redraw (and the redraw after a save) keeps it.
-import { S, DB, SESSION_YEAR, isLiveBill } from '../staff6/data.js';
+import { S, DB, SESSION_YEAR, inSession, isLiveBill } from '../staff6/data.js';
 import { esc, btn, toast } from './parts.js';
 import { first, billName, billNo, posWords } from './steps.js';
 import { redrawKeep, norm, matchWords } from './find.js';
@@ -162,13 +162,13 @@ export async function moveBill(issue, b, on, { style = 'issue', me = null, after
 }
 moveBill.note = '';
 
-const inSession = b => b.tracked !== false && (!b.session_year || +b.session_year === +SESSION_YEAR);
+const canAdd = b => b.tracked !== false && inSession(b);
 const compact = s => norm(s).replace(/ /g, '');
 // bills that match what was typed (a number, or any words of the name), not already on this issue; an exact number first
 function findBills(issue, q) {
   const ws = matchWords(q); if (!ws.length) return null;
   const on = new Set((S.billIssues || []).filter(x => x.issue_id === issue.id).map(x => x.bill_id)), cq = compact(q);
-  return (S.bills || []).filter(b => inSession(b) && !on.has(b.id)).map(b => {
+  return (S.bills || []).filter(b => canAdd(b) && !on.has(b.id)).map(b => {
     const no = compact(b.bill_number), hay = ` ${norm(`${b.bill_number} ${billName(b)} ${b.title || ''} ${b.nickname || ''}`)} ${no} ${String(b.bill_number).replace(/\D/g, '')}`;
     return { b, ok: ws.every(alts => alts.some(a => hay.includes(' ' + a))), t: no === cq || String(b.bill_number).replace(/\D/g, '') === cq ? 0 : 1 };
   }).filter(x => x.ok).sort((x, y) => x.t - y.t || String(x.b.bill_number).localeCompare(String(y.b.bill_number), 'en', { numeric: true })).slice(0, 6).map(x => x.b);

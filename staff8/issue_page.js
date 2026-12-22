@@ -10,7 +10,7 @@
 // round: "the bills editor closes when you leave"). The draft's own page (issue_new.js) uses the lead and the bills parts below.
 import { esc, ic, btn, mark, posPill, posWords, avatar, toneOf, dayTime, stateMark, leftExact, billName as bnHTML, billText, isOffered, shownStep, nowOf, stepWhen } from './parts.js';
 import { feedOf, addNote, deleteNote, shareUrl, onPublicSite } from '../staff7/issue_data.js';
-import { S, DB, DEMO, advocate, SESSION_YEAR, isLiveBill } from '../staff6/data.js';
+import { S, DB, DEMO, advocate, SESSION_YEAR, inSession, isLiveBill } from '../staff6/data.js';
 import { first, pastDue } from '../staff7/steps.js';
 import { norm, matchWords } from '../staff7/find.js';
 import { billsOfIssue } from '../staff7/standing.js';
@@ -169,14 +169,14 @@ function billsHTML(issue, bills, me, row) {
 // ---------------------------------------------------------------------------------- Change the bills (staff7/issue_edit.js, R-398 piece 9 gap C)
 // A field to find a bill, "Put it on" for each find, "Take off" on each bill, "Done". A bill may sit on more than one issue (DB.setBillIssue adds
 // or removes the one pair), so a bill on another issue is ADDED here, not moved. Anyone on staff may do it.
-const inSession = b => b.tracked !== false && (!b.session_year || +b.session_year === +SESSION_YEAR);
+const canAdd = b => b.tracked !== false && inSession(b);
 const compact = s => norm(s).replace(/ /g, '');
 const issuesOfBill = b => (S.billIssues || []).filter(x => x.bill_id === b.id).map(x => (S.issues || []).find(i => i.id === x.issue_id)).filter(i => i && !i.archived_at);
 // bills that match what was typed (a number, or any words of the name), not already on this issue; an exact number first (staff7 findBills)
 function findBills(issue, q) {
   const ws = matchWords(q); if (!ws.length) return null;
   const on = new Set((S.billIssues || []).filter(x => x.issue_id === issue.id).map(x => x.bill_id)), cq = compact(q);
-  return (S.bills || []).filter(b => inSession(b) && !on.has(b.id)).map(b => {
+  return (S.bills || []).filter(b => canAdd(b) && !on.has(b.id)).map(b => {
     const no = compact(b.bill_number), hay = ` ${norm(`${b.bill_number} ${billText(b)} ${b.title || ''} ${b.nickname || ''}`)} ${no} ${String(b.bill_number).replace(/\D/g, '')}`;
     return { b, ok: ws.every(alts => alts.some(a => hay.includes(' ' + a))), t: no === cq || String(b.bill_number).replace(/\D/g, '') === cq ? 0 : 1 };
   }).filter(x => x.ok).sort((x, y) => x.t - y.t || String(x.b.bill_number).localeCompare(String(y.b.bill_number), 'en', { numeric: true })).slice(0, 6).map(x => x.b);

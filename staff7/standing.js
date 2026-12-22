@@ -6,7 +6,7 @@
 //   Stopped    did not advance this year (diedish). Never the word dead.
 //   Moving     alive and not at risk.
 //   An issue   is At risk when any one of its bills is; else Moving when any bill is alive; else Stopped. An issue with no bills this session has no standing (null).
-import { S, SESSION_YEAR, SESSION_OVER, myIssueIds } from '../staff6/data.js';
+import { S, SESSION_YEAR, inSession, SESSION_OVER, myIssueIds } from '../staff6/data.js';
 import { diedish, wantsHearing, hearingAhead, stopOf, RISK_DAYS, POS_GROUP } from '../staff6/model.js';
 import { daysTo, dateWords } from './words.js';
 
@@ -48,9 +48,12 @@ export function issueStanding(bills) {
   const k = bills.map(billStanding);
   return k.includes('risk') ? 'risk' : k.includes('moving') ? 'moving' : 'stopped';
 }
-// This session's tracked bills on an issue.
-export const billsOfIssue = i => (S.billIssues || []).filter(x => x.issue_id === i.id).map(x => (S.bills || []).find(b => b.id === x.bill_id))
-  .filter(b => b && b.tracked !== false && (!b.session_year || +b.session_year === +SESSION_YEAR));
+// This session's tracked bills on an issue. An issue that has none yet keeps last session's until its first new bill arrives, so no issue
+// leaves the lists on opening day (R-012).
+export const billsOfIssue = i => {
+  const all = (S.billIssues || []).filter(x => x.issue_id === i.id).map(x => (S.bills || []).find(b => b.id === x.bill_id)).filter(b => b && b.tracked !== false), now = all.filter(inSession);
+  return now.length ? now : all.filter(b => +b.session_year === +SESSION_YEAR - 1);
+};
 // The issues the person owns, helps with or follows (data.js myIssueIds), each with its standing. Archived issues and issues with no bill this session are left out.
 export function myIssueStandings() {
   const mine = myIssueIds();

@@ -124,7 +124,7 @@ export const editDirty = b => { const e = ui.edit; return !!e && e.id === b.id &
 // "The public site still says Support · Waiting on Nate to publish · See it" (staff7 bill_edit.js posAfterHTML, R-398 part 3), its links into staff8's public mode
 function posAfterHTML(b, ctx) {
   if (b.tracked === false || !publicPositionPending(b)) return '';
-  const no = billKey(b.bill_number), a = (h, t) => `<a href="${esc(ctx.place(h))}">${esc(t)}</a>`, miss = missingLine(b);
+  const no = billRef(b), a = (h, t) => `<a href="${esc(ctx.place(h))}">${esc(t)}</a>`, miss = missingLine(b);
   const rest = ctx.me?.is_admin ? a(`#/public/change/${enc('position-' + no)}`, PUBLISH_CHANGE)
     : (barMet(b) || !miss) ? `${esc(waitingState())} · ${a(`#/public/${enc(no)}`, SEE_IT)}` : `${esc(miss.replace(/^Needs /, 'needs '))} · ${a(`#/public/${enc(no)}`, WRITE_THEM)}`;
   return `<p class="b8-posafter" id="b8PosAfter">${ic('globe')}<span>${esc(positionStillSays(posLabel(b.public_position || '')))} · ${rest}</span></p>`;
@@ -283,7 +283,7 @@ const SIDES = new Set(['strongly_support', 'support', 'support_amend', 'strongly
 export function askDoor(b) {
   if (!b || b.tracked === false || !SIDES.has(b.position) || !hearingAhead(b) || liveAsk(b)) return '';
   const pc = heldFor('bill', b.id); if (pc && (String(pc.fields?.public_action || '').trim() || pc.proposed_by !== S.me?.id)) return '';
-  return `<p class="bw-ask">${btn({ label: 'Write the public ask', kind: 'link', href: `#/public/bill/${enc(billKey(b.bill_number))}?ask=1` })}</p>`;
+  return `<p class="bw-ask">${btn({ label: 'Write the public ask', kind: 'link', href: `#/public/bill/${enc(billRef(b))}?ask=1` })}</p>`;
 }
 export function whereHTML(b, ctx) {
   const s = stands(b), also = s.also ? `<p class="bw-l2">Its companion <a href="#/bill/${esc(billRef(s.also))}">${esc(nameWords(s.also))} · ${esc(billNo(s.also))}</a> is still moving.</p>` : '';
@@ -406,7 +406,7 @@ export function publicHTML(b, ctx) {
   // R-431: staff8's own public mode (#/public/bill/<no>). The link shows to everyone on a bill the team tracks, as staff7's door does (bill_more.js
   // publicHTML, `b.tracked !== false`): a non-admin's change there waits for an admin's yes (staff6 data.js), and public mode has nothing to change
   // on a bill the team does not track, so that bill gets no link (the R-431 check, B4).
-  const go = b.tracked === false ? '' : btn({ label: 'Change it in public mode', kind: 'link', href: ctx.place(`#/public/${enc(billKey(b.bill_number))}`) });
+  const go = b.tracked === false ? '' : btn({ label: 'Change it in public mode', kind: 'link', href: ctx.place(`#/public/${enc(billRef(b))}`) });
   return `<section class="box bill-pub" aria-labelledby="b8PubH">${boxTop('b8PubH', 'What the public sees')}<p class="b8-now">${ic(live ? 'globe' : 'eye')}<span>${esc(nowLine(b))}</span></p>${card}`
     + `${factsH ? `<ul class="b8-facts">${factsH}</ul>` : ''}${go ? `<p class="b8-go">${go}</p>` : ''}</section>`;
 }

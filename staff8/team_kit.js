@@ -4,13 +4,14 @@ import { S, advocate, leadsLiveOn } from '../staff6/data.js';
 import { t6Fresh } from '../staff6/today.js';
 import { stepsFor, homeRows, laterRows, billName as billWords, billNo } from '../staff7/steps.js';
 import { pn, leadsWords, people, leadMessages } from '../staff7/team_data.js';
+import { billRef } from '../staff6/model.js';
 import { backBar, btn, esc, ic, avatar, tabs, stepWhen, isOffered } from './parts.js';
 
 export const enc = encodeURIComponent;
 export { pn };
 // Live, the database merges a change made again by the same person within 10 seconds into the first: the toast's Undo ends before that window does (staff7/team.js undoMs)
 export const undoMs = () => (leadsLiveOn() ? 8000 : 10000);
-export const billHref = b => `#/bill/${enc(String(b.bill_number).replace(/\s/g, ''))}`;
+export const billHref = b => `#/bill/${enc(billRef(b))}`;
 export const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 /** teamTabs(view) -> the two ways to look at the team: 'one' | 'many' */
 export const teamTabs = view => tabs([{ label: 'One at a time', href: '#/team', on: view === 'one' }, { label: 'Many at once', href: '#/team/many', on: view === 'many' }], { label: 'How to look at the team' });

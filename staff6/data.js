@@ -54,14 +54,18 @@ export const LIVE_REFRESH = () => true;   // live 10/22 at Nate's yes (R-330)
 // clock starts there and runs forward for the length of the visit, so
 // countdowns tick but nothing new ever arrives. `&season=off` previews the months between sessions: the clock is
 // 18 September instead and the session has ended, as pub/core.js does (R-022).
-const DEMO_OFF = DEMO && new URLSearchParams(location.search).get('season') === 'off';
+const DEMO_OFF = DEMO && ['off', 'newyear'].includes(new URLSearchParams(location.search).get('season'));   // newyear: 2026 has ended there too
 // `&season=opening` (R-118) starts the clock on 22 January, inside the opening weeks (10 to 31 January), so Today shows the
 // new bills to sort and an issue's prep card folds. The bills stay the March snapshot, as with season=off.
 const DEMO_OPENING = DEMO && new URLSearchParams(location.search).get('season') === 'opening';
 // R-316: `&season=off&day=2026-11-05` starts that between-sessions clock on another autumn day instead (9:00 HST), so the
 // 2027 issue prep's last week and the days after its due date (Fri 6 Nov) can be checked on the practice copy.
 const DEMO_OFFDAY = (d => DEMO_OFF && /^2026-(09|1[0-2])-(0[1-9]|[12]\d|3[01])$/.test(d || '') ? d : '')(new URLSearchParams(location.search).get('day'));
-export const DEMO_ASOF = DEMO_OFFDAY ? `${DEMO_OFFDAY}T09:00:00-10:00` : DEMO_OFF ? '2026-09-18T09:00:00-10:00' : DEMO_OPENING ? '2026-01-22T09:00:00-10:00' : '2026-03-16T09:00:00-10:00';
+// R-012: `&season=newyear` is the practice copy on Thu 14 January 2027, between the switch day and opening day; `&day=2027-01-20` (any
+// January day) moves it. 2026 has ended, the 2027 dates are in, and a few made-up 2027 bills, copies of 2026's, have been prefiled.
+const DEMO_NEWYEAR = DEMO && new URLSearchParams(location.search).get('season') === 'newyear';
+const DEMO_NEWDAY = (d => DEMO_NEWYEAR && /^2027-01-(0[1-9]|[12]\d|3[01])$/.test(d || '') ? d : '2027-01-14')(new URLSearchParams(location.search).get('day'));
+export const DEMO_ASOF = DEMO_NEWYEAR ? `${DEMO_NEWDAY}T09:00:00-10:00` : DEMO_OFFDAY ? `${DEMO_OFFDAY}T09:00:00-10:00` : DEMO_OFF ? '2026-09-18T09:00:00-10:00' : DEMO_OPENING ? '2026-01-22T09:00:00-10:00' : '2026-03-16T09:00:00-10:00';
 // R-316 W38: the practice copy's changes (drafts, to-dos, who is going, notes, owners, follows) are kept in this tab when the
 // page reloads, as switching person does (&as=), until Start over in your menu. Only for the same practice day; the clock
 // carries on from where it was, so a draft sent at 9:20 is not "sent in the future" after the switch.
@@ -89,6 +93,16 @@ export const APP_URL = location.origin + location.pathname.replace(/(staff\d*|in
 // January flip: see JANUARY.md in the Bill-Tracker repo. Update SESSION_YEAR
 // here, plus SESSION_OVER and DEADLINES in the Cards-view block below.
 export let SESSION_YEAR = 2026;   // overwritten from session_deadlines at load (applySessionDeadlines)
+// The move into a new session has no hard switch (R-012, Nate 21 Dec: "the switch beginning on January 12"). Eight days before
+// opening day (the third Wednesday of January; the day before prefiling opens) the new session becomes the current one, and until
+// opening day last session's bills stay in every list beside the new ones, each with its year. The database's
+// current_session_year() has the same rule, so the dates can be loaded long before. Midnight in Hawaii is 10:00 UTC.
+export const switchDay = y => Date.UTC(y, 0, 7 + (3 - new Date(Date.UTC(y, 0, 1)).getUTCDay() + 7) % 7, 10);
+export let SESSION_BOTH = false;   // true from the switch day to opening day
+/** inSession(b): a bill the lists show now. The current session's, and last session's too until opening day. */
+export const inSession = b => !b.session_year || +b.session_year === +SESSION_YEAR || (SESSION_BOTH && +b.session_year === +SESSION_YEAR - 1);
+/** newestOf(bills): what an issue's standing is judged on. Once an issue has a new-session bill, last session's no longer speak for it. */
+export const newestOf = bills => { const now = bills.filter(b => !b.session_year || +b.session_year === +SESSION_YEAR); return now.length ? now : bills; };
 // first_floor / second_floor (through committee, waiting for the floor vote) and ballot (a constitutional amendment for
 // the voters) since R-072; the ribbon draws them on the deadline they race (staff/ui.js ribbonKey).
 export const STAGES = [
@@ -2398,6 +2412,25 @@ export function snapshotScenario(snap) {
   const compStage = {}; for (const b of bills) compStage[b.bill_number] = b.stage;
   return { bills, hearings: snap.hearings, tl, since, pulse: {}, assignments, billCampaigns, compStage };
 }
+// The practice January (&season=newyear): the 2027 dates (migration 209) and six 2027 bills copied from 2026's, two of them with a
+// number a tracked 2026 bill also has (numbers start again every session), on the same issues with the same leads.
+const DEMO_2027 = [['intro_cutoff', 'Intro cutoff', '01-27'], ['first_triple', 'Triple filing', '02-10', 'H'], ['first_lateral', 'Lateral', '02-19'], ['first_decking', 'Decking', '03-05'],
+  ['first_crossover', 'Crossover', '03-11'], ['second_triple', 'Triple filing', '03-18'], ['second_lateral', 'Lateral', '03-29'], ['second_decking', 'Decking', '04-09'], ['second_crossover', 'Cross back', '04-15'],
+  ['final_decking', 'Final decking', '04-28'], ['fiscal', 'Fiscal', '04-30'], ['sine_die', 'Sine die', '05-07']]
+  .map(([key, label, d, chamber = null], k) => ({ session_year: 2027, key, label, deadline_date: `2027-${d}`, gates: [], sort_order: k + 1, chamber, bills: null, replaces: null }));
+function demoPrefiled(sc, snap) {
+  const NEW = { HB1779: 'HB10', HB1117: 'HB12', HB1084: 'HB31', HB2300: 'HB44', HB2146: 'HB115', HB1518: 'HB58' };   // HB 10 and HB 115 are 2026 numbers too
+  let n = 1;
+  for (const [was, bill_number] of Object.entries(NEW)) {
+    const o = snap.bills.find(b => b.bill_number === was); if (!o) continue;
+    const id = `aaaaaaaa-0000-4000-8000-00002027000${n++}`;
+    sc.bills.push({ ...o, id, bill_number, session_year: 2027, stage: 'introduced', died_at_stage: null, died_deadline: null, final: null, committee: null, referrals: [], origin_stops: 0, second_stops: 0,
+      companions: null, stage_override: null, current_version: null, public_action: null, public_action_until: null, last_action: 'Prefiled.', last_action_date: '2027-01-13', internal_notes: null });
+    if (sc.assignments[o.id]) sc.assignments[id] = [...sc.assignments[o.id]];
+    if (sc.billCampaigns[o.id]) sc.billCampaigns[id] = [...sc.billCampaigns[o.id]];
+    for (const x of snap.billIssues.filter(x => x.bill_id === o.id)) snap.billIssues.push({ ...x, bill_id: id });
+  }
+}
 export let DEMO_TL = [];
 export async function demoInit() {
   const snap = await (await fetch('demo/snapshot.json?v=20261123a', { cache: 'force-cache' })).json();   // bump v when the snapshot is rebuilt, or browsers keep the old copy
@@ -2418,8 +2451,8 @@ export async function demoInit() {
   const byIni = Object.fromEntries(S.advocates.map(a => [a.initials, a.id]));
   S.campaigns = snap.campaigns; hooks.afterLoad();
   S.slots = snap.slots;
-  applySessionDeadlines(snap.deadlines);
-  S.sessionCal = snap.calendar || [];
+  applySessionDeadlines(DEMO_NEWYEAR ? [...snap.deadlines, ...DEMO_2027] : snap.deadlines);
+  S.sessionCal = [...(snap.calendar || []), ...(DEMO_NEWYEAR ? [{ session_year: 2027, opening_day: '2027-01-20', sine_die: '2027-05-07', off_days: ['2027-01-26', '2027-01-28', '2027-02-05'] }] : [])];
   S.alerts = [];
   S.emailCfg = { enabled: false };   // as on production: email is paused until Nate says so
   S.people = (snap.people || []).map(x => ({ ...x })); S.peopleLoaded = true; S.segments = (snap.segments || []).map(x => ({ ...x })); S.followups = (snap.followups || []).map(x => ({ ...x, person: (snap.people || []).find(p => p.id === x.person_id) })); S.peopleNotes = {}; S.personTL = Object.fromEntries((snap.people || []).map(x => [x.id, x.timeline || []]));
@@ -2437,6 +2470,7 @@ export async function demoInit() {
   if (DEMO_OFF) { let n = 100; for (const b of sc.bills) if (!['dead', 'enacted', 'vetoed'].includes(b.stage)) {
     if (b.position === 'strongly_support' && ['conference', 'second_decking', 'second_floor', 'second_crossover', 'governor'].includes(b.stage)) { b.stage = 'enacted'; b.last_action = `Act ${n++}, on 07/01/2026`; }
     else { b.stage = 'dead'; b.died_deadline ||= 'Sine die'; } } }
+  if (DEMO_NEWYEAR && Date.now() >= switchDay(2027)) demoPrefiled(sc, snap);
   S.bills = sc.bills; S.hearings = sc.hearings; S.pulse = sc.pulse;
   for (const b of S.bills) b.public_position = b.position ?? null;   // R-398: the public position starts as the team's
   S.committees = Object.fromEntries(snap.committees.map(c => [c.code, c]));
@@ -2954,14 +2988,15 @@ export let DEADLINES = {   // fallback only; the real calendar comes from sessio
 // today is outside the session, so a wrong number is never shown.
 export function applySessionDeadlines(rows) {
   if (!rows || !rows.length) return;
-  const yr = Math.max(...rows.map(r => r.session_year));
+  const all = rows.map(r => r.session_year), begun = all.filter(y => Date.now() >= switchDay(y)), yr = Math.max(...(begun.length ? begun : all));
+  SESSION_BOTH = begun.length > 0 && Date.now() < switchDay(yr) + 8 * 864e5;
   const mine = rows.filter(r => r.session_year === yr).sort((a, b) => a.deadline_date.localeCompare(b.deadline_date));
   const bucket = { intro_cutoff: 'introduced', final_decking: 'conference', fiscal: 'conference', sine_die: 'governor' };
   const dl = {};
   for (const r of mine) { const k = bucket[r.key] || r.key; (dl[k] ??= []).push([r.label, String(r.deadline_date).slice(0, 10)]); }
   if (Object.keys(dl).length >= 8) { DEADLINES = dl; SESSION_YEAR = yr; DEADLINE_ROWS = mine; }
   const sine = mine.find(r => r.key === 'sine_die');
-  SESSION_OVER = DEMO ? DEMO_OFF : !!sine && Date.now() > new Date(sine.deadline_date + 'T23:59:59-10:00').getTime() + 864e5;
+  SESSION_OVER = DEMO && !DEMO_NEWYEAR ? DEMO_OFF : !!sine && Date.now() > new Date(sine.deadline_date + 'T23:59:59-10:00').getTime() + 864e5;
 }
 // Dying-quietly radar: committee stages where "no hearing scheduled" is the
 // death signal, and the deadline each stage races. Bills still at Introduced

@@ -6,7 +6,7 @@
 // public site shows (design 10.3): if not, it is drawn again and says so. The rules (who decides, the bar, a stale approve, a decided
 // change) are the data layer's; the words are staff7/public_data.js's.
 import { S, DB, advocate, isLiveBill, heldFor, waitingPosition, waitingChanges, pubPoints, hstToday, savePractice, positionIsMine } from '../staff6/data.js';
-import { hearingAhead } from '../staff6/model.js';
+import { billRef, hearingAhead } from '../staff6/model.js';
 import { testimonyDue, dateY } from '../staff7/bill_words.js';
 import { billName as nameWords, billNo } from '../staff7/steps.js';
 import { decidePublicChangeV7, publicStateOf, publishPosition, barMet, AFTER_APPROVE, AFTER_PUBLISH, HEAD_APPROVE, HEAD_PUBLISH, APPROVE_BUTTON, SEND_BACK_BUTTON,
@@ -299,7 +299,7 @@ function decideNow(kind, note) {
     cur.model = build(m.id); cur.noteOpen = false; cur.note = ''; cur.status = still ? CHANGED_HELP : ''; repaint(ctx, 'pubH1');
     return;
   }
-  const ids = m.parts.map(p => p.pc ? p.pc.id : POS + normNo(m.bill.bill_number));
+  const ids = m.parts.map(p => p.pc ? p.pc.id : POS + billRef(m.bill));
   const key = ids[0], next = nextChange(ids), back = changeHref(m.id);
   const run = () => decide(m, kind, note);
   const t = setTimeout(() => settle(key), TEN);

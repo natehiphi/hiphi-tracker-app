@@ -2093,7 +2093,10 @@ export let DEADLINES = {   // fallback only; the real calendar comes from sessio
 // today is outside the session, so a wrong number is never shown.
 export function applySessionDeadlines(rows) {
   if (!rows || !rows.length) return;
-  const yr = Math.max(...rows.map(r => r.session_year));
+  // A session becomes the current one eight days before it opens (the third Wednesday of January; 2027: 12 Jan), so its dates can be
+  // loaded early (R-012). The database's current_session_year() has the same rule.
+  const begun = y => Date.now() >= Date.UTC(y, 0, 7 + (3 - new Date(Date.UTC(y, 0, 1)).getUTCDay() + 7) % 7, 10);
+  const all = rows.map(r => r.session_year), yr = Math.max(...(all.some(begun) ? all.filter(begun) : all));
   const mine = rows.filter(r => r.session_year === yr).sort((a, b) => a.deadline_date.localeCompare(b.deadline_date));
   const bucket = { intro_cutoff: 'introduced', final_decking: 'conference', fiscal: 'conference', sine_die: 'governor' };
   const dl = {};

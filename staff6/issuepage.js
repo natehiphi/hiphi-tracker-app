@@ -24,7 +24,7 @@
 //
 // Moved here from issues.js (R-336 walk 3): pageRender and its helpers, the bill search to put a bill on the issue,
 // related issues, merge, archive, the first-visit switch. issues.js re-exports issuePage, so app.js is unchanged.
-import { S, DB, SESSION_YEAR, SESSION_OVER, hooks, esc, advocate, fmtDate, effStage, STAGE_LABEL, VB, VC, IA, seesTeam, followsIssue, helpsIssue, heldFor } from './data.js';
+import { S, DB, SESSION_YEAR, inSession, SESSION_OVER, hooks, esc, advocate, fmtDate, effStage, STAGE_LABEL, VB, VC, IA, seesTeam, followsIssue, helpsIssue, heldFor } from './data.js';
 import { openPreview } from './preview.js';   // R-380
 import { carryIdle, carryWords, introYear, liveAsk, roomName, billById, plain, PUBLIC_APP, billRoute, stopOf, riskOf, diedish, hearingAhead, whenAt, gateNeed, legsOf, stanceOf, legById, OUTCOME_LABEL, ownerFirst, codesOf } from './model.js';
 import { icon, btn, iconBtn, empty, toast, menuSheet, confirmSheet, ownerOf, openSheet, closeSheet, ASK_TAB, pathLine, vbFinish } from './ui.js';
@@ -54,7 +54,7 @@ import { issueLinkHref, catByKey, issueById, alsoIn, billsOn, billFrom, whyNot, 
 const live = () => (S.issues || []).filter(i => !i.archived_at);
 const byName = (a, b) => a.name.localeCompare(b.name);
 const byNum = (a, b) => a.bill_number.localeCompare(b.bill_number, 'en', { numeric: true });
-const thisSession = b => !b.session_year || +b.session_year === +SESSION_YEAR;
+const thisSession = b => inSession(b);
 const mayPublic = i => !!S.me && (!!S.me.is_admin || i.owner_id === S.me.id);
 const mayStance = mayPublic;
 // R-368 (Nate 11 Nov): Follow, for any teammate who is not the issue's owner or a helper (they have it already). A visible

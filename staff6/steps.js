@@ -25,7 +25,7 @@
 import { S, DB, VB, IC, esc, advocate, capitolUrl, hooks, SESSION_OVER } from './data.js';
 import { stopOf, diedish, wantsHearing, hearingAhead, draftHearing, sittingDraft, filerOf, canFirstApprove, canSecondApprove, standingIn,
   attendees, chairMail, chairAskOf, chairAskMail, chairIdsOf, askWords as stopAsk, gateNeed,
-  whenAt, clockDay, lateLine, timeFirst, spanOf, roomName, blurb, billRoute, billYearPart, codesOf, movedFrom, isDecision,
+  whenAt, clockDay, lateLine, timeFirst, spanOf, roomName, blurb, billRoute, yearTag, codesOf, movedFrom, isDecision,
   streamOf, billById, offTag, legById, askReply, billRef, deadlineAt, capitolAt, teamTimeAt, hstDayOf } from './model.js';
 import { icon, btn, toast, vbFinish, openSheet, closeSheet, pickerSheet, goingBtn, docBtn, mayUnfile, segmented, field, avatar } from './ui.js';
 import { SL, sl, TEAM_CUT } from './ui.js';   // R-365 B plain words
@@ -59,7 +59,7 @@ export const dayWords = t => new Date(typeof t === 'string' && /^\d{4}-\d{2}-\d{
 export const timeWords = t => new Date(t).toLocaleTimeString('en-US', { ...HST, hour: 'numeric', minute: '2-digit' });
 // A bill number as staff and chairs say it, with its space and without the draft code (D15): "HB 1562", and an earlier
 // session's says its year, "HB 5 (2026)", so two bills of one number are never two identical rows (R-152 B).
-export const numWords = b => b ? `${String(b.bill_number || '').replace(/^([A-Z]+)\s*(\d)/, '$1 $2')}${billYearPart(b) ? ` (${b.session_year})` : ''}` : '';
+export const numWords = b => b ? `${String(b.bill_number || '').replace(/^([A-Z]+)\s*(\d)/, '$1 $2')}${yearTag(b)}` : '';
 // A bill's name in a row: its nickname, else (a bill we only monitor) its short description (R-271).
 export const nameWords = (b, n = 72) => b ? (String(b.nickname || '').trim() || blurb(b, n) || numWords(b)) : '';
 // A row's or a card's name in full (A-1, nothing cut; rows wrap): the nickname, else the bill's whole description (R-271).

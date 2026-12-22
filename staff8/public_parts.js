@@ -5,6 +5,7 @@ import { S, advocate, pubPoints, isLiveBill } from '../staff6/data.js';
 import { billName as nameWords, billNo } from '../staff7/steps.js';
 import { BAND, LEAVE_PUBLIC, PREVIEW_HEAD, PREVIEW_TAG, NOW_LEGISLATURE, OTHER_LABELS, adminFirst } from '../staff7/public_data.js';
 import { esc, ic, backBar, dayTime } from './parts.js';
+import { billRef, billByRef } from '../staff6/model.js';
 import { tidy } from './issue_model.js';   // "and", never "&", and "e-cigarettes": the issue page's own words (R-431 review WALKA-9)
 
 export const TEN = 10000;
@@ -12,7 +13,7 @@ export const enc = encodeURIComponent;
 export const $ = id => document.getElementById(id);
 export const txt = v => String(v ?? '').trim();
 export const normNo = s => String(s ?? '').replace(/\s/g, '').toUpperCase();
-export const findBill = no => (S.bills || []).find(x => normNo(x.bill_number) === normNo(no)) || null;
+export const findBill = no => billByRef(String(no ?? ''));
 export const firstOf = (id, none = 'someone') => { const a = id ? advocate(id) : null; return (a?.full_name || '').split(' ')[0] || none; };
 export const same = (a, b) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
 export const WORD_KEYS = ['nickname', 'public_summary', 'talking_points', 'public_action', 'public_action_until'];
@@ -27,9 +28,9 @@ export const topicLabel = key => tidy((S.categories || []).find(c => c.key === k
 /** a field's name on a change: staff8 calls an issue's category its topic (public_issue.js, issue_new.js) where staff7 says "Category" */
 export const fieldLabel = k => k === 'category' ? 'Topic' : OTHER_LABELS[k] || 'Other words';
 /** staff8's own addresses for public mode's pages */
-export const billHref = b => `#/public/bill/${enc(normNo(b.bill_number))}`;
+export const billHref = b => `#/public/bill/${enc(billRef(b))}`;
 export const changeHref = id => `#/public/change/${enc(id)}`;
-export const trackerBill = b => `#/bill/${enc(normNo(b.bill_number))}`;
+export const trackerBill = b => `#/bill/${enc(billRef(b))}`;
 /** What the public site holds for a bill now, in the form's shape. */
 export const publicWords = b => ({ nickname: txt(b.nickname), public_summary: txt(b.public_summary), talking_points: pubPoints(b), public_action: txt(b.public_action), public_action_until: txt(b.public_action_until) });
 

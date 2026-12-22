@@ -24,7 +24,7 @@
 // words (V19: Writing, With an approver, Second look, Ready to file, Filed), and its mark. Bills are named by number, with
 // no draft codes (D15). Nothing on a row is amber or red: "At risk" is a word and an icon (D3: amber is only late testimony
 // still accepted, red only a step of yours overdue); a late step of the viewer's own keeps its colour (steps.js shownStatus).
-import { S, SESSION_YEAR, SESSION_OVER, esc } from './data.js';
+import { S, SESSION_YEAR, newestOf, inSession, SESSION_OVER, esc } from './data.js';
 import { issueHealth, carryIdle, stopOf, riskOf, diedish, hearingAhead, plain, whenAt, gateNeed, testStep, stepKey, sittingDraft, lateLine, plainGate, gateHead } from './model.js';
 import { icon, iconBtn, sectionNav } from './ui.js';
 import { statusLine, billInIssue, chairStepWords } from './steps.js';
@@ -34,7 +34,7 @@ import { itemRow, billStep, shownStatus, numWords, dayWords, nw } from './steps.
 import { issueIcon, icCls, icEdge } from './issuegrid.js';   // R-339: an issue's own icon, else its topic's
 
 const AGAINST = new Set(['strongly_oppose', 'oppose']);
-const thisSession = b => !b.session_year || +b.session_year === +SESSION_YEAR;
+const thisSession = b => inSession(b);
 const byNum = (a, b) => a.bill_number.localeCompare(b.bill_number, 'en', { numeric: true });
 const dayAt = d => dayWords(d);
 const WEEK = 7 * 864e5;
@@ -53,7 +53,7 @@ const THROUGH = new Set(['governor', 'law', 'ballot']);
 const hearWhen = x => x ? x.ts?.at || x.h.scheduled_at : undefined;
 
 export function standOf(i) {
-  const bills = billsOf(i).filter(b => thisSession(b) && b.tracked !== false).sort(byNum);
+  const bills = newestOf(billsOf(i).filter(b => thisSession(b) && b.tracked !== false)).sort(byNum);
   // R-388: a carryover not moving this year is neither going nor gone: it is idle, and the issue does not count it.
   const going = bills.filter(b => !diedish(b) && !carryIdle(b)), gone = bills.filter(diedish), idle = bills.filter(carryIdle);
   // R-316 W23: the hearing that leads is the one whose testimony is due first (model.js testStep, Bills' Next column's rule),

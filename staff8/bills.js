@@ -5,7 +5,7 @@
 // helpers (staff6 and staff7), so a bill says the same thing here as on Issues, the bill page and staff7.
 // Exported for Search and Issues: GROUPS, SORT, infoOf, groupOf, nextOf, statusText, billRowHTML, rowsStyle, groupedHTML (rows need bills.css: .bl-rows).
 import { esc, ic, mark, posPill, posWords, section, quiet, tabs } from './parts.js';
-import { S, isMine, priorityOf, advocate } from '../staff6/data.js';
+import { S, isMine, priorityOf, advocate, SESSION_YEAR, SESSION_BOTH, inSession } from '../staff6/data.js';
 import { hearingAhead, stopOf, carryIdle, isDecision, billRef } from '../staff6/model.js';
 import { isAlive, isAtRisk, amberWhy, deadlineOf } from '../staff7/standing.js';
 import { placeOf, lineOf } from '../staff7/place.js';
@@ -20,7 +20,11 @@ const FILTERS = [
   { key: 'top', label: 'Top priority', of: b => priorityOf(b.position) === 1 || b.priority === 1 },
   { key: 'all', label: 'All tracked', of: () => true },
 ];
-const filterOf = q => FILTERS.find(f => f.key === q.get('f')) || FILTERS[0];
+// From opening day the three filters show the new session, and last session's bills have a tab of their own, "2026 session", while the
+// team still tracks any (R-012). Until then (staff6/data.js SESSION_BOTH) both sessions are in every filter, each bill with its year.
+const earlier = all => { const ys = all.filter(b => !inSession(b)).map(b => +b.session_year), y = ys.length ? Math.max(...ys) : 0;
+  return y ? { key: 'last', label: `${y} session`, year: y, of: b => +b.session_year === y } : null; };
+const filterOf = (q, list) => list.find(f => f.key === q.get('f')) || list[0];
 const hrefOf = (f, watch) => { const p = new URLSearchParams(); if (f !== 'mine') p.set('f', f); if (watch) p.set('watch', '1'); const s = p.toString(); return '#/bills' + (s ? '?' + s : ''); };
 const tracked = () => (S.bills || []).filter(b => b.tracked !== false);
 const watchOnly = b => b.position === 'monitor';   // Monitor: the team watches it and takes no position (spec 8: behind the quiet line)
@@ -142,7 +146,7 @@ export function billRowHTML(x, { href = '' } = {}) {
 // the widest position pill on the page sets the pill column, so every row's columns line up (rows are separate grids)
 const posWidth = infos => { const n = Math.max(7, ...infos.map(x => posWords(x.b.position).length)); return `${Math.ceil(n * 7.6 + 40)}px`; };
 /** rowsStyle(infos) -> the style that lines the rows' columns up (put it on .bl-rows or any parent of them) */
-export const rowsStyle = infos => `--bl-pos:${posWidth(infos)}`;
+export const rowsStyle = infos => `--bl-pos:${posWidth(infos)}${infos.some(x => billNo(x.b).includes('(')) ? ';--bl-no:7.75rem' : ''}`;   // room for the year: "HB 1084 (2026)"
 /** groupedHTML(infos, { fold, foldOpen, level, idPre }) -> the groups, each a section with its count, the rows in its order. */
 export function groupedHTML(infos, { fold = 8, foldOpen = null, level = 2, idPre = 'bl' } = {}) {
   const by = Object.fromEntries(GROUPS.map(g => [g.key, []]));
@@ -185,14 +189,16 @@ function sortLine(ctx) {
 }
 
 export function page(route, ctx) {
-  const f = filterOf(route.q), watch = route.q.get('watch') === '1', all = tracked(), wEnd = weekBounds()[1];
-  const inView = all.filter(f.of), hidden = inView.filter(watchOnly), shown = watch ? inView : inView.filter(b => !watchOnly(b));
+  const every = tracked(), last = earlier(every), list = last ? [...FILTERS, last] : FILTERS, f = filterOf(route.q, list);
+  const watch = route.q.get('watch') === '1', all = every.filter(inSession), wEnd = weekBounds()[1], from = x => x === last ? every : all;
+  const inView = from(f).filter(f.of), hidden = inView.filter(watchOnly), shown = watch ? inView : inView.filter(b => !watchOnly(b));
   const infos = shown.map(b => infoOf(b, wEnd)), top = all.filter(FILTERS[1].of).length;
   const lede = f.key === 'mine'
     ? (inView.length ? `${inView.length === 1 ? 'The 1 bill' : `The ${inView.length} bills`} you lead or follow, and the bills on your issues.` : 'You do not lead or follow a bill yet, and none of your issues has one.')
-    : f.key === 'top' ? `${top === 1 ? 'The 1 bill' : `The ${top} bills`} the team strongly supports.` : `Every bill the team tracks this session.`;
+    : f.key === 'top' ? `${top === 1 ? 'The 1 bill' : `The ${top} bills`} the team strongly supports.` : f.key === 'last' ? `The bills the team tracked in ${f.year}, and how each one ended.`
+    : SESSION_BOTH ? `Every bill the team tracks, ${SESSION_YEAR - 1} and ${SESSION_YEAR} together until opening day.` : `Every bill the team tracks this session.`;
   // each filter says how many bills it holds on its own pill (R-430 C7: the counts were a kicker above the Mine tab)
-  const tabsHTML = tabs(FILTERS.map(x => ({ label: x.label, href: hrefOf(x.key, watch), on: x.key === f.key, count: x.key === f.key ? inView.length : all.filter(x.of).length })), { label: 'Show bills' });
+  const tabsHTML = tabs(list.map(x => ({ label: x.label, href: hrefOf(x.key, watch), on: x.key === f.key, count: x.key === f.key ? inView.length : from(x).filter(x.of).length })), { label: 'Show bills' });
   let body;
   if (!inView.length) {
     body = `<div class="bl-empty"><p class="bl-try">${f.key === 'mine' ? 'A bill shows here when you lead or follow it, or when it is on one of your issues.' : 'No bill is here yet.'} `

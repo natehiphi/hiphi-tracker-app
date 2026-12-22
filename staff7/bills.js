@@ -6,7 +6,7 @@
 // always passed to deadlineCell (a bill that cleared it is never amber); where a bill is, place.js (placeOf: two lines, line 1 its state, line 2 its committee; the same words on every page); a stopped bill's date, issue_table.js stoppedDate; Next date, nextDateOf below.
 // STATE lives in the address (?who= pos coal st q sort dir), so a reload and Back keep the view; a key, a choice or a sort changes the address with replaceState and draws only the table (focus never moves).
 // Nothing here writes anything.
-import { S, POSITIONS, SESSION_YEAR, DEMO } from '../staff6/data.js';
+import { S, POSITIONS, SESSION_YEAR, inSession, DEMO } from '../staff6/data.js';
 import { stopOf, hearingAhead, askBy } from '../staff6/model.js';
 import { ic } from './icons7.js';
 import { esc } from './parts.js';
@@ -34,7 +34,7 @@ const camName = c => c.public_name || c.name;
 const bui = { filt: false, scroll: new Map(), cur: null, tok: 0 };
 
 // ---------------------------------------------------------------------------------- the set: which bills are in a view
-const thisSession = b => b && b.tracked !== false && (!b.session_year || +b.session_year === +SESSION_YEAR);
+const thisSession = b => b && b.tracked !== false && inSession(b);
 // Every tracked bill of the session
 export const trackedBills = () => (S.bills || []).filter(thisSession);
 // The bills of a view, once each, with the issue each is shown under: { bills, set, ses, row, issueOf: Map(bill id -> issue) }. `who` is issues.js whoOf's answer for a good address.
@@ -44,7 +44,7 @@ export function billsFor(who, me) {
   if (who.kind === 'all') bills.push(...trackedBills());
   else {
     const pid = (who.kind === 'person' ? who.person : me).id, onIssue = new Set((S.billIssues || []).filter(x => (S.issues || []).some(i => i.id === x.issue_id && !i.archived_at)).map(x => x.bill_id));
-    for (const x of set) for (const b of x.bills) if (!seen.has(b.id)) { seen.add(b.id); bills.push(b); }   // the bills on the person's issues: exactly the set Issues' list uses
+    for (const x of set) for (const b of x.bills) if (thisSession(b) && !seen.has(b.id)) { seen.add(b.id); bills.push(b); }   // the bills on the person's issues: exactly the set Issues' list uses
     for (const b of trackedBills()) if (!seen.has(b.id) && !onIssue.has(b.id) && leadIds(b, null).includes(pid)) { seen.add(b.id); bills.push(b); }   // plus a bill the person leads that is on no issue
   }
   if (who.kind === 'all') for (const b of bills) if (!issueOf.has(b.id)) { const x = (S.billIssues || []).find(y => y.bill_id === b.id), i = x && (S.issues || []).find(z => z.id === x.issue_id && !z.archived_at); if (i) issueOf.set(b.id, i); }

@@ -18,7 +18,7 @@
    has room (a column of its own squeezed one or the other); the position, the next date and the lead stand at the right. */
 .bl-rows { background: var(--card); border: 1px solid var(--line); border-radius: var(--r-card); overflow: hidden; }
 .bl-rows .bl-row {
-  display: grid; grid-template-columns: 4.75rem minmax(0, 1fr) var(--bl-pos, 7.5rem) 13.5rem 6rem;
+  display: grid; grid-template-columns: var(--bl-no, 4.75rem) minmax(0, 1fr) var(--bl-pos, 7.5rem) 13.5rem 6rem;
   grid-template-areas: "no name pos next lead" ". st pos next lead";
   align-items: center; gap: 2px var(--s4); min-height: 64px; padding: var(--s3) var(--s5);
   color: var(--ink); text-decoration: none; transition: background var(--fast);
@@ -40,7 +40,7 @@
 
 /* a narrower window: the lead goes under the next date, and the status line runs under the position too */
 @container page (max-width: 1099px) {
-  .bl-rows .bl-row { grid-template-columns: 4.75rem minmax(0, 1fr) var(--bl-pos, 7.5rem) 13.5rem; grid-template-areas: "no name pos next" ". st st lead"; row-gap: var(--s1); }
+  .bl-rows .bl-row { grid-template-columns: var(--bl-no, 4.75rem) minmax(0, 1fr) var(--bl-pos, 7.5rem) 13.5rem; grid-template-areas: "no name pos next" ". st st lead"; row-gap: var(--s1); }
 }
 /* a narrow page: the filter pills keep to one line; the lede says the count */
 @container page (max-width: 520px) { .bills .bl-head .tabs .count { display: none; } }

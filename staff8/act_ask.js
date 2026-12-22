@@ -2,7 +2,7 @@
 // Follow up with the chair, Decide what next and Ask the vice chair (do_followup.js), and the chair's reply (do_reply.js). The emails, the
 // records and their Undo are staff7's own calls; this file draws them in staff8's look, one filled button each, and says what is next.
 import { S, DB, DEMO, advocate } from '../staff6/data.js';
-import { billRoute, chairIdsOf, chairMail } from '../staff6/model.js';
+import { billRoute, billRef, chairIdsOf, chairMail } from '../staff6/model.js';
 import { memoKey, billName, billNo, dayTime } from '../staff7/steps.js';
 import { askById, askKey, dayWords, ymd, followTargets, phoneOf, companionAhead, viceIdsOf, setLeft, askedSentence, whoWords, WAIT_DAYS } from '../staff7/ask_data.js';
 import { mailFor, askStep, undoAsk, linkOf, TOO_LONG } from '../staff7/do_ask.js';
@@ -20,7 +20,7 @@ const isLead = b => (S.assignments?.[b.id] || []).includes(me()?.id);
 const openBill = b => btn({ label: 'Open the bill', kind: 'link', href: billRoute(b) });
 // R-431: both are staff8's own pages now. The public ask is the bill's public words in public mode, opened at the ask (as staff7's
 // Suggested "Write the public ask" opens it); handing the ask on is Team's #/give/<ask key>.
-const publicAsk = b => `#/public/bill/${enc(bare(b))}?ask=1`;
+const publicAsk = b => `#/public/bill/${enc(billRef(b))}?ask=1`;
 const giveAsk = key => btn({ label: 'Give this ask to someone else', kind: 'link', href: `#/give/${enc(key)}` });
 // the ask's committee deadline as the due box says it
 const needsBy = (dl, decide = false) => dl && !dl.missed && dl.date ? dayBox({ head: decide ? 'Needs a vote by' : 'Needs a hearing by', big: dayOf(dl.date), sub: daysWords(dl.days) }) : '';

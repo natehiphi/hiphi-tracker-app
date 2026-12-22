@@ -292,6 +292,9 @@ jobs:
       - name: "staff8: bills (R-432)"
         if: ${{ !cancelled() && matrix.shard == 7 }}
         run: python3 tests/staff8_bills.py http://127.0.0.1:8833
+      - name: "The move into a new session, 11 to 20 January (R-012)"
+        if: ${{ !cancelled() && matrix.shard == 1 }}
+        run: python3 tests/new_session.py http://127.0.0.1:8833
       - name: "staff8: signin (R-432)"
         if: ${{ !cancelled() && matrix.shard == 8 }}
         run: python3 tests/staff8_signin.py http://127.0.0.1:8833

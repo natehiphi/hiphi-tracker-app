@@ -20,7 +20,7 @@ import { S, DB, DEMO, APP_URL, STAGES, STAGE_LABEL, hooks, esc, fmtDT, fmtDate, 
 import { CHAMBER_NAME } from '../stops.js';
 import { FACTS, stopOf, diedish, whyDead, riskOf, hearingAhead, codesOf, cmteName, blurb, titleCaseTitle, sponsorName, legsOf, legTitle, legById,
   unreadCount, hiToday, gateName, gateNeed, personName, pubStateCls, PUBLIC_APP, draftHearing, billRef, streamOf } from './model.js';
-import { personById, SESSION_OVER, SESSION_YEAR } from './data.js';
+import { personById, SESSION_OVER, SESSION_YEAR, inSession } from './data.js';
 import { icon, btn, iconBtn, chip, POS_ICON, POS_WORD, POS_SUB, ownerOf, empty, toast, openSheet, closeSheet,
   pickerSheet, menuSheet, confirmSheet, field, keysOn, docBtn, pathLine } from './ui.js';
 import { renderCommittees, wireCommittees } from './pathway.js';
@@ -1082,7 +1082,7 @@ const CH_OF = b => /^S/.test(b.bill_number || '') ? 'S' : 'H';
 function issueSide(i, b) {
   const k = issueHealth(i).k || 'none', href = issueLinkHref(i, b);
   const alive = (S.billIssues || []).filter(x => x.issue_id === i.id).map(x => (S.bills || []).find(y => y.id === x.bill_id))
-    .filter(x => x && x.tracked !== false && (!x.session_year || +x.session_year === +SESSION_YEAR) && !diedish(x));
+    .filter(x => x && x.tracked !== false && inSession(x) && !diedish(x));
   const chs = new Set(alive.map(CH_OF)), n = alive.length, CHN = { H: 'House', S: 'Senate' };
   const says = k === 'risk' ? (n === 1 ? (alive[0].id === b.id ? VB ? 'this is the issue’s only live bill' : 'the only bill still alive' : `only ${numWords(alive[0])} is still alive`) : VB ? `all ${n} live bills are ${CHN[[...chs][0]]} bills` : `all ${n} live bills started in the ${CHN[[...chs][0]]}`)
     : k === 'ontrack' ? (chs.size > 1 ? 'bills from both chambers still alive' : n === 1 ? 'its one bill is still alive' : `${n} bills still alive`)

@@ -9,7 +9,7 @@
 // The list's rows and counts are staff7's own (public_list.js waitingRows, toWriteRows, mineRows, decidedRows: the same functions
 // Home counts with), so the numbers always match; the rules are the data layer's and the words are staff7/public_data.js's.
 import { S, pubPoints, publicPositionPending } from '../staff6/data.js';
-import { hearingAhead } from '../staff6/model.js';
+import { billRef, hearingAhead } from '../staff6/model.js';
 import { billName as nameWords, billNo } from '../staff7/steps.js';
 import { dateWords } from '../staff7/words.js';
 import { recentEntries as practiceEntries } from '../staff7/admin_log.js';
@@ -83,7 +83,7 @@ function waitingRow({ pc, parts }) {
 }
 function writeRow({ b, own }) {
   const miss = missingLine(b);
-  return line({ href: own ? changeHref('position-' + normNo(b.bill_number)) : billHref(b), name: nameWords(b), no: billNo(b),
+  return line({ href: own ? changeHref('position-' + billRef(b)) : billHref(b), name: nameWords(b), no: billNo(b),
     meta: publicPositionPending(b) ? positionChange(b.public_position, b.position) : '', state: miss || readyLine(S.me), tone: miss ? '' : 'green' });
 }
 // The person's own change: its state in the row's own words. A sent back or taken back row opens the bill's public words with the person's words there.

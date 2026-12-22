@@ -1,7 +1,7 @@
 // Staff7 Team, the data (R-398 piece 6): the two lists on #/team, one bill's facts for the sheet, and the one function that changes a lead.
 // Pure functions over the data layer's own facts: nothing here draws. The only write here is tell / untell (a message on the bill, in memory).
 // Who leads a bill is changed by the data layer (staff6/data.js setLeads and after: in memory on the practice copy, the database's 205 functions live); setLead and the others below are thin wrappers over it.
-import { S, advocate, SESSION_YEAR, leadsLiveOn, leadGroupId, setLeads as dataSetLeads, undoLeadChanges, approveLeadChanges, unapproveLeadChanges, putBackLeadChanges, unputBackLeadChanges } from '../staff6/data.js';
+import { S, advocate, SESSION_YEAR, inSession, leadsLiveOn, leadGroupId, setLeads as dataSetLeads, undoLeadChanges, approveLeadChanges, unapproveLeadChanges, putBackLeadChanges, unputBackLeadChanges } from '../staff6/data.js';
 import { t6Fresh } from '../staff6/today.js';
 import { hearingAhead, stopOf } from '../staff6/model.js';
 import { stepsFor, pastDue, billName, billNo, posWords, left, cmteWords } from './steps.js';
@@ -30,7 +30,7 @@ export function issueFor(b) {
   return { id: i.id, name: i.name, icon: i.icon || (S.categories || []).find(c => c.key === i.category)?.icon || 'circle', cat, lead: live(i.owner_id) ? advocate(i.owner_id) : null };
 }
 // the one rule for "nobody leads this bill": a bill HIPHI takes a side on, tracked, this session, not stopped, with no active lead (noLeadBills, the bill page's door)
-export const isNoLead = b => !!b && b.tracked !== false && !!b.position && b.position !== 'monitor' && (!b.session_year || +b.session_year === +SESSION_YEAR) && isAlive(b) && !hasLead(b);
+export const isNoLead = b => !!b && b.tracked !== false && !!b.position && b.position !== 'monitor' && inSession(b) && isAlive(b) && !hasLead(b);
 export const hasLead = b => (S.assignments?.[b.id] || []).some(live);
 export const ledBills = a => (S.bills || []).filter(b => b.tracked !== false && (S.assignments?.[b.id] || []).includes(a.id));   // the bills a person leads (the count the lists and the Give list say)
 export const leadsOf = a => ledBills(a).length;
