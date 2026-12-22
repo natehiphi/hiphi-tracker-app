@@ -157,7 +157,7 @@ export function wordHits(typed) {
   const t = plain(typed); if (t.length < 3) return [];
   return ENTRIES.flatMap(e => {
     const title = [e.cap, e.app].find(n => n && plain(n).startsWith(t)); if (!title) return [];
-    const days = datesOf(e.cap).map(x => x[0]).join(' and '), year = +SESSION_YEAR === hstYear() ? '' : `In ${SESSION_YEAR}: `;
+    const days = datesOf(e.cap).map(x => x[0]).join(' and '), year = `${yearLead()}: `;   // named as on the words' page: a bare date could be read as the next one
     return [{ title, cap: e.cap, line: days ? `${year}${days} · ${e.says}` : e.says }];
   });
 }
