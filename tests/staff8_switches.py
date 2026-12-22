@@ -30,7 +30,11 @@ with sync_playwright() as p:
             pg.go_back(); pg.wait_for_function("location.hash === '#/bills'"); pg.wait_for_timeout(300); ok(pg.evaluate(BOX), f'{w}: Back brings Bills and the box again')
             pg.locator('.bl-head .tabs a').nth(2).click(); pg.wait_for_function("location.hash.includes('f=all')"); pg.wait_for_timeout(300); ok(pg.evaluate(BOX), f'{w}: it stays on All tracked')
             pg.evaluate("location.hash = '#/more'"); pg.wait_for_selector('main [data-find] #findIn'); ok(True, f'{w}: More still has it'); ok(not pg.errs, f'{w}: no page error', str(pg.errs)); pg.close()
-        pg = bills(390, 844, '&off=phone-find'); ok(not pg.evaluate(BOX), 'switched off, Bills on a phone is as before'); pg.close()
+        TOP = '() => document.querySelector("main .bl-groups").getBoundingClientRect().top + scrollY'
+        pg = bills(390, 844); new = pg.evaluate(TOP); pg.fill('#findIn', 'tobacco'); pg.wait_for_selector('#findPanel a'); ph = pg.evaluate("() => { const p = document.querySelector('#findPanel'), r = p.getBoundingClientRect(); p.scrollTop = 9999; const a = [...p.querySelectorAll('a')].pop().getBoundingClientRect(); return [r.height, a.bottom <= r.bottom + 1]; }")
+        ok(ph[0] <= 342 and ph[1], 'the suggestions fit above a keyboard and their last line can be reached', str(ph)); pg.close()
+        pg = bills(390, 844, '&off=phone-find'); ok(not pg.evaluate(BOX) and pg.is_visible('.bl-head .lede') , 'switched off, Bills on a phone is as before'); old = pg.evaluate(TOP); pg.close()
+        ok(new <= old, 'the bills start no lower than before', f'{new} now, {old} before')
         pg = bills(1440, 900); ok(not pg.evaluate(BOX) and pg.is_visible('.find #findIn'), 'a laptop is unchanged: the box stays in the bar')
     elif part == 'live':
         from fake_supa import install

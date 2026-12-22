@@ -211,8 +211,11 @@ export function page(route, ctx) {
     ? `<p class="bl-watch"><a href="${hrefOf(f.key, !watch)}" data-watch>${ic(watch ? 'eye-off' : 'eye')}<span>${watch ? `Hide the ${hidden.length} on watch only` : `${hidden.length} more on watch only`}</span></a>`
       + `<span class="bl-watch-s">${watch ? 'Monitor bills are in the groups above.' : 'Bills the team monitors and takes no position on.'}</span></p>`
     : '';
+  // phone-find: the box takes the room of two lines the page can say less loudly: the sentence is read out but not shown (the three tabs say
+  // which bills these are), and "New bills arrive each night" goes (bills.css). An empty list and last session's keep their sentence.
+  const find = ctx.phone && on('phone-find');
   const html = `<div class="wrap bills">`
-    + `<header class="bl-head"><h1 class="page-h">Bills</h1>${ctx.phone && on('phone-find') ? '<div class="more-find bl-find" data-find></div>' : ''}<p class="lede">${esc(lede)}</p>${sortLine(ctx)}${tabsHTML}</header>`
+    + `<header class="bl-head"><h1 class="page-h">Bills</h1>${find ? '<div class="more-find bl-find" data-find></div>' : ''}<p class="lede${find && inView.length && f.key !== 'last' ? ' vh' : ''}">${esc(lede)}</p>${sortLine(ctx)}${tabsHTML}</header>`
     + `<div class="bl-groups">${body}</div>${watchLine}</div>`;
   return {
     title: f.key === 'mine' ? 'Bills' : `Bills · ${f.label}`,
