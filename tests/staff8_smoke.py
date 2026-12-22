@@ -78,7 +78,7 @@ DUEW = """() => { const d = document.querySelector('main .due'); return d ? d.in
 TOAST_ON = """() => document.getElementById('toast').classList.contains('on')"""
 FIND = """() => { const b = document.getElementById('findIn'), s = getComputedStyle(b), c = document.createElement('canvas').getContext('2d');
   c.font = `${s.fontStyle} ${s.fontWeight} ${s.fontSize} ${s.fontFamily}`;
-  return { words: b.placeholder, fits: c.measureText(b.placeholder).width <= b.clientWidth - parseFloat(s.paddingLeft) - parseFloat(s.paddingRight),
+  return { words: b.placeholder, fits: c.measureText(b.placeholder).width <= ['paddingLeft', 'paddingRight', 'borderLeftWidth', 'borderRightWidth'].reduce((n, k) => n - parseFloat(s[k]), b.offsetWidth),
     label: document.querySelector('label[for=findIn]').textContent, hint: (document.querySelector('#findForm kbd') || {}).textContent }; }"""
 BREAKS = """() => { const w = document.createTreeWalker(document.querySelector('main'), NodeFilter.SHOW_TEXT), bad = [];
   for (let n = w.nextNode(); n; n = w.nextNode()) if (/\\b\\d{1,2}:\\d{2}\\s(AM|PM)\\b|\\b[Rr]oom\\s\\d+/.test(n.data) && !n.parentElement.closest('.nw, textarea, script, style, code')) bad.push(n.data.trim().slice(0, 50));
