@@ -9,7 +9,8 @@
 //   · after a decision the next bill opens, the count drops, and a toast offers Undo for 10 seconds; "Just sorted" keeps this visit's
 //     decisions with an Undo each; admins also see what was set aside as Not for us this week, and by whom (R-409 pick 9, practice memory);
 //   · tracking never puts a bill on the public site by itself; a bill nobody owns gets "No lead yet", not the sorter (R-409 pick 5);
-//   · keys, when shortcuts are on: T track, N not for us, S skip, U undo the latest, the arrow keys move in the list;
+//   · R-434 sort-watch (switches.js): a fourth way, Only watch it (watch below): Monitor, no issue needed, nobody made the lead;
+//   · keys, when shortcuts are on: T track, W only watch (sort-watch), N not for us, S skip, U undo the latest, the arrow keys move in the list;
 //   · "No issue fits?" makes a new issue, and the draft is picked for the bill (R-398 piece 10; staff7's panel is staff8's own New issue
 //     page here, and the pick is made on the way back: takeNew below).
 // Only the look is staff8's: one page under one h1, the bill to decide in a card beside (on a phone: above) the list of what is left; on a
@@ -32,6 +33,7 @@ import { eCig } from '../staff7/issues.js';
 import { adminFirst } from '../staff7/public_data.js';
 import { wordsOf } from '../staff6/suggest_issue.js';
 import { esc, ic, btn, tabs, kv, backBar, posWords } from './parts.js';
+import { on } from './switches.js';
 
 const enc = encodeURIComponent, $ = id => document.getElementById(id);
 const n = (k, one, many) => `${k.toLocaleString('en-US')} ${k === 1 ? one : many}`;
@@ -177,17 +179,18 @@ function decideHTML(m, me) {
     + field('sortIss', 'Issue', issueOpts(f, m), `<p class="sort-hint"><a id="sortNewIssue" href="#/issues/new">No issue fits? Make a new issue</a></p>`)
     + field('sortCamp', 'Coalition', camps)
     + field('sortLead', 'Lead', lead, `<p class="sort-hint" id="sortLeadWhy"${f.why ? '' : ' hidden'}>${esc(f.why ? and(f.why) + '.' : '')}</p>`)
-    + `</div><p class="sort-hint" id="sortTrackNote">${esc(and(trackNote(f, me)))}</p><p class="sort-hint" id="sortNotNote"${other ? '' : ' hidden'}>${esc(other)}</p></div>`;
+    + `</div><p class="sort-hint" id="sortTrackNote">${esc(and(trackNote(f, me)))}</p>${on('sort-watch') ? '<p class="sort-hint" id="sortWatchNote">Only watch it: no side taken, no issue needed, and nobody has to lead.</p>' : ''}<p class="sort-hint" id="sortNotNote"${other ? '' : ' hidden'}>${esc(other)}</p></div>`;
 }
-// the three ways to decide, docked at the card's foot (sticky, as public mode docks its buttons), so they are in view on arrival on a
+// the ways to decide (three; four with sort-watch), docked at the card's foot (sticky, as public mode docks its buttons), so they are in view on arrival on a
 // laptop and on a phone; the keys are named once, in a quiet line a phone leaves out (the buttons keep aria-keyshortcuts)
 function dockHTML(m, me) {
   const f = D.fieldsOf(m, me);
   return `<div class="sort-dock" id="sortDock">`
     + `<button class="btn filled" type="button" id="sortTrack" aria-keyshortcuts="T" aria-describedby="sortTrackNote"${f.canTrack ? '' : ' disabled'}>${ic('bookmark')}<span>Track</span></button>`
+    + (on('sort-watch') ? `<button class="btn quiet" type="button" id="sortWatch" aria-keyshortcuts="W" aria-describedby="sortWatchNote"><span>Only watch it</span></button>` : '')
     + `<button class="btn quiet" type="button" id="sortNot" aria-keyshortcuts="N"><span>Not for us</span></button>`
     + `<button class="btn link" type="button" id="sortSkip" aria-keyshortcuts="S"><span>Skip for now</span></button>`
-    + `${keysOn() ? '<p class="sort-keys">Keys: T, N, S</p>' : ''}</div>`;
+    + `${keysOn() ? `<p class="sort-keys">Keys: T, ${on('sort-watch') ? 'W, ' : ''}N, S</p>` : ''}</div>`;
 }
 // "1 of 788 matching" (the Matching words list) or "1 of 5,398" (All new bills): the same number its tab and the h1's line say.
 // On a phone the fields come before the facts (R-431 RV1): the dock is docked at the screen's foot on arrival, where it covered the
@@ -285,6 +288,23 @@ function show(no, ctx, { focus = true } = {}) {
 }
 const after = (rows, id) => { const i = rows.findIndex(x => x.id === id), rest = rows.filter(x => x.id !== id); return rest[i] || rest[i - 1] || null; };
 function lock(on) { document.querySelectorAll('#sortDecide select, #sortDock .btn').forEach(e => { if (on) { e.dataset.was = e.disabled ? '1' : ''; e.disabled = true; } else if (e.dataset.was !== undefined) { e.disabled = e.dataset.was === '1'; delete e.dataset.was; } }); }
+// R-434 sort-watch: "Only watch it" is Track with fields of its own for this one call: Monitor, the Issue field's issue or No issue yet, the
+// coalition as it is, and a lead only if this person picked one by hand (never the suggested one). The earlier pick is put back once the
+// call ends, saved or not, so a failure or an Undo finds the fields as they were.
+async function watch(m, me) {
+  const had = D.U.pick[m.id], f = D.fieldsOf(m, me), lead = had?.lead || '';
+  D.U.pick[m.id] = { ...had, pos: 'monitor', issue: f.issue ? f.issue.id : 'none', camp: f.campId, lead };
+  let d;
+  try { d = await D.track(m, me); } finally { if (had) D.U.pick[m.id] = had; else delete D.U.pick[m.id]; }
+  // a bill that already had a position keeps it (the database's rule), so then Track's own words stay: they name it
+  const kept = (S.bills || []).find(b => b.id === m.id)?.position;
+  if (kept && kept !== 'monitor') return d;
+  const who = !lead ? '' : lead === me.id ? 'you lead' : `${D.leadName(me, lead)} leads`, issue = f.issue ? eCig(f.issue.name) : '';
+  const Who = who && who[0].toUpperCase() + who.slice(1);
+  d.text = `Only watching: ${issue ? 'on ' + issue : 'no issue yet'}, ${who || 'no lead'}`;
+  d.toast = `${D.spaced(m.no)}: only watching${issue ? `, on ${issue}. ${who ? `${Who} it` : 'Nobody leads it'}` : `. No issue yet${who ? `. ${Who} it` : ', and nobody leads it'}`}. Not on the public site.`;
+  return d;
+}
 async function decide(kind) {
   const c = cur; if (!c || !c.m || D.U.busy || !onSort()) return;
   const { me, m, list, ctx } = c;
@@ -292,13 +312,13 @@ async function decide(kind) {
   D.U.busy = true; lock(true);
   const next = after(list.rows, m.id);
   try {
-    const d = kind === 'track' ? await D.track(m, me) : await D.notForUs(m, me);
+    const d = kind === 'track' ? await D.track(m, me) : kind === 'watch' ? await watch(m, me) : await D.notForUs(m, me);
     D.U.busy = false;
     show(next ? next.no : '', ctx);
     ctx.toast(and(d.toast), { undo: () => undoOne(d, ctx), ms: 10000 });
   } catch (e) {
     lock(false);
-    ctx.toast(D.plainError(e, `${D.spaced(m.no)} was not ${kind === 'track' ? 'tracked' : 'set aside'}.`), { ms: 8000 });
+    ctx.toast(D.plainError(e, `${D.spaced(m.no)} was not ${kind === 'track' ? 'tracked' : kind === 'watch' ? 'saved' : 'set aside'}.`), { ms: 8000 });
   } finally { D.U.busy = false; }
 }
 async function undoOne(d, ctx) {
@@ -362,6 +382,7 @@ function bindSort(root, ctx) {
     const js = e.target.closest('#sortJustBtn');
     if (js) { D.U.justOpen = js.getAttribute('aria-expanded') !== 'true'; js.setAttribute('aria-expanded', String(D.U.justOpen)); const l = $('sortJust'); if (l) l.hidden = !D.U.justOpen; return; }
     if (e.target.closest('#sortTrack')) decide('track');
+    else if (e.target.closest('#sortWatch')) decide('watch');
     else if (e.target.closest('#sortNot')) decide('skip');
     else if (e.target.closest('#sortSkip')) skipIt();
   });
@@ -373,13 +394,14 @@ function bindSort(root, ctx) {
   el.querySelector('#sortLead')?.addEventListener('change', e => put('lead', e.target.value));
 }
 
-// Keys: T track, N not for us, S skip for now, U undo the latest, the arrow keys move in the list. Only from the page itself (never in a
+// Keys: T track, W only watch (sort-watch), N not for us, S skip for now, U undo the latest, the arrow keys move in the list. Only from the page itself (never in a
 // field), and only when shortcuts are on in My settings.
 document.addEventListener('keydown', e => {
   if (!cur || !onSort() || !document.querySelector('.sort8 #sortCard') || e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey || e.isComposing || !keysOn()) return;
   const t = e.target; if (t && (/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName) || t.isContentEditable)) return;
   const k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
   if (k === 't') { e.preventDefault(); decide('track'); }
+  else if (k === 'w' && on('sort-watch')) { e.preventDefault(); decide('watch'); }
   else if (k === 'n') { e.preventDefault(); decide('skip'); }
   else if (k === 's') { e.preventDefault(); skipIt(); }
   else if (k === 'u') { const d = D.U.decisions[0]; if (d && cur.ctx) { e.preventDefault(); undoOne(d, cur.ctx); } }
