@@ -33,6 +33,13 @@ with sync_playwright() as p:
             ok(bb and bb['height'] >= 44, f'S5 "N others" is 44px tall on a phone ({bb and round(bb["height"])})')
             ok(pg.evaluate('document.documentElement.scrollWidth <= innerWidth'), 'S5 no sideways scroll on a phone')
             pg.screenshot(path=os.path.join(OUT, 'sponsors-bill-phone.png'))
+            # at every phone width, since where a line just fits depends on the machine's fonts (R-435: the foot's touch area, 1px at 390 on GitHub)
+            wide = []
+            for x in range(320, 461):
+                pg.set_viewport_size({'width': x, 'height': h}); by = pg.evaluate('document.documentElement.scrollWidth - innerWidth')
+                if by > 0: wide.append((x, by))
+            pg.set_viewport_size({'width': w, 'height': h})
+            ok(not wide, f'S5 no sideways scroll at any width from 320 to 460 (width, px over: {wide[:5]})')
         line.locator('[data-bl-spons]').click(); pg.wait_for_timeout(500)
         t = pg.locator('.bl-rspons').inner_text(); n = pg.locator('.bl-rspons a').count()
         if tag == 'laptop':

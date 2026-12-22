@@ -34,7 +34,10 @@ JS = """() => {
     const r = a.getBoundingClientRect(); if (!r.width || !r.height) continue;
     if (a.closest('nav.tabs, .band, dl, .hdr') ) continue;
     const cs = getComputedStyle(a), par = a.parentElement;
-    const around = [...par.childNodes].filter(n => n !== a && n.nodeType === 3).map(n => n.textContent.trim()).join(' ').trim();
+    // the page's foot (R-402) is one run of text, name · address · hiphi.org, but each part has its own tag, so its words are not text nodes
+    // beside the link: count them. The link is the same grey as they are, so its underline is what says it is a link: it must have one.
+    const foot = a.closest('.orgfoot'), around = foot ? foot.textContent.replace(a.textContent, '').trim()
+      : [...par.childNodes].filter(n => n !== a && n.nodeType === 3).map(n => n.textContent.trim()).join(' ').trim();
     const lineOnly = !around && (a.textContent || '').trim().length > 0 && !par.matches('li, td') ;
     out.push({ t: (a.textContent || '').replace(/\\s+/g, ' ').trim().slice(0, 44), cls: a.className.toString().slice(0, 30), ul: cs.textDecorationLine.includes('underline'),
       color: cs.color, runs: around.length > 12, solo: lineOnly, row: /(^| )(rc-row|cm-row|mwrow|row|bl-who|bl-mem|yu-me)( |$)/.test(a.className.toString()) || /bl-ib/.test(par.className.toString()), btn: a.classList.contains('btn') });

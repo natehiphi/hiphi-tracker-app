@@ -133,7 +133,9 @@ body.hasbar.withtabs .actionbar { bottom: calc(var(--tabbar) + var(--safe-b)); p
 @media (max-width: 639px) { .orgfoot .of-name { display: block; } .orgfoot > .of-name:not(:last-child)::after { content: none; } }
 .orgfoot > :not(:last-child)::after { content: "\00a0·"; }
 .orgfoot .of-site { position: relative; color: inherit; font-weight: 400; }
-.orgfoot .of-site::before { content: ""; position: absolute; inset: -15px -10px; }
+/* 8px, not 10, on the right: on a phone the foot ends 8px from the screen's edge (below), so a wider touch area let the page slide sideways
+   by 1 or 2px wherever the address line just fits (380 to 382 wide with the real fonts; R-435). */
+.orgfoot .of-site::before { content: ""; position: absolute; inset: -15px -8px -15px -10px; }
 /* R-406: the leaving-the-app arrow sits on the site name's line and never wraps off it. The address line is nearly full at 390px, so on a
    phone the foot borrows 8px of the 16px side gutter each side to keep the link beside the address. */
 .orgfoot .of-site { white-space: nowrap; }
