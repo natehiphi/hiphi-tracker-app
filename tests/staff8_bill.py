@@ -606,6 +606,29 @@ with sync_playwright() as p:
             ctx.close()
     br.close()
 
+# ---- R-434 log-talk: each chair under Where it stands carries a quiet Log a talk to #/lawmaker/<id>?talk=1; switched off, there is none
+TALKS = """() => [...document.querySelectorAll('.bill-where .bw-ch')].map(c => { const a = c.querySelector('a[data-talk]'), n = c.querySelector('.bw-chn a');
+  return { name: n ? n.innerText.trim() : '', leg: n ? n.getAttribute('href') : '', href: a ? a.getAttribute('href') : '', label: a ? a.getAttribute('aria-label') : '', words: a ? a.innerText.trim() : '' }; })"""
+def log_talk_links():
+    with sync_playwright() as p:
+        br = p.chromium.launch()
+        for w, hgt in [(1440, 900), (390, 844), (320, 700)]:
+            for off in ('', '&off=log-talk'):
+                pg = br.new_page(viewport={'width': w, 'height': hgt}); errs = []
+                pg.on('pageerror', lambda e, errs=errs: errs.append(str(e)))
+                pg.goto(f'{BASE}/staff8.html?demo=1&as=KV{off}'); pg.wait_for_selector('html[data-ready]', timeout=60000)
+                pg.evaluate(FONTS); pg.wait_for_timeout(200)
+                for ref in ('SB2175', 'SB3234', 'HB2121'):
+                    go(pg, f'#/bill/{ref}')
+                    cs = pg.evaluate(TALKS); c = pg.evaluate(CHECK)
+                    if off: good = bool(cs) and not any(x['href'] for x in cs)
+                    else: good = bool(cs) and all(x['href'] == x['leg'] + '?talk=1' and x['label'] == 'Log a talk with ' + x['name'] and x['words'] == 'Log a talk' for x in cs)
+                    fit = c['side'] <= 0 and len(c['filled']) <= 1 and (w > 899 or not c['small']) and not errs
+                    ok(good and fit, f"R-434 {w}x{hgt} #/bill/{ref} {'log-talk off: no link' if off else 'a Log a talk per chair'}: {[x['href'] for x in cs]}" + ('' if fit else f" side {c['side']} filled {c['filled']} small {c['small'][:3]} {errs[:2]}"))
+                pg.close()
+        br.close()
+log_talk_links()
+
 n = len(res); bad_n = res.count(False)
 print(f'\n{n - bad_n} PASS, {bad_n} FAIL of {n} checks ({len(PEOPLE)} people x {len(SIZES)} sizes)')
 sys.exit(1 if bad_n else 0)
