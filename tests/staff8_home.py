@@ -509,6 +509,28 @@ with sync_playwright() as p:
                 ok(('Kevin sent it' not in tx or want in tx) and (who == 'NT' or 'for your approval' not in tx), f"{T} {who} {w}: an approval's reason is the rule's [{tx[tx.find('Kevin sent'):][:70] if 'Kevin sent' in tx else 'no reason line'}]")
                 ok(not errs and not bad, f'{T} {who} {w} stand-in: no errors {errs[:2]} {bad[:2]}'); ctx.close()
     ok(any(x[2] for x in standin if x[1] == 'JS') and any(x[2] for x in standin if x[1] == 'NT'), f'stand-in: some Home shows each reason line {standin}')
+    # R-434 team-first: the team line is two links on two lines, the late steps to Team and the bills nobody leads to the first of them (a laptop
+    # shows its row and sheet, scrolled into view); switched off (&off=team-first) it is the one line that opens Team, as before
+    TL = "() => { const p = document.querySelector('.home-team'); return { text: p.textContent.replace(/\\s+/g, ' ').trim(), links: [...p.querySelectorAll('a')].map(a => { const r = a.getBoundingClientRect(); return [a.textContent, a.getAttribute('href'), r.top, r.bottom, r.height]; }) }; }"
+    AT = "() => { const r = e => { if (!e) return null; const b = e.getBoundingClientRect(); return [b.top, b.bottom]; }; return { hash: location.hash, h: document.querySelector('.team-h')?.textContent, row: r(document.querySelector('.team-list a[aria-current]')), sheet: r(document.querySelector('.team-sheet')), vh: innerHeight, side: document.documentElement.scrollWidth - innerWidth }; }"
+    for var in ['guide', 'list']:
+        for (w, hh) in [(1440, 900), (1280, 800), (390, 844)]:
+            for off in ['', '&off=team-first']:
+                T = f'team-first {"off" if off else "on"} {var} NT {w}'
+                ctx = br.new_context(viewport={'width': w, 'height': hh}); pg = ctx.new_page(); errs = []
+                pg.on('pageerror', lambda e: errs.append(str(e)))
+                pg.goto(f'{BASE}/staff8.html?demo=1&as=NT&home={var}{off}#/'); pg.wait_for_selector('html[data-ready]', timeout=60000); pg.evaluate(FONTS); pg.wait_for_selector('.home-team a'); pg.wait_for_timeout(300)
+                t = pg.evaluate(TL); ls = t['links']
+                if off:
+                    ok(len(ls) == 1 and ls[0][1] == '#/team' and re.match(r'^\d+ of your teammates’ steps are late or due within a day · 2 bills have no lead$', ls[0][0]), f'{T}: one line, one link to Team, as before [{ls}]')
+                else:
+                    ok(len(ls) == 2 and t['text'].startswith(tuple('123456789')) and re.match(r'^\d+ of your teammates’ steps are late or due within a day$', ls[0][0]) and ls[0][1] == '#/team' and ls[1][0] == '2 bills have no lead' and ls[1][1].startswith('#/team/bill/'), f'{T}: two links, the late steps and the bills with no lead [{[x[:2] for x in ls]}]')
+                    ok(len(ls) == 2 and ls[1][2] >= ls[0][3] - 1 and (w > 500 or min(x[4] for x in ls) >= 43.5), f'{T}: on two lines, 44px targets on a phone [{[x[2:] for x in ls]}]')
+                    if len(ls) == 2:
+                        pg.locator('.home-team a').nth(1).click(); pg.wait_for_selector('.team-sheet'); pg.wait_for_timeout(1500); a = pg.evaluate(AT)
+                        seen = lambda b: b and b[0] >= 0 and b[1] <= a['vh']
+                        ok(a['hash'] == ls[1][1] and a['h'] == 'Nobody leads this bill.' and a['side'] <= 0 and (w < 900 or (seen(a['row']) and a['sheet'][0] >= 0)), f'{T}: it opens the first bill with no lead, its row and sheet in view on a laptop [{a}]')
+                ok(not errs, f'{T}: no error {errs[:2]}'); ctx.close()
     br.close()
 
 n = len(res); bad_n = res.count(False)

@@ -91,6 +91,7 @@
 .home .wk-dl.other a { color: var(--mut); font-weight: 400; }   /* a deadline that touches none of my bills: grey, and it says so */
 .home .wk-all { margin-top: var(--s1); }
 .home .home-team a { display: inline-flex; align-items: center; min-height: var(--tap); font-weight: 600; }
+html[data-on~="team-first"] .home .home-team a { display: flex; width: fit-content; }   /* R-434: the two links on two lines, each its own target (B-44) */
 .home .home-moved li { padding: var(--s2) 0; font-size: var(--t-16); line-height: 1.45; text-wrap: pretty; }
 .home .home-moved a { font-weight: 600; }
 .home .rail .quietline { font-size: var(--t-16); padding: 0; }

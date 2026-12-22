@@ -16,15 +16,27 @@ import { stepsFor } from '../staff7/steps.js';   // the steps model every Home r
 import { t6Fresh } from '../staff6/today.js';
 import { backBar, btn, esc, ic, kv, quiet, avatar, billName, posPill, dayTime, stepWhen, toneOf, nowOf, nowWords, stepAt, leftExact, isOffered, heldOf, approvesOf } from './parts.js';
 import { enc, pn, undoMs, billHref, setLabel, teamTabs, msgBox, pickList, bindPick, gonePage, groupHead, openSteps, stayHTML, giveMessages, nextOpen, nextWords } from './team_kit.js';
+import { on } from './switches.js';
 import { nextOf as billNext } from './bills.js';   // the Bills page's words for what a bill waits on, the same on every bill row (R-431 review WALKA-10)
 import { manyPage } from './team_many.js';
 import { changesPage } from './team_changes.js';
 import { giveAskPage, waitingPage, suggestedPage } from './team_more.js';
 
-const ui = { moreLate: false, moreLead: false, give: { bill: '', pick: '' }, done: Object.create(null) };
+const ui = { moreLate: false, moreLead: false, seen: '', give: { bill: '', pick: '' }, done: Object.create(null) };
 const one = (billId, toId) => setLeads([billId], toId, null, { skipSame: false });   // staff7/team.js: one bill, one record
 const cap1 = s => String(s).replace(/^./, c => c.toUpperCase());
 const DAY = 864e5;
+
+// team-first (R-434): the moment a row's step can no longer be done, read off the words the row itself says (parts.js stepWhen), so the order
+// always agrees with them: late and still accepted runs to its "until" (the hearing), "due now" to the Capitol's deadline, any other to its own
+// time. null: past due with nothing left to accept, so no time is left to run out; those come after every step that can still be done.
+function endOf(r, now) {
+  const s = r.step, w = stepWhen(s, { me: r.holder });
+  if (/^past due/.test(w)) return null;
+  const t = /^late\b/.test(w) ? s.until ?? s.hearing?.scheduled_at ?? stepAt(s) : nowOf(s) ? s.due : stepAt(s);
+  const n = t == null ? NaN : new Date(t).getTime();
+  return n > now ? n : null;
+}
 
 // ---------------------------------------------------------------------------------- the rows: staff7's late list, read through the one rule
 // (R-431 last pass, parts.js). staff7's list (team_data.js lateSteps: every other person's steps late or due within a day), less a File step
@@ -43,7 +55,10 @@ function teamRows(me, now = Date.now()) {
       rows.push({ id: s.id, step: s, holder: a, late, at, until: late ? start : null });
     }
   }
-  rows.sort((x, y) => (y.late - x.late) || (x.at ?? Infinity) - (y.at ?? Infinity) || x.id.localeCompare(y.id, 'en', { numeric: true }));   // staff7's order
+  const byId = (x, y) => x.id.localeCompare(y.id, 'en', { numeric: true });
+  // team-first: the step whose time runs out first on top (testers nudged a late one with hours left while another closed in 30 minutes)
+  if (on('team-first')) { const end = new Map(rows.map(r => [r, endOf(r, now) ?? Number.MAX_SAFE_INTEGER])); rows.sort((x, y) => end.get(x) - end.get(y) || byId(x, y)); }
+  else rows.sort((x, y) => (y.late - x.late) || (x.at ?? Infinity) - (y.at ?? Infinity) || byId(x, y));   // staff7's order
   // an approval is offered to several people (the approvers, and stand-ins in their window): staff7's list names whoever it met first, a
   // stand-in ("Jaylen has this"), where the letter page says "Kris or Nate approves it (Jaylen or Jess can stand in)". The row says the
   // rule's words (parts.js approvesOf, as the letter page asks it), with the main approvers' marks, and Tell goes to the first of them.
@@ -120,7 +135,7 @@ function group(list, cap, open, id, rowFn, selId) {
   return `<ul class="team-rows" id="${id}L">${lis}</ul>${n > 0 ? `<p class="team-more">${btn({ label: open ? 'Show fewer' : `Show ${n} more`, kind: 'link', id, attrs: `aria-expanded="${open}" data-n="${n}"` })}</p>` : ''}`;
 }
 // the line under Team says what to do here; each count is said once, in its group's label (R-431 review CR-6)
-const headline = (n, m) => (n ? 'Pick a step to tell the teammate or take it over.' : m ? 'Pick a bill to take it or give it to a teammate.' : 'Nothing needs the team today.');
+const headline = (n, m) => (n ? (on('team-first') ? 'The step whose time runs out first is on top. Pick one to tell the teammate or take it over.' : 'Pick a step to tell the teammate or take it over.') : m ? 'Pick a bill to take it or give it to a teammate.' : 'Nothing needs the team today.');
 function listHTML(ctx, rows, leads, lateSel, leadSel) {
   const now = Date.now(), ownLate = ctx.steps().filter(s => isOffered(s) && stepIsTeamLate(s, now) && stepIsLate(s, now)).length;   // never a held File step
   return `<section class="team-sec" aria-labelledby="teamLateH">${groupHead('teamLateH', 'Late or due within a day', rows.length)}${rows.length ? group(rows, LATE_CAP, ui.moreLate, 'teamMoreLate', lateRow, lateSel) : quiet('Nothing is late.', { icon: 'circle-check' })}</section>`
@@ -224,7 +239,20 @@ function onePage(rt, ctx) {
     html = `<div class="wrap team">${backBar(ctx)}<header class="team-head"><div><h1 class="page-h">Team</h1><p class="lede">${esc(headline(rows.length, leads.length))}</p></div>${teamTabs('one')}</header>`
       + (phone ? `<div class="team-list">${list}</div>${none}` : `<div class="team-cols"><div class="team-list">${list}</div>${sheet ? `<article class="team-sheet" aria-labelledby="teamSheetH">${sheet}</article>` : none}</div>`) + '</div>';
   }
-  return { title, name: alone ? (r ? 'the step' : x ? 'the bill' : 'Team') : 'Team', html, bind: root => bind(root, ctx, { r, x }) };
+  return { title, name: alone ? (r ? 'the step' : x ? 'the bill' : 'Team') : 'Team', html, bind: root => { bind(root, ctx, { r, x }); if (on('team-first')) showPicked(root, ctx, x && kind ? x.id : ''); } };
+}
+
+// team-first: a laptop opening a bill nobody leads (Home's second Team link) has its row under the late steps, so the page scrolls just far
+// enough to show it. Once per opening: the minute's redraw leaves the reader where they are.
+function showPicked(root, ctx, id) {
+  const first = ui.seen !== id; ui.seen = id;
+  if (!id || !first || ctx.phone) return;
+  // worked out from the row's place on the page, not from where the page is now: it may still be gliding up from the link pressed on Home
+  setTimeout(() => {
+    const row = root.querySelector('.team-list a.team-row[aria-current="true"]'); if (!row) return;
+    const top = Math.ceil(row.getBoundingClientRect().bottom + scrollY + 16 - innerHeight);
+    if (top > 0) scrollTo({ top, behavior: 'instant' });
+  }, 0);
 }
 
 // a step of my own reached by a saved or shared Team address (Team lists only other people's steps, staff7 lateSteps): it is not gone, it is

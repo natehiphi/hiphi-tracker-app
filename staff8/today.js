@@ -16,6 +16,7 @@ import { clean } from '../staff7/issues.js';
 import { hooks7 } from '../staff7/sort_data.js';
 import { esc, ic, btn, card, clock, leftExact, posPill, stateMark, toneOf, row, section, quiet, nowOf, shownStep, isOffered, heldOf, stepWhen, stepAt, stateOf, approvesOf } from './parts.js';   // ONE rule for a step's state, time and words (R-431 last pass)
 import { testimonyDue } from '../staff7/bill_words.js';
+import { on } from './switches.js';
 import { billStep, shownStatus } from '../staff6/steps.js';   // the data layer's own reading of a letter or an ask: whose step it is and its time (as the letter page reads it)
 import { weekModel, whoFrom } from './calendar_model.js';   // the Calendar's own week for this person's Mine view: one rule for "my bills", one time for a letter, on Home and the Calendar
 import { holderWords } from './calendar_pages.js';   // who has a letter now, in the Calendar's words
@@ -374,10 +375,10 @@ let teamMemo = { steps: null, key: '', v: '' };
 export function teamOf(ctx) {
   const mine = ctx.steps(), key = `${ctx.me?.id}|${JSON.stringify(S.assignments)}|${(S.advocates || []).map(a => a.is_active !== false ? 1 : 0).join('')}`;
   if (teamMemo.steps === mine && teamMemo.key === key) return teamMemo.v;
-  const late = teamLateRows(ctx.me).rows.length, noLead = noLeadBills().length, out = [];
+  const late = teamLateRows(ctx.me).rows.length, leads = noLeadBills(), noLead = leads.length, out = [];
   if (late) out.push(`${late} of your teammates’ steps ${late === 1 ? 'is' : 'are'} late or due within a day`);
   if (noLead) out.push(`${noLead} ${noLead === 1 ? 'bill has' : 'bills have'} no lead`);
-  teamMemo = { steps: mine, key, v: out.join(' · ') };
+  teamMemo = { steps: mine, key, v: out.join(' · '), parts: out, late, first: leads[0]?.id ?? null };
   return teamMemo.v;
 }
 // a hearing notice is not a move: hearings are said under This week (staff7/issues.js keeps the same rule for its "Moved" list)
@@ -456,9 +457,14 @@ export function weekHTML(ctx, { h = 3, cap: CAP = 3, t = null, waiting = false }
   return `<div class="wk"><div class="wk-row"><h${h} class="wk-l">Testimony due</h${h}>${due}</div><div class="wk-row"><h${h} class="wk-l">Hearings</h${h}>${hear}</div>${dls}</div>`
     + `<p class="wk-all">${btn({ label: 'Open the week', kind: 'link', href: '#/calendar' })}</p>`;
 }
-/** teamHTML(ctx) -> the one Team line; it opens Team (#/team). */
+/** teamHTML(ctx) -> the one Team line; it opens Team (#/team). With team-first (R-434) its two halves are two links on two lines: the late
+ *  steps open Team, and the bills nobody leads open the first of them (a laptop shows it beside the list), which were below the fold. */
 export function teamHTML(ctx) {
   const line = teamOf(ctx);
+  if (on('team-first') && line) {
+    const { parts, late, first: id } = teamMemo, hrefs = [late ? '#/team' : null, id != null ? `#/team/bill/${enc(id)}` : null].filter(Boolean);
+    return `<p class="home-team">${parts.map((words, k) => `<a href="${hrefs[k]}">${esc(words)}</a>`).join('\n')}</p>`;
+  }
   return `<p class="home-team"><a href="#/team">${esc(line || 'None of your teammates’ steps is late or due within a day')}</a></p>`;
 }
 /** movedHTML(ctx) -> { title, html }: what moved on my bills since the last working day, in plain words. */
