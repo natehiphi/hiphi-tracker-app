@@ -12,6 +12,9 @@ export const SWITCHES = {
   'team-first': 'try',  // Team lists the step whose time runs out first on top, and Home's team line opens the late steps and the bills with no lead apart (21 Dec 2026, tasks T20 and T10)
   'week-list': 'try',  // a phone's Calendar shows the whole week as one list, the day strip jumping to a day (21 Dec 2026, task T06): it showed one day at a time
   'log-talk': 'try',  // "Log a talk" beside the committee chair on a bill's page, opening the form on the chair's page with the bill chosen (21 Dec 2026, task T15)
+  'sort-watch': 'try',  // "Only watch it" in Sort new bills: one press, no issue needed and nobody made the lead (22 Dec 2026, task T13)
+  'word-dates': 'try',  // this year's date beside a Capitol word that is a deadline, and Search finds the Capitol's words (22 Dec 2026, task T18)
+  'ask-by': 'try',  // Home's line about a bill at risk says the day to ask by and the day it stops apart (22 Dec 2026, task T08): it said the bill stops at the ask-by time
 };
 
 /** isOn(state, demo, off, id): the whole rule, with nothing read from the page, so the test can ask about the live app too */

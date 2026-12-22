@@ -8,7 +8,7 @@ args = [a for a in sys.argv[1:] if not a.startswith('--')]
 BASE = (args[0] if args else 'http://127.0.0.1:8874').rstrip('/')
 part = next((a[7:] for a in sys.argv if a.startswith('--part=')), '')
 if not part:
-    runs = [subprocess.Popen([sys.executable, __file__, BASE, '--part=' + x], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True) for x in ('rule', 'practice', 'live', 'phone-find', 'hearing-chair', 'team-first', 'week-list', 'log-talk')]
+    runs = [subprocess.Popen([sys.executable, __file__, BASE, '--part=' + x], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True) for x in ('rule', 'practice', 'live', 'phone-find', 'hearing-chair', 'team-first', 'week-list', 'log-talk', 'sort-watch', 'word-dates', 'ask-by')]
     out = [r.communicate()[0] for r in runs]; print(''.join(out), end='')
     bad = [r for r in runs if r.returncode]; n = sum(o.count('PASS ') for o in out)
     print(f'{n} passed, {len(bad)} part(s) failed'); sys.exit(1 if bad else 0)
@@ -76,6 +76,32 @@ with sync_playwright() as p:
                     pg = at(w, h, 'KV', '#/bill/SB2175', q); a = pg.locator('.bw-chair a[href*="talk=1"]'); ok(a.count() == (0 if q else 1), f"{T}: {'no link' if q else 'Log a talk is beside the chair'}")
                     if not q:
                         a.click(); pg.wait_for_selector('#lawTalk'); s = pg.evaluate("() => { const x = document.querySelector('#lawTalkBill'); return x.options[x.selectedIndex].textContent; }"); ok('2175' in s, f'{T}: the form opens with the bill chosen', s)
+                ok(pg.evaluate(WIDE), f'{T}: no sideways scroll'); ok(not pg.errs, f'{T}: no page error', str(pg.errs)); pg.close()
+    elif part in ('sort-watch', 'word-dates', 'ask-by'):   # 22 Dec 2026, run 4: each on, and off again
+        b = p.chromium.launch(); WIDE = 'document.documentElement.scrollWidth <= innerWidth'
+        def at(w, h, who, hash_, q=''):
+            pg = b.new_page(viewport={'width': w, 'height': h}, has_touch=w < 700); pg.errs = []; pg.on('pageerror', lambda e: pg.errs.append(str(e)))
+            pg.goto(f'{BASE}/staff8.html?demo=1&as={who}{q}{hash_}'); pg.wait_for_function(READY, timeout=20000); pg.wait_for_timeout(400); return pg
+        BILL = """async no => { const { S } = await import('/staff6/data.js'), x = S.bills.find(b => b.bill_number.replace(/\\s/g, '') === no && b.tracked !== false); if (!x) return null;
+          return { pos: x.position, lead: (S.assignments[x.id] || []).length, issue: (S.billIssues || []).some(i => i.bill_id === x.id) }; }"""
+        for w, h in ((1440, 900), (390, 844), (320, 700)):
+            for q in ('', f'&off={part}'):
+                T = f"{w} {'off' if q else 'on'}"
+                if part == 'sort-watch':
+                    pg = at(w, h, 'KR', '#/sort', q); pg.wait_for_selector('#sortDock'); btn = pg.locator('#sortWatch'); ok(btn.count() == (0 if q else 1), f"{T}: {'no button, as before' if q else 'Only watch it is there'}")
+                    if not q:
+                        no = pg.locator('.sort-no').inner_text().replace(' ', '').replace('\u00a0', ''); r = btn.evaluate('e => { const r = e.getBoundingClientRect(); return [r.top, r.bottom, r.height, innerHeight]; }')
+                        ok(btn.is_enabled() and pg.locator('#sortTrack').is_disabled(), f'{T}: it can be pressed with no issue picked, where Track cannot'); ok(r[0] > 0 and r[1] <= r[3] and (w > 700 or r[2] >= 43.5), f'{T}: in view on arrival', str(r))
+                        btn.click(); pg.wait_for_function("n => document.querySelector('.sort-no') && document.querySelector('.sort-no').innerText.replace(/\\s/g, '') !== n", arg=no); x = pg.evaluate(BILL, no)
+                        ok(x == {'pos': 'monitor', 'lead': 0, 'issue': False}, f'{T}: {no} is on the list as Monitor, with no lead and no issue', str(x))
+                        pg.locator('button', has_text='Undo').last.click(); pg.wait_for_function("n => document.querySelector('.sort-no') && document.querySelector('.sort-no').innerText.replace(/\\s/g, '') === n", arg=no); ok(pg.evaluate(BILL, no) is None, f'{T}: Undo brings it back to sort')
+                elif part == 'word-dates':
+                    pg = at(w, h, 'MR', '#/help/words?q=crossover', q); t = pg.locator('#hwList .help-w', has_text='Crossed to the other chamber').first.inner_text(); ok(('Mar 12' in t) == (not q), f"{T}: {'no date, as before' if q else 'Crossover says Thu, Mar 12'}", t)
+                    pg.evaluate("location.hash = '#/search?q=crossover'"); pg.wait_for_timeout(900); a = pg.locator('main a[href^="#/help/words"]'); ok(a.count() == (0 if q else 1), f"{T}: Search {'does not find' if q else 'finds'} the word", str(a.count()))
+                    if not q: ok('Mar 12' in a.inner_text(), f'{T}: with its date', a.inner_text()); a.click(); pg.wait_for_selector('#hwList .help-w'); ok(pg.locator('#hwList .help-w').count() < 18, f'{T}: and opens it')
+                else:
+                    pg = at(w, h, 'JM', '#/', q); t = ' '.join(pg.locator('main').inner_text().replace('\u00a0', ' ').split()); new = 'by tomorrow 8:30 AM. It stops for the year if it is not heard by Thu, Mar 19.'; old = 'by tomorrow 8:30 AM, or it stops for the year.'
+                    ok((old in t, new in t) == ((True, False) if q else (False, True)), f"{T}: {'one date, as before' if q else 'the day to ask and the day it stops'}", t[:400])
                 ok(pg.evaluate(WIDE), f'{T}: no sideways scroll'); ok(not pg.errs, f'{T}: no page error', str(pg.errs)); pg.close()
     elif part == 'live':
         from fake_supa import install

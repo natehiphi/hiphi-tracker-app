@@ -274,7 +274,10 @@ export function todayModel(ctx) {
   const rk = m.risk, rs = hl.risk ? rk?.step : null;
   if (rs) {
     const many = rs.members?.length > 1, vote = !!rs.ask?.decide, at = stepAt(rs), name = many ? `${rs.members.length} bills` : and(nameOf(rk.bill)), no = many ? '' : billNo(rk.bill), text = no ? `${name} · ${no}` : name;
-    if (at != null) lede = many ? `Ask for ${vote ? 'votes' : 'hearings'} on ${text} by ${dayTime(at)}, or they stop for the year.` : `Ask for ${vote ? 'a vote' : 'a hearing'} on ${text} by ${dayTime(at)}, or it stops for the year.`;
+    // on('ask-by') (R-434, task T08): two dates, not one. The bill stops at the committee's deadline, not at the time to ask by (act_ask.js whyAsk says the same day)
+    const stopD = on('ask-by') && rs.ask?.st?.deadline && !rs.ask.st.deadline.missed ? rs.ask.st.deadline.date : null, verb = vote ? 'voted on' : 'heard';
+    if (at != null && stopD) lede = `Ask for ${vote ? (many ? 'votes' : 'a vote') : many ? 'hearings' : 'a hearing'} on ${text} by ${dayTime(at)}. ${many ? `They stop for the year if they are not ${verb}` : `It stops for the year if it is not ${verb}`} by ${dateWords(String(stopD).slice(0, 10))}.`;
+    else if (at != null) lede = many ? `Ask for ${vote ? 'votes' : 'hearings'} on ${text} by ${dayTime(at)}, or they stop for the year.` : `Ask for ${vote ? 'a vote' : 'a hearing'} on ${text} by ${dayTime(at)}, or it stops for the year.`;
     else { lede = and(lede); const i = lede.indexOf(name); if (i >= 0) lede = lede.slice(0, i) + text + lede.slice(i + name.length); }
     if (lede.includes(text)) ledeLink = { text, href: `#/do/${enc(rs.id)}` };
   } else if (hl.risk && rk?.bill) {
