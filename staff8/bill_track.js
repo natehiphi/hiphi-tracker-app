@@ -61,6 +61,12 @@ function aliveCompanion(b) {
   return null;
 }
 
+/** cmteNow(b) -> the committee codes that have the bill now: those of its coming hearing, else of the stop it waits at; [] when no committee has it */
+export function cmteNow(b) {
+  if (!isAlive(b)) return [];
+  const h = hearingAhead(b); if (h) return codesOf(h.committee);
+  const st = stopOf(b); return st.phase === 'committee' && st.committee ? codesOf(st.committee) : [];
+}
 /** stands(b) -> { mark, markWords, l1, l2, also }: the bill's standing as section 1's marks say it (a mark() kind: hearing, risk, waiting,
  *  soon, deferred, stopped, or null), then where it is now (l1) and what comes next or why it stopped (l2), in plain sentences.
  *  also: a tracked companion still moving, when this bill has stopped. */
