@@ -8,7 +8,7 @@ args = [a for a in sys.argv[1:] if not a.startswith('--')]
 BASE = (args[0] if args else 'http://127.0.0.1:8874').rstrip('/')
 part = next((a[7:] for a in sys.argv if a.startswith('--part=')), '')
 if not part:
-    runs = [subprocess.Popen([sys.executable, __file__, BASE, '--part=' + x], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True) for x in ('rule', 'practice', 'live', 'phone-find')]
+    runs = [subprocess.Popen([sys.executable, __file__, BASE, '--part=' + x], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True) for x in ('rule', 'practice', 'live', 'phone-find', 'hearing-chair')]
     out = [r.communicate()[0] for r in runs]; print(''.join(out), end='')
     bad = [r for r in runs if r.returncode]; n = sum(o.count('PASS ') for o in out)
     print(f'{n} passed, {len(bad)} part(s) failed'); sys.exit(1 if bad else 0)
@@ -36,6 +36,21 @@ with sync_playwright() as p:
         pg = bills(390, 844, '&off=phone-find'); ok(not pg.evaluate(BOX) and pg.is_visible('.bl-head .lede') , 'switched off, Bills on a phone is as before'); old = pg.evaluate(TOP); pg.close()
         ok(new <= old, 'the bills start no lower than before', f'{new} now, {old} before')
         pg = bills(1440, 900); ok(not pg.evaluate(BOX) and pg.is_visible('.find #findIn'), 'a laptop is unchanged: the box stays in the bar')
+    elif part == 'hearing-chair':   # who chairs the committee, in the open on a hearing's page (task T16)
+        b = p.chromium.launch()
+        HS = "async () => { const { S } = await import('/staff6/data.js'), hs = S.hearings || Object.values(S.bills).flatMap(x => x.hearings || []), now = Date.parse('2026-03-16T19:00:00Z'), ok = h => String(h.committee || '').split('/').every(c => S.committeeMembers.some(m => m.committee === c.trim() && m.role === 'chair')); const f = t => hs.find(h => h.status === 'scheduled' && ok(h) && t(h, new Date(h.scheduled_at).getTime() > now))?.id; return { one: f((h, a) => a && !h.committee.includes('/')), joint: f((h, a) => a && h.committee.includes('/')), past: f((h, a) => !a && !h.committee.includes('/')) }; }"
+        SEE = """() => { const s = document.querySelector('main .cal-chairs'), bg = document.querySelector('#calBg'); return { h: s && s.closest('section, details')?.querySelector('.sec-h')?.innerText.trim(), n: s ? s.querySelectorAll('a[href^="#/lawmaker/"]').length : 0, tel: s ? s.querySelectorAll('a[href^="tel:"]').length : 0, shown: !!s && s.getBoundingClientRect().height > 0,
+          tall: !s || [...s.querySelectorAll('.law-reach')].every(a => a.getBoundingClientRect().height >= 43.5), bgChair: [...bg.querySelectorAll('dt')].some(e => e.textContent === 'Chair'), vice: bg.textContent.includes('Vice chair'), wide: document.documentElement.scrollWidth > innerWidth }; }"""
+        def hearing(pg, i): pg.evaluate("h => { location.hash = h; }", f'#/calendar/hearing/{i}'); pg.wait_for_selector('main .cal-pg #calBg', state='attached'); pg.wait_for_timeout(300); return pg.evaluate(SEE)
+        for w, h, q in ((1440, 900, ''), (390, 844, ''), (320, 700, ''), (1440, 900, '&off=hearing-chair')):
+            pg = b.new_page(viewport={'width': w, 'height': h}); errs = []; pg.on('pageerror', lambda e: errs.append(str(e)))
+            pg.goto(f'{BASE}/staff8.html?demo=1&as=KV{q}#/calendar'); pg.wait_for_function(READY, timeout=20000); ids = pg.evaluate(HS); ok(all(ids.values()), f'{w}{q}: a hearing of each kind to look at', str(ids))
+            for k, i in ids.items():
+                s = hearing(pg, i)
+                if q: ok(not s['n'] and s['bgChair'], f'{k}: switched off, the chair is in Background as before', str(s)); continue
+                ok(s['shown'] and s['n'] == (2 if k == 'joint' else 1) and s['h'] == ('The chairs' if k == 'joint' else 'The chair'), f'{w} {k}: the chair is named in the open', str(s))
+                ok(s['tel'] == s['n'] and s['tall'], f'{w} {k}: with a phone number, 44px tall', str(s)); ok(not s['bgChair'] and s['vice'], f'{w} {k}: said once; the vice chair stays in Background', str(s)); ok(not s['wide'], f'{w} {k}: no sideways scroll')
+            ok(not errs, f'{w}{q}: no page error', str(errs)); pg.close()
     elif part == 'live':
         from fake_supa import install
         b = p.chromium.launch(); cx = b.new_context(); pg = cx.new_page(); rec = install(cx, me_email='nate@example.test')   # nothing reaches the real database

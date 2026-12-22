@@ -21,6 +21,8 @@ import { monD, ymdH } from '../staff7/bill_words.js';
 import { esc, ic, btn, posPill, stateMark, heldMark, mark, card, section, kv, row, quiet, billName, dayTime, backBar, stepWhen } from './parts.js';
 import { letterOf, ymd, fmtDay, clockOf, meFirst, noLetterWords, letterStep, letterWhen } from './calendar_model.js';
 import { approves } from './letter_stages.js';
+import { reach } from './lawmaker_parts.js';
+import { on } from './switches.js';
 
 const enc = encodeURIComponent;
 const http = u => /^https:\/\//i.test(String(u || '').trim());
@@ -166,12 +168,19 @@ export function hearingHtml(ctx, hm, who) {
   const issueList = issues.length ? `<h3 class="kick cal-h3">${issues.length === 1 ? 'The issue' : 'The issues'}</h3><ul class="cal-agenda">${issues.map(i => `<li><a class="cal-iss" href="#/issue/${enc(i.id)}">${ic('layers')}<span>${esc(eCig(i.name))}</span></a></li>`).join('')}</ul>` : '';
   const others = hm.others.length ? `<ul class="cal-agenda">${hm.others.map(b => `<li>${billName(b, { href: billRoute(b) })} ${posPill(b)}</li>`).join('')}</ul>` : quiet('No other bills we track are on this agenda.');
   const codes = [...new Set(String(h.committee || '').split('/').map(c => c.trim()).filter(Boolean))];
+  // hearing-chair (R-434, task T16): who chairs the committee, with the phone and email, in the open; it was only inside Background, a word nobody
+  // looks behind for a phone number. The chair is said once: Background keeps the vice chair and the members. A joint hearing lists each chair.
+  const chairOut = on('hearing-chair');
+  const chairs = !chairOut ? [] : codes.flatMap(code => (S.committeeMembers || []).filter(m => m.committee === code && m.role === 'chair')
+    .map(m => ({ code, l: (S.legislators || []).find(l => l.id === m.legislator_id) })).filter(x => x.l));
+  const chairSec = chairs.length ? section(chairs.length > 1 ? 'The chairs' : 'The chair', `<div class="cal-chairs">${kv(chairs.map(({ code, l }) => [cfull(code),
+    `<a href="#/lawmaker/${esc(enc(l.id))}">${esc(l.name)}</a>${l.room ? ` <span class="sub">· Office: room ${esc(l.room)}</span>` : ''}${reach(l)}`]))}</div>`) : '';
   const people = codes.map(code => {
     const ms = (S.committeeMembers || []).filter(m => m.committee === code).map(m => ({ role: m.role, l: (S.legislators || []).find(l => l.id === m.legislator_id) })).filter(x => x.l);
     if (!ms.length) return '';
     const leg = l => `<a href="#/lawmaker/${esc(enc(l.id))}">${esc(l.name)}</a>`;   // the lawmaker's own page in staff8 (R-431)
     const contact = l => [l.room ? `Room ${esc(l.room)}` : '', l.phone ? `<a href="${esc(phoneHref(l))}">${esc(l.phone)}</a>` : ''].filter(Boolean).join(' · ');
-    const lead = [...ms.filter(x => x.role === 'chair').map(x => ['Chair', x.l]), ...ms.filter(x => x.role === 'vice_chair').map(x => ['Vice chair', x.l])];
+    const lead = [...(chairOut ? [] : ms.filter(x => x.role === 'chair').map(x => ['Chair', x.l])), ...ms.filter(x => x.role === 'vice_chair').map(x => ['Vice chair', x.l])];
     const rest = ms.filter(x => x.role !== 'chair' && x.role !== 'vice_chair').map(x => x.l).sort((a, b) => String(a.sort_name).localeCompare(String(b.sort_name)));
     return `<div class="cal-cm"><h4>${esc(cfull(code))}</h4>${kv(lead.map(([r, l]) => [r, `${leg(l)}${contact(l) ? ` <span class="sub">${contact(l)}</span>` : ''}`]))}`
       + `${rest.length ? `<p class="cal-cm-m"><span class="sub">Members</span> ${rest.map(leg).join(', ')}</p>` : ''}</div>`;
@@ -190,6 +199,7 @@ export function hearingHtml(ctx, hm, who) {
       + section('What happened', all.length ? `<div class="cal-box"><ul class="cal-lrs">${results}</ul></div>` : quiet('None of the bills we track were heard here.'), { count })
       + section('Our testimony', letters.length ? `<div class="cal-box"><ul class="cal-lrs">${filed}</ul></div>` : quiet('No testimony is on record for this hearing.'))
       + section('When and where', facts)
+      + chairSec
       + section('Background', bg, { fold: true, id: 'calBg' })
       + '</article>';
   }
@@ -207,6 +217,7 @@ export function hearingHtml(ctx, hm, who) {
   return top
     + section('Are we ready?', ready, { count })
     + section('How to get there', facts)
+    + chairSec
     + section('Background', bg, { fold: true, id: 'calBg' })
     + '</article>';
 }

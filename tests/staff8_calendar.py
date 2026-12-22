@@ -167,10 +167,10 @@ def fixes(pg, errs, bad, tag, wide):
         ok(g['hr'] <= g['vh'] and g['top'] <= 56 and g['chip'] and g['chip']['h'] <= 30 and g['chip']['title'] and not g['fills'] and not g['rings'] and g['mine'] and not g['bold'] and g['dh'],
            f'{tag} C3: the first hearings in view, a one-line day head with the deadline chip, one colour story, regular times ({g})')
     pg.evaluate(GO, f'#/calendar/hearing/{PAST}'); check(pg, errs, bad, tag, f'#/calendar/hearing/{PAST}', False); t = pg.evaluate(PAGE)
-    ok(t['hs'] == ['What happened', 'Our testimony', 'When and where', 'Background'] and all(x in t['tx'] for x in ('Passed, no changes', 'Passed with changes', 'Filed by you', 'Watch the recording', 'Thursday, February 26 at 10:00 AM'))
+    ok(t['hs'] == ['What happened', 'Our testimony', 'When and where', 'The chair', 'Background'] and all(x in t['tx'] for x in ('Passed, no changes', 'Passed with changes', 'Filed by you', 'Watch the recording', 'Thursday, February 26 at 10:00 AM'))
        and t['tx'].count('10:00 AM') == 1 and t['room'] == 1 and 'I’m going' not in t['tx'], f"{tag} WALKH-3: a past hearing says what happened, our testimony, when and where ({t['hs']})")
     pg.evaluate(GO, f'#/calendar/hearing/{TODAY_H}'); check(pg, errs, bad, tag, f'#/calendar/hearing/{TODAY_H}', False); t = pg.evaluate(PAGE)
-    ok(t['hs'] == ['Are we ready?', 'How to get there', 'Background'] and t['open'] == 0 and t['acts'] <= 2 and not t['issRow'] and t['issBg'],
+    ok(t['hs'] == ['Are we ready?', 'How to get there', 'The chair', 'Background'] and t['open'] == 0 and t['acts'] <= 2 and not t['issRow'] and t['issBg'],
        f"{tag} WALKH-4, S2, C11: no 'Open the letter' on the hearing page, at most two actions a row, the issue in Background ({t['open']}, {t['acts']}, {t['issRow']}, {t['issBg']})")
     ok(t['tx'].count('1:10 PM') == 1 and t['room'] == 1 and t['late'] == 1, f"{tag} C6: the hearing page says the time, the room and Late once each ({t['tx'].count('1:10 PM')}, {t['room']}, {t['late']})")
     ok(t['heavy'] == 0 and t['rh'], f"{tag} C8 and headings: state words regular, the box heading in Fraunces ({t['heavy']}, {t['rh']})")
