@@ -65,7 +65,7 @@ LOOK = """async () => { const D = await import('/staff7/sort_data.js'), X = awai
 # named once in a quiet line (a laptop's only), no key chips; the Issue field lists each issue once, No issue yet second, then the ones
 # that match the bill's words
 DOCK = """() => { const out = {};
-  for (const id of ['sortTrack', 'sortNot', 'sortSkip']) { const e = document.getElementById(id); if (!e) { out[id] = 'missing'; continue; }
+  for (const id of ['sortTrack', 'sortWatch', 'sortNot', 'sortSkip']) { const e = document.getElementById(id); if (!e) { out[id] = 'missing'; continue; }
     const r = e.getBoundingClientRect(), hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2), mine = !!hit && (hit === e || e.contains(hit));
     out[id] = r.top >= 0 && r.bottom <= innerHeight && mine ? 'in view' : `top ${Math.round(r.top)} of ${innerHeight}${mine ? '' : ' (covered)'}`; }
   const k = document.querySelector('.sort-keys');
@@ -166,13 +166,13 @@ def behave(pg, errs, bad, tag, w, phone, who):
     elif not phone:
         ok(v['shown'] == v['all'] and not v['btn'], f"{tag} #/sort on a laptop: every row is in the list's own scroll ({v['shown']} of {v['all']}), no Show all")
     # ---- the fields change the decision; then Track
-    ok(a['fields'][0] == 'monitor' and a['posHint'] == 'Watching, no stance yet.', f"{tag} {a['no']}: Position starts on Monitor, with its hint")
+    ok(a['fields'][0] == 'monitor' and a['posHint'] == 'No stance yet. “Only watch it” needs no issue.', f"{tag} {a['no']}: Position starts on Monitor, with its hint")
     pg.select_option('#sortPos', 'support')
     if not a['track']: pg.select_option('#sortIss', 'none')
     lead = pg.evaluate("() => [...document.querySelectorAll('#sortLead option')].filter(o => o.value).map(o => o.value)[1]")
     pg.select_option('#sortLead', lead); pg.wait_for_timeout(100)
     b = pg.evaluate(LOOK)
-    ok(b['posHint'] == '' and b['track'] is True and b['why'] == '' and b['fields'][3] == lead and 'Only the team sees it' in b['note'], f"{tag} {a['no']}: picks change the fields in place (Support, a lead of my choosing; Track can be pressed; {b['note'][:40]!r})")
+    ok(b['posHint'] == '“Only watch it” saves Monitor instead.' and b['track'] is True and b['why'] == '' and b['fields'][3] == lead and 'Only the team sees it' in b['note'], f"{tag} {a['no']}: picks change the fields in place (Support, a lead of my choosing; Track can be pressed; {b['note'][:40]!r})")
     pg.locator('#sortTrack').click(); pg.wait_for_timeout(500)
     c = pg.evaluate(LOOK); t = pg.evaluate(TOAST); bill = pg.evaluate(BILL, a['no'])
     one = a['listN'] == 1   # a sorter with one bill to sort (KV): after it, "All sorted"; Skip and the keys have nowhere else to go
@@ -263,8 +263,8 @@ with sync_playwright() as p:
                 if w in (1440, 390): pg.screenshot(path=os.path.join(SHOTS, f'sort_{who}_{w}.png'), full_page=True)
                 if sorts:
                     dk = pg.evaluate(DOCK)
-                    ok(all(v == 'in view' for v in dk['out'].values()) and dk['chips'] == 0 and dk['keys'] == ('' if phone else 'Keys: T, N, S'),
-                       f"{tag} #/sort on arrival: Track, Not for us and Skip for now are in view, docked at the card's foot ({dk['out']}); the keys named once ({dk['keys']!r}), no key chips (R-431 WALKA-3, CR-2, CR-8)")
+                    ok(all(v == 'in view' for v in dk['out'].values()) and dk['chips'] == 0 and dk['keys'] == ('' if phone else 'Keys: T, W, N, S'),
+                       f"{tag} #/sort on arrival: Track, Only watch it, Not for us and Skip for now are in view, docked at the card's foot ({dk['out']}); the keys named once ({dk['keys']!r}), no key chips (R-431 WALKA-3, CR-2, CR-8)")
                     # RV1 on a phone: there the fields come first. A laptop keeps the settled order (R-398-sort-design.md: the facts, then the
                     # fields, then the buttons); its card's rules sit closer and its dock is slimmer, so at 1280x800 the first row of fields, with
                     # the line under each, clears the dock on arrival (R-431 last pass: the BILL checker saw it cover 16-30px of both boxes)
