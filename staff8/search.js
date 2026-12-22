@@ -16,16 +16,18 @@ import { allLegs, leaderTitle, roleLine, chamberWord, yoursIds } from '../staff7
 import { norm, matchWords, mark as hl } from '../staff7/find.js';
 import { eCig } from '../staff7/issues.js';
 import { infoOf } from './bills.js';
+import { wordHits } from './help.js';   // the Capitol's words are kept there, once
+import { on } from './switches.js';
 
 const enc = encodeURIComponent;
 const bare = s => String(s || '').replace(/\s/g, '').toUpperCase();
 const spaced = s => bare(s).replace(/^([A-Z]+)(\d)/, '$1 $2');
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
-const ICON = { bill: 'scroll-text', issue: 'layers', leg: 'id-card', person: 'user-round', cmte: 'landmark', other: 'file-text' };
-const TITLE = { bills: 'Our bills', issues: 'Issues', legs: 'Lawmakers', people: 'People', cmtes: 'Committees', other: 'Other bills this session' };
+const ICON = { bill: 'scroll-text', issue: 'layers', leg: 'id-card', person: 'user-round', cmte: 'landmark', other: 'file-text', word: 'book-open' };
+const TITLE = { bills: 'Our bills', issues: 'Issues', legs: 'Lawmakers', people: 'People', cmtes: 'Committees', other: 'Other bills this session', words: 'Capitol words' };
 const ORDER = ['bills', 'issues', 'legs', 'people', 'cmtes', 'other'];
-const CAP_PAGE = { bills: 8, issues: 6, legs: 6, people: 6, cmtes: 6, other: 8 };
-const CAP_BAR = { bills: 4, issues: 3, legs: 2, people: 2, cmtes: 2, other: 2 };
+const CAP_PAGE = { bills: 8, issues: 6, legs: 6, people: 6, cmtes: 6, other: 8, words: 18 };
+const CAP_BAR = { bills: 4, issues: 3, legs: 2, people: 2, cmtes: 2, other: 2, words: 2 };
 const CHAMBER = { S: 'Senate', H: 'House' };
 const KIND = { HB: 'Bill', SB: 'Bill', HR: 'Resolution', SR: 'Resolution', HCR: 'Concurrent resolution', SCR: 'Concurrent resolution', GM: 'Governor’s message' };
 const kindOf = num => KIND[(/^[A-Z]+/.exec(bare(num)) || [''])[0]] || 'Measure';
@@ -151,7 +153,7 @@ const otherItem = r => { const name = eCig(titleCaseTitle(r.title || '')) || spa
  *  words as matched (a typed bill number cleaned, P3), which the rows mark. closest: nothing had every word, so these have the most of them. */
 const LOCAL = ['bills', 'issues', 'legs', 'people', 'cmtes'];
 function results(typed) {
-  const q = clean(typed), ws = matchWords(q), nq = norm(q), out = { q, ws, bills: [], issues: [], legs: [], people: [], cmtes: [], other: [], busy: false, failed: false, closest: false, total: 0, order: ORDER };
+  const q = clean(typed), ws = matchWords(q), nq = norm(q), out = { q, ws, bills: [], issues: [], legs: [], people: [], cmtes: [], other: [], words: [], busy: false, failed: false, closest: false, total: 0, order: ORDER };
   if (!ws.length) return out;
   // a whole bill number with no bill of its own ("SB 5"): the closest are the numbers that start with it (SB 50, SB 552), nearest first
   const w = wholeNo(q), near = e => { if (!w || !e.no || e.kind === 'cmte') return [1, 0, 0]; const n = canonNo(e.no); return n.startsWith(w) ? [0, n.length, +n.replace(/\D/g, '') || 0] : [1, 0, 0]; };
@@ -161,11 +163,13 @@ function results(typed) {
     best[k] = r.length ? Math.min(...r.map(x => x.t)) : 9; return r.map(x => x.e);
   };
   for (const k of LOCAL) out[k] = pick(k, ix[k]);
+  // R-434 word-dates: a word heard in a meeting ("crossover"). Matched by its names only, so other searches are as they were
+  if (on('word-dates')) out.words = wordHits(q).map(w => ({ kind: 'word', name: w.title, line: w.line, href: `#/help/words?q=${enc(w.cap)}` }));
   if (OTHER.q === q) { out.other = OTHER.items; out.busy = OTHER.busy; out.failed = OTHER.failed; } else out.busy = true;
   const sum = () => LOCAL.reduce((n, k) => n + out[k].length, 0) + out.other.length;
   // two words or more, nothing has every one of them, and the bills nobody tracks have answered: what has the most of them, in each group,
   // under "No match for every word. Closest:" (staff7/find.js groupsOf, which leaves the bills nobody tracks out of it too)
-  if (ws.length >= 2 && !out.busy && !out.failed && !sum()) {
+  if (ws.length >= 2 && !out.busy && !out.failed && !sum() && !out.words.length) {
     const most = arr => { const n = e => ws.filter(x => has(e.hay, [x])).length, top = Math.max(0, ...arr.map(n)); return e => top > 0 && n(e) === top; };
     for (const k of LOCAL) out[k] = pick(k, ix[k], most(ix[k]));
     out.closest = sum() > 0;
@@ -174,7 +178,9 @@ function results(typed) {
   const c = nq.replace(/ /g, ''); best.other = out.other.some(e => bare(e.no).toLowerCase() === c) ? 0 : out.other.length ? 3 : 9;
   // the group that fits best comes first ("Kevin" is a person before the bills Kevin leads; "HHS" is a committee); a tie keeps ORDER
   out.order = ORDER.map((k, i) => ({ k, i, t: best[k] })).sort((a, b) => a.t - b.t || a.i - b.i).map(x => x.k);
-  out.total = sum();
+  // its own group, after our bills and issues
+  if (out.words.length) out.order.splice(Math.max(out.order.indexOf('bills'), out.order.indexOf('issues')) + 1, 0, 'words');
+  out.total = sum() + out.words.length;
   return out;
 }
 const CLOSEST = 'No match for every word. Closest:';   // staff7/find.js noteLine
@@ -185,6 +191,7 @@ function subOf(e, compact) {
   if (e.kind === 'issue') return `Issue · ${e.lead ? `${S.me && e.lead.id === S.me.id ? 'You lead it' : `${String(e.lead.full_name).split(' ')[0]} leads`}` : 'No lead yet'} · ${e.n ? plural(e.n, 'bill', 'bills') : 'No bill this session'}`;
   if (e.kind === 'person') return `${e.me ? 'You · ' : ''}On the team${e.leads ? ` · leads ${plural(e.leads, 'issue', 'issues')}` : ''}`;
   if (e.kind === 'leg') return e.sub;
+  if (e.kind === 'word') return e.line;
   if (e.kind === 'cmte') return `${e.ch ? `${e.ch} committee` : 'Committee'}${e.c.chair ? ` · Chair ${e.c.chair}` : ''}`;
   return `Not tracked · ${kindOf(e.r?.bill_number || e.no)}`;
 }

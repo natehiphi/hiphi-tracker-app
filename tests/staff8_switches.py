@@ -97,7 +97,7 @@ with sync_playwright() as p:
                         pg.locator('button', has_text='Undo').last.click(); pg.wait_for_function("n => document.querySelector('.sort-no') && document.querySelector('.sort-no').innerText.replace(/\\s/g, '') === n", arg=no); ok(pg.evaluate(BILL, no) is None, f'{T}: Undo brings it back to sort')
                 elif part == 'word-dates':
                     pg = at(w, h, 'MR', '#/help/words?q=crossover', q); t = pg.locator('#hwList .help-w', has_text='Crossed to the other chamber').first.inner_text(); ok(('Mar 12' in t) == (not q), f"{T}: {'no date, as before' if q else 'Crossover says Thu, Mar 12'}", t)
-                    pg.evaluate("location.hash = '#/search?q=crossover'"); pg.wait_for_timeout(900); a = pg.locator('main a[href^="#/help/words"]'); ok(a.count() == (0 if q else 1), f"{T}: Search {'does not find' if q else 'finds'} the word", str(a.count()))
+                    pg.evaluate("location.hash = '#/search?q=crossover'"); pg.wait_for_timeout(900); a = pg.locator('main a.sr-row[href^="#/help/words"]'); ok(a.count() == (0 if q else 1), f"{T}: Search {'does not find' if q else 'finds'} the word", str(a.count()))
                     if not q: ok('Mar 12' in a.inner_text(), f'{T}: with its date', a.inner_text()); a.click(); pg.wait_for_selector('#hwList .help-w'); ok(pg.locator('#hwList .help-w').count() < 18, f'{T}: and opens it')
                 else:
                     pg = at(w, h, 'JM', '#/', q); t = ' '.join(pg.locator('main').inner_text().replace('\u00a0', ' ').split()); new = 'by tomorrow 8:30 AM. It stops for the year if it is not heard by Thu, Mar 19.'; old = 'by tomorrow 8:30 AM, or it stops for the year.'
