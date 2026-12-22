@@ -44,6 +44,8 @@
 .help-wh { font: var(--h3); }
 .help-wc { font: 400 var(--t-16)/1.4 var(--sans); color: var(--mut); }
 .help-w p { margin-top: var(--s1); line-height: 1.5; text-wrap: pretty; }
+/* this year's date for a word that is a deadline (R-434 word-dates): one quiet line under the meaning */
+.help-w .help-wd { color: var(--mut); font-size: var(--t-16); }
 .help-words mark { padding: 0 1px; background: var(--ysoft); border-radius: 3px; color: inherit; }
 .help-none { margin-top: var(--s4); color: var(--mut); }
 

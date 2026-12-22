@@ -9,8 +9,10 @@
 // places they can use: Approve testimony for approvers and second-look reviewers, Sort new bills for people who sort, Look over lead changes for admins (Nate, 16 Nov,
 // on the More list: "Only what they can use"). Kept word for word (R-409 pick 11): "A person's first testimony also gets a Second look." and
 // each person files with their own Capitol account. Nothing here writes, and nothing links to staff7.
-import { S } from '../staff6/data.js';
-import { WORDS } from '../staff7/words.js';
+import { S, DEADLINES, SESSION_YEAR } from '../staff6/data.js';
+import { WORDS, dateWords } from '../staff7/words.js';
+import { norm as plain } from '../staff7/find.js';   // search's own reading of what was typed
+import { on } from './switches.js';
 import { CAPITOL_WORDS } from '../staff7/capitol_words.js';
 import { sorts } from '../staff7/sort_data.js';
 import { esc, btn, ic, backBar, row } from './parts.js';
@@ -119,6 +121,47 @@ const APP = { 'Three-committee deadline': WORDS.first_triple?.name, Lateral: WOR
   'Cross back': WORDS.second_crossover?.name, Conference: WORDS.conference?.name, 'Sine die': WORDS.governor?.name };
 const ENTRIES = CAPITOL_WORDS.map(([cap, says]) => ({ app: APP[cap] || '', cap, says }));
 const norm = s => String(s).toLowerCase();
+
+// ---- this year's date beside a word that is a deadline (R-434 'word-dates') ----
+// Read from the calendar the app holds, at draw time (the live one replaces the fallback after load). No row there, no date.
+const BOTH = { 'Three-committee deadline': ['first_triple', 'second_triple'], Lateral: ['first_lateral', 'second_lateral'], Decking: ['first_decking', 'second_decking'] };
+const ONE = { Crossover: 'first_crossover', 'Cross back': 'second_crossover', 'Sine die': 'governor' };
+const dayOf = k => { const d = DEADLINES[k]?.[0]?.[1]; return d ? dateWords(d) : ''; };
+const hstYear = () => +new Date().toLocaleDateString('en-US', { timeZone: 'Pacific/Honolulu', year: 'numeric' });
+// -> [[date, what it is the date for]], the second half '' where the word has just the one
+function datesOf(cap) {
+  if (cap === 'Conference' || cap === 'Fiscal') {   // two rows of one bucket, told apart by their labels
+    const rows = (DEADLINES.conference || []).filter(([label]) => cap === 'Conference' ? label === 'Final decking' || label === 'Fiscal' : label === 'Fiscal');
+    return rows.map(([label, d]) => [dateWords(d), cap === 'Conference' ? `for ${label}` : '']);
+  }
+  if (ONE[cap]) return dayOf(ONE[cap]) ? [[dayOf(ONE[cap]), '']] : [];
+  if (!BOTH[cap]) return [];
+  const [a, b] = BOTH[cap].map(dayOf), out = [];
+  // the Senate can have its own first-committee day (first_triple_senate): one date alone would be wrong for half the bills
+  const senate = cap === 'Three-committee deadline' ? dayOf('first_triple_senate') : '';
+  if (a && senate && senate !== a) out.push([a, '(House)'], [senate, '(Senate) in the first chamber']);
+  else if (a) out.push([a, 'in the first chamber']);
+  if (b) out.push([b, a ? 'in the second' : 'in the second chamber']);
+  return out;
+}
+const yearLead = () => +SESSION_YEAR === hstYear() ? 'This year' : `In ${SESSION_YEAR}`;
+function dateLine(cap) {
+  const d = on('word-dates') ? datesOf(cap) : []; if (!d.length) return '';
+  const words = d.map(([day, of]) => of ? `${day} ${of}` : day);
+  // "(House)" and "(Senate)" are one first chamber, so they join with "and"
+  return `${yearLead()}: ${words.join(', ').replace('(House), ', '(House) and ')}`;
+}
+/** wordHits(typed): for Search. The words whose app name or Capitol name starts with what was typed (3 letters or more; never the meanings),
+ *  each with a title and one line: the date first, if it has one, then the meaning. */
+export function wordHits(typed) {
+  const t = plain(typed); if (t.length < 3) return [];
+  return ENTRIES.flatMap(e => {
+    const title = [e.cap, e.app].find(n => n && plain(n).startsWith(t)); if (!title) return [];
+    const days = datesOf(e.cap).map(x => x[0]).join(' and '), year = +SESSION_YEAR === hstYear() ? '' : `In ${SESSION_YEAR}: `;
+    return [{ title, cap: e.cap, line: days ? `${year}${days} · ${e.says}` : e.says }];
+  });
+}
+
 // the entries a typed phrase leaves: it must be in the app's name, the Capitol's word or the meaning
 const matches = q => { const t = norm(q).trim(); return t ? ENTRIES.filter(e => [e.app, e.cap, e.says].some(x => norm(x).includes(t))) : ENTRIES; };
 // the text with each match wrapped in <mark>, everything else escaped (staff7/more_words.js lit)
@@ -128,7 +171,8 @@ const lit = (s, q) => {
   for (;;) { const k = low.indexOf(t, i); if (k < 0) break; out += esc(s.slice(i, k)) + `<mark>${esc(s.slice(k, k + t.length))}</mark>`; i = k + t.length; }
   return out + esc(s.slice(i));
 };
-const entry = (e, q) => `<li class="help-w"><h2 class="help-wh">${e.app ? `${lit(e.app, q)} <span class="help-wc">(Capitol: ${lit(e.cap, q)})</span>` : lit(e.cap, q)}</h2><p>${lit(e.says, q)}</p></li>`;
+const when = cap => { const l = dateLine(cap); return l ? `<p class="help-wd">${esc(l)}</p>` : ''; };
+const entry = (e, q) => `<li class="help-w"><h2 class="help-wh">${e.app ? `${lit(e.app, q)} <span class="help-wc">(Capitol: ${lit(e.cap, q)})</span>` : lit(e.cap, q)}</h2><p>${lit(e.says, q)}</p>${when(e.cap)}</li>`;
 const countWords = n => `${n} of ${ENTRIES.length} words`;
 
 // ---- drawing ----
