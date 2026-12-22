@@ -1,0 +1,64 @@
+# staff8's switches (R-434): a change being tried is on in the practice copy and OFF in the live app, until Nate says Keep.
+# Three short parts, run side by side by default: the rule itself; the practice copy (and ?off=); the live app (the fake database).
+#   python3 tests/staff8_switches.py [base]     base defaults to http://127.0.0.1:8874
+import sys, pathlib, subprocess
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+from playwright.sync_api import sync_playwright
+args = [a for a in sys.argv[1:] if not a.startswith('--')]
+BASE = (args[0] if args else 'http://127.0.0.1:8874').rstrip('/')
+part = next((a[7:] for a in sys.argv if a.startswith('--part=')), '')
+if not part:
+    runs = [subprocess.Popen([sys.executable, __file__, BASE, '--part=' + x], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True) for x in ('rule', 'practice', 'live', 'phone-find')]
+    out = [r.communicate()[0] for r in runs]; print(''.join(out), end='')
+    bad = [r for r in runs if r.returncode]; n = sum(o.count('PASS ') for o in out)
+    print(f'{n} passed, {len(bad)} part(s) failed'); sys.exit(1 if bad else 0)
+
+res = []
+def ok(c, m, note=''): res.append(bool(c)); print(('PASS ' if c else 'FAIL ') + f'{part}: {m}' + (f'  [{note}]' if note and not c else ''), flush=True)
+READY = "() => window.__staff8 && window.__staff8.ctx && window.__staff8.ctx.me && document.querySelector('main h1, main .msg')"
+STATE = """async () => { const m = await import('/staff8/switches.js'); return { all: m.SWITCHES, on: Object.keys(m.SWITCHES).filter(m.on), html: document.documentElement.dataset.on, unknown: m.on('no-such'), proto: m.on('constructor') }; }"""
+with sync_playwright() as p:
+    if part == 'phone-find':   # the search box at the top of Bills on a phone (task T11)
+        b = p.chromium.launch(); BOX = '() => { const f = document.querySelector("main .bl-find #findIn"); return f ? f.getBoundingClientRect() : null; }'
+        def bills(w, h, q=''):
+            pg = b.new_page(viewport={'width': w, 'height': h}); pg.errs = []; pg.on('pageerror', lambda e: pg.errs.append(str(e)))
+            pg.goto(f'{BASE}/staff8.html?demo=1&as=KV{q}#/bills'); pg.wait_for_function(READY, timeout=20000); pg.wait_for_timeout(300); return pg
+        for w, h in ((390, 844), (320, 700)):
+            pg = bills(w, h); r = pg.evaluate(BOX); ok(r and r['top'] < 200 and r['height'] >= 43.5, f'{w}: the box is at the top of Bills, 44px tall', str(r))
+            ok(pg.evaluate('document.documentElement.scrollWidth <= innerWidth'), f'{w}: no sideways scroll'); ok(pg.locator('#findIn').count() == 1, f'{w}: one box, not a copy')
+            pg.fill('#findIn', '1563'); pg.locator('#findPanel a', has_text='HB 1563').first.click(); pg.wait_for_function("location.hash.startsWith('#/bill/')"); ok('1563' in pg.evaluate('location.hash'), f'{w}: a number opens its bill')
+            pg.go_back(); pg.wait_for_function("location.hash === '#/bills'"); pg.wait_for_timeout(300); ok(pg.evaluate(BOX), f'{w}: Back brings Bills and the box again')
+            pg.locator('.bl-head .tabs a').nth(2).click(); pg.wait_for_function("location.hash.includes('f=all')"); pg.wait_for_timeout(300); ok(pg.evaluate(BOX), f'{w}: it stays on All tracked')
+            pg.evaluate("location.hash = '#/more'"); pg.wait_for_selector('main [data-find] #findIn'); ok(True, f'{w}: More still has it'); ok(not pg.errs, f'{w}: no page error', str(pg.errs)); pg.close()
+        TOP = '() => document.querySelector("main .bl-groups").getBoundingClientRect().top + scrollY'
+        pg = bills(390, 844); new = pg.evaluate(TOP); pg.fill('#findIn', 'tobacco'); pg.wait_for_selector('#findPanel a'); ph = pg.evaluate("() => { const p = document.querySelector('#findPanel'), r = p.getBoundingClientRect(); p.scrollTop = 9999; const a = [...p.querySelectorAll('a')].pop().getBoundingClientRect(); return [r.height, a.bottom <= r.bottom + 1]; }")
+        ok(ph[0] <= 342 and ph[1], 'the suggestions fit above a keyboard and their last line can be reached', str(ph)); pg.close()
+        pg = bills(390, 844, '&off=phone-find'); ok(not pg.evaluate(BOX) and pg.is_visible('.bl-head .lede') , 'switched off, Bills on a phone is as before'); old = pg.evaluate(TOP); pg.close()
+        ok(new <= old, 'the bills start no lower than before', f'{new} now, {old} before')
+        pg = bills(1440, 900); ok(not pg.evaluate(BOX) and pg.is_visible('.find #findIn'), 'a laptop is unchanged: the box stays in the bar')
+    elif part == 'live':
+        from fake_supa import install
+        b = p.chromium.launch(); cx = b.new_context(); pg = cx.new_page(); rec = install(cx, me_email='nate@example.test')   # nothing reaches the real database
+        for r in rec.data['bills']: r['public_position'] = r.get('position')   # as staff8_live.py: the snapshot is older than migration 204
+        pg.goto(BASE + '/staff8.html#/'); pg.wait_for_function(READY, timeout=20000); s = pg.evaluate(STATE)
+        ok(pg.evaluate('() => !!window.__staff8.ctx.me') and 'demo' not in pg.url, 'the live app opened, not the practice copy')
+        want = [k for k, v in s['all'].items() if v == 'keep']
+        ok(s['on'] == want, 'only what Nate kept is on', str(s)); ok(s['html'] == ' '.join(want), 'the page says the same', s['html'])
+        pg.goto(BASE + '/staff8.html?off=all#/'); pg.wait_for_function(READY); ok(pg.evaluate(STATE)['on'] == want, '?off= does nothing to the live app')
+    else:
+        b = p.chromium.launch(); pg = b.new_page()
+        def go(q=''): pg.goto(f'{BASE}/staff8.html?demo=1&as=KV{q}#/'); pg.wait_for_function(READY, timeout=20000); return pg.evaluate(STATE)
+        s = go(); ids = list(s['all'])
+        if part == 'rule':
+            R = lambda st, demo, off='': pg.evaluate("async a => (await import('/staff8/switches.js')).isOn(a[0], a[1], a[2] ? a[2].split(',') : [], 'x')", [st, demo, off])
+            for st, demo, off, want in [('try', True, '', True), ('try', False, '', False), ('try', True, 'x', False), ('try', True, 'all', False), ('try', True, 'y', True), ('try', False, 'x', False),
+                                        ('keep', True, '', True), ('keep', False, '', True), ('keep', False, 'x', True), ('keep', True, 'x', False), ('', True, '', False), ('', False, '', False), ('typo', False, '', False)]:
+                got = R(st, demo, off); ok(got is want, f"{st or 'no switch'}, {'practice' if demo else 'live'}, off={off or '-'} is {'on' if want else 'off'}", str(got))
+            ok(not s['unknown'] and not s['proto'], 'a name that is not a switch is off')
+            ok(all(v in ('try', 'keep') for v in s['all'].values()), 'every switch is try or keep', str(s['all']))
+        else:
+            ok(s['on'] == ids, 'every change is on', str(s)); ok(s['html'] == ' '.join(ids), 'the page says the same', s['html'])
+            ok(go('&off=all')['on'] == [], '&off=all shows none')
+            for i in ids: ok(go('&off=' + i)['on'] == [x for x in ids if x != i], f'&off={i} hides only that one')
+    b.close()
+sys.exit(0 if all(res) else 1)

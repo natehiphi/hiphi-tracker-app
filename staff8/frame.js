@@ -3,6 +3,7 @@
 // Every page module exports page(route, ctx) -> { title, html, bind?(root), tick?(), name? } and owns its own layout inside <main>.
 import { S, DB, DEMO, hooks, savePractice, seedPublicV7 } from '../staff6/data.js';
 import { needsSignIn, show as showSignIn, notTeammate, welcome } from './signin.js';
+import './switches.js';   // R-434: which trial changes are on (sets html[data-on] for the CSS ones)
 import { replaceOld, sixOf } from './links.js';
 import { stepsFor } from '../staff7/steps.js';
 import { seedAsks } from '../staff7/ask_data.js';

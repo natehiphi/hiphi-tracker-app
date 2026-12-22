@@ -4,6 +4,7 @@
 // or quiet (and, only when there are any, Hearing after this week and Became law). Every fact comes from the data layer's own
 // helpers (staff6 and staff7), so a bill says the same thing here as on Issues, the bill page and staff7.
 // Exported for Search and Issues: GROUPS, SORT, infoOf, groupOf, nextOf, statusText, billRowHTML, rowsStyle, groupedHTML (rows need bills.css: .bl-rows).
+import { on } from './switches.js';
 import { esc, ic, mark, posPill, posWords, section, quiet, tabs } from './parts.js';
 import { S, isMine, priorityOf, advocate, SESSION_YEAR, SESSION_BOTH, inSession } from '../staff6/data.js';
 import { hearingAhead, stopOf, carryIdle, isDecision, billRef } from '../staff6/model.js';
@@ -210,8 +211,11 @@ export function page(route, ctx) {
     ? `<p class="bl-watch"><a href="${hrefOf(f.key, !watch)}" data-watch>${ic(watch ? 'eye-off' : 'eye')}<span>${watch ? `Hide the ${hidden.length} on watch only` : `${hidden.length} more on watch only`}</span></a>`
       + `<span class="bl-watch-s">${watch ? 'Monitor bills are in the groups above.' : 'Bills the team monitors and takes no position on.'}</span></p>`
     : '';
+  // phone-find: the box takes the room of two lines the page can say less loudly: the sentence is read out but not shown (the three tabs say
+  // which bills these are), and "New bills arrive each night" goes (bills.css). An empty list and last session's keep their sentence.
+  const find = ctx.phone && on('phone-find');
   const html = `<div class="wrap bills">`
-    + `<header class="bl-head"><h1 class="page-h">Bills</h1><p class="lede">${esc(lede)}</p>${sortLine(ctx)}${tabsHTML}</header>`
+    + `<header class="bl-head"><h1 class="page-h">Bills</h1>${find ? '<div class="more-find bl-find" data-find></div>' : ''}<p class="lede${find && inView.length && f.key !== 'last' ? ' vh' : ''}">${esc(lede)}</p>${sortLine(ctx)}${tabsHTML}</header>`
     + `<div class="bl-groups">${body}</div>${watchLine}</div>`;
   return {
     title: f.key === 'mine' ? 'Bills' : `Bills · ${f.label}`,

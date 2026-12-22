@@ -60,3 +60,12 @@
 .bills .bl-sort a { display: inline-flex; align-items: center; gap: var(--s2); min-height: var(--tap); font-weight: 600; }
 .bills .bl-sort a svg:last-child { width: 16px; height: 16px; }
 .bills .bl-sort-s { color: var(--mut); font-size: var(--t-16); }
+
+/* the bar's search box, lent to Bills on a phone (frame.js [data-find]; switch phone-find, R-434) */
+.bl-find { margin: var(--s3) 0 0; }
+@media (max-width: 899px) {
+  html[data-on~="phone-find"] .bills .bl-sort { margin-top: var(--s2); }
+  html[data-on~="phone-find"] .bills .bl-sort-s { display: none; }
+  html[data-on~="phone-find"] .bills .bl-head .tabs { margin-top: var(--s3); }
+  .bl-find .find-panel { max-height: 340px; overflow-y: auto; overscroll-behavior: contain; }   /* what a phone shows above its keyboard; the rest scrolls inside */
+}
