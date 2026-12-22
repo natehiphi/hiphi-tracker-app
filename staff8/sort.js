@@ -9,7 +9,7 @@
 //   · after a decision the next bill opens, the count drops, and a toast offers Undo for 10 seconds; "Just sorted" keeps this visit's
 //     decisions with an Undo each; admins also see what was set aside as Not for us this week, and by whom (R-409 pick 9, practice memory);
 //   · tracking never puts a bill on the public site by itself; a bill nobody owns gets "No lead yet", not the sorter (R-409 pick 5);
-//   · R-434 sort-watch (switches.js): a fourth way, Only watch it (watch below): Monitor, no issue needed, nobody made the lead;
+//   · R-434 sort-watch (switches.js): a fourth way, Only watch it (watch below): Monitor, and no issue needed;
 //   · keys, when shortcuts are on: T track, W only watch (sort-watch), N not for us, S skip, U undo the latest, the arrow keys move in the list;
 //   · "No issue fits?" makes a new issue, and the draft is picked for the bill (R-398 piece 10; staff7's panel is staff8's own New issue
 //     page here, and the pick is made on the way back: takeNew below).
@@ -179,7 +179,7 @@ function decideHTML(m, me) {
     + field('sortIss', 'Issue', issueOpts(f, m), `<p class="sort-hint"><a id="sortNewIssue" href="#/issues/new">No issue fits? Make a new issue</a></p>`)
     + field('sortCamp', 'Coalition', camps)
     + field('sortLead', 'Lead', lead, `<p class="sort-hint" id="sortLeadWhy"${f.why ? '' : ' hidden'}>${esc(f.why ? and(f.why) + '.' : '')}</p>`)
-    + `</div><p class="sort-hint" id="sortTrackNote">${esc(and(trackNote(f, me)))}</p>${on('sort-watch') ? '<p class="sort-hint" id="sortWatchNote">Only watch it: no side taken, no issue needed, and nobody has to lead.</p>' : ''}<p class="sort-hint" id="sortNotNote"${other ? '' : ' hidden'}>${esc(other)}</p></div>`;
+    + `</div><p class="sort-hint" id="sortTrackNote">${esc(and(trackNote(f, me)))}</p>${on('sort-watch') ? '<p class="sort-hint" id="sortWatchNote">Only watch it: no side taken, and no issue needed.</p>' : ''}<p class="sort-hint" id="sortNotNote"${other ? '' : ' hidden'}>${esc(other)}</p></div>`;
 }
 // the ways to decide (three; four with sort-watch), docked at the card's foot (sticky, as public mode docks its buttons), so they are in view on arrival on a
 // laptop and on a phone; the keys are named once, in a quiet line a phone leaves out (the buttons keep aria-keyshortcuts)
@@ -288,21 +288,20 @@ function show(no, ctx, { focus = true } = {}) {
 }
 const after = (rows, id) => { const i = rows.findIndex(x => x.id === id), rest = rows.filter(x => x.id !== id); return rest[i] || rest[i - 1] || null; };
 function lock(on) { document.querySelectorAll('#sortDecide select, #sortDock .btn').forEach(e => { if (on) { e.dataset.was = e.disabled ? '1' : ''; e.disabled = true; } else if (e.dataset.was !== undefined) { e.disabled = e.dataset.was === '1'; delete e.dataset.was; } }); }
-// R-434 sort-watch: "Only watch it" is Track with fields of its own for this one call: Monitor, the Issue field's issue or No issue yet, the
-// coalition as it is, and a lead only if this person picked one by hand (never the suggested one). The earlier pick is put back once the
-// call ends, saved or not, so a failure or an Undo finds the fields as they were.
+// R-434 sort-watch: "Only watch it" is Track with Monitor, and with No issue yet when none is picked; the coalition and the lead are what their
+// fields say. With "No lead yet" the live database makes the person who pressed the lead (migration 203: coalesce(p_lead, v_me)), so live it is
+// sent and said that way until that is changed; the practice copy keeps nobody. The earlier picks are put back once the call ends, saved or not,
+// so a failure or an Undo finds the fields as they were.
 async function watch(m, me) {
-  const had = D.U.pick[m.id], f = D.fieldsOf(m, me), lead = had?.lead || '';
+  const had = D.U.pick[m.id], f = D.fieldsOf(m, me), lead = f.leadId || (DEMO ? '' : me.id);
   D.U.pick[m.id] = { ...had, pos: 'monitor', issue: f.issue ? f.issue.id : 'none', camp: f.campId, lead };
   let d;
   try { d = await D.track(m, me); } finally { if (had) D.U.pick[m.id] = had; else delete D.U.pick[m.id]; }
   // a bill that already had a position keeps it (the database's rule), so then Track's own words stay: they name it
   const kept = (S.bills || []).find(b => b.id === m.id)?.position;
   if (kept && kept !== 'monitor') return d;
-  const who = !lead ? '' : lead === me.id ? 'you lead' : `${D.leadName(me, lead)} leads`, issue = f.issue ? eCig(f.issue.name) : '';
-  const Who = who && who[0].toUpperCase() + who.slice(1);
-  d.text = `Only watching: ${issue ? 'on ' + issue : 'no issue yet'}, ${who || 'no lead'}`;
-  d.toast = `${D.spaced(m.no)}: only watching${issue ? `, on ${issue}. ${who ? `${Who} it` : 'Nobody leads it'}` : `. No issue yet${who ? `. ${Who} it` : ', and nobody leads it'}`}. Not on the public site.`;
+  const w = `${f.issue ? 'on ' + eCig(f.issue.name) : 'no issue yet'}, ${!lead ? 'no lead yet' : lead === me.id ? 'you lead' : `${D.leadName(me, lead)} leads`}`;
+  d.text = `Only watching: ${w}`; d.toast = `${D.spaced(m.no)}: only watching, ${w}. Not on the public site.`;
   return d;
 }
 async function decide(kind) {

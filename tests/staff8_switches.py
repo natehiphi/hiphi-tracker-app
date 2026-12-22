@@ -93,7 +93,7 @@ with sync_playwright() as p:
                         no = pg.locator('.sort-no').inner_text().replace(' ', '').replace('\u00a0', ''); r = btn.evaluate('e => { const r = e.getBoundingClientRect(); return [r.top, r.bottom, r.height, innerHeight]; }')
                         ok(btn.is_enabled() and pg.locator('#sortTrack').is_disabled(), f'{T}: it can be pressed with no issue picked, where Track cannot'); ok(r[0] > 0 and r[1] <= r[3] and (w > 700 or r[2] >= 43.5), f'{T}: in view on arrival', str(r))
                         btn.click(); pg.wait_for_function("n => document.querySelector('.sort-no') && document.querySelector('.sort-no').innerText.replace(/\\s/g, '') !== n", arg=no); x = pg.evaluate(BILL, no)
-                        ok(x == {'pos': 'monitor', 'lead': 0, 'issue': False}, f'{T}: {no} is on the list as Monitor, with no lead and no issue', str(x))
+                        ok(x == {'pos': 'monitor', 'lead': 1, 'issue': False}, f'{T}: {no} is on the list as Monitor, with no issue and the lead its field said', str(x))
                         pg.locator('button', has_text='Undo').last.click(); pg.wait_for_function("n => document.querySelector('.sort-no') && document.querySelector('.sort-no').innerText.replace(/\\s/g, '') === n", arg=no); ok(pg.evaluate(BILL, no) is None, f'{T}: Undo brings it back to sort')
                 elif part == 'word-dates':
                     pg = at(w, h, 'MR', '#/help/words?q=crossover', q); t = pg.locator('#hwList .help-w', has_text='Crossed to the other chamber').first.inner_text(); ok(('Mar 12' in t) == (not q), f"{T}: {'no date, as before' if q else 'Crossover says Thu, Mar 12'}", t)
