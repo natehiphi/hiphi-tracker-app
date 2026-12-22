@@ -251,7 +251,7 @@ ORDER = """() => { const w = document.querySelector('main .wrap.more'), f = docu
     top: Math.round(f.getBoundingClientRect().top) }; }"""
 SRBAR = """() => { const b = document.querySelector('main .backbar'), a = b && b.querySelector('a.back'), x = b && b.querySelector('button.xbtn[data-back]'), s = document.getElementById('srIn');
   const fit = () => { if (!s) return null; const st = getComputedStyle(s), c = document.createElement('canvas').getContext('2d'); c.font = `${st.fontStyle} ${st.fontWeight} ${st.fontSize} ${st.fontFamily}`;
-    return c.measureText(s.placeholder).width <= s.clientWidth - parseFloat(st.paddingLeft) - parseFloat(st.paddingRight); };
+    return c.measureText(s.placeholder).width <= ['paddingLeft', 'paddingRight', 'borderLeftWidth', 'borderRightWidth'].reduce((n, k) => n - parseFloat(st[k]), s.offsetWidth); };
   return { back: a ? a.innerText.trim() : '', x: !!x && x.getBoundingClientRect().width > 0, first: !!b && b === b.parentElement.firstElementChild, ph: s ? s.placeholder : '', fits: fit() }; }"""
 KICK = """sel => [...document.querySelectorAll(sel)].filter(e => e.getBoundingClientRect().width > 0).map(e => { const s = getComputedStyle(e);
   return { k: [s.fontFamily, s.fontSize, s.fontWeight, s.textTransform, s.letterSpacing, s.color].join(' | '), t: e.textContent.trim(), n: !!e.querySelector('.count, [class$="-n"]') || /\\d/.test(e.textContent) }; })"""
