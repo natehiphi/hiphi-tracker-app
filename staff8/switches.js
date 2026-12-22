@@ -7,6 +7,7 @@
 import { DEMO } from '../staff6/data.js';
 
 export const SWITCHES = {
+  'phone-find': 'try',   // the search box at the top of Bills on a phone (21 Dec 2026, task T11): it was only inside More
 };
 
 /** isOn(state, demo, off, id): the whole rule, with nothing read from the page, so the test can ask about the live app too */

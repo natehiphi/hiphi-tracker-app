@@ -4,6 +4,7 @@
 // or quiet (and, only when there are any, Hearing after this week and Became law). Every fact comes from the data layer's own
 // helpers (staff6 and staff7), so a bill says the same thing here as on Issues, the bill page and staff7.
 // Exported for Search and Issues: GROUPS, SORT, infoOf, groupOf, nextOf, statusText, billRowHTML, rowsStyle, groupedHTML (rows need bills.css: .bl-rows).
+import { on } from './switches.js';
 import { esc, ic, mark, posPill, posWords, section, quiet, tabs } from './parts.js';
 import { S, isMine, priorityOf, advocate, SESSION_YEAR, SESSION_BOTH, inSession } from '../staff6/data.js';
 import { hearingAhead, stopOf, carryIdle, isDecision, billRef } from '../staff6/model.js';
@@ -211,7 +212,7 @@ export function page(route, ctx) {
       + `<span class="bl-watch-s">${watch ? 'Monitor bills are in the groups above.' : 'Bills the team monitors and takes no position on.'}</span></p>`
     : '';
   const html = `<div class="wrap bills">`
-    + `<header class="bl-head"><h1 class="page-h">Bills</h1><p class="lede">${esc(lede)}</p>${sortLine(ctx)}${tabsHTML}</header>`
+    + `<header class="bl-head"><h1 class="page-h">Bills</h1>${ctx.phone && on('phone-find') ? '<div class="more-find bl-find" data-find></div>' : ''}<p class="lede">${esc(lede)}</p>${sortLine(ctx)}${tabsHTML}</header>`
     + `<div class="bl-groups">${body}</div>${watchLine}</div>`;
   return {
     title: f.key === 'mine' ? 'Bills' : `Bills · ${f.label}`,

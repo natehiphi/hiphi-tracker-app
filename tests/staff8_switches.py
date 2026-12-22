@@ -8,7 +8,7 @@ args = [a for a in sys.argv[1:] if not a.startswith('--')]
 BASE = (args[0] if args else 'http://127.0.0.1:8874').rstrip('/')
 part = next((a[7:] for a in sys.argv if a.startswith('--part=')), '')
 if not part:
-    runs = [subprocess.Popen([sys.executable, __file__, BASE, '--part=' + x], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True) for x in ('rule', 'practice', 'live')]
+    runs = [subprocess.Popen([sys.executable, __file__, BASE, '--part=' + x], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True) for x in ('rule', 'practice', 'live', 'phone-find')]
     out = [r.communicate()[0] for r in runs]; print(''.join(out), end='')
     bad = [r for r in runs if r.returncode]; n = sum(o.count('PASS ') for o in out)
     print(f'{n} passed, {len(bad)} part(s) failed'); sys.exit(1 if bad else 0)
@@ -18,7 +18,21 @@ def ok(c, m, note=''): res.append(bool(c)); print(('PASS ' if c else 'FAIL ') + 
 READY = "() => window.__staff8 && window.__staff8.ctx && window.__staff8.ctx.me && document.querySelector('main h1, main .msg')"
 STATE = """async () => { const m = await import('/staff8/switches.js'); return { all: m.SWITCHES, on: Object.keys(m.SWITCHES).filter(m.on), html: document.documentElement.dataset.on, unknown: m.on('no-such'), proto: m.on('constructor') }; }"""
 with sync_playwright() as p:
-    if part == 'live':
+    if part == 'phone-find':   # the search box at the top of Bills on a phone (task T11)
+        b = p.chromium.launch(); BOX = '() => { const f = document.querySelector("main .bl-find #findIn"); return f ? f.getBoundingClientRect() : null; }'
+        def bills(w, h, q=''):
+            pg = b.new_page(viewport={'width': w, 'height': h}); pg.errs = []; pg.on('pageerror', lambda e: pg.errs.append(str(e)))
+            pg.goto(f'{BASE}/staff8.html?demo=1&as=KV{q}#/bills'); pg.wait_for_function(READY, timeout=20000); pg.wait_for_timeout(300); return pg
+        for w, h in ((390, 844), (320, 700)):
+            pg = bills(w, h); r = pg.evaluate(BOX); ok(r and r['top'] < 200 and r['height'] >= 43.5, f'{w}: the box is at the top of Bills, 44px tall', str(r))
+            ok(pg.evaluate('document.documentElement.scrollWidth <= innerWidth'), f'{w}: no sideways scroll'); ok(pg.locator('#findIn').count() == 1, f'{w}: one box, not a copy')
+            pg.fill('#findIn', '1563'); pg.locator('#findPanel a', has_text='HB 1563').first.click(); pg.wait_for_function("location.hash.startsWith('#/bill/')"); ok('1563' in pg.evaluate('location.hash'), f'{w}: a number opens its bill')
+            pg.go_back(); pg.wait_for_function("location.hash === '#/bills'"); pg.wait_for_timeout(300); ok(pg.evaluate(BOX), f'{w}: Back brings Bills and the box again')
+            pg.locator('.bl-head .tabs a').nth(2).click(); pg.wait_for_function("location.hash.includes('f=all')"); pg.wait_for_timeout(300); ok(pg.evaluate(BOX), f'{w}: it stays on All tracked')
+            pg.evaluate("location.hash = '#/more'"); pg.wait_for_selector('main [data-find] #findIn'); ok(True, f'{w}: More still has it'); ok(not pg.errs, f'{w}: no page error', str(pg.errs)); pg.close()
+        pg = bills(390, 844, '&off=phone-find'); ok(not pg.evaluate(BOX), 'switched off, Bills on a phone is as before'); pg.close()
+        pg = bills(1440, 900); ok(not pg.evaluate(BOX) and pg.is_visible('.find #findIn'), 'a laptop is unchanged: the box stays in the bar')
+    elif part == 'live':
         from fake_supa import install
         b = p.chromium.launch(); cx = b.new_context(); pg = cx.new_page(); rec = install(cx, me_email='nate@example.test')   # nothing reaches the real database
         for r in rec.data['bills']: r['public_position'] = r.get('position')   # as staff8_live.py: the snapshot is older than migration 204
