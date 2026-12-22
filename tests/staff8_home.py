@@ -533,6 +533,8 @@ with sync_playwright() as p:
                             ok(len(y) == 3 and y[0][0] >= 0 and y[-1][1] <= hh - 60, f'{T}: press {turn}, the list opens at No lead yet with both bills in view [{y}]')
                             pg.go_back(); pg.wait_for_selector('.home-team a'); pg.wait_for_timeout(500)
                     elif len(ls) == 2:
+                        pg.locator('.home-team a').nth(1).click(); pg.wait_for_selector('.team-sheet'); pg.wait_for_timeout(1200)
+                        pg.go_back(); pg.wait_for_selector('.home-team a'); pg.wait_for_timeout(500)   # a second press shows the row as the first did
                         pg.locator('.home-team a').nth(1).click(); pg.wait_for_selector('.team-sheet'); pg.wait_for_timeout(1500); a = pg.evaluate(AT)
                         seen = lambda b: b and b[0] >= 0 and b[1] <= a['vh']
                         ok(a['hash'] == ls[1][1] and a['h'] == 'Nobody leads this bill.' and a['side'] <= 0 and (w < 900 or (seen(a['row']) and a['sheet'][0] >= 0)), f'{T}: it opens the first bill with no lead, its row and sheet in view on a laptop [{a}]')

@@ -135,4 +135,4 @@ h1.team-h { font-size: var(--t-32); }
   .team-lc-2 .btn.link { display: inline-flex; min-height: var(--tap); }
 }
 html[data-on~="team-first"] #teamLeadH { scroll-margin-top: var(--s4); }   /* room above it when a phone's Home opens the list here */
-html[data-on~="team-first"] .team-head .lede { text-wrap: balance; }   /* R-434: the line that says the order is two lines beside the tabs; no words left alone on the second */
+html[data-on~="team-first"] .team-head .lede { text-wrap: balance; }   /* R-434: no words left alone on a second line */

@@ -144,7 +144,7 @@ with sync_playwright() as p:
         ok(n8 == [len(m['late']), len(m['leads'])], f'{who}: the two counts are the model\'s ({n8} against {len(m["late"])}, {len(m["leads"])})')
         # CR-6: each count is said once, in its group label ("Late or due within a day · 6"); the line under Team says what to do
         heads8 = pg.evaluate("() => [...document.querySelectorAll('.team-sec h2.team-gh')].map(h => h.textContent.replace(/\\s+/g, ' ').trim())")
-        want = 'The step whose time runs out first is on top. Pick one to tell the teammate or take it over.' if m['late'] else 'Pick a bill to take it or give it to a teammate.' if m['leads'] else 'Nothing needs the team today.'
+        want = 'Soonest deadline first. Pick a step to tell the teammate or take it over.' if m['late'] else 'Pick a bill to take it or give it to a teammate.' if m['leads'] else 'Nothing needs the team today.'
         ok(lede8 == want and not any(ch.isdigit() for ch in lede8), f'{who}: the line under Team says what to do, with no count in it ("{lede8}")')
         ok(heads8 == [f'Late or due within a day · {len(m["late"])}', f'No lead yet · {len(m["leads"])}'], f'{who}: each group label says its count once, after " · " ({heads8})')
         p7 = br.new_page(viewport={'width': 1440, 'height': 900})
@@ -797,7 +797,7 @@ with sync_playwright() as p:
             if off:
                 ok(nos[:5] == ['HB 1562', 'SB 3234', 'SB 3025', 'SB 3076', 'HB 2116'] and lede == 'Pick a step to tell the teammate or take it over.', f'{T}: the old order and line, late first ({nos}; "{lede}")')
             else:
-                ok(nos[:5] == ['SB 3234', 'SB 3025', 'HB 1562', 'SB 3076', 'HB 2116'] and len(nos) == 6 and lede.startswith('The step whose time runs out first is on top.'), f'{T}: soonest to run out first, 9:30, 10:00, 1:10, 2:00, 4:00, and the line says so ({nos}; "{lede}")')
+                ok(nos[:5] == ['SB 3234', 'SB 3025', 'HB 1562', 'SB 3076', 'HB 2116'] and len(nos) == 6 and lede.startswith('Soonest deadline first.'), f'{T}: soonest to run out first, 9:30, 10:00, 1:10, 2:00, 4:00, and the line says so ({nos}; "{lede}")')
             if w == 1440:
                 cur = pg.evaluate(TXT, '.team-list a[aria-current]') or ''
                 ok(nos[0] in cur, f'{T}: the top row is the one open beside the list ({cur[:70]})')
