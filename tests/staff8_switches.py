@@ -8,7 +8,7 @@ args = [a for a in sys.argv[1:] if not a.startswith('--')]
 BASE = (args[0] if args else 'http://127.0.0.1:8874').rstrip('/')
 part = next((a[7:] for a in sys.argv if a.startswith('--part=')), '')
 if not part:
-    runs = [subprocess.Popen([sys.executable, __file__, BASE, '--part=' + x], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True) for x in ('rule', 'practice', 'live', 'phone-find', 'hearing-chair')]
+    runs = [subprocess.Popen([sys.executable, __file__, BASE, '--part=' + x], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True) for x in ('rule', 'practice', 'live', 'phone-find', 'hearing-chair', 'team-first', 'week-list', 'log-talk')]
     out = [r.communicate()[0] for r in runs]; print(''.join(out), end='')
     bad = [r for r in runs if r.returncode]; n = sum(o.count('PASS ') for o in out)
     print(f'{n} passed, {len(bad)} part(s) failed'); sys.exit(1 if bad else 0)
@@ -56,6 +56,27 @@ with sync_playwright() as p:
                 if w < 700: ok(s['y'] > s['next'] > 0, f'{w} {no}: the chair is under the next step, never above it', str(s))
                 ok((s['n'], s['tel']) == ((0, 0) if q else (want, want)) and s['tall'] and not s['wide'], f"{w}{q} {no}: {'no chair on the bill page, as before' if q else 'the bill page names the chair and the phone'}", str(s))
             ok(not errs, f'{w}{q}: no page error', str(errs)); pg.close()
+    elif part in ('team-first', 'week-list', 'log-talk'):   # 21 Dec 2026, run 3: each on, and off again (the pages' own tests look closer)
+        b = p.chromium.launch()
+        def at(w, h, who, hash_, q=''):
+            pg = b.new_page(viewport={'width': w, 'height': h}, has_touch=w < 700); pg.errs = []; pg.on('pageerror', lambda e: pg.errs.append(str(e)))
+            pg.goto(f'{BASE}/staff8.html?demo=1&as={who}{q}{hash_}'); pg.wait_for_function(READY, timeout=20000); pg.wait_for_timeout(400); return pg
+        WIDE = 'document.documentElement.scrollWidth <= innerWidth'
+        for w, h in ((1440, 900), (390, 844), (320, 700)):
+            for q in ('', f'&off={part}'):
+                T = f"{w} {'off' if q else 'on'}"
+                if part == 'team-first':
+                    pg = at(w, h, 'NT', '#/', q); n = pg.locator('.home-team a').count(); ok(n == (1 if q else 2), f'{T}: Home has {1 if q else 2} team link(s)', str(n))
+                    pg.locator('.home-team a').first.click(); pg.wait_for_selector('.team-list'); top = pg.locator('.team-list a.team-row').first.inner_text(); ok(('HB 1562' if q else 'SB 3234') in top, f'{T}: the top row', top)
+                elif part == 'week-list':
+                    pg = at(w, h, 'LR', '#/calendar', q); d = pg.locator('main .cal-pday').count(); hr = pg.locator('main .cal-hr:visible').count()
+                    if w > 700: ok(d == 0 and pg.locator('main .cal-wk').count() == 1, f'{T}: a laptop keeps its week grid')
+                    else: ok((d == 1 and hr == 1) if q else (d == 5 and hr == 5), f"{T}: {'one day' if q else 'the whole week and its 5 hearings'}", f'{d} days, {hr} hearings')
+                else:
+                    pg = at(w, h, 'KV', '#/bill/SB2175', q); a = pg.locator('.bw-chair a[href*="talk=1"]'); ok(a.count() == (0 if q else 1), f"{T}: {'no link' if q else 'Log a talk is beside the chair'}")
+                    if not q:
+                        a.click(); pg.wait_for_selector('#lawTalk'); s = pg.evaluate("() => { const x = document.querySelector('#lawTalkBill'); return x.options[x.selectedIndex].textContent; }"); ok('2175' in s, f'{T}: the form opens with the bill chosen', s)
+                ok(pg.evaluate(WIDE), f'{T}: no sideways scroll'); ok(not pg.errs, f'{T}: no page error', str(pg.errs)); pg.close()
     elif part == 'live':
         from fake_supa import install
         b = p.chromium.launch(); cx = b.new_context(); pg = cx.new_page(); rec = install(cx, me_email='nate@example.test')   # nothing reaches the real database
