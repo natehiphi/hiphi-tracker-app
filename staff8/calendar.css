@@ -106,10 +106,23 @@
 .cal .cal-pdh { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2) var(--s3); margin-bottom: var(--s3); font: var(--h2); }
 .cal .cal-gh { margin: var(--s5) 0 var(--s2); }   /* a kicker (.kick) naming a group of the day */
 .cal.is-phone .cal-who { margin: 0 0 var(--s2); }
-/* switch week-list: the week down one page. Space sets the days apart, not boxes; an empty day is one quiet line */
-html[data-on~="week-list"] .cal .cal-plist > * + *, html[data-on~="week-list"] .cal .cal-earlier > .cal-pday { margin-top: var(--s7); }
-html[data-on~="week-list"] .cal .cal-pdh { scroll-margin-top: var(--s4); }   /* air above a heading jumped to */
+/* switch week-list: the week down one page. Space sets the days apart, not boxes; an empty day is one quiet line. The strip only jumps,
+   so today wears a green outline and nothing is filled; the space above the list is close so the next day shows on the first screen */
+html[data-on~="week-list"] .cal .cal-strip { margin: var(--s3) 0 var(--s3); }
+html[data-on~="week-list"] .cal .cal-strip a { min-height: 60px; padding: var(--s1) 0; }
+html[data-on~="week-list"] .cal .cal-strip a[aria-current] { background: var(--card); border-color: var(--green); color: var(--mut); }
+html[data-on~="week-list"] .cal .cal-strip a[aria-current] .cal-sd { color: var(--ink); }
+html[data-on~="week-list"] .cal .cal-strip a[aria-current].is-today .cal-sw { color: var(--green); }
+html[data-on~="week-list"] .cal .cal-strip a[aria-current] .cal-dots i { background: var(--green); }
+html[data-on~="week-list"] .cal .cal-plist > * + *, html[data-on~="week-list"] .cal .cal-earlier > .cal-pday { margin-top: var(--s6); }
+html[data-on~="week-list"] .cal .cal-pdh { margin-bottom: var(--s2); scroll-margin-top: var(--s2); border-radius: var(--r-box); }
+html[data-on~="week-list"] .cal .cal-gh { margin: var(--s3) 0 var(--s2); }
+html[data-on~="week-list"] .cal .cal-run { color: var(--mut); font: 400 var(--t-16)/1.4 var(--sans); }
 html[data-on~="week-list"] .cal .cal-none { color: var(--mut); font-size: var(--t-16); }
+@media (prefers-reduced-motion: no-preference) {
+  html[data-on~="week-list"] .cal .cal-jumped { animation: cal-jumped 2s var(--ease); }
+}
+@keyframes cal-jumped { from, 40% { background: var(--gsoft); box-shadow: 0 0 0 var(--s2) var(--gsoft); } to { background: transparent; box-shadow: 0 0 0 var(--s2) transparent; } }
 html[data-on~="week-list"] .cal .cal-earlier > summary { display: flex; align-items: center; justify-content: space-between; gap: var(--s2); min-height: var(--tap); color: var(--green); font-size: var(--t-16); font-weight: 600; cursor: pointer; list-style: none; }
 html[data-on~="week-list"] .cal .cal-earlier > summary::-webkit-details-marker { display: none; }
 html[data-on~="week-list"] .cal .cal-earlier > summary .chev { flex: none; transition: transform var(--fast) var(--ease); }

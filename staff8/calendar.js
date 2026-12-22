@@ -69,17 +69,19 @@ function ltItem(L, day, href, ctx, { cur = false, replace = false, clip = false 
     + `<span class="cal-n">${esc(nameWords(L.b))}</span><span class="cal-s"><span class="cal-no">${esc(billNo(L.b))}</span>${st}</span>`
     + `${who.length || ap ? `<span class="vh">. ${esc(says)}${mine && !who.includes('you') ? ', yours' : ''}</span>` : ''}</a></li>`;
 }
-function hrItem(s, href, ctx, { cur = false, replace = false, names = false } = {}) {
+function hrItem(s, href, ctx, { cur = false, replace = false, names = false, monitor = false } = {}) {
   const past = s.t <= Date.now(), going = goingIds(s.h).includes(ctx.me?.id), room = roomName(s.h.room), k = s.rows.length;
   // which of the view's bills it hears: one or two are named (in full in a day's list; by their numbers on the week's one line, which
   // keeps the card one line tall, their names on hover as a letter's are), more are counted
   const what = !k || k > 2 ? esc(n(k, 'bill', 'bills')) : names ? s.rows.map(r => `${esc(nameWords(r.b))} <span class="bn-no">· ${esc(billNo(r.b))}</span>`).join('; ')
     : s.rows.map(r => `<span class="cal-no">${esc(billNo(r.b))}</span>`).join(' and ');
+  // on Mine in the phone's list (week-list), a hearing of one bill we only monitor says so: nothing there is mine to write
+  const watch = monitor && k === 1 && s.rows[0].b.position === 'monitor' ? ' · We monitor it' : '';
   const tip = !names && k ? ` title="${esc(s.rows.map(r => `${nameWords(r.b)} · ${billNo(r.b)}`).join('; '))}"` : '';
   return `<li><a class="cal-it cal-hr${past ? ' is-past' : ''}${cur ? ' is-cur' : ''}" href="${esc(href)}"${pickAttrs(cur, replace)}${tip}>`
     + `<span class="cal-t"><b>${esc(clockOf(s.t))}</b>${room ? `<span class="cal-room">${esc(room)}</span>` : ''}</span>`
     + `<span class="cal-n">${esc(cmteText(s.h.committee))}</span>`
-    + `<span class="cal-m">${ic('calendar')}<span>${what}${going ? `<span class="cal-going"> · ${past ? 'you went' : 'you’re going'}</span>` : ''}</span></span></a></li>`;
+    + `<span class="cal-m">${ic('calendar')}<span>${what}${watch}${going ? `<span class="cal-going"> · ${past ? 'you went' : 'you’re going'}</span>` : ''}</span></span></a></li>`;
 }
 const dlItem = (r, href, { cur = false, replace = false } = {}) => `<li><a class="cal-it cal-dl${cur ? ' is-cur' : ''}" href="${esc(href)}"${pickAttrs(cur, replace)}>${ic('flag')}<span class="cal-n">${esc(r.label)}</span><span class="vh">, a Capitol deadline</span></a></li>`;
 // my own ask for a hearing: it opens the step itself (staff7: an ask-by row never opens a Calendar page)
@@ -108,7 +110,8 @@ function dlLine(m) {
   const per = m.days.filter(x => x.dls.length).map(x => `${x.d === m.today ? 'today' : fmtDay(x.d, { weekday: 'long' })} ${x.d < m.today ? 'was' : 'is'} ${andJoin([...new Set(x.dls.map(r => dlSay(r.label)))])}`);
   return per.length ? `${andJoin(per).replace(/^./, c => c.toUpperCase())}.` : '';
 }
-const ledeOf = (m, ctx) => [weekLine(m, ctx), dlLine(m)].filter(Boolean).join(' ');
+// the phone's one list (week-list) shows each deadline on its day, so the sentence leaves it out and the week starts higher
+const ledeOf = (m, ctx, list) => [weekLine(m, ctx), list ? '' : dlLine(m)].filter(Boolean).join(' ');
 function weekLine(m, ctx) {
   const open = m.letters.filter(L => L.open), k = m.sits.length, past = m.wk < m.thisMon, next = m.wk > m.thisMon;
   const whose = m.who.kind === 'mine' ? 'your bills' : m.who.kind === 'all' ? 'the team’s bills' : `${first(m.who.person)}’s bills`;
@@ -145,7 +148,7 @@ function headHtml(m, H, ctx, { phone }) {
   return `<header class="cal-head"><div class="cal-hl"><p class="kick">${esc(kick)}</p>`
     + `<div class="cal-title">${arrow(prev, 'Previous week', 'chevron-left', 'calPrev')}<h1 class="page-h">Week of ${esc(wkName(mon))}</h1>${arrow(next, 'Next week', 'chevron-right', 'calNext')}`
     + `${isThis ? '' : btn({ label: 'Today', kind: 'quiet', href: H.week(m.thisMon), id: 'calToday' })}</div>`
-    + `<p class="lede">${esc(ledeOf(m, ctx))}</p>${bad}</div>${phone ? '' : whoSwitch}</header>${phone ? whoSwitch : ''}`;
+    + `<p class="lede">${esc(ledeOf(m, ctx, phone && on('week-list')))}</p>${bad}</div>${phone ? '' : whoSwitch}</header>${phone ? whoSwitch : ''}`;
 }
 
 // ---------------------------------------------------------------------------------- the week, laptop: the two-row grid
@@ -170,84 +173,98 @@ function gridHtml(m, H, ctx) {
 }
 
 // ---------------------------------------------------------------------------------- one day's list: the phone, and the folded week's day
-function dayList(x, H, ctx, { pick = null, replace = false } = {}) {
+function dayList(x, H, ctx, { pick = null, replace = false, monitor = false } = {}) {
   const tops = topsOf(x, H, pick, replace);
   const lt = x.letters.length ? `<h3 class="kick cal-gh">Testimony due</h3><ul class="cal-list">${x.letters.map(L => ltItem(L, x.d, H.due(L), ctx, { cur: pick?.due === L.key, replace })).join('')}</ul>` : '';
-  const hr = x.sits.length ? `<h3 class="kick cal-gh">Hearings</h3><ul class="cal-list">${x.sits.map(s => hrItem(s, H.hearing(s), ctx, { cur: !!pick?.sit && pick.sit === s.key, replace, names: true })).join('')}</ul>` : '';
+  const hr = x.sits.length ? `<h3 class="kick cal-gh">Hearings</h3><ul class="cal-list">${x.sits.map(s => hrItem(s, H.hearing(s), ctx, { cur: !!pick?.sit && pick.sit === s.key, replace, names: true, monitor })).join('')}</ul>` : '';
   return tops || lt || hr ? `${tops}${lt}${hr}` : quiet('Nothing on this day.', { icon: 'circle-check' });
 }
 const firstHref = (z, H) => (z.dls[0] ? H.deadline(z.dls[0]) : z.letters[0] ? H.due(z.letters[0]) : z.sits[0] ? H.hearing(z.sits[0]) : '');
 const hasItems = z => z.dls.length || z.letters.length || z.sits.length;   // an ask opens a step, never a Calendar page: a day of only asks is not a stop
 
 // ---- switch week-list (R-434, T06): the whole week down one page. One day at a time made people tap every day to collect their week, and
-// they missed hearings. What was tapped and whether the earlier days are open belong to one entry in Back's trail, so the minute's
-// redraw and Back from an item keep them, and a new visit starts clean.
-const seen = new Map();   // entry -> { d: the day tapped, open: the earlier days, landed: ?d= already jumped to }
-const entryState = () => { const k = `${history.state?.t8}|${location.hash}`; let v = seen.get(k); if (!v) seen.set(k, v = { d: '', open: null, landed: false }); return v; };
+// they missed hearings. The strip only jumps, so it marks today and nothing else. What was jumped to and whether the earlier days are
+// open belong to one entry in Back's trail, so the minute's redraw and Back from an item keep them, and a new visit starts clean.
+const seen = new Map();   // entry -> { d: the day jumped to, pad: the room added under the last day for it, open: the earlier days, landed: ?d= done }
+const entryState = () => { const k = `${history.state?.t8}|${location.hash}`; let v = seen.get(k); if (!v) seen.set(k, v = { d: '', pad: 0, open: null, landed: false }); return v; };
+const isEmpty = z => !z.dls.length && !z.asks.length && !z.letters.length && !z.sits.length;
 // what the closed line says the earlier days hold, so nothing is hidden without a word (B-14; a letter still open sits on today, calendar_model.js)
 function holds(days) {
   const sum = f => days.reduce((k, z) => k + f(z), 0), h = sum(z => z.sits.length), t = sum(z => z.letters.length), dl = sum(z => z.dls.length), a = sum(z => z.asks.length);
   return [h && n(h, 'hearing', 'hearings'), t && n(t, 'testimony', 'testimonies'), dl && n(dl, 'deadline', 'deadlines'), a && `${n(a, 'ask', 'asks')} for a hearing`].filter(Boolean).join(', ');
 }
-function weekListHtml(m, H, ctx, mark) {
-  const st = entryState(), before = m.wk === m.thisMon ? m.days.filter(z => z.d < m.today) : [], after = m.days.filter(z => !before.includes(z));
-  const said = holds(before);
-  const day = z => {
-    const id = z.d === mark ? 'calDayH' : `calD-${z.d}`, any = z.dls.length || z.asks.length || z.letters.length || z.sits.length;
-    return `<section class="cal-pday" data-day="${z.d}" aria-labelledby="${id}"><h2 class="cal-pdh" id="${id}" tabindex="-1">${esc(longDay(z.d))}${z.d === m.today ? '<span class="cal-tday">Today</span>' : ''}</h2>`
-      + `${any ? dayList(z, H, ctx) : '<p class="cal-none">Nothing on this day.</p>'}</section>`;
-  };
-  // earlier days with nothing in them have no line to open; one is drawn only when the address or a tap asks for it. On a weekend, when
-  // no day is left from today on, the earlier days are the week, so they start open
-  const fold = said ? `<details class="cal-earlier"${(st.open ?? (before.some(z => z.d === mark) || !after.length)) ? ' open' : ''}><summary><span>Earlier this week · ${esc(said)}</span>${ic('chevron-down', 'chev')}</summary>${before.map(day).join('')}</details>`
-    : before.filter(z => z.d === mark).map(day).join('');
-  return `<div class="cal-plist">${fold}${after.map(day).join('')}</div>`;
-}
-// a day's heading, marked: the strip's day and the id the rest of the app knows it by move to it together
-function markDay(root, d) {
-  root.querySelectorAll('.cal-strip a').forEach(a => { if (a.dataset.jump === d) a.setAttribute('aria-current', 'true'); else a.removeAttribute('aria-current'); });
-  const sec = root.querySelector(`.cal-plist [data-day="${d}"]`); if (!sec) return null;
-  const old = root.querySelector('#calDayH'), h = sec.querySelector('h2');
-  if (old && old !== h) { const s = old.closest('section'); old.id = `calD-${s.dataset.day}`; s.setAttribute('aria-labelledby', old.id); }
-  h.id = 'calDayH'; sec.setAttribute('aria-labelledby', h.id);
-  return sec;
-}
-function goDay(root, d, smooth) {
-  let sec = markDay(root, d);
-  if (!sec) {   // an earlier day with nothing and no line to open: it is drawn above today so the tap has somewhere to go
-    const list = root.querySelector('.cal-plist');
-    list.insertAdjacentHTML('afterbegin', `<section class="cal-pday" data-day="${d}"><h2 class="cal-pdh" tabindex="-1">${esc(longDay(d))}</h2><p class="cal-none">Nothing on this day.</p></section>`);
-    sec = markDay(root, d);
+// two or more empty days in a row are one line, so the days with something stay close together; today keeps its own heading and mark
+function runsOf(days, today) {
+  const out = [];
+  for (const z of days) {
+    const last = out[out.length - 1];
+    if (last && isEmpty(z) && z.d !== today && isEmpty(last[0]) && last[0].d !== today) last.push(z); else out.push([z]);
   }
-  const fold = sec.closest('details'); if (fold) fold.open = true;
-  const h = sec.querySelector('h2');
+  return out;
+}
+function weekListHtml(m, H, ctx) {
+  const st = entryState(), before = m.wk === m.thisMon ? m.days.filter(z => z.d < m.today) : [], after = m.days.filter(z => !before.includes(z));
+  const said = holds(before), wd = d => fmtDay(d, { weekday: 'long' });
+  const day = (run, past) => {
+    const z = run[0], id = `calD-${z.d}`, open = `<section class="cal-pday" data-day="${z.d}" data-days="${run.map(x => x.d).join(' ')}" aria-labelledby="${id}">`;
+    if (run.length > 1) return `${open}<h2 class="cal-pdh cal-run" id="${id}" tabindex="-1">${esc(`${wd(z.d)} to ${wd(run[run.length - 1].d)}: nothing${past ? '' : ' yet'}`)}</h2></section>`;
+    return `${open}<h2 class="cal-pdh" id="${id}" tabindex="-1">${esc(longDay(z.d))}${z.d === m.today ? '<span class="cal-tday">Today</span>' : ''}</h2>`
+      + `${isEmpty(z) ? '<p class="cal-none">Nothing on this day.</p>' : dayList(z, H, ctx, { monitor: m.who.kind === 'mine' })}</section>`;
+  };
+  const days = (list, past) => runsOf(list, m.today).map(r => day(r, past)).join('');
+  // earlier days with nothing in them have no line to open; they are drawn only when a jump asks for one of them. On a weekend, when
+  // no day is left from today on, the earlier days are the week, so they start open
+  const fold = said ? `<details class="cal-earlier"${(st.open ?? !after.length) ? ' open' : ''}><summary><span>Earlier this week · ${esc(said)}</span>${ic('chevron-down', 'chev')}</summary>${days(before, true)}</details>`
+    : before.some(z => z.d === st.d) ? days(before, true) : '';
+  return `<div class="cal-plist">${fold}${days(after, m.wk < m.thisMon)}</div>`;
+}
+const sectionOf = (root, d) => root.querySelector(`.cal-plist [data-days~="${CSS.escape(d)}"]`);
+// room under the last day, only after a jump: without it the page cannot bring a late day's heading to the top of the screen
+function padLast(root, px) { const last = [...root.querySelectorAll('.cal-plist .cal-pday')].pop(); if (last) last.style.minHeight = px ? `${px}px` : ''; }
+function goDay(root, d, smooth) {
+  const sec = sectionOf(root, d); if (!sec) return;
+  const st = entryState(), fold = sec.closest('details'); if (fold) fold.open = true;
+  const h = sec.querySelector('h2'), last = [...root.querySelectorAll('.cal-plist .cal-pday')].pop(), gap = parseFloat(getComputedStyle(h).scrollMarginTop) || 0;
+  st.pad = 0; padLast(root, 0);
+  for (let i = 0; i < 3; i++) {   // more than once: a page shorter than the screen does not grow until the room passes the screen's foot
+    const short = Math.ceil(h.getBoundingClientRect().top + scrollY - gap - (document.documentElement.scrollHeight - innerHeight));
+    if (short <= 0) break;
+    st.pad = Math.ceil(last.getBoundingClientRect().height + short); padLast(root, st.pad);
+  }
   h.scrollIntoView({ block: 'start', behavior: smooth && !matchMedia('(prefers-reduced-motion: reduce)').matches ? 'smooth' : 'auto' });
   h.focus({ preventScroll: true });
+  // a tap's focus draws no ring, so the heading jumped to is tinted for a moment (calendar.css; not under reduced motion)
+  h.classList.remove('cal-jumped'); void h.offsetWidth; h.classList.add('cal-jumped');
 }
-function bindWeekList(root) {
+function bindWeekList(root, ctx) {
   if (!root.querySelector('.cal-plist')) return;
   const st = entryState();
+  padLast(root, st.pad);   // before the frame puts the scroll back (the minute's redraw, Back)
   root.querySelector('.cal-earlier')?.addEventListener('toggle', e => { st.open = e.target.open; });
   root.querySelectorAll('.cal-strip a[data-jump]').forEach(a => a.addEventListener('click', e => {
-    if (!plainClick(e)) return; e.preventDefault(); st.d = a.dataset.jump; goDay(root, st.d, true);   // no new address: Back still leaves the Calendar
+    if (!plainClick(e)) return; e.preventDefault(); st.d = a.dataset.jump;   // no new address: Back still leaves the Calendar
+    if (!sectionOf(root, st.d)) ctx.refresh();   // an empty earlier day: drawn now that it is asked for
+    goDay(root, st.d, true);
   }));
   // ?d= lands on its day, once: the frame sets the scroll after this runs, and a place it has restored (Back) is left alone
   const dq = new URLSearchParams(location.hash.split('?')[1] || '').get('d');
   if (!st.landed) requestAnimationFrame(() => {
     if (st.landed || !root.querySelector('.cal-plist')) return; st.landed = true;
-    if (scrollY === 0 && root.querySelector(`.cal-strip a[data-jump="${CSS.escape(dq || '')}"]`)) goDay(root, dq, false);
+    if (scrollY !== 0 || !root.querySelector(`.cal-strip a[data-jump="${CSS.escape(dq || '')}"]`)) return;
+    st.d = dq; if (!sectionOf(root, dq)) ctx.refresh();
+    goDay(root, dq, false);
   });
 }
 
 function phoneHtml(m, H, ctx, dq) {
-  const list = on('week-list'), tapped = list ? entryState().d : '';
-  const days = m.days, d = days.some(x => x.d === tapped) ? tapped : days.some(x => x.d === dq) ? dq : days.some(x => x.d === m.today) ? m.today : (days.find(hasItems) || days[0]).d;
+  const list = on('week-list');
+  const days = m.days, d = days.some(x => x.d === dq) ? dq : days.some(x => x.d === m.today) ? m.today : (days.find(hasItems) || days[0]).d;
   const x = days.find(z => z.d === d);
-  const dots = z => { const k = Math.min(4, z.letters.length + z.sits.length + z.dls.length); return `<span class="cal-dots" aria-hidden="true">${'<i></i>'.repeat(k)}</span>`; };
-  const says = z => [z.letters.length ? `${n(z.letters.length, 'testimony', 'testimonies')} due` : '', z.sits.length ? n(z.sits.length, 'hearing', 'hearings') : '', z.dls.length ? n(z.dls.length, 'deadline', 'deadlines') : ''].filter(Boolean).join(', ') || 'nothing';
-  const strip = `<nav class="cal-strip" aria-label="Days of the week">${days.map(z => `<a href="${esc(H.week(m.wk, { d: z.d }))}" ${list ? `data-jump="${z.d}"` : 'data-replace'}${z.d === d ? ' aria-current="true"' : ''}${z.d === m.today ? ' class="is-today"' : ''}>`
+  const dots = z => { const k = Math.min(4, z.letters.length + z.sits.length + z.dls.length + (list ? z.asks.length : 0)); return `<span class="cal-dots" aria-hidden="true">${'<i></i>'.repeat(k)}</span>`; };
+  const says = z => [z.letters.length ? `${n(z.letters.length, 'testimony', 'testimonies')} due` : '', z.sits.length ? n(z.sits.length, 'hearing', 'hearings') : '', z.dls.length ? n(z.dls.length, 'deadline', 'deadlines') : '', list && z.asks.length ? `${n(z.asks.length, 'ask', 'asks')} for a hearing` : ''].filter(Boolean).join(', ') || 'nothing';
+  const strip = `<nav class="cal-strip" aria-label="Days of the week">${days.map(z => `<a href="${esc(H.week(m.wk, { d: z.d }))}" ${list ? `data-jump="${z.d}"` : 'data-replace'}${list ? (z.d === m.today ? ' aria-current="date"' : '') : z.d === d ? ' aria-current="true"' : ''}${z.d === m.today ? ' class="is-today"' : ''}>`
     + `<span class="cal-sw">${esc(fmtDay(z.d, { weekday: 'short' }))}</span><span class="cal-sd">${esc(fmtDay(z.d, { day: 'numeric' }))}</span>${dots(z)}<span class="vh">, ${esc(fmtDay(z.d, { month: 'long' }))}${z.d === m.today ? ', today' : ''}: ${esc(says(z))}</span></a>`).join('')}</nav>`;
-  if (list) return `${strip}${weekListHtml(m, H, ctx, d)}`;
+  if (list) return `${strip}${weekListHtml(m, H, ctx)}`;
   return `${strip}<section class="cal-pday" aria-labelledby="calDayH"><h2 class="cal-pdh" id="calDayH">${esc(longDay(d))}${d === m.today ? '<span class="cal-tday">Today</span>' : ''}</h2>${dayList(x, H, ctx)}</section>`;
 }
 
@@ -327,7 +344,7 @@ function bindCal(root, ctx) {
   if (cur && side.scrollHeight > side.clientHeight) { const r = cur.getBoundingClientRect(), s = side.getBoundingClientRect(); if (r.bottom > s.bottom || r.top < s.top) side.scrollTop += r.top - s.top - 80; }
   // the teammate list closes after a pick
   root.querySelectorAll('details.cal-mate a').forEach(a => a.addEventListener('click', () => { a.closest('details').open = false; }));
-  if (on('week-list')) bindWeekList(root);
+  if (on('week-list')) bindWeekList(root, ctx);
   wireOnce();
 }
 // Once for the module: Escape and a click outside close an open teammate list (the frame leaves Escape to a page while a details.pop is open).

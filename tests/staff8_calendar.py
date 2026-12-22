@@ -221,23 +221,40 @@ def add_mate(pg, errs, bad, tag, who, phone, snap):
     ok(not s['open'] and s['hash'] == h and s['focus'] == 'SUMMARY', f"{tag} L1: Escape closes the fold and stays on the hearing (focus {s['focus']})")
 
 # ---- switch week-list: the phone's week as one list
-LIST = """() => { const h = [...document.querySelectorAll('main .cal-plist h2')], ids = [...document.querySelectorAll('main [id]')].map(e => e.id), cur = document.querySelector('main .cal-strip a[aria-current]');
-  const d = document.querySelector('#calDayH'), f = document.querySelector('main .cal-earlier');
-  return { days: h.map(x => x.closest('[data-day]').dataset.day), strip: document.querySelectorAll('main .cal-strip a').length, cur: cur?.dataset.jump, marked: d?.closest('[data-day]')?.dataset.day,
-    top: d ? Math.round(d.getBoundingClientRect().top) : null, y: Math.round(scrollY), end: Math.ceil(scrollY + innerHeight) >= document.documentElement.scrollHeight, focus: document.activeElement?.id || '', hash: location.hash, trail: history.length,
-    twice: ids.filter((x, i) => ids.indexOf(x) !== i), fold: f ? { open: f.open, said: f.querySelector('summary').innerText.trim(), days: [...f.querySelectorAll('[data-day]')].map(x => x.dataset.day) } : null }; }"""
-# a jump has landed: the day's heading is near the top, or the page cannot scroll further and the heading is on screen
-landed = lambda s: s['top'] is not None and (0 <= s['top'] < 120 or (s['end'] and 0 <= s['top'] < 844))
+LIST = """() => { const secs = [...document.querySelectorAll('main .cal-plist .cal-pday')], ids = [...document.querySelectorAll('main [id]')].map(e => e.id), f = document.querySelector('main .cal-earlier'), a = document.activeElement;
+  const strip = [...document.querySelectorAll('main .cal-strip a')];
+  return { days: secs.flatMap(x => x.dataset.days.split(' ')), strip: strip.length, cur: strip.filter(x => x.hasAttribute('aria-current')).map(x => x.dataset.jump + ' ' + x.getAttribute('aria-current')),
+    y: Math.round(scrollY), focus: a?.closest('.cal-pday')?.dataset.days || '', top: a?.closest('.cal-pday') ? Math.round(a.getBoundingClientRect().top) : null, tint: !!a?.classList.contains('cal-jumped'),
+    room: secs.filter(x => x.style.minHeight).length, hash: location.hash, trail: history.length, twice: ids.filter((x, i) => ids.indexOf(x) !== i),
+    runs: secs.filter(x => x.dataset.days.includes(' ')).map(x => x.innerText.trim()),
+    apart: secs.filter((x, i) => i && [x, secs[i - 1]].every(z => z.querySelector('.cal-run, .cal-none') && !z.querySelector('.cal-tday')) && x.parentElement === secs[i - 1].parentElement).length,
+    asks: strip.map(x => / for a hearing/.test(x.querySelector('.vh').textContent) ? x.dataset.jump : '').filter(Boolean),
+    askdays: secs.filter(x => x.querySelector('.cal-ask')).map(x => x.dataset.day),
+    lede: document.querySelector('main .lede')?.innerText || '',
+    fold: f ? { open: f.open, said: f.querySelector('summary').innerText.trim(), days: [...f.querySelectorAll('[data-days]')].flatMap(x => x.dataset.days.split(' ')) } : null }; }"""
+# each hearing row in the list says "We monitor it" exactly when it hears one bill and we only monitor that one (Mine)
+WATCH = """() => { const S = window.__staff8.ctx.S, num = x => x.replace(/\\s/g, ''); let said = 0; const wrong = [];
+  for (const a of document.querySelectorAll('main .cal-plist a.cal-hr')) { const nos = [...a.querySelectorAll('.cal-m .bn-no')].map(e => num(e.textContent.replace('·', '')));
+    const want = nos.length === 1 && S.bills.find(b => num(b.bill_number) === nos[0])?.position === 'monitor', has = a.innerText.includes('We monitor it');
+    if (has) said++; if (want !== has) wrong.push(nos.join() + (has ? ' says it' : ' does not')); }
+  return { said, wrong }; }"""
+# a jump has landed: the day asked for has the focus and the tint, and its heading is at the top of the screen
+landed = lambda s, d: d in s['focus'] and s['top'] is not None and 0 <= s['top'] <= 24 and s['tint']
+def tap(pg, d):
+    pg.tap(f'main .cal-strip a[data-jump="{d}"]'); pg.wait_for_timeout(1300); return pg.evaluate(LIST)
 def week_list(pg, errs, bad, tag, who, mate, snap):
     pg.evaluate(GO, '#/calendar'); s = pg.evaluate(LIST)
-    ok(len(s['days']) == s['strip'] >= 5 and s['cur'] == s['marked'] == THIS and s['fold'] is None and not s['twice'],
-       f"{tag} list: every day of the week is on the page, today marked, ids once ({s['days']}, marked {s['cur']}, twice {s['twice']})")
-    # ---- the strip jumps to a day without leaving a trail in Back
-    pg.click('main .cal-strip a:nth-child(5)'); pg.wait_for_timeout(1200); t = pg.evaluate(LIST)
-    ok(t['cur'] == t['marked'] == t['days'][4] and t['focus'] == 'calDayH' and landed(t) and t['y'] > s['y'] and t['hash'] == s['hash'] and t['trail'] == s['trail'] and not t['twice'],
-       f"{tag} list: tapping Friday scrolls to it, focus on its heading, no new step in Back ({t['cur']}, top {t['top']}, {t['hash']}, {t['trail']}/{s['trail']})")
-    pg.evaluate('() => window.__staff8.ctx.refresh()'); pg.wait_for_timeout(200); u = pg.evaluate(LIST)
-    ok(u['y'] == t['y'] and u['marked'] == t['marked'] and u['focus'] == 'calDayH', f"{tag} list: the minute's redraw keeps the place and the day ({t['y']} -> {u['y']}, {u['marked']})")
+    ok(len(s['days']) == s['strip'] >= 5 and s['cur'] == [THIS + ' date'] and s['fold'] is None and not s['twice'] and not s['room'],
+       f"{tag} list: every day of the week is on the page, only today marked, no added room on a plain visit ({s['days']}, {s['cur']}, room {s['room']})")
+    ok('deadline.' not in s['lede'] and not s['apart'] and s['asks'] == s['askdays'], f"{tag} list: no deadline sentence, empty days in a row are one line ({s['runs']}), the strip says the asks ({s['asks']})")
+    w = pg.evaluate(WATCH); ok(not w['wrong'], f"{tag} list: 'We monitor it' on the right hearings ({w['said']} said; {w['wrong'][:3]})")
+    # ---- the strip jumps to a day, also the last ones, without leaving a trail in Back
+    for d in (s['days'][-1], s['days'][2]):
+        t = tap(pg, d)
+        ok(landed(t, d) and t['cur'] == s['cur'] and t['hash'] == s['hash'] and t['trail'] == s['trail'] and not t['twice'],
+           f"{tag} list: tapping {d} puts its heading at the top, today still the one marked, no new step in Back (top {t['top']}, focus {t['focus']}, {t['trail']}/{s['trail']})")
+        pg.evaluate('() => window.__staff8.ctx.refresh()'); pg.wait_for_timeout(200); u = pg.evaluate(LIST)
+        ok(u['y'] == t['y'] and d in u['focus'] and u['room'] == t['room'], f"{tag} list: the minute's redraw keeps the place after that jump ({t['y']} -> {u['y']}, room {t['room']} -> {u['room']})")
     # ---- an item and Back: the same place
     pg.evaluate(GO, '#/calendar?who=everyone'); pg.evaluate(GO, '#/calendar')
     if pg.evaluate("() => !!document.querySelector('main .cal-plist a.cal-hr')"):
@@ -247,35 +264,60 @@ def week_list(pg, errs, bad, tag, who, mate, snap):
         z = pg.evaluate('() => Math.round(scrollY)')
         ok(r and '/hearing/' in r and back == '#/calendar' and abs(z - y) <= 2, f'{tag} list: Back from a hearing returns to the same place ({y} -> {z}, {back})')
     # ---- ?d= lands on its day
-    pg.goto(f'{BASE}/staff8.html?demo=1&as={who}#/calendar?d=2026-03-19'); pg.reload(); pg.wait_for_selector('html[data-ready]', timeout=60000); pg.evaluate(FONTS); pg.wait_for_timeout(500)
+    pg.goto(f'{BASE}/staff8.html?demo=1&as={who}#/calendar?d=2026-03-19'); pg.reload(); pg.wait_for_selector('html[data-ready]', timeout=60000); pg.evaluate(FONTS); pg.wait_for_timeout(700)
     s = pg.evaluate(LIST)
-    ok(s['cur'] == s['marked'] == '2026-03-19' and s['focus'] == 'calDayH' and landed(s) and s['y'] > 0, f"{tag} list: ?d= lands on Thursday ({s['marked']}, top {s['top']}, focus {s['focus']})")
+    ok(landed(s, '2026-03-19') and s['cur'] == [THIS + ' date'], f"{tag} list: ?d= lands on Thursday (top {s['top']}, focus {s['focus']})")
     # ---- the other views, this week and next, all on the page at once and as staff7 has them
     for v, wk in [('', ''), ('', NEXT), ('everyone', ''), ('everyone', NEXT), (mate, ''), (mate, NEXT)]:
         q = '&'.join(x for x in [f'who={v}' if v else '', f'w={wk}' if wk else ''] if x)
         h = '#/calendar' + (f'?{q}' if q else '')
         pg.evaluate(GO, h); check(pg, errs, bad, tag, h, True); same_week(pg, tag + ' list', v, wk)
+        t = pg.evaluate(LIST); ok(not t['apart'] and t['asks'] == t['askdays'] and len(t['days']) == t['strip'], f"{tag} list {h}: runs of empty days are one line ({t['runs']}), every day covered")
     if snap: pg.evaluate(GO, '#/calendar'); shot(pg, f'phone-list-{who}.png', full=True)
 
-def earlier(br, tag_w, w, hgt):
-    """The practice clock moved to Wednesday, so this week has days behind today."""
-    ctx = br.new_context(viewport={'width': w, 'height': hgt}); pg = ctx.new_page(); errs = []
+def moved(br, day, who, w=390, hgt=844, h='#/calendar'):
+    """A phone with the practice clock moved to another day of March."""
+    ctx = br.new_context(viewport={'width': w, 'height': hgt}, has_touch=True, is_mobile=True); pg = ctx.new_page(); errs = []
     pg.on('pageerror', lambda e, errs=errs: errs.append(str(e)))
-    def wed(route):
-        r = route.fetch(); route.fulfill(response=r, body=r.text().replace("'2026-03-16T09:00:00-10:00'", "'2026-03-18T09:00:00-10:00'"))
-    ctx.route('**/staff6/data.js*', wed)
-    pg.goto(f'{BASE}/staff8.html?demo=1&as=KR#/calendar'); pg.wait_for_selector('html[data-ready]', timeout=60000); pg.evaluate(FONTS); pg.wait_for_timeout(300)
-    s = pg.evaluate(LIST); f = s['fold']; T = f'{tag_w} KR on Wednesday'
-    ok(f and not f['open'] and f['said'].startswith('Earlier this week · ') and 'hearing' in f['said'] and f['days'] == [THIS, '2026-03-17'] and s['marked'] == s['cur'] == '2026-03-18' and s['days'][2] == '2026-03-18',
-       f"{T}: the earlier days sit behind one closed line, today marked ({f}, {s['marked']})")
-    pg.click('main .cal-strip a:nth-child(1)'); pg.wait_for_timeout(1200); t = pg.evaluate(LIST)
-    ok(t['fold']['open'] and t['marked'] == t['cur'] == THIS and t['focus'] == 'calDayH' and landed(t), f"{T}: tapping Monday opens the earlier days and goes there (top {t['top']})")
+    def clock(route):
+        r = route.fetch(); route.fulfill(response=r, body=r.text().replace("'2026-03-16T09:00:00-10:00'", f"'2026-03-{day}T09:00:00-10:00'"))
+    ctx.route('**/staff6/data.js*', clock)
+    pg.goto(f'{BASE}/staff8.html?demo=1&as={who}{h}'); pg.wait_for_selector('html[data-ready]', timeout=60000); pg.evaluate(FONTS); pg.wait_for_timeout(500)
+    return ctx, pg, errs
+
+def earlier(br):
+    # ---- the first screen: the next day peeks in above the tab bar
+    ctx, pg, errs = moved(br, 16, 'LR')
+    k = pg.evaluate("""() => ({ tue: document.querySelector('#calD-2026-03-17').getBoundingClientRect().top,
+      bar: Math.min(innerHeight, ...[...document.querySelectorAll('nav')].filter(e => getComputedStyle(e).position === 'fixed').map(e => e.getBoundingClientRect().top)) })""")
+    ok(k['tue'] + 24 < k['bar'], f"390x844 LR: Tuesday's heading shows above the tab bar ({k})"); ctx.close()
+    # ---- Wednesday: this week has days behind today
+    ctx, pg, errs = moved(br, 18, 'KR'); s = pg.evaluate(LIST); f = s['fold']; T = '390x844 KR on Wednesday'
+    ok(f and not f['open'] and f['said'].startswith('Earlier this week · ') and 'hearing' in f['said'] and f['days'] == [THIS, '2026-03-17'] and s['cur'] == ['2026-03-18 date'] and s['days'][2] == '2026-03-18',
+       f"{T}: the earlier days sit behind one closed line, today marked ({f}, {s['cur']})")
+    t = tap(pg, THIS)
+    ok(t['fold']['open'] and landed(t, THIS), f"{T}: tapping Monday opens the earlier days and goes there (top {t['top']})")
     pg.evaluate('() => window.__staff8.ctx.refresh()'); pg.wait_for_timeout(200); u = pg.evaluate(LIST)
     ok(u['fold']['open'] and u['y'] == t['y'], f"{T}: the minute's redraw leaves them open ({u['fold']['open']}, {t['y']} -> {u['y']})")
     r = pg.evaluate(CLICK, 'main .cal-earlier a.cal-hr'); back = pg.evaluate(BACK); pg.wait_for_timeout(300); v = pg.evaluate(LIST)
     ok(r and back == '#/calendar' and v['fold']['open'], f"{T}: Back from an earlier hearing finds them still open ({back}, {v['fold']['open']})")
     pg.evaluate(GO, '#/calendar?w=2026-03-09'); p = pg.evaluate(LIST)
-    ok(p['fold'] is None and len(p['days']) >= 5, f"{T}: a past week shows every day ({p['days']})")
+    ok(p['fold'] is None and len(p['days']) >= 5 and not any('yet' in x for x in p['runs']), f"{T}: a past week shows every day, and never says 'yet' ({p['days']}, {p['runs']})")
+    ok(not errs, f'{T}: no page error {errs[:1]}'); ctx.close()
+    # ---- empty earlier days (MR's Monday and Tuesday): no line to open, drawn when a jump asks
+    for how in ('tap', '?d='):
+        ctx, pg, errs = moved(br, 18, 'MR', h='#/calendar' if how == 'tap' else f'#/calendar?d={THIS}'); T = f'390x844 MR on Wednesday ({how})'
+        if how == 'tap':
+            s = pg.evaluate(LIST); ok(s['fold'] is None and s['days'][0] == '2026-03-18', f"{T}: empty earlier days are not drawn ({s['days']})")
+            tap(pg, '2026-03-17')
+        t = pg.evaluate(LIST)
+        ok(t['days'][:2] == [THIS, '2026-03-17'] and t['runs'][:1] == ['Monday to Tuesday: nothing'] and landed(t, THIS), f"{T}: the jump draws their one line and lands on it (top {t['top']}, {t['runs']})")
+        pg.evaluate('() => window.__staff8.ctx.refresh()'); pg.wait_for_timeout(200); u = pg.evaluate(LIST)
+        ok(u['y'] == t['y'] and u['days'] == t['days'], f"{T}: and the minute's redraw keeps it ({t['y']} -> {u['y']})")
+        ok(not errs, f'{T}: no page error {errs[:1]}'); ctx.close()
+    # ---- Saturday: no day is left from today on
+    ctx, pg, errs = moved(br, 21, 'KR'); s = pg.evaluate(LIST); T = '390x844 KR on Saturday'
+    ok(s['fold'] and s['fold']['open'] and len(s['days']) == s['strip'], f"{T}: the week's days start open ({s['fold']})")
     ok(not errs, f'{T}: no page error {errs[:1]}'); ctx.close()
 
 if SHOTS: os.makedirs(SHOT_DIR, exist_ok=True)
@@ -287,7 +329,7 @@ with sync_playwright() as p:
             tag, mate = f'{w}x{hgt} {who}', ('JS' if who != 'JS' else 'KR')
             snap = SHOTS and (w, hgt) in ((1440, 900), (390, 844))
             size = 'laptop' if w >= 900 else 'phone'
-            ctx = br.new_context(viewport={'width': w, 'height': hgt}); errs = []; bad = []
+            ctx = br.new_context(viewport={'width': w, 'height': hgt}, has_touch=phone); errs = []; bad = []
             def block(route, bad=bad):
                 u = route.request.url
                 if 'fonts.g' in u: return route.continue_()
@@ -419,7 +461,7 @@ with sync_playwright() as p:
                        f"{tag} C3 and C2 on the phone ({k['lede']} ;; {k['ap']})")
             add_mate(pg, errs, bad, tag, who, phone, snap and who == 'NT')
             ctx.close()
-    earlier(br, '390x844', 390, 844)
+    earlier(br)
     # R-431 final fix round (LETTER group), F7: a letter whose team time has gone ('now') is coral on the Calendar too, as its due box and
     # Home say it, however far the Capitol's deadline is (Kevin's SB 3076: his time went Sun 4:00 PM; the Capitol's deadline is today 2:00 PM)
     for w, hgt in [(1440, 900), (390, 844)]:
