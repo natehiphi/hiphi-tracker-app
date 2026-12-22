@@ -275,7 +275,7 @@ function drawBar() {
 let pen = null;
 function fitBox(box) {
   if (!box || !box.offsetWidth) return;   // not on screen (a phone's bar; the bar's box on Search's own page)
-  const s = getComputedStyle(box), room = box.clientWidth - parseFloat(s.paddingLeft) - parseFloat(s.paddingRight);
+  const s = getComputedStyle(box), room = ['paddingLeft', 'paddingRight', 'borderLeftWidth', 'borderRightWidth'].reduce((n, k) => n - parseFloat(s[k]), box.offsetWidth);   // from the outer width: newer Chromes (157 on) leave an input's padding out of clientWidth, older ones count it (R-435)
   pen ||= document.createElement('canvas').getContext('2d');
   if (!pen) return;
   pen.font = `${s.fontStyle} ${s.fontWeight} ${s.fontSize} ${s.fontFamily}`;
