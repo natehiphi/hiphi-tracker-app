@@ -22,7 +22,10 @@ import { rankIssues } from '../staff7/bill_issues.js';
 import { matchWords, norm } from '../staff7/find.js';
 import { eCig } from '../staff7/issues.js';
 import { esc, ic, btn, pill, posPill, posWords, stateOf, stateMark, mark, toneOf, shownStep, stepAt, nowOf, nowWords, stepWhen, heldOf, isOffered, heldMark, leftSpan, dayTime, avatar, section, kv, quiet } from './parts.js';
-import { and, cmteFull, cmteRow, atWords, stands, track } from './bill_track.js';
+import { and, cmteFull, cmteRow, atWords, stands, track, cmteNow } from './bill_track.js';
+import { legHref } from './lawmaker_parts.js';
+import { phoneHref } from '../staff7/leg_data.js';
+import { on } from './switches.js';
 import { approves } from './letter_stages.js';
 import { openSteps, stayHTML } from './team_kit.js';   // R-431 last pass (X8): what a lead change leaves where it was, in Team's own words
 
@@ -285,10 +288,19 @@ export function askDoor(b) {
   const pc = heldFor('bill', b.id); if (pc && (String(pc.fields?.public_action || '').trim() || pc.proposed_by !== S.me?.id)) return '';
   return `<p class="bw-ask">${btn({ label: 'Write the public ask', kind: 'link', href: `#/public/bill/${enc(billRef(b))}?ask=1` })}</p>`;
 }
+// hearing-chair (R-434, task T16): who chairs the committee that has the bill now, with the office phone; the name opens the lawmaker's page (their
+// email, room and our talks with them). Always with the committee's code ("TRN chair"): the line above names the committees that come after. The hearing's page says the same (calendar_pages.js).
+function chairLine(b) {
+  if (!on('hearing-chair')) return '';
+  const codes = cmteNow(b), cs = codes.flatMap(code => (S.committeeMembers || []).filter(m => m.committee === code && m.role === 'chair').map(m => ({ code, l: (S.legislators || []).find(l => l.id === m.legislator_id) }))).filter(x => x.l);
+  if (!cs.length) return '';
+  const one = ({ code, l }) => `<span class="bw-ch"><span class="bw-chn"><span class="bw-chl">${esc(code)} chair</span> <a href="${esc(legHref(l))}">${esc(l.name)}</a></span>${l.phone ? ` <a class="bw-tel" href="${esc(phoneHref(l))}" aria-label="Call ${esc(l.name)} at ${esc(l.phone)}">${ic('phone')}<span class="bw-no">${esc(l.phone)}</span></a>` : ''}</span>`;
+  return `<p class="bw-chair">${cs.map(one).join('')}</p>`;
+}
 export function whereHTML(b, ctx) {
   const s = stands(b), also = s.also ? `<p class="bw-l2">Its companion <a href="#/bill/${esc(billRef(s.also))}">${esc(nameWords(s.also))} · ${esc(billNo(s.also))}</a> is still moving.</p>` : '';
   return `<section class="box bill-where" aria-labelledby="b8WhereH">${boxTop('b8WhereH', 'Where it stands', s.mark ? mark(s.mark, s.markWords || '') : '')}`
-    + `<p class="bw-l1">${esc(s.l1)}</p>${s.mark === 'hearing' ? askDoor(b) : ''}${s.l2 ? `<p class="bw-l2">${esc(s.l2)}</p>` : ''}${also}${trackHTML(track(b))}${nextHTML(b, ctx)}</section>`;
+    + `<p class="bw-l1">${esc(s.l1)}</p>${s.mark === 'hearing' ? askDoor(b) : ''}${s.l2 ? `<p class="bw-l2">${esc(s.l2)}</p>` : ''}${chairLine(b)}${also}${trackHTML(track(b))}${nextHTML(b, ctx)}</section>`;
 }
 
 // ---------------------------------------------------------------------------------- Hearings: coming (with our letter's state), then past (with outcomes)

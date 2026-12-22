@@ -185,7 +185,7 @@ export function hearingHtml(ctx, hm, who) {
     return `<div class="cal-cm"><h4>${esc(cfull(code))}</h4>${kv(lead.map(([r, l]) => [r, `${leg(l)}${contact(l) ? ` <span class="sub">${contact(l)}</span>` : ''}`]))}`
       + `${rest.length ? `<p class="cal-cm-m"><span class="sub">Members</span> ${rest.map(leg).join(', ')}</p>` : ''}</div>`;
   }).join('');
-  const bg = `${issueList}<h3 class="kick cal-h3">Also on this agenda</h3>${others}${people ? `<h3 class="kick cal-h3">The committee</h3>${people}` : ''}`;
+  const bg = `${issueList}<h3 class="kick cal-h3">Also on this agenda</h3>${others}${people ? `<h3 class="kick cal-h3">${chairs.length ? 'The rest of the committee' : 'The committee'}</h3>${people}` : ''}`;
   const top = `<article class="cal-pg cal-hearing">${backBar(ctx)}<p class="kick">${esc(kicker)}</p><h1 class="page-h">${esc(cmte)}</h1>${note}`;
   const count = all.length > 1 ? `${all.length} bills` : null;
 

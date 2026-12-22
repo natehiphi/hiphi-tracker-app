@@ -27,6 +27,11 @@
 .bill8 .bill-where { container: bwhere / inline-size; }
 .bill8 .bw-l1 { max-width: 46em; font-size: var(--t-20); line-height: 1.4; text-wrap: pretty; }
 .bill8 .bw-l2 { max-width: 56em; margin-top: var(--s1); color: var(--mut); text-wrap: pretty; }
+.bill8 .bw-chair { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--s4); margin-top: var(--s1); }   /* the committee's chair and office phone (switch hearing-chair, R-434) */
+.bill8 .bw-chl { color: var(--mut); }
+.bill8 .bw-chn { display: inline-flex; align-items: center; gap: var(--s2); }
+.bill8 .bw-ch { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 0 var(--s3); }
+.bill8 .bw-ch a { display: inline-flex; align-items: center; gap: 6px; min-height: var(--tap); white-space: nowrap; }
 /* R-431 re-score P5: the quiet way from the hearing line to the public ask (bill_view.js askDoor) */
 .bill8 .bw-ask { margin-top: var(--s1); }
 .bill8 .bw-ask .btn.link { padding-left: 0; }
@@ -147,6 +152,11 @@
   .bill8 .bh-no { font-size: var(--t-20); }
   .bill8 .bh-lede { font-size: var(--t-17); }
   .bill8 .bw-l1 { font-size: var(--t-17); font-weight: 600; }
+  .bill8 .bw-tel { justify-content: center; min-width: var(--tap); }   /* a phone: the icon alone calls, as in the Directory (reachIcons); the number is on the lawmaker's page */
+  .bill8 .bw-no { display: none; }
+  .bill8 .bw-ch { flex-wrap: nowrap; gap: 0; }
+  .bill8 .bw-chl { flex: none; }
+  .bill8 .bw-chn a { white-space: normal; }
   .bill8 .b8-log > li { grid-template-columns: 56px minmax(0, 1fr); }
   .bill8 .b8-lets > li { grid-template-columns: minmax(0, 1fr); gap: var(--s1); }
   .bill8 .b8-notes > li { grid-template-columns: minmax(0, 1fr); }

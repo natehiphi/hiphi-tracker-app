@@ -50,6 +50,10 @@ with sync_playwright() as p:
                 if q: ok(not s['n'] and s['bgChair'], f'{k}: switched off, the chair is in Background as before', str(s)); continue
                 ok(s['shown'] and s['n'] == (2 if k == 'joint' else 1) and s['h'] == ('The chairs' if k == 'joint' else 'The chair'), f'{w} {k}: the chair is named in the open', str(s))
                 ok(s['tel'] == s['n'] and s['tall'], f'{w} {k}: with a phone number, 44px tall', str(s)); ok(not s['bgChair'] and s['vice'], f'{w} {k}: said once; the vice chair stays in Background', str(s)); ok(not s['wide'], f'{w} {k}: no sideways scroll')
+            for no, want in (('SB3234', 1), ('HB2121', 2), ('SB2175', 1)):   # a hearing ahead, a joint one, waiting for a hearing
+                pg.evaluate("h => { location.hash = h; }", f'#/bill/{no}'); pg.wait_for_function("n => document.querySelector('main .bill-where') && location.hash.endsWith(n)", arg=no); pg.wait_for_timeout(400)
+                s = pg.evaluate("() => { const c = document.querySelector('.bill-where .bw-chair'); return { n: c ? c.querySelectorAll('a[href^=\"#/lawmaker/\"]').length : 0, tel: c ? c.querySelectorAll('a[href^=\"tel:\"]').length : 0, tall: !c || [...c.querySelectorAll('a')].every(a => a.getBoundingClientRect().height >= 43.5), wide: document.documentElement.scrollWidth > innerWidth }; }")
+                ok((s['n'], s['tel']) == ((0, 0) if q else (want, want)) and s['tall'] and not s['wide'], f"{w}{q} {no}: {'no chair on the bill page, as before' if q else 'the bill page names the chair and the phone'}", str(s))
             ok(not errs, f'{w}{q}: no page error', str(errs)); pg.close()
     elif part == 'live':
         from fake_supa import install
