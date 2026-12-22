@@ -458,11 +458,12 @@ export function weekHTML(ctx, { h = 3, cap: CAP = 3, t = null, waiting = false }
     + `<p class="wk-all">${btn({ label: 'Open the week', kind: 'link', href: '#/calendar' })}</p>`;
 }
 /** teamHTML(ctx) -> the one Team line; it opens Team (#/team). With team-first (R-434) its two halves are two links on two lines: the late
- *  steps open Team, and the bills nobody leads open the first of them (a laptop shows it beside the list), which were below the fold. */
+ *  steps open Team, and the bills nobody leads open that group: a laptop the first of them, its
+ *  sheet beside the list; a phone the list itself at "No lead yet", since one bill's page would not say there is another. */
 export function teamHTML(ctx) {
   const line = teamOf(ctx);
   if (on('team-first') && line) {
-    const { parts, late, first: id } = teamMemo, hrefs = [late ? '#/team' : null, id != null ? `#/team/bill/${enc(id)}` : null].filter(Boolean);
+    const { parts, late, first: id } = teamMemo, hrefs = [late ? '#/team' : null, id != null ? (ctx.phone ? '#/team?leads=1' : `#/team/bill/${enc(id)}`) : null].filter(Boolean);
     return `<p class="home-team">${parts.map((words, k) => `<a href="${hrefs[k]}">${esc(words)}</a>`).join('\n')}</p>`;
   }
   return `<p class="home-team"><a href="#/team">${esc(line || 'None of your teammates’ steps is late or due within a day')}</a></p>`;

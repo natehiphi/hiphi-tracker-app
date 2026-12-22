@@ -524,9 +524,15 @@ with sync_playwright() as p:
                 if off:
                     ok(len(ls) == 1 and ls[0][1] == '#/team' and re.match(r'^\d+ of your teammates’ steps are late or due within a day · 2 bills have no lead$', ls[0][0]), f'{T}: one line, one link to Team, as before [{ls}]')
                 else:
-                    ok(len(ls) == 2 and t['text'].startswith(tuple('123456789')) and re.match(r'^\d+ of your teammates’ steps are late or due within a day$', ls[0][0]) and ls[0][1] == '#/team' and ls[1][0] == '2 bills have no lead' and ls[1][1].startswith('#/team/bill/'), f'{T}: two links, the late steps and the bills with no lead [{[x[:2] for x in ls]}]')
+                    ok(len(ls) == 2 and t['text'].startswith(tuple('123456789')) and re.match(r'^\d+ of your teammates’ steps are late or due within a day$', ls[0][0]) and ls[0][1] == '#/team' and ls[1][0] == '2 bills have no lead' and (ls[1][1] == '#/team?leads=1' if w < 500 else ls[1][1].startswith('#/team/bill/')), f'{T}: two links, the late steps and the bills with no lead [{[x[:2] for x in ls]}]')
                     ok(len(ls) == 2 and ls[1][2] >= ls[0][3] - 1 and (w > 500 or min(x[4] for x in ls) >= 43.5), f'{T}: on two lines, 44px targets on a phone [{[x[2:] for x in ls]}]')
-                    if len(ls) == 2:
+                    if len(ls) == 2 and w < 500:   # a phone: the list itself at No lead yet, both bills in view, on a second press too
+                        for turn in (1, 2):
+                            pg.locator('.home-team a').nth(1).click(); pg.wait_for_selector('#teamLeadH'); pg.wait_for_timeout(1200)
+                            y = pg.evaluate("() => [document.querySelector('#teamLeadH'), ...document.querySelectorAll('#teamMoreLeadL a')].map(e => { const r = e.getBoundingClientRect(); return [r.top, r.bottom]; })")
+                            ok(len(y) == 3 and y[0][0] >= 0 and y[-1][1] <= hh - 60, f'{T}: press {turn}, the list opens at No lead yet with both bills in view [{y}]')
+                            pg.go_back(); pg.wait_for_selector('.home-team a'); pg.wait_for_timeout(500)
+                    elif len(ls) == 2:
                         pg.locator('.home-team a').nth(1).click(); pg.wait_for_selector('.team-sheet'); pg.wait_for_timeout(1500); a = pg.evaluate(AT)
                         seen = lambda b: b and b[0] >= 0 and b[1] <= a['vh']
                         ok(a['hash'] == ls[1][1] and a['h'] == 'Nobody leads this bill.' and a['side'] <= 0 and (w < 900 or (seen(a['row']) and a['sheet'][0] >= 0)), f'{T}: it opens the first bill with no lead, its row and sheet in view on a laptop [{a}]')

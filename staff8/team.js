@@ -239,16 +239,18 @@ function onePage(rt, ctx) {
     html = `<div class="wrap team">${backBar(ctx)}<header class="team-head"><div><h1 class="page-h">Team</h1><p class="lede">${esc(headline(rows.length, leads.length))}</p></div>${teamTabs('one')}</header>`
       + (phone ? `<div class="team-list">${list}</div>${none}` : `<div class="team-cols"><div class="team-list">${list}</div>${sheet ? `<article class="team-sheet" aria-labelledby="teamSheetH">${sheet}</article>` : none}</div>`) + '</div>';
   }
-  return { title, name: alone ? (r ? 'the step' : x ? 'the bill' : 'Team') : 'Team', html, bind: root => { bind(root, ctx, { r, x }); if (on('team-first')) showPicked(root, ctx, x && kind ? x.id : ''); } };
+  return { title, name: alone ? (r ? 'the step' : x ? 'the bill' : 'Team') : 'Team', html, bind: root => { bind(root, ctx, { r, x }); if (on('team-first')) showPicked(root, ctx, phone ? (rt.q?.get('leads') && !kind ? 'leads' : '') : x && kind ? x.id : ''); } };
 }
 
 // team-first: a laptop opening a bill nobody leads (Home's second Team link) has its row under the late steps, so the page scrolls just far
-// enough to show it. Once per opening: the minute's redraw leaves the reader where they are.
+// enough to show it; a phone (#/team?leads=1) goes to the group "No lead yet" itself. Once per opening (one entry in Back's trail): the minute's redraw
+// leaves the reader where they are, and pressing the link again later shows it again.
 function showPicked(root, ctx, id) {
-  const first = ui.seen !== id; ui.seen = id;
-  if (!id || !first || ctx.phone) return;
+  const key = `${history.state?.t8}|${id}`, first = ui.seen !== key; ui.seen = key;
+  if (!id || !first) return;
   // worked out from the row's place on the page, not from where the page is now: it may still be gliding up from the link pressed on Home
   setTimeout(() => {
+    if (ctx.phone) { root.querySelector('#teamLeadH')?.scrollIntoView({ block: 'start', behavior: 'instant' }); return; }
     const row = root.querySelector('.team-list a.team-row[aria-current="true"]'); if (!row) return;
     const top = Math.ceil(row.getBoundingClientRect().bottom + scrollY + 16 - innerHeight);
     if (top > 0) scrollTo({ top, behavior: 'instant' });
