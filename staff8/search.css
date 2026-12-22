@@ -51,6 +51,8 @@
 .search .sr-s, .fp .sr-s { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; color: var(--mut); font-size: var(--t-16); line-height: 1.4; }
 .search .sr-r { flex: none; margin-left: var(--s2); }
 .search .sr-pw { display: none; }
+/* a Capitol word (R-434 word-dates): on Search the meaning is the answer, so it is never cut; the panel under the box keeps one line */
+.search .sr-row[data-k="word"] .sr-s { display: block; overflow: visible; white-space: normal; }
 .search mark, .fp mark { background: var(--ysoft); color: inherit; border-radius: 2px; box-shadow: 0 0 0 1px var(--ysoft); }
 .search .sr-n mark, .fp .sr-n mark { box-shadow: none; }   /* a clamped name: a mark on the hidden line must not show its edge */
 .search .kd, .fp .kd { white-space: nowrap; }

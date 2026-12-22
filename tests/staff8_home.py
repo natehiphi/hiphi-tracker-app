@@ -447,7 +447,7 @@ with sync_playwright() as p:
         H_TAGS = "() => [...document.querySelectorAll('main .home-tag')].map(e => e.textContent.trim())"
         tg = pg.evaluate(H_TAGS); ok(not tg, f"{T} L2 JM: no stop tag is left on his Home {tg}")
         pg.goto(f'{BASE}/staff8.html?demo=1&as=JS&home={var}#/'); pg.wait_for_selector('html[data-ready]', timeout=60000); pg.wait_for_timeout(250)
-        c = pg.evaluate(G_HOME); lm = re.search(r'Ask for a hearing on Wildfire hazard map and brush clearing · SB 11 by (.+?), or it stops for the year\.', nb(c['lede']))
+        c = pg.evaluate(G_HOME); lm = re.search(r'Ask for a hearing on Wildfire hazard map and brush clearing · SB 11 by (.+?)\. It stops for the year if it is not heard by \w+, \w+ \d+\.', nb(c['lede']))
         ask = pg.evaluate("() => { const x = window.__staff8.ctx.steps().find(s => s.kind === 'ask' && /SB 11\\b/.test(s.no)); return x ? x.id : ''; }")
         # the tag goes with the ask step: on Jess's row for it (the List's row, or a Then row), in staff7's words; a FIRST card carries none (the lede says it)
         tr = pg.evaluate("id => { const li = [...document.querySelectorAll('main [data-list=\"todo\"] > li')].find(l => l.dataset.id === id); return li ? ((li.querySelector('.home-tag') || {}).textContent || 'no tag').trim() : null; }", ask) if ask else None
