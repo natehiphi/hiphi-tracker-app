@@ -165,7 +165,9 @@ function issueOpts(f, m) {
     + (match.length ? `<optgroup label="Matches this bill">${match.map(o).join('')}</optgroup>` : '')
     + (near.length ? `<optgroup label="Same topic">${near.map(o).join('')}</optgroup>` : '') + `<optgroup label="All issues">${rest.map(o).join('')}</optgroup>`;
 }
-const posHint = pos => (pos === 'monitor' ? 'Watching, no stance yet.' : '');
+// R-434 sort-watch: what the new button does is said here, in view above the dock on arrival (under the form the dock covered it), and with a
+// side picked it says that side is not saved, so Support is never dropped without a word
+const posHint = pos => on('sort-watch') ? (pos === 'monitor' ? 'No stance yet. “Only watch it” needs no issue.' : '“Only watch it” saves Monitor instead.') : pos === 'monitor' ? 'Watching, no stance yet.' : '';
 const trackNote = (f, me) => f.canTrack ? (f.issue && !f.issue.published_at ? `${eCig(f.issue.name)} is a draft: only the team sees it until ${me?.is_admin ? 'you publish' : (adminFirst() || 'an admin') + ' publishes'} it.` : 'Only the team sees it. It is not on the public site until someone publishes it.') : 'Choose an issue, or No issue yet, to track it.';
 const field = (id, lab, opts, after = '') => `<div class="sort-f"><label for="${id}">${lab}</label><select id="${id}">${opts}</select>${after}</div>`;
 function decideHTML(m, me) {
@@ -173,13 +175,13 @@ function decideHTML(m, me) {
   const pos = D.POS_OPTS.map(([v, l]) => `<option value="${esc(v)}"${f.pos === v ? ' selected' : ''}>${esc(and(l))}</option>`).join('');
   const camps = (S.campaigns || []).map(c => `<option value="${esc(c.id)}"${f.campId === c.id ? ' selected' : ''}>${esc(and(D.cname(c)))}</option>`).join('') + `<option value=""${f.campId === '' ? ' selected' : ''}>No coalition</option>`;
   const lead = `<option value=""${f.leadId ? '' : ' selected'}>No lead yet</option>` + D.people(me).map(p => `<option value="${esc(p.id)}"${f.leadId === p.id ? ' selected' : ''}>${esc(p.label)}</option>`).join('');
-  const other = m.also.length ? `Off everyone’s list, including ${and(m.also.map(D.cname).join(' and '))}’s.` : '';
+  const other = m.also.length ? `${on('sort-watch') ? 'Not for us: off' : 'Off'} everyone’s list, including ${and(m.also.map(D.cname).join(' and '))}’s.` : '';
   return `<div class="sort-decide" id="sortDecide"><div class="sort-fields">`
     + field('sortPos', 'Position', pos, `<p class="sort-hint" id="sortPosHint">${esc(posHint(f.pos))}</p>`)
     + field('sortIss', 'Issue', issueOpts(f, m), `<p class="sort-hint"><a id="sortNewIssue" href="#/issues/new">No issue fits? Make a new issue</a></p>`)
     + field('sortCamp', 'Coalition', camps)
     + field('sortLead', 'Lead', lead, `<p class="sort-hint" id="sortLeadWhy"${f.why ? '' : ' hidden'}>${esc(f.why ? and(f.why) + '.' : '')}</p>`)
-    + `</div><p class="sort-hint" id="sortTrackNote">${esc(and(trackNote(f, me)))}</p>${on('sort-watch') ? '<p class="sort-hint" id="sortWatchNote">Only watch it: no side taken, and no issue needed.</p>' : ''}<p class="sort-hint" id="sortNotNote"${other ? '' : ' hidden'}>${esc(other)}</p></div>`;
+    + `</div><p class="sort-hint" id="sortTrackNote">${esc(and(trackNote(f, me)))}</p><p class="sort-hint" id="sortNotNote"${other ? '' : ' hidden'}>${esc(other)}</p></div>`;
 }
 // the ways to decide (three; four with sort-watch), docked at the card's foot (sticky, as public mode docks its buttons), so they are in view on arrival on a
 // laptop and on a phone; the keys are named once, in a quiet line a phone leaves out (the buttons keep aria-keyshortcuts)
@@ -187,7 +189,7 @@ function dockHTML(m, me) {
   const f = D.fieldsOf(m, me);
   return `<div class="sort-dock" id="sortDock">`
     + `<button class="btn filled" type="button" id="sortTrack" aria-keyshortcuts="T" aria-describedby="sortTrackNote"${f.canTrack ? '' : ' disabled'}>${ic('bookmark')}<span>Track</span></button>`
-    + (on('sort-watch') ? `<button class="btn quiet" type="button" id="sortWatch" aria-keyshortcuts="W" aria-describedby="sortWatchNote"><span>Only watch it</span></button>` : '')
+    + (on('sort-watch') ? `<button class="btn quiet" type="button" id="sortWatch" aria-keyshortcuts="W" aria-describedby="sortPosHint"><span>Only watch it</span></button>` : '')
     + `<button class="btn quiet" type="button" id="sortNot" aria-keyshortcuts="N"><span>Not for us</span></button>`
     + `<button class="btn link" type="button" id="sortSkip" aria-keyshortcuts="S"><span>Skip for now</span></button>`
     + `${keysOn() ? `<p class="sort-keys">Keys: T, ${on('sort-watch') ? 'W, ' : ''}N, S</p>` : ''}</div>`;

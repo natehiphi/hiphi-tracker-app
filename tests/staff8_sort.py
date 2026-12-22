@@ -166,13 +166,13 @@ def behave(pg, errs, bad, tag, w, phone, who):
     elif not phone:
         ok(v['shown'] == v['all'] and not v['btn'], f"{tag} #/sort on a laptop: every row is in the list's own scroll ({v['shown']} of {v['all']}), no Show all")
     # ---- the fields change the decision; then Track
-    ok(a['fields'][0] == 'monitor' and a['posHint'] == 'Watching, no stance yet.', f"{tag} {a['no']}: Position starts on Monitor, with its hint")
+    ok(a['fields'][0] == 'monitor' and a['posHint'] == 'No stance yet. “Only watch it” needs no issue.', f"{tag} {a['no']}: Position starts on Monitor, with its hint")
     pg.select_option('#sortPos', 'support')
     if not a['track']: pg.select_option('#sortIss', 'none')
     lead = pg.evaluate("() => [...document.querySelectorAll('#sortLead option')].filter(o => o.value).map(o => o.value)[1]")
     pg.select_option('#sortLead', lead); pg.wait_for_timeout(100)
     b = pg.evaluate(LOOK)
-    ok(b['posHint'] == '' and b['track'] is True and b['why'] == '' and b['fields'][3] == lead and 'Only the team sees it' in b['note'], f"{tag} {a['no']}: picks change the fields in place (Support, a lead of my choosing; Track can be pressed; {b['note'][:40]!r})")
+    ok(b['posHint'] == '“Only watch it” saves Monitor instead.' and b['track'] is True and b['why'] == '' and b['fields'][3] == lead and 'Only the team sees it' in b['note'], f"{tag} {a['no']}: picks change the fields in place (Support, a lead of my choosing; Track can be pressed; {b['note'][:40]!r})")
     pg.locator('#sortTrack').click(); pg.wait_for_timeout(500)
     c = pg.evaluate(LOOK); t = pg.evaluate(TOAST); bill = pg.evaluate(BILL, a['no'])
     one = a['listN'] == 1   # a sorter with one bill to sort (KV): after it, "All sorted"; Skip and the keys have nowhere else to go
