@@ -153,6 +153,7 @@
 .bl-person .bl-go{margin-left:36px}
 .bd-way{grid-template-columns:repeat(2,minmax(0,1fr));border-radius:var(--r2);overflow:hidden}
 .bd-way>*,.bd-way:has(em)>*{height:auto;min-height:56px;padding:8px 14px;border-radius:0;align-content:center}
+.bd-way [aria-pressed=true] em{display:none}      /* the first field under it says the same number */
 .bd-cols{grid-template-columns:minmax(0,1fr);gap:var(--s3)}
 .lab h2,.bl-list .lab h2,.lab.bd-rule h2{padding-top:0}
 .lab.bd-rule{margin-bottom:var(--s3)}

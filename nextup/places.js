@@ -42,7 +42,7 @@ const dueBy = j => j.kind === 'check' ? `heard ${M.when(j.start)}` : `${j.late ?
 const todo = j => { const d = M.due(j), t = M.kind(j).title; return j.kind === 'check' ? `${t} It was heard ${M.when(j.start)}` : j.late ? `${t}, accepted until ${M.when(d.t)}` : `${t} by ${M.when(d.t)}`; };
 // Time left always says until what.
 const inTime = t => M.left(t).replace(/ left$/, '');
-const closes = t => `The Capitol closes at ${M.time(t)}, in ${inTime(t)}`;
+const closes = t => `The Capitol closes in ${inTime(t)}`;      // the hour itself stands in the line above
 const wrote = j => /approve|second/.test(j.kind) && j.by ? `${you(j.by)} wrote it` : '';
 const after = (j, bare) => { const d = M.due(j), cap = d.then ? `The Capitol’s deadline is ${M.when(d.then)}` : '';
   return j.kind === 'check' ? '' : j.late ? [wrote(j), 'Late, but the Capitol still accepts it'].filter(Boolean).join('<br>') : M.asking(j) ? `${M.lost(j.bill) && !bare ? M.lostSays(j.bill) + '<br>' : ''}Or it stops${d.then ? ' ' + M.date(d.then) : ''}` : [wrote(j), !M.isToday(j) ? cap : d.whose === 'capitol' ? closes(d.t) : `Due in ${inTime(d.t)}`, M.isToday(j) ? cap : ''].filter(Boolean).join('<br>'); };
@@ -265,9 +265,9 @@ const nudge = j => M.has(j) ? '' : j.nudged ? `<p class="p-did" tabindex="-1" da
 // What is late, in one line: past the Capitol's own deadline, or past the team's.
 const LATE = { approve: () => 'Read it today', second: () => 'Read it today', write: j => `Send it to ${M.approver(j)} today`, fix: j => `Send it to ${M.approver(j)} today`, ask: () => 'Ask today', vote: () => 'Ask today', position: () => 'Choose today', assign: () => 'Choose today', file: () => 'File it today' };
 // Your own is told as what to do; somebody else's as how it stands, with who can help.
-const lateSays = j => j.late ? `Past the Capitol’s deadline, accepted until ${M.when(j.cap)}` : M.has(j) ? `Late. ${(LATE[j.kind] || LATE.file)(j).replace(/ today$/, M.dayOf(j.cap) <= 0 ? ' now' : ' today')}` : /write|fix/.test(j.kind) && M.readers(j) ? `Late. ${esc(M.holder(j))} ${isDoing(j)}, then ${M.readers(j)} can approve it` : M.asking(j) || j.missed == null ? `Late. ${esc(M.holder(j))} ${isDoing(j)}` : `Late. ${M.whyBehind(j)}`;
-const rankOf = j => j.late ? 0 : j.behind ? 1 : 2, sooner = (a, b) => rankOf(a) - rankOf(b) || M.due(a).t - M.due(b).t;
-// One person: what they hold, their soonest deadline large, and what is late under it. Past the Capitol's deadline comes first of all.
+const lateSays = j => j.late ? `Past the Capitol’s deadline, accepted until ${M.when(j.cap)}` : M.has(j) ? `Late. ${(LATE[j.kind] || LATE.file)(j).replace(/ today$/, M.dayOf(j.cap) <= 0 ? ' now' : ' today')}` : /write|fix/.test(j.kind) && M.readers(j) ? `Late. Then ${M.readers(j)} can approve it` : M.asking(j) || j.missed == null ? `Late. ${esc(M.holder(j))} ${isDoing(j)}` : `Late. ${M.whyBehind(j)}`;
+const rankOf = j => j.late ? 0 : j.behind ? 1 : 2, sooner = (a, b) => M.due(a).t - M.due(b).t || rankOf(a) - rankOf(b);
+// One person: what they hold, their soonest deadline large, and what is late under it. In the order of the clock.
 const man = ({ p, l }) => { const me = p === M.me(), k = led(p).length, head = `<button type="button" class="p-man-name" ${does('leaf', 'person', p)}><b>${me ? 'You' : esc(p)}</b> <span>${l.length ? few(l.length, 'job') : 'Nothing waiting'}, leads ${k || 'no bills'}</span>${line('next', 24)}</button>`;
   if (!l.length) return `<li class="p-man p-still">${head}</li>`;
   const by = l.slice().sort(sooner), j = by[0], d = M.due(j), late = by.filter(x => x.late || x.behind), x = late[0];

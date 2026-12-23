@@ -42,7 +42,7 @@ ul,ol{list-style:none;padding:0;margin:0}
 
 /* the two areas below; who leads and the talking points come before the bills */
 .is-two{margin-top:var(--s7)}
-.is-two.is-lead{margin:0 0 var(--s7)}
+.is-two.is-lead{margin:var(--s7) 0}
 .is-where{font-size:var(--t2);margin-top:calc(var(--s3)*-1)}
 .is-both:has(>:only-child){grid-template-columns:minmax(0,1fr)}
 .is-bills:empty{display:none}
@@ -118,7 +118,7 @@ ul,ol{list-style:none;padding:0;margin:0}
 .is-ln{padding:12px 8px}
 .is-st{min-height:44px;align-content:center}
 .is-two{gap:var(--s7);margin-top:var(--s6)}
-.is-two.is-lead{margin:0 0 var(--s6);gap:var(--s5)}
+.is-two.is-lead{margin:var(--s6) 0;gap:var(--s5)}
 .is-lead>.is-side{order:-1}
 .is-side{padding-top:0}
 .is-pt{grid-template-columns:28px minmax(0,1fr)}
