@@ -156,11 +156,15 @@ def followed(p):
 NEW = [{'id': str(uuid.uuid4()), 'bill_number': f'HB{n}', 'chamber': 'House', 'title': 'RELATING TO HEALTH.', 'description': 'Sample.', 'introduced_at': None, 'companions': [], 'matches': [{'campaign_id': None, 'name': 'x', 'terms': ['health']}], 'lookalike': None} for n in (9001, 9002, 9003)]
 CAL = [('intro_cutoff', 'Intro cutoff', '01-27', None), ('first_triple', 'Triple filing', '02-10', 'H'), ('first_lateral', 'Lateral', '02-19', None), ('first_decking', 'Decking', '03-05', None), ('first_crossover', 'Crossover', '03-11', None),
        ('second_triple', 'Triple filing', '03-18', None), ('second_lateral', 'Lateral', '03-29', None), ('second_decking', 'Decking', '04-09', None), ('second_crossover', 'Cross back', '04-15', None), ('final_decking', 'Final decking', '04-28', None), ('sine_die', 'Sine die', '05-07', None)]
-def year2027(rec):
+def unmarked(rec):
+    """the same, but nobody has marked last session's bills as dead"""
+    year2027(rec, False)
+
+def year2027(rec, close=True):
     """the 2027 calendar is loaded; no 2027 bill is on the list; new ones wait to be sorted"""
     for i in rec.data['issues'][:3]: i['owner_id'] = rec.me['id']
     for x in rec.data['bills']:      # last session is closed: what did not pass is dead
-        if x.get('stage') != 'enacted': x['stage'] = 'dead'
+        if close and x.get('stage') != 'enacted': x['stage'] = 'dead'
     rec.data['session_calendar'] += [{'session_year': 2027, 'opening_day': '2027-01-20', 'sine_die': '2027-05-07', 'off_days': []}]
     rec.data['session_deadlines'] += [{'session_year': 2027, 'key': k, 'label': l, 'deadline_date': f'2027-{d}', 'gates': [], 'sort_order': i + 1, 'chamber': c, 'bills': None, 'replaces': None} for i, (k, l, d, c) in enumerate(CAL)]
 
@@ -184,6 +188,12 @@ def opening(p):
                 if SHOTS: pg.screenshot(path=f'{SHOTS}/{w}-opening-{day}-jan-{v}.png')
                 ok('undefined' not in t and 'NaN' not in t and 'session is over' not in t.lower(), f'{tag} {v}: whole, and not "over"', t[:200])
             ok(not errs and not rec.blocked and not rec.unknown, f'{tag}: no error, no unknown request', [errs[:2], rec.unknown[:2]]); b.close()
+    # last session's bills that nobody marked as dead are over all the same: nothing asks for a hearing on them
+    b, pg, rec, _, errs = live(p, datetime.datetime(2027, 1, 27, 19, 0), unmarked)
+    old = pg.evaluate("(() => { const M = window.__nextup.M; return [M.live().filter(x => x.year < 2027).map(x => x.number), M.state().jobs.filter(j => !j.done).map(j => j.bill), M.asks('all').map(x => x.bill.number)]; })()"); ok(not any(old), 'Jan 2027, bills left unmarked: none of last session is alive, a job or to be asked for', [len(x) for x in old])
+    for v in ('next-up', 'week', 'ahead', 'bills'):
+        pg.evaluate("v => { location.hash = '#' + v; }", v); pg.wait_for_timeout(600); t = ' '.join(pg.inner_text(f'#v-{v}').split()); ok('of 2026' not in t and 'to ask for' not in t and 'undefined' not in t, f'Jan 2027, bills left unmarked, {v}: nothing of last session', t[:300])
+    ok(not errs, 'Jan 2027, bills left unmarked: no script error', errs[:2]); b.close()
     # and after sine die it is over
     b, pg, rec, _, errs = live(p, datetime.datetime(2026, 7, 1, 19, 0)); t = pg.inner_text('#v-bills'); ok('The session is over' in t, 'July 2026: the session is over', t[:200]); ok(not errs, 'July: no script error', errs[:2]); b.close()
     RPC['triage_queue'] = was
