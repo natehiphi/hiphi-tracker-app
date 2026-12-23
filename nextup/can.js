@@ -10,4 +10,5 @@ export const can = {
   notes: DEMO,      // a note is corrected at any time. Off: for ten minutes, as the database allows
   recall: DEMO,     // a letter sent back can be taken back. Off: the writer was told at once, and the line says so
   onlyMine: DEMO,   // "only bills I lead" for alerts
+  reviewersStandIn: DEMO,   // the approver's own testimony goes to the second lookers from the start. Off: to an admin, until six hours before the deadline
 };
