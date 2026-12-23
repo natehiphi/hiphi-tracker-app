@@ -13,6 +13,9 @@ export async function load() {
   const first = !S.bills?.length, was = Object.fromEntries(Object.values(KEEP).flat().map(k => [k, S[k]])), asks = S.chairAsks; await DB.loadAll(); if (DEMO) { await DB.chairAsks(); return []; } if (!S.me) return [];
   const bad = (S.loadFailed || []).filter(k => k in KEEP); if (!first) bad.forEach(k => KEEP[k].forEach(x => { if (was[x] !== undefined) S[x] = was[x]; }));
   try { await DB.chairAsks(); } catch (e) { console.warn('chair asks:', e?.message || e); if (asks) S.chairAsks = asks; bad.push('asks'); }
+  // "It did not go in" is a line on the bill, and staff6 reads only the newest few. Every one of this year's is read here, or a bill would ask again after a week. Not read: then nothing old is asked.
+  const no = await S.supa.from('activity_log').select('bill_id,title,occurred_at').eq('source', 'team').eq('type', 'testimony').like('title', 'Testimony not filed for%').gte('occurred_at', `${new Date().getFullYear()}-01-01T10:00:00Z`).limit(1000);
+  if (!no.error) S.noFiled = no.data || []; S.noFiledUnread = !S.noFiled;
   if (first && bad.some(k => MUST.includes(k))) throw new Error('could not read: ' + bad.join(', ')); return bad;
 }
 /** again(): everything at once, whoever is typing: after an answer was lost, what is on the page must be what was saved */
@@ -26,11 +29,13 @@ export async function look(draw, busy, back) {
   try {
     const age = Date.now() - whole; if ((age > 15 * 6e4 || (back && age > 5 * 6e4)) && !busy()) { const from = new Date(Date.now() - 5e3).toISOString(), bad = await load(); await newer(busy); draw(); if (bad.length) return 'stale'; whole = last = Date.now(); at = from; return 'ok'; }
     const since = at, next = new Date(Date.now() - 5e3).toISOString(); let changed = await DB.pollChanges();
-    const [lead, say, asks] = await Promise.all([allRows(o => S.supa.from('bill_assignments').select('bill_id,advocate_id,is_lead', o).order('bill_id').order('advocate_id')), S.supa.from('bill_messages').select('*').gt('created_at', since).order('created_at'), S.supa.from('legislator_notes').select('id,legislator_id,bill_id,advocate_id,body,answer,committee,created_at').not('answer', 'is', null).gt('created_at', since)]);
+    const [lead, say, gone, asks] = await Promise.all([allRows(o => S.supa.from('bill_assignments').select('bill_id,advocate_id,is_lead', o).order('bill_id').order('advocate_id')), S.supa.from('bill_messages').select('*').gt('created_at', since).order('created_at'), S.supa.from('bill_messages').select('id,bill_id').gt('deleted_at', since), S.supa.from('legislator_notes').select('id,legislator_id,bill_id,advocate_id,body,answer,committee,created_at').not('answer', 'is', null).gt('created_at', since)]);
     if (!lead.error) { const m = {}; (lead.data || []).forEach(r => (m[r.bill_id] = m[r.bill_id] || []).push(r.advocate_id)); const key = o => Object.keys(o).filter(k => o[k].length).sort().map(k => [k, [...o[k]].sort()]); if (!same(key(m), key(S.assignments || {}))) { S.assignments = m; changed = true; } }
     if (!say.error) for (const r of say.data || []) { const l = S.messages[r.bill_id] = S.messages[r.bill_id] || []; if (!r.deleted_at && !l.some(x => x.id === r.id)) { l.push(r); changed = true; } }
+    // a message taken back (Undo of "No testimony this time" is one) goes here too
+    if (!gone.error) for (const r of gone.data || []) { const l = S.messages[r.bill_id] || [], i = l.findIndex(x => x.id === r.id); if (i >= 0) { l.splice(i, 1); changed = true; } }
     if (!asks.error) for (const r of asks.data || []) if (!(S.chairAsks || []).some(x => x.id === r.id)) { (S.chairAsks = S.chairAsks || []).push(r); changed = true; }
-    if (changed) draw(); else draw('clock'); const bad = lead.error || say.error || asks.error; if (bad) throw bad;           // the next look starts from the same moment, so nothing in between is missed
+    if (changed) draw(); else draw('clock'); const bad = lead.error || say.error || gone.error || asks.error; if (bad) throw bad;           // the next look starts from the same moment, so nothing in between is missed
     at = next; last = Date.now(); return 'ok';
   } catch (e) { console.warn('look:', e?.message || e); return 'stale'; } finally { going = false; }
 }

@@ -18,11 +18,20 @@ export async function load() {
   reading = true; failed = false;
   try { const seen = new Set(), got = await Promise.all(M.admin() ? [DB.triageQueue(null, true)] : camps().map(id => DB.triageQueue(id, true))); rows = got.flat().filter(r => r && !seen.has(r.id) && seen.add(r.id)); if (DEMO) { const day = store.queue[S.me.id] = store.queue[S.me.id] || dozen(rows); rows = day.map(id => rows.find(r => r.id === id)).filter(r => r && !store.sorted[r.id]); }      // a dozen, and the same dozen all day
     cap = rows.length >= 400 && M.admin() ? Number((await DB.triageCounts()).suggested) - rows.length : 0; } catch (e) { console.warn('new bills', e?.message || e); failed = true; }
-  reading = false; count(); M.refresh('fetched');
+  reading = false; count(); M.refresh('fetched'); heard();
+}
+// The nearest hearing among the bills in the queue. The tracker loads hearings only for the bills we track, so these are asked for by themselves; without an answer the line stands without a date.
+const soon = new Map();
+async function heard() {
+  const ids = left().map(r => r.id); soon.clear(); if (!ids.length) return;
+  const take = l => l.forEach(h => { const t = M.toT(h.scheduled_at); if (h.status !== 'cancelled' && t > M.now() && !(soon.get(h.bill_id) <= t)) soon.set(h.bill_id, t); });
+  if (DEMO) take((S.hearings || []).filter(h => ids.includes(h.bill_id)));
+  else try { for (let i = 0; i < ids.length; i += 100) { const { data, error } = await S.supa.from('hearings').select('bill_id,scheduled_at,status').in('bill_id', ids.slice(i, i + 100)).gt('scheduled_at', new Date().toISOString()).order('scheduled_at').limit(1000); if (error) throw error; take(data || []); } } catch (e) { console.warn('hearings of new bills', e?.message || e); }
+  if (soon.size) { count(); M.refresh('fetched'); }
 }
 // The practice day's dozen, spread over the queue: up to four of them are bills whose issue we can guess, every third one, so that both kinds are seen.
 const dozen = l => { const known = l.filter(guessed).slice(0, 4), rest = l.filter(r => !known.includes(r)), even = rest.filter((r, i) => i % Math.ceil(rest.length / Math.max(1, 12 - known.length)) === 0), out = []; while (known.length || even.length) { if (known.length) out.push(known.shift()); out.push(...even.splice(0, 2)); } return out.map(r => r.id); };
-const count = () => { APP.sortMany = cap > 0; APP.toSort = left().length + Math.max(0, cap); };
+const count = () => { const l = left(); APP.sortMany = cap > 0; APP.toSort = l.length + Math.max(0, cap); APP.sortFirst = Math.min(...l.map(r => soon.get(r.id) ?? Infinity)); };
 // Whole sentences where they fit; anything left out is one press away.
 const cut = (t, n) => { if (t.length <= n + 20) return t; const i = t.slice(0, n).lastIndexOf('. '); return i > n * .4 ? t.slice(0, i + 1) : t.slice(0, n).replace(/[\s,;.]*\S*$/, '') + ' …'; };
 let fullOf = null;

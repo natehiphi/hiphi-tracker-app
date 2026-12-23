@@ -103,10 +103,11 @@ const whom = j => j.h && M.nextUp().some(x => x !== j && x.bill === j.bill && x.
 const row = j => { const t = times(j).brief; return field(j, ' nx-row', `<p class="name">${whole(esc(M.bill(j.bill).name))}, <b class="num">${esc(j.bill)}</b>${andMore(j)}</p>${whom(j)}<p class="by"><span>${t[0]}</span><b>${t[1]}</b></p>`); };
 
 // ---------- with others: how many and with whom, which opens Bills; and, where there is room, each bill and until when, which opens that bill ----------
+const till = j => j.kind === 'check' ? `Heard ${keep(M.when(j.start))}` : `By ${keep(M.when(M.due(j).t))}`;      // Did it go in? has no deadline, only a hearing that is over
 function mates(cls, room) {
   const w = M.waiting(), jobs = w.flatMap(g => g.jobs).sort((a, b) => M.due(a).t - M.due(b).t); if (!jobs.length) return '';
   const who = [...new Set(w.map(g => g.who))], plainly = who.length < 3 && !who.some(x => / or /.test(x)), names = plainly ? who.join(' and ') : jobs.every(j => /approve|second/.test(j.kind)) ? 'waiting for approval' : 'with the team';
-  return `<div class="fld mate others${cls}" data-k="mates"><div class="g"></div><div class="in"><button type="button" class="cover" ${jobs.every(j => /approve|second/.test(j.kind)) ? does('approvals', 'mine') : does('go', 'bills')}><b>${jobs.length}</b><span>${plainly ? `with ${names}${w.length === 1 ? ' ' + w[0].what : ''}` : names}${jobs.every(j => M.filesNext(j) === M.me()) ? `, then yours to file${jobs.length > 1 ? ', the first' : ''} ${keep('by ' + M.when(Math.min(...jobs.map(j => j.cap))))}` : ''}</span></button>${cls ? '' : `<div class="theirs">${jobs.map(j => `<button type="button" ${does('leaf', 'bill', j.bill)}><span class="what">${named(j.bill)}</span>${room ? face(j) : ''}<span class="till">${room ? `<b>By ${keep(M.when(M.due(j).t))}</b>${who.length > 1 ? `<span>${esc(M.who(j))}</span>` : ''}` : `${who.length > 1 ? esc(M.who(j)) + ', by ' : 'By '}${keep(M.when(M.due(j).t))}`}</span></button>`).join('')}</div>`}</div></div>`;
+  return `<div class="fld mate others${cls}" data-k="mates"><div class="g"></div><div class="in"><button type="button" class="cover" ${jobs.every(j => /approve|second/.test(j.kind)) ? does('approvals', 'mine') : does('go', 'bills')}><b>${jobs.length}</b><span>${plainly ? `with ${names}${w.length === 1 ? ' ' + w[0].what : ''}` : names}${jobs.every(j => M.filesNext(j) === M.me()) ? `, then yours to file${jobs.length > 1 ? ', the first' : ''} ${keep('by ' + M.when(Math.min(...jobs.map(j => j.cap))))}` : ''}</span></button>${cls ? '' : `<div class="theirs">${jobs.map(j => `<button type="button" ${does('leaf', 'bill', j.bill)}><span class="what">${named(j.bill)}</span>${room ? face(j) : ''}<span class="till">${room ? `<b>${till(j)}</b>${who.length > 1 ? `<span>${esc(M.who(j))}</span>` : ''}` : who.length > 1 ? `${esc(M.who(j))}, ${till(j).replace(/^[BH]/, x => x.toLowerCase())}` : till(j)}</span></button>`).join('')}</div>`}</div></div>`;
 }
 
 // ---------- just approved: what happened, who has it now, and the next one when you ask for it ----------
@@ -193,9 +194,9 @@ function urgent() {
 // Quiet lines under what was done: what waits for the approver (an admin's to know, not to do), new bills to sort, and last of all the other things that could be done.
 function foot() {
   const wait = M.admin() ? M.state().jobs.filter(j => !j.done && j.kind === 'approve' && j.ids.length && !M.has(j)) : [], all = [...new Set(wait.flatMap(j => j.ids))].map(M.nameOfId), signers = all.filter(p => M.personOf(p)?.can_approve), who = signers.length ? signers : all;
-  const tracked = new Set(M.bills().map(b => b.id)), first = APP.toSort ? (S.hearings || []).filter(h => h.status !== 'cancelled' && !tracked.has(h.bill_id) && new Date(h.scheduled_at) > Date.now()).map(h => h.scheduled_at).sort()[0] : null;
+  const first = APP.toSort && APP.sortFirst < Infinity ? APP.sortFirst : null;
   return (wait.length && APP.places.team ? `<button type="button" ${does('leaf', 'team')}>${wait.length} ${wait.length === 1 ? 'waits' : 'wait'} for ${esc(who.length > 2 ? 'others' : M.list(who, 'or'))} <br>to approve</button>` : '')
-    + (APP.places.sort && APP.toSort ? `<button type="button" ${does('leaf', 'sort')}>${APP.sortMany ? 'New bills' : many(APP.toSort, 'new bill', 'new bills')} to sort${first ? `, <br> first hearing ${keep(M.date(M.toT(first)))}` : ''}</button>` : '')
+    + (APP.places.sort && APP.toSort ? `<button type="button" ${does('leaf', 'sort')}>${APP.sortMany ? 'New bills' : many(APP.toSort, 'new bill', 'new bills')} to sort${first ? `, <br> first hearing ${keep(M.date(first))}` : ''}</button>` : '')
     + (APP.places.other ? `<button type="button" class="nx-other" ${does('leaf', 'other')}>Other possible action items</button>` : '');
 }
 

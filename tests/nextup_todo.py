@@ -163,6 +163,76 @@ def after_a_week(p):
     ok('No testimony went in for this hearing' in s, 'and says that the other hearing began without any', s[:900])
     t.press('#v-bill .bp-unsaid [data-do=finish]', 1600); c = t.rec.rpc_calls('testimony_transition'); ok(len(c) == 1 and c[0]['body'].get('p_action') == 'file', 'Yes, it went in marks it filed', c); t.done('after a week')
 
+# ---------- found by the readers of 23 Dec ----------
+OPEN = "n => window.__nextup.M.state().jobs.filter(j => !j.done && j.b.raw.bill_number === n).map(j => j.kind)"
+@test
+def past_hides_nothing(p):
+    """testimony for a hearing that is over must not hide that the bill needs its next hearing, or its vote"""
+    def ask(status):
+        def f(rec):
+            quiet(rec); rec.data['session_calendar'] = [c for c in rec.data['session_calendar'] if c['session_year'] != 2027]
+            b = next(b for b in rec.data['bills'] if b['bill_number'] == 'HB1732' and b.get('tracked')); b['position'] = 'support'; lead(rec, b, rec.me['id'])
+            h = {**hearing(rec, b, committee='HSH'), 'scheduled_at': '2026-03-18T19:00:00Z', 'testimony_deadline': '2026-03-17T19:00:00Z'}; rec.data['hearings'][-1] = h; draft(rec, b, h, status, submitted_by=rec.me['id'], submitted_at='2026-03-16T19:00:00Z'); return b
+        return f
+    for status in ('draft', 'review', 'approved', 'filed'):
+        t = Page(p, setup=ask(status), on=datetime.datetime(2026, 3, 19, 19, 0)); l = t.pg.evaluate(OPEN, 'HB1732'); ok('ask' in l, f'an old hearing, testimony {status}: the next chair is still asked', l); t.b.close()
+    def vote(rec): quiet(rec); b = fresh(rec); lead(rec, b, rec.me['id']); h = hearing(rec, b, days=-28 / 24, committee=b['committee']); draft(rec, b, h, 'approved', submitted_by=rec.me['id'], submitted_at=after(days=-3)); return b
+    t = Page(p, setup=vote, on=datetime.datetime(2026, 3, 17, 0, 0)); l = t.pg.evaluate(OPEN, t.x['bill_number']); ok('vote' in l and 'check' in l, 'approved and not answered: the vote is asked for beside "Did it go in?"', l); t.done('past hides nothing')
+
+@test
+def only_leads(p):
+    """somebody who helps a coalition gets no job from its bills; with no lead, whoever approves chooses one"""
+    for led in (True, False):
+        def setup(rec, led=led):
+            quiet(rec); plain(rec); b = fresh(rec); lead(rec, b, *([by(rec, 'KV')['id']] if led else [])); hearing(rec, b, days=2); c = rec.data['campaigns'][0]['id']; rec.data['bill_campaigns'].append({'bill_id': b['id'], 'campaign_id': c}); rec.me['prefs'] = {**(rec.me.get('prefs') or {}), 'coalitions': [c]}; return b
+        t = Page(p, setup=setup); l = t.pg.evaluate("n => window.__nextup.M.state().jobs.filter(j => !j.done && j.b.raw.bill_number === n).map(j => [j.kind, j.ids.map(window.__nextup.M.nameOfId)])", t.x['bill_number'])
+        ok(l == ([['write', ['Kevin']]] if led else [['assign', ['Kris']]]) and not mine(t), f"a helper of its coalition, {'with' if led else 'without'} a lead: nothing for the helper", l); t.done('only leads')
+
+@test
+def no_clock_on_did_it_go_in(p):
+    def setup(rec): quiet(rec); b = fresh(rec); kv = by(rec, 'KV')['id']; lead(rec, b, rec.me['id'], kv); h = hearing(rec, b, days=-1); draft(rec, b, h, 'approved', submitted_by=kv, submitted_at=after(days=-3)); c = fresh(rec, 1); lead(rec, c, rec.me['id']); hearing(rec, c, days=2); return b
+    t = Page(p, setup=setup); s = t.text('#v-next-up .others'); ok('Heard ' in s and 'By ' not in s, 'with a teammate to say if it went in: when it was heard, and no deadline', s); t.done('no clock')
+
+@test
+def not_filed_is_remembered(p):
+    """"it did not go in" is a line on the bill: weeks later, under many newer lines, the bill still knows it"""
+    def setup(rec): quiet(rec); b = fresh(rec); lead(rec, b, rec.me['id']); h = hearing(rec, b, days=-9); draft(rec, b, h, 'approved', submitted_by=rec.me['id'], approved_by=by(rec, 'KR')['id']); return b
+    t = Page(p, setup=setup); b = t.x; n = b['bill_number'].replace('HB', 'HB '); go = lambda: (t.pg.evaluate('n => window.__nextup.APP.open("bill", n)', n), t.pg.wait_for_timeout(1300))
+    go(); t.press('#v-bill .bp-unsaid button >> nth=1', 1600); l = [a for a in t.rec.data['activity_log'] if str(a.get('title', '')).startswith('Testimony not filed for')]; ok(len(l) == 1, 'No is written on the bill', l)
+    l[0].update(occurred_at=after(days=-0.4), source='team'); t.rec.data['activity_log'].extend({**l[0], 'id': str(uuid.uuid4()), 'title': f'Note {i}', 'type': 'note', 'occurred_at': after(minutes=-i)} for i in range(40))
+    t.rec.data['activity_log'] = [a for a in t.rec.data['activity_log']]; t.pg.reload(); t.pg.wait_for_function("document.documentElement.dataset.ready === '1'"); t.pg.evaluate("import('/staff6/data.js').then(m => { m.S.feed = []; m.S.recentEvents = []; window.__nextup.M.refresh('fetched'); })"); t.pg.wait_for_timeout(600); go(); s = t.text('#v-bill')
+    ok('Nobody has said whether' not in s and 'No testimony went in for this hearing' in s, 'and it is still known when the newest lines no longer hold it', s[:600]); t.done('remembered')
+
+@test
+def moved_or_posted_twice(p):
+    """filed for a hearing that was then moved, or for a meeting posted twice: the bill never says that none went in"""
+    for how in ('moved', 'twice'):
+        def setup(rec, how=how):
+            quiet(rec); b = fresh(rec); lead(rec, b, rec.me['id']); rec.data['testimony_drafts'][:] = [d for d in rec.data['testimony_drafts'] if d['bill_id'] != b['id']]; h1 = hearing(rec, b, days=-2); h2 = hearing(rec, b, days=-1)
+            if how == 'moved': h1['status'] = 'cancelled'; mineh = h1
+            else: h1['scheduled_at'] = h2['scheduled_at']; mineh = h2
+            draft(rec, b, mineh, 'filed', submitted_by=rec.me['id'], filed_by=rec.me['id'], filed_at=after(days=-3)); return b
+        t = Page(p, setup=setup); l = t.pg.evaluate("n => window.__nextup.M.wentWithout(window.__nextup.M.bills().find(b => b.raw.bill_number === n).number).filter(x => x.code === 'HLT' && x.at > window.__nextup.M.now() - 72).length", t.x['bill_number']); ok(l == 0, f'{how}: nothing says that no testimony went in', l); t.done(how)
+
+@test
+def taken_back_reaches_everyone(p):
+    """a teammate says "No testimony this time" and takes it back while this page stays open"""
+    def setup(rec): quiet(rec); b = fresh(rec); lead(rec, b, rec.me['id']); hearing(rec, b, days=2); rec.data['testimony_drafts'][:] = [d for d in rec.data['testimony_drafts'] if d['bill_id'] != b['id']]; return b
+    t = Page(p, setup=setup); b = t.x; ok([x['kind'] for x in mine(t)] == ['write'], 'the testimony is there to write', mine(t)); look = lambda: (t.pg.evaluate("document.dispatchEvent(new Event('visibilitychange'))"), t.pg.wait_for_timeout(1500))
+    body = t.pg.evaluate("n => import('/nextup/build.js').then(m => { const j = window.__nextup.M.state().jobs.find(j => j.b.raw.bill_number === n); return `${m.NONE}: ${m.spotSay(j.h)}.`; })", b['bill_number'])
+    m = {'id': str(uuid.uuid4()), 'bill_id': b['id'], 'advocate_id': by(t.rec, 'KV')['id'], 'body': body, 'created_at': after(seconds=30), 'deleted_at': None, 'edited_at': None}; t.rec.data.setdefault('bill_messages', []).append(m)
+    look(); ok(not mine(t), 'said by a teammate: it leaves the list here', mine(t)); m['deleted_at'] = after(seconds=40); look(); ok([x['kind'] for x in mine(t)] == ['write'], 'taken back: it is here again', mine(t)); t.done('taken back')
+
+@test
+def new_bills_say_when(p):
+    """the bills nobody has sorted say when the first of them is heard, though the tracker loads no hearings for them"""
+    was = RPC['triage_queue']; i = str(uuid.uuid4())
+    try:
+        RPC['triage_queue'] = lambda body, rec: [{'id': i, 'bill_number': 'HB9001', 'chamber': 'house', 'title': 'RELATING TO HEALTH.', 'description': 'Health.', 'introduced_at': None, 'companions': [], 'matches': ['health'], 'lookalike': None}]
+        def setup(rec): quiet(rec); rec.data['session_calendar'] = [c for c in rec.data['session_calendar'] if c['session_year'] != 2027]; hearing(rec, {'id': i}, days=2)
+        t = Page(p, setup=setup, on=datetime.datetime(2026, 3, 16, 19, 0)); rec_h = t.rec.data['hearings'][-1]; rec_h['scheduled_at'] = '2026-03-18T19:00:00Z'; t.pg.reload(); t.pg.wait_for_function("document.documentElement.dataset.ready === '1'"); t.pg.wait_for_timeout(1800); s = t.text('#v-next-up .foot'); ok('1 new bill to sort' in s and 'first hearing Wed 18 March' in s, 'the date of the first hearing stands beside them', s); t.done('new bills')
+    finally: RPC['triage_queue'] = was
+
 with sync_playwright() as p:
     for name, f in T.items():
         if ONLY and name not in ONLY.split(','): continue

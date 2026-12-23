@@ -152,10 +152,10 @@ export function handTime(due, hours) {
   if (hours < 5) { const last = hours === 4 ? 18 : 19; if (c.h < 8) return at(hst(t - 24 * HR).ymd, last); return c.m > last * 60 ? at(c.ymd, last) : t; }
   return c.m <= 16 * 60 && c.h >= 8 ? t : at(hst(due - 24 * HR).ymd, 16);
 }
-const helpers = raw => { const cs = db.billCampaigns?.[raw.id] || []; return (db.advocates || []).filter(a => a.is_active !== false && Array.isArray(a.prefs?.coalitions) && a.prefs.coalitions.some(c => cs.includes(c))).map(a => a.id); };
 /** the line on a bill that says a letter was not filed: the staff app writes and reads the same one */
 export const missedTitle = d => notFiledLine(d.committee, draftHearing(d)?.scheduled_at);
-const missed = d => { if (db.v6NoFile?.has(String(d.id))) return true; const t = missedTitle(d); return [...(db.feed || []), ...(db.recentEvents || [])].some(e => e.bill_id === d.bill_id && e.title === t); };
+/** somebody said it did not go in: this visit, or the line on the bill, however old (db.noFiled: every such line of this session, read by live.js) */
+export const missed = d => { if (db.v6NoFile?.has(String(d.id))) return true; const t = missedTitle(d); return [...(db.noFiled || []), ...(db.feed || []), ...(db.recentEvents || [])].some(e => e.bill_id === d.bill_id && e.title === t); };
 const ASK_TODO = /^Ask (?:the chairs?|(?:Rep|Sen)\. .+?) for a hearing on (\S+)/;
 export const askTodo = raw => (db.todos?.[raw.id] || []).find(t => !t.done && ASK_TODO.test(t.title || '')) || null;
 const signOff = () => (db.advocates || []).filter(a => a.is_active !== false);
@@ -166,8 +166,8 @@ export function reads(d, h, near) {
   const not = a => a.id !== d.submitted_by, pick = f => signOff().filter(a => f(a) && not(a)).map(a => a.id), rev = pick(a => a.is_reviewer), l = uniq([...pick(a => a.can_approve), ...(near ? rev : [])]);
   if (l.length) return l; const stand = can.reviewersStandIn && rev.length ? rev : pick(a => a.is_admin); return stand.length ? stand : approvers(d, h);
 }
-// The first draft of a letter stands with whoever sent it, else with the people who lead the bill or help its coalition.
-const writers = (d, b) => d?.submitted_by && active(d.submitted_by) ? [d.submitted_by] : uniq([...b.leadIds, ...helpers(b.raw)]);
+// The first draft of a letter stands with whoever sent it, else with the people who lead the bill. Nobody else gets a job from a bill (Nate, 21 and 23 Dec).
+const writers = (d, b) => d?.submitted_by && active(d.submitted_by) ? [d.submitted_by] : uniq(b.leadIds);
 
 // Who asked for the change, and at which paragraph: known only for the words this person sent themself, and only while the letter still carries those words.
 const askedIn = d => { const n = store.note[d.id]; return n && (DEMO || n.text === d.review_note) ? n : null; };
@@ -206,8 +206,9 @@ function jobsOf(bills, hearings) {
       if (d.status === 'filed') { if (start > T0 - 8 * 24) add(b, 'file', [d.filed_by || d.submitted_by].filter(Boolean), { ...from, id: d.id, cap, done: 'Filed', at: toT(d.filed_at || h.scheduled_at) }); return; }
       if (b.position == null || (mon && !d.submitted_at && !d.review_note)) return;
       // Asked about for a week. After that it is on nobody's list, and the bill's page keeps the question, with both answers.
-      if (d.status === 'approved' && start < T0 - 168) { if (b.year === YEAR() && !missed(d)) add(b, 'check', [], { ...from, id: d.id, cap: start + 48, over: true, old: true, may: uniq([...filer(d), ...b.leadIds, ...deciders(), ...signOff().filter(a => a.is_admin).map(a => a.id)]) }); return; }
-      if (start < T0 - (d.status === 'approved' ? 168 : 48)) return; open++;
+      if (d.status === 'approved' && start < T0 - 168) { if (b.year === YEAR() && !missed(d) && !db.noFiledUnread) add(b, 'check', [], { ...from, id: d.id, cap: start + 48, over: true, old: true, may: uniq([...filer(d), ...b.leadIds, ...deciders(), ...signOff().filter(a => a.is_admin).map(a => a.id)]) }); return; }
+      // Only testimony for a hearing still ahead stands in for asking a chair: one that is over must not hide that the bill needs its next hearing, or its vote.
+      if (start < T0 - (d.status === 'approved' ? 168 : 48)) return; if (start > T0) open++;
       const late = cap <= T0, over = start <= T0, note = askedIn(d), keep = { ...from, id: d.id, cap: late ? start : cap, late: late && !over, over, asked: note && d.status !== 'draft' ? { ...note, at: toT(note.at) } : null, wrote: store.wrote[d.id] ?? madeFor(d, b) };
       if (d.status === 'draft' && !d.review_note && noneFor(b.id, h)) return;
       if (over) { if (d.status === 'approved' && !missed(d)) add(b, 'check', filer(d), { ...keep, cap: Math.max(start + 48, T0 + 12) }); return; }           // the hearing has begun and nobody said whether it was filed

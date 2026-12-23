@@ -1,9 +1,9 @@
 // Next Up: what the app knows, with no drawing in it. The screens ask M what to show; what a person can do is in act.js.
 // The questions are the prototype's (backend docs/requests/R-436/proto/model.js); the answers come from the real rows (build.js), on the real clock.
 import { S as db, DB, DEMO, advocate, heldFor } from '../staff6/data.js';
-import { approves, isAskNote, whenAt, filerOf, isDecision as isDecisionRow } from '../staff6/model.js';
+import { approves, isAskNote, whenAt, filerOf, isDecision as isDecisionRow, draftHearing } from '../staff6/model.js';
 import * as time from './time.js';
-import { build, cm, together, legislators as legsNow, allCommittees, nameOfId, idOf, personOf, active, reads, seconds, named as namedIn, stands, spaced, seasonOf, keyOf, titled, askTodo, missedTitle, workday, noneFor, spotSay, NONE, AFTER } from './build.js';
+import { build, cm, together, legislators as legsNow, allCommittees, nameOfId, idOf, personOf, active, reads, seconds, named as namedIn, stands, spaced, seasonOf, keyOf, titled, askTodo, missed, workday, noneFor, spotSay, NONE, AFTER } from './build.js';
 import { can } from './can.js';
 export const toT = time.toT;
 import { store, mine as own, saveMine } from './keep.js';
@@ -381,10 +381,11 @@ export const testimonyHearings = n => { const b = row(n), seen = new Set(); if (
 export function wentWithout(n) {
   const b = row(n); if (!b || b.year !== S.year || b.position == null || b.position === 'm') return []; const ds = (db.drafts?.[b.raw.id] || []).filter(d => d.status !== 'cancelled'), seen = new Set();
   return (db.hearings || []).filter(r => r.bill_id === b.raw.id && r.status !== 'cancelled' && toT(r.scheduled_at) <= now()).filter(r => { const k = r.committee + r.scheduled_at; if (seen.has(k)) return false; seen.add(k);
-    const own = ds.filter(d => d.hearing_id === r.id || (!d.hearing_id && d.committee === r.committee) || (isDecisionRow(r) && d.committee === r.committee));
+    const same = d => { const h = draftHearing(d); return d.committee === r.committee && (h ? h.scheduled_at === r.scheduled_at || (d.status === 'filed' && h.status === 'cancelled') : true); };      // the same meeting posted twice, or filed for one that was moved
+    const own = ds.filter(d => d.hearing_id === r.id || same(d) || (isDecisionRow(r) && d.committee === r.committee));
     if (own.some(d => d.status === 'filed' || (d.status === 'approved' && !gaveUp(d)))) return false; return !(isDecisionRow(r) && !own.length) && !noneFor(b.raw.id, r); }).map(r => ({ at: toT(r.scheduled_at), row: r, code: r.committee })).sort((a, b) => b.at - a.at);
 }
-const gaveUp = d => db.v6NoFile?.has(String(d.id)) || [...(db.feed || []), ...(db.recentEvents || [])].some(e => e.bill_id === d.bill_id && e.title === missedTitle(d));
+const gaveUp = missed;
 /** approved, its hearing more than a week gone, and nobody has said whether it went in */
 export const unsaid = n => S.jobs.filter(j => j.old && !j.done && j.bill === n);
 export { spotSay, NONE, AFTER, workday };
