@@ -339,6 +339,17 @@ def a_point_of_the_bill(p):
         t.rec.data.setdefault('public_changes', []).append({'id': str(uuid.uuid4()), 'kind': 'issue', 'target_id': i['id'], 'status': 'waiting', 'fields': {'talking_points': json.loads(r.request.post_data)['talking_points']}, 'before': {'talking_points': ['One sample']}, 'proposed_by': t.rec.me['id'], 'proposed_at': after(), 'decided_by': None, 'decided_at': None, 'note': None}); return r.fulfill(status=204, headers=fake_supa.CORS)
     t.pg.route('**/rest/v1/issues*', keep); t.pg.evaluate("n => { location.hash = '#issue/' + window.__nextup.M.slug(n); }", i['name']); t.pg.wait_for_timeout(700); t.press('.view:not([hidden]) [data-do=is-new]', 400); t.pg.locator('.view:not([hidden]) textarea.is-ta').fill('Two sample'); t.press('.view:not([hidden]) .is-edit [data-do=is-keep]', 1400)
     ok('waits for an admin' in t.said() and 'Undo' not in t.said(), 'point: kept back on an issue, and that is what is said', t.said()); s = t.text('.view:not([hidden]) .is-points'); ok('Two sample Waits for an admin' in s and t.pg.evaluate("n => window.__nextup.M.issue(window.__nextup.M.slug(n)).points.length", i['name']) == 1, 'point: shown as waiting, not as a point', s[:300]); t.done('point kept back')
+    # somebody's point waits on an issue: an admin answers it first, because the yes puts the whole waiting list in place; anyone else's joins it, with what came onto the page since
+    def held(who):
+        def f(rec):
+            i = issue(rec); i['talking_points'] = ['One sample', 'Live since']; rec.me.update(is_admin=who, can_approve=who)
+            rec.data['public_changes'] = [{'id': str(uuid.uuid4()), 'kind': 'issue', 'target_id': i['id'], 'status': 'waiting', 'fields': {'talking_points': ['A sample that waits']}, 'before': {'talking_points': ['One sample']}, 'proposed_by': by(rec, 'KV')['id'], 'proposed_at': after(hours=-3), 'decided_by': None, 'decided_at': None, 'note': None}]; return i
+        return f
+    for who in (True, False):
+        t = Page(p, setup=held(who), march=True); i = t.x; t.pg.evaluate("n => { location.hash = '#issue/' + window.__nextup.M.slug(n); }", i['name']); t.pg.wait_for_timeout(700); t.press('.view:not([hidden]) [data-do=is-new]', 400); t.pg.locator('.view:not([hidden]) textarea.is-ta').fill('Mine'); t.press('.view:not([hidden]) .is-edit [data-do=is-keep]', 1400); w = [x['body'].get('talking_points') for x in t.rec.writes_to('issues', 'PATCH')]
+        if who: ok(not w and 'waits for your yes' in t.text('body') and t.pg.locator('.view:not([hidden]) textarea.is-ta').input_value() == 'Mine', 'point: an admin answers the waiting one first, and keeps their words', [w, t.said()])
+        else: ok(w == [['A sample that waits', 'Live since', 'Mine']], 'point: joins the waiting list, with what is new on the page and without what it took off', [w, t.said()])
+        t.done('point beside a waiting one', allow=('waits for your yes',))
 
 @test
 def your_own_letter(p):

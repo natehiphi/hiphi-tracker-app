@@ -48,7 +48,7 @@ export function happened(cares, from, to) {
   M.bills().filter(b => b.stage === 'stopped' && b.year === M.state().year && within(b.over) && cares(b.number)).forEach(b => put(b.over, b.number, 'stopped', 'Stopped', b.why.replace(/ by \w{3} \d+ \w+$/, '')));
   // Ours: a letter sent back to its writer, and what was asked of a chair and answered.
   M.state().jobs.forEach(j => { const c = j.comment || j.asked; if (j.d && c && within(c.at) && cares(j.bill)) put(c.at, j.bill, 'back', 'Sent back', c.by ? `${c.by === M.me() ? 'You' : c.by} asked for a change` : 'It was sent back for a change', { mate: true }); });
-  const asked = new Set(); M.state().notes.forEach(n => { const b = n.bill && n.answer && cares(n.bill) && M.bill(n.bill), l = b && M.legislator(n.leg); if (!l || !within(n.made)) return; const it = b.heard && b.heard.at < n.made ? 'a vote' : 'a hearing';
+  const asked = new Set(); M.state().notes.forEach(n => { const b = n.bill && n.answer && cares(n.bill) && M.bill(n.bill), l = b && M.legislator(n.leg); if (!l || !within(n.made)) return; const it = /\ba vote on\b/.test(n.text) || (b.heard && b.heard.at < n.made) ? 'a vote' : 'a hearing';
     if (M.told(n.answer)) return put(n.made, n.bill, 'answer', n.answer === 'said_no' ? 'Said no' : 'Promised', `${l.name}${n.answer === 'said_no' ? '' : `, ${it}`}`);
     const k = `${n.bill}|${M.dayOf(n.made)}`; if (!asked.has(k)) { asked.add(k); put(n.made, n.bill, 'asked', 'Asked', `${n.who === M.me() ? 'You' : n.who} asked for ${it}`, { mate: true }); } });
   return { list, state: got === null ? 'wait' : got === undefined ? 'fail' : '' };

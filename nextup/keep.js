@@ -11,8 +11,8 @@ export const saveStore = () => { if (!DEMO) return; Object.keys(store.added).for
 const box = () => DEMO ? sessionStorage : localStorage, key = () => `nextup:${S.me?.id || 'nobody'}`;
 let who = null, own = null;
 export const mine = () => { if (who !== key()) { who = key(); own = Object.assign({ put: [], day: '', mailed: {}, typed: {} }, read(box(), who)); } return own; };
-/** signing out on purpose: nothing of this person's stays on the computer. (A sign-in that ran out keeps it: the same person comes back to it.) */
-export const unsent = () => Object.values(mine().typed || {}).some(v => String(v || '').trim()), forgetMine = () => { try { box().removeItem(key()); } catch { /* nothing was kept */ } who = own = null; };
+/** signing out on purpose: no words of this person's stay on the computer, only the ids of what they took over for a teammate. (A sign-in that ran out keeps it: the same person comes back to it.) */
+export const unsent = () => Object.values(mine().typed || {}).some(v => String(v || '').trim()), forgetMine = () => { const cover = mine().cover; try { box().removeItem(key()); } catch { /* nothing was kept */ } if (cover && Object.keys(cover).length) write(box(), key(), { cover }); who = own = null; };
 export const saveMine = () => write(box(), key(), mine());
 // Words typed and not sent: kept through a reload and a lost sign-in, and let go once they are sent.
 export const typed = (k, v) => { const t = mine().typed; if (v === undefined) return t[k] || ''; if (v) t[k] = v; else delete t[k]; saveMine(); return v; };
