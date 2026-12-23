@@ -55,6 +55,8 @@ export const approver = j => { const l = mainly({ ...(j?.d || {}), submitted_by:
 /** who could approve the letter somebody else is still working on, you said first */
 /** a letter you sent for approval that is not approved for good yet: it can be taken back to change, also while it waits for the second look */
 /** your own letter, with the others who approve: you may still approve it yourself, where the live rule lets you */
+/** who hears of it when nobody else on the bill would: whoever asked the chair, else somebody who approves */
+export const tellFirst = b => [b.ask?.byId && active(b.ask.byId) ? nameOfId(b.ask.byId) : null, ...mainly({ submitted_by: meId() })].find(p => p && p !== me()) || '';
 export const canSelf = j => !!j && j.kind === 'approve' && !!j.alsoOwn && !has(j) && j.d?.submitted_by === meId();
 export const canRecall = j => !!j && /^(approve|second)$/.test(j.kind) && !!j.d && /^(review|second_review)$/.test(j.d.status) && j.d.submitted_by === meId();
 /** who files a letter once it is approved, while others still read it */
