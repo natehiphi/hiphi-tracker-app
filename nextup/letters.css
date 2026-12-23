@@ -62,7 +62,7 @@ mark{background:color-mix(in srgb,var(--ink) 11%,transparent);color:inherit;font
 /* the way down to the search is for the phone only */
 #v-bills .lt .lt-jump{display:none}
 #v-bills .lt .lt-open-nm{overflow-wrap:anywhere}
-@media (max-width:820px){#v-bills .lt{
+@media (max-width:999px){#v-bills .lt{
 grid-template-columns:minmax(0,1fr);row-gap:var(--s7);
 h1,.lt-also{margin-left:0}
 .lt-jump{display:inline-flex;align-items:center;width:auto;height:44px;margin-bottom:var(--s4)}

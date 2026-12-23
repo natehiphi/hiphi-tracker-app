@@ -16,7 +16,7 @@ export const needsSignIn = () => !S.session || RECOVERY || (!!LINK_TOKEN && !S.l
 const shell = (title, inner) => {
   document.title = `${title}, HIPHI`;
   document.body.innerHTML = `<main class="gate"><div class="fld"><div class="g"></div><div class="in"><p class="logo">HIPHI</p><h1 class="d">${esc(title)}</h1><div class="gate-in">${inner}</div></div></div></main>`;
-  document.documentElement.dataset.ready = '1'; const f = document.querySelector('.gate input'); if (f && matchMedia('(min-width:821px)').matches) f.focus();
+  document.documentElement.dataset.ready = '1'; const f = document.querySelector('.gate input'); if (f && matchMedia('(min-width:1000px)').matches) f.focus();
 };
 
 /** show(): the right view for this page's state. */

@@ -57,7 +57,7 @@ function move(n, b) {
     return `<section class="bp-move capitol" aria-label="At the Capitol">${h ? heard(h) : `<h2 class="d">${esc(standing(b, a))}</h2>`}${extra.map(x => `<p>${esc(x)}</p>`).join('')}${need ? `<p>${dated(need)}</p>` : ''}${sits(b)}</section>`;
   }
   const d = M.due(j);
-  if (w.tone === 'mate') return `<section class="bp-move mate" aria-label="A teammate’s move"><h2 class="d">${esc(M.holder(j))} ${K.isDoing(j)}</h2><div class="bp-by">${K.page(d.t)}<p><b>${big(K.dueBy(j))}</b>${d.whose === 'team' && !M.asking(j) ? '<br>Our deadline' : ''}${M.asking(j) && M.lost(n) ? `<br>${esc(M.lostSays(n))}` : ''}</p></div></section>`;
+  if (w.tone === 'mate') return `<section class="bp-move mate" aria-label="A teammate’s move"><h2 class="d">${esc(M.holder(j))} ${K.isDoing(j)}</h2><div class="bp-by">${K.page(d.t)}<p><b>${big(K.dueBy(j))}</b>${d.then && !M.asking(j) ? `<br>The Capitol’s deadline is ${nb(M.when(d.then))}` : ''}${M.asking(j) && M.lost(n) ? `<br>${esc(M.lostSays(n))}` : ''}</p></div></section>`;
   const chairs = M.asking(j) ? M.chairsTo(b, 'all').filter(Boolean) : [], k = M.kind(j), lost = M.asking(j) && M.lost(n) ? M.lostSays(n) : '';
   const by = j.kind === 'check' ? `Heard ${M.when(j.start)}` : j.late ? `Until ${M.when(d.t)}` : `By ${M.when(d.t)}`, then = j.kind === 'check' ? '' : K.after(j, true);
   const read = `<button type="button" class="btn main" ${does('job', j.id)}>${j.kind === 'check' ? 'Answer it' : 'Read the letter'}${line('next', 28)}</button>`;

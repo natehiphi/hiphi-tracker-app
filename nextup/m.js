@@ -168,7 +168,7 @@ export const mail = (j, leg) => { const b = j.b, all = withIt(j), by = b.gate ? 
 export const subject = j => j.kind === 'vote' ? `Request for decision making on ${j.b.num}` : (l => l.length > 1 ? `Request for hearings on ${l.map(x => x.b.num).join(', ')}` : `Request for a hearing on ${j.b.num}`)(withIt(j));
 /** the same email, ready to send: in Gmail in a new tab on a laptop, in the phone's own mail app on a phone */
 export function gmail(j, text, leg) {
-  const to = chairsTo(j.b, leg).map(l => l.email).filter(Boolean).join(','); let t = text || mail(j, leg).join('\n\n'); if (matchMedia('(max-width:820px)').matches) return `mailto:${to}?subject=${encodeURIComponent(subject(j))}&body=${encodeURIComponent(t.replace(/\n/g, '\r\n'))}`;
+  const to = chairsTo(j.b, leg).map(l => l.email).filter(Boolean).join(','); let t = text || mail(j, leg).join('\n\n'); if (matchMedia('(max-width:999px)').matches) return `mailto:${to}?subject=${encodeURIComponent(subject(j))}&body=${encodeURIComponent(t.replace(/\n/g, '\r\n'))}`;
   const make = x => `https://mail.google.com/mail/?view=cm&fs=1&to=${to.split(',').map(encodeURIComponent).join(',')}&su=${encodeURIComponent(subject(j))}&body=${encodeURIComponent(x)}`; while (make(t).length > 1800 && /\s/.test(t.trim())) t = t.trim().replace(/\s+\S*$/, ''); return make(t);
 }
 export const mailed = id => !!own().mailed[id];

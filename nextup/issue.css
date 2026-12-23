@@ -100,7 +100,7 @@ ul,ol{list-style:none;padding:0;margin:0}
 .is-six a{display:inline-flex;align-items:center;min-height:44px;color:var(--quiet);text-underline-offset:4px}
 .is-six a:hover{color:var(--ink)}
 }
-@media (max-width:820px){#v-issue{
+@media (max-width:999px){#v-issue{
 .is-head,.is-both,.is-stopped ul,.is-two{grid-template-columns:minmax(0,1fr)}
 .is-head{padding:var(--s3) 0 var(--s6)}
 .is-head h1,.is-say,.is-job{grid-column:1}

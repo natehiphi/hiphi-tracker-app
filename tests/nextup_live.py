@@ -13,7 +13,7 @@ res = []
 def ok(c, m, note=''):
     res.append(bool(c)); print(('PASS ' if c else 'FAIL ') + m + (f'  [{str(note)[:400]}]' if note and not c else ''), flush=True)
 ISO = lambda dt: dt.strftime('%Y-%m-%dT%H:%M:%S.000Z')
-NOW = datetime.datetime.utcnow()
+TODAY = NOW = datetime.datetime.utcnow(); MARCH = datetime.datetime(2026, 3, 16, 19, 0)      # the snapshot's own Monday, 9:00 AM in Hawaii: the middle of a session, with every hearing and letter in it
 def after(**k): return ISO(NOW + datetime.timedelta(**k))
 
 def quiet(rec):
@@ -37,8 +37,10 @@ def draft(rec, bill, h, status='draft', **k):
     rec.data['testimony_drafts'].append(d); return d
 
 class Page:
-    def __init__(self, p, w=1440, h=900, setup=None, email='nate@example.test', at=''):
-        self.b = p.chromium.launch(); c = self.b.new_context(viewport={'width': w, 'height': h}, has_touch=w < 821, is_mobile=w < 821); self.pg = c.new_page(); self.pg.set_default_timeout(5000); self.errs = []
+    def __init__(self, p, w=1440, h=900, setup=None, email='nate@example.test', at='', march=False):
+        global NOW; NOW = MARCH if march else TODAY
+        self.b = p.chromium.launch(); c = self.b.new_context(viewport={'width': w, 'height': h}, has_touch=w < 1000, is_mobile=w < 1000); self.pg = c.new_page(); self.pg.set_default_timeout(5000); self.errs = []
+        if march: self.pg.clock.install(time=MARCH.replace(tzinfo=datetime.timezone.utc))
         self.pg.on('console', lambda m: self.errs.append(m.text) if m.type == 'error' else None); self.pg.on('pageerror', lambda e: self.errs.append(str(e)))
         self.rec = install(c, me_email=email); self.x = setup(self.rec) if setup else None
         self.pg.goto(BASE + '/nextup.html' + at, wait_until='load')
@@ -121,13 +123,84 @@ def save_fails(p):
     def setup(rec): quiet(rec); b = fresh(rec); lead(rec, b, rec.me['id']); h = hearing(rec, b); return b, draft(rec, b, h)
     t = Page(p, setup=setup); t.pg.route('**/rest/v1/rpc/testimony_transition*', lambda r: r.abort()); t.press('#v-next-up .open [data-do=finish]', 1600); ok('not' in t.said().lower() and 'Finish the letter' in t.text(), 'fails: it says so and the job stays', t.said()); t.shot('fails'); t.done('fails', allow=('Failed to', 'fetch', 'ERR_FAILED', 'TypeError'))
 
+def key(b): return b['bill_number'][:2] + ' ' + str(int(b['bill_number'][2:]))
+def body(l): return [x.get('body') for x in l]
+
+@test
+def ask_for_hearings(p):
+    """two bills of one chair in one email: written down once, on both, and taken back from both"""
+    t = Page(p, march=True); t.shot('march'); print('   ', t.text()[:300]); js = t.pg.evaluate("() => { const M = window.__nextup.M; return M.state().jobs.filter(j => j.kind === 'ask' && !j.done && M.has(j)).map(j => [j.id, j.bill, M.alsoAsk(j).map(x => x.id)]); }")
+    ok(any(j[2] for j in js), 'ask: a bill with another before the same chair', js[:4])
+    j = next((j for j in js if j[2]), None)
+    if j:
+        t.pg.evaluate("i => window.__nextup.APP.leaf('outside', i)", j[0]); t.pg.wait_for_timeout(600); t.press('#leaf [data-do=also]', 500); a = t.pg.locator('#leaf a[data-gmail]').get_attribute('href'); ok(a.startswith('https://mail.google.com/mail/?view=cm') and 'hearings%20on' in a, 'ask: the email names both bills', a)
+        n = len(t.rec.writes); t.press('#leaf [data-do=finish]', 1500); w = t.rec.writes_to('legislator_notes', 'POST'); chairs = len(set(x['body']['legislator_id'] for x in w)); ok(len(w) == 2 * chairs and len(set(x['body']['bill_id'] for x in w)) == 2 and all(x['body'].get('answer') == 'asked' for x in w), 'ask: one note for each bill, marked as asked', body(w) or t.said()); print('   ', t.said())
+        t.press('#undo [data-do=undo], #v-next-up [data-do=undo]', 1500); d = [x for x in t.rec.writes_to('legislator_notes') if x['method'] in ('DELETE', 'PATCH')]; ok(len(d) == len(w), 'ask: Undo takes both back', [x['method'] for x in t.rec.writes[n:]])
+    t.done('ask')
+
+@test
+def tell_the_team(p):
+    def setup(rec): quiet(rec); b = fresh(rec); lead(rec, b, by(rec, 'KV')['id']); return b
+    t = Page(p, setup=setup, at=''); b = t.x; t.pg.evaluate("n => { location.hash = '#bill/' + n; }", b['bill_number']); t.pg.wait_for_timeout(700); x = t.pg.locator('.view:not([hidden]) textarea[data-draft^="say:"]'); ok(x.count() == 1, 'tell: the box is there')
+    x.fill('Can you read this? @' + by(t.rec, 'KV')['full_name'].split()[0]); t.press('.view:not([hidden]) .p-say button.btn', 1300); w = t.rec.writes_to('bill_messages', 'POST'); ok(len(w) == 1 and 'Can you read this?' in w[0]['body']['body'] and w[0]['body']['advocate_id'] == t.rec.me['id'], 'tell: one message is written', body(w) or t.said()); print('   ', t.said())
+    ok(t.pg.locator('.view:not([hidden]) textarea[data-draft^="say:"]').input_value() == '', 'tell: the box is empty again'); t.press('#undo [data-do=undo], [data-do=untell]', 1300); w = t.rec.writes_to('bill_messages', 'PATCH'); ok(len(w) == 1 and w[0]['body'].get('deleted_at'), 'tell: taking it back marks it as deleted', body(w)); t.done('tell')
+
+@test
+def follow_and_stand(p):
+    t = Page(p, march=True); b = next(b for b in t.rec.data['bills'] if b['bill_number'] == 'HB2121'); t.pg.evaluate("n => { location.hash = '#bill/' + n; }", b['bill_number']); t.pg.wait_for_timeout(700); t.press('.view:not([hidden]) [data-do=follow]', 1200); w = t.rec.writes_to('bill_follows'); ok(len(w) == 1 and w[0]['method'] == 'POST', 'follow: one row', body(w) or t.said()); t.press('.view:not([hidden]) [data-do=follow]', 1200); w = t.rec.writes_to('bill_follows'); ok(len(w) == 2 and w[1]['method'] == 'DELETE', 'follow: and gone again', [x['method'] for x in w])
+    s = t.pg.locator('.view:not([hidden]) .ct button'); print('    stands on the page:', s.count())
+    if s.count(): s.first.click(); t.pg.wait_for_timeout(1200); w = t.rec.writes_to('legislator_stances', 'POST'); ok(len(w) == 1 and w[0]['body'].get('stance') in ('yes', 'no'), 'stand: one row says where they stand', body(w) or t.said()); t.shot('stand')
+    t.done('follow')
+
+NEW = [{'id': str(uuid.uuid4()), 'bill_number': f'HB{n}', 'chamber': 'House', 'title': 'RELATING TO HEALTH.', 'description': d, 'introduced_at': None, 'companions': [], 'matches': [{'campaign_id': None, 'name': 'x', 'terms': ['health']}], 'lookalike': None} for n, d in ((9001, 'Funds community health centers.'), (9002, 'Names the state health day.'), (9003, 'Licenses health aides.'))]
+@test
+def sort_new_bills(p):
+    was = {k: RPC.get(k) for k in ('triage_queue', 'triage_track_team', 'triage_skip')}
+    def setup(rec):
+        RPC['triage_queue'] = lambda body, rec: [dict(x) for x in NEW]; RPC['triage_track_team'] = lambda body, rec: (rec.data['bills'].append({**{k: None for k in rec.data['bills'][0]}, **{k: v for k, v in NEW[0].items() if k not in ('matches', 'lookalike', 'introduced_at')}, 'id': body['p_bill'], 'session_year': rec.data['bills'][0]['session_year'], 'tracked': True, 'is_public': False, 'position': body.get('p_position'), 'stage': 'introduced', 'referrals': [], 'sponsors': []}) or {'bill': body['p_bill'], 'tracked': True})
+    t = Page(p, setup=setup, march=True); t.pg.wait_for_timeout(1500); print('    to sort:', t.pg.evaluate('window.__nextup.APP.toSort')); ok(t.pg.evaluate('window.__nextup.APP.toSort') == 3, 'sort: the count is the queue', t.pg.evaluate('window.__nextup.APP.toSort'))
+    if t.pg.evaluate('window.__nextup.APP.toSort'):
+        t.pg.evaluate("window.__nextup.APP.leaf('sort')"); t.pg.wait_for_timeout(600); t.press('#leaf [data-do=sort][data-b=watch]', 1500); c = t.rec.rpc_calls('triage_track_team'); ok(len(c) == 1 and c[0]['body'].get('p_position') == 'monitor' and c[0]['body'].get('p_bill') == NEW[0]['id'], 'sort: Only watch it tracks it at Monitor', body(c) or t.said()); t.press('#leaf [data-do=sort][data-b=skip]', 1500); print('   ', [(x['path'][:60], x.get('body')) for x in t.rec.writes[-2:]], t.text('#leaf')[:200])
+        ok(any(NEW[1]['id'] in str(x) for x in t.rec.writes + t.rec.rpcs), 'sort: Not for us is written down', str(t.rec.rpcs[-2:]))
+    for k, v in was.items(): RPC.pop(k, None) if v is None else RPC.__setitem__(k, v)
+    t.done('sort')
+
+@test
+def sort_is_quiet_when_over(p):
+    was = RPC['triage_queue']; RPC['triage_queue'] = lambda body, rec: [dict(x) for x in NEW]; t = Page(p, setup=quiet); t.pg.wait_for_timeout(1500); over = t.pg.evaluate('window.__nextup.M.state().over'); ok(not over or t.pg.evaluate('window.__nextup.APP.toSort') == 0, 'sort: no old bills are called new when the session is over'); RPC['triage_queue'] = was; t.done('sort over')
+
+@test
+def alerts(p):
+    t = Page(p, setup=quiet); t.pg.evaluate("window.__nextup.APP.leaf('me')"); t.pg.wait_for_timeout(600); n = len(t.rec.writes); b = t.pg.locator('#leaf [data-do=alert]'); ok(b.count() > 0, 'alerts: the switches are there', t.text('#leaf')[:300]); t.shot('alerts')
+    if b.count(): b.first.click(); t.pg.wait_for_timeout(1200); w = t.rec.writes_to('advocates', 'PATCH'); ok(len(w) == 1 and set(w[0]['body']) <= {'prefs', 'slack_dm', 'email_digest'}, 'alerts: only my own settings are written', body(w) or t.said()); ok(rec_id(w[0]) == t.rec.me['id'] if w else False, 'alerts: on my own row', w and w[0]['path'])
+    t.done('alerts')
+def rec_id(w): return str(w['query'].get('id', '')).replace('eq.', '')
+
+@test
+def talking_point(p):
+    t = Page(p, setup=quiet); slug = t.pg.evaluate("() => { const M = window.__nextup.M; return M.slug(M.issueNames()[0]); }"); t.pg.evaluate("s => { location.hash = '#issue/' + s; }", slug); t.pg.wait_for_timeout(700); t.press('.view:not([hidden]) [data-do=is-new]', 500); t.pg.locator('.view:not([hidden]) textarea.is-ta').fill('It saves families money.'); t.press('.view:not([hidden]) .is-edit [data-do=is-keep]', 1500)
+    w = [x for x in t.rec.writes if 'issue' in x['path']]; ok(len(w) == 1 and 'It saves families money.' in str(w[0]['body']), 'points: one write holds the words', str(t.rec.writes)[:400] + t.said()); print('   ', w[:1], t.said()); t.done('points')
+
+@test
+def signed_out(p):
+    """the sign-in runs out while a letter is on the screen: the words typed stay, and it is said"""
+    def setup(rec): quiet(rec); b = fresh(rec); lead(rec, b, by(rec, 'KV')['id']); return b
+    t = Page(p, setup=setup); b = t.x; t.pg.evaluate("n => { location.hash = '#bill/' + n; }", b['bill_number']); t.pg.wait_for_timeout(700); t.pg.route('**/rest/v1/bill_messages*', lambda r: r.fulfill(status=401, content_type='application/json', body='{"code":"PGRST301","message":"JWT expired"}') if r.request.method == 'POST' else r.fallback())
+    x = t.pg.locator('.view:not([hidden]) textarea[data-draft^="say:"]'); x.fill('Words worth keeping'); t.press('.view:not([hidden]) .p-say button.btn', 1500); ok('signed out' in t.said(), 'signed out: it says so', t.said()); ok(t.pg.locator('.view:not([hidden]) textarea[data-draft^="say:"]').input_value() == 'Words worth keeping', 'signed out: the words stay'); t.shot('signed-out')
+    t.pg.reload(); t.pg.wait_for_function("document.documentElement.dataset.ready === '1'"); t.pg.wait_for_timeout(600); ok(t.pg.locator('.view:not([hidden]) textarea[data-draft^="say:"]').input_value() == 'Words worth keeping', 'signed out: and are there after a reload'); t.done('signed out', allow=('401', 'JWT'))
+
+@test
+def offline(p):
+    def setup(rec): quiet(rec); b = fresh(rec); lead(rec, b, rec.me['id']); h = hearing(rec, b); return b, draft(rec, b, h)
+    t = Page(p, setup=setup); t.pg.route('**/rest/v1/**', lambda r: r.abort()); t.pg.context.set_offline(True); t.pg.wait_for_timeout(400); ok('This is how it stood at' in t.said(), 'offline: the page says how old it is', t.said()); t.shot('offline-first'); t.press('#v-next-up .open [data-do=finish]', 1500); ok('offline' in t.said().lower() or 'offline' in t.text('body').lower(), 'offline: it says so', t.said()); ok('Finish the letter' in t.text(), 'offline: and the job stays'); t.shot('offline'); t.pg.context.set_offline(False); t.pg.wait_for_timeout(300); ok('offline' not in t.said(), 'offline: gone when it is back', t.said()); t.done('offline', allow=('ERR_', 'fetch', 'Failed'))
+
 CHECK = """() => { const V = window.__nextup.APP.verbs, r = [], vis = e => e.getClientRects().length && getComputedStyle(e).visibility !== 'hidden', root = document.querySelector('#leaf:not([hidden])') || document.body;
   root.querySelectorAll('[data-do]').forEach(e => { if (!V[e.dataset.do]) r.push('nothing answers ' + e.dataset.do); });
   root.querySelectorAll('button,a,input,textarea,select').forEach(e => { if (!vis(e)) return; const n = (e.getAttribute('aria-label') || e.innerText || e.placeholder || (e.labels && e.labels[0] && e.labels[0].innerText) || '').trim(); if (!n) r.push('no name ' + e.outerHTML.slice(0, 80)); });
   if (document.documentElement.scrollWidth > innerWidth + 1) r.push('sideways ' + document.documentElement.scrollWidth); const w = root.innerText.match(/.{0,30}(undefined|NaN|\\[object|Invalid|null).{0,20}/); if (w) r.push('bad word ' + w[0]); return [...new Set(r)]; }"""
 VIEWS = ['#week', '#ahead', '#bills', '#bills/testimony', '#legislators', '#nowhere']
-def views(p, w, h, setup, tag):
-    t = Page(p, w, h, setup=setup)
+def views(p, w, h, setup, tag, march=False):
+    t = Page(p, w, h, setup=setup, march=march)
     more = t.pg.evaluate("() => { const M = window.__nextup.M, B = M.bills(), k = f => { const b = B.find(f); return b && '#bill/' + b.number.replace(' ', ''); }; return [k(b => b.position > 0), k(b => b.position === 'm'), k(b => b.stage === 'stopped' && b.past.length), k(b => b.position == null), '#legislator/' + M.slug(M.legs()[0].name.replace(/^\\S+ /, '')), '#issue/' + M.slug(M.issueNames()[0])].filter(Boolean); }")
     for v in VIEWS + more:
         t.pg.evaluate("h => { location.hash = h; }", v); t.pg.wait_for_timeout(450); bad = t.pg.evaluate(CHECK); s = t.text('.view:not([hidden])'); ok(not bad and len(s) > 12, f'{tag} {v}: whole, named, answered', bad or s[:120]); t.shot(f'{tag}{v}'.replace('#', '-').replace('/', '-')); print('    ', v, s[:170])
@@ -137,6 +210,10 @@ def views(p, w, h, setup, tag):
 @test
 def december_wide(p): views(p, 1440, 900, quiet, 'december')
 @test
+def march_wide(p): views(p, 1440, 900, None, 'march', march=True)
+@test
+def march_phone(p): views(p, 390, 844, None, 'march-phone', march=True)
+@test
 def december_phone(p): views(p, 390, 844, quiet, 'december-phone')
 def january(rec):
     """opening week: the new year's bills are in, no committees, no chairs, no hearings yet"""
@@ -145,7 +222,9 @@ def january(rec):
 @test
 def january_wide(p): views(p, 1440, 900, january, 'january')
 
+GROUPS = [['off_season', 'file_it', 'write_and_send', 'sort_new_bills'], ['approve', 'approve_yes', 'choose_position', 'alerts', 'talking_point'], ['take_a_lead', 'note_and_message', 'somebody_was_first', 'save_fails', 'offline'], ['december_wide', 'signed_out'], ['march_wide'], ['march_phone'], ['december_phone', 'sort_is_quiet_when_over'], ['january_wide', 'ask_for_hearings', 'tell_the_team', 'follow_and_stand']]   # to run side by side
 if __name__ == '__main__':
+    if '--groups' in sys.argv: print('\n'.join(','.join(g) for g in GROUPS)); assert sorted(sum(GROUPS, [])) == sorted(T), 'a test is in no group'; sys.exit(0)
     with sync_playwright() as p:
         for k, f in T.items():
             if ONLY and k not in ONLY.split(','): continue

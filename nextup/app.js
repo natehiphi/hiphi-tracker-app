@@ -9,7 +9,7 @@ import { modern } from './links.js';
 const $ = (s, r) => (r || document).querySelector(s), $$ = (s, r) => [...(r || document).querySelectorAll(s)];
 const TABS = ['next-up', 'week', 'ahead', 'bills', 'legislators'], UNDER = { bill: 'bills', issue: 'bills', legislator: 'legislators' };      // the menu shows where a page belongs
 const NAME = { 'next-up': 'Next Up', week: 'Week', ahead: 'Ahead', bills: 'Bills', legislators: 'Legislators' }, VIEWS = [...TABS, 'legislator', 'bill', 'issue', 'lost'];
-const calm = matchMedia('(prefers-reduced-motion: reduce)'), phone = matchMedia('(max-width:820px)'), EASE = 'cubic-bezier(.3,.05,.15,1)';
+const calm = matchMedia('(prefers-reduced-motion: reduce)'), phone = matchMedia('(max-width:999px)'), EASE = 'cubic-bezier(.3,.05,.15,1)';
 const verbs = {}; let view = 'next-up', arg = null, stack = [], came = null, busyUntil = 0, playing = false, undoTimer = 0, acting = false, owed = false;
 export const APP = { verbs, views: {}, places: {}, calm, phone, EASE, openJob: null, toSort: 0, get view() { return view; }, get arg() { return arg; }, get leafOpen() { return !!stack.length; } };
 
@@ -92,7 +92,8 @@ APP.close = now => {
 // Every change runs through here, one at a time. It is saved first; the button that was pressed says so meanwhile. Only then is it shown:
 // in Next Up the finishing moment is played by its own screen, everywhere else the Undo line says what happened.
 APP.change = async (fn, how) => {
-  how = how || {}; if (acting) return null; acting = true; const b = how.el || document.activeElement, wait = setTimeout(() => { if (b && b.setAttribute) b.setAttribute('aria-busy', 'true'); }, 120); let e = null;
+  how = how || {}; if (acting) return null; if (!M.DEMO && navigator.onLine === false) { APP.trouble(new Error('Failed to fetch')); return null; } acting = true;     // known at once, so nobody waits for it
+  const b = how.el || document.activeElement, wait = setTimeout(() => { if (b && b.setAttribute) b.setAttribute('aria-busy', 'true'); }, 120); let e = null;
   try { e = await M.hold(fn); } catch (x) { clearTimeout(wait); acting = false; if (b && b.removeAttribute) b.removeAttribute('aria-busy'); M.refresh('own'); APP.trouble(x); return null; }
   clearTimeout(wait); acting = false; if (b && b.removeAttribute) b.removeAttribute('aria-busy'); if (!e) { M.refresh('own'); return null; }
   const play = view === 'next-up' && !how.stay && how.moment && APP.views['next-up'].play;
@@ -108,9 +109,11 @@ APP.trouble = x => {
 const line = (say, o) => {
   const el = $('#undo'); clearTimeout(undoTimer); el.hidden = false; el.classList.toggle('bad', !!o.bad); el.innerHTML = `${o.bad ? '' : KIT.tick(24)}<b>${KIT.esc(say)}</b>${o.undo ? `<button type="button" data-do="undo" data-a="${o.undo}">Undo</button>` : `<button type="button" data-do="hush" aria-label="Close this message">${KIT.line('close', 24)}</button>`}`; if (o.bad) APP.say(say);
   if (!calm.matches) el.animate([{ transform: 'translateY(16px)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 220, easing: EASE });
-  const hide = () => { if (el.matches(':hover, :focus-within')) undoTimer = setTimeout(hide, 3000); else el.hidden = true; }; undoTimer = setTimeout(hide, o.bad ? 16000 : 12000);
+  const hide = () => { if (el.matches(':hover, :focus-within')) undoTimer = setTimeout(hide, 3000); else el.hidden = true; }; if (!o.stay) undoTimer = setTimeout(hide, o.bad ? 16000 : 12000);
 };
 APP.tell = say => line(say, {});
+/** The connection is gone: said once, and it stays until it is back. The page can still be read. */
+APP.offline = (off, since) => { if (off) line(`You are offline. This is how it stood at ${since}.`, { bad: true, stay: true }); else if (/^You are offline/.test($('#undo b')?.textContent || '')) { $('#undo').hidden = true; APP.say('You are back online'); } };
 APP.undoLine = e => line(`${e.say}${/^(ask|vote|file|late)$/.test(e.kind) ? '. The team can see it' : ''}`, { undo: M.canUndo(e) ? e.n : 0 });
 APP.undo = async n => {
   const l = M.logOf(), e = n ? l.find(x => x.n === +n) : l.filter(M.canUndo).pop(); $('#undo').hidden = true; if (!e || acting) return; if (!M.canUndo(e)) return APP.trouble({ plain: true, message: 'Too late to take that back here.' });

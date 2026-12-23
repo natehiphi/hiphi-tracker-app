@@ -12,7 +12,7 @@ const many = (n, one, more) => `${n} ${n === 1 ? one : more}`;
 const tie = html => html.replace(/(\d) (AM|PM)/g, '$1&nbsp;$2').replace(/([A-Z][a-z]{2}) (\d+) (Jan|Feb|March|April|May|June|July|Aug|Sept|Oct|Nov|Dec)/g, '$1&nbsp;$2&nbsp;$3'), keep = s => tie(esc(s));   // a time or a date never breaks in two
 const day = t => `${M.day(t)} ${M.time(t)}`;                                             // "tomorrow 9:30 AM"
 const whole = html => html.replace(/\b[a-z]+-[a-z]+\b/gi, '<span class="nb">$&</span>'), named = n => whole(KIT.named(n));    // nor does a word with a hyphen
-const phone = matchMedia('(max-width:820px)');
+const phone = matchMedia('(max-width:999px)');
 let panel = null, timer = 0, shown = null, read = 0, held = null;          // panel: the small choice open where the buttons were; read: the letter's type size; held: a letter just approved, until the next is asked for
 
 // ---------- what a job says ----------

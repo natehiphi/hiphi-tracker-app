@@ -3,7 +3,7 @@ import '../staff6/errlog.js';
 import { S, DB, DEMO, hooks, savePractice } from '../staff6/data.js';
 import { APP } from './app.js';
 import * as M from './m.js';
-import { look } from './live.js';
+import { look, looked } from './live.js';
 import { needsSignIn, show, notTeammate, welcome } from './signin.js';
 import { practiceDay, practicePerson } from './practice.js';
 import { saveStore } from './keep.js';
@@ -35,7 +35,8 @@ async function start() {
   setTimeout(newBills, DEMO ? 0 : 1500);
   const draw = why => M.refresh(why === 'clock' ? 'clock' : 'poll'), tick = back => DEMO ? draw('clock') : look(draw, () => APP.busy(), back);
   setInterval(() => { if (document.visibilityState === 'visible') tick(false); }, 60e3);
-  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') tick(true); }); addEventListener('online', () => tick(true));
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') tick(true); }); addEventListener('online', () => { APP.offline(false); tick(true); });
+  const gone = () => APP.offline(true, M.time(M.toT(looked()))); addEventListener('offline', gone); if (navigator.onLine === false) gone();
   addEventListener('pagehide', () => { if (DEMO && !APP.fresh) { saveStore(); savePractice(); } }, true);
 }
 window.__nextup = { APP, M };      // for the tests
