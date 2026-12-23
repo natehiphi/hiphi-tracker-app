@@ -46,7 +46,7 @@ const savedWords = (want, mixed, me) => {
 // R-434 alerts-few (task T17): "only tell me when testimony is due" was five boxes unticked one by one. One press at the top of the kinds fold
 // (inside it: Nate's "One choice, kinds behind a fold"), for a person who has the deadlines row.
 const FEW = 'Only testimony deadlines', ALL_BACK = 'Turn every kind back on';
-const FEW_REST = 'The other kinds stay on Home only.', FEW_APPROVER = 'Testimony waiting for your approval will not alert you.';
+const FEW_REST = 'The other kinds stay on Home only, even testimony sent back to you.', FEW_APPROVER = 'So does testimony waiting for your approval.';
 const FEW_ON = 'Only testimony deadlines are ticked. Every other kind stays on Home only.';   // "ticked", not "reach you": an email-only tick is held while team email is off (the row says so)
 const FEW_TIMES_OFF = 'Your deadline times are all off now. A press turns them back on.', TIMES_BACK = 'Your three deadline times are on again.';
 const ERR_FEW = 'Not saved, so each kind still goes where it did. Try again. If it fails twice, message Nate.';
