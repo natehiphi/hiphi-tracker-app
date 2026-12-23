@@ -60,6 +60,8 @@ export const kind = j => {
   return { file: { title, main: 'File at the Capitol', second: 'Mark as filed', done: 'Filed', out: 'capitol' }, late: { title, main: 'File at the Capitol', second: 'Mark as filed', done: 'Filed', out: 'capitol' }, check: { title, main: 'Yes, it was filed', second: 'No, it was not', done: 'Filed' },
     fix: { title, main: 'Open the letter', second: `Send to ${to} again`, done: `Sent to ${to}`, out: 'letter' }, write: j.nodoc ? { title, main: 'Make the letter', done: 'Letter made' } : { title, main: 'Open the letter', second: `Send to ${to}`, done: `Sent to ${to}`, out: 'letter' },
     approve: { title, main: 'Approve', second: 'Ask for a change', done: 'Approved' }, second: { title, main: 'Looks good', second: 'Ask for a change', done: 'Looks good' }, ask: { title, main: 'Email the chair', second: 'Mark as asked', done: 'Asked', out: 'email' }, vote: { title, main: 'Email the chair', second: 'Mark as asked', done: 'Asked', out: 'email' }, position: { title, main: 'Choose it', done: 'Chosen' }, assign: { title, main: 'Choose', done: 'Chosen' } }[k]; };
+/** the letter was written for a side we are no longer on, and the next step would send it on or in: read it first */
+export const turned = j => j.wrote !== undefined && /^(approve|second|file|late)$/.test(j.kind);
 export const asking = j => j.kind === 'ask' || j.kind === 'vote';
 
 // ---------- the questions ----------
@@ -190,7 +192,7 @@ export const inWords = b => `${b.num} (${/^[A-Z][a-z-]/.test(b.name) ? b.name[0]
 const close = b => b.position < 0 ? 'Please hold this bill. Thank you for the chance to testify.' : b.position > 0 ? 'Please pass this bill. Thank you for the chance to testify.' : 'Thank you for the chance to comment.';
 export const template = b => [`HIPHI ${SAYS[b.position]} ${inWords(b)}.`, 'Sample paragraph. On the real tracker the words are written here by the person who has the letter, and they say why it matters.', close(b)];
 /** the words of a letter. Only the practice copy has them here, and there they are plainly a sample; on the real tracker they are in its Google Doc. */
-export const letter = x => { if (!can.words) return null; const j = typeof x === 'string' ? job(x) : x, b = j ? j.b : row(x); return !b ? null : j?.d ? store.words[j.d.id] || store.early[b.id] || template(b) : store.early[b.id] || null; };
+export const letter = x => { if (!can.words) return null; const j = typeof x === 'string' ? job(x) : x, b = j ? j.b : row(x); return !b ? null : j?.d ? store.words[j.d.id] || store.early[b.id] || template(j.wrote === undefined ? b : Object.create(b, { position: { value: j.wrote } })) : store.early[b.id] || null; };
 export const starter = b => b.early || template(b);
 export const head = n => { const b = row(n), h = hearingsOf(b.number)[0]; return [['To', h ? stopName(h.by) : place(b)], ['Chair', list(uniq((h ? h.by : b.at).map(c => cm(c).chair).filter(Boolean))) || 'Not listed yet'], ['Hearing', h ? `${date(h.at)}, ${clockTime(h.at)}, ${roomSay(h)}` : 'Not set yet'], ['Position', POSITION[b.position]]]; };
 function wordsChanged(a, b) {

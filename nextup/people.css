@@ -144,6 +144,7 @@
   .pn-ask,.pn-ask.big{padding:16px;gap:var(--s3);border-radius:0 24px 24px 0;overflow-wrap:anywhere}
   .pn-ask.big,.pn-ask.big.pn-today{grid-template-columns:minmax(0,1fr)}
   .pn-ask.big h3{margin:0}
+  .pn-ask :is(.btn.main,.btn.second){justify-content:space-between}
   .pn-ask .p-go{min-height:44px}
   .pn-by{white-space:normal}
   .pn-do,.pn-more{grid-template-columns:minmax(0,1fr)}

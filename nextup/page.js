@@ -14,7 +14,7 @@ function draw(el, side, html, after) {
   if (had && !el.contains(document.activeElement)) { const t = had.h ? $('h1', el) : $$('button, a, input, textarea, select', el).find(x => sign(x) === had.s); if (t) { if (had.h) t.tabIndex = -1; t.focus({ preventScroll: true }); if (had.at != null && t.setSelectionRange && t.type !== 'number') try { t.setSelectionRange(had.at, had.to); } catch (e) { /* not a field with words */ } } }
 }
 // The margin of a page: back to where you came from, and the page's own address to send to somebody. No address to give, no button.
-const back = list => `<button type="button" class="pg-back" ${does('pageback')}>${line('back', 24, 3.2)}<span>${esc(APP.before() || list)}</span></button>`;
+const back = list => `<button type="button" class="pg-back" ${does('pageback')}>${line('back', 24, 3.2)}<span>${esc(APP.before() || list).replace(/^([HS]B) /, '$1&nbsp;')}</span></button>`;
 const link = () => { const a = APP.link(); return a ? `<button type="button" class="pg-link p-copy" ${does('copy', a)}><i>${line('link', 24, 2.6)}</i>Copy link</button>` : ''; };
 
 // ---------- the count sheet ----------

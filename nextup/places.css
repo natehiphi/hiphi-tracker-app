@@ -10,7 +10,8 @@
 #leaf.none .leaf-head{padding-bottom:0}
 #leaf .btn.small{white-space:nowrap}
 /* with the leaf open, the Undo line sits beside it, not over its words */
-body:has(#leaf:not([hidden])) #undo{left:calc((100vw - min(640px,54vw))/2);max-width:calc(100vw - min(640px,54vw) - 48px)}
+@media (min-width:1000px){body:has(#leaf:not([hidden])) #undo{left:calc((100vw - min(640px,54vw))/2);max-width:calc(100vw - min(640px,54vw) - 48px)}}
+@media (max-width:999px){body:has(#leaf:not([hidden])) #undo:not(.stay){bottom:calc(var(--pf,0px) + 10px + env(safe-area-inset-bottom))}}
 
 /* lettering */
 .p-big{font-size:var(--t5);font-weight:700;font-variation-settings:"FLAR" 100,"VOLM" 60;letter-spacing:-.022em;line-height:1.08;text-wrap:balance}
@@ -99,7 +100,7 @@ body:has(#leaf:not([hidden])) #undo{left:calc((100vw - min(640px,54vw))/2);max-w
 
 /* a letter lies over the end of the head's colour and runs down to the foot, as it does in Next Up */
 .p-under{height:calc(var(--under) + 84px);padding:0;margin-bottom:0}
-#leaf .leaf-body>.p-under+.paper{position:relative;flex:1 0 auto;margin:-84px 0 calc(-1*var(--s7));padding-bottom:var(--s7)}
+#leaf .leaf-body>.p-under+.paper{position:relative;flex:1 0 auto;margin:-84px 0 calc(-1*var(--end,var(--s7)));padding-bottom:var(--s7)}
 .p-letter{font-size:var(--t3);line-height:1.45;font-weight:450}
 .p-older{margin:var(--s5) var(--s4) 0;font-size:var(--t2)}
 .p-letter .band{justify-content:space-between;font-size:var(--t2);min-height:72px;margin-bottom:var(--s3)}
@@ -255,9 +256,9 @@ textarea:focus-visible,.p-form input:focus-visible{outline:3px solid var(--ink);
 .p-edit.hot{display:grid;grid-template-columns:minmax(0,1fr) 204px;align-items:start;margin-block:var(--s2)}
 .p-edit.hot textarea{background:color-mix(in oklab,var(--mate) 22%,#fff);min-height:100%}
 .p-edit.hot .comment{margin:0 -12px 0 0;border-radius:0 var(--r3) var(--r3) 0;height:100%;padding:14px var(--s4)}
-.p-screen{display:grid;place-content:center;justify-items:center;text-align:center;gap:var(--s2);margin-bottom:calc(-1*var(--s7))}
+.p-screen{display:grid;place-content:center;justify-items:center;text-align:center;gap:var(--s2);margin-bottom:calc(-1*var(--end,var(--s7)))}
 .p-screen .i{color:var(--quiet)}
-.p-foot{position:sticky;bottom:calc(-1*var(--s7));margin:0 calc(-1*var(--pad)) calc(-1*var(--s7));padding:var(--s5) var(--pad) var(--s6);background:var(--white)}
+.p-foot{position:sticky;bottom:calc(-1*var(--end,var(--s7)));margin:0 calc(-1*var(--pad)) calc(-1*var(--end,var(--s7)));padding:var(--s5) var(--pad) calc(var(--s6) + env(safe-area-inset-bottom));background:var(--white)}
 .p-foot .btn{width:100%}
 
 /* ---------- the search ---------- */

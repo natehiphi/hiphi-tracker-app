@@ -148,6 +148,8 @@
 .bp-ours,.bp-add{min-height:44px}
 .bp-chairs li>span{white-space:nowrap}
 .bp-road .bp-stop{display:flex;flex-wrap:wrap;column-gap:var(--s2)}
+/* what is behind the bill takes two lines a stop, so what comes next is in sight */
+.bp-road li.done{flex-direction:row;flex-wrap:wrap;align-items:center;gap:0 var(--s4);padding:4px 14px 6px 12px}.bp-road li.done .bp-stop{width:100%;margin-bottom:-6px}.bp-road li.done:not(:has(.bp-stop .p-go)) .bp-stop{margin:8px 0 0}
 .bp-road .p-twin{width:100%}
 .bp-road .bp-go{width:14px;height:14px}
 .bp-low{margin-top:var(--s6)}

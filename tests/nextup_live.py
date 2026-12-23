@@ -2,7 +2,7 @@
 # Proves that each action on the page sends the one right write to the database, that Undo sends the one that takes it back, and that a quiet
 # time of the year, a failed save and somebody else being first are said plainly. No request reaches a real Supabase host: any that tries fails the run.
 #   python3 tests/nextup_live.py [base] [--only=name]     base defaults to http://127.0.0.1:8833
-import sys, pathlib, uuid, datetime
+import sys, pathlib, uuid, datetime, time
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 from playwright.sync_api import sync_playwright
 from fake_supa import install, RPC
@@ -102,6 +102,18 @@ def approve_yes(p):
     def setup(rec): quiet(rec); b = fresh(rec); lead(rec, b, by(rec, 'KV')['id']); h = hearing(rec, b); return b, draft(rec, b, h, 'review', submitted_by=by(rec, 'KV')['id'], submitted_at=after(hours=-2))
     t = Page(p, setup=setup); t.press('#v-next-up .open [data-do=main]', 1600); c = t.rec.rpc_calls('testimony_transition'); ok(len(c) == 1 and c[0]['body'].get('p_action') == 'approve', 'approve: testimony_transition approve', c or t.said()); t.shot('approved')
     t.press('[data-do=undo]', 1500); c = t.rec.rpc_calls('testimony_transition'); ok(len(c) == 2 and c[1]['body'].get('p_action') == 'unapprove', 'approve: Undo takes it back', [x['body'].get('p_action') for x in c] or t.said()); t.done('approve yes')
+
+@test
+def other_side(p):
+    def setup(st, made='Support', pos='oppose'):
+        def f(rec):
+            quiet(rec); b = fresh(rec, position=pos); lead(rec, b, by(rec, 'KV')['id']); h = hearing(rec, b)
+            return draft(rec, b, h, st, header={'{{POSITION}}': made}, submitted_by=rec.me['id'] if st == 'approved' else by(rec, 'KV')['id'], submitted_at=after(hours=-2), approved_by=by(rec, 'KR')['id'] if st == 'approved' else None, approved_at=after(hours=-1) if st == 'approved' else None)
+        return f
+    for st, tag in (('approved', 'file'), ('review', 'approve')):
+        t = Page(p, setup=setup(st)); o = '#v-next-up .open '; s = t.text(o); t.shot('otherside-' + tag); ok('Written for “Support”. Our position is now “Oppose”' in s, tag + ': says the letter was written for the other side', s[:300])
+        m = t.pg.locator(o + '.btn.main'); ok(m.count() == 1 and 'Open the letter' in m.first.inner_text() and 'docs.google.com' in (m.first.get_attribute('href') or ''), tag + ': the main button opens the letter', m.first.inner_text() if m.count() else s[:200]); t.done('other side, ' + tag)
+    t = Page(p, setup=setup('approved', 'Strongly support', 'support')); m = t.pg.locator('#v-next-up .open .btn.main'); ok('File at the Capitol' in m.first.inner_text(), 'file: the same side, only weaker, changes nothing'); t.done('same side')
 
 @test
 def choose_position(p):
@@ -230,13 +242,19 @@ def points_together(p):
     t.pg.evaluate("s => { location.hash = '#issue/' + s; }", slug); t.pg.wait_for_timeout(600); t.press('.view:not([hidden]) [data-do=is-new]', 400); t.pg.locator('.view:not([hidden]) textarea.is-ta').fill('Mine.'); t.press('.view:not([hidden]) .is-edit [data-do=is-keep]', 1300); w = [x for x in t.rec.writes if 'issue' in x['path']]
     ok(len(w) == 1 and w[0]['body']['talking_points'] == ['Theirs, a moment ago.', 'Mine.'], 'points: mine joins theirs', body(w) or t.said()); i['talking_points'] = ['Theirs, changed.', 'Mine.']; t.press('#undo [data-do=undo]', 1300); w = [x for x in t.rec.writes if 'issue' in x['path']]; ok(len(w) == 1 and 'since' in t.said(), 'points: Undo leaves what a teammate changed since', t.said()); t.done('points together')
 
+def wait_said(t, on, most=12):
+    """the line that says from when the page is: until it is there (or gone), a busy machine takes longer"""
+    end = time.time() + most
+    while time.time() < end and ('how it stood' in t.said()) != on: t.pg.wait_for_timeout(200)
+    t.pg.wait_for_timeout(300)
+
 @test
 def cannot_read(p, w=1440, h=900):
     """a part of the tracker does not answer: the page never takes that for "there is none" """
     t = Page(p, w, h, setup=quiet, before=lambda pg: fail(pg, 'testimony_drafts')); ok('did not load' in t.text('main') and t.pg.locator('button', has_text='Reload').count() == 1, 'cannot read: without the letters the page does not open, and says so', t.text('main')[:200]); t.shot(f'cannot-read{w}'); t.done('cannot read', allow=('500', 'could not read'))
     def letters(rec): b = fresh(rec); lead(rec, b, rec.me['id']); draft(rec, b, hearing(rec, b))
-    t = Page(p, w, h, setup=letters, march=True); fail(t.pg, 'testimony_drafts'); t.pg.clock.fast_forward(16 * 60 * 1000); t.pg.wait_for_timeout(2500); ok('This is how it stood at 9:0' in t.said() and t.pg.locator('#undo [data-do=reload]').count() == 1, 'cannot read: later on it says from when it is', t.said() or t.text()[:200]); r = t.pg.evaluate(OVER); ok(not r, 'cannot read: the line lies over no button', r); ok(t.pg.evaluate("window.__nextup.M.state().jobs.filter(j => j.d).length") == 1, 'cannot read: and the letters stay'); t.shot(f'stale{w}')
-    t.pg.unroute_all(); t.pg.clock.fast_forward(61 * 1000); t.pg.wait_for_timeout(2500); ok('how it stood' not in t.said(), 'cannot read: gone when it answers again', t.said()); t.done('cannot read later', allow=('500',))
+    t = Page(p, w, h, setup=letters, march=True); fail(t.pg, 'testimony_drafts'); t.pg.clock.fast_forward(16 * 60 * 1000); wait_said(t, True); ok('This is how it stood at 9:0' in t.said() and t.pg.locator('#undo [data-do=reload]').count() == 1, 'cannot read: later on it says from when it is', t.said() or t.text()[:200]); r = t.pg.evaluate(OVER); ok(not r, 'cannot read: the line lies over no button', r); ok(t.pg.evaluate("window.__nextup.M.state().jobs.filter(j => j.d).length") == 1, 'cannot read: and the letters stay'); t.shot(f'stale{w}')
+    t.pg.unroute_all(); t.pg.clock.fast_forward(61 * 1000); wait_said(t, False); ok('how it stood' not in t.said(), 'cannot read: gone when it answers again', t.said()); t.done('cannot read later', allow=('500',))
 
 @test
 def cannot_read_phone(p): cannot_read(p, 390, 844)
@@ -331,7 +349,7 @@ def phone_in_sight(p):
     t = Page(p, 390, 844, march=True); l = t.pg.locator('#v-next-up .nx-rows [data-do=nx-open]:visible, #v-next-up .nx-side [data-do=nx-open]:visible'); l.last.scroll_into_view_if_needed(); l.last.click(); t.pg.clock.run_for(1500); t.pg.wait_for_timeout(300); s = t.pg.evaluate(IN_SIGHT); ok(s['h1'], 'phone: the job that was opened stands under the header', s)
     b = t.pg.locator('#v-next-up .open [data-do=notnow]'); b.scroll_into_view_if_needed(); b.click(); t.pg.clock.run_for(1500); t.pg.wait_for_timeout(300); s = t.pg.evaluate(IN_SIGHT); ok(s['h1'] and s['undo'], 'phone: after Not now the next job and Undo are both in sight', s); t.shot('phone-not-now'); t.done('phone in sight')
 
-GROUPS = [['opening_week', 'new_chairs'], ['nobody_writes', 'phone_in_sight'], ['off_season', 'file_it', 'write_and_send', 'fix_again', 'sort_new_bills'], ['approve', 'who_is_going', 'approve_yes', 'choose_position', 'alerts', 'talking_point'], ['take_a_lead', 'note_and_message', 'somebody_was_first', 'save_fails', 'offline'], ['december_wide', 'signed_out'], ['undo_leaves_theirs', 'undo_leaves_the_lead', 'points_together'], ['cannot_read', 'cannot_read_phone', 'alerts_off', 'not_filed_line'], ['march_wide'], ['march_phone'], ['december_phone', 'sort_is_quiet_when_over'], ['january_wide', 'ask_for_hearings', 'tell_the_team', 'follow_and_stand']]   # to run side by side
+GROUPS = [['opening_week', 'new_chairs'], ['nobody_writes', 'phone_in_sight'], ['off_season', 'file_it', 'write_and_send', 'fix_again', 'sort_new_bills'], ['approve', 'other_side', 'who_is_going', 'approve_yes', 'choose_position', 'alerts', 'talking_point'], ['take_a_lead', 'note_and_message', 'somebody_was_first', 'save_fails', 'offline'], ['december_wide', 'signed_out'], ['undo_leaves_theirs', 'undo_leaves_the_lead', 'points_together'], ['cannot_read', 'cannot_read_phone', 'alerts_off', 'not_filed_line'], ['march_wide'], ['march_phone'], ['december_phone', 'sort_is_quiet_when_over'], ['january_wide', 'ask_for_hearings', 'tell_the_team', 'follow_and_stand']]   # to run side by side
 if __name__ == '__main__':
     if '--groups' in sys.argv: print('\n'.join(','.join(g) for g in GROUPS)); assert sorted(sum(GROUPS, [])) == sorted(T), 'a test is in no group'; sys.exit(0)
     with sync_playwright() as p:

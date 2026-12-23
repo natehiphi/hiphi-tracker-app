@@ -49,6 +49,9 @@ export const legislators = () => legs;
 
 // ---------- bills ----------
 export const POS = { strongly_support: 2, support_amend: 1.5, support: 1, neutral: 0, oppose: -1, strongly_oppose: -2, monitor: 'm' }, ROW = { 2: 'strongly_support', 1.5: 'support_amend', 1: 'support', 0: 'neutral', '-1': 'oppose', '-2': 'strongly_oppose', m: 'monitor' };
+// The job that makes the Google Doc keeps the position it wrote at the top. When we are on another side by now, the letter may say the opposite of what we want.
+const MADE = { 'Strongly support': 2, 'Support with amendments': 1.5, Support: 1, Comments: 0, Oppose: -1, 'Strongly oppose': -2 };
+const madeFor = (d, b) => { const p = MADE[(d.header || {})['{{POSITION}}']]; return p === undefined || (b.position !== 'm' && Math.sign(p) === Math.sign(b.position)) ? undefined : p; };
 const KEEP = /\b(snap|ebt|dui|fda|wic|hiv|ems|doe|doh|dhs|uh|eutf|ers|dna|hmsa|aed|cpr|covid(?:-19)?|lgbtq|ada|usda|act 46)\b/gi;
 /** a name for a bill nobody here has named yet: its title without "Relating to", in ordinary letters */
 export const titled = b => { let t = String(b.title || '').replace(/\s+/g, ' ').trim().replace(/\.$/, '').replace(/^relating to\s+/i, ''); if (t === t.toUpperCase()) t = t.toLowerCase().replace(KEEP, x => x.toUpperCase()); t = t.replace(/\bhawaii\b/gi, 'Hawaiʻi').replace(/\b(oahu)\b/gi, 'Oʻahu').replace(/\bkupuna\b/gi, 'kūpuna'); return t ? t[0].toUpperCase() + t.slice(1) : spaced(b.bill_number); };
@@ -155,7 +158,7 @@ function jobsOf(bills, hearings) {
       const from = { d, h, code: d.committee, start, doc: d.doc_url || '', approved: d.approved_by ? nameOfId(d.approved_by) : null, byId: d.submitted_by && active(d.submitted_by) ? d.submitted_by : b.leadIds[0] || null, sent: d.submitted_at ? toT(d.submitted_at) : null, seen: d.second_approved_by ? nameOfId(d.second_approved_by) : null };
       if (d.status === 'filed') { if (start > T0 - 8 * 24) add(b, 'file', [d.filed_by || d.submitted_by].filter(Boolean), { ...from, id: d.id, cap, done: 'Filed', at: toT(d.filed_at || h.scheduled_at) }); return; }
       if (b.position == null || (mon && !d.submitted_at && !d.review_note) || start < T0 - 48) return; open++;
-      const late = cap <= T0, over = start <= T0, note = askedIn(d), keep = { ...from, id: d.id, cap: late ? start : cap, late: late && !over, over, asked: note && d.status !== 'draft' ? note : null, wrote: store.wrote[d.id] };
+      const late = cap <= T0, over = start <= T0, note = askedIn(d), keep = { ...from, id: d.id, cap: late ? start : cap, late: late && !over, over, asked: note && d.status !== 'draft' ? note : null, wrote: store.wrote[d.id] ?? madeFor(d, b) };
       if (over) { if (d.status === 'approved' && !missed(d)) add(b, 'check', [filerOf(d)].filter(Boolean), { ...keep, cap: start + 48 }); return; }           // the hearing has begun and nobody said whether it was filed
       if (d.status === 'draft') add(b, d.review_note ? 'fix' : 'write', writers(d, b), { ...keep, ready: !d.submitted_at && !d.review_note && !store.words[d.id], comment: d.review_note ? { by: note?.by || '', para: note?.para ?? null, text: d.review_note, at: note?.at != null ? toT(note.at) : toT(d.updated_at || d.approved_at || Date.now()) } : null });
       else if (d.status === 'review') add(b, 'approve', approvers(d, h), { ...keep, fixed: !!note });

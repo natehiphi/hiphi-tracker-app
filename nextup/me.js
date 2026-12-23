@@ -7,7 +7,7 @@ import { six } from './links.js';
 import { unsent, forgetMine } from './keep.js';
 const { esc, does, line } = K, place = K.place;
 // Opened in Staff v6 (R-438 decision 8). Each says what is there, in the words of somebody looking for it.
-const REST = [['tasks', 'To-do lists', 'today'], ['hearings', 'Who is going to a hearing', 'week'], ['outreach', 'Coalitions and supporters', 'outreach'], ['bills', 'What the public sees', 'bills'], ['setup', 'Setting up the session', 'setup'], ['alerts', 'Every alert there is', 'me']];
+const REST = [['tasks', 'To-do lists', 'today'], ['outreach', 'Coalitions and supporters', 'outreach'], ['bills', 'What the public sees', 'bills'], ['setup', 'Setting up the session', 'setup'], ['alerts', 'Every alert there is', 'me']];
 const old = (words, at, cls) => `<a class="${cls || 'p-line'}" href="${esc(six(at, '', M.DEMO))}" target="_blank" rel="noopener">${words}<span class="sr">, opens in Staff v6, in a new tab</span>${line('out', 24)}</a>`;
 K.old = old;
 place('me', () => {

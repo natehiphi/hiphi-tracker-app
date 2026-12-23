@@ -27,7 +27,7 @@ const named = n => { const b = M.bill(n); return `${esc(b.name).replace(/e-cigar
 // Where a letter stands, said on the band across its top.
 function band(j) {
   // Our position changed after the words were written: that is said before anything else.
-  if (j.wrote !== undefined) return { tone: 'mate', text: `Written for “${M.POSITION[j.wrote]}”. Our position is now “${M.POSITION[M.bill(j.bill).position]}”.` };
+  if (j.wrote !== undefined) return { tone: 'turned', text: `Written for “${M.POSITION[j.wrote]}”. Our position is now “${M.POSITION[M.bill(j.bill).position]}”.` };
   if (j.kind === 'write' && j.nodoc) return { tone: 'quiet', text: 'Not started yet.' }; if (j.kind === 'write' && j.ready) return { tone: 'quiet', text: 'Started for you. Not approved yet.' };
   if (j.kind === 'fix') return { tone: 'mate', text: j.comment?.by ? `${j.comment.by} asked for a change.` : 'It was sent back for a change.' };
   if (j.kind === 'approve' && M.has(j)) return { tone: 'quiet', text: j.fixed ? `${j.by} fixed it. Waiting for you.` : `${j.by} wrote it. Waiting for you.` };
@@ -51,7 +51,7 @@ function letter(j) {
   const toggle = d ? `<button type="button" class="k-diff" aria-pressed="${!!on}" ${does('changes', j.id)}>${on ? 'Hide changes' : '<b>Show changes</b>'}</button>` : '';
   const note = i => asked && asked.para === i ? `<div class="comment"><b>${esc(asked.by === M.me() ? 'You' : asked.by)}, ${M.date(asked.at).split(' ')[0]}</b> ${esc(asked.text)}</div>` : '';
   if (on) return `<div class="paper"><div class="band k-changed"><span>${esc(d.by)} ${did} ${M.dayOf(d.at) === 0 ? 'today' : M.date(d.at).split(' ')[0]}, ${M.time(d.at)}</span>${toggle}</div><div class="words" tabindex="0" role="region" aria-label="The letter, with what changed"><p class="to">${esc(j.bill)}, ${esc(M.POSITION[bill.position]).toLowerCase()}</p>${asked && asked.para == null ? note(null) : ''}${d.paras.map((p, i) => `<p${p ? ' class="k-new"' : ''}>${p ? pieces(p) : esc(text[i])}</p>${note(i)}`).join('')}<p class="from">${esc(j.by || 'HIPHI')}${j.by ? ', HIPHI' : ''}</p></div></div>`;
-  return `<div class="paper"><div class="band ${b.tone}">${b.tone === 'leaf' ? tickOn(24) : ''}<span>${esc(b.text)}</span>${toggle}</div><div class="words" tabindex="0" role="region" aria-label="The letter"><p class="to">${esc(j.bill)}, ${esc(M.POSITION[bill.position]).toLowerCase()}</p>${c && c.para == null ? `<div class="comment">${c.by ? `<b>${esc(c.by)}</b> ` : ''}${esc(c.text)}</div>` : ''}${text.map((p, i) => `<p${c && c.para === i ? ' class="marked"' : ''}>${esc(p)}</p>${c && c.para === i ? `<div class="comment">${c.by ? `<b>${esc(c.by)}</b> ` : ''}${esc(c.text)}</div>` : ''}`).join('')}<p class="from">${esc(j.by || 'HIPHI')}${j.by ? ', HIPHI' : ''}</p></div></div>`;
+  return `<div class="paper"><div class="band ${b.tone}">${b.tone === 'leaf' ? tickOn(24) : ''}<span>${esc(b.text)}</span>${toggle}</div><div class="words" tabindex="0" role="region" aria-label="The letter"><p class="to">${esc(j.bill)}, ${esc(M.POSITION[j.wrote === undefined ? bill.position : j.wrote]).toLowerCase()}</p>${c && c.para == null ? `<div class="comment">${c.by ? `<b>${esc(c.by)}</b> ` : ''}${esc(c.text)}</div>` : ''}${text.map((p, i) => `<p${c && c.para === i ? ' class="marked"' : ''}>${esc(p)}</p>${c && c.para === i ? `<div class="comment">${c.by ? `<b>${esc(c.by)}</b> ` : ''}${esc(c.text)}</div>` : ''}`).join('')}<p class="from">${esc(j.by || 'HIPHI')}${j.by ? ', HIPHI' : ''}</p></div></div>`;
 }
 // A person is always the same tile: the name, and under it how much they have. attrs is what a press does.
 const few = (n, one) => `${n || 'No'} ${one}${n === 1 ? '' : 's'}`, jobsOf = p => few(M.mine(p).length, 'job');
@@ -76,6 +76,8 @@ function main(j, size, leg) {
   if (!M.DEMO && k.out === 'capitol') return link(CAPITOL, esc(k.main), '', size, ', opens the Capitol’s site');
   return `<button type="button" class="btn main" ${does('main', j.id)}>${esc(k.main)}${k.out ? out(size || 32) : tick(size || 32)}</button>`;
 }
+// Written for a side we have left: the letter itself comes first, and what sends it on steps down.
+const reread = (j, size) => M.DEMO ? `<button type="button" class="btn main" ${does('leaf', 'outside', 'doc:' + j.id)}>Open the letter${out(size || 32)}</button>` : web(j.doc) ? link(web(j.doc), 'Open the letter', '', size, ', opens its Google Doc') : '';
 // Other bills of mine before the same chair: one press puts each in this email.
 const also = (j, most) => { const l = M.alsoAsk(j), on = M.withIt(j); if (!l.length || M.reach(j).email.length < 1) return ''; const show = l.slice(0, most || l.length), rest = l.length - show.length;
   return `<div class="k-also" role="group" aria-label="Other bills to ask about in the same email"><p>Also before ${M.chairsTo(j.b).length > 1 ? 'these chairs' : 'this chair'}</p>${show.map(x => `<button type="button" aria-pressed="${on.includes(x)}" ${does('also', j.id, x.id)}><span>${esc(x.b.name)}, ${num(x.bill, 1)}</span>${line(on.includes(x) ? 'tick' : 'plus', 24, 3)}</button>`).join('')}${rest > 0 ? `<button type="button" ${does('leaf', 'outside', j.id)}><span>${rest} more</span>${line('next', 24)}</button>` : ''}</div>`; };
@@ -83,5 +85,5 @@ const also = (j, most) => { const l = M.alsoAsk(j), on = M.withIt(j); if (!l.len
 const sent = (j, cls, leg) => `<div class="choose k-sent ${cls || ''}"><b>${M.reach(j).email.length ? 'Did you send it?' : 'Did you ask?'}</b><button type="button" class="btn main" ${does('finish', j.id)}>${esc(M.kind(j).second)}${line('tick')}</button><div class="soft">${M.reach(j).email.length ? `<a href="${esc(M.gmail(j, null, leg))}" target="_blank" rel="noopener" ${does('mailed', j.id, leg)}>Open it again</a>` : ''}<button type="button" ${does('unsent', j.id)}>Not yet</button></div></div>`;
 /** after a nudge: how it went, as far as it is known */
 const nudged = who => { const h = nudgedBy(who); return h ? `${who} was sent a message` : 'Your message is on the bill'; };
-export const KIT = { nudged, also, few, docs, web, CAPITOL, num, shown, positions, main, sent, esc, nb, clock, line, disc, tick, tickOn, out, does, named, band, letter, people, person, jobsOf };
+export const KIT = { reread, nudged, also, few, docs, web, CAPITOL, num, shown, positions, main, sent, esc, nb, clock, line, disc, tick, tickOn, out, does, named, band, letter, people, person, jobsOf };
 export default KIT;
