@@ -361,3 +361,9 @@ a.p-one-said{color:inherit;text-decoration:none}
 .p-points>p{font-size:var(--t2);color:var(--quiet)}.p-ptop{display:flex;align-items:flex-end;justify-content:space-between;gap:var(--s3)}.p-ptop h2{flex:1}.p-ptop .p-copy{flex:none;font-size:var(--t2);font-weight:650}
 .bp-main>.p-points{max-width:760px;margin-bottom:var(--s7)}
 @media (max-width:999px){.p-ptop .p-copy{min-height:44px}.p-points>p .p-go{min-height:44px}}
+/* somebody else's job, taken on or passed on; and what a chair answered, beside the words of whoever wrote it down */
+.p-help{position:relative;z-index:1;display:flex;flex-wrap:wrap;align-items:center;gap:var(--s2) var(--s4);margin-top:var(--s3)}.p-help .names{flex:1 1 100%}
+.p-job:has(>.p-help){flex-wrap:wrap}.p-job>.p-help{flex:1 1 100%;margin-top:0}
+.p-mark{display:flex;align-items:center;gap:var(--s1);font-size:var(--t2);font-weight:650;margin-top:var(--s1)}
+/* the sentence under a note never pushes its box wider than its column */
+.p-add,.p-send,.p-talk{min-width:0;max-width:100%}

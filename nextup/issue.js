@@ -46,7 +46,7 @@ const DOES = { ask: ['asks', 'ask'], vote: ['asks', 'ask'], file: ['files testim
 function comes(x) {
   if (!x) return '';
   const { bill: b, job: j, h } = x, n = b.number, hearing = h ? ` The hearing is ${nb(dayAt(h.at))} at ${nb(M.time(h.at))}.` : '';
-  if (j) {
+  if (j && j.kind !== 'no') {
     const you = M.has(j), who = you ? 'You' : M.holder(j) || 'Somebody', several = / or /.test(who), verb = DOES[j.kind], d = M.due(j);
     const by = j.kind === 'check' ? '' : j.late ? `, late, accepted until ${nb(M.when(d.t))}` : `, by ${nb(M.when(d.t))}`, v = several ? `will ${verb[1]}` : you ? verb[1] : verb[0];
     return `${esc(who)} ${M.asking(j) ? `${v} ${house(n)} for a ${j.kind === 'vote' ? 'vote' : 'hearing'} on` : v} ${billBtn(n)}${by}.${hearing}`;
@@ -89,7 +89,7 @@ function field(f, one) {
   const j = x.job, mine = M.has(j), d = M.due(j), who = M.holder(j) || 'Somebody';
   // A request that can wait does not stand in Next Up yet, so it is done here, as on the bill's own page.
   const act = !mine ? '' : !M.asking(j) ? `<button type="button" class="btn main" ${does('job', j.id)}>Open it in Next Up${line('next', 28)}</button>` : M.mailed(j.id) ? K.sent(j, '', 'all') : `${K.withIt(j)}<div class="is-do">${K.main(j, 32, 'all')}<button type="button" class="btn second" ${does('finish', j.id)}>${esc(M.kind(j).second)}${line('tick')}</button></div>`;
-  const by = j.kind === 'check' ? `Heard ${M.when(j.start)}` : `${j.late ? 'Until' : 'By'} ${M.when(d.t)}`;
+  const by = j.kind === 'no' ? `Stops ${M.date(j.cap)}` : j.kind === 'check' ? `Heard ${M.when(j.start)}` : `${j.late ? 'Until' : 'By'} ${M.when(d.t)}`;
   return `<aside class="is-job ${mine ? M.toneOf(j) : 'mate'}"><h3>${mine ? `Yours: ${esc(M.kind(j).title.toLowerCase())}` : `${esc(who)} ${K.isDoing(j)}`}</h3><p>${billBtn(x.bill.number)}</p>${at}<div class="is-when">${K.pic(d.t, 72)}<p><b>${by}</b></p></div>${act}</aside>`;
 }
 
