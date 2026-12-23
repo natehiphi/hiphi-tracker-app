@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<!-- Next Up (R-438). No ?demo is the real database behind a sign-in; ?demo=1 is the practice copy, on last session's bills, where nothing is sent and nothing leaves this tab. -->
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="only light">
+<meta name="robots" content="noindex">
+<title>Next Up, HIPHI</title>
+<link rel="icon" href="pub/icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Commissioner:wght,FLAR,VOLM@400..800,0..100,0..100&display=swap">
+<link rel="stylesheet" href="nextup/style.css">
+<link rel="stylesheet" href="nextup/next.css">
+<link rel="stylesheet" href="nextup/places.css">
+<link rel="stylesheet" href="nextup/page.css">
+<link rel="stylesheet" href="nextup/week.css">
+<link rel="stylesheet" href="nextup/ahead.css">
+<link rel="stylesheet" href="nextup/bills.css">
+<link rel="stylesheet" href="nextup/people.css">
+<link rel="stylesheet" href="nextup/billpage.css">
+<link rel="stylesheet" href="nextup/issue.css">
+<link rel="stylesheet" href="nextup/letters.css">
+<link rel="stylesheet" href="nextup/more.css">
+</head>
+<body>
+<div id="page">
+  <header>
+    <a class="logo" href="#next-up" aria-label="HIPHI, go to Next Up">HIPHI</a>
+    <nav aria-label="Main"><a href="#next-up"><i></i>Next Up</a><a href="#week"><i></i>Week</a><a href="#ahead"><i></i>Ahead</a><a href="#bills"><i></i>Bills</a><a href="#legislators"><i></i>Legislators</a></nav>
+    <div class="find" id="find"></div>
+    <button class="who team" type="button" data-do="leaf" data-a="team" aria-label="Team: who has what, and who is behind"><i></i><i></i><span>Team</span></button>
+    <div class="mine"><button class="who" type="button" data-do="leaf" data-a="me" id="me"></button><button class="who word" type="button" data-do="word" id="word" hidden></button></div>
+  </header>
+  <main>
+    <div class="wait" id="wait" role="status">Getting your bills</div>
+    <section class="view" id="v-next-up" aria-label="Next Up" hidden></section>
+    <section class="view" id="v-week" aria-label="Week" hidden></section>
+    <section class="view" id="v-ahead" aria-label="Ahead" hidden></section>
+    <section class="view" id="v-bills" aria-label="Bills" hidden></section>
+    <section class="view" id="v-legislators" aria-label="Legislators" hidden></section>
+    <section class="view page" id="v-legislator" aria-label="Legislator" hidden></section>
+    <section class="view page" id="v-bill" aria-label="Bill" hidden></section>
+    <section class="view page" id="v-issue" aria-label="Issue" hidden></section>
+    <section class="view page" id="v-lost" aria-label="Not found" hidden></section>
+  </main>
+</div>
+<div id="veil" hidden></div>
+<aside id="leaf" role="dialog" aria-modal="true" aria-labelledby="leaf-title" hidden></aside>
+<div id="undo" hidden></div>
+<div class="sr" role="status" id="say"></div>
+<script type="module" src="nextup/main.js"></script>
+</body>
+</html>

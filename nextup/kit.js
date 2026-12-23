@@ -1,0 +1,82 @@
+// The small drawn pieces every screen shares. Each returns a string of HTML.
+import * as M from './m.js';
+import { can } from './can.js';
+import { making } from './act.js';
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const nb = s => `<span class="nb">${s}</span>`;
+const at = (h, r) => { const a = h / 12 * 2 * Math.PI; return `${(50 + r * Math.sin(a)).toFixed(2)} ${(50 - r * Math.cos(a)).toFixed(2)}`; };
+// A clock only on what is due today. The dark slice runs from now to the deadline.
+// told: print the hour it is now and the hour it is due at the two edges of the slice (for a clock 100 px or more).
+function clock(end, size, told) {
+  const NOW = M.now(); if (end <= NOW) end = NOW + .01;
+  const both = end - NOW >= 1;                                                       // under an hour the two would lie on top of each other: only the one it is due
+  const say = (h, w) => { const a = h / 12 * 2 * Math.PI, m = Math.round((h - Math.floor(h)) * 60), r = m ? 38.5 : 40.5; return `<text x="${(50 + r * Math.sin(a)).toFixed(2)}" y="${(53.4 - r * Math.cos(a)).toFixed(2)}" text-anchor="middle" style="fill:var(--ink);font:${w} ${m ? 8.2 : 9.5}px Commissioner,sans-serif">${(Math.floor(h) % 12) || 12}${m ? ':' + String(m).padStart(2, '0') : ''}</text>`; }, near = i => told && (both ? [NOW, end] : [end]).some(h => Math.abs(((i - h) % 12 + 18) % 12 - 6) < .8), R = told ? 26.5 : 43;
+  let t = ''; for (let i = 0; i < 12; i++) if (!near(i)) t += `M${at(i, 43)}L${at(i, i % 3 ? 40 : 36)}`;
+  return `<svg${size ? ` width="${size}" height="${size}"` : ''} viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="50" fill="#fff"/><path d="${t}" style="stroke:var(--ink)" stroke-width="2.5" stroke-linecap="round"/><path d="M50 50L${at(NOW, R)}A${R} ${R} 0 ${end - NOW > 6 ? 1 : 0} 1 ${at(end, R)}Z" style="fill:var(--ink);stroke:var(--ink)" stroke-width="3" stroke-linejoin="round"/>${told ? (both ? say(NOW, 500) : '') + say(end, 800) : ''}</svg>`;
+}
+const P = { say: 'M9 10.500h14a1.500 1.500 0 0 1 1.500 1.500v7.500a1.500 1.500 0 0 1-1.500 1.500h-7l-4 3.500v-3.500H9A1.500 1.500 0 0 1 7.500 19.500V12A1.500 1.500 0 0 1 9 10.500z', link: 'M14 18l4-4M15.500 11.500l1.800-1.800a3.600 3.600 0 0 1 5 5l-1.800 1.800M16.500 20.500l-1.800 1.800a3.600 3.600 0 0 1-5-5l1.800-1.800', up: 'M9.5 18.5 16 12l6.500 6.500', top: 'M10 9h12M10 19.500l6-6 6 6M16 13.500V24', tick: 'm10 16.6 4.2 4.2L22.4 12', out: 'M11.5 20.5 20.5 11.5M13 11.5h7.5V19', back: 'M18.5 9.5 12 16l6.5 6.5', close: 'M10.5 10.5l11 11M21.5 10.5l-11 11', pen: 'M9 23.200l1.100-4.900 9.700-9.700a1.900 1.900 0 0 1 2.700 0l1.100 1.100a1.900 1.900 0 0 1 0 2.700l-9.700 9.700zM17.600 10.800l3.800 3.800', next: 'M13.5 9.5 20 16l-6.5 6.5', down: 'M9.5 13.5 16 20l6.5-6.5', plus: 'M16 9v14M9 16h14', mail: 'M8 11h16v11H8zM8 11.5l8 6 8-6', phone: 'M12 8.5h2.4l1.2 4-1.8 1.4a9 9 0 0 0 4.3 4.3l1.4-1.8 4 1.2V20c0 1.6-1.3 2.6-2.8 2.4C14.600 21.600 10.400 17.400 9.600 11.300 9.400 9.800 10.400 8.500 12 8.500z', bell: 'M9.500 21h13l-1.800-2.800v-4a4.700 4.700 0 0 0-9.400 0v4zM14.500 24.200a1.700 1.700 0 0 0 3 0', play: 'M12.5 9.5v13l10-6.500z', sheets: 'M13 12.500h9a1.500 1.500 0 0 1 1.500 1.500v9a1.500 1.500 0 0 1-1.500 1.500h-9a1.500 1.500 0 0 1-1.500-1.500v-9a1.500 1.500 0 0 1 1.500-1.500zM19.500 9.500V9A1.500 1.500 0 0 0 18 7.500H9A1.500 1.500 0 0 0 7.500 9v9A1.500 1.500 0 0 0 9 19.500' };
+const line = (name, size, w) => `<svg class="i" width="${size || 32}" height="${size || 32}" viewBox="0 0 32 32" aria-hidden="true"><path d="${P[name]}" fill="none" stroke="currentColor" stroke-width="${w || 2.8}" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+const disc = (name, fill, stroke, size) => `<svg class="i" width="${size || 32}" height="${size || 32}" viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="16" style="fill:var(${fill})"/><path d="${P[name]}" fill="none" style="stroke:var(${stroke})" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+const tick = size => disc('tick', '--on-leaf', '--leaf', size), tickOn = size => disc('tick', '--leaf', '--on-leaf', size), out = size => disc('out', '--sea', '--on-sea', size);
+// data-do and its arguments, safely quoted: KIT.do('leaf', 'bill', 'SB 11')
+const does = (verb, a, b) => `data-do="${esc(verb)}"${a != null ? ` data-a="${esc(a)}"` : ''}${b != null ? ` data-b="${esc(b)}"` : ''}`;
+// Two bills can share a name, and then the number is what tells them apart: it stands in bold, with the chamber it came from.
+const num = (n, short) => M.twinName(n) ? `<b class="nb k-num">${esc(n)}</b>${short ? '' : ' '}<span class="nb k-from"${short ? ' hidden' : ''}>${/^H/.test(n) ? 'House' : 'Senate'} bill</span>` : `<span class="nb">${esc(n)}</span>`;
+const named = n => { const b = M.bill(n); return `${esc(b.name).replace(/e-cigarettes?/gi, x => `<span class="nb">${x}</span>`)}, <b class="num">${esc(n)}</b>`; };     // "e-cigarette" is never broken at its hyphen
+
+// Where a letter stands, said on the band across its top.
+function band(j) {
+  // Our position changed after the words were written: that is said before anything else.
+  if (j.wrote !== undefined) return { tone: 'mate', text: `Written for “${M.POSITION[j.wrote]}”. Our position is now “${M.POSITION[M.bill(j.bill).position]}”.` };
+  if (j.kind === 'write' && j.ready) return { tone: 'quiet', text: 'Started for you. Not approved yet.' };
+  if (j.kind === 'fix') return { tone: 'mate', text: `${j.comment ? j.comment.by : 'The approver'} asked for a change.` };
+  if (j.kind === 'approve' && M.has(j)) return { tone: 'quiet', text: j.fixed ? `${j.by} fixed it. Waiting for you.` : `${j.by} wrote it. Waiting for you.` };
+  if (j.kind === 'approve') return j.fixed ? { tone: 'mate', text: `${j.by} fixed it. Waiting for ${M.has(j) ? 'you' : M.who(j)}.` } : { tone: 'mate', text: `${j.by === M.me() ? 'You' : j.by} wrote it. Waiting for ${M.has(j) ? 'you' : M.who(j)}.` };
+  if (j.kind === 'second') return { tone: 'leaf', text: `${j.approved || 'The approver'} approved it. One more look.` };
+  if (j.kind === 'write') return { tone: 'quiet', text: 'Not approved yet.' };
+  return j.approved ? { tone: 'leaf', text: `${j.approved === M.me() ? 'You' : j.approved} approved it.` } : { tone: 'quiet', text: 'Not approved yet.' };
+}
+// The letter, to read. A comment sits right under the paragraph it is about.
+// When it came back changed, one press shows what: words taken out are struck through, new ones underlined, with who, when and what was asked.
+const shown = new Set(), pieces = p => p.map(([k, t]) => k === '=' ? esc(t) : k === '-' ? `<del><span class="sr">taken out: </span>${esc(t)}</del>` : `<ins><span class="sr">new: </span>${esc(t)}</ins>`).join('');
+const CAPITOL = 'https://www.capitol.hawaii.gov/', web = u => /^https:\/\/\S+$/i.test(String(u || '')) ? String(u) : '';
+/** On the real tracker a letter's words are in its Google Doc: here are the facts it needs, what was asked, and one large way in. */
+function docs(j) {
+  const b = band(j), c = j.comment || j.asked, url = web(j.doc), facts = [...M.head(j.bill), ...(j.h && !M.hearingsOf(j.bill).length ? [] : [])];
+  return `<div class="paper k-doc"><div class="band ${b.tone}">${b.tone === 'leaf' ? tickOn(24) : ''}<span>${esc(b.text)}</span></div><div class="words" tabindex="0" role="region" aria-label="The letter’s facts">${c ? `<div class="comment"><b>${esc(c.by || 'Asked for')}</b> ${esc(c.text)}</div>` : ''}<dl class="k-facts">${facts.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl><p class="k-about">${esc(M.bill(j.bill).about)}</p></div>${url ? `<a class="hear k-open" href="${esc(url)}" target="_blank" rel="noopener"><span><b>${/write|fix/.test(j.kind) ? 'Write it in Google Docs' : 'Read the letter in Google Docs'}</b><span class="sr">, opens in a new tab</span></span>${out(28)}</a>` : `<p class="hear k-none"><span>${j.nodoc ? 'Its Google Doc is made when you press the button.' : 'It has no Google Doc yet.'}</span></p>`}</div>`;
+}
+function letter(j) {
+  if (!can.words || j.nodoc) return docs(j);
+  const text = M.letter(j) || [], bill = M.bill(j.bill), d = M.changes(j), b = d && j.wrote === undefined ? { tone: '', text: `${d.by} changed ${d.n} ${d.n === 1 ? 'paragraph' : 'paragraphs'}` } : band(j), kinds = new Set(d ? d.paras.flatMap(p => p ? p.map(x => x[0]) : []) : []), did = !kinds.has('-') ? 'added words' : !kinds.has('+') ? 'took words out' : 'changed it', on = d && shown.has(j.id), c = on ? null : j.comment, asked = on && d.ask;
+  const toggle = d ? `<button type="button" class="k-diff" aria-pressed="${!!on}" ${does('changes', j.id)}>${on ? 'Hide changes' : '<b>Show changes</b>'}</button>` : '';
+  const note = i => asked && asked.para === i ? `<div class="comment"><b>${esc(asked.by === M.me() ? 'You' : asked.by)}, ${M.date(asked.at).split(' ')[0]}</b> ${esc(asked.text)}</div>` : '';
+  if (on) return `<div class="paper"><div class="band k-changed"><span>${esc(d.by)} ${did} ${M.dayOf(d.at) === 0 ? 'today' : M.date(d.at).split(' ')[0]}, ${M.time(d.at)}</span>${toggle}</div><div class="words" tabindex="0" role="region" aria-label="The letter, with what changed"><p class="to">${esc(j.bill)}, ${esc(M.POSITION[bill.position]).toLowerCase()}</p>${asked && asked.para == null ? note(null) : ''}${d.paras.map((p, i) => `<p${p ? ' class="k-new"' : ''}>${p ? pieces(p) : esc(text[i])}</p>${note(i)}`).join('')}<p class="from">${esc(j.by || 'HIPHI')}${j.by ? ', HIPHI' : ''}</p></div></div>`;
+  return `<div class="paper"><div class="band ${b.tone}">${b.tone === 'leaf' ? tickOn(24) : ''}<span>${esc(b.text)}</span>${toggle}</div><div class="words" tabindex="0" role="region" aria-label="The letter"><p class="to">${esc(j.bill)}, ${esc(M.POSITION[bill.position]).toLowerCase()}</p>${c && c.para == null ? `<div class="comment"><b>${esc(c.by)}</b> ${esc(c.text)}</div>` : ''}${text.map((p, i) => `<p${c && c.para === i ? ' class="marked"' : ''}>${esc(p)}</p>${c && c.para === i ? `<div class="comment"><b>${esc(c.by)}</b> ${esc(c.text)}</div>` : ''}`).join('')}<p class="from">${esc(j.by || 'HIPHI')}${j.by ? ', HIPHI' : ''}</p></div></div>`;
+}
+// A person is always the same tile: the name, and under it how much they have. attrs is what a press does.
+const few = (n, one) => `${n || 'No'} ${one}${n === 1 ? '' : 's'}`, jobsOf = p => few(M.mine(p).length, 'job');
+const person = (p, attrs, sub, on, you) => `<button type="button" class="man${p === M.me() ? ' self' : ''}" ${attrs}${on == null ? '' : ` aria-pressed="${on}"`}><b>${you && p === M.me() ? 'You' : esc(p)}</b><span>${sub || jobsOf(p)}</span></button>`;
+// Names to choose from, in place. verb is run with (a, name); sub says what stands under a name.
+const people = (verb, a, skip, sub, on) => `<div class="names" role="group" aria-label="Choose a person">${M.people().filter(p => p !== skip).map(p => person(p, does(verb, a, p), sub && sub(p), on && on(p), true)).join('')}</div>`;
+
+// HIPHI's position, to choose from. Read from most for to most against, so the two strong ones are never side by side. verb is run with (bill, position).
+const positions = (verb, n, one) => `<div class="stand${one ? ' one' : ''}" role="group" aria-label="Our position">${(one ? [2, 1, 0, -1, -2, 'm'] : [2, 1, -1, -2, 0, 'm']).map(p => `<button type="button" aria-pressed="${M.bill(n).position === p}" ${does(verb, n, p)}>${M.POSITION[p]}</button>`).join('')}</div>`;
+// The main button of a job. An email opens in Gmail, in a tab of its own, already written; everything else is a button.
+const link = (href, words, attrs, size, sr) => `<a class="btn main" href="${esc(href)}" target="_blank" rel="noopener" ${attrs || ''}>${words}<span class="sr">${sr || ', opens in a new tab'}</span>${out(size || 32)}</a>`;
+function main(j, size, leg) {
+  const k = M.kind(j);
+  if (M.asking(j)) {
+    const r = M.reach(j), l = M.chairsTo(j.b, leg), first = r.phone[0];
+    if (r.email.length) return link(M.gmail(j, null, leg), r.email.length > 1 ? 'Email both chairs' : esc(k.main), does('mailed', j.id), size, ', opens your email');
+    if (first) return `<a class="btn main" href="tel:${esc(first.phone.replace(/[^\d+]/g, ''))}" ${does('mailed', j.id)}>Call ${esc(first.name)}${line('phone', size || 32)}</a>`;
+    return `<p class="k-none">${l.length ? 'The tracker has no phone or email for this chair yet.' : 'The Legislature has not named this chair yet, so there is nobody to ask.'}</p>`;
+  }
+  if (j.nodoc) return making(j) ? `<p class="btn second k-making" role="status">Being made. A few minutes${line('sheets')}</p>` : `<button type="button" class="btn main" ${does('main', j.id)}>${esc(k.main)}${line('pen', size || 32)}</button>`;
+  if (!M.DEMO && k.out === 'letter') return web(j.doc) ? link(web(j.doc), esc(k.main), '', size, ', opens its Google Doc') : '<p class="k-none">Its Google Doc is being made. It takes a few minutes.</p>';
+  if (!M.DEMO && k.out === 'capitol') return link(CAPITOL, esc(k.main), '', size, ', opens the Capitol’s site');
+  return `<button type="button" class="btn main" ${does('main', j.id)}>${esc(k.main)}${k.out ? out(size || 32) : tick(size || 32)}</button>`;
+}
+// Back from Gmail: only the person knows whether it was sent.
+const sent = (j, cls, leg) => `<div class="choose k-sent ${cls || ''}"><b>${M.reach(j).email.length ? 'Did you send it?' : 'Did you ask?'}</b><button type="button" class="btn main" ${does('finish', j.id)}>${esc(M.kind(j).second)}${line('tick')}</button><div class="soft">${M.reach(j).email.length ? `<a href="${esc(M.gmail(j, null, leg))}" target="_blank" rel="noopener" ${does('mailed', j.id)}>Open it again</a>` : ''}<button type="button" ${does('unsent', j.id)}>Not yet</button></div></div>`;
+export const KIT = { few, docs, web, CAPITOL, num, shown, positions, main, sent, esc, nb, clock, line, disc, tick, tickOn, out, does, named, band, letter, people, person, jobsOf };
+export default KIT;

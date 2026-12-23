@@ -1,0 +1,15 @@
+// Next Up: what is kept outside the database.
+//   mine   this person's own small things on this device: what they set aside today, which email was opened, words typed and not sent yet
+//   store  the practice copy's own store, for what the database cannot hold yet (can.js): a letter's words, who began a job, a day a chair named.
+//          It lives beside the practice copy's other changes, in this tab, and is empty on the real tracker.
+import { S, DEMO, savePractice } from '../staff6/data.js';
+const K = 'nextup_practice', read = (s, k) => { try { return JSON.parse(s.getItem(k) || 'null'); } catch { return null; } }, write = (s, k, v) => { try { s.setItem(k, JSON.stringify(v)); } catch { /* a full or blocked store: kept for this visit only */ } };
+const EMPTY = { words: {}, read: {}, note: {}, begun: {}, given: {}, early: {}, promised: {}, nudged: {}, alerts: {}, wrote: {} };
+export const store = Object.assign(JSON.parse(JSON.stringify(EMPTY)), DEMO ? read(sessionStorage, K) : null);
+export const saveStore = () => { if (!DEMO) return; write(sessionStorage, K, store); savePractice(); };
+const box = () => DEMO ? sessionStorage : localStorage, key = () => `nextup:${S.me?.id || 'nobody'}`;
+let who = null, own = null;
+export const mine = () => { if (who !== key()) { who = key(); own = Object.assign({ put: [], day: '', mailed: {}, typed: {} }, read(box(), who)); } return own; };
+export const saveMine = () => write(box(), key(), mine());
+// Words typed and not sent: kept through a reload and a lost sign-in, and let go once they are sent.
+export const typed = (k, v) => { const t = mine().typed; if (v === undefined) return t[k] || ''; if (v) t[k] = v; else delete t[k]; saveMine(); return v; };

@@ -1,0 +1,165 @@
+/* Bills. Three fields against one deadline; By lead and By issue are lines on plain white, with one mark.
+   The row of choices at the top is in week.css, because both views share it. */
+#v-bills{
+.bl{grid-area:2/1/3/3;min-height:0;display:grid;align-content:start;row-gap:40px;margin:0 -32px -32px;padding:20px 32px 40px;overflow:hidden auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:var(--line) transparent;scroll-padding:20px 0 40px}
+/* what scrolls goes under one line, all the way across */
+&::after{content:"";position:absolute;left:0;right:0;top:43px;height:1px;background:color-mix(in srgb,var(--ink) 26%,#fff);opacity:0;pointer-events:none}
+&.bl-above::after{opacity:1}
+.bl-line{display:grid;grid-template-columns:var(--gutter) minmax(0,1fr);column-gap:var(--s5)}
+.lab{min-width:0}
+.lab h2{font-size:var(--t3);line-height:26px;font-weight:700;padding-top:21px;text-wrap:balance}
+.lab p{font-size:var(--t1);line-height:20px;color:var(--quiet);margin-top:2px}
+/* an issue's name opens its page */
+.bl-page{display:inline;text-align:left;line-height:26px;text-wrap:balance;text-underline-offset:3px;text-decoration-thickness:2px}.bl-page svg{display:inline-block;vertical-align:-4px;margin-left:2px;transition:translate .15s}.bl-page:hover{text-decoration-line:underline}.bl-page:hover svg{translate:3px 0}
+
+/* the board */
+.bd{display:grid;grid-template-columns:var(--gutter) minmax(0,1fr);column-gap:var(--s5)}
+.bd-main{min-width:0}
+/* the session's dates: one long field, flat where it began, the chosen date in ocean blue */
+.bd-way{display:grid;grid-template-columns:repeat(var(--n,6),minmax(0,1fr));background:var(--shore);border-radius:0 var(--r2) var(--r2) 0;color:var(--sea)}
+.bd-way>*{position:relative;display:grid;align-content:center;height:68px;padding:0 var(--s4);line-height:22px;font-size:var(--t1);border-radius:0 var(--r2) var(--r2) 0}
+.bd-way b{font-size:var(--t2);font-weight:700}
+.bd-way em{font-style:normal;font-weight:700}
+.bd-way:has(em)>*{height:auto;padding-block:10px;align-content:start}
+.bd-way .gone b{display:flex;align-items:center;gap:5px}
+.bd-way button{transition:background-color .15s}
+.bd-way button:hover{background:color-mix(in oklab,var(--sea) 13%,var(--shore))}
+.bd-way [aria-pressed=true],.bd-way [aria-pressed=true]:hover{background:var(--sea);color:var(--on-sea)}
+.bd-way button:focus-visible{outline-offset:-5px;outline-color:currentColor}
+.bd-top{grid-column:2;margin-bottom:var(--s4);min-width:0}.lab.bd-rule h2{padding-top:var(--s4)}.lab.bd-rule p{font-size:var(--t2);line-height:23px;color:var(--ink);margin-top:var(--s1)}
+.bl-line+.bl-line{margin-top:0}
+
+/* a list: one bill to a line. The mark is a field made small. */
+.bl-lines{min-width:0}
+.bl-lines[hidden]{display:none}
+.ln{--c:var(--sea);position:relative;display:grid;grid-template-columns:32px minmax(0,472fr) minmax(206px,222fr) minmax(188px,204fr) minmax(258px,262fr);column-gap:var(--s4);align-items:center;width:100%;min-height:48px;padding:8px 0;border-radius:0 var(--r3) var(--r3) 0;color:var(--ink);font-size:16px;line-height:22px;transition:background-color .12s}
+.ln+.ln::before{content:"";position:absolute;left:48px;right:0;top:0;height:1px;background:var(--line)}
+.ln:hover{background:var(--field)}
+.ln:active{background:var(--field-lift)}
+.ln:is(:hover,:focus-visible)::before,.ln:is(:hover,:focus-visible)+.ln::before{opacity:0}
+.ln i{width:18px;height:26px;border-radius:0 13px 13px 0;background:var(--c);transition:width .16s var(--ease)}
+.ln:hover i{width:26px}
+.ln.now{--c:var(--now)}.ln.today{--c:var(--today)}.ln.later{--c:var(--later)}.ln.far{--c:var(--far)}.ln.mate{--c:var(--mate)}.ln.done{--c:var(--leaf)}.ln.quietly{--c:color-mix(in oklab,var(--quiet) 38%,#fff)}
+.ln.far i{box-shadow:inset 0 0 0 2px var(--later)}
+.ln.nobody i{background:none;box-shadow:inset 0 0 0 2px var(--ink)}
+.ln b{font-weight:650}
+.ln-nm{font-size:var(--t2);text-wrap:pretty}
+.ln-who.wide{grid-column:3/5}.ln-who.all{grid-column:3/6}
+.ln :is(.ln-due,.ln-hear){white-space:nowrap}
+.ln-hear{grid-column:5}
+.ln-hear.then b{font-weight:500}
+.ln:focus-visible{outline-offset:1px;z-index:1}
+.bl-list .lab{align-self:start}
+.bl-list .lab h2{line-height:24px;padding-top:12px}
+.bl-go{display:inline-flex;align-items:center;gap:2px;font-size:var(--t1);font-weight:600;line-height:28px;margin-right:-8px;white-space:nowrap;border-radius:var(--s1)}
+.bl-go:hover{text-decoration:underline;text-underline-offset:4px;text-decoration-thickness:2px}
+.bl-stop{align-items:start}
+.bl-more{display:flex;align-items:center;gap:var(--s1);height:48px;white-space:nowrap;color:var(--quiet);border-radius:var(--s1)}
+.bl-more:focus-visible{outline-offset:-3px}
+.bl-more:hover,.bl-more[aria-expanded=true]{color:var(--ink)}
+.bl-more[aria-expanded=true] svg{rotate:180deg}
+.bl-nothing{display:grid;align-content:center;justify-items:start;gap:var(--s5);padding-left:calc(var(--gutter) + var(--s5))}
+.bl-nothing h1{font-size:var(--t5b)}
+}
+@media (max-width:1360px),(max-height:840px){#v-bills{.bl{row-gap:28px;padding-top:14px}
+  .bd-way>*{height:58px;padding:0 var(--s3);line-height:20px}.lab.bd-rule h2{padding-top:var(--s3)}.lab.bd-rule p{line-height:21px}
+  .lab h2{padding-top:17px}
+  .ln{grid-template-columns:30px minmax(0,1fr) 184px 168px 236px;column-gap:var(--s3);font-size:15px;min-height:44px;padding:7px 0}.ln+.ln::before{left:42px}
+  .bl-list .lab h2{padding-top:10px}.bl-more{height:44px}}}
+
+/* What Bills and Ahead share. */
+:is(#v-bills,#v-ahead){
+/* three fields side by side, each as tall as its words */
+.bd-cols{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--s4);align-items:start}
+.bd-col{--pad:20px}
+.bd-col>.g{border-radius:0 32px 32px 0;box-shadow:none}
+.bd-col.now{--c:var(--now)}.bd-team{--c:color-mix(in oklab,var(--mate) 38%,#fff)}.bd-set{--c:var(--shore);color:var(--sea)}.bd-past{--c:color-mix(in oklab,var(--leaf) 17%,#fff);color:color-mix(in oklab,var(--leaf) 82%,var(--ink))}.bd-none{--c:var(--field);color:var(--quiet)}
+.bd-col>.in{padding:var(--s4) 0 10px}
+.bd-col h2{display:flex;align-items:baseline;gap:10px;padding:0 var(--pad) var(--s3);font-size:var(--t3);line-height:1.2;font-weight:650}
+.bd-col h2 b{font-size:var(--t5b);line-height:1;font-variation-settings:"FLAR" 100,"VOLM" 60;letter-spacing:-.022em}
+.bd-one{position:relative;display:grid;row-gap:3px;width:100%;padding:11px var(--pad) 12px;line-height:22px;transition:background-color .12s}
+.bd-one::before{content:"";position:absolute;left:var(--pad);right:var(--pad);top:0;height:1px;background:color-mix(in srgb,currentColor 20%,transparent)}
+.bd-one:hover{background:color-mix(in srgb,currentColor 7%,transparent)}.bd-one:active{background:color-mix(in srgb,currentColor 13%,transparent)}
+.bd-one:last-child{border-radius:0 0 22px 0}
+.bd-one:focus-visible{outline-offset:-4px;outline-color:currentColor}
+.bd-nm{font-size:var(--t2);text-wrap:pretty}.bd-nm b{font-weight:650}
+:is(.bd-set,.bd-past) .bd-nm{color:var(--ink)}
+.bd-say{display:flex;flex-wrap:wrap;column-gap:var(--s3);font-size:16px}.bd-say b{font-size:var(--t2);font-weight:700}
+/* the day to ask by, said once over its bills */
+.bd-col h3{position:relative;display:flex;width:100%;flex-wrap:wrap;align-items:center;column-gap:8px;padding:12px var(--pad) 0;font-size:var(--t2);line-height:22px;font-weight:700}
+.bd-col h3::before{content:"";position:absolute;left:var(--pad);right:var(--pad);top:0;height:1px;background:color-mix(in srgb,currentColor 20%,transparent)}
+.bd-col h3 span:not(.nb){flex-basis:100%;font-size:16px;font-weight:400}
+.ah-next h3+.bd-one{padding-top:8px}.ah-next h3+.bd-one::before{display:none}.bd-col h3{padding-bottom:10px}.ah-next h3{padding-bottom:0}
+/* where the rows carry a mark, everything steps in by the same amount */
+.bd-marks h2,.bd-marks h3,.bd-marks .bd-one{padding-left:44px}.bd-marks :is(h3,.bd-one)::before{left:44px}
+.bd-one>i{display:none}.bd-marks .bd-one>i{display:block}
+.bd-one>i{position:absolute;left:0;top:14px;width:22px;height:26px;border-radius:0 13px 13px 0;background:var(--k,var(--sea))}
+.bd-one.now{--k:var(--now)}.bd-one.today{--k:var(--today)}.bd-one.later{--k:var(--later)}.bd-one.far{--k:var(--far)}.bd-one.mate{--k:var(--mate)}.bd-one.done{--k:var(--leaf)}.bd-one.nobody>i{background:#fff;box-shadow:inset 0 0 0 2px var(--ink)}:is(.bd-team,.bd-past) .bd-one.far{--k:var(--today)}
+}
+@media (max-width:1360px),(max-height:840px){:is(#v-bills,#v-ahead){.bd-one{padding-block:9px 10px;line-height:20px;row-gap:2px}.bd-one>i{top:11px}.bd-col{--pad:18px}.bd-col>.in{padding-top:var(--s3)}.bd-say{font-size:var(--t1)}}}
+
+:is(#v-bills){.bd-na{--c:var(--field);color:var(--quiet)}.bd-why{padding:0 var(--pad) var(--s3);font-size:16px;line-height:22px}}
+
+/* real lists are long: the rest of one is a press away */
+#v-bills{
+.bl-more.bl-all{width:100%;height:auto;min-height:44px;padding:10px var(--pad,48px);font-weight:650;color:inherit;justify-content:flex-start;text-decoration:underline;text-underline-offset:4px}
+.bl-stop>.bl-more{height:auto;min-height:48px;white-space:normal;text-align:left;align-self:start}
+.bl-watch+.bl-stop{margin-top:-28px}
+.bl-nothing p{color:var(--quiet)}
+.bl-soon{padding-left:calc(var(--gutter) + var(--s5));color:var(--quiet)}
+}
+
+/* ---------- the phone ---------- */
+@media (max-width:820px){
+#v-bills{
+&{grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr);column-gap:0}
+&>.pick{grid-area:1/1;display:flex;flex-wrap:wrap;justify-self:stretch;height:auto;margin:0;padding:4px 8px;row-gap:0}
+.pick button{height:44px;line-height:44px;padding:0 9px;font-size:var(--t2)}
+.pick i{display:none}
+.pick [data-of=who]:first-of-type{margin-left:0}
+.pick i+[data-of]{margin-left:0}
+.pick i{display:block;flex-basis:100%;width:auto;height:0;margin:0}
+.bl{grid-area:2/1;margin:0;padding:12px 16px 32px;row-gap:24px;border-top:1px solid var(--line)}
+&::after{display:none}
+.bl-line,.bd{grid-template-columns:minmax(0,1fr)}
+.bd-top{grid-column:1;margin-bottom:var(--s3)}
+.bd-way{grid-template-columns:repeat(2,minmax(0,1fr));border-radius:var(--r2);overflow:hidden}
+.bd-way>*,.bd-way:has(em)>*{height:auto;min-height:56px;padding:8px 14px;border-radius:0;align-content:center}
+.bd-cols{grid-template-columns:minmax(0,1fr);gap:var(--s3)}
+.lab h2,.bl-list .lab h2,.lab.bd-rule h2{padding-top:0}
+.lab.bd-rule{margin-bottom:var(--s3)}
+.bd-col{--pad:16px}
+.bd-one{min-height:44px}
+.bd-col>.g{border-radius:var(--r2)}
+.bd-marks h2,.bd-marks h3,.bd-marks .bd-one{padding-left:36px}
+.bd-marks :is(h3,.bd-one)::before{left:36px}
+.bd-one>i{width:18px}
+.ln{grid-template-columns:28px minmax(0,1fr);column-gap:8px;row-gap:2px;min-height:44px;padding:10px 0;font-size:var(--t1)}
+.ln i{grid-column:1;grid-row:1}
+.ln>span{grid-column:2;white-space:normal}
+.ln+.ln::before{left:36px}
+.bl-go,.bl-page{min-height:44px}
+.bl-go{display:flex;width:max-content}
+.bl-watch+.bl-stop{margin-top:-20px}
+.bl-nothing,.bl-soon{padding-left:0}
+}
+}
+
+/* A bill we only watch keeps its quiet tab and stays a white row, so that it is not taken for the chosen answer. */
+.find .s-r.p-watch{background:none;--c:color-mix(in oklab,var(--sea) 30%,#fff)}
+.find .s-r.p-watch[aria-selected=true]{--on:var(--ink)}
+
+/* The search box on the phone: a round button in the header; open, the box lies over the whole header and the answers fill the page below. */
+.find .find-btn,.find .find-x{display:none}
+@media (max-width:820px){
+header .find .find-btn{display:grid;place-items:center;width:44px;height:44px;border-radius:50%;background:var(--field)}
+header .find>svg{display:none}
+header .find input,header .find>label{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none;overflow:hidden;clip-path:inset(50%)}
+header .find.open{position:fixed;inset:0 0 auto;justify-self:stretch;height:var(--top);width:auto;z-index:40;background:var(--white);display:flex;align-items:center;gap:4px;padding:0 8px 0 12px}
+header .find.open .find-btn{display:none}
+header .find.open>svg{display:block;position:absolute;left:28px;top:calc(var(--top) / 2 - 10px)}
+header .find.open input{position:static;flex:1 1 0;min-width:0;width:auto;height:44px;opacity:1;pointer-events:auto;clip-path:none}
+header .find.open .find-x{display:grid;place-items:center;flex:none;width:44px;height:44px;border-radius:50%}
+header .find.open #find-list{position:fixed;inset:var(--top) 0 var(--foot);width:auto;max-height:none;border-radius:0;box-shadow:none;background:var(--white);border-top:1px solid var(--line);padding:8px 8px 24px 0;margin:0}
+header .find.open .s-r{min-height:48px}
+}

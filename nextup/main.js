@@ -1,0 +1,42 @@
+// Next Up's entry (R-438). ?demo=1 is the practice copy; without it, the real database behind a sign-in. Which one it is, the data layer alone decides (DEMO).
+import '../staff6/errlog.js';
+import { S, DB, DEMO, hooks, savePractice } from '../staff6/data.js';
+import { APP } from './app.js';
+import * as M from './m.js';
+import { look } from './live.js';
+import { needsSignIn, show, notTeammate, welcome } from './signin.js';
+import { practiceDay, practicePerson } from './practice.js';
+import { saveStore } from './keep.js';
+import './next.js';
+import './places.js';
+import './me.js';
+import './page.js';
+import './week.js';
+import './ahead.js';
+import './bills.js';
+import './people.js';
+import './billpage.js';
+import './issue.js';
+import './letters.js';
+import { load as newBills } from './sort.js';
+import './alerts.js';
+import './help.js';
+import { mount } from './search.js';
+import { ways } from './links.js';
+
+async function start() {
+  if (!DEMO) { hooks.onAuth = () => location.reload(); hooks.onRecovery = () => show(); }        // set before init: a recovery link is read while the client starts
+  hooks.render = () => {}; hooks.afterLoad = () => {}; hooks.toast = () => {};                    // staff6's own drawing does not run here
+  await DB.init(); if (!DEMO && needsSignIn()) return show();
+  await DB.loadAll(); if (!DEMO && (!S.me || S.me.is_active === false)) return notTeammate();
+  await DB.chairAsks().catch(() => {});
+  if (DEMO) { practiceDay(); practicePerson(); document.documentElement.classList.add('practice'); }
+  ways(APP); mount(document.querySelector('#find')); APP.boot(); if (!DEMO) { const w = welcome(); if (w) APP.tell(w); }
+  setTimeout(newBills, DEMO ? 0 : 1500);
+  const draw = why => M.refresh(why === 'clock' ? 'clock' : 'poll'), tick = back => DEMO ? draw('clock') : look(draw, () => APP.busy(), back);
+  setInterval(() => { if (document.visibilityState === 'visible') tick(false); }, 60e3);
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') tick(true); }); addEventListener('online', () => tick(true));
+  addEventListener('pagehide', () => { if (DEMO && !APP.fresh) { saveStore(); savePractice(); } }, true);
+}
+window.__nextup = { APP, M };      // for the tests
+start().catch(e => { console.error(e); const m = document.querySelector('main') || document.body; m.innerHTML = `<div class="sorry"><h1 class="d">The page did not load</h1><p>${DEMO ? 'Reload it to try again.' : 'Check your connection, then reload the page. Nothing you did is lost.'}</p><button class="btn main" type="button" onclick="location.reload()">Reload</button><p><a class="link" href="staff6.html${DEMO ? '?demo=1' : ''}">Open Staff v6 instead</a></p></div>`; document.documentElement.dataset.ready = '1'; });

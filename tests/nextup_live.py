@@ -1,0 +1,154 @@
+# Next Up LIVE (R-438): the live code path (no ?demo) against the fake Supabase (tests/fake_supa.py), which answers locally and records every write.
+# Proves that each action on the page sends the one right write to the database, that Undo sends the one that takes it back, and that a quiet
+# time of the year, a failed save and somebody else being first are said plainly. No request reaches a real Supabase host: any that tries fails the run.
+#   python3 tests/nextup_live.py [base] [--only=name]     base defaults to http://127.0.0.1:8833
+import sys, pathlib, uuid, datetime
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+from playwright.sync_api import sync_playwright
+from fake_supa import install, RPC
+
+BASE = ([a for a in sys.argv[1:] if not a.startswith('--')] or ['http://127.0.0.1:8833'])[0].rstrip('/')
+ONLY = next((a[7:] for a in sys.argv if a.startswith('--only=')), None); SHOTS = next((a[8:] for a in sys.argv if a.startswith('--shots=')), None)
+res = []
+def ok(c, m, note=''):
+    res.append(bool(c)); print(('PASS ' if c else 'FAIL ') + m + (f'  [{str(note)[:400]}]' if note and not c else ''), flush=True)
+ISO = lambda dt: dt.strftime('%Y-%m-%dT%H:%M:%S.000Z')
+NOW = datetime.datetime.utcnow()
+def after(**k): return ISO(NOW + datetime.timedelta(**k))
+
+def quiet(rec):
+    """nothing on the calendar: the snapshot's hearings are January to March, and its letters belong to them"""
+    rec.data['hearings'][:] = [h for h in rec.data['hearings'] if h['scheduled_at'] < ISO(NOW)]
+    rec.data['session_calendar'] = [c for c in rec.data['session_calendar'] if c['session_year'] != 2027] + [{'session_year': 2027, 'opening_day': '2027-01-20', 'sine_die': '2027-05-07', 'off_days': []}]
+def lead(rec, bill, *who): rec.data['bill_assignments'][:] = [a for a in rec.data['bill_assignments'] if a['bill_id'] != bill['id']] + [{'bill_id': bill['id'], 'advocate_id': w} for w in who]
+def by(rec, ini): return next(a for a in rec.data['advocates'] if a['initials'] == ini)
+def fresh(rec, n=0, position='support'):
+    """a bill in committee that nobody has touched"""
+    l = [b for b in rec.data['bills'] if b.get('tracked') and b['bill_number'].startswith('HB') and b.get('nickname') and b.get('stage') not in ('dead', 'vetoed', 'enacted', 'governor', 'conference')]
+    b = l[n]; b['position'] = position; return b
+def hearing(rec, bill, days=6, committee='HLT', due=1):
+    h = {'id': str(uuid.uuid4()), 'bill_id': bill['id'], 'committee': committee, 'scheduled_at': after(days=days), 'room': 'Conference Room 325', 'description': 'x', 'status': 'scheduled',
+         'testimony_deadline': after(days=days - due), 'notice_url': 'https://www.capitol.hawaii.gov/sessions/x.htm', 'stream_url': None, 'stream_auto_url': None, 'notice_posted_at': after(days=-1), 'source': 'capitol'}
+    rec.data['hearings'].append(h); return h
+def draft(rec, bill, h, status='draft', **k):
+    d = {'id': str(uuid.uuid4()), 'bill_id': bill['id'], 'committee': h['committee'], 'hearing_id': h['id'], 'doc_url': 'https://docs.google.com/document/d/abc/edit', 'folder_id': None, 'status': status, 'version': 1,
+         'first_for_bill': False, 'review_note': None, 'created_at': after(hours=-5), 'updated_at': after(hours=-5), 'submitted_by': None, 'submitted_at': None, 'approved_by': None, 'approved_at': None,
+         'second_approved_by': None, 'second_approved_at': None, 'filed_by': None, 'filed_at': None, 'filed_url': None}; d.update(k)
+    rec.data['testimony_drafts'].append(d); return d
+
+class Page:
+    def __init__(self, p, w=1440, h=900, setup=None, email='nate@example.test', at=''):
+        self.b = p.chromium.launch(); c = self.b.new_context(viewport={'width': w, 'height': h}, has_touch=w < 821, is_mobile=w < 821); self.pg = c.new_page(); self.pg.set_default_timeout(5000); self.errs = []
+        self.pg.on('console', lambda m: self.errs.append(m.text) if m.type == 'error' else None); self.pg.on('pageerror', lambda e: self.errs.append(str(e)))
+        self.rec = install(c, me_email=email); self.x = setup(self.rec) if setup else None
+        self.pg.goto(BASE + '/nextup.html' + at, wait_until='load')
+        try: self.pg.wait_for_function("document.documentElement.dataset.ready === '1'", timeout=20000)
+        except Exception: pass
+        self.pg.wait_for_timeout(500)
+    def text(self, s='#v-next-up'): return ' '.join(self.pg.inner_text(s).split()) if self.pg.locator(s).count() else ''
+    def press(self, s, wait=900): self.pg.locator(s).first.click(); self.pg.wait_for_timeout(wait)
+    def said(self): return self.text('#undo') if self.pg.locator('#undo').is_visible() else ''
+    def shot(self, name):
+        if SHOTS: self.pg.screenshot(path=f'{SHOTS}/{name}.png')
+    def done(self, tag, allow=()):
+        bad = [e for e in self.errs if 'favicon' not in e and not any(a in e for a in allow)]; ok(not bad, f'{tag}: no script error', ' | '.join(bad)); ok(not self.rec.blocked and not self.rec.unknown, f'{tag}: nothing blocked, no unknown request', str(self.rec.blocked[:3]) + str(self.rec.unknown[:3])); self.b.close()
+
+T = {}
+def test(f): T[f.__name__] = f; return f
+
+@test
+def off_season(p):
+    t = Page(p, setup=quiet); s = t.text(); t.shot('off-season'); print('   ', s[:300]); ok(len(s) > 20 and 'undefined' not in s and 'NaN' not in s and ('20 Jan' in s or NOW.year > 2026), 'off season: the page says something whole', s); t.done('off season')
+
+@test
+def file_it(p):
+    def setup(rec): quiet(rec); b = fresh(rec); lead(rec, b, rec.me['id']); h = hearing(rec, b); return b, draft(rec, b, h, 'approved', submitted_by=rec.me['id'], approved_by=by(rec, 'KR')['id'])
+    t = Page(p, setup=setup); b, d = t.x; s = t.text(); t.shot('file'); ok('File it' in s, 'file: the job is there', s[:300]); n = len(t.rec.writes)
+    t.press('#v-next-up .open [data-do=finish]', 1600); c = t.rec.rpc_calls('testimony_transition'); ok(len(c) == 1 and c[0]['body'].get('p_draft') == d['id'] and c[0]['body'].get('p_action') == 'file', 'file: testimony_transition file', c or t.said())
+    ok('filed' in t.text().lower(), 'file: the page says it is filed', t.text()[:200]); t.press('#v-next-up [data-do=undo], #undo [data-do=undo]', 1500); c = t.rec.rpc_calls('testimony_transition'); print('   after undo', [x['body'].get('p_action') for x in c]); ok(len(c) == 2, 'file: Undo reaches the database', t.said()); t.done('file')
+
+@test
+def write_and_send(p):
+    def setup(rec): quiet(rec); b = fresh(rec); lead(rec, b, rec.me['id']); h = hearing(rec, b); return b, draft(rec, b, h)
+    t = Page(p, setup=setup); b, d = t.x; s = t.text(); t.shot('write'); ok('Finish the letter' in s, 'write: the job is there', s[:300])
+    a = t.pg.locator('#v-next-up .open .acts a.btn').first; ok(a.get_attribute('href') == d['doc_url'] and a.get_attribute('target') == '_blank', 'write: the main button opens the Google Doc', a.get_attribute('href'))
+    t.press('#v-next-up .open [data-do=finish]', 1600); c = t.rec.rpc_calls('testimony_transition'); ok(len(c) == 1 and c[0]['body'].get('p_action') == 'submit', 'write: testimony_transition submit', c or t.said())
+    t.press('[data-do=undo]', 1500); c = t.rec.rpc_calls('testimony_transition'); ok(len(c) == 2 and c[1]['body'].get('p_action') == 'withdraw', 'write: Undo withdraws it', [x['body'] for x in c]); t.done('write')
+
+@test
+def approve(p):
+    def setup(rec): quiet(rec); b = fresh(rec); lead(rec, b, by(rec, 'KV')['id']); h = hearing(rec, b); return b, draft(rec, b, h, 'review', submitted_by=by(rec, 'KV')['id'], submitted_at=after(hours=-2))
+    t = Page(p, setup=setup); b, d = t.x; s = t.text(); t.shot('approve'); ok('Approve it' in s, 'approve: the job is there for the admin', s[:300])
+    t.press('#v-next-up .open [data-do=nx-change], #v-next-up .open button.second', 500); print('   change:', t.text('#v-next-up .open')[:300])
+    box = t.pg.locator('#v-next-up .open textarea'); ok(box.count() == 1, 'approve: Ask for a change opens one box')
+    if box.count(): box.fill('Please say what it costs.'); t.press('#v-next-up .open .btn.main', 1500); c = t.rec.rpc_calls('testimony_transition'); ok(len(c) == 1 and c[0]['body'].get('p_action') == 'request_changes' and c[0]['body'].get('p_note') == 'Please say what it costs.', 'approve: request_changes with the note', c or t.said())
+    t.done('approve')
+
+@test
+def approve_yes(p):
+    def setup(rec): quiet(rec); b = fresh(rec); lead(rec, b, by(rec, 'KV')['id']); h = hearing(rec, b); return b, draft(rec, b, h, 'review', submitted_by=by(rec, 'KV')['id'], submitted_at=after(hours=-2))
+    t = Page(p, setup=setup); t.press('#v-next-up .open [data-do=main]', 1600); c = t.rec.rpc_calls('testimony_transition'); ok(len(c) == 1 and c[0]['body'].get('p_action') == 'approve', 'approve: testimony_transition approve', c or t.said()); t.shot('approved')
+    t.press('[data-do=undo]', 1500); c = t.rec.rpc_calls('testimony_transition'); ok(len(c) == 2 and c[1]['body'].get('p_action') == 'unapprove', 'approve: Undo takes it back', [x['body'].get('p_action') for x in c] or t.said()); t.done('approve yes')
+
+@test
+def choose_position(p):
+    def setup(rec): quiet(rec); b = fresh(rec); b['position'] = None; b['is_public'] = False; lead(rec, b, rec.me['id']); hearing(rec, b); return b
+    t = Page(p, setup=setup); b = t.x; s = t.text(); t.shot('position'); ok('Choose our position' in s, 'position: the job is there', s[:300]); t.press('#v-next-up .open [data-do=position][data-b="1"]', 1500)
+    w = t.rec.writes_to('bills', 'PATCH'); ok(len(w) == 1 and w[0]['body'].get('position') == 'support', 'position: PATCH bills position=support', w or t.said()); t.press('[data-do=undo]', 1500); w = t.rec.writes_to('bills', 'PATCH'); ok(len(w) == 2 and w[1]['body'].get('position') is None, 'position: Undo puts it back', w); t.done('position')
+
+@test
+def take_a_lead(p):
+    def setup(rec): quiet(rec); b = fresh(rec); lead(rec, b); hearing(rec, b); return b
+    t = Page(p, setup=setup); b = t.x; t.pg.evaluate("n => window.__nextup.APP.leaf('bill', n)", b['bill_number'][:2] + ' ' + str(int(b['bill_number'][2:]))); t.pg.wait_for_timeout(600); t.shot('leaf-nolead'); print('   ', t.text('#leaf')[:400])
+    t.pg.locator('#leaf .p-pick button', has_text='You').first.click(); t.pg.wait_for_timeout(1200); w = t.rec.rpc_calls('set_bill_leads') + t.rec.writes_to('bill_assignments'); ok(len(w) >= 1, 'lead: one write says who leads', t.said() or str(t.rec.writes)); print('   ', [x.get('body') for x in w], t.said()); t.done('lead')
+
+@test
+def note_and_message(p):
+    def setup(rec): quiet(rec); b = fresh(rec); lead(rec, b, by(rec, 'KV')['id']); hearing(rec, b); return b
+    t = Page(p, setup=setup); b = t.x; k = b['bill_number'][:2] + ' ' + str(int(b['bill_number'][2:])); t.pg.evaluate("n => window.__nextup.APP.leaf('bill', n)", k); t.pg.wait_for_timeout(600)
+    box = t.pg.locator('#leaf textarea[data-draft^="talk:"]'); ok(box.count() == 1, 'note: the box is there', t.text('#leaf')[:300])
+    if box.count(): box.fill('Asked about the cost.'); t.press('#leaf .p-add .btn.main', 1200); w = t.rec.writes_to('legislator_notes', 'POST') or [x for x in t.rec.writes if x['method'] == 'POST']; ok(w and 'Asked about the cost.' in str(w[0]['body']), 'note: one POST holds the words', str(t.rec.writes) + t.said()); print('   ', w[:1] and w[0]['path'], t.said())
+    t.done('note')
+
+@test
+def somebody_was_first(p):
+    def setup(rec): quiet(rec); b = fresh(rec); lead(rec, b, by(rec, 'KV')['id']); h = hearing(rec, b); return b, draft(rec, b, h, 'review', submitted_by=by(rec, 'KV')['id'], submitted_at=after(hours=-2))
+    t = Page(p, setup=setup); b, d = t.x; d.update(status='approved', approved_by=by(t.rec, 'KR')['id'], approved_at=after(minutes=-1)); t.press('#v-next-up .open [data-do=main]', 1600); c = t.rec.rpc_calls('testimony_transition')
+    ok(len(c) == 0, 'first: nothing is written when somebody approved it a moment ago', c); ok(by(t.rec, 'KR')['full_name'].split()[0] in t.said(), 'first: it says who was first', t.said()); t.shot('first'); t.done('first')
+
+@test
+def save_fails(p):
+    def setup(rec): quiet(rec); b = fresh(rec); lead(rec, b, rec.me['id']); h = hearing(rec, b); return b, draft(rec, b, h)
+    t = Page(p, setup=setup); t.pg.route('**/rest/v1/rpc/testimony_transition*', lambda r: r.abort()); t.press('#v-next-up .open [data-do=finish]', 1600); ok('not' in t.said().lower() and 'Finish the letter' in t.text(), 'fails: it says so and the job stays', t.said()); t.shot('fails'); t.done('fails', allow=('Failed to', 'fetch', 'ERR_FAILED', 'TypeError'))
+
+CHECK = """() => { const V = window.__nextup.APP.verbs, r = [], vis = e => e.getClientRects().length && getComputedStyle(e).visibility !== 'hidden', root = document.querySelector('#leaf:not([hidden])') || document.body;
+  root.querySelectorAll('[data-do]').forEach(e => { if (!V[e.dataset.do]) r.push('nothing answers ' + e.dataset.do); });
+  root.querySelectorAll('button,a,input,textarea,select').forEach(e => { if (!vis(e)) return; const n = (e.getAttribute('aria-label') || e.innerText || e.placeholder || (e.labels && e.labels[0] && e.labels[0].innerText) || '').trim(); if (!n) r.push('no name ' + e.outerHTML.slice(0, 80)); });
+  if (document.documentElement.scrollWidth > innerWidth + 1) r.push('sideways ' + document.documentElement.scrollWidth); const w = root.innerText.match(/.{0,30}(undefined|NaN|\\[object|Invalid|null).{0,20}/); if (w) r.push('bad word ' + w[0]); return [...new Set(r)]; }"""
+VIEWS = ['#week', '#ahead', '#bills', '#bills/testimony', '#legislators', '#nowhere']
+def views(p, w, h, setup, tag):
+    t = Page(p, w, h, setup=setup)
+    more = t.pg.evaluate("() => { const M = window.__nextup.M, B = M.bills(), k = f => { const b = B.find(f); return b && '#bill/' + b.number.replace(' ', ''); }; return [k(b => b.position > 0), k(b => b.position === 'm'), k(b => b.stage === 'stopped' && b.past.length), k(b => b.position == null), '#legislator/' + M.slug(M.legs()[0].name.replace(/^\\S+ /, '')), '#issue/' + M.slug(M.issueNames()[0])].filter(Boolean); }")
+    for v in VIEWS + more:
+        t.pg.evaluate("h => { location.hash = h; }", v); t.pg.wait_for_timeout(450); bad = t.pg.evaluate(CHECK); s = t.text('.view:not([hidden])'); ok(not bad and len(s) > 12, f'{tag} {v}: whole, named, answered', bad or s[:120]); t.shot(f'{tag}{v}'.replace('#', '-').replace('/', '-')); print('    ', v, s[:170])
+    for l in ['me', 'team', 'help', 'sort', 'nolead']:
+        t.pg.evaluate("l => { const A = window.__nextup.APP; A.close(true); A.leaf(l); }", l); t.pg.wait_for_timeout(350); bad = t.pg.evaluate(CHECK); ok(not bad, f'{tag} panel {l}: whole, named, answered', bad); t.shot(f'{tag}-panel-{l}')
+    t.done(tag, allow=())
+@test
+def december_wide(p): views(p, 1440, 900, quiet, 'december')
+@test
+def december_phone(p): views(p, 390, 844, quiet, 'december-phone')
+def january(rec):
+    """opening week: the new year's bills are in, no committees, no chairs, no hearings yet"""
+    quiet(rec); rec.data['committee_members'][:] = []
+    for s in rec.data['committee_slots']: s['chair_legislator_id'] = None
+@test
+def january_wide(p): views(p, 1440, 900, january, 'january')
+
+if __name__ == '__main__':
+    with sync_playwright() as p:
+        for k, f in T.items():
+            if ONLY and k not in ONLY.split(','): continue
+            try: f(p)
+            except Exception as e: ok(False, f'{k} ran to its end', e)
+    print(f'{sum(res)}/{len(res)} passed'); sys.exit(0 if all(res) else 1)

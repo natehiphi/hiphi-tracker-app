@@ -1,0 +1,86 @@
+// The search engine behind the one box, "Find or do anything" (R-438). It draws nothing: search(q) answers with a list of
+// { type, id, title, ... } and search.js decides how each one looks. An action comes with run(), which the caller puts through APP.change.
+import * as M from './m.js';
+import * as A from './act.js';
+import { APP } from './app.js';
+
+const { plain } = M;
+const stopped = b => b.stage === 'stopped';
+// 734 bills are read into one line of plain words each, once: the rows are new objects after every change, so an old line cannot be read by mistake.
+const lines = new WeakMap();
+const lineOf = b => { let x = lines.get(b); if (!x) lines.set(b, x = { head: plain(`${b.number} ${b.name}`), all: plain(`${b.number} ${b.name} ${b.short} ${b.issues.map(i => i.name).join(' ')} ${b.leads.join(' ') || 'no lead'} ${M.place(b)} ${b.at.join(' ')}`) }); return x; };
+const few = n => `${n || 'No'} bill${n === 1 ? '' : 's'}`;
+const notesByLeg = () => { const m = new Map(); M.notesAbout(t => t.leg).forEach(t => { const k = String(t.leg); if (!m.has(k)) m.set(k, []); m.get(k).push(t); }); return m; };
+
+// ---------- the pages and panels that can be asked for ----------
+const PLACES = [
+  ['alerts', 'Alerts', () => 'Choose what reaches you, by Slack or email', 'alerts follow lead only notifications slack email settings remind reminders turn off'],
+  ['team', 'Who is behind', () => { const n = new Set(M.behind().flatMap(j => M.who(j) || [])).size; return n ? `${M.behind().length} ${M.behind().length === 1 ? 'job is' : 'jobs are'} late` : 'Nothing is late'; }, 'behind late team who nudge overdue'],
+  ['nolead', 'Bills with no lead', () => few(M.noLead().length), 'no lead nobody leading unassigned without lead'],
+  ['sort', 'New bills to sort', () => APP.toSort ? `${APP.toSort} to go` : 'None waiting', 'new bills sort triage watch decide'],
+  ['help', 'Capitol words and dates', () => '', 'help words dates deadlines glossary calendar'],
+  ['week', 'Hearings this week', () => '', 'hearings hearing week schedule calendar'],
+  ['testimony', 'All testimony', () => 'Where every letter stands, and earlier ones', 'testimony letters all written approve approval waiting filed earlier past reuse'],
+  ['legislators', 'Legislators', () => allOf(), 'legislators directory senate house where they stand'],
+  ['ahead', 'What is ahead', () => '', 'ahead draft next letter coming up later next week month plan future upcoming prepare letters'],
+  ['bills', 'Which bills need a hearing', () => '', 'status bills need hearing cleared deadline lateral decking'],
+];
+const allOf = () => { const l = M.legs(), s = l.filter(x => x.chamber === 'Senate').length; return `All ${s} senators and ${l.length - s} representatives`; };
+const placeRow = p => ({ type: 'place', id: p[0], title: p[1], sub: p[2]() });
+export const place = id => { const p = PLACES.find(x => x[0] === id); return p ? placeRow(p) : null; };
+
+// A letter filed before: found by its bill, issue, year, committee or writer. The words inside are in Google Docs and are not searched.
+const letterRow = x => ({ type: 'letter', id: x.bill, key: x.key, title: `${x.year} testimony, ${M.nameOf(x.bill)}`, sub: `${x.num}${x.who && x.who !== 'Someone' ? `, ${x.who}` : ''}`, past: x.past });
+
+/** search(q, { outside }): every answer to what was typed. outside: rows of bills that are not on our list, when they have arrived. */
+export function search(q, opt = {}) {
+  const s = plain(q); if (!s) return [];
+  const words = s.split(/\s+/).filter(w => !/^(the|a|an|for|of|to|is|in|bill|bills|on|with|and|my|from)$/.test(w)); if (!words.length) return [];
+  const has = t => words.every(w => t.includes(w)), hit = text => has(plain(text)), out = [], me = M.me(), bills = M.bills();
+  // What is due, and what is on in a room or on a day: asked the way people ask it.
+  const on = { today: 0, tomorrow: 1 }[(s.match(/\b(today|tomorrow)\b/) || [])[1]], isDue = /\b(due|deadlines?|do)\b/.test(s) && (on != null || /\b(week|next|now)\b/.test(s)), room = (s.match(/\broom\s*(\d+)/) || s.match(/^(\d{3})$/) || [])[1];
+  if (isDue) M.mine(me).filter(j => on == null ? M.dayOf(M.due(j).t) < 5 : on ? M.dayOf(M.due(j).t) === 1 : M.isToday(j)).forEach(j => out.push({ type: 'job', id: j.id, bill: j.bill, title: M.kind(j).title, sub: `${M.nameOf(j.bill)}, ${j.bill}` }));
+  if (room || (/\bhearings?\b/.test(s) && on != null) || /\b(moved|cancel\w*)\b/.test(s)) M.state().hearings.filter(h => h.at > M.now() && (room ? h.room === room || String(+h.room) === room : /cancel/.test(s) ? h.cancelled : /moved/.test(s) ? h.was : !h.cancelled && M.dayOf(h.at) === on)).sort((a, b) => !!a.cancelled - !!b.cancelled || a.at - b.at)
+    .forEach(h => out.push({ type: 'hearing', id: h.id, title: `${h.cancelled ? 'Cancelled, ' : ''}${M.when(h.at)}, ${M.roomSay(h)}`, sub: h.bills.map(n => `${M.nameOf(n)}, ${n}`).join('; '), more: M.stopName(h.by) }));
+  if (out.length && (isDue || room)) return out;
+  // Do it: "lead HB 2121", "follow HB 2121", "give HB 2121 to" somebody. Only what the tracker can really do.
+  const byNum = n => bills.find(b => plain(b.number) === n);
+  const v = s.match(/^(lead|follow|track)\s+([hs]c?[br]\d+)$/), vb = v && byNum(v[2]);
+  if (vb && v[1] === 'lead' && !M.isLead(vb)) out.push({ type: 'do', id: 'lead', bill: vb.number, title: `Lead ${vb.number}`, sub: !M.can.leads && vb.leads.length ? `${vb.name}. You would take it over from ${M.list(vb.leads)}` : vb.name, run: () => A.lead(vb.number) });
+  if (vb && v[1] === 'follow' && !M.isLead(vb) && !M.follows(vb)) out.push({ type: 'do', id: 'follow', bill: vb.number, title: `Follow ${vb.number}`, sub: vb.name, run: () => A.follow(vb.number, true) });
+  if (v) words.splice(0, words.length, v[2]);
+  const g = s.match(/^give\s+([hs]c?[br]\d+)\s+(?:to\s+)?(.+)$/), who = g && M.people().find(p => p !== me && plain(p).startsWith(g[2])), gb = g && byNum(g[1]);
+  if (who && gb) {
+    const j = M.mine(me).find(x => x.bill === gb.number && A.canGive(x));
+    if (j) out.push({ type: 'do', id: 'give', bill: gb.number, title: `Give ${gb.number} to ${who}`, sub: `${M.kind(j).title}, ${gb.name}`, run: () => A.give(j.id, who) });
+    // Where one job cannot be handed over by itself, handing it over is handing over the bill.
+    else if (M.isLead(gb) && !gb.leads.includes(who)) out.push({ type: 'do', id: 'give', bill: gb.number, title: `Make ${who} a lead of ${gb.number}`, sub: M.can.leads ? gb.name : `${gb.name}. It passes from you to ${who}`, run: () => A.lead(gb.number, who) });
+  }
+  M.mine(me).forEach(j => { const k = M.kind(j); if (hit(`${k.title} ${k.main} ${k.second || ''} ${j.kind === 'file' || j.kind === 'late' ? 'filed testimony' : ''}`) && !hit(M.nameOf(j.bill))) out.push({ type: 'job', id: j.id, bill: j.bill, title: k.title, sub: `${M.nameOf(j.bill)}, ${j.bill}` }); });
+  // Bills: a match in the number or the name first; then the ones we work on, the ones we only watch, the stopped.
+  const found = [];
+  bills.forEach(b => { const x = lineOf(b); if (has(x.all)) found.push([b, has(x.head) ? 0 : 1, stopped(b) ? 2 : b.position === 'm' ? 1 : 0]); });
+  found.sort((a, b) => a[1] - b[1] || a[2] - b[2]).forEach(([b]) => out.push({ type: 'bill', id: b.number, title: b.name, sub: b.number }));
+  // A whole issue: before its bills when it is asked for by name.
+  let count = null; const countOf = x => { if (!count) { count = {}; bills.forEach(b => { if (!stopped(b)) b.issues.forEach(i => { count[i.name] = (count[i.name] || 0) + 1; }); }); } return count[x] || 0; };
+  M.issueNames().forEach(x => { if (hit(x) || (words.length > 1 && hit(x + ' issue talking points'))) out[plain(x).startsWith(s) ? 'unshift' : 'push']({ type: 'issue', id: M.slug(x), title: x, sub: few(countOf(x)) }); });
+  // Earlier letters. "Last year's testimony" alone means the ones on my own bills.
+  if (/earlier|past|last|\bold\b|testimon|letter|\b20\d\d\b/.test(s)) {
+    const about = words.filter(w => !/^(earlier|past|last|old|years?|testimon\w*|letters?|from)$/.test(w));
+    const all = M.pastLetters(about.join(' ')), mine = about.length ? all : all.filter(x => { const b = M.bill(x.bill); return b && M.isLead(b); });
+    mine.slice(0, 20).forEach(x => out.push(letterRow(x)));
+  }
+  // Bills that are not on our list.
+  const seen = new Set(); (opt.outside || []).forEach(r => { const n = M.spaced(r.bill_number); if (M.bill(n) || seen.has(n)) return; seen.add(n); out.push({ type: 'untracked', id: n, title: M.titled(r), sub: n, about: r.description || '' }); });
+  // Legislators by name, island or town; then the notes about them by any of their words. Everybody at once is a page, not an answer.
+  const everyone = /^(legislators?|senators?|representatives?|reps?|members?)$/.test(s), notes = notesByLeg(); if (everyone) out.unshift(place('legislators'));
+  if (!everyone) M.legs().filter(l => hit(`${l.name} ${l.name.replace('Sen.', 'Senator').replace('Rep.', 'Representative')} legislator member ${l.island} ${l.town} district ${l.district}`) || (words.length > 1 && hit(`${l.name} senator representative notes ${(notes.get(String(l.id)) || []).map(t => `${t.text} ${t.bill || ''}`).join(' ')}`)))
+    .map(l => [l, l.chairsAll.length && M.yours(l.id).chair ? 0 : 1]).sort((a, b) => a[1] - b[1]).forEach(([l]) => out.push({ type: 'legislator', id: l.id, title: l.name, sub: M.roleOf(l) }));
+  if (s.length > 3) notes.forEach((l, id) => { const who = M.legislator(id); if (!who) return; const name = plain(who.name); if (words.every(w => /^(notes?|said|sen|rep|sample)$/.test(w) || name.includes(w))) return;
+    l.filter(t => hit(`${t.text} ${t.bill || ''} ${t.bill ? M.nameOf(t.bill) : ''} ${who.name} note notes said`)).forEach(t => out.push({ type: 'note', id, title: t.text, sub: who.name, more: M.noteBy(t) })); });
+  M.committees().filter(c => hit(`${c.code} ${c.full} chair committee phone email ${c.chair || ''}`)).forEach(c => out.push({ type: 'committee', id: c.code, title: c.full, sub: [c.chair ? `${c.chair}, chair` : 'Chair not listed yet', c.phone].filter(Boolean).join(', ') }));
+  M.people().filter(p => hit(p + ' team')).forEach(p => { const n = M.mine(p).length; out[plain(p) === s ? 'unshift' : 'push']({ type: 'person', id: p, title: p, sub: `${n ? n + (n > 1 ? ' jobs' : ' job') : 'Nothing'} waiting, leads ${bills.filter(b => M.isLead(b, p) && !stopped(b)).length}` }); });
+  PLACES.forEach(p => { if (hit(p[1] + ' ' + p[3]) && !out.some(x => x.type === 'place' && x.id === p[0])) out.push(placeRow(p)); });
+  (APP.words || []).forEach(w => { if (hit(w[0]) || (words.length === 1 && plain(w[0]).startsWith(s))) out.push({ type: 'word', id: w[0], title: w[0], sub: w[1], more: w[2] }); });
+  return out;
+}

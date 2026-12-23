@@ -1,0 +1,84 @@
+/* Bills, Testimony: this year's letters by where each stands, and beside them the sheet where an earlier one is found. */
+#v-bills .lt{
+grid-template-columns:minmax(0,1fr) var(--side);column-gap:var(--s7);align-items:start;row-gap:0;
+.lt-year{min-width:0}
+h1{font-size:var(--t5b);line-height:1.04;max-width:14em;margin:0 0 var(--s6) calc(var(--gutter) + var(--s5));padding-top:6px;text-wrap:balance}
+.lt-also{margin:calc(var(--s5)*-1 + 8px) 0 var(--s6) calc(var(--gutter) + var(--s5));font-size:var(--t4);line-height:1.3;text-wrap:pretty}
+/* the letter the sentence names: a field whose words begin where the names below it do */
+.lt-open{--c:var(--field);display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:var(--s3) var(--s5);padding:20px var(--s5) 22px 48px;margin-bottom:6px;background:var(--c);border-radius:0 var(--r) var(--r) 0;font-size:var(--t2);line-height:1.4}
+.lt-open.now{--c:var(--now)}.lt-open.today{--c:var(--today)}.lt-open.later{--c:var(--later)}.lt-open.far{--c:var(--far)}.lt-open.mate{--c:var(--mate)}
+.lt-open-nm{font-size:var(--t4);line-height:1.2;font-weight:700;letter-spacing:-.01em;margin-bottom:var(--s1);text-wrap:balance}.lt-open-nm .p-go{font-weight:inherit;text-align:left}
+.lt-open :focus-visible{outline-color:currentColor}
+.lt-state{display:grid;grid-template-columns:var(--gutter) minmax(0,1fr);column-gap:var(--s5);align-items:start}
+.lt-state+.lt-state{margin-top:var(--s5)}
+.lt-state h2{font-size:var(--t3);line-height:1.25;font-weight:700;padding-top:12px}
+.lt-state h2 b{display:block;margin-top:2px;font-size:var(--t5);line-height:1.05;font-variation-settings:"FLAR" 100,"VOLM" 60;letter-spacing:-.022em}
+.lt-rows{min-width:0}
+/* a row: the mark, the bill, who has it, by when. The columns are the same all the way down. */
+.ln .i{margin-top:1px;color:var(--quiet)}.ln:hover .i{color:var(--ink)}
+.ln{grid-template-columns:32px minmax(0,1fr) 88px 172px 22px;column-gap:var(--s4);align-items:start;padding:13px 0;min-height:52px;font-size:var(--t1);line-height:23px}
+.ln i{margin-top:-1px}
+.ln+.ln::before{left:48px}
+.lt-what{min-width:0;display:grid}
+.ln-nm{line-height:23px;overflow-wrap:break-word}
+.lt-note{color:var(--quiet);line-height:20px}
+.lt-who{text-wrap:balance}
+.lt-when{font-weight:700;text-wrap:balance}
+.done .lt-when{font-weight:400;text-wrap:pretty}.done .lt-when b{display:block;font-weight:700}.done .lt-when span{display:block;color:var(--quiet);line-height:20px}
+.lt-none{min-height:52px;padding:13px 0 0 48px;line-height:23px;color:var(--quiet)}
+.lt-more{display:flex;align-items:center;gap:var(--s1);min-height:44px;margin-left:48px;font-weight:650;border-radius:var(--s1)}
+.lt-more:hover{text-decoration:underline;text-underline-offset:5px;text-decoration-thickness:2px}
+.lt-more[aria-expanded=true] svg{rotate:180deg}
+.lt-all{margin:var(--s6) 0 0 calc(var(--gutter) + var(--s5))}
+
+/* earlier letters are the quiet half: plain rows, like what stands beside a bill */
+.lt-past{padding-top:14px}
+.pg-h{font-size:var(--t4);font-weight:700;letter-spacing:-.01em;line-height:1.15;padding-bottom:var(--s4)}
+.lt-find{position:relative;margin-bottom:var(--s2);flex:none}
+.lt-find svg{position:absolute;left:14px;top:14px;pointer-events:none}
+.lt-find input{width:100%;height:48px;border:0;border-radius:var(--r3);background:var(--field);padding:0 46px 0 42px;font-size:var(--t2)}
+.lt-find input::placeholder{color:var(--quiet);opacity:1}.lt-find input:hover{box-shadow:inset 0 0 0 2px var(--line)}
+.lt-x{position:absolute;right:4px;top:4px;width:40px;height:40px;display:grid;place-items:center;border-radius:var(--s3)}.lt-x[hidden]{display:none}.lt-x:hover{background:var(--line)}
+.lt-hits{margin:0 calc(var(--s3)*-1)}
+.lt-hit{position:relative;display:grid;width:100%;gap:1px;padding:11px var(--s3) 12px;text-align:left;border-radius:var(--s3);font-size:var(--t1);line-height:21px;scroll-margin-block:36px;transition:background-color .12s}
+.lt-hit+.lt-hit::before{content:"";position:absolute;left:var(--s3);right:var(--s3);top:0;height:1px;background:color-mix(in srgb,var(--ink) 14%,transparent)}
+.lt-hit:hover{background:var(--field)}.lt-hit:active{background:var(--field-lift)}
+.lt-hit:is(:hover,:focus-visible)::before,.lt-hit:is(:hover,:focus-visible)+.lt-hit::before{opacity:0}
+.lt-hit:focus-visible{outline-offset:-3px}
+.lt-hit-nm{font-size:var(--t2);line-height:23px;text-wrap:pretty}.lt-hit-nm b{font-weight:650}
+.lt-hit-by{color:var(--quiet)}
+.lt-found{margin-top:5px;text-wrap:pretty}
+mark{background:color-mix(in srgb,var(--ink) 11%,transparent);color:inherit;font-weight:700;border-radius:3px}
+.lt-hits .lt-more{margin:0 var(--s3)}
+.lt-nothing{display:grid;justify-items:start;gap:var(--s4);padding:var(--s4) var(--s3) var(--s3);font-size:var(--t3);line-height:1.3;font-weight:650}
+}
+@media (max-width:1360px),(max-height:840px){#v-bills .lt{column-gap:var(--s6);
+  h1{margin-bottom:var(--s5);padding-top:4px}
+  .lt-state+.lt-state{margin-top:var(--s4)}.lt-state h2{padding-top:10px}
+  .lt-also{margin-top:-12px;margin-bottom:var(--s5)}.lt-open{padding:14px var(--s4) 16px 42px}
+  .ln{grid-template-columns:30px minmax(0,1fr) 76px 158px 20px;column-gap:var(--s3);padding:11px 0;min-height:46px;line-height:21px}.ln+.ln::before{left:42px}.ln-nm{line-height:21px}
+  .lt-none{min-height:46px;padding:11px 0 0 42px;line-height:21px}.lt-more{margin-left:42px}
+  .lt-past{padding-top:10px}.pg-h{padding-bottom:var(--s3)}.lt-hit{padding-block:9px 10px}}}
+/* the way down to the search is for the phone only */
+#v-bills .lt .lt-jump{display:none}
+#v-bills .lt .lt-open-nm{overflow-wrap:anywhere}
+@media (max-width:820px){#v-bills .lt{
+grid-template-columns:minmax(0,1fr);row-gap:var(--s7);
+h1,.lt-also{margin-left:0}
+.lt-jump{display:inline-flex;align-items:center;width:auto;height:44px;margin-bottom:var(--s4)}
+.lt-open{grid-template-columns:minmax(0,1fr);padding:var(--s4);gap:var(--s3)}
+.lt-open-nm .p-go{min-height:44px}
+.lt-state{grid-template-columns:minmax(0,1fr);row-gap:var(--s2)}
+.lt-state h2{padding-top:0}.lt-state h2 b{display:inline;margin-left:6px;font-size:var(--t4)}
+.ln{grid-template-columns:26px minmax(0,auto) minmax(0,1fr) 20px;grid-template-areas:"mark what what next" "mark who when next";column-gap:var(--s3);row-gap:2px;padding:12px 0;min-height:56px;font-size:14px;line-height:20px}
+.ln i{grid-area:mark}.lt-what{grid-area:what}.lt-who{grid-area:who;color:var(--quiet)}.lt-when{grid-area:when}.ln>.i{grid-area:next;align-self:center}
+.ln-nm{font-size:var(--t2);line-height:22px}
+.done .lt-when b,.done .lt-when span{display:inline}.done .lt-when span{margin-left:6px}
+.ln+.ln::before{left:36px}
+.lt-more{margin-left:36px}
+.lt-all{margin-left:0;height:44px}
+.lt-past{padding-top:0;scroll-margin-top:12px}
+.lt-find input{font-size:16px}
+.lt-x{width:44px;height:44px;top:2px;right:2px}
+.lt-hit{min-height:44px}
+}}
