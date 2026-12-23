@@ -87,6 +87,17 @@ def no_guess_and_nobody(p):
     ok(len(c) == 1 and c[0]['p_issue'] is None and c[0]['p_lead'] == t.rec.me['id'] and c[0]['p_issue_via'] == 'staff', 'no issue: you lead it, and the lead is sent', c); t.done('no guess')
 
 @test
+def no_guess_goes_to_the_coalition(p):
+    """a bill with no guess goes to whoever runs the coalition whose words it matched, not to whoever sorts it"""
+    def setup(rec, active=True):
+        x = setup_new(rec); c = rec.data['campaigns'][0]; c.update(owner_id=by(rec, 'RK')['id'], name='Test Coalition'); by(rec, 'RK')['is_active'] = active
+        RPC['triage_queue'] = lambda body, r: [{**new_bill(None, 9002), 'id': str(uuid.uuid4()), 'title': 'RELATING TO ZEBRAS.', 'description': 'Zebras.', 'matches': [{'campaign_id': c['id'], 'name': 'Test Coalition', 'terms': ['zebras']}]}]; return x
+    t = sorter(p, setup); rk = first(t, 'RK'); s = t.text('#leaf'); ok(f'No issue yet. {rk} leads it, who runs Test Coalition.' in s, 'no guess: whoever runs the coalition leads it', s[:600])
+    t.press('#leaf [data-do=sort][data-b=work]', 900); on = t.pg.locator('#leaf [data-do=newwho][aria-pressed=true]').inner_text(); ok(on == f'{rk}, who runs Test Coalition', 'and Work on it says the same', on)
+    t.press('#leaf [data-do=sortnext]', 1700); c = calls(t); ok(len(c) == 1 and c[0]['p_lead'] == by(t.rec, 'RK')['id'] and c[0]['p_issue'] is None and c[0]['p_campaign'] == t.rec.data['campaigns'][0]['id'], 'that is what is saved, in one call', c); t.done('coalition')
+    t = sorter(p, lambda rec: setup(rec, False)); s = t.text('#leaf'); ok('No issue yet. You would lead it.' in s, 'somebody who has left runs nothing', s[:600]); t.done('coalition, nobody')
+
+@test
 def work_on_it(p):
     t = sorter(p, setup_new); a, b = t.x; kv = first(t, 'KV'); t.press('#leaf [data-do=sort][data-b=work]', 900); s = t.text('#leaf'); t.shot('live-work')
     ok('Which issue?' in s and 'Who leads it?' in s and 'Our position' in s and f'{kv}, who has this issue' in s and 'Next bill' in s, 'Work on it asks the three things', s[:600])

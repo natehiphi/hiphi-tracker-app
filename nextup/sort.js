@@ -16,10 +16,12 @@ const ours = r => (S.bills || []).some(b => b.id === r.id && b.tracked !== false
 export async function load() {
   if (reading || !may()) return; if (M.state().over) { rows = []; return count(); }                      // the session is over: what nobody sorted then is not new
   reading = true; failed = false;
-  try { const seen = new Set(), got = await Promise.all(M.admin() ? [DB.triageQueue(null, true)] : camps().map(id => DB.triageQueue(id, true))); rows = got.flat().filter(r => r && !seen.has(r.id) && seen.add(r.id)); if (DEMO) { const day = store.queue[S.me.id] = store.queue[S.me.id] || rows.filter((r, i) => i % Math.ceil(rows.length / 12) === 0).map(r => r.id); rows = rows.filter(r => day.includes(r.id) && !store.sorted[r.id]); }      // a dozen, and the same dozen all day
+  try { const seen = new Set(), got = await Promise.all(M.admin() ? [DB.triageQueue(null, true)] : camps().map(id => DB.triageQueue(id, true))); rows = got.flat().filter(r => r && !seen.has(r.id) && seen.add(r.id)); if (DEMO) { const day = store.queue[S.me.id] = store.queue[S.me.id] || dozen(rows); rows = day.map(id => rows.find(r => r.id === id)).filter(r => r && !store.sorted[r.id]); }      // a dozen, and the same dozen all day
     cap = rows.length >= 400 && M.admin() ? Number((await DB.triageCounts()).suggested) - rows.length : 0; } catch (e) { console.warn('new bills', e?.message || e); failed = true; }
   reading = false; count(); M.refresh('fetched');
 }
+// The practice day's dozen, spread over the queue: up to four of them are bills whose issue we can guess, every third one, so that both kinds are seen.
+const dozen = l => { const known = l.filter(guessed).slice(0, 4), rest = l.filter(r => !known.includes(r)), even = rest.filter((r, i) => i % Math.ceil(rest.length / Math.max(1, 12 - known.length)) === 0), out = []; while (known.length || even.length) { if (known.length) out.push(known.shift()); out.push(...even.splice(0, 2)); } return out.map(r => r.id); };
 const count = () => { APP.sortMany = cap > 0; APP.toSort = left().length + Math.max(0, cap); };
 // Whole sentences where they fit; anything left out is one press away.
 const cut = (t, n) => { if (t.length <= n + 20) return t; const i = t.slice(0, n).lastIndexOf('. '); return i > n * .4 ? t.slice(0, i + 1) : t.slice(0, n).replace(/[\s,;.]*\S*$/, '') + ' …'; };
@@ -35,12 +37,14 @@ const here = id => (S.advocates || []).find(a => a.id === id && a.is_active !== 
 /** what a save of this new bill would send, as the screen shows it now */
 function chosen(r) {
   const d = pick(r.id), guess = issueList().some(i => i.id === guessed(r)) ? guessed(r) : null, iss = issueList().find(i => i.id === (d.issue === undefined ? guess : d.issue)) || null;
-  const owner = iss && here(iss.owner_id) ? iss.owner_id : null, leadId = d.lead && here(d.lead) ? d.lead : owner || S.me.id;
-  return { d, guess, iss, owner, leadId, send: { campaignId: (r.matches || [])[0]?.campaign_id || null, issueId: iss?.id || null, issueVia: !guess ? 'staff' : iss?.id === guess ? 'suggested' : 'changed', leadId, position: d.pos == null ? null : ROW[d.pos] } };
+  const owner = iss && here(iss.owner_id) ? iss.owner_id : null;
+  // Most new bills have no guess. Then it is whoever runs the coalition whose words it matched, not whoever happens to sort it.
+  const camp = (S.campaigns || []).find(c => c.id === (r.matches || [])[0]?.campaign_id), runs = !owner && camp && here(camp.owner_id) ? camp.owner_id : null, first = owner || runs || S.me.id, leadId = d.lead && here(d.lead) ? d.lead : first;
+  return { d, guess, iss, owner, runs, camp, first, leadId, send: { campaignId: (r.matches || [])[0]?.campaign_id || null, issueId: iss?.id || null, issueVia: !guess ? 'staff' : iss?.id === guess ? 'suggested' : 'changed', leadId, position: d.pos == null ? null : ROW[d.pos] } };
 }
 const forget = id => picks.delete(String(id));
 const who = id => M.nameOfId(id);
-const leadWords = c => c.leadId === c.owner ? (c.owner === S.me.id ? 'You would lead it, since this is your issue.' : `${who(c.owner)} leads it, who has this issue.`) : c.leadId === S.me.id ? 'You would lead it.' : `${who(c.leadId)} leads it.`;
+const leadWords = c => c.leadId === c.owner ? (c.owner === S.me.id ? 'You would lead it, since this is your issue.' : `${who(c.owner)} leads it, who has this issue.`) : c.leadId === c.runs ? (c.runs === S.me.id ? `You would lead it, since you run ${c.camp.name}.` : `${who(c.runs)} leads it, who runs ${c.camp.name}.`) : c.leadId === S.me.id ? 'You would lead it.' : `${who(c.leadId)} leads it.`;
 const pill = (on, attrs, words) => `<button type="button" aria-pressed="${on}" ${attrs}>${words}</button>`;
 const ask = (title, pills, more) => `<div><p class="p-ask">${title}</p><div class="stand" role="group" aria-label="${title}">${pills}</div>${more || ''}</div>`;
 function issueAsk(r, c) {
@@ -49,7 +53,7 @@ function issueAsk(r, c) {
   return ask('Which issue?', `${g ? pill(id === g.id, does('newissue', r.id, g.id), name(g)) : ''}${c.iss && c.iss.id !== c.guess ? pill(true, does('newissue', r.id, c.iss.id), name(c.iss)) : ''}<button type="button" aria-expanded="${!!c.d.others}" ${does('newothers', r.id)}>Another issue</button>${pill(!id, does('newissue', r.id, ''), 'No issue')}`, list);
 }
 function leadAsk(r, c) {
-  const first = c.owner || S.me.id, words = c.owner ? (c.owner === S.me.id ? 'You, who have this issue' : `${esc(who(c.owner))}, who has this issue`) : 'You';
+  const first = c.first, words = c.owner ? (c.owner === S.me.id ? 'You, who have this issue' : `${esc(who(c.owner))}, who has this issue`) : c.runs && c.runs !== S.me.id ? `${esc(who(c.runs))}, who runs ${esc(c.camp.name)}` : 'You';
   return ask('Who leads it?', `${pill(c.leadId === first, does('newwho', r.id), words)}${c.leadId !== first ? pill(true, does('newwho', r.id, who(c.leadId)), c.leadId === S.me.id ? 'You' : esc(who(c.leadId))) : ''}<button type="button" aria-expanded="${!!c.d.people}" ${does('newpeople', r.id)}>Somebody else</button>`,
     c.d.people ? K.people('newwho', r.id, null, p => { const n = M.working().filter(b => M.isLead(b, p)).length; return n ? K.few(n, 'bill') : 'No bills'; }, p => M.idOf(p) === c.leadId) : '');
 }
