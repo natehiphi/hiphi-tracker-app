@@ -86,6 +86,7 @@
   .view.page>.pg{flex:1 1 0;min-height:0;display:block;margin:0;padding:0 16px 32px;overflow:hidden auto;overflow-wrap:break-word}
   .pg-side{position:static;display:flex;justify-content:space-between;align-items:center;gap:var(--s3);padding-top:4px}
   .pg-back,.pg-link{align-items:center;margin-left:0;padding:8px 0}.pg-back{min-width:0;flex:0 1 auto}.pg-back span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.pg-link{flex:none;white-space:nowrap}.pg-link{margin-left:auto}
+  @media (max-width:374px){.pg-side{gap:var(--s1)}}
   .pg-two{grid-template-columns:minmax(0,1fr);row-gap:var(--s6)}
   .pg-two>*{min-width:0}
   .pg-lost{padding-top:8vh}.pg-lost h1{font-size:var(--t5b)}
