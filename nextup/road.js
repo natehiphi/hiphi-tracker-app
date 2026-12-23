@@ -19,16 +19,19 @@ function records(b) {
   return { rows: [...rows.values()], outs: [...outs.values()] };
 }
 
-// "7 Ayes: ...; Noes: none" -> [7, 0]. Null when the report does not give both.
+// "7 Ayes: ...; Noes: none" or "5 Aye(s): ...; 0 No(es): none" -> [7, 0]. A report without a line for the noes gives the ayes alone: [15, null].
 function tally(report) {
-  const t = String(report || ''), a = t.match(/(\d+)\s+Ayes?:/i), n = t.match(/(\d+)\s+Noes?:/i);
-  return a && (n || /\bNoes?:\s*none/i.test(t)) ? [+a[1], n ? +n[1] : 0] : null;
+  const t = String(report || ''), a = t.match(/(\d+)\s+Aye(?:s|\(s\))?:/i), n = t.match(/(\d+)\s+No(?:es|\(es\)|e)?:/i);
+  return a ? [+a[1], n ? +n[1] : /\bNo(?:es|\(es\)):\s*none/i.test(t) ? 0 : null] : null;
 }
+
+/** the vote in words: "13 to 0", or "15 ayes" where the report does not say how many were against */
+export const voteSay = v => !v ? '' : v[1] == null ? `${v[0]} ${v[0] === 1 ? 'aye' : 'ayes'}` : `${v[0]} to ${v[1]}`;
 
 /** what was decided on one bill at one hearing, in words, or '' when no report says so */
 export function outcome(h, n) {
   const b = M.bill(n), ids = b ? h.rows.filter(r => r.bill_id === b.id).map(r => r.id) : [], o = Object.values(S.outcomes || {}).find(x => ids.includes(x.hearing_id) && x.outcome); if (!o) return '';
-  const v = tally(o.report), how = o.outcome === 'deferred' ? 'Put on hold' : o.outcome === 'passed_amended' ? 'Passed with changes' : /^passed/.test(o.outcome) ? 'Passed' : ''; return how && `${how}${v ? `, ${v[0]} to ${v[1]}` : ''}`;
+  const v = tally(o.report), how = o.outcome === 'deferred' ? 'Put on hold' : o.outcome === 'passed_amended' ? 'Passed with changes' : /^passed/.test(o.outcome) ? 'Passed' : ''; return how && `${how}${v ? `, ${voteSay(v)}` : ''}`;
 }
 
 // What one committee did with the bill, from its report, else from the line in the history.

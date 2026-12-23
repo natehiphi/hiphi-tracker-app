@@ -48,9 +48,10 @@ const rows = {
   committee: r => { const c = M.committee(r.id); return row(esc(r.title), esc(c.phone), c.chair ? `${esc(c.chair)}, chair` : 'Chair not listed yet', esc(c.email)); },
   job: r => { const j = M.job(r.id); return row(esc(r.title), j ? `By ${M.when(M.due(j).t)}` : '', K.named(r.bill)); },
   // A bill we do not track says so, and what pressing it leads to.
-  untracked: r => row(`${esc(short(r.title, 90))}, <span class="nb">${esc(r.id)}</span>`, 'We do not track it yet', esc(part(r.about, 140))),
+  untracked: r => row(`${esc(short(r.title, 90))}, <span class="nb">${esc(r.id)}</span>`, `Not on our list. ${esc(r.year || '')}`, esc(part(r.about, 140))),
   legislator: r => { const l = M.legislator(r.id), n = M.notesAbout(t => t.leg === r.id).length, y = M.yours(r.id), k = y.bills.length; return row(esc(r.title), esc(l.phone), [esc(r.sub), [l.town, l.island].filter(Boolean).map(esc).join(', ')].filter(Boolean).join('. '), k && `${y.chair ? 'Has' : 'Votes on'} your ${k > 3 ? `${k} bills` : esc(M.list(y.bills))}`, n && `${n} ${n === 1 ? 'note' : 'notes'}`); },
   issue: r => row(esc(r.title), 'How it is going this year', esc(r.sub)),
+  subject: r => row(esc(r.title), esc(r.sub), 'All bills on this, by issue'),
   note: r => row(esc(r.title), `Note about ${esc(r.sub)}`, esc(r.more)),
   hearing: r => row(esc(r.title), '', esc(r.sub), esc(r.more)),
   word: r => row(esc(r.title), r.more && esc(r.more), esc(r.sub)),
@@ -64,15 +65,16 @@ const plainRow = r => row(esc(r.title), '', r.sub && esc(r.sub));
 const mover = n => K.toneOf ? K.toneOf(M.whose(n)) : 'sea';
 const tone = r => r.type === 'bill' ? mover(r.id) : r.type === 'job' || r.type === 'do' ? mover(r.bill) : r.type === 'person' ? (r.id === M.me() ? 'p-now' : 'mate') : { committee: 'sea', word: 'sea', issue: 'sea', legislator: 'sea', note: 'sea', hearing: 'sea', letter: 's-done' }[r.type] || { team: 'mate', week: 'sea', help: 'sea', legislators: 'sea', testimony: 's-done' }[r.id] || 'p-still';
 
+const FAILED = '<p class="s-none">Bills that are not on our list could not be searched just now. Type again to try again.</p>';
 // keepAt: a late arrival must not move the answer somebody has chosen
 function draw(keepAt) {
-  const q = box.value.trim(), had = keepAt && at >= 0 && found[at], all = q ? ask(q) : starts(), pending = q && outside.asked === q && !outside.rows;
+  const q = box.value.trim(), had = keepAt && at >= 0 && found[at], all = q ? ask(q) : starts(), pending = q && outside.asked === q && !outside.rows, failed = q && outside.asked === q && outside.failed;
   found = all.slice(0, SHOWN);
   // the bills that are not ours are not to be lost behind forty that are
   const extra = all.slice(SHOWN).filter(x => x.type === 'untracked').slice(0, 5); if (extra.length) found.push(...extra);
   at = q && found.length ? 0 : -1; if (had) { const i = found.findIndex(x => x.type === had.type && x.id === had.id && x.title === had.title); if (i >= 0) at = i; }
   list.hidden = !opened; box.setAttribute('aria-expanded', opened);
-  list.innerHTML = found.length ? found.map((r, i) => `<button type="button" role="option" tabindex="-1" id="s-${i}" class="s-r ${tone(r)}${q && !i ? ' first' : ''}" data-do="pick" data-a="${i}" aria-selected="${i === at}"><span class="s-m">${(rows[r.type] || plainRow)(r, q && !i)}</span>${r.type === 'do' ? K.line('tick', 28) : K.line('next', 24)}</button>`).join('') + (all.length > found.length ? `<p class="s-none">${all.length - found.length} more. Type more words.</p>` : '') : `<p class="s-none">${pending ? 'Looking at the Capitol’s other bills' : `Nothing for “${esc(q)}”. Try a bill’s number, a person or a committee.`}</p>`;
+  list.innerHTML = found.length ? found.map((r, i) => `<button type="button" role="option" tabindex="-1" id="s-${i}" class="s-r ${tone(r)}${q && !i ? ' first' : ''}" data-do="pick" data-a="${i}" aria-selected="${i === at}"><span class="s-m">${(rows[r.type] || plainRow)(r, q && !i)}</span>${r.type === 'do' ? K.line('tick', 28) : K.line('next', 24)}</button>`).join('') + (all.length > found.length ? `<p class="s-none">${all.length - found.length} more. Type more words.</p>` : '') + (failed ? FAILED : '') : failed ? FAILED : `<p class="s-none">${pending ? 'Looking at the Capitol’s other bills' : `Nothing for “${esc(q)}”. Try a bill’s number, a person or a committee.`}</p>`;
   if (!keepAt) list.scrollTop = 0; mark(); clearTimeout(told); if (opened && q && !pending) told = setTimeout(() => APP.say(found.length ? `${all.length} found` : 'Nothing found'), 500);
 }
 function mark() { $$('[role=option]', list).forEach((e, i) => { const on = i === at; e.setAttribute('aria-selected', on); if (on) e.scrollIntoView({ block: 'nearest' }); }); at >= 0 ? box.setAttribute('aria-activedescendant', 's-' + at) : box.removeAttribute('aria-activedescendant'); }
@@ -82,7 +84,7 @@ function fetchOutside() {
   const words = q.split(/\s+/).filter(w => !/^(the|a|an|for|of|to|is|in|bill|bills|on|with|and|my|from)$/i.test(w)).join(' ');
   if (words.length < 3 || /^(lead|follow|give)\s/i.test(q)) { outside = { asked: '', rows: null }; return; }
   const y = outside = { asked: q, rows: null };
-  wait = setTimeout(async () => { let l = []; try { l = await (DEMO ? F.searchPractice(words) : F.searchLive(words)); } catch (e) { console.warn('search', e?.message || e); } if (outside !== y || box.value.trim() !== q) return; y.rows = l || []; if (opened) draw(true); }, 200);
+  wait = setTimeout(async () => { let l = []; try { l = await (DEMO ? F.searchPractice(words) : F.searchLive(words)); } catch (e) { y.failed = true; console.warn('search', e?.message || e); } if (outside !== y || box.value.trim() !== q) return; y.rows = l || []; if (opened) draw(true); }, 200);
 }
 function show(on) {
   wrap.classList.toggle('open', on); box.tabIndex = APP.phone.matches && !on ? -1 : 0;
@@ -107,6 +109,7 @@ function pick(i) {
   if (r.type === 'letter') return leaf('past', r.key);
   if (r.type === 'note') return leaf('legislator', r.id);
   if (r.type === 'issue') return APP.open('issue', r.id);
+  if (r.type === 'subject') return APP.verbs.billssubject(r.id);
   if (r.type === 'how') return leaf('help', r.id);
   if (r.type === 'word') return APP.places.word ? leaf('word', r.id) : leaf('help');
   if (r.type === 'place') return LEAF[r.id] ? leaf(LEAF[r.id]) : r.id === 'testimony' ? APP.go('bills', null, 'testimony') : APP.go(r.id);

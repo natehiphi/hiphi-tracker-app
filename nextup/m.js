@@ -1,7 +1,7 @@
 // Next Up: what the app knows, with no drawing in it. The screens ask M what to show; what a person can do is in act.js.
 // The questions are the prototype's (backend docs/requests/R-436/proto/model.js); the answers come from the real rows (build.js), on the real clock.
 import { S as db, DB, DEMO, advocate } from '../staff6/data.js';
-import { approves, isAskNote, whenAt } from '../staff6/model.js';
+import { approves, isAskNote, whenAt, filerOf } from '../staff6/model.js';
 import * as time from './time.js';
 import { build, cm, together, legislators as legsNow, allCommittees, nameOfId, idOf, personOf, active, approvers, seconds, named as namedIn, stands, spaced, seasonOf, keyOf, titled, askTodo } from './build.js';
 import { can } from './can.js';
@@ -53,8 +53,10 @@ const mainly = d => approvers(d, null).map(nameOfId);
 export const approver = j => { const l = mainly({ ...(j?.d || {}), submitted_by: meId() }), o = l.filter(p => p !== me()); return any(o.length ? o : l) || 'an approver'; };
 
 /** who could approve the letter somebody else is still working on, you said first */
-/** a first letter you sent for approval that nobody has read yet: it can be taken back to change */
-export const canRecall = j => !!j && j.kind === 'approve' && !!j.d && j.d.status === 'review' && j.d.submitted_by === meId();
+/** a letter you sent for approval that is not approved for good yet: it can be taken back to change, also while it waits for the second look */
+export const canRecall = j => !!j && /^(approve|second)$/.test(j.kind) && !!j.d && /^(review|second_review)$/.test(j.d.status) && j.d.submitted_by === meId();
+/** who files a letter once it is approved, while others still read it */
+export const filesNext = j => { if (!j || !/^(approve|second)$/.test(j.kind) || !j.d) return null; const g = can.give && store.given['next:' + j.d.id], id = g ? g.to : filerOf(j.d); return id ? nameOfId(id) : null; };
 export const readers = j => { const l = approvers({ ...(j.d || {}), submitted_by: j.ids[0] }, null).map(nameOfId); return any((l.includes(me()) ? ['you'] : []).concat(l.filter(p => p !== me()))); };
 
 // ---------- the kinds of job, in the words the screens use ----------
@@ -81,6 +83,7 @@ const WHAT = { second: 'for a second look', approve: 'to approve', file: 'to fil
 // What you handed on, and what is on a bill you lead: it is with somebody else now.
 const minded = j => !j.soon && j.ids.length && !has(j) && (j.by === me() || j.b.leadIds.includes(meId()));
 export const waiting = () => { const g = {}; openJobs().filter(minded).sort(first).forEach(j => { const k = `${who(j)}|${WHAT[j.kind]}`; (g[k] = g[k] || []).push(j); }); return Object.keys(g).map(k => ({ who: k.split('|')[0], what: k.split('|')[1], jobs: g[k] })); };
+export const dueToday = () => openJobs().filter(j => !j.soon && j.ids.length && dayOf(due(j).t) <= 0).sort((a, b) => due(a).t - due(b).t);
 export const stillOut = () => openJobs().filter(j => minded(j) && !asking(j) && j.kind !== 'check' && dayOf(j.cap) <= 0).sort((a, b) => a.cap - b.cap);
 export const doneToday = () => log.filter(e => e.finish && e.who === me() && dayOf(e.at) === 0);
 export const logOf = () => log;
@@ -107,6 +110,12 @@ export const moveOf = n => { const j = toAsk(n); return !j ? whose(n) : has(j) ?
 export const namesake = b => S.bills.find(x => x !== b && x.year === b.year && alive(x) && x.name === b.name) || null;
 /** a bill still in its first chamber with no hearing: what is missing */
 export const noneYet = b => b.unknown ? 'Just added' : b.stage === 'second' && b.gate?.missed && !b.heard ? `Its last day was ${date(b.gate.t)}` : b.stage === 'second' && !b.at.length ? 'No committee yet' : 'No hearing yet';
+/** how far a bill has come, in a sentence: said beside the stops, which only show it */
+export const farSay = b => b.stage === 'final' ? 'Passed the House and the Senate, which are agreeing on one version' : !/^(second|floor)$/.test(b.stage) || b.unknown ? '' : b.chamber !== b.own ? `Passed the ${b.own}, now in the ${b.chamber}` : `In the ${b.own}, where it began`;
+/** the subjects the tracker sorts its issues under, each with the bills we work on that are alive */
+const subjectsOf = b => new Set(b.issues.flatMap(i => [i.category].concat((db.issueCats || []).filter(x => x.issue_id === i.id).map(x => x.category))).filter(Boolean));
+export const inSubject = (b, k) => subjectsOf(b).has(k);
+export const subjects = () => (db.categories || []).map(c => { const t = String(c.name || '').replace(/\s*&\s*/g, ' and ').toLowerCase(); return { key: c.key, name: t.charAt(0).toUpperCase() + t.slice(1), about: c.description || '', n: S.bills.filter(b => b.year === S.year && wanted(b) && inSubject(b, c.key)).length }; }).filter(c => c.n);
 /** where an ask stands, in a few words: with two chairs, one answer is said as one */
 export const askSays = b => { const all = chairsOf(b), w = all.map(id => (b.ask?.each[id] || {}).word), no = w.filter(x => x === 'said_no').length, yes = w.filter(x => x === 'will_schedule').length; return no ? (no < all.length ? 'One chair said no' : all.length > 1 ? 'The chairs said no' : 'The chair said no') : yes && yes < all.length ? `One chair promised a ${b.heard ? 'vote' : 'hearing'}` : 'Asked, no answer yet'; };
 /** a chair's own answer on a bill: will_schedule, said_no, asked or nothing */
@@ -134,6 +143,10 @@ const triple = b => (b.leg === 'first' ? b.raw.origin_stops : b.raw.second_stops
 export const asks = scope => inScope(scope).filter(b => /needs|heard/.test(stands(b)) && b.gate).map(b => { const vote = stands(b) === 'heard', by = b.askT.t ?? b.gate.t; return { bill: b, vote, by, passed: b.askT.passed, week: dayOf(by) < 7, soon: dayOf(by) >= 7, done: b.promised ? 'promised' : b.refused ? 'refused' : b.asked ? 'asked' : '' }; }).sort((x, y) => x.by - y.by);
 /** an ask that was handed to somebody is theirs, not the lead's: in their count, under their name */
 export const askers = b => { const j = openJobs().find(x => x.b === b && asking(x) && x.ids.length); return j ? j.ids.map(nameOfId) : b.leads; }, askIsMine = b => askers(b).includes(me());
+/** the practice copy, opened as the person who is signed in */
+export const practise = () => `?demo=1${db.me?.initials ? `&amp;as=${encodeURIComponent(db.me.initials)}` : ''}#next-up`;
+/** in a list: whose ask it is; the lead, unless it was handed on */
+export const askerSay = b => { const l = askers(b); return !l.length || l.join() === b.leads.join() ? leadSays(b) : `${any(l.map(p => p === me() ? 'You' : p))} to ask`; };
 export const askDay = n => { const b = row(n); return b && b.stage === 'second' && b.gate && /needs|heard|open/.test(stands(b)) ? b.askT.t : null; };
 export const unanswered = () => asks('all').filter(x => x.done === 'asked' && (isLead(x.bill) || x.bill.ask?.byId === meId())).map(x => Object.assign(x, { stops: x.bill.gate.t })).sort((a, b) => a.stops - b.stops);
 
@@ -184,7 +197,7 @@ export const chairsTo = (b, leg) => { const all = chairsOf(b), l = b.ask?.partia
 export const reach = j => { const l = chairsTo(j.b); return { people: l, email: l.filter(x => x.email), phone: l.filter(x => x.phone) }; };
 /** other bills of mine that the same chairs still have to be asked about: one email asks for them all, unless one is taken out. withIt: this one and those that go with it. A long list begins with the first eight. */
 export const alsoAsk = j => { if (j.kind !== 'ask' || j.done) return []; const to = b => chairsTo(b).map(l => l.id).join(), k = to(j.b); return k ? S.jobs.filter(x => x.id !== j.id && x.kind === 'ask' && !x.done && x.code === j.code && has(x) && x.b.gate?.t === j.b.gate?.t && to(x.b) === k).sort((a, b) => a.soon - b.soon || (a.bill < b.bill ? -1 : 1)) : []; };
-export const withIt = j => { const m = own().mailed[j.id]; if (m && m.ids) return [j].concat(alsoAsk(j).filter(x => m.ids.includes(x.id))); if (!reach(j).email.length) return [j]; const set = own().also?.[j.id], o = set && !Array.isArray(set) ? set : {}; return [j].concat(alsoAsk(j).filter((x, i) => o[x.id] ?? i < 8)); };
+export const withIt = j => { const m = mailed(j.id) && own().mailed[j.id]; if (m && m.ids) return [j].concat(alsoAsk(j).filter(x => m.ids.includes(x.id))); if (!reach(j).email.length) return [j]; const set = own().also?.[j.id], o = set && !Array.isArray(set) ? set : {}; return [j].concat(alsoAsk(j).filter((x, i) => o[x.id] ?? i < 8)); };
 const longDay = t => { const m = { Jan: 'January', Feb: 'February', Aug: 'August', Sept: 'September', Oct: 'October', Nov: 'November', Dec: 'December' }, w = { Sun: 'Sunday', Mon: 'Monday', Tue: 'Tuesday', Wed: 'Wednesday', Thu: 'Thursday', Fri: 'Friday', Sat: 'Saturday' }, x = time.dayMonth(t); return `${w[x.wd]}, ${m[x.month] || x.month} ${x.n}`; };
 // What the bill does, as a sentence of its own: whole, or not at all. A chair is never sent words that stop in the middle.
 const inShort = (b, most) => { const t = String(b.about || '').replace(/\s+/g, ' ').trim(), s = (/^.*?[.!?](?=\s+[A-Z])/.exec(t) || [t])[0].replace(/\.$/, ''); return s && s.length <= most && !/…$/.test(s) ? s : ''; };
@@ -205,7 +218,8 @@ export function gmail(j, text, leg) {
 }
 /** Gmail takes only so much from a link. A longer message is never cut: it is copied, the email opens empty, and the page says to paste it. */
 export const tooLong = (j, leg, text) => !matchMedia('(max-width:999px)').matches && encodeURIComponent(text || mail(j, leg).join('\n\n')).length > 1500;
-export const mailed = id => !!own().mailed[id];
+/** the email for this very request was opened: asking for a hearing and asking for a vote share an id, so the kind is kept with it */
+export const mailed = id => { const m = own().mailed[id], j = m && m.kind && S.jobs.find(x => x.id === id); return !!m && (!j || j.kind === m.kind); };
 
 // ---------- letters ----------
 const SAYS = { null: 'is following', 2: 'strongly supports', 1.5: 'supports, with changes,', 1: 'supports', 0: 'has comments on', '-1': 'opposes', '-2': 'strongly opposes', m: 'is following' };

@@ -44,7 +44,7 @@
 
 /* the road: every stop, flat where it begins and round where it ends */
 .bp-road{margin-top:var(--s6)}
-.bp-road .pg-h{margin-bottom:var(--s3)}
+.bp-road .pg-h{margin-bottom:var(--s3)}.bp-road .bp-far{margin:calc(var(--s2) * -1) 0 var(--s3);color:var(--quiet)}
 .bp-road ol{list-style:none;padding:0;display:flex;gap:4px;align-items:stretch}
 .bp-road li{flex:1 1 0;min-width:min-content;max-width:250px;display:flex;flex-direction:column;align-items:flex-start;gap:2px;padding:14px 14px 16px 12px;border-radius:0 var(--r2) var(--r2) 0;font-size:var(--t1);line-height:20px}
 .bp-road li.floor,.bp-road li.governor{flex-grow:.9;max-width:180px}

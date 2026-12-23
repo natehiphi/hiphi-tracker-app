@@ -40,7 +40,7 @@ function login() {
   $('siForm').onsubmit = async e => { e.preventDefault(); fail('');
     const b = $('siGo'); b.setAttribute('aria-busy', 'true');
     try { await DB.login($('siEmail').value.trim(), $('siPass').value); }   // on success the data layer fires hooks.onAuth: the page reloads
-    catch (x) { fail(x.message || 'Sign-in failed', true); } finally { b.removeAttribute('aria-busy'); } };
+    catch (x) { const m = String(x.message || ''); if (/fetch|network|load failed|timed? ?out/i.test(m) || navigator.onLine === false) fail('No connection. Check your signal and press Sign in again.'); else fail(/invalid login|credentials/i.test(m) ? 'That email and password do not match.' : m || 'That did not go through. Try again.', true); } finally { b.removeAttribute('aria-busy'); } };
   $('siForgot').onclick = async () => { const email = $('siEmail').value.trim(); fail('');
     const help = $('siHelp'), b = $('siForgot');
     if (!email) { fail('Enter your email address first, then press Forgot your password? again.'); $('siEmail').focus(); return; }
@@ -81,7 +81,7 @@ function recovery() {
 
 /** notTeammate(): signed in, but no active staff record (staff6's words). */
 export function notTeammate() {
-  shell('Signed in, but not on the team', `<p>Signed in, but no matching staff record. Ask your admin.</p>
+  shell('Signed in, but not on the team', `<p>You signed in as <b>${esc(S.session?.user?.email || 'somebody')}</b>. That address is not on the team. Ask Nate, or sign out and use your work email.</p>
     <p class="msg-acts"><button class="btn main" type="button" id="siOut"><span>Sign out</span></button></p>`);
   $('siOut').onclick = () => DB.logout();
 }

@@ -6,7 +6,7 @@ import * as F from './fetched.js';
 import { KIT as K } from './kit.js';
 import { APP } from './app.js';
 import { PAGE as P } from './page.js';
-import { road } from './road.js';
+import { road, voteSay } from './road.js';
 import { six } from './links.js';
 import { can } from './can.js';
 
@@ -66,7 +66,7 @@ function move(n, b) {
     : M.asking(j) && M.mailed(j.id) ? K.sent(j, '', 'all')
     : j.nodoc ? K.main(j, 32, 'all')
     : k.out && j.kind !== 'check' && !M.turned(j) ? `${K.main(j, 32, 'all')}<button type="button" class="btn second" ${does('finish', j.id)}>${esc(k.second)}${line('tick')}</button>` : read;
-  return `<section class="bp-move ${M.toneOf(j)}" aria-label="Your move"><h2 class="d">${k.title}</h2><div class="bp-by">${K.pic(d.t)}<p><b>${by}</b>${then ? `<br>${then}` : ''}</p></div>${lost ? `<p>${esc(lost)}</p>` : ''}${M.asking(j) ? K.promised(n) : ''}${K.askedFor(n)}${chairs.length ? `<ul class="bp-chairs">${chairs.map(l => `<li>${link('legislator', l.id, l.name)}${l.phone ? `<span>${K.copy(l.phone, 'the phone number ' + l.phone, true)}</span>` : ''}</li>`).join('')}</ul>` : ''}${K.withIt(j)}<div class="bp-do">${act}</div>${K.filed(n)}</section>`;
+  return `<section class="bp-move ${M.toneOf(j)}" aria-label="Your move"><h2 class="d">${k.title}</h2><div class="bp-by">${K.pic(d.t)}<p><b>${by}</b>${then ? `<br>${then}` : ''}</p></div>${lost ? `<p>${esc(lost)}</p>` : ''}${M.asking(j) ? K.promised(n) : ''}${K.askedFor(n)}${chairs.length ? `<ul class="bp-chairs">${chairs.map(l => `<li>${link('legislator', l.id, l.name)}${l.phone ? `<span>${K.copy(l.phone, 'the phone number ' + l.phone, true)}</span>` : ''}</li>`).join('')}</ul>` : ''}${chairs.length ? K.talkBtn(chairs[0].id, n) : ''}${K.withIt(j)}<div class="bp-do">${act}</div>${K.filed(n)}</section>`;
 }
 
 // ---------- the road ----------
@@ -75,7 +75,7 @@ const namesOf = s => s.kind === 'committee' ? s.codes.map((c, i) => link('commit
   : `<span>${s.kind === 'floor' ? `${s.chamber} vote` : s.kind === 'talks' ? 'Final talks' : s.kind === 'unassigned' ? `${s.chamber} committee` : s.kind === 'end' ? 'Stopped' : 'Governor'}</span>`;
 function stop(n, b, s) {
   let say;
-  const votes = s.votes && nb(`${s.votes[0]} to ${s.votes[1]}`), on = s.at != null && nb(esc(M.date(s.at)));
+  const votes = s.votes && nb(voteSay(s.votes)), on = s.at != null && nb(esc(M.date(s.at)));
   if (s.state === 'done') say = [nb(`${K.tickOn(18)}${s.at != null ? esc(M.date(s.at)) : 'Passed'}`), votes, s.changed && 'With changes'];
   else if (s.state === 'stopped') say = [s.kind !== 'end' && 'Stopped here', s.how === 'deferred' && `Put on hold${on ? ` ${on}` : ''}`, s.kind === 'end' && s.why && dated(s.why)];
   else if (s.kind === 'talks') say = [s.by && `Agree by ${nb(M.date(s.by))}`];
@@ -98,7 +98,7 @@ function roadOf(n, b) {
   const later = fold ? `<li class="ahead rest">${rest.map(s => `<p><b>${namesOf(s)}</b><span class="sr">, not yet</span>${s.by ? ` ${nb(`by ${M.date(s.by)}`)}` : ''}</p>`).join('')}</li>` : '';
   const twins = b.twins.filter(t => t.bill && M.bill(t.bill)).slice(0, 2).map(t => K.twin(t.bill)).join('');
   const long = l.length - (fold ? rest.length - 1 : 0) > 6;                              // more stops than one line holds
-  return `<section class="bp-road"><h2 class="pg-h">The road</h2><ol class="${[fold && 'many', long && 'long'].filter(Boolean).join(' ')}">${l.filter(s => !fold || s.state !== 'ahead').map(s => stop(n, b, s)).join('')}${later}</ol>${twins}</section>`;
+  return `<section class="bp-road"><h2 class="pg-h">The road</h2>${M.farSay(b) ? `<p class="bp-far">${esc(M.farSay(b))}</p>` : ''}<ol class="${[fold && 'many', long && 'long'].filter(Boolean).join(' ')}">${l.filter(s => !fold || s.state !== 'ahead').map(s => stop(n, b, s)).join('')}${later}</ol>${twins}</section>`;
 }
 
 // ---------- who decides next ----------
@@ -114,7 +114,7 @@ function votes(n, b) {
   // While a hearing is still yours to ask for, the call to make is in the field at the top: one first step, not two.
   if (l && !asking) {
     const com = cm(f.code).name, v = f.stance ? f.stance.v : 0;
-    call = `<div class="bp-call"><div><p class="bp-first">${link('legislator', f.id, `Call ${l.name} first`)}</p><p>${f.role === 'Chair' ? `Chairs ${esc(com)}` : f.role ? `Vice chair, ${esc(com)}` : `Sits on ${esc(com)}`}, ${v ? M.STANCE[v].toLowerCase() : 'stand unknown'}</p></div>${l.phone ? `<p class="bp-phone">${K.copy(l.phone, 'the phone number ' + l.phone, true)}</p>` : ''}</div>`;
+    call = `<div class="bp-call"><div><p class="bp-first">${link('legislator', f.id, `Call ${l.name} first`)}</p><p>${f.role === 'Chair' ? `Chairs ${esc(com)}` : f.role ? `Vice chair, ${esc(com)}` : `Sits on ${esc(com)}`}, ${v ? M.STANCE[v].toLowerCase() : 'stand unknown'}</p></div>${l.phone ? `<p class="bp-phone">${K.copy(l.phone, 'the phone number ' + l.phone, true)}</p>` : ''}${K.talkBtn(f.id, n)}</div>`;
   }
   // Somebody who sits on both stands once: where they are chair or vice chair, else in the first. Those nobody has asked fold away once they are many, so the known ones are what you read.
   const home = new Map(); d.groups.forEach(g => g.members.forEach(m => { const x = home.get(m.id); if (!x || (m.role && !x.role)) home.set(m.id, { code: g.code, role: m.role }); }));

@@ -8,7 +8,7 @@ const MARK = 'hiphi8_practice_nolead', MARK2 = 'nextup_practice_open', NOLEAD = 
 export function practiceDay() {
   if (!DEMO) return;
   // bills put on the list, or taken off it, before a reload
-  Object.values(store.added).forEach(r => { if (!S.bills.some(b => b.id === r.id)) S.bills.push(r); }); S.bills = S.bills.filter(b => !store.removed[b.id]);
+  Object.values(store.added).forEach(r => { if (r.id && !S.bills.some(b => b.id === r.id)) { S.bills.push(r); S.demoTriaged?.add(r.id); } }); S.bills = S.bills.filter(b => !store.removed[b.id]);
   asOf(); const find = n => S.bills.find(b => b.bill_number === n);
   if (!(practiceKept() && has(MARK))) { NOLEAD.map(find).filter(b => b && (S.assignments[b.id] || []).length === 1 && !(S.drafts[b.id] || []).length).forEach(b => { S.assignments[b.id] = []; }); set(MARK); }
   if (!(practiceKept() && has(MARK2))) { const b = undecided(); if (b) { b.position = null; } set(MARK2); }

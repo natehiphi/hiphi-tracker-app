@@ -121,7 +121,7 @@ def other_side(p):
             return draft(rec, b, h, st, header={'{{POSITION}}': made}, submitted_by=rec.me['id'] if st == 'approved' else by(rec, 'KV')['id'], submitted_at=after(hours=-2), approved_by=by(rec, 'KR')['id'] if st == 'approved' else None, approved_at=after(hours=-1) if st == 'approved' else None)
         return f
     for st, tag in (('approved', 'file'), ('review', 'approve')):
-        t = Page(p, setup=setup(st)); o = '#v-next-up .open '; s = t.text(o); t.shot('otherside-' + tag); ok('Written for “Support”. Our position is now “Oppose”' in s, tag + ': says the letter was written for the other side', s[:300])
+        t = Page(p, setup=setup(st)); o = '#v-next-up .open '; s = t.text(o); t.shot('otherside-' + tag); ok('Started when our position was “Support”. It is now “Oppose”. Check that the letter says so' in s, tag + ': says the letter was written for the other side', s[:300])
         m = t.pg.locator(o + '.btn.main'); ok(m.count() == 1 and 'Open the letter' in m.first.inner_text() and 'docs.google.com' in (m.first.get_attribute('href') or ''), tag + ': the main button opens the letter', m.first.inner_text() if m.count() else s[:200]); t.done('other side, ' + tag)
     t = Page(p, setup=setup('approved', 'Strongly support', 'support')); m = t.pg.locator('#v-next-up .open .btn.main'); ok('File at the Capitol' in m.first.inner_text(), 'file: the same side, only weaker, changes nothing'); t.done('same side')
 
@@ -321,6 +321,21 @@ def take_it_back(p):
     ok(t.pg.evaluate("n => window.__nextup.M.canDrop(n)", key(b2)) is False, 'back: a bill with a filed letter stays on the list'); t.done('back')
 
 @test
+def back_from_second(p):
+    """approved once and waiting for the second look: whoever sent it can still take it back, and sees when it comes back to be filed"""
+    def setup(rec): quiet(rec); b = fresh(rec); lead(rec, b, rec.me['id']); h = hearing(rec, b); return b, draft(rec, b, h, 'second_review', submitted_by=rec.me['id'], submitted_at=after(hours=-3), approved_by=by(rec, 'KR')['id'], approved_at=after(hours=-1), first_for_bill=True)
+    t = Page(p, setup=setup); b, d = t.x; t.pg.evaluate("n => window.__nextup.APP.leaf('bill', n)", key(b)); t.pg.wait_for_timeout(600); s = t.text('#leaf'); ok('Then yours to file by' in s and 'has to be approved again' in s, 'second: says what comes next', s[:500]); ok(not t.pg.locator('#leaf [data-do=unfold][data-a^="next:"]').count(), 'second: who files it cannot be changed yet on the real tracker, so it is not offered')
+    t.press('#leaf [data-do=recall]', 1400); acts = [x['body'].get('p_action') for x in t.rec.rpc_calls('testimony_transition')]; ok(acts == ['withdraw'] and 'yours to finish again' in t.said(), 'second: one step, and it is yours', acts or t.said()); ok(not t.pg.locator('#undo [data-do=undo]').count(), 'second: no Undo, because the first approval cannot be put back'); t.shot('second-back'); t.done('second')
+
+@test
+def plain_sign_in(p):
+    """no connection, a wrong password and an address that is not on the team are said in plain words"""
+    t = Page(p, setup=quiet); t.pg.evaluate("import('/nextup/signin.js').then(m => m.show())"); t.pg.wait_for_selector('#siForm'); t.pg.fill('#siEmail', 'somebody@example.test'); t.pg.fill('#siPass', 'not-a-real-password')
+    t.pg.route('**/auth/v1/token*', lambda r: r.abort()); t.pg.click('#siGo'); t.pg.wait_for_timeout(900); ok('No connection. Check your signal' in t.text('#siErr'), 'sign-in: no connection', t.text('#siErr'))
+    t.pg.unroute('**/auth/v1/token*'); t.pg.route('**/auth/v1/token*', lambda r: r.fulfill(status=400, content_type='application/json', body='{"code":"invalid_credentials","message":"Invalid login credentials"}')); t.pg.click('#siGo'); t.pg.wait_for_timeout(900); ok('do not match' in t.text('#siErr'), 'sign-in: a wrong password', t.text('#siErr')); t.shot('sign-in')
+    t.pg.evaluate("import('/nextup/signin.js').then(m => m.notTeammate())"); t.pg.wait_for_timeout(300); s = t.text('main'); ok('nate@example.test' in s and 'Ask Nate' in s, 'sign-in: says which address, and whom to ask', s); t.done('sign-in', allow=('ERR_FAILED', '400', 'Failed to fetch'))
+
+@test
 def given_and_back(p):
     """an ask given to a teammate, and taken back: the to-do made for it goes too, and is never left ticked as done"""
     def setup(rec): quiet(rec); b = next(b for b in rec.data['bills'] if b['bill_number'] == PAIR[0]); lead(rec, b, rec.me['id']); rec.data['bill_todos'] = [x for x in rec.data.get('bill_todos', []) if x['bill_id'] != b['id']]; return b
@@ -499,7 +514,7 @@ def phone_in_sight(p):
     t = Page(p, 390, 844, march=True); l = t.pg.locator('#v-next-up .nx-rows [data-do=nx-open]:visible, #v-next-up .nx-side [data-do=nx-open]:visible'); l.last.scroll_into_view_if_needed(); l.last.click(); t.pg.clock.run_for(1500); t.pg.wait_for_timeout(300); s = t.pg.evaluate(IN_SIGHT); ok(s['h1'], 'phone: the job that was opened stands under the header', s)
     b = t.pg.locator('#v-next-up .open [data-do=notnow]'); b.scroll_into_view_if_needed(); b.click(); t.pg.clock.run_for(1500); t.pg.wait_for_timeout(300); s = t.pg.evaluate(IN_SIGHT); ok(s['h1'] and s['undo'], 'phone: after Not now the next job and Undo are both in sight', s); t.shot('phone-not-now'); t.done('phone in sight')
 
-GROUPS = [['save_hangs', 'last_years_chair'], ['ask_given_meanwhile', 'hearings_as_they_come'], ['opening_week', 'new_chairs', 'not_filed_after_all', 'which_chair_said_no'], ['nobody_writes', 'phone_in_sight'], ['this_choice_only', 'only_what_was_mailed'], ['refusal_says_why', 'take_it_back', 'given_and_back', 'nudge_shows_its_words', 'who_said_who_filed', 'this_session_only', 'reload_while_waiting'], ['off_season', 'file_it', 'write_and_send', 'fix_again', 'sort_new_bills'], ['approve', 'other_side', 'who_is_going', 'approve_yes', 'choose_position', 'alerts', 'talking_point'], ['take_a_lead', 'note_and_message', 'somebody_was_first', 'answer_lost', 'save_fails', 'offline'], ['december_wide', 'signed_out'], ['undo_leaves_theirs', 'undo_leaves_the_lead', 'points_together'], ['cannot_read', 'cannot_read_phone', 'alerts_off', 'not_filed_line'], ['march_wide'], ['march_phone'], ['december_phone', 'sort_is_quiet_when_over'], ['january_wide', 'ask_for_hearings', 'tell_the_team', 'follow_and_stand']]   # to run side by side
+GROUPS = [['save_hangs', 'last_years_chair'], ['ask_given_meanwhile', 'hearings_as_they_come'], ['opening_week', 'new_chairs', 'not_filed_after_all', 'which_chair_said_no'], ['nobody_writes', 'phone_in_sight'], ['this_choice_only', 'only_what_was_mailed'], ['refusal_says_why', 'take_it_back', 'back_from_second', 'plain_sign_in', 'given_and_back', 'nudge_shows_its_words', 'who_said_who_filed', 'this_session_only', 'reload_while_waiting'], ['off_season', 'file_it', 'write_and_send', 'fix_again', 'sort_new_bills'], ['approve', 'other_side', 'who_is_going', 'approve_yes', 'choose_position', 'alerts', 'talking_point'], ['take_a_lead', 'note_and_message', 'somebody_was_first', 'answer_lost', 'save_fails', 'offline'], ['december_wide', 'signed_out'], ['undo_leaves_theirs', 'undo_leaves_the_lead', 'points_together'], ['cannot_read', 'cannot_read_phone', 'alerts_off', 'not_filed_line'], ['march_wide'], ['march_phone'], ['december_phone', 'sort_is_quiet_when_over'], ['january_wide', 'ask_for_hearings', 'tell_the_team', 'follow_and_stand']]   # to run side by side
 if __name__ == '__main__':
     if '--groups' in sys.argv: print('\n'.join(','.join(g) for g in GROUPS)); assert sorted(sum(GROUPS, [])) == sorted(T), 'a test is in no group'; sys.exit(0)
     with sync_playwright() as p:
