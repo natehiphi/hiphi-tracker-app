@@ -41,7 +41,8 @@ let leaving = false, wanted = false;
 const inLeaf = () => !!(history.state && history.state.leaf), stepIn = () => { if (inLeaf() || leaving) return; try { history.pushState({ n: here, leaf: true }, ''); } catch (e) { /* fine without */ } }, stepOut = () => { if (inLeaf() && !leaving) { leaving = true; history.back(); } };
 const push = () => { if (leaving) { wanted = true; return; } const h = '#' + write(view, arg), over = inLeaf(); if (location.hash === h) return stepOut(); try { for (let i = here + 1; i <= top; i++) kept.delete(i); top = ++here; history[over ? 'replaceState' : 'pushState']({ n: here }, '', h); } catch (e) { /* a locked-down frame: the page still opens */ } };
 // A job picked from the list is a step too: Back returns to the job before it, and does not leave the page.
-APP.picked = (was, id) => { if (inLeaf() || leaving) return; try { history.replaceState({ n: here, job: was }, ''); history.pushState({ n: here, job: id }, ''); } catch (e) { /* fine without */ } };
+APP.picked = (was, id) => { if (inLeaf() || leaving) return; try { if (history.state && history.state.n === here && history.state.back) return history.replaceState({ n: here, job: id, back: true }, '');      // one step, however many were opened
+     history.replaceState({ n: here, job: was }, ''); history.pushState({ n: here, job: id, back: true }, ''); } catch (e) { /* fine without */ } };
 const jobStep = () => { const j = history.state && history.state.n === here && view === 'next-up' && !stack.length && history.state.job; if (!j || !M.job(j) || j === APP.openJob) return; APP.openJob = j; APP.draw(); const b = scroller(); if (b) b.scrollTop = 0; };
 const outside = () => { document.title = `${called(view, arg)}, HIPHI`; };
 // The page before this one, if it was one of ours.
@@ -136,10 +137,10 @@ const line = (say, o) => {
 };
 APP.tell = say => line(say, {});
 /** The connection is gone: said once, and it stays until it is back. The page can still be read. */
-APP.offline = (off, since) => { if (off) line(`You are offline. This is how it stood at ${since}.`, { bad: true, stay: true }); else if (/^You are offline/.test($('#undo b')?.textContent || '')) { $('#undo').hidden = true; strip(false); APP.say('You are back online'); } };
+APP.offline = (off, since) => { if (off) line(`You are offline. This is how it stood ${since}.`, { bad: true, stay: true }); else if (/^You are offline/.test($('#undo b')?.textContent || '')) { $('#undo').hidden = true; strip(false); APP.say('You are back online'); } };
 /** Reading the tracker again has not worked: the page says so, and from when it is, until it works. ok: it does again. */
 let old = false;
-APP.stale = (what, since) => { if (what) { old = true; line(since ? `${what} This is how it stood at ${since}.` : what, { bad: true, stay: true, reload: true }); } else if (old) { old = false; if ($('#undo [data-do=reload]')) { $('#undo').hidden = true; strip(false); } } };
+APP.stale = (what, since) => { if (what) { old = true; line(since ? `${what} This is how it stood ${since}.` : what, { bad: true, stay: true, reload: true }); } else if (old) { old = false; if ($('#undo [data-do=reload]')) { $('#undo').hidden = true; strip(false); } } };
 // A panel can end in buttons that stay in sight: on the phone the line about what was just done stands above them.
 APP.room = () => { const f = $('#leaf:not([hidden]) .p-foot'); document.body.style.setProperty('--pf', `${f ? f.offsetHeight : 0}px`); };
 APP.undoLine = e => line(`${e.say}${/^(ask|vote|file|late)$/.test(e.kind) ? '. The team can see it' : ''}`, { undo: M.canUndo(e) ? e.n : 0 });
@@ -222,7 +223,8 @@ document.addEventListener('input', ev => { const k = ev.target.dataset && ev.tar
 APP.redraw = () => { APP.draw(); if (stack.length) drawLeaf(false); };
 
 APP.boot = () => {
-  M.on(redraw); playing = true; M.refresh('own'); playing = false; const toRead = /^#\/review\b/.test(location.hash), old = modern(location.hash);        // a message that says a letter waits for you opens that letter if (old) try { history.replaceState(history.state, '', location.pathname + location.search + old); } catch (e) { /* fine without */ }
+  M.on(redraw); playing = true; M.refresh('own'); playing = false; const toRead = /^#\/review\b/.test(location.hash), old = modern(location.hash);        // a message that says a letter waits for you opens that letter
+  if (old) try { history.replaceState(history.state, '', location.pathname + location.search + old); } catch (e) { /* fine without */ }
   [view, arg] = read(location.hash); if (toRead) { const j = M.nextUp().find(x => /approve|second/.test(x.kind)); if (j) APP.openJob = j.id; }
   try { history.replaceState({ n: 0 }, ''); } catch (e) { /* fine without */ } APP.draw(); outside();
   // With the leaf open, the wheel moves the leaf wherever the pointer is, also over its own heading. In Week and Bills it moves the page, also from the row above it.

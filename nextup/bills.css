@@ -201,3 +201,9 @@ header .find.open .s-r{min-height:48px}
 /* opened in full, the whole panel scrolls: the words first, then the three answers, never one over the other */
 #leaf:has(.p-full[aria-expanded=true]):has(.p-three){display:block;overflow-y:auto}
 #leaf:has(.p-three) .leaf-head{padding-bottom:26px}
+
+/* One quiet choice above the issues: a whole subject. */
+.bl-subject{display:flex;align-items:center;gap:var(--s3);padding-left:calc(var(--gutter) + var(--s5));margin-bottom:calc(var(--s3) * -1)}
+.bl-subject label{color:var(--quiet)}
+.bl-subject select{font:inherit;font-weight:600;color:inherit;height:44px;max-width:100%;border:0;border-radius:var(--r3);padding:0 var(--s3);background:var(--field)}
+@media (max-width:999px){.bl-subject{padding-left:0;margin-bottom:0;min-width:0}.bl-subject select{flex:1 1 0;width:0;min-width:0}}

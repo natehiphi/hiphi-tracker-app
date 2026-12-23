@@ -59,7 +59,7 @@ function toAsk(bills, asks, all) {
   l.forEach(x => { const g = M.gateOf(x.bill), k = x.done ? (x.done === 'asked' || x.done === 'refused' ? M.askSays(x.bill) : 'Hearing promised') : x.passed ? 'Ask now' : `Ask by ${nb(M.when(x.by))}`; if (!groups.has(k)) groups.set(k, { done: x.done, note: x.done || g.id === gate ? '' : `Or it stops ${nb(M.date(g.t))}`, l: [] }); groups.get(k).l.push(x.bill); });
   const rest = bills.filter(b => !listed.has(b)); if (rest.length) groups.set(deadline ? `It stops ${nb(M.date(deadline.t))}` : 'No hearing', { done: false, note: '', l: rest });
   const flat = [...groups].sort((a, b) => !!a[1].done - !!b[1].done).flatMap(([k, g]) => g.l.map(b => ({ k, g, b })));
-  let head = null; return cut(flat, 'needs', ({ k, g, b }) => { const h = k === head ? '' : `<h3>${g.done === 'asked' || g.done === 'promised' ? K.tickOn(20) : ''}<b>${k}</b>${g.note ? `<span>${g.note}</span>` : ''}</h3>`; head = k; return h + row(b, markOf(b.number), '', say(esc(M.lostSays(b.number)), all && led(b))); });
+  let head = null; return cut(flat, 'needs', ({ k, g, b }) => { const h = k === head ? '' : `<h3>${g.done === 'asked' || g.done === 'promised' ? K.tickOn(20) : ''}<b>${k}</b>${g.note ? `<span>${g.note}</span>` : ''}</h3>`; head = k; return h + row(b, markOf(b.number), '', say(esc(M.lostSays(b.number)), all && (g.done ? led(b) : esc(M.askerSay(b))))); });
 }
 function columns(all) {
   const sc = all ? 'all' : 'mine', g = M.gates().find(x => x.id === gate); if (!g) return '';
@@ -108,10 +108,12 @@ const list = (title, bills, sub, more, own, fol, page, name, most, tag) => `<sec
 const away = (key, verb, words, bills, own) => bills.length ? `<section class="bl-line bl-list bl-stop bl-${key}"><button type="button" class="bl-more" ${does(verb)} aria-expanded="${open[key]}"><span>${bills.length} ${words}</span>${K.line('down', 24)}</button><div class="bl-lines"${open[key] ? '' : ' hidden'}>${open[key] ? cut(bills, key, b => line(b, own)) : ''}</div></section>` : '';
 
 // ---------- Yours and Everyone ----------
-const watchedOf = all => M.bills().filter(b => b.position === 'm' && b.stage !== 'stopped' && b.stage !== 'law' && (all || M.isLead(b)));
+// One subject at a time, only where the bills stand by issue.
+let subject = ''; const inIt = b => how !== 'issue' || !subject || M.inSubject(b, subject);
+const watchedOf = all => M.bills().filter(b => inIt(b) && b.position === 'm' && b.stage !== 'stopped' && b.stage !== 'law' && (all || M.isLead(b)));
 // Once the new session has begun, last session's bills are found by searching: the lists here are this session's.
 const now1 = b => b.year === M.state().year;
-const stoppedOf = all => M.bills().filter(b => b.stage === 'stopped' && now1(b) && (all || M.isLead(b) || M.mineToo(b.number)));
+const stoppedOf = all => M.bills().filter(b => inIt(b) && b.stage === 'stopped' && now1(b) && (all || M.isLead(b) || M.mineToo(b.number)));
 const tucked = all => away('watch', 'billswatch', 'we monitor', watchedOf(all), !all) + away('stopped', 'billsstopped', 'stopped', stoppedOf(all), !all);
 const working = () => M.bills().filter(b => b.stage !== 'stopped' && b.position !== 'm' && now1(b));
 function boardOf(all) {
@@ -142,13 +144,14 @@ function person(r) {
 }
 const rankOf = r => !r.who ? 0 : r.who === M.me() ? 1 : 2;
 function grouped(by) {
-  const rows = M.billRows(by === 'lead' ? 'all' : by).filter(r => r.tone !== 'watch');
+  const rows = M.billRows(by === 'lead' ? 'all' : by).filter(r => r.tone !== 'watch').map(r => by !== 'issue' || !subject ? r : { ...r, bills: r.bills.filter(inIt) }).filter(r => r.bills.length);
   if (by === 'lead') return rows.sort((a, b) => rankOf(a) - rankOf(b) || (a.who || '').localeCompare(b.who || '')).map(person).concat(tucked(true));
   // By issue: those with two bills or more, then one plain list of the rest, then what has no issue.
   const group = r => list(r.title, r.bills, null, '', false, false, M.issueOf(M.slug(r.title)) ? M.slug(r.title) : '', 'issue:' + r.title, FOLD);
   const many = rows.filter(r => r.issue && r.bills.length > 1), one = rows.filter(r => r.issue && r.bills.length === 1), none = rows.find(r => !r.issue);
   const tag = b => M.slug(b.issue || '') === M.slug(b.name) ? '' : b.issue;      // the same words are not said twice
-  return many.map(group).concat(one.length ? list('One bill each', one.map(r => r.bills[0]), null, '', false, false, '', 'one', FOLD, tag) : '', none ? list('No issue yet', none.bills, null, '', false, false, '', 'none', FOLD) : '', tucked(true));
+  const l = M.subjects(), choose = l.length < 2 ? [] : [`<p class="bl-subject"><label for="bl-subj">Subject</label><select id="bl-subj"><option value="">All</option>${l.map(c => `<option value="${esc(c.key)}"${c.key === subject ? ' selected' : ''}>${esc(c.name)}, ${c.n} alive</option>`).join('')}</select></p>`];
+  return choose.concat(many.map(group)).concat(one.length ? list('One bill each', one.map(r => r.bills[0]), null, '', false, false, '', 'one', FOLD, tag) : '', none ? list('No issue yet', none.bills, null, '', false, false, '', 'none', FOLD) : '', tucked(true));
 }
 
 // ---------- drawing ----------
@@ -196,4 +199,6 @@ APP.verbs.billsfold = key => { flip.has(key) ? flip.delete(key) : flip.add(key);
 // From a count to its part.
 APP.verbs.billsjump = part => { const s = document.querySelector(`#v-bills .bd-col[data-list="${part}"]`); if (!s) return; s.querySelector('h2').focus({ preventScroll: true }); s.scrollIntoView({ block: 'start', behavior: APP.calm.matches ? 'auto' : 'smooth' }); };
 const toggle = key => () => { open[key] = !open[key]; APP.draw(); const s = document.querySelector(`#v-bills .bl-${key}`); if (s) { s.querySelector('.bl-more').focus({ preventScroll: true }); if (open[key]) s.scrollIntoView({ block: 'nearest', behavior: APP.calm.matches ? 'auto' : 'smooth' }); } };
+APP.verbs.billssubject = k => { how = 'issue'; subject = k; full.clear(); tops = {}; if (APP.view !== 'bills' || APP.arg) APP.go('bills', null, null); else APP.draw(); };
+document.addEventListener('change', ev => { if (ev.target.id !== 'bl-subj') return; APP.verbs.billssubject(ev.target.value); const s = document.querySelector('#bl-subj'); if (s) s.focus({ preventScroll: true }); });
 APP.verbs.billsstopped = toggle('stopped'); APP.verbs.billswatch = toggle('watch');

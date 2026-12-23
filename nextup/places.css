@@ -95,6 +95,9 @@
 .p-one-said b{font-weight:650;text-wrap:pretty}.p-one-said>span:first-child{color:var(--quiet);white-space:nowrap}
 .p-one-said .i{transition:transform .15s}.p-one-said:hover .i{transform:translateX(3px)}
 .p-one-said:focus-visible{outline-offset:-3px}
+/* today, by the clock: the time, then who has what, and the bill under it */
+.p-one-said.p-clock{grid-template-columns:84px minmax(0,1fr) 24px;padding-block:9px}
+.p-clock .p-of{display:block;color:var(--quiet);text-wrap:pretty}.p-clock .p-of b{font-weight:600;color:inherit}
 .p-doc .p-act{font-size:var(--t4);line-height:1.25;font-weight:700;text-wrap:balance}
 .p-text .paper{height:auto;min-height:0}.p-text .paper>p{padding-inline:var(--s4);margin:0 0 var(--s4)}
 

@@ -40,7 +40,7 @@ function letter(n, h) {
   let j = l.find(x => !x.done); const over = h.at <= M.now();
   if (!j && !over && b.position == null) j = M.state().jobs.find(x => x.bill === n && x.kind === 'position' && !x.done);     // one choice for the bill, however many hearings
   if (!j || (over && j.kind !== 'check')) return '';
-  const own = M.has(j), who = M.holder(j), due = M.when(M.due(j).t), k = j.kind;
+  const own = M.has(j), who = M.holder(j), t = M.due(j).t, due = M.dayOf(t) === M.dayOf(h.at) ? (M.dayOnly(t) ? 'the end of the day' : M.time(t)) : `${M.date(t).split(' ')[0]}${M.dayOnly(t) ? '' : ` ${M.time(t)}`}`, k = j.kind;      // under another day's heading never today
   if (k === 'position') return say(`Waiting for ${own ? 'you' : who || 'somebody'} to choose our position`, own);
   if (k === 'assign' || !who) return say('Nobody writes it yet');
   if (k === 'approve') return say(own ? `You approve it by ${due}` : `With ${who} to approve`, own);

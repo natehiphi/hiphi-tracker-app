@@ -27,6 +27,8 @@ const named = n => { const b = M.bill(n); return `${esc(b.name).replace(/e-cigar
 // Where a letter stands, said on the band across its top.
 function band(j) {
   // Our position changed after the words were written: that is said before anything else.
+  // On the real tracker nobody can say here that the words are right again, so it is something to check.
+  if (j.wrote !== undefined && !can.words) return { tone: 'turned', text: `Started when our position was “${M.POSITION[j.wrote]}”. It is now “${M.POSITION[M.bill(j.bill).position]}”. Check that the letter says so.` };
   if (j.wrote !== undefined) return { tone: 'turned', text: `Written for “${M.POSITION[j.wrote]}”. Our position is now “${M.POSITION[M.bill(j.bill).position]}”.` };
   if (j.kind === 'write' && j.nodoc) return { tone: 'quiet', text: 'Not started yet.' }; if (j.kind === 'write' && j.ready) return { tone: 'quiet', text: 'Started for you. Not approved yet.' };
   if (j.kind === 'fix') return { tone: 'mate', text: j.comment?.by ? `${j.comment.by} asked for a change.` : 'It was sent back for a change.' };

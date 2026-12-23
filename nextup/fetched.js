@@ -23,6 +23,8 @@ export async function searchLive(q) {
   const [a, b] = await Promise.all([exact ? from().eq('bill_number', num.toUpperCase()) : { data: [] }, from().or(`bill_number.ilike.*${num}*${words.length ? `,and(${words.map(w => `or(title.ilike.*${w}*,description.ilike.*${w}*)`).join(',')})` : ''}`).order('last_action_date', { ascending: false, nullsFirst: false }).limit(15)]);
   if (a.error || b.error) throw a.error || b.error; const seen = new Set((a.data || []).map(r => r.id)); return [...(a.data || []), ...(b.data || []).filter(r => !seen.has(r.id))].filter(r => +r.session_year === +SESSION_YEAR);
 }
+/** which session it is of, and whether it still moves: numbers alone say neither. The practice copy knows only the year. */
+export const yearSay = r => `${r.session_year || SESSION_YEAR}${!r.stage ? '' : /^(dead|vetoed)$/.test(r.stage) ? ', stopped' : /^(enacted|law)$/.test(r.stage) ? ', it is law' : ', alive'}`;
 /** every talk with one legislator, and every talk about one bill: read once each, then part of M's notes */
 export const legTalks = id => ask(`leg:${id}`, async () => { const row = (S.legislators || []).find(l => String(l.id) === String(id)); return row ? DB.legNotes(row.id) : []; });
 export const billTalks = b => ask(`talks:${b.id}`, async () => { const l = await DB.conversations({ billId: b.id }).catch(() => []); const rows = Array.isArray(l) ? l : []; rows.forEach(r => { if (r && r.id && r.legislator_id && !DEMO) { S.chairAsks = S.chairAsks || []; if (!S.chairAsks.some(x => x.id === r.id)) S.chairAsks.push(r); } }); return rows; });

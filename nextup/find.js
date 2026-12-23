@@ -1,6 +1,7 @@
 // The search engine behind the one box, "Find or do anything" (R-438). It draws nothing: search(q) answers with a list of
 // { type, id, title, ... } and search.js decides how each one looks. An action comes with run(), which the caller puts through APP.change.
 import * as M from './m.js';
+import { yearSay } from './fetched.js';
 import * as A from './act.js';
 import { APP } from './app.js';
 
@@ -8,7 +9,7 @@ const { plain } = M;
 const stopped = b => b.stage === 'stopped';
 // 734 bills are read into one line of plain words each, once: the rows are new objects after every change, so an old line cannot be read by mistake.
 const lines = new WeakMap();
-const lineOf = b => { let x = lines.get(b); if (!x) lines.set(b, x = { head: plain(`${b.number} ${b.name}`), all: plain(`${b.number} ${b.name} ${b.short} ${b.issues.map(i => i.name).join(' ')} ${b.leads.join(' ') || 'no lead'} ${M.place(b)} ${b.at.join(' ')}`) }); return x; };
+const lineOf = b => { let x = lines.get(b); if (!x) lines.set(b, x = { head: plain(`${b.number} ${b.name}`), far: plain(`${b.number} ${b.name} ${b.about || ''} ${b.raw.description || ''} ${b.raw.title || ''}`), all: plain(`${b.number} ${b.name} ${b.short} ${b.issues.map(i => i.name).join(' ')} ${b.leads.join(' ') || 'no lead'} ${M.place(b)} ${b.at.join(' ')}`) }); return x; };
 const few = n => `${n || 'No'} bill${n === 1 ? '' : 's'}`;
 const notesByLeg = () => { const m = new Map(); M.notesAbout(t => t.leg).forEach(t => { const k = String(t.leg); if (!m.has(k)) m.set(k, []); m.get(k).push(t); }); return m; };
 
@@ -59,7 +60,7 @@ export function search(q, opt = {}) {
   M.mine(me).forEach(j => { const k = M.kind(j); if (hit(`${k.title} ${k.main} ${k.second || ''} ${j.kind === 'file' || j.kind === 'late' ? 'filed testimony' : ''}`) && !hit(M.nameOf(j.bill))) out.push({ type: 'job', id: j.id, bill: j.bill, title: k.title, sub: `${M.nameOf(j.bill)}, ${j.bill}` }); });
   // Bills: a match in the number or the name first; then the ones we work on, the ones we only watch, the stopped.
   const found = [];
-  bills.forEach(b => { const x = lineOf(b); if (has(x.all)) found.push([b, has(x.head) ? 0 : 1, stopped(b) ? 2 : b.position === 'm' ? 1 : 0]); });
+  bills.forEach(b => { const x = lineOf(b); if (has(x.all) || has(x.far)) found.push([b, has(x.head) ? 0 : has(x.all) ? 1 : 2, stopped(b) ? 2 : b.position === 'm' ? 1 : 0]); });
   found.sort((a, b) => a[1] - b[1] || a[2] - b[2]).forEach(([b]) => out.push({ type: 'bill', id: b.number, title: b.name, sub: b.number }));
   // A whole issue: before its bills when it is asked for by name.
   let count = null; const countOf = x => { if (!count) { count = {}; bills.forEach(b => { if (!stopped(b)) b.issues.forEach(i => { count[i.name] = (count[i.name] || 0) + 1; }); }); } return count[x] || 0; };
@@ -71,7 +72,9 @@ export function search(q, opt = {}) {
     mine.slice(0, 20).forEach(x => out.push(letterRow(x)));
   }
   // Bills that are not on our list.
-  const seen = new Set(); (opt.outside || []).forEach(r => { const n = M.spaced(r.bill_number); if (M.bill(n) || seen.has(n)) return; seen.add(n); out.push({ type: 'untracked', id: n, title: M.titled(r), sub: n, about: r.description || '' }); });
+  const seen = new Set(); (opt.outside || []).forEach(r => { const n = M.spaced(r.bill_number); if (M.bill(n) || seen.has(n)) return; seen.add(n); out.push({ type: 'untracked', id: n, title: M.titled(r), sub: n, about: r.description || '', year: yearSay(r) }); });
+  // A whole subject: its bills, by issue.
+  M.subjects().forEach(c => { if (words.every(w => plain(`${c.name} bills subject`).includes(w)) && words.some(w => plain(c.name).includes(w))) out.unshift({ type: 'subject', id: c.key, title: c.name, sub: `${c.n} alive` }); });
   // Legislators by name, island or town; then the notes about them by any of their words. Everybody at once is a page, not an answer.
   const everyone = /^(legislators?|senators?|representatives?|reps?|members?)$/.test(s), notes = notesByLeg(); if (everyone) out.unshift(place('legislators'));
   if (!everyone) M.legs().filter(l => hit(`${l.name} ${l.name.replace('Sen.', 'Senator').replace('Rep.', 'Representative')} legislator member ${l.island} ${l.town} district ${l.district}`) || (words.length > 1 && hit(`${l.name} senator representative notes ${(notes.get(String(l.id)) || []).map(t => `${t.text} ${t.bill || ''}`).join(' ')}`)))
@@ -79,10 +82,10 @@ export function search(q, opt = {}) {
   if (s.length > 3) notes.forEach((l, id) => { const who = M.legislator(id); if (!who) return; const name = plain(who.name); if (words.every(w => /^(notes?|said|sen|rep|sample)$/.test(w) || name.includes(w))) return;
     l.filter(t => hit(`${t.text} ${t.bill || ''} ${t.bill ? M.nameOf(t.bill) : ''} ${who.name} note notes said`)).forEach(t => out.push({ type: 'note', id, title: t.said, sub: who.name, more: M.noteBy(t) })); });
   M.committees().filter(c => hit(`${c.code} ${c.full} chair committee phone email ${c.chair || ''}`)).forEach(c => out.push({ type: 'committee', id: c.code, title: c.full, sub: [c.chair ? `${c.chair}, chair` : 'Chair not listed yet', c.phone].filter(Boolean).join(', ') }));
-  M.people().filter(p => hit(p + ' team')).forEach(p => { const n = M.mine(p).length; out[plain(p) === s ? 'unshift' : 'push']({ type: 'person', id: p, title: p, sub: `${n ? n + (n > 1 ? ' jobs' : ' job') : 'Nothing'} waiting, leads ${bills.filter(b => M.isLead(b, p) && !stopped(b)).length}` }); });
+  M.people().filter(p => hit(p + ' team')).forEach(p => { const n = M.mine(p).length; out[plain(p) === s ? 'unshift' : 'push']({ type: 'person', id: p, title: p, sub: `${n ? n + (n > 1 ? ' jobs' : ' job') : 'Nothing'} waiting, leads ${bills.filter(b => M.isLead(b, p) && !stopped(b)).length || 'no bills'}` }); });
   PLACES.forEach(p => { if (hit(p[1] + ' ' + p[3]) && !out.some(x => x.type === 'place' && x.id === p[0])) out.push(placeRow(p)); });
   // "how do I file": the steps, first.
-  const ways = words.filter(w => !/^(how|do|i|can|does|you|we|it|a|something)$/.test(w)); if (/^how\b/.test(s) && ways.length) (APP.hows || []).forEach(([k, t, w]) => { if (ways.every(x => plain(`${t} ${w}`).includes(x.replace(/(ing|s)$/, '')))) out.unshift({ type: 'how', id: 'how:' + k, title: t, sub: 'How to' }); });
+  const ways = words.filter(w => !/^(how|do|i|can|does|you|we|it|a|an|the|my|our|something)$/.test(w)); if (/^how\b/.test(s) && ways.length) (APP.hows || []).forEach(([k, t, w]) => { if (ways.every(x => plain(`${t} ${w}`).includes(x.replace(/(ing|s)$/, '')))) out.unshift({ type: 'how', id: 'how:' + k, title: t, sub: 'How to' }); });
   (APP.words || []).forEach(w => { if (hit(w[0]) || (words.length === 1 && plain(w[0]).startsWith(s))) out.push({ type: 'word', id: w[0], title: w[0], sub: w[1], more: w[2] }); });
   return out;
 }

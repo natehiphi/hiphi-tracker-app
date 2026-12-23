@@ -94,7 +94,7 @@ async function holdsYet(b) {
   const t = M.askTodo(b.raw); if ((t?.assignee_id || null) !== (had?.assignee_id || null)) stop(`${b.number}: ${t?.assignee_id ? `${t.assignee_id === meId() ? 'You have' : `${nameOfId(t.assignee_id)} has`} this one now` : 'this was done or taken back'}. Somebody was first. Nothing was changed.`);
 }
 // byMail: it was asked in an email, so a chair the tracker has no address for has not been asked yet.
-async function ask(j, e, byMail = !!own().mailed[j.id] && M.reach(j).email.length > 0) {
+async function ask(j, e, byMail = M.mailed(j.id) && M.reach(j).email.length > 0) {
   const b = j.b, vote = j.kind === 'vote', t0 = b.ask?.at || 0; await askedYet(b);
   const all = M.chairsTo(b), to = byMail ? all.filter(l => l.email) : all, left = all.filter(l => !to.includes(l)), made = [], todo = M.askTodo(b.raw); if (!to.length) stop(`The Legislature has not named the chair of ${M.place(b)} yet, so there is nobody to ask.`);
   try { for (const l of to) made.push(await addNote(legRow(l.id), b.id, said('asked', l.name, b, b.code, vote), { answer: 'asked', committee: b.code })); if (todo && !left.length) await DB.updateTodo(b.id, todo.id, { done: true }); }
@@ -104,18 +104,18 @@ async function ask(j, e, byMail = !!own().mailed[j.id] && M.reach(j).email.lengt
 }
 /** One email may ask about several bills of the same chair. They are written down together and taken back together; if one does not go through, none does. */
 async function askAll(j, e) {
-  const byMail = !!own().mailed[j.id] && M.reach(j).email.length > 0, l = M.withIt(j), got = [], names = l.map(x => x.bill), undo = async () => { for (const x of got.slice().reverse()) await x.back(); };
+  const byMail = M.mailed(j.id) && M.reach(j).email.length > 0, l = M.withIt(j), got = [], names = l.map(x => x.bill), undo = async () => { for (const x of got.slice().reverse()) await x.back(); };
   if (l.length < 2) return ask(j, e); try { for (const x of l) got.push(await ask(x, {}, byMail)); } catch (x) { await undo().catch(() => {}); throw x; }
   const was = (own().also || {})[j.id] || null; if (was) delete own().also[j.id]; saveMine(); return Object.assign(e, { more: got[0].more, on: got[0].on, say: `Hearings asked for on ${M.list(names)}${got[0].more ? `. ${got[0].say.split('. ').slice(1).join('. ')}` : ''}`, back: async () => { await undo(); if (was) { (own().also = own().also || {})[j.id] = was; saveMine(); } } });
 }
 export const also = (id, other) => { const o = own().also = own().also || {}, on = M.withIt(job(id)).some(x => x.id === other), l = o[id] && !Array.isArray(o[id]) ? o[id] : {}; o[id] = { ...l, [other]: !on }; const m = own().mailed[id]; if (m && m.ids) m.ids = on ? m.ids.filter(x => x !== other) : m.ids.concat(other); saveMine(); return !on; };
 /** The email was opened, and it names these bills. Whether it was sent, only the person knows, so the job asks. */
-export const mailed = (id, on) => { if (on === false) delete own().mailed[id]; else own().mailed[id] = { at: Date.now(), ids: own().mailed[id]?.ids || (job(id) ? M.withIt(job(id)).map(x => x.id) : [id]) }; saveMine(); M.refresh('own'); };
+export const mailed = (id, on) => { if (on === false) delete own().mailed[id]; else own().mailed[id] = { at: Date.now(), kind: job(id)?.kind, ids: M.mailed(id) && own().mailed[id].ids || (job(id) ? M.withIt(job(id)).map(x => x.id) : [id]) }; saveMine(); M.refresh('own'); };
 
 /** Sent for approval, and something in it still has to change: it is yours to finish again, and leaves the approver's list. */
 export async function recall(id) {
-  const j = job(id), b = j.b; if (!M.canRecall(j)) stop(`${b.number}: somebody has it already, so it cannot be taken back. Ask them to send it back.`); await still(j); const was = kept(j.d);
-  await step(j, 'withdraw'); saveStore(); const left = mark(j); return { bill: b.number, on: `d:${j.d.id}`, say: `${b.number} is yours to finish again`, back: async () => { await mineYet(j, left); if (DEMO) restore(j.d, was); else await step(j, 'submit'); saveStore(); } };
+  const j = job(id), b = j.b; if (!M.canRecall(j)) stop(`${b.number}: somebody has it already, so it cannot be taken back. Ask them to send it back.`); await still(j); const was = kept(j.d), second = j.kind === 'second';
+  await step(j, 'withdraw'); saveStore(); const left = mark(j); return { bill: b.number, on: `d:${j.d.id}`, say: `${b.number} is yours to finish again${second ? '. It is approved from the start next time' : ''}`, back: second && !DEMO ? null : async () => { await mineYet(j, left); if (DEMO) restore(j.d, was); else await step(j, 'submit'); saveStore(); } };
 }
 /** Marked as filed, and it was not: the letter is approved and to file again, while there is still time before its hearing. */
 export async function unfile(id) {
@@ -128,6 +128,8 @@ export async function unfile(id) {
 
 // ---------- whose it is ----------
 export async function begin(id) { const j = job(id); if (!can.begin) return null; const was = store.begun[id] || null; store.begun[id] = { kind: j.kind, by: meId() }; saveStore(); return { bill: j.bill, on: `d:${j.d?.id || id}`, say: `${j.bill} is with you now`, back: async () => { if (was) store.begun[id] = was; else delete store.begun[id]; saveStore(); } }; }
+/** while others still read your letter: who files it when it comes back. Practice only; on the real tracker it comes back to whoever sent it. */
+export async function fileNext(id, who) { const j = job(id), k = 'next:' + j.d.id, was = store.given[k] || null, to = idOf(who); if (to === meId()) delete store.given[k]; else store.given[k] = { kind: 'file', to, by: meId() }; saveStore(); return { bill: j.bill, on: `d:${j.d.id}`, say: to === meId() ? `You file ${j.bill}` : `${who} files ${j.bill} when it is approved`, back: async () => { if (was) store.given[k] = was; else delete store.given[k]; saveStore(); } }; }
 /** can this job be handed over? On the real tracker a letter is with whoever leads the bill, and approving is with whoever may approve. */
 export const canGive = j => can.give || M.asking(j) || j.kind === 'position' || (j.kind === 'write' && !j.d?.submitted_by);
 export async function give(id, who) {
@@ -195,7 +197,7 @@ export async function track(n, raw, o) {
   if (!raw) stop('That bill is not in the tracker.'); if (M.bills().some(b => b.id === raw.id)) return null;
   // Bill numbers start again every session: the row is read again, so what is added is the bill that was on the screen.
   if (!DEMO) { const { data, error } = await db.supa.from('bills').select('id,bill_number,session_year').eq('id', raw.id).maybeSingle(); if (error) throw error; if (!data || M.spaced(data.bill_number) !== String(n).replace(/ of \d+$/, '') || +data.session_year !== +(String(n).match(/ of (\d+)$/) || [, SESSION_YEAR])[1]) stop(`${n} is not the bill that was looked up. Nothing was added. Search for it again.`); }
-  const lead = (o || {}).leadId || meId(); await DB.triageTrackTeam(raw, { position: null, ...(o || {}), leadId: lead }); if (DEMO) { store.added[raw.id] = raw; delete store.removed[raw.id]; } saveStore();
+  const lead = (o || {}).leadId || meId(); await DB.triageTrackTeam(raw, { position: null, ...(o || {}), leadId: lead }); if (DEMO) { store.added[raw.id] = 1; delete store.removed[raw.id]; } saveStore();
   return { bill: n, sorted: true, on: `t:${raw.id}`, say: `${n} is on our list. ${lead === meId() ? 'You lead it' : `${nameOfId(lead)} leads it`}`, back: async () => { const r = await DB.triageTrackTeamUndo(raw); if (r && r.undone === false) stop(`${n} has changed since. It stays on the list.`); delete store.added[raw.id]; saveStore(); } };
 }
 
