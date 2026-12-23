@@ -130,6 +130,8 @@
   .lg-one{margin:0;padding:12px 0;min-height:48px;border-radius:0;border-bottom:1px solid var(--line)}
   .tiles .lg-one{padding:14px 16px;border-bottom:0}
   .lg-note{margin:0 0 var(--s4)}
+  .lg-group>.lab{position:sticky;top:-12px;z-index:3;display:flex;align-items:baseline;flex-wrap:wrap;gap:0 var(--s3);padding:var(--s4) 0 var(--s2);margin-bottom:0;background:var(--white)}
+  .lg-grid:not(.tiles) .lg-one:not(.bare){grid-template-columns:minmax(0,1fr) auto;column-gap:var(--s3);align-items:baseline}.lg-one:not(.bare) :is(.lg-at,.lg-said){grid-column:1/-1;grid-row:2}.lg-one .lg-have{grid-column:2;grid-row:1;text-align:right}
   .lg-none{padding:6vh 0 0}.lg-none h1{font-size:var(--t5b)}
   }
   #v-legislator{

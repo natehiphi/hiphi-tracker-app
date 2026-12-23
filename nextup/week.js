@@ -10,10 +10,11 @@ import * as time from './time.js';
 import { KIT as K } from './kit.js';
 import { APP } from './app.js';
 import { outcome } from './road.js';
+import { happened, MANY } from './happened.js';
 
 const { esc, does } = K, BIG = 60, EACH = 8;          // a week of more than BIG cards shows the first EACH of each half day, until asked for all
 let scope = 'mine', w = 0, tops = {}, last = '', who = null, held = null;
-const all = new Set();
+const all = new Set(), unfolded = new Set(); let reading = '';
 
 // ---------- words ----------
 const FOR = { file: 'to file', late: 'to file', check: 'to say if it was filed', fix: 'to fix', write: 'to finish', approve: 'to approve', second: 'for a second look', ask: 'to ask for a hearing', vote: 'to ask for a vote', position: 'to choose our position', assign: 'to choose who writes it' };
@@ -49,16 +50,26 @@ function letter(n, h) {
   return say(own ? `Your letter${k === 'fix' ? ' to fix' : ''}, due ${due}` : `${who} ${k === 'fix' ? 'fixes' : /file|late/.test(k) ? 'files' : 'writes'} it by ${due}`, own);
 }
 // A week that has gone: the hearings that were held, and the letters that were filed. Read from the rows, because a bill may have stopped since.
+const caresFor = scope => n => { const b = M.bill(n); return scope === 'all' ? b.position !== 'm' || b.past.length > 0 : M.isLead(b) || M.follows(b) || b.past.some(p => p.filer === M.me()); };
 function past(scope, k) {
   const from = time.monday() + k * 7, all = scope === 'all', me = M.me(), inWeek = t => M.dayOf(t) >= from && M.dayOf(t) < from + 7, on = e => Object.assign(e, { day: Math.min(4, M.dayOf(e.at) - from) });
-  const cares = n => { const b = M.bill(n); return all ? b.position !== 'm' || b.past.length > 0 : M.isLead(b) || M.follows(b) || b.past.some(p => p.filer === me); };
+  const cares = caresFor(scope);
   const out = M.state().hearings.filter(h => inWeek(h.at) && h.bills.some(cares)).map(h => on({ type: h.cancelled ? 'cancelled' : 'hearing', at: h.at, hearing: h, bills: h.bills.filter(cares), follow: all ? [] : h.bills.filter(n => M.follows(M.bill(n))), tone: 'capitol' }));
   M.bills().forEach(b => b.past.filter(p => inWeek(p.t) && (all || p.filer === me || M.isLead(b))).forEach(p => out.push(on({ type: 'filed', at: p.t, bill: b.number, who: p.filer }))));
   return out.sort((a, b) => a.at - b.at);
 }
 const items = (scope, k) => joined(k < 0 ? past(scope, k) : M.week(scope, k));
+// The week on the page: with what happened on its days that have gone, and many of one kind on one day as one line that opens.
+function shownOf(scope, k) {
+  const from = time.monday() + k * 7, x = k > 0 ? { list: [], state: '' } : happened(caresFor(scope), from, k < 0 ? from + 7 : Math.min(0, from + 5)); reading = x.state;
+  const l = items(scope, k).concat(x.list.map(e => Object.assign(e, { day: Math.min(4, M.dayOf(e.at) - from) }))).sort((a, b) => a.at - b.at), groups = new Map(), done = new Set(), out = [];
+  const kindOf = e => e.type === 'event' ? e.kind : scope === 'all' && e.type === 'hearing' && e.at > M.now() && !ours(e) && !e.follow.length && e.bills.every(n => M.letterIn(n, e.hearing)) ? 'filed' : null, key = (e, g) => `${scope}${k}|${e.day}|${g}`;
+  l.forEach(e => { const g = kindOf(e); if (g) { const q = key(e, g); groups.set(q, (groups.get(q) || []).concat(e)); } });
+  l.forEach(e => { const g = kindOf(e), q = g && key(e, g), many = q && groups.get(q); if (!many || many.length < (g === 'filed' ? 2 : 4)) return out.push(e); if (done.has(q)) return; done.add(q); const on = unfolded.has(q); out.push({ type: 'fold', at: many[many.length - 1].at, day: e.day, kind: g, key: q, on, list: many }); if (on) out.push(...many); });
+  return out;
+}
 // Yours, among everybody's: a job you hold, a hearing of a bill you lead or hold a job on.
-const ours = e => e.type === 'filed' ? e.who === M.me() : e.job ? M.has(e.job) : e.bills.some(n => M.isLead(M.bill(n)) || M.jobsFor(n).some(j => M.has(j)));
+const ours = e => e.type === 'event' ? M.isLead(M.bill(e.bill)) || M.follows(M.bill(e.bill)) : e.type === 'filed' ? e.who === M.me() : e.job ? M.has(e.job) : e.bills.some(n => M.isLead(M.bill(n)) || M.jobsFor(n).some(j => M.has(j)));
 
 // A date in the session's own calendar, said in plain words. It joins the cards of its day when there are any.
 const follow = e => !(e.follow || []).length ? '' : `<span class="wk-what">You follow ${e.follow.length === e.bills.length ? 'it' : e.follow.map(n => K.num(n, 1)).join(' and ')}</span>`;
@@ -67,10 +78,12 @@ const dated = d => { const g = M.allGates().find(x => x.name === d.event), over 
 const moved = h => { if (!h.was) return ''; const was = h.was, near = Math.abs(M.dayOf(was.at) - M.dayOf(h.at)) < 5 && M.dayOf(was.at) !== M.dayOf(h.at), same = M.dayOf(was.at) === M.dayOf(h.at), day = same ? '' : near ? M.date(was.at).split(' ')[0] + ' ' : M.date(was.at) + ', '; return ` <span class="wk-what wk-moved"><b>Moved</b> from ${esc(day)}${clock(was.at)}${was.room && was.room !== h.room ? `, ${esc(M.roomSay(was))}` : ''}</span>`; };
 const decided = (h, n) => { const o = outcome(h, n); return o ? `<span class="wk-what wk-did">${esc(o)}</span>` : ''; };
 function card(e) {
+  if (e.type === 'fold') return `<button type="button" class="wk-card wk-hear wk-row wk-fold" aria-expanded="${e.on}" ${does('weekfold', e.key)}><span class="wk-top"><span class="wk-time">${MANY[e.kind](e.list.length)}</span>${K.line(e.on ? 'up' : 'down', 22, 3)}</span> <span class="wk-what">${e.kind === 'filed' ? 'Letters filed' : e.on ? '' : `${e.list.slice(0, 3).map(x => `<span class="nb">${esc(x.bill)}</span>`).join(', ')} and ${e.list.length - 3} more`}</span></button>`;
   const short = scope === 'all' && !ours(e) ? ' wk-row' : '';
   // Cancelled: it stays where it was, struck through, so nobody drives there and nobody wonders where it went.
   if (e.type === 'cancelled') return `<button type="button" class="wk-card wk-hear wk-off${short}" ${does('leaf', 'hearing', e.hearing.id)}><span class="wk-top"><s class="wk-time">${up(clock(e.at))}</s></span> ${e.bills.map(bill).join(' ')} <span class="wk-what">Hearing cancelled</span>${follow(e)}</button>`;
   if (e.type === 'hearing') return `<button type="button" class="wk-card wk-hear${short}" ${does('leaf', 'hearing', e.hearing.id)}><span class="wk-top">${at(e.at)}${CAPITOL}</span>${moved(e.hearing)} ${e.bills.map(n => bill(n) + (e.at <= M.now() ? decided(e.hearing, n) : '') + letter(n, e.hearing)).join(' ')} <span class="wk-what">${e.at <= M.now() ? 'Heard in' : 'Hearing,'} <span class="nb">${esc(M.roomSay(e.hearing))}</span>${M.goingTo(e.hearing).includes(M.idOf(M.me())) ? '. <b>You are going</b>' : ''}</span>${follow(e)}</button>`;
+  if (e.type === 'event') return `<button type="button" class="wk-card ${e.mate ? 'ev mate' : 'wk-hear'}${short}" data-bills="${esc(e.bill)}" ${does('leaf', 'bill', e.bill)}><span class="wk-top"><span class="wk-time">${esc(e.head)}</span>${e.mate ? '' : CAPITOL}</span> ${bill(e.bill)}${e.what ? ` <span class="wk-what">${esc(e.what)}</span>` : ''}</button>`;
   if (e.type === 'capitol') return `<button type="button" class="wk-card wk-hear${short}" ${does('leaf', 'bill', e.bill)}><span class="wk-top">${by(e.at)}${CAPITOL}</span> ${bill(e.bill)} <span class="wk-what">${M.asking(e.job) ? `Stops unless it gets a ${e.job.kind === 'vote' ? 'vote' : 'hearing'}${e.asked ? `. ${M.askSays(M.bill(e.bill))}` : ''}` : 'The Capitol’s deadline'}</span>${e.follow ? '<span class="wk-what">You follow it</span>' : ''}</button>`;
   if (e.type === 'filed') { const own = e.who === M.me(); return `<button type="button" class="wk-card ev ${own ? 'done' : 'mate'}${short}" data-bills="${esc(e.bill)}" ${does('leaf', 'bill', e.bill)}><span class="wk-top">${at(e.at)}${K.tick(26)}</span> ${bill(e.bill)} <span class="wk-what">${own ? 'Filed' : `${esc(e.who)}, filed`}</span></button>`; }
   const j = e.job, own = M.has(j), what = j.done ? (own ? j.done : `${M.who(j) || 'No lead'}, ${String(j.done).toLowerCase()}`) : own ? M.kind(j).title : `${M.holder(j) || 'No lead'}, ${FOR[j.kind]}`;
@@ -100,12 +113,12 @@ function days(list, ds) {
   return ds.map((d, i) => i >= from ? one(d, i) : '').join('') + (gone.length ? `<h2 class="wk-before">Earlier this week</h2>${gone.map(i => one(ds[i], i)).join('')}` : '');
 }
 function nothing() {
-  const end = lastWeek(), season = M.season(), dated = M.weekDays(w).some(d => d.event), others = scope === 'mine' && items('all', w).length;
+  const end = lastWeek(), season = M.season(), dated = M.weekDays(w).some(d => d.event), others = scope === 'mine' && (items('all', w).length || (w < 0 && !reading && happened(caresFor('all'), time.monday() + w * 7, time.monday() + w * 7 + 7).list.length));
   let k = w + 1; while (k <= end && !items(scope, k).length) k++;
   const e = k <= end && items(scope, k)[0], quiet = !M.hearings().length;
   // Out of session, or nothing posted at all: said in one plain line. The opening day is said only when the calendar has it.
   const out = season.over && quiet && !e && !others;
-  const title = out ? 'No hearings on the calendar.' : w < 0 ? (scope === 'mine' ? 'Nothing of yours that week' : 'No hearings or letters that week') : w ? 'Nothing due yet' : scope === 'mine' ? 'Nothing of yours this week' : 'Nothing on the calendar this week';
+  const title = out ? 'No hearings on the calendar.' : w < 0 ? (reading === 'wait' ? 'Getting that week' : reading === 'fail' ? 'What happened that week could not be read just now' : scope === 'mine' ? 'Nothing of yours that week' : 'Nothing happened with our bills that week') : w ? 'Nothing due yet' : scope === 'mine' ? 'Nothing of yours this week' : 'Nothing on the calendar this week';
   const say = w < 0 ? '' : out ? (season.opens ? `The session opens ${esc(M.date(season.opens))}.` : 'The session is over.') : quiet && !e && !dated ? 'No hearings are posted yet. They are usually posted a few days ahead.' : '';
   const go = [w > 0 && !out ? `<button type="button" class="btn second small" ${does('go', 'ahead')}>See what is ahead</button>` : '', e ? `<button type="button" class="btn second small" ${does('weekto', k)}>Next is ${esc(M.date(e.at))}</button>` : '', others ? `<button type="button" class="btn second small" ${does('weekof', 'all')}>See everyone’s week</button>` : ''].join('');
   return `<div class="wk-none"><h1 class="d">${title}</h1>${say ? `<p>${say}</p>` : ''}${go ? `<div>${go}</div>` : ''}</div>`;
@@ -131,12 +144,13 @@ function draw(el) {
   if (who !== M.me()) { who = M.me(); scope = 'mine'; w = 0; tops = {}; held = null; all.clear(); }
   if (!el.querySelector('.wk')) frame(el);
   const end = lastWeek(); w = Math.max(firstWeek(), Math.min(end, w));
-  const wk = el.querySelector('.wk'), ds = M.weekDays(w), list = items(scope, w), [dates, back, before, after] = el.querySelectorAll('.wk-go button'), phone = APP.phone.matches;
+  const wk = el.querySelector('.wk'), ds = M.weekDays(w), list = shownOf(scope, w), [dates, back, before, after] = el.querySelectorAll('.wk-go button'), phone = APP.phone.matches;
   el.querySelectorAll('.pick button').forEach(b => b.setAttribute('aria-pressed', b.dataset.a === scope));
   el.querySelector('.wk-span').textContent = (isWeekend() && !w ? (phone ? '' : 'Coming week, ') : '') + span(ds); back.hidden = !w; before.hidden = w <= firstWeek(); after.hidden = w >= end; dates.hidden = phone && !!w;
   if (!wk.clientWidth) return;
   const weekend = isWeekend() && !w ? '<p class="wk-note">It is the weekend. These are the days from Monday.</p>' : '';
-  const html = `<div class="wk-in${list.length ? '' : ' wk-bare'}">${phone ? weekend : ''}<div class="wk-gap"></div>${ds[0].today ? '<div class="wk-ground"></div>' : ''}${list.length ? '<h2 class="wk-band am">Morning</h2><h2 class="wk-band pm">Afternoon</h2><div class="wk-rule"></div>' : ''}${days(list, ds)}${list.length ? '' : nothing()}</div>`;
+  const unread = reading === 'fail' && (phone || list.length) ? '<p class="wk-note wk-unread">What the Capitol did on these days could not be read just now.</p>' : '';
+  const html = `<div class="wk-in${list.length ? '' : ' wk-bare'}">${phone ? weekend : ''}${phone ? unread : ''}<div class="wk-gap"></div>${ds[0].today ? '<div class="wk-ground"></div>' : ''}${list.length ? '<h2 class="wk-band am">Morning</h2><h2 class="wk-band pm">Afternoon</h2><div class="wk-rule"></div>' : ''}${days(list, ds)}${list.length ? '' : nothing()}${phone ? '' : unread}</div>`;
   const key = html + [wk.clientWidth, wk.clientHeight, document.fonts && document.fonts.status]; if (key === last) return; last = key;
   const was = held && wk.contains(held) ? held : null, again = (was && f === was) || (undoing && !wk.contains(f)), y = tops[spot()] || 0;
   wk.innerHTML = html; const same = was && keep(wk, was);
@@ -145,11 +159,12 @@ function draw(el) {
 }
 const page = () => document.querySelector('#v-week');
 APP.verbs.weekof = v => { scope = v; APP.draw(); page().querySelector(`.pick [data-a=${v}]`).focus({ preventScroll: true }); };
+APP.verbs.weekfold = k => { unfolded.has(k) ? unfolded.delete(k) : unfolded.add(k); APP.draw(); const f = page().querySelector(`[data-do=weekfold][data-a="${CSS.escape(k)}"]`); if (f) f.focus({ preventScroll: true }); };
 APP.verbs.weekall = () => { all.add(spot()); APP.draw(); const c = page().querySelector('.wk-card'); if (c) c.focus({ preventScroll: true }); };
 APP.verbs.weekto = v => {
   const was = w, to = v === '+' ? w + 1 : v === '-' ? w - 1 : +v; w = Math.max(firstWeek(), Math.min(lastWeek(), to)); if (w === was) return; APP.draw();
-  const el = page(), f = document.activeElement, n = items(scope, w).length; if (!f || f === document.body || !f.getClientRects().length) { const a = [...el.querySelectorAll('.wk-arrow')].filter(b => !b.hidden).pop(); if (a) a.focus({ preventScroll: true }); }
-  APP.say(`${span(M.weekDays(w))}, ${n ? n + (n > 1 ? ' things' : ' thing') : 'nothing yet'}`);
+  const el = page(), f = document.activeElement, n = shownOf(scope, w).length; if (!f || f === document.body || !f.getClientRects().length) { const a = [...el.querySelectorAll('.wk-arrow')].filter(b => !b.hidden).pop(); if (a) a.focus({ preventScroll: true }); }
+  APP.say(`${span(M.weekDays(w))}, ${n ? n + (n > 1 ? ' things' : ' thing') : reading === 'wait' ? 'getting it' : w < 0 ? 'nothing' : 'nothing yet'}`);
   if (!APP.calm.matches) el.querySelectorAll('.wk-head, .wk-cell, .wk-none').forEach(x => x.animate([{ opacity: 0, transform: `translateX(${w > was ? 28 : -28}px)` }, { opacity: 1, transform: 'none' }], { duration: 220, easing: APP.EASE }));
 };
 APP.views.week = { draw };

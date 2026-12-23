@@ -162,7 +162,7 @@ function stage(tall) {
 // ---------- the left margin ----------
 // Whose these are, said once, in the same shape as the gold field: 3 with you, 2 with Malia.
 // On the phone the first screen holds only the open job, so a teammate's last two hours are also said up here, in one line.
-const count = () => { const n = M.nextUp().length, j = phone.matches && (holds() || open()) && pressing(), hot = j && j.cap - M.now() <= 2; return n ? `<b>${n}</b>with you${hot ? `<button type="button" class="nx-hot" ${does('leaf', 'bill', j.bill)}>${M.left(j.cap)}, <b class="num">${esc(j.bill)}</b></button>` : ''}` : ''; };
+const count = () => { const n = M.nextUp().length, j = phone.matches && (holds() || open()) && pressing(), hot = j && j.cap - M.now() <= 2; return n ? `<b>${n}</b>with you${hot ? `<button type="button" class="nx-hot" ${does('leaf', 'team')}><span><b>${esc(M.others(j)[0])}</b>: ${M.left(j.cap)}</span></button>` : ''}` : ''; };
 function past() {
   const word = e => e.kind === 'ask' ? `${e.bill}, hearing asked for` : e.kind === 'vote' ? `${e.bill}, vote asked for` : e.say, h = holds();
   const undo = e => M.canUndo(e) ? `<button type="button" ${does('undo', e.n)} aria-label="Undo, ${esc(e.say)}">Undo</button>` : '';
@@ -171,10 +171,11 @@ function past() {
     done.map((e, i) => `<div class="fld done${i ? ' older' : ''}" data-k="done:${e.n}"><div class="g"></div><div class="in">${i ? '' : KIT.tick(28)}<b>${esc(word(e))}</b>${!i && after(e) ? `<span>${esc(after(e))}</span>` : ''}${undo(e)}</div></div>`).join('');
 }
 // A teammate whose time runs out today is said out loud, in their own gold, not in small grey.
-const theirs = () => M.behind().filter(j => !M.has(j) && (j.by === M.me() || M.isLead(j.b) || M.admin() || M.canApprove() && j.cap - M.now() <= 2)), pressing = () => { const j = theirs()[0]; return j && M.dayOf(j.cap) <= 0 ? j : null; };
+const theirs = () => M.behind().filter(j => !M.has(j) && (j.by === M.me() || M.isLead(j.b) || M.admin() || (M.canApprove() || M.second()) && j.cap - M.now() <= 2)), pressing = () => { const j = theirs()[0]; return j && M.dayOf(j.cap) <= 0 ? j : null; };
 function urgent() {
   const j = pressing(), names = [...new Set(theirs().filter(x => x !== j).map(x => M.others(x)[0]))].filter(n => n && (!j || n !== M.others(j)[0])), n = names.length;
-  const more = n ? `<button type="button" class="nx-too" ${does('leaf', 'team')}>${n > 2 ? `${names[0]} and ${n - 1} more are` : names.join(' and ') + (n > 1 ? ' are' : ' is')} behind${j ? ' too' : ''}</button>` : '';
+  const only = n === 1 && theirs().find(x => x !== j && M.others(x)[0] === names[0]);
+  const more = n ? `<button type="button" class="nx-too" ${does('leaf', 'team')}>${only ? `${esc(names[0])}: ${esc(only.bill)} ${only.late ? 'until' : 'by'} ${esc(M.when(only.cap))}` : n > 2 ? `${names[0]} and ${n - 1} more are` : names.join(' and ') + (n > 1 ? ' are' : ' is')} behind${j ? ' too' : ''}</button>` : '';
   return j ? `<div class="fld mate nx-urgent" ${does('leaf', 'team')} data-k="urgent"><div class="g"></div><div class="in"><button type="button" class="cover" ${does('leaf', 'team')}><b>${j.late ? `Late, until ${esc(M.time(j.cap))}` : M.left(j.cap)}</b></button><span>${esc(M.others(j)[0])} ${KIT.isDoing(j)}</span><span class="nx-what">${named(j.bill)}</span>${more ? `<span class="nx-more-late">${more.replace(/<[^>]*>/g, '')}</span>` : ''}</div></div>` : more;
 }
 function foot() {

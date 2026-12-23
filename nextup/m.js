@@ -54,6 +54,8 @@ export const approver = j => { const l = mainly({ ...(j?.d || {}), submitted_by:
 
 /** who could approve the letter somebody else is still working on, you said first */
 /** a letter you sent for approval that is not approved for good yet: it can be taken back to change, also while it waits for the second look */
+/** your own letter, with the others who approve: you may still approve it yourself, where the live rule lets you */
+export const canSelf = j => !!j && j.kind === 'approve' && !!j.alsoOwn && !has(j) && j.d?.submitted_by === meId();
 export const canRecall = j => !!j && /^(approve|second)$/.test(j.kind) && !!j.d && /^(review|second_review)$/.test(j.d.status) && j.d.submitted_by === meId();
 /** who files a letter once it is approved, while others still read it */
 export const filesNext = j => { if (!j || !/^(approve|second)$/.test(j.kind) || !j.d) return null; const g = can.give && store.given['next:' + j.d.id], id = g ? g.to : filerOf(j.d); return id ? nameOfId(id) : null; };
@@ -91,7 +93,7 @@ export const doneToday = () => log.filter(e => e.finish && e.who === me() && day
 export const logOf = () => log;
 export const toneOf = j => { if (!has(j)) return j.ids.length ? 'mate' : 'nobody'; const d = dayOf(due(j).t); return nextUp()[0] === j ? 'now' : d <= 0 ? 'today' : d < 5 ? 'later' : 'far'; };
 export const behind = () => openJobs().filter(j => j.behind && j.ids.length && j.cap > now()).sort((a, b) => a.cap - b.cap);
-export const whyBehind = j => { if (j.late) return `${j.h?.testimony_deadline ? `The deadline was ${when(toT(j.h.testimony_deadline))}. ` : ''}The Capitol takes it until the hearing`; const t = j.missed, by = t == null ? '' : dayOf(t) === 0 ? `by ${clockTime(t)}` : dayOf(t) === -1 ? `by ${clockTime(t)} yesterday` : `by ${date(t)}`; return j.kind === 'approve' || j.kind === 'second' ? `Was meant to be read ${by}` : `Was meant to be sent on ${by}`; };
+export const whyBehind = j => { if (j.late) return `${j.h?.testimony_deadline ? `The deadline was ${when(toT(j.h.testimony_deadline))}. ` : ''}The Capitol takes it until the hearing`; const t = j.missed; if (t == null) return ''; const by = dayOf(t) === 0 ? `by ${clockTime(t)}` : dayOf(t) === -1 ? `by ${clockTime(t)} yesterday` : `by ${date(t)}`; return j.kind === 'approve' || j.kind === 'second' ? `Was meant to be read ${by}` : `Was meant to be sent on ${by}`; };
 const alive = b => b.stage !== 'stopped' && b.stage !== 'law', wanted = b => alive(b) && b.position !== 'm';
 export const live = () => S.bills.filter(alive), working = () => S.bills.filter(wanted), noLead = () => S.bills.filter(b => !b.leads.length && wanted(b)), watched = () => S.bills.filter(b => alive(b) && b.position === 'm');
 export const hearings = () => S.hearings.filter(h => !h.cancelled && h.at > now()), hearing = id => S.hearings.find(h => h.id === id) || null, hearingsOf = n => hearings().filter(h => h.bills.includes(n)), pastHearings = n => S.hearings.filter(h => h.bills.includes(n) && (h.cancelled || h.at <= now()));
@@ -149,6 +151,10 @@ export const askers = b => { const j = openJobs().find(x => x.b === b && asking(
 export const practise = () => `?demo=1${db.me?.initials ? `&amp;as=${encodeURIComponent(db.me.initials)}` : ''}#next-up`;
 /** in a list: whose ask it is; the lead, unless it was handed on */
 export const askerSay = b => { const l = askers(b); return !l.length || l.join() === b.leads.join() ? leadSays(b) : `${any(l.map(p => p === me() ? 'You' : p))} to ask`; };
+/** the same, said before a day: who is to ask */
+export const askerTo = b => { const l = askers(b); return !l.length ? 'No lead, ask' : l.length === 1 && l[0] === me() ? 'You ask' : `${any(l.map(p => p === me() ? 'You' : p))} to ask`; };
+/** our letter for this bill at this hearing is in */
+export const letterIn = (n, h) => { const b = row(n), rows = h.rows.filter(r => r.bill_id === b.id).map(r => r.id); return S.jobs.some(j => j.bill === b.number && j.done === 'Filed' && rows.includes(j.h?.id)) || b.past.some(p => rows.includes(p.h?.id)); };
 export const askDay = n => { const b = row(n); return b && b.stage === 'second' && b.gate && /needs|heard|open/.test(stands(b)) ? b.askT.t : null; };
 export const unanswered = () => asks('all').filter(x => /^(asked|refused)$/.test(x.done) && (isLead(x.bill) || x.bill.ask?.byId === meId())).map(x => Object.assign(x, { stops: x.bill.gate.t })).sort((a, b) => a.stops - b.stops);
 
@@ -316,7 +322,7 @@ export const canUnfile = (b, p) => filedAhead(b).includes(p) && (!p.draft.filed_
 export const pastLetter = id => allLetters().find(x => x.key === id) || null;
 
 // ---------- what the team tells one another about a bill ----------
-export const talk = n => S.messages.filter(t => t.bill === n).sort((a, b) => a.at - b.at || a.n - b.n), unread = () => S.messages.filter(t => t.to.includes(me()) && t.who !== me() && !(db.chatSeen?.[t.billId] >= t.raw.created_at)).sort((a, b) => b.at - a.at);
+export const talk = n => S.messages.filter(t => t.bill === n).sort((a, b) => a.at - b.at || a.n - b.n), unread = () => S.messages.filter(t => t.to.includes(me()) && t.who !== me() && !(db.chatSeen?.[t.billId] >= t.raw.created_at) && !S.messages.some(x => x.bill === t.bill && x.who === me() && x.at > t.at)).sort((a, b) => b.at - a.at);
 export const saidBy = t => `${t.who === me() ? 'You' : t.who}, ${dayOf(t.at) >= -1 ? `${day(t.at)} ${clockTime(t.at)}` : date(t.at)}`;
 export { namedIn };
 

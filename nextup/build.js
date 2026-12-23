@@ -83,7 +83,7 @@ function billOf(raw, y, rowsOf) {
   lazy(b, 'introducers', () => (raw.sponsors || []).map(s => s.n || s.name).filter(Boolean));
   lazy(b, 'twins', () => uniq(companionsOf(raw)).map(n => ({ n: spaced(n), bill: rowsOf(n, raw.session_year) })));
   lazy(b, 'twin', () => b.twins[0]?.n || null);
-  lazy(b, 'why', () => stage === 'stopped' ? whyOf(b) : '');
+  lazy(b, 'why', () => stage === 'stopped' ? whyOf(b) : ''); lazy(b, 'over', () => stage === 'stopped' ? overOf(raw) : null);
   lazy(b, 'past', () => pastOf(raw)); lazy(b, 'called', () => calledOff(raw));
   lazy(b, 'log', () => []);
   b.early = can.early ? store.early[raw.id] || null : null;
@@ -91,10 +91,12 @@ function billOf(raw, y, rowsOf) {
 }
 /** each chair's own last word, when, and who of us heard it */
 const eachSaid = rows => { const o = {}; rows.forEach(n => { o[String(n.legislator_id)] = { word: n.answer || 'asked', at: toT(n.created_at), by: nameOfId(n.advocate_id) }; }); return o; };
+/** the day a stopped bill stopped, when the tracker knows it */
+const DIED = /^(.*?)\s+(\d+)\/(\d+)\/(\d+)$/, overOf = r => { const m = DIED.exec(r.died_deadline || ''); return m ? dayT(`20${m[4].slice(-2)}-${m[2].padStart(2, '0')}-${m[3].padStart(2, '0')}`) : null; };
 function whyOf(b) {
-  const r = b.raw, m = /^(.*?)\s+(\d+)\/(\d+)\/(\d+)$/.exec(r.died_deadline || ''), where = b.at.length ? ` in ${b.chamber} ${together(b.at.map(c => cm(c).name))}` : '';
+  const r = b.raw, m = DIED.exec(r.died_deadline || ''), where = b.at.length ? ` in ${b.chamber} ${together(b.at.map(c => cm(c).name))}` : '';
   if (r.stage === 'vetoed') return 'The Governor vetoed it'; if (r.status_text === 'Failed a vote' || /failed to pass/i.test(r.last_action || '')) return 'It lost a vote of the full House or Senate';
-  if (m) { const t = dayT(`20${m[4].slice(-2)}-${m[2].padStart(2, '0')}-${m[3].padStart(2, '0')}`); return /_floor$|crossover|conference/.test(r.died_at_stage || '') ? `It did not get its vote by ${date(t)}` : `It did not get through${where ? where.slice(3) : ' its committee'} by ${date(t)}`; }
+  if (m) { const t = overOf(r); return /_floor$|crossover|conference/.test(r.died_at_stage || '') ? `It did not get its vote by ${date(t)}` : `It did not get through${where ? where.slice(3) : ' its committee'} by ${date(t)}`; }
   if (/deferred the measure(?!\s+until)|measure be deferred(?!\s+until)/i.test(r.last_action || '')) return `The committee put it aside${where}`;
   return isResolution(r) ? 'It was not adopted before the session ended' : `The session ended before it passed`;
 }
@@ -159,7 +161,7 @@ function jobsOf(bills, hearings) {
       else if (!can.give && db.me && own().cover?.[j.id] === kind && j.ids.length && !j.ids.includes(db.me.id)) { j.ids = [...j.ids, db.me.id]; j.cover = true; } }
     // Nobody is behind on what could not have been done: a hearing posted after the time to hand a letter on, or after the Capitol's deadline.
     const up = j.h && (j.h.notice_posted_at || j.h.created_at) ? toT(j.h.notice_posted_at || j.h.created_at) : -1e9, dl = j.h?.testimony_deadline ? toT(j.h.testimony_deadline) : j.cap;
-    if (HAND[kind] && !j.done && !j.late) { const t = toT(handTime(toMs(j.cap), HAND[kind])); if (t > T0) j.team = t; else if (up < t) { j.behind = true; j.missed = t; } }
+    if (HAND[kind] && !j.done && !j.late) { const t = toT(handTime(toMs(j.cap), HAND[kind])); if (t > T0) j.team = t; else if (up < t) { const came = j.kind === 'fix' ? j.comment?.at : j.kind === 'approve' ? toT(j.d?.submitted_at) : j.kind === 'second' ? toT(j.d?.approved_at) : null; j.behind = true; j.missed = came > t ? null : t; } }
     if (j.late && !j.done && HAND[kind] && up < dl) j.behind = true;                      // the Capitol's own deadline has passed, and it is still taken until the hearing
     if (!j.done && kind === 'file' && j.cap - T0 < 2 && j.cap > T0) j.behind = false;
     j.any = !j.done && j.ids.length > 1; j.by = j.byId ? nameOfId(j.byId) : j.ids.length ? nameOfId(j.ids[0]) : b.leads[0] || null; j.nudged = store.nudged[j.id] === kind; out.push(j); return j;
@@ -172,10 +174,10 @@ function jobsOf(bills, hearings) {
       const from = { d, h, code: d.committee, start, doc: d.doc_url || '', approved: d.approved_by ? nameOfId(d.approved_by) : null, byId: d.submitted_by && active(d.submitted_by) ? d.submitted_by : b.leadIds[0] || null, sent: d.submitted_at ? toT(d.submitted_at) : null, seen: d.second_approved_by ? nameOfId(d.second_approved_by) : null };
       if (d.status === 'filed') { if (start > T0 - 8 * 24) add(b, 'file', [d.filed_by || d.submitted_by].filter(Boolean), { ...from, id: d.id, cap, done: 'Filed', at: toT(d.filed_at || h.scheduled_at) }); return; }
       if (b.position == null || (mon && !d.submitted_at && !d.review_note) || start < T0 - (d.status === 'approved' ? 168 : 48)) return; open++;      // a letter that was approved is asked about for a week: did it go in?
-      const late = cap <= T0, over = start <= T0, note = askedIn(d), keep = { ...from, id: d.id, cap: late ? start : cap, late: late && !over, over, asked: note && d.status !== 'draft' ? note : null, wrote: store.wrote[d.id] ?? madeFor(d, b) };
+      const late = cap <= T0, over = start <= T0, note = askedIn(d), keep = { ...from, id: d.id, cap: late ? start : cap, late: late && !over, over, asked: note && d.status !== 'draft' ? { ...note, at: toT(note.at) } : null, wrote: store.wrote[d.id] ?? madeFor(d, b) };
       if (over) { if (d.status === 'approved' && !missed(d)) add(b, 'check', [filerOf(d)].filter(Boolean), { ...keep, cap: Math.max(start + 48, T0 + 12) }); return; }           // the hearing has begun and nobody said whether it was filed
       if (d.status === 'draft') add(b, d.review_note ? 'fix' : 'write', writers(d, b), { ...keep, ready: !d.submitted_at && !d.review_note && !store.words[d.id], comment: d.review_note ? { by: note?.by || '', para: note?.para ?? null, text: d.review_note, at: note?.at != null ? toT(note.at) : toT(d.updated_at || d.approved_at || Date.now()) } : null });
-      else if (d.status === 'review') add(b, 'approve', approvers(d, h), { ...keep, fixed: !!note });
+      else if (d.status === 'review') { const l = approvers(d, h), o = l.filter(p => p !== d.submitted_by); add(b, 'approve', o.length ? o : l, { ...keep, fixed: !!note, alsoOwn: o.length > 0 && o.length < l.length }); }
       else if (d.status === 'second_review') add(b, 'second', seconds(d), keep);
       else if (d.status === 'approved') add(b, late ? 'late' : 'file', [filerOf(d)].filter(x => x && active(x)), keep);
     });

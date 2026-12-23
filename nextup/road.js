@@ -20,7 +20,7 @@ function records(b) {
 }
 
 // "7 Ayes: ...; Noes: none" or "5 Aye(s): ...; 0 No(es): none" -> [7, 0]. A report without a line for the noes gives the ayes alone: [15, null].
-function tally(report) {
+export function tally(report) {
   const t = String(report || ''), a = t.match(/(\d+)\s+Aye(?:s|\(s\))?:/i), n = t.match(/(\d+)\s+No(?:es|\(es\)|e)?:/i);
   return a ? [+a[1], n ? +n[1] : /\bNo(?:es|\(es\)):\s*none/i.test(t) ? 0 : null] : null;
 }
