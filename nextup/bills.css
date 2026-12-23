@@ -86,7 +86,9 @@
 :is(.bd-set,.bd-past) .bd-nm{color:var(--ink)}
 .bd-say{display:flex;flex-wrap:wrap;column-gap:var(--s3);font-size:16px}.bd-say b{font-size:var(--t2);font-weight:700}
 /* the day to ask by, said once over its bills */
+/* a day the bills under it have in common: air above it, and no line between it and its bills, so it is not taken for a bill */
 .bd-col h3{position:relative;display:flex;width:100%;flex-wrap:wrap;align-items:center;column-gap:8px;padding:12px var(--pad) 0;font-size:var(--t2);line-height:22px;font-weight:700}
+.bd-col .bd-one+h3{padding-top:26px}.bd-col .bd-one+h3::before{top:12px}.bd-col h3+.bd-one::before{display:none}.bd-col h3+.bd-one{padding-top:0}
 .bd-col h3::before{content:"";position:absolute;left:var(--pad);right:var(--pad);top:0;height:1px;background:color-mix(in srgb,currentColor 20%,transparent)}
 .bd-col h3 span:not(.nb){flex-basis:100%;font-size:16px;font-weight:400}
 .ah-next h3+.bd-one{padding-top:8px}.ah-next h3+.bd-one::before{display:none}.bd-col h3{padding-bottom:10px}.ah-next h3{padding-bottom:0}
@@ -99,6 +101,21 @@
 @media (max-width:1360px),(max-height:840px){:is(#v-bills,#v-ahead){.bd-one{padding-block:9px 10px;line-height:20px;row-gap:2px}.bd-one>i{top:11px}.bd-col{--pad:18px}.bd-col>.in{padding-top:var(--s3)}.bd-say{font-size:var(--t1)}}}
 
 :is(#v-bills){.bd-na{--c:var(--field);color:var(--quiet)}.bd-why{padding:0 var(--pad) var(--s3);font-size:16px;line-height:22px}}
+
+/* By lead: one line a person, opened by a press. The mark is that of what is most urgent among their bills. */
+.bl-person{min-width:0}
+.bl-person+.bl-person{margin-top:-32px;border-top:1px solid var(--line)}
+.bl-who{--c:var(--sea);display:grid;grid-template-columns:32px minmax(0,1fr) 24px;column-gap:var(--s4);align-items:center;width:100%;min-height:52px;padding:8px 0;text-align:left;font-size:var(--t3);line-height:1.3;border-radius:0 var(--r3) var(--r3) 0}
+.bl-who:hover{background:var(--field)}
+.bl-who i{width:18px;height:26px;border-radius:0 13px 13px 0;background:var(--c)}
+.bl-who.now{--c:var(--now)}.bl-who.today{--c:var(--today)}.bl-who.later{--c:var(--later)}.bl-who.far{--c:var(--far)}.bl-who.mate{--c:var(--mate)}.bl-who.done{--c:var(--leaf)}.bl-who.quietly{--c:color-mix(in oklab,var(--quiet) 38%,#fff)}
+.bl-who.far i{box-shadow:inset 0 0 0 2px var(--later)}.bl-who.nobody i{background:none;box-shadow:inset 0 0 0 2px var(--ink)}
+.bl-who b{font-weight:750}
+.bl-who svg{transition:rotate .15s}.bl-who[aria-expanded=true] svg{rotate:180deg}
+.bl-person>.bl-lines{padding:0 0 var(--s4) calc(var(--gutter) + var(--s5))}
+.bl-person .bl-go{margin:0 0 var(--s1) 48px}
+.ln-iss{display:block;font-size:var(--t1);line-height:20px;color:var(--quiet)}
+.bd-counts{display:none}
 
 /* real lists are long: the rest of one is a press away */
 #v-bills{
@@ -123,6 +140,17 @@
 &::after{display:none}
 .bl-line,.bd{grid-template-columns:minmax(0,1fr)}
 .bd-top{grid-column:1;margin-bottom:var(--s3)}
+.bd-counts{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:var(--s2);margin-bottom:var(--s3)}
+.bd-counts button{display:grid;align-content:start;justify-items:start;min-height:64px;padding:8px 10px 10px;text-align:left;font-size:var(--t1);line-height:18px;border-radius:0 var(--r2) var(--r2) 0;background:var(--shore);color:var(--sea)}
+.bd-counts b{font-size:var(--t5b);line-height:1.05;letter-spacing:-.022em}
+.bd-counts .bd-past{background:color-mix(in oklab,var(--leaf) 17%,#fff);color:color-mix(in oklab,var(--leaf) 82%,var(--ink))}
+.bd-counts .bd-team{background:color-mix(in oklab,var(--mate) 38%,#fff);color:var(--ink)}
+.bd-counts .now{background:var(--now);color:var(--ink)}.bd-counts .today{background:var(--today);color:var(--ink)}.bd-counts .later{background:var(--later);color:var(--ink)}.bd-counts :is(.far,.mate){background:var(--far);color:var(--ink)}
+.bd-col h2:focus{outline:none}.bd-col h2:focus-visible{outline:2px solid currentColor;outline-offset:-2px}
+.bl-person+.bl-person{margin-top:-24px}
+.bl-person>.bl-lines{padding-left:0}
+.bl-who{grid-template-columns:28px minmax(0,1fr) 24px;column-gap:8px;font-size:var(--t2)}
+.bl-person .bl-go{margin-left:36px}
 .bd-way{grid-template-columns:repeat(2,minmax(0,1fr));border-radius:var(--r2);overflow:hidden}
 .bd-way>*,.bd-way:has(em)>*{height:auto;min-height:56px;padding:8px 14px;border-radius:0;align-content:center}
 .bd-cols{grid-template-columns:minmax(0,1fr);gap:var(--s3)}
@@ -163,3 +191,11 @@ header .find.open .find-x{display:grid;place-items:center;flex:none;width:44px;h
 header .find.open #find-list{position:fixed;inset:var(--top) 0 var(--foot);width:auto;max-height:none;border-radius:0;box-shadow:none;background:var(--white);border-top:1px solid var(--line);padding:8px 8px 24px 0;margin:0}
 header .find.open .s-r{min-height:48px}
 }
+
+/* New bills to sort: the small words under "Monitor it", and the way to read all of a long description. */
+.p-three small{display:block;font-size:var(--t1);font-weight:500;line-height:1.3}
+.p-three .p-monitor>span{display:grid;justify-items:start;text-align:left}
+.p-full{display:inline-flex;align-items:center;min-height:44px;font-weight:650;text-decoration:underline;text-underline-offset:4px}
+/* opened in full, the whole panel scrolls: the words first, then the three answers, never one over the other */
+#leaf:has(.p-full[aria-expanded=true]):has(.p-three){display:block;overflow-y:auto}
+#leaf:has(.p-three) .leaf-head{padding-bottom:26px}

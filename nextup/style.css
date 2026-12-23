@@ -44,7 +44,7 @@ header{display:grid;grid-template-columns:var(--gutter) auto 1fr auto auto;colum
 .logo{font-weight:800;font-size:var(--t4);line-height:48px;letter-spacing:.01em;border-radius:var(--s2)}
 nav{display:flex;gap:var(--s1)}
 nav a{height:48px;padding:0 20px;font-size:var(--t4);line-height:47px;font-weight:650;letter-spacing:-.01em;color:var(--quiet);border-radius:var(--r3);transition:color .15s,background-color .15s}
-nav a:hover{color:var(--ink);background:var(--field)}
+nav a:hover{color:var(--ink);background:var(--field)}nav a i{display:none}
 nav a[aria-current]{background:var(--ink);color:var(--white)}
 .find{justify-self:end;width:min(100%,320px);position:relative}
 .find>svg{position:absolute;left:16px;top:14px;pointer-events:none}
@@ -64,6 +64,7 @@ main{display:grid;grid-template-rows:minmax(0,1fr);min-height:0}
 .side{display:flex;flex-direction:column;min-height:0;position:relative;z-index:9}
 .foot{margin:auto 0 -9px;display:grid;justify-items:start}
 .foot button{line-height:24px;padding:9px 0;white-space:nowrap;color:var(--quiet);border-radius:var(--s1);transition:color .15s}
+.foot button::after{content:'';display:inline-block;width:7px;height:7px;margin:0 3px 2px 9px;border:solid currentColor;border-width:2px 2px 0 0;transform:rotate(45deg)}.foot.pick button::after{content:none}      /* a line that opens something says so */
 .foot button:hover,.foot [aria-pressed=true]{color:var(--ink)}
 .foot [aria-pressed=true]{font-weight:700}
 .foot.pick{margin:-9px 0 0}

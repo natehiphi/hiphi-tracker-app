@@ -40,8 +40,11 @@ ul,ol{list-style:none;padding:0;margin:0}
 .is-st{display:grid;width:100%;text-align:left;padding:8px 8px 8px 0;font-size:var(--t1);line-height:20px;border-radius:var(--s2);text-wrap:pretty}
 .is-st b{font-weight:600}.is-st:hover{background:var(--field);color:var(--ink)}
 
-/* the two areas below */
+/* the two areas below; who leads and the talking points come before the bills */
 .is-two{margin-top:var(--s7)}
+.is-two.is-lead{margin:0 0 var(--s7)}
+.is-where{font-size:var(--t2);margin-top:calc(var(--s3)*-1)}
+.is-both:has(>:only-child){grid-template-columns:minmax(0,1fr)}
 .is-bills:empty{display:none}
 .is-top{display:flex;align-items:center;justify-content:space-between;gap:var(--s4);min-height:44px}
 .pg-h:focus-visible{outline-offset:4px}
@@ -107,13 +110,15 @@ ul,ol{list-style:none;padding:0;margin:0}
 .is-job{grid-row:3;border-radius:0 var(--r) var(--r) 0;padding:var(--s5)}
 .is-say{margin-top:var(--s4)}.is-next{margin-top:var(--s4)}
 .is-answer .nb{white-space:normal}
-.is-next .p-go{display:inline;padding-block:12px;margin-block:-12px}
+.is-next .p-go,.is-job .p-go{display:inline;padding-block:12px;margin-block:-12px}
 .is-take{display:inline-flex;align-items:center;min-height:44px}
 .is-both{gap:var(--s4)}
 .is-ch{padding:var(--s4) var(--s3) var(--s3) var(--s2)}
 .is-ln{padding:12px 8px}
 .is-st{min-height:44px;align-content:center}
 .is-two{gap:var(--s7);margin-top:var(--s6)}
+.is-two.is-lead{margin:0 0 var(--s6);gap:var(--s5)}
+.is-lead>.is-side{order:-1}
 .is-side{padding-top:0}
 .is-pt{grid-template-columns:28px minmax(0,1fr)}
 .is-pt>p{grid-column:2}

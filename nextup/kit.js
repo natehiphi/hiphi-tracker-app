@@ -60,14 +60,14 @@ const person = (p, attrs, sub, on, you) => `<button type="button" class="man${p 
 const people = (verb, a, skip, sub, on) => `<div class="names" role="group" aria-label="Choose a person">${M.people().filter(p => p !== skip).map(p => person(p, does(verb, a, p), sub && sub(p), on && on(p), true)).join('')}</div>`;
 
 // HIPHI's position, to choose from. Read from most for to most against, so the two strong ones are never side by side. verb is run with (bill, position).
-const positions = (verb, n, one) => `<div class="stand${one ? ' one' : ''}" role="group" aria-label="Our position">${(one ? [2, 1, 0, -1, -2, 'm'] : [2, 1, -1, -2, 0, 'm']).map(p => `<button type="button" aria-pressed="${M.bill(n).position === p}" ${does(verb, n, p)}>${M.POSITION[p]}</button>`).join('')}</div>`;
+const positions = (verb, n, one) => `<div class="stand${one ? ' one' : ''}" role="group" aria-label="Our position">${(one ? [2, 1, 0, -1, -2, 'm'] : [2, 1, -1, -2, 0, 'm']).map(p => `<button type="button" aria-pressed="${M.bill(n).position === p}" ${does(verb, n, p)}${p === 'm' ? ' class="mon"' : ''}>${M.POSITION[p]}${p === 'm' ? '<span>, no letter</span>' : ''}</button>`).join('')}</div>`;
 // The main button of a job. An email opens in Gmail, in a tab of its own, already written; everything else is a button.
 const link = (href, words, attrs, size, sr) => `<a class="btn main" href="${esc(href)}" target="_blank" rel="noopener" ${attrs || ''}>${words}<span class="sr">${sr || ', opens in a new tab'}</span>${out(size || 32)}</a>`;
 function main(j, size, leg) {
   const k = M.kind(j);
   if (M.asking(j)) {
     const r = M.reach(j), l = M.chairsTo(j.b, leg), first = r.phone[0];
-    if (r.email.length) return link(M.gmail(j, null, leg), r.email.length > 1 ? 'Email both chairs' : esc(k.main), does('mailed', j.id), size, ', opens your email');
+    if (r.email.length) return link(M.gmail(j, null, leg), r.email.length > 1 ? 'Email both chairs' : esc(k.main), does('mailed', j.id, leg), size, M.tooLong(j, leg) ? ', copies the message and opens your email' : ', opens your email');
     if (first) return `<a class="btn main" href="tel:${esc(first.phone.replace(/[^\d+]/g, ''))}" ${does('mailed', j.id)}>Call ${esc(first.name)}${line('phone', size || 32)}</a>`;
     return `<p class="k-none">${l.length ? 'The tracker has no phone or email for this chair yet.' : 'The Legislature has not named this chair yet, so there is nobody to ask.'}</p>`;
   }
@@ -78,10 +78,10 @@ function main(j, size, leg) {
 }
 // Other bills of mine before the same chair: one press puts each in this email.
 const also = (j, most) => { const l = M.alsoAsk(j), on = M.withIt(j); if (!l.length || M.reach(j).email.length < 1) return ''; const show = l.slice(0, most || l.length), rest = l.length - show.length;
-  return `<div class="k-also" role="group" aria-label="Other bills to ask about in the same email"><p>${M.chairsTo(j.b).length > 1 ? 'The same chairs' : 'The same chair'} can be asked about</p>${show.map(x => `<button type="button" aria-pressed="${on.includes(x)}" ${does('also', j.id, x.id)}><span>${esc(x.b.name)}, ${num(x.bill, 1)}</span>${line(on.includes(x) ? 'tick' : 'plus', 24, 3)}</button>`).join('')}${rest > 0 ? `<button type="button" ${does('leaf', 'outside', j.id)}><span>${rest} more</span>${line('next', 24)}</button>` : ''}</div>`; };
+  return `<div class="k-also" role="group" aria-label="Other bills to ask about in the same email"><p>Also before ${M.chairsTo(j.b).length > 1 ? 'these chairs' : 'this chair'}</p>${show.map(x => `<button type="button" aria-pressed="${on.includes(x)}" ${does('also', j.id, x.id)}><span>${esc(x.b.name)}, ${num(x.bill, 1)}</span>${line(on.includes(x) ? 'tick' : 'plus', 24, 3)}</button>`).join('')}${rest > 0 ? `<button type="button" ${does('leaf', 'outside', j.id)}><span>${rest} more</span>${line('next', 24)}</button>` : ''}</div>`; };
 // Back from Gmail: only the person knows whether it was sent.
-const sent = (j, cls, leg) => `<div class="choose k-sent ${cls || ''}"><b>${M.reach(j).email.length ? 'Did you send it?' : 'Did you ask?'}</b><button type="button" class="btn main" ${does('finish', j.id)}>${esc(M.kind(j).second)}${line('tick')}</button><div class="soft">${M.reach(j).email.length ? `<a href="${esc(M.gmail(j, null, leg))}" target="_blank" rel="noopener" ${does('mailed', j.id)}>Open it again</a>` : ''}<button type="button" ${does('unsent', j.id)}>Not yet</button></div></div>`;
+const sent = (j, cls, leg) => `<div class="choose k-sent ${cls || ''}"><b>${M.reach(j).email.length ? 'Did you send it?' : 'Did you ask?'}</b><button type="button" class="btn main" ${does('finish', j.id)}>${esc(M.kind(j).second)}${line('tick')}</button><div class="soft">${M.reach(j).email.length ? `<a href="${esc(M.gmail(j, null, leg))}" target="_blank" rel="noopener" ${does('mailed', j.id, leg)}>Open it again</a>` : ''}<button type="button" ${does('unsent', j.id)}>Not yet</button></div></div>`;
 /** after a nudge: how it went, as far as it is known */
-const nudged = who => { const h = nudgedBy(who); return h ? `Nudged ${h}` : 'Your message is on the bill'; };
+const nudged = who => { const h = nudgedBy(who); return h ? `${who} was sent a message` : 'Your message is on the bill'; };
 export const KIT = { nudged, also, few, docs, web, CAPITOL, num, shown, positions, main, sent, esc, nb, clock, line, disc, tick, tickOn, out, does, named, band, letter, people, person, jobsOf };
 export default KIT;

@@ -22,6 +22,8 @@
 .ah-days .bd-none :is(h2,.bd-nm){color:var(--ink)}
 .bd-one.ah-all{display:flex;align-items:center;gap:6px}
 .ah-next h2{padding-bottom:2px}.ah-when{padding:0 var(--pad) var(--s3);line-height:22px}
+.ah-lead{display:block;flex-basis:100%;color:var(--quiet)}
+.ah-or{margin-top:calc(-1 * var(--s2));padding:0 var(--pad) var(--s3);line-height:22px;font-weight:600}.bd-marks .ah-or{padding-left:44px}
 .ah-ok{display:inline-flex;align-items:center;gap:5px;white-space:nowrap}
 }
 @media (max-width:1360px),(max-height:840px){#v-ahead{.ah{grid-template-columns:minmax(0,1fr) minmax(0,410px)}.ah-day>p{padding-top:12px}.ah-gate,.ah-week{min-height:46px;padding-block:7px}}}

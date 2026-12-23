@@ -36,12 +36,15 @@ const called = (v, a) => NAME[v] ? (a === 'testimony' ? 'Testimony' : NAME[v]) :
 const kept = new Map(), scroller = () => (view === 'next-up' ? $('#v-next-up') : $('.view:not([hidden]) :is(.wk,.ah,.bl,.pg)')), sameAs = s => s && $$('#page [data-do]').find(x => x.dataset.do === s.do && x.dataset.a === s.a && x.dataset.b === s.b && x.getClientRects().length); let here = 0, top = 0;
 const spotOf = e => e && e.dataset && e.dataset.do ? { do: e.dataset.do, a: e.dataset.a, b: e.dataset.b } : null;
 const keep = () => { const b = scroller(), e = came || spotOf(document.activeElement); kept.set(here, Object.assign(kept.get(here) || {}, { v: view, a: arg, y: b ? b.scrollTop : 0, spot: e ? { do: e.do, a: e.a, b: e.b } : null })); };
-const push = () => { const h = '#' + write(view, arg); if (location.hash === h) return; try { for (let i = here + 1; i <= top; i++) kept.delete(i); top = ++here; history.pushState({ n: here }, '', h); } catch (e) { /* a locked-down frame: the page still opens */ } };
+// An open panel is a step of its own, so that Back, on the laptop or by the phone's own gesture, closes it and stays on the page. A page opened from the panel takes that step's place.
+let leaving = false, wanted = false;
+const inLeaf = () => !!(history.state && history.state.leaf), stepIn = () => { if (inLeaf() || leaving) return; try { history.pushState({ n: here, leaf: true }, ''); } catch (e) { /* fine without */ } }, stepOut = () => { if (inLeaf() && !leaving) { leaving = true; history.back(); } };
+const push = () => { if (leaving) { wanted = true; return; } const h = '#' + write(view, arg), over = inLeaf(); if (location.hash === h) return stepOut(); try { for (let i = here + 1; i <= top; i++) kept.delete(i); top = ++here; history[over ? 'replaceState' : 'pushState']({ n: here }, '', h); } catch (e) { /* a locked-down frame: the page still opens */ } };
 const outside = () => { document.title = `${called(view, arg)}, HIPHI`; };
 // The page before this one, if it was one of ours.
 APP.before = () => { const k = kept.get(here - 1); return k ? called(k.v, k.a) : null; };
 // Opens a page: a bill, a legislator, an issue. The heading takes the keyboard.
-APP.open = (v, a) => { keep(); APP.close(true); view = v; arg = a; push(); APP.draw(); const b = scroller(); if (b) b.scrollTop = 0; outside(); arrive(true); };
+APP.open = (v, a) => { keep(); APP.close(true, true); view = v; arg = a; push(); APP.draw(); const b = scroller(); if (b) b.scrollTop = 0; outside(); arrive(true); };
 const arrive = first => { const s = $('.view:not([hidden])'); if (!calm.matches && first) s.animate([{ opacity: 0, transform: 'translateY(10px)' }, { opacity: 1, transform: 'none' }], { duration: 200, easing: EASE }); const h = $('h1', s); if (h && first) { h.tabIndex = -1; h.focus({ preventScroll: true }); } };
 // The address of the page that is open, for somebody else.
 APP.link = () => location.href.split('#')[0] + '#' + write(view, arg);
@@ -57,7 +60,7 @@ APP.draw = () => {
 const drawWord = () => { const l = M.unread(), w = $('#word'); w.hidden = !l.length; w.innerHTML = l.length ? `${KIT.line('say', 28, 2.6)}<b>${l.length}</b>` : ''; w.setAttribute('aria-label', l.length ? `${l.length} ${l.length === 1 ? 'message' : 'messages'} for you, from ${KIT.esc(M.list([...new Set(l.map(t => t.who))]))}` : 'No messages'); };
 APP.go = (v, job, sub) => {                                                                   // open a view, and in Next Up a certain job
   if (job) { APP.openJob = job; A.open(job); }
-  keep(); APP.close(true); const changed = v !== view; view = TABS.includes(v) ? v : 'next-up'; arg = sub || null; push();
+  keep(); APP.close(true, true); const changed = v !== view; view = TABS.includes(v) ? v : 'next-up'; arg = sub || null; push();
   APP.draw(); if (changed && !calm.matches) $('#v-' + view).animate([{ opacity: 0 }, { opacity: 1 }], { duration: 160 });
   outside();
   if (job) { const h = $('#v-next-up h1'); if (h) h.focus({ preventScroll: true }); if (view === 'next-up') APP.views[view].up(); }
@@ -75,13 +78,15 @@ const drawLeaf = (enter) => {
 APP.leaf = (id, arg) => {
   const first = !stack.length; if (first) { const e = document.activeElement; came = { e, do: e.dataset.do, a: e.dataset.a, b: e.dataset.b }; }
   stack.push([id, arg]); const el = $('#leaf'); el.hidden = $('#veil').hidden = false; $('#page').inert = true; drawLeaf(true);
+  if (first) stepIn();
   if (calm.matches) return;
   if (first) { el.animate([{ transform: 'translateX(100%)' }, { transform: 'none' }], { duration: 320, easing: EASE }); $('#veil').animate([{ opacity: 0 }, { opacity: 1 }], { duration: 200 }); }
   else $('.leaf-body', el).animate([{ opacity: 0, transform: 'translateX(24px)' }, { opacity: 1, transform: 'none' }], { duration: 220, easing: EASE });
 };
 APP.back = () => { if (stack.length < 2) return APP.close(); stack.pop(); drawLeaf(true); };
-APP.close = now => {
-  if (!stack.length) return; stack = []; const el = $('#leaf'), veil = $('#veil'); $('#page').inert = false;
+// on: a page opens next, and takes the panel's step in the browser's history.
+APP.close = (now, on) => {
+  if (!stack.length) return; stack = []; if (!on) stepOut(); const el = $('#leaf'), veil = $('#veil'); $('#page').inert = false;
   const done = () => { if (!stack.length) { el.hidden = veil.hidden = true; el.innerHTML = ''; } };
   if (now || calm.matches) done(); else { veil.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 200, fill: 'forwards' }).finished.then(a => { done(); a.cancel(); }); el.animate([{ transform: 'none' }, { transform: 'translateX(100%)' }], { duration: 220, easing: EASE, fill: 'forwards' }).finished.then(a => { done(); a.cancel(); }); }
   // back to what opened it, or to its twin if the page was drawn again meanwhile
@@ -128,6 +133,8 @@ APP.undo = async n => {
 };
 
 // ---------- the verbs every screen uses ----------
+// Copies at once, inside the press itself: the email opens in the same moment, and a page that has lost the focus may not copy any more.
+const clip = t => { const x = document.createElement('textarea'); x.value = t; x.style.cssText = 'position:fixed;opacity:0'; document.body.append(x); x.select(); let ok = false; try { ok = document.execCommand('copy'); } catch (e) { /* the other way is tried below */ } x.remove(); if (!ok && navigator.clipboard) navigator.clipboard.writeText(t).catch(() => {}); };
 // With several leads a job is for all of them until one begins it. Opening it is beginning it; Undo gives it back.
 const claim = id => { const j = M.job(id); return M.can.begin && j && j.any && M.has(j) && M.others(j).length && !/approve|second/.test(j.kind) ? APP.change(() => A.begin(id), { stay: true }) : null; };
 Object.assign(verbs, {
@@ -144,7 +151,7 @@ Object.assign(verbs, {
   position: (n, p) => APP.change(() => A.position(n, p === 'm' ? 'm' : +p), { stay: true }),
   changes: n => { KIT.shown.has(n) ? KIT.shown.delete(n) : KIT.shown.add(n); APP.draw(); if (stack.length) drawLeaf(false); const b = $$('[data-do=changes]').filter(x => x.getClientRects().length).pop(); if (b) b.focus({ preventScroll: true }); },
   // Gmail opens by itself: the main button is a link. Here the job only remembers to ask whether it was sent.
-  mailed: id => { claim(id); A.mailed(id); },
+  mailed: (id, leg) => { const j = M.job(id), box = $(`#leaf:not([hidden]) [data-draft="mail:${CSS.escape(id)}"]`), text = box ? box.value : ''; if (j && M.tooLong(j, leg, text)) { clip(text || M.mail(j, leg).join('\n\n')); APP.tell('The message is copied. Paste it into the email'); } claim(id); A.mailed(id); },
   unsent: id => { A.mailed(id, false); const b = $$('[data-do=mailed]').filter(x => x.getClientRects().length).pop(); if (b) b.focus({ preventScroll: true }); },
   reload: () => location.reload(), hush: () => { $('#undo').hidden = true; strip(false); },
   // The main button. On the real tracker what lies outside opens by itself (a link); in the practice copy the leaf stands in for it. Approving and looking twice finish at once.
@@ -160,7 +167,8 @@ document.addEventListener('keydown', ev => {
   const typing = /^(INPUT|TEXTAREA|SELECT)$/.test(ev.target.tagName), mod = ev.metaKey || ev.ctrlKey;
   if (ev.key === 'Escape' && !ev.defaultPrevented && stack.length) { ev.preventDefault(); return stack.length > 1 ? APP.back() : APP.close(); }
   if (mod && ev.key.toLowerCase() === 'k') { ev.preventDefault(); APP.close(true); return $('#find input') && $('#find input').focus(); }
-  if (mod && ev.key.toLowerCase() === 'z' && !typing) { ev.preventDefault(); return APP.undo(); }
+  // The keyboard's Undo is the Undo that can be seen, never something done earlier and out of sight.
+  if (mod && !ev.shiftKey && ev.key.toLowerCase() === 'z' && !typing) { ev.preventDefault(); const b = [...$$('#undo:not([hidden]) [data-do=undo]'), ...$$('.view:not([hidden]) [data-do=undo]')].find(x => x.getClientRects().length && !x.closest('[inert]')); if (b) APP.undo(b.dataset.a); return; }
   if (mod || ev.altKey || typing) return;
   if (ev.key === '/') { ev.preventDefault(); APP.close(true); $('#find input') && $('#find input').focus(); }
   else if ('12345'.includes(ev.key) && !stack.length) APP.go(TABS[ev.key - 1]);
@@ -169,7 +177,11 @@ document.addEventListener('keydown', ev => {
 document.addEventListener('keydown', ev => { const d = { ArrowRight: 1, ArrowLeft: -1 }[ev.key], tabs = $$('nav a'), i = tabs.indexOf(document.activeElement); if (!d || i < 0) return; ev.preventDefault(); const n = tabs[(i + d + tabs.length) % tabs.length]; APP.go(n.getAttribute('href').slice(1)); n.focus(); });
 document.addEventListener('click', ev => { const a = ev.target.closest('nav a, .logo'); if (a) { ev.preventDefault(); APP.go(a.getAttribute('href').slice(1)); } });
 // Back, Forward, or an address typed by hand. The step that is left is remembered first, while it is still on the screen.
-const travel = () => { const [v, a] = read(location.hash), n = history.state && history.state.n; if (v === view && a === arg && n === here) return; keep(); APP.close(true); view = v; arg = a;
+const travel = () => {
+  if (leaving) { leaving = false; if (wanted) { wanted = false; push(); } else if (stack.length) stepIn(); return; }
+  if (stack.length && !inLeaf() && history.state && history.state.n === here) { if (stack.length < 2) return APP.close(); APP.back(); return stepIn(); }
+  if (inLeaf() && !stack.length) return history.back();                 // forward, to a panel that is closed: there is nothing to show
+  const [v, a] = read(location.hash), n = history.state && history.state.n; if (v === view && a === arg && n === here) return; keep(); APP.close(true); view = v; arg = a;
   if (n == null) { for (let i = here + 1; i <= top; i++) kept.delete(i); top = ++here; try { history.replaceState({ n: here }, ''); } catch (e) { /* fine without */ } } else here = n;
   APP.draw(); outside(); const k = n == null ? null : kept.get(here), b = scroller(); if (b) b.scrollTop = k ? k.y : 0; const f = k && sameAs(k.spot); if (f) f.focus({ preventScroll: true }); else arrive(!TABS.includes(v)); };
 addEventListener('popstate', travel); addEventListener('hashchange', travel);
@@ -181,6 +193,10 @@ const writing = () => { const e = document.activeElement; return !!e && /^(TEXTA
 APP.busy = () => acting || writing();
 const redraw = why => { if (playing) return; if (why !== 'own' && (writing() || acting)) { owed = true; return; } APP.draw(); if (stack.length) drawLeaf(false); };
 document.addEventListener('focusout', () => setTimeout(() => { if (owed && !writing()) redraw('late'); }, 200));
+// The phone's keyboard takes half the screen. While somebody types in a panel its heading scrolls away with the rest and the bar of places is gone, so the words being typed are in sight.
+let boxOut = 0; const typingIn = e => !!e && phone.matches && /^(TEXTAREA|INPUT)$/.test(e.tagName) && !/^(checkbox|radio|date)$/.test(e.type) && !e.closest('#find');
+document.addEventListener('focusin', ev => { if (!typingIn(ev.target)) return; clearTimeout(boxOut); const r = document.documentElement; if (r.classList.contains('typing')) return; r.classList.add('typing'); if (ev.target.closest('#leaf')) ev.target.scrollIntoView({ block: 'center' }); });
+document.addEventListener('focusout', () => { clearTimeout(boxOut); boxOut = setTimeout(() => { const r = document.documentElement; if (typingIn(document.activeElement) || !r.classList.contains('typing')) return; const l = $('#leaf'), y = l.scrollTop, h = $('.leaf-head', l); r.classList.remove('typing'); l.scrollTop = 0; const b = $('.leaf-body', l); if (b && y) b.scrollTop = Math.max(0, y - (h ? h.offsetHeight : 0)); }, 250); });
 // What is typed is kept until it is sent, through a reload and a lost sign-in. A box asks for it with data-keep="its own name".
 document.addEventListener('input', ev => { const k = ev.target.dataset && ev.target.dataset.keep; if (k) typed(k, ev.target.value); });
 

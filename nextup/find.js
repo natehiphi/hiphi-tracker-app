@@ -17,7 +17,7 @@ const PLACES = [
   ['alerts', 'Alerts', () => 'Choose what reaches you, by Slack or email', 'alerts follow lead only notifications slack email settings remind reminders turn off'],
   ['team', 'Who is behind', () => { const n = new Set(M.behind().flatMap(j => M.who(j) || [])).size; return n ? `${M.behind().length} ${M.behind().length === 1 ? 'job is' : 'jobs are'} late` : 'Nothing is late'; }, 'behind late team who nudge overdue'],
   ['nolead', 'Bills with no lead', () => few(M.noLead().length), 'no lead nobody leading unassigned without lead'],
-  ['sort', 'New bills to sort', () => APP.toSort ? `${APP.toSort} to go` : 'None waiting', 'new bills sort triage watch decide'],
+  ['sort', 'New bills to sort', () => APP.toSort ? APP.sortMany ? 'Many waiting' : `${APP.toSort} to go` : 'None waiting', 'new bills sort triage watch decide'],
   ['help', 'Capitol words and dates', () => '', 'help words dates deadlines glossary calendar'],
   ['week', 'Hearings this week', () => '', 'hearings hearing week schedule calendar'],
   ['testimony', 'All testimony', () => 'Where every letter stands, and earlier ones', 'testimony letters all written approve approval waiting filed earlier past reuse'],

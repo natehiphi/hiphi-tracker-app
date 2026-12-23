@@ -21,13 +21,15 @@ function before(k) {
   const wf = (S.me.prefs || {}).workflow || {}, one = [S.me.slack_dm !== false ? 'slack' : 'email']; if (k === 'standin' || k === 'admin') return one; if (!timed(times()) && WF.every(x => wf[x] === false)) return [];
   return k === 'deadlines' ? (S.me.slack_dm !== false && timed(times()) ? ['slack'] : []) : k === 'given' ? (MORE.every(x => wf[x] === false) ? [] : one) : wf[k] === false ? [] : one;
 }
+// the practice copy keeps them for its own day, through a reload, like everything else there (practice.js reads them again)
+const keepMine = () => { if (DEMO) (store.alerts = store.alerts || {})[S.me.id] = { slack_dm: S.me.slack_dm, prefs: S.me.prefs }; };
 const places = k => { const r = ((S.me.prefs || {}).route || {})[k]; return Array.isArray(r) ? r.filter(p => p === 'slack' || p === 'email') : before(k); }, on = (kind, w) => kind[2].every(k => places(k).includes(w));
 async function save(change) {
   const was = { slack_dm: S.me.slack_dm, prefs: S.me.prefs }, route = Object.fromEntries(KEYS.map(k => [k, places(k)])); change(route);
   let base = { ...(S.me.prefs || {}) }; if (!DEMO) { const { data, error } = await S.supa.from('advocates').select('prefs').eq('id', S.me.id).single(); if (error) throw error; base = { ...(data?.prefs || {}) }; }      // what another screen saved meanwhile is kept
   const workflow = { ...(base.workflow || {}) }, reminders = times(); WF.forEach(k => { workflow[k] = route[k].length > 0; }); MORE.forEach(k => { workflow[k] = route.given.length > 0; }); if (route.deadlines.length && !timed(reminders)) Object.assign(reminders, { morning_on: true, before_on: true, after_on: true });
   const slack_dm = Object.values(route).some(a => a.includes('slack')) || route.deadlines.length > 0;
-  try { await DB.saveMyPrefs({ slack_dm, prefs: { ...base, route, workflow, reminders } }); } catch (e) { Object.assign(S.me, was); throw e; } saveStore(); return { quiet: true, on: 'alerts' };
+  try { await DB.saveMyPrefs({ slack_dm, prefs: { ...base, route, workflow, reminders } }); keepMine(); } catch (e) { Object.assign(S.me, was); throw e; } saveStore(); return { quiet: true, on: 'alerts' };
 }
 
 let email = DEMO; if (!DEMO) DB.teamEmail && setTimeout(() => S.supa && DB.teamEmail().then(v => { email = !!v; }, () => {}), 4000);      // email to the team has its own switch; while it is off no email column is shown
@@ -44,5 +46,5 @@ const quietly = async (fn, say) => { const e = await K.stay(fn); if (e) { docume
 Object.assign(APP.verbs, {
   alert: (k, w) => { const kind = KINDS.find(x => x[0] === k), v = !on(kind, w); return quietly(() => save(route => kind[2].forEach(x => { route[x] = ['slack', 'email'].filter(p => p === w ? v : route[x].includes(p)); })), `${kind[1]}, ${w}, ${v ? 'on' : 'off'}`); },
   alertfor: k => { if (only() === k) return; return quietly(async () => { store.alerts.for = k; saveStore(); return { quiet: true, on: 'alerts' }; }, k === 'lead' ? 'Alerts only for bills you lead' : 'Alerts for bills you lead and follow'); },
-  alloff: () => { const was = JSON.parse(JSON.stringify({ slack_dm: S.me.slack_dm ?? null, prefs: S.me.prefs || {} })); return K.stay(async () => { await save(route => kinds().forEach(k => k[2].forEach(x => { route[x] = []; }))); return { on: 'alerts', say: 'All alerts are off', back: async () => { await DB.saveMyPrefs(was); saveStore(); } }; }, '.p-sw'); },
+  alloff: () => { const was = JSON.parse(JSON.stringify({ slack_dm: S.me.slack_dm ?? null, prefs: S.me.prefs || {} })); return K.stay(async () => { await save(route => kinds().forEach(k => k[2].forEach(x => { route[x] = []; }))); return { on: 'alerts', say: 'All alerts are off', back: async () => { await DB.saveMyPrefs(was); keepMine(); saveStore(); } }; }, '.p-sw'); },
 });

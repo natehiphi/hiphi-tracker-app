@@ -6,7 +6,7 @@ import { idOf } from './build.js';
 // Where one kind of alert reaches a person: what they ticked (advocates.prefs.route, 199), else the older switches (workflow, slack_dm).
 // key: the tracker's own name for the kind; old: the older switch that turned it off.
 const places = (a, key, old) => { const r = a?.prefs?.route?.[key]; return Array.isArray(r) ? r : (a?.prefs?.workflow || {})[old || key] === false ? [] : [a?.slack_dm !== false ? 'slack' : 'email']; };
-/** how('Patti', 'chat') -> 'on Slack', 'by email', or '' when they have turned that alert off */
+/** how(name, 'chat') -> 'on Slack', 'by email', or '' when they have turned that alert off */
 export const how = (who, key, old) => { if (DEMO) return 'on Slack'; const l = places((S.advocates || []).find(a => a.id === idOf(who)), key, old); return l.includes('slack') ? 'on Slack' : l.includes('email') ? 'by email' : ''; };
 
 // The line "Testimony not filed for the Senate Commerce hearing Mon 3/16" is how both apps know a letter was not filed, so it must be the same to the letter.
