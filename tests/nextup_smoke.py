@@ -5,7 +5,7 @@ import sys
 from playwright.sync_api import sync_playwright
 BASE = ([a for a in sys.argv[1:] if not a.startswith('--')] or ['http://127.0.0.1:8833'])[0].rstrip('/')
 opt = lambda k, d=None: next((a.split('=', 1)[1] for a in sys.argv if a.startswith(f'--{k}=')), d)
-SIZES = {1440: 900, 1280: 720, 390: 844, 360: 740}; W = [int(x) for x in opt('w', '1440,1280,390,360').split(',')]; WHO = opt('as'); SHOTS = opt('shots')
+SIZES = {1440: 900, 1280: 720, 390: 844, 360: 740}; W = [int(x) for x in opt('w', '1440,1280,390,360').split(',')]; WHO = opt('as'); SHOTS = opt('shots'); PART = opt('part')      # --part=pages or --part=panels: half of it, to run side by side
 res = []
 def ok(c, m, note=''): res.append(bool(c)); print(('PASS ' if c else 'FAIL ') + m + (f'  {str(note)[:900]}' if note and not c else ''), flush=True)
 CHECK = r"""() => { const V = window.__nextup.APP.verbs, r = [], leaf = document.querySelector('#leaf:not([hidden])'), root = leaf || document.querySelector('#page'), phone = innerWidth < 1000;
@@ -33,10 +33,10 @@ def run(p, w, who):
     def look(name):
         bad = pg.evaluate(CHECK); ok(not bad, f'{tag} {name}', bad)
         if SHOTS: pg.screenshot(path=f"{SHOTS}/{w}{name.replace('#', '-').replace('/', '-').replace(' ', '-')}.png")
-    for v in f['views']: pg.evaluate("h => { location.hash = h; }", v); pg.wait_for_timeout(380); look(v)
+    for v in f['views'] if PART != 'panels' else []: pg.evaluate("h => { location.hash = h; }", v); pg.wait_for_timeout(380); look(v)
     pg.evaluate("() => { location.hash = '#next-up'; }"); pg.wait_for_timeout(300)
-    for j in pg.evaluate("window.__nextup.M.nextUp().slice(0, 6).map(j => [j.id, j.kind + ' ' + j.bill])"): pg.evaluate("i => window.__nextup.APP.go('next-up', i)", j[0]); pg.wait_for_timeout(560); look('job ' + j[1])
-    for i, l in enumerate(f['leaves']): pg.evaluate("([k, a]) => { const A = window.__nextup.APP; A.close(true); A.leaf(k, a); }", [l[0], l[1] if len(l) > 1 else None]); pg.wait_for_timeout(520); look(f"panel {l[0]} {l[1] if len(l) > 1 else ''}".strip())
+    for j in pg.evaluate("window.__nextup.M.nextUp().slice(0, 6).map(j => [j.id, j.kind + ' ' + j.bill])") if PART != 'panels' else []: pg.evaluate("i => window.__nextup.APP.go('next-up', i)", j[0]); pg.wait_for_timeout(560); look('job ' + j[1])
+    for i, l in enumerate(f['leaves'] if PART != 'pages' else []): pg.evaluate("([k, a]) => { const A = window.__nextup.APP; A.close(true); A.leaf(k, a); }", [l[0], l[1] if len(l) > 1 else None]); pg.wait_for_timeout(520); look(f"panel {l[0]} {l[1] if len(l) > 1 else ''}".strip())
     ok(not errs, f'{tag}: no script error', ' | '.join(errs)); b.close()
 if __name__ == '__main__':
     with sync_playwright() as p:

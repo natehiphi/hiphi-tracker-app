@@ -8,7 +8,7 @@ import { KIT as K } from './kit.js';
 import { APP } from './app.js';
 
 const { esc, does } = K, BIG = 60, nb = s => `<span class="nb">${esc(s)}</span>`, up = s => s[0].toUpperCase() + s.slice(1);
-const FOR = { file: 'to file', late: 'to file', fix: 'to fix', check: 'to say if it was filed', write: 'to finish', approve: 'to approve', second: 'for a second look', position: 'to choose our position' };
+const FOR = { file: 'to file', late: 'to file', fix: 'to fix', check: 'to say if it was filed', write: 'to finish', approve: 'to approve', second: 'for a second look', position: 'to choose our position', assign: 'to choose who writes it' };
 let scope = 'mine', who = null, last = '', top = 0; const open = new Set();
 const whole = s => esc(s).replace(/e-cigarettes?/gi, x => `<span class="nb">${x}</span>`), many = (n, one, more) => `${n} ${n === 1 ? one : more}`;
 const all = () => scope === 'all', led = b => esc(M.leadsOf(b)), date = t => isFinite(t) ? nb(M.date(t)) : '', mark = b => M.isLead(b) ? 'far' : b.leads.length ? 'mate' : 'nobody';

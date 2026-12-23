@@ -24,7 +24,7 @@ const read = hash => {
   let h = String(modern(hash) || hash).replace(/^#\/?/, '').split('?')[0]; try { h = decodeURIComponent(h); } catch (e) { /* as it was typed */ }
   if (!h) return ['next-up', null]; if (TABS.includes(h.toLowerCase())) return [h.toLowerCase(), null]; if (/^bills[/-]testimony$/i.test(h)) return ['bills', 'testimony'];
   const m = h.match(/^(legislator|bill|issue)[/-](.+)$/i); if (!m) return ['lost', h]; const k = m[1].toLowerCase(), x = m[2];
-  if (k === 'bill') { const q = x.match(/^(?:(20\d\d)[/-])?([A-Za-z]{2,3})[\s_-]*0*(\d+)$/); if (!q) return ['lost', h]; const n = `${q[2].toUpperCase()} ${q[3]}`, y = q[1] && +q[1] !== M.state().year ? ` of ${q[1]}` : ''; return ['bill', M.bill(n + y) ? n + y : !y && (M.bills().find(b => b.num === n) || {}).number || n + y]; }
+  if (k === 'bill') { const q = x.match(/^(?:(20\d\d)[/-])?([A-Za-z]{2,3})[\s_-]*0*(\d+)$/); if (!q) return ['lost', h]; const n = `${q[2].toUpperCase()} ${q[3]}`, y = q[1] && +q[1] !== M.state().year ? ` of ${q[1]}` : ''; return ['bill', n + y]; }
   if (k === 'issue') { const i = M.issue(x); return i ? ['issue', i.slug] : ['lost', h]; }
   const l = M.legislator(x) || M.legs().find(z => M.slug(z.name.replace(/^\S+ /, '')) === M.slug(x) || M.slug(z.last) === M.slug(x)); return l ? ['legislator', l.id] : ['lost', h];
 };
@@ -60,7 +60,7 @@ APP.go = (v, job, sub) => {                                                     
   keep(); APP.close(true); const changed = v !== view; view = TABS.includes(v) ? v : 'next-up'; arg = sub || null; push();
   APP.draw(); if (changed && !calm.matches) $('#v-' + view).animate([{ opacity: 0 }, { opacity: 1 }], { duration: 160 });
   outside();
-  if (job) { const h = $('#v-next-up h1'); if (h) h.focus({ preventScroll: true }); }
+  if (job) { const h = $('#v-next-up h1'); if (h) h.focus({ preventScroll: true }); if (view === 'next-up') APP.views[view].up(); }
 };
 
 // ---------- the leaf: everything tucked away opens here ----------
@@ -97,7 +97,7 @@ APP.change = async (fn, how) => {
   try { e = await M.hold(fn); } catch (x) { clearTimeout(wait); acting = false; if (b && b.removeAttribute) b.removeAttribute('aria-busy'); M.refresh('own'); APP.trouble(x); return null; }
   clearTimeout(wait); acting = false; if (b && b.removeAttribute) b.removeAttribute('aria-busy'); if (!e) { M.refresh('own'); return null; }
   const play = view === 'next-up' && !how.stay && how.moment && APP.views['next-up'].play;
-  if (play) { APP.close(true); playing = true; try { play(how.moment, how.job, () => { M.commit(e); playing = false; return e; }); } finally { playing = false; } }
+  if (play) { APP.close(true); playing = true; try { play(how.moment, how.job, () => { M.commit(e); playing = false; return e; }); } finally { playing = false; } if (phone.matches && !APP.views[view].resting()) APP.undoLine(e); }
   else { M.commit(e); if (!e.quiet || how.tell) APP.undoLine(e); }
   APP.rest(how.moment ? 700 : 250); if (e.say) APP.say(e.say); return e;
 };
@@ -136,6 +136,7 @@ Object.assign(verbs, {
   job: id => APP.go('next-up', id),                                                      // open a job where it is done
   finish: id => APP.change(() => A.finish(id), { moment: 'finish', job: id }),
   give: (id, who) => APP.change(() => A.give(id, who), { moment: 'finish', job: id }),
+  assign: (id, who) => APP.change(() => A.assign(id, who), { moment: 'finish', job: id }),
   notnow: id => APP.change(() => A.notNow(id), { moment: 'notnow', job: id }),
   lead: (n, who) => APP.change(() => A.lead(n, who || M.me()), { stay: true }),
   unlead: (n, who) => APP.change(() => A.unlead(n, who || M.me()), { stay: true }),

@@ -14,7 +14,7 @@ let scope = 'mine', w = 0, tops = {}, last = '', who = null, held = null;
 const all = new Set();
 
 // ---------- words ----------
-const FOR = { file: 'to file', late: 'to file', check: 'to say if it was filed', fix: 'to fix', write: 'to finish', approve: 'to approve', second: 'for a second look', ask: 'to ask for a hearing', vote: 'to ask for a vote', position: 'to choose our position' };
+const FOR = { file: 'to file', late: 'to file', check: 'to say if it was filed', fix: 'to fix', write: 'to finish', approve: 'to approve', second: 'for a second look', ask: 'to ask for a hearing', vote: 'to ask for a vote', position: 'to choose our position', assign: 'to choose who writes it' };
 const hour = t => t - M.dayOf(t) * 24, up = s => s[0].toUpperCase() + s.slice(1);
 const clock = t => M.dayOnly(t) ? 'end of day' : M.time(t), by = (t, late) => `<span class="wk-time"><span class="wk-by">${late ? 'Until' : 'By'}</span> ${clock(t)}</span>`;
 const whole = s => esc(s).replace(/e-cigarettes?/gi, x => `<span class="nb">${x}</span>`);      // never broken at its hyphen

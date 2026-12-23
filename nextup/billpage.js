@@ -61,7 +61,7 @@ function move(n, b) {
   const chairs = M.asking(j) ? M.chairsTo(b, 'all').filter(Boolean) : [], k = M.kind(j), lost = M.asking(j) && M.lost(n) ? M.lostSays(n) : '';
   const by = j.kind === 'check' ? `Heard ${M.when(j.start)}` : j.late ? `Until ${M.when(d.t)}` : `By ${M.when(d.t)}`, then = j.kind === 'check' ? '' : K.after(j, true);
   const read = `<button type="button" class="btn main" ${does('job', j.id)}>${j.kind === 'check' ? 'Answer it' : 'Read the letter'}${line('next', 28)}</button>`;
-  const act = j.kind === 'position' ? K.positions('position', n)
+  const act = j.kind === 'position' ? K.positions('position', n) : j.kind === 'assign' ? K.choices(n, false, true)
     : M.asking(j) && M.mailed(j.id) ? K.sent(j, '', 'all')
     : j.nodoc ? K.main(j, 32, 'all')
     : k.out && j.kind !== 'check' ? `${K.main(j, 32, 'all')}<button type="button" class="btn second" ${does('finish', j.id)}>${esc(k.second)}${line('tick')}</button>` : read;
@@ -164,8 +164,8 @@ const text = raw => { const u = F.readUrl(raw); return u ? `<a class="p-go bp-te
 
 // ---------- a bill we do not track ----------
 function untracked(el, n) {
-  const f = F.outside(n), num = String(n).replace(/ of \d+$/, ''); was = 'new:' + n;
-  if (!f) return P.draw(el, P.back('Bills'), `<div class="bp-new">${f === null ? `<h1 class="d">${esc(num)}</h1><p role="status">Looking for it</p>` : `<h1 class="d long">There is no bill ${esc(num)} here</h1><p>Check the number, or look for a word from its title.</p><button type="button" class="btn main" ${does('go', 'bills')}>See all bills${line('next', 28)}</button>`}</div>`);
+  const f = F.outside(n), num = String(n).replace(/ of \d+$/, ''), old = f === undefined && M.bills().filter(b => b.num === num).sort((a, b) => b.year - a.year)[0]; was = 'new:' + n;
+  if (!f) return P.draw(el, P.back('Bills'), `<div class="bp-new">${f === null ? `<h1 class="d">${esc(num)}</h1><p role="status">Looking for it</p>` : old ? `<h1 class="d long">There is no ${esc(num)} this session</h1><p>We worked on ${esc(old.number)}: ${esc(old.name)}.</p><button type="button" class="btn main" ${does('page', 'bill', old.number)}>Open ${esc(old.number)}${line('next', 28)}</button>` : `<h1 class="d long">There is no bill ${esc(num)} here</h1><p>Check the number, or look for a word from its title.</p><button type="button" class="btn main" ${does('go', 'bills')}>See all bills${line('next', 28)}</button>`}</div>`);
   const name = f.nickname || M.titled(f), cs = f.committee ? String(f.committee).split(/[\/,]/).map(x => x.trim()).filter(Boolean) : [];
   P.draw(el, P.back('Bills') + P.link(), `<div class="bp-new"><h1 class="d${name.length > 45 ? ' long' : ''}">${K.whole(name)} <span class="bp-num">${esc(num)}</span></h1>${f.description ? `<p class="bp-about">${esc(f.description)}</p>` : ''}<p>${cs.length ? `${esc(M.stopName(cs))}. ` : ''}We do not track it.</p><button type="button" class="btn main" ${does('track', n)}>Start tracking${line('plus', 28)}</button>${text(f)}</div>`);
 }

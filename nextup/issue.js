@@ -26,7 +26,7 @@ const capped = (l, key, each, tag = 'ul', cls = '') => { const all = K.open.has(
 // ---------- the answer ----------
 function answer(i) {
   const live = i.live.filter(b => b.stage !== 'governor'), n = live.length, gov = i.live.length - n, law = i.bills.filter(b => b.stage === 'law').length;
-  if (!i.bills.length) return 'No bills on this yet';
+  if (!i.bills.length) return i.earlier.length ? 'No bills on this yet this year' : 'No bills on this yet';
   if (!n) return gov ? `${gov === 1 ? 'One bill' : `${gov} bills`} with the Governor` : law ? `${law === 1 ? 'One bill' : `${law} bills`} became law` : M.season().over ? 'The session is over' : 'Nothing is alive this year';
   if (live.every(watched)) return n === 1 ? 'One bill alive, watched only' : `${n} bills alive, ${nb('all watched only')}`;
   // None has a hearing: that matters more than how far they have come.
@@ -41,7 +41,7 @@ function answer(i) {
 }
 // What has to happen first, who does it, and by when: said as something somebody does.
 const DOES = { ask: ['asks', 'ask'], vote: ['asks', 'ask'], file: ['files testimony on', 'file testimony on'], late: ['files testimony on', 'file testimony on'], check: ['says if testimony was filed on', 'say if testimony was filed on'], write: ['finishes the letter on', 'finish the letter on'], fix: ['fixes the letter on', 'fix the letter on'],
-  approve: ['approves the letter on', 'approve the letter on'], second: ['takes a second look at the letter on', 'take a second look at the letter on'], position: ['chooses our position on', 'choose our position on'] };
+  approve: ['approves the letter on', 'approve the letter on'], second: ['takes a second look at the letter on', 'take a second look at the letter on'], position: ['chooses our position on', 'choose our position on'], assign: ['chooses who writes the letter on', 'choose who writes the letter on'] };
 function comes(x) {
   if (!x) return '';
   const { bill: b, job: j, h } = x, n = b.number, hearing = h ? ` The hearing is ${nb(dayAt(h.at))} at ${nb(M.time(h.at))}.` : '';

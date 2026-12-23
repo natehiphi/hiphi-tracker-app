@@ -108,6 +108,8 @@ export async function give(id, who) {
   }
   const l = await lead(j.bill, who); return Object.assign(e, { say: `${who} leads ${j.bill} now, and ${j.kind === 'position' ? 'chooses our position' : 'has its letter'}`, back: l.back });
 }
+/** Nobody writes this letter yet: whoever is chosen leads the bill, and the letter is theirs. */
+export async function assign(id, who) { const j = job(id); if (j.kind !== 'assign') stop(`${j.bill} has somebody who writes its letter now.`); const l = await lead(j.bill, who), you = who === M.me(); return { ...l, finish: true, job: id, kind: 'assign', done: `${you ? 'You write' : `${who} writes`} it`, say: `${you ? 'You lead' : `${who} leads`} ${j.bill} now and ${you ? 'write' : 'writes'} its letter` }; }
 // Any number of people can lead a bill in the practice copy. The tracker holds one: taking it, or handing it over, replaces whoever had it.
 const alike = (a, b) => a.slice().sort().join() === b.slice().sort().join(), leadRows = async b => { const { data, error } = await db.supa.from('bill_assignments').select('advocate_id').eq('bill_id', b.id); if (error) throw error; return (data || []).map(r => r.advocate_id); };
 /** who leads it, written whole. When only half of it went through, that is what is said. */
@@ -131,7 +133,7 @@ export async function follow(n, on) { const b = M.bill(n), set = async v => { aw
 export const nudgedBy = who => how(who, 'chat');
 export async function nudge(id) { const j = job(id), who = M.others(j)[0], a = M.personOf(who), m = await DB.sendMessage(j.b.id, `@${String(a?.full_name || who).split(' ')[0]} ${M.KIND[j.kind].toLowerCase()}: ${j.bill}, ${j.b.name}. ${M.left(j.cap)}.`.replace(/\.\.$/, '.')); store.nudged[id] = j.kind; saveStore(); return { job: id, bill: j.bill, on: `m:${m.id}`, say: nudgedBy(who) ? `${who} nudged ${nudgedBy(who)} about ${j.bill}` : `Your message to ${who} is on ${j.bill}. Their alerts for messages are off`, back: DEMO ? async () => { await DB.deleteMessage(m); delete store.nudged[id]; saveStore(); } : null }; }
 export const open = id => M.pick(id);
-export function notNow(id) { const o = own(), j = job(id), was = o.put.slice(); M.nextUp(); o.put = o.put.filter(x => x !== id).concat(id); saveMine(); return { notNow: true, job: id, on: 'put', say: `${j.bill}, not now`, back: async () => { o.put = was; saveMine(); } }; }
+export function notNow(id) { const o = own(), j = job(id), was = o.put.slice(); M.nextUp(); o.put = o.put.filter(x => x !== id).concat(id); saveMine(); return { notNow: true, job: id, bill: j.bill, on: 'put', say: `${j.bill}, not now`, back: async () => { o.put = was; saveMine(); } }; }
 
 // ---------- a bill's own facts ----------
 async function field(n, patch, say, waits) {

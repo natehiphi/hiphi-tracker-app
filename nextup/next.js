@@ -49,8 +49,8 @@ function paper(j) {
     return `<div class="sheet">${`<div class="paper">${who}<div class="words" tabindex="0" role="region" aria-label="The message to send">${M.mail(j).map(p => `<p>${whole(keep(p)).replace(/\n/g, '<br>')}</p>`).join('')}</div>${KIT.also(j, 2)}</div>`}<button type="button" class="hear nx-copy" ${does('copy', M.mail(j).join('\n\n'))}><span><b>Copy the message</b></span><i>${line('sheets', 28, 2.2)}</i></button></div>`;
   }
   const h = hears(j), b = j.b;
-  // No position yet: what stands here is what the bill would do, not a letter.
-  const page = j.kind === 'position' ? `<div class="paper"><div class="band quiet"><span>What it would do</span>${KIT.web(b.raw.state_url) ? `<a class="k-diff" href="${esc(b.raw.state_url)}" target="_blank" rel="noopener"><b>Read the bill</b><span class="sr">, opens the Capitol’s site</span></a>` : ''}</div><div class="words" tabindex="0" role="region" aria-label="What the bill would do"><p>${whole(keep(b.about || b.name))}</p></div></div>` : letter(j);
+  // No position yet, or nobody to write: what stands here is what the bill would do, not a letter.
+  const page = j.kind === 'position' || j.kind === 'assign' ? `<div class="paper"><div class="band quiet"><span>What it would do</span>${KIT.web(b.raw.state_url) ? `<a class="k-diff" href="${esc(b.raw.state_url)}" target="_blank" rel="noopener"><b>Read the bill</b><span class="sr">, opens the Capitol’s site</span></a>` : ''}</div><div class="words" tabindex="0" role="region" aria-label="What the bill would do"><p>${whole(keep(b.about || b.name))}</p></div></div>` : letter(j);
   return `<div class="sheet">${page}${h ? `<button type="button" class="hear" ${does('leaf', 'hearing', h.id)}><span><b>${heard(j)}</b>${esc(M.stopName(h.by))}${moved(h)}</span>${line('next', 24)}</button>` : ''}</div>`;
 }
 // While a change is being asked for, each paragraph can be pressed to say which one is meant, and what is typed shows where it will stand.
@@ -71,6 +71,7 @@ function acts(j, alone) {
   // Said only when it is so: somebody else can begin this one too.
   const too = M.others(j), shared = too.length ? `<p class="nx-shared">${esc(M.any(too))} can do it too</p>` : '', give = A.canGive(j), l = [give ? `<button type="button" ${does('nx-give', j.id)}>${M.asking(j) || can.give ? 'Give to someone' : 'Hand over the bill'}</button>` : '', alone ? '' : `<button type="button" ${does('notnow', j.id)}>Not now</button>`].join(''), soft = `${l ? `<div class="soft">${l}</div>` : ''}${shared}`;
   if (j.kind === 'position') return `<div class="choose">${KIT.positions('position', j.bill, true)}</div>${soft}`;
+  if (j.kind === 'assign') return `<div class="choose">${KIT.people('assign', j.id, null, p => KIT.few(M.bills().filter(b => b.stage !== 'stopped' && b.stage !== 'law' && b.leads.includes(p)).length, 'bill'))}</div>${soft}`;
   if (M.asking(j) && M.mailed(j.id)) return KIT.sent(j);
   const second = j.kind === 'check' ? `<button type="button" class="btn second" ${does('notfiled', j.id)}>${esc(k.second)}</button>` : j.nodoc || (M.asking(j) && !M.chairsTo(j.b).length) || (k.out === 'letter' && !can.words && !j.doc) ? '' : k.out ? `<button type="button" class="btn second" ${does('finish', j.id)}>${esc(k.second)}${line('tick')}</button>` : `<button type="button" class="btn second" ${does('nx-change', j.id)}>${esc(k.second)}</button>`;
   return `<div class="acts">${KIT.main(j)}${second}</div>
@@ -130,7 +131,7 @@ function ending() {
   const list = !cap.length ? '' : cap.length === 1 ? `<div class="fld sea nx-only" ${does('leaf', 'bill', cap[0].number)} data-k="only"><div class="g"></div><div class="in"><h2 class="d"><button type="button" class="cover" ${does('leaf', 'bill', cap[0].number)}>${esc(cap[0].name)}, <span class="nb">${cap[0].number}</span></button></h2>${way(cap[0])}</div></div>`
     : `<div class="fld sea nx-list" data-k="list"><div class="g"></div><div class="in"><h2 class="d">${cap.length} more at the Capitol</h2><div class="bills" tabindex="-1">${cap.map(b => `<button type="button" ${does('leaf', 'bill', b.number)}><span>${named(b.number)}</span>${line('next', 24)}</button>`).join('')}</div></div></div>`;
   const side = [hearing, others, next ? list : list.replace(' more at', ' at')].filter(Boolean);
-  return { cls: 'nx-ended', cols: side.length ? 'minmax(0,1fr) minmax(360px,36%)' : 'minmax(0,1fr)', pic: late || hang ? 112 : 0, html: `${late ? out(late) : hang ? waits(hang, asked.length - 1) : `<article class="fld job open done" data-k="all"><div class="g"></div>${sun()}<div class="in"><h1 class="d" tabindex="-1">${rest ? 'Nothing to do today' : 'You are on top of it'}</h1>${rest ? `<p class="nx-rest">${rest}</p>` : ''}</div></article>`}${side.length ? `<div class="nx-after">${side.join('')}</div>` : ''}` };
+  return { cls: 'nx-ended', cols: side.length ? 'minmax(0,1fr) minmax(360px,36%)' : 'minmax(0,1fr)', pic: late || hang ? 112 : 0, html: `${late ? out(late) : hang ? waits(hang, asked.length - 1) : `<article class="fld job open done${rest && !side.length ? ' nx-quiet' : ''}" data-k="all"><div class="g"></div>${sun()}<div class="in"><h1 class="d" tabindex="-1">${rest ? 'Nothing to do today' : 'You are on top of it'}</h1>${rest ? `<p class="nx-rest">${rest}</p>${M.DEMO ? '' : `<p class="nx-try"><a class="btn main" href="?demo=1#next-up" target="_blank" rel="noopener">Try a busy day<span class="sr">, opens the practice copy in a new tab</span>${line('out')}</a><span>Last session’s bills, on a Monday in March. Nothing is sent.</span></p>`}` : ''}</div></article>`}${side.length ? `<div class="nx-after">${side.join('')}</div>` : ''}` };
 }
 
 // ---------- the stage ----------
@@ -153,7 +154,7 @@ function past() {
   const word = e => e.kind === 'ask' ? `${e.bill}, hearing asked for` : e.kind === 'vote' ? `${e.bill}, vote asked for` : e.say, h = holds();
   const undo = e => M.canUndo(e) ? `<button type="button" ${does('undo', e.n)} aria-label="Undo, ${esc(e.say)}">Undo</button>` : '';
   const done = M.doneToday().filter(e => !h || e !== h.e).slice(-3).reverse(), set = M.logOf().filter(e => e.notNow && e.who === M.me()).pop(), note = set && M.canUndo(set) && M.isPut(set.job) ? set : null;
-  return (note ? `<div class="fld note"><div class="g"></div><div class="in"><b>${esc(note.job)}</b><span>Not now</span>${undo(note)}</div></div>` : '') +
+  return (note ? `<div class="fld note"><div class="g"></div><div class="in"><b>${esc(note.bill)}</b><span>Not now</span>${undo(note)}</div></div>` : '') +
     done.map((e, i) => `<div class="fld done${i ? ' older' : ''}" data-k="done:${e.n}"><div class="g"></div><div class="in">${i ? '' : KIT.tick(28)}<b>${esc(word(e))}</b>${!i && after(e) ? `<span>${esc(after(e))}</span>` : ''}${undo(e)}</div></div>`).join('');
 }
 // A teammate whose time runs out today is said out loud, in their own gold, not in small grey.
@@ -164,8 +165,8 @@ function urgent() {
   return (j ? `<div class="fld mate nx-urgent" ${does('leaf', 'team')} data-k="urgent"><div class="g"></div><div class="in"><button type="button" class="cover" ${does('leaf', 'team')}><b>${esc(M.others(j)[0])}</b> <span>${M.left(j.cap)}</span></button><span>${esc(j.bill)}</span></div></div>` : '') + more;
 }
 function foot() {
-  const none = M.noLead().length, soon = M.asks('mine').filter(x => !x.done && x.soon && M.isLead(x.bill)), by = soon[0], n = by && soon.filter(x => x.by === by.by).length;
-  return (by ? `<button type="button" ${does('go', 'ahead')}>${many(n, 'hearing', 'hearings')} to ask for<br>by ${M.date(by.by)}</button>` : '') + (none && APP.places.nolead ? `<button type="button" ${does('leaf', 'nolead')}>${many(none, 'bill', 'bills')} with no lead</button>` : '') + (APP.places.sort && APP.toSort ? `<button type="button" ${does('leaf', 'sort')}>${many(APP.toSort, 'new bill', 'new bills')} to sort</button>` : '');
+  const none = M.noLead().length, bare = M.unwritten().filter(j => !M.has(j)), soon = M.asks('mine').filter(x => !x.done && x.soon && M.isLead(x.bill)), by = soon[0], n = by && soon.filter(x => x.by === by.by).length;
+  return (by ? `<button type="button" ${does('go', 'ahead')}>${many(n, 'hearing', 'hearings')} to ask for<br>by ${M.date(by.by)}</button>` : '') + (none && APP.places.nolead ? `<button type="button" ${does('leaf', 'nolead')}>${bare.length ? `${many(bare.length, 'hearing', 'hearings')} with no lead,<br>${bare.length > 1 ? 'first ' : ''}letter due ${M.date(bare[0].cap).split(' ')[0]}` : `${many(none, 'bill', 'bills')} with no lead`}</button>` : '') + (APP.places.sort && APP.toSort ? `<button type="button" ${does('leaf', 'sort')}>${many(APP.toSort, 'new bill', 'new bills')} to sort</button>` : '');
 }
 
 // ---------- draw ----------
@@ -245,7 +246,9 @@ function dawn(e, ms) {
   $('.dawn svg', e).animate([{ transform: 'translate(-50%,60%)' }, { transform: 'translate(-50%,0)' }], { duration: ms, easing: APP.EASE });
   $('.hands', e).animate([{ strokeDashoffset: 1 }, { strokeDashoffset: 1, offset: .4 }, { strokeDashoffset: 0 }], { duration: ms + 60, easing: 'ease-out' });
 }
-const settle = (ms, from, gone) => { move(ms, from, gone); const h = $('h1', V()); if (h && !APP.leafOpen) h.focus({ preventScroll: true }); };
+// On the phone the page is one long column: what opens, and what was just done, is brought under the header unless its heading is in sight.
+const up = () => { const v = V(), o = $('.stage .open', v), h = o && $('h1,.filed', o); if (!phone.matches || !h) return; const a = v.getBoundingClientRect(), t = h.getBoundingClientRect(); if (t.top < a.top + 8 || t.bottom > a.top + a.height * .55) v.scrollTop += o.getBoundingClientRect().top - a.top; };
+const settle = (ms, from, gone) => { move(ms, from, gone); const h = $('h1', V()); if (h && !APP.leafOpen) h.focus({ preventScroll: true }); up(); };
 // What opens next: after something is done, what is due today comes first, even if it was set aside; after Not now, what has not been set aside.
 const next = today => { const l = M.nextUp(), j = (today && l.filter(M.isToday).sort((a, b) => M.due(a).t - M.due(b).t)[0]) || l[0]; return j ? j.id : null; };
 
@@ -289,4 +292,4 @@ document.addEventListener('keydown', ev => { if (ev.key === 'Escape' && panel &&
 // When what opened a leaf is gone by the time it closes, carry on from the open job.
 let leafWas = false; ['click', 'keydown'].forEach(k => { window.addEventListener(k, () => { leafWas = APP.leafOpen; }, true); window.addEventListener(k, () => { if (leafWas && !APP.leafOpen && APP.view === 'next-up' && document.activeElement === document.body) { const h = $('h1', V()); if (h) h.focus({ preventScroll: true }); } }); });
 
-APP.views['next-up'] = { draw, play };
+APP.views['next-up'] = { draw, play, up, resting: () => !!holds() };

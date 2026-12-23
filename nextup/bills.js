@@ -10,7 +10,7 @@ const SHOWN = 60, full = new Set();
 let how = 'dates', scope = 'mine', gate = '', open = { stopped: false, watch: false }, tops = {}, last = '', auto = true, me = null, held = null;
 
 // ---------- words ----------
-const FOR = { file: 'to file', late: 'to file', check: 'to say if it was filed', fix: 'to fix', write: 'to finish', approve: 'to approve', second: 'for a second look', ask: 'to ask for a hearing', vote: 'to ask for a vote', position: 'to choose our position' };
+const FOR = { file: 'to file', late: 'to file', check: 'to say if it was filed', fix: 'to fix', write: 'to finish', approve: 'to approve', second: 'for a second look', ask: 'to ask for a hearing', vote: 'to ask for a vote', position: 'to choose our position', assign: 'to choose who writes it' };
 const nb = s => `<span class="nb">${esc(s)}</span>`, up = s => s ? s[0].toUpperCase() + s.slice(1) : '';
 const doneJob = n => { const e = M.doneToday().filter(x => x.bill === n && !M.job(x.job)).pop(); return e && M.whose(n).tone === 'capitol' ? e.done : null; };
 const whole = s => esc(s).replace(/e-cigarettes?/gi, x => `<span class="nb">${x}</span>`);      // never broken at its hyphen
@@ -90,7 +90,7 @@ const soonest = b => { const j = jobOf(b.number), h = M.hearingsOf(b.number)[0];
 const inOrder = bills => bills.map((b, i) => [soonest(b), i, b]).sort((x, y) => x[0] - y[0] || x[1] - y[1]).map(x => x[2]);
 function line(b, own, fol) {
   const n = b.number, w = M.whose(n), d = doneJob(n), a = M.answer(n), j = w.job, t = d ? 'done' : w.tone === 'stopped' ? 'quietly' : j ? M.toneOf(j) : b.leads.length ? 'sea' : 'nobody';
-  const who = fol ? led(b) : d ? esc(d) : w.tone === 'stopped' ? `Stopped in ${esc(a.where)}` : j ? (M.has(j) ? (own ? esc(M.kind(j).title) : `You, ${FOR[j.kind]}`) : `${esc(M.holder(j) || 'No lead')}, ${FOR[j.kind]}`) : esc(a.where);
+  const who = fol ? led(b) : d ? esc(d) : b.stage === 'law' ? 'It is law' : w.tone === 'stopped' ? `Stopped in ${esc(a.where)}` : j ? (M.has(j) ? (own ? esc(M.kind(j).title) : `You, ${FOR[j.kind]}`) : `${esc(M.holder(j) || 'No lead')}, ${FOR[j.kind]}`) : esc(a.where);
   // Bold is what comes next. A bill with no hearing leaves its place empty, so the hearings there are stand out.
   const h = M.hearingsOf(n)[0], ask = a.needs ? M.askDay(n) : null;
   const hear = w.tone === 'stopped' ? '' : h ? `Hearing <b>${esc(M.when(h.at))}</b>` : a.promised ? (a.promised.includes(' for ') ? `Promised for <b>${esc(a.promised.split(' for ')[1])}</b>` : 'Hearing promised') : a.heard && b.heard ? `Heard <b>${esc(M.date(b.heard.at))}</b>, no vote yet` : a.needs && !(!fol && j && M.dayOf(M.due(j).t) === M.dayOf(b.needs)) ? !j && !b.asked && ask != null ? `Ask ${M.lost(n) ? 'for a new one ' : ''}<b>by ${esc(M.date(ask))}</b>` : `Needs a ${M.lost(n) ? 'new one' : 'hearing'} <b>by ${esc(a.needs)}</b>` : '';
@@ -105,9 +105,11 @@ const away = (key, verb, words, bills, own) => bills.length ? `<section class="b
 
 // ---------- Yours and Everyone ----------
 const watchedOf = all => M.bills().filter(b => b.position === 'm' && b.stage !== 'stopped' && b.stage !== 'law' && (all || M.isLead(b)));
-const stoppedOf = all => M.bills().filter(b => b.stage === 'stopped' && (all || M.isLead(b) || M.mineToo(b.number)));
+// Once the new session has begun, last session's bills are found by searching: the lists here are this session's.
+const now1 = b => b.year === M.state().year;
+const stoppedOf = all => M.bills().filter(b => b.stage === 'stopped' && now1(b) && (all || M.isLead(b) || M.mineToo(b.number)));
 const tucked = all => away('watch', 'billswatch', 'we only watch', watchedOf(all), !all) + away('stopped', 'billsstopped', 'stopped', stoppedOf(all), !all);
-const working = () => M.bills().filter(b => b.stage !== 'stopped' && b.position !== 'm');
+const working = () => M.bills().filter(b => b.stage !== 'stopped' && b.position !== 'm' && now1(b));
 function boardOf(all) {
   const live = working().filter(b => all || theirsNow(b)), out = [], fol = all ? [] : M.bills().filter(b => M.follows(b) && b.stage !== 'stopped' && !live.includes(b));
   const done = live.filter(b => b.stage === 'governor' || b.stage === 'law');
@@ -133,8 +135,8 @@ let undoing = false; document.addEventListener('focusin', ev => { undoing = !!ev
 // It opens on the next Lateral, unless every hearing you still need is wanted before then: that date first.
 const first = () => {
   const next = M.gates(), lat = next.find(g => /lateral/.test(g.id)), head = next[0]; if (!lat) return (next.find(g => asksAt(g.id)) || head || {}).id || '';
-  if (!/triple/.test(head.id)) return lat.id;
-  const sc = scope === 'all' ? 'all' : 'mine', near = M.board(sc, head.id).needs; return near.length && M.board(sc, lat.id).needs.every(b => near.includes(b)) ? head.id : lat.id;
+  const sc = scope === 'all' ? 'all' : 'mine', near = M.board(sc, head.id).needs; if (/decking/.test(head.id) && !/final/.test(head.id) && near.length) return head.id; if (!/triple/.test(head.id)) return lat.id;
+  return near.length && M.board(sc, lat.id).needs.every(b => near.includes(b)) ? head.id : lat.id;
 };
 // The testimony, and the dates, can be yours or everyone's; By lead and By issue are always the whole team.
 const shows = () => APP.arg === 'testimony' ? 'letters' : how, spot = () => shows() + scope + gate;

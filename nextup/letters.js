@@ -7,21 +7,21 @@ const { esc, does, line, nb } = K, $ = (s, r) => r.querySelector(s), $$ = (s, r)
 const FEW = 6, SHOWN = 60, few = n => `${n} ${n === 1 ? 'letter' : 'letters'}`;
 const whole = s => esc(s).replace(/e-cigarettes?|Med-QUEST/gi, x => nb(x));
 let at = null, me = null, timer = 0;
-const holder = x => x.job && M.has(x.job) ? 'You' : esc(x.who || 'No lead');
+const holder = x => x.job?.kind === 'assign' ? 'Nobody yet' : x.job && M.has(x.job) ? 'You' : esc(x.who || 'No lead');
 
 // ---------- this year's letters ----------
 const late = j => j.kind === 'late' || j.late;
 const lead = j => j.kind === 'check' ? 'heard' : late(j) ? 'until' : 'by';
 const stamp = r => M.when(r.job.kind === 'check' ? r.job.start : r.by);
-const VERB = { write: 'Finish', fix: 'Fix', file: 'File', late: 'File', position: 'Choose our position on' };
+const VERB = { write: 'Finish', fix: 'Fix', file: 'File', late: 'File', position: 'Choose our position on', assign: 'Choose who writes' };
 // The one sentence at the top: what this person most needs to know. For everyone, the letter that is due first, whoever has it.
 function sentence(rows, done, scope) {
   if (scope === 'all' && rows.length) {
-    const x = rows.find(r => r.job.kind === 'check') || rows[0], n = nb(esc(x.bill)), has = M.has(x.job) ? 'you' : x.who;
-    return x.job.kind === 'check' ? `Was ${n} filed?` : `${n} is ${late(x.job) ? 'late, accepted' : 'due first,'} ${nb(`${late(x.job) ? 'until' : 'by'} ${esc(M.when(x.by))}`)}${has ? `, ${nb('with ' + esc(has))}` : ''}`;
+    const x = rows.find(r => r.job.kind === 'check') || rows[0], n = nb(esc(x.bill)), has = x.job.kind === 'assign' ? 'nobody writes it yet' : M.has(x.job) ? 'with you' : x.who && 'with ' + x.who;
+    return x.job.kind === 'check' ? `Was ${n} filed?` : `${n} is ${late(x.job) ? 'late, accepted' : 'due first,'} ${nb(`${late(x.job) ? 'until' : 'by'} ${esc(M.when(x.by))}`)}${has ? `, ${nb(esc(has))}` : ''}`;
   }
   const mine = rows.filter(r => M.has(r.job)), r = mine.find(x => x.job.kind === 'check') || mine[0];
-  if (!r) return rows.length ? 'No letter waits for you' : done ? 'Every letter is filed' : 'No letters to write now';
+  if (!r) return rows.length || M.letters('all').length ? 'No letter waits for you' : done ? 'Every letter is filed' : 'No letters to write now';
   const j = r.job, n = nb(esc(r.bill)), when = nb(`${lead(j)} ${esc(stamp(r))}`);
   if (j.kind === 'check') return `Was ${n} filed?`;
   if (j.kind === 'approve' || j.kind === 'second') { const c = mine.filter(x => x.job.kind === j.kind).length; return `${few(c)} ${c === 1 ? 'waits' : 'wait'} for ${j.kind === 'approve' ? 'approval' : 'a second look'}, ${n}${c > 1 ? ' first' : ''}, ${when}`; }
@@ -35,7 +35,7 @@ const name = n => `<span class="ln-nm"><b>${whole(M.bill(n).name)}</b>, ${K.num(
 // The letter the sentence names stands open as a field, in the colour of whose move it is, the way the first job does in Next Up.
 function openRow(r) {
   const j = r.job, mine = M.has(j), word = lead(j), when = w => nb(`${w} ${esc(stamp(r))}`), then = mine && j.kind !== 'check' ? K.after(j).replace(/<br>/g, ', ') : '';
-  return `<div class="lt-open ${M.toneOf(j)}"><div><p class="lt-open-nm"><button type="button" class="p-go" ${does('leaf', 'bill', r.bill)}>${whole(M.bill(r.bill).name)}, ${K.num(r.bill, 1)}</button></p><p>${mine ? `<b>${when(word.charAt(0).toUpperCase() + word.slice(1))}</b>` : `${esc(r.who || 'No lead')} ${K.isDoing(j)}, <b>${when(word)}</b>`}${then ? `<br>${then}` : ''}</p></div>${mine ? `<button type="button" class="btn main" ${does('job', j.id)}>Open it in Next Up${line('next', 28)}</button>` : ''}</div>`;
+  return `<div class="lt-open ${M.toneOf(j)}"><div><p class="lt-open-nm"><button type="button" class="p-go" ${does('leaf', 'bill', r.bill)}>${whole(M.bill(r.bill).name)}, ${K.num(r.bill, 1)}</button></p><p>${mine ? `<b>${when(word.charAt(0).toUpperCase() + word.slice(1))}</b>` : `${j.kind === 'assign' ? `Nobody yet. ${esc(M.holder(j))}` : esc(r.who || 'No lead')} ${K.isDoing(j)}, <b>${when(word)}</b>`}${then ? `<br>${then}` : ''}</p></div>${mine ? `<button type="button" class="btn main" ${does('job', j.id)}>Open it in Next Up${line('next', 28)}</button>` : ''}</div>`;
 }
 function row(r) {
   const j = r.job, mine = M.has(j);

@@ -26,10 +26,12 @@ export const personOf = name => (db.advocates || []).find(a => a.id === idOf(nam
 const HOUSE = { H: 'House', S: 'Senate' }, plainName = s => String(s || '').replace(/\s*&\s*/g, ' and ');
 const isleOf = (ch, d) => ch === 'S' ? (d < 5 ? 'Hawaiʻi Island' : d < 8 ? 'Maui' : d === 8 ? 'Kauaʻi' : 'Oʻahu') : (d < 9 ? 'Hawaiʻi Island' : d < 15 ? 'Maui' : d < 18 ? 'Kauaʻi' : 'Oʻahu');
 let cmtes = {}, legs = {};
+/** The members and chairs of one session only. Last session's rows stay in the tracker beside the new ones, and nobody may be asked for a hearing because of a chair they no longer hold. */
+export const posted = () => (db.committeeMembers || []).length > 0;
 function capitol() {
-  legs = {}; cmtes = {};
+  legs = {}; cmtes = {}; const dated = (db.committeeMembers || []).filter(m => m.session_year); if (dated.length) db.committeeMembers = db.committeeMembers.filter(m => !m.session_year || +m.session_year === +SESSION_YEAR);
   (db.legislators || []).filter(l => l.active !== false).forEach(l => { legs[l.id] = { id: String(l.id), chamber: HOUSE[l.chamber], district: l.district, island: isleOf(l.chamber, l.district), town: plainName(l.places), name: `${l.chamber === 'S' ? 'Sen.' : 'Rep.'} ${l.name}`, last: String(l.sort_name || l.name).split(',')[0], sort: l.sort_name || l.name, phone: l.phone || '', email: l.email || '', room: l.room || '', photo: l.photo_url || '', page: l.capitol_url || '', on: [], chairs: null, chairsAll: [] }; });
-  Object.values(db.committees || {}).forEach(c => { cmtes[c.code] = { code: c.code, chamber: HOUSE[c.chamber], name: plainName(c.name), full: `${HOUSE[c.chamber]} ${plainName(c.name)}`, chair: c.chair ? `${c.chamber === 'S' ? 'Sen.' : 'Rep.'} ${String(c.chair).replace(/^(rep\.|sen\.|representative|senator)\s+/i, '')}` : '', chairId: null, phone: '', email: '', members: [] }; });
+  Object.values(db.committees || {}).forEach(c => { cmtes[c.code] = { code: c.code, chamber: HOUSE[c.chamber], name: plainName(c.name), full: `${HOUSE[c.chamber]} ${plainName(c.name)}`, chair: c.chair && posted() ? `${c.chamber === 'S' ? 'Sen.' : 'Rep.'} ${String(c.chair).replace(/^(rep\.|sen\.|representative|senator)\s+/i, '')}` : '', chairId: null, phone: '', email: '', members: [] }; });
   const rank = { chair: 0, vice_chair: 1 };
   (db.committeeMembers || []).slice().sort((a, b) => (rank[a.role] ?? 2) - (rank[b.role] ?? 2)).forEach(m => { const c = cmtes[m.committee], l = legs[m.legislator_id]; if (!c || !l) return; c.members.push(l.id); if (!l.on.includes(c.code)) l.on.push(c.code);
     if (m.role === 'chair' && !c.chairId) { Object.assign(c, { chairId: l.id, chair: l.name, phone: l.phone, email: l.email }); l.chairs = l.chairs || c.code; l.chairsAll.push(c.code); } if (m.role === 'vice_chair') c.vice = c.vice || l.id; });
@@ -49,7 +51,7 @@ const KEEP = /\b(snap|ebt|dui|fda|wic|hiv|ems|doe|doh|dhs|uh|eutf|ers|dna|hmsa|a
 /** a name for a bill nobody here has named yet: its title without "Relating to", in ordinary letters */
 export const titled = b => { let t = String(b.title || '').replace(/\s+/g, ' ').trim().replace(/\.$/, '').replace(/^relating to\s+/i, ''); if (t === t.toUpperCase()) t = t.toLowerCase().replace(KEEP, x => x.toUpperCase()); t = t.replace(/\bhawaii\b/gi, 'Hawaiʻi').replace(/\b(oahu)\b/gi, 'Oʻahu').replace(/\bkupuna\b/gi, 'kūpuna'); return t ? t[0].toUpperCase() + t.slice(1) : spaced(b.bill_number); };
 export const gateId = k => String(k || '').replace(/_senate$/, '').replace(/^fiscal$/, 'final_decking');
-const YEAR = () => (db.bills || []).some(b => +b.session_year === +SESSION_YEAR) ? +SESSION_YEAR : Math.max(0, ...(db.bills || []).map(b => +b.session_year || 0)) || +SESSION_YEAR;
+const YEAR = () => !DEMO ? +SESSION_YEAR : (db.bills || []).some(b => +b.session_year === +SESSION_YEAR) ? +SESSION_YEAR : Math.max(0, ...(db.bills || []).map(b => +b.session_year || 0)) || +SESSION_YEAR;
 export const keyOf = (b, y = YEAR()) => +b.session_year && +b.session_year !== y ? `${spaced(b.bill_number)} of ${b.session_year}` : spaced(b.bill_number);
 const STAGE = { committee: 'second', floor: 'floor', conference: 'final', governor: 'governor', law: 'law', ballot: 'law' };
 function billOf(raw, y, rowsOf) {
@@ -134,6 +136,8 @@ const askedIn = d => { const n = store.note[d.id]; return n && (DEMO || n.text =
 function jobsOf(bills, hearings) {
   const out = [], T0 = now();
   const add = (b, kind, who, more) => {
+    // A letter that nobody would write: somebody who can approve chooses who does. Whoever is chosen leads the bill, and the letter is theirs.
+    if (!who.length && /^(write|fix)$/.test(kind)) { kind = 'assign'; who = approvers(null, more.h); if (!who.length) who = signOff().filter(a => a.is_admin).map(a => a.id); }
     const j = Object.assign({ id: '', bill: b.number, b, kind, ids: who, team: null, cap: null, approved: null, comment: null, done: null, soon: false, behind: false, late: false }, more);
     if (!j.done) { const g = store.given[j.id], s = store.begun[j.id]; if (can.give && g && g.kind === kind) { j.ids = [g.to]; j.gave = nameOfId(g.by); } else if (can.begin && s && s.kind === kind) j.ids = [s.by]; }
     if (HAND[kind] && !j.done && !j.late) { const t = toT(handTime(toMs(j.cap), HAND[kind])); if (t > T0) j.team = t; else { j.behind = true; j.missed = t; } }
@@ -183,7 +187,7 @@ export function stands(b) {
 }
 
 // ---------- notes, stances, messages ----------
-const STANCE = { yes: 2, leaning_yes: 1, leaning_no: -1, no: -2 }, noteOf = (n, byId) => ({ id: String(n.id), raw: n, leg: String(n.legislator_id), who: nameOfId(n.advocate_id), whoId: n.advocate_id, at: n.met_on ? dayT(n.met_on, 12) : toT(n.created_at), made: toT(n.created_at), bill: byId.get(n.bill_id)?.number || null, billId: n.bill_id || null, issueId: n.issue_id || null, text: String(n.body || ''), answer: n.answer || null });
+const STANCE = { yes: 2, leaning_yes: 1, leaning_no: -1, no: -2 }, noteOf = (n, byId) => ({ id: String(n.id), raw: n, leg: String(n.legislator_id), who: nameOfId(n.advocate_id), whoId: n.advocate_id, at: n.met_on ? dayT(n.met_on, 12) : toT(n.created_at), made: toT(n.created_at), bill: byId.get(n.bill_id)?.number || null, billId: n.bill_id || null, issueId: n.issue_id || null, text: String(n.body || ''), said: String(n.body || '').replace(/\b([HS][BCR]{1,2})\s?(\d+) \([A-Z]{2,4}(?:\/[A-Z]{2,4})*\)/g, '$1 $2'), answer: n.answer || null });
 const named = text => { const out = []; for (const a of db.advocates || []) { if (a.is_active === false) continue; const n = nameOfId(a.id).replace(/\.$/, ''); if (new RegExp(`@(${n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}|${a.initials || '\u0000'})(?![A-Za-z])`, 'i').test(text)) out.push(nameOfId(a.id)); } return out; };
 export { named };
 

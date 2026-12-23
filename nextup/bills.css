@@ -136,7 +136,7 @@
 .bd-one>i{width:18px}
 .ln{grid-template-columns:28px minmax(0,1fr);column-gap:8px;row-gap:2px;min-height:44px;padding:10px 0;font-size:var(--t1)}
 .ln i{grid-column:1;grid-row:1}
-.ln>span{grid-column:2;white-space:normal}
+.ln>span,.ln-who.wide,.ln-who.all{grid-column:2;white-space:normal}
 .ln+.ln::before{left:36px}
 .bl-go,.bl-page{min-height:44px}
 .bl-go{display:flex;width:max-content}
