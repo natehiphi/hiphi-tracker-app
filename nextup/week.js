@@ -1,8 +1,9 @@
 // Week: five equal days, morning above afternoon. Everything is a short card that says the time first, then the bill, then what happens.
 //   filled with coral, or green when done   yours, to do by then ("By noon")
 //   white with a gold edge   a teammate's, to do by then
-//   white with a blue edge, and the Capitol drawn on it   a hearing, at that time, in that room; or the Capitol's own deadline
-// So the only things with a full colour are the ones that are yours. There is one card, one size; a long week scrolls, with the day names staying put.
+//   white with a blue edge, and the Capitol drawn on it   a hearing, at that time, in that room, and how our letter for it stands; or the Capitol's own deadline
+// For Everyone, what is not yours is a short row, so a whole team's week reads at a glance. Earlier weeks show what was held and filed.
+// So the only things with a full colour are the ones that are yours. A long week scrolls, with the day names staying put.
 // On a phone it is one day under another, today first; the days already gone come after.
 import * as M from './m.js';
 import * as time from './time.js';
@@ -20,24 +21,61 @@ const clock = t => M.dayOnly(t) ? 'end of day' : M.time(t), by = (t, late) => `<
 const whole = s => esc(s).replace(/e-cigarettes?/gi, x => `<span class="nb">${x}</span>`);      // never broken at its hyphen
 const bill = n => `<span class="wk-bill"><b>${whole(M.bill(n).name)}</b>, ${K.num(n, 1)}</span>`;
 const span = d => `${d[0].n}${d[0].month === d[4].month ? '' : ' ' + d[0].month} to ${d[4].n} ${d[4].month}`;
+const EOD = time.EOD, at = t => `<span class="wk-time">${up(clock(t))}</span>`;          // over: the time alone, no "By"
+const gateSay = g => /triple/.test(g.id) ? 'A bill sent to three committees must be through the first one' : up(g.rule || '');
 const CAPITOL = '<svg class="wk-cap" viewBox="0 0 28 28" aria-hidden="true"><path d="M14 2.500 25.500 9v2.500h-23V9zM5 13.500h3.500v8H5zM12.250 13.500h3.500v8h-3.500zM19.500 13.500H23v8h-3.500zM2.500 23.500h23V26h-23z" fill="currentColor"/></svg>';
 const isWeekend = () => time.monday() > 0;                                                       // the page already shows the Monday to come
 // The last week there is anything to page to: the session's last deadline or the furthest hearing posted.
 const lastWeek = () => { const s = M.state(), end = Math.max(0, ...s.gates.map(g => g.last), ...s.hearings.map(h => h.at)); return Math.max(0, Math.min(40, Math.floor((M.dayOf(end) - time.monday()) / 7))); };
 
+// The first week there is anything to page back to: the first hearing of this session.
+const firstWeek = () => { const s = M.state(), t = s.hearings.filter(h => h.bills.some(n => M.bill(n)?.year === s.year)).map(h => h.at); return Math.max(-40, Math.min(0, Math.floor((M.dayOf(Math.min(0, ...t)) - time.monday()) / 7))); };
+
+// How our letter for one hearing of one bill stands, in one line. A bill can have two hearings, so it is matched to the hearing's own rows.
+function letter(n, h) {
+  const b = M.bill(n), rows = h.rows.filter(r => r.bill_id === b.id).map(r => r.id), l = M.state().jobs.filter(j => j.bill === n && !M.asking(j) && rows.includes(j.h?.id));
+  const say = (words, mine, filed) => `<span class="wk-letter${mine ? ' yours' : ''}">${filed ? K.tickOn(18) : ''}${esc(words)}</span>`;
+  if (l.some(j => j.done === 'Filed') || b.past.some(p => rows.includes(p.h?.id))) return say('Letter filed', false, true);
+  let j = l.find(x => !x.done); const over = h.at <= M.now();
+  if (!j && !over && b.position == null) j = M.state().jobs.find(x => x.bill === n && x.kind === 'position' && !x.done);     // one choice for the bill, however many hearings
+  if (!j || (over && j.kind !== 'check')) return '';
+  const own = M.has(j), who = M.holder(j), due = M.when(M.due(j).t), k = j.kind;
+  if (k === 'position') return say(`Waiting for ${own ? 'you' : who || 'somebody'} to choose our position`, own);
+  if (k === 'assign' || !who) return say('Nobody writes it yet');
+  if (k === 'approve') return say(own ? `You approve it by ${due}` : `With ${who} to approve`, own);
+  if (k === 'second') return say(own ? `Your second look, by ${due}` : `With ${who} for a second look`, own);
+  if (k === 'check') return say(own ? 'Say if it was filed' : `${who} says if it was filed`, own);
+  return say(own ? `Your letter${k === 'fix' ? ' to fix' : ''}, due ${due}` : `${who} ${k === 'fix' ? 'fixes' : /file|late/.test(k) ? 'files' : 'writes'} it`, own);
+}
+// A week that has gone: the hearings that were held, and the letters that were filed. Read from the rows, because a bill may have stopped since.
+function past(scope, k) {
+  const from = time.monday() + k * 7, all = scope === 'all', me = M.me(), inWeek = t => M.dayOf(t) >= from && M.dayOf(t) < from + 7, on = e => Object.assign(e, { day: Math.min(4, M.dayOf(e.at) - from) });
+  const cares = n => { const b = M.bill(n); return all ? b.position !== 'm' || b.past.length > 0 : M.isLead(b) || M.follows(b) || b.past.some(p => p[2] === me); };
+  const out = M.state().hearings.filter(h => inWeek(h.at) && h.bills.some(cares)).map(h => on({ type: h.cancelled ? 'cancelled' : 'hearing', at: h.at, hearing: h, bills: h.bills.filter(cares), follow: all ? [] : h.bills.filter(n => M.follows(M.bill(n))), tone: 'capitol' }));
+  M.bills().forEach(b => b.past.filter(p => inWeek(p.t) && (all || p[2] === me || M.isLead(b))).forEach(p => out.push(on({ type: 'filed', at: p.t, bill: b.number, who: p[2] }))));
+  return out.sort((a, b) => a.at - b.at);
+}
+const items = (scope, k) => joined(k < 0 ? past(scope, k) : M.week(scope, k));
+// Yours, among everybody's: a job you hold, a hearing of a bill you lead or hold a job on.
+const ours = e => e.type === 'filed' ? e.who === M.me() : e.job ? M.has(e.job) : e.bills.some(n => M.isLead(M.bill(n)) || M.jobsFor(n).some(j => M.has(j)));
+
 // A date in the session's own calendar, said in plain words. It joins the cards of its day when there are any.
 const follow = e => !(e.follow || []).length ? '' : `<span class="wk-what">You follow ${e.follow.length === e.bills.length ? 'it' : e.follow.map(n => K.num(n, 1)).join(' and ')}</span>`;
-const word = d => { const g = M.allGates().find(x => x.name === d.event); return g && g.rule ? up(g.rule) : ''; };
-const dated = d => `<button type="button" class="wk-card wk-hear" ${does('leaf', 'help', d.event)}><span class="wk-top">${by(17)}${CAPITOL}</span> <span class="wk-bill"><b>${esc(d.event)} deadline</b></span> <span class="wk-what">${esc(word(d))}</span></button>`;
+const dated = d => { const g = M.allGates().find(x => x.name === d.event), over = M.dayOf(d.t) < 0; return `<button type="button" class="wk-card wk-hear" ${does('leaf', 'help', d.event)}><span class="wk-top">${over ? at(EOD) : by(EOD)}${CAPITOL}</span> <span class="wk-bill"><b>${esc(d.event)} deadline</b></span> <span class="wk-what">${esc(g ? gateSay(g) : '')}</span></button>`; };
 // Where it was before: the day and time, the whole date when that was another week, and the old room when that changed too.
 const moved = h => { if (!h.was) return ''; const was = h.was, near = Math.abs(M.dayOf(was.at) - M.dayOf(h.at)) < 5 && M.dayOf(was.at) !== M.dayOf(h.at), same = M.dayOf(was.at) === M.dayOf(h.at), day = same ? '' : near ? M.date(was.at).split(' ')[0] + ' ' : M.date(was.at) + ', '; return ` <span class="wk-what wk-moved"><b>Moved</b> from ${esc(day)}${clock(was.at)}${was.room && was.room !== h.room ? `, ${esc(M.roomSay(was))}` : ''}</span>`; };
 function card(e) {
+  const short = scope === 'all' && !ours(e) ? ' wk-row' : '';
   // Cancelled: it stays where it was, struck through, so nobody drives there and nobody wonders where it went.
-  if (e.type === 'cancelled') return `<button type="button" class="wk-card wk-hear wk-off" ${does('leaf', 'hearing', e.hearing.id)}><span class="wk-top"><s class="wk-time">${up(clock(e.at))}</s></span> ${e.bills.map(bill).join(' ')} <span class="wk-what">Hearing cancelled</span>${follow(e)}</button>`;
-  if (e.type === 'hearing') return `<button type="button" class="wk-card wk-hear" ${does('leaf', 'hearing', e.hearing.id)}><span class="wk-top"><span class="wk-time">${up(clock(e.at))}</span>${CAPITOL}</span>${moved(e.hearing)} ${e.bills.map(bill).join(' ')} <span class="wk-what">Hearing, <span class="nb">${esc(M.roomSay(e.hearing))}</span></span>${follow(e)}</button>`;
-  if (e.type === 'capitol') return `<button type="button" class="wk-card wk-hear" ${does('leaf', 'bill', e.bill)}><span class="wk-top">${by(e.at)}${CAPITOL}</span> ${bill(e.bill)} <span class="wk-what">${M.asking(e.job) ? `Stops unless it gets a ${e.job.kind === 'vote' ? 'vote' : 'hearing'}${e.asked ? '. Asked, no answer yet' : ''}` : 'Capitol deadline'}</span>${e.follow ? '<span class="wk-what">You follow it</span>' : ''}</button>`;
+  if (e.type === 'cancelled') return `<button type="button" class="wk-card wk-hear wk-off${short}" ${does('leaf', 'hearing', e.hearing.id)}><span class="wk-top"><s class="wk-time">${up(clock(e.at))}</s></span> ${e.bills.map(bill).join(' ')} <span class="wk-what">Hearing cancelled</span>${follow(e)}</button>`;
+  if (e.type === 'hearing') return `<button type="button" class="wk-card wk-hear${short}" ${does('leaf', 'hearing', e.hearing.id)}><span class="wk-top">${at(e.at)}${CAPITOL}</span>${moved(e.hearing)} ${e.bills.map(n => bill(n) + letter(n, e.hearing)).join(' ')} <span class="wk-what">${e.at <= M.now() ? 'Heard in' : 'Hearing,'} <span class="nb">${esc(M.roomSay(e.hearing))}</span></span>${follow(e)}</button>`;
+  if (e.type === 'capitol') return `<button type="button" class="wk-card wk-hear${short}" ${does('leaf', 'bill', e.bill)}><span class="wk-top">${by(e.at)}${CAPITOL}</span> ${bill(e.bill)} <span class="wk-what">${M.asking(e.job) ? `Stops unless it gets a ${e.job.kind === 'vote' ? 'vote' : 'hearing'}${e.asked ? '. Asked, no answer yet' : ''}` : 'The Capitol’s deadline'}</span>${e.follow ? '<span class="wk-what">You follow it</span>' : ''}</button>`;
+  if (e.type === 'filed') { const own = e.who === M.me(); return `<button type="button" class="wk-card ev ${own ? 'done' : 'mate'}${short}" data-bills="${esc(e.bill)}" ${does('leaf', 'bill', e.bill)}><span class="wk-top">${at(e.at)}${K.tick(26)}</span> ${bill(e.bill)} <span class="wk-what">${own ? 'Filed' : `${esc(e.who)}, filed`}</span></button>`; }
   const j = e.job, own = M.has(j), what = j.done ? (own ? j.done : `${M.who(j) || 'No lead'}, ${String(j.done).toLowerCase()}`) : own ? M.kind(j).title : `${M.holder(j) || 'No lead'}, ${FOR[j.kind]}`;
-  return `<button type="button" class="wk-card ev ${e.tone}" data-bills="${esc(e.bill)}" ${own && !j.done && !j.soon ? does('job', j.id) : does('leaf', 'bill', e.bill)}><span class="wk-top">${by(e.at, j.kind === 'late' || j.late)}${j.done ? K.tick(26) : ''}</span> ${bill(e.bill)} <span class="wk-what">${esc(what)}${e.then ? `. The hearing starts then, <span class="nb">${esc(M.roomSay(e.then))}</span>` : ''}</span></button>`;
+  // Done: when it was done, if that was the same day; no "By" for what is over. Handing it on and the Capitol's deadline on one day: both are said.
+  const top = !j.done ? by(e.at, j.kind === 'late' || j.late) : j.at != null && M.dayOf(j.at) === M.dayOf(e.at) ? at(j.at) : `<span class="wk-time">${esc(String(j.done))}</span>`, d = j.done ? null : M.due(j);
+  const both = d && d.then != null && M.dayOf(d.then) === M.dayOf(d.t) ? `<span class="wk-what wk-both">${/position|assign/.test(j.kind) ? 'Choose' : 'Send it'} by <span class="nb">${clock(d.t)}</span>. The Capitol’s deadline is <span class="nb">${clock(d.then)}</span>.</span>` : '';
+  return `<button type="button" class="wk-card ev ${j.done && !own ? 'mate' : e.tone}${short}" data-bills="${esc(e.bill)}" ${own && !j.done && !j.soon ? does('job', j.id) : does('leaf', 'bill', e.bill)}><span class="wk-top">${top}${j.done ? K.tick(26) : ''}</span> ${bill(e.bill)} ${j.done && own && top.includes(String(j.done)) ? '' : `<span class="wk-what">${esc(what)}${e.then ? `. The hearing starts then, <span class="nb">${esc(M.roomSay(e.then))}</span>` : ''}</span>`}${both}</button>`;
 }
 
 // A job that runs out as its own hearing begins is one card, not two.
@@ -53,21 +91,21 @@ function days(list, ds) {
   const phone = APP.phone.matches, cut = list.length > BIG && !all.has(spot());
   const cell = (d, i, first) => { const l = list.filter(e => e.day === i && early(e) === first), shown = cut ? l.slice(0, EACH) : l, more = l.length - shown.length;
     return `<div class="wk-cell ${first ? 'am' : 'pm'}" style="--d:${i + 2}">${shown.map(card).join('')}${more ? `<button type="button" class="wk-more" ${does('weekall', `${i}${first}`)}>Show all ${list.length} <span class="nb">(${more} more here)</span></button>` : ''}${!first && d.event ? dated(d) : ''}</div>`; };
-  const one = (d, i) => `<section class="wk-day" aria-labelledby="wd${i}"><div class="wk-head${d.today ? ' on' : ''}" style="--d:${i + 2}"><h2 id="wd${i}">${d.name} ${d.n}</h2>${d.today && phone ? '<span class="wk-tag">Today</span>' : ''}${d.off ? '<span class="wk-tag">Holiday</span>' : ''}${d.event && !list.length ? ` <button type="button" class="wk-event" ${does('leaf', 'help')}>${esc(d.event)} deadline</button>` : ''}</div>${list.length ? cell(d, i, true) + cell(d, i, false) + (phone && !d.event && !list.some(e => e.day === i) ? '<p class="wk-empty">Nothing on this day.</p>' : '') : ''}</section>`;
+  const one = (d, i) => `<section class="wk-day" aria-labelledby="wd${i}"><div class="wk-head${d.today ? ' on' : ''}" style="--d:${i + 2}"><h2 id="wd${i}">${d.name} ${d.n}</h2>${d.today && phone ? '<span class="wk-tag">Today</span>' : ''}${d.off ? '<span class="wk-tag">Holiday</span>' : ''}${d.event && !list.length ? ` <button type="button" class="wk-event" ${does('leaf', 'help')}>${esc(d.event)}<span class="wk-word"> deadline</span></button>` : ''}</div>${list.length ? cell(d, i, true) + cell(d, i, false) + (phone && !d.event && !list.some(e => e.day === i) ? '<p class="wk-empty">Nothing on this day.</p>' : '') : ''}</section>`;
   if (!phone) return ds.map(one).join('');
   // Today first. What has gone by stays within reach, under its own heading.
   const from = Math.max(0, ds.findIndex(d => d.today)), gone = ds.map((d, i) => i).filter(i => i < from && (list.some(e => e.day === i) || ds[i].event));
   return ds.map((d, i) => i >= from ? one(d, i) : '').join('') + (gone.length ? `<h2 class="wk-before">Earlier this week</h2>${gone.map(i => one(ds[i], i)).join('')}` : '');
 }
 function nothing() {
-  const end = lastWeek(), season = M.season(), dated = M.weekDays(w).some(d => d.event), others = scope === 'mine' && M.week('all', w).length;
-  let k = w + 1; while (k <= end && !M.week(scope, k).length) k++;
-  const e = k <= end && M.week(scope, k)[0], quiet = !M.hearings().length;
+  const end = lastWeek(), season = M.season(), dated = M.weekDays(w).some(d => d.event), others = scope === 'mine' && items('all', w).length;
+  let k = w + 1; while (k <= end && !items(scope, k).length) k++;
+  const e = k <= end && items(scope, k)[0], quiet = !M.hearings().length;
   // Out of session, or nothing posted at all: said in one plain line. The opening day is said only when the calendar has it.
   const out = season.over && quiet && !e && !others;
-  const title = out ? 'No hearings on the calendar.' : w ? 'Nothing due yet' : scope === 'mine' ? 'Nothing of yours this week' : 'Nothing on the calendar this week';
-  const say = out ? (season.opens ? `The session opens ${esc(M.date(season.opens))}.` : 'The session is over.') : quiet && !e && !dated ? 'No hearings are posted yet. They are usually posted a few days ahead.' : '';
-  const go = [w && !out ? `<button type="button" class="btn second small" ${does('go', 'ahead')}>See what is ahead</button>` : '', e ? `<button type="button" class="btn second small" ${does('weekto', k)}>Next is ${esc(M.date(e.at))}</button>` : '', others ? `<button type="button" class="btn second small" ${does('weekof', 'all')}>See everyone’s week</button>` : ''].join('');
+  const title = out ? 'No hearings on the calendar.' : w < 0 ? (scope === 'mine' ? 'Nothing of yours that week' : 'No hearings or letters that week') : w ? 'Nothing due yet' : scope === 'mine' ? 'Nothing of yours this week' : 'Nothing on the calendar this week';
+  const say = w < 0 ? '' : out ? (season.opens ? `The session opens ${esc(M.date(season.opens))}.` : 'The session is over.') : quiet && !e && !dated ? 'No hearings are posted yet. They are usually posted a few days ahead.' : '';
+  const go = [w > 0 && !out ? `<button type="button" class="btn second small" ${does('go', 'ahead')}>See what is ahead</button>` : '', e ? `<button type="button" class="btn second small" ${does('weekto', k)}>Next is ${esc(M.date(e.at))}</button>` : '', others ? `<button type="button" class="btn second small" ${does('weekof', 'all')}>See everyone’s week</button>` : ''].join('');
   return `<div class="wk-none"><h1 class="d">${title}</h1>${say ? `<p>${say}</p>` : ''}${go ? `<div>${go}</div>` : ''}</div>`;
 }
 
@@ -90,10 +128,10 @@ function draw(el) {
   const f = document.activeElement;
   if (who !== M.me()) { who = M.me(); scope = 'mine'; w = 0; tops = {}; held = null; all.clear(); }
   if (!el.querySelector('.wk')) frame(el);
-  const end = lastWeek(); if (w > end) w = end;
-  const wk = el.querySelector('.wk'), ds = M.weekDays(w), list = joined(M.week(scope, w)), [dates, back, before, after] = el.querySelectorAll('.wk-go button'), phone = APP.phone.matches;
+  const end = lastWeek(); w = Math.max(firstWeek(), Math.min(end, w));
+  const wk = el.querySelector('.wk'), ds = M.weekDays(w), list = items(scope, w), [dates, back, before, after] = el.querySelectorAll('.wk-go button'), phone = APP.phone.matches;
   el.querySelectorAll('.pick button').forEach(b => b.setAttribute('aria-pressed', b.dataset.a === scope));
-  el.querySelector('.wk-span').textContent = (isWeekend() && !w ? (phone ? '' : 'Coming week, ') : '') + span(ds); back.hidden = before.hidden = !w; after.hidden = w >= end; dates.hidden = phone && !!w;
+  el.querySelector('.wk-span').textContent = (isWeekend() && !w ? (phone ? '' : 'Coming week, ') : '') + span(ds); back.hidden = !w; before.hidden = w <= firstWeek(); after.hidden = w >= end; dates.hidden = phone && !!w;
   if (!wk.clientWidth) return;
   const weekend = isWeekend() && !w ? '<p class="wk-note">It is the weekend. These are the days from Monday.</p>' : '';
   const html = `<div class="wk-in${list.length ? '' : ' wk-bare'}">${phone ? weekend : ''}<div class="wk-gap"></div>${ds[0].today ? '<div class="wk-ground"></div>' : ''}${list.length ? '<h2 class="wk-band am">Morning</h2><h2 class="wk-band pm">Afternoon</h2><div class="wk-rule"></div>' : ''}${days(list, ds)}${list.length ? '' : nothing()}</div>`;
@@ -107,8 +145,8 @@ const page = () => document.querySelector('#v-week');
 APP.verbs.weekof = v => { scope = v; APP.draw(); page().querySelector(`.pick [data-a=${v}]`).focus({ preventScroll: true }); };
 APP.verbs.weekall = () => { all.add(spot()); APP.draw(); const c = page().querySelector('.wk-card'); if (c) c.focus({ preventScroll: true }); };
 APP.verbs.weekto = v => {
-  const was = w, to = v === '+' ? w + 1 : v === '-' ? w - 1 : +v; w = Math.max(0, Math.min(lastWeek(), to)); if (w === was) return; APP.draw();
-  const el = page(), f = document.activeElement, n = M.week(scope, w).length; if (!f || f === document.body || !f.getClientRects().length) { const a = [...el.querySelectorAll('.wk-arrow')].filter(b => !b.hidden).pop(); if (a) a.focus({ preventScroll: true }); }
+  const was = w, to = v === '+' ? w + 1 : v === '-' ? w - 1 : +v; w = Math.max(firstWeek(), Math.min(lastWeek(), to)); if (w === was) return; APP.draw();
+  const el = page(), f = document.activeElement, n = items(scope, w).length; if (!f || f === document.body || !f.getClientRects().length) { const a = [...el.querySelectorAll('.wk-arrow')].filter(b => !b.hidden).pop(); if (a) a.focus({ preventScroll: true }); }
   APP.say(`${span(M.weekDays(w))}, ${n ? n + (n > 1 ? ' things' : ' thing') : 'nothing yet'}`);
   if (!APP.calm.matches) el.querySelectorAll('.wk-head, .wk-cell, .wk-none').forEach(x => x.animate([{ opacity: 0, transform: `translateX(${w > was ? 28 : -28}px)` }, { opacity: 1, transform: 'none' }], { duration: 220, easing: APP.EASE }));
 };

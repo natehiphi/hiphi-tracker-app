@@ -5,10 +5,11 @@ import { KIT as K } from './kit.js';
 import { APP } from './app.js';
 import { PAGE as P } from './page.js';
 import { six } from './links.js';
+import { markOf } from './bills.js';
 
 const { esc, does, line, nb } = K, $ = (s, r) => (r || document).querySelector(s), $$ = (s, r) => [...(r || document).querySelectorAll(s)];
 const few = (n, one, many) => `${n} ${n === 1 ? one : many || one + 's'}`, big = s => s.charAt(0).toUpperCase() + s.slice(1);
-const SHOWN = 60;                                                                         // a longer list shows its first part
+const SHOWN = 8;                                                                          // a longer list shows its first part
 const whole = t => esc(t).replace(/e-cigarettes?/gi, m => nb(m));                             // never broken at its hyphen
 const numList = l => { const x = l.map(n => nb(esc(n))); return x.length < 2 ? x.join('') : `${x.slice(0, -1).join(', ')} and ${x[x.length - 1]}`; };
 // The number never starts a line alone: it goes with the name's last word.
@@ -28,7 +29,7 @@ function answer(i) {
   const live = i.live.filter(b => b.stage !== 'governor'), n = live.length, gov = i.live.length - n, law = i.bills.filter(b => b.stage === 'law').length;
   if (!i.bills.length) return i.earlier.length ? 'No bills on this yet this year' : 'No bills on this yet';
   if (!n) return gov ? `${gov === 1 ? 'One bill' : `${gov} bills`} with the Governor` : law ? `${law === 1 ? 'One bill' : `${law} bills`} became law` : M.season().over ? 'The session is over' : 'Nothing is alive this year';
-  if (live.every(watched)) return n === 1 ? 'One bill alive, watched only' : `${n} bills alive, ${nb('all watched only')}`;
+  if (live.every(watched)) return n === 1 ? 'One bill alive, to monitor' : `${n} bills alive, ${nb('we monitor all')}`;
   // None has a hearing: that matters more than how far they have come.
   if (live.every(b => !watched(b) && b.stage === 'second' && !b.heard && !b.promised && !M.hearingsOf(b.number).length)) return n === 1 ? 'One bill alive, no hearing yet' : `${n} bills alive, ${nb('none has a hearing yet')}`;
   const sen = i.senate.filter(b => b.stage !== 'governor'), hou = i.house.filter(b => b.stage !== 'governor');
@@ -76,35 +77,36 @@ function ahead(i, f) {
   }
   return out.length ? out.join(' ') : i.next && (i.next.job || f && f.n === i.next.bill.number) ? '' : comes(i.next);
 }
-function field(f) {
-  if (!f) return ''; const { free, t, x } = f;
-  if (free) return `<aside class="is-job nobody"><h3>Nobody leads it</h3><p>${billBtn(free.number)}</p><div class="is-when">${K.pic(t, 72)}<p><b>Ask for a ${free.heard ? 'vote' : 'hearing'} by ${M.when(t)}</b></p></div><button type="button" class="btn main" ${does('lead', free.number)}>Lead this bill${line('plus', 28)}</button></aside>`;
+function field(f, one) {
+  if (!f) return ''; const { free, t, x } = f, at = one ? `<p class="is-where">${esc(M.answer(f.n).where)}</p>` : '';
+  if (free) return `<aside class="is-job nobody"><h3>Nobody leads it</h3><p>${billBtn(free.number)}</p>${at}<div class="is-when">${K.pic(t, 72)}<p><b>Ask for a ${free.heard ? 'vote' : 'hearing'} by ${M.when(t)}</b></p></div><button type="button" class="btn main" ${does('lead', free.number)}>Lead this bill${line('plus', 28)}</button></aside>`;
   const j = x.job, mine = M.has(j), d = M.due(j), who = M.holder(j) || 'Somebody';
   // A request that can wait does not stand in Next Up yet, so it is done here, as on the bill's own page.
   const act = !mine ? '' : !M.asking(j) ? `<button type="button" class="btn main" ${does('job', j.id)}>Open it in Next Up${line('next', 28)}</button>` : M.mailed(j.id) ? K.sent(j, '', 'all') : `<div class="is-do">${K.main(j, 32, 'all')}<button type="button" class="btn second" ${does('finish', j.id)}>${esc(M.kind(j).second)}${line('tick')}</button></div>`;
   const by = j.kind === 'check' ? `Heard ${M.when(j.start)}` : `${j.late ? 'Until' : 'By'} ${M.when(d.t)}`;
-  return `<aside class="is-job ${mine ? M.toneOf(j) : 'mate'}"><h3>${mine ? `Yours: ${esc(M.kind(j).title.toLowerCase())}` : `${esc(who)} ${K.isDoing(j)}`}</h3><p>${billBtn(x.bill.number)}</p><div class="is-when">${K.pic(d.t, 72)}<p><b>${by}</b></p></div>${act}</aside>`;
+  return `<aside class="is-job ${mine ? M.toneOf(j) : 'mate'}"><h3>${mine ? `Yours: ${esc(M.kind(j).title.toLowerCase())}` : `${esc(who)} ${K.isDoing(j)}`}</h3><p>${billBtn(x.bill.number)}</p>${at}<div class="is-when">${K.pic(d.t, 72)}<p><b>${by}</b></p></div>${act}</aside>`;
 }
 
 // ---------- the bills ----------
 function billLine(b) {
-  const n = b.number, w = M.whose(n), j = w.job, tone = j ? M.toneOf(j) : watched(b) ? 'quietly' : b.leads.length ? '' : 'nobody';
+  const n = b.number, w = M.whose(n), j = w.job, tone = markOf(n);
   // A request says once what happened and who asks for what, never "ask" as an order to somebody whose job it is not.
   const asking = j && M.asking(j), lost = asking && M.lost(n), mine = j && M.has(j);
   const move = asking ? `${mine ? '<b>Yours:</b> ask' : `${esc(M.holder(j))} will ask`} for ${j.kind === 'vote' ? 'a vote' : lost ? 'a new one' : 'a hearing'} by ${M.when(M.due(j).t)}`
     : j ? (mine ? `<b>Yours:</b> ${esc(M.kind(j).title.toLowerCase())}` : `${esc(M.holder(j))} ${K.isDoing(j)}`)
-      : watched(b) ? `We only watch it${b.leads.length ? `. ${esc(M.leadSays(b))}` : ''}` : esc(M.leadSays(b));
+      : watched(b) ? `We monitor it${b.leads.length ? `. ${esc(M.leadSays(b))}` : ''}` : esc(M.leadSays(b));
   const next = asking ? esc(lost ? M.lostSays(n) : M.answer(n).heard || 'No hearing yet') : watched(b) && !M.hearingsOf(n).length && b.stage === 'second' ? '' : K.next(n);
   const keep = s => s.replace(/by \w+ \d+ \w+/, t => nb(t));
   return `<li><button type="button" class="is-ln ${tone}" ${does('leaf', 'bill', n)}><i></i><span><span class="is-nm"><b>${whole(b.name)}</b> <b class="nb">${esc(n)}</b></span><span class="is-sub">${next ? `${keep(next)}. ` : ''}${keep(move)}</span></span></button></li>`;
 }
-const chamber = (title, l, key, cls) => `<section class="is-ch ${cls || ''}"><h2 class="pg-h">${title}</h2>${l.length ? capped(l, key, billLine) : '<p class="is-none">None left here</p>'}</section>`;
-function bills(i) {
+const chamber = (title, l, key, cls) => l.length ? `<section class="is-ch ${cls || ''}"><h2 class="pg-h">${title}</h2>${capped(l, key, billLine)}</section>` : '';
+// said: the one bill is already told at the top, so it is not listed again.
+function bills(i, said) {
   const k = part => `is-all:${i.slug}:${part}`, gov = i.live.filter(b => b.stage === 'governor'), going = l => l.filter(b => b.stage !== 'governor'), law = i.bills.filter(b => b.stage === 'law');
   const quiet = (title, l, part, why) => l.length ? `<section class="is-stopped"><h2>${title}</h2>${capped(l, k(part), b => `<li><button type="button" class="is-st" ${does('leaf', 'bill', b.number)}><span><b>${whole(b.name)}</b> <span class="nb">${esc(b.number)}</span></span>${why ? `<span>${esc(why(b))}</span>` : ''}</button></li>`)}</section>` : '';
   const year = M.state().year, when = year && year < new Date().getFullYear() ? `Stopped in ${year}` : 'Stopped this year';
   const both = going(i.senate).length + going(i.house).length;
-  return `${both ? `<div class="is-both">${chamber('In the Senate', going(i.senate), k('s'))}${chamber('In the House', going(i.house), k('h'))}</div>` : ''}${i.final.length ? chamber('In conference between both', i.final, k('f'), 'is-final') : ''}${gov.length ? chamber('With the Governor', gov, k('g'), 'is-final') : ''}${quiet('Became law', law, 'law')}${quiet(when, i.stopped, 'st', b => b.why || 'It did not get through')}`;
+  return `${!said && both ? `<div class="is-both">${chamber('In the Senate', going(i.senate), k('s'))}${chamber('In the House', going(i.house), k('h'))}</div>` : ''}${said ? '' : chamber('In conference between both', i.final, k('f'), 'is-final') + chamber('With the Governor', gov, k('g'), 'is-final')}${quiet('Became law', law, 'law')}${quiet(when, i.stopped, 'st', b => b.why || 'It did not get through')}`;
 }
 
 // ---------- talking points ----------
@@ -134,20 +136,20 @@ function hearings(i) {
   return i.hearings.length < 2 ? '' : sec('Hearings', capped(i.hearings, `is-all:${i.slug}:hear`, ({ h, bills: l }) => `<button type="button" class="is-hear" ${does('leaf', 'hearing', h.id)}><b>${big(dayAt(h.at))}, ${nb(M.time(h.at))}</b><span>${esc(M.stopName(h.by))}</span>${names(l)}</button>`, 'div', 'is-list'), 'is-hearings');
 }
 function letter(x) {
-  const n = x.bill, mine = x.job && M.has(x.job), filed = !x.job, tone = filed ? 'done' : mine ? M.toneOf(x.job) : 'mate';
+  const n = x.bill, mine = x.job && M.has(x.job), filed = !x.job, tone = markOf(n);
   const go = filed ? does('leaf', 'past', K.letterKey(n, x.past)) : mine ? does('job', x.job.id) : does('leaf', 'bill', n);
   const who = x.who === M.me() ? 'you' : esc(x.who || 'no lead');
   return `<li><button type="button" class="is-ln is-let ${tone}" ${go}><i></i><span><span class="is-nm"><b>${whole(M.bill(n).name)}</b> <b class="nb">${esc(n)}</b></span><span class="is-sub">${filed ? `Filed to ${esc(x.to)}` : esc(x.state)}, ${who}</span></span></button></li>`;
 }
 function testimony(i) {
-  const l = i.letters, more = l.length - 5, key = 'is-letters:' + i.slug, all = K.open.has(key);
-  return sec('Testimony this year', l.length ? `<ul>${(all ? l : l.slice(0, 5)).map(letter).join('')}</ul>${more > 0 ? toggle(key, all, all ? 'Show fewer' : `${more} more`) : ''}` : '<p class="is-none">No letters yet</p>', 'is-letters');
+  const l = i.letters, more = l.length - SHOWN, key = 'is-letters:' + i.slug, all = K.open.has(key);
+  return sec('Testimony this year', l.length ? `<ul>${(all ? l : l.slice(0, SHOWN)).map(letter).join('')}</ul>${more > 0 ? toggle(key, all, all ? 'Show fewer' : `Show all ${l.length}`) : ''}` : '<p class="is-none">No letters yet</p>', 'is-letters');
 }
 function leads(i) {
   const n = i.live.length; if (!n) return '';
-  const what = p => p.bills.length === n && n > 2 ? `all ${n}` : p.bills.length > 4 ? few(p.bills.length, 'bill') : numList(p.bills);
+  const what = p => n === 1 ? '' : p.bills.length === n && n > 2 ? `all ${n}` : p.bills.length > 4 ? few(p.bills.length, 'bill') : numList(p.bills);
   const free = i.noLead, shown = free.slice(0, 6);
-  return sec('Who leads', `${i.leads.length ? `<div class="is-list">${i.leads.map(p => `<button type="button" class="is-who" ${does('leaf', 'person', p.who)}><b>${p.who === M.me() ? 'You' : esc(p.who)}</b><span>${what(p)}</span></button>`).join('')}</div>` : ''}${free.length ? `<p class="is-nolead">Nobody leads ${shown.map(b => billBtn(b.number)).join(free.length > shown.length ? ', ' : ' or ')}${free.length > shown.length ? ` or ${free.length - shown.length} more` : ''}</p>` : ''}${i.leads.length || free.length ? '' : '<p class="is-none">Nobody leads these yet</p>'}`, 'is-leads');
+  return sec('Who leads', `${i.leads.length ? `<div class="is-list">${i.leads.map(p => `<button type="button" class="is-who" ${does('leaf', 'person', p.who)}><b>${p.who === M.me() ? 'You' : esc(p.who)}</b><span>${what(p)}</span></button>`).join('')}</div>` : ''}${free.length ? `<p class="is-nolead">${n === 1 ? 'Nobody leads it yet' : `Nobody leads ${shown.map(b => billBtn(b.number)).join(free.length > shown.length ? ', ' : ' or ')}${free.length > shown.length ? ` or ${free.length - shown.length} more` : ''}`}</p>` : ''}${i.leads.length || free.length ? '' : '<p class="is-none">Nobody leads these yet</p>'}`, 'is-leads');
 }
 function notes(i) {
   if (!i.notes.length) return '';
@@ -159,10 +161,11 @@ function notes(i) {
 
 function draw(el) {
   const i = M.issue(APP.arg); if (!i) return;
-  const x = first(i), c = ahead(i, x), f = field(x), dead = !i.live.length;
+  const x = first(i), c = ahead(i, x), one = i.live.length === 1, f = field(x, one), dead = !i.live.length;
   P.draw(el, P.back('Bills') + P.link(), `<header class="is-head${f ? ' with' : ''}"><h1 class="d">${whole(i.name)}</h1><div class="is-say"><h2 class="d is-answer${dead ? ' none' : ''}">${answer(i)}</h2>${c ? `<p class="is-next">${c}</p>` : ''}</div>${f}</header>
-    <div class="is-bills">${bills(i)}</div>
-    <div class="pg-two is-two"><div class="is-main">${points(i)}${notes(i)}</div><div class="is-side">${hearings(i)}${leads(i)}${testimony(i)}</div></div>
+    <div class="pg-two is-two is-lead"><div class="is-main">${points(i)}</div><div class="is-side">${leads(i)}</div></div>
+    <div class="is-bills">${bills(i, one && (!!f || c.includes('href="#bill/')))}</div>
+    <div class="pg-two is-two"><div class="is-main">${testimony(i)}${notes(i)}</div><div class="is-side">${hearings(i)}</div></div>
     <p class="is-six"><a href="${esc(six('issue', i.row.id, M.DEMO))}" target="_blank" rel="noopener">Open this issue in Staff v6<span class="sr">, opens in a new tab</span></a></p>`);
 }
 APP.views.issue = { draw };

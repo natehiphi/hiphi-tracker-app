@@ -24,14 +24,15 @@ const tell = n => `<button type="button" class="pg-link" ${does('bp-tell', n)}><
 // A long list shows its first part and a button for the rest.
 const some = (key, l, max) => l.length > max + 1 && !K.open.has(key) ? l.slice(0, max) : l;
 const moreBtn = (key, len, max) => len > max + 1 ? `<button type="button" class="bp-more" aria-expanded="${K.open.has(key)}" ${does('bp-more', key)}>${K.open.has(key) ? 'Show fewer' : `Show all ${len}`}${line('down', 24)}</button>` : '';
-let was = null;
+let was = null, opened = null;
 
 // ---------- the name and what can be changed about it ----------
 function head(n, b, pick) {
   const live = b.stage !== 'stopped', own = M.isLead(b), fol = M.follows(b), lead = b.leads.length ? M.leadSays(b) : 'Nobody leads';
   const pos = M.POSITION[b.position], down = line('down', 22, 3.2), issue = b.issues[0];
   return `<h1 class="d${b.name.length > 45 ? ' long' : ''}">${K.whole(b.name)} <span class="bp-num">${esc(n)}</span></h1>
-    <div class="bp-facts">${issue ? `<button type="button" class="bp-ctl" ${does('page', 'issue', issue.slug || M.slug(issue.name))}>${K.whole(issue.name)}${chev}</button>` : ''}
+    ${K.titleLine(n, 'bp-title')}
+    <div class="bp-facts">${issue && M.plain(issue.name) !== M.plain(b.name) ? `<button type="button" class="bp-ctl" ${does('page', 'issue', issue.slug || M.slug(issue.name))}>Issue: ${K.whole(issue.name)}${chev}</button>` : ''}
     ${live ? `<button type="button" class="bp-ctl" data-key="pos" aria-expanded="${pick.side}" aria-label="${pos}, change our position" ${does('pickpos', n)}>${pos}${down}</button>` : `<span>${pos}</span>`}
     ${!live ? `<span>${esc(lead)}</span>` : !b.leads.length && pick.free ? '' : `<button type="button" class="bp-ctl" data-key="lead" aria-expanded="${pick.lead}" aria-label="${esc(lead)}, change who leads" ${does('picklead', n)}>${esc(lead)}${down}</button>`}
     ${live && !own ? `${pick.lead || pick.free ? '' : `<button type="button" class="bp-ctl" ${does('lead', n)}>Lead this bill</button>`}<button type="button" class="bp-ctl" aria-pressed="${fol}" ${does('follow', n)}>${fol ? `Following${line('tick', 22, 3.4)}` : `Follow${line('plus', 22, 3.2)}`}</button>` : own ? '' : fol ? '<span>You follow it</span>' : ''}</div>`;
@@ -47,17 +48,17 @@ const heard = h => `<button type="button" class="bp-heard" ${does('leaf', 'heari
 function move(n, b) {
   const w = M.whose(n), j = w.job, a = M.answer(n), h = M.hearingsOf(n)[0];
   if (b.stage === 'law') return `<section class="bp-move capitol" aria-label="Where it stands"><h2 class="d">It is law</h2></section>`;
-  if (w.tone === 'stopped') return `<section class="bp-move stopped" aria-label="Where it stands"><h2 class="d">${b.year < M.state().year ? `Stopped in ${b.year}` : 'Stopped this year'}</h2>${b.why ? `<p>${dated(b.why)}</p>` : ''}</section>`;
+  if (w.tone === 'stopped') return `<section class="bp-move stopped" aria-label="Where it stands"><h2 class="d">${b.year < M.state().year ? `Stopped in ${b.year}` : 'Stopped this year'}</h2>${K.livesOn(n, true)}${b.why ? `<p>${dated(b.why)}</p>` : ''}</section>`;
   // We only monitor it: where it is, and that nothing is asked of anybody.
-  if (w.tone === 'watch') return `<section class="bp-move watch" aria-label="Where it stands">${h ? heard(h) : `<h2 class="d">${esc(standing(b, a))}</h2>`}<p>We only monitor it. There is nothing to do.</p>${sits(b)}</section>`;
+  if (w.tone === 'watch') return `<section class="bp-move watch" aria-label="Where it stands">${h ? heard(h) : `<h2 class="d">${esc(standing(b, a))}</h2>`}<p>${K.ONLY}</p>${sits(b)}</section>`;
   // Nobody leads it: that is the one thing to settle, so the names stand in the field itself. It is nobody's colour, so an outline.
   if (!b.leads.length && w.tone === 'capitol') return `<section class="bp-move nobody" aria-label="Nobody leads it"><h2 class="d">Nobody leads it</h2><p>${h ? `${K.heardDay(h)}, ${K.heardAt(h)}` : dated(K.needs(n) || a.where)}</p>${K.choices(n, false, true)}</section>`;
   if (w.tone === 'capitol') {
     const need = h ? '' : K.needs(n), extra = [a.moved, !h && a.lost, !h && a.refused].filter(Boolean);
-    return `<section class="bp-move capitol" aria-label="At the Capitol">${h ? heard(h) : `<h2 class="d">${esc(standing(b, a))}</h2>`}${extra.map(x => `<p>${esc(x)}</p>`).join('')}${need ? `<p>${dated(need)}</p>` : ''}${sits(b)}</section>`;
+    return `<section class="bp-move capitol" aria-label="At the Capitol">${h ? heard(h) : `<h2 class="d">${esc(standing(b, a))}</h2>`}${extra.map(x => `<p>${esc(x)}</p>`).join('')}${K.promised(n)}${need ? `<p>${dated(need)}</p>` : ''}${sits(b)}</section>`;
   }
   const d = M.due(j);
-  if (w.tone === 'mate') return `<section class="bp-move mate" aria-label="A teammate’s move"><h2 class="d">${esc(M.holder(j))} ${K.isDoing(j)}</h2><div class="bp-by">${K.page(d.t)}<p><b>${big(K.dueBy(j))}</b>${d.then && !M.asking(j) ? `<br>The Capitol’s deadline is ${nb(M.when(d.then))}` : ''}${M.asking(j) && M.lost(n) ? `<br>${esc(M.lostSays(n))}` : ''}</p></div></section>`;
+  if (w.tone === 'mate') return `<section class="bp-move mate" aria-label="A teammate’s move"><h2 class="d">${esc(M.holder(j))} ${K.isDoing(j)}</h2><div class="bp-by">${K.page(d.t)}<p>${K.times(j).map((x, i) => i ? esc(x) : `<b>${esc(x)}</b>`).join('<br>')}${M.asking(j) && M.lost(n) ? `<br>${esc(M.lostSays(n))}` : ''}</p></div>${K.askedFor(n)}</section>`;
   const chairs = M.asking(j) ? M.chairsTo(b, 'all').filter(Boolean) : [], k = M.kind(j), lost = M.asking(j) && M.lost(n) ? M.lostSays(n) : '';
   const by = j.kind === 'check' ? `Heard ${M.when(j.start)}` : j.late ? `Until ${M.when(d.t)}` : `By ${M.when(d.t)}`, then = j.kind === 'check' ? '' : K.after(j, true);
   const read = `<button type="button" class="btn main" ${does('job', j.id)}>${j.kind === 'check' ? 'Answer it' : 'Read the letter'}${line('next', 28)}</button>`;
@@ -65,7 +66,7 @@ function move(n, b) {
     : M.asking(j) && M.mailed(j.id) ? K.sent(j, '', 'all')
     : j.nodoc ? K.main(j, 32, 'all')
     : k.out && j.kind !== 'check' ? `${K.main(j, 32, 'all')}<button type="button" class="btn second" ${does('finish', j.id)}>${esc(k.second)}${line('tick')}</button>` : read;
-  return `<section class="bp-move ${M.toneOf(j)}" aria-label="Your move"><h2 class="d">${k.title}</h2><div class="bp-by">${K.pic(d.t)}<p><b>${by}</b>${then ? `<br>${then}` : ''}</p></div>${lost ? `<p>${esc(lost)}</p>` : ''}${chairs.length ? `<ul class="bp-chairs">${chairs.map(l => `<li>${link('legislator', l.id, l.name)}${l.phone ? `<span>${K.copy(l.phone, 'the phone number ' + l.phone, true)}</span>` : ''}</li>`).join('')}</ul>` : ''}<div class="bp-do">${act}</div></section>`;
+  return `<section class="bp-move ${M.toneOf(j)}" aria-label="Your move"><h2 class="d">${k.title}</h2><div class="bp-by">${K.pic(d.t)}<p><b>${by}</b>${then ? `<br>${then}` : ''}</p></div>${lost ? `<p>${esc(lost)}</p>` : ''}${K.askedFor(n)}${chairs.length ? `<ul class="bp-chairs">${chairs.map(l => `<li>${link('legislator', l.id, l.name)}${l.phone ? `<span>${K.copy(l.phone, 'the phone number ' + l.phone, true)}</span>` : ''}</li>`).join('')}</ul>` : ''}<div class="bp-do">${act}</div></section>`;
 }
 
 // ---------- the road ----------
@@ -127,12 +128,6 @@ function votes(n, b) {
 }
 
 // ---------- beside it: the team, the letters, who introduced it ----------
-// Who a message reaches, said before it is sent: the database sends it by Slack (else email) to the leads, the followers,
-// whoever wrote here in the last 30 days and anybody named with @ (migration 052, queue_message_dms).
-function reaches(n, b) {
-  const me = M.me(), l = [...new Set([...b.leads, ...b.followers, ...M.talk(n).filter(t => M.now() - t.at < 30 * 24).map(t => t.who), ...M.namedIn(K.drafts['say:' + n] || '')])].filter(p => p !== me && p !== 'Someone');
-  return `<p class="bp-reach">${l.length ? `Goes by Slack or email to ${esc(M.list(l))}, and anyone you name with @.` : 'Nobody else gets this yet. Name someone with @ and it goes to them by Slack or email.'}</p>`;
-}
 function side(n, b) {
   const j = M.job(n), now = j && !M.asking(j) && j.kind !== 'position' && j.d ? j : null, past = K.pastOf(b), ch = now && M.changes(now);
   const this_ = past.filter(p => p[4] || +p[1] >= M.state().year), old = past.filter(p => !this_.includes(p));
@@ -142,7 +137,7 @@ function side(n, b) {
   const cur = now ? K.sheet(n + '|now', K.band(now).text.replace(/\.$/, '').replace(new RegExp(`^${M.me()}\\b`), 'You'), 'The letter now', '') : '';
   const diff = ch ? `<button type="button" class="bp-diff" ${does('bp-changes', n, now.id)}>${esc(ch.by)} changed ${ch.n} ${ch.n === 1 ? 'paragraph' : 'paragraphs'}. <b>Show changes</b></button>` : '';
   const from = b.from.map(id => M.legislator(id)).filter(Boolean), names = from.length ? '' : b.introducers.join(', '), fk = `from:${n}`;
-  return `<section class="bp-team"><h2 class="pg-h">The team</h2>${K.talkOf(n)}${K.sayBox(n)}${reaches(n, b)}</section>
+  return `<section class="bp-team"><h2 class="pg-h">The team</h2>${K.talkOf(n)}${K.sayBox(n)}</section>
     <section class="bp-test"><h2 class="pg-h">Testimony</h2>${cur || next || past.length ? `${cur || next || this_.length ? `<div class="p-said-list">${cur}${diff}${this_.map(one).join('')}${next}</div>` : ''}${old.length ? `<h3>Earlier years</h3><div class="p-said-list">${old.map(one).join('')}</div>` : ''}` : '<p class="bp-none">No letters on this bill yet.</p>'}</section>
     ${from.length || names ? `<section class="bp-from"><h2 class="pg-h">Introduced by</h2>${from.length ? `<div class="p-said-list">${some(fk, from, 4).map(l => `<button type="button" class="p-one-said" ${does('leaf', 'legislator', l.id)}><span></span><b>${esc(l.name)}</b> <span></span>${line('next', 24)}</button>`).join('')}</div>${moreBtn(fk, from.length, 4)}` : `<p class="bp-none">${esc(names)}</p>`}</section>` : ''}`;
 }
@@ -178,6 +173,9 @@ APP.views.bill = { draw(el) {
   const tracked = was === 'new:' + n; was = n;
   P.draw(el, P.back('Bills') + P.link() + (live ? tell(n) : ''), `<div class="pg-two bp-top"><div class="bp-head">${head(n, b, { side: siding, lead: picking, free: inField })}${siding || picking ? `<div class="bp-pick">${K.choices(n, siding, picking)}</div>` : ''}<p class="bp-about">${b.about ? esc(b.about) + ' ' : ''}${text(b.raw)}</p></div>${move(n, b)}</div>
     ${roadOf(n, b)}<div class="pg-two bp-low"><div class="bp-main">${votes(n, b)}${foot(n, b)}</div><aside class="bp-side">${side(n, b)}</aside></div>`);
+  K.foldTitle(el, n);
+  // Opened from a link: the keyboard starts in the page, so it scrolls at once.
+  if (!el.hidden && !APP.leafOpen && was !== opened && document.activeElement === document.body) { const h = el.querySelector('h1'); if (h) { h.tabIndex = -1; h.focus({ preventScroll: true }); } } opened = n;
   if (tracked) { const h = el.querySelector('h1'); if (h) { h.tabIndex = -1; h.focus({ preventScroll: true }); } }
   // What a teammate wrote is in front of you now, so it counts as read.
   if (!el.hidden && !APP.leafOpen && M.unread().some(t => t.bill === n)) queueMicrotask(() => A.seen(n));

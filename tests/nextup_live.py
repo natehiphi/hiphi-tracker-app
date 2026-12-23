@@ -47,7 +47,7 @@ class Page:
         self.pg.on('console', lambda m: self.errs.append(m.text) if m.type == 'error' else None); self.pg.on('pageerror', lambda e: self.errs.append(str(e)))
         self.rec = install(c, me_email=email); self.x = setup(self.rec) if setup else None
         if before: before(self.pg)
-        self.pg.goto(BASE + '/nextup.html' + at, wait_until='load')
+        self.pg.goto(BASE + '/nextup.html' + at, wait_until='load', timeout=20000)
         try: self.pg.wait_for_function("document.documentElement.dataset.ready === '1'", timeout=20000)
         except Exception: pass
         self.pg.wait_for_timeout(500)
@@ -79,7 +79,14 @@ def write_and_send(p):
     t = Page(p, setup=setup); b, d = t.x; s = t.text(); t.shot('write'); ok('Finish the letter' in s, 'write: the job is there', s[:300])
     a = t.pg.locator('#v-next-up .open .acts a.btn').first; ok(a.get_attribute('href') == d['doc_url'] and a.get_attribute('target') == '_blank', 'write: the main button opens the Google Doc', a.get_attribute('href'))
     t.press('#v-next-up .open [data-do=finish]', 1600); c = t.rec.rpc_calls('testimony_transition'); ok(len(c) == 1 and c[0]['body'].get('p_action') == 'submit', 'write: testimony_transition submit', c or t.said())
-    t.press('[data-do=undo]', 1500); c = t.rec.rpc_calls('testimony_transition'); ok(len(c) == 2 and c[1]['body'].get('p_action') == 'withdraw', 'write: Undo withdraws it', [x['body'] for x in c]); t.done('write')
+    t.press('[data-do=undo]', 1500); c = t.rec.rpc_calls('testimony_transition'); ok(len(c) == 2 and c[1]['body'].get('p_action') == 'withdraw', 'write: Undo withdraws it', [x['body'] for x in c]); ok('Taken back' in t.said() and 'already told' in t.said(), 'write: Undo says who was told already', t.said()); t.done('write')
+
+@test
+def fix_again(p):
+    """sending a fixed letter clears the approver's words in the tracker, so nothing offers to take that back"""
+    def setup(rec): quiet(rec); b = fresh(rec); lead(rec, b, rec.me['id']); h = hearing(rec, b); return b, draft(rec, b, h, 'draft', review_note='Say what it costs.', submitted_by=rec.me['id'])
+    t = Page(p, setup=setup); s = t.text(); ok('Fix and resubmit' in s and 'Say what it costs.' in s, 'fix: the job and the words asked for', s[:300]); t.press('#v-next-up .open [data-do=finish]', 1600); c = t.rec.rpc_calls('testimony_transition'); ok(len(c) == 1 and c[0]['body'].get('p_action') == 'submit', 'fix: testimony_transition submit', c or t.said())
+    ok(not t.pg.locator('[data-do=undo]:visible').count(), 'fix: no Undo is offered', t.text()[:200]); t.pg.keyboard.press('Meta+z'); t.pg.wait_for_timeout(800); ok(len(t.rec.rpc_calls('testimony_transition')) == 1, 'fix: the keyboard does not take it back either'); t.done('fix')
 
 @test
 def approve(p):
@@ -137,7 +144,7 @@ def ask_for_hearings(p):
     ok(any(j[2] for j in js), 'ask: a bill with another before the same chair', js[:4])
     j = next((j for j in js if j[2]), None)
     if j:
-        t.pg.evaluate("i => window.__nextup.APP.leaf('outside', i)", j[0]); t.pg.wait_for_timeout(600); t.press('#leaf [data-do=also]', 500); a = t.pg.locator('#leaf a[data-gmail]').get_attribute('href'); ok(a.startswith('https://mail.google.com/mail/?view=cm') and 'hearings%20on' in a, 'ask: the email names both bills', a)
+        t.pg.evaluate("i => window.__nextup.APP.leaf('outside', i)", j[0]); t.pg.wait_for_timeout(600); g = lambda: t.pg.locator('#leaf a[data-gmail]').get_attribute('href'); a = g(); ok(a.startswith('https://mail.google.com/mail/?view=cm') and 'hearings%20on' in a and len(j[2]) == 1, 'ask: the email names both bills from the start', a); t.press('#leaf [data-do=also]', 500); a = g(); ok('Request%20for%20a%20hearing' in a, 'ask: one press takes the other out', a); t.press('#leaf [data-do=also]', 500); ok('hearings%20on' in g(), 'ask: and one press puts it back', g())
         n = len(t.rec.writes); t.press('#leaf [data-do=finish]', 1500); w = t.rec.writes_to('legislator_notes', 'POST'); chairs = len(set(x['body']['legislator_id'] for x in w)); ok(len(w) == 2 * chairs and len(set(x['body']['bill_id'] for x in w)) == 2 and all(x['body'].get('answer') == 'asked' for x in w), 'ask: one note for each bill, marked as asked', body(w) or t.said()); print('   ', t.said())
         t.press('#undo [data-do=undo], #v-next-up [data-do=undo]', 1500); d = [x for x in t.rec.writes_to('legislator_notes') if x['method'] in ('DELETE', 'PATCH')]; ok(len(d) == len(w), 'ask: Undo takes both back', [x['method'] for x in t.rec.writes[n:]])
     t.done('ask')
@@ -238,7 +245,14 @@ def cannot_read_phone(p): cannot_read(p, 390, 844)
 def alerts_off(p):
     """what is said about reaching a teammate follows that teammate's own alerts"""
     def setup(rec): b = next(b for b in rec.data['bills'] if b['bill_number'] == 'SB3234'); a = next(x for x in rec.data['advocates'] if x['full_name'].startswith('Lauren')); a['prefs'] = {**(a.get('prefs') or {}), 'route': {'chat': []}}; return b
-    t = Page(p, setup=setup, march=True); t.pg.evaluate("window.__nextup.APP.leaf('team')"); t.pg.wait_for_timeout(600); b = t.pg.locator('#leaf button', has_text='Nudge Lauren'); ok(b.count() == 1 and 'Slack' not in b.inner_text(), 'alerts off: the button does not promise Slack', t.text('#leaf')[:200]); b.first.click(); t.pg.wait_for_timeout(1200); ok('alerts for messages are off' in t.said() and 'on Slack' not in t.text('#leaf .p-first'), 'alerts off: it says the message is only on the bill', t.said() + t.text('#leaf .p-first')); t.shot('alerts-off'); t.done('alerts off')
+    t = Page(p, setup=setup, march=True); t.pg.evaluate("window.__nextup.APP.leaf('team')"); t.pg.wait_for_timeout(600); b = t.pg.locator('#leaf button[aria-label="Nudge Lauren"]'); ok(b.count() == 1 and 'Slack' not in t.text('#leaf'), 'alerts off: the button does not promise Slack', t.text('#leaf')[:200]); b.first.click(); t.pg.wait_for_timeout(1200); ok('alerts for messages are off' in t.said() and 'on Slack' not in t.text('#leaf .p-first'), 'alerts off: it says the message is only on the bill', t.said() + t.text('#leaf .p-first')); t.shot('alerts-off'); t.done('alerts off')
+
+@test
+def who_is_going(p):
+    """I am going: my own row for the hearing, and Undo takes that row away again"""
+    def setup(rec): quiet(rec); b = fresh(rec); lead(rec, b, rec.me['id']); return hearing(rec, b)
+    t = Page(p, setup=setup, march=True); h = t.pg.evaluate("() => window.__nextup.M.hearings()[0].id"); t.pg.evaluate("h => window.__nextup.APP.leaf('hearing', h)", h); t.pg.wait_for_timeout(500); t.press('#leaf [data-do=going]', 900); w = t.rec.writes_to('hearing_attendance', 'POST')
+    ok(len(w) == 1 and (w[0]['body'][0] if isinstance(w[0]['body'], list) else w[0]['body'])['advocate_id'] == t.rec.me['id'] and 'You are going' in t.said(), 'going: one row, for me', body(w) or t.said()); t.press(UNDO, 1200); d = t.rec.writes_to('hearing_attendance', 'DELETE'); ok(len(d) == 1 and t.rec.me['id'] in str(d[0]), 'going: Undo takes away only mine', d); t.done('going')
 
 @test
 def not_filed_line(p):
@@ -317,7 +331,7 @@ def phone_in_sight(p):
     t = Page(p, 390, 844, march=True); l = t.pg.locator('#v-next-up .nx-rows [data-do=nx-open]:visible, #v-next-up .nx-side [data-do=nx-open]:visible'); l.last.scroll_into_view_if_needed(); l.last.click(); t.pg.clock.run_for(1500); t.pg.wait_for_timeout(300); s = t.pg.evaluate(IN_SIGHT); ok(s['h1'], 'phone: the job that was opened stands under the header', s)
     b = t.pg.locator('#v-next-up .open [data-do=notnow]'); b.scroll_into_view_if_needed(); b.click(); t.pg.clock.run_for(1500); t.pg.wait_for_timeout(300); s = t.pg.evaluate(IN_SIGHT); ok(s['h1'] and s['undo'], 'phone: after Not now the next job and Undo are both in sight', s); t.shot('phone-not-now'); t.done('phone in sight')
 
-GROUPS = [['opening_week', 'new_chairs'], ['nobody_writes', 'phone_in_sight'], ['off_season', 'file_it', 'write_and_send', 'sort_new_bills'], ['approve', 'approve_yes', 'choose_position', 'alerts', 'talking_point'], ['take_a_lead', 'note_and_message', 'somebody_was_first', 'save_fails', 'offline'], ['december_wide', 'signed_out'], ['undo_leaves_theirs', 'undo_leaves_the_lead', 'points_together'], ['cannot_read', 'cannot_read_phone', 'alerts_off', 'not_filed_line'], ['march_wide'], ['march_phone'], ['december_phone', 'sort_is_quiet_when_over'], ['january_wide', 'ask_for_hearings', 'tell_the_team', 'follow_and_stand']]   # to run side by side
+GROUPS = [['opening_week', 'new_chairs'], ['nobody_writes', 'phone_in_sight'], ['off_season', 'file_it', 'write_and_send', 'fix_again', 'sort_new_bills'], ['approve', 'who_is_going', 'approve_yes', 'choose_position', 'alerts', 'talking_point'], ['take_a_lead', 'note_and_message', 'somebody_was_first', 'save_fails', 'offline'], ['december_wide', 'signed_out'], ['undo_leaves_theirs', 'undo_leaves_the_lead', 'points_together'], ['cannot_read', 'cannot_read_phone', 'alerts_off', 'not_filed_line'], ['march_wide'], ['march_phone'], ['december_phone', 'sort_is_quiet_when_over'], ['january_wide', 'ask_for_hearings', 'tell_the_team', 'follow_and_stand']]   # to run side by side
 if __name__ == '__main__':
     if '--groups' in sys.argv: print('\n'.join(','.join(g) for g in GROUPS)); assert sorted(sum(GROUPS, [])) == sorted(T), 'a test is in no group'; sys.exit(0)
     with sync_playwright() as p:

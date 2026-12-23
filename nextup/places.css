@@ -46,8 +46,8 @@ body:has(#leaf:not([hidden])) #undo{left:calc((100vw - min(640px,54vw))/2);max-w
 
 /* fields in the body: from the leaf's edge, round where they end */
 .p-now{--c:var(--now)} .p-still{--c:var(--field)}
-.p-box,.p-row,.p-late,.p-job,.p-notes li{margin-left:calc(-1*var(--pad));padding-left:var(--pad);background:var(--c);border-radius:0 var(--r2) var(--r2) 0}
-.p-list,.p-lates,.p-free,.p-notes{list-style:none;padding:0;display:grid;gap:var(--s3)}
+.p-box,.p-row,.p-job,.p-notes li{margin-left:calc(-1*var(--pad));padding-left:var(--pad);background:var(--c);border-radius:0 var(--r2) var(--r2) 0}
+.p-list,.p-free,.p-notes{list-style:none;padding:0;display:grid;gap:var(--s3)}
 .p-row{position:relative;width:calc(100% + var(--pad));display:grid;gap:var(--s1);padding-block:18px;padding-right:64px;transition:background-color .15s}
 .p-row.leaf{--c:var(--leaf);color:var(--on-leaf)}.p-row.sea{--c:var(--shore);color:var(--sea)}
 .p-row>.i,.p-job>.i{position:absolute;right:20px;top:50%;margin-top:-12px;transition:transform .15s}
@@ -163,14 +163,7 @@ textarea:focus-visible,.p-form input:focus-visible{outline:3px solid var(--ink);
 .p-hist div{display:grid;grid-template-columns:148px 1fr;gap:var(--s4)}
 .p-hist dt{color:var(--quiet)}
 
-/* the team: what is behind, what was missed, what is left */
-.p-late{display:grid;grid-template-columns:88px minmax(0,1fr) auto;align-items:center;gap:20px;padding-block:20px;padding-right:20px}
-.p-late>div p{text-wrap:pretty}
-.p-late:not(.p-first) .p-big{font-size:var(--t4);line-height:1.15;margin-bottom:2px}
-.p-late>svg{justify-self:start}.p-late .p-cal{width:72px;height:78px}
-.p-first{grid-template-columns:88px minmax(0,1fr);background:none;margin:0;padding:0;border-radius:0;gap:var(--s5) 20px;font-size:var(--t3)}
-.p-first .p-left2{margin:var(--s1) 0 2px}
-.p-first>.btn{grid-column:1/-1}
+/* the team and a person */
 .p-did{display:flex;align-items:center;gap:var(--s2);min-height:44px;line-height:1.2}
 .btn.p-did{background:var(--leaf);color:var(--on-leaf)}
 .p-job{position:relative;display:flex;align-items:center;justify-content:space-between;gap:var(--s4);padding-block:20px;padding-right:20px}
@@ -296,8 +289,34 @@ textarea:focus-visible,.p-form input:focus-visible{outline:3px solid var(--ink);
   .p-tally{margin-top:var(--s3)}
   .p-box.p-cap{padding-block-start:22px}.p-row{padding-block:14px}
 }
-@media (max-height:760px){.p-late{padding-block:var(--s3)}}
 @media (prefers-reduced-motion:reduce){.p-go:hover .p-go-i,.p-row:hover>.i,.p-heard:hover .i{transform:none}}
+
+/* the official title, small under the name; on the phone it folds after two lines */
+.p-title{display:block;font-size:var(--t1);line-height:20px;font-weight:500;color:var(--quiet);overflow-wrap:anywhere}
+.leaf-sub .p-title{margin-top:var(--s2);color:inherit}
+.p-rest{display:none;min-height:44px;font-size:var(--t1);font-weight:650;text-decoration:underline;text-underline-offset:4px;border-radius:var(--s1)}
+@media (max-width:999px){.p-title{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}.p-title.all{display:block}.p-rest{display:block}}
+/* long links and long words wrap */
+.p-tell p,.p-notes p,.p-hist dd,.p-askfor p,.comment,.p-going p{overflow-wrap:anywhere;min-width:0}
+.p-hist div{grid-template-columns:148px minmax(0,1fr)}
+.p-reach{margin-top:var(--s2);font-size:var(--t1);line-height:20px;color:var(--quiet)}
+/* what the approver asked for */
+.p-askfor{background:var(--white);color:var(--ink);border-radius:var(--r3);padding:var(--s4) 20px;font-size:var(--t2);line-height:1.4;box-shadow:inset 0 0 0 2px var(--ink)}
+/* a promise, and the quiet way to say it was no */
+.p-promise{display:grid;justify-items:start}
+.p-quiet{min-height:44px;font-size:var(--t2);font-weight:650;text-decoration:underline;text-underline-offset:5px;border-radius:var(--s1)}
+.p-lives{font-size:var(--t3);font-weight:700;min-height:44px}
+/* who is going */
+.p-going{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:var(--s3);font-size:var(--t3)}
+.p-going .btn{min-height:44px}
+/* the team: a field to a person */
+.p-man{margin-left:calc(-1*var(--pad));padding:var(--s3) var(--s5) var(--s4) var(--pad);background:var(--c,var(--field));border-radius:0 var(--r2) var(--r2) 0;display:grid;gap:var(--s1);justify-items:start;font-size:var(--t2);line-height:1.35}
+.p-man.mate{--c:var(--mate)}.p-man.today{--c:var(--today)}.p-man.later{--c:var(--later)}.p-man.far{--c:var(--far)}.p-man.p-still{--c:var(--field);padding-bottom:var(--s3)}
+.p-man-name{display:flex;align-items:center;gap:var(--s3);width:100%;min-height:44px;text-align:left;font-size:var(--t2);border-radius:var(--s1)}
+.p-man-name b{font-size:var(--t3)}.p-man-name .i{margin-left:auto}
+.p-man .p-big{font-size:var(--t4);line-height:1.15}
+.p-lateline{margin-top:var(--s2)}
+.p-man>.btn,.p-man>.p-did{margin-top:var(--s2)}
 
 /* the letter after this one */
 .p-one-said.p-next>span:nth-child(3){display:flex;align-items:center;gap:6px;font-weight:650}

@@ -4,6 +4,7 @@
 .bp-head h1{font-size:var(--t6);line-height:1;margin-top:-.16em}
 .bp-head h1.long,.bp-new h1.long{font-size:var(--t5b);line-height:1.04}
 .bp-num{font-size:.56em;font-weight:500;letter-spacing:0;white-space:nowrap;margin-left:.2em;font-variation-settings:"FLAR" 0,"VOLM" 0}
+.bp-title{margin-top:var(--s2);max-width:40em}
 .bp-facts{display:flex;flex-wrap:wrap;align-items:center;gap:0 var(--s5);margin-top:var(--s3);font-size:var(--t2);font-weight:650}
 .bp-facts>span{line-height:44px}
 .bp-ctl{display:inline-flex;align-items:center;gap:4px;min-height:44px;border-radius:var(--s2);text-align:left}
@@ -35,7 +36,7 @@
 .bp-do{display:grid;gap:var(--s3)}.bp-do .stand{gap:var(--s2)}
 .bp-heard{display:grid;gap:var(--s1);justify-items:start;text-align:left;border-radius:var(--s2)}
 .bp-heard .d{font-size:var(--t5);line-height:1.08;margin:0}
-.bp-hour{font-size:var(--t3);font-weight:700}
+.bp-hour{font-size:var(--t5);font-weight:700;line-height:1.08;letter-spacing:-.022em}
 .bp-heard:hover .bp-hour{text-decoration:underline;text-underline-offset:5px;text-decoration-thickness:2px}
 .bp-who{list-style:none;padding:0;display:grid;gap:var(--s3)}
 .bp-who li{display:grid;justify-items:start}
@@ -127,7 +128,6 @@
 .bp-text{display:inline-flex;align-items:center;text-decoration:none}.bp-text:hover{text-decoration:underline;text-underline-offset:5px}
 .bp-ours{display:inline-flex;align-items:center;gap:2px;font-weight:650;min-height:32px;border-radius:var(--s1);text-align:left}
 .bp-ours:hover{text-decoration:underline;text-underline-offset:4px}
-.bp-reach{margin-top:var(--s2);font-size:var(--t1);line-height:20px;color:var(--quiet)}
 .bp-later{font-size:var(--t2);line-height:1.35;padding:var(--s3) 0}
 .bp-six{margin-top:var(--s5);font-size:var(--t1);line-height:20px;color:var(--quiet)}
 .bp-six a{display:inline-block;padding:6px 0;color:inherit;text-decoration:underline;text-underline-offset:4px}
@@ -154,7 +154,7 @@
 .bp-sheet h3{flex-wrap:wrap}.bp-sheet h3>span{white-space:normal}
 .bp-more,.bp-diff,.bp-six a,.bp-phone .p-copy,.bp-chairs .p-copy{min-height:44px}
 .bp-six a{display:flex;align-items:center}
-.bp-reach,.bp-six,.bp-sheet .ct-who p{font-size:14px}
+.bp-six,.bp-sheet .ct-who p{font-size:14px}
 .bp-side .p-one-said{min-height:48px}
 }}
 

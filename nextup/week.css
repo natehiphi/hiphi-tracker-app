@@ -43,7 +43,7 @@
 .wk-back:focus-visible{outline-offset:0}
 
 .wk{grid-area:2/1/3/3;min-height:0;margin:0 -32px -32px;padding:0 32px 28px;overflow:hidden auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:var(--line) transparent;scroll-padding:64px 0 56px}
-.wk-in{--gap:16px;--head:52px;position:relative;isolation:isolate;height:100%;display:grid;grid-template-columns:calc(var(--gutter) + var(--s2)) repeat(5,minmax(0,1fr));grid-template-rows:var(--head) minmax(max-content,1fr) minmax(max-content,1fr);column-gap:var(--gap)}
+.wk-in{--gap:16px;--head:52px;position:relative;isolation:isolate;min-height:100%;display:grid;grid-template-columns:calc(var(--gutter) + var(--s2)) repeat(5,minmax(0,1fr));grid-template-rows:var(--head) minmax(168px,max-content) minmax(max-content,1fr);column-gap:var(--gap)}
 .wk-day{display:contents}
 .wk-ground{grid-area:1/2/4/3;margin:0 calc(var(--gap)/-2);background:var(--warm);border-radius:var(--r3)}
 .wk-head{grid-row:1/4;grid-column:var(--d);align-self:start;position:sticky;top:0;z-index:5;height:var(--head);margin:0 calc(var(--gap)/-2);padding:0 calc(var(--gap)/2) var(--s1);display:flex;align-items:center;gap:var(--s3);--bg:var(--white);background:var(--white);white-space:nowrap}
@@ -72,6 +72,15 @@
 @media (max-width:1360px),(max-height:840px){:is(#v-week,#v-ahead){--time:23px;--say:var(--t1);--pad:11px 10px 12px 14px;--in:4px;--lab:12px}#v-week{.wk-in{--head:46px;--gap:14px}.wk-in{--time:23px;--say:var(--t1);--pad:11px 10px 12px 14px;--in:4px;--lab:12px}
 .wk-cell.am{padding-bottom:12px}.wk-cell.pm{padding-top:12px;padding-bottom:6px}.wk-band.pm{margin-top:calc(var(--lab) + 12px)}.wk-cell{gap:6px}}}
 
+.wk-letter{display:block;font-size:var(--say);line-height:1.3;font-weight:650;margin-top:calc(2px - var(--in));text-wrap:pretty}
+.wk-letter svg{display:inline-block;vertical-align:-3px;margin-right:4px}
+.wk-both{font-weight:600}
+.wk-letter+.wk-bill{margin-top:var(--s2)}
+/* a narrower day has no room for the second word beside its name */
+@media (min-width:1000px) and (max-width:1360px){#v-week .wk-word{display:none}}
+/* Everyone: a teammate's is a short row, so only your own cards are full size */
+#v-week .wk-card.wk-row{--time:17px;--name:15px;--say:14px;--pad:7px 8px 8px 14px;--in:1px}
+#v-week .wk-row .wk-cap{width:18px;height:18px}#v-week .wk-row .wk-bill b{font-weight:550}#v-week .wk-row .wk-top>svg:not(.wk-cap){width:18px;height:18px}
 .wk-off{--c:var(--field)}.wk-off.wk-off{--edge:var(--quiet);color:var(--quiet)}.wk-off .wk-time{text-decoration-thickness:3px}.wk-card.nobody{--edge:var(--ink);position:relative;box-shadow:inset 0 0 0 2px var(--ink)}
 
 .wk-more{min-height:44px;border-radius:0 var(--r2) var(--r2) 0;background:var(--field);font-weight:650;padding:8px 12px}

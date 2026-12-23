@@ -36,10 +36,12 @@ function capitol() {
   (db.committeeMembers || []).slice().sort((a, b) => (rank[a.role] ?? 2) - (rank[b.role] ?? 2)).forEach(m => { const c = cmtes[m.committee], l = legs[m.legislator_id]; if (!c || !l) return; c.members.push(l.id); if (!l.on.includes(c.code)) l.on.push(c.code);
     if (m.role === 'chair' && !c.chairId) { Object.assign(c, { chairId: l.id, chair: l.name, phone: l.phone, email: l.email }); l.chairs = l.chairs || c.code; l.chairsAll.push(c.code); } if (m.role === 'vice_chair') c.vice = c.vice || l.id; });
 }
+/** several committees sitting together: 'Health with Labor', 'Health, Labor with Finance' */
+export const together = l => l.length < 2 ? l[0] || '' : `${l.slice(0, -1).join(', ')} with ${l[l.length - 1]}`;
 /** cm('HHS') or cm('HHS/CPN'): always answers, also for a committee the Legislature has not listed yet */
 export const cm = (code, ch) => {
   if (cmtes[code]) return cmtes[code]; const cs = codesOf(code);
-  if (cs.length > 1) { const l = cs.map(c => cm(c, ch)); return { ...l[0], code, name: l.map(c => c.name).join(' with '), full: `${l[0].chamber} ${l.map(c => c.name).join(' with ')}`, members: uniq(l.flatMap(c => c.members)) }; }
+  if (cs.length > 1) { const l = cs.map(c => cm(c, ch)); return { ...l[0], code, name: together(l.map(c => c.name)), full: `${l[0].chamber} ${together(l.map(c => c.name))}`, members: uniq(l.flatMap(c => c.members)) }; }
   return { code: code || '', chamber: HOUSE[ch] || ch || '', name: code || 'committee', full: `${HOUSE[ch] || ch || ''} ${code || 'committee'}`.trim(), chair: '', chairId: null, phone: '', email: '', members: [] };
 };
 export const allCommittees = () => Object.values(cmtes).filter(c => c.members.length || (db.bills || []).some(b => (b.referrals || []).some(r => codesOf(r).includes(c.code))));
@@ -82,7 +84,7 @@ function billOf(raw, y, rowsOf) {
   return b;
 }
 function whyOf(b) {
-  const r = b.raw, m = /^(.*?)\s+(\d+)\/(\d+)\/(\d+)$/.exec(r.died_deadline || ''), where = b.at.length ? ` in ${b.chamber} ${b.at.map(c => cm(c).name).join(' with ')}` : '';
+  const r = b.raw, m = /^(.*?)\s+(\d+)\/(\d+)\/(\d+)$/.exec(r.died_deadline || ''), where = b.at.length ? ` in ${b.chamber} ${together(b.at.map(c => cm(c).name))}` : '';
   if (r.stage === 'vetoed') return 'The Governor vetoed it'; if (r.status_text === 'Failed a vote' || /failed to pass/i.test(r.last_action || '')) return 'It lost a vote of the full House or Senate';
   if (m) { const t = dayT(`20${m[4].slice(-2)}-${m[2].padStart(2, '0')}-${m[3].padStart(2, '0')}`); return /_floor$|crossover|conference/.test(r.died_at_stage || '') ? `It did not get its vote by ${date(t)}` : `It did not get through${where ? where.slice(3) : ' its committee'} by ${date(t)}`; }
   if (/deferred the measure(?!\s+until)|measure be deferred(?!\s+until)/i.test(r.last_action || '')) return `The committee put it aside${where}`;
@@ -202,7 +204,7 @@ export function build() {
   return { year: y, over: SESSION_OVER, bills, byId, byKey: new Map(bills.map(b => [b.number, b])), hearings, jobs, notes, stances, messages, gates: gatesOf() };
 }
 // The session's deadlines in order, one for each step: the days on the line at the top of Bills and in Help.
-const RULE = { first_triple: 'a bill with three committees must be near its last two', second_triple: 'a bill with three committees must be near its last two', first_lateral: 'every bill must reach its last committee', second_lateral: 'every bill must reach its last committee', first_decking: 'every bill must be through its last committee', second_decking: 'every bill must be through its last committee', first_crossover: 'the full House or Senate must have voted', second_crossover: 'the full House or Senate must have voted', final_decking: 'House and Senate must agree on one version' };
+const RULE = { first_triple: 'a bill sent to three committees must be through the first one', second_triple: 'a bill sent to three committees must be through the first one', first_lateral: 'every bill must reach its last committee', second_lateral: 'every bill must reach its last committee', first_decking: 'every bill must be through its last committee', second_decking: 'every bill must be through its last committee', first_crossover: 'the full House or Senate must have voted', second_crossover: 'the full House or Senate must have voted', final_decking: 'House and Senate must agree on one version' };
 function gatesOf() {
   const g = new Map(); (DEADLINE_ROWS || []).filter(r => !r.replaces && RULE[gateId(r.key)]).forEach(r => { const id = gateId(r.key), t = dayT(r.deadline_date); if (r.key === 'fiscal') { if (g.get(id)) g.get(id).last = t; return; } if (!g.has(id)) g.set(id, { id, name: { first_crossover: 'Crossover', second_crossover: 'Cross back', final_decking: 'Conference' }[id] || r.label, t, last: t, rule: RULE[id], leg: id.split('_')[0] }); else { const x = g.get(id); x.t = Math.min(x.t, t); x.last = Math.max(x.last, t); } });
   return [...g.values()].sort((a, b) => a.t - b.t);

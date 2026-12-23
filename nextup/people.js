@@ -7,6 +7,7 @@ import { APP } from './app.js';
 import { PAGE as P } from './page.js';
 const { esc, does, line } = K, $ = (s, r) => (r || document).querySelector(s), $$ = (s, r) => [...(r || document).querySelectorAll(s)];
 let by = 'name', chamber = '', q = '', me = null, last = '', timer = 0;
+const opened = new Set(), towns = t => { const a = String(t || '').split(', '); return a.length > 3 ? `${a.slice(0, 2).join(', ')} and more` : t; };   // a district can name a dozen places
 const few = (n, one, many) => `${n} ${n === 1 ? one : many || one + 's'}`, nb = K.nb;
 const short = l => l.chairs ? `Chairs ${M.committee(l.chairs).name}` : '';
 const from = l => [l.town, l.island].filter(Boolean).join(', ');
@@ -27,12 +28,26 @@ const tile = p => { const l = M.legislator(p.id), a = yourAsk(p), tone = a ? M.t
 // Everybody else: the name, what they chair, where they are from, and what we have with them.
 function cell(l, hot, role, said) {
   if (role != null) return `<button type="button" class="lg-one bare" ${does('page', 'legislator', l.id)}><b>${esc(l.name)}</b>${role ? `<span>${role}</span>` : ''}</button>`;
-  const n = M.theirBills(l.id).length, t = M.notesAbout(x => x.leg === l.id), where = by === 'island' && !q || /Molokaʻi/.test(l.town) ? l.town : from(l);
+  const n = M.theirBills(l.id).length, t = M.notesAbout(x => x.leg === l.id), where = by === 'island' && !q || /Molokaʻi/.test(l.town) ? towns(l.town) : [towns(l.town), l.island].filter(Boolean).join(', ');
   const have = [t.length && `<b>${few(t.length, 'note')}</b>`, n && `${n} of our bills`].filter(Boolean).join(', ');
-  return `<button type="button" class="lg-one${hot.has(l.id) ? ' hot' : ''}" ${does('page', 'legislator', l.id)}><b>${esc(l.name)}</b><span class="lg-at">${short(l) ? `${esc(short(l))}<br>` : ''}${where ? `${esc(where)}, ` : ''}${nb('district ' + l.district)}</span>${said ? `<span class="lg-said">${esc(said)}</span>` : `<span class="lg-have">${have}</span>`}</button>`;
+  return `<button type="button" class="lg-one${hot.has(l.id) ? ' hot' : ''}" ${does('page', 'legislator', l.id)}><b>${esc(l.name)}</b><span class="lg-at">${short(l) ? `${esc(short(l))}<br>` : ''}${APP.phone.matches && by === 'name' && !q ? (l.island ? `${esc(l.island)}, ` : '') : where ? `${esc(where)}, ` : ''}${nb('district ' + l.district)}</span>${said ? `<span class="lg-said">${esc(said)}</span>` : `<span class="lg-have">${have}</span>`}</button>`;
 }
 const group = (title, sub, inner, cls) => inner.length ? `<section class="lg-group"><div class="lab"><h2>${esc(title)}</h2>${sub ? `<p>${esc(sub)}</p>` : ''}</div><div class="lg-grid ${cls || ''}">${inner.join('')}</div></section>` : '';
 const none = (title, button) => `<div class="lg-none"><h1 class="d">${title}</h1>${button || ''}</div>`;
+// A committee at a glance: who chairs it, when it next hears a bill of ours, and how many are there. Its members wait until asked for.
+function committees() {
+  const ours = M.bills().filter(b => b.stage === 'second' && b.position !== 'm'), hs = M.hearings().filter(h => h.bills.some(n => M.bill(n))).sort((a, b) => a.at - b.at);
+  const all = M.committees().filter(c => c.members.length && (!chamber || c.chamber === chamber)).map(c => ({ c, n: ours.filter(b => b.at.includes(c.code)).length, h: hs.find(h => h.by.includes(c.code)) })).sort((a, b) => b.n - a.n || !!b.h - !!a.h || (a.c.full < b.c.full ? -1 : 1));
+  const tail = t => { const w = t.split(' '), z = w.pop(); return `${esc(w.join(' '))} <span class="nb">${esc(z)}${line('next', 20)}</span>`; };     // the arrow never stands alone
+  const row = ({ c, n, h }) => { const chair = M.legislator(c.chairId), on = opened.has(c.code);
+    return `<section class="lg-com${n ? '' : ' idle'}"><h2><button type="button" class="lg-cname" ${does('leaf', 'committee', c.code)}>${tail(c.full)}</button></h2>
+      <p class="lg-chair">${chair ? `Chair <button type="button" class="lg-link" ${does('page', 'legislator', chair.id)}>${esc(chair.name)}</button>` : 'Chair not listed yet'}</p>
+      ${h ? `<button type="button" class="lg-hear" ${does('leaf', 'hearing', h.id)}><span>Next hearing</span> <b>${esc(M.when(h.at))}</b></button>` : '<p class="lg-hear none">No hearing set</p>'}
+      <p class="lg-n">${n ? `<b>${n}</b> <span>of our bills</span>` : '<span>None of our bills</span>'}</p>
+      <button type="button" class="lg-mem" aria-expanded="${on}" ${does('lgcom', c.code)}>${few(c.members.length, 'member')}${line('down', 20)}</button>
+      ${on ? `<ul class="lg-who">${c.members.map(id => { const l = M.legislator(id), role = c.chairId === id ? 'Chair' : c.vice === id ? 'Vice chair' : ''; return l ? `<li><button type="button" class="lg-link" ${does('page', 'legislator', id)}>${esc(l.name)}</button>${role ? ` <span>${role}</span>` : ''}</li>` : ''; }).join('')}</ul>` : ''}</section>`; };
+  return `<div class="lg-coms">${all.map(row).join('')}</div>`;
+}
 function listHtml() {
   if (!M.legs().length) return none('No legislators are listed yet');
   // Yours to ask first, soonest first; then those who only hear a bill of yours.
@@ -43,8 +58,7 @@ function listHtml() {
   if (q) { const w = q.trim().toLowerCase(), hits = first(all); out.push(group(few(all.length, 'person', 'people'), '', hits.map(l => { if (hot.has(l.id)) return tile(hot.get(l.id)); const t = w.length > 2 && M.notesAbout(x => x.leg === l.id).find(x => x.text.toLowerCase().includes(w)); return cell(l, hot, null, t && t.said); }), all.length < 9 ? 'tiles' : '')); }
   else if (by === 'name') ['Senate', 'House'].forEach(c => { const l = all.filter(x => x.chamber === c); out.push(group(c, few(l.length, 'member'), l.map(x => cell(x, hot)))); });
   else if (by === 'island') M.ISLANDS.forEach(i => { const l = first(all.filter(x => x.island === i)); if (l.length) out.push(`<section class="lg-group"><div class="lab"><h2>${esc(i)}</h2><p>${i === 'Maui' ? 'with Molokaʻi and Lānaʻi<br>' : ''}${few(l.length, 'member')}</p></div><div><div class="lg-grid mixed">${l.map(at).join('')}</div></div></section>`); });
-  else { const bills = M.bills().filter(b => b.stage === 'second'), cs = M.committees().filter(c => c.members.length && (!chamber || c.chamber === chamber)).map(c => [c, bills.filter(b => b.position !== 'm' && b.at.includes(c.code)).length]).sort((a, b) => b[1] - a[1] || (a[0].full < b[0].full ? -1 : 1));
-    cs.forEach(([c, n]) => out.push(`<section class="lg-group lg-com"><div class="lab"><h2>${esc(c.full)}</h2>${n ? `<p>${few(n, 'bill')} of ours</p>` : ''}${c.chairId ? '' : '<p>Chair not listed yet</p>'}</div><div class="lg-names">${c.members.map(id => M.legislator(id) ? cell(M.legislator(id), hot, c.chairId === id ? 'Chair' : c.vice === id ? 'Vice chair' : '') : '').join('')}</div></section>`)); }
+  else out.push(committees());
   return out.join('');
 }
 APP.views.legislators = { draw(el) {
@@ -60,7 +74,7 @@ APP.views.legislators = { draw(el) {
   if (id) { const t = $$('[data-do]', box).find(x => [x.dataset.do, x.dataset.a, x.dataset.b].join() === id); if (t) t.focus({ preventScroll: true }); }
 } };
 const top = () => { const b = $('#v-legislators .pg'); if (b) b.scrollTop = 0; };
-Object.assign(APP.verbs, { lgby: k => { by = k; top(); APP.draw(); }, lgin: k => { chamber = k || ''; top(); APP.draw(); }, lgclear: () => { q = ''; APP.draw(); $('#lg-q').focus(); },
+Object.assign(APP.verbs, { lgcom: c => { opened.has(c) ? opened.delete(c) : opened.add(c); APP.draw(); }, lgby: k => { by = k; top(); APP.draw(); }, lgin: k => { chamber = k || ''; top(); APP.draw(); }, lgclear: () => { q = ''; APP.draw(); $('#lg-q').focus(); },
   // From a stand just set: the note box, already about that bill.
   saidit: (n, id) => { K.drafts[`talk:${id}:bill`] = n; APP.draw(); K.land(`[data-draft="${CSS.escape('talk:' + id)}"]`); } });
 
@@ -72,7 +86,17 @@ function ask(x, id, big) {
   return `<section class="pn-ask ${tone}${big ? ' big' : ''}">${big ? `<h3>${says}</h3>` : ''}<div class="pn-say">${big ? '' : `<h3>${says}</h3>`}<p class="pn-bill"><button type="button" class="p-go" ${does('leaf', 'bill', b.number)}>${K.named(b.number)}</button></p>${other.length ? `<p>Chaired together with ${other.map(l => `<button type="button" class="p-go" ${does('leaf', 'legislator', l.id)}>${nb(esc(l.name))}</button>`).join(' and ')}</p>` : ''}${big ? '' : `<p>${x.done ? `Stops ${M.date(x.stops)}` : `${free ? 'Ask for a ' + t + ' by' : 'By'} ${M.when(x.by)}`}</p>`}</div>${big ? `<div class="pn-by">${K.page(x.done ? x.stops : x.by)}<p><b>${x.done ? `Stops ${M.date(x.stops)}` : `By ${M.when(x.by)}`}</b><br>${x.done ? 'without an answer' : `Or it stops ${M.date(x.stops)}`}</p></div>` : ''}${act ? `<div class="pn-do">${act}</div>` : ''}</section>`;
 }
 // The sheet: each of our bills with them, what happens to it next, and where they stand on it.
-const sheetRow = (x, id, says) => { const n = x.bill.number, key = `${n}|${id}`, s = M.stance(n, id); return P.row(`<button type="button" class="p-go" ${does('leaf', 'bill', n)}>${K.named(n)}</button><p>${says}${x.bill.position < 0 ? '. We oppose it' : ''}</p>${P.just === key && s ? `<button type="button" class="pn-add" ${does('saidit', n, id)}>${line('pen', 24, 2.6)}What did they say?</button>` : ''}`, n, id); };
+// On the phone each bill has one button that says the stand in words; it opens the five choices.
+let standing = null;
+const added = (key, n, id) => P.just === key && M.stance(n, id) ? `<button type="button" class="pn-add" ${does('saidit', n, id)}>${line('pen', 24, 2.6)}What did they say?</button>` : '';
+const about = (x, says) => `<button type="button" class="p-go" ${does('leaf', 'bill', x.bill.number)}>${K.named(x.bill.number)}</button><p>${says}${x.bill.position < 0 ? '. We oppose it' : ''}</p>`;
+const sheetRow = (x, id, says) => { const n = x.bill.number, key = `${n}|${id}`;
+  if (!APP.phone.matches) return P.row(`${about(x, says)}${added(key, n, id)}`, n, id);
+  const s = M.stance(n, id), v = s ? s.v : 0, on = standing === key, set = s ? `${s.who === M.me() ? 'You' : s.who || 'Somebody'}, ${M.dayOf(s.at) >= -1 ? M.day(s.at) : M.date(s.at).replace(/^\w+ /, '')}` : '';
+  return `<div class="ct-row pn-row"><div class="ct-who">${about(x, says)}</div><button type="button" class="pn-stand${v ? ' set' : ''}" aria-expanded="${on}" ${does('pnstand', key)}><span><b>${M.STANCE[v]}</b>${set ? ` <span>${esc(set)}</span>` : ''}</span>${line('down', 20)}</button>${on ? `<div class="pn-five" role="group" aria-label="Where they stand on ${esc(n)}">${[2, 1, 0, -1, -2].map(k => `<button type="button" aria-pressed="${k === v}" ${does('pnpick', key, k)}>${M.STANCE[k]}</button>`).join('')}</div>` : ''}${added(key, n, id)}</div>`; };
+const backTo = key => { const b = $(`.view:not([hidden]) [data-do=pnstand][data-a="${CSS.escape(key)}"]`); if (b) b.focus({ preventScroll: true }); };
+APP.verbs.pnstand = key => { standing = standing === key ? null : key; APP.draw(); backTo(key); };
+APP.verbs.pnpick = async (key, v) => { standing = null; await APP.verbs.stance(key, v); APP.draw(); backTo(key); };
 // A finance chair has sixty bills in front of them: the first part is shown, the rest is a press away.
 let whose = null, more = {};
 const more1 = (key, label) => `<button type="button" class="btn small second pn-all" aria-expanded="${!!more[key]}" ${does('pnmore', key)}>${label}</button>`;
@@ -87,9 +111,9 @@ function reach(l) {
 APP.views.legislator = { draw(el) {
   const id = String(APP.arg || ''), l = M.legislator(id);
   if (!l) return P.draw(el, P.back('Legislators'), `<div class="pg-lost"><h1 class="d">No legislator here is called “${esc(id)}”</h1><button type="button" class="btn main" ${does('go', 'legislators')}>See all legislators${line('next', 28)}</button></div>`);
-  if (whose !== id) { whose = id; more = {}; }
-  const talks = F.legTalks(id), r = M.raise(id), notes = M.notesAbout(t => t.leg === id), intro = M.introduced(id), mine = r.asks.filter(x => x.job && M.has(x.job) && !x.done), first = mine[0] || r.asks[0], others = r.asks.filter(x => x !== first);
-  // Those we only watch: kept apart, behind their count.
+  if (whose !== id) { whose = id; more = {}; standing = null; }
+  const talks = F.legTalks(id), r = M.raise(id), notes = M.notesAbout(t => t.leg === id), intro = M.introduced(id), mine = r.asks.filter(x => x.job && M.has(x.job) && !x.done), many = r.asks.length + r.votes.length + r.rest.length > 8, first = mine[0] || (many ? null : r.asks[0]), others = (many ? mine : r.asks).filter(x => x !== first);
+  // Those we monitor: kept apart, behind their count.
   const watched = M.bills().filter(b => b.position === 'm' && b.stage === 'second' && b.at.some(c => l.on.includes(c))).map(b => ({ bill: b }));
   // The one large line: what they can do for us.
   const wait = r.asks.filter(x => !x.done), h = r.votes[0], kinds = new Set(wait.map(x => x.vote)), all = r.asks.length + r.votes.length + r.rest.length;
@@ -108,11 +132,15 @@ APP.views.legislator = { draw(el) {
   const head = `<header class="pn-head"><div><h1 class="d">${esc(l.name)}</h1>${l.on.length ? `<p class="pn-role">${esc(M.roleOf(l))}</p>` : ''}<p>${esc(where)}</p>${room}</div>${reach(l)}</header>`;
   const say = x => x.h ? `Hears it ${atWhen(x.h.at)}, ${esc(M.roomSay(x.h))}` : x.by ? (x.done ? `Asked for ${x.vote ? 'a vote' : 'a hearing'}, no answer yet` : `Ask for ${x.vote ? 'a vote' : 'a hearing'} ${nb('by ' + M.date(x.by))}`) : String(K.next(x.bill.number) || M.answer(x.bill.number).where).replace(/by \w+ \d+ \w+/, t => nb(t));
   const day = x => x.h ? x.h.at : x.by || 9e3, rows = r.asks.concat(r.votes, r.rest).sort((x, y) => day(x) - day(y));
-  const cards = more.asks ? others : others.slice(0, 4), shown = more.rows ? rows : rows.slice(0, 40), introduced = more.intro ? intro : intro.slice(0, 12);
+  const cards = more.asks ? others : others.slice(0, 4), shown = many ? rows.slice(0, 5) : rows, introduced = more.intro ? intro : intro.slice(0, 12);
   const sheet = (list, fn) => list.map(x => sheetRow(x, id, fn(x))).join('');
+  // Past the first five, a chair's bills fold under whoever leads them.
+  const by = new Map(); rows.slice(shown.length).forEach(x => { const k = M.isLead(x.bill) ? M.me() : x.bill.leads[0] || ''; if (!by.has(k)) by.set(k, []); by.get(k).push(x); });
+  const rank = k => !k ? 0 : k === M.me() ? 1 : 2, folds = [...by.keys()].sort((a, b) => rank(a) - rank(b) || a.localeCompare(b)).map(k => { const l = by.get(k), on = !!more['lead:' + k];
+    return `<button type="button" class="pn-fold" aria-expanded="${on}" ${does('pnmore', 'lead:' + k)}><span><b>${!k ? 'Nobody leads' : k === M.me() ? 'You lead' : `${esc(k)} leads`}</b> ${l.length} more</span>${line('down', 24)}</button>${on ? sheet(l, say) : ''}`; }).join('');
   const committees = l.on.slice().sort((a, b) => (b === l.chairs) - (a === l.chairs)).map(c => { const x = M.committee(c); return `<button type="button" class="p-one-said pn-com" ${does('leaf', 'committee', c)}><b>${esc(x.name)}</b> <span>${x.chairId === id ? 'Chair' : x.vice === id ? 'Vice chair' : ''}</span>${line('next', 24)}</button>`; }).join('');
-  P.draw(el, P.back('Legislators') + P.link(), `${head}<div class="pg-two"><div class="pn-main"><h2 class="d pn-answer${rows.length ? '' : ' none'}">${answer}</h2>${near1}${today}${first ? ask(first, id, true) : ''}${others.length ? `<div class="pn-more">${cards.map(x => ask(x, id)).join('')}</div>${others.length > 4 ? more1('asks', more.asks ? 'Show fewer requests' : `Show all ${others.length + 1} requests`) : ''}` : ''}
-    ${rows.length || watched.length ? `<section class="pn-sheet">${P.heads('<h2 class="pg-h">Where they stand</h2>')}${sheet(shown, say)}${rows.length > 40 ? more1('rows', more.rows ? 'Show fewer bills' : `Show all ${rows.length} bills`) : ''}${watched.length ? `${more1('watch', more.watch ? 'Hide the bills we only watch' : `Show ${few(watched.length, 'bill')} we only watch`)}${more.watch ? sheet(watched, x => `We only watch it. ${String(K.next(x.bill.number))}`) : ''}` : ''}</section>` : ''}
+  P.draw(el, P.back('Legislators') + P.link(), `${head}<div class="pg-two"><div class="pn-main"><h2 class="d pn-answer${rows.length ? '' : ' none'}">${answer}</h2>${near1}${today}${first ? ask(first, id, true) : ''}${others.length ? `<div class="pn-more">${cards.map(x => ask(x, id)).join('')}</div>${others.length > 4 ? more1('asks', more.asks ? 'Show fewer' : `Show ${others.length - 4} more requests`) : ''}` : ''}
+    ${rows.length || watched.length ? `<section class="pn-sheet">${APP.phone.matches ? '<h2 class="pg-h">Where they stand</h2>' : P.heads('<h2 class="pg-h">Where they stand</h2>')}${sheet(shown, say)}${folds}${watched.length ? `${more1('watch', more.watch ? 'Hide the bills we monitor' : `Show ${few(watched.length, 'bill')} we monitor`)}${more.watch ? sheet(watched, x => `We monitor it. ${String(K.next(x.bill.number))}`) : ''}` : ''}</section>` : ''}
     ${intro.length ? `<section class="pn-intro"><h2 class="pg-h">Introduced</h2><div class="p-said-list">${introduced.map(b => `<button type="button" class="p-one-said" ${does('leaf', 'bill', b.number)}><span class="nb">${esc(b.number)}</span> <b>${esc(b.name)}</b> <span>${b.stage === 'stopped' ? 'Stopped' : ''}</span>${line('next', 24)}</button>`).join('')}</div>${intro.length > 12 ? more1('intro', more.intro ? 'Show fewer' : `Show all ${intro.length}`) : ''}</section>` : ''}</div>
     <aside class="pn-side"><section class="pn-notes"><h2 class="pg-h">Notes</h2>${talks === undefined ? '<p class="p-none">The notes could not be loaded. Try again in a minute.</p>' : ''}${K.talkBox('talk:' + id, { leg: id })}${K.notesOf(notes, 'leg')}</section><section><h2 class="pg-h">Committees</h2>${committees ? `<div class="p-said-list">${committees}</div>` : `<p class="p-none pn-nocom">${unposted() ? NOTYET : 'No committees are listed for them.'}</p>`}</section></aside></div>`);
 } };

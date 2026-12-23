@@ -35,9 +35,17 @@
 .lg-one:hover{background:var(--field)}.lg-one:active{background:var(--field-lift)}
 .lg-have b{font-size:inherit;line-height:inherit}.lg-have:empty{display:none}.lg-said{color:var(--ink);font-size:var(--t2);line-height:23px;margin-top:2px}
 .tiles .lg-one{margin:0;box-shadow:inset 0 0 0 1px var(--line);border-radius:0 32px 32px 0;padding:18px 20px 20px}.tiles .lg-one b{font-size:var(--t4);line-height:1.15}
-.lg-names{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:0 var(--s4)}
-.lg-one.bare{padding-block:10px}.lg-names{align-content:start}
-.lg-com+.lg-com{margin-top:24px}
+.lg-coms{display:grid}
+.lg-com{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1.25fr) minmax(0,1fr) 128px 128px;grid-template-areas:"name chair hear n mem" "who who who who who";column-gap:var(--s4);align-items:center;padding:12px 0;border-top:1px solid var(--line);line-height:1.35}
+.lg-com:first-child{border-top:0;padding-top:0}
+.lg-com h2{grid-area:name;font-size:var(--t3);line-height:1.2}
+.lg-cname{font-weight:700;text-align:left;min-height:44px;border-radius:var(--s1)}.lg-cname svg{display:inline-block;vertical-align:-4px;margin-left:2px}
+.lg-chair{grid-area:chair;color:var(--quiet)}.lg-chair .lg-link{color:var(--ink)}
+.lg-link{font-weight:600;text-align:left;text-decoration:underline;text-underline-offset:4px;text-decoration-color:color-mix(in srgb,var(--ink) 30%,transparent);border-radius:var(--s1);min-height:32px}.lg-link:hover{text-decoration-color:currentColor}
+.lg-hear{grid-area:hear;justify-self:start;display:grid;text-align:left;border-radius:var(--s2);color:var(--sea)}button.lg-hear{background:var(--shore);padding:6px 12px;min-height:44px}button.lg-hear:hover{background:color-mix(in oklab,var(--shore) 84%,var(--sea) 12%)}.lg-hear.none{color:var(--quiet)}
+.lg-n{grid-area:n;color:var(--quiet)}.lg-n b{font-size:var(--t4);color:var(--ink)}
+.lg-mem{grid-area:mem;justify-self:end;display:inline-flex;align-items:center;gap:var(--s1);min-height:44px;color:var(--quiet);white-space:nowrap;border-radius:var(--s1)}.lg-mem:hover{color:var(--ink)}.lg-mem[aria-expanded=true] svg{rotate:180deg}
+.lg-who{grid-area:who;list-style:none;margin:var(--s2) 0 0;padding:var(--s3) var(--s4);display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:var(--s1) var(--s4);background:var(--field);border-radius:0 var(--r2) var(--r2) 0}.lg-who span{color:var(--quiet);font-size:var(--t1)}
 .lg-none{display:grid;justify-items:start;gap:var(--s5);padding:8vh 0 0 calc(var(--gutter) + var(--s5))}.lg-none h1{font-size:var(--t5b)}
 }
 @media (max-width:1360px),(max-height:840px){#v-legislators{.lg{padding-top:14px}.lg-tile{padding:14px 16px 16px;border-radius:0 28px 28px 0}}}
@@ -86,8 +94,16 @@
 .pn-notes .p-talk select{background-color:var(--white)}
 @media (max-width:1360px),(max-height:840px){#v-legislator .pn-head{column-gap:var(--s6)}}
 
+#v-legislator{
+.pn-fold{display:flex;align-items:center;justify-content:space-between;gap:var(--s3);width:100%;min-height:52px;text-align:left;font-size:var(--t2);border-top:1px solid var(--line);border-radius:var(--s1)}.pn-fold:hover{background:var(--field)}.pn-fold[aria-expanded=true] svg{rotate:180deg}
+.pn-stand{display:flex;align-items:center;justify-content:space-between;gap:var(--s3);min-height:48px;padding:8px 14px;text-align:left;background:var(--field);border-radius:0 var(--r2) var(--r2) 0;line-height:1.3}
+.pn-stand span span{color:var(--quiet);font-weight:400;font-size:var(--t1)}.pn-stand[aria-expanded=true] svg{rotate:180deg}
+.pn-stand.set{background:var(--shore)}
+.pn-five{display:grid;gap:var(--s1)}.pn-five button{min-height:48px;padding:0 14px;text-align:left;border-radius:var(--r3);box-shadow:inset 0 0 0 1px var(--line);background:var(--white)}.pn-five [aria-pressed=true]{background:var(--ink);color:var(--white);font-weight:700}
+}
+
 /* real data: long towns and titles break instead of pushing a column wider */
-#v-legislators{.lg-one,.lg-tile,.lab{min-width:0;overflow-wrap:anywhere}.lg-note{color:var(--quiet);font-size:var(--t2);margin:0 0 var(--s5) calc(var(--gutter) + var(--s5))}}
+#v-legislators{.lg-one,.lg-tile,.lab,.lg-com>*{min-width:0;overflow-wrap:anywhere}.lg-note{color:var(--quiet);font-size:var(--t2);margin:0 0 var(--s5) calc(var(--gutter) + var(--s5))}}
 #v-legislator{.pn-all{margin-top:var(--s4)}.pn-nocom{margin-top:var(--s3)}.pn-call.none{display:block}}
 /* an address too long to share its line with Email: the button goes under it */
 @media (min-width:1000px){#v-legislator .pn-call.long .btn{grid-area:auto;grid-column:1/-1;justify-self:start;margin-top:var(--s3)}}
@@ -104,13 +120,18 @@
   .lg{flex:1 1 0;min-height:0;margin:0;padding:12px 16px 32px;overflow:hidden auto}
   .lg-group{display:block}.lg-group+.lg-group{margin-top:28px}
   .lab h2{padding-top:0}.lab{margin-bottom:var(--s3)}
-  .lg-grid,.lg-grid.tiles,.lg-names{grid-template-columns:minmax(0,1fr)}
+  .lg-grid,.lg-grid.tiles{grid-template-columns:minmax(0,1fr)}
+  .lg-coms{gap:var(--s3)}
+  .lg-com,.lg-com:first-child{grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"name name" "chair chair" "hear hear" "n mem" "who who";row-gap:2px;padding:10px 14px;border:1px solid var(--line);border-radius:0 24px 24px 0}
+  .lg-com.idle{grid-template-areas:"name name" "chair chair" "hear hear" "n mem" "who who"}
+  .lg-link,.lg-cname{min-height:44px}
+  .lg-hear.none{padding:4px 0}
+  .lg-who{grid-template-columns:minmax(0,1fr);gap:0;padding:4px 12px}
   .lg-grid{gap:0}.lg-grid.tiles{gap:var(--s3);margin:0}
   .lg-grid.mixed .lg-tile{grid-row:auto;margin:var(--s2) 0}
   .lg-tile,.tiles .lg-tile{padding:14px 16px 16px;border-radius:0 24px 24px 0}
   .lg-one{margin:0;padding:12px 0;min-height:48px;border-radius:0;border-bottom:1px solid var(--line)}
   .tiles .lg-one{padding:14px 16px;border-bottom:0}
-  .lg-com+.lg-com{margin-top:28px}
   .lg-note{margin:0 0 var(--s4)}
   .lg-none{padding:6vh 0 0}.lg-none h1{font-size:var(--t5b)}
   }

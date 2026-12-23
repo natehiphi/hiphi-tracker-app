@@ -156,7 +156,7 @@
 .nx-loud:not(:empty){margin-bottom:var(--s2)}
 .nx-urgent>.g{left:-32px;border-radius:0 var(--r2) var(--r2) 0}
 .nx-urgent>.in{height:auto;padding:var(--s3) var(--s2) 13px 0;line-height:22px}
-.nx-urgent b{display:block;font-size:var(--t3);line-height:26px}.nx-urgent .cover span{font-weight:650;white-space:nowrap}
+.nx-urgent b{display:block;font-size:var(--t3);line-height:26px}.nx-urgent .in>span{display:block}.nx-what{margin-top:2px;font-weight:650;text-wrap:balance}.nx-more-late{margin-top:8px;padding-top:8px;border-top:1px solid color-mix(in srgb,var(--ink) 22%,transparent)}
 
 /* just approved: the field rests in green until the next one is asked for */
 .nx-held .acts>i{height:60px}
@@ -250,3 +250,9 @@
 #v-next-up .nx-ended .nx-out>.in{display:grid;height:100%;grid-template-columns:minmax(0,440px)}
 /* Asked, no answer yet: the words are longer, so they get the whole width, on one line; the rest keeps its place. */
 #v-next-up .nx-ended .nx-out.sea>.in{grid-template-columns:minmax(0,1fr)}#v-next-up .nx-ended .nx-out.sea h1{white-space:nowrap}#v-next-up .nx-out.sea .doing{max-width:440px}
+/* a laptop at 125% or 150%: the margin is narrow, so its lines wrap, and a waiting row puts its time under its name instead of beside it */
+@media (min-width:1000px) and (max-width:1199px){#v-next-up{
+  & .foot button{white-space:normal;line-height:19px;font-size:15px;padding:6px 0;text-align:left}& .foot br{display:none}.nx-urgent b{font-size:17px;line-height:21px}.nx-urgent>.in{font-size:15px;line-height:19px}
+  .nx-row>.in{grid-template-columns:minmax(0,1fr);padding:0 12px 0 28px}.nx-row h2.d.d{grid-area:auto;font-size:17px;line-height:19px}.nx-row .name.name{grid-area:auto;font-size:14px;line-height:17px}
+  .nx-row .by{grid-area:auto;font-size:14px;line-height:17px;white-space:normal}.nx-row .by>*{display:inline;font-size:inherit!important}.nx-row .by span::after{content:" "}
+}}

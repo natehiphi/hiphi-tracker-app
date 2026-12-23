@@ -61,7 +61,7 @@ body{min-width:0}
   nav{position:fixed;inset:auto 0 0;height:var(--foot);padding:0 4px env(safe-area-inset-bottom);background:var(--white);border-top:1px solid var(--line);z-index:30;justify-content:space-between;gap:0}
   nav a,nav a[aria-current]{flex:1 1 0;height:64px;padding:9px 0 0;display:flex;flex-direction:column;align-items:center;gap:5px;font-size:12.5px;line-height:16px;font-weight:600;letter-spacing:0;background:none;color:var(--quiet);border-radius:var(--s3)}
   nav a[aria-current]{color:var(--ink);font-weight:750}
-  nav a i{width:44px;height:26px;border-radius:0 13px 13px 0;background:var(--field-lift);transition:background-color .15s}
+  nav a i{display:grid;place-items:center;width:52px;height:28px;border-radius:0 14px 14px 0;transition:background-color .15s}nav a svg{display:block}
   nav a[aria-current] i{background:var(--now)}
   main{grid-row:2}
   .view{padding:0;overflow-x:hidden}
@@ -88,8 +88,8 @@ body{min-width:0}
   #v-next-up>.side{display:contents}
   #v-next-up .nx-count{order:0;padding:2px 20px 10px;font-size:var(--t3)}
   #v-next-up .nx-count b{display:inline;font-size:var(--t5);margin:0 6px 0 0}
-  #v-next-up .nx-loud{order:1;margin:0!important}
-  #v-next-up .stage{order:2;display:block;flex:none}
+  #v-next-up .stage{order:1;display:block;flex:none}
+  #v-next-up .nx-loud{order:2;margin:0!important}
   #v-next-up .past{order:3;margin-top:14px}
   #v-next-up .foot{order:4;margin:16px 20px 0!important}
   #v-next-up .foot button{min-height:44px}
@@ -105,6 +105,9 @@ body{min-width:0}
   #v-next-up .doing{display:block}#v-next-up .acts{margin-top:18px;gap:10px}#v-next-up .soft{margin-top:8px;gap:22px;flex-wrap:wrap}
   #v-next-up .sheet{margin-top:18px;max-height:none;--lead:18px;--read:17px}
   #v-next-up .words{overflow:visible;mask-image:none!important}
+  /* the letter to its first lines, so what comes after it is not a long way down; one press shows it all */
+  #v-next-up .nx-fold .words{max-height:176px;overflow:hidden;mask-image:linear-gradient(#000 calc(100% - 56px),transparent)!important}
+  .nx-read{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;min-height:52px;padding:0 var(--lead);text-align:left;font-size:var(--t2);font-weight:700;color:var(--ink);border-top:1px solid var(--line)}
   #v-next-up .hear{min-height:60px}
   #v-next-up .nx-side{margin-top:10px}
   #v-next-up .nx-rows{display:block;margin:0;padding:0;overflow:visible;border-radius:0}
@@ -117,7 +120,7 @@ body{min-width:0}
   #v-next-up .others>.in,#v-next-up .others:is(.nx-line,.nx-flat)>.in{height:auto;min-height:64px;padding:14px 20px;justify-content:center}
   #v-next-up .others.nx-line .cover{font-size:var(--t3)}
   #v-next-up .nx-urgent>.g,#v-next-up .past .g{left:0}#v-next-up .nx-urgent>.in,#v-next-up .past .in{padding-left:20px;padding-right:18px}
-  #v-next-up .nx-urgent{margin-bottom:10px}#v-next-up .nx-too{margin:0 20px 10px;min-height:44px}
+  #v-next-up .nx-urgent{margin-top:10px}#v-next-up .nx-too{margin:10px 20px 0;min-height:44px}
   #v-next-up .past button{min-height:44px}
   #v-next-up .choose .man{min-height:52px;padding-block:7px}#v-next-up .choose .stand button{height:52px}
   #v-next-up .filed{padding:26px 20px;font-size:var(--t7)}#v-next-up .filed svg{width:96px;height:96px}
@@ -134,8 +137,8 @@ body{min-width:0}
 @media (min-width:1000px) and (max-width:1240px){.lg-one .nb{white-space:normal}}
 @media (max-width:1240px){#leaf .p-chairs{display:block}#leaf .p-chair{display:block}#leaf .p-chair+.p-chair{margin-top:var(--s5);padding-top:var(--s4);border-top:1px solid color-mix(in srgb,currentColor 30%,transparent)}#leaf .p-chairs:not(.p-one) .p-call p+p{font-size:var(--t2)}}
 @media (max-width:999px){#v-next-up .name button,.is-bill button,#page .p-go,#page .k-diff{position:relative}#v-next-up .name button::before,#page .p-go::before,#page .k-diff::before{content:"";position:absolute;inset:-12px -4px}}
-/* phone: who is behind: the words get the whole width, the nudge its own row. A link at the end of a sentence keeps the sentence's own line, and is a thumb's height to press. */
-@media (max-width:999px){#leaf .p-late:not(.p-first){grid-template-columns:72px minmax(0,1fr);gap:var(--s3) var(--s4)}#leaf .p-late:not(.p-first)>:is(.btn,.p-did){grid-column:1/-1;width:100%;height:48px;justify-content:center}
+/* phone: a link at the end of a sentence keeps the sentence's own line */
+@media (max-width:999px){
   #page .bp-about .bp-text{display:inline;min-height:0;padding:0;line-height:inherit}}
 /* a line that stays (offline, or the tracker does not answer) has its own strip, so it never lies over a button */
 #undo.stay{left:0!important;right:0;bottom:0;translate:none;max-width:none!important;width:100%;min-height:48px;border-radius:0;justify-content:center;box-shadow:none}
@@ -146,3 +149,5 @@ body:has(#undo.stay:not([hidden])) :is(#page,#leaf){height:calc(100dvh - 48px)}
 /* phone, the quiet months: the green field has the whole page, and the clock rises only as far as the words leave room */
 @media (max-width:999px){#v-next-up .nx-ended .open.nx-quiet[data-k=all]{height:calc(100dvh - var(--top) - var(--foot));min-height:460px}#v-next-up .nx-quiet .dawn svg{bottom:-62vw}#v-next-up .nx-quiet>.in{position:relative;z-index:1}}
 @media (min-width:600px) and (max-width:999px){#v-next-up .nx-quiet .dawn svg{width:72vw;bottom:-36vw}}
+/* phone, while somebody types: the panel scrolls as one, and the bar of places leaves the room to the keyboard */
+@media (max-width:999px){.typing nav{display:none}.typing #leaf{display:block;overflow-y:auto}.typing #leaf .leaf-body{overflow:visible;height:auto}.typing #leaf .p-foot{position:static}.p-three kbd{display:none}}
