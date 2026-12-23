@@ -17,11 +17,14 @@ export async function load() {
 }
 /** again(): everything at once, whoever is typing: after an answer was lost, what is on the page must be what was saved */
 export async function again() { for (let i = 0; going && i < 50; i++) await new Promise(r => setTimeout(r, 200)); going = true; try { const from = new Date(Date.now() - 5e3).toISOString(), bad = await load(); whole = last = Date.now(); at = from; return bad; } finally { going = false; } }
+// A whole load takes a while, and somebody may save something meanwhile. What was saved is newer than what was read, so it is read once more before anything is drawn. Four seconds at most: the next look brings it too.
+const pause = ms => new Promise(r => setTimeout(r, ms));
+const newer = async busy => { for (let i = 0; i < 40 && busy(); i++) await pause(100); await Promise.race([DB.pollChanges().catch(e => console.warn('newer:', e?.message || e)), pause(4000)]); };
 /** look(draw, busy, back): reads what is new; draw() when anything is. busy() true: somebody is typing or saving, so a whole load waits. It answers 'ok', or 'stale' when it could not read. */
 export async function look(draw, busy, back) {
   if (DEMO || !S.session || going || document.visibilityState !== 'visible') return ''; going = true;
   try {
-    const age = Date.now() - whole; if ((age > 15 * 6e4 || (back && age > 5 * 6e4)) && !busy()) { const from = new Date(Date.now() - 5e3).toISOString(), bad = await load(); draw(); if (bad.length) return 'stale'; whole = last = Date.now(); at = from; return 'ok'; }
+    const age = Date.now() - whole; if ((age > 15 * 6e4 || (back && age > 5 * 6e4)) && !busy()) { const from = new Date(Date.now() - 5e3).toISOString(), bad = await load(); await newer(busy); draw(); if (bad.length) return 'stale'; whole = last = Date.now(); at = from; return 'ok'; }
     const since = at, next = new Date(Date.now() - 5e3).toISOString(); let changed = await DB.pollChanges();
     const [lead, say, asks] = await Promise.all([allRows(o => S.supa.from('bill_assignments').select('bill_id,advocate_id,is_lead', o).order('bill_id').order('advocate_id')), S.supa.from('bill_messages').select('*').gt('created_at', since).order('created_at'), S.supa.from('legislator_notes').select('id,legislator_id,bill_id,advocate_id,body,answer,committee,created_at').not('answer', 'is', null).gt('created_at', since)]);
     if (!lead.error) { const m = {}; (lead.data || []).forEach(r => (m[r.bill_id] = m[r.bill_id] || []).push(r.advocate_id)); const key = o => Object.keys(o).filter(k => o[k].length).sort().map(k => [k, [...o[k]].sort()]); if (!same(key(m), key(S.assignments || {}))) { S.assignments = m; changed = true; } }
