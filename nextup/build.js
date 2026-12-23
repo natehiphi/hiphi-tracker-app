@@ -154,7 +154,7 @@ function jobsOf(bills, hearings) {
     // A letter that nobody would write: somebody who can approve chooses who does. Whoever is chosen leads the bill, and the letter is theirs.
     if (!who.length && /^(write|fix)$/.test(kind)) { kind = 'assign'; who = approvers(null, more.h); if (!who.length) who = signOff().filter(a => a.is_admin).map(a => a.id); }
     const j = Object.assign({ id: '', bill: b.number, b, kind, ids: who, team: null, cap: null, approved: null, comment: null, done: null, soon: false, behind: false, late: false }, more);
-    if (!j.done) { const g0 = store.given[j.id], g = g0 && g0.kind === kind ? g0 : store.given['next:' + j.id], s = store.begun[j.id]; if (can.give && g && g.kind === kind) { j.ids = [g.to]; j.gave = nameOfId(g.by); } else if (can.begin && s && s.kind === kind) j.ids = [s.by]; }
+    if (!j.done) { const g0 = store.given[j.id], g = g0 && g0.kind === kind ? g0 : store.given['next:' + j.id], s = store.begun[j.id]; if (can.give && g && (g.kind === kind || (g.kind === 'file' && kind === 'late'))) { j.ids = [g.to]; j.gave = nameOfId(g.by); } else if (can.begin && s && s.kind === kind) j.ids = [s.by]; }
     // Nobody is behind on what could not have been done: a hearing posted after the time to hand a letter on, or after the Capitol's deadline.
     const up = j.h && (j.h.notice_posted_at || j.h.created_at) ? toT(j.h.notice_posted_at || j.h.created_at) : -1e9, dl = j.h?.testimony_deadline ? toT(j.h.testimony_deadline) : j.cap;
     if (HAND[kind] && !j.done && !j.late) { const t = toT(handTime(toMs(j.cap), HAND[kind])); if (t > T0) j.team = t; else if (up < t) { j.behind = true; j.missed = t; } }
