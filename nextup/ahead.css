@@ -32,7 +32,7 @@
 #v-ahead .ah>.ah-none{grid-column:1/-1;padding-left:calc(var(--gutter) + var(--s5))}
 
 /* Phone: one deadline under another; the letters that may come follow. */
-@media (max-width:820px){
+@media (max-width:999px){
 #v-ahead{grid-template-columns:minmax(0,1fr);grid-template-rows:48px minmax(0,1fr);column-gap:0;padding:0}
 #v-ahead>.pick{grid-area:1/1;margin:0;padding:2px 8px 0;height:48px}
 #v-ahead .pick button{height:44px;line-height:44px;padding:0 12px}

@@ -33,12 +33,12 @@ a.man{display:block}
 
 /* ---------- narrower than a laptop window: the same page, a little tighter ---------- */
 body{min-width:0}
-@media (max-width:1180px) and (min-width:821px){
-  :root{--gutter:120px}header{column-gap:var(--s4);padding:0 24px}nav a{font-size:var(--t3);padding:0 12px}.view{padding:0 24px 24px;column-gap:var(--s4)}.find{width:100%}.who.team span{display:none}
+@media (max-width:1180px) and (min-width:1000px){
+  :root{--gutter:120px}header{column-gap:var(--s4);padding:0 32px 0 24px}nav a{font-size:var(--t3);padding:0 12px}.view{padding:0 32px 24px 24px;column-gap:var(--s4)}.find{width:100%}.who.team span{display:none}
   #v-next-up{--col:236px;--many:260px;--do:248px}
 }
 /* a low window scrolls rather than squeezes */
-@media (max-height:640px) and (min-width:821px){body{overflow:auto}}
+@media (max-height:640px) and (min-width:1000px){body{overflow:auto}}
 
 /* ---------- the phone: one column, five places along the foot, every panel a whole page ---------- */
 /* other bills in the same email */
@@ -46,7 +46,7 @@ body{min-width:0}
 .k-also button{display:flex;align-items:center;justify-content:space-between;gap:var(--s3);min-height:44px;padding:var(--s1) var(--s3);text-align:left;border-radius:var(--s2);background:var(--field);font:inherit;font-weight:650;color:var(--ink)}
 .k-also button[aria-pressed=true]{background:color-mix(in srgb,var(--leaf) 16%,#fff)}.k-also button svg{flex:none}
 .p-mail .k-also{margin-top:0;border-top:0;padding-block:var(--s4) var(--s5)}.p-mail .k-also button{background:#fff}.p-mail .k-also button[aria-pressed=true]{background:color-mix(in srgb,var(--leaf) 16%,#fff)}
-@media (max-width:820px){
+@media (max-width:999px){
   :root{--t1:14px;--t2:16px;--t3:18px;--t4:21px;--t5:27px;--t5b:32px;--t6:38px;--t7:44px;--s6:22px;--s7:20px;--r:30px;--r2:20px;--gutter:0px;--top:60px;--foot:calc(64px + env(safe-area-inset-bottom))}
   html,body{overflow:hidden}
   #page{height:100dvh;min-height:0;grid-template-rows:var(--top) minmax(0,1fr) var(--foot)}
@@ -56,7 +56,6 @@ body{min-width:0}
   header .find{position:static;width:auto}
   header .who{height:48px;min-width:44px;padding:0 8px;justify-content:center}.who.team span{display:none}#me .i{display:none}
   .who.word{height:44px;padding:0 10px 0 6px}header .mine:has(#word:not([hidden])) #me span{display:none}
-  #leaf .p-chairs{display:block}#leaf .p-chair{display:block}#leaf .p-chair+.p-chair{margin-top:var(--s5);padding-top:var(--s4);border-top:1px solid color-mix(in srgb,currentColor 30%,transparent)}#leaf .p-chairs:not(.p-one) .p-call p+p{font-size:var(--t2)}
   nav{position:fixed;inset:auto 0 0;height:var(--foot);padding:0 4px env(safe-area-inset-bottom);background:var(--white);border-top:1px solid var(--line);z-index:30;justify-content:space-between;gap:0}
   nav a,nav a[aria-current]{flex:1 1 0;height:64px;padding:9px 0 0;display:flex;flex-direction:column;align-items:center;gap:5px;font-size:12.5px;line-height:16px;font-weight:600;letter-spacing:0;background:none;color:var(--quiet);border-radius:var(--s3)}
   nav a[aria-current]{color:var(--ink);font-weight:750}
@@ -128,5 +127,8 @@ body{min-width:0}
   .cover:focus-visible::after{border-radius:var(--s3)}
 }
 @media (max-width:380px){:root{--t7:40px}nav a,nav a[aria-current]{font-size:11.5px}}
-@media (max-width:820px){.p-pretend dl{grid-auto-rows:minmax(48px,auto);max-height:none}.p-pretend dl div{grid-template-columns:92px minmax(0,1fr);gap:var(--s2);padding-block:var(--s2)}.p-pretend dd{overflow-wrap:break-word}.pn-answer{font-size:min(var(--t6),9.2vw)}.p-mail textarea{min-height:320px}}
+@media (max-width:999px){.p-pretend dl{grid-auto-rows:minmax(48px,auto);max-height:none}.p-pretend dl div{grid-template-columns:92px minmax(0,1fr);gap:var(--s2);padding-block:var(--s2)}.p-pretend dd{overflow-wrap:break-word}#page #v-legislator .pn-answer{font-size:min(var(--t6),9.2vw)}.p-mail textarea{min-height:320px}}
 .p-to{display:grid;gap:var(--s1)}
+@media (min-width:1000px) and (max-width:1240px){.lg-one .nb{white-space:normal}}
+@media (max-width:1240px){#leaf .p-chairs{display:block}#leaf .p-chair{display:block}#leaf .p-chair+.p-chair{margin-top:var(--s5);padding-top:var(--s4);border-top:1px solid color-mix(in srgb,currentColor 30%,transparent)}#leaf .p-chairs:not(.p-one) .p-call p+p{font-size:var(--t2)}}
+@media (max-width:999px){#v-next-up .name button,.is-bill button,#page .p-go{position:relative}#v-next-up .name button::before,#page .p-go::before{content:"";position:absolute;inset:-12px -4px}}

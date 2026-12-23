@@ -28,7 +28,7 @@ const named = n => { const b = M.bill(n); return `${esc(b.name).replace(/e-cigar
 function band(j) {
   // Our position changed after the words were written: that is said before anything else.
   if (j.wrote !== undefined) return { tone: 'mate', text: `Written for “${M.POSITION[j.wrote]}”. Our position is now “${M.POSITION[M.bill(j.bill).position]}”.` };
-  if (j.kind === 'write' && j.ready) return { tone: 'quiet', text: 'Started for you. Not approved yet.' };
+  if (j.kind === 'write' && j.nodoc) return { tone: 'quiet', text: 'Not started yet.' }; if (j.kind === 'write' && j.ready) return { tone: 'quiet', text: 'Started for you. Not approved yet.' };
   if (j.kind === 'fix') return { tone: 'mate', text: j.comment?.by ? `${j.comment.by} asked for a change.` : 'It was sent back for a change.' };
   if (j.kind === 'approve' && M.has(j)) return { tone: 'quiet', text: j.fixed ? `${j.by} fixed it. Waiting for you.` : `${j.by} wrote it. Waiting for you.` };
   if (j.kind === 'approve') return j.fixed ? { tone: 'mate', text: `${j.by} fixed it. Waiting for ${M.has(j) ? 'you' : M.who(j)}.` } : { tone: 'mate', text: `${j.by === M.me() ? 'You' : j.by} wrote it. Waiting for ${M.has(j) ? 'you' : M.who(j)}.` };
