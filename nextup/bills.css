@@ -45,7 +45,7 @@
 .ln b{font-weight:650}
 .ln-nm{font-size:var(--t2);text-wrap:pretty}
 .ln-job{display:contents}.ln-who.wide{grid-column:3/5}.ln-who.all{grid-column:3/6}
-.ln :is(.ln-due,.ln-hear){white-space:nowrap}
+.ln :is(.ln-due,.ln-hear){white-space:nowrap}.ln-hear:has(.nb){white-space:normal}.ln-hear .nb{white-space:nowrap}
 .ln-hear{grid-column:5}
 .ln-hear.then b{font-weight:500}
 .ln:focus-visible{outline-offset:1px;z-index:1}
