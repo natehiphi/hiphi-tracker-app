@@ -362,7 +362,7 @@ function holderWords(d, b, h, st, ctx) {
   return '';
 }
 // Letters to borrow from (switch earlier-letters, R-434): a writer reuses what HIPHI already filed, so under this bill's own letters stand the
-// filed ones on its companions (same session) and then on other bills of its issues, newest first in each. A bill is read from S.bills, or live
+// filed ones on its companions (same session) and then on other bills of its issues, newest first in each, any that argue the other side last. A bill is read from S.bills, or live
 // from S.draftBills (DB.loadDraftHearings, bill.js): only one in S.bills has a page to link to. A letter whose bill is in neither is left out,
 // and one Google Doc is listed once, never one that is this bill's own.
 function earlierHTML(b) {
@@ -370,20 +370,22 @@ function earlierHTML(b) {
   const comps = new Set(companionsOf(b)), issues = new Set((S.billIssues || []).filter(x => x.bill_id === b.id).map(x => x.issue_id));
   const sib = new Set((S.billIssues || []).filter(x => issues.has(x.issue_id)).map(x => String(x.bill_id)));
   const when = d => String(d.filed_at || d.updated_at || d.created_at || '');
+  // the other side from ours: listed after the letters that argue our way, and said in words, so nobody borrows the wrong argument
+  const mine = POS_GROUP[b.position], against = c => ({ support: 'oppose', oppose: 'support' }[mine] || '-') === POS_GROUP[c.position];
   const found = Object.entries(S.drafts || {}).filter(([id]) => id !== String(b.id)).flatMap(([id, ds]) => {
     const page = (S.bills || []).find(x => String(x.id) === id), c = page || S.draftBills?.[id];
     if (!c) return [];
     const comp = c.session_year === b.session_year && comps.has(c.bill_number);
     return comp || sib.has(id) ? ds.filter(d => d.status === 'filed' && http(d.doc_url)).map(d => ({ d, c, page, comp })) : [];
-  }).sort((p, q) => q.comp - p.comp || when(q.d).localeCompare(when(p.d)));
+  }).sort((p, q) => against(p.c) - against(q.c) || q.comp - p.comp || when(q.d).localeCompare(when(p.d)));
   const seen = new Set((S.drafts?.[b.id] || []).map(d => d.doc_url)), rows = found.filter(r => !seen.has(r.d.doc_url) && seen.add(r.d.doc_url));
   if (!rows.length) return '';
   const items = rows.map(({ d, c, page, comp }) => {
     const name = `${esc(nameWords(c))} · ${esc(billNo(c))}`, cm = cmteRow(d.committee || draftHearing(d)?.committee, c) || 'A committee';
     const line = [comp ? 'Companion bill' : '', cm, `Filed${d.filed_at ? ` ${monD(d.filed_at)}` : ''}`].filter(Boolean).join(' · ');
-    // the other side from ours: said in words, so nobody borrows the wrong argument
-    const mine = POS_GROUP[b.position], theirs = POS_GROUP[c.position], against = { support: 'oppose', oppose: 'support' }[mine] === theirs && !!theirs;
-    const warn = against ? `<p class="b8-t b8-tn">HIPHI ${theirs}s that bill and ${mine}s this one.</p>` : '';
+    // a bill read on its own (S.draftBills) comes without its position: say it is not known here rather than let silence mean "same side"
+    const say = against(c) ? `HIPHI ${POS_GROUP[c.position]}s that bill and ${mine}s this one.` : 'position' in c ? '' : 'Check which side HIPHI took on that bill.';
+    const warn = say ? `<p class="b8-t b8-tn">${esc(say)}</p>` : '';
     return `<div class="b8-lm"><p class="b8-t">${page ? `<a href="#/bill/${esc(billRef(c))}">${name}</a>` : name}</p><p class="b8-s">${esc(line)}</p>${warn}<p class="b8-s">${ext(d.doc_url, 'Open the letter')}</p></div>`;
   });
   const n = rows.filter(r => r.comp).length, from = !n ? 'other bills in the same issue' : n < rows.length ? 'the companion and other bills in the same issue' : n > 1 && new Set(rows.map(r => r.c.id)).size > 1 ? 'the companion bills' : 'the companion bill';
