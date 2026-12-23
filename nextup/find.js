@@ -15,13 +15,14 @@ const notesByLeg = () => { const m = new Map(); M.notesAbout(t => t.leg).forEach
 
 // ---------- the pages and panels that can be asked for ----------
 const PLACES = [
+  ['other', 'Other possible action items', () => '', 'other possible action items ideas what else spare time'],
   ['alerts', 'Alerts', () => 'Choose what reaches you, by Slack or email', 'alerts follow lead only notifications slack email settings remind reminders turn off'],
   ['team', 'Who is behind', () => { const n = new Set(M.behind().flatMap(j => M.who(j) || [])).size; return n ? `${M.behind().length} ${M.behind().length === 1 ? 'job is' : 'jobs are'} late` : 'Nothing is late'; }, 'behind late team who nudge overdue'],
   ['nolead', 'Bills with no lead', () => few(M.noLead().length), 'no lead nobody leading unassigned without lead'],
   ['sort', 'New bills to sort', () => APP.toSort ? APP.sortMany ? 'Many waiting' : `${APP.toSort} to go` : 'None waiting', 'new bills sort triage watch decide'],
   ['help', 'Capitol words and dates', () => '', 'help words dates deadlines glossary calendar'],
   ['week', 'Hearings this week', () => '', 'hearings hearing week schedule calendar going to attending attend'],
-  ['testimony', 'All testimony', () => 'Where every letter stands, and earlier ones', 'testimony letters all written approve approval waiting filed earlier past reuse'],
+  ['testimony', 'All testimony', () => 'Where all testimony stands, and earlier ones', 'testimony letters all written approve approval waiting filed earlier past reuse'],
   ['legislators', 'Legislators', () => allOf(), 'legislators directory senate house where they stand'],
   ['committees', 'Committees', () => 'Chair, members, hearings and our bills', 'committees committee chairs chair members list'],
   ['ahead', 'What is ahead', () => '', 'ahead draft next letter coming up later next week month plan future upcoming prepare letters'],
@@ -59,6 +60,8 @@ export function search(q, opt = {}) {
     else if (M.isLead(gb) && !gb.leads.includes(who)) out.push({ type: 'do', id: 'give', bill: gb.number, title: `Give ${gb.number} to ${who}`, sub: `${gb.name}. ${who} leads it then, not ${M.list(gb.leads.map(p => p === me ? 'you' : p))}`, run: () => A.lead(gb.number, who, true) });
   }
   M.mine(me).forEach(j => { const k = M.kind(j); if (hit(`${k.title} ${k.main} ${k.second || ''} ${j.kind === 'file' || j.kind === 'late' ? 'filed testimony' : ''}`) && !hit(M.nameOf(j.bill))) out.push({ type: 'job', id: j.id, bill: j.bill, title: k.title, sub: `${M.nameOf(j.bill)}, ${j.bill}` }); });
+  // Somebody else's, which you may do too: named by what it is and by its bill, so that one word alone does not list everybody's.
+  if (M.may) M.state().jobs.filter(j => !j.done && !j.soon && !M.has(j) && M.may(j)).forEach(j => { const k = M.kind(j), bill = `${j.bill} ${M.nameOf(j.bill)}`; if (hit(`${k.title} ${k.main} ${bill}`) && !hit(bill)) out.push({ type: 'job', id: j.id, bill: j.bill, other: true, title: k.title, sub: `${M.nameOf(j.bill)}, ${j.bill}` }); });
   // Bills: the number asked for, then your own before other people's; a match in the number or the name before one further in;
   // then the ones we work on, the ones we only watch, the stopped.
   const found = [];

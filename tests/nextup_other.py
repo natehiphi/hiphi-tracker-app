@@ -1,0 +1,212 @@
+# Next Up, "Other possible action items" (R-439): the quiet list's seven groups, each counted again here from the tracker's own facts; that a line leaves once done;
+# that every line opens a place that can do it; and that the panel is right when there is nothing to say (off season, July, the last day, opening day).
+#   python3 tests/nextup_other.py [base] [--only=name,name] [--shots=folder]      base defaults to http://127.0.0.1:8833
+import sys, re, pathlib, datetime, uuid
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+from playwright.sync_api import sync_playwright
+from fake_supa import install
+
+BASE = ([a for a in sys.argv[1:] if not a.startswith('--')] or ['http://127.0.0.1:8833'])[0].rstrip('/')
+opt = lambda k: next((a.split('=', 1)[1] for a in sys.argv if a.startswith(f'--{k}=')), None)
+ONLY, SHOTS = opt('only'), opt('shots')
+PEOPLE = ['KV', 'KR', 'NT', 'JN', 'LR']; MARCH = datetime.datetime(2026, 3, 16, 19, 0)      # Mon 16 March 2026, 9 AM in Hawaii
+READY = "document.documentElement.dataset.ready === '1'"
+res = []
+def ok(c, m, note=''):
+    res.append(bool(c)); print(('PASS ' if c else 'FAIL ') + m + (f'  [{str(note)[:600]}]' if note and not c else ''), flush=True)
+
+def practice(b, who, w=1440, h=900):
+    c = b.new_context(viewport={'width': w, 'height': h}, has_touch=w < 1000, is_mobile=w < 1000); c.route(re.compile(r'https://mail\.google\.com/.*'), lambda r: r.fulfill(body='mail'))
+    pg = c.new_page(); errs = []; pg.on('pageerror', lambda e: errs.append(str(e))); pg.on('console', lambda m: errs.append(m.text) if m.type == 'error' else None)
+    pg.goto(f'{BASE}/nextup.html?demo=1&as={who}'); pg.wait_for_function(READY, timeout=20000); pg.wait_for_timeout(300); return pg, errs
+def panel(pg):
+    pg.evaluate("() => { const A = window.__nextup.APP; A.close(true); A.leaf('other'); }"); pg.wait_for_timeout(500)
+def unfold(pg):
+    for k in pg.evaluate("[...document.querySelectorAll('#leaf .ot-group [data-do=unfold][aria-expanded=false]')].map(x => x.dataset.a)"): pg.locator(f'#leaf [data-do=unfold][data-a="{k}"]').click(); pg.wait_for_timeout(120)
+ROWS = "Object.fromEntries([...document.querySelectorAll('#leaf .ot-group')].map(g => [g.dataset.group, [...g.querySelectorAll('[data-do=other-open]')].map(x => x.dataset.b)]))"
+def rows(pg): panel(pg); unfold(pg); return pg.evaluate(ROWS)
+
+# The same seven questions, asked of the rows and not of other.js.
+COUNT = """() => { const M = window.__nextup.M, S = M.state(), me = M.me(), id = M.meId(), now = M.now(), B = M.bills();
+  const alive = b => !['stopped', 'law'].includes(b.stage) && M.stands(b) !== 'stopped' && !(b.stage === 'second' && b.gate && b.gate.missed && !b.decided && !M.hearingsOf(b.number).length), led = B.filter(b => alive(b) && b.leads.includes(me)), ours = led.filter(b => b.position !== 'm');
+  const jobs = n => S.jobs.filter(j => j.bill === n && !j.done), asking = j => j.kind === 'ask' || j.kind === 'vote', mayHave = j => j.ids.includes(id);
+  const contact = b => M.chairsTo(b).filter(Boolean).length > 0;
+  const chairs = ours.filter(b => { if (!contact(b) || b.stage !== 'second' || !b.gate || M.hearingsOf(b.number).length || !(b.position > 0 || b.position === 0)) return false;
+    const open = jobs(b.number).find(asking), sent = b.asked && !b.promised && !b.refused; if (sent) return !(open && !open.soon);
+    return !b.asked && !b.promised && !b.refused && !!open && open.soon && mayHave(open) && M.chairsTo(b).filter(Boolean).some(l => l.email || l.phone); }).map(b => b.number);
+  const tell = S.jobs.filter(j => j.kind === 'no' && !j.done && j.b.leads.includes(me) && alive(j.b)).map(j => j.bill);
+  const soon = S.hearings.filter(h => !h.cancelled && h.at > now && h.at <= now + 168 && h.bills.some(n => ours.some(b => b.number === n)));
+  const going = soon.filter(h => !M.goingTo(h).includes(id)).map(h => h.id);
+  const members = [...new Set(soon.flatMap(h => h.bills.filter(n => ours.some(b => b.number === n)).flatMap(n => { const b = M.bill(n); if (b.stage !== 'second') return [];
+      return b.at.filter(c => h.by.includes(c) && M.committee(c).members.some(l => M.legislator(l) && !(M.stance(n, l) || {}).v)).map(c => `${n}|${c}`); })))];
+  const words = l => (l || []).map(x => String(x.text || x).trim()).filter(Boolean);
+  const points = ours.filter(b => [2, 1.5, 1, -1, -2].includes(b.position)).filter(b => { let l = words(b.raw.talking_points); if (!l.length) { const i = b.issues.find(x => words(x.talking_points).length); if (i) l = words(i.talking_points); } return l.length < 3; }).map(b => b.number);
+  const names = led.filter(b => !String(b.raw.nickname || '').trim()).map(b => b.number);
+  const P = window.__nextup.M.approves, free = B.filter(b => alive(b) && !b.leads.length && b.position !== 'm');
+  return { chairs, tell, going, members, points, names, free: free.map(b => ({ n: b.number, owner: b.issues.some(i => i.owner_id === id), mine: jobs(b.number).some(j => j.kind === 'assign' && !j.soon && mayHave(j)) })),
+    ledOrNone: B.filter(b => b.leads.includes(me) || !b.leads.length).map(b => b.number) }; }"""
+APPROVER = {'KV': False, 'KR': True, 'NT': None, 'JN': None, 'LR': False}      # None: read from the list itself
+
+def counts(p):
+    b = p.chromium.launch()
+    for who in PEOPLE:
+        pg, errs = practice(b, who); want = pg.evaluate(COUNT); panel(pg); first = pg.evaluate(ROWS); got = rows(pg)
+        can = pg.evaluate("async () => { const D = await import('./staff6/data.js'); const me = D.S.advocates.find(a => a.id === window.__nextup.M.meId()); return !!me.can_approve; }")
+        want['nolead'] = [x['n'] for x in want['free'] if not x['mine'] and (can or x['owner'])]
+        for g in ['chairs', 'tell', 'going', 'members', 'points', 'names', 'nolead']:
+            ok(sorted(got.get(g, [])) == sorted(want[g]), f'{who}: {g}, {len(want[g])}', [got.get(g, []), want[g]])
+        heads = pg.evaluate("[...document.querySelectorAll('#leaf .ot-group h2')].map(h => h.textContent)")
+        order = ['Chairs to ask', 'Tell the team', 'Who is going', 'Where members stand', 'Talking points', 'Short names', 'Bills with no lead']
+        ok(heads == [h for h in order if h in heads], f'{who}: the groups are in their order, and none is empty', heads)
+        bills = [n.split('|')[0] for g, l in got.items() if g != 'going' for n in l]
+        ok(set(bills) <= set(want['ledOrNone']), f'{who}: no bill that somebody else leads, followed or not', sorted(set(bills) - set(want['ledOrNone']))[:6])
+        print('    ', who, {g: len(l) for g, l in got.items()})
+        panel(pg); t = pg.inner_text('#leaf'); ok('None of these has to be done today.' in t and pg.inner_text('#leaf-title').strip() == 'Other possible action items', f'{who}: the name and the first line')
+        ok(all(len(first[g]) == min(3, len(l)) for g, l in got.items()), f'{who}: three in each until asked for more', {g: len(l) for g, l in first.items()})
+        small = pg.evaluate("[...document.querySelectorAll('#leaf .leaf-body *')].filter(e => [...e.childNodes].some(n => n.nodeType === 3 && n.nodeValue.trim()) && parseFloat(getComputedStyle(e).fontSize) < 15).length"); ok(not small, f'{who}: nothing under 15px', small)
+        ok(not errs, f'{who}: no script error', errs[:3]); pg.context.close()
+    b.close()
+
+# Where each line has to lead: a control that does it, and where the keyboard is.
+AT = {'chairs': '#leaf .p-move ~ .btn, #leaf .p-answer button', 'tell': '[data-draft^="say:"]', 'going': '#leaf [data-key=going]', 'members': '#v-bill :is([data-do=stance], [data-do=pnstand])',
+      'points': '#leaf .p-points [data-do=newpoint]', 'names': '#leaf .p-form input', 'nolead': '#leaf .p-pick [data-do=togglelead]'}
+def press(pg, g, key, wait=500):
+    panel(pg); unfold(pg); pg.locator(f'#leaf [data-do=other-open][data-a="{g}"][data-b="{key}"]').click(); pg.wait_for_timeout(wait)
+def opens(p):
+    b = p.chromium.launch()
+    for who, w, h, most in [('KV', 1440, 900, 9), ('KR', 390, 844, 3), ('NT', 1440, 900, 3), ('LR', 390, 844, 3)]:
+        pg, errs = practice(b, who, w, h); got = rows(pg)
+        for g, l in got.items():
+            bad = []
+            for key in l[:most]:
+                pg.evaluate("() => { window.__nextup.APP.close(true); window.__nextup.APP.go('next-up'); }"); pg.wait_for_timeout(150); press(pg, g, key)
+                at = pg.evaluate("s => { const l = [...document.querySelectorAll(s)].filter(e => e.getClientRects().length); return { there: l.length, focus: l.some(e => e === document.activeElement) }; }", AT[g])
+                if not (at['there'] and at['focus']): bad.append([key, at])
+            ok(not bad, f'{who} {w}: {g}, {min(most, len(l))} lines open where it is done, with the keyboard on it', bad)
+        ok(not errs, f'{who} {w}: no script error', errs[:3]); pg.context.close()
+    b.close()
+
+def done(p):
+    b = p.chromium.launch()
+    # who is going
+    pg, errs = practice(b, 'KV'); got = rows(pg); key = got['going'][0]; press(pg, 'going', key); pg.click('#leaf [data-do=going]'); pg.wait_for_timeout(700); ok(key not in rows(pg).get('going', []), 'going: the line leaves once you say you are')
+    # a short name
+    key = got['names'][0]; press(pg, 'names', key); pg.fill('#leaf .p-form input', 'Sample short name'); pg.click('#leaf .p-form button'); pg.wait_for_timeout(700); ok(key not in rows(pg).get('names', []), 'names: the line leaves once it has one')
+    # chairs: an ask that is not answered yet leaves with the answer; a no goes to Tell the team, and leaves with the message
+    key = next(k for k in got['chairs'] if pg.evaluate("n => !!window.__nextup.M.bill(n).asked", k)); press(pg, 'chairs', key); pg.locator('#leaf .p-answer button', has_text='Said no').first.click(); pg.wait_for_timeout(900)
+    after = rows(pg); one = pg.evaluate("n => window.__nextup.M.chairsOf(window.__nextup.M.bill(n)).length", key)
+    ok(key not in after.get('chairs', []) or one > 1, 'chairs: an answered ask leaves', after.get('chairs'))
+    ok(key in after.get('tell', []), 'tell: a chair who said no is there', after.get('tell'))
+    if key in after.get('tell', []):
+        press(pg, 'tell', key, 900); t = pg.locator(f'[data-draft="say:{key}"]:visible'); ok(t.count() and 'said no' in t.first.input_value(), 'tell: the message is already written', t.first.input_value() if t.count() else '')
+        pg.locator(f'[data-do=tell][data-a="{key}"]:visible').first.click(); pg.wait_for_timeout(900); ok(key not in rows(pg).get('tell', []), 'tell: it leaves once the team is told')
+    ask = next((k for k in got['chairs'] if pg.evaluate("n => !window.__nextup.M.bill(n).asked", k)), None)
+    if ask:
+        press(pg, 'chairs', ask)
+        with pg.context.expect_page(): pg.locator('#leaf .p-move ~ a.btn').first.click()
+        pg.wait_for_timeout(600); pg.locator('#leaf [data-do=finish]').first.click(); pg.wait_for_timeout(900); panel(pg); unfold(pg); t = pg.inner_text(f'#leaf [data-do=other-open][data-a=chairs][data-b="{ask}"]'); ok('No answer yet' in t, 'chairs: once asked it says so, with who and when', t)
+    # where members stand
+    got = rows(pg); key = got['members'][0]; n, code = key.split('|'); left = pg.evaluate("([n, c]) => { const M = window.__nextup.M; return M.committee(c).members.filter(l => M.legislator(l) && !(M.stance(n, l) || {}).v); }", [n, code])
+    press(pg, 'members', key); pg.locator(f'#v-bill [data-do=stance][data-a="{n}|{left[0]}"]').first.click(); pg.wait_for_timeout(700); panel(pg); unfold(pg)
+    if len(left) > 1: t = pg.inner_text(f'#leaf [data-do=other-open][data-b="{key}"]'); ok(f'for {len(left) - 1} of' in t, 'members: one written down, one fewer', t)
+    for l in left[1:]: pg.evaluate("([k]) => window.__nextup.APP.verbs.stance(k, '1')", [f'{n}|{l}']); pg.wait_for_timeout(150)
+    ok(key not in rows(pg).get('members', []), 'members: the line leaves once all are written down')
+    ok(not errs, 'done: no script error', errs[:3]); pg.context.close()
+    # bills with no lead
+    pg, errs = practice(b, 'KR'); got = rows(pg); key = got['nolead'][0]; press(pg, 'nolead', key); pg.locator('#leaf .p-pick [data-do=togglelead]').first.click(); pg.wait_for_timeout(800); ok(key not in rows(pg).get('nolead', []), 'nolead: the line leaves once somebody leads it'); ok(not errs, 'nolead: no script error', errs[:3]); pg.context.close()
+    b.close()
+
+# ---------- the real code path, against the fake database ----------
+ISO = lambda d: d.strftime('%Y-%m-%dT%H:%M:%S.000Z')
+def live(p, setup, on=MARCH, w=1440, h=900):
+    b = p.chromium.launch(); c = b.new_context(viewport={'width': w, 'height': h}, has_touch=w < 1000, is_mobile=w < 1000); pg = c.new_page(); errs = []
+    pg.clock.install(time=on.replace(tzinfo=datetime.timezone.utc)); pg.on('pageerror', lambda e: errs.append(str(e))); pg.on('console', lambda m: errs.append(m.text) if m.type == 'error' and 'favicon' not in m.text else None)
+    rec = install(c, me_email='nate@example.test'); x = setup(rec) if setup else None
+    pg.goto(BASE + '/nextup.html', wait_until='load', timeout=20000); pg.wait_for_function(READY, timeout=20000); pg.wait_for_timeout(500)
+    return b, pg, rec, x, errs
+def bill(rec, i, **k):
+    l = [b for b in rec.data['bills'] if b.get('tracked') and b['bill_number'].startswith('HB') and b.get('stage') not in ('dead', 'vetoed', 'enacted', 'governor', 'conference', 'floor')]
+    x = l[i]; x.update(position='support', talking_points=None, nickname=None); x.update(k)
+    rec.data['bill_issues'][:] = [r for r in rec.data['bill_issues'] if r['bill_id'] != x['id']]; rec.data['bill_assignments'][:] = [a for a in rec.data['bill_assignments'] if a['bill_id'] != x['id']]
+    return x
+def hearing(rec, b, on, days=3):
+    at = on + datetime.timedelta(days=days)
+    rec.data['hearings'].append({'id': str(uuid.uuid4()), 'bill_id': b['id'], 'committee': 'HLT', 'scheduled_at': ISO(at), 'room': 'Conference Room 325', 'description': 'x', 'status': 'scheduled', 'testimony_deadline': ISO(at - datetime.timedelta(days=1)),
+                                 'notice_url': 'https://www.capitol.hawaii.gov/sessions/x.htm', 'stream_url': None, 'stream_auto_url': None, 'notice_posted_at': ISO(on - datetime.timedelta(days=1)), 'source': 'capitol'})
+def num(b): return b['bill_number'].replace('HB', 'HB ')
+def real(p):
+    def setup(rec):
+        me = rec.me['id']; other = next(a for a in rec.data['advocates'] if a['initials'] == 'KV')['id']
+        mine = bill(rec, 0, referrals=['HLT'], committee='HLT', stage='first_decking'); watched = bill(rec, 1, position='monitor'); followed = bill(rec, 2); stopped = bill(rec, 3, stage='dead')
+        for x in (mine, watched, stopped): rec.data['bill_assignments'].append({'bill_id': x['id'], 'advocate_id': me})
+        rec.data['bill_assignments'].append({'bill_id': followed['id'], 'advocate_id': other}); rec.data.setdefault('bill_follows', []).append({'bill_id': followed['id'], 'advocate_id': me})
+        for x in (mine, watched, followed, stopped): hearing(rec, x, MARCH)
+        return [num(x) for x in (mine, watched, followed, stopped)]
+    b, pg, rec, (mine, watched, followed, stopped), errs = live(p, setup)
+    got = rows(pg); where = lambda n: sorted(g for g, l in got.items() for k in l if k.split('|')[0] == n)
+    ok(where(mine) == ['members', 'names', 'points'], 'real: a bill you lead is in members, talking points and short names', where(mine))
+    ok(where(watched) == ['names'], 'real: a monitored bill only under short names', where(watched))
+    ok(where(followed) == [] and where(stopped) == [], 'real: never a bill you only follow, or a stopped one', [where(followed), where(stopped)])
+    ok(len(got.get('going', [])) >= 1, 'real: its hearing is under Who is going', got.get('going'))
+    for i in range(3):
+        press(pg, 'points', mine, 700)
+        if i < 3: pg.click('#leaf .p-points [data-do=newpoint]'); pg.fill('#leaf .p-newpt textarea', f'Sample point {i + 1}'); pg.click('#leaf .p-newpt [data-do=keeppoint]'); pg.wait_for_timeout(900)
+        if i == 0: panel(pg); unfold(pg); t = pg.inner_text(f'#leaf [data-do=other-open][data-a=points][data-b="{mine}"]'); ok('1 of 3' in t, 'real: one point of three is said', t)
+    ok(mine not in rows(pg).get('points', []), 'real: at three points the line leaves'); ok(not errs, 'real: no script error', errs[:3]); b.close()
+
+def empty(p):
+    """when there is nothing to say: the last day of the session, July, the autumn, and opening day of 2027 with no 2027 bills"""
+    for name, on in [('the last day of the session', datetime.datetime(2026, 5, 8, 20, 0)), ('July', datetime.datetime(2026, 7, 15, 20, 0)), ('20 Jan 2027', datetime.datetime(2027, 1, 20, 20, 0))]:
+        b, pg, rec, _, errs = live(p, None, on); got = rows(pg); t = pg.inner_text('#leaf')
+        stale = pg.evaluate("l => l.filter(n => { const b = window.__nextup.M.bill(n.split('|')[0]); return b && (b.stage === 'stopped' || b.stage === 'law'); })", [k for g, v in got.items() if g != 'going' for k in v])
+        ok(not stale and not got.get('going') and not got.get('members') and not got.get('chairs'), f'{name}: nothing about a hearing or an ask, and no bill that is over', [stale, {g: len(v) for g, v in got.items()}])
+        ok(bool(got) != ('Nothing else right now.' in t), f'{name}: it says so when there is nothing', t[:200]); ok(name != '20 Jan 2027' or not got, f'{name}: no 2027 bills, so nothing', {g: len(v) for g, v in got.items()})
+        print('    ', name, {g: len(v) for g, v in got.items()}); ok(not errs, f'{name}: no script error', errs[:3]); b.close()
+
+def search(p):
+    b = p.chromium.launch()
+    for w, h in [(1440, 900), (390, 844)]:
+        pg, errs = practice(b, 'KR', w, h)
+        for q in ['other possible action items', 'what else', 'spare time', 'ideas']:
+            if w < 1000: pg.click('.find-btn')
+            pg.fill('#find-box', q); pg.wait_for_timeout(350); o = pg.locator('#find-list [role=option]', has_text='Other possible action items'); ok(o.count(), f'search {w}: “{q}” finds it')
+            if q == 'other possible action items' and o.count(): o.first.click(); pg.wait_for_timeout(600); ok(pg.locator('#leaf .ot-group').count(), f'search {w}: and opens it'); pg.evaluate("window.__nextup.APP.close(true)"); pg.wait_for_timeout(300)
+            else: pg.keyboard.press('Escape'); pg.wait_for_timeout(200)
+        if SHOTS: panel(pg); pg.screenshot(path=f'{SHOTS}/other-KR-{w}.png')
+        ok(not errs, f'search {w}: no script error', errs[:3]); pg.context.close()
+    b.close()
+
+# A bill's own words stay as the Legislature wrote them.
+THEIRS = lambda t: re.sub(r'warning letters', '', t)
+def words(p):
+    """testimony, never letter, on the panels this part keeps: a bill, the team, a person, a hearing, a legislator, an issue, earlier testimony, search"""
+    b = p.chromium.launch()
+    for who in ['KV', 'KR']:
+        pg, errs = practice(b, who); bad = []
+        L = pg.evaluate("""() => { const M = window.__nextup.M, B = M.bills(), out = []; M.state().jobs.filter(j => !j.done).forEach(j => out.push(['bill', j.bill])); M.state().jobs.filter(j => !j.done && M.KIND && j.ids.includes(M.meId())).forEach(j => out.push(['outside', j.id]));
+          out.push(['team'], ['nolead'], ['other'], ...M.people().map(p => ['person', p]), ...M.hearings().slice(0, 4).map(h => ['hearing', h.id])); const p = B.find(b => b.past.length); out.push(['bill', p.number], ['past', p.past[0].draft.id]);
+          const n = B.find(b => M.nextLetter(b.number) === 'next'); if (n) out.push(['early', n.number]); return out; }""")
+        seen = set()
+        for k, *a in L:
+            if (k, *a) in seen or len(seen) > 70: continue
+            seen.add((k, *a)); pg.evaluate("([k, a]) => { const A = window.__nextup.APP; A.close(true); A.leaf(k, a); }", [k, a[0] if a else None]); pg.wait_for_timeout(120)
+            t = pg.evaluate("() => { const l = document.querySelector('#leaf'); return l.innerText + ' ' + [...l.querySelectorAll('[aria-label],[placeholder]')].map(e => (e.getAttribute('aria-label') || '') + ' ' + (e.getAttribute('placeholder') || '')).join(' '); }")
+            m = re.search(r'.{0,40}\b[Ll]etters?\b.{0,20}', THEIRS(t))
+            if m: bad.append([k, a, m.group(0)])
+        pages = pg.evaluate("() => { const M = window.__nextup.M, c = M.committee('HLT'); return ['#legislator/' + M.slug(M.legislator(c.chairId).name.replace(/^\\S+ /, '')), ...M.issueNames().slice(0, 6).map(n => '#issue/' + M.slug(n))]; }")
+        for h in pages:
+            pg.evaluate("h => { window.__nextup.APP.close(true); location.hash = h; }", h); pg.wait_for_timeout(250); m = re.search(r'.{0,40}\b[Ll]etters?\b.{0,20}', THEIRS(pg.inner_text('#page')))
+            if m: bad.append([h, m.group(0)])
+        for q in ['letters', 'testimony', 'earlier letters']:
+            pg.fill('#find-box', q); pg.wait_for_timeout(300); t = pg.inner_text('#find-list'); ok(not re.search(r'\b[Ll]etters?\b', THEIRS(t)) and 'testimony' in t.lower(), f'{who}: searching “{q}” finds testimony and says testimony', t[:200]); pg.keyboard.press('Escape')
+        ok(not bad, f'{who}: {len(seen)} panels and {len(pages)} pages say testimony', bad[:6]); ok(not errs, f'{who}: no script error', errs[:3]); pg.context.close()
+    b.close()
+
+T = {f.__name__: f for f in [counts, opens, done, real, empty, search, words]}
+if __name__ == '__main__':
+    with sync_playwright() as p:
+        for k, f in T.items():
+            if ONLY and k not in ONLY.split(','): continue
+            try: f(p)
+            except Exception as e: ok(False, f'{k} ran to its end', str(e)[:600])
+    print(f'{sum(res)}/{len(res)} passed'); sys.exit(0 if all(res) else 1)
