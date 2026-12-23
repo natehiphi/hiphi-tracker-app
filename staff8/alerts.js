@@ -45,9 +45,12 @@ const savedWords = (want, mixed, me) => {
 
 // R-434 alerts-few (task T17): "only tell me when testimony is due" was five boxes unticked one by one. One press at the top of the kinds fold
 // (inside it: Nate's "One choice, kinds behind a fold"), for a person who has the deadlines row.
-const FEW = 'Only testimony deadlines', ALL_BACK = 'Turn every kind back on';
-const FEW_REST = 'The other kinds stay on Home only, even testimony sent back to you.', FEW_APPROVER = 'So does testimony waiting for your approval.';
-const FEW_ON = 'Only testimony deadlines are ticked. Every other kind stays on Home only.';   // "ticked", not "reach you": an email-only tick is held while team email is off (the row says so)
+const FEW = 'Only testimony deadlines', ALL_ON = 'Turn on every kind';   // not "back on": a kind the person had off before the press comes on too
+// said as what a press will do, since the boxes below are still ticked (ui-critic, run 5)
+const FEW_REST = 'Turns the other kinds off: they show on Home only, even testimony sent back to you.';
+const FEW_APPROVER = 'Turns the other kinds off: they show on Home only, even testimony waiting for your approval and bills close to their last chance for a hearing.';
+const NONE_WRITER = 'Testimony sent back to you will sit on Home until you open the tracker.';   // for a person who approves nothing
+const FEW_ON = 'Only testimony deadlines are ticked.';   // "ticked", not "reach you": an email-only tick is held while team email is off (the row says so)
 const FEW_TIMES_OFF = 'Your deadline times are all off now. A press turns them back on.', TIMES_BACK = 'Your three deadline times are on again.';
 const ERR_FEW = 'Not saved, so each kind still goes where it did. Try again. If it fails twice, message Nate.';
 const timesOff = me => { const r = D.reminders(me); return !(r.morning_on || r.before_on || r.after_on); };
@@ -108,15 +111,16 @@ function testHTML() {
 function fewHTML(me) {
   if (!on('alerts-few') || !D.leadsBills(me)) return '';
   const body = onlyDeadlines(me)
-    ? `${note('info', FEW_ON)}${timesOff(me) ? note('info', NO_DEADLINES, 'muted') : ''}${btn({ label: ALL_BACK, kind: 'link', id: 'alAll' })}`
-    : `${btn({ label: FEW, id: 'alFew' })}<p class="al-fewn">${esc([FEW_REST, D.isApprover(me) ? FEW_APPROVER : '', timesOff(me) ? FEW_TIMES_OFF : ''].filter(Boolean).join(' '))}</p>`;
+    ? `${note('info', FEW_ON)}${timesOff(me) ? note('info', NO_DEADLINES, 'muted') : ''}${btn({ label: ALL_ON, kind: 'link', id: 'alAll' })}`
+    : `${btn({ label: FEW, id: 'alFew' })}<p class="al-fewn">${esc([D.isApprover(me) ? FEW_APPROVER : FEW_REST, timesOff(me) ? FEW_TIMES_OFF : ''].filter(Boolean).join(' '))}</p>`;
   return `<div class="al-few">${body}${ui.err === 'few' ? errLine(ERR_FEW) : ''}</div>`;
 }
 
 function kindsHTML(me, teamEmail) {
+  const fewOn = on('alerts-few');   // the rows below name their own `on`
   const rows = D.kindsFor(me).map(r => {
     const on = D.rowPlaces(me, r), sig = D.rowSig(me, r);
-    const line = !on.length && sig !== 'mixed' ? note('info', r.none || D.NONE_GENERIC, 'muted')
+    const line = !on.length && sig !== 'mixed' ? note('info', fewOn && r.k === 'approvals' && !D.isApprover(me) ? NONE_WRITER : r.none || D.NONE_GENERIC, 'muted')
       : !teamEmail && on.length === 1 && on[0] === 'email' ? note('info', said(EMAIL_OFF_KIND, me), 'muted') : '';
     const chip = p => {
       const w = p === 'slack' ? 'Slack' : 'Email', id = `alC-${r.k}-${p}`;
