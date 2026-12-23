@@ -19,5 +19,3 @@ export function modern(hash) {
     default: return '#next-up';
   }
 }
-/** Next Up's own files no longer link to the older app (Nate, 23 Dec 2026). Kept only while billpage.js and issue.js still import it; it goes when they stop. */
-export const six = (v, a, demo) => { const q = demo ? '?demo=1' : '', p = v === 'bill' ? `bill/${a}` : v === 'issue' ? `issue/${a}` : v === 'bills' ? 'bills' : v === 'legislators' || v === 'legislator' ? 'legislators' : v === 'week' ? 'hearings' : v === 'today' ? '' : v || ''; return `staff6.html${q}#/${p}`; };
