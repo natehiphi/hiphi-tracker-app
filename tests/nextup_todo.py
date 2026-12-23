@@ -225,9 +225,10 @@ def taken_back_reaches_everyone(p):
     """a teammate says "No testimony this time" and takes it back while this page stays open"""
     def setup(rec): quiet(rec); b = fresh(rec); lead(rec, b, rec.me['id']); hearing(rec, b, days=2); rec.data['testimony_drafts'][:] = [d for d in rec.data['testimony_drafts'] if d['bill_id'] != b['id']]; return b
     t = Page(p, setup=setup); b = t.x; ok([x['kind'] for x in mine(t)] == ['write'], 'the testimony is there to write', mine(t)); look = lambda: (t.pg.evaluate("document.dispatchEvent(new Event('visibilitychange'))"), t.pg.wait_for_timeout(1500))
+    soon = lambda s: ISO(datetime.datetime.now(datetime.timezone.utc).replace(tzinfo=None) + datetime.timedelta(seconds=s))      # by the clock on the wall: this file may have been running for minutes
     body = t.pg.evaluate("n => import('/nextup/build.js').then(m => { const j = window.__nextup.M.state().jobs.find(j => j.b.raw.bill_number === n); return `${m.NONE}: ${m.spotSay(j.h)}.`; })", b['bill_number'])
-    m = {'id': str(uuid.uuid4()), 'bill_id': b['id'], 'advocate_id': by(t.rec, 'KV')['id'], 'body': body, 'created_at': after(seconds=30), 'deleted_at': None, 'edited_at': None}; t.rec.data.setdefault('bill_messages', []).append(m)
-    look(); ok(not mine(t), 'said by a teammate: it leaves the list here', mine(t)); m['deleted_at'] = after(seconds=40); look(); ok([x['kind'] for x in mine(t)] == ['write'], 'taken back: it is here again', mine(t)); t.done('taken back')
+    m = {'id': str(uuid.uuid4()), 'bill_id': b['id'], 'advocate_id': by(t.rec, 'KV')['id'], 'body': body, 'created_at': soon(30), 'deleted_at': None, 'edited_at': None}; t.rec.data.setdefault('bill_messages', []).append(m)
+    look(); ok(not mine(t), 'said by a teammate: it leaves the list here', mine(t)); m['deleted_at'] = soon(40); look(); ok([x['kind'] for x in mine(t)] == ['write'], 'taken back: it is here again', mine(t)); t.done('taken back')
 
 @test
 def new_bills_say_when(p):
@@ -259,6 +260,12 @@ def nothing_cut_or_covered(p):
 def names_keep_their_letters(p):
     t = Practice(p, 'KR'); t.pg.evaluate("() => window.__nextup.APP.leaf('team')"); t.pg.wait_for_timeout(700); s = t.text('#leaf'); ok('You: approve Kevin’s testimony' in s, 'the Team panel: a name keeps its capital', s[:500]); t.done('names')
     t = Practice(p, 'KV'); s = t.js("const j = M.state().jobs.find(j => !j.done && j.kind === 'approve' && j.d.submitted_by === M.meId()); return import('/nextup/act.js').then(A => A.nudgeSays(j))"); ok('please approve my testimony' in s, 'a nudge about your own testimony says whose it is', s); t.done('nudge')
+
+@test
+def said_once(p):
+    """with nothing of your own to do, a teammate's late testimony is the large field, and the margin does not say it again"""
+    for size in (LAPTOP, PHONE):
+        t = Practice(p, 'LR', size); s = t.text(); ok('Patti has it' in s and s.count('30 minutes left') == 1, f'{size[0]}: Patti’s late testimony is said once', s[:300]); t.done(f'said once {size[0]}')
 
 @test
 def members_open(p):
