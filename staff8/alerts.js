@@ -9,6 +9,7 @@
 import { S } from '../staff6/data.js';
 import * as D from '../staff7/me_alerts_data.js';
 import { esc, btn, ic, backBar } from './parts.js';
+import { on } from './switches.js';
 
 // ---- the words (copied from staff7/me_alerts.js lines 13-35, so the two apps say one thing one way; change both together) ----
 // They follow what the senders really do while email to the team is off (migrations 154 and 199): a kind routed to Email only is HELD, "not
@@ -41,6 +42,17 @@ const savedWords = (want, mixed, me) => {
   const off = !D.teamEmailOn() && SAVED_EMAIL_OFF[want.join(',')];   // the same flag that puts the email-off words under Email and Both
   return off ? said(off, me) : mixed ? `Saved. Every kind now goes to ${nameOf(want)}.` : `Saved. Alerts reach you by ${nameOf(want)}.`;
 };
+
+// R-434 alerts-few (task T17): "only tell me when testimony is due" was five boxes unticked one by one. One press at the top of the kinds fold
+// (inside it: Nate's "One choice, kinds behind a fold"), for a person who has the deadlines row.
+const FEW = 'Only testimony deadlines', ALL_BACK = 'Turn every kind back on';
+const FEW_REST = 'The other kinds stay on Home only.', FEW_APPROVER = 'Testimony waiting for your approval will not alert you.';
+const FEW_ON = 'Only testimony deadlines are ticked. Every other kind stays on Home only.';   // "ticked", not "reach you": an email-only tick is held while team email is off (the row says so)
+const FEW_TIMES_OFF = 'Your deadline times are all off now. A press turns them back on.', TIMES_BACK = 'Your three deadline times are on again.';
+const ERR_FEW = 'Not saved, so each kind still goes where it did. Try again. If it fails twice, message Nate.';
+const timesOff = me => { const r = D.reminders(me); return !(r.morning_on || r.before_on || r.after_on); };
+// rowSig, not rowPlaces: a testimony row with only some of its keys on still alerts, so it does not count as off
+const onlyDeadlines = me => D.kindsFor(me).every(r => (D.rowSig(me, r) !== '') === (r.k === 'deadlines'));
 
 // ---- what the page remembers while it is open (what a person saved is in S.me.prefs, never here) ----
 const fresh = () => ({ kinds: null, times: false, test: null, err: '', timesErr: false, typedHours: null, hoursBad: false, timeBad: '', announce: false });
@@ -93,6 +105,14 @@ function testHTML() {
   return `<div class="al-box${w.icon === 'circle-check' ? ' ok' : ''}" id="alBox">${ic(w.icon)}<div><p>${esc(w.text)}</p>${btn({ label: w.again, kind: 'link', id: 'alAgain', loading: !!t.busy })}</div></div>`;
 }
 
+function fewHTML(me) {
+  if (!on('alerts-few') || !D.leadsBills(me)) return '';
+  const body = onlyDeadlines(me)
+    ? `${note('info', FEW_ON)}${timesOff(me) ? note('info', NO_DEADLINES, 'muted') : ''}${btn({ label: ALL_BACK, kind: 'link', id: 'alAll' })}`
+    : `${btn({ label: FEW, id: 'alFew' })}<p class="al-fewn">${esc([FEW_REST, D.isApprover(me) ? FEW_APPROVER : '', timesOff(me) ? FEW_TIMES_OFF : ''].filter(Boolean).join(' '))}</p>`;
+  return `<div class="al-few">${body}${ui.err === 'few' ? errLine(ERR_FEW) : ''}</div>`;
+}
+
 function kindsHTML(me, teamEmail) {
   const rows = D.kindsFor(me).map(r => {
     const on = D.rowPlaces(me, r), sig = D.rowSig(me, r);
@@ -106,7 +126,7 @@ function kindsHTML(me, teamEmail) {
       + `<div class="al-kc" role="group" aria-labelledby="alK-${r.k}">${chip('slack')}${chip('email')}</div></li>`;
   }).join('');
   return `<details class="sec fold al-fold" id="alKindsF"${ui.kinds ? ' open' : ''}><summary><h2 class="sec-h">Choose for each kind</h2>${ic('chevron-down', 'chev')}</summary>`
-    + `<div class="sec-b"><p class="al-hint">Tick where each kind reaches you. A row with nothing ticked stays on Home only.</p>${ui.err === 'kind' ? errLine(ERR_KIND) : ''}<ul class="al-kinds" role="list">${rows}</ul></div></details>`;
+    + `<div class="sec-b">${fewHTML(me)}<p class="al-hint">Tick where each kind reaches you. A row with nothing ticked stays on Home only.</p>${ui.err === 'kind' ? errLine(ERR_KIND) : ''}<ul class="al-kinds" role="list">${rows}</ul></div></details>`;
 }
 
 function timesHTML(me) {
@@ -167,11 +187,11 @@ function draw({ focus = '', keep = false } = {}) {
 // WALKF-1, a test pressed within a second of a pick lost its answer when that pick's save landed after it. Each save is numbered, and kept in
 // `inflight` until it lands, so runTest can wait for it and stamp itself with the saves begun so far (ui.test.from).
 let saves = 0; const inflight = new Set();
-async function commit(fn, msg, errKind, undo, { keep = false } = {}) {
+async function commit(fn, msg, errKind, undo, { keep = false, focus = '' } = {}) {
   const n = ++saves, p = (async () => fn())(); inflight.add(p);
   let before;
   try { before = await p; } catch { if (errKind === 'times') ui.timesErr = true; else ui.err = errKind; draw(); return; } finally { inflight.delete(p); }
-  ui.err = ''; ui.timesErr = false; if (!(ui.test && ui.test.from >= n)) ui.test = null; draw({ keep });
+  ui.err = ''; ui.timesErr = false; if (!(ui.test && ui.test.from >= n)) ui.test = null; draw({ keep, focus });
   if (document.getElementById('alRoot') && ctxNow) ctxNow.toast(msg, { undo: () => undo(before) });   // the person has left: saved, and no toast on another page
 }
 // Undo: what was saved goes back; the frame then draws the page again from it
@@ -199,6 +219,20 @@ function tickKind(k, p, on) {
   const me = S.me, row = D.KINDS.find(r => r.k === k); if (!row) return;
   const route = D.routeWith(me, row, p, on), want = D.PLACES.filter(x => route[row.keys[0]].includes(x));
   commit(() => D.saveRoute(route), `Saved. ${row.t}: ${want.length ? 'by ' + nameOf(want) : 'on Home only'}.`, 'kind', undoPick);
+}
+// One save for every shown kind (a hidden row keeps its saved value). Only deadlines: that row stays where it goes (Slack if nowhere: the top
+// choice cannot name a place then). Back on: every kind goes where deadlines goes. saveRoute's rule switches the deadline times on when all
+// three are off, so the toast says so; Undo puts them off again.
+function fewKinds(only) {
+  const me = S.me, row = D.KINDS.find(r => r.k === 'deadlines'), had = D.rowPlaces(me, row), want = had.length ? had : ['slack'];
+  const route = only ? D.allRoutes(me) : D.routeFor(me, want), by = nameOf(want);
+  if (only) D.kindsFor(me).forEach(r => r.keys.forEach(k => { route[k] = r === row ? [...want] : []; }));
+  // email to the team off: an email-only tick is held and Both is Slack only for now, in the page's own words
+  const held = !D.teamEmailOn() && want.includes('email');
+  let msg = !only ? savedWords(want, true, me) : held && want.length === 1 ? `Saved. ${said(EMAIL_OFF_KIND, me)}`
+    : held ? said('Saved. Only testimony deadlines reach you, by Slack; email starts when {turns} it on.', me) : `Saved. Only testimony deadlines reach you, by ${by}.`;
+  if (timesOff(me)) msg += ' ' + TIMES_BACK;
+  commit(() => D.saveRoute(route), msg, 'few', undoPick, { focus: only ? 'alAll' : 'alFew' });   // the pressed control is replaced by the other one
 }
 const remMsg = {
   morning: (r, on) => (on ? `Saved. Morning alert on at ${D.hhmm(r.morning)}.` : 'Saved. Morning alert off.'),
@@ -251,6 +285,7 @@ function bind(root) {
     const b = e.target.closest('button'); if (!b || !el.contains(b) || b.hasAttribute('data-back')) return;
     if (b.id === 'alTest' || b.id === 'alAgain') { if (b.getAttribute('aria-busy') === 'true') return; runTest(b.id === 'alAgain' && ui.test?.res && testWords(ui.test).slackOnly ? ['slack'] : undefined); }
     else if (b.dataset.rem) { const k = b.dataset.rem, on = b.getAttribute('aria-checked') !== 'true'; saveRem({ [k + '_on']: on }, r => remMsg[k](r, on)); }
+    else if (b.id === 'alFew' || b.id === 'alAll') fewKinds(b.id === 'alFew');
     else if (b.id === 'alTeam') saveRem(D.teamTimes(), 'Saved. Deadline alerts use the team’s times.');
   });
 }
