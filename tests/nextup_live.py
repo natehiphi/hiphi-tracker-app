@@ -2,7 +2,7 @@
 # Proves that each action on the page sends the one right write to the database, that Undo sends the one that takes it back, and that a quiet
 # time of the year, a failed save and somebody else being first are said plainly. No request reaches a real Supabase host: any that tries fails the run.
 #   python3 tests/nextup_live.py [base] [--only=name]     base defaults to http://127.0.0.1:8833
-import sys, json, pathlib, uuid, datetime, time
+import sys, json, pathlib, uuid, datetime, time, re
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 from playwright.sync_api import sync_playwright
 import fake_supa
@@ -83,6 +83,99 @@ def file_it(p):
     t = Page(p, setup=setup); b, d = t.x; s = t.text(); t.shot('file'); ok('File it' in s, 'file: the job is there', s[:300]); n = len(t.rec.writes)
     t.press('#v-next-up .open [data-do=finish]', 1600); c = t.rec.rpc_calls('testimony_transition'); ok(len(c) == 1 and c[0]['body'].get('p_draft') == d['id'] and c[0]['body'].get('p_action') == 'file', 'file: testimony_transition file', c or t.said())
     ok('filed' in t.text().lower(), 'file: the page says it is filed', t.text()[:200]); t.press('#v-next-up [data-do=undo], #undo [data-do=undo]', 1500); c = t.rec.rpc_calls('testimony_transition'); print('   after undo', [x['body'].get('p_action') for x in c]); ok(len(c) == 2, 'file: Undo reaches the database', t.said()); t.done('file')
+
+@test
+def early_undo(p):
+    """an Undo that can be seen never does nothing: pressed while the page still rests after a save, it is carried out a moment later. A second press on the same spot is the end of the first one, and takes nothing back"""
+    def setup(rec):
+        quiet(rec); l = [fresh(rec), fresh(rec, 1)]
+        for i, b in enumerate(l): lead(rec, b, rec.me['id']); draft(rec, b, hearing(rec, b, days=6 + i, committee=['HLT', 'FIN'][i]), 'approved', submitted_by=rec.me['id'], approved_by=by(rec, 'KR')['id'])
+        return l
+    calls = lambda t: [x['body'].get('p_action') for x in t.rec.rpc_calls('testimony_transition')]; mid = lambda b: (b['x'] + b['width'] / 2, b['y'] + b['height'] / 2); U = '#undo [data-do=undo]:visible, #v-next-up [data-do=undo]:visible'
+    def seen(t): return t.pg.evaluate("() => { for (const b of document.querySelectorAll('#undo [data-do=undo], #v-next-up [data-do=undo]')) { const r = b.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2; if (r.width && b.contains(document.elementFromPoint(x, y))) return [x, y]; } return null; }") or (1, 1)      # the one a person can see and reach
+    def file(t, at=mid): f = t.pg.locator('#v-next-up .open [data-do=finish]').first; f.scroll_into_view_if_needed(); xy = at(f.bounding_box()); t.pg.mouse.click(*xy); t.pg.locator(U).first.wait_for(state='visible'); return xy
+    for w, h in ((1440, 900), (390, 844)):
+        for ms in (100, 300, 500, 700):
+            t = Page(p, w, h, setup=setup); file(t); t.pg.wait_for_timeout(ms); xy = seen(t); t.pg.mouse.click(*xy); t.pg.wait_for_timeout(1700); c = calls(t); ok(c == ['file', 'unfile'], f'early undo: {ms} ms after, at {w}', [c, xy, t.said()]); t.b.close()
+        for ms in (120, 300):
+            t = Page(p, w, h, setup=setup); xy = file(t, lambda b: (b['x'] + b['width'] - 24, b['y'] + b['height'] / 2)); t.pg.wait_for_timeout(ms); t.pg.mouse.click(*xy); t.pg.wait_for_timeout(1500); ok(calls(t) == ['file'], f'early undo: a double press, {ms} ms apart at {w}, files and leaves it filed', calls(t)); t.b.close()
+    # twice on Undo: only the last thing done is taken back, not the one before it, whose Undo moves to the same spot
+    t = Page(p, setup=setup); file(t); t.pg.wait_for_timeout(1200); t.pg.evaluate("window.__nextup.APP.go('next-up', window.__nextup.M.nextUp()[0].id)"); t.pg.wait_for_timeout(900); file(t); t.pg.wait_for_timeout(200); xy = seen(t); t.pg.mouse.click(*xy); t.pg.wait_for_timeout(450); t.pg.mouse.click(*xy); t.pg.wait_for_timeout(1700); ok(calls(t) == ['file', 'file', 'unfile'], 'early undo: pressed twice, it takes back one thing', calls(t)); t.done('early undo')
+
+@test
+def newest_first(p):
+    """the keyboard's Undo takes back what was done last, not the one that stands first on the page; held down, it is still one"""
+    ids = lambda t: [(x['body'].get('p_action'), x['body'].get('p_draft')) for x in t.rec.rpc_calls('testimony_transition')]; day = lambda t, w=1500: t.pg.wait_for_timeout(w)
+    def letters(status, n, **k):
+        def f(rec): quiet(rec); l = [fresh(rec, i) for i in range(n)]; [lead(rec, b, rec.me['id'] if status == 'approved' else by(rec, 'KV')['id']) for b in l]; return [draft(rec, b, hearing(rec, b, days=6 + i, committee=['HLT', 'FIN', 'EDN'][i]), status, submitted_by=rec.me['id'] if status == 'approved' else by(rec, 'KV')['id'], submitted_at=after(hours=-2), **({'approved_by': by(rec, 'KR')['id']} if status == 'approved' else {})) for i, b in enumerate(l)]
+        return f
+    t = Page(p, setup=letters('approved', 2)); a, b = t.x; t.press('#v-next-up .open [data-do=notnow]', 1500); t.press('#v-next-up .open [data-do=finish]', 1700); t.pg.keyboard.press('Control+z'); day(t); c = ids(t); ok(c == [('file', b['id']), ('unfile', b['id'])], 'newest: after Not now and a filing, the filing', [c, a['id']]); t.done('newest')
+    t = Page(p, setup=letters('review', 3)); a, b, _ = t.x; t.press('#v-next-up .open [data-do=main]', 1700); t.press('#v-next-up [data-do=nx-next]', 1300); t.press('#v-next-up .open [data-do=main]', 1700); t.pg.keyboard.press('Control+z'); day(t); c = ids(t); ok(c == [('approve', a['id']), ('approve', b['id']), ('unapprove', b['id'])], 'newest: of two approvals, the second', c); t.done('newest approval')
+    t = Page(p, setup=letters('approved', 2)); a, b = t.x; t.press('#v-next-up .open [data-do=finish]', 1700); t.pg.evaluate("window.__nextup.APP.go('next-up', window.__nextup.M.nextUp()[0].id)"); day(t, 900); t.press('#v-next-up .open [data-do=finish]', 1700); t.pg.keyboard.down('Control'); t.pg.keyboard.down('z'); day(t); t.pg.keyboard.down('z'); t.pg.keyboard.down('z'); day(t); t.pg.keyboard.up('z'); t.pg.keyboard.up('Control'); c = ids(t); ok([x[0] for x in c] == ['file', 'file', 'unfile'] and c[2][1] == c[1][1], 'newest: held down, one thing', c); t.done('newest held')
+
+@test
+def saved_while_reading(p):
+    """the window comes back and everything is read again: what is saved meanwhile is newer than what was read, and stays on the page"""
+    def setup(rec): quiet(rec); b = fresh(rec); lead(rec, b, rec.me['id']); return draft(rec, b, hearing(rec, b), 'approved', submitted_by=rec.me['id'], approved_by=by(rec, 'KR')['id'])
+    def back(t, newer=None):
+        """six minutes later the window comes back; the letters as they are now are held until let go. newer: what becomes of the look that follows"""
+        t.pg.clock.fast_forward(6 * 60 * 1000); t.pg.wait_for_timeout(900); held = []; old = json.dumps(t.rec.data['testimony_drafts'])
+        def r1(r):
+            u = r.request.url
+            if r.request.method != 'GET' or 'bill_id=' in u: return r.fallback()
+            if 'updated_at=gt' in u: return newer(r) if newer and held else r.fallback()
+            if held: return r.fallback()
+            held.append(r)
+        t.pg.route('**/rest/v1/testimony_drafts*', r1); t.pg.evaluate("document.dispatchEvent(new Event('visibilitychange'))"); t.pg.wait_for_timeout(700); ok(len(held) == 1, 'reading: the letters are being read again', len(held)); return lambda: held[0].fulfill(status=200, headers=fake_supa.CORS, content_type='application/json', body=old)
+    kind = lambda t: t.pg.evaluate("window.__nextup.M.nextUp().filter(j => j.d).map(j => j.kind)"); at = MARCH.replace(month=1, day=26)
+    t = Page(p, setup=setup, on=at); go = back(t); t.press('#v-next-up .open [data-do=finish]', 1500); ok(kind(t) == [], 'reading: filed meanwhile', kind(t)); go(); t.pg.wait_for_timeout(1500); ok(kind(t) == [] and 'File it' not in t.text(), 'reading: and it stays filed when the older rows arrive', [kind(t), t.text()[:200]]); t.done('reading')
+    t = Page(p, setup=setup, on=at); t.press('#v-next-up .open [data-do=finish]', 1500); go = back(t); t.press('#v-next-up [data-do=undo]', 1500); go(); t.pg.wait_for_timeout(1500); ok(kind(t) == ['file'] and 'File it' in t.text(), 'reading: taken back meanwhile, it is there to be filed', [kind(t), t.text()[:200], t.said()]); t.done('reading, Undo')
+    # a save still on its way when the reading ends
+    t = Page(p, setup=setup, on=at); go = back(t); slow = []; t.pg.route('**/rest/v1/rpc/testimony_transition*', lambda r: slow.append(r)); t.press('#v-next-up .open [data-do=finish]', 300); go(); t.pg.wait_for_timeout(1200); slow[0].fallback(); t.pg.wait_for_timeout(2000); ok(kind(t) == [] and len(slow) == 1, 'reading: a save that ends after the reading stays too', [kind(t), t.text()[:200]]); t.done('reading, slow save')
+    # the look that follows fails, or never answers: the page is drawn all the same, and the next look works
+    # (a held request is answered here before the end: with its route taken away it would go out to the real address)
+    for say in ('fails', 'never answers'):
+        kept, on = [], [True]
+        def how(r):
+            if not on[0]: return r.fallback()
+            if say == 'fails': return r.fulfill(status=500, headers=fake_supa.CORS, content_type='application/json', body='{"message":"no answer"}')
+            kept.append(r)
+        t = Page(p, setup=setup, on=at); go = back(t, how); t.rec.data['bills'][0]['nickname'] = 'Renamed meanwhile'; go(); t.pg.wait_for_timeout(5200); ok(kind(t) == ['file'] and 'File it' in t.text(), f'reading: the look after it {say}, and the page stands', [kind(t), t.said()])
+        ok(len(kept) == (say != 'fails'), f'reading: it {say}, asked once', len(kept)); on[0] = False; t.x.update(status='filed', filed_by=by(t.rec, 'KR')['id'], filed_at=after(minutes=7), updated_at=ISO(datetime.datetime.utcnow())); t.pg.clock.fast_forward(61 * 1000); t.pg.wait_for_timeout(1500); [r.fulfill(status=200, headers=fake_supa.CORS, content_type='application/json', body='[]') for r in kept]; t.pg.wait_for_timeout(300); ok(kind(t) == [], f'reading: it {say}, and the next look still brings what is new', kind(t)); t.done(f'reading, {say}', allow=('500',))
+
+@test
+def hawaii_in_a_point(p):
+    """the database writes Hawaii with its okina as it saves (migration 139): that is nobody's change, so Undo works and nothing is said to wait"""
+    six = {'Hawaii': 'Hawai\u02bbi', 'Oahu': 'O\u02bbahu', 'Kauai': 'Kaua\u02bbi', 'Molokai': 'Moloka\u02bbi', 'Waianae': 'Wai\u02bbanae', 'Pomaikai': 'P\u014dmaika\u02bbi'}
+    def fix(x): return re.sub(r'\b(' + '|'.join(six) + r')\b', lambda m: six[m.group(1)], x)
+    def okina(t, table):
+        def f(r):
+            if r.request.method != 'PATCH': return r.fallback()
+            b = json.loads(r.request.post_data); b['talking_points'] = [fix(x) for x in b['talking_points']] if b.get('talking_points') else b.get('talking_points'); r.fallback(post_data=json.dumps(b))
+        t.pg.route(f'**/rest/v1/{table}*', f)
+    def issue(published, admin):
+        def f(rec): (None if admin else plain(rec)); on = {x['issue_id'] for x in rec.data['bill_issues']}; i = next(x for x in rec.data['issues'] if x['id'] in on); i.update(published_at=published, archived_at=None, talking_points=['One sample']); return i
+        return f
+    V = '.view:not([hidden]) '; says = 'Families in Hawaii and on Oahu need this. See hawaii.gov, Hawaiian and Molokai\u2019s.'; want = fix(says)
+    for pub, admin in (('2026-01-01T00:00:00Z', True), (None, False)):
+        t = Page(p, setup=issue(pub, admin), march=True); i = t.x; okina(t, 'issues'); t.pg.evaluate("n => { location.hash = '#issue/' + window.__nextup.M.slug(n); }", i['name']); t.pg.wait_for_timeout(700); t.press(V + '[data-do=is-new]', 400); t.pg.locator(V + 'textarea.is-ta').fill(says); t.press(V + '.is-edit [data-do=is-keep]', 1400); w = t.rec.writes_to('issues', 'PATCH')
+        ok('point added' in t.said() and 'waits' not in t.said() and i['talking_points'] == ['One sample', want], f'okina: added, admin {admin}', [t.said(), i['talking_points']]); ok(want in t.text(V + '.is-points'), f'okina: shown as it is stored, admin {admin}', t.text(V + '.is-points')[:300])
+        t.press('#undo [data-do=undo]', 1400); ok(i['talking_points'] == ['One sample'] and 'teammate' not in t.said(), f'okina: Undo takes it back, admin {admin}', [t.said(), i['talking_points']]); t.done(f'okina, admin {admin}')
+    def bill(rec): b = next(b for b in rec.data['bills'] if b['bill_number'] == 'HB2121'); b['talking_points'] = ['First sample point']; return b
+    t = Page(p, setup=bill, march=True); b = t.x; okina(t, 'bills'); t.pg.evaluate("n => window.__nextup.APP.leaf('bill', n)", key(b)); t.pg.wait_for_timeout(600); t.press('#leaf [data-do=newpoint]', 300); t.pg.keyboard.type('Kauai needs it'); t.pg.keyboard.press('Enter'); t.pg.wait_for_timeout(1300); ok(b['talking_points'] == ['First sample point', fix('Kauai needs it')] and 'point added' in t.said(), 'okina: on a bill', [t.said(), b['talking_points']])
+    t.press('#undo [data-do=undo]', 1400); ok(b['talking_points'] == ['First sample point'] and 'teammate' not in t.said(), 'okina: Undo on a bill', [t.said(), b['talking_points']]); t.done('okina on a bill')
+
+@test
+def late_and_waiting(p):
+    """on the phone the large block is the only one that names a letter past its deadline, so it says that it is late; and the middle of every name in a panel is its own"""
+    def late(rec): quiet(rec); plain(rec); b = fresh(rec); lead(rec, b, rec.me['id']); return draft(rec, b, hearing(rec, b, days=3 / 24, due=1), 'review', submitted_by=rec.me['id'], submitted_at=after(hours=-2))
+    for w, h in ((1440, 900), (375, 667), (360, 740)):
+        t = Page(p, w, h, setup=late, on=MARCH.replace(month=1, day=26)); s = t.text(); ok('Late, until' in t.text('#v-next-up .nx-out') and 'left' not in t.text('#v-next-up .nx-out .say'), f'late: said in the large block at {w}', s[:300]); ok(t.pg.evaluate('document.documentElement.scrollWidth <= innerWidth'), f'late: nothing runs off at {w}'); t.shot(f'late{w}'); t.done(f'late {w}')
+    OWN = """() => { const bad = []; let n = 0; for (const b of document.querySelectorAll('#leaf .p-go, #leaf .leaf-sub button, #leaf .p-name button, #leaf .p-facts button')) { b.scrollIntoView({ block: 'center' }); for (const r of b.getClientRects()) { if (r.width < 5) continue; n++; const h = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); if (!h || !b.contains(h)) bad.push(b.textContent.trim().slice(0, 30)); } } return [n, bad]; }"""
+    for w, h in ((360, 740), (390, 844)):
+        t = Page(p, w, h, march=True); t.pg.emulate_media(reduced_motion='reduce'); l = t.pg.evaluate("() => { const M = window.__nextup.M, h = M.hearings().slice(0, 12); return h.map(x => ['hearing', x.id]).concat([...new Set(h.flatMap(x => x.bills))].slice(0, 25).map(n => ['bill', n])); }"); n = 0; bad = []
+        for k, i in l: t.pg.evaluate("([k, i]) => { window.__nextup.APP.close(true); window.__nextup.APP.leaf(k, i); }", [k, i]); t.pg.wait_for_timeout(120); r = t.pg.evaluate(OWN); n += r[0]; bad += [(i, x) for x in r[1]]
+        ok(n > 60 and not bad, f'taps: {n} names in {len(l)} panels are their own at {w}', [n, bad[:4]]); t.done(f'taps {w}')
 
 @test
 def write_and_send(p):
@@ -586,7 +679,7 @@ def phone_in_sight(p):
     t = Page(p, 390, 844, march=True); l = t.pg.locator('#v-next-up .nx-rows [data-do=nx-open]:visible, #v-next-up .nx-side [data-do=nx-open]:visible'); l.last.scroll_into_view_if_needed(); l.last.click(); t.pg.clock.run_for(1500); t.pg.wait_for_timeout(300); s = t.pg.evaluate(IN_SIGHT); ok(s['h1'], 'phone: the job that was opened stands under the header', s)
     b = t.pg.locator('#v-next-up .open [data-do=notnow]'); b.scroll_into_view_if_needed(); b.click(); t.pg.clock.run_for(1500); t.pg.wait_for_timeout(300); s = t.pg.evaluate(IN_SIGHT); ok(s['h1'] and s['undo'], 'phone: after Not now the next job and Undo are both in sight', s); t.shot('phone-not-now'); t.done('phone in sight')
 
-GROUPS = [['save_hangs', 'last_years_chair'], ['ask_given_meanwhile', 'hearings_as_they_come'], ['opening_week', 'new_chairs', 'not_filed_after_all', 'which_chair_said_no'], ['for_a_teammate'], ['past_week'], ['a_point_of_the_bill', 'your_own_letter'], ['nobody_writes', 'phone_in_sight'], ['this_choice_only', 'only_what_was_mailed'], ['refusal_says_why', 'take_it_back', 'back_from_second', 'plain_sign_in', 'given_and_back', 'nudge_shows_its_words', 'who_said_who_filed', 'this_session_only', 'reload_while_waiting'], ['off_season', 'file_it', 'write_and_send', 'fix_again', 'sort_new_bills'], ['approve', 'other_side', 'who_is_going', 'approve_yes', 'choose_position', 'alerts', 'talking_point'], ['take_a_lead', 'note_and_message', 'somebody_was_first', 'answer_lost', 'save_fails', 'offline'], ['december_wide', 'signed_out'], ['undo_leaves_theirs', 'undo_leaves_the_lead', 'points_together'], ['cannot_read', 'cannot_read_phone', 'alerts_off', 'not_filed_line'], ['march_wide'], ['march_phone'], ['december_phone', 'sort_is_quiet_when_over'], ['january_wide', 'ask_for_hearings', 'tell_the_team', 'follow_and_stand']]   # to run side by side
+GROUPS = [['early_undo', 'late_and_waiting'], ['newest_first', 'hawaii_in_a_point'], ['saved_while_reading'], ['save_hangs', 'last_years_chair'], ['ask_given_meanwhile', 'hearings_as_they_come'], ['opening_week', 'new_chairs', 'not_filed_after_all', 'which_chair_said_no'], ['for_a_teammate'], ['past_week'], ['a_point_of_the_bill', 'your_own_letter'], ['nobody_writes', 'phone_in_sight'], ['this_choice_only', 'only_what_was_mailed'], ['refusal_says_why', 'take_it_back', 'back_from_second', 'plain_sign_in', 'given_and_back', 'nudge_shows_its_words', 'who_said_who_filed', 'this_session_only', 'reload_while_waiting'], ['off_season', 'file_it', 'write_and_send', 'fix_again', 'sort_new_bills'], ['approve', 'other_side', 'who_is_going', 'approve_yes', 'choose_position', 'alerts', 'talking_point'], ['take_a_lead', 'note_and_message', 'somebody_was_first', 'answer_lost', 'save_fails', 'offline'], ['december_wide', 'signed_out'], ['undo_leaves_theirs', 'undo_leaves_the_lead', 'points_together'], ['cannot_read', 'cannot_read_phone', 'alerts_off', 'not_filed_line'], ['march_wide'], ['march_phone'], ['december_phone', 'sort_is_quiet_when_over'], ['january_wide', 'ask_for_hearings', 'tell_the_team', 'follow_and_stand']]   # to run side by side
 if __name__ == '__main__':
     if '--groups' in sys.argv: print('\n'.join(','.join(g) for g in GROUPS)); assert sorted(sum(GROUPS, [])) == sorted(T), 'a test is in no group'; sys.exit(0)
     with sync_playwright() as p:

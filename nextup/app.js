@@ -145,11 +145,17 @@ APP.stale = (what, since) => { if (what) { old = true; line(since ? `${what} Thi
 APP.room = () => { const f = $('#leaf:not([hidden]) .p-foot'); document.body.style.setProperty('--pf', `${f ? f.offsetHeight : 0}px`); };
 APP.undoLine = e => line(`${e.say}${/^(ask|vote|file|late)$/.test(e.kind) ? '. The team can see it' : ''}`, { undo: M.canUndo(e) ? e.n : 0 });
 APP.undo = async n => {
-  const l = M.logOf(), e = n ? l.find(x => x.n === +n) : l.filter(M.canUndo).pop(); $('#undo').hidden = true; if (!e || acting) return; if (!M.canUndo(e)) return APP.trouble({ plain: true, message: 'Too late to take that back here.' });
+  const l = M.logOf(), e = n ? l.find(x => x.n === +n) : l.filter(M.canUndo).pop(); if (acting) return; $('#undo').hidden = true; if (!e) return; if (!M.canUndo(e)) return APP.trouble({ plain: true, message: 'Too late to take that back here.' });
   acting = true; try { await patient(M.hold(e.back)); } catch (x) { acting = false; M.refresh('own'); APP.trouble(x); return; } acting = false; const done = () => { M.forget(e); M.commit(null); playing = false; return e; };
   if (view === 'next-up' && !stack.length && (e.finish || e.notNow)) { playing = true; try { APP.views['next-up'].play('undo', e.job, done); } finally { playing = false; } } else done();
   APP.rest(400); if (e.gone) APP.tell(e.gone); APP.say(`Undone: ${e.say}`);
 };
+
+// An Undo that can be seen never does nothing. Pressed while the page still rests, it waits for the rest to end. Only a second press on the
+// same spot is left out: it belongs to the press before it, and must not take back what that one has just done.
+let last = { t: -1e9, x: 0, y: 0, undo: false }, later = 0;
+const repeated = (ev, el) => { const t = performance.now(), near = Math.hypot(ev.clientX - last.x, ev.clientY - last.y) < 40, r = ev.detail > 1 || near && (t - last.t < 400 || last.undo); last = { t, x: ev.clientX, y: ev.clientY, undo: el.dataset.do === 'undo' }; return r; };
+const undoSoon = (n, el) => { clearTimeout(later); el.setAttribute('aria-busy', 'true'); const go = () => { const left = busyUntil - performance.now(); if (left > 0 || acting) { later = setTimeout(go, Math.max(left, 60)); return; } el.removeAttribute('aria-busy'); if (M.logOf().some(x => x.n === +n)) APP.undo(n); }; go(); };
 
 // ---------- the verbs every screen uses ----------
 // Copies at once, inside the press itself: the email opens in the same moment, and a page that has lost the focus may not copy any more.
@@ -179,15 +185,16 @@ Object.assign(verbs, {
 });
 document.addEventListener('click', ev => {
   const el = ev.target.closest('[data-do]'); if (ev.target.id === 'veil') return APP.close(); if (!el) return;
-  if ((acting && el.dataset.do !== 'reload') || performance.now() < busyUntil) { if (el.tagName === 'A') ev.preventDefault(); return; } const f = verbs[el.dataset.do]; if (!f) { console.error('Nothing answers data-do="' + el.dataset.do + '"'); return; }
+  const twice = repeated(ev, el), rests = performance.now() < busyUntil; if (rests && !acting && !twice && el.dataset.do === 'undo') return undoSoon(el.dataset.a, el);
+  if ((acting && el.dataset.do !== 'reload') || rests) { if (el.tagName === 'A') ev.preventDefault(); return; } const f = verbs[el.dataset.do]; if (!f) { console.error('Nothing answers data-do="' + el.dataset.do + '"'); return; }
   if (el.tagName === 'A' && el.target !== '_blank') ev.preventDefault(); f(el.dataset.a, el.dataset.b, el, ev);
 });
 document.addEventListener('keydown', ev => {
   const typing = /^(INPUT|TEXTAREA|SELECT)$/.test(ev.target.tagName), mod = ev.metaKey || ev.ctrlKey;
   if (ev.key === 'Escape' && !ev.defaultPrevented && stack.length) { ev.preventDefault(); return stack.length > 1 ? APP.back() : APP.close(); }
   if (mod && ev.key.toLowerCase() === 'k') { ev.preventDefault(); APP.close(true); return $('#find input') && $('#find input').focus(); }
-  // The keyboard's Undo is the Undo that can be seen, never something done earlier and out of sight.
-  if (mod && !ev.shiftKey && ev.key.toLowerCase() === 'z' && !typing) { ev.preventDefault(); const b = [...$$('#undo:not([hidden]) [data-do=undo]'), ...$$('.view:not([hidden]) [data-do=undo]')].find(x => x.getClientRects().length && !x.closest('[inert]')); if (b) APP.undo(b.dataset.a); return; }
+  // The keyboard's Undo is the newest one that can be seen, never something done earlier and out of sight; held down, it is still one.
+  if (mod && !ev.shiftKey && ev.key.toLowerCase() === 'z' && !typing) { ev.preventDefault(); const b = [...$$('#undo:not([hidden]) [data-do=undo]'), ...$$('.view:not([hidden]) [data-do=undo]')].filter(x => x.getClientRects().length && !x.closest('[inert]')).sort((x, y) => y.dataset.a - x.dataset.a)[0]; if (b && !ev.repeat) APP.undo(b.dataset.a); return; }
   if (mod || ev.altKey || typing) return;
   if (ev.key === '/') { ev.preventDefault(); APP.close(true); $('#find input') && $('#find input').focus(); }
   else if ('12345'.includes(ev.key) && !stack.length) APP.go(TABS[ev.key - 1]);

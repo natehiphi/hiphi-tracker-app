@@ -76,6 +76,10 @@ body{min-width:0}
   #leaf.paged .leaf-head,#leaf.paged:has(.round[data-do=back]) .leaf-head{padding-top:64px!important}
   /* words that are buttons get a thumb's height without pushing the lines apart */
   #leaf :is(.p-go,.p-pen,.p-copy,.p-facts button,.p-facts a,.p-call a,.p-hist button){position:relative}#leaf :is(.p-go,.p-copy,.p-facts button,.p-facts a,.p-call a)::before{content:"";position:absolute;inset:-13px -4px}
+  /* where such words stand right under each other they get some room, and none reaches over the next line, or a tap on one would open the other */
+  #leaf .leaf-sub:is(.p-facts,:has(.p-lead)),#leaf .leaf-sub .p-facts{row-gap:12px}#leaf .leaf-sub .p-lead::before,#leaf .p-lead::before{inset-block:-3px}
+  #leaf .p-at{gap:10px}#leaf .p-at .p-go:not(:last-child)::before{inset-block:-16px -5px}#leaf .p-at .p-go:not(:first-child)::before{inset-block:-5px -16px}#leaf .p-at .p-go:not(:first-child):not(:last-child)::before{inset-block:-5px}
+  #leaf .p-chair .p-name:has(.p-go) + p:has(.p-go){margin-top:10px}#leaf .p-chair .p-name .p-go::before{inset-block:-13px -5px}#leaf .p-chair .p-name + p .p-go::before{inset-block:-5px -17px}
   .p-pen{width:44px;height:44px}.p-sw{width:76px;height:44px!important}.p-sw i{top:7px!important;left:7px!important}.p-sw[aria-checked=true] i{transform:translateX(32px)}.p-sw[aria-checked=true]{padding:0 40px 0 14px}.p-sw{padding:0 10px 0 42px}.p-alerts thead th,.p-alerts tr>*+*{width:76px;padding-left:8px!important}.p-one-way thead th,.p-one-way tr>*+*{width:90px}
   .round{top:8px;left:10px;width:44px;height:44px}.round.end{right:10px}
   #leaf h1{font-size:var(--t5b)}
