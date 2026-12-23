@@ -72,7 +72,8 @@ def card_and_monitor(p):
         ok(a['name'] in s and f'Lead: {kv}, who has this issue' in s, f'{w}: the card says the issue and who would lead it', s[:600]); ok(not t.rec.rpcs or not calls(t), f'{w}: nothing saved by looking')
         t.press('#leaf [data-do=sort][data-b=watch]', 1600); c = calls(t)
         ok(len(c) == 1 and c[0]['p_position'] == 'monitor' and c[0]['p_issue'] == a['id'] and c[0]['p_lead'] == by(t.rec, 'KV')['id'] and c[0]['p_issue_via'] == 'suggested', f'{w}: Monitor it is one save with what the card shows', c)
-        ok(f'{kv} leads it' in t.said(), f'{w}: and it says who leads it', t.said()); t.press('#undo [data-do=undo]', 1600); ok(len(calls(t, 'triage_track_team_undo')) == 1, f'{w}: Undo takes it back', t.said()); t.done(f'card {w}')
+        # on a phone the panel itself takes it back ("Put HB 9001 back"), and says it aloud: a message at the foot lay on the next bill's answers
+        spoken = t.pg.inner_text('#say') if w < 1000 else t.said(); ok(f'{kv} leads it' in spoken and t.pg.locator('#undo').is_visible() == (w >= 1000), f'{w}: and it says who leads it', spoken); t.press('#undo [data-do=undo]' if w >= 1000 else '#leaf [data-do=putback]', 1600); ok(len(calls(t, 'triage_track_team_undo')) == 1, f'{w}: Undo takes it back', t.said()); t.done(f'card {w}')
 
 @test
 def change_on_the_card(p):
