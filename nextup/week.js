@@ -37,7 +37,7 @@ const firstWeek = () => { const s = M.state(), t = s.hearings.filter(h => h.bill
 function letter(n, h) {
   const b = M.bill(n), rows = h.rows.filter(r => r.bill_id === b.id).map(r => r.id), l = M.state().jobs.filter(j => j.bill === n && !M.asking(j) && rows.includes(j.h?.id));
   const say = (words, mine, filed) => `<span class="wk-letter${mine ? ' yours' : ''}">${filed ? K.tickOn(18) : ''}${esc(words)}</span>`;
-  if (l.some(j => j.done === 'Filed') || b.past.some(p => rows.includes(p.h?.id))) return say('Letter filed', false, true);
+  if (l.some(j => j.done === 'Filed') || b.past.some(p => rows.includes(p.h?.id))) return say('Testimony filed', false, true);
   let j = l.find(x => !x.done); const over = h.at <= M.now();
   if (!j && !over && b.position == null) j = M.state().jobs.find(x => x.bill === n && x.kind === 'position' && !x.done);     // one choice for the bill, however many hearings
   if (!j || (over && j.kind !== 'check')) return '';
@@ -47,7 +47,7 @@ function letter(n, h) {
   if (k === 'approve') return say(own ? `You approve it by ${due}` : `With ${who} to approve`, own);
   if (k === 'second') return say(own ? `Your second look, by ${due}` : `With ${who} for a second look`, own);
   if (k === 'check') return say(own ? 'Say if it was filed' : `${who} says if it was filed`, own);
-  return say(own ? `Your letter${k === 'fix' ? ' to fix' : ''}, due ${due}` : `${who} ${k === 'fix' ? 'fixes' : /file|late/.test(k) ? 'files' : 'writes'} it by ${due}`, own);
+  return say(own ? `Your testimony${k === 'fix' ? ' to fix' : ''}, due ${due}` : `${who} ${k === 'fix' ? 'fixes' : /file|late/.test(k) ? 'files' : 'writes'} it by ${due}`, own);
 }
 // A week that has gone: the hearings that were held, and the letters that were filed. Read from the rows, because a bill may have stopped since.
 const caresFor = scope => n => { const b = M.bill(n); return scope === 'all' ? b.position !== 'm' || b.past.length > 0 : M.isLead(b) || M.follows(b) || b.past.some(p => p.filer === M.me()); };
@@ -91,7 +91,7 @@ const moved = h => { if (!h.was) return ''; const was = h.was, near = Math.abs(M
 const decided = (h, n) => { const o = outcome(h, n); return o ? `<span class="wk-what wk-did">${esc(o)}</span>` : ''; };
 function card(e) {
   if (e.type === 'asks') return `<button type="button" class="wk-card ev ${e.mine && e.list.every(x => M.has(x.job)) ? e.list[0].tone : 'mate'} wk-row wk-fold wk-asks" aria-expanded="${e.on}" ${does('weekfold', e.key)}><span class="wk-top"><span class="wk-many">${asksSay(e)}</span>${K.line(e.on ? 'up' : 'down', 22, 3)}</span></button>`;
-  if (e.type === 'fold') return `<button type="button" class="wk-card wk-hear wk-row wk-fold" aria-expanded="${e.on}" ${does('weekfold', e.key)}><span class="wk-top"><span class="wk-time">${MANY[e.kind](e.list.length)}</span>${K.line(e.on ? 'up' : 'down', 22, 3)}</span> <span class="wk-what">${e.kind === 'filed' ? 'Letters filed' : e.on ? '' : `${e.list.slice(0, 3).map(x => `<span class="nb">${esc(x.bill)}</span>`).join(', ')} and ${e.list.length - 3} more`}</span></button>`;
+  if (e.type === 'fold') return `<button type="button" class="wk-card wk-hear wk-row wk-fold" aria-expanded="${e.on}" ${does('weekfold', e.key)}><span class="wk-top"><span class="wk-time">${MANY[e.kind](e.list.length)}</span>${K.line(e.on ? 'up' : 'down', 22, 3)}</span> <span class="wk-what">${e.kind === 'filed' ? 'Testimony filed' : e.on ? '' : `${e.list.slice(0, 3).map(x => `<span class="nb">${esc(x.bill)}</span>`).join(', ')} and ${e.list.length - 3} more`}</span></button>`;
   const short = scope === 'all' && !ours(e) ? ' wk-row' : '';
   // Cancelled: it stays where it was, struck through, so nobody drives there and nobody wonders where it went.
   if (e.type === 'cancelled') return `<button type="button" class="wk-card wk-hear wk-off${short}" ${does('leaf', 'hearing', e.hearing.id)}><span class="wk-top"><s class="wk-time">${up(clock(e.at))}</s></span> ${e.bills.map(bill).join(' ')} <span class="wk-what">Hearing cancelled</span>${follow(e)}</button>`;
