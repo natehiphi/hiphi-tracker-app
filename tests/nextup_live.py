@@ -40,10 +40,10 @@ def draft(rec, bill, h, status='draft', **k):
     rec.data['testimony_drafts'].append(d); return d
 
 class Page:
-    def __init__(self, p, w=1440, h=900, setup=None, email='nate@example.test', at='', march=False, before=None):
-        global NOW; NOW = MARCH if march else TODAY
+    def __init__(self, p, w=1440, h=900, setup=None, email='nate@example.test', at='', march=False, before=None, on=None):
+        global NOW; on = MARCH if march else on; NOW = on or TODAY
         self.b = p.chromium.launch(); c = self.b.new_context(viewport={'width': w, 'height': h}, has_touch=w < 1000, is_mobile=w < 1000); self.pg = c.new_page(); self.pg.set_default_timeout(5000); self.errs = []
-        if march: self.pg.clock.install(time=MARCH.replace(tzinfo=datetime.timezone.utc))
+        if on: self.pg.clock.install(time=on.replace(tzinfo=datetime.timezone.utc))
         self.pg.on('console', lambda m: self.errs.append(m.text) if m.type == 'error' else None); self.pg.on('pageerror', lambda e: self.errs.append(str(e)))
         self.rec = install(c, me_email=email); self.x = setup(self.rec) if setup else None
         if before: before(self.pg)
@@ -274,7 +274,50 @@ def january(rec):
 @test
 def january_wide(p): views(p, 1440, 900, january, 'january')
 
-GROUPS = [['off_season', 'file_it', 'write_and_send', 'sort_new_bills'], ['approve', 'approve_yes', 'choose_position', 'alerts', 'talking_point'], ['take_a_lead', 'note_and_message', 'somebody_was_first', 'save_fails', 'offline'], ['december_wide', 'signed_out'], ['undo_leaves_theirs', 'undo_leaves_the_lead', 'points_together'], ['cannot_read', 'cannot_read_phone', 'alerts_off', 'not_filed_line'], ['march_wide'], ['march_phone'], ['december_phone', 'sort_is_quiet_when_over'], ['january_wide', 'ask_for_hearings', 'tell_the_team', 'follow_and_stand']]   # to run side by side
+# ---------- opening week of 2027: last session's bills, chairs and members are still in the tracker beside the new ones ----------
+JAN = datetime.datetime(2027, 1, 21, 19, 0)
+DATES = [('first_triple', 'Triple filing', '02-10'), ('first_lateral', 'Lateral', '02-19'), ('first_decking', 'Decking', '03-05'), ('first_crossover', 'Crossover', '03-11'), ('second_triple', 'Triple filing', '03-18'), ('second_lateral', 'Lateral', '03-29'),
+         ('second_decking', 'Decking', '04-09'), ('second_crossover', 'Cross back', '04-15'), ('final_decking', 'Final decking', '04-28'), ('sine_die', 'Sine die', '05-07')]
+def new_session(rec):
+    quiet(rec); rec.data['session_deadlines'] += [dict(session_year=2027, key=k, label=l, deadline_date='2027-' + d, gates=[], sort_order=i + 1, chamber=None, bills=None, replaces=None) for i, (k, l, d) in enumerate(DATES)]
+    for b in rec.data['bills']:
+        if b['stage'] not in ('enacted', 'vetoed', 'governor', 'dead'): b.update(died_at_stage=b['stage'], stage='dead', died_deadline=None)
+def of_2027(rec, num, **k):
+    b = dict(next(b for b in rec.data['bills'] if b['bill_number'] == 'HB1779'), id=str(uuid.uuid4()), bill_number=num, session_year=2027, stage='introduced', died_at_stage=None, died_deadline=None, final=None, committee=None, referrals=[], origin_stops=0, second_stops=0, companions=None, stage_override=None,
+             current_version=None, position=None, nickname=None, public_summary=None, last_action='Introduced and Pass First Reading.', last_action_date='2027-01-21', tracked=True, title='RELATING TO LIBRARIES.', description='A bill about libraries.'); b.update(k); rec.data['bills'].append(b); return b
+@test
+def opening_week(p):
+    def setup(rec): new_session(rec); next(b for b in rec.data['bills'] if b['bill_number'] == 'HB1779')['stage'] = 'enacted'; return of_2027(rec, 'HB1779', tracked=False)
+    t = Page(p, setup=setup, on=JAN, at='#bill/HB1779'); t.pg.wait_for_timeout(1200); b = t.text('#page'); ok('Libraries' in b and 'Stopped' not in b and 'It is law' not in b, "a number used again opens this session's bill, not last session's", b[:300])
+    t.pg.evaluate("location.hash = '#next-up'"); t.pg.wait_for_timeout(500); t.pg.keyboard.press('/'); t.pg.keyboard.type('HB 1779'); t.pg.wait_for_timeout(1500); l = t.text('#find-list'); ok('of 2026' in l and 'ibraries' in l, "searching offers both, last session's with its year", l[:300])
+    t.pg.keyboard.press('Escape'); t.pg.keyboard.press('Escape'); t.pg.evaluate("location.hash = '#bills'"); t.pg.wait_for_timeout(700); b = t.text('#page'); ok('Stopped in It' not in b and ' stopped' not in b, "last session's bills are not counted as stopped this year", b[:300]); t.done('opening week')
+@test
+def new_chairs(p):
+    def setup(rec, both=True):
+        new_session(rec); cm = rec.data['committee_members']
+        for m in cm: m['session_year'] = 2026
+        old = next(m for m in cm if m['committee'] == 'HLT' and m['role'] == 'chair'); new = next(m for m in cm if m['committee'] == 'HLT' and m['role'] == 'member'); name = lambda m: next(l['name'] for l in rec.data['legislators'] if l['id'] == m['legislator_id'])
+        if both: cm.extend([dict(m, session_year=2027, role='chair' if m is new else 'member' if m is old else m['role']) for m in cm])
+        b = of_2027(rec, 'HB2', position='support', referrals=['HLT'], committee='HLT', origin_stops=1, stage='first_decking'); lead(rec, b, rec.me['id']); return b, name(old), name(new), sum(m['committee'] == 'HLT' and m['session_year'] == 2026 for m in cm)
+    t = Page(p, setup=setup, on=JAN, at='#bill/HB2'); b, old, new, n = t.x; s = t.text('#page'); ok(new in s and old not in s, "a bill's page names this session's chair", s[:500])
+    t.pg.evaluate("window.__nextup.APP.leaf('committee', 'HLT')"); t.pg.wait_for_timeout(600); l = t.text('#leaf'); ok(l.count(old) == 1 and l.count(new) >= 1, 'and the committee lists each member once', l[:500]); t.done('new chairs')
+    t = Page(p, setup=lambda rec: setup(rec, False), on=JAN, at='#bill/HB2'); s = t.text('#page'); ok(old not in s, "before the new committees are posted nobody is named as chair", s[:500]); ok(not t.pg.locator('a[href*="mail"]:visible').count(), 'and no email is offered')
+    t.pg.evaluate("location.hash = '#legislators'"); t.pg.wait_for_timeout(600); ok('not posted yet' in t.text('#page'), 'the legislators page says the committees are not posted yet', t.text('#page')[:300]); t.done('no chairs yet')
+@test
+def nobody_writes(p):
+    def setup(rec): quiet(rec); b = fresh(rec); lead(rec, b); return b, hearing(rec, b)
+    t = Page(p, setup=setup); b, h = t.x; s = t.text(); ok('Choose who writes it' in s, 'a hearing on a bill nobody leads is a job for whoever may approve', s[:300]); t.shot('nobody-writes')
+    t.pg.evaluate("location.hash = '#bills/testimony'"); t.pg.wait_for_timeout(700); s = t.text('#page'); ok('Every letter is filed' not in s and 'To write' in s, 'it stands in Testimony under To write', s[:300]); t.pg.evaluate("location.hash = '#next-up'"); t.pg.wait_for_timeout(500)
+    k = by(t.rec, 'KV'); t.press('#v-next-up .open [data-do=assign][data-b="Kevin"]'); w = [x for x in t.rec.writes_to('bill_assignments') if x['method'] == 'POST']; ok(w and k['id'] in str(w[-1]['body']), 'choosing somebody makes them the lead', str(w)[:300]); ok('Choose who writes it' not in t.text(), 'and the job is done'); t.done('nobody writes')
+    def member(rec): rec.me.update(is_admin=False, can_approve=False, is_reviewer=False); return setup(rec)
+    t = Page(p, setup=member); s = t.text(); ok('1 hearing with no lead' in s and 'Choose who' not in s, 'who may not choose is told of it at the side', s[:300]); t.pg.evaluate("location.hash = '#bills/testimony'"); t.pg.wait_for_timeout(600); t.pg.locator('.pick [data-of=who]', has_text='Everyone').click(); t.pg.wait_for_timeout(400); s = t.text('#page'); ok('Nobody yet' in s, 'Testimony says nobody writes it yet', s[:300]); t.done('nobody writes, a member')
+IN_SIGHT = "() => { const h = document.querySelector('#v-next-up .open h1').getBoundingClientRect(), u = document.querySelector('#undo'), r = u.getBoundingClientRect(); return { h1: h.top > 40 && h.bottom < innerHeight * .75, undo: !u.hidden && r.top > 0 && r.bottom < innerHeight && /Undo/.test(u.innerText) }; }"
+@test
+def phone_in_sight(p):
+    t = Page(p, 390, 844, march=True); l = t.pg.locator('#v-next-up .nx-rows [data-do=nx-open]:visible, #v-next-up .nx-side [data-do=nx-open]:visible'); l.last.scroll_into_view_if_needed(); l.last.click(); t.pg.clock.run_for(1500); t.pg.wait_for_timeout(300); s = t.pg.evaluate(IN_SIGHT); ok(s['h1'], 'phone: the job that was opened stands under the header', s)
+    b = t.pg.locator('#v-next-up .open [data-do=notnow]'); b.scroll_into_view_if_needed(); b.click(); t.pg.clock.run_for(1500); t.pg.wait_for_timeout(300); s = t.pg.evaluate(IN_SIGHT); ok(s['h1'] and s['undo'], 'phone: after Not now the next job and Undo are both in sight', s); t.shot('phone-not-now'); t.done('phone in sight')
+
+GROUPS = [['opening_week', 'new_chairs'], ['nobody_writes', 'phone_in_sight'], ['off_season', 'file_it', 'write_and_send', 'sort_new_bills'], ['approve', 'approve_yes', 'choose_position', 'alerts', 'talking_point'], ['take_a_lead', 'note_and_message', 'somebody_was_first', 'save_fails', 'offline'], ['december_wide', 'signed_out'], ['undo_leaves_theirs', 'undo_leaves_the_lead', 'points_together'], ['cannot_read', 'cannot_read_phone', 'alerts_off', 'not_filed_line'], ['march_wide'], ['march_phone'], ['december_phone', 'sort_is_quiet_when_over'], ['january_wide', 'ask_for_hearings', 'tell_the_team', 'follow_and_stand']]   # to run side by side
 if __name__ == '__main__':
     if '--groups' in sys.argv: print('\n'.join(','.join(g) for g in GROUPS)); assert sorted(sum(GROUPS, [])) == sorted(T), 'a test is in no group'; sys.exit(0)
     with sync_playwright() as p:

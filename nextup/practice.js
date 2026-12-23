@@ -5,9 +5,15 @@
 import { S, DEMO, practiceKept } from '../staff6/data.js';
 const MARK = 'hiphi8_practice_nolead', MARK2 = 'nextup_practice_open', NOLEAD = ['HB2444', 'SB3125'], has = k => { try { return sessionStorage.getItem(k) === '1'; } catch { return false; } }, set = k => { try { sessionStorage.setItem(k, '1'); } catch { /* every load is a fresh day */ } };
 export function practiceDay() {
-  if (!DEMO) return; const find = n => S.bills.find(b => b.bill_number === n);
+  if (!DEMO) return; asOf(); const find = n => S.bills.find(b => b.bill_number === n);
   if (!(practiceKept() && has(MARK))) { NOLEAD.map(find).filter(b => b && (S.assignments[b.id] || []).length === 1 && !(S.drafts[b.id] || []).length).forEach(b => { S.assignments[b.id] = []; }); set(MARK); }
   if (!(practiceKept() && has(MARK2))) { const b = undecided(); if (b) { b.position = null; } set(MARK2); }
+}
+/** The snapshot was taken after the session, so a few of its rows know what came later: the Governor's messages (which bills became law), and the mark of a last version, (CD1), on a summary. In March nobody knew. */
+function asOf() {
+  const snap = S.snapshot || {}; if (snap.index) snap.index = snap.index.filter(r => /^[HS](B|R|CR)\d/.test(r.bill_number));
+  [...(snap.index || []), ...(S.bills || [])].forEach(r => { for (const k of ['description', 'title', 'public_summary']) if (/\(CD\d+\)/.test(r[k] || '')) r[k] = r[k].replace(/\s*\(CD\d+\)/g, ''); });
+  (S.issues || []).forEach(i => { i.outlook = null; });
 }
 /** the first bill we only monitor that has a lead who works on other bills too and a hearing at least two days off: no letter hangs on it yet */
 function undecided() {

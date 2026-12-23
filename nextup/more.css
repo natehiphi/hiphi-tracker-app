@@ -18,6 +18,8 @@ header .mine{display:flex;flex-wrap:nowrap}header .who{flex:none}
 .k-none{font-weight:600;line-height:1.35}.hear.k-none{color:var(--quiet)}.k-making{cursor:default}
 .reach a,.reach span{display:flex;align-items:center;gap:var(--s3)}
 .nx-rest{font-size:var(--t4);line-height:1.25;margin-top:var(--s4);max-width:22ch}
+.nx-try{display:flex;align-items:center;gap:var(--s4);margin-top:var(--s5);position:relative;z-index:1}.nx-try .btn{flex:none;gap:var(--s4)}.nx-try>span{max-width:30ch;line-height:1.3;font-size:var(--t2)}
+@media (max-width:999px){.nx-try{flex-direction:column;align-items:flex-start;gap:var(--s2);margin-top:var(--s4)}}
 .p-none{color:var(--quiet);font-weight:550}.p-room{margin-top:2px}.p-watch{--c:var(--shore);background:var(--shore);color:var(--ink)}
 a.p-line{display:flex;align-items:center;justify-content:space-between}.p-plain{cursor:default}
 a.man{display:block}
@@ -52,10 +54,10 @@ body{min-width:0}
   #page{height:100dvh;min-height:0;grid-template-rows:var(--top) minmax(0,1fr) var(--foot)}
   header{display:flex;gap:4px;padding:0 8px 0 16px}
   header .logo{margin-right:auto;font-size:var(--t4)}
-  .practice .logo{display:flex;align-items:baseline;gap:8px;line-height:48px}
+  .practice .logo{gap:1px;min-height:44px;align-content:center}
   header .find{position:static;width:auto}
-  header .who{height:48px;min-width:44px;padding:0 8px;justify-content:center}.who.team span{display:none}#me .i{display:none}
-  .who.word{height:44px;padding:0 10px 0 6px}header .mine:has(#word:not([hidden])) #me span{display:none}
+  header .who{height:48px;min-width:44px;padding:0 7px;gap:6px;justify-content:center;font-size:15px}#me .i{display:none}.who i{width:16px;height:16px}.who.team i+i{margin-left:-14px}
+  .who.word{height:44px;padding:0 4px;gap:2px}#me span{max-width:84px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   nav{position:fixed;inset:auto 0 0;height:var(--foot);padding:0 4px env(safe-area-inset-bottom);background:var(--white);border-top:1px solid var(--line);z-index:30;justify-content:space-between;gap:0}
   nav a,nav a[aria-current]{flex:1 1 0;height:64px;padding:9px 0 0;display:flex;flex-direction:column;align-items:center;gap:5px;font-size:12.5px;line-height:16px;font-weight:600;letter-spacing:0;background:none;color:var(--quiet);border-radius:var(--s3)}
   nav a[aria-current]{color:var(--ink);font-weight:750}
@@ -141,3 +143,6 @@ body:has(#undo.stay:not([hidden])) :is(#page,#leaf){height:calc(100dvh - 48px)}
 /* the page did not load: nothing but what to do now */
 .failed nav,.failed .find,.failed .who{visibility:hidden}.sorry{align-content:start}
 @media (max-width:999px){#undo.stay{bottom:var(--foot)}#undo.stay b{flex:0 1 auto}body:has(#undo.stay:not([hidden])) #page{height:100dvh}body:has(#undo.stay:not([hidden])) main{margin-bottom:52px}body:has(#leaf:not([hidden])) #undo.stay{bottom:0}body:has(#undo.stay:not([hidden])) #leaf{height:calc(100dvh - 52px)}}
+/* phone, the quiet months: the green field has the whole page, and the clock rises only as far as the words leave room */
+@media (max-width:999px){#v-next-up .nx-ended .open.nx-quiet[data-k=all]{height:calc(100dvh - var(--top) - var(--foot));min-height:460px}#v-next-up .nx-quiet .dawn svg{bottom:-62vw}#v-next-up .nx-quiet>.in{position:relative;z-index:1}}
+@media (min-width:600px) and (max-width:999px){#v-next-up .nx-quiet .dawn svg{width:72vw;bottom:-36vw}}
