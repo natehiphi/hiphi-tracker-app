@@ -117,6 +117,8 @@ export const logOf = () => log;
 export const toneOf = j => { if (!has(j)) return j.ids.length ? 'mate' : 'nobody'; const d = dayOf(due(j).t); return nextUp()[0] === j ? 'now' : d <= 0 ? 'today' : d < 5 ? 'later' : 'far'; };
 export const behind = () => openJobs().filter(j => j.behind && j.ids.length && j.cap > now()).sort((a, b) => a.cap - b.cap);
 export const whyBehind = j => { if (j.late) return `${j.h?.testimony_deadline ? `The deadline was ${when(toT(j.h.testimony_deadline))}. ` : ''}The Capitol takes it until the hearing`; const t = j.missed; if (t == null) return ''; const by = dayOf(t) === 0 ? `by ${clockTime(t)}` : dayOf(t) === -1 ? `by ${clockTime(t)} yesterday` : `by ${date(t)}`; return j.kind === 'approve' || j.kind === 'second' ? `Was meant to be read ${by}` : j.kind === 'position' || j.kind === 'assign' ? `Was meant to be chosen ${by}` : `Was meant to be sent on ${by}`; };
+/** by when, inside a sentence. "Did it go in?" has no deadline: its hearing is what is said, and the day its picture shows (seen) */
+export const byWords = j => j.kind === 'check' ? `heard ${when(j.start)}` : `${j.kind === 'late' ? 'until' : 'by'} ${when(due(j).t)}`, seen = j => j.kind === 'check' ? j.start : due(j).t;
 /** a job's title inside a sentence: only its first letter is lowered, names keep theirs */
 export const lowTitle = j => { const t = titleOf(j); return t.charAt(0).toLowerCase() + t.slice(1); };
 const alive = b => b.stage !== 'stopped' && b.stage !== 'law', wanted = b => alive(b) && b.position !== 'm';
@@ -205,7 +207,7 @@ const offDay = t => (db.sessionCal || []).some(c => (c.off_days || []).includes(
 export function coming(scope) {
   const days = new Map(), end = time.monday() + 7, on = t => { const d = dayOf(t); if (!days.has(d)) days.set(d, { t, ask: [], jobs: [], hear: [], follow: [], gate: null }); return days.get(d); }, late = t => dayOf(t) >= end, l = asks(scope), bills = inScope(scope), hasIt = new Set(bills.map(b => b.number));
   l.filter(x => !x.week && late(x.by)).forEach(x => on(x.by).ask.push(x));
-  openJobs().filter(j => j.ids.length && !asking(j) && j.kind !== 'no' && late(due(j).t) && (scope === 'all' || has(j))).sort(first).forEach(j => on(due(j).t).jobs.push(j));
+  openJobs().filter(j => j.ids.length && !asking(j) && !/^(no|check)$/.test(j.kind) && late(due(j).t) && (scope === 'all' || has(j))).sort(first).forEach(j => on(due(j).t).jobs.push(j));
   hearings().filter(h => late(h.at)).forEach(h => h.bills.filter(n => hasIt.has(n)).forEach(n => on(h.at).hear.push({ h, bill: row(n) })));
   if (scope !== 'all') S.bills.filter(b => follows(b) && !mineToo(b.number) && alive(b)).forEach(b => { const h = hearingsOf(b.number)[0]; if (h ? late(h.at) : b.needs && late(b.needs) && /needs|heard/.test(stands(b))) on(h ? h.at : b.needs).follow.push({ bill: b, h: h || null, vote: stands(b) === 'heard' }); });
   gates().forEach(g => { if (late(g.t)) Object.assign(on(g.t), { gate: g, need: /crossover|final/.test(g.id) ? 0 : board(scope, g.id).needs.length }); });

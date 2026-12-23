@@ -46,7 +46,7 @@ const rows = {
   bill: (r, first) => { const b = M.bill(r.id), w = M.whose(r.id), holds = w.job && M.holder(w.job);
     return row(K.named(r.id), K.next ? K.next(r.id) : '', esc(M.answer(r.id).where), first && [M.POSITION[b.position], b.leads.length ? esc(M.leadSays(b).replace(/^You/, 'you')) : 'nobody leads', w.job && (w.tone === 'yours' ? 'your move' : holds && M.leadsOf(b) !== holds && `${esc(holds)} ${/ or /.test(holds) ? 'can start it' : 'has it'}`)].filter(Boolean).join(', ')); },
   committee: r => { const c = M.committee(r.id); return row(esc(r.title), esc(c.phone), c.chair ? `${esc(c.chair)}, chair` : 'Chair not listed yet', esc(c.email)); },
-  job: r => { const j = M.job(r.id); return row(esc(r.title), j ? `By ${M.when(M.due(j).t)}` : '', K.named(r.bill)); },
+  job: r => { const j = M.job(r.id); return row(esc(r.title), j ? M.byWords(j).replace(/^./, x => x.toUpperCase()) : '', K.named(r.bill)); },
   // A bill we do not track says so, and what pressing it leads to.
   untracked: r => row(`${esc(short(r.title, 90))}, <span class="nb">${esc(r.id)}</span>`, `Not on our list. ${esc(r.year || '')}`, esc(part(r.about, 140))),
   legislator: r => { const l = M.legislator(r.id), n = M.notesAbout(t => t.leg === r.id).length, y = M.yours(r.id), k = y.bills.length; return row(esc(r.title), esc(l.phone), [esc(r.sub), [l.town, l.island].filter(Boolean).map(esc).join(', ')].filter(Boolean).join('. '), k && `${y.chair ? 'Has' : 'Votes on'} your ${k > 3 ? `${k} bills` : esc(M.list(y.bills))}`, n && `${n} ${n === 1 ? 'note' : 'notes'}`); },

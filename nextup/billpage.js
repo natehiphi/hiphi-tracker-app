@@ -68,7 +68,7 @@ function move(n, b) {
     : M.asking(j) && M.mailed(j.id) ? K.sent(j, '', 'all')
     : j.nodoc || j.kind === 'no' ? K.main(j, 32, 'all')
     : k.out && j.kind !== 'check' && !M.turned(j) ? `${K.main(j, 32, 'all')}<button type="button" class="btn second" ${does('finish', j.id)}>${esc(k.second)}${line('tick')}</button>` : read;
-  return `<section class="bp-move ${M.toneOf(j)}" aria-label="Your move"><h2 class="d">${k.title}</h2><div class="bp-by">${K.pic(d.t)}<p><b>${by}</b>${then ? `<br>${then}` : ''}</p></div>${lost ? `<p>${esc(lost)}</p>` : ''}${M.asking(j) || j.kind === 'no' ? K.promised(n) : ''}${K.askedFor(n)}${chairs.length ? `<ul class="bp-chairs">${chairs.map(l => `<li>${link('legislator', l.id, l.name)}${l.phone ? `<span>${K.copy(l.phone, 'the phone number ' + l.phone, true)}</span>` : ''}</li>`).join('')}</ul>` : ''}${chairs.length ? K.talkBtn(chairs[0].id, n) : ''}${K.withIt(j)}<div class="bp-do">${act}</div>${K.filed(n)}</section>`;
+  return `<section class="bp-move ${M.toneOf(j)}" aria-label="Your move"><h2 class="d">${k.title}</h2><div class="bp-by">${K.pic(M.seen(j))}<p><b>${by}</b>${then ? `<br>${then}` : ''}</p></div>${lost ? `<p>${esc(lost)}</p>` : ''}${M.asking(j) || j.kind === 'no' ? K.promised(n) : ''}${K.askedFor(n)}${chairs.length ? `<ul class="bp-chairs">${chairs.map(l => `<li>${link('legislator', l.id, l.name)}${l.phone ? `<span>${K.copy(l.phone, 'the phone number ' + l.phone, true)}</span>` : ''}</li>`).join('')}</ul>` : ''}${chairs.length ? K.talkBtn(chairs[0].id, n) : ''}${K.withIt(j)}<div class="bp-do">${act}</div>${K.filed(n)}</section>`;
 }
 
 // ---------- our testimony: none this time, or nobody has said ----------

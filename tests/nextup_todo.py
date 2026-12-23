@@ -190,8 +190,14 @@ def only_leads(p):
 
 @test
 def no_clock_on_did_it_go_in(p):
-    def setup(rec): quiet(rec); b = fresh(rec); kv = by(rec, 'KV')['id']; lead(rec, b, rec.me['id'], kv); h = hearing(rec, b, days=-1); draft(rec, b, h, 'approved', submitted_by=kv, submitted_at=after(days=-3)); c = fresh(rec, 1); lead(rec, c, rec.me['id']); hearing(rec, c, days=2); return b
-    t = Page(p, setup=setup); s = t.text('#v-next-up .others'); ok('Heard ' in s and 'By ' not in s, 'with a teammate to say if it went in: when it was heard, and no deadline', s); t.done('no clock')
+    def base(rec, days): b = fresh(rec); kv = by(rec, 'KV')['id']; lead(rec, b, rec.me['id'], kv); h = hearing(rec, b, days=days); draft(rec, b, h, 'approved', submitted_by=kv, submitted_at=after(days=days - 2)); return b
+    def two(rec): quiet(rec); b = base(rec, -1); c = fresh(rec, 1); lead(rec, c, rec.me['id']); hearing(rec, c, days=2); return b
+    t = Page(p, setup=two); s = t.text('#v-next-up .others'); ok('Heard ' in s and 'By ' not in s, 'with a teammate to say if it went in: when it was heard, and no deadline', s); t.done('no clock')
+    def march(rec): quiet(rec); rec.data['session_calendar'] = [c for c in rec.data['session_calendar'] if c['session_year'] != 2027]; b = base(rec, -0.2); b['position'] = 'oppose'; return b      # a bill we oppose: no chair is asked, so this is its one job
+    t = Page(p, setup=march, on=datetime.datetime(2026, 3, 19, 20, 0)); n = f"HB {int(t.x['bill_number'][2:])}"; t.pg.evaluate('n => window.__nextup.APP.leaf("bill", n)', n); t.pg.wait_for_timeout(700); s = t.text('#leaf'); ok(re.search(r'Kevin has to say if it was filed Heard \S+ [AP]M today', s), 'the bill says when it was heard', s[:400])
+    t.pg.evaluate("() => window.__nextup.APP.close(true)"); t.pg.wait_for_timeout(500); t.pg.evaluate("() => { location.hash = '#bills'; }"); t.pg.wait_for_timeout(900); seen = ''
+    for by_ in ('lead', 'issue', 'dates'): t.pg.evaluate("a => document.querySelector(`#v-bills .pick [data-a=\"${a}\"]`)?.click()", by_); t.pg.wait_for_timeout(400); seen += ' ' + t.text('#v-bills')
+    w = t.pg.evaluate("n => { const M = window.__nextup.M; return M.byWords(M.jobsFor(n).find(j => j.kind === 'check')); }", n); ok(w.startswith('heard ') and 'was filed by' not in seen, 'and Bills gives it no deadline, however it is sorted', w); t.done('no clock in session')
 
 @test
 def not_filed_is_remembered(p):

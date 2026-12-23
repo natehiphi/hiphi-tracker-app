@@ -76,7 +76,7 @@ function field(f, one) {
   // Who may do it can, also when it is not on their list; only your own list opens in Next Up.
   const may = M.may ? M.may(j) : mine, act = !may ? '' : !M.asking(j) && !mine ? `<button type="button" class="btn second" ${does('leaf', 'bill', x.bill.number)}>Open the bill${line('next', 28)}</button>` : !M.asking(j) ? `<button type="button" class="btn main" ${does('job', j.id)}>Open it in Next Up${line('next', 28)}</button>` : M.mailed(j.id) ? K.sent(j, '', 'all') : `${K.withIt(j)}<div class="is-do">${K.main(j, 32, 'all')}<button type="button" class="btn second" ${does('finish', j.id)}>${esc(M.kind(j).second)}${line('tick')}</button></div>`;
   const by = j.kind === 'no' ? `Stops ${M.date(j.cap)}` : j.kind === 'check' ? `Heard ${M.when(j.start)}` : `${j.late ? 'Until' : 'By'} ${M.when(d.t)}`;
-  return `<aside class="is-job ${mine ? M.toneOf(j) : 'mate'}"><h3>${mine ? `Yours: ${esc(M.lowTitle(j))}` : `${esc(who)} ${K.isDoing(j)}`}</h3><p>${billBtn(x.bill.number)}</p>${at}<div class="is-when">${K.pic(d.t, 72)}<p><b>${by}</b></p></div>${act}</aside>`;
+  return `<aside class="is-job ${mine ? M.toneOf(j) : 'mate'}"><h3>${mine ? `Yours: ${esc(M.lowTitle(j))}` : `${esc(who)} ${K.isDoing(j)}`}</h3><p>${billBtn(x.bill.number)}</p>${at}<div class="is-when">${K.pic(M.seen(j), 72)}<p><b>${by}</b></p></div>${act}</aside>`;
 }
 
 // ---------- the bills ----------

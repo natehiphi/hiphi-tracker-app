@@ -39,7 +39,7 @@ function asks(l) {
 }
 // "Testimony" has no plural, so a day says how many bills.
 const dueSay = l => { const n = new Set(l.map(j => j.bill)).size; return n > 1 ? `Testimony due on ${n} bills` : 'Testimony due'; };
-const jobs = l => !l.length ? '' : field(all() ? 'bd-team bd-marks' : 'far', dueSay(l), few('job' + l[0].id, first(l, j => M.bill(j.bill)).map(j => row(M.bill(j.bill), `<b>${M.has(j) ? 'You' : esc(M.holder(j) || 'No lead')}, ${FOR[j.kind]} ${nb('by ' + M.when(M.due(j).t))}</b>`, M.has(j) ? 'far' : 'mate'))));
+const jobs = l => !l.length ? '' : field(all() ? 'bd-team bd-marks' : 'far', dueSay(l), few('job' + l[0].id, first(l, j => M.bill(j.bill)).map(j => row(M.bill(j.bill), `<b>${M.has(j) ? 'You' : esc(M.holder(j) || 'No lead')}, ${FOR[j.kind]} ${nb(M.byWords(j))}</b>`, M.has(j) ? 'far' : 'mate'))));
 // A letter of yours for it that is not in yet: its own day, which can be a Saturday no column shows.
 const yours = x => { const j = M.jobsFor(x.bill.number).find(j => M.has(j) && !M.asking(j) && j.h && x.h.rows.some(r => r.id === j.h.id) && /write|fix|file|late/.test(j.kind)); return j ? ` <span>Your testimony, due ${nb(esc(M.date(M.due(j).t)))}</span>` : ''; };
 const hears = l => !l.length ? '' : field('bd-set', many(l.length, 'hearing', 'hearings'), few('hear' + M.dayOf(l[0].h.at), first(l).map(x => row(x.bill, `<b>${up(M.time(x.h.at))}</b> <span>${esc(M.roomSay(x.h))}${x.h.was ? `, was ${nb(`${M.date(x.h.was.at)}, ${M.time(x.h.was.at)}`)}` : ''}</span>${yours(x)}${lead(all() ? leads(x.bill) : '')}`))));
