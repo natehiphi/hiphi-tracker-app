@@ -22,7 +22,6 @@ import { load as newBills } from './sort.js';
 import './alerts.js';
 import './help.js';
 import { mount } from './search.js';
-import { ways } from './links.js';
 
 async function start() {
   if (!DEMO) { hooks.onAuth = () => location.reload(); hooks.onRecovery = () => show(); }        // set before init: a recovery link is read while the client starts
@@ -30,7 +29,7 @@ async function start() {
   await DB.init(); if (!DEMO && needsSignIn()) return show();
   const bad = await load(); if (!DEMO && (!S.me || S.me.is_active === false)) return notTeammate();
   if (DEMO) { practiceDay(); practicePerson(); document.documentElement.classList.add('practice'); }
-  ways(APP); mount(document.querySelector('#find')); APP.boot(); const since = () => { const t = M.toT(looked()); return M.dayOf(t) ? M.when(t) : `at ${M.time(t)}`; }; if (!DEMO) { const w = welcome(); if (w) APP.tell(w); if (bad.length) APP.stale('Some of the tracker could not be read just now. Reload the page to try again.'); }
+  mount(document.querySelector('#find')); APP.boot(); const since = () => { const t = M.toT(looked()); return M.dayOf(t) ? M.when(t) : `at ${M.time(t)}`; }; if (!DEMO) { const w = welcome(); if (w) APP.tell(w); if (bad.length) APP.stale('Some of the tracker could not be read just now. Reload the page to try again.'); }
   setTimeout(newBills, DEMO ? 0 : 1500);
   const draw = why => M.refresh(why === 'clock' ? 'clock' : 'poll'), tick = async back => { if (DEMO) return draw('clock'); const r = await look(draw, () => APP.busy(), back); if (r === 'ok') APP.stale(); else if (r === 'stale' && navigator.onLine !== false && Date.now() - looked() > 2.5 * 6e4) APP.stale('The tracker is not answering.', since()); };
   setInterval(() => { if (document.visibilityState === 'visible') tick(false); }, 60e3);
@@ -40,4 +39,4 @@ async function start() {
   addEventListener('pagehide', () => { if (DEMO && !APP.fresh) { saveStore(); savePractice(); } }, true);
 }
 window.__nextup = { APP, M };      // for the tests
-start().catch(e => { console.error(e); const m = document.querySelector('main') || document.body; document.documentElement.classList.add('failed'); m.innerHTML = `<div class="sorry"><h1 class="d">The page did not load</h1><p>${DEMO ? 'Reload it to try again.' : 'The tracker did not answer. Check your connection, then reload the page. Nothing you did is lost.'}</p><button class="btn main" type="button" onclick="location.reload()">Reload</button><p><a class="link" href="staff6.html${DEMO ? '?demo=1' : ''}">Open Staff v6 instead</a></p></div>`; document.documentElement.dataset.ready = '1'; });
+start().catch(e => { console.error(e); const m = document.querySelector('main') || document.body; document.documentElement.classList.add('failed'); m.innerHTML = `<div class="sorry"><h1 class="d">The page did not load</h1><p>${DEMO ? 'The practice copy could not be read.' : 'The tracker did not answer. Check your connection, then try again. Nothing you did is lost.'}</p><button class="btn main" type="button" onclick="location.reload()">Try again</button></div>`; document.documentElement.dataset.ready = '1'; });

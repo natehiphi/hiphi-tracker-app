@@ -1,0 +1,151 @@
+# Next Up, the menu and "yours first" (R-438, Nate 23 Dec 2026): More on laptop and phone, the committees page, old addresses, no way left to the older app,
+# a day's requests for hearings folded in Week, and whose late work Next Up shows. The live code path against tests/fake_supa.py, and the practice copy.
+#   python3 tests/nextup_more.py [base] [--only=name] [--shots=folder]      base defaults to http://127.0.0.1:8833
+import sys, re, pathlib
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+from playwright.sync_api import sync_playwright
+import nextup_live as L
+from nextup_live import Page, ok, quiet, fresh, lead, hearing, draft, by, plain, BASE, SHOTS
+ROOT = pathlib.Path(__file__).resolve().parent.parent
+T = {}
+def test(f): T[f.__name__] = f; return f
+# every link to the older app, and every word of its name, in what can be seen or read out
+OLD = """() => [...document.querySelectorAll('a[href]')].filter(a => /staff\\d|index\\.html/.test(a.getAttribute('href'))).map(a => a.getAttribute('href'))
+  .concat((document.body.innerText + ' ' + [...document.querySelectorAll('[aria-label]')].map(e => e.getAttribute('aria-label')).join(' ')).match(/staff\\s*v\\s*\\d/gi) || [])"""
+CURRENT = "() => [...document.querySelectorAll('nav>[aria-current]')].map(a => a.textContent.trim())"
+go = lambda t, h: (t.pg.evaluate("h => { window.__nextup.APP.close(true); location.hash = h; }", h), t.pg.wait_for_timeout(600))
+def small(t, s): return t.pg.evaluate("s => [...document.querySelectorAll(s)].filter(e => e.getClientRects().length && e.getBoundingClientRect().height < 43.5).map(e => e.textContent.trim().slice(0, 40))", s)
+
+@test
+def menu(p):
+    for w, h in ((1440, 900), (1280, 800), (390, 844), (360, 740)):
+        t = Page(p, w, h, march=True); tag = f'menu {w}'; pg = t.pg
+        names = pg.eval_on_selector_all('nav>a, nav>button', 'l => l.map(a => a.textContent.trim())'); ok(names == ['Next Up', 'Week', 'Ahead', 'Bills', 'More'], f'{tag}: five places', names)
+        pg.click('#more'); pg.wait_for_timeout(400); items = pg.eval_on_selector_all('#more-menu>* b', 'l => l.map(a => a.textContent)')
+        ok(items == ['Legislators', 'Committees', 'Capitol words and dates'] and pg.get_attribute('#more', 'aria-expanded') == 'true', f'{tag}: More holds three things', items); t.shot(f'more-{w}')
+        inside = pg.evaluate("() => { const r = document.querySelector('#more-menu').getBoundingClientRect(); return [r.left >= 0, r.right <= innerWidth, r.top >= 0, r.bottom <= innerHeight, document.documentElement.scrollWidth <= innerWidth]; }"); ok(all(inside), f'{tag}: the menu is wholly on the screen', inside)
+        ok(not small(t, '#more-menu>*, nav>*'), f'{tag}: a thumb’s height', small(t, '#more-menu>*, nav>*'))
+        pg.keyboard.press('Escape'); pg.wait_for_timeout(200); ok(not pg.locator('#more-menu').is_visible() and pg.evaluate("document.activeElement.id") == 'more', f'{tag}: Escape closes it and focus goes back')
+        pg.click('#more'); pg.mouse.click(w * .2, h * .4); pg.wait_for_timeout(500); ok(not pg.locator('#more-menu').is_visible(), f'{tag}: a press elsewhere closes it')
+        if w < 1000: ok(not pg.locator('#leaf').is_visible() and pg.evaluate('window.__nextup.APP.view') == 'next-up', f'{tag}: and does nothing else')
+        t.pg.evaluate("window.__nextup.APP.close(true)")
+        for v in ('legislators', 'committees'):
+            pg.click('#more'); pg.click(f'#more-menu [data-a={v}]'); pg.wait_for_timeout(600)
+            ok(pg.evaluate('location.hash') == f'#{v}' and pg.locator(f'#v-{v}').is_visible() and pg.evaluate(CURRENT) == ['More'] and not pg.locator('#more-menu').is_visible(), f'{tag}: {v} opens, More is chosen', [pg.evaluate('location.hash'), pg.evaluate(CURRENT)])
+            t.shot(f'{v}-{w}'); ok(not pg.evaluate(OLD), f'{tag}: {v}, no way to the older app', pg.evaluate(OLD))
+        pg.click('#more'); pg.click('#more-menu [data-do=morewords]'); pg.wait_for_timeout(600); s = t.text('#leaf')
+        ok('Capitol words and dates' in s and 'Crossover' in s and 'How to' in s and pg.evaluate(CURRENT) == ['More'], f'{tag}: words and dates open in a panel, More is chosen', [s[:200], pg.evaluate(CURRENT)]); t.shot(f'words-{w}')
+        ok(not pg.evaluate(OLD), f'{tag}: words, no way to the older app', pg.evaluate(OLD)); pg.click('#leaf [data-do=close]'); pg.wait_for_timeout(500); ok(pg.evaluate(CURRENT) == ['More'], f'{tag}: closed, the page under it keeps its place', pg.evaluate(CURRENT))
+        go(t, '#week'); ok(pg.evaluate(CURRENT) == ['Week'], f'{tag}: Week is chosen on Week', pg.evaluate(CURRENT))
+        if w > 1000:
+            pg.keyboard.press('5'); pg.wait_for_timeout(300); ok(pg.locator('#more-menu').is_visible(), f'{tag}: the key 5 opens More'); pg.keyboard.press('Escape'); pg.keyboard.press('4'); pg.wait_for_timeout(400); ok(pg.evaluate('window.__nextup.APP.view') == 'bills', f'{tag}: the key 4 is Bills')
+        t.done(tag)
+
+@test
+def sign_in(p):
+    """signed out there is no menu: nothing of More may run into its absence"""
+    b = p.chromium.launch(); c = b.new_context(); L.install(c, me_email='nate@example.test'); c.add_init_script('localStorage.clear()'); pg = c.new_page(); errs = []; pg.on('pageerror', lambda e: errs.append(str(e)))
+    pg.goto(BASE + '/nextup.html', wait_until='load'); pg.wait_for_timeout(1500)
+    pg.evaluate("() => { const i = document.querySelector('input'); if (i) i.focus(); document.body.click(); }"); pg.keyboard.press('Escape'); pg.wait_for_timeout(300); ok(not errs, 'sign-in or signed in: no script error from the menu', errs); b.close()
+
+@test
+def addresses(p):
+    t = Page(p, march=True); pg = t.pg; l = pg.evaluate("() => { const M = window.__nextup.M, x = M.legs()[0]; return [x.id, M.slug(x.name.replace(/^\\S+ /, '')), x.name]; }")
+    for h, v, said in [('#legislators', 'legislators', 'Senate'), ('#/legislators', 'legislators', 'Senate'), ('#/lawmakers', 'legislators', 'Senate'), ('#committees', 'committees', 'committees'), ('#/committees', 'committees', 'committees'), (f'#legislator/{l[1]}', 'legislator', l[2]), (f'#legislator/{l[0]}', 'legislator', l[2]), (f'#/legislator/{l[0]}', 'legislator', l[2])]:
+        go(t, '#next-up'); go(t, h); s = t.text('.view:not([hidden])'); ok(pg.evaluate('window.__nextup.APP.view') == v and said.lower() in s.lower() and pg.evaluate(CURRENT) == ['More'], f'address {h} opens {v}', [pg.evaluate('window.__nextup.APP.view'), s[:120]])
+    t.done('addresses')
+
+@test
+def committees_yours_first(p):
+    def setup(rec): quiet(rec); b = fresh(rec); b.update(stage='first_decking'); lead(rec, b, rec.me['id']); return b
+    for w, h in ((1440, 900), (390, 844)):
+        t = Page(p, w, h, setup=setup, march=True, at='#committees'); pg = t.pg
+        r = pg.evaluate("() => { const M = window.__nextup.M, mine = M.bills().filter(b => b.stage === 'second' && (M.isLead(b) || M.follows(b))); const want = M.committees().filter(c => c.members.length && mine.some(b => b.at.includes(c.code))).map(c => c.full); const g = [...document.querySelectorAll('#v-committees .lg-group')].map(x => [x.querySelector('h2').textContent, [...x.querySelectorAll('h3')].map(h => h.textContent.trim())]); return [want, g]; }")
+        want, g = r; ok(want and g and g[0][0] == 'With your bills' and sorted(g[0][1]) == sorted(want) and g[1][0] == 'Other committees' and not set(g[1][1]) & set(want), f'committees {w}: yours first, under their own heading', r)
+        pg.locator('#v-committees .lg-cname').first.click(); pg.wait_for_timeout(600); ok('Members' in t.text('#leaf') and pg.evaluate(CURRENT) == ['More'], f'committees {w}: the panel opens'); pg.click('#leaf [data-do=close]'); pg.wait_for_timeout(400)
+        pg.locator('#v-committees [data-do=lgcom]').first.click(); pg.wait_for_timeout(300); ok(pg.locator('#v-committees .lg-who li').count() > 2, f'committees {w}: its members unfold')
+        go(t, '#legislators'); c = pg.eval_on_selector_all('#v-legislators [data-do=lgby]', 'l => [...new Set(l.map(b => b.textContent))]'); ok(c == ['By name', 'By island'], f'committees {w}: Legislators keeps two ways', c); t.done(f'committees {w}')
+
+@test
+def no_old_app(p):
+    mine = 'nextup.html nextup/app.js nextup/main.js nextup/links.js nextup/me.js nextup/alerts.js nextup/signin.js nextup/help.js nextup/people.js nextup/week.js nextup/ahead.js nextup/next.js'.split()
+    bad = [(f, i + 1) for f in mine for i, l in enumerate((ROOT / f).read_text().split('\n')) if re.search(r'Staff(\s|\\u00a0|&nbsp;)v\d|staff\d\.html', l) and not l.startswith(('export const six', '//'))]
+    ok(not bad, 'source: no link and no words to the older app in these files', bad)
+    for w, h in ((1440, 900), (390, 844)):
+        t = Page(p, w, h, march=True); pg = t.pg
+        for v in ('#next-up', '#week', '#ahead', '#legislators', '#committees', '#nowhere'): go(t, v); ok(not pg.evaluate(OLD), f'old {w} {v}', pg.evaluate(OLD))
+        for k in ('me', 'team', 'help'): pg.evaluate("k => { const A = window.__nextup.APP; A.close(true); A.leaf(k); }", k); pg.wait_for_timeout(500); ok(not pg.evaluate(OLD), f'old {w} panel {k}', pg.evaluate(OLD)); t.shot(f'panel-{k}-{w}')
+        pg.evaluate("() => { const A = window.__nextup.APP; A.close(true); A.leaf('me'); }"); pg.wait_for_timeout(500); s = t.text('#leaf'); ok('Sign out' in s and 'Alerts' in s and 'Every alert' not in s and 'Help with' not in s, f'old {w}: under your name, alerts, practice and sign out', s[:400]); t.done(f'old {w}')
+    b = p.chromium.launch(); pg = b.new_page(); pg.route('**/demo/**', lambda r: r.abort()); pg.goto(BASE + '/nextup.html?demo=1'); pg.wait_for_selector('.sorry', timeout=20000); s = pg.inner_text('.sorry')
+    ok('did not load' in s and pg.locator('.sorry button', has_text='Try again').count() == 1 and not pg.locator('.sorry a').count(), 'the failure page offers Try again and no other app', s); b.close()
+
+# ---------- Week ----------
+DAYS = """([scope, k]) => { const M = window.__nextup.M, out = [0, 0, 0, 0, 0].map(() => [0, 0]); M.week(scope, k).forEach(e => { if ((e.follow || []).length) return; const a = e.type === 'job' ? !e.job.done && M.asking(e.job) : e.type === 'capitol' && !e.asked && M.asking(e.job); if (a) { out[e.day][0]++; if (M.has(e.job)) out[e.day][1]++; } }); return out; }"""
+SAID = "() => [...document.querySelectorAll('#v-week .wk-asks')].map(e => [e.dataset.a.split('|')[1], e.textContent.replace(/\\s+/g, ' ').trim(), e.getAttribute('aria-expanded')])"
+def want(n, y, scope): return rf"^{n} (hearings|hearing|votes|vote|hearings and votes) to ask for" + (rf", {y} yours$" if scope == 'all' and y else '$')
+
+@test
+def week_fold(p):
+    for w, h in ((1440, 900), (390, 844)):
+        t = Page(p, w, h, march=True, at='#week'); pg = t.pg; folded_any = 0
+        for k in (0, 1):
+            for scope in ('all', 'mine'):
+                pg.evaluate("([s, k]) => { const A = window.__nextup.APP; A.verbs.weekof(s); A.verbs.weekto(k); }", [scope, k]); pg.wait_for_timeout(900)
+                n = pg.evaluate(DAYS, [scope, k]); said = {int(d): s for d, s, _ in pg.evaluate(SAID)}; need = {d for d, (a, _) in enumerate(n) if a > (1 if scope == 'all' else 3)}
+                ok(set(said) == need and all(re.match(want(n[d][0], n[d][1], scope), said[d]) for d in said), f'week {w} {scope} {k}: a line for each day with many, with the right counts', [n, said])
+                folded_any += len(said)
+                if scope == 'all' and said:
+                    t.shot(f'week-{w}-{k}'); before = pg.locator('#v-week .wk-card').count(); d = max(said, key=lambda d: n[d][0]); line = pg.locator(f'#v-week .wk-asks[data-a$="|{d}|asks"]'); line.click(); pg.wait_for_timeout(500)
+                    ok(pg.locator('#v-week .wk-card').count() == before + n[d][0] and line.get_attribute('aria-expanded') == 'true' and pg.evaluate("document.activeElement.classList.contains('wk-asks')"), f'week {w} {k}: unfolds in place into that many', [before, pg.locator('#v-week .wk-card').count(), n[d]])
+                    t.shot(f'week-{w}-{k}-open'); line.click(); pg.wait_for_timeout(500); ok(pg.locator('#v-week .wk-card').count() == before, f'week {w} {k}: and folds again')
+        ok(folded_any > 0, f'week {w}: there was something to fold'); ok(not small(t, '#v-week .wk-asks'), f'week {w}: a thumb’s height'); t.done(f'week {w}')
+
+# ---------- Next Up: whose late work ----------
+def late(rec, follow=False, mine=False):
+    """a teammate's letter that is behind, on a bill that is not yours; and a bill nobody leads with a hearing"""
+    quiet(rec); plain(rec); kv = by(rec, 'KV')['id']; b, c = fresh(rec), fresh(rec, 1); lead(rec, b, kv, *([rec.me['id']] if mine else [])); draft(rec, b, hearing(rec, b, days=0.3, due=1), 'draft', submitted_by=kv)
+    if follow: rec.data['bill_follows'] = [{'advocate_id': rec.me['id'], 'bill_id': b['id']}]
+    lead(rec, c); hearing(rec, c, days=9); return b
+LATE = "() => window.__nextup.M.behind().map(j => j.bill)"
+@test
+def whose_late(p):
+    num = lambda b: f"{b['bill_number'][:2]} {int(b['bill_number'][2:])}"
+    for tag, kw, shown, admin in [('not yours', {}, False, False), ('you follow', {'follow': True}, True, False), ('you lead with them', {'mine': True}, None, False), ('you approve', {}, True, True)]:
+        def setup(rec, kw=kw, admin=admin):
+            b = late(rec, **kw)
+            if admin: rec.me.update(is_admin=True, can_approve=True)
+            return b
+        t = Page(p, setup=setup); b = t.x; n = num(b); s = t.text()
+        ok(n in t.pg.evaluate(LATE), f'late, {tag}: the letter is behind', t.pg.evaluate(LATE))
+        seen = t.pg.locator('#v-next-up .nx-urgent, #v-next-up .nx-too').count() > 0
+        if shown is not None: ok(seen == shown, f"late, {tag}: {'said' if shown else 'not said'} in Next Up", s[:400])
+        ok(('with no lead' in s) == admin, f"late, {tag}: bills with no lead are {'said' if admin else 'not said'}", s[:400])
+        t.pg.evaluate("window.__nextup.APP.leaf('team')"); t.pg.wait_for_timeout(600); ok('behind' in t.text('#leaf') and 'Nobody is behind' not in t.text('#leaf'), f'late, {tag}: the Team button still has the whole list'); t.done(f'late {tag}')
+
+@test
+def ahead_yours(p):
+    t = Page(p, march=True, at='#ahead'); r = t.pg.evaluate("() => { const M = window.__nextup.M; return [...document.querySelectorAll('#v-ahead .ah [data-do=leaf][data-a=bill]')].map(e => e.dataset.b).filter(n => { const b = M.bill(n); return !(M.mineToo(n) || M.follows(b) || M.isLead(b)); }); }")
+    ok(t.pg.locator('#v-ahead .pick [data-a=mine]').get_attribute('aria-pressed') == 'true' and not r, 'Ahead opens on Yours with nothing of anybody else’s', r); t.done('ahead')
+
+@test
+def practice_copy(p):
+    for who in ('NT', 'KV', 'KR'):
+        for w, h in ((1440, 900), (390, 844)):
+            b = p.chromium.launch(); pg = b.new_context(viewport={'width': w, 'height': h}, has_touch=w < 1000, is_mobile=w < 1000).new_page(); errs = []
+            pg.on('console', lambda m: errs.append(m.text) if m.type == 'error' else None); pg.on('pageerror', lambda e: errs.append(str(e)))
+            pg.goto(f'{BASE}/nextup.html?demo=1&as={who}'); pg.wait_for_function("document.documentElement.dataset.ready === '1'", timeout=20000); pg.wait_for_timeout(500)
+            shot = lambda n: SHOTS and pg.screenshot(path=f'{SHOTS}/demo-{who}-{n}-{w}.png'); shot('next-up')
+            bad = pg.evaluate("() => { const M = window.__nextup.M, f = document.querySelector('#v-next-up .nx-loud'), s = f ? f.innerText : ''; return M.behind().filter(j => !M.has(j) && !M.isLead(j.b) && !M.follows(j.b) && j.by !== M.me() && !M.canApprove() && s.includes(j.bill)).map(j => j.bill); }"); ok(not bad, f'{who} {w}: no late work of others that does not touch you', bad)
+            ok(('with no lead' in pg.inner_text('#v-next-up')) <= pg.evaluate('window.__nextup.M.admin()'), f'{who} {w}: no lead only for admins')
+            pg.click('#more'); pg.wait_for_timeout(300); shot('more'); pg.keyboard.press('Escape')
+            pg.evaluate("location.hash = '#committees'"); pg.wait_for_timeout(600); shot('committees')
+            pg.evaluate("location.hash = '#week'"); pg.wait_for_timeout(500); pg.evaluate("() => { const A = window.__nextup.APP; A.verbs.weekof('all'); A.verbs.weekto(1); }"); pg.wait_for_timeout(900); ok(pg.locator('#v-week .wk-asks').count() > 0, f'{who} {w}: Week for Everyone folds the requests'); shot('week-all')
+            ok(not pg.evaluate(OLD), f'{who} {w}: no way to the older app', pg.evaluate(OLD)); ok(not errs, f'{who} {w}: no script error', errs); b.close()
+
+if __name__ == '__main__':
+    with sync_playwright() as p:
+        for k, f in T.items():
+            if L.ONLY and k not in L.ONLY.split(','): continue
+            try: f(p)
+            except Exception as e: ok(False, f'{k} ran to its end', e)
+    print(f'{sum(L.res)}/{len(L.res)} passed'); sys.exit(0 if all(L.res) else 1)

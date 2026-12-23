@@ -81,6 +81,9 @@
 /* Everyone: a teammate's is a short row, so only your own cards are full size */
 #v-week .wk-card.wk-row{--time:17px;--name:15px;--say:14px;--pad:7px 8px 8px 14px;--in:1px}
 #v-week .wk-row .wk-cap{width:18px;height:18px}#v-week .wk-row .wk-bill b{font-weight:550}#v-week .wk-row .wk-top>svg:not(.wk-cap){width:18px;height:18px}
+/* a day's hearings to ask for, on one line */
+#v-week .wk-asks{min-height:44px;align-content:center}#v-week .wk-asks .wk-top{gap:var(--s1)}.wk-many{font-size:15px;line-height:1.3;font-weight:700;text-wrap:balance}
+@media (max-width:999px){.wk-many{font-size:var(--t2)}}
 .wk-off{--c:var(--field)}.wk-off.wk-off{--edge:var(--quiet);color:var(--quiet)}.wk-off .wk-time{text-decoration-thickness:3px}.wk-card.nobody{--edge:var(--ink);position:relative;box-shadow:inset 0 0 0 2px var(--ink)}
 
 .wk-more{min-height:44px;border-radius:0 var(--r2) var(--r2) 0;background:var(--field);font-weight:650;padding:8px 12px}
