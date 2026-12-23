@@ -82,10 +82,10 @@ export function search(q, opt = {}) {
   if (s.length > 3) notes.forEach((l, id) => { const who = M.legislator(id); if (!who) return; const name = plain(who.name); if (words.every(w => /^(notes?|said|sen|rep|sample)$/.test(w) || name.includes(w))) return;
     l.filter(t => hit(`${t.text} ${t.bill || ''} ${t.bill ? M.nameOf(t.bill) : ''} ${who.name} note notes said`)).forEach(t => out.push({ type: 'note', id, title: t.said, sub: who.name, more: M.noteBy(t) })); });
   M.committees().filter(c => hit(`${c.code} ${c.full} chair committee phone email ${c.chair || ''}`)).forEach(c => out.push({ type: 'committee', id: c.code, title: c.full, sub: [c.chair ? `${c.chair}, chair` : 'Chair not listed yet', c.phone].filter(Boolean).join(', ') }));
-  M.people().filter(p => hit(p + ' team')).forEach(p => { const n = M.mine(p).length; out[plain(p) === s ? 'unshift' : 'push']({ type: 'person', id: p, title: p, sub: `${n ? n + (n > 1 ? ' jobs' : ' job') : 'Nothing'} waiting, leads ${bills.filter(b => M.isLead(b, p) && !stopped(b)).length || 'no bills'}` }); });
+  M.people().filter(p => hit(p + ' team')).forEach(p => { const n = M.mine(p).length; out[plain(p) === s ? 'unshift' : 'push']({ type: 'person', id: p, title: p, sub: `${n ? n + (n > 1 ? ' jobs' : ' job') : 'Nothing'} waiting, leads ${M.working().filter(b => M.isLead(b, p)).length || 'no bills'}` }); });
   PLACES.forEach(p => { if (hit(p[1] + ' ' + p[3]) && !out.some(x => x.type === 'place' && x.id === p[0])) out.push(placeRow(p)); });
   // "how do I file": the steps, first.
-  const ways = words.filter(w => !/^(how|do|i|can|does|you|we|it|a|an|the|my|our|something)$/.test(w)); if (/^how\b/.test(s) && ways.length) (APP.hows || []).forEach(([k, t, w]) => { if (ways.every(x => plain(`${t} ${w}`).includes(x.replace(/(ing|s)$/, '')))) out.unshift({ type: 'how', id: 'how:' + k, title: t, sub: 'How to' }); });
+  const ways = words.filter(w => !/^(how|do|i|can|does|you|we|it|a|an|the|my|our|something)$/.test(w)); if ((/^how\b/.test(s) || !out.length) && ways.length) (APP.hows || []).forEach(([k, t, w]) => { if (ways.every(x => plain(`${t} ${w}`).includes(x.replace(/(ing|s)$/, '')))) out.unshift({ type: 'how', id: 'how:' + k, title: t, sub: 'How to' }); });
   (APP.words || []).forEach(w => { if (hit(w[0]) || (words.length === 1 && plain(w[0]).startsWith(s))) out.push({ type: 'word', id: w[0], title: w[0], sub: w[1], more: w[2] }); });
   return out;
 }

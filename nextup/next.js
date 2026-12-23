@@ -175,7 +175,7 @@ const theirs = () => M.behind().filter(j => !M.has(j) && (j.by === M.me() || M.i
 function urgent() {
   const j = pressing(), names = [...new Set(theirs().filter(x => x !== j).map(x => M.others(x)[0]))].filter(n => n && (!j || n !== M.others(j)[0])), n = names.length;
   const only = n === 1 && theirs().find(x => x !== j && M.others(x)[0] === names[0]);
-  const more = n ? `<button type="button" class="nx-too" ${does('leaf', 'team')}>${only ? `${esc(names[0])}: ${esc(only.bill)} ${only.late ? 'until' : 'by'} ${esc(M.when(only.cap))}` : n > 2 ? `${names[0]} and ${n - 1} more are` : names.join(' and ') + (n > 1 ? ' are' : ' is')} behind${j ? ' too' : ''}</button>` : '';
+  const more = n ? `<button type="button" class="nx-too" ${does('leaf', 'team')}>${only ? `${esc(names[0])}: ${esc(only.bill)} ${only.late ? 'until' : 'by'} ${esc(M.when(only.cap))}` : `${n > 2 ? `${names[0]} and ${n - 1} more are` : names.join(' and ') + (n > 1 ? ' are' : ' is')} behind${j ? ' too' : ''}`}</button>` : '';
   return j ? `<div class="fld mate nx-urgent" ${does('leaf', 'team')} data-k="urgent"><div class="g"></div><div class="in"><button type="button" class="cover" ${does('leaf', 'team')}><b>${j.late ? `Late, until ${esc(M.time(j.cap))}` : M.left(j.cap)}</b></button><span>${esc(M.others(j)[0])} ${KIT.isDoing(j)}</span><span class="nx-what">${named(j.bill)}</span>${more ? `<span class="nx-more-late">${more.replace(/<[^>]*>/g, '')}</span>` : ''}</div></div>` : more;
 }
 function foot() {

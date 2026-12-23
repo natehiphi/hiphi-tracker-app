@@ -93,6 +93,8 @@ body{min-width:0}
   #v-next-up .past{order:3;margin-top:14px}
   #v-next-up .foot{order:4;margin:16px 20px 0!important}
   #v-next-up .foot button{min-height:44px}
+  /* all done: who is late and what is left come straight after "You are on top of it", then the hearings and what was sent */
+  #v-next-up:has(>.stage.nx-ended){& >.stage{display:contents}& >.stage>*,& .nx-loud,& .foot,& .past{flex:none}& >.stage>article{order:1}& .nx-loud:not(:empty){margin-top:10px!important}& .foot{order:3}& >.stage>.nx-after{order:4;margin-top:20px}& .past{order:5}}
   #v-next-up .g{border-radius:0 var(--r) var(--r) 0}
   #v-next-up :is(.nx-one,.nx-side,.nx-after){display:block;min-height:0}
   #v-next-up :is(.open,.nx-row,.nx-side>.job){container-type:normal}

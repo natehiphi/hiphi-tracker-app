@@ -24,6 +24,7 @@ const does = (verb, a, b) => `data-do="${esc(verb)}"${a != null ? ` data-a="${es
 const num = (n, short) => M.twinName(n) ? `<b class="nb k-num">${esc(n)}</b>${short ? '' : ' '}<span class="nb k-from"${short ? ' hidden' : ''}>${/^H/.test(n) ? 'House' : 'Senate'} bill</span>` : `<span class="nb">${esc(n)}</span>`;
 const named = n => { const b = M.bill(n); return `${esc(b.name).replace(/e-cigarettes?/gi, x => `<span class="nb">${x}</span>`)}, <b class="num">${esc(n)}</b>`; };     // "e-cigarette" is never broken at its hyphen
 
+const askerOf = c => c.by === M.me() ? 'You' : c.by;
 // Where a letter stands, said on the band across its top.
 function band(j) {
   // Our position changed after the words were written: that is said before anything else.
@@ -31,7 +32,7 @@ function band(j) {
   if (j.wrote !== undefined && !can.words) return { tone: 'turned', text: `Started when our position was “${M.POSITION[j.wrote]}”. It is now “${M.POSITION[M.bill(j.bill).position]}”. Check that the letter says so.` };
   if (j.wrote !== undefined) return { tone: 'turned', text: `Written for “${M.POSITION[j.wrote]}”. Our position is now “${M.POSITION[M.bill(j.bill).position]}”.` };
   if (j.kind === 'write' && j.nodoc) return { tone: 'quiet', text: 'Not started yet.' }; if (j.kind === 'write' && j.ready) return { tone: 'quiet', text: 'Started for you. Not approved yet.' };
-  if (j.kind === 'fix') return { tone: 'mate', text: j.comment?.by ? `${j.comment.by} asked for a change.` : 'It was sent back for a change.' };
+  if (j.kind === 'fix') return { tone: 'mate', text: j.comment?.by ? `${askerOf(j.comment)} asked for a change.` : 'It was sent back for a change.' };
   if (j.kind === 'approve' && M.has(j)) return { tone: 'quiet', text: `${j.by === M.me() ? 'You' : j.by} ${j.fixed ? 'fixed' : 'wrote'} it. Waiting for you.` };
   if (j.kind === 'approve') return j.fixed ? { tone: 'mate', text: `${j.by} fixed it. Waiting for ${M.has(j) ? 'you' : M.who(j)}.` } : { tone: 'mate', text: `${j.by === M.me() ? 'You' : j.by} wrote it. Waiting for ${M.has(j) ? 'you' : M.who(j)}.` };
   if (j.kind === 'second') return { tone: 'leaf', text: `${j.approved || 'The approver'} approved it. One more look.` };

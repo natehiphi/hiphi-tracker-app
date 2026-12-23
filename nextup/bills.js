@@ -47,12 +47,12 @@ function heard(b, all) {
 function past(b, all) {
   const j = jobOf(b.number), h = M.hearingsOf(b.number)[0], hear = h ? `Hearing ${nb(M.when(h.at))}` : '';
   if (urgent(j)) return row(b, markOf(b.number), letterOf(j), say(hear, against(b), all && led(b)));
-  const by = M.askDay(b.number), ask = b.stage === 'second' && !h && by != null && b.position != null && b.position >= 0 && !b.promised && !b.asked;
-  const words = b.stage === 'final' ? 'In conference' : b.stage === 'floor' ? `Waiting for the full ${esc(b.chamber)} vote` : h ? hear : b.position < 0 ? '' : b.promised ? 'Hearing promised' : b.asked ? 'Asked for its last hearing' : ask ? `${all ? esc(M.askerTo(b)) : 'Ask'} for its last hearing ${nb('by ' + M.date(by))}` : 'No hearing yet';
+  const by = M.askDay(b.number), ask = b.stage === 'second' && !h && by != null && b.position != null && b.position >= 0 && !b.promised && !b.asked && !b.refused;
+  const words = b.stage === 'final' ? 'In conference' : b.stage === 'floor' ? `Waiting for the full ${esc(b.chamber)} vote` : h ? hear : b.position < 0 ? '' : b.promised ? 'Hearing promised' : b.refused ? esc(M.askSays(b)) : b.asked ? 'Asked for its last hearing' : ask ? `${all ? esc(M.askerTo(b)) : 'Ask'} for its last hearing ${nb('by ' + M.date(by))}` : 'No hearing yet';
   return row(b, markOf(b.number), words, say(h && withWho(j), against(b), all && !ask && !(h && same(j, b)) && led(b)));
 }
 // Heard, and no vote is recorded: the leads ask for one, or it stops like a bill that was never heard.
-const unvoted = (b, x, all) => { const done = x && x.done; return row(b, markOf(b.number), done ? 'Asked for a vote' : x ? `Ask for a vote ${nb('by ' + M.when(x.by))}` : 'No vote yet', say(b.heard ? `Heard ${nb(M.date(b.heard.at))}, no vote recorded` : 'No vote recorded', all && led(b))); };
+const unvoted = (b, x, all) => { const done = x && x.done; return row(b, markOf(b.number), done === 'refused' ? esc(M.askSays(b)) : done === 'promised' ? 'Vote promised' : done ? 'Asked for a vote' : x ? `Ask for a vote ${nb('by ' + M.when(x.by))}` : 'No vote yet', say(b.heard ? `Heard ${nb(M.date(b.heard.at))}, no vote recorded` : 'No vote recorded', all && led(b))); };
 // The day to ask by is said once, over the bills it is true of.
 function toAsk(bills, asks, all) {
   const set = new Set(bills), l = asks.filter(x => set.has(x.bill)), groups = new Map(), listed = new Set(l.map(x => x.bill)), deadline = M.gates().find(g => g.id === gate);
@@ -97,7 +97,7 @@ function line(b, own, fol, tag, head) {
   const who = fol ? led(b) : d ? esc(d) : b.stage === 'law' ? 'It is law' : w.tone === 'stopped' ? `Stopped in ${esc(a.where)}` : j ? (M.has(j) ? (own ? esc(M.kind(j).title) : head === M.me() ? up(FOR[j.kind]) : `You, ${FOR[j.kind]}`) : head && M.holder(j) === head ? up(FOR[j.kind]) : `${esc(M.holder(j) || 'No lead')}, ${FOR[j.kind]}`) : esc(a.where);
   // Bold is what comes next. A bill with no hearing leaves its place empty, so the hearings there are stand out.
   const h = M.hearingsOf(n)[0], ask = a.needs ? M.askDay(n) : null;
-  const hear = w.tone === 'stopped' ? '' : h ? `Hearing <b>${esc(M.when(h.at))}</b>` : a.promised ? (a.promised.includes(' for ') ? `Promised for <b>${esc(a.promised.split(' for ')[1])}</b>` : 'Hearing promised') : a.heard && b.heard ? `Heard <b>${esc(M.date(b.heard.at))}</b>, no vote yet` : a.needs && !(!fol && j && M.dayOf(M.due(j).t) === M.dayOf(b.needs)) ? !j && !b.asked && ask != null ? `${own || fol || M.people().includes(head) ? 'Ask' : esc(M.askerTo(b))} ${M.lost(n) ? 'for a new one ' : ''}<b>by ${esc(M.date(ask))}</b>` : `Needs a ${M.lost(n) ? 'new one' : 'hearing'} <b>by ${esc(a.needs)}</b>` : '';
+  const hear = w.tone === 'stopped' ? '' : h ? `Hearing <b>${esc(M.when(h.at))}</b>` : a.promised ? (a.promised.includes(' for ') ? `Promised for <b>${esc(a.promised.split(' for ')[1])}</b>` : 'Hearing promised') : b.refused && a.needs ? !fol && j && j.kind === 'no' ? '' : `${esc(M.askSays(b))}, stops <b>${esc(a.needs)}</b>` : a.heard && b.heard ? `Heard <b>${esc(M.date(b.heard.at))}</b>, no vote yet` : a.needs && !(!fol && j && M.dayOf(M.due(j).t) === M.dayOf(b.needs)) ? !j && !b.asked && ask != null ? `${own || fol || M.people().includes(head) ? 'Ask' : esc(M.askerTo(b))} ${M.lost(n) ? 'for a new one ' : ''}<b>by ${esc(M.date(ask))}</b>` : `Needs a ${M.lost(n) ? 'new one' : 'hearing'} <b>by ${esc(a.needs)}</b>` : '';
   const name = `<i></i><span class="ln-nm">${head && M.slug(head) === M.slug(b.name) ? `<b>${esc(n)}</b>` : `<b>${whole(b.name)}</b>, ${K.num(n, 1)}`}${tag ? `<span class="ln-iss">${esc(tag)}</span>` : ''}</span>`;
   if (fol) return `<button type="button" class="ln ${t}" ${opens(n)}>${name} <span class="ln-who wide${hear ? '' : ' all'}">${who}</span> ${hear ? `<span class="ln-hear">${hear}</span>` : ''}</button>`;
   return `<button type="button" class="ln ${t}" ${opens(n)}>${name} <span class="ln-job"><span class="ln-who${j && !d ? '' : hear ? ' wide' : ' wide all'}">${who}</span> ${j && !d ? `<span class="ln-due">${j.kind === 'no' ? 'stops' : j.kind === 'late' ? 'until' : 'by'} <b>${esc(M.when(M.due(j).t))}</b></span> ` : ''}</span>${hear ? `<span class="ln-hear${j ? ' then' : ''}">${hear}</span>` : ''}</button>`;
@@ -116,11 +116,12 @@ const now1 = b => b.year === M.state().year;
 const stoppedOf = all => M.bills().filter(b => inIt(b) && b.stage === 'stopped' && now1(b) && (all || M.isLead(b) || M.mineToo(b.number)));
 const tucked = all => away('watch', 'billswatch', 'we monitor', watchedOf(all), !all) + away('stopped', 'billsstopped', 'stopped', stoppedOf(all), !all);
 const working = () => M.bills().filter(b => b.stage !== 'stopped' && b.position !== 'm' && now1(b));
+const OVER = '<div class="bl-nothing"><h1 class="d">The session is over</h1><p>No bill is waiting on anybody.</p></div>';
 function boardOf(all) {
   const live = working().filter(b => all || theirsNow(b)), out = [], fol = all ? [] : M.bills().filter(b => M.follows(b) && b.stage !== 'stopped' && !live.includes(b));
   const done = live.filter(b => b.stage === 'governor' || b.stage === 'law');
   if (live.length > done.length && M.gates().length) out.push(columns(all));
-  else if (M.season().over || !working().length) out.push(`<div class="bl-nothing"><h1 class="d">The session is over</h1><p>No bill is waiting on anybody.</p></div>`);
+  else if (M.season().over || !working().length) out.push(OVER);
   else if (!all && !live.length && !fol.length) out.push(`<div class="bl-nothing"><h1 class="d">No bills of yours</h1><button type="button" class="btn second small" ${does('billsby', 'all')}>See everyone’s</button></div>`);
   if (done.length) out.push(list(`${done.length} with the Governor or law`, done, 'nothing to do', '', !all, false, '', 'done'));
   // Followed, not led: their dates, and nothing to do.
@@ -133,7 +134,7 @@ function urgency(bills) {
   const jobs = bills.map(b => ({ b, j: jobOf(b.number) })).filter(x => x.j).sort((x, y) => M.due(x.j).t - M.due(y.j).t), today = jobs.filter(x => M.dayOf(M.due(x.j).t) <= 0), on = t => M.dayOf(t) <= 1 ? M.day(t) : M.date(t);
   if (today.length) return { say: `${today.length === 1 ? 'one' : today.length} due today`, n: today[0].b.number };
   if (jobs.length) return { say: `next due ${on(M.due(jobs[0].j).t)}`, n: jobs[0].b.number };
-  const ask = bills.map(b => ({ b, t: M.askDay(b.number) })).filter(x => x.t != null && !x.b.asked && !x.b.promised && !M.hearingsOf(x.b.number).length).sort((x, y) => x.t - y.t)[0];
+  const ask = bills.map(b => ({ b, t: M.askDay(b.number) })).filter(x => x.t != null && !x.b.asked && !x.b.promised && !x.b.refused && !M.hearingsOf(x.b.number).length).sort((x, y) => x.t - y.t)[0];
   if (ask) return { say: `ask for a hearing by ${M.date(ask.t)}`, n: ask.b.number };
   const h = bills.map(b => ({ b, h: M.hearingsOf(b.number)[0] })).filter(x => x.h).sort((x, y) => x.h.at - y.h.at)[0];
   return h ? { say: `next hearing ${on(h.h.at)}`, n: h.b.number } : { say: 'nothing due', n: bills[0].number };
@@ -145,13 +146,14 @@ function person(r) {
 const rankOf = r => !r.who ? 0 : r.who === M.me() ? 1 : 2;
 // A subject chosen: what comes next in it, said once above its issues.
 function soonestOf() {
-  const l = working().filter(inIt), h = l.flatMap(b => M.hearingsOf(b.number).map(x => ({ at: x.at, n: b.number }))).sort((x, y) => x.at - y.at), a = l.map(b => ({ t: M.askDay(b.number), n: b.number, b })).map(x => ({ ...x, day: x.t == null ? null : M.dayOf(x.t) })).filter(x => x.t != null && !x.b.asked && !x.b.promised && !M.hearingsOf(x.n).length && x.b.position >= 0 && x.b.position != null).sort((x, y) => x.t - y.t);
+  const l = working().filter(inIt), h = l.flatMap(b => M.hearingsOf(b.number).map(x => ({ at: x.at, n: b.number }))).sort((x, y) => x.at - y.at), a = l.map(b => ({ t: M.askDay(b.number), n: b.number, b })).map(x => ({ ...x, day: x.t == null ? null : M.dayOf(x.t) })).filter(x => x.t != null && !x.b.asked && !x.b.promised && !x.b.refused && !M.hearingsOf(x.n).length && x.b.position >= 0 && x.b.position != null).sort((x, y) => x.t - y.t);
   const of = (all, k) => { const same = [...new Set(all.filter(x => x[k] === all[0][k]).map(x => x.n))]; return same.slice(0, 4).map(n => `<a class="nb" href="#bill/${esc(n.replace(' ', ''))}" ${does('leaf', 'bill', n)}><b>${esc(n)}</b></a>`).join(', ').replace(/, ([^,]*)$/, same.length > 4 ? ', $1' : ' and $1') + (same.length > 4 ? ` and ${same.length - 4} more` : ''); };
   const say = [h.length && `Next hearing ${nb(M.when(h[0].at))}, ${of(h, 'at')}`, a.length && `${h.length ? 'Next to ask for' : 'Next: ask'} ${nb('by ' + M.date(a[0].t))}, ${of(a, 'day')}`].filter(Boolean); return say.length ? [`<p class="bl-next">${say.map(x => `<span>${x}</span>`).join('')}</p>`] : [];
 }
 function grouped(by) {
   if (subject && !M.subjects().some(c => c.key === subject)) subject = '';
   const rows = M.billRows(by === 'lead' ? 'all' : by).filter(r => r.tone !== 'watch').map(r => by !== 'issue' || !subject ? r : { ...r, bills: r.bills.filter(inIt) }).filter(r => r.bills.length);
+  if (!rows.length && (M.season().over || !working().length)) return [OVER, tucked(true)];
   if (by === 'lead') return rows.sort((a, b) => rankOf(a) - rankOf(b) || (a.who || '').localeCompare(b.who || '')).map(person).concat(tucked(true));
   // By issue: those with two bills or more, then one plain list of the rest, then what has no issue.
   const group = r => list(r.title, r.bills, null, '', false, false, M.issueOf(M.slug(r.title)) ? M.slug(r.title) : '', 'issue:' + r.title, FOLD);

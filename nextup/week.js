@@ -55,7 +55,7 @@ function past(scope, k) {
   const from = time.monday() + k * 7, all = scope === 'all', me = M.me(), inWeek = t => M.dayOf(t) >= from && M.dayOf(t) < from + 7, on = e => Object.assign(e, { day: Math.min(4, M.dayOf(e.at) - from) });
   const cares = caresFor(scope);
   const out = M.state().hearings.filter(h => inWeek(h.at) && h.bills.some(cares)).map(h => on({ type: h.cancelled ? 'cancelled' : 'hearing', at: h.at, hearing: h, bills: h.bills.filter(cares), follow: all ? [] : h.bills.filter(n => M.follows(M.bill(n))), tone: 'capitol' }));
-  M.bills().forEach(b => b.past.filter(p => inWeek(p.t) && (all || p.filer === me || M.isLead(b))).forEach(p => out.push(on({ type: 'filed', at: p.t, bill: b.number, who: p.filer }))));
+  M.bills().forEach(b => b.past.filter(p => inWeek(p.t) && (all || p.filer === me || M.isLead(b))).forEach(p => out.push(on({ type: 'filed', at: p.t, bill: b.number, who: p.h && p.t > time.toT(p.h.scheduled_at) ? p[2] : p.filer }))));
   return out.sort((a, b) => a.at - b.at);
 }
 const items = (scope, k) => joined(k < 0 ? past(scope, k) : M.week(scope, k));
