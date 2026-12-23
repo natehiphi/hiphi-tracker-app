@@ -27,12 +27,12 @@ const field = (tone, title, rows) => `<section class="fld bd-col ${tone}"><div c
 const askJob = b => M.jobsFor(b.number).find(M.asking) || null;
 function asks(l) {
   const left = first(l.filter(x => !x.done)), n = left.length, v = left.filter(x => x.vote).length, what = [n - v ? many(n - v, 'hearing', 'hearings') : '', v ? many(v, 'vote', 'votes') : ''].filter(Boolean).join(' and ');
-  const answered = l.every(x => x.done === 'promised') ? 'Hearing promised' : l.every(x => x.done === 'asked') ? 'Asked' : 'Asked or answered';
-  const ok = x => x.done === 'refused' ? `<b>${M.askSays(x.bill)}</b>` : `<b class="ah-ok">${K.tickOn(20)}${x.done === 'asked' ? 'Asked' : 'Hearing promised'}</b>`;
+  const word = x => x.done === 'refused' || M.differ(x.bill) ? M.askSays(x.bill) : x.done === 'asked' ? 'Asked' : 'Hearing promised', words = new Set(l.map(word)), answered = words.size === 1 ? [...words][0] : 'Asked or answered';
+  const ok = x => x.done === 'refused' || M.differ(x.bill) ? `<b>${word(x)}</b>` : `<b class="ah-ok">${K.tickOn(20)}${word(x)}</b>`;
   // What happens if nobody asks: said once under the title, or bill by bill when they stop on different days.
   const stop = x => M.gateOf(x.bill).t, days = [...new Set(left.map(x => isFinite(stop(x)) ? M.dayOf(stop(x)) : null))], one = days.length === 1 && days[0] != null;
   const line = x => { const j = x.done ? null : askJob(x.bill), own = j && M.has(j), where = esc(M.stopName(x.bill.at) || M.place(x.bill));
-    const say = [M.lost(x.bill.number) && !x.done ? '<b>Hearing cancelled</b>' : '', x.done && (n || x.done === 'refused') ? ok(x) : x.week && !x.done ? `<b>By ${nb(when(x.by))}</b>` : '', x.vote && n - v && !x.done ? '<b>For a vote</b>' : '', !x.done && !one && isFinite(stop(x)) ? `<span>or it stops ${date(stop(x))}</span>` : all() ? '' : `<span>${where}</span>`].filter(Boolean).join(' ');
+    const say = [M.lost(x.bill.number) && !x.done ? '<b>Hearing cancelled</b>' : '', x.done && (n || words.size > 1) ? ok(x) : !x.done && M.differ(x.bill) ? `<b>${M.askSays(x.bill)}</b>` : x.week && !x.done ? `<b>By ${nb(when(x.by))}</b>` : '', x.vote && n - v && !x.done ? '<b>For a vote</b>' : '', !x.done && !one && isFinite(stop(x)) ? `<span>or it stops ${date(stop(x))}</span>` : all() ? '' : `<span>${where}</span>`].filter(Boolean).join(' ');
     const who = j && j.ids.length && !own ? `${esc(M.holder(j))} to ask` : all() ? (own && !M.isLead(x.bill) ? 'You to ask' : leads(x.bill)) : '';
     return row(x.bill, say + lead(who) + (own ? `<b class="ah-go">Ask now${K.line('next', 20)}</b>` : ''), mark(x.bill, j), own ? does('leaf', 'outside', j.id) : ''); };
   return !l.length ? '' : field((all() && n ? 'bd-team' : !n ? 'bd-past' : left.some(x => x.week) ? 'later' : 'far') + (all() ? ' bd-marks' : ''), n ? `Last day to ask for ${what}` : `${K.tickOn(24)}${answered}`, (one ? `<p class="ah-or">or ${n === 1 ? 'it stops' : 'they stop'} ${date(stop(left[0]))}</p>` : '') + few('ask' + M.dayOf(l[0].by) + (l[0].week ? 'w' : ''), left.concat(l.filter(x => x.done)).map(line)));

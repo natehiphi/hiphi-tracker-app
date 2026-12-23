@@ -1,7 +1,7 @@
 // Next Up: the things a person can do. Every one is a call the staff app already makes (staff6/data.js DB), so the rules are the database's own.
 // Each answers with a line for the log { say, back, ... } once it is saved, or throws words that can be shown as they are. Nothing here draws:
 // app.js runs them one at a time and writes them down. `back` takes it back; where the tracker cannot, there is no `back`, and the words say so.
-import { S as db, DB, DEMO } from '../staff6/data.js';
+import { S as db, DB, DEMO, SESSION_YEAR } from '../staff6/data.js';
 import { isDecision } from '../staff6/model.js';
 import * as M from './m.js';
 import { can } from './can.js';
@@ -119,9 +119,11 @@ export async function recall(id) {
 }
 /** Marked as filed, and it was not: the letter is approved and to file again, while there is still time before its hearing. */
 export async function unfile(id) {
-  const x = M.pastLetter(id); if (!x) stop('This letter is not marked as filed any more.'); const b = M.bill(x.bill), d = x.past.draft, j = { b, d, bill: b.number }, url = d.filed_url || null; if (!M.canUnfile(b, x.past)) stop(`${b.number}: only whoever filed it, its lead or an admin can change this, and only until the hearing.`);
+  const x = M.pastLetter(id); if (!x) stop('This letter is not marked as filed any more.'); const b = M.bill(x.bill), d = x.past.draft, j = { b, d, bill: b.number }, url = d.filed_url || null, was = kept(d), own = (!d.filed_by || d.filed_by === meId()) && M.dayOf(x.past.t) === 0; if (!M.canUnfile(b, x.past)) stop(`${b.number}: only whoever filed it, its lead or an admin can change this, and only until the hearing.`);
   if (!DEMO) { const l = await DB.reloadDrafts(b.id), f = l.find(y => y.id === d.id); if (!f || f.status !== 'filed') stop(`${b.number}: somebody changed this a moment ago. It is not marked as filed any more.`); }
-  await step(j, 'unfile'); saveStore(); const left = mark(j); return { bill: b.number, on: `d:${d.id}`, say: `${b.number} is still to file`, back: async () => { await mineYet(j, left); await nice(DB.transition(b.id, d.id, 'file', null, url)); saveStore(); } };
+  await step(j, 'unfile'); saveStore(); const left = mark(j); return { bill: b.number, on: `d:${d.id}`, say: `${b.number} is still to file`,
+    // Marking it again on the real tracker writes today's name and time on it, so that is offered only to whoever marked it today.
+    back: !DEMO && !own ? null : async () => { await mineYet(j, left); if (DEMO) restore(d, was); else await nice(DB.transition(b.id, d.id, 'file', null, url)); saveStore(); } };
 }
 
 // ---------- whose it is ----------
@@ -150,9 +152,10 @@ const putLeads = async (b, l) => { try { await DB.setOwner(b.id, l[0] || null); 
 const leadsBack = async (b, left, was) => { const l = await leadRows(b); if (!alike(l, left)) { db.assignments[b.id] = l; stop(`${b.number}: ${l.length ? `${M.list(l.map(nameOfId))} took the lead` : 'its lead was taken off'} since. It was not taken back.`); } await putLeads(b, was); };
 const leadsNow = async b => { if (!DEMO) { const l = await leadRows(b), had = b.leadIds; if (!alike(l, db.assignments[b.id] || [])) { db.assignments[b.id] = l; stop(`${b.number}: ${l.length ? `${M.list(l.map(nameOfId))} took the lead` : 'it has no lead any more, since'} a moment ago. Nothing was changed.`); } return had; } return b.leadIds; };
 const setLeadsHere = (b, l) => { db.assignments[b.id] = l; saveStore(); };
-export async function lead(n, who) {
-  const b = M.bill(n), id = idOf(who || M.me()), was = (await leadsNow(b)).slice(), you = id === meId(), too = can.leads && was.length;
-  if (can.leads) { const f = db.follows.has(b.id); setLeadsHere(b, was.concat(id)); return { bill: n, led: true, on: `l:${b.id}`, say: `${you ? 'You lead' : `${who} leads`} ${n}${too ? ' too' : ''}`, back: async () => { setLeadsHere(b, was); if (f) db.follows.add(b.id); } }; }
+// instead: whoever leads it now hands it over. Otherwise, where several can lead, they lead it together.
+export async function lead(n, who, instead) {
+  const b = M.bill(n), id = idOf(who || M.me()), was = (await leadsNow(b)).slice(), you = id === meId(), too = can.leads && was.length && !instead;
+  if (can.leads) { const f = db.follows.has(b.id); setLeadsHere(b, instead ? [id] : was.concat(id)); return { bill: n, led: true, on: `l:${b.id}`, say: `${you ? 'You lead' : `${who} leads`} ${n}${too ? ' too' : was.length ? `, not ${M.list(was.map(nameOfId))}` : ''}`, back: async () => { setLeadsHere(b, was); if (f) db.follows.add(b.id); } }; }
   await putLeads(b, [id]); return { bill: n, led: true, on: `l:${b.id}`, say: `${you ? 'You lead' : `${who} leads`} ${n}${was.length ? `, not ${M.list(was.map(nameOfId))}` : ''}`, gone: DEMO || you ? null : already(who), back: () => leadsBack(b, [id], was) };
 }
 export async function unlead(n, who) {
@@ -168,7 +171,9 @@ export async function going(h, on) {
   await set(!!on); return { on: `att:${h.id}`, say: on ? 'You are going' : 'You are not going', back: () => set(!on) };
 }
 export const nudgedBy = who => how(who, 'chat');
-export async function nudge(id) { const j = job(id), who = M.others(j)[0], a = M.personOf(who), m = await DB.sendMessage(j.b.id, `@${String(a?.full_name || who).split(' ')[0]} ${M.KIND[j.kind].toLowerCase()}: ${j.bill}, ${j.b.name}. ${M.left(j.cap)}.`.replace(/\.\.$/, '.')); store.nudged[id] = j.kind; saveStore(); return { job: id, bill: j.bill, on: `m:${m.id}`, say: nudgedBy(who) ? `${who} was sent a message about ${j.bill}` : `Your message to ${who} is on ${j.bill}. Their alerts for messages are off`, back: DEMO ? async () => { await DB.deleteMessage(m); delete store.nudged[id]; saveStore(); } : null }; }
+/** the words of a nudge. They are shown before it goes, and these are what goes. */
+export const nudgeSays = j => { const who = M.others(j)[0], a = M.personOf(who); return `@${String(a?.full_name || who).split(' ')[0]} ${M.KIND[j.kind].toLowerCase()}: ${j.bill}, ${j.b.name}. ${M.left(j.cap)}.`.replace(/\.\.$/, '.'); };
+export async function nudge(id) { const j = job(id), who = M.others(j)[0], m = await DB.sendMessage(j.b.id, nudgeSays(j)); store.nudged[id] = j.kind; saveStore(); return { job: id, bill: j.bill, on: `m:${m.id}`, say: nudgedBy(who) ? `${who} was sent a message about ${j.bill}` : `Your message to ${who} is on ${j.bill}. Their alerts for messages are off`, back: DEMO ? async () => { await DB.deleteMessage(m); delete store.nudged[id]; saveStore(); } : null }; }
 export const open = id => M.pick(id);
 export function notNow(id) { const o = own(), j = job(id), was = o.put.slice(); M.nextUp(); o.put = o.put.filter(x => x !== id).concat(id); saveMine(); return { notNow: true, job: id, bill: j.bill, on: 'put', say: `${j.bill}, not now`, back: async () => { o.put = was; saveMine(); } }; }
 
@@ -187,7 +192,10 @@ export const rename = (n, name) => field(n, { nickname: name || null }, `${n} is
 // ---------- a bill joins our list, or leaves it again ----------
 // The tracker makes whoever adds it its lead, so somebody has it from the first day. It has no position until somebody chooses one, and it is private to the team until then.
 export async function track(n, raw, o) {
-  if (!raw) stop('That bill is not in the tracker.'); if (M.bills().some(b => b.id === raw.id)) return null; const lead = (o || {}).leadId || meId(); await DB.triageTrackTeam(raw, { position: null, ...(o || {}), leadId: lead }); if (DEMO) { store.added[raw.id] = raw; delete store.removed[raw.id]; } saveStore();
+  if (!raw) stop('That bill is not in the tracker.'); if (M.bills().some(b => b.id === raw.id)) return null;
+  // Bill numbers start again every session: the row is read again, so what is added is the bill that was on the screen.
+  if (!DEMO) { const { data, error } = await db.supa.from('bills').select('id,bill_number,session_year').eq('id', raw.id).maybeSingle(); if (error) throw error; if (!data || M.spaced(data.bill_number) !== String(n).replace(/ of \d+$/, '') || +data.session_year !== +(String(n).match(/ of (\d+)$/) || [, SESSION_YEAR])[1]) stop(`${n} is not the bill that was looked up. Nothing was added. Search for it again.`); }
+  const lead = (o || {}).leadId || meId(); await DB.triageTrackTeam(raw, { position: null, ...(o || {}), leadId: lead }); if (DEMO) { store.added[raw.id] = raw; delete store.removed[raw.id]; } saveStore();
   return { bill: n, sorted: true, on: `t:${raw.id}`, say: `${n} is on our list. ${lead === meId() ? 'You lead it' : `${nameOfId(lead)} leads it`}`, back: async () => { const r = await DB.triageTrackTeamUndo(raw); if (r && r.undone === false) stop(`${n} has changed since. It stays on the list.`); delete store.added[raw.id]; saveStore(); } };
 }
 
@@ -207,11 +215,11 @@ export async function note(t) {
   const l = M.legislator(t.leg), b = t.bill ? M.bill(t.bill) : null, code = b && b.at.length ? b.code : null, vote = b && stands(b) === 'heard', yes = !!t.promised, no = !!t.refused, dayNamed = t.promised > 0 && t.promised !== true ? t.promised : null;
   const words = l => [yes ? said('will_schedule', l.name, b, code, vote).replace(/\.$/, dayNamed != null ? `, on ${date(dayNamed)}.` : '.') : no ? said('said_no', l.name, b, code, vote) : '', t.text].filter(Boolean).join(' '), made = [];
   const opts = { metOn: t.at != null && dayOf(t.at) < 0 ? ymd(t.at) : null, ...(t.issueId ? { issueId: t.issueId } : {}), ...(yes || no ? { answer: yes ? 'will_schedule' : 'said_no', committee: code } : {}) };
-  // A joint hearing has two chairs, and one of them speaks for both: the promise is written on each, so the asking is done.
-  const to = t.legs || (yes && b && M.chairsOf(b).includes(String(t.leg)) ? M.chairsOf(b) : [String(t.leg)]); try { for (const id of to) { const r = await addNote(legRow(id), b ? b.id : null, words(t.legs ? M.legislator(id) : l), opts); if (DEMO && t.who) { r.advocate_id = idOf(t.who) || r.advocate_id; if (!(db.demoNotes || []).includes(r)) (db.demoNotes = db.demoNotes || []).unshift(r); } made.push(r); } }
+  // Who said it is the one it is written on. Both chairs only when whoever writes it down says both did.
+  const to = t.legs || [String(t.leg)]; try { for (const id of to) { const r = await addNote(legRow(id), b ? b.id : null, words(t.legs ? M.legislator(id) : l), opts); if (DEMO && t.who) { r.advocate_id = idOf(t.who) || r.advocate_id; if (!(db.demoNotes || []).includes(r)) (db.demoNotes = db.demoNotes || []).unshift(r); } made.push(r); } }
   catch (x) { for (const r of made) await dropNote(r).catch(() => {}); throw x; }
   const was = b && store.promised[b.id]; if (b && yes) { if (dayNamed != null) store.promised[b.id] = toMs(dayNamed); else delete store.promised[b.id]; } saveStore();
-  return { bill: b ? b.number : undefined, note: String(made[0].id), on: `n:${made[0].id}`, say: yes ? `${b.number}, hearing promised${dayNamed != null ? ` for ${date(dayNamed)}` : ''}` : `Note saved on ${l.name}`, back: async () => { for (const r of made) await dropNote(r); if (b && yes) { if (was) store.promised[b.id] = was; else delete store.promised[b.id]; } saveStore(); } };
+  return { bill: b ? b.number : undefined, note: String(made[0].id), on: `n:${made[0].id}`, say: yes ? `${b.number}: ${made.length > 1 ? 'both chairs' : l.name} promised a ${vote ? 'vote' : 'hearing'}${dayNamed != null ? ` for ${date(dayNamed)}` : ''}` : `Note saved on ${l.name}`, back: async () => { for (const r of made) await dropNote(r); if (b && yes) { if (was) store.promised[b.id] = was; else delete store.promised[b.id]; } saveStore(); } };
 }
 export async function editNote(id, t) { const n = M.state().notes.find(x => x.id === String(id)) || stop('That note is not there any more.'), r = n.raw, was = { body: r.body, met_on: r.met_on ?? null, bill_id: r.bill_id ?? null }, patch = { body: t.text }; if (t.at != null) patch.met_on = ymd(t.at); if ('bill' in t) patch.bill_id = t.bill ? M.bill(t.bill).id : null; const put = async p => { await DB.updateLegNote(r.id, p); Object.assign(r, p); saveStore(); }; await put(patch); return { note: String(id), on: `n:${id}`, say: 'Note changed', back: () => put(was) }; }
 export async function dropNoteOf(id) { const n = M.state().notes.find(x => x.id === String(id)) || stop('That note is not there any more.'); await dropNote(n.raw); saveStore(); return { on: `n:${id}`, say: 'Note taken off', back: DEMO ? async () => { (db.demoNotes = db.demoNotes || []).unshift(n.raw); saveStore(); } : null }; }

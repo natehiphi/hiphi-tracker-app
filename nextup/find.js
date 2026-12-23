@@ -54,7 +54,7 @@ export function search(q, opt = {}) {
     const j = M.mine(me).find(x => x.bill === gb.number && A.canGive(x));
     if (j) out.push({ type: 'do', id: 'give', bill: gb.number, title: `Give ${gb.number} to ${who}`, sub: `${M.kind(j).title}, ${gb.name}`, run: () => A.give(j.id, who) });
     // Where one job cannot be handed over by itself, handing it over is handing over the bill.
-    else if (M.isLead(gb) && !gb.leads.includes(who)) out.push({ type: 'do', id: 'give', bill: gb.number, title: `Make ${who} a lead of ${gb.number}`, sub: M.can.leads ? gb.name : `${gb.name}. It passes from you to ${who}`, run: () => A.lead(gb.number, who) });
+    else if (M.isLead(gb) && !gb.leads.includes(who)) out.push({ type: 'do', id: 'give', bill: gb.number, title: `Give ${gb.number} to ${who}`, sub: `${gb.name}. ${who} leads it then, not ${M.list(gb.leads.map(p => p === me ? 'you' : p))}`, run: () => A.lead(gb.number, who, true) });
   }
   M.mine(me).forEach(j => { const k = M.kind(j); if (hit(`${k.title} ${k.main} ${k.second || ''} ${j.kind === 'file' || j.kind === 'late' ? 'filed testimony' : ''}`) && !hit(M.nameOf(j.bill))) out.push({ type: 'job', id: j.id, bill: j.bill, title: k.title, sub: `${M.nameOf(j.bill)}, ${j.bill}` }); });
   // Bills: a match in the number or the name first; then the ones we work on, the ones we only watch, the stopped.

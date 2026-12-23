@@ -51,6 +51,7 @@ function comes(x) {
     const by = j.kind === 'check' ? '' : j.late ? `, late, accepted until ${nb(M.when(d.t))}` : `, by ${nb(M.when(d.t))}`, v = several ? `will ${verb[1]}` : you ? verb[1] : verb[0];
     return `${esc(who)} ${M.asking(j) ? `${v} ${house(n)} for a ${j.kind === 'vote' ? 'vote' : 'hearing'} on` : v} ${billBtn(n)}${by}.${hearing}`;
   }
+  if (M.differ(b)) return `${billBtn(n)}: ${esc(M.eachSays(b))}.`;
   if (b.promised) return `A hearing is promised on ${billBtn(n)}.`;
   if (b.refused) return `${esc(M.answer(n).refused)}: ${billBtn(n)}.`;
   if (b.asked) return `${b.ask.byId === M.idOf(M.me()) ? 'You' : esc(b.ask.by)} asked for a ${b.heard ? 'vote' : 'hearing'} on ${billBtn(n)}, ${nb(dayAt(b.ask.at))}. No answer yet.`;
@@ -124,14 +125,20 @@ const near = t => { const left = A.POINTS.long - t.length; return left > 30 ? ''
 const box = (slug, key, value, label, save) => `<div class="is-edit"><textarea rows="2" class="is-ta" maxlength="${A.POINTS.long}" data-draft="${esc(key)}" data-is="${esc(slug)}" aria-label="${label}">${esc(value)}</textarea><div><p class="is-left" aria-live="polite">${near(value)}</p><button type="button" class="btn small second" ${does('is-cancel', slug)}>Cancel</button><button type="button" class="btn small main" ${does(save, slug)}>Save</button></div></div>`;
 const tool = (verb, i, to, icon, label, cls) => `<button type="button" class="is-tool ${cls || ''}" aria-label="${label}, point ${i + 1}" title="${label}" ${does(verb, i, to)}>${line(icon, 24, 2.6)}</button>`;
 function points(i) {
-  const pts = i.points, at = editing(i.slug, pts), isAdd = K.open.has(adding(i.slug)), last = pts.length - 1;
+  const pts = i.points, more = i.fromBills, key = 'is-bp:' + i.slug, all = K.open.has(key), at = editing(i.slug, pts), isAdd = K.open.has(adding(i.slug)), last = pts.length - 1;
   const items = pts.map((t, k) => k === at ? `<li class="is-pt on" data-i="${k}">${box(i.slug, ed(i.slug) + ':text', words(ed(i.slug)) != null ? words(ed(i.slug)) : t, `Point ${k + 1}`, 'is-save')}</li>`
     : `<li class="is-pt" data-i="${k}" tabindex="-1"><p>${whole(t)}</p><div class="is-tools">${tool('is-drop', k, null, 'close', 'Remove', 'more')}${k < last ? tool('is-move', k, k + 1, 'down', 'Move down', 'is-down more') : '<span></span>'}${k ? tool('is-move', k, k - 1, 'up', 'Move up', 'more') + tool('is-move', k, 0, 'top', 'Move to the top') : '<span></span><span></span>'}${tool('is-change', k, null, 'pen', 'Change')}</div></li>`).join('');
   const foot = isAdd ? box(i.slug, adding(i.slug) + ':text', words(adding(i.slug)) || '', 'A new talking point', 'is-keep')
     : pts.length >= A.POINTS.most ? `<p class="is-none is-full">${A.POINTS.most === 5 ? 'Five' : A.POINTS.most} points is the most. To add another, change one or remove one.</p>`
       : pts.length ? `<button type="button" class="btn small second is-add" ${does('is-new', i.slug)}>${line('plus', 22, 3)}Add a point</button>`
-        : `<p class="is-none">No talking points yet</p><button type="button" class="btn second is-first" ${does('is-new', i.slug)}>Write the first one${line('pen', 28, 2.6)}</button>`;
-  return `<section class="is-points"><div class="is-top"><h2 class="pg-h" tabindex="-1">Talking points</h2>${pts.length ? `<button type="button" class="p-copy is-copy" ${does('copy', pts.join('\n'))}><span>Copy all</span><i>${line('sheets', 24, 2.4)}</i></button>` : ''}</div>${pts.length ? `<ol>${items}</ol>` : ''}<div class="is-foot">${foot}</div></section>`;
+        : more.length ? `<button type="button" class="btn small second is-add" ${does('is-new', i.slug)}>${line('plus', 22, 3)}Add a point</button>`
+          : `<p class="is-none">No talking points yet</p><button type="button" class="btn second is-first" ${does('is-new', i.slug)}>Write the first one${line('pen', 28, 2.6)}</button>`;
+  // What stands on the bills themselves: the same points staff wrote for the public page, each with its bill.
+  // Points of the same bills stand together, so where they come from is said once.
+  const sets = []; more.forEach(x => { const k = x.bills.join(), y = sets.find(o => o.k === k); y ? y.l.push(x.text) : sets.push({ k, bills: x.bills, l: [x.text] }); });
+  const shown = all ? sets : sets.slice(0, 1), from = l => l.slice(0, 3).map(n => `<a class="p-go is-link nb" href="#bill/${esc(n.replace(' ', ''))}" ${does('leaf', 'bill', n)}>${esc(n)}</a>`).join(', ') + (l.length > 3 ? ` and ${l.length - 3} more` : '');
+  const theirs = shown.map(o => `<div class="is-bp"><p>From ${from(o.bills)}</p><ul>${o.l.map(t => `<li>${whole(t)}</li>`).join('')}</ul></div>`).join('') + (sets.length > 1 ? toggle(key, all, all ? 'Show fewer' : `Show all ${more.length}`) : ''), whole1 = pts.concat(shown.flatMap(o => o.l));
+  return `<section class="is-points"><div class="is-top"><h2 class="pg-h" tabindex="-1">Talking points</h2>${whole1.length ? `<button type="button" class="p-copy is-copy" ${does('copy', whole1.join('\n'))}><span>Copy all</span><i>${line('sheets', 24, 2.4)}</i></button>` : ''}</div>${pts.length ? `<ol>${items}</ol>` : ''}${theirs}<div class="is-foot">${foot}</div></section>`;
 }
 
 // ---------- what goes with them ----------

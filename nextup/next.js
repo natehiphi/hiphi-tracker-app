@@ -120,7 +120,7 @@ function sun() {
 function out(j) {
   const n = j.nudged, does2 = { approve: 'approves it', second: 'takes a second look', file: 'files it', late: 'files it', fix: 'fixes it' }[j.kind] || 'has it';
   const w = M.who(j), one = M.others(j)[0];
-  return `<article class="fld job open mate nx-out" data-k="job:${j.id}"><div class="g"></div><div class="in"><div class="head"><h1 class="d" tabindex="-1">${M.others(j).length > 1 ? `With ${esc(w)}` : `${esc(w)} has it`}</h1><p class="name" data-name><button type="button" ${does('leaf', 'bill', j.bill)}>${whole(esc(M.bill(j.bill).name))}, <span class="nb"><b>${esc(j.bill)}</b>${line('next', 24, 3)}</span></button></p></div><div class="doing"><div class="time"><div class="pic">${KIT.clock(j.cap)}</div><div class="say"><b>${M.left(j.cap)}</b><span class="nx-note">${/file|late/.test(j.kind) ? 'Not filed yet' : `${esc(w)} ${does2} before it can be filed`}<br>The Capitol closes at ${keep(M.time(j.cap))}</span></div></div><div class="acts">${n ? `<p class="btn second nx-told">${KIT.nudged(one)}${line('tick')}</p>` : `<button type="button" class="btn main" ${does('nudge1', j.id)}>Nudge ${esc(one)}${line('next', 28)}</button>`}</div></div></div></article>`;
+  return `<article class="fld job open mate nx-out" data-k="job:${j.id}"><div class="g"></div><div class="in"><div class="head"><h1 class="d" tabindex="-1">${M.others(j).length < 2 ? `${esc(w)} has it` : j.kind === 'approve' ? 'Waiting for approval' : j.kind === 'second' ? 'Waiting for a second look' : `With ${esc(w)}`}</h1><p class="name" data-name><button type="button" ${does('leaf', 'bill', j.bill)}>${whole(esc(M.bill(j.bill).name))}, <span class="nb"><b>${esc(j.bill)}</b>${line('next', 24, 3)}</span></button></p></div><div class="doing"><div class="time"><div class="pic">${KIT.clock(j.cap)}</div><div class="say"><b>${M.left(j.cap)}</b><span class="nx-note">${/file|late/.test(j.kind) ? 'Not filed yet' : M.others(j).length > 1 && /approve|second/.test(j.kind) ? `${esc(w)} can ${does2.replace(/^(approve|take)s/, '$1')}` : `${esc(w)} ${does2} before it can be filed`}<br>The Capitol closes at ${keep(M.time(j.cap))}</span></div></div><div class="acts">${n ? `<p class="btn second nx-told">${KIT.nudged(one)}${line('tick')}</p>` : panel && panel.kind === 'nudge' && panel.id === j.id ? `<div class="choose nx-words"><p>“${esc(A.nudgeSays(j))}”</p><button type="button" class="btn main" ${does('nudge1', j.id)}>Send to ${esc(one)}${line('tick')}</button><div class="soft"><button type="button" data-do="nx-cancel">Cancel</button></div></div>` : `<button type="button" class="btn main" ${does('nx-nudge', j.id)}>Nudge ${esc(one)}${line('next', 28)}</button>`}</div></div></div></article>`;
 }
 // Asked is not answered. While the bill can still stop, the page says so, in the Capitol's blue, because the next move is the chair's.
 function waits(x, more) {
@@ -150,13 +150,14 @@ function stage(tall) {
   const pic = phone.matches ? 72 : Math.max(small ? 92 : 112, Math.min(tall - (small ? 508 : 592), 248)), gold = mates(many ? ' nx-line' : '', !rest.length);
   const lap = (j, i) => (M.toneOf(j) === over ? ' nx-own' : '') + (!i ? '' : M.toneOf(rest[i - 1]) === M.toneOf(j) ? ' nx-gap' : ' nx-under');
   const side = many ? `<div class="nx-rows">${rest.map((j, i) => row(j).replace('data-k=', `style="z-index:${rest.length - i}" data-k=`)).join('')}</div>` : rest.map((j, i) => folded(j, lap(j, i)).replace('data-k=', `style="z-index:${rest.length - i}" data-k=`)).join('');
-  const html = `<div class="nx-one">${h ? resting(h, M.job(next(true))) : opened(cur, all.length < 2, pic >= 100)}</div>${side || gold ? `<div class="nx-side${rest.length ? '' : ' nx-theirs'}" style="--over:var(--${over})">${side}${gold}</div>` : ''}`;
+  const html = `<div class="nx-one">${h ? resting(h, M.job(next(true))) : opened(cur, all.length < 2, pic >= 100)}</div>${phone.matches && pressing() ? urgent() : ''}${side || gold ? `<div class="nx-side${rest.length ? '' : ' nx-theirs'}" style="--over:var(--${over})">${side}${gold}</div>` : ''}`;
   return { cls: many ? 'nx-many' : side || gold ? '' : 'nx-alone', cols: side || gold ? 'minmax(0,1fr) var(--col)' : 'minmax(0,1fr)', html, cur, pic };
 }
 
 // ---------- the left margin ----------
 // Whose these are, said once, in the same shape as the gold field: 3 with you, 2 with Malia.
-const count = () => { const n = M.nextUp().length; return n ? `<b>${n}</b>with you` : ''; };
+// On the phone the first screen holds only the open job, so a teammate's last two hours are also said up here, in one line.
+const count = () => { const n = M.nextUp().length, j = phone.matches && (holds() || open()) && pressing(), hot = j && j.cap - M.now() <= 2; return n ? `<b>${n}</b>with you${hot ? `<button type="button" class="nx-hot" ${does('leaf', 'bill', j.bill)}>${M.left(j.cap)}, <b class="num">${esc(j.bill)}</b></button>` : ''}` : ''; };
 function past() {
   const word = e => e.kind === 'ask' ? `${e.bill}, hearing asked for` : e.kind === 'vote' ? `${e.bill}, vote asked for` : e.say, h = holds();
   const undo = e => M.canUndo(e) ? `<button type="button" ${does('undo', e.n)} aria-label="Undo, ${esc(e.say)}">Undo</button>` : '';
@@ -165,7 +166,7 @@ function past() {
     done.map((e, i) => `<div class="fld done${i ? ' older' : ''}" data-k="done:${e.n}"><div class="g"></div><div class="in">${i ? '' : KIT.tick(28)}<b>${esc(word(e))}</b>${!i && after(e) ? `<span>${esc(after(e))}</span>` : ''}${undo(e)}</div></div>`).join('');
 }
 // A teammate whose time runs out today is said out loud, in their own gold, not in small grey.
-const theirs = () => M.behind().filter(j => !M.has(j) && (j.by === M.me() || M.isLead(j.b) || M.admin())), pressing = () => { const j = theirs()[0]; return j && M.dayOf(j.cap) <= 0 ? j : null; };
+const theirs = () => M.behind().filter(j => !M.has(j) && (j.by === M.me() || M.isLead(j.b) || M.admin() || M.canApprove() && j.cap - M.now() <= 2)), pressing = () => { const j = theirs()[0]; return j && M.dayOf(j.cap) <= 0 ? j : null; };
 function urgent() {
   const j = pressing(), names = [...new Set(theirs().filter(x => x !== j).map(x => M.others(x)[0]))].filter(n => n && (!j || n !== M.others(j)[0])), n = names.length;
   const more = n ? `<button type="button" class="nx-too" ${does('leaf', 'team')}>${n > 2 ? `${names[0]} and ${n - 1} more are` : names.join(' and ') + (n > 1 ? ' are' : ' is')} behind${j ? ' too' : ''}</button>` : '';
@@ -187,9 +188,9 @@ function put(el, html) {
   if (mine && document.contains(mine)) mine.focus({ preventScroll: true }); return true;
 }
 function draw(el) {
-  clearTimeout(timer); timer = 0; const cur = holds() ? null : open(); if (panel && (!cur || panel.id !== cur.id || panel.me !== M.me())) panel = null;
+  clearTimeout(timer); timer = 0; const cur = holds() ? null : open() || (panel && panel.kind === 'nudge' && M.stillOut()[0]) || null; if (panel && (!cur || panel.id !== cur.id || panel.me !== M.me())) panel = null;
   if (!$('.stage', el)) el.innerHTML = '<div class="side"><p class="nx-count"></p><div class="nx-loud"></div><div class="past"></div><div class="foot"></div></div><div class="stage"></div>';
-  put($('.nx-count', el), count()); put($('.nx-loud', el), urgent()); put($('.past', el), past()); put($('.foot', el), foot());
+  put($('.nx-count', el), count()); put($('.nx-loud', el), phone.matches && pressing() && (holds() || open()) ? '' : urgent()); put($('.past', el), past()); put($('.foot', el), foot());
   const s = $('.stage', el), x = stage(s.clientHeight), key = M.me() + '|' + (cur ? cur.id + cur.kind : ''), words = $('.words', s), at = words && shown === key ? words.scrollTop : null;
   s.className = 'stage ' + x.cls; s.style.gridTemplateColumns = x.cols; s.style.setProperty('--pic', (x.pic || 0) + 'px');
   const list = $('.nx-rows', s), down = list ? list.scrollTop : 0, fresh = put(s, x.html) || s.querySelector('.filed'); fit(el, shown === key); shown = key;
@@ -211,6 +212,7 @@ function fit(el, same) {
   tiles.forEach(t => { const c = $('.in', t); t.classList.remove('nofact', 'nopic'); $('.name', t).style.fontSize = ''; if (full(c)) t.classList.add('nofact'); down($('.name', t), () => full(c)); if (full(c)) t.classList.add('nopic'); });
   if (n) {
     const head = $('.head', o), doing = $('.doing', o); h.style.fontSize = ''; [size('--t6'), size('--t5b')].forEach(v => { if (h.scrollWidth > h.clientWidth + 1) h.style.fontSize = v + 'px'; });
+    if (o.matches('.nx-out')) { n.style.fontSize = ''; ['--t6', '--t5b', '--t5'].map(size).forEach(v => { if (v < px(h) && n.getBoundingClientRect().bottom > $('.time', o).getBoundingClientRect().top - 8) h.style.fontSize = v + 'px'; }); }
     down(n, () => n.getBoundingClientRect().bottom > head.getBoundingClientRect().bottom - 8);
     o.classList.remove('nx-tight', 'nx-tighter'); ['nx-tight', 'nx-tighter'].forEach(k => { if (full(doing) || full($('.time', doing))) o.classList.add(k); });
     // The letter is set as large as its page holds; while a change is being written it keeps the size it had.
@@ -279,7 +281,8 @@ function play(moment, id, fn) {
 const redo = sel => { draw(V()); const f = $(sel, V()); if (f) f.focus({ preventScroll: true }); };
 const cancel = () => { const k = panel && panel.kind; if (!k) return; panel = null; redo(`[data-do=nx-${k}]`); };
 Object.assign(APP.verbs, {
-  nudge1: id => { APP.change(() => A.nudge(id), { stay: true }); },
+  'nx-nudge': id => { panel = { id, me: M.me(), kind: 'nudge' }; redo('.nx-words .btn'); },
+  nudge1: id => { panel = null; APP.change(() => A.nudge(id), { stay: true }); },
   'nx-read': id => { whole1 = id; redo('.sheet .words'); },
   'nx-next': () => { const h = holds(); held = null; APP.openJob = next(true); APP.rest(400); settle(400, h ? { ['done:' + h.e.n]: 'job:' + h.e.job } : {}, 1); },
   'nx-open': id => { const h = holds(), was = open(); held = null; if (was && was.id !== id) APP.picked(was.id, id); APP.openJob = id; A.open(id); panel = null; APP.rest(400); settle(380, h ? { ['done:' + h.e.n]: 'job:' + h.e.job } : {}); },

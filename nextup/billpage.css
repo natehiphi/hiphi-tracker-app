@@ -162,3 +162,5 @@
 
 .bp-six .p-line{min-height:44px;color:var(--quiet);font:inherit;text-decoration:underline;text-underline-offset:4px}.bp-six .p-line:hover{color:var(--ink)}
 @media (max-width:600px){#v-bill .bp-by>svg{width:80px;height:80px}}
+/* a phone number is read while dialling: never broken over two lines */
+.bp-chairs li>span{white-space:nowrap;flex:none}

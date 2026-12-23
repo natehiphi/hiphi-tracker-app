@@ -60,7 +60,9 @@ APP.draw = () => {
   const v = APP.views[view]; if (v) v.draw($('#v-' + view)); owed = false;
 };
 // A teammate named you on a bill: one mark beside your name, until you have read it.
-const drawWord = () => { const l = M.unread(), w = $('#word'), f = $('#find-box'); w.hidden = !l.length; if (f) f.placeholder = l.length && innerWidth >= 1000 && innerWidth < 1360 ? 'Find' : 'Find or do anything'; w.innerHTML = l.length ? `${KIT.line('say', 28, 2.6)}<b>${l.length}</b>` : ''; w.setAttribute('aria-label', l.length ? `${l.length} ${l.length === 1 ? 'message' : 'messages'} for you, from ${KIT.esc(M.list([...new Set(l.map(t => t.who))]))}` : 'No messages'); };
+const drawWord = () => { const l = M.unread(), w = $('#word'), f = $('#find-box'); w.hidden = !l.length; w.innerHTML = l.length ? `${KIT.line('say', 28, 2.6)}<b>${l.length}</b>` : ''; w.setAttribute('aria-label', l.length ? `${l.length} ${l.length === 1 ? 'message' : 'messages'} for you, from ${KIT.esc(M.list([...new Set(l.map(t => t.who))]))}` : 'No messages');
+  // A long name or a message leaves less room for the box: then it says one word, whole.
+  if (f) { const c = getComputedStyle(f), room = f.clientWidth - parseFloat(c.paddingLeft) - parseFloat(c.paddingRight); f.placeholder = room > 0 && room < 148 && !phone.matches ? 'Find' : 'Find or do anything'; } };
 APP.go = (v, job, sub) => {                                                                   // open a view, and in Next Up a certain job
   if (job) { APP.openJob = job; A.open(job); }
   keep(); APP.close(true, true); const changed = v !== view; view = TABS.includes(v) ? v : 'next-up'; arg = sub || null; push();
@@ -176,7 +178,7 @@ Object.assign(verbs, {
 });
 document.addEventListener('click', ev => {
   const el = ev.target.closest('[data-do]'); if (ev.target.id === 'veil') return APP.close(); if (!el) return;
-  if (acting || performance.now() < busyUntil) { if (el.tagName === 'A') ev.preventDefault(); return; } const f = verbs[el.dataset.do]; if (!f) { console.error('Nothing answers data-do="' + el.dataset.do + '"'); return; }
+  if ((acting && el.dataset.do !== 'reload') || performance.now() < busyUntil) { if (el.tagName === 'A') ev.preventDefault(); return; } const f = verbs[el.dataset.do]; if (!f) { console.error('Nothing answers data-do="' + el.dataset.do + '"'); return; }
   if (el.tagName === 'A' && el.target !== '_blank') ev.preventDefault(); f(el.dataset.a, el.dataset.b, el, ev);
 });
 document.addEventListener('keydown', ev => {
