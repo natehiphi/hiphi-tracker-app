@@ -103,7 +103,7 @@ function billLine(b) {
       : watched(b) ? `We monitor it${b.leads.length ? `. ${esc(M.leadSays(b))}` : ''}` : esc(M.leadSays(b));
   const next = asking ? esc(lost ? M.lostSays(n) : M.answer(n).heard || 'No hearing yet') : watched(b) && !M.hearingsOf(n).length && b.stage === 'second' ? '' : K.next(n);
   const keep = s => s.replace(/by \w+ \d+ \w+/, t => nb(t));
-  return `<li><button type="button" class="is-ln ${tone}" ${does('leaf', 'bill', n)}><i></i><span><span class="is-nm"><b>${whole(b.name)}</b> <b class="nb">${esc(n)}</b></span><span class="is-sub">${next ? `${keep(next)}. ` : ''}${keep(move)}</span></span></button></li>`;
+  return `<li><button type="button" class="is-ln ${tone}" ${does('leaf', 'bill', n)}><i></i><span><span class="is-nm">${M.plain(b.name) === M.plain(M.issue(APP.arg)?.name || '') ? '' : `<b>${whole(b.name)}</b> `}<b class="nb">${esc(n)}</b></span><span class="is-sub">${next ? `${keep(next)}. ` : ''}${keep(move)}</span></span></button></li>`;
 }
 const chamber = (title, l, key, cls) => l.length ? `<section class="is-ch ${cls || ''}"><h2 class="pg-h">${title}</h2>${capped(l, key, billLine)}</section>` : '';
 // said: the one bill is already told at the top, so it is not listed again.
@@ -173,10 +173,10 @@ function notes(i) {
 
 function draw(el) {
   const i = M.issue(APP.arg); if (!i) return;
-  const x = first(i), c = ahead(i, x), one = i.live.length === 1, f = field(x, one), dead = !i.live.length;
-  P.draw(el, P.back('Bills') + P.link(), `<header class="is-head${f ? ' with' : ''}"><h1 class="d">${whole(i.name)}</h1><div class="is-say"><h2 class="d is-answer${dead ? ' none' : ''}">${answer(i)}</h2>${c ? `<p class="is-next">${c}</p>` : ''}</div>${f}</header>
+  const x = first(i), c = ahead(i, x), one = i.live.length === 1, f = field(x, one), dead = !i.live.length, told = one && (!!f || c.includes('href="#bill/')), listed = !told && !one;      // a few bills say all of it themselves, right below
+  P.draw(el, P.back('Bills') + P.link(), `<header class="is-head${f ? ' with' : ''}"><h1 class="d">${whole(i.name)}</h1><div class="is-say"><h2 class="d is-answer${dead ? ' none' : ''}">${answer(i)}</h2>${c && !(listed && i.live.length < 5) ? `<p class="is-next">${c}</p>` : ''}</div>${f}</header>
+    <div class="is-bills">${bills(i, told)}</div>
     <div class="pg-two is-two is-lead"><div class="is-main">${points(i)}</div><div class="is-side">${leads(i)}</div></div>
-    <div class="is-bills">${bills(i, one && (!!f || c.includes('href="#bill/')))}</div>
     <div class="pg-two is-two"><div class="is-main">${testimony(i)}${notes(i)}</div><div class="is-side">${hearings(i)}</div></div>
     <p class="is-six"><a href="${esc(six('issue', i.row.id, M.DEMO))}" target="_blank" rel="noopener">Open this issue in Staff v6<span class="sr">, opens in a new tab</span></a></p>`);
 }

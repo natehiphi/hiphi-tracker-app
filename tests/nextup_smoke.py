@@ -38,7 +38,15 @@ def run(p, w, who):
     for j in pg.evaluate("window.__nextup.M.nextUp().slice(0, 6).map(j => [j.id, j.kind + ' ' + j.bill])") if PART != 'panels' else []: pg.evaluate("i => window.__nextup.APP.go('next-up', i)", j[0]); pg.wait_for_timeout(560); look('job ' + j[1])
     for i, l in enumerate(f['leaves'] if PART != 'pages' else []): pg.evaluate("([k, a]) => { const A = window.__nextup.APP; A.close(true); A.leaf(k, a); }", [l[0], l[1] if len(l) > 1 else None]); pg.wait_for_timeout(520); look(f"panel {l[0]} {l[1] if len(l) > 1 else ''}".strip())
     ok(not errs, f'{tag}: no script error', ' | '.join(errs)); b.close()
+def kept(p):
+    """a bill put on the list in the practice copy is still there after a reload, with its lead, and the new bills still to sort are the same ones; the phone says what to do right under a bill's name"""
+    b = p.chromium.launch(); pg = b.new_context(viewport={'width': 390, 'height': 844}, has_touch=True, is_mobile=True).new_page(); ready = lambda: (pg.wait_for_function("document.documentElement.dataset.ready === '1'", timeout=20000), pg.wait_for_function("window.__nextup.APP.toSort > 0"))
+    look = lambda: pg.evaluate("[window.__nextup.M.bills().length, window.__nextup.APP.toSort]"); pg.goto(f'{BASE}/nextup.html?demo=1&as=NT'); ready(); n, q = look()
+    pg.evaluate("window.__nextup.APP.leaf('untracked', 'SB 840')"); pg.click('#leaf [data-do=track]'); pg.wait_for_function("window.__nextup.M.bill('SB 840')"); pg.evaluate("window.__nextup.APP.close()"); pg.wait_for_timeout(300)
+    pg.evaluate("window.__nextup.APP.leaf('sort')"); pg.click('#leaf [data-do=sort][data-b=work]'); pg.wait_for_timeout(900); ok(look() == [n + 2, q - 1], 'kept: both are on the list', look()); pg.reload(); ready(); ok(look() == [n + 2, q - 1] and pg.evaluate("window.__nextup.M.isLead(window.__nextup.M.bill('SB 840'))"), 'kept: and still after a reload', look())
+    pg.evaluate("() => { const M = window.__nextup.M; location.hash = '#bill/' + M.bills().find(b => M.isLead(b) && b.stage === 'second' && M.job(b.number)).number.replace(' ', ''); }"); pg.wait_for_timeout(600); y = pg.evaluate("[...document.querySelectorAll('#v-bill h1, #v-bill .bp-move, #v-bill .bp-facts')].map(e => e.tagName + Math.round(e.getBoundingClientRect().top))"); ok([x[0] for x in y] == ['H', 'S', 'D'], 'phone: name, what to do, then the rest', y); b.close()
 if __name__ == '__main__':
     with sync_playwright() as p:
+        if PART != 'panels' and 390 in W: kept(p)
         for i, w in enumerate(W): run(p, w, WHO or ['NT', 'KR', 'KV', 'LR'][i % 4])
     print(f'{sum(res)}/{len(res)} passed'); sys.exit(0 if all(res) else 1)
