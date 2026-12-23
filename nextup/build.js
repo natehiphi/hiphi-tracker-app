@@ -73,7 +73,7 @@ function billOf(raw, y, rowsOf) {
   b.short = b.name; b.issues = (db.billIssues || []).filter(x => x.bill_id === raw.id).map(x => (db.issues || []).find(i => i.id === x.issue_id)).filter(Boolean); b.issue = b.issues[0]?.name || null;
   if (stage === 'second' && st.hearingState === 'held') b.heard = { at: toT(st.hearing.scheduled_at), room: roomOf(st.hearing), by: at };
   if (stage === 'second' && st.hearingState === 'decided') b.decided = st.decided;
-  if (at.length && stage === 'second') { const a = chairAskOf(raw, code); if (a) { b.ask = { by: nameOfId(a.by), byId: a.by, at: toT(a.at), last: toT(new Date(a.last?.created_at || a.at).getTime()), answer: a.answer, partial: !!a.partial, missing: (a.missing || []).map(String), each: eachSaid(a.rows), get no() { return Object.keys(this.each).filter(id => this.each[id].word === 'said_no'); }, text: a.last?.body || '' }; const all = !a.partial;
+  if (at.length && stage === 'second') { const a = chairAskOf(raw, code); if (a) { b.ask = { by: nameOfId(a.by), byId: a.by, at: toT(a.at), last: toT(new Date(a.last?.created_at || a.at).getTime()), answer: a.answer, partial: !!a.partial, missing: (a.missing || []).map(String), each: eachSaid(a.rows), get no() { return Object.keys(this.each).filter(id => this.each[id].word === 'said_no'); }, asked: a.rows.some(n => !n.answer || /^(asked|left_message)$/.test(n.answer)), text: a.last?.body || '' }; const all = !a.partial;
     b.promised = all && a.answer === 'will_schedule' ? store.promised[raw.id] || true : false; b.refused = a.answer === 'said_no'; b.asked = all && /^(asked|left_message)$/.test(a.answer); } }
   lazy(b, 'askT', () => { const a = st.deadline ? askBy(st) : null; return a ? { t: a.notice && !a.passed ? toT(a.at) : b.gate ? b.gate.t : null, notice: !!a.notice && !a.passed, passed: a.passed } : { t: b.gate ? b.gate.t : null, notice: false, passed: false }; });
   lazy(b, 'path', () => stage !== 'second' ? [] : pathwayStops(raw, st, db.counterparts || []).filter(x => x.state === 'next' && x.chamber === st.chamber).map(x => codesOf(x.committee)));
@@ -105,7 +105,7 @@ function calledOff(raw) {
     .map(({ d }) => ({ code: d.committee, doc: d.doc_url || '', state: d.approved_at ? 'The letter was approved' : 'The letter was started' }));
 }
 function pastOf(raw) {
-  return (db.drafts?.[raw.id] || []).filter(d => d.status === 'filed').map(d => { const h = draftHearing(d), t = toT(d.filed_at || h?.scheduled_at || d.updated_at), y = h ? year(toT(h.scheduled_at)) : year(t); const p = [d.committee, String(y), nameOfId(d.submitted_by || d.filed_by || d.approved_by), null, dayOf(t) === 0, date(t)]; return Object.assign(p, { t, doc: d.doc_url || '', url: d.filed_url || '', draft: d, h }); }).sort((a, b) => b.t - a.t);
+  return (db.drafts?.[raw.id] || []).filter(d => d.status === 'filed').map(d => { const h = draftHearing(d), t = toT(d.filed_at || h?.scheduled_at || d.updated_at), y = h ? year(toT(h.scheduled_at)) : year(t); const p = [d.committee, String(y), nameOfId(d.submitted_by || d.filed_by || d.approved_by), null, dayOf(t) === 0, date(t)]; return Object.assign(p, { t, doc: d.doc_url || '', url: d.filed_url || '', draft: d, h, filer: nameOfId(d.filed_by || d.submitted_by || d.approved_by) }); }).sort((a, b) => b.t - a.t);
 }
 
 // ---------- hearings: one for each committee, time and room, with our bills in it ----------

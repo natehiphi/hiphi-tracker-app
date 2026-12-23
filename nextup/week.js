@@ -51,9 +51,9 @@ function letter(n, h) {
 // A week that has gone: the hearings that were held, and the letters that were filed. Read from the rows, because a bill may have stopped since.
 function past(scope, k) {
   const from = time.monday() + k * 7, all = scope === 'all', me = M.me(), inWeek = t => M.dayOf(t) >= from && M.dayOf(t) < from + 7, on = e => Object.assign(e, { day: Math.min(4, M.dayOf(e.at) - from) });
-  const cares = n => { const b = M.bill(n); return all ? b.position !== 'm' || b.past.length > 0 : M.isLead(b) || M.follows(b) || b.past.some(p => p[2] === me); };
+  const cares = n => { const b = M.bill(n); return all ? b.position !== 'm' || b.past.length > 0 : M.isLead(b) || M.follows(b) || b.past.some(p => p.filer === me); };
   const out = M.state().hearings.filter(h => inWeek(h.at) && h.bills.some(cares)).map(h => on({ type: h.cancelled ? 'cancelled' : 'hearing', at: h.at, hearing: h, bills: h.bills.filter(cares), follow: all ? [] : h.bills.filter(n => M.follows(M.bill(n))), tone: 'capitol' }));
-  M.bills().forEach(b => b.past.filter(p => inWeek(p.t) && (all || p[2] === me || M.isLead(b))).forEach(p => out.push(on({ type: 'filed', at: p.t, bill: b.number, who: p[2] }))));
+  M.bills().forEach(b => b.past.filter(p => inWeek(p.t) && (all || p.filer === me || M.isLead(b))).forEach(p => out.push(on({ type: 'filed', at: p.t, bill: b.number, who: p.filer }))));
   return out.sort((a, b) => a.at - b.at);
 }
 const items = (scope, k) => joined(k < 0 ? past(scope, k) : M.week(scope, k));
@@ -71,7 +71,7 @@ function card(e) {
   // Cancelled: it stays where it was, struck through, so nobody drives there and nobody wonders where it went.
   if (e.type === 'cancelled') return `<button type="button" class="wk-card wk-hear wk-off${short}" ${does('leaf', 'hearing', e.hearing.id)}><span class="wk-top"><s class="wk-time">${up(clock(e.at))}</s></span> ${e.bills.map(bill).join(' ')} <span class="wk-what">Hearing cancelled</span>${follow(e)}</button>`;
   if (e.type === 'hearing') return `<button type="button" class="wk-card wk-hear${short}" ${does('leaf', 'hearing', e.hearing.id)}><span class="wk-top">${at(e.at)}${CAPITOL}</span>${moved(e.hearing)} ${e.bills.map(n => bill(n) + (e.at <= M.now() ? decided(e.hearing, n) : '') + letter(n, e.hearing)).join(' ')} <span class="wk-what">${e.at <= M.now() ? 'Heard in' : 'Hearing,'} <span class="nb">${esc(M.roomSay(e.hearing))}</span>${M.goingTo(e.hearing).includes(M.idOf(M.me())) ? '. <b>You are going</b>' : ''}</span>${follow(e)}</button>`;
-  if (e.type === 'capitol') return `<button type="button" class="wk-card wk-hear${short}" ${does('leaf', 'bill', e.bill)}><span class="wk-top">${by(e.at)}${CAPITOL}</span> ${bill(e.bill)} <span class="wk-what">${M.asking(e.job) ? `Stops unless it gets a ${e.job.kind === 'vote' ? 'vote' : 'hearing'}${e.asked ? '. Asked, no answer yet' : ''}` : 'The Capitol’s deadline'}</span>${e.follow ? '<span class="wk-what">You follow it</span>' : ''}</button>`;
+  if (e.type === 'capitol') return `<button type="button" class="wk-card wk-hear${short}" ${does('leaf', 'bill', e.bill)}><span class="wk-top">${by(e.at)}${CAPITOL}</span> ${bill(e.bill)} <span class="wk-what">${M.asking(e.job) ? `Stops unless it gets a ${e.job.kind === 'vote' ? 'vote' : 'hearing'}${e.asked ? `. ${M.askSays(M.bill(e.bill))}` : ''}` : 'The Capitol’s deadline'}</span>${e.follow ? '<span class="wk-what">You follow it</span>' : ''}</button>`;
   if (e.type === 'filed') { const own = e.who === M.me(); return `<button type="button" class="wk-card ev ${own ? 'done' : 'mate'}${short}" data-bills="${esc(e.bill)}" ${does('leaf', 'bill', e.bill)}><span class="wk-top">${at(e.at)}${K.tick(26)}</span> ${bill(e.bill)} <span class="wk-what">${own ? 'Filed' : `${esc(e.who)}, filed`}</span></button>`; }
   const j = e.job, own = M.has(j), what = j.done ? (own ? j.done : `${M.who(j) || 'No lead'}, ${String(j.done).toLowerCase()}`) : own ? M.kind(j).title : `${M.holder(j) || 'No lead'}, ${FOR[j.kind]}`;
   // Done: when it was done, if that was the same day; no "By" for what is over. Handing it on and the Capitol's deadline on one day: both are said.

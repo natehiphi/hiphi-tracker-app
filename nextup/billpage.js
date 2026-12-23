@@ -41,7 +41,7 @@ function head(n, b, pick) {
 // ---------- the move ----------
 // Where a bill stands when there is no hearing to speak of.
 const standing = (b, a) => b.stage === 'final' ? 'In its last talks' : b.stage === 'floor' ? `Waiting for the ${b.chamber} vote` : b.stage === 'governor' ? 'With the Governor' : b.stage === 'law' ? 'It is law'
-  : a.promised || a.heard || (M.lost(b.number) ? 'Hearing cancelled' : b.asked ? M.askSays(b) : b.refused ? M.askSays(b) : M.noneYet(b));
+  : a.promised || a.heard || (M.lost(b.number) ? 'Hearing cancelled' : b.asked || b.refused || M.differ(b) ? M.askSays(b) : M.noneYet(b));
 const sits = b => b.stage === 'second' && b.at.length ? `<ul class="bp-who">${b.at.map(c => `<li>${link('committee', c, cm(c).full)}<span>Chair, ${legName(cm(c).chairId)}</span></li>`).join('')}</ul>` : '';
 const heard = h => `<button type="button" class="bp-heard" ${does('leaf', 'hearing', h.id)}><span class="d">${K.heardDay(h)}</span><span class="bp-hour">${K.heardAt(h)}${chev}</span></button>`;
 
@@ -58,7 +58,7 @@ function move(n, b) {
     return `<section class="bp-move capitol" aria-label="At the Capitol">${h ? heard(h) : `<h2 class="d">${esc(standing(b, a))}</h2>`}${extra.map(x => `<p>${esc(x)}</p>`).join('')}${K.promised(n)}${K.filed(n)}${need ? `<p>${dated(need)}</p>` : ''}${sits(b)}</section>`;
   }
   const d = M.due(j);
-  if (w.tone === 'mate') return `<section class="bp-move mate" aria-label="A teammate’s move"><h2 class="d">${esc(M.holder(j))} ${K.isDoing(j)}</h2><div class="bp-by">${K.page(d.t)}<p>${(M.asking(j) ? [`By ${M.when(d.t)}`] : K.times(j)).map((x, i) => i ? esc(x) : `<b>${esc(x)}</b>`).join('<br>')}${M.asking(j) && M.lost(n) ? `<br>${esc(M.lostSays(n))}` : ''}</p></div>${K.askedFor(n)}${K.sentIt(j)}${K.filed(n)}</section>`;
+  if (w.tone === 'mate') return `<section class="bp-move mate" aria-label="A teammate’s move"><h2 class="d">${esc(M.holder(j))} ${K.isDoing(j)}</h2><div class="bp-by">${K.page(d.t)}<p>${(M.asking(j) ? [`By ${M.when(d.t)}`] : K.times(j)).map((x, i) => i ? esc(x) : `<b>${esc(x)}</b>`).join('<br>')}${M.asking(j) && M.lost(n) ? `<br>${esc(M.lostSays(n))}` : ''}</p></div>${K.askedFor(n)}${K.sentIt(j)}${M.asking(j) ? K.promised(n) : ''}${K.filed(n)}</section>`;
   const chairs = M.asking(j) ? M.chairsTo(b, 'all').filter(Boolean) : [], k = M.kind(j), lost = M.asking(j) && M.lost(n) ? M.lostSays(n) : '';
   const by = j.kind === 'check' ? `Heard ${M.when(j.start)}` : j.late ? `Until ${M.when(d.t)}` : `By ${M.when(d.t)}`, then = j.kind === 'check' ? '' : K.after(j, true);
   const read = `<button type="button" class="btn main" ${does('job', j.id)}>${j.kind === 'check' ? 'Answer it' : 'Read the letter'}${line('next', 28)}</button>`;
@@ -66,7 +66,7 @@ function move(n, b) {
     : M.asking(j) && M.mailed(j.id) ? K.sent(j, '', 'all')
     : j.nodoc ? K.main(j, 32, 'all')
     : k.out && j.kind !== 'check' && !M.turned(j) ? `${K.main(j, 32, 'all')}<button type="button" class="btn second" ${does('finish', j.id)}>${esc(k.second)}${line('tick')}</button>` : read;
-  return `<section class="bp-move ${M.toneOf(j)}" aria-label="Your move"><h2 class="d">${k.title}</h2><div class="bp-by">${K.pic(d.t)}<p><b>${by}</b>${then ? `<br>${then}` : ''}</p></div>${lost ? `<p>${esc(lost)}</p>` : ''}${K.askedFor(n)}${chairs.length ? `<ul class="bp-chairs">${chairs.map(l => `<li>${link('legislator', l.id, l.name)}${l.phone ? `<span>${K.copy(l.phone, 'the phone number ' + l.phone, true)}</span>` : ''}</li>`).join('')}</ul>` : ''}${K.withIt(j)}<div class="bp-do">${act}</div>${K.filed(n)}</section>`;
+  return `<section class="bp-move ${M.toneOf(j)}" aria-label="Your move"><h2 class="d">${k.title}</h2><div class="bp-by">${K.pic(d.t)}<p><b>${by}</b>${then ? `<br>${then}` : ''}</p></div>${lost ? `<p>${esc(lost)}</p>` : ''}${M.asking(j) ? K.promised(n) : ''}${K.askedFor(n)}${chairs.length ? `<ul class="bp-chairs">${chairs.map(l => `<li>${link('legislator', l.id, l.name)}${l.phone ? `<span>${K.copy(l.phone, 'the phone number ' + l.phone, true)}</span>` : ''}</li>`).join('')}</ul>` : ''}${K.withIt(j)}<div class="bp-do">${act}</div>${K.filed(n)}</section>`;
 }
 
 // ---------- the road ----------
@@ -172,7 +172,7 @@ APP.views.bill = { draw(el) {
   const siding = K.open.has('pos:' + n) || (b.position == null && live && !(w.tone === 'yours' && j.kind === 'position')), inField = free && w.tone === 'capitol' && b.stage !== 'law', picking = !inField && (K.open.has('lead:' + n) || (free && !siding));
   const tracked = was === 'new:' + n; was = n;
   P.draw(el, P.back('Bills') + P.link() + (live ? tell(n) : ''), `<div class="pg-two bp-top"><div class="bp-head">${head(n, b, { side: siding, lead: picking, free: inField })}${siding || picking ? `<div class="bp-pick">${K.choices(n, siding, picking)}</div>` : ''}<p class="bp-about">${b.about ? esc(b.about) + ' ' : ''}${text(b.raw)}</p></div>${move(n, b)}</div>
-    ${roadOf(n, b)}<div class="pg-two bp-low"><div class="bp-main">${votes(n, b)}${foot(n, b)}</div><aside class="bp-side">${side(n, b)}</aside></div>`);
+    ${roadOf(n, b)}<div class="pg-two bp-low"><div class="bp-main">${live ? K.sayIt(n, '<h2 class="pg-h">Talking points</h2>') : ''}${votes(n, b)}${foot(n, b)}</div><aside class="bp-side">${side(n, b)}</aside></div>`);
   K.foldTitle(el, n);
   // Opened from a link: the keyboard starts in the page, so it scrolls at once.
   if (!el.hidden && !APP.leafOpen && was !== opened && document.activeElement === document.body) { const h = el.querySelector('h1'); if (h) { h.tabIndex = -1; h.focus({ preventScroll: true }); } } opened = n;

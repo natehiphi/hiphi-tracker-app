@@ -162,3 +162,4 @@
 .pn-note1{display:grid;gap:2px;width:100%;margin:0 0 var(--s4);padding:var(--s2) 0;text-align:left;font-size:var(--t2);line-height:1.4;border-block:1px solid var(--line)}
 .pn-words{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
 #v-legislators .lg-rest{margin:var(--s3) var(--gutter) var(--s5)}
+@media (min-width:1000px) and (max-width:1200px){#v-legislators .lg-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}

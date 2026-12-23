@@ -34,7 +34,7 @@ function waiting(rows, scope) { const l = rows.filter(r => r.job.kind === 'appro
 const name = n => `<span class="ln-nm"><b>${whole(M.bill(n).name)}</b>, ${K.num(n, 1)}</span>`;
 // The letter the sentence names stands open as a field, in the colour of whose move it is, the way the first job does in Next Up.
 function openRow(r) {
-  const j = r.job, mine = M.has(j), word = lead(j), when = w => nb(`${w} ${esc(stamp(r))}`), then = mine && j.kind !== 'check' ? K.after(j).replace(/<br>/g, ', ') : '';
+  const j = r.job, mine = M.has(j), word = lead(j), when = w => nb(`${w} ${esc(stamp(r))}`), then = mine && j.kind !== 'check' ? K.after(j).replace(/<br>/g, '. ') : '';
   return `<div class="lt-open ${M.toneOf(j)}"><div><p class="lt-open-nm"><button type="button" class="p-go" ${does('leaf', 'bill', r.bill)}>${whole(M.bill(r.bill).name)}, ${K.num(r.bill, 1)}</button></p><p>${mine ? `<b>${when(word.charAt(0).toUpperCase() + word.slice(1))}</b>` : `${j.kind === 'assign' ? `Nobody yet. ${esc(M.holder(j))}` : esc(r.who || 'No lead')} ${K.isDoing(j)}, <b>${when(word)}</b>`}${then ? `<br>${then}` : ''}</p></div>${mine ? `<button type="button" class="btn main" ${does('job', j.id)}>Open it in Next Up${line('next', 28)}</button>` : ''}</div>`;
 }
 function row(r) {

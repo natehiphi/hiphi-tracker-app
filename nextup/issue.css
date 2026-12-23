@@ -65,6 +65,7 @@ ul,ol{list-style:none;padding:0;margin:0}
 .is-edit{grid-column:2/-1;display:grid;gap:var(--s3)}
 .is-edit textarea{width:100%;min-height:76px;border:0;border-radius:var(--r3);background:var(--white);box-shadow:inset 0 0 0 2px var(--ink);padding:var(--s3) var(--s4);font:inherit;font-size:var(--t3);line-height:1.45;color:inherit;resize:none}
 .is-edit>div{display:flex;justify-content:flex-end;gap:var(--s3)}
+.is-bp{margin-top:var(--s3)}.is-bp>p{font-size:var(--t2);color:var(--quiet);margin-bottom:var(--s2)}.is-bp ul{border-bottom:1px solid var(--line)}.is-bp li{padding:var(--s3) 0;border-top:1px solid var(--line);font-size:var(--t3);line-height:1.45;text-wrap:pretty;overflow-wrap:anywhere}.is-bp~.is-foot .is-add{margin-left:0}
 .is-foot{margin-top:var(--s4)}
 .is-foot>.is-edit{padding-left:56px}
 .is-foot .is-add{margin-left:56px;gap:var(--s2)}
@@ -131,3 +132,4 @@ ul,ol{list-style:none;padding:0;margin:0}
 .is-foot .is-add{margin-left:40px;height:44px}
 .is-copy,.is-more,.is-hear,.is-who{min-height:44px}
 }}
+@media (max-width:999px){#v-issue .is-bp>p{margin-bottom:0}#v-issue .is-bp .is-link{display:inline-flex;align-items:center;min-height:44px}}

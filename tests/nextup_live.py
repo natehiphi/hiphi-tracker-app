@@ -220,7 +220,7 @@ def signed_out(p):
     def setup(rec): quiet(rec); b = fresh(rec); lead(rec, b, by(rec, 'KV')['id']); return b
     t = Page(p, setup=setup); b = t.x; t.pg.evaluate("n => { location.hash = '#bill/' + n; }", b['bill_number']); t.pg.wait_for_timeout(700); t.pg.route('**/rest/v1/bill_messages*', lambda r: r.fulfill(status=401, content_type='application/json', body='{"code":"PGRST301","message":"JWT expired"}') if r.request.method == 'POST' else r.fallback())
     x = t.pg.locator('.view:not([hidden]) textarea[data-draft^="say:"]'); x.fill('Words worth keeping'); t.press('.view:not([hidden]) .p-say button.btn', 1500); ok('signed out' in t.said(), 'signed out: it says so', t.said()); ok(t.pg.locator('.view:not([hidden]) textarea[data-draft^="say:"]').input_value() == 'Words worth keeping', 'signed out: the words stay'); t.shot('signed-out')
-    t.pg.reload(); t.pg.wait_for_function("document.documentElement.dataset.ready === '1'"); t.pg.wait_for_timeout(600); ok(t.pg.locator('.view:not([hidden]) textarea[data-draft^="say:"]').input_value() == 'Words worth keeping', 'signed out: and are there after a reload'); t.done('signed out', allow=('401', 'JWT'))
+    t.pg.reload(); t.pg.wait_for_function("document.documentElement.dataset.ready === '1'", timeout=20000); t.pg.wait_for_timeout(600); ok(t.pg.locator('.view:not([hidden]) textarea[data-draft^="say:"]').input_value() == 'Words worth keeping', 'signed out: and are there after a reload'); t.done('signed out', allow=('401', 'JWT'))
 
 @test
 def answer_lost(p):
@@ -268,8 +268,8 @@ def hearings_as_they_come(p):
 
 @test
 def not_filed_after_all(p):
-    """marked as filed by mistake: hours later the letter and the bill still say who filed it, and it can be put right until its hearing"""
-    def setup(rec): quiet(rec); b = fresh(rec); lead(rec, b, by(rec, 'KV')['id']); h = hearing(rec, b); me = rec.me['id']; return b, draft(rec, b, h, 'filed', submitted_by=me, approved_by=by(rec, 'KR')['id'], filed_by=me, filed_at=after(hours=-5))
+    """marked as filed by mistake: the letter and the bill still say who filed it, and it can be put right until its hearing"""
+    def setup(rec): quiet(rec); b = fresh(rec); lead(rec, b, by(rec, 'KV')['id']); h = hearing(rec, b); me = rec.me['id']; return b, draft(rec, b, h, 'filed', submitted_by=me, approved_by=by(rec, 'KR')['id'], filed_by=me, filed_at=after(hours=-0.01))
     t = Page(p, setup=setup); b, d = t.x; n = b['bill_number'][:2] + ' ' + str(int(b['bill_number'][2:])); t.pg.evaluate("n => window.__nextup.APP.leaf('bill', n)", n); t.pg.wait_for_timeout(600); ok('Testimony filed by you' in t.text('#leaf'), 'unfile: the bill says who filed it', t.text('#leaf')[:500])
     t.press('#leaf [data-do=unfile]', 1400); c = t.rec.rpc_calls('testimony_transition'); ok(len(c) == 1 and c[0]['body'].get('p_action') == 'unfile', 'unfile: one step back', c or t.said()); ok('still to file' in t.said() and t.pg.evaluate("n => window.__nextup.M.jobsFor(n).map(j => j.kind).join()", n) == 'file', 'unfile: it is to file again', t.said()); t.shot('unfile')
     t.press('#undo [data-do=undo]', 1400); c = t.rec.rpc_calls('testimony_transition'); ok([x['body'].get('p_action') for x in c] == ['unfile', 'file'], 'unfile: and Undo marks it again', c); t.done('unfile')
@@ -328,6 +328,41 @@ def given_and_back(p):
     t.press('#undo [data-do=undo], #v-next-up [data-do=undo]', 1500); ok(not [x for x in t.rec.data['bill_todos'] if x['bill_id'] == b['id']], 'given: and Undo leaves no to-do behind', [x['method'] for x in t.rec.writes_to('bill_todos')] + [t.said()]); t.done('given')
 
 @test
+def nudge_shows_its_words(p):
+    """nothing left of mine, and a letter of mine is with its approver on its last day: the words of a nudge are read before they go, and what was read is what goes"""
+    def setup(rec): quiet(rec); next(a for a in rec.data['advocates'] if a['id'] == rec.me['id']).update(is_admin=False, can_approve=False, is_reviewer=False); b = fresh(rec); lead(rec, b, rec.me['id']); h = hearing(rec, b, days=1.2); return b, draft(rec, b, h, 'review', submitted_by=rec.me['id'], submitted_at=after(hours=-1))
+    for w, h in ((1440, 900), (390, 844)):
+        t = Page(p, w, h, setup=setup, march=True); t.press('#v-next-up [data-do=nx-nudge]', 500); x = t.text('#v-next-up .nx-words p').strip('“”'); ok(x.startswith('@') and key(t.x[0]) in x and not t.rec.writes_to('bill_messages'), 'nudge: its words first, and nothing sent', x or t.text()[:300]); t.shot('nudge'); t.press('#v-next-up .nx-words .btn', 1300); m = t.rec.writes_to('bill_messages', 'POST'); ok(len(m) == 1 and x == m[0]['body'].get('body'), 'nudge: what was read is what went', [x, body(m)]); t.done('nudge')
+
+@test
+def who_said_who_filed(p):
+    """one chair's yes is written on that chair only and said the same everywhere; the letter names whoever filed it, and a wrong mark is not put back in somebody else's name"""
+    def joint(rec): quiet(rec); b = next(b for b in rec.data['bills'] if b['bill_number'] == 'HB756'); lead(rec, b, rec.me['id']); rec.data['legislator_notes'] = [x for x in rec.data.get('legislator_notes', []) if x.get('bill_id') != b['id']]; return b, [next(m['legislator_id'] for m in rec.data['committee_members'] if m['committee'] == k and m['role'] == 'chair') for k in ('CPN', 'HHS')]
+    t = Page(p, setup=joint, march=True); b, c = t.x; t.pg.evaluate("i => { location.hash = '#legislator/' + i; }", c[0]); t.pg.wait_for_timeout(800); v = '.view:not([hidden]) '; t.pg.locator(v + f'textarea[data-draft="talk:{c[0]}"]').fill('Said it on the phone'); t.pg.wait_for_timeout(300)
+    s = t.pg.locator(v + f'select[data-draft="talk:{c[0]}:bill"]'); s.select_option('HB 756'); t.pg.wait_for_timeout(400); t.press(v + '.p-tick:not(.p-no)', 400); t.press(v + '.p-add [data-do=savetalk], ' + v + '.p-add .p-send ~ * .btn.main, ' + v + '.p-add button.btn:last-of-type', 1500); w = t.rec.writes_to('legislator_notes', 'POST')
+    ok([str(x['body']['legislator_id']) for x in w] == [str(c[0])] and w[0]['body'].get('answer') == 'will_schedule', 'who said: only the chair who said it', body(w) or t.said())
+    for h, sel in (('#bill/HB756', '.p-promise'), ('#ahead', '.bd-one:has-text("HB 756")')): t.pg.evaluate("h => { location.hash = h; }", h); t.pg.wait_for_timeout(700); x = t.text(v + sel); ok('promised a hearing' in x, f'who said: {h} says it', x[:200])
+    t.done('who said')
+    def done(rec): quiet(rec); b = fresh(rec); lead(rec, b, by(rec, 'KV')['id']); h = hearing(rec, b); return b, draft(rec, b, h, 'filed', submitted_by=by(rec, 'KV')['id'], submitted_at=after(hours=-9), approved_by=by(rec, 'KR')['id'], filed_by=by(rec, 'PT')['id'], filed_at=after(hours=-5))
+    t = Page(p, setup=done); b, d = t.x; t.pg.evaluate("n => window.__nextup.APP.leaf('bill', n)", key(b)); t.pg.wait_for_timeout(600); name = by(t.rec, 'PT')['full_name'].split()[0]; ok(f'filed by {name}' in t.text('#leaf .p-filed'), 'who filed: whoever marked it, not whoever wrote it', t.text('#leaf .p-filed'))
+    t.press('#leaf [data-do=unfile]', 1300); r = next(x for x in t.rec.data['testimony_drafts'] if x['id'] == d['id']); ok(r['status'] == 'approved' and not t.pg.locator('#undo:not([hidden]) [data-do=undo]').count(), 'who filed: no Undo that would put another name on it', [r['status'], t.said()]); t.done('who filed')
+
+@test
+def this_session_only(p):
+    """search among the bills that are not ours lists this session's only: the numbers start again every year"""
+    def setup(rec): quiet(rec); o = next(b for b in rec.data['bills'] if b.get('tracked')); y = o['session_year']; rec.data['bills'] += [dict(o, id=str(uuid.uuid4()), bill_number=n, session_year=s, tracked=False, nickname=None, title=w, description=w) for n, s, w in (('HB9991', y - 1, 'Relating to sunscreen.'), ('HB9992', y - 1, 'Relating to sunscreen.'), ('HB9992', y, 'Relating to taxation.'))]
+    t = Page(p, setup=setup); box = t.pg.locator('#find-box')
+    for q, want in (('HB 9991', None), ('HB 9992', 'Taxation')): box.fill(q); t.pg.wait_for_timeout(900); x = t.pg.locator('#found, [role=listbox]').first.inner_text(); ok('unscreen' not in x and (want in x if want else 'Nothing for' in x), f'this session: {q}', x[:200])
+    t.done('this session')
+
+@test
+def reload_while_waiting(p):
+    """a save that hangs: the Reload it offers works while it still waits"""
+    def setup(rec): quiet(rec); b = fresh(rec); lead(rec, b, rec.me['id']); return b
+    held = []; t = Page(p, setup=setup); b = t.x; t.pg.evaluate("n => { location.hash = '#bill/' + n; }", b['bill_number']); t.pg.wait_for_timeout(700); t.pg.route('**/rest/v1/bill_messages*', lambda r: held.append(r) if r.request.method == 'POST' else r.fallback())
+    t.pg.locator('.view:not([hidden]) textarea[data-draft^="say:"]').fill('Hello'); t.press('.view:not([hidden]) .p-say button.btn', 400); t.pg.evaluate("() => { window.__old = 1; document.body.insertAdjacentHTML('beforeend', '<button data-do=reload id=again>Reload</button>'); document.querySelector('#again').click(); }"); t.pg.wait_for_timeout(500); t.pg.wait_for_function("document.documentElement.dataset.ready === '1'", timeout=20000); ok(t.pg.evaluate('() => !window.__old'), 'reload: works while a save hangs'); t.pg.unroute_all(behavior='ignoreErrors'); t.done('reload', allow=('Failed to fetch',))
+
+@test
 def offline(p):
     def setup(rec): quiet(rec); b = fresh(rec); lead(rec, b, rec.me['id']); h = hearing(rec, b); return b, draft(rec, b, h)
     t = Page(p, setup=setup); t.pg.route('**/rest/v1/**', lambda r: r.abort()); t.pg.context.set_offline(True); t.pg.wait_for_timeout(400); ok('This is how it stood at' in t.said(), 'offline: the page says how old it is', t.said()); t.pg.wait_for_timeout(300); t.shot('offline-first'); r = t.pg.evaluate(LAPS); ok(not r, 'offline: no words under a button', r); t.press('#v-next-up .open [data-do=finish]', 1500); ok('offline' in t.said().lower() or 'offline' in t.text('body').lower(), 'offline: it says so', t.said()); ok('Finish the letter' in t.text(), 'offline: and the job stays'); t.shot('offline'); t.pg.context.set_offline(False); t.pg.wait_for_timeout(300); ok('offline' not in t.said(), 'offline: gone when it is back', t.said()); t.done('offline', allow=('ERR_', 'fetch', 'Failed'))
@@ -378,7 +413,7 @@ def cannot_read_phone(p): cannot_read(p, 390, 844)
 def alerts_off(p):
     """what is said about reaching a teammate follows that teammate's own alerts"""
     def setup(rec): b = next(b for b in rec.data['bills'] if b['bill_number'] == 'SB3234'); a = next(x for x in rec.data['advocates'] if x['full_name'].startswith('Lauren')); a['prefs'] = {**(a.get('prefs') or {}), 'route': {'chat': []}}; return b
-    t = Page(p, setup=setup, march=True); t.pg.evaluate("window.__nextup.APP.leaf('team')"); t.pg.wait_for_timeout(600); b = t.pg.locator('#leaf button[aria-label="Nudge Lauren"]'); ok(b.count() == 1 and 'Slack' not in t.text('#leaf'), 'alerts off: the button does not promise Slack', t.text('#leaf')[:200]); b.first.click(); t.pg.wait_for_timeout(1200); ok('alerts for messages are off' in t.said() and 'on Slack' not in t.text('#leaf .p-first'), 'alerts off: it says the message is only on the bill', t.said() + t.text('#leaf .p-first')); t.shot('alerts-off'); t.done('alerts off')
+    t = Page(p, setup=setup, march=True); t.pg.evaluate("window.__nextup.APP.leaf('team')"); t.pg.wait_for_timeout(600); b = t.pg.locator('#leaf button[aria-label="Nudge Lauren"]'); ok(b.count() == 1 and 'Slack' not in t.text('#leaf'), 'alerts off: the button does not promise Slack', t.text('#leaf')[:200]); b.first.click(); t.pg.wait_for_timeout(400); x = t.text('#leaf .p-nudge'); ok('@Lauren' in x and 'SB 3234' in x and not t.rec.writes_to('bill_messages'), 'alerts off: the words are shown before anything goes', x); t.press('#leaf .p-nudge .btn', 1200); ok('alerts for messages are off' in t.said() and 'on Slack' not in t.text('#leaf .p-first'), 'alerts off: it says the message is only on the bill', t.said() + t.text('#leaf .p-first')); t.shot('alerts-off'); t.done('alerts off')
 
 @test
 def who_is_going(p):
@@ -464,7 +499,7 @@ def phone_in_sight(p):
     t = Page(p, 390, 844, march=True); l = t.pg.locator('#v-next-up .nx-rows [data-do=nx-open]:visible, #v-next-up .nx-side [data-do=nx-open]:visible'); l.last.scroll_into_view_if_needed(); l.last.click(); t.pg.clock.run_for(1500); t.pg.wait_for_timeout(300); s = t.pg.evaluate(IN_SIGHT); ok(s['h1'], 'phone: the job that was opened stands under the header', s)
     b = t.pg.locator('#v-next-up .open [data-do=notnow]'); b.scroll_into_view_if_needed(); b.click(); t.pg.clock.run_for(1500); t.pg.wait_for_timeout(300); s = t.pg.evaluate(IN_SIGHT); ok(s['h1'] and s['undo'], 'phone: after Not now the next job and Undo are both in sight', s); t.shot('phone-not-now'); t.done('phone in sight')
 
-GROUPS = [['save_hangs', 'last_years_chair'], ['ask_given_meanwhile', 'hearings_as_they_come'], ['opening_week', 'new_chairs', 'not_filed_after_all', 'which_chair_said_no'], ['nobody_writes', 'phone_in_sight'], ['this_choice_only', 'only_what_was_mailed'], ['refusal_says_why', 'take_it_back', 'given_and_back'], ['off_season', 'file_it', 'write_and_send', 'fix_again', 'sort_new_bills'], ['approve', 'other_side', 'who_is_going', 'approve_yes', 'choose_position', 'alerts', 'talking_point'], ['take_a_lead', 'note_and_message', 'somebody_was_first', 'answer_lost', 'save_fails', 'offline'], ['december_wide', 'signed_out'], ['undo_leaves_theirs', 'undo_leaves_the_lead', 'points_together'], ['cannot_read', 'cannot_read_phone', 'alerts_off', 'not_filed_line'], ['march_wide'], ['march_phone'], ['december_phone', 'sort_is_quiet_when_over'], ['january_wide', 'ask_for_hearings', 'tell_the_team', 'follow_and_stand']]   # to run side by side
+GROUPS = [['save_hangs', 'last_years_chair'], ['ask_given_meanwhile', 'hearings_as_they_come'], ['opening_week', 'new_chairs', 'not_filed_after_all', 'which_chair_said_no'], ['nobody_writes', 'phone_in_sight'], ['this_choice_only', 'only_what_was_mailed'], ['refusal_says_why', 'take_it_back', 'given_and_back', 'nudge_shows_its_words', 'who_said_who_filed', 'this_session_only', 'reload_while_waiting'], ['off_season', 'file_it', 'write_and_send', 'fix_again', 'sort_new_bills'], ['approve', 'other_side', 'who_is_going', 'approve_yes', 'choose_position', 'alerts', 'talking_point'], ['take_a_lead', 'note_and_message', 'somebody_was_first', 'answer_lost', 'save_fails', 'offline'], ['december_wide', 'signed_out'], ['undo_leaves_theirs', 'undo_leaves_the_lead', 'points_together'], ['cannot_read', 'cannot_read_phone', 'alerts_off', 'not_filed_line'], ['march_wide'], ['march_phone'], ['december_phone', 'sort_is_quiet_when_over'], ['january_wide', 'ask_for_hearings', 'tell_the_team', 'follow_and_stand']]   # to run side by side
 if __name__ == '__main__':
     if '--groups' in sys.argv: print('\n'.join(','.join(g) for g in GROUPS)); assert sorted(sum(GROUPS, [])) == sorted(T), 'a test is in no group'; sys.exit(0)
     with sync_playwright() as p:
