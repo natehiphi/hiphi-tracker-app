@@ -8,7 +8,7 @@
 
 /* the column beside: your other jobs reach in under the open one; what a teammate has stands apart */
 .nx-side{position:relative;z-index:1;display:flex;flex-direction:column;min-height:0;min-width:0}
-.nx-side>.job{flex:0 1 256px;container-type:size}
+.nx-side>.job{flex:0 1 284px;container-type:size}
 .nx-side .job>.g{left:calc(-1*var(--r));overflow:hidden}
 /* the shadow of the open job is drawn on what it falls on, so none of it can land on the white */
 .nx-side .job>.g::before{content:"";position:absolute;inset:-60px auto -60px -60px;width:calc(60px + var(--r));box-shadow:0 0 26px 0 color-mix(in srgb,color-mix(in oklab,var(--over) 45%,var(--ink)) 40%,transparent)}
@@ -46,6 +46,9 @@
   .nx-side>.job.job .say b{font-size:var(--t4)}
   .nx-side>.job.job .say .nx-two,.nx-side>.job.job .nx-note{margin-top:var(--s2)}
 }
+
+/* three beside the open one on a small laptop: the last line keeps its distance from the edge */
+@container (max-height:270px){.nx-side>.job.job>.in{padding-top:18px}.nx-side>.job.job .time{margin-top:12px}}
 
 /* a row, when many wait: one flat list, the time first, so a glance down the column is the day */
 .nx-rows{flex:1 1 0;min-height:0;display:grid;grid-auto-rows:minmax(64px,1fr);grid-template-rows:minmax(64px,1fr);overflow:hidden auto;overscroll-behavior:contain;margin-left:calc(-1*var(--r));padding-left:var(--r);border-radius:0 var(--r) var(--r) 0;scrollbar-width:thin;scrollbar-color:var(--ink) transparent}
