@@ -73,7 +73,7 @@ function billOf(raw, y, rowsOf) {
   b.short = b.name; b.issues = (db.billIssues || []).filter(x => x.bill_id === raw.id).map(x => (db.issues || []).find(i => i.id === x.issue_id)).filter(Boolean); b.issue = b.issues[0]?.name || null;
   if (stage === 'second' && st.hearingState === 'held') b.heard = { at: toT(st.hearing.scheduled_at), room: roomOf(st.hearing), by: at };
   if (stage === 'second' && st.hearingState === 'decided') b.decided = st.decided;
-  if (at.length && stage === 'second') { const a = chairAskOf(raw, code); if (a) { b.ask = { by: nameOfId(a.by), byId: a.by, at: toT(a.at), last: toT(new Date(a.last?.created_at || a.at).getTime()), answer: a.answer, partial: !!a.partial, missing: (a.missing || []).map(String), text: a.last?.body || '' }; const all = !a.partial;
+  if (at.length && stage === 'second') { const a = chairAskOf(raw, code); if (a) { b.ask = { by: nameOfId(a.by), byId: a.by, at: toT(a.at), last: toT(new Date(a.last?.created_at || a.at).getTime()), answer: a.answer, partial: !!a.partial, missing: (a.missing || []).map(String), no: a.answer === 'said_no' ? saidNo(a.rows) : [], text: a.last?.body || '' }; const all = !a.partial;
     b.promised = all && a.answer === 'will_schedule' ? store.promised[raw.id] || true : false; b.refused = a.answer === 'said_no'; b.asked = all && /^(asked|left_message)$/.test(a.answer); } }
   lazy(b, 'askT', () => { const a = st.deadline ? askBy(st) : null; return a ? { t: a.notice && !a.passed ? toT(a.at) : b.gate ? b.gate.t : null, notice: !!a.notice && !a.passed, passed: a.passed } : { t: b.gate ? b.gate.t : null, notice: false, passed: false }; });
   lazy(b, 'path', () => stage !== 'second' ? [] : pathwayStops(raw, st, db.counterparts || []).filter(x => x.state === 'next' && x.chamber === st.chamber).map(x => codesOf(x.committee)));
@@ -89,6 +89,8 @@ function billOf(raw, y, rowsOf) {
   b.early = can.early ? store.early[raw.id] || null : null;
   return b;
 }
+/** the chairs whose own last word was no */
+const saidNo = rows => { const last = new Map(); rows.forEach(n => last.set(String(n.legislator_id), n.answer)); return [...last].filter(([, w]) => w === 'said_no').map(([id]) => id); };
 function whyOf(b) {
   const r = b.raw, m = /^(.*?)\s+(\d+)\/(\d+)\/(\d+)$/.exec(r.died_deadline || ''), where = b.at.length ? ` in ${b.chamber} ${together(b.at.map(c => cm(c).name))}` : '';
   if (r.stage === 'vetoed') return 'The Governor vetoed it'; if (r.status_text === 'Failed a vote' || /failed to pass/i.test(r.last_action || '')) return 'It lost a vote of the full House or Senate';

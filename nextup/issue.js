@@ -51,6 +51,9 @@ function comes(x) {
     const by = j.kind === 'check' ? '' : j.late ? `, late, accepted until ${nb(M.when(d.t))}` : `, by ${nb(M.when(d.t))}`, v = several ? `will ${verb[1]}` : you ? verb[1] : verb[0];
     return `${esc(who)} ${M.asking(j) ? `${v} ${house(n)} for a ${j.kind === 'vote' ? 'vote' : 'hearing'} on` : v} ${billBtn(n)}${by}.${hearing}`;
   }
+  if (b.promised) return `A hearing is promised on ${billBtn(n)}.`;
+  if (b.refused) return `${esc(M.answer(n).refused)}: ${billBtn(n)}.`;
+  if (b.asked) return `${b.ask.byId === M.idOf(M.me()) ? 'You' : esc(b.ask.by)} asked for a ${b.heard ? 'vote' : 'hearing'} on ${billBtn(n)}, ${nb(dayAt(b.ask.at))}. No answer yet.`;
   if (h) return `${house(n)} hears ${billBtn(n)}, ${dayAt(h.at)} at ${nb(M.time(h.at))}.`;
   if (b.stage === 'final') return `The House and Senate are agreeing on one version of ${billBtn(n)}.`;
   if (b.stage === 'floor') return `${billBtn(n)}, waits for the vote of the full ${esc(b.chamber)}.`;
@@ -61,28 +64,30 @@ function comes(x) {
 // Beside the answer stands one job: the first of yours; else whichever comes first, a bill nobody leads or a teammate's to know about.
 function first(i) {
   const jobs = i.live.map(b => ({ bill: b, job: M.job(b.number) })).filter(x => x.job).sort((x, y) => M.due(x.job).t - M.due(y.job).t), own = jobs.find(x => M.has(x.job)), x = own || jobs[0];
-  const free = i.noLead.filter(b => !M.job(b.number) && M.askDay(b.number) != null).sort((x, y) => M.askDay(x.number) - M.askDay(y.number))[0], t = free && M.askDay(free.number);
+  const free = i.noLead.filter(b => !M.job(b.number) && !b.asked && !b.promised && !b.refused && M.askDay(b.number) != null).sort((x, y) => M.askDay(x.number) - M.askDay(y.number))[0], t = free && M.askDay(free.number);
   return free && !own && (!x || t <= M.due(x.job).t) ? { free, t, n: free.number } : x ? { x, t: M.due(x.job).t, n: x.bill.number } : null;
 }
 // Under the answer: the next hearing, and the first bill that still needs one, with who asks. Never the job that stands beside it.
 function ahead(i, f) {
   const h = i.hearings[0], it = h ? 'one' : 'a hearing', out = [];
-  const open = i.live.filter(b => !watched(b) && M.askDay(b.number) != null && !b.heard && !b.asked && !b.promised && !(f && f.n === b.number)).sort((a, b) => M.askDay(a.number) - M.askDay(b.number));
+  const open = i.live.filter(b => !watched(b) && M.askDay(b.number) != null && !b.heard && !b.asked && !b.promised && !b.refused && !(f && f.n === b.number)).sort((a, b) => M.askDay(a.number) - M.askDay(b.number));
   if (h) { const day = nb(`${dayAt(h.h.at)} at ${M.time(h.h.at)}`), of = h.bills.length > 4 ? few(h.bills.length, 'bill') : numList(h.bills); out.push(`The next hearing is ${i.hearings.length > 1 ? day : `<button type="button" class="p-go" ${does('leaf', 'hearing', h.h.id)}>${day}</button>`}${i.live.length > 1 ? `, for ${of}` : ''}.`); }
-  if (open.length) {
+  // When the card beside it is the first request, that is said there, once; the next one stands in the list below.
+  const said = f && (f.free || M.asking(f.x.job));
+  if (open.length && !said) {
     const b = open[0], t = M.askDay(b.number), by = nb('by ' + M.date(t)), l = open.filter(x => M.askDay(x.number) === t), job = M.job(b.number), j = job && M.asking(job) ? job : null, n = nb(esc(b.number)), leads = !h && (!f || t < f.t);
     const who = j && (M.has(j) ? 'You ask' : `${esc(M.holder(j))} will ask`), free = b.leads.length ? '' : ' Nobody leads it.';
     out.push(l.length > 1 ? `${l.length > 3 ? few(l.length, 'bill') : numList(l.map(x => x.number))} still need ${it}, ${by}.` : leads ? `${n} comes first: ${j ? `${who} for a hearing ${by}` : `ask for a hearing ${by}`}.${free}` : j ? `${who} for ${it} for ${n} ${by}.` : `${n} still needs ${it}: ask ${by}.${free}`);
     if (l.length === 1 && free) out.push(`<button type="button" class="p-go is-take" ${does('lead', b.number)}>Lead this bill</button>`);
   }
-  return out.length ? out.join(' ') : i.next && (i.next.job || f && f.n === i.next.bill.number) ? '' : comes(i.next);
+  return out.length ? out.join(' ') : said || i.next && (i.next.job || f && f.n === i.next.bill.number) ? '' : comes(i.next);
 }
 function field(f, one) {
   if (!f) return ''; const { free, t, x } = f, at = one ? `<p class="is-where">${esc(M.answer(f.n).where)}</p>` : '';
   if (free) return `<aside class="is-job nobody"><h3>Nobody leads it</h3><p>${billBtn(free.number)}</p>${at}<div class="is-when">${K.pic(t, 72)}<p><b>Ask for a ${free.heard ? 'vote' : 'hearing'} by ${M.when(t)}</b></p></div><button type="button" class="btn main" ${does('lead', free.number)}>Lead this bill${line('plus', 28)}</button></aside>`;
   const j = x.job, mine = M.has(j), d = M.due(j), who = M.holder(j) || 'Somebody';
   // A request that can wait does not stand in Next Up yet, so it is done here, as on the bill's own page.
-  const act = !mine ? '' : !M.asking(j) ? `<button type="button" class="btn main" ${does('job', j.id)}>Open it in Next Up${line('next', 28)}</button>` : M.mailed(j.id) ? K.sent(j, '', 'all') : `<div class="is-do">${K.main(j, 32, 'all')}<button type="button" class="btn second" ${does('finish', j.id)}>${esc(M.kind(j).second)}${line('tick')}</button></div>`;
+  const act = !mine ? '' : !M.asking(j) ? `<button type="button" class="btn main" ${does('job', j.id)}>Open it in Next Up${line('next', 28)}</button>` : M.mailed(j.id) ? K.sent(j, '', 'all') : `${K.withIt(j)}<div class="is-do">${K.main(j, 32, 'all')}<button type="button" class="btn second" ${does('finish', j.id)}>${esc(M.kind(j).second)}${line('tick')}</button></div>`;
   const by = j.kind === 'check' ? `Heard ${M.when(j.start)}` : `${j.late ? 'Until' : 'By'} ${M.when(d.t)}`;
   return `<aside class="is-job ${mine ? M.toneOf(j) : 'mate'}"><h3>${mine ? `Yours: ${esc(M.kind(j).title.toLowerCase())}` : `${esc(who)} ${K.isDoing(j)}`}</h3><p>${billBtn(x.bill.number)}</p>${at}<div class="is-when">${K.pic(d.t, 72)}<p><b>${by}</b></p></div>${act}</aside>`;
 }
