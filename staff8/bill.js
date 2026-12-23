@@ -28,6 +28,7 @@ import { otherBillRow, dropIdx } from '../staff7/find.js';
 import { eCig } from '../staff7/issues.js';
 import { publicKeeps, positionSavedNote } from '../staff7/public_data.js';
 import { esc, btn, backBar } from './parts.js';
+import { on } from './switches.js';
 import { ui, headHTML, whereHTML, hearingsHTML, testimonyHTML, notesHTML, publicHTML, legHTML, factsHTML,
   editHTML, issuesHTML, issueChips, trackedHTML, mayEdit, realLeads, editDirty, pubDiff, posLabel, heldOn, noteStay } from './bill_view.js';
 
@@ -118,6 +119,7 @@ function bind(root, b, ctx) {
     el.querySelector('#b8Iss').addEventListener('keydown', ev => { if (ev.key === 'Escape') { ev.preventDefault(); ev.stopPropagation(); closeIssues(ctx); } });
   }
   watch(b, ctx);
+  if (on('earlier-letters')) loadEarlier(b, ctx);
 }
 
 // "Show all" / "Show fewer": the rows are already drawn, so only their hidden flags change; the choice is kept for redraws
@@ -308,8 +310,19 @@ function watch(b, ctx) {
     if (c === 'loading' && !gone && Date.now() - start < 30000) return;
     clearInterval(poll); poll = 0; pollFor = null;
     if (gone || c === 'loading') return;
-    const a = document.activeElement, sel = a && a.id === 'b8Note' ? [a.selectionStart, a.selectionEnd] : null;
-    ctx.refresh();
-    const n = sel && $('b8Note'); if (n) { try { n.setSelectionRange(sel[0], sel[1]); } catch { /* the caret stays at the end */ } }
+    redraw(ctx);
   }, 120);
+}
+function redraw(ctx) {
+  const a = document.activeElement, sel = a && a.id === 'b8Note' ? [a.selectionStart, a.selectionEnd] : null;
+  ctx.refresh();
+  const n = sel && $('b8Note'); if (n) { try { n.setSelectionRange(sel[0], sel[1]); } catch { /* the caret stays at the end */ } }
+}
+// Letters to borrow from can sit on bills and hearings the first load left out (an earlier session's): live data reads them once, quietly
+// (the practice copy reads nothing; a failure changes and says nothing). A page drawn after it landed already has them, so it waits for none.
+let earlier = null, earlierDone = false;
+function loadEarlier(b, ctx) {
+  if (earlierDone) return;
+  earlier ??= DB.loadDraftHearings().catch(() => false).finally(() => { earlierDone = true; });
+  earlier.then(got => { if (got && here(b)) redraw(ctx); });
 }
