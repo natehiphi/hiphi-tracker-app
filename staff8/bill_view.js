@@ -370,8 +370,9 @@ function earlierHTML(b) {
   const comps = new Set(companionsOf(b)), issues = new Set((S.billIssues || []).filter(x => x.bill_id === b.id).map(x => x.issue_id));
   const sib = new Set((S.billIssues || []).filter(x => issues.has(x.issue_id)).map(x => String(x.bill_id)));
   const when = d => String(d.filed_at || d.updated_at || d.created_at || '');
-  // the other side from ours: listed after the letters that argue our way, and said in words, so nobody borrows the wrong argument
-  const mine = POS_GROUP[b.position], against = c => ({ support: 'oppose', oppose: 'support' }[mine] || '-') === POS_GROUP[c.position];
+  // another side from ours (the other one, only comments, or none any more): listed after the letters that argue our way, and said in words, so
+  // nobody borrows the wrong argument (ui-critic, run 5: a neutral letter led the list on a bill we oppose, with no word)
+  const mine = POS_GROUP[b.position], verb = { support: 'supports', oppose: 'opposes', neutral: 'only commented on' }, against = c => 'position' in c && POS_GROUP[c.position] !== mine;
   const found = Object.entries(S.drafts || {}).filter(([id]) => id !== String(b.id)).flatMap(([id, ds]) => {
     const page = (S.bills || []).find(x => String(x.id) === id), c = page || S.draftBills?.[id];
     if (!c) return [];
@@ -384,12 +385,12 @@ function earlierHTML(b) {
     const name = `${esc(nameWords(c))} · ${esc(billNo(c))}`, cm = cmteRow(d.committee || draftHearing(d)?.committee, c) || 'A committee';
     const line = [comp ? 'Companion bill' : '', cm, `Filed${d.filed_at ? ` ${monD(d.filed_at)}` : ''}`].filter(Boolean).join(' · ');
     // a bill read on its own (S.draftBills) comes without its position: say it is not known here rather than let silence mean "same side"
-    const say = against(c) ? `HIPHI ${POS_GROUP[c.position]}s that bill and ${mine}s this one.` : 'position' in c ? '' : 'Check which side HIPHI took on that bill.';
-    const warn = say ? `<p class="b8-t b8-tn">${esc(say)}</p>` : '';
+    const say = against(c) ? (verb[POS_GROUP[c.position]] ? `HIPHI ${verb[POS_GROUP[c.position]]} that bill and ${verb[mine]} this one.` : 'HIPHI takes no side on that bill now.') : 'position' in c ? '' : 'Check which side HIPHI took on that bill.';
+    const warn = say ? `<p class="b8-t b8-tn b8-side">${esc(say)}</p>` : '';
     return `<div class="b8-lm"><p class="b8-t">${page ? `<a href="#/bill/${esc(billRef(c))}">${name}</a>` : name}</p><p class="b8-s">${esc(line)}</p>${warn}<p class="b8-s">${ext(d.doc_url, 'Open the letter')}</p></div>`;
   });
   const n = rows.filter(r => r.comp).length, from = !n ? 'other bills in the same issue' : n < rows.length ? 'the companion and other bills in the same issue' : n > 1 && new Set(rows.map(r => r.c.id)).size > 1 ? 'the companion bills' : 'the companion bill';
-  return `<div id="b8Earlier"><h3 class="kick b8-k">Letters to borrow from</h3><p class="b8-s">Filed on ${from}.</p>${list(b, 'earlier', items, 3, 'letters to borrow from', 'b8-lets')}</div>`;
+  return `<div id="b8Earlier"><h3 class="kick b8-k">Letters to borrow from</h3><p class="b8-s">Filed on ${from}.</p>${list(b, 'earlier', items, 2, 'letters to borrow from', 'b8-lets')}</div>`;
 }
 export function testimonyHTML(b, ctx) {
   const ds = (S.drafts?.[b.id] || []).filter(d => d.status !== 'cancelled').map(d => ({ d, h: draftHearing(d) || null }));
