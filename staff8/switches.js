@@ -15,6 +15,8 @@ export const SWITCHES = {
   'sort-watch': 'try',  // "Only watch it" in Sort new bills: one press for Monitor, with no issue needed (22 Dec 2026, task T13)
   'word-dates': 'try',  // this year's date beside a Capitol word that is a deadline, and Search finds the Capitol's words (22 Dec 2026, task T18)
   'ask-by': 'try',  // Home's line about a bill at risk says the day to ask by and the day it stops apart (22 Dec 2026, task T08): it said the bill stops at the ask-by time
+  'earlier-letters': 'try',  // Our testimony on a bill also lists the letters HIPHI filed on its companion and on the other bills in its issue, to borrow from (22 Dec 2026, task T12): nothing in staff8 led to them
+  'alerts-few': 'try',  // "Only testimony deadlines" in My alerts, Choose for each kind: one press instead of unticking each other kind (22 Dec 2026, task T17)
 };
 
 /** isOn(state, demo, off, id): the whole rule, with nothing read from the page, so the test can ask about the live app too */

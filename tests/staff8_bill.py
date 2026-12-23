@@ -629,6 +629,23 @@ def log_talk_links():
         br.close()
 log_talk_links()
 
+# ---- R-434 earlier-letters: under Our testimony, the companion first, then the same issue; two shown, then Show all; a bill on another side
+# from ours is said in words
+BORROW = """() => { const e = document.querySelector('#b8Earlier'); if (!e) return null; const li = [...e.querySelectorAll('li')];
+  return { n: li.length, shown: li.filter(x => !x.hidden).length, comp: li.map(x => x.innerText.includes('Companion bill')), against: li.map(x => x.textContent).filter(t => t.includes('that bill and')) }; }"""
+def borrow_letters():
+    with sync_playwright() as p:
+        br = p.chromium.launch(); pg = br.new_page(viewport={'width': 390, 'height': 844})
+        pg.goto(f'{BASE}/staff8.html?demo=1&as=PT'); pg.wait_for_selector('html[data-ready]', timeout=60000)
+        go(pg, '#/bill/SB3115'); r = pg.evaluate(BORROW)
+        ok(bool(r) and r['comp'][0] and r['comp'] == sorted(r['comp'], reverse=True), f'R-434 #/bill/SB3115 letters to borrow from: the companion comes first {r and r["comp"]}')
+        more = pg.locator('[aria-controls="b8-earlier"]'); more.click(); a = pg.evaluate(BORROW)
+        ok(r['shown'] == 2 and a['shown'] == a['n'] > 2 and pg.evaluate(CHECK)['side'] <= 0, f"R-434 #/bill/SB3115: 2 shown, then all {a['n']}")
+        go(pg, '#/bill/HB1075'); r = pg.evaluate(BORROW)
+        ok(bool(r and r['against']) and len(r['against']) == r['n'] and all('HIPHI supports that bill and opposes this one.' in t or 'HIPHI only commented on that bill and opposes this one.' in t for t in r['against']), f"R-434 #/bill/HB1075: every letter from another side than ours says so ({r and len(r['against'])})")
+        br.close()
+borrow_letters()
+
 n = len(res); bad_n = res.count(False)
 print(f'\n{n - bad_n} PASS, {bad_n} FAIL of {n} checks ({len(PEOPLE)} people x {len(SIZES)} sizes)')
 sys.exit(1 if bad_n else 0)

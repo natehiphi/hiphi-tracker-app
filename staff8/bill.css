@@ -98,6 +98,7 @@
 .bill8 .b8-y { display: block; font-size: var(--t-14); line-height: 1.2; }
 .bill8 .b8-t { font-weight: 600; line-height: 1.35; text-wrap: pretty; }
 .bill8 .b8-t.b8-tn { font-weight: 400; }
+.bill8 .b8-t.b8-side { margin-top: var(--s1); }   /* earlier-letters: which side HIPHI took, set off from the line above it */
 .bill8 .b8-s { margin-top: 2px; color: var(--mut); font-size: var(--t-16); line-height: 1.4; text-wrap: pretty; }
 .bill8 .b8-quiet { color: var(--mut); font-size: var(--t-16); font-weight: 400; }
 .bill8 .b8-lr { padding-top: 2px; }

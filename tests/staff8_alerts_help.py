@@ -201,6 +201,20 @@ def alerts_deep(pg, who, tag):
     ok(toast_is(pg, 'Saved. Alerts reach you by Slack and email.'), f'{tag} team email on: Both says Slack and email')
     undo(pg)
     pg.evaluate('() => { window.__alerts7.setTeamEmail(false); window.__alerts7.setSlackLinked(true); }')
+    # R-434 alerts-few: one press for only testimony deadlines (someone who has the deadlines row), Undo, and the times all off
+    if pg.evaluate("() => !!document.querySelector('.al-kind[data-kind=deadlines]')"):
+        pg.evaluate("s => { const b = JSON.parse(s); window.__alerts7.setPrefs(b.slack_dm, b.prefs); }", before); pg.evaluate(GO, '#/help'); pg.evaluate(GO, '#/alerts')
+        if not pg.evaluate("() => document.querySelector('#alKindsF').open"): pg.click('#alKindsF > summary')
+        pg.click('#alFew')
+        ok(toast_is(pg, 'Saved. Only testimony deadlines reach you, by Slack.') and pg.evaluate("() => [...document.querySelectorAll('.al-kind input:checked')].map(i => i.id).join() === 'alC-deadlines-slack' && document.activeElement.id === 'alAll'"),
+           f'{tag} Only testimony deadlines: one press, one box left ticked, focus on the way back')
+        ok(undo(pg) and pg.evaluate(STATE) == before, f'{tag} Undo puts every kind back exactly')
+        pg.evaluate("() => { const s = window.__alerts7.state(), p = s.prefs; p.route = { ...(p.route || {}), deadlines: ['slack'] }; p.reminders = { morning_on: false, before_on: false, after_on: false }; window.__alerts7.setPrefs(s.slack_dm, p); }")
+        pg.evaluate(GO, '#/help'); pg.evaluate(GO, '#/alerts')
+        if not pg.evaluate("() => document.querySelector('#alKindsF').open"): pg.click('#alKindsF > summary')
+        said_off = 'A press turns them back on.' in (pg.evaluate(TXT, '.al-fewn') or ''); pg.click('#alFew')
+        ok(said_off and toast_is(pg, 'Saved. Only testimony deadlines reach you, by Slack. Your three deadline times are on again.'), f'{tag} times all off: said before the press and in the toast')
+        undo(pg); pg.evaluate("s => { const b = JSON.parse(s); window.__alerts7.setPrefs(b.slack_dm, b.prefs); }", before); pg.evaluate(GO, '#/help'); pg.evaluate(GO, '#/alerts')
     # a mixed choice saved earlier opens the kinds fold by itself
     st = json.loads(before); route = dict(st['prefs'].get('route') or {})
     pg.evaluate("""() => { const me = window.__staff8.ctx.me, p = JSON.parse(JSON.stringify(me.prefs || {})); p.route = Object.assign({}, p.route || {}, { review_requested: ['slack'], second_review_requested: ['slack'], draft_created: ['slack'], approved: ['slack'], changes_requested: ['slack'], filed: ['slack'], deadlines: ['slack'], hearings: ['email'], chat: ['slack'], given: ['slack'], standin: ['slack'], admin: ['slack'] }); window.__alerts7.setPrefs(me.slack_dm, p); }""")

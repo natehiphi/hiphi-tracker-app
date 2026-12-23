@@ -5,7 +5,7 @@
 // bill.js's. R-431: the form for the position and the lead and the issue chips are drawn here, in staff8 itself (staff7's bill_edit.js and
 // bill_issues.js say what they hold and who may use them); the public part opens staff8's own public mode.
 import { S, capitolUrl, isLiveBill, heldFor, waitingPosition, advocate, POSITIONS, publicPositionPending, barMet } from '../staff6/data.js';
-import { hearingAhead, isDecision, roomName, titleCaseTitle, sponsorName, draftHearing, companionsOf, billByNum, billRef, billKey, liveAsk } from '../staff6/model.js';
+import { hearingAhead, isDecision, roomName, titleCaseTitle, sponsorName, draftHearing, companionsOf, billByNum, billRef, billKey, liveAsk, POS_GROUP } from '../staff6/model.js';
 import { whoseStep } from '../staff6/steps.js';
 import { billExtras, memoryExtras, known, followersOf } from '../staff7/bill_data.js';
 import { capitolItems, voteWords } from '../staff7/bill_history.js';
@@ -361,6 +361,37 @@ function holderWords(d, b, h, st, ctx) {
   if (w.role === 'close') return 'Not filed';
   return '';
 }
+// Letters to borrow from (switch earlier-letters, R-434): a writer reuses what HIPHI already filed, so under this bill's own letters stand the
+// filed ones on its companions (same session) and then on other bills of its issues, newest first in each, any that argue the other side last. A bill is read from S.bills, or live
+// from S.draftBills (DB.loadDraftHearings, bill.js): only one in S.bills has a page to link to. A letter whose bill is in neither is left out,
+// and one Google Doc is listed once, never one that is this bill's own.
+function earlierHTML(b) {
+  if (!writesLetters(b)) return '';
+  const comps = new Set(companionsOf(b)), issues = new Set((S.billIssues || []).filter(x => x.bill_id === b.id).map(x => x.issue_id));
+  const sib = new Set((S.billIssues || []).filter(x => issues.has(x.issue_id)).map(x => String(x.bill_id)));
+  const when = d => String(d.filed_at || d.updated_at || d.created_at || '');
+  // another side from ours (the other one, only comments, or none any more): listed after the letters that argue our way, and said in words, so
+  // nobody borrows the wrong argument (ui-critic, run 5: a neutral letter led the list on a bill we oppose, with no word)
+  const mine = POS_GROUP[b.position], verb = { support: 'supports', oppose: 'opposes', neutral: 'only commented on' }, against = c => 'position' in c && POS_GROUP[c.position] !== mine;
+  const found = Object.entries(S.drafts || {}).filter(([id]) => id !== String(b.id)).flatMap(([id, ds]) => {
+    const page = (S.bills || []).find(x => String(x.id) === id), c = page || S.draftBills?.[id];
+    if (!c) return [];
+    const comp = c.session_year === b.session_year && comps.has(c.bill_number);
+    return comp || sib.has(id) ? ds.filter(d => d.status === 'filed' && http(d.doc_url)).map(d => ({ d, c, page, comp })) : [];
+  }).sort((p, q) => against(p.c) - against(q.c) || q.comp - p.comp || when(q.d).localeCompare(when(p.d)));
+  const seen = new Set((S.drafts?.[b.id] || []).map(d => d.doc_url)), rows = found.filter(r => !seen.has(r.d.doc_url) && seen.add(r.d.doc_url));
+  if (!rows.length) return '';
+  const items = rows.map(({ d, c, page, comp }) => {
+    const name = `${esc(nameWords(c))} · ${esc(billNo(c))}`, cm = cmteRow(d.committee || draftHearing(d)?.committee, c) || 'A committee';
+    const line = [comp ? 'Companion bill' : '', cm, `Filed${d.filed_at ? ` ${monD(d.filed_at)}` : ''}`].filter(Boolean).join(' · ');
+    // a bill read on its own (S.draftBills) comes without its position: say it is not known here rather than let silence mean "same side"
+    const say = against(c) ? (verb[POS_GROUP[c.position]] ? `HIPHI ${verb[POS_GROUP[c.position]]} that bill and ${verb[mine]} this one.` : 'HIPHI takes no side on that bill now.') : 'position' in c ? '' : 'Check which side HIPHI took on that bill.';
+    const warn = say ? `<p class="b8-t b8-tn b8-side">${esc(say)}</p>` : '';
+    return `<div class="b8-lm"><p class="b8-t">${page ? `<a href="#/bill/${esc(billRef(c))}">${name}</a>` : name}</p><p class="b8-s">${esc(line)}</p>${warn}<p class="b8-s">${ext(d.doc_url, 'Open the letter')}</p></div>`;
+  });
+  const n = rows.filter(r => r.comp).length, from = !n ? 'other bills in the same issue' : n < rows.length ? 'the companion and other bills in the same issue' : n > 1 && new Set(rows.map(r => r.c.id)).size > 1 ? 'the companion bills' : 'the companion bill';
+  return `<div id="b8Earlier"><h3 class="kick b8-k">Letters to borrow from</h3><p class="b8-s">Filed on ${from}.</p>${list(b, 'earlier', items, 2, 'letters to borrow from', 'b8-lets')}</div>`;
+}
 export function testimonyHTML(b, ctx) {
   const ds = (S.drafts?.[b.id] || []).filter(d => d.status !== 'cancelled').map(d => ({ d, h: draftHearing(d) || null }));
   const when = x => String(x.h?.scheduled_at || x.d.filed_at || x.d.updated_at || x.d.created_at || '');
@@ -373,7 +404,7 @@ export function testimonyHTML(b, ctx) {
     return `<div class="b8-lm"><p class="b8-t">${name}</p>${line ? `<p class="b8-s">${esc(line)}</p>` : ''}${http(d.doc_url) ? `<p class="b8-s">${ext(d.doc_url, 'Open the letter')}</p>` : ''}</div><div class="b8-lr">${markH}</div>`;
   });
   const empty = writesLetters(b) ? 'No testimony yet.' : b.position === 'monitor' ? 'We monitor this bill, so no testimony is planned.' : 'No testimony yet. The bill has no position.';
-  return `<section class="box bill-test" aria-labelledby="b8TestH">${boxTop('b8TestH', 'Our testimony')}${items.length ? list(b, 'test', items, 4, 'letters', 'b8-lets') : quiet(empty, { icon: 'file-text' })}</section>`;
+  return `<section class="box bill-test" aria-labelledby="b8TestH">${boxTop('b8TestH', 'Our testimony')}${items.length ? list(b, 'test', items, 4, 'letters', 'b8-lets') : quiet(empty, { icon: 'file-text' })}${on('earlier-letters') ? earlierHTML(b) : ''}</section>`;
 }
 
 // ---------------------------------------------------------------------------------- Team notes: read, and add one (practice memory, the way staff7 does)
