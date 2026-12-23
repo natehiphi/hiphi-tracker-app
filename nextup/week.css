@@ -1,0 +1,112 @@
+/* Week, Ahead and Bills begin the same way: a row of choices that starts where the content starts. */
+:is(#v-week,#v-ahead,#v-bills){
+&{grid-template-rows:44px minmax(0,1fr)}
+&>.pick{grid-area:1/2;display:flex;align-items:center;gap:var(--s1);margin:0 0 0 -10px;height:44px;justify-self:start}
+.pick button{padding:0 10px;height:34px;line-height:34px;border-radius:10px}
+.pick button:focus-visible{outline-offset:0}
+.pick i{width:1px;height:22px;margin:0 var(--s3);background:color-mix(in srgb,var(--ink) 22%,#fff)}.pick [hidden]{display:none}
+}
+
+/* What Week and Ahead share. */
+:is(#v-week,#v-ahead){
+/* a card: the time, the bill, what happens */
+&{--time:26px;--name:var(--t2);--say:16px;--pad:13px 12px 14px 17px;--in:5px;--lab:16px}
+.wk-card{--c:var(--white);display:grid;row-gap:var(--in);width:100%;padding:var(--pad);border-radius:0 var(--r2) var(--r2) 0;background:var(--c);transition:background-color .15s}
+.wk-card.now{--c:var(--now)}.wk-card.today{--c:var(--today)}.wk-card.later{--c:var(--later)}.wk-card.far{--c:var(--far)}.wk-card:is(.mate,.wk-hear){--edge:var(--mate);position:relative;box-shadow:inset 0 0 0 1px var(--line)}.wk-card:is(.mate,.wk-hear)::before{content:"";position:absolute;inset:0 auto 0 0;width:7px;background:var(--edge)}
+.wk-card.done{--c:var(--leaf);color:var(--on-leaf)}
+.wk-top{display:flex;align-items:center;justify-content:space-between;gap:var(--s2)}
+.wk-time{font-size:var(--time);line-height:1.2;font-weight:700;letter-spacing:-.01em;white-space:nowrap}
+.wk-by{font-weight:500}
+.wk-bill{font-size:var(--name);line-height:1.25;text-wrap:pretty}
+.wk-bill b{font-weight:600}
+.wk-bill+.wk-bill{margin-top:var(--s1)}
+.wk-what{font-size:var(--say);line-height:1.3;text-wrap:balance}
+.wk-card.wk-hear{--edge:var(--sea)}.wk-hear :is(.wk-time,.wk-cap){color:var(--sea)}
+.wk-cap{flex:none;width:26px;height:26px}
+.wk-card:hover{background:color-mix(in oklab,var(--c) 86%,#fff)}.wk-card:is(.mate,.wk-hear):hover{background:var(--field)}.wk-card:is(.mate,.wk-hear):active{background:var(--field-lift)}
+.wk-card:active{background:color-mix(in oklab,var(--c) 72%,#fff)}
+.wk-card:focus-visible{outline-color:currentColor;outline-offset:-6px;border-radius:0 var(--r2) var(--r2) 0}
+
+}
+
+/* Week. Five equal days; a card is flat where it begins and round where it ends, like every field. */
+#v-week{
+.wk-go{grid-area:1/2;justify-self:end;display:flex;align-items:center;height:44px;margin-right:-8px}
+.wk-go [hidden]{display:none}
+.wk-span{min-width:10em;text-align:center;font-weight:650;white-space:nowrap}
+.wk-arrow[hidden]+.wk-span{min-width:0;margin-right:var(--s1)}
+.wk-arrow{width:40px;height:40px;display:grid;place-items:center;border-radius:50%;transition:background-color .15s}
+.wk-arrow:hover{background:var(--field)}
+.wk-arrow:focus-visible{outline-offset:-3px}
+.wk-back{height:34px;padding:0 10px;margin-right:var(--s3);border-radius:10px;color:var(--quiet);white-space:nowrap;transition:color .15s}
+.wk-back:hover{color:var(--ink)}
+.wk-back:focus-visible{outline-offset:0}
+
+.wk{grid-area:2/1/3/3;min-height:0;margin:0 -32px -32px;padding:0 32px 28px;overflow:hidden auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:var(--line) transparent;scroll-padding:64px 0 56px}
+.wk-in{--gap:16px;--head:52px;position:relative;isolation:isolate;height:100%;display:grid;grid-template-columns:calc(var(--gutter) + var(--s2)) repeat(5,minmax(0,1fr));grid-template-rows:var(--head) minmax(max-content,1fr) minmax(max-content,1fr);column-gap:var(--gap)}
+.wk-day{display:contents}
+.wk-ground{grid-area:1/2/4/3;margin:0 calc(var(--gap)/-2);background:var(--warm);border-radius:var(--r3)}
+.wk-head{grid-row:1/4;grid-column:var(--d);align-self:start;position:sticky;top:0;z-index:5;height:var(--head);margin:0 calc(var(--gap)/-2);padding:0 calc(var(--gap)/2) var(--s1);display:flex;align-items:center;gap:var(--s3);--bg:var(--white);background:var(--white);white-space:nowrap}
+.wk-head.on{--bg:var(--warm)}
+.wk-head.on::before{content:"";position:absolute;inset:0;z-index:-1;background:var(--warm);border-radius:var(--r3) var(--r3) 0 0}
+/* what scrolls goes under one line, all the way across */
+:is(.wk-head,.wk-gap)::after{content:"";position:absolute;left:0;right:0;bottom:0;height:1px;background:color-mix(in srgb,var(--ink) 26%,#fff);opacity:0;pointer-events:none}
+.wk-less :is(.wk-head,.wk-gap)::after{opacity:1}
+.wk-head h2{font-size:var(--t4);line-height:32px;font-weight:600;letter-spacing:-.01em;color:var(--quiet)}
+.wk-head.on h2{font-weight:700;color:var(--ink)}
+.wk-event{font-size:var(--t1);line-height:28px;font-weight:600;color:var(--sea);border-radius:var(--s1);padding-top:3px}
+.wk-event:hover{text-decoration:underline;text-underline-offset:4px;text-decoration-thickness:2px}
+.wk-gap{grid-area:1/1/4/2;align-self:start;position:sticky;top:0;z-index:4;height:var(--head);background:var(--white);margin-left:-8px}
+.wk-band{align-self:start;position:sticky;top:calc(var(--head) + var(--lab));font-size:var(--t3);line-height:26px;font-weight:700}
+.wk-band.am{grid-area:2/1;margin-top:var(--lab)}.wk-band.pm{grid-area:3/1;margin-top:calc(var(--lab) + 16px)}
+.wk-rule{grid-area:3/1/4/7;height:1px;background:var(--line)}
+.wk-cell{grid-column:var(--d);display:grid;align-content:start;gap:var(--s2);position:relative}
+.wk-cell.am{grid-row:2;padding-bottom:16px}.wk-cell.pm{grid-row:3;padding:16px 0 var(--s2)}
+
+/* nothing here */
+.wk-none{grid-area:2/2/4/7;z-index:1;display:grid;align-content:center;justify-items:start;gap:var(--s5);padding-bottom:12vh}
+.wk-ground~.wk-none{grid-column-start:3}
+.wk-none h1{font-size:var(--t5b)}
+.wk-none>div{display:flex;gap:var(--s3)}
+}
+@media (max-width:1360px),(max-height:840px){:is(#v-week,#v-ahead){--time:23px;--say:var(--t1);--pad:11px 10px 12px 14px;--in:4px;--lab:12px}#v-week{.wk-in{--head:46px;--gap:14px}.wk-in{--time:23px;--say:var(--t1);--pad:11px 10px 12px 14px;--in:4px;--lab:12px}
+.wk-cell.am{padding-bottom:12px}.wk-cell.pm{padding-top:12px;padding-bottom:6px}.wk-band.pm{margin-top:calc(var(--lab) + 12px)}.wk-cell{gap:6px}}}
+
+.wk-off{--c:var(--field)}.wk-off.wk-off{--edge:var(--quiet);color:var(--quiet)}.wk-off .wk-time{text-decoration-thickness:3px}.wk-card.nobody{--edge:var(--ink);position:relative;box-shadow:inset 0 0 0 2px var(--ink)}
+
+.wk-more{min-height:44px;border-radius:0 var(--r2) var(--r2) 0;background:var(--field);font-weight:650;padding:8px 12px}
+.wk-more:hover{background:var(--field-lift)}
+#v-week .wk-tag{font-size:var(--t1);font-weight:600;color:var(--quiet)}
+#v-week .wk-none p{font-size:var(--t3);margin-top:calc(-1 * var(--s3))}
+
+/* Phone: one day under another, today first. */
+@media (max-width:820px){
+#v-week{grid-template-columns:minmax(0,1fr);grid-template-rows:48px 48px minmax(0,1fr);column-gap:0;padding:0}
+#v-week>.pick{grid-area:1/1;margin:0;padding:2px 8px 0;height:48px}
+#v-week .pick button{min-height:44px;height:44px;line-height:44px;padding:0 12px}
+#v-week .wk-go{grid-area:2/1;justify-self:stretch;justify-content:space-between;margin:0;padding:0 8px;height:48px;border-bottom:1px solid var(--line)}
+#v-week .wk-back{position:absolute;top:2px;right:8px;height:44px;margin:0}
+#v-week .wk-arrow{width:44px;height:44px;flex:none}
+#v-week .wk-arrow[hidden]{display:grid;visibility:hidden}
+#v-week .wk-span,#v-week .wk-arrow[hidden]+.wk-span{flex:1;min-width:0;margin:0}
+#v-week .wk{grid-area:3/1;margin:0;padding:0 16px 28px;scroll-padding:52px 0 16px}
+#v-week .wk-in{display:block;height:auto}
+#v-week :is(.wk-ground,.wk-gap,.wk-band,.wk-rule){display:none}
+#v-week .wk-day{display:block}
+#v-week .wk-head,#v-week .wk-head.on{position:sticky;top:0;height:48px;margin:0 -16px;padding:0 16px;--bg:var(--white);background:var(--white)}
+#v-week .wk-head.on{background:var(--warm)}
+#v-week .wk-head.on::before{display:none}
+#v-week .wk-head h2{font-size:var(--t3)}
+#v-week .wk-event{min-height:44px}
+#v-week .wk-cell{display:grid;gap:8px;padding:0}
+#v-week .wk-cell:not(:empty){padding-top:8px}
+#v-week .wk-day{padding-bottom:12px}
+#v-week .wk-card{min-height:44px}
+.wk-empty,.wk-note{padding:8px 0 0;font-size:var(--t2);color:var(--quiet)}
+#v-week .wk-before{margin-top:12px;padding:12px 0 0;border-top:1px solid var(--line);font-size:var(--t2);color:var(--quiet)}
+#v-week .wk-none{display:grid;align-content:start;padding:32px 0 0;gap:var(--s4)}
+#v-week .wk-none p{margin:0}
+#v-week .wk-bare .wk-day{display:none}
+#v-week .wk-none>div{display:grid;justify-self:stretch}
+#v-week .wk-none .btn{min-height:44px}
+}

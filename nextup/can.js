@@ -1,0 +1,13 @@
+// Next Up: what waits for a change to the database (R-438). One switch for each thing. On in the practice copy, where nothing leaves the browser;
+// off on the real tracker until Nate says yes to its migration. Off never means a dead button: the screen shows today's working way instead.
+import { DEMO } from '../staff6/data.js';
+export const can = {
+  leads: DEMO,      // several people lead one bill. Off: one lead a bill, taken or handed over whole
+  words: DEMO,      // a letter's words are read and changed in here. Off: a large button opens its Google Doc, with the facts beside it
+  begin: DEMO,      // the first of several leads to start a job has it. Off: it stays with all of them until it is done
+  give: DEMO,       // one job goes to one person. Off: handing over a letter hands over the bill
+  early: DEMO,      // the next committee's letter is begun before there is a hearing. Off: the screen says when it starts
+  notes: DEMO,      // a note is corrected at any time. Off: for ten minutes, as the database allows
+  recall: DEMO,     // a letter sent back can be taken back. Off: the writer was told at once, and the line says so
+  onlyMine: DEMO,   // "only bills I lead" for alerts
+};

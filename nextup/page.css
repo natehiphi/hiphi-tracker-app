@@ -1,0 +1,114 @@
+/* What the full pages share. Tokens and shared pieces are in style.css, the pieces that also stand in the leaf in places.css. */
+:root{
+  /* where somebody stands on a bill: a tint of the ink's own plum for yes, of sand for no. Always beside the word, and in its own place in the row. Ink on them, measured: 8.8, 12.2, 12.6, 9.3 */
+  --yes:#D9ACCB; --lean-yes:#ECD2E4; --lean-no:#E8DBC4; --no:#D0BC98;
+  --side:430px;
+}
+/* the shell: a quiet margin that stays, and the page beside it. It scrolls to the window's edge and goes under one thin line. */
+.pg{grid-area:1/1/2/3;min-height:0;display:grid;grid-template-columns:var(--gutter) minmax(0,1fr);column-gap:var(--s5);align-content:start;margin:0 -32px -32px;padding:0 32px 64px;overflow:hidden auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:var(--line) transparent;scroll-padding:24px 0 96px;line-height:1.35}
+.view.page::after{content:"";position:absolute;left:0;right:0;top:0;height:1px;background:color-mix(in srgb,var(--ink) 26%,#fff);opacity:0;pointer-events:none}
+.view.pg-above::after{opacity:1}
+.pg-side{position:sticky;top:0;align-self:start;display:grid;justify-items:start;gap:2px;padding-top:12px;z-index:2}
+.pg-back,.pg-link{display:inline-flex;align-items:flex-start;gap:var(--s1);min-height:44px;padding:10px 8px 10px 0;margin-left:-6px;line-height:24px;color:var(--quiet);border-radius:var(--s2);text-align:left;transition:color .15s}
+.pg-link{margin-left:-4px;padding-left:0}
+.pg-link i{height:24px}
+.pg-back:hover,.pg-link:hover{color:var(--ink)}
+.pg-back:hover span{text-decoration:underline;text-underline-offset:5px;text-decoration-thickness:2px}
+.pg-in{min-width:0}
+.pg h1:focus-visible{outline:none}
+.pg h2.pg-h{font-size:var(--t4);font-weight:700;letter-spacing:-.01em;line-height:1.15}
+/* two clear areas: what the page is for, and what goes with it */
+.pg-two{display:grid;grid-template-columns:minmax(0,1fr) var(--side);column-gap:var(--s7);align-items:start}
+.pg-lost{display:grid;justify-items:start;gap:var(--s6);padding-top:12vh}
+.pg-lost h1{font-size:var(--t6);max-width:14em}.pg-lost .btn{gap:var(--s5)}
+/* pieces of the leaf that stand on a page: they begin at their own edge, not at the leaf's */
+.pg{--pad:20px}
+.pg .p-notes li{--c:var(--white);margin-left:0;border-radius:0 var(--r2) var(--r2) 0;font-size:var(--t2);line-height:1.4;padding:var(--s4) var(--s5) var(--s4) 20px}
+.pg .p-notes .p-by{font-size:var(--t1)}
+.pg .p-add textarea{font-size:var(--t2);line-height:1.4}
+.pg .p-row{width:100%;margin-left:0}
+.pg .p-one-said{grid-template-columns:auto minmax(0,1fr) auto 24px}
+
+/* the count sheet: five places from yes to no. The tile stands in one of them. */
+.ct-row{display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:var(--s4);align-items:start;padding:14px 0;position:relative}
+.ct-row+.ct-row::before{content:"";position:absolute;left:0;right:0;top:0;height:1px;background:var(--line)}
+.ct{--w:92px;display:grid;grid-template-columns:repeat(5,var(--w));row-gap:2px;position:relative}
+/* the track is as high as the tile, so that the words under it never square off its round end */
+.ct::before{content:"";position:absolute;inset:0 0 auto;height:44px;background:var(--field);border-radius:0 22px 22px 0}
+.ct button{position:relative;height:44px;display:grid;border-radius:0 18px 18px 0}
+.ct button::before{content:"";place-self:center;grid-area:1/1;width:8px;height:8px;border-radius:50%;background:color-mix(in srgb,var(--ink) 26%,var(--field));transition:scale .15s,background-color .15s}
+.ct button:hover::before{scale:1.8;background:var(--ink)}
+.ct button span{grid-area:1/1;position:relative;display:grid;place-items:center;font-size:var(--t1);font-weight:650;letter-spacing:-.01em;white-space:nowrap}
+.ct [aria-pressed=true]{cursor:default}.ct [aria-pressed=true]::before{display:none}
+.ct [aria-pressed=true] span{margin:2px 0;border-radius:0 18px 18px 0;background:var(--k)}
+.ct .sy2{--k:var(--yes)}.ct .sy1{--k:var(--lean-yes)}.ct .sn1{--k:var(--lean-no)}.ct .sn2{--k:var(--no)}
+/* nobody knows yet: only the word, so the stands that are known are what the eye meets */
+.ct .sy0{--k:transparent}.ct .sy0[aria-pressed=true] span{font-weight:500;color:var(--quiet)}
+.ct button:focus-visible{outline-offset:1px;z-index:1}
+.ct p{position:relative;font-size:var(--t1);line-height:20px;color:var(--quiet);white-space:nowrap}
+.ct p.r{text-align:right}
+.ct-head{padding:0 0 6px;align-items:end}.ct-head .ct::before{display:none}.ct-head b{font-size:var(--t1);line-height:20px;font-weight:500;color:var(--quiet);text-align:center;white-space:nowrap}
+.ct-head+.ct-row::before{display:none}
+@media (max-width:1360px),(max-height:840px){:root{--side:360px}.pg-two{column-gap:var(--s6)}.ct{--w:86px}.ct-row{padding:11px 0}}
+
+/* the first quiet line of a leaf that has a page of its own */
+.leaf-top{position:absolute;top:28px;left:calc(var(--s7) - 10px);display:flex;gap:var(--s3)}
+.leaf-page{height:48px;padding:0 10px;font-size:var(--t2);font-weight:600;border-radius:var(--s3)}
+#leaf:has(.round[data-do=back]) .leaf-top{left:92px}
+.leaf-page::after{content:"";display:inline-block;width:9px;height:9px;margin-left:8px;border:solid currentColor;border-width:2.4px 2.4px 0 0;rotate:45deg;translate:-2px -1px}
+.leaf-page:hover{background:color-mix(in srgb,currentColor 10%,transparent)}
+#leaf.paged .leaf-head{padding-top:88px}
+
+/* the name at the top right, and beside it one mark when a teammate wrote to you */
+.mine{display:flex;align-items:center;gap:var(--s3)}
+.who.word{gap:2px;padding:0 var(--s2) 0 6px;height:36px;border-radius:0 var(--r3) var(--r3) 0;background:var(--mate)}
+.who.word[hidden]{display:none}.who.word:hover{text-decoration:none;background:color-mix(in oklab,var(--mate) 82%,var(--ink) 6%)}
+
+/* messages on a bill */
+.p-tell{list-style:none;padding:0;display:grid;gap:var(--s3);margin-bottom:var(--s4)}
+.p-tell li{--c:var(--field);background:var(--c);border-radius:0 var(--r2) var(--r2) 0;padding:12px 20px 14px;font-size:var(--t2);line-height:1.4;overflow-wrap:anywhere;position:relative}
+.p-tell li .p-by{margin:0 0 2px;font-size:var(--t1)}
+.p-back{position:absolute;right:14px;top:8px;font-size:var(--t1);line-height:28px;padding:0 6px;font-weight:600;border-radius:var(--s1)}.p-back:hover{text-decoration:underline;text-underline-offset:4px;text-decoration-thickness:2px}
+.p-who{flex:1 1 auto;display:flex;flex-wrap:wrap;gap:var(--s1) var(--s3);align-items:center}
+.p-who button{font-weight:600;line-height:44px;border-radius:var(--s1);padding:0 2px}.p-who button:hover{text-decoration:underline;text-underline-offset:4px;text-decoration-thickness:2px}
+.p-say .p-send{display:flex}
+.pg .p-say .p-who{gap:0 var(--s3)}.pg .p-say .p-who button{font-weight:550;font-size:var(--t1);line-height:32px}
+/* one line in a leaf that leads to a count or a list: the number is what is read */
+.p-count{margin-top:var(--s5)}.p-what{display:block;margin-top:var(--s3);font-size:var(--t2);line-height:1.4;max-width:32em}.p-count .p-line{font-weight:500;text-align:left;gap:var(--s4)}.p-count .p-line b{font-weight:700}.p-count .i{flex:none}
+/* on a page, Send is an outline until something is typed: the one dark button is the job's */
+.pg .p-say textarea:placeholder-shown+.p-send .btn.main{background:none;color:inherit;box-shadow:inset 0 0 0 2px color-mix(in srgb,var(--ink) 40%,transparent)}
+.p-reuse{padding:var(--s5) var(--s5) var(--s2);display:grid;gap:var(--s3)}.p-reuse .btn.small{justify-self:start}
+.p-reuse select{font:inherit;height:52px;width:100%;border:0;border-radius:var(--r3);padding:0 var(--s4);background:var(--field);color:inherit}
+
+/* ---------- the phone: one column; the way back on a line of its own; the five places a full row under the name ---------- */
+@media (max-width:820px){
+  .view.page{display:flex;flex-direction:column;padding:0}
+  .view.page>.pg{flex:1 1 0;min-height:0;display:block;margin:0;padding:0 16px 32px;overflow:hidden auto;overflow-wrap:break-word}
+  .pg-side{position:static;display:flex;justify-content:space-between;align-items:center;gap:var(--s3);padding-top:4px}
+  .pg-back,.pg-link{align-items:center;margin-left:0;padding:8px 0}.pg-link{margin-left:auto}
+  .pg-two{grid-template-columns:minmax(0,1fr);row-gap:var(--s6)}
+  .pg-two>*{min-width:0}
+  .pg-lost{padding-top:8vh}.pg-lost h1{font-size:var(--t5b)}
+  .pg .p-notes li{padding:12px 14px}
+  .pg .p-add textarea{font-size:16px}
+  .pg .p-add select{max-width:100%;min-height:44px}
+  .pg .p-go{min-height:44px}
+  .pg .p-pen{width:44px;height:44px}
+  .pg .p-say .p-who button{line-height:44px}
+  .p-back{line-height:44px;top:0}
+
+  .ct-row{grid-template-columns:minmax(0,1fr);row-gap:var(--s2);padding:14px 0}
+  .ct-who{min-width:0;overflow-wrap:anywhere}
+  .ct{grid-template-columns:repeat(5,minmax(0,1fr));width:100%}
+  /* the chosen place is twice as wide, so its word fits */
+  .ct:has(>button:nth-of-type(1)[aria-pressed=true]){grid-template-columns:2fr 1fr 1fr 1fr 1fr}
+  .ct:has(>button:nth-of-type(2)[aria-pressed=true]){grid-template-columns:1fr 2fr 1fr 1fr 1fr}
+  .ct:has(>button:nth-of-type(3)[aria-pressed=true]){grid-template-columns:1fr 1fr 2fr 1fr 1fr}
+  .ct:has(>button:nth-of-type(4)[aria-pressed=true]){grid-template-columns:1fr 1fr 1fr 2fr 1fr}
+  .ct:has(>button:nth-of-type(5)[aria-pressed=true]){grid-template-columns:1fr 1fr 1fr 1fr 2fr}
+  .ct p,.ct p.r{grid-column:1/-1!important;text-align:left;white-space:normal}
+  /* over the rows only the two ends are named: yes on the left, no on the right */
+  .ct-head{padding:0 0 4px}.ct-head .ct{grid-template-columns:repeat(5,minmax(0,1fr))}
+  .ct-head b{text-align:left}.ct-head b:nth-child(n+2):nth-child(-n+4){visibility:hidden}.ct-head b:last-child{text-align:right}
+  .ct-head+.ct-row::before{display:block}
+}

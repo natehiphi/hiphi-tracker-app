@@ -1,0 +1,189 @@
+// The shell: which view is open, the side leaf, the Undo line, the keyboard, and one place where every press is handled.
+// A control says what it does with data-do="verb" (and data-a, data-b). Any screen can add verbs: APP.verbs.nudge = (a, b, el) => {...}
+// Screens put themselves in APP.views (a whole view: { draw, play }) and APP.places (a leaf: arg => ({ title, html, ... })). main.js loads them and boots.
+import * as M from './m.js';
+import * as A from './act.js';
+import { KIT } from './kit.js';
+import { typed } from './keep.js';
+import { modern } from './links.js';
+const $ = (s, r) => (r || document).querySelector(s), $$ = (s, r) => [...(r || document).querySelectorAll(s)];
+const TABS = ['next-up', 'week', 'ahead', 'bills', 'legislators'], UNDER = { bill: 'bills', issue: 'bills', legislator: 'legislators' };      // the menu shows where a page belongs
+const NAME = { 'next-up': 'Next Up', week: 'Week', ahead: 'Ahead', bills: 'Bills', legislators: 'Legislators' }, VIEWS = [...TABS, 'legislator', 'bill', 'issue', 'lost'];
+const calm = matchMedia('(prefers-reduced-motion: reduce)'), phone = matchMedia('(max-width:820px)'), EASE = 'cubic-bezier(.3,.05,.15,1)';
+const verbs = {}; let view = 'next-up', arg = null, stack = [], came = null, busyUntil = 0, playing = false, undoTimer = 0, acting = false, owed = false;
+export const APP = { verbs, views: {}, places: {}, calm, phone, EASE, openJob: null, toSort: 0, get view() { return view; }, get arg() { return arg; }, get leafOpen() { return !!stack.length; } };
+
+APP.say = t => { $('#say').textContent = t; };
+APP.rest = ms => { busyUntil = Math.max(busyUntil, performance.now() + ms); };          // ignore presses for a moment, so a double press cannot do two things
+
+// ---------- addresses ----------
+// Every page has one: #bills, #bills/testimony, #legislator/last-name, #bill/HB2121, #issue/e-cigarettes. A hyphen does for the slash (#bill-hb2121), because a link
+// to the page around this one can only carry letters, digits and hyphens. Anything else says so and offers the nearest list.
+// A bill of an earlier session has its year in the address, #bill/2026/HB10, because numbers begin again every session.
+const read = hash => {
+  let h = String(modern(hash) || hash).replace(/^#\/?/, '').split('?')[0]; try { h = decodeURIComponent(h); } catch (e) { /* as it was typed */ }
+  if (!h) return ['next-up', null]; if (TABS.includes(h.toLowerCase())) return [h.toLowerCase(), null]; if (/^bills[/-]testimony$/i.test(h)) return ['bills', 'testimony'];
+  const m = h.match(/^(legislator|bill|issue)[/-](.+)$/i); if (!m) return ['lost', h]; const k = m[1].toLowerCase(), x = m[2];
+  if (k === 'bill') { const q = x.match(/^(?:(20\d\d)[/-])?([A-Za-z]{2,3})[\s_-]*0*(\d+)$/); if (!q) return ['lost', h]; const n = `${q[2].toUpperCase()} ${q[3]}`, y = q[1] && +q[1] !== M.state().year ? ` of ${q[1]}` : ''; return ['bill', M.bill(n + y) ? n + y : !y && (M.bills().find(b => b.num === n) || {}).number || n + y]; }
+  if (k === 'issue') { const i = M.issue(x); return i ? ['issue', i.slug] : ['lost', h]; }
+  const l = M.legislator(x) || M.legs().find(z => M.slug(z.name.replace(/^\S+ /, '')) === M.slug(x) || M.slug(z.last) === M.slug(x)); return l ? ['legislator', l.id] : ['lost', h];
+};
+const billAt = n => { const m = String(n).match(/^(\S+) (\d+)(?: of (\d+))?$/); return m ? `${m[3] ? m[3] + '/' : ''}${m[1]}${m[2]}` : n; };
+const write = (v, a) => v === 'lost' ? a : a ? `${v}/${v === 'bill' ? billAt(a) : v === 'legislator' ? M.slug(M.legislator(a).name.replace(/^\S+ /, '')) : a}` : v;
+// What a page is called, for "back to" and for the window's own name.
+const called = (v, a) => NAME[v] ? (a === 'testimony' ? 'Testimony' : NAME[v]) : v === 'bill' ? a : v === 'issue' ? M.issueOf(a) || 'Issue' : v === 'legislator' ? M.legislator(a)?.name || 'Legislator' : 'Back';
+// Each step back returns to the same scroll and the same control. What is kept is only in this page's memory; the browser holds the number of the step.
+const kept = new Map(), scroller = () => (view === 'next-up' ? $('#v-next-up') : $('.view:not([hidden]) :is(.wk,.ah,.bl,.pg)')), sameAs = s => s && $$('#page [data-do]').find(x => x.dataset.do === s.do && x.dataset.a === s.a && x.dataset.b === s.b && x.getClientRects().length); let here = 0, top = 0;
+const spotOf = e => e && e.dataset && e.dataset.do ? { do: e.dataset.do, a: e.dataset.a, b: e.dataset.b } : null;
+const keep = () => { const b = scroller(), e = came || spotOf(document.activeElement); kept.set(here, Object.assign(kept.get(here) || {}, { v: view, a: arg, y: b ? b.scrollTop : 0, spot: e ? { do: e.do, a: e.a, b: e.b } : null })); };
+const push = () => { const h = '#' + write(view, arg); if (location.hash === h) return; try { for (let i = here + 1; i <= top; i++) kept.delete(i); top = ++here; history.pushState({ n: here }, '', h); } catch (e) { /* a locked-down frame: the page still opens */ } };
+const outside = () => { document.title = `${called(view, arg)}, HIPHI`; };
+// The page before this one, if it was one of ours.
+APP.before = () => { const k = kept.get(here - 1); return k ? called(k.v, k.a) : null; };
+// Opens a page: a bill, a legislator, an issue. The heading takes the keyboard.
+APP.open = (v, a) => { keep(); APP.close(true); view = v; arg = a; push(); APP.draw(); const b = scroller(); if (b) b.scrollTop = 0; outside(); arrive(true); };
+const arrive = first => { const s = $('.view:not([hidden])'); if (!calm.matches && first) s.animate([{ opacity: 0, transform: 'translateY(10px)' }, { opacity: 1, transform: 'none' }], { duration: 200, easing: EASE }); const h = $('h1', s); if (h && first) { h.tabIndex = -1; h.focus({ preventScroll: true }); } };
+// The address of the page that is open, for somebody else.
+APP.link = () => location.href.split('#')[0] + '#' + write(view, arg);
+
+// ---------- drawing ----------
+APP.draw = () => {
+  $('#me').innerHTML = `<i></i><span>${KIT.esc(M.me())}</span>${KIT.line('bell', 28, 2.6)}`; $('#me').setAttribute('aria-label', `${M.me()}: alerts, help and the rest`); drawWord();
+  VIEWS.forEach(k => { $('#v-' + k).hidden = k !== view; });
+  $$('nav a').forEach(a => { const on = a.getAttribute('href') === '#' + (UNDER[view] || view); on ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'); });
+  const v = APP.views[view]; if (v) v.draw($('#v-' + view)); owed = false;
+};
+// A teammate named you on a bill: one mark beside your name, until you have read it.
+const drawWord = () => { const l = M.unread(), w = $('#word'); w.hidden = !l.length; w.innerHTML = l.length ? `${KIT.line('say', 28, 2.6)}<b>${l.length}</b>` : ''; w.setAttribute('aria-label', l.length ? `${l.length} ${l.length === 1 ? 'message' : 'messages'} for you, from ${KIT.esc(M.list([...new Set(l.map(t => t.who))]))}` : 'No messages'); };
+APP.go = (v, job, sub) => {                                                                   // open a view, and in Next Up a certain job
+  if (job) { APP.openJob = job; A.open(job); }
+  keep(); APP.close(true); const changed = v !== view; view = TABS.includes(v) ? v : 'next-up'; arg = sub || null; push();
+  APP.draw(); if (changed && !calm.matches) $('#v-' + view).animate([{ opacity: 0 }, { opacity: 1 }], { duration: 160 });
+  outside();
+  if (job) { const h = $('#v-next-up h1'); if (h) h.focus({ preventScroll: true }); }
+};
+
+// ---------- the leaf: everything tucked away opens here ----------
+const drawLeaf = (enter) => {
+  const [id, arg] = stack[stack.length - 1], p = APP.places[id] ? APP.places[id](arg) : APP.places.staff6 ? APP.places.staff6(id, arg) : { title: 'Not here yet', html: '' }, el = $('#leaf'), top = $('.leaf-body', el), keep = !enter && top ? top.scrollTop : 0, had = !enter && el.contains(document.activeElement) ? document.activeElement : null, sign = x => [x.tagName, x.dataset.do, x.dataset.a, x.dataset.b, x.dataset.key, x.dataset.draft].join(), was = had && sign(had), sorts = had && had.dataset.do === 'sort' ? $$('[data-do=sort]', el).indexOf(had) : -1;
+  el.className = (p.tone || 'paper-tone') + (p.page ? ' paged' : '');
+  el.innerHTML = `<div class="leaf-head">${stack.length > 1 ? `<button type="button" class="round" data-do="back" aria-label="Back">${KIT.line('back')}</button>` : ''}<button type="button" class="round end" data-do="close" aria-label="Close">${KIT.line('close')}</button>${p.page ? `<div class="leaf-top"><button type="button" class="leaf-page" ${KIT.does('page', ...p.page)}>Open the full page</button>${p.tell ? `<button type="button" class="leaf-page" ${KIT.does('tellteam', p.tell)}>Tell the team</button>` : ''}</div>` : ''}<h1 class="d" id="leaf-title" tabindex="-1">${p.title}</h1>${p.sub ? `<p class="leaf-sub">${p.sub}</p>` : ''}</div><div class="leaf-body">${p.html}</div>`;
+  $('.leaf-body', el).scrollTop = keep; el.classList.toggle('under', keep > 2); if (p.after) p.after(el);
+  if (enter) $('#leaf-title').focus({ preventScroll: true }); // The same control again, if it is still there; else the heading, never whatever happens to stand in its place. Only sorting goes on to the same answer for the next bill.
+  else if (had) ($$('button, a, input, textarea, select', el).find(x => sign(x) === was) || $$('[data-do=sort]', el)[sorts] || $('#leaf-title')).focus({ preventScroll: true });
+};
+APP.leaf = (id, arg) => {
+  const first = !stack.length; if (first) { const e = document.activeElement; came = { e, do: e.dataset.do, a: e.dataset.a, b: e.dataset.b }; }
+  stack.push([id, arg]); const el = $('#leaf'); el.hidden = $('#veil').hidden = false; $('#page').inert = true; drawLeaf(true);
+  if (calm.matches) return;
+  if (first) { el.animate([{ transform: 'translateX(100%)' }, { transform: 'none' }], { duration: 320, easing: EASE }); $('#veil').animate([{ opacity: 0 }, { opacity: 1 }], { duration: 200 }); }
+  else $('.leaf-body', el).animate([{ opacity: 0, transform: 'translateX(24px)' }, { opacity: 1, transform: 'none' }], { duration: 220, easing: EASE });
+};
+APP.back = () => { if (stack.length < 2) return APP.close(); stack.pop(); drawLeaf(true); };
+APP.close = now => {
+  if (!stack.length) return; stack = []; const el = $('#leaf'), veil = $('#veil'); $('#page').inert = false;
+  const done = () => { if (!stack.length) { el.hidden = veil.hidden = true; el.innerHTML = ''; } };
+  if (now || calm.matches) done(); else { veil.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 200, fill: 'forwards' }).finished.then(a => { done(); a.cancel(); }); el.animate([{ transform: 'none' }, { transform: 'translateX(100%)' }], { duration: 220, easing: EASE, fill: 'forwards' }).finished.then(a => { done(); a.cancel(); }); }
+  // back to what opened it, or to its twin if the page was drawn again meanwhile
+  const back = !now && came && (document.contains(came.e) ? came.e : came.do && $$('#page [data-do]').find(x => x.dataset.do === came.do && x.dataset.a === came.a && x.dataset.b === came.b) || $('.view:not([hidden]) h1, nav [aria-current]')); if (back) back.focus({ preventScroll: true }); came = null;
+};
+
+// ---------- changes and Undo ----------
+// Every change runs through here, one at a time. It is saved first; the button that was pressed says so meanwhile. Only then is it shown:
+// in Next Up the finishing moment is played by its own screen, everywhere else the Undo line says what happened.
+APP.change = async (fn, how) => {
+  how = how || {}; if (acting) return null; acting = true; const b = how.el || document.activeElement, wait = setTimeout(() => { if (b && b.setAttribute) b.setAttribute('aria-busy', 'true'); }, 120); let e = null;
+  try { e = await M.hold(fn); } catch (x) { clearTimeout(wait); acting = false; if (b && b.removeAttribute) b.removeAttribute('aria-busy'); M.refresh('own'); APP.trouble(x); return null; }
+  clearTimeout(wait); acting = false; if (b && b.removeAttribute) b.removeAttribute('aria-busy'); if (!e) { M.refresh('own'); return null; }
+  const play = view === 'next-up' && !how.stay && how.moment && APP.views['next-up'].play;
+  if (play) { APP.close(true); playing = true; try { play(how.moment, how.job, () => { M.commit(e); playing = false; return e; }); } finally { playing = false; } }
+  else { M.commit(e); if (!e.quiet || how.tell) APP.undoLine(e); }
+  APP.rest(how.moment ? 700 : 250); if (e.say) APP.say(e.say); return e;
+};
+/** What went wrong, in words, in the place where a change is told. Nothing was changed: the page has already gone back to what is saved. */
+APP.trouble = x => {
+  const off = navigator.onLine === false || /failed to fetch|networkerror|load failed/i.test(x && x.message || ''), out = x && (x.status === 401 || /jwt|not authenticated|session/i.test(x.message || ''));
+  if (!x?.plain) console.error(x); line(off ? 'You are offline. It was not saved. Try again when you are back.' : x?.plain ? x.message : out ? 'You have been signed out. Reload the page and sign in: what you typed is kept.' : 'That did not go through, and nothing was changed. Try again.', { bad: true });
+};
+const line = (say, o) => {
+  const el = $('#undo'); clearTimeout(undoTimer); el.hidden = false; el.classList.toggle('bad', !!o.bad); el.innerHTML = `${o.bad ? '' : KIT.tick(24)}<b>${KIT.esc(say)}</b>${o.undo ? `<button type="button" data-do="undo" data-a="${o.undo}">Undo</button>` : `<button type="button" data-do="hush" aria-label="Close this message">${KIT.line('close', 24)}</button>`}`; if (o.bad) APP.say(say);
+  if (!calm.matches) el.animate([{ transform: 'translateY(16px)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 220, easing: EASE });
+  const hide = () => { if (el.matches(':hover, :focus-within')) undoTimer = setTimeout(hide, 3000); else el.hidden = true; }; undoTimer = setTimeout(hide, o.bad ? 16000 : 12000);
+};
+APP.tell = say => line(say, {});
+APP.undoLine = e => line(`${e.say}${/^(ask|vote|file|late)$/.test(e.kind) ? '. The team can see it' : ''}`, { undo: M.canUndo(e) ? e.n : 0 });
+APP.undo = async n => {
+  const l = M.logOf(), e = n ? l.find(x => x.n === +n) : l.filter(M.canUndo).pop(); $('#undo').hidden = true; if (!e || acting) return; if (!M.canUndo(e)) return APP.trouble({ plain: true, message: 'Too late to take that back here.' });
+  acting = true; try { await M.hold(e.back); } catch (x) { acting = false; M.refresh('own'); APP.trouble(x); return; } acting = false; const done = () => { M.forget(e); M.commit(null); playing = false; return e; };
+  if (view === 'next-up' && !stack.length && (e.finish || e.notNow)) { playing = true; try { APP.views['next-up'].play('undo', e.job, done); } finally { playing = false; } } else done();
+  APP.rest(400); APP.say(`Undone: ${e.say}`);
+};
+
+// ---------- the verbs every screen uses ----------
+// With several leads a job is for all of them until one begins it. Opening it is beginning it; Undo gives it back.
+const claim = id => { const j = M.job(id); return M.can.begin && j && j.any && M.has(j) && M.others(j).length && !/approve|second/.test(j.kind) ? APP.change(() => A.begin(id), { stay: true }) : null; };
+Object.assign(verbs, {
+  go: v => APP.go(v), leaf: (id, arg) => APP.leaf(id, arg), back: () => APP.back(), close: () => APP.close(), undo: n => APP.undo(n),
+  page: (v, a) => APP.open(v, a), pageback: () => APP.before() ? history.back() : APP.go(UNDER[view] || 'next-up'),
+  job: id => APP.go('next-up', id),                                                      // open a job where it is done
+  finish: id => APP.change(() => A.finish(id), { moment: 'finish', job: id }),
+  give: (id, who) => APP.change(() => A.give(id, who), { moment: 'finish', job: id }),
+  notnow: id => APP.change(() => A.notNow(id), { moment: 'notnow', job: id }),
+  lead: (n, who) => APP.change(() => A.lead(n, who || M.me()), { stay: true }),
+  unlead: (n, who) => APP.change(() => A.unlead(n, who || M.me()), { stay: true }),
+  follow: n => APP.change(() => A.follow(n, !M.follows(M.bill(n))), { stay: true }),
+  position: (n, p) => APP.change(() => A.position(n, p === 'm' ? 'm' : +p), { stay: true }),
+  changes: n => { KIT.shown.has(n) ? KIT.shown.delete(n) : KIT.shown.add(n); APP.draw(); if (stack.length) drawLeaf(false); const b = $$('[data-do=changes]').filter(x => x.getClientRects().length).pop(); if (b) b.focus({ preventScroll: true }); },
+  // Gmail opens by itself: the main button is a link. Here the job only remembers to ask whether it was sent.
+  mailed: id => { claim(id); A.mailed(id); },
+  unsent: id => { A.mailed(id, false); const b = $$('[data-do=mailed]').filter(x => x.getClientRects().length).pop(); if (b) b.focus({ preventScroll: true }); },
+  hush: () => { $('#undo').hidden = true; },
+  // The main button. On the real tracker what lies outside opens by itself (a link); in the practice copy the leaf stands in for it. Approving and looking twice finish at once.
+  main: async id => { const j = M.job(id); if (!j) return; if (j.nodoc) { const e = await APP.change(() => A.make(id), { stay: true, tell: true }); if (e && e.made) { if (view === 'next-up') { APP.openJob = e.job || (M.job(j.bill) || {}).id; APP.draw(); } if (M.DEMO && e.job) APP.leaf('outside', e.job); } return; } await claim(id); M.kind(j).out ? APP.leaf('outside', id) : verbs.finish(id); },
+  copy: async (t, b, el) => { try { await navigator.clipboard.writeText(t); APP.tell('Copied'); } catch (e) { APP.trouble({ plain: true, message: 'This browser did not let us copy. Select the words and copy them.' }); } },
+});
+document.addEventListener('click', ev => {
+  const el = ev.target.closest('[data-do]'); if (ev.target.id === 'veil') return APP.close(); if (!el) return;
+  if (acting || performance.now() < busyUntil) { if (el.tagName === 'A') ev.preventDefault(); return; } const f = verbs[el.dataset.do]; if (!f) { console.error('Nothing answers data-do="' + el.dataset.do + '"'); return; }
+  if (el.tagName === 'A' && el.target !== '_blank') ev.preventDefault(); f(el.dataset.a, el.dataset.b, el, ev);
+});
+document.addEventListener('keydown', ev => {
+  const typing = /^(INPUT|TEXTAREA|SELECT)$/.test(ev.target.tagName), mod = ev.metaKey || ev.ctrlKey;
+  if (ev.key === 'Escape' && !ev.defaultPrevented && stack.length) { ev.preventDefault(); return stack.length > 1 ? APP.back() : APP.close(); }
+  if (mod && ev.key.toLowerCase() === 'k') { ev.preventDefault(); APP.close(true); return $('#find input') && $('#find input').focus(); }
+  if (mod && ev.key.toLowerCase() === 'z' && !typing) { ev.preventDefault(); return APP.undo(); }
+  if (mod || ev.altKey || typing) return;
+  if (ev.key === '/') { ev.preventDefault(); APP.close(true); $('#find input') && $('#find input').focus(); }
+  else if ('12345'.includes(ev.key) && !stack.length) APP.go(TABS[ev.key - 1]);
+  else if (stack.length && ev.key === 'Tab') { /* the page behind is inert, so Tab stays in the leaf */ }
+});
+document.addEventListener('keydown', ev => { const d = { ArrowRight: 1, ArrowLeft: -1 }[ev.key], tabs = $$('nav a'), i = tabs.indexOf(document.activeElement); if (!d || i < 0) return; ev.preventDefault(); const n = tabs[(i + d + tabs.length) % tabs.length]; APP.go(n.getAttribute('href').slice(1)); n.focus(); });
+document.addEventListener('click', ev => { const a = ev.target.closest('nav a, .logo'); if (a) { ev.preventDefault(); APP.go(a.getAttribute('href').slice(1)); } });
+// Back, Forward, or an address typed by hand. The step that is left is remembered first, while it is still on the screen.
+const travel = () => { const [v, a] = read(location.hash), n = history.state && history.state.n; if (v === view && a === arg && n === here) return; keep(); APP.close(true); view = v; arg = a;
+  if (n == null) { for (let i = here + 1; i <= top; i++) kept.delete(i); top = ++here; try { history.replaceState({ n: here }, ''); } catch (e) { /* fine without */ } } else here = n;
+  APP.draw(); outside(); const k = n == null ? null : kept.get(here), b = scroller(); if (b) b.scrollTop = k ? k.y : 0; const f = k && sameAs(k.spot); if (f) f.focus({ preventScroll: true }); else arrive(!TABS.includes(v)); };
+addEventListener('popstate', travel); addEventListener('hashchange', travel);
+let sized = 0, wide = innerWidth; addEventListener('resize', () => { if (phone.matches && innerWidth === wide) return; wide = innerWidth; cancelAnimationFrame(sized); sized = requestAnimationFrame(APP.draw); });     // a phone's keyboard and its address bar change only the height: nothing is drawn again under a thumb
+
+// ---------- somebody else's changes ----------
+// They are drawn as they come, but never under a hand that is typing: then they wait until the box is left.
+const writing = () => { const e = document.activeElement; return !!e && /^(TEXTAREA|INPUT)$/.test(e.tagName) && !e.closest('#find') && !/^(checkbox|radio)$/.test(e.type); };
+APP.busy = () => acting || writing();
+const redraw = why => { if (playing) return; if (why !== 'own' && (writing() || acting)) { owed = true; return; } APP.draw(); if (stack.length) drawLeaf(false); };
+document.addEventListener('focusout', () => setTimeout(() => { if (owed && !writing()) redraw('late'); }, 200));
+// What is typed is kept until it is sent, through a reload and a lost sign-in. A box asks for it with data-keep="its own name".
+document.addEventListener('input', ev => { const k = ev.target.dataset && ev.target.dataset.keep; if (k) typed(k, ev.target.value); });
+
+/** draws the page and an open panel again, now */
+APP.redraw = () => { APP.draw(); if (stack.length) drawLeaf(false); };
+
+APP.boot = () => {
+  M.on(redraw); playing = true; M.refresh('own'); playing = false; const old = modern(location.hash); if (old) try { history.replaceState(history.state, '', location.pathname + location.search + old); } catch (e) { /* fine without */ }
+  [view, arg] = read(location.hash); try { history.replaceState({ n: 0 }, ''); } catch (e) { /* fine without */ } APP.draw(); outside();
+  // With the leaf open, the wheel moves the leaf wherever the pointer is, also over its own heading. In Week and Bills it moves the page, also from the row above it.
+  addEventListener('wheel', ev => { const b = stack.length ? $('#leaf .leaf-body') : $('.view:not([hidden]) :is(.wk,.ah,.bl,.pg)'); if (b && !b.contains(ev.target) && !ev.target.closest('#find')) b.scrollTop += ev.deltaY; }, { passive: true });
+  document.addEventListener('scroll', ev => { if (ev.target.classList && ev.target.classList.contains('leaf-body')) $('#leaf').classList.toggle('under', ev.target.scrollTop > 2); }, true);
+  if (document.fonts) document.fonts.ready.then(() => { if (!writing()) APP.draw(); });
+  document.documentElement.dataset.ready = '1';
+};

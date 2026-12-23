@@ -1,0 +1,341 @@
+// Everything tucked away, each drawn in the side leaf. PLACES[id](arg) returns { title, sub, tone, html, after(el) }; the facts all come from M.
+// What a person has half typed or opened lives in drafts and open, so a redraw never loses it.
+import * as M from './m.js';
+import * as A from './act.js';
+import { KIT as K } from './kit.js';
+import { APP } from './app.js';
+import { can } from './can.js';
+import { typed } from './keep.js';
+import * as F from './fetched.js';
+const { esc, does, line } = K;
+const $ = (s, r) => (r || document).querySelector(s), $$ = (s, r) => [...(r || document).querySelectorAll(s)];
+// What is typed in any box here is kept until it is saved, also through a reload and a lost sign-in (keep.js).
+const mem = {}, drafts = new Proxy(mem, { get: (o, k) => k in o ? o[k] : typeof k === 'string' ? typed('d:' + k) || undefined : undefined, set: (o, k, v) => { o[k] = v; if (typeof v === 'string' || v == null) typed('d:' + k, v || ''); return true; }, deleteProperty: (o, k) => { delete o[k]; if (typed('d:' + k)) typed('d:' + k, ''); return true; } }), open = new Set(); let cur = null;
+const big = s => s.charAt(0).toUpperCase() + s.slice(1), you = who => who === M.me() ? 'You' : who, few = (n, one, many) => `${n} ${n === 1 ? one : many || one + 's'}`;
+const PLACES = APP.places;
+const place = (id, f) => { PLACES[id] = arg => { cur = { id, arg }; return f(arg); }; };
+
+// ---------- drawing the open leaf again when only this file's own state changed ----------
+// On a page of its own the same pieces stand outside the leaf: then the page is drawn again.
+const root = () => APP.leafOpen ? $('#leaf') : $('.view:not([hidden])');
+function again(focus) {
+  if (!APP.leafOpen) { APP.draw(); if (focus) land(focus); return; }
+  const el = $('#leaf'), p = PLACES[cur.id](cur.arg), body = $('.leaf-body', el), sub = $('.leaf-sub', el), y = body.scrollTop;
+  $('#leaf-title').innerHTML = p.title; if (sub) sub.innerHTML = p.sub || ''; body.innerHTML = p.html; body.scrollTop = y; if (p.after) p.after(el); if (focus) land(focus);
+}
+const land = sel => queueMicrotask(() => { const f = $(sel, root()); if (f) { f.focus({ preventScroll: true }); (f.closest('.p-add') || f).scrollIntoView({ block: 'nearest' }); if (f.select && f.tagName === 'INPUT') f.select(); } });   // after the shell has put focus back
+const grow = t => { t.style.height = 'auto'; t.style.height = t.scrollHeight + 2 + 'px'; };
+// A long name steps down the scale until it takes no more than `lines` lines.
+const fit = (sizes, lines, sel) => el => { const h = $(sel || '#leaf-title', el); if (h) for (const s of sizes) { h.style.fontSize = `var(--${s})`; if (h.offsetHeight <= parseFloat(getComputedStyle(h).fontSize) * .97 * lines) break; } $$('textarea', el).forEach(grow); };
+const whole = t => esc(t).replace(/e-cigarettes?/gi, K.nb);                         // never broken at its hyphen
+const low = t => t.charAt(0).toLowerCase() + t.slice(1);
+const names = fit(['t5b', 't5', 't4'], 3);
+
+// ---------- words for deadlines and moves ----------
+const byWhen = j => { const d = M.due(j); return j.kind === 'check' ? `Heard ${M.when(j.start)}` : j.late ? `Until ${M.when(d.t)}` : `By ${M.when(d.t)}`; };
+// Somebody else's job is told, never ordered: "somebody is approving it", not "Approve it".
+const DOING = { file: 'filing it', late: 'filing it', fix: 'fixing the letter', write: 'writing it', approve: 'approving it', second: 'taking a second look', ask: 'asking for a hearing', vote: 'asking for a vote', position: 'choosing our position', check: 'saying if it was filed' };
+// A job for several leads that nobody has begun: "Ivy or Noa will write it".
+const WILL = { fix: 'will fix the letter', approve: 'will approve it', second: 'will take a second look', file: 'will file it', late: 'will file it', check: 'will say if it was filed', write: 'will write it', ask: 'will ask for a hearing', vote: 'will ask for a vote', position: 'will choose our position' }, isDoing = j => / or /.test(M.holder(j)) || M.asking(j) ? WILL[j.kind] : `is ${DOING[j.kind]}`;
+const dueBy = j => j.kind === 'check' ? `heard ${M.when(j.start)}` : `${j.late ? 'late, accepted until' : M.due(j).whose === 'team' ? (/approve|second/.test(j.kind) ? 'read it by' : 'send it by') : 'due'} ${M.when(M.due(j).t)}`, does2 = j => M.has(j) ? `<b>You</b>: ${low(todo(j))}` : `<b>${esc(M.holder(j))}</b> ${isDoing(j)}, ${dueBy(j)}`;
+const todo = j => { const d = M.due(j), t = M.kind(j).title; return j.kind === 'check' ? `${t} It was heard ${M.when(j.start)}` : j.late ? `${t}, accepted until ${M.when(d.t)}` : `${t} by ${M.when(d.t)}`; };
+const after = (j, bare) => { const d = M.due(j), cap = d.then ? `The Capitol’s deadline is ${M.when(d.then)}` : '';
+  return j.kind === 'check' ? '' : j.late ? 'Late, but the Capitol still accepts it' : M.asking(j) ? `${M.lost(j.bill) && !bare ? M.lostSays(j.bill) + '<br>' : ''}Or it stops${d.then ? ' ' + M.date(d.then) : ''}` : [M.isToday(j) ? big(M.left(d.t)) : '', cap].filter(Boolean).join('<br>'); };
+// A hearing in two lines, day then hour, in the words Next Up uses: "Hearing Wed 18 March", "3:00 PM, room 225".
+const heardDay = h => `Hearing ${M.dayOf(h.at) > 1 ? M.date(h.at) : M.day(h.at)}`, heardAt = h => `${M.time(h.at)}, ${esc(M.roomSay(h))}`;
+// A hearing to ask for is told by the last day it helps to ask. One we do not ask for (we oppose the bill, or have no position) is told by the day the bill stops without it.
+const nextWords = n => { const b = M.bill(n), a = M.answer(n), h = M.hearingsOf(n)[0], t = M.askDay(n), by = t != null ? M.date(t) : ''; return a.stopped ? (b.year < new Date().getFullYear() ? `Stopped in ${b.year}` : 'Stopped this year') : b.stage === 'law' ? 'It is law' : b.stage === 'governor' ? 'With the Governor' : b.stage === 'floor' ? 'No vote day set yet' : h ? `${heardDay(h)}, ${heardAt(h)}` : a.lost ? `${esc(a.lost)}${b.asked ? ', asked for a new one' : by ? `, ask for a new one by ${by}` : ''}` : b.stage === 'final' ? '' : a.refused ? a.refused : a.promised ? a.promised : a.heard ? a.heard : b.asked ? 'Asked, no answer yet' : by ? `No hearing yet, ask by ${by}` : a.needs ? `No hearing yet, stops ${a.needs}` : 'No hearing yet'; };
+const needs = n => { const b = M.bill(n), a = M.answer(n), t = M.askDay(n), it = a.heard ? 'a vote' : 'a hearing'; return b.position === 'm' || !a.needs || a.stopped ? '' : a.promised ? `The Capitol has not set it yet. Without one it stops ${a.needs}` : b.asked ? `${a.heard ? 'Asked for a vote, no answer yet. ' : ''}Without ${it} it stops ${a.needs}` : t != null ? `Ask for ${it} by ${M.date(t)}, or it stops ${a.needs}` : `Without ${it} it stops ${a.needs}`; };
+// Whose move it is, as a class. The coral comes from M.toneOf, so a bill is the same colour here as in every view.
+const TONE = { capitol: 'sea', mate: 'mate', stopped: 'p-still', watch: 'p-watch' };
+const coral = j => { const t = M.toneOf(j); return t === 'now' ? 'p-now' : t; };
+const toneOf = w => w.job ? coral(w.job) : TONE[w.tone];
+const leafTone = w => w.tone === 'watch' ? 'stopped' : w.tone !== 'yours' ? w.tone : { now: 'yours' }[M.toneOf(w.job)] || M.toneOf(w.job);
+
+K.next = nextWords; K.needs = needs; K.toneOf = toneOf; K.open = open; K.place = place; K.drafts = drafts; K.again = f => again(f); K.land = s => land(s); K.grow = grow;                             // the search uses the same words and colours
+
+// ---------- small shared pieces ----------
+const readBill = (n, words, cls) => { const b = M.bill(n), u = F.readUrl(b ? b.raw : F.outside(n) || {}); return u ? `<a class="${cls || 'p-line'}" href="${esc(u)}" target="_blank" rel="noopener">${words || 'Read the bill'}<span class="sr">, opens the Capitol’s site in a new tab</span>${line('out', 24)}</a>` : ''; };
+const h2 = t => `<h2 class="p-h">${t}</h2>`;
+// What opens something ends in a small chevron that never leaves its last word.
+const go = '<svg class="p-go-i" width="20" height="20" viewBox="0 0 32 32" aria-hidden="true"><path d="M12.500 8.500 20 16l-7.500 7.500" fill="none" stroke="currentColor" stroke-width="3.400" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+const ends = t => { const w = t.split(' '), z = w.pop(); return `${esc(w.join(' '))} ${K.nb(esc(z) + go)}`; };
+const billLink = n => `<button type="button" class="p-go" ${does('leaf', 'bill', n)}>${esc(M.bill(n).name)}, ${K.nb(`<b>${esc(n)}</b>${go}`)}</button>`;
+const committeeLink = (c, i) => `<button type="button" class="p-go" ${does('leaf', 'committee', c)}>${ends(i ? 'with ' + M.committee(c).name : M.committee(c).full)}</button>`;
+// By when: a clock for today, a page of the calendar for a later day, as in Next Up.
+const page = t => { const [wd, n] = M.date(t).split(' '); return `<svg class="p-cal" viewBox="0 0 92 100" aria-hidden="true"><path d="M0 30V18A18 18 0 0 1 18 0H74A18 18 0 0 1 92 18V30Z" style="fill:var(--ink)"/><path d="M0 30H92V82A18 18 0 0 1 74 100H18A18 18 0 0 1 0 82Z" fill="#fff"/><text x="46" y="22" style="font-size:19px;fill:#fff">${wd}</text><text x="46" y="83" style="font-size:52px;fill:var(--ink);letter-spacing:-.03em">${n}</text></svg>`; };
+// A slice under an hour is too thin to print both its hours on.
+const pic = (t, size) => M.dayOf(t) <= 0 ? K.clock(t, size || 112, !size && t - M.now() >= 1) : page(t);
+// One of our bills as a row, in the colour of whose move it is. The whole row opens it.
+function row(n) {
+  const w = M.whose(n), a = M.answer(n), s = w.job ? does2(w.job) : nextWords(n) || a.where;
+  return `<button type="button" class="p-row ${toneOf(w)}" ${does('leaf', 'bill', n)}><span class="p-name">${K.named(n)}</span><span>${s}</span>${line('next', 24)}</button>`;
+}
+const hearingRow = h => `<button type="button" class="p-row sea" ${does('leaf', 'hearing', h.id)}><b class="p-name">${heardDay(h).replace('Hearing ', '').replace(/^t/, 'T')}, ${heardAt(h)}</b><span>${h.bills.map(n => K.named(n)).join('<br>')}</span>${line('next', 24)}</button>`;
+// Copying: the number itself is the button. The two sheets turn into a tick.
+const told = t => t ? `<p class="p-need">${esc(t)}</p>` : '';
+const SHEETS = '<svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 8.500h8.500a1.500 1.500 0 0 1 1.500 1.500v9a1.500 1.500 0 0 1-1.500 1.500H9A1.500 1.500 0 0 1 7.500 19v-9A1.500 1.500 0 0 1 9 8.500zM15.500 5.500V5A1.500 1.500 0 0 0 14 3.500H5A1.500 1.500 0 0 0 3.500 5v9A1.500 1.500 0 0 0 5 15.500" fill="none" stroke="currentColor" stroke-width="2.200" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+const copy = (text, what, shown) => `<button type="button" class="p-copy" ${does('copy', text)} aria-label="Copy ${esc(what)}">${shown ? `<span>${esc(text)}</span>` : ''}<i>${SHEETS}</i></button>`;
+const dial = p => p.replace(/[^\d+]/g, '');
+const contact = c => !c || !(c.phone || c.email) ? '<p class="p-none">No phone or email is listed yet.</p>' : `<div class="p-call">${c.phone ? `<p class="p-phone">${APP.phone.matches ? `<a href="tel:${esc(dial(c.phone))}">${esc(c.phone)}</a>` : copy(c.phone, 'the phone number ' + c.phone, true)}</p>` : ''}${c.email ? `<p>${APP.phone.matches ? `<a href="mailto:${esc(c.email)}">${esc(c.email)}</a>` : copy(c.email, 'the email address ' + c.email, true)}</p>` : ''}${c.room ? `<p class="p-room">Room ${esc(String(c.room).replace(/^(conference )?room\s*/i, ''))}</p>` : ''}</div>`;
+// ---------- notes of talks with legislators ----------
+// Each says who said it, in their name; who of us was there and when; and the bill, unless it stands on that bill. Your own can be changed.
+const legLink = id => !M.legislator(id) ? '<span>not listed yet</span>' : `<button type="button" class="p-go" ${does('leaf', 'legislator', id)}><b>${ends(M.legislator(id).name)}</b></button>`;
+const notesOf = (list, where) => list.length ? `<ul class="p-notes">${list.map(t => open.has('edit:' + t.id) ? `<li>${talkBox('edit:' + t.id, { note: t })}</li>` : `<li>${where === 'leg' ? '' : `<p class="p-says">${legLink(t.leg)}</p>`}<p>${esc(M.saidNote ? M.saidNote(t) : t.text)}</p><p class="p-by">${esc(M.noteBy(t))}${t.bill && where !== 'bill' ? `, <button type="button" class="p-go" ${does('leaf', 'bill', t.bill)}>${esc(t.bill)}</button>` : ''}</p>${M.canEditNote(t) ? `<button type="button" class="p-pen" aria-label="Change this note" ${does('editnote', t.id)}>${line('pen', 28, 2.6)}</button>` : ''}</li>`).join('')}</ul>` : '';
+// The days a chair can have meant: the next working days, up to the last one that still helps.
+const days = b => [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].map(d => d * 24 + 12).filter(t => !/^(Sat|Sun)/.test(M.date(t))).filter(t => !b.needs || M.dayOf(t) <= M.dayOf(b.needs)).slice(0, 5);
+const pastDays = () => [0, -1, -2, -3, -4, -5, -6, -7].map(d => [d, d === 0 ? 'today' : d === -1 ? 'yesterday' : M.date(d * 24 + 12)]);
+// One box for every note. What was said comes first; the line under it is a sentence whose parts can be changed: "You talked with Rep. a legislator today, about SB 2175".
+//   ctx.note: change this one   ctx.leg: on a legislator   ctx.bill: on a bill   ctx.code: on a committee
+function talkBox(key, ctx) {
+  const t = ctx.note, get = (k, d) => drafts[`${key}:${k}`] != null ? drafts[`${key}:${k}`] : d, v = drafts[key] != null ? drafts[key] : t ? t.text : '';
+  const b = ctx.bill && M.bill(ctx.bill), codes = b ? b.at : ctx.code ? [ctx.code] : [], people = [...new Set(codes.map(c => M.committee(c).chairId).concat(...codes.map(c => M.committee(c).members)))].filter(Boolean), id = String(get('leg', t ? t.leg : ctx.leg || people[0] || '')), l = M.legislator(id); if (!l) return '<p class="p-none">Its committee is not listed yet. You can write a note on a legislator’s own page.</p>';
+  const live = M.season().over ? M.bills() : M.live(), near = live.filter(x => x.at.some(c => l.on.includes(c))), bills = [...new Set(near.concat(live).map(x => x.number).concat(t && t.bill || []))];        // those before them now come first, but anyone can speak about any bill
+  const pickOne = (k, label, now, opts) => `<select data-draft="${esc(`${key}:${k}`)}" aria-label="${label}">${opts.map(([val, say]) => `<option value="${esc(val)}"${String(val) === String(now) ? ' selected' : ''}>${esc(say)}</option>`).join('')}</select>`;
+  const chairs = codes.map(c => M.committee(c).chairId), promise = b && chairs.includes(id) && !M.hearingsOf(ctx.bill).length && !b.heard && b.stage !== 'final' && !b.promised;
+  return `<div class="p-add"><textarea rows="2" data-draft="${esc(key)}" aria-label="${t ? 'The note' : 'A note the team can see'}" placeholder="What did ${ctx.leg ? esc(l.name) : codes.length === 1 ? esc(M.legislator(people[0]).name) : 'they'} say?">${esc(v)}</textarea><div class="p-send"><p class="p-talk">${(M.DEMO && !t ? pickOne('who', 'Who talked with them', get('who', M.me()), [[M.me(), 'You']].concat(M.people().filter(p => p !== M.me()).map(p => [p, p]))) : 'You')} talked with ${ctx.leg || t ? esc(l.name) : pickOne('leg', 'Which legislator', id, people.map(p => [p, `${M.legislator(p).name}${chairs.includes(p) ? ', chair' : ''}`]))} ${pickOne('at', 'When', get('at', t ? M.dayOf(t.at) : 0), pastDays().concat(t && M.dayOf(t.at) < -7 ? [[M.dayOf(t.at), M.date(t.at)]] : []))}${b ? '' : ` about ${pickOne('bill', 'Which bill', get('bill', t ? t.bill || '' : ''), [['', 'no bill']].concat(bills.map(n => [n, `${n}, ${M.nameOf(n)}`])))}`}</p>${promise ? `<button type="button" class="p-tick" aria-pressed="${!!drafts[key + ':promise']}" ${does('promise', key)}><i>${line('tick', 22, 4)}</i>A hearing is promised</button><button type="button" class="p-tick p-no" aria-pressed="${!!drafts[key + ':refused']}" ${does('refused', key)}><i>${line('tick', 22, 4)}</i>They said no</button>${drafts[key + ':promise'] ? `<div class="p-which p-days" role="group" aria-label="For which day, if they said"><span>For which day?</span>${days(b).map(x => `<button type="button" aria-pressed="${drafts[key + ':day'] === x}" ${does('promiseday', key, x)}>${M.date(x).split(' ').slice(0, 2).join(' ')}</button>`).join('')}</div>` : ''}` : ''}${t ? `<button type="button" class="btn small second" ${does('editnote', t.id)}>Cancel</button>` : ''}<button type="button" class="btn small main" ${does('talk', key, JSON.stringify({ leg: ctx.leg || (t && t.leg) || people[0], bill: ctx.bill || null, note: t ? t.id : null }))}>${t ? 'Save the change' : 'Save for the team'}</button></div></div>`;
+}
+const fold = (key, label, html) => { const on = open.has(key); return `<div class="p-fold"><button type="button" class="p-line" aria-expanded="${on}" data-key="${esc(key)}" ${does('unfold', key)}>${label}${line('down', 24)}</button>${on ? `<div class="p-in">${html()}</div>` : ''}</div>`; };
+
+// ---------- a bill ----------
+// M.journey puts every stopped bill in the second chamber; the ones that stopped where they started are put right here until it does.
+const stops = b => { const l = M.journey(b); return l; };
+// The way through the Capitol is itself a field: flat where it began, round where the bill is now.
+const way = b => { const l = stops(b), at = l.findIndex(s => s.state === 'now' || s.state === 'stopped'); return `<ol class="p-way" style="--at:${at + 1}">${l.map(s => `<li class="${s.state}"${s.state === 'now' ? ' aria-current="step"' : ''}>${s.state === 'done' ? line('tick', 20, 3.6) : s.state === 'stopped' ? line('close', 20, 3.6) : ''}${esc(s.name)}<span class="sr">${{ done: ', done', now: ', here now', ahead: ', not yet', stopped: ', stopped here' }[s.state]}</span></li>`).join('')}</ol>`; };
+// The Capitol's side of a bill: when it is next heard and where, which committee, and how far it has come along its foot.
+function atCapitol(n) {
+  const b = M.bill(n), h = M.hearingsOf(n)[0], a = M.answer(n), final = b.stage === 'final';
+  const next = h ? `<button type="button" class="p-heard" ${does('leaf', 'hearing', h.id)}><span class="p-big">${heardDay(h)}<br>${heardAt(h)}</span>${line('next', 32)}</button>`
+    : `<div class="p-heard"><p class="p-big">${a.stopped ? esc(b.why || 'Stopped this year') : b.stage === 'law' ? 'It is law' : b.stage === 'governor' ? 'With the Governor' : b.stage === 'floor' ? 'Through its committees' : final ? 'In its last talks' : a.refused ? esc(a.refused) : a.promised ? esc(a.promised) : a.heard ? esc(a.heard) : b.asked ? 'Asked, no answer yet' : 'No hearing yet'}</p>${told(a.lost)}${needs(n) ? `<p class="p-need">${needs(n)}</p>` : ''}</div>`;
+  return `${next}${h && h.was ? told(M.movedFrom(h)) : ''}<div class="p-at">${final || !b.at.length || b.stage !== 'second' ? `<p>${esc(a.where)}</p>` : h ? `<p>${b.at.map((c, i) => i ? 'with ' + esc(M.committee(c).name) : esc(M.committee(c).full)).join(' ')}</p>` : b.at.map(committeeLink).join('')}</div>${way(b)}`;
+}
+// The same idea in the other chamber, in the colour of whose move it is there.
+const twin = n => { if (!M.bill(n)) return ''; const w = M.whose(n); return `<button type="button" class="p-row p-twin ${toneOf(w)}" ${does('leaf', 'bill', n)}><span class="p-name">The same bill in the ${/^S/.test(n) ? 'Senate' : 'House'}, <b class="num">${esc(n)}</b></span><b class="p-name">${w.job && w.job.kind === 'ask' ? (M.lost(n) ? 'Hearing cancelled' : 'No hearing yet') : nextWords(n)}</b><span>${esc(M.answer(n).where)}</span>${w.job ? `<span>${does2(w.job)}</span>` : ''}${line('next', 24)}</button>`; };
+const letterKey = (n, p) => p.draft.id;
+// One letter to a line: when, for whom, by whom.
+const sheet = (key, when, what, who) => `<button type="button" class="p-one-said" ${does('leaf', 'past', key)}><span>${esc(when)}</span> <b>${esc(what)}</b> ${who ? `<span>${esc(who)}</span>` : '<span></span>'}${line('next', 24)}</button>`;
+const nb = K.nb;
+// Do we have the votes: one line that leads to the page where everybody stands. Left out while nobody's stand is known.
+const votesLine = (n, several) => { const c = b => K.count && b && b.stage === 'second' && b.position && b.position !== 'm' ? K.count(n) : null, x = c(M.bill(n)), f = M.callFirst(n); return !x || x.none ? '' : `<div class="p-fold"><button type="button" class="p-line p-votes" ${does('page', 'bill', n)}><span>${several ? `${nb(esc(n))}, ` : ''}<b>${x.big} ${x.say}</b>${f ? `. Call ${nb(esc(M.legislator(f.id).name))} first` : ''}</span>${line('next', 24)}</button></div>`; };
+const votesOf = l => { const x = l.map(n => votesLine(n, l.length > 1)).join(''); return x ? `<div class="p-folds p-count">${x}</div>` : ''; };
+// The two things a bill needs from us: a position, and people who lead it. A name pressed again steps down.
+const choices = (n, side, lead) => { const b = M.bill(n); return !side && !lead ? '' : `<div class="p-pick">${side ? `<div>${b.position == null && b.about ? `<p class="p-about">${esc(b.about)}</p>` : ''}<p class="p-ask">Our position</p>${K.positions('position', n)}</div>` : ''}${lead ? `<div><p class="p-ask">Who leads it?${M.can.leads ? ' One person or several' : ''}</p>${K.people('togglelead', n, null, p => K.few(led(p).length, 'bill'), p => b.leads.includes(p))}${M.isLead(b) ? `<button type="button" class="btn small second p-down" ${does('unlead', n)}>Step down as lead</button>` : ''}</div>` : ''}</div>`; };
+place('bill', n => {
+  const b = M.bill(n); if (!b) return PLACES.untracked(n); if (can.leads === false || !M.DEMO) F.billTalks(b);
+  const w = M.whose(n), j = w.job, me = w.tone === 'yours', live = b.stage !== 'stopped', free = !b.leads.length && live && b.position !== 'm', siding = open.has('pos:' + n) || (b.position == null && live && !(me && j && j.kind === 'position')), picking = open.has('lead:' + n) || (free && !siding);
+  const move = !j ? '' : `<div class="p-move">${me ? pic(M.due(j).t) : ''}<div><p class="p-big">${me ? todo(j) : `${esc(M.holder(j))} ${isDoing(j)}`}</p><p class="p-then">${me ? after(j) : big(dueBy(j)) + (M.due(j).whose === 'team' && !M.asking(j) ? `. The Capitol’s deadline is ${M.when(j.cap)}` : '')}</p></div></div>${!me ? '' : j.kind === 'position' ? `${b.about ? `<p class="p-about">${esc(b.about)}</p>` : ''}${K.positions('position', n)}` : M.asking(j) && M.mailed(j.id) ? K.sent(j) : j.nodoc || (M.kind(j).out && j.kind !== 'check') ? K.main(j) : `<button type="button" class="btn main" ${does('job', j.id)}>${j.kind === 'check' ? 'Answer it' : 'Read the letter'}${line('next', 28)}</button>`}`;
+  const pick = choices(n, siding, picking);
+  const cap = w.tone === 'capitol' ? `<div class="p-cap">${atCapitol(n)}</div>` : '', top = pick + move + cap;
+  const now = j && j.d ? j : null, past = pastOf(b), years = [...new Set(past.map(p => p[1].slice(0, 4)))].sort();
+  const history = () => { const l = F.history(b); return l === null ? '<p class="p-none" role="status">Getting it</p>' : !l || !l.length ? '<p class="p-none">Nothing is written down yet.</p>' : `<dl class="p-hist">${l.slice(0, 60).map(x => `<div><dt>${esc(big(M.dayOf(x.at) >= -1 ? M.when(x.at) : M.date(x.at)))}</dt><dd>${x.who ? `${esc(you(x.who))}: ` : ''}${esc(x.text)}</dd></div>`).join('')}</dl>`; };
+  // The letter after this one: which committee, and by when it will be wanted if the bill gets that far.
+  const next = b.stage === 'second' && M.nextStop(b) && b.position && b.position !== 'm' ? !can.early ? `<p class="p-one-said p-next p-plain"><span>Next letter</span> <b>${esc(M.stopName(M.nextStop(b)))}</b> <span>Made when a hearing is set</span></p>` : `<button type="button" class="p-one-said p-next" ${does('leaf', 'early', n)}><span>Next letter</span> <b>${esc(M.stopName(M.nextStop(b)))}</b> <span>${b.early ? `${K.tickOn(20)}Open the draft` : 'Start it'}</span>${line('next', 24)}</button>` : '';
+  const lead = b.leads.length ? esc(M.leadSays(b)) : 'Nobody leads', own = M.isLead(b), fol = M.follows(b);
+  return {
+    page: ['bill', n], tell: live && b.tracked !== false ? n : null, title: `${whole(b.name)}${b.stage === 'stopped' ? '' : ` <button type="button" class="p-pen" data-key="${esc('name:' + n)}" aria-label="Change the short name" aria-expanded="${open.has('name:' + n)}" ${does('unfold', 'name:' + n)}>${line('pen', 32, 2.6)}</button>`}`, tone: leafTone(w), after: names,
+    sub: `${open.has('name:' + n) ? `<form class="p-form" data-form="rename" data-a="${esc(n)}"><input data-draft="name:${esc(n)}" aria-label="Short name" maxlength="80" value="${esc(drafts['name:' + n] != null ? drafts['name:' + n] : b.name)}"><button type="submit" class="btn small main">Save</button></form>` : ''}<span class="p-facts"><b class="num">${esc(n)}</b>${live && b.position != null ? `<button type="button" class="p-lead" data-key="pos" aria-expanded="${siding}" aria-label="${M.POSITION[b.position]}, change our position" ${does('pickpos', n)}>${M.POSITION[b.position]}${line('down', 24)}</button>` : `<span>${M.POSITION[b.position]}</span>`}${!live && !b.leads.length ? '' : `<button type="button" class="p-lead" data-key="lead" aria-expanded="${picking}" aria-label="${lead}, change who leads" ${does('picklead', n)}>${lead}${line('down', 24)}</button>`}</span>${live && !own ? `<span class="p-mine">${`${picking ? '' : `<button type="button" class="btn small second" ${does('lead', n, M.me())}>Lead this bill</button>`}<button type="button" class="btn small second" aria-pressed="${fol}" ${does('follow', n)}>${fol ? `Following${line('tick', 24, 3.4)}` : 'Follow'}</button>`}</span>` : ''}${b.position != null && b.about ? `<span class="p-what">${esc(b.about)}</span>` : ''}`,
+    html: `${top ? `<div class="p-top">${top}</div>` : ''}${w.tone === 'capitol' ? '' : `<div class="p-box p-cap ${b.stage === 'stopped' ? 'p-still' : 'sea'}">${atCapitol(n)}</div>`}${b.twins.filter(t => t.bill).slice(0, 2).map(t => twin(t.bill)).join('')}${votesOf([n])}
+      ${past.length || now || next ? `${h2(years.length > 1 ? `Testimony, ${years[0]} to ${years[years.length - 1]}` : 'Testimony')}<div class="p-said-list">${next}${now ? sheet(n + '|now', 'Now', K.band(now).text.replace(/\.$/, '').replace(new RegExp(`^${M.me()}\\b`), 'You')) : ''}${past.map(p => sheet(letterKey(n, p), p[4] ? 'Today' : p[5] || p[1], M.committee(p[0]).full, `${p[3] ? p[3] + ', ' : ''}${you(p[2])}`)).join('')}</div>` : ''}
+      ${b.stage === 'stopped' ? '' : h2('Talks with legislators') + notesOf(M.notesOn(n), 'bill') + talkBox('talk:' + n, { bill: n })}
+      <div class="p-folds"><div class="p-fold"><button type="button" class="p-line" ${does('tellteam', n)}>Tell the team something${line('next', 24)}</button></div>${b.issues.slice(0, 3).map(i => `<div class="p-fold"><button type="button" class="p-line" ${does('page', 'issue', i.slug || M.slug(i.name))}>All ${whole(i.name)} bills${line('next', 24)}</button></div>`).join('')}<div class="p-fold">${readBill(n)}</div>${fold('history:' + n, 'History', history)}</div>`,
+  };
+});
+
+// ---------- a bill we do not track ----------
+place('untracked', n => {
+  if (M.bill(n)) return PLACES.bill(n);                                                  // tracked a moment ago: the same leaf is now the bill's own
+  const f = F.outside(n), num = String(n).replace(/ of \d+$/, ''); if (f === null) return { title: esc(num), tone: 'stopped', html: '<div class="p-top"><p class="p-none" role="status">Looking for it</p></div>' };
+  if (!f) return { title: esc(num), tone: 'stopped', html: `<div class="p-top"><p class="p-big">There is no bill with this number</p><p>Check the number, or look for a word from its title.</p></div>` };
+  const cs = f.committee ? String(f.committee).split(/[\/,]/) : [];
+  return { title: whole(M.titled(f)), tone: 'stopped', after: names, sub: `${f.description ? `${esc(f.description)}<br>` : ''}<span class="p-facts"><b class="num">${esc(num)}</b>${cs.length ? `<span>${esc(M.stopName(cs))}</span>` : ''}</span>`,
+    html: `<div class="p-top"><p class="p-big">Not on our list</p><button type="button" class="btn main" ${does('track', n)}>Add it to our list${line('plus', 28)}</button></div><div class="p-folds"><div class="p-fold">${readBill(n)}</div></div>` };
+});
+
+// ---------- a letter from this year or an earlier one ----------
+// The next committee's letter, begun early: the last one, ready to change. from: an earlier letter somebody chose to start from instead.
+const from = {};
+const nextText = b => from[b.number] && from[b.number].text || M.starter(b);
+place('early', n => { const b = M.bill(n), to = M.stopName(M.nextStop(b) || b.at);
+  return { title: `Letter to ${esc(to)}`, tone: 'none', sub: `${K.named(n)}<br>${from[n] ? `It starts from the ${from[n].year} letter${from[n].num !== n ? `, ${esc(from[n].num)}` : ''}. Change what you need.` : b.early ? 'Your draft, saved with the bill.' : 'A sample to begin with. Change what you need.'}${M.hearingsOf(n)[0] ? ` Needed if the bill passes ${M.dayOf(M.hearingsOf(n)[0].at) > 1 ? 'on ' : ''}${M.day(M.hearingsOf(n)[0].at)}.` : ' Needed if the bill gets a hearing.'}`, after: names,
+    html: `<div class="p-doc"><div class="paper"><p class="p-docname">${K.named(n)}</p>${nextText(b).map((t, i) => { const key = `early:${n}:${i}`; return `<div class="p-edit"><textarea rows="1" data-draft="${esc(key)}" aria-label="Paragraph ${i + 1}">${esc(drafts[key] != null ? drafts[key] : t)}</textarea></div>`; }).join('')}<p class="p-from">${esc(M.me())}, HIPHI</p></div></div>${foot(b.early && !from[n] ? 'Save the changes' : 'Save the draft', 'keepearly', n)}` };
+});
+// This year's first, newest on top, then earlier years.
+function pastOf(b) { return b.past; }
+place('past', key => {
+  if (/\|now$/.test(key)) { const n = key.slice(0, -4), j = M.jobsFor(n).find(x => x.d); return j ? { title: 'Testimony now', tone: 'stopped', sub: K.named(n), html: `<div class="p-top p-under"></div>${K.letter(j)}` } : { title: 'It moved on', tone: 'leaf', sub: K.named(n), html: '' }; }
+  const x = M.pastLetter(key); if (!x) return { title: 'Not here any more', tone: 'stopped', html: '' };
+  const n = x.bill, b = M.bill(n), p = x.past, l = pastOf(b), older = l[l.indexOf(p) + 1], doc = K.web(p.doc), pdf = K.web(p.url), text = can.words ? M.template(b) : null, choose = open.has('reuse:' + key), fit2 = M.bills().filter(z => M.nextLetter(z.number)).sort((q, z) => (z.issue === b.issue) - (q.issue === b.issue) || M.isLead(z) - M.isLead(q));
+  const facts = [['Committee', M.committee(p[0]).full], ['Position then', M.POSITION[b.position]], ['Filed', p[5]], ['By', p[2] === M.me() ? 'You' : p[2]]], ways = `${!M.DEMO && doc ? `<a class="btn main" href="${esc(doc)}" target="_blank" rel="noopener">Read it in Google Docs${K.out(32)}</a>` : ''}${pdf ? `<a class="btn ${!M.DEMO && doc ? 'second' : 'main'}" href="${esc(pdf)}" target="_blank" rel="noopener">See it as filed${K.out(32)}</a>` : ''}`;
+  return { title: esc(p[1]), tone: 'leaf', sub: `Testimony, ${esc(b.name)}, <b class="num">${esc(x.num)}</b>`, after: fit(['t7'], 1),
+    html: `<div class="p-top p-under"></div>${text ? `<div class="paper p-letter"><div class="p-reuse">${choose ? `<label class="p-ask" for="reuse-for">For which bill?</label><select id="reuse-for">${fit2.map(z => `<option value="${esc(z.number)}">${esc(z.number)}, ${esc(z.name)}</option>`).join('')}</select><button type="button" class="btn small main" ${does('reusefor', key)}>Start it${line('next', 24)}</button>` : `<button type="button" class="btn main" ${does('reuse', key)}>Use this for a new letter${line('next', 28)}</button>`}</div><div class="band quiet"><span>${p[2] === M.me() ? 'You' : esc(p[2])} wrote it for ${esc(M.committee(p[0]).full)}. The words here are a sample</span></div>${text.map((t, i) => `<div class="p-para"><p>${esc(t)}</p>${copy(t, 'paragraph ' + (i + 1))}</div>`).join('')}</div>` : `<div class="p-pretend"><dl>${facts.map(([k, v]) => `<div><dt>${k}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl></div>`}${ways ? `<div class="acts">${ways}</div>` : text ? '' : '<p class="p-none">No Google Doc or filed copy is linked to it.</p>'}${older ? `<div class="p-said-list p-older">${sheet(letterKey(n, older), 'Earlier', M.committee(older[0]).full, older[5] || older[1])}</div>` : ''}` };
+});
+
+// ---------- hearings and committees ----------
+place('hearing', id => {
+  const h = M.hearing(id); if (!h) return { title: 'It was moved', tone: 'stopped', sub: 'This hearing is not on the calendar any more. The bill says where it stands now.', after: names, html: '' }; const past = h.at < M.now(), d = M.day(h.at), said = /^to/.test(d) ? big(d) + ', ' : '';
+  if (h.cancelled) return { title: 'Cancelled', tone: 'stopped', sub: `<span class="p-when">It was ${said ? d + ', ' : ''}${M.date(h.at)}, ${M.time(h.at)}, ${esc(M.roomSay(h))}</span><br>${esc(M.stopName(h.by))}`, after: fit(['t6'], 1), html: `<div class="p-top"></div>${h2(h.bills.length > 1 ? 'Our bills' : 'Our bill')}<div class="p-list">${h.bills.map(row).join('')}</div>` };
+  return { title: big(M.time(h.at)), tone: 'sea', sub: `<span class="p-when">${past ? 'It was ' : ''}${said}${M.date(h.at)}, ${esc(M.roomSay(h))}</span><br>${h.decision ? 'For decision only. ' : ''}${past ? '' : h.due > M.now() ? `Testimony is due ${M.when(h.due)}` : 'Testimony is late now, but accepted until it starts'}${h.was ? `<br>${esc(M.movedFrom(h))}` : ''}`, after: fit(['t7'], 1),
+    html: `<div class="p-top"><div class="p-chairs${h.by.length > 1 ? '' : ' p-one'}">${h.by.map(c => { const x = M.committee(c); return `<div class="p-chair"><p class="p-name">${committeeLink(c)}</p><p>Chair, ${legLink(x.chairId)}</p>${contact(M.legislator(x.chairId))}</div>`; }).join('')}</div>${h.stream && K.web(h.stream.url) ? `<a class="btn p-live" href="${esc(h.stream.url)}" target="_blank" rel="noopener">${esc(h.stream.label)}<span class="sr">, opens YouTube in a new tab</span>${line('play', 28)}</a>` : ''}${K.web(h.notice) ? `<a class="btn p-live" href="${esc(h.notice)}" target="_blank" rel="noopener">The Capitol’s notice<span class="sr">, opens in a new tab</span>${line('out', 28)}</a>` : ''}</div>${h2(h.bills.length > 1 ? 'Our bills' : 'Our bill')}<div class="p-list">${h.bills.map(row).join('')}</div>${votesOf(h.bills)}` };
+});
+// Who sits there: a row each, with what we know of them.
+const seat = (code, id, i) => { const l = M.legislator(id), n = M.notesAbout(t => t.leg === id).length; return `<button type="button" class="p-one-said" ${does('leaf', 'legislator', id)}><span>${M.committee(code).chairId === id ? 'Chair' : M.committee(code).vice === id ? 'Vice chair' : 'Member'}</span> <b>${esc(l.name)}</b> <span>${n ? few(n, 'note') : ''}</span>${line('next', 24)}</button>`; };
+place('committee', code => {
+  const c = M.committee(code); if (c.chairId) F.legTalks(c.chairId); const hs = M.hearings().filter(h => h.by.includes(code)), bs = M.bills().filter(b => b.at.includes(code) && b.stage !== 'stopped');
+  return { title: esc(c.full), tone: 'sea', sub: `Chair, ${legLink(c.chairId)}`, after: names,
+    html: `<div class="p-top p-one">${contact(M.legislator(c.chairId))}</div>${c.chairId ? `${h2('Talks with the chair')}${notesOf(M.notesAbout(t => t.leg === c.chairId), 'leg')}${talkBox('talk:' + code, { leg: c.chairId })}` : ''}${h2('Members')}<div class="p-said-list">${c.members.map((id, i) => seat(code, id, i)).join('')}</div>${hs.length ? `${h2('Hearings coming')}<div class="p-list">${hs.map(hearingRow).join('')}</div>` : ''}${bs.length ? `${h2('Our bills there')}<div class="p-list">${bs.map(b => row(b.number)).join('')}</div>` : ''}` };
+});
+// Any legislator, whether they chair something or not. The committee they lead comes first.
+const rank = (c, id) => { const i = M.committee(c).members.indexOf(id); return i < 0 ? 9 : Math.min(i, 2); };
+// From a person's panel to their page: what is yours to ask them, and where they stand.
+const theirs = id => { const r = M.raise(id), x = r.asks.find(a => a.job && M.has(a.job) && !a.done), n = r.asks.length + r.votes.length + r.rest.length, to = html => `<div class="p-fold"><button type="button" class="p-line" ${does('page', 'legislator', id)}><span>${html}</span>${line('next', 24)}</button></div>`;
+  return !n ? '' : `<div class="p-folds p-count">${x ? to(`<b>Yours: ask for a ${x.vote ? 'vote' : 'hearing'} on ${nb(esc(x.bill.number))}</b> ${nb('by ' + M.when(x.by))}`) : ''}${to(`<b>Where they stand</b> on ${n === 1 ? 'our bill' : `our ${n} bills`}`)}</div>`; };
+place('legislator', id => {
+  const l = M.legislator(id); if (!l) return { title: 'Not on the list', tone: 'stopped', sub: 'This legislator is not in the tracker’s list for this session.', after: names, html: '' }; F.legTalks(id); const bs = M.bills().filter(b => b.stage !== 'stopped' && b.at.some(c => l.on.includes(c)));
+  return { page: ['legislator', id], title: esc(l.name), tone: 'sea', sub: `<span class="p-when">${esc(M.roleOf(l))}</span><br>${esc([l.town, l.island].filter(Boolean).join(', '))}`, after: names,
+    html: `<div class="p-top p-one">${contact(l)}</div>${theirs(id)}${h2('Notes')}${notesOf(M.notesAbout(t => t.leg === id), 'leg')}${talkBox('talk:' + id, { leg: id })}${h2('Committees')}<div class="p-said-list">${l.on.slice().sort((a, b) => rank(a, id) - rank(b, id)).map(c => `<button type="button" class="p-one-said" ${does('leaf', 'committee', c)}><span>${M.committee(c).chairId === id ? 'Chair' : M.committee(c).vice === id ? 'Vice chair' : 'Member'}</span> <b>${esc(M.committee(c).full)}</b> <span></span>${line('next', 24)}</button>`).join('')}</div>${bs.length ? `${h2('Our bills there')}<div class="p-list">${bs.map(b => row(b.number)).join('')}</div>` : ''}` };
+});
+
+// ---------- what the team tells one another ----------
+// The messages on one bill, oldest first as people talk, and the box to answer. Names after @ stand out; your own last one can be taken back.
+const atNames = t => esc(t).replace(new RegExp(`@(${M.people().join('|')})\\b`, 'gi'), m => `<b>${m}</b>`);
+const talkOf = (n, few) => { const l = M.talk(n), show = few && l.length > few ? l.slice(-few) : l; return `${l.length ? `<ol class="p-tell">${show.map(t => `<li class="${t.who === M.me() ? 'own' : ''}"><p class="p-by">${esc(M.saidBy(t))}</p><p>${atNames(t.text)}</p>${t.who === M.me() ? `<button type="button" class="p-back" ${does('untell', t.id)}>Take it back</button>` : ''}</li>`).join('')}</ol>` : ''}`; };
+const sayBox = n => { const k = 'say:' + n, v = drafts[k] || '', b = M.bill(n), l = [...new Set(b.leads.concat(b.followers, M.talk(n).map(t => t.who), M.people()))].filter(p => p !== M.me()), named = M.namedIn(v), part = (v.match(/@(\w*)$/) || [])[1], all = l.filter(p => part ? p.toLowerCase().startsWith(part.toLowerCase()) : !named.includes(p)); return `<div class="p-add p-say"><textarea rows="2" data-draft="${esc(k)}" aria-label="A message to the team on this bill" placeholder="Tell the team">${esc(v)}</textarea><div class="p-send"><div class="p-who" role="group" aria-label="Name someone">${all.map(p => `<button type="button" ${does('naming', n, p)}>@${esc(p)}</button>`).join('')}</div><button type="button" class="btn small main" ${does('tell', n)}>Send</button></div></div>`; };
+K.talkOf = talkOf; K.sayBox = sayBox;
+place('told', n => { const l = M.talk(n).filter(t => t.to.includes(M.me()) && t.who !== M.me()), t = l[l.length - 1], more = M.unread().filter(x => x.bill !== n);
+  return { page: ['bill', n], title: t ? `${esc(t.who)} wrote to you` : 'For the team', tone: 'none', sub: K.named(n), after: names, html: `${talkOf(n)}${sayBox(n)}${more.length ? `<div class="p-folds"><div class="p-fold"><button type="button" class="p-line" ${does('word')}>${more.length} more for you${line('next', 24)}</button></div></div>` : ''}` }; });
+// Pieces the pages of a bill, a person and an issue share with the leaf.
+Object.assign(K, { notesOf, talkBox, choices, twin, pastOf, letterKey, sheet, does2, todo, after, isDoing, dueBy, big, whole, billLink, legLink, committeeLink, copy, contact, pic, page, stops, SHEETS, you, fit, fold, heardDay, heardAt, few, readUrl: F.readUrl });
+
+// ---------- the team ----------
+const led = p => M.working().filter(b => M.isLead(b, p));
+const people = (n, skip) => K.people('newlead', n, skip, p => K.few(led(p).length, 'bill'));
+// The work is behind, not the person: each says what was missed, what is left of the time, and offers one press.
+const nudge = (j, wide) => M.has(j) ? `<button type="button" class="btn ${wide ? 'main' : 'small second'}" ${does('job', j.id)}>${wide ? `Open it${line('next', 28)}` : 'Open it'}</button>` : j.nudged ? `<p class="${wide ? 'btn ' : ''}p-did" tabindex="-1" data-nudged="${esc(j.id)}">${wide ? `Nudged on Slack${K.tick(32)}` : `${K.tickOn(28)}<b>Nudged</b>`}</p>` : `<button type="button" class="btn ${wide ? 'main' : 'small second'}" ${does('nudge', j.id)}${wide ? '' : ` aria-label="Nudge ${esc(M.holder(j))}"`}>${wide ? `Nudge ${esc(M.others(j)[0] || '')} on Slack${line('next', 28)}` : 'Nudge'}</button>`;
+const leftOf = j => M.isToday(j) ? ', ' + M.left(j.cap) : `, due ${M.when(j.cap)}`;
+const UNDONE = { write: 'Not finished yet', ask: 'Nobody has asked yet', vote: 'Nobody has asked yet', position: 'Not chosen yet' };
+// Somebody behind may be busy with something due sooner: that is said too, so nobody chases the wrong bill.
+const sooner = j => (M.others(j).length > 1 ? [] : M.mine(M.who(j))).filter(x => x !== j && !x.behind && M.isToday(x) && M.due(x).t < j.cap)[0];
+const late = (j, i) => `<${i ? 'li' : 'div'} class="p-late mate${i ? '' : ' p-first'}">${pic(j.cap, i ? 72 : 88)}<div><h2 class="p-big">${M.has(j) ? 'You' : esc(M.holder(j))}</h2><p class="p-left2"><b>${/ or /.test(M.holder(j)) && j.who !== M.me() ? UNDONE[j.kind] : big(DOING[j.kind])}${leftOf(j)}</b></p><p>${billLink(j.bill)}</p><p>${esc(M.whyBehind(j))}</p>${sooner(j) ? `<p>Due sooner, by ${M.when(M.due(sooner(j)).t)}:<br>${billLink(sooner(j).bill)}</p>` : ''}</div>${nudge(j, !i)}</${i ? 'li' : 'div'}>`;
+place('team', () => {
+  const l = M.behind(), wait = M.letters('all').filter(r => /approve|second/.test(r.job.kind));
+  return { title: l.length ? `${few(l.length, 'job')} ${l.length > 1 ? 'are' : 'is'} behind` : 'Nobody is behind', tone: l.length ? 'mate' : 'leaf', after: fit(['t5b'], 1),
+    html: `${l.length ? `<div class="p-top">${late(l[0], 0)}</div>` : ''}${l.length > 1 ? `<ol class="p-lates">${l.slice(1).map((j, i) => late(j, i + 1)).join('')}</ol>` : ''}${wait.length ? `<div class="p-folds p-count"><div class="p-fold"><button type="button" class="p-line" ${does('approvals')}><span><b>${few(wait.length, 'letter')} ${wait.length > 1 ? 'wait' : 'waits'} for approval</b>, ${nb(esc(wait[0].bill))}${wait.length > 1 ? ' first' : ''}</span>${line('next', 24)}</button></div></div>` : ''}${h2('Everyone')}<div class="names">${M.people().map(p => K.person(p, does('leaf', 'person', p), `${K.jobsOf(p)}, leads ${led(p).length}`)).join('')}</div>` };
+});
+place('person', p => {
+  if (!M.people().includes(p)) return { title: esc(p), tone: 'stopped', html: '' }; const l = M.mine(p), has = l.map(j => j.bill), k = led(p), also = k.filter(b => !has.includes(b.number)), me = p === M.me();
+  const job = j => `<li class="p-job ${coral(j)}"><div><h2>${M.kind(j).title}</h2><p class="p-name"><button type="button" class="cover" ${me ? does('job', j.id) : does('leaf', 'bill', j.bill)}>${K.named(j.bill)}</button></p><p><b>${byWhen(j)}</b>${j.behind && !me ? `<br>${esc(M.whyBehind(j))}` : ''}</p></div>${j.behind && !me ? nudge(j) : line('next', 24)}</li>`;
+  return { title: esc(p), tone: me ? 'yours' : 'mate', sub: `${l.length ? few(l.length, 'job') + ' waiting' : 'Nothing waiting'}, leads ${k.length ? few(k.length, 'bill') : 'no bills'}`, after: fit(['t7'], 1),
+    html: `${l.length || also.length ? '' : '<div class="p-top"></div>'}${l.length ? `<ul class="p-list">${l.map(job).join('')}</ul>` : ''}${also.length ? `${h2(`${me ? 'You' : esc(p)} ${l.length ? 'also ' : ''}lead${me ? '' : 's'}`)}<div class="p-list">${also.map(b => row(b.number)).join('')}</div>` : ''}` };
+});
+place('nolead', () => {
+  // A bill given a lead stays where it was, in green, until the leaf is closed, so nothing slides out from under the hand.
+  const l = M.noLead(), at = l.find(b => open.has('for:' + b.number)) || l[0], all = M.bills().filter(b => l.includes(b) || (b.leads.length && open.has('led:' + b.number))), led1 = b => `<li><button type="button" class="p-row leaf" ${does('leaf', 'bill', b.number)}><span class="p-name">${K.named(b.number)}</span><span><b>${esc(M.leadsOf(b))}</b> ${b.leads.length > 1 || M.isLead(b) ? 'lead' : 'leads'} it</span>${K.tick(28)}</button></li>`;
+  return { title: l.length ? `${few(l.length, 'bill')} nobody leads` : 'Every bill has a lead', tone: l.length ? 'stopped' : 'leaf', after: l.length ? el => { fit(['t5'], 1)(el); fit(['t6', 't5b', 't5', 't4'], 3, '.p-free .at h2')(el); } : null,
+    html: !l.length ? `<div class="p-list">${[...new Set(M.logOf().filter(e => e.led && M.bill(e.bill) && M.bill(e.bill).leads.length).map(e => e.bill))].map(n => `<button type="button" class="p-row p-still" ${does('leaf', 'bill', n)}><span class="p-when">${esc(M.leadsOf(M.bill(n)))}</span><span class="p-name">${K.named(n)}</span>${line('next', 24)}</button>`).join('')}</div>` : `<ul class="p-free">${all.map(b => b.leads.length ? led1(b) : b === at ? `<li class="at"><h2 class="p-big" tabindex="-1">${whole(b.name)}</h2><p class="p-facts"><button type="button" class="p-go" ${does('leaf', 'bill', b.number)}><b class="num">${esc(b.number)}${go}</b></button><span>${esc(M.place(b))}</span><span>${nextWords(b.number)}</span></p>${people(b.number)}</li>` : `<li><button type="button" class="p-row p-still" ${does('leadfor', b.number)}><span class="p-name">${K.named(b.number)}</span><span>Choose a lead</span>${line('down', 24)}</button></li>`).join('')}</ul>` };
+});
+
+// ---------- the stand-ins for what a main button opens ----------
+const mail = j => M.mail(j).join('\n\n');
+const foot = (label, verb, id) => `<div class="p-foot"><button type="button" class="btn main" ${does(verb, id)}>${label}${line('tick', 32)}</button></div>`;
+place('outside', id => {
+  const j = M.job(id), k = j && M.kind(j), e = M.logOf().slice().reverse().find(x => x.job === id), b = M.bill(j ? j.bill : e ? e.bill : id);
+  if (!b) return { title: 'Somebody has done this', tone: 'leaf', html: '' };
+  if (!j || !k.out || !M.has(j)) { return { title: e ? esc(e.done || 'Done') : 'Done', tone: 'leaf', sub: `${K.named(b.number)}<br>The team can see it.`, html: `<button type="button" class="btn small second" ${does('close')}>Close</button>` }; }
+  const name = K.named(j.bill);
+  if (k.out === 'capitol') return { title: 'The Capitol’s testimony page', tone: 'none', sub: 'A stand-in. Nothing is really sent.', after: names,
+    html: `<div class="p-pretend"><dl><div><dt>Bill</dt><dd>${name}</dd></div><div><dt>Committee</dt><dd>${esc(M.committee(j.code).full)}</dd></div><div><dt>Position</dt><dd>${M.POSITION[b.position]}</dd></div><div><dt>From</dt><dd>${esc(M.me())}, HIPHI</dd></div><div><dt>${j.late ? 'Accepted late until' : 'Due'}</dt><dd>${M.when(j.cap)}</dd></div><div><dt>Letter</dt><dd>${esc(j.bill)} testimony</dd></div></dl></div>${foot('I have filed it', 'finish', id)}` };
+  // The email, to change first. Gmail opens it in its own tab; whether it was sent, only the person can say.
+  if (k.out === 'email') { const to = M.chairsTo(b), key = 'mail:' + id, text = drafts[key] != null ? drafts[key] : mail(j), sent = M.mailed(id);
+    return { title: to.length > 1 ? 'Email both chairs' : `Email ${esc(to[0].name)}`, tone: 'none', sub: `${K.named(j.bill)}`, after: names,
+      html: `<div class="p-pretend p-mail"><dl><div><dt>To</dt><dd>${esc(to.map(l => l.email).join(', '))}</dd></div><div><dt>About</dt><dd>${esc(M.subject(j))}</dd></div></dl><textarea data-draft="${esc(key)}" aria-label="The message">${esc(text)}</textarea></div><div class="p-foot p-two">${sent ? '<p class="p-ask">Did you send it?</p>' : ''}<a class="btn ${sent ? 'second' : 'main'}" href="${esc(M.gmail(j, text))}" data-gmail="${esc(id)}" target="_blank" rel="noopener" ${does('mailed', id)}>${sent ? 'Open it again' : 'Open it in Gmail'}${K.out(32)}</a><button type="button" class="btn ${sent ? 'main' : 'second'}" ${does('finish', id)}>${k.second}${line('tick', 32)}</button><button type="button" class="p-line p-copy" data-do="copymail" data-a="${esc(id)}">Copy the message<i>${SHEETS}</i></button></div>` }; }
+  const text = M.letter(j) || [], c = j.comment;
+  return { title: 'The Google Doc', tone: 'none', sub: 'A stand-in for practice. On the real tracker the letter opens in Google Docs.', after: names,
+    html: `<div class="p-doc"><div class="paper"><p class="p-docname">${name}</p><dl class="p-head">${M.head(j.bill).map(([t, x]) => `<div><dt>${t}</dt><dd>${esc(x)}</dd></div>`).join('')}</dl>${j.wrote !== undefined ? `<div class="comment">${esc(K.band(j).text)}</div>` : ''}${text.map((t, i) => { const key = `doc:${id}:${i}`, hot = c && c.para === i; return `<div class="p-edit${hot ? ' hot' : ''}"><textarea rows="1" data-draft="${esc(key)}" aria-label="Paragraph ${i + 1}">${esc(drafts[key] != null ? drafts[key] : t)}</textarea>${hot ? `<div class="comment"><b>${esc(c.by)}</b> ${esc(c.text)}</div>` : ''}</div>`; }).join('')}<p class="p-from">${esc(j.by)}, HIPHI</p></div></div>${foot(k.second, 'sendletter', id)}` };
+});
+
+// Which control in the leaf something is, so it can be found again after a redraw.
+const KEYS = 'button, a, input, textarea, select';
+const spot = e => { const l = $('#leaf'); return e && l.contains(e) && e.id !== 'leaf-title' ? { i: $$(KEYS, l).indexOf(e), d: e.dataset.nudged ? 'nudge' : e.dataset.do, a: e.dataset.nudged || e.dataset.a, b: e.dataset.b } : null; };
+const same = s => s.d && $$(KEYS, $('#leaf')).find(e => e.dataset.do === s.d && e.dataset.a === s.a && e.dataset.b === s.b);
+
+// ---------- what the buttons here do ----------
+const V = APP.verbs;
+// The same control again after a change, even when others came or went; or the one named.
+const stay = async (fn, next) => { const was = spot(document.activeElement), e = await APP.change(fn, { stay: true }); if (next && e) land(next); else { const f = was && same(was); if (f) f.focus({ preventScroll: true }); } return e; };
+K.stay = stay;
+const box = k => `[data-draft="${CSS.escape(k)}"]`, letGo = key => Object.keys(mem).concat(['', ':who', ':leg', ':at', ':bill'].map(x => key + x)).forEach(k => { if (k === key || k.startsWith(key + ':')) delete drafts[k]; });
+Object.assign(V, {
+  unfold: key => { const on = !open.has(key); on ? open.add(key) : open.delete(key); again(on && key.startsWith('name:') ? '.p-form input' : `[data-key="${CSS.escape(key)}"]`); },
+  pickpos: n => { const k = 'pos:' + n, on = !open.has(k); on ? open.add(k) : open.delete(k); if (APP.leafOpen) $('.leaf-body').scrollTop = 0; again('[data-key=pos]'); },
+  // Chosen: the choice folds away again, and says what it now is.
+  position: async (n, p) => { const v = p === 'm' ? 'm' : +p, at = APP.leafOpen || APP.view === 'bill'; if (!at) return APP.change(() => A.position(n, v), { stay: true, tell: true }); const had = open.has('pos:' + n); open.delete('pos:' + n); const e = await stay(() => A.position(n, v), K.placing ? null : '[data-key=pos]'); if (!e && had) { open.add('pos:' + n); again(); } },
+  togglelead: (n, who) => { if (M.can.leads) open.add('lead:' + n); else open.delete('lead:' + n); return stay(() => M.bill(n).leads.includes(who) ? A.unlead(n, who) : A.lead(n, who)); },
+  lead: (n, who) => stay(() => A.lead(n, who || M.me()), '[data-key=lead]'),
+  unlead: n => { open.delete('lead:' + n); return stay(() => A.unlead(n, M.me()), '[data-do=lead]'); },
+  follow: n => stay(() => A.follow(n, !M.follows(M.bill(n))), '[data-do=follow]'),
+  track: n => stay(() => A.track(n, F.outside(n)), '#leaf-title'),
+  // From Next Up: the bill, with the cursor in the box for what was said.
+  answer: n => { APP.leaf('bill', n); land(box('talk:' + n)); },
+  picklead: n => { const k = 'lead:' + n, on = !open.has(k); on ? open.add(k) : open.delete(k); if (APP.leafOpen) $('.leaf-body').scrollTop = 0; again('[data-key=lead]'); },
+  newlead: async (n, who) => { open.delete('lead:' + n); open.delete('for:' + n); open.add('led:' + n); const list = cur && cur.id === 'nolead', e = await stay(() => A.lead(n, who)); if (e) land(list ? (M.noLead().length ? '.p-free .at h2' : '#leaf-title') : '[data-key=lead]'); },
+  leadfor: n => { [...open].filter(k => k.startsWith('for:')).forEach(k => open.delete(k)); open.add('for:' + n); again('.p-free .at h2'); },
+  nudge: id => stay(() => A.nudge(id), `[data-nudged="${CSS.escape(id)}"]`),
+  promise: key => { mem[key + ':promise'] = !mem[key + ':promise']; mem[key + ':refused'] = false; again('.p-tick'); },
+  refused: key => { mem[key + ':refused'] = !mem[key + ':refused']; mem[key + ':promise'] = false; again('.p-tick.p-no'); },
+  promiseday: (key, t) => { mem[key + ':day'] = mem[key + ':day'] === +t ? false : +t; again(`[data-do=promiseday][data-b="${t}"]`); },
+  editnote: id => { const k = 'edit:' + id, on = !open.has(k); if (on) open.add(k); else { open.delete(k); letGo(k); } again(on ? box(k) : `[data-do=editnote][data-a="${CSS.escape(id)}"]`); },
+  // A note. What was typed goes only once it is saved.
+  talk: async (key, ctx) => {
+    const c = JSON.parse(ctx), get = k => drafts[`${key}:${k}`], old = c.note && M.state().notes.find(t => t.id === c.note), promised = mem[key + ':promise'] ? mem[key + ':day'] || true : false, refused = !!mem[key + ':refused'], text = String(drafts[key] != null ? drafts[key] : old ? old.text : '').trim(); if (!text && !promised && !refused) return land(box(key));
+    const said = { text, leg: get('leg') || c.leg, who: get('who') || (old ? old.who : M.me()), at: get('at') != null ? get('at') * 24 + 12 : old ? old.at : M.now(), bill: c.bill || (get('bill') != null ? get('bill') || null : old ? old.bill : null) };
+    const e = old ? await stay(() => A.editNote(old.id, said)) : await stay(() => A.note(Object.assign(said, { promised, refused }))); if (!e) return; letGo(key); if (old) open.delete(key); again(old ? `[data-do=editnote][data-a="${CSS.escape(old.id)}"]` : box(key));
+  },
+  // The next letter, begun early (practice copy). A letter begun from an old one stays open: you came for the new one, not to go back to the old.
+  keepearly: async n => { const b = M.bill(n), said = nextText(b).map((x, i) => { const d = drafts[`early:${n}:${i}`]; return d == null ? x : d; }), reused = !!from[n], e = await APP.change(() => A.early(n, said), { stay: true }); if (!e) return; said.forEach((x, i) => delete drafts[`early:${n}:${i}`]); delete from[n]; if (reused) { again(); land('#leaf-title'); } else APP.back(); },
+  // An earlier letter as the start of a new one: into the letter being written now, or into the next one. A bill with no letter to come asks for which bill.
+  reuse: async (key, to) => {
+    const x = M.pastLetter(key), b = to || x.bill, how = M.nextLetter(b); if (!how) { open.add('reuse:' + key); return again('.p-reuse select'); }
+    const text = M.template(M.bill(b)); open.delete('reuse:' + key); if (how === 'now') { const e = await stay(() => A.reuse(b, text)); if (e) APP.leaf('outside', M.jobsFor(b).find(j => j.kind === 'write').id); return; }
+    Object.keys(mem).forEach(k => { if (k.startsWith(`early:${b}:`)) delete drafts[k]; }); from[b] = { text, year: x.year, num: x.num }; APP.leaf('early', b);
+  },
+  reusefor: (key, b, el) => { const s = el.closest('.p-reuse').querySelector('select'); if (s.value) V.reuse(key, s.value); else s.focus(); },
+  // Word for a teammate: the page of the bill, with the cursor where it is written.
+  tellteam: n => { if (APP.views.bill && V['bp-tell']) { APP.open('bill', n); queueMicrotask(() => V['bp-tell'](n)); } else APP.leaf('told', n); },
+  tell: async n => { const k = 'say:' + n, t = (drafts[k] || '').trim(); if (!t) return land(box(k)); const e = await stay(() => A.tell(n, t)); if (e) { delete drafts[k]; again(box(k)); } },
+  untell: id => stay(() => A.untell(id), '[data-draft^="say:"]'),
+  approvals: () => { APP.go('bills', null, 'testimony'); if (V.billsby) V.billsby('all'); },
+  // A name goes in after what is typed.
+  naming: (n, p) => { const k = 'say:' + n; drafts[k] = `${(drafts[k] || '').replace(/@\w*$/, '').replace(/\s*$/, '')} @${p}${p ? ' ' : ''}`.trimStart(); again(); const f = $(box(k), root()); if (f) { f.focus({ preventScroll: true }); f.setSelectionRange(f.value.length, f.value.length); } },
+  word: () => { const t = M.unread()[0]; if (!t) return; if (APP.leafOpen) APP.close(true); APP.leaf('told', t.bill); A.seen(t.bill); },
+  sendletter: async id => { const j = M.job(id), t = M.letter(j), said = t && t.map((x, i) => { const d = drafts[`doc:${id}:${i}`]; return d == null ? x : d; }); if (said && said.some((x, i) => x !== t[i])) { const e = await APP.change(() => A.letter(id, said), { stay: true }); if (!e) return; } if (t) t.forEach((x, i) => delete drafts[`doc:${id}:${i}`]); V.finish(id); },
+  copymail: (id, b, el) => V.copy($(box('mail:' + id)).value, b, el),
+  copy: async (text, b, el) => {
+    let ok = false; try { await navigator.clipboard.writeText(text); ok = true; } catch (e) { const t = document.createElement('textarea'); t.value = text; t.style.cssText = 'position:fixed;opacity:0'; el.after(t); t.select(); ok = document.execCommand('copy'); t.remove(); el.focus({ preventScroll: true }); }
+    const i = $('i', el), was = el.was || (el.was = i.innerHTML); i.innerHTML = ok ? `${line('tick', 24, 3.4)}<b>Copied</b>` : '<b>Could not copy</b>'; el.classList.add('did'); APP.say(ok ? 'Copied' : 'Could not copy'); clearTimeout(el.t); el.t = setTimeout(() => { i.innerHTML = was; el.classList.remove('did'); }, 4000);
+  },
+});
+document.addEventListener('input', ev => { const k = ev.target.dataset && ev.target.dataset.draft; if (!k) return; drafts[k] = ev.target.value; if (ev.target.tagName === 'TEXTAREA') grow(ev.target);
+  if (k.startsWith('say:')) { const w = ev.target.closest('.p-say').querySelector('.p-who'), t = document.createElement('div'); t.innerHTML = sayBox(k.slice(4)); w.innerHTML = t.querySelector('.p-who').innerHTML; }      // the names offered follow what is typed after @
+  if (k.startsWith('mail:')) { const a = $('[data-gmail]'); if (a) a.href = M.gmail(M.job(a.dataset.gmail), ev.target.value); }           // Gmail gets the words as they are now
+});
+document.addEventListener('submit', ev => { const f = ev.target; if (f.dataset.form !== 'rename') return; ev.preventDefault(); const n = f.dataset.a, name = $('input', f).value.trim(); open.delete('name:' + n); delete drafts['name:' + n]; if (name && name !== M.bill(n).name) return stay(() => A.rename(n, name), `[data-key="${CSS.escape('name:' + n)}"]`); again(`[data-key="${CSS.escape('name:' + n)}"]`); });
+document.addEventListener('keydown', ev => {
+  // In a note or a message Enter saves, and Shift with Enter starts a line, as in the talking points. While a name is half typed after @, Enter puts in the first one offered.
+  const own = ev.target.tagName === 'TEXTAREA' && /^(talk|say|edit):/.test(ev.target.dataset.draft || '');
+  if (own && ev.key === 'Enter' && !ev.shiftKey && !ev.isComposing) { ev.preventDefault(); ev.stopImmediatePropagation(); const box = ev.target.closest('.p-add'), part = (ev.target.value.match(/@(\w*)$/) || [])[1], name = ev.target.dataset.draft.startsWith('say:') && part != null && !M.people().includes(part) && $('.p-who button', box), b = name || $('.btn.main', box); return b && b.click(); }
+  if (ev.key === 'Enter' && (ev.metaKey || ev.ctrlKey) && !APP.leafOpen && ev.target.closest('.p-add')) { ev.preventDefault(); const b = ev.target.closest('.p-add').querySelector('.btn.main'); return b && b.click(); }
+  if (!APP.leafOpen || !cur) return; const typing = /^(INPUT|TEXTAREA)$/.test(ev.target.tagName);
+  if (ev.key === 'Enter' && (ev.metaKey || ev.ctrlKey) && ev.target.closest('.p-add')) { ev.preventDefault(); return $('.p-add .btn').click(); }
+  if (cur.id !== 'sort' || typing || ev.metaKey || ev.ctrlKey || ev.altKey) return; const all = $$('.p-three button'); if (!all.length) return;
+  if ('123'.includes(ev.key)) { ev.preventDefault(); all[ev.key - 1].focus({ preventScroll: true }); all[ev.key - 1].click(); }
+  const d = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[ev.key]; if (d) { ev.preventDefault(); const i = all.indexOf(document.activeElement); all[i < 0 ? 0 : (i + d + 3) % 3].focus({ preventScroll: true }); }
+});
+// Back and Undo return to the very place the person was: same scroll, same control. (Belongs in app.js; wrapped here so that file stays as it is.)
+const trail = [], { leaf, back, undo } = APP; let last = null;
+const goto = s => (s && (same(s) || $$(KEYS, $('#leaf'))[s.i]) || $('#leaf-title')).focus({ preventScroll: true });
+document.addEventListener('focusin', ev => { last = spot(ev.target) || last; });
+APP.leaf = (id, arg) => { if (APP.leafOpen) trail.push({ y: $('.leaf-body').scrollTop, at: spot(document.activeElement) || last }); else trail.length = 0; leaf(id, arg); };
+APP.back = () => { const t = trail.pop(); back(); if (t && APP.leafOpen) { $('.leaf-body').scrollTop = t.y; goto(t.at); } };
+APP.undo = n => { const was = last; const e = undo(n); Promise.resolve(e).then(() => { if (APP.leafOpen && !$('#leaf').contains(document.activeElement)) goto(was); }); return e; };
+// Closing the leaf folds what was opened; typed words stay.
+new MutationObserver(() => { if ($('#leaf').hidden) { open.clear(); Object.keys(from).forEach(k => delete from[k]); cur = K.placing = null; } }).observe($('#leaf'), { attributes: true, attributeFilter: ['hidden'] });
