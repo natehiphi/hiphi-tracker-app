@@ -4,7 +4,7 @@
 //          It lives beside the practice copy's other changes, in this tab, and is empty on the real tracker.
 import { S, DEMO, savePractice } from '../staff6/data.js';
 const K = 'nextup_practice', read = (s, k) => { try { return JSON.parse(s.getItem(k) || 'null'); } catch { return null; } }, write = (s, k, v) => { try { s.setItem(k, JSON.stringify(v)); } catch { /* a full or blocked store: kept for this visit only */ } };
-const EMPTY = { words: {}, read: {}, note: {}, begun: {}, given: {}, early: {}, promised: {}, nudged: {}, alerts: {}, wrote: {}, stands: {}, sorted: {} };
+const EMPTY = { words: {}, read: {}, note: {}, begun: {}, given: {}, early: {}, promised: {}, nudged: {}, alerts: {}, wrote: {}, stands: {}, sorted: {}, added: {}, removed: {} };
 export const store = Object.assign(JSON.parse(JSON.stringify(EMPTY)), DEMO ? read(sessionStorage, K) : null);
 export const saveStore = () => { if (!DEMO) return; write(sessionStorage, K, store); savePractice(); };
 const box = () => DEMO ? sessionStorage : localStorage, key = () => `nextup:${S.me?.id || 'nobody'}`;

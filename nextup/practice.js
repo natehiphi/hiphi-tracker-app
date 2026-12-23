@@ -6,7 +6,10 @@ import { S, DEMO, practiceKept } from '../staff6/data.js';
 import { store } from './keep.js';
 const MARK = 'hiphi8_practice_nolead', MARK2 = 'nextup_practice_open', NOLEAD = ['HB2444', 'SB3125'], has = k => { try { return sessionStorage.getItem(k) === '1'; } catch { return false; } }, set = k => { try { sessionStorage.setItem(k, '1'); } catch { /* every load is a fresh day */ } };
 export function practiceDay() {
-  if (!DEMO) return; asOf(); const find = n => S.bills.find(b => b.bill_number === n);
+  if (!DEMO) return;
+  // bills put on the list, or taken off it, before a reload
+  Object.values(store.added).forEach(r => { if (!S.bills.some(b => b.id === r.id)) S.bills.push(r); }); S.bills = S.bills.filter(b => !store.removed[b.id]);
+  asOf(); const find = n => S.bills.find(b => b.bill_number === n);
   if (!(practiceKept() && has(MARK))) { NOLEAD.map(find).filter(b => b && (S.assignments[b.id] || []).length === 1 && !(S.drafts[b.id] || []).length).forEach(b => { S.assignments[b.id] = []; }); set(MARK); }
   if (!(practiceKept() && has(MARK2))) { const b = undecided(); if (b) { b.position = null; } set(MARK2); }
 }

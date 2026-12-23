@@ -25,6 +25,12 @@ function tally(report) {
   return a && (n || /\bNoes?:\s*none/i.test(t)) ? [+a[1], n ? +n[1] : 0] : null;
 }
 
+/** what was decided on one bill at one hearing, in words, or '' when no report says so */
+export function outcome(h, n) {
+  const b = M.bill(n), ids = b ? h.rows.filter(r => r.bill_id === b.id).map(r => r.id) : [], o = Object.values(S.outcomes || {}).find(x => ids.includes(x.hearing_id) && x.outcome); if (!o) return '';
+  const v = tally(o.report), how = o.outcome === 'deferred' ? 'Put on hold' : o.outcome === 'passed_amended' ? 'Passed with changes' : /^passed/.test(o.outcome) ? 'Passed' : ''; return how && `${how}${v ? `, ${v[0]} to ${v[1]}` : ''}`;
+}
+
 // What one committee did with the bill, from its report, else from the line in the history.
 function decided(codes, rec, hist) {
   const mine = x => share(codesOf(x.committee), codes), now = Date.now();

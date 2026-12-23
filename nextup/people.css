@@ -148,7 +148,6 @@
   .pn-ask .p-go{min-height:44px}
   .pn-by{white-space:normal}
   .pn-do,.pn-more{grid-template-columns:minmax(0,1fr)}
-  .pn-do>.btn{justify-content:center}
   .pn-more>:last-child:nth-child(odd){grid-column:auto}.pn-more .pn-ask,.pn-more .pn-ask.mate{padding-left:16px}
   .pn-all{width:100%;justify-content:center;height:48px}
   .pn-add{min-height:44px}
@@ -157,3 +156,9 @@
   .pn-notes{padding:16px;border-radius:0 24px 24px 0}
   }
 }
+
+/* ---------- what was last heard from them ---------- */
+.pn-last{color:var(--quiet);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.pn-note1{display:grid;gap:2px;width:100%;margin:0 0 var(--s4);padding:var(--s2) 0;text-align:left;font-size:var(--t2);line-height:1.4;border-block:1px solid var(--line)}
+.pn-words{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+#v-legislators .lg-rest{margin:var(--s3) var(--gutter) var(--s5)}

@@ -44,7 +44,7 @@
 .ln.nobody i{background:none;box-shadow:inset 0 0 0 2px var(--ink)}
 .ln b{font-weight:650}
 .ln-nm{font-size:var(--t2);text-wrap:pretty}
-.ln-who.wide{grid-column:3/5}.ln-who.all{grid-column:3/6}
+.ln-job{display:contents}.ln-who.wide{grid-column:3/5}.ln-who.all{grid-column:3/6}
 .ln :is(.ln-due,.ln-hear){white-space:nowrap}
 .ln-hear{grid-column:5}
 .ln-hear.then b{font-weight:500}
@@ -165,7 +165,9 @@
 .ln{grid-template-columns:28px minmax(0,1fr);column-gap:8px;row-gap:2px;min-height:44px;padding:10px 0;font-size:var(--t1)}
 .ln i{grid-column:1;grid-row:1}
 .ln>span,.ln-who.wide,.ln-who.all{grid-column:2;white-space:normal}
+.ln-job{display:block}
 .ln+.ln::before{left:36px}
+.bd-counts~.bd-cols .bd-col:first-child h2{position:absolute;width:1px;height:1px;padding:0;overflow:hidden;clip-path:inset(50%)}.bd-counts~.bd-cols .bd-col:first-child{position:relative}.bd-counts~.bd-cols .bd-col:first-child h2+h3::before{display:none}
 .bl-go,.bl-page{min-height:44px}
 .bl-go{display:flex;width:max-content}
 .bl-watch+.bl-stop{margin-top:-20px}

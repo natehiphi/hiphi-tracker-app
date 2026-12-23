@@ -65,7 +65,7 @@ mark{background:color-mix(in srgb,var(--ink) 11%,transparent);color:inherit;font
 @media (max-width:999px){#v-bills .lt{
 grid-template-columns:minmax(0,1fr);row-gap:var(--s7);
 h1,.lt-also{margin-left:0}
-.lt-jump{display:inline-flex;align-items:center;width:auto;height:44px;margin-bottom:var(--s4)}
+.lt-jump{display:inline-flex;align-items:center;width:auto;height:44px;margin:var(--s2) 0 var(--s4)}
 .lt-open{grid-template-columns:minmax(0,1fr);padding:var(--s4);gap:var(--s3)}
 .lt-open-nm .p-go{min-height:44px}
 .lt-state{grid-template-columns:minmax(0,1fr);row-gap:var(--s2)}

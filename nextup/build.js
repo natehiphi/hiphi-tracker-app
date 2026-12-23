@@ -29,7 +29,7 @@ let cmtes = {}, legs = {};
 /** The members and chairs of one session only. Last session's rows stay in the tracker beside the new ones, and nobody may be asked for a hearing because of a chair they no longer hold. */
 export const posted = () => (db.committeeMembers || []).length > 0;
 function capitol() {
-  legs = {}; cmtes = {}; const dated = (db.committeeMembers || []).filter(m => m.session_year); if (dated.length) db.committeeMembers = db.committeeMembers.filter(m => !m.session_year || +m.session_year === +SESSION_YEAR);
+  legs = {}; cmtes = {}; const dated = (db.committeeMembers || []).filter(m => m.session_year); const year = Math.max(+SESSION_YEAR, ...dated.map(m => +m.session_year)); if (dated.length) db.committeeMembers = db.committeeMembers.filter(m => !m.session_year || +m.session_year === year);      // the newest list there is: new chairs are posted before the session opens
   (db.legislators || []).filter(l => l.active !== false).forEach(l => { legs[l.id] = { id: String(l.id), chamber: HOUSE[l.chamber], district: l.district, island: isleOf(l.chamber, l.district), town: plainName(l.places), name: `${l.chamber === 'S' ? 'Sen.' : 'Rep.'} ${l.name}`, last: String(l.sort_name || l.name).split(',')[0], sort: l.sort_name || l.name, phone: l.phone || '', email: l.email || '', room: l.room || '', photo: l.photo_url || '', page: l.capitol_url || '', on: [], chairs: null, chairsAll: [] }; });
   Object.values(db.committees || {}).forEach(c => { cmtes[c.code] = { code: c.code, chamber: HOUSE[c.chamber], name: plainName(c.name), full: `${HOUSE[c.chamber]} ${plainName(c.name)}`, chair: c.chair && !dated.length && posted() ? `${c.chamber === 'S' ? 'Sen.' : 'Rep.'} ${String(c.chair).replace(/^(rep\.|sen\.|representative|senator)\s+/i, '')}` : '', chairId: null, phone: '', email: '', members: [] }; });
   const rank = { chair: 0, vice_chair: 1 };
@@ -73,7 +73,7 @@ function billOf(raw, y, rowsOf) {
   b.short = b.name; b.issues = (db.billIssues || []).filter(x => x.bill_id === raw.id).map(x => (db.issues || []).find(i => i.id === x.issue_id)).filter(Boolean); b.issue = b.issues[0]?.name || null;
   if (stage === 'second' && st.hearingState === 'held') b.heard = { at: toT(st.hearing.scheduled_at), room: roomOf(st.hearing), by: at };
   if (stage === 'second' && st.hearingState === 'decided') b.decided = st.decided;
-  if (at.length && stage === 'second') { const a = chairAskOf(raw, code); if (a) { b.ask = { by: nameOfId(a.by), byId: a.by, at: toT(a.at), last: toT(new Date(a.last?.created_at || a.at).getTime()), answer: a.answer, partial: !!a.partial, missing: (a.missing || []).map(String), no: a.answer === 'said_no' ? saidNo(a.rows) : [], text: a.last?.body || '' }; const all = !a.partial;
+  if (at.length && stage === 'second') { const a = chairAskOf(raw, code); if (a) { b.ask = { by: nameOfId(a.by), byId: a.by, at: toT(a.at), last: toT(new Date(a.last?.created_at || a.at).getTime()), answer: a.answer, partial: !!a.partial, missing: (a.missing || []).map(String), each: eachSaid(a.rows), get no() { return Object.keys(this.each).filter(id => this.each[id].word === 'said_no'); }, text: a.last?.body || '' }; const all = !a.partial;
     b.promised = all && a.answer === 'will_schedule' ? store.promised[raw.id] || true : false; b.refused = a.answer === 'said_no'; b.asked = all && /^(asked|left_message)$/.test(a.answer); } }
   lazy(b, 'askT', () => { const a = st.deadline ? askBy(st) : null; return a ? { t: a.notice && !a.passed ? toT(a.at) : b.gate ? b.gate.t : null, notice: !!a.notice && !a.passed, passed: a.passed } : { t: b.gate ? b.gate.t : null, notice: false, passed: false }; });
   lazy(b, 'path', () => stage !== 'second' ? [] : pathwayStops(raw, st, db.counterparts || []).filter(x => x.state === 'next' && x.chamber === st.chamber).map(x => codesOf(x.committee)));
@@ -89,8 +89,8 @@ function billOf(raw, y, rowsOf) {
   b.early = can.early ? store.early[raw.id] || null : null;
   return b;
 }
-/** the chairs whose own last word was no */
-const saidNo = rows => { const last = new Map(); rows.forEach(n => last.set(String(n.legislator_id), n.answer)); return [...last].filter(([, w]) => w === 'said_no').map(([id]) => id); };
+/** each chair's own last word, when, and who of us heard it */
+const eachSaid = rows => { const o = {}; rows.forEach(n => { o[String(n.legislator_id)] = { word: n.answer || 'asked', at: toT(n.created_at), by: nameOfId(n.advocate_id) }; }); return o; };
 function whyOf(b) {
   const r = b.raw, m = /^(.*?)\s+(\d+)\/(\d+)\/(\d+)$/.exec(r.died_deadline || ''), where = b.at.length ? ` in ${b.chamber} ${together(b.at.map(c => cm(c).name))}` : '';
   if (r.stage === 'vetoed') return 'The Governor vetoed it'; if (r.status_text === 'Failed a vote' || /failed to pass/i.test(r.last_action || '')) return 'It lost a vote of the full House or Senate';

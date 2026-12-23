@@ -40,6 +40,9 @@ const keep = () => { const b = scroller(), e = came || spotOf(document.activeEle
 let leaving = false, wanted = false;
 const inLeaf = () => !!(history.state && history.state.leaf), stepIn = () => { if (inLeaf() || leaving) return; try { history.pushState({ n: here, leaf: true }, ''); } catch (e) { /* fine without */ } }, stepOut = () => { if (inLeaf() && !leaving) { leaving = true; history.back(); } };
 const push = () => { if (leaving) { wanted = true; return; } const h = '#' + write(view, arg), over = inLeaf(); if (location.hash === h) return stepOut(); try { for (let i = here + 1; i <= top; i++) kept.delete(i); top = ++here; history[over ? 'replaceState' : 'pushState']({ n: here }, '', h); } catch (e) { /* a locked-down frame: the page still opens */ } };
+// A job picked from the list is a step too: Back returns to the job before it, and does not leave the page.
+APP.picked = (was, id) => { if (inLeaf() || leaving) return; try { history.replaceState({ n: here, job: was }, ''); history.pushState({ n: here, job: id }, ''); } catch (e) { /* fine without */ } };
+const jobStep = () => { const j = history.state && history.state.n === here && view === 'next-up' && !stack.length && history.state.job; if (!j || !M.job(j) || j === APP.openJob) return; APP.openJob = j; APP.draw(); const b = scroller(); if (b) b.scrollTop = 0; };
 const outside = () => { document.title = `${called(view, arg)}, HIPHI`; };
 // The page before this one, if it was one of ours.
 APP.before = () => { const k = kept.get(here - 1); return k ? called(k.v, k.a) : null; };
@@ -57,7 +60,7 @@ APP.draw = () => {
   const v = APP.views[view]; if (v) v.draw($('#v-' + view)); owed = false;
 };
 // A teammate named you on a bill: one mark beside your name, until you have read it.
-const drawWord = () => { const l = M.unread(), w = $('#word'); w.hidden = !l.length; w.innerHTML = l.length ? `${KIT.line('say', 28, 2.6)}<b>${l.length}</b>` : ''; w.setAttribute('aria-label', l.length ? `${l.length} ${l.length === 1 ? 'message' : 'messages'} for you, from ${KIT.esc(M.list([...new Set(l.map(t => t.who))]))}` : 'No messages'); };
+const drawWord = () => { const l = M.unread(), w = $('#word'), f = $('#find-box'); w.hidden = !l.length; if (f) f.placeholder = l.length && innerWidth >= 1000 && innerWidth < 1360 ? 'Find' : 'Find or do anything'; w.innerHTML = l.length ? `${KIT.line('say', 28, 2.6)}<b>${l.length}</b>` : ''; w.setAttribute('aria-label', l.length ? `${l.length} ${l.length === 1 ? 'message' : 'messages'} for you, from ${KIT.esc(M.list([...new Set(l.map(t => t.who))]))}` : 'No messages'); };
 APP.go = (v, job, sub) => {                                                                   // open a view, and in Next Up a certain job
   if (job) { APP.openJob = job; A.open(job); }
   keep(); APP.close(true, true); const changed = v !== view; view = TABS.includes(v) ? v : 'next-up'; arg = sub || null; push();
@@ -108,14 +111,16 @@ APP.change = async (fn, how) => {
   try { e = await patient(M.hold(fn)); } catch (x) { clearTimeout(wait); acting = false; if (b && b.removeAttribute) b.removeAttribute('aria-busy'); M.refresh('own'); APP.trouble(x); return null; }
   clearTimeout(wait); acting = false; if (b && b.removeAttribute) b.removeAttribute('aria-busy'); if (!e) { M.refresh('own'); return null; }
   const play = view === 'next-up' && !how.stay && how.moment && APP.views['next-up'].play;
-  if (play) { APP.close(true); playing = true; try { play(how.moment, how.job, () => { M.commit(e); playing = false; return e; }); } finally { playing = false; } if (phone.matches && !APP.views[view].resting()) APP.undoLine(e); }
+  if (play) { APP.close(true); playing = true; try { play(how.moment, how.job, () => { M.commit(e); playing = false; return e; }); } finally { playing = false; } if (e.more || phone.matches && !APP.views[view].resting()) APP.undoLine(e); }      // more: not all of it was done, which the card alone does not say
   else { M.commit(e); if (!e.quiet || how.tell) APP.undoLine(e); }
   APP.rest(how.moment ? 700 : 250); if (e.say) APP.say(e.say); return e;
 };
 /** What went wrong, in words, in the place where a change is told. Nothing was changed: the page has already gone back to what is saved. */
 APP.trouble = x => {
   const off = navigator.onLine === false, lost = /failed to fetch|networkerror|load failed|abort|timed? ?out/i.test(x && x.message || ''), out = x && (x.status === 401 || /jwt|not authenticated|session/i.test(x.message || ''));
-  if (!x?.plain) console.error(x); 
+  if (!x?.plain) console.error(x);
+  // The database's own refusals, and the ones data.js words itself, say why. Trying again would not help, so they are shown as they are.
+  const why = x && !x.plain && (x.code === 'P0001' || (x.constructor === Error && !x.code && !lost)) && /^\p{Lu}.*\S$/su.test(x.message || '') ? x.message : x?.code === '42501' && !out ? 'The tracker does not let you do this. Nothing was changed.' : ''; if (why) return line(/[.!?]$/.test(why) ? why : `${why}.`, { bad: true });
   // The answer was lost, and with it whether it was saved. So nothing is claimed: the tracker is read again, and the page shows what is there.
   if (lost && !off && APP.again) { line('The connection broke. Looking up what was saved.', { bad: true, stay: true }); APP.again().then(ok => line(ok ? 'The connection broke for a moment. The page now shows what was saved, so look before you do it again.' : 'The tracker is not answering. Reload the page to see whether it was saved.', { bad: true, stay: !ok, reload: !ok })); return; }
   line(x?.unsent ? 'You are offline. It was not saved. Try again when you are back.' : off ? 'You went offline before the tracker answered. When you are back, the page shows what was saved.' : x?.plain ? x.message : out ? 'You have been signed out. Reload the page and sign in: what you typed is kept.' : 'That did not go through. Try again.', { bad: true });
@@ -192,7 +197,7 @@ const travel = () => {
   if (leaving) { leaving = false; if (wanted) { wanted = false; push(); } else if (stack.length) stepIn(); return; }
   if (stack.length && !inLeaf() && history.state && history.state.n === here) { if (stack.length < 2) return APP.close(); APP.back(); return stepIn(); }
   if (inLeaf() && !stack.length) return history.back();                 // forward, to a panel that is closed: there is nothing to show
-  const [v, a] = read(location.hash), n = history.state && history.state.n; if (v === view && a === arg && n === here) return; keep(); APP.close(true); view = v; arg = a;
+  const [v, a] = read(location.hash), n = history.state && history.state.n; if (v === view && a === arg && n === here) return jobStep(); keep(); APP.close(true); view = v; arg = a;
   if (n == null) { for (let i = here + 1; i <= top; i++) kept.delete(i); top = ++here; try { history.replaceState({ n: here }, ''); } catch (e) { /* fine without */ } } else here = n;
   APP.draw(); outside(); const k = n == null ? null : kept.get(here), b = scroller(); if (b) b.scrollTop = k ? k.y : 0; const f = k && sameAs(k.spot); if (f) f.focus({ preventScroll: true }); else arrive(!TABS.includes(v)); };
 addEventListener('popstate', travel); addEventListener('hashchange', travel);
@@ -215,8 +220,9 @@ document.addEventListener('input', ev => { const k = ev.target.dataset && ev.tar
 APP.redraw = () => { APP.draw(); if (stack.length) drawLeaf(false); };
 
 APP.boot = () => {
-  M.on(redraw); playing = true; M.refresh('own'); playing = false; const old = modern(location.hash); if (old) try { history.replaceState(history.state, '', location.pathname + location.search + old); } catch (e) { /* fine without */ }
-  [view, arg] = read(location.hash); try { history.replaceState({ n: 0 }, ''); } catch (e) { /* fine without */ } APP.draw(); outside();
+  M.on(redraw); playing = true; M.refresh('own'); playing = false; const toRead = /^#\/review\b/.test(location.hash), old = modern(location.hash);        // a message that says a letter waits for you opens that letter if (old) try { history.replaceState(history.state, '', location.pathname + location.search + old); } catch (e) { /* fine without */ }
+  [view, arg] = read(location.hash); if (toRead) { const j = M.nextUp().find(x => /approve|second/.test(x.kind)); if (j) APP.openJob = j.id; }
+  try { history.replaceState({ n: 0 }, ''); } catch (e) { /* fine without */ } APP.draw(); outside();
   // With the leaf open, the wheel moves the leaf wherever the pointer is, also over its own heading. In Week and Bills it moves the page, also from the row above it.
   addEventListener('wheel', ev => { const b = stack.length ? $('#leaf .leaf-body') : $('.view:not([hidden]) :is(.wk,.ah,.bl,.pg)'); if (b && !b.contains(ev.target) && !ev.target.closest('#find')) b.scrollTop += ev.deltaY; }, { passive: true });
   document.addEventListener('scroll', ev => { if (ev.target.classList && ev.target.classList.contains('leaf-body')) $('#leaf').classList.toggle('under', ev.target.scrollTop > 2); }, true);

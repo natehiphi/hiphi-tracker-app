@@ -94,7 +94,7 @@ function field(f, one) {
 
 // ---------- the bills ----------
 function billLine(b) {
-  const n = b.number, w = M.whose(n), j = w.job, tone = markOf(n);
+  const n = b.number, w = M.moveOf(n), j = w.job, tone = markOf(n);
   // A request says once what happened and who asks for what, never "ask" as an order to somebody whose job it is not.
   const asking = j && M.asking(j), lost = asking && M.lost(n), mine = j && M.has(j);
   const move = asking ? `${mine ? '<b>Yours:</b> ask' : `${esc(M.holder(j))} will ask`} for ${j.kind === 'vote' ? 'a vote' : lost ? 'a new one' : 'a hearing'} by ${M.when(M.due(j).t)}`
@@ -141,7 +141,7 @@ function hearings(i) {
   return i.hearings.length < 2 ? '' : sec('Hearings', capped(i.hearings, `is-all:${i.slug}:hear`, ({ h, bills: l }) => `<button type="button" class="is-hear" ${does('leaf', 'hearing', h.id)}><b>${big(dayAt(h.at))}, ${nb(M.time(h.at))}</b><span>${esc(M.stopName(h.by))}</span>${names(l)}</button>`, 'div', 'is-list'), 'is-hearings');
 }
 function letter(x) {
-  const n = x.bill, mine = x.job && M.has(x.job), filed = !x.job, tone = markOf(n);
+  const n = x.bill, mine = x.job && M.has(x.job), filed = !x.job, tone = filed ? 'done' : markOf(n);      // the letter's own state, not the bill's
   const go = filed ? does('leaf', 'past', K.letterKey(n, x.past)) : mine ? does('job', x.job.id) : does('leaf', 'bill', n);
   const who = x.who === M.me() ? 'you' : esc(x.who || 'no lead');
   return `<li><button type="button" class="is-ln is-let ${tone}" ${go}><i></i><span><span class="is-nm"><b>${whole(M.bill(n).name)}</b> <b class="nb">${esc(n)}</b></span><span class="is-sub">${filed ? `Filed to ${esc(x.to)}` : esc(x.state)}, ${who}</span></span></button></li>`;
