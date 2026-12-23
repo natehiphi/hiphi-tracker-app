@@ -1,6 +1,6 @@
 // Next Up: what the app knows, with no drawing in it. The screens ask M what to show; what a person can do is in act.js.
 // The questions are the prototype's (backend docs/requests/R-436/proto/model.js); the answers come from the real rows (build.js), on the real clock.
-import { S as db, DB, DEMO, advocate } from '../staff6/data.js';
+import { S as db, DB, DEMO, advocate, heldFor } from '../staff6/data.js';
 import { approves, isAskNote, whenAt, filerOf } from '../staff6/model.js';
 import * as time from './time.js';
 import { build, cm, together, legislators as legsNow, allCommittees, nameOfId, idOf, personOf, active, approvers, seconds, named as namedIn, stands, spaced, seasonOf, keyOf, titled, askTodo } from './build.js';
@@ -291,6 +291,8 @@ export const slug = s => plain(s).replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, 
 const wordsOf = l => (Array.isArray(l) ? l : []).map(x => String(typeof x === 'string' ? x : x?.text || '').trim()).filter(Boolean);
 export const points = name => wordsOf(issueRow(name)?.talking_points);
 /** what to say on one bill: its own points; when it has none, those of its issue */
+/** points added to a bill or an issue that still wait for an admin's yes */
+export const pointsWaiting = (kind, row, list) => row ? wordsOf(heldFor(kind, row.id)?.fields?.talking_points).filter(t => !list.includes(t)) : [];
 export const pointsOn = n => { const b = row(n), own = b ? wordsOf(b.raw.talking_points) : [], i = !own.length && b && b.issues.find(x => wordsOf(x.talking_points).length); return { list: i ? wordsOf(i.talking_points) : own, issue: i || null }; };
 /** the points that stand on the bills of an issue, each once, with the bills that have it: this year's living ones first */
 function billPoints(bills, own) { const g = new Map(), said = new Set(own.map(plain)); bills.forEach(b => wordsOf(b.raw.talking_points).forEach(t => { const k = plain(t); if (said.has(k)) return; if (!g.has(k)) g.set(k, { text: t, bills: [] }); g.get(k).bills.push(b.number); })); return [...g.values()]; }
