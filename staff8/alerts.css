@@ -43,6 +43,11 @@
 .al-fold[open] .al-sum { display: none; }
 .al-fold > .sec-b > .al-hint { margin-top: 0; }
 
+/* alerts-few: the one press for only testimony deadlines, ruled off from the boxes below it */
+.al-few { margin-bottom: var(--s4); padding-bottom: var(--s4); border-bottom: 1px solid var(--line); }
+.al-fewn { margin-top: var(--s2); color: var(--mut); font-size: var(--t-16); line-height: 1.45; }
+.al-few > .al-line:first-child { margin-top: 0; }
+
 /* each kind: its words, then a Slack and an Email chip (a real checkbox in each; the tick says it, the tint follows) */
 .al-kinds { margin-top: var(--s2); }
 .al-kind { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: var(--s3) var(--s5); padding: var(--s4) 0; border-top: 1px solid var(--line); }
