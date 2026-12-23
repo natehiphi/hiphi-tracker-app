@@ -6,7 +6,7 @@ import { S as db, DEMO, SESSION_YEAR, SESSION_OVER, DEADLINES, DEADLINE_ROWS } f
 import { stopOf, diedish, draftHearing, canFirstApprove, canSecondApprove, filerOf, chairAskOf, askBy, isDecision, legNotesAll, codesOf, legsForSponsors, roomName, companionsOf } from '../staff6/model.js';
 import { stoppedAt, pathwayStops, hearingStream, isResolution } from '../stops.js';
 import { toT, toMs, dayT, now, dayOf, year, EOD, date } from './time.js';
-import { store } from './keep.js';
+import { store, mine as own } from './keep.js';
 import { notFiledLine, OLD } from './reach.js';
 import { can } from './can.js';
 
@@ -154,7 +154,9 @@ function jobsOf(bills, hearings) {
     // A letter that nobody would write: somebody who can approve chooses who does. Whoever is chosen leads the bill, and the letter is theirs.
     if (!who.length && /^(write|fix)$/.test(kind)) { kind = 'assign'; who = approvers(null, more.h); if (!who.length) who = signOff().filter(a => a.is_admin).map(a => a.id); }
     const j = Object.assign({ id: '', bill: b.number, b, kind, ids: who, team: null, cap: null, approved: null, comment: null, done: null, soon: false, behind: false, late: false }, more);
-    if (!j.done) { const g0 = store.given[j.id], g = g0 && g0.kind === kind ? g0 : store.given['next:' + j.id], s = store.begun[j.id]; if (can.give && g && (g.kind === kind || (g.kind === 'file' && kind === 'late'))) { j.ids = [g.to]; j.gave = nameOfId(g.by); } else if (can.begin && s && s.kind === kind) j.ids = [s.by]; }
+    if (!j.done) { const g0 = store.given[j.id], g = g0 && g0.kind === kind ? g0 : store.given['next:' + j.id], s = store.begun[j.id]; if (can.give && g && (g.kind === kind || (g.kind === 'file' && kind === 'late'))) { j.ids = [g.to]; j.gave = nameOfId(g.by); } else if (can.begin && s && s.kind === kind) j.ids = [s.by];
+      // Taken on for a teammate: on the real tracker the database keeps it with them too, so it is with both, and every screen says so.
+      else if (!can.give && db.me && own().cover?.[j.id] === kind && j.ids.length && !j.ids.includes(db.me.id)) { j.ids = [...j.ids, db.me.id]; j.cover = true; } }
     // Nobody is behind on what could not have been done: a hearing posted after the time to hand a letter on, or after the Capitol's deadline.
     const up = j.h && (j.h.notice_posted_at || j.h.created_at) ? toT(j.h.notice_posted_at || j.h.created_at) : -1e9, dl = j.h?.testimony_deadline ? toT(j.h.testimony_deadline) : j.cap;
     if (HAND[kind] && !j.done && !j.late) { const t = toT(handTime(toMs(j.cap), HAND[kind])); if (t > T0) j.team = t; else if (up < t) { j.behind = true; j.missed = t; } }
@@ -191,7 +193,9 @@ function jobsOf(bills, hearings) {
     const vote = s === 'heard', todo = askTodo(raw), a = b.askT, who = todo?.assignee_id && active(todo.assignee_id) ? [todo.assignee_id] : b.leadIds;
     const j = { id: `ask-${b.id}-${b.at.join('-')}`, code: b.code, cap: b.gate.t, team: a.notice ? a.t : null, gone: a.passed, gave: todo && !b.leadIds.includes(todo.assignee_id) ? true : null, todo };
     if (b.asked || b.promised || b.refused) add(b, vote ? 'vote' : 'ask', [b.ask.byId].filter(Boolean), { ...j, done: b.promised ? 'Promised' : b.refused ? 'Refused' : 'Asked', at: b.ask.last, byId: b.ask.byId });
-    else add(b, vote ? 'vote' : 'ask', who, { ...j, soon: dayOf(a.notice ? a.t : b.gate.t) >= 7 });
+    // A chair said no, and the bill can still stop: that is somebody's to pass on, whoever leads it or asked, until the team has been told on the bill.
+    if (b.refused) { const no = Math.max(...b.ask.no.map(id => b.ask.each[id].at)), ids = uniq([...b.leadIds, b.ask.byId]).filter(x => x && active(x)); if (!(db.messages?.[b.id] || []).some(m => !m.deleted_at && toT(m.created_at) >= no)) add(b, 'no', ids, { id: `no-${b.id}-${b.at.join('-')}`, code: b.code, cap: b.gate.t, byId: b.ask.byId }); }
+    if (!(b.asked || b.promised || b.refused)) add(b, vote ? 'vote' : 'ask', who, { ...j, soon: dayOf(a.notice ? a.t : b.gate.t) >= 7 });
   });
   return out;
 }

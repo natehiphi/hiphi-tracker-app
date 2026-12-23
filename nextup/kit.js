@@ -66,7 +66,7 @@ const positions = (verb, n, one) => `<div class="stand${one ? ' one' : ''}" role
 // The main button of a job. An email opens in Gmail, in a tab of its own, already written; everything else is a button.
 const link = (href, words, attrs, size, sr) => `<a class="btn main" href="${esc(href)}" target="_blank" rel="noopener" ${attrs || ''}>${words}<span class="sr">${sr || ', opens in a new tab'}</span>${out(size || 32)}</a>`;
 function main(j, size, leg) {
-  const k = M.kind(j);
+  const k = M.kind(j); if (j.kind === 'no') return `<button type="button" class="btn main" ${does('tellno', j.bill)}>${esc(k.main)}${line('next', size || 32)}</button>`;
   if (M.asking(j)) {
     const r = M.reach(j), l = M.chairsTo(j.b, leg), first = r.phone[0];
     if (r.email.length) return link(M.gmail(j, null, leg), r.email.length > 1 ? 'Email both chairs' : esc(k.main), does('mailed', j.id, leg), size, M.tooLong(j, leg) ? ', copies the message and opens your email' : ', opens your email');

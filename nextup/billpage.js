@@ -58,15 +58,15 @@ function move(n, b) {
     return `<section class="bp-move capitol" aria-label="At the Capitol">${h ? heard(h) : `<h2 class="d">${esc(standing(b, a))}</h2>`}${extra.map(x => `<p>${esc(x)}</p>`).join('')}${K.promised(n)}${K.filed(n)}${need ? `<p>${dated(need)}</p>` : ''}${sits(b)}</section>`;
   }
   const d = M.due(j);
-  if (w.tone === 'mate') return `<section class="bp-move mate" aria-label="A teammate’s move"><h2 class="d">${esc(M.holder(j))} ${K.isDoing(j)}</h2><div class="bp-by">${K.page(d.t)}<p>${(M.asking(j) ? [`By ${M.when(d.t)}`] : K.times(j)).map((x, i) => i ? esc(x) : `<b>${esc(x)}</b>`).join('<br>')}${M.asking(j) && M.lost(n) ? `<br>${esc(M.lostSays(n))}` : ''}</p></div>${K.askedFor(n)}${K.sentIt(j)}${M.asking(j) ? K.promised(n) : ''}${K.filed(n)}</section>`;
+  if (w.tone === 'mate') return `<section class="bp-move mate" aria-label="A teammate’s move"><h2 class="d">${esc(M.holder(j))} ${K.isDoing(j)}</h2><div class="bp-by">${K.page(d.t)}<p>${(M.asking(j) ? [`By ${M.when(d.t)}`] : K.times(j)).map((x, i) => i ? esc(x) : `<b>${esc(x)}</b>`).join('<br>')}${M.asking(j) && M.lost(n) ? `<br>${esc(M.lostSays(n))}` : ''}</p></div>${K.askedFor(n)}${K.sentIt(j)}${M.asking(j) || j.kind === 'no' ? K.promised(n) : ''}${K.help(j)}${K.filed(n)}</section>`;
   const chairs = M.asking(j) ? M.chairsTo(b, 'all').filter(Boolean) : [], k = M.kind(j), lost = M.asking(j) && M.lost(n) ? M.lostSays(n) : '';
-  const by = j.kind === 'check' ? `Heard ${M.when(j.start)}` : j.late ? `Until ${M.when(d.t)}` : `By ${M.when(d.t)}`, then = j.kind === 'check' ? '' : K.after(j, true);
+  const by = j.kind === 'no' ? `Stops ${M.date(j.cap)}` : j.kind === 'check' ? `Heard ${M.when(j.start)}` : j.late ? `Until ${M.when(d.t)}` : `By ${M.when(d.t)}`, then = /^(check|no)$/.test(j.kind) ? '' : K.after(j, true);
   const read = `<button type="button" class="btn main" ${does('job', j.id)}>${j.kind === 'check' ? 'Answer it' : 'Read the letter'}${line('next', 28)}</button>`;
   const act = j.kind === 'position' ? K.positions('position', n) : j.kind === 'assign' ? K.choices(n, false, true)
     : M.asking(j) && M.mailed(j.id) ? K.sent(j, '', 'all')
-    : j.nodoc ? K.main(j, 32, 'all')
+    : j.nodoc || j.kind === 'no' ? K.main(j, 32, 'all')
     : k.out && j.kind !== 'check' && !M.turned(j) ? `${K.main(j, 32, 'all')}<button type="button" class="btn second" ${does('finish', j.id)}>${esc(k.second)}${line('tick')}</button>` : read;
-  return `<section class="bp-move ${M.toneOf(j)}" aria-label="Your move"><h2 class="d">${k.title}</h2><div class="bp-by">${K.pic(d.t)}<p><b>${by}</b>${then ? `<br>${then}` : ''}</p></div>${lost ? `<p>${esc(lost)}</p>` : ''}${M.asking(j) ? K.promised(n) : ''}${K.askedFor(n)}${chairs.length ? `<ul class="bp-chairs">${chairs.map(l => `<li>${link('legislator', l.id, l.name)}${l.phone ? `<span>${K.copy(l.phone, 'the phone number ' + l.phone, true)}</span>` : ''}</li>`).join('')}</ul>` : ''}${chairs.length ? K.talkBtn(chairs[0].id, n) : ''}${K.withIt(j)}<div class="bp-do">${act}</div>${K.filed(n)}</section>`;
+  return `<section class="bp-move ${M.toneOf(j)}" aria-label="Your move"><h2 class="d">${k.title}</h2><div class="bp-by">${K.pic(d.t)}<p><b>${by}</b>${then ? `<br>${then}` : ''}</p></div>${lost ? `<p>${esc(lost)}</p>` : ''}${M.asking(j) || j.kind === 'no' ? K.promised(n) : ''}${K.askedFor(n)}${chairs.length ? `<ul class="bp-chairs">${chairs.map(l => `<li>${link('legislator', l.id, l.name)}${l.phone ? `<span>${K.copy(l.phone, 'the phone number ' + l.phone, true)}</span>` : ''}</li>`).join('')}</ul>` : ''}${chairs.length ? K.talkBtn(chairs[0].id, n) : ''}${K.withIt(j)}<div class="bp-do">${act}</div>${K.filed(n)}</section>`;
 }
 
 // ---------- the road ----------
@@ -184,7 +184,7 @@ APP.views.bill = { draw(el) {
 } };
 Object.assign(APP.verbs, {
   // From a stand just set: the note box, already set to that legislator.
-  'bp-said': (n, id) => { K.open.add('notes:' + n); K.drafts[`talk:${n}:leg`] = id; APP.draw(); K.land(`[data-draft="${CSS.escape('talk:' + n)}"]`); },
+  'bp-said': (n, id) => { K.open.add('notes:' + n); K.aim('talk:' + n, 'leg', id); APP.draw(); K.land(`[data-draft="${CSS.escape('talk:' + n)}"]`); },
   // The whole box comes into view, names and Send with it.
   'bp-tell': n => { const t = document.querySelector(`#v-bill [data-draft="${CSS.escape('say:' + n)}"]`); if (t) { t.focus({ preventScroll: true }); t.closest('.p-say').scrollIntoView({ block: 'nearest' }); } },
   'bp-more': key => { K.open.has(key) ? K.open.delete(key) : K.open.add(key); APP.draw(); const x = document.querySelector(`#v-bill [data-do=bp-more][data-a="${CSS.escape(key)}"]`); if (x) x.focus({ preventScroll: true }); },

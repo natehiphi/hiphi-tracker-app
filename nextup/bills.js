@@ -10,7 +10,7 @@ const SHOWN = 60, FOLD = 8, full = new Set(), flip = new Set();   // flip: the p
 let how = 'dates', scope = 'mine', gate = '', open = { stopped: false, watch: false }, tops = {}, last = '', auto = true, me = null, held = null;
 
 // ---------- words ----------
-const FOR = { file: 'to file', late: 'to file', check: 'to say if it was filed', fix: 'to fix', write: 'to finish', approve: 'to approve', second: 'for a second look', ask: 'to ask for a hearing', vote: 'to ask for a vote', position: 'to choose our position', assign: 'to choose who writes it' };
+const FOR = { file: 'to file', late: 'to file', check: 'to say if it was filed', fix: 'to fix', write: 'to finish', approve: 'to approve', second: 'for a second look', ask: 'to ask for a hearing', vote: 'to ask for a vote', position: 'to choose our position', assign: 'to choose who writes it', no: 'to tell the team a chair said no' };
 const nb = s => `<span class="nb">${esc(s)}</span>`, up = s => s ? s[0].toUpperCase() + s.slice(1) : '';
 const doneJob = n => { const e = M.doneToday().filter(x => x.bill === n && !M.job(x.job)).pop(); return e && M.whose(n).tone === 'capitol' ? e.done : null; };
 const whole = s => esc(s).replace(/e-cigarettes?/gi, x => `<span class="nb">${x}</span>`);      // never broken at its hyphen
@@ -36,7 +36,7 @@ const row = (b, mark, bold, more) => `<button type="button" class="bd-one ${mark
 const against = b => b.position < 0 ? 'We oppose it' : '', say = (...l) => l.filter(Boolean).join('. ');
 // Bold is the testimony when it is due today, and the hearing on every other day, so the two are never mistaken for each other.
 const urgent = j => j && !M.asking(j) && M.dayOf(M.due(j).t) <= 0, withWho = j => !j || M.asking(j) ? 'Filed' : j.kind === 'position' ? 'No position yet' : M.has(j) ? 'With you' : M.holder(j) ? `With ${esc(M.holder(j))}` : 'With nobody';
-const jobOf = n => { const j = M.job(n); return j && !j.soon ? j : null; };
+const jobOf = n => { const j = M.job(n); return j && !j.soon && j.kind !== 'no' ? j : null; };
 function heard(b, all) {
   if (b.stage === 'final') return row(b, markOf(b.number), 'In conference', say(against(b), all && led(b)));
   const j = jobOf(b.number), at = M.hearingsOf(b.number)[0], more = /lateral/.test(gate) && b.path.length === 2, dk = M.gates().find(g => /decking/.test(g.id));
@@ -100,7 +100,7 @@ function line(b, own, fol, tag, head) {
   const hear = w.tone === 'stopped' ? '' : h ? `Hearing <b>${esc(M.when(h.at))}</b>` : a.promised ? (a.promised.includes(' for ') ? `Promised for <b>${esc(a.promised.split(' for ')[1])}</b>` : 'Hearing promised') : a.heard && b.heard ? `Heard <b>${esc(M.date(b.heard.at))}</b>, no vote yet` : a.needs && !(!fol && j && M.dayOf(M.due(j).t) === M.dayOf(b.needs)) ? !j && !b.asked && ask != null ? `Ask ${M.lost(n) ? 'for a new one ' : ''}<b>by ${esc(M.date(ask))}</b>` : `Needs a ${M.lost(n) ? 'new one' : 'hearing'} <b>by ${esc(a.needs)}</b>` : '';
   const name = `<i></i><span class="ln-nm">${head && M.slug(head) === M.slug(b.name) ? `<b>${esc(n)}</b>` : `<b>${whole(b.name)}</b>, ${K.num(n, 1)}`}${tag ? `<span class="ln-iss">${esc(tag)}</span>` : ''}</span>`;
   if (fol) return `<button type="button" class="ln ${t}" ${opens(n)}>${name} <span class="ln-who wide${hear ? '' : ' all'}">${who}</span> ${hear ? `<span class="ln-hear">${hear}</span>` : ''}</button>`;
-  return `<button type="button" class="ln ${t}" ${opens(n)}>${name} <span class="ln-job"><span class="ln-who${j && !d ? '' : hear ? ' wide' : ' wide all'}">${who}</span> ${j && !d ? `<span class="ln-due">${j.kind === 'late' ? 'until' : 'by'} <b>${esc(M.when(M.due(j).t))}</b></span> ` : ''}</span>${hear ? `<span class="ln-hear${j ? ' then' : ''}">${hear}</span>` : ''}</button>`;
+  return `<button type="button" class="ln ${t}" ${opens(n)}>${name} <span class="ln-job"><span class="ln-who${j && !d ? '' : hear ? ' wide' : ' wide all'}">${who}</span> ${j && !d ? `<span class="ln-due">${j.kind === 'no' ? 'stops' : j.kind === 'late' ? 'until' : 'by'} <b>${esc(M.when(M.due(j).t))}</b></span> ` : ''}</span>${hear ? `<span class="ln-hear${j ? ' then' : ''}">${hear}</span>` : ''}</button>`;
 }
 const label = (t, sub, more, page) => `<div class="lab"><h2>${page ? `<button type="button" class="bl-page" ${does('page', 'issue', page)}>${whole(t)}${K.line('next', 20)}</button>` : whole(t)}</h2>${sub ? `<p>${esc(up(sub))}</p>` : ''}${more || ''}</div>`;
 const list = (title, bills, sub, more, own, fol, page, name, most, tag) => `<section class="bl-line bl-list" data-list="${esc(name || title)}">${label(title, sub, more, page)}<div class="bl-lines">${cut(inOrder(bills), name || title, b => line(b, own, fol, tag && tag(b), title), most)}</div></section>`;

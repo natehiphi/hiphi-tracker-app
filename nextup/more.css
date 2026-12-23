@@ -156,3 +156,4 @@ body:has(#undo.stay:not([hidden])) :is(#page,#leaf){height:calc(100dvh - 48px)}
 @media (max-width:999px){.typing #page{grid-template-rows:var(--top) minmax(0,1fr) 0}}
 /* a phone on its side: the job and its button before everything else */
 @media (max-height:500px) and (max-width:999px){:root{--top:48px;--foot:calc(44px + env(safe-area-inset-bottom))}nav a,nav a[aria-current]{flex-direction:row;justify-content:center;height:44px;padding:0}nav a i{width:36px}header,.view,.leaf-body,.leaf-head{padding-left:max(16px,env(safe-area-inset-left))!important;padding-right:max(16px,env(safe-area-inset-right))!important}#v-next-up .open .time svg{display:none}}
+@media (max-width:999px){#leaf .p-notes li>.p-pen{position:absolute}}

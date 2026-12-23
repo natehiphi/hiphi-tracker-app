@@ -61,14 +61,16 @@ export const readers = j => { const l = approvers({ ...(j.d || {}), submitted_by
 
 // ---------- the kinds of job, in the words the screens use ----------
 // out: the main button opens something outside (the Capitol's site, a Google Doc, an email) and the second one says it is done.
-export const KIND = { file: 'File it', late: 'File it', check: 'Was it filed?', assign: 'Choose who writes it', fix: 'Fix and resubmit', write: 'Finish the letter', approve: 'Approve it', second: 'Second look', ask: 'Ask for a hearing', vote: 'Ask for a vote', position: 'Choose our position' };
+export const KIND = { file: 'File it', late: 'File it', check: 'Was it filed?', assign: 'Choose who writes it', fix: 'Fix and resubmit', write: 'Finish the letter', approve: 'Approve it', second: 'Second look', ask: 'Ask for a hearing', vote: 'Ask for a vote', position: 'Choose our position', no: 'Tell the team' };
 export const kind = j => {
   const k = j.kind, title = k === 'write' && j.nodoc ? 'Write the letter' : KIND[k], to = k === 'fix' || k === 'write' ? approver(j) : '';
   return { file: { title, main: 'File at the Capitol', second: 'Mark as filed', done: 'Filed', out: 'capitol' }, late: { title, main: 'File at the Capitol', second: 'Mark as filed', done: 'Filed', out: 'capitol' }, check: { title, main: 'Yes, it was filed', second: 'No, it was not', done: 'Filed' },
     fix: { title, main: 'Open the letter', second: `Send to ${to} again`, done: `Sent to ${to}`, out: 'letter' }, write: j.nodoc ? { title, main: 'Make the letter', done: 'Letter made' } : { title, main: 'Open the letter', second: `Send to ${to}`, done: `Sent to ${to}`, out: 'letter' },
-    approve: { title, main: 'Approve', second: 'Ask for a change', done: 'Approved' }, second: { title, main: 'Looks good', second: 'Ask for a change', done: 'Looks good' }, ask: { title, main: 'Email the chair', second: 'Mark as asked', done: 'Asked', out: 'email' }, vote: { title, main: 'Email the chair', second: 'Mark as asked', done: 'Asked', out: 'email' }, position: { title, main: 'Choose it', done: 'Chosen' }, assign: { title, main: 'Choose', done: 'Chosen' } }[k]; };
+    approve: { title, main: 'Approve', second: 'Ask for a change', done: 'Approved' }, second: { title, main: 'Looks good', second: 'Ask for a change', done: 'Looks good' }, ask: { title, main: 'Email the chair', second: 'Mark as asked', done: 'Asked', out: 'email' }, vote: { title, main: 'Email the chair', second: 'Mark as asked', done: 'Asked', out: 'email' }, no: { title: k === 'no' ? askSays(j.b) : '', main: 'Tell the team', second: noWord(j), done: 'Told' }, position: { title, main: 'Choose it', done: 'Chosen' }, assign: { title, main: 'Choose', done: 'Chosen' } }[k]; };
 /** the letter was written for a side we are no longer on, and the next step would send it on or in: read it first */
 export const turned = j => j.wrote !== undefined && /^(approve|second|file|late)$/.test(j.kind);
+/** a chair's answer is written down, or, when all of them have answered, changed */
+const noWord = j => j.kind !== 'no' ? '' : chairsOf(j.b).every(id => told(wordOf(j.b, id))) ? 'Change their answer' : 'Write down their answer';
 export const asking = j => j.kind === 'ask' || j.kind === 'vote';
 
 // ---------- the questions ----------
@@ -79,12 +81,12 @@ export const mine = p => { const id = idOf(p); return openJobs().filter(j => !j.
 const put = () => { const o = own(), d = time.ymd(now()); if (o.day !== d) { o.day = d; o.put = []; } return o.put; };
 export const nextUp = () => { const l = mine(me()), p = put(); return l.filter(j => !p.includes(j.id)).concat(p.map(k => l.find(j => j.id === k)).filter(Boolean)); };
 export const isPut = id => put().includes(id), pick = id => { const o = own(); if (put().includes(id)) { o.put = o.put.filter(x => x !== id); saveMine(); } };
-const WHAT = { second: 'for a second look', approve: 'to approve', file: 'to file', late: 'to file', check: 'to say if it was filed', ask: 'to ask for a hearing', vote: 'to ask for a vote', write: 'to finish', fix: 'to fix', position: 'to choose a position', assign: 'to choose who writes it' };
+const WHAT = { second: 'for a second look', approve: 'to approve', file: 'to file', late: 'to file', check: 'to say if it was filed', ask: 'to ask for a hearing', vote: 'to ask for a vote', write: 'to finish', fix: 'to fix', position: 'to choose a position', assign: 'to choose who writes it', no: 'to tell the team' };
 // What you handed on, and what is on a bill you lead: it is with somebody else now.
 const minded = j => !j.soon && j.ids.length && !has(j) && (j.by === me() || j.b.leadIds.includes(meId()));
 export const waiting = () => { const g = {}; openJobs().filter(minded).sort(first).forEach(j => { const k = `${who(j)}|${WHAT[j.kind]}`; (g[k] = g[k] || []).push(j); }); return Object.keys(g).map(k => ({ who: k.split('|')[0], what: k.split('|')[1], jobs: g[k] })); };
 export const dueToday = () => openJobs().filter(j => !j.soon && j.ids.length && dayOf(due(j).t) <= 0).sort((a, b) => due(a).t - due(b).t);
-export const stillOut = () => openJobs().filter(j => minded(j) && !asking(j) && j.kind !== 'check' && dayOf(j.cap) <= 0).sort((a, b) => a.cap - b.cap);
+export const stillOut = () => openJobs().filter(j => minded(j) && !asking(j) && !/^(check|no)$/.test(j.kind) && dayOf(j.cap) <= 0).sort((a, b) => a.cap - b.cap);
 export const doneToday = () => log.filter(e => e.finish && e.who === me() && dayOf(e.at) === 0);
 export const logOf = () => log;
 export const toneOf = j => { if (!has(j)) return j.ids.length ? 'mate' : 'nobody'; const d = dayOf(due(j).t); return nextUp()[0] === j ? 'now' : d <= 0 ? 'today' : d < 5 ? 'later' : 'far'; };
@@ -117,7 +119,7 @@ const subjectsOf = b => new Set(b.issues.flatMap(i => [i.category].concat((db.is
 export const inSubject = (b, k) => subjectsOf(b).has(k);
 export const subjects = () => (db.categories || []).map(c => { const t = String(c.name || '').replace(/\s*&\s*/g, ' and ').toLowerCase(); return { key: c.key, name: t.charAt(0).toUpperCase() + t.slice(1), about: c.description || '', n: S.bills.filter(b => b.year === S.year && wanted(b) && inSubject(b, c.key)).length }; }).filter(c => c.n);
 /** where an ask stands, in a few words: with two chairs, one answer is said as one */
-export const askSays = b => { const all = chairsOf(b), w = all.map(id => (b.ask?.each[id] || {}).word), no = w.filter(x => x === 'said_no').length, yes = w.filter(x => x === 'will_schedule').length; return no ? (no < all.length ? 'One chair said no' : all.length > 1 ? 'The chairs said no' : 'The chair said no') : yes && yes < all.length ? `One chair promised a ${b.heard ? 'vote' : 'hearing'}` : 'Asked, no answer yet'; };
+export const askSays = b => { const all = chairsOf(b), w = all.map(id => (b.ask?.each[id] || {}).word), no = w.filter(x => x === 'said_no').length, yes = w.filter(x => x === 'will_schedule').length; return no ? (no < all.length ? 'One chair said no' : all.length > 1 ? 'The chairs said no' : 'The chair said no') : yes && yes === all.length ? `${b.heard ? 'Vote' : 'Hearing'} promised` : yes && yes < all.length ? `One chair promised a ${b.heard ? 'vote' : 'hearing'}` : 'Asked, no answer yet'; };
 /** a chair's own answer on a bill: will_schedule, said_no, asked or nothing */
 export const wordOf = (b, id) => (b.ask?.each[String(id)] || {}).word || '', told = w => /^(will_schedule|said_no)$/.test(w);
 /** one chair of two has answered, or they answered differently: then each is named */
@@ -148,7 +150,7 @@ export const practise = () => `?demo=1${db.me?.initials ? `&amp;as=${encodeURICo
 /** in a list: whose ask it is; the lead, unless it was handed on */
 export const askerSay = b => { const l = askers(b); return !l.length || l.join() === b.leads.join() ? leadSays(b) : `${any(l.map(p => p === me() ? 'You' : p))} to ask`; };
 export const askDay = n => { const b = row(n); return b && b.stage === 'second' && b.gate && /needs|heard|open/.test(stands(b)) ? b.askT.t : null; };
-export const unanswered = () => asks('all').filter(x => x.done === 'asked' && (isLead(x.bill) || x.bill.ask?.byId === meId())).map(x => Object.assign(x, { stops: x.bill.gate.t })).sort((a, b) => a.stops - b.stops);
+export const unanswered = () => asks('all').filter(x => /^(asked|refused)$/.test(x.done) && (isLead(x.bill) || x.bill.ask?.byId === meId())).map(x => Object.assign(x, { stops: x.bill.gate.t })).sort((a, b) => a.stops - b.stops);
 
 export const goingTo = h => uniq(h.rows.flatMap(r => db.attend?.[r.id] || []));
 
@@ -156,9 +158,10 @@ export const goingTo = h => uniq(h.rows.flatMap(r => db.attend?.[r.id] || []));
 export function week(scope, w) {
   const from = time.monday() + (w || 0) * 7, all = scope === 'all', fol = n => !all && follows(row(n)) && !mineToo(n), ownsIt = n => all ? wanted(row(n)) : mineToo(n) || fol(n), inWeek = t => dayOf(t) >= from && dayOf(t) < from + 5, orWeekend = t => dayOf(t) >= from && dayOf(t) < from + 7, out = [], hearsSoon = n => hearingsOf(n).length;
   S.jobs.filter(j => j.ids.length && (all || has(j) || j.by === me() || isLead(j.b))).forEach(j => {
-    if (j.kind === 'check') return; const d = due(j), t = j.done ? j.cap : Math.max(d.t, 0); if (j.done && !/Filed|Asked/.test(j.done)) return;
+    if (j.kind === 'check' || j.kind === 'no') return; const d = due(j), t = j.done ? j.cap : Math.max(d.t, 0); if (j.done && !/Filed|Asked|Refused|Promised/.test(j.done)) return;
     if (j.done === 'Filed' || !j.done) { if (orWeekend(t)) out.push({ type: 'job', at: t, job: j, bill: j.bill, tone: j.done ? 'done' : toneOf(j), who: who(j) }); }
-    const waits = j.done === 'Asked' && !hearsSoon(j.bill); if ((!j.done || waits) && (d.then || waits) && inWeek(j.cap) && !(j.h && inWeek(time.toT(j.h.scheduled_at))) && (waits || dayOf(j.cap) !== dayOf(d.t))) out.push({ type: 'capitol', asked: waits, at: j.cap, job: j, bill: j.bill, tone: 'capitol', who: who(j) });
+    const waits = /Asked|Refused|Promised/.test(j.done || '') && !hearsSoon(j.bill);      // asked is not heard: the day it stops stays, whatever the chairs answered
+    if ((!j.done || waits) && (d.then || waits) && inWeek(j.cap) && !(j.h && inWeek(time.toT(j.h.scheduled_at))) && (waits || dayOf(j.cap) !== dayOf(d.t))) out.push({ type: 'capitol', asked: waits, at: j.cap, job: j, bill: j.bill, tone: 'capitol', who: who(j) });
   });
   // A hearing you said you are going to is in your week, whoever leads its bills.
   const goes = h => goingTo(h).includes(idOf(me())), mineIn = h => { const l = h.bills.filter(ownsIt); return l.length || !goes(h) ? l : h.bills; };
@@ -171,12 +174,12 @@ const offDay = t => (db.sessionCal || []).some(c => (c.off_days || []).includes(
 export function coming(scope) {
   const days = new Map(), end = time.monday() + 7, on = t => { const d = dayOf(t); if (!days.has(d)) days.set(d, { t, ask: [], jobs: [], hear: [], follow: [], gate: null }); return days.get(d); }, late = t => dayOf(t) >= end, l = asks(scope), bills = inScope(scope), hasIt = new Set(bills.map(b => b.number));
   l.filter(x => !x.week && late(x.by)).forEach(x => on(x.by).ask.push(x));
-  openJobs().filter(j => j.ids.length && !asking(j) && late(due(j).t) && (scope === 'all' || has(j))).sort(first).forEach(j => on(due(j).t).jobs.push(j));
+  openJobs().filter(j => j.ids.length && !asking(j) && j.kind !== 'no' && late(due(j).t) && (scope === 'all' || has(j))).sort(first).forEach(j => on(due(j).t).jobs.push(j));
   hearings().filter(h => late(h.at)).forEach(h => h.bills.filter(n => hasIt.has(n)).forEach(n => on(h.at).hear.push({ h, bill: row(n) })));
   if (scope !== 'all') S.bills.filter(b => follows(b) && !mineToo(b.number) && alive(b)).forEach(b => { const h = hearingsOf(b.number)[0]; if (h ? late(h.at) : b.needs && late(b.needs) && /needs|heard/.test(stands(b))) on(h ? h.at : b.needs).follow.push({ bill: b, h: h || null, vote: stands(b) === 'heard' }); });
   gates().forEach(g => { if (late(g.t)) Object.assign(on(g.t), { gate: g, need: /crossover|final/.test(g.id) ? 0 : board(scope, g.id).needs.length }); });
   const next = bills.filter(b => b.position != null && nextStop(b) && /needs|heard|set/.test(stands(b))).map(b => { const ask = stands(b) === 'needs', h = hearingsOf(b.number)[0], i = gateNo(b); return { bill: b, to: nextStop(b), gate: S.gates[Math.min(S.gates.length - 1, Math.max(0, i) + (ask ? 0 : 1))] || gateOf(b), after: h ? h.at : null, ask, started: !!b.early }; }).sort((a, b) => a.gate.t - b.gate.t || (a.after || 9e6) - (b.after || 9e6));
-  return { days: [...days.values()].sort((a, b) => dayOf(a.t) - dayOf(b.t)), next, week: l.filter(x => x.week), jobs: openJobs().filter(j => !j.soon && !asking(j) && j.ids.length && !late(due(j).t) && (scope === 'all' || has(j))).length, bills: bills.length };
+  return { days: [...days.values()].sort((a, b) => dayOf(a.t) - dayOf(b.t)), next, week: l.filter(x => x.week), jobs: openJobs().filter(j => !j.soon && !asking(j) && j.kind !== 'no' && j.ids.length && !late(due(j).t) && (scope === 'all' || has(j))).length, bills: bills.length };
 }
 /** Bills in rows. Each row: title, tone, its bills in the order they need somebody. by: mine | all | issue */
 export function billRows(by) {
@@ -317,6 +320,7 @@ export const talk = n => S.messages.filter(t => t.bill === n).sort((a, b) => a.a
 export const saidBy = t => `${t.who === me() ? 'You' : t.who}, ${dayOf(t.at) >= -1 ? `${day(t.at)} ${clockTime(t.at)}` : date(t.at)}`;
 export { namedIn };
 
-export const state = () => S, on = f => listeners.push(f), twinName = n => { const b = row(n); return !!b && S.bills.some(x => x !== b && x.name === b.name); }, season = seasonOf, canApprove = () => approves(db.me), admin = () => !!db.me?.is_admin, second = () => !!db.me?.is_reviewer;
+/** canTake: a teammate's job you may do in their place. Whoever leads the bill, an approver and the admin are offered it, and only the steps the database takes from anybody on staff; approving is with everyone allowed to already. */
+export const state = () => S, on = f => listeners.push(f), twinName = n => { const b = row(n); return !!b && S.bills.some(x => x !== b && x.name === b.name); }, season = seasonOf, canApprove = () => approves(db.me), admin = () => !!db.me?.is_admin, canTake = j => !!j && !j.done && !j.soon && j.ids.length > 0 && !has(j) && /^(write|fix|file|late|check|ask|vote)$/.test(j.kind) && (isLead(j.b) || canApprove() || admin()), second = () => !!db.me?.is_reviewer;
 export const NOW = now, bills = () => S.bills;
 export { now, dayOf, date, day, when, left, dayOnly, clockTime as time, can, DEMO, nameOfId, idOf, personOf, spaced, titled, seconds, askTodo, isAskNote };
