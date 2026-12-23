@@ -1,0 +1,174 @@
+# A new bill goes to the right person, and every bill shows its issue and can move (R-438, structure changes 1 and 4). The live code path
+# (no ?demo) against the fake Supabase: the one save and what it carries, Undo, a failed save, a bill added from search, and moving a bill
+# between issues with Undo, with the database's own rule for a bill put on an issue (migration 091) played by this file.
+#   python3 tests/nextup_new_bill.py [base] [--only=name] [--shots=folder]     base defaults to http://127.0.0.1:8833
+import sys, json, pathlib, uuid
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+from playwright.sync_api import sync_playwright
+import fake_supa
+from fake_supa import RPC
+from nextup_live import Page, ok, res, quiet, lead, by, fresh, ONLY
+
+NID = str(uuid.uuid4())
+def new_bill(like=None, n=9001): return {'id': NID, 'bill_number': f'HB{n}', 'chamber': 'House', 'title': 'RELATING TO SAFETY.', 'description': 'Requires drivers to stop for people.', 'introduced_at': None, 'companions': [], 'matches': [{'campaign_id': None, 'name': 'x', 'terms': ['safety']}], 'lookalike': {'id': like} if like else None}
+def add_row(rec, bid, number, **k):
+    row = {**{x: None for x in rec.data['bills'][0]}, 'id': bid, 'bill_number': number, 'chamber': 'House', 'title': 'RELATING TO SAFETY.', 'description': 'Requires drivers to stop for people.', 'session_year': rec.data['bills'][0]['session_year'], 'tracked': False, 'is_public': False, 'referrals': [], 'sponsors': [], 'companions': []}
+    row.update(k); rec.data['bills'].append(row); return row
+def _track(body, rec):
+    b = next((x for x in rec.data['bills'] if x['id'] == body['p_bill']), None) or add_row(rec, body['p_bill'], 'HB9001')
+    b.update(tracked=True, position=body.get('p_position'), stage='introduced'); lead(rec, b, body['p_lead'])
+    if body.get('p_issue'): rec.data['bill_issues'].append({'bill_id': b['id'], 'issue_id': body['p_issue']})
+    return {'bill': b['id'], 'tracked': True}
+def _untrack(body, rec):
+    for b in rec.data['bills']:
+        if b['id'] == body['p_bill']: b['tracked'] = False
+    for t in ('bill_assignments', 'bill_issues'): rec.data[t][:] = [x for x in rec.data[t] if x['bill_id'] != body['p_bill']]
+    return {'bill': body['p_bill'], 'undone': True, 'tracked': False}
+
+def rules(holder):
+    """bill_issues and bill_assignments have no id: the fake database does not take rows off them, and 091's trigger is not in it"""
+    def route(r):
+        rec, q = holder['rec'], r.request.url; m = r.request.method; table = q.split('/rest/v1/')[1].split('?')[0]
+        if m not in ('POST', 'DELETE'): return r.fallback()
+        import urllib.parse; f = {k: v[0] for k, v in urllib.parse.parse_qs(urllib.parse.urlparse(q).query).items()}
+        body = r.request.post_data_json if m == 'POST' else None; rec.writes.append({'method': m, 'path': f'/rest/v1/{table}', 'query': f, 'body': body})
+        if m == 'DELETE':
+            def hit(x): return all((str(x.get(k)) == v[3:]) if v.startswith('eq.') else (str(x.get(k)) != v[4:]) if v.startswith('neq.') else True for k, v in f.items())
+            rec.data[table][:] = [x for x in rec.data[table] if not hit(x)]
+        else:
+            for row in body if isinstance(body, list) else [body]:
+                if not any(x['bill_id'] == row['bill_id'] and x.get('issue_id', x.get('advocate_id')) == row.get('issue_id', row.get('advocate_id')) for x in rec.data[table]): rec.data[table].append(dict(row))
+                if table == 'bill_issues':
+                    i = next(x for x in rec.data['issues'] if x['id'] == row['issue_id']); b = next(x for x in rec.data['bills'] if x['id'] == row['bill_id'])
+                    if i.get('owner_id') and not any(a['bill_id'] == b['id'] for a in rec.data['bill_assignments']): lead(rec, b, i['owner_id'])
+                    if i.get('talking_points') and not b.get('talking_points'): b['talking_points'] = list(i['talking_points'])
+        r.fulfill(status=201 if m == 'POST' else 204, headers=fake_supa.CORS)
+    def before(pg):
+        for t in ('bill_issues', 'bill_assignments'): pg.route(f'**/rest/v1/{t}*', route)
+    return before
+
+def issue(rec, n=0): return [i for i in rec.data['issues'] if not i.get('archived_at')][n]
+def setup_new(rec, owner='KV', active=True):
+    quiet(rec); a, b = issue(rec, 0), issue(rec, 1); a['owner_id'] = by(rec, owner)['id']; b['owner_id'] = by(rec, 'KR')['id']
+    if not active: by(rec, owner)['is_active'] = False
+    like = fresh(rec); rec.data['bill_issues'][:] = [x for x in rec.data['bill_issues'] if x['bill_id'] != like['id']] + [{'bill_id': like['id'], 'issue_id': a['id']}]
+    RPC['triage_queue'] = lambda body, r: [new_bill(like['id']), {**new_bill(None, 9002), 'id': str(uuid.uuid4()), 'title': 'RELATING TO ZEBRAS.', 'description': 'Zebras.'}]
+    RPC['triage_track_team'], RPC['triage_track_team_undo'] = _track, _untrack
+    return a, b
+def calls(t, fn='triage_track_team'): return [c['body'] for c in t.rec.rpc_calls(fn)]
+def sorter(p, setup, w=1440, h=900):
+    holder = {}
+    def s(rec): holder['rec'] = rec; return setup(rec)
+    t = Page(p, w, h, setup=s, march=True, before=rules(holder)); t.pg.wait_for_timeout(1500); t.pg.evaluate("window.__nextup.APP.leaf('sort')"); t.pg.wait_for_timeout(700); return t
+def first(t, ini): return t.pg.evaluate('id => window.__nextup.M.nameOfId(id)', by(t.rec, ini)['id'])
+
+T = {}
+def test(f): T[f.__name__] = f; return f
+
+@test
+def card_and_monitor(p):
+    for w, h in ((1440, 900), (390, 844)):
+        t = sorter(p, setup_new, w, h); a, b = t.x; s = t.text('#leaf'); kv = first(t, 'KV'); t.shot(f'live-card-{w}')
+        ok(a['name'] in s and f'{kv} leads it, who has this issue' in s, f'{w}: the card says the issue and who would lead it', s[:600]); ok(not t.rec.rpcs or not calls(t), f'{w}: nothing saved by looking')
+        t.press('#leaf [data-do=sort][data-b=watch]', 1600); c = calls(t)
+        ok(len(c) == 1 and c[0]['p_position'] == 'monitor' and c[0]['p_issue'] == a['id'] and c[0]['p_lead'] == by(t.rec, 'KV')['id'] and c[0]['p_issue_via'] == 'suggested', f'{w}: Monitor it is one save with what the card shows', c)
+        ok(f'{kv} leads it' in t.said(), f'{w}: and it says who leads it', t.said()); t.press('#undo [data-do=undo]', 1600); ok(len(calls(t, 'triage_track_team_undo')) == 1, f'{w}: Undo takes it back', t.said()); t.done(f'card {w}')
+
+@test
+def change_on_the_card(p):
+    t = sorter(p, setup_new); a, b = t.x; t.press('#leaf [data-do=newchange]', 500); t.press('#leaf [data-do=newothers]', 500); t.pg.select_option('#leaf [data-newissue]', b['id']); t.pg.wait_for_timeout(600); s = t.text('#leaf')
+    ok(f"{first(t, 'KR')} leads it, who has this issue" in s, 'another issue changes who would lead it', s[:700]); t.press('#leaf [data-do=sort][data-b=watch]', 1600); c = calls(t)
+    ok(len(c) == 1 and c[0]['p_issue'] == b['id'] and c[0]['p_lead'] == by(t.rec, 'KR')['id'] and c[0]['p_issue_via'] == 'changed', 'and that is what is saved', c); t.done('change on card')
+
+@test
+def no_guess_and_nobody(p):
+    t = sorter(p, lambda rec: setup_new(rec, 'KV', False)); a, b = t.x; s = t.text('#leaf'); ok('You would lead it' in s and 'who has this issue' not in s, 'an owner who is no longer active is nobody', s[:600])
+    t.press('#leaf [data-do=sort][data-b=skip]', 1500); s = t.text('#leaf'); ok('No issue yet. You would lead it.' in s, 'no guess is said plainly', s[:600]); t.press('#leaf [data-do=sort][data-b=watch]', 1600); c = calls(t)
+    ok(len(c) == 1 and c[0]['p_issue'] is None and c[0]['p_lead'] == t.rec.me['id'] and c[0]['p_issue_via'] == 'staff', 'no issue: you lead it, and the lead is sent', c); t.done('no guess')
+
+@test
+def no_guess_goes_to_the_coalition(p):
+    """a bill with no guess goes to whoever runs the coalition whose words it matched, not to whoever sorts it"""
+    def setup(rec, active=True):
+        x = setup_new(rec); c = rec.data['campaigns'][0]; c.update(owner_id=by(rec, 'RK')['id'], name='Test Coalition'); by(rec, 'RK')['is_active'] = active
+        RPC['triage_queue'] = lambda body, r: [{**new_bill(None, 9002), 'id': str(uuid.uuid4()), 'title': 'RELATING TO ZEBRAS.', 'description': 'Zebras.', 'matches': [{'campaign_id': c['id'], 'name': 'Test Coalition', 'terms': ['zebras']}]}]; return x
+    t = sorter(p, setup); rk = first(t, 'RK'); s = t.text('#leaf'); ok(f'No issue yet. {rk} leads it, who runs Test Coalition.' in s, 'no guess: whoever runs the coalition leads it', s[:600])
+    t.press('#leaf [data-do=sort][data-b=work]', 900); on = t.pg.locator('#leaf [data-do=newwho][aria-pressed=true]').inner_text(); ok(on == f'{rk}, who runs Test Coalition', 'and Work on it says the same', on)
+    t.press('#leaf [data-do=sortnext]', 1700); c = calls(t); ok(len(c) == 1 and c[0]['p_lead'] == by(t.rec, 'RK')['id'] and c[0]['p_issue'] is None and c[0]['p_campaign'] == t.rec.data['campaigns'][0]['id'], 'that is what is saved, in one call', c); t.done('coalition')
+    t = sorter(p, lambda rec: setup(rec, False)); s = t.text('#leaf'); ok('No issue yet. You would lead it.' in s, 'somebody who has left runs nothing', s[:600]); t.done('coalition, nobody')
+
+@test
+def work_on_it(p):
+    t = sorter(p, setup_new); a, b = t.x; kv = first(t, 'KV'); t.press('#leaf [data-do=sort][data-b=work]', 900); s = t.text('#leaf'); t.shot('live-work')
+    ok('Which issue?' in s and 'Who leads it?' in s and 'Our position' in s and f'{kv}, who has this issue' in s and 'Next bill' in s, 'Work on it asks the three things', s[:600])
+    t.pg.keyboard.press('Escape'); t.pg.wait_for_timeout(700); ok(not calls(t) and not t.rec.writes, 'closed before Next bill: nothing is saved', t.rec.writes[:3])
+    t.pg.evaluate("window.__nextup.APP.leaf('sort')"); t.pg.wait_for_timeout(700); ok(t.pg.locator('#leaf [data-do=sort][data-b=work]').count() == 1 and t.pg.evaluate('window.__nextup.APP.toSort') == 2, 'and the bill is still waiting')
+    t.press('#leaf [data-do=sort][data-b=work]', 900); t.press(f'#leaf [data-do=newissue][data-b=""]', 500); ok(t.pg.locator('#leaf [data-do=newwho][aria-pressed=true]').inner_text() == 'You', 'No issue: the suggested lead is you')
+    t.press(f"#leaf [data-do=newissue][data-b=\"{a['id']}\"]", 500); t.press('#leaf [data-do=newpeople]', 500); lee = first(t, 'KR'); t.press(f'#leaf .names [data-do=newwho][data-b="{lee}"]', 500)
+    t.press('#leaf [data-do=newothers]', 500); t.pg.select_option('#leaf [data-newissue]', b['id']); t.pg.wait_for_timeout(500); t.press('#leaf [data-do=newothers]', 400); t.press(f"#leaf [data-do=newissue][data-b=\"{a['id']}\"]", 500)
+    ok(lee in t.pg.locator('#leaf [data-do=newwho][aria-pressed=true]').inner_text(), 'a lead somebody chose stays when the issue changes'); t.press('#leaf [data-do=newpos][data-b="1"]', 500); ok(not calls(t), 'still nothing saved')
+    t.press('#leaf [data-do=sortnext]', 1700); c = calls(t)
+    ok(len(c) == 1 and c[0]['p_position'] == 'support' and c[0]['p_issue'] == a['id'] and c[0]['p_lead'] == by(t.rec, 'KR')['id'], 'Next bill is one call with position, issue and lead', c)
+    ok(not t.rec.writes and 'leads it' in t.said() and 'ZEBRAS' not in t.said(), 'nothing else is written, and it says so', [t.rec.writes[:2], t.said()]); ok('Monitor it' in t.text('#leaf'), 'the next bill is shown', t.text('#leaf')[:200])
+    t.press('#undo [data-do=undo]', 1600); ok(len(calls(t, 'triage_track_team_undo')) == 1 and t.pg.evaluate('window.__nextup.APP.toSort') == 2, 'Undo takes back all of it and it waits again', t.said()); t.done('work on it')
+
+@test
+def failed_save(p):
+    t = sorter(p, setup_new); t.press('#leaf [data-do=sort][data-b=work]', 900); t.press('#leaf [data-do=newpos][data-b="2"]', 400)
+    t.pg.route('**/rest/v1/rpc/triage_track_team', lambda r: r.fulfill(status=500, headers=fake_supa.CORS, content_type='application/json', body='{"message":"no answer"}'))
+    t.press('#leaf [data-do=sortnext]', 1700); ok('did not go through' in t.said(), 'a failed save is said plainly', t.said()); ok('Which issue?' in t.text('#leaf') and t.pg.locator('#leaf [data-do=newpos][aria-pressed=true]').count() == 1 and t.pg.evaluate('window.__nextup.APP.toSort') == 2, 'the choices stay, and the bill is still waiting'); t.done('failed save', allow=('500', 'no answer'))
+
+@test
+def from_search(p):
+    def setup(rec):
+        quiet(rec); RPC['triage_track_team'], RPC['triage_track_team_undo'] = _track, _untrack; RPC['triage_queue'] = []; return add_row(rec, str(uuid.uuid4()), 'HB9100', description='Zebras.', title='RELATING TO ZEBRAS.')
+    holder = {}; t = Page(p, setup=lambda r: (holder.update(rec=r), setup(r))[1], march=True, before=rules(holder)); x = t.x; t.pg.evaluate("window.__nextup.APP.leaf('untracked', 'HB 9100')"); t.pg.wait_for_timeout(1200)
+    t.press('#leaf [data-do=track]', 900); s = t.text('#leaf'); ok('Which issue?' in s and 'Who leads it?' in s and 'Done' in s and not calls(t), 'adding from search asks first', s[:500])
+    t.press('#leaf [data-do=addsave]', 2000); c = calls(t); ok(len(c) == 1 and c[0]['p_bill'] == x['id'] and c[0]['p_lead'] == t.rec.me['id'] and c[0]['p_position'] is None, 'Done is the one save, with a lead', c or t.said())
+    ok('No issue yet' in t.text('#leaf') and 'You lead it' in t.said(), 'the panel is the bill now', [t.text('#leaf')[:300], t.said()]); t.press('#undo [data-do=undo]', 1600); ok(len(calls(t, 'triage_track_team_undo')) == 1, 'Undo takes it back', t.said()); t.done('from search')
+
+def moving(rec):
+    quiet(rec); b = fresh(rec); lead(rec, b); a, c = issue(rec, 0), issue(rec, 1); a['owner_id'] = None; c['owner_id'] = by(rec, 'KV')['id']; c['talking_points'] = ['Fewer people get hurt.']; b['talking_points'] = None
+    rec.data['bill_issues'][:] = [x for x in rec.data['bill_issues'] if x['bill_id'] != b['id']] + [{'bill_id': b['id'], 'issue_id': a['id']}]; return b, a, c
+def on(t, b): return sorted(x['issue_id'] for x in t.rec.data['bill_issues'] if x['bill_id'] == b['id'])
+def leads(t, b): return [x['advocate_id'] for x in t.rec.data['bill_assignments'] if x['bill_id'] == b['id']]
+def mover(p, w=1440, h=900, setup=moving):
+    holder = {}; t = Page(p, w, h, setup=lambda r: (holder.update(rec=r), setup(r))[1], march=True, before=rules(holder)); return t
+def move_to(t, view, n, to):
+    t.press(f'{view} .p-mover', 500); t.pg.select_option(f'{view} [data-mv="{n}"]', to); t.press(f'{view} [data-do=moveissue]', 1700)
+
+@test
+def move_and_undo(p):
+    for w, h, view in ((1440, 900, '#leaf'), (390, 844, '.view:not([hidden])')):
+        t = mover(p, w, h); b, a, c = t.x; n = b['bill_number'].replace('HB', 'HB ')
+        if view == '#leaf': t.pg.evaluate("n => window.__nextup.APP.leaf('bill', n)", n)
+        else: t.pg.evaluate("n => { location.hash = '#bill/' + n.replace(' ', ''); }", n)
+        t.pg.wait_for_timeout(900); ok(a['name'] in t.text(f'{view} .p-issue'), f'{w}: the issue stands under the name', t.text(view)[:300]); ok('All bills:' not in t.text(view) and 'Staff v6' not in t.text(view), f'{w}: no All bills line and no Staff v6')
+        move_to(t, view, n, c['id']); kv = first(t, 'KV'); s = t.said(); t.shot(f'live-moved-{w}')
+        ok(on(t, b) == [c['id']] and leads(t, b) == [by(t.rec, 'KV')['id']] and b['talking_points'] == ['Fewer people get hurt.'], f'{w}: moved, with the lead and the points the database gives', [on(t, b), leads(t, b), b['talking_points']])
+        ok(c['name'] in s and f'{kv} leads it' in s and 'talking points' in s, f'{w}: and each of the three is said', s); ok(c['name'] in t.text(f'{view} .p-issue'), f'{w}: the line shows the new issue')
+        t.press('#undo [data-do=undo]', 1900); row = next(x for x in t.rec.data['bills'] if x['id'] == b['id'])
+        ok(on(t, b) == [a['id']] and leads(t, b) == [] and not row['talking_points'], f'{w}: Undo puts all of it back', [on(t, b), leads(t, b), row['talking_points'], t.said()]); ok(a['name'] in t.text(f'{view} .p-issue'), f'{w}: and the line says so'); t.done(f'move {w}')
+
+@test
+def give_and_refuse(p):
+    def none(rec): b, a, c = moving(rec); rec.data['bill_issues'][:] = [x for x in rec.data['bill_issues'] if x['bill_id'] != b['id']]; return b, a, c
+    t = mover(p, setup=none); b, a, c = t.x; n = b['bill_number'].replace('HB', 'HB '); t.pg.evaluate("n => window.__nextup.APP.leaf('bill', n)", n); t.pg.wait_for_timeout(900)
+    ok('No issue yet' in t.text('#leaf .p-issue') and 'Give it one' in t.text('#leaf .p-issue'), 'a bill on no issue says so'); move_to(t, '#leaf', n, c['id']); ok(on(t, b) == [c['id']], 'it is given one', on(t, b))
+    lead(t.rec, b, by(t.rec, 'KR')['id']); w = len(t.rec.writes); t.press('#undo [data-do=undo]', 1900); ok('changed since' in t.said() and len(t.rec.writes) == w and on(t, b) == [c['id']], 'somebody changed the lead since: nothing is taken back, and it says so', t.said()); t.done('give and refuse')
+
+@test
+def failed_move(p):
+    t = mover(p); b, a, c = t.x; n = b['bill_number'].replace('HB', 'HB '); t.pg.evaluate("n => window.__nextup.APP.leaf('bill', n)", n); t.pg.wait_for_timeout(900)
+    t.pg.route('**/rest/v1/bill_issues*', lambda r: r.fulfill(status=500, headers=fake_supa.CORS, content_type='application/json', body='{"message":"no answer"}') if r.request.method == 'DELETE' and a['id'] in r.request.url else r.fallback())
+    move_to(t, '#leaf', n, c['id']); ok('did not go through' in t.said() and on(t, b) == [a['id']] and a['name'] in t.text('#leaf .p-issue'), 'half a move does not stand: the old issue stays, and it is said', [on(t, b), t.said()]); t.done('failed move', allow=('500', 'no answer'))
+
+if __name__ == '__main__':
+    keep = {k: RPC.get(k) for k in ('triage_queue', 'triage_track_team', 'triage_track_team_undo')}
+    with sync_playwright() as p:
+        for k, f in T.items():
+            if ONLY and k not in ONLY.split(','): continue
+            try: f(p)
+            except Exception as e: ok(False, f'{k} ran to its end', e)
+            for r, v in keep.items(): RPC.pop(r, None) if v is None else RPC.__setitem__(r, v)
+    print(f'{sum(res)}/{len(res)} passed'); sys.exit(0 if all(res) else 1)

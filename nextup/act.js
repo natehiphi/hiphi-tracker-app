@@ -217,6 +217,43 @@ export async function untrack(n) {
     delete store.removed[raw.id]; if (!db.bills.some(x => x.id === raw.id)) db.bills.push(raw); db.hearings.push(...hs.filter(h => !db.hearings.some(x => x.id === h.id))); saveStore(); } };
 }
 
+// ---------- which issue it is on ----------
+// Putting a bill on an issue can do two more things (migration 091): the issue's owner leads a bill nobody leads, and a bill with no
+// talking points gets a copy of the issue's. Both are said when they happen, and Undo takes them back too.
+const sameSet = (a, b) => a.slice().sort().join() === b.slice().sort().join();
+const issuesOn = b => db.billIssues.filter(x => x.bill_id === b.id).map(x => x.issue_id), wordsNow = raw => ({ talking_points: raw.talking_points || null, talking_points_edited_at: raw.talking_points_edited_at || null }), samePoints = (a, b) => JSON.stringify(a.talking_points || []) === JSON.stringify(b.talking_points || []);
+/** the bill's issues, leads and talking points as the tracker has them now, put on the page */
+async function readIssues(b) {
+  if (!DEMO) {
+    const [a, l, r] = await Promise.all([db.supa.from('bill_issues').select('bill_id,issue_id,added_via').eq('bill_id', b.id), leadRows(b), db.supa.from('bills').select('talking_points,talking_points_edited_at').eq('id', b.id).maybeSingle()]);
+    if (a.error) throw a.error; if (r.error) throw r.error;
+    db.billIssues = db.billIssues.filter(x => x.bill_id !== b.id).concat(a.data || []); db.assignments[b.id] = l; if (r.data) Object.assign(b.raw, r.data);
+  }
+  return { issues: issuesOn(b), leads: (db.assignments[b.id] || []).slice(), words: wordsNow(b.raw) };
+}
+export async function moveIssue(n, to) {
+  const b = M.bill(n) || stop('That bill is not on our list.'), from = b.issues[0] || null, iss = to ? (db.issues || []).find(x => x.id === to && !x.archived_at) || stop('That issue is not there any more.') : null;
+  if ((from?.id || null) === (to || null)) return null;
+  const shown = issuesOn(b), via = db.billIssues.find(x => x.bill_id === b.id && x.issue_id === from?.id)?.added_via, was = await readIssues(b);
+  if (!sameSet(shown, was.issues)) stop(`${n}: somebody changed its issue a moment ago. Nothing was changed.`);
+  const added = !!to && !was.issues.includes(to);
+  try { if (added) await DB.setBillIssue(b.id, to, true); if (from) await DB.setBillIssue(b.id, from.id, false); }
+  catch (x) { if (added) await DB.setBillIssue(b.id, to, false).catch(() => {}); db.assignments[b.id] = was.leads; Object.assign(b.raw, was.words); await readIssues(b).catch(() => {}); throw x; }
+  const left = await readIssues(b).catch(() => ({ issues: issuesOn(b), leads: (db.assignments[b.id] || []).slice(), words: wordsNow(b.raw) })); saveStore();
+  const led = added && !sameSet(was.leads, left.leads) && left.leads[0], copied = added && !samePoints(was.words, left.words);
+  const e = { bill: n, on: `bi:${b.id}`, say: [iss ? `${n} is on “${iss.name}” now` : `${n} is off “${from.name}”. It has no issue now`, led ? `${led === meId() ? 'You lead' : `${nameOfId(led)} leads`} it, since nobody did` : '', copied ? `It got the issue’s talking points${isLiveBill(b.raw) ? ', and the public page shows them' : ''}` : ''].filter(Boolean).join('. ') };
+  e.back = async () => {
+    const now = await readIssues(b); if (!sameSet(now.issues, left.issues) || !sameSet(now.leads, left.leads) || !samePoints(now.words, left.words)) stop(`${n} has changed since. It was not taken back.`);
+    if (from) await DB.setBillIssue(b.id, from.id, true, { via }); if (added) await DB.setBillIssue(b.id, to, false);
+    // Putting the old issue back can hand out a lead or points again, so both are set last, to what they were.
+    const mid = await readIssues(b);
+    if (!sameSet(mid.leads, was.leads)) { if (DEMO) db.assignments[b.id] = was.leads.slice(); else await putLeads(b, was.leads); }
+    if (!samePoints(mid.words, was.words)) { if (DEMO) Object.assign(b.raw, was.words); else { const held = await DB.updateBill(b.id, was.words); if ((held || []).length) e.gone = 'The talking points it got stay until an admin says yes'; } }
+    saveStore();
+  };
+  return e;
+}
+
 // ---------- legislators ----------
 // A note of a talk: what was said, when, and on which bill. promised: a chair said there will be a hearing (true, or the day they named), so nobody asks twice.
 export async function note(t) {
@@ -246,7 +283,7 @@ export async function untell(id) { const t = M.state().messages.find(x => x.id =
 export async function seen(n) { const l = M.unread().filter(t => t.bill === n); if (!l.length) return; await DB.markChatSeen(l[0].billId).catch(() => {}); saveStore(); M.refresh('own'); }
 
 // ---------- issues: the team's own talking points, in the order they are said (five at most, 200 letters each: the database's rule) ----------
-export const POINTS = { most: 5, long: 200 }, WAITS = 'It waits for an admin to say yes in Staff\u00a0v6';
+export const POINTS = { most: 5, long: 200 }, WAITS = 'It waits for an admin to say yes';
 /** The tracker keeps one waiting list for each bill or issue, and a new one takes its place. So a point from anyone but an admin joins the list that waits already, or the first would be lost without a word. */
 // The tracker writes these six words with their ʻokina as it saves (migration 139). They are written so before they are sent: what is stored is then what was sent, and nobody takes the difference for a teammate's change.
 const OKINA = { Hawaii: 'Hawaiʻi', Oahu: 'Oʻahu', Kauai: 'Kauaʻi', Molokai: 'Molokaʻi', Waianae: 'Waiʻanae', Pomaikai: 'Pōmaikaʻi' };
@@ -258,7 +295,7 @@ async function points(name, say, fn, adds) {
   const nowPoints = async () => { if (DEMO) return (i.talking_points || []).slice(); const { data, error } = await db.supa.from('issues').select('talking_points').eq('id', i.id).maybeSingle(); if (error) throw error; return (data?.talking_points || []).slice(); };
   const was = await nowPoints(); if (!alikeTo(was, seen)) { i.talking_points = was; if (!adds) stop(`${name}: a teammate changed the talking points. You see them as they are now, and nothing else was changed.`); }
   // The yes to a waiting list puts that whole list in place. So an admin answers it first, and anyone else's list starts from it, with what came onto the page since.
-  if (db.me?.is_admin) { if (!DEMO) await DB.publicChanges().catch(() => {}); if (heldFor('issue', i.id)?.fields?.talking_points) stop(`${name}: a teammate’s change to these points waits for your yes in Staff\u00a0v6. Answer it first, or yours would be lost.`); }
+  if (db.me?.is_admin) { if (!DEMO) await DB.publicChanges().catch(() => {}); if (heldFor('issue', i.id)?.fields?.talking_points) stop(`${name}: a teammate’s change to these points waits for your yes. Answer it first, or yours would be lost.`); }
   const waits = await waitingList('issue', i.id); if (waits && !adds) stop(`${name}: a new talking point waits for an admin. Once they have said yes or no, you can change the others.`);
   const old = waits ? heldFor('issue', i.id).before?.talking_points || [] : [], l = waits ? waits.concat(was.filter(t => !waits.includes(t) && !old.includes(t))) : was.slice(); fn(l); if (l.length > POINTS.most) stop(waits ? `${name} has ${POINTS.most} talking points already, with the ones that wait for an admin.` : `${name} has ${POINTS.most} talking points already. Take one off first.`);
   // From anyone but an admin the tracker may keep the change back without saying so, so it is read again: only what is there now is called added.
@@ -270,7 +307,7 @@ async function points(name, say, fn, adds) {
 export async function addToBill(n, text) {
   const b = M.bill(n), r = b.raw, alikeTo = (x, y) => JSON.stringify(x || []) === JSON.stringify(y || []), on = r.talking_points_edited_at ?? null;
   const read = async () => { if (DEMO) return (r.talking_points || []).slice(); const { data, error } = await db.supa.from('bills').select('talking_points').eq('id', b.id).maybeSingle(); if (error) throw error; return (data?.talking_points || []).slice(); };
-  const was = await read(), waits = await waitingList('bill', b.id), l = (waits || was).concat(okina(text)); if (l.length > POINTS.most) { r.talking_points = was; stop(waits ? `${n} has ${POINTS.most} talking points already, with the ones that wait for an admin.` : `${n} has ${POINTS.most} talking points already. Take one off first, in Staff v6.`); }
+  const was = await read(), waits = await waitingList('bill', b.id), l = (waits || was).concat(okina(text)); if (l.length > POINTS.most) { r.talking_points = was; stop(waits ? `${n} has ${POINTS.most} talking points already, with the ones that wait for an admin.` : `${n} has ${POINTS.most} talking points already. Take one off first.`); }
   const kept = async v => { if (DEMO || db.me?.is_admin) return false; const x = await read().catch(() => null); if (!x || alikeTo(x, v)) return false; r.talking_points = x; await DB.publicChanges().catch(() => {}); return true; };
   const put = async (v, at) => { const held = await DB.updateBill(b.id, { talking_points: v.length ? v : null, talking_points_edited_at: at }), back = await kept(v); saveStore(); return back || (held || []).length; }, held = await put(l, new Date().toISOString());
   return { bill: n, on: `p:${b.id}`, say: `${n}, talking point added${held ? `. ${WAITS}` : isLiveBill(r) ? '. The public page shows it too' : ''}`, back: held ? null : async () => { const x = await read(); if (!alikeTo(x, l)) { r.talking_points = x; stop(`${n}: a teammate changed the talking points since. It was not taken back.`); } await put(was, on); } };

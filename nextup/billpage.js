@@ -7,7 +7,6 @@ import { KIT as K } from './kit.js';
 import { APP } from './app.js';
 import { PAGE as P } from './page.js';
 import { road, voteSay } from './road.js';
-import { six } from './links.js';
 import { can } from './can.js';
 
 const { esc, does, line, nb } = K;
@@ -29,11 +28,10 @@ let was = null, opened = null;
 // ---------- the name and what can be changed about it ----------
 function head(n, b, pick) {
   const live = b.stage !== 'stopped', own = M.isLead(b), fol = M.follows(b), lead = b.leads.length ? M.leadSays(b) : 'Nobody leads';
-  const pos = M.POSITION[b.position], down = line('down', 22, 3.2), issue = b.issues[0];
-  return `<h1 class="d${b.name.length > 45 ? ' long' : ''}">${K.whole(b.name)} <span class="bp-num">${esc(n)}</span></h1>
+  const pos = M.POSITION[b.position], down = line('down', 22, 3.2);
+  return `<h1 class="d${b.name.length > 45 ? ' long' : ''}">${K.whole(b.name)} <span class="bp-num">${esc(n)}</span></h1><div class="bp-issue">${K.issueLine(n)}</div>
     ${K.titleLine(n, 'bp-title')}
-    <div class="bp-facts">${issue && M.plain(issue.name) !== M.plain(b.name) ? `<button type="button" class="bp-ctl" ${does('page', 'issue', issue.slug || M.slug(issue.name))}>Issue: ${K.whole(issue.name)}${chev}</button>` : ''}
-    ${live ? `<button type="button" class="bp-ctl" data-key="pos" aria-expanded="${pick.side}" aria-label="${pos}, change our position" ${does('pickpos', n)}>${pos}${down}</button>` : `<span>${pos}</span>`}
+    <div class="bp-facts">${live ? `<button type="button" class="bp-ctl" data-key="pos" aria-expanded="${pick.side}" aria-label="${pos}, change our position" ${does('pickpos', n)}>${pos}${down}</button>` : `<span>${pos}</span>`}
     ${!live ? `<span>${esc(lead)}</span>` : !b.leads.length && pick.free ? '' : `<button type="button" class="bp-ctl" data-key="lead" aria-expanded="${pick.lead}" aria-label="${esc(lead)}, change who leads" ${does('picklead', n)}>${esc(lead)}${down}</button>`}
     ${live && !own ? `${pick.lead || pick.free ? '' : `<button type="button" class="bp-ctl" ${does('lead', n)}>Lead this bill</button>`}<button type="button" class="bp-ctl" aria-pressed="${fol}" ${does('follow', n)}>${fol ? `Following${line('tick', 22, 3.4)}` : `Follow${line('plus', 22, 3.2)}`}</button>` : own ? '' : fol ? '<span>You follow it</span>' : ''}</div>`;
 }
@@ -151,7 +149,7 @@ function history(n, b) {
 function foot(n, b) {
   const notes = M.notesOn(n), over = b.stage === 'stopped';
   return `<div class="p-folds">${K.fold('notes:' + n, `Talks with legislators${notes.length ? `, ${notes.length}` : ''}`, () => `<div class="bp-notes">${over ? '' : K.talkBox('talk:' + n, { bill: n })}${K.notesOf(notes, 'bill') || (over ? '<p class="bp-none">No notes.</p>' : '')}</div>`)}${K.fold('history:' + n, 'History', () => history(n, b))}</div>
-    <p class="bp-six"><a href="${esc(six('bill', b.num.replace(' ', ''), M.DEMO))}" target="_blank" rel="noopener">What the public sees is in Staff v6<span class="sr">, opens in a new tab</span></a></p>${!M.canDrop(n) ? '' : b.leads.some(p => p !== M.me()) ? `<div class="p-folds bp-drop">${K.fold('drop:' + n, 'Stop tracking this bill', () => `<p>${esc(M.list(b.leads.filter(p => p !== M.me())))} ${b.leads.filter(p => p !== M.me()).length > 1 ? 'lead' : 'leads'} it. It leaves everybody’s list.</p><button type="button" class="btn small second" ${does('untrack', n)}>Stop tracking it</button>`)}</div>` : `<p class="bp-six"><button type="button" class="p-line" ${does('untrack', n)}>Stop tracking this bill</button></p>`}`;
+    ${!M.canDrop(n) ? '' : b.leads.some(p => p !== M.me()) ? `<div class="p-folds bp-drop">${K.fold('drop:' + n, 'Stop tracking this bill', () => `<p>${esc(M.list(b.leads.filter(p => p !== M.me())))} ${b.leads.filter(p => p !== M.me()).length > 1 ? 'lead' : 'leads'} it. It leaves everybody’s list.</p><button type="button" class="btn small second" ${does('untrack', n)}>Stop tracking it</button>`)}</div>` : `<p class="bp-six"><button type="button" class="p-line" ${does('untrack', n)}>Stop tracking this bill</button></p>`}`;
 }
 
 // The bill's own text and status page at the Capitol, in a tab of its own.
@@ -171,7 +169,7 @@ APP.views.bill = { draw(el) {
   const w = M.whose(n), j = w.job, live = b.stage !== 'stopped', free = !b.leads.length && live && b.position !== 'm';
   const siding = K.open.has('pos:' + n) || (b.position == null && live && !(w.tone === 'yours' && j.kind === 'position')), inField = free && w.tone === 'capitol' && b.stage !== 'law', picking = !inField && (K.open.has('lead:' + n) || (free && !siding));
   // On the phone what to do stands straight under the name; the rest about the bill comes after it.
-  const all = head(n, b, { side: siding, lead: picking, free: inField }), cutAt = all.indexOf('</h1>') + 5, top = all.slice(0, cutAt), rest = all.slice(cutAt);
+  const all = head(n, b, { side: siding, lead: picking, free: inField }), cutAt = all.indexOf('</div>') + 6, top = all.slice(0, cutAt), rest = all.slice(cutAt);
   const tracked = was === 'new:' + n; was = n;
   P.draw(el, P.back('Bills') + P.link() + (live ? tell(n) : ''), `<div class="pg-two bp-top"><div class="bp-head">${top}${APP.phone.matches ? `</div>${move(n, b)}<div class="bp-head">` : ''}${rest}${siding || picking ? `<div class="bp-pick">${K.choices(n, siding, picking)}</div>` : ''}<p class="bp-about">${b.about ? esc(b.about) + ' ' : ''}${text(b.raw)}</p></div>${APP.phone.matches ? '' : move(n, b)}</div>
     ${roadOf(n, b)}<div class="pg-two bp-low"><div class="bp-main">${live ? K.sayIt(n, '<h2 class="pg-h">Talking points</h2>') : ''}${votes(n, b)}${foot(n, b)}</div><aside class="bp-side">${side(n, b)}</aside></div>`);
