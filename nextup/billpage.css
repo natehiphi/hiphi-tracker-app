@@ -157,3 +157,5 @@
 .bp-reach,.bp-six,.bp-sheet .ct-who p{font-size:14px}
 .bp-side .p-one-said{min-height:48px}
 }}
+
+.bp-six .p-line{min-height:44px;color:var(--quiet);font:inherit;text-decoration:underline;text-underline-offset:4px}.bp-six .p-line:hover{color:var(--ink)}

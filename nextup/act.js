@@ -28,7 +28,7 @@ const readBy = j => { if (!can.words || !j.d) return; const w = M.letter(j); if 
 // ---------- letters ----------
 export async function finish(id) {
   const j = job(id), b = j.b, k = j.kind, d = j.d, e = { finish: true, job: id, bill: b.number, kind: k, done: M.kind(j).done, on: `d:${d?.id || id}` };
-  if (M.asking(j)) return ask(j, e); await still(j); const was = d && kept(d), note = d && store.note[d.id], pair = d && kept({ begun: store.begun[id] || null, given: store.given[id] || null });
+  if (M.asking(j)) return askAll(j, e); await still(j); const was = d && kept(d), note = d && store.note[d.id], pair = d && kept({ begun: store.begun[id] || null, given: store.given[id] || null });
   const put = () => { if (!DEMO) return; restore(d, was); if (note) store.note[d.id] = note; else delete store.note[d.id]; if (pair.begun) store.begun[id] = pair.begun; if (pair.given) store.given[id] = pair.given; saveStore(); };
   if (k === 'file' || k === 'late' || k === 'check') { await step(j, 'file'); saveStore(); return Object.assign(e, { say: `${b.number} filed`, back: async () => { await step(j, 'unfile'); saveStore(); } }); }
   if (k === 'write' || k === 'fix') {
@@ -73,6 +73,13 @@ async function ask(j, e) {
   const m = own().mailed[j.id]; delete own().mailed[j.id]; saveMine(); saveStore();
   return Object.assign(e, { on: `a:${b.id}`, say: `${b.number}, ${vote ? 'vote' : 'hearing'} asked for`, back: async () => { for (const r of made) await dropNote(r); if (todo) await DB.updateTodo(b.id, todo.id, { done: false }); if (m) { own().mailed[j.id] = m; saveMine(); } saveStore(); } });
 }
+/** One email may ask about several bills of the same chair. They are written down together and taken back together; if one does not go through, none does. */
+async function askAll(j, e) {
+  const l = M.withIt(j), got = [], names = l.map(x => x.bill), undo = async () => { for (const x of got.slice().reverse()) await x.back(); };
+  if (l.length < 2) return ask(j, e); try { for (const x of l) got.push(await ask(x, {})); } catch (x) { await undo().catch(() => {}); throw x; }
+  const was = own().also[j.id]; delete own().also[j.id]; saveMine(); return Object.assign(e, { on: got[0].on, say: `Hearings asked for on ${M.list(names)}`, back: async () => { await undo(); (own().also = own().also || {})[j.id] = was; saveMine(); } });
+}
+export const also = (id, other) => { const o = own().also = own().also || {}, l = o[id] || []; o[id] = l.includes(other) ? l.filter(x => x !== other) : l.concat(other); saveMine(); return o[id].includes(other); };
 /** The email was opened. Whether it was sent, only the person knows, so the job asks. */
 export const mailed = (id, on) => { if (on === false) delete own().mailed[id]; else own().mailed[id] = Date.now(); saveMine(); M.refresh('own'); };
 
@@ -126,6 +133,14 @@ export const rename = (n, name) => field(n, { nickname: name || null }, `${n} is
 export async function track(n, raw, o) {
   if (!raw) stop('That bill is not in the tracker.'); if (M.bills().some(b => b.id === raw.id)) return null; await DB.triageTrackTeam(raw, { position: null, ...(o || {}) }); saveStore();
   return { bill: n, sorted: true, on: `t:${raw.id}`, say: `${n} is on our list`, back: async () => { const r = await DB.triageTrackTeamUndo(raw); if (r && r.undone === false) stop(`${n} has changed since. It stays on the list.`); saveStore(); } };
+}
+
+export async function untrack(n) {
+  const b = M.bill(n) || stop('That bill is not on our list.'), raw = b.raw; if (!M.canDrop(n)) stop(`${n} has a letter on its way, or the public can see it. It stays on the list.`); const hs = (db.hearings || []).filter(h => h.bill_id === raw.id);
+  await DB.untrack(raw.id); saveStore();
+  return { bill: n, on: `t:${raw.id}`, say: `We do not track ${n} any more`, back: async () => {
+    if (!DEMO) { const { error } = await db.supa.from('bills').update({ tracked: true }).eq('id', raw.id); if (error) throw error; }
+    if (!db.bills.some(x => x.id === raw.id)) db.bills.push(raw); db.hearings.push(...hs.filter(h => !db.hearings.some(x => x.id === h.id))); saveStore(); } };
 }
 
 // ---------- legislators ----------

@@ -56,6 +56,8 @@ function billOf(raw, y, rowsOf) {
   const cmte = at.length && cmtes[at[0]] ? cmtes[at[0]].chamber : null, d = st.deadline, lead = (db.assignments?.[raw.id] || []).filter(active);
   const b = { id: raw.id, raw, st, number: keyOf(raw, y), num: spaced(raw.bill_number), year: +raw.session_year || y, own: HOUSE[raw.chamber] || 'House', chamber: cmte || HOUSE[gone?.chamber || st.chamber] || 'House', leg: st.leg, name: String(raw.nickname || '').trim() || titled(raw), named: !!String(raw.nickname || '').trim(), about: raw.public_summary || raw.description || titled(raw), stage, code, at, tracked: true,
     position: raw.position == null ? null : POS[raw.position] ?? null, leads: lead.map(nameOfId), leadIds: lead, followers: (db.followersBy?.[raw.id] || []).filter(active).map(nameOfId), gate: d ? { id: gateId(d.key), key: d.key, name: d.label, t: dayT(d.date), missed: d.missed } : null, needs: null, heard: null, asked: false, promised: false, refused: false, ask: null };
+  // The practice copy holds only the number and the words of a bill that was not ours: where it stands is not known there, so nothing is said about it.
+  b.unknown = DEMO && !!db.demoTeamTracked?.has(raw.id) && !at.length; if (b.unknown) b.gate = null;
   if (db.follows?.has(raw.id) && db.me && !b.followers.includes(nameOfId(db.me.id))) b.followers.push(nameOfId(db.me.id));
   b.short = b.name; b.issues = (db.billIssues || []).filter(x => x.bill_id === raw.id).map(x => (db.issues || []).find(i => i.id === x.issue_id)).filter(Boolean); b.issue = b.issues[0]?.name || null;
   if (stage === 'second' && st.hearingState === 'held') b.heard = { at: toT(st.hearing.scheduled_at), room: roomOf(st.hearing), by: at };
@@ -144,7 +146,7 @@ function jobsOf(bills, hearings) {
       if (b.position == null || (mon && !d.submitted_at && !d.review_note) || start < T0 - 48) return; open++;
       const late = cap <= T0, over = start <= T0, note = store.note[d.id], keep = { ...from, id: d.id, cap: late ? start : cap, late: late && !over, over, asked: note && d.status !== 'draft' ? note : null, wrote: store.wrote[d.id] };
       if (over) { if (d.status === 'approved' && !missed(d)) add(b, 'check', [filerOf(d)].filter(Boolean), { ...keep, cap: start + 48 }); return; }           // the hearing has begun and nobody said whether it was filed
-      if (d.status === 'draft') add(b, d.review_note ? 'fix' : 'write', writers(d, b), { ...keep, ready: !d.submitted_at && !d.review_note && !store.words[d.id], comment: d.review_note ? { by: note?.by || (DEMO ? nameOfId((db.advocates || []).find(a => a.can_approve)?.id) : ''), para: note?.para ?? null, text: d.review_note, at: note?.at != null ? toT(note.at) : toT(d.updated_at || d.approved_at || Date.now()) } : null });
+      if (d.status === 'draft') add(b, d.review_note ? 'fix' : 'write', writers(d, b), { ...keep, ready: !d.submitted_at && !d.review_note && !store.words[d.id], comment: d.review_note ? { by: note?.by || '', para: note?.para ?? null, text: d.review_note, at: note?.at != null ? toT(note.at) : toT(d.updated_at || d.approved_at || Date.now()) } : null });
       else if (d.status === 'review') add(b, 'approve', approvers(d, h), { ...keep, fixed: !!note });
       else if (d.status === 'second_review') add(b, 'second', seconds(d), keep);
       else if (d.status === 'approved') add(b, late ? 'late' : 'file', [filerOf(d)].filter(x => x && active(x)), keep);
@@ -171,7 +173,7 @@ function jobsOf(bills, hearings) {
 let coming = new Map();
 export function stands(b) {
   if (b.stage !== 'second') return b.stage; if (b.position === 'm') return 'watch'; if (coming.get(b.id)) return 'set';
-  if (b.position == null) return 'open'; if (b.position < 0) return 'quiet'; if (!b.at.length) return 'new'; if (b.heard) return 'heard'; if (b.decided) return 'floor'; return b.gate && b.gate.missed ? 'stopped' : 'needs';
+  if (!b.at.length) return 'new'; if (b.position == null) return 'open'; if (b.position < 0) return 'quiet'; if (b.heard) return 'heard'; if (b.decided) return 'floor'; return b.gate && b.gate.missed ? 'stopped' : 'needs';
 }
 
 // ---------- notes, stances, messages ----------
