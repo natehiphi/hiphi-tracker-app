@@ -8,7 +8,7 @@ args = [a for a in sys.argv[1:] if not a.startswith('--')]
 BASE = (args[0] if args else 'http://127.0.0.1:8874').rstrip('/')
 part = next((a[7:] for a in sys.argv if a.startswith('--part=')), '')
 if not part:
-    runs = [subprocess.Popen([sys.executable, __file__, BASE, '--part=' + x], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True) for x in ('rule', 'practice', 'live', 'phone-find', 'hearing-chair', 'team-first', 'week-list', 'log-talk', 'sort-watch', 'word-dates', 'ask-by')]
+    runs = [subprocess.Popen([sys.executable, __file__, BASE, '--part=' + x], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True) for x in ('rule', 'practice', 'live', 'phone-find', 'hearing-chair', 'team-first', 'week-list', 'log-talk', 'sort-watch', 'word-dates', 'ask-by', 'earlier-letters', 'alerts-few')]
     out = [r.communicate()[0] for r in runs]; print(''.join(out), end='')
     bad = [r for r in runs if r.returncode]; n = sum(o.count('PASS ') for o in out)
     print(f'{n} passed, {len(bad)} part(s) failed'); sys.exit(1 if bad else 0)
@@ -102,6 +102,33 @@ with sync_playwright() as p:
                 else:
                     pg = at(w, h, 'JM', '#/', q); t = ' '.join(pg.locator('main').inner_text().replace('\u00a0', ' ').split()); new = 'by tomorrow 8:30 AM. It stops for the year if it is not heard by Thu, Mar 19.'; old = 'by tomorrow 8:30 AM, or it stops for the year.'
                     ok((old in t, new in t) == ((True, False) if q else (False, True)), f"{T}: {'one date, as before' if q else 'the day to ask and the day it stops'}", t[:400])
+                ok(pg.evaluate(WIDE), f'{T}: no sideways scroll'); ok(not pg.errs, f'{T}: no page error', str(pg.errs)); pg.close()
+    elif part in ('earlier-letters', 'alerts-few'):   # 22 Dec 2026, run 5: each on, and off again
+        b = p.chromium.launch(); WIDE = 'document.documentElement.scrollWidth <= innerWidth'
+        def at(w, h, who, hash_, q=''):
+            pg = b.new_page(viewport={'width': w, 'height': h}, has_touch=w < 700); pg.errs = []; pg.on('pageerror', lambda e: pg.errs.append(str(e)))
+            pg.goto(f'{BASE}/staff8.html?demo=1&as={who}{q}{hash_}'); pg.wait_for_function(READY, timeout=20000); pg.wait_for_timeout(400); return pg
+        ROUTE = "async () => { const D = await import('/staff7/me_alerts_data.js'), { S } = await import('/staff6/data.js'); return Object.fromEntries(D.kindsFor(S.me).map(r => [r.k, D.rowPlaces(S.me, r)])); }"
+        # the bill whose own letters are none and whose issue has a filed one: worked out from the data, not typed here
+        PICK = """async () => { const { S } = await import('/staff6/data.js'), filed = id => (S.drafts[id] || []).some(d => d.status === 'filed' && d.doc_url), sib = id => { const is = S.billIssues.filter(x => x.bill_id === id).map(x => x.issue_id); return S.billIssues.filter(x => is.includes(x.issue_id) && x.bill_id !== id).map(x => x.bill_id); };
+          const x = S.bills.find(b => b.tracked !== false && /support|oppose/.test(b.position || '') && !(S.drafts[b.id] || []).length && sib(b.id).some(filed)); return x && x.bill_number.replace(/\\s/g, ''); }"""
+        for w, h in ((1440, 900), (390, 844), (320, 700)):
+            for q in ('', f'&off={part}'):
+                T = f"{w} {'off' if q else 'on'}"
+                if part == 'earlier-letters':
+                    pg = at(w, h, 'PT', '#/bill/HB1671', q); none = pg.evaluate(PICK); ok(none, f'{T}: a bill with no letter of its own and one in its issue', str(none))
+                    for no in ('HB1671', none):
+                        pg.evaluate("h => { location.hash = h; }", f'#/bill/{no}'); pg.wait_for_function("n => (document.querySelector('main .bill-head') || {}).innerText && document.querySelector('main .bill-head').innerText.replace(/\\s/g, '').includes(n)", arg=no); pg.wait_for_timeout(500)
+                        box = pg.locator('#b8Earlier'); ok(box.count() == (0 if q else 1), f"{T} {no}: {'no list, as before' if q else 'letters to borrow from are listed'}", str(box.count()))
+                        if q: continue
+                        r = pg.evaluate("""n => { const e = document.querySelector('#b8Earlier'), li = [...e.querySelectorAll('li')]; return { inside: !!e.closest('.bill-test'), n: li.length, docs: li.every(x => x.querySelector('a[href^="https://docs.google.com/"]')), bills: li.every(x => x.querySelector('a[href^="#/bill/"]')), own: li.some(x => x.querySelector('a[href="#/bill/' + n + '"]')), filed: li.every(x => /Filed/.test(x.innerText) || x.hidden || !x.offsetParent) }; }""", no)
+                        ok(r['inside'] and r['n'] > 0 and r['docs'] and r['bills'] and not r['own'] and r['filed'], f'{T} {no}: in Our testimony, each names its bill, is filed and opens its Google Doc; never this bill itself', str(r))
+                else:
+                    pg = at(w, h, 'JM', '#/alerts', q); pg.locator('#alKindsF summary').click(); btn = pg.locator('#alFew'); ok(btn.count() == (0 if q else 1), f"{T}: {'no button, as before' if q else 'Only testimony deadlines is there'}")
+                    if not q:
+                        was = pg.evaluate(ROUTE); ok(btn.evaluate('e => e.getBoundingClientRect().height') >= (43.5 if w < 700 else 24), f'{T}: tall enough to press'); btn.click(); pg.wait_for_timeout(700); now = pg.evaluate(ROUTE)
+                        ok(now['deadlines'] == was['deadlines'] == ['slack'] and all(v == [] for k, v in now.items() if k != 'deadlines'), f'{T}: only testimony deadlines still reach James', str(now)); ok(pg.locator('#alKindsF').get_attribute('open') is not None, f'{T}: the fold stays open')
+                        pg.locator('button', has_text='Undo').last.click(); pg.wait_for_timeout(700); ok(pg.evaluate(ROUTE) == was, f'{T}: Undo puts every kind back', str(pg.evaluate(ROUTE)))
                 ok(pg.evaluate(WIDE), f'{T}: no sideways scroll'); ok(not pg.errs, f'{T}: no page error', str(pg.errs)); pg.close()
     elif part == 'live':
         from fake_supa import install
