@@ -1,3 +1,4 @@
+@import url("other.css");
 /* Everything tucked away, drawn in the side leaf, and the search list. Shared pieces and tokens are in style.css. */
 /* ---------- the leaf ----------
    It is built like Next Up. A field begins at the leaf's own edge, flat, and ends round; every word, button and sheet stands on one line, --pad in.

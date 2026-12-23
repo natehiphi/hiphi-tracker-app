@@ -26,8 +26,8 @@ const capped = (l, key, each, tag = 'ul', cls = '') => { const all = K.open.has(
 // ---------- the answer ----------
 const answer = i => { const s = M.issueStands(i.bills, { over: M.ended(), earlier: !!i.earlier.length }); return s.tail ? s.head + nb(s.tail) : s.head; };
 // What has to happen first, who does it, and by when: said as something somebody does.
-const DOES = { ask: ['asks', 'ask'], vote: ['asks', 'ask'], file: ['files testimony on', 'file testimony on'], late: ['files testimony on', 'file testimony on'], check: ['says if testimony was filed on', 'say if testimony was filed on'], write: ['finishes the letter on', 'finish the letter on'], fix: ['fixes the letter on', 'fix the letter on'],
-  approve: ['approves the letter on', 'approve the letter on'], second: ['takes a second look at the letter on', 'take a second look at the letter on'], position: ['chooses our position on', 'choose our position on'], assign: ['chooses who writes the letter on', 'choose who writes the letter on'] };
+const DOES = { ask: ['asks', 'ask'], vote: ['asks', 'ask'], file: ['files testimony on', 'file testimony on'], late: ['files testimony on', 'file testimony on'], check: ['says if testimony was filed on', 'say if testimony was filed on'], write: ['finishes the testimony on', 'finish the testimony on'], fix: ['fixes the testimony on', 'fix the testimony on'],
+  approve: ['approves the testimony on', 'approve the testimony on'], second: ['takes a second look at the testimony on', 'take a second look at the testimony on'], position: ['chooses our position on', 'choose our position on'], assign: ['chooses who writes the testimony on', 'choose who writes the testimony on'] };
 function comes(x) {
   if (!x) return '';
   const { bill: b, job: j, h } = x, n = b.number, hearing = h ? ` The hearing is ${nb(dayAt(h.at))} at ${nb(M.time(h.at))}.` : '';
@@ -73,7 +73,8 @@ function field(f, one) {
   if (free) return `<aside class="is-job nobody"><h3>Nobody leads it</h3><p>${billBtn(free.number)}</p>${at}<div class="is-when">${K.pic(t, 72)}<p><b>Ask for a ${free.heard ? 'vote' : 'hearing'} by ${M.when(t)}</b></p></div><button type="button" class="btn main" ${does('lead', free.number)}>Lead this bill${line('plus', 28)}</button></aside>`;
   const j = x.job, mine = M.has(j), d = M.due(j), who = M.holder(j) || 'Somebody';
   // A request that can wait does not stand in Next Up yet, so it is done here, as on the bill's own page.
-  const act = !mine ? '' : !M.asking(j) ? `<button type="button" class="btn main" ${does('job', j.id)}>Open it in Next Up${line('next', 28)}</button>` : M.mailed(j.id) ? K.sent(j, '', 'all') : `${K.withIt(j)}<div class="is-do">${K.main(j, 32, 'all')}<button type="button" class="btn second" ${does('finish', j.id)}>${esc(M.kind(j).second)}${line('tick')}</button></div>`;
+  // Who may do it can, also when it is not on their list; only your own list opens in Next Up.
+  const may = M.may ? M.may(j) : mine, act = !may ? '' : !M.asking(j) && !mine ? `<button type="button" class="btn second" ${does('leaf', 'bill', x.bill.number)}>Open the bill${line('next', 28)}</button>` : !M.asking(j) ? `<button type="button" class="btn main" ${does('job', j.id)}>Open it in Next Up${line('next', 28)}</button>` : M.mailed(j.id) ? K.sent(j, '', 'all') : `${K.withIt(j)}<div class="is-do">${K.main(j, 32, 'all')}<button type="button" class="btn second" ${does('finish', j.id)}>${esc(M.kind(j).second)}${line('tick')}</button></div>`;
   const by = j.kind === 'no' ? `Stops ${M.date(j.cap)}` : j.kind === 'check' ? `Heard ${M.when(j.start)}` : `${j.late ? 'Until' : 'By'} ${M.when(d.t)}`;
   return `<aside class="is-job ${mine ? M.toneOf(j) : 'mate'}"><h3>${mine ? `Yours: ${esc(M.kind(j).title.toLowerCase())}` : `${esc(who)} ${K.isDoing(j)}`}</h3><p>${billBtn(x.bill.number)}</p>${at}<div class="is-when">${K.pic(d.t, 72)}<p><b>${by}</b></p></div>${act}</aside>`;
 }
@@ -133,14 +134,14 @@ function hearings(i) {
   return i.hearings.length < 2 ? '' : sec('Hearings', capped(i.hearings, `is-all:${i.slug}:hear`, ({ h, bills: l }) => `<button type="button" class="is-hear" ${does('leaf', 'hearing', h.id)}><b>${big(dayAt(h.at))}, ${nb(M.time(h.at))}</b><span>${esc(M.stopName(h.by))}</span>${names(l)}</button>`, 'div', 'is-list'), 'is-hearings');
 }
 function letter(x) {
-  const n = x.bill, mine = x.job && M.has(x.job), filed = !x.job, tone = filed ? 'done' : markOf(n);      // the letter's own state, not the bill's
+  const n = x.bill, mine = x.job && M.has(x.job), filed = !x.job, tone = filed ? 'done' : markOf(n);      // the testimony's own state, not the bill's
   const go = filed ? does('leaf', 'past', K.letterKey(n, x.past)) : mine ? does('job', x.job.id) : does('leaf', 'bill', n);
   const who = x.who === M.me() ? 'you' : esc(x.who || 'no lead');
   return `<li><button type="button" class="is-ln is-let ${tone}" ${go}><i></i><span><span class="is-nm"><b>${whole(M.bill(n).name)}</b> <b class="nb">${esc(n)}</b></span><span class="is-sub">${filed ? `Filed to ${esc(x.to)}` : esc(x.state)}, ${who}</span></span></button></li>`;
 }
 function testimony(i) {
   const l = i.letters, more = l.length - SHOWN, key = 'is-letters:' + i.slug, all = K.open.has(key);
-  return sec('Testimony this year', l.length ? `<ul>${(all ? l : l.slice(0, SHOWN)).map(letter).join('')}</ul>${more > 0 ? toggle(key, all, all ? 'Show fewer' : `Show all ${l.length}`) : ''}` : '<p class="is-none">No letters yet</p>', 'is-letters');
+  return sec('Testimony this year', l.length ? `<ul>${(all ? l : l.slice(0, SHOWN)).map(letter).join('')}</ul>${more > 0 ? toggle(key, all, all ? 'Show fewer' : `Show all ${l.length}`) : ''}` : '<p class="is-none">No testimony yet</p>', 'is-letters');
 }
 function leads(i) {
   const n = i.live.length; if (!n) return '';

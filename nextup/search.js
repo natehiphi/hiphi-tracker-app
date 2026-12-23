@@ -8,7 +8,7 @@ import { DEMO } from '../staff6/data.js';
 import * as F from './fetched.js';
 
 const { esc } = K, $ = (s, r) => (r || document).querySelector(s), $$ = (s, r) => [...(r || document).querySelectorAll(s)];
-const LEAF = { alerts: 'me', team: 'team', nolead: 'nolead', sort: 'sort', help: 'help' }, SHOWN = 40;
+const LEAF = { other: 'other', alerts: 'me', team: 'team', nolead: 'nolead', sort: 'sort', help: 'help' }, SHOWN = 40;
 let wrap, box, list, opener, found = [], at = -1, opened = false, quiet = false, told = 0, came = null;
 // Bills that are not on our list arrive after the rest. asked: the words they were asked for; rows: what came back (null: on its way).
 let outside = { asked: '', rows: null }, wait = 0;
@@ -105,7 +105,7 @@ function pick(i) {
   const leaf = (id, arg) => { home(); APP.leaf(id, arg); };
   if (r.type === 'do') { if (APP.phone.matches) home(); return APP.change(r.run, { stay: true, tell: true }); }
   if (APP.phone.matches) box.blur();
-  if (r.type === 'job') return APP.go('next-up', r.id);
+  if (r.type === 'job') return r.other ? leaf('bill', r.bill) : APP.go('next-up', r.id);      // Next Up holds only your own list
   if (r.type === 'letter') return leaf('past', r.key);
   if (r.type === 'note') return leaf('legislator', r.id);
   if (r.type === 'issue') return APP.open('issue', r.id);
