@@ -289,6 +289,32 @@ export const noteBy = t => `${t.who === me() ? 'You' : t.who}, ${dayOf(t.at) >= 
 export const canEditNote = t => t.whoId === meId() && (can.notes || now() - t.made < 10 / 60);
 
 // ---------- issues ----------
+/** yours: a bill you lead or follow, or one where work is truly yours (approving, a second look) */
+export const yoursBill = b => isLead(b) || follows(b) || mineToo(b.number);
+/** the session of the year on screen has closed; between the new year's switch and its opening day it has not */
+export const ended = () => { if (!seasonOf().over) return false; const c = (db.sessionCal || []).find(x => +x.session_year === +S.year); return !c?.sine_die || time.dayT(c.sine_die) < now(); };
+/** this year's bills on an issue */
+export const billsOn = name => S.bills.filter(b => b.year === S.year && b.issues.some(x => x.name === name));
+/** How an issue stands, in one set of words for its page, By issue and search. bills: this year's. long is head then tail (tail is kept
+ *  on one line where there is room); short is the line under a name in a list. A bill has passed its first chamber when it is in the other one, or in conference. */
+export function issueStands(bills, { over = false, earlier = false } = {}) {
+  const live = bills.filter(b => !/^(stopped|law|governor)$/.test(b.stage)), n = live.length, count = k => bills.filter(b => b.stage === k).length, gov = count('governor'), law = count('law'), stopped = count('stopped');
+  const say = (head, tail = '', short) => ({ head, tail, long: head + tail, short: short || head + tail }), cap = t => t.charAt(0).toUpperCase() + t.slice(1);
+  if (!bills.length) return say(earlier ? 'No bills on this yet this year' : 'No bills on this yet');
+  const rest = [gov && `${gov} with the Governor`, law && `${law} became law`, stopped && `${stopped} stopped`].filter(Boolean);
+  if (!n) return say(gov ? `${gov === 1 ? 'One bill' : `${gov} bills`} with the Governor` : law ? `${law === 1 ? 'One bill' : `${law} bills`} became law` : over ? 'The session is over' : 'Nothing is alive this year', '', rest.join(', '));
+  const all = k => k === n ? (n === 2 ? 'both' : 'all') : `${k === 1 ? 'one' : k} of them`, watch = live.every(b => b.position === 'm');
+  const unheard = !watch && live.every(b => b.position !== 'm' && b.stage === 'second' && !b.heard && !b.promised && !hearingsOf(b.number).length);
+  let phrase;
+  if (watch) phrase = n === 1 ? 'to monitor' : 'we monitor all';
+  else if (unheard) phrase = n === 1 ? 'no hearing yet' : 'none has a hearing yet';
+  else if (n === 1) phrase = live[0].stage === 'final' ? 'in conference' : `in the ${live[0].chamber}`;
+  else {
+    const final = live.filter(b => b.stage === 'final').length, passed = live.filter(b => b.stage === 'final' || b.chamber !== b.own), from = [...new Set(passed.map(b => b.own))], at = [...new Set(live.map(b => b.chamber))];
+    phrase = final ? `${all(final)} in conference` : passed.length ? `${all(passed.length)} past ${from.length === 1 ? `the ${from[0]}` : passed.length === 1 ? 'its first chamber' : 'their first chamber'}` : at.length > 1 ? 'none past its first chamber' : `${n === 2 ? 'both' : 'all'} still in the ${at[0]}`;
+  }
+  return say(n === 1 ? 'One bill alive, ' : `${n} bills alive, `, phrase, rest.length ? [`${n} alive`, ...rest].join(', ') : cap(phrase));
+}
 export const slug = s => plain(s).replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, ''), issueRow = x => (db.issues || []).find(i => i.name === x || i.slug === x || i.id === x || slug(i.name) === String(x).toLowerCase()) || null, issueOf = sl => issueRow(String(sl))?.name || null, issueNames = () => (db.issues || []).map(i => i.name).sort((a, b) => a.localeCompare(b));
 const wordsOf = l => (Array.isArray(l) ? l : []).map(x => String(typeof x === 'string' ? x : x?.text || '').trim()).filter(Boolean);
 export const points = name => wordsOf(issueRow(name)?.talking_points);
