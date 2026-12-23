@@ -60,7 +60,7 @@ function leadAsk(r, c) {
 /** the three questions, in the panel where a new bill is worked on (also a bill added from search) */
 function newAsk(r) {
   const c = chosen(r);
-  return `<div class="p-new">${issueAsk(r, c)}${leadAsk(r, c)}${ask('Our position', [2, 1, -1, -2, 0, 'm'].map(p => pill(c.d.pos === p, does('newpos', r.id, p), `${M.POSITION[p]}${p === 'm' ? ', no letter' : ''}`)).join(''))}</div>`;
+  return `<div class="p-new">${issueAsk(r, c)}${leadAsk(r, c)}${ask('Our position', [2, 1, -1, -2, 0, 'm'].map(p => pill(c.d.pos === p, does('newpos', r.id, p), `${M.POSITION[p]}${p === 'm' ? ', no testimony' : ''}`)).join(''))}</div>`;
 }
 // The sorting card says what Monitor it would save, and lets both be changed first.
 function guessLine(r) {
@@ -81,7 +81,7 @@ async function choose(id, choice) {
 }
 
 // ---------- the panel ----------
-const CHOICE = [['watch', 'Monitor it', 'sea', 'no letter'], ['work', 'Work on it', 'today'], ['skip', 'Not for us', 'p-still']];
+const CHOICE = [['watch', 'Monitor it', 'sea', 'no testimony'], ['work', 'Work on it', 'today'], ['skip', 'Not for us', 'p-still']];
 // The answers and the count stand on the foot of the leaf at a fixed size; only the words above them change.
 const tally = () => { const e = M.logOf().filter(x => x.sorted && x.fresh).pop(), n = APP.toSort; return `<div class="p-tally">${n ? `<p><strong>${n}</strong> to go</p>` : ''}${e && M.canUndo(e) ? `<p class="p-said">${K.tick(24)}${esc(e.say)}</p><button type="button" class="p-put" ${does('putback', e.n)}>${line('back', 24)}<span>Put it back</span></button>` : ''}</div>`; };
 K.place('sort', () => {
