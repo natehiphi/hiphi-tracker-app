@@ -1,4 +1,4 @@
-// Legislators: the list of them all, the ones who matter to your bills first; and a page for each, which answers "what do I need before I talk to them?"
+// Legislators: the list of them all, the ones who matter to your bills first; the committees, yours first; and a page for each legislator, which answers "what do I need before I talk to them?"
 // Real people: nothing here says where anybody stands or what they said. That is only ever what the team has written down.
 import * as M from './m.js';
 import * as F from './fetched.js';
@@ -38,20 +38,6 @@ function cell(l, hot, role, said) {
 }
 const group = (title, sub, inner, cls) => inner.length ? `<section class="lg-group"><div class="lab"><h2>${esc(title)}</h2>${sub ? `<p>${esc(sub)}</p>` : ''}</div><div class="lg-grid ${cls || ''}">${inner.join('')}</div></section>` : '';
 const none = (title, button) => `<div class="lg-none"><h1 class="d">${title}</h1>${button || ''}</div>`;
-// A committee at a glance: who chairs it, when it next hears a bill of ours, and how many are there. Its members wait until asked for.
-function committees() {
-  const ours = M.bills().filter(b => b.stage === 'second' && b.position !== 'm'), hs = M.hearings().filter(h => h.bills.some(n => M.bill(n))).sort((a, b) => a.at - b.at);
-  const all = M.committees().filter(c => c.members.length && (!chamber || c.chamber === chamber)).map(c => ({ c, n: ours.filter(b => b.at.includes(c.code)).length, h: hs.find(h => h.by.includes(c.code)) })).sort((a, b) => b.n - a.n || !!b.h - !!a.h || (a.c.full < b.c.full ? -1 : 1));
-  const tail = t => { const w = t.split(' '), z = w.pop(); return `${esc(w.join(' '))} <span class="nb">${esc(z)}${line('next', 20)}</span>`; };     // the arrow never stands alone
-  const row = ({ c, n, h }) => { const chair = M.legislator(c.chairId), on = opened.has(c.code);
-    return `<section class="lg-com${n ? '' : ' idle'}"><h2><button type="button" class="lg-cname" ${does('leaf', 'committee', c.code)}>${tail(c.full)}</button></h2>
-      <p class="lg-chair">${chair ? `Chair <button type="button" class="lg-link" ${does('page', 'legislator', chair.id)}>${esc(chair.name)}</button>` : 'Chair not listed yet'}</p>
-      ${h ? `<button type="button" class="lg-hear" ${does('leaf', 'hearing', h.id)}><span>Next hearing</span> <b>${esc(M.when(h.at))}</b></button>` : '<p class="lg-hear none">No hearing set</p>'}
-      <p class="lg-n">${n ? `<b>${n}</b> <span>of our bills</span>` : '<span>None of our bills</span>'}</p>
-      <button type="button" class="lg-mem" aria-expanded="${on}" ${does('lgcom', c.code)}>${few(c.members.length, 'member')}${line('down', 20)}</button>
-      ${on ? `<ul class="lg-who">${c.members.map(id => { const l = M.legislator(id), role = c.chairId === id ? 'Chair' : c.vice === id ? 'Vice chair' : ''; return l ? `<li><button type="button" class="lg-link" ${does('page', 'legislator', id)}>${esc(l.name)}</button>${role ? ` <span>${role}</span>` : ''}</li>` : ''; }).join('')}</ul>` : ''}</section>`; };
-  return `<div class="lg-coms">${all.map(row).join('')}</div>`;
-}
 function listHtml() {
   if (!M.legs().length) return none('No legislators are listed yet');
   // Yours to ask first, soonest first; then those who only hear a bill of yours.
@@ -61,13 +47,12 @@ function listHtml() {
   if (!q && by === 'name' && m.length) { const n = APP.phone.matches ? 3 : 4, few3 = !opened.has('hot') && m.length > n + 1; out.push(group('For your bills', '', (few3 ? m.slice(0, n) : m).map(tile), 'tiles') + (few3 ? `<button type="button" class="btn small second lg-rest" ${does('lgcom', 'hot')}>Show ${m.length - n} more</button>` : '')); }
   if (q) { const w = q.trim().toLowerCase(), hits = first(all); out.push(group(few(all.length, 'person', 'people'), '', hits.map(l => { if (hot.has(l.id)) return tile(hot.get(l.id)); const t = w.length > 2 && M.notesAbout(x => x.leg === l.id).find(x => x.text.toLowerCase().includes(w)); return cell(l, hot, null, t && t.said); }), all.length < 9 ? 'tiles' : '')); }
   else if (by === 'name') ['Senate', 'House'].forEach(c => { const l = all.filter(x => x.chamber === c); out.push(group(c, few(l.length, 'member'), l.map(x => cell(x, hot)))); });
-  else if (by === 'island') M.ISLANDS.forEach(i => { const l = first(all.filter(x => x.island === i)); if (l.length) out.push(`<section class="lg-group"><div class="lab"><h2>${esc(i)}</h2><p>${i === 'Maui' ? 'with Molokaʻi and Lānaʻi<br>' : ''}${few(l.length, 'member')}</p></div><div><div class="lg-grid mixed">${l.map(at).join('')}</div></div></section>`); });
-  else out.push(committees());
+  else M.ISLANDS.forEach(i => { const l = first(all.filter(x => x.island === i)); if (l.length) out.push(`<section class="lg-group"><div class="lab"><h2>${esc(i)}</h2><p>${i === 'Maui' ? 'with Molokaʻi and Lānaʻi<br>' : ''}${few(l.length, 'member')}</p></div><div><div class="lg-grid mixed">${l.map(at).join('')}</div></div></section>`); });
   return out.join('');
 }
 APP.views.legislators = { draw(el) {
   if (me !== M.me()) { me = M.me(); by = 'name'; chamber = ''; q = ''; }
-  if (!$('.pg', el)) { el.innerHTML = `<div class="pick" role="group" aria-label="How to look through them">${[['name', 'By name'], ['island', 'By island'], ['committee', 'By committee']].map(([k, t]) => `<button type="button" data-of="by" ${does('lgby', k)}>${t}</button>`).join('')}<i></i>${[['', 'Both'], ['Senate', 'Senate'], ['House', 'House']].map(([k, t]) => `<button type="button" data-of="ch" ${does('lgin', k)}>${t}</button>`).join('')}</div><div class="lg-find"><svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><circle cx="8.600" cy="8.600" r="5.800" fill="none" stroke="currentColor" stroke-width="2.400"/><path d="m13 13 4.400 4.400" stroke="currentColor" stroke-width="2.400" stroke-linecap="round"/></svg><input type="text" id="lg-q" aria-label="Find a legislator by name, island, town or committee" placeholder="Name, town or committee" autocomplete="off" spellcheck="false"></div><div class="pg lg"></div>`;
+  if (!$('.pg', el)) { el.innerHTML = `<h1 class="lg-title">Legislators</h1><div class="pick" role="group" aria-label="How to look through them">${[['name', 'By name'], ['island', 'By island']].map(([k, t]) => `<button type="button" data-of="by" ${does('lgby', k)}>${t}</button>`).join('')}<i></i>${chambers()}</div><div class="lg-find"><svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><circle cx="8.600" cy="8.600" r="5.800" fill="none" stroke="currentColor" stroke-width="2.400"/><path d="m13 13 4.400 4.400" stroke="currentColor" stroke-width="2.400" stroke-linecap="round"/></svg><input type="text" id="lg-q" aria-label="Find a legislator by name, island, town or committee" placeholder="Name, town or committee" autocomplete="off" spellcheck="false"></div><div class="pg lg"></div>`;
     $('.pg', el).addEventListener('scroll', () => el.classList.toggle('pg-above', $('.pg', el).scrollTop > 2), { passive: true });
     $('#lg-q').addEventListener('input', ev => { q = ev.target.value; $('.pg', el).scrollTop = 0; APP.draw(); clearTimeout(timer); timer = setTimeout(() => APP.say(few(M.findLegs(chamber, q).length, 'person', 'people')), 500); });
     $('#lg-q').addEventListener('keydown', ev => { if (ev.key === 'Escape' && q) { ev.preventDefault(); APP.verbs.lgclear(); } }); }
@@ -78,7 +63,38 @@ APP.views.legislators = { draw(el) {
   const f = document.activeElement, id = box.contains(f) ? [f.dataset.do, f.dataset.a, f.dataset.b].join() : '', y = box.scrollTop; box.innerHTML = html; box.scrollTop = y;
   if (id) { const t = $$('[data-do]', box).find(x => [x.dataset.do, x.dataset.a, x.dataset.b].join() === id); if (t) t.focus({ preventScroll: true }); }
 } };
-const top = () => { const b = $('#v-legislators .pg'); if (b) b.scrollTop = 0; };
+const chambers = () => [['', 'Both'], ['Senate', 'Senate'], ['House', 'House']].map(([k, t]) => `<button type="button" data-of="ch" ${does('lgin', k)}>${t}</button>`).join('');
+
+// ---------- the committees ----------
+// A committee at a glance: who chairs it, when it next hears a bill of ours, and how many are there. Its members wait until asked for.
+// Those that hold a bill you lead or follow come first, under their own heading.
+function committees() {
+  const ours = M.bills().filter(b => b.stage === 'second' && b.position !== 'm'), yours = M.bills().filter(b => b.stage === 'second' && (M.isLead(b) || M.follows(b))), hs = M.hearings().filter(h => h.bills.some(n => M.bill(n))).sort((a, b) => a.at - b.at);
+  const all = M.committees().filter(c => c.members.length && (!chamber || c.chamber === chamber)).map(c => ({ c, n: ours.filter(b => b.at.includes(c.code)).length, y: yours.filter(b => b.at.includes(c.code)).length, k: ours.filter(b => b.at.includes(c.code) && (M.isLead(b) || M.follows(b))).length, h: hs.find(h => h.by.includes(c.code)), my: hs.find(h => h.by.includes(c.code) && h.bills.some(n => { const b = M.bill(n); return b && (M.isLead(b) || M.follows(b)); })) })).sort((a, b) => b.y - a.y || b.n - a.n || !!b.h - !!a.h || (a.c.full < b.c.full ? -1 : 1));
+  if (!all.length) return none(NOTYET);
+  const tail = t => { const w = t.split(' '), z = w.pop(); return `${esc(w.join(' '))} <span class="nb">${esc(z)}${line('next', 20)}</span>`; };     // the arrow never stands alone
+  const row = ({ c, n, y, k, h: any, my }) => { const h = y ? my : any;      // beside your bills stands the hearing with one of them, not the committee's next one
+     const chair = M.legislator(c.chairId), on = opened.has(c.code);
+    return `<section class="lg-com${n || y ? '' : ' idle'}"><h3><button type="button" class="lg-cname" ${does('leaf', 'committee', c.code)}>${tail(c.full)}</button></h3>
+      <p class="lg-chair">${chair ? `Chair <button type="button" class="lg-link" ${does('page', 'legislator', chair.id)}>${esc(chair.name)}</button>` : 'Chair not listed yet'}</p>
+      ${h ? `<button type="button" class="lg-hear" ${does('leaf', 'hearing', h.id)}><span>${y ? 'Your next hearing' : 'Next hearing'}</span> <b>${esc(M.when(h.at))}</b></button>` : `<p class="lg-hear none">${y && any ? 'No hearing on yours' : 'No hearing set'}</p>`}
+      <p class="lg-n">${n ? `<b>${n}</b> <span>of our bills</span>` : '<span>None of our bills</span>'}${k ? ` <span class="lg-yours">${k} yours</span>` : y ? ` <span class="lg-yours">${y} you monitor</span>` : ''}</p>
+      <button type="button" class="lg-mem" aria-expanded="${on}" ${does('lgcom', c.code)}>${few(c.members.length, 'member')}${line('down', 20)}</button>
+      ${on ? `<ul class="lg-who">${c.members.map(id => { const l = M.legislator(id), role = c.chairId === id ? 'Chair' : c.vice === id ? 'Vice chair' : ''; return l ? `<li><button type="button" class="lg-link" ${does('page', 'legislator', id)}>${esc(l.name)}</button>${role ? ` <span>${role}</span>` : ''}</li>` : ''; }).join('')}</ul>` : ''}</section>`; };
+  const part = (title, l) => l.length ? `<section class="lg-group"><div class="lab"><h2>${title}</h2></div><div class="lg-coms">${l.map(row).join('')}</div></section>` : '', mine = all.filter(x => x.y), rest = all.filter(x => !x.y);
+  return part('With your bills', mine) + part(mine.length ? 'Other committees' : 'All committees', rest);
+}
+let said = '';
+APP.views.committees = { draw(el) {
+  if (me !== M.me()) { me = M.me(); by = 'name'; chamber = ''; q = ''; }
+  if (!$('.pg', el)) { el.innerHTML = `<h1 class="lg-title">Committees</h1><div class="pick" role="group" aria-label="Which chamber">${chambers()}</div><div class="pg lg"></div>`;
+    $('.pg', el).addEventListener('scroll', () => el.classList.toggle('pg-above', $('.pg', el).scrollTop > 2), { passive: true }); }
+  $$('.pick button', el).forEach(b => b.setAttribute('aria-pressed', chamber === (b.dataset.a || '')));
+  const html = (APP.phone.matches ? `<div class="pick" role="group" aria-label="Which chamber">${$('.pick', el).innerHTML}</div>` : '') + committees(), box = $('.pg', el); if (html === said && box.innerHTML) return; said = html;
+  const f = document.activeElement, id = box.contains(f) ? [f.dataset.do, f.dataset.a, f.dataset.b].join() : '', y = box.scrollTop; box.innerHTML = html; box.scrollTop = y;
+  if (id) { const t = $$('[data-do]', box).find(x => [x.dataset.do, x.dataset.a, x.dataset.b].join() === id); if (t) t.focus({ preventScroll: true }); }
+} };
+const top = () => $$('#v-legislators .pg, #v-committees .pg').forEach(b => { b.scrollTop = 0; });
 Object.assign(APP.verbs, { lgcom: c => { opened.has(c) ? opened.delete(c) : opened.add(c); APP.draw(); }, lgby: k => { by = k; top(); APP.draw(); }, lgin: k => { chamber = k || ''; top(); APP.draw(); }, lgclear: () => { q = ''; APP.draw(); $('#lg-q').focus(); },
   // From a stand just set: the note box, already about that bill.
   saidit: (n, id) => { K.aim('talk:' + id, 'bill', n); APP.draw(); K.land(`[data-draft="${CSS.escape('talk:' + id)}"]`); } });

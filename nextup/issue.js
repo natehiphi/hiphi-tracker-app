@@ -4,7 +4,6 @@ import * as A from './act.js';
 import { KIT as K } from './kit.js';
 import { APP } from './app.js';
 import { PAGE as P } from './page.js';
-import { six } from './links.js';
 import { markOf } from './bills.js';
 
 const { esc, does, line, nb } = K, $ = (s, r) => (r || document).querySelector(s), $$ = (s, r) => [...(r || document).querySelectorAll(s)];
@@ -25,21 +24,7 @@ const toggle = (key, on, words) => `<button type="button" class="is-more" data-k
 const capped = (l, key, each, tag = 'ul', cls = '') => { const all = K.open.has(key); return `<${tag}${cls ? ` class="${cls}"` : ''}>${(all ? l : l.slice(0, SHOWN)).map(each).join('')}</${tag}>${l.length > SHOWN ? toggle(key, all, all ? 'Show fewer' : `Show all ${l.length}`) : ''}`; };
 
 // ---------- the answer ----------
-function answer(i) {
-  const live = i.live.filter(b => b.stage !== 'governor'), n = live.length, gov = i.live.length - n, law = i.bills.filter(b => b.stage === 'law').length;
-  if (!i.bills.length) return i.earlier.length ? 'No bills on this yet this year' : 'No bills on this yet';
-  if (!n) return gov ? `${gov === 1 ? 'One bill' : `${gov} bills`} with the Governor` : law ? `${law === 1 ? 'One bill' : `${law} bills`} became law` : M.season().over ? 'The session is over' : 'Nothing is alive this year';
-  if (live.every(watched)) return n === 1 ? 'One bill alive, to monitor' : `${n} bills alive, ${nb('we monitor all')}`;
-  // None has a hearing: that matters more than how far they have come.
-  if (live.every(b => !watched(b) && b.stage === 'second' && !b.heard && !b.promised && !M.hearingsOf(b.number).length)) return n === 1 ? 'One bill alive, no hearing yet' : `${n} bills alive, ${nb('none has a hearing yet')}`;
-  const sen = i.senate.filter(b => b.stage !== 'governor'), hou = i.house.filter(b => b.stage !== 'governor');
-  if (n === 1) return `One bill alive, ${i.final.length ? 'in conference' : `in the ${hou.length ? 'House' : 'Senate'}`}`;
-  const all = k => k === n ? (n === 2 ? 'both' : 'all') : `${k === 1 ? 'one' : k} of them`, h = sen.filter(b => b.number[0] === 'H').length, s = hou.filter(b => b.number[0] === 'S').length, head = `${n} bills alive, `, tail = t => head + nb(t);
-  if (i.final.length) return tail(`${all(i.final.length)} in conference`);
-  if (h) return tail(`${all(h)} past the House`);
-  if (s) return tail(`${all(s)} past the Senate`);
-  return head + (hou.length && sen.length ? 'none past its first chamber' : `${n === 2 ? 'both' : 'all'} still in the ${hou.length ? 'House' : 'Senate'}`);
-}
+const answer = i => { const s = M.issueStands(i.bills, { over: M.ended(), earlier: !!i.earlier.length }); return s.tail ? s.head + nb(s.tail) : s.head; };
 // What has to happen first, who does it, and by when: said as something somebody does.
 const DOES = { ask: ['asks', 'ask'], vote: ['asks', 'ask'], file: ['files testimony on', 'file testimony on'], late: ['files testimony on', 'file testimony on'], check: ['says if testimony was filed on', 'say if testimony was filed on'], write: ['finishes the letter on', 'finish the letter on'], fix: ['fixes the letter on', 'fix the letter on'],
   approve: ['approves the letter on', 'approve the letter on'], second: ['takes a second look at the letter on', 'take a second look at the letter on'], position: ['chooses our position on', 'choose our position on'], assign: ['chooses who writes the letter on', 'choose who writes the letter on'] };
@@ -138,7 +123,7 @@ function points(i) {
   const sets = []; more.forEach(x => { const k = x.bills.join(), y = sets.find(o => o.k === k); y ? y.l.push(x.text) : sets.push({ k, bills: x.bills, l: [x.text] }); });
   const shown = all ? sets : sets.slice(0, 1), from = l => l.slice(0, 3).map(n => `<a class="p-go is-link nb" href="#bill/${esc(n.replace(' ', ''))}" ${does('leaf', 'bill', n)}>${esc(n)}</a>`).join(', ') + (l.length > 3 ? ` and ${l.length - 3} more` : '');
   const theirs = shown.map(o => `<div class="is-bp"><p>From ${from(o.bills)}</p><ul>${o.l.map(t => `<li>${whole(t)}</li>`).join('')}</ul></div>`).join('') + (sets.length > 1 ? toggle(key, all, all ? 'Show fewer' : `Show all ${more.length}`) : ''), whole1 = pts.concat(sets.flatMap(o => o.l));
-  return `<section class="is-points"><div class="is-top"><h2 class="pg-h" tabindex="-1">Talking points</h2>${whole1.length ? `<button type="button" class="p-copy is-copy" ${does('copy', whole1.join('\n'))}><span>Copy all</span><i>${line('sheets', 24, 2.4)}</i></button>` : ''}</div>${pts.length ? `<ol>${items}</ol>` : ''}${(w => w.length ? `<ul class="is-waits">${w.map(t => `<li>${whole(t)}<span class="p-waits">Waits for an admin’s yes in Staff&nbsp;v6</span></li>`).join('')}</ul>` : '')(M.pointsWaiting('issue', i.row, pts))}${theirs}<div class="is-foot">${foot}</div></section>`;
+  return `<section class="is-points"><div class="is-top"><h2 class="pg-h" tabindex="-1">Talking points</h2>${whole1.length ? `<button type="button" class="p-copy is-copy" ${does('copy', whole1.join('\n'))}><span>Copy all</span><i>${line('sheets', 24, 2.4)}</i></button>` : ''}</div>${pts.length ? `<ol>${items}</ol>` : ''}${(w => w.length ? `<ul class="is-waits">${w.map(t => `<li>${whole(t)}<span class="p-waits">${M.admin() ? 'Waits for your yes, in Staff&nbsp;v6' : 'Waits for an admin’s yes'}</span></li>`).join('')}</ul>` : '')(M.pointsWaiting('issue', i.row, pts))}${theirs}<div class="is-foot">${foot}</div></section>`;
 }
 
 // ---------- what goes with them ----------
@@ -177,8 +162,7 @@ function draw(el) {
   P.draw(el, P.back('Bills') + P.link(), `<header class="is-head${f ? ' with' : ''}"><h1 class="d">${whole(i.name)}</h1><div class="is-say"><h2 class="d is-answer${dead ? ' none' : ''}">${answer(i)}</h2>${c && !(listed && i.live.length < 5) ? `<p class="is-next">${c}</p>` : ''}</div>${f}</header>
     <div class="is-bills">${bills(i, told)}</div>
     <div class="pg-two is-two is-lead"><div class="is-main">${points(i)}</div><div class="is-side">${leads(i)}</div></div>
-    <div class="pg-two is-two"><div class="is-main">${testimony(i)}${notes(i)}</div><div class="is-side">${hearings(i)}</div></div>
-    <p class="is-six"><a href="${esc(six('issue', i.row.id, M.DEMO))}" target="_blank" rel="noopener">Open this issue in Staff v6<span class="sr">, opens in a new tab</span></a></p>`);
+    <div class="pg-two is-two"><div class="is-main">${testimony(i)}${notes(i)}</div><div class="is-side">${hearings(i)}</div></div>`);
 }
 APP.views.issue = { draw };
 

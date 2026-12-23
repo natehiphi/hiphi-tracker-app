@@ -23,10 +23,11 @@ const PLACES = [
   ['week', 'Hearings this week', () => '', 'hearings hearing week schedule calendar going to attending attend'],
   ['testimony', 'All testimony', () => 'Where every letter stands, and earlier ones', 'testimony letters all written approve approval waiting filed earlier past reuse'],
   ['legislators', 'Legislators', () => allOf(), 'legislators directory senate house where they stand'],
+  ['committees', 'Committees', () => 'Chair, members, hearings and our bills', 'committees committee chairs chair members list'],
   ['ahead', 'What is ahead', () => '', 'ahead draft next letter coming up later next week month plan future upcoming prepare letters'],
   ['bills', 'Which bills need a hearing', () => '', 'status bills need hearing cleared deadline lateral decking'],
 ];
-const allOf = () => { const l = M.legs(), s = l.filter(x => x.chamber === 'Senate').length; return `All ${s} senators and ${l.length - s} representatives`; };
+const allOf = () => 'Senate and House, and where they stand';      // no number: a seat with two people on file would make it wrong
 const placeRow = p => ({ type: 'place', id: p[0], title: p[1], sub: p[2]() });
 export const place = id => { const p = PLACES.find(x => x[0] === id); return p ? placeRow(p) : null; };
 
@@ -58,13 +59,18 @@ export function search(q, opt = {}) {
     else if (M.isLead(gb) && !gb.leads.includes(who)) out.push({ type: 'do', id: 'give', bill: gb.number, title: `Give ${gb.number} to ${who}`, sub: `${gb.name}. ${who} leads it then, not ${M.list(gb.leads.map(p => p === me ? 'you' : p))}`, run: () => A.lead(gb.number, who, true) });
   }
   M.mine(me).forEach(j => { const k = M.kind(j); if (hit(`${k.title} ${k.main} ${k.second || ''} ${j.kind === 'file' || j.kind === 'late' ? 'filed testimony' : ''}`) && !hit(M.nameOf(j.bill))) out.push({ type: 'job', id: j.id, bill: j.bill, title: k.title, sub: `${M.nameOf(j.bill)}, ${j.bill}` }); });
-  // Bills: a match in the number or the name first; then the ones we work on, the ones we only watch, the stopped.
+  // Bills: the number asked for, then your own before other people's; a match in the number or the name before one further in;
+  // then the ones we work on, the ones we only watch, the stopped.
   const found = [];
-  bills.forEach(b => { const x = lineOf(b); if (has(x.all) || has(x.far)) found.push([b, has(x.head) ? 0 : has(x.all) ? 1 : 2, stopped(b) ? 2 : b.position === 'm' ? 1 : 0]); });
-  found.sort((a, b) => a[1] - b[1] || a[2] - b[2]).forEach(([b]) => out.push({ type: 'bill', id: b.number, title: b.name, sub: b.number }));
-  // A whole issue: before its bills when it is asked for by name.
-  let count = null; const countOf = x => { if (!count) { count = {}; bills.forEach(b => { if (!stopped(b)) b.issues.forEach(i => { count[i.name] = (count[i.name] || 0) + 1; }); }); } return count[x] || 0; };
-  M.issueNames().forEach(x => { if (hit(x) || (words.length > 1 && hit(x + ' issue talking points'))) out[plain(x).startsWith(s) ? 'unshift' : 'push']({ type: 'issue', id: M.slug(x), title: x, sub: few(countOf(x)) }); });
+  bills.forEach(b => { const x = lineOf(b); if (has(x.all) || has(x.far)) found.push([b, plain(b.number) === s ? 0 : 1, M.yoursBill(b) ? 0 : 1, has(x.head) ? 0 : has(x.all) ? 1 : 2, stopped(b) ? 2 : b.position === 'm' ? 1 : 0]); });
+  found.sort((a, b) => a[1] - b[1] || a[2] - b[2] || a[3] - b[3] || a[4] - b[4]);
+  // A whole issue stands above its bills and says how it stands: yours first, then those named as typed.
+  const issues = M.issueNames().filter(x => hit(x) || (words.length > 1 && hit(x + ' issue talking points'))).map(x => { const l = M.billsOn(x); return [x, l, l.some(M.yoursBill) || M.issueRow(x)?.owner_id === M.meId() ? 0 : 1, plain(x).startsWith(s) ? 0 : 1]; });
+  // An issue with nothing alive comes after the bills, unless it is the very thing asked for.
+  const put = ([x, l]) => out.push({ type: 'issue', id: M.slug(x), title: x, sub: M.issueStands(l, { over: M.ended() }).short }), up = ([x, l]) => l.some(b => !stopped(b)) || plain(x) === s || !found.some(([b]) => !stopped(b));
+  issues.sort((a, b) => a[2] - b[2] || a[3] - b[3]).filter(up).forEach(put);
+  found.forEach(([b]) => out.push({ type: 'bill', id: b.number, title: b.name, sub: b.number }));
+  issues.filter(x => !up(x)).forEach(put);
   // Earlier letters. "Last year's testimony" alone means the ones on my own bills.
   if (/earlier|past|last|\bold\b|testimon|letter|\b20\d\d\b/.test(s)) {
     const about = words.filter(w => !/^(earlier|past|last|old|years?|testimon\w*|letters?|from)$/.test(w));
@@ -76,7 +82,7 @@ export function search(q, opt = {}) {
   // A whole subject: its bills, by issue.
   M.subjects().forEach(c => { if (words.every(w => plain(`${c.name} bills subject`).includes(w)) && words.some(w => plain(c.name).includes(w))) out.unshift({ type: 'subject', id: c.key, title: c.name, sub: `${c.n} alive` }); });
   // Legislators by name, island or town; then the notes about them by any of their words. Everybody at once is a page, not an answer.
-  const everyone = /^(legislators?|senators?|representatives?|reps?|members?)$/.test(s), notes = notesByLeg(); if (everyone) out.unshift(place('legislators'));
+  const everyone = /^(legislators?|senators?|representatives?|reps?|members?)$/.test(s), notes = notesByLeg(); if (everyone) out.unshift(place('legislators')); if (/^(committees?|chairs?)$/.test(s)) out.unshift(place('committees'));
   if (!everyone) M.legs().filter(l => hit(`${l.name} ${l.name.replace('Sen.', 'Senator').replace('Rep.', 'Representative')} legislator member ${l.island} ${l.town} district ${l.district}`) || (words.length > 1 && hit(`${l.name} senator representative notes ${(notes.get(String(l.id)) || []).map(t => `${t.text} ${t.bill || ''}`).join(' ')}`)))
     .map(l => [l, l.chairsAll.length && M.yours(l.id).chair ? 0 : 1]).sort((a, b) => a[1] - b[1]).forEach(([l]) => out.push({ type: 'legislator', id: l.id, title: l.name, sub: M.roleOf(l) }));
   if (s.length > 3) notes.forEach((l, id) => { const who = M.legislator(id); if (!who) return; const name = plain(who.name); if (words.every(w => /^(notes?|said|sen|rep|sample)$/.test(w) || name.includes(w))) return;

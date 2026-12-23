@@ -2,6 +2,8 @@
 // The open job is one page with fixed places: headline, bill, then the time and the buttons on the left and the letter on the right. Only the words change.
 import * as M from './m.js';
 import * as A from './act.js';
+import { S } from '../staff6/data.js';
+import { approvers } from './build.js';
 import { KIT } from './kit.js';
 import { APP } from './app.js';
 import { typed } from './keep.js';
@@ -171,7 +173,11 @@ function past() {
     done.map((e, i) => `<div class="fld done${i ? ' older' : ''}" data-k="done:${e.n}"><div class="g"></div><div class="in">${i ? '' : KIT.tick(28)}<b>${esc(word(e))}</b>${!i && after(e) ? `<span>${esc(after(e))}</span>` : ''}${undo(e)}</div></div>`).join('');
 }
 // A teammate whose time runs out today is said out loud, in their own gold, not in small grey.
-const theirs = () => M.behind().filter(j => !M.has(j) && (j.by === M.me() || M.isLead(j.b) || M.admin() || (M.canApprove() || M.second()) && j.cap - M.now() <= 2)), pressing = () => { const j = theirs()[0]; return j && M.dayOf(j.cap) <= 0 ? j : null; };
+// Only what touches you: a bill you lead or follow, work you handed on, or a letter that will come to you to approve. Everybody's late work is behind the Team button.
+// Approving is the approver's (Kris). An admin may approve any letter, but hears of a late one only when no approver can take it: a letter the approver wrote.
+const willRead = j => { const l = approvers({ ...(j.d || {}), submitted_by: j.ids[0] }, null), named = l.filter(id => (S.advocates || []).find(a => a.id === id)?.can_approve); return (named.length ? named : l).includes(M.meId()); };
+const toRead = j => /^(write|fix)$/.test(j.kind) && willRead(j) || j.kind === 'approve' && !!j.d?.first_for_bill && M.second() && j.cap - M.now() <= 2;
+const theirs = () => M.behind().filter(j => !M.has(j) && (j.by === M.me() || M.isLead(j.b) || M.follows(j.b) || toRead(j))), pressing = () => { const j = theirs()[0]; return j && M.dayOf(j.cap) <= 0 ? j : null; };
 function urgent() {
   const j = pressing(), names = [...new Set(theirs().filter(x => x !== j).map(x => M.others(x)[0]))].filter(n => n && (!j || n !== M.others(j)[0])), n = names.length;
   const only = n === 1 && theirs().find(x => x !== j && M.others(x)[0] === names[0]);
@@ -181,7 +187,7 @@ function urgent() {
 }
 function foot() {
   const none = M.noLead().length, bare = M.unwritten().filter(j => !M.has(j)), soon = M.asks('all').filter(x => !x.done && x.soon && M.askIsMine(x.bill)), by = soon[0], n = by && soon.filter(x => x.by === by.by).length;
-  return (by ? `<button type="button" ${does('go', 'ahead')}>${many(n, 'hearing', 'hearings')} to ask for <br>by ${M.date(by.by)}</button>` : '') + (none && APP.places.nolead ? `<button type="button" ${does('leaf', 'nolead')}>${bare.length ? `${many(bare.length, 'hearing', 'hearings')} with no lead, <br>${bare.length > 1 ? 'first ' : ''}letter due ${M.dayOf(bare[0].cap) <= 1 ? M.day(bare[0].cap) : M.date(bare[0].cap).split(' ')[0]}` : `${many(none, 'bill', 'bills')} with no lead`}</button>` : '') + (APP.places.sort && APP.toSort ? `<button type="button" ${does('leaf', 'sort')}>${APP.sortMany ? 'New bills' : many(APP.toSort, 'new bill', 'new bills')} to sort</button>` : '');
+  return (by ? `<button type="button" ${does('go', 'ahead')}>${many(n, 'hearing', 'hearings')} to ask for <br>by ${M.date(by.by)}</button>` : '') + (none && M.admin() && APP.places.nolead ? `<button type="button" ${does('leaf', 'nolead')}>${bare.length ? `${many(bare.length, 'hearing', 'hearings')} with no lead, <br>${bare.length > 1 ? 'first ' : ''}letter due ${M.dayOf(bare[0].cap) <= 1 ? M.day(bare[0].cap) : M.date(bare[0].cap).split(' ')[0]}` : `${many(none, 'bill', 'bills')} with no lead`}</button>` : '') + (APP.places.sort && APP.toSort ? `<button type="button" ${does('leaf', 'sort')}>${APP.sortMany ? 'New bills' : many(APP.toSort, 'new bill', 'new bills')} to sort</button>` : '');
 }
 
 // ---------- draw ----------

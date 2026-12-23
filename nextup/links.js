@@ -13,16 +13,9 @@ export function modern(hash) {
     case 'issue': return rest ? `#issue/${rest}` : '#bills';
     case 'legislator': case 'lawmaker': return rest ? `#legislator/${rest}` : '#legislators';
     case 'legislators': case 'lawmakers': return '#legislators';
+    case 'committees': case 'committee': return '#committees';
     case 'hearings': case 'hearing': case 'calendar': return '#week';
     case 'bills': case 'issues': return '#bills'; case 'testimony': return '#bills/testimony';
     default: return '#next-up';
   }
-}
-/** the same thing in Staff v6, for what is not here */
-export const six = (v, a, demo) => { const q = demo ? '?demo=1' : '', p = v === 'bill' ? `bill/${a}` : v === 'issue' ? `issue/${a}` : v === 'bills' ? 'bills' : v === 'legislators' || v === 'legislator' ? 'legislators' : v === 'week' ? 'hearings' : v === 'today' ? '' : v || ''; return `staff6.html${q}#/${p}`; };
-
-/** ways(APP): until a view of ours is drawn, or if one is taken out again, it says so and opens Staff v6. Never an empty page. */
-export function ways(APP) {
-  const NAMES = { week: 'Week', ahead: 'Ahead', bills: 'Bills', legislators: 'Legislators', legislator: 'This legislator', bill: 'This bill', issue: 'This issue' };
-  Object.keys(NAMES).forEach(v => { if (!APP.views[v]) APP.views[v] = { draw(el) { const demo = /[?&]demo=1/.test(location.search), a = v === 'bill' ? String(APP.arg || '').replace(' ', '').replace(/ of (\d+)$/, '') : ''; el.innerHTML = `<div class="sorry"><h1 class="d">${NAMES[v]} opens in Staff v6 for now</h1><a class="btn main" href="${six(v, a, demo)}" target="_blank" rel="noopener">Open it there</a></div>`; } }; });
 }

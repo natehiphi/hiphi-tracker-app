@@ -581,7 +581,7 @@ def wait_said(t, on, most=12):
 @test
 def cannot_read(p, w=1440, h=900):
     """a part of the tracker does not answer: the page never takes that for "there is none" """
-    t = Page(p, w, h, setup=quiet, before=lambda pg: fail(pg, 'testimony_drafts')); ok('did not load' in t.text('main') and t.pg.locator('button', has_text='Reload').count() == 1, 'cannot read: without the letters the page does not open, and says so', t.text('main')[:200]); t.shot(f'cannot-read{w}'); t.done('cannot read', allow=('500', 'could not read'))
+    t = Page(p, w, h, setup=quiet, before=lambda pg: fail(pg, 'testimony_drafts')); ok('did not load' in t.text('main') and t.pg.locator('button', has_text='Try again').count() == 1, 'cannot read: without the letters the page does not open, and says so', t.text('main')[:200]); t.shot(f'cannot-read{w}'); t.done('cannot read', allow=('500', 'could not read'))
     def letters(rec): b = fresh(rec); lead(rec, b, rec.me['id']); draft(rec, b, hearing(rec, b))
     t = Page(p, w, h, setup=letters, march=True); fail(t.pg, 'testimony_drafts'); t.pg.clock.fast_forward(16 * 60 * 1000); wait_said(t, True); ok('This is how it stood at 9:0' in t.said() and t.pg.locator('#undo [data-do=reload]').count() == 1, 'cannot read: later on it says from when it is', t.said() or t.text()[:200]); r = t.pg.evaluate(OVER); ok(not r, 'cannot read: the line lies over no button', r); ok(t.pg.evaluate("window.__nextup.M.state().jobs.filter(j => j.d).length") == 1, 'cannot read: and the letters stay'); t.shot(f'stale{w}')
     t.pg.unroute_all(); t.pg.clock.fast_forward(61 * 1000); wait_said(t, False); ok('how it stood' not in t.said(), 'cannot read: gone when it answers again', t.said()); t.done('cannot read later', allow=('500',))
@@ -612,7 +612,7 @@ CHECK = """() => { const V = window.__nextup.APP.verbs, r = [], vis = e => e.get
   root.querySelectorAll('[data-do]').forEach(e => { if (!V[e.dataset.do]) r.push('nothing answers ' + e.dataset.do); });
   root.querySelectorAll('button,a,input,textarea,select').forEach(e => { if (!vis(e)) return; const n = (e.getAttribute('aria-label') || e.innerText || e.placeholder || (e.labels && e.labels[0] && e.labels[0].innerText) || '').trim(); if (!n) r.push('no name ' + e.outerHTML.slice(0, 80)); });
   if (document.documentElement.scrollWidth > innerWidth + 1) r.push('sideways ' + document.documentElement.scrollWidth); const w = root.innerText.match(/.{0,30}(undefined|NaN|\\[object|Invalid|null).{0,20}/); if (w) r.push('bad word ' + w[0]); return [...new Set(r)]; }"""
-VIEWS = ['#week', '#ahead', '#bills', '#bills/testimony', '#legislators', '#nowhere']
+VIEWS = ['#week', '#ahead', '#bills', '#bills/testimony', '#legislators', '#committees', '#nowhere']
 def views(p, w, h, setup, tag, march=False):
     t = Page(p, w, h, setup=setup, march=march)
     more = t.pg.evaluate("() => { const M = window.__nextup.M, B = M.bills(), k = f => { const b = B.find(f); return b && '#bill/' + b.number.replace(' ', ''); }; return [k(b => b.position > 0), k(b => b.position === 'm'), k(b => b.stage === 'stopped' && b.past.length), k(b => b.position == null), '#legislator/' + M.slug(M.legs()[0].name.replace(/^\\S+ /, '')), '#issue/' + M.slug(M.issueNames()[0])].filter(Boolean); }")
@@ -672,7 +672,7 @@ def nobody_writes(p):
     t.pg.evaluate("location.hash = '#bills/testimony'"); t.pg.wait_for_timeout(700); s = t.text('#page'); ok('Every letter is filed' not in s and 'To write' in s, 'it stands in Testimony under To write', s[:300]); t.pg.evaluate("location.hash = '#next-up'"); t.pg.wait_for_timeout(500)
     k = by(t.rec, 'KV'); t.press('#v-next-up .open [data-do=assign][data-b="Kevin"]'); w = [x for x in t.rec.writes_to('bill_assignments') if x['method'] == 'POST']; ok(w and k['id'] in str(w[-1]['body']), 'choosing somebody makes them the lead', str(w)[:300]); ok('Choose who writes it' not in t.text(), 'and the job is done'); t.done('nobody writes')
     def member(rec): rec.me.update(is_admin=False, can_approve=False, is_reviewer=False); return setup(rec)
-    t = Page(p, setup=member); s = t.text(); ok('1 hearing with no lead' in s and 'Choose who' not in s, 'who may not choose is told of it at the side', s[:300]); t.pg.evaluate("location.hash = '#bills/testimony'"); t.pg.wait_for_timeout(600); t.pg.locator('.pick [data-of=who]', has_text='Everyone').click(); t.pg.wait_for_timeout(400); s = t.text('#page'); ok('Nobody yet' in s, 'Testimony says nobody writes it yet', s[:300]); t.done('nobody writes, a member')
+    t = Page(p, setup=member); s = t.text(); ok('with no lead' not in s and 'Choose who' not in s, 'who may not choose is not told of it at the side', s[:300]); t.pg.evaluate("location.hash = '#bills/testimony'"); t.pg.wait_for_timeout(600); t.pg.locator('.pick [data-of=who]', has_text='Everyone').click(); t.pg.wait_for_timeout(400); s = t.text('#page'); ok('Nobody yet' in s, 'Testimony says nobody writes it yet', s[:300]); t.done('nobody writes, a member')
 IN_SIGHT = "() => { const h = document.querySelector('#v-next-up .open h1').getBoundingClientRect(), u = document.querySelector('#undo'), r = u.getBoundingClientRect(); return { h1: h.top > 40 && h.bottom < innerHeight * .75, undo: !u.hidden && r.top > 0 && r.bottom < innerHeight && /Undo/.test(u.innerText) }; }"
 @test
 def phone_in_sight(p):

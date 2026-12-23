@@ -124,6 +124,20 @@
 .bl-watch+.bl-stop{margin-top:-28px}
 .bl-nothing p{color:var(--quiet)}
 .bl-soon{padding-left:calc(var(--gutter) + var(--s5));color:var(--quiet)}
+/* opening day: what waits, and your issues by name */
+.bl-start{align-content:start;padding-top:var(--s3)}
+.bl-start h2{font-size:var(--t3);font-weight:700;margin-top:var(--s3)}
+.bl-start ul{list-style:none;margin:calc(var(--s4)*-1) 0 0;padding:0}
+.bl-start li .bl-page{min-height:44px;font-size:var(--t2);font-weight:650}
+/* under an issue: the others on it, its stopped ones; then the issues with nothing alive, one line each */
+.bl-others{display:flex;align-items:center;gap:var(--s1);min-height:44px;text-align:left;color:var(--quiet);font-size:var(--t1);border-radius:var(--s1)}
+.bl-others:hover{color:var(--ink);text-decoration:underline;text-underline-offset:4px}
+.bl-others svg{flex:none}
+.bl-issue>.bl-lines>.bl-more{height:44px;font-size:var(--t1)}
+.bl-gone .bl-lines{padding-left:48px}
+.bl-iss{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,2fr);column-gap:var(--s4);align-items:center;width:100%;min-height:48px;padding:8px 0;text-align:left;font-size:var(--t2);border-top:1px solid var(--line)}
+.bl-iss:first-child{border-top:0}
+.bl-iss b{font-weight:650}.bl-iss:hover b{text-decoration:underline;text-underline-offset:4px}
 }
 
 /* ---------- the phone ---------- */
@@ -148,6 +162,7 @@
 .bd-counts .now{background:var(--now);color:var(--ink)}.bd-counts .today{background:var(--today);color:var(--ink)}.bd-counts .later{background:var(--later);color:var(--ink)}.bd-counts :is(.far,.mate){background:var(--far);color:var(--ink)}
 .bd-col h2:focus{outline:none}.bd-col h2:focus-visible{outline:2px solid currentColor;outline-offset:-2px}
 .bl-person+.bl-person{margin-top:-24px}
+.bl-gone .bl-lines{padding-left:0}.bl-iss{grid-template-columns:minmax(0,1fr)}.bl-start h1{text-wrap:balance}
 .bl-person>.bl-lines{padding-left:0}
 .bl-who{grid-template-columns:28px minmax(0,1fr) 24px;column-gap:8px;font-size:var(--t2)}
 .bl-person .bl-go{margin-left:36px}

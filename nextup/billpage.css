@@ -130,7 +130,6 @@
 .bp-ours:hover{text-decoration:underline;text-underline-offset:4px}
 .bp-later{font-size:var(--t2);line-height:1.35;padding:var(--s3) 0}
 .bp-six{margin-top:var(--s5);font-size:var(--t1);line-height:20px;color:var(--quiet)}
-.bp-six a{display:inline-block;padding:6px 0;color:inherit;text-decoration:underline;text-underline-offset:4px}
 .bp-main{min-width:0}
 }
 @media (max-width:999px){#v-bill{
@@ -154,8 +153,7 @@
 .bp-road .bp-go{width:14px;height:14px}
 .bp-low{margin-top:var(--s6)}
 .bp-sheet h3{flex-wrap:wrap}.bp-sheet h3>span{white-space:normal}
-.bp-more,.bp-diff,.bp-six a,.bp-phone .p-copy,.bp-chairs .p-copy{min-height:44px}
-.bp-six a{display:flex;align-items:center}
+.bp-more,.bp-diff,.bp-phone .p-copy,.bp-chairs .p-copy{min-height:44px}
 .bp-six,.bp-sheet .ct-who p{font-size:14px}
 .bp-side .p-one-said{min-height:48px}
 }}
@@ -164,3 +162,4 @@
 @media (max-width:600px){#v-bill .bp-by>svg{width:80px;height:80px}}
 /* a phone number is read while dialling: never broken over two lines */
 .bp-chairs li>span{white-space:nowrap;flex:none}
+.bp-issue{margin-top:var(--s2)}.bp-issue .p-mv{max-width:36em}
