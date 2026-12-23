@@ -6,6 +6,7 @@ import { KIT } from './kit.js';
 import { APP } from './app.js';
 import { typed } from './keep.js';
 import { can } from './can.js';
+import { how } from './reach.js';
 const $ = (s, r) => (r || document).querySelector(s), $$ = (s, r) => [...(r || document).querySelectorAll(s)];
 const { esc, does, line } = KIT, V = () => $('#v-next-up');
 const many = (n, one, more) => `${n} ${n === 1 ? one : more}`;
@@ -60,12 +61,12 @@ function letter(j) {
 }
 
 // ---------- what can be done: the buttons, or the small choice that takes their place ----------
-const about = () => !can.words ? 'They get your words on Slack at once' : panel.para == null ? 'About the whole letter' : `About paragraph ${panel.para + 1}`;
+const about = j => !can.words ? (w => w ? `They get your words ${w} at once` : 'They see your words with the letter')(j ? how(j.by, 'changes_requested') : 'on Slack') : panel.para == null ? 'About the whole letter' : `About paragraph ${panel.para + 1}`;
 function acts(j, alone) {
   const k = M.kind(j), small = panel && panel.kind, by = j.by === M.me() ? 'yourself' : esc(j.by);
   if (small === 'give') return `<div class="choose"><b>Give it to</b>${KIT.people('give', j.id, M.me())}<div class="soft"><button type="button" data-do="nx-cancel">Cancel</button></div></div>`;
   if (small === 'change') return `<div class="choose"><label for="nx-words"><b>What should change?</b></label><textarea id="nx-words" rows="3" maxlength="600" aria-describedby="nx-about">${esc(panel.text)}</textarea>
-    <p class="about" id="nx-about">${about()}</p>
+    <p class="about" id="nx-about">${about(j)}</p>
     <button type="button" class="btn main" ${does('nx-send', j.id)}${panel.text.trim() ? '' : ' disabled'}>Send back to ${by}${line('tick')}</button><div class="soft"><button type="button" data-do="nx-cancel">Cancel</button></div></div>`;
   // Said only when it is so: somebody else can begin this one too.
   const too = M.others(j), shared = too.length ? `<p class="nx-shared">${esc(M.any(too))} can do it too</p>` : '', give = A.canGive(j), l = [give ? `<button type="button" ${does('nx-give', j.id)}>${M.asking(j) || can.give ? 'Give to someone' : 'Hand over the bill'}</button>` : '', alone ? '' : `<button type="button" ${does('notnow', j.id)}>Not now</button>`].join(''), soft = `${l ? `<div class="soft">${l}</div>` : ''}${shared}`;
@@ -111,7 +112,7 @@ function sun() {
 function out(j) {
   const n = j.nudged, does2 = { approve: 'approves it', second: 'takes a second look', file: 'files it', late: 'files it', fix: 'fixes it' }[j.kind] || 'has it';
   const w = M.who(j), one = M.others(j)[0];
-  return `<article class="fld job open mate nx-out" data-k="job:${j.id}"><div class="g"></div><div class="in"><div class="head"><h1 class="d" tabindex="-1">${M.others(j).length > 1 ? `With ${esc(w)}` : `${esc(w)} has it`}</h1><p class="name" data-name><button type="button" ${does('leaf', 'bill', j.bill)}>${whole(esc(M.bill(j.bill).name))}, <span class="nb"><b>${esc(j.bill)}</b>${line('next', 24, 3)}</span></button></p></div><div class="doing"><div class="time"><div class="pic">${KIT.clock(j.cap)}</div><div class="say"><b>${M.left(j.cap)}</b><span class="nx-note">${/file|late/.test(j.kind) ? 'Not filed yet' : `${esc(w)} ${does2} before it can be filed`}<br>The Capitol closes at ${keep(M.time(j.cap))}</span></div></div><div class="acts">${n ? `<p class="btn second nx-told">Nudged on Slack${line('tick')}</p>` : `<button type="button" class="btn main" ${does('nudge1', j.id)}>Nudge ${esc(one)} on Slack${line('next', 28)}</button>`}</div></div></div></article>`;
+  return `<article class="fld job open mate nx-out" data-k="job:${j.id}"><div class="g"></div><div class="in"><div class="head"><h1 class="d" tabindex="-1">${M.others(j).length > 1 ? `With ${esc(w)}` : `${esc(w)} has it`}</h1><p class="name" data-name><button type="button" ${does('leaf', 'bill', j.bill)}>${whole(esc(M.bill(j.bill).name))}, <span class="nb"><b>${esc(j.bill)}</b>${line('next', 24, 3)}</span></button></p></div><div class="doing"><div class="time"><div class="pic">${KIT.clock(j.cap)}</div><div class="say"><b>${M.left(j.cap)}</b><span class="nx-note">${/file|late/.test(j.kind) ? 'Not filed yet' : `${esc(w)} ${does2} before it can be filed`}<br>The Capitol closes at ${keep(M.time(j.cap))}</span></div></div><div class="acts">${n ? `<p class="btn second nx-told">${KIT.nudged(one)}${line('tick')}</p>` : `<button type="button" class="btn main" ${does('nudge1', j.id)}>Nudge ${esc(one)} on Slack${line('next', 28)}</button>`}</div></div></div></article>`;
 }
 // Asked is not answered. While the bill can still stop, the page says so, in the Capitol's blue, because the next move is the chair's.
 function waits(x, more) {

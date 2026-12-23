@@ -104,22 +104,27 @@ APP.change = async (fn, how) => {
 /** What went wrong, in words, in the place where a change is told. Nothing was changed: the page has already gone back to what is saved. */
 APP.trouble = x => {
   const off = navigator.onLine === false || /failed to fetch|networkerror|load failed/i.test(x && x.message || ''), out = x && (x.status === 401 || /jwt|not authenticated|session/i.test(x.message || ''));
-  if (!x?.plain) console.error(x); line(off ? 'You are offline. It was not saved. Try again when you are back.' : x?.plain ? x.message : out ? 'You have been signed out. Reload the page and sign in: what you typed is kept.' : 'That did not go through, and nothing was changed. Try again.', { bad: true });
+  if (!x?.plain) console.error(x); line(off ? 'You are offline. It was not saved. Try again when you are back.' : x?.plain ? x.message : out ? 'You have been signed out. Reload the page and sign in: what you typed is kept.' : 'That did not go through. Try again.', { bad: true });
 };
+// The strip takes its height from the page, so the page fits its words again.
+const strip = on => { const el = $('#undo'), was = el.classList.contains('stay'); el.classList.toggle('stay', on); if (was !== on) dispatchEvent(new Event('resize')); };
 const line = (say, o) => {
-  const el = $('#undo'); clearTimeout(undoTimer); el.hidden = false; el.classList.toggle('bad', !!o.bad); el.innerHTML = `${o.bad ? '' : KIT.tick(24)}<b>${KIT.esc(say)}</b>${o.undo ? `<button type="button" data-do="undo" data-a="${o.undo}">Undo</button>` : `<button type="button" data-do="hush" aria-label="Close this message">${KIT.line('close', 24)}</button>`}`; if (o.bad) APP.say(say);
+  const el = $('#undo'); clearTimeout(undoTimer); el.hidden = false; el.classList.toggle('bad', !!o.bad); strip(!!o.stay); el.innerHTML = `${o.bad ? '' : KIT.tick(24)}<b>${KIT.esc(say)}</b>${o.undo ? `<button type="button" data-do="undo" data-a="${o.undo}">Undo</button>` : o.reload ? '<button type="button" data-do="reload">Reload</button>' : `<button type="button" data-do="hush" aria-label="Close this message">${KIT.line('close', 24)}</button>`}`; if (o.bad) APP.say(say);
   if (!calm.matches) el.animate([{ transform: 'translateY(16px)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 220, easing: EASE });
   const hide = () => { if (el.matches(':hover, :focus-within')) undoTimer = setTimeout(hide, 3000); else el.hidden = true; }; if (!o.stay) undoTimer = setTimeout(hide, o.bad ? 16000 : 12000);
 };
 APP.tell = say => line(say, {});
 /** The connection is gone: said once, and it stays until it is back. The page can still be read. */
-APP.offline = (off, since) => { if (off) line(`You are offline. This is how it stood at ${since}.`, { bad: true, stay: true }); else if (/^You are offline/.test($('#undo b')?.textContent || '')) { $('#undo').hidden = true; APP.say('You are back online'); } };
+APP.offline = (off, since) => { if (off) line(`You are offline. This is how it stood at ${since}.`, { bad: true, stay: true }); else if (/^You are offline/.test($('#undo b')?.textContent || '')) { $('#undo').hidden = true; strip(false); APP.say('You are back online'); } };
+/** Reading the tracker again has not worked: the page says so, and from when it is, until it works. ok: it does again. */
+let old = false;
+APP.stale = (what, since) => { if (what) { old = true; line(since ? `${what} This is how it stood at ${since}.` : what, { bad: true, stay: true, reload: true }); } else if (old) { old = false; if ($('#undo [data-do=reload]')) { $('#undo').hidden = true; strip(false); } } };
 APP.undoLine = e => line(`${e.say}${/^(ask|vote|file|late)$/.test(e.kind) ? '. The team can see it' : ''}`, { undo: M.canUndo(e) ? e.n : 0 });
 APP.undo = async n => {
   const l = M.logOf(), e = n ? l.find(x => x.n === +n) : l.filter(M.canUndo).pop(); $('#undo').hidden = true; if (!e || acting) return; if (!M.canUndo(e)) return APP.trouble({ plain: true, message: 'Too late to take that back here.' });
   acting = true; try { await M.hold(e.back); } catch (x) { acting = false; M.refresh('own'); APP.trouble(x); return; } acting = false; const done = () => { M.forget(e); M.commit(null); playing = false; return e; };
   if (view === 'next-up' && !stack.length && (e.finish || e.notNow)) { playing = true; try { APP.views['next-up'].play('undo', e.job, done); } finally { playing = false; } } else done();
-  APP.rest(400); APP.say(`Undone: ${e.say}`);
+  APP.rest(400); if (e.gone) APP.tell(e.gone); APP.say(`Undone: ${e.say}`);
 };
 
 // ---------- the verbs every screen uses ----------
@@ -140,7 +145,7 @@ Object.assign(verbs, {
   // Gmail opens by itself: the main button is a link. Here the job only remembers to ask whether it was sent.
   mailed: id => { claim(id); A.mailed(id); },
   unsent: id => { A.mailed(id, false); const b = $$('[data-do=mailed]').filter(x => x.getClientRects().length).pop(); if (b) b.focus({ preventScroll: true }); },
-  hush: () => { $('#undo').hidden = true; },
+  reload: () => location.reload(), hush: () => { $('#undo').hidden = true; strip(false); },
   // The main button. On the real tracker what lies outside opens by itself (a link); in the practice copy the leaf stands in for it. Approving and looking twice finish at once.
   main: async id => { const j = M.job(id); if (!j) return; if (j.nodoc) { const e = await APP.change(() => A.make(id), { stay: true, tell: true }); if (e && e.made) { if (view === 'next-up') { APP.openJob = e.job || (M.job(j.bill) || {}).id; APP.draw(); } if (M.DEMO && e.job) APP.leaf('outside', e.job); } return; } await claim(id); M.kind(j).out ? APP.leaf('outside', id) : verbs.finish(id); },
   copy: async (t, b, el) => { try { await navigator.clipboard.writeText(t); APP.tell('Copied'); } catch (e) { APP.trouble({ plain: true, message: 'This browser did not let us copy. Select the words and copy them.' }); } },
