@@ -5,6 +5,7 @@
 import sys, pathlib, uuid, datetime, time
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 from playwright.sync_api import sync_playwright
+import fake_supa
 from fake_supa import install, RPC
 
 BASE = ([a for a in sys.argv[1:] if not a.startswith('--')] or ['http://127.0.0.1:8833'])[0].rstrip('/')
@@ -38,6 +39,14 @@ def draft(rec, bill, h, status='draft', **k):
          'first_for_bill': False, 'review_note': None, 'created_at': after(hours=-5), 'updated_at': after(hours=-5), 'submitted_by': None, 'submitted_at': None, 'approved_by': None, 'approved_at': None,
          'second_approved_by': None, 'second_approved_at': None, 'filed_by': None, 'filed_at': None, 'filed_url': None}; d.update(k)
     rec.data['testimony_drafts'].append(d); return d
+
+_moves = fake_supa.RPC['testimony_transition']
+def _more(body, rec):
+    """the steps back, as migration 098 does them"""
+    d = _moves(body, rec)
+    if body.get('p_action') == 'unfile': x = next(x for x in rec.data['testimony_drafts'] if x['id'] == body['p_draft']); x.update(status='approved', filed_by=None, filed_at=None, filed_url=None); return dict(x)
+    return d
+fake_supa.RPC['testimony_transition'] = _more
 
 class Page:
     def __init__(self, p, w=1440, h=900, setup=None, email='nate@example.test', at='', march=False, before=None, on=None):
@@ -257,6 +266,26 @@ def hearings_as_they_come(p):
     s = t.text(); ok(s.count('For House ') == 2, 'come: the two say for whom each is', s[:900]); t.shot('come'); t.pg.evaluate("n => window.__nextup.APP.leaf('bill', n)", n[1]); t.pg.wait_for_timeout(600); l = t.text('#leaf'); ok('Cancelled' in l and 'The letter was approved' in l, 'come: the letter of a cancelled hearing is still there', l[:700]); t.shot('come-cancelled'); t.done('come')
 
 @test
+def not_filed_after_all(p):
+    """marked as filed by mistake: hours later the letter and the bill still say who filed it, and it can be put right until its hearing"""
+    def setup(rec): quiet(rec); b = fresh(rec); lead(rec, b, by(rec, 'KV')['id']); h = hearing(rec, b); me = rec.me['id']; return b, draft(rec, b, h, 'filed', submitted_by=me, approved_by=by(rec, 'KR')['id'], filed_by=me, filed_at=after(hours=-5))
+    t = Page(p, setup=setup); b, d = t.x; n = b['bill_number'][:2] + ' ' + str(int(b['bill_number'][2:])); t.pg.evaluate("n => window.__nextup.APP.leaf('bill', n)", n); t.pg.wait_for_timeout(600); ok('Testimony filed by you' in t.text('#leaf'), 'unfile: the bill says who filed it', t.text('#leaf')[:500])
+    t.press('#leaf [data-do=unfile]', 1400); c = t.rec.rpc_calls('testimony_transition'); ok(len(c) == 1 and c[0]['body'].get('p_action') == 'unfile', 'unfile: one step back', c or t.said()); ok('still to file' in t.said() and t.pg.evaluate("n => window.__nextup.M.jobsFor(n).map(j => j.kind).join()", n) == 'file', 'unfile: it is to file again', t.said()); t.shot('unfile')
+    t.press('#undo [data-do=undo]', 1400); c = t.rec.rpc_calls('testimony_transition'); ok([x['body'].get('p_action') for x in c] == ['unfile', 'file'], 'unfile: and Undo marks it again', c); t.done('unfile')
+
+@test
+def which_chair_said_no(p):
+    """two chairs: the no is written on the one who said it, never on the first of them"""
+    def setup(rec):
+        quiet(rec); me = rec.me['id']; b = next(b for b in rec.data['bills'] if b['bill_number'] == 'HB756'); lead(rec, b, me); at = 'CPN/HHS'
+        ids = [next(m['legislator_id'] for m in rec.data['committee_members'] if m['committee'] == c and m['role'] == 'chair') for c in at.split('/')]
+        for i in ids: rec.data.setdefault('legislator_notes', []).append({'id': str(uuid.uuid4()), 'legislator_id': i, 'bill_id': b['id'], 'advocate_id': me, 'body': 'Asked.', 'answer': 'asked', 'committee': at, 'created_at': after(days=-2), 'met_on': None, 'issue_id': None, 'private': False})
+        return b, ids
+    t = Page(p, setup=setup, march=True); b, ids = t.x; n = b['bill_number'][:2] + ' ' + str(int(b['bill_number'][2:])); t.pg.evaluate("n => window.__nextup.APP.leaf('bill', n)", n); t.pg.wait_for_timeout(600); l = t.pg.locator('#leaf [data-do=saidno]'); ok(l.count() == 3, 'no: each chair, and both', t.text('#leaf')[:500])
+    if l.count() == 3: l.nth(1).click(); t.pg.wait_for_timeout(1300); w = t.rec.writes_to('legislator_notes', 'POST'); ok(len(w) == 1 and str(w[0]['body'].get('legislator_id')) == str(ids[1]) and w[0]['body'].get('answer') == 'said_no', 'no: written once, on the second chair', body(w) or t.said()); print('   ', t.said())
+    t.done('no')
+
+@test
 def offline(p):
     def setup(rec): quiet(rec); b = fresh(rec); lead(rec, b, rec.me['id']); h = hearing(rec, b); return b, draft(rec, b, h)
     t = Page(p, setup=setup); t.pg.route('**/rest/v1/**', lambda r: r.abort()); t.pg.context.set_offline(True); t.pg.wait_for_timeout(400); ok('This is how it stood at' in t.said(), 'offline: the page says how old it is', t.said()); t.pg.wait_for_timeout(300); t.shot('offline-first'); r = t.pg.evaluate(LAPS); ok(not r, 'offline: no words under a button', r); t.press('#v-next-up .open [data-do=finish]', 1500); ok('offline' in t.said().lower() or 'offline' in t.text('body').lower(), 'offline: it says so', t.said()); ok('Finish the letter' in t.text(), 'offline: and the job stays'); t.shot('offline'); t.pg.context.set_offline(False); t.pg.wait_for_timeout(300); ok('offline' not in t.said(), 'offline: gone when it is back', t.said()); t.done('offline', allow=('ERR_', 'fetch', 'Failed'))
@@ -393,7 +422,7 @@ def phone_in_sight(p):
     t = Page(p, 390, 844, march=True); l = t.pg.locator('#v-next-up .nx-rows [data-do=nx-open]:visible, #v-next-up .nx-side [data-do=nx-open]:visible'); l.last.scroll_into_view_if_needed(); l.last.click(); t.pg.clock.run_for(1500); t.pg.wait_for_timeout(300); s = t.pg.evaluate(IN_SIGHT); ok(s['h1'], 'phone: the job that was opened stands under the header', s)
     b = t.pg.locator('#v-next-up .open [data-do=notnow]'); b.scroll_into_view_if_needed(); b.click(); t.pg.clock.run_for(1500); t.pg.wait_for_timeout(300); s = t.pg.evaluate(IN_SIGHT); ok(s['h1'] and s['undo'], 'phone: after Not now the next job and Undo are both in sight', s); t.shot('phone-not-now'); t.done('phone in sight')
 
-GROUPS = [['save_hangs', 'last_years_chair'], ['ask_given_meanwhile', 'hearings_as_they_come'], ['opening_week', 'new_chairs'], ['nobody_writes', 'phone_in_sight'], ['off_season', 'file_it', 'write_and_send', 'fix_again', 'sort_new_bills'], ['approve', 'other_side', 'who_is_going', 'approve_yes', 'choose_position', 'alerts', 'talking_point'], ['take_a_lead', 'note_and_message', 'somebody_was_first', 'answer_lost', 'save_fails', 'offline'], ['december_wide', 'signed_out'], ['undo_leaves_theirs', 'undo_leaves_the_lead', 'points_together'], ['cannot_read', 'cannot_read_phone', 'alerts_off', 'not_filed_line'], ['march_wide'], ['march_phone'], ['december_phone', 'sort_is_quiet_when_over'], ['january_wide', 'ask_for_hearings', 'tell_the_team', 'follow_and_stand']]   # to run side by side
+GROUPS = [['save_hangs', 'last_years_chair'], ['ask_given_meanwhile', 'hearings_as_they_come'], ['opening_week', 'new_chairs', 'not_filed_after_all', 'which_chair_said_no'], ['nobody_writes', 'phone_in_sight'], ['off_season', 'file_it', 'write_and_send', 'fix_again', 'sort_new_bills'], ['approve', 'other_side', 'who_is_going', 'approve_yes', 'choose_position', 'alerts', 'talking_point'], ['take_a_lead', 'note_and_message', 'somebody_was_first', 'answer_lost', 'save_fails', 'offline'], ['december_wide', 'signed_out'], ['undo_leaves_theirs', 'undo_leaves_the_lead', 'points_together'], ['cannot_read', 'cannot_read_phone', 'alerts_off', 'not_filed_line'], ['march_wide'], ['march_phone'], ['december_phone', 'sort_is_quiet_when_over'], ['january_wide', 'ask_for_hearings', 'tell_the_team', 'follow_and_stand']]   # to run side by side
 if __name__ == '__main__':
     if '--groups' in sys.argv: print('\n'.join(','.join(g) for g in GROUPS)); assert sorted(sum(GROUPS, [])) == sorted(T), 'a test is in no group'; sys.exit(0)
     with sync_playwright() as p:

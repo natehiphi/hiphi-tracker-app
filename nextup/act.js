@@ -110,6 +110,13 @@ export const also = (id, other) => { const o = own().also = own().also || {}, on
 /** The email was opened. Whether it was sent, only the person knows, so the job asks. */
 export const mailed = (id, on) => { if (on === false) delete own().mailed[id]; else own().mailed[id] = Date.now(); saveMine(); M.refresh('own'); };
 
+/** Marked as filed, and it was not: the letter is approved and to file again, while there is still time before its hearing. */
+export async function unfile(id) {
+  const x = M.pastLetter(id); if (!x) stop('This letter is not marked as filed any more.'); const b = M.bill(x.bill), d = x.past.draft, j = { b, d, bill: b.number }, url = d.filed_url || null; if (!M.canUnfile(b, x.past)) stop(`${b.number}: only whoever filed it, its lead or an admin can change this, and only until the hearing.`);
+  if (!DEMO) { const l = await DB.reloadDrafts(b.id), f = l.find(y => y.id === d.id); if (!f || f.status !== 'filed') stop(`${b.number}: somebody changed this a moment ago. It is not marked as filed any more.`); }
+  await step(j, 'unfile'); saveStore(); const left = mark(j); return { bill: b.number, on: `d:${d.id}`, say: `${b.number} is still to file`, back: async () => { await mineYet(j, left); await nice(DB.transition(b.id, d.id, 'file', null, url)); saveStore(); } };
+}
+
 // ---------- whose it is ----------
 export async function begin(id) { const j = job(id); if (!can.begin) return null; const was = store.begun[id] || null; store.begun[id] = { kind: j.kind, by: meId() }; saveStore(); return { bill: j.bill, on: `d:${j.d?.id || id}`, say: `${j.bill} is with you now`, back: async () => { if (was) store.begun[id] = was; else delete store.begun[id]; saveStore(); } }; }
 /** can this job be handed over? On the real tracker a letter is with whoever leads the bill, and approving is with whoever may approve. */
@@ -191,10 +198,10 @@ export async function untrack(n) {
 // A note of a talk: what was said, when, and on which bill. promised: a chair said there will be a hearing (true, or the day they named), so nobody asks twice.
 export async function note(t) {
   const l = M.legislator(t.leg), b = t.bill ? M.bill(t.bill) : null, code = b && b.at.length ? b.code : null, vote = b && stands(b) === 'heard', yes = !!t.promised, no = !!t.refused, dayNamed = t.promised > 0 && t.promised !== true ? t.promised : null;
-  const text = [yes ? said('will_schedule', l.name, b, code, vote).replace(/\.$/, dayNamed != null ? `, on ${date(dayNamed)}.` : '.') : no ? said('said_no', l.name, b, code, vote) : '', t.text].filter(Boolean).join(' '), made = [];
+  const words = l => [yes ? said('will_schedule', l.name, b, code, vote).replace(/\.$/, dayNamed != null ? `, on ${date(dayNamed)}.` : '.') : no ? said('said_no', l.name, b, code, vote) : '', t.text].filter(Boolean).join(' '), made = [];
   const opts = { metOn: t.at != null && dayOf(t.at) < 0 ? ymd(t.at) : null, ...(t.issueId ? { issueId: t.issueId } : {}), ...(yes || no ? { answer: yes ? 'will_schedule' : 'said_no', committee: code } : {}) };
   // A joint hearing has two chairs, and one of them speaks for both: the promise is written on each, so the asking is done.
-  const to = yes && b && M.chairsOf(b).includes(String(t.leg)) ? M.chairsOf(b) : [String(t.leg)]; try { for (const id of to) { const r = await addNote(legRow(id), b ? b.id : null, text, opts); if (DEMO && t.who) { r.advocate_id = idOf(t.who) || r.advocate_id; if (!(db.demoNotes || []).includes(r)) (db.demoNotes = db.demoNotes || []).unshift(r); } made.push(r); } }
+  const to = yes && b && M.chairsOf(b).includes(String(t.leg)) ? M.chairsOf(b) : t.legs || [String(t.leg)]; try { for (const id of to) { const r = await addNote(legRow(id), b ? b.id : null, words(t.legs ? M.legislator(id) : l), opts); if (DEMO && t.who) { r.advocate_id = idOf(t.who) || r.advocate_id; if (!(db.demoNotes || []).includes(r)) (db.demoNotes = db.demoNotes || []).unshift(r); } made.push(r); } }
   catch (x) { for (const r of made) await dropNote(r).catch(() => {}); throw x; }
   const was = b && store.promised[b.id]; if (b && yes) { if (dayNamed != null) store.promised[b.id] = toMs(dayNamed); else delete store.promised[b.id]; } saveStore();
   return { bill: b ? b.number : undefined, note: String(made[0].id), on: `n:${made[0].id}`, say: yes ? `${b.number}, hearing promised${dayNamed != null ? ` for ${date(dayNamed)}` : ''}` : `Note saved on ${l.name}`, back: async () => { for (const r of made) await dropNote(r); if (b && yes) { if (was) store.promised[b.id] = was; else delete store.promised[b.id]; } saveStore(); } };

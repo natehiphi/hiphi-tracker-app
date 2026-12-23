@@ -4,7 +4,8 @@ import * as M from './m.js';
 import { KIT as K } from './kit.js';
 import { APP } from './app.js';
 import { search, place } from './find.js';
-import { DB } from '../staff6/data.js';
+import { DB, DEMO } from '../staff6/data.js';
+import * as F from './fetched.js';
 
 const { esc } = K, $ = (s, r) => (r || document).querySelector(s), $$ = (s, r) => [...(r || document).querySelectorAll(s)];
 const LEAF = { alerts: 'me', team: 'team', nolead: 'nolead', sort: 'sort', help: 'help' }, SHOWN = 40;
@@ -79,7 +80,7 @@ function fetchOutside() {
   const words = q.split(/\s+/).filter(w => !/^(the|a|an|for|of|to|is|in|bill|bills|on|with|and|my|from)$/i.test(w)).join(' ');
   if (words.length < 3 || /^(lead|follow|give)\s/i.test(q)) { outside = { asked: '', rows: null }; return; }
   const y = outside = { asked: q, rows: null };
-  wait = setTimeout(async () => { let l = []; try { l = await DB.searchUntracked(words); } catch (e) { console.warn('search', e?.message || e); } if (outside !== y || box.value.trim() !== q) return; y.rows = l || []; if (opened) draw(true); }, 200);
+  wait = setTimeout(async () => { let l = []; try { l = await (DEMO ? F.searchPractice(words) : DB.searchUntracked(words)); } catch (e) { console.warn('search', e?.message || e); } if (outside !== y || box.value.trim() !== q) return; y.rows = l || []; if (opened) draw(true); }, 200);
 }
 function show(on) {
   wrap.classList.toggle('open', on); box.tabIndex = APP.phone.matches && !on ? -1 : 0;
