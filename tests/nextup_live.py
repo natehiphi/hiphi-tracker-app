@@ -25,6 +25,7 @@ def quiet(rec):
     rec.data['hearings'][:] = [h for h in rec.data['hearings'] if h['scheduled_at'] < ISO(NOW)]
     rec.data['session_calendar'] = [c for c in rec.data['session_calendar'] if c['session_year'] != 2027] + [{'session_year': 2027, 'opening_day': '2027-01-20', 'sine_die': '2027-05-07', 'off_days': []}]
 def lead(rec, bill, *who): rec.data['bill_assignments'][:] = [a for a in rec.data['bill_assignments'] if a['bill_id'] != bill['id']] + [{'bill_id': bill['id'], 'advocate_id': w} for w in who]
+def plain(rec): rec.me.update(is_admin=False, can_approve=False, is_reviewer=False)      # the signed-in person is somebody who approves nothing
 def by(rec, ini): return next(a for a in rec.data['advocates'] if a['initials'] == ini)
 def fresh(rec, n=0, position='support'):
     """a bill in committee that nobody has touched"""
@@ -299,7 +300,7 @@ def for_a_teammate(p):
     l.first.click(); t.pg.wait_for_timeout(900); s = t.text('#v-next-up .open'); t.shot('for-a-teammate'); ok('Fix and resubmit' in s and key(b) in s and 'can do it too' in s and 'still has it too' in t.said() and not t.rec.writes_to('testimony_drafts'), 'away: it is in my Next Up, and says it is with them too', s[:300] + ' | ' + t.said())
     t.pg.reload(); t.pg.wait_for_function("document.documentElement.dataset.ready === '1'", timeout=20000); t.pg.wait_for_timeout(500); ok(t.pg.evaluate("n => window.__nextup.M.nextUp().some(j => j.bill === n)", key(b)), 'away: still there after a reload')
     t.pg.evaluate("n => window.__nextup.APP.go('next-up', window.__nextup.M.job(n).id)", key(b)); t.pg.wait_for_timeout(600); t.press('#v-next-up .open [data-do=finish]', 1500); r = t.rec.rpc_calls('testimony_transition'); ok(len(r) == 1 and r[0]['body'].get('p_action') == 'submit', 'away: sent on in their place', r or t.said()); t.done('away')
-    t = Page(p, setup=setup, email='saya@example.test'); t.pg.evaluate("n => window.__nextup.APP.leaf('bill', n)", key(t.x[0])); t.pg.wait_for_timeout(500); ok(not t.pg.locator('#leaf [data-do=takeover]').count() or t.pg.evaluate("window.__nextup.M.canApprove() || window.__nextup.M.admin()"), 'away: not offered to everybody', t.text('#leaf')[:200]); t.b.close()
+    t = Page(p, setup=lambda rec: (x := setup(rec), plain(rec))[0]); t.pg.evaluate("n => window.__nextup.APP.leaf('bill', n)", key(t.x[0])); t.pg.wait_for_timeout(500); ok(key(t.x[0]) in t.text('#leaf') and not t.pg.evaluate('window.__nextup.M.canApprove() || window.__nextup.M.admin()') and not t.pg.locator('#leaf [data-do=takeover]').count(), 'away: not offered to everybody', t.text('#leaf')[:200]); t.b.close()
 
 @test
 def past_week(p):
@@ -315,6 +316,10 @@ def a_point_of_the_bill(p):
     t = Page(p, setup=setup, march=True); b = t.x; t.pg.evaluate("n => window.__nextup.APP.leaf('bill', n)", key(b)); t.pg.wait_for_timeout(600); b['talking_points'] = ['First sample point', 'A teammate adds this']; t.press('#leaf [data-do=newpoint]', 300); t.pg.keyboard.type('A sample point'); t.pg.keyboard.press('Enter'); t.pg.wait_for_timeout(1300)
     w = [x for x in t.rec.writes_to('bills', 'PATCH') if 'talking_points' in x['body']]; ok(len(w) == 1 and w[0]['body']['talking_points'] == ['First sample point', 'A teammate adds this', 'A sample point'], 'point: it joins what is there now', [w, t.said()]); ok('A sample point' in t.text('#leaf') and 'talking point added' in t.said(), 'point: shown, and said', t.said())
     b['talking_points'] = b['talking_points'] + ['Another from a teammate']; t.press('#undo [data-do=undo]', 1300); w = [x for x in t.rec.writes_to('bills', 'PATCH') if 'talking_points' in x['body']]; ok(len(w) == 1 and 'a teammate changed the talking points' in t.said(), 'point: Undo leaves a teammate\'s change alone', [w, t.said()]); t.done('point', allow=('teammate changed',))
+    # from anyone but an admin it waits, and the tracker keeps one waiting list for each bill: a second point joins the first, or the first would be lost
+    def waits(rec): b = setup(rec); plain(rec); rec.data['public_changes'] = [{'id': str(uuid.uuid4()), 'kind': 'bill', 'target_id': b['id'], 'status': 'waiting', 'fields': {'talking_points': ['First sample point', 'A point that waits']}, 'before': {'talking_points': ['First sample point']}, 'proposed_by': by(rec, 'KV')['id'], 'proposed_at': after(hours=-3), 'decided_by': None, 'decided_at': None, 'note': None}]; return b
+    t = Page(p, setup=waits, march=True); b = t.x; ok(not t.pg.evaluate('window.__nextup.M.admin()'), 'point: this one is no admin'); t.pg.evaluate("n => window.__nextup.APP.leaf('bill', n)", key(b)); t.pg.wait_for_timeout(600); ok('A point that waits' in t.text('#leaf') and 'Waits for an admin' in t.text('#leaf'), 'point: one that waits is shown as waiting', t.text('#leaf')[:300])
+    t.press('#leaf [data-do=newpoint]', 300); t.pg.keyboard.type('A second point'); t.pg.keyboard.press('Enter'); t.pg.wait_for_timeout(1300); w = [x for x in t.rec.writes_to('bills', 'PATCH') if 'talking_points' in x['body']]; ok(len(w) == 1 and w[0]['body']['talking_points'] == ['First sample point', 'A point that waits', 'A second point'], 'point: the second joins the one that waits', [w, t.said()]); t.done('point that waits')
 
 @test
 def your_own_letter(p):

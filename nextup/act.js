@@ -1,7 +1,7 @@
 // Next Up: the things a person can do. Every one is a call the staff app already makes (staff6/data.js DB), so the rules are the database's own.
 // Each answers with a line for the log { say, back, ... } once it is saved, or throws words that can be shown as they are. Nothing here draws:
 // app.js runs them one at a time and writes them down. `back` takes it back; where the tracker cannot, there is no `back`, and the words say so.
-import { S as db, DB, DEMO, SESSION_YEAR, isLiveBill } from '../staff6/data.js';
+import { S as db, DB, DEMO, SESSION_YEAR, isLiveBill, heldFor } from '../staff6/data.js';
 import { isDecision } from '../staff6/model.js';
 import * as M from './m.js';
 import { can } from './can.js';
@@ -247,12 +247,15 @@ export async function seen(n) { const l = M.unread().filter(t => t.bill === n); 
 
 // ---------- issues: the team's own talking points, in the order they are said (five at most, 200 letters each: the database's rule) ----------
 export const POINTS = { most: 5, long: 200 };
+/** The tracker keeps one waiting list for each bill or issue, and a new one takes its place. So a point from anyone but an admin joins the list that waits already, or the first would be lost without a word. */
+const waitingList = async (kind, id) => { if (db.me?.is_admin) return null; if (!DEMO) await DB.publicChanges().catch(() => {}); return heldFor(kind, id)?.fields?.talking_points?.slice() || null; };
 async function points(name, say, fn, adds) {
   const i = (db.issues || []).find(x => x.name === name) || stop('That issue is not there any more.'), seen = (i.talking_points || []).slice(), alikeTo = (a, b) => JSON.stringify(a || []) === JSON.stringify(b || []);
   // The whole list is written at once, so it is read again first. A new point joins whatever is there now; to change one, it must still be the one that was shown.
   const nowPoints = async () => { if (DEMO) return (i.talking_points || []).slice(); const { data, error } = await db.supa.from('issues').select('talking_points').eq('id', i.id).maybeSingle(); if (error) throw error; return (data?.talking_points || []).slice(); };
   const was = await nowPoints(); if (!alikeTo(was, seen)) { i.talking_points = was; if (!adds) stop(`${name}: a teammate changed the talking points. You see them as they are now, and nothing else was changed.`); }
-  const l = was.slice(); fn(l); if (l.length > POINTS.most) stop(`${name} has ${POINTS.most} talking points already. Take one off first.`);
+  const waits = await waitingList('issue', i.id); if (waits && !adds) stop(`${name}: a new talking point waits for an admin. Once they have said yes or no, you can change the others.`);
+  const l = (waits || was).slice(); fn(l); if (l.length > POINTS.most) stop(waits ? `${name} has ${POINTS.most} talking points already, with the ones that wait for an admin.` : `${name} has ${POINTS.most} talking points already. Take one off first.`);
   const put = async v => { const held = await DB.updateIssue(i.id, { talking_points: v }); saveStore(); return (held || []).length; }, held = await put(l);
   return { issue: name, on: `i:${i.id}`, say: held ? `${say}. It waits for an admin to say yes` : say, back: held ? null : async () => { const n = await nowPoints(); if (!alikeTo(n, l)) { i.talking_points = n; stop(`${name}: a teammate changed the talking points since. It was not taken back.`); } await put(was); } };
 }
@@ -260,7 +263,7 @@ async function points(name, say, fn, adds) {
 export async function addToBill(n, text) {
   const b = M.bill(n), r = b.raw, alikeTo = (x, y) => JSON.stringify(x || []) === JSON.stringify(y || []), on = r.talking_points_edited_at ?? null;
   const read = async () => { if (DEMO) return (r.talking_points || []).slice(); const { data, error } = await db.supa.from('bills').select('talking_points').eq('id', b.id).maybeSingle(); if (error) throw error; return (data?.talking_points || []).slice(); };
-  const was = await read(), l = was.concat(text); if (was.length >= POINTS.most) { r.talking_points = was; stop(`${n} has ${POINTS.most} talking points already. Take one off first, in Staff v6.`); }
+  const was = await read(), waits = await waitingList('bill', b.id), l = (waits || was).concat(text); if (l.length > POINTS.most) { r.talking_points = was; stop(waits ? `${n} has ${POINTS.most} talking points already, with the ones that wait for an admin.` : `${n} has ${POINTS.most} talking points already. Take one off first, in Staff v6.`); }
   const put = async (v, at) => { const held = await DB.updateBill(b.id, { talking_points: v.length ? v : null, talking_points_edited_at: at }); saveStore(); return (held || []).length; }, held = await put(l, new Date().toISOString());
   return { bill: n, on: `p:${b.id}`, say: `${n}, talking point added${held ? '. It waits for an admin to say yes' : isLiveBill(r) ? '. The public page shows it too' : ''}`, back: held ? null : async () => { const x = await read(); if (!alikeTo(x, l)) { r.talking_points = x; stop(`${n}: a teammate changed the talking points since. It was not taken back.`); } await put(was, on); } };
 }
