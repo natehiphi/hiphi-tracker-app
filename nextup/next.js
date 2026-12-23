@@ -47,7 +47,7 @@ function paper(j) {
   if (M.asking(j)) {
     const to = M.chairsTo(j.b), c = M.committee(j.b.at[0]), r = M.reach(j);
     const who = to.length ? to.map(l => `<button type="button" class="band sea to-chair" ${does('leaf', 'legislator', l.id)}><span><b>${esc(l.name)}</b>chairs ${esc(M.committee(l.chairsAll.find(x => j.b.at.includes(x)) || l.chairs).full)}</span>${line('next', 24)}</button><div class="reach">${l.phone ? `<a href="tel:${esc(l.phone.replace(/[^\d+]/g, ''))}">${line('phone', 28, 2.4)}${esc(l.phone)}</a>` : ''}${l.email ? `<span>${line('mail', 28, 2.4)}${esc(l.email)}</span>` : ''}</div>`).join('') : `<div class="band sea to-chair"><span><b>No chair named yet</b>${esc(c.full)}</span></div>`;
-    return `<div class="sheet">${`<div class="paper">${who}<div class="words" tabindex="0" role="region" aria-label="The message to send">${M.mail(j).map(p => `<p>${whole(keep(p)).replace(/\n/g, '<br>')}</p>`).join('')}</div>${KIT.also(j, 2)}</div>`}<button type="button" class="hear nx-copy" ${does('copy', M.mail(j).join('\n\n'))}><span><b>Copy the message</b></span><i>${line('sheets', 28, 2.2)}</i></button></div>`;
+    return `<div class="sheet${to.length > 1 ? ' nx-two' : ''}">${`<div class="paper">${who}<div class="words" tabindex="0" role="region" aria-label="The message to send">${M.mail(j).map(p => `<p>${whole(keep(p)).replace(/\n/g, '<br>')}</p>`).join('')}</div>${KIT.also(j, 2)}</div>`}<button type="button" class="hear nx-copy" ${does('copy', M.mail(j).join('\n\n'))}><span><b>Copy the message</b></span><i>${line('sheets', 28, 2.2)}</i></button></div>`;
   }
   const h = hears(j), b = j.b;
   // No position yet, or nobody to write: what stands here is what the bill would do, not a letter.
@@ -71,7 +71,7 @@ function acts(j, alone) {
     <p class="about" id="nx-about">${about(j)}</p>
     <button type="button" class="btn main" ${does('nx-send', j.id)}${panel.text.trim() ? '' : ' disabled'}>Send back to ${by}${line('tick')}</button><div class="soft"><button type="button" data-do="nx-cancel">Cancel</button></div></div>`;
   // Said only when it is so: somebody else can begin this one too.
-  const too = M.others(j), shared = too.length ? `<p class="nx-shared">${esc(M.any(too))} can do it too</p>` : '', give = A.canGive(j), l = [give ? `<button type="button" ${does('nx-give', j.id)}>${M.asking(j) || can.give ? 'Give to someone' : 'Hand over the bill'}</button>` : '', alone ? '' : `<button type="button" ${does('notnow', j.id)}>Not now</button>`].join(''), soft = `${l ? `<div class="soft">${l}</div>` : ''}${shared}`;
+  const too = M.others(j), from = typeof j.gave === 'string' && j.gave !== M.me() ? `${j.gave} gave it to you` : '', shared = too.length || from ? `<p class="nx-shared">${esc([from, too.length ? `${M.any(too)} can do it too` : ''].filter(Boolean).join('. '))}</p>` : '', give = A.canGive(j), l = [give ? `<button type="button" ${does('nx-give', j.id)}>${M.asking(j) || can.give ? 'Give to someone' : 'Hand over the bill'}</button>` : '', alone ? '' : `<button type="button" ${does('notnow', j.id)}>Not now</button>`].join(''), soft = `${l ? `<div class="soft">${l}</div>` : ''}${shared}`;
   if (j.kind === 'position') return `<div class="choose">${KIT.positions('position', j.bill, true)}</div>${soft}`;
   if (j.kind === 'assign') return `<div class="choose">${KIT.people('assign', j.id, null, p => KIT.few(M.bills().filter(b => b.stage !== 'stopped' && b.stage !== 'law' && b.leads.includes(p)).length, 'bill'))}</div>${soft}`;
   if (M.asking(j) && M.mailed(j.id)) return KIT.sent(j);
@@ -88,8 +88,10 @@ const opened = (j, alone, told) => { const t = times(j); return `<article class=
 // The whole field answers a press; the button in it is what the keyboard and a screen reader use, and the words lie above it.
 const title = j => `<h2 class="d"><button type="button" class="cover" ${does('nx-open', j.id)} aria-label="${M.kind(j).title}, ${esc(M.bill(j.bill).name)}, ${esc(j.bill)}">${M.kind(j).title}</button></h2>`;
 const field = (j, cls, inner) => `<article class="fld job${tone(j)}${cls}" ${does('nx-open', j.id)} data-k="job:${j.id}"><div class="g"></div><div class="in">${title(j)}${inner}</div></article>`;
-const folded = (j, cls) => { const t = times(j); return field(j, cls, `<p class="name" data-name>${named(j.bill)}</p><div class="time">${face(j)}${said(t, M.asking(j) ? (M.due(j).whose === 'team' ? `Stops ${M.date(j.cap)}` : 'or it stops') : j.late ? 'Late, but still accepted' : t.note.split('\n')[0])}</div>`); };
-const row = j => { const t = times(j).brief; return field(j, ' nx-row', `<p class="name">${esc(M.bill(j.bill).name)}, <b class="num">${esc(j.bill)}</b></p><p class="by"><span>${t[0]}</span><b>${t[1]}</b></p>`); };
+const folded = (j, cls) => { const t = times(j); return field(j, cls, `<p class="name" data-name>${named(j.bill)}</p>${whom(j)}<div class="time">${face(j)}${said(t, M.asking(j) ? (M.due(j).whose === 'team' ? `Stops ${M.date(j.cap)}` : 'or it stops') : j.late ? 'Late, but still accepted' : t.note.split('\n')[0])}</div>`); };
+// Two letters for one bill: each says for whom it is.
+const whom = j => j.h && M.nextUp().some(x => x !== j && x.bill === j.bill && x.kind === j.kind) ? `<p class="nx-whom">For ${esc(M.committee(j.code).full)}</p>` : '';
+const row = j => { const t = times(j).brief; return field(j, ' nx-row', `<p class="name">${whole(esc(M.bill(j.bill).name))}, <b class="num">${esc(j.bill)}</b></p>${whom(j)}<p class="by"><span>${t[0]}</span><b>${t[1]}</b></p>`); };
 
 // ---------- with others: how many and with whom, which opens Bills; and, where there is room, each bill and until when, which opens that bill ----------
 function mates(cls, room) {
@@ -171,7 +173,7 @@ function urgent() {
 }
 function foot() {
   const none = M.noLead().length, bare = M.unwritten().filter(j => !M.has(j)), soon = M.asks('all').filter(x => !x.done && x.soon && M.askIsMine(x.bill)), by = soon[0], n = by && soon.filter(x => x.by === by.by).length;
-  return (by ? `<button type="button" ${does('go', 'ahead')}>${many(n, 'hearing', 'hearings')} to ask for <br>by ${M.date(by.by)}</button>` : '') + (none && APP.places.nolead ? `<button type="button" ${does('leaf', 'nolead')}>${bare.length ? `${many(bare.length, 'hearing', 'hearings')} with no lead, <br>${bare.length > 1 ? 'first ' : ''}letter due ${M.date(bare[0].cap).split(' ')[0]}` : `${many(none, 'bill', 'bills')} with no lead`}</button>` : '') + (APP.places.sort && APP.toSort ? `<button type="button" ${does('leaf', 'sort')}>${APP.sortMany ? 'New bills' : many(APP.toSort, 'new bill', 'new bills')} to sort</button>` : '');
+  return (by ? `<button type="button" ${does('go', 'ahead')}>${many(n, 'hearing', 'hearings')} to ask for <br>by ${M.date(by.by)}</button>` : '') + (none && APP.places.nolead ? `<button type="button" ${does('leaf', 'nolead')}>${bare.length ? `${many(bare.length, 'hearing', 'hearings')} with no lead, <br>${bare.length > 1 ? 'first ' : ''}letter due ${M.dayOf(bare[0].cap) <= 1 ? M.day(bare[0].cap) : M.date(bare[0].cap).split(' ')[0]}` : `${many(none, 'bill', 'bills')} with no lead`}</button>` : '') + (APP.places.sort && APP.toSort ? `<button type="button" ${does('leaf', 'sort')}>${APP.sortMany ? 'New bills' : many(APP.toSort, 'new bill', 'new bills')} to sort</button>` : '');
 }
 
 // ---------- draw ----------

@@ -30,7 +30,7 @@ function band(j) {
   if (j.wrote !== undefined) return { tone: 'turned', text: `Written for “${M.POSITION[j.wrote]}”. Our position is now “${M.POSITION[M.bill(j.bill).position]}”.` };
   if (j.kind === 'write' && j.nodoc) return { tone: 'quiet', text: 'Not started yet.' }; if (j.kind === 'write' && j.ready) return { tone: 'quiet', text: 'Started for you. Not approved yet.' };
   if (j.kind === 'fix') return { tone: 'mate', text: j.comment?.by ? `${j.comment.by} asked for a change.` : 'It was sent back for a change.' };
-  if (j.kind === 'approve' && M.has(j)) return { tone: 'quiet', text: j.fixed ? `${j.by} fixed it. Waiting for you.` : `${j.by} wrote it. Waiting for you.` };
+  if (j.kind === 'approve' && M.has(j)) return { tone: 'quiet', text: `${j.by === M.me() ? 'You' : j.by} ${j.fixed ? 'fixed' : 'wrote'} it. Waiting for you.` };
   if (j.kind === 'approve') return j.fixed ? { tone: 'mate', text: `${j.by} fixed it. Waiting for ${M.has(j) ? 'you' : M.who(j)}.` } : { tone: 'mate', text: `${j.by === M.me() ? 'You' : j.by} wrote it. Waiting for ${M.has(j) ? 'you' : M.who(j)}.` };
   if (j.kind === 'second') return { tone: 'leaf', text: `${j.approved || 'The approver'} approved it. One more look.` };
   if (j.kind === 'write') return { tone: 'quiet', text: 'Not approved yet.' };
@@ -42,7 +42,7 @@ const shown = new Set(), pieces = p => p.map(([k, t]) => k === '=' ? esc(t) : k 
 const CAPITOL = 'https://www.capitol.hawaii.gov/', web = u => /^https:\/\/\S+$/i.test(String(u || '')) ? String(u) : '';
 /** On the real tracker a letter's words are in its Google Doc: here are the facts it needs, what was asked, and one large way in. */
 function docs(j) {
-  const b = band(j), c = j.comment || j.asked, url = web(j.doc), facts = [...M.head(j.bill), ...(j.h && !M.hearingsOf(j.bill).length ? [] : [])];
+  const b = band(j), c = j.comment || j.asked, url = web(j.doc), facts = M.head(j.bill, j);
   return `<div class="paper k-doc"><div class="band ${b.tone}">${b.tone === 'leaf' ? tickOn(24) : ''}<span>${esc(b.text)}</span></div><div class="words" tabindex="0" role="region" aria-label="The letter’s facts">${c ? `<div class="comment"><b>${esc(c.by || 'Asked for')}</b> ${esc(c.text)}</div>` : ''}<dl class="k-facts">${facts.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl><p class="k-about">${esc(M.bill(j.bill).about)}</p></div>${url ? `<a class="hear k-open" href="${esc(url)}" target="_blank" rel="noopener"><span><b>${/write|fix/.test(j.kind) ? 'Write it in Google Docs' : 'Read the letter in Google Docs'}</b><span class="sr">, opens in a new tab</span></span>${out(28)}</a>` : `<p class="hear k-none"><span>${j.nodoc ? 'Its Google Doc is made when you press the button.' : 'It has no Google Doc yet.'}</span></p>`}</div>`;
 }
 function letter(j) {

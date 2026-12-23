@@ -82,8 +82,18 @@ export async function early(n, paras) { const b = M.bill(n), was = store.early[b
 const said = (answer, who, b, code, vote) => { const what = `${vote ? 'a vote' : 'a hearing'} on ${b.raw.bill_number}`; return answer === 'will_schedule' ? `${who} will schedule ${what} (${code}).` : answer === 'said_no' ? `${who} said no to ${what} (${code}).` : answer === 'left_message' ? `Left a message for ${who} about ${what} (${code}).` : `Asked for ${what} (${code}).`; };
 const addNote = async (leg, billId, text, opts) => { const r = await DB.addLegNote(leg, billId, text, opts); if (!DEMO) (db.chairAsks = db.chairAsks || []).push(r); return r; }, dropNote = async r => { await DB.delLegNote(r.id, r.legislator_id); db.chairAsks = (db.chairAsks || []).filter(x => x.id !== r.id); };
 const legRow = id => (db.legislators || []).find(l => String(l.id) === String(id))?.id ?? id;
+/** somebody has asked this chair since the page was read: said, and nothing is done */
+async function askedYet(b) {
+  if (DEMO) return; await DB.chairAsks(); const l = (db.chairAsks || []).filter(n => n.bill_id === b.id && n.committee === b.code && !(b.ask && String(b.ask.missing).includes(String(n.legislator_id))) && Date.now() - new Date(n.created_at) < 36e5 * 24 * 60 && n.advocate_id !== meId()), last = l.at(-1);
+  if (last && !b.ask) stop(`${b.number}: ${nameOfId(last.advocate_id)} asked for this ${M.day(M.toT(last.created_at))}. Nothing was changed.`);
+}
+/** who has this ask is read again before it is handed on: two people never hand it to two others */
+async function holdsYet(b) {
+  if (DEMO) return; const had = M.askTodo(b.raw), { data, error } = await db.supa.from('bill_todos').select('*').eq('bill_id', b.id).order('sort_order').order('created_at'); if (error) throw error; db.todos[b.id] = data || [];
+  const t = M.askTodo(b.raw); if ((t?.assignee_id || null) !== (had?.assignee_id || null)) stop(`${b.number}: ${t?.assignee_id ? `${t.assignee_id === meId() ? 'You have' : `${nameOfId(t.assignee_id)} has`} this one now` : 'this was done or taken back'}. Somebody was first. Nothing was changed.`);
+}
 async function ask(j, e) {
-  const b = j.b, vote = j.kind === 'vote', t0 = b.ask?.at || 0; if (!DEMO) { await DB.chairAsks(); const l = (db.chairAsks || []).filter(n => n.bill_id === b.id && n.committee === b.code && !(b.ask && String(b.ask.missing).includes(String(n.legislator_id))) && Date.now() - new Date(n.created_at) < 36e5 * 24 * 60 && n.advocate_id !== meId()), last = l.at(-1); if (last && !b.ask) stop(`${b.number}: ${nameOfId(last.advocate_id)} asked for this ${M.day(M.toT(last.created_at))}. Nothing was changed.`); }
+  const b = j.b, vote = j.kind === 'vote', t0 = b.ask?.at || 0; await askedYet(b);
   const to = M.chairsTo(b), made = [], todo = M.askTodo(b.raw); if (!to.length) stop(`The Legislature has not named the chair of ${M.place(b)} yet, so there is nobody to ask.`);
   try { for (const l of to) made.push(await addNote(legRow(l.id), b.id, said('asked', l.name, b, b.code, vote), { answer: 'asked', committee: b.code })); if (todo) await DB.updateTodo(b.id, todo.id, { done: true }); }
   catch (x) { for (const r of made) await dropNote(r).catch(() => {}); throw x; }
@@ -108,7 +118,7 @@ export async function give(id, who) {
   const j = job(id), to = idOf(who), e = { finish: true, job: id, bill: j.bill, kind: 'give', on: `d:${j.d?.id || id}`, done: `Given to ${who}`, say: `${j.bill} given to ${who}` };
   if (can.give) { const was = store.given[id] || null, had = store.begun[id] || null; store.given[id] = { kind: j.kind, to, by: meId() }; delete store.begun[id]; saveStore(); return Object.assign(e, { back: async () => { if (was) store.given[id] = was; else delete store.given[id]; if (had) store.begun[id] = had; saveStore(); } }); }
   if (M.asking(j)) {
-    const chairs = M.chairsOf(j.b).map(x => M.legislator(x)), name = chairs.length > 1 ? 'the chairs' : chairs[0]?.name || 'the chair', due = ymd(Math.max(now(), (j.team ?? j.cap) - 48)); let t = M.askTodo(j.b.raw); const prev = t && { assignee_id: t.assignee_id, due_date: t.due_date };
+    await holdsYet(j.b); await askedYet(j.b); const chairs = M.chairsOf(j.b).map(x => M.legislator(x)), name = chairs.length > 1 ? 'the chairs' : chairs[0]?.name || 'the chair', due = ymd(Math.max(now(), (j.team ?? j.cap) - 48)); let t = M.askTodo(j.b.raw); const prev = t && { assignee_id: t.assignee_id, due_date: t.due_date };
     if (!t) { await DB.addTodo(j.b.id, `Ask ${name} for a hearing on ${j.b.raw.bill_number} (${j.b.code})`); t = (db.todos[j.b.id] || []).at(-1); } try { await DB.updateTodo(j.b.id, t.id, { assignee_id: to, due_date: due }); } catch (x) { if (!prev) await DB.deleteTodo(j.b.id, t.id).catch(() => {}); throw x; }
     return Object.assign(e, { say: `${e.say}${told(who, 'given', 'todo')}`, back: async () => {
       if (!DEMO) { const { data, error } = await db.supa.from('bill_todos').select('assignee_id,due_date,done').eq('id', t.id).maybeSingle(); if (error) throw error; if (!data || data.done || data.assignee_id !== to) stop(`${j.bill}: ${data?.done ? 'it was done' : 'somebody gave it to somebody else'} since. It was not taken back.`); }
@@ -195,7 +205,7 @@ const SAYS = { 2: 'yes', 1: 'leaning_yes', 0: 'unknown', '-1': 'leaning_no', '-2
 export async function stance(n, leg, v) { const b = M.bill(n), l = M.legislator(leg), was = M.stance(n, leg)?.v || 0; if (was === v) return null;
   // Read again first: a teammate may have written a stand, or a note beside it, since this page was opened.
   const same = async (x, end) => { if (DEMO) return; const { data, error } = await db.supa.from('legislator_stances').select('*').eq('bill_id', b.id).eq('legislator_id', legRow(leg)).maybeSingle(); if (error) throw error; const i = db.stances.findIndex(s => s.bill_id === b.id && String(s.legislator_id) === String(leg)); if (data) { if (i < 0) db.stances.push(data); else db.stances[i] = data; } const s = data?.stance || 'unknown'; if (s !== SAYS[x]) { const k = Object.keys(SAYS).find(z => SAYS[z] === s); stop(`${data?.updated_by && data.updated_by !== meId() ? nameOfId(data.updated_by) : 'Somebody'} wrote “${M.STANCE[k] || s}” for ${l.name} ${end}`); } };
-  await same(was, 'a moment ago. Nothing was changed.'); const set = async x => { await DB.setStance(b.id, legRow(leg), { stance: SAYS[x] }); saveStore(); }; await set(v); return { bill: n, leg, on: `s:${n}|${leg}`, say: `${l.name}, ${M.STANCE[v].toLowerCase()} on ${n}`, back: async () => { await same(v, 'since. It was not taken back.'); await set(was); } }; }
+  await same(was, 'a moment ago. Nothing was changed.'); const set = async x => { await DB.setStance(b.id, legRow(leg), { stance: SAYS[x] }); if (DEMO) store.stands[`${b.id}|${leg}`] = db.stances.find(s => s.bill_id === b.id && String(s.legislator_id) === String(leg)); saveStore(); }; await set(v); return { bill: n, leg, on: `s:${n}|${leg}`, say: `${l.name}, ${M.STANCE[v].toLowerCase()} on ${n}`, back: async () => { await same(v, 'since. It was not taken back.'); await set(was); } }; }
 
 // ---------- what the team tells one another ----------
 // The tracker sends a message to the people on the bill as soon as it is written, so taking it off the bill does not call it back.

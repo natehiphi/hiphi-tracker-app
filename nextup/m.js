@@ -130,7 +130,9 @@ export function week(scope, w) {
     if (j.done === 'Filed' || !j.done) { if (inWeek(t)) out.push({ type: 'job', at: t, job: j, bill: j.bill, tone: j.done ? 'done' : toneOf(j), who: who(j) }); }
     const waits = j.done === 'Asked' && !hearsSoon(j.bill); if ((!j.done || waits) && (d.then || waits) && inWeek(j.cap) && (waits || dayOf(j.cap) !== dayOf(d.t))) out.push({ type: 'capitol', asked: waits, at: j.cap, job: j, bill: j.bill, tone: 'capitol', who: who(j) });
   });
-  S.hearings.filter(h => inWeek(h.at) && h.bills.some(ownsIt)).forEach(h => out.push({ type: h.cancelled ? 'cancelled' : 'hearing', at: h.at, hearing: h, bills: h.bills.filter(ownsIt), follow: h.bills.filter(fol), tone: 'capitol' }));
+  // A hearing you said you are going to is in your week, whoever leads its bills.
+  const goes = h => goingTo(h).includes(idOf(me())), mineIn = h => { const l = h.bills.filter(ownsIt); return l.length || !goes(h) ? l : h.bills; };
+  S.hearings.filter(h => inWeek(h.at) && mineIn(h).length).forEach(h => out.push({ type: h.cancelled ? 'cancelled' : 'hearing', at: h.at, hearing: h, bills: mineIn(h), follow: h.bills.filter(fol), tone: 'capitol' }));
   openJobs().filter(j => asking(j) && fol(j.bill) && inWeek(j.cap)).forEach(j => out.push({ type: 'capitol', at: j.cap, job: j, bill: j.bill, follow: [j.bill], tone: 'capitol', who: who(j) }));
   return out.map(e => Object.assign(e, { day: dayOf(e.at) - from })).sort((a, b) => a.at - b.at);
 }
@@ -171,11 +173,13 @@ const longDay = t => { const m = { Jan: 'January', Feb: 'February', Aug: 'August
 const inShort = (b, most) => { const t = String(b.about || '').replace(/\s+/g, ' ').trim(), s = (/^.*?[.!?](?=\s+[A-Z])/.exec(t) || [t])[0].replace(/\.$/, ''); return s && s.length <= most && !/…$/.test(s) ? s : ''; };
 const small = s => /^[A-Z][a-z]/.test(s) ? s[0].toLowerCase() + s.slice(1) : s, does = s => !s ? '' : /^(?!This|Its|His|Hawaii)[A-Z][a-z]+s\b/.test(s) ? ` The bill ${small(s)}.` : ` ${s}.`, surname = l => l.name.replace(/^(Sen\.|Rep\.) .*/, '$1 ') + l.last;
 /** what the deadline is, for somebody who does not use our names for it */
-const LASTDAY = { triple: 'reach the second to last of its committees', lateral: 'reach its final committee', decking: 'pass its committees', crossover: 'pass its first chamber', conference: 'leave conference' };
+const LASTDAY = { triple: 'pass the first of its three committees', lateral: 'reach its final committee', decking: 'pass its committees', crossover: 'pass its first chamber', conference: 'leave conference' };
 const lastDay = (g, many) => { const k = Object.keys(LASTDAY).find(x => String(g.id).includes(x) || g.name.toLowerCase().includes(x)), w = LASTDAY[k]; return ` before ${longDay(g.t)}${w ? `, the last day for ${many ? 'them' : 'it'} to ${many ? w.replace(/\bits\b/g, 'their').replace('final committee', 'final committees').replace('first chamber', 'first chambers') : w}` : ''}`; };
-export const lineOf = b => `${b.num}${(s => s ? `: ${small(s)}` : '')(inShort(b, 160))}`;
+/** the bill by its own name at the Capitol: 'SB 11, relating to wildfire', so the chair knows it without looking the number up */
+const byName = b => { const t = String(b.raw.title || '').trim(), s = titled(b.raw); return !s || s.length > 140 ? b.num : `${b.num}, ${/^relating to/i.test(t) ? 'relating to ' : ''}${small(s)}`; };
+export const lineOf = b => (s => s ? `${b.num}: ${small(s)}` : byName(b))(inShort(b, 160));
 export const mail = (j, leg) => { const b = j.b, all = withIt(j), many = all.length > 1, by = b.gate ? lastDay(b.gate, many) : '', to = list(chairsTo(b, leg).map(surname)) || 'Chair', full = db.me?.full_name || '', we = 'On behalf of the Hawaiʻi Public Health Institute, I respectfully ask you to schedule', what = does(inShort(b, 320));
-  return [`Aloha ${to},`, many ? `${we} hearings on these bills${by}:\n\n${all.map(x => `- ${all.length > 5 ? x.b.num : lineOf(x.b)}`).join('\n')}` : j.kind === 'vote' ? `Mahalo for hearing ${b.num} on ${longDay(b.heard.at)}. ${we} it for decision making${by}.${what}` : `${we} a hearing on ${b.num}${by}.${what}`, `Mahalo,\n${full}${full ? '\n' : ''}Hawaiʻi Public Health Institute`]; };
+  return [`Aloha ${to},`, many ? `${we} hearings on these bills${by}:\n\n${all.map(x => `- ${all.length > 5 ? x.b.num : lineOf(x.b)}`).join('\n')}` : j.kind === 'vote' ? `Mahalo for hearing ${byName(b)}${byName(b) === b.num ? '' : ','} on ${longDay(b.heard.at)}. ${we} it for decision making${by}.${what}` : `${we} a hearing on ${byName(b)}${by && byName(b) !== b.num ? ',' : ''}${by}.${what}`, `Mahalo,\n${full}${full ? '\n' : ''}Hawaiʻi Public Health Institute`]; };
 export const subject = j => j.kind === 'vote' ? `Request for decision making on ${j.b.num}` : (l => l.length > 1 ? `Request for hearings on ${l.map(x => x.b.num).join(', ')}` : `Request for a hearing on ${j.b.num}`)(withIt(j));
 /** the same email, ready to send: in Gmail in a new tab on a laptop, in the phone's own mail app on a phone */
 export function gmail(j, text, leg) {
@@ -194,7 +198,8 @@ export const template = b => [`HIPHI ${SAYS[b.position]} ${inWords(b)}.`, 'Sampl
 /** the words of a letter. Only the practice copy has them here, and there they are plainly a sample; on the real tracker they are in its Google Doc. */
 export const letter = x => { if (!can.words) return null; const j = typeof x === 'string' ? job(x) : x, b = j ? j.b : row(x); return !b ? null : j?.d ? store.words[j.d.id] || store.early[b.id] || template(j.wrote === undefined ? b : Object.create(b, { position: { value: j.wrote } })) : store.early[b.id] || null; };
 export const starter = b => b.early || template(b);
-export const head = n => { const b = row(n), h = hearingsOf(b.number)[0]; return [['To', h ? stopName(h.by) : place(b)], ['Chair', list(uniq((h ? h.by : b.at).map(c => cm(c).chair).filter(Boolean))) || 'Not listed yet'], ['Hearing', h ? `${date(h.at)}, ${clockTime(h.at)}, ${roomSay(h)}` : 'Not set yet'], ['Position', POSITION[b.position]]]; };
+/** j: the job the letter belongs to. A bill can have two hearings, and one that has begun is still the letter's own. */
+export const head = (n, j) => { const b = row(n), h = j?.h && S.hearings.find(x => x.rows.some(r => r.id === j.h.id)) || hearingsOf(b.number)[0]; return [['To', h ? stopName(h.by) : place(b)], ['Chair', list(uniq((h ? h.by : b.at).map(c => cm(c).chair).filter(Boolean))) || 'Not listed yet'], ['Hearing', h ? `${date(h.at)}, ${clockTime(h.at)}, ${roomSay(h)}` : 'Not set yet'], ['Position', POSITION[b.position]]]; };
 function wordsChanged(a, b) {
   const x = a.split(/(\s+)/), y = b.split(/(\s+)/), n = x.length, m = y.length, L = Array.from({ length: n + 1 }, () => new Array(m + 1).fill(0)), out = [], add = (k, t) => { const z = out[out.length - 1]; if (z && z[0] === k) z[1] += t; else out.push([k, t]); };
   for (let i = n - 1; i >= 0; i--) for (let k = m - 1; k >= 0; k--) L[i][k] = x[i] === y[k] ? L[i + 1][k + 1] + 1 : Math.max(L[i + 1][k], L[i][k + 1]);

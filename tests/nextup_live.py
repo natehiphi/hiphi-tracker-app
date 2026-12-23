@@ -144,7 +144,7 @@ def somebody_was_first(p):
 @test
 def save_fails(p):
     def setup(rec): quiet(rec); b = fresh(rec); lead(rec, b, rec.me['id']); h = hearing(rec, b); return b, draft(rec, b, h)
-    t = Page(p, setup=setup); t.pg.route('**/rest/v1/rpc/testimony_transition*', lambda r: r.abort()); t.press('#v-next-up .open [data-do=finish]', 1600); ok('not' in t.said().lower() and 'Finish the letter' in t.text(), 'fails: it says so and the job stays', t.said()); t.shot('fails'); t.done('fails', allow=('Failed to', 'fetch', 'ERR_FAILED', 'TypeError'))
+    t = Page(p, setup=setup); t.pg.route('**/rest/v1/rpc/testimony_transition*', lambda r: r.abort()); t.press('#v-next-up .open [data-do=finish]', 1600); ok('shows what was saved' in t.said() and 'Finish the letter' in t.text(), 'fails: it says so and the job stays', t.said()); t.shot('fails'); t.done('fails', allow=('Failed to', 'fetch', 'ERR_FAILED', 'TypeError'))
 
 def key(b): return b['bill_number'][:2] + ' ' + str(int(b['bill_number'][2:]))
 def body(l): return [x.get('body') for x in l]
@@ -211,6 +211,50 @@ def signed_out(p):
     t = Page(p, setup=setup); b = t.x; t.pg.evaluate("n => { location.hash = '#bill/' + n; }", b['bill_number']); t.pg.wait_for_timeout(700); t.pg.route('**/rest/v1/bill_messages*', lambda r: r.fulfill(status=401, content_type='application/json', body='{"code":"PGRST301","message":"JWT expired"}') if r.request.method == 'POST' else r.fallback())
     x = t.pg.locator('.view:not([hidden]) textarea[data-draft^="say:"]'); x.fill('Words worth keeping'); t.press('.view:not([hidden]) .p-say button.btn', 1500); ok('signed out' in t.said(), 'signed out: it says so', t.said()); ok(t.pg.locator('.view:not([hidden]) textarea[data-draft^="say:"]').input_value() == 'Words worth keeping', 'signed out: the words stay'); t.shot('signed-out')
     t.pg.reload(); t.pg.wait_for_function("document.documentElement.dataset.ready === '1'"); t.pg.wait_for_timeout(600); ok(t.pg.locator('.view:not([hidden]) textarea[data-draft^="say:"]').input_value() == 'Words worth keeping', 'signed out: and are there after a reload'); t.done('signed out', allow=('401', 'JWT'))
+
+@test
+def answer_lost(p):
+    """it was saved, and only the answer went missing: the page looks it up, never says it was not saved, and nothing is written twice"""
+    def setup(rec): quiet(rec); b = fresh(rec); lead(rec, b, by(rec, 'KV')['id']); h = hearing(rec, b); return draft(rec, b, h, 'review', submitted_by=by(rec, 'KV')['id'], submitted_at=after(hours=-2))
+    t = Page(p, setup=setup); d = t.x; n = []
+    def lose(r): n.append(1); d.update(status='approved', approved_by=t.rec.me['id'], approved_at=after(minutes=0)); r.abort()
+    t.pg.route('**/rest/v1/rpc/testimony_transition*', lose); ok('Approve it' in t.text(), 'lost: the job is there', t.text()[:200]); t.press('#v-next-up .open [data-do=main]', 2500)
+    ok('It was not saved' not in t.said() and ('shows what was saved' in t.said() or 'You approved it' in t.said()), 'lost: it does not claim that nothing was saved', t.said()); ok('Approve it' not in t.text() and len(n) == 1, 'lost: the page shows what was saved, after one write', [t.text()[:200], n]); t.shot('lost'); t.done('lost', allow=('Failed to', 'fetch', 'ERR_FAILED', 'TypeError'))
+
+@test
+def save_hangs(p):
+    """a save that gets no answer: said after a few seconds, with a way on after twenty; and the line goes when the answer comes"""
+    def setup(rec): quiet(rec); b = fresh(rec); lead(rec, b, rec.me['id']); h = hearing(rec, b); return draft(rec, b, h)
+    t = Page(p, setup=setup); held = []; t.pg.route('**/rest/v1/rpc/testimony_transition*', lambda r: held.append(r)); t.press('#v-next-up .open [data-do=finish]', 7000)
+    ok('Still saving' in t.said(), 'hangs: it says that it is still saving', t.said()); t.pg.wait_for_timeout(14500); ok('has not answered' in t.said() and t.pg.locator('#undo button', has_text='Reload').count() == 1, 'hangs: then what to do', t.said()); t.shot('hangs')
+    ok(len(held) == 1, 'hangs: one write', len(held)); held[0].fallback(); t.pg.wait_for_timeout(1500); ok('has not answered' not in t.said() and 'Still saving' not in t.said(), 'hangs: the line goes when the answer comes', t.said()); t.done('hangs')
+
+@test
+def ask_given_meanwhile(p):
+    """somebody else gave this ask to a teammate a moment ago: it says who has it, and no second to-do is written"""
+    t = Page(p, march=True); j = t.pg.evaluate("() => { const M = window.__nextup.M, j = M.state().jobs.find(j => j.kind === 'ask' && !j.done && M.has(j) && !j.todo); return j && [j.id, j.b.id, j.b.raw.bill_number]; }"); ok(j, 'given: an ask that is mine')
+    give = "async ([id, who]) => { const A = await import('/nextup/act.js'); return !!(await window.__nextup.APP.change(() => A.give(id, who))); }"; kv, kr = by(t.rec, 'KV'), by(t.rec, 'KR'); first = lambda a: t.pg.evaluate("i => window.__nextup.M.nameOfId(i)", a['id'])
+    t.rec.data.setdefault('bill_todos', []).append({'id': str(uuid.uuid4()), 'bill_id': j[1], 'title': f'Ask the chair for a hearing on {j[2]}', 'assignee_id': kv['id'], 'due_date': None, 'done': False, 'sort_order': 0, 'created_at': after(minutes=-1)})
+    did = t.pg.evaluate(give, [j[0], first(kr)]); t.pg.wait_for_timeout(600); ok(not did and first(kv) in t.said() and 'Nothing was changed' in t.said(), 'given: it says who has it now', t.said()); ok(not t.rec.writes_to('bill_todos'), 'given: nothing is written', body(t.rec.writes_to('bill_todos'))); t.shot('given'); t.done('given')
+
+@test
+def last_years_chair(p):
+    """the Senate's members are posted and the House's are not: nobody's chair of last session is named, called or written to"""
+    def setup(rec): quiet(rec); b = fresh(rec); lead(rec, b, rec.me['id']); hearing(rec, b, committee='HLT'); rec.data['committee_members'] = [{**m, 'session_year': 2027} for m in rec.data['committee_members'] if m['committee'] not in ('HLT',)]; return rec.data['committees']
+    t = Page(p, setup=setup); c = t.pg.evaluate("() => { const c = window.__nextup.M.committee('HLT'); return [c.full, c.chair, c.chairId, c.email]; }"); ok(c[0] and not c[1] and not c[2] and not c[3], 'chair: the committee has a name and no chair yet', c); t.shot('last-years-chair'); t.done('chair')
+
+@test
+def hearings_as_they_come(p):
+    """posted too late to be on time, cancelled after the letter was approved, approved and never marked as filed, and two hearings of one bill"""
+    def setup(rec):
+        quiet(rec); l = [fresh(rec, n) for n in range(4)]; me = rec.me['id']; [lead(rec, b, me) for b in l]; kr = by(rec, 'KR')['id']
+        h0 = hearing(rec, l[0], days=1, due=1 - 3 / 24); h0['notice_posted_at'] = after(minutes=-20)                                    # its deadline is in three hours, and it was posted twenty minutes ago
+        h1 = hearing(rec, l[1]); h1['status'] = 'cancelled'; draft(rec, l[1], h1, 'approved', submitted_by=me, submitted_at=after(days=-1), approved_by=kr, approved_at=after(hours=-20))
+        h2 = hearing(rec, l[2], days=-4); draft(rec, l[2], h2, 'approved', submitted_by=me, submitted_at=after(days=-6), approved_by=kr, approved_at=after(days=-6))
+        rec.data['testimony_drafts'][:] = [d for d in rec.data['testimony_drafts'] if d['bill_id'] != l[3]['id']]; hearing(rec, l[3], days=6, committee='HLT'); hearing(rec, l[3], days=6.05, committee='FIN'); return [b['bill_number'][:2] + ' ' + str(int(b['bill_number'][2:])) for b in l]
+    t = Page(p, setup=setup); n = t.x; js = t.pg.evaluate("n => { const M = window.__nextup.M; return n.map(x => M.jobsFor(x).map(j => [j.kind, !!j.behind, j.code])); }", n)
+    ok(js[0] and not js[0][0][1], 'come: nobody is behind on a hearing posted after the time to hand the letter on', js[0]); ok([j[0] for j in js[2]] == ['check'], 'come: a letter approved and never marked is asked about four days later', js[2]); ok(len(js[3]) == 2, 'come: two hearings, two letters', js[3])
+    s = t.text(); ok(s.count('For House ') == 2, 'come: the two say for whom each is', s[:900]); t.shot('come'); t.pg.evaluate("n => window.__nextup.APP.leaf('bill', n)", n[1]); t.pg.wait_for_timeout(600); l = t.text('#leaf'); ok('Cancelled' in l and 'The letter was approved' in l, 'come: the letter of a cancelled hearing is still there', l[:700]); t.shot('come-cancelled'); t.done('come')
 
 @test
 def offline(p):
@@ -349,7 +393,7 @@ def phone_in_sight(p):
     t = Page(p, 390, 844, march=True); l = t.pg.locator('#v-next-up .nx-rows [data-do=nx-open]:visible, #v-next-up .nx-side [data-do=nx-open]:visible'); l.last.scroll_into_view_if_needed(); l.last.click(); t.pg.clock.run_for(1500); t.pg.wait_for_timeout(300); s = t.pg.evaluate(IN_SIGHT); ok(s['h1'], 'phone: the job that was opened stands under the header', s)
     b = t.pg.locator('#v-next-up .open [data-do=notnow]'); b.scroll_into_view_if_needed(); b.click(); t.pg.clock.run_for(1500); t.pg.wait_for_timeout(300); s = t.pg.evaluate(IN_SIGHT); ok(s['h1'] and s['undo'], 'phone: after Not now the next job and Undo are both in sight', s); t.shot('phone-not-now'); t.done('phone in sight')
 
-GROUPS = [['opening_week', 'new_chairs'], ['nobody_writes', 'phone_in_sight'], ['off_season', 'file_it', 'write_and_send', 'fix_again', 'sort_new_bills'], ['approve', 'other_side', 'who_is_going', 'approve_yes', 'choose_position', 'alerts', 'talking_point'], ['take_a_lead', 'note_and_message', 'somebody_was_first', 'save_fails', 'offline'], ['december_wide', 'signed_out'], ['undo_leaves_theirs', 'undo_leaves_the_lead', 'points_together'], ['cannot_read', 'cannot_read_phone', 'alerts_off', 'not_filed_line'], ['march_wide'], ['march_phone'], ['december_phone', 'sort_is_quiet_when_over'], ['january_wide', 'ask_for_hearings', 'tell_the_team', 'follow_and_stand']]   # to run side by side
+GROUPS = [['save_hangs', 'last_years_chair'], ['ask_given_meanwhile', 'hearings_as_they_come'], ['opening_week', 'new_chairs'], ['nobody_writes', 'phone_in_sight'], ['off_season', 'file_it', 'write_and_send', 'fix_again', 'sort_new_bills'], ['approve', 'other_side', 'who_is_going', 'approve_yes', 'choose_position', 'alerts', 'talking_point'], ['take_a_lead', 'note_and_message', 'somebody_was_first', 'answer_lost', 'save_fails', 'offline'], ['december_wide', 'signed_out'], ['undo_leaves_theirs', 'undo_leaves_the_lead', 'points_together'], ['cannot_read', 'cannot_read_phone', 'alerts_off', 'not_filed_line'], ['march_wide'], ['march_phone'], ['december_phone', 'sort_is_quiet_when_over'], ['january_wide', 'ask_for_hearings', 'tell_the_team', 'follow_and_stand']]   # to run side by side
 if __name__ == '__main__':
     if '--groups' in sys.argv: print('\n'.join(','.join(g) for g in GROUPS)); assert sorted(sum(GROUPS, [])) == sorted(T), 'a test is in no group'; sys.exit(0)
     with sync_playwright() as p:

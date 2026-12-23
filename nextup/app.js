@@ -94,12 +94,18 @@ APP.close = (now, on) => {
 };
 
 // ---------- changes and Undo ----------
+// A save that takes long says so, and one that gets no answer says what to do: nobody is left pressing a button that does nothing.
+const patient = p => {
+  let on = false; const say = (words, o) => { on = true; line(words, { bad: true, stay: true, ...o }); };
+  const a = setTimeout(() => say('Still saving. One moment.'), 6000), b = setTimeout(() => say('The tracker has not answered. Reload the page to see whether it was saved. What you typed is kept.', { reload: true }), 20000);
+  return p.finally(() => { clearTimeout(a); clearTimeout(b); if (on) { $('#undo').hidden = true; strip(false); } });
+};
 // Every change runs through here, one at a time. It is saved first; the button that was pressed says so meanwhile. Only then is it shown:
 // in Next Up the finishing moment is played by its own screen, everywhere else the Undo line says what happened.
 APP.change = async (fn, how) => {
-  how = how || {}; if (acting) return null; if (!M.DEMO && navigator.onLine === false) { APP.trouble(new Error('Failed to fetch')); return null; } acting = true;     // known at once, so nobody waits for it
+  how = how || {}; if (acting) return null; if (!M.DEMO && navigator.onLine === false) { APP.trouble({ unsent: true, plain: true }); return null; } acting = true;     // known at once, so nobody waits for it
   const b = how.el || document.activeElement, wait = setTimeout(() => { if (b && b.setAttribute) b.setAttribute('aria-busy', 'true'); }, 120); let e = null;
-  try { e = await M.hold(fn); } catch (x) { clearTimeout(wait); acting = false; if (b && b.removeAttribute) b.removeAttribute('aria-busy'); M.refresh('own'); APP.trouble(x); return null; }
+  try { e = await patient(M.hold(fn)); } catch (x) { clearTimeout(wait); acting = false; if (b && b.removeAttribute) b.removeAttribute('aria-busy'); M.refresh('own'); APP.trouble(x); return null; }
   clearTimeout(wait); acting = false; if (b && b.removeAttribute) b.removeAttribute('aria-busy'); if (!e) { M.refresh('own'); return null; }
   const play = view === 'next-up' && !how.stay && how.moment && APP.views['next-up'].play;
   if (play) { APP.close(true); playing = true; try { play(how.moment, how.job, () => { M.commit(e); playing = false; return e; }); } finally { playing = false; } if (phone.matches && !APP.views[view].resting()) APP.undoLine(e); }
@@ -108,8 +114,11 @@ APP.change = async (fn, how) => {
 };
 /** What went wrong, in words, in the place where a change is told. Nothing was changed: the page has already gone back to what is saved. */
 APP.trouble = x => {
-  const off = navigator.onLine === false || /failed to fetch|networkerror|load failed/i.test(x && x.message || ''), out = x && (x.status === 401 || /jwt|not authenticated|session/i.test(x.message || ''));
-  if (!x?.plain) console.error(x); line(off ? 'You are offline. It was not saved. Try again when you are back.' : x?.plain ? x.message : out ? 'You have been signed out. Reload the page and sign in: what you typed is kept.' : 'That did not go through. Try again.', { bad: true });
+  const off = navigator.onLine === false, lost = /failed to fetch|networkerror|load failed|abort|timed? ?out/i.test(x && x.message || ''), out = x && (x.status === 401 || /jwt|not authenticated|session/i.test(x.message || ''));
+  if (!x?.plain) console.error(x); 
+  // The answer was lost, and with it whether it was saved. So nothing is claimed: the tracker is read again, and the page shows what is there.
+  if (lost && !off && APP.again) { line('The connection broke. Looking up what was saved.', { bad: true, stay: true }); APP.again().then(ok => line(ok ? 'The connection broke for a moment. The page now shows what was saved, so look before you do it again.' : 'The tracker is not answering. Reload the page to see whether it was saved.', { bad: true, stay: !ok, reload: !ok })); return; }
+  line(x?.unsent ? 'You are offline. It was not saved. Try again when you are back.' : off ? 'You went offline before the tracker answered. When you are back, the page shows what was saved.' : x?.plain ? x.message : out ? 'You have been signed out. Reload the page and sign in: what you typed is kept.' : 'That did not go through. Try again.', { bad: true });
 };
 // The strip takes its height from the page, so the page fits its words again.
 const strip = on => { const el = $('#undo'), was = el.classList.contains('stay'); el.classList.toggle('stay', on); if (was !== on) dispatchEvent(new Event('resize')); };
@@ -129,7 +138,7 @@ APP.room = () => { const f = $('#leaf:not([hidden]) .p-foot'); document.body.sty
 APP.undoLine = e => line(`${e.say}${/^(ask|vote|file|late)$/.test(e.kind) ? '. The team can see it' : ''}`, { undo: M.canUndo(e) ? e.n : 0 });
 APP.undo = async n => {
   const l = M.logOf(), e = n ? l.find(x => x.n === +n) : l.filter(M.canUndo).pop(); $('#undo').hidden = true; if (!e || acting) return; if (!M.canUndo(e)) return APP.trouble({ plain: true, message: 'Too late to take that back here.' });
-  acting = true; try { await M.hold(e.back); } catch (x) { acting = false; M.refresh('own'); APP.trouble(x); return; } acting = false; const done = () => { M.forget(e); M.commit(null); playing = false; return e; };
+  acting = true; try { await patient(M.hold(e.back)); } catch (x) { acting = false; M.refresh('own'); APP.trouble(x); return; } acting = false; const done = () => { M.forget(e); M.commit(null); playing = false; return e; };
   if (view === 'next-up' && !stack.length && (e.finish || e.notNow)) { playing = true; try { APP.views['next-up'].play('undo', e.job, done); } finally { playing = false; } } else done();
   APP.rest(400); if (e.gone) APP.tell(e.gone); APP.say(`Undone: ${e.say}`);
 };

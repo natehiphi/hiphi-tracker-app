@@ -260,6 +260,7 @@ textarea:focus-visible,.p-form input:focus-visible{outline:3px solid var(--ink);
 .p-screen .i{color:var(--quiet)}
 .p-foot{position:sticky;bottom:calc(-1*var(--end,var(--s7)));margin:0 calc(-1*var(--pad)) calc(-1*var(--end,var(--s7)));padding:var(--s5) var(--pad) calc(var(--s6) + env(safe-area-inset-bottom));background:var(--white)}
 .p-foot .btn{width:100%}
+a.p-one-said{color:inherit;text-decoration:none}
 
 /* ---------- the search ---------- */
 .find{z-index:30}
