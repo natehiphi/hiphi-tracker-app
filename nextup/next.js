@@ -3,7 +3,7 @@
 import * as M from './m.js';
 import * as A from './act.js';
 import { S } from '../staff6/data.js';
-import { approvers } from './build.js';
+import { reads } from './build.js';
 import { KIT } from './kit.js';
 import { APP } from './app.js';
 import { typed } from './keep.js';
@@ -180,7 +180,7 @@ function past() {
 // A teammate whose time runs out today is said out loud, in their own gold, not in small grey.
 // Only what touches you: a bill you lead, work you handed on, or testimony that will come to you to approve. Everybody's late work is behind the Team button.
 // Approving is the approver's (Kris). An admin may approve any letter, but hears of a late one only when no approver can take it: a letter the approver wrote.
-const willRead = j => { const l = approvers({ ...(j.d || {}), submitted_by: j.ids[0] }, null), named = l.filter(id => (S.advocates || []).find(a => a.id === id)?.can_approve); return (named.length ? named : l).includes(M.meId()); };
+const willRead = j => reads({ ...(j.d || {}), submitted_by: j.ids[0] }, null).includes(M.meId());
 const toRead = j => /^(write|fix)$/.test(j.kind) && willRead(j);
 const theirs = () => M.behind().filter(j => !M.has(j) && (j.by === M.me() || M.isLead(j.b) || toRead(j))), pressing = () => { const j = theirs()[0]; return j && M.dayOf(j.cap) <= 0 ? j : null; };
 function urgent() {

@@ -3,7 +3,7 @@
 import { S as db, DB, DEMO, advocate, heldFor } from '../staff6/data.js';
 import { approves, isAskNote, whenAt, filerOf, isDecision as isDecisionRow } from '../staff6/model.js';
 import * as time from './time.js';
-import { build, cm, together, legislators as legsNow, allCommittees, nameOfId, idOf, personOf, active, approvers, seconds, named as namedIn, stands, spaced, seasonOf, keyOf, titled, askTodo, missedTitle, workday, noneFor, spotSay, NONE, AFTER } from './build.js';
+import { build, cm, together, legislators as legsNow, allCommittees, nameOfId, idOf, personOf, active, reads, seconds, named as namedIn, stands, spaced, seasonOf, keyOf, titled, askTodo, missedTitle, workday, noneFor, spotSay, NONE, AFTER } from './build.js';
 import { can } from './can.js';
 export const toT = time.toT;
 import { store, mine as own, saveMine } from './keep.js';
@@ -52,7 +52,7 @@ export const leadsOf = b => !b.leads.length ? 'No lead' : list((isLead(b) ? ['Yo
 export const may = (j, who = me()) => !!j && (j.may || j.ids).includes(idOf(who));
 export const has = (j, who = me()) => j.ids.includes(idOf(who)), who = j => has(j) ? me() : any(j.ids.map(nameOfId)) || null;
 export const others = j => j.done ? [] : j.ids.map(nameOfId).filter(p => p !== me()).sort((a, b) => rank(a) - rank(b)), holder = j => any(others(j)) || who(j);
-const mainly = d => approvers(d, null).map(nameOfId);
+const mainly = d => reads(d, null).map(nameOfId);
 /** who a letter goes to for approval, by the rule the tracker enforces: never the writer, and somebody other than you is said first */
 export const approver = j => { const l = mainly({ ...(j?.d || {}), submitted_by: meId() }), o = l.filter(p => p !== me()); return any(o.length ? o : l) || 'an approver'; };
 
@@ -65,7 +65,7 @@ export const canSelf = j => !!j && j.kind === 'approve' && !!j.alsoOwn && !has(j
 export const canRecall = j => !!j && /^(approve|second)$/.test(j.kind) && !!j.d && /^(review|second_review)$/.test(j.d.status) && j.d.submitted_by === meId();
 /** who files a letter once it is approved, while others still read it */
 export const filesNext = j => { if (!j || !/^(approve|second)$/.test(j.kind) || !j.d) return null; const g = can.give && store.given['next:' + j.d.id], id = g ? g.to : filerOf(j.d); return id ? nameOfId(id) : null; };
-export const readers = j => { const l = approvers({ ...(j.d || {}), submitted_by: j.ids[0] }, null).map(nameOfId); return any((l.includes(me()) ? ['you'] : []).concat(l.filter(p => p !== me()))); };
+export const readers = j => { const l = reads({ ...(j.d || {}), submitted_by: j.ids[0] }, null).map(nameOfId); return any((l.includes(me()) ? ['you'] : []).concat(l.filter(p => p !== me()))); };
 
 // ---------- the kinds of job, in the words the screens use ----------
 // out: the main button opens something outside (the Capitol's site, a Google Doc, an email) and the second one says it is done.

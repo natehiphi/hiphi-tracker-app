@@ -161,6 +161,11 @@ export const askTodo = raw => (db.todos?.[raw.id] || []).find(t => !t.done && AS
 const signOff = () => (db.advocates || []).filter(a => a.is_active !== false);
 /** who could approve this letter now, by id; who could give the second look */
 export const approvers = (d, h) => signOff().filter(a => canFirstApprove(a, d, h)).map(a => a.id), seconds = d => signOff().filter(a => canSecondApprove(a, d)).map(a => a.id);
+/** whose list testimony goes to when it is sent for approval: whoever approves, never the writer; near its deadline (near) the second lookers' too. The Send button names these people. */
+export function reads(d, h, near) {
+  const not = a => a.id !== d.submitted_by, pick = f => signOff().filter(a => f(a) && not(a)).map(a => a.id), rev = pick(a => a.is_reviewer), l = uniq([...pick(a => a.can_approve), ...(near ? rev : [])]);
+  if (l.length) return l; const stand = can.reviewersStandIn && rev.length ? rev : pick(a => a.is_admin); return stand.length ? stand : approvers(d, h);
+}
 // The first draft of a letter stands with whoever sent it, else with the people who lead the bill or help its coalition.
 const writers = (d, b) => d?.submitted_by && active(d.submitted_by) ? [d.submitted_by] : uniq([...b.leadIds, ...helpers(b.raw)]);
 
@@ -209,9 +214,7 @@ function jobsOf(bills, hearings) {
       if (d.status === 'draft') add(b, d.review_note ? 'fix' : 'write', writers(d, b), { ...keep, ready: !d.submitted_at && !d.review_note && !store.words[d.id], comment: d.review_note ? { by: note?.by || '', para: note?.para ?? null, text: d.review_note, at: note?.at != null ? toT(note.at) : toT(d.updated_at || d.approved_at || Date.now()) } : null });
       else if (d.status === 'review') {
         // The approver's list; in the last six hours the second lookers' too. Never the writer's.
-        const may = approvers(d, h), w = d.submitted_by, not = a => a.id !== w, near = !!h.testimony_deadline && toT(h.testimony_deadline) - T0 <= 6, rev = signOff().filter(a => a.is_reviewer && not(a)).map(a => a.id);
-        let ids = uniq([...signOff().filter(a => a.can_approve && not(a)).map(a => a.id), ...(near ? rev : [])]);
-        if (!ids.length) ids = can.reviewersStandIn && rev.length ? rev : signOff().filter(a => a.is_admin && not(a)).map(a => a.id); if (!ids.length) ids = may;
+        const may = approvers(d, h), w = d.submitted_by, ids = reads(d, h, !!h.testimony_deadline && toT(h.testimony_deadline) - T0 <= 6);
         add(b, 'approve', ids, { ...keep, may, fixed: !!note, alsoOwn: may.includes(w) && !ids.includes(w) }); }
       else if (d.status === 'second_review') { const s = seconds(d), o = s.filter(x => x !== d.submitted_by); add(b, 'second', o.length ? o : s, { ...keep, may: o.length ? o : s }); }
       else if (d.status === 'approved') add(b, late ? 'late' : 'file', filer(d), keep);
