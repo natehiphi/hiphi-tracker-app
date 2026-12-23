@@ -233,6 +233,34 @@ def new_bills_say_when(p):
         t = Page(p, setup=setup, on=datetime.datetime(2026, 3, 16, 19, 0)); rec_h = t.rec.data['hearings'][-1]; rec_h['scheduled_at'] = '2026-03-18T19:00:00Z'; t.pg.reload(); t.pg.wait_for_function("document.documentElement.dataset.ready === '1'"); t.pg.wait_for_timeout(1800); s = t.text('#v-next-up .foot'); ok('1 new bill to sort' in s and 'first hearing Wed 18 March' in s, 'the date of the first hearing stands beside them', s); t.done('new bills')
     finally: RPC['triage_queue'] = was
 
+JOB = "([k, n]) => { const j = window.__nextup.M.state().jobs.find(j => !j.done && j.kind === k && j.bill === n); window.__nextup.APP.go('next-up', j.id); }"
+@test
+def chosen_in_time(p):
+    """a side, or a lead, for a hearing that is posted is chosen in time for the testimony to be written and approved"""
+    t = Practice(p, 'NT'); t.pg.evaluate(JOB, ['position', 'HB 1965']); t.pg.wait_for_timeout(900); s = t.text('#v-next-up .open'); ok('Choose by 4:00 PM today' in s and 'The Capitol’s deadline is 1:00 PM tomorrow' in s, 'a side: by this afternoon, and the Capitol tomorrow', s[:240]); t.done('side')
+    t = Practice(p, 'KR'); t.pg.evaluate(JOB, ['assign', 'HB 2444']); t.pg.wait_for_timeout(900); s = t.text('#v-next-up .open'); ok('Choose by' in s and 'Send it by' not in s, 'a lead: chosen, not sent', s[:240]); t.done('lead')
+
+@test
+def nothing_cut_or_covered(p):
+    for w, h in ((1440, 900), (1280, 800), (1280, 720), (1100, 800)):
+        for who, kind, bill in (('KR', 'ask', 'HB 1991'), ('NT', 'write', 'HB 1839'), ('JN', 'second', 'HB 1573')):
+            t = Practice(p, who, (w, h)); t.pg.evaluate(JOB, [kind, bill]); t.pg.wait_for_timeout(1000)
+            r = t.js("""const o = document.querySelector('#v-next-up .open'), h = o.querySelector('h1'), b = e => e && e.getBoundingClientRect(), name = b(o.querySelector('.name')), also = b(o.querySelector('.nx-mates')), time = b(o.querySelector('.time'));
+              return { cut: h.scrollWidth - h.clientWidth, under: Math.round(name.top - b(h).bottom), below: Math.round(time.top - (also || name).bottom) }""")
+            ok(r['cut'] <= 1 and r['below'] >= 0, f'{w}x{h} {who} {bill}: the whole title is read, and nothing lies over the lines under it', r); t.b.close()
+
+@test
+def names_keep_their_letters(p):
+    t = Practice(p, 'KR'); t.pg.evaluate("() => window.__nextup.APP.leaf('team')"); t.pg.wait_for_timeout(700); s = t.text('#leaf'); ok('You: approve Kevin’s testimony' in s, 'the Team panel: a name keeps its capital', s[:500]); t.done('names')
+    t = Practice(p, 'KV'); s = t.js("const j = M.state().jobs.find(j => !j.done && j.kind === 'approve' && j.d.submitted_by === M.meId()); return import('/nextup/act.js').then(A => A.nudgeSays(j))"); ok('please approve my testimony' in s, 'a nudge about your own testimony says whose it is', s); t.done('nudge')
+
+@test
+def members_open(p):
+    """a line about where members stand opens on somebody who can be filled in, also when the first two are known"""
+    t = Practice(p, 'KV'); key = t.js("""const d = M.deciders('SB 3076'), g = d.groups[0], S = M.state().stances; g.members.slice(0, 2).forEach(m => { S['SB 3076|' + m.id] = { v: 1 }; }); return 'SB 3076|' + g.code""")
+    t.pg.evaluate("k => { window.__nextup.APP.leaf('other'); }", key); t.pg.wait_for_timeout(700); t.pg.evaluate("k => window.__nextup.APP.verbs['other-open']('members', k)", key); t.pg.wait_for_timeout(1300)
+    r = t.js("const f = document.activeElement; return [f.dataset.do || f.tagName, f.dataset.a || '']"); ok(r[0] in ('stance', 'pnstand'), 'the keyboard stands on a member to fill in', r); t.done('members')
+
 with sync_playwright() as p:
     for name, f in T.items():
         if ONLY and name not in ONLY.split(','): continue

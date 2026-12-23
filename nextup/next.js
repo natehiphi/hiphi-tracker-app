@@ -33,7 +33,7 @@ function times(j) {
   if (j.kind === 'check') return { late: '', big: `Its hearing was ${M.when(j.start)}`, note: 'Say so here, so nobody has to ask', brief: ['Heard', M.day(j.start)] };
   return {
     late,
-    big: `${ask ? 'Ask by' : j.late ? 'Until' : team ? (/approve|second/.test(j.kind) ? 'Read it by' : 'Send it by') : 'By'} ${M.when(d.t)}`,
+    big: `${ask ? 'Ask by' : j.late ? 'Until' : /position|assign/.test(j.kind) ? 'Choose by' : team ? (/approve|second/.test(j.kind) ? 'Read it by' : 'Send it by') : 'By'} ${M.when(d.t)}`,
     note: j.forAsk ? `${j.bill} stops on ${M.date(j.cap)} unless it gets a ${j.forAsk === 'vote' ? 'vote' : 'hearing'}` : ask ? `${j.again ? M.lastSaid(j) + '\n' : ''}${M.lost(j.bill) ? M.lostSays(j.bill) + '\n' : j.gone ? 'The usual day to ask has passed\n' : ''}${j.bill} stops on ${M.date(j.cap)} unless it gets a ${j.kind === 'vote' ? 'vote' : 'hearing'}` : j.late ? 'Late, but the Capitol still accepts it' : team ? `The Capitol’s deadline is ${M.when(d.then)}` : M.isToday(j) ? `The Capitol closes in ${M.left(d.t).replace(' left', '')}${late ? '\n' + late : ''}` : late ? `${late}\nThis is the Capitol’s deadline` : 'The Capitol’s deadline',
     brief: M.dayOnly(d.t) ? [`By ${wd}`, date.slice(0, 2).join(' ')] : [`${M.isToday(j) ? 'Today' : wd} ${j.late ? 'until' : 'by'}`, M.time(d.t)],
   };
@@ -80,7 +80,7 @@ function acts(j, alone) {
   // Said only when it is so: somebody else can begin this one too.
   const too = M.others(j), from = typeof j.gave === 'string' && j.gave !== M.me() ? `${j.gave} gave it to you` : '', shared = too.length || from ? `<p class="nx-shared">${esc([from, too.length ? `${M.any(too)} can do it too` : ''].filter(Boolean).join('. '))}</p>` : '', give = A.canGive(j), l = [j.kind === 'write' && j.h ? `<button type="button" ${does('nt-open', j.bill, j.h.id)}>No testimony this time</button>` : '', give ? `<button type="button" ${does('nx-give', j.id)}>${M.asking(j) || can.give ? 'Give to someone' : 'Hand over the bill'}</button>` : '', alone ? '' : `<button type="button" ${does('notnow', j.id)}>Not now</button>`].join(''), soft = `${l ? `<div class="soft">${l}</div>` : ''}${shared}`;
   if (j.kind === 'position') return `<div class="choose">${KIT.positions('position', j.bill, true)}</div>${soft}`;
-  if (j.kind === 'assign') return `<div class="choose">${KIT.people('assign', j.id, null, p => KIT.few(M.bills().filter(b => b.stage !== 'stopped' && b.stage !== 'law' && b.leads.includes(p)).length, 'bill'))}</div>${soft}`;
+  if (j.kind === 'assign') return `<div class="choose">${KIT.people('assign', j.id, null, p => KIT.few(M.working().filter(b => M.isLead(b, p)).length, 'bill'))}</div>${soft}`;
   if (M.asking(j) && M.mailed(j.id)) return KIT.sent(j);
   const second = j.kind === 'check' ? `<button type="button" class="btn second" ${does('notfiled', j.id)}>${esc(k.second)}</button>` : j.nodoc || (M.asking(j) && !M.chairsTo(j.b).length) || (k.out === 'letter' && !can.words && !j.doc) ? '' : k.out ? `<button type="button" class="btn second" ${does('finish', j.id)}>${esc(k.second)}${line('tick')}</button>` : `<button type="button" class="btn second" ${does('nx-change', j.id)}>${esc(k.second)}</button>`;
   // The letter argues for a side we have left: it is opened first, and the step that sends it on is a quiet one.
@@ -116,7 +116,7 @@ function after(e) { const j = M.anyJob(e.job); return e.kind === 'file' || e.kin
 // The letter stays where it is. The way on lies just under where Approve was: near the hand, but not where a second press of Approve would land.
 function resting(h, next) {
   const j = M.anyJob(h.e.job);
-  return `<article class="fld job open done nx-held" data-k="job:${j.id}"><div class="g"></div><div class="in"><div class="head"><h1 class="d" tabindex="-1">${esc(h.e.done)}</h1><p class="name" data-name><button type="button" ${does('leaf', 'bill', j.bill)}>${whole(esc(M.bill(j.bill).name))}, <span class="nb"><b>${esc(j.bill)}</b>${line('next', 24, 3)}</span></button></p></div><div class="doing"><div class="time"><div class="pic">${KIT.tick(100)}</div><div class="say"><b>${nextSay(j)}</b></div></div><div class="acts"><i></i><button type="button" class="btn main" data-do="nx-next">Next: ${M.kind(next).title.toLowerCase()}${line('next', 28)}</button></div>${M.canUndo(h.e) ? `<div class="soft"><button type="button" ${does('undo', h.e.n)}>Undo</button></div>` : ''}</div>${paper(j)}</div></article>`;
+  return `<article class="fld job open done nx-held" data-k="job:${j.id}"><div class="g"></div><div class="in"><div class="head"><h1 class="d" tabindex="-1">${esc(h.e.done)}</h1><p class="name" data-name><button type="button" ${does('leaf', 'bill', j.bill)}>${whole(esc(M.bill(j.bill).name))}, <span class="nb"><b>${esc(j.bill)}</b>${line('next', 24, 3)}</span></button></p></div><div class="doing"><div class="time"><div class="pic">${KIT.tick(100)}</div><div class="say"><b>${nextSay(j)}</b></div></div><div class="acts"><i></i><button type="button" class="btn main" data-do="nx-next">Next: ${esc(M.lowTitle(next))}, ${keep(esc(next.bill))}${line('next', 28)}</button></div>${M.canUndo(h.e) ? `<div class="soft"><button type="button" ${does('undo', h.e.n)}>Undo</button></div>` : ''}</div>${paper(j)}</div></article>`;
 }
 
 // ---------- nothing left to do ----------
@@ -235,7 +235,7 @@ function fit(el, same) {
   if (gold && tiles.length) { gold.classList.remove('nx-line'); if ($('.theirs', gold) && tiles.some(t => t.clientHeight < parseFloat(getComputedStyle(el).getPropertyValue('--tile')))) gold.classList.add('nx-line'); } // the bills are named only where the jobs keep their room
   tiles.forEach(t => { const c = $('.in', t); t.classList.remove('nofact', 'nopic'); $('.name', t).style.fontSize = ''; if (full(c)) t.classList.add('nofact'); down($('.name', t), () => full(c)); if (full(c)) t.classList.add('nopic'); });
   if (n) {
-    const head = $('.head', o), doing = $('.doing', o); h.style.fontSize = ''; [size('--t6'), size('--t5b')].forEach(v => { if (h.scrollWidth > h.clientWidth + 1) h.style.fontSize = v + 'px'; });
+    const head = $('.head', o), doing = $('.doing', o); h.style.fontSize = h.style.whiteSpace = ''; [size('--t6'), size('--t5b')].forEach(v => { if (h.scrollWidth > h.clientWidth + 1) h.style.fontSize = v + 'px'; }); if (h.scrollWidth > h.clientWidth + 1) h.style.whiteSpace = 'normal';      // two chairs in one title take two lines
     if (o.matches('.nx-out')) { n.style.fontSize = ''; ['--t6', '--t5b', '--t5'].map(size).forEach(v => { if (v < px(h) && n.getBoundingClientRect().bottom > $('.time', o).getBoundingClientRect().top - 8) h.style.fontSize = v + 'px'; }); }
     down(n, () => n.getBoundingClientRect().bottom > head.getBoundingClientRect().bottom - 8);
     o.classList.remove('nx-tight', 'nx-tighter'); ['nx-tight', 'nx-tighter'].forEach(k => { if (full(doing) || full($('.time', doing))) o.classList.add(k); });

@@ -3,7 +3,7 @@
 import * as M from './m.js';
 import { KIT as K } from './kit.js';
 import { APP } from './app.js';
-import { personOf, nameOfId } from './build.js';
+import { personOf } from './build.js';
 import { S as db, heldFor } from '../staff6/data.js';
 import './places.js';                                                                   // it sets K.place, which makes this panel a panel like the others
 
@@ -36,12 +36,11 @@ function tell() {
   const bills = from.map(x => typeof x === 'string' ? M.bill(x) : x.b || (typeof x.bill === 'string' ? M.bill(x.bill) : x.bill) || x);
   return [...new Set(bills)].filter(b => b && b.number && b.ask && M.isLead(b) && b.position !== 'm' && alive(b)).map(b => row(b.number, K.named(b.number), `${esc(M.eachSays(b))}. The team has not been told.`));
 }
-// Your bills heard in the next seven days, by sitting. The tracker records who is going and nothing else, so a line stays until you say you are.
+// Your bills heard in the next seven days, by sitting, while nobody has said they are going. One person there is enough, and the tracker has no way to say "not me".
 const sittings = mine => M.hearings().filter(h => h.at - M.now() <= WEEK).map(h => ({ h, bills: h.bills.filter(n => mine.has(n)) })).filter(x => x.bills.length);
 function going(mine) {
-  return sittings(mine).filter(x => !M.goingTo(x.h).includes(M.meId())).map(({ h, bills }) => {
-    const others = M.goingTo(h).map(nameOfId).filter(p => p && p !== 'Someone');
-    return row(h.id, `${esc(atDay(h.at))}, ${esc(M.time(h.at))}, ${esc(M.roomSay(h))}`, bills.map(n => K.named(n)).join('<br>'), others.length ? `${esc(M.list(others))} ${others.length > 1 ? 'are' : 'is'} going` : 'Nobody has said they are going');
+  return sittings(mine).filter(x => !M.goingTo(x.h).length).map(({ h, bills }) => {
+    return row(h.id, `${esc(atDay(h.at))}, ${esc(M.time(h.at))}, ${esc(M.roomSay(h))}`, bills.map(n => K.named(n)).join('<br>'), 'Nobody has said they are going');
   });
 }
 function members(mine) {
@@ -91,8 +90,10 @@ const OPEN = {
   going: id => { APP.leaf('hearing', id); K.land('[data-key=going]'); },
   // Stands are set on the bill's own page: every member is shown, and the first one not written down is where the keyboard starts.
   members: key => {
-    const [n, code] = key.split('|'), d = M.deciders(n), g = d && d.groups.find(x => x.code === code); d?.groups.forEach(x => K.open.add(`more:${n}|${x.code}`));
-    const m = g && g.members.find(x => M.legislator(x.id) && (!x.stance || !x.stance.v)); APP.open('bill', n); if (m) onPage(`#v-bill :is([data-do=stance], [data-do=pnstand])[data-a="${CSS.escape(`${n}|${m.id}`)}"]`);
+    const [n, code] = key.split('|'), d = M.deciders(n), g = d && d.groups.find(x => x.code === code);
+    const m = g && g.members.find(x => M.legislator(x.id) && (!x.stance || !x.stance.v)); APP.open('bill', n);
+    // closing this panel folds everything (places.js watches it), so the members are unfolded after that
+    setTimeout(() => { d?.groups.forEach(x => K.open.add(`more:${n}|${x.code}`)); APP.draw(); if (m) onPage(`#v-bill :is([data-do=stance], [data-do=pnstand])[data-a="${CSS.escape(`${n}|${m.id}`)}"]`); }, 60);
   },
   points: n => bill(n, '.p-points [data-do=newpoint]'),
   names: n => { K.open.add('name:' + n); bill(n, '.p-form input'); },

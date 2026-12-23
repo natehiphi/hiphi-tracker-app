@@ -116,7 +116,9 @@ export const doneToday = () => log.filter(e => e.finish && e.who === me() && day
 export const logOf = () => log;
 export const toneOf = j => { if (!has(j)) return j.ids.length ? 'mate' : 'nobody'; const d = dayOf(due(j).t); return nextUp()[0] === j ? 'now' : d <= 0 ? 'today' : d < 5 ? 'later' : 'far'; };
 export const behind = () => openJobs().filter(j => j.behind && j.ids.length && j.cap > now()).sort((a, b) => a.cap - b.cap);
-export const whyBehind = j => { if (j.late) return `${j.h?.testimony_deadline ? `The deadline was ${when(toT(j.h.testimony_deadline))}. ` : ''}The Capitol takes it until the hearing`; const t = j.missed; if (t == null) return ''; const by = dayOf(t) === 0 ? `by ${clockTime(t)}` : dayOf(t) === -1 ? `by ${clockTime(t)} yesterday` : `by ${date(t)}`; return j.kind === 'approve' || j.kind === 'second' ? `Was meant to be read ${by}` : `Was meant to be sent on ${by}`; };
+export const whyBehind = j => { if (j.late) return `${j.h?.testimony_deadline ? `The deadline was ${when(toT(j.h.testimony_deadline))}. ` : ''}The Capitol takes it until the hearing`; const t = j.missed; if (t == null) return ''; const by = dayOf(t) === 0 ? `by ${clockTime(t)}` : dayOf(t) === -1 ? `by ${clockTime(t)} yesterday` : `by ${date(t)}`; return j.kind === 'approve' || j.kind === 'second' ? `Was meant to be read ${by}` : j.kind === 'position' || j.kind === 'assign' ? `Was meant to be chosen ${by}` : `Was meant to be sent on ${by}`; };
+/** a job's title inside a sentence: only its first letter is lowered, names keep theirs */
+export const lowTitle = j => { const t = titleOf(j); return t.charAt(0).toLowerCase() + t.slice(1); };
 const alive = b => b.stage !== 'stopped' && b.stage !== 'law', wanted = b => alive(b) && b.position !== 'm';
 export const live = () => S.bills.filter(alive), working = () => S.bills.filter(wanted), noLead = () => S.bills.filter(b => !b.leads.length && wanted(b)), watched = () => S.bills.filter(b => alive(b) && b.position === 'm');
 export const hearings = () => S.hearings.filter(h => !h.cancelled && h.at > now()), hearing = id => S.hearings.find(h => h.id === id) || null, hearingsOf = n => hearings().filter(h => h.bills.includes(n)), pastHearings = n => S.hearings.filter(h => h.bills.includes(n) && (h.cancelled || h.at <= now()));
@@ -208,7 +210,7 @@ export function coming(scope) {
   if (scope !== 'all') S.bills.filter(b => follows(b) && !mineToo(b.number) && alive(b)).forEach(b => { const h = hearingsOf(b.number)[0]; if (h ? late(h.at) : b.needs && late(b.needs) && /needs|heard/.test(stands(b))) on(h ? h.at : b.needs).follow.push({ bill: b, h: h || null, vote: stands(b) === 'heard' }); });
   gates().forEach(g => { if (late(g.t)) Object.assign(on(g.t), { gate: g, need: /crossover|final/.test(g.id) ? 0 : board(scope, g.id).needs.length }); });
   const next = bills.filter(b => b.position != null && nextStop(b) && /needs|heard|set/.test(stands(b))).map(b => { const ask = stands(b) === 'needs', h = hearingsOf(b.number)[0], i = gateNo(b); return { bill: b, to: nextStop(b), gate: S.gates[Math.min(S.gates.length - 1, Math.max(0, i) + (ask ? 0 : 1))] || gateOf(b), after: h ? h.at : null, ask, started: !!b.early }; }).sort((a, b) => a.gate.t - b.gate.t || (a.after || 9e6) - (b.after || 9e6));
-  return { days: [...days.values()].sort((a, b) => dayOf(a.t) - dayOf(b.t)), next, week: l.filter(x => x.week), jobs: openJobs().filter(j => !j.soon && !asking(j) && j.kind !== 'no' && j.ids.length && !late(due(j).t) && (scope === 'all' || has(j))).length, bills: bills.length };
+  return { days: [...days.values()].sort((a, b) => dayOf(a.t) - dayOf(b.t)), next, week: l.filter(x => x.week), jobs: (scope === 'all' ? openJobs() : nextUp()).filter(j => !j.soon && !asking(j) && j.kind !== 'no' && j.ids.length && !late(due(j).t)).length, bills: bills.length };
 }
 /** Bills in rows. Each row: title, tone, its bills in the order they need somebody. by: mine | all | issue */
 export function billRows(by) {

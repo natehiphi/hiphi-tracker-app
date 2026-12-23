@@ -27,7 +27,7 @@ const capped = (l, key, each, tag = 'ul', cls = '') => { const all = K.open.has(
 const answer = i => { const s = M.issueStands(i.bills, { over: M.ended(), earlier: !!i.earlier.length }); return s.tail ? s.head + nb(s.tail) : s.head; };
 // What has to happen first, who does it, and by when: said as something somebody does.
 const DOES = { ask: ['asks', 'ask'], vote: ['asks', 'ask'], file: ['files testimony on', 'file testimony on'], late: ['files testimony on', 'file testimony on'], check: ['says if testimony was filed on', 'say if testimony was filed on'], write: ['finishes the testimony on', 'finish the testimony on'], fix: ['fixes the testimony on', 'fix the testimony on'],
-  approve: ['approves the testimony on', 'approve the testimony on'], second: ['takes a second look at the testimony on', 'take a second look at the testimony on'], position: ['chooses our position on', 'choose our position on'], assign: ['chooses who writes the testimony on', 'choose who writes the testimony on'] };
+  approve: ['approves the testimony on', 'approve the testimony on'], second: ['takes a second look at the testimony on', 'take a second look at the testimony on'], position: ['chooses our side on', 'choose our side on'], assign: ['chooses who leads', 'choose who leads'] };
 function comes(x) {
   if (!x) return '';
   const { bill: b, job: j, h } = x, n = b.number, hearing = h ? ` The hearing is ${nb(dayAt(h.at))} at ${nb(M.time(h.at))}.` : '';
@@ -76,7 +76,7 @@ function field(f, one) {
   // Who may do it can, also when it is not on their list; only your own list opens in Next Up.
   const may = M.may ? M.may(j) : mine, act = !may ? '' : !M.asking(j) && !mine ? `<button type="button" class="btn second" ${does('leaf', 'bill', x.bill.number)}>Open the bill${line('next', 28)}</button>` : !M.asking(j) ? `<button type="button" class="btn main" ${does('job', j.id)}>Open it in Next Up${line('next', 28)}</button>` : M.mailed(j.id) ? K.sent(j, '', 'all') : `${K.withIt(j)}<div class="is-do">${K.main(j, 32, 'all')}<button type="button" class="btn second" ${does('finish', j.id)}>${esc(M.kind(j).second)}${line('tick')}</button></div>`;
   const by = j.kind === 'no' ? `Stops ${M.date(j.cap)}` : j.kind === 'check' ? `Heard ${M.when(j.start)}` : `${j.late ? 'Until' : 'By'} ${M.when(d.t)}`;
-  return `<aside class="is-job ${mine ? M.toneOf(j) : 'mate'}"><h3>${mine ? `Yours: ${esc(M.kind(j).title.toLowerCase())}` : `${esc(who)} ${K.isDoing(j)}`}</h3><p>${billBtn(x.bill.number)}</p>${at}<div class="is-when">${K.pic(d.t, 72)}<p><b>${by}</b></p></div>${act}</aside>`;
+  return `<aside class="is-job ${mine ? M.toneOf(j) : 'mate'}"><h3>${mine ? `Yours: ${esc(M.lowTitle(j))}` : `${esc(who)} ${K.isDoing(j)}`}</h3><p>${billBtn(x.bill.number)}</p>${at}<div class="is-when">${K.pic(d.t, 72)}<p><b>${by}</b></p></div>${act}</aside>`;
 }
 
 // ---------- the bills ----------
@@ -85,7 +85,7 @@ function billLine(b) {
   // A request says once what happened and who asks for what, never "ask" as an order to somebody whose job it is not.
   const asking = j && M.asking(j), lost = asking && M.lost(n), mine = j && M.has(j);
   const move = asking ? `${mine ? '<b>Yours:</b> ask' : `${esc(M.holder(j))} will ask`} for ${j.kind === 'vote' ? 'a vote' : lost ? 'a new one' : 'a hearing'} by ${M.when(M.due(j).t)}`
-    : j ? (mine ? `<b>Yours:</b> ${esc(M.kind(j).title.toLowerCase())}` : `${esc(M.holder(j))} ${K.isDoing(j)}`)
+    : j ? (mine ? `<b>Yours:</b> ${esc(M.lowTitle(j))}` : `${esc(M.holder(j))} ${K.isDoing(j)}`)
       : watched(b) ? `We monitor it${b.leads.length ? `. ${esc(M.leadSays(b))}` : ''}` : esc(M.leadSays(b));
   const next = asking ? esc(lost ? M.lostSays(n) : M.answer(n).heard || 'No hearing yet') : watched(b) && !M.hearingsOf(n).length && b.stage === 'second' ? '' : K.next(n);
   const keep = s => s.replace(/by \w+ \d+ \w+/, t => nb(t));

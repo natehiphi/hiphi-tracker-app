@@ -17,7 +17,7 @@ let scope = 'mine', w = 0, tops = {}, last = '', who = null, held = null;
 const all = new Set(), unfolded = new Set(); let reading = '';
 
 // ---------- words ----------
-const FOR = { file: 'to file', late: 'to file', check: 'to say if it was filed', fix: 'to fix', write: 'to finish', approve: 'to approve', second: 'for a second look', ask: 'to ask for a hearing', vote: 'to ask for a vote', position: 'to choose our position', assign: 'to choose who writes it' };
+const FOR = { file: 'to file', late: 'to file', check: 'to say if it was filed', fix: 'to fix', write: 'to finish', approve: 'to approve', second: 'for a second look', ask: 'to ask for a hearing', vote: 'to ask for a vote', position: 'to choose our side', assign: 'to choose who leads it' };
 const hour = t => t - M.dayOf(t) * 24, up = s => s[0].toUpperCase() + s.slice(1);
 const clock = t => M.dayOnly(t) ? 'end of day' : M.time(t), by = (t, late) => `<span class="wk-time"><span class="wk-by">${late ? 'Until' : 'By'}</span> ${clock(t)}</span>`;
 const whole = s => esc(s).replace(/e-cigarettes?/gi, x => `<span class="nb">${x}</span>`);      // never broken at its hyphen
@@ -42,7 +42,7 @@ function letter(n, h) {
   if (!j && !over && b.position == null) j = M.state().jobs.find(x => x.bill === n && x.kind === 'position' && !x.done);     // one choice for the bill, however many hearings
   if (!j || (over && j.kind !== 'check')) return '';
   const own = M.has(j), who = M.holder(j), t = M.due(j).t, due = M.dayOf(t) === M.dayOf(h.at) ? (M.dayOnly(t) ? 'the end of the day' : M.time(t)) : `${M.date(t).split(' ')[0]}${M.dayOnly(t) ? '' : ` ${M.time(t)}`}`, k = j.kind;      // under another day's heading never today
-  if (k === 'position') return say(`Waiting for ${own ? 'you' : who || 'somebody'} to choose our position`, own);
+  if (k === 'position') return say(`Waiting for ${own ? 'you' : who || 'somebody'} to choose our side`, own);
   if (k === 'assign' || !who) return say('Nobody writes it yet');
   if (k === 'approve') return say(own ? `You approve it by ${due}` : `With ${who} to approve`, own);
   if (k === 'second') return say(own ? `Your second look, by ${due}` : `With ${who} for a second look`, own);

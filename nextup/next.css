@@ -50,6 +50,9 @@
 /* three beside the open one on a small laptop: the last line keeps its distance from the edge */
 @container (max-height:270px){.nx-side>.job.job>.in{padding-top:18px}.nx-side>.job.job .time{margin-top:12px}}
 
+/* the other bills of the line stand under the name: what is below starts under them */
+@media (min-width:1000px){.open:has(.nx-mates) .doing{padding-top:28px}}
+
 /* a row, when many wait: one flat list, the time first, so a glance down the column is the day */
 .nx-rows{flex:1 1 0;min-height:0;display:grid;grid-auto-rows:minmax(64px,1fr);grid-template-rows:minmax(64px,1fr);overflow:hidden auto;overscroll-behavior:contain;margin-left:calc(-1*var(--r));padding-left:var(--r);border-radius:0 var(--r) var(--r) 0;scrollbar-width:thin;scrollbar-color:var(--ink) transparent}
 .nx-row{container-type:size}
@@ -78,7 +81,7 @@
 .head .name .i{display:inline-block;vertical-align:-.16em;margin-left:2px;transition:transform .15s}
 .head .name button:hover{text-decoration:underline;text-underline-offset:5px;text-decoration-thickness:2px}
 .head .name button:hover .i{transform:translateX(4px)}
-.open h1{font-size:var(--t7);line-height:.94;margin-top:-.162em;letter-spacing:-.03em;white-space:nowrap}
+.open h1{font-size:var(--t7);line-height:.94;margin-top:-.162em;letter-spacing:-.03em;white-space:nowrap;text-wrap-style:balance}
 .open h1:focus-visible{outline:none}
 .doing{display:flex;flex-direction:column;min-height:0;min-width:0}
 .open .time{flex:1 1 0;min-height:0;font-size:var(--t3);line-height:1.3}

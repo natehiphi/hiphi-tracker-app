@@ -145,7 +145,7 @@ export function noneFor(billId, h) {
 
 // ---------- jobs ----------
 // When to hand a letter on, so the next person has time: the app's own times (staff6/steps.js handTime, copied so that its screens do not load with it).
-const HAND = { write: 12, fix: 12, approve: 4, second: 3 };
+const HAND = { write: 12, fix: 12, approve: 4, second: 3 }, CHOOSE = 12;      // a side, or a lead, for a hearing that is posted: in time for somebody to write
 const hst = ms => { const d = new Date(ms - 10 * HR); return { ymd: d.toISOString().slice(0, 10), h: d.getUTCHours(), m: d.getUTCHours() * 60 + d.getUTCMinutes() }; }, at = (ymd, h) => new Date(`${ymd}T${String(h).padStart(2, '0')}:00:00-10:00`).getTime();
 export function handTime(due, hours) {
   const t = due - hours * HR, c = hst(t);
@@ -191,8 +191,9 @@ function jobsOf(bills, hearings) {
     j.later = !j.done && kind === 'write' && !!j.h && !j.late && dayOf(toT(j.h.scheduled_at)) > workday(today, 3);
     // Nobody is behind on what could not have been done: a hearing posted after the time to hand a letter on, or after the Capitol's deadline.
     const up = j.h && (j.h.notice_posted_at || j.h.created_at) ? toT(j.h.notice_posted_at || j.h.created_at) : -1e9, dl = j.h?.testimony_deadline ? toT(j.h.testimony_deadline) : j.cap;
-    if (HAND[kind] && !j.done && !j.late) { const t = toT(handTime(toMs(j.cap), HAND[kind])); if (t > T0) j.team = t; else if (up < t) { const came = j.kind === 'fix' ? j.comment?.at : j.kind === 'approve' ? toT(j.d?.submitted_at) : j.kind === 'second' ? toT(j.d?.approved_at) : null; j.behind = true; j.missed = came > t ? null : t; } }
-    if (j.late && !j.done && HAND[kind] && up < dl) j.behind = true;                      // the Capitol's own deadline has passed, and it is still taken until the hearing
+    const hand = HAND[kind] || (/^(position|assign)$/.test(kind) && j.h ? CHOOSE : 0);
+    if (hand && !j.done && !j.late) { const t = toT(handTime(toMs(j.cap), hand)); if (t > T0) j.team = t; else if (up < t) { const came = j.kind === 'fix' ? j.comment?.at : j.kind === 'approve' ? toT(j.d?.submitted_at) : j.kind === 'second' ? toT(j.d?.approved_at) : null; j.behind = true; j.missed = came > t ? null : t; } }
+    if (j.late && !j.done && hand && up < dl) j.behind = true;                      // the Capitol's own deadline has passed, and it is still taken until the hearing
     if (!j.done && kind === 'file' && j.cap - T0 < 2 && j.cap > T0) j.behind = false;
     j.any = !j.done && j.ids.length > 1; j.by = j.byId ? nameOfId(j.byId) : j.ids.length ? nameOfId(j.ids[0]) : b.leads[0] || null; j.nudged = store.nudged[j.id] === kind; out.push(j); return j;
   };

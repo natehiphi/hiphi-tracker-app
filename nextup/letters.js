@@ -15,7 +15,7 @@ const holder = x => x.job?.kind === 'assign' ? 'Nobody yet' : x.job && M.has(x.j
 const late = j => j.kind === 'late' || j.late;
 const lead = j => j.kind === 'check' ? 'heard' : late(j) ? 'until' : 'by';
 const stamp = r => M.when(r.job.kind === 'check' ? r.job.start : r.by);
-const VERB = { write: 'Finish', fix: 'Fix', file: 'File', late: 'File', position: 'Choose our position on', assign: 'Choose who writes' };
+const VERB = { write: 'Finish', fix: 'Fix', file: 'File', late: 'File', position: 'Choose our side on', assign: 'Choose who leads' };
 // The one sentence at the top: what this person most needs to know. For everyone, the letter that is due first, whoever has it.
 function sentence(rows, done, scope) {
   if (scope === 'all' && rows.length) {

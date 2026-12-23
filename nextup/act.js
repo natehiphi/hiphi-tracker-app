@@ -148,7 +148,7 @@ export async function give(id, who) {
       if (!DEMO) { const { data, error } = await db.supa.from('bill_todos').select('assignee_id,due_date,done').eq('id', t.id).maybeSingle(); if (error) throw error; if (!data || data.done || data.assignee_id !== to || (data.due_date || null) !== due) stop(`${j.bill}: ${data?.done ? 'it was done' : data && data.assignee_id === to ? 'somebody changed its day' : 'somebody gave it to somebody else'} since. It was not taken back.`); }
       if (prev) await DB.updateTodo(j.b.id, t.id, prev); else await DB.deleteTodo(j.b.id, t.id); } });
   }
-  const l = await lead(j.bill, who); return Object.assign(e, { say: `${who} leads ${j.bill} now, and ${j.kind === 'position' ? 'chooses our position' : 'has its testimony'}`, back: l.back, gone: l.gone });
+  const l = await lead(j.bill, who); return Object.assign(e, { say: `${who} leads ${j.bill} now, and ${j.kind === 'position' ? 'chooses our side' : 'has its testimony'}`, back: l.back, gone: l.gone });
 }
 /** Nobody leads it: whoever is chosen does, and what is due on it is theirs. */
 export async function assign(id, who) { const j = job(id); if (j.kind !== 'assign') stop(`${j.bill} has a lead now.`); const l = await lead(j.bill, who), you = who === M.me(); return { ...l, finish: true, job: id, kind: 'assign', done: `${you ? 'You lead' : `${who} leads`} it`, say: `${you ? 'You lead' : `${who} leads`} ${j.bill} now` }; }
@@ -180,7 +180,7 @@ export async function going(h, on) {
 }
 export const nudgedBy = who => how(who, 'chat');
 /** the words of a nudge. They are shown before it goes, and these are what goes. */
-export const nudgeSays = j => { const who = M.others(j)[0], a = M.personOf(who); return `@${String(a?.full_name || who).split(' ')[0]} ${(t => t[0].toLowerCase() + t.slice(1))(M.titleOf(j))}: ${j.bill}, ${j.b.name}. ${M.left(j.cap)}.`.replace(/\.\.$/, '.'); };
+export const nudgeSays = j => { const who = M.others(j)[0], a = M.personOf(who); return `@${String(a?.full_name || who).split(' ')[0]} ${j.kind === 'approve' && j.d?.submitted_by === meId() ? 'please approve my testimony' : M.lowTitle(j)}: ${j.bill}, ${j.b.name}. ${M.left(j.cap)}.`.replace(/\.\.$/, '.'); };
 export async function nudge(id) { const j = job(id), who = M.others(j)[0], m = await DB.sendMessage(j.b.id, nudgeSays(j)); store.nudged[id] = j.kind; saveStore(); return { job: id, bill: j.bill, on: `m:${m.id}`, say: nudgedBy(who) ? `${who} was sent a message about ${j.bill}` : `Your message to ${who} is on ${j.bill}. Their alerts for messages are off`, back: DEMO ? async () => { await DB.deleteMessage(m); delete store.nudged[id]; saveStore(); } : null }; }
 export const open = id => M.pick(id);
 // A line is set aside whole: its other bills do not come up in its place.

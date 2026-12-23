@@ -8,7 +8,7 @@ import { KIT as K } from './kit.js';
 import { APP } from './app.js';
 
 const { esc, does } = K, BIG = 60, nb = s => `<span class="nb">${esc(s)}</span>`, up = s => s[0].toUpperCase() + s.slice(1);
-const FOR = { file: 'to file', late: 'to file', fix: 'to fix', check: 'to say if it was filed', write: 'to finish', approve: 'to approve', second: 'for a second look', position: 'to choose our position', assign: 'to choose who writes it' };
+const FOR = { file: 'to file', late: 'to file', fix: 'to fix', check: 'to say if it was filed', write: 'to finish', approve: 'to approve', second: 'for a second look', position: 'to choose our side', assign: 'to choose who leads it' };
 let scope = 'mine', who = null, last = '', top = 0; const open = new Set();
 const whole = s => esc(s).replace(/e-cigarettes?/gi, x => `<span class="nb">${x}</span>`), many = (n, one, more) => `${n} ${n === 1 ? one : more}`;
 const unled = b => b.leads.length ? 1 : 0, first = (l, of = x => x.bill) => l.slice().sort((a, b) => unled(of(a)) - unled(of(b)));      // a bill with no lead comes first

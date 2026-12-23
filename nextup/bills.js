@@ -11,7 +11,7 @@ const unfolded = new Set();   // the issues whose stopped bills are open
 let how = 'dates', scope = 'mine', gate = '', open = { stopped: false, watch: false }, tops = {}, last = '', auto = true, me = null, held = null;
 
 // ---------- words ----------
-const FOR = { file: 'to file', late: 'to file', check: 'to say if it was filed', fix: 'to fix', write: 'to finish', approve: 'to approve', second: 'for a second look', ask: 'to ask for a hearing', vote: 'to ask for a vote', position: 'to choose our position', assign: 'to choose who writes it', no: 'to tell the team a chair said no' };
+const FOR = { file: 'to file', late: 'to file', check: 'to say if it was filed', fix: 'to fix', write: 'to finish', approve: 'to approve', second: 'for a second look', ask: 'to ask for a hearing', vote: 'to ask for a vote', position: 'to choose our side', assign: 'to choose who leads it', no: 'to tell the team a chair said no' };
 const nb = s => `<span class="nb">${esc(s)}</span>`, up = s => s ? s[0].toUpperCase() + s.slice(1) : '';
 const doneJob = n => { const e = M.doneToday().filter(x => x.bill === n && !M.job(x.job)).pop(); return e && M.whose(n).tone === 'capitol' ? e.done : null; };
 const whole = s => esc(s).replace(/e-cigarettes?/gi, x => `<span class="nb">${x}</span>`);      // never broken at its hyphen
