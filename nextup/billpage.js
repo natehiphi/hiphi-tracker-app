@@ -65,7 +65,7 @@ function move(n, b) {
   const act = j.kind === 'position' ? K.positions('position', n) : j.kind === 'assign' ? K.choices(n, false, true)
     : M.asking(j) && M.mailed(j.id) ? K.sent(j, '', 'all')
     : j.nodoc ? K.main(j, 32, 'all')
-    : k.out && j.kind !== 'check' ? `${K.main(j, 32, 'all')}<button type="button" class="btn second" ${does('finish', j.id)}>${esc(k.second)}${line('tick')}</button>` : read;
+    : k.out && j.kind !== 'check' && !M.turned(j) ? `${K.main(j, 32, 'all')}<button type="button" class="btn second" ${does('finish', j.id)}>${esc(k.second)}${line('tick')}</button>` : read;
   return `<section class="bp-move ${M.toneOf(j)}" aria-label="Your move"><h2 class="d">${k.title}</h2><div class="bp-by">${K.pic(d.t)}<p><b>${by}</b>${then ? `<br>${then}` : ''}</p></div>${lost ? `<p>${esc(lost)}</p>` : ''}${K.askedFor(n)}${chairs.length ? `<ul class="bp-chairs">${chairs.map(l => `<li>${link('legislator', l.id, l.name)}${l.phone ? `<span>${K.copy(l.phone, 'the phone number ' + l.phone, true)}</span>` : ''}</li>`).join('')}</ul>` : ''}<div class="bp-do">${act}</div></section>`;
 }
 
@@ -151,7 +151,7 @@ function history(n, b) {
 function foot(n, b) {
   const notes = M.notesOn(n), over = b.stage === 'stopped';
   return `<div class="p-folds">${K.fold('notes:' + n, `Talks with legislators${notes.length ? `, ${notes.length}` : ''}`, () => `<div class="bp-notes">${over ? '' : K.talkBox('talk:' + n, { bill: n })}${K.notesOf(notes, 'bill') || (over ? '<p class="bp-none">No notes.</p>' : '')}</div>`)}${K.fold('history:' + n, 'History', () => history(n, b))}</div>
-    <p class="bp-six"><a href="${esc(six('bill', b.num.replace(' ', ''), M.DEMO))}" target="_blank" rel="noopener">Who goes to the hearing and what the public sees are in Staff v6<span class="sr">, opens in a new tab</span></a></p>${M.canDrop(n) ? `<p class="bp-six"><button type="button" class="p-line" ${does('untrack', n)}>Stop tracking this bill</button></p>` : ''}`;
+    <p class="bp-six"><a href="${esc(six('bill', b.num.replace(' ', ''), M.DEMO))}" target="_blank" rel="noopener">What the public sees is in Staff v6<span class="sr">, opens in a new tab</span></a></p>${M.canDrop(n) ? `<p class="bp-six"><button type="button" class="p-line" ${does('untrack', n)}>Stop tracking this bill</button></p>` : ''}`;
 }
 
 // The bill's own text and status page at the Capitol, in a tab of its own.

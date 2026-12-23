@@ -71,7 +71,7 @@ const drawLeaf = (enter) => {
   const [id, arg] = stack[stack.length - 1], p = APP.places[id] ? APP.places[id](arg) : APP.places.staff6 ? APP.places.staff6(id, arg) : { title: 'Not here yet', html: '' }, el = $('#leaf'), top = $('.leaf-body', el), keep = !enter && top ? top.scrollTop : 0, had = !enter && el.contains(document.activeElement) ? document.activeElement : null, sign = x => [x.tagName, x.dataset.do, x.dataset.a, x.dataset.b, x.dataset.key, x.dataset.draft].join(), was = had && sign(had), sorts = had && had.dataset.do === 'sort' ? $$('[data-do=sort]', el).indexOf(had) : -1;
   el.className = (p.tone || 'paper-tone') + (p.page ? ' paged' : '');
   el.innerHTML = `<div class="leaf-head">${stack.length > 1 ? `<button type="button" class="round" data-do="back" aria-label="Back">${KIT.line('back')}</button>` : ''}<button type="button" class="round end" data-do="close" aria-label="Close">${KIT.line('close')}</button>${p.page ? `<div class="leaf-top"><button type="button" class="leaf-page" ${KIT.does('page', ...p.page)}>Open the full page</button>${p.tell ? `<button type="button" class="leaf-page" ${KIT.does('tellteam', p.tell)}>Tell the team</button>` : ''}</div>` : ''}<h1 class="d" id="leaf-title" tabindex="-1">${p.title}</h1>${p.sub ? `<p class="leaf-sub">${p.sub}</p>` : ''}</div><div class="leaf-body">${p.html}</div>`;
-  $('.leaf-body', el).scrollTop = keep; el.classList.toggle('under', keep > 2); if (p.after) p.after(el);
+  $('.leaf-body', el).scrollTop = keep; el.classList.toggle('under', keep > 2); if (p.after) p.after(el); APP.room();
   if (enter) $('#leaf-title').focus({ preventScroll: true }); // The same control again, if it is still there; else the heading, never whatever happens to stand in its place. Only sorting goes on to the same answer for the next bill.
   else if (had) ($$('button, a, input, textarea, select', el).find(x => sign(x) === was) || $$('[data-do=sort]', el)[sorts] || $('#leaf-title')).focus({ preventScroll: true });
 };
@@ -124,6 +124,8 @@ APP.offline = (off, since) => { if (off) line(`You are offline. This is how it s
 /** Reading the tracker again has not worked: the page says so, and from when it is, until it works. ok: it does again. */
 let old = false;
 APP.stale = (what, since) => { if (what) { old = true; line(since ? `${what} This is how it stood at ${since}.` : what, { bad: true, stay: true, reload: true }); } else if (old) { old = false; if ($('#undo [data-do=reload]')) { $('#undo').hidden = true; strip(false); } } };
+// A panel can end in buttons that stay in sight: on the phone the line about what was just done stands above them.
+APP.room = () => { const f = $('#leaf:not([hidden]) .p-foot'); document.body.style.setProperty('--pf', `${f ? f.offsetHeight : 0}px`); };
 APP.undoLine = e => line(`${e.say}${/^(ask|vote|file|late)$/.test(e.kind) ? '. The team can see it' : ''}`, { undo: M.canUndo(e) ? e.n : 0 });
 APP.undo = async n => {
   const l = M.logOf(), e = n ? l.find(x => x.n === +n) : l.filter(M.canUndo).pop(); $('#undo').hidden = true; if (!e || acting) return; if (!M.canUndo(e)) return APP.trouble({ plain: true, message: 'Too late to take that back here.' });

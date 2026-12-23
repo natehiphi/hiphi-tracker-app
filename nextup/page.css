@@ -74,7 +74,7 @@
 .p-say .p-send{display:flex}
 .pg .p-say .p-who{gap:0 var(--s3)}.pg .p-say .p-who button{font-weight:550;font-size:var(--t1);line-height:32px}
 /* one line in a leaf that leads to a count or a list: the number is what is read */
-.p-count{margin-top:var(--s5)}.p-what{display:block;margin-top:var(--s3);font-size:var(--t2);line-height:1.4;max-width:32em}.p-count .p-line{font-weight:500;text-align:left;gap:var(--s4)}.p-count .p-line b{font-weight:700}.p-count .i{flex:none}
+.p-count{margin-top:var(--s5)}.p-what{display:block;margin-top:var(--s3);font-size:var(--t2);line-height:1.4;max-width:32em}.p-count .p-line{height:auto;min-height:54px;padding-block:var(--s2);font-weight:500;text-align:left;gap:var(--s4)}.p-count .p-line b{font-weight:700}.p-count .i{flex:none}
 /* on a page, Send is an outline until something is typed: the one dark button is the job's */
 .pg .p-say textarea:placeholder-shown+.p-send .btn.main{background:none;color:inherit;box-shadow:inset 0 0 0 2px color-mix(in srgb,var(--ink) 40%,transparent)}
 .p-reuse{padding:var(--s5) var(--s5) var(--s2);display:grid;gap:var(--s3)}.p-reuse .btn.small{justify-self:start}
@@ -85,7 +85,7 @@
   .view.page{display:flex;flex-direction:column;padding:0}
   .view.page>.pg{flex:1 1 0;min-height:0;display:block;margin:0;padding:0 16px 32px;overflow:hidden auto;overflow-wrap:break-word}
   .pg-side{position:static;display:flex;justify-content:space-between;align-items:center;gap:var(--s3);padding-top:4px}
-  .pg-back,.pg-link{align-items:center;margin-left:0;padding:8px 0}.pg-link{margin-left:auto}
+  .pg-back,.pg-link{align-items:center;margin-left:0;padding:8px 0}.pg-link{flex:none;white-space:nowrap}.pg-link{margin-left:auto}
   .pg-two{grid-template-columns:minmax(0,1fr);row-gap:var(--s6)}
   .pg-two>*{min-width:0}
   .pg-lost{padding-top:8vh}.pg-lost h1{font-size:var(--t5b)}
