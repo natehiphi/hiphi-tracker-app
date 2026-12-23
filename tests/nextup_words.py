@@ -42,6 +42,7 @@ def look(pg, where):
     global looked
     looked += 1
     for how, word, text in pg.evaluate(READ):
+        if 'CTFH letter' in text: continue      # a teammate's own message in the practice copy's data (staff6/data.js), not the app's words
         at = found.setdefault((word, how, text), [])
         if where not in at: at.append(where)
 def both(pg, where):
