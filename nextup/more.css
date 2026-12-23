@@ -36,7 +36,7 @@ a.man{display:block}
 /* ---------- narrower than a laptop window: the same page, a little tighter ---------- */
 body{min-width:0}
 @media (max-width:1180px) and (min-width:1000px){
-  :root{--gutter:120px}header{column-gap:var(--s4);padding:0 32px 0 24px}nav a{font-size:var(--t3);padding:0 12px}.view{padding:0 32px 24px 24px;column-gap:var(--s4)}.find{width:100%}.who.team span{display:none}
+  :root{--gutter:120px}header{column-gap:var(--s4);padding:0 32px 0 24px}nav>:is(a,button){font-size:var(--t3);padding:0 12px}.view{padding:0 32px 24px 24px;column-gap:var(--s4)}.find{width:100%}.who.team span{display:none}
   #v-next-up{--col:236px;--many:260px;--do:248px}
 }
 /* a low window scrolls rather than squeezes */
@@ -59,10 +59,13 @@ body{min-width:0}
   header .who{height:48px;min-width:44px;padding:0 7px;gap:6px;justify-content:center;font-size:15px}#me .i{display:none}.who i{width:16px;height:16px}.who.team i+i{margin-left:-14px}
   .who.word{height:44px;padding:0 4px;gap:2px}#me span{max-width:84px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   nav{position:fixed;inset:auto 0 0;height:var(--foot);padding:0 4px env(safe-area-inset-bottom);background:var(--white);border-top:1px solid var(--line);z-index:30;justify-content:space-between;gap:0}
-  nav a,nav a[aria-current]{flex:1 1 0;height:64px;padding:9px 0 0;display:flex;flex-direction:column;align-items:center;gap:5px;font-size:12.5px;line-height:16px;font-weight:600;letter-spacing:0;background:none;color:var(--quiet);border-radius:var(--s3)}
-  nav a[aria-current]{color:var(--ink);font-weight:750}
-  nav a i{display:grid;place-items:center;width:52px;height:28px;border-radius:0 14px 14px 0;transition:background-color .15s}nav a svg{display:block}
-  nav a[aria-current] i{background:var(--now)}
+  nav>:is(a,button),nav>:is(a,button)[aria-current],nav>button[aria-expanded=true]{flex:1 1 0;height:64px;padding:9px 0 0;display:flex;flex-direction:column;align-items:center;gap:5px;font-size:12.5px;line-height:16px;font-weight:600;letter-spacing:0;background:none;color:var(--quiet);border-radius:var(--s3)}
+  nav>:is(a,button)[aria-current],nav>button[aria-expanded=true]{color:var(--ink);font-weight:750}
+  nav>:is(a,button) i{display:grid;place-items:center;width:52px;height:28px;border-radius:0 14px 14px 0;transition:background-color .15s}nav>:is(a,button) svg{display:block}
+  nav>:is(a,button)[aria-current] i{background:var(--now)}
+  /* More, on the phone: a sheet that stands on the menu */
+  #more-menu{position:absolute;inset:auto 0 100% 0;width:auto;max-height:calc(100dvh - var(--foot) - 24px);overflow-y:auto;padding:var(--s4) var(--s4) var(--s3);border-radius:var(--r) var(--r) 0 0;box-shadow:0 -14px 44px -10px rgb(43 19 33 / .34)}
+  #more-menu>*{padding:16px var(--s2);min-height:64px}#more-menu b{font-size:var(--t4)}#more-menu span{font-size:var(--t2)}
   main{grid-row:2}
   .view{padding:0;overflow-x:hidden}
   .btn{height:56px}.soft button,.soft a{min-height:44px;line-height:44px}
@@ -137,7 +140,7 @@ body{min-width:0}
   #v-next-up .nx-held .acts>i{display:none}
   .cover:focus-visible::after{border-radius:var(--s3)}
 }
-@media (max-width:380px){:root{--t7:40px}nav a,nav a[aria-current]{font-size:11.5px}}
+@media (max-width:380px){:root{--t7:40px}nav>:is(a,button),nav>:is(a,button)[aria-current]{font-size:11.5px}}
 @media (max-width:999px){.p-pretend dl{grid-auto-rows:minmax(48px,auto);max-height:none}.p-pretend dl div{grid-template-columns:92px minmax(0,1fr);gap:var(--s2);padding-block:var(--s2)}.p-pretend dd{overflow-wrap:break-word}#page #v-legislator .pn-answer{font-size:min(var(--t6),9.2vw)}.p-mail textarea{min-height:320px}}
 .p-to{display:grid;gap:var(--s1)}
 @media (min-width:1000px) and (max-width:1240px){.lg-one .nb{white-space:normal}}
@@ -161,5 +164,5 @@ body:has(#undo.stay:not([hidden])) :is(#page,#leaf){height:calc(100dvh - 48px)}
 /* with the keyboard up the bar below goes, and so does its row */
 @media (max-width:999px){.typing #page{grid-template-rows:var(--top) minmax(0,1fr) 0}}
 /* a phone on its side: the job and its button before everything else */
-@media (max-height:500px) and (max-width:999px){:root{--top:48px;--foot:calc(44px + env(safe-area-inset-bottom))}nav a,nav a[aria-current]{flex-direction:row;justify-content:center;height:44px;padding:0}nav a i{width:36px}header,.view,.leaf-body,.leaf-head{padding-left:max(16px,env(safe-area-inset-left))!important;padding-right:max(16px,env(safe-area-inset-right))!important}#v-next-up .open .time svg{display:none}}
+@media (max-height:500px) and (max-width:999px){:root{--top:48px;--foot:calc(44px + env(safe-area-inset-bottom))}nav>:is(a,button),nav>:is(a,button)[aria-current],nav>button[aria-expanded=true]{flex-direction:row;justify-content:center;height:44px;padding:0}nav>:is(a,button) i{width:36px}header,.view,.leaf-body,.leaf-head{padding-left:max(16px,env(safe-area-inset-left))!important;padding-right:max(16px,env(safe-area-inset-right))!important}#v-next-up .open .time svg{display:none}}
 @media (max-width:999px){#leaf .p-notes li>.p-pen{position:absolute}}
