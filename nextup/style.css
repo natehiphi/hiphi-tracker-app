@@ -45,7 +45,9 @@ header{display:grid;grid-template-columns:var(--gutter) auto 1fr auto auto;colum
 nav{display:flex;gap:var(--s1)}
 nav>:is(a,button){height:48px;padding:0 20px;font-size:var(--t4);line-height:47px;font-weight:650;letter-spacing:-.01em;color:var(--quiet);border-radius:var(--r3);transition:color .15s,background-color .15s}
 nav>:is(a,button):hover{color:var(--ink);background:var(--field)}nav>:is(a,button) i{display:none}
-nav>:is(a,button)[aria-current],nav>button[aria-expanded=true]{background:var(--ink);color:var(--white)}
+nav>:is(a,button)[aria-current]{background:var(--ink);color:var(--white)}
+/* open is not the same as chosen: one dark mark in the menu, for the page you are on */
+@media (min-width:1000px){nav>button[aria-expanded=true]:not([aria-current]){background:var(--field);color:var(--ink)}nav>button{padding-bottom:1px}}
 /* More opens over the page: few words, large, a line between them */
 nav{position:relative}
 #more-menu{position:absolute;top:calc(100% + var(--s3));left:calc(100% - 104px);width:380px;z-index:35;display:grid;padding:var(--s3) var(--s3);background:var(--white);border-radius:var(--r2);box-shadow:0 18px 48px -12px rgb(43 19 33 / .34),0 0 0 1px var(--line)}

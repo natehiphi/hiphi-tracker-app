@@ -110,16 +110,17 @@ LATE = "() => window.__nextup.M.behind().map(j => j.bill)"
 @test
 def whose_late(p):
     num = lambda b: f"{b['bill_number'][:2]} {int(b['bill_number'][2:])}"
-    for tag, kw, shown, admin in [('not yours', {}, False, False), ('you follow', {'follow': True}, True, False), ('you lead with them', {'mine': True}, None, False), ('you approve', {}, True, True)]:
+    for tag, kw, shown, admin in [('not yours', {}, False, False), ('you follow', {'follow': True}, True, False), ('you lead with them', {'mine': True}, None, False), ('you approve', {}, True, 'approver'), ('an admin, while somebody else approves', {}, False, True)]:
         def setup(rec, kw=kw, admin=admin):
             b = late(rec, **kw)
-            if admin: rec.me.update(is_admin=True, can_approve=True)
+            if admin == 'approver': rec.me.update(can_approve=True)
+            elif admin: rec.me.update(is_admin=True)
             return b
         t = Page(p, setup=setup); b = t.x; n = num(b); s = t.text()
         ok(n in t.pg.evaluate(LATE), f'late, {tag}: the letter is behind', t.pg.evaluate(LATE))
         seen = t.pg.locator('#v-next-up .nx-urgent, #v-next-up .nx-too').count() > 0
         if shown is not None: ok(seen == shown, f"late, {tag}: {'said' if shown else 'not said'} in Next Up", s[:400])
-        ok(('with no lead' in s) == admin, f"late, {tag}: bills with no lead are {'said' if admin else 'not said'}", s[:400])
+        ok(('with no lead' in s) == (admin is True), f"late, {tag}: bills with no lead are {'said' if admin is True else 'not said'}", s[:400])
         t.pg.evaluate("window.__nextup.APP.leaf('team')"); t.pg.wait_for_timeout(600); ok('behind' in t.text('#leaf') and 'Nobody is behind' not in t.text('#leaf'), f'late, {tag}: the Team button still has the whole list'); t.done(f'late {tag}')
 
 @test
@@ -135,7 +136,7 @@ def practice_copy(p):
             pg.on('console', lambda m: errs.append(m.text) if m.type == 'error' else None); pg.on('pageerror', lambda e: errs.append(str(e)))
             pg.goto(f'{BASE}/nextup.html?demo=1&as={who}'); pg.wait_for_function("document.documentElement.dataset.ready === '1'", timeout=20000); pg.wait_for_timeout(500)
             shot = lambda n: SHOTS and pg.screenshot(path=f'{SHOTS}/demo-{who}-{n}-{w}.png'); shot('next-up')
-            bad = pg.evaluate("() => { const M = window.__nextup.M, f = document.querySelector('#v-next-up .nx-loud'), s = f ? f.innerText : ''; return M.behind().filter(j => !M.has(j) && !M.isLead(j.b) && !M.follows(j.b) && j.by !== M.me() && !M.canApprove() && s.includes(j.bill)).map(j => j.bill); }"); ok(not bad, f'{who} {w}: no late work of others that does not touch you', bad)
+            bad = pg.evaluate("() => { const M = window.__nextup.M, f = document.querySelector('#v-next-up .nx-loud'), s = f ? f.innerText : ''; return M.behind().filter(j => !M.has(j) && !M.isLead(j.b) && !M.follows(j.b) && j.by !== M.me() && !(M.canApprove() && (!M.admin() || j.ids.some(id => M.personOf(M.nameOfId(id))?.can_approve))) && s.includes(j.bill)).map(j => j.bill); }"); ok(not bad, f'{who} {w}: no late work of others that does not touch you', bad)
             ok(('with no lead' in pg.inner_text('#v-next-up')) <= pg.evaluate('window.__nextup.M.admin()'), f'{who} {w}: no lead only for admins')
             pg.click('#more'); pg.wait_for_timeout(300); shot('more'); pg.keyboard.press('Escape')
             pg.evaluate("location.hash = '#committees'"); pg.wait_for_timeout(600); shot('committees')
