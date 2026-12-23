@@ -50,7 +50,7 @@ const rows = {
   // A bill we do not track says so, and what pressing it leads to.
   untracked: r => row(`${esc(short(r.title, 90))}, <span class="nb">${esc(r.id)}</span>`, `Not on our list. ${esc(r.year || '')}`, esc(part(r.about, 140))),
   legislator: r => { const l = M.legislator(r.id), n = M.notesAbout(t => t.leg === r.id).length, y = M.yours(r.id), k = y.bills.length; return row(esc(r.title), esc(l.phone), [esc(r.sub), [l.town, l.island].filter(Boolean).map(esc).join(', ')].filter(Boolean).join('. '), k && `${y.chair ? 'Has' : 'Votes on'} your ${k > 3 ? `${k} bills` : esc(M.list(y.bills))}`, n && `${n} ${n === 1 ? 'note' : 'notes'}`); },
-  issue: r => row(esc(r.title), esc(r.sub), 'Issue'),
+  issue: r => row(esc(r.title).replace(/e-cigarettes?/gi, x => `<span class="nb">${x}</span>`), esc(r.sub), 'Issue'),     // never broken at its hyphen
   subject: r => row(esc(r.title), esc(r.sub), 'All bills on this, by issue'),
   note: r => row(esc(r.title), `Note about ${esc(r.sub)}`, esc(r.more)),
   hearing: r => row(esc(r.title), '', esc(r.sub), esc(r.more)),
