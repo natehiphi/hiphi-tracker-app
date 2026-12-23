@@ -137,7 +137,7 @@ function points(i) {
   // Points of the same bills stand together, so where they come from is said once.
   const sets = []; more.forEach(x => { const k = x.bills.join(), y = sets.find(o => o.k === k); y ? y.l.push(x.text) : sets.push({ k, bills: x.bills, l: [x.text] }); });
   const shown = all ? sets : sets.slice(0, 1), from = l => l.slice(0, 3).map(n => `<a class="p-go is-link nb" href="#bill/${esc(n.replace(' ', ''))}" ${does('leaf', 'bill', n)}>${esc(n)}</a>`).join(', ') + (l.length > 3 ? ` and ${l.length - 3} more` : '');
-  const theirs = shown.map(o => `<div class="is-bp"><p>From ${from(o.bills)}</p><ul>${o.l.map(t => `<li>${whole(t)}</li>`).join('')}</ul></div>`).join('') + (sets.length > 1 ? toggle(key, all, all ? 'Show fewer' : `Show all ${more.length}`) : ''), whole1 = pts.concat(shown.flatMap(o => o.l));
+  const theirs = shown.map(o => `<div class="is-bp"><p>From ${from(o.bills)}</p><ul>${o.l.map(t => `<li>${whole(t)}</li>`).join('')}</ul></div>`).join('') + (sets.length > 1 ? toggle(key, all, all ? 'Show fewer' : `Show all ${more.length}`) : ''), whole1 = pts.concat(sets.flatMap(o => o.l));
   return `<section class="is-points"><div class="is-top"><h2 class="pg-h" tabindex="-1">Talking points</h2>${whole1.length ? `<button type="button" class="p-copy is-copy" ${does('copy', whole1.join('\n'))}><span>Copy all</span><i>${line('sheets', 24, 2.4)}</i></button>` : ''}</div>${pts.length ? `<ol>${items}</ol>` : ''}${theirs}<div class="is-foot">${foot}</div></section>`;
 }
 

@@ -72,7 +72,7 @@ body{min-width:0}
   .leaf-head{padding:64px 20px 18px!important}#leaf:has(.round[data-do=back]) .leaf-head{padding-top:64px!important}
   #leaf{--end:calc(32px + env(safe-area-inset-bottom))}.leaf-body{padding:18px 20px var(--end)}
   /* the way to the full page stands above the name, clear of it */
-  .leaf-top,#leaf:has(.round[data-do=back]) .leaf-top{top:8px;left:12px;right:60px;gap:0}#leaf:has(.round[data-do=back]) .leaf-top{left:58px}.leaf-page{height:44px;padding:0 8px;font-size:15px}
+  .leaf-top,#leaf:has(.round[data-do=back]) .leaf-top{top:8px;left:12px;right:60px;gap:0}#leaf:has(.round[data-do=back]) .leaf-top{left:58px}.leaf-page{height:44px;padding:0 8px;font-size:15px;white-space:nowrap}#leaf:has(.round[data-do=back]) .leaf-page{padding:0 6px;font-size:14px}#leaf:has(.round[data-do=back]) .leaf-page::after{display:none}
   #leaf.paged .leaf-head,#leaf.paged:has(.round[data-do=back]) .leaf-head{padding-top:64px!important}
   /* words that are buttons get a thumb's height without pushing the lines apart */
   #leaf :is(.p-go,.p-pen,.p-copy,.p-facts button,.p-facts a,.p-call a,.p-hist button){position:relative}#leaf :is(.p-go,.p-copy,.p-facts button,.p-facts a,.p-call a)::before{content:"";position:absolute;inset:-13px -4px}

@@ -119,3 +119,5 @@
 #v-week .wk-none>div{display:grid;justify-self:stretch}
 #v-week .wk-none .btn{min-height:44px}
 }
+
+@media (min-width:1000px){.wk-unread{grid-column:2/-1;padding:var(--s4) 0}}

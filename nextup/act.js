@@ -1,7 +1,7 @@
 // Next Up: the things a person can do. Every one is a call the staff app already makes (staff6/data.js DB), so the rules are the database's own.
 // Each answers with a line for the log { say, back, ... } once it is saved, or throws words that can be shown as they are. Nothing here draws:
 // app.js runs them one at a time and writes them down. `back` takes it back; where the tracker cannot, there is no `back`, and the words say so.
-import { S as db, DB, DEMO, SESSION_YEAR } from '../staff6/data.js';
+import { S as db, DB, DEMO, SESSION_YEAR, isLiveBill } from '../staff6/data.js';
 import { isDecision } from '../staff6/model.js';
 import * as M from './m.js';
 import { can } from './can.js';
@@ -66,7 +66,7 @@ export async function make(id) {
 }
 export const making = j => { const t = j && j.h && (own().making || {})[j.h.id]; return !!t && Date.now() - t < 20 * 60e3; };
 /** what the tracker does next for the person it goes to, said only as far as it is known: their own alerts decide it */
-const told = (who, key, old) => { const h = M.personOf(who) ? how(who, key, old) : ''; return h ? `. ${who} gets a message` : ''; };
+const told = (who, key, old) => { const h = M.personOf(who) ? how(who, key, old) : ''; return h ? `. ${who} gets ${h === 'by email' ? 'an email' : 'a Slack message'}` : ''; };
 const already = who => `Taken back. ${who} may already have been told`;
 export async function askChange(id, para, text) {
   const j = job(id); await still(j); const was = kept(j.d), note = store.note[j.d.id], to = j.by || M.list(j.b.leads) || 'the writer'; readBy(j);
@@ -114,8 +114,8 @@ export const mailed = (id, on) => { if (on === false) delete own().mailed[id]; e
 
 /** Sent for approval, and something in it still has to change: it is yours to finish again, and leaves the approver's list. */
 export async function recall(id) {
-  const j = job(id), b = j.b; if (!M.canRecall(j)) stop(`${b.number}: somebody has it already, so it cannot be taken back. Ask them to send it back.`); await still(j); const was = kept(j.d), second = j.kind === 'second';
-  await step(j, 'withdraw'); saveStore(); const left = mark(j); return { bill: b.number, on: `d:${j.d.id}`, say: `${b.number} is yours to finish again${second ? '. It is approved from the start next time' : ''}`, back: second && !DEMO ? null : async () => { await mineYet(j, left); if (DEMO) restore(j.d, was); else await step(j, 'submit'); saveStore(); } };
+  const j = job(id), b = j.b; if (!M.canRecall(j)) stop(`${b.number}: somebody has it already, so it cannot be taken back. Ask them to send it back.`); await still(j); const was = kept(j.d), second = j.kind === 'second', had = second ? heard(j, 'second_review_requested').replace(/^Taken back\.? ?/, '') : '';
+  await step(j, 'withdraw'); saveStore(); const left = mark(j); return { bill: b.number, on: `d:${j.d.id}`, say: `${b.number} is yours to finish again${second ? `. It has to be approved again${had ? `. ${had}` : ''}` : ''}`, back: second && !DEMO ? null : async () => { await mineYet(j, left); if (DEMO) restore(j.d, was); else await step(j, 'submit'); saveStore(); } };
 }
 /** Marked as filed, and it was not: the letter is approved and to file again, while there is still time before its hearing. */
 export async function unfile(id) {
@@ -140,7 +140,7 @@ export async function take(id) {
 }
 export async function give(id, who) {
   const j = job(id), to = idOf(who), e = { finish: true, job: id, bill: j.bill, kind: 'give', on: `d:${j.d?.id || id}`, done: `Given to ${who}`, say: `${j.bill} given to ${who}` };
-  if (can.give) { const was = store.given[id] || null, had = store.begun[id] || null; store.given[id] = { kind: j.kind, to, by: meId() }; delete store.begun[id]; saveStore(); return Object.assign(e, { back: async () => { if (was) store.given[id] = was; else delete store.given[id]; if (had) store.begun[id] = had; saveStore(); } }); }
+  if (can.give) { const was = store.given[id] || null, had = store.begun[id] || null; store.given[id] = { kind: j.kind, to, by: meId() }; delete store.begun[id]; saveStore(); return Object.assign(e, { say: `${e.say}. ${who === M.me() ? 'It is' : `${who} sees it`} in ${who === M.me() ? 'your ' : ''}Next Up`, back: async () => { if (was) store.given[id] = was; else delete store.given[id]; if (had) store.begun[id] = had; saveStore(); } }); }
   if (M.asking(j)) {
     await holdsYet(j.b); await askedYet(j.b); const chairs = M.chairsOf(j.b).map(x => M.legislator(x)), name = chairs.length > 1 ? 'the chairs' : chairs[0]?.name || 'the chair', due = ymd(Math.max(now(), (j.team ?? j.cap) - 48)); let t = M.askTodo(j.b.raw); const prev = t && { assignee_id: t.assignee_id, due_date: t.due_date }, word = told(who, 'given', 'todo');
     if (!t) { await DB.addTodo(j.b.id, `Ask ${name} for a hearing on ${j.b.raw.bill_number} (${j.b.code})`); t = (db.todos[j.b.id] || []).at(-1); } try { await DB.updateTodo(j.b.id, t.id, { assignee_id: to, due_date: due }); } catch (x) { if (!prev) await DB.deleteTodo(j.b.id, t.id).catch(() => {}); throw x; }
@@ -255,5 +255,13 @@ async function points(name, say, fn, adds) {
   const l = was.slice(); fn(l); if (l.length > POINTS.most) stop(`${name} has ${POINTS.most} talking points already. Take one off first.`);
   const put = async v => { const held = await DB.updateIssue(i.id, { talking_points: v }); saveStore(); return (held || []).length; }, held = await put(l);
   return { issue: name, on: `i:${i.id}`, say: held ? `${say}. It waits for an admin to say yes` : say, back: held ? null : async () => { const n = await nowPoints(); if (!alikeTo(n, l)) { i.talking_points = n; stop(`${name}: a teammate changed the talking points since. It was not taken back.`); } await put(was); } };
+}
+/** A point of the bill's own. On a bill the public sees, it shows there too; from anyone but an admin the tracker keeps it until an admin says yes. */
+export async function addToBill(n, text) {
+  const b = M.bill(n), r = b.raw, alikeTo = (x, y) => JSON.stringify(x || []) === JSON.stringify(y || []), on = r.talking_points_edited_at ?? null;
+  const read = async () => { if (DEMO) return (r.talking_points || []).slice(); const { data, error } = await db.supa.from('bills').select('talking_points').eq('id', b.id).maybeSingle(); if (error) throw error; return (data?.talking_points || []).slice(); };
+  const was = await read(), l = was.concat(text); if (was.length >= POINTS.most) { r.talking_points = was; stop(`${n} has ${POINTS.most} talking points already. Take one off first, in Staff v6.`); }
+  const put = async (v, at) => { const held = await DB.updateBill(b.id, { talking_points: v.length ? v : null, talking_points_edited_at: at }); saveStore(); return (held || []).length; }, held = await put(l, new Date().toISOString());
+  return { bill: n, on: `p:${b.id}`, say: `${n}, talking point added${held ? '. It waits for an admin to say yes' : isLiveBill(r) ? '. The public page shows it too' : ''}`, back: held ? null : async () => { const x = await read(); if (!alikeTo(x, l)) { r.talking_points = x; stop(`${n}: a teammate changed the talking points since. It was not taken back.`); } await put(was, on); } };
 }
 export const addPoint = (name, text) => points(name, 'Talking point added', l => l.push(text), true), editPoint = (name, i, text) => points(name, 'Talking point changed', l => { l[i] = text; }), dropPoint = (name, i) => points(name, 'Talking point removed', l => l.splice(i, 1)), movePoint = (name, i, to) => points(name, to === 0 ? 'Moved to the top' : to < i ? 'Moved up' : 'Moved down', l => l.splice(to, 0, l.splice(i, 1)[0]));
