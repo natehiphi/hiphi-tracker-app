@@ -25,6 +25,7 @@ def quiet(rec):
     rec.data['hearings'][:] = [h for h in rec.data['hearings'] if h['scheduled_at'] < ISO(NOW)]
     rec.data['session_calendar'] = [c for c in rec.data['session_calendar'] if c['session_year'] != 2027] + [{'session_year': 2027, 'opening_day': '2027-01-20', 'sine_die': '2027-05-07', 'off_days': []}]
 def lead(rec, bill, *who): rec.data['bill_assignments'][:] = [a for a in rec.data['bill_assignments'] if a['bill_id'] != bill['id']] + [{'bill_id': bill['id'], 'advocate_id': w} for w in who]
+def signs(rec): rec.me.update(can_approve=True)      # R-439: an approval is on the approver's list, not on an admin's
 def plain(rec): rec.me.update(is_admin=False, can_approve=False, is_reviewer=False)      # the signed-in person is somebody who approves nothing
 def by(rec, ini): return next(a for a in rec.data['advocates'] if a['initials'] == ini)
 def fresh(rec, n=0, position='support'):
@@ -80,7 +81,7 @@ def off_season(p):
 @test
 def file_it(p):
     def setup(rec): quiet(rec); b = fresh(rec); lead(rec, b, rec.me['id']); h = hearing(rec, b); return b, draft(rec, b, h, 'approved', submitted_by=rec.me['id'], approved_by=by(rec, 'KR')['id'])
-    t = Page(p, setup=setup); b, d = t.x; s = t.text(); t.shot('file'); ok('File it' in s, 'file: the job is there', s[:300]); n = len(t.rec.writes)
+    t = Page(p, setup=setup); b, d = t.x; s = t.text(); t.shot('file'); ok('File the testimony' in s, 'file: the job is there', s[:300]); n = len(t.rec.writes)
     t.press('#v-next-up .open [data-do=finish]', 1600); c = t.rec.rpc_calls('testimony_transition'); ok(len(c) == 1 and c[0]['body'].get('p_draft') == d['id'] and c[0]['body'].get('p_action') == 'file', 'file: testimony_transition file', c or t.said())
     ok('filed' in t.text().lower(), 'file: the page says it is filed', t.text()[:200]); t.press('#v-next-up [data-do=undo], #undo [data-do=undo]', 1500); c = t.rec.rpc_calls('testimony_transition'); print('   after undo', [x['body'].get('p_action') for x in c]); ok(len(c) == 2, 'file: Undo reaches the database', t.said()); t.done('file')
 
@@ -107,7 +108,7 @@ def newest_first(p):
     """the keyboard's Undo takes back what was done last, not the one that stands first on the page; held down, it is still one"""
     ids = lambda t: [(x['body'].get('p_action'), x['body'].get('p_draft')) for x in t.rec.rpc_calls('testimony_transition')]; day = lambda t, w=1500: t.pg.wait_for_timeout(w)
     def letters(status, n, **k):
-        def f(rec): quiet(rec); l = [fresh(rec, i) for i in range(n)]; [lead(rec, b, rec.me['id'] if status == 'approved' else by(rec, 'KV')['id']) for b in l]; return [draft(rec, b, hearing(rec, b, days=6 + i, committee=['HLT', 'FIN', 'EDN'][i]), status, submitted_by=rec.me['id'] if status == 'approved' else by(rec, 'KV')['id'], submitted_at=after(hours=-2), **({'approved_by': by(rec, 'KR')['id']} if status == 'approved' else {})) for i, b in enumerate(l)]
+        def f(rec): quiet(rec); signs(rec); l = [fresh(rec, i) for i in range(n)]; [lead(rec, b, rec.me['id'] if status == 'approved' else by(rec, 'KV')['id']) for b in l]; return [draft(rec, b, hearing(rec, b, days=6 + i, committee=['HLT', 'FIN', 'EDN'][i]), status, submitted_by=rec.me['id'] if status == 'approved' else by(rec, 'KV')['id'], submitted_at=after(hours=-2), **({'approved_by': by(rec, 'KR')['id']} if status == 'approved' else {})) for i, b in enumerate(l)]
         return f
     t = Page(p, setup=letters('approved', 2)); a, b = t.x; t.press('#v-next-up .open [data-do=notnow]', 1500); t.press('#v-next-up .open [data-do=finish]', 1700); t.pg.keyboard.press('Control+z'); day(t); c = ids(t); ok(c == [('file', b['id']), ('unfile', b['id'])], 'newest: after Not now and a filing, the filing', [c, a['id']]); t.done('newest')
     t = Page(p, setup=letters('review', 3)); a, b, _ = t.x; t.press('#v-next-up .open [data-do=main]', 1700); t.press('#v-next-up [data-do=nx-next]', 1300); t.press('#v-next-up .open [data-do=main]', 1700); t.pg.keyboard.press('Control+z'); day(t); c = ids(t); ok(c == [('approve', a['id']), ('approve', b['id']), ('unapprove', b['id'])], 'newest: of two approvals, the second', c); t.done('newest approval')
@@ -128,8 +129,8 @@ def saved_while_reading(p):
             held.append(r)
         t.pg.route('**/rest/v1/testimony_drafts*', r1); t.pg.evaluate("document.dispatchEvent(new Event('visibilitychange'))"); t.pg.wait_for_timeout(700); ok(len(held) == 1, 'reading: the letters are being read again', len(held)); return lambda: held[0].fulfill(status=200, headers=fake_supa.CORS, content_type='application/json', body=old)
     kind = lambda t: t.pg.evaluate("window.__nextup.M.nextUp().filter(j => j.d).map(j => j.kind)"); at = MARCH.replace(month=1, day=26)
-    t = Page(p, setup=setup, on=at); go = back(t); t.press('#v-next-up .open [data-do=finish]', 1500); ok(kind(t) == [], 'reading: filed meanwhile', kind(t)); go(); t.pg.wait_for_timeout(1500); ok(kind(t) == [] and 'File it' not in t.text(), 'reading: and it stays filed when the older rows arrive', [kind(t), t.text()[:200]]); t.done('reading')
-    t = Page(p, setup=setup, on=at); t.press('#v-next-up .open [data-do=finish]', 1500); go = back(t); t.press('#v-next-up [data-do=undo]', 1500); go(); t.pg.wait_for_timeout(1500); ok(kind(t) == ['file'] and 'File it' in t.text(), 'reading: taken back meanwhile, it is there to be filed', [kind(t), t.text()[:200], t.said()]); t.done('reading, Undo')
+    t = Page(p, setup=setup, on=at); go = back(t); t.press('#v-next-up .open [data-do=finish]', 1500); ok(kind(t) == [], 'reading: filed meanwhile', kind(t)); go(); t.pg.wait_for_timeout(1500); ok(kind(t) == [] and 'File the testimony' not in t.text(), 'reading: and it stays filed when the older rows arrive', [kind(t), t.text()[:200]]); t.done('reading')
+    t = Page(p, setup=setup, on=at); t.press('#v-next-up .open [data-do=finish]', 1500); go = back(t); t.press('#v-next-up [data-do=undo]', 1500); go(); t.pg.wait_for_timeout(1500); ok(kind(t) == ['file'] and 'File the testimony' in t.text(), 'reading: taken back meanwhile, it is there to be filed', [kind(t), t.text()[:200], t.said()]); t.done('reading, Undo')
     # a save still on its way when the reading ends
     t = Page(p, setup=setup, on=at); go = back(t); slow = []; t.pg.route('**/rest/v1/rpc/testimony_transition*', lambda r: slow.append(r)); t.press('#v-next-up .open [data-do=finish]', 300); go(); t.pg.wait_for_timeout(1200); slow[0].fallback(); t.pg.wait_for_timeout(2000); ok(kind(t) == [] and len(slow) == 1, 'reading: a save that ends after the reading stays too', [kind(t), t.text()[:200]]); t.done('reading, slow save')
     # the look that follows fails, or never answers: the page is drawn all the same, and the next look works
@@ -140,7 +141,7 @@ def saved_while_reading(p):
             if not on[0]: return r.fallback()
             if say == 'fails': return r.fulfill(status=500, headers=fake_supa.CORS, content_type='application/json', body='{"message":"no answer"}')
             kept.append(r)
-        t = Page(p, setup=setup, on=at); go = back(t, how); t.rec.data['bills'][0]['nickname'] = 'Renamed meanwhile'; go(); t.pg.wait_for_timeout(5200); ok(kind(t) == ['file'] and 'File it' in t.text(), f'reading: the look after it {say}, and the page stands', [kind(t), t.said()])
+        t = Page(p, setup=setup, on=at); go = back(t, how); t.rec.data['bills'][0]['nickname'] = 'Renamed meanwhile'; go(); t.pg.wait_for_timeout(5200); ok(kind(t) == ['file'] and 'File the testimony' in t.text(), f'reading: the look after it {say}, and the page stands', [kind(t), t.said()])
         ok(len(kept) == (say != 'fails'), f'reading: it {say}, asked once', len(kept)); on[0] = False; t.x.update(status='filed', filed_by=by(t.rec, 'KR')['id'], filed_at=after(minutes=7), updated_at=ISO(datetime.datetime.utcnow())); t.pg.clock.fast_forward(61 * 1000); t.pg.wait_for_timeout(1500); [r.fulfill(status=200, headers=fake_supa.CORS, content_type='application/json', body='[]') for r in kept]; t.pg.wait_for_timeout(300); ok(kind(t) == [], f'reading: it {say}, and the next look still brings what is new', kind(t)); t.done(f'reading, {say}', allow=('500',))
 
 @test
@@ -180,7 +181,7 @@ def late_and_waiting(p):
 @test
 def write_and_send(p):
     def setup(rec): quiet(rec); b = fresh(rec); lead(rec, b, rec.me['id']); h = hearing(rec, b); return b, draft(rec, b, h)
-    t = Page(p, setup=setup); b, d = t.x; s = t.text(); t.shot('write'); ok('Finish the letter' in s, 'write: the job is there', s[:300])
+    t = Page(p, setup=setup); b, d = t.x; s = t.text(); t.shot('write'); ok('Write the testimony' in s, 'write: the job is there', s[:300])
     a = t.pg.locator('#v-next-up .open .acts a.btn').first; ok(a.get_attribute('href') == d['doc_url'] and a.get_attribute('target') == '_blank', 'write: the main button opens the Google Doc', a.get_attribute('href'))
     t.press('#v-next-up .open [data-do=finish]', 1600); c = t.rec.rpc_calls('testimony_transition'); ok(len(c) == 1 and c[0]['body'].get('p_action') == 'submit', 'write: testimony_transition submit', c or t.said())
     t.press('[data-do=undo]', 1500); c = t.rec.rpc_calls('testimony_transition'); ok(len(c) == 2 and c[1]['body'].get('p_action') == 'withdraw', 'write: Undo withdraws it', [x['body'] for x in c]); ok('Taken back' in t.said() and 'already told' in t.said(), 'write: Undo says who was told already', t.said()); t.done('write')
@@ -189,13 +190,13 @@ def write_and_send(p):
 def fix_again(p):
     """sending a fixed letter clears the approver's words in the tracker, so nothing offers to take that back"""
     def setup(rec): quiet(rec); b = fresh(rec); lead(rec, b, rec.me['id']); h = hearing(rec, b); return b, draft(rec, b, h, 'draft', review_note='Say what it costs.', submitted_by=rec.me['id'])
-    t = Page(p, setup=setup); s = t.text(); ok('Fix and resubmit' in s and 'Say what it costs.' in s, 'fix: the job and the words asked for', s[:300]); t.press('#v-next-up .open [data-do=finish]', 1600); c = t.rec.rpc_calls('testimony_transition'); ok(len(c) == 1 and c[0]['body'].get('p_action') == 'submit', 'fix: testimony_transition submit', c or t.said())
+    t = Page(p, setup=setup); s = t.text(); ok('Fix it and send it back' in s and 'Say what it costs.' in s, 'fix: the job and the words asked for', s[:300]); t.press('#v-next-up .open [data-do=finish]', 1600); c = t.rec.rpc_calls('testimony_transition'); ok(len(c) == 1 and c[0]['body'].get('p_action') == 'submit', 'fix: testimony_transition submit', c or t.said())
     ok(not t.pg.locator('[data-do=undo]:visible').count(), 'fix: no Undo is offered', t.text()[:200]); t.pg.keyboard.press('Meta+z'); t.pg.wait_for_timeout(800); ok(len(t.rec.rpc_calls('testimony_transition')) == 1, 'fix: the keyboard does not take it back either'); t.done('fix')
 
 @test
 def approve(p):
-    def setup(rec): quiet(rec); b = fresh(rec); lead(rec, b, by(rec, 'KV')['id']); h = hearing(rec, b); return b, draft(rec, b, h, 'review', submitted_by=by(rec, 'KV')['id'], submitted_at=after(hours=-2))
-    t = Page(p, setup=setup); b, d = t.x; s = t.text(); t.shot('approve'); ok('Approve it' in s, 'approve: the job is there for the admin', s[:300])
+    def setup(rec): quiet(rec); signs(rec); b = fresh(rec); lead(rec, b, by(rec, 'KV')['id']); h = hearing(rec, b); return b, draft(rec, b, h, 'review', submitted_by=by(rec, 'KV')['id'], submitted_at=after(hours=-2))
+    t = Page(p, setup=setup); b, d = t.x; s = t.text(); t.shot('approve'); ok('Approve ' in s, 'approve: the job is there for the admin', s[:300])
     t.press('#v-next-up .open [data-do=nx-change], #v-next-up .open button.second', 500); print('   change:', t.text('#v-next-up .open')[:300])
     box = t.pg.locator('#v-next-up .open textarea'); ok(box.count() == 1, 'approve: Ask for a change opens one box')
     if box.count(): box.fill('Please say what it costs.'); t.press('#v-next-up .open .btn.main', 1500); c = t.rec.rpc_calls('testimony_transition'); ok(len(c) == 1 and c[0]['body'].get('p_action') == 'request_changes' and c[0]['body'].get('p_note') == 'Please say what it costs.', 'approve: request_changes with the note', c or t.said())
@@ -203,7 +204,7 @@ def approve(p):
 
 @test
 def approve_yes(p):
-    def setup(rec): quiet(rec); b = fresh(rec); lead(rec, b, by(rec, 'KV')['id']); h = hearing(rec, b); return b, draft(rec, b, h, 'review', submitted_by=by(rec, 'KV')['id'], submitted_at=after(hours=-2))
+    def setup(rec): quiet(rec); signs(rec); b = fresh(rec); lead(rec, b, by(rec, 'KV')['id']); h = hearing(rec, b); return b, draft(rec, b, h, 'review', submitted_by=by(rec, 'KV')['id'], submitted_at=after(hours=-2))
     t = Page(p, setup=setup); t.press('#v-next-up .open [data-do=main]', 1600); c = t.rec.rpc_calls('testimony_transition'); ok(len(c) == 1 and c[0]['body'].get('p_action') == 'approve', 'approve: testimony_transition approve', c or t.said()); t.shot('approved')
     t.press('[data-do=undo]', 1500); c = t.rec.rpc_calls('testimony_transition'); ok(len(c) == 2 and c[1]['body'].get('p_action') == 'unapprove', 'approve: Undo takes it back', [x['body'].get('p_action') for x in c] or t.said()); t.done('approve yes')
 
@@ -211,18 +212,18 @@ def approve_yes(p):
 def other_side(p):
     def setup(st, made='Support', pos='oppose'):
         def f(rec):
-            quiet(rec); b = fresh(rec, position=pos); lead(rec, b, by(rec, 'KV')['id']); h = hearing(rec, b)
+            quiet(rec); signs(rec); b = fresh(rec, position=pos); lead(rec, b, by(rec, 'KV')['id']); h = hearing(rec, b)
             return draft(rec, b, h, st, header={'{{POSITION}}': made}, submitted_by=rec.me['id'] if st == 'approved' else by(rec, 'KV')['id'], submitted_at=after(hours=-2), approved_by=by(rec, 'KR')['id'] if st == 'approved' else None, approved_at=after(hours=-1) if st == 'approved' else None)
         return f
     for st, tag in (('approved', 'file'), ('review', 'approve')):
-        t = Page(p, setup=setup(st)); o = '#v-next-up .open '; s = t.text(o); t.shot('otherside-' + tag); ok('Started when our position was “Support”. It is now “Oppose”. Check that the letter says so' in s, tag + ': says the letter was written for the other side', s[:300])
-        m = t.pg.locator(o + '.btn.main'); ok(m.count() == 1 and 'Open the letter' in m.first.inner_text() and 'docs.google.com' in (m.first.get_attribute('href') or ''), tag + ': the main button opens the letter', m.first.inner_text() if m.count() else s[:200]); t.done('other side, ' + tag)
+        t = Page(p, setup=setup(st)); o = '#v-next-up .open '; s = t.text(o); t.shot('otherside-' + tag); ok('Started when our position was “Support”. It is now “Oppose”. Check that the testimony says so' in s, tag + ': says the letter was written for the other side', s[:300])
+        m = t.pg.locator(o + '.btn.main'); ok(m.count() == 1 and 'Open the testimony' in m.first.inner_text() and 'docs.google.com' in (m.first.get_attribute('href') or ''), tag + ': the main button opens the letter', m.first.inner_text() if m.count() else s[:200]); t.done('other side, ' + tag)
     t = Page(p, setup=setup('approved', 'Strongly support', 'support')); m = t.pg.locator('#v-next-up .open .btn.main'); ok('File at the Capitol' in m.first.inner_text(), 'file: the same side, only weaker, changes nothing'); t.done('same side')
 
 @test
 def choose_position(p):
     def setup(rec): quiet(rec); b = fresh(rec); b['position'] = None; b['is_public'] = False; lead(rec, b, rec.me['id']); hearing(rec, b); return b
-    t = Page(p, setup=setup); b = t.x; s = t.text(); t.shot('position'); ok('Choose our position' in s, 'position: the job is there', s[:300]); t.press('#v-next-up .open [data-do=position][data-b="1"]', 1500)
+    t = Page(p, setup=setup); b = t.x; s = t.text(); t.shot('position'); ok('Choose our side' in s, 'position: the job is there', s[:300]); t.press('#v-next-up .open [data-do=position][data-b="1"]', 1500)
     w = t.rec.writes_to('bills', 'PATCH'); ok(len(w) == 1 and w[0]['body'].get('position') == 'support', 'position: PATCH bills position=support', w or t.said()); t.press('[data-do=undo]', 1500); w = t.rec.writes_to('bills', 'PATCH'); ok(len(w) == 2 and w[1]['body'].get('position') is None, 'position: Undo puts it back', w); t.done('position')
 
 @test
@@ -241,14 +242,14 @@ def note_and_message(p):
 
 @test
 def somebody_was_first(p):
-    def setup(rec): quiet(rec); b = fresh(rec); lead(rec, b, by(rec, 'KV')['id']); h = hearing(rec, b); return b, draft(rec, b, h, 'review', submitted_by=by(rec, 'KV')['id'], submitted_at=after(hours=-2))
+    def setup(rec): quiet(rec); signs(rec); b = fresh(rec); lead(rec, b, by(rec, 'KV')['id']); h = hearing(rec, b); return b, draft(rec, b, h, 'review', submitted_by=by(rec, 'KV')['id'], submitted_at=after(hours=-2))
     t = Page(p, setup=setup); b, d = t.x; d.update(status='approved', approved_by=by(t.rec, 'KR')['id'], approved_at=after(minutes=-1)); t.press('#v-next-up .open [data-do=main]', 1600); c = t.rec.rpc_calls('testimony_transition')
     ok(len(c) == 0, 'first: nothing is written when somebody approved it a moment ago', c); ok(by(t.rec, 'KR')['full_name'].split()[0] in t.said(), 'first: it says who was first', t.said()); t.shot('first'); t.done('first')
 
 @test
 def save_fails(p):
     def setup(rec): quiet(rec); b = fresh(rec); lead(rec, b, rec.me['id']); h = hearing(rec, b); return b, draft(rec, b, h)
-    t = Page(p, setup=setup); t.pg.route('**/rest/v1/rpc/testimony_transition*', lambda r: r.abort()); t.press('#v-next-up .open [data-do=finish]', 1600); ok('shows what was saved' in t.said() and 'Finish the letter' in t.text(), 'fails: it says so and the job stays', t.said()); t.shot('fails'); t.done('fails', allow=('Failed to', 'fetch', 'ERR_FAILED', 'TypeError'))
+    t = Page(p, setup=setup); t.pg.route('**/rest/v1/rpc/testimony_transition*', lambda r: r.abort()); t.press('#v-next-up .open [data-do=finish]', 1600); ok('shows what was saved' in t.said() and 'Write the testimony' in t.text(), 'fails: it says so and the job stays', t.said()); t.shot('fails'); t.done('fails', allow=('Failed to', 'fetch', 'ERR_FAILED', 'TypeError'))
 
 def key(b): return b['bill_number'][:2] + ' ' + str(int(b['bill_number'][2:]))
 def body(l): return [x.get('body') for x in l]
@@ -319,11 +320,11 @@ def signed_out(p):
 @test
 def answer_lost(p):
     """it was saved, and only the answer went missing: the page looks it up, never says it was not saved, and nothing is written twice"""
-    def setup(rec): quiet(rec); b = fresh(rec); lead(rec, b, by(rec, 'KV')['id']); h = hearing(rec, b); return draft(rec, b, h, 'review', submitted_by=by(rec, 'KV')['id'], submitted_at=after(hours=-2))
+    def setup(rec): quiet(rec); signs(rec); b = fresh(rec); lead(rec, b, by(rec, 'KV')['id']); h = hearing(rec, b); return draft(rec, b, h, 'review', submitted_by=by(rec, 'KV')['id'], submitted_at=after(hours=-2))
     t = Page(p, setup=setup); d = t.x; n = []
     def lose(r): n.append(1); d.update(status='approved', approved_by=t.rec.me['id'], approved_at=after(minutes=0)); r.abort()
-    t.pg.route('**/rest/v1/rpc/testimony_transition*', lose); ok('Approve it' in t.text(), 'lost: the job is there', t.text()[:200]); t.press('#v-next-up .open [data-do=main]', 2500)
-    ok('It was not saved' not in t.said() and ('shows what was saved' in t.said() or 'You approved it' in t.said()), 'lost: it does not claim that nothing was saved', t.said()); ok('Approve it' not in t.text() and len(n) == 1, 'lost: the page shows what was saved, after one write', [t.text()[:200], n]); t.shot('lost'); t.done('lost', allow=('Failed to', 'fetch', 'ERR_FAILED', 'TypeError'))
+    t.pg.route('**/rest/v1/rpc/testimony_transition*', lose); ok('Approve ' in t.text(), 'lost: the job is there', t.text()[:200]); t.press('#v-next-up .open [data-do=main]', 2500)
+    ok('It was not saved' not in t.said() and ('shows what was saved' in t.said() or 'You approved it' in t.said()), 'lost: it does not claim that nothing was saved', t.said()); ok('Approve ' not in t.text() and len(n) == 1, 'lost: the page shows what was saved, after one write', [t.text()[:200], n]); t.shot('lost'); t.done('lost', allow=('Failed to', 'fetch', 'ERR_FAILED', 'TypeError'))
 
 @test
 def save_hangs(p):
@@ -358,7 +359,7 @@ def hearings_as_they_come(p):
         rec.data['testimony_drafts'][:] = [d for d in rec.data['testimony_drafts'] if d['bill_id'] != l[3]['id']]; hearing(rec, l[3], days=6, committee='HLT'); hearing(rec, l[3], days=6.05, committee='FIN'); return [b['bill_number'][:2] + ' ' + str(int(b['bill_number'][2:])) for b in l]
     t = Page(p, setup=setup); n = t.x; js = t.pg.evaluate("n => { const M = window.__nextup.M; return n.map(x => M.jobsFor(x).map(j => [j.kind, !!j.behind, j.code])); }", n)
     ok(js[0] and not js[0][0][1], 'come: nobody is behind on a hearing posted after the time to hand the letter on', js[0]); ok([j[0] for j in js[2]] == ['check'], 'come: a letter approved and never marked is asked about four days later', js[2]); ok(len(js[3]) == 2, 'come: two hearings, two letters', js[3])
-    s = t.text(); ok(s.count('For House ') == 2, 'come: the two say for whom each is', s[:900]); t.shot('come'); t.pg.evaluate("n => window.__nextup.APP.leaf('bill', n)", n[1]); t.pg.wait_for_timeout(600); l = t.text('#leaf'); ok('Cancelled' in l and 'The letter was approved' in l, 'come: the letter of a cancelled hearing is still there', l[:700]); t.shot('come-cancelled'); t.done('come')
+    t.pg.locator('#v-next-up .nx-later').count() and t.press('#v-next-up .nx-later'); s = t.text(); ok(s.count('For House ') == 2,  'come: the two say for whom each is', s[:900]); t.shot('come'); t.pg.evaluate("n => window.__nextup.APP.leaf('bill', n)", n[1]); t.pg.wait_for_timeout(600); l = t.text('#leaf'); ok('Cancelled' in l and 'The testimony was approved' in l, 'come: the letter of a cancelled hearing is still there', l[:700]); t.shot('come-cancelled'); t.done('come')
 
 @test
 def not_filed_after_all(p):
@@ -379,13 +380,12 @@ def which_chair_said_no(p):
     t = Page(p, setup=setup, march=True); b, ids = t.x; n = b['bill_number'][:2] + ' ' + str(int(b['bill_number'][2:])); t.pg.evaluate("n => window.__nextup.APP.leaf('bill', n)", n); t.pg.wait_for_timeout(600); ok('said no' not in t.text('#leaf').lower(), 'no: nothing reads as an answer nobody gave', t.text('#leaf')[:500]); t.press('#leaf .p-promise [data-do=unfold]', 400); l = t.pg.locator('#leaf [data-do=heard]'); ok(l.count() == 4, 'no: a choice for each chair', t.text('#leaf')[:500])
     if l.count() == 4: l.nth(3).click(); t.pg.wait_for_timeout(1300); w = t.rec.writes_to('legislator_notes', 'POST'); ok(len(w) == 1 and str(w[0]['body'].get('legislator_id')) == str(ids[1]) and w[0]['body'].get('answer') == 'said_no', 'no: written once, on the second chair', body(w) or t.said()); x = t.text('#leaf'); ok('has not answered' in x and 'said no, today' in x and 'You asked' in x and 'Write down their answer' in x, 'no: each chair has a line, and the other can still be written down', x[:600]); print('   ', t.said())
     # The bill can still stop: whoever leads it has it to pass on, until the team has been told
-    t.pg.evaluate("window.__nextup.APP.close()"); t.pg.wait_for_timeout(500); t.pg.evaluate("window.__nextup.APP.go('next-up', window.__nextup.M.mine(window.__nextup.M.me()).find(j => j.kind === 'no').id)"); t.pg.wait_for_timeout(700); s = t.text('#v-next-up .open'); t.shot('chair-said-no'); ok('One chair said no' in s and 'Stops' in s and 'has not answered' in s, 'no: it is a job, with who said what and when the bill stops', s[:400])
+    t.pg.evaluate("window.__nextup.APP.close()"); t.pg.wait_for_timeout(500); told = lambda: t.pg.evaluate("n => window.__nextup.M.tellTeam().some(j => j.bill === n)", n); ok(told() and not t.pg.evaluate("window.__nextup.M.mine(window.__nextup.M.me()).some(j => j.kind === 'no')"), 'no: not a job in Next Up, and kept as something still to tell the team')      # R-439
     ok('One chair said no' in t.pg.evaluate("n => { const { M } = window.__nextup, w = [0, 1, 2, 3, 4].map(i => M.week('all', i)).flat().filter(e => e.bill === n && e.type === 'capitol'); return w.length === 1 && w[0].asked ? M.askSays(M.bill(n)) : JSON.stringify(w.map(e => e.type)); }", n), 'no: Week keeps the day it stops')
-    t.pg.evaluate("async ([n, who]) => { const m = await import('./staff6/data.js'), b = window.__nextup.M.bill(n); (m.S.messages[b.id] = m.S.messages[b.id] || []).push({ id: 'stray', bill_id: b.id, advocate_id: who, body: 'Does anybody have the flyer?', created_at: new Date(Date.now() + 1000).toISOString() }); window.__nextup.M.refresh('own'); }", [n, by(t.rec, 'KV')['id']]); t.pg.wait_for_timeout(400); ok(t.pg.evaluate("window.__nextup.M.mine(window.__nextup.M.me()).some(j => j.kind === 'no')"), 'no: a teammate writing about something else does not end it')
+    t.pg.evaluate("async ([n, who]) => { const m = await import('./staff6/data.js'), b = window.__nextup.M.bill(n); (m.S.messages[b.id] = m.S.messages[b.id] || []).push({ id: 'stray', bill_id: b.id, advocate_id: who, body: 'Does anybody have the flyer?', created_at: new Date(Date.now() + 1000).toISOString() }); window.__nextup.M.refresh('own'); }", [n, by(t.rec, 'KV')['id']]); t.pg.wait_for_timeout(400); ok(told(), 'no: a teammate writing about something else does not end it')
     t.pg.evaluate("window.__nextup.APP.go('bills')"); t.pg.wait_for_timeout(400)
     for v in ('lead', 'issue', 'dates'): t.pg.evaluate("v => window.__nextup.APP.verbs.billsby(v)", v); t.pg.wait_for_timeout(300); l = [' '.join(x.split()) for x in t.pg.locator('#v-bills [data-b="%s"]:visible' % n).all_inner_texts()]; ok((l or v == 'issue') and not any('Ask by' in x or 'for its last hearing by' in x for x in l) and (v == 'issue' or 'said no' in t.text('#v-bills')), f'no: Bills, {v}, does not ask again', l)
-    t.pg.evaluate("window.__nextup.APP.go('next-up', window.__nextup.M.mine(window.__nextup.M.me()).find(j => j.kind === 'no').id)"); t.pg.wait_for_timeout(600)
-    t.press('#v-next-up .open [data-do=tellno]', 900); v = t.pg.input_value('#v-bill [data-draft^="say:"]'); ok('said no' in v and 'stops on' in v, 'no: the words for the team are written already', v); t.press('#v-bill .p-say [data-do=tell]', 1300); w = t.rec.writes_to('bill_messages', 'POST'); ok(len(w) == 1 and 'said no' in str(w[0]['body'].get('body')) and not t.pg.evaluate("window.__nextup.M.mine(window.__nextup.M.me()).some(j => j.kind === 'no')"), 'no: the team is told once, and the job is done', body(w) or t.said())
+    t.pg.evaluate("n => window.__nextup.APP.open('bill', n)", n); t.pg.wait_for_timeout(900); t.press('#v-bill .bp-word [data-do=tellno]', 900); v = t.pg.input_value('#v-bill [data-draft^="say:"]'); ok('said no' in v and 'stops on' in v, 'no: the words for the team are written already', v); t.press('#v-bill .p-say [data-do=tell]', 1300); w = t.rec.writes_to('bill_messages', 'POST'); ok(len(w) == 1 and 'said no' in str(w[0]['body'].get('body')) and not told(), 'no: the team is told once, and that is the end of it', body(w) or t.said())
     t.done('no')
 
 @test
@@ -394,7 +394,7 @@ def for_a_teammate(p):
     def setup(rec):
         quiet(rec); kv = by(rec, 'KV')['id']; b, c = fresh(rec), fresh(rec, 1); lead(rec, b, kv); draft(rec, b, hearing(rec, b), 'draft', review_note='Say what it costs.', submitted_by=kv); lead(rec, c, kv); draft(rec, c, hearing(rec, c, committee='FIN'), 'second_review', submitted_by=kv, submitted_at=after(hours=-5), approved_by=by(rec, 'KR')['id'], approved_at=after(hours=-2)); return b, c
     t = Page(p, setup=setup); b, c = t.x; t.pg.evaluate("p => window.__nextup.APP.leaf('person', p)", t.pg.evaluate("window.__nextup.M.nameOfId(%s)" % json.dumps(by(t.rec, 'KV')['id']))); t.pg.wait_for_timeout(500); l = t.pg.locator('#leaf [data-do=takeover]'); ok(l.count() == 1 and 'Give to someone' not in t.text('#leaf'), 'away: the letter to fix is offered, and nothing the tracker cannot do yet', t.text('#leaf')[:400])
-    l.first.click(); t.pg.wait_for_timeout(900); s = t.text('#v-next-up .open'); t.shot('for-a-teammate'); ok('Fix and resubmit' in s and key(b) in s and 'can do it too' in s and 'still has it too' in t.said() and not t.rec.writes_to('testimony_drafts'), 'away: it is in my Next Up, and says it is with them too', s[:300] + ' | ' + t.said())
+    l.first.click(); t.pg.wait_for_timeout(900); s = t.text('#v-next-up .open'); t.shot('for-a-teammate'); ok('Fix it and send it back' in s and key(b) in s and 'can do it too' in s and 'still has it too' in t.said() and not t.rec.writes_to('testimony_drafts'), 'away: it is in my Next Up, and says it is with them too', s[:300] + ' | ' + t.said())
     t.pg.reload(); t.pg.wait_for_function("document.documentElement.dataset.ready === '1'", timeout=20000); t.pg.wait_for_timeout(500); ok(t.pg.evaluate("n => window.__nextup.M.nextUp().some(j => j.bill === n)", key(b)), 'away: still there after a reload')
     t.pg.evaluate("n => window.__nextup.APP.go('next-up', window.__nextup.M.job(n).id)", key(b)); t.pg.wait_for_timeout(600); t.press('#v-next-up .open [data-do=finish]', 1500); r = t.rec.rpc_calls('testimony_transition'); ok(len(r) == 1 and r[0]['body'].get('p_action') == 'submit', 'away: sent on in their place', r or t.said()); t.done('away')
     t = Page(p, setup=lambda rec: (x := setup(rec), plain(rec))[0]); t.pg.evaluate("n => window.__nextup.APP.leaf('bill', n)", key(t.x[0])); t.pg.wait_for_timeout(500); ok(key(t.x[0]) in t.text('#leaf') and not t.pg.evaluate('window.__nextup.M.canApprove() || window.__nextup.M.admin()') and not t.pg.locator('#leaf [data-do=takeover]').count(), 'away: not offered to everybody', t.text('#leaf')[:200]); t.b.close()
@@ -402,7 +402,7 @@ def for_a_teammate(p):
     mine = lambda t: t.pg.evaluate("window.__nextup.M.mine(window.__nextup.M.me()).map(j => j.kind)")
     def unmade(rec): quiet(rec); b = fresh(rec); lead(rec, b, by(rec, 'PT')['id']); return b, hearing(rec, b, days=4)
     t = Page(p, setup=unmade); b, h = t.x; t.pg.evaluate("n => window.__nextup.APP.leaf('bill', n)", key(b)); t.pg.wait_for_timeout(500); t.press('#leaf [data-do=takeover]', 900); ok(mine(t) == ['write'] and 'on this device' in t.said(), 'away: a letter not made yet is mine', [mine(t), t.said()])
-    draft(t.rec, b, h); t.pg.evaluate("async id => { const m = await import('./staff6/data.js'); await m.DB.reloadDrafts(id); window.__nextup.M.refresh('own'); }", b['id']); t.pg.wait_for_timeout(600); ok(mine(t) == ['write'] and 'Finish the letter' in t.text(), 'away: still mine when the letter is made', [mine(t), t.text()[:200]]); t.done('away, made')
+    draft(t.rec, b, h); t.pg.evaluate("async id => { const m = await import('./staff6/data.js'); await m.DB.reloadDrafts(id); window.__nextup.M.refresh('own'); }", b['id']); t.pg.wait_for_timeout(600); ok(mine(t) == ['write'] and 'Write the testimony' in t.text(), 'away: still mine when the letter is made', [mine(t), t.text()[:200]]); t.done('away, made')
     def filing(rec): quiet(rec); b = fresh(rec); pt = by(rec, 'PT')['id']; lead(rec, b, pt); h = hearing(rec, b, days=1); h['testimony_deadline'] = after(minutes=30); return b, draft(rec, b, h, 'approved', submitted_by=pt, submitted_at=after(hours=-9), approved_by=by(rec, 'KR')['id'], approved_at=after(hours=-8))
     t = Page(p, setup=filing, on=datetime.datetime(2026, 12, 22, 19, 0)); b, d = t.x; t.pg.evaluate("n => window.__nextup.APP.leaf('bill', n)", key(b)); t.pg.wait_for_timeout(500); t.press('#leaf [data-do=takeover]', 900); a = mine(t); t.pg.clock.fast_forward(40 * 60 * 1000); t.pg.evaluate("window.__nextup.M.refresh('clock')"); t.pg.wait_for_timeout(700); ok(a == ['file'] and mine(t) == ['late'], 'away: a filing that turns late is still mine', [a, mine(t), t.text()[:200]]); t.b.close()
 
@@ -474,14 +474,14 @@ def only_what_was_mailed(p):
 @test
 def refusal_says_why(p):
     """what the database refuses is said in its own words, never as Try again"""
-    def setup(rec): quiet(rec); b = fresh(rec); lead(rec, b, by(rec, 'KV')['id']); h = hearing(rec, b); return b, draft(rec, b, h, 'review', submitted_by=by(rec, 'KV')['id'], submitted_at=after(hours=-2))
+    def setup(rec): quiet(rec); signs(rec); b = fresh(rec); lead(rec, b, by(rec, 'KV')['id']); h = hearing(rec, b); return b, draft(rec, b, h, 'review', submitted_by=by(rec, 'KV')['id'], submitted_at=after(hours=-2))
     for code, words, want in (('P0001', 'Someone else has to approve testimony you sent for review', 'Someone else has to approve'), ('42501', 'permission denied for table x', 'does not let you do this')):
         t = Page(p, setup=setup); t.pg.route('**/rest/v1/rpc/testimony_transition*', lambda r: r.fulfill(status=400, content_type='application/json', body=json.dumps({'code': code, 'message': words, 'details': None, 'hint': None}))); t.press('#v-next-up .open [data-do=main]', 1600); ok(want in t.said() and 'Try again' not in t.said(), f'refused {code}: it says why', t.said()); t.done('refused', allow=('400', words, 'Object'))
 
 @test
 def take_it_back(p):
     """sent for approval too soon: it is yours again, and Undo sends it once more. A bill with a filed letter is never offered to be dropped"""
-    def setup(rec): quiet(rec); next(a for a in rec.data['advocates'] if a['id'] == rec.me['id']).update(is_admin=False, can_approve=False, is_reviewer=False); b = fresh(rec); lead(rec, b, rec.me['id']); h = hearing(rec, b); b2 = fresh(rec, 1); b2['is_public'] = False; lead(rec, b2, rec.me['id']); draft(rec, b2, hearing(rec, b2, days=-3), 'filed', submitted_by=rec.me['id'], filed_by=rec.me['id'], filed_at=after(days=-4)); return b, draft(rec, b, h, 'review', submitted_by=rec.me['id'], submitted_at=after(hours=-1)), b2
+    def setup(rec): quiet(rec); rec.data['bill_assignments'][:] = []; next(a for a in rec.data['advocates'] if a['id'] == rec.me['id']).update(is_admin=False, can_approve=False, is_reviewer=False); b = fresh(rec); lead(rec, b, rec.me['id']); h = hearing(rec, b); b2 = fresh(rec, 1); b2['is_public'] = False; lead(rec, b2, rec.me['id']); draft(rec, b2, hearing(rec, b2, days=-3), 'filed', submitted_by=rec.me['id'], filed_by=rec.me['id'], filed_at=after(days=-4)); return b, draft(rec, b, h, 'review', submitted_by=rec.me['id'], submitted_at=after(hours=-1)), b2
     t = Page(p, setup=setup); b, d, b2 = t.x; t.pg.evaluate("n => window.__nextup.APP.leaf('bill', n)", key(b)); t.pg.wait_for_timeout(600); t.press('#leaf [data-do=recall]', 1400); acts = lambda: [x['body'].get('p_action') for x in t.rec.rpc_calls('testimony_transition')]; ok(acts() == ['withdraw'] and 'yours to finish again' in t.said(), 'back: one step, and it is yours', acts() or t.said()); t.press('#undo [data-do=undo]', 1400); ok(acts() == ['withdraw', 'submit'], 'back: Undo sends it again', acts())
     ok(t.pg.evaluate("n => window.__nextup.M.canDrop(n)", key(b2)) is False, 'back: a bill with a filed letter stays on the list'); t.done('back')
 
@@ -510,7 +510,7 @@ def given_and_back(p):
 @test
 def nudge_shows_its_words(p):
     """nothing left of mine, and a letter of mine is with its approver on its last day: the words of a nudge are read before they go, and what was read is what goes"""
-    def setup(rec): quiet(rec); next(a for a in rec.data['advocates'] if a['id'] == rec.me['id']).update(is_admin=False, can_approve=False, is_reviewer=False); b = fresh(rec); lead(rec, b, rec.me['id']); h = hearing(rec, b, days=1.2); return b, draft(rec, b, h, 'review', submitted_by=rec.me['id'], submitted_at=after(hours=-1))
+    def setup(rec): quiet(rec); rec.data['bill_assignments'][:] = []; next(a for a in rec.data['advocates'] if a['id'] == rec.me['id']).update(is_admin=False, can_approve=False, is_reviewer=False); b = fresh(rec); lead(rec, b, rec.me['id']); h = hearing(rec, b, days=1.2); return b, draft(rec, b, h, 'review', submitted_by=rec.me['id'], submitted_at=after(hours=-1))
     for w, h in ((1440, 900), (390, 844)):
         t = Page(p, w, h, setup=setup, march=True); t.press('#v-next-up [data-do=nx-nudge]', 500); x = t.text('#v-next-up .nx-words p').strip('“”'); ok(x.startswith('@') and key(t.x[0]) in x and not t.rec.writes_to('bill_messages'), 'nudge: its words first, and nothing sent', x or t.text()[:300]); t.shot('nudge'); t.press('#v-next-up .nx-words .btn', 1300); m = t.rec.writes_to('bill_messages', 'POST'); ok(len(m) == 1 and x == m[0]['body'].get('body'), 'nudge: what was read is what went', [x, body(m)]); t.done('nudge')
 
@@ -545,7 +545,7 @@ def reload_while_waiting(p):
 @test
 def offline(p):
     def setup(rec): quiet(rec); b = fresh(rec); lead(rec, b, rec.me['id']); h = hearing(rec, b); return b, draft(rec, b, h)
-    t = Page(p, setup=setup); t.pg.route('**/rest/v1/**', lambda r: r.abort()); t.pg.context.set_offline(True); t.pg.wait_for_timeout(400); ok('This is how it stood at' in t.said(), 'offline: the page says how old it is', t.said()); t.pg.wait_for_timeout(300); t.shot('offline-first'); r = t.pg.evaluate(LAPS); ok(not r, 'offline: no words under a button', r); t.press('#v-next-up .open [data-do=finish]', 1500); ok('offline' in t.said().lower() or 'offline' in t.text('body').lower(), 'offline: it says so', t.said()); ok('Finish the letter' in t.text(), 'offline: and the job stays'); t.shot('offline'); t.pg.context.set_offline(False); t.pg.wait_for_timeout(300); ok('offline' not in t.said(), 'offline: gone when it is back', t.said()); t.done('offline', allow=('ERR_', 'fetch', 'Failed'))
+    t = Page(p, setup=setup); t.pg.route('**/rest/v1/**', lambda r: r.abort()); t.pg.context.set_offline(True); t.pg.wait_for_timeout(400); ok('This is how it stood at' in t.said(), 'offline: the page says how old it is', t.said()); t.pg.wait_for_timeout(300); t.shot('offline-first'); r = t.pg.evaluate(LAPS); ok(not r, 'offline: no words under a button', r); t.press('#v-next-up .open [data-do=finish]', 1500); ok('offline' in t.said().lower() or 'offline' in t.text('body').lower(), 'offline: it says so', t.said()); ok('Write the testimony' in t.text(), 'offline: and the job stays'); t.shot('offline'); t.pg.context.set_offline(False); t.pg.wait_for_timeout(300); ok('offline' not in t.said(), 'offline: gone when it is back', t.said()); t.done('offline', allow=('ERR_', 'fetch', 'Failed'))
 
 OVER = """() => { const u = document.querySelector('#undo').getBoundingClientRect(); return [...document.querySelectorAll('#page button, #page a')].filter(e => { const b = e.getBoundingClientRect(), v = e.closest('main'), m = document.querySelector('main').getBoundingClientRect(); return b.width && v && b.top < u.bottom && Math.min(b.bottom, m.bottom) > u.top + 2 && b.top < innerHeight; }).map(e => e.innerText.slice(0, 30)); }"""
 LAPS = """() => { const box = document.querySelector('#v-next-up .open'), bs = [...box.querySelectorAll('.acts > *')].map(e => e.getBoundingClientRect()); return [...box.querySelectorAll('.time *')].filter(e => !e.children.length || e.matches('.nx-note')).filter(e => { const r = e.getBoundingClientRect(); return r.width && bs.some(b => r.bottom > b.top + 1 && r.top < b.bottom && r.right > b.left && r.left < b.right); }).map(e => e.textContent.slice(0, 40)); }"""
@@ -667,11 +667,11 @@ def new_chairs(p):
     t.pg.evaluate("location.hash = '#legislators'"); t.pg.wait_for_timeout(600); ok('not posted yet' in t.text('#page'), 'the legislators page says the committees are not posted yet', t.text('#page')[:300]); t.done('no chairs yet')
 @test
 def nobody_writes(p):
-    def setup(rec): quiet(rec); b = fresh(rec); lead(rec, b); return b, hearing(rec, b)
-    t = Page(p, setup=setup); b, h = t.x; s = t.text(); ok('Choose who writes it' in s, 'a hearing on a bill nobody leads is a job for whoever may approve', s[:300]); t.shot('nobody-writes')
+    def setup(rec): quiet(rec); signs(rec); b = fresh(rec); lead(rec, b); return b, hearing(rec, b)      # R-439: a bill with no lead goes to whoever approves, not to an admin
+    t = Page(p, setup=setup); b, h = t.x; s = t.text(); ok('Choose who leads it' in s, 'a hearing on a bill nobody leads is a job for whoever may approve', s[:300]); t.shot('nobody-writes')
     t.pg.evaluate("location.hash = '#bills/testimony'"); t.pg.wait_for_timeout(700); s = t.text('#page'); ok('Every letter is filed' not in s and 'To write' in s, 'it stands in Testimony under To write', s[:300]); t.pg.evaluate("location.hash = '#next-up'"); t.pg.wait_for_timeout(500)
-    k = by(t.rec, 'KV'); t.press('#v-next-up .open [data-do=assign][data-b="Kevin"]'); w = [x for x in t.rec.writes_to('bill_assignments') if x['method'] == 'POST']; ok(w and k['id'] in str(w[-1]['body']), 'choosing somebody makes them the lead', str(w)[:300]); ok('Choose who writes it' not in t.text(), 'and the job is done'); t.done('nobody writes')
-    def member(rec): rec.me.update(is_admin=False, can_approve=False, is_reviewer=False); return setup(rec)
+    k = by(t.rec, 'KV'); t.press('#v-next-up .open [data-do=assign][data-b="Kevin"]'); w = [x for x in t.rec.writes_to('bill_assignments') if x['method'] == 'POST']; ok(w and k['id'] in str(w[-1]['body']), 'choosing somebody makes them the lead', str(w)[:300]); ok('Choose who leads it' not in t.text(), 'and the job is done'); t.done('nobody writes')
+    def member(rec): x = setup(rec); rec.me.update(is_admin=False, can_approve=False, is_reviewer=False); return x
     t = Page(p, setup=member); s = t.text(); ok('with no lead' not in s and 'Choose who' not in s, 'who may not choose is not told of it at the side', s[:300]); t.pg.evaluate("location.hash = '#bills/testimony'"); t.pg.wait_for_timeout(600); t.pg.locator('.pick [data-of=who]', has_text='Everyone').click(); t.pg.wait_for_timeout(400); s = t.text('#page'); ok('Nobody yet' in s, 'Testimony says nobody writes it yet', s[:300]); t.done('nobody writes, a member')
 IN_SIGHT = "() => { const h = document.querySelector('#v-next-up .open h1').getBoundingClientRect(), u = document.querySelector('#undo'), r = u.getBoundingClientRect(); return { h1: h.top > 40 && h.bottom < innerHeight * .75, undo: !u.hidden && r.top > 0 && r.bottom < innerHeight && /Undo/.test(u.innerText) }; }"
 @test

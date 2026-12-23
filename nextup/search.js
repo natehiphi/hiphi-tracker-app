@@ -8,7 +8,7 @@ import { DEMO } from '../staff6/data.js';
 import * as F from './fetched.js';
 
 const { esc } = K, $ = (s, r) => (r || document).querySelector(s), $$ = (s, r) => [...(r || document).querySelectorAll(s)];
-const LEAF = { alerts: 'me', team: 'team', nolead: 'nolead', sort: 'sort', help: 'help' }, SHOWN = 40;
+const LEAF = { other: 'other', alerts: 'me', team: 'team', nolead: 'nolead', sort: 'sort', help: 'help' }, SHOWN = 40;
 let wrap, box, list, opener, found = [], at = -1, opened = false, quiet = false, told = 0, came = null;
 // Bills that are not on our list arrive after the rest. asked: the words they were asked for; rows: what came back (null: on its way).
 let outside = { asked: '', rows: null }, wait = 0;
@@ -46,7 +46,7 @@ const rows = {
   bill: (r, first) => { const b = M.bill(r.id), w = M.whose(r.id), holds = w.job && M.holder(w.job);
     return row(K.named(r.id), K.next ? K.next(r.id) : '', esc(M.answer(r.id).where), first && [M.POSITION[b.position], b.leads.length ? esc(M.leadSays(b).replace(/^You/, 'you')) : 'nobody leads', w.job && (w.tone === 'yours' ? 'your move' : holds && M.leadsOf(b) !== holds && `${esc(holds)} ${/ or /.test(holds) ? 'can start it' : 'has it'}`)].filter(Boolean).join(', ')); },
   committee: r => { const c = M.committee(r.id); return row(esc(r.title), esc(c.phone), c.chair ? `${esc(c.chair)}, chair` : 'Chair not listed yet', esc(c.email)); },
-  job: r => { const j = M.job(r.id); return row(esc(r.title), j ? `By ${M.when(M.due(j).t)}` : '', K.named(r.bill)); },
+  job: r => { const j = M.job(r.id); return row(esc(r.title), j ? M.byWords(j).replace(/^./, x => x.toUpperCase()) : '', K.named(r.bill)); },
   // A bill we do not track says so, and what pressing it leads to.
   untracked: r => row(`${esc(short(r.title, 90))}, <span class="nb">${esc(r.id)}</span>`, `Not on our list. ${esc(r.year || '')}`, esc(part(r.about, 140))),
   legislator: r => { const l = M.legislator(r.id), n = M.notesAbout(t => t.leg === r.id).length, y = M.yours(r.id), k = y.bills.length; return row(esc(r.title), esc(l.phone), [esc(r.sub), [l.town, l.island].filter(Boolean).map(esc).join(', ')].filter(Boolean).join('. '), k && `${y.chair ? 'Has' : 'Votes on'} your ${k > 3 ? `${k} bills` : esc(M.list(y.bills))}`, n && `${n} ${n === 1 ? 'note' : 'notes'}`); },
@@ -105,7 +105,7 @@ function pick(i) {
   const leaf = (id, arg) => { home(); APP.leaf(id, arg); };
   if (r.type === 'do') { if (APP.phone.matches) home(); return APP.change(r.run, { stay: true, tell: true }); }
   if (APP.phone.matches) box.blur();
-  if (r.type === 'job') return APP.go('next-up', r.id);
+  if (r.type === 'job') return r.other ? leaf('bill', r.bill) : APP.go('next-up', r.id);      // Next Up holds only your own list
   if (r.type === 'letter') return leaf('past', r.key);
   if (r.type === 'note') return leaf('legislator', r.id);
   if (r.type === 'issue') return APP.open('issue', r.id);

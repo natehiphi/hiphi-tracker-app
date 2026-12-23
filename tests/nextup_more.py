@@ -112,7 +112,7 @@ LATE = "() => window.__nextup.M.behind().map(j => j.bill)"
 @test
 def whose_late(p):
     num = lambda b: f"{b['bill_number'][:2]} {int(b['bill_number'][2:])}"
-    for tag, kw, shown, admin in [('not yours', {}, False, False), ('you follow', {'follow': True}, True, False), ('you lead with them', {'mine': True}, None, False), ('you approve', {}, True, 'approver'), ('an admin, while somebody else approves', {}, False, True)]:
+    for tag, kw, shown, admin in [('not yours', {}, False, False), ('you follow', {'follow': True}, False, False), ('you lead with them', {'mine': True}, None, False), ('you approve', {}, True, 'approver'), ('an admin, while somebody else approves', {}, False, True)]:
         def setup(rec, kw=kw, admin=admin):
             b = late(rec, **kw)
             if admin == 'approver': rec.me.update(can_approve=True)
@@ -122,7 +122,9 @@ def whose_late(p):
         ok(n in t.pg.evaluate(LATE), f'late, {tag}: the letter is behind', t.pg.evaluate(LATE))
         seen = t.pg.locator('#v-next-up .nx-urgent, #v-next-up .nx-too').count() > 0
         if shown is not None: ok(seen == shown, f"late, {tag}: {'said' if shown else 'not said'} in Next Up", s[:400])
-        ok(('with no lead' in s) == (admin is True), f"late, {tag}: bills with no lead are {'said' if admin is True else 'not said'}", s[:400])
+        # a bill nobody leads is a job, "Choose who leads it", for whoever approves; an admin gets it only when nobody does (R-439)
+        lists = t.pg.evaluate("() => window.__nextup.M.nextUp().some(j => j.kind === 'assign')")
+        ok(lists == (admin == 'approver'), f"late, {tag}: choosing who leads the bill nobody leads is {'' if admin == 'approver' else 'not '}on your list", s[:400])
         t.pg.evaluate("window.__nextup.APP.leaf('team')"); t.pg.wait_for_timeout(600); ok('behind' in t.text('#leaf') and 'Nobody is behind' not in t.text('#leaf'), f'late, {tag}: the Team button still has the whole list'); t.done(f'late {tag}')
 
 @test

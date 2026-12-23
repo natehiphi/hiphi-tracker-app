@@ -1,0 +1,102 @@
+// "Other possible action items" (Nate's words, R-439): the quiet list beside the to-do list. None of it has a day, nothing counts it, and nobody is shown it unasked.
+// Worked out here each time it is drawn, so a line leaves by itself once the tracker knows the thing is done. A line appears only where it can be done from Next Up.
+import * as M from './m.js';
+import { KIT as K } from './kit.js';
+import { APP } from './app.js';
+import { personOf } from './build.js';
+import { S as db, heldFor } from '../staff6/data.js';
+import './places.js';                                                                   // it sets K.place, which makes this panel a panel like the others
+
+const { esc, does, line } = K, WEEK = 7 * 24, SHOWN = 3, POINTS = 3;
+// A bill that has stopped, or that missed the last day of its committee, is nobody's to work on.
+const alive = b => b.stage !== 'stopped' && b.stage !== 'law' && M.stands(b) !== 'stopped' && !(b.stage === 'second' && b.gate?.missed && !b.decided && !M.hearingsOf(b.number).length);      // also one we only monitor
+const side = b => b.position != null && b.position !== 'm' && b.position !== 0;            // Neutral is not a side, and its page holds no talking points
+const soonest = b => { const h = M.hearingsOf(b.number)[0]; return h ? h.at : 1e9; };
+const inOrder = l => l.slice().sort((a, b) => soonest(a) - soonest(b) || a.number.localeCompare(b.number, 'en', { numeric: true }));
+const since = t => M.dayOf(t) >= -1 ? M.day(t) : `on ${M.date(t)}`;
+const atDay = t => M.dayOf(t) <= 1 ? M.day(t).replace(/^t/, 'T') : M.date(t);
+const row = (id, bill, ...more) => ({ id, head: bill, more });
+
+// ---------- the seven groups ----------
+function chairs(led) {
+  const mine = new Set(led.filter(b => b.position !== 'm').map(b => b.number));
+  return M.asks('all').filter(x => mine.has(x.bill.number)).map(x => {
+    const b = x.bill, n = b.number, j = M.jobsFor(n).find(M.asking), to = M.chairsTo(b).filter(Boolean);
+    if (!to.length) return null;                                                          // no chair named yet: nobody to ask
+    const who = esc(M.list(to.map(l => l.name))), what = x.vote ? 'vote' : 'hearing';
+    // Once it is on the to-do list it is not here too.
+    if (x.done === 'asked') return j && !j.soon || !b.ask || !M.askIsMine(b) ? null : row(n, K.named(n), `${esc(b.ask.by === M.me() ? 'You' : b.ask.by)} asked for a ${what} ${esc(since(b.ask.at))}. No answer yet.`);
+    if (x.done || !j || !j.soon || !M.has(j)) return null;
+    const r = M.reach(j); return r.email.length || r.phone.length ? row(n, K.named(n), `Ask ${who} for a ${what} by ${esc(M.date(x.by))}`) : null;
+  }).filter(Boolean);
+}
+// A chair said no, and the team has not been told. The rules may say which; until they do, the job the tracker makes for it does.
+function tell() {
+  const from = M.tellTeam ? M.tellTeam() : M.state().jobs.filter(j => j.kind === 'no' && !j.done);
+  const bills = from.map(x => typeof x === 'string' ? M.bill(x) : x.b || (typeof x.bill === 'string' ? M.bill(x.bill) : x.bill) || x);
+  return [...new Set(bills)].filter(b => b && b.number && b.ask && M.isLead(b) && b.position !== 'm' && alive(b)).map(b => row(b.number, K.named(b.number), `${esc(M.eachSays(b))}. The team has not been told.`));
+}
+// Your bills heard in the next seven days, by sitting, while nobody has said they are going. One person there is enough, and the tracker has no way to say "not me".
+const sittings = mine => M.hearings().filter(h => h.at - M.now() <= WEEK).map(h => ({ h, bills: h.bills.filter(n => mine.has(n)) })).filter(x => x.bills.length);
+function going(mine) {
+  return sittings(mine).filter(x => !M.goingTo(x.h).length).map(({ h, bills }) => {
+    return row(h.id, `${esc(atDay(h.at))}, ${esc(M.time(h.at))}, ${esc(M.roomSay(h))}`, bills.map(n => K.named(n)).join('<br>'), 'Nobody has said they are going');
+  });
+}
+function members(mine) {
+  const seen = new Set(), out = [];
+  sittings(mine).forEach(({ h, bills }) => bills.forEach(n => {
+    const d = M.deciders(n); if (!d) return;
+    d.groups.filter(g => h.by.includes(g.code)).forEach(g => {
+      const key = `${n}|${g.code}`, sit = g.members.filter(m => M.legislator(m.id)), none = sit.filter(m => !m.stance || !m.stance.v); if (seen.has(key) || !none.length) return; seen.add(key);
+      out.push(row(key, K.named(n), `Not written down for ${none.length} of ${sit.length} members of ${esc(M.committee(g.code).full)}`));
+    });
+  }));
+  return out;
+}
+// How many the bill has, its issue's where it has none of its own, with those still waiting for an admin's yes. Staff write them: nothing here does.
+function points(led) {
+  return inOrder(led.filter(side)).map(b => {
+    const n = b.number, x = M.pointsOn(n), has = x.list.length + (x.issue ? M.pointsWaiting('issue', x.issue, x.list) : M.pointsWaiting('bill', b.raw, x.list)).length;
+    return has < POINTS ? row(n, K.named(n), `${has} of ${POINTS} written`) : null;
+  }).filter(Boolean);
+}
+// A name that waits for an admin's yes has been written.
+const names = led => inOrder(led.filter(b => !b.named && !heldFor('bill', b.id)?.fields?.nickname)).map(b => row(b.number, K.named(b.number), 'It has only its official title'));
+function noLead() {
+  const me = M.meId(), all = !!personOf(M.me())?.can_approve, helps = i => i.owner_id === me || (db.issueHelpers || []).some(h => h.issue_id === i.id && h.advocate_id === me);
+  const onMyList = b => M.jobsFor(b.number).some(j => j.kind === 'assign' && !j.soon && M.has(j));
+  return inOrder(M.noLead().filter(b => alive(b) && (all || b.issues.some(helps)) && !onMyList(b))).map(b => { const h = M.hearingsOf(b.number)[0]; return row(b.number, K.named(b.number), h ? `Heard ${esc(atDay(h.at))}, ${esc(M.time(h.at))}` : 'No hearing set'); });
+}
+
+export function groups() {
+  const led = M.bills().filter(b => alive(b) && M.isLead(b)), mine = new Set(led.filter(b => b.position !== 'm').map(b => b.number));
+  return [['chairs', 'Chairs to ask', chairs(led)], ['tell', 'Tell the team', tell()], ['going', 'Who is going', going(mine)], ['members', 'Where members stand', members(mine)],
+    ['points', 'Talking points', points(led)], ['names', 'Short names', names(led)], ['nolead', 'Bills with no lead', noLead()]].map(([key, title, rows]) => ({ key, title, rows })).filter(g => g.rows.length);
+}
+
+// ---------- the panel ----------
+const line1 = (g, r) => `<li><button type="button" class="p-one-said ot-row" ${does('other-open', g.key, r.id)}><span class="ot-what"><b>${r.head}</b>${r.more.map(x => `<span>${x}</span>`).join('')}</span>${line('next', 24)}</button></li>`;
+const group = g => { const key = 'other:' + g.key, all = K.open.has(key); return `<section class="ot-group" data-group="${g.key}"><h2 class="p-h">${g.title}</h2><ul class="p-said-list">${(all ? g.rows : g.rows.slice(0, SHOWN)).map(r => line1(g, r)).join('')}</ul>${g.rows.length > SHOWN ? `<button type="button" class="p-quiet" data-key="${key}" aria-expanded="${all}" ${does('unfold', key)}>${all ? 'Show fewer' : `Show all ${g.rows.length}`}</button>` : ''}</section>`; };
+K.place('other', () => { const l = groups(); return { title: 'Other possible action items', sub: 'None of these has to be done today.', tone: 'none', after: K.fit(['t5b', 't5', 't4'], 2), html: l.length ? l.map(group).join('') : '<p class="p-none ot-none">Nothing else right now.</p>' }; });
+
+// ---------- each line opens the place where it is done ----------
+const onPage = sel => queueMicrotask(() => { const f = document.querySelector(sel); if (f) { f.focus({ preventScroll: true }); f.scrollIntoView({ block: 'center' }); } });
+const bill = (n, sel) => { APP.leaf('bill', n); if (sel) K.land(sel); };
+const OPEN = {
+  // Asked already: the choice for what each chair answered. Still to ask: the button that writes to them.
+  chairs: n => { const b = M.bill(n); if (b.asked) return APP.verbs.answer(n); bill(n, '.p-move ~ .btn'); },        // the button stands under the line about the job
+  tell: n => APP.verbs.tellno(n),
+  going: id => { APP.leaf('hearing', id); K.land('[data-key=going]'); },
+  // Stands are set on the bill's own page: every member is shown, and the first one not written down is where the keyboard starts.
+  members: key => {
+    const [n, code] = key.split('|'), d = M.deciders(n), g = d && d.groups.find(x => x.code === code);
+    const m = g && g.members.find(x => M.legislator(x.id) && (!x.stance || !x.stance.v)); APP.open('bill', n);
+    // closing this panel folds everything (places.js watches it), so the members are unfolded after that
+    setTimeout(() => { d?.groups.forEach(x => K.open.add(`more:${n}|${x.code}`)); APP.draw(); if (m) onPage(`#v-bill :is([data-do=stance], [data-do=pnstand])[data-a="${CSS.escape(`${n}|${m.id}`)}"]`); }, 60);
+  },
+  points: n => bill(n, '.p-points [data-do=newpoint]'),
+  names: n => { K.open.add('name:' + n); bill(n, '.p-form input'); },
+  nolead: n => { K.open.delete('pos:' + n); K.open.add('lead:' + n); bill(n, '.p-pick [data-do=togglelead]'); },
+};
+APP.verbs['other-open'] = (k, id) => OPEN[k](id);

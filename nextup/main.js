@@ -9,6 +9,7 @@ import { practiceDay, practicePerson } from './practice.js';
 import { saveStore } from './keep.js';
 import './next.js';
 import './places.js';
+import './other.js';
 import './me.js';
 import './page.js';
 import './week.js';

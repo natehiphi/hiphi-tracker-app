@@ -5,7 +5,7 @@
 import { S as db, DEMO, SESSION_YEAR, SESSION_OVER, DEADLINES, DEADLINE_ROWS } from '../staff6/data.js';
 import { stopOf, diedish, draftHearing, canFirstApprove, canSecondApprove, filerOf, chairAskOf, askBy, isDecision, legNotesAll, codesOf, legsForSponsors, roomName, companionsOf } from '../staff6/model.js';
 import { stoppedAt, pathwayStops, hearingStream, isResolution } from '../stops.js';
-import { toT, toMs, dayT, now, dayOf, year, EOD, date } from './time.js';
+import { toT, toMs, dayT, now, dayOf, year, EOD, date, ymd, weekday, dayMonth, time } from './time.js';
 import { store, mine as own } from './keep.js';
 import { notFiledLine, OLD } from './reach.js';
 import { can } from './can.js';
@@ -106,7 +106,7 @@ function whyOf(b) {
 /** letters whose hearing was cancelled: somebody wrote them, and the committee can set the hearing again, so the bill still says where they are */
 function calledOff(raw) {
   const all = db.drafts?.[raw.id] || []; return all.map(d => ({ d, h: draftHearing(d) })).filter(({ d, h }) => h && h.status === 'cancelled' && (d.submitted_at || d.review_note || d.approved_at) && toT(h.scheduled_at) > now() - 14 * 24 && !all.some(x => x !== d && x.committee === d.committee && x.created_at > d.created_at && draftHearing(x)?.status !== 'cancelled'))
-    .map(({ d }) => ({ code: d.committee, doc: d.doc_url || '', state: d.approved_at ? 'The letter was approved' : 'The letter was started' }));
+    .map(({ d }) => ({ code: d.committee, doc: d.doc_url || '', state: d.approved_at ? 'The testimony was approved' : 'The testimony was started' }));
 }
 function pastOf(raw) {
   return (db.drafts?.[raw.id] || []).filter(d => d.status === 'filed').map(d => { const h = draftHearing(d), t = toT(d.filed_at || h?.scheduled_at || d.updated_at), y = h ? year(toT(h.scheduled_at)) : year(t); const p = [d.committee, String(y), nameOfId(d.submitted_by || d.filed_by || d.approved_by), null, dayOf(t) === 0, date(t)]; return Object.assign(p, { t, doc: d.doc_url || '', url: d.filed_url || '', draft: d, h, filer: nameOfId(d.filed_by || d.submitted_by || d.approved_by) }); }).sort((a, b) => b.t - a.t);
@@ -128,81 +128,131 @@ function hearingsOf(byId, Y) {
   const seen = {}; return [...g.values()].map(o => { seen[o.id] = (seen[o.id] || 0) + 1; if (seen[o.id] > 1) o.id += `-${seen[o.id]}`; return o; }).sort((a, b) => a.at - b.at);
 }
 
+// ---------- working days: weekends and the session calendar's days off do not count ----------
+const offs = () => new Set((db.sessionCal || []).flatMap(c => (c.off_days || []).map(d => String(d).slice(0, 10))));
+/** workday(d, n): the day that is n working days after day d (before it, when n is below 0); days as time.dayOf counts them */
+export const workday = (d, n) => { const off = offs(), step = Math.sign(n); for (let left = Math.abs(n), i = 0; left && i < 200; i++) { d += step; const t = d * 24 + 12, w = weekday(t); if (w !== 0 && w !== 6 && !off.has(ymd(t))) left--; } return d; };
+
+// ---------- "No testimony this time": a message on the bill, in fixed words the app reads back ----------
+export const NONE = 'No testimony this time', AFTER = 'Write the testimony after all';
+/** which hearing a message is about: its committee and its time, as they are written into the message */
+export const spotSay = h => { const t = toT(h.scheduled_at), x = dayMonth(t); return `${h.committee}, ${x.wd} ${x.n} ${x.month} ${time(t)}`; };
+/** null, or {who, at, why} when somebody has said this hearing gets none. The newest of the two messages counts. */
+export function noneFor(billId, h) {
+  const key = spotSay(h), l = (db.messages?.[billId] || []).filter(m => !m.deleted_at && [NONE, AFTER].some(w => String(m.body || '').startsWith(`${w}: ${key}.`))).sort((a, b) => String(a.created_at).localeCompare(String(b.created_at))), m = l.at(-1);
+  return m && m.body.startsWith(NONE) ? { who: nameOfId(m.advocate_id), at: toT(m.created_at), why: m.body.slice(`${NONE}: ${key}.`.length).trim(), m } : null;
+}
+
 // ---------- jobs ----------
 // When to hand a letter on, so the next person has time: the app's own times (staff6/steps.js handTime, copied so that its screens do not load with it).
-const HAND = { write: 12, fix: 12, approve: 4, second: 3 };
+const HAND = { write: 12, fix: 12, approve: 4, second: 3 }, CHOOSE = 12;      // a side, or a lead, for a hearing that is posted: in time for somebody to write
 const hst = ms => { const d = new Date(ms - 10 * HR); return { ymd: d.toISOString().slice(0, 10), h: d.getUTCHours(), m: d.getUTCHours() * 60 + d.getUTCMinutes() }; }, at = (ymd, h) => new Date(`${ymd}T${String(h).padStart(2, '0')}:00:00-10:00`).getTime();
 export function handTime(due, hours) {
   const t = due - hours * HR, c = hst(t);
   if (hours < 5) { const last = hours === 4 ? 18 : 19; if (c.h < 8) return at(hst(t - 24 * HR).ymd, last); return c.m > last * 60 ? at(c.ymd, last) : t; }
   return c.m <= 16 * 60 && c.h >= 8 ? t : at(hst(due - 24 * HR).ymd, 16);
 }
-const helpers = raw => { const cs = db.billCampaigns?.[raw.id] || []; return (db.advocates || []).filter(a => a.is_active !== false && Array.isArray(a.prefs?.coalitions) && a.prefs.coalitions.some(c => cs.includes(c))).map(a => a.id); };
 /** the line on a bill that says a letter was not filed: the staff app writes and reads the same one */
 export const missedTitle = d => notFiledLine(d.committee, draftHearing(d)?.scheduled_at);
-const missed = d => { if (db.v6NoFile?.has(String(d.id))) return true; const t = missedTitle(d); return [...(db.feed || []), ...(db.recentEvents || [])].some(e => e.bill_id === d.bill_id && e.title === t); };
+/** somebody said it did not go in: this visit, or the line on the bill, however old (db.noFiled: every such line of this session, read by live.js) */
+export const missed = d => { if (db.v6NoFile?.has(String(d.id))) return true; const t = missedTitle(d); return [...(db.noFiled || []), ...(db.feed || []), ...(db.recentEvents || [])].some(e => e.bill_id === d.bill_id && e.title === t); };
 const ASK_TODO = /^Ask (?:the chairs?|(?:Rep|Sen)\. .+?) for a hearing on (\S+)/;
 export const askTodo = raw => (db.todos?.[raw.id] || []).find(t => !t.done && ASK_TODO.test(t.title || '')) || null;
 const signOff = () => (db.advocates || []).filter(a => a.is_active !== false);
 /** who could approve this letter now, by id; who could give the second look */
 export const approvers = (d, h) => signOff().filter(a => canFirstApprove(a, d, h)).map(a => a.id), seconds = d => signOff().filter(a => canSecondApprove(a, d)).map(a => a.id);
-// The first draft of a letter stands with whoever sent it, else with the people who lead the bill or help its coalition.
-const writers = (d, b) => d?.submitted_by && active(d.submitted_by) ? [d.submitted_by] : uniq([...b.leadIds, ...helpers(b.raw)]);
+/** whose list testimony goes to when it is sent for approval: whoever approves, never the writer; near its deadline (near) the second lookers' too. The Send button names these people. */
+export function reads(d, h, near) {
+  const not = a => a.id !== d.submitted_by, pick = f => signOff().filter(a => f(a) && not(a)).map(a => a.id), rev = pick(a => a.is_reviewer), l = uniq([...pick(a => a.can_approve), ...(near ? rev : [])]);
+  if (l.length) return l; const stand = can.reviewersStandIn && rev.length ? rev : pick(a => a.is_admin); return stand.length ? stand : approvers(d, h);
+}
+// The first draft of a letter stands with whoever sent it, else with the people who lead the bill. Nobody else gets a job from a bill (Nate, 21 and 23 Dec).
+const writers = (d, b) => d?.submitted_by && active(d.submitted_by) ? [d.submitted_by] : uniq(b.leadIds);
 
 // Who asked for the change, and at which paragraph: known only for the words this person sent themself, and only while the letter still carries those words.
 const askedIn = d => { const n = store.note[d.id]; return n && (DEMO || n.text === d.review_note) ? n : null; };
 
 function jobsOf(bills, hearings) {
-  const out = [], T0 = now();
+  const out = [], tell = [], T0 = now(), today = dayOf(T0);
+  const everyone = () => signOff().map(a => a.id);
+  // Who settles what has nobody: whoever approves; admins only when nobody does.
+  const deciders = () => { const l = signOff().filter(a => a.can_approve).map(a => a.id); return l.length ? l : signOff().filter(a => a.is_admin).map(a => a.id); };
   const add = (b, kind, who, more) => {
-    // A letter that nobody would write: somebody who can approve chooses who does. Whoever is chosen leads the bill, and the letter is theirs.
-    if (!who.length && /^(write|fix)$/.test(kind)) { kind = 'assign'; who = approvers(null, more.h); if (!who.length) who = signOff().filter(a => a.is_admin).map(a => a.id); }
+    // Testimony to write, or a chair to ask, on a bill nobody leads: the one thing to do is choose who leads it. Said once for a bill.
+    if (!who.length && !more.done && /^(write|fix|ask|vote)$/.test(kind)) { if (out.some(j => !j.done && j.kind === 'assign' && j.b === b)) return null; more = { ...more, forAsk: /^(ask|vote)$/.test(kind) ? kind : null }; kind = 'assign'; who = deciders(); }
     const j = Object.assign({ id: '', bill: b.number, b, kind, ids: who, team: null, cap: null, approved: null, comment: null, done: null, soon: false, behind: false, late: false }, more);
     if (!j.done) { const g0 = store.given[j.id], g = g0 && g0.kind === kind ? g0 : store.given['next:' + j.id], s = store.begun[j.id]; if (can.give && g && (g.kind === kind || (g.kind === 'file' && kind === 'late'))) { j.ids = [g.to]; j.gave = nameOfId(g.by); } else if (can.begin && s && s.kind === kind) j.ids = [s.by];
       // Taken on for a teammate: on the real tracker the database keeps it with them too, so it is with both, and every screen says so.
       // It holds through the steps that follow: a letter that is made gets its own id, and one to file can turn late. Approving stays with whoever may.
       else if (!can.give && db.me && /^(write|fix|file|late|check|ask|vote)$/.test(kind) && (own().cover?.[j.id] || (j.h && own().cover?.['new-' + j.h.id])) && j.ids.length && !j.ids.includes(db.me.id)) { j.ids = [...j.ids, db.me.id]; j.cover = true; } }
+    // Whose list it is (ids) is one thing, who may do it (may) another.
+    j.may = /^(position|assign)$/.test(kind) ? everyone() : uniq([...j.ids, ...(more.may || [])]);
+    // Testimony more than three working days off waits under Later.
+    j.later = !j.done && kind === 'write' && !!j.h && !j.late && dayOf(toT(j.h.scheduled_at)) > workday(today, 3);
     // Nobody is behind on what could not have been done: a hearing posted after the time to hand a letter on, or after the Capitol's deadline.
     const up = j.h && (j.h.notice_posted_at || j.h.created_at) ? toT(j.h.notice_posted_at || j.h.created_at) : -1e9, dl = j.h?.testimony_deadline ? toT(j.h.testimony_deadline) : j.cap;
-    if (HAND[kind] && !j.done && !j.late) { const t = toT(handTime(toMs(j.cap), HAND[kind])); if (t > T0) j.team = t; else if (up < t) { const came = j.kind === 'fix' ? j.comment?.at : j.kind === 'approve' ? toT(j.d?.submitted_at) : j.kind === 'second' ? toT(j.d?.approved_at) : null; j.behind = true; j.missed = came > t ? null : t; } }
-    if (j.late && !j.done && HAND[kind] && up < dl) j.behind = true;                      // the Capitol's own deadline has passed, and it is still taken until the hearing
+    const hand = HAND[kind] || (/^(position|assign)$/.test(kind) && j.h ? CHOOSE : 0);
+    if (hand && !j.done && !j.late) { const t = toT(handTime(toMs(j.cap), hand)); if (t > T0) j.team = t; else if (up < t) { const came = j.kind === 'fix' ? j.comment?.at : j.kind === 'approve' ? toT(j.d?.submitted_at) : j.kind === 'second' ? toT(j.d?.approved_at) : null; j.behind = true; j.missed = came > t ? null : t; } }
+    if (j.late && !j.done && hand && up < dl) j.behind = true;                      // the Capitol's own deadline has passed, and it is still taken until the hearing
     if (!j.done && kind === 'file' && j.cap - T0 < 2 && j.cap > T0) j.behind = false;
     j.any = !j.done && j.ids.length > 1; j.by = j.byId ? nameOfId(j.byId) : j.ids.length ? nameOfId(j.ids[0]) : b.leads[0] || null; j.nudged = store.nudged[j.id] === kind; out.push(j); return j;
   };
   const upOf = new Map(); hearings.filter(h => !h.cancelled).forEach(h => h.rows.forEach(r => { if (!upOf.has(r.bill_id)) upOf.set(r.bill_id, []); upOf.get(r.bill_id).push([h, r]); }));
   bills.forEach(b => {
     const raw = b.raw, ds = (db.drafts?.[b.id] || []).filter(d => d.status !== 'cancelled'), mon = b.position === 'm'; let open = 0;
+    const deciding = () => b.leadIds.filter(active).length ? [b.leadIds.filter(active)[0]] : deciders(), filer = d => { const id = filerOf(d); return id && active(id) ? [id] : deciding(); };
     ds.forEach(d => {
       const h = draftHearing(d); if (!h || h.status === 'cancelled') return; const start = toT(h.scheduled_at), cap = h.testimony_deadline ? toT(h.testimony_deadline) : start - 24;
       const from = { d, h, code: d.committee, start, doc: d.doc_url || '', approved: d.approved_by ? nameOfId(d.approved_by) : null, byId: d.submitted_by && active(d.submitted_by) ? d.submitted_by : b.leadIds[0] || null, sent: d.submitted_at ? toT(d.submitted_at) : null, seen: d.second_approved_by ? nameOfId(d.second_approved_by) : null };
       if (d.status === 'filed') { if (start > T0 - 8 * 24) add(b, 'file', [d.filed_by || d.submitted_by].filter(Boolean), { ...from, id: d.id, cap, done: 'Filed', at: toT(d.filed_at || h.scheduled_at) }); return; }
-      if (b.position == null || (mon && !d.submitted_at && !d.review_note) || start < T0 - (d.status === 'approved' ? 168 : 48)) return; open++;      // a letter that was approved is asked about for a week: did it go in?
+      if (b.position == null || (mon && !d.submitted_at && !d.review_note)) return;
+      // Asked about for a week. After that it is on nobody's list, and the bill's page keeps the question, with both answers.
+      if (d.status === 'approved' && start < T0 - 168) { if (b.year === YEAR() && !missed(d) && !db.noFiledUnread) add(b, 'check', [], { ...from, id: d.id, cap: start + 48, over: true, old: true, may: uniq([...filer(d), ...b.leadIds, ...deciders(), ...signOff().filter(a => a.is_admin).map(a => a.id)]) }); return; }
+      // Only testimony for a hearing still ahead stands in for asking a chair: one that is over must not hide that the bill needs its next hearing, or its vote.
+      if (start < T0 - (d.status === 'approved' ? 168 : 48)) return; if (start > T0) open++;
       const late = cap <= T0, over = start <= T0, note = askedIn(d), keep = { ...from, id: d.id, cap: late ? start : cap, late: late && !over, over, asked: note && d.status !== 'draft' ? { ...note, at: toT(note.at) } : null, wrote: store.wrote[d.id] ?? madeFor(d, b) };
-      if (over) { if (d.status === 'approved' && !missed(d)) add(b, 'check', [filerOf(d)].filter(Boolean), { ...keep, cap: Math.max(start + 48, T0 + 12) }); return; }           // the hearing has begun and nobody said whether it was filed
+      if (d.status === 'draft' && !d.review_note && noneFor(b.id, h)) return;
+      if (over) { if (d.status === 'approved' && !missed(d)) add(b, 'check', filer(d), { ...keep, cap: Math.max(start + 48, T0 + 12) }); return; }           // the hearing has begun and nobody said whether it was filed
       if (d.status === 'draft') add(b, d.review_note ? 'fix' : 'write', writers(d, b), { ...keep, ready: !d.submitted_at && !d.review_note && !store.words[d.id], comment: d.review_note ? { by: note?.by || '', para: note?.para ?? null, text: d.review_note, at: note?.at != null ? toT(note.at) : toT(d.updated_at || d.approved_at || Date.now()) } : null });
-      else if (d.status === 'review') { const l = approvers(d, h), o = l.filter(p => p !== d.submitted_by); add(b, 'approve', o.length ? o : l, { ...keep, fixed: !!note, alsoOwn: o.length > 0 && o.length < l.length }); }
-      else if (d.status === 'second_review') add(b, 'second', seconds(d), keep);
-      else if (d.status === 'approved') add(b, late ? 'late' : 'file', [filerOf(d)].filter(x => x && active(x)), keep);
+      else if (d.status === 'review') {
+        // The approver's list; in the last six hours the second lookers' too. Never the writer's.
+        const may = approvers(d, h), w = d.submitted_by, ids = reads(d, h, !!h.testimony_deadline && toT(h.testimony_deadline) - T0 <= 6);
+        add(b, 'approve', ids, { ...keep, may, fixed: !!note, alsoOwn: may.includes(w) && !ids.includes(w) }); }
+      else if (d.status === 'second_review') { const s = seconds(d), o = s.filter(x => x !== d.submitted_by); add(b, 'second', o.length ? o : s, { ...keep, may: o.length ? o : s }); }
+      else if (d.status === 'approved') add(b, late ? 'late' : 'file', filer(d), keep);
     });
     if (b.stage !== 'second' && !upOf.has(b.id)) return;
     // A hearing with no letter yet. With no position, choosing one comes first.
+    const met = new Set();
     (upOf.get(b.id) || []).filter(([, r]) => toT(r.scheduled_at) > T0).forEach(([h, r]) => {
+      // one meeting posted twice is one job
+      const one = `${r.committee}@${r.scheduled_at}`; if (met.has(one)) return; met.add(one);
+      if (b.position != null && noneFor(b.id, r)) { open++; return; }
       if (mon || (b.position != null && (ds.some(d => d.committee === r.committee && (d.hearing_id === r.id || !h.decision || d.status !== 'filed')) || (h.decision && ds.some(d => d.committee === r.committee))))) return;
       if (b.position == null && out.some(j => j.id === `position-${b.id}`)) return;       // one choice for the bill, however many hearings it has
-      const cap = h.due, late = cap <= T0, admins = signOff().filter(a => a.is_admin).map(a => a.id); open++;
-      if (b.position == null) add(b, 'position', b.leadIds.length ? b.leadIds : admins, { id: `position-${b.id}`, h: r, cap: late ? h.at : cap, late, code: r.committee });
+      const cap = h.due, late = cap <= T0; open++;
+      if (b.position == null) add(b, 'position', b.leadIds.length ? b.leadIds : deciders(), { id: `position-${b.id}`, h: r, cap: late ? h.at : cap, late, code: r.committee });
       else add(b, 'write', writers(null, b), { id: `new-${r.id}`, h: r, cap: late ? h.at : cap, late, code: r.committee, nodoc: true, ready: true });
     });
     // No hearing, and we want one: somebody has to ask the chair. More than a week off, it waits in Ahead, Bills and Week.
     const s = stands(b); if (!/^(needs|heard|open)$/.test(s) || !b.gate) return; b.needs = b.gate.t; if (open || s === 'open') return;
     const vote = s === 'heard', todo = askTodo(raw), a = b.askT, who = todo?.assignee_id && active(todo.assignee_id) ? [todo.assignee_id] : b.leadIds;
-    const j = { id: `ask-${b.id}-${b.at.join('-')}`, code: b.code, cap: b.gate.t, team: a.notice ? a.t : null, gone: a.passed, gave: todo && !b.leadIds.includes(todo.assignee_id) ? true : null, todo };
-    if (b.asked || b.promised || b.refused) add(b, vote ? 'vote' : 'ask', [b.ask.byId].filter(Boolean), { ...j, done: b.promised ? 'Promised' : b.refused ? 'Refused' : 'Asked', at: b.ask.last, byId: b.ask.byId });
-    // A chair said no, and the bill can still stop: that is somebody's to pass on, whoever leads it or asked, until the team has been told on the bill.
-    if (b.refused) { const no = Math.max(...b.ask.no.map(id => b.ask.each[id].at)), ids = uniq([...b.leadIds, b.ask.byId]).filter(x => x && active(x)); if (!(db.messages?.[b.id] || []).some(m => !m.deleted_at && toT(m.created_at) >= no && (ids.includes(m.advocate_id) || /said no/i.test(m.body || '')))) add(b, 'no', ids, { id: `no-${b.id}-${b.at.join('-')}`, code: b.code, cap: b.gate.t, byId: b.ask.byId }); }
-    if (!(b.asked || b.promised || b.refused)) add(b, vote ? 'vote' : 'ask', who, { ...j, soon: dayOf(a.notice ? a.t : b.gate.t) >= 7 });
+    // the last day to ask: the notice has to go up by then
+    const last = a.notice ? a.t : b.gate.t, days = dayOf(last) - today;
+    const j = { id: `ask-${b.id}-${b.at.join('-')}`, code: b.code, cap: b.gate.t, team: a.notice ? a.t : null, gone: a.passed, gave: todo && !b.leadIds.includes(todo.assignee_id) ? true : null, todo, may: everyone() };
+    // We asked and nothing is posted: it comes back once, two working days before the last day. A refusal never does.
+    const back = workday(dayOf(last), -2), again = !b.refused && (b.asked || b.promised) && !a.passed && today >= back && dayOf(b.ask.last) < back ? { word: b.ask.answer || 'asked', at: b.ask.last, by: b.ask.by, byId: b.ask.byId } : null;
+    // A vote is asked for from 8 AM the working day after the hearing, never on the day.
+    const early = vote && b.heard && T0 < workday(dayOf(b.heard.at), 1) * 24 + 8;
+    const done = (b.asked || b.promised || b.refused) && !again;
+    if (done) add(b, vote ? 'vote' : 'ask', [b.ask.byId].filter(Boolean), { ...j, done: b.promised ? 'Promised' : b.refused ? 'Refused' : 'Asked', at: b.ask.last, byId: b.ask.byId });
+    // A chair said no, and the bill can still stop: not a job any more. It is kept for the quiet list and the panel until the team has been told on the bill.
+    if (b.refused) { const no = Math.max(...b.ask.no.map(id => b.ask.each[id].at)), ids = uniq([...b.leadIds, b.ask.byId]).filter(x => x && active(x)); if (!(db.messages?.[b.id] || []).some(m => !m.deleted_at && toT(m.created_at) >= no && (ids.includes(m.advocate_id) || /said no/i.test(m.body || '')))) tell.push({ id: `no-${b.id}-${b.at.join('-')}`, bill: b.number, b, kind: 'no', ids, may: everyone(), code: b.code, cap: b.gate.t, byId: b.ask.byId, by: nameOfId(b.ask.byId), done: null, soon: false, late: false, team: null }); }
+    if (!done && !(b.refused) && !early) add(b, vote ? 'vote' : 'ask', again && !who.length ? [again.byId].filter(active) : who, { ...j, again, soon: !again && days > 7 });
   });
-  return out;
+  // One meeting listed twice gives one job.
+  const seen = new Set(), jobs = out.filter(j => { if (j.done || !j.h) return true; const k = `${j.b.id}|${j.kind}|${j.code}|${j.h.scheduled_at}`; return seen.has(k) ? false : !!seen.add(k); });
+  return { jobs, tell };
 }
 /** Where a bill stands. needs: no hearing, and it stops without one. set: a hearing is coming. heard: it had one, and no vote is recorded. open: we have no position yet. quiet: we oppose it, so no hearing is good
  *  news. watch: we only monitor it. new: no committee yet. floor: through its committees, waiting for the full House or Senate. final: in its last talks. governor, law, stopped: as they say. */
@@ -222,10 +272,10 @@ export function build() {
   people(); capitol(); const y = YEAR(), byId = new Map(), find = (n, yr) => { const k = String(n).replace(/\s/g, '').toUpperCase(); return (db.bills || []).find(x => x.bill_number === k && +x.session_year === +yr) ? byId.get((db.bills || []).find(x => x.bill_number === k && +x.session_year === +yr).id)?.number || null : null; };
   const bills = (db.bills || []).filter(b => b.tracked !== false).map(raw => billOf(raw, y, find)); bills.forEach(b => byId.set(b.id, b));
   const hearings = hearingsOf(byId, y); coming = new Map(); hearings.forEach(h => { if (!h.cancelled && h.at > now()) h.rows.forEach(r => coming.set(r.bill_id, true)); });
-  const jobs = jobsOf(bills, hearings), notes = legNotesAll().map(n => noteOf(n, byId)), stances = {}, messages = []; let k = 0;
+  const { jobs, tell } = jobsOf(bills, hearings), notes = legNotesAll().map(n => noteOf(n, byId)), stances = {}, messages = []; let k = 0;
   (db.stances || []).forEach(s => { const b = byId.get(s.bill_id); if (b && STANCE[s.stance]) stances[`${b.number}|${s.legislator_id}`] = { v: STANCE[s.stance], who: nameOfId(s.updated_by), at: toT(s.updated_at || Date.now()) }; });
   Object.values(db.messages || {}).flat().filter(m => !m.deleted_at && byId.has(m.bill_id)).sort((a, b) => String(a.created_at).localeCompare(String(b.created_at))).forEach(m => messages.push({ id: String(m.id), raw: m, n: k++, bill: byId.get(m.bill_id).number, billId: m.bill_id, who: nameOfId(m.advocate_id), to: named(m.body || ''), at: toT(m.created_at), text: String(m.body || '') }));
-  return { year: y, over: SESSION_OVER, bills, byId, byKey: new Map(bills.map(b => [b.number, b])), hearings, jobs, notes, stances, messages, gates: gatesOf() };
+  return { year: y, over: SESSION_OVER, bills, byId, byKey: new Map(bills.map(b => [b.number, b])), hearings, jobs, tell, notes, stances, messages, gates: gatesOf() };
 }
 // The session's deadlines in order, one for each step: the days on the line at the top of Bills and in Help.
 const RULE = { first_triple: 'a bill sent to three committees must be through the first one', second_triple: 'a bill sent to three committees must be through the first one', first_lateral: 'every bill must reach its last committee', second_lateral: 'every bill must reach its last committee', first_decking: 'every bill must be through its last committee', second_decking: 'every bill must be through its last committee', first_crossover: 'the full House or Senate must have voted', second_crossover: 'the full House or Senate must have voted', final_decking: 'House and Senate must agree on one version' };
