@@ -41,7 +41,8 @@ def whose(p):
     for who in PEOPLE:
         pg, errs = practice(b, who); d = pg.evaluate(DATA)
         unfold(pg); seen = set(pg.evaluate(SHOWN)); ok(seen <= set(d['theirs']), f'{who}: Deadlines, Yours holds only their bills', sorted(seen - set(d['theirs']))[:8])
-        press(pg, PICK % 'issue'); ok(pg.evaluate(f"[...document.querySelectorAll('#v-bills .pick [aria-pressed=true]')].map(x => x.dataset.a).join()") == 'issue,mine', f'{who}: By issue opens on Yours')
+        press(pg, PICK % 'issue'); asked = pg.evaluate("""() => { const M = window.__nextup.M; return [...document.querySelectorAll('#v-bills .ln')].map(x => [M.bill(x.dataset.b || x.dataset.a), x.innerText.replace(/\\s+/g, ' ')]).filter(([b]) => b && b.asked && !b.promised && !b.refused && !M.hearingsOf(b.number).length).map(([b, t]) => [b.number, /Asked, no answer yet/.test(t), /Needs a/.test(t)]); }"""); print(f'    {who}: asked and unanswered, By issue: {len(asked)}'); ok(all(a and not n for _, a, n in asked), f'{who}: By issue says when the chair has been asked', asked)
+        ok(pg.evaluate(f"[...document.querySelectorAll('#v-bills .pick [aria-pressed=true]')].map(x => x.dataset.a).join()") == 'issue,mine', f'{who}: By issue opens on Yours')
         names = set(pg.evaluate("[...document.querySelectorAll('#v-bills .bl-issue .lab h2, #v-bills .bl-gone .bl-iss b')].map(x => x.textContent.trim())")) - {'No issue yet'}
         ok(set(d['issues']) | set(d['ownedIssues']) <= names, f'{who}: every issue they lead on, follow on or own is there', sorted((set(d['issues']) | set(d['ownedIssues'])) - names)[:5])
         ok(names <= set(d['issues']) | set(d['ownedIssues']) | set(pg.evaluate("t => { const M = window.__nextup.M; return M.bills().filter(b => t.includes(b.number)).flatMap(b => b.issues.map(i => i.name)); }", d['theirs'])), f'{who}: and no other issue', sorted(names - set(d['issues']) - set(d['ownedIssues']))[:5])
@@ -113,7 +114,9 @@ def search(p):
                   return [...document.querySelectorAll('#find-list [role=option]')].map(e => { const title = e.querySelector('.s-t').textContent.trim(), num = (title.match(/\\b[HS][BCR]{1,2} \\d+$/) || [])[0], sub = e.querySelector('.s-n')?.textContent.trim() || '';
                     return issues.has(title) && !num ? { issue: title, right: sub === issues.get(title) } : num && byName.has(num) ? { bill: num, mine: M.yoursBill(byName.get(num)) } : { other: title }; }); }""", q)
                 iss = [i for i, x in enumerate(r) if 'issue' in x]; bills = [i for i, x in enumerate(r) if 'bill' in x]
-                if q in ('e-cigarette', 'school meals'): ok(iss and bills and max(iss) < min(bills), f'{who} {w} search "{q}": the issue stands above its bills', r[:5])
+                if q in ('e-cigarette', 'school meals'):
+                    alive = pg.evaluate("l => { const M = window.__nextup.M; return l.map(n => M.billsOn(n).some(b => b.stage !== 'stopped')); }", [r[i]['issue'] for i in iss]); up = [i for i, a in zip(iss, alive) if a]; low = [i for i, a in zip(iss, alive) if not a]
+                    ok(up and bills and max(up) < min(bills) and (not low or min(low) > max(bills)), f'{who} {w} search "{q}": an issue with something alive stands above the bills, one with nothing alive below', r)
                 ok(all(r[i]['right'] for i in iss), f'{who} {w} search "{q}": each issue says how it stands', [r[i] for i in iss][:3])
                 mine = [r[i]['mine'] for i in bills if r[i]['bill'] != q]; ok(mine == sorted(mine, reverse=True), f'{who} {w} search "{q}": your own bills come first', [r[i] for i in bills][:8])
                 if q == 'HB 756': ok(bills and r[bills[0]]['bill'] == 'HB 756', f'{who} {w} search: the number asked for is first', r[:3])

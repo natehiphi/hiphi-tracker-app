@@ -52,7 +52,7 @@ function listHtml() {
 }
 APP.views.legislators = { draw(el) {
   if (me !== M.me()) { me = M.me(); by = 'name'; chamber = ''; q = ''; }
-  if (!$('.pg', el)) { el.innerHTML = `<div class="pick" role="group" aria-label="How to look through them">${[['name', 'By name'], ['island', 'By island']].map(([k, t]) => `<button type="button" data-of="by" ${does('lgby', k)}>${t}</button>`).join('')}<i></i>${chambers()}</div><div class="lg-find"><svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><circle cx="8.600" cy="8.600" r="5.800" fill="none" stroke="currentColor" stroke-width="2.400"/><path d="m13 13 4.400 4.400" stroke="currentColor" stroke-width="2.400" stroke-linecap="round"/></svg><input type="text" id="lg-q" aria-label="Find a legislator by name, island, town or committee" placeholder="Name, town or committee" autocomplete="off" spellcheck="false"></div><div class="pg lg"></div>`;
+  if (!$('.pg', el)) { el.innerHTML = `<h1 class="lg-title">Legislators</h1><div class="pick" role="group" aria-label="How to look through them">${[['name', 'By name'], ['island', 'By island']].map(([k, t]) => `<button type="button" data-of="by" ${does('lgby', k)}>${t}</button>`).join('')}<i></i>${chambers()}</div><div class="lg-find"><svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><circle cx="8.600" cy="8.600" r="5.800" fill="none" stroke="currentColor" stroke-width="2.400"/><path d="m13 13 4.400 4.400" stroke="currentColor" stroke-width="2.400" stroke-linecap="round"/></svg><input type="text" id="lg-q" aria-label="Find a legislator by name, island, town or committee" placeholder="Name, town or committee" autocomplete="off" spellcheck="false"></div><div class="pg lg"></div>`;
     $('.pg', el).addEventListener('scroll', () => el.classList.toggle('pg-above', $('.pg', el).scrollTop > 2), { passive: true });
     $('#lg-q').addEventListener('input', ev => { q = ev.target.value; $('.pg', el).scrollTop = 0; APP.draw(); clearTimeout(timer); timer = setTimeout(() => APP.say(few(M.findLegs(chamber, q).length, 'person', 'people')), 500); });
     $('#lg-q').addEventListener('keydown', ev => { if (ev.key === 'Escape' && q) { ev.preventDefault(); APP.verbs.lgclear(); } }); }
@@ -70,14 +70,15 @@ const chambers = () => [['', 'Both'], ['Senate', 'Senate'], ['House', 'House']].
 // Those that hold a bill you lead or follow come first, under their own heading.
 function committees() {
   const ours = M.bills().filter(b => b.stage === 'second' && b.position !== 'm'), yours = M.bills().filter(b => b.stage === 'second' && (M.isLead(b) || M.follows(b))), hs = M.hearings().filter(h => h.bills.some(n => M.bill(n))).sort((a, b) => a.at - b.at);
-  const all = M.committees().filter(c => c.members.length && (!chamber || c.chamber === chamber)).map(c => ({ c, n: ours.filter(b => b.at.includes(c.code)).length, y: yours.filter(b => b.at.includes(c.code)).length, k: ours.filter(b => b.at.includes(c.code) && (M.isLead(b) || M.follows(b))).length, h: hs.find(h => h.by.includes(c.code)) })).sort((a, b) => b.y - a.y || b.n - a.n || !!b.h - !!a.h || (a.c.full < b.c.full ? -1 : 1));
+  const all = M.committees().filter(c => c.members.length && (!chamber || c.chamber === chamber)).map(c => ({ c, n: ours.filter(b => b.at.includes(c.code)).length, y: yours.filter(b => b.at.includes(c.code)).length, k: ours.filter(b => b.at.includes(c.code) && (M.isLead(b) || M.follows(b))).length, h: hs.find(h => h.by.includes(c.code)), my: hs.find(h => h.by.includes(c.code) && h.bills.some(n => { const b = M.bill(n); return b && (M.isLead(b) || M.follows(b)); })) })).sort((a, b) => b.y - a.y || b.n - a.n || !!b.h - !!a.h || (a.c.full < b.c.full ? -1 : 1));
   if (!all.length) return none(NOTYET);
   const tail = t => { const w = t.split(' '), z = w.pop(); return `${esc(w.join(' '))} <span class="nb">${esc(z)}${line('next', 20)}</span>`; };     // the arrow never stands alone
-  const row = ({ c, n, y, k, h }) => { const chair = M.legislator(c.chairId), on = opened.has(c.code);
+  const row = ({ c, n, y, k, h: any, my }) => { const h = y ? my : any;      // beside your bills stands the hearing with one of them, not the committee's next one
+     const chair = M.legislator(c.chairId), on = opened.has(c.code);
     return `<section class="lg-com${n || y ? '' : ' idle'}"><h3><button type="button" class="lg-cname" ${does('leaf', 'committee', c.code)}>${tail(c.full)}</button></h3>
       <p class="lg-chair">${chair ? `Chair <button type="button" class="lg-link" ${does('page', 'legislator', chair.id)}>${esc(chair.name)}</button>` : 'Chair not listed yet'}</p>
-      ${h ? `<button type="button" class="lg-hear" ${does('leaf', 'hearing', h.id)}><span>Next hearing</span> <b>${esc(M.when(h.at))}</b></button>` : '<p class="lg-hear none">No hearing set</p>'}
-      <p class="lg-n">${n ? `<b>${n}</b> <span>of our bills</span>` : '<span>None of our bills</span>'}${k ? ` <span class="lg-yours">${k} yours</span>` : ''}</p>
+      ${h ? `<button type="button" class="lg-hear" ${does('leaf', 'hearing', h.id)}><span>${y ? 'Your next hearing' : 'Next hearing'}</span> <b>${esc(M.when(h.at))}</b></button>` : `<p class="lg-hear none">${y && any ? 'No hearing on yours' : 'No hearing set'}</p>`}
+      <p class="lg-n">${n ? `<b>${n}</b> <span>of our bills</span>` : '<span>None of our bills</span>'}${k ? ` <span class="lg-yours">${k} yours</span>` : y ? ` <span class="lg-yours">${y} you monitor</span>` : ''}</p>
       <button type="button" class="lg-mem" aria-expanded="${on}" ${does('lgcom', c.code)}>${few(c.members.length, 'member')}${line('down', 20)}</button>
       ${on ? `<ul class="lg-who">${c.members.map(id => { const l = M.legislator(id), role = c.chairId === id ? 'Chair' : c.vice === id ? 'Vice chair' : ''; return l ? `<li><button type="button" class="lg-link" ${does('page', 'legislator', id)}>${esc(l.name)}</button>${role ? ` <span>${role}</span>` : ''}</li>` : ''; }).join('')}</ul>` : ''}</section>`; };
   const part = (title, l) => l.length ? `<section class="lg-group"><div class="lab"><h2>${title}</h2></div><div class="lg-coms">${l.map(row).join('')}</div></section>` : '', mine = all.filter(x => x.y), rest = all.filter(x => !x.y);
@@ -86,7 +87,7 @@ function committees() {
 let said = '';
 APP.views.committees = { draw(el) {
   if (me !== M.me()) { me = M.me(); by = 'name'; chamber = ''; q = ''; }
-  if (!$('.pg', el)) { el.innerHTML = `<h1 class="sr">Committees</h1><div class="pick" role="group" aria-label="Which chamber">${chambers()}</div><div class="pg lg"></div>`;
+  if (!$('.pg', el)) { el.innerHTML = `<h1 class="lg-title">Committees</h1><div class="pick" role="group" aria-label="Which chamber">${chambers()}</div><div class="pg lg"></div>`;
     $('.pg', el).addEventListener('scroll', () => el.classList.toggle('pg-above', $('.pg', el).scrollTop > 2), { passive: true }); }
   $$('.pick button', el).forEach(b => b.setAttribute('aria-pressed', chamber === (b.dataset.a || '')));
   const html = (APP.phone.matches ? `<div class="pick" role="group" aria-label="Which chamber">${$('.pick', el).innerHTML}</div>` : '') + committees(), box = $('.pg', el); if (html === said && box.innerHTML) return; said = html;

@@ -7,7 +7,7 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 from playwright.sync_api import sync_playwright
 import fake_supa
 from fake_supa import RPC
-from nextup_live import Page, ok, res, quiet, lead, by, fresh, ONLY
+from nextup_live import Page, ok, res, quiet, lead, by, fresh, ONLY, BASE, SHOTS
 
 NID = str(uuid.uuid4())
 def new_bill(like=None, n=9001): return {'id': NID, 'bill_number': f'HB{n}', 'chamber': 'House', 'title': 'RELATING TO SAFETY.', 'description': 'Requires drivers to stop for people.', 'introduced_at': None, 'companions': [], 'matches': [{'campaign_id': None, 'name': 'x', 'terms': ['safety']}], 'lookalike': {'id': like} if like else None}
@@ -69,7 +69,7 @@ def test(f): T[f.__name__] = f; return f
 def card_and_monitor(p):
     for w, h in ((1440, 900), (390, 844)):
         t = sorter(p, setup_new, w, h); a, b = t.x; s = t.text('#leaf'); kv = first(t, 'KV'); t.shot(f'live-card-{w}')
-        ok(a['name'] in s and f'{kv} leads it, who has this issue' in s, f'{w}: the card says the issue and who would lead it', s[:600]); ok(not t.rec.rpcs or not calls(t), f'{w}: nothing saved by looking')
+        ok(a['name'] in s and f'Lead: {kv}, who has this issue' in s, f'{w}: the card says the issue and who would lead it', s[:600]); ok(not t.rec.rpcs or not calls(t), f'{w}: nothing saved by looking')
         t.press('#leaf [data-do=sort][data-b=watch]', 1600); c = calls(t)
         ok(len(c) == 1 and c[0]['p_position'] == 'monitor' and c[0]['p_issue'] == a['id'] and c[0]['p_lead'] == by(t.rec, 'KV')['id'] and c[0]['p_issue_via'] == 'suggested', f'{w}: Monitor it is one save with what the card shows', c)
         ok(f'{kv} leads it' in t.said(), f'{w}: and it says who leads it', t.said()); t.press('#undo [data-do=undo]', 1600); ok(len(calls(t, 'triage_track_team_undo')) == 1, f'{w}: Undo takes it back', t.said()); t.done(f'card {w}')
@@ -77,13 +77,13 @@ def card_and_monitor(p):
 @test
 def change_on_the_card(p):
     t = sorter(p, setup_new); a, b = t.x; t.press('#leaf [data-do=newchange]', 500); t.press('#leaf [data-do=newothers]', 500); t.pg.select_option('#leaf [data-newissue]', b['id']); t.pg.wait_for_timeout(600); s = t.text('#leaf')
-    ok(f"{first(t, 'KR')} leads it, who has this issue" in s, 'another issue changes who would lead it', s[:700]); t.press('#leaf [data-do=sort][data-b=watch]', 1600); c = calls(t)
+    ok(f"Lead: {first(t, 'KR')}, who has this issue" in s, 'another issue changes who would lead it', s[:700]); t.press('#leaf [data-do=sort][data-b=watch]', 1600); c = calls(t)
     ok(len(c) == 1 and c[0]['p_issue'] == b['id'] and c[0]['p_lead'] == by(t.rec, 'KR')['id'] and c[0]['p_issue_via'] == 'changed', 'and that is what is saved', c); t.done('change on card')
 
 @test
 def no_guess_and_nobody(p):
-    t = sorter(p, lambda rec: setup_new(rec, 'KV', False)); a, b = t.x; s = t.text('#leaf'); ok('You would lead it' in s and 'who has this issue' not in s, 'an owner who is no longer active is nobody', s[:600])
-    t.press('#leaf [data-do=sort][data-b=skip]', 1500); s = t.text('#leaf'); ok('No issue yet. You would lead it.' in s, 'no guess is said plainly', s[:600]); t.press('#leaf [data-do=sort][data-b=watch]', 1600); c = calls(t)
+    t = sorter(p, lambda rec: setup_new(rec, 'KV', False)); a, b = t.x; s = t.text('#leaf'); ok('Lead: You' in s and 'who has this issue' not in s, 'an owner who is no longer active is nobody', s[:600])
+    t.press('#leaf [data-do=sort][data-b=skip]', 1500); s = t.text('#leaf'); ok('Issue: None yet Lead: You' in ' '.join(s.split()), 'no guess is said plainly', s[:600]); t.press('#leaf [data-do=sort][data-b=watch]', 1600); c = calls(t)
     ok(len(c) == 1 and c[0]['p_issue'] is None and c[0]['p_lead'] == t.rec.me['id'] and c[0]['p_issue_via'] == 'staff', 'no issue: you lead it, and the lead is sent', c); t.done('no guess')
 
 @test
@@ -92,10 +92,10 @@ def no_guess_goes_to_the_coalition(p):
     def setup(rec, active=True):
         x = setup_new(rec); c = rec.data['campaigns'][0]; c.update(owner_id=by(rec, 'RK')['id'], name='Test Coalition'); by(rec, 'RK')['is_active'] = active
         RPC['triage_queue'] = lambda body, r: [{**new_bill(None, 9002), 'id': str(uuid.uuid4()), 'title': 'RELATING TO ZEBRAS.', 'description': 'Zebras.', 'matches': [{'campaign_id': c['id'], 'name': 'Test Coalition', 'terms': ['zebras']}]}]; return x
-    t = sorter(p, setup); rk = first(t, 'RK'); s = t.text('#leaf'); ok(f'No issue yet. {rk} leads it, who runs Test Coalition.' in s, 'no guess: whoever runs the coalition leads it', s[:600])
+    t = sorter(p, setup); rk = first(t, 'RK'); s = t.text('#leaf'); ok(f'Issue: None yet Lead: {rk}, who runs Test Coalition' in ' '.join(s.split()), 'no guess: whoever runs the coalition leads it', s[:600])
     t.press('#leaf [data-do=sort][data-b=work]', 900); on = t.pg.locator('#leaf [data-do=newwho][aria-pressed=true]').inner_text(); ok(on == f'{rk}, who runs Test Coalition', 'and Work on it says the same', on)
     t.press('#leaf [data-do=sortnext]', 1700); c = calls(t); ok(len(c) == 1 and c[0]['p_lead'] == by(t.rec, 'RK')['id'] and c[0]['p_issue'] is None and c[0]['p_campaign'] == t.rec.data['campaigns'][0]['id'], 'that is what is saved, in one call', c); t.done('coalition')
-    t = sorter(p, lambda rec: setup(rec, False)); s = t.text('#leaf'); ok('No issue yet. You would lead it.' in s, 'somebody who has left runs nothing', s[:600]); t.done('coalition, nobody')
+    t = sorter(p, lambda rec: setup(rec, False)); s = t.text('#leaf'); ok('Issue: None yet Lead: You' in ' '.join(s.split()), 'somebody who has left runs nothing', s[:600]); t.done('coalition, nobody')
 
 @test
 def work_on_it(p):
@@ -149,6 +149,20 @@ def move_and_undo(p):
         ok(c['name'] in s and f'{kv} leads it' in s and 'talking points' in s, f'{w}: and each of the three is said', s); ok(c['name'] in t.text(f'{view} .p-issue'), f'{w}: the line shows the new issue')
         t.press('#undo [data-do=undo]', 1900); row = next(x for x in t.rec.data['bills'] if x['id'] == b['id'])
         ok(on(t, b) == [a['id']] and leads(t, b) == [] and not row['talking_points'], f'{w}: Undo puts all of it back', [on(t, b), leads(t, b), row['talking_points'], t.said()]); ok(a['name'] in t.text(f'{view} .p-issue'), f'{w}: and the line says so'); t.done(f'move {w}')
+
+@test
+def phone_in_sight(p):
+    """sorting on a phone, also with the browser's bars: the three answers and what is left stay in sight, and nothing lies on them after an answer"""
+    b = p.chromium.launch()
+    for w, h in ((390, 844), (390, 664), (360, 600)):
+        pg = b.new_context(viewport={'width': w, 'height': h}).new_page(); errs = []; pg.on('pageerror', lambda e: errs.append(str(e))); pg.goto(f'{BASE}/nextup.html?demo=1&as=NT#next-up'); pg.wait_for_function('window.__nextup'); pg.wait_for_timeout(500); pg.evaluate("window.__nextup.APP.leaf('sort')"); pg.wait_for_timeout(700)
+        see = """() => [...document.querySelectorAll('#leaf .p-guess, #leaf .p-three button, #leaf .p-tally')].map(e => { const r = e.getBoundingClientRect(), at = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return [e.innerText.split('\\n')[0], r.top >= 0 && r.bottom <= innerHeight + 1, !!at && e.contains(at) || at === e, Math.round(r.height)]; })"""
+        s = pg.evaluate(see); ok(len(s) == 5 and all(a and b for _, a, b, _ in s) and all(x[3] >= 44 for x in s), f'sort {w}x{h}: the issue and lead, three answers and what is left are in sight', s)
+        n = pg.inner_text('#leaf-title'); pg.locator('#leaf [data-do=sort][data-b=watch]').click(); pg.wait_for_timeout(900); s = pg.evaluate(see)
+        ok(len(s) == 5 and all(a and b for _, a, b, _ in s) and pg.inner_text('#leaf-title') != n, f'sort {w}x{h}: and after an answer nothing lies on the next', s)
+        if SHOTS: pg.screenshot(path=f'{SHOTS}/sort-{w}x{h}.png')
+        pg.locator('#leaf [data-do=putback]').click(); pg.wait_for_timeout(900); ok(pg.inner_text('#leaf-title') == n and not errs, f'sort {w}x{h}: Put it back brings it back', [pg.inner_text('#leaf-title'), errs]); pg.context.close()
+    b.close()
 
 @test
 def give_and_refuse(p):

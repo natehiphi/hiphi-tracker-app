@@ -44,7 +44,8 @@ function chosen(r) {
 }
 const forget = id => picks.delete(String(id));
 const who = id => M.nameOfId(id);
-const leadWords = c => c.leadId === c.owner ? (c.owner === S.me.id ? 'You would lead it, since this is your issue.' : `${who(c.owner)} leads it, who has this issue.`) : c.leadId === c.runs ? (c.runs === S.me.id ? `You would lead it, since you run ${c.camp.name}.` : `${who(c.runs)} leads it, who runs ${c.camp.name}.`) : c.leadId === S.me.id ? 'You would lead it.' : `${who(c.leadId)} leads it.`;
+// [who, why]: both are saved with the answer, so both are named for what they are (critic, 23 Dec: unlabelled, the issue read as a summary of the bill).
+const leadWords = c => [c.leadId === S.me.id ? 'You' : who(c.leadId), c.leadId === c.owner ? (c.owner === S.me.id ? ', since this is your issue' : ', who has this issue') : c.leadId === c.runs ? (c.runs === S.me.id ? `, since you run ${c.camp.name}` : `, who runs ${c.camp.name}`) : ''];
 const pill = (on, attrs, words) => `<button type="button" aria-pressed="${on}" ${attrs}>${words}</button>`;
 const ask = (title, pills, more) => `<div><p class="p-ask">${title}</p><div class="stand" role="group" aria-label="${title}">${pills}</div>${more || ''}</div>`;
 function issueAsk(r, c) {
@@ -64,8 +65,8 @@ function newAsk(r) {
 }
 // The sorting card says what Monitor it would save, and lets both be changed first.
 function guessLine(r) {
-  const c = chosen(r), n = c.iss ? c.iss.name : c.d.issue === null && c.guess ? 'No issue' : 'No issue yet';
-  return `<div class="p-guess"><p><b>${esc(n)}${/[.!?]$/.test(n) ? '' : '.'}</b> ${esc(leadWords(c))}</p><button type="button" class="p-quiet" aria-expanded="${!!c.d.change}" aria-label="Change the issue or who leads it" data-key="guess:${esc(r.id)}" ${does('newchange', r.id)}>Change</button></div>${c.d.change ? `<div class="p-new">${issueAsk(r, c)}${leadAsk(r, c)}</div>` : ''}`;
+  const c = chosen(r), n = c.iss ? c.iss.name : c.d.issue === null && c.guess ? 'None' : 'None yet';
+  return `<div class="p-guess"><p>Issue: <b>${esc(n)}</b><br>Lead: <b>${esc(leadWords(c)[0])}</b>${esc(leadWords(c)[1])}</p><button type="button" class="p-quiet" aria-expanded="${!!c.d.change}" aria-label="Change the issue or who leads it" data-key="guess:${esc(r.id)}" ${does('newchange', r.id)}>Change</button></div>${c.d.change ? `<div class="p-new">${issueAsk(r, c)}${leadAsk(r, c)}</div>` : ''}`;
 }
 
 // ---------- the three answers ----------
@@ -83,7 +84,7 @@ async function choose(id, choice) {
 // ---------- the panel ----------
 const CHOICE = [['watch', 'Monitor it', 'sea', 'no letter'], ['work', 'Work on it', 'today'], ['skip', 'Not for us', 'p-still']];
 // The answers and the count stand on the foot of the leaf at a fixed size; only the words above them change.
-const tally = () => { const e = M.logOf().filter(x => x.sorted && x.fresh).pop(), n = APP.toSort; return `<div class="p-tally">${n ? `<p><strong>${n}</strong> to go</p>` : ''}${e && M.canUndo(e) ? `<p class="p-said">${K.tick(24)}${esc(e.say)}</p><button type="button" class="p-put" ${does('putback', e.n)}>${line('back', 24)}<span>Put it back</span></button>` : ''}</div>`; };
+const tally = () => { const e = M.logOf().filter(x => x.sorted && x.fresh).pop(), n = APP.toSort; return `<div class="p-tally">${n ? `<p><strong>${n}</strong> to go</p>` : ''}${e && M.canUndo(e) ? `<p class="p-said">${K.tick(24)}${esc(e.say)}</p><button type="button" class="p-put" ${does('putback', e.n)}>${line('back', 24)}<span>${APP.phone.matches && e.bill ? `Put ${esc(e.bill)} back` : 'Put it back'}</span></button>` : ''}</div>`; };
 K.place('sort', () => {
   // Chosen to work on: its issue, lead and position are asked here. Nothing is saved until the button at the foot.
   const w = K.placing && left().find(x => String(x.id) === String(K.placing)); if (w) return { title: esc(name(w)), tone: 'today', after: K.fit(['t6', 't5b', 't5', 't4'], 3), sub: `<span class="p-when">Not on our list yet, <b class="num">${esc(keyOf(w))}</b></span>`, html: `<div class="p-top">${newAsk(w)}</div><div class="p-foot"><button type="button" class="btn main" ${does('sortnext', w.id)}>${left().length > 1 ? 'Next bill' : 'Done'}${line('next', 28)}</button></div>` };
@@ -91,7 +92,7 @@ K.place('sort', () => {
   const u = K.readUrl ? K.readUrl(r) : '', why = [...new Set((r.matches || []).flatMap(m => m.terms || []))].slice(0, 3);
   // The Legislature's own words can stop part way: then they end in dots.
   const raw = about(r), all = !raw || /[.!?…]$/.test(raw.trim()) ? raw : `${raw.trim().length > 390 ? raw.trim().replace(/\s+\S*$/, '') : raw.trim()} …`, most = APP.phone.matches ? 190 : 300, brief = cut(all, most), open = fullOf === r.id;
-  return { title: `${esc(name(r))}, <span class="nb">${esc(keyOf(r))}</span>`, tone: 'none', sub: `${esc(open ? all : brief)}${brief !== all ? ` <button type="button" class="p-full" aria-expanded="${open}" ${does('sortfull', r.id)}>${open ? 'Show less' : 'Read all of it'}</button>` : ''}<br><span class="p-facts">${where(r) ? `<span>${esc(where(r))}</span>` : ''}${u ? `<a class="p-go" href="${esc(u)}" target="_blank" rel="noopener"><b>Read the bill</b><span class="sr">, opens in a new tab</span></a>` : ''}</span>${why.length ? `<br><span class="p-why">Came up because it mentions ${esc(M.list(why))}</span>` : ''}`,
+  return { title: `${esc(name(r))}, <span class="nb">${esc(keyOf(r))}</span>`, tone: 'none', sub: `${esc(open ? all : brief)}${brief !== all ? ` <button type="button" class="p-full" aria-expanded="${open}" ${does('sortfull', r.id)}>${open ? 'Show less' : 'Read all of it'}</button>` : ''}<br><span class="p-facts">${where(r) ? `<span>${esc(where(r))}</span>` : ''}${u ? `<a class="p-go" href="${esc(u)}" target="_blank" rel="noopener"><b>Read the bill</b>${line('next', 20)}<span class="sr">, opens in a new tab</span></a>` : ''}</span>${why.length ? `<br><span class="p-why">Came up because it mentions ${esc(M.list(why))}</span>` : ''}`,
     html: `${guessLine(r)}<div class="p-three">${CHOICE.map(([k, t, c, small], i) => `<button type="button" class="${c}${small ? ' p-monitor' : ''}" ${does('sort', r.id, k)}>${small ? `<span><b class="p-big">${t}</b><small>${small}</small></span>` : `<b class="p-big">${t}</b>`}<kbd aria-hidden="true">${i + 1}</kbd></button>`).join('')}</div>${tally()}`,
     after: el => { K.fit(['t6', 't5b', 't5', 't4'], 3)(el); if (last && last !== r.id && !APP.calm.matches) [$('#leaf-title'), $('.leaf-sub', el)].forEach((x, i) => x && x.animate([{ opacity: 0, transform: `translateX(${cameBack ? -48 : 48}px)` }, { opacity: 1, transform: 'none' }], { duration: 260, delay: i * 40, easing: APP.EASE, fill: 'backwards' })); last = r.id; cameBack = false; } };
 });

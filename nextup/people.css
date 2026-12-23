@@ -5,6 +5,7 @@
 .pick button{padding:0 10px;height:34px;line-height:34px;border-radius:10px;white-space:nowrap;color:var(--quiet);transition:color .15s}
 .pick button:hover,.pick [aria-pressed=true]{color:var(--ink)}.pick [aria-pressed=true]{font-weight:700}
 .pick i{width:1px;height:22px;margin:0 var(--s3);background:color-mix(in srgb,var(--ink) 22%,#fff)}
+.lg-title{grid-area:1/1;font-size:var(--t4);font-weight:700;line-height:44px;letter-spacing:-.01em}
 .lg-find{grid-area:1/2;justify-self:end;position:relative;width:min(340px,34%)}
 .lg-find svg{position:absolute;left:14px;top:12px;pointer-events:none}
 /* quieter than the search above it: a line to write on, not a second box */
@@ -110,6 +111,7 @@
 @media (max-width:999px){
   :is(#v-legislators,#v-committees){display:flex;flex-direction:column;padding:0;
   &::after{display:none}
+  .lg-title{order:-2;margin:0 16px}
   .lg-find{order:-1;width:auto;align-self:stretch;margin:4px 16px 0;justify-self:stretch}
   .lg-find input{height:48px}.lg-find svg{top:14px}
   &>.pick{display:none}.pg .pick{display:flex;flex-wrap:wrap;height:auto;margin:-4px -10px var(--s4);padding:0 0 4px;gap:0;border-bottom:1px solid var(--line)}

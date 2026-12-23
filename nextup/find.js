@@ -27,7 +27,7 @@ const PLACES = [
   ['ahead', 'What is ahead', () => '', 'ahead draft next letter coming up later next week month plan future upcoming prepare letters'],
   ['bills', 'Which bills need a hearing', () => '', 'status bills need hearing cleared deadline lateral decking'],
 ];
-const allOf = () => { const l = M.legs(), s = l.filter(x => x.chamber === 'Senate').length; return `All ${s} senators and ${l.length - s} representatives`; };
+const allOf = () => 'Senate and House, and where they stand';      // no number: a seat with two people on file would make it wrong
 const placeRow = p => ({ type: 'place', id: p[0], title: p[1], sub: p[2]() });
 export const place = id => { const p = PLACES.find(x => x[0] === id); return p ? placeRow(p) : null; };
 
@@ -66,8 +66,11 @@ export function search(q, opt = {}) {
   found.sort((a, b) => a[1] - b[1] || a[2] - b[2] || a[3] - b[3] || a[4] - b[4]);
   // A whole issue stands above its bills and says how it stands: yours first, then those named as typed.
   const issues = M.issueNames().filter(x => hit(x) || (words.length > 1 && hit(x + ' issue talking points'))).map(x => { const l = M.billsOn(x); return [x, l, l.some(M.yoursBill) || M.issueRow(x)?.owner_id === M.meId() ? 0 : 1, plain(x).startsWith(s) ? 0 : 1]; });
-  issues.sort((a, b) => a[2] - b[2] || a[3] - b[3]).forEach(([x, l]) => out.push({ type: 'issue', id: M.slug(x), title: x, sub: M.issueStands(l, { over: M.ended() }).short }));
+  // An issue with nothing alive comes after the bills, unless it is the very thing asked for.
+  const put = ([x, l]) => out.push({ type: 'issue', id: M.slug(x), title: x, sub: M.issueStands(l, { over: M.ended() }).short }), up = ([x, l]) => l.some(b => !stopped(b)) || plain(x) === s || !found.some(([b]) => !stopped(b));
+  issues.sort((a, b) => a[2] - b[2] || a[3] - b[3]).filter(up).forEach(put);
   found.forEach(([b]) => out.push({ type: 'bill', id: b.number, title: b.name, sub: b.number }));
+  issues.filter(x => !up(x)).forEach(put);
   // Earlier letters. "Last year's testimony" alone means the ones on my own bills.
   if (/earlier|past|last|\bold\b|testimon|letter|\b20\d\d\b/.test(s)) {
     const about = words.filter(w => !/^(earlier|past|last|old|years?|testimon\w*|letters?|from)$/.test(w));
