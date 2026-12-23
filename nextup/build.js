@@ -7,7 +7,7 @@ import { stopOf, diedish, draftHearing, canFirstApprove, canSecondApprove, filer
 import { stoppedAt, pathwayStops, hearingStream, isResolution } from '../stops.js';
 import { toT, toMs, dayT, now, dayOf, year, EOD, date } from './time.js';
 import { store } from './keep.js';
-import { notFiledLine } from './reach.js';
+import { notFiledLine, OLD } from './reach.js';
 import { can } from './can.js';
 
 const HR = 3600e3, uniq = a => [...new Set(a)], lazy = (o, k, f) => Object.defineProperty(o, k, { configurable: true, enumerable: true, get() { const v = f(); Object.defineProperty(o, k, { value: v, writable: true, configurable: true, enumerable: true }); return v; } });
@@ -31,7 +31,7 @@ export const posted = () => (db.committeeMembers || []).length > 0;
 function capitol() {
   legs = {}; cmtes = {}; const dated = (db.committeeMembers || []).filter(m => m.session_year); if (dated.length) db.committeeMembers = db.committeeMembers.filter(m => !m.session_year || +m.session_year === +SESSION_YEAR);
   (db.legislators || []).filter(l => l.active !== false).forEach(l => { legs[l.id] = { id: String(l.id), chamber: HOUSE[l.chamber], district: l.district, island: isleOf(l.chamber, l.district), town: plainName(l.places), name: `${l.chamber === 'S' ? 'Sen.' : 'Rep.'} ${l.name}`, last: String(l.sort_name || l.name).split(',')[0], sort: l.sort_name || l.name, phone: l.phone || '', email: l.email || '', room: l.room || '', photo: l.photo_url || '', page: l.capitol_url || '', on: [], chairs: null, chairsAll: [] }; });
-  Object.values(db.committees || {}).forEach(c => { cmtes[c.code] = { code: c.code, chamber: HOUSE[c.chamber], name: plainName(c.name), full: `${HOUSE[c.chamber]} ${plainName(c.name)}`, chair: c.chair && posted() ? `${c.chamber === 'S' ? 'Sen.' : 'Rep.'} ${String(c.chair).replace(/^(rep\.|sen\.|representative|senator)\s+/i, '')}` : '', chairId: null, phone: '', email: '', members: [] }; });
+  Object.values(db.committees || {}).forEach(c => { cmtes[c.code] = { code: c.code, chamber: HOUSE[c.chamber], name: plainName(c.name), full: `${HOUSE[c.chamber]} ${plainName(c.name)}`, chair: c.chair && !dated.length && posted() ? `${c.chamber === 'S' ? 'Sen.' : 'Rep.'} ${String(c.chair).replace(/^(rep\.|sen\.|representative|senator)\s+/i, '')}` : '', chairId: null, phone: '', email: '', members: [] }; });
   const rank = { chair: 0, vice_chair: 1 };
   (db.committeeMembers || []).slice().sort((a, b) => (rank[a.role] ?? 2) - (rank[b.role] ?? 2)).forEach(m => { const c = cmtes[m.committee], l = legs[m.legislator_id]; if (!c || !l) return; c.members.push(l.id); if (!l.on.includes(c.code)) l.on.push(c.code);
     if (m.role === 'chair' && !c.chairId) { Object.assign(c, { chairId: l.id, chair: l.name, phone: l.phone, email: l.email }); l.chairs = l.chairs || c.code; l.chairsAll.push(c.code); } if (m.role === 'vice_chair') c.vice = c.vice || l.id; });
@@ -42,6 +42,7 @@ export const together = l => l.length < 2 ? l[0] || '' : `${l.slice(0, -1).join(
 export const cm = (code, ch) => {
   if (cmtes[code]) return cmtes[code]; const cs = codesOf(code);
   if (cs.length > 1) { const l = cs.map(c => cm(c, ch)); return { ...l[0], code, name: together(l.map(c => c.name)), full: `${l[0].chamber} ${together(l.map(c => c.name))}`, members: uniq(l.flatMap(c => c.members)) }; }
+  const old = OLD[code]; if (old) return { code, chamber: HOUSE[old[0]], name: old.slice(1), full: `${HOUSE[old[0]]} ${old.slice(1)}`, chair: '', chairId: null, phone: '', email: '', members: [] };      // a committee of earlier years
   return { code: code || '', chamber: HOUSE[ch] || ch || '', name: code || 'committee', full: `${HOUSE[ch] || ch || ''} ${code || 'committee'}`.trim(), chair: '', chairId: null, phone: '', email: '', members: [] };
 };
 export const allCommittees = () => Object.values(cmtes).filter(c => c.members.length || (db.bills || []).some(b => (b.referrals || []).some(r => codesOf(r).includes(c.code))));
@@ -54,6 +55,8 @@ const MADE = { 'Strongly support': 2, 'Support with amendments': 1.5, Support: 1
 const madeFor = (d, b) => { const p = MADE[(d.header || {})['{{POSITION}}']]; return p === undefined || (b.position !== 'm' && Math.sign(p) === Math.sign(b.position)) ? undefined : p; };
 const KEEP = /\b(snap|ebt|dui|fda|wic|hiv|ems|doe|doh|dhs|uh|eutf|ers|dna|hmsa|aed|cpr|covid(?:-19)?|lgbtq|ada|usda|act 46)\b/gi;
 /** a name for a bill nobody here has named yet: its title without "Relating to", in ordinary letters */
+// Some descriptions reach the tracker cut off in the middle of a word: they end with their last whole sentence, or say that there is more.
+const entire = s => { const t = String(s || '').trim(); if (t.length < 200 || /[.!?…)"”’]$/.test(t)) return t; const i = Math.max(t.lastIndexOf('. '), t.lastIndexOf('; ')); return i > t.length * .4 ? `${t.slice(0, i)}.` : t.replace(/[\s,;]*\S*$/, '') + ' …'; };
 export const titled = b => { let t = String(b.title || '').replace(/\s+/g, ' ').trim().replace(/\.$/, '').replace(/^relating to\s+/i, ''); if (t === t.toUpperCase()) t = t.toLowerCase().replace(KEEP, x => x.toUpperCase()); t = t.replace(/\bhawaii\b/gi, 'Hawaiʻi').replace(/\b(oahu)\b/gi, 'Oʻahu').replace(/\bkupuna\b/gi, 'kūpuna'); return t ? t[0].toUpperCase() + t.slice(1) : spaced(b.bill_number); };
 export const gateId = k => String(k || '').replace(/_senate$/, '').replace(/^fiscal$/, 'final_decking');
 const YEAR = () => !DEMO ? +SESSION_YEAR : (db.bills || []).some(b => +b.session_year === +SESSION_YEAR) ? +SESSION_YEAR : Math.max(0, ...(db.bills || []).map(b => +b.session_year || 0)) || +SESSION_YEAR;
@@ -62,7 +65,7 @@ const STAGE = { committee: 'second', floor: 'floor', conference: 'final', govern
 function billOf(raw, y, rowsOf) {
   const st = stopOf(raw), dead = diedish(raw), stage = dead ? 'stopped' : STAGE[st.phase] || 'stopped', gone = stage === 'stopped' ? stoppedAt(raw) : null, code = stage === 'second' ? st.committee : stage === 'stopped' ? gone?.committee || st.committee || raw.committee || '' : '', at = codesOf(code);
   const cmte = at.length && cmtes[at[0]] ? cmtes[at[0]].chamber : null, d = st.deadline, lead = (db.assignments?.[raw.id] || []).filter(active);
-  const b = { id: raw.id, raw, st, number: keyOf(raw, y), num: spaced(raw.bill_number), year: +raw.session_year || y, own: HOUSE[raw.chamber] || 'House', chamber: cmte || HOUSE[gone?.chamber || st.chamber] || 'House', leg: st.leg, name: String(raw.nickname || '').trim() || titled(raw), named: !!String(raw.nickname || '').trim(), about: raw.public_summary || raw.description || titled(raw), stage, code, at, tracked: true,
+  const b = { id: raw.id, raw, st, number: keyOf(raw, y), num: spaced(raw.bill_number), year: +raw.session_year || y, own: HOUSE[raw.chamber] || 'House', chamber: cmte || HOUSE[gone?.chamber || st.chamber] || 'House', leg: st.leg, name: String(raw.nickname || '').trim() || titled(raw), named: !!String(raw.nickname || '').trim(), about: entire(raw.public_summary || raw.description || titled(raw)), stage, code, at, tracked: true,
     position: raw.position == null ? null : POS[raw.position] ?? null, leads: lead.map(nameOfId), leadIds: lead, followers: (db.followersBy?.[raw.id] || []).filter(active).map(nameOfId), gate: d ? { id: gateId(d.key), key: d.key, name: d.label, t: dayT(d.date), missed: d.missed } : null, needs: null, heard: null, asked: false, promised: false, refused: false, ask: null };
   // The practice copy holds only the number and the words of a bill that was not ours: where it stands is not known there, so nothing is said about it.
   b.unknown = DEMO && !!db.demoTeamTracked?.has(raw.id) && !at.length; if (b.unknown) b.gate = null;
@@ -81,7 +84,7 @@ function billOf(raw, y, rowsOf) {
   lazy(b, 'twins', () => uniq(companionsOf(raw)).map(n => ({ n: spaced(n), bill: rowsOf(n, raw.session_year) })));
   lazy(b, 'twin', () => b.twins[0]?.n || null);
   lazy(b, 'why', () => stage === 'stopped' ? whyOf(b) : '');
-  lazy(b, 'past', () => pastOf(raw));
+  lazy(b, 'past', () => pastOf(raw)); lazy(b, 'called', () => calledOff(raw));
   lazy(b, 'log', () => []);
   b.early = can.early ? store.early[raw.id] || null : null;
   return b;
@@ -94,6 +97,11 @@ function whyOf(b) {
   return isResolution(r) ? 'It was not adopted before the session ended' : `The session ended before it passed`;
 }
 // Earlier letters: [committee, year, writer, number then, filed today, when], as the prototype has them, with the Google Doc and the Capitol's copy.
+/** letters whose hearing was cancelled: somebody wrote them, and the committee can set the hearing again, so the bill still says where they are */
+function calledOff(raw) {
+  const all = db.drafts?.[raw.id] || []; return all.map(d => ({ d, h: draftHearing(d) })).filter(({ d, h }) => h && h.status === 'cancelled' && (d.submitted_at || d.review_note || d.approved_at) && toT(h.scheduled_at) > now() - 14 * 24 && !all.some(x => x !== d && x.committee === d.committee && x.created_at > d.created_at && draftHearing(x)?.status !== 'cancelled'))
+    .map(({ d }) => ({ code: d.committee, doc: d.doc_url || '', state: d.approved_at ? 'The letter was approved' : 'The letter was started' }));
+}
 function pastOf(raw) {
   return (db.drafts?.[raw.id] || []).filter(d => d.status === 'filed').map(d => { const h = draftHearing(d), t = toT(d.filed_at || h?.scheduled_at || d.updated_at), y = h ? year(toT(h.scheduled_at)) : year(t); const p = [d.committee, String(y), nameOfId(d.submitted_by || d.filed_by || d.approved_by), null, dayOf(t) === 0, date(t)]; return Object.assign(p, { t, doc: d.doc_url || '', url: d.filed_url || '', draft: d, h }); }).sort((a, b) => b.t - a.t);
 }
@@ -145,8 +153,10 @@ function jobsOf(bills, hearings) {
     if (!who.length && /^(write|fix)$/.test(kind)) { kind = 'assign'; who = approvers(null, more.h); if (!who.length) who = signOff().filter(a => a.is_admin).map(a => a.id); }
     const j = Object.assign({ id: '', bill: b.number, b, kind, ids: who, team: null, cap: null, approved: null, comment: null, done: null, soon: false, behind: false, late: false }, more);
     if (!j.done) { const g = store.given[j.id], s = store.begun[j.id]; if (can.give && g && g.kind === kind) { j.ids = [g.to]; j.gave = nameOfId(g.by); } else if (can.begin && s && s.kind === kind) j.ids = [s.by]; }
-    if (HAND[kind] && !j.done && !j.late) { const t = toT(handTime(toMs(j.cap), HAND[kind])); if (t > T0) j.team = t; else { j.behind = true; j.missed = t; } }
-    if (j.late && !j.done && HAND[kind]) j.behind = true;                      // the Capitol's own deadline has passed, and it is still taken until the hearing
+    // Nobody is behind on what could not have been done: a hearing posted after the time to hand a letter on, or after the Capitol's deadline.
+    const up = j.h && (j.h.notice_posted_at || j.h.created_at) ? toT(j.h.notice_posted_at || j.h.created_at) : -1e9, dl = j.h?.testimony_deadline ? toT(j.h.testimony_deadline) : j.cap;
+    if (HAND[kind] && !j.done && !j.late) { const t = toT(handTime(toMs(j.cap), HAND[kind])); if (t > T0) j.team = t; else if (up < t) { j.behind = true; j.missed = t; } }
+    if (j.late && !j.done && HAND[kind] && up < dl) j.behind = true;                      // the Capitol's own deadline has passed, and it is still taken until the hearing
     if (!j.done && kind === 'file' && j.cap - T0 < 2 && j.cap > T0) j.behind = false;
     j.any = !j.done && j.ids.length > 1; j.by = j.byId ? nameOfId(j.byId) : j.ids.length ? nameOfId(j.ids[0]) : b.leads[0] || null; j.nudged = store.nudged[j.id] === kind; out.push(j); return j;
   };
@@ -157,9 +167,9 @@ function jobsOf(bills, hearings) {
       const h = draftHearing(d); if (!h || h.status === 'cancelled') return; const start = toT(h.scheduled_at), cap = h.testimony_deadline ? toT(h.testimony_deadline) : start - 24;
       const from = { d, h, code: d.committee, start, doc: d.doc_url || '', approved: d.approved_by ? nameOfId(d.approved_by) : null, byId: d.submitted_by && active(d.submitted_by) ? d.submitted_by : b.leadIds[0] || null, sent: d.submitted_at ? toT(d.submitted_at) : null, seen: d.second_approved_by ? nameOfId(d.second_approved_by) : null };
       if (d.status === 'filed') { if (start > T0 - 8 * 24) add(b, 'file', [d.filed_by || d.submitted_by].filter(Boolean), { ...from, id: d.id, cap, done: 'Filed', at: toT(d.filed_at || h.scheduled_at) }); return; }
-      if (b.position == null || (mon && !d.submitted_at && !d.review_note) || start < T0 - 48) return; open++;
+      if (b.position == null || (mon && !d.submitted_at && !d.review_note) || start < T0 - (d.status === 'approved' ? 168 : 48)) return; open++;      // a letter that was approved is asked about for a week: did it go in?
       const late = cap <= T0, over = start <= T0, note = askedIn(d), keep = { ...from, id: d.id, cap: late ? start : cap, late: late && !over, over, asked: note && d.status !== 'draft' ? note : null, wrote: store.wrote[d.id] ?? madeFor(d, b) };
-      if (over) { if (d.status === 'approved' && !missed(d)) add(b, 'check', [filerOf(d)].filter(Boolean), { ...keep, cap: start + 48 }); return; }           // the hearing has begun and nobody said whether it was filed
+      if (over) { if (d.status === 'approved' && !missed(d)) add(b, 'check', [filerOf(d)].filter(Boolean), { ...keep, cap: Math.max(start + 48, T0 + 12) }); return; }           // the hearing has begun and nobody said whether it was filed
       if (d.status === 'draft') add(b, d.review_note ? 'fix' : 'write', writers(d, b), { ...keep, ready: !d.submitted_at && !d.review_note && !store.words[d.id], comment: d.review_note ? { by: note?.by || '', para: note?.para ?? null, text: d.review_note, at: note?.at != null ? toT(note.at) : toT(d.updated_at || d.approved_at || Date.now()) } : null });
       else if (d.status === 'review') add(b, 'approve', approvers(d, h), { ...keep, fixed: !!note });
       else if (d.status === 'second_review') add(b, 'second', seconds(d), keep);

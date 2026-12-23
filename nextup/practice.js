@@ -20,6 +20,7 @@ function asOf() {
   const snap = S.snapshot || {}; if (snap.index) snap.index = snap.index.filter(r => /^[HS](B|R|CR)\d/.test(r.bill_number));
   [...(snap.index || []), ...(S.bills || [])].forEach(r => { for (const k of ['description', 'title', 'public_summary']) if (/\(CD\d+\)/.test(r[k] || '')) r[k] = r[k].replace(/\s*\(CD\d+\)/g, ''); });
   (S.issues || []).forEach(i => { i.outlook = null; });
+  Object.values(store.stands).forEach(s => { const i = S.stances.findIndex(x => x.bill_id === s.bill_id && x.legislator_id === s.legislator_id); if (i < 0) S.stances.push(s); else S.stances[i] = s; });      // what was said here before a reload
 }
 /** the first bill we only monitor that has a lead who works on other bills too and a hearing at least two days off: no letter hangs on it yet */
 function undecided() {

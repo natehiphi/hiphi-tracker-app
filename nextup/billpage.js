@@ -131,7 +131,7 @@ function votes(n, b) {
 function side(n, b) {
   const j = M.job(n), now = j && !M.asking(j) && j.kind !== 'position' && j.d ? j : null, past = K.pastOf(b), ch = now && M.changes(now);
   const this_ = past.filter(p => p[4] || +p[1] >= M.state().year), old = past.filter(p => !this_.includes(p));
-  const one = p => K.sheet(K.letterKey(n, p), p[4] ? 'Today' : p[5] || p[1], cm(p[0]).name, `${p[3] ? p[3] + ', ' : ''}${who(p[2])}`);
+  const one = p => K.sheet(K.letterKey(n, p), p[4] ? 'Filed today' : p[5] || p[1], cm(p[0]).name, `${p[3] ? p[3] + ', ' : ''}${who(p[2])}`);
   const to = b.stage === 'second' && M.nextStop(b) && b.position && b.position !== 'm' ? M.nextStop(b).map(c => cm(c).name).join(' and ') : '';
   const next = !to ? '' : can.early ? `<button type="button" class="p-one-said" ${does('leaf', 'early', n)}><span>${b.early ? 'Draft saved' : 'Start it'}</span> <b>Next letter</b> <span>${esc(to)}</span>${line('next', 24)}</button>` : `<p class="bp-later"><b>Next letter:</b> ${esc(to)}. Made when a hearing is set.</p>`;
   const cur = now ? K.sheet(n + '|now', K.band(now).text.replace(/\.$/, '').replace(new RegExp(`^${M.me()}\\b`), 'You'), 'The letter now', '') : '';

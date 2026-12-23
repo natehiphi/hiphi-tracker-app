@@ -15,6 +15,8 @@ export async function load() {
   try { await DB.chairAsks(); } catch (e) { console.warn('chair asks:', e?.message || e); if (asks) S.chairAsks = asks; bad.push('asks'); }
   if (first && bad.some(k => MUST.includes(k))) throw new Error('could not read: ' + bad.join(', ')); return bad;
 }
+/** again(): everything at once, whoever is typing: after an answer was lost, what is on the page must be what was saved */
+export async function again() { for (let i = 0; going && i < 50; i++) await new Promise(r => setTimeout(r, 200)); going = true; try { const from = new Date(Date.now() - 5e3).toISOString(), bad = await load(); whole = last = Date.now(); at = from; return bad; } finally { going = false; } }
 /** look(draw, busy, back): reads what is new; draw() when anything is. busy() true: somebody is typing or saving, so a whole load waits. It answers 'ok', or 'stale' when it could not read. */
 export async function look(draw, busy, back) {
   if (DEMO || !S.session || going || document.visibilityState !== 'visible') return ''; going = true;

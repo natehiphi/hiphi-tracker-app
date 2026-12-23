@@ -6,7 +6,7 @@ import * as M from './m.js';
 import { KIT as K } from './kit.js';
 import { APP } from './app.js';
 import { spaced } from './build.js';
-import { saveStore } from './keep.js';
+import { saveStore, store } from './keep.js';
 const { esc, does, line } = K, $ = (s, r) => (r || document).querySelector(s);
 
 let cap = 0, rows = null, reading = false, failed = false, sorting = false, last = null, cameBack = false; const done = [];
@@ -15,7 +15,7 @@ const ours = r => (S.bills || []).some(b => b.id === r.id && b.tracked !== false
 export async function load() {
   if (reading || !may()) return; if (M.state().over) { rows = []; return count(); }                      // the session is over: what nobody sorted then is not new
   reading = true; failed = false;
-  try { const seen = new Set(), got = await Promise.all(M.admin() ? [DB.triageQueue(null, true)] : camps().map(id => DB.triageQueue(id, true))); rows = got.flat().filter(r => r && !seen.has(r.id) && seen.add(r.id)); if (DEMO) rows = rows.filter((r, i) => i % Math.ceil(rows.length / 12) === 0);
+  try { const seen = new Set(), got = await Promise.all(M.admin() ? [DB.triageQueue(null, true)] : camps().map(id => DB.triageQueue(id, true))); rows = got.flat().filter(r => r && !seen.has(r.id) && seen.add(r.id)); if (DEMO) rows = rows.filter((r, i) => i % Math.ceil(rows.length / 12) === 0).filter(r => !store.sorted[r.id]);
     cap = rows.length >= 400 && M.admin() ? Number((await DB.triageCounts()).suggested) - rows.length : 0; } catch (e) { console.warn('new bills', e?.message || e); failed = true; }
   reading = false; count(); M.refresh('fetched');
 }
@@ -31,10 +31,10 @@ const SAY = { watch: 'we monitor it', work: 'on our list', skip: 'not for us' };
 async function choose(id, choice) {
   const r = rows.find(x => String(x.id) === String(id)); if (!r) return null; const n = keyOf(r);
   if (choice === 'skip') await DB.triageSkip(r); else await DB.triageTrackTeam(r, { position: choice === 'watch' ? 'monitor' : null, ...known(r) });
-  done.push({ id: r.id, choice }); saveStore(); count();
+  done.push({ id: r.id, choice }); if (DEMO) store.sorted[r.id] = choice; saveStore(); count();
   return { fresh: r.id, bill: n, sorted: true, on: `t:${r.id}`, say: `${n}, ${SAY[choice]}`, back: async () => {
     if (choice === 'skip') await DB.triageUndo(r); else { const u = await DB.triageTrackTeamUndo(r); if (u && u.undone === false) throw Object.assign(new Error(`${n} has changed since. It stays on the list.`), { plain: true }); }
-    done.splice(done.findIndex(d => d.id === r.id), 1); saveStore(); count(); } };
+    done.splice(done.findIndex(d => d.id === r.id), 1); delete store.sorted[r.id]; saveStore(); count(); } };
 }
 
 // ---------- the panel ----------
