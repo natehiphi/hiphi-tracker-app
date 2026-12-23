@@ -131,4 +131,13 @@ body{min-width:0}
 .p-to{display:grid;gap:var(--s1)}
 @media (min-width:1000px) and (max-width:1240px){.lg-one .nb{white-space:normal}}
 @media (max-width:1240px){#leaf .p-chairs{display:block}#leaf .p-chair{display:block}#leaf .p-chair+.p-chair{margin-top:var(--s5);padding-top:var(--s4);border-top:1px solid color-mix(in srgb,currentColor 30%,transparent)}#leaf .p-chairs:not(.p-one) .p-call p+p{font-size:var(--t2)}}
-@media (max-width:999px){#v-next-up .name button,.is-bill button,#page .p-go{position:relative}#v-next-up .name button::before,#page .p-go::before{content:"";position:absolute;inset:-12px -4px}}
+@media (max-width:999px){#v-next-up .name button,.is-bill button,#page .p-go,#page .k-diff{position:relative}#v-next-up .name button::before,#page .p-go::before,#page .k-diff::before{content:"";position:absolute;inset:-12px -4px}}
+/* phone: who is behind: the words get the whole width, the nudge its own row. A link at the end of a sentence keeps the sentence's own line, and is a thumb's height to press. */
+@media (max-width:999px){#leaf .p-late:not(.p-first){grid-template-columns:72px minmax(0,1fr);gap:var(--s3) var(--s4)}#leaf .p-late:not(.p-first)>:is(.btn,.p-did){grid-column:1/-1;width:100%;height:48px;justify-content:center}
+  #page .bp-about .bp-text{display:inline;min-height:0;padding:0;line-height:inherit}}
+/* a line that stays (offline, or the tracker does not answer) has its own strip, so it never lies over a button */
+#undo.stay{left:0!important;right:0;bottom:0;translate:none;max-width:none!important;width:100%;min-height:48px;border-radius:0;justify-content:center;box-shadow:none}
+body:has(#undo.stay:not([hidden])) :is(#page,#leaf){height:calc(100dvh - 48px)}
+/* the page did not load: nothing but what to do now */
+.failed nav,.failed .find,.failed .who{visibility:hidden}.sorry{align-content:start}
+@media (max-width:999px){#undo.stay{bottom:var(--foot)}#undo.stay b{flex:0 1 auto}body:has(#undo.stay:not([hidden])) #page{height:100dvh}body:has(#undo.stay:not([hidden])) main{margin-bottom:52px}body:has(#leaf:not([hidden])) #undo.stay{bottom:0}body:has(#undo.stay:not([hidden])) #leaf{height:calc(100dvh - 52px)}}

@@ -283,6 +283,19 @@ jobs:
       - name: "staff8: sort (R-432)"
         if: ${{ !cancelled() && matrix.shard == 4 }}
         run: python3 tests/staff8_sort.py http://127.0.0.1:8833
+      # R-438 (22 Dec 2026): Next Up, the team's next app (nextup.html), on the same server.
+      - name: "Next Up: every screen and panel, laptop (R-438)"
+        if: ${{ !cancelled() && matrix.shard == 5 }}
+        run: python3 tests/nextup_smoke.py http://127.0.0.1:8833 --w=1440,1280
+      - name: "Next Up: every screen and panel, phone (R-438)"
+        if: ${{ !cancelled() && matrix.shard == 6 }}
+        run: python3 tests/nextup_smoke.py http://127.0.0.1:8833 --w=390,360
+      - name: "Next Up: the real path against the fake database, letters and leads (R-438)"
+        if: ${{ !cancelled() && matrix.shard == 7 }}
+        run: python3 tests/nextup_live.py http://127.0.0.1:8833 --only=off_season,file_it,write_and_send,sort_new_bills,approve,approve_yes,choose_position,alerts,talking_point,take_a_lead,note_and_message,somebody_was_first,save_fails,offline,signed_out,sort_is_quiet_when_over,undo_leaves_theirs,undo_leaves_the_lead,points_together
+      - name: "Next Up: the real path against the fake database, every screen in December, January and March (R-438)"
+        if: ${{ !cancelled() && matrix.shard == 8 }}
+        run: python3 tests/nextup_live.py http://127.0.0.1:8833 --only=december_wide,december_phone,march_wide,march_phone,january_wide,ask_for_hearings,tell_the_team,follow_and_stand,cannot_read,cannot_read_phone,alerts_off,not_filed_line
       - name: "staff8: alerts and help (R-432)"
         if: ${{ !cancelled() && matrix.shard == 5 }}
         run: python3 tests/staff8_alerts_help.py http://127.0.0.1:8833

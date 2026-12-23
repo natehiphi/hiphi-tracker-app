@@ -16,6 +16,9 @@ ISO = lambda dt: dt.strftime('%Y-%m-%dT%H:%M:%S.000Z')
 TODAY = NOW = datetime.datetime.utcnow(); MARCH = datetime.datetime(2026, 3, 16, 19, 0)      # the snapshot's own Monday, 9:00 AM in Hawaii: the middle of a session, with every hearing and letter in it
 def after(**k): return ISO(NOW + datetime.timedelta(**k))
 
+def fail(pg, *tables):
+    for t in tables: pg.route(f'**/rest/v1/{t}*', lambda r: r.fulfill(status=500, content_type='application/json', body='{"message":"no answer"}') if r.request.method == 'GET' else r.fallback())
+
 def quiet(rec):
     """nothing on the calendar: the snapshot's hearings are January to March, and its letters belong to them"""
     rec.data['hearings'][:] = [h for h in rec.data['hearings'] if h['scheduled_at'] < ISO(NOW)]
@@ -37,12 +40,13 @@ def draft(rec, bill, h, status='draft', **k):
     rec.data['testimony_drafts'].append(d); return d
 
 class Page:
-    def __init__(self, p, w=1440, h=900, setup=None, email='nate@example.test', at='', march=False):
+    def __init__(self, p, w=1440, h=900, setup=None, email='nate@example.test', at='', march=False, before=None):
         global NOW; NOW = MARCH if march else TODAY
         self.b = p.chromium.launch(); c = self.b.new_context(viewport={'width': w, 'height': h}, has_touch=w < 1000, is_mobile=w < 1000); self.pg = c.new_page(); self.pg.set_default_timeout(5000); self.errs = []
         if march: self.pg.clock.install(time=MARCH.replace(tzinfo=datetime.timezone.utc))
         self.pg.on('console', lambda m: self.errs.append(m.text) if m.type == 'error' else None); self.pg.on('pageerror', lambda e: self.errs.append(str(e)))
         self.rec = install(c, me_email=email); self.x = setup(self.rec) if setup else None
+        if before: before(self.pg)
         self.pg.goto(BASE + '/nextup.html' + at, wait_until='load')
         try: self.pg.wait_for_function("document.documentElement.dataset.ready === '1'", timeout=20000)
         except Exception: pass
@@ -192,7 +196,55 @@ def signed_out(p):
 @test
 def offline(p):
     def setup(rec): quiet(rec); b = fresh(rec); lead(rec, b, rec.me['id']); h = hearing(rec, b); return b, draft(rec, b, h)
-    t = Page(p, setup=setup); t.pg.route('**/rest/v1/**', lambda r: r.abort()); t.pg.context.set_offline(True); t.pg.wait_for_timeout(400); ok('This is how it stood at' in t.said(), 'offline: the page says how old it is', t.said()); t.shot('offline-first'); t.press('#v-next-up .open [data-do=finish]', 1500); ok('offline' in t.said().lower() or 'offline' in t.text('body').lower(), 'offline: it says so', t.said()); ok('Finish the letter' in t.text(), 'offline: and the job stays'); t.shot('offline'); t.pg.context.set_offline(False); t.pg.wait_for_timeout(300); ok('offline' not in t.said(), 'offline: gone when it is back', t.said()); t.done('offline', allow=('ERR_', 'fetch', 'Failed'))
+    t = Page(p, setup=setup); t.pg.route('**/rest/v1/**', lambda r: r.abort()); t.pg.context.set_offline(True); t.pg.wait_for_timeout(400); ok('This is how it stood at' in t.said(), 'offline: the page says how old it is', t.said()); t.pg.wait_for_timeout(300); t.shot('offline-first'); r = t.pg.evaluate(LAPS); ok(not r, 'offline: no words under a button', r); t.press('#v-next-up .open [data-do=finish]', 1500); ok('offline' in t.said().lower() or 'offline' in t.text('body').lower(), 'offline: it says so', t.said()); ok('Finish the letter' in t.text(), 'offline: and the job stays'); t.shot('offline'); t.pg.context.set_offline(False); t.pg.wait_for_timeout(300); ok('offline' not in t.said(), 'offline: gone when it is back', t.said()); t.done('offline', allow=('ERR_', 'fetch', 'Failed'))
+
+OVER = """() => { const u = document.querySelector('#undo').getBoundingClientRect(); return [...document.querySelectorAll('#page button, #page a')].filter(e => { const b = e.getBoundingClientRect(), v = e.closest('main'), m = document.querySelector('main').getBoundingClientRect(); return b.width && v && b.top < u.bottom && Math.min(b.bottom, m.bottom) > u.top + 2 && b.top < innerHeight; }).map(e => e.innerText.slice(0, 30)); }"""
+LAPS = """() => { const box = document.querySelector('#v-next-up .open'), bs = [...box.querySelectorAll('.acts > *')].map(e => e.getBoundingClientRect()); return [...box.querySelectorAll('.time *')].filter(e => !e.children.length || e.matches('.nx-note')).filter(e => { const r = e.getBoundingClientRect(); return r.width && bs.some(b => r.bottom > b.top + 1 && r.top < b.bottom && r.right > b.left && r.left < b.right); }).map(e => e.textContent.slice(0, 40)); }"""
+UNDO = '#undo [data-do=undo], #v-next-up [data-do=undo]'
+@test
+def undo_leaves_theirs(p):
+    """a teammate did something between a change and its Undo: theirs stands, and it is said"""
+    def letter(rec): quiet(rec); b = fresh(rec); lead(rec, b, rec.me['id']); h = hearing(rec, b); return b, draft(rec, b, h)
+    t = Page(p, setup=letter); b, d = t.x; t.press('#v-next-up .open [data-do=finish]', 1500); d.update(status='second_review', approved_by=by(t.rec, 'KR')['id'], approved_at=after(minutes=0)); t.press(UNDO, 1300)
+    c = [x['body']['p_action'] for x in t.rec.rpc_calls('testimony_transition')]; ok(c == ['submit'] and 'Kris approved it since' in t.said(), 'undo: a letter Kris has approved is not pulled back', str(c) + t.said()); t.done('undo letter')
+    def pos(rec): quiet(rec); b = fresh(rec); b['position'] = None; b['is_public'] = False; lead(rec, b, rec.me['id']); hearing(rec, b); return b
+    t = Page(p, setup=pos); b = t.x; t.press('#v-next-up .open [data-do=position][data-b="1"]', 1400); b['position'] = 'oppose'; t.press(UNDO, 1300); w = t.rec.writes_to('bills', 'PATCH'); ok(len(w) == 1 and 'Oppose' in t.said(), 'undo: a position somebody changed since stays', t.said()); t.done('undo position')
+
+@test
+def undo_leaves_the_lead(p):
+    def setup(rec): quiet(rec); b = fresh(rec); lead(rec, b); hearing(rec, b); return b
+    t = Page(p, setup=setup); b = t.x; t.pg.evaluate("n => window.__nextup.APP.leaf('bill', n)", key(b)); t.pg.wait_for_timeout(500); t.pg.locator('#leaf .p-pick button', has_text='You').first.click(); t.pg.wait_for_timeout(1200); n = len(t.rec.writes_to('bill_assignments')); lead(t.rec, b, by(t.rec, 'PL')['id'] if any(a['initials'] == 'PL' for a in t.rec.data['advocates']) else by(t.rec, 'KV')['id'])
+    t.press('#undo [data-do=undo]', 1300); ok(len(t.rec.writes_to('bill_assignments')) == n and 'since' in t.said(), 'undo: a lead somebody took since stays theirs', t.said()); t.done('undo lead')
+
+@test
+def points_together(p):
+    """two people at one issue's talking points: a new one joins theirs, a changed one waits until it is seen"""
+    t = Page(p, setup=quiet); name, slug = t.pg.evaluate("() => { const M = window.__nextup.M, n = M.issueNames()[0]; return [n, M.slug(n)]; }"); i = next(x for x in t.rec.data['issues'] if x['name'] == name); i['talking_points'] = ['Theirs, a moment ago.']
+    t.pg.evaluate("s => { location.hash = '#issue/' + s; }", slug); t.pg.wait_for_timeout(600); t.press('.view:not([hidden]) [data-do=is-new]', 400); t.pg.locator('.view:not([hidden]) textarea.is-ta').fill('Mine.'); t.press('.view:not([hidden]) .is-edit [data-do=is-keep]', 1300); w = [x for x in t.rec.writes if 'issue' in x['path']]
+    ok(len(w) == 1 and w[0]['body']['talking_points'] == ['Theirs, a moment ago.', 'Mine.'], 'points: mine joins theirs', body(w) or t.said()); i['talking_points'] = ['Theirs, changed.', 'Mine.']; t.press('#undo [data-do=undo]', 1300); w = [x for x in t.rec.writes if 'issue' in x['path']]; ok(len(w) == 1 and 'since' in t.said(), 'points: Undo leaves what a teammate changed since', t.said()); t.done('points together')
+
+@test
+def cannot_read(p, w=1440, h=900):
+    """a part of the tracker does not answer: the page never takes that for "there is none" """
+    t = Page(p, w, h, setup=quiet, before=lambda pg: fail(pg, 'testimony_drafts')); ok('did not load' in t.text('main') and t.pg.locator('button', has_text='Reload').count() == 1, 'cannot read: without the letters the page does not open, and says so', t.text('main')[:200]); t.shot(f'cannot-read{w}'); t.done('cannot read', allow=('500', 'could not read'))
+    def letters(rec): b = fresh(rec); lead(rec, b, rec.me['id']); draft(rec, b, hearing(rec, b))
+    t = Page(p, w, h, setup=letters, march=True); fail(t.pg, 'testimony_drafts'); t.pg.clock.fast_forward(16 * 60 * 1000); t.pg.wait_for_timeout(2500); ok('This is how it stood at 9:0' in t.said() and t.pg.locator('#undo [data-do=reload]').count() == 1, 'cannot read: later on it says from when it is', t.said() or t.text()[:200]); r = t.pg.evaluate(OVER); ok(not r, 'cannot read: the line lies over no button', r); ok(t.pg.evaluate("window.__nextup.M.state().jobs.filter(j => j.d).length") == 1, 'cannot read: and the letters stay'); t.shot(f'stale{w}')
+    t.pg.unroute_all(); t.pg.clock.fast_forward(61 * 1000); t.pg.wait_for_timeout(2500); ok('how it stood' not in t.said(), 'cannot read: gone when it answers again', t.said()); t.done('cannot read later', allow=('500',))
+
+@test
+def cannot_read_phone(p): cannot_read(p, 390, 844)
+
+@test
+def alerts_off(p):
+    """what is said about reaching a teammate follows that teammate's own alerts"""
+    def setup(rec): b = next(b for b in rec.data['bills'] if b['bill_number'] == 'SB3234'); a = next(x for x in rec.data['advocates'] if x['full_name'].startswith('Lauren')); a['prefs'] = {**(a.get('prefs') or {}), 'route': {'chat': []}}; return b
+    t = Page(p, setup=setup, march=True); t.pg.evaluate("window.__nextup.APP.leaf('team')"); t.pg.wait_for_timeout(600); b = t.pg.locator('#leaf button', has_text='Nudge Lauren'); ok(b.count() == 1 and 'Slack' not in b.inner_text(), 'alerts off: the button does not promise Slack', t.text('#leaf')[:200]); b.first.click(); t.pg.wait_for_timeout(1200); ok('alerts for messages are off' in t.said() and 'on Slack' not in t.text('#leaf .p-first'), 'alerts off: it says the message is only on the bill', t.said() + t.text('#leaf .p-first')); t.shot('alerts-off'); t.done('alerts off')
+
+@test
+def not_filed_line(p):
+    """both apps know that a letter was not filed by one line on the bill, so they must write it the same, for every committee"""
+    t = Page(p, march=True); r = t.pg.evaluate("""async () => { const [N, S6, D] = await Promise.all([import('./nextup/reach.js'), import('./staff6/steps.js'), import('./staff6/data.js')]); const S = D.S, bad = [], codes = [...new Set([...Object.keys(S.committees), ...Object.keys(S6.COMMITTEES), ...S.hearings.map(h => h.committee)])];
+      for (const c of codes) { const h = { ...S.hearings[0], id: 'x' + c, committee: c }; S.hearings.push(h); const d = { id: 'd', bill_id: h.bill_id, hearing_id: h.id, committee: c }, a = N.notFiledLine(c, h.scheduled_at), b = S6.noFileTitle(d); S.hearings.pop(); if (a !== b) bad.push([a, b]); } return [codes.length, bad]; }"""); ok(r[0] > 30 and not r[1], 'not filed: the same line in both apps', r); t.b.close()
 
 CHECK = """() => { const V = window.__nextup.APP.verbs, r = [], vis = e => e.getClientRects().length && getComputedStyle(e).visibility !== 'hidden', root = document.querySelector('#leaf:not([hidden])') || document.body;
   root.querySelectorAll('[data-do]').forEach(e => { if (!V[e.dataset.do]) r.push('nothing answers ' + e.dataset.do); });
@@ -222,7 +274,7 @@ def january(rec):
 @test
 def january_wide(p): views(p, 1440, 900, january, 'january')
 
-GROUPS = [['off_season', 'file_it', 'write_and_send', 'sort_new_bills'], ['approve', 'approve_yes', 'choose_position', 'alerts', 'talking_point'], ['take_a_lead', 'note_and_message', 'somebody_was_first', 'save_fails', 'offline'], ['december_wide', 'signed_out'], ['march_wide'], ['march_phone'], ['december_phone', 'sort_is_quiet_when_over'], ['january_wide', 'ask_for_hearings', 'tell_the_team', 'follow_and_stand']]   # to run side by side
+GROUPS = [['off_season', 'file_it', 'write_and_send', 'sort_new_bills'], ['approve', 'approve_yes', 'choose_position', 'alerts', 'talking_point'], ['take_a_lead', 'note_and_message', 'somebody_was_first', 'save_fails', 'offline'], ['december_wide', 'signed_out'], ['undo_leaves_theirs', 'undo_leaves_the_lead', 'points_together'], ['cannot_read', 'cannot_read_phone', 'alerts_off', 'not_filed_line'], ['march_wide'], ['march_phone'], ['december_phone', 'sort_is_quiet_when_over'], ['january_wide', 'ask_for_hearings', 'tell_the_team', 'follow_and_stand']]   # to run side by side
 if __name__ == '__main__':
     if '--groups' in sys.argv: print('\n'.join(','.join(g) for g in GROUPS)); assert sorted(sum(GROUPS, [])) == sorted(T), 'a test is in no group'; sys.exit(0)
     with sync_playwright() as p:

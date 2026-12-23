@@ -3,7 +3,7 @@ import '../staff6/errlog.js';
 import { S, DB, DEMO, hooks, savePractice } from '../staff6/data.js';
 import { APP } from './app.js';
 import * as M from './m.js';
-import { look, looked } from './live.js';
+import { load, look, looked } from './live.js';
 import { needsSignIn, show, notTeammate, welcome } from './signin.js';
 import { practiceDay, practicePerson } from './practice.js';
 import { saveStore } from './keep.js';
@@ -28,16 +28,15 @@ async function start() {
   if (!DEMO) { hooks.onAuth = () => location.reload(); hooks.onRecovery = () => show(); }        // set before init: a recovery link is read while the client starts
   hooks.render = () => {}; hooks.afterLoad = () => {}; hooks.toast = () => {};                    // staff6's own drawing does not run here
   await DB.init(); if (!DEMO && needsSignIn()) return show();
-  await DB.loadAll(); if (!DEMO && (!S.me || S.me.is_active === false)) return notTeammate();
-  await DB.chairAsks().catch(() => {});
+  const bad = await load(); if (!DEMO && (!S.me || S.me.is_active === false)) return notTeammate();
   if (DEMO) { practiceDay(); practicePerson(); document.documentElement.classList.add('practice'); }
-  ways(APP); mount(document.querySelector('#find')); APP.boot(); if (!DEMO) { const w = welcome(); if (w) APP.tell(w); }
+  ways(APP); mount(document.querySelector('#find')); APP.boot(); const since = () => M.time(M.toT(looked())); if (!DEMO) { const w = welcome(); if (w) APP.tell(w); if (bad.length) APP.stale('Some of the tracker could not be read just now. Reload the page to try again.'); }
   setTimeout(newBills, DEMO ? 0 : 1500);
-  const draw = why => M.refresh(why === 'clock' ? 'clock' : 'poll'), tick = back => DEMO ? draw('clock') : look(draw, () => APP.busy(), back);
+  const draw = why => M.refresh(why === 'clock' ? 'clock' : 'poll'), tick = async back => { if (DEMO) return draw('clock'); const r = await look(draw, () => APP.busy(), back); if (r === 'ok') APP.stale(); else if (r === 'stale' && navigator.onLine !== false && Date.now() - looked() > 2.5 * 6e4) APP.stale('The tracker is not answering.', since()); };
   setInterval(() => { if (document.visibilityState === 'visible') tick(false); }, 60e3);
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') tick(true); }); addEventListener('online', () => { APP.offline(false); tick(true); });
-  const gone = () => APP.offline(true, M.time(M.toT(looked()))); addEventListener('offline', gone); if (navigator.onLine === false) gone();
+  const gone = () => APP.offline(true, since()); addEventListener('offline', gone); if (navigator.onLine === false) gone();
   addEventListener('pagehide', () => { if (DEMO && !APP.fresh) { saveStore(); savePractice(); } }, true);
 }
 window.__nextup = { APP, M };      // for the tests
-start().catch(e => { console.error(e); const m = document.querySelector('main') || document.body; m.innerHTML = `<div class="sorry"><h1 class="d">The page did not load</h1><p>${DEMO ? 'Reload it to try again.' : 'Check your connection, then reload the page. Nothing you did is lost.'}</p><button class="btn main" type="button" onclick="location.reload()">Reload</button><p><a class="link" href="staff6.html${DEMO ? '?demo=1' : ''}">Open Staff v6 instead</a></p></div>`; document.documentElement.dataset.ready = '1'; });
+start().catch(e => { console.error(e); const m = document.querySelector('main') || document.body; document.documentElement.classList.add('failed'); m.innerHTML = `<div class="sorry"><h1 class="d">The page did not load</h1><p>${DEMO ? 'Reload it to try again.' : 'The tracker did not answer. Check your connection, then reload the page. Nothing you did is lost.'}</p><button class="btn main" type="button" onclick="location.reload()">Reload</button><p><a class="link" href="staff6.html${DEMO ? '?demo=1' : ''}">Open Staff v6 instead</a></p></div>`; document.documentElement.dataset.ready = '1'; });

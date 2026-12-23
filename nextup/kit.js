@@ -1,7 +1,7 @@
 // The small drawn pieces every screen shares. Each returns a string of HTML.
 import * as M from './m.js';
 import { can } from './can.js';
-import { making } from './act.js';
+import { making, nudgedBy } from './act.js';
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const nb = s => `<span class="nb">${s}</span>`;
 const at = (h, r) => { const a = h / 12 * 2 * Math.PI; return `${(50 + r * Math.sin(a)).toFixed(2)} ${(50 - r * Math.cos(a)).toFixed(2)}`; };
@@ -81,5 +81,7 @@ const also = (j, most) => { const l = M.alsoAsk(j), on = M.withIt(j); if (!l.len
   return `<div class="k-also" role="group" aria-label="Other bills to ask about in the same email"><p>${M.chairsTo(j.b).length > 1 ? 'The same chairs' : 'The same chair'} can be asked about</p>${show.map(x => `<button type="button" aria-pressed="${on.includes(x)}" ${does('also', j.id, x.id)}><span>${esc(x.b.name)}, ${num(x.bill, 1)}</span>${line(on.includes(x) ? 'tick' : 'plus', 24, 3)}</button>`).join('')}${rest > 0 ? `<button type="button" ${does('leaf', 'outside', j.id)}><span>${rest} more</span>${line('next', 24)}</button>` : ''}</div>`; };
 // Back from Gmail: only the person knows whether it was sent.
 const sent = (j, cls, leg) => `<div class="choose k-sent ${cls || ''}"><b>${M.reach(j).email.length ? 'Did you send it?' : 'Did you ask?'}</b><button type="button" class="btn main" ${does('finish', j.id)}>${esc(M.kind(j).second)}${line('tick')}</button><div class="soft">${M.reach(j).email.length ? `<a href="${esc(M.gmail(j, null, leg))}" target="_blank" rel="noopener" ${does('mailed', j.id)}>Open it again</a>` : ''}<button type="button" ${does('unsent', j.id)}>Not yet</button></div></div>`;
-export const KIT = { also, few, docs, web, CAPITOL, num, shown, positions, main, sent, esc, nb, clock, line, disc, tick, tickOn, out, does, named, band, letter, people, person, jobsOf };
+/** after a nudge: how it went, as far as it is known */
+const nudged = who => { const h = nudgedBy(who); return h ? `Nudged ${h}` : 'Your message is on the bill'; };
+export const KIT = { nudged, also, few, docs, web, CAPITOL, num, shown, positions, main, sent, esc, nb, clock, line, disc, tick, tickOn, out, does, named, band, letter, people, person, jobsOf };
 export default KIT;
