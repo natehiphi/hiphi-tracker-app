@@ -81,6 +81,23 @@ def expect(mix):
     long = ('One bill alive, ' if n == 1 else f'{n} bills alive, ') + t
     return long, (', '.join([f'{n} alive'] + rest) if rest else t[0].upper() + t[1:])
 
+def edges(p):
+    """no line of Bills runs past the edge of the screen: the page hides what does, so nothing else would tell"""
+    b = p.chromium.launch(); OUT = """() => [...document.querySelectorAll('#v-bills .ln')].filter(x => x.offsetParent).flatMap(l => { const e = Math.min(innerWidth, l.getBoundingClientRect().right) + 1; return [...l.querySelectorAll('span,b')].filter(s => { const r = document.createRange(); r.selectNodeContents(s); return r.getBoundingClientRect().right > e; }).map(s => s.textContent.slice(0, 60)); })"""
+    for w, h in ((1440, 900), (1280, 800), (1024, 768), (390, 844)):
+        bad, n = [], 0
+        for who in ('KV', 'NT', 'KR', 'LR'):
+            pg, errs = practice(b, who, w, h); pg.evaluate("document.fonts.ready")
+            for view in ('dates', 'issue', 'lead'):
+                press(pg, PICK % view)
+                for whose_ in ('mine', 'all'):
+                    x = pg.locator(f'#v-bills .pick [data-a="{whose_}"]:visible')      # By lead has no Yours
+                    if x.count(): x.first.click(); pg.wait_for_timeout(250)
+                    n += pg.locator('#v-bills .ln').count(); bad += [(who, view, whose_, t) for t in pg.evaluate(OUT)]
+            pg.context.close()
+        ok(n > 100 and not bad, f'{w}: no line of Bills runs past the edge ({n} lines read)', bad[:6])
+    b.close()
+
 def sentence(p):
     b = p.chromium.launch(); pg, errs = practice(b, 'KV')
     mixes = [list(c) for k in (1, 2, 3, 4) for c in itertools.combinations_with_replacement(STATES, k)]
@@ -204,6 +221,6 @@ def opening(p):
 if __name__ == '__main__':
     only = next((a[7:] for a in sys.argv if a.startswith('--only=')), None)
     with sync_playwright() as p:
-        for f in (whose, sentence, search, followed, opening):
+        for f in (whose, edges, sentence, search, followed, opening):
             if not only or f.__name__ == only: f(p)
     print(f'{sum(res)}/{len(res)} passed'); sys.exit(0 if all(res) else 1)
