@@ -9,6 +9,7 @@ import * as M from './m.js';
 import * as time from './time.js';
 import { KIT as K } from './kit.js';
 import { APP } from './app.js';
+import { outcome } from './road.js';
 
 const { esc, does } = K, BIG = 60, EACH = 8;          // a week of more than BIG cards shows the first EACH of each half day, until asked for all
 let scope = 'mine', w = 0, tops = {}, last = '', who = null, held = null;
@@ -45,7 +46,7 @@ function letter(n, h) {
   if (k === 'approve') return say(own ? `You approve it by ${due}` : `With ${who} to approve`, own);
   if (k === 'second') return say(own ? `Your second look, by ${due}` : `With ${who} for a second look`, own);
   if (k === 'check') return say(own ? 'Say if it was filed' : `${who} says if it was filed`, own);
-  return say(own ? `Your letter${k === 'fix' ? ' to fix' : ''}, due ${due}` : `${who} ${k === 'fix' ? 'fixes' : /file|late/.test(k) ? 'files' : 'writes'} it`, own);
+  return say(own ? `Your letter${k === 'fix' ? ' to fix' : ''}, due ${due}` : `${who} ${k === 'fix' ? 'fixes' : /file|late/.test(k) ? 'files' : 'writes'} it by ${due}`, own);
 }
 // A week that has gone: the hearings that were held, and the letters that were filed. Read from the rows, because a bill may have stopped since.
 function past(scope, k) {
@@ -64,17 +65,18 @@ const follow = e => !(e.follow || []).length ? '' : `<span class="wk-what">You f
 const dated = d => { const g = M.allGates().find(x => x.name === d.event), over = M.dayOf(d.t) < 0; return `<button type="button" class="wk-card wk-hear" ${does('leaf', 'help', d.event)}><span class="wk-top">${over ? at(EOD) : by(EOD)}${CAPITOL}</span> <span class="wk-bill"><b>${esc(d.event)} deadline</b></span> <span class="wk-what">${esc(g ? gateSay(g) : '')}</span></button>`; };
 // Where it was before: the day and time, the whole date when that was another week, and the old room when that changed too.
 const moved = h => { if (!h.was) return ''; const was = h.was, near = Math.abs(M.dayOf(was.at) - M.dayOf(h.at)) < 5 && M.dayOf(was.at) !== M.dayOf(h.at), same = M.dayOf(was.at) === M.dayOf(h.at), day = same ? '' : near ? M.date(was.at).split(' ')[0] + ' ' : M.date(was.at) + ', '; return ` <span class="wk-what wk-moved"><b>Moved</b> from ${esc(day)}${clock(was.at)}${was.room && was.room !== h.room ? `, ${esc(M.roomSay(was))}` : ''}</span>`; };
+const decided = (h, n) => { const o = outcome(h, n); return o ? `<span class="wk-what wk-did">${esc(o)}</span>` : ''; };
 function card(e) {
   const short = scope === 'all' && !ours(e) ? ' wk-row' : '';
   // Cancelled: it stays where it was, struck through, so nobody drives there and nobody wonders where it went.
   if (e.type === 'cancelled') return `<button type="button" class="wk-card wk-hear wk-off${short}" ${does('leaf', 'hearing', e.hearing.id)}><span class="wk-top"><s class="wk-time">${up(clock(e.at))}</s></span> ${e.bills.map(bill).join(' ')} <span class="wk-what">Hearing cancelled</span>${follow(e)}</button>`;
-  if (e.type === 'hearing') return `<button type="button" class="wk-card wk-hear${short}" ${does('leaf', 'hearing', e.hearing.id)}><span class="wk-top">${at(e.at)}${CAPITOL}</span>${moved(e.hearing)} ${e.bills.map(n => bill(n) + letter(n, e.hearing)).join(' ')} <span class="wk-what">${e.at <= M.now() ? 'Heard in' : 'Hearing,'} <span class="nb">${esc(M.roomSay(e.hearing))}</span>${M.goingTo(e.hearing).includes(M.idOf(M.me())) ? '. <b>You are going</b>' : ''}</span>${follow(e)}</button>`;
+  if (e.type === 'hearing') return `<button type="button" class="wk-card wk-hear${short}" ${does('leaf', 'hearing', e.hearing.id)}><span class="wk-top">${at(e.at)}${CAPITOL}</span>${moved(e.hearing)} ${e.bills.map(n => bill(n) + (e.at <= M.now() ? decided(e.hearing, n) : '') + letter(n, e.hearing)).join(' ')} <span class="wk-what">${e.at <= M.now() ? 'Heard in' : 'Hearing,'} <span class="nb">${esc(M.roomSay(e.hearing))}</span>${M.goingTo(e.hearing).includes(M.idOf(M.me())) ? '. <b>You are going</b>' : ''}</span>${follow(e)}</button>`;
   if (e.type === 'capitol') return `<button type="button" class="wk-card wk-hear${short}" ${does('leaf', 'bill', e.bill)}><span class="wk-top">${by(e.at)}${CAPITOL}</span> ${bill(e.bill)} <span class="wk-what">${M.asking(e.job) ? `Stops unless it gets a ${e.job.kind === 'vote' ? 'vote' : 'hearing'}${e.asked ? '. Asked, no answer yet' : ''}` : 'The Capitol’s deadline'}</span>${e.follow ? '<span class="wk-what">You follow it</span>' : ''}</button>`;
   if (e.type === 'filed') { const own = e.who === M.me(); return `<button type="button" class="wk-card ev ${own ? 'done' : 'mate'}${short}" data-bills="${esc(e.bill)}" ${does('leaf', 'bill', e.bill)}><span class="wk-top">${at(e.at)}${K.tick(26)}</span> ${bill(e.bill)} <span class="wk-what">${own ? 'Filed' : `${esc(e.who)}, filed`}</span></button>`; }
   const j = e.job, own = M.has(j), what = j.done ? (own ? j.done : `${M.who(j) || 'No lead'}, ${String(j.done).toLowerCase()}`) : own ? M.kind(j).title : `${M.holder(j) || 'No lead'}, ${FOR[j.kind]}`;
   // Done: when it was done, if that was the same day; no "By" for what is over. Handing it on and the Capitol's deadline on one day: both are said.
-  const top = !j.done ? by(e.at, j.kind === 'late' || j.late) : j.at != null && M.dayOf(j.at) === M.dayOf(e.at) ? at(j.at) : `<span class="wk-time">${esc(String(j.done))}</span>`, d = j.done ? null : M.due(j);
-  const both = d && d.then != null && M.dayOf(d.then) === M.dayOf(d.t) ? `<span class="wk-what wk-both">${/position|assign/.test(j.kind) ? 'Choose' : 'Send it'} by <span class="nb">${clock(d.t)}</span>. The Capitol’s deadline is <span class="nb">${clock(d.then)}</span>.</span>` : '';
+  const sat = !j.done && M.dayOf(e.at) - M.dayOf(M.weekDays(w)[0].t) > 4, top = !j.done ? (sat ? `<span class="wk-time"><span class="wk-by">By</span> ${esc(M.date(e.at).split(' ')[0])} ${clock(e.at)}</span>` : by(e.at, j.kind === 'late' || j.late)) : j.at != null && M.dayOf(j.at) === M.dayOf(e.at) ? at(j.at) : `<span class="wk-time">${esc(String(j.done))}</span>`, d = j.done ? null : M.due(j);
+  const both = d && d.then != null ? `<span class="wk-what wk-both">The Capitol’s deadline is <span class="nb">${M.dayOf(d.then) === M.dayOf(d.t) ? clock(d.then) : esc(M.when(d.then))}</span></span>` : '';
   return `<button type="button" class="wk-card ev ${j.done && !own ? 'mate' : e.tone}${short}" data-bills="${esc(e.bill)}" ${own && !j.done && !j.soon ? does('job', j.id) : does('leaf', 'bill', e.bill)}><span class="wk-top">${top}${j.done ? K.tick(26) : ''}</span> ${bill(e.bill)} ${j.done && own && top.includes(String(j.done)) ? '' : `<span class="wk-what">${esc(what)}${e.then ? `. The hearing starts then, <span class="nb">${esc(M.roomSay(e.then))}</span>` : ''}</span>`}${both}</button>`;
 }
 
@@ -119,7 +121,7 @@ let undoing = false; document.addEventListener('focusin', ev => { undoing = !!ev
 const spot = () => scope + w;
 function frame(el) {
   el.innerHTML = `<div class="foot pick" role="group" aria-label="Whose week"><button type="button" ${does('weekof', 'mine')}>Yours</button><button type="button" ${does('weekof', 'all')}>Everyone</button></div>
-    <div class="wk-go" role="group" aria-label="Which week"><button type="button" class="wk-back wk-dates" ${does('leaf', 'help')}>Session dates</button><button type="button" class="wk-back wk-now" ${does('weekto', 0)}>Back to this week</button><button type="button" class="wk-arrow" ${does('weekto', '-')} aria-label="The week before">${K.line('back', 28)}</button><b class="wk-span"></b><button type="button" class="wk-arrow" ${does('weekto', '+')} aria-label="The week after">${K.line('next', 28)}</button></div><div class="wk"></div>`;
+    <div class="wk-go" role="group" aria-label="Which week"><button type="button" class="wk-back wk-dates" ${does('leaf', 'help', 'dates')}>Session dates</button><button type="button" class="wk-back wk-now" ${does('weekto', 0)}>Back to this week</button><button type="button" class="wk-arrow" ${does('weekto', '-')} aria-label="The week before">${K.line('back', 28)}</button><b class="wk-span"></b><button type="button" class="wk-arrow" ${does('weekto', '+')} aria-label="The week after">${K.line('next', 28)}</button></div><div class="wk"></div>`;
   const wk = el.querySelector('.wk'); last = '';
   wk.addEventListener('scroll', () => { tops[spot()] = wk.scrollTop; edge(wk); }, { passive: true }); wk.addEventListener('focusin', ev => { held = ev.target.closest('[data-do]'); });
 }

@@ -48,7 +48,7 @@ const rows = {
   committee: r => { const c = M.committee(r.id); return row(esc(r.title), esc(c.phone), c.chair ? `${esc(c.chair)}, chair` : 'Chair not listed yet', esc(c.email)); },
   job: r => { const j = M.job(r.id); return row(esc(r.title), j ? `By ${M.when(M.due(j).t)}` : '', K.named(r.bill)); },
   // A bill we do not track says so, and what pressing it leads to.
-  untracked: r => row(`${esc(short(r.title, 90))}, <span class="nb">${esc(r.id)}</span>`, 'We do not track it yet', esc(short(r.about, 140))),
+  untracked: r => row(`${esc(short(r.title, 90))}, <span class="nb">${esc(r.id)}</span>`, 'We do not track it yet', esc(part(r.about, 140))),
   legislator: r => { const l = M.legislator(r.id), n = M.notesAbout(t => t.leg === r.id).length, y = M.yours(r.id), k = y.bills.length; return row(esc(r.title), esc(l.phone), [esc(r.sub), [l.town, l.island].filter(Boolean).map(esc).join(', ')].filter(Boolean).join('. '), k && `${y.chair ? 'Has' : 'Votes on'} your ${k > 3 ? `${k} bills` : esc(M.list(y.bills))}`, n && `${n} ${n === 1 ? 'note' : 'notes'}`); },
   issue: r => row(esc(r.title), 'How it is going this year', esc(r.sub)),
   note: r => row(esc(r.title), `Note about ${esc(r.sub)}`, esc(r.more)),
@@ -57,6 +57,8 @@ const rows = {
   letter: r => row(esc(r.title), '', [esc(r.sub), r.past && esc(M.committee(r.past[0]).full)].filter(Boolean).join(', ')),
   place: r => row(esc(r.title), r.id === 'team' ? esc([...new Set(M.behind().map(j => M.who(j)).filter(Boolean))].join(', ')) || 'Nobody' : r.id === 'help' ? nextDate() : esc(r.sub)),
 };
+// A bill found by a word further on in its summary shows the part with that word.
+const part = (s, n) => { const w = box.value.toLowerCase().split(/[^\p{L}\p{N}-]+/u).filter(x => x.length > 2), at = Math.min(...w.map(x => String(s).toLowerCase().indexOf(x)).filter(i => i >= 0), 1e9); return at === 1e9 || at < n - 30 ? short(s, n) : '…' + short(s.slice(at - 45).replace(/^\S*\s/, ''), n); };
 const plainRow = r => row(esc(r.title), '', r.sub && esc(r.sub));
 // The colour of whose move it is. A committee, a word and a date are the Capitol's; a person is a teammate, or you.
 const mover = n => K.toneOf ? K.toneOf(M.whose(n)) : 'sea';
@@ -105,6 +107,7 @@ function pick(i) {
   if (r.type === 'letter') return leaf('past', r.key);
   if (r.type === 'note') return leaf('legislator', r.id);
   if (r.type === 'issue') return APP.open('issue', r.id);
+  if (r.type === 'how') return leaf('help', r.id);
   if (r.type === 'word') return APP.places.word ? leaf('word', r.id) : leaf('help');
   if (r.type === 'place') return LEAF[r.id] ? leaf(LEAF[r.id]) : r.id === 'testimony' ? APP.go('bills', null, 'testimony') : APP.go(r.id);
   leaf(r.type, r.id);

@@ -182,7 +182,7 @@ textarea:focus-visible,.p-form input:focus-visible{outline:3px solid var(--ink);
 .p-free .names{margin-top:var(--s3)}
 
 /* new bills: three fields to throw it into, always in the same place */
-#leaf:has(.p-three){--three:clamp(88px,14.600vh,150px);grid-template-rows:minmax(0,1fr) auto}
+#leaf:has(.p-three){--three:clamp(76px,12.5vh,150px);grid-template-rows:minmax(min-content,1fr) auto;overflow-y:auto}
 #leaf:has(.p-three) .leaf-body{margin-top:0;padding-block:0 var(--s6);mask-image:none;overflow:visible}
 .p-three{display:grid;grid-auto-rows:var(--three);gap:var(--s3)}
 .p-three button{margin-left:calc(-1*var(--pad));padding:0 var(--s5) 0 var(--pad);background:var(--c);border-radius:0 var(--r) var(--r) 0;display:flex;align-items:center;justify-content:space-between;transition:background-color .15s,margin-right .15s var(--ease)}
@@ -348,3 +348,6 @@ a.p-one-said{color:inherit;text-decoration:none}
 .p-head{display:grid;gap:2px;padding:0 var(--s5) var(--s4);margin-bottom:var(--s2);border-bottom:1px solid var(--line)}
 .p-head div{display:grid;grid-template-columns:96px 1fr;gap:var(--s3)}.p-head dt{color:var(--quiet)}
 .p-doc .paper>.comment{margin:var(--s2) var(--s5) var(--s3) 0}
+
+.p-only{margin-top:var(--s4);color:var(--quiet);text-wrap:pretty}
+.p-answer{align-items:center;margin-top:var(--s2)}.p-answer>span{flex:1 1 100%;font-size:var(--t2);font-weight:600}.p-answer button{color:var(--ink)}

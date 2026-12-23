@@ -41,12 +41,12 @@ function head(n, b, pick) {
 // ---------- the move ----------
 // Where a bill stands when there is no hearing to speak of.
 const standing = (b, a) => b.stage === 'final' ? 'In its last talks' : b.stage === 'floor' ? `Waiting for the ${b.chamber} vote` : b.stage === 'governor' ? 'With the Governor' : b.stage === 'law' ? 'It is law'
-  : a.promised || a.heard || (M.lost(b.number) ? 'Hearing cancelled' : b.asked ? 'Asked, no answer yet' : b.refused ? (M.chairsOf(b).length > b.ask.no.length ? 'One chair said no' : M.chairsOf(b).length > 1 ? 'The chairs said no' : 'The chair said no') : M.noneYet(b));
+  : a.promised || a.heard || (M.lost(b.number) ? 'Hearing cancelled' : b.asked ? M.askSays(b) : b.refused ? M.askSays(b) : M.noneYet(b));
 const sits = b => b.stage === 'second' && b.at.length ? `<ul class="bp-who">${b.at.map(c => `<li>${link('committee', c, cm(c).full)}<span>Chair, ${legName(cm(c).chairId)}</span></li>`).join('')}</ul>` : '';
 const heard = h => `<button type="button" class="bp-heard" ${does('leaf', 'hearing', h.id)}><span class="d">${K.heardDay(h)}</span><span class="bp-hour">${K.heardAt(h)}${chev}</span></button>`;
 
 function move(n, b) {
-  const w = M.whose(n), j = w.job, a = M.answer(n), h = M.hearingsOf(n)[0];
+  const w = M.moveOf(n), j = w.job, a = M.answer(n), h = M.hearingsOf(n)[0];
   if (b.stage === 'law') return `<section class="bp-move capitol" aria-label="Where it stands"><h2 class="d">It is law</h2></section>`;
   if (w.tone === 'stopped') return `<section class="bp-move stopped" aria-label="Where it stands"><h2 class="d">${b.year < M.state().year ? `Stopped in ${b.year}` : 'Stopped this year'}</h2>${K.livesOn(n, true)}${b.why ? `<p>${dated(b.why)}</p>` : ''}</section>`;
   // We only monitor it: where it is, and that nothing is asked of anybody.
@@ -54,11 +54,11 @@ function move(n, b) {
   // Nobody leads it: that is the one thing to settle, so the names stand in the field itself. It is nobody's colour, so an outline.
   if (!b.leads.length && w.tone === 'capitol') return `<section class="bp-move nobody" aria-label="Nobody leads it"><h2 class="d">Nobody leads it</h2><p>${h ? `${K.heardDay(h)}, ${K.heardAt(h)}` : dated(K.needs(n) || a.where)}</p>${K.choices(n, false, true)}</section>`;
   if (w.tone === 'capitol') {
-    const need = h ? '' : K.needs(n), extra = [a.moved, !h && a.lost, !h && a.refused].filter(Boolean);
+    const need = h ? '' : K.needs(n), extra = [a.moved, !h && a.lost].filter(Boolean);
     return `<section class="bp-move capitol" aria-label="At the Capitol">${h ? heard(h) : `<h2 class="d">${esc(standing(b, a))}</h2>`}${extra.map(x => `<p>${esc(x)}</p>`).join('')}${K.promised(n)}${K.filed(n)}${need ? `<p>${dated(need)}</p>` : ''}${sits(b)}</section>`;
   }
   const d = M.due(j);
-  if (w.tone === 'mate') return `<section class="bp-move mate" aria-label="A teammate’s move"><h2 class="d">${esc(M.holder(j))} ${K.isDoing(j)}</h2><div class="bp-by">${K.page(d.t)}<p>${K.times(j).map((x, i) => i ? esc(x) : `<b>${esc(x)}</b>`).join('<br>')}${M.asking(j) && M.lost(n) ? `<br>${esc(M.lostSays(n))}` : ''}</p></div>${K.askedFor(n)}${K.filed(n)}</section>`;
+  if (w.tone === 'mate') return `<section class="bp-move mate" aria-label="A teammate’s move"><h2 class="d">${esc(M.holder(j))} ${K.isDoing(j)}</h2><div class="bp-by">${K.page(d.t)}<p>${(M.asking(j) ? [`By ${M.when(d.t)}`] : K.times(j)).map((x, i) => i ? esc(x) : `<b>${esc(x)}</b>`).join('<br>')}${M.asking(j) && M.lost(n) ? `<br>${esc(M.lostSays(n))}` : ''}</p></div>${K.askedFor(n)}${K.sentIt(j)}${K.filed(n)}</section>`;
   const chairs = M.asking(j) ? M.chairsTo(b, 'all').filter(Boolean) : [], k = M.kind(j), lost = M.asking(j) && M.lost(n) ? M.lostSays(n) : '';
   const by = j.kind === 'check' ? `Heard ${M.when(j.start)}` : j.late ? `Until ${M.when(d.t)}` : `By ${M.when(d.t)}`, then = j.kind === 'check' ? '' : K.after(j, true);
   const read = `<button type="button" class="btn main" ${does('job', j.id)}>${j.kind === 'check' ? 'Answer it' : 'Read the letter'}${line('next', 28)}</button>`;
@@ -151,7 +151,7 @@ function history(n, b) {
 function foot(n, b) {
   const notes = M.notesOn(n), over = b.stage === 'stopped';
   return `<div class="p-folds">${K.fold('notes:' + n, `Talks with legislators${notes.length ? `, ${notes.length}` : ''}`, () => `<div class="bp-notes">${over ? '' : K.talkBox('talk:' + n, { bill: n })}${K.notesOf(notes, 'bill') || (over ? '<p class="bp-none">No notes.</p>' : '')}</div>`)}${K.fold('history:' + n, 'History', () => history(n, b))}</div>
-    <p class="bp-six"><a href="${esc(six('bill', b.num.replace(' ', ''), M.DEMO))}" target="_blank" rel="noopener">What the public sees is in Staff v6<span class="sr">, opens in a new tab</span></a></p>${M.canDrop(n) ? `<p class="bp-six"><button type="button" class="p-line" ${does('untrack', n)}>Stop tracking this bill</button></p>` : ''}`;
+    <p class="bp-six"><a href="${esc(six('bill', b.num.replace(' ', ''), M.DEMO))}" target="_blank" rel="noopener">What the public sees is in Staff v6<span class="sr">, opens in a new tab</span></a></p>${!M.canDrop(n) ? '' : b.leads.some(p => p !== M.me()) ? `<div class="p-folds bp-drop">${K.fold('drop:' + n, 'Stop tracking this bill', () => `<p>${esc(M.list(b.leads.filter(p => p !== M.me())))} ${b.leads.filter(p => p !== M.me()).length > 1 ? 'lead' : 'leads'} it. It leaves everybody’s list.</p><button type="button" class="btn small second" ${does('untrack', n)}>Stop tracking it</button>`)}</div>` : `<p class="bp-six"><button type="button" class="p-line" ${does('untrack', n)}>Stop tracking this bill</button></p>`}`;
 }
 
 // The bill's own text and status page at the Capitol, in a tab of its own.

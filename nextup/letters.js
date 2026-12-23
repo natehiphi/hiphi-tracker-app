@@ -57,7 +57,8 @@ function year(scope) {
   });
   if (done.length) out.push(section('Filed', done.length, part(done, 'lt:filed', FEW).map(filedRow).join('') + more('lt:filed', done.length, FEW)));
   const empty = !rows.length && !done.length && scope === 'mine';
-  return `<button type="button" class="btn small second lt-jump" ${does('ltjump')}>Find an earlier letter</button><h1 class="d">${sentence(rows, done.length, scope)}</h1>${waiting(rows, scope)}${out.join('')}${empty ? `<button type="button" class="btn small second lt-all" ${does('billsby', 'all')}>See everyone’s letters</button>` : ''}`;
+  const far = rows.length + Math.min(done.length, FEW) > 3;             // nearer than that, the search itself is in sight
+  return `<h1 class="d">${sentence(rows, done.length, scope)}</h1>${far ? `<button type="button" class="btn small second lt-jump" ${does('ltjump')}>Find an earlier letter</button>` : ''}${waiting(rows, scope)}${out.join('')}${empty ? `<button type="button" class="btn small second lt-all" ${does('billsby', 'all')}>See everyone’s letters</button>` : ''}`;
 }
 
 // ---------- the letters we wrote before ----------

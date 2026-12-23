@@ -16,7 +16,7 @@ const doneJob = n => { const e = M.doneToday().filter(x => x.bill === n && !M.jo
 const whole = s => esc(s).replace(/e-cigarettes?/gi, x => `<span class="nb">${x}</span>`);      // never broken at its hyphen
 const opens = n => does('leaf', 'bill', n);                                            // a bill always opens the bill, whoever has it
 // One colour per bill, the same in every list: whose move it is.
-export const markOf = n => { const b = M.bill(n), w = M.whose(n); if (b.stage === 'law') return 'done'; if (w.tone === 'stopped') return 'quietly'; if (w.job) return M.toneOf(w.job); return doneJob(n) ? 'done' : b.position === 'm' ? 'quietly' : b.leads.length ? '' : 'nobody'; };   // '' is ocean blue, at the Capitol
+export const markOf = n => { const b = M.bill(n), w = M.moveOf(n); if (b.stage === 'law') return 'done'; if (w.tone === 'stopped') return 'quietly'; if (w.job) return M.toneOf(w.job); return doneJob(n) ? 'done' : b.position === 'm' ? 'quietly' : b.leads.length ? '' : 'nobody'; };   // '' is ocean blue, at the Capitol
 const theirsNow = b => M.isLead(b) && b.position !== 'm' || M.mineToo(b.number);
 // The deadlines by which a hearing has to have been asked for. The floor votes and the last talks are not asked for.
 const asksAt = id => /triple|lateral|decking/.test(id) && !/final/.test(id);
@@ -56,7 +56,7 @@ const unvoted = (b, x, all) => { const done = x && x.done; return row(b, markOf(
 // The day to ask by is said once, over the bills it is true of.
 function toAsk(bills, asks, all) {
   const set = new Set(bills), l = asks.filter(x => set.has(x.bill)), groups = new Map(), listed = new Set(l.map(x => x.bill)), deadline = M.gates().find(g => g.id === gate);
-  l.forEach(x => { const g = M.gateOf(x.bill), k = x.done ? (x.done === 'asked' ? 'Asked, no answer yet' : x.done === 'refused' ? 'The chair said no' : 'Hearing promised') : x.passed ? 'Ask now' : `Ask by ${nb(M.when(x.by))}`; if (!groups.has(k)) groups.set(k, { done: x.done, note: x.done || g.id === gate ? '' : `Or it stops ${nb(M.date(g.t))}`, l: [] }); groups.get(k).l.push(x.bill); });
+  l.forEach(x => { const g = M.gateOf(x.bill), k = x.done ? (x.done === 'asked' || x.done === 'refused' ? M.askSays(x.bill) : 'Hearing promised') : x.passed ? 'Ask now' : `Ask by ${nb(M.when(x.by))}`; if (!groups.has(k)) groups.set(k, { done: x.done, note: x.done || g.id === gate ? '' : `Or it stops ${nb(M.date(g.t))}`, l: [] }); groups.get(k).l.push(x.bill); });
   const rest = bills.filter(b => !listed.has(b)); if (rest.length) groups.set(deadline ? `It stops ${nb(M.date(deadline.t))}` : 'No hearing', { done: false, note: '', l: rest });
   const flat = [...groups].sort((a, b) => !!a[1].done - !!b[1].done).flatMap(([k, g]) => g.l.map(b => ({ k, g, b })));
   let head = null; return cut(flat, 'needs', ({ k, g, b }) => { const h = k === head ? '' : `<h3>${g.done === 'asked' || g.done === 'promised' ? K.tickOn(20) : ''}<b>${k}</b>${g.note ? `<span>${g.note}</span>` : ''}</h3>`; head = k; return h + row(b, markOf(b.number), '', say(esc(M.lostSays(b.number)), all && led(b))); });
@@ -79,7 +79,7 @@ function columns(all) {
   if (/triple/.test(gate)) b.na.length && cols.push(field('bd-na', false, 'it doesn’t apply to', b.na, `<p class="bd-why">Only for bills with three committees to go</p>${cut(b.na, 'na', x => row(x, markOf(x.number), '', all ? led(x) : ''))}`, 'na'));
   if (b.through.length || !/triple/.test(gate)) cols.push(field('bd-past', true, `${n(b.through, 'has', 'have')} cleared it`, b.through, cut(b.through, 'past', x => past(x, all)), 'past', 'cleared it'));
   const own = !all, more = (name, l, title, sub) => l.length ? list(title, l, sub, '', own, false, '', name) : '';
-  return `<div class="bd"><div class="bd-top">${strip(sc)}</div><div class="lab bd-rule"><h2>By ${nb(M.date(g.t))}</h2><p>${esc(up(g.rule))}</p></div>${counts.length ? `<div class="bd-counts" role="group" aria-label="Jump to a part">${counts.slice(0, 3).map(([k, c, words, tone]) => `<button type="button" class="${tone}" ${does('billsjump', k)}><b>${c}</b><span>${words}</span></button>`).join('')}</div>` : ''}<div class="bd-cols">${cols.join('')}</div></div>`
+  return `<div class="bd"><div class="bd-top">${strip(sc)}</div><div class="lab bd-rule"><h2>By ${nb(M.date(g.t))}</h2><p>${esc(up(g.rule))}</p></div>${counts.length > 1 ? `<div class="bd-counts" role="group" aria-label="Jump to a part">${counts.slice(0, 3).map(([k, c, words, tone]) => `<button type="button" class="${tone}" ${does('billsjump', k)}><b>${c}</b><span>${words}</span></button>`).join('')}</div>` : ''}<div class="bd-cols">${cols.join('')}</div></div>`
     + more('open', b.open, `${b.open.length} with no position yet`, 'choose one, and what is due shows here')
     + more('quiet', b.quiet, `${b.quiet.length} we oppose`, 'no hearing, so nothing to ask for')
     + more('floor', b.floor, `${b.floor.length} waiting for the full vote`, 'through their committees')
@@ -91,18 +91,19 @@ function columns(all) {
 // The mark is a field made small: its colour says whose move it is, and the words beside the name say the same.
 const soonest = b => { const j = jobOf(b.number), h = M.hearingsOf(b.number)[0]; return doneJob(b.number) ? 9e8 : j ? M.due(j).t : h ? h.at : b.needs || 8e8; };
 const inOrder = bills => bills.map((b, i) => [soonest(b), i, b]).sort((x, y) => x[0] - y[0] || x[1] - y[1]).map(x => x[2]);
-function line(b, own, fol, tag) {
+// head: the heading it stands under. What that says already, a person's name or the bill's own, is not said again.
+function line(b, own, fol, tag, head) {
   const n = b.number, w = M.whose(n), d = doneJob(n), a = M.answer(n), j = w.job, t = markOf(n);
-  const who = fol ? led(b) : d ? esc(d) : b.stage === 'law' ? 'It is law' : w.tone === 'stopped' ? `Stopped in ${esc(a.where)}` : j ? (M.has(j) ? (own ? esc(M.kind(j).title) : `You, ${FOR[j.kind]}`) : `${esc(M.holder(j) || 'No lead')}, ${FOR[j.kind]}`) : esc(a.where);
+  const who = fol ? led(b) : d ? esc(d) : b.stage === 'law' ? 'It is law' : w.tone === 'stopped' ? `Stopped in ${esc(a.where)}` : j ? (M.has(j) ? (own ? esc(M.kind(j).title) : head === M.me() ? up(FOR[j.kind]) : `You, ${FOR[j.kind]}`) : head && M.holder(j) === head ? up(FOR[j.kind]) : `${esc(M.holder(j) || 'No lead')}, ${FOR[j.kind]}`) : esc(a.where);
   // Bold is what comes next. A bill with no hearing leaves its place empty, so the hearings there are stand out.
   const h = M.hearingsOf(n)[0], ask = a.needs ? M.askDay(n) : null;
   const hear = w.tone === 'stopped' ? '' : h ? `Hearing <b>${esc(M.when(h.at))}</b>` : a.promised ? (a.promised.includes(' for ') ? `Promised for <b>${esc(a.promised.split(' for ')[1])}</b>` : 'Hearing promised') : a.heard && b.heard ? `Heard <b>${esc(M.date(b.heard.at))}</b>, no vote yet` : a.needs && !(!fol && j && M.dayOf(M.due(j).t) === M.dayOf(b.needs)) ? !j && !b.asked && ask != null ? `Ask ${M.lost(n) ? 'for a new one ' : ''}<b>by ${esc(M.date(ask))}</b>` : `Needs a ${M.lost(n) ? 'new one' : 'hearing'} <b>by ${esc(a.needs)}</b>` : '';
-  const name = `<i></i><span class="ln-nm"><b>${whole(b.name)}</b>, ${K.num(n, 1)}${tag ? `<span class="ln-iss">${esc(tag)}</span>` : ''}</span>`;
+  const name = `<i></i><span class="ln-nm">${head && M.slug(head) === M.slug(b.name) ? `<b>${esc(n)}</b>` : `<b>${whole(b.name)}</b>, ${K.num(n, 1)}`}${tag ? `<span class="ln-iss">${esc(tag)}</span>` : ''}</span>`;
   if (fol) return `<button type="button" class="ln ${t}" ${opens(n)}>${name} <span class="ln-who wide${hear ? '' : ' all'}">${who}</span> ${hear ? `<span class="ln-hear">${hear}</span>` : ''}</button>`;
-  return `<button type="button" class="ln ${t}" ${opens(n)}>${name} <span class="ln-who${j && !d ? '' : hear ? ' wide' : ' wide all'}">${who}</span> ${j && !d ? `<span class="ln-due">${j.kind === 'late' ? 'until' : 'by'} <b>${esc(M.when(M.due(j).t))}</b></span> ` : ''}${hear ? `<span class="ln-hear${j ? ' then' : ''}">${hear}</span>` : ''}</button>`;
+  return `<button type="button" class="ln ${t}" ${opens(n)}>${name} <span class="ln-job"><span class="ln-who${j && !d ? '' : hear ? ' wide' : ' wide all'}">${who}</span> ${j && !d ? `<span class="ln-due">${j.kind === 'late' ? 'until' : 'by'} <b>${esc(M.when(M.due(j).t))}</b></span> ` : ''}</span>${hear ? `<span class="ln-hear${j ? ' then' : ''}">${hear}</span>` : ''}</button>`;
 }
 const label = (t, sub, more, page) => `<div class="lab"><h2>${page ? `<button type="button" class="bl-page" ${does('page', 'issue', page)}>${whole(t)}${K.line('next', 20)}</button>` : whole(t)}</h2>${sub ? `<p>${esc(up(sub))}</p>` : ''}${more || ''}</div>`;
-const list = (title, bills, sub, more, own, fol, page, name, most, tag) => `<section class="bl-line bl-list" data-list="${esc(name || title)}">${label(title, sub, more, page)}<div class="bl-lines">${cut(inOrder(bills), name || title, b => line(b, own, fol, tag && tag(b)), most)}</div></section>`;
+const list = (title, bills, sub, more, own, fol, page, name, most, tag) => `<section class="bl-line bl-list" data-list="${esc(name || title)}">${label(title, sub, more, page)}<div class="bl-lines">${cut(inOrder(bills), name || title, b => line(b, own, fol, tag && tag(b), title), most)}</div></section>`;
 // One press away: the bills we monitor, and the ones that have stopped. Their lines are made only when they are asked for.
 const away = (key, verb, words, bills, own) => bills.length ? `<section class="bl-line bl-list bl-stop bl-${key}"><button type="button" class="bl-more" ${does(verb)} aria-expanded="${open[key]}"><span>${bills.length} ${words}</span>${K.line('down', 24)}</button><div class="bl-lines"${open[key] ? '' : ' hidden'}>${open[key] ? cut(bills, key, b => line(b, own)) : ''}</div></section>` : '';
 
@@ -137,7 +138,7 @@ function urgency(bills) {
 }
 function person(r) {
   const key = r.who || '', name = !r.who ? 'No lead' : r.who === M.me() ? 'You' : r.who, on = (!r.who || r.who === M.me()) !== flip.has(key), u = urgency(r.bills);
-  return `<section class="bl-person" data-list="lead:${esc(key)}"><button type="button" class="bl-who ${markOf(u.n)}" ${does('billsfold', key)} aria-expanded="${on}"><i></i><span><b>${esc(name)}</b>, <span class="nb">${r.bills.length} ${r.bills.length === 1 ? 'bill' : 'bills'}</span>, <span class="nb">${esc(u.say)}</span></span>${K.line('down', 24)}</button>${on ? `<div class="bl-lines">${!r.who ? `<button type="button" class="bl-go" ${does('leaf', 'nolead')}>Choose a lead${K.line('next', 20)}</button>` : ''}${cut(inOrder(r.bills), 'lead:' + key, b => line(b, false))}</div>` : ''}</section>`;
+  return `<section class="bl-person" data-list="lead:${esc(key)}"><button type="button" class="bl-who ${markOf(u.n)}" ${does('billsfold', key)} aria-expanded="${on}"><i></i><span><b>${esc(name)}</b>, <span class="nb">${r.bills.length} ${r.bills.length === 1 ? 'bill' : 'bills'}</span>, <span class="nb">${esc(u.say)}</span></span>${K.line('down', 24)}</button>${on ? `<div class="bl-lines">${!r.who ? `<button type="button" class="bl-go" ${does('leaf', 'nolead')}>Choose a lead${K.line('next', 20)}</button>` : ''}${cut(inOrder(r.bills), 'lead:' + key, b => line(b, false, false, '', r.who))}</div>` : ''}</section>`;
 }
 const rankOf = r => !r.who ? 0 : r.who === M.me() ? 1 : 2;
 function grouped(by) {

@@ -28,7 +28,7 @@ const askJob = b => M.jobsFor(b.number).find(M.asking) || null;
 function asks(l) {
   const left = first(l.filter(x => !x.done)), n = left.length, v = left.filter(x => x.vote).length, what = [n - v ? many(n - v, 'hearing', 'hearings') : '', v ? many(v, 'vote', 'votes') : ''].filter(Boolean).join(' and ');
   const answered = l.every(x => x.done === 'promised') ? 'Hearing promised' : l.every(x => x.done === 'asked') ? 'Asked' : 'Asked or answered';
-  const ok = x => x.done === 'refused' ? '<b>The chair said no</b>' : `<b class="ah-ok">${K.tickOn(20)}${x.done === 'asked' ? 'Asked' : 'Hearing promised'}</b>`;
+  const ok = x => x.done === 'refused' ? `<b>${M.askSays(x.bill)}</b>` : `<b class="ah-ok">${K.tickOn(20)}${x.done === 'asked' ? 'Asked' : 'Hearing promised'}</b>`;
   // What happens if nobody asks: said once under the title, or bill by bill when they stop on different days.
   const stop = x => M.gateOf(x.bill).t, days = [...new Set(left.map(x => isFinite(stop(x)) ? M.dayOf(stop(x)) : null))], one = days.length === 1 && days[0] != null;
   const line = x => { const j = x.done ? null : askJob(x.bill), own = j && M.has(j), where = esc(M.stopName(x.bill.at) || M.place(x.bill));
