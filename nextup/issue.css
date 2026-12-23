@@ -94,16 +94,13 @@ ul,ol{list-style:none;padding:0;margin:0}
 .is-said .p-notes li{margin-left:var(--s3)}
 }
 @media (max-width:1360px),(max-height:840px){#v-issue{.is-head{column-gap:var(--s6);padding-bottom:var(--s6)}.is-say{margin-top:var(--s4)}.is-next{margin-top:var(--s4)}.is-job{padding:var(--s4) var(--s5) var(--s5);gap:var(--s3);border-radius:0 var(--r) var(--r) 0}.is-two{margin-top:var(--s6)}.is-tools{grid-template-columns:repeat(5,34px)}.is-tool{width:34px}}}
-/* with the Governor, the limit said when near, and the quiet way to Staff v6 */
+/* with the Governor, and the limit said when near */
 #v-issue{
 .is-both+.is-final,.is-final+.is-final{margin-top:var(--s4)}
 .is-edit>div{align-items:center}
 .is-left{margin-right:auto;font-size:var(--t1);color:var(--quiet)}
 .is-full{font-size:var(--t2)}
 .is-ln.nobody i,.is-ln.quietly i{flex:none}
-.is-six{margin-top:var(--s7);font-size:var(--t1)}
-.is-six a{display:inline-flex;align-items:center;min-height:44px;color:var(--quiet);text-underline-offset:4px}
-.is-six a:hover{color:var(--ink)}
 }
 @media (max-width:999px){#v-issue{
 .is-head,.is-both,.is-stopped ul,.is-two{grid-template-columns:minmax(0,1fr)}

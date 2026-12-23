@@ -58,13 +58,15 @@ export function search(q, opt = {}) {
     else if (M.isLead(gb) && !gb.leads.includes(who)) out.push({ type: 'do', id: 'give', bill: gb.number, title: `Give ${gb.number} to ${who}`, sub: `${gb.name}. ${who} leads it then, not ${M.list(gb.leads.map(p => p === me ? 'you' : p))}`, run: () => A.lead(gb.number, who, true) });
   }
   M.mine(me).forEach(j => { const k = M.kind(j); if (hit(`${k.title} ${k.main} ${k.second || ''} ${j.kind === 'file' || j.kind === 'late' ? 'filed testimony' : ''}`) && !hit(M.nameOf(j.bill))) out.push({ type: 'job', id: j.id, bill: j.bill, title: k.title, sub: `${M.nameOf(j.bill)}, ${j.bill}` }); });
-  // Bills: a match in the number or the name first; then the ones we work on, the ones we only watch, the stopped.
+  // Bills: the number asked for, then your own before other people's; a match in the number or the name before one further in;
+  // then the ones we work on, the ones we only watch, the stopped.
   const found = [];
-  bills.forEach(b => { const x = lineOf(b); if (has(x.all) || has(x.far)) found.push([b, has(x.head) ? 0 : has(x.all) ? 1 : 2, stopped(b) ? 2 : b.position === 'm' ? 1 : 0]); });
-  found.sort((a, b) => a[1] - b[1] || a[2] - b[2]).forEach(([b]) => out.push({ type: 'bill', id: b.number, title: b.name, sub: b.number }));
-  // A whole issue: before its bills when it is asked for by name.
-  let count = null; const countOf = x => { if (!count) { count = {}; bills.forEach(b => { if (!stopped(b)) b.issues.forEach(i => { count[i.name] = (count[i.name] || 0) + 1; }); }); } return count[x] || 0; };
-  M.issueNames().forEach(x => { if (hit(x) || (words.length > 1 && hit(x + ' issue talking points'))) out[plain(x).startsWith(s) ? 'unshift' : 'push']({ type: 'issue', id: M.slug(x), title: x, sub: few(countOf(x)) }); });
+  bills.forEach(b => { const x = lineOf(b); if (has(x.all) || has(x.far)) found.push([b, plain(b.number) === s ? 0 : 1, M.yoursBill(b) ? 0 : 1, has(x.head) ? 0 : has(x.all) ? 1 : 2, stopped(b) ? 2 : b.position === 'm' ? 1 : 0]); });
+  found.sort((a, b) => a[1] - b[1] || a[2] - b[2] || a[3] - b[3] || a[4] - b[4]);
+  // A whole issue stands above its bills and says how it stands: yours first, then those named as typed.
+  const issues = M.issueNames().filter(x => hit(x) || (words.length > 1 && hit(x + ' issue talking points'))).map(x => { const l = M.billsOn(x); return [x, l, l.some(M.yoursBill) || M.issueRow(x)?.owner_id === M.meId() ? 0 : 1, plain(x).startsWith(s) ? 0 : 1]; });
+  issues.sort((a, b) => a[2] - b[2] || a[3] - b[3]).forEach(([x, l]) => out.push({ type: 'issue', id: M.slug(x), title: x, sub: M.issueStands(l, { over: M.ended() }).short }));
+  found.forEach(([b]) => out.push({ type: 'bill', id: b.number, title: b.name, sub: b.number }));
   // Earlier letters. "Last year's testimony" alone means the ones on my own bills.
   if (/earlier|past|last|\bold\b|testimon|letter|\b20\d\d\b/.test(s)) {
     const about = words.filter(w => !/^(earlier|past|last|old|years?|testimon\w*|letters?|from)$/.test(w));
