@@ -9,15 +9,17 @@ import { spaced } from './build.js';
 import { saveStore } from './keep.js';
 const { esc, does, line } = K, $ = (s, r) => (r || document).querySelector(s);
 
-let rows = null, reading = false, failed = false, sorting = false, last = null, cameBack = false; const done = [];
+let cap = 0, rows = null, reading = false, failed = false, sorting = false, last = null, cameBack = false; const done = [];
 const camps = () => (S.campaigns || []).filter(c => c.owner_id === S.me?.id && (c.keywords || []).length).map(c => c.id), may = () => M.admin() || camps().length > 0;
 const ours = r => (S.bills || []).some(b => b.id === r.id && b.tracked !== false), left = () => (rows || []).filter(r => !ours(r) && !done.some(d => d.id === r.id));
 export async function load() {
-  if (reading || !may()) return; reading = true; failed = false;
-  try { const seen = new Set(), got = await Promise.all(M.admin() ? [DB.triageQueue(null, true)] : camps().map(id => DB.triageQueue(id, true))); rows = got.flat().filter(r => r && !seen.has(r.id) && seen.add(r.id)); } catch (e) { console.warn('new bills', e?.message || e); failed = true; }
+  if (reading || !may()) return; if (M.state().over) { rows = []; return count(); }                      // the session is over: what nobody sorted then is not new
+  reading = true; failed = false;
+  try { const seen = new Set(), got = await Promise.all(M.admin() ? [DB.triageQueue(null, true)] : camps().map(id => DB.triageQueue(id, true))); rows = got.flat().filter(r => r && !seen.has(r.id) && seen.add(r.id)); if (DEMO) rows = rows.filter((r, i) => i % Math.ceil(rows.length / 12) === 0);
+    cap = rows.length >= 400 && M.admin() ? Number((await DB.triageCounts()).suggested) - rows.length : 0; } catch (e) { console.warn('new bills', e?.message || e); failed = true; }
   reading = false; count(); M.refresh('fetched');
 }
-const count = () => { APP.toSort = left().length; };
+const count = () => { APP.toSort = left().length + Math.max(0, cap); };
 const cut = (t, n) => t.length > n + 20 ? t.slice(0, n).replace(/[\s,;.]*\S*$/, '') + ' …' : t;
 const keyOf = r => spaced(r.bill_number), name = r => M.titled(r), about = r => r.description && r.description !== r.title ? r.description : '', where = r => r.introduced_at ? `Introduced ${M.date(M.toT(r.introduced_at))}` : /^S/.test(r.bill_number) ? 'Senate bill' : 'House bill';
 const known = r => { let i = null; try { i = suggestIssue(r, { issues: S.issues, billIssues: S.billIssues, lookalikeId: r.lookalike?.id || r.lookalike || null }); } catch { /* no guess is fine */ } const id = i?.issue?.id ?? i?.id ?? i?.issue_id ?? null; return { campaignId: (r.matches || [])[0]?.campaign_id || null, issueId: id, issueVia: 'suggested' }; };
@@ -36,7 +38,7 @@ async function choose(id, choice) {
 // ---------- the panel ----------
 const CHOICE = [['watch', 'Only watch it', 'sea'], ['work', 'Work on it', 'today'], ['skip', 'Not for us', 'p-still']];
 // The answers and the count stand on the foot of the leaf at a fixed size; only the words above them change.
-const tally = () => { const e = M.logOf().filter(x => x.sorted && x.fresh).pop(), n = left().length; return `<div class="p-tally">${n ? `<p><strong>${n}</strong> to go</p>` : ''}${e && M.canUndo(e) ? `<p class="p-said">${K.tick(24)}${esc(e.say)}</p><button type="button" class="p-put" ${does('putback', e.n)}>${line('back', 24)}<span>Put it back</span></button>` : ''}</div>`; };
+const tally = () => { const e = M.logOf().filter(x => x.sorted && x.fresh).pop(), n = APP.toSort; return `<div class="p-tally">${n ? `<p><strong>${n}</strong> to go</p>` : ''}${e && M.canUndo(e) ? `<p class="p-said">${K.tick(24)}${esc(e.say)}</p><button type="button" class="p-put" ${does('putback', e.n)}>${line('back', 24)}<span>Put it back</span></button>` : ''}</div>`; };
 K.place('sort', () => {
   // Chosen to work on: it is on the list, so it gets its position and its lead here, before the next one.
   const b = K.placing && M.bill(K.placing); if (b) return { title: esc(b.name), tone: 'today', after: K.fit(['t6', 't5b', 't5', 't4'], 3), sub: `<span class="p-when">On our list, <b class="num">${esc(b.number)}</b></span>`, html: `<div class="p-top">${K.choices(K.placing, true, true)}</div><div class="p-foot"><button type="button" class="btn main" ${does('sortnext')}>${left().length ? 'Next bill' : 'Done'}${line('next', 28)}</button></div>${b.position == null && !b.leads.length ? tally() : ''}` };

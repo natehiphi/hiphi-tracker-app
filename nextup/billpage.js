@@ -40,7 +40,7 @@ function head(n, b, pick) {
 // ---------- the move ----------
 // Where a bill stands when there is no hearing to speak of.
 const standing = (b, a) => b.stage === 'final' ? 'In its last talks' : b.stage === 'floor' ? `Waiting for the ${b.chamber} vote` : b.stage === 'governor' ? 'With the Governor' : b.stage === 'law' ? 'It is law'
-  : a.promised || a.heard || (M.lost(b.number) ? 'Hearing cancelled' : b.asked ? 'Asked, no answer yet' : b.refused ? 'The chair said no' : !b.at.length ? 'No committee yet' : 'No hearing yet');
+  : a.promised || a.heard || (M.lost(b.number) ? 'Hearing cancelled' : b.asked ? 'Asked, no answer yet' : b.refused ? 'The chair said no' : M.noneYet(b));
 const sits = b => b.stage === 'second' && b.at.length ? `<ul class="bp-who">${b.at.map(c => `<li>${link('committee', c, cm(c).full)}<span>Chair, ${legName(cm(c).chairId)}</span></li>`).join('')}</ul>` : '';
 const heard = h => `<button type="button" class="bp-heard" ${does('leaf', 'hearing', h.id)}><span class="d">${K.heardDay(h)}</span><span class="bp-hour">${K.heardAt(h)}${chev}</span></button>`;
 
@@ -92,6 +92,7 @@ function stop(n, b, s) {
 }
 // A long road keeps what is still to come in one quiet field, so the stops behind it and the one it is at have room.
 function roadOf(n, b) {
+  if (b.unknown) return '<section class="bp-road"><h2 class="pg-h">The road</h2><p>The practice copy does not hold where it stands. The real tracker shows it at once.</p></section>';
   const l = road(n), rest = l.filter(s => s.state === 'ahead'), fold = l.length > 6 && rest.length > 1;
   const later = fold ? `<li class="ahead rest">${rest.map(s => `<p><b>${namesOf(s)}</b><span class="sr">, not yet</span>${s.by ? ` ${nb(`by ${M.date(s.by)}`)}` : ''}</p>`).join('')}</li>` : '';
   const twins = b.twins.filter(t => t.bill && M.bill(t.bill)).slice(0, 2).map(t => K.twin(t.bill)).join('');
@@ -155,7 +156,7 @@ function history(n, b) {
 function foot(n, b) {
   const notes = M.notesOn(n), over = b.stage === 'stopped';
   return `<div class="p-folds">${K.fold('notes:' + n, `Talks with legislators${notes.length ? `, ${notes.length}` : ''}`, () => `<div class="bp-notes">${over ? '' : K.talkBox('talk:' + n, { bill: n })}${K.notesOf(notes, 'bill') || (over ? '<p class="bp-none">No notes.</p>' : '')}</div>`)}${K.fold('history:' + n, 'History', () => history(n, b))}</div>
-    <p class="bp-six"><a href="${esc(six('bill', b.num.replace(' ', ''), M.DEMO))}" target="_blank" rel="noopener">Who goes to the hearing and what the public sees are in Staff v6<span class="sr">, opens in a new tab</span></a></p>`;
+    <p class="bp-six"><a href="${esc(six('bill', b.num.replace(' ', ''), M.DEMO))}" target="_blank" rel="noopener">Who goes to the hearing and what the public sees are in Staff v6<span class="sr">, opens in a new tab</span></a></p>${M.canDrop(n) ? `<p class="bp-six"><button type="button" class="p-line" ${does('untrack', n)}>Stop tracking this bill</button></p>` : ''}`;
 }
 
 // The bill's own text and status page at the Capitol, in a tab of its own.
