@@ -12,7 +12,7 @@ const { esc, does, line } = K, $ = (s, r) => (r || document).querySelector(s);
 
 let cap = 0, rows = null, reading = false, failed = false, last = null, cameBack = false; const done = [];
 const camps = () => (S.campaigns || []).filter(c => c.owner_id === S.me?.id && (c.keywords || []).length).map(c => c.id), may = () => M.admin() || camps().length > 0;
-const ours = r => (S.bills || []).some(b => b.id === r.id && b.tracked !== false), left = () => (rows || []).filter(r => !ours(r) && !done.some(d => d.id === r.id));
+const ours = r => (S.bills || []).some(b => b.id === r.id && b.tracked !== false), left = () => (rows || []).filter(r => !ours(r) && !(DEMO && store.sorted[r.id]) && !done.some(d => d.id === r.id));
 export async function load() {
   if (reading || !may()) return; if (M.state().over) { rows = []; return count(); }                      // the session is over: what nobody sorted then is not new
   reading = true; failed = false;
@@ -31,7 +31,7 @@ async function heard() {
 }
 // The practice day's dozen, spread over the queue: up to four of them are bills whose issue we can guess, every third one, so that both kinds are seen.
 const dozen = l => { const known = l.filter(guessed).slice(0, 4), rest = l.filter(r => !known.includes(r)), even = rest.filter((r, i) => i % Math.ceil(rest.length / Math.max(1, 12 - known.length)) === 0), out = []; while (known.length || even.length) { if (known.length) out.push(known.shift()); out.push(...even.splice(0, 2)); } return out.map(r => r.id); };
-const count = () => { const l = left(); APP.sortMany = cap > 0; APP.toSort = l.length + Math.max(0, cap); APP.sortFirst = Math.min(...l.map(r => soon.get(r.id) ?? Infinity)); };
+export const count = () => { const l = left(); APP.sortMany = cap > 0; APP.toSort = l.length + Math.max(0, cap); APP.sortFirst = Math.min(...l.map(r => soon.get(r.id) ?? Infinity)); };
 // Whole sentences where they fit; anything left out is one press away.
 const cut = (t, n) => { if (t.length <= n + 20) return t; const i = t.slice(0, n).lastIndexOf('. '); return i > n * .4 ? t.slice(0, i + 1) : t.slice(0, n).replace(/[\s,;.]*\S*$/, '') + ' …'; };
 let fullOf = null;
