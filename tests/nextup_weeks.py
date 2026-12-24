@@ -1,5 +1,5 @@
 # The practice weeks in the browser (R-440): the week starts, moves on, keeps what people did; the plain practice copy is as it was; two people on one shared record.
-#   python3 tests/nextup_weeks.py [--only=week,mates,shared]        the three parts can run side by side. It starts its own server (tools/practice_share.mjs) on a free port. The data itself: node tests/nextup_weeks_test.mjs
+#   python3 tests/nextup_weeks.py [--only=week,mates,shared,newbills]        the parts can run side by side. It starts its own server (tools/practice_share.mjs) on a free port. The data itself: node tests/nextup_weeks_test.mjs
 # It covers nextup-weeks.html, nextup/weeks.js, nextup/world.js, nextup/mates.js, nextup/surprises.js, nextup/weeks.css and demo/weeks.json (tools/tests_for.mjs reads this line).
 import json, os, socket, subprocess, sys, tempfile, time, urllib.request
 from playwright.sync_api import sync_playwright
@@ -56,11 +56,24 @@ def shared(b):
     kv.evaluate('window.old = 1'); post('practice/t1/stop', {'stop': 1}); kv.wait_for_function('!window.old && ' + READY, timeout=15000); kv.wait_for_timeout(500); ok(clock(kv)[1] == '2026-02-09 12' and kv.evaluate(STATUS, j[2]) == st, 'the day moves on for everybody, and it is still approved', clock(kv))
     post('practice/t2/new', {'week': '2026-03-02'}); nt = page(b); go(nt, 'nextup-weeks.html?shared=t2&as=NT'); ok(nt.evaluate(M + '.me()') == 'Nate', 'on a shared record the page of somebody who is away opens too')
     js = page(b); go(js, 'nextup-weeks.html?shared=t1&as=JS'); ok(js.evaluate(STATUS, j[2]) == st, 'somebody who comes later finds it so'); rec = json.load(urllib.request.urlopen(B + 'practice/t1')); ok([s['who'] for s in rec['steps']][:1] == ['Lauren'] and 'Kris' in [s['who'] for s in rec['steps']], 'the record says who did what', [s['who'] for s in rec['steps']])
+def newbills(b):
+    # a new bill one person puts on the list is on everybody's, at once and after the day moves on; nobody's page takes it off the record
+    post('practice/t3/new', {'week': '2026-01-26'}); nt, kr, sy = page(b), page(b), page(b); [go(x, f'nextup-weeks.html?shared=t3&as={w}') for x, w in ((nt, 'NT'), (kr, 'KR'), (sy, 'SY'))]
+    LEFT = 'window.__nextup.APP.toSort'; kr.wait_for_function(LEFT + ' > 5'); nt.wait_for_function(LEFT + ' > 5'); was = kr.evaluate(LEFT); nt.locator('button:has-text("new bills to sort")').first.click(); nt.wait_for_timeout(900)
+    for words in ('Monitor it', 'Monitor it', 'Not for us'): nt.locator(f'#leaf button:has-text("{words}")').first.click(); nt.wait_for_timeout(1500)
+    rec = lambda: json.load(urllib.request.urlopen(B + 'practice/t3'))['steps']; ids = nt.evaluate("import('/nextup/keep.js').then(m => Object.keys(m.store.added))"); ok(len(ids) == 2, 'Nate monitors two new bills and says no to one', ids)
+    HAS = f"ids => ids.filter(i => {M}.bills().some(b => b.id === i && b.position === 'm')).length"; kr.wait_for_timeout(2500); ok(kr.evaluate(HAS, ids) == 2 and sy.evaluate(HAS, ids) == 2, 'they are on Kris’s and Saya’s list without a reload', [kr.evaluate(HAS, ids), sy.evaluate(HAS, ids)])
+    ok(kr.evaluate(LEFT) < was, 'and Kris has fewer to sort', [was, kr.evaluate(LEFT)])
+    twelve = kr.evaluate("import('/nextup/keep.js').then(m => Object.values(m.store.queue).map(l => l.length))"); ok(twelve == [12, 12], 'each has their own dozen for the day, and Nate’s first save leaves Kris’s alone', twelve)
+    for x in (nt, kr, sy): x.evaluate('window.old = 1')
+    post('practice/t3/stop', {'stop': 1})
+    for x in (nt, kr, sy): x.wait_for_function('!window.old && ' + READY, timeout=20000)
+    kr.wait_for_timeout(1500); gone = [(s['who'], c['p'][2]) for s in rec() for c in s['changes'] if c.get('gone') and c['p'][1:2] == ['bills'] and len(c['p']) == 3]; ok(not gone, 'the day moves on: nobody’s page takes them off the record', gone[:4]); ok([x.evaluate(HAS, ids) for x in (nt, kr, sy)] == [2, 2, 2], 'and everybody still has them')
 srv = subprocess.Popen(['node', os.path.join(ROOT, 'tools', 'practice_share.mjs'), str(PORT), tempfile.mkdtemp()], stdout=subprocess.PIPE); srv.stdout.readline()
 try:
     with sync_playwright() as p:
         b = p.chromium.launch(**({'channel': os.environ['CHANNEL']} if os.environ.get('CHANNEL') else {}))
-        for f in (week, mates, shared):
+        for f in (week, mates, shared, newbills):
             if not ONLY or f.__name__ in ONLY: f(b)
         ok(not errs, 'no script error', ' | '.join(errs[:4])); b.close()
 finally: srv.terminate()

@@ -5,7 +5,7 @@
 #   python3 tools/practice_play.py RECORD KR type 7 "words"                    write into box 7 (it replaces what is there); choose 7 "Kris" for a list
 #   python3 tools/practice_play.py RECORD KR key Escape | scroll down | scroll up | back | picture
 # "picture" saves a photo of the screen and says where. Everything done is written to RECORD-KR.log beside it, with the time on the practice clock.
-import json, os, socket, sys, tempfile, time
+import json, os, re, socket, sys, tempfile, time
 from urllib.parse import parse_qs, unquote, urlparse
 A = [a for a in sys.argv[1:] if not a.startswith('--')]; OPT = [a for a in sys.argv[1:] if a.startswith('--')]; DIR = os.path.join(tempfile.gettempdir(), 'practice-play'); os.makedirs(DIR, exist_ok=True)
 # The screen as a person has it: only what is inside the window and not covered. What lies further down is said to be there, not shown.
@@ -36,8 +36,13 @@ if A and A[0] == 'open':
             if not u: return ''
             q = parse_qs(urlparse(u).query); return f"\n(Another window opened. {'Your email, ready to send. To: ' + (unquote(urlparse(u).path) if u.startswith('mailto:') else q.get('to', [''])[0]) + '. Subject: ' + q.get('su', q.get('subject', ['']))[0] + '. Message: ' + q['body'][0] if 'body' in q else 'It shows ' + u.split('?')[0]})"
         ready = lambda: (pg.wait_for_function("document.documentElement.dataset.ready === '1' && !!document.querySelector('#wk')", timeout=30000), pg.wait_for_timeout(500)); pg.goto(f'http://127.0.0.1:{port}/nextup-weeks.html?shared={rec}&as={who}'); ready()
+        # A teammate's change redraws the page and takes the numbers with it. The person still means the button they read: it is looked for by its words, and pressed only when exactly one has them.
+        said = {}; look = lambda: (lambda t: (said.clear(), said.update({int(m[1]): m[2] for m in re.finditer(r'^\[(\d+)\] (.*)$', t, re.M)}), t)[2])(pg.evaluate(SEE))
+        def again(n):
+            if pg.locator(f'[data-play="{n}"]').count(): return n
+            was = said.get(n); look(); l = [k for k, v in said.items() if v == was]; return l[0] if was and len(l) == 1 else n
         def act(a):
-            do = a[0]; el = (lambda: pg.locator(f'[data-play="{int(a[1])}"]').first)
+            do = a[0]; el = (lambda: pg.locator(f'[data-play="{again(int(a[1]))}"]').first)
             if do == 'picture': f = os.path.join(DIR, f'{rec}-{who}-{int(time.time())}.png'); pg.screenshot(path=f); return f
             if do == 'press':      # where a finger would land: the part of it that is in sight
                 el().wait_for(state='attached', timeout=4000); x, y = el().evaluate("e => { const r = e.getBoundingClientRect(); return [Math.min(innerWidth - 2, Math.max(1, r.left + Math.min(r.width / 2, 40))), Math.min(innerHeight - 2, Math.max(1, (Math.max(r.top, 0) + Math.min(r.bottom, innerHeight)) / 2))]; }"); (pg.touchscreen.tap if phone else pg.mouse.click)(x, y)
@@ -47,7 +52,7 @@ if A and A[0] == 'open':
             elif do == 'scroll': pg.evaluate("d => { const leaf = document.querySelector('#leaf:not([hidden])'), l = [...document.querySelectorAll('*')].filter(e => /auto|scroll/.test(getComputedStyle(e).overflowY) && e.scrollHeight > e.clientHeight + 12 && e.clientHeight > 120 && e.getClientRects().length && (!leaf || leaf.contains(e))).sort((a, b) => b.clientHeight * b.clientWidth - a.clientHeight * a.clientWidth)[0] || document.scrollingElement; l.scrollBy(0, d * l.clientHeight * .8); }", 1 if a[1] == 'down' else -1)
             elif do == 'back': pg.go_back()
             elif do != 'look': return 'I do not know that. Use: look, press N, type N "words", choose N "name", key NAME, scroll down, scroll up, back, picture'
-            pg.wait_for_timeout(300 if do == 'look' else 1100); ready(); o = other(); return pg.evaluate(SEE) + o
+            pg.wait_for_timeout(300 if do == 'look' else 1100); ready(); o = other(); return look() + o
         s = socket.socket(); s.bind(('127.0.0.1', 0)); s.listen(4); s.settimeout(.25); open(sock(rec, who), 'w').write(str(s.getsockname()[1])); print('open', flush=True); going = True
         while going:
             try: k, _ = s.accept()

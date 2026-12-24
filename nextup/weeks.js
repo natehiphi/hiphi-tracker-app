@@ -103,11 +103,13 @@ async function start() {
   }
   /** What the others did comes in by itself, as on the real tracker. A new stop loads the page again. */
   async function follow() {
-    const [{ S, DEMO_TL }, { store }] = await Promise.all([import('../staff6/data.js'), import('./keep.js')]), M = window.__nextup.M, wait = ms => new Promise(ok => setTimeout(ok, ms));
+    const [{ S, DEMO_TL }, { store }, { joined }, { count }] = await Promise.all([import('../staff6/data.js'), import('./keep.js'), import('./practice.js'), import('./sort.js')]), M = window.__nextup.M, wait = ms => new Promise(ok => setTimeout(ok, ms));
     for (;;) { await wait(1200); if (out || window.__nextup.APP.busy()) continue; let r; try { r = await (await get(`${api}?since=${seen}`, { cache: 'no-store' })).json(); } catch { lost(); continue; } if (r.stop !== stop) { await queue; location.reload(); return; } if (out) continue;
       const mine = r.steps.filter(s => s.from === me), l = r.steps.filter(s => s.from !== me); r.steps.forEach(s => { seen = Math.max(seen, s.n); }); if (!l.length || mine.length === r.steps.length) continue;
       const here = { nextup_practice: store, [DAY]: new Proxy(S, { get: (o, k) => k === 'tl' ? DEMO_TL : k === 'bills' ? Object.fromEntries(o.bills.map(b => [b.id, b])) : o[k] }) };
-      l.forEach(s => { put(base, s.changes); put(here, s.changes.filter(c => here[c.p[0]])); }); S.follows = new Set(Object.entries(S.followersBy).filter(([, ids]) => ids.includes(S.me.id)).map(([id]) => id)); M.refresh('poll'); }
+      l.forEach(s => { put(base, s.changes); const c = s.changes.filter(c => here[c.p[0]]); put(here, c); joined();
+        // A new bill somebody put on the list, and what the team says of it; and one they took off again.
+        c.forEach(({ p, v, gone }) => { if (p[0] === DAY && p[1] === 'bills' && p.length === 3 && v) Object.assign(S.bills.find(b => b.id === p[2]) || {}, v); if (p[0] === 'nextup_practice' && p[1] === 'added' && p.length === 3 && gone && !store.removed[p[2]]) { S.bills = S.bills.filter(b => b.id !== p[2]); S.demoTriaged?.delete(p[2]); } }); }); count(); S.follows = new Set(Object.entries(S.followersBy).filter(([, ids]) => ids.includes(S.me.id)).map(([id]) => id)); M.refresh('poll'); }
   }
 }
 start().catch(e => { console.error(e); document.body.innerHTML = '<main class="wk-pick"><h1>The practice week did not load</h1><p>Reload the page to try again.</p></main>'; document.documentElement.dataset.ready = '1'; });
