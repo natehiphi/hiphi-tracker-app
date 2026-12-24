@@ -380,7 +380,7 @@ MAY_ADD, MAY_CHANGE = {'id', 'advocate_id', 'month', 'idea_id', 'own_stage', 'ow
 
 class Tables:
     """plan_picks as migration 211 has it: who may write which column, whose row it is, and one row an idea a month. sent: every write that arrived; wrong: a word for the next one"""
-    def __init__(self, marked=True, admin=True, picks=(), years=None, ideas=None): self.marked, self.admin, self.picks, self.years, self.ideas, self.sent, self.wrong, self.asked = marked, admin, list(picks), years or [year_of(2026, 9), year_of(2027, 10)], MADE if ideas is None else ideas, [], None, []
+    def __init__(self, marked=True, admin=True, picks=(), years=None, ideas=None): self.marked, self.admin, self.picks, self.years, self.ideas, self.sent, self.wrong, self.asked = marked, admin, list(picks), years or [year_of(2026, 9), year_of(2027, 10)], MADE if ideas is None else ideas, [], None, []; self.reads, self.writes = None, None      # a list here holds the answers back until let_go()
     def setup(self, rec):
         rec.me.update(is_admin=self.admin); [a.update(has_plan=False) for a in rec.data['advocates']]; rec.me['has_plan'] = self.marked; self.me, self.rec = rec.me['id'], rec
         rec.data['plan_ideas'], rec.data['plan_years'] = [dict(i) for i in self.ideas], [dict(y) for y in self.years]; rec.data['plan_picks'] = self.rows = [self.row(**k) for k in self.picks]
@@ -390,6 +390,7 @@ class Tables:
     def find(self, idea, month='2026-04-01'): return [r for r in self.rows if r['idea_id'] == idea and r['month'] == month and r['advocate_id'] == self.me]
     def answer(self, route):
         q = route.request
+        if q.method == 'GET' and self.reads is not None: return self.reads.append((route, 200, json.dumps([r for r in self.rows if r['advocate_id'] == self.me])))
         if q.method in ('GET', 'HEAD', 'OPTIONS'): return route.fallback()
         def say(st, x): return route.fulfill(status=st, headers={**CORS, 'content-type': 'application/json'}, body=json.dumps(x))
         def no(st, code, m): return say(st, {'code': code, 'message': m, 'details': None, 'hint': None})
@@ -408,7 +409,10 @@ class Tables:
             if len(l) != 1: return no(406, 'PGRST116', 'JSON object requested, multiple (or no) rows returned')
             r = l[0]; r.update(b, updated_at=now)
         if wrong == 'lost': return route.abort('connectionreset')
-        return say(201 if q.method == 'POST' else 200, {k: v for k, v in r.items() if k not in ('advocate_id', 'updated_at')})
+        x = {k: v for k, v in r.items() if k not in ('advocate_id', 'updated_at')}
+        return self.writes.append((route, 201 if q.method == 'POST' else 200, json.dumps(x))) if self.writes is not None else say(201 if q.method == 'POST' else 200, x)
+    def let_go(self):
+        l, self.reads, self.writes = (self.reads or []) + (self.writes or []), None, None; [r.fulfill(status=st, headers={**CORS, 'content-type': 'application/json'}, body=b) for r, st, b in l]; return len(l)
 
 class Live(L.Page):
     """the page as the real tracker opens it, for somebody with these tables"""
@@ -419,7 +423,7 @@ class Live(L.Page):
     def on(self, i): return self.pg.get_attribute(f'#v-plan [data-do=planpick][data-a="{i}"]', 'aria-pressed') == 'true'
     def num(self, i): return self.pg.locator(f'#v-plan input.pl-n[data-a="{i}"]')
     def bad(self): return self.text('#undo.bad')
-    def again(self): self.pg.reload(wait_until='load'); self.pg.wait_for_selector('#v-plan .pl-row', timeout=20000); self.pg.wait_for_timeout(200)
+    def again(self): self.pg.reload(wait_until='load', timeout=20000); self.pg.wait_for_selector('#v-plan .pl-row', timeout=20000); self.pg.wait_for_timeout(200)
 
 @test
 def live_off(p):
@@ -476,6 +480,55 @@ def live_trouble(p):
         if why == 'error': t.pg.route('**/rest/v1/plan_ideas*', broke)
         t.press('nav>[href="#plan"]', 700); ok(t.text('#v-plan h1') == 'Your plan could not be read.', f'live trouble: a list with {why} says so', t.text('#v-plan')[:120])
         t.pg.unroute('**/rest/v1/plan_ideas*') if why == 'error' else t.rec.data.update(plan_ideas=[dict(i) for i in MADE]); t.press('#v-plan [data-do=planagain]', 800); ok(t.pg.locator('#v-plan .pl-row').count() == 6 and t.on('G1'), f'live trouble: Try again after {why} shows the plan', t.text('#v-plan')[:120]); t.done(f'live trouble, {why}', allow=('500', 'Failed to load'))
+
+NOISE = ('500', 'XX000', 'ERR_CONNECTION', 'Failed to load', 'Failed to fetch')
+def leave(t): t.pg.evaluate("() => document.activeElement.blur()"); t.pg.wait_for_timeout(300)
+
+@test
+def live_numbers(p):
+    """a number is never written over by an older one, and an emptied one stays empty"""
+    db = Tables(picks=[dict(idea='G1'), dict(idea='G2'), dict(idea='G3', amount='two')]); t = Live(p, db); w = db.sent; one = lambda i: db.find(i)[0]
+    db.wrong = 'lost'; t.num('G1').press_sequentially('5 a week'); t.pg.wait_for_timeout(1500); ok(one('G1')['amount'] == '5 a week', 'live numbers: saved, and the answer lost', one('G1')); leave(t); t.again()
+    one('G1')['amount'] = '10 a week'; n = len(w); t.again(); t.pg.wait_for_timeout(1100); ok(t.num('G1').input_value() == '10 a week' == one('G1')['amount'] and len(w) == n, 'live numbers: changed on another device after that, the newer one stays', [t.num('G1').input_value(), one('G1')['amount'], w[n:]])
+    db.wrong = '500'; t.num('G2').press_sequentially('daily'); t.pg.wait_for_timeout(1100); one('G2')['amount'] = 'monthly'; n = len(w); t.again(); t.pg.wait_for_timeout(1100)
+    ok(t.num('G2').input_value() == 'monthly' == one('G2')['amount'] and len(w) == n and 'newer number' in t.text('#undo') and 'daily' in t.text('#undo'), 'live numbers: not saved here and changed there: the newer one stays, and the page says what was typed here', [t.num('G2').input_value(), one('G2')['amount'], t.text('#undo')])
+    db.wrong = '500'; t.num('G2').fill('yearly'); t.pg.wait_for_timeout(1100); ok(one('G2')['amount'] == 'monthly', 'live numbers: a save that failed'); t.again(); t.pg.wait_for_timeout(1100); ok(one('G2')['amount'] == 'yearly' == t.num('G2').input_value(), 'live numbers: and nobody else changed it: it is saved after a reload', one('G2'))
+    db.wrong = '500'; t.num('G3').fill(''); t.pg.wait_for_timeout(1100); leave(t); t.pg.evaluate("() => window.__nextup.APP.views.plan.again()"); t.pg.wait_for_timeout(400); ok(t.num('G3').input_value() == '' and one('G3')['amount'] == 'two', 'live numbers: an emptied number stays empty when the plan is read again', t.num('G3').input_value())
+    t.again(); t.pg.wait_for_timeout(1100); ok(t.num('G3').input_value() == '' == one('G3')['amount'], 'live numbers: and after a reload, and is saved so', [t.num('G3').input_value(), one('G3')['amount']])
+    db.rows.append(db.row('G4', amount='theirs')); t.pick('G4', 700); ok(t.num('G4').input_value() == 'theirs', 'live numbers: picked on another device with a number: it is seen at once', t.num('G4').input_value()); t.done('live numbers', allow=NOISE + ('409',))
+
+@test
+def live_crossing(p):
+    """a reading and a save that cross: the reading is older, and does not undo what was saved; and it never moves a letter that is being typed"""
+    old = lambda t: t.pg.clock.fast_forward(65000)
+    db = Tables(picks=[dict(idea='G2')]); t = Live(p, db); db.reads = []; old(t); t.pick('G1', 500); held = len(db.reads); db.let_go(); t.pg.wait_for_timeout(400); ok(held == 1 and t.on('G1') and len(db.find('G1')) == 1, 'live crossing: a pick saved while the plan was being read stays picked', [held, t.on('G1')])
+    db.reads = []; old(t); t.pick('G2', 500); held = len(db.reads); db.let_go(); t.pg.wait_for_timeout(400); ok(held == 1 and not t.on('G2') and db.find('G2')[0]['removed_at'], 'live crossing: one taken out stays out', [held, t.on('G2')])
+    db.reads = []; old(t); t.pick('G3', 300); t.num('G3').click(); t.pg.keyboard.type('ab', delay=20); held = len(db.reads); db.let_go(); t.pg.wait_for_timeout(300); t.pg.keyboard.type('cd', delay=20); t.pg.wait_for_timeout(1100); ok(held == 1 and t.num('G3').input_value() == 'abcd' == db.find('G3')[0]['amount'], 'live crossing: letters typed while it was read are in their order', [held, t.num('G3').input_value()])
+    db.rows.append(db.row('G5')); db.reads = []; old(t); t.press('#v-plan [data-do=planown]', 200); held = len(db.reads); t.pg.select_option('#pl-owng', 'leaders'); t.pg.locator('#pl-own').press_sequentially('My id'); db.let_go(); t.pg.wait_for_timeout(300); t.pg.keyboard.type('ea', delay=20); t.press('#v-plan [data-do=planadd]', 600)
+    r = next((r for r in db.rows if r['own_title']), {}); ok(held == 1 and (r.get('own_title'), r.get('own_builds')) == ('My idea', 'leaders'), 'live crossing: an idea of their own keeps its words and its goal', [held, r]); leave(t); ok(t.on('G5'), 'live crossing: what came from the other device shows once the typing is over'); t.done('live crossing')
+
+@test
+def live_finish(p):
+    """the finish says saved only when it is"""
+    lead = lambda: t.text('#v-plan .pl-lead'); db = Tables(picks=[dict(idea='G1')]); t = Live(p, db); db.writes = []; t.pick('G2', 200); [t.press('#v-plan .pl-foot .btn', 200) for _ in range(3)]; a = lead(); db.let_go(); t.pg.wait_for_timeout(400)
+    ok('Saving' in a and 'and saved' not in a and 'Chosen by you, and saved.' in lead(), 'live finish: while a save is on its way it says so, and then that it is saved', [a, lead()])
+    t.press('#v-plan [data-do=planstage][data-a="0"]:visible', 300); db.wrong = '500'; t.num('G1').press_sequentially('x'); t.pg.wait_for_timeout(1100); t.pick('G1', 500); [t.press('#v-plan .pl-foot .btn', 200) for _ in range(3)]; ok('Chosen by you, and saved.' in lead(), 'live finish: a number that failed on an idea that is out again does not count', lead())
+    # the save of a number is answered while the mouse is down on Close: the button is still there when it comes up
+    t.press('#v-plan .pl-main [data-do=plansee]', 500); t.pg.locator('#leaf input.pl-n').first.press_sequentially('six'); q = t.pg.locator('#leaf [data-do=close]').bounding_box(); t.pg.mouse.move(q['x'] + q['width'] / 2, q['y'] + q['height'] / 2); t.pg.mouse.down(); t.pg.wait_for_timeout(600); t.pg.mouse.up(); t.pg.wait_for_timeout(700)
+    ok(not t.pg.locator('#leaf').is_visible() and db.find('G2')[0]['amount'] == 'six', 'live finish: Close closes, though the number was saved in the middle of the press', db.find('G2')); t.done('live finish', allow=NOISE)
+
+@test
+def live_own_fails(p):
+    """an idea of their own that was not saved: the words come back, and never over words typed since"""
+    db = Tables(); t = Live(p, db); box = lambda: t.pg.input_value('#pl-own') if t.pg.locator('#pl-own').count() else None
+    def write(x, g=''): t.press('#v-plan [data-do=planown]', 200) if box() is None else None; t.pg.fill('#pl-own', x); t.pg.select_option('#pl-owng', g)
+    write('First idea', 'leaders'); db.wrong = '500'; t.press('#v-plan [data-do=planadd]', 700); ok(box() == 'First idea' and t.pg.input_value('#pl-owng') == 'leaders' and not db.rows and 'did not go through' in t.bad(), 'live own idea: not saved, the box is open with its words and its goal', [box(), t.bad()])
+    t.press('#v-plan [data-do=planadd]', 700); ok(len(db.rows) == 1 and db.rows[0]['own_builds'] == 'leaders' and box() is None, 'live own idea: added again, it is saved once', db.rows)
+    # slow: the answer to the first comes when the second is half typed
+    slow = []; hold = lambda r: slow.append(r) if r.request.method == 'POST' else r.fallback(); t.pg.route('**/rest/v1/plan_picks*', hold); write('Second idea'); t.press('#v-plan [data-do=planadd]', 300); write('Third idea', 'sign-ups'); t.pg.unroute('**/rest/v1/plan_picks*', hold)
+    slow[0].fulfill(status=500, headers={**CORS, 'content-type': 'application/json'}, body='{"code":"XX000","message":"no answer"}'); t.pg.wait_for_timeout(900); ok(box() == 'Third idea' and t.pg.input_value('#pl-owng') == 'sign-ups' and 'Second idea' in t.bad(), 'live own idea: the words typed since stay, and the page names the one that was not saved', [box(), t.bad()])
+    # saved, and only the answer lost: it is on the page, and not in the box as well
+    write('Fourth idea'); db.wrong = 'lost'; t.press('#v-plan [data-do=planadd]', 1500); ok(sum(r['own_title'] == 'Fourth idea' for r in db.rows) == 1 and 'Fourth idea' in t.text('#v-plan .pl-list') and box() is None, 'live own idea: saved with its answer lost, it is there once', [box(), t.bad()]); t.done('live own idea', allow=NOISE)
 
 @test
 def live_years(p):

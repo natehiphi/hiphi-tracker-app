@@ -24,7 +24,7 @@ const firstMonth = () => { const now = thisMonth(), last = mine().planMonth; ret
 
 // ---------- what is known ----------
 let plan = null, state = 'none', whose = null, month = null, readAt = 0;                              // state: none, reading, ready, failed
-let pos = 0, how = null, whole = false, adding = false, paper = false; const more = new Set();         // pos: the stage that is open, or END. how: the idea whose steps are open. paper: the words to copy by hand
+let pos = 0, how = null, whole = false, adding = false, paper = false, ownFor = {}; const more = new Set();         // pos: the stage that is open, or END. how: the idea whose steps are open. paper: the words to copy by hand
 const idOf = r => r.idea_id || r.id, idea = id => plan.ideas.find(i => i.id === id), rowOf = id => plan.rows.find(r => r.month === month && idOf(r) === id);
 const picked = r => !!r && !r.removed_at, live = () => plan.rows.filter(r => r.month === month && picked(r)), stageOf = r => r.idea_id ? idea(r.idea_id)?.stage : r.own_stage;
 const cardOf = r => { const i = r.idea_id && idea(r.idea_id); return i ? { ...i, on: true, amount: r.amount || '' } : { id: r.id, own: true, on: true, stage: r.own_stage, title: r.own_title, short: 'My own idea', builds: r.own_builds, amount: r.amount || '' }; };
@@ -38,35 +38,42 @@ const ofYear = () => plan.years.find(y => !y.year || y.year >= +year()) || plan.
 const total = () => live().filter(r => stageOf(r)).length, goal = k => ofYear().goals.find(g => g.key === k), builds = c => goal(c.builds) ? `Builds: ${goal(c.builds).name.toLowerCase()}` : '';
 const perGoal = () => { const n = {}; STAGES.forEach(s => chosen(s.key).forEach(c => { n[c.builds] = (n[c.builds] || 0) + 1; })); return n; }, lit = () => { const n = perGoal(); return ofYear().goals.filter(g => n[g.key]).length; };
 const numberKey = r => `plan:${r.month}:${idOf(r)}`, ownKey = k => `plan:own:${k}`;
+// What a number said where it is saved when the person began to type over it, and what was sent since. Kept with the words until they are saved. If something else is saved there by then, it is newer: it
+// came from another device, and the words from here are not written over it.
+const over = () => mine().planOver ||= {}, letGo = k => { typed(k, ''); delete over()[k]; saveMine(); };
 
 // ---------- reading ----------
 /** A plan that cannot be read never holds up the rest of Next Up: it is read when this page opens, and says so here. A row that is here already stays the same row, so that Undo and a save on its way still mean it.
  *  lost: the answer to a save was lost, and what is there is looked up. A number is then not sent again by itself: it waits for the connection or the next letter. */
 async function load(quiet, lost) {
-  const who = S.me?.id; if (!quiet) state = 'reading'; readAt = Date.now();
+  const who = S.me?.id, from = tick; let newer = null; if (!quiet) state = 'reading'; readAt = Date.now();
   try {
     const p = await plans.read(); if (who !== S.me?.id) return;
-    const here = plan ? plan.rows : [], ours = r => going.has(r) || dirty.has(r), same = r => k => k.month === r.month && idOf(k) === idOf(r);      // ours: what is on its way from here is newer than what was read
+    const here = plan ? plan.rows : [], ours = r => going.has(r) || dirty.has(r) || (touched.get(r) || 0) > from, same = r => k => k.month === r.month && idOf(k) === idOf(r);      // ours: what is on its way from here, or was saved since the question was asked, is newer than what was read
     plan = { ...p, rows: p.rows.map(r => { const k = here.find(same(r)); if (k && ours(k)) return k; const x = k ? Object.assign(k, r) : r; was.set(x, { ...r }); return x; }).concat(here.filter(k => ours(k) && !p.rows.some(same(k)))) };
     if (!month) { month = firstMonth(); pos = placed(); } state = 'ready';
-    plan.rows.forEach(r => { const t = typed(numberKey(r)); if (t && t !== r.amount && picked(r)) { r.amount = t; if (lost) stuck.add(r); else later(r); } });      // a number typed before a reload, and not saved
+    // a number typed here and not saved, from before a reload or a save that failed. An emptied one counts too
+    plan.rows.forEach(r => { const k = numberKey(r), o = over()[k], t = typed(k); if (!o || ours(r) || !picked(r)) return; if (t !== r.amount && o.includes(r.amount)) { r.amount = t; if (lost) stuck.add(r); else later(r); return; } letGo(k); stuck.delete(r); if (t !== r.amount) newer = [cardOf(r).title, t]; });
+    if (lost) STAGES.forEach(({ key }, i) => { const t = typed(ownKey(key)); if (t && plan.rows.some(r => picked(r) && r.month === month && r.own_stage === key && r.own_title === t)) { typed(ownKey(key), ''); if (pos === i) adding = false; } });      // an own idea that was saved after all
   } catch (e) { console.warn('plan:', e?.message || e); if (!quiet) state = 'failed'; if (lost) return false; }
-  if (APP.view === 'plan') APP.redraw(); return true;
+  if (quiet && !lost) calm(); else show(); if (newer) APP.tell(`${newer[0]}: this is the newer number, from your other device.${newer[1] ? ` Here it was “${newer[1]}”.` : ''}`); return true;
 }
 
 // ---------- saving ----------
 const was = new WeakMap(), going = new Map(), dirty = new Map();                                         // was: a row as it is saved. going: its save on the way. dirty: a number that waits until the person stops typing
+let tick = 0; const touched = new WeakMap(), touch = r => touched.set(r, ++tick);                            // when a row was last sent or answered, so that a reading that began before that does not undo it
 /** Sends what changed, one save after another for the same row. If it fails, what changed goes back to how it is saved. A number is not taken back: its words stay in the box. */
 function send(r, change) {
-  const p = (going.get(r) || Promise.resolve()).catch(() => {}).then(() => plans.save({ ...r }, change)).then(s => {
-    was.set(r, { ...s }); r.id = r.idea_id ? s.id : r.id; r.created_at = s.created_at; if (change.amount !== undefined && typed(numberKey(r)) === change.amount) typed(numberKey(r), '');
-  }, e => { const w = was.get(r); if (change.removed_at !== undefined && r.removed_at === change.removed_at) r.removed_at = w ? w.removed_at : new Date().toISOString(); if (change.amount !== undefined) stuck.add(r); throw e; }).finally(() => { if (going.get(r) === p) going.delete(r); });
+  touch(r); const p = (going.get(r) || Promise.resolve()).catch(() => {}).then(() => plans.save({ ...r }, change)).then(s => {
+    was.set(r, { ...s }); r.id = r.idea_id ? s.id : r.id; r.created_at = s.created_at; const k = numberKey(r); if (change.amount !== undefined && typed(k) === change.amount) letGo(k);
+    if (change.amount === undefined && !over()[k] && (s.amount || '') !== (r.amount || '')) { r.amount = s.amount; calm(); }      // picked on another device already, with a number
+  }, e => { const w = was.get(r); if (change.removed_at !== undefined && r.removed_at === change.removed_at) r.removed_at = w ? w.removed_at : new Date().toISOString(); if (change.amount !== undefined) stuck.add(r); throw e; }).finally(() => { if (going.get(r) === p) going.delete(r); touch(r); if (pos === END) calm(); });
   going.set(r, p); return p;
 }
 const stuck = new Set();                                                                                 // numbers that could not be saved: tried again when the connection is back, or with the next letter typed
 const failed = x => { show(); APP.trouble(x); };
 const offline = () => { if (DEMO || navigator.onLine !== false) return false; APP.trouble({ unsent: true, plain: true }); return true; };      // a plan can be read offline, not changed
-const flush = r => { if (!dirty.has(r)) return null; clearTimeout(dirty.get(r)); dirty.delete(r); const again = stuck.delete(r); return send(r, { amount: r.amount || '' }).then(() => { if (again) show(); }).catch(failed); };
+const flush = r => { if (!dirty.has(r)) return null; clearTimeout(dirty.get(r)); dirty.delete(r); stuck.delete(r); const o = over()[numberKey(r)], v = r.amount || ''; if (o && !o.includes(v)) { o.push(v); saveMine(); } return send(r, { amount: v }).catch(failed); };
 const later = r => { clearTimeout(dirty.get(r)); dirty.set(r, setTimeout(() => flush(r), 700)); }, flushAll = () => [...dirty.keys()].forEach(flush);
 addEventListener('pagehide', flushAll); document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') flushAll(); });
 addEventListener('online', () => [...stuck].forEach(r => { dirty.set(r, 0); flush(r); }));
@@ -74,6 +81,9 @@ addEventListener('online', () => [...stuck].forEach(r => { dirty.set(r, 0); flus
 // ---------- changing ----------
 /** draws this page again, and an open panel with it */
 const show = () => { if (APP.view === 'plan') APP.redraw(); };
+/** the same for what the person did not do just now. It waits while they type, so that no letter lands in the wrong place, and while they press, so that the button is still there when they let go */
+let owed = false, down = false; const writing = () => !!document.activeElement?.closest?.('[data-plan]'), soon = () => { if (owed) setTimeout(() => { if (owed && !down && !writing()) { owed = false; show(); } }, 200); }, calm = () => { owed = true; soon(); };
+addEventListener('pointerdown', () => { down = true; }, true); ['pointerup', 'pointercancel'].forEach(k => addEventListener(k, () => { down = false; soon(); }, true)); document.addEventListener('focusout', soon);
 /** Undo for what was taken out. It is the app's own line, so the keyboard's Undo works too. */
 const undoable = (say, rows) => { const e = M.commit({ kind: 'plan', say, on: `plan:${rows.map(idOf).join()}`, back: async () => {
   const l = rows.filter(r => !picked(r)); if (month !== rows[0].month) { month = rows[0].month; settle(); } l.forEach(r => { r.removed_at = null; }); await Promise.all(l.map(r => send(r, { removed_at: null }))); setTimeout(() => { const a = document.activeElement; if (!a || a === document.body) focusOn(rows.length === 1 ? ['planpick', idOf(rows[0])] : null); }, 30);
@@ -114,25 +124,27 @@ const goals = () => { const n = perGoal(); return `<div class="pl-goals"><b>${go
 const chips = () => { const n = perGoal(); return `<ul class="pl-chips" aria-label="The goals this month builds">${ofYear().goals.map(g => `<li${n[g.key] ? ' class="on"' : ''}><b>${nb(g.short)}</b><span>${n[g.key] ? many(n[g.key], 'pick') : 'Nothing yet'}</span></li>`).join('')}</ul>`; };
 const rail = () => { const n = total(); return `<div class="pl-month" role="group" aria-label="Month"><button type="button" ${does('planmonth', -1)} aria-label="Month before">${line('back', 24)}</button><b aria-live="polite">${name()} <span>${year()}</span></b><button type="button" ${does('planmonth', 1)} aria-label="Month after">${line('next', 24)}</button></div>${n ? `<p class="pl-count"><b>${n}</b>${n === 1 ? 'pick' : 'picks'} in ${name()}</p>` : ''}${n && pos !== END ? `<button type="button" class="link pl-see" ${does('plansee')}>See my plan</button>` : ''}${pos === END ? '' : goals()}${must()}`; };
 const tabs = () => `<div class="pl-tabs" role="group" aria-label="The three stages">${STAGES.map((s, i) => `<button type="button" class="${TONE[i]}" ${does('planstage', i)}${pos === i ? ' aria-current="step"' : ''}>${nb(s.short)}</button>`).join('')}</div>`;
-const own = k => !adding ? '' : `<div class="pl-own"><label class="sr" for="pl-own">My own idea</label><input id="pl-own" type="text" maxlength="90" autocomplete="off" enterkeyhint="done" placeholder="My idea" value="${esc(typed(ownKey(k)))}" data-plan="own" data-draft="own:${k}" data-keep="${ownKey(k)}"><label class="sr" for="pl-owng">Goal it helps (optional)</label><select id="pl-owng" data-plan="owngoal" data-draft="owngoal:${k}"><option value="">Goal it helps (optional)</option>${ofYear().goals.map(g => `<option value="${esc(g.key)}">${esc(g.name)}</option>`).join('')}</select><button type="button" class="btn main small" ${does('planadd')}>Add it</button></div>`;
+const own = k => !adding ? '' : `<div class="pl-own"><label class="sr" for="pl-own">My own idea</label><input id="pl-own" type="text" maxlength="90" autocomplete="off" enterkeyhint="done" placeholder="My idea" value="${esc(typed(ownKey(k)))}" data-plan="own" data-draft="own:${k}" data-keep="${ownKey(k)}"><label class="sr" for="pl-owng">Goal it helps (optional)</label><select id="pl-owng" data-plan="owngoal" data-draft="owngoal:${k}"><option value="">Goal it helps (optional)</option>${ofYear().goals.map(g => `<option value="${esc(g.key)}"${ownFor[k] === g.key ? ' selected' : ''}>${esc(g.name)}</option>`).join('')}</select><button type="button" class="btn main small" ${does('planadd')}>Add it</button></div>`;
 function choosing() {
   const s = STAGES[pos], k = s.key, rest = ideas(k).filter(i => !i.front && i.active !== false).length, next = STAGES[pos + 1];
   return `${tabs()}<h1 class="d" tabindex="-1">${nb(s.name)}</h1><p class="pl-lead">Build your ${name()}. Tap any you like.${DEMO ? ' <span class="nb">These are samples.</span>' : ''}</p>${pos ? '' : must()}<div class="pl-list">${cards(k).map(row).join('')}${own(k)}</div>
     <div class="pl-foot">${rest ? `<button type="button" class="link" ${does('planmore')} aria-expanded="${more.has(k)}">${more.has(k) ? 'Show fewer' : `See ${rest} more`}</button>` : ''}<button type="button" class="link" ${does('planown')} aria-expanded="${adding}">Add my own idea</button><button type="button" class="btn main" ${does('planstage', pos + 1)}><span class="pl-long">${next ? `Next: ${nb(next.name.toLowerCase())}` : `Finish my ${name()}`}</span><span class="pl-short">${next ? 'Next' : 'Finish'}</span>${line('next', 28)}</button></div>${pos ? must() : ''}`;
 }
-const finished = () => { const n = total(); return `${tabs()}<h1 class="d" tabindex="-1">${n ? `You built your ${name()}.` : `Your ${name()} is still open.`}</h1><p class="pl-lead">${n ? [...stuck].some(r => r.month === month) ? 'Chosen by you. A number is not saved yet.' : 'Chosen by you, and saved.' : 'Go back to any stage and pick what fits.'}</p>${chips()}<div class="pl-foot">${n ? `<button type="button" class="btn main" ${does('plansee')}>Print or copy my plan${line('next', 28)}</button>` : ''}<button type="button" class="${n ? 'link' : 'btn main'}" ${does('planstage', 0)}>Keep choosing</button></div>${must()}`; };
+/** what the finish says of the saving, and only what is so */
+const stands = () => { const l = plan.rows.filter(r => r.month === month); return l.some(r => stuck.has(r) && picked(r)) ? '. A number is not saved yet.' : l.some(r => going.has(r) || dirty.has(r)) ? '. Saving it now.' : ', and saved.'; };
+const finished = () => { const n = total(); return `${tabs()}<h1 class="d" tabindex="-1">${n ? `You built your ${name()}.` : `Your ${name()} is still open.`}</h1><p class="pl-lead">${n ? `Chosen by you${stands()}` : 'Go back to any stage and pick what fits.'}</p>${chips()}<div class="pl-foot">${n ? `<button type="button" class="btn main" ${does('plansee')}>Print or copy my plan${line('next', 28)}</button>` : ''}<button type="button" class="${n ? 'link' : 'btn main'}" ${does('planstage', 0)}>Keep choosing</button></div>${must()}`; };
 const side = () => `${STAGES.map((s, i) => { const l = chosen(s.key); return `<section class="fld ${TONE[i]}"><div class="g"></div><div class="in"><h2><button type="button" class="cover" ${does('planstage', i)}${pos === i ? ' aria-current="step"' : ''}><i aria-hidden="true">${i + 1}</i><span>${nb(s.name)}</span></button></h2>${l.length ? `<ul>${l.map(c => `<li><b>${nb(c.title)}</b><span data-number="${esc(c.id)}">${esc(c.amount)}</span></li>`).join('')}</ul>` : ''}</div></section>`; }).join('')}${goals()}${total() ? `<div class="pl-after">${pos === END ? '' : `<button type="button" class="link" ${does('plansee')}>See my plan</button>`}<button type="button" class="link" ${does('planclear')}>Clear ${name()}</button></div>` : ''}`;
 const bar = () => `<button type="button" class="pl-peek" ${does('planpeek')}><b>${many(total(), 'pick')}</b>${lit() ? `<span>Builds ${lit()} of ${many(ofYear().goals.length, 'goal')}</span>` : ''}</button><button type="button" class="btn main" ${does('planstage', pos + 1)}>${pos < END - 1 ? 'Next' : 'Finish'}${line('next', 28)}</button>`;
 
 const put = new WeakMap(), sign = e => e ? [e.tagName, e.dataset.do, e.dataset.a, e.dataset.b, e.dataset.draft].join() : '';
 /** writes a part of the page only when it is not the same any more, and keeps the place in the list and the control that has the keyboard */
 function set(el, html) {
-  if (put.get(el) === html) return; const f = el.contains(document.activeElement) ? sign(document.activeElement) : null, l = $('.pl-list', el), y = l ? l.scrollTop : 0; el.innerHTML = html; put.set(el, html); const n = $('.pl-list', el); if (n && y) n.scrollTop = y;
-  if (f) { const t = $$('button, input, select, h1', el).find(x => sign(x) === f); if (t) t.focus({ preventScroll: true }); }
+  if (put.get(el) === html) return; const a = document.activeElement, f = el.contains(a) ? sign(a) : null, at = f && a.type === 'text' ? [a.selectionStart, a.selectionEnd] : null, l = $('.pl-list', el), y = l ? l.scrollTop : 0; el.innerHTML = html; put.set(el, html); const n = $('.pl-list', el); if (n && y) n.scrollTop = y;
+  if (f) { const t = $$('button, input, select, h1', el).find(x => sign(x) === f); if (t) { t.focus({ preventScroll: true }); if (at && t.type === 'text') t.setSelectionRange(...at); } }
 }
 const wait = () => state === 'failed' ? `<h1 class="d" tabindex="-1">Your plan could not be read.</h1><p class="pl-lead">Nothing in it is lost. The rest of Next Up works as always.</p><div class="pl-foot"><button type="button" class="btn main" ${does('planagain')}>Try again</button></div>` : '<h1 class="d" tabindex="-1">My Plan</h1><p class="pl-lead pl-wait" role="status">Getting your plan</p>';
 function draw(el) {
-  if (whose !== S.me?.id) { whose = S.me?.id; plan = month = null; state = 'none'; pos = 0; settle(); }
+  if (whose !== S.me?.id) { whose = S.me?.id; plan = month = null; state = 'none'; pos = 0; ownFor = {}; settle(); }
   if (state === 'none') load(); else if (state === 'ready' && Date.now() - readAt > 6e4 && !going.size) load(true);      // somebody with two devices sees the other one's picks
   if (!$('.pl', el)) { el.innerHTML = '<div class="pl"><div class="side pl-rail"></div><section class="fld pl-main"><div class="g"></div><div class="in"></div></section><aside class="pl-side" aria-label="Your month so far"></aside></div><div class="pl-bar"></div>'; }
   const ready = state === 'ready'; el.classList.toggle('pl-off', !ready); $('.pl-main', el).classList.toggle('done', ready && pos === END); TONE.forEach((t, i) => $('.pl-main', el).classList.toggle(t, i === pos));
@@ -171,7 +183,10 @@ Object.assign(APP.verbs, {
   // The rest of the list appears in its own order, and the keyboard goes to the first idea that was not there before.
   planmore: () => { const k = STAGES[pos].key, had = $$('#v-plan .pl-row').map(x => x.dataset.id); more.has(k) ? more.delete(k) : more.add(k); show(); const el = $$('#v-plan .pl-row').find(x => !had.includes(x.dataset.id)); if (el) { $('.pl-pick', el).focus({ preventScroll: true }); reveal(el); } else focusOn(['planmore']); },
   planown: () => { adding = !adding; show(); const f = adding && $('#pl-own'); if (f) { f.focus({ preventScroll: true }); reveal(f.parentElement); } else focusOn(['planown']); },
-  planadd: () => { const f = $('#pl-own'), t = f.value.trim(); if (!t) return f.focus(); if (offline()) return; const k = STAGES[pos].key, g = $('#pl-owng').value, r = newRow({ own_stage: k, own_title: t, own_builds: g || null, created_at: new Date().toISOString() }); plan.rows.push(r); typed(ownKey(k), ''); adding = false; show(); focusOn(['planown']); land(r.id); pop(r.id); APP.say('Added to your plan'); send(r, { removed_at: null }).catch(x => { typed(ownKey(k), t); failed(x); }); },
+  planadd: () => { const f = $('#pl-own'), t = f.value.trim(); if (!t) return f.focus(); if (offline()) return; const k = STAGES[pos].key, g = $('#pl-owng').value, r = newRow({ own_stage: k, own_title: t, own_builds: g || null, created_at: new Date().toISOString() }); plan.rows.push(r); typed(ownKey(k), ''); ownFor[k] = ''; adding = false; show(); focusOn(['planown']); land(r.id); pop(r.id); APP.say('Added to your plan'); send(r, { removed_at: null }).catch(async x => {
+    if (!typed(ownKey(k))) { typed(ownKey(k), t); ownFor[k] = g; if (STAGES[pos]?.key === k) adding = true; return failed(x); }
+    const read = await load(true, true); if (!read || !picked(r)) APP.trouble({ plain: true, message: read ? `“${t}” was not saved. Add it again.` : `“${t}” may not be saved. Look for it when the connection is back.` });      // the next one is being typed already: its words stay
+  }); },
   planstage: i => { pos = +i; mine().planAt = { ...mine().planAt, [month]: pos }; saveMine(); how = null; whole = adding = false; show(); top(); focusOn(null); },
   planmonth: d => { flushAll(); month = moved(month, +d); mine().planMonth = month; saveMine(); settle(); show(); top(); focusOn(['planmonth', String(d)]); },
   plansee: () => { flushAll(); paper = false; APP.draw(); APP.leaf('myplan'); },
@@ -184,7 +199,8 @@ Object.assign(APP.verbs, {
   planagain: () => { state = 'none'; show(); },
 });
 // A number is saved when the person stops typing, or leaves the box. Its words stand beside the stage as they are typed.
-document.addEventListener('input', ev => { const e = ev.target; if (e.dataset?.plan !== 'number' || !plan) return; const r = rowOf(e.dataset.a); if (!r) return; r.amount = e.value; $$('#v-plan [data-number]').filter(x => x.dataset.number === e.dataset.a).forEach(x => { x.textContent = e.value; }); later(r); });
+document.addEventListener('input', ev => { const e = ev.target; if (e.dataset?.plan !== 'number' || !plan) return; const r = rowOf(e.dataset.a); if (!r) return; const o = over(), k = numberKey(r); if (!o[k]) { o[k] = [r.amount || '']; saveMine(); } r.amount = e.value; $$('#v-plan [data-number]').filter(x => x.dataset.number === e.dataset.a).forEach(x => { x.textContent = e.value; }); later(r); });
+document.addEventListener('change', ev => { if (ev.target.dataset?.plan === 'owngoal') ownFor[ev.target.dataset.draft.split(':')[1]] = ev.target.value; });
 document.addEventListener('focusout', ev => { if (ev.target.dataset?.plan !== 'number' || !plan) return; const r = rowOf(ev.target.dataset.a); if (r) flush(r); if (APP.leafOpen) APP.draw(); });
 document.addEventListener('keydown', ev => { if (ev.key !== 'Enter' || ev.isComposing) return; const k = ev.target.dataset?.plan; if (k === 'own') { ev.preventDefault(); APP.verbs.planadd(); } else if (k === 'number' && APP.phone.matches) ev.target.blur(); });
 APP.views.plan = { draw, scroller, again: () => state === 'ready' ? load(true, true) : true };
