@@ -6,14 +6,14 @@ import * as A from './act.js';
 import { KIT } from './kit.js';
 import { typed } from './keep.js';
 import { modern } from './links.js';
-import { hasPlan } from './can.js';
+import { hasPlan, planners } from './can.js';
 const $ = (s, r) => (r || document).querySelector(s), $$ = (s, r) => [...(r || document).querySelectorAll(s)];
 // TABS: the pages reached from the menu, itself or under More. UNDER: which of the menu's five a page belongs to. BACK: where a page opened from nowhere goes back to.
 const TABS = ['next-up', 'week', 'ahead', 'bills', 'legislators', 'committees', 'plan'], UNDER = { bill: 'bills', issue: 'bills', legislator: 'more', legislators: 'more', committees: 'more' }, BACK = { bill: 'bills', issue: 'bills', legislator: 'legislators' };
 const NAME = { 'next-up': 'Next Up', week: 'Week', ahead: 'Ahead', bills: 'Bills', legislators: 'Legislators', committees: 'Committees', plan: 'My Plan' }, VIEWS = [...TABS, 'legislator', 'bill', 'issue', 'lost'];
 const calm = matchMedia('(prefers-reduced-motion: reduce)'), phone = matchMedia('(max-width:999px)'), EASE = 'cubic-bezier(.3,.05,.15,1)';
 const verbs = {}; let view = 'next-up', arg = null, stack = [], came = null, busyUntil = 0, playing = false, undoTimer = 0, acting = false, owed = false;
-export const APP = { verbs, views: {}, places: {}, calm, phone, EASE, openJob: null, toSort: 0, get view() { return view; }, get arg() { return arg; }, get leafOpen() { return !!stack.length; } };
+export const APP = { verbs, views: {}, places: {}, calm, phone, EASE, openJob: null, toSort: 0, get view() { return view; }, get arg() { return arg; }, get leafId() { return stack.length ? stack[stack.length - 1][0] : null; }, get leafOpen() { return !!stack.length; } };
 
 APP.say = t => { $('#say').textContent = t; };
 APP.rest = ms => { busyUntil = Math.max(busyUntil, performance.now() + ms); };          // ignore presses for a moment, so a double press cannot do two things
@@ -70,17 +70,18 @@ APP.draw = () => {
 // Whoever has a plan has six places on a laptop. The phone's bar holds five, so there Ahead makes room for My Plan and is the first thing under More.
 const places = () => $$('nav>a, nav>button').filter(a => !a.hidden), aside = () => hasPlan() && phone.matches;
 const markNav = () => { const p = $('nav>[href="#plan"]'), h = $('nav>[href="#ahead"]'); if (p) { p.hidden = !hasPlan(); h.hidden = aside(); }
-  const t = stack.length && stack[stack.length - 1], at = t && t[0] === 'help' && t[1] === 'words' || view === 'ahead' && aside() ? 'more' : UNDER[view] || view;
+  const t = stack.length && stack[stack.length - 1], at = t && (t[0] === 'help' && t[1] === 'words' || /^plan(s|of)$/.test(t[0])) || view === 'ahead' && aside() ? 'more' : UNDER[view] || view;
   places().forEach(a => { const on = (a.id === 'more' ? 'more' : a.getAttribute('href').slice(1)) === at; on ? a.setAttribute('aria-current', a.id === 'more' ? 'true' : 'page') : a.removeAttribute('aria-current'); }); };
 const menuHtml = () => { const one = (tag, attrs, name, say) => `<${tag} ${attrs}><b>${name}</b>${say ? `<span>${say}</span>` : ''}</${tag}>`, page = (v, name, say) => one('a', `href="#${v}" data-do="morego" data-a="${v}"${view === v ? ' aria-current="page"' : ''}`, name, say);
-  return (aside() ? page('ahead', 'Ahead', 'What is coming, by date') : '') + page('legislators', 'Legislators', 'Senate and House, and where they stand') + page('committees', 'Committees', 'Chair, members, hearings and our bills') + one('button', 'type="button" data-do="morewords"', 'Capitol words and dates', ''); };
+  return (aside() ? page('ahead', 'Ahead', 'What is coming, by date') : '') + page('legislators', 'Legislators', 'Senate and House, and where they stand') + page('committees', 'Committees', 'Chair, members, hearings and our bills') + (planners().length ? one('button', 'type="button" data-do="moreplans"', 'Coordinators’ plans', 'What each one chose for the month') : '') + one('button', 'type="button" data-do="morewords"', 'Capitol words and dates', ''); };
 const menuOpen = () => $('#more-menu')?.hidden === false;      // the sign-in page has no menu
 const shut = back => { if (!menuOpen()) return; $('#more-menu').hidden = true; $('#more').setAttribute('aria-expanded', 'false'); if (back) $('#more').focus({ preventScroll: true }); };
 const openMenu = focus => { const m = $('#more-menu'); m.innerHTML = menuHtml(); m.hidden = false; $('#more').setAttribute('aria-expanded', 'true'); if (focus) m.firstElementChild.focus({ preventScroll: true });
   if (!calm.matches) m.animate([{ opacity: 0, transform: `translateY(${phone.matches ? 16 : -8}px)` }, { opacity: 1, transform: 'none' }], { duration: 180, easing: EASE }); };
 verbs.more = () => menuOpen() ? shut() : openMenu();
 verbs.morego = v => { shut(); APP.go(v); const s = $('#v-' + v), h = $('h1', s); if (h) { h.tabIndex = -1; h.focus({ preventScroll: true }); } else $('#more').focus({ preventScroll: true }); };
-verbs.morewords = () => { shut(); $('#more').focus({ preventScroll: true }); APP.leaf('help', 'words'); };
+APP.fromMore = (id, arg) => { shut(); $('#more').focus({ preventScroll: true }); APP.leaf(id, arg); };
+verbs.morewords = () => APP.fromMore('help', 'words');
 // A press anywhere else closes it. On the phone that press does nothing more: it was meant to put the sheet away, not to do what lies behind it.
 document.addEventListener('click', ev => { if (!menuOpen() || ev.target.closest('#more, #more-menu')) return; shut(); if (phone.matches && !ev.target.closest('nav, #undo')) { ev.preventDefault(); ev.stopPropagation(); } }, true);
 document.addEventListener('focusin', ev => { if (menuOpen() && !ev.target.closest('#more, #more-menu')) shut(); });

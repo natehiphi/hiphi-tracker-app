@@ -20,6 +20,7 @@ import './billpage.js';
 import './issue.js';
 import './letters.js';
 import './plan.js';
+import './theirs.js';
 import { load as newBills } from './sort.js';
 import './alerts.js';
 import './help.js';

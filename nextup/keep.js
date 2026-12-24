@@ -18,6 +18,7 @@ export const saveMine = () => write(box(), key(), mine());
 export const typed = (k, v) => { const t = mine().typed; if (v === undefined) return t[k] || ''; if (v) t[k] = v; else delete t[k]; saveMine(); return v; };
 // My Plan (R-443): one row a pick, as the table has it (plan_picks, migration 211). A pick that is taken out keeps its row and its number, with the time in removed_at.
 //   read()             the ideas, each year's goals and the one thing done every time (oldest year first), and every row of the person who is here
+//   theirs(ids, month) the same list, and what these people have picked, for an admin to read. month: the one we are in, for the practice copy's made-up plans
 //   save(row, change)  writes only what changed, and gives back the row as it now stands. A row that is not there yet is made: the same idea in the same month is one row,
 //                      whichever device made it
 // The practice copy's list is made up, and its plans stay in this tab. The real list is HIPHI's own: it is read behind the sign-in and never belongs in a file here.
@@ -25,22 +26,31 @@ const one = (a, b) => a.id === b.id || !!a.idea_id && a.idea_id === b.idea_id &&
 let missed = 0; const sample = () => import(missed ? `./plan-sample.js?again=${missed}` : './plan-sample.js').catch(e => { missed++; throw e; });      // a browser remembers a file it could not get, so Try again asks by another address
 const practice = {
   read: async () => { const { must, goals, ideas } = (await sample()).PLAN; return { ideas, years: [{ must, goals }], rows: (store.plans[S.me.id] || []).map(r => ({ ...r })) }; },
+  theirs: async (ids, month) => { const { PLAN: { must, goals, ideas }, theirs } = await sample(); return { ideas, years: [{ must, goals }], rows: ids.flatMap((id, i) => (store.plans[id] || theirs(month, i)).filter(r => !r.removed_at).map(r => ({ ...r, advocate_id: id }))) }; },
   save: async (row, change) => { const l = store.plans[S.me.id] ||= [], at = new Date().toISOString(); let r = l.find(x => one(x, row)); if (!r) l.push(r = { ...row, created_at: at }); Object.assign(r, change, { updated_at: at }); saveStore(); return { ...r }; },
 };
 // In the database a person writes only their own picks, and whose a pick is, its month and its idea are set once. So a row is made once, and after that only its number and
 // removed_at are sent. (An upsert would send the rest again, and is refused.) An answer that does not come in 15 seconds counts as lost: the page then looks up what was saved.
 const soon = q => AbortSignal.timeout ? q.abortSignal(AbortSignal.timeout(15000)) : q, got = r => { if (r.error) throw r.error; return r.data; };
 const PICK = 'id,month,idea_id,own_stage,own_title,own_builds,amount,removed_at,created_at', there = new Set(); let list = null;      // there: the picks known to be in the database. list: the ideas and the goals, read once a visit
+const known = async () => {
+  const me = S.me.id, from = t => S.supa.from(t); if (list?.of === me) return list;
+  const [ideas, years] = await Promise.all([
+    soon(from('plan_ideas').select('id,stage,sort,front,title,short,builds,how,active').order('sort')).then(got),
+    soon(from('plan_years').select('year,must_title,must_line,goals').order('year')).then(got).then(l => l.map(y => ({ year: y.year, must: { title: y.must_title, line: y.must_line }, goals: y.goals }))),
+  ]);
+  if (!ideas.length || !years.length) throw new Error('the list came back empty');      // what the database gives somebody who may not read it any more: it is not an empty plan
+  return list = { of: me, ideas, years };
+};
 const real = {
   read: async () => {
-    const me = S.me.id, from = t => S.supa.from(t), kept = list?.of === me ? list : null;
-    const [ideas, years, rows] = await Promise.all([
-      kept ? kept.ideas : soon(from('plan_ideas').select('id,stage,sort,front,title,short,builds,how,active').order('sort')).then(got),
-      kept ? kept.years : soon(from('plan_years').select('year,must_title,must_line,goals').order('year')).then(got).then(l => l.map(y => ({ year: y.year, must: { title: y.must_title, line: y.must_line }, goals: y.goals }))),
-      allRows(o => soon(from('plan_picks').select(PICK, o).eq('advocate_id', me).order('id'))).then(got),      // by name: an admin may read everybody's
-    ]);
-    if (!ideas.length || !years.length) throw new Error('the list came back empty');      // what somebody sees who is not marked any more: it is not an empty plan
-    list = { of: me, ideas, years }; rows.forEach(r => there.add(r.id)); return { ideas, years, rows };
+    const [{ ideas, years }, rows] = await Promise.all([known(), allRows(o => soon(S.supa.from('plan_picks').select(PICK, o).eq('advocate_id', S.me.id).order('id'))).then(got)]);      // by name: an admin may read everybody's
+    rows.forEach(r => there.add(r.id)); return { ideas, years, rows };
+  },
+  theirs: async ids => {
+    let [{ ideas, years }, rows] = await Promise.all([known(), allRows(o => soon(S.supa.from('plan_picks').select(`${PICK},advocate_id`, o).in('advocate_id', ids).is('removed_at', null).order('id'))).then(got)]);
+    if (rows.some(r => r.idea_id && !ideas.some(i => i.id === r.idea_id))) { list = null; ({ ideas, years } = await known()); }      // an idea that came to the list during this visit
+    return { ideas, years, rows };
   },
   save: async (row, change) => {
     const me = S.me.id, picks = () => S.supa.from('plan_picks'), answer = q => soon(q.select(PICK)).single();

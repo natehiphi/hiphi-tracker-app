@@ -12,7 +12,11 @@ export const can = {
   onlyMine: DEMO,   // "only bills I lead" for alerts
   reviewersStandIn: DEMO,   // the approver's own testimony goes to the second lookers from the start. Off: to an admin, until six hours before the deadline
   plan: true,       // My Plan, a coordinator's own plan for the month (R-443; on the real tracker since 24 Dec 2026, Nate's yes). Off: no link in the menu, and #plan opens Next Up
+  theirPlans: DEMO, // an admin reads the coordinators' plans (R-443). Off: nothing under More, and no word of it on the coordinator's own page
 };
 /** who has a page of their own under My Plan: people marked as coordinators (advocates.has_plan, set by an admin with team_set_plan), and nobody else, admins included: the
  *  database saves only a marked person's picks. In the practice copy, the two that practice.js marks. */
 export const hasPlan = () => can.plan && !!S.me && S.me.has_plan === true;
+/** whose plans the person here may read: an admin reads the coordinators', as the database allows. Nobody, for everybody else. An admin who tries My Plan is not on the list. In the practice copy,
+ *  the made-up people of practice.js. */
+export const planners = () => !can.plan || !can.theirPlans || !S.me?.is_admin ? [] : DEMO ? S.planners || [] : S.advocates.filter(a => a.has_plan === true && a.is_active !== false && !a.is_admin);

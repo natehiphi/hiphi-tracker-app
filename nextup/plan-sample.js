@@ -4,6 +4,23 @@
 const how = (time, when, bring, steps, say, done, more) => ({ time, when, bring, steps, say, done, deep: more ? [more] : [] });
 const SAMPLE = 'This is a sample idea, for trying the page.';
 const idea = (id, stage, front, title, short, builds, h) => ({ id, stage, front, active: true, title, short, builds, how: h });
+// The made-up coordinators' plans, for whoever reads them as an admin: an idea and a number, or an idea of their own. One long, one short, some with nothing.
+const own = (own_stage, own_title, own_builds, amount) => ({ own_stage, own_title, own_builds, amount });
+const THEIRS = [
+  [['G1', '2 a month'], ['G2', ''], own('g', 'Talk with my hula sisters', 'leaders', 'once a month'), ['E1', '1 a week']],
+  [['G3', 'one Saturday'], ['R1', '5 people'], ['R2', ''], ['E2', 'before each hearing']],
+  [],
+  [['G4', 'every Tuesday'], own('e', 'Drive the aunties from the senior center to the Capitol and home again', 'testifiers', 'whenever there is a hearing')],
+  [['G1', ''], ['G2', '1 a month'], ['G3', ''], ['G4', '3 a month'], ['R1', '10 people'], ['R3', ''], ['R4', 'weekly'], ['E1', ''], ['E3', '2 a month']],
+  [['R2', 'on Fridays']],
+  [],
+  [['G2', '1 a month'], ['E4', '']],
+];
+/** the plan of the coordinator at this place in the list, for this month and the next */
+export const theirs = (month, at) => {
+  const next = `${+month.slice(5, 7) === 12 ? +month.slice(0, 4) + 1 : month.slice(0, 4)}-${String(+month.slice(5, 7) % 12 + 1).padStart(2, '0')}-01`, row = (m, x) => ({ id: `${m}:${at}:${x[0] || 'own'}`, month: m, idea_id: null, own_stage: null, own_title: null, own_builds: null, removed_at: null, created_at: '', ...Array.isArray(x) ? { idea_id: x[0], amount: x[1] } : x });
+  return [month, next].flatMap(m => (THEIRS[at] || []).map(x => row(m, x)));
+};
 export const PLAN = {
   must: { title: 'Welcome sign-ups fast', line: 'Say aloha while they still remember you.' },
   goals: [

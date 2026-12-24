@@ -10,14 +10,16 @@ import { KIT as K } from './kit.js';
 import { APP } from './app.js';
 import { S, DEMO } from '../staff6/data.js';
 import { plans, typed, mine, saveMine } from './keep.js';
+import { can } from './can.js';
 const { esc, does, line } = K, $ = (s, r) => (r || document).querySelector(s), $$ = (s, r) => [...(r || document).querySelectorAll(s)];
 
-const STAGES = [{ key: 'g', name: 'Get new sign-ups', short: 'Sign-ups' }, { key: 'r', name: 'Get them ready to act', short: 'Get ready' }, { key: 'e', name: 'Help them act', short: 'Act' }], TONE = ['today', 'later', 'far'], END = STAGES.length;
-const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
-const words = s => String(s).split(/\s+/).filter(Boolean).length, many = (n, one, more) => `${n} ${n === 1 ? one : more || one + 's'}`, nb = s => esc(s).replace(/sign-ups?|must-do:?/gi, '<span class="nb">$&</span>');      // "sign-ups" and "must-do" are never broken at the hyphen
+export const STAGES = [{ key: 'g', name: 'Get new sign-ups', short: 'Sign-ups' }, { key: 'r', name: 'Get them ready to act', short: 'Get ready' }, { key: 'e', name: 'Help them act', short: 'Act' }], TONE = ['today', 'later', 'far'], END = STAGES.length;
+export const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+const words = s => String(s).split(/\s+/).filter(Boolean).length, many = (n, one, more) => `${n} ${n === 1 ? one : more || one + 's'}`;
+export const nb = s => esc(s).replace(/sign-ups?|must-do:?/gi, '<span class="nb">$&</span>');      // "sign-ups" and "must-do" are never broken at the hyphen
 
 // ---------- the month: always its first day, as the database keeps it ----------
-const thisMonth = () => `${time.ymd(time.now()).slice(0, 7)}-01`, moved = (m, d) => { const n = +m.slice(0, 4) * 12 + +m.slice(5, 7) - 1 + d; return `${Math.floor(n / 12)}-${String(n % 12 + 1).padStart(2, '0')}-01`; };
+export const thisMonth = () => `${time.ymd(time.now()).slice(0, 7)}-01`, moved = (m, d) => { const n = +m.slice(0, 4) * 12 + +m.slice(5, 7) - 1 + d; return `${Math.floor(n / 12)}-${String(n % 12 + 1).padStart(2, '0')}-01`; };
 const name = () => MONTHS[+month.slice(5, 7) - 1], year = () => month.slice(0, 4);
 // Where it opens: the month that was open last on this device, unless it is over; else this month if it has a plan; else this month until the 15th and then the next one.
 const firstMonth = () => { const now = thisMonth(), last = mine().planMonth; return last && last >= now ? last : plan.rows.some(r => r.month === now && !r.removed_at) || +time.ymd(time.now()).slice(8) <= 15 ? now : moved(now, 1); };
@@ -132,7 +134,7 @@ function choosing() {
 }
 /** what the finish says of the saving, and only what is so */
 const stands = () => { const l = plan.rows.filter(r => r.month === month); return l.some(r => stuck.has(r) && picked(r)) ? '. A number is not saved yet.' : l.some(r => going.has(r) || dirty.has(r)) ? '. Saving it now.' : ', and saved.'; };
-const finished = () => { const n = total(); return `${tabs()}<h1 class="d" tabindex="-1">${n ? `You built your ${name()}.` : `Your ${name()} is still open.`}</h1><p class="pl-lead">${n ? `Chosen by you${stands()}` : 'Go back to any stage and pick what fits.'}</p>${chips()}<div class="pl-foot">${n ? `<button type="button" class="btn main" ${does('plansee')}>Print or copy my plan${line('next', 28)}</button>` : ''}<button type="button" class="${n ? 'link' : 'btn main'}" ${does('planstage', 0)}>Keep choosing</button></div>${must()}`; };
+const finished = () => { const n = total(); return `${tabs()}<h1 class="d" tabindex="-1">${n ? `You built your ${name()}.` : `Your ${name()} is still open.`}</h1><p class="pl-lead">${n ? `Chosen by you${stands()}${can.theirPlans ? ' Admins can read it, so they can help.' : ''}` : 'Go back to any stage and pick what fits.'}</p>${chips()}<div class="pl-foot">${n ? `<button type="button" class="btn main" ${does('plansee')}>Print or copy my plan${line('next', 28)}</button>` : ''}<button type="button" class="${n ? 'link' : 'btn main'}" ${does('planstage', 0)}>Keep choosing</button></div>${must()}`; };
 const side = () => `${STAGES.map((s, i) => { const l = chosen(s.key); return `<section class="fld ${TONE[i]}"><div class="g"></div><div class="in"><h2><button type="button" class="cover" ${does('planstage', i)}${pos === i ? ' aria-current="step"' : ''}><i aria-hidden="true">${i + 1}</i><span>${nb(s.name)}</span></button></h2>${l.length ? `<ul>${l.map(c => `<li><b>${nb(c.title)}</b><span data-number="${esc(c.id)}">${esc(c.amount)}</span></li>`).join('')}</ul>` : ''}</div></section>`; }).join('')}${goals()}${total() ? `<div class="pl-after">${pos === END ? '' : `<button type="button" class="link" ${does('plansee')}>See my plan</button>`}<button type="button" class="link" ${does('planclear')}>Clear ${name()}</button></div>` : ''}`;
 const bar = () => `<button type="button" class="pl-peek" ${does('planpeek')}><b>${many(total(), 'pick')}</b>${lit() ? `<span>Builds ${lit()} of ${many(ofYear().goals.length, 'goal')}</span>` : ''}</button><button type="button" class="btn main" ${does('planstage', pos + 1)}>${pos < END - 1 ? 'Next' : 'Finish'}${line('next', 28)}</button>`;
 
