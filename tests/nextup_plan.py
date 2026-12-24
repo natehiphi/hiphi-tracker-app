@@ -1,12 +1,14 @@
 # My Plan (R-443): a coalition coordinator's plan for the month, in Next Up. Mostly the practice copy, as the made-up coordinator (?demo=1&as=CC), where the clock is
 # 16 March 2026 and the plan opens on April. It proves that picking, taking out, Undo, numbers and ideas of their own keep what was chosen, that the page says so when a
-# save or a read fails, that it prints on one page, and that nobody else (and not the real tracker) has it. No request reaches a real Supabase host.
+# save or a read fails, that it prints on one page, and that nobody else has it. The live tests run the real tracker's path against a stand-in for its tables, with made-up
+# ideas: each press sends the one right write, and only for a person who is marked. No request reaches a real Supabase host.
 #   python3 tests/nextup_plan.py [base] [--only=a,b]      base defaults to http://127.0.0.1:8833
-import sys, re, pathlib, time, subprocess
+import sys, re, json, uuid, datetime, pathlib, time, subprocess
 from concurrent.futures import ThreadPoolExecutor
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 from playwright.sync_api import sync_playwright
 import nextup_live as L
+from fake_supa import CORS
 
 BASE, ok = L.BASE, L.ok
 ONLY = next((a[7:].split(',') for a in sys.argv if a.startswith('--only=')), None)
@@ -362,7 +364,7 @@ def switch_off(p):
     b = B(p); asked = []; swapped = []
     def before(pg):
         def off(route):
-            r = route.fetch(); s = r.text(); swapped.append('plan: DEMO' in s); route.fulfill(response=r, body=s.replace('plan: DEMO', 'plan: false'))
+            r = route.fetch(); s = r.text(); swapped.append('plan: true' in s); route.fulfill(response=r, body=s.replace('plan: true', 'plan: false'))
         pg.route('**/nextup/can.js', off); pg.on('request', lambda r: asked.append(r.url) if 'plan-sample' in r.url else None)
     for who in ('NT', 'CC'):
         pg = b.open(WIDE, who, '#plan', before=before, wait=False); pg.wait_for_timeout(400); tag = f'switch off {who}'
@@ -370,12 +372,120 @@ def switch_off(p):
         pg.keyboard.press('5'); pg.wait_for_timeout(300); ok(pg.locator('#more-menu').is_visible(), f'{tag}: the key 5 opens More')
     b.done('switch off')
 
+# ---------- the real tracker's path ----------
+MADE = [{'id': f'{k.upper()}{n}', 'stage': k, 'sort': n, 'front': n <= 6, 'title': f'Made-up idea {k}{n}', 'short': f'For the test, {k}{n}.', 'builds': b, 'active': True,
+         'how': {'time': '1 hour', 'when': 'Any day', 'bring': 'A pen', 'steps': ['One.', 'Two.'], 'say': 'Aloha.', 'done': 'It is done.', 'deep': []}} for k, b in (('g', 'sign-ups'), ('r', 'leaders'), ('e', 'testifiers')) for n in range(1, 8)]
+def year_of(y, n): return {'year': y, 'must_title': 'Say aloha', 'must_line': f'As in {y}.', 'goals': [{'key': k, 'name': k.capitalize(), 'short': f'{n} {k}', 'full': f'{n} {k} in {y}'} for k in ('sign-ups', 'testifiers', 'leaders')]}
+MAY_ADD, MAY_CHANGE = {'id', 'advocate_id', 'month', 'idea_id', 'own_stage', 'own_title', 'own_builds', 'amount', 'removed_at'}, {'amount', 'removed_at'}
+
+class Tables:
+    """plan_picks as migration 211 has it: who may write which column, whose row it is, and one row an idea a month. sent: every write that arrived; wrong: a word for the next one"""
+    def __init__(self, marked=True, admin=True, picks=(), years=None, ideas=None): self.marked, self.admin, self.picks, self.years, self.ideas, self.sent, self.wrong, self.asked = marked, admin, list(picks), years or [year_of(2026, 9), year_of(2027, 10)], MADE if ideas is None else ideas, [], None, []
+    def setup(self, rec):
+        rec.me.update(is_admin=self.admin); [a.update(has_plan=False) for a in rec.data['advocates']]; rec.me['has_plan'] = self.marked; self.me, self.rec = rec.me['id'], rec
+        rec.data['plan_ideas'], rec.data['plan_years'] = [dict(i) for i in self.ideas], [dict(y) for y in self.years]; rec.data['plan_picks'] = self.rows = [self.row(**k) for k in self.picks]
+    def row(self, idea=None, month='2026-04-01', who=None, **k): return {'id': str(uuid.uuid4()), 'advocate_id': who or self.me, 'month': month, 'idea_id': idea, 'own_stage': None, 'own_title': None, 'own_builds': None, 'amount': '', 'removed_at': None, 'created_at': '2026-03-01T00:00:00+00:00', 'updated_at': '2026-03-01T00:00:00+00:00', **k}
+    def before(self, pg):
+        pg.on('request', lambda r: self.asked.append(r.url) if 'plan-sample' in r.url else None); pg.route('**/rest/v1/plan_picks*', self.answer)
+    def find(self, idea, month='2026-04-01'): return [r for r in self.rows if r['idea_id'] == idea and r['month'] == month and r['advocate_id'] == self.me]
+    def answer(self, route):
+        q = route.request
+        if q.method in ('GET', 'HEAD', 'OPTIONS'): return route.fallback()
+        def say(st, x): return route.fulfill(status=st, headers={**CORS, 'content-type': 'application/json'}, body=json.dumps(x))
+        def no(st, code, m): return say(st, {'code': code, 'message': m, 'details': None, 'hint': None})
+        from urllib.parse import urlparse, parse_qs
+        b, f = json.loads(q.post_data), {k: v[0][3:] for k, v in parse_qs(urlparse(q.url).query).items() if k != 'select'}; self.sent.append((q.method, b, f)); wrong, self.wrong = self.wrong, None
+        if wrong == '500': return no(500, 'XX000', 'no answer')
+        if wrong == 'signed out': return no(401, 'PGRST301', 'JWT expired')
+        if set(b) - (MAY_ADD if q.method == 'POST' else MAY_CHANGE): return no(403, '42501', 'permission denied for table plan_picks')
+        now = datetime.datetime.utcnow().isoformat() + '+00:00'
+        if q.method == 'POST':
+            if not self.marked or b['advocate_id'] != self.me: return no(403, '42501', 'new row violates row-level security policy for table "plan_picks"')
+            if any(r['id'] == b['id'] or b.get('idea_id') and (r['advocate_id'], r['month'], r['idea_id']) == (b['advocate_id'], b['month'], b['idea_id']) for r in self.rows): return no(409, '23505', 'duplicate key value violates unique constraint')
+            r = {**self.row(), **b, 'created_at': now, 'updated_at': now}; self.rows.append(r)
+        else:
+            l = [r for r in self.rows if self.marked and r['advocate_id'] == self.me and all(str(r[k]) == v for k, v in f.items())]
+            if len(l) != 1: return no(406, 'PGRST116', 'JSON object requested, multiple (or no) rows returned')
+            r = l[0]; r.update(b, updated_at=now)
+        if wrong == 'lost': return route.abort('connectionreset')
+        return say(201 if q.method == 'POST' else 200, {k: v for k, v in r.items() if k not in ('advocate_id', 'updated_at')})
+
+class Live(L.Page):
+    """the page as the real tracker opens it, for somebody with these tables"""
+    def __init__(self, p, db, size=WIDE, at='#plan', **k):
+        self.db = db; super().__init__(p, *size, setup=db.setup, at=at, before=db.before, **({'march': True} if 'on' not in k else {}), **k)
+        if db.marked and at: self.pg.wait_for_selector('#v-plan .pl-row', timeout=20000); self.pg.wait_for_timeout(150)
+    def pick(self, i, wait=500): self.press(f'#v-plan [data-do=planpick][data-a="{i}"]', wait)
+    def on(self, i): return self.pg.get_attribute(f'#v-plan [data-do=planpick][data-a="{i}"]', 'aria-pressed') == 'true'
+    def num(self, i): return self.pg.locator(f'#v-plan input.pl-n[data-a="{i}"]')
+    def bad(self): return self.text('#undo.bad')
+    def again(self): self.pg.reload(wait_until='load'); self.pg.wait_for_selector('#v-plan .pl-row', timeout=20000); self.pg.wait_for_timeout(200)
+
 @test
 def live_off(p):
-    asked = []
-    t = L.Page(p, march=True, at='#plan', before=lambda pg: pg.on('request', lambda r: asked.append(r.url) if 'plan-sample' in r.url else None))
-    admin = t.pg.evaluate(f"async () => {{ {KEEP} return !!(S.me && S.me.is_admin); }}"); ok(admin, 'live: signed in as an admin')
-    no_plan(None, t.pg, asked, 'live'); t.done('live')
+    # nobody who is not marked has the page, an admin included, and nothing of it is even asked for
+    for admin in (True, False):
+        db = Tables(marked=False, admin=admin); t = Live(p, db); tag = f'live, not marked, {"an admin" if admin else "a teammate"}'
+        is_admin = t.pg.evaluate(f"async () => {{ {KEEP} return !!(S.me && S.me.is_admin); }}"); ok(is_admin == admin, f'{tag}: signed in')
+        no_plan(None, t.pg, db.asked, tag); r = [x['path'] for x in t.rec.reads if '/plan_' in x['path']]; ok(not r and not db.sent, f'{tag}: the tables are not asked for', r); t.done(tag)
+
+@test
+def live(p):
+    for size in (WIDE, PHONE):
+        other = str(uuid.uuid4()); db = Tables(picks=[dict(idea='G2', who=other, amount='theirs'), dict(idea='G3', amount='two')]); t = Live(p, db, size); pg = t.pg; tag = f'live {size[0]}'
+        s = t.text('#v-plan'); ok('Made-up idea g1' in s and 'samples' not in s and not db.asked, f'{tag}: the list comes from the database, never from the sample file', [s[:160], db.asked])
+        ok('Say aloha' in s.replace('say aloha', 'Say aloha') and 'As in 2026' in s, f'{tag}: the must-do is the year\'s', s[:200])
+        ok(t.on('G3') and t.num('G3').input_value() == 'two' and not t.on('G2'), f'{tag}: my picks and not a teammate\'s, though an admin may read them', [t.on('G3'), t.on('G2')])
+        t.pick('G1'); w = db.sent; ok(len(w) == 1 and w[0][0] == 'POST' and w[0][1]['idea_id'] == 'G1' and w[0][1]['advocate_id'] == db.me and w[0][1]['month'] == '2026-04-01' and t.on('G1'), f'{tag}: a pick is one new row', w)
+        t.num('G1').press_sequentially('three a week'); pg.wait_for_timeout(1100); ok(w[1:] and all(x[0] == 'PATCH' and x[1] == {'amount': 'three a week'} for x in w[1:]) and db.find('G1')[0]['amount'] == 'three a week', f'{tag}: a number sends only the number', w[1:])
+        n = len(w); t.pick('G1'); ok(len(w) == n + 1 and w[-1][0] == 'PATCH' and set(w[-1][1]) == {'removed_at'} and db.find('G1')[0]['removed_at'] and not t.on('G1'), f'{tag}: taking it out keeps the row', w[-1])
+        t.press('#undo [data-do=undo]', 900); ok(w[-1][1] == {'removed_at': None} and t.on('G1') and t.num('G1').input_value() == 'three a week' and len(db.find('G1')) == 1, f'{tag}: Undo puts it back, with its number', [w[-1], t.on('G1')])
+        t.pick('G1'); t.pick('G1'); ok(len(db.find('G1')) == 1 and db.find('G1')[0]['removed_at'] is None and [x[0] for x in w].count('POST') == 1, f'{tag}: picked again, it is the same row', [x[0] for x in w])
+        t.press('#v-plan [data-do=planown]', 200); pg.fill('#pl-own', 'Talk with my aunties'); pg.select_option('#pl-owng', 'leaders'); t.press('#v-plan [data-do=planadd]', 600); own = next((r for r in db.rows if r['own_title']), None)
+        ok(own and (own['own_title'], own['own_stage'], own['own_builds'], own['idea_id']) == ('Talk with my aunties', 'g', 'leaders', None) and w[-1][0] == 'POST', f'{tag}: an idea of their own is a row of its own', own)
+        t.num(own['id']).press_sequentially('one'); pg.wait_for_timeout(1100); ok(own['amount'] == 'one' and w[-1][0] == 'PATCH' and w[-1][2].get('id') == own['id'], f'{tag}: and its number goes to it', w[-1])
+        t.press('#v-plan [data-do=planmonth][data-a="1"]', 400); t.pick('G1'); ok(len(db.find('G1', '2026-05-01')) == 1 and w[-1][0] == 'POST' and not t.bad(), f'{tag}: the same idea in another month is another row', w[-1]); t.press('#v-plan [data-do=planmonth][data-a="-1"]', 400)
+        t.again(); ok(t.on('G1') and t.on('G3') and t.num('G1').input_value() == 'three a week' and 'Talk with my aunties' in t.text('#v-plan'), f'{tag}: after a reload it is all there', t.text('#v-plan')[:200])
+        ok(next(r for r in db.rows if r['advocate_id'] == other)['amount'] == 'theirs' and all(x[1].get('advocate_id', db.me) == db.me and x[2].get('advocate_id', db.me) == db.me for x in w), f'{tag}: nothing of anybody else\'s was written')
+        mine = [x['query'].get('advocate_id') for x in t.rec.reads if x['path'].endswith('/plan_picks')]; ok(mine and all(x == f'eq.{db.me}' for x in mine), f'{tag}: only their own picks are ever asked for', mine)
+        kept = pg.evaluate("() => JSON.stringify([{ ...localStorage }, { ...sessionStorage }])"); ok('Made-up idea' not in kept, f'{tag}: the list is not left on the computer'); t.done(tag)
+
+@test
+def live_devices(p):
+    db = Tables(); t = Live(p, db); w = db.sent
+    db.rows.append(db.row('G2', amount='theirs')); t.pick('G2', 700); ok([x[0] for x in w] == ['POST', 'PATCH'] and w[1][1] == {'removed_at': None} and len(db.find('G2')) == 1 and db.find('G2')[0]['amount'] == 'theirs' and t.on('G2') and not t.bad(), 'live devices: picked on both, it is one row, with the number from there', [w, t.bad()])
+    db.rows.append(db.row('G3', removed_at='2026-03-02T00:00:00+00:00', amount='old')); t.pick('G3', 700); ok(len(db.find('G3')) == 1 and db.find('G3')[0]['removed_at'] is None and t.on('G3'), 'live devices: taken out there and picked here, it is picked', db.find('G3'))
+    t.pick('G2', 500); ok(db.find('G2')[0]['removed_at'] and db.find('G2')[0]['amount'] == 'theirs' and w[-1][0] == 'PATCH', 'live devices: and it can be taken out here', w[-1]); t.done('live devices', allow=('409',))
+
+@test
+def live_trouble(p):
+    db = Tables(); t = Live(p, db); w = db.sent
+    db.wrong = '500'; t.pick('G1', 700); ok(not t.on('G1') and 'did not go through' in t.bad() and not db.rows, 'live trouble: a pick that was not saved goes back, and the page says so', [t.on('G1'), t.bad()])
+    t.pick('G1', 600); ok(t.on('G1') and len(db.find('G1')) == 1, 'live trouble: pressed again, it is saved', w[-1])
+    db.wrong = 'signed out'; t.pick('G2', 700); ok(not t.on('G2') and 'signed out' in t.bad(), 'live trouble: a sign-in that ran out is said', t.bad())
+    db.wrong = 'lost'; t.pick('G3', 1500); ok(t.on('G3') and len(db.find('G3')) == 1 and 'shows what was saved' in t.bad(), 'live trouble: saved, and only the answer lost: the page looks it up and shows it', [t.on('G3'), t.bad()])
+    t.pick('G3', 600); ok(db.find('G3')[0]['removed_at'] and w[-1][0] == 'PATCH', 'live trouble: and it is known as saved after that', w[-1])
+    db.wrong = '500'; t.num('G1').press_sequentially('ten'); t.pg.wait_for_timeout(1100); [t.press('#v-plan .pl-foot .btn', 250) for _ in range(3)]
+    s = t.text('#v-plan .pl-lead'); ok('not saved yet' in s and 'and saved' not in s and db.find('G1')[0]['amount'] == '', 'live trouble: the finish does not say saved while a number is not', [s, db.find('G1')[0]['amount']])
+    t.pg.evaluate("dispatchEvent(new Event('online'))"); t.pg.wait_for_timeout(600); s = t.text('#v-plan .pl-lead'); ok('Chosen by you, and saved.' in s and db.find('G1')[0]['amount'] == 'ten', 'live trouble: once it is, it does', [s, db.find('G1')[0]['amount']])
+    # switched off while the page is open: the database refuses, and the page does not pretend
+    db.marked = False; t.press('#v-plan [data-do=planstage][data-a="0"]:visible', 300); t.pick('G4', 700); ok(not t.on('G4') and 'does not let you' in t.bad(), 'live trouble: no longer marked, a pick is refused and said', t.bad()); t.done('live trouble', allow=('500', '401', '403', '406', 'ERR_CONNECTION', 'Failed to load', 'XX000', 'PGRST301', '42501', 'Failed to fetch'))
+    # what cannot be read: an error, and a list that comes back empty (the database's answer to somebody who is not marked any more)
+    for why in ('error', 'empty'):
+        db = Tables(picks=[dict(idea='G1')], ideas=[] if why == 'empty' else None); t = Live(p, db, at=''); broke = lambda r: r.fulfill(status=500, headers={**CORS, 'content-type': 'application/json'}, body='{"message":"no answer"}')
+        if why == 'error': t.pg.route('**/rest/v1/plan_ideas*', broke)
+        t.press('nav>[href="#plan"]', 700); ok(t.text('#v-plan h1') == 'Your plan could not be read.', f'live trouble: a list with {why} says so', t.text('#v-plan')[:120])
+        t.pg.unroute('**/rest/v1/plan_ideas*') if why == 'error' else t.rec.data.update(plan_ideas=[dict(i) for i in MADE]); t.press('#v-plan [data-do=planagain]', 800); ok(t.pg.locator('#v-plan .pl-row').count() == 6 and t.on('G1'), f'live trouble: Try again after {why} shows the plan', t.text('#v-plan')[:120]); t.done(f'live trouble, {why}', allow=('500', 'Failed to load'))
+
+@test
+def live_years(p):
+    # Christmas Eve 2026: the plan opens on January. December has no goals of its own, and shows 2027's by their own year; so does a year after the last one
+    db = Tables(years=[year_of(2027, 10)]); t = Live(p, db, on=datetime.datetime(2026, 12, 24, 20, 0)); g = lambda: t.text('#v-plan .pl-rail .pl-goals'); m = lambda: t.text('#v-plan .pl-month b')
+    ok('January 2027' in m() and '2027 goals' in g() and '10 sign-ups' in g(), 'live years: opens on January 2027 with its goals', [m(), g()])
+    t.press('#v-plan [data-do=planmonth][data-a="-1"]', 300); ok('December 2026' in m() and '2027 goals' in g() and '2026 goals' not in g(), 'live years: December 2026 names the 2027 goals as 2027\'s', [m(), g()])
+    for _ in range(13): t.press('#v-plan [data-do=planmonth][data-a="1"]', 120)
+    ok('January 2028' in m() and '2027 goals' in g(), 'live years: 2028 shows the last ones there are', [m(), g()]); t.done('live years')
+    db = Tables(); t = Live(p, db, on=datetime.datetime(2026, 12, 10, 20, 0)); a = [m(), g()]; t.press('#v-plan [data-do=planmonth][data-a="1"]', 300); ok('9 sign-ups' in a[1] and '2026 goals' in a[1] and '10 sign-ups' in g() and '2027 goals' in g(), 'live years: each year has its own', [a, g()]); t.done('live years, two')
 
 def run(names):
     with sync_playwright() as p:

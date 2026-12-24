@@ -11,7 +11,8 @@ export const can = {
   recall: DEMO,     // a letter sent back can be taken back. Off: the writer was told at once, and the line says so
   onlyMine: DEMO,   // "only bills I lead" for alerts
   reviewersStandIn: DEMO,   // the approver's own testimony goes to the second lookers from the start. Off: to an admin, until six hours before the deadline
-  plan: DEMO,       // My Plan, a coordinator's own plan for the month (R-443). Off: no link in the menu, and #plan opens Next Up
+  plan: true,       // My Plan, a coordinator's own plan for the month (R-443; on the real tracker since 24 Dec 2026, Nate's yes). Off: no link in the menu, and #plan opens Next Up
 };
-/** who has a page of their own under My Plan: people marked as coordinators, and admins. In the practice copy only the two that practice.js marks. */
-export const hasPlan = () => can.plan && !!S.me && (S.me.has_plan === true || !DEMO && S.me.is_admin === true);
+/** who has a page of their own under My Plan: people marked as coordinators (advocates.has_plan, set by an admin with team_set_plan), and nobody else, admins included: the
+ *  database saves only a marked person's picks. In the practice copy, the two that practice.js marks. */
+export const hasPlan = () => can.plan && !!S.me && S.me.has_plan === true;
