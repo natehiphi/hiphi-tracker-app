@@ -239,7 +239,9 @@ export const withIt = j => { const m = mailed(j.id) && own().mailed[j.id]; if (m
 const longDay = t => { const m = { Jan: 'January', Feb: 'February', Aug: 'August', Sept: 'September', Oct: 'October', Nov: 'November', Dec: 'December' }, w = { Sun: 'Sunday', Mon: 'Monday', Tue: 'Tuesday', Wed: 'Wednesday', Thu: 'Thursday', Fri: 'Friday', Sat: 'Saturday' }, x = time.dayMonth(t); return `${w[x.wd]}, ${m[x.month] || x.month} ${x.n}`; };
 // What the bill does, as a sentence of its own: whole, or not at all. A chair is never sent words that stop in the middle.
 const inShort = (b, most) => { const t = String(b.about || '').replace(/\s+/g, ' ').trim(), s = (/^.*?[.!?](?=\s+[A-Z])/.exec(t) || [t])[0].replace(/\.$/, ''); return s && s.length <= most && !/…$/.test(s) ? s : ''; };
-const small = s => /^[A-Z][a-z]/.test(s) ? s[0].toLowerCase() + s.slice(1) : s, does = s => !s ? '' : /^(?!This|Its|His|Hawaii)[A-Z][a-z]+s\b/.test(s) ? ` The bill ${small(s)}.` : ` ${s}.`, surname = l => l.name.replace(/^(Sen\.|Rep\.) .*/, '$1 ') + l.last;
+// A name keeps its capital inside a sentence.
+const NAMES = /^(Hawai|O.?ahu|Maui|Kaua|Moloka|L.na.i|Medicai?d|Medicare|Alzheimer|Parkinson|Native Hawaiian|American|University of|Title |Act \d)/;
+const small = s => /^[A-Z][a-z]/.test(s) && !NAMES.test(s) ? s[0].toLowerCase() + s.slice(1) : s, does = s => !s ? '' : /^(?!This|Its|His|Hawaii)[A-Z][a-z]+s\b/.test(s) ? ` The bill ${small(s)}.` : ` ${s}.`, surname = l => l.name.replace(/^(Sen\.|Rep\.) .*/, '$1 ') + l.last;
 /** what the deadline is, for somebody who does not use our names for it */
 const LASTDAY = { triple: 'pass the first of its three committees', lateral: 'reach its final committee', decking: 'pass its committees', crossover: 'pass its first chamber', conference: 'leave conference' };
 const lastDay = (g, many) => { const k = Object.keys(LASTDAY).find(x => String(g.id).includes(x) || g.name.toLowerCase().includes(x)), w = LASTDAY[k]; return ` before ${longDay(g.t)}${w ? `, the last day for ${many ? 'them' : 'it'} to ${many ? w.replace(/\bits\b/g, 'their').replace('final committee', 'final committees').replace('first chamber', 'first chambers') : w}` : ''}`; };
@@ -261,7 +263,9 @@ export const mailed = id => { const m = own().mailed[id], j = m && m.kind && S.j
 
 // ---------- letters ----------
 const SAYS = { null: 'is following', 2: 'strongly supports', 1.5: 'supports, with changes,', 1: 'supports', 0: 'has comments on', '-1': 'opposes', '-2': 'strongly opposes', m: 'is following' };
-export const inWords = b => `${b.num} (${/^[A-Z][a-z-]/.test(b.name) ? b.name[0].toLowerCase() + b.name.slice(1) : b.name})`;
+export const inWords = b => `${b.num} (${b.name})`;      // the short name as it is written: many are names of programs
+/** the words testimony went in with, where the practice copy has them */
+export const wentIn = p => (can.words && p.draft && store.words[p.draft.id]) || null;
 const close = b => b.position < 0 ? 'Please hold this bill. Thank you for the chance to testify.' : b.position > 0 ? 'Please pass this bill. Thank you for the chance to testify.' : 'Thank you for the chance to comment.';
 export const template = b => [`HIPHI ${SAYS[b.position]} ${inWords(b)}.`, 'Sample paragraph. On the real tracker the words are written here by the person who has the testimony, and they say why it matters.', close(b)];
 /** the words of a letter. Only the practice copy has them here, and there they are plainly a sample; on the real tracker they are in its Google Doc. */
@@ -392,16 +396,29 @@ export function wentWithout(n) {
     if (own.some(d => d.status === 'filed' || (d.status === 'approved' && !gaveUp(d)))) return false; return !(isDecisionRow(r) && !own.length) && !noneFor(b.raw.id, r); }).map(r => ({ at: toT(r.scheduled_at), row: r, code: r.committee })).sort((a, b) => b.at - a.at);
 }
 const gaveUp = missed;
+/** the last week's hearings that began without our testimony, newest first, for the whole team: a miss is said where people look, not only on the bill's page. how: where it had got to. mine: I lead the bill, or it was with me */
+export const missedLately = () => { const from = now() - 168, ids = new Set((db.hearings || []).filter(r => r.status !== 'cancelled' && toT(r.scheduled_at) > from && toT(r.scheduled_at) <= now()).map(r => r.bill_id));
+  return S.bills.filter(b => ids.has(b.raw.id) && b.stage !== 'stopped').flatMap(b => wentWithout(b.number).filter(x => x.at > from).map(x => { const d = (db.drafts?.[b.raw.id] || []).find(d => d.status !== 'cancelled' && (d.hearing_id === x.row.id || d.committee === x.code)), st = d?.status;
+    return { bill: b.number, at: x.at, code: x.code, how: st === 'review' ? 'waited for approval' : st === 'second_review' ? 'waited for a second look' : st === 'approved' ? 'was approved and not filed' : d?.review_note ? 'was sent back to be fixed' : 'was not sent for approval',
+      mine: isLead(b) || !!d && [d.submitted_by, d.approved_by].includes(meId()) || (st === 'review' && canApprove()) || (st === 'second_review' && second()) }; })).sort((a, b) => b.at - a.at); };
 /** approved, its hearing more than a week gone, and nobody has said whether it went in */
 export const unsaid = n => S.jobs.filter(j => j.old && !j.done && j.bill === n);
 export { spotSay, NONE, AFTER, workday };
 
 // ---------- what the team tells one another about a bill ----------
-export const talk = n => S.messages.filter(t => t.bill === n).sort((a, b) => a.at - b.at || a.n - b.n), unread = () => S.messages.filter(t => t.to.includes(me()) && t.who !== me() && !(db.chatSeen?.[t.billId] >= t.raw.created_at) && !S.messages.some(x => x.bill === t.bill && x.who === me() && x.at > t.at)).sort((a, b) => b.at - a.at);
+export const talk = n => S.messages.filter(t => t.bill === n).sort((a, b) => a.at - b.at || a.n - b.n), unread = () => S.messages.filter(t => t.to.includes(me()) && t.who !== me() && !((DEMO && store.read[`chat-${t.billId}`]?.[meId()] || db.chatSeen?.[t.billId]) >= t.raw.created_at) && !S.messages.some(x => x.bill === t.bill && x.who === me() && x.at > t.at)).sort((a, b) => b.at - a.at);
 export const saidBy = t => `${t.who === me() ? 'You' : t.who}, ${dayOf(t.at) >= -1 ? `${day(t.at)} ${clockTime(t.at)}` : date(t.at)}`;
 export { namedIn };
 
+/** What an admin leads alone (Nate). While they are away it can be taken over by whoever approves or gives the second look, who leads the bill from then on, and by nobody else (Nate, 24 Dec 2026: "Kris, Jaylen or Jess"). */
+const adminId = id => !!db.advocates.find(a => a.id === id)?.is_admin;
+export const adminLed = b => !!b && b.leadIds.length > 0 && b.leadIds.every(adminId), adminJob = j => adminLed(j.b) && j.ids.every(adminId), covers = () => db.advocates.filter(a => a.is_active !== false && !a.is_admin && (approves(a) || a.is_reviewer)).sort((x, y) => approves(y) - approves(x)).map(a => nameOfId(a.id));
+const cover = () => admin() || canApprove() || second();
+/** may you change who leads it */
+export const mayLead = b => !adminLed(b) || cover();
+/** the plain "Lead this bill" is offered, unless the same screen offers to take the bill over */
+export const offersLead = b => mayLead(b) && !(adminLed(b) && S.jobs.some(j => j.b === b && canTake(j)));
 /** canTake: a teammate's job you may do in their place. Whoever leads the bill, an approver and the admin are offered it, and only the steps the database takes from anybody on staff; approving is with everyone allowed to already. */
-export const state = () => S, on = f => listeners.push(f), twinName = n => { const b = row(n); return !!b && S.bills.some(x => x !== b && x.name === b.name); }, season = seasonOf, canApprove = () => approves(db.me), admin = () => !!db.me?.is_admin, canTake = j => !!j && !j.done && !j.soon && j.ids.length > 0 && !has(j) && /^(write|fix|file|late|check|ask|vote)$/.test(j.kind) && (isLead(j.b) || canApprove() || admin()), second = () => !!db.me?.is_reviewer;
+export const state = () => S, on = f => listeners.push(f), twinName = n => { const b = row(n); return !!b && S.bills.some(x => x !== b && x.name === b.name); }, season = seasonOf, canApprove = () => approves(db.me), admin = () => !!db.me?.is_admin, canTake = j => !!j && !j.done && !j.soon && j.ids.length > 0 && !has(j) && (adminJob(j) ? cover() && /^(write|fix|file|late|check|ask|vote|position)$/.test(j.kind) : /^(write|fix|file|late|check|ask|vote)$/.test(j.kind) && (isLead(j.b) || canApprove() || admin())), second = () => !!db.me?.is_reviewer;
 export const NOW = now, bills = () => S.bills;
 export { now, dayOf, date, day, when, left, dayOnly, clockTime as time, can, DEMO, nameOfId, idOf, personOf, spaced, titled, seconds, askTodo, isAskNote };

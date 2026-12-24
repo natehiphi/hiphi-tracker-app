@@ -34,8 +34,8 @@ function head(n, b, pick) {
   return `<h1 class="d${b.name.length > 45 ? ' long' : ''}">${K.whole(b.name)} <span class="bp-num">${esc(n)}</span></h1><div class="bp-issue">${K.issueLine(n)}</div>
     ${K.titleLine(n, 'bp-title')}
     <div class="bp-facts">${live ? `<button type="button" class="bp-ctl" data-key="pos" aria-expanded="${pick.side}" aria-label="${pos}, change our position" ${does('pickpos', n)}>${pos}${down}</button>` : `<span>${pos}</span>`}
-    ${!live ? `<span>${esc(lead)}</span>` : !b.leads.length && pick.free ? '' : `<button type="button" class="bp-ctl" data-key="lead" aria-expanded="${pick.lead}" aria-label="${esc(lead)}, change who leads" ${does('picklead', n)}>${esc(lead)}${down}</button>`}
-    ${live && !own ? `${pick.lead || pick.free ? '' : `<button type="button" class="bp-ctl" ${does('lead', n)}>Lead this bill</button>`}<button type="button" class="bp-ctl" aria-pressed="${fol}" ${does('follow', n)}>${fol ? `Following${line('tick', 22, 3.4)}` : `Follow${line('plus', 22, 3.2)}`}</button>` : own ? '' : fol ? '<span>You follow it</span>' : ''}</div>`;
+    ${!live || !M.mayLead(b) ? `<span>${esc(lead)}</span>` : !b.leads.length && pick.free ? '' : `<button type="button" class="bp-ctl" data-key="lead" aria-expanded="${pick.lead}" aria-label="${esc(lead)}, change who leads" ${does('picklead', n)}>${esc(lead)}${down}</button>`}
+    ${live && !own ? `${pick.lead || pick.free || !M.offersLead(b) ? '' : `<button type="button" class="bp-ctl" ${does('lead', n)}>Lead this bill</button>`}<button type="button" class="bp-ctl" aria-pressed="${fol}" ${does('follow', n)}>${fol ? `Following${line('tick', 22, 3.4)}` : `Follow${line('plus', 22, 3.2)}`}</button>` : own ? '' : fol ? '<span>You follow it</span>' : ''}</div>`;
 }
 
 // ---------- the move ----------

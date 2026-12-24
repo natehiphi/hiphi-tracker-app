@@ -49,7 +49,7 @@ export function search(q, opt = {}) {
   // Do it: "lead HB 2121", "follow HB 2121", "give HB 2121 to" somebody. Only what the tracker can really do.
   const byNum = n => bills.find(b => plain(b.number) === n);
   const v = s.match(/^(lead|follow|track)\s+([hs]c?[br]\d+)$/), vb = v && byNum(v[2]);
-  if (vb && v[1] === 'lead' && !M.isLead(vb)) out.push({ type: 'do', id: 'lead', bill: vb.number, title: `Lead ${vb.number}`, sub: !M.can.leads && vb.leads.length ? `${vb.name}. You would take it over from ${M.list(vb.leads)}` : vb.name, run: () => A.lead(vb.number) });
+  if (vb && v[1] === 'lead' && !M.isLead(vb) && M.mayLead(vb)) out.push({ type: 'do', id: 'lead', bill: vb.number, title: `Lead ${vb.number}`, sub: !M.can.leads && vb.leads.length ? `${vb.name}. You would take it over from ${M.list(vb.leads)}` : vb.name, run: () => A.lead(vb.number) });
   if (vb && v[1] === 'follow' && !M.isLead(vb) && !M.follows(vb)) out.push({ type: 'do', id: 'follow', bill: vb.number, title: `Follow ${vb.number}`, sub: vb.name, run: () => A.follow(vb.number, true) });
   if (v) words.splice(0, words.length, v[2]);
   const g = s.match(/^give\s+([hs]c?[br]\d+)\s+(?:to\s+)?(.+)$/), who = g && M.people().find(p => p !== me && plain(p).startsWith(g[2])), gb = g && byNum(g[1]);
