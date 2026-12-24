@@ -209,7 +209,7 @@ def panel(p):
         if not b.wide: b.stage(0)
         ok(b.row('G2')['amount'] == 'six a month' and b.num('G2').input_value() == 'six a month', f'{tag}: a number typed in the panel is saved and on the page', [b.row('G2'), b.num('G2').input_value()])
         see(); b.press('#leaf [data-do=plancopy]', 300); s = pg.evaluate('navigator.clipboard.readText()')
-        want = ['Coordinator’s April plan (2026)', 'The one must-do: welcome sign-ups fast.', '- Say hello at the library', '- Visit a canoe club (six a month) [builds: Sign-ups]', '- Have coffee with a neighborhood leader [builds: Partners]', '100 sample sign-ups: 3 picks', 'Get them ready to act']
+        want = ['Coordinator’s April plan (2026)', 'The one must-do: welcome sign-ups fast.', '- Say hello at the library', '- Visit a canoe club (six a month) [builds: sign-ups]', '- Have coffee with a neighborhood leader [builds: partners]', '100 sign-ups: 3 picks', 'Get them ready to act']
         ok(all(w in s for w in want), f'{tag}: Copy as text holds the picks, numbers, goals and the must-do', [w for w in want if w not in s] + [s[:200]])
         pg.evaluate("() => { navigator.clipboard.writeText = () => Promise.reject(new Error('no')); }"); b.press('#leaf [data-do=plancopy]', 300)
         t = pg.evaluate("() => { const t = document.querySelector('#pl-text'); return t ? [t.value, document.activeElement === t, t.selectionStart, t.selectionEnd] : null; }")
@@ -380,8 +380,8 @@ def reading(p):
     b = B(p)
     for size in (WIDE, PHONE):
         pg = b.open(size, 'NT', '#next-up'); tag = f'reading {size[0]}'; b.press('#more', 400); b.press('#more-menu [data-do=moreplans]', 700)
-        s = b.text('#leaf'); ok(b.text('#leaf-title') == 'Coordinators’ April plans' and 'April 2026' in s and s.count('No picks yet') == 12 and s.count('Has a plan') == 2, f'{tag}: opens on April, the month they are building, and most have not begun', s)
-        b.press('#leaf [data-do=plansmonth][data-a="-1"]', 300); s = b.text('#leaf'); ok(b.text('#leaf-title') == 'Coordinators’ March plans' and 'Coordinator Has a plan' in s and 'Coordinator 3 No picks yet' in s and pg.locator('#leaf .p-row').count() == 14, f'{tag}: the coordinators by name, and whether anything is picked', s); ok(not pg.evaluate(WIDER_LEAF), f'{tag}: fourteen of them, and nothing runs over the side'); m = pg.eval_on_selector_all('#leaf .p-row', "l => l.map(e => [e.innerText.includes('Has a plan'), !!e.querySelector('.pl-has.on svg')])"); ok(all(x == y for x, y in m) and 0 < sum(x for x, _ in m) < 14, f'{tag}: a tick for whoever has a plan, an empty ring for whoever has not', m)
+        s = b.text('#leaf'); ok(b.text('#leaf-title') == 'Coordinators’ April plans' and 'April 2026' in s and s.count('No picks yet') == 6, f'{tag}: opens on April, the month they are building, and six have not begun', s)
+        b.press('#leaf [data-do=plansmonth][data-a="-1"]', 300); s = b.text('#leaf'); ok(b.text('#leaf-title') == 'Coordinators’ March plans' and 'Coordinator Picks in Sign-ups and Act. None yet in Get ready.' in s and 'Coordinator 3 No picks yet' in s and pg.locator('#leaf .p-row').count() == 14, f'{tag}: the coordinators by name, and whether anything is picked', s); ok(not pg.evaluate(WIDER_LEAF), f'{tag}: fourteen of them, and nothing runs over the side'); ok(not re.search(r'\d', s.replace('March 2026', '').replace('Coordinator', '')) or not re.search(r'\d+ (of|picks?|stages?)|%', s), f'{tag}: no count of anything', s)
         b.press('#leaf .p-row >> nth=2', 500); s = b.text('#leaf'); ok(b.text('#leaf-title') == 'Coordinator 3’s March plan' and 'No picks yet. They build it themselves' in s, f'{tag}: somebody who has not picked anything', s); b.press('#leaf [data-do=back]', 500)
         b.press('#leaf .p-row >> nth=3', 500); s = b.text('#leaf'); ok('Drive the aunties' in s and 'whenever there is a hearing' in s and not pg.evaluate(WIDER_LEAF), f'{tag}: a long idea of their own fits', s); b.press('#leaf [data-do=back]', 500)
         cur = pg.evaluate("() => [...document.querySelectorAll('nav>[aria-current]')].map(a => a.textContent.trim())"); ok(cur == ['More'], f'{tag}: More is marked in the menu', cur)
@@ -488,6 +488,19 @@ def bars_return(p):
     ok(not pg.locator('nav').is_visible(), 'bars return: the menu is away while somebody types'); pg.evaluate("() => document.activeElement.blur()"); pg.wait_for_function("() => !document.documentElement.classList.contains('typing')", timeout=3000); w = pg.evaluate("() => { const r = document.querySelector('nav>[href=\"#week\"]').getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; }"); pg.mouse.click(*w); pg.wait_for_timeout(200)
     ok(pg.locator('#v-plan').is_visible(), 'bars return: a press as it comes back does nothing', pg.evaluate('location.hash')); pg.wait_for_timeout(500); pg.mouse.click(*w); pg.wait_for_timeout(400); ok(pg.locator('#v-week').is_visible(), 'bars return: a moment later it is a menu again'); b.done('bars return')
 
+CHIPS = """() => [...document.querySelectorAll('#leaf .p-row')].map(r => [...r.querySelectorAll('.pl-in>span')].map(x => ({ on: x.classList.contains('on'), tick: !!x.querySelector('svg'), c: getComputedStyle(x).backgroundColor, x: Math.round(x.getBoundingClientRect().left), y: Math.round(x.getBoundingClientRect().top), w: getComputedStyle(x).fontWeight })))"""
+@test
+def reading_stages(p):
+    """Nate, 24 Dec: the list shows which stages each coordinator has picks in. No count, and nothing that says one of them is behind"""
+    b = B(p)
+    for size in (WIDE, PHONE, (320, 640)):
+        pg = b.open(size, 'NT', '#next-up'); tag = f'reading stages {size[0]}'; b.press('#more', 400); b.press('#more-menu [data-do=moreplans]', 700); l = pg.evaluate(CHIPS); on = [''.join('x' if c['on'] else '.' for c in r) for r in l]
+        ok(on == ['x.x', 'xx.', '', 'x..', 'xx.', '', '', 'x.x', '', '', '.x.', 'xxx', '', '.x.'], f'{tag}: none, one, two and all three stages, in April', on); ok(all(c['on'] == c['tick'] for r in l for c in r), f'{tag}: a pick is told by a tick too, not by colour alone')
+        full = [c['c'] for c in l[11]]; ok(len(set(full)) == 3 and all(c['c'] == (full[i] if c['on'] else 'rgba(0, 0, 0, 0)') for r in l for i, c in enumerate(r)), f'{tag}: each stage has its own colour, and one without a pick has none', full)
+        ok(all(max(x) - min(x) <= 2 for x in zip(*[[c['x'] for c in r] for r in l if r])) and all(len({c['y'] for c in r}) == 1 for r in l if r), f'{tag}: they stand under one another down the list', [[(c['x'], c['y']) for c in r] for r in l if r][:4]); ok(not pg.evaluate(WIDER_LEAF), f'{tag}: nothing runs over the side')
+        b.press('#leaf [data-do=plansmonth][data-a="-1"]', 300); on = [''.join('x' if c['on'] else '.' for c in r) for r in pg.evaluate(CHIPS)]; ok(on[1] == 'xxx' and on[3] == 'x.x' and on[5] == '.x.', f'{tag}: another month, other stages', on)
+    b.done('reading stages')
+
 @test
 def reading_from_mine(p):
     """R2-2: an admin who is on their own My Plan finds the coordinators' plans from there; nobody else is offered it"""
@@ -500,10 +513,83 @@ def reading_from_mine(p):
         b.open(size, 'CC'); b.pick('G1'); ok(not b.pg.locator(link).count(), f'{tag}: a coordinator is not offered it')
     b.done('reading from mine')
 
+BACK = '#v-plan [data-do=planback]'
+def five(b):
+    """five picks: four of the list's, two with a number, and an idea of their own"""
+    for i in ('G1', 'G2'): b.pick(i)
+    b.num('G1').fill('2 a month'); write_own(b, 'Talk with my aunties', 'one'); b.stage(1); b.pick('R1'); b.stage(2); b.pick('E1'); b.stage(0); return b.rows()
+def out(b): return sorted((r['idea_id'] or r['own_title'], r['amount']) for r in b.rows() if not r['removed_at'])
+ALL = sorted([('G1', '2 a month'), ('G2', ''), ('Talk with my aunties', 'one'), ('R1', ''), ('E1', '')])
+
+@test
+def cleared_month(p):
+    """R2-4: a cleared month can be brought back, whatever was pressed since, until as much is picked anew"""
+    b = B(p)
+    for size in ((1366, 768), PHONE):
+        pg = b.open(size); tag = f'cleared month {size[0]}'; five(b); ok(out(b) == ALL and not pg.locator(BACK).count(), f'{tag}: nothing is offered while nothing was cleared', out(b))
+        b.press('#v-plan [data-do=planclear]', 300); ok(b.text(BACK) == 'Bring back my 5 picks' and not out(b), f'{tag}: cleared, it offers the five', b.text(BACK)); r = pg.locator(BACK).bounding_box(); ok(r['height'] >= 43.5 and not pg.evaluate(WIDER), f'{tag}: a thumb’s height', r)
+        # what the tester did: one picked and taken out, then Undo, then the keyboard's
+        b.pick('G4', 250); b.pick('G4', 250); b.press('#undo [data-do=undo]', 500); [(pg.keyboard.press('Meta+z'), pg.wait_for_timeout(150)) for _ in range(5)]; ok(b.text(BACK) == 'Bring back my 5 picks', f'{tag}: one picked, taken out, and Undo six times: still offered', [out(b), b.text(BACK)])
+        b.press(BACK, 500); ok(out(b) == sorted(ALL + ([('G4', '')] if b.pressed('G4') else [])) and not pg.locator(BACK).count(), f'{tag}: pressed, all five are back, with their numbers', out(b)); ok('5 picks are back' in b.text('#undo') and b.focus().startswith('H1'), f'{tag}: it says so, and the keyboard is on the page', [b.text('#undo'), b.focus()])
+        # a reload, and the browser's Back and Forward
+        if b.pressed('G4'): b.pick('G4')
+        b.press('#v-plan [data-do=planclear]', 300); b.reload(); ok(b.text(BACK) == 'Bring back my 5 picks', f'{tag}: after a reload', b.text(BACK)); pg.goto(BASE + '/nextup.html?demo=1&as=CC#next-up', wait_until='load'); b.ready(False); pg.go_back(wait_until='load'); pg.wait_for_timeout(600); ok(b.text(BACK) == 'Bring back my 5 picks', f'{tag}: after Back', b.text(BACK))
+        # one of the five picked again and taken out: it is one of the five still
+        b.pick('G1', 200); ok(b.text(BACK) == 'Bring back my 4 picks', f'{tag}: one picked again, it offers the other four', b.text(BACK)); b.pick('G1', 200); ok(b.text(BACK) == 'Bring back my 5 picks', f'{tag}: and taken out, all five', b.text(BACK))
+        # until as much is picked anew; and at the end only while nothing is
+        for i in ('G3', 'G4', 'G5', 'G6'): b.pick(i, 60)
+        ok(b.text(BACK) == 'Bring back my 5 picks', f'{tag}: four new ones, still offered'); [b.next() for _ in range(3)]; ok('You built' in b.text('#v-plan h1') and not pg.locator(BACK).count(), f'{tag}: a new plan that is finished is not asked about'); b.stage(0); b.stage(1); b.pick('R2'); ok(not pg.locator(BACK).count(), f'{tag}: as much picked anew, no more', b.text(BACK))
+        # another month has nothing to do with it
+        b.press('#v-plan [data-do=planmonth][data-a="1"]', 300); ok(not pg.locator(BACK).count(), f'{tag}: not in another month'); pg.evaluate("() => { sessionStorage.clear(); }")
+        pg = b.open(size); b.pick('G1'); b.pick('G2'); b.pick('G1'); b.pick('G2'); ok(not pg.locator(BACK).count(), f'{tag}: taken out one by one, they stand in the list and nothing is offered'); [b.next() for _ in range(3)]; ok(not pg.locator(BACK).count(), f'{tag}: nor at the end')
+        b.stage(0); b.pick('G3'); b.pick('G1'); b.pick('G2'); b.pick('G2'); [b.next() for _ in range(3)]; b.press('#v-plan [data-do=planclear]', 300); ok('still open' in b.text('#v-plan h1') and b.text('#v-plan .pl-main ' + BACK[8:]) == 'Bring back my 2 picks', f'{tag}: cleared at the end: the two that were cleared, not what was taken out before', [b.text('#v-plan h1'), b.text(BACK)]); b.press(BACK, 400); ok(sorted(x for x, _ in out(b)) == ['G1', 'G3'], f'{tag}: and those two come back', out(b))
+    b.done('cleared month')
+
+@test
+def cleared_twice(p):
+    """R2-4, what a reviewer found: a small set, all but one of it picked again, and one clear after another"""
+    b = B(p); pg = b.open((1366, 768)); clear = '#v-plan [data-do=planclear]'; offers = lambda: pg.eval_on_selector_all(BACK, 'l => l.map(x => x.textContent)'); on = lambda: sorted(x for x, _ in out(b))
+    b.pick('G1'); b.pick('G2'); b.press(clear, 250); ok(offers() == ['Bring back my 2 picks'], 'cleared twice: two', offers()); b.pick('G1'); b.pick('G1'); ok(offers() == ['Bring back my 2 picks'], 'cleared twice: one of two picked again and taken out: still two', offers()); b.reload(); ok(offers() == ['Bring back my 2 picks'], 'cleared twice: and after a reload', offers()); b.press(BACK, 300); ok(on() == ['G1', 'G2'], 'cleared twice: both are back', on())
+    for i in ('G3', 'G4', 'G5'): b.pick(i)
+    b.press(clear, 250)
+    for i in ('G1', 'G2', 'G3', 'G4'): b.pick(i)
+    for i in ('G1', 'G2', 'G3', 'G4'): b.pick(i)
+    ok(offers() == ['Bring back my 5 picks'], 'cleared twice: four of five picked again and taken out one by one: still five', offers())
+    b.pick('G6'); b.press(clear, 250); ok(offers() == ['Bring back my pick', 'Bring back my 5 picks'], 'cleared twice: one new one cleared after it: both can be had', offers()); b.press(BACK, 300); ok(on() == ['G6'] and 'Your pick is back' in b.text('#undo') and offers() == ['Bring back my 5 picks'], 'cleared twice: the one', [on(), offers()]); b.press(BACK, 300); ok(on() == [f'G{n}' for n in range(1, 7)] and not offers(), 'cleared twice: and the five beside it', [on(), offers()])
+    [b.pick(f'G{n}') for n in (6, 5, 4)]; b.press(clear, 250); ok(offers() == ['Bring back my 3 picks'], 'cleared twice: what was taken out one by one before is not in it', offers()); b.press(BACK, 300); ok(on() == ['G1', 'G2', 'G3'], 'cleared twice: it is what was cleared last', on())
+    i = write_own(b, 'Talk with my aunties'); [b.pick(x) for x in ('G1', 'G2', 'G3')]; b.press(clear, 250); ok(offers()[0] == 'Bring back my pick', 'cleared twice: an own idea by itself', offers()); b.press(f'#v-plan [data-do=planforget][data-a="{i}"]', 300); ok('Bring back my pick' not in offers(), 'cleared twice: deleted for good, it is not offered', offers()); b.press('#undo [data-do=undo]', 600); ok(offers()[0] == 'Bring back my pick', 'cleared twice: the delete undone, it is', offers())
+    b.done('cleared twice')
+
+@test
+def more_count(p):
+    """R2-5: "See 2 more" says how many are hidden, and no more"""
+    b = B(p); M_ = '#v-plan [data-do=planmore]'
+    for size in ((1366, 768), PHONE):
+        b.open(size); tag = f'more count {size[0]}'; b.press(M_); b.pick('G7'); b.press(M_); ok(b.text(M_) == 'See 1 more' and b.ids()[-1] == 'G7', f'{tag}: one of the two is picked, one is hidden', b.text(M_)); b.press(M_); ok(len(b.ids()) == 8 and b.text(M_) == 'Show fewer', f'{tag}: and it shows', b.ids())
+        b.pick('G8'); ok(not b.pg.locator(M_).count() and len(b.ids()) == 8, f'{tag}: both picked: there is nothing to hide or show', b.text(M_)); b.pick('G8'); ok(b.text(M_) == 'Show fewer' and len(b.ids()) == 8, f'{tag}: one taken out stays where it is'); b.press(M_); ok(b.text(M_) == 'See 1 more', f'{tag}: until it is asked away', b.text(M_))
+    b.done('more count')
+
+@test
+def undo_seen(p):
+    """R2-6: what Undo brings back can be seen"""
+    b = B(p); SEEN = "i => { const r = [...document.querySelectorAll('#v-plan .pl-row')].find(x => x.dataset.id === i)?.getBoundingClientRect(), c = document.querySelector(innerWidth < 1000 ? '#v-plan .pl' : '#v-plan .pl-list').getBoundingClientRect(); return !!r && r.top >= c.top - 1 && r.bottom <= Math.min(c.bottom, innerHeight) + 1; }"
+    for size in ((1366, 650), PHONE):
+        pg = b.open(size); tag = f'undo seen {size[0]}'; [write_own(b, f'My idea number {n}') for n in range(1, 4)]; i = next(r['id'] for r in b.rows() if r['own_title'] == 'My idea number 3'); b.pick(i, 200); b.press(f'#v-plan [data-do=planforget][data-a="{i}"]', 300); pg.evaluate("() => document.querySelectorAll('#v-plan .pl, #v-plan .pl-list').forEach(x => { x.scrollTop = 0; })")
+        b.press('#undo [data-do=undo]', 700); ok(pg.evaluate(SEEN, i) and b.focus() == f'BUTTON planpick {i}', f'{tag}: a deleted idea is back, in sight, with the keyboard on it', b.focus())
+        b.press(f'#v-plan [data-do=planforget][data-a="{i}"]', 300); b.stage(1); b.press('#undo [data-do=undo]', 700); ok(pg.evaluate(SEEN, i) and b.text('#v-plan h1') == 'Get new sign-ups', f'{tag}: from another stage, in its own', b.text('#v-plan h1'))
+    b.done('undo seen')
+
+@test
+def same_goals(p):
+    """R2-7: a goal is called the same on the page, on paper and in the copied text"""
+    b = B(p); pg = b.open(WIDE); b.pick('G1'); page = pg.eval_on_selector_all('#v-plan .pl-rail .pl-goals li', "l => l.map(x => { const s = x.querySelector('span').cloneNode(true); s.querySelector('.sr')?.remove(); return s.textContent; })"); paper = pg.eval_on_selector_all('#pl-paper .pl-five b', 'l => l.map(x => x.textContent)')
+    pg.evaluate("() => { Object.defineProperty(navigator, 'clipboard', { value: { writeText: async t => { window.__copied = t; } } }); }"); b.press('#v-plan [data-do=plansee] >> visible=true', 500); chips = pg.eval_on_selector_all('#leaf .pl-chips b', 'l => l.map(x => x.textContent)'); b.press('#leaf [data-do=plancopy]', 300); t = pg.evaluate('window.__copied'); text = re.findall(r'^- (.+): (?:\d+ picks?|nothing yet)$', t, re.M)
+    ok(len(page) == 5 and page == paper == chips == text, 'same goals: page, panel, paper and text', [page, paper, chips, text]); b.done('same goals')
+
 # ---------- the real tracker's path ----------
 MADE = [{'id': f'{k.upper()}{n}', 'stage': k, 'sort': n, 'front': n <= 6, 'title': f'Made-up idea {k}{n}', 'short': f'For the test, {k}{n}.', 'builds': b, 'active': True,
          'how': {'time': '1 hour', 'when': 'Any day', 'bring': 'A pen', 'steps': ['One.', 'Two.'], 'say': 'Aloha.', 'done': 'It is done.', 'deep': []}} for k, b in (('g', 'sign-ups'), ('r', 'leaders'), ('e', 'testifiers')) for n in range(1, 8)]
-def year_of(y, n): return {'year': y, 'must_title': 'Say aloha', 'must_line': f'As in {y}.', 'goals': [{'key': k, 'name': k.capitalize(), 'short': f'{n} {k}', 'full': f'{n} {k} in {y}'} for k in ('sign-ups', 'testifiers', 'leaders')]}
+def year_of(y, n): return {'year': y, 'must_title': 'Say aloha', 'must_line': f'As in {y}.', 'goals': [{'key': k, 'name': k.capitalize(), 'short': f'{n} {k}', 'full': f'{n} {k} in {y}' + (' (on Oʻahu, a third)' if k == 'leaders' else '')} for k in ('sign-ups', 'testifiers', 'leaders')]}
 MAY_ADD, MAY_CHANGE = {'id', 'advocate_id', 'month', 'idea_id', 'own_stage', 'own_title', 'own_builds', 'amount', 'removed_at'}, {'amount', 'removed_at'}
 
 class Tables:
@@ -711,7 +797,7 @@ def live_reading(p):
     # opened again: what they changed meanwhile is read, and when it cannot be read the old plan is not shown as if it were new
     db = team(False, True); t = Live(p, db, at=''); again = lambda: (t.press('#leaf [data-do=close]', 500), t.press('#more', 400), t.press('#more-menu [data-do=moreplans]', 900)); menu(t); t.press('#more-menu [data-do=moreplans]', 900)
     next(r for r in db.rows if r['idea_id'] == 'G2')['removed_at'] = '2026-03-16T00:00:00+00:00'; new = {**MADE[0], 'id': 'G9', 'title': 'Made-up idea that is new'}; t.rec.data['plan_ideas'].append(new); db.rows.append(db.row('G9', db.now, who=who['one']['id'])); again(); t.pg.locator('#leaf .p-row', has_text='Kai').click(); t.pg.wait_for_timeout(500); s = t.text('#leaf')
-    ok('Made-up idea g2' not in s and 'Made-up idea that is new' in s, 'live reading: opened again, it is the plan as it is now, with an idea that is new on the list', s); db.wrong = 'read'; again(); s = t.text('#leaf'); ok('could not be read' in s and 'Has a plan' not in s, 'live reading: and an old one is never shown without a word', s); t.done('live reading, again', allow=('500', 'Failed to load'))
+    ok('Made-up idea g2' not in s and 'Made-up idea that is new' in s, 'live reading: opened again, it is the plan as it is now, with an idea that is new on the list', s); db.wrong = 'read'; again(); s = t.text('#leaf'); ok('could not be read' in s and 'Picks in' not in s, 'live reading: and an old one is never shown without a word', s); t.done('live reading, again', allow=('500', 'Failed to load'))
     # a coordinator is not one any more while the panel is open
     t = Live(p, team(False, True), at=''); menu(t); t.press('#more-menu [data-do=moreplans]', 900); t.pg.locator('#leaf .p-row', has_text='Kai').click(); t.pg.wait_for_timeout(500); t.pg.evaluate(f"async () => {{ {KEEP} S.advocates.find(a => a.full_name === 'Kai Made-Up').has_plan = false; window.__nextup.APP.redraw(); }}"); s = t.text('#leaf'); ok('does not have My Plan any more' in s and 'aunties' not in s, 'live reading: somebody who is no coordinator any more', s); t.done('live reading, unmarked')
     # who is not offered it: a teammate, a coordinator, and an admin while there is no coordinator
@@ -728,6 +814,45 @@ def live_same_month(p):
     for on, want in ((UTC(2026, 9, 1, 0, 5), 'September 2026'), (UTC(2026, 9, 15, 23, 50), 'September 2026'), (UTC(2026, 9, 16, 0, 5), 'October 2026'), (UTC(2026, 9, 30, 23, 50), 'October 2026'), (UTC(2026, 12, 15), 'December 2026'), (UTC(2026, 12, 16), 'January 2027'), (UTC(2026, 12, 31, 23, 50), 'January 2027'), (UTC(2027, 1, 1, 0, 5), 'January 2027'), (UTC(2027, 2, 28), 'March 2027')):
         t = Live(p, Two(marked=True, admin=True), on=on); mine = t.text('#v-plan .pl-month b'); t.press('#more', 400); t.press('#more-menu [data-do=moreplans]', 800); l = [mine, t.text('#leaf .pl-when b'), t.text('#leaf-title')]
         ok(l == [want, want, f'Coordinators’ {want.split()[0]} plans'], f"live same month: {(on - datetime.timedelta(hours=10)):%-d %b %Y, %H:%M}: both open on {want}", l); t.done('live same month')
+
+@test
+def live_cleared(p):
+    """R2-4 on the real tracker: brought back after a reload and on another device, with a clear or a bringing back that fails on the way"""
+    K5 = [dict(idea='G1', amount='two'), dict(idea='G2'), dict(idea='R1'), dict(idea='E1'), dict(own_title='Talk with my aunties', own_stage='g', amount='one')]; back = lambda t: t.text(BACK); live = lambda db: sorted((r['idea_id'] or r['own_title'], r['amount']) for r in db.rows if not r['removed_at']); WAS = sorted([('G1', 'two'), ('G2', ''), ('R1', ''), ('E1', ''), ('Talk with my aunties', 'one')]); clear = '#v-plan [data-do=planclear]'
+    db = Tables(picks=[*K5, dict(idea='G5', removed_at='2026-03-01T00:00:00+00:00', amount='long ago')]); t = Live(p, db); ok(not t.pg.locator(BACK).count() and len(live(db)) == 5, 'live cleared: five picks, and nothing to bring back'); t.press(clear, 900); ok(not live(db) and back(t) == 'Bring back my 5 picks', 'live cleared: cleared', [live(db), back(t)])
+    for r in db.rows: r['removed_at'] = r['removed_at'] and re.sub(r'\.?0*Z$', '+00:00', r['removed_at'])      # as the database writes the time: no zeros at the end
+    t.again(); ok(back(t) == 'Bring back my 5 picks', 'live cleared: read again, on this or another device', back(t)); t.pick('G1'); t.pick('G1'); t.pick('G3'); t.pick('G3'); t.again(); ok(back(t) == 'Bring back my 5 picks', 'live cleared: one of them and a new one picked and taken out, and read again: the five', back(t))
+    n = len(db.sent); t.press(BACK, 900); ok(live(db) == WAS and not back(t), 'live cleared: all five are back in the database, with their numbers', live(db)); ok(len(db.sent) == n + 5 and all(m == 'PATCH' and b == {'removed_at': None} for m, b, _ in db.sent[n:]), 'live cleared: by five small changes', db.sent[n:]); t.again(); ok(not back(t) and t.on('G1') and t.num('G1').input_value() == 'two', 'live cleared: and on the page when it is read again'); t.done('live cleared')
+    # one of the five is not cleared: the page shows what is so, and offers the other four
+    db = Tables(picks=K5); t = Live(p, db); db.wrong = '500'; t.press(clear, 900); ok(len(live(db)) == 1 and 'did not go through' in t.bad() and back(t) == 'Bring back my 4 picks', 'live cleared: one of the five failed', [live(db), t.bad(), back(t)]); t.press(BACK, 900); ok(live(db) == WAS, 'live cleared: and the four are brought back', live(db)); t.done('live cleared, one failed', allow=NOISE)
+    # nothing of the clear arrives
+    db = Tables(picks=K5); t = Live(p, db); off = lambda r: r.abort('connectionreset') if r.request.method == 'PATCH' else r.fallback(); t.pg.route('**/rest/v1/plan_picks*', off); t.press(clear, 300); t.until(lambda: 'shows what was saved' in t.bad()); ok(live(db) == WAS and t.on('G1') and t.on('G2') and not back(t), 'live cleared: nothing arrived: the five are still there, and nothing is offered', [live(db), back(t)])
+    t.pg.unroute('**/rest/v1/plan_picks*', off); t.press(clear, 900); ok(not live(db) and back(t) == 'Bring back my 5 picks', 'live cleared: pressed again, it is cleared', back(t))
+    # one of them is not brought back: it is still offered with the next press, or stands in the list
+    db.wrong = '500'; t.press(BACK, 900); ok(len(live(db)) == 4 and 'did not go through' in t.bad(), 'live cleared: one did not come back, and the page says so', [live(db), t.bad()]); i = next(r for r in db.rows if r['removed_at']); t.press(f'#v-plan [data-do=planstage][data-a="{"gre".index((i["idea_id"] or "g")[0].lower())}"] >> visible=true', 300); at = i['idea_id'] or i['id']; ok(not t.on(at), 'live cleared: it is shown as not picked', at); t.pick(at, 700); ok(live(db) == WAS, 'live cleared: and picked again it has its number', live(db))
+    # the answer is lost on the way back: looked up, all there
+    t.press(clear, 900); lost = lambda r: (r.fetch, r.abort('connectionreset'))[1] if r.request.method == 'PATCH' else r.fallback(); db.wrong = 'lost'; t.press(BACK, 400); t.until(lambda: 'shows what was saved' in t.bad()); t.pg.wait_for_timeout(400); ok(live(db) == WAS and not back(t), 'live cleared: brought back, and one answer lost', [live(db), back(t)]); t.done('live cleared, lost', allow=NOISE)
+    # a clear that never got there, because the connection was gone
+    db = Tables(picks=K5); t = Live(p, db); t.pg.context.set_offline(True); t.press(clear, 400); ok(t.on('G1') and not back(t) and 'offline' in t.bad(), 'live cleared: offline nothing is cleared', t.bad()); t.pg.context.set_offline(False); t.done('live cleared, offline', allow=NOISE + ('ERR_INTERNET_DISCONNECTED',))
+
+@test
+def live_stages(p):
+    """Nate, 24 Dec: the stages each coordinator has picks in, from the database: only ideas of their own, one that was taken out, an idea that was retired, another month"""
+    who = {}
+    class Team(Tables):
+        theirs = True
+        def setup(self, rec):
+            super().setup(rec); l = [a for a in rec.data['advocates'] if a['id'] != self.me][:5]; [a.update(is_admin=False, is_active=True, has_plan=True, full_name=n) for a, n in zip(l, ('None Made-Up', 'One Made-Up', 'Two Made-Up', 'Three Made-Up', 'Kawaiokeaokalani Made-Up-Kahananui'))]; none, one, two, three, own = [a['id'] for a in l]; r = self.row; gone = '2026-03-02T00:00:00+00:00'
+            rec.data['plan_picks'] = self.rows = [r('G2', who=none, removed_at=gone), r('G1', who=one), r('G2', who=one, amount='x'), r('R1', who=one, removed_at=gone), r('G1', who=two), r('E1', who=two), r('G1', who=three), r('R1', who=three), r('E2', who=three), r(None, who=own, own_title='My own', own_stage='r'), r('E1', month='2026-03-01', who=own)]
+    db = Team(marked=False, admin=True); t = Live(p, db, (320, 640), at=''); t.press('#more', 400); t.press('#more-menu [data-do=moreplans]', 900); said = lambda: {r.split(' Made-Up')[0]: r for r in t.pg.eval_on_selector_all('#leaf .p-row', "l => l.map(e => [e.querySelector('b').textContent, (e.querySelector('.sr') || e.querySelector('.pl-has')).textContent.trim()].join(': '))")}; s = said()
+    ok([s[k].split(': ', 1)[1] for k in ('None', 'One', 'Two', 'Three', 'Kawaiokeaokalani')] == ['No picks yet', 'Picks in Sign-ups. None yet in Get ready or Act.', 'Picks in Sign-ups and Act. None yet in Get ready.', 'Picks in Sign-ups, Get ready and Act.', 'Picks in Get ready. None yet in Sign-ups or Act.'], 'live stages: in words, for a screen reader; what was taken out does not count, an idea of their own does', s)
+    on = [''.join('x' if c['on'] else '.' for c in r) for r in t.pg.evaluate(CHIPS)]; ok(sorted(on) == sorted(['', 'x..', 'x.x', 'xxx', '.x.']), 'live stages: and the same to see', on); ok(not t.pg.evaluate(WIDER_LEAF), 'live stages: with a long name, on the smallest phone')
+    t.press('#leaf [data-do=plansmonth][data-a="-1"]', 300); s = said(); ok(s['Kawaiokeaokalani'].endswith('Picks in Act. None yet in Sign-ups or Get ready.') and s['Three'].endswith('No picks yet'), 'live stages: the stages of the month that is open', s); order = list(s); t.press('#leaf [data-do=plansmonth][data-a="1"]', 300); ok(list(said()) == order, 'live stages: the order of the people does not change with their picks', order); ok(not db.sent, 'live stages: nothing is written'); t.done('live stages')
+
+@test
+def live_goals(p):
+    """R2-7: what a goal says in brackets, whom it is different for, is on paper and in the text, where there is room"""
+    t = Live(p, Tables()); pg = t.pg; t.pick('G1'); page = pg.eval_on_selector_all('#v-plan .pl-rail .pl-goals li', "l => l.map(x => { const s = x.querySelector('span').cloneNode(true); s.querySelector('.sr')?.remove(); return s.textContent; })"); paper = pg.eval_on_selector_all('#pl-paper .pl-five b', 'l => l.map(x => x.textContent)'); ok(len(page) == 3 and [x.split(' (')[0] for x in paper] == page and paper[2].endswith('(on Oʻahu, a third)'), 'live goals: the same words, and the brackets on paper', [page, paper]); t.done('live goals')
 
 @test
 def live_own_stays(p):
