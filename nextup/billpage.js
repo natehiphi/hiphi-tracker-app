@@ -78,7 +78,7 @@ function ourWord(n, b) {
   const l = M.testimonyHearings(n), many = l.length > 1;
   const each = l.map(r => { const none = M.noTestimony(n, r), t = M.toT(r.scheduled_at), of = many ? ` <span>${esc(cm(r.committee).full)}, ${esc(M.date(t))}</span>` : '';
     if (none) return `<div class="bp-none-now"><p><b>No testimony this time.</b>${of} ${none.why ? `${esc(none.why)} ` : ''}<span class="nb">${esc(who(none.who))}, ${esc(M.day(none.at))}</span></p><div class="soft"><button type="button" ${does('nt-back', n, r.id)}>Write it after all</button></div></div>`;
-    if (begun(b, r)) return '';
+    if (begun(b, r) || !K.mayNone(n)) return '';
     return K.noT.open === `${n}|${r.id}` ? K.noForm(n, r.id) : `<div class="soft"><button type="button" ${does('nt-open', n, r.id)}>No testimony this time${many ? `, ${esc(M.date(t))}` : ''}</button></div>`; }).join('');
   // A chair said no and the team has not been told on the bill: no job, and the button is here.
   const no = M.tellTeam().find(x => x.bill === n), told = no ? `<div class="bp-no"><p><b>${esc(M.askSays(b))}.</b> The team has not been told here.</p><div class="soft"><button type="button" ${does('tellno', n)}>Tell the team</button></div></div>` : '';

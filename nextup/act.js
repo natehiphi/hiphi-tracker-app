@@ -195,6 +195,7 @@ async function noneNote(n, rowId, words, more) {
 }
 export async function noTestimony(n, rowId, why) {
   const b = M.bill(n), h = hearingRow(rowId), had = M.noTestimony(n, h); if (had) stop(`${n}: ${had.who} already said so. Nothing was changed.`);
+  await leadsNow(b); if (!M.isLead(b)) stop(`${n}: only the person who leads it can decide this. ${b.leads.length ? M.leadSays(b) : 'Nobody leads it yet'}. Nothing was changed.`);
   const e = await noneNote(n, rowId, M.NONE, String(why || '').replace(/\s+/g, ' ').trim()), j = M.jobsFor(n).find(x => x.kind === 'write' && x.h && x.h.committee === h.committee && x.h.scheduled_at === h.scheduled_at);
   return Object.assign(e, { finish: true, kind: 'none', job: j?.id || `new-${b.id}`, done: 'No testimony this time', say: `${n}: no testimony this time` });
 }

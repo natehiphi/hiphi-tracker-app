@@ -88,10 +88,10 @@ const also = (j, most) => { const l = M.alsoAsk(j), on = M.withIt(j); if (!l.len
 // A card that names one bill, and an email that asks about more: said before it is opened.
 const withIt = j => { const l = M.asking(j) && M.reach(j).email.length ? M.withIt(j).slice(1) : []; return l.length ? `<p class="k-with">The same email asks about ${l.length > 3 ? `${l.length} more of your bills` : M.list(l.map(x => x.bill)).replace(/([HS]B) (\d+)/g, '$1\u00a0$2')}</p>` : ''; };
 const sent = (j, cls, leg) => `<div class="choose k-sent ${cls || ''}"><b>${M.reach(j).email.length ? 'Did you send it?' : 'Did you ask?'}</b><button type="button" class="btn main" ${does('finish', j.id)}>${esc(M.kind(j).second)}${line('tick')}</button><div class="soft">${M.reach(j).email.length ? `<a href="${esc(M.gmail(j, null, leg))}" target="_blank" rel="noopener" ${does('mailed', j.id, leg)}>Open it again</a>` : ''}<button type="button" ${does('unsent', j.id)}>Not yet</button></div></div>`;
-// "No testimony this time": why, in a few words that may be left empty. Shared by the open job and the bill's page.
-const noT = { open: null, why: '' };
+// "No testimony this time": why, in a few words that may be left empty. Shared by the open job and the bill's page. Only whoever leads the bill decides it (Nate, 24 Dec): nobody else is offered it, and act.js refuses it.
+const noT = { open: null, why: '' }, mayNone = n => { const b = M.bill(n); return !!b && M.isLead(b); };
 const noForm = (n, row) => `<div class="choose nx-none"><label for="nx-why"><b>Why none this time?</b></label><input id="nx-why" class="nx-why" maxlength="200" placeholder="A few words, or leave it empty" value="${esc(noT.why)}"><button type="button" class="btn main" ${does('nt-save', n, row)}>No testimony this time${line('tick')}</button><div class="soft"><button type="button" ${does('nt-cancel', n, row)}>Cancel</button></div></div>`;
 /** after a nudge: how it went, as far as it is known */
 const nudged = who => { const h = nudgedBy(who); return h ? `${who} was sent a message` : 'Your message is on the bill'; };
-export const KIT = { noT, noForm, withIt, reread, nudged, also, few, docs, web, CAPITOL, num, shown, positions, main, sent, esc, nb, clock, line, disc, tick, tickOn, out, does, named, band, letter, people, person, jobsOf };
+export const KIT = { noT, mayNone, noForm, withIt, reread, nudged, also, few, docs, web, CAPITOL, num, shown, positions, main, sent, esc, nb, clock, line, disc, tick, tickOn, out, does, named, band, letter, people, person, jobsOf };
 export default KIT;

@@ -76,6 +76,17 @@ def no_testimony(p):
         t.go('bill', j['bill']); t.press('#v-bill [data-do=nt-open]', 500); t.press('#v-bill [data-do=nt-save]', 1500); ok('No testimony this time.' in t.text('#v-bill') and not t.js(has), 'said on the bill beside the hearing'); t.shot(f'none-bill-{size[0]}')
         t.press('#v-bill [data-do=nt-back]', 1500); ok(t.js(has), 'Write it after all puts the job back'); t.done(f'no testimony {size[0]}')
 
+@test
+def no_testimony_lead_only(p):
+    """only whoever leads the bill decides that there will be none (Nate, 24 Dec): no button for anybody else, an admin included, and the action refuses it"""
+    find = "const j = M.state().jobs.find(j => !j.done && j.kind === 'write' && j.h && j.b.leads.length === 1 && j.b.leads[0] === 'Kris'); return j && {id:j.id, bill:j.bill, row:j.h.id}"
+    for who in ('NT', 'KV'):
+        t = Practice(p, who); j = t.js(find); ok(j, f'{who}: a bill Kris leads has testimony to write'); t.go('bill', j['bill']); ok(t.text('#v-bill') and t.pg.locator('#v-bill [data-do=nt-open]').count() == 0, f'{who}: no such button on a bill Kris leads')
+        t.shot(f'lead-only-{who}')
+        said = t.pg.evaluate("([n, r]) => import('/nextup/act.js').then(a => a.noTestimony(n, r, '')).then(() => 'done', e => e.message)", [j['bill'], j['row']]); ok('only the person who leads it can decide this. Kris leads' in said, f'{who}: the action refuses it and says who leads', said)
+        ok(t.js(f"return !M.talk({j['bill']!r}).some(m => /^No testimony this time/.test(m.text)) && M.state().jobs.some(x => !x.done && x.id === {j['id']!r})"), f'{who}: nothing was written, the job stands'); t.done(f'lead only {who}')
+    t = Practice(p, 'KR'); j = t.js(find); t.go('bill', j['bill']); ok(t.pg.locator('#v-bill [data-do=nt-open]').count() >= 1, 'Kris, who leads it, has the button'); t.done('lead only KR')
+
 WORDS = re.compile(r'\bletters?\b', re.I)
 HEARD = "return [...document.querySelectorAll('body *')].filter(e => e.getClientRects().length).flatMap(e => [e.getAttribute('aria-label'), e.getAttribute('placeholder'), e.getAttribute('title')]).filter(Boolean).concat(document.body.innerText.split('\\n')).filter(s => /\\bletters?\\b/i.test(s) && !/CTFH/.test(s)).slice(0, 5)"      # (CTFH: a teammate's own message in the practice data)
 @test
@@ -115,6 +126,16 @@ def no_testimony_live(p):
     t = Page(p, setup=setup); t.press('#v-next-up .open [data-do=nt-open]', 500); t.press('#v-next-up .open [data-do=nt-save]', 1800)
     w = [x for x in t.rec.writes if 'bill_messages' in str(x)]; ok(len(w) == 1 and 'No testimony this time: HLT, ' in str(w[0]), 'live: one message is written on the bill', t.rec.writes[-2:]); ok(not mine(t), 'live: the job is gone', mine(t))
     t.press('#v-next-up [data-do=undo]:visible, #undo [data-do=undo]', 1800); ok([x['kind'] for x in mine(t)] == ['write'], 'live: Undo takes the message back and the job returns', mine(t)); t.done('no testimony live')
+
+@test
+def no_testimony_lead_only_live(p):
+    """live: the lead has it; somebody who took the lead a moment ago is noticed, and nothing is written"""
+    def setup(rec): quiet(rec); b = fresh(rec); lead(rec, b, rec.me['id']); hearing(rec, b, days=2); return b
+    t = Page(p, setup=setup); b = t.x; t.press('#v-next-up .open [data-do=nt-open]', 500); lead(t.rec, b, by(t.rec, 'KV')['id']); t.press('#v-next-up .open [data-do=nt-save]', 1800)
+    ok(not [x for x in t.rec.writes if 'bill_messages' in str(x)], 'live: the lead moved meanwhile, so no message is written', t.rec.writes[-2:]); ok('Kevin took the lead' in t.pg.inner_text('body'), 'live: and it says who leads now', ' '.join(t.pg.inner_text('body').split())[:300]); t.b.close()
+    def setup(rec): quiet(rec); b = fresh(rec); lead(rec, b, by(rec, 'KV')['id']); draft(rec, b, hearing(rec, b, days=2), submitted_by=rec.me['id']); return b
+    t = Page(p, setup=setup); l = mine(t); ok([x['kind'] for x in l] == ['write'] and 'Write the testimony' in t.text('#v-next-up .open'), 'live: testimony that is mine to write on a bill Kevin leads is open', l); ok(t.pg.locator('#v-next-up [data-do=nt-open]').count() == 0, 'live: and its job does not offer "No testimony this time"')
+    lead(t.rec, t.x, t.rec.me['id']); t.pg.reload(); t.pg.wait_for_function("document.documentElement.dataset.ready === '1'"); t.pg.wait_for_timeout(1200); ok(t.pg.locator('#v-next-up .open [data-do=nt-open]').count() == 1, 'live: the same job offers it once I lead the bill'); t.done('lead only live')
 
 @test
 def one_line(p):
