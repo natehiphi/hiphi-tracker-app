@@ -351,6 +351,8 @@ const wordsOf = l => (Array.isArray(l) ? l : []).map(x => String(typeof x === 's
 export const points = name => wordsOf(issueRow(name)?.talking_points);
 /** what to say on one bill: its own points; when it has none, those of its issue */
 /** points added to a bill or an issue that still wait for an admin's yes */
+/** a short name somebody proposed, until an admin has said yes. It was nowhere to be seen, and its writer doubted that it was sent (R-440) */
+export const nameHeld = b => heldFor('bill', b.id)?.fields?.nickname || '';
 export const pointsWaiting = (kind, row, list) => row ? wordsOf(heldFor(kind, row.id)?.fields?.talking_points).filter(t => !list.includes(t)) : [];
 export const pointsOn = n => { const b = row(n), own = b ? wordsOf(b.raw.talking_points) : [], i = !own.length && b && b.issues.find(x => wordsOf(x.talking_points).length); return { list: i ? wordsOf(i.talking_points) : own, issue: i || null }; };
 /** the points that stand on the bills of an issue, each once, with the bills that have it: this year's living ones first */
@@ -363,8 +365,8 @@ export function issue(sl) {
 }
 
 // ---------- testimony: this year's letters by where each stands, and every letter there is to look back at ----------
-const STATE = { write: 'To write', position: 'To write', assign: 'To write', fix: 'Sent back', approve: 'To approve', second: 'Second look', file: 'Ready to file', late: 'Ready to file', check: 'Did it go in?' };
-export const STATES = ['Did it go in?', 'To write', 'Sent back', 'To approve', 'Second look', 'Ready to file'];
+const STATE = { write: 'To write', position: 'To write', assign: 'To write', fix: 'Sent back', approve: 'Waiting for approval', second: 'Second look', file: 'Ready to file', late: 'Ready to file', check: 'Did it go in?' };
+export const STATES = ['Did it go in?', 'To write', 'Sent back', 'Waiting for approval', 'Second look', 'Ready to file'];
 export const letters = scope => openJobs().filter(j => STATE[j.kind] && !j.forAsk && j.ids.length && (scope === 'all' || isLead(j.b) || has(j) || j.by === me())).map(j => ({ bill: j.bill, job: j, state: STATE[j.kind], who: j.kind === 'assign' ? 'Nobody yet' : who(j), h: hearingsOf(j.bill).find(h => h.rows.some(r => r.id === j.h?.id)) || null, by: due(j).t })).sort((a, b) => a.by - b.by);
 /** testimony that nobody writes yet: the bill has a hearing and no lead */
 export const unwritten = () => openJobs().filter(j => j.kind === 'assign' && !j.forAsk && j.ids.length).sort(first);

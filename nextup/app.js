@@ -52,7 +52,7 @@ const outside = () => { document.title = `${called(view, arg)}, HIPHI`; };
 // The page before this one, if it was one of ours.
 APP.before = () => { const k = kept.get(here - 1); return k ? called(k.v, k.a) : null; };
 // Opens a page: a bill, a legislator, an issue. The heading takes the keyboard.
-APP.open = (v, a) => { shut(); keep(); APP.close(true, true); view = v; arg = a; push(); APP.draw(); const b = scroller(); if (b) b.scrollTop = 0; outside(); arrive(true); };
+APP.open = (v, a) => { shut(); keep(); APP.close(true, true); unpin(); view = v; arg = a; push(); APP.draw(); const b = scroller(); if (b) b.scrollTop = 0; outside(); arrive(true); };
 const arrive = first => { const s = $('.view:not([hidden])'); if (!calm.matches && first) s.animate([{ opacity: 0, transform: 'translateY(10px)' }, { opacity: 1, transform: 'none' }], { duration: 200, easing: EASE }); const h = $('h1', s); if (h && first) { h.tabIndex = -1; h.focus({ preventScroll: true }); } };
 // The address of the page that is open, for somebody else.
 APP.link = () => location.href.split('#')[0] + '#' + write(view, arg);
@@ -91,7 +91,7 @@ const drawWord = () => { const l = M.unread(), w = $('#word'), f = $('#find-box'
   if (f) { const c = getComputedStyle(f), room = f.clientWidth - parseFloat(c.paddingLeft) - parseFloat(c.paddingRight); f.placeholder = room > 0 && room < 148 && !phone.matches ? 'Find' : 'Find or do anything'; } };
 APP.go = (v, job, sub) => {                                                                   // open a view, and in Next Up a certain job
   shut(); if (job) { APP.openJob = job; A.open(job); }
-  keep(); APP.close(true, true); const changed = v !== view; view = tab(v) ? v : 'next-up'; arg = sub || null; push();
+  keep(); APP.close(true, true); const changed = v !== view; if (changed && !job) unpin(); view = tab(v) ? v : 'next-up'; arg = sub || null; push();
   APP.draw(); if (changed && !calm.matches) $('#v-' + view).animate([{ opacity: 0 }, { opacity: 1 }], { duration: 160 });
   outside();
   if (job) { const h = $('#v-next-up h1'); if (h) h.focus({ preventScroll: true }); if (view === 'next-up') APP.views[view].up(); }
@@ -247,7 +247,22 @@ let sized = 0, wide = innerWidth; addEventListener('resize', () => { if (phone.m
 // They are drawn as they come, but never under a hand that is typing: then they wait until the box is left.
 const writing = () => { const e = document.activeElement; return !!e && /^(TEXTAREA|INPUT)$/.test(e.tagName) && !e.closest('#find') && !/^(checkbox|radio)$/.test(e.type); };
 APP.busy = () => acting || writing();
-const redraw = why => { if (playing) return; if (why !== 'own' && (writing() || acting)) { owed = true; return; } APP.draw(); if (stack.length) drawLeaf(false); };
+const redraw = why => { if (playing) return; if (why !== 'own' && (writing() || acting)) { owed = true; return; } const was = why === 'own' ? null : standing(); if (was) stays(); APP.draw(); if (stack.length) drawLeaf(false); if (was) shifted = [...recent(), { at: performance.now(), was, now: standing() }]; };
+// When a teammate's change moves the buttons, a press already on its way lands on another one: a nudge went to Rick, and testimony was marked as filed that was not (R-440, the first practice week, twice).
+// So for a moment after such a change a button that it put under the hand takes no press. Nothing is done, and the page says why.
+const PRESS = '[data-do],a[href]', WAY = 1200, same = e => `${e.dataset.do || ''}|${e.dataset.a || ''}|${e.dataset.b || ''}|${e.dataset.do ? '' : e.getAttribute('href')}`; let shifted = [];
+// The job that is open stays open when a teammate sends something more urgent: that one joins the list. Otherwise Approve came to stand where "Email the chair" was, and testimony was approved unread, also seconds later.
+// Whoever has not touched the page for five minutes gets the most urgent one again, and so does whoever comes back from another page.
+let touched = performance.now(), pinned = null; ['pointermove', 'pointerdown', 'keydown', 'wheel', 'touchstart'].forEach(k => addEventListener(k, () => { touched = performance.now(); }, { capture: true, passive: true }));
+const unpin = () => { if (pinned && APP.openJob === pinned) APP.openJob = null; pinned = null; }, stays = () => { if (view !== 'next-up') return; if (performance.now() - touched > 3e5) return unpin(); const id = !APP.openJob && APP.views['next-up'].shown?.(); if (id) APP.openJob = pinned = id; };
+const recent = () => shifted.filter(s => performance.now() - s.at < WAY);      // two changes may come close together: the button has to have stood there before both
+const standing = () => $$(PRESS).filter(e => !e.closest('[inert]')).map(e => [e, e.getBoundingClientRect()]).filter(([, r]) => r.width && r.height && r.bottom > 0 && r.top < innerHeight).map(([e, r]) => ({ k: same(e), l: r.left, t: r.top, r: r.right, b: r.bottom }));
+addEventListener('click', ev => {
+  if (!ev.isTrusted || !ev.detail || !(shifted = recent()).length) return;      // detail 0: the keyboard, which goes by the button and not by the place
+  const el = ev.target.closest?.(PRESS), here = l => l.some(x => x.k === same(el) && ev.clientX >= x.l - 8 && ev.clientX <= x.r + 8 && ev.clientY >= x.t - 8 && ev.clientY <= x.b + 8);
+  if (!el || !shifted.some(s => here(s.now) && !here(s.was))) return;      // what the person opened themselves since then is theirs to press
+  ev.preventDefault(); ev.stopImmediatePropagation(); line('This page just changed. Nothing was pressed', { bad: true }); APP.say('This page just changed. Nothing was pressed');
+}, true);
 document.addEventListener('focusout', () => setTimeout(() => { if (owed && !writing()) redraw('late'); }, 200));
 // The phone's keyboard takes half the screen. While somebody types in a panel its heading scrolls away with the rest and the bar of places is gone, so the words being typed are in sight.
 // They come back under a finger that may be tapping what was there before, so for as long as it takes to see them (0.3 s) they take no press.

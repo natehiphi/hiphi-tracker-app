@@ -111,7 +111,7 @@ function mates(cls, room) {
 }
 
 // ---------- just approved: what happened, who has it now, and the next one when you ask for it ----------
-const nextSay = j => !j ? '' : j.kind === 'second' ? `${esc(M.who(j))} takes a second look next` : `${M.has(j) ? 'You file' : `${esc(M.who(j) || 'Somebody')} files`} it next`;
+const nextSay = j => !j ? '' : j.done ? `${j.ids.length ? esc(M.who(j)) : 'Somebody'} filed it` : j.kind === 'second' ? `${esc(M.who(j))} takes a second look next` : `${M.has(j) ? 'You file' : `${esc(M.who(j) || 'Somebody')} files`} it next`;
 function after(e) { const j = M.anyJob(e.job); return e.kind === 'file' || e.kind === 'late' ? 'The team can see it' : (e.kind === 'approve' || e.kind === 'second') && j && !j.done ? nextSay(j) : ''; }
 // The letter stays where it is. The way on lies just under where Approve was: near the hand, but not where a second press of Approve would land.
 function resting(h, next) {
@@ -216,7 +216,7 @@ function put(el, html) {
 }
 // Somebody else finished the open job, or it left this list, while it was being read: the page says so and waits, as after an approval of one's own.
 // Without this the next testimony slid in under the pointer, and a press meant for the first approved the second, unread (R-440, the first practice week).
-let last = null;
+let last = null, onShow = null;
 function gone() {
   const was = last; if (!was || held || panel || was.me !== M.me() || (APP.openJob && APP.openJob !== was.id) || M.inLine(was.id) || !/^(approve|second)$/.test(was.kind) || M.logOf().some(e => e.job === was.id && e.n > was.n)) return;
   const j = M.anyJob(was.id), d = j && j.d; if (!j || !M.mine(M.me()).length) return;
@@ -234,7 +234,7 @@ function draw(el) {
   s.className = 'stage ' + x.cls; s.style.gridTemplateColumns = x.cols; s.style.setProperty('--pic', (x.pic || 0) + 'px');
   const list = $('.nx-rows', s), down = list ? list.scrollTop : 0, fresh = put(s, x.html) || s.querySelector('.filed'); fit(el, shown === key); shown = key;
   const rows = $('.nx-rows', s); if (rows && !phone.matches) { const h = rows.clientHeight, n = rows.children.length, half = h / (Math.floor(h / 64 - .5) + .5); rows.style.gridAutoRows = rows.style.gridTemplateRows = n * 64 > h ? half + 'px' : ''; if (fresh) rows.scrollTop = down; }   // too many: the last one shows half, so there is more
-  last = cur && cur.d ? { id: cur.id, kind: cur.kind, bill: cur.bill, me: M.me(), by: cur.d.approved_by, n: top() } : null;
+  onShow = cur ? { id: cur.id, me: M.me() } : null; last = cur && cur.d ? { id: cur.id, kind: cur.kind, bill: cur.bill, me: M.me(), by: cur.d.approved_by, n: top() } : null;
   const w = $('.words', s); if (fresh) { if (w && at != null) w.scrollTop = at; showComment(w); } edge(w); edge($('.theirs', s));
 }
 // The comment is read without scrolling: if its paragraph is far down, the letter is already turned to it.
@@ -351,4 +351,4 @@ document.addEventListener('keydown', ev => { if (ev.key === 'Escape' && panel &&
 // When what opened a leaf is gone by the time it closes, carry on from the open job.
 let leafWas = false; ['click', 'keydown'].forEach(k => { window.addEventListener(k, () => { leafWas = APP.leafOpen; }, true); window.addEventListener(k, () => { if (leafWas && !APP.leafOpen && APP.view === 'next-up' && document.activeElement === document.body) { const h = $('h1', V()); if (h) h.focus({ preventScroll: true }); } }); });
 
-APP.views['next-up'] = { draw, play, up, resting: () => !!holds() };
+APP.views['next-up'] = { shown: () => (onShow && onShow.me === M.me() && M.inLine(onShow.id) ? onShow.id : null), draw, play, up, resting: () => !!holds() };

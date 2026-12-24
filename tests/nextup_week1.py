@@ -103,6 +103,54 @@ def messages(p):
     t.pg.evaluate("async n => { await (await import('/nextup/act.js')).seen(n); (await import('/staff6/data.js')).S.chatSeen = {}; window.__nextup.M.refresh('own'); }", n); ok(t.js('return M.unread().length') == had - 1, 'read stays read, also when the page is loaded again')
     t.pg.evaluate("n => window.__nextup.APP.leaf('told', n)", n); t.pg.wait_for_timeout(500); t.pg.locator('#leaf textarea').first.fill('Yes.'); t.press('#leaf [data-do=tell]', 900); ok(not t.js('return APP.busy()') and 'Yes.' in t.text('#leaf'), 'after sending nothing holds the page', t.js('return document.activeElement.outerHTML.slice(0, 200)')); t.done('messages')
 
+@test
+def nothing_slides_under_the_hand(p):
+    """a teammate's change moves the rows of Team: a press already on its way does nothing and says so; a moment later the same place answers again; the keyboard is not held back"""
+    for size in (LAPTOP, PHONE):
+        t = Practice(p, 'KR', size); t.pg.evaluate("window.__nextup.APP.leaf('team')"); t.pg.wait_for_timeout(900)
+        SPOTS = "() => [...document.querySelectorAll('#leaf [data-do]')].map(e => [e, e.getBoundingClientRect()]).filter(([e, r]) => r.width && r.top > 120 && r.bottom < innerHeight - 90).map(([e, r]) => ({ k: [e.dataset.do, e.dataset.a, e.dataset.b].join('|'), x: r.left + r.width / 2, y: r.top + r.height / 2 }))"
+        was = t.pg.evaluate(SPOTS); ok(len(was) > 2, f'{size[0]}: Team has rows', was)
+        # What a teammate finishes goes from the top of the list, as Nate's filing did. Everything below moves up.
+        t.pg.evaluate("() => { const l = document.querySelector('#leaf .leaf-body') || document.querySelector('#leaf'), M = window.__nextup.M; window.__cut = [...l.querySelectorAll('[data-do]')][0]; }")
+        gone = t.pg.evaluate("""async () => { const { S } = await import('/staff6/data.js'), M = window.__nextup.M, js = M.state().jobs.filter(j => !j.done && j.d && !M.has(j)); js.forEach(j => { j.d.status = 'filed'; j.d.filed_at = new Date().toISOString(); j.d.filed_by = j.d.submitted_by; }); M.refresh('theirs'); return js.length; }""")
+        AT = "([x, y]) => { const e = document.elementFromPoint(x, y)?.closest('[data-do]'); return e ? [e.dataset.do, e.dataset.a, e.dataset.b].join('|') : null; }"
+        l = [(s, t.pg.evaluate(AT, [s['x'], s['y']])) for s in was]; l = [(s, k) for s, k in l if k and k != s['k']]
+        if not l: ok(False, f'{size[0]}: another button stands where one was', [gone, was]); t.b.close(); continue
+        s, k = l[0]; head = t.text('#leaf')[:60]; t.pg.evaluate("() => { window.__did = []; const v = window.__nextup.APP.verbs; Object.keys(v).forEach(n => { const f = v[n]; v[n] = (...a) => { window.__did.push(n); return f(...a); }; }); }"); t.pg.wait_for_timeout(1300); t.pg.evaluate("window.__nextup.M.refresh('theirs')")
+        # drawn once more with nothing moved: that alone holds nothing back
+        t.pg.mouse.click(s['x'], s['y']); t.pg.wait_for_timeout(300); free = t.pg.evaluate("window.__did.length"); ok(free >= 1, f'{size[0]}: a redraw that moves nothing lets the press through', [k, free]); t.b.close()
+        t = Practice(p, 'KR', size); t.pg.evaluate("window.__nextup.APP.leaf('team')"); t.pg.wait_for_timeout(900); t.pg.evaluate("() => { window.__did = []; const v = window.__nextup.APP.verbs; Object.keys(v).forEach(n => { const f = v[n]; v[n] = (...a) => { window.__did.push(n); return f(...a); }; }); }"); t.pg.mouse.move(s['x'], s['y'])
+        t.pg.evaluate("""async () => { const M = window.__nextup.M; M.state().jobs.filter(j => !j.done && j.d && !M.has(j)).forEach(j => { j.d.status = 'filed'; j.d.filed_at = new Date().toISOString(); j.d.filed_by = j.d.submitted_by; }); M.refresh('theirs'); M.refresh('theirs'); }""")
+        t.pg.mouse.click(s['x'], s['y']); t.pg.wait_for_timeout(250); ok(not t.pg.evaluate("window.__did.length") and 'Nothing was pressed' in t.pg.inner_text('#undo'), f'{size[0]}: the press on its way does nothing, and the page says so', [k, t.pg.evaluate("window.__did"), t.pg.inner_text('#undo')]); t.shot(f'just-changed-{size[0]}')
+        t.pg.wait_for_timeout(1300); t.pg.mouse.click(s['x'], s['y']); t.pg.wait_for_timeout(300); ok(t.pg.evaluate("window.__did.length") >= 1, f'{size[0]}: a moment later it answers'); t.done(f'slides {size[0]}')
+
+@test
+def open_job_stays(p):
+    """something more urgent arrives from a teammate: the open job stays where it is and the new one joins the list; after a look at another page the most urgent one is open again"""
+    for size in (LAPTOP, PHONE):
+        t = Practice(p, 'KR', size); OPEN = "return document.querySelector('#v-next-up .job.open').dataset.k.slice(4)"; cur = t.js(OPEN); t.pg.mouse.move(300, 300)
+        r = t.pg.evaluate("""async cur => { const { S } = await import('/staff6/data.js'), M = window.__nextup.M, l = M.mine('Kris').filter(j => j.d && j.h && j.id !== cur && j.bill !== M.anyJob(cur).bill), j = l[l.length - 1], h = S.hearings.find(h => h.id === j.h.id); h.scheduled_at = new Date(Date.now() + 26 * 36e5).toISOString(); h.testimony_deadline = new Date(Date.now() + 36e5).toISOString(); const c = M.anyJob(cur), o = S.hearings.find(h => h.id === c.h?.id); if (o) { o.scheduled_at = new Date(Date.now() + 5 * 864e5).toISOString(); o.testimony_deadline = new Date(Date.now() + 4 * 864e5).toISOString(); } M.refresh('theirs'); return { sent: j.id, first: M.nextUp()[0].id }; }""", cur)
+        t.pg.wait_for_timeout(300); ok(r['first'] != cur, f'{size[0]}: something more urgent has come', [cur, r]); ok(t.js(OPEN) == cur, f'{size[0]}: the open job stays', [cur, t.js(OPEN)]); ok(t.pg.locator(f'#v-next-up [data-k="job:{r["first"]}"]').count() == 1, f'{size[0]}: and the new one is on the page'); t.shot(f'open-job-stays-{size[0]}')
+        t.pg.evaluate("window.__nextup.APP.go('week')"); t.pg.wait_for_timeout(500); t.pg.evaluate("window.__nextup.APP.go('next-up')"); t.pg.wait_for_timeout(500); ok(t.js(OPEN) == r['first'], f'{size[0]}: back from Week, the most urgent one is open', [r, t.js(OPEN)]); t.done(f'stays {size[0]}')
+
+@test
+def read_and_approve(p):
+    """testimony that waits for you, read in the panel beside the bill, can be approved there; somebody who may not is not offered it; and once it is filed nobody is said to file it next"""
+    t = Practice(p, 'KR'); j = t.js("const j = M.mine('Kris').find(j => j.kind === 'approve'); return { id: j.id, bill: j.bill }")
+    t.pg.evaluate("n => window.__nextup.APP.leaf('past', n + '|now')", j['bill']); t.pg.wait_for_timeout(600); b = t.pg.locator(f'#leaf .p-foot [data-do=main][data-a="{j["id"]}"]'); ok(b.count() == 1 and b.first.inner_text().strip().startswith('Approve'), 'Approve stands under the words', t.text('#leaf')[-200:]); t.shot('read-and-approve')
+    b.first.click(); t.pg.wait_for_timeout(900); s = t.pg.evaluate("async id => { const { S } = await import('/staff6/data.js'); return Object.values(S.drafts).flat().find(d => d.id === id).status; }", j['id']); ok(s in ('second_review', 'approved'), 'and it approves', s); t.done('approve in the panel')
+    t = Practice(p, 'JM'); t.pg.evaluate("n => window.__nextup.APP.leaf('past', n + '|now')", j['bill']); t.pg.wait_for_timeout(600); ok(not t.pg.locator('#leaf .p-foot [data-do=main]').count(), 'James is not offered it', t.text('#leaf')[-200:]); t.b.close()
+    t = Practice(p, 'KR'); cur = t.js("return M.mine('Kris').find(j => j.kind === 'approve').id"); t.pg.evaluate("id => window.__nextup.APP.verbs['nx-open'](id)", cur); t.pg.wait_for_timeout(900); t.press('#v-next-up .open .acts .btn.main', 900)
+    t.pg.evaluate("async id => { const { S } = await import('/staff6/data.js'), M = window.__nextup.M, d = Object.values(S.drafts).flat().find(d => d.id === id); d.status = 'filed'; d.filed_by = d.submitted_by; d.filed_at = new Date().toISOString(); M.refresh('theirs'); }", cur); t.pg.wait_for_timeout(500); s = t.text('#v-next-up .stage'); ok('filed it' in s and 'it next' not in s, 'after the filing the card says who filed it', s[:250]); t.done('filed it')
+
+@test
+def name_waits(p):
+    """a short name that waits for an admin is said on the bill and stands in the box; a bill without one has an empty box"""
+    t = Practice(p, 'KV'); n = t.js("return M.bills().find(b => !b.named && b.stage !== 'stopped').number"); LEAF = "n => window.__nextup.APP.leaf('bill', n)"; t.pg.evaluate(LEAF, n); t.pg.wait_for_timeout(600)
+    pen = f'#leaf [data-key="name:{n}"]'; t.press(pen, 400); box = t.pg.locator('#leaf [data-form=rename] input'); ok(box.input_value() == '' and box.get_attribute('placeholder'), 'no name yet: the box is empty', box.input_value())
+    box.fill('A plain short name'); t.press('#leaf [data-form=rename] button', 1000); s = t.text('#leaf'); ok('“A plain short name” waits for an admin to say yes' in s.replace('\xa0', ' '), 'the bill says that the name waits', s[:300]); t.shot('name-waits')
+    t.press(pen, 400); ok(t.pg.locator('#leaf [data-form=rename] input').input_value() == 'A plain short name', 'and the box holds it'); t.done('name')
+
 with sync_playwright() as p:
     for name, f in T.items():
         if ONLY and name not in ONLY.split(','): continue

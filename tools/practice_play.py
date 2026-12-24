@@ -40,7 +40,9 @@ if A and A[0] == 'open':
         said = {}; look = lambda: (lambda t: (said.clear(), said.update({int(m[1]): m[2] for m in re.finditer(r'^\[(\d+)\] (.*)$', t, re.M)}), t)[2])(pg.evaluate(SEE))
         def again(n):
             if pg.locator(f'[data-play="{n}"]').count(): return n
-            was = said.get(n); look(); l = [k for k, v in said.items() if v == was]; return l[0] if was and len(l) == 1 else n
+            was = said.get(n); look(); l = [k for k, v in said.items() if v == was]
+            if was and len(l) == 1: return l[0]
+            raise Exception('that button is not on the screen any more, because the page changed. Nothing was pressed.')      # never whatever has its number now
         def act(a):
             do = a[0]; el = (lambda: pg.locator(f'[data-play="{again(int(a[1]))}"]').first)
             if do == 'picture': f = os.path.join(DIR, f'{rec}-{who}-{int(time.time())}.png'); pg.screenshot(path=f); return f
