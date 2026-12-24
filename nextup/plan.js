@@ -1,6 +1,6 @@
 // My Plan (R-443): a coalition coordinator's own plan for the month. Three stages, six ideas each with the rest on tap, ideas of their own, their own numbers, and the
 // year's goals. Any idea can be picked or taken out in any order. One thing is asked of everyone, every time, and it stands on every stage and at the end.
-//   the page    the stage that is open, one row an idea; beside it the three stages with what is picked in each
+//   the page    the stage that is open, one row an idea, in its own colour (TONE); beside it the three stages with what is picked in each. The open one runs on into its own tab
 //   the panel   the whole plan, to change, copy or print ('myplan'), and the paper it prints on
 // A pick shows at once and is saved after. When a save fails the pick goes back and the page says so; words typed for a number are kept until they are saved.
 // Who has this page is decided in can.js; what is read and saved, in keep.js.
@@ -111,7 +111,7 @@ const must = () => `<p class="pl-must"><b>${nb(`The one must-do: ${plan.must.tit
 const goals = () => { const n = perGoal(); return `<div class="pl-goals"><b>${year()} goals</b>${lit() ? `<p>${name()} builds ${lit()} of ${plan.goals.length}</p>` : ''}<ul aria-label="${year()} goals">${plan.goals.map(g => `<li${n[g.key] ? ' class="on"' : ''}><i aria-hidden="true"></i><span>${nb(g.short)}${n[g.key] ? '<span class="sr">, ${name()} builds this</span>' : ''}</span></li>`).join('')}</ul></div>`; };
 const chips = () => { const n = perGoal(); return `<ul class="pl-chips" aria-label="The goals this month builds">${plan.goals.map(g => `<li${n[g.key] ? ' class="on"' : ''}><b>${nb(g.short)}</b><span>${n[g.key] ? many(n[g.key], 'pick') : 'Nothing yet'}</span></li>`).join('')}</ul>`; };
 const rail = () => { const n = total(); return `<div class="pl-month" role="group" aria-label="Month"><button type="button" ${does('planmonth', -1)} aria-label="Month before">${line('back', 24)}</button><b aria-live="polite">${name()} <span>${year()}</span></b><button type="button" ${does('planmonth', 1)} aria-label="Month after">${line('next', 24)}</button></div>${n ? `<p class="pl-count"><b>${n}</b>${n === 1 ? 'pick' : 'picks'} in ${name()}</p>` : ''}${n && pos !== END ? `<button type="button" class="link pl-see" ${does('plansee')}>See my plan</button>` : ''}${pos === END ? '' : goals()}${must()}`; };
-const tabs = () => `<div class="pl-tabs" role="group" aria-label="The three stages">${STAGES.map((s, i) => `<button type="button" ${does('planstage', i)}${pos === i ? ' aria-current="step"' : ''}>${nb(s.short)}</button>`).join('')}</div>`;
+const tabs = () => `<div class="pl-tabs" role="group" aria-label="The three stages">${STAGES.map((s, i) => `<button type="button" class="${TONE[i]}" ${does('planstage', i)}${pos === i ? ' aria-current="step"' : ''}>${nb(s.short)}</button>`).join('')}</div>`;
 const own = k => !adding ? '' : `<div class="pl-own"><label class="sr" for="pl-own">My own idea</label><input id="pl-own" type="text" maxlength="90" autocomplete="off" enterkeyhint="done" placeholder="My idea" value="${esc(typed(ownKey(k)))}" data-plan="own" data-draft="own:${k}" data-keep="${ownKey(k)}"><label class="sr" for="pl-owng">Goal it helps (optional)</label><select id="pl-owng" data-plan="owngoal" data-draft="owngoal:${k}"><option value="">Goal it helps (optional)</option>${plan.goals.map(g => `<option value="${esc(g.key)}">${esc(g.name)}</option>`).join('')}</select><button type="button" class="btn main small" ${does('planadd')}>Add it</button></div>`;
 function choosing() {
   const s = STAGES[pos], k = s.key, rest = ideas(k).filter(i => !i.front && i.active !== false).length, next = STAGES[pos + 1];
@@ -133,7 +133,7 @@ function draw(el) {
   if (whose !== S.me?.id) { whose = S.me?.id; plan = month = null; state = 'none'; pos = 0; settle(); }
   if (state === 'none') load(); else if (state === 'ready' && Date.now() - readAt > 6e4 && !going.size) load(true);      // somebody with two devices sees the other one's picks
   if (!$('.pl', el)) { el.innerHTML = '<div class="pl"><div class="side pl-rail"></div><section class="fld pl-main"><div class="g"></div><div class="in"></div></section><aside class="pl-side" aria-label="Your month so far"></aside></div><div class="pl-bar"></div>'; }
-  const ready = state === 'ready'; el.classList.toggle('pl-off', !ready); $('.pl-main', el).classList.toggle('done', ready && pos === END);
+  const ready = state === 'ready'; el.classList.toggle('pl-off', !ready); $('.pl-main', el).classList.toggle('done', ready && pos === END); TONE.forEach((t, i) => $('.pl-main', el).classList.toggle(t, i === pos));
   set($('.pl-rail', el), ready ? rail() : ''); set($('.pl-main>.in', el), !ready ? wait() : pos === END ? finished() : choosing()); set($('.pl-side', el), ready ? side() : ''); set($('.pl-bar', el), ready && pos !== END ? bar() : ''); print(); edges(box('.pl-list'));
 }
 /** another month, or another person: nothing is left open from the one before */

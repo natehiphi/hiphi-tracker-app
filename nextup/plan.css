@@ -1,4 +1,4 @@
-/* My Plan (R-443): the open stage as one coral field, an idea a row, and the three stages beside it, reaching in under it. Only this view is styled here;
+/* My Plan (R-443): the open stage as one field in its stage's colour, an idea a row, and the three stages beside it, reaching in under it. The open one's own tab lies over its edge, so the two are one shape. Only this view is styled here;
    the field, the lettering, the buttons and the colours are style.css's. */
 #v-plan{grid-template-columns:var(--gutter) minmax(0,1fr) var(--stages);--stages:340px;--name:19px}
 #v-plan{
@@ -60,6 +60,8 @@
 .pl-side [aria-current] i{background:var(--ink);color:var(--white)}
 .pl-side ul:not(.pl-goals ul){list-style:none;padding:var(--s2) 0 0 44px;display:grid;gap:var(--s2);line-height:1.25;width:100%}.pl-side li b,.pl-side li>span{display:block;overflow-wrap:anywhere}
 @media (min-width:1000px){.pl-after [data-do=plansee]{display:none}}
+/* the open stage and its tab are one colour and one shape: the tab lies on the field's edge, clear of the rows */
+@media (min-width:1000px){.pl-side .fld:has([aria-current]){z-index:3}.pl-side .fld:has([aria-current])>.g{left:-4px}.pl-side .fld:has([aria-current]):hover>.g::after{opacity:0}.pl-side .fld:has([aria-current])::before{left:var(--s2)}.pl-main.today>.g{border-top-right-radius:0}}
 .pl-after{display:flex;flex-wrap:wrap;gap:0 var(--s5);padding:var(--s3) 0 0 var(--s5)}
 
 /* the end */
@@ -91,7 +93,7 @@
 .pl-month{display:flex;align-items:center;gap:var(--s2)}.pl-month b{order:0;flex:0 1 auto;min-width:8.4em;text-align:center}.pl-month button:first-child{order:-1}
 .pl-main{margin-right:6px}.pl-main>.g{box-shadow:none}.pl-main>.in{height:auto;padding:14px 12px 18px 14px}
 .pl-tabs{grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--s1);margin-bottom:var(--s5)}
-.pl-tabs button{min-height:48px;padding:4px;border-radius:0 var(--s3) var(--s3) 0;text-align:center;font-weight:700;line-height:1.15;background:color-mix(in oklab,var(--c) 42%,#fff);color:var(--ink)}.pl-tabs [aria-current]{background:var(--ink);color:var(--white)}
+.pl-tabs button{min-height:48px;padding:4px;border-radius:0 var(--s3) var(--s3) 0;text-align:center;font-weight:700;line-height:1.15;background:var(--c);color:var(--ink)}.pl-tabs [aria-current]{background:var(--ink);color:var(--white)}
 .done .pl-tabs button{background:var(--on-leaf)}
 .pl-lead{margin:6px 0 var(--s3)}
 .pl-list{overflow:visible;margin:0;padding:0;container-type:normal}
