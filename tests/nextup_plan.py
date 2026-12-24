@@ -391,7 +391,7 @@ def reading(p):
         small = pg.eval_on_selector_all('#leaf button', 'l => l.map(x => x.getBoundingClientRect()).filter(r => r.height < 43.5 || r.width < 43.5).length'); ok(not small, f'{tag}: every button is a thumb’s height', small)
         b.press('#leaf [data-do=plansmonth][data-a="1"]', 300); ok(b.text('#leaf-title') == 'Coordinator’s April plan' and 'April 2026' in b.text('#leaf') and 'Say hello' in b.text('#leaf') and b.focus() == 'BUTTON plansmonth 1', f'{tag}: the next month, and the keyboard stays on the arrow', [b.text('#leaf'), b.focus()])
         b.press('#leaf [data-do=plansmonth][data-a="1"]', 300); s = b.text('#leaf'); ok('May 2026' in s and 'No picks yet.' in s and 'Get new sign-ups' not in s, f'{tag}: a month with nothing says so', s)
-        [b.press('#leaf [data-do=plansmonth][data-a="-1"]', 200) for _ in range(3)]; s = b.text('#leaf'); ok('February 2026 No picks.' in s, f'{tag}: a month that is over does not say yet', s); b.press('#leaf [data-do=plansmonth][data-a="1"]', 200); b.press('#leaf [data-do=back]', 500); ok(b.text('#leaf-title') == 'Coordinators’ March plans' and 'March 2026' in b.text('#leaf'), f'{tag}: Back is the list, in the same month', b.text('#leaf'))
+        [b.press('#leaf [data-do=plansmonth][data-a="-1"]', 200) for _ in range(3)]; s = b.text('#leaf'); ok('February 2026 No picks.' in s, f'{tag}: a month that is over does not say yet', s); b.press('#leaf [data-do=back]', 500); ok(b.text('#leaf-title') == 'Coordinators’ March plans' and 'March 2026' in b.text('#leaf'), f'{tag}: Back is the list, in the month it was in (R3-4)', b.text('#leaf'))
         b.press('#leaf [data-do=close]', 600); ok(not pg.locator('#leaf').is_visible() and not b.rows(), f'{tag}: closed, and nothing was written', b.rows())
         # what the made-up coordinator picks in this tab is what is read
         pg.evaluate(f"async () => {{ {KEEP} const at = '2026-03-01T00:00:00Z', r = (idea_id, x) => ({{ id: idea_id, month: '2026-04-01', idea_id, own_stage: null, own_title: null, own_builds: null, amount: '', removed_at: null, created_at: at, ...x }}); k.store.plans['00000000-0000-4000-8000-0000000000cc'] = [r('G3', {{ amount: 'one <b>table</b>' }}), r('G2', {{ removed_at: at, amount: 'taken out' }})]; }}")
@@ -399,7 +399,7 @@ def reading(p):
         ok('Set up at a craft fair' in s and 'one <b>table</b>' in s and 'canoe' not in s and 'taken out' not in s, f'{tag}: their words as written, and nothing they took out again', s)
     # the coordinator is told who reads it
     for size in (WIDE, PHONE):
-        pg = b.open(size); b.pick('G1'); [b.next() for _ in range(3)]; s = b.text('#v-plan .pl-lead'); ok('Admins can read it' in s, f'reading: a coordinator is told, at the end of {size[0]}', s)
+        pg = b.open(size); b.pick('G1'); [b.next() for _ in range(3)]; s = b.text('#v-plan .pl-lead'); ok('Nate can read your plan' in s, f'reading: a coordinator is told, at the end of {size[0]}', s)
     b.done('reading')
 
 # ---------- what the first round of testing found (24 Dec 2026), one test each ----------
@@ -419,7 +419,7 @@ def own_stays(p):
         pg.evaluate("() => { document.querySelector('#undo').hidden = true; }"); b.reload(); ok(pg.locator(at).count() == 1 and not b.pressed(i), f'{tag}: and after Undo is gone and the page is opened again', b.ids())
         b.pick(i, 300); ok(b.pressed(i) and b.num(i).input_value() == '2 a month' and len([r for r in b.rows() if r['own_title']]) == 1, f'{tag}: one press brings it back, with its number', [b.pressed(i), b.row(i)])
         # one that is really not wanted
-        b.pick(i, 300); b.press(at + ' [data-do=planforget]', 400); ok(pg.locator(at).count() == 0 and 'Your idea is deleted' in b.text('#undo') and pg.locator(at).count() == 0, f'{tag}: Delete takes it off the list', b.text('#undo'))
+        b.pick(i, 300); b.press(at + ' [data-do=planforget]', 400); ok(pg.locator(at).count() == 0 and '” is deleted' in b.text('#undo') and pg.locator(at).count() == 0, f'{tag}: Delete takes it off the list', b.text('#undo'))
         b.press('#undo [data-do=undo]', 500); ok(pg.locator(at).count() == 1 and not b.pressed(i), f'{tag}: Undo puts it back on the list, as it was', b.ids()); b.press(at + ' [data-do=planforget]', 400); b.reload(); ok(pg.locator(at).count() == 0 and i not in b.text('#v-plan'), f'{tag}: deleted, it stays away')
         # Clear the month leaves the words too
         j = write_own(b, 'Tea with the neighbors', 'one'); b.press('#v-plan [data-do=planclear]:visible', 400); ok(pg.locator(f'#v-plan .pl-row[data-id="{j}"]').count() == 1 and not b.pressed(j), f'{tag}: a cleared month keeps their words in the list', b.ids())
@@ -585,6 +585,65 @@ def same_goals(p):
     b = B(p); pg = b.open(WIDE); b.pick('G1'); page = pg.eval_on_selector_all('#v-plan .pl-rail .pl-goals li', "l => l.map(x => { const s = x.querySelector('span').cloneNode(true); s.querySelector('.sr')?.remove(); return s.textContent; })"); paper = pg.eval_on_selector_all('#pl-paper .pl-five b', 'l => l.map(x => x.textContent)')
     pg.evaluate("() => { Object.defineProperty(navigator, 'clipboard', { value: { writeText: async t => { window.__copied = t; } } }); }"); b.press('#v-plan [data-do=plansee] >> visible=true', 500); chips = pg.eval_on_selector_all('#leaf .pl-chips b', 'l => l.map(x => x.textContent)'); b.press('#leaf [data-do=plancopy]', 300); t = pg.evaluate('window.__copied'); text = re.findall(r'^- (.+): (?:\d+ picks?|nothing yet)$', t, re.M)
     ok(len(page) == 5 and page == paper == chips == text, 'same goals: page, panel, paper and text', [page, paper, chips, text]); b.done('same goals')
+
+# ---------- what the third round found (24 Dec 2026) ----------
+ON_TOP = "s => { const e = [...document.querySelectorAll(s)].find(x => x.getClientRects().length); if (!e) return 'none'; const r = e.getBoundingClientRect(), t = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return e.contains(t) ? '' : `${Math.round(r.top)} under ${t && (t.id || t.className || t.tagName)}`; }"
+@test
+def clear_seen(p):
+    """R3-1: right after Clear, the way back can be seen, whatever page it was cleared from"""
+    b = B(p)
+    for size in ((360, 740), PHONE, (320, 568), (1366, 768), (1024, 768)):
+        for at in (0, 1, 2, 3):
+            pg = b.open(size); five(b); tag = f'clear seen {size[0]}, page {at + 1}'
+            if at == 3: b.stage(2); b.next()
+            elif at: b.stage(at)
+            b.press('#v-plan [data-do=planclear]', 400); x = pg.evaluate(ON_TOP, BACK); ok(not x and b.focus().startswith('BUTTON undo'), f'{tag}: it can be seen and pressed, beside Undo', [x, b.focus()]); b.press(BACK, 300); ok(len(out(b)) == 5, f'{tag}: and it works', len(out(b)))
+    b.done('clear seen')
+
+FIX = '#v-plan #pl-fix'
+@test
+def reword(p):
+    """R3-2: an idea of their own can be worded anew, with its number and its goal"""
+    b = B(p)
+    for size in ((1366, 768), PHONE, (320, 640)):
+        pg = b.open(size); tag = f'reword {size[0]}'; b.pick('G1'); i = write_own(b, 'Talk with my anties', 'one a week'); edit = f'#v-plan [data-do=planedit][data-a="{i}"]'; ok(pg.locator('#v-plan .pl-row [data-do=planedit]').count() == 1 and b.text(edit) == 'Edit', f'{tag}: Edit stands at an idea of their own, and at no other')
+        b.press(edit, 250); ok(pg.input_value(FIX) == 'Talk with my anties' and b.focus().startswith('INPUT pl-fix') and not pg.evaluate(WIDER), f'{tag}: its words are in a box', [pg.input_value(FIX), b.focus()]); small = pg.eval_on_selector_all('#v-plan .pl-fix :is(input,select,button)', 'l => l.map(e => e.getBoundingClientRect()).filter(r => r.height < 43.5 || r.width < 43.5).length'); ok(not small, f'{tag}: each part a thumb’s height', small)
+        n = len(b.rows()); pg.keyboard.press('Escape'); pg.wait_for_timeout(200); ok(not pg.locator(FIX).count() and b.focus() == f'BUTTON planedit {i}' and b.pressed(i), f'{tag}: Escape leaves it as it was', b.focus()); b.press(edit, 200); pg.fill(FIX, 'Something else'); b.press('#v-plan .pl-fix .link', 200); ok(len(b.rows()) == n and 'anties' in b.text(f'[data-id="{i}"]'), f'{tag}: so does Cancel', b.text(f'[data-id="{i}"]'))
+        b.press(edit, 200); ok(pg.input_value(FIX) == 'Talk with my anties', f'{tag}: opened again, it is what is saved'); pg.keyboard.press('Enter'); pg.wait_for_timeout(200); ok(len(b.rows()) == n and not pg.locator(FIX).count(), f'{tag}: nothing changed, nothing is written'); b.press(edit, 200); pg.fill(FIX, '  '); pg.keyboard.press('Enter'); pg.wait_for_timeout(200); ok(pg.locator(FIX).count() == 1 and b.pressed('G1'), f'{tag}: an idea without words is not saved')
+        pg.fill(FIX, 'Talk with my <b>aunties</b>'); pg.select_option('#pl-fixg', 'leaders'); b.press('#v-plan .pl-fix .btn', 400); r = [x for x in b.rows() if x['own_title'] and not x['removed_at']]; ok(len(r) == 1 and r[0]['own_title'] == 'Talk with my <b>aunties</b>' and r[0]['amount'] == 'one a week' and r[0]['own_builds'] == 'leaders' and r[0]['month'] == '2026-04-01', f'{tag}: saved, with its number and the goal it was given', r)
+        k = r[0]['id']; ok(b.num(k).input_value() == 'one a week' and b.pressed(k) and 'anties' not in b.text('#v-plan .pl-list') and 'Builds: leaders' in b.text(f'[data-id="{k}"]') and '<b>aunties</b>' in b.text('#v-plan .pl-side'), f'{tag}: on the page there is the new one only', b.text(f'[data-id="{k}"]')); ok(b.focus() == f'BUTTON planedit {k}' and not pg.evaluate(ON_TOP, f'#v-plan [data-do=planedit][data-a="{k}"]'), f'{tag}: in sight, with the keyboard on it', b.focus())
+        b.reload(); ok(b.pressed(k) and 'anties' not in b.text('#v-plan .pl-list'), f'{tag}: and after a reload'); b.press('#v-plan [data-do=planclear]', 300); b.press(BACK, 300); ok(sorted(x for x, _ in out(b)) == ['G1', 'Talk with my <b>aunties</b>'], f'{tag}: cleared and brought back, the old words do not come back', out(b))
+        b.press(f'#v-plan [data-do=planedit][data-a="{k}"]', 200); b.stage(1); b.stage(0); ok(not pg.locator(FIX).count(), f'{tag}: another stage closes the box')
+    b.done('reword')
+
+@test
+def undo_line(p):
+    """R3-3: the line that says an idea is deleted names it, so that it is not taken for the next one that is added; and its Undo stays"""
+    b = B(p)
+    for size in ((1366, 768), PHONE):
+        pg = b.open(size); tag = f'undo line {size[0]}'; i = write_own(b, 'Talk with my anties'); b.pick(i, 200); b.press(f'#v-plan [data-do=planforget][data-a="{i}"]', 300); ok('“Talk with my anties” is deleted' in b.text('#undo') and pg.locator('#undo').is_visible(), f'{tag}: deleted, by its words', b.text('#undo')); k = write_own(b, 'Talk with my aunties'); ok('“Talk with my anties” is deleted Undo' in b.text('#undo'), f'{tag}: a new one is added: the line is still about the old one', b.text('#undo')); b.press('#undo [data-do=undo]', 500)
+        t = [r['own_title'] for r in b.rows() if r['removed_at'] is None or r['removed_at'] > '2001']; ok(sorted(t) == ['Talk with my anties', 'Talk with my aunties'], f'{tag}: Undo brings the old one back, and leaves the new one', t); w = 'A very long idea of my own about the neighbors down the road and across the stream, too'; k = write_own(b, w); b.pick(k, 200); b.press(f'#v-plan [data-do=planforget][data-a="{k}"]', 300); ok('…” is deleted' in b.text('#undo') and not pg.evaluate(WIDER) and not pg.evaluate(ON_TOP, '#undo [data-do=undo]'), f'{tag}: a long one is cut short, and fits', b.text('#undo'))
+    b.done('undo line')
+
+@test
+def goals_add_up(p):
+    """R3-5: a pick that names no goal is said beside the goals: on the finish, in the panel, on paper and in the text"""
+    b = B(p)
+    for size in ((1366, 768), PHONE):
+        pg = b.open(size); tag = f'goals add up {size[0]}'; [b.pick(i) for i in ('G1', 'G2', 'G4')]; [b.next() for _ in range(3)]; ok('Other' not in b.text('#v-plan .pl-chips'), f'{tag}: every pick has a goal: nothing more is said', b.text('#v-plan .pl-chips')); b.stage(0); write_own(b, 'Talk with my aunties'); pg.wait_for_timeout(900); [b.next() for _ in range(3)]
+        add = lambda s: sum(int(x) for x in re.findall(r'(\d+) picks?', s)); s = b.text('#v-plan .pl-chips'); ok('Other 1 pick' in s and add(s) == 4, f'{tag}: the finish: four picks add up to four', s); s = ' '.join(pg.eval_on_selector_all('#pl-paper .pl-five div', 'l => l.map(x => [...x.children].map(y => y.textContent).join(" "))')); ok('Other 1 pick' in s and add(s) == 4, f'{tag}: the paper', s)
+        b.press('#v-plan .pl-foot [data-do=plansee]', 500); s = b.text('#leaf .pl-chips'); ok('Other 1 pick' in s and add(s) == 4 and not pg.evaluate(WIDER_LEAF), f'{tag}: the panel', s); pg.evaluate("() => { Object.defineProperty(navigator, 'clipboard', { value: { writeText: async t => { window.__copied = t; } } }); }"); b.press('#leaf [data-do=plancopy]', 300); s = pg.evaluate('window.__copied'); ok(s.endswith('- Other: 1 pick') and add(s.split('The goals this builds:')[1]) == 4, f'{tag}: the text', s[-200:])
+    b.done('goals add up')
+
+@test
+def readers(p):
+    """R3-6: who can read the plan, by name, from the first page on"""
+    b = B(p); WHO = 'Nate can read your plan, to help you.'
+    for size in (WIDE, PHONE):
+        b.open(size); tag = f'readers {size[0]}'
+        for i in range(3): b.stage(i); ok(b.text('#v-plan .pl-side').count(WHO) == 1, f'{tag}: said beside stage {i + 1}', b.text('#v-plan .pl-side')[-120:])
+        b.stage(0); b.pick('G1'); [b.next() for _ in range(3)]; ok(WHO in b.text('#v-plan .pl-lead') and WHO not in b.text('#v-plan .pl-side'), f'{tag}: and once at the end', b.text('#v-plan .pl-lead')); b.open(size, 'NT'); ok('can read your plan' not in b.text('#v-plan'), f'{tag}: the only admin is not told of themselves')
+    b.done('readers')
 
 # ---------- the real tracker's path ----------
 MADE = [{'id': f'{k.upper()}{n}', 'stage': k, 'sort': n, 'front': n <= 6, 'title': f'Made-up idea {k}{n}', 'short': f'For the test, {k}{n}.', 'builds': b, 'active': True,
@@ -826,7 +885,8 @@ def live_cleared(p):
     # one of the five is not cleared: the page shows what is so, and offers the other four
     db = Tables(picks=K5); t = Live(p, db); db.wrong = '500'; t.press(clear, 900); ok(len(live(db)) == 1 and 'did not go through' in t.bad() and back(t) == 'Bring back my 4 picks', 'live cleared: one of the five failed', [live(db), t.bad(), back(t)]); t.press(BACK, 900); ok(live(db) == WAS, 'live cleared: and the four are brought back', live(db)); t.done('live cleared, one failed', allow=NOISE)
     # nothing of the clear arrives
-    db = Tables(picks=K5); t = Live(p, db); off = lambda r: r.abort('connectionreset') if r.request.method == 'PATCH' else r.fallback(); t.pg.route('**/rest/v1/plan_picks*', off); t.press(clear, 300); t.until(lambda: 'shows what was saved' in t.bad()); ok(live(db) == WAS and t.on('G1') and t.on('G2') and not back(t), 'live cleared: nothing arrived: the five are still there, and nothing is offered', [live(db), back(t)])
+    db = Tables(picks=K5); t = Live(p, db); off = lambda r: r.abort('connectionreset') if r.request.method == 'PATCH' else r.fallback(); look = []; t.pg.on('requestfinished', lambda q: look.append(1) if q.method == 'GET' and 'plan_picks' in q.url else None); t.pg.route('**/rest/v1/plan_picks*', off); t.press(clear, 300); t.until(lambda: 'shows what was saved' in t.bad() and len(look) >= 5); t.pg.wait_for_timeout(300)      # five answers were lost, and each is looked up: the last one says so last
+    ok(live(db) == WAS and t.on('G1') and t.on('G2') and not back(t), 'live cleared: nothing arrived: the five are still there, and nothing is offered', [live(db), back(t)])
     t.pg.unroute('**/rest/v1/plan_picks*', off); t.press(clear, 900); ok(not live(db) and back(t) == 'Bring back my 5 picks', 'live cleared: pressed again, it is cleared', back(t))
     # one of them is not brought back: it is still offered with the next press, or stands in the list
     db.wrong = '500'; t.press(BACK, 900); ok(len(live(db)) == 4 and 'did not go through' in t.bad(), 'live cleared: one did not come back, and the page says so', [live(db), t.bad()]); i = next(r for r in db.rows if r['removed_at']); t.press(f'#v-plan [data-do=planstage][data-a="{"gre".index((i["idea_id"] or "g")[0].lower())}"] >> visible=true', 300); at = i['idea_id'] or i['id']; ok(not t.on(at), 'live cleared: it is shown as not picked', at); t.pick(at, 700); ok(live(db) == WAS, 'live cleared: and picked again it has its number', live(db))
@@ -853,6 +913,85 @@ def live_stages(p):
 def live_goals(p):
     """R2-7: what a goal says in brackets, whom it is different for, is on paper and in the text, where there is room"""
     t = Live(p, Tables()); pg = t.pg; t.pick('G1'); page = pg.eval_on_selector_all('#v-plan .pl-rail .pl-goals li', "l => l.map(x => { const s = x.querySelector('span').cloneNode(true); s.querySelector('.sr')?.remove(); return s.textContent; })"); paper = pg.eval_on_selector_all('#pl-paper .pl-five b', 'l => l.map(x => x.textContent)'); ok(len(page) == 3 and [x.split(' (')[0] for x in paper] == page and paper[2].endswith('(on Oʻahu, a third)'), 'live goals: the same words, and the brackets on paper', [page, paper]); t.done('live goals')
+
+@test
+def live_reword(p):
+    """R3-2 on the real tracker, where the words of a pick cannot be changed: a new row, then the old one removed; and each of the two may fail"""
+    own = lambda db: sorted((r['own_title'], r['amount'], r['own_builds']) for r in db.rows if r['own_title'] and not r['removed_at']); start = [dict(own_title='Talk with my anties', own_stage='g', own_builds='leaders', amount='one'), dict(idea='G1')]
+    def go(db, wrong=None, words='Talk with my aunties'):
+        t = Live(p, db); t.press('#v-plan [data-do=planedit]', 250); t.pg.fill('#pl-fix', words); db.wrong = wrong; t.press('#v-plan .pl-fix .btn', 900); return t
+    db = Tables(picks=start); t = go(db); ok(own(db) == [('Talk with my aunties', 'one', 'leaders')] and [x[0] for x in db.sent] == ['POST', 'PATCH'] and db.sent[1][1] == {'removed_at': '2000-01-01T00:00:00.000Z'}, 'live reword: one new row, and the old one marked as removed', [own(db), db.sent]); t.again(); ok('anties' not in t.text('#v-plan .pl-list') and 'Talk with my aunties' in t.text('#v-plan .pl-list'), 'live reword: read again, there is the new one only'); t.done('live reword')
+    db = Tables(picks=start); t = go(db, '500'); ok(own(db) == [('Talk with my anties', 'one', 'leaders')] and 'did not go through' in t.bad() and t.pg.input_value('#pl-fix') == 'Talk with my aunties', 'live reword: not saved: the old one is as it was, and the new words are in the box', [own(db), t.bad()]); t.press('#v-plan .pl-fix .btn', 900); ok(own(db) == [('Talk with my aunties', 'one', 'leaders')], 'live reword: and Save again saves it', own(db)); t.done('live reword, first fails', allow=NOISE)
+    db = Tables(picks=start); t = go(db, 'lost'); t.until(lambda: len(own(db)) == 1 and own(db)[0][0] == 'Talk with my aunties'); ok(own(db) == [('Talk with my aunties', 'one', 'leaders')] and not t.pg.locator('#pl-fix').count() and 'anties' not in t.text('#v-plan .pl-list'), 'live reword: saved, and only the answer lost: it is looked up, and the old one goes', [own(db), t.bad()]); t.done('live reword, answer lost', allow=NOISE)
+    db = Tables(picks=start); t = Live(p, db); t.press('#v-plan [data-do=planedit]', 250); t.pg.fill('#pl-fix', 'Talk with my aunties'); no = lambda r: r.fulfill(status=500, headers={**CORS, 'content-type': 'application/json'}, body='{"code":"XX000","message":"no answer"}') if r.request.method == 'PATCH' else r.fallback(); t.pg.route('**/rest/v1/plan_picks*', no); t.press('#v-plan .pl-fix .btn', 900); t.until(lambda: 'beside the new words' in t.bad()); s = t.text('#v-plan .pl-list')
+    ok(len(own(db)) == 2 and 'anties' in s and 'aunties' in s and 'still in your plan' in t.bad(), 'live reword: the old one could not be removed: both are shown, and the page says so', [own(db), t.bad()]); t.done('live reword, second fails', allow=NOISE)
+    # what the review found: neither twice nor nowhere, whatever goes wrong between the two saves
+    no = lambda f: lambda r: r.fulfill(status=500, headers={**CORS, 'content-type': 'application/json'}, body='{"code":"XX000","message":"no answer"}') if f(r.request) else r.fallback(); URL = '**/rest/v1/plan_picks*'; read = no(lambda q: q.method == 'GET'); EDIT, SAVE, NEW = '#v-plan [data-do=planedit]', '#v-plan .pl-fix .btn', 'Talk with my aunties'
+    for last in (NEW, 'Talk with my uncles'):
+        db = Tables(picks=start); t = Live(p, db); t.press(EDIT, 250); t.pg.fill('#pl-fix', NEW); t.pg.route(URL, read); db.wrong = 'lost'; t.press(SAVE, 1500); ok(len(own(db)) == 2 and t.pg.input_value('#pl-fix') == NEW, 'live reword: the answer lost, and it cannot be looked up: the words are in the box', own(db))
+        t.pg.fill('#pl-fix', last); t.pg.unroute(URL, read); t.press(SAVE, 1500); t.until(lambda: len(own(db)) == 1); ok(own(db) == [(last, 'one', 'leaders')], f'live reword: Save again, with {last}: there once', own(db)); t.again(); ok(own(db) == [(last, 'one', 'leaders')] and 'anties' not in t.text('#v-plan .pl-list'), 'live reword: and after a reload', own(db)); t.done('live reword, lost twice', allow=NOISE)
+    # other words, and the look-up that comes first is slow: another letter takes that Save back too
+    db = Tables(picks=start); t = Live(p, db); t.press(EDIT, 250); t.pg.fill('#pl-fix', NEW); t.pg.route(URL, read); db.wrong = 'lost'; t.press(SAVE, 1500); t.pg.fill('#pl-fix', 'Other words'); t.press(SAVE, 600); ok('not answering' in t.bad() and t.text(SAVE) == 'Save' and t.pg.input_value('#pl-fix') == 'Other words', 'live reword: the look-up fails too: the page says so, and Save can be pressed again', [t.bad(), t.text(SAVE)]); t.pg.unroute(URL, read)
+    slow = []; t.pg.route(URL, lambda r: slow.append(r) if r.request.method == 'GET' and not slow else r.fallback()); t.press(SAVE, 300); ok(t.text(SAVE) == 'Saving', 'live reword: while it looks, the button says Saving', t.text(SAVE)); t.pg.fill('#pl-fix', 'Half a wo'); slow[0].fallback(); t.pg.wait_for_timeout(1200); ok([x[0] for x in own(db)] == [NEW] and t.pg.input_value('#pl-fix') == 'Half a wo' and t.text(SAVE) == 'Save', 'live reword: another letter while it looks: nothing is saved that Save was not pressed for', [own(db), t.text(SAVE)]); t.press(SAVE, 900); ok(own(db) == [('Half a wo', 'one', 'leaders')], 'live reword: and Save saves it, once', own(db)); t.done('live reword, a slow look-up', allow=NOISE)
+    db = Tables(picks=start); t = Live(p, db); t.press(EDIT, 250); t.pg.fill('#pl-fix', NEW); t.pg.route(URL, read); db.wrong = 'lost'; t.press(SAVE, 1500); t.pg.unroute(URL, read); t.again(); t.until(lambda: len(own(db)) == 1); ok(own(db) == [(NEW, 'one', 'leaders')] and 'anties' not in t.text('#v-plan .pl-list'), 'live reword: a reload instead of Save finishes it', own(db)); t.done('live reword, reload finishes', allow=NOISE)
+    db = Tables(picks=start); t = Live(p, db); stop = no(lambda q: q.method == 'PATCH'); t.press(EDIT, 250); t.pg.fill('#pl-fix', NEW); t.pg.route(URL, stop); t.press(SAVE, 900); t.pg.unroute(URL, stop); t.again(); t.until(lambda: len(own(db)) == 1); ok(own(db) == [(NEW, 'one', 'leaders')], 'live reword: the page closed between the two saves: the next reading finishes it', own(db)); t.done('live reword, closed between', allow=NOISE)
+    def hold(t, k=1):      # the next k new rows wait until they are let go
+        held = []; t.pg.route(URL, lambda r: held.append(r) if r.request.method == 'POST' and len(held) < k else r.fallback()); return held
+    bad = dict(status=500, headers={**CORS, 'content-type': 'application/json'}, body='{"code":"XX000","message":"no answer"}'); stage = lambda t, i: t.press(f'#v-plan .pl-side [data-do=planstage][data-a="{i}"]', 300)
+    db = Tables(picks=start); t = Live(p, db); held = hold(t); t.press(EDIT, 250); t.pg.fill('#pl-fix', NEW); t.press(SAVE, 400); stage(t, 1); held[0].fulfill(**bad); t.until(lambda: 'was not saved' in t.bad()); s = t.bad(); stage(t, 0); t.press(EDIT, 250); ok(f'“{NEW}” was not saved. Press Edit at “Talk with my anties”' in s and t.pg.input_value('#pl-fix') == NEW, 'live reword: it fails after they moved on: the page says which, and the words are in the box', s); t.press(SAVE, 900); ok(own(db) == [(NEW, 'one', 'leaders')], 'live reword: and can be saved from there', own(db)); t.done('live reword, moved on', allow=NOISE)
+    db = Tables(picks=start); t = Live(p, db); t.press(EDIT, 250); t.pg.fill('#pl-fix', NEW); t.again(); t.press(EDIT, 250); ok(t.pg.input_value('#pl-fix') == NEW and not db.sent, 'live reword: words that were not saved yet are kept through a reload', t.pg.input_value('#pl-fix')); t.press('#v-plan .pl-fix .link', 200); t.press(EDIT, 200); ok(t.pg.input_value('#pl-fix') == 'Talk with my anties', 'live reword: until Cancel'); t.done('live reword, reload while typing')
+    # Save again before the save before it is answered: it waits, with its box open, and the words that count are the last ones
+    for works in (False, True):
+        db = Tables(); t = Live(p, db); held = hold(t); t.press('#v-plan [data-do=planown]', 200); t.pg.fill('#pl-own', 'First words'); t.press('#v-plan [data-do=planadd]', 300); t.press(EDIT, 250); t.pg.fill('#pl-fix', 'Second words'); t.press(SAVE, 300); t.press(SAVE, 200)
+        ok(t.text(SAVE) == 'Saving' and t.pg.input_value('#pl-fix') == 'Second words' and not db.rows, 'live reword: the idea itself is still being saved: Save waits', t.text(SAVE)); t.pg.fill('#pl-fix', 'Third words'); ok(t.text(SAVE) == 'Save', 'live reword: another letter, and Save is there to press again', t.text(SAVE)); t.press(SAVE, 200)
+        if works: held[0].fallback(); t.until(lambda: [x[0] for x in own(db)] == ['Third words']); t.again(); ok([x[0] for x in own(db)] == ['Third words'] and 'Second' not in t.text('#v-plan .pl-list') and 'First' not in t.text('#v-plan .pl-list'), 'live reword: that save works: only the last words are left', own(db))
+        else: held[0].fulfill(**bad); t.until(lambda: 'did not go through' in t.bad()); ok(not own(db) and t.pg.input_value('#pl-own') == 'Third words' and not t.pg.locator('#pl-fix').count() and 'First' not in t.text('#v-plan .pl-list'), 'live reword: that save fails: the last words are in the box to add it, and nothing else', [own(db), t.pg.input_value('#pl-own')]); t.press('#v-plan [data-do=planadd]', 900); ok([x[0] for x in own(db)] == ['Third words'], 'live reword: and Add it saves them once', own(db))
+        t.done('live reword, before the first answer', allow=NOISE)
+    for works in (False, True):
+        db = Tables(picks=start); t = Live(p, db); held = hold(t)
+        for w in ('Second words', 'Third words'): t.press(EDIT, 250); t.pg.fill('#pl-fix', w); t.press(SAVE, 300)
+        if works:
+            held[0].fallback(); t.until(lambda: own(db) == [('Third words', 'one', 'leaders')]); t.pg.wait_for_timeout(500); t.press('#v-plan .pl-row:has-text("Third words") .pl-pick', 600); t.again(); t.pg.wait_for_timeout(500); ok(not own(db) and t.pg.locator('#v-plan .pl-row:has-text("words")').count() == 1 and 'anties' not in t.text('#v-plan .pl-list'), 'live reword: twice in a row: the last words only, and taken out, none of the older ones comes back', [own(db), t.text('#v-plan .pl-list')[-90:]])
+        else:
+            held[0].fulfill(**bad); t.until(lambda: 'did not go through' in t.bad()); ok(own(db) == [('Talk with my anties', 'one', 'leaders')] and t.pg.input_value('#pl-fix') == 'Third words', 'live reword: twice in a row, and the first of them fails: the old idea is as it was, and the last words are in its box', [own(db), t.pg.input_value('#pl-fix')]); t.press(SAVE, 900); ok(own(db) == [('Third words', 'one', 'leaders')], 'live reword: and Save saves them', own(db))
+        t.done('live reword, twice in a row', allow=NOISE)
+    for what in ('Cancel', 'another letter', 'Clear'):      # a Save that waits, and what they do meanwhile
+        db = Tables(picks=start); t = Live(p, db); held = hold(t)
+        for w in ('Second words', 'Third words'): t.press(EDIT, 250); t.pg.fill('#pl-fix', w); t.press(SAVE, 300)
+        if what == 'Clear': t.press('#v-plan [data-do=planclear]', 300)
+        else:
+            if what == 'Cancel': t.press('#v-plan .pl-fix .link', 200); t.press(EDIT, 250)
+            t.pg.fill('#pl-fix', 'Half a wo')
+        held[0].fallback(); t.pg.wait_for_timeout(1200)
+        if what == 'Clear': ok(not own(db), 'live reword: cleared while Save waits: the month stays clear', own(db)); t.press(BACK, 900); t.press(EDIT, 250); ok(own(db) == [('Second words', 'one', 'leaders')] and t.pg.input_value('#pl-fix') == 'Third words', 'live reword: brought back, the words that were not saved are still in its box', [own(db), t.pg.input_value('#pl-fix')])
+        else: ok(own(db) == [('Second words', 'one', 'leaders')] and t.pg.input_value('#pl-fix') == 'Half a wo', f'live reword: {what} while Save waits: nothing is saved that Save was not pressed for', [own(db), t.pg.locator('#pl-fix').count()])
+        t.done(f'live reword, {what} while it waits')
+    db = Tables(picks=start); t = Live(p, db); held = hold(t); t.press(EDIT, 250); t.pg.fill('#pl-fix', 'Second words'); t.press(SAVE, 300); [t.press(f'#v-plan .pl-row:has-text("Second words") {x}', 300) for x in ('.pl-pick', '[data-do=planforget]')]; held[0].fallback(); t.pg.wait_for_timeout(900); t.again(); t.pg.wait_for_timeout(500); ok(not own(db) and 'anties' not in t.text('#v-plan .pl-list') and 'Second' not in t.text('#v-plan .pl-list'), 'live reword: deleted while it is being saved: neither the new one nor the old one comes back', own(db)); t.done('live reword, deleted meanwhile')
+    two = [dict(own_title='Old A', own_stage='g'), dict(own_title='Old B', own_stage='g')]; at = lambda w: f'#v-plan .pl-row:has-text("{w}")'
+    def stuck(picks, words):      # the new words are saved, and the old ones cannot be removed
+        db = Tables(picks=picks); t = Live(p, db); stop = no(lambda q: q.method == 'PATCH'); t.pg.route(URL, stop); n = []; t.pg.on('request', lambda q: n.append(q.method) if 'plan_picks' in q.url else None)
+        for a, b in words: t.press(f'{at(a)} [data-do=planedit]', 250); t.pg.fill('#pl-fix', b); t.press(SAVE, 900)
+        return db, t, n, lambda: t.pg.unroute(URL, stop)
+    db, t, n, free = stuck(two, [('Old A', 'New A'), ('Old B', 'New B')]); k = len(n); t.pg.wait_for_timeout(1500); ok(k < 14 and len(n) == k, 'live reword: two that cannot be finished do not keep asking', [k, len(n)]); free(); t.again(); t.until(lambda: len(own(db)) == 2); ok([x[0] for x in own(db)] == ['New A', 'New B'], 'live reword: and are finished with the next reading', own(db)); t.done('live reword, two stuck', allow=NOISE)
+    for how in ('taken out', 'deleted'):
+        db, t, n, free = stuck(two[:1], [('Old A', 'New A')]); free(); t.press(f'{at("New A")} .pl-pick', 600)
+        if how == 'deleted': t.press(f'{at("New A")} [data-do=planforget]', 600)
+        t.again(); t.pg.wait_for_timeout(600); ok([x[0] for x in own(db)] == ['Old A'] and 'Old A' in t.text('#v-plan .pl-list'), f'live reword: both were there, and the new one is {how}: the old one stays', own(db)); t.press(f'{at("Old A")} [data-do=planedit]', 250); ok(t.pg.input_value('#pl-fix') == 'Old A', 'live reword: and is edited from its own words'); t.done(f'live reword, the new one {how}', allow=NOISE)
+    db, t, n, free = stuck(two[:1], [('Old A', 'New A'), ('New A', 'Newer A')]); free(); t.again(); t.until(lambda: len(own(db)) == 1); ok([x[0] for x in own(db)] == ['Newer A'], 'live reword: worded anew twice while nothing can be removed: the last words are left', own(db)); t.done('live reword, a chain', allow=NOISE)
+    db = Tables(picks=start); t = Live(p, db); held = hold(t); t.press(EDIT, 250); t.pg.fill('#pl-fix', NEW); t.press(SAVE, 300); t.press('#v-plan [data-do=planclear]', 300); held[0].fulfill(**bad); t.pg.wait_for_timeout(1200); ok(not own(db) and not t.on('G1') and not t.pg.locator('#pl-fix').count() and 'anties' not in t.text('#v-plan .pl-list'), 'live reword: cleared while it is being saved, and that save fails: the month stays clear', [own(db), t.text('#v-plan .pl-list')[-90:]]); t.press(BACK, 900); ok([x[0] for x in own(db)] == [NEW], 'live reword: and Bring back brings the new words', own(db)); t.done('live reword, cleared meanwhile', allow=NOISE)
+    db = Tables(picks=[dict(own_title='Old words', own_stage='g', own_builds='nolonger')]); t = Live(p, db); t.press(EDIT, 250); t.press(SAVE, 600); ok(not db.sent, 'live reword: a goal the year no longer has: Save without a change writes nothing', db.sent); t.press(EDIT, 250); t.pg.fill('#pl-fix', 'New words'); t.press(SAVE, 900); ok(own(db) == [('New words', '', 'nolonger')], 'live reword: and it is kept with new words', own(db)); t.done('live reword, an old goal')
+    # a number that is being typed goes with it
+    db = Tables(picks=start); t = Live(p, db); i = db.rows[0]['id']; t.num(i).fill('two a month'); t.press('#v-plan [data-do=planedit]', 100); t.pg.fill('#pl-fix', 'Talk with my aunties'); t.press('#v-plan .pl-fix .btn', 1200); ok(own(db) == [('Talk with my aunties', 'two a month', 'leaders')], 'live reword: with the number that was just typed', own(db)); t.again(); ok('two a month' in t.pg.eval_on_selector_all('#v-plan input.pl-n', 'l => l.map(x => x.value)'), 'live reword: also when it is read again'); t.done('live reword, a number')
+    db = Tables(picks=start); t = Live(p, db); t.press('#v-plan [data-do=planedit]', 250); t.pg.fill('#pl-fix', 'Talk with my aunties'); t.pg.context.set_offline(True); t.press('#v-plan .pl-fix .btn', 400); ok('offline' in t.bad() and t.pg.input_value('#pl-fix') == 'Talk with my aunties' and not db.sent, 'live reword: offline nothing is sent, and the words stay in the box', t.bad()); t.pg.context.set_offline(False); t.done('live reword, offline', allow=NOISE + ('ERR_INTERNET_DISCONNECTED',))
+
+@test
+def live_readers(p):
+    """R3-6: on the real tracker, with the reading screen on: the admins by name; with it off, not a word"""
+    class Team(Tables):
+        theirs = True
+        def setup(self, rec): super().setup(rec); l = [a for a in rec.data['advocates'] if a['id'] != self.me]; [a.update(is_admin=False, is_active=True) for a in l]; l[0].update(is_admin=True, full_name='Kai Made-Up'); l[1].update(is_admin=True, full_name='Lani Made-Up'); l[2].update(is_admin=True, is_active=False, full_name='Gone Made-Up')
+    t = Live(p, Team(marked=True, admin=False)); s = t.text('#v-plan .pl-readers'); ok(s in ('Kai and Lani can read your plan, to help you.', 'Lani and Kai can read your plan, to help you.'), 'live readers: the admins who are there, by name', s); t.done('live readers')
+    db = Team(marked=True, admin=False); db.theirs = False; t = Live(p, db); ok('can read your plan' not in t.text('#v-plan'), 'live readers: while the switch is off, not a word'); t.done('live readers, off')
 
 @test
 def live_own_stays(p):
