@@ -34,7 +34,8 @@ const readBy = j => { if (!can.words || !j.d) return; const w = M.letter(j); if 
 
 /** Undo takes the letter back, not the message the tracker has already sent: this is who has it. Empty in the practice copy, where nobody is told. */
 function heard(j, key) {
-  if (DEMO) return ''; const act = (db.advocates || []).filter(a => a.is_active !== false && a.id !== meId()), l = act.filter(a => key === 'review_requested' ? a.is_admin || a.can_approve : key === 'second_review_requested' ? a.is_reviewer : key === 'filed' ? a.is_admin : a.id === j.d.submitted_by || j.b.leadIds.includes(a.id)).map(a => nameOfId(a.id)).filter(p => how(p, key));
+  // The approver's own testimony goes to the second lookers too, from the start, unless somebody else approves (R-439; the database's migration 212).
+  if (DEMO) return ''; const act = (db.advocates || []).filter(a => a.is_active !== false && a.id !== meId()), me = (db.advocates || []).find(a => a.id === meId()), alone = !!me?.can_approve && !me.is_admin && !act.some(a => a.can_approve && !a.is_admin), l = act.filter(a => key === 'review_requested' ? a.is_admin || a.can_approve || a.is_reviewer && alone : key === 'second_review_requested' ? a.is_reviewer : key === 'filed' ? a.is_admin : a.id === j.d.submitted_by || j.b.leadIds.includes(a.id)).map(a => nameOfId(a.id)).filter(p => how(p, key));
   return l.length ? `Taken back. ${M.list(l)} ${l.length > 1 ? 'were' : 'was'} already told` : 'Taken back';
 }
 // ---------- letters ----------
