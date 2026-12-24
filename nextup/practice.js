@@ -30,8 +30,13 @@ function undecided() {
   const now = Date.now(), ahead = (S.hearings || []).filter(h => h.status !== 'cancelled' && new Date(h.scheduled_at).getTime() > now + 50 * 36e5).sort((a, b) => a.scheduled_at.localeCompare(b.scheduled_at));
   for (const h of ahead) { const b = S.bills.find(x => x.id === h.bill_id); if (b && b.position === 'monitor' && !(S.drafts[b.id] || []).length && (S.assignments[b.id] || []).length === 1) return b; } return null;
 }
+// My Plan (R-443) is shown to two people here, and only when the address asks for them: the admin (?as=NT), and a coordinator who is made up (?as=CC).
+// The made-up one is in nobody else's practice day, and the plain practice link keeps the menu it always had.
+const PLANNER = { id: '00000000-0000-4000-8000-0000000000cc', full_name: 'Coordinator', initials: 'CC', is_admin: false, can_approve: false, is_reviewer: false, is_active: true, role: null, has_plan: true };
 /** ?as= and somebody's initials or first name: whose page it is. Practice only: on the real tracker it is whoever signed in. */
 export function practicePerson() {
-  const as = DEMO && new URLSearchParams(location.search).get('as'); if (!as) return; const q = as.toLowerCase(), a = S.advocates.find(x => (x.initials || '').toLowerCase() === q) || S.advocates.find(x => String(x.full_name || '').toLowerCase().split(' ')[0] === q); if (!a) return;
-  S.me = a; if (store.alerts?.[a.id]) Object.assign(a, store.alerts[a.id]); S.follows = new Set(Object.entries(S.followersBy || {}).filter(([, ids]) => ids.includes(a.id)).map(([id]) => id));
+  const as = DEMO && new URLSearchParams(location.search).get('as'); if (!as) return; const q = as.toLowerCase();
+  if ([PLANNER.initials, PLANNER.full_name].some(x => x.toLowerCase() === q) && !S.advocates.some(x => x.id === PLANNER.id)) S.advocates.push({ ...PLANNER });
+  const a = S.advocates.find(x => (x.initials || '').toLowerCase() === q) || S.advocates.find(x => String(x.full_name || '').toLowerCase().split(' ')[0] === q); if (!a) return;
+  if (a.is_admin) a.has_plan = true; S.me = a; if (store.alerts?.[a.id]) Object.assign(a, store.alerts[a.id]); S.follows = new Set(Object.entries(S.followersBy || {}).filter(([, ids]) => ids.includes(a.id)).map(([id]) => id));
 }

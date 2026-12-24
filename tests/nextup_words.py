@@ -28,7 +28,7 @@ PLAN = r"""() => { const M = window.__nextup.M, A = window.__nextup.APP, B = M.b
   const byKind = new Map(); J.filter(j => !j.done).forEach(j => { const key = j.kind + (j.nodoc ? ' no doc' : '') + (M.has(j) ? ' mine' : ''); if (!byKind.has(key)) byKind.set(key, j); });
   const jobs = [...byKind].map(([key, j]) => ({ key, id: j.id, bill: j.bill, mine: M.has(j) }));
   const slug = c => M.slug(M.legislator(M.committee(c).chairId).name.replace(/^\S+ /, '')), I = M.issueNames();
-  const views = ['#next-up', '#week', '#ahead', '#bills', '#bills/testimony', '#legislators', '#committees', '#nowhere', '#legislator/' + slug('HLT'), '#issue/' + M.slug(I[0]), '#issue/' + M.slug(I[I.length - 1]),
+  const views = ['#next-up', '#week', '#ahead', '#bills', '#bills/testimony', '#legislators', '#committees', '#plan', '#nowhere', '#legislator/' + slug('HLT'), '#issue/' + M.slug(I[0]), '#issue/' + M.slug(I[I.length - 1]),
     ...[k(b => M.isLead(b) && b.stage === 'second'), k(b => b.position === 'm' && b.stage === 'second'), k(b => b.stage === 'stopped' && b.past.length), k(b => b.position == null), k(b => b.stage === 'final'), ...jobs.map(j => j.bill)].map(hash).filter(Boolean)];
   const past = B.find(b => b.past.length);
   const leaves = [['bill', k(b => M.isLead(b) && b.stage === 'second')], ['bill', k(b => b.position === 'm')], ['bill', k(b => b.stage === 'stopped')], ['bill', k(b => !b.leads.length && b.position > 0)], ['hearing', H[0] && H[0].id], ['hearing', (H.find(h => h.by.length > 1) || {}).id],
@@ -59,6 +59,8 @@ def run(b, who, w, h):
     def shut(): pg.evaluate("() => window.__nextup.APP.close(true)")
     def view(v):
         shut(); pg.evaluate("h => { location.hash = h; }", v); pg.wait_for_timeout(40); both(pg, f'{tag} {v}')
+        if v == '#plan' and pg.locator('#v-plan').is_visible():      # My Plan: only whoever has one gets past Next Up here
+            for i in (1, 2, 3): pg.evaluate("i => window.__nextup.APP.verbs.planstage(i)", i); pg.wait_for_timeout(40); both(pg, f'{tag} {v}, stage {i + 1}')
         if v == '#bills':
             for by in ('lead', 'issue', 'dates'):
                 for of in ('all', 'mine'):

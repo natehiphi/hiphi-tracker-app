@@ -1,0 +1,188 @@
+// My Plan (R-443): a coalition coordinator's own plan for the month. Three stages, six ideas each with the rest on tap, ideas of their own, their own numbers, and the
+// year's goals. Any idea can be picked or taken out in any order. One thing is asked of everyone, every time, and it stands on every stage and at the end.
+//   the page    the stage that is open, one row an idea; beside it the three stages with what is picked in each
+//   the panel   the whole plan, to change, copy or print ('myplan'), and the paper it prints on
+// A pick shows at once and is saved after. When a save fails the pick goes back and the page says so; words typed for a number are kept until they are saved.
+// Who has this page is decided in can.js; what is read and saved, in keep.js.
+import * as M from './m.js';
+import * as time from './time.js';
+import { KIT as K } from './kit.js';
+import { APP } from './app.js';
+import { S, DEMO } from '../staff6/data.js';
+import { plans, typed, mine, saveMine } from './keep.js';
+const { esc, does, line } = K, $ = (s, r) => (r || document).querySelector(s), $$ = (s, r) => [...(r || document).querySelectorAll(s)];
+
+const STAGES = [{ key: 'g', name: 'Get new sign-ups', short: 'Sign-ups' }, { key: 'r', name: 'Get them ready to act', short: 'Get ready' }, { key: 'e', name: 'Help them act', short: 'Act' }], TONE = ['today', 'later', 'far'], END = STAGES.length;
+const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+const words = s => String(s).split(/\s+/).filter(Boolean).length, many = (n, one, more) => `${n} ${n === 1 ? one : more || one + 's'}`, nb = s => esc(s).replace(/sign-ups?|must-do:?/gi, '<span class="nb">$&</span>');      // "sign-ups" and "must-do" are never broken at the hyphen
+
+// ---------- the month: always its first day, as the database keeps it ----------
+const thisMonth = () => `${time.ymd(time.now()).slice(0, 7)}-01`, moved = (m, d) => { const n = +m.slice(0, 4) * 12 + +m.slice(5, 7) - 1 + d; return `${Math.floor(n / 12)}-${String(n % 12 + 1).padStart(2, '0')}-01`; };
+const name = () => MONTHS[+month.slice(5, 7) - 1], year = () => month.slice(0, 4);
+// Where it opens: the month that was open last on this device, unless it is over; else this month if it has a plan; else this month until the 15th and then the next one.
+const firstMonth = () => { const now = thisMonth(), last = mine().planMonth; return last && last >= now ? last : plan.rows.some(r => r.month === now && !r.removed_at) || +time.ymd(time.now()).slice(8) <= 15 ? now : moved(now, 1); };
+
+// ---------- what is known ----------
+let plan = null, state = 'none', whose = null, month = null, readAt = 0;                              // state: none, reading, ready, failed
+let pos = 0, how = null, whole = false, adding = false, paper = false; const more = new Set();         // pos: the stage that is open, or END. how: the idea whose steps are open. paper: the words to copy by hand
+const idOf = r => r.idea_id || r.id, idea = id => plan.ideas.find(i => i.id === id), rowOf = id => plan.rows.find(r => r.month === month && idOf(r) === id);
+const picked = r => !!r && !r.removed_at, live = () => plan.rows.filter(r => r.month === month && picked(r)), stageOf = r => r.idea_id ? idea(r.idea_id)?.stage : r.own_stage;
+const cardOf = r => { const i = r.idea_id && idea(r.idea_id); return i ? { ...i, on: true, amount: r.amount || '' } : { id: r.id, own: true, on: true, stage: r.own_stage, title: r.own_title, short: 'My own idea', builds: r.own_builds, amount: r.amount || '' }; };
+const inOrder = l => l.slice().sort((a, b) => !!b.front - !!a.front || (a.sort || 0) - (b.sort || 0)), ideas = k => inOrder(plan.ideas.filter(i => i.stage === k));
+/** what is picked in a stage: the list's ideas in the list's order, then the person's own, oldest first */
+const chosen = k => { const l = live().filter(r => stageOf(r) === k); return ideas(k).map(i => l.find(r => r.idea_id === i.id)).filter(Boolean).concat(l.filter(r => !r.idea_id).sort((a, b) => String(a.created_at || '~').localeCompare(String(b.created_at || '~')))).map(cardOf); };
+/** what can be picked: the first six, the rest when asked for, and whatever is picked already. An idea that was retired shows only where it is in a plan. */
+const cards = k => ideas(k).filter(i => picked(rowOf(i.id)) || i.active !== false && (i.front || more.has(k))).map(i => picked(rowOf(i.id)) ? cardOf(rowOf(i.id)) : i).concat(chosen(k).filter(c => c.own));
+const total = () => live().filter(r => stageOf(r)).length, goal = k => plan.goals.find(g => g.key === k), builds = c => goal(c.builds) ? `Builds: ${goal(c.builds).name.toLowerCase()}` : '';
+const perGoal = () => { const n = {}; STAGES.forEach(s => chosen(s.key).forEach(c => { n[c.builds] = (n[c.builds] || 0) + 1; })); return n; }, lit = () => { const n = perGoal(); return plan.goals.filter(g => n[g.key]).length; };
+const numberKey = r => `plan:${r.month}:${idOf(r)}`, ownKey = k => `plan:own:${k}`;
+
+// ---------- reading ----------
+/** A plan that cannot be read never holds up the rest of Next Up: it is read when this page opens, and says so here. A row that is here already stays the same row, so that Undo and a save on its way still mean it.
+ *  lost: the answer to a save was lost, and what is there is looked up. A number is then not sent again by itself: it waits for the connection or the next letter. */
+async function load(quiet, lost) {
+  const who = S.me?.id; if (!quiet) state = 'reading'; readAt = Date.now();
+  try {
+    const p = await plans.read(); if (who !== S.me?.id) return;
+    const here = plan ? plan.rows : [], ours = r => going.has(r) || dirty.has(r), same = r => k => k.month === r.month && idOf(k) === idOf(r);      // ours: what is on its way from here is newer than what was read
+    plan = { ...p, rows: p.rows.map(r => { const k = here.find(same(r)); if (k && ours(k)) return k; const x = k ? Object.assign(k, r) : r; was.set(x, { ...r }); return x; }).concat(here.filter(k => ours(k) && !p.rows.some(same(k)))) };
+    if (!month) { month = firstMonth(); pos = placed(); } state = 'ready';
+    plan.rows.forEach(r => { const t = typed(numberKey(r)); if (t && t !== r.amount && picked(r)) { r.amount = t; if (lost) stuck.add(r); else later(r); } });      // a number typed before a reload, and not saved
+  } catch (e) { console.warn('plan:', e?.message || e); if (!quiet) state = 'failed'; if (lost) return false; }
+  if (APP.view === 'plan') APP.redraw(); return true;
+}
+
+// ---------- saving ----------
+const was = new WeakMap(), going = new Map(), dirty = new Map();                                         // was: a row as it is saved. going: its save on the way. dirty: a number that waits until the person stops typing
+/** Sends what changed, one save after another for the same row. If it fails, what changed goes back to how it is saved. A number is not taken back: its words stay in the box. */
+function send(r, change) {
+  const p = (going.get(r) || Promise.resolve()).catch(() => {}).then(() => plans.save({ ...r }, change)).then(s => {
+    was.set(r, { ...s }); r.id = r.idea_id ? s.id : r.id; r.created_at = s.created_at; if (change.amount !== undefined && typed(numberKey(r)) === change.amount) typed(numberKey(r), '');
+  }, e => { const w = was.get(r); if (change.removed_at !== undefined && r.removed_at === change.removed_at) r.removed_at = w ? w.removed_at : new Date().toISOString(); if (change.amount !== undefined) stuck.add(r); throw e; }).finally(() => { if (going.get(r) === p) going.delete(r); });
+  going.set(r, p); return p;
+}
+const stuck = new Set();                                                                                 // numbers that could not be saved: tried again when the connection is back, or with the next letter typed
+const failed = x => { show(); APP.trouble(x); };
+const offline = () => { if (DEMO || navigator.onLine !== false) return false; APP.trouble({ unsent: true, plain: true }); return true; };      // a plan can be read offline, not changed
+const flush = r => { if (!dirty.has(r)) return null; clearTimeout(dirty.get(r)); dirty.delete(r); stuck.delete(r); return send(r, { amount: r.amount || '' }).catch(failed); };
+const later = r => { clearTimeout(dirty.get(r)); dirty.set(r, setTimeout(() => flush(r), 700)); }, flushAll = () => [...dirty.keys()].forEach(flush);
+addEventListener('pagehide', flushAll); document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') flushAll(); });
+addEventListener('online', () => [...stuck].forEach(r => { stuck.delete(r); dirty.set(r, 0); flush(r); }));
+
+// ---------- changing ----------
+/** draws this page again, and an open panel with it */
+const show = () => { if (APP.view === 'plan') APP.redraw(); };
+/** Undo for what was taken out. It is the app's own line, so the keyboard's Undo works too. */
+const undoable = (say, rows) => { const e = M.commit({ kind: 'plan', say, on: `plan:${rows.map(idOf).join()}`, back: async () => {
+  const l = rows.filter(r => !picked(r)); if (month !== rows[0].month) { month = rows[0].month; settle(); } l.forEach(r => { r.removed_at = null; }); await Promise.all(l.map(r => send(r, { removed_at: null }))); setTimeout(() => { const a = document.activeElement; if (!a || a === document.body) focusOn(rows.length === 1 ? ['planpick', idOf(rows[0])] : null); }, 30);
+} }); APP.undoLine(e); return e; };
+function takeOut(rows, say) {
+  const at = new Date().toISOString(); rows.forEach(r => { r.removed_at = at; if (how === idOf(r)) how = null; }); const e = undoable(say, rows);
+  rows.forEach(r => send(r, { removed_at: at }).catch(x => { M.forget(e); failed(x); }));
+}
+const uuid = () => crypto.randomUUID ? crypto.randomUUID() : '10000000-1000-4000-8000-100000000000'.replace(/[018]/g, c => (+c ^ crypto.getRandomValues(new Uint8Array(1))[0] & 15 >> +c / 4).toString(16));
+const newRow = x => ({ id: uuid(), month, idea_id: null, own_stage: null, own_title: null, own_builds: null, amount: '', removed_at: null, ...x });
+
+// ---------- drawing ----------
+const box = s => $(`#v-plan ${s}`), scroller = () => APP.phone.matches ? box('.pl') : box('.pl-list') || box('.pl');
+const find = s => s && $$('#page [data-do], #page [data-plan]').find(x => (x.dataset.plan || x.dataset.do) === s[0] && x.dataset.a === (s[1] ?? undefined) && x.getClientRects().length), focusOn = s => { const t = find(s) || $('#v-plan h1'); if (t) t.focus({ preventScroll: true }); return t; };
+/** the thing that was pressed stays where it is while the page grows or shrinks around it */
+const steady = (s, fn) => { const a = find(s), y = a ? a.getBoundingClientRect().top : 0; fn(); show(); const b = focusOn(s), c = scroller(); if (a && b && c) c.scrollTop += b.getBoundingClientRect().top - y; };
+/** a row, whole, in what can be seen; if it is taller than that, from its top */
+const reveal = el => { const c = scroller(); if (!el || !c) return; const r = el.getBoundingClientRect(), b = c.getBoundingClientRect(), top = b.top + 8, foot = b.bottom - 12; if (r.bottom > foot) c.scrollTop += Math.min(r.bottom - foot, r.top - top); else if (r.top < top) c.scrollTop -= top - r.top; };
+/** the same, once more when the phone's keyboard has gone and the bar below is back in its place */
+const land = id => { reveal(rowEl(id)); if (document.documentElement.classList.contains('typing')) setTimeout(() => reveal(rowEl(id)), 320); };
+const rowEl = id => $$('#v-plan .pl-row').find(x => x.dataset.id === id);
+const pop = id => { const t = rowEl(id) && $('.pl-tick', rowEl(id)); if (t && !APP.calm.matches) t.animate([{ transform: 'scale(.6)' }, { transform: 'scale(1.18)' }, { transform: 'none' }], { duration: 260, easing: APP.EASE }); };
+
+const number = (c, label) => `<input class="pl-n" type="text" maxlength="40" autocomplete="off" enterkeyhint="done" value="${esc(c.amount)}" placeholder="How many? How often?" aria-label="${esc(`How many or how often: ${label}`)}" data-plan="number" data-a="${esc(c.id)}" data-draft="number:${esc(c.id)}" data-keep="plan:${month}:${esc(c.id)}">`;
+// The steps under an idea: what fits in a glance first (about 55 words), the rest and what to say one press further.
+function steps(c) {
+  const h = c.how || {}, l = h.steps || [], meta = [h.time, h.when].filter(Boolean).join(' · '); let n = 0, used = words(meta) + 5; while (n < l.length && used + words(l[n]) <= 56) used += words(l[n++]); n = Math.max(n, 1); const rest = l.length - n, part = (t, s) => s ? `<h3>${t}</h3><p>${esc(s)}</p>` : '';
+  const say = whole ? 'Show less' : rest > 0 ? `See ${many(rest, 'more step', 'more steps')} and what to say` : 'What to say and more';
+  return `<div class="pl-box" id="pl-how">${!c.on && builds(c) ? `<p class="pl-goal">${nb(builds(c))}</p>` : ''}<p class="pl-meta">${esc(meta)}</p><ol>${(whole ? l : l.slice(0, n)).map(s => `<li>${nb(s)}</li>`).join('')}</ol>${whole ? part('What to say', h.say && `“${h.say}”`) + part('Done when', h.done) + part('Bring', h.bring) + ((h.deep || []).length ? `<h3>Good to know</h3>${h.deep.map(d => `<p>${nb(d)}</p>`).join('')}` : '') : ''}<button type="button" class="link" ${does('planwhole', c.id)} aria-expanded="${whole}">${say}</button></div>`;
+}
+function row(c) {
+  const open = how === c.id && !c.own;
+  return `<article class="pl-row${c.on ? ' on' : ''}" data-id="${esc(c.id)}"><button type="button" class="pl-pick" aria-pressed="${!!c.on}" ${does('planpick', c.id)}><i class="pl-tick">${line(c.on ? 'tick' : 'plus', 24, 3.2)}</i><b>${nb(c.title)}</b><small>${nb(c.on && builds(c) || c.short)}</small></button>${c.on ? number(c, c.title) : ''}${c.own ? '' : `<button type="button" class="pl-how" ${does('planhow', c.id)} aria-expanded="${open}"${open ? ' aria-controls="pl-how"' : ''} aria-label="${open ? 'Close' : 'How to'}: ${esc(c.title)}">${open ? 'Close' : 'How to'}</button>`}${open ? steps(c) : ''}</article>`;
+}
+const must = () => `<p class="pl-must"><b>${nb(`The one must-do: ${plan.must.title.replace(/^./, x => x.toLowerCase())}.`)}</b> ${nb(plan.must.line)}</p>`;
+// A goal is the year's. A full dot says that something picked this month builds it, not that it is reached: a tick would.
+const goals = () => { const n = perGoal(); return `<div class="pl-goals"><b>${year()} goals</b>${lit() ? `<p>${name()} builds ${lit()} of ${plan.goals.length}</p>` : ''}<ul aria-label="${year()} goals">${plan.goals.map(g => `<li${n[g.key] ? ' class="on"' : ''}><i aria-hidden="true"></i><span>${nb(g.short)}${n[g.key] ? '<span class="sr">, ${name()} builds this</span>' : ''}</span></li>`).join('')}</ul></div>`; };
+const chips = () => { const n = perGoal(); return `<ul class="pl-chips" aria-label="The goals this month builds">${plan.goals.map(g => `<li${n[g.key] ? ' class="on"' : ''}><b>${nb(g.short)}</b><span>${n[g.key] ? many(n[g.key], 'pick') : 'Nothing yet'}</span></li>`).join('')}</ul>`; };
+const rail = () => { const n = total(); return `<div class="pl-month" role="group" aria-label="Month"><button type="button" ${does('planmonth', -1)} aria-label="Month before">${line('back', 24)}</button><b aria-live="polite">${name()} <span>${year()}</span></b><button type="button" ${does('planmonth', 1)} aria-label="Month after">${line('next', 24)}</button></div>${n ? `<p class="pl-count"><b>${n}</b>${n === 1 ? 'pick' : 'picks'} in ${name()}</p>` : ''}${n && pos !== END ? `<button type="button" class="link pl-see" ${does('plansee')}>See my plan</button>` : ''}${pos === END ? '' : goals()}${must()}`; };
+const tabs = () => `<div class="pl-tabs" role="group" aria-label="The three stages">${STAGES.map((s, i) => `<button type="button" ${does('planstage', i)}${pos === i ? ' aria-current="step"' : ''}>${nb(s.short)}</button>`).join('')}</div>`;
+const own = k => !adding ? '' : `<div class="pl-own"><label class="sr" for="pl-own">My own idea</label><input id="pl-own" type="text" maxlength="90" autocomplete="off" enterkeyhint="done" placeholder="My idea" value="${esc(typed(ownKey(k)))}" data-plan="own" data-draft="own:${k}" data-keep="${ownKey(k)}"><label class="sr" for="pl-owng">Goal it helps (optional)</label><select id="pl-owng" data-plan="owngoal" data-draft="owngoal:${k}"><option value="">Goal it helps (optional)</option>${plan.goals.map(g => `<option value="${esc(g.key)}">${esc(g.name)}</option>`).join('')}</select><button type="button" class="btn main small" ${does('planadd')}>Add it</button></div>`;
+function choosing() {
+  const s = STAGES[pos], k = s.key, rest = ideas(k).filter(i => !i.front && i.active !== false).length, next = STAGES[pos + 1];
+  return `${tabs()}<h1 class="d" tabindex="-1">${nb(s.name)}</h1><p class="pl-lead">Build your ${name()}. Tap any you like.${DEMO ? ' <span class="nb">These are samples.</span>' : ''}</p>${pos ? '' : must()}<div class="pl-list">${cards(k).map(row).join('')}${own(k)}</div>
+    <div class="pl-foot">${rest ? `<button type="button" class="link" ${does('planmore')} aria-expanded="${more.has(k)}">${more.has(k) ? 'Show fewer' : `See ${rest} more`}</button>` : ''}<button type="button" class="link" ${does('planown')} aria-expanded="${adding}">Add my own idea</button><button type="button" class="btn main" ${does('planstage', pos + 1)}><span class="pl-long">${next ? `Next: ${nb(next.name.toLowerCase())}` : `Finish my ${name()}`}</span><span class="pl-short">${next ? 'Next' : 'Finish'}</span>${line('next', 28)}</button></div>${pos ? must() : ''}`;
+}
+const finished = () => { const n = total(); return `${tabs()}<h1 class="d" tabindex="-1">${n ? `You built your ${name()}.` : `Your ${name()} is still open.`}</h1><p class="pl-lead">${n ? 'Chosen by you, and saved.' : 'Go back to any stage and pick what fits.'}</p>${chips()}<div class="pl-foot">${n ? `<button type="button" class="btn main" ${does('plansee')}>Print or copy my plan${line('next', 28)}</button>` : ''}<button type="button" class="${n ? 'link' : 'btn main'}" ${does('planstage', 0)}>Keep choosing</button></div>${must()}`; };
+const side = () => `${STAGES.map((s, i) => { const l = chosen(s.key); return `<section class="fld ${TONE[i]}"><div class="g"></div><div class="in"><h2><button type="button" class="cover" ${does('planstage', i)}${pos === i ? ' aria-current="step"' : ''}><i aria-hidden="true">${i + 1}</i><span>${nb(s.name)}</span></button></h2>${l.length ? `<ul>${l.map(c => `<li><b>${nb(c.title)}</b><span data-number="${esc(c.id)}">${esc(c.amount)}</span></li>`).join('')}</ul>` : ''}</div></section>`; }).join('')}${goals()}${total() ? `<div class="pl-after">${pos === END ? '' : `<button type="button" class="link" ${does('plansee')}>See my plan</button>`}<button type="button" class="link" ${does('planclear')}>Clear ${name()}</button></div>` : ''}`;
+const bar = () => `<button type="button" class="pl-peek" ${does('planpeek')}><b>${many(total(), 'pick')}</b>${lit() ? `<span>Builds ${lit()} of ${many(plan.goals.length, 'goal')}</span>` : ''}</button><button type="button" class="btn main" ${does('planstage', pos + 1)}>${pos < END - 1 ? 'Next' : 'Finish'}${line('next', 28)}</button>`;
+
+const put = new WeakMap(), sign = e => e ? [e.tagName, e.dataset.do, e.dataset.a, e.dataset.b, e.dataset.draft].join() : '';
+/** writes a part of the page only when it is not the same any more, and keeps the place in the list and the control that has the keyboard */
+function set(el, html) {
+  if (put.get(el) === html) return; const f = el.contains(document.activeElement) ? sign(document.activeElement) : null, l = $('.pl-list', el), y = l ? l.scrollTop : 0; el.innerHTML = html; put.set(el, html); const n = $('.pl-list', el); if (n && y) n.scrollTop = y;
+  if (f) { const t = $$('button, input, select, h1', el).find(x => sign(x) === f); if (t) t.focus({ preventScroll: true }); }
+}
+const wait = () => state === 'failed' ? `<h1 class="d" tabindex="-1">Your plan could not be read.</h1><p class="pl-lead">Nothing in it is lost. The rest of Next Up works as always.</p><div class="pl-foot"><button type="button" class="btn main" ${does('planagain')}>Try again</button></div>` : '<h1 class="d" tabindex="-1">My Plan</h1><p class="pl-lead pl-wait" role="status">Getting your plan</p>';
+function draw(el) {
+  if (whose !== S.me?.id) { whose = S.me?.id; plan = month = null; state = 'none'; pos = 0; settle(); }
+  if (state === 'none') load(); else if (state === 'ready' && Date.now() - readAt > 6e4 && !going.size) load(true);      // somebody with two devices sees the other one's picks
+  if (!$('.pl', el)) { el.innerHTML = '<div class="pl"><div class="side pl-rail"></div><section class="fld pl-main"><div class="g"></div><div class="in"></div></section><aside class="pl-side" aria-label="Your month so far"></aside></div><div class="pl-bar"></div>'; }
+  const ready = state === 'ready'; el.classList.toggle('pl-off', !ready); $('.pl-main', el).classList.toggle('done', ready && pos === END);
+  set($('.pl-rail', el), ready ? rail() : ''); set($('.pl-main>.in', el), !ready ? wait() : pos === END ? finished() : choosing()); set($('.pl-side', el), ready ? side() : ''); set($('.pl-bar', el), ready && pos !== END ? bar() : ''); print(); edges(box('.pl-list'));
+}
+/** another month, or another person: nothing is left open from the one before */
+const settle = () => { how = null; whole = adding = paper = false; more.clear(); pos = placed(); };
+/** where the person was in this month: a finished plan opens as finished */
+const placed = () => { const p = month && mine().planAt?.[month] || 0; return p === END && !total() ? 0 : p; };
+
+// ---------- the whole plan: in the panel, on paper, as text ----------
+const titled = () => `${M.me()}’s ${name()} plan`;
+APP.places.myplan = () => state !== 'ready' ? { title: 'My Plan', html: '' } : ({ title: esc(titled()), tone: 'yours', sub: must(), html: `${total() ? `<div class="pl-do"><button type="button" class="btn main" ${does('planprint')}>Print</button><button type="button" class="btn second" ${does('plancopy')}>Copy as text</button></div>` : ''}${paper ? `<label class="sr" for="pl-text">The plan as text</label><textarea id="pl-text" class="pl-text" readonly>${esc(text())}</textarea>` : ''}${STAGES.map((s, i) => { const l = chosen(s.key);
+  return `<h2 class="p-h">${i + 1}. ${nb(s.name)}</h2>${l.length ? `<ul class="pl-lines">${l.map(c => `<li><div><b>${nb(c.title)}</b><span>${nb(c.short.replace(/\.?$/, '.'))}${builds(c) ? ` <span class="nb">${esc(builds(c))}</span>` : ''}</span></div>${number(c, c.title)}<button type="button" class="pl-x" ${does('plandrop', c.id)} aria-label="${esc(`Remove ${c.title}`)}">${line('close', 24)}</button></li>`).join('')}</ul>` : '<p class="p-none">Nothing picked here yet. That’s OK.</p>'}`; }).join('')}<h2 class="p-h">The goals this builds</h2>${chips()}` });
+const text = () => { const n = perGoal(), out = [`${titled()} (${year()})`, '', `The one must-do: ${plan.must.title.replace(/^./, x => x.toLowerCase())}. ${plan.must.line}`]; STAGES.forEach((s, i) => { const l = chosen(s.key); out.push('', `${i + 1}. ${s.name}`, ...l.length ? l.map(c => `- ${c.title}${c.amount ? ` (${c.amount})` : ''}${goal(c.builds) ? ` [builds: ${goal(c.builds).name}]` : ''}`) : ['- Nothing this month']); });
+  out.push('', 'The goals this builds:', ...plan.goals.map(g => `- ${g.full}: ${n[g.key] ? many(n[g.key], 'pick') : 'nothing yet'}`)); return out.join('\n'); };
+// The paper is always ready behind the page, so the browser's own Print works too. plan.css shows it only when printing, and only while My Plan is open. Many picks go in two columns: any plan stays on one page.
+function print() {
+  let p = $('#pl-paper'); if (!p) { p = document.createElement('div'); p.id = 'pl-paper'; document.body.append(p); } if (state !== 'ready') { set(p, ''); return; } const n = perGoal(); p.className = total() > 10 ? 'dense' : '';
+  set(p, `<h1>${esc(titled())} <span>${year()}</span></h1>${must()}${STAGES.map((s, i) => { const l = chosen(s.key); return `<section><h2>${i + 1}. ${esc(s.name)}</h2>${l.length ? `<ul>${l.map(c => `<li><div><b>${nb(c.title)}</b><small>${nb([c.short.replace(/\.?$/, '.'), builds(c) && `${builds(c)}.`].filter(Boolean).join(' '))}</small></div><span>${esc(c.amount)}</span></li>`).join('')}</ul>` : '<p>Nothing picked here yet.</p>'}</section>`; }).join('')}<section><h2>The goals this builds</h2><div class="pl-five">${plan.goals.map(g => `<div${n[g.key] ? ' class="on"' : ''}><b>${esc(g.name)}</b><span>${esc(g.full)}</span><span>${n[g.key] ? many(n[g.key], 'pick') : 'Nothing yet'}</span></div>`).join('')}</div></section>`);
+}
+addEventListener('beforeprint', () => { if (APP.view === 'plan') print(); });
+
+// The list says that there is more above or below it.
+const edges = l => { if (!l) return; l.classList.toggle('above', l.scrollTop > 2); l.classList.toggle('below', l.scrollTop + l.clientHeight < l.scrollHeight - 2); };
+document.addEventListener('scroll', ev => { if (ev.target.classList?.contains('pl-list')) edges(ev.target); }, true);
+
+// ---------- what a press does ----------
+const top = () => { [box('.pl'), box('.pl-list')].forEach(x => { if (x) x.scrollTop = 0; }); };
+Object.assign(APP.verbs, {
+  planpick: id => { if (offline()) return; const r = rowOf(id), i = idea(id);
+    if (picked(r)) return steady(['planpick', id], () => takeOut([r], 'Taken out of your plan'));
+    const n = r || newRow({ idea_id: i.id }); if (!r) plan.rows.push(n); n.removed_at = null; steady(['planpick', id], () => {}); pop(id); land(id); send(n, { removed_at: null }).catch(failed); },
+  planhow: id => { steady(['planhow', id], () => { how = how === id ? null : id; whole = false; }); if (how) land(id); },
+  planwhole: id => { steady(['planwhole', id], () => { whole = !whole; }); },
+  // The rest of the list appears in its own order, and the keyboard goes to the first idea that was not there before.
+  planmore: () => { const k = STAGES[pos].key, had = $$('#v-plan .pl-row').map(x => x.dataset.id); more.has(k) ? more.delete(k) : more.add(k); show(); const el = $$('#v-plan .pl-row').find(x => !had.includes(x.dataset.id)); if (el) { $('.pl-pick', el).focus({ preventScroll: true }); reveal(el); } else focusOn(['planmore']); },
+  planown: () => { adding = !adding; show(); const f = adding && $('#pl-own'); if (f) { f.focus({ preventScroll: true }); reveal(f.parentElement); } else focusOn(['planown']); },
+  planadd: () => { const f = $('#pl-own'), t = f.value.trim(); if (!t) return f.focus(); if (offline()) return; const k = STAGES[pos].key, g = $('#pl-owng').value, r = newRow({ own_stage: k, own_title: t, own_builds: g || null, created_at: new Date().toISOString() }); plan.rows.push(r); typed(ownKey(k), ''); adding = false; show(); focusOn(['planown']); land(r.id); pop(r.id); APP.say('Added to your plan'); send(r, { removed_at: null }).catch(x => { typed(ownKey(k), t); failed(x); }); },
+  planstage: i => { pos = +i; mine().planAt = { ...mine().planAt, [month]: pos }; saveMine(); how = null; whole = adding = false; show(); top(); focusOn(null); },
+  planmonth: d => { flushAll(); month = moved(month, +d); mine().planMonth = month; saveMine(); settle(); show(); top(); focusOn(['planmonth', String(d)]); },
+  plansee: () => { flushAll(); paper = false; APP.draw(); APP.leaf('myplan'); },
+  planpeek: () => { const s = box('.pl-side'), c = box('.pl'); c.scrollTo({ top: s.offsetTop - 8, behavior: APP.calm.matches ? 'auto' : 'smooth' }); $('button', s).focus({ preventScroll: true }); },
+  // In the panel the next one down takes the keyboard, so that several can be taken out one after another.
+  plandrop: id => { if (offline()) return; const r = rowOf(id); if (!picked(r)) return; const i = $$('#leaf .pl-x').findIndex(x => x.dataset.a === id); takeOut([r], 'Taken out of your plan'); show(); const l = $$('#leaf .pl-x'); (l[Math.min(i, l.length - 1)] || $('#leaf-title')).focus({ preventScroll: true }); },
+  planclear: () => { if (offline()) return; const l = live(); if (!l.length) return; takeOut(l, `${name()} is cleared`); show(); const u = $('#undo [data-do=undo]'); (u || $('#v-plan h1')).focus({ preventScroll: true }); },
+  planprint: () => { print(); window.print(); },
+  plancopy: async () => { try { await navigator.clipboard.writeText(text()); APP.tell('Copied'); } catch { paper = true; show(); const t = $('#pl-text'); if (t) { t.focus(); t.select(); } APP.tell('Your plan is selected. Copy it now'); } },
+  planagain: () => { state = 'none'; show(); },
+});
+// A number is saved when the person stops typing, or leaves the box. Its words stand beside the stage as they are typed.
+document.addEventListener('input', ev => { const e = ev.target; if (e.dataset?.plan !== 'number' || !plan) return; const r = rowOf(e.dataset.a); if (!r) return; r.amount = e.value; $$('#v-plan [data-number]').filter(x => x.dataset.number === e.dataset.a).forEach(x => { x.textContent = e.value; }); later(r); });
+document.addEventListener('focusout', ev => { if (ev.target.dataset?.plan !== 'number' || !plan) return; const r = rowOf(ev.target.dataset.a); if (r) flush(r); if (APP.leafOpen) APP.draw(); });
+document.addEventListener('keydown', ev => { if (ev.key !== 'Enter' || ev.isComposing) return; const k = ev.target.dataset?.plan; if (k === 'own') { ev.preventDefault(); APP.verbs.planadd(); } else if (k === 'number' && APP.phone.matches) ev.target.blur(); });
+APP.views.plan = { draw, scroller, again: () => state === 'ready' ? load(true, true) : true };

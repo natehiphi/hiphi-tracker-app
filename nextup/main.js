@@ -19,6 +19,7 @@ import './people.js';
 import './billpage.js';
 import './issue.js';
 import './letters.js';
+import './plan.js';
 import { load as newBills } from './sort.js';
 import './alerts.js';
 import './help.js';
@@ -35,7 +36,7 @@ async function start() {
   const draw = why => M.refresh(why === 'clock' ? 'clock' : 'poll'), tick = async back => { if (DEMO) return draw('clock'); const r = await look(draw, () => APP.busy(), back); if (r === 'ok') APP.stale(); else if (r === 'stale' && navigator.onLine !== false && Date.now() - looked() > 2.5 * 6e4) APP.stale('The tracker is not answering.', since()); };
   setInterval(() => { if (document.visibilityState === 'visible') tick(false); }, 60e3);
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') tick(true); }); addEventListener('online', () => { APP.offline(false); tick(true); });
-  APP.again = async () => { try { const bad = await again(); M.refresh('poll'); return !bad.length; } catch (e) { console.warn('again:', e?.message || e); return false; } };
+  APP.again = async () => { try { const bad = await again(), plan = await APP.views.plan.again(); M.refresh('poll'); return plan && !bad.length; } catch (e) { console.warn('again:', e?.message || e); return false; } };
   const gone = () => APP.offline(true, since()); addEventListener('offline', gone); if (navigator.onLine === false) gone();
   addEventListener('pagehide', () => { if (DEMO && !APP.fresh) { saveStore(); savePractice(); } }, true);
 }

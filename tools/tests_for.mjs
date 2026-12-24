@@ -34,6 +34,10 @@ const APPS = [
   { app: 'staff v2', own: f => f.startsWith('staff/') || ['staff.html', 'app.js', 'index.html', 'styles.css'].includes(f),
     prefix: 'staff_', smoke: 'staff_flows.py', layout: null,
     shared: ['staff/app.js', 'staff/ui.js', 'staff/data.js', 'staff/model.js', 'staff.html', 'app.js', 'index.html', 'styles.css'] },
+  // Next Up, the team's next app (R-438). Its core is what every one of its screens uses; a screen of its own has the test named after it.
+  { app: 'nextup', own: f => f.startsWith('nextup/') || f === 'nextup.html', prefix: 'nextup_', smoke: 'nextup_smoke.py', layout: null,
+    shared: ['nextup/app.js', 'nextup/main.js', 'nextup/m.js', 'nextup/build.js', 'nextup/act.js', 'nextup/kit.js', 'nextup/can.js', 'nextup/keep.js', 'nextup/practice.js',
+      'nextup/style.css', 'nextup/more.css', 'nextup.html'] },
   // act.html, one bill and one action (R-360): its own small app in one/, with its own test.
   { app: 'act', own: f => f === 'act.html' || f.startsWith('one/'), prefix: 'act_', smoke: 'act_screens.py', layout: null, shared: [] },
   { app: 'public', own: f => f.startsWith('pub/') || /^(track|track-a|public|embed|404)\.html$/.test(f) || f === 'stops.js' || f === 'demo/snapshot.json',
@@ -42,7 +46,7 @@ const APPS = [
       'pub/demo.js', 'pub/start.js', 'track.html', 'stops.js', 'demo/snapshot.json'] },
 ];
 const FROZEN = /^(staff3|staff4)[_/.]/;
-const testApp = t => t.startsWith('act_') ? 'act' : t.startsWith('staff6_') ? 'staff6' : t.startsWith('staff5_') ? 'staff5' : FROZEN.test(t) ? null
+const testApp = t => t.startsWith('nextup_') ? 'nextup' : t.startsWith('act_') ? 'act' : t.startsWith('staff6_') ? 'staff6' : t.startsWith('staff5_') ? 'staff5' : FROZEN.test(t) ? null
   : t.startsWith('staff_') ? 'staff v2' : 'public';
 
 const sh = (cmd, args) => { try { return execFileSync(cmd, args, { cwd: ROOT, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }); } catch { return ''; } };

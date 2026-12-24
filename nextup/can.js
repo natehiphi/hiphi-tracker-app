@@ -1,6 +1,6 @@
 // Next Up: what waits for a change to the database (R-438). One switch for each thing. On in the practice copy, where nothing leaves the browser;
 // off on the real tracker until Nate says yes to its migration. Off never means a dead button: the screen shows today's working way instead.
-import { DEMO } from '../staff6/data.js';
+import { DEMO, S } from '../staff6/data.js';
 export const can = {
   leads: DEMO,      // several people lead one bill. Off: one lead a bill, taken or handed over whole
   words: DEMO,      // a letter's words are read and changed in here. Off: a large button opens its Google Doc, with the facts beside it
@@ -11,4 +11,7 @@ export const can = {
   recall: DEMO,     // a letter sent back can be taken back. Off: the writer was told at once, and the line says so
   onlyMine: DEMO,   // "only bills I lead" for alerts
   reviewersStandIn: DEMO,   // the approver's own testimony goes to the second lookers from the start. Off: to an admin, until six hours before the deadline
+  plan: DEMO,       // My Plan, a coordinator's own plan for the month (R-443). Off: no link in the menu, and #plan opens Next Up
 };
+/** who has a page of their own under My Plan: people marked as coordinators, and admins. In the practice copy only the two that practice.js marks. */
+export const hasPlan = () => can.plan && !!S.me && (S.me.has_plan === true || !DEMO && S.me.is_admin === true);

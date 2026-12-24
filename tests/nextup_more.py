@@ -20,7 +20,7 @@ def small(t, s): return t.pg.evaluate("s => [...document.querySelectorAll(s)].fi
 def menu(p):
     for w, h in ((1440, 900), (1280, 800), (390, 844), (360, 740)):
         t = Page(p, w, h, march=True); tag = f'menu {w}'; pg = t.pg
-        names = pg.eval_on_selector_all('nav>a, nav>button', 'l => l.map(a => a.textContent.trim())'); ok(names == ['Next Up', 'Week', 'Ahead', 'Bills', 'More'], f'{tag}: five places', names)
+        names = pg.eval_on_selector_all('nav>a, nav>button', 'l => l.filter(a => a.getClientRects().length).map(a => a.textContent.trim())'); ok(names == ['Next Up', 'Week', 'Ahead', 'Bills', 'More'], f'{tag}: five places', names)
         pg.click('#more'); pg.wait_for_timeout(400); items = pg.eval_on_selector_all('#more-menu>* b', 'l => l.map(a => a.textContent)')
         ok(items == ['Legislators', 'Committees', 'Capitol words and dates'] and pg.get_attribute('#more', 'aria-expanded') == 'true', f'{tag}: More holds three things', items); t.shot(f'more-{w}')
         inside = pg.evaluate("() => { const r = document.querySelector('#more-menu').getBoundingClientRect(); return [r.left >= 0, r.right <= innerWidth, r.top >= 0, r.bottom <= innerHeight, document.documentElement.scrollWidth <= innerWidth]; }"); ok(all(inside), f'{tag}: the menu is wholly on the screen', inside)
