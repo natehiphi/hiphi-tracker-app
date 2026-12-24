@@ -330,6 +330,9 @@ jobs:
       - name: "Next Up: the practice weeks, the start page and how the week went (R-440)"
         if: ${{ !cancelled() && matrix.shard == 2 }}
         run: python3 tests/nextup_weekend.py
+      - name: "Next Up: what the first practice week showed, and who may take over the admin's work (R-440)"
+        if: ${{ !cancelled() && matrix.shard == 8 }}
+        run: python3 tests/nextup_week1.py http://127.0.0.1:8833
       - name: "staff8: alerts and help (R-432)"
         if: ${{ !cancelled() && matrix.shard == 5 }}
         run: python3 tests/staff8_alerts_help.py http://127.0.0.1:8833

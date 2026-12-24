@@ -195,7 +195,7 @@ function jobsOf(bills, hearings) {
     if (hand && !j.done && !j.late) { const t = toT(handTime(toMs(j.cap), hand)); if (t > T0) j.team = t; else if (up < t) { const came = j.kind === 'fix' ? j.comment?.at : j.kind === 'approve' ? toT(j.d?.submitted_at) : j.kind === 'second' ? toT(j.d?.approved_at) : null; j.behind = true; j.missed = came > t ? null : t; } }
     if (j.late && !j.done && hand && up < dl) j.behind = true;                      // the Capitol's own deadline has passed, and it is still taken until the hearing
     if (!j.done && kind === 'file' && j.cap - T0 < 2 && j.cap > T0) j.behind = false;
-    j.any = !j.done && j.ids.length > 1; j.by = j.byId ? nameOfId(j.byId) : j.ids.length ? nameOfId(j.ids[0]) : b.leads[0] || null; j.nudged = store.nudged[j.id] === kind; out.push(j); return j;
+    j.any = !j.done && j.ids.length > 1; j.by = j.byId ? nameOfId(j.byId) : j.ids.length ? nameOfId(j.ids[0]) : b.leads[0] || null; const nu = store.nudged[j.id]; j.nudged = nu && nu.kind === kind ? nu.who.map(nameOfId) : null; out.push(j); return j;
   };
   const upOf = new Map(); hearings.filter(h => !h.cancelled).forEach(h => h.rows.forEach(r => { if (!upOf.has(r.bill_id)) upOf.set(r.bill_id, []); upOf.get(r.bill_id).push([h, r]); }));
   bills.forEach(b => {

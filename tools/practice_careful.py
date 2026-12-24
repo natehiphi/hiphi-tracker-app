@@ -1,6 +1,6 @@
 # The careful run (R-440): a program plays all twelve people through a practice week of Next Up by pressing the real buttons, then compares what was on
 # their screens, and what got filed, with a separate count made from the raw data (tools/practice_expect.mjs).
-#   python3 tools/practice_careful.py --week=2026-02-09 [--stops=2] [--cover] [--out=FOLDER]     one week. The three weeks can run side by side.
+#   python3 tools/practice_careful.py --week=2026-02-09 [--stops=2] [--cover[=JN]] [--out=FOLDER]     one week. The three weeks can run side by side.
 #   python3 tools/practice_careful.py --report=FOLDER [--week=...]                               the comparison again, from what a run saved
 # No database and nothing sent anywhere: a shared practice record on 127.0.0.1 (tools/practice_share.mjs), nobody played. window.__nextup.M is only READ,
 # to know what is on a list and what is saved; everything is DONE with the screen's own buttons. Position and lead choices are left, and counted.
@@ -158,8 +158,8 @@ class Run:
         return {'who': pg.who, 'stop': s.stop, 'at': pg.evaluate('new Date().toISOString()'), 'said': said.inner_text() if said.count() else '', 'text': text, 'lines': l}
 
     def cover(s, pages):
-        """March with --cover: somebody who may takes over what is on the list of whoever is away, with the screen's own control"""
-        away = [w for w in s.away if w in pages]; taker = pages.get('KR')
+        """March with --cover (Kris) or --cover=JN: somebody who may takes over what is on the list of whoever is away, with the screen's own control"""
+        away = [w for w in s.away if w in pages]; taker = pages.get(OPT['cover'] if isinstance(OPT.get('cover'), str) and OPT['cover'] in pages else 'KR')
         if not away or not taker: return 0
         theirs = []
         for w in away:
@@ -177,7 +177,7 @@ class Run:
             person = taker.locator(f'[data-do=leaf][data-a="person"][data-b="{name}"]:visible')
             if person.count(): person.first.click(); s.calm(taker)
             btn = taker.locator(f'[data-do=takeover][data-a="{j["id"]}"]:visible')
-            if btn.count(): btn.first.click(); s.calm(taker); n += 1; s.presses.append({'week': s.week, 'stop': s.stop, 'who': 'KR', 'bill': j['bill'], 'committee': j['committee'], 'kind': j['kind'], 'button': 'Do it yourself', 'result': 'done'})
+            if btn.count(): btn.first.click(); s.calm(taker); n += 1; s.presses.append({'week': s.week, 'stop': s.stop, 'who': taker.who, 'bill': j['bill'], 'committee': j['committee'], 'kind': j['kind'], 'button': 'Do it yourself', 'result': 'done'})
             else: s.fault(taker, j, 'no control found to take this over from the person who is away', taker.locator('body').inner_text()[:400])
             s.home(taker)
         return n

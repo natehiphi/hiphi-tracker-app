@@ -136,6 +136,10 @@ export const canGive = j => j.kind !== 'no' && (can.give || M.asking(j) || j.kin
 /** A teammate's job, done by you. Practice: it is yours now. The real tracker has no place to say so, so it stands in both your lists, and the line says that. */
 export async function take(id) {
   const j = job(id), was = M.holder(j); if (!M.canTake(j)) stop(`${j.bill}: this one cannot be taken over.`); const e = { job: id, bill: j.bill, kind: 'take', on: `d:${j.d?.id || id}` };
+  // The admin's: the whole bill, and whoever takes it leads it. Testimony the admin sent themself would still come back to them, so that job is taken on as well.
+  if (M.adminJob(j)) { const l = await lead(j.bill, M.me(), true), sent = j.d?.submitted_by && j.ids.includes(j.d.submitted_by) && /^(fix|file|late)$/.test(j.kind), g = !sent ? null : can.give ? await give(id, M.me()) : null, o = own();
+    if (sent && !g) { (o.cover = o.cover || {})[id] = j.kind; saveMine(); }
+    return { ...e, ...l, back: async () => { if (g) await g.back(); else if (sent) { delete own().cover?.[id]; saveMine(); } await l.back(); } }; }
   if (can.give) { const g = await give(id, M.me()); return { ...e, say: `${j.bill} is with you now`, back: g.back }; }
   const o = own(); (o.cover = o.cover || {})[id] = j.kind; saveMine(); return { ...e, say: `${j.bill} is in your Next Up on this device. ${was} still ${/ or /.test(was) ? 'have' : 'has'} it too`, back: async () => { delete own().cover[id]; saveMine(); } };
 }
@@ -162,13 +166,14 @@ const leadsBack = async (b, left, was) => { const l = await leadRows(b); if (!al
 const leadsNow = async b => { if (!DEMO) { const l = await leadRows(b), had = b.leadIds; if (!alike(l, db.assignments[b.id] || [])) { db.assignments[b.id] = l; stop(`${b.number}: ${l.length ? `${M.list(l.map(nameOfId))} took the lead` : 'it has no lead any more, since'} a moment ago. Nothing was changed.`); } return had; } return b.leadIds; };
 const setLeadsHere = (b, l) => { db.assignments[b.id] = l; saveStore(); };
 // instead: whoever leads it now hands it over. Otherwise, where several can lead, they lead it together.
+const mayLead = b => { if (!M.mayLead(b)) stop(`${b.number}: only ${M.covers().join(', ').replace(/, ([^,]*)$/, ' or $1')} can take it over from ${M.list(b.leads)}.`); };
 export async function lead(n, who, instead) {
-  const b = M.bill(n), id = idOf(who || M.me()), was = (await leadsNow(b)).slice(), you = id === meId(), too = can.leads && was.length && !instead;
+  mayLead(M.bill(n)); const b = M.bill(n), id = idOf(who || M.me()), was = (await leadsNow(b)).slice(), you = id === meId(), too = can.leads && was.length && !instead;
   if (can.leads) { const f = db.follows.has(b.id); setLeadsHere(b, instead ? [id] : was.concat(id)); return { bill: n, led: true, on: `l:${b.id}`, say: `${you ? 'You lead' : `${who} leads`} ${n}${too ? ' too' : was.length ? `, not ${M.list(was.map(nameOfId))}` : ''}`, back: async () => { setLeadsHere(b, was); if (f) db.follows.add(b.id); } }; }
   await putLeads(b, [id]); return { bill: n, led: true, on: `l:${b.id}`, say: `${you ? 'You lead' : `${who} leads`} ${n}${was.length ? `, not ${M.list(was.map(nameOfId))}` : ''}`, gone: DEMO || you ? null : already(who), back: () => leadsBack(b, [id], was) };
 }
 export async function unlead(n, who) {
-  const b = M.bill(n), id = idOf(who || M.me()), was = (await leadsNow(b)).slice(), you = id === meId(), rest = was.filter(x => x !== id), say = `${you ? 'You no longer lead' : `${who} no longer leads`} ${n}`;
+  mayLead(M.bill(n)); const b = M.bill(n), id = idOf(who || M.me()), was = (await leadsNow(b)).slice(), you = id === meId(), rest = was.filter(x => x !== id), say = `${you ? 'You no longer lead' : `${who} no longer leads`} ${n}`;
   if (can.leads) { setLeadsHere(b, rest); return { bill: n, led: true, on: `l:${b.id}`, say, back: async () => setLeadsHere(b, was) }; }
   await putLeads(b, rest); return { bill: n, led: true, on: `l:${b.id}`, say: rest.length ? say : `${say}. It has no lead now`, gone: DEMO || you ? null : already(who), back: () => leadsBack(b, rest, was) };
 }
@@ -181,8 +186,8 @@ export async function going(h, on) {
 }
 export const nudgedBy = who => how(who, 'chat');
 /** the words of a nudge. They are shown before it goes, and these are what goes. */
-export const nudgeSays = j => { const who = M.others(j)[0], a = M.personOf(who); return `@${String(a?.full_name || who).split(' ')[0]} ${j.kind === 'approve' && j.d?.submitted_by === meId() ? 'please approve my testimony' : M.lowTitle(j)}: ${j.bill}, ${j.b.name}. ${M.left(j.cap)}.`.replace(/\.\.$/, '.'); };
-export async function nudge(id) { const j = job(id), who = M.others(j)[0], m = await DB.sendMessage(j.b.id, nudgeSays(j)); store.nudged[id] = j.kind; saveStore(); return { job: id, bill: j.bill, on: `m:${m.id}`, say: nudgedBy(who) ? `${who} was sent a message about ${j.bill}` : `Your message to ${who} is on ${j.bill}. Their alerts for messages are off`, back: DEMO ? async () => { await DB.deleteMessage(m); delete store.nudged[id]; saveStore(); } : null }; }
+export const nudgeSays = (j, to) => { const who = to || M.others(j)[0], a = M.personOf(who); return `@${String(a?.full_name || who).split(' ')[0]} ${j.kind === 'approve' && j.d?.submitted_by === meId() ? 'please approve my testimony' : M.lowTitle(j)}: ${j.bill}, ${j.b.name}. ${M.left(j.cap)}.`.replace(/\.\.$/, '.'); };
+export async function nudge(id, to) { const j = job(id), who = to || M.others(j)[0], m = await DB.sendMessage(j.b.id, nudgeSays(j, who)), was = store.nudged[id]; store.nudged[id] = { kind: j.kind, who: (was?.kind === j.kind ? was.who : []).concat(idOf(who)) }; saveStore(); return { job: id, bill: j.bill, on: `m:${m.id}`, say: nudgedBy(who) ? `${who} was sent a message about ${j.bill}` : `Your message to ${who} is on ${j.bill}. Their alerts for messages are off`, back: DEMO ? async () => { await DB.deleteMessage(m); if (was) store.nudged[id] = was; else delete store.nudged[id]; saveStore(); } : null }; }
 export const open = id => M.pick(id);
 // A line is set aside whole: its other bills do not come up in its place.
 export function notNow(id) { const o = own(), j = job(id), was = o.put.slice(), all = M.lineOfJob(id).map(x => x.id), ids = all.length ? all : [id]; o.put = o.put.filter(x => !ids.includes(x)).concat(ids); saveMine(); return { notNow: true, job: id, bill: j.bill, on: 'put', say: `${j.bill}, not now`, back: async () => { o.put = was; saveMine(); } }; }
@@ -297,7 +302,8 @@ export async function stance(n, leg, v) { const b = M.bill(n), l = M.legislator(
 const OUT = 'Taken off the bill. People may already have it';
 export async function tell(n, text) { const b = M.bill(n), m = await DB.sendMessage(b.id, text), to = M.namedIn(text).filter(p => p !== M.me()); saveStore(); return { bill: n, message: String(m.id), on: `m:${m.id}`, say: to.length ? DEMO || to.every(p => how(p, 'chat')) ? `${M.list(to)} will see it` : `Your message is on ${n}. ${M.list(to.filter(p => !how(p, 'chat')))} ${to.filter(p => !how(p, 'chat')).length > 1 ? 'have' : 'has'} alerts for messages off` : `Message left on ${n}`, gone: DEMO ? '' : OUT, back: async () => { await DB.deleteMessage(m); saveStore(); } }; }
 export async function untell(id) { const t = M.state().messages.find(x => x.id === String(id)) || stop('That message is not there any more.'); await DB.deleteMessage(t.raw); saveStore(); return { bill: t.bill, on: `m:${id}`, say: DEMO ? 'Message taken back' : OUT, back: DEMO ? async () => { (db.messages[t.billId] = db.messages[t.billId] || []).push(t.raw); saveStore(); } : null }; }
-export async function seen(n) { const l = M.unread().filter(t => t.bill === n); if (!l.length) return; await DB.markChatSeen(l[0].billId).catch(() => {}); saveStore(); M.refresh('own'); }
+export async function seen(n) { const l = M.unread().filter(t => t.bill === n); if (!l.length) return; await DB.markChatSeen(l[0].billId).catch(() => {}); if (DEMO) (store.read[`chat-${l[0].billId}`] ||= {})[meId()] = l[0].raw.created_at; saveStore();      // the practice copy forgets what was read at each new stop, unless its own store has it
+  M.refresh('own'); }
 
 // ---------- issues: the team's own talking points, in the order they are said (five at most, 200 letters each: the database's rule) ----------
 export const POINTS = { most: 5, long: 200 }, WAITS = 'It waits for an admin to say yes';
