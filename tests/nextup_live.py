@@ -200,6 +200,18 @@ def own_sent(p):
         ok(len(looks) > 0 and 'already told' in s and all((n in s) != other for n in looks), 'own: ' + ('with a second approver the second lookers are not named' if other else 'Undo names the second lookers, who were told'), [looks, s]); t.done('own')
 
 @test
+def own_read(p):
+    """the approver's own testimony, days before its deadline, is on a second looker's list and their Approve is saved; a teammate's is not on it, nor is it theirs to approve"""
+    def setup(rec, who):
+        quiet(rec); rec.me.update(is_admin=False, can_approve=False, is_reviewer=True)
+        for a in rec.data['advocates']:
+            if a['id'] != rec.me['id']: a.update(can_approve=a['initials'] == 'KR')
+        b = fresh(rec); s = by(rec, who)['id']; lead(rec, b, s); return draft(rec, b, hearing(rec, b), 'review', submitted_by=s, submitted_at=after(hours=-2))
+    t = Page(p, setup=lambda rec: setup(rec, 'KR')); s = t.text(); ok('Approve Kris' in s, "own: a second looker is asked to approve the approver's own", s[:300]); t.shot('own-read')
+    t.press('#v-next-up .open [data-do=main]', 1600); c = t.rec.rpc_calls('testimony_transition'); ok(len(c) == 1 and c[0]['body'].get('p_action') == 'approve' and c[0]['body'].get('p_draft') == t.x['id'], 'own: their Approve is saved', c or t.said()); t.done('own read')
+    t = Page(p, setup=lambda rec: setup(rec, 'KV')); s = t.text(); may = t.pg.evaluate("() => { const M = window.__nextup.M; return M.state().jobs.filter(j => j.kind === 'approve').map(j => [M.has(j), M.may(j)]); }"); ok('Approve Kevin' not in s and may == [[False, False]], "own: a teammate's is still the approver's", [may, s[:300]]); t.done('own read, a teammate')
+
+@test
 def fix_again(p):
     """sending a fixed letter clears the approver's words in the tracker, so nothing offers to take that back"""
     def setup(rec): quiet(rec); b = fresh(rec); lead(rec, b, rec.me['id']); h = hearing(rec, b); return b, draft(rec, b, h, 'draft', review_note='Say what it costs.', submitted_by=rec.me['id'])
@@ -694,7 +706,7 @@ def phone_in_sight(p):
     t = Page(p, 390, 844, setup=setup, march=True); l = t.pg.locator('#v-next-up .nx-rows [data-do=nx-open]:visible, #v-next-up .nx-side [data-do=nx-open]:visible'); l.last.scroll_into_view_if_needed(); l.last.click(); t.pg.clock.run_for(1500); t.pg.wait_for_timeout(300); s = t.pg.evaluate(IN_SIGHT); ok(s['h1'], 'phone: the job that was opened stands under the header', s)
     b = t.pg.locator('#v-next-up .open [data-do=notnow]'); b.scroll_into_view_if_needed(); b.click(); t.pg.clock.run_for(1500); t.pg.wait_for_timeout(300); s = t.pg.evaluate(IN_SIGHT); ok(s['h1'] and s['undo'], 'phone: after Not now the next job and Undo are both in sight', s); t.shot('phone-not-now'); t.done('phone in sight')
 
-GROUPS = [['own_sent', 'early_undo', 'late_and_waiting'], ['newest_first', 'hawaii_in_a_point'], ['saved_while_reading'], ['save_hangs', 'last_years_chair'], ['ask_given_meanwhile', 'hearings_as_they_come'], ['opening_week', 'new_chairs', 'not_filed_after_all', 'which_chair_said_no'], ['for_a_teammate'], ['past_week'], ['a_point_of_the_bill', 'your_own_letter'], ['nobody_writes', 'phone_in_sight'], ['this_choice_only', 'only_what_was_mailed'], ['refusal_says_why', 'take_it_back', 'back_from_second', 'plain_sign_in', 'given_and_back', 'nudge_shows_its_words', 'who_said_who_filed', 'this_session_only', 'reload_while_waiting'], ['off_season', 'file_it', 'write_and_send', 'fix_again', 'sort_new_bills'], ['approve', 'other_side', 'who_is_going', 'approve_yes', 'choose_position', 'alerts', 'talking_point'], ['take_a_lead', 'note_and_message', 'somebody_was_first', 'answer_lost', 'save_fails', 'offline'], ['december_wide', 'signed_out'], ['undo_leaves_theirs', 'undo_leaves_the_lead', 'points_together'], ['cannot_read', 'cannot_read_phone', 'alerts_off', 'not_filed_line'], ['march_wide'], ['march_phone'], ['december_phone', 'sort_is_quiet_when_over'], ['january_wide', 'ask_for_hearings', 'tell_the_team', 'follow_and_stand']]   # to run side by side
+GROUPS = [['own_sent', 'own_read'], ['early_undo', 'late_and_waiting'], ['newest_first', 'hawaii_in_a_point'], ['saved_while_reading'], ['save_hangs', 'last_years_chair'], ['ask_given_meanwhile', 'hearings_as_they_come'], ['opening_week', 'new_chairs', 'not_filed_after_all', 'which_chair_said_no'], ['for_a_teammate'], ['past_week'], ['a_point_of_the_bill', 'your_own_letter'], ['nobody_writes', 'phone_in_sight'], ['this_choice_only', 'only_what_was_mailed'], ['refusal_says_why', 'take_it_back', 'back_from_second', 'plain_sign_in', 'given_and_back', 'nudge_shows_its_words', 'who_said_who_filed', 'this_session_only', 'reload_while_waiting'], ['off_season', 'file_it', 'write_and_send', 'fix_again', 'sort_new_bills'], ['approve', 'other_side', 'who_is_going', 'approve_yes', 'choose_position', 'alerts', 'talking_point'], ['take_a_lead', 'note_and_message', 'somebody_was_first', 'answer_lost', 'save_fails', 'offline'], ['december_wide', 'signed_out'], ['undo_leaves_theirs', 'undo_leaves_the_lead', 'points_together'], ['cannot_read', 'cannot_read_phone', 'alerts_off', 'not_filed_line'], ['march_wide'], ['march_phone'], ['december_phone', 'sort_is_quiet_when_over'], ['january_wide', 'ask_for_hearings', 'tell_the_team', 'follow_and_stand']]   # to run side by side
 if __name__ == '__main__':
     if '--groups' in sys.argv: print('\n'.join(','.join(g) for g in GROUPS)); assert sorted(sum(GROUPS, [])) == sorted(T), 'a test is in no group'; sys.exit(0)
     with sync_playwright() as p:

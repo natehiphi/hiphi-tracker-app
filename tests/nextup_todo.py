@@ -66,6 +66,20 @@ def admin_approves(p):
     t.press('#v-bill .bp-move [data-do=job]'); ok('Approve Kevin’s testimony' in t.text() and t.pg.locator('#v-next-up .open [data-do=main]').count() == 1, 'and it opens in Next Up', t.text()[:200]); t.done('admin approves')
 
 @test
+def approver_own(p):
+    """the approver's own testimony, a day before its deadline: Jess and Jaylen each press Approve or ask for a change, and it is done, not refused; a teammate's is still refused them that early (migration 212)"""
+    def sent(who):
+        t = Practice(p, 'KR'); t.go('next-up', 'dd10'); t.press('#v-next-up .open [data-do=finish]', 1500)
+        t.pg.goto('about:blank'); t.pg.goto(f'{BASE}/nextup.html?demo=1&as={who}', wait_until='load', timeout=30000); t.pg.wait_for_function("document.documentElement.dataset.ready === '1'", timeout=30000); t.pg.wait_for_timeout(900)
+        left = t.js("const j = M.anyJob('dd10'); return j && j.kind === 'approve' && j.d.submitted_by !== M.meId() ? (new Date(j.h.testimony_deadline) - Date.now()) / 36e5 : null"); ok(left and left > 6, f'{who}: it waits for them, more than six hours ahead', left); return t
+    row = "const {S} = await import('/staff6/data.js'); const d = Object.values(S.drafts).flat().find(x => x.id === 'dd10'); return [d.status, d.approved_by === S.me.id, d.review_note]"
+    get = lambda t: t.pg.evaluate('async () => { ' + row + ' }')
+    for who in ('JN', 'JS'):
+        t = sent(who); t.go('next-up', 'dd10'); t.press('#v-next-up .open [data-do=main]', 1500); g = get(t); ok(g[0] in ('second_review', 'approved') and g[1], f'{who}: Approve is done', [g, t.text('#undo'), t.text()[:300]]); t.done(f'{who} approves')
+        t = sent(who); t.go('next-up', 'dd10'); t.press('#v-next-up .open [data-do=nx-change], #v-next-up .open button.second', 500); t.pg.locator('#v-next-up .open textarea').fill('Shorter, please'); t.press('#v-next-up .open .btn.main', 1500); g = get(t); ok(g[0] == 'draft' and g[2] == 'Shorter, please', f'{who}: a change is asked for', g); t.done(f'{who} asks for a change')
+        t = Practice(p, who); r = t.pg.evaluate("""async () => { const { S, demoTransition } = await import('/staff6/data.js'), kv = S.advocates.find(a => a.initials === 'KV'), d = { ...Object.values(S.drafts).flat().find(x => x.id === 'dd10'), status: 'review', submitted_by: kv.id }; try { demoTransition(d, 'approve'); return 'approved'; } catch (e) { return e.message; } }"""); ok('6 hours before' in r, f"{who}: a teammate's is still refused that early", r); t.done(f'{who} and a teammate')
+
+@test
 def no_testimony(p):
     for size in (LAPTOP, PHONE):
         t = Practice(p, 'KR', size); j = t.js("const j = M.state().jobs.find(j => !j.done && j.kind === 'write' && j.ids.includes(M.meId())); return j && {id:j.id, bill:j.bill, row:j.h.id}")
@@ -111,8 +125,8 @@ def about(l): return [x for x in l if x['bill'] == 'HB 1732']
 def own_testimony(p):
     def setup(rec):
         quiet(rec); b = fresh(rec); kr = by(rec, 'KR'); lead(rec, b, kr['id']); draft(rec, b, hearing(rec, b), 'review', submitted_by=kr['id'], submitted_at=after(hours=-2)); return b
-    for who, want in (('nate@example.test', True),):
-        t = Page(p, setup=setup, email=who); l = mine(t); ok([x['kind'] for x in l] == ['approve'] and l[0]['title'].startswith('Approve '), 'live: the approver’s own testimony goes to an admin, until the database allows the second lookers', l); t.done('own testimony')
+    t = Page(p, setup=setup); l = mine(t); j = t.pg.evaluate("() => { const M = window.__nextup.M; return M.state().jobs.filter(j => j.kind === 'approve').map(j => ({ may: M.may(j), has: M.has(j), who: j.ids.map(M.nameOfId || String) })); }")
+    ok(not l and len(j) == 1 and j[0]['may'] and not j[0]['has'], 'live: the approver’s own testimony is on the second lookers’ list, not on an admin’s, who may still approve it (migration 212)', [l, j]); t.done('own testimony')
 
 @test
 def no_lead(p):
