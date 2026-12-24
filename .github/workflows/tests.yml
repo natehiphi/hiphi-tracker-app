@@ -321,6 +321,9 @@ jobs:
       - name: "Next Up: the practice weeks, what each stop knows, no browser (R-440)"
         if: ${{ !cancelled() && matrix.shard == 3 }}
         run: node tests/nextup_weeks_test.mjs
+      - name: "Next Up: the careful run's own count of what should have been seen, no browser (R-440)"
+        if: ${{ !cancelled() && matrix.shard == 3 }}
+        run: node tests/nextup_careful_test.mjs
       - name: "Next Up: the practice weeks, moving on, the teammates and the shared record (R-440)"
         if: ${{ !cancelled() && matrix.shard == 3 }}
         run: python3 tests/nextup_weeks.py
