@@ -1,10 +1,10 @@
 // Next Up: what is kept outside the database.
 //   mine   this person's own small things on this device: what they set aside today, which email was opened, words typed and not sent yet
-//   store  the practice copy's own store, for what the database cannot hold yet (can.js): a letter's words, who began a job, a day a chair named.
+//   store  the practice copy's own store, for what the database cannot hold yet (can.js): a letter's words, who began a job.
 //          It lives beside the practice copy's other changes, in this tab, and is empty on the real tracker.
 import { S, DEMO, savePractice, allRows } from '../staff6/data.js';
 const K = 'nextup_practice', read = (s, k) => { try { return JSON.parse(s.getItem(k) || 'null'); } catch { return null; } }, write = (s, k, v) => { try { s.setItem(k, JSON.stringify(v)); } catch { /* a full or blocked store: kept for this visit only */ } };
-const EMPTY = { words: {}, read: {}, note: {}, begun: {}, given: {}, early: {}, promised: {}, nudged: {}, alerts: {}, wrote: {}, stands: {}, sorted: {}, added: {}, removed: {}, queue: {}, plans: {} };
+const EMPTY = { words: {}, read: {}, note: {}, begun: {}, given: {}, early: {}, nudged: {}, alerts: {}, wrote: {}, stands: {}, sorted: {}, added: {}, removed: {}, queue: {}, plans: {} };
 export const store = Object.assign(JSON.parse(JSON.stringify(EMPTY)), DEMO ? read(sessionStorage, K) : null);
 // A bill put on the list in practice is kept whole, as it is now: the snapshot does not have it.
 export const saveStore = () => { if (!DEMO) return; Object.keys(store.added).forEach(id => { const b = (S.bills || []).find(x => x.id === id); if (b) store.added[id] = b; }); write(sessionStorage, K, store); savePractice(); };

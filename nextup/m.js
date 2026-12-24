@@ -64,7 +64,7 @@ export const tellFirst = b => [b.ask?.byId && active(b.ask.byId) ? nameOfId(b.as
 export const canSelf = j => !!j && j.kind === 'approve' && !!j.alsoOwn && !has(j) && may(j) && j.d?.submitted_by === meId();
 export const canRecall = j => !!j && /^(approve|second)$/.test(j.kind) && !!j.d && /^(review|second_review)$/.test(j.d.status) && j.d.submitted_by === meId();
 /** who files a letter once it is approved, while others still read it */
-export const filesNext = j => { if (!j || !/^(approve|second)$/.test(j.kind) || !j.d) return null; const g = can.give && store.given['next:' + j.d.id], id = g ? g.to : filerOf(j.d); return id ? nameOfId(id) : null; };
+export const filesNext = j => { if (!j || !/^(approve|second)$/.test(j.kind) || !j.d) return null; const g = can.fileNext && store.given['next:' + j.d.id], id = g ? g.to : filerOf(j.d); return id ? nameOfId(id) : null; };
 export const readers = j => { const l = reads({ ...(j.d || {}), submitted_by: j.ids[0] }, null).map(nameOfId); return any((l.includes(me()) ? ['you'] : []).concat(l.filter(p => p !== me()))); };
 
 // ---------- the kinds of job, in the words the screens use ----------
@@ -315,9 +315,12 @@ export const plain = s => String(s ?? '').toLowerCase().normalize('NFD').replace
 const saysOf = l => plain(`${l.name} ${l.name.replace('Sen.', 'Senator').replace('Rep.', 'Representative')} ${l.chamber} district ${l.district} ${l.island} ${l.town} ${l.on.map(c => `${cm(c).name} ${c}`).join(' ')} ${l.chairs ? 'chairs chair' : ''} ${notesAbout(t => t.leg === l.id).map(t => `${t.text} ${t.bill || ''}`).join(' ')}`);
 export function findLegs(chamber, q) { const w = plain(q || '').split(/\s+/).filter(x => x && !/^(the|a|an|of|on|from|for|in|and|who|is|sits?|chairs?|committee|district)$/.test(x) || /^\d+$/.test(x)); return legs().filter(l => (!chamber || l.chamber === chamber) && (!w.length || (t => w.every(x => t.includes(x)))(saysOf(l)))).sort((a, b) => a.sort.localeCompare(b.sort)); }
 export const notesAbout = f => S.notes.filter(f).sort((a, b) => b.at - a.at || b.made - a.made), notesOn = n => { const b = row(n), ch = chairsOf(b); return notesAbout(t => t.bill === b.number || (!t.bill && ch.includes(t.leg))); };
-export const noteBy = t => `${t.who === me() ? 'You' : t.who}, ${dayOf(t.at) >= -1 ? day(t.at) : date(t.at)}`;
+export const noteBy = t => `${talkers(t.inIt)}, ${dayOf(t.at) >= -1 ? day(t.at) : date(t.at)}${t.inIt.includes(t.whoId) ? '' : `. ${big1(youOr(t.whoId))} wrote it down`}${t.edited == null ? '' : `. Changed ${dayOf(t.edited) >= -1 ? day(t.edited) : date(t.edited)}`}`;
 /** a note can be put right: always in the practice copy, for ten minutes on the real tracker, and only by whoever wrote it */
 export const canEditNote = t => t.whoId === meId() && (can.notes || now() - t.made < 10 / 60);
+/** who of us was in the talk, in words; written down by somebody who was not there, that is said too. edited: the tracker marks a corrected note */
+const youOr = id => id === meId() ? 'you' : nameOfId(id), big1 = s => s.charAt(0).toUpperCase() + s.slice(1);
+export const talkers = ids => big1(list([...ids].sort((a, b) => (b === meId()) - (a === meId())).map(youOr)));
 
 // ---------- issues ----------
 /** yours: a bill you lead or follow, or one where work is truly yours (approving, a second look) */

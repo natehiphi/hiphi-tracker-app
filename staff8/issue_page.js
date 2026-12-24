@@ -218,7 +218,7 @@ const snap = b => ({ owner: (S.assignments[b.id] || []).slice(), tp: b.talking_p
 // by taking the bill off again, so Undo writes the old values back. A bill on the public site holds a non-admin's change to its points for an
 // admin (data.js HELD_COLS), so the copy cannot be taken back then: restore answers true and the toast says so (staff7 restore).
 async function restore(b, s, me) {
-  if ((S.assignments[b.id] || []).join() !== s.owner.join()) await DB.setOwner(b.id, s.owner[0] || null);
+  if ((S.assignments[b.id] || []).join() !== s.owner.join()) await DB.setOwner(b.id, s.owner[0] || null, 'all');
   if (same(b.talking_points, s.tp)) return false;
   if (!me?.is_admin && isLiveBill(b)) return true;
   await DB.updateBill(b.id, { talking_points: s.tp, talking_points_edited_at: s.at });

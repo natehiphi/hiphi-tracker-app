@@ -576,9 +576,9 @@ async function saveCell(field, id, val, cellSel) {
   bl().edited = true;
   try {
     if (field === 'own') {
-      const prev = (S.assignments[id] || [])[0] || null;
-      await DB.setOwner(id, val === 'none' ? null : val); repaint(cellSel);
-      toast(said, { undo: async () => { await DB.setOwner(id, prev); repaint(cellSel); } });
+      const back = await DB.setOwner(id, val === 'none' ? null : val); repaint(cellSel);
+      const still = val === 'none' && (S.assignments[id] || [])[0];
+      toast(still ? `${billSay(b)}: ${wordOf(field, still)} is still an owner` : said, { undo: async () => { await back(); repaint(cellSel); } });
     } else {
       const prev = b.position ?? null;
       await DB.updateBill(id, { position: val }); repaint(cellSel);

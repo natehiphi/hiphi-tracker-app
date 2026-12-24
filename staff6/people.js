@@ -293,7 +293,7 @@ async function handOver(a, el, { keep = false } = {}) {
     for (const p of parts) {
       if (p.kind === 'bills') {
         for (const b of p.items) { const was = [...(S.assignments[b.id] || [])], keep = advocate(was.find(id => id !== a.id && live(advocate(id)))), to = keep || p.to;
-          await DB.setOwner(b.id, to?.id || null); undo.push(() => DB.setOwner(b.id, was[0] || null)); give(to, '', b); }
+          undo.push(await DB.setOwner(b.id, to?.id || null, a.id)); give(to, '', b); }
         give(p.to, `${plural(p.items.length, 'bill')}${p.num && p.num !== 'no coalition' ? ` (${p.num})` : ''}`);
       } else if (p.kind === 'coalition') { const c = p.items[0], was = c.owner_id;
         await DB.saveCampaign(c.id, { owner_id: p.to?.id || null }); undo.push(() => DB.saveCampaign(c.id, { owner_id: was })); give(p.to, `the ${c.name} coalition`);

@@ -1,15 +1,17 @@
 // Next Up: what waits for a change to the database (R-438). One switch for each thing. On in the practice copy, where nothing leaves the browser;
-// off on the real tracker until Nate says yes to its migration. Off never means a dead button: the screen shows today's working way instead.
+// on the real tracker only once its migration is applied AND what it saves is connected and tested. Off never means a dead button: the screen shows today's working way instead.
+// true: connected on 24 Dec 2026 to migrations 213 to 217 (tests/nextup_connect.py).
 import { DEMO, S } from '../staff6/data.js';
 export const can = {
-  leads: DEMO,      // several people lead one bill. Off: one lead a bill, taken or handed over whole
+  leads: true,      // several people lead one bill (bill_assignments, 213). Off: one lead a bill, taken or handed over whole
   words: DEMO,      // a letter's words are read and changed in here. Off: a large button opens its Google Doc, with the facts beside it
-  begin: DEMO,      // the first of several leads to start a job has it. Off: it stays with all of them until it is done
-  give: DEMO,       // one job goes to one person. Off: handing over a letter hands over the bill
+  begin: true,      // the first of several leads to start testimony has it (testimony_drafts.held_by, 214). Off: it stays with all of them until it is done
+  give: true,       // testimony goes to one person (214). What the tracker has no place for goes as before: an ask by its to-do, testimony with no Google Doc yet with its bill. See act.js holds
+  fileNext: DEMO,   // who files it is chosen while others still read it. Off: it can be given once it is approved. The tracker keeps one name for a testimony, so one set early would also get what is sent back to fix
   early: DEMO,      // the next committee's letter is begun before there is a hearing. Off: the screen says when it starts
-  notes: DEMO,      // a note is corrected at any time. Off: for ten minutes, as the database allows
+  notes: true,      // a note is corrected at any time by whoever wrote it, and says so (216). Off: for ten minutes
   recall: DEMO,     // a letter sent back can be taken back. Off: the writer was told at once, and the line says so
-  onlyMine: DEMO,   // "only bills I lead" for alerts
+  onlyMine: true,   // "only bills I lead" for alerts (advocates.alerts_for, 215)
   reviewersStandIn: true,   // the approver's own testimony goes to the second lookers from the start (R-439; on the real tracker since 24 Dec 2026, migration 212, Nate's yes). Off: to an admin, until six hours before the deadline
   plan: true,       // My Plan, a coordinator's own plan for the month (R-443; on the real tracker since 24 Dec 2026, Nate's yes). Off: no link in the menu, and #plan opens Next Up
   theirPlans: DEMO, // an admin reads the coordinators' plans (R-443). Off: nothing under More, and no word of it on the coordinator's own page

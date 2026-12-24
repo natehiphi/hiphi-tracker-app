@@ -1,6 +1,6 @@
 // Next Up: reading the tracker, whole and then once a minute. staff6's own look (DB.pollChanges) brings letters and to-dos; this adds the other things a teammate changes while
 // the page is open: who leads what, messages, what a chair was asked. Everything else (hearings, stages) comes with a whole load, after a longer time or when the window comes back.
-import { S, DB, DEMO, allRows } from '../staff6/data.js';
+import { S, DB, DEMO, ASK_COLS, allRows } from '../staff6/data.js';
 let last = Date.now(), whole = Date.now(), at = new Date().toISOString(), going = false;
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 export const looked = () => last;
@@ -30,12 +30,13 @@ export async function look(draw, busy, back) {
   try {
     const age = Date.now() - whole; if ((age > 15 * 6e4 || (back && age > 5 * 6e4)) && !busy()) { const from = new Date(Date.now() - 5e3).toISOString(), bad = await load(); await newer(busy); draw(); if (bad.length) return 'stale'; whole = last = Date.now(); at = from; return 'ok'; }
     const since = at, next = new Date(Date.now() - 5e3).toISOString(); let changed = await DB.pollChanges();
-    const [lead, say, gone, asks] = await Promise.all([allRows(o => S.supa.from('bill_assignments').select('bill_id,advocate_id,is_lead', o).order('bill_id').order('advocate_id')), S.supa.from('bill_messages').select('*').gt('created_at', since).order('created_at'), S.supa.from('bill_messages').select('id,bill_id').gt('deleted_at', new Date(Date.parse(since) - 3e5).toISOString()), S.supa.from('legislator_notes').select('id,legislator_id,bill_id,advocate_id,body,answer,committee,created_at').not('answer', 'is', null).gt('created_at', since)]);
+    const [lead, say, gone, asks] = await Promise.all([allRows(o => S.supa.from('bill_assignments').select('bill_id,advocate_id,is_lead', o).order('bill_id').order('advocate_id')), S.supa.from('bill_messages').select('*').gt('created_at', since).order('created_at'), S.supa.from('bill_messages').select('id,bill_id').gt('deleted_at', new Date(Date.parse(since) - 3e5).toISOString()), S.supa.from('legislator_notes').select(ASK_COLS).not('answer', 'is', null).or(`created_at.gt.${since},edited_at.gt.${since}`)]);
     if (!lead.error) { const m = {}; (lead.data || []).forEach(r => (m[r.bill_id] = m[r.bill_id] || []).push(r.advocate_id)); const key = o => Object.keys(o).filter(k => o[k].length).sort().map(k => [k, [...o[k]].sort()]); if (!same(key(m), key(S.assignments || {}))) { S.assignments = m; changed = true; } }
     if (!say.error) for (const r of say.data || []) { const l = S.messages[r.bill_id] = S.messages[r.bill_id] || []; if (!r.deleted_at && !l.some(x => x.id === r.id)) { l.push(r); changed = true; } }
     // a message taken back (Undo of "No testimony this time" is one) goes here too. Its time is the other person's own clock, so five minutes further back are read
     if (!gone.error) for (const r of gone.data || []) { const l = S.messages[r.bill_id] || [], i = l.findIndex(x => x.id === r.id); if (i >= 0) { l.splice(i, 1); changed = true; } }
-    if (!asks.error) for (const r of asks.data || []) if (!(S.chairAsks || []).some(x => x.id === r.id)) { (S.chairAsks = S.chairAsks || []).push(r); changed = true; }
+    // a corrected answer, or the day a chair named, comes as the same row again: every copy the page holds is put right
+    if (!asks.error) for (const r of asks.data || []) { const l = [...(S.chairAsks || []), ...Object.values(S.legNotes || {}).flat()].filter(x => x.id === r.id), old = l.filter(x => !same(ASK_COLS.split(',').map(k => x[k] ?? null), ASK_COLS.split(',').map(k => r[k] ?? null))); if (!l.length) (S.chairAsks = S.chairAsks || []).push(r); old.forEach(x => Object.assign(x, r)); if (!l.length || old.length) changed = true; }
     if (changed) draw(); else draw('clock'); const bad = lead.error || say.error || gone.error || asks.error; if (bad) throw bad;           // the next look starts from the same moment, so nothing in between is missed
     at = next; last = Date.now(); return 'ok';
   } catch (e) { console.warn('look:', e?.message || e); return 'stale'; } finally { going = false; }

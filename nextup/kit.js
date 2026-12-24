@@ -77,8 +77,8 @@ function main(j, size, leg) {
     return `<p class="k-none">${l.length ? 'The tracker has no phone or email for this chair yet.' : 'The Legislature has not named this chair yet, so there is nobody to ask.'}</p>`;
   }
   if (j.nodoc) return making(j) ? `<p class="btn second k-making" role="status">Being made. A few minutes${line('sheets')}</p>` : `<button type="button" class="btn main" ${does('main', j.id)}>${esc(k.main)}${line('pen', size || 32)}</button>`;
-  if (!M.DEMO && k.out === 'letter') return web(j.doc) ? link(web(j.doc), esc(k.main), '', size, ', opens its Google Doc') : '<p class="k-none">Its Google Doc is being made. It takes a few minutes.</p>';
-  if (!M.DEMO && k.out === 'capitol') return link(CAPITOL, esc(k.main), '', size, ', opens the Capitol’s site');
+  if (!M.DEMO && k.out === 'letter') return web(j.doc) ? link(web(j.doc), esc(k.main), does('opened', j.id), size, ', opens its Google Doc') : '<p class="k-none">Its Google Doc is being made. It takes a few minutes.</p>';
+  if (!M.DEMO && k.out === 'capitol') return link(CAPITOL, esc(k.main), does('opened', j.id), size, ', opens the Capitol’s site');
   return `<button type="button" class="btn main" ${does('main', j.id)}>${esc(k.main)}${k.out ? out(size || 32) : tick(size || 32)}</button>`;
 }
 // Written for a side we have left: the letter itself comes first, and what sends it on steps down.

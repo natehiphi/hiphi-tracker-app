@@ -1,0 +1,173 @@
+# Next Up LIVE (R-438): what migrations 213 to 217 made room for is kept by the tracker and read back. The live code path (no ?demo) against the fake Supabase.
+# For each of the five (several leads, who has testimony, which bills alerts are for, notes, the day a chair promised): saved and still there after a reload, a save that fails,
+# somebody else first, and Undo. set_letter_holder answers here as migration 214 wrote it (tests/fake_supa.py). No request reaches a real host.
+#   python3 tests/nextup_connect.py [base] [--only=name,name]     base defaults to http://127.0.0.1:8833
+import sys, pathlib, datetime
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+import nextup_live as L
+from nextup_live import sync_playwright, Page, ok, quiet, lead, by, fresh, hearing, draft, after, key, plain, res, ONLY, ISO, MARCH
+T = {}
+def test(f): T[f.__name__] = f; return f
+REST = '**/rest/v1/'
+
+class P(Page):
+    """a page of the real path, with a few short ways to get about"""
+    def __init__(self, p, setup, **k):
+        super().__init__(p, setup=setup, **k); self.pg.context.route('https://docs.google.com/**', lambda r: r.fulfill(status=200, body='a doc'))
+    def said(self):
+        """the line that says what was done: at the foot, or in the page where a job was"""
+        return self.js("() => { const u = document.querySelector('#undo:not([hidden])') || [...document.querySelectorAll('#v-next-up [data-do=undo]')].find(x => x.offsetParent); return u ? (u.id === 'undo' ? u : u.parentElement).innerText.replace(/\\s+/g, ' ') : ''; }")
+    def js(self, s, *a): return self.pg.evaluate(s, *a)
+    def leaf(self, b): self.js("n => window.__nextup.APP.leaf('bill', n)", key(b)); self.pg.wait_for_timeout(500)
+    def person(self, id): self.js("id => window.__nextup.APP.open ? window.__nextup.APP.open('legislator', id) : 0", id); self.pg.wait_for_timeout(700)
+    def reload(self): self.pg.reload(); self.pg.wait_for_function("document.documentElement.dataset.ready === '1'", timeout=20000); self.pg.wait_for_timeout(500)
+    def leads(self, b): return sorted(a['advocate_id'] for a in self.rec.data['bill_assignments'] if a['bill_id'] == b['id'])
+    def seen_leads(self, b): return sorted(self.js("n => window.__nextup.M.bill(n).leadIds", key(b)))
+    def jobs(self): return self.js("() => window.__nextup.M.mine(window.__nextup.M.me()).map(j => j.bill + ' ' + j.kind)")
+    def holds(self): return [x['body'] for x in self.rec.rpc_calls('set_letter_holder')]
+    def breaks(self, what, method, status=500):
+        """the next answers to this are a failure, until mended"""
+        def h(r): return r.fulfill(status=status, content_type='application/json', headers={'access-control-allow-origin': '*'}, body='{"message":"no answer"}') if r.request.method == method else r.fallback()
+        self._h = (REST + what, h); self.pg.route(*self._h)
+    def mend(self): self.pg.unroute(self._h[0])
+
+# ---------- several leads (213) ----------
+def two(rec): quiet(rec); b = fresh(rec); lead(rec, b, by(rec, 'KV')['id']); hearing(rec, b); return b
+def pick(t, name): t.pg.locator('#leaf .p-pick [data-do=togglelead]', has_text=name).first.click(); t.pg.wait_for_timeout(1000)
+def second(t): t.press('#leaf [data-key=lead]', 400); t.press('#leaf .p-second', 400)
+@test
+def leads_together(p):
+    t = P(p, two); b = t.x; kv, pt, me = by(t.rec, 'KV')['id'], by(t.rec, 'PH')['id'], t.rec.me['id']; t.leaf(b); second(t); pick(t, 'You')
+    w = t.rec.writes_to('bill_assignments'); ok(len(w) == 1 and w[0]['method'] == 'POST' and me in str(w[0]['body']) and kv not in str(w[0]['body']), 'leads: joining writes only the new name', w); ok(t.leads(b) == sorted([kv, me]), 'leads: the tracker has both', t.leads(b)); ok('too' in t.said(), 'leads: the line says it', t.said())
+    t.press('#undo [data-do=undo], #v-next-up [data-do=undo]', 1200); ok(t.leads(b) == [kv], 'leads: Undo takes only that one off', [t.leads(b), t.said()])
+    t.leaf(b); 
+    if not t.pg.locator('#leaf .p-second').count(): t.press('#leaf [data-key=lead]', 400)
+    if t.pg.locator('#leaf .p-second[aria-pressed=false]').count(): t.press('#leaf .p-second', 400)
+    pick(t, 'Patti'); t.reload(); ok(t.seen_leads(b) == sorted([kv, pt]), 'leads: both are there after a reload', t.seen_leads(b)); t.leaf(b); ok('Kevin and Patti' in t.text('#leaf') or 'Patti and Kevin' in t.text('#leaf'), 'leads: and the bill names both', t.text('#leaf')[:300]); t.done('leads')
+@test
+def lead_swapped(p):
+    t = P(p, two); b = t.x; kv, pt = by(t.rec, 'KV')['id'], by(t.rec, 'PH')['id']; t.leaf(b); t.press('#leaf [data-key=lead]', 400); pick(t, 'Patti')
+    w = [x['method'] for x in t.rec.writes_to('bill_assignments')]; ok(w == ['POST', 'DELETE'] and t.leads(b) == [pt], 'swap: the new lead is written first, then the old one is taken off', [w, t.leads(b)]); ok('not Kevin' in t.said(), 'swap: the line says who does not lead it now', t.said()); t.press('#undo [data-do=undo], #v-next-up [data-do=undo]', 1200); ok(t.leads(b) == [kv], 'swap: Undo puts it back', t.leads(b)); t.done('swap')
+@test
+def lead_save_fails(p):
+    t = P(p, two); b = t.x; kv, pt = by(t.rec, 'KV')['id'], by(t.rec, 'PH')['id']; t.leaf(b); t.press('#leaf [data-key=lead]', 400); t.breaks('bill_assignments*', 'POST'); pick(t, 'Patti'); ok(t.leads(b) == [kv] and t.seen_leads(b) == [kv] and t.said() and 'Patti leads' not in t.said(), 'lead fails: nothing changed, and it is said', [t.said(), t.seen_leads(b)]); t.mend(); print('   ', t.said())
+    t.breaks('bill_assignments*', 'DELETE'); t.leaf(b)
+    if not t.pg.locator('#leaf .p-pick').count(): t.press('#leaf [data-key=lead]', 400)
+    pick(t, 'Patti'); ok(t.leads(b) == sorted([kv, pt]) and 'could not be taken off' in t.said(), 'lead half saved: the line says what is so now', [t.said(), t.leads(b)]); print('   ', t.said()); ok(t.seen_leads(b) == sorted([kv, pt]), 'lead half saved: and the page shows both', t.seen_leads(b)); t.mend(); t.done('lead fails', ('500', 'no answer'))
+@test
+def lead_somebody_first(p):
+    t = P(p, two); b = t.x; kv, pt, me = by(t.rec, 'KV')['id'], by(t.rec, 'PH')['id'], t.rec.me['id']; t.leaf(b); second(t); t.rec.data['bill_assignments'].append({'bill_id': b['id'], 'advocate_id': pt}); pick(t, 'You')
+    ok(t.leads(b) == sorted([kv, pt]) and 'Patti joined as a lead a moment ago. Nothing was changed' in t.said(), 'lead first: somebody joined meanwhile, and nothing is written over', [t.said(), t.leads(b)]); ok(t.seen_leads(b) == sorted([kv, pt]), 'lead first: the page shows who leads it now', t.seen_leads(b))
+    t.leaf(b)
+    if not t.pg.locator('#leaf .p-pick').count(): t.press('#leaf [data-key=lead]', 400)
+    pick(t, 'You'); ok(len(t.leads(b)) == 3, 'lead first: pressed again, all three lead it', [t.leads(b), t.said()]); lead(t.rec, b, kv, me); t.press('#undo [data-do=undo], #v-next-up [data-do=undo]', 1200); ok(t.leads(b) == sorted([kv, me]) and 'not taken back' in t.said(), 'lead first: Undo leaves what somebody changed since', [t.said(), t.leads(b)]); print('   ', t.said()); t.done('lead first')
+@test
+def bill_handed_over(p):
+    """testimony that has no Google Doc yet goes with its bill: of two leads, only the one who hands it over makes room"""
+    def setup(rec): quiet(rec); b = fresh(rec); lead(rec, b, rec.me['id'], by(rec, 'KV')['id']); hearing(rec, b, days=2); return b
+    t = P(p, setup); b = t.x; ok('Hand over the bill' in t.text(), 'hand over: the button says it is the bill', t.text()[:400]); t.pg.locator('#v-next-up .open [data-do=nx-give]').click(); t.pg.wait_for_timeout(400); t.pg.locator('#v-next-up .open [data-do=give]', has_text='Patti').first.click(); t.pg.wait_for_timeout(1300)
+    ok(t.leads(b) == sorted([by(t.rec, 'KV')['id'], by(t.rec, 'PH')['id']]), 'hand over: Patti leads it with Kevin now', [t.leads(b), t.said()]); print('   ', t.said()); t.press('#undo [data-do=undo], #v-next-up [data-do=undo]', 1200); ok(t.leads(b) == sorted([by(t.rec, 'KV')['id'], t.rec.me['id']]), 'hand over: Undo', t.leads(b)); t.done('hand over')
+
+# ---------- who has testimony (214) ----------
+def shared(rec, **k): quiet(rec); b = fresh(rec); lead(rec, b, rec.me['id'], by(rec, 'KV')['id']); return b, draft(rec, b, hearing(rec, b, days=2), **k)
+def write(t):
+    """press the link that opens the Google Doc, in its own tab"""
+    with t.pg.context.expect_page() as n: t.pg.locator('#v-next-up .open .acts a.btn.main').first.click()
+    n.value.close(); t.pg.wait_for_timeout(1100)
+@test
+def begun_is_mine(p):
+    t = P(p, shared); b, d = t.x; me, kv = t.rec.me['id'], by(t.rec, 'KV')['id']; ok('Kevin can do it too' in t.text(), 'begin: it is for both leads', t.text()[:500]); write(t)
+    ok(t.holds() == [{'p_draft': d['id'], 'p_to': me, 'p_expect': None}], 'begin: opening the Google Doc says who has it', t.holds()); ok('can do it too' not in t.text() and 'is with you now' in t.said(), 'begin: and it is mine', [t.said(), t.text()[:300]]); write(t); ok(len(t.holds()) == 1, 'begin: opened again, nothing more is written', t.holds())
+    t.reload(); ok('Fix it' in t.text() or 'Write' in t.text(), 'begin: still on my list', t.text()[:200]); ok('can do it too' not in t.text(), 'begin: still mine alone after a reload', t.text()[:300])
+    t.done('begin')
+@test
+def begun_undone(p):
+    t = P(p, shared); b, d = t.x; write(t); t.press('#undo [data-do=undo], #v-next-up [data-do=undo]', 1200); ok(d['held_by'] is None and 'Kevin can do it too' in t.text(), 'begin: Undo lets it go, for both leads again', [t.holds(), t.said()]); t.done('begin undone')
+@test
+def begun_by_somebody_first(p):
+    t = P(p, shared); b, d = t.x; kv = by(t.rec, 'KV')['id']; d.update(held_by=kv, held_at=after(minutes=-2)); write(t); ok(not t.holds() and 'Kevin has this testimony, since' in t.said() and 'Nothing was changed' in t.said(), 'first: Kevin began it before the page knew, and the line names Kevin', [t.said(), t.holds()]); print('   ', t.said()); ok(d['held_by'] == kv and not [j for j in t.jobs() if j.startswith(key(b))], 'first: it is not on my list any more', t.jobs()); t.done('first')
+@test
+def begun_at_the_same_moment(p):
+    """both press at once: the page's own look came before, so it is the database that refuses"""
+    t = P(p, shared); b, d = t.x; kv = by(t.rec, 'KV')['id']; real = L.fake_supa.RPC['set_letter_holder']
+    def late(body, rec): d.update(held_by=kv, held_at=after(seconds=-1)); return real(body, rec)
+    L.fake_supa.RPC['set_letter_holder'] = late
+    try: write(t)
+    finally: L.fake_supa.RPC['set_letter_holder'] = real
+    ok(d['held_by'] == kv and 'Kevin has this testimony' in t.said() and 'Nothing was changed' in t.said(), 'same moment: the refusal of the database is said, with the name', t.said()); print('   ', t.said()); ok(not [j for j in t.jobs() if j.startswith(key(b))], 'same moment: the page shows it is with Kevin', t.jobs()); t.done('same moment', ('400',))
+@test
+def begin_fails(p):
+    t = P(p, shared); b, d = t.x; t.breaks('rpc/set_letter_holder*', 'POST'); write(t); ok(not d.get('held_by') and 'Kevin can do it too' in t.text() and t.said() and 'with you now' not in t.said(), 'begin fails: said, and it is still with both', [t.said(), t.text()[:200]]); print('   ', t.said()); t.done('begin fails', ('500', 'no answer'))
+@test
+def given_to_a_person(p):
+    t = P(p, shared); b, d = t.x; pt = by(t.rec, 'PH')['id']; t.pg.locator('#v-next-up .open [data-do=nx-give]').click(); t.pg.wait_for_timeout(400); t.pg.locator('#v-next-up .open [data-do=give]', has_text='Patti').first.click(); t.pg.wait_for_timeout(1300)
+    ok(d['held_by'] == pt and not t.rec.writes_to('bill_assignments') and 'given to Patti' in t.said(), 'give: the testimony is with Patti, and the bill keeps its leads', [t.said(), t.holds()]); print('   ', t.said()); ok(not [j for j in t.jobs() if j.startswith(key(b))], 'give: off my list', t.jobs()); t.reload(); t.leaf(b); ok('Patti' in t.text('#leaf .p-move'), 'give: the bill says who has it, after a reload', t.text('#leaf .p-move')); t.done('give')
+    t = P(p, shared); b, d = t.x; t.pg.locator('#v-next-up .open [data-do=nx-give]').click(); t.pg.wait_for_timeout(400); t.pg.locator('#v-next-up .open [data-do=give]', has_text='Patti').first.click(); t.pg.wait_for_timeout(1300); t.press('#undo [data-do=undo], #v-next-up [data-do=undo]', 1200); ok(d['held_by'] is None and [j for j in t.jobs() if j.startswith(key(b))], 'give: Undo', [t.holds(), t.said()])
+    t.pg.locator('#v-next-up .open [data-do=nx-give]').click(); t.pg.wait_for_timeout(400); t.pg.locator('#v-next-up .open [data-do=give]', has_text='Patti').first.click(); t.pg.wait_for_timeout(1300); d.update(status='review', submitted_by=d['held_by'], submitted_at=after(minutes=1)); t.press('#undo [data-do=undo], #v-next-up [data-do=undo]', 1200); ok(d['held_by'] and 'not taken back' in t.said(), 'give: Patti has sent it since, so Undo leaves it', t.said()); print('   ', t.said()); t.done('give undone')
+@test
+def with_who_holds_it(p):
+    """the holder sees it whether or not they lead the bill; once somebody else has sent it, it is with whoever sent it"""
+    def mine(rec): quiet(rec); b = fresh(rec); lead(rec, b, by(rec, 'KV')['id']); return b, draft(rec, b, hearing(rec, b, days=2), held_by=rec.me['id'], held_at=after(hours=-2))
+    t = P(p, mine); b, d = t.x; ok(key(b) + ' write' in t.jobs() and 'It is with you since' in t.text(), 'held: on my list though Kevin leads it, and it says since when', [t.jobs(), t.text()[:400]]); t.done('held')
+    def none(rec): x = mine(rec); lead(rec, x[0]); return x
+    t = P(p, none); ok(key(t.x[0]) + ' write' in t.jobs(), 'held: also when nobody leads the bill', t.jobs()); t.b.close()
+    def sent(rec): b, d = mine(rec); d.update(status='draft', review_note='Say what it costs.', submitted_by=by(rec, 'KV')['id'], submitted_at=after(hours=-1)); return b, d
+    t = P(p, sent); b, d = t.x; ok(not [j for j in t.jobs() if j.startswith(key(b))], 'held: Kevin sent it since, so what comes back is for Kevin', t.jobs()); t.b.close()
+    def wait(rec): b, d = mine(rec); d.update(status='review', submitted_by=rec.me['id'], submitted_at=after(hours=-1)); plain(rec); return b, d
+    t = P(p, wait); b, d = t.x; t.leaf(b); s = t.text('#leaf'); ok('Give to someone' not in s and 'Hand over the bill' not in s and 'files it' not in t.text('#leaf .p-quiet'), 'held: while it is read, nobody can be given the approving', s[:400]); t.done('held, read')
+
+# ---------- which bills alerts are for (215) ----------
+def alerts_page(t): t.js("() => window.__nextup.APP.leaf('me')"); t.pg.wait_for_timeout(500); return t.pg.locator('[data-do=alertfor][data-a=lead]')
+@test
+def alerts_only_mine(p):
+    t = P(p, two); l = alerts_page(t); ok(l.count() == 1, 'alerts: the choice is there', t.text('#leaf')[:300]); l.click(); t.pg.wait_for_timeout(900); w = t.rec.writes_to('advocates', 'PATCH'); ok(len(w) == 1 and w[0]['body'] == {'alerts_for': 'lead'} and t.rec.me['alerts_for'] == 'lead', 'alerts: only this choice is written', w); ok('if none of its leads would get them' in t.text('#leaf'), 'alerts: what still comes is said', t.text('#leaf')[:300])
+    t.reload(); l = alerts_page(t); ok(l.get_attribute('aria-pressed') == 'true', 'alerts: still so after a reload'); t.breaks('advocates*', 'PATCH'); t.press('[data-do=alertfor][data-a=both]', 1200); ok(t.rec.me['alerts_for'] == 'lead' and t.pg.locator('[data-do=alertfor][data-a=lead]').get_attribute('aria-pressed') == 'true' and t.said(), 'alerts fail: said, and the page shows what the tracker has', t.said()); print('   ', t.said()); t.done('alerts', ('500', 'no answer'))
+    def old(rec): b = two(rec); [a.pop('alerts_for', None) for a in rec.data['advocates']]; return b
+    t = P(p, old); ok(alerts_page(t).count() == 0 and 'Alerts' in t.text('#leaf'), 'alerts: a trial from before the column has no such choice'); t.done('alerts, older trial')
+
+# ---------- notes (216) and the day a chair promised (217) ----------
+@test
+def note_with_a_teammate(p):
+    t = P(p, two); b = t.x; kv, me = by(t.rec, 'KV')['id'], t.rec.me['id']; t.leaf(b); t.pg.locator('#leaf textarea[data-draft^="talk:"]').fill('Asked about the cost.'); t.press('#leaf .p-inwho', 400); t.pg.locator('#leaf [data-do=wasin]', has_text='Kevin').click(); t.pg.wait_for_timeout(300); ok('You and Kevin' in t.text('#leaf .p-inwho'), 'note: who was there is in the sentence', t.text('#leaf .p-inwho')); t.press('#leaf .p-add .btn.main', 1200)
+    n = t.rec.data['legislator_notes'][-1]; ok(sorted(n['talked_with']) == sorted([kv, me]) and n['advocate_id'] == me and n['body'] == 'Asked about the cost.', 'note: saved with both names', n); t.reload(); t.leaf(b)
+    if not t.pg.locator('#leaf .p-notes').count(): t.pg.wait_for_timeout(800)
+    ok('You and Kevin, today' in t.text('#leaf .p-notes'), 'note: read back after a reload', t.text('#leaf .p-notes'))
+    n['created_at'] = after(days=-3); t.reload(); t.leaf(b); t.pg.wait_for_timeout(500); t.press('#leaf .p-notes .p-pen', 400); t.pg.locator('#leaf textarea[data-draft^="edit:"]').fill('Asked what it costs.'); t.pg.locator('#leaf .p-notes .btn.main').click(); t.pg.wait_for_timeout(1200); s = t.text('#leaf .p-notes'); ok(n['body'] == 'Asked what it costs.' and n['edited_at'] and sorted(n['talked_with']) == sorted([kv, me]) and 'Changed today' in s, 'note: corrected days later, and marked as changed', [n, s]); t.press('#undo [data-do=undo], #v-next-up [data-do=undo]', 1200); ok(n['body'] == 'Asked about the cost.', 'note: Undo puts the words back', n['body']); t.done('note')
+@test
+def note_somebody_first(p):
+    def setup(rec):
+        b = two(rec); lg = next(l for l in rec.data['legislators'] if l.get('active', True)); base = {'legislator_id': lg['id'], 'bill_id': b['id'], 'issue_id': None, 'answer': None, 'committee': None, 'met_on': None, 'promised_on': None, 'talked_with': [], 'edited_at': None}
+        rec.data['legislator_notes'] = [{**base, 'id': 'n-mine', 'body': 'Mine.', 'advocate_id': rec.me['id'], 'created_at': after(days=-2)}, {**base, 'id': 'n-kevin', 'body': 'By Kevin.', 'advocate_id': by(rec, 'KV')['id'], 'created_at': after(days=-1)}]; return b
+    t = P(p, setup); b = t.x; n = t.rec.data['legislator_notes'][0]; t.leaf(b); t.pg.wait_for_timeout(600); ok(t.pg.locator('#leaf .p-notes .p-pen').count() == 1, 'notes: only my own can be changed', t.text('#leaf .p-notes')); t.press('#leaf .p-notes .p-pen', 400); box = t.pg.locator('#leaf textarea[data-draft^="edit:"]'); save = t.pg.locator('#leaf .p-notes .btn.main'); box.fill('Mine, and more.')
+    n.update(body='Mine, from the phone.', edited_at=after(minutes=-1)); save.click(); t.pg.wait_for_timeout(1200); ok(n['body'] == 'Mine, from the phone.' and 'changed on another device' in t.said() and box.input_value() == 'Mine, and more.', 'note first: nothing written over, and what was typed is still there', [t.said(), n['body'], box.input_value()]); print('   ', t.said())
+    save.click(); t.pg.wait_for_timeout(1200); ok(n['body'] == 'Mine, and more.', 'note first: saved on the second press', [t.said(), n['body']])
+    t.press('#leaf .p-notes .p-pen', 400); box.fill('Again.'); t.breaks('legislator_notes*', 'PATCH'); save.click(); t.pg.wait_for_timeout(1200); ok(n['body'] == 'Mine, and more.' and box.count() and box.input_value() == 'Again.' and t.said(), 'note fails: said, and what was typed is still there', t.said()); print('   ', t.said()); t.mend(); t.rec.data['legislator_notes'].remove(n); save.click(); t.pg.wait_for_timeout(1200); ok('taken off' in t.said(), 'note gone: said', t.said()); t.done('note first', ('500', 'no answer', '406'))
+def march_ask(rec, who=None):
+    """March: a bill before two committees together, and I asked both chairs two days ago"""
+    b = next(b for b in rec.data['bills'] if b['bill_number'] == 'HB756'); lead(rec, b, rec.me['id']); at = 'CPN/HHS'; rec.data['legislator_notes'] = []
+    for c in at.split('/'): rec.data['legislator_notes'].append({'id': 'ask-' + c, 'legislator_id': next(m['legislator_id'] for m in rec.data['committee_members'] if m['committee'] == c and m['role'] == 'chair'), 'bill_id': b['id'], 'advocate_id': rec.me['id'], 'body': 'Asked.', 'answer': 'asked', 'committee': at, 'created_at': ISO(MARCH - datetime.timedelta(days=2)), 'met_on': None, 'issue_id': None, 'promised_on': None, 'talked_with': [], 'edited_at': None})
+    return b
+def will_hear(t, b): t.leaf(b); t.press('#leaf [data-key^="ans:"]', 400); t.press('#leaf [data-do=heard][data-b$="will_schedule"]', 1300); return t.rec.data['legislator_notes'][-1]
+@test
+def promised_day(p):
+    t = P(p, march_ask, march=True); b = t.x; n = will_hear(t, b); ok(n['answer'] == 'will_schedule' and not n.get('promised_on'), 'promise: written down without a day first', n)
+    d = t.pg.locator('#leaf [data-do=theday]'); ok(d.count() >= 5, 'promise: the days stand there at once', t.text('#leaf')[:500]); ok(t.js("() => [...document.querySelectorAll('#leaf .p-promise .p-which button')].every(e => { const c = getComputedStyle(e); return c.color !== c.backgroundColor; })"), 'promise: the days can be read on the blue'); x = d.nth(3); x.click(); t.pg.wait_for_timeout(1300); ok(n.get('promised_on') and n['promised_on'] > '2026-03-16', 'promise: the day is on the note', n); ok('promised a' in t.said() and ' for ' in t.said(), 'promise: the line says the day', t.said()); print('   ', t.said(), '|', n['body'])
+    t.reload(); t.leaf(b); s = t.text('#leaf'); ok('for ' in s and 'Change the hearing day' in s, 'promise: read back after a reload', s[:500]); day = n['promised_on']
+    t.press('#leaf [data-key^="day:"]', 400); t.breaks('legislator_notes*', 'PATCH'); t.pg.locator('#leaf [data-do=theday][aria-pressed=false]').first.click(); t.pg.wait_for_timeout(1200); ok(n['promised_on'] == day and t.said(), 'promise fails: said, and the day stays', t.said()); t.mend()
+    t.pg.locator('#leaf [data-do=theday][aria-pressed=false]').first.click(); t.pg.wait_for_timeout(1300); ok(n['promised_on'] != day, 'promise: the day is changed', [n['promised_on'], day]); t.press('#undo [data-do=undo], #v-next-up [data-do=undo]', 1300); ok(n['promised_on'] == day, 'promise: Undo puts the first day back', [n['promised_on'], t.said()])
+    t.leaf(b); t.press('#leaf [data-key^="day:"]', 400); n.update(promised_on='2026-03-31'); t.pg.locator('#leaf [data-do=theday][aria-pressed=false]').first.click(); t.pg.wait_for_timeout(1300); ok(n['promised_on'] == '2026-03-31' and 'changed' in t.said(), 'promise first: changed on another device, and nothing is written over', [t.said(), n['promised_on']]); print('   ', t.said()); t.done('promise', ('500', 'no answer'))
+@test
+def promised_to_a_teammate(p):
+    """the day on somebody else's note is theirs: what I heard is a note of my own"""
+    t = P(p, march_ask, march=True); b = t.x; n = will_hear(t, b); n['advocate_id'] = by(t.rec, 'KV')['id']; k = len(t.rec.data['legislator_notes']); t.reload(); t.leaf(b); t.press('#leaf [data-key^="day:"]', 400); t.pg.locator('#leaf [data-do=theday]').nth(2).click(); t.pg.wait_for_timeout(1300); l = t.rec.data['legislator_notes']
+    ok(len(l) == k + 1 and not n.get('promised_on') and l[-1]['promised_on'] and l[-1]['advocate_id'] == t.rec.me['id'] and l[-1]['answer'] == 'will_schedule', 'promise, Kevin wrote it: a note of my own holds the day', l[-1]); t.done('promise, teammate')
+
+GROUPS = [['leads_together', 'lead_swapped', 'lead_save_fails'], ['lead_somebody_first', 'bill_handed_over', 'begun_is_mine', 'begun_undone'], ['begun_by_somebody_first', 'begun_at_the_same_moment', 'begin_fails', 'given_to_a_person'], ['with_who_holds_it', 'alerts_only_mine', 'note_with_a_teammate'], ['note_somebody_first', 'promised_day', 'promised_to_a_teammate']]
+if __name__ == '__main__':
+    if '--groups' in sys.argv: print('\n'.join(','.join(g) for g in GROUPS)); assert sorted(sum(GROUPS, [])) == sorted(T), 'a test is in no group'; sys.exit(0)
+    with sync_playwright() as p:
+        for k, f in T.items():
+            if ONLY and k not in ONLY.split(','): continue
+            try: f(p)
+            except Exception as e: ok(False, f'{k} ran to its end', e)
+    print(f'{sum(res)}/{len(res)} passed'); sys.exit(0 if all(res) else 1)

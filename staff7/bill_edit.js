@@ -67,7 +67,7 @@ async function save() {
   const failed = () => { e.busy = false; e.err = held.includes('position') ? 'held' : true; if (here(b)) { redrawKeep(); $('bSave')?.focus(); } };   // the block stays open, and the focus where it was (on Save)
   try {
     if (posChanged) { held = (await DB.updateBill(b.id, { position: e.pos || null })) || []; posDone = !held.includes('position'); }
-    if (leadChanged) { try { await DB.setOwner(b.id, e.lead || null); } catch (x) { if (posDone) await DB.updateBill(b.id, { position: prev.pos || null }).catch(() => {}); throw x; } }
+    if (leadChanged) { try { await DB.setOwner(b.id, e.lead || null, 'all'); } catch (x) { if (posDone) await DB.updateBill(b.id, { position: prev.pos || null }).catch(() => {}); throw x; } }
   } catch { return failed(); }
   // the history: a lead change is recorded here (nothing else records it); the real database records a position change itself, so only the practice copy writes that row, to show it
   const rec = async (field, old, nw) => { try { await DB.addActivity(b.id, 'field_change', field === 'lead' ? 'Lead changed' : 'Position changed', JSON.stringify({ field, old: old || null, new: nw || null })); if (DEMO) rows.push(DEMO_TL[0]); } catch { /* the save stands; the history line is only a record of it */ } };
@@ -80,7 +80,7 @@ async function save() {
   const undo = async () => {
     try {
       if (posDone) { await DB.updateBill(b.id, { position: prev.pos || null }); dropChange(b); }
-      if (leadChanged) await DB.setOwner(b.id, prev.leads[0] || null);   // exactly the list there was: none, or the one
+      if (leadChanged) await DB.setOwner(b.id, prev.leads[0] || null, 'all');   // exactly the list there was: none, or the one
       // practice: take the rows this save added back out of the history; live: Undo is another save, so it is recorded like one
       if (DEMO) rows.forEach(r => { const i = DEMO_TL.indexOf(r); if (i >= 0) DEMO_TL.splice(i, 1); });
       else if (leadChanged) await DB.addActivity(b.id, 'field_change', 'Lead changed', JSON.stringify({ field: 'lead', old: after || null, new: prev.leads[0] || null })).catch(() => {});

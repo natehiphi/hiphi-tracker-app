@@ -76,7 +76,8 @@ function billOf(raw, y, rowsOf) {
   if (stage === 'second' && st.hearingState === 'held') b.heard = { at: toT(st.hearing.scheduled_at), room: roomOf(st.hearing), by: at };
   if (stage === 'second' && st.hearingState === 'decided') b.decided = st.decided;
   if (at.length && stage === 'second') { const a = chairAskOf(raw, code); if (a) { b.ask = { by: nameOfId(a.by), byId: a.by, at: toT(a.at), last: toT(new Date(a.last?.created_at || a.at).getTime()), answer: a.answer, partial: !!a.partial, missing: (a.missing || []).map(String), each: eachSaid(a.rows), get no() { return Object.keys(this.each).filter(id => this.each[id].word === 'said_no'); }, asked: a.rows.some(n => !n.answer || /^(asked|left_message)$/.test(n.answer)), text: a.last?.body || '' }; const all = !a.partial;
-    b.promised = all && a.answer === 'will_schedule' ? store.promised[raw.id] || true : false; b.refused = a.answer === 'said_no'; b.asked = all && /^(asked|left_message)$/.test(a.answer); } }
+    const named = Object.values(b.ask.each).map(x => x.day).filter(Boolean).sort().at(-1); b.promised = all && a.answer === 'will_schedule' ? (named ? toMs(dayT(named, 12)) : true) : false;      // the day a chair named (legislator_notes.promised_on, 217); two chairs, the later one
+    b.refused = a.answer === 'said_no'; b.asked = all && /^(asked|left_message)$/.test(a.answer); } }
   lazy(b, 'askT', () => { const a = st.deadline ? askBy(st) : null; return a ? { t: a.notice && !a.passed ? toT(a.at) : b.gate ? b.gate.t : null, notice: !!a.notice && !a.passed, passed: a.passed } : { t: b.gate ? b.gate.t : null, notice: false, passed: false }; });
   lazy(b, 'path', () => stage !== 'second' ? [] : pathwayStops(raw, st, db.counterparts || []).filter(x => x.state === 'next' && x.chamber === st.chamber).map(x => codesOf(x.committee)));
   lazy(b, 'then', () => b.path[0] || []);
@@ -92,7 +93,7 @@ function billOf(raw, y, rowsOf) {
   return b;
 }
 /** each chair's own last word, when, and who of us heard it */
-const eachSaid = rows => { const o = {}; rows.forEach(n => { o[String(n.legislator_id)] = { word: n.answer || 'asked', at: toT(n.created_at), by: nameOfId(n.advocate_id) }; }); return o; };
+const eachSaid = rows => { const o = {}; rows.forEach(n => { o[String(n.legislator_id)] = { word: n.answer || 'asked', at: toT(n.created_at), by: nameOfId(n.advocate_id), id: String(n.id), day: n.answer === 'will_schedule' && n.promised_on ? String(n.promised_on).slice(0, 10) : null }; }); return o; };
 /** the day a stopped bill stopped, when the tracker knows it */
 const DIED = /^(.*?)\s+(\d+)\/(\d+)\/(\d+)$/, overOf = r => { const m = DIED.exec(r.died_deadline || ''); return m ? dayT(`20${m[4].slice(-2)}-${m[2].padStart(2, '0')}-${m[3].padStart(2, '0')}`) : null; };
 function whyOf(b) {
@@ -158,6 +159,10 @@ export const missedTitle = d => notFiledLine(d.committee, draftHearing(d)?.sched
 export const missed = d => { if (db.v6NoFile?.has(String(d.id))) return true; const t = missedTitle(d); return [...(db.noFiled || []), ...(db.feed || []), ...(db.recentEvents || [])].some(e => e.bill_id === d.bill_id && e.title === t); };
 const ASK_TODO = /^Ask (?:the chairs?|(?:Rep|Sen)\. .+?) for a hearing on (\S+)/;
 export const askTodo = raw => (db.todos?.[raw.id] || []).find(t => !t.done && ASK_TODO.test(t.title || '')) || null;
+/** Who has this testimony now, as the tracker keeps it (testimony_drafts.held_by, 214): given to them, or begun by them. The tracker keeps one name, and not for which step, so the newest word counts:
+ *  once somebody else has sent it for approval, it is theirs. (Staff v6 sends without looking at who has it.) */
+export const heldNow = d => d?.held_by && active(d.held_by) && (!d.submitted_at || d.held_by === d.submitted_by || new Date(d.held_at) > new Date(d.submitted_at)) ? d.held_by : null;
+export const HELD = /^(write|fix|file|late|check)$/;
 const signOff = () => (db.advocates || []).filter(a => a.is_active !== false);
 /** who could approve this letter now, by id; who could give the second look */
 export const approvers = (d, h) => signOff().filter(a => canFirstApprove(a, d, h)).map(a => a.id), seconds = d => signOff().filter(a => canSecondApprove(a, d)).map(a => a.id);
@@ -179,12 +184,13 @@ function jobsOf(bills, hearings) {
   const deciders = () => { const l = signOff().filter(a => a.can_approve).map(a => a.id); return l.length ? l : signOff().filter(a => a.is_admin).map(a => a.id); };
   const add = (b, kind, who, more) => {
     // Testimony to write, or a chair to ask, on a bill nobody leads: the one thing to do is choose who leads it. Said once for a bill.
-    if (!who.length && !more.done && /^(write|fix|ask|vote)$/.test(kind)) { if (out.some(j => !j.done && j.kind === 'assign' && j.b === b)) return null; more = { ...more, forAsk: /^(ask|vote)$/.test(kind) ? kind : null }; kind = 'assign'; who = deciders(); }
+    if (!who.length && !more.done && /^(write|fix|ask|vote)$/.test(kind) && !(!DEMO && can.give && heldNow(more.d))) { if (out.some(j => !j.done && j.kind === 'assign' && j.b === b)) return null; more = { ...more, forAsk: /^(ask|vote)$/.test(kind) ? kind : null }; kind = 'assign'; who = deciders(); }
     const j = Object.assign({ id: '', bill: b.number, b, kind, ids: who, team: null, cap: null, approved: null, comment: null, done: null, soon: false, behind: false, late: false }, more);
-    if (!j.done) { const g0 = store.given[j.id], g = g0 && g0.kind === kind ? g0 : store.given['next:' + j.id], s = store.begun[j.id]; if (can.give && g && (g.kind === kind || (g.kind === 'file' && kind === 'late'))) { j.ids = [g.to]; j.gave = nameOfId(g.by); } else if (can.begin && s && s.kind === kind) j.ids = [s.by];
+    if (!DEMO && !j.done && can.give && HELD.test(kind) && heldNow(j.d)) { j.ids = [heldNow(j.d)]; j.held = toT(j.d.held_at); }
+    if (!j.done && !j.held) { const g0 = store.given[j.id], g = g0 && g0.kind === kind ? g0 : store.given['next:' + j.id], s = store.begun[j.id]; if (can.give && g && (g.kind === kind || (g.kind === 'file' && kind === 'late'))) { j.ids = [g.to]; j.gave = nameOfId(g.by); } else if (can.begin && s && s.kind === kind) j.ids = [s.by];
       // Taken on for a teammate: on the real tracker the database keeps it with them too, so it is with both, and every screen says so.
       // It holds through the steps that follow: a letter that is made gets its own id, and one to file can turn late. Approving stays with whoever may.
-      else if (!can.give && db.me && /^(write|fix|file|late|check|ask|vote)$/.test(kind) && (own().cover?.[j.id] || (j.h && own().cover?.['new-' + j.h.id])) && j.ids.length && !j.ids.includes(db.me.id)) { j.ids = [...j.ids, db.me.id]; j.cover = true; } }
+      else if (!DEMO && db.me && /^(write|fix|file|late|check|ask|vote)$/.test(kind) && (own().cover?.[j.id] || (j.h && own().cover?.['new-' + j.h.id])) && j.ids.length && !j.ids.includes(db.me.id)) { j.ids = [...j.ids, db.me.id]; j.cover = true; } }
     // Whose list it is (ids) is one thing, who may do it (may) another.
     j.may = /^(position|assign)$/.test(kind) ? everyone() : uniq([...j.ids, ...(more.may || [])]);
     // Testimony more than three working days off waits under Later.
@@ -263,7 +269,7 @@ export function stands(b) {
 }
 
 // ---------- notes, stances, messages ----------
-const STANCE = { yes: 2, leaning_yes: 1, leaning_no: -1, no: -2 }, noteOf = (n, byId) => ({ id: String(n.id), raw: n, leg: String(n.legislator_id), who: nameOfId(n.advocate_id), whoId: n.advocate_id, at: n.met_on ? dayT(n.met_on, 12) : toT(n.created_at), made: toT(n.created_at), bill: byId.get(n.bill_id)?.number || null, billId: n.bill_id || null, issueId: n.issue_id || null, text: String(n.body || ''), said: String(n.body || '').replace(/\b([HS][BCR]{1,2})\s?(\d+) \([A-Z]{2,4}(?:\/[A-Z]{2,4})*\)/g, '$1 $2'), answer: n.answer || null });
+const STANCE = { yes: 2, leaning_yes: 1, leaning_no: -1, no: -2 }, noteOf = (n, byId) => ({ id: String(n.id), raw: n, leg: String(n.legislator_id), who: nameOfId(n.advocate_id), whoId: n.advocate_id, at: n.met_on ? dayT(n.met_on, 12) : toT(n.created_at), made: toT(n.created_at), bill: byId.get(n.bill_id)?.number || null, billId: n.bill_id || null, issueId: n.issue_id || null, text: String(n.body || ''), said: String(n.body || '').replace(/\b([HS][BCR]{1,2})\s?(\d+) \([A-Z]{2,4}(?:\/[A-Z]{2,4})*\)/g, '$1 $2'), answer: n.answer || null, day: n.promised_on ? dayT(n.promised_on, 12) : null, edited: n.edited_at ? toT(n.edited_at) : null, inIt: n.talked_with?.length ? n.talked_with : [n.advocate_id] });
 const named = text => { const out = []; for (const a of db.advocates || []) { if (a.is_active === false) continue; const n = nameOfId(a.id).replace(/\.$/, ''); if (new RegExp(`@(${n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}|${a.initials || '\u0000'})(?![A-Za-z])`, 'i').test(text)) out.push(nameOfId(a.id)); } return out; };
 export { named };
 

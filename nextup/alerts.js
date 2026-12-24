@@ -35,18 +35,23 @@ async function save(change) {
 const putBack = async old => { const now = await fresh(), prefs = { ...now.prefs }; ['route', 'workflow', 'reminders'].forEach(k => { if (k in old.prefs) prefs[k] = old.prefs[k]; else delete prefs[k]; }); await DB.saveMyPrefs({ slack_dm: old.slack_dm, prefs }); keepMine(); saveStore(); };
 
 let email = DEMO; if (!DEMO) DB.teamEmail && setTimeout(() => S.supa && DB.teamEmail().then(v => { email = !!v; }, () => {}), 4000);      // email to the team has its own switch; while it is off no email column is shown
-const only = () => (can.onlyMine && store.alerts.for) || 'both';
+// Which bills (advocates.alerts_for, 215): 'follow', the bills you lead and the ones you follow, or 'lead'. A practice trial begun before the column was there has no such choice.
+const only = () => (DEMO ? store.alerts?.for : S.me.alerts_for) === 'lead' ? 'lead' : 'both', choice = () => can.onlyMine && (DEMO || 'alerts_for' in S.me);
+async function saveFor(k) {
+  if (DEMO) { (store.alerts = store.alerts || {}).for = k; return saveStore(); }
+  const v = k === 'lead' ? 'lead' : 'follow', { data, error } = await S.supa.from('advocates').update({ alerts_for: v }).eq('id', S.me.id).select('alerts_for'); if (error) throw error; if (!data?.length) throw new Error('nothing was saved'); S.me.alerts_for = data[0].alerts_for;
+}
 K.alerts = () => {
   const ks = kinds(), ways = email ? ['slack', 'email'] : ['slack'], n = ks.reduce((t, k) => t + ways.filter(w => on(k, w)).length, 0), led = only() === 'lead', NAME = { slack: 'Slack', email: 'Email' };
   const all = w => ks.every(k => on(k, w)), none = w => !ks.some(k => on(k, w)), one = ways.find(w => all(w) && ways.every(x => x === w || none(x)));
   const sum = one ? `Everything${led ? ' on the bills you lead' : ''}, by ${NAME[one]}` : !n ? 'All off. Nothing reaches you.' : n === ks.length * ways.length ? `Everything${led ? ' on the bills you lead' : ''}, by ${email ? 'Slack and email' : 'Slack'}` : `${K.few(ks.filter(k => ways.some(w => on(k, w))).length, 'kind')} of ${ks.length}${led ? ', on bills you lead' : ''}`;
   const sw = (k, w) => { const v = on(k, w); return `<td><button type="button" role="switch" class="p-sw" aria-checked="${v}" aria-label="${esc(k[1])}, by ${NAME[w]}" ${does('alert', k[0], w)}><i></i><span>${v ? 'On' : 'Off'}</span></button></td>`; };
-  return `<h2 class="p-h">Alerts</h2><p class="p-sum">${sum}</p>${can.onlyMine ? `<div class="p-for"><div class="p-which" role="group" aria-label="Which bills">${[['both', 'Bills I lead and follow'], ['lead', 'Bills I lead']].map(([k, t]) => `<button type="button" aria-pressed="${only() === k}" ${does('alertfor', k)}>${t}</button>`).join('')}</div></div>` : ''}
+  return `<h2 class="p-h">Alerts</h2><p class="p-sum">${sum}</p>${choice() ? `<div class="p-for"><div class="p-which" role="group" aria-label="Which bills">${[['both', 'Bills I lead and follow'], ['lead', 'Bills I lead']].map(([k, t]) => `<button type="button" aria-pressed="${only() === k}" ${does('alertfor', k)}>${t}</button>`).join('')}</div>${led ? '<p>You still get alerts for a bill you follow if none of its leads would get them</p>' : ''}</div>` : ''}
     <table class="p-alerts${email ? '' : ' p-one-way'}"><thead><tr><td>${n ? `<button type="button" class="btn small second" ${does('alloff')}>Turn all off</button>` : ''}</td>${ways.map(w => `<th scope="col">${NAME[w]}</th>`).join('')}</tr></thead><tbody>${ks.map(k => `<tr><th scope="row">${esc(k[1])}</th>${ways.map(w => sw(k, w)).join('')}</tr>`).join('')}</tbody></table>`;
 };
 const quietly = async (fn, say) => { const e = await K.stay(fn); if (e) { document.getElementById('undo').hidden = true; APP.say(say); } };
 Object.assign(APP.verbs, {
   alert: (k, w) => { const kind = KINDS.find(x => x[0] === k), v = !on(kind, w); return quietly(() => save(route => kind[2].forEach(x => { route[x] = ['slack', 'email'].filter(p => p === w ? v : route[x].includes(p)); })), `${kind[1]}, ${w}, ${v ? 'on' : 'off'}`); },
-  alertfor: k => { if (only() === k) return; return quietly(async () => { store.alerts.for = k; saveStore(); return { quiet: true, on: 'alerts' }; }, k === 'lead' ? 'Alerts only for bills you lead' : 'Alerts for bills you lead and follow'); },
+  alertfor: k => { if (only() === k) return; return quietly(async () => { await saveFor(k); return { quiet: true, on: 'alerts' }; }, k === 'lead' ? 'Alerts only for bills you lead' : 'Alerts for bills you lead and follow'); },
   alloff: () => K.stay(async () => { const { old } = await save(route => kinds().forEach(k => k[2].forEach(x => { route[x] = []; }))); return { on: 'alerts', say: 'All alerts are off', back: () => putBack(old) }; }, '.p-sw'),
 });

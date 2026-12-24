@@ -330,9 +330,10 @@ async function pickOwner(b) {
     onPick: async v => {
       if (v === cur) return;
       try {
-        await DB.setOwner(b.id, v || null); FACTS.clear(); rerender('[data-bwowner]');
-        toast(!v ? `${numWords(b)} has no owner now.` : v === S.me?.id ? `You own ${sayWords(b)} now.` : `${teamFirst(v)} owns ${sayWords(b)} now.`,
-          { undo: async () => { await DB.setOwner(b.id, cur || null); FACTS.clear(); rerender('[data-bwowner]'); toast('Put back as it was'); } });
+        const back = await DB.setOwner(b.id, v || null); FACTS.clear(); rerender('[data-bwowner]');
+        const still = (S.assignments[b.id] || [])[0];
+        toast(!v ? (still ? `${teamFirst(still)} still owns ${numWords(b)}.` : `${numWords(b)} has no owner now.`) : v === S.me?.id ? `You own ${sayWords(b)} now.` : `${teamFirst(v)} owns ${sayWords(b)} now.`,
+          { undo: async () => { await back(); FACTS.clear(); rerender('[data-bwowner]'); toast('Put back as it was'); } });
       } catch (e) { toast(e, { err: true }); rerender(); }
     } });
 }

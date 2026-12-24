@@ -1517,8 +1517,8 @@ const ACTS = {
     const unlog = await logAsk(b, code);
     await finish(el); redraw();
     doneToast(`Logged the ask for ${numWords(b)}`, `Done: the ask is logged, so the team sees “Asked by ${firstWords(S.me?.id, { id: null })}” on ${sayWords(b)}.`, { ok: true, undo: async () => { if (t) await DB.updateTodo(b.id, t.id, { done: false }); await unlog(); redraw(); } }); }); },
-  async take(el, b) { await busy(el, async () => { await DB.setOwner(b.id, S.me.id); redraw();
-    toast(`You own ${sayWords(b)} now.`, { ok: true, undo: async () => { await DB.setOwner(b.id, null); redraw(); } }); }); },
+  async take(el, b) { await busy(el, async () => { const back = await DB.setOwner(b.id, S.me.id); redraw();
+    toast(`You own ${sayWords(b)} now.`, { ok: true, undo: async () => { await back(); redraw(); } }); }); },
   // As v5's Give to… on Today: the toast names who owns it now and promises no message (migration 064 messages a
   // to-do or a hearing given to someone, not an owner change), and the draft stays with whoever sent it.
   // Each person's row says their load, the open steps on their own Today ("6 open", as Team counts them: today.js work),
@@ -1529,7 +1529,7 @@ const ACTS = {
     const sub = a => [a.id === owner ? 'Owns it now' : '', n[a.id] == null ? '' : `${n[a.id]} open`].filter(Boolean).join(' · ');
     pickerSheet({ title: `Who owns ${esc(sayWords(b))}?`, value: owner, help: by ? esc(`The draft stays with ${cap(firstWords(by))}, who sent it.`) : '',
       options: (S.advocates || []).filter(a => a.is_active !== false).map(a => [a.id, a.id === S.me?.id ? `${a.full_name} (you)` : a.full_name, 'user-round', sub(a)]),
-      onPick: async id => { if (id === owner) return; try { await DB.setOwner(b.id, id); redraw(); toast(id === S.me?.id ? `You own ${sayWords(b)} now.` : `${cap(firstWords(id))} owns ${sayWords(b)} now.`, { ok: true, undo: async () => { await DB.setOwner(b.id, owner || null); redraw(); } }); } catch (e) { toast(e, { err: true }); } } });
+      onPick: async id => { if (id === owner) return; try { const back = await DB.setOwner(b.id, id, owner || undefined); redraw(); toast(id === S.me?.id ? `You own ${sayWords(b)} now.` : `${cap(firstWords(id))} owns ${sayWords(b)} now.`, { ok: true, undo: async () => { await back(); redraw(); } }); } catch (e) { toast(e, { err: true }); } } });
   },
 };
 // Delegated once (capture is not needed: nothing here sits inside another clickable row's handler, and a row's button

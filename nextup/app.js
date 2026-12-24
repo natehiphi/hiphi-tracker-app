@@ -158,7 +158,7 @@ const strip = on => { const el = $('#undo'), was = el.classList.contains('stay')
 const line = (say, o) => {
   const el = $('#undo'); clearTimeout(undoTimer); el.hidden = false; el.classList.toggle('bad', !!o.bad); strip(!!o.stay); el.innerHTML = `${o.bad ? '' : KIT.tick(24)}<b>${KIT.esc(say)}</b>${o.undo ? `<button type="button" data-do="undo" data-a="${o.undo}">Undo</button>` : o.reload ? '<button type="button" data-do="reload">Reload</button>' : `<button type="button" data-do="hush" aria-label="Close this message">${KIT.line('close', 24)}</button>`}`; if (o.bad) APP.say(say);
   if (!calm.matches) el.animate([{ transform: 'translateY(16px)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 220, easing: EASE });
-  const hide = () => { if (el.matches(':hover, :focus-within')) undoTimer = setTimeout(hide, 3000); else el.hidden = true; }; if (!o.stay) undoTimer = setTimeout(hide, o.bad ? 16000 : 12000);
+  const hide = () => { if (document.hidden || el.matches(':hover, :focus-within')) undoTimer = setTimeout(hide, 3000); else el.hidden = true; }; if (!o.stay) undoTimer = setTimeout(hide, o.bad ? 16000 : 12000);
 };
 APP.tell = say => { line(say, {}); APP.say(say); };
 /** The connection is gone: said once, and it stays until it is back. The page can still be read. */
@@ -187,11 +187,12 @@ const undoSoon = (n, el) => { clearTimeout(later); el.setAttribute('aria-busy', 
 // Copies at once, inside the press itself: the email opens in the same moment, and a page that has lost the focus may not copy any more.
 const clip = t => { const x = document.createElement('textarea'); x.value = t; x.style.cssText = 'position:fixed;opacity:0'; document.body.append(x); x.select(); let ok = false; try { ok = document.execCommand('copy'); } catch (e) { /* the other way is tried below */ } x.remove(); if (!ok && navigator.clipboard) navigator.clipboard.writeText(t).catch(() => {}); };
 // With several leads a job is for all of them until one begins it. Opening it is beginning it; Undo gives it back.
-const claim = id => { const j = M.job(id); return M.can.begin && j && j.any && M.has(j) && M.others(j).length && !/approve|second/.test(j.kind) ? APP.change(() => A.begin(id), { stay: true }) : null; };
+const claim = id => { const j = M.job(id); return M.can.begin && j && A.holds(j) && j.any && M.has(j) && M.others(j).length && !/approve|second/.test(j.kind) ? APP.change(() => A.begin(id), { stay: true }) : null; };
 Object.assign(verbs, {
   go: v => APP.go(v), leaf: (id, arg) => APP.leaf(id, arg), back: () => APP.back(), close: () => APP.close(), undo: n => APP.undo(n),
   page: (v, a) => APP.open(v, a), pageback: () => APP.before() ? history.back() : APP.go(BACK[view] || 'next-up'),
   job: id => APP.go('next-up', id),                                                      // open a job where it is done
+  opened: id => { claim(id); },                                                          // a link that opens the Google Doc or the Capitol's site in a tab of its own
   finish: id => APP.change(() => A.finish(id), { moment: 'finish', job: id }),
   give: (id, who) => APP.change(() => A.give(id, who), { moment: 'finish', job: id }),
   assign: (id, who) => APP.change(() => A.assign(id, who), { moment: 'finish', job: id }),

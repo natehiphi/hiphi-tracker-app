@@ -151,12 +151,13 @@ async function apply(field, v) {
   closeSheet({ silent: true });
   try {
     if (field === 'own') {
-      const prev = new Map(ids.map(id => [id, (S.assignments[id] || [])[0] || null])), to = v === 'none' ? null : v;
-      await Promise.all(ids.map(id => DB.setOwner(id, to)));
+      const to = v === 'none' ? null : v;
+      const backs = await Promise.all(ids.map(id => DB.setOwner(id, to)));
+      const left = ids.filter(id => (S.assignments[id] || []).length).length;
       hooks.render();
       const who = to ? (to === S.me?.id ? 'You' : advocate(to)?.full_name || 'They') : '';
-      toast(to ? `${who} now ${to === S.me?.id ? 'own' : 'owns'} ${billsN(ids.length)}.` : `${billsN(ids.length)} ${ids.length === 1 ? 'has' : 'have'} no owner now.`, { undo: async () => {
-        await Promise.all(ids.map(id => DB.setOwner(id, prev.get(id))));
+      toast(to ? `${who} now ${to === S.me?.id ? 'own' : 'owns'} ${billsN(ids.length)}.` : left ? `The owner shown was taken off ${billsN(ids.length)}. ${billsN(left)} still ${left === 1 ? 'has' : 'have'} another.` : `${billsN(ids.length)} ${ids.length === 1 ? 'has' : 'have'} no owner now.`, { undo: async () => {
+        await Promise.all(backs.map(back => back()));
         hooks.render(); toast('Undone. Each bill has its old owner back.');
       } });
       return;

@@ -46,7 +46,31 @@ def _transition(body, rec):
     return dict(d)
 
 
-RPC = {'claim_advocate': 'ME', 'my_inbox': [], 'list_follow_counts': [], 'partner_queue': [], 'testimony_transition': _transition,
+class Refused(Exception):
+    """what a function of the database answers when it raises: PostgREST sends 400 with these words"""
+    def __init__(self, message, code='P0001'): super().__init__(message); self.answer = {'code': code, 'message': message, 'details': None, 'hint': None}
+
+
+def _now(rec):
+    """the database's clock. rec.shift (seconds): set by a test whose page runs on another day"""
+    t = time.time() + getattr(rec, 'shift', 0); return time.strftime('%Y-%m-%dT%H:%M:%S', time.gmtime(t)) + '.%06dZ' % (t % 1 * 1e6)
+
+
+def _holder(body, rec):
+    """set_letter_holder(p_draft, p_to, p_expect), as migration 214 does it"""
+    d = next((x for x in rec.data.get('testimony_drafts', []) if x['id'] == body.get('p_draft')), None); to, team = body.get('p_to'), {a['id']: a for a in rec.data['advocates'] if a.get('is_active') is not False}
+    if to is not None and to not in team: raise Refused('That person is not on the team.')
+    if d is None: raise Refused('That testimony was not found.')
+    had = d.get('held_by')
+    if had == to: return dict(d)
+    if had in team and had != rec.me['id'] and had != body.get('p_expect'): raise Refused(f"{team[had]['full_name'].split()[0]} has this testimony (since {d.get('held_at')}).")
+    d.update(held_by=to, held_at=_now(rec) if to else None); return dict(d)
+
+
+NOTE_KEYS = ('body', 'met_on', 'answer', 'committee', 'talked_with', 'promised_on', 'legislator_id')      # migration 216: a change to one of these marks the note as changed
+
+
+RPC = {'claim_advocate': 'ME', 'set_letter_holder': _holder, 'my_inbox': [], 'list_follow_counts': [], 'partner_queue': [], 'testimony_transition': _transition,
        'triage_followed': [], 'triage_queue': [], 'triage_counts': {'year': 2026, 'introduced': 0, 'tracked': 0, 'undecided': 0, 'suggested': 0}}
 # a test may set RPC[name] to a value or to a function (body, rec) -> answer, and put it back after.
 # embeds: select=alias:table(...) or table!inner(...) -> (table, local foreign key)
@@ -87,6 +111,10 @@ def build_data(snapshot_path=None):
             for r in rows: r.setdefault('done_at', None)
         if t == 'legislators':
             for r in rows: r.setdefault('active', True)
+        if t == 'advocates':
+            for r in rows: r.setdefault('alerts_for', 'follow')                       # 215
+        if t == 'testimony_drafts':
+            for r in rows: r.setdefault('held_by', None); r.setdefault('held_at', None)      # 214
         data[t] = rows
     data['app_settings'] = [{'key': 'email', 'value': {'enabled': False}}]
     return data
@@ -242,7 +270,9 @@ class Fake:
             self.rec.rpcs.append(entry)
             out = RPC.get(m.group(1))
             if out == 'ME': out = self.rec.me['id']
-            elif callable(out): out = out(body or {}, self.rec)
+            elif callable(out):
+                try: out = out(body or {}, self.rec)
+                except Refused as e: return send(400, e.answer)
             return send(200, out)
         m = re.fullmatch(r'/rest/v1/(\w+)', path)
         if not m: self.rec.unknown.append(entry); return send(404, {'message': 'fake_supa: unknown route'})
@@ -260,19 +290,26 @@ class Fake:
             return send(200, rows, cr)
         if method in ('POST', 'PATCH', 'DELETE'):
             self.rec.writes.append(entry)
+            if table == 'legislator_notes' and any(x.get('promised_on') and x.get('answer', 'will_schedule') != 'will_schedule' for x in (body if isinstance(body, list) else [body or {}])): return send(400, {'code': '23514', 'message': 'promised_on needs a promise'})      # 217
             if method == 'POST':
                 items = body if isinstance(body, list) else [body]
                 out = []
                 for it in items:
                     it = dict(it)
                     it.setdefault('id', str(uuid.uuid4())) if table not in ('bill_assignments', 'bill_campaigns') else None
+                    if table == 'legislator_notes': it = {'created_at': _now(self.rec), 'edited_at': None, 'talked_with': [], 'promised_on': None, 'answer': None, 'committee': None, 'issue_id': None, **it}
+                    if table == 'bill_assignments' and any(r['bill_id'] == it['bill_id'] and r['advocate_id'] == it['advocate_id'] for r in store): continue      # its key is the pair
                     old = next((r for r in store if 'id' in it and r.get('id') == it['id']), None)
                     if old is not None and 'merge-duplicates' in prefer: old.update(it); out.append(dict(old))
                     else: store.append(it); out.append(dict(it))
             else:
-                rows, _, _ = self.query(table, q)
-                ids = {id(r) for r in rows}
+                rows, _, _ = self.query(table, {k: v for k, v in q.items() if k != 'select'})      # select is what comes back, not what is found
                 targets = [r for r in store if any(r.get('id') is not None and r.get('id') == x.get('id') for x in rows)] if rows and 'id' in rows[0] else []
+                if table == 'bill_assignments': pairs = {(x['bill_id'], x['advocate_id']) for x in rows}; targets = [r for r in store if (r['bill_id'], r['advocate_id']) in pairs]
+                if table == 'legislator_notes' and method == 'PATCH':      # only whoever wrote it, and it is marked as changed (216)
+                    targets = [r for r in targets if r.get('advocate_id') == self.rec.me['id']]
+                    for r in targets:
+                        if any(k in body and body[k] != r.get(k) for k in NOTE_KEYS): r['edited_at'] = _now(self.rec)
                 if method == 'PATCH':
                     for r in targets: r.update(body)
                     out = [dict(r) for r in targets]

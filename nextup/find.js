@@ -55,7 +55,7 @@ export function search(q, opt = {}) {
   const g = s.match(/^give\s+([hs]c?[br]\d+)\s+(?:to\s+)?(.+)$/), who = g && M.people().find(p => p !== me && plain(p).startsWith(g[2])), gb = g && byNum(g[1]);
   if (who && gb) {
     const j = M.mine(me).find(x => x.bill === gb.number && A.canGive(x));
-    if (j) out.push({ type: 'do', id: 'give', bill: gb.number, title: `Give ${gb.number} to ${who}`, sub: `${M.kind(j).title}, ${gb.name}`, run: () => A.give(j.id, who) });
+    if (j) out.push({ type: 'do', id: 'give', bill: gb.number, title: `${A.holds(j) || M.asking(j) ? 'Give' : 'Hand over'} ${gb.number} to ${who}`, sub: `${M.kind(j).title}, ${gb.name}`, run: () => A.give(j.id, who) });
     // Where one job cannot be handed over by itself, handing it over is handing over the bill.
     else if (M.isLead(gb) && !gb.leads.includes(who)) out.push({ type: 'do', id: 'give', bill: gb.number, title: `Give ${gb.number} to ${who}`, sub: `${gb.name}. ${who} leads it then, not ${M.list(gb.leads.map(p => p === me ? 'you' : p))}`, run: () => A.lead(gb.number, who, true) });
   }

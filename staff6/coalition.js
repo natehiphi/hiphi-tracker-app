@@ -430,10 +430,10 @@ export async function setSupport(c, on, focusSel = '#co-sup') {
 }
 async function takeBill(b) {
   if (!S.me) return;
-  const was = S.assignments[b.id] || [];
-  try { await DB.setOwner(b.id, S.me.id); } catch (e) { toast(e, { err: true }); return; }
+  let back;
+  try { back = await DB.setOwner(b.id, S.me.id); } catch (e) { toast(e, { err: true }); return; }
   redrawKeep();
-  toast(`You own ${billWords(b)} now.`, { ok: true, undo: async () => { await DB.setOwner(b.id, was[0] || null); redrawKeep(); } });
+  toast(`You own ${billWords(b)} now.`, { ok: true, undo: async () => { await back(); redrawKeep(); } });
 }
 export { takeBill };
 async function takeTodo(key) {

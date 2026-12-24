@@ -94,9 +94,9 @@ function unownedSheet() {
       const wireRows = () => d.querySelectorAll('[data-mitake]').forEach(el => el.onclick = async () => {
         const b = S.bills.find(x => String(x.id) === el.dataset.mitake); if (!b || !S.me) return;
         el.setAttribute('aria-busy', 'true'); el.disabled = true;
-        try { await DB.setOwner(b.id, S.me.id); } catch (e) { el.removeAttribute('aria-busy'); el.disabled = false; toast(e, { err: true }); return; }
+        let back; try { back = await DB.setOwner(b.id, S.me.id); } catch (e) { el.removeAttribute('aria-busy'); el.disabled = false; toast(e, { err: true }); return; }
         d.querySelector('#mi-un').innerHTML = body(); wireRows(); d.querySelector('[data-mitake]')?.focus();
-        toast(`You own ${billWords(b)} now.`, { ok: true, undo: async () => { await DB.setOwner(b.id, null); const box = d.querySelector('#mi-un'); if (box) { box.innerHTML = body(); wireRows(); } else hooks.render(); } });
+        toast(`You own ${billWords(b)} now.`, { ok: true, undo: async () => { await back(); const box = d.querySelector('#mi-un'); if (box) { box.innerHTML = body(); wireRows(); } else hooks.render(); } });
       });
       wireRows();
     } });

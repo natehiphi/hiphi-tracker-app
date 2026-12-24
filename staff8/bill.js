@@ -229,7 +229,7 @@ const snap = b => ({ owner: (S.assignments?.[b.id] || []).slice(), tp: b.talking
 // The lead can always be put back. The talking points of a bill on the public site are held for an admin when someone else changes them
 // (data.js HELD_COLS), so the copy cannot be taken back then: restore answers true, and the toast says so.
 async function restore(b, s, me) {
-  if ((S.assignments?.[b.id] || []).join() !== s.owner.join()) await DB.setOwner(b.id, s.owner[0] || null);
+  if ((S.assignments?.[b.id] || []).join() !== s.owner.join()) await DB.setOwner(b.id, s.owner[0] || null, 'all');
   if (sameJSON(b.talking_points, s.tp)) return false;
   if (!me?.is_admin && isLiveBill(b)) return true;
   await DB.updateBill(b.id, { talking_points: s.tp, talking_points_edited_at: s.at });

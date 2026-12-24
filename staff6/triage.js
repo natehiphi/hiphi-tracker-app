@@ -327,10 +327,11 @@ async function decide(kind) {
       if (b) {
         if (b.position !== pos || b.priority !== pri) await DB.updateBill(b.id, { position: pos });
         // The issue, and whether it was the suggestion (kept for February's "how often was it right", migration 119).
+        const led = (S.assignments[b.id] || []).length;
         if (iss) await DB.setBillIssue(b.id, iss.id, true, { via: !sg ? 'staff' : sg.id === iss.id ? 'suggested' : 'changed' });
         // The owner last: putting a bill nobody leads on an issue hands it to the issue's owner (091), even one who is
         // turned off or one the card set to No owner, so what the card says is written after it (R-316 W28, fresh-eyes).
-        await DB.setOwner(b.id, own);
+        await DB.setOwner(b.id, own, led ? undefined : 'all');
       }
       const who = own ? (own === S.me?.id ? 'You' : advocate(own)?.full_name || 'Someone') : '';
       const h = { key: ++seq, kind, row: r, idx, camp: c?.name || '', pos, pri, own: who, issueId: iss?.id || null, issue: iss?.name || '' }; t.hist.unshift(h); t.last = { ...r, tracked: true };

@@ -696,6 +696,7 @@ export function seedPublicV7() {
   let hidden = krSide.filter(b => !b.is_public).length;
   for (const b of krSide) { if (hidden >= 3) break; if (!b.is_public || b === b1 || b === b2) continue; b.is_public = false; hidden++; }
 }
+export const ASK_COLS = 'id,legislator_id,bill_id,advocate_id,body,answer,committee,created_at,met_on,issue_id,promised_on,talked_with,edited_at';
 export const DB = {
   async init() {
     if (DEMO) { await demoInit(); return; }
@@ -999,24 +1000,36 @@ export const DB = {
                  : await S.supa.from('hearing_attendance').delete().eq('hearing_id', hearingId).eq('advocate_id', who);
     if (r.error) { S.attend[hearingId] = cur; throw r.error; }
   },
-  // Changing an owner adds the new one first, then takes the others off (R-152 D). It used to delete every owner, ignore the
-  // answer, then add the new one: a failure in between left the bill with no owner and the screen showing the new one.
-  async setOwner(billId, advocateId) {
-    const was = S.assignments[billId] || [];
-    S.assignments[billId] = advocateId ? [advocateId] : [];
-    if (DEMO) return;
+  // A bill can have several leads (R-438). This swaps one of them and leaves the rest. `from` is who comes off: left out,
+  // the lead this screen shows (the first); null, nobody; 'all', every other lead. Adds before it takes off (R-152 D): a
+  // failure in between never leaves the bill with no lead. Returns the call that puts it back, which takes off only
+  // somebody this call added, so undo never removes a person who already co-led.
+  async setOwner(billId, advocateId, from) {
+    const was = S.assignments[billId] || [], all = from === 'all';
+    const out = all ? null : from === undefined ? was[0] || null : from;
+    const added = advocateId && !was.includes(advocateId) ? advocateId : null;
+    const back = () => this.setOwner(billId, out, added);
+    const rest = all ? [] : was.filter(id => id !== out && id !== advocateId);
+    S.assignments[billId] = advocateId ? [advocateId, ...rest] : rest;
+    if (DEMO) return back;
     let partial = false;
     try {
       if (advocateId) {
         const { error: ie } = await S.supa.from('bill_assignments').upsert({ bill_id: billId, advocate_id: advocateId, is_lead: true }, { onConflict: 'bill_id,advocate_id', ignoreDuplicates: true });
         if (ie) throw ie;
-        const { error: de } = await S.supa.from('bill_assignments').delete().eq('bill_id', billId).neq('advocate_id', advocateId);
-        if (de) { partial = true; S.assignments[billId] = [...new Set([advocateId, ...was])]; throw new Error('The new owner was added, but the old one could not be taken off. ' + de.message); }
-      } else {
-        const { error } = await S.supa.from('bill_assignments').delete().eq('bill_id', billId);
-        if (error) throw error;
+      }
+      if (all || (out && out !== advocateId)) {
+        let q = S.supa.from('bill_assignments').delete().eq('bill_id', billId);
+        if (!all) q = q.eq('advocate_id', out); else if (advocateId) q = q.neq('advocate_id', advocateId);
+        const { error: de } = await q;
+        if (de) {
+          if (!advocateId) throw de;
+          partial = true; S.assignments[billId] = [...new Set([advocateId, ...was])];
+          throw new Error('The new owner was added, but the old one could not be taken off. ' + de.message);
+        }
       }
     } catch (e) { if (!partial) S.assignments[billId] = was; throw e; }
+    return back;
   },
   async bulkUpdate(ids, patch) {
     patch = withPriority(patch);
@@ -2146,9 +2159,10 @@ export const DB = {
     return (S.legLast = out);
   },
   // R-316 W3: every chair ask, for every teammate's rows (a few hundred a session at most). Live only once 183 is in.
+  // R-438: with the day a chair named (217), when it was corrected and who was in the talk (216).
   async chairAsks() {
     if (DEMO) return (S.chairAsks = []);
-    const { data, error } = await allRows(o => S.supa.from('legislator_notes').select('id,legislator_id,bill_id,advocate_id,body,answer,committee,created_at', o).not('answer', 'is', null).order('created_at').order('id'));
+    const { data, error } = await allRows(o => S.supa.from('legislator_notes').select(ASK_COLS, o).not('answer', 'is', null).order('created_at').order('id'));
     if (error) throw error; return (S.chairAsks = data || []);
   },
   async legNotes(legId) {
@@ -2166,6 +2180,9 @@ export const DB = {
     // R-316 W3 (migration 183): a chair ask carries its answer and committee. Sent only when set, so a plain
     // conversation saves the same way before 183 is applied.
     if (opts.answer) Object.assign(fields, { answer: opts.answer, committee: opts.committee || null });
+    // R-438 (216, 217), sent only when set: who was in the talk, and the day a chair named (the database takes it with 'will_schedule' only).
+    if (opts.talkedWith?.length) fields.talked_with = opts.talkedWith;
+    if (opts.promisedOn && opts.answer === 'will_schedule') fields.promised_on = opts.promisedOn;
     const row = { ...fields, created_at: new Date().toISOString(), id: 'tmp' + Date.now() + Math.random().toString(36).slice(2, 6) };
     if (!DEMO) { const { data, error } = await S.supa.from('legislator_notes').insert(fields).select('*').single(); if (error) throw error; Object.assign(row, data); }
     else { if (opts.kind) row.kind = opts.kind; (S.demoNotes ??= []).unshift(row); }   // R-335: a note (kind 'note') is a practice row only, until its migration

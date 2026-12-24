@@ -1373,7 +1373,7 @@ function giveBill(t) {
   pickerSheet({ title: `Give ${esc(billSay(b))} to`, value: prev || '', help: d && by ? esc(`The draft stays with ${first(by)}, who sent it.`) : '',
     options: teammates().sort((x, y) => (y.id === S.me.id) - (x.id === S.me.id) || x.full_name.localeCompare(y.full_name)).map(a => [a.id, a.id === S.me.id ? 'You' : a.full_name, 'user-round', a.id === prev ? 'Owns it now' : '']),
     onPick: async id => { if (id === prev) return;
-      try { await DB.setOwner(b.id, id); toast(`${id === S.me.id ? 'You own' : first(id) + ' owns'} ${billSay(b)} now.`, { ok: true, undo: async () => { await DB.setOwner(b.id, prev); redraw(); } }); redraw(); } catch (e) { toast(e, { err: true }); } } });
+      try { const back = await DB.setOwner(b.id, id); toast(`${id === S.me.id ? 'You own' : first(id) + ' owns'} ${billSay(b)} now.`, { ok: true, undo: async () => { await back(); redraw(); } }); redraw(); } catch (e) { toast(e, { err: true }); } } });
 }
 // "Team load": open cards for each teammate, as their own Today would count them (a review cluster counts each draft).
 const openCount = r => r.cards.reduce((s, c) => s + (c.wait ? 0 : c.cluster ? c.cluster.length : c.newh ? c.newh.length : 1), 0);
@@ -2498,7 +2498,7 @@ async function run(t, act, el) {
     case 'moveme': return busy(el, () => moveMe(t, { toast, redraw }));   // R-316 W53
     case 'notgoing': return busy(el, () => notGoing(t, { toast, redraw }));
     case 'askup': return busy(el, () => keepAskUp(t, { toast, redraw }));
-    case 'takebill': return busy(el, async () => { await DB.setOwner(b.id, S.me.id); toast(`You own ${billSay(b)} now.`, { ok: true, undo: async () => { await DB.setOwner(b.id, null); redraw(); } }); redraw(); });
+    case 'takebill': return busy(el, async () => { const back = await DB.setOwner(b.id, S.me.id); toast(`You own ${billSay(b)} now.`, { ok: true, undo: async () => { await back(); redraw(); } }); redraw(); });
     case 'fu': return busy(el, async () => {
       const f = t.f; await DB.doneFollowup(f.id);
       // There is no "not done" call, so Undo adds the same follow-up back.
@@ -2572,7 +2572,7 @@ function moreMenu(c, { pane = false } = {}) {
           try { await DB.updateTodo(b.id, t.t.id, { assignee_id: id || null }); toast(id === me.id ? 'The to-do is yours now.' : `The to-do is ${first(id)}’s now. ${num} stays ${owner ? (owner === me.id ? 'yours' : first(owner) + '’s') : 'with no owner'}.`, { ok: true, undo: async () => { await DB.updateTodo(b.id, t.t.id, { assignee_id: before }); redraw(); } }); redraw(); } catch (e) { toast(e, { err: true }); } } })) })),
     { label: 'Change the bill’s owner', icon: 'user-round', sub: owner ? `Now ${owner === me.id ? 'yours' : first(owner) + '’s'}` : 'No owner', run: later(() => pickerSheet({ title: `Who owns ${esc(num)}?`, value: owner || '',
       options: S.advocates.filter(a => a.is_active !== false).map(a => [a.id, a.id === me.id ? `${a.full_name} (you)` : a.full_name, 'user-round']),
-      onPick: async id => { if (id === owner) return; try { await DB.setOwner(b.id, id); toast(id === me.id ? `${num} is yours now.` : `${num} is ${first(id)}’s now.`, { ok: true, undo: async () => { await DB.setOwner(b.id, owner); redraw(); } }); redraw(); } catch (e) { toast(e, { err: true }); } } })) },
+      onPick: async id => { if (id === owner) return; try { const back = await DB.setOwner(b.id, id); toast(id === me.id ? `${num} is yours now.` : `${num} is ${first(id)}’s now.`, { ok: true, undo: async () => { await back(); redraw(); } }); redraw(); } catch (e) { toast(e, { err: true }); } } })) },
     muted ? { label: 'Unmute this bill', icon: 'bell', run: async () => { try { await DB.mute(b.id, false); toast(`${num} is back on your Today.`); redraw(); } catch (e) { toast(e, { err: true }); } } }
       : { label: 'Mute this bill', icon: 'bell-off', disabled: !!ahead, reason: ahead ? `${num} has a hearing ${whenLine(ahead.scheduled_at)} (${ahead.committee}). You can mute it once that hearing is over.` : '',
         sub: 'Off your Today and no alerts until it gets a hearing', run: async () => { try { await DB.mute(b.id, true); toast(`Muted ${num}: off your Today and no alerts until it gets a hearing.`, { undo: async () => { await DB.mute(b.id, false); redraw(); } }); redraw(); } catch (e) { toast(e, { err: true }); } } },
