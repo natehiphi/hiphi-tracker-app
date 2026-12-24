@@ -15,11 +15,18 @@ const THEIRS = [
   [['R2', 'on Fridays']],
   [],
   [['G2', '1 a month'], ['E4', '']],
+  [],
+  [],
+  [own('r', 'Sit down with every volunteer who signed up at the harvest festival and ask what they want', 'leaders', 'two afternoons a week until all are done')],
+  [['G1', '1 a week'], ['G2', '1 a month'], ['G3', 'twice'], ['G4', '2 a week'], ['G5', ''], ['G6', '1 a month'], ['R1', '3 people'], ['R2', 'monthly'], ['R3', ''], ['R4', 'weekly'], ['E1', ''], ['E2', 'each hearing'], ['E3', ''], ['E4', '1 a month'], own('e', 'Save seats in the gallery', '', '')],
+  [],
+  [['R4', '']],
 ];
 /** the plan of the coordinator at this place in the list, for this month and the next */
+/** what they picked: this month; next month only the 1st and the 12th have begun, so that a list of mostly empty plans can be seen too */
 export const theirs = (month, at) => {
   const next = `${+month.slice(5, 7) === 12 ? +month.slice(0, 4) + 1 : month.slice(0, 4)}-${String(+month.slice(5, 7) % 12 + 1).padStart(2, '0')}-01`, row = (m, x) => ({ id: `${m}:${at}:${x[0] || 'own'}`, month: m, idea_id: null, own_stage: null, own_title: null, own_builds: null, removed_at: null, created_at: '', ...Array.isArray(x) ? { idea_id: x[0], amount: x[1] } : x });
-  return [month, next].flatMap(m => (THEIRS[at] || []).map(x => row(m, x)));
+  return [month, ...at % 11 ? [] : [next]].flatMap(m => (THEIRS[at] || []).map(x => row(m, x)));
 };
 export const PLAN = {
   must: { title: 'Welcome sign-ups fast', line: 'Say aloha while they still remember you.' },
