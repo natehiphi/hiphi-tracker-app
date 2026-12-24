@@ -380,21 +380,21 @@ def reading(p):
     b = B(p)
     for size in (WIDE, PHONE):
         pg = b.open(size, 'NT', '#next-up'); tag = f'reading {size[0]}'; b.press('#more', 400); b.press('#more-menu [data-do=moreplans]', 700)
-        s = b.text('#leaf'); ok(b.text('#leaf-title') == 'Coordinators’ plans' and 'Coordinator Has a plan' in s and 'Coordinator 3 No picks yet' in s and pg.locator('#leaf .p-row').count() == 14, f'{tag}: the coordinators by name, and whether anything is picked', s); ok(not pg.evaluate(WIDER_LEAF), f'{tag}: fourteen of them, and nothing runs over the side'); m = pg.eval_on_selector_all('#leaf .p-row', "l => l.map(e => [e.innerText.includes('Has a plan'), !!e.querySelector('.pl-has.on svg')])"); ok(all(x == y for x, y in m) and 0 < sum(x for x, _ in m) < 14, f'{tag}: a tick for whoever has a plan, an empty ring for whoever has not', m)
-        b.press('#leaf .p-row >> nth=2', 500); s = b.text('#leaf'); ok(b.text('#leaf-title') == 'Coordinator 3’s plan' and 'No picks yet. They build it themselves' in s, f'{tag}: somebody who has not picked anything', s); b.press('#leaf [data-do=back]', 500)
+        s = b.text('#leaf'); ok(b.text('#leaf-title') == 'Coordinators’ April plans' and 'April 2026' in s and s.count('No picks yet') == 12 and s.count('Has a plan') == 2, f'{tag}: opens on April, the month they are building, and most have not begun', s)
+        b.press('#leaf [data-do=plansmonth][data-a="-1"]', 300); s = b.text('#leaf'); ok(b.text('#leaf-title') == 'Coordinators’ March plans' and 'Coordinator Has a plan' in s and 'Coordinator 3 No picks yet' in s and pg.locator('#leaf .p-row').count() == 14, f'{tag}: the coordinators by name, and whether anything is picked', s); ok(not pg.evaluate(WIDER_LEAF), f'{tag}: fourteen of them, and nothing runs over the side'); m = pg.eval_on_selector_all('#leaf .p-row', "l => l.map(e => [e.innerText.includes('Has a plan'), !!e.querySelector('.pl-has.on svg')])"); ok(all(x == y for x, y in m) and 0 < sum(x for x, _ in m) < 14, f'{tag}: a tick for whoever has a plan, an empty ring for whoever has not', m)
+        b.press('#leaf .p-row >> nth=2', 500); s = b.text('#leaf'); ok(b.text('#leaf-title') == 'Coordinator 3’s March plan' and 'No picks yet. They build it themselves' in s, f'{tag}: somebody who has not picked anything', s); b.press('#leaf [data-do=back]', 500)
         b.press('#leaf .p-row >> nth=3', 500); s = b.text('#leaf'); ok('Drive the aunties' in s and 'whenever there is a hearing' in s and not pg.evaluate(WIDER_LEAF), f'{tag}: a long idea of their own fits', s); b.press('#leaf [data-do=back]', 500)
         cur = pg.evaluate("() => [...document.querySelectorAll('nav>[aria-current]')].map(a => a.textContent.trim())"); ok(cur == ['More'], f'{tag}: More is marked in the menu', cur)
-        b.press('#leaf .p-row', 600); s = b.text('#leaf'); ok(b.text('#leaf-title') == 'Coordinator’s plan' and 'March 2026' in s and all(w in s for w in ('1. Get new sign-ups', 'Say hello at the library', '2 a month', 'Talk with my hula sisters', 'Their own idea', '3. Help them act', '1 a week')), f'{tag}: the plan as they built it', s)
+        b.press('#leaf .p-row', 600); s = b.text('#leaf'); ok(b.text('#leaf-title') == 'Coordinator’s March plan' and 'March 2026' in s and all(w in s for w in ('1. Get new sign-ups', 'Say hello at the library', '2 a month', 'Talk with my hula sisters', 'Their own idea', '3. Help them act', '1 a week')), f'{tag}: the plan as they built it', s)
         can = pg.eval_on_selector_all('#leaf :is(input, textarea, select, button, a)', 'l => l.map(x => x.dataset.do || x.tagName)'); ok(sorted(can) == ['back', 'close', 'plansmonth', 'plansmonth'], f'{tag}: nothing in it can be changed', can)
         ok(not re.search(r'\d+ (of|picks?|goals?)\b|organizer', s.lower()), f'{tag}: nothing in it is counted up', s); ok(not pg.evaluate(WIDER_LEAF), f'{tag}: nothing runs over the side')
         small = pg.eval_on_selector_all('#leaf button', 'l => l.map(x => x.getBoundingClientRect()).filter(r => r.height < 43.5 || r.width < 43.5).length'); ok(not small, f'{tag}: every button is a thumb’s height', small)
-        b.press('#leaf [data-do=plansmonth][data-a="1"]', 300); ok('April 2026' in b.text('#leaf') and 'Say hello' in b.text('#leaf') and b.focus() == 'BUTTON plansmonth 1', f'{tag}: the next month, and the keyboard stays on the arrow', [b.text('#leaf'), b.focus()])
-        b.press('#leaf [data-do=back]', 500); s = b.text('#leaf'); ok('April 2026' in s and s.count('No picks yet') == 12 and s.count('Has a plan') == 2, f'{tag}: most of them have not begun the next month', s); b.press('#leaf .p-row', 500)
+        b.press('#leaf [data-do=plansmonth][data-a="1"]', 300); ok(b.text('#leaf-title') == 'Coordinator’s April plan' and 'April 2026' in b.text('#leaf') and 'Say hello' in b.text('#leaf') and b.focus() == 'BUTTON plansmonth 1', f'{tag}: the next month, and the keyboard stays on the arrow', [b.text('#leaf'), b.focus()])
         b.press('#leaf [data-do=plansmonth][data-a="1"]', 300); s = b.text('#leaf'); ok('May 2026' in s and 'No picks yet.' in s and 'Get new sign-ups' not in s, f'{tag}: a month with nothing says so', s)
-        [b.press('#leaf [data-do=plansmonth][data-a="-1"]', 200) for _ in range(3)]; s = b.text('#leaf'); ok('February 2026 No picks.' in s, f'{tag}: a month that is over does not say yet', s); b.press('#leaf [data-do=plansmonth][data-a="1"]', 200); b.press('#leaf [data-do=back]', 500); ok(b.text('#leaf-title') == 'Coordinators’ plans' and 'March 2026' in b.text('#leaf'), f'{tag}: Back is the list, in the same month', b.text('#leaf'))
+        [b.press('#leaf [data-do=plansmonth][data-a="-1"]', 200) for _ in range(3)]; s = b.text('#leaf'); ok('February 2026 No picks.' in s, f'{tag}: a month that is over does not say yet', s); b.press('#leaf [data-do=plansmonth][data-a="1"]', 200); b.press('#leaf [data-do=back]', 500); ok(b.text('#leaf-title') == 'Coordinators’ March plans' and 'March 2026' in b.text('#leaf'), f'{tag}: Back is the list, in the same month', b.text('#leaf'))
         b.press('#leaf [data-do=close]', 600); ok(not pg.locator('#leaf').is_visible() and not b.rows(), f'{tag}: closed, and nothing was written', b.rows())
         # what the made-up coordinator picks in this tab is what is read
-        pg.evaluate(f"async () => {{ {KEEP} const at = '2026-03-01T00:00:00Z', r = (idea_id, x) => ({{ id: idea_id, month: '2026-03-01', idea_id, own_stage: null, own_title: null, own_builds: null, amount: '', removed_at: null, created_at: at, ...x }}); k.store.plans['00000000-0000-4000-8000-0000000000cc'] = [r('G3', {{ amount: 'one <b>table</b>' }}), r('G2', {{ removed_at: at, amount: 'taken out' }})]; }}")
+        pg.evaluate(f"async () => {{ {KEEP} const at = '2026-03-01T00:00:00Z', r = (idea_id, x) => ({{ id: idea_id, month: '2026-04-01', idea_id, own_stage: null, own_title: null, own_builds: null, amount: '', removed_at: null, created_at: at, ...x }}); k.store.plans['00000000-0000-4000-8000-0000000000cc'] = [r('G3', {{ amount: 'one <b>table</b>' }}), r('G2', {{ removed_at: at, amount: 'taken out' }})]; }}")
         b.press('#more', 400); b.press('#more-menu [data-do=moreplans]', 700); b.press('#leaf .p-row', 500); s = b.text('#leaf')
         ok('Set up at a craft fair' in s and 'one <b>table</b>' in s and 'canoe' not in s and 'taken out' not in s, f'{tag}: their words as written, and nothing they took out again', s)
     # the coordinator is told who reads it
@@ -487,6 +487,18 @@ def bars_return(p):
     b = B(p); pg = b.open(PHONE); b.pick('G5'); b.num('G5').click(); pg.wait_for_timeout(200); box = pg.locator('nav>[href="#week"]').evaluate("e => { const n = e.closest('nav'), d = n.style.display; n.style.display = 'grid'; const r = e.getBoundingClientRect(); n.style.display = d; return [r.x + r.width / 2, r.y + r.height / 2]; }")
     ok(not pg.locator('nav').is_visible(), 'bars return: the menu is away while somebody types'); pg.evaluate("() => document.activeElement.blur()"); pg.wait_for_function("() => !document.documentElement.classList.contains('typing')", timeout=3000); w = pg.evaluate("() => { const r = document.querySelector('nav>[href=\"#week\"]').getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; }"); pg.mouse.click(*w); pg.wait_for_timeout(200)
     ok(pg.locator('#v-plan').is_visible(), 'bars return: a press as it comes back does nothing', pg.evaluate('location.hash')); pg.wait_for_timeout(500); pg.mouse.click(*w); pg.wait_for_timeout(400); ok(pg.locator('#v-week').is_visible(), 'bars return: a moment later it is a menu again'); b.done('bars return')
+
+@test
+def reading_from_mine(p):
+    """R2-2: an admin who is on their own My Plan finds the coordinators' plans from there; nobody else is offered it"""
+    b = B(p)
+    for size in (WIDE, PHONE):
+        pg = b.open(size, 'NT'); tag = f'reading from mine {size[0]}'; link = '#v-plan [data-do=readplans]'; ok(pg.locator(link).count() == 1 and not pg.locator('#v-plan [data-do=planclear]').count(), f'{tag}: the link is there before anything is picked, by itself'); b.press(link, 700)
+        ok(b.text('#leaf-title') == 'Coordinators’ April plans' and pg.locator('#leaf .p-row').count() == 14 and b.text('#v-plan .pl-month b') == 'April 2026', f'{tag}: it opens their plans, on the month of the page behind it', [b.text('#leaf-title'), b.text('#v-plan .pl-month b')])
+        b.press('#leaf [data-do=close]', 600); ok(b.focus().startswith('BUTTON readplans'), f'{tag}: closed, the keyboard is back on the link', b.focus()); b.pick('G1', 300); ok(pg.locator(link).count() == 1 and pg.locator('#v-plan [data-do=planclear]').count() == 1 and not pg.evaluate(WIDER), f'{tag}: and it stays beside Clear April'); h = pg.locator(link).bounding_box()['height']; ok(h >= 43.5, f'{tag}: a thumb’s height', h)
+        b.press('[data-do=planmonth][data-a="-1"]', 300); b.press(link, 700); ok(b.text('#leaf-title') == 'Coordinators’ March plans', f'{tag}: from March, on March', b.text('#leaf-title')); b.press('#leaf [data-do=close]', 600)
+        b.open(size, 'CC'); b.pick('G1'); ok(not b.pg.locator(link).count(), f'{tag}: a coordinator is not offered it')
+    b.done('reading from mine')
 
 # ---------- the real tracker's path ----------
 MADE = [{'id': f'{k.upper()}{n}', 'stage': k, 'sort': n, 'front': n <= 6, 'title': f'Made-up idea {k}{n}', 'short': f'For the test, {k}{n}.', 'builds': b, 'active': True,
@@ -669,7 +681,7 @@ def live_reading(p):
     """on the real tracker: an admin reads the coordinators' plans; nobody else is offered them, and nothing is written"""
     who = {}
     class Team(Tables):
-        theirs, now = True, '2026-03-01'
+        theirs, now = True, '2026-04-01'
         def setup(self, rec):
             super().setup(rec); l = [a for a in rec.data['advocates'] if a['id'] != self.me]; one, two, gone, boss = l[:4]; [a.update(is_admin=False, is_active=True) for a in l]
             if self.people: one.update(has_plan=True, full_name='Kai Made-Up'); two.update(has_plan=True, full_name='Lani Made-Up'); gone.update(has_plan=True, is_active=False, full_name='Gone Made-Up')
@@ -686,7 +698,7 @@ def live_reading(p):
         ok(not [x for x in t.rec.reads if '/plan_' in x['path']], f'{tag}: nothing of it is read before it is opened'); t.press('#more-menu [data-do=moreplans]', 900); names = pg.eval_on_selector_all('#leaf .p-row b', 'l => l.map(x => x.textContent)')
         ok(names == ['Kai Made-Up', 'Lani Made-Up'] or sorted(names) == ['Kai Made-Up', 'Lani Made-Up'], f'{tag}: the coordinators, not one who left, and no admin who tries it', names)
         q = [x['query'] for x in t.rec.reads if x['path'].endswith('/plan_picks')]; ids = {who['one']['id'], who['two']['id']}; ok(len(q) == 1 and set(q[0].get('advocate_id', '')[4:-1].split(',')) == ids and q[0].get('removed_at') == 'is.null', f'{tag}: only their picks are asked for, once, and none that was taken out', q)
-        pg.locator('#leaf .p-row', has_text='Kai').click(); pg.wait_for_timeout(600); s = t.text('#leaf'); ok(t.text('#leaf-title') == 'Kai Made-Up’s plan' and all(w in s for w in ('Made-up idea g2', 'two', 'Made-up idea e1', 'Talk with my aunties', 'Builds: leaders')) and 'secret' not in s and 'mine alone' not in s, f'{tag}: the plan, as it is in the database', s)
+        pg.locator('#leaf .p-row', has_text='Kai').click(); pg.wait_for_timeout(600); s = t.text('#leaf'); ok(t.text('#leaf-title') == 'Kai Made-Up’s April plan' and all(w in s for w in ('Made-up idea g2', 'two', 'Made-up idea e1', 'Talk with my aunties', 'Builds: leaders')) and 'secret' not in s and 'mine alone' not in s, f'{tag}: the plan, as it is in the database', s)
         ok(not db.sent and not db.asked, f'{tag}: nothing is written, and the sample is not asked for', db.sent); kept = pg.evaluate("() => JSON.stringify([{ ...localStorage }, { ...sessionStorage }])"); ok('Made-up idea' not in kept and 'aunties' not in kept, f'{tag}: nothing of it is left on the computer'); t.done(tag)
     # as it is on the real tracker today: the switch is off, and there is no word of it
     db = team(True, True); db.theirs = False; t = Live(p, db); m = menu(t); t.pg.keyboard.press('Escape'); t.pick('G1'); [t.press('#v-plan .pl-foot .btn', 250) for _ in range(3)]; s = t.text('#v-plan .pl-lead'); ok('Coordinators’ plans' not in m and 'Chosen by you' in s and 'Admins' not in s, 'live reading: while the switch is off, nothing under More and no word of it at the end', [m, s]); t.done('live reading, switched off')
@@ -705,6 +717,17 @@ def live_reading(p):
     # who is not offered it: a teammate, a coordinator, and an admin while there is no coordinator
     for marked, admin, people, what in ((False, False, True, 'a teammate'), (True, False, True, 'a coordinator'), (False, True, False, 'an admin, before there is a coordinator'), (True, True, False, 'an admin who tries My Plan, before there is one')):
         t = Live(p, team(marked, admin, people), at=''); m = menu(t); ok('Coordinators’ plans' not in m and 'Committees' in m, f'live reading: not for {what}', m); t.done(f'live reading, {what}')
+
+@test
+def live_same_month(p):
+    """R2-1: whatever the day, the admin's screen opens on the month a coordinator's own page opens on"""
+    UTC = lambda y, m, d, h=12, i=0: datetime.datetime(y, m, d, h, i) + datetime.timedelta(hours=10)      # Honolulu's clock
+    class Two(Tables):      # an admin with My Plan and nothing picked, and one coordinator
+        theirs = True
+        def setup(self, rec): super().setup(rec); [a.update(is_admin=False, has_plan=False) for a in rec.data['advocates'] if a['id'] != self.me]; next(a for a in rec.data['advocates'] if a['id'] != self.me).update(has_plan=True, is_active=True)
+    for on, want in ((UTC(2026, 9, 1, 0, 5), 'September 2026'), (UTC(2026, 9, 15, 23, 50), 'September 2026'), (UTC(2026, 9, 16, 0, 5), 'October 2026'), (UTC(2026, 9, 30, 23, 50), 'October 2026'), (UTC(2026, 12, 15), 'December 2026'), (UTC(2026, 12, 16), 'January 2027'), (UTC(2026, 12, 31, 23, 50), 'January 2027'), (UTC(2027, 1, 1, 0, 5), 'January 2027'), (UTC(2027, 2, 28), 'March 2027')):
+        t = Live(p, Two(marked=True, admin=True), on=on); mine = t.text('#v-plan .pl-month b'); t.press('#more', 400); t.press('#more-menu [data-do=moreplans]', 800); l = [mine, t.text('#leaf .pl-when b'), t.text('#leaf-title')]
+        ok(l == [want, want, f'Coordinators’ {want.split()[0]} plans'], f"live same month: {(on - datetime.timedelta(hours=10)):%-d %b %Y, %H:%M}: both open on {want}", l); t.done('live same month')
 
 @test
 def live_own_stays(p):
