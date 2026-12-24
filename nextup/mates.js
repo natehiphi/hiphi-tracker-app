@@ -14,8 +14,7 @@ export function likely(j, left, mineToo) {
   return mineToo ? base * (left < 5 ? .75 : .4) : base;      // it is on your list as well: they mostly leave you the time
 }
 /** what one teammate would do in this round, the most pressing first */
-// Approving: the second approvers have it on their list from the start for the approver's own testimony, and are refused until six hours before its deadline. They know, and wait.
-export const pick = (jobs, who, me, now, key, first = true) => jobs.filter(j => !j.done && !j.soon && j.ids.includes(who) && (j.kind !== 'approve' || first || j.cap - now <= 6) && /^(write|fix|approve|second|file|late|check|ask|vote)$/.test(j.kind))
+export const pick = (jobs, who, me, now, key) => jobs.filter(j => !j.done && !j.soon && j.ids.includes(who) && /^(write|fix|approve|second|file|late|check|ask|vote)$/.test(j.kind))
   .sort((a, b) => a.cap - b.cap).filter(j => roll(`${key}|${j.id}|${j.kind}`) < likely(j, j.cap - now, j.ids.includes(me))).slice(0, MANY);
 /** plays the hours from one stop to the next. at(ms) sets the clock the page goes by. -> [who, what, bill] for each thing done, and `no` for each that was refused */
 export async function play({ M, act, S, DB, savePractice, from, to, away = [], news = [], at }) {
@@ -24,10 +23,10 @@ export async function play({ M, act, S, DB, savePractice, from, to, away = [], n
   const team = S.advocates.filter(a => a.is_active !== false && a.id !== me.id && a.initials !== 'CC' && !away.includes(a.initials));
   try {
     for (const [r, part] of ROUNDS.entries()) { const t = Math.round(from + (end - from) * part), key = `${from / HR}|${r}`; at(t); again();
-      for (const a of team.slice().sort((x, y) => roll(key + x.initials) - roll(key + y.initials))) { at(t + Math.round(roll(key + a.id) * 12 * 6e4)); const told = r ? [] : news.filter(n => leads(n, a)), now = M.now(); if (!told.length && !pick(M.state().jobs, a.id, me.id, now, key, a.can_approve || a.is_admin).length) continue; be(a);
+      for (const a of team.slice().sort((x, y) => roll(key + x.initials) - roll(key + y.initials))) { at(t + Math.round(roll(key + a.id) * 12 * 6e4)); const told = r ? [] : news.filter(n => leads(n, a)), now = M.now(); if (!told.length && !pick(M.state().jobs, a.id, me.id, now, key).length) continue; be(a);
         // Heard outside the tracker, about a bill they lead: they write it down, so the others see it on the bill.
         for (const n of told) { const b = M.bill(M.spaced(n.bill)); try { await tellIt(n, b); did.push([a.initials, n.does, b.number]); } catch (e) { did.push([a.initials, 'no', b.number, e.message]); } again(); }
-        for (const { id, kind } of pick(M.state().jobs, a.id, me.id, now, key, a.can_approve || a.is_admin)) { let j = M.anyJob(id); if (!j || j.done || j.kind !== kind || !j.ids.includes(a.id)) continue;      // done meanwhile, or asked for together with another
+        for (const { id, kind } of pick(M.state().jobs, a.id, me.id, now, key)) { let j = M.anyJob(id); if (!j || j.done || j.kind !== kind || !j.ids.includes(a.id)) continue;      // done meanwhile, or asked for together with another
           try { if (kind === 'write' && j.nodoc) { const e = await act.make(id); again(); j = M.anyJob(e.job); }
             // The hearing is over and it was approved, but nobody filed it: they say so.
             await (kind === 'check' ? act.notFiled(j.id) : act.finish(j.id)); did.push([a.initials, kind, j.bill]); } catch (e) { did.push([a.initials, 'no', j?.bill, `${kind}: ${e.message}`]); } again(); } } }

@@ -10,7 +10,7 @@ export const can = {
   notes: DEMO,      // a note is corrected at any time. Off: for ten minutes, as the database allows
   recall: DEMO,     // a letter sent back can be taken back. Off: the writer was told at once, and the line says so
   onlyMine: DEMO,   // "only bills I lead" for alerts
-  reviewersStandIn: DEMO,   // the approver's own testimony goes to the second lookers from the start. Off: to an admin, until six hours before the deadline
+  reviewersStandIn: true,   // the approver's own testimony goes to the second lookers from the start (R-439; on the real tracker since 24 Dec 2026, migration 212, Nate's yes). Off: to an admin, until six hours before the deadline
   plan: true,       // My Plan, a coordinator's own plan for the month (R-443; on the real tracker since 24 Dec 2026, Nate's yes). Off: no link in the menu, and #plan opens Next Up
   theirPlans: DEMO, // an admin reads the coordinators' plans (R-443). Off: nothing under More, and no word of it on the coordinator's own page
 };
