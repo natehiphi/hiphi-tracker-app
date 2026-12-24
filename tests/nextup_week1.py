@@ -125,6 +125,19 @@ def nothing_slides_under_the_hand(p):
         t.pg.wait_for_timeout(1300); t.pg.mouse.click(s['x'], s['y']); t.pg.wait_for_timeout(300); ok(t.pg.evaluate("window.__did.length") >= 1, f'{size[0]}: a moment later it answers'); t.done(f'slides {size[0]}')
 
 @test
+def what_you_opened(p):
+    """what the page brings in for the person who opened it may be pressed at once; but when that pushes a button away, the press meant for it does nothing. Always from a slow answer, so that the test does not hang on luck"""
+    for size in (LAPTOP, PHONE):
+        t = Practice(p, 'KR', size); t.pg.evaluate("() => { window.__did = []; const v = window.__nextup.APP.verbs; Object.keys(v).forEach(n => { const f = v[n]; v[n] = (...a) => { window.__did.push(n + '|' + a[0]); return f(...a); }; }); }"); t.pg.wait_for_timeout(300)
+        # A place where nothing can be pressed: a button comes to stand there with the redraw, as Track did.
+        put = lambda why, move: t.pg.evaluate("""([why, move]) => { const M = window.__nextup.M, l = document.body; const mk = (k, y) => { const b = document.createElement('button'); b.type = 'button'; b.dataset.do = 'hush'; b.dataset.a = k; b.dataset.try = k; b.style.cssText = `position:fixed;left:40px;top:${y}px;width:200px;height:48px;z-index:9999`; l.append(b); return b; };
+          l.querySelectorAll('[data-try]').forEach(b => b.remove()); if (move) mk('a', 300); window.__late = () => { l.querySelectorAll('[data-try]').forEach(b => b.remove()); mk('b', 300); if (move) mk('a', 400); }; if (!window.__hooked) { window.__hooked = true; const d = window.__nextup.APP.draw; window.__nextup.APP.draw = () => { d(); if (window.__late) { const f = window.__late; window.__late = null; f(); } }; } M.refresh(why); }""", [why, move])
+        for why, move, goes in (('fetched', False, True), ('fetched', True, False), ('poll', False, False), ('poll', True, False)):
+            t.pg.wait_for_timeout(1300); t.pg.evaluate("window.__did = []"); t.pg.evaluate("document.querySelector('#undo').hidden = true"); put(why, move); there = t.pg.evaluate("document.elementFromPoint(140, 324)?.dataset.a"); t.pg.mouse.click(140, 324); t.pg.wait_for_timeout(200); did = t.pg.evaluate("window.__did")
+            ok(there == 'b' and (('hush|b' in did) == goes), f'{size[0]}: {"what you opened comes" if why == "fetched" else "a teammate changes something"}, {"and pushes away the button you aimed at" if move else "on an empty place"}: {"pressed" if goes else "refused"}', [there, did])
+        t.done(f'opened {size[0]}')
+
+@test
 def open_job_stays(p):
     """something more urgent arrives from a teammate: the open job stays where it is and the new one joins the list; after a look at another page the most urgent one is open again"""
     for size in (LAPTOP, PHONE):
