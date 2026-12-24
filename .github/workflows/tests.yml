@@ -327,6 +327,9 @@ jobs:
       - name: "Next Up: the practice weeks, moving on, the teammates and the shared record (R-440)"
         if: ${{ !cancelled() && matrix.shard == 3 }}
         run: python3 tests/nextup_weeks.py
+      - name: "Next Up: the practice weeks, the start page and how the week went (R-440)"
+        if: ${{ !cancelled() && matrix.shard == 2 }}
+        run: python3 tests/nextup_weekend.py
       - name: "staff8: alerts and help (R-432)"
         if: ${{ !cancelled() && matrix.shard == 5 }}
         run: python3 tests/staff8_alerts_help.py http://127.0.0.1:8833
