@@ -1,10 +1,30 @@
 /* The practice weeks (R-440): the line above Next Up that says what time it is there, and moves it on. */
 .wk-wait{font:600 18px/1.4 system-ui,sans-serif;padding:32px;color:#6E5864}
-.wk-pick{font:500 17px/1.4 "Commissioner",system-ui,sans-serif;color:#2B1321;max-width:640px;margin:0 auto;padding:48px 24px}
-.wk-pick h1{font-size:32px;line-height:1.1;margin:0 0 12px}.wk-pick p{margin:0 0 24px}
-.wk-pick a{display:block;position:relative;padding:16px 40px 16px 0;border-top:1px solid #EAE1E6;color:inherit;text-decoration:none}.wk-pick a:hover b{text-decoration:underline}
-.wk-pick a::after{content:'';position:absolute;right:12px;top:50%;width:9px;height:9px;margin-top:-5px;border:solid;border-width:2.5px 2.5px 0 0;transform:rotate(45deg)}.wk-pick a:focus-visible{outline:3px solid #2B1321;outline-offset:3px}
-.wk-pick b{display:block;font-size:20px}.wk-pick span{color:#6E5864}
+/* the start page. style.css is not on it (it is the app's frame), so the few colours it needs are named again */
+.wk-pick{--ink:#2B1321;--quiet:#6E5864;--line:#EAE1E6;--field:#F6F1F4;font:500 17px/1.4 "Commissioner",system-ui,sans-serif;color:var(--ink);max-width:1040px;margin:0 auto;padding:32px 24px 48px}
+.wk-pick *{box-sizing:border-box}
+.wk-pick h1{font-size:36px;line-height:1.1;margin:0 0 8px}.wk-pick p{margin:0 0 16px}.wk-how{max-width:640px}
+.wk-pick fieldset{border:0;margin:0;padding:0;min-width:0}.wk-pick legend{font-size:20px;font-weight:700;margin:0 0 8px;padding:0}
+.wk-pick label{display:block;position:relative;cursor:pointer}
+.wk-pick input{position:absolute;opacity:0;width:1px;height:1px}
+.wk-pick label>span{display:block;min-height:48px;padding:11px 16px;border-radius:12px;box-shadow:inset 0 0 0 1.5px var(--line);font-weight:650}
+.wk-pick label:hover>span{background:var(--field)}
+.wk-pick input:checked+span{box-shadow:inset 0 0 0 2.5px var(--ink);background:var(--field)}
+.wk-pick input:checked+span::after{content:'';position:absolute;right:16px;top:50%;width:7px;height:13px;margin-top:-9px;border:solid;border-width:0 2.5px 2.5px 0;transform:rotate(45deg)}
+.wk-pick input:focus-visible+span{outline:3px solid var(--ink);outline-offset:3px}
+.wk-pick input:disabled+span{opacity:.45;cursor:default;background:none;text-decoration:line-through}
+.wk-weeks label{margin-bottom:8px}.wk-weeks label>span{padding-right:40px}
+.wk-weeks b,.wk-weeks i,.wk-goon b,.wk-goon span{display:block}.wk-weeks i{font-style:normal;font-weight:500;color:var(--quiet);font-size:15px}
+.wk-weeks p,.wk-pick .wk-away{color:var(--quiet);font-size:15px;margin:8px 0 0}
+.wk-who>div{display:grid;grid-template-columns:repeat(auto-fill,minmax(128px,1fr));gap:8px}
+.wk-pick form{display:grid;gap:24px 40px;margin-top:24px}
+.wk-pick .wk-need{margin:0;font-weight:650;min-height:24px;grid-column:1/-1}
+.wk-pick button{grid-column:1/-1;justify-self:start;margin-top:-16px;min-height:52px;min-width:200px;padding:0 24px;border:0;border-radius:16px;background:none;box-shadow:inset 0 0 0 2px var(--ink);color:var(--ink);font-family:inherit;font-size:18px;font-weight:650;cursor:pointer}
+.wk-pick button.wk-main,.wk-goon{background:var(--ink);color:#fff}
+.wk-pick button:focus-visible,.wk-goon:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
+.wk-goon{display:block;max-width:640px;padding:14px 20px;border-radius:16px;text-decoration:none;font-size:18px}.wk-goon:hover b{text-decoration:underline}.wk-goon span{font-size:15px;opacity:.86}
+@media (min-width:900px){.wk-pick form{grid-template-columns:1fr 1fr;align-items:start}}
+@media (max-width:999px){.wk-pick{padding:24px 16px 40px}.wk-pick button{justify-self:stretch}.wk-who>div{grid-template-columns:repeat(auto-fill,minmax(96px,1fr))}}
 html.weeks body{display:grid;grid-template-rows:auto minmax(0,1fr)}
 html.weeks #page{height:auto;min-height:0}
 #wk{display:flex;align-items:center;gap:8px 16px;padding:6px 32px;background:var(--ink);color:var(--white);font-size:var(--t1);line-height:20px;position:relative;z-index:2}
@@ -16,3 +36,20 @@ html.weeks #page{height:auto;min-height:0}
 /* going on: the page behind belongs to whoever is at work just then, so it is not shown */
 html[data-moving] #page{visibility:hidden}html[data-moving] #leaf{display:none}
 @media (max-width:999px){#wk{padding:6px 16px;gap:8px}#wk span{display:none}#wk b{flex:1;white-space:nowrap}#wk button{min-height:44px;padding:0 12px}}
+
+/* how the week went (summary.js): its own page over the week, with its own scroll */
+html[data-summary] #wk,html[data-summary] #page,html[data-summary] #leaf{visibility:hidden}
+#wk-sum{position:fixed;inset:0;z-index:60;overflow:auto;background:var(--white);color:var(--ink);font-size:var(--t2);line-height:1.4}
+#wk-sum .wk-in{max-width:720px;margin:0 auto;padding:24px 24px 48px;overflow-wrap:anywhere}
+#wk-sum h1{font-size:var(--t5);line-height:1.1;margin:16px 0 8px}#wk-sum h1:focus:not(:focus-visible){outline:none}
+#wk-sum h2{font-size:var(--t3);margin:28px 0 8px}
+#wk-sum ul{list-style:none;padding:0}#wk-sum li{padding:12px 0;border-top:1px solid var(--line)}
+#wk-sum .wk-num{color:var(--quiet);white-space:nowrap}#wk-sum .wk-sub{color:var(--quiet);font-size:var(--t1)}
+#wk-sum .wk-first{font-weight:650;margin-top:16px}
+#wk-sum button{min-height:48px;padding:0 20px;border-radius:var(--r3);font-weight:650;text-align:center;box-shadow:inset 0 0 0 2px color-mix(in srgb,var(--ink) 62%,transparent)}
+#wk-sum button:hover{background:var(--field)}
+#wk-sum button.wk-main{background:var(--ink);color:var(--white);box-shadow:none}#wk-sum button.wk-main:hover{background:var(--ink-lift)}
+#wk-sum .wk-acts{display:flex;flex-wrap:wrap;gap:12px;margin:32px 0 12px}
+
+.wk-pick .wk-erase{margin:0 0 8px}
+#wk-sum details summary{display:flex;align-items:center;min-height:44px;font-weight:650;cursor:pointer;text-decoration:underline;text-underline-offset:4px}

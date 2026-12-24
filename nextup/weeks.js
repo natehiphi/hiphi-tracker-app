@@ -15,10 +15,28 @@ const local = /^(127\.0\.0\.1|localhost|\[::1\])$/.test(location.hostname), shar
 if (!q.has('demo')) { q.set('demo', '1'); history.replaceState(history.state, '', `${location.pathname}?${q}${location.hash}`); }
 const json = async (u, o) => { const r = await fetch(u, { cache: 'no-cache', ...o }); if (!r.ok) throw new Error(`${u}: ${r.status}`); return r.json(); };
 const say = t => new Date(t).toLocaleString('en-US', { timeZone: 'Pacific/Honolulu', hour: 'numeric', hourCycle: 'h12' }).replace('12 PM', 'noon'), dayName = (t, o) => new Date(t).toLocaleDateString('en-GB', { timeZone: 'Pacific/Honolulu', weekday: 'short', day: 'numeric', month: 'long', ...o }).replace(',', '');
-const ABOUT = { '2026-01-26': ['The opening days', 'Hundreds of new bills, and the first hearings.'], '2026-02-09': ['The first big deadline', 'House bills sent to three committees must be through the first by Wednesday, Senate bills by Thursday.'], '2026-03-02': ['The heaviest week', 'Every bill must be through its last committee by Friday.'] };
+const ABOUT = { '2026-01-26': ['The opening days', 'Hundreds of new bills, and the first hearings.'], '2026-02-09': ['The first big deadline', 'House bills sent to three committees must pass the first one by Wednesday, Senate bills by Thursday.'], '2026-03-02': ['The heaviest week', 'Every bill must be through its last committee by Friday.'] };
 
-function choose(weeks) {
-  document.body.innerHTML = `<main class="wk-pick"><h1>Practice weeks</h1><p>Next Up on three real weeks of the 2026 session. You move the time on with “Go to noon” and “Next day”. Nothing is sent, and nobody else sees what you do.</p>${weeks.map(w => `<a href="?demo=1&amp;week=${w}${q.get('as') ? `&amp;as=${encodeURIComponent(q.get('as'))}` : ''}"><b>${ABOUT[w][0]}</b><span>From ${dayName(`${w}T12:00:00-10:00`, { year: 'numeric' })}. ${ABOUT[w][1]}</span></a>`).join('')}</main>`; document.documentElement.dataset.ready = '1';
+// The start page: pick a week, pick who you are, start (R-440, step 5). Nobody is picked unless the address says. `only`: a shared record has its week already.
+async function choose(wk, { was, only, asked }) {
+  const weeks = weeksOf(wk), snap = await json('demo/snapshot.json'), e = v => String(v).replace(/[&<>"]/g, c => `&#${c.charCodeAt(0)};`);
+  const people = snap.advocates.filter(a => a.is_active !== false).map(a => ({ id: a.initials, name: a.full_name.trim().split(/\s+/)[0] })).sort((a, b) => a.name.localeCompare(b.name));
+  const as = people.find(p => [p.id, p.name].some(x => x.toLowerCase() === (q.get('as') || '').toLowerCase()))?.id;
+  const link = (week, who) => { const u = new URLSearchParams(q); u.delete('choose'); u.set('week', week); u.set('as', who); return `?${u}`; };
+  const stands = !only && weeks.includes(was?.week) && read(KEEP + DAY) && people.find(p => p.id === was.as), at = stands && stopsOf(wk, was.week)[was.go ?? was.stop];
+  const radio = (name, value, on, words) => `<label><input type="radio" name="${name}" value="${value}"${on ? ' checked' : ''}><span>${words}</span></label>`;
+  document.body.innerHTML = `<main class="wk-pick"><h1>Practice weeks</h1>
+    <p class="wk-how">Do your own work in Next Up, on a real week of the 2026 session. Each day stops at 9 AM, noon and 3 PM, and a button at the top takes you on. On Friday you see how the week went. The app plays your teammates. Nothing is sent, and nobody sees it. A few surprises are made up, and they say so.</p>
+    ${stands ? `<a class="wk-goon" href="${link(was.week, was.as)}"><b>Go on with ${ABOUT[was.week][0].replace(/^The/, 'the')}</b><span>${dayName(at, { month: 'short' })}, ${say(at)}, ${e(stands.name)}’s page</span></a>` : ''}
+    <form novalidate>${only ? '' : `<fieldset class="wk-weeks"><legend>${stands ? 'Or pick a week' : 'Pick a week'}</legend>${weeks.map(w => radio('week', w, w === asked, `<b>${ABOUT[w][0]}</b><i>From ${dayName(`${w}T12:00:00-10:00`, { year: 'numeric' })}. ${ABOUT[w][1]}</i>`)).join('')}</fieldset>`}
+    <fieldset class="wk-who"><legend>Who are you?</legend><div>${people.map(p => radio('as', p.id, p.id === as, e(p.name))).join('')}</div><p class="wk-away" hidden></p></fieldset>
+    ${stands ? '<p class="wk-erase">Starting a week erases the one you have under way.</p>' : ''}<p class="wk-need" role="alert"></p><button type="submit"${stands ? '' : ' class="wk-main"'}>Start</button></form></main>`;
+  const form = document.querySelector('form'), picked = n => form.querySelector(`input[name=${n}]:checked`)?.value, need = form.querySelector('.wk-need');
+  // Somebody who is away all week in a week cannot be played in it.
+  const away = () => { const w = only || picked('week'), gone = (AWAY[w] || []); form.querySelectorAll('input[name=as]').forEach(i => { i.disabled = gone.includes(i.value); if (i.disabled) i.checked = false; }); const p = form.querySelector('.wk-away'); p.hidden = !gone.length; p.textContent = gone.length ? `${people.filter(x => gone.includes(x.id)).map(x => x.name).join(' and ')} is away all of this week, so play somebody else.` : ''; };
+  away(); form.addEventListener('change', () => { away(); need.textContent = ''; });
+  form.addEventListener('submit', ev => { ev.preventDefault(); const w = only || picked('week'), who = picked('as'); if (!w || !who) { need.textContent = !w && !who ? 'Pick a week and who you are.' : !w ? 'Pick a week.' : 'Pick who you are.'; form.querySelector(`input[name=${w ? 'as' : 'week'}]:not(:disabled)`).focus(); return; } location.href = link(w, who); });
+  document.documentElement.dataset.ready = '1';
 }
 // The page's own store. It answers like sessionStorage, and lies under names of its own in the tab.
 function ownStore(root, kept) {
@@ -27,7 +45,9 @@ function ownStore(root, kept) {
 }
 async function start() {
   const wk = await json('demo/weeks.json'), weeks = weeksOf(wk), was = read(ON), rec = shared ? await json(api) : null;
-  const week = rec ? rec.week : weeks.includes(q.get('week')) ? q.get('week') : was?.week; if (!weeks.includes(week) || (q.has('choose') && !rec)) return choose(weeks);
+  const asked = weeks.includes(q.get('week')) ? q.get('week') : null, week = rec ? rec.week : asked ?? was?.week, as = (q.get('as') || '').toUpperCase();
+  // Straight in only when it is known which week and who. An address that asks for somebody who is away that week asks again.
+  if (!weeks.includes(week) || !as || (q.has('choose') && !rec) || ((asked || rec) && AWAY[week]?.includes(as))) return choose(wk, { was, only: rec?.week, asked });
   const snap = await json('demo/snapshot.json'); if (!fits(snap, wk)) throw new Error('weeks.json was made from another snapshot: run node tools/build_weeks.js in the backend');
   const stops = stopsOf(wk, week), old = !rec && was?.week === week && read(KEEP + DAY) ? was : null, stop = Math.min(rec ? rec.stop : old ? old.go ?? old.stop : 0, stops.length - 1); let root = {}, clock = stops[stop], seen = 0; const made = surprisesOf(week);
   if (old) { Object.keys(real).filter(k => k.startsWith(KEEP)).forEach(k => { root[k.slice(KEEP.length)] = read(k); }); if (stop === old.stop) clock = Math.max(clock, root[DAY].clock || 0); }
@@ -48,14 +68,16 @@ async function start() {
   const me = Math.random().toString(36).slice(2), lost = () => { const b = document.querySelector('#wk b'); if (b) b.textContent = 'The shared record does not answer. Nothing more is kept.'; };
   const tab = (k, v) => { if (v == null) real.removeItem(KEEP + k); else try { real.setItem(KEEP + k, v); } catch { /* a full or blocked store: kept for this visit only */ } };
   ownStore(root, shared ? send : tab); if (!shared) { real.setItem(ON, JSON.stringify({ week, stop })); Object.entries(root).forEach(([k, v]) => tab(k, JSON.stringify(v))); }
-  window.HIPHI_WEEK = { week, stop, stops, name: ABOUT[week][0], begins: dayName(stops[0], { weekday: undefined }) };
+  window.HIPHI_WEEK = { week, stop, stops, hearings: world.hearings, name: ABOUT[week][0], begins: dayName(stops[0], { weekday: undefined }) };
 
   // Next Up's own page, as it is today.
   const page = new DOMParser().parseFromString(await (await get('nextup.html', { cache: 'no-cache' })).text(), 'text/html'), sheets = [...page.querySelectorAll('link[rel=preconnect], link[rel=stylesheet]')].map(l => document.importNode(l, true)), ours = document.querySelector('link[href="nextup/weeks.css"]');
   await Promise.all(sheets.map(l => new Promise(ok => { if (l.rel !== 'stylesheet' || /fonts\./.test(l.href)) ok(); else l.onload = l.onerror = ok; ours.before(l); })));
   if (to) document.documentElement.dataset.moving = '1'; document.documentElement.classList.add('weeks'); document.body.className = page.body.className; document.body.innerHTML = page.body.innerHTML; document.body.querySelectorAll('script').forEach(s => s.remove()); bar();
   await import('./main.js'); while (document.documentElement.dataset.ready !== '1') await new Promise(ok => setTimeout(ok, 30));
-  hear(); if (shared) return follow(); keep('weeks_lists', l => ({ ...l, [stop]: window.__nextup.M.state().jobs.filter(j => !j.done && !j.soon && j.d).map(j => [j.d.id, j.kind, j.ids]) })); if (to) return moveOn(to);
+  hear(); if (shared) return follow(); const viewing = window.__nextup.M.personOf(window.__nextup.M.me())?.initials; real.setItem(ON, JSON.stringify({ ...read(ON), as: viewing }));
+  // Taken once, as the stop first opens: a reload after some of it was done must not take it off the record.
+  keep('weeks_lists', l => l?.[stop] ? l : { ...l, [stop]: window.__nextup.M.state().jobs.filter(j => !j.done && !j.soon && j.d).map(j => [j.d.id, j.kind, j.ids]) }); if (to) return moveOn(to);
 
   function keep(k, f) { window.sessionStorage.setItem(k, JSON.stringify(f(JSON.parse(window.sessionStorage.getItem(k) || 'null')))); }
   /** what a person knows from outside the tracker: who is away, each morning, and what reached whoever leads a bill, for a day */
@@ -68,14 +90,14 @@ async function start() {
     const root = document.documentElement; root.dataset.moving = '1'; document.querySelectorAll('#wk button').forEach(b => { b.disabled = true; }); const line = document.querySelector('#wk b'); line.textContent = `Going on to ${dayName(stops[goal], { month: 'short' })}, ${say(stops[goal])}`; await new Promise(ok => setTimeout(ok, 60));
     const [{ play }, act, { S, DB, savePractice }] = await Promise.all([import('./mates.js'), import('./act.js'), import('../staff6/data.js')]), ahead = now() - Date.now();      // staff6 sets its own clock by this one, so the two differ
     if (q.get('mates') !== '0') try { const did = await play({ M: window.__nextup.M, act, S, DB, savePractice, from: stops[stop], to: stops[stop + 1], away: AWAY[week], news: made.filter(n => n.kind === 'news' && n.at === stops[stop]), at: t => { played = t + ahead; } }); keep('weeks_did', l => [...(l || []), ...did.map(x => [stop, ...x])]); } catch (e) { console.error('the teammates:', e); }
-    real.setItem(ON, JSON.stringify({ week, stop, go: stop + 1, to: goal })); history.replaceState(null, '', `${location.pathname}${location.search}#next-up`); location.reload();
+    real.setItem(ON, JSON.stringify({ ...read(ON), week, stop, go: stop + 1, to: goal })); history.replaceState(null, '', `${location.pathname}${location.search}#next-up`); location.reload();
   }
 
   function bar() {
     const el = document.createElement('div'), next = stops[stop + 1], over = stop % 3 === 2; el.id = 'wk'; el.setAttribute('role', 'region'); el.setAttribute('aria-label', 'Practice week');
     const day = stops.findIndex((t, i) => i > stop && i % 3 === 0), go = (to, words) => `<button type="button" data-to="${to}">${words}</button>`;
-    el.innerHTML = `<b>${dayName(stops[stop], { month: 'short' })}, ${say(stops[stop])}</b><span>${next ? 'Practice week. New things come in only when you move on.' : 'Practice week. This was its last stop.'}</span>${shared ? '' : `${next && !over ? go(stop + 1, `Go to ${say(next)}`) : ''}${day > 0 ? go(day, 'Next day') : ''}`}`;
-    el.addEventListener('click', ev => { const b = ev.target.closest('[data-to]'); if (!b) return; moveOn(+b.dataset.to); }); document.body.prepend(el);
+    el.innerHTML = `<b>${dayName(stops[stop], { month: 'short' })}, ${say(stops[stop])}</b><span>${next ? 'Practice week. New things come in only when you move on.' : 'Practice week. This was its last stop.'}</span>${shared ? '' : `${next && !over ? go(stop + 1, `Go to ${say(next)}`) : ''}${day > 0 ? go(day, 'Next day') : ''}${next ? '' : '<button type="button" data-sum>See how the week went</button>'}`}`;
+    el.addEventListener('click', ev => { const s = ev.target.closest('[data-sum]'); if (s) { if (window.__nextup) import('./summary.js').then(m => m.open(s)); return; } const b = ev.target.closest('[data-to]'); if (!b) return; moveOn(+b.dataset.to); }); document.body.prepend(el);
   }
   /** What the others did comes in by itself, as on the real tracker. A new stop loads the page again. */
   async function follow() {
