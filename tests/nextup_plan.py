@@ -1,0 +1,384 @@
+# My Plan (R-443): a coalition coordinator's plan for the month, in Next Up. Mostly the practice copy, as the made-up coordinator (?demo=1&as=CC), where the clock is
+# 16 March 2026 and the plan opens on April. It proves that picking, taking out, Undo, numbers and ideas of their own keep what was chosen, that the page says so when a
+# save or a read fails, that it prints on one page, and that nobody else (and not the real tracker) has it. No request reaches a real Supabase host.
+#   python3 tests/nextup_plan.py [base] [--only=a,b]      base defaults to http://127.0.0.1:8833
+import sys, re, pathlib, time, subprocess
+from concurrent.futures import ThreadPoolExecutor
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+from playwright.sync_api import sync_playwright
+import nextup_live as L
+
+BASE, ok = L.BASE, L.ok
+ONLY = next((a[7:].split(',') for a in sys.argv if a.startswith('--only=')), None)
+T = {}
+def test(f): T[f.__name__] = f; return f
+
+WIDE, PHONE = (1440, 900), (390, 844)
+KEEP = "const k = await import(new URL('nextup/keep.js', location.href).href), S = (await import(new URL('staff6/data.js', location.href).href)).S;"
+
+FONTS = {}
+def kept_font(route):
+    """the fonts are fetched once a run and then answered from memory: fetched for every page they are most of the run's time, and the measures need the real ones"""
+    u = route.request.url
+    try:
+        if u not in FONTS: r = route.fetch(); FONTS[u] = (r.status, r.headers, r.body())
+        st, h, body = FONTS[u]; route.fulfill(status=st, headers=h, body=body)
+    except Exception:
+        try: route.fallback()
+        except Exception: pass
+
+class B:
+    """one browser for a test; open() gives a fresh page (its own tab storage) at a size"""
+    def __init__(self, p): self.b = p.chromium.launch(); self.errs = []; self.pg = None; self.c = None
+    def open(self, size=WIDE, as_='CC', frag='#plan', before=None, wait=True):
+        w, h = size
+        if self.c: self.c.close()
+        self.c = self.b.new_context(viewport={'width': w, 'height': h}, has_touch=w < 1000, is_mobile=w < 1000)
+        self.c.route(re.compile(r'^https?://[^/]*supabase\.(co|in)(/|$)'), lambda r: r.abort())
+        self.c.route(re.compile(r'^https://fonts\.(googleapis|gstatic)\.com/'), kept_font)
+        pg = self.pg = self.c.new_page(); pg.set_default_timeout(4000); self.wide = w >= 1000
+        pg.on('pageerror', lambda e: self.errs.append(str(e))); pg.on('console', lambda m: self.errs.append(m.text) if m.type == 'error' and 'favicon' not in m.text else None)
+        if before: before(pg)
+        pg.goto(BASE + '/nextup.html?demo=1' + (f'&as={as_}' if as_ else '') + frag, wait_until='load', timeout=20000); self.ready(wait and frag == '#plan')
+        return pg
+    def ready(self, rows=True):
+        self.pg.wait_for_function("document.documentElement.dataset.ready === '1'", timeout=20000)
+        if rows: self.pg.wait_for_selector('#v-plan .pl-row')
+        self.pg.evaluate('document.fonts.ready.then(() => 1)'); self.pg.wait_for_timeout(150)
+    def reload(self, rows=True): self.pg.reload(wait_until='load'); self.ready(rows)
+    def press(self, s, wait=150): self.pg.locator(s).first.click(); self.pg.wait_for_timeout(wait)
+    def next(self, wait=200): self.press('#v-plan .pl-foot .btn' if self.wide else '#v-plan .pl-bar .btn', wait)
+    def stage(self, i): self.press(f'#v-plan .pl-tabs [data-a="{i}"]' if not self.wide else f'#v-plan .pl-side [data-do=planstage][data-a="{i}"]')
+    def ids(self): return self.pg.eval_on_selector_all('#v-plan .pl-row', 'l => l.map(x => x.dataset.id)')
+    def pick(self, i, wait=100): self.press(f'[data-do=planpick][data-a="{i}"]', wait)
+    def pressed(self, i): return self.pg.get_attribute(f'[data-do=planpick][data-a="{i}"]', 'aria-pressed') == 'true'
+    def num(self, i, scope='#v-plan'): return self.pg.locator(f'{scope} input.pl-n[data-a="{i}"]')
+    def rows(self): return self.pg.evaluate(f"async () => {{ {KEEP} return k.store.plans[S.me.id] || []; }}")
+    def row(self, idea, month='2026-04-01'): return next((r for r in self.rows() if (r['idea_id'] or r['id']) == idea and r['month'] == month), None)
+    def focus(self): return self.pg.evaluate("() => { const a = document.activeElement; return !a || a === document.body ? 'BODY' : [a.tagName, a.dataset.do || a.id || '', a.dataset.a || ''].join(' ').trim(); }")
+    def text(self, s): return ' '.join(self.pg.inner_text(s).split()) if self.pg.locator(s).count() else ''
+    def seen(self, s): return self.pg.evaluate("s => [...document.querySelectorAll(s)].some(e => e.getClientRects().length && getComputedStyle(e).visibility !== 'hidden')", s)
+    def done(self, tag, allow=()):
+        bad = [e for e in self.errs if not any(a in e for a in allow)]; ok(not bad, f'{tag}: no page or console error', ' | '.join(bad[:4])); self.b.close()
+
+INSIDE = "s => { const e = [...document.querySelectorAll(s)].find(x => x.getClientRects().length); if (!e) return ['none']; const r = e.getBoundingClientRect(); return r.top >= -1 && r.left >= -1 && r.bottom <= innerHeight + 1 && r.right <= innerWidth + 1 ? [] : [Math.round(r.left), Math.round(r.top), Math.round(r.right), Math.round(r.bottom), innerWidth, innerHeight]; }"
+def heights(b): return b.pg.eval_on_selector_all('#v-plan .pl-row', 'l => l.map(x => Math.round(x.getBoundingClientRect().height * 10) / 10)')
+
+@test
+def choosing(p):
+    b = B(p)
+    for size in (WIDE, (1024, 768), PHONE):
+        pg = b.open(size); tag = f'choosing {size[0]}'
+        for i, k in enumerate('GRE'):
+            if i: b.stage(i)
+            six = [f'{k}{n}' for n in range(1, 7)]; ok(b.ids() == six, f'{tag} stage {i + 1}: six ideas first', b.ids())
+            b.press('[data-do=planmore]'); ok(b.ids() == six + [f'{k}7', f'{k}8'] and b.focus() == f'BUTTON planpick {k}7', f'{tag} stage {i + 1}: See 2 more shows eight, focus on the first new one', [b.ids(), b.focus()])
+            b.press('[data-do=planmore]'); ok(b.ids() == six, f'{tag} stage {i + 1}: Show fewer returns to six', b.ids())
+        b.stage(0); b.press('[data-do=planmore]'); b.pick('G7'); b.press('[data-do=planmore]'); ok(b.ids() == [f'G{n}' for n in range(1, 8)] and b.pressed('G7'), f'{tag}: a picked idea beyond the six stays shown', b.ids())
+        ok(all(t in b.text('[data-id="G7"]') for t in ['Builds:']), f'{tag}: a picked row names its goal', b.text('[data-id="G7"]'))
+        ok('Builds:' not in b.text('[data-id="G4"]'), f'{tag}: an unpicked row does not', b.text('[data-id="G4"]'))
+        b.press('[data-do=planhow][data-a=G4]'); ok('Builds: partners' in b.text('#pl-how'), f'{tag}: an unpicked idea names its goal in the how-to', b.text('#pl-how')[:120]); b.press('[data-do=planhow][data-a=G4]')
+        for i in ('G5', 'G1', 'G4'): b.pick(i)
+        ok([b.pressed(f'G{n}') for n in range(1, 8)] == [True, False, False, True, True, False, True], f'{tag}: picks in any order, aria-pressed follows', [b.pressed(f'G{n}') for n in range(1, 8)])
+        def counts():      # picks, goals
+            return (b.text('#v-plan .pl-count'), b.text('#v-plan .pl-rail .pl-goals > p')) if b.wide else (b.text('#v-plan .pl-peek b'), b.text('#v-plan .pl-peek span'))
+        c = counts(); ok(re.match(r'4 ?picks', c[0]) and 'uilds 2 of 5' in c[1], f'{tag}: 4 picks that build 2 of 5 goals', c)
+        b.pick('G4'); c = counts(); ok(re.match(r'3 ?picks', c[0]) and 'uilds 1 of 5' in c[1], f'{tag}: one taken out, 3 picks that build 1 of 5', c)
+    for size in (WIDE, (1280, 720), (1366, 650)):
+        pg = b.open(size); tag = f'row height {size[0]}x{size[1]}'
+        for i, k in enumerate('GRE'):
+            if i: b.stage(i)
+            a = heights(b)
+            for n in range(1, 7): b.pick(f'{k}{n}', 60)
+            pg.wait_for_timeout(350); z = heights(b); ok(len(a) == 6 and len(z) == 6 and all(abs(x - y) <= 1 for x, y in zip(a, z)), f'{tag} stage {i + 1}: a row is as high picked as not', f'not picked {a}, picked {z}')
+    b.done('choosing')
+
+@test
+def undo(p):
+    b = B(p)
+    for size in (WIDE, PHONE):
+        pg = b.open(size); tag = f'undo {size[0]}'
+        b.pick('G1'); ok(b.focus() != 'BODY', f'{tag}: focus after a pick', b.focus()); b.num('G1').press_sequentially('two a week'); pg.wait_for_timeout(100)
+        b.pick('G1', 300); ok(not b.pressed('G1') and b.seen('#undo [data-do=undo]'), f'{tag}: taken out, Undo is offered'); ok(b.focus() != 'BODY', f'{tag}: focus after un-pick', b.focus())
+        b.press('#undo [data-do=undo]', 700); ok(b.pressed('G1') and b.num('G1').input_value() == 'two a week' and b.row('G1')['removed_at'] is None, f'{tag}: Undo brings the pick and its number back', [b.pressed('G1'), b.row('G1')]); ok(b.focus() != 'BODY', f'{tag}: focus after Undo', b.focus())
+        b.pick('G1', 500); b.pick('G1', 300); ok(b.pressed('G1') and b.num('G1').input_value() == 'two a week' and b.row('G1')['amount'] == 'two a week', f'{tag}: the number is kept through un-pick and pick again', b.row('G1'))
+        b.pick('G2', 500); b.pick('G2', 500); pg.keyboard.press('Control+z' if size == WIDE else 'Meta+z'); pg.wait_for_timeout(700)
+        ok(b.pressed('G2') and b.row('G2')['removed_at'] is None, f'{tag}: Ctrl or Cmd+Z does what Undo does', [b.pressed('G2'), b.focus()]); ok(b.focus() != 'BODY', f'{tag}: focus after Ctrl+Z', b.focus())
+        b.press('[data-do=planown]'); ok(b.focus().startswith('INPUT pl-own'), f'{tag}: the own-idea box takes the keyboard', b.focus()); pg.keyboard.type('Knock on doors'); b.press('[data-do=planadd]', 300); ok(b.focus() != 'BODY', f'{tag}: focus after adding an own idea', b.focus())
+        b.next(); ok(b.focus().startswith('H1'), f'{tag}: focus after Next is the heading', b.focus())
+        b.press('[data-do=planmonth][data-a="1"]', 250); ok(b.focus().startswith('BUTTON planmonth'), f'{tag}: focus after month after', b.focus()); b.press('[data-do=planmonth][data-a="-1"]', 250); ok(b.focus() != 'BODY', f'{tag}: focus after month before', b.focus())
+        n = len([r for r in b.rows() if not r['removed_at']]); b.press('[data-do=planclear]', 300); ok(all(r['removed_at'] for r in b.rows()) and b.focus().startswith('BUTTON undo'), f'{tag}: Clear takes all out, the keyboard is on Undo', [b.focus(), len(b.rows())])
+        b.press('#undo [data-do=undo]', 800); ok(len([r for r in b.rows() if not r['removed_at']]) == n == 3, f'{tag}: Undo brings the whole month back', [n, b.rows()]); ok(b.focus() != 'BODY', f'{tag}: focus after undoing Clear', b.focus())
+    b.done('undo')
+
+@test
+def own_idea(p):
+    b = B(p)
+    for size in (WIDE, PHONE):
+        pg = b.open(size); tag = f'own {size[0]}'; title = '<b>x</b> ʻokina at the market'
+        b.press('[data-do=planown]'); b.press('[data-do=planadd]'); ok(len(b.ids()) == 6 and not b.rows(), f'{tag}: an empty title adds nothing', b.rows())
+        pg.fill('#pl-own', title); pg.select_option('#pl-owng', 'leaders'); b.press('[data-do=planadd]', 300)
+        r = next((x for x in b.rows() if x['own_title']), None); ok(r and r['own_title'] == title and r['own_builds'] == 'leaders' and r['own_stage'] == 'g', f'{tag}: added by the button with its goal', b.rows())
+        if not r: continue
+        row = f'#v-plan .pl-row[data-id="{r["id"]}"]'; ok(pg.inner_text(row + ' .pl-pick b') == title and not pg.locator(row + ' .pl-pick b b').count() and 'Builds: leaders' in b.text(row), f'{tag}: shown as text, with its goal', b.text(row))
+        b.press('[data-do=planown]'); pg.locator('#pl-own').press_sequentially('a' * 100); n = len(pg.input_value('#pl-own')); ok(n == 90, f'{tag}: limited to 90 characters', n); pg.press('#pl-own', 'Enter'); pg.wait_for_timeout(300)
+        ok([len(x['own_title']) for x in b.rows() if x['own_title']] == [len(title), 90], f'{tag}: added by Enter', [x['own_title'] for x in b.rows()])
+        b.pick(r['id'], 400); ok(not pg.locator(row).count(), f'{tag}: pressing it removes it'); b.press('#undo [data-do=undo]', 700); ok(pg.locator(row).count() == 1 and b.row(r['id'])['removed_at'] is None, f'{tag}: Undo brings it back', b.row(r['id']))
+    b.done('own idea')
+
+@test
+def number(p):
+    b = B(p)
+    for size in (WIDE, PHONE):
+        pg = b.open(size); tag = f'number {size[0]}'
+        b.pick('G1'); b.pick('G2'); b.num('G1').press_sequentially('3 sheets a month', delay=20); early = b.row('G1')['amount']
+        ok(pg.locator('#v-plan [data-number="G1"]').text_content() == '3 sheets a month', f'{tag}: the words stand beside the stage as typed', pg.locator('#v-plan [data-number="G1"]').text_content())
+        pg.wait_for_timeout(1000); ok(early == '' and b.row('G1')['amount'] == '3 sheets a month', f'{tag}: saved after the person stops typing', [early, b.row('G1')['amount']])
+        b.num('G2').press_sequentially('every week'); b.num('G2').evaluate('e => e.blur()'); pg.wait_for_timeout(80); ok(b.row('G2')['amount'] == 'every week', f'{tag}: saved on leaving the box', b.row('G2'))
+        ok(b.num('G2').get_attribute('maxlength') == '40', f'{tag}: maxlength 40'); b.num('G2').fill(''); b.num('G2').press_sequentially('z' * 50); ok(len(b.num('G2').input_value()) == 40, f'{tag}: 40 characters and no more', len(b.num('G2').input_value())); pg.wait_for_timeout(900)
+        b.reload(); ok(b.pressed('G1') and b.pressed('G2') and b.num('G1').input_value() == '3 sheets a month' and b.num('G2').input_value() == 'z' * 40, f'{tag}: all there after a reload', [b.pressed('G1'), b.rows()])
+    b.done('number')
+
+@test
+def months(p):
+    b = B(p)
+    for size in (WIDE, PHONE):
+        pg = b.open(size); tag = f'months {size[0]}'; m = lambda: b.text('#v-plan .pl-month b')
+        ok(m() == 'April 2026', f'{tag}: opens on April 2026', m()); b.pick('G2'); b.press('[data-do=planmonth][data-a="1"]', 250)
+        ok(m() == 'May 2026' and not pg.locator('#v-plan .pl-row.on').count(), f'{tag}: the next month starts empty', m())
+        b.press('[data-do=planmonth][data-a="-1"]', 250); ok(m() == 'April 2026' and b.pressed('G2'), f'{tag}: going back keeps the picks', m())
+        b.press('[data-do=planmonth][data-a="1"]', 250); b.reload(); ok(m() == 'May 2026', f'{tag}: the month open last opens after a reload', m())
+    b.done('months')
+
+@test
+def finish(p):
+    b = B(p)
+    for size in (WIDE, PHONE, (1366, 650)):
+        pg = b.open(size); tag = f'finish {size[0]}x{size[1]}'
+        def must(where):
+            s = '#v-plan .pl-rail .pl-must' if b.wide else '#v-plan .pl-main .pl-must'
+            ok(b.seen(s) and 'welcome sign-ups fast' in b.text(s), f'{tag}: the must-do is shown, {where}', b.text(s))
+            if b.wide: r = pg.evaluate(INSIDE, s); ok(not r, f'{tag}: the must-do is inside the window, {where}', r)
+        for i in range(3): must(f'stage {i + 1}'); b.next()
+        h = b.text('#v-plan h1'); ok(h == 'Your April is still open.', f'{tag}: with no picks, three times Next', h); must('finish, no picks')
+        b.reload(); ok(b.text('#v-plan h1') == 'Get new sign-ups', f'{tag}: a month with no picks opens on the first stage again', b.text('#v-plan h1'))
+        for i in range(3): b.next()
+        pr = pg.evaluate("() => [...document.querySelectorAll('#v-plan button')].filter(x => x.getClientRects().length && /print/i.test(x.textContent)).map(x => x.textContent)"); ok(not pr, f'{tag}: no print button with no picks', pr)
+        b.stage(0); b.pick('G1'); b.pick('G4')
+        for i in range(3): b.next()
+        h = b.text('#v-plan h1'); c = b.text('#v-plan .pl-main .pl-chips'); ok(h == 'You built your April.' and '100 sign-ups 1 pick' in c and '4 partners 1 pick' in c and '20 testifiers Nothing yet' in c, f'{tag}: finished, with the goals', [h, c]); must('finish')
+        ok(b.wide or not b.seen('#v-plan .pl-bar'), f'{tag}: the finish has one way to the whole plan, not two')
+        b.reload(rows=False); ok(b.text('#v-plan h1') == 'You built your April.', f'{tag}: a finished month opens as finished', b.text('#v-plan h1'))
+        b.press('[data-do=planmonth][data-a="1"]', 250); h = b.text('#v-plan h1'); b.press('[data-do=planmonth][data-a="-1"]', 250); ok(h == 'Get new sign-ups' and b.text('#v-plan h1') == 'You built your April.', f'{tag}: the next month starts at the first stage, and April is still finished', [h, b.text('#v-plan h1')])
+        b.stage(1); b.reload(); ok(b.text('#v-plan h1') == 'Get them ready to act', f'{tag}: a reload stays on the stage', b.text('#v-plan h1'))
+    b.done('finish')
+
+@test
+def panel(p):
+    b = B(p)
+    for size in (WIDE, PHONE):
+        pg = b.open(size); tag = f'panel {size[0]}'; b.c.grant_permissions(['clipboard-read', 'clipboard-write'])
+        for i in ('G1', 'G2', 'G3', 'G4'): b.pick(i)
+        def see():
+            if b.wide: b.press('[data-do=plansee]', 500)
+            else:
+                while b.pg.locator('#v-plan .pl-bar .btn').is_visible(): b.next()
+                b.press('#v-plan .pl-main [data-do=plansee]', 500)
+        see(); ok(b.text('#leaf-title') == 'Coordinator’s April plan', f'{tag}: the panel is titled', b.text('#leaf-title'))
+        b.num('G2', '#leaf').press_sequentially('six a month'); b.press('#leaf [data-do=close]', 600)
+        if not b.wide: b.stage(0)
+        ok(b.row('G2')['amount'] == 'six a month' and b.num('G2').input_value() == 'six a month', f'{tag}: a number typed in the panel is saved and on the page', [b.row('G2'), b.num('G2').input_value()])
+        see(); b.press('#leaf [data-do=plancopy]', 300); s = pg.evaluate('navigator.clipboard.readText()')
+        want = ['Coordinator’s April plan (2026)', 'The one must-do: welcome sign-ups fast.', '- Say hello at the library', '- Visit a canoe club (six a month) [builds: Sign-ups]', '- Have coffee with a neighborhood leader [builds: Partners]', '100 sample sign-ups: 3 picks', 'Get them ready to act']
+        ok(all(w in s for w in want), f'{tag}: Copy as text holds the picks, numbers, goals and the must-do', [w for w in want if w not in s] + [s[:200]])
+        pg.evaluate("() => { navigator.clipboard.writeText = () => Promise.reject(new Error('no')); }"); b.press('#leaf [data-do=plancopy]', 300)
+        t = pg.evaluate("() => { const t = document.querySelector('#pl-text'); return t ? [t.value, document.activeElement === t, t.selectionStart, t.selectionEnd] : null; }")
+        ok(t and t[1] and t[2] == 0 and t[3] == len(t[0].encode('utf-16-le')) // 2 and 'Visit a canoe club (six a month)' in t[0], f'{tag}: a refused copy shows the words, selected', t and t[1:])
+        allw = pg.evaluate("() => document.body.textContent + ' ' + [...document.querySelectorAll('[aria-label],[placeholder],textarea')].map(e => (e.getAttribute('aria-label') || '') + ' ' + (e.getAttribute('placeholder') || '') + ' ' + (e.value || '')).join(' ')") + s
+        ok('organizer' not in allw.lower(), f'{tag}: no "organizer" in the page, the panel or the copy')
+        for left in (3, 2, 1, 0):
+            b.press('#leaf .pl-x', 200); f = b.focus(); first = pg.eval_on_selector_all('#leaf .pl-x', 'l => l.length ? l[0].dataset.a : null')
+            ok(pg.locator('#leaf .pl-x').count() == left and (f == f'BUTTON plandrop {first}' if left else f.startswith('H') and 'leaf-title' in f), f'{tag}: removed, {left} left, focus on the next remove button (or the title)', [f, first])
+    b.done('panel')
+
+def set_rows(b, rows):
+    b.pg.evaluate(f"async rows => {{ {KEEP} k.store.plans[S.me.id] = rows; k.saveStore(); }}", rows)
+def a_row(i, idea=None, stage=None, title=None, amount=''):
+    return {'id': f'00000000-0000-4000-8000-{i:012d}', 'month': '2026-04-01', 'idea_id': idea, 'own_stage': stage, 'own_title': title, 'own_builds': 'leaders' if title else None, 'amount': amount, 'removed_at': None, 'created_at': f'2026-03-16T00:00:{i:02d}.000Z'}
+
+@test
+def paper(p):
+    b = B(p); pg = b.open(WIDE)
+    listed = [f'{k}{n}' for k in 'GRE' for n in range(1, 9)]; long = lambda i: (f'My own long idea number {i} for the neighbors down the road and across the stream ' + 'and on ' * 3)[:85]
+    for total in (4, 12, 22):
+        if total < 22: rows = [a_row(i, idea=x, amount='two a week') for i, x in enumerate(listed[::2][:total])]
+        else: rows = [a_row(i, idea=x, amount=('about forty of them every other week ok?' + ' ' * 9)[:40]) for i, x in enumerate(listed[:19])] + [a_row(40 + i, stage=k, title=long(i), amount='n' * 40) for i, k in enumerate('gre')]
+        set_rows(b, rows); b.reload(); n = pg.locator('#pl-paper li').count(); ok(n == total, f'paper {total}: every pick is on the paper', n)
+        pdf = pg.pdf(format='Letter', print_background=True); pages = len(re.findall(rb'/Type\s*/Page\b', pdf)); ok(pages == 1, f'paper {total}: exactly one Letter page', pages)
+    pg.evaluate("() => { location.hash = '#next-up'; }"); pg.wait_for_timeout(500); pg.emulate_media(media='print')
+    d = pg.evaluate("() => [getComputedStyle(document.querySelector('#pl-paper')).display, getComputedStyle(document.querySelector('#page')).display]"); ok(d[0] == 'none' and d[1] != 'none', 'paper: Next Up prints as it did', d)
+    b.done('paper')
+
+# the how-to, against what can be seen: the scroller, cut off by the bottom bar where that is shown
+BOX = """() => { const q = s => document.querySelector('#v-plan ' + s), box = q('#pl-how'), phone = innerWidth < 1000, c = phone ? q('.pl') : q('.pl-list'), bar = q('.pl-bar');
+  const r = box.getBoundingClientRect(), v = c.getBoundingClientRect(), top = Math.max(v.top, 0), foot = Math.min(v.bottom, innerHeight, bar.getClientRects().length ? bar.getBoundingClientRect().top : 1e9);
+  const good = r.height <= foot - top - 20 ? r.top >= top - 1 && r.bottom <= foot + 1 : r.top >= top - 1 && r.top < foot - 40;
+  return good ? [] : ['box', Math.round(r.top), Math.round(r.bottom), 'room', Math.round(top), Math.round(foot)]; }"""
+SMALL = "() => [...document.querySelectorAll('#v-plan :is(button, input, select)')].filter(e => e.getClientRects().length && e.getBoundingClientRect().height < 43.5).map(e => [e.dataset.do || e.id || e.dataset.plan, Math.round(e.getBoundingClientRect().height * 10) / 10])"
+WIDER = "() => [document.documentElement, ...document.querySelectorAll('#v-plan, #v-plan .pl, #v-plan .pl-list, #v-plan .pl-side, #v-plan .pl-rail')].filter(e => e.getClientRects().length && e.scrollWidth > e.clientWidth + 1).map(e => [e.className || e.tagName, e.scrollWidth, e.clientWidth])"
+
+@test
+def in_view(p):
+    b = B(p)
+    for size in (PHONE, (360, 640), (1024, 700)):
+        pg = b.open(size); tag = f'in view {size[0]}x{size[1]}'
+        for i in ('G1', 'G6'):
+            b.press(f'[data-do=planhow][data-a={i}]', 450); r = pg.evaluate(BOX); ok(not r, f'{tag}: the how-to of {i} is in what can be seen', r); ok(not pg.evaluate(WIDER), f'{tag}: {i} open, no sideways scroll', pg.evaluate(WIDER))
+            if not b.wide: ok(not pg.evaluate(SMALL), f'{tag}: {i} open, everything is a thumb high', pg.evaluate(SMALL))
+            b.press(f'[data-do=planhow][data-a={i}]', 250)
+        if not b.wide:
+            b.pick('G1', 200)
+            for i in ('G2', 'G6'):
+                b.num('G1').click(); pg.keyboard.type('5'); pg.wait_for_timeout(100); ok(not b.seen('#v-plan .pl-bar'), f'{tag}: the bar is away while typing')
+                b.press(f'[data-do=planhow][data-a={i}]', 750); r = pg.evaluate(BOX); ok(b.seen('#v-plan .pl-bar') and not r, f'{tag}: right after typing, the how-to of {i} is above the bar', r); b.press(f'[data-do=planhow][data-a={i}]', 250)
+        b.press('[data-do=planmore]', 250)
+        for n in range(1, 9):
+            if not b.pressed(f'G{n}'): b.pick(f'G{n}', 80)
+        r = pg.evaluate(INSIDE, '#v-plan .pl-foot .btn' if b.wide else '#v-plan .pl-bar .btn'); ok(not r, f'{tag}: Next is inside the window with 8 picks', r); ok(not pg.evaluate(WIDER), f'{tag}: 8 picks, no sideways scroll', pg.evaluate(WIDER))
+        b.press('[data-do=planown]', 250)
+        if not b.wide: ok(not pg.evaluate(SMALL), f'{tag}: 8 picks and the own-idea form, everything is a thumb high', pg.evaluate(SMALL))
+    b.done('in view')
+
+def tab_to(b, sel, most=80, back=False):
+    for _ in range(most):
+        if b.pg.evaluate("s => !!document.activeElement && document.activeElement.matches(s)", sel): return True
+        b.pg.keyboard.press('Shift+Tab' if back else 'Tab')
+    return False
+RING = "() => getComputedStyle(document.activeElement).outlineStyle"
+
+@test
+def keyboard(p):
+    b = B(p); pg = b.open(WIDE)
+    def reach(sel, what, back=False):
+        got = tab_to(b, sel, back=back); ok(got and pg.evaluate(RING) == 'solid', f'keyboard: {what} is reached, with a focus ring', [got, b.focus(), pg.evaluate(RING)])
+    pg.focus('#v-plan h1'); reach('[data-do=planpick][data-a=G1]', 'the first idea'); pg.keyboard.press('Space'); pg.wait_for_timeout(200); ok(b.pressed('G1'), 'keyboard: Space picks it', b.focus())
+    reach('#v-plan input.pl-n[data-a=G1]', 'its number'); pg.keyboard.type('twice'); reach('[data-do=planhow][data-a=G1]', 'its How to'); pg.wait_for_timeout(100); ok(b.row('G1')['amount'] == 'twice', 'keyboard: the number is saved on Tab', b.row('G1'))
+    pg.keyboard.press('Enter'); pg.wait_for_timeout(250); ok(pg.locator('#pl-how').count() == 1, 'keyboard: Enter opens the how-to'); pg.keyboard.press('Enter'); pg.wait_for_timeout(250); ok(not pg.locator('#pl-how').count(), 'keyboard: Enter closes it', b.focus())
+    for i in range(3): reach('#v-plan .pl-foot .btn', f'the way on, stage {i + 1}'); pg.keyboard.press('Enter'); pg.wait_for_timeout(300)
+    ok(b.text('#v-plan h1') == 'You built your April.' and b.focus().startswith('H1'), 'keyboard: finished', [b.text('#v-plan h1'), b.focus()])
+    for who, five in (('CC', True), ('NT', True), ('KV', False)):
+        pg = b.open(WIDE, who, '#next-up'); pg.keyboard.press('5'); pg.wait_for_timeout(400)
+        if five:
+            ok(pg.evaluate('location.hash') == '#plan' and pg.locator('#v-plan').is_visible(), f'keyboard {who}: 5 opens My Plan', pg.evaluate('location.hash')); pg.keyboard.press('6'); pg.wait_for_timeout(300); ok(pg.locator('#more-menu').is_visible(), f'keyboard {who}: 6 opens More')
+        else: ok(pg.locator('#more-menu').is_visible() and not pg.locator('#v-plan').is_visible(), f'keyboard {who}: 5 opens More')
+    b.done('keyboard')
+
+@test
+def failed_save(p):
+    b = B(p)
+    BREAK = f"async () => {{ {KEEP} window.__save ||= k.plans.save; k.plans.save = () => Promise.reject(new TypeError('Failed to fetch')); }}"
+    MEND = f"async () => {{ {KEEP} k.plans.save = window.__save; dispatchEvent(new Event('online')); }}"
+    # a server that answers with an error: nothing was saved, and the page says so
+    BREAK = BREAK.replace("new TypeError('Failed to fetch')", "{ code: '500', message: 'no answer' }")
+    for size in (WIDE, PHONE):
+        pg = b.open(size); tag = f'failed save {size[0]}'; bad = lambda: b.text('#undo.bad')
+        pg.evaluate(BREAK); b.pick('G1', 500); ok(not b.pressed('G1') and 'did not go through' in bad(), f'{tag}: a pick goes back and the page says so', [b.pressed('G1'), bad()])
+        pg.evaluate(MEND); b.pick('G2', 400); pg.evaluate(BREAK); b.pick('G2', 500); ok(b.pressed('G2') and 'did not go through' in bad() and b.row('G2')['removed_at'] is None, f'{tag}: an un-pick goes back to picked', [b.pressed('G2'), bad()])
+        b.num('G2').press_sequentially('ten a month'); pg.wait_for_timeout(1100); ok(b.num('G2').input_value() == 'ten a month' and b.row('G2')['amount'] == '' and 'did not go through' in bad(), f'{tag}: a number keeps its words when the save fails', [b.num('G2').input_value(), b.row('G2'), bad()])
+        pg.evaluate(MEND); pg.wait_for_timeout(300); ok(b.row('G2')['amount'] == 'ten a month', f'{tag}: saved once it works again', b.row('G2'))
+    # the save arrives and only its answer is lost: the app's line then says the page shows what was saved, so it has to
+    pg = b.open(WIDE); pg.evaluate(f"async () => {{ {KEEP} const save = k.plans.save; k.plans.save = async (r, c) => {{ await save(r, c); throw new TypeError('Failed to fetch'); }}; }}")
+    b.pick('G3', 900); said = b.text('#undo.bad'); saved = bool(b.row('G3') and not b.row('G3')['removed_at'])
+    ok('shows what was saved' not in said or b.pressed('G3') == saved, 'lost answer: the page shows what was saved, as its line says', f'saved {saved}, shown as picked {b.pressed("G3")}, line: {said}')
+    for size in (WIDE, PHONE):
+        tag = f'failed read {size[0]}'; block = lambda pg: pg.route('**/nextup/plan-sample.js', lambda r: r.abort())
+        pg = b.open(size, before=block, wait=False); pg.wait_for_timeout(700)
+        ok(b.text('#v-plan h1') == 'Your plan could not be read.' and b.seen('#v-plan [data-do=planagain]'), f'{tag}: says so, with Try again', b.text('#v-plan h1'))
+        b.press('nav>[href="#next-up"]', 500); ok(b.seen('#v-next-up h1') and not b.seen('#v-plan h1'), f'{tag}: Next Up still works', b.text('#v-next-up')[:80]); b.press('nav>[href="#plan"]', 400)
+        asked = []; pg.on('request', lambda r: asked.append(r.url) if 'plan-sample' in r.url else None)
+        pg.unroute('**/nextup/plan-sample.js'); b.press('[data-do=planagain]', 1000); ok(pg.locator('#v-plan .pl-row').count() == 6, f'{tag}: Try again works once the file can be had', [b.text('#v-plan h1'), pg.locator('#v-plan .pl-row').count(), 'the file was asked for again' if asked else 'the file was not asked for again'])
+        # the button itself, with a read that fails and then works
+        pg = b.open(size, frag='#next-up'); pg.evaluate(f"async () => {{ {KEEP} const read = k.plans.read; k.plans.read = () => {{ k.plans.read = read; return Promise.reject(new TypeError('Failed to fetch')); }}; }}")
+        b.press('nav>[href="#plan"]', 500); first = b.text('#v-plan h1'); b.press('[data-do=planagain]', 700); ok(first == 'Your plan could not be read.' and pg.locator('#v-plan .pl-row').count() == 6, f'{tag}: Try again reads the plan', [first, b.text('#v-plan h1')])
+    b.done('failed save', ('Failed to fetch', 'ERR_FAILED', 'dynamically imported module', 'no answer', '[object Object]', 'Object'))
+
+@test
+def second_device(p):
+    b = B(p); pg = b.open(WIDE)
+    b.pick('G1', 300); rows = b.rows(); rows[0]['amount'] = 'five a week'; set_rows(b, rows)
+    b.pick('G1', 400); r = b.row('G1'); ok(r['removed_at'] and r['amount'] == 'five a week', 'second device: taking it out here leaves the number changed there', r)
+    set_rows(b, b.rows() + [a_row(7, idea='G2', amount='theirs')]); b.pick('G2', 400)
+    l = [r for r in b.rows() if r['idea_id'] == 'G2' and r['month'] == '2026-04-01']; ok(len(l) == 1 and l[0]['amount'] == 'theirs' and l[0]['removed_at'] is None, 'second device: the same idea picked on both is one row', l)
+    # the plan is read again between taking out and Undo: Undo still means the row that is on the page
+    b.pick('G2', 300); pg.evaluate("() => window.__nextup.APP.views.plan.again()"); pg.wait_for_timeout(200); gone = not b.pressed('G2'); b.press('#undo [data-do=undo]', 700)
+    ok(gone and b.pressed('G2') and b.row('G2')['removed_at'] is None and b.num('G2').input_value() == 'theirs', 'second device: Undo works after the plan was read again', [gone, b.pressed('G2'), b.row('G2')])
+    b.done('second device')
+
+NAV = "() => [...document.querySelectorAll('nav>a, nav>button')].filter(a => a.getClientRects().length).map(a => a.textContent.trim())"
+MENU = "() => [...document.querySelectorAll('#more-menu>* b')].map(a => a.textContent)"
+FIVE = ['Next Up', 'Week', 'Ahead', 'Bills', 'More']
+
+@test
+def who(p):
+    b = B(p)
+    for size in (WIDE, PHONE):
+        for who in ('CC', 'NT'):
+            pg = b.open(size, who, '#next-up'); tag = f'who {who} {size[0]}'; names = pg.evaluate(NAV)
+            want = ['Next Up', 'Week', 'Ahead', 'Bills', 'My Plan', 'More'] if b.wide else ['Next Up', 'Week', 'Bills', 'My Plan', 'More']
+            ok(names == want, f'{tag}: the menu has My Plan', names)
+            if not b.wide and who == 'CC':
+                b.press('#more', 400); items = pg.evaluate(MENU); ok(items[:1] == ['Ahead'], f'{tag}: More’s first item is Ahead', items); b.press('#more-menu [data-a=ahead]', 500)
+                cur = pg.evaluate("() => [...document.querySelectorAll('nav>[aria-current]')].map(a => a.textContent.trim())"); ok(pg.locator('#v-ahead').is_visible() and cur == ['More'], f'{tag}: Ahead opens with More marked', cur)
+        for who in (None, 'KV', 'KR', 'JN'):
+            pg = b.open(size, who, '#plan', wait=False); pg.wait_for_timeout(300); tag = f'who {who or "plain"} {size[0]}'
+            names = pg.evaluate(NAV); ok(names == FIVE, f'{tag}: the menu reads as before', names)
+            ok(pg.locator('#v-next-up').is_visible() and not pg.locator('#v-plan').is_visible(), f'{tag}: #plan opens Next Up')
+            b.press('#more', 400); items = pg.evaluate(MENU); ok(items == ['Legislators', 'Committees', 'Capitol words and dates'], f'{tag}: More as before', items)
+    b.done('who')
+
+def no_plan(b, pg, asked, tag):
+    ok(not pg.locator('nav>[href="#plan"]').is_visible() and pg.locator('#v-next-up').is_visible() and not pg.locator('#v-plan').is_visible(), f'{tag}: no link, and #plan opens Next Up')
+    ok(not asked, f'{tag}: plan-sample.js is never asked for', asked)
+
+@test
+def switch_off(p):
+    b = B(p); asked = []; swapped = []
+    def before(pg):
+        def off(route):
+            r = route.fetch(); s = r.text(); swapped.append('plan: DEMO' in s); route.fulfill(response=r, body=s.replace('plan: DEMO', 'plan: false'))
+        pg.route('**/nextup/can.js', off); pg.on('request', lambda r: asked.append(r.url) if 'plan-sample' in r.url else None)
+    for who in ('NT', 'CC'):
+        pg = b.open(WIDE, who, '#plan', before=before, wait=False); pg.wait_for_timeout(400); tag = f'switch off {who}'
+        ok(swapped and all(swapped), f'{tag}: the switch was turned off for the test', swapped); no_plan(b, pg, asked, tag)
+        pg.keyboard.press('5'); pg.wait_for_timeout(300); ok(pg.locator('#more-menu').is_visible(), f'{tag}: the key 5 opens More')
+    b.done('switch off')
+
+@test
+def live_off(p):
+    asked = []
+    t = L.Page(p, march=True, at='#plan', before=lambda pg: pg.on('request', lambda r: asked.append(r.url) if 'plan-sample' in r.url else None))
+    admin = t.pg.evaluate(f"async () => {{ {KEEP} return !!(S.me && S.me.is_admin); }}"); ok(admin, 'live: signed in as an admin')
+    no_plan(None, t.pg, asked, 'live'); t.done('live')
+
+def run(names):
+    with sync_playwright() as p:
+        for name in names:
+            print(f'--- {name}', flush=True); t0 = time.time()
+            try: T[name](p)
+            except Exception as e: ok(False, f'{name}: the test stopped', str(e)[:600])
+            print(f'    {name}: {time.time() - t0:.0f} s', flush=True)
+
+names = [n for n in T if not ONLY or n in ONLY]
+if len(names) < 2:
+    run(names); passed, failed = sum(L.res), len(L.res) - sum(L.res)
+else:      # several tests at once, each in its own process, so the whole file takes about a minute; printed in the file's order
+    alone = lambda n: subprocess.run([sys.executable, __file__, BASE, f'--only={n}'], capture_output=True, text=True)
+    passed = failed = 0
+    with ThreadPoolExecutor(4) as pool:
+        for n, r in zip(names, pool.map(alone, names)):
+            lines = [l for l in r.stdout.splitlines() if not re.match(r'\d+ passed, \d+ failed$', l)]; print('\n'.join(lines), flush=True)
+            a, z = sum(l.startswith('PASS ') for l in lines), sum(l.startswith('FAIL ') for l in lines)
+            if r.returncode and not z: print(f'FAIL {n}: the process stopped  [{r.stderr[-600:]}]'); z = 1
+            passed += a; failed += z
+print(f'{passed} passed, {failed} failed')
+sys.exit(1 if failed else 0)

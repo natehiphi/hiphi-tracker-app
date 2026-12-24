@@ -314,6 +314,9 @@ jobs:
       - name: "Next Up: testimony, never letters, on every screen (R-439)"
         if: ${{ !cancelled() && matrix.shard == 4 }}
         run: python3 tests/nextup_words.py http://127.0.0.1:8833
+      - name: "Next Up: My Plan, a coordinator's own plan for the month (R-443)"
+        if: ${{ !cancelled() && matrix.shard == 8 }}
+        run: python3 tests/nextup_plan.py http://127.0.0.1:8833
       - name: "staff8: alerts and help (R-432)"
         if: ${{ !cancelled() && matrix.shard == 5 }}
         run: python3 tests/staff8_alerts_help.py http://127.0.0.1:8833

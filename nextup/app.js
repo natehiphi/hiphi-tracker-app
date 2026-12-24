@@ -6,10 +6,11 @@ import * as A from './act.js';
 import { KIT } from './kit.js';
 import { typed } from './keep.js';
 import { modern } from './links.js';
+import { hasPlan } from './can.js';
 const $ = (s, r) => (r || document).querySelector(s), $$ = (s, r) => [...(r || document).querySelectorAll(s)];
 // TABS: the pages reached from the menu, itself or under More. UNDER: which of the menu's five a page belongs to. BACK: where a page opened from nowhere goes back to.
-const TABS = ['next-up', 'week', 'ahead', 'bills', 'legislators', 'committees'], UNDER = { bill: 'bills', issue: 'bills', legislator: 'more', legislators: 'more', committees: 'more' }, BACK = { bill: 'bills', issue: 'bills', legislator: 'legislators' };
-const NAME = { 'next-up': 'Next Up', week: 'Week', ahead: 'Ahead', bills: 'Bills', legislators: 'Legislators', committees: 'Committees' }, VIEWS = [...TABS, 'legislator', 'bill', 'issue', 'lost'];
+const TABS = ['next-up', 'week', 'ahead', 'bills', 'legislators', 'committees', 'plan'], UNDER = { bill: 'bills', issue: 'bills', legislator: 'more', legislators: 'more', committees: 'more' }, BACK = { bill: 'bills', issue: 'bills', legislator: 'legislators' };
+const NAME = { 'next-up': 'Next Up', week: 'Week', ahead: 'Ahead', bills: 'Bills', legislators: 'Legislators', committees: 'Committees', plan: 'My Plan' }, VIEWS = [...TABS, 'legislator', 'bill', 'issue', 'lost'];
 const calm = matchMedia('(prefers-reduced-motion: reduce)'), phone = matchMedia('(max-width:999px)'), EASE = 'cubic-bezier(.3,.05,.15,1)';
 const verbs = {}; let view = 'next-up', arg = null, stack = [], came = null, busyUntil = 0, playing = false, undoTimer = 0, acting = false, owed = false;
 export const APP = { verbs, views: {}, places: {}, calm, phone, EASE, openJob: null, toSort: 0, get view() { return view; }, get arg() { return arg; }, get leafOpen() { return !!stack.length; } };
@@ -21,9 +22,11 @@ APP.rest = ms => { busyUntil = Math.max(busyUntil, performance.now() + ms); };  
 // Every page has one: #bills, #bills/testimony, #legislator/last-name, #bill/HB2121, #issue/e-cigarettes. A hyphen does for the slash (#bill-hb2121), because a link
 // to the page around this one can only carry letters, digits and hyphens. Anything else says so and offers the nearest list.
 // A bill of an earlier session has its year in the address, #bill/2026/HB10, because numbers begin again every session.
+// My Plan is a page only for whoever has one (can.js). For anybody else its address opens Next Up.
+const tab = v => TABS.includes(v) && (v !== 'plan' || hasPlan());
 const read = hash => {
   let h = String(modern(hash) || hash).replace(/^#\/?/, '').split('?')[0]; try { h = decodeURIComponent(h); } catch (e) { /* as it was typed */ }
-  if (!h) return ['next-up', null]; if (TABS.includes(h.toLowerCase())) return [h.toLowerCase(), null]; if (/^bills[/-]testimony$/i.test(h)) return ['bills', 'testimony'];
+  if (!h) return ['next-up', null]; if (TABS.includes(h.toLowerCase())) return [tab(h.toLowerCase()) ? h.toLowerCase() : 'next-up', null]; if (/^bills[/-]testimony$/i.test(h)) return ['bills', 'testimony'];
   const m = h.match(/^(legislator|bill|issue)[/-](.+)$/i); if (!m) return ['lost', h]; const k = m[1].toLowerCase(), x = m[2];
   if (k === 'bill') { const q = x.match(/^(?:(20\d\d)[/-])?([A-Za-z]{2,3})[\s_-]*0*(\d+)$/); if (!q) return ['lost', h]; const n = `${q[2].toUpperCase()} ${q[3]}`, y = q[1] && +q[1] !== M.state().year ? ` of ${q[1]}` : ''; return ['bill', n + y]; }
   if (k === 'issue') { const i = M.issue(x); return i ? ['issue', i.slug] : ['lost', h]; }
@@ -34,7 +37,7 @@ const write = (v, a) => v === 'lost' ? a : a ? `${v}/${v === 'bill' ? billAt(a) 
 // What a page is called, for "back to" and for the window's own name.
 const called = (v, a) => NAME[v] ? (a === 'testimony' ? 'Testimony' : NAME[v]) : v === 'bill' ? a : v === 'issue' ? M.issueOf(a) || 'Issue' : v === 'legislator' ? M.legislator(a)?.name || 'Legislator' : 'Back';
 // Each step back returns to the same scroll and the same control. What is kept is only in this page's memory; the browser holds the number of the step.
-const kept = new Map(), scroller = () => (view === 'next-up' ? $('#v-next-up') : $('.view:not([hidden]) :is(.wk,.ah,.bl,.pg)')), sameAs = s => s && $$('#page [data-do]').find(x => x.dataset.do === s.do && x.dataset.a === s.a && x.dataset.b === s.b && x.getClientRects().length); let here = 0, top = 0;
+const kept = new Map(), scroller = () => (APP.views[view]?.scroller ? APP.views[view].scroller() : view === 'next-up' ? $('#v-next-up') : $('.view:not([hidden]) :is(.wk,.ah,.bl,.pg)')), sameAs = s => s && $$('#page [data-do]').find(x => x.dataset.do === s.do && x.dataset.a === s.a && x.dataset.b === s.b && x.getClientRects().length); let here = 0, top = 0;
 const spotOf = e => e && e.dataset && e.dataset.do ? { do: e.dataset.do, a: e.dataset.a, b: e.dataset.b } : null;
 const keep = () => { const b = scroller(), e = came || spotOf(document.activeElement); kept.set(here, Object.assign(kept.get(here) || {}, { v: view, a: arg, y: b ? b.scrollTop : 0, spot: e ? { do: e.do, a: e.a, b: e.b } : null })); };
 // An open panel is a step of its own, so that Back, on the laptop or by the phone's own gesture, closes it and stays on the page. A page opened from the panel takes that step's place.
@@ -64,11 +67,13 @@ APP.draw = () => {
 // ---------- the menu ----------
 // Four pages and More. More holds what is looked up and not worked through: the legislators, the committees, and the Capitol's words and dates.
 // It opens over the page, and the menu shows More as chosen on everything it holds, the panel of words and dates too.
-const places = () => $$('nav>a, nav>button');
-const markNav = () => { const t = stack.length && stack[stack.length - 1], at = t && t[0] === 'help' && t[1] === 'words' ? 'more' : UNDER[view] || view;
+// Whoever has a plan has six places on a laptop. The phone's bar holds five, so there Ahead makes room for My Plan and is the first thing under More.
+const places = () => $$('nav>a, nav>button').filter(a => !a.hidden), aside = () => hasPlan() && phone.matches;
+const markNav = () => { const p = $('nav>[href="#plan"]'), h = $('nav>[href="#ahead"]'); if (p) { p.hidden = !hasPlan(); h.hidden = aside(); }
+  const t = stack.length && stack[stack.length - 1], at = t && t[0] === 'help' && t[1] === 'words' || view === 'ahead' && aside() ? 'more' : UNDER[view] || view;
   places().forEach(a => { const on = (a.id === 'more' ? 'more' : a.getAttribute('href').slice(1)) === at; on ? a.setAttribute('aria-current', a.id === 'more' ? 'true' : 'page') : a.removeAttribute('aria-current'); }); };
 const menuHtml = () => { const one = (tag, attrs, name, say) => `<${tag} ${attrs}><b>${name}</b>${say ? `<span>${say}</span>` : ''}</${tag}>`, page = (v, name, say) => one('a', `href="#${v}" data-do="morego" data-a="${v}"${view === v ? ' aria-current="page"' : ''}`, name, say);
-  return page('legislators', 'Legislators', 'Senate and House, and where they stand') + page('committees', 'Committees', 'Chair, members, hearings and our bills') + one('button', 'type="button" data-do="morewords"', 'Capitol words and dates', ''); };
+  return (aside() ? page('ahead', 'Ahead', 'What is coming, by date') : '') + page('legislators', 'Legislators', 'Senate and House, and where they stand') + page('committees', 'Committees', 'Chair, members, hearings and our bills') + one('button', 'type="button" data-do="morewords"', 'Capitol words and dates', ''); };
 const menuOpen = () => $('#more-menu')?.hidden === false;      // the sign-in page has no menu
 const shut = back => { if (!menuOpen()) return; $('#more-menu').hidden = true; $('#more').setAttribute('aria-expanded', 'false'); if (back) $('#more').focus({ preventScroll: true }); };
 const openMenu = focus => { const m = $('#more-menu'); m.innerHTML = menuHtml(); m.hidden = false; $('#more').setAttribute('aria-expanded', 'true'); if (focus) m.firstElementChild.focus({ preventScroll: true });
@@ -85,7 +90,7 @@ const drawWord = () => { const l = M.unread(), w = $('#word'), f = $('#find-box'
   if (f) { const c = getComputedStyle(f), room = f.clientWidth - parseFloat(c.paddingLeft) - parseFloat(c.paddingRight); f.placeholder = room > 0 && room < 148 && !phone.matches ? 'Find' : 'Find or do anything'; } };
 APP.go = (v, job, sub) => {                                                                   // open a view, and in Next Up a certain job
   shut(); if (job) { APP.openJob = job; A.open(job); }
-  keep(); APP.close(true, true); const changed = v !== view; view = TABS.includes(v) ? v : 'next-up'; arg = sub || null; push();
+  keep(); APP.close(true, true); const changed = v !== view; view = tab(v) ? v : 'next-up'; arg = sub || null; push();
   APP.draw(); if (changed && !calm.matches) $('#v-' + view).animate([{ opacity: 0 }, { opacity: 1 }], { duration: 160 });
   outside();
   if (job) { const h = $('#v-next-up h1'); if (h) h.focus({ preventScroll: true }); if (view === 'next-up') APP.views[view].up(); }
@@ -219,7 +224,8 @@ document.addEventListener('keydown', ev => {
   if (mod || ev.altKey || typing) return;
   if (ev.key === '/') { ev.preventDefault(); APP.close(true); $('#find input') && $('#find input').focus(); }
   else if ('1234'.includes(ev.key) && !stack.length) APP.go(TABS[ev.key - 1]);
-  else if (ev.key === '5' && !stack.length) openMenu(true);
+  else if (ev.key === '5' && !stack.length && hasPlan()) APP.go('plan');
+  else if (ev.key === (hasPlan() ? '6' : '5') && !stack.length) openMenu(true);
   else if (stack.length && ev.key === 'Tab') { /* the page behind is inert, so Tab stays in the leaf */ }
 });
 document.addEventListener('keydown', ev => { const d = { ArrowRight: 1, ArrowLeft: -1 }[ev.key], tabs = places(), i = tabs.indexOf(document.activeElement); if (!d || i < 0) return; ev.preventDefault(); const n = tabs[(i + d + tabs.length) % tabs.length]; if (n.id !== 'more') APP.go(n.getAttribute('href').slice(1)); n.focus(); });

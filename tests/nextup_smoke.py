@@ -38,6 +38,18 @@ def run(p, w, who):
     for j in pg.evaluate("window.__nextup.M.nextUp().slice(0, 6).map(j => [j.id, j.kind + ' ' + j.bill])") if PART != 'panels' else []: pg.evaluate("i => window.__nextup.APP.go('next-up', i)", j[0]); pg.wait_for_timeout(560); look('job ' + j[1])
     for i, l in enumerate(f['leaves'] if PART != 'pages' else []): pg.evaluate("([k, a]) => { const A = window.__nextup.APP; A.close(true); A.leaf(k, a); }", [l[0], l[1] if len(l) > 1 else None]); pg.wait_for_timeout(520); look(f"panel {l[0]} {l[1] if len(l) > 1 else ''}".strip())
     ok(not errs, f'{tag}: no script error', ' | '.join(errs)); b.close()
+def plan(p, w):
+    """My Plan (R-443), as the practice copy's made-up coordinator: every stage, picked and not, the steps open, an own idea, the end, the panel, and with nothing picked"""
+    b = p.chromium.launch(); c = b.new_context(viewport={'width': w, 'height': SIZES.get(w, 800)}, has_touch=w < 1000, is_mobile=w < 1000); pg = c.new_page(); errs = []
+    pg.on('console', lambda m: errs.append(m.text) if m.type == 'error' else None); pg.on('pageerror', lambda e: errs.append(str(e)))
+    pg.goto(f'{BASE}/nextup.html?demo=1&as=CC#plan'); pg.wait_for_function("document.documentElement.dataset.ready === '1'", timeout=20000); pg.wait_for_selector('#v-plan .pl-row'); pg.wait_for_timeout(400); do = lambda *a: (pg.evaluate("a => window.__nextup.APP.verbs[a[0]](a[1])", list(a) + [None]), pg.wait_for_timeout(150))
+    def look(name):
+        bad = pg.evaluate(CHECK); ok(not bad, f'My Plan {w} {name}', bad)
+        if SHOTS: pg.screenshot(path=f"{SHOTS}/{w}-plan-{name.replace(' ', '-')}.png")
+    look('empty'); do('planstage', 3); look('the end, nothing picked')
+    for i, k in enumerate('GRE'):
+        do('planstage', i); do('planmore'); [do('planpick', f'{k}{n}') for n in (1, 4, 8)]; do('planhow', f'{k}2'); look(f'stage {i + 1}, steps open'); do('planhow', f'{k}4'); do('planwhole', f'{k}4'); look(f'stage {i + 1}, all of the steps of a pick')
+    do('planown'); look('an own idea'); pg.fill('#pl-own', 'Sample idea with a long name, to see that it breaks where it should and stays inside'); do('planadd'); look('own idea added'); do('planstage', 3); look('the end'); do('plansee'); pg.wait_for_timeout(450); look('the panel'); ok(not errs, f'My Plan {w}: no script error', ' | '.join(errs)); b.close()
 def kept(p):
     """a bill put on the list in the practice copy is still there after a reload, with its lead, and the new bills still to sort are the same ones; the phone says what to do right under a bill's name"""
     b = p.chromium.launch(); pg = b.new_context(viewport={'width': 390, 'height': 844}, has_touch=True, is_mobile=True).new_page(); ready = lambda: (pg.wait_for_function("document.documentElement.dataset.ready === '1'", timeout=20000), pg.wait_for_function("window.__nextup.APP.toSort > 0"))
@@ -62,4 +74,5 @@ if __name__ == '__main__':
     with sync_playwright() as p:
         if PART != 'panels' and 390 in W: kept(p); aimed(p)
         for i, w in enumerate(W): run(p, w, WHO or ['NT', 'KR', 'KV', 'LR'][i % 4])
+        if PART != 'panels': [plan(p, w) for w in W]
     print(f'{sum(res)}/{len(res)} passed'); sys.exit(0 if all(res) else 1)
