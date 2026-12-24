@@ -76,7 +76,7 @@ const offline = () => { if (DEMO || navigator.onLine !== false) return false; AP
 const flush = r => { if (!dirty.has(r)) return null; clearTimeout(dirty.get(r)); dirty.delete(r); stuck.delete(r); const o = over()[numberKey(r)], v = r.amount || ''; if (o && !o.includes(v)) { o.push(v); saveMine(); } return send(r, { amount: v }).catch(failed); };
 const later = r => { clearTimeout(dirty.get(r)); dirty.set(r, setTimeout(() => flush(r), 700)); }, flushAll = () => [...dirty.keys()].forEach(flush);
 addEventListener('pagehide', flushAll); document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') flushAll(); });
-addEventListener('online', () => [...stuck].forEach(r => { dirty.set(r, 0); flush(r); }));
+addEventListener('online', () => { if (stuck.size) load(true); });                                      // read first: another device may have saved a newer number meanwhile. What is still ours to save is then sent
 
 // ---------- changing ----------
 /** draws this page again, and an open panel with it */
@@ -184,7 +184,7 @@ Object.assign(APP.verbs, {
   planmore: () => { const k = STAGES[pos].key, had = $$('#v-plan .pl-row').map(x => x.dataset.id); more.has(k) ? more.delete(k) : more.add(k); show(); const el = $$('#v-plan .pl-row').find(x => !had.includes(x.dataset.id)); if (el) { $('.pl-pick', el).focus({ preventScroll: true }); reveal(el); } else focusOn(['planmore']); },
   planown: () => { adding = !adding; show(); const f = adding && $('#pl-own'); if (f) { f.focus({ preventScroll: true }); reveal(f.parentElement); } else focusOn(['planown']); },
   planadd: () => { const f = $('#pl-own'), t = f.value.trim(); if (!t) return f.focus(); if (offline()) return; const k = STAGES[pos].key, g = $('#pl-owng').value, r = newRow({ own_stage: k, own_title: t, own_builds: g || null, created_at: new Date().toISOString() }); plan.rows.push(r); typed(ownKey(k), ''); ownFor[k] = ''; adding = false; show(); focusOn(['planown']); land(r.id); pop(r.id); APP.say('Added to your plan'); send(r, { removed_at: null }).catch(async x => {
-    if (!typed(ownKey(k))) { typed(ownKey(k), t); ownFor[k] = g; if (STAGES[pos]?.key === k) adding = true; return failed(x); }
+    if (!typed(ownKey(k))) { typed(ownKey(k), t); ownFor[k] = g; if (month === r.month && STAGES[pos]?.key === k) adding = true; return failed(x); }
     const read = await load(true, true); if (!read || !picked(r)) APP.trouble({ plain: true, message: read ? `“${t}” was not saved. Add it again.` : `“${t}” may not be saved. Look for it when the connection is back.` });      // the next one is being typed already: its words stay
   }); },
   planstage: i => { pos = +i; mine().planAt = { ...mine().planAt, [month]: pos }; saveMine(); how = null; whole = adding = false; show(); top(); focusOn(null); },

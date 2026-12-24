@@ -304,7 +304,7 @@ def failed_save(p):
         pg.evaluate(BREAK); b.pick('G1', 500); ok(not b.pressed('G1') and 'did not go through' in bad(), f'{tag}: a pick goes back and the page says so', [b.pressed('G1'), bad()])
         pg.evaluate(MEND); b.pick('G2', 400); pg.evaluate(BREAK); b.pick('G2', 500); ok(b.pressed('G2') and 'did not go through' in bad() and b.row('G2')['removed_at'] is None, f'{tag}: an un-pick goes back to picked', [b.pressed('G2'), bad()])
         b.num('G2').press_sequentially('ten a month'); pg.wait_for_timeout(1100); ok(b.num('G2').input_value() == 'ten a month' and b.row('G2')['amount'] == '' and 'did not go through' in bad(), f'{tag}: a number keeps its words when the save fails', [b.num('G2').input_value(), b.row('G2'), bad()])
-        pg.evaluate(MEND); pg.wait_for_timeout(300); ok(b.row('G2')['amount'] == 'ten a month', f'{tag}: saved once it works again', b.row('G2'))
+        pg.evaluate(MEND); pg.wait_for_timeout(1200); ok(b.row('G2')['amount'] == 'ten a month', f'{tag}: saved once it works again', b.row('G2'))
     # the save arrives and only its answer is lost: the app's line then says the page shows what was saved, so it has to
     pg = b.open(WIDE); pg.evaluate(f"async () => {{ {KEEP} const save = k.plans.save; k.plans.save = async (r, c) => {{ await save(r, c); throw new TypeError('Failed to fetch'); }}; }}")
     b.pick('G3', 900); said = b.text('#undo.bad'); saved = bool(b.row('G3') and not b.row('G3')['removed_at'])
@@ -471,7 +471,7 @@ def live_trouble(p):
     t.pick('G3', 600); ok(db.find('G3')[0]['removed_at'] and w[-1][0] == 'PATCH', 'live trouble: and it is known as saved after that', w[-1])
     db.wrong = '500'; t.num('G1').press_sequentially('ten'); t.pg.wait_for_timeout(1100); [t.press('#v-plan .pl-foot .btn', 250) for _ in range(3)]
     s = t.text('#v-plan .pl-lead'); ok('not saved yet' in s and 'and saved' not in s and db.find('G1')[0]['amount'] == '', 'live trouble: the finish does not say saved while a number is not', [s, db.find('G1')[0]['amount']])
-    t.pg.evaluate("dispatchEvent(new Event('online'))"); t.pg.wait_for_timeout(600); s = t.text('#v-plan .pl-lead'); ok('Chosen by you, and saved.' in s and db.find('G1')[0]['amount'] == 'ten', 'live trouble: once it is, it does', [s, db.find('G1')[0]['amount']])
+    t.pg.evaluate("dispatchEvent(new Event('online'))"); t.pg.wait_for_timeout(1500); s = t.text('#v-plan .pl-lead'); ok('Chosen by you, and saved.' in s and db.find('G1')[0]['amount'] == 'ten', 'live trouble: once it is, it does', [s, db.find('G1')[0]['amount']])
     # switched off while the page is open: the database refuses, and the page does not pretend
     db.marked = False; t.press('#v-plan [data-do=planstage][data-a="0"]:visible', 300); t.pick('G4', 700); ok(not t.on('G4') and 'does not let you' in t.bad(), 'live trouble: no longer marked, a pick is refused and said', t.bad()); t.done('live trouble', allow=('500', '401', '403', '406', 'ERR_CONNECTION', 'Failed to load', 'XX000', 'PGRST301', '42501', 'Failed to fetch'))
     # what cannot be read: an error, and a list that comes back empty (the database's answer to somebody who is not marked any more)
@@ -495,6 +495,9 @@ def live_numbers(p):
     db.wrong = '500'; t.num('G2').fill('yearly'); t.pg.wait_for_timeout(1100); ok(one('G2')['amount'] == 'monthly', 'live numbers: a save that failed'); t.again(); t.pg.wait_for_timeout(1100); ok(one('G2')['amount'] == 'yearly' == t.num('G2').input_value(), 'live numbers: and nobody else changed it: it is saved after a reload', one('G2'))
     db.wrong = '500'; t.num('G3').fill(''); t.pg.wait_for_timeout(1100); leave(t); t.pg.evaluate("() => window.__nextup.APP.views.plan.again()"); t.pg.wait_for_timeout(400); ok(t.num('G3').input_value() == '' and one('G3')['amount'] == 'two', 'live numbers: an emptied number stays empty when the plan is read again', t.num('G3').input_value())
     t.again(); t.pg.wait_for_timeout(1100); ok(t.num('G3').input_value() == '' == one('G3')['amount'], 'live numbers: and after a reload, and is saved so', [t.num('G3').input_value(), one('G3')['amount']])
+    # without a reload: the connection comes back, and another device has saved a newer number meanwhile
+    db.wrong = '500'; t.num('G3').fill('one'); t.pg.wait_for_timeout(1100); leave(t); one('G3')['amount'] = 'seven'; n = len(w); t.pg.evaluate("dispatchEvent(new Event('online'))"); t.pg.wait_for_timeout(1500)
+    ok(one('G3')['amount'] == 'seven' == t.num('G3').input_value() and len(w) == n and 'newer number' in t.text('#undo'), 'live numbers: back online, a newer number from another device is not written over', [one('G3')['amount'], t.num('G3').input_value(), w[n:], t.text('#undo')])
     db.rows.append(db.row('G4', amount='theirs')); t.pick('G4', 700); ok(t.num('G4').input_value() == 'theirs', 'live numbers: picked on another device with a number: it is seen at once', t.num('G4').input_value()); t.done('live numbers', allow=NOISE + ('409',))
 
 @test
@@ -527,6 +530,10 @@ def live_own_fails(p):
     # slow: the answer to the first comes when the second is half typed
     slow = []; hold = lambda r: slow.append(r) if r.request.method == 'POST' else r.fallback(); t.pg.route('**/rest/v1/plan_picks*', hold); write('Second idea'); t.press('#v-plan [data-do=planadd]', 300); write('Third idea', 'sign-ups'); t.pg.unroute('**/rest/v1/plan_picks*', hold)
     slow[0].fulfill(status=500, headers={**CORS, 'content-type': 'application/json'}, body='{"code":"XX000","message":"no answer"}'); t.pg.wait_for_timeout(900); ok(box() == 'Third idea' and t.pg.input_value('#pl-owng') == 'sign-ups' and 'Second idea' in t.bad(), 'live own idea: the words typed since stay, and the page names the one that was not saved', [box(), t.bad()])
+    # another month was opened meanwhile: the box does not open there by itself
+    slow.clear(); write('For April'); t.pg.route('**/rest/v1/plan_picks*', hold); t.press('#v-plan [data-do=planadd]', 200); t.press('#v-plan [data-do=planmonth][data-a="1"]', 300); t.pg.unroute('**/rest/v1/plan_picks*', hold)
+    slow[0].fulfill(status=500, headers={**CORS, 'content-type': 'application/json'}, body='{"code":"XX000","message":"no answer"}'); t.pg.wait_for_timeout(700); ok(box() is None and t.bad(), 'live own idea: not saved, and another month is open: the box stays closed there', [box(), t.bad()])
+    t.press('#v-plan [data-do=planmonth][data-a="-1"]', 300); t.press('#v-plan [data-do=planown]', 200); ok(box() == 'For April', 'live own idea: and its words are still in the box', box()); t.pg.fill('#pl-own', '')
     # saved, and only the answer lost: it is on the page, and not in the box as well
     write('Fourth idea'); db.wrong = 'lost'; t.press('#v-plan [data-do=planadd]', 1500); ok(sum(r['own_title'] == 'Fourth idea' for r in db.rows) == 1 and 'Fourth idea' in t.text('#v-plan .pl-list') and box() is None, 'live own idea: saved with its answer lost, it is there once', [box(), t.bad()]); t.done('live own idea', allow=NOISE)
 
