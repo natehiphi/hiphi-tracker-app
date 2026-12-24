@@ -15,7 +15,7 @@ const calm = matchMedia('(prefers-reduced-motion: reduce)'), phone = matchMedia(
 const verbs = {}; let view = 'next-up', arg = null, stack = [], came = null, busyUntil = 0, playing = false, undoTimer = 0, acting = false, owed = false;
 export const APP = { verbs, views: {}, places: {}, calm, phone, EASE, openJob: null, toSort: 0, get view() { return view; }, get arg() { return arg; }, get leafId() { return stack.length ? stack[stack.length - 1][0] : null; }, get leafOpen() { return !!stack.length; } };
 
-APP.say = t => { $('#say').textContent = t; };
+APP.say = t => { const s = $('#say'); s.textContent = s.textContent === t ? `${t}\u00a0` : t; };      // the same words twice are read out twice
 APP.rest = ms => { busyUntil = Math.max(busyUntil, performance.now() + ms); };          // ignore presses for a moment, so a double press cannot do two things
 
 // ---------- addresses ----------
@@ -160,7 +160,7 @@ const line = (say, o) => {
   if (!calm.matches) el.animate([{ transform: 'translateY(16px)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 220, easing: EASE });
   const hide = () => { if (el.matches(':hover, :focus-within')) undoTimer = setTimeout(hide, 3000); else el.hidden = true; }; if (!o.stay) undoTimer = setTimeout(hide, o.bad ? 16000 : 12000);
 };
-APP.tell = say => line(say, {});
+APP.tell = say => { line(say, {}); APP.say(say); };
 /** The connection is gone: said once, and it stays until it is back. The page can still be read. */
 APP.offline = (off, since) => { if (off) line(`You are offline. This is how it stood ${since}.`, { bad: true, stay: true }); else if (/^You are offline/.test($('#undo b')?.textContent || '')) { $('#undo').hidden = true; strip(false); APP.say('You are back online'); } };
 /** Reading the tracker again has not worked: the page says so, and from when it is, until it works. ok: it does again. */
@@ -250,9 +250,11 @@ APP.busy = () => acting || writing();
 const redraw = why => { if (playing) return; if (why !== 'own' && (writing() || acting)) { owed = true; return; } APP.draw(); if (stack.length) drawLeaf(false); };
 document.addEventListener('focusout', () => setTimeout(() => { if (owed && !writing()) redraw('late'); }, 200));
 // The phone's keyboard takes half the screen. While somebody types in a panel its heading scrolls away with the rest and the bar of places is gone, so the words being typed are in sight.
+// They come back under a finger that may be tapping what was there before, so for as long as it takes to see them (0.3 s) they take no press.
+let barsAt = -1e9; addEventListener('click', ev => { if (performance.now() - barsAt < 300 && ev.isTrusted && ev.target.closest?.('nav, .pl-bar')) { ev.preventDefault(); ev.stopImmediatePropagation(); } }, true);
 let boxOut = 0; const typingIn = e => !!e && phone.matches && /^(TEXTAREA|INPUT)$/.test(e.tagName) && !/^(checkbox|radio|date)$/.test(e.type) && !e.closest('#find');
 document.addEventListener('focusin', ev => { if (!typingIn(ev.target)) return; clearTimeout(boxOut); const r = document.documentElement; if (r.classList.contains('typing')) return; r.classList.add('typing'); if (ev.target.closest('#leaf')) ev.target.scrollIntoView({ block: 'center' }); });
-document.addEventListener('focusout', () => { clearTimeout(boxOut); boxOut = setTimeout(() => { const r = document.documentElement; if (typingIn(document.activeElement) || !r.classList.contains('typing')) return; const l = $('#leaf'), y = l.scrollTop, h = $('.leaf-head', l); r.classList.remove('typing'); l.scrollTop = 0; const b = $('.leaf-body', l); if (b && y) b.scrollTop = Math.max(0, y - (h ? h.offsetHeight : 0)); }, 250); });
+document.addEventListener('focusout', () => { clearTimeout(boxOut); boxOut = setTimeout(() => { const r = document.documentElement; if (typingIn(document.activeElement) || !r.classList.contains('typing')) return; const l = $('#leaf'), y = l.scrollTop, h = $('.leaf-head', l); r.classList.remove('typing'); barsAt = performance.now(); l.scrollTop = 0; const b = $('.leaf-body', l); if (b && y) b.scrollTop = Math.max(0, y - (h ? h.offsetHeight : 0)); }, 250); });
 // What is typed is kept until it is sent, through a reload and a lost sign-in. A box asks for it with data-keep="its own name".
 document.addEventListener('input', ev => { const k = ev.target.dataset && ev.target.dataset.keep; if (k) typed(k, ev.target.value); });
 

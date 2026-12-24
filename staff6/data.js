@@ -3101,12 +3101,15 @@ export function bestCampaign(r) {
   return S.campaigns.find(c => c.name === 'General HIPHI') || S.campaigns[0];
 }
 // The first approval, as the database decides it (098, R-103): an admin; an approver (Kris) on testimony someone else
-// sent; a reviewer standing in from 6 hours before the testimony deadline, on testimony someone else sent.
+// sent; a reviewer standing in from 6 hours before the testimony deadline, on testimony someone else sent, and from the
+// start when the only approver sent it (212, R-439).
 function firstStep(d, me, bad, changes = false) {
   if (me.is_admin) return;
   if (!me.can_approve) {
     const h = S.hearings.find(x => x.id === d.hearing_id), due = h?.testimony_deadline ? new Date(h.testimony_deadline).getTime() : null;
-    if (!(me.is_reviewer && due != null && due <= Date.now() + 6 * 36e5))
+    const sender = S.advocates.find(a => a.id === d.submitted_by);
+    const ownSent = !!sender?.can_approve && !sender.is_admin && !S.advocates.some(a => a.can_approve && a.is_active !== false && !a.is_admin && a.id !== sender.id);
+    if (!(me.is_reviewer && (ownSent || (due != null && due <= Date.now() + 6 * 36e5))))
       bad(changes ? 'Only an admin or an approver can act on a draft in first review (a second approver can from 6 hours before the testimony deadline)'
         : 'The first approval is by an admin or an approver; a second approver can give it from 6 hours before the testimony deadline');
   }

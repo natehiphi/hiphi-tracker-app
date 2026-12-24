@@ -124,7 +124,7 @@ def undo(p):
         b.pick('G1', 500); b.pick('G1', 300); ok(b.pressed('G1') and b.num('G1').input_value() == 'two a week' and b.row('G1')['amount'] == 'two a week', f'{tag}: the number is kept through un-pick and pick again', b.row('G1'))
         b.pick('G2', 500); b.pick('G2', 500); pg.keyboard.press('Control+z' if size == WIDE else 'Meta+z'); pg.wait_for_timeout(700)
         ok(b.pressed('G2') and b.row('G2')['removed_at'] is None, f'{tag}: Ctrl or Cmd+Z does what Undo does', [b.pressed('G2'), b.focus()]); ok(b.focus() != 'BODY', f'{tag}: focus after Ctrl+Z', b.focus())
-        b.press('[data-do=planown]'); ok(b.focus().startswith('INPUT pl-own'), f'{tag}: the own-idea box takes the keyboard', b.focus()); pg.keyboard.type('Knock on doors'); b.press('[data-do=planadd]', 300); ok(b.focus() != 'BODY', f'{tag}: focus after adding an own idea', b.focus())
+        b.press('[data-do=planown]'); ok(b.focus().startswith('INPUT pl-own'), f'{tag}: the own-idea box takes the keyboard', b.focus()); pg.keyboard.type('Knock on doors'); b.press('[data-do=planadd]', 800); ok(b.focus() != 'BODY', f'{tag}: focus after adding an own idea', b.focus())
         b.next(); ok(b.focus().startswith('H1'), f'{tag}: focus after Next is the heading', b.focus())
         b.press('[data-do=planmonth][data-a="1"]', 250); ok(b.focus().startswith('BUTTON planmonth'), f'{tag}: focus after month after', b.focus()); b.press('[data-do=planmonth][data-a="-1"]', 250); ok(b.focus() != 'BODY', f'{tag}: focus after month before', b.focus())
         n = len([r for r in b.rows() if not r['removed_at']]); b.press('[data-do=planclear]', 300); ok(all(r['removed_at'] for r in b.rows()) and b.focus().startswith('BUTTON undo'), f'{tag}: Clear takes all out, the keyboard is on Undo', [b.focus(), len(b.rows())])
@@ -143,7 +143,7 @@ def own_idea(p):
         row = f'#v-plan .pl-row[data-id="{r["id"]}"]'; ok(pg.inner_text(row + ' .pl-pick b') == title and not pg.locator(row + ' .pl-pick b b').count() and 'Builds: leaders' in b.text(row), f'{tag}: shown as text, with its goal', b.text(row))
         b.press('[data-do=planown]'); pg.locator('#pl-own').press_sequentially('a' * 100); n = len(pg.input_value('#pl-own')); ok(n == 90, f'{tag}: limited to 90 characters', n); pg.press('#pl-own', 'Enter'); pg.wait_for_timeout(300)
         ok([len(x['own_title']) for x in b.rows() if x['own_title']] == [len(title), 90], f'{tag}: added by Enter', [x['own_title'] for x in b.rows()])
-        b.pick(r['id'], 400); ok(not pg.locator(row).count(), f'{tag}: pressing it removes it'); b.press('#undo [data-do=undo]', 700); ok(pg.locator(row).count() == 1 and b.row(r['id'])['removed_at'] is None, f'{tag}: Undo brings it back', b.row(r['id']))
+        b.pick(r['id'], 400); ok(pg.locator(row).count() == 1 and not b.pressed(r['id']) and b.row(r['id'])['removed_at'], f'{tag}: pressing it takes it out, and it stays in the list'); b.press('#undo [data-do=undo]', 700); ok(b.pressed(r['id']) and b.row(r['id'])['removed_at'] is None, f'{tag}: Undo brings it back', b.row(r['id']))
     b.done('own idea')
 
 @test
@@ -380,7 +380,7 @@ def reading(p):
     b = B(p)
     for size in (WIDE, PHONE):
         pg = b.open(size, 'NT', '#next-up'); tag = f'reading {size[0]}'; b.press('#more', 400); b.press('#more-menu [data-do=moreplans]', 700)
-        s = b.text('#leaf'); ok(b.text('#leaf-title') == 'Coordinators’ plans' and 'Coordinator Has a plan' in s and 'Coordinator 3 No picks yet' in s and pg.locator('#leaf .p-row').count() == 8, f'{tag}: the coordinators by name, and whether anything is picked', s); ok(not pg.evaluate(WIDER_LEAF), f'{tag}: eight of them, and nothing runs over the side')
+        s = b.text('#leaf'); ok(b.text('#leaf-title') == 'Coordinators’ plans' and 'Coordinator Has a plan' in s and 'Coordinator 3 No picks yet' in s and pg.locator('#leaf .p-row').count() == 14, f'{tag}: the coordinators by name, and whether anything is picked', s); ok(not pg.evaluate(WIDER_LEAF), f'{tag}: fourteen of them, and nothing runs over the side'); m = pg.eval_on_selector_all('#leaf .p-row', "l => l.map(e => [e.innerText.includes('Has a plan'), !!e.querySelector('.pl-has.on svg')])"); ok(all(x == y for x, y in m) and 0 < sum(x for x, _ in m) < 14, f'{tag}: a tick for whoever has a plan, an empty ring for whoever has not', m)
         b.press('#leaf .p-row >> nth=2', 500); s = b.text('#leaf'); ok(b.text('#leaf-title') == 'Coordinator 3’s plan' and 'No picks yet. They build it themselves' in s, f'{tag}: somebody who has not picked anything', s); b.press('#leaf [data-do=back]', 500)
         b.press('#leaf .p-row >> nth=3', 500); s = b.text('#leaf'); ok('Drive the aunties' in s and 'whenever there is a hearing' in s and not pg.evaluate(WIDER_LEAF), f'{tag}: a long idea of their own fits', s); b.press('#leaf [data-do=back]', 500)
         cur = pg.evaluate("() => [...document.querySelectorAll('nav>[aria-current]')].map(a => a.textContent.trim())"); ok(cur == ['More'], f'{tag}: More is marked in the menu', cur)
@@ -389,6 +389,7 @@ def reading(p):
         ok(not re.search(r'\d+ (of|picks?|goals?)\b|organizer', s.lower()), f'{tag}: nothing in it is counted up', s); ok(not pg.evaluate(WIDER_LEAF), f'{tag}: nothing runs over the side')
         small = pg.eval_on_selector_all('#leaf button', 'l => l.map(x => x.getBoundingClientRect()).filter(r => r.height < 43.5 || r.width < 43.5).length'); ok(not small, f'{tag}: every button is a thumb’s height', small)
         b.press('#leaf [data-do=plansmonth][data-a="1"]', 300); ok('April 2026' in b.text('#leaf') and 'Say hello' in b.text('#leaf') and b.focus() == 'BUTTON plansmonth 1', f'{tag}: the next month, and the keyboard stays on the arrow', [b.text('#leaf'), b.focus()])
+        b.press('#leaf [data-do=back]', 500); s = b.text('#leaf'); ok('April 2026' in s and s.count('No picks yet') == 12 and s.count('Has a plan') == 2, f'{tag}: most of them have not begun the next month', s); b.press('#leaf .p-row', 500)
         b.press('#leaf [data-do=plansmonth][data-a="1"]', 300); s = b.text('#leaf'); ok('May 2026' in s and 'No picks yet.' in s and 'Get new sign-ups' not in s, f'{tag}: a month with nothing says so', s)
         [b.press('#leaf [data-do=plansmonth][data-a="-1"]', 200) for _ in range(3)]; s = b.text('#leaf'); ok('February 2026 No picks.' in s, f'{tag}: a month that is over does not say yet', s); b.press('#leaf [data-do=plansmonth][data-a="1"]', 200); b.press('#leaf [data-do=back]', 500); ok(b.text('#leaf-title') == 'Coordinators’ plans' and 'March 2026' in b.text('#leaf'), f'{tag}: Back is the list, in the same month', b.text('#leaf'))
         b.press('#leaf [data-do=close]', 600); ok(not pg.locator('#leaf').is_visible() and not b.rows(), f'{tag}: closed, and nothing was written', b.rows())
@@ -400,6 +401,92 @@ def reading(p):
     for size in (WIDE, PHONE):
         pg = b.open(size); b.pick('G1'); [b.next() for _ in range(3)]; s = b.text('#v-plan .pl-lead'); ok('Admins can read it' in s, f'reading: a coordinator is told, at the end of {size[0]}', s)
     b.done('reading')
+
+# ---------- what the first round of testing found (24 Dec 2026), one test each ----------
+TOP = "() => { const e = document.querySelector('#v-plan .pl'); return Math.round(e.scrollTop); }"
+def write_own(b, words, n=''):
+    b.press('#v-plan [data-do=planown]', 200); b.pg.fill('#pl-own', words); b.press('#v-plan [data-do=planadd]', 400); i = next(r['id'] for r in b.rows() if r['own_title'] == words)
+    if n: b.num(i).fill(n); b.pg.evaluate("() => document.activeElement.blur()"); b.pg.wait_for_timeout(900)
+    return i
+
+@test
+def own_stays(p):
+    """R1-4: an idea of their own is never lost by one press"""
+    b = B(p)
+    for size in (WIDE, PHONE):
+        pg = b.open(size); tag = f'own stays {size[0]}'; i = write_own(b, 'Talk with my hula sisters', '2 a month'); at = f'#v-plan .pl-row[data-id="{i}"]'
+        b.pick(i, 300); ok(pg.locator(at).count() == 1 and not b.pressed(i) and 'Talk with my hula sisters' in b.text(at) and b.row(i)['removed_at'], f'{tag}: taken out, it stays in the list, not picked', b.text(at))
+        pg.evaluate("() => { document.querySelector('#undo').hidden = true; }"); b.reload(); ok(pg.locator(at).count() == 1 and not b.pressed(i), f'{tag}: and after Undo is gone and the page is opened again', b.ids())
+        b.pick(i, 300); ok(b.pressed(i) and b.num(i).input_value() == '2 a month' and len([r for r in b.rows() if r['own_title']]) == 1, f'{tag}: one press brings it back, with its number', [b.pressed(i), b.row(i)])
+        # one that is really not wanted
+        b.pick(i, 300); b.press(at + ' [data-do=planforget]', 400); ok(pg.locator(at).count() == 0 and 'Your idea is deleted' in b.text('#undo') and pg.locator(at).count() == 0, f'{tag}: Delete takes it off the list', b.text('#undo'))
+        b.press('#undo [data-do=undo]', 500); ok(pg.locator(at).count() == 1 and not b.pressed(i), f'{tag}: Undo puts it back on the list, as it was', b.ids()); b.press(at + ' [data-do=planforget]', 400); b.reload(); ok(pg.locator(at).count() == 0 and i not in b.text('#v-plan'), f'{tag}: deleted, it stays away')
+        # Clear the month leaves the words too
+        j = write_own(b, 'Tea with the neighbors', 'one'); b.press('#v-plan [data-do=planclear]:visible', 400); ok(pg.locator(f'#v-plan .pl-row[data-id="{j}"]').count() == 1 and not b.pressed(j), f'{tag}: a cleared month keeps their words in the list', b.ids())
+        ok('Tea with' not in b.text('#v-plan .pl-side') and not pg.evaluate("() => document.querySelector('#pl-paper').textContent.includes('Tea with')"), f'{tag}: but not in the plan')
+    b.done('own stays')
+
+@test
+def list_still(p):
+    """R1-5: taking out a row never moves the list, so a second press is on the same idea"""
+    b = B(p)
+    for size in (PHONE, (360, 640), WIDE):
+        for stage in (0, 2):
+            pg = b.open(size); b.stage(stage) if stage else None; k = 'GRE'[stage]; b.press('#v-plan [data-do=planmore]:visible', 300); b.pick(f'{k}8'); i = write_own(b, 'Their own, at the very end', 'two'); b.reload(); tag = f'list still {size[0]} {k}'
+            for what, x in (('one from See more', f'{k}8'), ('their own', i)):
+                e = pg.locator(f'#v-plan [data-do=planpick][data-a="{x}"]'); e.scroll_into_view_if_needed(); pg.wait_for_timeout(150); y = e.bounding_box(); t = pg.evaluate(TOP); q = (y['x'] + 60, y['y'] + y['height'] / 2); pg.mouse.click(*q); pg.wait_for_timeout(350); z = e.bounding_box() if e.count() else None
+                hit = pg.evaluate("q => document.elementFromPoint(...q)?.closest('.pl-row')?.dataset.id", list(q)); ok(z and abs(z['y'] - y['y']) < 3 and hit == x, f'{tag}: {what} stays under the finger', [y, z, t, pg.evaluate(TOP), hit])
+                pg.mouse.click(*q); pg.wait_for_timeout(700); pg.mouse.click(*q) if not b.pressed(x) else None; pg.wait_for_timeout(300); l = [r['idea_id'] or r['id'] for r in b.rows() if not r['removed_at']]; ok(sorted(l) == sorted([f'{k}8', i]), f'{tag}: and pressed again it is {what}, nothing else', l)
+    b.done('list still')
+
+@test
+def small_things(p):
+    b = B(p)
+    # R1-1: the narrowest phones
+    for who, frag in (('CC', '#plan'), ('CC', '#next-up'), ('CC', '#bills'), ('NT', '#next-up')):
+        pg = b.open((320, 640), who, frag); w = pg.evaluate("() => [document.documentElement.clientWidth, Math.round(Math.max(...[...document.querySelectorAll('header, header *, main, #v-plan .pl-row, #v-plan .pl-bar .btn, #v-plan .fld')].filter(e => e.getClientRects().length).map(e => e.getBoundingClientRect().right)))]"); ok(w[1] <= w[0], f'small things: 320 wide, {who} {frag}: nothing past the edge', w)
+    # R1-2: a long number in the panel
+    long = 'two tables a week, and one every Sunday!'; assert len(long) == 40
+    for size in (WIDE, PHONE):
+        pg = b.open(size); b.pick('G1'); b.num('G1').fill(long); b.pick('G2'); b.num('G2').fill('daily'); pg.evaluate("() => document.activeElement.blur()"); pg.wait_for_timeout(900)
+        if b.wide: b.press('[data-do=plansee]', 500)
+        else: [b.next() for _ in range(3)]; b.press('#v-plan .pl-main [data-do=plansee]', 500)
+        w = pg.eval_on_selector_all('#leaf .pl-n', 'l => l.map(e => [e.value.length, e.scrollWidth, e.clientWidth])'); ok(len(w) == 2 and all(x[1] <= x[2] for x in w), f'small things: {size[0]}: all of a long number is seen in the panel', w)
+    # R1-6: what the practice copy says of the saving
+    pg = b.open(WIDE); b.pick('G1'); [b.next() for _ in range(3)]; s = b.text('#v-plan .pl-lead'); ok('stays in this tab only' in s and 'and saved' not in s, 'small things: the practice copy does not say that a plan is saved', s)
+    # R1-7, R1-8
+    pg = b.open(WIDE); b.pick('G1'); ok(b.num('G1').get_attribute('placeholder') == 'Like 2 a month' and 'How many or how often' in b.num('G1').get_attribute('aria-label'), 'small things: the box shows an example')
+    s = pg.evaluate("() => document.querySelector('#page').textContent"); ok('${' not in s and 'April builds this' in s, 'small things: a screen reader hears words, not code', s[s.find('${') - 60:][:120])
+    # R1-9: what is heard
+    said = lambda: pg.evaluate("() => document.querySelector('#say').textContent").strip(); b.pick('G1', 300); ok(said().startswith('Taken out of your plan. To undo, press'), 'small things: taking out is heard, and how to undo it', said())
+    pg.keyboard.press('Meta+z' if sys.platform == 'darwin' else 'Control+z'); pg.wait_for_timeout(500); ok(b.pressed('G1'), 'small things: and that key does it'); b.c.grant_permissions(['clipboard-read', 'clipboard-write']); b.press('[data-do=plansee]', 500); b.press('#leaf [data-do=plancopy]', 300); ok(said() == 'Copied', 'small things: Copied is heard', said())
+    # R1-10: an idea of their own, by keyboard alone
+    pg = b.open(WIDE); pg.locator('#v-plan [data-do=planown]').focus(); pg.keyboard.press('Enter'); pg.wait_for_timeout(200); pg.keyboard.type('Rice and beans'); pg.keyboard.press('Escape'); pg.wait_for_timeout(200); ok(not pg.locator('#pl-own').count() and b.focus() == 'BUTTON planown', 'small things: Escape closes the box', b.focus())
+    pg.keyboard.press('Enter'); pg.wait_for_timeout(200); ok(pg.input_value('#pl-own') == 'Rice and beans', 'small things: its words are kept'); pg.keyboard.press('Enter'); pg.wait_for_timeout(400); pg.keyboard.type('4 a year'); pg.wait_for_timeout(1000); r = next((r for r in b.rows() if r['own_title']), {}); ok(r.get('amount') == '4 a year', 'small things: added, and the number can be typed at once', r)
+    # R1-11: in the panel the next one down takes the keyboard
+    [b.pick(i) for i in ('G1', 'G2', 'G3')]; b.press('[data-do=plansee]', 500); pg.locator('#leaf .pl-x').nth(1).focus(); pg.keyboard.press('Enter'); pg.wait_for_timeout(1000); ok(b.focus() == 'BUTTON plandrop G3', 'small things: taken out in the panel by keyboard, the next one has it', b.focus())
+    # R1-12: a laptop at twice the size
+    pg = b.open((720, 450)); y = pg.evaluate("() => [document.querySelector('#v-plan .pl-row').getBoundingClientRect().bottom, document.querySelector('#v-plan .pl-bar').getBoundingClientRect().top]"); ok(y[0] <= y[1] and pg.locator('#v-plan .pl-main .pl-lead').is_visible(), 'small things: at twice the size the first idea is in sight, and what to do', y); ok('welcome sign-ups fast' in b.text('#v-plan .pl-main .pl-must'), 'small things: and the must-do')
+    b.done('small things')
+
+@test
+def slow_start(p):
+    """R1-3: while the page is on its way it says so, on a phone set to reduce motion too"""
+    b = p.chromium.launch(); held = []
+    for motion in ('no-preference', 'reduce'):
+        c = b.new_context(viewport={'width': 390, 'height': 844}, has_touch=True, is_mobile=True, reduced_motion=motion); pg = c.new_page(); pg.route('**/nextup/main.js*', lambda r: held.append(r)); pg.goto(BASE + '/nextup.html?demo=1&as=CC#plan', wait_until='commit'); pg.wait_for_function("() => document.querySelector('#wait') && document.styleSheets.length > 12", timeout=8000)
+        try: pg.wait_for_function("() => getComputedStyle(document.querySelector('#wait')).opacity === '1'", timeout=4000)
+        except Exception: pass
+        s = pg.evaluate("() => { const w = document.querySelector('#wait'), r = w.getBoundingClientRect(); return [w.textContent, getComputedStyle(w).opacity, r.width > 0 && r.top >= 0 && r.bottom < innerHeight]; }"); ok(s[0] and s[1] == '1' and s[2], f'slow start, motion {motion}: the page says it is on its way', s); held.pop().continue_()
+        pg.wait_for_selector('#v-plan .pl-row', timeout=8000); ok(not pg.locator('#wait').is_visible(), f'slow start, motion {motion}: and stops saying so when it is there'); c.close()
+    b.close()
+
+@test
+def bars_return(p):
+    """seen once in round 1: a second press, while the keyboard goes and the menu comes back, opened Week"""
+    b = B(p); pg = b.open(PHONE); b.pick('G5'); b.num('G5').click(); pg.wait_for_timeout(200); box = pg.locator('nav>[href="#week"]').evaluate("e => { const n = e.closest('nav'), d = n.style.display; n.style.display = 'grid'; const r = e.getBoundingClientRect(); n.style.display = d; return [r.x + r.width / 2, r.y + r.height / 2]; }")
+    ok(not pg.locator('nav').is_visible(), 'bars return: the menu is away while somebody types'); pg.evaluate("() => document.activeElement.blur()"); pg.wait_for_function("() => !document.documentElement.classList.contains('typing')", timeout=3000); w = pg.evaluate("() => { const r = document.querySelector('nav>[href=\"#week\"]').getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; }"); pg.mouse.click(*w); pg.wait_for_timeout(200)
+    ok(pg.locator('#v-plan').is_visible(), 'bars return: a press as it comes back does nothing', pg.evaluate('location.hash')); pg.wait_for_timeout(500); pg.mouse.click(*w); pg.wait_for_timeout(400); ok(pg.locator('#v-week').is_visible(), 'bars return: a moment later it is a menu again'); b.done('bars return')
 
 # ---------- the real tracker's path ----------
 MADE = [{'id': f'{k.upper()}{n}', 'stage': k, 'sort': n, 'front': n <= 6, 'title': f'Made-up idea {k}{n}', 'short': f'For the test, {k}{n}.', 'builds': b, 'active': True,
@@ -561,8 +648,12 @@ def live_own_fails(p):
     """an idea of their own that was not saved: the words come back, and never over words typed since"""
     db = Tables(); t = Live(p, db); box = lambda: t.pg.input_value('#pl-own') if t.pg.locator('#pl-own').count() else None
     def write(x, g=''): t.press('#v-plan [data-do=planown]', 200) if box() is None else None; t.pg.fill('#pl-own', x); t.pg.select_option('#pl-owng', g)
-    write('First idea', 'leaders'); db.wrong = '500'; t.press('#v-plan [data-do=planadd]', 700); ok(box() == 'First idea' and t.pg.input_value('#pl-owng') == 'leaders' and not db.rows and 'did not go through' in t.bad(), 'live own idea: not saved, the box is open with its words and its goal', [box(), t.bad()])
-    t.press('#v-plan [data-do=planadd]', 700); ok(len(db.rows) == 1 and db.rows[0]['own_builds'] == 'leaders' and box() is None, 'live own idea: added again, it is saved once', db.rows)
+    write('First idea', 'leaders'); db.wrong = '500'; t.press('#v-plan [data-do=planadd]', 700); ok(box() == 'First idea' and t.pg.input_value('#pl-owng') == 'leaders' and not db.rows and 'did not go through' in t.bad(), 'live own idea: not saved, the box is open with its words and its goal', [box(), t.bad()]); ok('First idea' not in t.text('#v-plan .pl-list'), 'live own idea: and it is not on the list as well', t.text('#v-plan .pl-list')[-160:])
+    t.press('#v-plan [data-do=planadd]', 700); ok(len(db.rows) == 1 and db.rows[0]['own_builds'] == 'leaders' and box() is None, 'live own idea: added again, it is saved once', db.rows); ok(t.text('#v-plan .pl-list').count('First idea') == 1, 'live own idea: and is on the list once', t.text('#v-plan .pl-list')[-160:])
+    # a number was typed beside it while its save was on the way, and that save fails
+    held = []; keep = lambda r: held.append(r) if r.request.method == 'POST' else r.fallback(); t.pg.route('**/rest/v1/plan_picks*', keep); write('With a number'); t.press('#v-plan [data-do=planadd]', 200); t.pg.keyboard.type('5 a week'); t.pg.wait_for_timeout(1000); t.pg.unroute('**/rest/v1/plan_picks*', keep)
+    held[0].fulfill(status=500, headers={**CORS, 'content-type': 'application/json'}, body='{"code":"XX000","message":"no answer"}'); t.pg.wait_for_timeout(900); ok(len(db.rows) == 1 and box() == 'With a number' and 'With a number' not in t.text('#v-plan .pl-list'), 'live own idea: its number is not saved without it', [db.rows[1:], box()])
+    t.press('#v-plan [data-do=planadd]', 700); ok(sum(r['own_title'] == 'With a number' for r in db.rows) == 1 == t.text('#v-plan .pl-list').count('With a number'), 'live own idea: added again, it is there once', db.rows)
     # slow: the answer to the first comes when the second is half typed
     slow = []; hold = lambda r: slow.append(r) if r.request.method == 'POST' else r.fallback(); t.pg.route('**/rest/v1/plan_picks*', hold); write('Second idea'); t.press('#v-plan [data-do=planadd]', 300); write('Third idea', 'sign-ups'); t.pg.unroute('**/rest/v1/plan_picks*', hold)
     slow[0].fulfill(status=500, headers={**CORS, 'content-type': 'application/json'}, body='{"code":"XX000","message":"no answer"}'); t.pg.wait_for_timeout(900); ok(box() == 'Third idea' and t.pg.input_value('#pl-owng') == 'sign-ups' and 'Second idea' in t.bad(), 'live own idea: the words typed since stay, and the page names the one that was not saved', [box(), t.bad()])
@@ -614,6 +705,14 @@ def live_reading(p):
     # who is not offered it: a teammate, a coordinator, and an admin while there is no coordinator
     for marked, admin, people, what in ((False, False, True, 'a teammate'), (True, False, True, 'a coordinator'), (False, True, False, 'an admin, before there is a coordinator'), (True, True, False, 'an admin who tries My Plan, before there is one')):
         t = Live(p, team(marked, admin, people), at=''); m = menu(t); ok('Coordinators’ plans' not in m and 'Committees' in m, f'live reading: not for {what}', m); t.done(f'live reading, {what}')
+
+@test
+def live_own_stays(p):
+    """R1-4 on the real tracker: what is taken out is there on every device, and what is removed is gone on every device; no row is ever deleted"""
+    db = Tables(); t = Live(p, db); own = lambda: next((r for r in db.rows if r['own_title']), None); t.press('#v-plan [data-do=planown]', 200); t.pg.fill('#pl-own', 'Talk with my aunties'); t.press('#v-plan [data-do=planadd]', 600); i = own()['id']; at = f'#v-plan .pl-row[data-id="{i}"]'; t.num(i).fill('two'); leave(t); t.pg.wait_for_timeout(600)
+    t.pick(i); ok(own()['removed_at'], 'live own stays: taken out'); t.again(); ok(t.pg.locator(at).count() == 1 and not t.on(i), 'live own stays: read again, it is in the list, not picked', t.text('#v-plan .pl-list')[-200:]); t.pick(i); ok(own()['removed_at'] is None and t.num(i).input_value() == 'two', 'live own stays: one press brings it back, with its number', own())
+    t.pick(i); db.wrong = '500'; t.press(at + ' [data-do=planforget]', 800); ok(t.pg.locator(at).count() == 1 and 'did not go through' in t.bad(), 'live own stays: a Delete that failed leaves it there and says so', t.bad()); t.press(at + ' [data-do=planforget]', 700); t.again(); ok(t.pg.locator(at).count() == 0 and own() and own()['removed_at'].startswith('2000'), 'live own stays: removed, it is gone for good from the page, and the row is only marked', own())
+    ok({x[0] for x in db.sent} == {'POST', 'PATCH'}, 'live own stays: nothing is deleted'); t.done('live own stays', allow=NOISE)
 
 @test
 def live_years(p):

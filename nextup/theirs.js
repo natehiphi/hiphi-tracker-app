@@ -21,6 +21,8 @@ async function load(quiet) {
 /** read afresh whenever it is opened from the menu, so that a plan is never an old one without a word; and again when it is drawn a minute later */
 const ready = () => { month ||= thisMonth(); if (state === 'none') load(); else if (state === 'ready' && Date.now() - readAt > 6e4) load(true); return state === 'ready'; };
 const none = () => month < thisMonth() ? 'No picks' : 'No picks yet';
+/** seen at a glance down a list of 14: a green tick, or an empty ring */
+const stands = has => `<span class="pl-has${has ? ' on' : ''}"><i aria-hidden="true">${has ? line('tick', 16, 3.6) : ''}</i>${has ? 'Has a plan' : none()}</span>`;
 const wait = () => state === 'failed' ? `<p>The plans could not be read. Nothing in them is lost.</p><button type="button" class="btn main" ${does('plansagain')}>Try again</button>` : '<p class="p-none pl-wait" role="status">Getting the plans</p>';
 const when = () => `<div class="pl-when" role="group" aria-label="Month"><button type="button" ${does('plansmonth', -1)} aria-label="Month before">${line('back', 24)}</button><b aria-live="polite">${name()} ${month.slice(0, 4)}</b><button type="button" ${does('plansmonth', 1)} aria-label="Month after">${line('next', 24)}</button></div>`;
 
@@ -30,7 +32,7 @@ const inStage = (id, k) => { const at = r => { const i = ofList(r); return i ? [
 const goal = k => (got.years.find(y => !y.year || y.year >= +month.slice(0, 4)) || got.years[got.years.length - 1]).goals.find(g => g.key === k);
 const pick = r => { const i = ofList(r), g = goal(i ? i.builds : r.own_builds); return `<li><div><b>${nb(i ? i.title : r.own_title)}</b><span>${nb(i ? i.short.replace(/\.?$/, '.') : 'Their own idea.')}${g ? ` <span class="nb">Builds: ${esc(g.name.toLowerCase())}</span>` : ''}</span></div>${r.amount ? `<b class="pl-said">${esc(r.amount)}</b>` : ''}</li>`; };
 
-APP.places.plans = () => { const ok = ready(); return { title: 'Coordinators’ plans', tone: 'yours', sub: 'To read, so you can help. Only they can change them.', html: !ok ? wait() : `${when()}<div class="p-list">${planners().map(p => `<button type="button" class="p-row p-still" ${does('leaf', 'planof', p.id)}><b class="p-name">${esc(p.full_name)}</b><span>${picks(p.id).length ? 'Has a plan' : none()}</span>${line('next', 24)}</button>`).join('')}</div>` }; };
+APP.places.plans = () => { const ok = ready(); return { title: 'Coordinators’ plans', tone: 'yours', sub: 'To read, so you can help. Only they can change them.', html: !ok ? wait() : `${when()}<div class="p-list pl-people">${planners().map(p => `<button type="button" class="p-row p-still" ${does('leaf', 'planof', p.id)}><b class="p-name">${esc(p.full_name)}</b>${stands(picks(p.id).length > 0)}${line('next', 24)}</button>`).join('')}</div>` }; };
 APP.places.planof = id => { const ok = ready(), p = planners().find(x => x.id === id); if (!p) return { title: 'No plan here', html: '<p>This person does not have My Plan any more.</p>' };
   return { title: esc(`${p.full_name}’s plan`), tone: 'yours', html: !ok ? wait() : `${when()}${picks(id).length ? STAGES.map((s, i) => { const l = inStage(id, s.key); return `<h2 class="p-h">${i + 1}. ${nb(s.name)}</h2>${l.length ? `<ul class="pl-lines read">${l.map(pick).join('')}</ul>` : '<p class="p-none">No picks here.</p>'}`; }).join('') : `<p>${none()}. They build it themselves, in My Plan.</p>`}` }; };
 Object.assign(APP.verbs, {

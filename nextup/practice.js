@@ -34,8 +34,8 @@ function undecided() {
 // My Plan (R-443) is shown to two people here, and only when the address asks for them: the admin (?as=NT), and a coordinator who is made up (?as=CC).
 // The made-up one is in nobody else's practice day, and the plain practice link keeps the menu it always had.
 const PLANNER = { id: '00000000-0000-4000-8000-0000000000cc', full_name: 'Coordinator', initials: 'CC', is_admin: false, can_approve: false, is_reviewer: false, is_active: true, role: null, has_plan: true };
-// Whose plans an admin reads in the practice copy: that coordinator and seven more, as many as HIPHI means to have. They are made up, and on no other list of the team.
-const PLANNERS = [PLANNER, ...[2, 3, 4, 5, 6, 7, 8].map(n => ({ ...PLANNER, id: PLANNER.id.replace(/cc$/, `d${n}`), full_name: `Coordinator ${n}`, initials: `C${n}` }))];
+// Whose plans an admin reads in the practice copy: that coordinator and thirteen more, about as many as HIPHI means to have. They are made up, and on no other list of the team.
+const PLANNERS = [PLANNER, ...[2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14].map(n => ({ ...PLANNER, id: PLANNER.id.replace(/cc$/, `d${n.toString(16)}`), full_name: `Coordinator ${n}`, initials: `C${n}` }))];
 /** ?as= and somebody's initials or first name: whose page it is. Practice only: on the real tracker it is whoever signed in. */
 export function practicePerson() {
   const as = DEMO && new URLSearchParams(location.search).get('as'); if (!as) return; const q = as.toLowerCase();
