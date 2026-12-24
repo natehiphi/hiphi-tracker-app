@@ -386,7 +386,7 @@ def reading(p):
         b.press('#leaf .p-row >> nth=3', 500); s = b.text('#leaf'); ok('Drive the aunties' in s and 'whenever there is a hearing' in s and not pg.evaluate(WIDER_LEAF), f'{tag}: a long idea of their own fits', s); b.press('#leaf [data-do=back]', 500)
         cur = pg.evaluate("() => [...document.querySelectorAll('nav>[aria-current]')].map(a => a.textContent.trim())"); ok(cur == ['More'], f'{tag}: More is marked in the menu', cur)
         b.press('#leaf .p-row', 600); s = b.text('#leaf'); ok(b.text('#leaf-title') == 'Coordinator’s March plan' and 'March 2026' in s and all(w in s for w in ('1. Get new sign-ups', 'Say hello at the library', '2 a month', 'Talk with my hula sisters', 'Their own idea', '3. Help them act', '1 a week')), f'{tag}: the plan as they built it', s)
-        can = pg.eval_on_selector_all('#leaf :is(input, textarea, select, button, a)', 'l => l.map(x => x.dataset.do || x.tagName)'); ok(sorted(can) == ['back', 'close', 'plansmonth', 'plansmonth'], f'{tag}: nothing in it can be changed', can)
+        can = pg.eval_on_selector_all('#leaf :is(input, textarea, select, button, a)', 'l => l.map(x => x.dataset.do || x.tagName)'); ok(sorted(can) == ['back', 'close', 'planprint', 'plansmonth', 'plansmonth'], f'{tag}: nothing in it can be changed', can)
         ok(not re.search(r'\d+ (of|picks?|goals?)\b|organizer', s.lower()), f'{tag}: nothing in it is counted up', s); ok(not pg.evaluate(WIDER_LEAF), f'{tag}: nothing runs over the side')
         small = pg.eval_on_selector_all('#leaf button', 'l => l.map(x => x.getBoundingClientRect()).filter(r => r.height < 43.5 || r.width < 43.5).length'); ok(not small, f'{tag}: every button is a thumb’s height', small)
         b.press('#leaf [data-do=plansmonth][data-a="1"]', 300); ok(b.text('#leaf-title') == 'Coordinator’s April plan' and 'April 2026' in b.text('#leaf') and 'Say hello' in b.text('#leaf') and b.focus() == 'BUTTON plansmonth 1', f'{tag}: the next month, and the keyboard stays on the arrow', [b.text('#leaf'), b.focus()])
@@ -691,6 +691,55 @@ def small_four(p):
         if size == (740, 360): x = [round(pg.locator(s).first.bounding_box()['y']) for s in ('#v-plan .pl-month', '#v-plan [data-do=readplans]')]; ok(abs(x[0] - x[1]) < 6, f'{tag}: on a phone held sideways, beside the month', x)
     b.done('small four')
 
+# ---------- what the fifth round found (24 Dec 2026) ----------
+SCROLLED = "() => { const e = document.querySelector('#leaf .leaf-body'); return [Math.round(e.scrollTop), Math.round(e.scrollHeight - e.clientHeight)]; }"
+# what in the panel lies under the message, as far as it can be seen at all; and whether the way back in the message can be pressed
+COVERED = """() => { const u = document.querySelector('#undo'); if (u.hidden) return ['no message']; const m = u.getBoundingClientRect(), f = document.querySelector('#leaf'), b = { top: document.querySelector('#leaf .leaf-body').getBoundingClientRect().top, bottom: Math.min(document.querySelector('#leaf .leaf-body').getBoundingClientRect().bottom, f.getBoundingClientRect().top + f.clientTop + f.clientHeight) };
+  const l = [...document.querySelectorAll('#leaf .leaf-body :is(button, input, textarea, li b, li span)')].filter(e => { const r = e.getBoundingClientRect(), foot = Math.min(r.bottom, b.bottom, innerHeight), top = Math.max(r.top, b.top); return foot > top + 1 && foot > m.top + 1 && top < m.bottom - 1 && r.right > m.left && r.left < m.right; }).map(e => e.getAttribute('aria-label') || e.textContent);
+  const o = u.querySelector('button'), r = o.getBoundingClientRect(); if (!o.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2))) l.push('Undo cannot be pressed'); if (m.bottom > innerHeight + 1) l.push('below the edge'); return l; }"""
+@test
+def panel_keys(p):
+    """R5-1: a panel of My Plan scrolls from the keyboard as soon as it is open"""
+    b = B(p)
+    for size, who in (((1366, 768), 'NT'), ((1366, 768), 'CC'), ((1024, 600), 'NT')):
+        pg = b.open(size, who); tag = f'panel keys {size[0]}, {who}'; key = lambda k: (pg.keyboard.press(k), pg.wait_for_timeout(120), pg.evaluate(SCROLLED)[0])[2]
+        if who == 'CC': [b.pick(i) for i in ('G1', 'G2', 'G3', 'G4', 'G5', 'G6')]; b.press('#v-plan [data-do=plansee]:visible', 600)
+        else: b.press('#v-plan [data-do=readplans]', 600); pg.locator('#leaf .p-row', has_text='Coordinator 12').click(); pg.wait_for_timeout(500)
+        end = pg.evaluate(SCROLLED)[1]; ok(end > 60 and 'leaf-title' in b.focus(), f'{tag}: longer than the panel, with the keyboard on its heading', [end, b.focus()])
+        x = [key(k) for k in ('ArrowDown', 'ArrowUp', 'PageDown', 'PageUp', 'Space', 'Shift+Space', 'End', 'Home')]; ok(0 < x[0] <= 60 and x[1] == 0 and x[2] > x[0] and x[3] == 0 and x[4] == x[2] and x[5] == 0 and x[6] >= end - 1 and x[7] == 0, f'{tag}: Down, Up, Page Down, Page Up, Space, Shift and Space, End and Home', x)
+        ok('leaf-title' in b.focus(), f'{tag}: and the keyboard stays where it was', b.focus()); pg.keyboard.press('Tab'); f = b.focus(); ok(f.startswith('BUTTON') and 'close' not in f, f'{tag}: Tab goes on into the panel', f); key('End'); pg.wait_for_timeout(700); x = pg.evaluate(SCROLLED)[0]; ok(x >= end - 1, f'{tag}: from there as before', x)
+        pg.locator('#leaf [data-do=close]').focus(); pg.keyboard.press('Space'); pg.wait_for_timeout(600); ok(not pg.locator('#leaf').is_visible(), f'{tag}: Space on Close is Close')
+    b.done('panel keys')
+
+@test
+def panel_message(p):
+    """R5-2: in See my plan, the line about what was just done never lies on a row"""
+    b = B(p); six = ('G1', 'G2', 'G3', 'G4', 'G5', 'G6')
+    for size in ((1280, 640), (1366, 768), PHONE, (320, 640), (740, 360)):
+        pg = b.open(size); tag = f'panel message {size[0]}'; [b.pick(i) for i in six]; b.stage(1); [b.pick(i) for i in ('R1', 'R2')]; b.press('#v-plan [data-do=plansee]:visible', 600); tall = pg.evaluate("() => document.querySelector('#leaf .leaf-body').clientHeight"); bad = []; lost = []
+        for n in (5, 3, 1, 0, 1):      # the rows from the last one in sight to the first
+            pg.locator('#leaf .pl-x').nth(n).click(); pg.wait_for_timeout(300); bad += pg.evaluate(COVERED); x = pg.evaluate(ON_TOP, '#leaf .pl-x:focus'); lost += [x] if x else []
+        ok(not bad, f'{tag}: nothing in the panel is under it, and its Undo can be pressed', bad); ok(not lost, f'{tag}: the next remove button is in sight, with the keyboard on it', lost); ok(not pg.evaluate(WIDER_LEAF), f'{tag}: nothing runs over the side')
+        b.press('#undo [data-do=undo]', 500); ok(pg.locator('#leaf .pl-x').count() == 4, f'{tag}: Undo brings the last one back', pg.locator('#leaf .pl-x').count()); pg.evaluate("document.querySelector('#undo').hidden = true"); x = pg.evaluate("() => document.querySelector('#leaf .leaf-body').clientHeight"); ok(x == tall, f'{tag}: without a message the list has the whole panel again', [tall, x])
+        # a long line, and a very long one: each takes the room it needs. When it goes, nothing moves, not even at the end of the list
+        for words in ('Say hello at the library: this is the newer number, from your other device. Here it was “2 a month”.', 'A long idea of my own for the neighbors down the road and across the stream, too, number 1: this is the newer number, from your other device. Here it was “about forty of them every other week ok?”.'):
+            pg.evaluate("w => window.__nextup.APP.tell(w)", words); pg.wait_for_timeout(300); x = pg.evaluate(COVERED); pg.evaluate("() => { const e = document.querySelector('#leaf .leaf-body'); e.scrollTop = e.scrollHeight; }"); pg.wait_for_timeout(100); x += pg.evaluate(COVERED); ok(not x, f'{tag}: nor under a line of {len(words)} letters', x)
+            last = "() => Math.round([...document.querySelectorAll('#leaf .pl-x')].pop().getBoundingClientRect().top)"; y = pg.evaluate(last); pg.evaluate("document.querySelector('#undo').hidden = true"); pg.wait_for_timeout(200); z = pg.evaluate(last); ok(y == z, f'{tag}: when it goes, the last row stays where it was', [y, z])
+        # a number is typed while the line is still there: on a phone the whole panel scrolls then
+        if size[0] < 1000: pg.evaluate("() => { document.querySelector('#leaf .leaf-body').scrollTop = 0; }"); pg.locator('#leaf .pl-x').nth(1).click(); pg.wait_for_timeout(300); pg.locator('#leaf input.pl-n').first.click(); pg.wait_for_timeout(500); x = pg.evaluate(COVERED); ok(pg.evaluate("document.documentElement.classList.contains('typing')") and not x, f'{tag}: nor while a number is typed', x)
+    b.done('panel message')
+
+@test
+def print_button(p):
+    """R5-4: a coordinator's plan has a Print button, for a tablet; it prints that plan and not the admin's. R5-5: the goals' marks do not look like something to press"""
+    b = B(p); count = "() => { window.__printed = []; window.print = () => window.__printed.push([...document.body.children].filter(e => e.id === 'pl-read').map(e => e.querySelector('h1').innerText || e.querySelector('h1').textContent).join()); }"
+    for size in ((1366, 768), (820, 1180), PHONE):
+        pg = b.open(size, 'NT'); tag = f'print button {size[0]}'; b.pick('G3'); pg.evaluate(count); b.press('#v-plan [data-do=readplans]', 600); ok(not pg.locator('#leaf [data-do=planprint]').count(), f'{tag}: the list has none'); pg.locator('#leaf .p-row', has_text='Coordinator 4').click(); pg.wait_for_timeout(500); x = pg.evaluate(ON_TOP, '#leaf [data-do=planprint]'); ok(not x, f'{tag}: in sight when the plan opens', x)
+        b.press('#leaf [data-do=planprint]', 300); x = pg.evaluate('window.__printed'); l, n = on_paper(pg); ok(len(x) == 1 and x[0].startswith('Coordinator 4’s April plan') and one(l, 'pl-read', 'Coordinator 4’s April plan 2026') and n == 1, f'{tag}: pressed, that plan is printed, once', [x, l, n]); ok(not pg.evaluate(WIDER_LEAF), f'{tag}: nothing runs over the side')
+        b.press('#leaf [data-do=back]', 500); pg.locator('#leaf .p-row', has_text='Coordinator 3').click(); pg.wait_for_timeout(500); ok(not pg.locator('#leaf [data-do=planprint]').count(), f'{tag}: a month with nothing in it has none'); b.press('#leaf [data-do=close]', 600)
+        x = pg.evaluate("() => [...document.querySelectorAll('#v-plan .pl-goals i')].filter(e => getComputedStyle(e).boxShadow !== 'none').length"); ok(not x, f'{tag}: R5-5: the goals’ marks are dots, not rings', x)
+    b.done('print button')
+
 # ---------- the real tracker's path ----------
 MADE = [{'id': f'{k.upper()}{n}', 'stage': k, 'sort': n, 'front': n <= 6, 'title': f'Made-up idea {k}{n}', 'short': f'For the test, {k}{n}.', 'builds': b, 'active': True,
          'how': {'time': '1 hour', 'when': 'Any day', 'bring': 'A pen', 'steps': ['One.', 'Two.'], 'say': 'Aloha.', 'done': 'It is done.', 'deep': []}} for k, b in (('g', 'sign-ups'), ('r', 'leaders'), ('e', 'testifiers')) for n in range(1, 8)]
@@ -802,6 +851,8 @@ def live_trouble(p):
     left = lambda: t.pg.evaluate("async () => (await import('./nextup/m.js')).logOf().filter(e => e.kind === 'plan' && /G5/.test(e.on)).length"); t.press('#v-plan [data-do=planstage][data-a="0"]:visible', 300); t.pick('G5', 500); t.pick('G5', 600); ok(left() == 1, 'live trouble: taken out, it can be undone', left())
     db.wrong = '500'; t.pick('G5', 700); ok(not t.on('G5') and 'did not go through' in t.bad() and left() == 1, 'live trouble: put back by hand, and not saved: it is out, the page says so, and the Undo is kept', [t.on('G5'), t.bad(), left()])
     t.pick('G5', 700); ok(t.on('G5') and not db.find('G5')[0]['removed_at'] and not left(), 'live trouble: once it is saved, nothing is left to undo', [t.on('G5'), left()])
+    # taken out in the panel, and that is not saved: the longer line does not lie on a row either (R5-2)
+    t.press('#v-plan [data-do=plansee]:visible', 600); db.wrong = '500'; t.press('#leaf .pl-x', 800); x = t.pg.evaluate(COVERED); ok('did not go through' in t.bad() and not x, 'live trouble: in the panel, the page says so beside the list and not on it', [t.bad(), x]); t.press('#leaf [data-do=close]', 600)
     # switched off while the page is open: the database refuses, and the page does not pretend
     db.marked = False; t.press('#v-plan [data-do=planstage][data-a="0"]:visible', 300); t.pick('G4', 700); ok(not t.on('G4') and 'does not let you' in t.bad(), 'live trouble: no longer marked, a pick is refused and said', t.bad()); t.done('live trouble', allow=('500', '401', '403', '406', 'ERR_CONNECTION', 'Failed to load', 'XX000', 'PGRST301', '42501', 'Failed to fetch'))
     # what cannot be read: an error, and a list that comes back empty (the database's answer to somebody who is not marked any more)
