@@ -94,6 +94,23 @@ def choosing(p):
     b.done('choosing')
 
 @test
+def colour(p):
+    """the open stage is the colour of its own tab, on a laptop and on a phone, however the person got there; the end is green"""
+    t = B(p); C = '''() => { const c = e => getComputedStyle(e).backgroundColor, side = [...document.querySelectorAll('#v-plan .pl-side .fld')], tabs = [...document.querySelectorAll('#v-plan .pl-tabs button')], on = side.findIndex(f => f.querySelector('[aria-current]')), main = document.querySelector('#v-plan .pl-main>.g');
+      return { on, main: c(main), side: side.map(f => c(f.querySelector('.g'))), tabs: tabs.map(b => b.getAttribute('aria-current') ? '' : c(b)), ink: getComputedStyle(document.querySelector('#v-plan .pl-main h1')).color, edge: main.getBoundingClientRect().right - (side[on] ? side[on].querySelector('.g').getBoundingClientRect().left : 0),
+        rows: Math.max(0, ...[...document.querySelectorAll('#v-plan .pl-row')].map(r => r.getBoundingClientRect().right)), tab: side[on] ? side[on].querySelector('.g').getBoundingClientRect().left : 0 }; }'''
+    for size in (WIDE, (1100, 760), PHONE):
+        t.open(size); at = f'{size[0]}: '
+        for i in (0, 2, 1, 0):
+            t.stage(i); t.pg.wait_for_timeout(350); c = t.pg.evaluate(C)
+            ok(c['on'] == i and c['main'] == c['side'][i], at + f'stage {i + 1} is the colour of its tab', str(c)); ok(sum(x == c['main'] for x in c['side']) == 1, at + f'stage {i + 1}: no other tab has that colour', str(c['side']))
+            if size[0] < 1000: ok(all(b == s for b, s in zip(c['tabs'], c['side']) if b), at + f'stage {i + 1}: each short tab has its own stage\'s colour', str(c))
+            else: ok(c['edge'] > 0 and c['rows'] <= c['tab'] + 1, at + f'stage {i + 1}: the tab lies on the edge and clear of the rows', str(c))
+        t.next(); t.pg.wait_for_timeout(350); c = t.pg.evaluate(C); ok(c['on'] == 1 and c['main'] == c['side'][1], at + 'Next changes the colour too', str(c))
+        t.next(); t.next(); t.pg.wait_for_timeout(350); c = t.pg.evaluate(C); ok(c['main'] not in c['side'], at + 'the end has a colour of its own', str(c))
+    t.open(WIDE); t.stage(2); t.reload(); t.pg.wait_for_timeout(350); c = t.pg.evaluate(C); ok(c['on'] == 2 and c['main'] == c['side'][2], 'opened again where it was left, in that stage\'s colour', str(c)); t.done('colour')
+
+@test
 def undo(p):
     b = B(p)
     for size in (WIDE, PHONE):
