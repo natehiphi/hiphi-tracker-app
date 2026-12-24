@@ -317,6 +317,13 @@ jobs:
       - name: "Next Up: My Plan, a coordinator's own plan for the month (R-443)"
         if: ${{ !cancelled() && matrix.shard == 8 }}
         run: python3 tests/nextup_plan.py http://127.0.0.1:8833
+      # The practice weeks start a server of their own (tools/practice_share.mjs).
+      - name: "Next Up: the practice weeks, what each stop knows, no browser (R-440)"
+        if: ${{ !cancelled() && matrix.shard == 3 }}
+        run: node tests/nextup_weeks_test.mjs
+      - name: "Next Up: the practice weeks, moving on, the teammates and the shared record (R-440)"
+        if: ${{ !cancelled() && matrix.shard == 3 }}
+        run: python3 tests/nextup_weeks.py
       - name: "staff8: alerts and help (R-432)"
         if: ${{ !cancelled() && matrix.shard == 5 }}
         run: python3 tests/staff8_alerts_help.py http://127.0.0.1:8833

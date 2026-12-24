@@ -11,5 +11,8 @@ html.weeks #page{height:auto;min-height:0}
 #wk b{font-size:var(--t2)}#wk span{flex:1;opacity:.86}
 #wk button{min-height:36px;padding:0 16px;border-radius:12px;font-weight:650;color:var(--white);white-space:nowrap;box-shadow:inset 0 0 0 1.5px rgb(255 255 255/.7)}
 #wk button:hover{text-decoration:underline;text-underline-offset:4px}#wk button:focus-visible{outline-color:var(--white)}
-#wk button[aria-busy=true]{opacity:.6}
+#wk button:disabled{opacity:.6}
+#wk .wk-said{flex:1 0 100%;margin:0;padding:2px 0 4px;font-size:var(--t2);font-weight:650}#wk:has(.wk-said){flex-wrap:wrap}
+/* going on: the page behind belongs to whoever is at work just then, so it is not shown */
+html[data-moving] #page{visibility:hidden}html[data-moving] #leaf{display:none}
 @media (max-width:999px){#wk{padding:6px 16px;gap:8px}#wk span{display:none}#wk b{flex:1;white-space:nowrap}#wk button{min-height:44px;padding:0 12px}}

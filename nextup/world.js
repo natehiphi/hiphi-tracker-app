@@ -8,9 +8,13 @@ export const fits = (snap, wk) => wk.from.built_at === snap.built_at && wk.from.
 
 const VERSION = /\s*\((?:HD|SD|CD|FD)\d+\)/g, tagOf = s => ((String(s || '').match(/\((HD|SD|CD|FD)(\d+)\)\s*$/) || []).slice(1).join('')) || null;
 const kindNo = n => { const m = /^([A-Z]+)(\d+)$/.exec(n) || []; return [m[1], +m[2]]; };
-/** the practice data as it stood at a stop: later actions, hearings, bills and results are not in it at all */
-export function asOf(snap, wk, week, stop) {
-  const steps = wk.weeks[week], t = steps[stop].at, state = {}; for (let i = 0; i <= stop; i++) Object.assign(state, steps[i].set);
+/** the practice data as it stood at a stop: later actions, hearings, bills and results are not in it at all. `made`: the week's surprises (surprises.js); without them it is the record alone */
+export function asOf(snap, wk, week, stop, made = []) {
+  const steps = wk.weeks[week], t = steps[stop].at, state = {}, idOf = Object.fromEntries(made.map(s => [s.bill, snap.bills.find(b => b.bill_number === s.bill)?.id]));
+  // A bill whose hearing is posted late, or called off, stands as it stood before: from then on its own record would say something else.
+  const holds = made.filter(s => s.kind === 'late' ? t < s.at : s.kind === 'cancelled' && t >= s.at).map(s => [idOf[s.bill], s.kind === 'late' ? s.from : s.at]), held = (id, when) => holds.some(([b, from]) => b === id && when >= from);
+  for (let i = 0; i <= stop; i++) Object.entries(steps[i].set).forEach(([id, x]) => { if (!held(id, steps[i].at)) state[id] = x; });
+  const about = (h, kind) => made.find(s => s.kind === kind && idOf[s.bill] === h.bill_id && s.committee === h.committee && (!s.was || s.was === Date.parse(h.scheduled_at)));
   const bills = snap.bills.filter(b => state[b.id]).map(b => { const { final, ...r } = { ...b, ...state[b.id] }, tag = tagOf(b.description);
     // The words about a bill were taken from its last version. A version nobody has seen yet is not named, and its description is left out.
     if (tag && tag !== r.current_version) r.description = null; r.last_synced_at = iso(t); return r; });
@@ -18,9 +22,10 @@ export function asOf(snap, wk, week, stop) {
   const top = {}; bills.forEach(b => { const [k, n] = kindNo(b.bill_number); top[k] = Math.max(top[k] || 0, n); });
   const here = n => { const [k, i] = kindNo(n); return i <= (top[k] || 0); }, have = new Set(bills.map(b => b.id)), ours = new Set(snap.bills.map(b => b.bill_number)), now = new Set(bills.map(b => b.bill_number));
   bills.forEach(b => { b.companions = (b.companions || []).filter(n => ours.has(n) ? now.has(n) : here(n)); });
-  const hearings = snap.hearings.filter(h => have.has(h.bill_id) && wk.hearings[h.id][0] * HR <= t).map(h => { const [on, off] = wk.hearings[h.id], start = Date.parse(h.scheduled_at);
-    return { ...h, status: off && off * HR <= t ? 'cancelled' : 'scheduled', notice_posted_at: iso(on * HR), stream_auto_url: start <= t - 24 * HR ? h.stream_auto_url : null }; });
-  const activity = snap.activity.filter((a, i) => (wk.known[i] === undefined ? Date.parse(a.occurred_at) : wk.known[i] * HR) <= t && have.has(a.bill_id));
+  const hearings = snap.hearings.filter(h => have.has(h.bill_id) && wk.hearings[h.id][0] * HR <= t && !held(h.bill_id, wk.hearings[h.id][0] * HR)).flatMap(h => { let [on, off] = wk.hearings[h.id]; const start = Date.parse(h.scheduled_at), late = about(h, 'late'), gone = about(h, 'moved') || about(h, 'cancelled'), next = [];
+    if (late && on * HR >= late.from) on = Math.max(on, late.at / HR); if (gone && t >= gone.at) { off = gone.at / HR; if (gone.to) next.push({ ...h, id: `${h.id}-moved`, scheduled_at: iso(gone.to), testimony_deadline: iso(gone.to - 24 * HR), notice_posted_at: iso(gone.at), description: null, stream_auto_url: null }); }
+    return [{ ...h, status: off && off * HR <= t ? 'cancelled' : 'scheduled', notice_posted_at: iso(on * HR), stream_auto_url: start <= t - 24 * HR ? h.stream_auto_url : null }, ...next]; });
+  const when = (a, i) => wk.known[i] === undefined ? Date.parse(a.occurred_at) : wk.known[i] * HR, activity = snap.activity.filter((a, i) => when(a, i) <= t && have.has(a.bill_id) && !held(a.bill_id, when(a, i)));
   const said = new Set(activity.map(a => `${a.bill_id}|${a.title}`)), can = new Set(hearings.map(h => h.id));
   // A result is known when its own line in the Capitol's record is, and never before its hearing is over.
   const lines = activity.filter(a => /recommend|deferred/i.test(a.title)), outcomes = snap.outcomes.filter(o => (can.has(o.hearing_id) || o.scheduled_at < SEASON) && Date.parse(o.scheduled_at) + HR <= t && Date.parse(o.reported_at) <= t
@@ -33,8 +38,8 @@ const SEASON = '2026-01-01';
 
 const due = h => h.testimony_deadline ? Date.parse(h.testimony_deadline) : Date.parse(h.scheduled_at) - 24 * HR;
 /** the practice day as it begins on the week's Monday, in the shape staff6/data.js keeps one: who leads what, and the testimony filed before that day */
-export function begin(snap, wk, week) {
-  const w = asOf(snap, wk, week, 0), t = stopsOf(wk, week)[0], group = (rows, k) => { const o = {}; rows.forEach(r => (o[r.bill_id] ??= []).push(k(r))); return o; };
+export function begin(snap, wk, week, made = []) {
+  const w = asOf(snap, wk, week, 0, made), t = stopsOf(wk, week)[0], group = (rows, k) => { const o = {}; rows.forEach(r => (o[r.bill_id] ??= []).push(k(r))); return o; };
   const day = { v: 1, asof: SNAPSHOT_DAY, clock: t, drafts: group(w.drafts, d => copy(d)), todos: {}, attend: {}, messages: {}, followersBy: {}, assignments: group(snap.assignments, a => a.advocate_id), leadChanges: [], billCampaigns: group(snap.billCampaigns, a => a.campaign_id), issueFollowers: {}, demoNotes: [], tl: [], bills: {} };
   // Testimony that was due by noon on that Monday went in the week before: nobody starts with something that is already lost, or all but.
   const people = snap.advocates.filter(a => a.is_active !== false), yes = people.filter(a => a.can_approve || a.is_admin);

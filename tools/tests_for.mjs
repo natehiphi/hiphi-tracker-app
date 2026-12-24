@@ -35,7 +35,7 @@ const APPS = [
     prefix: 'staff_', smoke: 'staff_flows.py', layout: null,
     shared: ['staff/app.js', 'staff/ui.js', 'staff/data.js', 'staff/model.js', 'staff.html', 'app.js', 'index.html', 'styles.css'] },
   // Next Up, the team's next app (R-438). Its core is what every one of its screens uses; a screen of its own has the test named after it.
-  { app: 'nextup', own: f => f.startsWith('nextup/') || f === 'nextup.html', prefix: 'nextup_', smoke: 'nextup_smoke.py', layout: null,
+  { app: 'nextup', own: f => f.startsWith('nextup/') || /^(nextup(-weeks)?\.html|demo\/weeks\.json)$/.test(f), prefix: 'nextup_', smoke: 'nextup_smoke.py', layout: null,
     shared: ['nextup/app.js', 'nextup/main.js', 'nextup/m.js', 'nextup/build.js', 'nextup/act.js', 'nextup/kit.js', 'nextup/can.js', 'nextup/keep.js', 'nextup/practice.js',
       'nextup/style.css', 'nextup/more.css', 'nextup.html'] },
   // act.html, one bill and one action (R-360): its own small app in one/, with its own test.
