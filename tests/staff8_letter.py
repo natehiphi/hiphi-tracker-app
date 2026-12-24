@@ -285,6 +285,8 @@ with sync_playwright() as p:
 
     # ---- B7 NT: a hearing with no letter yet: The notice, Start writing ----
     ctx, pg, errs, bad = open_as(br, 'NT')
+    # Kris leads HB 1839 since R-441: Nate is given it here, in memory, because this part is about an admin's own letter
+    pg.evaluate("() => { const c = window.__staff8.ctx, S = c.S, b = S.bills.find(b => b.bill_number.replace(/\\s/g, '') === 'HB1839'); S.assignments[b.id] = [S.me.id]; c.refresh(); }")
     sid = pg.evaluate("() => window.__staff8.ctx.steps().find(s => s.kind === 'write' && !s.draft).id")
     pg.evaluate(GO, '#/do/' + sid); n = pg.evaluate(NOW)
     ok(n['stage'] == 1 and n['h'] == 'A hearing was set.' and n['filled'] == ['Start writing'] and all(x in n['text'] for x in ['Committee', 'Hearing', 'The Capitol’s deadline', 'Our own times', 'Notice', 'Also on this agenda', 'Whose it is', 'because you lead']) and 'SEND FOR APPROVAL BY' in n['due'].upper() and 'Capitol' in n['due'], f"B7 NT notice: everything from the Legislature, whose it is, the team's time first ({n['due']!r})")

@@ -242,7 +242,10 @@ with sync_playwright() as p:
                 n7 = staff7_numbers(br, who)
                 pg.evaluate(GO, '#/lawmakers'); d8 = pg.evaluate("() => document.querySelectorAll('#lawDirBody .law-card').length")
                 pg.evaluate(GO, f'#/lawmaker/{LEG}'); l8 = pg.evaluate(N8_LIST)   # on a laptop the list is beside a picked lawmaker (CR-3)
-                ok('error' not in n7 and l8 == n7.get('list'), f"{tag} the list's groups match staff7: staff8 {l8} · staff7 {n7.get('list')} {n7.get('error', '')}")
+                # "Yours" stops at six. For somebody with many bills the two apps can end it with a different sixth name (Kris since R-441:
+                # Keohokalole here, Todd in staff7), which moves one person between the House and the Senate groups below
+                L7 = n7.get('list') or {}; same = l8 == L7 or (l8.get('yours') == L7.get('yours') == 6 and sum(l8.values()) == sum(L7.values()) and abs(l8['house'] - L7['house']) <= 1)
+                ok('error' not in n7 and same, f"{tag} the list's groups match staff7: staff8 {l8} · staff7 {n7.get('list')} {n7.get('error', '')}")
                 ok(d8 and d8 == n7.get('dir'), f"{tag} the Directory's cards match staff7: {d8} · {n7.get('dir')}")
                 pg.evaluate(GO, f'#/lawmaker/{LEG}'); g8 = pg.evaluate(N8_LEG)
                 seeded = pg.evaluate("async leads => { const P = await import('/staff8/practice.js'), me = window.__staff8.ctx.me?.id; return P.practiceNoLead().filter(n => (leads || {})[n] && leads[n].includes(me)); }", n7.get('leads'))

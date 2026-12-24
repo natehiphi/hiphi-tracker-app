@@ -135,6 +135,8 @@ body{min-width:0}
   #v-next-up .filed{padding:26px 20px;font-size:var(--t7)}#v-next-up .filed svg{width:96px;height:96px}
   #v-next-up .nx-ended .open[data-k=all]{height:min(54dvh,420px)}
   #v-next-up .nx-ended .open[data-k=all]>.in{height:100%}#v-next-up .dawn svg{width:112vw;bottom:-44vw}
+  /* a button and a sentence under the words: they set the height, and the clock rises below them (50vw of it is seen) */
+  #v-next-up .nx-ended .open[data-k=all]:has(.nx-try):not(.nx-quiet){height:auto;&>.in{height:auto;position:relative;z-index:1;padding-bottom:calc(50vw + var(--s4))}& .dawn svg{bottom:-62vw}}
   #v-next-up .nx-after>.fld{margin-top:10px}#v-next-up .nx-after .in{padding:20px}
   #v-next-up .nx-after .bills button{min-height:48px}
   #v-next-up .nx-held .acts>i{display:none}

@@ -68,7 +68,7 @@ def admin_approves(p):
 @test
 def no_testimony(p):
     for size in (LAPTOP, PHONE):
-        t = Practice(p, 'NT', size); j = t.js("const j = M.state().jobs.find(j => !j.done && j.kind === 'write' && j.ids.includes(M.meId())); return j && {id:j.id, bill:j.bill, row:j.h.id}")
+        t = Practice(p, 'KR', size); j = t.js("const j = M.state().jobs.find(j => !j.done && j.kind === 'write' && j.ids.includes(M.meId())); return j && {id:j.id, bill:j.bill, row:j.h.id}")
         t.go('next-up', j['id']); t.press('#v-next-up .open [data-do=nt-open]', 500); t.pg.fill('#v-next-up .nx-why', 'The bill is being redrafted'); t.shot(f'none-{size[0]}'); t.press('#v-next-up .open [data-do=nt-save]', 1800)
         msg = t.js(f"return M.talk({j['bill']!r}).map(m => m.text)"); ok(msg and re.match(r'No testimony this time: \S+, \w{3} \d+ \w+ [\d:]+ [AP]M\. The bill is being redrafted$', msg[-1]), 'it is a message on the bill in the fixed words', msg)
         has = f"return M.state().jobs.some(x => !x.done && x.id === {j['id']!r})"; ok(not t.js(has), 'the job leaves the list')
@@ -244,13 +244,24 @@ JOB = "([k, n]) => { const j = window.__nextup.M.state().jobs.find(j => !j.done 
 @test
 def chosen_in_time(p):
     """a side, or a lead, for a hearing that is posted is chosen in time for the testimony to be written and approved"""
-    t = Practice(p, 'NT'); t.pg.evaluate(JOB, ['position', 'HB 1965']); t.pg.wait_for_timeout(900); s = t.text('#v-next-up .open'); ok('Choose by 4:00 PM today' in s and 'The Capitol’s deadline is 1:00 PM tomorrow' in s, 'a side: by this afternoon, and the Capitol tomorrow', s[:240]); t.done('side')
+    t = Practice(p, 'KR'); t.pg.evaluate(JOB, ['position', 'HB 1965']); t.pg.wait_for_timeout(900); s = t.text('#v-next-up .open'); ok('Choose by 4:00 PM today' in s and 'The Capitol’s deadline is 1:00 PM tomorrow' in s, 'a side: by this afternoon, and the Capitol tomorrow', s[:240]); t.done('side')
     t = Practice(p, 'KR'); t.pg.evaluate(JOB, ['assign', 'HB 2444']); t.pg.wait_for_timeout(900); s = t.text('#v-next-up .open'); ok('Choose by' in s and 'Send it by' not in s, 'a lead: chosen, not sent', s[:240]); t.done('lead')
+
+@test
+def nothing_here_says_where(p):
+    """practice: somebody with nothing to do that morning is shown whose day is busy, one press away; the words stand clear of the clock (R-441)"""
+    for size in (LAPTOP, (1280, 720), PHONE, (360, 640), (768, 1024)):
+        t = Practice(p, 'NT', size); s = t.text('#v-next-up .nx-try'); ok(re.search(r'See Kris’s day', s) and re.search(r'Kris has the most to do: \d+ jobs\.', s), f'{size[0]}: it says who has the most to do', s or t.text()[:200])
+        r = t.js("const q = s => document.querySelector('#v-next-up .open ' + s).getBoundingClientRect(), a = q('.nx-try'), c = q('.dawn svg'), o = document.querySelector('#v-next-up .open').getBoundingClientRect(); return { words: Math.round(a.bottom), clock: Math.round(c.top), seen: Math.round(o.bottom - c.top), wide: document.documentElement.scrollWidth - innerWidth }")
+        ok(r['words'] <= r['clock'] and r['seen'] > 60 and r['wide'] <= 0, f'{size[0]}x{size[1]}: the words stand above the clock, and the clock is seen', r); t.shot(f'elsewhere-{size[0]}')
+        if size == PHONE: t.press('#v-next-up .nx-try a', 2500); ok('as=KR' in t.pg.url and re.search(r'\d+ ?with you', t.text()), 'pressed: Kris’s day, with its jobs', t.text()[:160])
+        t.done(f'nothing here {size[0]}')
+    t = Practice(p, 'KR'); ok(t.pg.locator('#v-next-up .nx-try').count() == 0, 'somebody with jobs is not sent away'); t.b.close()
 
 @test
 def nothing_cut_or_covered(p):
     for w, h in ((1440, 900), (1280, 800), (1280, 720), (1100, 800)):
-        for who, kind, bill in (('KR', 'ask', 'HB 1991'), ('NT', 'write', 'HB 1839'), ('JN', 'second', 'HB 1573')):
+        for who, kind, bill in (('KR', 'ask', 'HB 1991'), ('KR', 'write', 'HB 1839'), ('JN', 'second', 'HB 1573')):
             t = Practice(p, who, (w, h)); t.pg.evaluate(JOB, [kind, bill]); t.pg.wait_for_timeout(1000)
             r = t.js("""const o = document.querySelector('#v-next-up .open'), h = o.querySelector('h1'), b = e => e && e.getBoundingClientRect(), name = b(o.querySelector('.name')), also = b(o.querySelector('.nx-mates')), time = b(o.querySelector('.time'));
               return { cut: h.scrollWidth - h.clientWidth, under: Math.round(name.top - b(h).bottom), below: Math.round(time.top - (also || name).bottom) }""")

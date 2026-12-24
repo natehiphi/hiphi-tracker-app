@@ -17,7 +17,7 @@
 #      still accepted until 1:10 PM") are the same text on Today, Hearings (both tabs), Issues (My issues, Bills, All issues),
 #      Testimony, Team and a coalition page, for Kevin's, Nate's and two more people's own steps; and every "by" time says
 #      "(team cut-off)" (a small issue card says "(team)") and every "due" time "(Capitol)", never both on one row;
-#      Chair-ask steps (rule6_chair): Kevin's HB 756 and SB 2175 and Nate's HB 1732 read the same on Today, Bills and My issues (Do today may say "Ask this week, by").
+#      Chair-ask steps (rule6_chair): Kevin's HB 756 and SB 2175 and Kris's HB 1732 read the same on Today, Bills and My issues (Do today may say "Ask this week, by").
 #   5. one name per act (spec 8, C-15): the buttons for the same act say the same words on every screen (v5's chair ask had
 #      9 button names). Each act lists the names a button for it might carry; two or more seen is a miss, with where.
 #
@@ -123,7 +123,7 @@ CHAIR_SCAN = r"""(arg) => { const main = document.querySelector('main'); if (!ma
   return out; }"""
 def rule6_chair(R, b):
   print('\nrule 6 (chair asks): one wording for a chair step on Today, Bills and Issues')
-  for who, nums, routes in [('KV', ['HB 756', 'SB 2175'], ['/', '/issues/bills', '/issues']), ('NT', ['HB 1732'], ['/', '/issues/bills'])]:
+  for who, nums, routes in [('KV', ['HB 756', 'SB 2175'], ['/', '/issues/bills', '/issues']), ('KR', ['HB 1732'], ['/', '/issues/bills'])]:
     pg = b.page(who, 1440, 900); seen = {}
     for i, r in enumerate(routes):
       pg.open(r) if i == 0 else pg.nav(r)
