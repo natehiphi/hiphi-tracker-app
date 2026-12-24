@@ -95,7 +95,7 @@ PLANNED = """async () => { const ctx = window.__staff8.ctx, { S } = await import
     if (b && !takes(b) && !sent(b, h)) probs.push(`on screen: ${k[1]}`); }
   return { probs, n: wm.letters.length, lt: [...document.querySelectorAll('main a.cal-lt .cal-no')].map(e => e.innerText.trim()),
     hr: [...document.querySelectorAll('main a.cal-hr')].map(a => (a.getAttribute('title') || '') + ' ' + a.innerText).join(' | ') }; }"""
-MONITOR = {'JM': ['SB 17'], 'NT': ['HB 1878', 'HB 1864']}   # bills we only monitor with a hearing this week: hearings, never testimony
+MONITOR = {'JM': ['SB 17'], 'KR': ['HB 1878', 'HB 1864']}   # (Kris leads the bills without a coalition since R-441) bills we only monitor with a hearing this week: hearings, never testimony
 
 def check(pg, errs, bad, tag, h, phone):
     c = pg.evaluate(CHECK)

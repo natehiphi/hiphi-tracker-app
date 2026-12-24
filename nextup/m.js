@@ -176,6 +176,8 @@ export const asks = scope => inScope(scope).filter(b => /needs|heard/.test(stand
 export const askers = b => { const j = openJobs().find(x => x.b === b && asking(x) && x.ids.length); return j ? j.ids.map(nameOfId) : b.leads; }, askIsMine = b => askers(b).includes(me());
 /** the practice copy, opened as the person who is signed in */
 export const practise = () => `?demo=1${db.me?.initials ? `&amp;as=${encodeURIComponent(db.me.initials)}` : ''}#next-up`;
+/** practice only: a teammate with something to do on this morning, the most first; for the page of somebody who has nothing */
+export const busiest = () => people().filter(p => p !== me()).map(p => ({ who: p, n: mine(p).filter(j => !j.done).length })).filter(x => x.n).sort((x, y) => y.n - x.n)[0];
 /** in a list: whose ask it is; the lead, unless it was handed on */
 export const askerSay = b => { const l = askers(b); return !l.length || l.join() === b.leads.join() ? leadSays(b) : `${any(l.map(p => p === me() ? 'You' : p))} to ask`; };
 /** the same, said before a day: who is to ask */
