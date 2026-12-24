@@ -1,5 +1,5 @@
-// The practice weeks' surprises (R-440): made up, few, and always the same, so every run meets the same ones. The weeks have real ones too (hearings posted an hour before
-// they begin on 11 and 13 February, one called off on 4 March); these are the kinds the plan asks for that the record does not have at a useful hour.
+// The practice weeks' surprises (R-440): made up, few, and always the same, so every run meets the same ones. The weeks have real ones too (hearings
+// moved on 9 February, one called off on 4 March); these are the kinds the plan asks for that the record does not have at a useful hour.
 //   late       the notice of a hearing goes up at `at` instead of its real hour. Until then the bill stands as it stood before.
 //   moved      at `at` the hearing gets the time `to`, and with it another deadline
 //   cancelled  at `at` it is called off, and the bill goes no further that week

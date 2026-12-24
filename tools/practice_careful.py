@@ -31,10 +31,9 @@ class Run:
     # ---------- one person's page ----------
     def open(s, b, who):
         c = b.new_context(viewport={'width': 1280, 'height': 900}, reduced_motion='reduce')
-        c.route(lambda u: not u.startswith(s.base), lambda r: r.abort())      # nothing leaves this computer
         pg = c.new_page(); pg.who = who; pg.since = -1
         pg.on('pageerror', lambda e: s.errors.append([who, s.stop, str(e)[:300]]))
-        pg.on('console', lambda m: s.errors.append([who, s.stop, m.text[:300]]) if m.type == 'error' and 'ERR_FAILED' not in m.text else None)
+        pg.on('console', lambda m: s.errors.append([who, s.stop, m.text[:300]]) if m.type == 'error' and 'ERR_FAILED' not in m.text and 'ERR_NAME_NOT_RESOLVED' not in m.text else None)
         pg.on('request', lambda r: setattr(pg, 'since', int(r.url.split('since=')[1])) if 'since=' in r.url else None)
         pg.goto(f'{s.base}nextup-weeks.html?shared=wk&as={who}#next-up', wait_until='domcontentloaded')
         return pg
@@ -193,7 +192,8 @@ class Run:
         drafts = []; t0 = time.time()
         try:
             with sync_playwright() as p:
-                b = p.chromium.launch(args=['--disable-background-timer-throttling', '--disable-renderer-backgrounding'])
+                b = p.chromium.launch(args=['--host-resolver-rules=MAP * ~NOTFOUND , EXCLUDE 127.0.0.1',      # nothing leaves this computer. (Stopping requests one by one, with route, made the browser drop large sends to the shared record.)
+                    '--disable-background-timer-throttling', '--disable-renderer-backgrounding'])
                 s.get('practice/wk/new', {'week': s.week, 'stop': 0}); s.stop = 0; pages = {}
                 for who in people: pages[who] = s.open(b, who); s.ready(pages[who])
                 for i, at in enumerate(stops):

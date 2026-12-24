@@ -46,8 +46,8 @@ function ownStore(root, kept) {
 async function start() {
   const wk = await json('demo/weeks.json'), weeks = weeksOf(wk), was = read(ON), rec = shared ? await json(api) : null;
   const asked = weeks.includes(q.get('week')) ? q.get('week') : null, week = rec ? rec.week : asked ?? was?.week, as = (q.get('as') || '').toUpperCase();
-  // Straight in only when it is known which week and who. An address that asks for somebody who is away that week asks again.
-  if (!weeks.includes(week) || !as || (q.has('choose') && !rec) || ((asked || rec) && AWAY[week]?.includes(as))) return choose(wk, { was, only: rec?.week, asked });
+  // Straight in only when it is known which week and who. An address that asks for somebody who is away that week asks again; on a shared record it opens, to see what lies with them.
+  if (!weeks.includes(week) || !as || (q.has('choose') && !rec) || (asked && !rec && AWAY[week]?.includes(as))) return choose(wk, { was, only: rec?.week, asked });
   const snap = await json('demo/snapshot.json'); if (!fits(snap, wk)) throw new Error('weeks.json was made from another snapshot: run node tools/build_weeks.js in the backend');
   const stops = stopsOf(wk, week), old = !rec && was?.week === week && read(KEEP + DAY) ? was : null, stop = Math.min(rec ? rec.stop : old ? old.go ?? old.stop : 0, stops.length - 1); let root = {}, clock = stops[stop], seen = 0; const made = surprisesOf(week);
   if (old) { Object.keys(real).filter(k => k.startsWith(KEEP)).forEach(k => { root[k.slice(KEEP.length)] = read(k); }); if (stop === old.stop) clock = Math.max(clock, root[DAY].clock || 0); }
@@ -64,7 +64,9 @@ async function start() {
 
   // Kept in this tab, or, with a shared record, sent to it: only what changed, so two people's work does not lie over each other.
   const base = JSON.parse(JSON.stringify(root)); let queue = Promise.resolve(), out = 0; const bare = (k, v) => { const x = v == null ? {} : JSON.parse(v); if (k === DAY) delete x.clock; return x; }; if (base[DAY]) delete base[DAY].clock;
-  const send = (k, v) => { if (v == null || typeof base[k] === 'string') return; const x = bare(k, v), c = changes(base[k] ?? {}, x, [k]); if (!c.length) return; base[k] = x; out++; const body = JSON.stringify({ stop, who: window.__nextup?.M?.me?.() || '', at: new Date().toISOString(), changes: c, from: me }); queue = queue.then(() => get(api, { method: 'POST', body, keepalive: body.length < 6e4 })).then(r => { if (!r.ok) throw new Error(`the shared record said ${r.status}`); }).catch(e => { console.error(e); lost(); }).finally(() => { out--; }); };
+  const send = (k, v) => { if (v == null || typeof base[k] === 'string') return; const x = bare(k, v), c = changes(base[k] ?? {}, x, [k]); if (!c.length) return; base[k] = x; out++; const body = JSON.stringify({ stop, who: window.__nextup?.M?.me?.() || '', at: new Date().toISOString(), changes: c, from: me }); queue = queue.then(() => post(body)).then(r => { if (!r.ok) throw new Error(`the shared record said ${r.status}`); }).catch(e => { console.error(e); lost(); }).finally(() => { out--; }); };
+  // The network can drop a send. It is tried again, or the others would never see that step; the same step twice changes nothing.
+  const post = async (body, n = 0) => { try { return await get(api, { method: 'POST', body, keepalive: body.length < 6e4 }); } catch (e) { if (n > 3) throw e; await new Promise(ok => setTimeout(ok, 200 * (n + 1))); return post(body, n + 1); } };
   const me = Math.random().toString(36).slice(2), lost = () => { const b = document.querySelector('#wk b'); if (b) b.textContent = 'The shared record does not answer. Nothing more is kept.'; };
   const tab = (k, v) => { if (v == null) real.removeItem(KEEP + k); else try { real.setItem(KEEP + k, v); } catch { /* a full or blocked store: kept for this visit only */ } };
   ownStore(root, shared ? send : tab); if (!shared) { real.setItem(ON, JSON.stringify({ week, stop })); Object.entries(root).forEach(([k, v]) => tab(k, JSON.stringify(v))); }

@@ -54,6 +54,7 @@ def shared(b):
     except Exception as e: ok(False, 'shared: what Lauren sends is on Kris’s list without a reload', e)
     kr.evaluate("id => window.__nextup.APP.go('next-up', id)", j[0]); kr.wait_for_timeout(600); kr.locator('#v-next-up button:has-text("Approve")').first.click(); kr.wait_for_timeout(3500); st = kr.evaluate(STATUS, j[2]); ok(st in ('second_review', 'approved') and kv.evaluate(STATUS, j[2]) == st, 'and Kris’s yes is on Lauren’s page', [st, kv.evaluate(STATUS, j[2])])
     kv.evaluate('window.old = 1'); post('practice/t1/stop', {'stop': 1}); kv.wait_for_function('!window.old && ' + READY, timeout=15000); kv.wait_for_timeout(500); ok(clock(kv)[1] == '2026-02-09 12' and kv.evaluate(STATUS, j[2]) == st, 'the day moves on for everybody, and it is still approved', clock(kv))
+    post('practice/t2/new', {'week': '2026-03-02'}); nt = page(b); go(nt, 'nextup-weeks.html?shared=t2&as=NT'); ok(nt.evaluate(M + '.me()') == 'Nate', 'on a shared record the page of somebody who is away opens too')
     js = page(b); go(js, 'nextup-weeks.html?shared=t1&as=JS'); ok(js.evaluate(STATUS, j[2]) == st, 'somebody who comes later finds it so'); rec = json.load(urllib.request.urlopen(B + 'practice/t1')); ok([s['who'] for s in rec['steps']][:1] == ['Lauren'] and 'Kris' in [s['who'] for s in rec['steps']], 'the record says who did what', [s['who'] for s in rec['steps']])
 srv = subprocess.Popen(['node', os.path.join(ROOT, 'tools', 'practice_share.mjs'), str(PORT), tempfile.mkdtemp()], stdout=subprocess.PIPE); srv.stdout.readline()
 try:
