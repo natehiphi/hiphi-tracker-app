@@ -43,7 +43,7 @@ const placeWords = p => { const [k, rest] = String(p || '').split('/'); const w 
   if (k === 'bill' && rest) return `${w}, ${rest.toUpperCase().replace(/^([A-Z]+)(\d)/, '$1 $2')}`; return w; };
 const sessionYear = () => SESSION_OVER ? SESSION_YEAR + 1 : SESSION_YEAR;
 const inSession = () => !SESSION_OVER && !!legislativeDay();   // R-316 W57: from opening day
-const POS_OPTS = [['strongly_support', 'Strongly support'], ['support', 'Support'], ['support_amend', 'Support with amendments'], ['strongly_oppose', 'Strongly oppose'], ['oppose', 'Oppose'], ['neutral', 'Comments'], ['monitor', 'Monitor']];
+const POS_OPTS = [['strongly_support', 'Strongly support'], ['support', 'Support'], ['support_amend', 'Support with amendments'], ['strongly_oppose', 'Strongly oppose'], ['oppose', 'Oppose'], ['neutral', 'Comments']];   // no Monitor: a bill we only monitor gives no alerts (R-442)
 const TEMPLATE_LABEL = { hearing_alert: 'Hearing alert, one per bill', hearing_rescheduled: 'Hearing moved', hearing_cancelled: 'Hearing cancelled', draft_thread: 'Draft ready, as a thread reply',
   reminder_morning: 'Alert the morning testimony is due', reminder_before: 'Alert hours before it is due', reminder_after: 'Alert after the deadline passed', daily_head: 'Daily list heading', daily_empty: 'Daily list when nothing is coming' };
 
@@ -1048,7 +1048,7 @@ function posWords(ps) {
   const has = ks => ks.filter(k => ps.includes(k)).length, or = xs => xs.length < 2 ? xs.join('') : `${xs.slice(0, -1).join(', ')} or ${xs[xs.length - 1]}`;
   const sup = has(['strongly_support', 'support', 'support_amend']), opp = has(['strongly_oppose', 'oppose']);
   const vs = [sup ? (sup === 1 && ps.includes('strongly_support') ? 'strongly support' : 'support') : '', opp ? (opp === 1 && ps.includes('strongly_oppose') ? 'strongly oppose' : 'oppose') : '',
-    ps.includes('neutral') ? 'comment on' : '', ps.includes('monitor') ? 'monitor' : ''].filter(Boolean);
+    ps.includes('neutral') ? 'comment on' : ''].filter(Boolean);
   return vs.length ? `for bills we ${or(vs)}` : 'for no bills yet: pick the positions';
 }
 // Email and Slack: every email and Slack setting on one page (V28: Slack was set in 6 parts).
