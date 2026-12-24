@@ -64,6 +64,7 @@ def newbills(b):
     rec = lambda: json.load(urllib.request.urlopen(B + 'practice/t3'))['steps']; ids = nt.evaluate("import('/nextup/keep.js').then(m => Object.keys(m.store.added))"); ok(len(ids) == 2, 'Nate monitors two new bills and says no to one', ids)
     HAS = f"ids => ids.filter(i => {M}.bills().some(b => b.id === i && b.position === 'm')).length"; kr.wait_for_timeout(2500); ok(kr.evaluate(HAS, ids) == 2 and sy.evaluate(HAS, ids) == 2, 'they are on Kris’s and Saya’s list without a reload', [kr.evaluate(HAS, ids), sy.evaluate(HAS, ids)])
     ok(kr.evaluate(LEFT) < was, 'and Kris has fewer to sort', [was, kr.evaluate(LEFT)])
+    twelve = kr.evaluate("import('/nextup/keep.js').then(m => Object.values(m.store.queue).map(l => l.length))"); ok(twelve == [12, 12], 'each has their own dozen for the day, and Nate’s first save leaves Kris’s alone', twelve)
     for x in (nt, kr, sy): x.evaluate('window.old = 1')
     post('practice/t3/stop', {'stop': 1})
     for x in (nt, kr, sy): x.wait_for_function('!window.old && ' + READY, timeout=20000)
