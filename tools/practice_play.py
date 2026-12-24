@@ -6,6 +6,7 @@
 #   python3 tools/practice_play.py RECORD KR key Escape | scroll down | scroll up | back | picture
 # "picture" saves a photo of the screen and says where. Everything done is written to RECORD-KR.log beside it, with the time on the practice clock.
 import json, os, socket, sys, tempfile, time
+from urllib.parse import parse_qs, unquote, urlparse
 A = [a for a in sys.argv[1:] if not a.startswith('--')]; OPT = [a for a in sys.argv[1:] if a.startswith('--')]; DIR = os.path.join(tempfile.gettempdir(), 'practice-play'); os.makedirs(DIR, exist_ok=True)
 # The screen as a person has it: only what is inside the window and not covered. What lies further down is said to be there, not shown.
 SEE = r"""() => { const leaf = document.querySelector('#leaf:not([hidden])'), H = innerHeight, W = innerWidth, out = []; let n = 0; document.querySelectorAll('[data-play]').forEach(e => e.removeAttribute('data-play'));
@@ -28,6 +29,12 @@ if A and A[0] == 'open':
     with sync_playwright() as p:
         b = p.chromium.launch(); c = b.new_context(viewport={'width': 390, 'height': 844} if phone else {'width': 1280, 'height': 800}, has_touch=phone, is_mobile=phone, reduced_motion='reduce'); pg = c.new_page()
         c.route(lambda u: not u.startswith(f'http://127.0.0.1:{port}/') and 'fonts.g' not in u, lambda r: r.abort())      # nothing leaves this computer, whatever is pressed
+        # An email or a page that opens beside the app: it is not loaded, but the person is told what would be there.
+        beside = []; c.on('page', lambda x: beside.append(x)); pg.add_init_script("document.addEventListener('click', e => { const a = e.target.closest && e.target.closest('a[href]'); if (a && (a.target === '_blank' || /^mailto:/.test(a.href))) window.__beside = a.href; }, true)")
+        def other():
+            u = pg.evaluate("(() => { const u = window.__beside; window.__beside = null; return u; })()"); [x.close() for x in beside]; beside.clear()
+            if not u: return ''
+            q = parse_qs(urlparse(u).query); return f"\n(Another window opened. {'Your email, ready to send. To: ' + (unquote(urlparse(u).path) if u.startswith('mailto:') else q.get('to', [''])[0]) + '. Subject: ' + q.get('su', q.get('subject', ['']))[0] + '. Message: ' + q['body'][0] if 'body' in q else 'It shows ' + u.split('?')[0]})"
         ready = lambda: (pg.wait_for_function("document.documentElement.dataset.ready === '1' && !!document.querySelector('#wk')", timeout=30000), pg.wait_for_timeout(500)); pg.goto(f'http://127.0.0.1:{port}/nextup-weeks.html?shared={rec}&as={who}'); ready()
         def act(a):
             do = a[0]; el = (lambda: pg.locator(f'[data-play="{int(a[1])}"]').first)
@@ -40,7 +47,7 @@ if A and A[0] == 'open':
             elif do == 'scroll': pg.evaluate("d => { const leaf = document.querySelector('#leaf:not([hidden])'), l = [...document.querySelectorAll('*')].filter(e => /auto|scroll/.test(getComputedStyle(e).overflowY) && e.scrollHeight > e.clientHeight + 12 && e.clientHeight > 120 && e.getClientRects().length && (!leaf || leaf.contains(e))).sort((a, b) => b.clientHeight * b.clientWidth - a.clientHeight * a.clientWidth)[0] || document.scrollingElement; l.scrollBy(0, d * l.clientHeight * .8); }", 1 if a[1] == 'down' else -1)
             elif do == 'back': pg.go_back()
             elif do != 'look': return 'I do not know that. Use: look, press N, type N "words", choose N "name", key NAME, scroll down, scroll up, back, picture'
-            pg.wait_for_timeout(300 if do == 'look' else 1100); ready(); return pg.evaluate(SEE)
+            pg.wait_for_timeout(300 if do == 'look' else 1100); ready(); o = other(); return pg.evaluate(SEE) + o
         s = socket.socket(); s.bind(('127.0.0.1', 0)); s.listen(4); s.settimeout(.25); open(sock(rec, who), 'w').write(str(s.getsockname()[1])); print('open', flush=True); going = True
         while going:
             try: k, _ = s.accept()

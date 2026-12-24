@@ -12,10 +12,10 @@ const local = /^(127\.0\.0\.1|localhost|\[::1\])$/.test(location.hostname), shar
 if (!q.has('demo')) { q.set('demo', '1'); history.replaceState(history.state, '', `${location.pathname}?${q}${location.hash}`); }
 const json = async (u, o) => { const r = await fetch(u, { cache: 'no-cache', ...o }); if (!r.ok) throw new Error(`${u}: ${r.status}`); return r.json(); };
 const say = t => new Date(t).toLocaleString('en-US', { timeZone: 'Pacific/Honolulu', hour: 'numeric', hourCycle: 'h12' }).replace('12 PM', 'noon'), dayName = (t, o) => new Date(t).toLocaleDateString('en-GB', { timeZone: 'Pacific/Honolulu', weekday: 'short', day: 'numeric', month: 'long', ...o }).replace(',', '');
-const ABOUT = { '2026-01-26': ['The opening days', 'Hundreds of new bills, and the first hearings.'], '2026-02-09': ['The first big deadline', 'Bills sent to three committees must be through the first one by Wednesday or Thursday.'], '2026-03-02': ['The heaviest week', 'Every bill must be through its last committee by Friday.'] };
+const ABOUT = { '2026-01-26': ['The opening days', 'Hundreds of new bills, and the first hearings.'], '2026-02-09': ['The first big deadline', 'House bills sent to three committees must be through the first by Wednesday, Senate bills by Thursday.'], '2026-03-02': ['The heaviest week', 'Every bill must be through its last committee by Friday.'] };
 
 function choose(weeks) {
-  document.body.innerHTML = `<main class="wk-pick"><h1>Practice weeks</h1><p>Next Up on three real weeks of the 2026 session. You move the day on yourself. Nothing is sent, and nobody else sees what you do.</p>${weeks.map(w => `<a href="?demo=1&amp;week=${w}${q.get('as') ? `&amp;as=${encodeURIComponent(q.get('as'))}` : ''}"><b>${ABOUT[w][0]}</b><span>From ${dayName(`${w}T12:00:00-10:00`, { year: 'numeric' })}. ${ABOUT[w][1]}</span></a>`).join('')}</main>`; document.documentElement.dataset.ready = '1';
+  document.body.innerHTML = `<main class="wk-pick"><h1>Practice weeks</h1><p>Next Up on three real weeks of the 2026 session. You move the time on with “Go to noon” and “Next day”. Nothing is sent, and nobody else sees what you do.</p>${weeks.map(w => `<a href="?demo=1&amp;week=${w}${q.get('as') ? `&amp;as=${encodeURIComponent(q.get('as'))}` : ''}"><b>${ABOUT[w][0]}</b><span>From ${dayName(`${w}T12:00:00-10:00`, { year: 'numeric' })}. ${ABOUT[w][1]}</span></a>`).join('')}</main>`; document.documentElement.dataset.ready = '1';
 }
 // The page's own store. It answers like sessionStorage, and lies under names of its own in the tab.
 function ownStore(root, kept) {
@@ -24,7 +24,7 @@ function ownStore(root, kept) {
 }
 async function start() {
   const wk = await json('demo/weeks.json'), weeks = weeksOf(wk), was = read(ON), rec = shared ? await json(api) : null;
-  const week = rec ? rec.week : weeks.includes(q.get('week')) ? q.get('week') : was?.week; if (!weeks.includes(week)) return choose(weeks);
+  const week = rec ? rec.week : weeks.includes(q.get('week')) ? q.get('week') : was?.week; if (!weeks.includes(week) || (q.has('choose') && !rec)) return choose(weeks);
   const snap = await json('demo/snapshot.json'); if (!fits(snap, wk)) throw new Error('weeks.json was made from another snapshot: run node tools/build_weeks.js in the backend');
   const stops = stopsOf(wk, week), old = !rec && was?.week === week && read(KEEP + DAY) ? was : null, stop = Math.min(rec ? rec.stop : old ? old.go ?? old.stop : 0, stops.length - 1); let root = {}, clock = stops[stop], seen = 0;
   if (old) { Object.keys(real).filter(k => k.startsWith(KEEP)).forEach(k => { root[k.slice(KEEP.length)] = read(k); }); if (stop === old.stop) clock = Math.max(clock, root[DAY].clock || 0); }
@@ -56,8 +56,8 @@ async function start() {
 
   function bar() {
     const el = document.createElement('div'), next = stops[stop + 1], over = stop % 3 === 2; el.id = 'wk'; el.setAttribute('role', 'region'); el.setAttribute('aria-label', 'Practice week');
-    const day = stops.findIndex((t, i) => i > stop && i % 3 === 0), go = (to, words, soft) => `<button type="button" data-to="${to}"${soft ? ' class="wk-soft"' : ''}>${words}</button>`;
-    el.innerHTML = `<b>${dayName(stops[stop], { month: 'short' })}, ${say(stops[stop])}</b><span>${next ? 'Practice week. New things come in only when you move on.' : 'Practice week. This was its last stop.'}</span>${shared ? '' : `${next && !over ? go(stop + 1, `Go to ${say(next)}`, true) : ''}${day > 0 ? go(day, 'Next day') : ''}`}`;
+    const day = stops.findIndex((t, i) => i > stop && i % 3 === 0), go = (to, words) => `<button type="button" data-to="${to}">${words}</button>`;
+    el.innerHTML = `<b>${dayName(stops[stop], { month: 'short' })}, ${say(stops[stop])}</b><span>${next ? 'Practice week. New things come in only when you move on.' : 'Practice week. This was its last stop.'}</span>${shared ? '' : `${next && !over ? go(stop + 1, `Go to ${say(next)}`) : ''}${day > 0 ? go(day, 'Next day') : ''}`}`;
     el.addEventListener('click', ev => { const b = ev.target.closest('[data-to]'); if (!b) return; b.setAttribute('aria-busy', 'true'); real.setItem(ON, JSON.stringify({ week, stop, go: +b.dataset.to })); history.replaceState(null, '', `${location.pathname}${location.search}#next-up`); location.reload(); }); document.body.prepend(el);
   }
   /** What the others did comes in by itself, as on the real tracker. A new stop loads the page again. */
