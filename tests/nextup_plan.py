@@ -1079,6 +1079,23 @@ def live_goals(p):
     t = Live(p, Tables()); pg = t.pg; t.pick('G1'); page = pg.eval_on_selector_all('#v-plan .pl-rail .pl-goals li', "l => l.map(x => { const s = x.querySelector('span').cloneNode(true); s.querySelector('.sr')?.remove(); return s.textContent; })"); paper = pg.eval_on_selector_all('#pl-paper .pl-five b', 'l => l.map(x => x.textContent)'); ok(len(page) == 3 and [x.split(' (')[0] for x in paper] == page and paper[2].endswith('(on Oʻahu, a third)'), 'live goals: the same words, and the brackets on paper', [page, paper]); t.done('live goals')
 
 @test
+def number_keys(p):
+    """the number with real key presses. Coming back with Tab and typing replaces it, as in any box: "2" and then "3" was saved as 23 for an afternoon, in a version that was never published (25 December)"""
+    b = B(p); AT = "e => [e.value, e.selectionStart, e.selectionEnd, document.activeElement === e]"
+    for size in (WIDE, (1280, 720), PHONE):
+        pg = b.pg and b.pg.evaluate('sessionStorage.clear()'); b.open(size, 'CC'); pg = b.pg; tag = f'number keys {size[0]}'; [b.pick(i) for i in ('G1', 'G2')]; n = b.num('G1'); key = lambda *k: ([pg.keyboard.press(x) for x in k], pg.wait_for_timeout(120)); saved = lambda: (pg.wait_for_timeout(850), b.row('G1')['amount'])[1]
+        n.click(); pg.keyboard.type('2'); key('Tab'); ok(saved() == '2' and n.input_value() == '2 times', f'{tag}: typed, and left with Tab')
+        for back, out in (('Shift+Tab', 'Tab'), ('Tab', 'Shift+Tab')):
+            n.evaluate("(e, b) => { const l = [...document.querySelectorAll('#v-plan button, #v-plan input')].filter(x => x.getClientRects().length && x.tabIndex >= 0); l[l.indexOf(e) + (b === 'Tab' ? -1 : 1)].focus(); }", back); key(back); ok(n.evaluate(AT) == ['2', 0, 1, True], f'{tag}: back with {back}, the number is selected', n.evaluate(AT))
+            pg.keyboard.type('3'); ok(n.input_value() == '3', f'{tag}: what is typed takes its place', n.input_value()); key(out); ok(saved() == '3' and n.input_value() == '3 times', f'{tag}: and is saved', [saved(), n.input_value()]); n.click(); key('End', 'Backspace'); pg.keyboard.type('2'); key('Tab'); ok(saved() == '2', f'{tag}: 2 again', saved())
+        box = n.bounding_box(); y = box['y'] + box['height'] / 2; pg.mouse.click(box['x'] + box['width'] - 12, y); pg.wait_for_timeout(120); ok(n.evaluate(AT) == ['2', 1, 1, True], f'{tag}: a press behind it puts the caret there', n.evaluate(AT)); pg.keyboard.type('0'); key('Tab'); ok(saved() == '20' and n.input_value() == '20 times', f'{tag}: 20', saved())
+        box = n.bounding_box(); y = box['y'] + box['height'] / 2; pg.mouse.click(box['x'] + 7, y); pg.wait_for_timeout(120); ok(n.evaluate(AT) == ['20', 0, 0, True], f'{tag}: a press before it, there', n.evaluate(AT)); key('Delete'); pg.keyboard.type('1'); ok(n.input_value() == '10', f'{tag}: 10', n.input_value())
+        # another window in front, and back again: still in the box, with what was typed
+        pg.evaluate("() => { document.hasFocus = () => false; document.activeElement.dispatchEvent(new FocusEvent('focusout', { bubbles: true })); }"); ok(n.input_value() == '10', f'{tag}: another window in front changes nothing in the box', n.input_value()); pg.evaluate("() => { delete document.hasFocus; document.activeElement.dispatchEvent(new FocusEvent('focusin', { bubbles: true })); }"); pg.keyboard.type('5'); ok('5' in n.input_value() and len(n.input_value()) == 3, f'{tag}: and they type on', n.input_value())
+        n.fill('twice a month'); key('Tab', 'Shift+Tab'); ok(n.evaluate(AT) == ['twice a month', 0, 13, True], f'{tag}: words are selected too, as they are', n.evaluate(AT)); pg.keyboard.type('4'); key('Tab'); ok(saved() == '4', f'{tag}: and replaced', saved())
+    b.done('number keys')
+
+@test
 def live_reword(p):
     """R3-2 on the real tracker, where the words of a pick cannot be changed: a new row, then the old one removed; and each of the two may fail"""
     own = lambda db: sorted((r['own_title'], r['amount'], r['own_builds']) for r in db.rows if r['own_title'] and not r['removed_at']); start = [dict(own_title='Talk with my anties', own_stage='g', own_builds='leaders', amount='one'), dict(idea='G1')]
