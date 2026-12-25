@@ -4,7 +4,7 @@
 //          It lives beside the practice copy's other changes, in this tab, and is empty on the real tracker.
 import { S, DEMO, savePractice, allRows } from '../staff6/data.js';
 const K = 'nextup_practice', read = (s, k) => { try { return JSON.parse(s.getItem(k) || 'null'); } catch { return null; } }, write = (s, k, v) => { try { s.setItem(k, JSON.stringify(v)); } catch { /* a full or blocked store: kept for this visit only */ } };
-const EMPTY = { words: {}, read: {}, note: {}, begun: {}, given: {}, early: {}, nudged: {}, alerts: {}, wrote: {}, stands: {}, sorted: {}, added: {}, removed: {}, queue: {}, plans: {} };
+const EMPTY = { words: {}, read: {}, note: {}, begun: {}, given: {}, early: {}, nudged: {}, alerts: {}, wrote: {}, stands: {}, sorted: {}, added: {}, removed: {}, queue: {}, plans: {}, dates: {} };
 export const store = Object.assign(JSON.parse(JSON.stringify(EMPTY)), DEMO ? read(sessionStorage, K) : null);
 // A bill put on the list in practice is kept whole, as it is now: the snapshot does not have it.
 export const saveStore = () => { if (!DEMO) return; Object.keys(store.added).forEach(id => { const b = (S.bills || []).find(x => x.id === id); if (b) store.added[id] = b; }); write(sessionStorage, K, store); savePractice(); };
@@ -26,8 +26,14 @@ const one = (a, b) => a.id === b.id || !!a.idea_id && a.idea_id === b.idea_id &&
 let missed = 0; const sample = () => import(missed ? `./plan-sample.js?again=${missed}` : './plan-sample.js').catch(e => { missed++; throw e; });      // a browser remembers a file it could not get, so Try again asks by another address
 const practice = {
   read: async () => { const { must, goals, ideas } = (await sample()).PLAN; return { ideas, years: [{ must, goals }], rows: (store.plans[S.me.id] || []).map(r => ({ ...r })) }; },
-  theirs: async (ids, month) => { const { PLAN: { must, goals, ideas }, theirs } = await sample(); return { ideas, years: [{ must, goals }], rows: ids.flatMap((id, i) => (store.plans[id] || theirs(month, i)).filter(r => !r.removed_at).map(r => ({ ...r, advocate_id: id }))) }; },
+  theirs: async (ids, month) => { const { PLAN: { must, goals, ideas }, theirs, theirDates } = await sample(); return { ideas, years: [{ must, goals }], rows: ids.flatMap((id, i) => (store.plans[id] || theirs(month, i)).filter(r => !r.removed_at).map(r => ({ ...r, advocate_id: id }))), dates: ids.flatMap((id, i) => store.plans[id] ? store.dates[id] || [] : theirDates(month, i)) }; },
   save: async (row, change) => { const l = store.plans[S.me.id] ||= [], at = new Date().toISOString(); let r = l.find(x => one(x, row)); if (!r) l.push(r = { ...row, created_at: at }); Object.assign(r, change, { updated_at: at }); saveStore(); return { ...r }; },
+};
+// The dates of picks (R-443, plan-dates.js), one row a date: { id, pick_id, on, from, to, place, removed_at, created_at }. The practice copy's only, so far: there is no table for them yet,
+// and plan-dates.js keeps them off the real tracker. A date that is removed keeps its row, with the time in removed_at.
+export const dates = {
+  read: async () => (store.dates[S.me.id] || []).map(r => ({ ...r })),
+  save: async (row, change) => { const l = store.dates[S.me.id] ||= []; let r = l.find(x => x.id === row.id); if (!r) l.push(r = { ...row, created_at: row.created_at || new Date().toISOString() }); Object.assign(r, change); saveStore(); return { ...r }; },
 };
 // In the database a person writes only their own picks, and whose a pick is, its month and its idea are set once. So a row is made once, and after that only its number and
 // removed_at are sent. (An upsert would send the rest again, and is refused.) An answer that does not come in 15 seconds counts as lost: the page then looks up what was saved.

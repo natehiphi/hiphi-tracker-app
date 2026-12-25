@@ -63,6 +63,13 @@
 .wk-cell{grid-column:var(--d);display:grid;align-content:start;gap:var(--s2);position:relative}
 .wk-cell.am{grid-row:2;padding-bottom:16px}.wk-cell.pm{grid-row:3;padding:16px 0 var(--s2)}
 
+/* your own dates from My Plan: a plain field, because the colours here say whose move a job is */
+.wk-mine{--c:var(--field)}.wk-from{color:var(--quiet)}.wk-mine .wk-bill,.wk-mine .wk-what{overflow-wrap:anywhere}
+.wk-end{grid-column:2/-1;grid-row:4;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:var(--gap,16px);margin-top:var(--s4);padding-top:var(--s4);border-top:1px solid var(--line)}
+.wk-end.wk-first{margin:0 0 var(--s4) calc(var(--gutter) + var(--s2));padding:0 0 var(--s4);border-top:0;border-bottom:1px solid var(--line)}
+.wk-end h2{font-size:var(--t4);line-height:32px;font-weight:600;color:var(--quiet);margin-bottom:var(--s2)}
+.wk-end section>div{display:grid;gap:var(--s2)}
+
 /* nothing here */
 .wk-none{grid-area:2/2/4/7;z-index:1;display:grid;align-content:center;justify-items:start;gap:var(--s5);padding-bottom:12vh}
 .wk-ground~.wk-none{grid-column-start:3}
@@ -119,6 +126,7 @@
 #v-week .wk-none{display:grid;align-content:start;padding:32px 0 0;gap:var(--s4)}
 #v-week .wk-none p{margin:0}
 #v-week .wk-bare .wk-day{display:none}
+#v-week .wk-end,#v-week .wk-end.wk-first{display:block;margin:0;padding:0;border:0}#v-week .wk-end section{padding-bottom:12px}#v-week .wk-end h2{font-size:var(--t3);line-height:48px;margin:0}
 #v-week .wk-none>div{display:grid;justify-self:stretch}
 #v-week .wk-none .btn{min-height:44px}
 }
