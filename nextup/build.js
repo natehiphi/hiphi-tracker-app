@@ -57,7 +57,10 @@ const KEEP = /\b(snap|ebt|dui|fda|wic|hiv|ems|doe|doh|dhs|uh|eutf|ers|dna|hmsa|a
 /** a name for a bill nobody here has named yet: its title without "Relating to", in ordinary letters */
 // Some descriptions reach the tracker cut off in the middle of a word: they end with their last whole sentence, or say that there is more.
 const entire = s => { const t = String(s || '').trim(); if (t.length < 200 || /[.!?…)"”’]$/.test(t)) return t; const i = Math.max(t.lastIndexOf('. '), t.lastIndexOf('; ')); return i > t.length * .4 ? `${t.slice(0, i)}.` : t.replace(/[\s,;]*\S*$/, '') + ' …'; };
-export const titled = b => { let t = String(b.title || '').replace(/\s+/g, ' ').trim().replace(/\.$/, '').replace(/^relating to\s+/i, ''); if (t === t.toUpperCase()) t = t.toLowerCase().replace(KEEP, x => x.toUpperCase()); t = t.replace(/\bhawaii\b/gi, 'Hawaiʻi').replace(/\b(oahu)\b/gi, 'Oʻahu').replace(/\bkupuna\b/gi, 'kūpuna'); return t ? t[0].toUpperCase() + t.slice(1) : spaced(b.bill_number); };
+// The Capitol writes titles in capitals only. In ordinary letters names keep theirs (R-440: "The university of Hawaiʻi" stood on a card and in an email to a chair).
+const NAMED = /\b(university of hawaii|native hawaiians?|hawaiians?|honolulu|maui|kauai|molokai|waikiki|manoa|hilo|kona|kohala|kapolei|lahaina|mauna kea|red hill|pearl harbor|medicaid|medicare|alzheimer|parkinson|united states|congress|americans?|america|japan)\b/g;
+const capital = x => x.replace(/\b(?!of\b)[a-z]/g, c => c.toUpperCase());
+export const titled = b => { let t = String(b.title || '').replace(/\s+/g, ' ').trim().replace(/\.$/, '').replace(/^relating to\s+/i, ''); if (t === t.toUpperCase()) t = t.toLowerCase().replace(NAMED, capital).replace(KEEP, x => x.toUpperCase()); t = t.replace(/\bhawaii\b/gi, 'Hawaiʻi').replace(/\bkauai\b/gi, 'Kauaʻi').replace(/\bmolokai\b/gi, 'Molokaʻi').replace(/\b(oahu)\b/gi, 'Oʻahu').replace(/\bkupuna\b/gi, 'kūpuna'); return t ? t[0].toUpperCase() + t.slice(1) : spaced(b.bill_number); };
 export const gateId = k => String(k || '').replace(/_senate$/, '').replace(/^fiscal$/, 'final_decking');
 const YEAR = () => !DEMO ? +SESSION_YEAR : (db.bills || []).some(b => +b.session_year === +SESSION_YEAR) ? +SESSION_YEAR : Math.max(0, ...(db.bills || []).map(b => +b.session_year || 0)) || +SESSION_YEAR;
 export const keyOf = (b, y = YEAR()) => +b.session_year && +b.session_year !== y ? `${spaced(b.bill_number)} of ${b.session_year}` : spaced(b.bill_number);
@@ -201,7 +204,7 @@ function jobsOf(bills, hearings) {
     const up = j.h && (j.h.notice_posted_at || j.h.created_at) ? toT(j.h.notice_posted_at || j.h.created_at) : -1e9, dl = j.h?.testimony_deadline ? toT(j.h.testimony_deadline) : j.cap;
     const hand = HAND[kind] || (/^(position|assign)$/.test(kind) && j.h ? CHOOSE : 0);
     if (hand && !j.done && !j.late) { const t = toT(handTime(toMs(j.cap), hand)); if (t > T0) j.team = t; else if (up < t) { const came = j.kind === 'fix' ? j.comment?.at : j.kind === 'approve' ? toT(j.d?.submitted_at) : j.kind === 'second' ? toT(j.d?.approved_at) : null; j.behind = true; j.missed = came > t ? null : t; } }
-    if (j.late && !j.done && hand && up < dl) j.behind = true;                      // the Capitol's own deadline has passed, and it is still taken until the hearing
+    if (j.late && !j.done && (hand || kind === 'late') && up < dl) j.behind = true;   // the Capitol's own deadline has passed, and it is still taken until the hearing: also when only the filing is left (R-440: Team said "Nobody is behind now")
     if (!j.done && kind === 'file' && j.cap - T0 < 2 && j.cap > T0) j.behind = false;
     j.any = !j.done && j.ids.length > 1; j.by = j.byId ? nameOfId(j.byId) : j.ids.length ? nameOfId(j.ids[0]) : b.leads[0] || null; const nu = store.nudged[j.id]; j.nudged = nu && nu.kind === kind ? nu.who.map(nameOfId) : null; out.push(j); return j;
   };

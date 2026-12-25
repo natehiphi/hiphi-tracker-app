@@ -22,7 +22,7 @@ function before(k) {
   return k === 'deadlines' ? (S.me.slack_dm !== false && timed(times()) ? ['slack'] : []) : k === 'given' ? (MORE.every(x => wf[x] === false) ? [] : one) : wf[k] === false ? [] : one;
 }
 // the practice copy keeps them for its own day, through a reload, like everything else there (practice.js reads them again)
-const keepMine = () => { if (DEMO) (store.alerts = store.alerts || {})[S.me.id] = { slack_dm: S.me.slack_dm, prefs: S.me.prefs }; };
+const keepMine = () => { if (DEMO) (store.alerts = store.alerts || {})[S.me.id] = { slack_dm: S.me.slack_dm, prefs: S.me.prefs, ...(S.me.alerts_for ? { alerts_for: S.me.alerts_for } : {}) }; };
 const places = k => { const r = ((S.me.prefs || {}).route || {})[k]; return Array.isArray(r) ? r.filter(p => p === 'slack' || p === 'email') : before(k); }, on = (kind, w) => kind[2].every(k => places(k).includes(w));
 const fresh = async () => { if (DEMO) return { slack_dm: S.me.slack_dm, prefs: { ...(S.me.prefs || {}) } }; const { data, error } = await S.supa.from('advocates').select('slack_dm,prefs').eq('id', S.me.id).single(); if (error) throw error; return { slack_dm: data.slack_dm, prefs: data.prefs || {} }; };
 async function save(change) {
@@ -36,9 +36,9 @@ const putBack = async old => { const now = await fresh(), prefs = { ...now.prefs
 
 let email = DEMO; if (!DEMO) DB.teamEmail && setTimeout(() => S.supa && DB.teamEmail().then(v => { email = !!v; }, () => {}), 4000);      // email to the team has its own switch; while it is off no email column is shown
 // Which bills (advocates.alerts_for, 215): 'follow', the bills you lead and the ones you follow, or 'lead'. A practice trial begun before the column was there has no such choice.
-const only = () => (DEMO ? store.alerts?.for : S.me.alerts_for) === 'lead' ? 'lead' : 'both', choice = () => can.onlyMine && (DEMO || 'alerts_for' in S.me);
+const only = () => S.me.alerts_for === 'lead' ? 'lead' : 'both', choice = () => can.onlyMine && (DEMO || 'alerts_for' in S.me);
 async function saveFor(k) {
-  if (DEMO) { (store.alerts = store.alerts || {}).for = k; return saveStore(); }
+  if (DEMO) { S.me.alerts_for = k; keepMine(); return saveStore(); }      // each person's own choice, also where the whole team practises on one record (R-440)
   const v = k === 'lead' ? 'lead' : 'follow', { data, error } = await S.supa.from('advocates').update({ alerts_for: v }).eq('id', S.me.id).select('alerts_for'); if (error) throw error; if (!data?.length) throw new Error('nothing was saved'); S.me.alerts_for = data[0].alerts_for;
 }
 K.alerts = () => {
