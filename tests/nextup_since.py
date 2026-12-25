@@ -35,7 +35,8 @@ with sync_playwright() as p:
             ok(pg.evaluate("document.documentElement.scrollWidth <= innerWidth") or size[0] >= 1180, f'{tag}: no sideways scroll')
             total = pg.evaluate("(()=>{const m=document.querySelector('.sn-one span').textContent.match(/and (\\d+) more/); return 1+(m?+m[1]:0)})()")
             words = pg.evaluate("document.querySelector('.sn-one').textContent")
-            ok(__import__('re').match(r'(Stopped|On hold|Vetoed|Hearing \w+( off)?|Said no|Passed|Promised|It is law): [HS]B \d+', words), f'{tag}: the one line names what matters most', words)
+            named = pg.evaluate("""(()=>{const M=window.__nextup.M, a=document.querySelector('.sn-named'); if (!a) return null; const b=M.bill(a.dataset.num); return [b.position !== 'm', a.textContent === b.name || a.textContent === b.number]})()""")
+            ok(__import__('re').match(r'(Stopped|On hold|Vetoed|Hearing \w+( off)?|Room changed|Said no|Passed|Promised|It is law): \S', words) and named == [True, True], f'{tag}: the one line names what matters most, a bill of ours, by name or number', (words, named))
             if phone: ok(pg.evaluate("(()=>{const s=document.querySelector('.sn-one span'); return s.getClientRects().length === 1 && s.getBoundingClientRect().height < 30})()"), f'{tag}: and keeps to one line', words)
             if not phone:
                 ok(pg.locator('.sn-all').count() == (1 if total > 3 else 0), f'{tag}: "All {total}" only when more than three', total)
@@ -77,7 +78,7 @@ with sync_playwright() as p:
             pg.locator('#wk button[data-to]').first.click(); pg.wait_for_function(f"window.HIPHI_WEEK && window.HIPHI_WEEK.stop === {stop} && " + READY, timeout=90000); pg.wait_for_timeout(2500)
             now = pg.evaluate(SHOWN); ln = pg.evaluate(ROWS)
             ok(not told & set(now), f'{who} stop {stop}: nothing told twice ({len(now)} new)', told & set(now))
-            ok(len(ln) == min(3, len(now)), f'{who} stop {stop}: the lines hold what is new', (ln, now))
+            ok((1 <= len(ln) <= 3) if now else not ln, f'{who} stop {stop}: the lines hold what is new', (ln, now))
             if late: ok(late not in now, f'{who} stop {stop}: the late result was told once', late); late = None
             elif stop == 1:
                 # as if one of last week's had only now come in: it was in no list before
@@ -86,6 +87,55 @@ with sync_playwright() as p:
                 if late: ok(late in pg.evaluate(SHOWN), f'{who}: a result that comes in late, on a day past, is told', late); now = pg.evaluate(SHOWN)
                 else: print('        nothing older to bring in late')
             told |= set(now)
+        pg.context.close()
+    STORE = "(()=>JSON.parse(sessionStorage.getItem('nextup:since:'+window.__nextup.M.meId())))()"
+    def go(pg, stop):
+        pg.locator(f'#wk button[data-to="{stop}"]').click(); pg.wait_for_function(f"window.HIPHI_WEEK && window.HIPHI_WEEK.stop === {stop} && !document.documentElement.dataset.moving && " + READY, timeout=150000); pg.wait_for_timeout(2500)
+    def week(who, size):
+        pg = page(br, who, size, errs, f'{BASE}/nextup-weeks.html?week=2026-02-09&as={who}'); pg.wait_for_function("window.HIPHI_WEEK && " + READY, timeout=90000); pg.wait_for_timeout(2500); return pg
+    for size in ((1440, 900), (375, 812)):
+        w = size[0]
+        # a hearing is told once by its day and time; its room changing after that is a line of its own
+        pg = week('KR', size)
+        hid = pg.evaluate("(()=>{const M=window.__nextup.M; const k=Object.keys(JSON.parse(sessionStorage.getItem('nextup:since:'+M.meId())).shown||{}).find(k=>k.includes('|hearing|')); if (!k) return null; const [n,,when]=k.split('|'); const h=M.state().hearings.find(h=>h.bills.includes(n) && !h.cancelled && `${M.date(h.at)}, ${M.time(h.at)}`===when); window.__t={n, when, h:h.id}; return h.id})()")
+        ok(bool(hid), f'{w}: a posted hearing is in the list to try with')
+        before = set(pg.evaluate(STORE)['shown'])
+        pg.evaluate("(()=>{const {M,APP}=window.__nextup, h=M.hearing(window.__t.h); h.was = {at: h.at - 24, room: h.room}; APP.draw()})()"); pg.wait_for_timeout(500)
+        ok(set(pg.evaluate(STORE)['shown']) == before, f'{w}: the same day and time under another heading is not news again', set(pg.evaluate(STORE)['shown']) - before)
+        pg.evaluate("""(()=>{const {M,APP}=window.__nextup, h=M.hearing(window.__t.h), k='nextup:since:'+M.meId(), v=JSON.parse(sessionStorage.getItem(k)), id=`${window.__t.n}|hearing|${window.__t.when}`;
+          v.told = {...v.told, [id]: [v.shown[id][0], 0, h.room]}; delete v.shown[id]; v.base = [`${h.code}|${h.rows[0].scheduled_at}~${h.room}`]; sessionStorage.setItem(k, JSON.stringify(v)); h.was = null; APP.draw()})()"""); pg.wait_for_timeout(500)
+        ok(not any('|room|' in x or x == 'none' for x in pg.evaluate(STORE)['shown']) and not any(x.startswith(pg.evaluate("window.__t.n") + '|hearing|') for x in pg.evaluate(STORE)['shown']), f'{w}: told before, with nothing changed, it stays told')
+        pg.evaluate("(()=>{const {M,APP}=window.__nextup, h=M.hearing(window.__t.h); h.room = 'Conference Room 999'; APP.draw(); APP.verbs.sinceall()})()"); pg.wait_for_timeout(700)
+        rows = [r for r in pg.locator('#leaf .sn-row').all_text_contents() if 'Room changed' in r]; n = pg.evaluate("window.__t.n")
+        ok(rows and all('999' in r for r in rows) and any(n in r for r in rows), f'{w}: a room that changed after it was told is its own line', rows[:2])
+        pg.context.close()
+        # our bills first; the ones we only monitor are one line for each kind of news, which opens
+        pg = week('KR', size); go(pg, 3); go(pg, 6); go(pg, 9)
+        v = pg.evaluate(STORE); st = pg.evaluate("window.HIPHI_WEEK.stops")
+        ok(v['from'] == st[6] and all(t[1] <= 6 for t in v['told'].values()), f'{w}: "Next day" counts from the last stop stood at, and marks nothing on the way', (v['from'] == st[6], sorted({t[1] for t in v['told'].values()})))
+        lab = pg.locator('.sn-one').inner_text() if pg.locator('.sn-one').count() else ''
+        ok('we only monitor' not in lab, f'{w}: the one line does not name the monitored ones', lab)
+        pg.evaluate("window.__nextup.APP.verbs.sinceall()"); pg.wait_for_timeout(700)
+        folds = pg.locator('#leaf .sn-fold summary'); words = folds.all_inner_texts()
+        ok(words and all(__import__('re').match(r'\d+ bills we only monitor ', t) for t in words) and folds.first.bounding_box()['height'] >= 44, f'{w}: monitored bills are one line for each kind of news', words)
+        mon = "(()=>[...document.querySelectorAll('#leaf .sn-row')].filter(r=>r.checkVisibility()).filter(r=>window.__nextup.M.bill(r.dataset.b).position==='m').length)()"
+        hidden = pg.evaluate(mon); folds.first.click(); pg.wait_for_timeout(400)
+        ok(pg.evaluate(mon) > hidden, f'{w}: the line opens', (hidden, pg.evaluate(mon)))
+        first = pg.locator('#leaf .sn-row').first.get_attribute('data-b'); ok(pg.evaluate("n => window.__nextup.M.bill(n).position !== 'm'", first), f'{w}: a bill of ours stands first', first)
+        ok(pg.evaluate("[...document.querySelectorAll('#leaf *')].every(e => e.getBoundingClientRect().right <= innerWidth + 1)"), f'{w}: no sideways scroll in the panel')
+        pg.keyboard.press('Escape'); pg.wait_for_timeout(500)
+        # nothing but monitored ones: then the line says so
+        pg.evaluate("(()=>{const {M,APP}=window.__nextup; M.bills().forEach(b=>{ b.position='m' }); APP.draw()})()"); pg.wait_for_timeout(600)
+        lab = pg.locator('.sn-one').text_content() if pg.locator('.sn-one').count() else ''
+        ok('we only monitor' in lab, f'{w}: with nothing else, the monitored ones are the line', lab)
+        pg.context.close()
+    # the short name where it keeps to one line, the number where not
+    for size in ((1440, 900), (375, 812)):
+        pg = page(br, 'KR', size, errs)
+        fit = lambda name: pg.evaluate("n => { const a = document.querySelector('.sn-named'); a.dataset.name = n; dispatchEvent(new Event('resize')); return new Promise(ok => setTimeout(() => ok([a.textContent, a.dataset.num]), 200)) }", name)
+        if size[0] < 1000:
+            a = fit('Buses'); b = fit('A very long short name that could not possibly stand on one line of a phone screen')
+            ok(a[0] == 'Buses' and b[0] == b[1], f'{size[0]}: the short name where it fits, else the number', (a, b))
         pg.context.close()
     ok(not errs, 'no script error', errs[:3]); br.close()
 print(f'{sum(res)}/{len(res)} passed'); sys.exit(0 if all(res) else 1)

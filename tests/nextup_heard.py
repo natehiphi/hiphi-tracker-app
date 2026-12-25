@@ -1,7 +1,9 @@
 # The page for a hearing (R-438): the button in the hearing's panel, the page on a phone and a laptop, "What did you hear?" kept and saved and taken back,
 # a hearing with many of our bills, one with only monitored ones, and an address that leads nowhere.
 #   python3 tests/nextup_heard.py [base] [--shots=folder]     base defaults to http://127.0.0.1:8833
-import sys
+import sys, pathlib, datetime, time
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+from fake_supa import install
 from playwright.sync_api import sync_playwright
 BASE = next((a for a in sys.argv[1:] if not a.startswith('--')), 'http://127.0.0.1:8833').rstrip('/')
 SHOTS = next((a.split('=', 1)[1] for a in sys.argv[1:] if a.startswith('--shots=')), None)
@@ -107,5 +109,84 @@ with sync_playwright() as p:
     off = pg.evaluate("(()=>window.__nextup.M.state().hearings.find(h=>h.cancelled).id)()")
     pg.evaluate("id => window.__nextup.APP.verbs.athearing(id)", off); pg.wait_for_timeout(800)
     ok('called off' in text(pg), 'a hearing that was called off says so at the top', text(pg)[:200]); shot(pg, '375-called-off'); pg.context.close()
+    # testimony filed with the same committee for an earlier day is said; a job still open for it next; only then "nobody"
+    for size in ((1440, 900), (375, 812)):
+        w = size[0]; pg = page(br, 'KR', size, errs); pg.goto(f'{BASE}/nextup-weeks.html?week=2026-03-02&as=KR'); pg.wait_for_function("window.HIPHI_WEEK && " + READY, timeout=90000); pg.wait_for_timeout(2500)
+        for stop in (3, 6):
+            pg.locator(f'#wk button[data-to="{stop}"]').click(); pg.wait_for_function(f"window.HIPHI_WEEK && window.HIPHI_WEEK.stop === {stop} && !document.documentElement.dataset.moving && " + READY, timeout=150000); pg.wait_for_timeout(2500)
+        hid = pg.evaluate("(()=>{const M=window.__nextup.M; return M.state().hearings.find(h=>h.bills.includes('HB 2306') && Math.abs(M.dayOf(h.at))<1).id})()")
+        pg.evaluate("id => window.__nextup.APP.verbs.athearing(id)", hid); pg.wait_for_timeout(900)
+        for n in ('HB 2306', 'HB 2049', 'HB 2007'):
+            s = text(pg, f'#v-hearing .hd-bill[data-bill="{n}"]')
+            ok('Testimony filed by you for Tue 3 March. Read it' in s and 'Nobody writes' not in s, f'{w}: {n}, decided today, says what was filed for 3 March', s[:200])
+        ok('For decision only' in text(pg, '.hd-bill[data-bill="HB 2306"]') and 'For decision only' not in text(pg, '.hd-head'), f'{w}: a mixed sitting says "For decision only" bill by bill')
+        shot(pg, f'{w}-filed-earlier')
+        pg.evaluate("id => { const {M,APP}=window.__nextup, h=M.hearing(id), b=M.bill('HB 2306'); h.rows.filter(r=>r.bill_id===b.raw.id).forEach(r=>{ r.committee='XYZ' }); APP.draw() }", hid); pg.wait_for_timeout(500)
+        ok('Nobody writes testimony for it yet' in text(pg, '.hd-bill[data-bill="HB 2306"]'), f'{w}: another committee: only then "nobody"')
+        pg.context.close()
+        # a job still open for the same committee, on a row that is not this one
+        pg = page(br, 'KV', size, errs)
+        found = pg.evaluate("""(()=>{const {M,APP}=window.__nextup; for (const h of M.state().hearings.filter(h=>!h.cancelled && h.at > M.now())) for (const n of h.bills) { const b=M.bill(n), ids=h.rows.filter(r=>r.bill_id===b.raw.id).map(r=>r.id);
+          if (b.position!=='m' && !b.past.some(p=>ids.includes(p.h?.id)) && M.jobsFor(n).some(j=>!j.done && /^(write|fix|approve|second|file|late|check)$/.test(j.kind) && ids.includes(j.h?.id)) && !b.past.some(p=>h.rows.some(r=>r.committee===p[0]))) { APP.verbs.athearing(h.id); return [h.id, n] } } return null})()"""); pg.wait_for_timeout(900)
+        ok(bool(found), f'{w}: a bill with testimony to do, to try with')
+        if found:
+            sel = f'#v-hearing .hd-bill[data-bill="{found[1]}"] > h2 ~ p:nth-of-type(2)'; was = text(pg, sel)
+            pg.evaluate("a => { const {M,APP}=window.__nextup, h=M.hearing(a[0]), b=M.bill(a[1]); h.rows.filter(r=>r.bill_id===b.raw.id).forEach(r=>{ r.id='another-day' }); APP.draw() }", found); pg.wait_for_timeout(500)
+            ok(text(pg, sel) == was and 'Nobody writes' not in was, f'{w}: the job for the same committee is said', (was, text(pg, sel)))
+        pg.context.close()
+
+    # who a message reaches, by the database's rule, on the real code path against the stand-in (the hearing page's switch turned on for the test)
+    MARCH = datetime.datetime(2026, 3, 16, 19, 0)
+    ISO = lambda d: d.strftime('%Y-%m-%dT%H:%M:%S.000Z')
+    for size in ((1440, 900), (375, 812)):
+        w, ht = size; c = br.new_context(viewport={'width': w, 'height': ht}, has_touch=w < 1000, is_mobile=w < 1000); pg = c.new_page(); errs2 = []
+        pg.on('pageerror', lambda e: errs2.append(str(e))); pg.clock.install(time=MARCH.replace(tzinfo=datetime.timezone.utc))
+        rec = install(c, me_email='nate@example.test'); rec.shift = MARCH.replace(tzinfo=datetime.timezone.utc).timestamp() - time.time()
+        d = rec.data; A = {a['initials']: a for a in d['advocates']}; me = rec.me['id']
+        bills = [b for b in d['bills'] if b.get('tracked') and b['bill_number'].startswith('HB') and b.get('nickname') and b.get('stage') not in ('dead', 'vetoed', 'enacted', 'governor', 'conference')]
+        b = bills[0]; b['position'] = 'support'; mon = bills[1]; mon['position'] = 'monitor'
+        for x in (b, mon):
+            d['bill_assignments'][:] = [a for a in d['bill_assignments'] if a['bill_id'] != x['id']] + [{'bill_id': x['id'], 'advocate_id': A['KR']['id']}]
+            d['bill_issues'][:] = [r for r in d['bill_issues'] if r['bill_id'] != x['id']]
+            d['hearings'].append({'id': f'00000000-0000-4000-8000-0000000{x["bill_number"][2:]:0>5}', 'bill_id': x['id'], 'committee': 'HLT', 'scheduled_at': ISO(MARCH + datetime.timedelta(days=1)), 'room': 'Conference Room 325', 'description': 'x', 'status': 'scheduled',
+                'testimony_deadline': ISO(MARCH), 'notice_url': '', 'stream_url': None, 'stream_auto_url': None, 'notice_posted_at': ISO(MARCH), 'source': 'capitol'})
+        issue = d['issues'][0]; issue['owner_id'] = A['LR']['id']; issue['archived_at'] = None; d['bill_issues'].append({'bill_id': b['id'], 'issue_id': issue['id']})
+        d.setdefault('bill_follows', []).append({'bill_id': b['id'], 'advocate_id': A['SY']['id']}); d.setdefault('bill_mutes', []).append({'bill_id': b['id'], 'advocate_id': A['SY']['id'], 'unmuted_at': None})
+        d.setdefault('bill_messages', [])[:] = [m for m in d.get('bill_messages', []) if m['bill_id'] not in (b['id'], mon['id'])]
+        for a in d['advocates']: a['prefs'] = {}; a['slack_dm'] = True
+        pg.route('**/nextup/soon.js', lambda r: r.fulfill(content_type='text/javascript', body='export const soon = { path: true, order: true, since: true, hearing: true };'))
+        pg.goto(BASE + '/nextup.html'); pg.wait_for_function(READY, timeout=60000); pg.wait_for_timeout(1500)
+        N = lambda x: x['bill_number'][:2] + ' ' + x['bill_number'][2:]; n, m = N(b), N(mon)
+        def openh(x):
+            pg.evaluate("n => window.__nextup.APP.verbs.athearing(window.__nextup.M.hearingsOf(n)[0].id)", x); pg.wait_for_timeout(800)
+        def line(): return ' '.join(pg.inner_text(f'#v-hearing .hd-bill[data-bill="{cur}"] .p-reach').split())
+        def btn(): return pg.locator(f'#v-hearing .hd-bill[data-bill="{cur}"] [data-do=heardsave]').inner_text().strip()
+        def box(t): pg.locator(f'#v-hearing .hd-bill[data-bill="{cur}"] textarea').fill(t); pg.wait_for_timeout(200)
+        def alerts(ini, on):
+            pg.evaluate("a => { const {M,APP}=window.__nextup; return import('/staff6/data.js').then(x => { x.S.advocates.find(v=>v.initials===a[0]).prefs = a[1] ? {} : {workflow:{chat:false}}; APP.draw() }) }", [ini, on]); pg.wait_for_timeout(400)
+        cur = n; openh(n)
+        l = line(); ok('Kris' in l and 'Lauren' in l and btn() == 'Save and tell 3 people', f'{w}: lead with alerts on, a follower and the issue\'s owner are named', (l, btn()))
+        ok('Somebody who muted this bill gets it only if you name them' in l, f'{w}: a follower who muted: the line stays true (others\' mutes are not loaded here)', l)
+        alerts('KR', False); l = line(); ok('Kris has alerts for messages off.' in l and 'to Kris' not in l and btn() == 'Save and tell Lauren and Saya' or btn() == 'Save and tell Saya and Lauren', f'{w}: lead with alerts off is left out, and it is said', (l, btn()))
+        shot(pg, f'{w}-alerts-off')
+        pg.evaluate("() => import('/staff6/data.js').then(x => { x.S.advocates.find(v=>v.initials==='KR').prefs = {route:{chat:[]}}; window.__nextup.APP.draw() })"); pg.wait_for_timeout(400)
+        ok('Kris has alerts for messages off.' in line(), f'{w}: the newer setting turns them off too', line())
+        box('Full room. @Kris'); ok('Kris has alerts for messages off.' in line() and 'Kris' not in btn(), f'{w}: a name typed whose alerts are off is not promised', (line(), btn()))
+        pg.locator(f'#v-hearing .hd-bill[data-bill="{n}"] [data-do=heardsave]').click(); pg.wait_for_timeout(1500); s = text(pg, 'body')
+        ok(f'Saved on {n}. Told ' in s and 'Kris has alerts for messages off.' in s and 'Told Kris' not in s, f'{w}: the bar after saving says who was told and who was not', s[-260:])
+        alerts('KR', True)
+        cur = m; openh(m)
+        if pg.locator(f'#v-hearing .hd-bill[data-bill="{m}"]').count() == 0:
+            pg.evaluate("n => window.__nextup.APP.leaf('told', n)", m); pg.wait_for_timeout(700); SAY, SEND = '#leaf .p-say .p-reach', '#leaf .p-say textarea'
+        rl = lambda: ' '.join(pg.inner_text(SAY).split())
+        ok('We only monitor this bill, so nobody is told unless you name them with @.' == rl(), f'{w}: monitored bill, no name: nobody', rl())
+        pg.locator(SEND).fill('@Kris look'); pg.wait_for_timeout(200); ok('to Kris' in rl() and 'Lauren' not in rl(), f'{w}: monitored bill with a name: that person only', rl())
+        pg.locator(SEND).fill('look'); pg.wait_for_timeout(200); ok('nobody is told' in rl(), f'{w}: a name taken out again is gone from the line', rl()); shot(pg, f'{w}-monitor-box')
+        pg.keyboard.press('Escape'); pg.wait_for_timeout(300); pg.evaluate("n => window.__nextup.APP.leaf('told', n)", n); pg.wait_for_timeout(700)
+        ok('Kris' in rl() and 'Lauren' in rl() and 'Saya' in rl(), f'{w}: the message box on the bill says the same people', rl()); shot(pg, f'{w}-bill-box')
+        pg.keyboard.press('Escape'); pg.wait_for_timeout(300)
+        pg.evaluate("n => import('/staff6/data.js').then(x => { const {M,APP}=window.__nextup, b=M.bill(n); b.leads=[]; b.followers=[]; x.S.billIssues=[]; M.state().messages.length=0; APP.leaf('told', n) })", n); pg.wait_for_timeout(700)
+        ok(rl() == 'Nobody else gets this yet. Name someone with @ and it goes to them by Slack or email.', f'{w}: nobody', rl())
+        ok(not errs2, f'{w}: no script error on the live path', errs2[:3]); c.close()
     ok(not errs, 'no script error', errs[:3]); br.close()
 print(f'{sum(res)}/{len(res)} passed'); sys.exit(0 if all(res) else 1)

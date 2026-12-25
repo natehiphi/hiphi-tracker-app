@@ -8,6 +8,7 @@ import { outcome } from './road.js';
 import { can } from './can.js';
 import { typed, store, saveStore, mine } from './keep.js';
 import * as F from './fetched.js';
+import { reach, reachWords as say } from './reach.js';
 const { esc, does, line } = K;
 const $ = (s, r) => (r || document).querySelector(s), $$ = (s, r) => [...(r || document).querySelectorAll(s)];
 // What is typed in any box here is kept until it is saved, also through a reload and a lost sign-in (keep.js).
@@ -285,11 +286,9 @@ place('legislator', id => {
 // The messages on one bill, oldest first as people talk, and the box to answer. Names after @ stand out; your own last one can be taken back.
 const atNames = t => esc(t).replace(new RegExp(`@(${M.people().join('|')})\\b`, 'gi'), m => `<b>${m}</b>`);
 const talkOf = (n, few) => { const l = M.talk(n), show = few && l.length > few ? l.slice(-few) : l; return `${l.length ? `<ol class="p-tell">${show.map(t => `<li class="${t.who === M.me() ? 'own' : ''}"><p class="p-by">${esc(M.saidBy(t))}</p><p>${atNames(t.text)}</p>${t.who === M.me() ? `<button type="button" class="p-back" ${does('untell', t.id)}>Take it back</button>` : ''}</li>`).join('')}</ol>` : ''}`; };
-// Who a message reaches, said before it is sent: the database sends it by Slack (else email) to the leads, the followers,
-// whoever wrote here in the last 30 days and anybody named with @ (migration 052, queue_message_dms).
-const reached = n => { const b = M.bill(n), me = M.me(); return [...new Set([...b.leads, ...b.followers, ...M.talk(n).filter(t => M.now() - t.at < 30 * 24).map(t => t.who), ...M.namedIn(drafts['say:' + n] || '')])].filter(p => p !== me && p !== 'Someone'); };
-const reachWords = n => { const l = reached(n);
-  return l.length ? `Goes by Slack or email to ${M.list(l)}, and anyone you name with @.` : 'Nobody else gets this yet. Name someone with @ and it goes to them by Slack or email.'; };
+// Who a message reaches, said before it is sent: the database's own rule, the same for the page of a hearing (reach.js).
+const reached = n => reach(n, drafts['say:' + n] || '').gets;
+const reachWords = n => say(reach(n, drafts['say:' + n] || ''));
 // The names offered after @, for this box and the one on the page for a hearing (heard.js): the bill's own people first, then everybody.
 const whoRow = (n, v, press) => { const b = M.bill(n), l = [...new Set(b.leads.concat(b.followers, M.talk(n).map(t => t.who), M.people()))].filter(p => p !== M.me()), named = M.namedIn(v), part = (v.match(/@(\w*)$/) || [])[1], all = l.filter(p => part ? p.toLowerCase().startsWith(part.toLowerCase()) : !named.includes(p)); return `<div class="p-who" role="group" aria-label="Name someone">${all.map(p => `<button type="button" ${press(p)}>@${esc(p)}</button>`).join('')}</div>`; };
 const sayBox = n => { const k = 'say:' + n, v = drafts[k] || ''; return `<div class="p-add p-say"><textarea rows="2" data-draft="${esc(k)}" aria-label="A message to the team on this bill" placeholder="Tell the team">${esc(v)}</textarea><div class="p-send">${whoRow(n, v, p => does('naming', n, p))}<button type="button" class="btn small main" ${does('tell', n)}>Send</button></div><p class="p-reach">${esc(reachWords(n))}</p></div>`; };

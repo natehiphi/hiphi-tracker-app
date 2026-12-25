@@ -16,19 +16,21 @@ const { esc, does, line } = K, AWAY = 3 * 36e5, MOST = 7 * 864e5, WEEKDAY = { Su
 // then (known) and at the visit before (base). A hearing that is called off has no time of its own in the data: that it was on the calendar at your last visit is how it is told.
 // And what has been told, because the Capitol's lines carry only a date: this visit's list (shown) and earlier visits' (told), each as { bill|head|what: [its day, the stop] }.
 const box = () => DEMO ? sessionStorage : localStorage, key = () => `nextup:since:${M.meId()}`;
+// While a practice week moves by itself nobody is looking: nothing is kept, so the news still counts from the last stop the person really stood at.
+const moving = () => document.documentElement.dataset.moving === '1';
 const read = () => { try { return JSON.parse(box().getItem(key()) || 'null') || {}; } catch { return {}; } };
-const write = v => { try { box().setItem(key(), JSON.stringify(v)); } catch { /* a full or blocked store: kept for this visit only */ } };
+const write = v => { if (moving()) return; try { box().setItem(key(), JSON.stringify(v)); } catch { /* a full or blocked store: kept for this visit only */ } };
 const cares = n => { const b = M.bill(n); return !!b && M.yoursBill(b); };
 const rowOf = (h, n) => h.rows.find(r => r.bill_id === M.bill(n).raw.id) || h.rows[0], mark = h => `${h.code}|${h.rows[0].scheduled_at}`;
-const onCalendar = () => M.hearings().filter(h => h.bills.some(cares)).map(mark);
+const onCalendar = () => M.hearings().filter(h => h.bills.some(cares)).map(h => `${mark(h)}~${h.room || ''}`), rooms = l => new Map((l || []).map(s => s.split('~')));
 const now = () => DEMO ? time.toMs(M.now()) : Date.now(), inView = () => document.visibilityState === 'visible';
 // Older than the lines ever reach back: it cannot come up again, so it need not be kept.
 const recent = (told, keep = () => true) => Object.fromEntries(Object.entries(told).filter(([, [day, stop]]) => day >= time.toMs((M.dayOf(M.now()) - 7) * 24) && keep(stop)));
 function visit() {
   const v = read(), week = window.HIPHI_WEEK;
   if (week) {        // the practice weeks: since the stop before this one. Going back a stop, what was told there or later has not been told yet.
-    if (v.stop !== week.stop) { const told = recent({ ...v.told, ...v.shown }, s => s < week.stop); Object.assign(v, { stop: week.stop, told, shown: {}, base: week.stop ? v.hist?.[week.stop - 1] ?? v.known : [], read: false }); }
-    v.from = week.stop ? week.stops[week.stop - 1] : time.toMs((M.dayOf(M.now()) - 1) * 24);
+    if (v.stop !== week.stop) { const told = recent({ ...v.told, ...v.shown }, s => s < week.stop), last = v.stop < week.stop ? v.stop : week.stop - 1; Object.assign(v, { stop: week.stop, last, told, shown: {}, base: week.stop ? v.hist?.[last] ?? v.known : [], read: false }); }
+    v.from = week.stop ? week.stops[v.last ?? week.stop - 1] : time.toMs((M.dayOf(M.now()) - 1) * 24);
   } else if (DEMO) v.from = time.toMs(time.dayT('2026-03-13', 15));      // the practice day never changes: since Friday at 3
   else if (v.seen && Date.now() - v.seen >= AWAY) { Object.assign(v, { from: v.seen, base: v.known, told: recent({ ...v.told, ...v.shown }), shown: {}, read: false }); if (inView()) F.forgetAll('week:-7:1:'); }      // the Capitol's lines are read again
   if (inView()) { v.seen = Date.now(); if (M.bills().length) { v.known = onCalendar(); if (week) v.hist = { ...v.hist, [week.stop]: v.known }; } }
@@ -45,23 +47,30 @@ function since() {
   const from = v.from ? time.toT(Math.max(v.from, now() - MOST)) : M.now(), first = sample ? Math.max(-7, M.dayOf(from)) : -7;
   const x = happened(cares, first, 1); if (x.state === 'wait') return null;
   const list = x.list.filter(e => !e.mate).map(e => ({ day: M.dayOf(e.at), bill: e.bill, rank: rankOf(e), head: e.head, what: e.what || '' }));
-  const put = (day, bill, rank, head, what, short) => list.push({ day, bill, rank, head, what, short });
-  const when = h => `${M.date(h.at)}, ${M.time(h.at)}`, base = new Set(v.base || []);
+  const put = (day, bill, rank, head, what, short, more) => list.push({ day, bill, rank, head, what, short, ...more });
+  const when = h => `${M.date(h.at)}, ${M.time(h.at)}`, base = rooms(v.base);
   M.state().hearings.forEach(h => h.bills.filter(cares).forEach(n => {
     const r = rowOf(h, n), posted = r.notice_posted_at ? time.toT(r.notice_posted_at) : null;
     if (h.cancelled) { if (base.has(mark(h))) put(null, n, 1, 'Hearing called off', `It was set for ${when(h)}`); return; }
     if (h.at <= M.now()) {        // a result that its hearing carries: the Capitol's line for it is left out above, so it is said here
       const o = M.dayOf(h.at) >= first && outcome(h, n); if (!o) return; const held = o.startsWith('Put on hold');
       put(M.dayOf(h.at), n, held ? 0 : 3, held ? 'On hold' : 'Passed', `${M.stopName(h.by)}${o.replace(/^(Put on hold|Passed with changes|Passed)/, '')}${o.includes('with changes') ? ', with changes' : ''}`);
-    } else if (posted != null && (sample ? posted >= from && !base.has(mark(h)) : M.dayOf(posted) >= first)) put(M.dayOf(posted), n, h.was ? 1 : 4, h.was ? 'Hearing moved' : 'Hearing posted', `${h.was ? 'Now ' : ''}${when(h)}, ${M.roomSay(h)}`, `${h.was ? 'Hearing moved to' : 'Hearing'} ${M.date(h.at).replace(/ /g, '\u00a0')}`);
+      return;
+    }
+    // A hearing is told once, by its day and time: not again because the line now says "moved", "Now" or another room. Its room changing after that is news of its own.
+    const id = `${n}|hearing|${when(h)}`, room = h.room || '', told = v.told?.[`${n}|room|${when(h)}`]?.[2] ?? v.told?.[id]?.[2] ?? base.get(mark(h));
+    if (told != null && told !== room) put(0, n, 1, 'Room changed', `${when(h)}, now ${M.roomSay(h)}`, null, { key: `${n}|room|${when(h)}`, room });
+    if (posted != null && (sample ? posted >= from && !base.has(mark(h)) : M.dayOf(posted) >= first)) put(M.dayOf(posted), n, h.was ? 1 : 4, h.was ? 'Hearing moved' : 'Hearing posted', `${h.was ? 'Now ' : ''}${when(h)}, ${M.roomSay(h)}`, `${h.was ? 'Hearing moved to' : 'Hearing'} ${M.date(h.at).replace(/ /g, '\u00a0')}`, { key: id, room });
   }));
-  const seen = new Set(), k = e => `${e.bill}|${e.head}|${e.what}`;
-  let out = list.filter(e => !seen.has(k(e)) && seen.add(k(e))).sort((a, b) => a.rank - b.rank || (b.day ?? 0) - (a.day ?? 0));
+  const seen = new Set(), k = e => e.key || `${e.bill}|${e.head}|${e.what}`;
+  // Our bills first (a side chosen), then those with none yet, then the ones we only monitor; within each, what matters most.
+  const side = e => { const p = M.bill(e.bill).position; return p === 'm' ? 2 : p == null ? 1 : 0; };
+  let out = list.filter(e => !seen.has(k(e)) && seen.add(k(e))).sort((a, b) => side(a) - side(b) || a.rank - b.rank || (b.day ?? 0) - (a.day ?? 0));
   if (!sample) {
-    const kept = e => [time.toMs((e.day ?? 0) * 24), window.HIPHI_WEEK?.stop ?? 0], old = e => e.day != null && (!v.from || e.day < M.dayOf(from));
+    const kept = e => [time.toMs((e.day ?? 0) * 24), window.HIPHI_WEEK?.stop ?? 0, ...(e.room != null ? [e.room] : [])], old = e => e.day != null && (!v.from || e.day < M.dayOf(from));
     if (!v.based && x.state === '' && M.bills().length) { v.based = true; v.told = { ...v.told, ...Object.fromEntries(out.filter(old).map(e => [k(e), [kept(e)[0], -1]])) }; }
-    out = out.filter(e => !v.told?.[k(e)] && (v.based || !old(e)));
-    if (v.from && inView()) out.forEach(e => { v.shown = { ...v.shown, [k(e)]: v.shown?.[k(e)] || kept(e) }; });      // in the list, or only in the count: it has been told
+    out = out.filter(e => (e.head === 'Room changed' ? v.told?.[e.key]?.[2] !== e.room : !v.told?.[k(e)]) && (v.based || !old(e)));
+    if (v.from && inView()) out.forEach(e => { v.shown = { ...v.shown, [k(e)]: [...(v.shown?.[k(e)] || kept(e)).slice(0, 2), ...kept(e).slice(2)] }; });      // in the list, or only in the count: it has been told
     write(v);
   }
   if (!v.from) return null;
@@ -69,15 +78,29 @@ function since() {
   return { list: out, word, read: !!v.read, state: x.state };
 }
 // ---------- on Next Up ----------
+// The bills we only monitor do not stand in the way: each kind of news about them is one line that opens.
+const WATCHED = { Stopped: n => `${n} stopped`, 'On hold': n => `${n} ${n === 1 ? 'was' : 'were'} put on hold`, Vetoed: n => `${n} ${n === 1 ? 'was' : 'were'} vetoed`, Passed: n => `${n} passed`, 'It is law': n => `${n} became law`,
+  'Hearing posted': n => `${n} ${n === 1 ? 'has' : 'have'} a hearing posted`, 'Hearing moved': n => `${n} had a hearing moved`, 'Hearing called off': n => `${n} had a hearing called off`, 'Room changed': n => `${n} had a room change`, 'Said no': n => `${n} had a chair say no`, Promised: n => `${n} got a chair's promise` };
+const watched = e => M.bill(e.bill).position === 'm';
+function folded(list) { const g = new Map(); list.filter(watched).forEach(e => g.set(e.head, [...(g.get(e.head) || []), e]));
+  return [...g].map(([head, l]) => ({ head, l, words: (WATCHED[head] || (n => `${n}: ${head.toLowerCase()}`))(l.length).replace(/^(\d+)/, `$1 ${l.length === 1 ? 'bill' : 'bills'} we only monitor`) })); }
 // News, not work: quiet type, no filled block, no count in red. In the margin three lines; where there is no room, and on the phone, one.
 export const sinceBox = () => {
   const x = soon.since && since(); if (!x || !x.list.length) return '';
   requestAnimationFrame(fitWord);
-  const [top, ...rest] = x.list;      // the one line names what matters most
-  return `<section class="sn${x.read ? ' sn-read' : ''}" aria-label="${esc(x.word)}, your bills"><h2>${esc(x.word)}</h2><ul>${x.list.slice(0, 3).map(e => `<li><button type="button" class="sn-line" ${does('leaf', 'bill', e.bill)}><b>${esc(e.short || e.head)}</b> <span>${esc(M.bill(e.bill).name)}</span> <span class="sn-num">${esc(e.bill)}</span></button></li>`).join('')}</ul>${x.list.length > 3 ? `<button type="button" class="sn-all" ${does('sinceall')}>All ${x.list.length}<span class="sr"> ${esc(x.word.replace(/^S/, 's'))}</span></button>` : ''}<button type="button" class="sn-one" ${does('sinceall')}><span>${esc(`${top.head}: ${top.bill}${rest.length ? `, and ${rest.length} more` : ''}`)}</span> <span class="sn-when">${esc(x.word.replace(/^S/, 's'))}</span></button></section>`;
+  const ours = x.list.filter(e => !watched(e)), rest = folded(x.list), top = ours[0], more = x.list.length - (top ? 1 : rest[0].l.length);      // the one line names what matters most, of ours
+  const rows = ours.slice(0, 3).map(e => `<li><button type="button" class="sn-line" ${does('leaf', 'bill', e.bill)}><b>${esc(e.short || e.head)}</b> <span>${esc(M.bill(e.bill).name)}</span> <span class="sn-num">${esc(e.bill)}</span></button></li>`)
+    .concat(rest.slice(0, 3 - Math.min(3, ours.length)).map(g => `<li><button type="button" class="sn-line sn-watch" ${does('sinceall')}><span>${esc(g.words)}</span></button></li>`));
+  const first = top ? `${esc(top.head)}: <span class="sn-named" data-num="${esc(top.bill)}">${esc(M.bill(top.bill).name)}</span>` : esc(rest[0].words);
+  return `<section class="sn${x.read ? ' sn-read' : ''}" aria-label="${esc(x.word)}, your bills"><h2>${esc(x.word)}</h2><ul>${rows.join('')}</ul>${ours.length > 3 || rest.length > 3 - Math.min(3, ours.length) ? `<button type="button" class="sn-all" ${does('sinceall')}>All ${x.list.length}<span class="sr"> ${esc(x.word.replace(/^S/, 's'))}</span></button>` : ''}<button type="button" class="sn-one" ${does('sinceall')}><span>${first}${more ? `, and ${more} more` : ''}</span> <span class="sn-when">${esc(x.word.replace(/^S/, 's'))}</span></button></section>`;
 };
-// "since yesterday" stays only where it fits on the same line; otherwise the panel's title says it.
-function fitWord() { document.querySelectorAll('.sn-when').forEach(w => { w.hidden = false; const a = w.previousElementSibling; if (w.getClientRects().length && (w.offsetTop > a.offsetTop + 4 || a.getClientRects().length > 1)) w.hidden = true; }); }
+// The one line names the bill by its short name where that keeps to one line, else by its number. "since yesterday" stays only where it fits beside it; otherwise the panel's title says it.
+function fitWord() {
+  const wraps = el => el.getBoundingClientRect().height > 1.5 * parseFloat(getComputedStyle(el).lineHeight || 20);
+  document.querySelectorAll('.sn-one').forEach(one => { if (!one.getClientRects().length) return; const w = one.querySelector('.sn-when'), a = w.previousElementSibling, name = a.querySelector('.sn-named');
+    w.hidden = true; if (name) { name.dataset.name ??= name.textContent; name.textContent = name.dataset.name; if (wraps(a)) name.textContent = name.dataset.num; }
+    w.hidden = false; if (w.offsetTop > a.offsetTop + 4 || wraps(a)) w.hidden = true; });
+}
 addEventListener('resize', () => requestAnimationFrame(fitWord));
 /** the margin has no room, or a teammate's late testimony stands there: one line */
 export function fitSince(side) {
@@ -91,9 +114,11 @@ export function fitSince(side) {
 if (soon.since) {
   APP.places.since = () => {
     const x = since(); if (!x || !x.list.length) return { title: 'Nothing new', tone: 'none', sub: 'Nothing has happened to your bills since your last visit.', html: '' };
-    const days = [...new Set(x.list.map(e => e.day))].sort((a, b) => (b ?? 1) - (a ?? 1)), head = d => d == null ? 'Called off' : d === 0 ? 'Today' : d === -1 ? 'Yesterday' : M.date(d * 24);
+    const ours = x.list.filter(e => !watched(e)), days = [...new Set(ours.map(e => e.day))].sort((a, b) => (b ?? 1) - (a ?? 1)), head = d => d == null ? 'Called off' : d === 0 ? 'Today' : d === -1 ? 'Yesterday' : M.date(d * 24);
+    const row = e => `<button type="button" class="sn-row" ${does('leaf', 'bill', e.bill)}><b>${esc(e.head)}</b><span class="sn-name">${K.named(e.bill)}</span>${e.what ? `<span class="sn-what">${esc(e.what)}</span>` : ''}${line('next', 24)}</button>`;
+    const rest = folded(x.list).map(g => g.l.length === 1 ? `<div class="sn-list">${row(g.l[0])}</div>` : `<details class="sn-fold"><summary>${esc(g.words)}${line('down', 24)}</summary><div class="sn-list">${g.l.map(row).join('')}</div></details>`).join('');
     return { title: esc(x.word), tone: 'none', sub: `${x.list.length} ${x.list.length === 1 ? 'thing' : 'things'} on your bills`,
-      html: `${x.state === 'fail' ? '<p class="sn-unread">Some of what the Capitol did could not be read just now.</p>' : ''}${days.map(d => `<h2 class="p-h">${head(d)}</h2><div class="sn-list">${x.list.filter(e => e.day === d).map(e => `<button type="button" class="sn-row" ${does('leaf', 'bill', e.bill)}><b>${esc(e.head)}</b><span class="sn-name">${K.named(e.bill)}</span>${e.what ? `<span class="sn-what">${esc(e.what)}</span>` : ''}${line('next', 24)}</button>`).join('')}</div>`).join('')}` };
+      html: `${x.state === 'fail' ? '<p class="sn-unread">Some of what the Capitol did could not be read just now.</p>' : ''}${days.map(d => `<h2 class="p-h">${head(d)}</h2><div class="sn-list">${ours.filter(e => e.day === d).map(row).join('')}</div>`).join('')}${rest ? `<h2 class="p-h">We only monitor</h2>${rest}` : ''}` };
   };
   APP.verbs.sinceall = () => { const v = visit(); v.read = true; write(v); APP.leaf('since'); APP.redraw(); };
   // A page left open over night begins a new visit when somebody comes back to it.

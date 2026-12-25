@@ -1,7 +1,8 @@
 // Next Up: how a teammate is reached, and the words Staff v6 writes on a bill. No drawing, nothing saved.
 import { S, DEMO } from '../staff6/data.js';
 import { codesOf } from '../staff6/model.js';
-import { idOf } from './build.js';
+import { idOf, active } from './build.js';
+import * as M from './m.js';
 
 // Where one kind of alert reaches a person: what they ticked (advocates.prefs.route, 199), else the older switches (workflow, slack_dm).
 // key: the tracker's own name for the kind; old: the older switch that turned it off.
@@ -10,6 +11,31 @@ const places = (a, key, old) => { const r = a?.prefs?.route?.[key]; return Array
 const unsure = a => (!!a?.slack_checked_at && !a.slack_user_id) || S.slackCfg?.workflow_dm === false;
 /** how(name, 'chat') -> 'on Slack', 'by email', 'by Slack or email' when it is not sure, or '' when they have turned that alert off */
 export const how = (who, key, old) => { if (DEMO) return 'on Slack'; const a = (S.advocates || []).find(x => x.id === idOf(who)), l = places(a, key, old); return l.includes('slack') ? unsure(a) ? 'by Slack or email' : 'on Slack' : l.includes('email') ? 'by email' : ''; };
+
+// Who a message on a bill reaches, by the database's own rule (queue_message_dms, migration 210; issue_people, 195): the leads, the followers, the owner, helpers
+// and followers of its issues, and whoever wrote there in the last 30 days; none of these on a bill we only monitor; and always anybody named with @. Never the
+// writer, never somebody whose alerts for messages are off. A muted bill is left out too, but only your own mutes are loaded here, so the words say it instead.
+/** -> { gets, off (left out: alerts off), monitor, mutable (somebody gets it who is not named, so may have muted it) } */
+export function reach(n, typed = '') {
+  const b = M.bill(n), me = M.me(), monitor = b.position === 'm', named = M.namedIn(typed);
+  const issues = (S.billIssues || []).filter(x => x.bill_id === b.raw.id).map(x => (S.issues || []).find(i => i.id === x.issue_id)).filter(i => i && !i.archived_at);
+  const theirs = issues.flatMap(i => [i.owner_id, ...(S.issueHelpers || []).filter(h => h.issue_id === i.id).map(h => h.advocate_id), ...(S.issueFollowers?.[i.id] || [])]).filter(Boolean).map(M.nameOfId);
+  const writers = M.talk(n).filter(t => M.now() - t.at < 30 * 24).map(t => t.who);
+  const all = [...new Set([...(monitor ? [] : [...b.leads, ...b.followers, ...theirs, ...writers]), ...named])].filter(p => p !== me && p !== 'Someone' && active(idOf(p)));
+  // The practice copy takes everybody's alerts as on. The database reads the older switch first, then what was ticked (how).
+  const on = p => DEMO || (S.advocates || []).find(a => a.id === idOf(p))?.prefs?.workflow?.chat !== false && !!how(p, 'chat');
+  const gets = all.filter(on);
+  return { gets, off: all.filter(p => !on(p)), monitor, mutable: gets.some(p => !named.includes(p)) };
+}
+export const offWords = l => l.length ? `${M.list(l)} ${l.length > 1 ? 'have' : 'has'} alerts for messages off.` : '';
+/** the line by a message box, before anything is sent */
+export function reachWords({ gets, off, monitor, mutable }) {
+  const to = gets.length ? `Goes by Slack or email to ${M.list(gets)}, and anyone you name with @.${mutable ? ' Somebody who muted this bill gets it only if you name them.' : ''}${monitor ? ' We only monitor this bill, so nobody else is told.' : ''}`
+    : monitor && !off.length ? 'We only monitor this bill, so nobody is told unless you name them with @.'
+    : off.length ? 'Nobody gets a message about this. You can name somebody else with @.'
+    : 'Nobody else gets this yet. Name someone with @ and it goes to them by Slack or email.';
+  return [to, offWords(off)].filter(Boolean).join(' ');
+}
 
 // The line "Testimony not filed for the Senate Commerce hearing Mon 3/16" is how both apps know a letter was not filed, so it must be the same to the letter.
 // These are staff6/steps.js's own short names (COMMITTEES) and its own wording (noFileTitle); that file draws screens, so it is not loaded here. tests/nextup_live.py compares the two.
