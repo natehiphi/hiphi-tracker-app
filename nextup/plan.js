@@ -12,8 +12,12 @@ import { S, DEMO } from '../staff6/data.js';
 import { plans, typed, mine, saveMine } from './keep.js';
 import { can, planners } from './can.js';
 import { nameOfId } from './build.js';
-import * as D from './plan-dates.js';
 const { esc, does, line } = K, $ = (s, r) => (r || document).querySelector(s), $$ = (s, r) => [...(r || document).querySelectorAll(s)];
+
+// Dates on picks and the month as a calendar are plan-dates.js. It is fetched for the practice copy alone, and after the first screen: until its table exists the real tracker neither asks for it
+// nor changes. (When it is turned on for everybody: a plain import here, and its name on nextup.html's list.) Until it is here, or when it does not come, D is these and says nothing.
+const none = () => '', NONE = { stamp: () => 0, touch() {}, load: async () => {}, datesBetween: async () => [], among: () => [], words: none, setup() {}, view: () => 'list', toList() {}, settle() {}, carry: () => 0, under: none, said: none, onDays: () => [], toggle: none };
+export let D = NONE; const datesIn = !DEMO ? null : import('./plan-dates.js').then(m => { D = m; D.setup(forDates); if (APP.view === 'week' || APP.view === 'plan') APP.redraw(); }).catch(e => console.warn('plan dates:', e?.message || e));
 
 export const STAGES = [{ key: 'g', name: 'Get new sign-ups', short: 'Sign-ups' }, { key: 'r', name: 'Get them ready to act', short: 'Get ready' }, { key: 'e', name: 'Help them act', short: 'Act' }], TONE = ['today', 'later', 'far'], END = STAGES.length;
 export const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
@@ -70,7 +74,7 @@ const over = () => mine().planOver ||= {}, letGo = k => { typed(k, ''); delete o
 async function load(quiet, lost) {
   const who = S.me?.id, from = tick; let newer = null; if (!quiet) state = 'reading'; readAt = Date.now();
   try {
-    const [p] = await Promise.all([plans.read(), D.load()]); if (who !== S.me?.id) return;
+    await datesIn; const [p] = await Promise.all([plans.read(), D.load()]); if (who !== S.me?.id) return;
     const here = plan ? plan.rows : [], ours = r => going.has(r) || dirty.has(r) || (touched.get(r) || 0) > from, same = r => k => k.month === r.month && idOf(k) === idOf(r);      // ours: what is on its way from here, or was saved since the question was asked, is newer than what was read
     plan = { ...p, rows: p.rows.map(r => { const k = here.find(same(r)); if (k && ours(k)) return k; const x = k ? Object.assign(k, r) : r; was.set(x, { ...r }); return x; }).concat(here.filter(k => ours(k) && !p.rows.some(same(k)))) };
     if (!month) { month = firstMonth(); pos = placed(); } state = 'ready'; finish();
@@ -303,7 +307,8 @@ document.addEventListener('input', ev => { const e = ev.target; if (e.dataset?.p
 document.addEventListener('change', ev => { const e = ev.target; if (e.dataset?.plan === 'owngoal') ownFor[e.dataset.draft.split(':')[1]] = e.value; if (e.dataset?.plan === 'fixgoal' && fixes()[fix]) { fixes()[fix].goal = e.value; saveMine(); unwait(); } });
 document.addEventListener('focusout', ev => { if (ev.target.dataset?.plan !== 'number' || !plan) return; const r = rowOf(ev.target.dataset.a); if (r) flush(r); if (APP.leafOpen) APP.draw(); });
 document.addEventListener('keydown', ev => { if (ev.key === 'Escape' && !ev.isComposing && ev.target.closest?.('.pl-own')) { ev.preventDefault(); if (ev.target.closest('.pl-fix')) return APP.verbs.planedit(fix); adding = false; show(); focusOn(['planown']); return; } if (ev.key !== 'Enter' || ev.isComposing) return; const k = ev.target.dataset?.plan; if (k === 'own' || k === 'fix') { ev.preventDefault(); APP.verbs[k === 'own' ? 'planadd' : 'planfix'](); } else if (k === 'number' && APP.phone.matches) ev.target.blur(); });
-// The dates and the calendar (plan-dates.js) are told what is picked this month, in the order of the stages.
+// What plan-dates.js is told: what is picked this month, in the order of the stages.
 // at: another page opens a month here (Week, by a date on it), before this page has been seen or after
-D.setup({ month: () => month, show, at: m => { if (whose !== S.me?.id) { whose = S.me?.id; plan = null; state = 'none'; pos = 0; ownFor = {}; } if (state === 'ready') flushAll(); month = mine().planMonth = m; saveMine(); if (state === 'ready') settle(); }, picks: () => STAGES.flatMap(s => chosen(s.key).map(c => ({ id: rowOf(c.id).id, title: c.title, stage: s.key }))) });
+const forDates = { month: () => month, show, picks: () => STAGES.flatMap(s => chosen(s.key).map(c => ({ id: rowOf(c.id).id, title: c.title, stage: s.key }))),
+  at: m => { if (whose !== S.me?.id) { whose = S.me?.id; plan = null; state = 'none'; pos = 0; ownFor = {}; } if (state === 'ready') flushAll(); month = mine().planMonth = m; saveMine(); if (state === 'ready') settle(); } };
 APP.views.plan = { draw, scroller, again: () => state === 'ready' ? load(true, true) : true };

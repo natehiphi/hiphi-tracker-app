@@ -12,7 +12,8 @@ import { plans, dates, typed, mine, saveMine } from './keep.js';
 import { hasPlan } from './can.js';
 const { esc, does, line } = K;
 
-/** The one switch. The practice copy only until the table for dates exists: it turns on for the real tracker once that does, with keep.js reading and saving it. */
+/** The one switch, with DEMO at the head of plan.js, which fetches this file: the practice copy only, until the table for dates exists. It turns on for the real tracker once that does, with
+ *  keep.js reading and saving it. */
 export const on = DEMO;
 // Its own sheet, asked for only when the switch is on, so that the real tracker gets nothing new.
 if (on) document.head.append(Object.assign(document.createElement('link'), { rel: 'stylesheet', href: new URL('plan-dates.css', import.meta.url).href }));

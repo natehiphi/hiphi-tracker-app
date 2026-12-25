@@ -65,7 +65,7 @@
 
 /* your own dates from My Plan: a plain field, because the colours here say whose move a job is */
 .wk-mine{--c:var(--field)}.wk-from{color:var(--quiet)}.wk-mine .wk-bill,.wk-mine .wk-what{overflow-wrap:anywhere}
-.wk-end{grid-column:2/-1;grid-row:4;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--s5);margin-top:var(--s4);padding-top:var(--s4);border-top:1px solid var(--line)}
+.wk-end{grid-column:2/-1;grid-row:4;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:var(--gap,16px);margin-top:var(--s4);padding-top:var(--s4);border-top:1px solid var(--line)}
 .wk-end.wk-first{margin:0 0 var(--s4) calc(var(--gutter) + var(--s2));padding:0 0 var(--s4);border-top:0;border-bottom:1px solid var(--line)}
 .wk-end h2{font-size:var(--t4);line-height:32px;font-weight:600;color:var(--quiet);margin-bottom:var(--s2)}
 .wk-end section>div{display:grid;gap:var(--s2)}

@@ -12,7 +12,7 @@ import { KIT as K } from './kit.js';
 import { APP } from './app.js';
 import { outcome } from './road.js';
 import { happened, MANY } from './happened.js';
-import { datesBetween, stamp } from './plan-dates.js';
+import { D } from './plan.js';
 
 const { esc, does } = K, BIG = 60, EACH = 8;          // a week of more than BIG cards shows the first EACH of each half day, until asked for all
 let scope = 'mine', w = 0, tops = {}, last = '', who = null, held = null;
@@ -32,19 +32,18 @@ const isWeekend = () => time.monday() > 0;                                      
 // ---------- your own dates, from My Plan (R-443) ----------
 // Only under Yours, and only for somebody who has a plan: a plan is not the team's to read. Off the practice copy the list is always empty (plan-dates.js).
 // A coordinator works weekends, and the five days here are the Capitol's, so Saturday and Sunday stand under them when there is something on them.
-const mineOf = { who: '', of: null, list: [], failed: false };
+const mineOf = { who: '', by: null, of: null, list: [], failed: false };
 function readMine() {
   if (mineOf.who !== M.me()) Object.assign(mineOf, { who: M.me(), of: null, list: [], failed: false });
-  const k = stamp(), who = mineOf.who; if (mineOf.of === k) return; mineOf.of = k;
+  const k = D.stamp(), who = mineOf.who; if (mineOf.of === k && mineOf.by === D) return; mineOf.of = k; mineOf.by = D;      // by: the file with the dates comes a moment after the page
   const done = (list, failed) => { if (mineOf.who !== who || mineOf.of !== k) return; const same = failed === mineOf.failed && JSON.stringify(list) === JSON.stringify(mineOf.list); Object.assign(mineOf, { list, failed }); if (!same && APP.view === 'week') APP.draw(); };
-  datesBetween('0000', '9999').then(l => done(l.map(d => { const [h, m] = d.from.split(':').map(Number); return { ...d, type: 'plan', at: time.dayT(d.on, d.from ? h + m / 60 : 0) }; }), false), () => { done(mineOf.list, true); });
+  D.datesBetween('0000', '9999').then(l => done(l.map(d => { const [h, m] = d.from.split(':').map(Number); return { ...d, type: 'plan', at: time.dayT(d.on, d.from ? h + m / 60 : 0) }; }), false), () => { done(mineOf.list, true); });
 }
 const mineOn = d => scope === 'mine' ? mineOf.list.filter(e => M.dayOf(e.at) === d) : [], mineIn = k => { const from = time.monday() + k * 7; return [0, 1, 2, 3, 4].flatMap(i => mineOn(from + i).map(e => ({ ...e, day: i }))); };
 const weekOf = e => Math.floor((M.dayOf(e.at) - time.monday()) / 7), hourOf = s => { const [h, m] = s.split(':').map(Number); return M.time(h + m / 60); };
 const mineCard = e => `<button type="button" class="wk-card wk-mine" ${does('planat', e.id)}><span class="wk-top"><span class="wk-time">${e.from ? up(hourOf(e.from)) : 'Any time'}</span></span> <span class="wk-bill"><b>${whole(e.title)}</b></span>${e.to ? ` <span class="wk-what">Until ${hourOf(e.to)}</span>` : ''}${e.place ? ` <span class="wk-what">${whole(e.place)}</span>` : ''} <span class="wk-what wk-from">From My Plan</span></button>`;
-const DAY = { Sat: 'Saturday', Sun: 'Sunday' };
 // d: the Saturday, as a day. At the weekend itself what is left of it comes first, above the week that begins on Monday.
-const weekendOf = (d, now = false) => { const l = [d, d + 1].filter(x => !now || x >= 0).map(x => [x, mineOn(x)]).filter(([, c]) => c.length); return l.length ? `<div class="wk-end${now ? ' wk-first' : ''}">${l.map(([x, c]) => { const t = time.dayMonth(time.T(x, 0)); return `<section aria-labelledby="we${x}"><h2 id="we${x}">${DAY[t.wd]} ${t.n}${x === 0 ? ' <span class="wk-tag">Today</span>' : ''}</h2><div>${c.map(mineCard).join('')}</div></section>`; }).join('')}</div>` : ''; };
+const weekendOf = (d, now = false) => { const l = [d, d + 1].filter(x => !now || x >= 0).map(x => [x, mineOn(x)]).filter(([, c]) => c.length); return l.length ? `<div class="wk-end${now ? ' wk-first' : ''}">${l.map(([x, c]) => { const t = time.dayMonth(time.T(x, 0)); return `<section aria-labelledby="we${x}"><h2 id="we${x}">${t.wd} ${t.n}${x === 0 ? ' <span class="wk-tag">Today</span>' : ''}</h2><div>${c.map(mineCard).join('')}</div></section>`; }).join('')}</div>` : ''; };
 
 // The last week there is anything to page to: the session's last deadline or the furthest hearing posted.
 const lastWeek = () => { const s = M.state(), end = Math.max(0, ...s.gates.map(g => g.last), ...s.hearings.map(h => h.at)); return Math.max(0, Math.min(40, Math.floor((M.dayOf(end) - time.monday()) / 7)), ...(scope === 'mine' ? mineOf.list.map(weekOf) : [])); };

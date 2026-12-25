@@ -7,8 +7,7 @@ import { KIT as K } from './kit.js';
 import { APP } from './app.js';
 import { plans } from './keep.js';
 import { planners } from './can.js';
-import { STAGES, TONE, MONTHS, both, nb, moved, thisMonth, monthToBuild, mustOf, sheet, onPaper } from './plan.js';
-import * as D from './plan-dates.js';
+import { D, STAGES, TONE, MONTHS, both, nb, moved, thisMonth, monthToBuild, mustOf, sheet, onPaper } from './plan.js';
 const { esc, does, line } = K;
 
 let got = null, state = 'none', month = null, listed = null, readAt = 0, turn = 0;                                   // state: none, reading, ready, failed. turn: the reading that was asked for last. listed: the list's month; another one that was opened in somebody's plan is that plan's only
