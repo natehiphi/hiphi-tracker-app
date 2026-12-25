@@ -186,7 +186,7 @@ def promise_not_kept(p):
         return f
     J = "n => { const M = window.__nextup.M, j = M.jobsFor(n).find(j => /^(ask|vote)$/.test(j.kind)); return j && [M.titleOf(j), M.lastSaid(j)]; }"
     t = P(p, told(0), march=True); j = t.js(J, 'HB 756'); ok(j and j[0].endswith('again') and 'it would be today. No hearing is posted' in j[1], 'promised for today, nothing posted: ask again, and it says why', j); print('   ', j); t.done('promise not kept')
-    t = P(p, told(-1), march=True); j = t.js(J, 'HB 756'); ok(j and 'today' not in j[1] and 'it would be' in j[1], 'promised for yesterday: the same, with the day', j)
+    t = P(p, told(-1), march=True); j = t.js(J, 'HB 756'); ok(j and 'today' not in j[1] and 'it would be' in j[1], 'promised for yesterday: the same, with the day', j); ok(t.js('n => window.__nextup.M.answer(n).promised', 'HB 756').startswith('Hearing was promised for'), 'and the bill says it was promised')
     t = P(p, told(1), march=True); j = t.js(J, 'HB 756'); ok(not j and t.js('n => !!window.__nextup.M.bill(n).promised', 'HB 756'), 'promised for tomorrow: not a job yet', j)
     t = P(p, told(0, 0), march=True); j = t.js(J, 'HB 756'); ok(not j, 'told today that it is today: not asked again the same day', j)
 @test
