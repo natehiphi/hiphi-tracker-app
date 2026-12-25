@@ -139,7 +139,7 @@ export const mailed = (id, on) => { if (on === false) delete own().mailed[id]; e
 
 /** Sent for approval, and something in it still has to change: it is yours to finish again, and leaves the approver's list. */
 export async function recall(id) {
-  const j = job(id), b = j.b; if (!M.canRecall(j)) stop(`${b.number}: somebody has it already, so it cannot be taken back. Ask them to send it back.`); await still(j); const was = kept(j.d), second = j.kind === 'second', had = second ? heard(j, 'second_review_requested').replace(/^Taken back\.? ?/, '') : '';
+  const j = job(id), b = j.b; if (!M.canRecall(j)) stop(`${b.number}: somebody has it already, so it cannot be taken back. Ask them to send it back.`); await still(j); const was = kept(j.d), second = j.d.status === 'second_review', had = second ? heard(j, 'second_review_requested').replace(/^Taken back\.? ?/, '') : '';
   await step(j, 'withdraw'); saveStore(); const left = mark(j); return { bill: b.number, on: `d:${j.d.id}`, say: `${b.number} is yours to finish again${second ? `. It has to be approved again${had ? `. ${had}` : ''}` : ''}`, back: second && !DEMO ? null : async () => { await mineYet(j, left); if (DEMO) restore(j.d, was); else await step(j, 'submit'); saveStore(); } };
 }
 /** Marked as filed, and it was not: the letter is approved and to file again, while there is still time before its hearing. */
