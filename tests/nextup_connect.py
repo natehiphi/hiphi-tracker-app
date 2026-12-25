@@ -192,6 +192,9 @@ def promise_not_kept(p):
     def held(rec, who=None):
         b = told(-3, 5)(rec); h = dict(next(h for h in rec.data['hearings'] if h.get('committee'))); h.update(id='held-756', bill_id=b['id'], committee='CPN/HHS', scheduled_at=ISO(MARCH - datetime.timedelta(days=3)), status='scheduled', description='', testimony_deadline=None); rec.data['hearings'] = [x for x in rec.data['hearings'] if x['bill_id'] != b['id']] + [h]; return b
     t = P(p, held, march=True); s = t.js("n => { const M = window.__nextup.M, b = M.bill(n); return [!!b.heard, b.promised, M.jobsFor(n).map(j => [j.kind, M.titleOf(j), M.lastSaid(j)])]; }", 'HB 756'); ok(s[0] and not s[1] and s[2] and s[2][0][0] == 'vote' and 'for a vote' in s[2][0][1] and not s[2][0][2], 'the promise was kept and the hearing held: now the vote is asked for', s); print('   ', s)
+    def one(rec, who=None):
+        b = held(rec); rec.data['legislator_notes'].append(dict(rec.data['legislator_notes'][0], id='vote-CPN', created_at=ISO(MARCH - datetime.timedelta(days=2)), promised_on=None)); return b
+    t = P(p, one, march=True); s = t.js("n => { const M = window.__nextup.M, b = M.bill(n); return [b.promised, b.ask && b.ask.partial, M.jobsFor(n).map(j => j.kind)]; }", 'HB 756'); ok(s == [False, True, ['vote']], 'two chairs, and after the hearing only one has promised the vote: the other is still to ask', s)
     def asked(rec, who=None):
         b = held(rec); [n.update(answer='asked', promised_on=None) for n in rec.data['legislator_notes']]; return b
     t = P(p, asked, march=True); j = t.js(J, 'HB 756'); ok(j and 'for a vote' in j[0], 'asked for a hearing, no answer, and it was held: the vote is asked for too', j)
