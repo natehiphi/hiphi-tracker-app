@@ -28,10 +28,17 @@ export function tally(report) {
 /** the vote in words: "13 to 0", or "15 ayes" where the report does not say how many were against */
 export const voteSay = v => !v ? '' : v[1] == null ? `${v[0]} ${v[0] === 1 ? 'aye' : 'ayes'}` : `${v[0]} to ${v[1]}`;
 
-/** what was decided on one bill at one hearing, in words, or '' when no report says so */
+// A report counts the votes of the one committee it names, also when two sat together: that is not the count of both, nor of the other one.
+const votesOf = (codes, text) => { const x = String(text || '').match(/\bon\s+([A-Z][A-Z/, ]*?)\s+(?:has |have )?recommend/); return codes.length > 1 || (x && !share(x[1].split(/[\/,\s]+/), codes)) ? null : tally(text); };
+
+// A committee can hear a bill one day and vote on another. The record then hangs the same report on both hearings, and only the last day is where it was decided.
+const day = s => Math.floor((Date.parse(s) - 36e6) / 864e5);      // the day in Hawaiʻi, ten hours behind
+const later = o => !!o.report && Object.values(S.outcomes || {}).some(x => x.bill_id === o.bill_id && x.report === o.report && day(x.scheduled_at) > day(o.scheduled_at));
+
+/** what was decided on one bill at one hearing, in words, or '' when no report says so, or when it was decided on a later day */
 export function outcome(h, n) {
-  const b = M.bill(n), ids = b ? h.rows.filter(r => r.bill_id === b.id).map(r => r.id) : [], o = Object.values(S.outcomes || {}).find(x => ids.includes(x.hearing_id) && x.outcome); if (!o) return '';
-  const v = tally(o.report), how = o.outcome === 'deferred' ? 'Put on hold' : o.outcome === 'passed_amended' ? 'Passed with changes' : /^passed/.test(o.outcome) ? 'Passed' : ''; return how && `${how}${v ? `, ${voteSay(v)}` : ''}`;
+  const b = M.bill(n), ids = b ? h.rows.filter(r => r.bill_id === b.id).map(r => r.id) : [], o = Object.values(S.outcomes || {}).find(x => ids.includes(x.hearing_id) && x.outcome); if (!o || later(o)) return '';
+  const v = votesOf(h.by, o.report), how = o.outcome === 'deferred' ? 'Put on hold' : o.outcome === 'passed_amended' ? 'Passed with changes' : /^passed/.test(o.outcome) ? 'Passed' : ''; return how && `${how}${v ? `, ${voteSay(v)}` : ''}`;
 }
 
 // What one committee did with the bill, from its report, else from the line in the history.
@@ -39,14 +46,14 @@ function decided(codes, rec, hist) {
   const mine = x => share(codesOf(x.committee), codes), now = Date.now();
   const out = rec.outs.filter(o => mine(o) && o.outcome).sort((x, y) => String(y.scheduled_at).localeCompare(String(x.scheduled_at)))[0];
   const held = rec.rows.filter(h => mine(h) && h.status !== 'cancelled' && new Date(h.scheduled_at).getTime() <= now).sort((x, y) => String(y.scheduled_at).localeCompare(String(x.scheduled_at)))[0];
-  if (out) return { how: out.outcome === 'deferred' ? 'deferred' : /^passed/.test(out.outcome) ? 'passed' : '', changed: out.outcome === 'passed_amended', votes: tally(out.report), at: toT(out.scheduled_at || out.reported_at), heard: held ? toT(held.scheduled_at) : null };
+  if (out) return { how: out.outcome === 'deferred' ? 'deferred' : /^passed/.test(out.outcome) ? 'passed' : '', changed: out.outcome === 'passed_amended', votes: votesOf(codes, out.report), at: toT(out.scheduled_at || out.reported_at), heard: held ? toT(held.scheduled_at) : null };
   const r = { how: '', changed: false, votes: null, at: held ? toT(held.scheduled_at) : null, heard: held ? toT(held.scheduled_at) : null };
   for (const e of hist || []) {                                                        // newest first
     const x = e.text.match(/committee(?:\(s\))? on\s+([A-Z][A-Z/, ]*?)\s+(?:has |have )?recommend(?:\(s\)|s)?[^.]*?that the measure be (PASSED|deferred(?!\s+until))([^.]*)/i)
       || e.text.match(/Reported from\s+([A-Z][A-Z/]*)[^.]*(?:\.\s*Com\.[^,]*)?.*?recommending (passage)([^.]*(?:\.[^.]*)?)/i);
     if (!x || !share(x[1].split(/[\/,\s]+/), codes)) continue;
     const off = /^deferred/i.test(x[2]);
-    return { how: off ? 'deferred' : 'passed', changed: !off && /with amendments|(?<!un)amended/i.test(x[3] || ''), votes: tally(e.text), at: r.at ?? e.at, heard: r.heard };
+    return { how: off ? 'deferred' : 'passed', changed: !off && /with amendments|(?<!un)amended/i.test(x[3] || ''), votes: votesOf(codes, e.text), at: r.at ?? e.at, heard: r.heard };
   }
   return r;
 }
