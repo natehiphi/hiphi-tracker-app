@@ -138,7 +138,7 @@ def repairs(br):
             if name == 'phone':
                 m = g.evaluate("[document.querySelector('.pa-full').offsetHeight, (document.querySelector('#v-bill .bp-test').getBoundingClientRect().top + scrollY) / innerHeight]")
                 ok(m[0] <= 240 and m[1] <= 1.7, f'phone: {n}, path {m[0]}px, testimony starts {m[1]:.2f} screens down')
-        go('#bill/SB3025'); t = g.inner_text('#v-bill .bp-test'); ok('Human Services and Homelessness with Health' in t and 'You' in t, f'{name}: the testimony now says which committee, and whose move it is {t[:160]}')
+        go('#bill/SB3025'); t = g.inner_text('#v-bill .bp-test'); ok('Human Services and Homelessness with Health' in t and 'Nate approved it' in t, f'{name}: the testimony now says which committee, and whose move it is {t[:160]}')
         go('#bills')
         seen = 0
         for how in ('dates', 'lead', 'issue'):
