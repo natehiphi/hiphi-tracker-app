@@ -587,7 +587,7 @@ def who_to_ask(p):
 
 @test
 def signed_out(p):
-    """the sign-in page takes the line about what was just done away, and what watches its height may still be called after that: here it always is, as a newer browser does now and then"""
+    """the sign-in page takes the line about what was just done away, and what watches its height may still be called after that: here it always is, as a newer browser does now and then (very likely what made sign_in in nextup_more.py red now and then, 24 December; not proven)"""
     for w, h in (WIDE, PHONE):
         b = p.chromium.launch(); c = b.new_context(viewport={'width': w, 'height': h}); L.install(c, me_email='nate@example.test'); pg = c.new_page(); errs = []; pg.on('pageerror', lambda e: errs.append(str(e)))
         pg.add_init_script("localStorage.clear(); window.watching = []; window.ResizeObserver = class extends ResizeObserver { constructor(f) { super(f); window.watching.push(f); } };")
