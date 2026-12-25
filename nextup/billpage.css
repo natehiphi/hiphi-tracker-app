@@ -54,6 +54,7 @@
 .bp-road li.ahead{box-shadow:inset 0 0 0 1.5px var(--line);color:var(--quiet)}
 .bp-road li.stopped{box-shadow:inset 0 0 0 2px color-mix(in srgb,var(--ink) 30%,transparent);color:var(--quiet)}
 .bp-road li.now :focus-visible{outline-color:currentColor}
+.bp-road li.now.idle{background:var(--field);color:var(--quiet)}
 .bp-road li.rest{flex:1.7 1 0;max-width:none;gap:6px}.bp-road li.rest b{font-weight:650}.bp-road li.rest .p-go{text-align:left;font-weight:650;line-height:20px}
 .bp-stop{font-weight:700;margin-bottom:4px;overflow-wrap:break-word}
 .bp-road li.done .i{display:inline-block;vertical-align:-4px;margin-right:5px}

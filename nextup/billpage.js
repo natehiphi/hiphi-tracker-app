@@ -10,7 +10,7 @@ import { APP } from './app.js';
 import { PAGE as P } from './page.js';
 import { road, voteSay } from './road.js';
 import { can } from './can.js';
-import { pathFull } from './path.js';
+import { pathFull, idleSince } from './path.js';
 import { soon } from './soon.js';
 
 const { esc, does, line, nb } = K;
@@ -42,8 +42,9 @@ function head(n, b, pick) {
 
 // ---------- the move ----------
 // Where a bill stands when there is no hearing to speak of.
-const standing = (b, a) => b.stage === 'final' ? 'In its last talks' : b.stage === 'floor' ? `Waiting for the ${b.chamber} vote` : b.stage === 'governor' ? 'With the Governor' : b.stage === 'law' ? 'It is law'
-  : a.promised || a.heard || (M.lost(b.number) ? 'Hearing cancelled' : b.asked || b.refused || M.differ(b) ? M.askSays(b) : M.noneYet(b));
+const still = b => /^(final|floor|governor)$/.test(b.stage) && idleSince(b) ? `No movement since ${idleSince(b)}` : '';
+const standing = (b, a) => still(b) || (b.stage === 'final' ? 'In its last talks' : b.stage === 'floor' ? `Waiting for the ${b.chamber} vote` : b.stage === 'governor' ? 'With the Governor' : b.stage === 'law' ? 'It is law'
+  : a.promised || a.heard || (M.lost(b.number) ? 'Hearing cancelled' : b.asked || b.refused || M.differ(b) ? M.askSays(b) : M.noneYet(b)));
 const sits = b => b.stage === 'second' && b.at.length ? `<ul class="bp-who">${b.at.map(c => `<li>${link('committee', c, cm(c).full)}<span>Chair, ${legName(cm(c).chairId)}</span></li>`).join('')}</ul>` : '';
 const heard = h => `<button type="button" class="bp-heard" ${does('leaf', 'hearing', h.id)}><span class="d">${K.heardDay(h)}</span><span class="bp-hour">${K.heardAt(h)}${chev}</span></button>`;
 
@@ -54,7 +55,7 @@ function move(n, b) {
   // We only monitor it: where it is, and that nothing is asked of anybody.
   if (w.tone === 'watch') return `<section class="bp-move watch" aria-label="Where it stands">${h ? heard(h) : `<h2 class="d">${esc(standing(b, a))}</h2>`}<p>${K.ONLY}</p>${sits(b)}</section>`;
   // Nobody leads it: that is the one thing to settle, so the names stand in the field itself. It is nobody's colour, so an outline.
-  if (!b.leads.length && w.tone === 'capitol') return `<section class="bp-move nobody" aria-label="Nobody leads it"><h2 class="d">Nobody leads it</h2><p>${h ? `${K.heardDay(h)}, ${K.heardAt(h)}` : dated(K.needs(n) || a.where)}</p>${K.choices(n, false, true)}</section>`;
+  if (!b.leads.length && w.tone === 'capitol') return `<section class="bp-move nobody" aria-label="Nobody leads it"><h2 class="d">Nobody leads it</h2><p>${h ? `${K.heardDay(h)}, ${K.heardAt(h)}` : dated(still(b) || K.needs(n) || a.where)}</p>${K.choices(n, false, true)}</section>`;
   if (w.tone === 'capitol') {
     const need = h ? '' : K.needs(n), extra = [a.moved, !h && a.lost].filter(Boolean);
     return `<section class="bp-move capitol" aria-label="At the Capitol">${h ? heard(h) : `<h2 class="d">${esc(standing(b, a))}</h2>`}${extra.map(x => `<p>${esc(x)}</p>`).join('')}${K.promised(n)}${K.filed(n)}${need ? `<p>${dated(need)}</p>` : ''}${sits(b)}</section>`;
@@ -98,18 +99,19 @@ function stop(n, b, s) {
   const votes = s.votes && nb(voteSay(s.votes)), on = s.at != null && nb(esc(M.date(s.at)));
   if (s.state === 'done') say = [nb(`${K.tickOn(18)}${s.at != null ? esc(M.date(s.at)) : 'Passed'}`), votes, s.changed && 'With changes'];
   else if (s.state === 'stopped') say = [s.kind !== 'end' && 'Stopped here', s.how === 'deferred' && `Put on hold${on ? ` ${on}` : ''}`, s.kind === 'end' && s.why && dated(s.why)];
-  else if (s.kind === 'talks') say = [s.by && `Agree by ${nb(M.date(s.by))}`];
+  else if (s.state === 'now' && s.kind !== 'committee' && still(b)) say = [`<b>${still(b)}</b>`];
+  else if (s.kind === 'talks') say = [s.by && !(s.state === 'now' && idleSince(b)) && `Agree by ${nb(M.date(s.by))}`];
   else if (s.kind === 'governor') say = [s.state === 'now' && '<b>On the desk</b>'];
   else if (s.state === 'now') {
     const a = M.answer(n), h = s.h;
     const first = h ? K.heardDay(h) : s.kind === 'floor' ? 'Waiting for the vote' : s.how === 'deferred' ? `Put on hold${on ? ` ${on}` : ''}`
       : a.promised ? esc(a.promised) : s.heard != null ? `Heard ${nb(esc(M.date(s.heard)))}` : M.lost(n) ? 'Hearing cancelled' : s.kind === 'unassigned' ? 'Not assigned yet' : 'No hearing yet';
-    say = [`<b>${first}</b>`, h && `${nb(M.time(h.at))}, ${nb(esc(M.roomSay(h)))}`, s.by && `Must pass by ${nb(M.date(s.by))}`];
+    say = [`<b>${first}</b>`, h && `${nb(M.time(h.at))}, ${nb(esc(M.roomSay(h)))}`, s.by && !idleSince(b) && `Must pass by ${nb(M.date(s.by))}`];
   } else say = [s.kind === 'unassigned' && 'Not assigned yet', s.by && nb(`By ${M.date(s.by)}`)];
   // Our own testimony to this committee, one press from here.
   const p = s.past && s.past.length ? s.past[0] : null;
   if (p) say.push(`<button type="button" class="bp-ours" ${does('leaf', 'past', K.letterKey(n, p))} aria-label="Our testimony to ${esc(cm(p[0]).full)}, ${esc(p[5])}">Our testimony${chev}</button>`);
-  return `<li class="${s.state} ${s.kind}"${s.state === 'now' ? ' aria-current="step"' : ''}><p class="bp-stop">${namesOf(s)}<span class="sr">, ${STATE[s.state]}</span></p>${say.filter(Boolean).map(x => `<p>${x}</p>`).join('')}</li>`;
+  return `<li class="${s.state} ${s.kind}${s.state === 'now' && idleSince(b) ? ' idle' : ''}"${s.state === 'now' ? ' aria-current="step"' : ''}><p class="bp-stop">${namesOf(s)}<span class="sr">, ${STATE[s.state]}</span></p>${say.filter(Boolean).map(x => `<p>${x}</p>`).join('')}</li>`;
 }
 // A long road keeps what is still to come in one quiet field, so the stops behind it and the one it is at have room.
 function roadOf(n, b) {
@@ -118,7 +120,7 @@ function roadOf(n, b) {
   const later = fold ? `<li class="ahead rest">${rest.map(s => `<p><b>${namesOf(s)}</b><span class="sr">, not yet</span>${s.by ? ` ${nb(`by ${M.date(s.by)}`)}` : ''}</p>`).join('')}</li>` : '';
   const twins = b.twins.filter(t => t.bill && M.bill(t.bill)).slice(0, 2).map(t => K.twin(t.bill)).join('');
   const long = l.length - (fold ? rest.length - 1 : 0) > 6;                              // more stops than one line holds
-  return `<section class="bp-road"><h2 class="pg-h">The road</h2>${M.farSay(b) ? `<p class="bp-far">${esc(M.farSay(b))}</p>` : ''}<ol class="${[fold && 'many', long && 'long'].filter(Boolean).join(' ')}">${l.filter(s => !fold || s.state !== 'ahead').map(s => stop(n, b, s)).join('')}${later}</ol>${twins}</section>`;
+  return `<section class="bp-road"><h2 class="pg-h">The road</h2>${!soon.path && M.farSay(b) ? `<p class="bp-far">${esc(M.farSay(b))}</p>` : ''}<ol class="${[fold && 'many', long && 'long'].filter(Boolean).join(' ')}">${l.filter(s => !fold || s.state !== 'ahead').map(s => stop(n, b, s)).join('')}${later}</ol>${twins}</section>`;
 }
 
 // ---------- who decides next ----------
@@ -127,7 +129,7 @@ function votes(n, b) {
   const h2 = '<h2 class="pg-h">Who decides next</h2>';
   if (b.position === 'm' || b.stage === 'stopped' || b.stage === 'law') return '';
   const d = M.deciders(n);
-  if (!d) return `<section class="bp-votes">${h2}<p class="bp-instead">${esc(b.stage === 'governor' ? 'The Governor' : M.answer(n).where)}.</p></section>`;
+  if (!d) return still(b) ? '' : `<section class="bp-votes">${h2}<p class="bp-instead">${esc(b.stage === 'governor' ? 'The Governor' : M.answer(n).where)}.</p></section>`;
   // Until somebody's stand is known there is no count to show, only who they are.
   const c = P.count(n), f = M.callFirst(n), seen = new Set(), against = b.position < 0;
   let call = ''; const w = M.whose(n), asking = w.tone === 'yours' && M.asking(w.job), l = f && M.legislator(f.id);
@@ -155,7 +157,9 @@ function testOf(n, b) {
   const one = p => K.sheet(K.letterKey(n, p), p[4] ? 'Filed today' : p[5] || p[1], cm(p[0]).name, `${p[3] ? p[3] + ', ' : ''}${who(p[2])}`);
   const to = b.stage === 'second' && M.nextStop(b) && b.position && b.position !== 'm' ? M.nextStop(b).map(c => cm(c).name).join(' and ') : '';
   const next = !to ? '' : can.early ? `<button type="button" class="p-one-said" ${does('leaf', 'early', n)}><span>${b.early ? 'Draft saved' : 'Start it'}</span> <b>Next testimony</b> <span>${esc(to)}</span>${line('next', 24)}</button>` : `<p class="bp-later"><b>Next testimony:</b> ${esc(to)}. Made when a hearing is set.</p>`;
-  const cur = now ? K.sheet(n + '|now', K.band(now).text.replace(/\.$/, '').replace(new RegExp(`^${M.me()}\\b`), 'You'), 'The testimony now', '') : '';
+  // Like the rows under it, this one says which committee it goes to.
+  const goes = now && soon.path && now.h ? M.head(n, now)[0][1].replace(/^(House|Senate) /, '') : '';
+  const cur = now ? K.sheet(n + '|now', K.band(now).text.replace(/\.$/, '').replace(new RegExp(`^${M.me()}\\b`), 'You'), goes || 'The testimony now', goes ? 'The testimony now' : '') : '';
   const diff = ch ? `<button type="button" class="bp-diff" ${does('bp-changes', n, now.id)}>${esc(ch.by)} changed ${ch.n} ${ch.n === 1 ? 'paragraph' : 'paragraphs'}. <b>Show changes</b></button>` : '';
   return `<section class="bp-test"><h2 class="pg-h">Testimony</h2>${M.wentWithout(n).slice(0, 3).map(x => `<p class="bp-none">No testimony went in for this hearing: ${esc(cm(x.code).full)}, ${esc(M.date(x.at))}.</p>`).join('')}${cur || next || past.length ? `${cur || next || this_.length ? `<div class="p-said-list">${cur}${diff}${this_.map(one).join('')}${next}</div>` : ''}${old.length ? `<h3>Earlier years</h3><div class="p-said-list">${old.map(one).join('')}</div>` : ''}` : '<p class="bp-none">No testimony on this bill yet.</p>'}</section>`;
 }
@@ -169,10 +173,12 @@ const side = (n, b) => `${teamOf(n)}\n    ${testOf(n, b)}\n    ${fromOf(n, b)}`;
 // stands first; otherwise what to say comes first and the testimony already filed comes after the road.
 function inOrder(n, b) {
   const live = b.stage !== 'stopped', say = live ? K.sayIt(n, '<h2 class="pg-h">Talking points</h2>') : '', who = votes(n, b);
-  const tail = first => `<div class="pg-two bp-low"><div class="bp-main">${first}${foot(n, b)}</div><aside class="bp-side">${fromOf(n, b)}</aside></div>`;
+  const tail = (first, team = '') => `<div class="pg-two bp-low"><div class="bp-main">${first}${foot(n, b)}</div><aside class="bp-side">${team}${fromOf(n, b)}</aside></div>`;
   if (live && b.stage !== 'law' && b.position && b.position !== 'm' && M.hearingsOf(n).length) return `<div class="bp-pair bp-low"><div class="bp-side">${testOf(n, b)}</div><div class="bp-main">${say}</div></div>
     <div class="bp-next bp-low"><div class="bp-side">${teamOf(n)}</div><div class="bp-main">${who}</div></div>${roadOf(n, b)}${tail('')}`;
-  return `<div class="pg-two bp-low"><div class="bp-main">${say}${who}</div><aside class="bp-side">${teamOf(n)}</aside></div>${roadOf(n, b)}${tail(`<div class="bp-side">${testOf(n, b)}</div>`)}`;
+  // With nothing to say and nobody to decide, a row of its own would leave the team beside a blank: it goes down beside the testimony.
+  const bare = !say && !who, row = bare ? '' : `<div class="pg-two bp-low"><div class="bp-main">${say}${who}</div><aside class="bp-side">${teamOf(n)}</aside></div>`;
+  return `${row}${roadOf(n, b)}${tail(`<div class="bp-side">${testOf(n, b)}</div>`, bare ? teamOf(n) : '')}`;
 }
 
 function history(n, b) {
