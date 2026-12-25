@@ -235,6 +235,17 @@ def since_then(p):
     r = t.pg.evaluate("""async () => { const { S } = await import('/staff6/data.js'), M = window.__nextup.M, h = M.hearings().find(h => h.at > M.now() + 30 && h.bills.length === 1 && M.jobsFor(h.bills[0]).every(j => j.done || /ask|vote/.test(j.kind))); if (!h) return null; h.decision = true; window.__nextup.APP.leaf('hearing', h.id); await new Promise(r => setTimeout(r, 600)); return document.querySelector('#leaf .leaf-sub, #leaf').innerText; }""")
     ok(r is None or ('It takes no new testimony' in r and 'Testimony is due' not in r) or 'Our testimony is filed' in r, 'for decision only, and nothing to write: no testimony is asked for', (r or '')[:300]); t.done('first look')
 
+@test
+def steps_in(p):
+    """whoever steps in for somebody sees every bill one email to a chair holds, not the first of them; a bill that needs no testimony does not make a hearing late"""
+    t = Practice(p, 'JN'); r = t.js("const who = M.people().filter(p => p !== M.me()).map(p => [p, M.mine(p)]).sort((a, b) => b[1].reduce((n, j) => n + (j.more || []).length, 0) - a[1].reduce((n, j) => n + (j.more || []).length, 0))[0]; return [who[0], who[1].length, who[1].flatMap(j => [j.bill, ...(j.more || []).map(x => x.bill)])]")
+    t.pg.evaluate("p => window.__nextup.APP.leaf('person', p)", r[0]); t.pg.wait_for_timeout(700); s = t.text('#leaf'); jobs = ' '.join(t.pg.locator('#leaf .p-job .p-name').all_inner_texts())
+    ok(len(r[2]) > r[1], 'the practice day has one email about several bills', r); ok(all(b in jobs for b in r[2]) and f'{len(r[2])} jobs waiting' in s, 'each of them stands there as a job, and is counted', [r[2], s[:200]]); t.shot('steps-in')
+    t.pg.evaluate("window.__nextup.APP.leaf('team')"); t.pg.wait_for_timeout(600); ok(f'{r[0]} {len(r[2])} jobs' in re.sub(r'\s+', ' ', t.text('#leaf')), 'Team counts the same', t.text('#leaf')[:300]); t.done('steps in')
+    t = Practice(p, 'KR'); r = t.pg.evaluate("""async () => { const { S } = await import('/staff6/data.js'), M = window.__nextup.M, busy = n => M.jobsFor(n).some(j => !j.done && /^(write|fix|approve|second|file|late)$/.test(j.kind)), h = M.hearings().find(h => h.at > M.now() && !h.decision && h.bills.some(n => M.letterIn(n, h)) && h.bills.every(n => M.letterIn(n, h) || !busy(n)) );
+      const show = async h => { window.__nextup.APP.leaf('hearing', h.id); await new Promise(r => setTimeout(r, 600)); return document.querySelector('#leaf').innerText; }, open = M.hearings().find(h => h.at > M.now() && !h.decision && h.bills.some(n => M.bill(n).position !== 'm' && busy(n))); return [h && await show(h), open && await show(open)]; }""")
+    ok(r[0] is None or 'Our testimony is filed' in r[0], 'nothing left to write, and one is in: our testimony is filed', (r[0] or '')[:300]); ok(r[1] and 'Our testimony is filed' not in r[1], 'one still to write: it is not', (r[1] or '')[:300]); print('   (a hearing with testimony in was', 'met)' if r[0] else 'not met on this day)'); t.done('needs none')
+
 with sync_playwright() as p:
     for name, f in T.items():
         if ONLY and name not in ONLY.split(','): continue

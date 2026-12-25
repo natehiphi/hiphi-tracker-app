@@ -78,7 +78,8 @@ function billOf(raw, y, rowsOf) {
   b.short = b.name; b.issues = (db.billIssues || []).filter(x => x.bill_id === raw.id).map(x => (db.issues || []).find(i => i.id === x.issue_id)).filter(Boolean); b.issue = b.issues[0]?.name || null;
   if (stage === 'second' && st.hearingState === 'held') b.heard = { at: toT(st.hearing.scheduled_at), room: roomOf(st.hearing), by: at };
   if (stage === 'second' && st.hearingState === 'decided') b.decided = st.decided;
-  if (at.length && stage === 'second') { const a = chairAskOf(raw, code); if (a) { b.ask = { by: nameOfId(a.by), byId: a.by, at: toT(a.at), last: toT(new Date(a.last?.created_at || a.at).getTime()), answer: a.answer, partial: !!a.partial, missing: (a.missing || []).map(String), each: eachSaid(a.rows), get no() { return Object.keys(this.each).filter(id => this.each[id].word === 'said_no'); }, asked: a.rows.some(n => !n.answer || /^(asked|left_message)$/.test(n.answer)), text: a.last?.body || '' }; const all = !a.partial;
+  // What was asked or promised before the hearing was about the hearing. Once it is held, the vote is still to be asked for: without this a kept promise read as "Vote promised", and nobody was told to ask.
+  if (at.length && stage === 'second') { const a = chairAskOf(raw, code, b.heard ? { since: toMs(b.heard.at) } : {}); if (a) { b.ask = { by: nameOfId(a.by), byId: a.by, at: toT(a.at), last: toT(new Date(a.last?.created_at || a.at).getTime()), answer: a.answer, partial: !!a.partial, missing: (a.missing || []).map(String), each: eachSaid(a.rows), get no() { return Object.keys(this.each).filter(id => this.each[id].word === 'said_no'); }, asked: a.rows.some(n => !n.answer || /^(asked|left_message)$/.test(n.answer)), text: a.last?.body || '' }; const all = !a.partial;
     const named = Object.values(b.ask.each).map(x => x.day).filter(Boolean).sort().at(-1); b.promised = all && a.answer === 'will_schedule' ? (named ? toMs(dayT(named, 12)) : true) : false;      // the day a chair named (legislator_notes.promised_on, 217); two chairs, the later one
     b.refused = a.answer === 'said_no'; b.asked = all && /^(asked|left_message)$/.test(a.answer); } }
   lazy(b, 'askT', () => { const a = st.deadline ? askBy(st) : null; return a ? { t: a.notice && !a.passed ? toT(a.at) : b.gate ? b.gate.t : null, notice: !!a.notice && !a.passed, passed: a.passed } : { t: b.gate ? b.gate.t : null, notice: false, passed: false }; });
@@ -252,7 +253,9 @@ function jobsOf(bills, hearings) {
     const last = a.notice ? a.t : b.gate.t, days = dayOf(last) - today;
     const j = { id: `ask-${b.id}-${b.at.join('-')}`, code: b.code, cap: b.gate.t, team: a.notice ? a.t : null, gone: a.passed, gave: todo && !b.leadIds.includes(todo.assignee_id) ? true : null, todo, may: everyone() };
     // We asked and nothing is posted: it comes back once, two working days before the last day. A refusal never does.
-    const back = workday(dayOf(last), -2), again = !b.refused && (b.asked || b.promised) && !a.passed && today >= back && dayOf(b.ask.last) < back ? { word: b.ask.answer || 'asked', at: b.ask.last, by: b.ask.by, byId: b.ask.byId } : null;
+    // And a promise that did not hold comes back: the day the chair named is here and nothing is posted (HB 1884, 5 March: a hearing promised for 11 that morning, the bill stopping the next day, and Next Up said there was nothing to do).
+    const day = b.promised && Object.values(b.ask.each).map(x => x.day).filter(Boolean).sort().at(-1), broken = day && today >= dayOf(dayT(day)) && dayOf(b.ask.last) < today;
+    const back = workday(dayOf(last), -2), again = broken || (!b.refused && (b.asked || b.promised) && !a.passed && today >= back && dayOf(b.ask.last) < back) ? { day: broken ? dayT(day) : null, word: b.ask.answer || 'asked', at: b.ask.last, by: b.ask.by, byId: b.ask.byId } : null;
     // A vote is asked for from 8 AM the working day after the hearing, never on the day.
     const early = vote && b.heard && T0 < workday(dayOf(b.heard.at), 1) * 24 + 8;
     const done = (b.asked || b.promised || b.refused) && !again;
