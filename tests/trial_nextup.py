@@ -25,6 +25,7 @@ class Practice:
     self.kv = next(a for a in self.rec.data['advocates'] if a['initials'] == 'KV'); self.kv['email'] = 'kevin@example.test'
     self.admin, self.applied, self.old = admin, applied, old
     self.acting, self.calls, self.posts, self.heads, self.sends = None, [], [], [], 0
+    self.refuse = False
     self.blind = False   # the practice project cannot say whose seat it is just now
     self.trial = self.state('2026-03-16T19:00:00+00:00', '2026-03-16T22:00:00+00:00') if trial else None
   def state(self, clock, nxt):
@@ -56,6 +57,7 @@ class Practice:
         if not body.get('p_advocate'):
           if not self.applied: return send({'code': 'P0001', 'message': 'That teammate is not in this trial.'}, 400)
           self.acting = None; return send({'id': None})
+        if self.refuse: return send({'code': 'P0001', 'message': 'The practice project did not answer. Try again.'}, 400)
         self.acting = next(a for a in self.rec.data['advocates'] if a['id'] == body['p_advocate'])
         return send({'id': self.acting['id'], 'name': self.acting['full_name']})
       if fn == 'team': return send([{'name': a['full_name'], 'email': a.get('email') or f"{a['initials'].lower()}@example.test", 'in_trial': False} for a in self.rec.data['advocates'] if a['id'] != self.me['id'] and a.get('email')])
@@ -104,6 +106,24 @@ def layout(pg, tag):
   short = [x for x in g['btns'] if x['h'] < 43.5 or x['right'] > g['w'] + 1]
   ok(not short, f"{tag}: every band button is 44px and inside the window ({[x['t'] for x in g['btns']]})", short)
   return g
+# Is the middle of this the thing itself, with nothing lying over it?
+ON_TOP = "(s) => { const e = [...document.querySelectorAll(s)].find(x => x.getClientRects().length); if (!e) return false; const r = e.getBoundingClientRect(), t = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return !!t && (e === t || e.contains(t)); }"
+def over_page(pg, tag):
+  # What Next Up lays over the window must begin under the band: a panel's Close can be pressed, and a phone's search typed in.
+  pg.click('#page header [data-do]:has-text("Team")'); pg.wait_for_selector('#leaf:not([hidden])', timeout=8000); pg.wait_for_timeout(700)
+  free = pg.evaluate(ON_TOP, '#leaf [aria-label="Close"]'); shot(pg, f"{tag.replace(' ', '-')}-panel.png")
+  low = pg.evaluate("() => document.querySelector('#leaf').getBoundingClientRect().bottom <= innerHeight + 1")
+  if free: pg.click('#leaf [aria-label="Close"]'); pg.wait_for_timeout(700)
+  ok(free and low and not pg.locator('#leaf').is_visible(), f"{tag}: a side panel's Close is free of the band and closes it")
+  if pg.locator('#leaf').is_visible(): pg.keyboard.press('Escape'); pg.wait_for_timeout(500)
+  if pg.viewport_size['width'] < 1000:
+    pg.locator('#find button:visible').first.click(); pg.wait_for_timeout(600)
+    ok(pg.evaluate(ON_TOP, '#find input'), f'{tag}: the search box is free of the band'); shot(pg, f"{tag.replace(' ', '-')}-search.png")
+    pg.keyboard.press('Escape'); pg.wait_for_timeout(500)
+def marked(pg, tag):
+  ok(pg.locator('#trialband .tr-tag').is_visible() and pg.title().startswith('TRIAL · '), f'{tag}: the band and the tab both say it is a trial ({pg.title()})')
+  c = pg.evaluate("() => { const w = document.querySelector('#trialband .tr-where'), r = w.getBoundingClientRect(), t = document.querySelector('#trialband .tr-when').getBoundingClientRect(); return [t.right, r.right]; }")
+  ok(c[0] <= c[1] + 1, f'{tag}: the day and time are not cut', c)
 me_of = lambda pg: pg.evaluate("() => window.__nextup.M.me()")
 
 with sync_playwright() as pw:
@@ -118,10 +138,13 @@ with sync_playwright() as pw:
     ok(me_of(pg) in f.me['full_name'] or me_of(pg) == 'You', f'{tag}: as yourself to begin with ({me_of(pg)})')
     ok(pg.evaluate('new Date().toISOString()').startswith('2026-03-16T19:0'), f'{tag}: the clock is the trial day')
     ok(pg.evaluate("() => window.__nextup.M.date(window.__nextup.M.now())").startswith('Mon 16 March'), f"{tag}: Next Up's own time is Mon 16 March")
-    layout(pg, tag); shot(pg, f'{tag}-you.png')
+    layout(pg, tag); shot(pg, f'{tag}-you.png'); over_page(pg, tag); marked(pg, tag)
     # acting as Kevin
     pg.click('#trialband [data-tr="menu"]:visible'); pg.wait_for_selector('[data-tr="actas"]', timeout=8000)
     if tag == 'phone': ok(pg.locator('.tr-dlg [data-tr="challenges"]').is_visible() and pg.locator('#trialband .btn:visible').count() == 5, 'phone: the band keeps Next, Skip, Alerts, Suggest and More; Challenges is under More')
+    ok(pg.evaluate("() => !!(document.querySelector('#tr-as').compareDocumentPosition(document.querySelector('#tr-people')) & 4)") and pg.locator('[data-tr="add"]').first.inner_text() == 'Send invite', f'{tag}: whose seat comes before the invitations, and an invitation says so')
+    f.refuse = True; pg.click(f'[data-tr="actas"][data-id="{f.kv["id"]}"]'); pg.wait_for_selector('.tr-dlg .tr-err', timeout=8000)
+    ok(pg.evaluate(ON_TOP, '.tr-err') and 'Try again' in pg.inner_text('.tr-err'), f'{tag}: a switch that fails says why, in the box'); f.refuse = False
     n = f.sends
     pg.click(f'[data-tr="actas"][data-id="{f.kv["id"]}"]')
     pg.wait_for_selector('#trialband .tr-as', timeout=25000); ready(pg)
@@ -130,6 +153,7 @@ with sync_playwright() as pw:
     his = pg.evaluate("() => window.__nextup.M.mine(window.__nextup.M.me()).map(j => j.bill + ' ' + j.kind)")
     ok('Kevin' in pg.get_attribute('#me', 'aria-label') and len(his) > 0, f"{tag}: Next Up is Kevin's, with his jobs ({len(his)}; yours had {jobs})")
     layout(pg, f'{tag} as Kevin'); shot(pg, f'{tag}-kevin.png')
+    over_page(pg, f'{tag} as Kevin'); marked(pg, f'{tag} as Kevin')
     pg.click('[data-tr="alerts"]'); pg.wait_for_selector('.tr-alert', timeout=8000)
     ok('marked PRACTICE · for Kevin' in pg.inner_text('.tr-dlg') and pg.get_attribute('.tr-alert a', 'href') == '#bill=HB2121', f'{tag}: Alerts says they reach you, for Kevin')
     shot(pg, f'{tag}-alerts.png')
@@ -163,7 +187,9 @@ with sync_playwright() as pw:
   ctx, pg, errs, live = open_page(b, f, 1280, 860)
   pg.wait_for_selector('#tr-who option[value="kevin@example.test"]', state='attached', timeout=20000)
   opts = pg.locator('#tr-who option').all_inner_texts()
-  ok('anyone you add gets their own alerts' in pg.inner_text('#tr-start'), 'start: says that people you add get their own alerts')
+  ok('nothing themselves unless you add them' in pg.inner_text('#tr-start'), 'start: a teammate gets nothing unless you add them')
+  ok(pg.evaluate("() => document.querySelector('#tr-who').getBoundingClientRect().top < document.querySelector('.tr-weeks').getBoundingClientRect().top"), 'start: who to be comes before the week')
+  ok(pg.evaluate("() => getComputedStyle(document.querySelector('#tr-out')).backgroundColor") == 'rgba(0, 0, 0, 0)', 'start: Sign out does not look like the main button')
   ok(opts[0].endswith('(you)') and pg.input_value('#tr-who') == '' and len(opts) > 3, f'start: Who do you want to be, you first and chosen ({opts[:3]})')
   shot(pg, 'start-laptop.png')
   pg.select_option('#tr-who', 'kevin@example.test'); pg.click('#tr-start button[type=submit]')

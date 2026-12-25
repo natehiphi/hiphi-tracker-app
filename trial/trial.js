@@ -126,17 +126,17 @@ const weekPicker = () => `<fieldset class="tr-weeks"><legend>Start at</legend>${
 // An admin's own choice of seat at the start; nobody else sees it (Nate 25 Dec). Themself unless they pick.
 const whoPicker = () => me?.admin ? `<label class="tr-whol" for="tr-who">Who do you want to be?</label>
   <select id="tr-who" name="tr-who"><option value="">${esc(me.name || 'Yourself')} (you)</option></select>
-  <p class="tr-quiet">Choose a teammate to see their Next Up and have their alerts come to you, marked for them. They get nothing, unless you add them to the trial: anyone you add gets their own alerts too. You can change this later.</p>` : '';
+  <p class="tr-quiet">Choose a teammate to see their Next Up and have their alerts come to you, marked for them. They get nothing themselves unless you add them to the trial. You can change this later.</p>` : '';
 async function fillWho(root) {
   const sel = root.querySelector('#tr-who'); if (!sel) return;
   const { data } = await api.rpc('team');
   (data || []).forEach(p => sel.add(new Option(p.name, p.email)));
 }
-const HOW = 'Practice a week of session on a copy of the tracker: nothing you do here reaches the real tracker or the public. The clock stops four times a day, at 9 AM, noon, 3 PM and 6 PM, and moves only when you press Next. The trial carries on through the later weeks, and you can add teammates once it starts.';
+const HOW = 'Practice a week of session on a copy of the tracker: nothing you do here reaches the real tracker or the public. The clock stops four times a day, at 9 AM, noon, 3 PM and 6 PM, and moves only when you press Next.';
 
 function startScreen() {
   door(`<h1 tabindex="-1">Start a trial run</h1><p>Hi ${esc(firstName(me.name))}. ${HOW}</p>
-    <form id="tr-start" class="tr-form">${weekPicker()}${whoPicker()}
+    <form id="tr-start" class="tr-form">${whoPicker()}${weekPicker()}
       <button class="btn primary" type="submit">Start the trial</button>
       <p class="tr-msg" role="status" aria-live="polite"></p></form>
     <p class="tr-quiet">Signed in as ${esc(me.email)} · <button type="button" class="tr-link" id="tr-out">Sign out</button></p>`);
@@ -166,7 +166,7 @@ async function sitAs(email) {
     const { data, error } = await api.rpc('act_as', { p_advocate: p.id });
     if (error) throw error;
     st = s.data; setActing(data?.id ? { id: data.id, name: data.name } : null);
-  } catch (e) { try { sessionStorage.setItem('tr-note', `The trial started as you: ${e.message || e}. Choose the teammate under People.`); } catch { /* private window */ } }
+  } catch (e) { try { sessionStorage.setItem('tr-note', `The trial started as you: ${e.message || e}. Choose the teammate under People (More on a phone).`); } catch { /* private window */ } }
 }
 
 // ---- 3. in a trial: Staff v6 inside the trial's copy, under the band ----
@@ -191,6 +191,9 @@ async function enter() {
   const band = document.createElement('div');
   band.id = 'trialband'; band.className = 'tr-band'; band.setAttribute('role', 'region'); band.setAttribute('aria-label', 'Trial run');
   document.body.prepend(band);
+  // The band is 56 to 150px tall (phone, a teammate's seat, a longer line). What Next Up lays over the whole window
+  // starts under it (trial.css), or the band covers its Close.
+  new ResizeObserver(() => document.body.style.setProperty('--tr-band', `${band.offsetHeight}px`)).observe(band);
   drawBand();
   band.addEventListener('click', onBand);
   polling = setInterval(poll, 30000);
@@ -228,6 +231,9 @@ async function takeOverForNextUp() {
   document.body.innerHTML = page.body.innerHTML;
   document.body.querySelectorAll('script').forEach(x => x.remove());
   if (toastBox) document.body.appendChild(toastBox);
+  // Next Up names the tab after its page, as on the real tracker, and the two can be open side by side.
+  const tab = () => { if (!document.title.startsWith('TRIAL · ')) document.title = `TRIAL · ${document.title}`; };
+  new MutationObserver(tab).observe(document.head, { childList: true, subtree: true, characterData: true }); tab();
 }
 
 export function bandHTML(s, { busy = '', moved = null, alerts = 0 } = {}) {
@@ -244,7 +250,7 @@ export function bandHTML(s, { busy = '', moved = null, alerts = 0 } = {}) {
   else if (s.done) act = `<button type="button" class="btn primary sm" data-tr="report">See how the week went</button>`;
   else if (s.last_stop_of_week) act = `<button type="button" class="btn primary sm" data-tr="report">End of the week</button>`;
   else act = `<button type="button" class="btn primary sm" data-tr="next">${esc(nextLabel(s))}</button>${s.next_day && sameDay(s.clock, s.next) ? `<button type="button" class="btn secondary sm" data-tr="skip">Skip to ${esc(fmt(s.next_day, { weekday: 'short' }))}</button>` : ''}`;
-  const as = s.acting ? `<span class="tr-as"><b>Acting as ${esc(s.acting.name)}</b> <button type="button" class="btn secondary sm" data-tr="asme">Back to me</button></span>` : '';
+  const as = s.acting ? `<span class="tr-as"><b>Acting as ${esc(nu ? firstName(s.acting.name) : s.acting.name)}</b> <button type="button" class="btn secondary sm" data-tr="asme">Back to me</button></span>` : '';
   const more = `<button type="button" class="btn secondary sm tr-more" data-tr="menu" aria-haspopup="dialog">More</button>`;
   return `<span class="tr-where"><b class="tr-tag">Trial run</b> <b class="tr-when">${esc(when)}</b><span class="tr-hint"> · ${esc(w?.name || '')}</span>${who}</span>
     ${as}<span class="tr-acts"><span class="tr-row">${act}<button type="button" class="btn secondary sm tr-extra" data-tr="challenges" aria-haspopup="dialog">Challenges</button><button type="button" class="btn secondary sm" data-tr="alerts" aria-haspopup="dialog">Alerts${alerts ? ` <span class="tr-new">${alerts}<span class="tr-word"> new</span></span>` : ''}</button><button type="button" class="btn secondary sm" data-tr="suggest" aria-haspopup="dialog">Suggest</button><button type="button" class="btn secondary sm tr-extra" data-tr="menu" aria-haspopup="dialog">${others ? `People (${others + 1})` : 'People'}</button></span>${more}</span>`;
@@ -492,8 +498,8 @@ async function report() {
 async function menu() {
   const mine = st.can_move;
   dialog(`<h2 tabindex="-1">This trial</h2>${mine ? '' : `<p>${esc(firstName(st.starter_name) || 'The person who started it')} moves the clock.</p>`}
-    <h3>People</h3><ul class="tr-people" id="tr-people"><li>Reading the team…</li></ul>
-    ${me?.admin ? `<h3>Act as a teammate</h3><p class="tr-quiet">See the trial as they do and do their steps; changes in the trial are saved under their name. Next stays yours. Only admins see this.</p><ul class="tr-people" id="tr-as"><li>Reading the team…</li></ul>` : ''}
+    ${me?.admin ? `<h3>Who do you want to be?</h3><p class="tr-quiet">See the trial as they do and do their steps; changes in the trial are saved under their name. Next stays yours. Only admins see this.</p><ul class="tr-people" id="tr-as"><li>Reading the team…</li></ul>` : ''}
+    ${mine ? `<h3>Invite a teammate to this trial</h3><p class="tr-quiet">They get a sign-in email now, and their own practice alerts.</p>` : '<h3>People</h3>'}<ul class="tr-people" id="tr-people"><li>Reading the team…</li></ul>
     <p class="tr-onphone"><button class="btn secondary" type="button" data-tr="challenges">Challenges</button></p>
     ${mine ? `<h3>Start over or end</h3><p class="tr-quiet">Start over begins a new trial at the week you pick. Ending clears the trial's copy; what people suggested is kept.</p>
       <div class="tr-dacts"><button class="btn secondary" type="button" data-tr="over">Start over</button><button class="btn secondary" type="button" data-tr="end">End the trial</button></div>` : ''}
@@ -505,7 +511,7 @@ async function menu() {
   if (error) { ul.innerHTML = `<li class="bad">${esc(error.message)}</li>`; return; }
   ul.innerHTML = `<li><b>${esc(me.name)}</b> <span class="tr-quiet">you, moving the clock</span></li>` + (data || []).map(p => `<li><span>${esc(p.name)}</span>${p.in_trial
     ? '<span class="tr-quiet">In the trial</span>'
-    : `<button type="button" class="btn secondary sm" data-tr="add" data-email="${esc(p.email)}">Add</button>`}</li>`).join('');
+    : `<button type="button" class="btn secondary sm" data-tr="add" data-email="${esc(p.email)}">Send invite</button>`}</li>`).join('');
 }
 
 // Is the person acted as also in this trial? By email, as the sender decides it. null = could not be read.
@@ -535,9 +541,9 @@ async function actAs(b) {
 }
 
 async function addPerson(b) {
-  const email = b.dataset.email; b.disabled = true; b.textContent = 'Adding…';
+  const email = b.dataset.email; b.disabled = true; b.textContent = 'Sending…';
   const { error } = await api.rpc('add_member', { p_email: email });
-  if (error) { b.disabled = false; b.textContent = 'Add'; return toast(error.message); }
+  if (error) { b.disabled = false; b.textContent = 'Send invite'; return toast(error.message); }
   // Their sign-in link, from the practice project: it opens this page and puts them in the trial.
   const { error: e2 } = await sb.auth.signInWithOtp({ email, options: { emailRedirectTo: HERE, shouldCreateUser: true } });
   b.outerHTML = `<span class="tr-quiet">${e2 ? `Added. The sign-in email did not go: ${esc(e2.message)}. Send them ${esc(HERE)}.` : 'Added · sign-in link sent'}</span>`;
@@ -589,6 +595,12 @@ async function onDialog(e) {
 // stayed on the page for good, a plain line over the list. Now it is Staff v6's own card (.toastmsg, staff.css): a note
 // leaves after 6 s, an error stays until closed (E-9), and a newer message replaces the last.
 function toast(msg, { err = true } = {}) {
+  if (err && dlg?.open) {   // the box lies over the message's usual place, so what went wrong is said in it
+    dlg.querySelector('.tr-err')?.remove();
+    const p = document.createElement('p'); p.className = 'tr-note tr-err'; p.setAttribute('role', 'alert'); p.textContent = msg;
+    const h = dlg.querySelector('h2'); if (h) h.after(p); else dlg.firstElementChild.prepend(p);
+    return p.scrollIntoView({ block: 'nearest' });
+  }
   const t = document.getElementById('toast');
   if (!t) return alert(msg);
   t.querySelectorAll('.toastmsg').forEach(x => x.remove());

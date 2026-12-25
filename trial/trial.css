@@ -54,6 +54,7 @@ body.trial { --tr-h: 56px; }
 .tr-msg.bad, .tr-people .bad { color: #B3261E; }
 .tr-note { padding: 10px 14px; border-radius: 12px; background: #FDECEA; color: #7A1C16; }
 .tr-quiet { color: var(--v6-muted, #5B6B71); font-size: 15px; }
+.tr-door button.tr-link { background: none; border-radius: 0; padding: 0; color: var(--v6-action, #00698E); font-weight: 400; }
 .tr-link { background: none; border: 0; padding: 0; min-height: 44px; font: inherit; color: var(--v6-action, #00698E); text-decoration: underline; cursor: pointer; }
 
 /* The trial's own dialog: the week's report, people, start over and end. */
@@ -184,7 +185,22 @@ body.trial-nu .p-fold:has(> a[href^="?demo=1"]) { display: none; }
   body.trial-nu .tr-acts { flex: none; flex-wrap: nowrap; }
 }
 @media (min-width: 1000px) and (max-width: 1500px) { body.trial-nu .tr-band .tr-hint { display: none; } body.trial-nu .tr-band .btn { padding: 0 12px; } }
-@media (min-width: 1000px) and (max-width: 1360px) { body.trial-nu .tr-band:has(.tr-as) .tr-tag { display: none; } }
+/* "Trial run" is never left out: it is what tells this page from the real tracker. Where a teammate's seat leaves too little
+   room, Challenges goes under People instead, as on a phone. */
+@media (min-width: 1000px) and (max-width: 1240px) {
+  body.trial-nu .tr-band:has(.tr-as) .btn[data-tr="challenges"] { display: none; }
+  body.trial-nu:has(.tr-as) .tr-onphone { display: block; }
+}
+/* What Next Up lays over the window begins under the band (--tr-band: its height now, from trial.js): its side panel, the
+   dark behind it, and on a phone its search. Above the bar with Undo, as Next Up has it. */
+body.trial-nu #veil { top: var(--tr-band, 56px); }
+body.trial-nu #leaf { top: var(--tr-band, 56px); bottom: 0; height: auto; }
+body.trial-nu:has(#undo.stay:not([hidden])) #leaf { height: auto; bottom: 48px; }
+@media (max-width: 999px) {
+  body.trial-nu:has(#undo.stay:not([hidden])) #leaf { bottom: 52px; }
+  body.trial-nu header .find.open { top: var(--tr-band, 150px); }
+  body.trial-nu header .find.open #find-list { top: calc(var(--tr-band, 150px) + var(--top)); }
+}
 /* Phone: Next Up fills the screen and does not scroll away, so the band stays short: the day with More, whose seat, and
    one row of four. Challenges and People are under More. */
 @media (max-width: 999px) {
