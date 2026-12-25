@@ -96,10 +96,12 @@ def choosing(p):
         b.press('[data-do=planhow][data-a=G4]'); ok('Builds: partners' in b.text('#pl-how'), f'{tag}: an unpicked idea names its goal in the how-to', b.text('#pl-how')[:120]); b.press('[data-do=planhow][data-a=G4]')
         for i in ('G5', 'G1', 'G4'): b.pick(i)
         ok([b.pressed(f'G{n}') for n in range(1, 8)] == [True, False, False, True, True, False, True], f'{tag}: picks in any order, aria-pressed follows', [b.pressed(f'G{n}') for n in range(1, 8)])
-        def counts():      # picks, goals
-            return (b.text('#v-plan .pl-count'), b.text('#v-plan .pl-rail .pl-goals > p')) if b.wide else (b.text('#v-plan .pl-peek b'), b.text('#v-plan .pl-peek span'))
-        c = counts(); ok(re.match(r'4 ?picks', c[0]) and 'uilds 2 of 5' in c[1], f'{tag}: 4 picks that build 2 of 5 goals', c)
-        b.pick('G4'); c = counts(); ok(re.match(r'3 ?picks', c[0]) and 'uilds 1 of 5' in c[1], f'{tag}: one taken out, 3 picks that build 1 of 5', c)
+        # Nate, 24 Dec, "Hide them": how many picks and how many goals they build stand nowhere while choosing; the goals and their dots do
+        n = lambda: re.findall(r'\d+ ?picks?\b|\d+ of \d+', b.pg.inner_text('#v-plan')); on = lambda: b.pg.locator('#v-plan .pl-goals:visible li.on > span').evaluate_all("l => l.map(x => { const c = x.cloneNode(true); c.querySelectorAll('.sr').forEach(y => y.remove()); return c.textContent.replace(/\\s+/g, ' ').trim(); })")
+        ok(not n() and on() == ['100 sign-ups', '4 partners'], f'{tag}: 4 picks: no count, and the goals they build have their dots', [n(), on()])
+        b.pick('G4'); ok(not n() and on() == ['100 sign-ups'], f'{tag}: one taken out: the same', [n(), on()])
+        see = b.pg.locator('#v-plan .pl-see:has-text("See my plan")' if b.wide else '#v-plan .pl-bar .pl-peek'); ok(see.is_visible() and see.inner_text().strip() == 'See my plan', f'{tag}: the way to the whole plan says so', see.count()); see.click(); b.pg.wait_for_timeout(500)
+        ok(all(t in b.text('#leaf') for t in ('Speak at a library book club', 'Ask five friends')), f'{tag}: and opens it', b.text('#leaf')[:200]); b.pg.keyboard.press('Escape'); b.pg.wait_for_timeout(400)
     for size in (WIDE, (1280, 720), (1366, 650)):
         pg = b.open(size); tag = f'row height {size[0]}x{size[1]}'
         for i, k in enumerate('GRE'):
