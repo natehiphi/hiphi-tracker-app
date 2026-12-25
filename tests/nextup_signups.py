@@ -13,6 +13,7 @@ def test(f): T[f.__name__] = f; return f
 SHOTS = next((a[8:] for a in sys.argv if a.startswith('--shots=')), None)
 
 TEN = 'A phone number needs ten digits, or seven for an 808 number.'
+WAIT = 'Half Typed still needs a phone number. Short Number still needs a whole phone number.'
 GROUPS = ['Welcome these first', 'Invite next', 'See if they came', 'Came']
 class B(P.B):
     def __init__(self, p, zone=None):
@@ -54,7 +55,7 @@ class B(P.B):
 def empty(p):
     b = B(p); pg = b.fresh(as_='NT')
     ok('Nobody yet. Add the first person you meet.' in b.text('#v-plan .pls') and not b.heads() and pg.locator('#v-plan [data-do=signadd]').count() == 1, 'empty: one line and the button', b.text('#v-plan .pls'))
-    ok([x.strip() for x in pg.locator('#v-plan .pld-switch button').all_inner_texts()] == ['List', 'Calendar', 'Sign-ups'], 'empty: three choices in the switch')
+    ok([x.strip() for x in pg.locator('#v-plan .pld-switch button').all_inner_texts()] == ['List', 'Calendar', 'People'], 'empty: three choices in the switch')
     b.press('#v-plan .pld-switch [data-a=cal]', 250); ok(pg.locator('#v-plan .pld-grid').count() == 1 and not pg.locator('#v-plan .pls').count(), 'empty: the calendar is still there')
     b.press('#v-plan .pld-switch [data-a=list]', 250); ok(pg.locator('#v-plan .pl-row').count() == 6, 'empty: and the list'); b.done('empty')
 
@@ -77,10 +78,10 @@ def adding(p):
         ok(not b.form() and b.under('Welcome these first') == ['Zelda Quill', 'Kimo Sample'] and b.focus() == f'BUTTON signopen {r["id"]}', f'{tag}: at the top of the first group, with the keyboard on the name', [b.under('Welcome these first'), b.focus()])
         c = b.card('Zelda'); ok('Sample night market, Mon, March 16' in c.inner_text(), f'{tag}: where and when in words', c.inner_text())
         ok(c.locator('a[href="sms:+18085550177"]').count() == 1 and not c.locator('a[href^="tel:"]').count(), f'{tag}: Text only, as they said')
-        ok('No calls, texts or emails' in b.card('Noe').inner_text() and not b.card('Noe').locator('a').count() and b.card('Kimo').locator('a').count() == 2, f'{tag}: a no is said quietly, both yeses give both')
+        ok('They have not said yes to calls, texts or emails.' in b.card('Noe').inner_text() and 'in person' not in b.card('Noe').inner_text() and not b.card('Noe').locator('a').count() and b.card('Kimo').locator('a').count() == 2, f'{tag}: a no is said quietly, both yeses give both')
         b.act('signadd'); b.fill(name='Mail Only', email='mail@example.org', mail=True); b.press('#v-plan [data-do=signsave][data-a=more]', 350)
         ok(b.form() and b.focus() == 'INPUT pls-name' and pg.input_value('#pls-name') == '' and pg.input_value('#pls-email') == '' and b.by('Mail Only')['email'] == 'mail@example.org', f'{tag}: Save and add another leaves an empty form', [b.focus(), b.form() and pg.input_value('#pls-name')])
-        ok(b.card('Mail Only').locator('a').count() == 1 and b.card('Mail Only').locator('a').get_attribute('href') == 'mailto:mail@example.org' and 'No calls' not in b.card('Mail Only').inner_text(), f'{tag}: somebody with only an email has an Email button', b.card('Mail Only').inner_text())
+        ok(b.card('Mail Only').locator('a').count() == 1 and b.card('Mail Only').locator('a').get_attribute('href') == 'mailto:mail@example.org' and 'not said yes' not in b.card('Mail Only').inner_text(), f'{tag}: somebody with only an email has an Email button', b.card('Mail Only').inner_text())
         b.fill(name='Second One', phone='808 555 0178', met='*', other='Sample hall'); b.press('#v-plan [data-do=signsave][data-a=more]', 350)
         ok(pg.input_value('#pls-other') == 'Sample hall' and pg.input_value('#pls-name') == '', f'{tag}: the place stays filled in')
         b.act('signcancel'); ok(not b.form() and b.focus() == 'BUTTON signadd', f'{tag}: Cancel', b.focus())
@@ -106,9 +107,10 @@ def sheet(p):
         ok(names == ['Ana Paper', 'Ben Paper', 'Grandma Paper', 'Keoni Madeup', 'Lani Example', 'Noe Pretend', 'kimo  sample'] or names == ['Ana Paper', 'Ben Paper', 'Grandma Paper', 'Keoni Madeup', 'Kimo Sample', 'Lani Example', 'Noe Pretend'], f'{tag}: the complete rows are in, and nobody is lost', names)
         ok(b.by('Ana Paper')['ok_call'] and not b.by('Grandma Paper')['ok_call'] and not b.by('Ana Paper')['ok_text'] and b.by('Ben Paper')['met'] == 'Sample fair', f'{tag}: each with their own yes, and the one place')
         ok([pg.input_value(f'#pls-name-{i}') for i in range(3)] == ['Half Typed', 'Short Number', ''] and pg.input_value('#pls-phone-1') == '555', f'{tag}: half-typed rows stay with their words')
+        x = pg.evaluate("() => { const e = document.querySelector('#pls-err-0').getBoundingClientRect(), f = document.querySelector('#pls-phone-0').getBoundingClientRect(), n = document.querySelector('#pls-name-1').getBoundingClientRect(); return [e.top - f.bottom, n.top - e.bottom]; }"); ok(0 <= x[0] < 16 and x[1] > 0, f'{tag}: right under its box', x)
         ok(b.text('#pls-err-0') == 'Add a phone number.' and b.text('#pls-err-1') == TEN, f'{tag}: each says what it needs', [b.text('#pls-err-0'), b.text('#pls-err-1')])
-        told = b.text('.pls-told'); ok(told == '3 people are added. Kimo Sample was on your list already, so that card is updated. Grandma Paper has the same number as Ana Paper. Both are on your list. These rows still need something.' and b.focus().startswith('P '), f'{tag}: it says what became of everybody', [told, b.focus()])
-        b.save(); ok(len(b.rows()) == 7 and b.text('.pls-told') == 'These rows still need something.', f'{tag}: pressing Save again adds nobody', [len(b.rows()), b.text('.pls-told')])
+        told = b.text('.pls-told'); ok(told == f'{WAIT} 3 people are added. Kimo Sample was on your list already, so that card is updated. Grandma Paper has the same number as Ana Paper. Both are on your list.' and b.focus().startswith('P '), f'{tag}: it says what became of everybody', [told, b.focus()])
+        b.save(); ok(len(b.rows()) == 7 and b.text('.pls-told') == WAIT, f'{tag}: pressing Save again adds nobody', [len(b.rows()), b.text('.pls-told')])
         pg.fill('#pls-phone-0', '8085550133'); pg.fill('#pls-phone-1', '8085550134'); b.save(); ok(not b.form() and len(b.rows()) == 9 and b.text('.pls-told') == '2 people are added.', f'{tag}: put right, all in and the sheet is closed', [b.form(), len(b.rows()), b.text('.pls-told')])
         b.act('signadd'); ok(not pg.locator('.pls-told').count(), f'{tag}: the words go with the next thing done')
     b.done('sheet')
@@ -150,14 +152,14 @@ def twice(p):
     b = B(p); pg = b.fresh()
     ASK = 'This number is on your list already. Is this the same person?'
     for typed_ in ('808-555-0101', '(808) 555 0101', '+1 808.555.0101', '18085550101', '555-0101'):
-        b.add(name='Kimo S', phone=typed_); t = b.text('.pls-dup'); ok(ASK in t and 'Yes, Kimo Sample' in t and 'No, someone else' in t and len(b.rows()) == 4 and not pg.locator('#v-plan .pls-form [data-do=signsave]').count(), f'twice: {typed_} is asked about', t)
+        b.add(name='Kimo S', phone=typed_); t = b.text('.pls-dup'); ok(ASK in t and 'Yes, update Kimo Sample' in t and 'No, add Kimo S' in t and len(b.rows()) == 4 and not pg.locator('#v-plan .pls-form [data-do=signsave]').count(), f'twice: {typed_} is asked about', t)
         b.act('signback'); ok(not pg.locator('.pls-dup').count() and pg.input_value('#pls-name') == 'Kimo S', 'twice: Go back keeps the words'); b.act('signcancel')
     b.add(name='Kimo S', phone='8085550101', zip='96701', met='*', other='Sample other place', text=True); b.act('signupdate', 'sample-person-01', 400); r = b.by('Kimo Sample')
     ok(len(b.rows(False)) == 4 and (r['id'], r['zip'], r['ok_call'], r['ok_text'], r['signed_on'], r['met']) == ('sample-person-01', '96701', True, True, '2026-03-14', 'A made-up craft fair'), 'twice: Yes puts it on the one card, whose name, day and place stay', r)
     b.undo(); ok(b.by('Kimo Sample')['zip'] == '96700', 'twice: and Undo takes it back')
     # a couple, a parent and a grown child, a kupuna and whoever helps them: one number, two people, each with their own yes
     b.add(name='Tutu Sample', phone='8085550101'); b.act('signupdate', 'new', 400); r = b.by('Tutu Sample'); ok(len(b.rows()) == 5 and r['phone'] == '+18085550101' and not r['ok_call'] and b.by('Kimo Sample')['ok_call'], 'twice: No, someone else is another person with the same number, and another yes', r)
-    b.add(name='Third Sample', phone='8085550101'); t = b.text('.pls-dup'); ok('Yes, Kimo Sample' in t and 'Yes, Tutu Sample' in t, 'twice: with two of them, it asks which', t); b.act('signback'); b.act('signcancel')
+    b.add(name='Third Sample', phone='8085550101'); t = b.text('.pls-dup'); ok('Yes, update Kimo Sample' in t and 'Yes, update Tutu Sample' in t and 'No, add Third Sample' in t, 'twice: with two of them, it asks which', t); b.act('signback'); b.act('signcancel')
     b.add(name='Mail', email='Someone@Example.org'); b.add(name='Mail Two', email='someone@example.ORG'); ok('This email is on your list already.' in b.text('.pls-dup') and len(b.rows()) == 6, 'twice: the same email in any case'); b.act('signupdate', b.by('Mail')['id'], 400)
     ok(len(b.rows()) == 6 and b.by('Mail Two')['email'].lower() == 'someone@example.org', 'twice: the same name with more to it is taken', [r['name'] for r in b.rows()])
     b.act('signadd'); b.fill(name='Next One'); pg.press('#pls-name', 'Enter'); ok(b.focus() == 'INPUT pls-phone' and not pg.locator('#pls-err').count(), 'twice: the keyboard’s Next goes to the next box and saves nothing', b.focus()); b.act('signcancel')
@@ -221,7 +223,7 @@ def real(p):
     for size in (WIDE, PHONE):
         db = P.Tables(picks=[dict(idea='G3', amount='two')]); asked = []
         t = P.Live(p, db, size); pg = t.pg; tag = f'real {size[0]}'; pg.on('request', lambda r: asked.append(r.url)); t.again(); t.pick('G1')
-        ok(not pg.locator('#v-plan .pld-switch, #v-plan [data-do=planview]').count() and 'Sign-ups' not in ' '.join(pg.locator('#v-plan .pl-rail button').all_inner_texts()), f'{tag}: no Sign-ups')
+        ok(not pg.locator('#v-plan .pld-switch, #v-plan [data-do=planview]').count() and 'People' not in ' '.join(pg.locator('#v-plan .pl-rail button').all_inner_texts()), f'{tag}: no Sign-ups')
         got = [u for u in asked if re.search(r'signups|sign_ups', u)]; ok(asked and not got, f'{tag}: neither signups.js nor signups.css is asked for', got)
         t.done(tag)
 

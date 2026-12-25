@@ -86,7 +86,7 @@ export function under(id) {
 export const said = id => among(rows, id).map(d => `<span class="pld-said">${esc(words(d))}</span>`).join('');
 /** the words of each date of a pick, for paper and for the copied text */
 export const onDays = id => among(rows, id).map(words);
-export const toggle = () => !on ? '' : `<div class="pld-switch" role="group" aria-label="Show the month as">${[['list', 'List'], ['cal', 'Calendar'], ['people', 'Sign-ups']].map(([k, t]) => `<button type="button" ${does('planview', k)} aria-pressed="${view() === k}">${t}</button>`).join('')}</div>`;
+export const toggle = () => !on ? '' : `<div class="pld-switch" role="group" aria-label="Show the month as">${[['list', 'List'], ['cal', 'Calendar'], ['people', 'People']].map(([k, t]) => `<button type="button" ${does('planview', k)} aria-pressed="${view() === k}">${t}</button>`).join('')}</div>`;
 
 // ---------- the calendar ----------
 const tone = p => STAGE[p.stage][0];
