@@ -24,7 +24,8 @@ const hour = t => t - M.dayOf(t) * 24, up = s => s[0].toUpperCase() + s.slice(1)
 const clock = t => M.dayOnly(t) ? 'end of day' : M.time(t), by = (t, late) => `<span class="wk-time"><span class="wk-by">${late ? 'Until' : 'By'}</span> ${clock(t)}</span>`;
 const whole = s => esc(s).replace(/e-cigarettes?/gi, x => `<span class="nb">${x}</span>`);      // never broken at its hyphen
 const bill = n => `<span class="wk-bill"><b>${whole(M.bill(n).name)}</b>, ${K.num(n, 1)}</span>`;
-const span = d => `${d[0].n}${d[0].month === d[4].month ? '' : ' ' + d[0].month} to ${d[4].n} ${d[4].month}`;
+// it runs to the last day that is shown: a Saturday or Sunday of your own is one (weekendOf)
+const span = (d, more) => { const z = more ? time.dayMonth(time.T(time.monday() + w * 7 + 4 + more, 0)) : d[4]; return `${d[0].n}${d[0].month === z.month ? '' : ' ' + d[0].month} to ${z.n} ${z.month}`; };
 const EOD = time.EOD, at = t => `<span class="wk-time">${up(clock(t))}</span>`;          // over: the time alone, no "By"
 const gateSay = g => /triple/.test(g.id) ? 'A bill sent to three committees must be through the first one' : up(g.rule || '');
 const CAPITOL = '<svg class="wk-cap" viewBox="0 0 28 28" aria-hidden="true"><path d="M14 2.500 25.500 9v2.500h-23V9zM5 13.500h3.500v8H5zM12.250 13.500h3.500v8h-3.500zM19.500 13.500H23v8h-3.500zM2.500 23.500h23V26h-23z" fill="currentColor"/></svg>';
@@ -41,7 +42,7 @@ function readMine() {
 }
 const mineOn = d => scope === 'mine' ? mineOf.list.filter(e => M.dayOf(e.at) === d) : [], mineIn = k => { const from = time.monday() + k * 7; return [0, 1, 2, 3, 4].flatMap(i => mineOn(from + i).map(e => ({ ...e, day: i }))); };
 const weekOf = e => Math.floor((M.dayOf(e.at) - time.monday()) / 7), hourOf = s => { const [h, m] = s.split(':').map(Number); return M.time(h + m / 60); };
-const mineCard = e => `<button type="button" class="wk-card wk-mine" ${does('planat', e.id)}><span class="wk-top"><span class="wk-time">${e.from ? up(hourOf(e.from)) : 'Any time'}</span></span> <span class="wk-bill"><b>${whole(e.title)}</b></span>${e.to ? ` <span class="wk-what">Until ${hourOf(e.to)}</span>` : ''}${e.place ? ` <span class="wk-what">${whole(e.place)}</span>` : ''} <span class="wk-what wk-from">From My Plan</span></button>`;
+const mineCard = e => `<button type="button" class="wk-card wk-mine" ${does('planat', e.id)}>${e.from ? `<span class="wk-top"><span class="wk-time">${up(hourOf(e.from))}</span></span> ` : ''}<span class="wk-bill"><b>${whole(e.title)}</b></span>${e.to ? ` <span class="wk-what">Until ${hourOf(e.to)}</span>` : ''}${e.place ? ` <span class="wk-what">${whole(e.place)}</span>` : ''} <span class="wk-what wk-from">From My Plan</span></button>`;
 // d: the Saturday, as a day. At the weekend itself what is left of it comes first, above the week that begins on Monday.
 const weekendOf = (d, now = false) => { const l = [d, d + 1].filter(x => !now || x >= 0).map(x => [x, mineOn(x)]).filter(([, c]) => c.length); return l.length ? `<div class="wk-end${now ? ' wk-first' : ''}">${l.map(([x, c]) => { const t = time.dayMonth(time.T(x, 0)); return `<section aria-labelledby="we${x}"><h2 id="we${x}">${t.wd} ${t.n}${x === 0 ? ' <span class="wk-tag">Today</span>' : ''}</h2><div>${c.map(mineCard).join('')}</div></section>`; }).join('')}</div>` : ''; };
 
@@ -178,7 +179,7 @@ function draw(el) {
   const end = lastWeek(); w = Math.max(firstWeek(), Math.min(end, w));
   const wk = el.querySelector('.wk'), ds = M.weekDays(w), list = shownOf(scope, w), [dates, back, before, after] = el.querySelectorAll('.wk-go button'), phone = APP.phone.matches;
   el.querySelectorAll('.pick button').forEach(b => b.setAttribute('aria-pressed', b.dataset.a === scope));
-  el.querySelector('.wk-span').textContent = (isWeekend() && !w ? (phone ? '' : 'Coming week, ') : '') + span(ds); back.hidden = !w; before.hidden = w <= firstWeek(); after.hidden = w >= end; dates.hidden = phone && !!w;
+  el.querySelector('.wk-span').textContent = (isWeekend() && !w ? (phone ? '' : 'Coming week, ') : '') + span(ds, [2, 1].find(i => mineOn(time.monday() + w * 7 + 4 + i).length)); back.hidden = !w; before.hidden = w <= firstWeek(); after.hidden = w >= end; dates.hidden = phone && !!w;
   if (!wk.clientWidth) return;
   const weekend = isWeekend() && !w ? '<p class="wk-note">It is the weekend. These are the days from Monday.</p>' : '';
   const unread = reading === 'fail' && (phone || list.length) ? '<p class="wk-note wk-unread">What the Capitol did on these days could not be read just now.</p>' : '';

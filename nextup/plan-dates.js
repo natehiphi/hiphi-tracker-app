@@ -89,7 +89,7 @@ export const toggle = () => !on ? '' : `<div class="pld-switch" role="group" ari
 
 // ---------- the calendar ----------
 const tone = p => STAGE[p.stage][0];
-const entry = (d, list) => `<button type="button" class="pld-e ${tone(d.pick)}" ${does('plandate', d.pick.id, d.id)} aria-label="${esc(`Change: ${spoken(d, d.pick.title)}, ${STAGE[d.pick.stage][1]}`)}">${list ? `<b>${esc(d.pick.title)}</b>${hours(d) || d.place ? `<span>${esc([hours(d), d.place].filter(Boolean).join(', '))}</span>` : ''}` : `${hours(d) ? `<b>${esc(clock(d.from))}</b> ` : ''}<span>${esc(d.pick.title)}</span>`}</button>`;
+const entry = (d, list) => `<button type="button" class="pld-e ${tone(d.pick)}${form()?.id === d.id ? ' at' : ''}" ${does('plandate', d.pick.id, d.id)} aria-expanded="${form()?.id === d.id}" aria-label="${esc(`Change: ${spoken(d, d.pick.title)}, ${STAGE[d.pick.stage][1]}`)}">${list ? `<b>${esc(d.pick.title)}</b>${hours(d) || d.place ? `<span>${esc([hours(d), d.place].filter(Boolean).join(', '))}</span>` : ''}` : `${hours(d) ? `<b>${esc(clock(d.from))}</b> ` : ''}<span>${esc(d.pick.title)}</span>`}</button>`;
 function asking(day) {
   const l = picks();
   return `<div class="pld-ask" role="group" aria-labelledby="pld-q"><b id="pld-q" tabindex="-1">${l.length ? `What are you doing on ${dayName(day)}?` : `Nothing is picked for ${monthName(day)} yet.`}</b>${l.length ? `<div class="pld-choose">${l.map(p => `<button type="button" class="${tone(p)}" ${does('planchoose', p.id, day)}>${esc(p.title)}</button>`).join('')}</div>` : ''}<div class="pld-acts">${l.length ? '' : `<button type="button" class="btn main small" ${does('planview', 'list')}>Choose in the list</button>`}<button type="button" class="link" ${does('planaskx')}>Cancel</button></div></div>`;
@@ -103,7 +103,7 @@ export function calendar(must) {
   const cell = day => {
     const l = all.filter(d => d.on === day), now = day === today, label = `${fullDay(day)}${now ? ', today' : ''}${l.length ? `. ${l.map(d => [hours(d), d.pick.title].filter(Boolean).join(' ')).join('. ')}` : ''}. Add something on this day`;
     const shown = opened.has(day) ? l : l.slice(0, 3), rest = l.length - shown.length;
-    return `<div class="pld-cell${l.length ? ' has' : ''}${now ? ' today-is' : ''}"><button type="button" class="pld-n" ${does('planday', day)} aria-label="${esc(label)}"><span>${parts(day)[2]}</span>${now ? '<em>Today</em>' : ''}${phone && l.length ? '<i aria-hidden="true"></i>' : ''}</button>${phone ? '' : `${shown.map(d => entry(d)).join('')}${rest ? `<button type="button" class="pld-rest" ${does('planmoreon', day)} aria-label="${esc(`${rest} more on ${dayName(day)}`)}">${rest} more</button>` : ''}`}</div>`;
+    return `<div class="pld-cell${l.length ? ' has' : ''}${now ? ' today-is' : ''}${ask === day || inGrid && !f.id && fd === day ? ' at' : ''}"><button type="button" class="pld-n" ${does('planday', day)} aria-label="${esc(label)}"><span>${parts(day)[2]}</span>${now ? '<em>Today</em>' : ''}${phone && l.length ? '<i aria-hidden="true"></i>' : ''}</button>${phone ? '' : `${shown.map(d => entry(d)).join('')}${rest ? `<button type="button" class="pld-rest" ${does('planmoreon', day)} aria-label="${esc(`${rest} more on ${dayName(day)}`)}">${rest} more</button>` : ''}`}</div>`;
   };
   let grid = DAYS.map(d => `<span class="pld-wd" aria-hidden="true">${d.slice(0, phone ? 1 : 3)}</span>`).join('') + '<span></span>'.repeat(lead), week = [];
   days.forEach((day, i) => {
@@ -113,7 +113,7 @@ export function calendar(must) {
   const byDay = !phone || !all.length ? '' : `<section class="pld-days" aria-label="${name}’s dates">${days.filter(day => all.some(d => d.on === day)).map(day => `<div class="pld-dayhead"><h2 tabindex="-1" data-day="${day}">${dayName(day)}${day === today ? ', today' : ''}</h2><button type="button" class="link" ${does('planaddon', day)} aria-label="${esc(`Add something on ${dayName(day)}`)}">Add</button></div><ul>${all.filter(d => d.on === day).map(d => `<li>${entry(d, true)}${inList && f.id === d.id ? formHtml(f, true) : ''}</li>`).join('')}</ul>`).join('')}</section>`;
   const any = anyday.length ? `<section class="pld-any"><h2>Any day in ${name}</h2><ul>${anyday.map(p => `<li class="${tone(p)}"><i aria-hidden="true"></i><b>${esc(p.title)}</b>${addButton(p, f && f.pick === p.id ? f : null)}${inAny && f.pick === p.id ? formHtml(f) : ''}</li>`).join('')}</ul></section>`
     : picks().length ? '' : `<p class="pld-none">Nothing is picked for ${name} yet. <button type="button" class="link" ${does('planview', 'list')}>Choose in the list</button></p>`;
-  return `<h1 class="d" tabindex="-1">${name} calendar</h1><div class="pl-list pld-cal">${loose ? formHtml(f, true) : ''}<div class="pld-grid" role="group" aria-label="${name} ${parts(month)[0]}">${grid}</div>${all.length ? `<ul class="pld-key" aria-label="The colours">${Object.values(STAGE).map(([t, s]) => `<li class="${t}"><i aria-hidden="true"></i>${s}</li>`).join('')}</ul>` : ''}${byDay}${any}${must}</div>`;
+  return `<h1 class="d" tabindex="-1">${name} calendar</h1>${picks().length ? '<p class="pl-lead">Press a day to add something.</p>' : ''}<div class="pl-list pld-cal">${loose ? formHtml(f, true) : ''}<div class="pld-grid" role="group" aria-label="${name} ${parts(month)[0]}">${grid}</div>${all.length ? `<ul class="pld-key" aria-label="The colours">${Object.values(STAGE).map(([t, s]) => `<li class="${t}"><i aria-hidden="true"></i>${s}</li>`).join('')}</ul>` : ''}${byDay}${any}${must}</div>`;
 }
 
 // ---------- what a press does ----------
@@ -142,7 +142,7 @@ if (on) Object.assign(APP.verbs, {
   plandatecancel: () => { const f = form(); if (!f) return; typed(key(f), ''); setForm(null); page.show(); focus(...back(f)); },
   plandatesave: () => {
     const f = form(); if (!f || !find('.pld-form')) return; const v = read(), month = page.month(), bad = k => find(`#pld-${k}`)?.validity.badInput;
-    if (bad('on') || !v.on || v.on.slice(0, 7) !== month.slice(0, 7)) return fail('on', `Pick a day in ${monthName(month)}.`);
+    if (bad('on') || !v.on || v.on.slice(0, 7) !== month.slice(0, 7)) return fail('on', `Pick a day in ${monthName(month)}.${!bad('on') && v.on.slice(0, 7) > month.slice(0, 7) ? ` For a day in ${monthName(v.on)}, add this idea to ${monthName(v.on)} first.` : ''}`);
     for (const k of ['from', 'to']) if (bad(k)) return fail(k, 'Finish the time, or leave it empty.');
     if (v.to && !v.from) return fail('from', 'Add a start time too.');
     if (v.to && v.to <= v.from) return fail('to', 'The end needs to be after the start.');
