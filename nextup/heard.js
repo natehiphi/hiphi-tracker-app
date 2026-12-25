@@ -8,7 +8,7 @@ import { KIT as K } from './kit.js';
 import { APP } from './app.js';
 import { PAGE } from './page.js';
 import { outcome } from './road.js';
-import { reach, reachWords, offWords } from './reach.js';
+import { reach, reachWords, leftOut } from './reach.js';
 import { isDecision } from '../staff6/model.js';
 
 const { esc, does, line } = K, $ = (s, r) => (r || document).querySelector(s), MARK = 'At the hearing: ';
@@ -94,9 +94,9 @@ if (soon.hearing) {
     heardname: (key2, p) => { const [n, id] = key2.split('|'), f = $(`#v-hearing [data-draft="${CSS.escape(`heard:${id}:${n}`)}"]`); if (!f) return; f.value = `${f.value.replace(/@\w*$/, '').replace(/\s*$/, '')} @${p} `.trimStart(); f.dispatchEvent(new Event('input', { bubbles: true })); f.focus({ preventScroll: true }); f.setSelectionRange(f.value.length, f.value.length); },
     heardsave: async (n, id) => {
       const h = M.hearing(id), k = key(h, n), t = (K.drafts[k] || '').trim(), field = () => $(`#v-hearing [data-draft="${CSS.escape(k)}"]`); if (!t) return field()?.focus();
-      const { gets, off, mutable } = reach(n, t);      // who gets it, as the button said it
+      const to = reach(n, t), { gets, mutable } = to;      // who gets it, as the button said it
       const told = gets.length ? `Told ${M.list(gets)}${mutable ? ', unless they muted it' : ''}.` : 'Nobody else was told.';
-      const save = async () => { const e = await A.tell(n, MARK + t); return e && { ...e, say: [`Saved on ${n}.`, told, offWords(off)].filter(Boolean).join(' ') }; };
+      const save = async () => { const e = await A.tell(n, MARK + t); return e && { ...e, say: [`Saved on ${n}.`, told, leftOut(to)].filter(Boolean).join(' ') }; };
       if (!await APP.change(save, { stay: true })) return;      // not saved: the words stay in the box
       delete K.drafts[k]; APP.draw(); $(`#v-hearing .hd-bill[data-bill="${CSS.escape(n)}"] [data-do=untell]`)?.focus({ preventScroll: true });
     },

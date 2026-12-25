@@ -14,8 +14,8 @@ export const how = (who, key, old) => { if (DEMO) return 'on Slack'; const a = (
 
 // Who a message on a bill reaches, by the database's own rule (queue_message_dms, migration 210; issue_people, 195): the leads, the followers, the owner, helpers
 // and followers of its issues, and whoever wrote there in the last 30 days; none of these on a bill we only monitor; and always anybody named with @. Never the
-// writer, never somebody whose alerts for messages are off. A muted bill is left out too, but only your own mutes are loaded here, so the words say it instead.
-/** -> { gets, off (left out: alerts off), monitor, mutable (somebody gets it who is not named, so may have muted it) } */
+// writer, never somebody whose alerts for messages are off, and whoever muted the bill only when named.
+/** -> { gets, off (left out: alerts off), muted (left out: they muted the bill and are not named), monitor, mutable (who muted it could not be read, and somebody gets it who is not named) } */
 export function reach(n, typed = '') {
   const b = M.bill(n), me = M.me(), monitor = b.position === 'm', named = M.namedIn(typed);
   const issues = (S.billIssues || []).filter(x => x.bill_id === b.raw.id).map(x => (S.issues || []).find(i => i.id === x.issue_id)).filter(i => i && !i.archived_at);
@@ -24,17 +24,19 @@ export function reach(n, typed = '') {
   const all = [...new Set([...(monitor ? [] : [...b.leads, ...b.followers, ...theirs, ...writers]), ...named])].filter(p => p !== me && p !== 'Someone' && active(idOf(p)));
   // The practice copy takes everybody's alerts as on. The database reads the older switch first, then what was ticked (how).
   const on = p => DEMO || (S.advocates || []).find(a => a.id === idOf(p))?.prefs?.workflow?.chat !== false && !!how(p, 'chat');
-  const gets = all.filter(on);
-  return { gets, off: all.filter(p => !on(p)), monitor, mutable: gets.some(p => !named.includes(p)) };
+  const mutes = (S.mutedBy?.[b.raw.id] || []).map(M.nameOfId), off = all.filter(p => !on(p)), muted = all.filter(p => on(p) && mutes.includes(p) && !named.includes(p)), gets = all.filter(p => on(p) && !muted.includes(p));
+  return { gets, off, muted, monitor, mutable: !S.mutedBy && gets.some(p => !named.includes(p)) };
 }
 export const offWords = l => l.length ? `${M.list(l)} ${l.length > 1 ? 'have' : 'has'} alerts for messages off.` : '';
+/** everybody who is left out, and why */
+export const leftOut = ({ off, muted }) => [offWords(off), muted.length ? `${M.list(muted)} muted this bill.` : ''].filter(Boolean).join(' ');
 /** the line by a message box, before anything is sent */
-export function reachWords({ gets, off, monitor, mutable }) {
+export function reachWords({ gets, off, muted, monitor, mutable }) {
   const to = gets.length ? `Goes by Slack or email to ${M.list(gets)}, and anyone you name with @.${mutable ? ' Somebody who muted this bill gets it only if you name them.' : ''}${monitor ? ' We only monitor this bill, so nobody else is told.' : ''}`
     : monitor && !off.length ? 'We only monitor this bill, so nobody is told unless you name them with @.'
-    : off.length ? 'Nobody gets a message about this. You can name somebody else with @.'
+    : off.length || muted.length ? `Nobody gets a message about this. You can name ${muted.length ? 'them' : 'somebody else'} with @.`
     : 'Nobody else gets this yet. Name someone with @ and it goes to them by Slack or email.';
-  return [to, offWords(off)].filter(Boolean).join(' ');
+  return [to, leftOut({ off, muted })].filter(Boolean).join(' ');
 }
 
 // The line "Testimony not filed for the Senate Commerce hearing Mon 3/16" is how both apps know a letter was not filed, so it must be the same to the letter.
