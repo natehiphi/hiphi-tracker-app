@@ -412,7 +412,7 @@ def reading(p):
         ok('Sign people up at a craft fair' in s and 'one <b>table</b>' in s and 'canoe' not in s and 'taken out' not in s, f'{tag}: their words as written, and nothing they took out again', s)
     # the coordinator is told who reads it
     for size in (WIDE, PHONE):
-        pg = b.open(size); b.pick('G1'); [b.next() for _ in range(3)]; s = b.text('#v-plan .pl-lead'); ok('Nate can read your plan' in s, f'reading: a coordinator is told, at the end of {size[0]}', s)
+        pg = b.open(size); b.pick('G1'); [b.next() for _ in range(3)]; s = b.text('#v-plan .pl-lead'); ok('Nate, an admin, can read your plan' in s, f'reading: a coordinator is told, at the end of {size[0]}', s)
     b.done('reading')
 
 # ---------- what the first round of testing found (24 Dec 2026), one test each ----------
@@ -468,7 +468,7 @@ def small_things(p):
     # R1-6: what the practice copy says of the saving
     pg = b.open(WIDE); b.pick('G1'); [b.next() for _ in range(3)]; s = b.text('#v-plan .pl-lead'); ok('stays in this tab only' in s and 'and saved' not in s, 'small things: the practice copy does not say that a plan is saved', s)
     # R1-7, R1-8
-    pg = b.open(WIDE); b.pick('G1'); ok(b.num('G1').get_attribute('placeholder') == 'Like 2 a month' and 'How many or how often' in b.num('G1').get_attribute('aria-label'), 'small things: the box shows an example')
+    pg = b.open(WIDE); b.pick('G1'); ok(b.text('#v-plan .pl-lead').startswith('Today is March 16. Build your April: tap any you like.'), 'small things: April is next month, and it says what today is', b.text('#v-plan .pl-lead')); ok(b.num('G1').get_attribute('placeholder') == 'How many?' and 'How many or how often' in b.num('G1').get_attribute('aria-label'), 'small things: the box says what it is for')
     s = pg.evaluate("() => document.querySelector('#page').textContent"); ok('${' not in s and 'April builds this' in s, 'small things: a screen reader hears words, not code', s[s.find('${') - 60:][:120])
     # R1-9: what is heard
     said = lambda: pg.evaluate("() => document.querySelector('#say').textContent").strip(); b.pick('G1', 300); ok(said().startswith('Taken out: Speak at a library book club. To undo, press'), 'small things: taking out is heard, and how to undo it', said())
@@ -679,7 +679,7 @@ def goals_add_up(p):
 @test
 def readers(p):
     """R3-6: who can read the plan, by name, from the first page on"""
-    b = B(p); WHO = 'Nate can read your plan, to help you.'
+    b = B(p); WHO = 'Nate, an admin, can read your plan, to help you.'
     for size in (WIDE, PHONE):
         b.open(size); tag = f'readers {size[0]}'
         for i in range(3): b.stage(i); ok(b.text('#v-plan .pl-side').count(WHO) == 1 and 'In this practice copy nobody else can' in b.text('#v-plan .pl-side'), f'{tag}: said beside stage {i + 1}', b.text('#v-plan .pl-side')[-120:])
@@ -726,7 +726,7 @@ def small_four(p):
         b.pick('G1'); b.pick('G2'); b.pick('G2', 300); b.pick('G1', 300); b.pick('G2', 300); ok('Taken out: Speak at a library book club' in line(), f'{tag}: another one’s message stays, and says whose it is', line()); b.press('#undo [data-do=undo]', 500); ok(b.pressed('G1') and b.pressed('G2'), f'{tag}: and its Undo works', b.rows())
         b.press('#v-plan [data-do=planclear]', 400); b.press(BACK, 400); ok('Your 3 picks are back' in line(), f'{tag}: a month is back', line()); b.press('#v-plan [data-do=planmonth][data-a="1"]', 300); ok(not line(), f'{tag}: R4-4: the message does not come along to the next month', line()); b.press('#v-plan [data-do=planmonth][data-a="-1"]', 300)
         b.press('#v-plan [data-do=planclear]', 400); b.pick('G1', 300); ok('April is cleared' in line(), f'{tag}: a cleared month with one of three put back keeps its Undo', line()); b.press('#undo [data-do=undo]', 500); ok(len(out(b)) == 3, f'{tag}: which brings the rest', out(b))
-        s = b.text('#v-plan .pl-readers'); ok(s == 'When this is real, Nate can read your plan, to help you. In this practice copy nobody else can.', f'{tag}: R4-2: what the practice copy says of itself is the same everywhere', s)
+        s = b.text('#v-plan .pl-readers'); ok(s == 'When this is real, Nate, an admin, can read your plan, to help you. In this practice copy nobody else can.', f'{tag}: R4-2: what the practice copy says of itself is the same everywhere', s)
     for size in (PHONE, (320, 640), (1366, 768), (1024, 700), (740, 360)):
         pg = b.open(size, 'NT'); tag = f'small four {size[0]}'; x = pg.evaluate(ON_TOP, '#v-plan [data-do=readplans]'); ok(not x and pg.locator('#v-plan [data-do=readplans]').count() == 1 and not pg.evaluate(WIDER), f'{tag}: R4-5: the link to the coordinators’ plans is in sight when the page opens', x)
         if size == (740, 360): x = [round(pg.locator(s).first.bounding_box()['y']) for s in ('#v-plan .pl-month', '#v-plan [data-do=readplans]')]; ok(abs(x[0] - x[1]) < 6, f'{tag}: on a phone held sideways, beside the month', x)
@@ -1136,7 +1136,7 @@ def live_readers(p):
     class Team(Tables):
         theirs = True
         def setup(self, rec): super().setup(rec); l = [a for a in rec.data['advocates'] if a['id'] != self.me]; [a.update(is_admin=False, is_active=True) for a in l]; l[0].update(is_admin=True, full_name='Kai Made-Up'); l[1].update(is_admin=True, full_name='Lani Made-Up'); l[2].update(is_admin=True, is_active=False, full_name='Gone Made-Up')
-    t = Live(p, Team(marked=True, admin=False)); s = t.text('#v-plan .pl-readers'); ok(s in ('Kai and Lani can read your plan, to help you.', 'Lani and Kai can read your plan, to help you.'), 'live readers: the admins who are there, by name', s); t.done('live readers')
+    t = Live(p, Team(marked=True, admin=False)); s = t.text('#v-plan .pl-readers'); ok(s in ('Kai and Lani, the admins, can read your plan, to help you.', 'Lani and Kai, the admins, can read your plan, to help you.'), 'live readers: the admins who are there, by name', s); t.done('live readers')
     db = Team(marked=True, admin=False); db.theirs = False; t = Live(p, db); ok('can read your plan' not in t.text('#v-plan'), 'live readers: while the switch is off, not a word'); t.done('live readers, off')
 
 @test
