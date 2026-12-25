@@ -167,6 +167,29 @@ def calendar(p):
     b.done('calendar')
 
 @test
+def pressed_day(p):
+    """an idea chosen for a pressed day is on that day at once, and what is typed after that is never lost without a word"""
+    b = B(p); day = lambda d, w=250: b.press(f'#v-plan [data-do=planday][data-a="{d}"]', w); on = lambda: [(d['on'], d['from'], d['place']) for d in b.dates()]
+    for size in (WIDE, PHONE):
+        pg = b.fresh(size); tag = f'pressed day {size[0]}'; b.pick('G1'); b.pick('G2'); g1, g2 = b.rid('G1'), b.rid('G2'); b.cal(); said = lambda: ' '.join(pg.locator('#undo').inner_text().split())
+        day('2026-04-11'); b.press(f'.pld-choose [data-a="{g1}"]', 250); ok(on() == [('2026-04-11', '', '')], f'{tag}: on the day as soon as it is chosen', on())
+        ok(b.text('.pld-is') == 'It’s on your calendar for Saturday, April 11. Add a time and a place if you like.' and not pg.locator('.pld-form [data-do=plandatecancel]').count() and pg.locator('.pld-form [data-do=plandateremove]').count() == 1, f'{tag}: the form says so, with Save and Remove', b.text('.pld-form'))
+        ok(pg.locator('#v-plan .pld-wide .pld-form').count() == 1 and pg.evaluate("(r => r.top >= 0 && r.bottom <= innerHeight + 1)(document.querySelector('.pld-form').getBoundingClientRect())"), f'{tag}: under its week, whole in sight')
+        day('2026-04-21'); ok(on() == [('2026-04-11', '', '')] and 'April 21' in b.text('.pld-ask') and not b.form(), f'{tag}: pressing another day leaves it there', [on(), b.text('.pld-ask')])
+        b.press(f'.pld-choose [data-a="{g2}"]', 250); b.fill(f='09:00', place='Sample pier'); day('2026-04-28', 350); ok(('2026-04-21', '09:00', 'Sample pier') in on() and 'April 28' in b.text('.pld-ask'), f'{tag}: a time and place typed are kept when another day is pressed', on())
+        ok('Saved: Ask a canoe club for ten minutes, Tue, April 21, 9 AM, Sample pier' in said(), f'{tag}: and it is said', said())
+        b.press(f'.pld-choose [data-a="{g1}"]', 250); b.fill(t='10:00'); day('2026-04-07', 350); ok(b.text('#pld-err') == 'Add a start time too.' and b.form() == 1 and not pg.locator('.pld-ask').count() and b.vals()[2] == '10:00', f'{tag}: what cannot be saved stays open and says why', [b.text('#pld-err'), b.form()])
+        b.fill(f='08:00'); b.save(); ok(('2026-04-28', '08:00', '') in on() and len(on()) == 3, f'{tag}: put right, it is saved, once', on())
+        # Escape keeps the date and lets the half-typed words go; Remove takes it off, with Undo
+        day('2026-04-07'); b.press(f'.pld-choose [data-a="{g1}"]', 250); pg.fill('#pld-place', 'Half'); pg.keyboard.press('Escape'); pg.wait_for_timeout(250); ok(('2026-04-07', '', '') in on() and not b.form() and b.focus() != 'BODY', f'{tag}: Escape leaves it on the day', [on(), b.focus()])
+        day('2026-04-08'); b.press(f'.pld-choose [data-a="{g1}"]', 250); b.press('[data-do=plandateremove]', 300); ok(not [x for x in on() if x[0] == '2026-04-08'], f'{tag}: Remove takes it off', on()); b.press('#undo [data-do=undo]', 700); ok(('2026-04-08', '', '') in on(), f'{tag}: and Undo puts it back', on())
+        # another date pressed while one is being changed
+        ids = {d['on']: d['id'] for d in b.dates()}; e = lambda d: b.press(f'#v-plan .pld-e[data-b="{ids[d]}"]', 300)
+        e('2026-04-11'); b.fill(place='Sample library'); e('2026-04-21'); ok(('2026-04-11', '', 'Sample library') in on() and b.vals()[0] == '2026-04-21', f'{tag}: pressing another date keeps what was typed in the first', [on(), b.vals()])
+        b.fill(place='Sample dock'); b.press('[data-do=plandatecancel]', 250); ok(('2026-04-21', '09:00', 'Sample pier') in on(), f'{tag}: Cancel is the way to let it go', on())
+    b.done('pressed day')
+
+@test
 def widths(p):
     b = B(p); b.fresh(); b.pick('G1'); b.pick('G2'); b.add('G1', '2026-04-11', '09:00', '12:00', 'A library with a very long name that goes on and on and on, down by the harbor, upstairs'); b.open_form('G2')
     for size in (WIDE, (1024, 768), (768, 1024), PHONE, (360, 640)):
@@ -218,7 +241,7 @@ def range_(p):
 MINE = "l => l.map(x => x.innerText.replace(/\\s+/g, ' ').trim())"
 @test
 def week(p):
-    """Week shows your own dates beside the hearings: weekdays in the five days, Saturday and Sunday under them, only under Yours"""
+    """Week shows your own dates beside the hearings: weekdays in the five days, Saturday and Sunday under them, under Yours and under Everyone"""
     b = B(p)
     for size in (WIDE, PHONE):
         pg = b.fresh(size); tag = f'week {size[0]}'; b.press('#v-plan [data-do=planmonth][data-a="-1"]', 250); M = '2026-03-01'
@@ -230,7 +253,7 @@ def week(p):
         ok(pg.eval_on_selector_all('#v-week .wk-end section', MINE) == ['Sat 21 9:00 AM Speak at a library book club Until noon A made-up fair From My Plan'], f'{tag}: the Saturday stands under the week', pg.eval_on_selector_all('#v-week .wk-end section', MINE))
         ok(pg.locator('#v-week .wk-hear').count() > 0, f'{tag}: the hearings are there as before')
         ok(pg.evaluate("(e => e.scrollWidth <= e.clientWidth)(document.querySelector('#v-week .wk')) && document.documentElement.scrollWidth <= innerWidth"), f'{tag}: no sideways scroll'); ok(pg.evaluate("[...document.querySelectorAll('#v-week .wk-mine')].every(x => x.offsetHeight >= 44 && x.scrollWidth <= x.clientWidth)"), f'{tag}: cards are tall enough to press, and nothing is cut off')
-        b.press('#v-week .pick [data-a=all]', 400); ok(not cards(), f'{tag}: nothing of it under Everyone', cards()); b.press('#v-week .pick [data-a=mine]', 400); ok(len(cards()) == 3, f'{tag}: and back under Yours', cards())
+        b.press('#v-week .pick [data-a=all]', 400); every = cards(); ok(len(every) == 3 and all(c.endswith('From My Plan. Only you see it here') for c in every) and pg.locator('#v-week .wk-hear').count() > 0, f'{tag}: under Everyone they stand beside the hearings, and it says who sees them', every); b.press('#v-week .pick [data-a=mine]', 400); ok(len(cards()) == 3, f'{tag}: and back under Yours', cards())
         b.press('#v-week .wk-end .wk-mine', 700); ok(pg.locator('#v-plan .pld-form').count() == 1 and b.vals() == ['2026-03-21', '09:00', '12:00', 'A made-up fair'] and b.text('#v-plan h1') == 'March calendar', f'{tag}: a press opens that date in the calendar', [b.text('#v-plan h1'), b.form() and b.vals()])
         b.fill('2026-03-20'); b.save(); pg.evaluate("window.__nextup.APP.go('week')"); pg.wait_for_timeout(500); ok(not pg.locator('#v-week .wk-end').count() and len(cards('.wk-day')) == 3, f'{tag}: moved to Friday, it moves here too', cards())
         pg.evaluate("window.__nextup.APP.go('plan')"); pg.wait_for_timeout(300); b.lst(); b.stage(0); b.pick('G1'); pg.evaluate("window.__nextup.APP.go('week')"); pg.wait_for_timeout(500); ok([c.split(' From')[0] for c in cards()] == ['Host a potluck'], f'{tag}: a pick taken out takes its dates along', cards())
@@ -246,6 +269,8 @@ def week_far(p):
     for i in range(6):
         seen[b.text('#v-week .wk-span')] = pg.eval_on_selector_all('#v-week .wk-end section', MINE)
         if i < 5: b.press('#v-week .wk-arrow[data-a="+"]', 350)
+    while b.text('#v-week .wk-span') != '20 to 26 April': b.press('#v-week .wk-arrow[data-a="-"]', 350)
+    for who, say in (('mine', 'Nothing of yours from Monday to Friday'), ('all', 'Nothing from Monday to Friday')): b.press(f'#v-week .pick [data-a={who}]', 400); t = b.text('#v-week .wk'); ok('Sun 26' in t and 'Nothing due yet' not in t and (say in t or pg.locator('#v-week .wk-day .wk-card').count()), f'week far: {who}: no "Nothing due yet" over a date of their own', t)
     got = {k: v for k, v in seen.items() if v}; ok(got == {'6 to 11 April': ['Sat 11 9:00 AM Speak at a library book club Until noon From My Plan'], '20 to 26 April': ['Sun 26 Speak at a library book club From My Plan']}, 'week far: each weekend under its own week', seen)
     b.done('week far')
 

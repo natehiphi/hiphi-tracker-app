@@ -14,7 +14,7 @@
 
 /* the form, the same wherever it opens */
 .pld-form{grid-column:1/-1;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--s2) var(--s3);align-items:start;margin:0 10px 10px;padding:var(--s3) var(--s4);background:var(--white);color:var(--ink);border-radius:3px var(--r3) var(--r3) 3px;box-shadow:inset 0 0 0 1px var(--line);line-height:1.3;text-align:left}
-.pld-for,.pld-place,.pld-acts{grid-column:1/-1}.pld-for{overflow-wrap:anywhere}
+.pld-for,.pld-is,.pld-place,.pld-acts{grid-column:1/-1}.pld-is{margin:0;line-height:1.35}.pld-for{overflow-wrap:anywhere}
 .pld-f{min-width:0}.pld-f label{display:block;margin-bottom:var(--s1);font-weight:700}.pld-f label span{font-weight:500;color:var(--quiet)}
 .pld-f input{display:block;width:100%;min-width:0;height:48px;padding:0 var(--s3);border:0;border-radius:var(--s3);background:var(--field);color:var(--ink);font:inherit}
 .pld-f input[aria-invalid]{box-shadow:inset 0 0 0 2px var(--ink)}

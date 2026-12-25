@@ -13,11 +13,11 @@ const { esc, does } = K;
 document.head.append(Object.assign(document.createElement('link'), { rel: 'stylesheet', href: new URL('signups.css', import.meta.url).href }));
 
 // ---------- what is known ----------
-// page: what plan-dates.js tells us. show(), titles(month): what is picked in that month and in the open one, coming(from): the person's own dated actions from that day on
-let page = null, rows = [], coming = [], err = null, many = {}, dup = null, told = '', gen = 0, savedAt = 0;      // err: what is wrong in the form, { field, text }. many: the same for each row of the sheet. dup: the cards that have the same number or email, to ask about, { ids, more, by }. told: what became of a sheet. gen: goes up at each save, so that an emptied form is written anew
+// page: what plan-dates.js tells us. show(), titles(month): what is picked in that month and in the open one, coming(from): the person's own dated actions from that day on, then what is picked and has no date, with an empty `on`
+let page = null, rows = [], err = null, many = {}, dup = null, told = '', gen = 0, savedAt = 0;      // err: what is wrong in the form, { field, text }. many: the same for each row of the sheet. dup: the cards that have the same number or email, to ask about, { ids, more, by }. told: what became of a sheet. gen: goes up at each save, so that an emptied form is written anew
 export const setup = x => { page = x; };
-const today = () => time.ymd(time.now());
-export const load = async () => { rows = await signups.read(today()); coming = await page.coming(today()); };
+const today = () => time.ymd(time.now()), coming = () => page.coming(today());
+export const load = async () => { rows = await signups.read(today()); };
 export const settle = () => { err = dup = null; many = {}; told = ''; };
 
 // ---------- words ----------
@@ -42,10 +42,12 @@ const blankRow = () => ({ name: '', phone: '', zip: '', email: '', call: false, 
 const titles = () => [...new Set(page.titles(`${today().slice(0, 7)}-01`))];
 /** the "where you met" choice and its own words, for what is kept on a card */
 const metAs = met => !met ? { met: titles().length ? '' : '*', other: '' } : titles().includes(met) ? { met, other: '' } : { met: '*', other: met };
-const metOf = v => (v.met === '*' ? v.other : v.met).trim().slice(0, 120);
+const metOf = v => (v.met === '*' || !v.met && !titles().length ? v.other : v.met).trim().slice(0, 120);
+/** "Somewhere else" chosen, and the box left empty. With nothing picked there is only the box, and it may stay empty: where you met is never a must */
+const noPlace = v => v.met === '*' && !v.other.trim() && titles().length ? { field: 'other', text: 'Say where you met, or choose another answer.' } : null;
 const draft = f => {
   if (f.kind === 'many') return { ...metAs(''), rows: sheetRows(5), ...kept(f) };
-  if (f.kind === 'invite') return { to: coming.length ? '0' : '*', other: '', ...kept(f) };
+  if (f.kind === 'invite') return { to: firstTo(), other: '', ...kept(f) };
   const r = f.id && rows.find(x => x.id === f.id);
   return { name: '', phone: '', email: '', zip: '', call: false, text: false, mail: false, note: '', welcomed_on: '', invited_on: '', invited_to: '', came_on: '', ...metAs(''),
     ...r ? { name: r.name, phone: shownPhone(r.phone), email: r.email, zip: r.zip, call: r.ok_call, text: r.ok_text, mail: r.ok_email, note: r.note, welcomed_on: r.welcomed_on, invited_on: r.invited_on, invited_to: r.invited_to, came_on: r.came_on, ...metAs(r.met) } : {}, ...kept(f) };
@@ -72,13 +74,15 @@ function oneForm(f) {
 function manyForm(f) {
   const v = draft(f), cell = (i, k, type, label, val, more) => `<div class="pld-f pls-c-${k}"><label for="pls-${k}-${i}">${label}</label><input id="pls-${k}-${i}" type="${type}" value="${esc(val)}" ${more} autocomplete="off" data-plan="sign" data-k="${k}" data-i="${i}" data-box="pls:${k}:${i}"${many[i]?.field === k ? ` aria-invalid="true" aria-describedby="pls-err-${i}"` : ''}></div>`;
   const wrong = (i, ...k) => many[i] && k.includes(many[i].field) ? `<p class="pld-err" id="pls-err-${i}" role="alert">${esc(many[i].text)}</p>` : '';
-  return `${open('Add several', 'pls-many')}${metFields(v)}${v.rows.map((r, i) => `<div class="pls-row" role="group" aria-label="Person ${i + 1}">${cell(i, 'name', 'text', 'Name', r.name, 'maxlength="80" autocapitalize="words"')}${wrong(i, 'name')}${cell(i, 'phone', 'tel', 'Phone', r.phone, 'inputmode="tel" maxlength="30"')}${cell(i, 'zip', 'text', 'ZIP', r.zip, 'inputmode="numeric" maxlength="10"')}${wrong(i, 'phone')}${cell(i, 'email', 'email', 'Email', r.email || '', 'inputmode="email" maxlength="120" autocapitalize="off"')}${wrong(i, 'email')}<div class="pls-ticks">${tick('call', 'Yes to calls', r.call, i)}${tick('text', 'Yes to texts', r.text, i)}${tick('mail', 'Yes to emails', r.mail, i)}</div></div>`).join('')}<div class="pls-wide"><button type="button" class="link" ${does('signrows')}>Add more rows</button></div>${err ? `<p class="pld-err pls-wide" role="alert">${esc(err.text)}</p>` : ''}${quiet}${saveCancel}</div>`;
+  return `${open('Add several', 'pls-many')}${metFields(v)}${v.rows.map((r, i) => `<div class="pls-row" role="group" aria-label="Person ${i + 1}">${cell(i, 'name', 'text', 'Name', r.name, 'maxlength="80" autocapitalize="words"')}${wrong(i, 'name')}${cell(i, 'phone', 'tel', 'Phone', r.phone, 'inputmode="tel" maxlength="30"')}${cell(i, 'zip', 'text', 'ZIP', r.zip, 'inputmode="numeric" maxlength="10"')}${wrong(i, 'phone')}${cell(i, 'email', 'email', 'Email', r.email || '', 'inputmode="email" maxlength="120" autocapitalize="off"')}${wrong(i, 'email')}<div class="pls-ticks">${tick('call', 'Yes to calls', r.call, i)}${tick('text', 'Yes to texts', r.text, i)}${tick('mail', 'Yes to emails', r.mail, i)}</div></div>`).join('')}<div class="pls-wide"><button type="button" class="link" ${does('signrows')}>Add more rows</button></div>${err && !err.field ? `<p class="pld-err pls-wide" role="alert">${esc(err.text)}</p>` : ''}${quiet}${saveCancel}</div>`;
 }
-/** what a dated action is called when somebody was invited to it */
-const asked = d => `${d.title}, ${day(d.on)}`;
+/** what an action is called when somebody is invited to it: with its day, when it has one */
+const asked = d => d.on ? `${d.title}, ${day(d.on)}` : d.title;
+/** what stands in "To what?" at first: the next dated action. An action with no date is never chosen for them */
+const firstTo = () => { const [d] = coming(); return !d ? '*' : d.on ? asked(d) : ''; };
 function inviteForm(f, r) {
-  const v = draft(f);
-  return `${open(`Invite ${r.name}`, 'pls-invite')}${select('to', 'To what?', v.to, [...coming.map((d, i) => [String(i), asked(d)]), ['*', 'Something else']], 'pls-wide')}${own('What is it?', v.other, v.to === '*', 'pls-wide')}${saveCancel}</div>`;
+  const v = draft(f), l = [...new Set([...coming().map(asked), ...v.to && v.to !== '*' ? [v.to] : []])];      // one chosen before stays, even if its date has changed since
+  return `${open(`Invite ${r.name}`, 'pls-invite')}${select('to', 'To what?', v.to, [...firstTo() ? [] : [['', 'Choose']], ...l.map(t => [t, t]), ['*', 'Something else']], 'pls-wide')}${own('What is it?', v.other, v.to === '*', 'pls-wide')}${saveCancel}</div>`;
 }
 
 // ---------- the list ----------
@@ -149,7 +153,7 @@ function saveOne(f, more, as) {
   const v = read(f), r = f.id && rows.find(x => x.id === f.id);
   // the second press of a double press on "Save and add another" lands on an empty form: it asks for nothing
   if (more && !v.name.trim() && !v.phone.trim() && !v.email.trim() && performance.now() - savedAt < 800) return;
-  const e = wrongWith(v); if (e) return fail(f, v, e);
+  const e = wrongWith(v) || noPlace(v); if (e) return fail(f, v, e);
   const p = person({ ...v, met: metOf(v) }), others = withReach(p, f.id), here = others.filter(x => !x.removed_at);
   let who = r, say;
   if (r) {
@@ -171,6 +175,7 @@ function saveOne(f, more, as) {
  *  Then the page says what became of everybody: how many are added, and by name whoever was there already or shares a number. */
 function saveMany(f) {
   const v = read(f), left = [], errs = {}, was = [], share = []; let added = 0;
+  const place = v.rows.some(r => [r.name, r.phone, r.zip, r.email].some(x => x?.trim())) && noPlace(v); if (place) { many = {}; told = ''; return fail(f, v, place); }      // before anybody is saved: the place is everybody's
   for (const row of v.rows) {
     if (![row.name, row.phone, row.zip, row.email].some(x => x?.trim()) && !row.call && !row.text && !row.mail) continue;
     const e = wrongWith(row); if (e) e.need = e.field === 'name' ? 'a name' : e.field === 'email' ? 'a whole email address' : row.phone.trim() ? 'a whole phone number' : 'a phone number or an email';
@@ -206,8 +211,8 @@ Object.assign(APP.verbs, {
     const f = form(); if (!f || again(ev) || !find('.pls-form')) return;
     if (f.kind === 'many') return saveMany(f);
     if (f.kind === 'one') return saveOne(f, !!more);
-    const r = rows.find(x => x.id === f.id), v = read(f), d = coming[v.to], to = v.to === '*' || !d ? v.other.trim().slice(0, 120) : asked(d);
-    if (!to) return fail(f, { ...v, to: '*' }, { field: 'other', text: 'Say what you invited them to.' });
+    const r = rows.find(x => x.id === f.id), v = read(f), to = (v.to === '*' ? v.other : v.to).trim().slice(0, 200);
+    if (!to) return fail(f, v, { field: v.to === '*' ? 'other' : 'to', text: v.to === '*' ? 'Say what you invited them to.' : 'Choose what you invited them to.' });
     done(f); step(r, { invited_on: today(), invited_to: to }, `Invited ${first(r)}`);
   },
   signupdate: (as, b, el, ev) => { const f = form(); if (f && dup && !again(ev)) saveOne(f, dup.more, as); },
@@ -215,10 +220,9 @@ Object.assign(APP.verbs, {
   signcancel: () => { const f = form(); if (!f) return; typed(key(f), ''); setForm(null); gen++; show(); focus(f.kind === 'many' ? sel('signmany') : !f.id ? sel('signadd') : sel('signopen', f.id)); },
   signrows: () => { const f = form(); if (f?.kind !== 'many') return; const v = read(f), n = v.rows.length; v.rows.push(...sheetRows(5)); keepAs(f, v); show(); focus(`#pls-name-${n}`); },
   signclear: k => { const f = form(), x = find(`#pls-${k}`); if (!f || !x) return; x.value = ''; keepAs(f, read(f)); x.focus(); },
-  signstep: async (id, field, el, ev) => {
+  signstep: (id, field, el, ev) => {
     const r = rows.find(x => x.id === id); if (!r || again(ev)) return;
     if (field !== 'invited_on') return step(r, { [field]: today() }, `${field === 'came_on' ? 'Marked that they came:' : 'Welcomed'} ${first(r)}`);
-    try { coming = await page.coming(today()); } catch (x) { return APP.trouble(x); }
     setForm({ kind: 'invite', id }); show(); enter('#pls-to');
   },
   // most people who are invited do not come the first time: no fuss, they are asked again. The last one they were asked to stays on the card, in words, so that they are asked to something else
@@ -229,7 +233,7 @@ Object.assign(APP.verbs, {
 function next(x) { const l = [...find('.pls-form').querySelectorAll('input, select')].filter(e => e.getClientRects().length); l[l.indexOf(x) + 1]?.focus(); }
 const keep = ev => {
   const x = ev.target; if (x.dataset?.plan !== 'sign') return; const f = form(); if (!f) return;
-  if (x.dataset.k === 'met' || x.dataset.k === 'to') { const o = find('.pls-else'); if (o) o.hidden = x.value !== '*'; }
+  if (x.dataset.k === 'met' || x.dataset.k === 'to') { const o = x.closest('.pls-form')?.querySelector('.pls-else'); if (o) o.hidden = x.value !== '*'; }      // not find(): that sees only what is on the screen, and the box is hidden until now
   keepAs(f, read(f));
 };
 document.addEventListener('input', keep); document.addEventListener('change', keep);
