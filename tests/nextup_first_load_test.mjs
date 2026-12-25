@@ -11,9 +11,12 @@ const bad = [], html = read('nextup.html'), data = read('staff6/data.js');
 const importsOf = s => [...s.matchAll(/^\s*(?:import|export)\s(?:[^'";]*?\sfrom\s*)?['"]([^'"]+)['"]/gm)].map(m => m[1]).filter(d => d.startsWith('.'));
 const entry = /<script type="module" src="([^"]+)"/.exec(html)?.[1], seen = new Set(), todo = [entry];
 while (todo.length) { const f = todo.pop(); if (seen.has(f)) continue; seen.add(f); for (const d of importsOf(read(f))) todo.push(path.posix.join(path.posix.dirname(f), d)); }
-const named = [...html.matchAll(/<link rel="modulepreload" href="([^"]+)"/g)].map(m => m[1]);
+// named in two places: the largest beside the stylesheets, the rest in the list of the script after them
+const list = /<script>\n\[([^\]]*)\]\.forEach\(function \(f\) \{[^\n]*'modulepreload'/.exec(html), named = [...html.matchAll(/<link rel="modulepreload" href="([^"]+)"/g), ...(list ? list[1].matchAll(/'([^']+)'/g) : [])].map(m => m[1]);
+if (!list) bad.push('nextup.html has no list of files after its stylesheets, or this test no longer reads it');
+else if (html.indexOf(list[0]) < html.lastIndexOf('<link rel="stylesheet"')) bad.push('the list of files stands before a stylesheet in nextup.html: the first words would wait for all of them');
 if (seen.size < 30) bad.push(`only ${seen.size} files were found from ${entry}: this test no longer reads the imports`);
-for (const f of seen) if (!named.includes(f)) bad.push(`nextup.html does not ask for ${f}, which Next Up loads: add <link rel="modulepreload" href="${f}">`);
+for (const f of seen) if (!named.includes(f)) bad.push(`nextup.html does not ask for ${f}, which Next Up loads: add '${f}' to the list after the stylesheets`);
 for (const f of named) if (!seen.has(f)) bad.push(`nextup.html asks for ${f}, which nothing in Next Up imports: a download for nothing, take the line out`);
 for (const f of new Set(named)) if (named.filter(x => x === f).length > 1) bad.push(`nextup.html asks for ${f} twice`);
 

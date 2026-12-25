@@ -26,7 +26,9 @@
 </script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Commissioner:wght,FLAR,VOLM@400..800,0..100,0..100&display=swap">
+<!-- The letters' own stylesheet comes from another address and used to hold back the first words. It is fetched as early, but the page no longer waits for it to draw; main.js does, before it measures the bills. -->
+<link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Commissioner:wght,FLAR,VOLM@400..800,0..100,0..100&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Commissioner:wght,FLAR,VOLM@400..800,0..100,0..100&display=swap" media="print" onload="this.media='all'" data-letters>
 <link rel="stylesheet" href="nextup/style.css">
 <link rel="stylesheet" href="nextup/next.css">
 <link rel="stylesheet" href="nextup/places.css">
@@ -40,47 +42,21 @@
 <link rel="stylesheet" href="nextup/letters.css">
 <link rel="stylesheet" href="nextup/plan.css">
 <link rel="stylesheet" href="nextup/more.css">
-<link rel="modulepreload" href="nextup/main.js">
-<link rel="modulepreload" href="staff6/errlog.js">
+<!-- The three largest files start beside the stylesheets, the many small ones right after them (the script below). Measured on 24 Dec 2026 at 1.6 Mbps and 300 ms: all of them at once held back the
+     first words, and all of them after the stylesheets held back the bills. -->
 <link rel="modulepreload" href="staff6/data.js">
-<link rel="modulepreload" href="nextup/app.js">
-<link rel="modulepreload" href="nextup/m.js">
-<link rel="modulepreload" href="nextup/live.js">
-<link rel="modulepreload" href="nextup/signin.js">
-<link rel="modulepreload" href="nextup/practice.js">
-<link rel="modulepreload" href="nextup/keep.js">
-<link rel="modulepreload" href="nextup/next.js">
-<link rel="modulepreload" href="nextup/places.js">
-<link rel="modulepreload" href="nextup/other.js">
-<link rel="modulepreload" href="nextup/me.js">
-<link rel="modulepreload" href="nextup/page.js">
-<link rel="modulepreload" href="nextup/week.js">
-<link rel="modulepreload" href="nextup/ahead.js">
-<link rel="modulepreload" href="nextup/bills.js">
-<link rel="modulepreload" href="nextup/people.js">
-<link rel="modulepreload" href="nextup/billpage.js">
-<link rel="modulepreload" href="nextup/issue.js">
-<link rel="modulepreload" href="nextup/letters.js">
-<link rel="modulepreload" href="nextup/plan.js">
-<link rel="modulepreload" href="nextup/theirs.js">
-<link rel="modulepreload" href="nextup/sort.js">
-<link rel="modulepreload" href="nextup/alerts.js">
-<link rel="modulepreload" href="nextup/help.js">
-<link rel="modulepreload" href="nextup/search.js">
-<link rel="modulepreload" href="stops.js">
-<link rel="modulepreload" href="nextup/act.js">
-<link rel="modulepreload" href="nextup/kit.js">
-<link rel="modulepreload" href="nextup/links.js">
-<link rel="modulepreload" href="nextup/can.js">
 <link rel="modulepreload" href="staff6/model.js">
-<link rel="modulepreload" href="nextup/time.js">
-<link rel="modulepreload" href="nextup/build.js">
-<link rel="modulepreload" href="nextup/reach.js">
-<link rel="modulepreload" href="nextup/road.js">
-<link rel="modulepreload" href="nextup/fetched.js">
-<link rel="modulepreload" href="nextup/happened.js">
-<link rel="modulepreload" href="staff6/suggest_issue.js">
-<link rel="modulepreload" href="nextup/find.js">
+<link rel="modulepreload" href="nextup/places.js">
+<!-- Next Up's own files, all of them, asked for together. This script stands after the stylesheets on purpose: a browser runs it only once they are in, so the first words come first and the
+     files right behind them. -->
+<script>
+['nextup/main.js', 'staff6/errlog.js', 'nextup/app.js', 'nextup/m.js', 'nextup/live.js', 'nextup/signin.js', 'nextup/practice.js',
+  'nextup/keep.js', 'nextup/next.js', 'nextup/other.js', 'nextup/me.js', 'nextup/page.js', 'nextup/week.js', 'nextup/ahead.js',
+  'nextup/bills.js', 'nextup/people.js', 'nextup/billpage.js', 'nextup/issue.js', 'nextup/letters.js', 'nextup/plan.js', 'nextup/theirs.js',
+  'nextup/sort.js', 'nextup/alerts.js', 'nextup/help.js', 'nextup/search.js', 'stops.js', 'nextup/act.js', 'nextup/kit.js', 'nextup/links.js',
+  'nextup/can.js', 'nextup/time.js', 'nextup/build.js', 'nextup/reach.js', 'nextup/road.js', 'nextup/fetched.js',
+  'nextup/happened.js', 'staff6/suggest_issue.js', 'nextup/find.js'].forEach(function (f) { var l = document.createElement('link'); l.rel = 'modulepreload'; l.href = f; document.head.appendChild(l); });
+</script>
 </head>
 <body>
 <div id="page">
