@@ -3,14 +3,18 @@
 # save or a read fails, that it prints on one page, and that nobody else has it. The live tests run the real tracker's path against a stand-in for its tables, with made-up
 # ideas: each press sends the one right write, and only for a person who is marked. No request reaches a real Supabase host.
 #   python3 tests/nextup_plan.py [base] [--only=a,b]      base defaults to http://127.0.0.1:8833
-import sys, re, json, uuid, datetime, pathlib, time, subprocess
+import sys, os, re, json, uuid, datetime, pathlib, time, subprocess, hashlib, pickle, tempfile
 from concurrent.futures import ThreadPoolExecutor
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 from playwright.sync_api import sync_playwright
 import nextup_live as L
 from fake_supa import CORS
 
-BASE, ok = L.BASE, L.ok
+BASE = L.BASE
+def ok(c, m, note=''):
+    """and a failure is written as a note on GitHub's run too: its logs need a sign-in, its notes do not"""
+    L.ok(c, m, note)
+    if not c and os.environ.get('GITHUB_ACTIONS'): print(f'::error title={pathlib.Path(sys.argv[0]).stem}::' + f'{m}  {note}'[:500].replace('%', '%25').replace('\r', ' ').replace('\n', ' '), flush=True)
 ONLY = next((a[7:].split(',') for a in sys.argv if a.startswith('--only=')), None)
 T = {}
 def test(f): T[f.__name__] = f; return f
@@ -18,12 +22,21 @@ def test(f): T[f.__name__] = f; return f
 WIDE, PHONE = (1440, 900), (390, 844)
 KEEP = "const k = await import(new URL('nextup/keep.js', location.href).href), S = (await import(new URL('staff6/data.js', location.href).href)).S;"
 
-FONTS = {}
+FONTS, SHELF = {}, pathlib.Path(tempfile.gettempdir()) / 'nextup_test_fonts'
 def kept_font(route):
-    """the fonts are fetched once a run and then answered from memory: fetched for every page they are most of the run's time, and the measures need the real ones"""
-    u = route.request.url
+    """the fonts are fetched once and then answered from memory or from the shelf, which every part of this file shares: fetched for every page they are most of the run's time, one slow
+    answer holds a page past its limit, and the measures need the real ones"""
+    u = route.request.url; f = SHELF / hashlib.sha1(u.encode()).hexdigest()
     try:
-        if u not in FONTS: r = route.fetch(); FONTS[u] = (r.status, r.headers, r.body())
+        if u not in FONTS and f.exists() and time.time() - f.stat().st_mtime < 86400: FONTS[u] = pickle.loads(f.read_bytes())
+        for n in range(3):
+            if u in FONTS: break
+            try:
+                r = route.fetch(timeout=5000)
+                if not r.ok: continue
+                FONTS[u] = (r.status, r.headers, r.body()); SHELF.mkdir(exist_ok=True); t = f.with_suffix(f'.{os.getpid()}'); t.write_bytes(pickle.dumps(FONTS[u])); t.replace(f)
+            except Exception:
+                if n == 2: raise
         st, h, body = FONTS[u]; route.fulfill(status=st, headers=h, body=body)
     except Exception:
         try: route.fallback()
@@ -389,7 +402,7 @@ def reading(p):
         can = pg.eval_on_selector_all('#leaf :is(input, textarea, select, button, a)', 'l => l.map(x => x.dataset.do || x.tagName)'); ok(sorted(can) == ['back', 'close', 'planprint', 'plansmonth', 'plansmonth'], f'{tag}: nothing in it can be changed', can)
         ok(not re.search(r'\d+ (of|picks?|goals?)\b|organizer', s.lower()), f'{tag}: nothing in it is counted up', s); ok(not pg.evaluate(WIDER_LEAF), f'{tag}: nothing runs over the side')
         small = pg.eval_on_selector_all('#leaf button', 'l => l.map(x => x.getBoundingClientRect()).filter(r => r.height < 43.5 || r.width < 43.5).length'); ok(not small, f'{tag}: every button is a thumb’s height', small)
-        b.press('#leaf [data-do=plansmonth][data-a="1"]', 300); ok(b.text('#leaf-title') == 'Coordinator’s April plan' and 'April 2026' in b.text('#leaf') and 'Say hello' in b.text('#leaf') and b.focus() == 'BUTTON plansmonth 1', f'{tag}: the next month, and the keyboard stays on the arrow', [b.text('#leaf'), b.focus()])
+        b.press('#leaf [data-do=plansmonth][data-a="1"]', 300); ok(b.text('#leaf-title') == 'Coordinator’s April plan' and 'April 2026' in b.text('#leaf') and 'Speak at a library' in b.text('#leaf') and b.focus() == 'BUTTON plansmonth 1', f'{tag}: the next month, and the keyboard stays on the arrow', [b.text('#leaf'), b.focus()])
         b.press('#leaf [data-do=plansmonth][data-a="1"]', 300); s = b.text('#leaf'); ok('May 2026' in s and 'No picks yet.' in s and 'Get new sign-ups' not in s, f'{tag}: a month with nothing says so', s)
         [b.press('#leaf [data-do=plansmonth][data-a="-1"]', 200) for _ in range(3)]; s = b.text('#leaf'); ok('February 2026 No picks.' in s, f'{tag}: a month that is over does not say yet', s); b.press('#leaf [data-do=back]', 500); ok(b.text('#leaf-title') == 'Coordinators’ March plans' and 'March 2026' in b.text('#leaf'), f'{tag}: Back is the list, in the month it was in (R3-4)', b.text('#leaf'))
         b.press('#leaf [data-do=close]', 600); ok(not pg.locator('#leaf').is_visible() and not b.rows(), f'{tag}: closed, and nothing was written', b.rows())
