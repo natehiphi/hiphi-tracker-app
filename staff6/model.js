@@ -907,9 +907,10 @@ export const isAskNote = n => !!n && (!!n.answer || ASK_BODY.test(String(n.body 
 // another committee is a different ask. A joint committee (HHS/CPN) is asked when each chair is: with only some asked,
 // it says which are still to ask (`partial`, `missing`: their legislator ids), so asking Sen. San Buenaventura never marks
 // Sen. Keohokalole asked (V24). `chairId`: one chair's own ask (Holding our bills, Get hearings' per-chair lines).
-export function chairAskOf(b, code, { chairId = null } = {}) {
+// `since` (Next Up, ms): only what was asked or answered from then on, so a hearing's own ask does not count for the vote after it.
+export function chairAskOf(b, code, { chairId = null, since = null } = {}) {
   const all = chairIdsOf(code), ids = new Set(chairId ? all.filter(id => id === chairId) : all); if (!ids.size || !b) return null;
-  const rows = legNotesAll().filter(n => n.bill_id === b.id && ids.has(n.legislator_id) && (!n.committee || !code || n.committee === code) && isAskNote(n))
+  const rows = legNotesAll().filter(n => n.bill_id === b.id && ids.has(n.legislator_id) && (!n.committee || !code || n.committee === code) && isAskNote(n) && (since == null || new Date(n.created_at).getTime() >= since))
     .sort((x, y) => String(x.created_at).localeCompare(String(y.created_at)));
   if (!rows.length) return null;
   const first = rows[0], asked = new Set(rows.map(n => n.legislator_id)), missing = [...ids].filter(id => !asked.has(id));
