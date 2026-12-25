@@ -43,7 +43,7 @@ const blankRow = () => ({ name: '', phone: '', zip: '', email: '', call: false, 
 // where you met: what is picked for the month it is, whichever month the page has open, then for the open one
 const titles = () => [...new Set(page.titles(`${today().slice(0, 7)}-01`))];
 /** the "where you met" choice and its own words, for what is kept on a card */
-const metAs = met => !met ? { met: titles().length ? '' : '*', other: '' } : titles().includes(met) ? { met, other: '' } : { met: '*', other: met };
+const metAs = met => met ? { met, other: '' } : { met: titles().length ? '' : '*', other: '' };      // a place that is no longer in the plan stays one of the answers (metFields)
 const metOf = v => (v.met === '*' || !v.met && !titles().length ? v.other : v.met).trim().slice(0, 120);
 /** "Somewhere else" chosen, and the box left empty. With nothing picked there is only the box, and it may stay empty: where you met is never a must */
 const noPlace = v => v.met === '*' && !v.other.trim() && titles().length ? { field: 'other', text: 'Say where you met, or choose another answer.' } : null;
@@ -84,10 +84,16 @@ function manyForm(f) {
 const asked = d => d.on ? `${d.title}, ${day(d.on)}` : d.title;
 /** what they were invited to has a day, and it is not here yet */
 const ahead = r => coming().some(d => d.on > today() && asked(d) === r.invited_to);
-/** what stands in "To what?" at first: what the last person was just invited to, or the only dated action. With several to choose from it is never chosen for them: the next one was taken for the answer,
- *  and saved (25 December). Nor is an action with no date */
+/** what stands in "To what?" at first: what the last person was just invited to. Nothing else is ever chosen for them, not even the only dated action: it was taken for the answer, and saved (25 December) */
 let lastTo = '';
-const firstTo = () => { const l = coming(), dated = l.filter(d => d.on).map(asked); return !l.length ? '*' : dated.includes(lastTo) ? lastTo : dated.length === 1 ? dated[0] : ''; };
+const firstTo = () => { const l = coming(), dated = l.filter(d => d.on).map(asked); return !l.length ? '*' : dated.includes(lastTo) ? lastTo : ''; };
+/** An event was moved to another day: whoever was invited to it is invited to the new day, so that nobody is asked about on the old one. What to tell the coordinator, or '' */
+export const follow = (title, from, to) => {
+  const [a, b] = [from, to].map(on => asked({ title, on })), l = live().filter(r => r.invited_to === a && !r.came_on); if (lastTo === a) lastTo = b; l.forEach(r => save(r, { invited_to: b }));
+  return l.length ? `${few(l)} ${l.length > 1 ? 'were' : 'was'} invited to the old day: let them know` : '';
+};
+/** somebody was signed up on that day or since. null: not known yet */
+export const since = on => known !== S.me?.id ? null : live().some(r => r.signed_on >= on);
 function inviteForm(f, r) {
   const v = draft(f), l = [...new Set([...coming().map(asked), ...v.to && v.to !== '*' ? [v.to] : []])];      // one chosen before stays, even if its date has changed since
   return `${open(`Invite ${r.name}`, 'pls-invite')}${select('to', 'To what?', v.to, [...firstTo() ? [] : [['', 'Choose']], ...l.map(t => [t, t]), ['*', 'Something else']], 'pls-wide')}${own('What is it?', v.other, v.to === '*', 'pls-wide')}<p class="pls-quiet">Nothing is sent. This is your own note of what you asked them to.</p>${saveCancel}</div>`;
@@ -111,18 +117,18 @@ const past = r => { const d = dayIn(r); return !!r.invited_to && (d ? d < today(
 const reachable = r => !!(r.phone && (r.ok_call || r.ok_text) || r.email && r.ok_email);
 const few = l => { const n = l.map(first); return n.length > 3 ? `${n.slice(0, 2).join(', ')} and ${n.length - 2} more` : both(n); };
 /** who waits, in the order of the front page: first an aloha, then whether they came, then the next thing to ask them to. at: the group it is about */
-function waiting() { const of = (k, ok) => live().filter(r => groupOf(r) === k && ok(r)), hello = of('new', reachable), see = of('see', past), next = of('next', reachable); return { hello, see, next, at: hello.length ? 'new' : see.length ? 'see' : next.length ? 'next' : '' }; }
-export const waits = later => {
+function waiting() { const of = (k, ok) => live().filter(r => groupOf(r) === k && ok(r)), hello = of('new', reachable), see = of('see', past), next = of('next', reachable), met = of('new', r => !reachable(r)); return { hello, see, next, met, at: hello.length ? 'new' : see.length ? 'see' : next.length ? 'next' : '' }; }
+export const waits = later => {      // alsoMet: whoever said yes to nothing is a sentence, after the ones who can be reached
   if (known !== S.me?.id) { if (!asking) { asking = true; load().then(() => { if (APP.view === 'next-up') APP.redraw(); }, e => console.warn('people waiting:', e?.message || e)).finally(() => { asking = false; }); } return null; }
-  const { hello, see, next, at } = waiting(), n = hello.length; if (!at || (at === 'next') !== !!later) return null;
-  if (at === 'next') return { title: 'Who will you invite next?', html: `<p class="nx-try"><button type="button" class="btn main" ${does('signgo')}>See your people</button><span>${esc(first(next[0]))} ${next.length > 1 ? 'and others are' : 'is'} ready to be asked to something.</span></p>` };
-  return { title: n ? `Say aloha to ${few(hello)}` : `Did ${few(see)} come?`, html: `<p class="nx-try"><button type="button" class="btn main" ${does('signgo')}>${n ? 'See your people' : 'Write it down'}</button><span>${n ? `${n > 1 ? 'They' : esc(first(hello[0]))} signed up with you and ${n > 1 ? 'have' : 'has'} not been welcomed yet.${see.length ? ` And did ${esc(few(see))} come?` : ''}` : 'You invited them. Whoever came is ready for a next step.'}</span></p>` };
+  const { hello, see, next, met, at } = waiting(), n = hello.length, alsoMet = met.length ? ` Say aloha to ${esc(few(met))} in person.` : ''; if (!at || (at === 'next') !== !!later) return null;
+  if (at === 'next') return { title: 'Who will you invite next?', html: `<p class="nx-try"><button type="button" class="btn main" ${does('signgo')}>See your people</button><span>${esc(first(next[0]))} ${next.length > 1 ? 'and others are' : 'is'} ready to be asked to something.${alsoMet}</span></p>` };
+  return { title: n ? `Say aloha to ${few(hello)}` : `Did ${few(see)} come?`, html: `<p class="nx-try"><button type="button" class="btn main" ${does('signgo')}>${n ? 'See your people' : 'Write it down'}</button><span>${n ? `${n > 1 ? 'They' : esc(first(hello[0]))} signed up with you and ${n > 1 ? 'have' : 'has'} not been welcomed yet.${see.length ? ` And did ${esc(few(see))} come?` : ''}` : 'You invited them. Whoever came is ready for a next step.'}${alsoMet}</span></p>` };
 };
 /** a card. A form that is about this person opens under their name, which turns dark, as the open date does in the calendar */
 function card(r, [, , field, step]) {
   const f = form(), editing = f?.kind === 'one' && f.id === r.id, asking = f?.kind === 'invite' && f.id === r.id;
   const reach = [r.ok_call && r.phone ? `<a class="btn second small" href="tel:${r.phone}" aria-label="${esc(`Call ${r.name}`)}">Call</a>` : '', r.ok_text && r.phone ? `<a class="btn second small" href="sms:${r.phone}" aria-label="${esc(`Text ${r.name}`)}">Text</a>` : '', r.ok_email && r.email ? `<a class="btn second small" href="mailto:${esc(encodeURIComponent(r.email).replace(/%40/, '@'))}" aria-label="${esc(`Email ${r.name}`)}">Email</a>` : ''].join('');
-  return `<li class="pls-p"><button type="button" class="pls-name${editing || asking ? ' at' : ''}" ${does('signopen', r.id)} aria-expanded="${editing}" aria-label="${esc(`Change: ${r.name}`)}">${esc(r.name)}</button><span class="pls-met">${esc(r.met ? `${r.met}, added ${day(r.signed_on)}` : `Added ${day(r.signed_on)}`)}</span>${r.invited_to ? `<span class="pls-met">${r.came_on ? 'Came' : 'Invited'} to ${esc(r.invited_to)}</span>` : ''}${r.missed_on && !r.came_on ? `<span class="pls-met">Invited${r.missed_to ? ` to ${esc(r.missed_to)}` : ''}, didn’t come</span>` : ''}${editing ? oneForm(f) : `<div class="pls-acts">${reach}${step && !asking && !(field === 'came_on' && ahead(r)) ? `<button type="button" class="btn main small" ${does('signstep', r.id, field)} aria-label="${esc(`${step}: ${r.name}`)}">${step}</button>` : ''}${field === 'came_on' && !asking ? `<button type="button" class="btn second small" ${does('signnot', r.id)} aria-label="${esc(`Not this time: ${r.name}`)}">Not this time</button>` : ''}</div>${reach ? '' : `<p class="pls-no">${r.ok_call || r.ok_text || r.ok_email ? 'Add a phone number or an email to reach them.' : `They have not said yes to calls, texts or emails.${field === 'welcomed_on' ? ' Say aloha in person.' : ''}`}</p>`}`}${asking ? inviteForm(f, r) : ''}</li>`;
+  return `<li class="pls-p"><button type="button" class="pls-name${editing || asking ? ' at' : ''}" ${does('signopen', r.id)} aria-expanded="${editing}" aria-label="${esc(`Change: ${r.name}`)}">${esc(r.name)}</button><span class="pls-met">${esc(r.met ? `${r.met}, added ${day(r.signed_on)}` : `Added ${day(r.signed_on)}`)}</span>${r.invited_to ? `<span class="pls-met">${r.came_on ? 'Came' : 'Invited'} to ${esc(r.invited_to)}</span>` : ''}${r.missed_on && !r.came_on ? `<span class="pls-met">Invited${r.missed_to ? ` to ${esc(r.missed_to)}` : ''}, didn’t come${r.invited_on ? '' : `. <button type="button" class="link" ${does('signdid', r.id)} aria-label="${esc(`They did come: ${r.name}`)}">They did come</button>`}</span>` : ''}${editing ? oneForm(f) : `<div class="pls-acts">${reach}${step && !asking && !(field === 'came_on' && ahead(r)) ? `<button type="button" class="btn main small" ${does('signstep', r.id, field)} aria-label="${esc(`${step}: ${r.name}`)}">${step}</button>` : ''}${field === 'came_on' && !asking ? `<button type="button" class="btn second small" ${does('signnot', r.id)} aria-label="${esc(`Not this time: ${r.name}`)}">Not this time</button>` : ''}</div>${reach ? '' : `<p class="pls-no">${r.ok_call || r.ok_text || r.ok_email ? 'Add a phone number or an email to reach them.' : `They have not said yes to calls, texts or emails.${field === 'welcomed_on' ? ' Say aloha in person.' : ''}`}</p>`}`}${asking ? inviteForm(f, r) : ''}</li>`;
 }
 // what the database's rule for reading a card says (R-443-signups.sql in the backend repo)
 const WHO = `<p class="pls-quiet pls-who">${DEMO ? 'When this is real, only' : 'Only'} you and the admins can see these people. No other coordinator can.</p>`;
@@ -232,6 +238,8 @@ function step(r, change, say) {
   undoable(r, change, say, () => focus(sel('signopen', r.id)));
 }
 const again = ev => ev?.detail > 1;      // the second press of a double press belongs to the first, whatever has come to stand there
+/** People, from another page: what is to be done there waits until it is drawn */
+const arrive = then => { mine().planView = 'people'; saveMine(); if (APP.view === 'plan') show(); else APP.go('plan'); let n = 0; const go = () => { if (!then() && n++ < 40 && APP.view === 'plan') setTimeout(go, 100); }; setTimeout(go, 60); };
 Object.assign(APP.verbs, {
   signadd: () => { setForm({ kind: 'one', id: null }); show(); enter('#pls-name'); },
   signmany: () => { setForm({ kind: 'many' }); show(); enter('#pls-name-0'); },
@@ -257,10 +265,14 @@ Object.assign(APP.verbs, {
   },
   // most people who are invited do not come the first time: no fuss, they are asked again. The last one they were asked to stays on the card, in words, so that they are asked to something else
   signnot: (id, b, el, ev) => { const r = rows.find(x => x.id === id); if (r && !again(ev)) step(r, { invited_on: '', invited_to: '', missed_on: r.invited_on, missed_to: r.invited_to }, `${first(r)} is back under Invite next`); },
+  // pressed by mistake, and seen the next day: Undo is long gone. Two of the third three wrote the whole event again, as "Something else" (25 December)
+  signdid: (id, b, el, ev) => { const r = rows.find(x => x.id === id); if (!r?.missed_on || again(ev)) return; const to = { invited_on: r.missed_on, invited_to: r.missed_to }, d = dayIn(to); step(r, { ...to, missed_on: '', missed_to: '', came_on: d && d < today() ? d : r.missed_on }, `Marked that they came: ${first(r)}`); },
+  // from the front page, or from an event that is over: the sheet for several people, met there
+  signwrite: t => { const f = { kind: 'many' }, v = draft(f); setForm(f); if (!v.met || v.met === '*' && !v.other) keepAs(f, { ...v, met: t, other: '' }); arrive(() => { if (!find('.pls-many')) return false; enter('#pls-name-0'); return true; }); },
   // from the front page to the very people it named: with My Plan not read yet, they are there a moment later
   signgo: () => {
-    const head = GROUPS.find(g => g[0] === waiting().at)?.[1]; mine().planView = 'people'; saveMine(); APP.go('plan'); let n = 0;
-    const land = () => { const g = head && find(`.pls-g[aria-label="${head}"]`); if (g) { g.querySelector('.pls-name')?.focus({ preventScroll: true }); g.scrollIntoView({ block: 'start' }); } else if (head && n++ < 40 && APP.view === 'plan') setTimeout(land, 100); }; setTimeout(land, 60);
+    const head = GROUPS.find(g => g[0] === waiting().at)?.[1]; if (!head) return arrive(() => true);
+    arrive(() => { const p = find(`.pls-g[aria-label="${head}"] .pls-p`); if (!p) return false; const top = find('h1'), box = p.closest('.pl-list'); top.scrollIntoView({ block: 'start' }); if (box) box.scrollTop = 0; p.querySelector('.pls-name').focus({ preventScroll: true }); p.scrollIntoView({ block: 'nearest' }); return true; });      // Add a sign-up stays in sight above them, where there is room: two people looked for it everywhere
   },
   signgone: () => { seeGone = !seeGone; show(); focus(sel('signgone')); },
   signreturn: (id, b, el, ev) => { const r = rows.find(x => x.id === id); if (!r?.removed_at || again(ev)) return; save(r, { removed_at: null }); show(); focus(sel('signopen', id)); APP.tell(`${first(r)} is back on your list`); },

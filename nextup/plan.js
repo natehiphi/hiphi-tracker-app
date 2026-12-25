@@ -341,12 +341,16 @@ document.addEventListener('keydown', ev => { if (ev.key === 'Escape' && !ev.isCo
 // What plan-dates.js is told: what is picked this month, in the order of the stages.
 // at: another page opens a month here (Week, by a date on it), before this page has been seen or after
 const forDates = { month: () => month, show, picks: () => STAGES.flatMap(s => chosen(s.key).map(c => ({ id: rowOf(c.id).id, title: c.title, stage: s.key }))),
-  picksIn: m => STAGES.flatMap(s => plan.rows.filter(r => (!m || r.month === m) && picked(r) && stageOf(r) === s.key).map(r => ({ id: r.id, title: cardOf(r).title }))),      // of any month, or of all
+  picksIn: m => STAGES.flatMap(s => plan.rows.filter(r => (!m || r.month === m) && picked(r) && stageOf(r) === s.key).map(r => ({ id: r.id, title: cardOf(r).title, stage: s.key }))),      // of any month, or of all
   // a pressed day looks for an idea: the list
   choose: () => { if (pos === END) pos = 0; adding = false; show(); top(); focusOn(null); },
   // their own idea, written on a day of the calendar. lost: it could not be saved
   stages: STAGES.map(s => [s.key, s.name]),
   addOwn: (k, t, lost) => { const r = newRow({ own_stage: k, own_title: t, created_at: new Date().toISOString() }); plan.rows.push(r); send(r, { removed_at: null }).catch(x => { lost(); failed(x); }); return r.id; },
+  // a date that is moved to another month: its idea is in that month's plan too, with its number, and out of this one if nothing keeps it here
+  into: (id, m) => { const r = rowBy(id); let x = plan.rows.find(k => k.month === m && (r.idea_id ? k.idea_id === r.idea_id : !k.idea_id && k.own_title === r.own_title && k.own_stage === r.own_stage)); if (x && picked(x)) return x.id;
+    if (!x) plan.rows.push(x = newRow({ month: m, idea_id: r.idea_id, own_stage: r.own_stage, own_title: r.own_title, own_builds: r.own_builds, amount: r.amount || '', created_at: new Date().toISOString() })); x.removed_at = null; send(x, { removed_at: null }).catch(failed); return x.id; },
+  out: id => { const r = rowBy(id); if (!picked(r)) return; r.removed_at = r.idea_id ? new Date().toISOString() : REMOVED; send(r, { removed_at: r.removed_at }).catch(failed); },
   offline: () => offline(), calm: () => calm(), idea: id => plan && rowBy(id)?.idea_id || null,
   // once the pick itself is saved, the id it is saved under. Another device may have picked the same idea first; or the pick was lost here, and picked again since
   saved: async (id, idea, m) => { if (!plan) return id; const r = rowBy(id) || idea && plan.rows.find(r => r.idea_id === idea && r.month === m); if (r) await going.get(r); if (!r || !was.get(r)) throw new Error('its pick is not saved'); return r.id; },

@@ -22,6 +22,7 @@ if (on) document.head.append(Object.assign(document.createElement('link'), { rel
 // ---------- words ----------
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'], DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'], STAGE = { g: ['today', 'Sign-ups'], r: ['later', 'Get ready'], e: ['far', 'Act'] };
 const two = n => String(n).padStart(2, '0'), parts = d => d.split('-').map(Number), weekday = d => { const [y, m, n] = parts(d); return new Date(Date.UTC(y, m - 1, n)).getUTCDay(); };
+const months = k => { const [y, m] = parts(todayIs()), n = y * 12 + m - 1 + k; return `${Math.floor(n / 12)}-${two(n % 12 + 1)}-01`; };      // this month, or k months from it
 const monthName = d => MONTHS[parts(d)[1] - 1], lengthOf = m => { const [y, n] = parts(m); return new Date(Date.UTC(y, n, 0)).getUTCDate(); };
 /** "Saturday, April 11" */
 const dayName = d => `${DAYS[weekday(d)]}, ${monthName(d)} ${parts(d)[2]}`, fullDay = d => `${dayName(d)}, ${parts(d)[0]}`;
@@ -75,8 +76,14 @@ export const toList = () => { if (view() !== 'list') { delete mine().planView; s
 const opened = new Set(); let ask = null, err = null, bring = '', writing = false;      // opened: days that show all they have. ask: the empty day that was pressed. err: what is wrong in the form, { field, text }. bring: a pressed day, while an idea for it is looked for in the list. writing: the pressed day asks for their own words
 /** another month, or another person */
 export const settle = () => { opened.clear(); ask = err = null; bring = ''; writing = false; if (can.signups) people.settle(); };
-/** For the front page, in this order: who waits for an aloha or to be asked how it was, what is on today, a month with nothing in it (plan.js says it), whom to invite next */
-export const front = (admin, empty) => people?.waits() || (admin ? null : todays() || empty) || people?.waits(true) || null;
+/** For the front page, in this order: who signed up at what is just over, who waits for an aloha or to be asked how it was, what is on today, a month with nothing in it (plan.js says it), whom to invite next */
+export const front = (admin, empty) => { const w = people?.waits() || null; return admin ? w || people?.waits(true) || null : over(w) || w || todays() || empty || people?.waits(true) || null; };
+/** Something of theirs that was to bring new sign-ups is over, yesterday or the day before, and nobody is written down since: names are forgotten fast. All of the third three came back that morning to a page that did not know of it (25 December) */
+function over(w) {
+  if (!people) return null; const now = todayIs(), from = time.ymd(time.now() - 48), d = page.picksIn().filter(p => p.stage === 'g').flatMap(p => of(p.id).filter(d => d.on < now && d.on >= from).map(d => ({ ...d, title: p.title }))).sort(inOrder).pop();
+  if (!d || people.since(d.on) !== false) return null; const y = d.on === time.ymd(time.now() - 24);
+  return { title: `Who signed up ${y ? 'yesterday' : `on ${DAYS[weekday(d.on)]}`}?`, html: `<p class="nx-try"><button type="button" class="btn main" ${does('signwrite', d.title)}>Write them down</button><span>${esc(d.title)}.${w ? ` Also: ${esc(w.title)}${w.title.endsWith('?') ? '' : '.'}` : ''}</span></p>` };
+}
 function todays() {
   const now = todayIs(), [d, ...rest] = page.picksIn().flatMap(p => of(p.id).filter(d => d.on === now).map(d => ({ ...d, title: p.title }))).sort(inOrder); if (!d) return null;
   return { title: `Today: ${d.title}`, html: `<p class="nx-try"><button type="button" class="btn main" ${does('plantoday')}>See your calendar</button><span>${esc([hours(d) || 'Any time', d.place].filter(Boolean).join(', ').replace(/^n/, 'N'))}.${rest.length ? ` Also today: ${esc(rest.map(x => x.title).join(', '))}.` : ''}</span></p>` };
@@ -98,11 +105,11 @@ const key = f => `plandate:${f.pick}:${f.id || 'new'}`;
 const draft = f => { const d = f.id ? rows.find(r => r.id === f.id) : null; let t = null; try { t = JSON.parse(typed(key(f)) || 'null'); } catch { /* not words of ours */ } return { on: '', from: '', to: '', place: '', ...d ? { on: d.on, from: d.from, to: d.to, place: d.place } : f.day ? { on: f.day } : {}, ...t }; };
 /** the form to show for this pick, if one is open and still means something */
 const openFor = id => { const f = form(); return f && f.pick === id && (!f.id || of(id).some(d => d.id === f.id)) ? f : null; };
-const wrong = k => err?.field === k ? `<p class="pld-err" id="pld-err" role="alert">${esc(err.text)}</p>` : '';
+const wrong = k => err?.field === k ? `<p class="pld-err" id="pld-err" role="alert">${esc(err.text)}</p>${err.to ? `<button type="button" class="btn second small pld-into" ${does('plandateinto')}>Put it in ${monthName(err.to)}</button>` : ''}` : '';
 const field = (k, type, label, v, more = '') => `<div class="pld-f pld-${k}"><label for="pld-${k}">${label}</label><input id="pld-${k}" type="${type}" value="${esc(v)}" ${more} data-plan="pld" data-field="${k}" data-box="pld:${k}"${err?.field === k ? ' aria-invalid="true" aria-describedby="pld-err"' : ''}>${wrong(k)}</div>`;
 function formHtml(f, named) {
-  const p = pickOf(f.pick), v = draft(f), month = page.month(), last = `${month.slice(0, 8)}${two(lengthOf(month))}`;
-  return `<div class="pld-form" role="group" aria-label="${esc(`${f.id ? 'Change the date' : 'Add a date'}: ${p.title}`)}">${named ? `<b class="pld-for">${esc(p.title)}</b>` : ''}${f.fresh ? `<p class="pld-is" role="status">It’s on your calendar for ${dayName(rows.find(r => r.id === f.id).on)}. Add a time and a place if you like.${late.has(f.id) ? ' <em class="pld-late">Not saved yet</em>' : ''}</p>` : ''}${field('on', 'date', 'Date', v.on, `min="${month}" max="${last}"`)}${field('from', 'time', 'Starts <span>(optional)</span>', v.from)}${field('to', 'time', 'Ends <span>(optional)</span>', v.to)}${field('place', 'text', 'Place <span>(optional)</span>', v.place, 'maxlength="120" autocomplete="off" enterkeyhint="done"')}<div class="pld-acts"><button type="button" class="btn main small" ${does('plandatesave')}>Save</button>${f.fresh ? '' : `<button type="button" class="link" ${does('plandatecancel')}>Cancel</button>`}${f.id ? `<button type="button" class="link pld-remove" ${does('plandateremove')}>Take off this day</button>` : ''}</div></div>`;
+  const p = pickOf(f.pick), v = draft(f), month = page.month(), far = months(11), last = `${far.slice(0, 8)}${two(lengthOf(far))}`;      // a new date starts in the open month; one that is there may go to any month from now on
+  return `<div class="pld-form" role="group" aria-label="${esc(`${f.id ? 'Change the date' : 'Add a date'}: ${p.title}`)}">${named ? `<b class="pld-for">${esc(p.title)}</b>` : ''}${f.fresh ? `<p class="pld-is" role="status">It’s on your calendar for ${dayName(rows.find(r => r.id === f.id).on)}. Add a time and a place if you like.${late.has(f.id) ? ' <em class="pld-late">Not saved yet</em>' : ''}</p>` : ''}${field('on', 'date', 'Date', v.on, `min="${v.on && month > months(0) ? months(0) : month}" max="${last}"`)}${field('from', 'time', 'Starts <span>(optional)</span>', v.from)}${field('to', 'time', 'Ends <span>(optional)</span>', v.to)}${field('place', 'text', 'Place <span>(optional)</span>', v.place, 'maxlength="120" autocomplete="off" enterkeyhint="done"')}<div class="pld-acts"><button type="button" class="btn main small" ${does('plandatesave')}>Save</button>${f.fresh ? '' : `<button type="button" class="link" ${does('plandatecancel')}>Cancel</button>`}${f.id ? `<button type="button" class="link pld-remove" ${does('plandateremove')}>Take off this day</button>` : ''}</div>${people && f.id && rows.find(r => r.id === f.id).on < todayIs() ? `<button type="button" class="btn second small pld-who" ${does('signwrite', p.title)}>Write down who signed up</button>` : ''}</div>`;
 }
 const spoken = (d, title) => [fullDay(d.on), hours(d), d.place, title, late.has(d.id) && 'not saved yet'].filter(Boolean).join(', '), notYet = d => late.has(d.id) ? '<em class="pld-late">Not saved yet</em>' : '';
 const addButton = (p, f) => `<button type="button" class="pld-add link" ${does('plandate', p.id)} aria-expanded="${!!f && !f.id}" aria-label="${esc(`${of(p.id).length ? 'Add another date' : 'Add a date'}: ${p.title}`)}">${of(p.id).length ? 'Add another date' : 'Add a date'}</button>`;
@@ -157,7 +164,7 @@ const focus = (...list) => { const el = list.map(find).find(Boolean) || find('h1
 /** a form that has just opened: whole in sight, and the keyboard in its first box that still needs something */
 const enter = first => { const el = find('.pld-form'); if (!el) return; el.scrollIntoView({ block: 'nearest' }); el.querySelector(`#pld-${first}`)?.focus({ preventScroll: true }); };
 const read = () => Object.fromEntries(['on', 'from', 'to', 'place'].map(k => [k, find(`#pld-${k}`)?.value || '']));
-const fail = (k, text) => { err = { field: k, text }; page.show(); const x = find(`#pld-${k}`); x?.focus(); x?.scrollIntoView({ block: 'nearest' }); return null; };
+const fail = (k, text, to) => { err = { field: k, text, to }; page.show(); const x = find(`#pld-${k}`); x?.focus(); x?.scrollIntoView({ block: 'nearest' }); return null; };
 const uuid = () => crypto.randomUUID ? crypto.randomUUID() : '10000000-1000-4000-8000-100000000000'.replace(/[018]/g, c => (+c ^ crypto.getRandomValues(new Uint8Array(1))[0] & 15 >> +c / 4).toString(16));
 /** Changes a date: on the page at once, and in what waits to be saved. The promise says whether it is saved */
 function save(r, change) {
@@ -192,20 +199,21 @@ addEventListener('online', () => { if (on && waiting.all().length) load().then(r
 const tell = x => { page.show(); APP.trouble(x); };
 /** What is typed in the open form, saved: { r, saved }, where saved is the promise that it reached the database. Null when it cannot be: the form then says why. */
 function put(f) {
-  const v = read(), month = page.month(), bad = k => find(`#pld-${k}`)?.validity.badInput;
-  if (bad('on') || !v.on || v.on.slice(0, 7) !== month.slice(0, 7)) return fail('on', `Pick a day in ${monthName(month)}.${!bad('on') && v.on.slice(0, 7) > month.slice(0, 7) ? ` For a day in ${monthName(v.on)}, add this idea to ${monthName(v.on)} first.` : ''}`);
+  const v = read(), month = page.month(), bad = k => find(`#pld-${k}`)?.validity.badInput, there = v.on && !bad('on') ? `${v.on.slice(0, 7)}-01` : '';
+  if (!there || there !== month && !f.into) return there >= months(0) && there <= months(11) ? fail('on', `This is your ${monthName(month)} plan. Pick a day in ${monthName(month)}, or:`, there) : fail('on', `Pick a day in ${monthName(month)}.`);
   for (const k of ['from', 'to']) if (bad(k)) return fail(k, 'Finish the time, or leave it empty.');
   if (v.to && !v.from) return fail('from', 'Add a start time too.');
   if (v.to && v.to <= v.from) return fail('to', 'The end needs to be after the start.');
+  if (f.into) return { v }; const p = pickOf(f.pick), before = f.id && rows.find(x => x.id === f.id)?.on, told = before && before !== v.on ? people?.follow(p.title, before, v.on) || '' : '';      // whoever was invited is invited to the new day
   let r = f.id && rows.find(x => x.id === f.id); if (!r) rows.push(r = { id: uuid(), pick_id: f.pick, removed_at: null, created_at: new Date().toISOString() });
-  const saved = save(r, { on: v.on, from: v.from.slice(0, 5), to: v.to.slice(0, 5), place: v.place.trim().slice(0, 120) }); typed(key(f), ''); setForm(null); if (view() === 'cal') opened.add(r.on); return { r, saved };
+  const saved = save(r, { on: v.on, from: v.from.slice(0, 5), to: v.to.slice(0, 5), place: v.place.trim().slice(0, 120) }); typed(key(f), ''); setForm(null); if (view() === 'cal') opened.add(r.on); return { r, saved, told };
 }
 /** Another day or another date is pressed while a form stands open. What was typed in it is saved first, and said, so that nothing is lost without a word; what cannot be saved stays open and
  *  says why, and false comes back. Only Cancel and Escape let it go. */
 function leave() {
   const f = form(); if (!f || !find('.pld-form:not(.pls-form)')) return true; const now = read(), d = f.id && rows.find(r => r.id === f.id), was = d || { on: f.day || '', from: '', to: '', place: '' };
   if (['on', 'from', 'to', 'place'].every(k => now[k].trim() === was[k]) && !['on', 'from', 'to'].some(k => find(`#pld-${k}`)?.validity.badInput)) { typed(key(f), ''); setForm(null); return true; }
-  if (page.offline()) return false; const title = pickOf(f.pick).title, x = put(f); if (!x) return false; x.saved.then(() => APP.tell(`Saved: ${title}, ${words(x.r)}`), tell); return true;
+  if (page.offline()) return false; const title = pickOf(f.pick).title, x = put(f); if (!x) return false; x.saved.then(() => APP.tell(`Saved: ${title}, ${words(x.r)}${x.told && `. ${x.told}`}`), tell); return true;
 }
 // the idea is on the day as soon as it is chosen: people take it to be, and a time and a place may come later or not at all
 const onDay = (pick, day) => { ask = null; writing = false; const r = { id: uuid(), pick_id: pick, removed_at: null, created_at: new Date().toISOString() }; rows.push(r); save(r, { on: day, from: '', to: '', place: '' }).catch(tell); opened.add(day); setForm({ pick, id: r.id, fresh: true }); page.show(); enter('from'); return r; };
@@ -232,7 +240,15 @@ if (on) Object.assign(APP.verbs, {
   planmoreon: day => { opened.add(day); const before = ofMonth().filter(d => d.on === day)[3]; page.show(); if (before) focus(sel('plandate', before.pick.id, before.id)); },
   plandatecancel: () => { const f = form(); if (!f) return; typed(key(f), ''); setForm(null); page.show(); focus(...back(f)); },
   plandatesave: () => {
-    const f = form(); if (!f || !find('.pld-form') || page.offline()) return; const x = put(f); if (!x) return; page.show(); focus(sel('plandate', f.pick, x.r.id)); x.saved.then(() => APP.say(`Saved: ${words(x.r)}`), tell);
+    const f = form(); if (!f || !find('.pld-form') || page.offline()) return; const x = put(f); if (!x) return; page.show(); focus(sel('plandate', f.pick, x.r.id)); x.saved.then(() => x.told ? APP.tell(`Saved: ${words(x.r)}. ${x.told}`) : APP.say(`Saved: ${words(x.r)}`), tell);
+  },
+  // An event that goes to another month. Two of the third three typed its name, its times and its place again (25 December). A date belongs to its month's pick, so it is a new one there, and the old one is taken off
+  plandateinto: () => {
+    const f = form(); if (!f || !find('.pld-form') || page.offline()) return; const x = put({ ...f, into: true }); if (!x) return; const v = x.v, to = `${v.on.slice(0, 7)}-01`, title = pickOf(f.pick).title, was = f.id && rows.find(d => d.id === f.id), stays = of(f.pick).some(d => d !== was), pick = page.into(f.pick, to);
+    const told = was && people?.follow(title, was.on, v.on) || ''; typed(key(f), ''); setForm(null); const r = { id: uuid(), pick_id: pick, removed_at: null, created_at: new Date().toISOString() }; rows.push(r);
+    const saved = save(r, { on: v.on, from: v.from.slice(0, 5), to: v.to.slice(0, 5), place: v.place.trim().slice(0, 120) }); if (was) save(was, { removed_at: new Date().toISOString() }).catch(tell); if (!stays) page.out(f.pick);
+    page.at(to); mine().planView = 'cal'; saveMine(); opened.add(r.on); page.show(); const box = find('.pl-list'); if (box) box.scrollTop = 0; focus(sel('plandate', pick, r.id), sel('planday', r.on));
+    saved.then(() => APP.tell(`In your ${monthName(v.on)} plan now: ${words(r)}${told && `. ${told}`}`), x => { if (was && refused(x)) save(was, { removed_at: null }).catch(tell); tell(x); });
   },
   plandateremove: () => {
     const f = form(), r = f?.id && rows.find(x => x.id === f.id); if (!r || page.offline()) return; typed(key(f), ''); setForm(null); save(r, { removed_at: new Date().toISOString() }).catch(tell);

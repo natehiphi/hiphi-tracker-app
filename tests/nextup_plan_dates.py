@@ -49,7 +49,7 @@ def add_change(p):
     for size in (WIDE, PHONE):
         pg = b.fresh(size); tag = f'add {size[0]}'; b.pick('G1'); g = b.rid('G1')
         ok(pg.locator(ADD(g)).count() == 1 and pg.locator('#v-plan [data-do=plandate]').count() == 1, f'{tag}: only a picked row offers Add a date')
-        b.open_form('G1'); ok(b.focus() == 'INPUT pld-on' and pg.get_attribute('#pld-on', 'min') == '2026-04-01' and pg.get_attribute('#pld-on', 'max') == '2026-04-30', f'{tag}: the form opens on the date, within the month', b.focus())
+        b.open_form('G1'); ok(b.focus() == 'INPUT pld-on' and pg.get_attribute('#pld-on', 'min') == '2026-04-01' and pg.get_attribute('#pld-on', 'max') == '2027-02-28', f'{tag}: the form opens on the date, from this month on', b.focus())
         b.fill('2026-04-11', '09:00', '12:00', 'Kapolei Library'); b.save(); ok(b.lines() == [SATLINE] and not b.form(), f'{tag}: a saved date is one line', b.lines())
         d = b.dates()[0]; ok((d['pick_id'], d['on'], d['from'], d['to'], d['place'], d['removed_at']) == (g, '2026-04-11', '09:00', '12:00', 'Kapolei Library', None) and d['id'] and d['created_at'], f'{tag}: kept as one row', d)
         ok(b.focus() == f'BUTTON plandate {g}', f'{tag}: the keyboard is on the new line', b.focus())
@@ -70,7 +70,7 @@ def refused(p):
     b = B(p)
     for size in (WIDE, PHONE):
         b.fresh(size); tag = f'refused {size[0]}'; b.pick('G1'); b.open_form('G1')
-        for on, f, t, say, at in (('', '', '', 'Pick a day in April.', 'on'), ('2026-05-01', '', '', 'Pick a day in April. For a day in May, add this idea to May first.', 'on'), ('2026-03-31', '', '', 'Pick a day in April.', 'on'), ('2026-04-11', '10:00', '09:00', 'The end needs to be after the start.', 'to'), ('2026-04-11', '10:00', '10:00', 'The end needs to be after the start.', 'to'), ('2026-04-11', '', '10:00', 'Add a start time too.', 'from')):
+        for on, f, t, say, at in (('', '', '', 'Pick a day in April.', 'on'), ('2026-05-01', '', '', 'This is your April plan. Pick a day in April, or:', 'on'), ('2028-05-01', '', '', 'Pick a day in April.', 'on'), ('2026-02-27', '', '', 'Pick a day in April.', 'on'), ('2026-03-31', '', '', 'This is your April plan. Pick a day in April, or:', 'on'), ('2026-04-11', '10:00', '09:00', 'The end needs to be after the start.', 'to'), ('2026-04-11', '10:00', '10:00', 'The end needs to be after the start.', 'to'), ('2026-04-11', '', '10:00', 'Add a start time too.', 'from')):
             b.fill(on, f, t); b.save(); ok(b.text('#pld-err') == say and b.pg.get_attribute(f'#pld-{at}', 'aria-invalid') == 'true' and b.focus() == f'INPUT pld-{at}' and not b.dates(False) and b.form(), f'{tag}: {on or "no day"} {f} {t} is refused beside its box', [b.text('#pld-err'), b.focus(), b.dates(False)])
         b.fill('2026-04-11', '09:00', '11:00'); b.save(); ok(len(b.dates()) == 1, f'{tag}: put right, it is saved', b.dates())
     b.done('refused')
@@ -214,12 +214,55 @@ def bring(p):
     b.done('bring')
 
 @test
+def side_by_side(p):
+    """in a picked row nothing lies over anything else, with a date and without one, and the number's question is read whole. "Add another date" lay over the number on every laptop for an afternoon (25 December)"""
+    b = B(p); OVER = """() => [...document.querySelectorAll('#v-plan .pl-row.on')].flatMap(r => { const l = [...r.querySelectorAll('.pl-pick b, .pl-pick small, .pl-n, .pld-add, .pl-how, .pld-lines button')].filter(e => e.getClientRects().length).map(e => { const g = document.createRange(); g.selectNodeContents(e); const a = e.matches('.pl-n') ? e.getBoundingClientRect() : g.getBoundingClientRect(); return [(e.textContent || e.placeholder).slice(0, 30), a.left, a.top, a.right, a.bottom]; });
+      return l.flatMap((x, i) => l.slice(i + 1).filter(y => x[1] < y[3] - 1 && y[1] < x[3] - 1 && x[2] < y[4] - 1 && y[2] < x[4] - 1).map(y => `${x[0]} / ${y[0]}`)); })"""
+    ROOM = """() => { const e = [...document.querySelectorAll('#v-plan .pl-n')].find(e => e.getClientRects().length), s = getComputedStyle(e), c = document.createElement('canvas').getContext('2d'); c.font = `${s.fontWeight} ${s.fontSize} ${s.fontFamily}`; return [c.measureText(e.placeholder).width, e.getBoundingClientRect().width - parseFloat(s.paddingLeft) - parseFloat(s.paddingRight)]; }"""
+    for size in ((1920, 1080), WIDE, (1366, 768), (1280, 720), (1180, 820), (1024, 768), (820, 1100), PHONE, (320, 640)):
+        pg = b.fresh(size); tag = f'side by side {size[0]}'; [b.pick(i) for i in ('G1', 'G4')]; r = pg.evaluate(ROOM); ok(not pg.evaluate(OVER) and r[0] <= r[1], f'{tag}: picked', [pg.evaluate(OVER), r])
+        b.open_form('G1'); b.fill('2026-04-08', '09:00', '11:30', 'Sample community center, upstairs'); b.save(); b.open_form('G1'); b.fill('2026-04-15'); b.save(); r = pg.evaluate(ROOM); ok(not pg.evaluate(OVER) and r[0] <= r[1] and not pg.evaluate(P.WIDER), f'{tag}: with two dates', [pg.evaluate(OVER), r])
+    b.done('side by side')
+
+@test
 def left_open(p):
     """a form that was only opened is closed on another day; one with words in it waits for them"""
     b = B(p); pg = b.fresh(PHONE); b.pick('G1'); b.open_form('G1'); b.reload(); ok(b.form() == 1, 'left open: the same day it is still there')
     older = """() => { const k = Object.keys(sessionStorage).find(k => /planDate/.test(sessionStorage[k])); sessionStorage[k] = sessionStorage[k].replace(/"at":"2026-03-16"/, '"at":"2026-03-09"'); return k; }"""
     pg.evaluate(older); b.reload(); ok(b.form() == 0, 'left open: a week later it is closed'); b.open_form('G1'); b.fill(place='Half a word'); pg.evaluate(older); b.reload(); ok(b.form() == 1 and b.vals()[3] == 'Half a word', 'left open: with words in it, it waits', b.vals())
     b.done('left open')
+
+@test
+def other_month(p):
+    """an event goes to another month with its times and its place, and its idea goes along. Two of the third round's three typed it all again"""
+    b = B(p)
+    for size in (PHONE, WIDE):
+        pg = b.fresh(size); tag = f'other month {size[0]}'; row = lambda m, own=None, idea=None: [r for r in b.rows() if r['month'] == m and (r['own_title'] == own if own else r['idea_id'] == idea) and not r['removed_at']]
+        on = lambda: sorted((d['on'], d['from'], d['to'], d['place'], d['pick_id']) for d in b.dates())
+        b.press('#v-plan [data-do=planview][data-a=cal]', 250); b.press('#v-plan [data-do=planday][data-a="2026-04-25"]', 250); b.press('.pld-ask [data-do=planwrite]', 250); pg.keyboard.type('Garden workday'); b.press('.pld-ask [data-do=planownday][data-a=r]', 400)
+        ok(not pg.locator('[data-do=plandateinto]').count(), f'{tag}: no other month is offered before one is typed'); b.fill('2026-05-02', '09:00', '08:00', 'Sample school'); b.save(); ok(b.text('.pld-into') == 'Put it in May' and b.focus() == 'INPUT pld-on' and len(on()) == 1, f'{tag}: a day in May: it can go there', b.text('.pld-form'))
+        b.press('[data-do=plandateinto]', 400); ok(b.text('#pld-err') == 'The end needs to be after the start.' and b.text('#v-plan h1') == 'April calendar' and on()[0][0] == '2026-04-25', f'{tag}: a wrong time is said first, and nothing has moved', [b.text('#pld-err'), on()])
+        b.fill(t='11:00'); b.save(); b.press('[data-do=plandateinto]', 700); may = row('2026-05-01', 'Garden workday'); ok(len(may) == 1 and may[0]['own_stage'] == 'r' and not row('2026-04-01', 'Garden workday') and on() == [('2026-05-02', '09:00', '11:00', 'Sample school', may[0]['id'])], f'{tag}: in May with everything, once, and not in April', [on(), b.rows()])
+        ok(b.text('#v-plan h1') == 'May calendar' and 'In your May plan now: Sat, May 2, 9 AM to 11 AM, Sample school' in b.text('#undo') and pg.evaluate("() => { const r = document.activeElement.getBoundingClientRect(); return document.activeElement.textContent.includes('Garden workday') && r.top >= 0 && r.bottom <= innerHeight; }") and not b.form() and not pg.evaluate(P.WIDER), f'{tag}: the calendar is at May, and the event is in sight', [b.text('#undo'), b.focus()])
+        b.press('#v-plan [data-do=planmonth][data-a="-1"]', 300); ok('Garden workday' not in b.text('#v-plan'), f'{tag}: April has nothing of it'); b.press('#v-plan [data-do=planview][data-a=list]', 250)
+        # an idea of the list with two dates: one goes to the current month, and the idea stays here for the other
+        b.pick('G1'); b.amount('G1', '3') if hasattr(b, 'amount') else None
+        for d in ('2026-04-08', '2026-04-15'): b.open_form('G1'); b.fill(d); b.save()
+        b.press('#v-plan .pld-lines [data-do=plandate]', 250); b.fill('2026-03-24'); b.save(); ok(b.text('.pld-into') == 'Put it in March', f'{tag}: an earlier month from this one on', b.text('.pld-form')); b.press('[data-do=plandateinto]', 700)
+        a, m = row('2026-04-01', idea='G1'), row('2026-03-01', idea='G1'); ok(len(a) == len(m) == 1 and {(x[0], x[4]) for x in on()} == {('2026-03-24', m[0]['id']), ('2026-04-15', a[0]['id']), ('2026-05-02', may[0]['id'])}, f'{tag}: one date moved, the other stayed with the idea', on())
+        # a second one goes there too: the idea is there already
+        b.press('#v-plan [data-do=planmonth][data-a="1"]', 300); b.press('#v-plan [data-do=planview][data-a=list]', 250); b.press('#v-plan .pld-lines [data-do=plandate]', 250); b.fill('2026-03-31'); b.save(); b.press('[data-do=plandateinto]', 700); ok(len(row('2026-03-01', idea='G1')) == 1 and not row('2026-04-01', idea='G1') and [x[0] for x in on()] == ['2026-03-24', '2026-03-31', '2026-05-02'], f'{tag}: the same idea is there once, with both dates', on())
+        b.press('#v-plan [data-do=planview][data-a=list]', 250); b.reload(); ok([x[0] for x in on()] == ['2026-03-24', '2026-03-31', '2026-05-02'], f'{tag}: the same after a reload', on())
+    b.done('other month')
+
+@test
+def live_other_month(p):
+    """the same on the real tracker's path, where a date belongs to its month's pick; one that is refused is back where it was"""
+    for size in (WIDE, PHONE):
+        db = Days(); t = Real(p, db, size); tag = f'live other month {size[0]}'; rows = lambda m: [r for r in db.rows if r['month'] == m and not r['removed_at']]; days = lambda: sorted((d['day'], d['pick_id'], d['month']) for d in db.live())
+        t.press('#v-plan [data-do=planview][data-a=cal]', 250); t.press('#v-plan [data-do=planday][data-a="2026-04-21"]', 250); t.press('.pld-ask [data-do=planbring]', 300); t.pick('G1', 300); t.until(lambda: len(db.live()) == 1); t.pg.fill('#pld-on', '2026-05-05'); t.pg.fill('#pld-place', 'Sample hall'); t.save(); t.press('[data-do=plandateinto]', 500)
+        t.until(lambda: rows('2026-05-01') and not rows('2026-04-01') and [d[0] for d in days()] == ['2026-05-05']); may = rows('2026-05-01'); ok(len(may) == 1 and days() == [('2026-05-05', may[0]['id'], '2026-05-01')] and not rows('2026-04-01') and db.live()[0]['place'] == 'Sample hall', f'{tag}: a new pick and a new date in May, and April has neither', [days(), db.rows])
+        t.press('#v-plan [data-do=planview][data-a=list]', 250); t.again(); ok('Sample hall' in t.text('#v-plan') and not t.pg.locator('#v-plan .pld-late').count() and len(days()) == 1, f'{tag}: the same after a reload', days()); t.done(tag)
 
 @test
 def live_bring(p):
