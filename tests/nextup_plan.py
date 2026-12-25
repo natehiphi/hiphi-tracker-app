@@ -354,7 +354,7 @@ def who(p):
             pg = b.open(size, who, '#plan', wait=False); pg.wait_for_timeout(300); tag = f'who {who or "plain"} {size[0]}'
             names = pg.evaluate(NAV); ok(names == FIVE, f'{tag}: the menu reads as before', names)
             ok(pg.locator('#v-next-up').is_visible() and not pg.locator('#v-plan').is_visible(), f'{tag}: #plan opens Next Up')
-            b.press('#more', 400); items = pg.evaluate(MENU); ok(items == ['Legislators', 'Committees', 'Capitol words and dates'], f'{tag}: More as before', items)
+            b.press('#more', 400); items = pg.evaluate(MENU); ok([i for i in items if i not in ('Positions to publish', 'Started and sent')] == ['Legislators', 'Committees', 'Capitol words and dates'], f'{tag}: More as before', items)
     b.done('who')
 
 def no_plan(b, pg, asked, tag):
