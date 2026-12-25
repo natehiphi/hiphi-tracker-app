@@ -9,6 +9,7 @@
 .pl-row:has(>.pld-add) .pl-n{width:calc(100% - 112px)}
 .pl-row>.pld-add{grid-area:1/3;justify-self:end;margin-right:var(--s3)}
 .pld-lines{grid-column:2/-1;list-style:none;padding:0 var(--s3) var(--s2) 0;display:grid;justify-items:start}
+.pld-late{font-style:normal;font-weight:600;color:inherit;opacity:.85;margin-left:var(--s2);white-space:nowrap}.pld-e .pld-late{display:block;margin:0}.pld-unread{margin-top:var(--s2)}
 .pld-lines button{min-height:32px;padding:4px 0;line-height:1.3;font-weight:600;text-align:left;text-decoration:underline;text-underline-offset:4px;border-radius:var(--s2);overflow-wrap:anywhere}
 .pl-row:has(>.pld-add) .pl-box{grid-area:auto/1/auto/5}
 

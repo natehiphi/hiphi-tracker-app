@@ -13,8 +13,16 @@ const box = () => DEMO ? sessionStorage : localStorage, key = () => `nextup:${S.
 let who = null, own = null;
 export const mine = () => { if (who !== key()) { who = key(); own = Object.assign({ put: [], day: '', mailed: {}, typed: {} }, read(box(), who)); } return own; };
 /** signing out on purpose: no words of this person's stay on the computer, only the ids of what they took over for a teammate. (A sign-in that ran out keeps it: the same person comes back to it.) */
-export const unsent = () => Object.values(mine().typed || {}).some(v => String(v || '').trim()), forgetMine = () => { const cover = mine().cover; try { box().removeItem(key()); } catch { /* nothing was kept */ } if (cover && Object.keys(cover).length) write(box(), key(), { cover }); who = own = null; };
+export const unsent = () => Object.values(mine().typed || {}).some(v => String(v || '').trim()) || waiting.all().length > 0, forgetMine = () => { const cover = mine().cover; waiting.all().forEach(o => waiting.drop(o.row.id)); try { box().removeItem(key()); } catch { /* nothing was kept */ } if (cover && Object.keys(cover).length) write(box(), key(), { cover }); who = own = null; };
 export const saveMine = () => write(box(), key(), mine());
+/** My Plan's dates that are not saved yet, each under a name of its own, and read anew each time: two tabs share them, and neither writes over the other's. held: for a store that is full or blocked, this visit only */
+const held = new Map(), nameOf = id => `${key()}:date:${id}`;
+export const waiting = {
+  get: id => held.get(nameOf(id)) || read(box(), nameOf(id)),
+  set: (id, x) => { try { box().setItem(nameOf(id), JSON.stringify(x)); held.delete(nameOf(id)); } catch { held.set(nameOf(id), x); } },
+  drop: id => { held.delete(nameOf(id)); try { box().removeItem(nameOf(id)); } catch { /* it was not kept */ } },
+  all: () => { let l = [...held.keys()]; try { l = l.concat(Object.keys(box())); } catch { /* blocked */ } const from = nameOf(''); return [...new Set(l)].filter(k => k.startsWith(from)).map(k => waiting.get(k.slice(from.length))).filter(Boolean); },
+};
 // Words typed and not sent: kept through a reload and a lost sign-in, and let go once they are sent.
 export const typed = (k, v) => { const t = mine().typed; if (v === undefined) return t[k] || ''; if (v) t[k] = v; else delete t[k]; saveMine(); return v; };
 // My Plan (R-443): one row a pick, as the table has it (plan_picks, migration 211). A pick that is taken out keeps its row and its number, with the time in removed_at.
@@ -45,7 +53,7 @@ export const signups = {
 };
 // In the database a person writes only their own picks, and whose a pick is, its month and its idea are set once. So a row is made once, and after that only its number and
 // removed_at are sent. (An upsert would send the rest again, and is refused.) An answer that does not come in 15 seconds counts as lost: the page then looks up what was saved.
-const soon = q => AbortSignal.timeout ? q.abortSignal(AbortSignal.timeout(15000)) : q, got = r => { if (r.error) throw r.error; return r.data; };
+const soon = q => AbortSignal.timeout ? q.abortSignal(AbortSignal.timeout(15000)) : q, got = r => { if (r.error) throw r.status === 401 ? Object.assign(r.error, { status: 401 }) : r.error; return r.data; };      // 401: the sign-in ran out
 const PICK = 'id,month,idea_id,own_stage,own_title,own_builds,amount,removed_at,created_at', there = new Set(); let list = null;      // there: the picks known to be in the database. list: the ideas and the goals, read once a visit
 const known = async () => {
   const me = S.me.id, from = t => S.supa.from(t); if (list?.of === me) return list;
@@ -62,7 +70,7 @@ const real = {
     rows.forEach(r => there.add(r.id)); return { ideas, years, rows };
   },
   theirs: async ids => {
-    const theirDates = !can.planDates ? [] : allRows(o => soon(S.supa.from('plan_dates').select(DATE, o).in('advocate_id', ids).is('removed_at', null).order('id'))).then(got).then(l => l.map(fromTable));
+    const theirDates = !can.planDates ? [] : allRows(o => soon(S.supa.from('plan_dates').select(DATE, o).in('advocate_id', ids).is('removed_at', null).order('id'))).then(got).then(l => l.map(fromTable)).catch(e => { console.warn('plan dates:', e?.message || e); return null; });      // null: they could not be read, and the plans can
     let [{ ideas, years }, rows, dates] = await Promise.all([known(), allRows(o => soon(S.supa.from('plan_picks').select(`${PICK},advocate_id`, o).in('advocate_id', ids).is('removed_at', null).order('id'))).then(got), theirDates]);
     if (rows.some(r => r.idea_id && !ideas.some(i => i.id === r.idea_id))) { list = null; ({ ideas, years } = await known()); }      // an idea that came to the list during this visit
     return { ideas, years, rows, dates };
@@ -78,7 +86,7 @@ const real = {
 export const plans = DEMO ? practice : real;
 // The same for dates, in the table plan_dates (docs/requests/R-443-dates.sql in the backend repo: written, and not there yet, so can.planDates is off). It calls the day `day` and the hours `starts` and
 // `ends`, a clock time or nothing. Whose a date is and its month are set once; the database checks both against the pick it is on.
-const DATE = 'id,pick_id,day,starts,ends,place,removed_at,created_at', dated = new Set(), hm = t => (t || '').slice(0, 5);      // dated: the dates known to be in the database
+const DATE = 'id,pick_id,day,starts,ends,place,removed_at,created_at,updated_at', dated = new Set(), hm = t => (t || '').slice(0, 5);      // dated: the dates known to be in the database
 const fromTable = r => { const { day, starts, ends, ...x } = r; return { ...x, on: day, from: hm(starts), to: hm(ends) }; };
 const toTable = c => { const o = {}; if ('on' in c) o.day = c.on; if ('from' in c) o.starts = c.from || null; if ('to' in c) o.ends = c.to || null; ['pick_id', 'place', 'removed_at'].forEach(k => { if (k in c) o[k] = c[k]; }); return o; };
 const realDates = {

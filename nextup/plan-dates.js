@@ -7,8 +7,9 @@ import { KIT as K } from './kit.js';
 import { APP } from './app.js';
 import * as M from './m.js';
 import * as time from './time.js';
-import { plans, dates, typed, mine, saveMine } from './keep.js';
+import { plans, dates, typed, mine, saveMine, waiting } from './keep.js';
 import { can, hasPlan } from './can.js';
+import { S } from '../staff6/data.js';
 import * as people from './signups.js';      // the third choice in the switch; fetched whenever this file is, and never without it
 const { esc, does, line } = K;
 
@@ -35,18 +36,25 @@ export const among = (l, pick) => !on ? [] : (l || []).filter(d => d.pick_id ===
 let rows = [], changes = 0;
 /** a number that goes up each time a date is added, changed, removed or put back, or a pick is taken out or put back (plan.js says so with touch), so that another page can tell that its copy is old */
 export const stamp = () => changes, touch = () => { changes++; };
-let tick = 0; const turn = new Map(), sent = new Map();      // turn: a date's save on its way. sent: when a date was last sent or answered, so that a reading that began before that does not undo it
+// What is not saved yet is kept on this device by the date's id until it is (keep.js, waiting): row, as the person wants it; parts, which of it to send; was, as it was saved before; at, when they did it; idea, the one it is on. So a
+// reload, a closed page or a lost connection loses nothing, and the same id is sent again, so nothing is there twice. It goes again when the plan is read and when the connection is back. late: those that did not go through.
+const turn = new Map(), sent = new Map(), late = new Set(); let tick = 0, whose = '', known = false, unread = false;      // turn: a date's save on its way. sent: when a date was last sent or answered, so that a reading that began before that does not undo it. known, unread: the last reading went well, or it did not
+const wanted = l => { const w = waiting.all(); return l.map(d => { const o = w.find(x => x.row.id === d.id); return o ? { ...d, ...Object.fromEntries(o.parts.map(k => [k, o.row[k]])) } : d; }).concat(w.filter(o => !l.some(d => d.id === o.row.id)).map(o => ({ ...o.row }))); };
+// Changed somewhere else after it was changed here (two minutes, since the clocks differ): that one stands. And after two months nobody waits for it: its pick never came.
+const old = (o, d) => Date.now() - o.at > 6e1 * 864e5 || d && Date.parse(d.updated_at) > o.at + 12e4;
 export const load = async () => {
-  if (!on) return; const from = tick, ours = r => turn.has(r.id) || (sent.get(r.id) || 0) > from, [l] = await Promise.all([dates.read(), can.signups && people.load()]);
-  rows = l.map(r => { const k = rows.find(x => x.id === r.id); return k ? ours(k) ? k : Object.assign(k, r) : r; }).concat(rows.filter(k => ours(k) && !l.some(r => r.id === k.id)));      // the same row stays the same object, for Undo
-  Object.entries(mine().planCarry || {}).forEach(([a, b]) => { if (!carry(a, b, true)) { delete mine().planCarry[a]; saveMine(); } });      // dates that could not go with an idea that was worded anew. Quietly: what the page says of a lost connection reads again, and that would go round
+  if (!on) return; if (whose !== S.me.id) { whose = S.me.id; rows = []; known = unread = false; late.clear(); }
+  const from = tick, me = whose, ours = r => turn.has(r.id) || (sent.get(r.id) || 0) > from; let l = null; if (can.signups) await people.load();
+  try { l = await dates.read(); } catch (x) { console.warn('plan dates:', x?.message || x); } if (me !== S.me.id) return; known = !!l; unread = !l;      // the rest of the plan does not wait for them, and what was here stays
+  if (l) waiting.all().forEach(o => { if (!turn.has(o.row.id) && old(o, l.find(d => d.id === o.row.id))) waiting.drop(o.row.id); });
+  l = wanted(l || rows); rows = l.map(r => { const k = rows.find(x => x.id === r.id); return k ? ours(k) ? k : Object.assign(k, r) : r; }).concat(rows.filter(k => ours(k) && !l.some(r => r.id === k.id)));      // the same row stays the same object, for Undo
 };
 /** A person's own dates from one day to another, both included ('YYYY-MM-DD'), for any page: it reads for itself. Only dates of picks that are still picked.
  *  Each: { id, on, from, to, place, title, stage } where stage is 'g', 'r' or 'e' (STAGES' keys in plan.js). */
 export async function datesBetween(from, to) {
   if (!on || !hasPlan()) return [];
   const [{ ideas, rows: picks }, all] = await Promise.all([plans.read(), dates.read()]);
-  return all.filter(d => !d.removed_at && d.on >= from && d.on <= to).sort(inOrder).flatMap(d => {
+  return wanted(all).filter(d => !d.removed_at && d.on >= from && d.on <= to).sort(inOrder).flatMap(d => {
     const p = picks.find(r => r.id === d.pick_id && !r.removed_at); if (!p) return []; const i = p.idea_id && ideas.find(x => x.id === p.idea_id), stage = p.idea_id ? i?.stage : p.own_stage;
     return stage ? [{ id: d.id, on: d.on, from: d.from, to: d.to, place: d.place, title: i ? i.title : p.own_title, stage }] : [];
   });
@@ -62,12 +70,9 @@ const opened = new Set(); let ask = null, err = null;      // opened: days that 
 /** another month, or another person */
 export const settle = () => { opened.clear(); ask = err = null; if (can.signups) people.settle(); };
 /** another device had made this pick first, and it is saved under that one's id: what was begun here goes on under it */
-export const renamed = (from, to) => { rows.forEach(d => { if (d.pick_id === from) d.pick_id = to; }); const f = form(), [a, b] = [from, to].map(pick => key({ pick })), t = typed(a); if (t) { typed(b, t); typed(a, ''); } if (f?.pick === from) setForm({ ...f, pick: to }); };
+export const renamed = (from, to) => { rows.forEach(d => { if (d.pick_id === from) d.pick_id = to; }); waiting.all().forEach(o => { if (o.row.pick_id === from) waiting.set(o.row.id, { ...o, row: { ...o.row, pick_id: to } }); }); const f = form(), [a, b] = [from, to].map(pick => key({ pick })), t = typed(a); if (t) { typed(b, t); typed(a, ''); } if (f?.pick === from) setForm({ ...f, pick: to }); };
 /** an own idea that was worded anew is a new pick: its dates go with it */
-export const carry = (from, to, quiet) => {
-  const l = rows.filter(d => d.pick_id === from); if (!l.length) return 0; (mine().planCarry ||= {})[from] = to; saveMine();      // remembered until they are there, so that a lost connection leaves no date behind
-  Promise.all(l.map(d => save(d, { pick_id: to }))).then(() => { delete mine().planCarry?.[from]; saveMine(); }, x => { page.show(); if (!quiet) APP.trouble(x); }); return l.length;      // how many, so that the page is drawn again
-};
+export const carry = (from, to, quiet) => { if (!known) { (mine().planCarry ||= []).push([from, to]); saveMine(); } const l = rows.filter(d => d.pick_id === from); if (l.length) Promise.all(l.map(d => save(d, { pick_id: to }))).catch(x => { if (!quiet) tell(x); }); return l.length; };      // how many, so that the page is drawn again
 
 // ---------- the form ----------
 // One is open at a time. Which one, and what is typed in it, are kept through a redraw and a reload, until it is saved or cancelled.
@@ -77,28 +82,28 @@ const draft = f => { const d = f.id ? rows.find(r => r.id === f.id) : null; let 
 /** the form to show for this pick, if one is open and still means something */
 const openFor = id => { const f = form(); return f && f.pick === id && (!f.id || of(id).some(d => d.id === f.id)) ? f : null; };
 const wrong = k => err?.field === k ? `<p class="pld-err" id="pld-err" role="alert">${esc(err.text)}</p>` : '';
-const field = (k, type, label, v, more = '') => `<div class="pld-f pld-${k}"><label for="pld-${k}">${label}</label><input id="pld-${k}" type="${type}" value="${esc(v)}" ${more} data-plan="pld" data-field="${k}" data-draft="pld:${k}"${err?.field === k ? ' aria-invalid="true" aria-describedby="pld-err"' : ''}>${wrong(k)}</div>`;
+const field = (k, type, label, v, more = '') => `<div class="pld-f pld-${k}"><label for="pld-${k}">${label}</label><input id="pld-${k}" type="${type}" value="${esc(v)}" ${more} data-plan="pld" data-field="${k}" data-box="pld:${k}"${err?.field === k ? ' aria-invalid="true" aria-describedby="pld-err"' : ''}>${wrong(k)}</div>`;
 function formHtml(f, named) {
   const p = pickOf(f.pick), v = draft(f), month = page.month(), last = `${month.slice(0, 8)}${two(lengthOf(month))}`;
   return `<div class="pld-form" role="group" aria-label="${esc(`${f.id ? 'Change the date' : 'Add a date'}: ${p.title}`)}">${named ? `<b class="pld-for">${esc(p.title)}</b>` : ''}${field('on', 'date', 'Date', v.on, `min="${month}" max="${last}"`)}${field('from', 'time', 'Starts <span>(optional)</span>', v.from)}${field('to', 'time', 'Ends <span>(optional)</span>', v.to)}${field('place', 'text', 'Place <span>(optional)</span>', v.place, 'maxlength="120" autocomplete="off" enterkeyhint="done"')}<div class="pld-acts"><button type="button" class="btn main small" ${does('plandatesave')}>Save</button><button type="button" class="link" ${does('plandatecancel')}>Cancel</button>${f.id ? `<button type="button" class="link pld-remove" ${does('plandateremove')}>Remove</button>` : ''}</div></div>`;
 }
-const spoken = (d, title) => [fullDay(d.on), hours(d), d.place, title].filter(Boolean).join(', ');
+const spoken = (d, title) => [fullDay(d.on), hours(d), d.place, title, late.has(d.id) && 'not saved yet'].filter(Boolean).join(', '), notYet = d => late.has(d.id) ? '<em class="pld-late">Not saved yet</em>' : '';
 const addButton = (p, f) => `<button type="button" class="pld-add link" ${does('plandate', p.id)} aria-expanded="${!!f && !f.id}" aria-label="${esc(`Add a date: ${p.title}`)}">Add a date</button>`;
 
 // ---------- in the list: under a picked idea ----------
 export function under(id) {
   if (!on || !page) return ''; const p = pickOf(id); if (!p) return ''; const f = openFor(id), l = of(id);
-  return `${addButton(p, f)}${l.length ? `<ul class="pld-lines">${l.map(d => `<li><button type="button" ${does('plandate', id, d.id)} aria-expanded="${f?.id === d.id}" aria-label="${esc(`Change: ${spoken(d, p.title)}`)}">${esc(words(d))}</button></li>`).join('')}</ul>` : ''}${f ? formHtml(f) : ''}`;
+  return `${addButton(p, f)}${l.length ? `<ul class="pld-lines">${l.map(d => `<li><button type="button" ${does('plandate', id, d.id)} aria-expanded="${f?.id === d.id}" aria-label="${esc(`Change: ${spoken(d, p.title)}`)}">${esc(words(d))}</button>${notYet(d)}</li>`).join('')}</ul>` : ''}${f ? formHtml(f) : ''}`;
 }
 /** in the panel: the same words, to read */
 export const said = id => among(rows, id).map(d => `<span class="pld-said">${esc(words(d))}</span>`).join('');
 /** the words of each date of a pick, for paper and for the copied text */
 export const onDays = id => among(rows, id).map(words);
-export const toggle = () => !on ? '' : `<div class="pld-switch" role="group" aria-label="Show the month as">${[['list', 'List'], ['cal', 'Calendar'], ...can.signups ? [['people', 'People']] : []].map(([k, t]) => `<button type="button" ${does('planview', k)} aria-pressed="${view() === k}">${t}</button>`).join('')}</div>`;
+export const toggle = () => !on ? '' : `<div class="pld-switch" role="group" aria-label="Show the month as">${[['list', 'List'], ['cal', 'Calendar'], ...can.signups ? [['people', 'People']] : []].map(([k, t]) => `<button type="button" ${does('planview', k)} aria-pressed="${view() === k}">${t}</button>`).join('')}</div>${unread ? `<p class="pld-unread" role="status">Your dates could not be read just now. <button type="button" class="link" ${does('planagain')}>Try again</button></p>` : ''}`;
 
 // ---------- the calendar ----------
 const tone = p => STAGE[p.stage][0];
-const entry = (d, list) => `<button type="button" class="pld-e ${tone(d.pick)}${form()?.id === d.id ? ' at' : ''}" ${does('plandate', d.pick.id, d.id)} aria-expanded="${form()?.id === d.id}" aria-label="${esc(`Change: ${spoken(d, d.pick.title)}, ${STAGE[d.pick.stage][1]}`)}">${list ? `<b>${esc(d.pick.title)}</b>${hours(d) || d.place ? `<span>${esc([hours(d), d.place].filter(Boolean).join(', '))}</span>` : ''}` : `${hours(d) ? `<b>${esc(clock(d.from))}</b> ` : ''}<span>${esc(d.pick.title)}</span>`}</button>`;
+const entry = (d, list) => `<button type="button" class="pld-e ${tone(d.pick)}${form()?.id === d.id ? ' at' : ''}" ${does('plandate', d.pick.id, d.id)} aria-expanded="${form()?.id === d.id}" aria-label="${esc(`Change: ${spoken(d, d.pick.title)}, ${STAGE[d.pick.stage][1]}`)}">${list ? `<b>${esc(d.pick.title)}</b>${notYet(d)}${hours(d) || d.place ? `<span>${esc([hours(d), d.place].filter(Boolean).join(', '))}</span>` : ''}` : `${hours(d) ? `<b>${esc(clock(d.from))}</b> ` : ''}<span>${esc(d.pick.title)}</span>`}</button>`;
 function asking(day) {
   const l = picks();
   return `<div class="pld-ask" role="group" aria-labelledby="pld-q"><b id="pld-q" tabindex="-1">${l.length ? `What are you doing on ${dayName(day)}?` : `Nothing is picked for ${monthName(day)} yet.`}</b>${l.length ? `<div class="pld-choose">${l.map(p => `<button type="button" class="${tone(p)}" ${does('planchoose', p.id, day)}>${esc(p.title)}</button>`).join('')}</div>` : ''}<div class="pld-acts">${l.length ? '' : `<button type="button" class="btn main small" ${does('planview', 'list')}>Choose in the list</button>`}<button type="button" class="link" ${does('planaskx')}>Cancel</button></div></div>`;
@@ -134,20 +139,37 @@ const enter = first => { const el = find('.pld-form'); if (!el) return; el.scrol
 const read = () => Object.fromEntries(['on', 'from', 'to', 'place'].map(k => [k, find(`#pld-${k}`)?.value || '']));
 const fail = (k, text) => { err = { field: k, text }; page.show(); find(`#pld-${k}`)?.focus(); };
 const uuid = () => crypto.randomUUID ? crypto.randomUUID() : '10000000-1000-4000-8000-100000000000'.replace(/[018]/g, c => (+c ^ crypto.getRandomValues(new Uint8Array(1))[0] & 15 >> +c / 4).toString(16));
-/** Sends a change: one save after another for the same date, and after its pick's own, since a date cannot be saved before the pick it is on. When the answer does not come, what is there is looked up: it
- *  may have been saved after all. If not, the date is again as it was, or gone if it was new, and whoever called is told. */
+/** Changes a date: on the page at once, and in what waits to be saved. The promise says whether it is saved */
 function save(r, change) {
-  const before = Object.fromEntries(Object.keys(change).map(k => [k, r[k]])), at = () => sent.set(r.id, ++tick); Object.assign(r, change); touch(); at();
-  const p = (turn.get(r.id) || Promise.resolve()).catch(() => {}).then(async () => {
-    try { r.pick_id = await page.saved(r.pick_id); await dates.save({ ...r }, change); } catch (x) {
-      const s = await dates.read().then(l => l.find(d => d.id === r.id), () => null); if (s && Object.keys(change).every(k => (s[k] || '') === (r[k] || '') || k === 'removed_at' && !s[k] === !r[k])) return;
-      if (s || before.on !== undefined || !('on' in change)) Object.assign(r, s || before); else rows = rows.filter(d => d !== r); throw x;
-    }
-  }).finally(() => { if (turn.get(r.id) === p) turn.delete(r.id); at(); touch(); });
-  turn.set(r.id, p); return p;
+  const o = waiting.get(r.id), was = o ? o.was : rows.includes(r) && r.on ? { ...r } : null; Object.assign(r, change);
+  waiting.set(r.id, { row: { ...r }, parts: [...new Set([...o?.parts || [], ...Object.keys(change)])], was, at: Date.now(), idea: page.idea(r.pick_id) || o?.idea }); touch(); return send(r.id);
 }
-/** A date that was not saved: what was written is back in its box, under the pick it was for. as: the id it was sent with. If it was saved after all, Save again then makes it once and not twice. */
-const again = (r, { on: day, from, to, place }, x) => { const there = rows.includes(r), f = { pick: r.pick_id, id: there ? r.id : null }; typed(key(f), JSON.stringify({ on: day, from, to, place, ...!there && { as: r.id } })); if (!form()) setForm(f); page.show(); APP.trouble(x); };
+// Refusals that sending again would not change: it may not be written, or it breaks a rule of the table. Not when the sign-in ran out (401), and not when its pick is not there yet (23503).
+const refused = x => /^(42501|23514|22|PGRST116)/.test(x?.code || '') && x.status !== 401;
+/** One save at a time for a date, and after its pick's own, since a date cannot be saved before the pick it is on. What was changed meanwhile goes right after */
+function send(id) {
+  if (turn.has(id)) return turn.get(id); const me = S.me.id, mark = () => sent.set(id, ++tick);
+  const p = (async () => {
+    for (let o; me === S.me.id && (o = waiting.get(id));) {
+      const as = JSON.stringify(o), same = () => JSON.stringify(waiting.get(id)) === as; mark();
+      try { const pick = await page.saved(o.row.pick_id, o.idea, `${o.row.on.slice(0, 7)}-01`); if (me !== S.me.id) return; if (pick !== o.row.pick_id) { renamed(o.row.pick_id, pick); continue; } await dates.save(o.row, Object.fromEntries(o.parts.map(k => [k, o.row[k]]))); }
+      catch (x) {
+        if (me !== S.me.id) return; if (!refused(x)) { late.add(id); throw x; } if (!same()) continue;      // changed since: the newer one is asked for
+        waiting.drop(id); late.delete(id); const r = rows.find(d => d.id === id); if (r && o.was) Object.assign(r, o.was); else rows = rows.filter(d => d !== r); throw x;
+      }
+      if (me !== S.me.id) return; const w = waiting.get(id); if (same()) waiting.drop(id); else if (w) waiting.set(id, { ...w, was: o.row });
+    }
+    late.delete(id);
+  })().finally(() => { turn.delete(id); mark(); touch(); });
+  turn.set(id, p); return p;
+}
+/** what waits goes again, quietly: the page has said already that it was not saved. One that is refused now leaves the plan, so that is said */
+export const retry = () => {
+  const moved = known && mine().planCarry; if (moved) { delete mine().planCarry; saveMine(); moved.forEach(([a, b]) => carry(a, b, true)); }      // ideas that were worded anew while the dates were not here
+  const l = waiting.all(); if (l.length) Promise.allSettled(l.map(o => send(o.row.id))).then(a => { const no = a.find(x => refused(x.reason)); if (no) tell(no.reason); else page.calm(); });
+};
+addEventListener('online', () => { if (on && waiting.all().length) load().then(retry); });      // read first: it may have been changed somewhere else since
+const tell = x => { page.show(); APP.trouble(x); };
 const back = f => [f.id ? sel('plandate', f.pick, f.id) : null, f.day ? sel('planday', f.day) : null, sel('plandate', f.pick)].filter(Boolean);
 
 if (on) Object.assign(APP.verbs, {
@@ -170,17 +192,17 @@ if (on) Object.assign(APP.verbs, {
     if (v.to && !v.from) return fail('from', 'Add a start time too.');
     if (v.to && v.to <= v.from) return fail('to', 'The end needs to be after the start.');
     const change = { on: v.on, from: v.from.slice(0, 5), to: v.to.slice(0, 5), place: v.place.trim().slice(0, 120) };
-    let r = f.id && rows.find(x => x.id === f.id); if (!r) rows.push(r = { id: draft(f).as || uuid(), pick_id: f.pick, removed_at: null, created_at: new Date().toISOString() });
-    save(r, change).then(() => APP.say(`Saved: ${words(r)}`), x => again(r, change, x)); typed(key(f), ''); setForm(null); if (view() === 'cal') opened.add(r.on); page.show(); focus(sel('plandate', f.pick, r.id));
+    let r = f.id && rows.find(x => x.id === f.id); if (!r) rows.push(r = { id: uuid(), pick_id: f.pick, removed_at: null, created_at: new Date().toISOString() });
+    save(r, change).then(() => APP.say(`Saved: ${words(r)}`), tell); typed(key(f), ''); setForm(null); if (view() === 'cal') opened.add(r.on); page.show(); focus(sel('plandate', f.pick, r.id));
   },
   plandateremove: () => {
-    const f = form(), r = f?.id && rows.find(x => x.id === f.id); if (!r || page.offline()) return; typed(key(f), ''); setForm(null); const gone = save(r, { removed_at: new Date().toISOString() });
+    const f = form(), r = f?.id && rows.find(x => x.id === f.id); if (!r || page.offline()) return; typed(key(f), ''); setForm(null); save(r, { removed_at: new Date().toISOString() }).catch(tell);
     const e = M.commit({ kind: 'plan', say: 'That date is removed', on: `plandate:${r.id}`, back: async () => { await save(r, { removed_at: null }); setTimeout(() => focus(sel('plandate', r.pick_id, r.id)), 30); } });
-    gone.catch(x => { M.forget(e); page.show(); APP.trouble(x); }); APP.undoLine(e); APP.say(APP.phone.matches ? e.say : `${e.say}. To undo, press ${/Mac/.test(navigator.platform) ? 'Command' : 'Control'} Z`); page.show(); focus(sel('plandate', f.pick), sel('planday', r.on));
+    APP.undoLine(e); APP.say(APP.phone.matches ? e.say : `${e.say}. To undo, press ${/Mac/.test(navigator.platform) ? 'Command' : 'Control'} Z`); page.show(); focus(sel('plandate', f.pick), sel('planday', r.on));
   },
 });
 if (on) {
-  const keep = ev => { if (ev.target.dataset?.plan !== 'pld') return; const f = form(); if (f) { const { as } = draft(f); typed(key(f), JSON.stringify({ ...read(), ...as && { as } })); } };
+  const keep = ev => { if (ev.target.dataset?.plan !== 'pld') return; const f = form(); if (f) typed(key(f), JSON.stringify(read())); };
   document.addEventListener('input', keep); document.addEventListener('change', keep);
   document.addEventListener('keydown', ev => {
     if (ev.isComposing || !ev.target.closest?.('.pld-form:not(.pls-form), .pld-ask')) return;
