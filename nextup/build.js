@@ -2,13 +2,13 @@
 // bills, hearings, jobs, committees, legislators. Nothing here is kept: it is worked out again after every load, look and change.
 //   A bill is keyed by its number, "HB 2121", and one from an earlier session by its number and year, "HB 2121 of 2026": numbers start again every session.
 //   A job is one thing one of us has to do next. It is worked out from the letter's own row, the hearing, our position and what the chair was asked.
-import { S as db, DEMO, SESSION_YEAR, SESSION_OVER, DEADLINES, DEADLINE_ROWS } from '../staff6/data.js';
+import { S as db, DEMO, SESSION_YEAR, SESSION_OVER, DEADLINES, DEADLINE_ROWS, setOneApproval, lateForOne, oneIsEnough, sparesSecond } from '../staff6/data.js';
 import { stopOf, diedish, draftHearing, canFirstApprove, canSecondApprove, filerOf, chairAskOf, askBy, isDecision, legNotesAll, codesOf, legsForSponsors, roomName, companionsOf } from '../staff6/model.js';
 import { stoppedAt, pathwayStops, hearingStream, isResolution } from '../stops.js';
 import { toT, toMs, dayT, now, dayOf, year, EOD, date, ymd, weekday, dayMonth, time } from './time.js';
 import { store, mine as own } from './keep.js';
 import { notFiledLine, OLD } from './reach.js';
-import { can } from './can.js';
+import { can, ONE_APPROVAL_HOURS } from './can.js';
 
 const HR = 3600e3, uniq = a => [...new Set(a)], lazy = (o, k, f) => Object.defineProperty(o, k, { configurable: true, enumerable: true, get() { const v = f(); Object.defineProperty(o, k, { value: v, writable: true, configurable: true, enumerable: true }); return v; } });
 export const spaced = n => String(n || '').replace(/^([A-Z]+)\s*0*(\d)/i, '$1 $2').toUpperCase();
@@ -177,6 +177,14 @@ export function reads(d, h, near) {
   const not = a => a.id !== d.submitted_by, pick = f => signOff().filter(a => f(a) && not(a)).map(a => a.id), rev = pick(a => a.is_reviewer), l = uniq([...pick(a => a.can_approve), ...(near ? rev : [])]);
   if (l.length) return l; const stand = can.reviewersStandIn && rev.length ? rev : pick(a => a.is_admin); return stand.length ? stand : approvers(d, h);
 }
+// Late testimony with one approval (R-440). The rule itself is in staff6/data.js, beside the practice copy's own approvals; the number is in can.js.
+// On the real tracker, once the change is applied, the number has to be read from the database's own setting (app_settings, testimony, one_approval_hours).
+setOneApproval(() => can.oneApproval ? ONE_APPROVAL_HOURS : null);
+/** approved for good, or late enough that its one approval is */
+export const ready = d => d.status === 'approved' || oneIsEnough(d);
+/** it goes to the Capitol with one approval, and the bill's first testimony otherwise needs two */
+export const byOne = d => can.oneApproval && !d.second_approved_at && (oneIsEnough(d) || (d.status === 'approved' && !!d.first_for_bill));
+export { lateForOne, sparesSecond };
 // The first draft of a letter stands with whoever sent it, else with the people who lead the bill. Nobody else gets a job from a bill (Nate, 21 and 23 Dec).
 const writers = (d, b) => d?.submitted_by && active(d.submitted_by) ? [d.submitted_by] : uniq(b.leadIds);
 
@@ -219,19 +227,20 @@ function jobsOf(bills, hearings) {
       if (d.status === 'filed') { if (start > T0 - 8 * 24) add(b, 'file', [d.filed_by || d.submitted_by].filter(Boolean), { ...from, id: d.id, cap, done: 'Filed', at: toT(d.filed_at || h.scheduled_at) }); return; }
       if (b.position == null || (mon && !d.submitted_at && !d.review_note)) return;
       // Asked about for a week. After that it is on nobody's list, and the bill's page keeps the question, with both answers.
-      if (d.status === 'approved' && start < T0 - 168) { if (b.year === YEAR() && !missed(d) && !db.noFiledUnread) add(b, 'check', [], { ...from, id: d.id, cap: start + 48, over: true, old: true, may: uniq([...filer(d), ...b.leadIds, ...deciders(), ...signOff().filter(a => a.is_admin).map(a => a.id)]) }); return; }
+      if (ready(d) && start < T0 - 168) { if (b.year === YEAR() && !missed(d) && !db.noFiledUnread) add(b, 'check', [], { ...from, id: d.id, cap: start + 48, over: true, old: true, may: uniq([...filer(d), ...b.leadIds, ...deciders(), ...signOff().filter(a => a.is_admin).map(a => a.id)]) }); return; }
       // Only testimony for a hearing still ahead stands in for asking a chair: one that is over must not hide that the bill needs its next hearing, or its vote.
-      if (start < T0 - (d.status === 'approved' ? 168 : 48)) return; if (start > T0) open++;
-      const late = cap <= T0, over = start <= T0, note = askedIn(d), keep = { ...from, id: d.id, cap: late ? start : cap, late: late && !over, over, asked: note && d.status !== 'draft' ? { ...note, at: toT(note.at) } : null, wrote: store.wrote[d.id] ?? madeFor(d, b) };
+      if (start < T0 - (ready(d) ? 168 : 48)) return; if (start > T0) open++;
+      const late = cap <= T0, over = start <= T0, note = askedIn(d), keep = { ...from, id: d.id, cap: late ? start : cap, late: late && !over, over, asked: note && d.status !== 'draft' ? { ...note, at: toT(note.at) } : null, wrote: store.wrote[d.id] ?? madeFor(d, b), one: byOne(d) };
       if (d.status === 'draft' && !d.review_note && noneFor(b.id, h)) return;
-      if (over) { if (d.status === 'approved' && !missed(d)) add(b, 'check', filer(d), { ...keep, cap: Math.max(start + 48, T0 + 12) }); return; }           // the hearing has begun and nobody said whether it was filed
+      if (over) { if (ready(d) && !missed(d)) add(b, 'check', filer(d), { ...keep, cap: Math.max(start + 48, T0 + 12) }); return; }           // the hearing has begun and nobody said whether it was filed
       if (d.status === 'draft') add(b, d.review_note ? 'fix' : 'write', writers(d, b), { ...keep, ready: !d.submitted_at && !d.review_note && !store.words[d.id], comment: d.review_note ? { by: note?.by || '', para: note?.para ?? null, text: d.review_note, at: note?.at != null ? toT(note.at) : touched(d) ? null : toT(d.updated_at || d.approved_at || Date.now()) } : null });
       else if (d.status === 'review') {
         // The approver's list; in the last six hours the second lookers' too. Never the writer's.
         const may = approvers(d, h), w = d.submitted_by, ids = reads(d, h, !!h.testimony_deadline && toT(h.testimony_deadline) - T0 <= 6);
         add(b, 'approve', ids, { ...keep, may, fixed: !!note, alsoOwn: may.includes(w) && !ids.includes(w) }); }
-      else if (d.status === 'second_review') { const s = seconds(d), o = s.filter(x => x !== d.submitted_by); add(b, 'second', o.length ? o : s, { ...keep, may: o.length ? o : s }); }
-      else if (d.status === 'approved') add(b, late ? 'late' : 'file', filer(d), keep);
+      else if (d.status === 'second_review' && !ready(d)) { const s = seconds(d), o = s.filter(x => x !== d.submitted_by); add(b, 'second', o.length ? o : s, { ...keep, may: o.length ? o : s }); }
+      // Approved; or it was waiting for the second look, and is so late now that its one approval is enough.
+      else if (ready(d)) add(b, late ? 'late' : 'file', filer(d), keep);
     });
     if (b.stage !== 'second' && !upOf.has(b.id)) return;
     // A hearing with no letter yet. With no position, choosing one comes first.

@@ -3,8 +3,8 @@
 import { S as db, DB, DEMO, advocate, heldFor } from '../staff6/data.js';
 import { approves, isAskNote, whenAt, filerOf, isDecision as isDecisionRow, draftHearing } from '../staff6/model.js';
 import * as time from './time.js';
-import { build, cm, together, legislators as legsNow, allCommittees, nameOfId, idOf, personOf, active, reads, seconds, named as namedIn, stands, spaced, seasonOf, keyOf, titled, askTodo, missed, workday, noneFor, spotSay, NONE, AFTER } from './build.js';
-import { can } from './can.js';
+import { build, cm, together, legislators as legsNow, allCommittees, nameOfId, idOf, personOf, active, reads, seconds, named as namedIn, stands, spaced, seasonOf, keyOf, titled, askTodo, missed, workday, noneFor, spotSay, NONE, AFTER, ready, lateForOne, sparesSecond } from './build.js';
+import { can, ONE_APPROVAL_HOURS } from './can.js';
 export const toT = time.toT;
 import { store, mine as own, saveMine } from './keep.js';
 const { now, dayOf, date, day, when, left, dayOnly, time: clockTime } = time;
@@ -57,12 +57,12 @@ const mainly = d => reads(d, null).map(nameOfId);
 export const approver = j => { const l = mainly({ ...(j?.d || {}), submitted_by: meId() }), o = l.filter(p => p !== me()); return any(o.length ? o : l) || 'an approver'; };
 
 /** who could approve the letter somebody else is still working on, you said first */
-/** a letter you sent for approval that is not approved for good yet: it can be taken back to change, also while it waits for the second look */
+/** a letter you sent for approval that is not approved for good yet: it can be taken back to change, also while it waits for the second look, and when it no longer has to because it is late (R-440) */
 /** your own letter, with the others who approve: you may still approve it yourself, where the live rule lets you */
 /** who hears of it when nobody else on the bill would: whoever asked the chair, else somebody who approves */
 export const tellFirst = b => [b.ask?.byId && active(b.ask.byId) ? nameOfId(b.ask.byId) : null, ...mainly({ submitted_by: meId() })].find(p => p && p !== me()) || '';
 export const canSelf = j => !!j && j.kind === 'approve' && !!j.alsoOwn && !has(j) && may(j) && j.d?.submitted_by === meId();
-export const canRecall = j => !!j && /^(approve|second)$/.test(j.kind) && !!j.d && /^(review|second_review)$/.test(j.d.status) && j.d.submitted_by === meId();
+export const canRecall = j => !!j && (/^(approve|second)$/.test(j.kind) || (/^(file|late)$/.test(j.kind) && j.one)) && !!j.d && /^(review|second_review)$/.test(j.d.status) && j.d.submitted_by === meId();
 /** who files a letter once it is approved, while others still read it */
 export const filesNext = j => { if (!j || !/^(approve|second)$/.test(j.kind) || !j.d) return null; const g = can.fileNext && store.given['next:' + j.d.id], id = g ? g.to : filerOf(j.d); return id ? nameOfId(id) : null; };
 export const readers = j => { const l = reads({ ...(j.d || {}), submitted_by: j.ids[0] }, null).map(nameOfId); return any((l.includes(me()) ? ['you'] : []).concat(l.filter(p => p !== me()))); };
@@ -400,19 +400,23 @@ export function wentWithout(n) {
   return (db.hearings || []).filter(r => r.bill_id === b.raw.id && r.status !== 'cancelled' && toT(r.scheduled_at) <= now()).filter(r => { const k = r.committee + r.scheduled_at; if (seen.has(k)) return false; seen.add(k);
     const same = d => { const h = draftHearing(d); return d.committee === r.committee && (h ? h.scheduled_at === r.scheduled_at || (d.status === 'filed' && h.status === 'cancelled') : true); };      // the same meeting posted twice, or filed for one that was moved
     const own = ds.filter(d => d.hearing_id === r.id || same(d) || (isDecisionRow(r) && d.committee === r.committee));
-    if (own.some(d => d.status === 'filed' || (d.status === 'approved' && !gaveUp(d)))) return false; return !(isDecisionRow(r) && !own.length) && !noneFor(b.raw.id, r); }).map(r => ({ at: toT(r.scheduled_at), row: r, code: r.committee })).sort((a, b) => b.at - a.at);
+    if (own.some(d => d.status === 'filed' || (ready(d) && !gaveUp(d)))) return false; return !(isDecisionRow(r) && !own.length) && !noneFor(b.raw.id, r); }).map(r => ({ at: toT(r.scheduled_at), row: r, code: r.committee })).sort((a, b) => b.at - a.at);
 }
 const gaveUp = missed;
 /** the last week's hearings that began without our testimony, newest first, for the whole team: a miss is said where people look, not only on the bill's page. how: where it had got to. mine: I lead the bill, or it was with me */
 export const missedLately = () => { const from = now() - 168, ids = new Set((db.hearings || []).filter(r => r.status !== 'cancelled' && toT(r.scheduled_at) > from && toT(r.scheduled_at) <= now()).map(r => r.bill_id));
-  return S.bills.filter(b => ids.has(b.raw.id) && b.stage !== 'stopped').flatMap(b => wentWithout(b.number).filter(x => x.at > from).map(x => { const d = (db.drafts?.[b.raw.id] || []).find(d => d.status !== 'cancelled' && (d.hearing_id === x.row.id || d.committee === x.code)), st = d?.status;
+  return S.bills.filter(b => ids.has(b.raw.id) && b.stage !== 'stopped').flatMap(b => wentWithout(b.number).filter(x => x.at > from).map(x => { const d = (db.drafts?.[b.raw.id] || []).find(d => d.status !== 'cancelled' && (d.hearing_id === x.row.id || d.committee === x.code)), st = d && ready(d) ? 'approved' : d?.status;
     return { bill: b.number, at: x.at, code: x.code, how: st === 'review' ? 'waited for approval' : st === 'second_review' ? 'waited for a second look' : st === 'approved' ? 'was approved and not filed' : d?.review_note ? 'was sent back to be fixed' : 'was not sent for approval',
       mine: isLead(b) || !!d && [d.submitted_by, d.approved_by].includes(meId()) || (st === 'review' && canApprove()) || (st === 'second_review' && second()) }; })).sort((a, b) => b.at - a.at); };
 /** approved, its hearing more than a week gone, and nobody has said whether it went in */
 export const unsaid = n => S.jobs.filter(j => j.old && !j.done && j.bill === n);
 export { spotSay, NONE, AFTER, workday };
+// Late testimony needs one approval (R-440, can.oneApproval): why, wherever the job stands. "Within", because the 6 hours are counted to the minute.
+const closeBy = j => `the Capitol’s deadline ${!lateForOne(j.d) ? 'was close when it was approved' : toT(j.h.testimony_deadline) <= now() ? 'has passed' : `is within ${ONE_APPROVAL_HOURS} hour${ONE_APPROVAL_HOURS === 1 ? '' : 's'}`}`;
+/** why this testimony may be filed without the second look a bill's first one gets. '' when it had both, or needed only one */
+export const oneSays = j => j && j.one && j.d && !j.done && /^(file|late)$/.test(j.kind) ? `One approval is enough, because ${closeBy(j)}` : '';
 /** the first testimony on a bill needs a second look after this approval (migration 212): said before the press, or two that look alike go different ways and nobody knows why (R-440) */
-export const lookedAfter = j => { if (j.kind !== 'approve' || !j.d || (db.drafts?.[j.b.id] || []).some(x => x.id !== j.d.id && (/^(approved|filed)$/.test(x.status) || x.second_approved_at))) return ''; const l = seconds({ ...j.d, status: 'second_review', approved_by: meId() }).map(nameOfId).filter(p => p && p !== me() && p !== nameOfId(j.d.submitted_by)); return l.length ? `The first testimony on this bill: ${list(l, 'or')} looks at it after you` : ''; };
+export const lookedAfter = j => { if (j.kind !== 'approve' || !j.d || (db.drafts?.[j.b.id] || []).some(x => x.id !== j.d.id && sparesSecond(x))) return ''; if (lateForOne(j.d) && j.d.submitted_by !== meId()) return `The first testimony on this bill. Your approval is enough, because ${closeBy(j)}`; const l = seconds({ ...j.d, status: 'second_review', approved_by: meId() }).map(nameOfId).filter(p => p && p !== me() && p !== nameOfId(j.d.submitted_by)); return l.length ? `The first testimony on this bill: ${list(l, 'or')} looks at it after you` : ''; };
 // The State's holidays while the Legislature sits (HRS 8-1). The session calendar's off_days are the Legislature's recess days, on which we do work, so they say nothing here.
 // R-440, 13 Feb 2026: eight of twelve people were told "by Sun 4:00 PM" and "Mon 9:30 AM" before Presidents' Day, and nothing said that the last day to do it was that Friday.
 const easter = y => { const a = y % 19, b = Math.floor(y / 100), c = y % 100, h = (19 * a + b - Math.floor(b / 4) - Math.floor((b - Math.floor((b + 8) / 25) + 1) / 3) + 15) % 30, l = (32 + 2 * (b % 4) + 2 * Math.floor(c / 4) - h - c % 4) % 7, m = Math.floor((a + 11 * h + 22 * l) / 451), n = h + l - 7 * m + 114; return Date.UTC(y, Math.floor(n / 31) - 1, n % 31 + 1); };

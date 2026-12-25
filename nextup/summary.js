@@ -6,7 +6,7 @@ const HR = 36e5, ms = s => s ? Date.parse(s) : NaN;
 export const dueOf = h => h.testimony_deadline ? ms(h.testimony_deadline) : ms(h.scheduled_at) - 24 * HR;
 const GROUP = { write: 'write', fix: 'write', approve: 'approve', second: 'second', file: 'file', late: 'file', check: 'file' };
 
-/** stops: the week's stops in time order. drafts: testimony rows, `none` true where somebody said there is to be none. hearings: raw rows.
+/** stops: the week's stops in time order. drafts: testimony rows, `none` true where somebody said there is to be none, `one` where one approval was enough (R-440). hearings: raw rows.
  *  bills: { id: { position, leadIds } }. lists: weeks_lists. me: the id of the person who played.
  *  -> { rows: [{ id, bill_id, committee, at, due, how, filed, first, phase, on, posted, mine }] }, how: ontime | late | missed | off | none | ahead */
 export function tally({ stops, drafts, hearings, bills, lists, me }) {
@@ -28,7 +28,7 @@ export function tally({ stops, drafts, hearings, bills, lists, me }) {
     let phase = !before(d.submitted_at) ? 'write' : !before(d.approved_at) ? 'approve' : 'file';
     const of = (s, g) => (s.l.find(([id, kind]) => id === d.id && GROUP[kind] === g) || [])[2];
     const listOn = g => [...taken].reverse().filter(s => s.t <= due).map(s => of(s, g)).find(Boolean) || taken.filter(s => s.t > due).map(s => of(s, g)).find(Boolean);
-    if (phase === 'file' && !before(d.second_approved_at) && !listOn('file') && listOn('second')) phase = 'second';
+    if (phase === 'file' && !d.one && !before(d.second_approved_at) && !listOn('file') && listOn('second')) phase = 'second';
     const on = listOn(phase) || (phase === 'write' ? b.leadIds : phase === 'file' && d.submitted_by ? [d.submitted_by] : []);
     rows.push({ id: d.id, bill_id: d.bill_id, committee: d.committee, at, due, how, filed, phase, on, first: mineAt ? mineAt.t : null,
       posted: ms(h.notice_posted_at) >= due, unmarked: how === 'missed' && d.status === 'approved',
@@ -45,9 +45,9 @@ const day = t => `${fmt(t, { weekday: 'short' })} ${fmt(t, { day: 'numeric' })} 
 const list = l => l.length < 3 ? l.join(' and ') : `${l.slice(0, -1).join(', ')} and ${l.at(-1)}`;
 
 async function facts() {
-  const [{ S }, { nameOfId }] = await Promise.all([import('../staff6/data.js'), import('./build.js')]), M = window.__nextup.M, W = window.HIPHI_WEEK;
+  const [{ S }, { nameOfId, byOne }] = await Promise.all([import('../staff6/data.js'), import('./build.js')]), M = window.__nextup.M, W = window.HIPHI_WEEK;
   const all = M.state().bills, bills = Object.fromEntries(all.map(b => [b.id, b])), hearings = W.hearings, by = new Map(hearings.map(h => [h.id, h]));
-  const drafts = Object.values(S.drafts).flat().map(d => { const b = bills[d.bill_id], h = by.get(d.hearing_id); return { ...d, none: !!(b && h && M.noTestimony(b.number, { ...h })) }; });
+  const drafts = Object.values(S.drafts).flat().map(d => { const b = bills[d.bill_id], h = by.get(d.hearing_id); return { ...d, one: byOne(d), none: !!(b && h && M.noTestimony(b.number, { ...h })) }; });
   const lists = JSON.parse(window.sessionStorage.getItem('weeks_lists') || '{}'), me = S.me.id;
   const { rows } = tally({ stops: W.stops, drafts, hearings, bills, lists, me });
   return { rows, bills, M, W, me, nameOfId };
