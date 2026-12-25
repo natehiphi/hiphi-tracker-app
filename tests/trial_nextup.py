@@ -25,6 +25,7 @@ class Practice:
     self.kv = next(a for a in self.rec.data['advocates'] if a['initials'] == 'KV'); self.kv['email'] = 'kevin@example.test'
     self.admin, self.applied, self.old = admin, applied, old
     self.acting, self.calls, self.posts, self.heads, self.sends = None, [], [], [], 0
+    self.blind = False   # the practice project cannot say whose seat it is just now
     self.trial = self.state('2026-03-16T19:00:00+00:00', '2026-03-16T22:00:00+00:00') if trial else None
   def state(self, clock, nxt):
     return {'trial_id': 9, 'schema': 'trial_2', 'week': 3, 'started_week': 3, 'clock': clock, 'next': nxt, 'next_day': '2026-03-17T19:00:00+00:00',
@@ -49,6 +50,7 @@ class Practice:
       if fn == 'next': self.trial = self.state('2026-03-16T22:00:00+00:00', '2026-03-17T01:00:00+00:00'); return send({'clock': self.trial['clock']})
       if fn == 'acting':
         if not self.applied: return send({'code': 'PGRST202', 'message': 'no such function'}, 404)
+        if self.blind: return send({'code': '57014', 'message': 'canceling statement due to statement timeout'}, 500)
         return send({'id': self.acting and self.acting['id'], 'name': self.acting and self.acting['full_name']})
       if fn == 'act_as':
         if not body.get('p_advocate'):
@@ -161,11 +163,20 @@ with sync_playwright() as pw:
   ctx, pg, errs, live = open_page(b, f, 1280, 860)
   pg.wait_for_selector('#tr-who option[value="kevin@example.test"]', state='attached', timeout=20000)
   opts = pg.locator('#tr-who option').all_inner_texts()
+  ok('anyone you add gets their own alerts' in pg.inner_text('#tr-start'), 'start: says that people you add get their own alerts')
   ok(opts[0].endswith('(you)') and pg.input_value('#tr-who') == '' and len(opts) > 3, f'start: Who do you want to be, you first and chosen ({opts[:3]})')
   shot(pg, 'start-laptop.png')
   pg.select_option('#tr-who', 'kevin@example.test'); pg.click('#tr-start button[type=submit]')
   pg.wait_for_selector('#trialband .tr-as', timeout=25000); ready(pg)
   ok('Kevin' in pg.inner_text('.tr-as') and f.acting is f.kv and 'Kevin' in pg.get_attribute('#me', 'aria-label'), 'start: the trial opens in Kevin\'s seat')
+  # Back to me gives the seat back on the practice project as well: for a seat chosen on the start page, and when the page
+  # could not read the seat as it opened (else the admin's own alerts would stop without a word).
+  back = lambda: (pg.click('#trialband [data-tr="asme"]'), pg.wait_for_function("() => !document.querySelector('.tr-as') && document.querySelector('#trialband')", timeout=25000), ready(pg))
+  back(); ok(f.acting is None and ('act_as', {'p_advocate': None}) in f.posts, 'start: Back to me gives back the seat chosen on the start page')
+  pg.click('#trialband [data-tr="menu"]:visible'); pg.click(f'[data-tr="actas"][data-id="{f.kv["id"]}"]')
+  pg.wait_for_selector('#trialband .tr-as', timeout=25000); ready(pg)
+  f.blind = True; pg.reload(); pg.wait_for_selector('#trialband .tr-as', timeout=25000); ready(pg)
+  back(); ok(f.acting is None, 'the seat could not be read: Back to me still gives it back'); f.blind = False
   ok(not errs and not live, 'start: no page errors, nothing to the live project', errs[:3]); ctx.close()
 
   f = Practice(admin=False, trial=False)

@@ -126,7 +126,7 @@ const weekPicker = () => `<fieldset class="tr-weeks"><legend>Start at</legend>${
 // An admin's own choice of seat at the start; nobody else sees it (Nate 25 Dec). Themself unless they pick.
 const whoPicker = () => me?.admin ? `<label class="tr-whol" for="tr-who">Who do you want to be?</label>
   <select id="tr-who" name="tr-who"><option value="">${esc(me.name || 'Yourself')} (you)</option></select>
-  <p class="tr-quiet">Choose a teammate to see their Next Up and have their alerts come to you, marked for them. They get nothing. You can change this later.</p>` : '';
+  <p class="tr-quiet">Choose a teammate to see their Next Up and have their alerts come to you, marked for them. They get nothing, unless you add them to the trial: anyone you add gets their own alerts too. You can change this later.</p>` : '';
 async function fillWho(root) {
   const sel = root.querySelector('#tr-who'); if (!sel) return;
   const { data } = await api.rpc('team');
@@ -318,10 +318,13 @@ async function leaveSeat() { await Promise.race([sendAlerts(), new Promise(ok =>
 function reopen() { if (nu) history.replaceState(null, '', location.pathname + location.search + '#next-up'); location.reload(); }
 async function backToMe(b) {
   b.disabled = true;
-  if (redirect) {
-    await leaveSeat();
+  if (redirect) await leaveSeat();
+  // An admin's seat is given back on the practice project also when this page could not read it as it opened (redirect is
+  // false then): clearing only this browser would leave them in the seat, and their own alerts would stop. A project
+  // without actas_alerts.sql keeps no seat and answers "not in this trial", so there is nothing to give back.
+  if (redirect || me?.admin) {
     const { error } = await api.rpc('act_as', { p_advocate: null });
-    if (error) { b.disabled = false; return toast(error.message); }
+    if (error && !/not in this trial/i.test(error.message)) { b.disabled = false; return toast(error.message); }
   }
   setActing(null); reopen();
 }
@@ -398,7 +401,7 @@ async function alerts() {
   try { if (top) localStorage.setItem(seenKey(), String(top)); } catch { /* private window */ }
   alertsNew = 0; drawBand();
   setDialog(`<h2 tabindex="-1">${esc(whose)}</h2>
-    <p class="tr-quiet">${acting ? `${redirect ? `What the tracker sends ${esc(firstName(acting.name))}, newest first. New ones also reach you, marked PRACTICE · for ${esc(firstName(acting.name))}; ${esc(firstName(acting.name))} gets nothing. Your own are not sent while you are in this seat.` : `What the tracker would have sent ${esc(firstName(acting.name))}, newest first.`} Your marks are kept as yours.` : 'Your alerts also reach your Slack or email, marked PRACTICE, as they would in session. All of them are here, newest first. Mark each one: it shows what to keep and what to fix.'}</p>
+    <p class="tr-quiet">${acting ? `${redirect ? `What the tracker sends ${esc(firstName(acting.name))}, newest first. New ones also reach you, marked PRACTICE · for ${esc(firstName(acting.name))}; ${esc(firstName(acting.name))} gets them only if you added them to this trial. Your own are not sent while you are in this seat.` : `What the tracker would have sent ${esc(firstName(acting.name))}, newest first.`} Your marks are kept as yours.` : 'Your alerts also reach your Slack or email, marked PRACTICE, as they would in session. All of them are here, newest first. Mark each one: it shows what to keep and what to fix.'}</p>
     ${alertRows.length ? `<ul class="tr-alerts">${alertRows.map(a => alertHTML(a, seen)).join('')}</ul>`
       : `<p>No alerts yet. They come as the trial's days pass: hearing notices, testimony drafts and reminders.</p>`}
     <div class="tr-dacts"><button class="btn secondary" type="button" data-tr="close">Close</button></div>`);
