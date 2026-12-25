@@ -248,8 +248,10 @@ const lastDay = (g, many) => { const k = Object.keys(LASTDAY).find(x => String(g
 /** the bill by its own name at the Capitol: 'SB 11, relating to wildfire', so the chair knows it without looking the number up */
 const byName = b => { const t = String(b.raw.title || '').trim(), s = titled(b.raw); return !s || s.length > 140 ? b.num : `${b.num}, ${/^relating to/i.test(t) ? 'relating to ' : ''}${small(s)}`; };
 export const lineOf = b => (s => s ? `${b.num}: ${small(s)}` : byName(b))(inShort(b, 160));
-export const mail = (j, leg) => { const b = j.b, all = withIt(j), many = all.length > 1, by = b.gate ? lastDay(b.gate, many) : '', to = list(chairsTo(b, leg).map(surname)) || 'Chair', full = db.me?.full_name || '', we = 'On behalf of the Hawaiʻi Public Health Institute, I respectfully ask you to schedule', what = does(inShort(b, 320));
-  return [`Aloha ${to},`, many ? `${we} hearings on these bills${by}:\n\n${all.map(x => `- ${all.length > 5 ? x.b.num : lineOf(x.b)}`).join('\n')}` : j.kind === 'vote' ? `Mahalo for hearing ${byName(b)}${byName(b) === b.num ? '' : ','} on ${longDay(b.heard.at)}. ${we} it for decision making${by}.${what}` : `${we} a hearing on ${byName(b)}${by && byName(b) !== b.num ? ',' : ''}${by}.${what}`, `Mahalo,\n${full}${full ? '\n' : ''}Hawaiʻi Public Health Institute`]; };
+/** the bills of one email, each on its line: what it does, or for many bills its title at the Capitol, or only the number, whatever still fits into a link (R-440: a chair got ten bare numbers) */
+const LINK = 1500; export const billLines = all => { const l = f => all.map(x => `- ${f(x.b)}`).join('\n'); return [lineOf, byName].map(l).find(t => all.length <= 5 || encodeURIComponent(t).length <= LINK - 520) || l(b => b.num); };
+export const mail = (j, leg) => { const b = j.b, all = withIt(j), many = all.length > 1, by = b.gate ? lastDay(b.gate, many) : '', to = list(chairsTo(b, leg).map(surname)) || 'Chair', full = db.me?.full_name || '', we = `${j.again ? 'I am following up on our earlier request. ' : ''}On behalf of the Hawaiʻi Public Health Institute, I respectfully ask you to schedule`, what = does(inShort(b, 320));
+  return [`Aloha ${to},`, many ? `${we} hearings on these bills${by}:\n\n${billLines(all)}` : j.kind === 'vote' ? `Mahalo for hearing ${byName(b)}${byName(b) === b.num ? '' : ','} on ${longDay(b.heard.at)}. ${we} it for decision making${by}.${what}` : `${we} a hearing on ${byName(b)}${by && byName(b) !== b.num ? ',' : ''}${by}.${what}`, `Mahalo,\n${full}${full ? '\n' : ''}Hawaiʻi Public Health Institute`]; };
 export const subject = j => j.kind === 'vote' ? `Request for decision making on ${j.b.num}` : (l => l.length > 1 ? `Request for hearings on ${l.map(x => x.b.num).join(', ')}` : `Request for a hearing on ${j.b.num}`)(withIt(j));
 /** the same email, ready to send: in Gmail in a new tab on a laptop, in the phone's own mail app on a phone */
 export function gmail(j, text, leg) {
@@ -257,7 +259,7 @@ export function gmail(j, text, leg) {
   return `https://mail.google.com/mail/?view=cm&fs=1&to=${to.split(',').map(encodeURIComponent).join(',')}&su=${encodeURIComponent(subject(j))}${tooLong(j, leg, t) ? '' : `&body=${encodeURIComponent(t)}`}`;
 }
 /** Gmail takes only so much from a link. A longer message is never cut: it is copied, the email opens empty, and the page says to paste it. */
-export const tooLong = (j, leg, text) => !matchMedia('(max-width:999px)').matches && encodeURIComponent(text || mail(j, leg).join('\n\n')).length > 1500;
+export const tooLong = (j, leg, text) => !matchMedia('(max-width:999px)').matches && encodeURIComponent(text || mail(j, leg).join('\n\n')).length > LINK;
 /** the email for this very request was opened: asking for a hearing and asking for a vote share an id, so the kind is kept with it */
 export const mailed = id => { const m = own().mailed[id], j = m && m.kind && S.jobs.find(x => x.id === id); return !!m && (!j || j.kind === m.kind); };
 

@@ -1,7 +1,7 @@
 # What the first practice week showed (R-440), and who may take over the admin's work while they are away (Nate, 24 Dec 2026: "Kris, Jaylen or Jess", nobody else).
 # The practice copy (?demo=1&as=..) and the live code path against the fake database (helpers from nextup_live.py).
 #   python3 tests/nextup_week1.py [base] [--only=name,name] [--shots=folder]     base defaults to http://127.0.0.1:8833
-# It covers nextup/m.js, nextup/act.js, nextup/places.js, nextup/alerts.js and nextup/billpage.js.
+# It covers nextup/m.js, nextup/act.js, nextup/places.js, nextup/alerts.js, nextup/sort.js, nextup/build.js and nextup/billpage.js.
 import sys, pathlib, re
 HERE = pathlib.Path(__file__).resolve().parent; sys.path.insert(0, str(HERE))
 exec((HERE / 'nextup_todo.py').read_text().split('\n@test\n')[0])      # Practice, Page, ok, test and the helpers; its tests are not run
@@ -183,6 +183,17 @@ def alerts_are_your_own(p):
     t = Practice(p, 'JM'); t.js("window.__nextup.APP.leaf('me')"); t.pg.wait_for_timeout(600); t.press('#leaf [data-do=alertfor][data-a=lead]', 900); ok(t.pg.locator('#leaf [data-do=alertfor][data-a=lead]').get_attribute('aria-pressed') == 'true', 'James keeps to the bills he leads')
     r = t.pg.evaluate("async () => { const { S } = await import('/staff6/data.js'), { store } = await import('/nextup/keep.js'); return [Object.keys(store.alerts), S.me.id, store.alerts[S.me.id].alerts_for]; }"); ok(r[0] == [r[1]] and r[2] == 'lead', 'kept under his name only', r)
     t.press('#leaf [data-do=alert][data-a=due]', 800); ok(t.pg.locator('#leaf [data-do=alertfor][data-a=lead]').get_attribute('aria-pressed') == 'true', 'and another switch does not lose it'); t.done('alerts own')
+
+@test
+def in_plain_words(p):
+    """the reason a new bill came up is a word that stands in it; names keep their capitals; one email about many bills says what they are"""
+    t = Practice(p, 'KR'); r = t.js("return ['RELATING TO THE UNIVERSITY OF HAWAII.', 'RELATING TO HAWAIIAN HOME LANDS ON KAUAI.', 'RELATING TO SNAP.', 'RELATING TO MINORS.'].map(title => M.titled({ title, bill_number: 'SB1' }))"); ok(r == ['The University of Hawaiʻi', 'Hawaiian home lands on Kauaʻi', 'SNAP', 'Minors'], 'a title keeps the capitals of names', r)
+    r = t.pg.evaluate("""async () => { const M = window.__nextup.M, j = M.state().jobs.find(j => j.kind === 'ask' && M.withIt(j).length > 2), l = M.state().jobs.filter(x => x.kind === 'ask');
+      return [3, 7, 12, 40].map(n => { const t = M.billLines(l.slice(0, n)); return [n, t.split('\\n').length, encodeURIComponent(t).length, t.split('\\n').every(x => /^- [HS]B \\d+$/.test(x)), t.split('\\n').every(x => /^- [HS]B \\d+(:|, relating to) /.test(x)), t.slice(0, 200)]; }); }""")
+    ok(all(x[0] == x[1] for x in r) and r[0][4] and r[1][4] and all(x[2] < 1000 or x[3] for x in r), 'many bills in one email: what they are, as long as it fits, and only then bare numbers', r)
+    r = t.js("const j = M.state().jobs.find(j => j.kind === 'ask' && !j.done), f = a => M.mail(Object.create(j, { again: { value: a } })).join(' '); return [f(null), f({ word: 'asked', at: M.now(), by: 'Kris' })]"); ok('following up' not in r[0] and 'I am following up on our earlier request. On behalf of' in r[1], 'asking again says that it is the second time', r)
+    r = t.pg.evaluate("""async () => { const { mentions } = await import('/nextup/sort.js'), b = (title, description) => ({ title, description }); return [mentions(b('RELATING TO FLUORIDATION.', 'Requires suppliers to fluoridate.'), 'fluorid'), mentions(b('RELATING TO TRAINING.', 'Training for behavioral health specialists.'), 'oral health'), mentions(b('RELATING TO ORAL HEALTH.', ''), 'oral health'), mentions(b('RELATING TO HEALTH.', ''), 'tobacco')]; }""")
+    ok(r == ['fluoridation', '', 'oral health', 'tobacco'], 'why a bill came up: the word that stands in it, and nothing for a word inside another', r); t.done('plain words')
 
 with sync_playwright() as p:
     for name, f in T.items():
