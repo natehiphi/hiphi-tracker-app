@@ -16,7 +16,7 @@ const { esc, does, line } = K, $ = (s, r) => (r || document).querySelector(s), $
 
 // Dates on picks and the month as a calendar are plan-dates.js. It is fetched where can.planDates is on, and after the first screen: with the switch off nothing asks for it
 // nor changes. (When it is turned on for everybody: a plain import here, and its name on nextup.html's list.) Until it is here, or when it does not come, D is these and says nothing.
-const none = () => '', NONE = { stamp: () => 0, touch() {}, load: async () => {}, datesBetween: async () => [], among: () => [], words: none, setup() {}, view: () => 'list', toList() {}, settle() {}, renamed() {}, retry() {}, carry: (a, b) => { if (can.planDates) { (mine().planCarry ||= []).push([a, b]); saveMine(); } return 0; }, under: none, said: none, onDays: () => [], toggle: none };
+const none = () => '', NONE = { stamp: () => 0, touch() {}, load: async () => {}, datesBetween: async () => [], among: () => [], words: none, setup() {}, view: () => 'list', toList() {}, settle() {}, renamed() {}, retry() {}, carry: (a, b) => { if (can.planDates) { (mine().planCarry ||= []).push([a, b]); saveMine(); } return 0; }, under: none, said: none, onDays: () => [], toggle: none, lead: none, chosen: () => false };
 export let D = NONE; const datesIn = !can.planDates ? null : import('./plan-dates.js').then(m => { D = m; D.setup(forDates); if (APP.view === 'week' || APP.view === 'plan') APP.redraw(); }).catch(e => console.warn('plan dates:', e?.message || e));
 
 export const STAGES = [{ key: 'g', name: 'Get new sign-ups', short: 'Sign-ups' }, { key: 'r', name: 'Get them ready to act', short: 'Get ready' }, { key: 'e', name: 'Help them act', short: 'Act' }], TONE = ['today', 'later', 'far'], END = STAGES.length;
@@ -223,7 +223,7 @@ const own = k => !adding ? '' : `<div class="pl-own"><label class="sr" for="pl-o
 const offer = () => cleared().map(([t, l]) => ` <button type="button" class="link" ${does('planback', t)}>Bring back my ${l.length === 1 ? 'pick' : `${l.length} picks`}</button>`).join('');
 function choosing() {
   const s = STAGES[pos], k = s.key, rest = ideas(k).filter(i => !i.front && i.active !== false && !picked(rowOf(i.id)) && (more.has(k) || !stay.has(i.id))).length, next = STAGES[pos + 1];
-  return `${tabs()}<h1 class="d" tabindex="-1">${nb(s.name)}</h1><p class="pl-lead">${month > thisMonth() ? `Today is ${MONTHS[+thisMonth().slice(5, 7) - 1]} ${+time.ymd(time.now()).slice(8)}. Build your ${name()}: tap` : `Build your ${name()}. Tap`} any you like.${DEMO ? ' <span class="nb">These are samples.</span>' : ''}${offer()}</p>${pos ? '' : must()}<div class="pl-list">${listed(k)}${own(k)}</div>
+  return `${tabs()}<h1 class="d" tabindex="-1">${nb(s.name)}</h1>${D.lead() || `<p class="pl-lead">${month > thisMonth() ? `Today is ${MONTHS[+thisMonth().slice(5, 7) - 1]} ${+time.ymd(time.now()).slice(8)}. Build your ${name()}: tap` : `Build your ${name()}. Tap`} any you like.${DEMO ? ' <span class="nb">These are samples.</span>' : ''}${offer()}</p>`}${pos ? '' : must()}<div class="pl-list">${listed(k)}${own(k)}</div>
     <div class="pl-foot">${rest ? `<button type="button" class="link" ${does('planmore')} aria-expanded="${more.has(k)}">${more.has(k) ? 'Show fewer' : `See ${rest} more`}</button>` : ''}<button type="button" class="link" ${does('planown')} aria-expanded="${adding}">Add my own idea</button><button type="button" class="btn main" ${does('planstage', pos + 1)}><span class="pl-long">${next ? `Next: ${nb(next.name.toLowerCase())}` : `Finish my ${name()}`}</span><span class="pl-short">${next ? 'Next' : 'Finish'}</span>${line('next', 28)}</button></div>${pos ? must() : ''}`;
 }
 /** what the finish says of the saving, and only what is so */
@@ -289,8 +289,8 @@ document.addEventListener('scroll', ev => { if (ev.target.classList?.contains('p
 const top = () => { [box('.pl'), box('.pl-list')].forEach(x => { if (x) x.scrollTop = 0; }); };
 Object.assign(APP.verbs, {
   planpick: id => { if (offline()) return; const r = rowOf(id), i = idea(id);
-    if (picked(r)) return steady(['planpick', id], () => takeOut([r], outOf(r)));
-    const n = r || newRow({ idea_id: i.id }); if (!r) plan.rows.push(n); n.removed_at = null; steady(['planpick', id], () => {}); pop(id); land(id); send(n, { removed_at: null }).then(backIn, failed); backIn(); },
+    if (picked(r)) return D.chosen(r.id) || steady(['planpick', id], () => takeOut([r], outOf(r)));
+    const n = r || newRow({ idea_id: i.id }); if (!r) plan.rows.push(n); n.removed_at = null; steady(['planpick', id], () => {}); pop(id); land(id); send(n, { removed_at: null }).then(backIn, failed); backIn(); D.chosen(n.id); },
   planforget: id => { if (offline()) return; const r = rowOf(id), at = r?.removed_at; if (!at) return; r.removed_at = REMOVED; const e = undoable(`“${brief(r.own_title)}” is deleted`, [r], at);      // by its words, so that it is not taken for the next one that is added
     show(); focusOn(['planown']); send(r, { removed_at: REMOVED }).catch(x => { M.forget(e); failed(x); }); },
   planhow: id => { steady(['planhow', id], () => { how = how === id ? null : id; whole = false; }); if (how) land(id); },
@@ -303,7 +303,7 @@ Object.assign(APP.verbs, {
     const w = lastWords(r); if (w) [t, g] = w; if (fix && !picked(rowBy(fix))) fix = null;      // it was worded anew before the answer came: those are the words that go back
     if (!typed(ownKey(k))) { typed(ownKey(k), t); ownFor[k] = g; if (month === r.month && STAGES[pos]?.key === k) adding = true; return failed(x); }
     const read = await load(true, true); if (!read || !picked(r)) APP.trouble({ plain: true, message: read ? `“${t}” was not saved. Add it again.` : `“${t}” may not be saved. Look for it when the connection is back.` });      // the next one is being typed already: its words stay
-  }); },
+  }); D.chosen(r.id); },
   planedit: id => { const r = rowOf(id), d = fixes()[id]; if (fix === id) { unwait(); fix = null; keepFix(id, d?.to ? { ...d, title: d.as[0], goal: d.as[1] } : null); show(); focusOn(['planedit', id]); return; } if (!picked(r)) return; flush(r); if (!d || d.both) keepFix(id, { title: r.own_title, goal: goalNow(r.own_builds) }); fix = id; show(); const f = $('#pl-fix'); f.focus({ preventScroll: true }); f.setSelectionRange(f.value.length, f.value.length); reveal(f.parentElement); },
   planfix: () => { const d = fixes()[fix], f = $('#pl-fix'); if (!d || !f) return; Object.assign(d, { title: f.value, goal: $('#pl-fixg').value }); saveMine(); if (!f.value.trim()) f.focus(); else if (!offline()) saveFix(fix); },
   planstage: i => { D.toList(); pos = +i; mine().planAt = { ...mine().planAt, [month]: pos }; saveMine(); how = fix = null; whole = adding = false; stay.clear(); show(); top(); focusOn(null); },
@@ -330,6 +330,8 @@ document.addEventListener('keydown', ev => { if (ev.key === 'Escape' && !ev.isCo
 // at: another page opens a month here (Week, by a date on it), before this page has been seen or after
 const forDates = { month: () => month, show, picks: () => STAGES.flatMap(s => chosen(s.key).map(c => ({ id: rowOf(c.id).id, title: c.title, stage: s.key }))),
   picksIn: m => STAGES.flatMap(s => plan.rows.filter(r => (!m || r.month === m) && picked(r) && stageOf(r) === s.key).map(r => ({ id: r.id, title: cardOf(r).title }))),      // of any month, or of all
+  // a pressed day looks for an idea: the list, with the box for one's own words open or not
+  choose: own => { if (pos === END) pos = 0; adding = own; show(); top(); const f = own && $('#pl-own'); if (f) { f.focus({ preventScroll: true }); reveal(f.parentElement); } else focusOn(null); },
   offline: () => offline(), calm: () => calm(), idea: id => plan && rowBy(id)?.idea_id || null,
   // once the pick itself is saved, the id it is saved under. Another device may have picked the same idea first; or the pick was lost here, and picked again since
   saved: async (id, idea, m) => { if (!plan) return id; const r = rowBy(id) || idea && plan.rows.find(r => r.idea_id === idea && r.month === m); if (r) await going.get(r); if (!r || !was.get(r)) throw new Error('its pick is not saved'); return r.id; },

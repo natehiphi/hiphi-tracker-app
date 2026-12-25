@@ -18,13 +18,14 @@ let page = null, rows = [], err = null, many = {}, dup = null, told = '', gen = 
 export const setup = x => { page = x; };
 const today = () => time.ymd(time.now()), coming = () => page.coming(today());
 export const load = async () => { rows = await signups.read(today()); };
-export const settle = () => { err = dup = null; many = {}; told = ''; };
+export const settle = () => { err = dup = null; many = {}; told = ''; seeGone = false; };
 
 // ---------- words ----------
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'], DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 /** "Sat, April 11" */
 const day = d => { if (!d) return ''; const [y, m, n] = d.split('-').map(Number); return `${DAYS[new Date(Date.UTC(y, m - 1, n)).getUTCDay()]}, ${MONTHS[m - 1]} ${n}`; };
-const first = r => String(r.name).trim().split(/\s+/)[0], both = l => l.length < 2 ? l.join('') : `${l.slice(0, -1).join(', ')} and ${l[l.length - 1]}`;
+// a message names people by their first name, and by the whole one when somebody else on the list has the same first name
+const short = r => String(r.name).trim().split(/\s+/)[0], first = r => rows.some(x => x !== r && !x.removed_at && plain(short(x)) === plain(short(r))) ? String(r.name).trim() : short(r), both = l => l.length < 2 ? l.join('') : `${l.slice(0, -1).join(', ')} and ${l[l.length - 1]}`;
 /** ten digits, however they were typed, with or without the 1 in front. Seven are a Hawaiʻi number, as people write them here: all of Hawaiʻi is 808. '' for nothing typed, null for what is not a number */
 const phoneOf = s => { if (!String(s).trim()) return ''; let d = String(s).replace(/\D/g, ''); if (d.length === 11 && d[0] === '1') d = d.slice(1); if (d.length === 7) d = `808${d}`; return d.length === 10 ? `+1${d}` : null; };
 const shownPhone = p => p ? p.replace(/^\+1(\d{3})(\d{3})(\d{4})$/, '$1-$2-$3') : '';
@@ -94,6 +95,9 @@ function inviteForm(f, r) {
 const GROUPS = [['new', 'Welcome these first', 'welcomed_on', 'I welcomed them'], ['next', 'Invite next', 'invited_on', 'I invited them'], ['see', 'See if they came', 'came_on', 'They came'], ['came', 'Came']];
 const groupOf = r => r.came_on ? 'came' : r.invited_on ? 'see' : r.welcomed_on ? 'next' : 'new';
 const live = () => rows.filter(r => !r.removed_at).sort((a, b) => b.signed_on.localeCompare(a.signed_on) || String(b.created_at).localeCompare(String(a.created_at)));
+// Undo is there for a moment only. Whoever was removed by mistake comes back from here, with everything their card had: where they met, the days of each step, the yeses
+let seeGone = false;
+const gone = () => { const l = rows.filter(r => r.removed_at).sort((a, b) => String(b.removed_at).localeCompare(String(a.removed_at))); return !l.length ? '' : `<section class="pls-g pls-gone" aria-label="Removed"><button type="button" class="link" ${does('signgone')} aria-expanded="${seeGone}">${seeGone ? 'Hide who you removed' : 'See who you removed'}</button>${seeGone ? `<ul>${l.map(r => `<li class="pls-p"><b>${esc(r.name)}</b><span class="pls-met">${esc(r.met ? `${r.met}, added ${day(r.signed_on)}` : `Added ${day(r.signed_on)}`)}</span><div class="pls-acts"><button type="button" class="btn second small" ${does('signreturn', r.id)} aria-label="${esc(`Bring back: ${r.name}`)}">Bring back</button></div></li>`).join('')}</ul>` : ''}</section>`; };
 /** a card. A form that is about this person opens under their name, which turns dark, as the open date does in the calendar */
 function card(r, [, , field, step]) {
   const f = form(), editing = f?.kind === 'one' && f.id === r.id, asking = f?.kind === 'invite' && f.id === r.id;
@@ -105,7 +109,7 @@ const WHO = `<p class="pls-quiet pls-who">${DEMO ? 'When this is real, only' : '
 export function screen(must) {
   const f = form(), l = live(), adding = f?.kind === 'one' && !f.id, sheet = f?.kind === 'many';
   const groups = GROUPS.map(g => { const here = l.filter(r => groupOf(r) === g[0]); return here.length ? `<section class="pls-g" aria-label="${g[1]}"><h2>${g[1]}</h2><ul>${here.map(r => card(r, g)).join('')}</ul></section>` : ''; }).join('');
-  return `<h1 class="d" tabindex="-1">People you signed up</h1><div class="pl-list pld-cal pls"><div class="pls-top"><button type="button" class="btn main" ${does('signadd')} aria-expanded="${adding}">Add a sign-up</button><button type="button" class="btn second" ${does('signmany')} aria-expanded="${sheet}">Add several</button></div>${WHO}${told ? `<p class="pls-told" role="status" tabindex="-1">${esc(told)}</p>` : ''}${adding ? oneForm(f) : sheet ? manyForm(f) : ''}${groups || '<p class="pld-none">Nobody yet. Add the first person you meet.</p>'}${must}</div>`;
+  return `<h1 class="d" tabindex="-1">People you signed up</h1><div class="pl-list pld-cal pls"><div class="pls-top"><button type="button" class="btn main" ${does('signadd')} aria-expanded="${adding}">Add a sign-up</button><button type="button" class="btn second" ${does('signmany')} aria-expanded="${sheet}">Add several</button></div>${WHO}${told ? `<p class="pls-told" role="status" tabindex="-1">${esc(told)}</p>` : ''}${adding ? oneForm(f) : sheet ? manyForm(f) : ''}${groups || '<p class="pld-none">Nobody yet. Add the first person you meet.</p>'}${gone()}${must}</div>`;
 }
 
 // ---------- saving ----------
@@ -233,6 +237,8 @@ Object.assign(APP.verbs, {
   },
   // most people who are invited do not come the first time: no fuss, they are asked again. The last one they were asked to stays on the card, in words, so that they are asked to something else
   signnot: (id, b, el, ev) => { const r = rows.find(x => x.id === id); if (r && !again(ev)) step(r, { invited_on: '', invited_to: '', missed_on: r.invited_on, missed_to: r.invited_to }, `${first(r)} is back under Invite next`); },
+  signgone: () => { seeGone = !seeGone; show(); focus(sel('signgone')); },
+  signreturn: (id, b, el, ev) => { const r = rows.find(x => x.id === id); if (!r?.removed_at || again(ev)) return; save(r, { removed_at: null }); show(); focus(sel('signopen', id)); APP.tell(`${first(r)} is back on your list`); },
   signremove: () => { const f = form(), r = f?.id && rows.find(x => x.id === f.id); if (!r) return; done(f); undoable(r, { removed_at: new Date().toISOString() }, `Removed ${first(r)}`, () => focus(sel('signadd'))); },
 });
 /** the keyboard's Next, in the form for a new person: to the next box, and after the last one to the yeses. It never saves, because the yeses come last */

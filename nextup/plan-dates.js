@@ -72,9 +72,13 @@ export const setup = x => { page = x; if (can.signups) people.setup({ show: x.sh
 const picks = () => page.picks(), pickOf = id => picks().find(p => p.id === id), of = id => among(rows, id), ofMonth = () => picks().flatMap(p => of(p.id).map(d => ({ ...d, pick: p }))).sort(inOrder);
 export const view = () => on && ['cal', can.signups && 'people'].includes(mine().planView) ? mine().planView : 'list';
 export const toList = () => { if (view() !== 'list') { delete mine().planView; saveMine(); } };
-const opened = new Set(); let ask = null, err = null;      // opened: days that show all they have. ask: the empty day that was pressed. err: what is wrong in the form, { field, text }
+const opened = new Set(); let ask = null, err = null, bring = '';      // opened: days that show all they have. ask: the empty day that was pressed. err: what is wrong in the form, { field, text }. bring: a pressed day, while an idea for it is looked for in the list
 /** another month, or another person */
-export const settle = () => { opened.clear(); ask = err = null; if (can.signups) people.settle(); };
+export const settle = () => { opened.clear(); ask = err = null; bring = ''; if (can.signups) people.settle(); };
+/** in place of the list's own line, while an idea is looked for: which day it is for. A day that was pressed is never typed again */
+export const lead = () => !bring ? '' : `<p class="pl-lead pld-bring" role="status">For <b>${dayName(bring)}</b>: tap an idea, or add your own. <button type="button" class="link" ${does('planbringx')}>Back to the calendar</button></p>`;
+/** plan.js says which pick was pressed or added. True when it was for a pressed day: it is on that day now, and the calendar is open there. One that is picked already is put on the day, and not taken out */
+export const chosen = pick => { const day = bring; if (!day || !pickOf(pick) || page.offline()) return false; bring = ''; mine().planView = 'cal'; saveMine(); onDay(pick, day); return true; };
 /** another device had made this pick first, and it is saved under that one's id: what was begun here goes on under it */
 export const renamed = (from, to) => { rows.forEach(d => { if (d.pick_id === from) d.pick_id = to; }); waiting.all().forEach(o => { if (o.row.pick_id === from) waiting.set(o.row.id, { ...o, row: { ...o.row, pick_id: to } }); }); const f = form(), [a, b] = [from, to].map(pick => key({ pick })), t = typed(a); if (t) { typed(b, t); typed(a, ''); } if (f?.pick === from) setForm({ ...f, pick: to }); };
 /** an own idea that was worded anew is a new pick: its dates go with it */
@@ -111,8 +115,8 @@ export const toggle = () => !on ? '' : `<div class="pld-switch" role="group" ari
 const tone = p => STAGE[p.stage][0];
 const entry = (d, list) => `<button type="button" class="pld-e ${tone(d.pick)}${form()?.id === d.id ? ' at' : ''}" ${does('plandate', d.pick.id, d.id)} aria-expanded="${form()?.id === d.id}" aria-label="${esc(`Change: ${spoken(d, d.pick.title)}, ${STAGE[d.pick.stage][1]}`)}">${list ? `<b>${esc(d.pick.title)}</b>${notYet(d)}${hours(d) || d.place ? `<span>${esc([hours(d), d.place].filter(Boolean).join(', '))}</span>` : ''}` : `${hours(d) ? `<b>${esc(clock(d.from))}</b> ` : ''}<span>${esc(d.pick.title)}</span>`}</button>`;
 function asking(day) {
-  const l = picks();
-  return `<div class="pld-ask" role="group" aria-labelledby="pld-q"><b id="pld-q" tabindex="-1">${l.length ? `What are you doing on ${dayName(day)}?` : `Nothing is picked for ${monthName(day)} yet.`}</b>${l.length ? `<div class="pld-choose">${l.map(p => `<button type="button" class="${tone(p)}" ${does('planchoose', p.id, day)}>${esc(p.title)}</button>`).join('')}</div>` : ''}<div class="pld-acts">${l.length ? '' : `<button type="button" class="btn main small" ${does('planview', 'list')}>Choose in the list</button>`}<button type="button" class="link" ${does('planaskx')}>Cancel</button></div></div>`;
+  const l = picks(), go = (own, text, c) => `<button type="button" class="${c}" ${does('planbring', day, own)}>${text}</button>`;
+  return `<div class="pld-ask" role="group" aria-labelledby="pld-q"><b id="pld-q" tabindex="-1">What are you doing on ${dayName(day)}?</b>${l.length ? `<div class="pld-choose">${l.map(p => `<button type="button" class="${tone(p)}" ${does('planchoose', p.id, day)}>${esc(p.title)}</button>`).join('')}</div>` : ''}<div class="pld-acts">${l.length ? go('', 'Another idea', 'link') : go('', 'Choose an idea', 'btn main small')}${go('own', 'Write my own', 'link')}<button type="button" class="link" ${does('planaskx')}>Cancel</button></div></div>`;
 }
 export function calendar(must) {
   if (view() === 'people') return people.screen(must);
@@ -134,7 +138,7 @@ export function calendar(must) {
   const byDay = !phone || !all.length ? '' : `<section class="pld-days" aria-label="${name}’s dates">${days.filter(day => all.some(d => d.on === day)).map(day => `<div class="pld-dayhead"><h2 tabindex="-1" data-day="${day}">${dayName(day)}${day === today ? ', today' : ''}</h2><button type="button" class="link" ${does('planaddon', day)} aria-label="${esc(`Add something on ${dayName(day)}`)}">Add</button></div><ul>${all.filter(d => d.on === day).map(d => `<li>${entry(d, true)}${inList && f.id === d.id ? formHtml(f, true) : ''}</li>`).join('')}</ul>`).join('')}</section>`;
   const any = anyday.length ? `<section class="pld-any"><h2>Any day in ${name}</h2><ul>${anyday.map(p => `<li class="${tone(p)}"><i aria-hidden="true"></i><b>${esc(p.title)}</b>${addButton(p, f && f.pick === p.id ? f : null)}${inAny && f.pick === p.id ? formHtml(f) : ''}</li>`).join('')}</ul></section>`
     : picks().length ? '' : `<p class="pld-none">Nothing is picked for ${name} yet. <button type="button" class="link" ${does('planview', 'list')}>Choose in the list</button></p>`;
-  return `<h1 class="d" tabindex="-1">${name} calendar</h1>${picks().length ? '<p class="pl-lead">Press a day to add something.</p>' : ''}<div class="pl-list pld-cal">${loose ? formHtml(f, true) : ''}<div class="pld-grid" role="group" aria-label="${name} ${parts(month)[0]}">${grid}</div>${all.length ? `<ul class="pld-key" aria-label="The colours">${Object.values(STAGE).map(([t, s]) => `<li class="${t}"><i aria-hidden="true"></i>${s}</li>`).join('')}</ul>` : ''}${byDay}${any}${must}</div>`;
+  return `<h1 class="d" tabindex="-1">${name} calendar</h1><p class="pl-lead">Press a day to add something.</p><div class="pl-list pld-cal">${loose ? formHtml(f, true) : ''}<div class="pld-grid" role="group" aria-label="${name} ${parts(month)[0]}">${grid}</div>${all.length ? `<ul class="pld-key" aria-label="The colours">${Object.values(STAGE).map(([t, s]) => `<li class="${t}"><i aria-hidden="true"></i>${s}</li>`).join('')}</ul>` : ''}${byDay}${any}${must}</div>`;
 }
 
 // ---------- what a press does ----------
@@ -193,6 +197,8 @@ function leave() {
   if (['on', 'from', 'to', 'place'].every(k => now[k].trim() === was[k]) && !['on', 'from', 'to'].some(k => find(`#pld-${k}`)?.validity.badInput)) { typed(key(f), ''); setForm(null); return true; }
   if (page.offline()) return false; const title = pickOf(f.pick).title, x = put(f); if (!x) return false; x.saved.then(() => APP.tell(`Saved: ${title}, ${words(x.r)}`), tell); return true;
 }
+// the idea is on the day as soon as it is chosen: people take it to be, and a time and a place may come later or not at all
+const onDay = (pick, day) => { ask = null; const r = { id: uuid(), pick_id: pick, removed_at: null, created_at: new Date().toISOString() }; rows.push(r); save(r, { on: day, from: '', to: '', place: '' }).catch(tell); opened.add(day); setForm({ pick, id: r.id, fresh: true }); page.show(); enter('from'); };
 const back = f => [f.id ? sel('plandate', f.pick, f.id) : null, f.day ? sel('planday', f.day) : null, sel('plandate', f.pick)].filter(Boolean);
 
 if (on) Object.assign(APP.verbs, {
@@ -202,8 +208,9 @@ if (on) Object.assign(APP.verbs, {
   planat: async id => { try { if (!rows.some(r => r.id === id)) await load(); } catch (x) { return APP.trouble(x); } const r = rows.find(x => x.id === id && !x.removed_at); if (!r) return;
     page.at(`${r.on.slice(0, 7)}-01`); mine().planView = 'cal'; ask = null; setForm({ pick: r.pick_id, id }); APP.go('plan'); setTimeout(() => enter('on'), 60); },
   planaddon: day => { if (!leave()) return; setForm(null); ask = day; page.show(); const q = find('.pld-ask'); if (q) { q.scrollIntoView({ block: 'nearest' }); document.getElementById('pld-q').focus({ preventScroll: true }); } },
-  // the idea is on the day as soon as it is chosen: people take it to be, and a time and a place may come later or not at all
-  planchoose: (pick, day) => { if (!ask || page.offline()) return; ask = null; const r = { id: uuid(), pick_id: pick, removed_at: null, created_at: new Date().toISOString() }; rows.push(r); save(r, { on: day, from: '', to: '', place: '' }).catch(tell); opened.add(day); setForm({ pick, id: r.id, fresh: true }); page.show(); enter('from'); },
+  planchoose: (pick, day) => { if (ask && !page.offline()) onDay(pick, day); },
+  planbring: (day, own) => { ask = null; bring = day; toList(); page.choose(!!own); },
+  planbringx: () => { const day = bring; bring = ''; mine().planView = 'cal'; saveMine(); page.show(); focus(sel('planday', day)); },
   planaskx: () => { const day = ask; ask = null; page.show(); focus(sel('planaddon', day), sel('planday', day)); },
   planday: day => { if (APP.phone.matches && ofMonth().some(d => d.on === day)) { ask = null; page.show(); const h = find(`[data-day="${day}"]`); if (h) { h.focus({ preventScroll: true }); h.scrollIntoView({ block: 'start', behavior: APP.calm.matches ? 'auto' : 'smooth' }); } return; }
     APP.verbs.planaddon(day); },

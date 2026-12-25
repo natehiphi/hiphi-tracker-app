@@ -177,6 +177,18 @@ def correcting(p):
     b.done('correcting')
 
 @test
+def removed(p):
+    """Undo is gone after a while, or after the page is closed. Somebody removed by mistake still comes back, with all their card had"""
+    b = B(p)
+    for size in (PHONE, WIDE):
+        pg = b.fresh(size); tag = f'removed {size[0]}'; k = b.by('Keoni Madeup'); ok('you removed' not in b.text('#v-plan'), f'{tag}: nobody removed, no line about it')
+        b.open_card(k['id']); b.act('signremove', None, 400); b.reload(False); b.people(); ok('Keoni Madeup' not in b.text('#v-plan') and 'See who you removed' in b.text('#v-plan'), f'{tag}: after a reload there is a way to them, and their name is not in sight until it is asked for')
+        b.act('signgone'); ok('Keoni Madeup' in b.text('.pls-gone') and pg.locator('.pls-gone [data-do=signgone]').get_attribute('aria-expanded') == 'true' and not pg.evaluate("document.documentElement.scrollWidth > innerWidth"), f'{tag}: they are listed', b.text('.pls-gone'))
+        b.act('signreturn', k['id'], 500); now = b.by('Keoni Madeup'); ok(not now['removed_at'] and all(now[x] == k[x] for x in k if x != 'removed_at') and 'Keoni Madeup' in b.under('Invite next') + b.under('See if they came') and not pg.locator('.pls-gone').count(), f'{tag}: back where they were, with everything they had', [k, now]); ok('Keoni is back on your list' in b.text('#undo') + b.text('body'), f'{tag}: and it is said')
+        b.add(name='Keoni Other', phone='808-555-0177'); b.open_card(k['id']); b.act('signremove', None, 400); ok('Removed Keoni Madeup' in b.text('#undo'), f'{tag}: two with one first name: the message says which', b.text('#undo')); b.undo()
+    b.done('removed')
+
+@test
 def twice(p):
     b = B(p); pg = b.fresh()
     ASK = 'This number is on your list already. Is this the same person?'

@@ -46,6 +46,7 @@
 .pld-wide{grid-column:1/-1;min-width:0}.pld-wide .pld-form,.pld-cal>.pld-form{margin:0}
 .pld-ask{display:grid;gap:var(--s3);padding:var(--s3) var(--s4);background:var(--white);border-radius:3px var(--r3) var(--r3) 3px;box-shadow:inset 0 0 0 1px var(--line);line-height:1.3}
 .pld-ask>b{font-size:var(--t3)}
+.pld-bring b{font-weight:750}
 .pld-choose{display:flex;flex-wrap:wrap;gap:var(--s2)}.pld-choose button{min-height:44px;padding:8px 14px;background:var(--c);border-radius:3px var(--s3) var(--s3) 3px;font-weight:650;overflow-wrap:anywhere}
 
 .pld-key{list-style:none;padding:0;display:flex;flex-wrap:wrap;gap:var(--s1) var(--s5)}.pld-key li{display:flex;align-items:center;gap:6px}.pld-key i{width:18px;height:12px;border-radius:0 6px 6px 0;background:var(--c)}
