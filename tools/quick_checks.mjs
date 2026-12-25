@@ -41,6 +41,7 @@ const CHECKS = [
   ['Syntax of every JS file (module-aware)', syntax],
   ['The two staff apps make the same data calls', 'staff/tools/parity.mjs'],
   ["The public page's first load carries the kernel only (R-122)", 'tools/check_split.mjs'],
+  ['Next Up asks for every file of its first screen at once (R-438)', 'tests/nextup_first_load_test.mjs'],
   ["The suggested bill's rules", 'tests/rank_test.mjs'],
   ['HIPHI\'s words ("e-cigarettes", never "vapes", R-158)', 'tests/words_test.mjs'],
   ['The share cards lead with the ask and open it (R-169)', 'tests/share_cards_test.mjs'],

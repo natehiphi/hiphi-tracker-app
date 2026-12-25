@@ -11,9 +11,24 @@
 <link rel="apple-touch-icon" href="pub/icon-180.png">
 <meta name="apple-mobile-web-app-title" content="Next Up">
 <meta name="theme-color" content="#ffffff">
+<!-- Everything the first screen needs is asked for at once (R-438, 24 Dec 2026). Left to itself the browser finds a file only once the one that imports it has arrived, and the sample
+     data or the sign-in library only after all of them: on a slow phone that was seconds of "Getting your bills". A name missing or out of date here costs time, never a feature;
+     tests/nextup_first_load_test.mjs says which one. Before the stylesheets, because a script after them would wait for them. -->
+<script>
+(function () {
+  function ask(rel, href, more) { var l = document.createElement('link'); l.rel = rel; l.crossOrigin = 'anonymous'; for (var k in more) l.setAttribute(k, more[k]); l.href = href; document.head.appendChild(l); }
+  // the practice copy (tested as DEMO in staff6/data.js): the same address and version as its demoInit() asks for
+  if (new URLSearchParams(location.search).has('demo')) return ask('preload', 'demo/snapshot.json?v=20261223a', { as: 'fetch', fetchpriority: 'low' });
+  // the real tracker: the library that signs in and reads, and its own parts (the list of track.html)
+  ['@supabase/supabase-js@2.117.2', '@supabase/postgrest-js@2.117.2', '@supabase/auth-js@2.117.2', '@supabase/realtime-js@2.117.2', '@supabase/storage-js@2.117.2', '@supabase/functions-js@2.117.2',
+    '@supabase/phoenix@0.4.5', 'tslib@2.8.1', 'iceberg-js@0.8.1'].forEach(function (p) { ask('modulepreload', 'https://cdn.jsdelivr.net/npm/' + p + '/+esm'); });
+})();
+</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Commissioner:wght,FLAR,VOLM@400..800,0..100,0..100&display=swap">
+<!-- The letters' own stylesheet comes from another address and used to hold back the first words. It is fetched as early, but the page no longer waits for it to draw; main.js does, before it measures the bills. -->
+<link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Commissioner:wght,FLAR,VOLM@400..800,0..100,0..100&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Commissioner:wght,FLAR,VOLM@400..800,0..100,0..100&display=swap" media="print" onload="this.media='all'" data-letters>
 <link rel="stylesheet" href="nextup/style.css">
 <link rel="stylesheet" href="nextup/next.css">
 <link rel="stylesheet" href="nextup/places.css">
@@ -26,7 +41,23 @@
 <link rel="stylesheet" href="nextup/issue.css">
 <link rel="stylesheet" href="nextup/letters.css">
 <link rel="stylesheet" href="nextup/plan.css">
+<link rel="stylesheet" href="nextup/positions.css">
 <link rel="stylesheet" href="nextup/more.css">
+<!-- The three largest files start beside the stylesheets, the many small ones right after them (the script below). Measured on 24 Dec 2026 at 1.6 Mbps and 300 ms: all of them at once held back the
+     first words, and all of them after the stylesheets held back the bills. -->
+<link rel="modulepreload" href="staff6/data.js">
+<link rel="modulepreload" href="staff6/model.js">
+<link rel="modulepreload" href="nextup/places.js">
+<!-- Next Up's own files, all of them, asked for together. This script stands after the stylesheets on purpose: a browser runs it only once they are in, so the first words come first and the
+     files right behind them. -->
+<script>
+['nextup/main.js', 'staff6/errlog.js', 'nextup/app.js', 'nextup/m.js', 'nextup/live.js', 'nextup/signin.js', 'nextup/practice.js',
+  'nextup/keep.js', 'nextup/next.js', 'nextup/other.js', 'nextup/me.js', 'nextup/page.js', 'nextup/week.js', 'nextup/ahead.js',
+  'nextup/bills.js', 'nextup/people.js', 'nextup/billpage.js', 'nextup/issue.js', 'nextup/letters.js', 'nextup/plan.js', 'nextup/theirs.js',
+  'nextup/sort.js', 'nextup/alerts.js', 'nextup/help.js', 'nextup/search.js', 'stops.js', 'nextup/act.js', 'nextup/kit.js', 'nextup/links.js',
+  'nextup/can.js', 'nextup/time.js', 'nextup/build.js', 'nextup/reach.js', 'nextup/road.js', 'nextup/fetched.js',
+  'nextup/happened.js', 'nextup/positions.js', 'staff6/suggest_issue.js', 'nextup/find.js'].forEach(function (f) { var l = document.createElement('link'); l.rel = 'modulepreload'; l.href = f; document.head.appendChild(l); });
+</script>
 </head>
 <body>
 <div id="page">

@@ -121,7 +121,7 @@ def given_to_a_person(p):
 def with_who_holds_it(p):
     """the holder sees it whether or not they lead the bill; once somebody else has sent it, it is with whoever sent it"""
     def mine(rec): quiet(rec); b = fresh(rec); lead(rec, b, by(rec, 'KV')['id']); return b, draft(rec, b, hearing(rec, b, days=2), held_by=rec.me['id'], held_at=after(hours=-2))
-    t = P(p, mine); b, d = t.x; ok(key(b) + ' write' in t.jobs() and 'It is with you since' in t.text(), 'held: on my list though Kevin leads it, and it says since when', [t.jobs(), t.text()[:400]]); t.done('held')
+    t = P(p, mine); b, d = t.x; ok(key(b) + ' write' in t.jobs() and 'It has been with you since' in t.text(), 'held: on my list though Kevin leads it, and it says since when', [t.jobs(), t.text()[:400]]); t.done('held')
     def none(rec): x = mine(rec); lead(rec, x[0]); return x
     t = P(p, none); ok(key(t.x[0]) + ' write' in t.jobs(), 'held: also when nobody leads the bill', t.jobs()); t.b.close()
     def sent(rec): b, d = mine(rec); d.update(status='draft', review_note='Say what it costs.', submitted_by=by(rec, 'KV')['id'], submitted_at=after(hours=-1)); return b, d
@@ -186,7 +186,48 @@ def team_names_as_before(p):
     """the names under a message to the team are plain words, not the button of the note box"""
     t = P(p, two, w=390, h=844); t.js("n => window.__nextup.APP.open('bill', n)", key(t.x)); t.pg.wait_for_timeout(900); t.pg.locator('.view:not([hidden]) textarea[data-draft^="say:"]').fill('Hello '); t.pg.wait_for_timeout(400); l = t.js("() => [...document.querySelectorAll('.p-say .p-who')].map(e => { const c = getComputedStyle(e); return [c.backgroundImage, c.display, e.scrollHeight <= e.clientHeight + 2]; })"); ok(l and all(x == ['none', 'flex', True] for x in l), 'team: the names stand as they did', l); t.done('team')
 
-GROUPS = [['off_as_before', 'leads_together', 'lead_swapped', 'lead_save_fails'], ['lead_somebody_first', 'bill_handed_over', 'begun_is_mine', 'begun_undone'], ['begun_by_somebody_first', 'begun_at_the_same_moment', 'begin_fails', 'given_to_a_person'], ['with_who_holds_it', 'alerts_only_mine', 'note_with_a_teammate'], ['note_somebody_first', 'promised_day', 'promised_to_a_teammate'], ['note_box_after_an_answer', 'team_names_as_before']]
+# ---------- after the review of 24 Dec ----------
+def names(t, who): t.pg.locator('#v-next-up .open [data-do=nx-give]').click(); t.pg.wait_for_timeout(400); return t.pg.locator('#v-next-up .open [data-do=%s]' % who[0], has_text=who[1]) if who[1] else t.pg.locator('#v-next-up .open [data-do=%s]' % who[0])
+UNDO = '#undo [data-do=undo], #v-next-up [data-do=undo]'
+@test
+def let_go(p):
+    """opened only to look, by one of two leads: it can go back to both, also after a reload"""
+    t = P(p, shared); b, d = t.x; me, kv = t.rec.me['id'], by(t.rec, 'KV')['id']; l = names(t, ('nx-letgo', '')); ok(not l.count(), 'let go: not offered while it is still with both'); t.press('#v-next-up .open [data-do=nx-cancel]', 300); write(t); t.reload()
+    ok(d['held_by'] == me and 'It has been with you since' in t.text(), 'let go: the page says it is with me', t.text()[:500]); l = names(t, ('nx-letgo', '')); ok(l.inner_text() == 'Leave it to whoever opens it first', 'let go: the words', l.inner_text()); l.click(); t.pg.wait_for_timeout(1200)
+    ok(d['held_by'] is None and 'whoever opens it first, you or Kevin' in t.said() and 'Kevin can do it too' in t.text(), 'let go: it is with both leads again', [t.said(), t.holds(), t.text()[:300]]); print('   ', t.said()); t.press(UNDO, 1200); ok(d['held_by'] == me, 'let go: Undo', [t.said(), t.holds()])
+    names(t, ('nx-letgo', '')).click(); t.pg.wait_for_timeout(1200); d.update(held_by=kv, held_at=after(seconds=-1)); t.press(UNDO, 1200); ok(d['held_by'] == kv and 'Kevin has it since' in t.said(), 'let go: Kevin opened it since, so Undo leaves it', t.said()); t.done('let go')
+    def mine(rec): quiet(rec); plain(rec); b = fresh(rec); lead(rec, b, by(rec, 'KV')['id']); return b, draft(rec, b, hearing(rec, b, days=2), held_by=rec.me['id'], held_at=after(hours=-2))
+    t = P(p, mine); b, d = t.x; l = names(t, ('nx-letgo', '')); ok(l.inner_text() == 'Give it back to Kevin', 'let go: given to somebody who does not lead the bill', l.inner_text()); l.click(); t.pg.wait_for_timeout(1300); ok(d['held_by'] is None and 'is back with Kevin' in t.said() and not [j for j in t.jobs() if j.startswith(key(b))], 'let go: back with Kevin, and off my list', [t.said(), t.jobs()]); print('   ', t.said()); t.done('let go, not a lead')
+    t = P(p, mine); b, d = t.x; l = names(t, ('nx-letgo', '')); t.breaks('rpc/set_letter_holder*', 'POST'); l.click(); t.pg.wait_for_timeout(1300); ok(d['held_by'] == t.rec.me['id'] and [j for j in t.jobs() if j.startswith(key(b))] and 'back with' not in t.said(), 'let go fails: it is still with me, and the line says so', [t.said(), t.jobs()]); t.done('let go fails', ('500', 'no answer'))
+@test
+def admins_bill_taken(p):
+    """an admin who is away had opened it: whoever takes the bill over has the testimony too"""
+    def setup(rec): quiet(rec); plain(rec); rec.me.update(can_approve=True); a = by(rec, 'KV'); a.update(is_admin=True); b = fresh(rec); lead(rec, b, a['id']); return b, draft(rec, b, hearing(rec, b, days=2), held_by=a['id'], held_at=after(hours=-2))
+    t = P(p, setup); b, d = t.x; me, kv = t.rec.me['id'], by(t.rec, 'KV')['id']; t.leaf(b); t.press('#leaf [data-do=takeover]', 1500); ok(t.leads(b) == [me] and d['held_by'] == me and key(b) + ' write' in t.jobs(), 'taken over: the bill and its testimony', [t.leads(b), d['held_by'] == kv, t.jobs(), t.said()]); print('   ', t.said())
+    t.press(UNDO, 1600); ok(t.leads(b) == [kv] and d['held_by'] == kv, 'taken over: Undo puts both back', [t.leads(b), t.said()]); t.done('taken over')
+@test
+def who_came_off(p):
+    """somebody who leads neither hands a bill of two leads over: both are named"""
+    def setup(rec): quiet(rec); b = fresh(rec); lead(rec, b, by(rec, 'KV')['id'], by(rec, 'PH')['id']); hearing(rec, b, days=2); return b
+    t = P(p, setup); b = t.x; j = t.js("n => window.__nextup.M.jobsFor(n).find(x => x.kind === 'write').id", key(b)); s = t.js("async ([id, who]) => (await (await import('/nextup/act.js')).give(id, who)).say", [j, 'Rick']); ok(('not Kevin and Patti' in s or 'not Patti and Kevin' in s) and 'Rick leads' in s, 'handed over: who came off is said', s); print('   ', s)
+@test
+def sent_back_and_given(p):
+    """who has it is written on the same row as what was asked for: that is not a new request"""
+    def setup(rec): quiet(rec); b = fresh(rec); lead(rec, b, rec.me['id'], by(rec, 'KV')['id']); return b, draft(rec, b, hearing(rec, b, days=2), review_note='Say what it costs.', submitted_by=rec.me['id'], submitted_at=after(hours=-30), held_by=rec.me['id'], held_at=after(minutes=-3), updated_at=after(minutes=-3))
+    t = P(p, setup); b, d = t.x; c = t.js("n => window.__nextup.M.jobsFor(n).find(x => x.kind === 'fix').comment", key(b)); ok(c['text'] == 'Say what it costs.' and c['at'] is None, 'sent back: no time is said when nobody knows it', c); t.leaf(b); ok('asked for a change' in t.text('#leaf') or 'sent back for a change' in t.text('#leaf'), 'sent back: the request itself stands', t.text('#leaf')[:300]); t.done('sent back, given')
+@test
+def not_an_admin(p):
+    """the same for somebody who is no admin and approves nothing: a lead added, testimony opened, the alert choice, a note corrected"""
+    def setup(rec): plain(rec); return shared(rec)
+    t = P(p, setup); b, d = t.x; me, pt = t.rec.me['id'], by(t.rec, 'PH')['id']; write(t); ok(d['held_by'] == me, 'staff: opened, and it is mine', t.said()); l = alerts_page(t); l.click(); t.pg.wait_for_timeout(900); ok(t.rec.me['alerts_for'] == 'lead', 'staff: alerts for the bills I lead'); t.js("() => window.__nextup.APP.shut?.()")
+    t.leaf(b); t.pg.locator('#leaf textarea[data-draft^="talk:"]').fill('Asked about the cost.'); t.press('#leaf .p-send .main', 1000); n = [x for x in t.rec.data['legislator_notes'] if x.get('body') == 'Asked about the cost.']; ok(len(n) == 1 and n[0]['advocate_id'] == me, 'staff: a note', t.said()); t.done('staff')
+@test
+def sent_while_open(p):
+    """Kevin has it open: sending it from Next Up is refused, so whoever sends it is always the one the tracker names (the reminders go by that name)"""
+    t = P(p, shared); b, d = t.x; kv = by(t.rec, 'KV')['id']; d.update(held_by=kv, held_at=after(minutes=-2)); t.pg.locator('#v-next-up .open .acts .btn.second').first.click(); t.pg.wait_for_timeout(1300)
+    ok(d['status'] == 'draft' and d['held_by'] == kv and 'Kevin has this testimony' in t.said() and not t.rec.rpc_calls('testimony_transition'), 'sent while Kevin has it: nothing is sent, and the line names Kevin', [t.said(), d['status']]); print('   ', t.said()); t.done('sent while open')
+
+GROUPS = [['off_as_before', 'leads_together', 'lead_swapped', 'lead_save_fails'], ['lead_somebody_first', 'bill_handed_over', 'begun_is_mine', 'begun_undone'], ['begun_by_somebody_first', 'begun_at_the_same_moment', 'begin_fails', 'given_to_a_person'], ['with_who_holds_it', 'alerts_only_mine', 'note_with_a_teammate'], ['note_somebody_first', 'promised_day', 'promised_to_a_teammate'], ['note_box_after_an_answer', 'team_names_as_before'], ['let_go', 'admins_bill_taken', 'who_came_off'], ['sent_back_and_given', 'not_an_admin', 'sent_while_open']]
 if __name__ == '__main__':
     if '--groups' in sys.argv: print('\n'.join(','.join(g) for g in GROUPS)); assert sorted(sum(GROUPS, [])) == sorted(T), 'a test is in no group'; sys.exit(0)
     with sync_playwright() as p:

@@ -21,18 +21,21 @@ import './issue.js';
 import './letters.js';
 import './plan.js';
 import './theirs.js';
+import { practicePositions } from './positions.js';
 import { load as newBills } from './sort.js';
 import './alerts.js';
 import './help.js';
 import { mount } from './search.js';
 
+// The headings are fitted to their lines when they are drawn, so the letters' stylesheet (nextup.html, data-letters) has to be in by then. It nearly always is; without an answer the page opens all the same.
+const letters = () => { const l = document.querySelector('link[data-letters]'); return !l || l.media !== 'print' ? null : Promise.race([new Promise(ok => { l.addEventListener('load', ok); l.addEventListener('error', ok); }), new Promise(ok => setTimeout(ok, 3000))]); };
 async function start() {
   if (!DEMO) { hooks.onAuth = () => location.reload(); hooks.onRecovery = () => show(); }        // set before init: a recovery link is read while the client starts
   hooks.render = () => {}; hooks.afterLoad = () => {}; hooks.toast = () => {};                    // staff6's own drawing does not run here
   await DB.init(); if (!DEMO && needsSignIn()) return show();
   const bad = await load(); if (!DEMO && (!S.me || S.me.is_active === false)) return notTeammate();
-  if (DEMO) { practiceDay(); practicePerson(); document.documentElement.classList.add('practice'); }
-  mount(document.querySelector('#find')); APP.boot(); const since = () => { const t = M.toT(looked()); return M.dayOf(t) ? M.when(t) : `at ${M.time(t)}`; }; if (!DEMO) { const w = welcome(); if (w) APP.tell(w); if (bad.length) APP.stale('Some of the tracker could not be read just now. Reload the page to try again.'); }
+  if (DEMO) { practiceDay(); practicePerson(); practicePositions(); document.documentElement.classList.add('practice'); }
+  await letters(); mount(document.querySelector('#find')); APP.boot(); const since = () => { const t = M.toT(looked()); return M.dayOf(t) ? M.when(t) : `at ${M.time(t)}`; }; if (!DEMO) { const w = welcome(); if (w) APP.tell(w); if (bad.length) APP.stale('Some of the tracker could not be read just now. Reload the page to try again.'); }
   setTimeout(newBills, DEMO ? 0 : 1500);
   const draw = why => M.refresh(why === 'clock' ? 'clock' : 'poll'), tick = async back => { if (DEMO) return draw('clock'); const r = await look(draw, () => APP.busy(), back); if (r === 'ok') APP.stale(); else if (r === 'stale' && navigator.onLine !== false && Date.now() - looked() > 2.5 * 6e4) APP.stale('The tracker is not answering.', since()); };
   setInterval(() => { if (document.visibilityState === 'visible') tick(false); }, 60e3);

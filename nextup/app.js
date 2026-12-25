@@ -13,7 +13,7 @@ const TABS = ['next-up', 'week', 'ahead', 'bills', 'legislators', 'committees', 
 const NAME = { 'next-up': 'Next Up', week: 'Week', ahead: 'Ahead', bills: 'Bills', legislators: 'Legislators', committees: 'Committees', plan: 'My Plan' }, VIEWS = [...TABS, 'legislator', 'bill', 'issue', 'lost'];
 const calm = matchMedia('(prefers-reduced-motion: reduce)'), phone = matchMedia('(max-width:999px)'), EASE = 'cubic-bezier(.3,.05,.15,1)';
 const verbs = {}; let view = 'next-up', arg = null, stack = [], came = null, busyUntil = 0, playing = false, undoTimer = 0, acting = false, owed = false;
-export const APP = { verbs, views: {}, places: {}, calm, phone, EASE, openJob: null, toSort: 0, get view() { return view; }, get arg() { return arg; }, get leafId() { return stack.length ? stack[stack.length - 1][0] : null; }, get leafOpen() { return !!stack.length; } };
+export const APP = { verbs, views: {}, places: {}, calm, phone, EASE, openJob: null, toSort: 0, under: [], get view() { return view; }, get arg() { return arg; }, get leafId() { return stack.length ? stack[stack.length - 1][0] : null; }, get leafOpen() { return !!stack.length; } };
 
 APP.say = t => { const s = $('#say'); s.textContent = s.textContent === t ? `${t}\u00a0` : t; };      // the same words twice are read out twice
 APP.rest = ms => { busyUntil = Math.max(busyUntil, performance.now() + ms); };          // ignore presses for a moment, so a double press cannot do two things
@@ -24,7 +24,9 @@ APP.rest = ms => { busyUntil = Math.max(busyUntil, performance.now() + ms); };  
 // A bill of an earlier session has its year in the address, #bill/2026/HB10, because numbers begin again every session.
 // My Plan is a page only for whoever has one (can.js). For anybody else its address opens Next Up.
 const tab = v => TABS.includes(v) && (v !== 'plan' || hasPlan());
+const under = hash => { const h = String(hash).replace(/^#\/?/, '').split('?')[0].toLowerCase(); return h ? APP.under.find(x => x.at === h && x.on()) : null; };      // a panel with an address opens over Next Up
 const read = hash => {
+  if (under(hash)) return ['next-up', null];
   let h = String(modern(hash) || hash).replace(/^#\/?/, '').split('?')[0]; try { h = decodeURIComponent(h); } catch (e) { /* as it was typed */ }
   if (!h) return ['next-up', null]; if (TABS.includes(h.toLowerCase())) return [tab(h.toLowerCase()) ? h.toLowerCase() : 'next-up', null]; if (/^bills[/-]testimony$/i.test(h)) return ['bills', 'testimony'];
   const m = h.match(/^(legislator|bill|issue)[/-](.+)$/i); if (!m) return ['lost', h]; const k = m[1].toLowerCase(), x = m[2];
@@ -66,14 +68,15 @@ APP.draw = () => {
 };
 // ---------- the menu ----------
 // Four pages and More. More holds what is looked up and not worked through: the legislators, the committees, and the Capitol's words and dates.
+// APP.under: panels that belong here for whoever may use them, { id, name, may, say, words }. Each puts itself in; the search finds them by the same list. at: its own address, #public, which a message links to.
 // It opens over the page, and the menu shows More as chosen on everything it holds, the panel of words and dates too.
 // Whoever has a plan has six places on a laptop. The phone's bar holds five, so there Ahead makes room for My Plan and is the first thing under More.
 const places = () => $$('nav>a, nav>button').filter(a => !a.hidden), aside = () => hasPlan() && phone.matches;
 const markNav = () => { const p = $('nav>[href="#plan"]'), h = $('nav>[href="#ahead"]'); if (p) { p.hidden = !hasPlan(); h.hidden = aside(); }
-  const t = stack.length && stack[stack.length - 1], at = t && (t[0] === 'help' && t[1] === 'words' || /^plan(s|of)$/.test(t[0])) || view === 'ahead' && aside() ? 'more' : UNDER[view] || view;
+  const t = stack.length && stack[stack.length - 1], at = t && (t[0] === 'help' && t[1] === 'words' || /^plan(s|of)$/.test(t[0]) || APP.under.some(x => x.id === t[0])) || view === 'ahead' && aside() ? 'more' : UNDER[view] || view;
   places().forEach(a => { const on = (a.id === 'more' ? 'more' : a.getAttribute('href').slice(1)) === at; on ? a.setAttribute('aria-current', a.id === 'more' ? 'true' : 'page') : a.removeAttribute('aria-current'); }); };
 const menuHtml = () => { const one = (tag, attrs, name, say) => `<${tag} ${attrs}><b>${name}</b>${say ? `<span>${say}</span>` : ''}</${tag}>`, page = (v, name, say) => one('a', `href="#${v}" data-do="morego" data-a="${v}"${view === v ? ' aria-current="page"' : ''}`, name, say);
-  return (aside() ? page('ahead', 'Ahead', 'What is coming, by date') : '') + page('legislators', 'Legislators', 'Senate and House, and where they stand') + page('committees', 'Committees', 'Chair, members, hearings and our bills') + (planners().length ? one('button', 'type="button" data-do="moreplans"', 'Coordinators’ plans', 'What each one chose for the month') : '') + one('button', 'type="button" data-do="morewords"', 'Capitol words and dates', ''); };
+  return (aside() ? page('ahead', 'Ahead', 'What is coming, by date') : '') + page('legislators', 'Legislators', 'Senate and House, and where they stand') + page('committees', 'Committees', 'Chair, members, hearings and our bills') + (planners().length ? one('button', 'type="button" data-do="moreplans"', 'Coordinators’ plans', 'What each one chose for the month') : '') + APP.under.filter(x => x.may()).map(x => one('button', `type="button" data-do="moreleaf" data-a="${x.id}"`, x.name, x.say())).join('') + one('button', 'type="button" data-do="morewords"', 'Capitol words and dates', ''); };
 const menuOpen = () => $('#more-menu')?.hidden === false;      // the sign-in page has no menu
 const shut = back => { if (!menuOpen()) return; $('#more-menu').hidden = true; $('#more').setAttribute('aria-expanded', 'false'); if (back) $('#more').focus({ preventScroll: true }); };
 const openMenu = focus => { const m = $('#more-menu'); m.innerHTML = menuHtml(); m.hidden = false; $('#more').setAttribute('aria-expanded', 'true'); if (focus) m.firstElementChild.focus({ preventScroll: true });
@@ -81,7 +84,7 @@ const openMenu = focus => { const m = $('#more-menu'); m.innerHTML = menuHtml();
 verbs.more = () => menuOpen() ? shut() : openMenu();
 verbs.morego = v => { shut(); APP.go(v); const s = $('#v-' + v), h = $('h1', s); if (h) { h.tabIndex = -1; h.focus({ preventScroll: true }); } else $('#more').focus({ preventScroll: true }); };
 APP.fromMore = (id, arg) => { shut(); $('#more').focus({ preventScroll: true }); APP.leaf(id, arg); };
-verbs.morewords = () => APP.fromMore('help', 'words');
+verbs.morewords = () => APP.fromMore('help', 'words'); verbs.moreleaf = id => APP.fromMore(id);
 // A press anywhere else closes it. On the phone that press does nothing more: it was meant to put the sheet away, not to do what lies behind it.
 document.addEventListener('click', ev => { if (!menuOpen() || ev.target.closest('#more, #more-menu')) return; shut(); if (phone.matches && !ev.target.closest('nav, #undo')) { ev.preventDefault(); ev.stopPropagation(); } }, true);
 document.addEventListener('focusin', ev => { if (menuOpen() && !ev.target.closest('#more, #more-menu')) shut(); });
@@ -238,7 +241,8 @@ const travel = () => {
   if (leaving) { leaving = false; if (wanted) { wanted = false; push(); } else if (stack.length) stepIn(); return; }
   if (stack.length && !inLeaf() && history.state && history.state.n === here) { if (stack.length < 2) return APP.close(); APP.back(); return stepIn(); }
   if (inLeaf() && !stack.length) return history.back();                 // forward, to a panel that is closed: there is nothing to show
-  const [v, a] = read(location.hash), n = history.state && history.state.n; if (v === view && a === arg && n === here) return jobStep(); keep(); APP.close(true); view = v; arg = a;
+  const u = under(location.hash), [v, a] = read(location.hash), n = history.state && history.state.n; if (u) { keep(); APP.close(true); view = v; arg = a; for (let i = here + 1; i <= top; i++) kept.delete(i); try { history.replaceState({ n: ++here }, '', '#next-up'); top = here; } catch (e) { /* fine without */ } APP.draw(); outside(); return APP.leaf(u.id); }
+  if (v === view && a === arg && n === here) return jobStep(); keep(); APP.close(true); view = v; arg = a;
   if (n == null) { for (let i = here + 1; i <= top; i++) kept.delete(i); top = ++here; try { history.replaceState({ n: here }, ''); } catch (e) { /* fine without */ } } else here = n;
   APP.draw(); outside(); const k = n == null ? null : kept.get(here), b = scroller(); if (b) b.scrollTop = k ? k.y : 0; const f = k && sameAs(k.spot); if (f) f.focus({ preventScroll: true }); else arrive(!TABS.includes(v)); };
 addEventListener('popstate', travel); addEventListener('hashchange', travel);
@@ -282,11 +286,11 @@ APP.redraw = () => { APP.draw(); if (stack.length) drawLeaf(false); };
 APP.boot = () => {
   M.on(redraw); playing = true; M.refresh('own'); playing = false; const toRead = /^#\/review\b/.test(location.hash), old = modern(location.hash);        // a message that says a letter waits for you opens that letter
   if (old) try { history.replaceState(history.state, '', location.pathname + location.search + old); } catch (e) { /* fine without */ }
-  [view, arg] = read(location.hash); if (toRead) { const j = M.nextUp().find(x => /approve|second/.test(x.kind)); if (j) APP.openJob = j.id; }
-  try { history.replaceState({ n: 0 }, ''); } catch (e) { /* fine without */ } APP.draw(); outside();
+  const u = under(location.hash); [view, arg] = read(location.hash); if (toRead) { const j = M.nextUp().find(x => /approve|second/.test(x.kind)); if (j) APP.openJob = j.id; }
+  try { history.replaceState({ n: 0 }, '', u ? '#next-up' : location.href); } catch (e) { /* fine without */ } APP.draw(); outside(); if (u) APP.leaf(u.id);
   // With the leaf open, the wheel moves the leaf wherever the pointer is, also over its own heading. In Week and Bills it moves the page, also from the row above it.
   addEventListener('wheel', ev => { const b = stack.length ? $('#leaf .leaf-body') : $('.view:not([hidden]) :is(.wk,.ah,.bl,.pg)'); if (b && !b.contains(ev.target) && !ev.target.closest('#find')) b.scrollTop += ev.deltaY; }, { passive: true });
   document.addEventListener('scroll', ev => { if (ev.target.classList && ev.target.classList.contains('leaf-body')) $('#leaf').classList.toggle('under', ev.target.scrollTop > 2); }, true);
-  if (document.fonts) document.fonts.ready.then(() => { if (!writing()) APP.draw(); });
+  if (document.fonts) document.fonts.ready.then(() => { if (!writing() && $('#me')) APP.draw(); });      // they may come after the sign-in page has taken this one's place
   document.documentElement.dataset.ready = '1';
 };

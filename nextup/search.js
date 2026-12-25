@@ -112,7 +112,7 @@ function pick(i) {
   if (r.type === 'subject') return APP.verbs.billssubject(r.id, 'all');
   if (r.type === 'how') return leaf('help', r.id);
   if (r.type === 'word') return APP.places.word ? leaf('word', r.id) : leaf('help');
-  if (r.type === 'place') return LEAF[r.id] ? leaf(LEAF[r.id]) : r.id === 'testimony' ? APP.go('bills', null, 'testimony') : APP.go(r.id);
+  if (r.type === 'place') return LEAF[r.id] || APP.under.some(x => x.id === r.id) ? leaf(LEAF[r.id] || r.id) : r.id === 'testimony' ? APP.go('bills', null, 'testimony') : APP.go(r.id);
   leaf(r.type, r.id);
 }
 

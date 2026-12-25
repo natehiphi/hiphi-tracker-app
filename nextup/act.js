@@ -160,17 +160,26 @@ export const canGive = j => j.kind !== 'no' && (holds(j) || M.asking(j) || j.kin
 /** A teammate's job, done by you: it is yours now. For an ask, and testimony with no Google Doc yet, the real tracker has no place to say so: it stands in both your lists, and the line says that. */
 export async function take(id) {
   const j = job(id), was = M.holder(j); if (!M.canTake(j)) stop(`${j.bill}: this one cannot be taken over.`); const e = { job: id, bill: j.bill, kind: 'take', on: `d:${j.d?.id || id}` };
-  // The admin's: the whole bill, and whoever takes it leads it. Testimony the admin sent themself would still come back to them, so that job is taken on as well.
-  if (M.adminJob(j)) { const l = await lead(j.bill, M.me(), true), sent = j.d?.submitted_by && j.ids.includes(j.d.submitted_by) && /^(fix|file|late)$/.test(j.kind), o = own(); let g = null; if (sent && holds(j)) try { g = await give(id, M.me()); } catch (x) { await l.back().catch(() => {}); throw x; }
+  // The admin's: the whole bill, and whoever takes it leads it. Testimony the admin sent themself would still come back to them, and what they had opened or were given stays with them: then that job is taken on as well.
+  if (M.adminJob(j)) { const l = await lead(j.bill, M.me(), true), sent = j.d?.submitted_by && j.ids.includes(j.d.submitted_by) && /^(fix|file|late)$/.test(j.kind), o = own(), theirs = holds(j) && hadBy(j) && hadBy(j) !== meId(); let g = null; if ((sent || theirs) && holds(j)) try { g = await give(id, M.me()); } catch (x) { await l.back().catch(() => {}); throw x; }
     if (sent && !g) { (o.cover = o.cover || {})[id] = j.kind; saveMine(); }
-    return { ...e, ...l, back: async () => { if (g) await g.back(); else if (sent) { delete own().cover?.[id]; saveMine(); } await l.back(); } }; }
+    return { ...e, ...l, back: async () => { if (g) await g.back(); else if (sent && !g) { delete own().cover?.[id]; saveMine(); } await l.back(); } }; }
   if (holds(j)) { const g = await give(id, M.me()); return { ...e, say: `${j.bill} is with you now`, back: g.back }; }
   const o = own(); (o.cover = o.cover || {})[id] = j.kind; saveMine(); return { ...e, say: `${j.bill} is in your Next Up on this device. ${was} still ${/ or /.test(was) ? 'have' : 'has'} it too`, back: async () => { delete own().cover[id]; saveMine(); } };
 }
+/** who has this job by name, because they opened it first or were given it; null: whoever leads the bill */
+const hadBy = j => DEMO ? [store.given[j.id], store.begun[j.id]].filter(x => x?.kind === j.kind).map(x => x.to || x.by)[0] || null : j.d ? heldNow(j.d) : null;
+/** Testimony you opened, or were given, and are not going to write: it goes back to everyone who leads the bill. Not once it was sent: then it is whoever sent it who fixes and files it. */
+export const canLetGo = j => holds(j) && /^(write|fix)$/.test(j.kind) && !j.d?.submitted_by && hadBy(j) === meId() && j.b.leadIds.some(x => x !== meId());
+export async function letGo(id) {
+  const j = job(id); if (!canLetGo(j)) stop(`${j.bill}: this testimony is not only with you.`); const mine = M.isLead(j.b), rest = j.b.leads.filter(p => p !== M.me()), e = { job: id, bill: j.bill, finish: !mine, kind: 'give', on: `d:${j.d?.id || id}`, done: `Back with ${M.list(rest)}`, say: mine ? `${j.bill} is with whoever opens it first, you or ${M.any(rest)}` : `${j.bill} is back with ${M.list(rest)}, who ${rest.length > 1 ? 'have' : 'has'} not been told` };
+  if (!DEMO) return Object.assign(e, { back: await handOn(j, null) });
+  const g = store.given[id] || null, b = store.begun[id] || null; delete store.given[id]; delete store.begun[id]; saveStore(); return Object.assign(e, { back: async () => { if (g) store.given[id] = g; if (b) store.begun[id] = b; saveStore(); } });
+}
 export async function give(id, who) {
   const j = job(id), to = idOf(who), e = { finish: true, job: id, bill: j.bill, kind: 'give', on: `d:${j.d?.id || id}`, done: `Given to ${who}`, say: `${j.bill} given to ${who}` };
-  if (holds(j) && !DEMO) { const back = await handOn(j, to); return Object.assign(e, { say: `${e.say}. ${who === M.me() ? 'It is in your' : `${who} sees it in`} Next Up`, back }); }
-  if (can.give && DEMO) { const was = store.given[id] || null, had = store.begun[id] || null; store.given[id] = { kind: j.kind, to, by: meId() }; delete store.begun[id]; saveStore(); return Object.assign(e, { say: `${e.say}. ${who === M.me() ? 'It is' : `${who} sees it`} in ${who === M.me() ? 'your ' : ''}Next Up`, back: async () => { if (was) store.given[id] = was; else delete store.given[id]; if (had) store.begun[id] = had; saveStore(); } }); }
+  if (holds(j) && !DEMO) { const back = await handOn(j, to); return Object.assign(e, { say: `${e.say}. ${who === M.me() ? 'It is in your Next Up' : `${who} has not been told`}`, back }); }
+  if (can.give && DEMO) { const was = store.given[id] || null, had = store.begun[id] || null; store.given[id] = { kind: j.kind, to, by: meId() }; delete store.begun[id]; saveStore(); return Object.assign(e, { say: `${e.say}. ${who === M.me() ? 'It is in your Next Up' : `${who} has not been told`}`, back: async () => { if (was) store.given[id] = was; else delete store.given[id]; if (had) store.begun[id] = had; saveStore(); } }); }
   if (M.asking(j)) {
     await holdsYet(j.b); await askedYet(j.b); const chairs = M.chairsOf(j.b).map(x => M.legislator(x)), name = chairs.length > 1 ? 'the chairs' : chairs[0]?.name || 'the chair', due = ymd(Math.max(now(), (j.team ?? j.cap) - 48)); let t = M.askTodo(j.b.raw); const prev = t && { assignee_id: t.assignee_id, due_date: t.due_date }, word = told(who, 'given', 'todo');
     if (!t) { await DB.addTodo(j.b.id, `Ask ${name} for a hearing on ${j.b.raw.bill_number} (${j.b.code})`); t = (db.todos[j.b.id] || []).at(-1); } try { await DB.updateTodo(j.b.id, t.id, { assignee_id: to, due_date: due }); } catch (x) { if (!prev) await DB.deleteTodo(j.b.id, t.id).catch(() => {}); throw x; }
@@ -179,7 +188,7 @@ export async function give(id, who) {
       if (prev) await DB.updateTodo(j.b.id, t.id, prev); else await DB.deleteTodo(j.b.id, t.id); } });
   }
   // The bill goes with it. Of several leads only the one who hands it over makes room; the others stay.
-  const l = await lead(j.bill, who, M.isLead(j.b) ? 'me' : true), with1 = l.leads.filter(x => x !== to).map(nameOfId); return Object.assign(e, { say: `${who} leads ${j.bill} now${with1.length ? `, with ${M.list(with1)}` : `, and ${j.kind === 'position' ? 'chooses our side' : 'has its testimony'}`}`, back: l.back, gone: l.gone });
+  const l = await lead(j.bill, who, M.isLead(j.b) ? 'me' : true), with1 = l.leads.filter(x => x !== to).map(nameOfId), off = l.off.filter(p => p !== M.me()); return Object.assign(e, { say: `${who} leads ${j.bill} now${with1.length ? `, with ${M.list(with1)}` : `${off.length ? `, not ${M.list(off)}` : ''}, and ${j.kind === 'position' ? 'chooses our side' : 'has its testimony'}`}`, back: l.back, gone: l.gone });
 }
 /** Nobody leads it: whoever is chosen does, and what is due on it is theirs. */
 export async function assign(id, who) { const j = job(id); if (j.kind !== 'assign') stop(`${j.bill} has a lead now.`); const l = await lead(j.bill, who), you = who === M.me(); return { ...l, finish: true, job: id, kind: 'assign', done: `${you ? 'You lead' : `${who} leads`} it`, say: `${you ? 'You lead' : `${who} leads`} ${j.bill} now` }; }
@@ -203,7 +212,7 @@ const mayLead = b => { if (!M.mayLead(b)) stop(`${b.number}: only ${M.covers().j
 export async function lead(n, who, instead) {
   mayLead(M.bill(n)); const b = M.bill(n), id = idOf(who || M.me()), was = (await leadsNow(b)).slice(), you = id === meId(), stay = !can.leads || instead === true ? [] : was.filter(x => x !== id && (instead !== 'me' || x !== meId())), l = stay.concat(id), off = was.filter(x => !l.includes(x)), f = db.follows.has(b.id);
   if (DEMO) setLeadsHere(b, l); else await putLeads(b, l);
-  return { bill: n, led: true, leads: l, on: `l:${b.id}`, say: `${you ? 'You lead' : `${who} leads`} ${n}${off.length ? `, not ${M.list(off.map(nameOfId))}` : stay.length ? ' too' : ''}`, gone: DEMO || you ? null : already(who), back: DEMO ? async () => { setLeadsHere(b, was); if (f) db.follows.add(b.id); } : () => leadsBack(b, l, was) };
+  return { bill: n, led: true, leads: l, off: off.map(nameOfId), on: `l:${b.id}`, say: `${you ? 'You lead' : `${who} leads`} ${n}${off.length ? `, not ${M.list(off.map(nameOfId))}` : stay.length ? ' too' : ''}`, gone: DEMO || you ? null : already(who), back: DEMO ? async () => { setLeadsHere(b, was); if (f) db.follows.add(b.id); } : () => leadsBack(b, l, was) };
 }
 export async function unlead(n, who) {
   mayLead(M.bill(n)); const b = M.bill(n), id = idOf(who || M.me()), was = (await leadsNow(b)).slice(), you = id === meId(), rest = was.filter(x => x !== id), say = `${you ? 'You no longer lead' : `${who} no longer leads`} ${n}`;

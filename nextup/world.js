@@ -41,9 +41,10 @@ const due = h => h.testimony_deadline ? Date.parse(h.testimony_deadline) : Date.
 export function begin(snap, wk, week, made = []) {
   const w = asOf(snap, wk, week, 0, made), t = stopsOf(wk, week)[0], group = (rows, k) => { const o = {}; rows.forEach(r => (o[r.bill_id] ??= []).push(k(r))); return o; };
   const day = { v: 1, asof: SNAPSHOT_DAY, clock: t, drafts: group(w.drafts, d => copy(d)), todos: {}, attend: {}, messages: {}, followersBy: {}, assignments: group(snap.assignments, a => a.advocate_id), leadChanges: [], billCampaigns: group(snap.billCampaigns, a => a.campaign_id), issueFollowers: {}, demoNotes: [], tl: [], bills: {} };
-  // Testimony that was due by noon on that Monday went in the week before: nobody starts with something that is already lost, or all but.
+  // Testimony that was due by noon on that Monday went in before the week began, and so did what was for a hearing already held: nobody starts with something that is already lost, or all but,
+  // and nobody is told that testimony was missed in weeks they did not play.
   const people = snap.advocates.filter(a => a.is_active !== false), yes = people.filter(a => a.can_approve || a.is_admin);
-  w.hearings.filter(h => h.status !== 'cancelled' && Date.parse(h.scheduled_at) > t && due(h) <= stopsOf(wk, week)[1]).forEach(h => { const b = w.bills.find(x => x.id === h.bill_id), who = (day.assignments[b.id] || [])[0];
+  w.hearings.filter(h => h.status !== 'cancelled' && (Date.parse(h.scheduled_at) <= t || due(h) <= stopsOf(wk, week)[1])).forEach(h => { const b = w.bills.find(x => x.id === h.bill_id), who = (day.assignments[b.id] || [])[0];
     if (!SIDES.includes(b.position) || !who || (day.drafts[b.id] || []).some(d => d.committee === h.committee)) return; const back = n => iso(Math.min(due(h), t) - n * HR), ok = (yes.find(a => a.id !== who) || {}).id;
     (day.drafts[b.id] ??= []).push({ ...blank(h, b), id: `was-${h.id}`, status: 'filed', created_at: back(30), submitted_by: who, submitted_at: back(20), approved_by: ok, approved_at: back(10), filed_by: who, filed_at: back(3) }); });
   return goOn(day, w, t);
