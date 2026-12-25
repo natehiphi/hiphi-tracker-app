@@ -101,8 +101,7 @@ const live = () => rows.filter(r => !r.removed_at).sort((a, b) => b.signed_on.lo
 // Undo is there for a moment only. Whoever was removed by mistake comes back from here, with everything their card had: where they met, the days of each step, the yeses
 let seeGone = false;
 const gone = () => { const l = rows.filter(r => r.removed_at).sort((a, b) => String(b.removed_at).localeCompare(String(a.removed_at))); return !l.length ? '' : `<section class="pls-g pls-gone" aria-label="Removed"><button type="button" class="link" ${does('signgone')} aria-expanded="${seeGone}">${seeGone ? 'Hide who you removed' : 'See who you removed'}</button>${seeGone ? `<ul>${l.map(r => `<li class="pls-p"><b>${esc(r.name)}</b><span class="pls-met">${esc(r.met ? `${r.met}, added ${day(r.signed_on)}` : `Added ${day(r.signed_on)}`)}</span><div class="pls-acts"><button type="button" class="btn second small" ${does('signreturn', r.id)} aria-label="${esc(`Bring back: ${r.name}`)}">Bring back</button></div></li>`).join('')}</ul>` : ''}</section>`; };
-/** For the front page: who is waiting for this coordinator, { title, html }, or null for nobody. Two people who tried the app in their first week were told "You are on top of it" while the people they
- *  had signed up had not heard from them (25 December). First names only, as in a message. The first time it is asked it reads the list, and the page is drawn again when it has it */
+/** For the front page: who is waiting for this coordinator, { title, html }, or null for nobody. later: only whom to invite next, which comes after everything else. First names only, as in a message */
 let asking = false;
 /** the day in "Planning evening, Thu, April 16", the first such day from the day they were invited on; '' where the words have none */
 const dayIn = r => { const m = /, [A-Z][a-z]{2}, ([A-Z][a-z]+) (\d{1,2})$/.exec(r.invited_to), i = m ? MONTHS.indexOf(m[1]) : -1; if (i < 0) return ''; const on = y => `${y}-${String(i + 1).padStart(2, '0')}-${m[2].padStart(2, '0')}`, y = +r.invited_on.slice(0, 4); return on(y) < r.invited_on ? on(y + 1) : on(y); };
@@ -113,9 +112,9 @@ const reachable = r => !!(r.phone && (r.ok_call || r.ok_text) || r.email && r.ok
 const few = l => { const n = l.map(first); return n.length > 3 ? `${n.slice(0, 2).join(', ')} and ${n.length - 2} more` : both(n); };
 /** who waits, in the order of the front page: first an aloha, then whether they came, then the next thing to ask them to. at: the group it is about */
 function waiting() { const of = (k, ok) => live().filter(r => groupOf(r) === k && ok(r)), hello = of('new', reachable), see = of('see', past), next = of('next', reachable); return { hello, see, next, at: hello.length ? 'new' : see.length ? 'see' : next.length ? 'next' : '' }; }
-export const waits = () => {
-  if (known !== S.me?.id) { if (!asking) { asking = true; load().then(() => { if (APP.view === 'next-up' && waits()) APP.redraw(); }, e => console.warn('people waiting:', e?.message || e)).finally(() => { asking = false; }); } return null; }
-  const { hello, see, next, at } = waiting(), n = hello.length; if (!at) return null;
+export const waits = later => {
+  if (known !== S.me?.id) { if (!asking) { asking = true; load().then(() => { if (APP.view === 'next-up') APP.redraw(); }, e => console.warn('people waiting:', e?.message || e)).finally(() => { asking = false; }); } return null; }
+  const { hello, see, next, at } = waiting(), n = hello.length; if (!at || (at === 'next') !== !!later) return null;
   if (at === 'next') return { title: 'Who will you invite next?', html: `<p class="nx-try"><button type="button" class="btn main" ${does('signgo')}>See your people</button><span>${esc(first(next[0]))} ${next.length > 1 ? 'and others are' : 'is'} ready to be asked to something.</span></p>` };
   return { title: n ? `Say aloha to ${few(hello)}` : `Did ${few(see)} come?`, html: `<p class="nx-try"><button type="button" class="btn main" ${does('signgo')}>${n ? 'See your people' : 'Write it down'}</button><span>${n ? `${n > 1 ? 'They' : esc(first(hello[0]))} signed up with you and ${n > 1 ? 'have' : 'has'} not been welcomed yet.${see.length ? ` And did ${esc(few(see))} come?` : ''}` : 'You invited them. Whoever came is ready for a next step.'}</span></p>` };
 };

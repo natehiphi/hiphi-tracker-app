@@ -75,8 +75,12 @@ export const toList = () => { if (view() !== 'list') { delete mine().planView; s
 const opened = new Set(); let ask = null, err = null, bring = '', writing = false;      // opened: days that show all they have. ask: the empty day that was pressed. err: what is wrong in the form, { field, text }. bring: a pressed day, while an idea for it is looked for in the list. writing: the pressed day asks for their own words
 /** another month, or another person */
 export const settle = () => { opened.clear(); ask = err = null; bring = ''; writing = false; if (can.signups) people.settle(); };
-/** who is waiting for this person, for the front page (signups.js) */
-export const waits = () => people ? people.waits() : null;
+/** For the front page, in this order: who waits for an aloha or to be asked how it was, what is on today, a month with nothing in it (plan.js says it), whom to invite next */
+export const front = (admin, empty) => people?.waits() || (admin ? null : todays() || empty) || people?.waits(true) || null;
+function todays() {
+  const now = todayIs(), [d, ...rest] = page.picksIn().flatMap(p => of(p.id).filter(d => d.on === now).map(d => ({ ...d, title: p.title }))).sort(inOrder); if (!d) return null;
+  return { title: `Today: ${d.title}`, html: `<p class="nx-try"><button type="button" class="btn main" ${does('plantoday')}>See your calendar</button><span>${esc([hours(d) || 'Any time', d.place].filter(Boolean).join(', ').replace(/^n/, 'N'))}.${rest.length ? ` Also today: ${esc(rest.map(x => x.title).join(', '))}.` : ''}</span></p>` };
+}
 /** in place of the list's own line, while an idea is looked for: which day it is for. A day that was pressed is never typed again */
 export const lead = () => !bring ? '' : `<p class="pl-lead pld-bring" role="status">For <b>${dayName(bring)}</b>: tap an idea, or add your own. <button type="button" class="link" ${does('planbringx')}>Back to the calendar</button></p>`;
 /** plan.js says which pick was pressed or added. True when it was for a pressed day: it is on that day now, and the calendar is open there. One that is picked already is put on the day, and not taken out */
@@ -213,6 +217,7 @@ if (on) Object.assign(APP.verbs, {
   // from another page: the month of this date, and the date open to be changed
   planat: async id => { try { if (!rows.some(r => r.id === id)) await load(); } catch (x) { return APP.trouble(x); } const r = rows.find(x => x.id === id && !x.removed_at); if (!r) return;
     page.at(`${r.on.slice(0, 7)}-01`); mine().planView = 'cal'; ask = null; setForm({ pick: r.pick_id, id }); APP.go('plan'); setTimeout(() => enter('on'), 60); },
+  plantoday: () => { const now = todayIs(); page.at(`${now.slice(0, 7)}-01`); mine().planView = 'cal'; ask = null; saveMine(); APP.go('plan'); setTimeout(() => focus(`[data-day="${now}"]`, sel('planday', now)), 60); },
   planaddon: day => { if (!leave()) return; setForm(null); ask = day; writing = false; page.show(); const q = find('.pld-ask'); if (q) { q.scrollIntoView({ block: 'nearest' }); document.getElementById('pld-q').focus({ preventScroll: true }); } },
   planchoose: (pick, day) => { if (ask && !page.offline()) onDay(pick, day); },
   planbring: day => { ask = null; bring = day; toList(); page.choose(); },

@@ -187,6 +187,8 @@ def waiting(p):
         b.add(name='Nobody Reaches', phone='808-555-0149'); b.add(name='Ana <b>x</b>', phone='808-555-0141', call=True); w = pg.evaluate(W); ok(w['title'] == 'Say aloha to Ana and Kimo' and 'They signed up with you and have not been welcomed yet.' in w['html'], f'{tag}: two', w)
         [b.add(name=f'{n} Test', phone=f'808-555-015{i}', text=True) for i, n in enumerate(('Ben', 'Cora'))]; w = pg.evaluate(W); ok(w['title'] == 'Say aloha to Cora, Ben and 2 more', f'{tag}: four', w)
         while pg.locator('#v-plan .pls-g[aria-label="Welcome these first"] [data-do=signstep]').count(): pg.locator('#v-plan .pls-g[aria-label="Welcome these first"] [data-do=signstep]').first.click(); pg.wait_for_timeout(120)
+        w = pg.evaluate(W); ok(w['title'] == 'Your April is still open' and 'Start with how you’ll get new sign-ups.' in w['html'], f'{tag}: all welcomed, and nothing picked for the month to build', w)
+        pg.evaluate("window.__nextup.APP.go('next-up')"); pg.wait_for_timeout(200); pg.evaluate("window.__nextup.APP.verbs.planbuild()"); pg.wait_for_timeout(400); ok(b.text('#v-plan h1') == 'Get new sign-ups' and 'April' in b.text('#v-plan .pl-lead') and pg.locator('#v-plan .pl-row').count(), f'{tag}: its button opens the list for that month', b.text('#v-plan .pl-lead')); b.pick('G1'); b.people()
         w = pg.evaluate(W); ok(w['title'] == 'Who will you invite next?' and 'and others are ready to be asked to something.' in w['html'] and not re.search(r'\d', re.sub('<[^>]*>', '', w['html'])), f'{tag}: all welcomed: the next thing to ask them, with no number', w)
         # somebody was asked to a day that is over
         store = f"async ([on, to]) => {{ {KEEP} await k.signups.save({{ id: 'sample-person-01' }}, {{ welcomed_on: '2026-03-02', invited_on: on, invited_to: to }}); }}"
@@ -204,6 +206,21 @@ def waiting(p):
     ok(b.by('Kimo Sample')['invited_to'] and w['title'] == 'Who will you invite next?' and len(b.errs) == n, 'waiting: nobody is asked whether they came to a day that is still ahead', [b.by('Kimo Sample'), w, b.errs[n:]])
     pg = b.fresh(WIDE, as_='NT', people=False); pg.evaluate(W); pg.wait_for_timeout(300); ok(pg.evaluate(W) is None, 'waiting: an admin who signed nobody up is told nothing', pg.evaluate(W))
     b.done('waiting')
+
+@test
+def today(p):
+    """something of theirs is on today: what, when and where, before the empty month and after the people who wait"""
+    b = B(p); W = "() => window.__nextup.APP.views.plan.waits()"
+    for size in (PHONE, WIDE):
+        pg = b.fresh(size, people=False); tag = f'today {size[0]}'; b.press('#v-plan [data-do=planmonth][data-a="-1"]', 300); [b.pick(i) for i in ('G1', 'G2')]; b.press('#v-plan [data-do=planview][data-a=cal]', 250)
+        def put(n, at='', where=''): b.press('#v-plan [data-do=planday][data-a="2026-03-16"]', 250) if not pg.locator('#v-plan [data-do=planaddon]:visible').count() else b.press('#v-plan [data-do=planaddon]', 250); pg.locator('.pld-choose button').nth(n).click(); pg.wait_for_timeout(250); pg.fill('#pld-from', at); pg.fill('#pld-place', where); b.press('#v-plan [data-do=plandatesave]', 300)
+        put(0, '12:00', 'Sample library'); w = pg.evaluate(W); ok(w['title'] == 'Say aloha to Kimo', f'{tag}: people first', w)
+        b.people(); b.step('Kimo Sample'); w = pg.evaluate(W); ok(w['title'] == 'Today: Speak at a library book club' and 'Noon, Sample library.' in w['html'] and 'Also' not in w['html'], f'{tag}: then what is on today, when and where', w)
+        b.press('#v-plan [data-do=planview][data-a=cal]', 250); put(1); w = pg.evaluate(W); ok('Noon, Sample library. Also today: Ask a canoe club for ten minutes.' in w['html'] or w['title'] == 'Today: Ask a canoe club for ten minutes' and 'Any time.' in w['html'], f'{tag}: two of them', w)
+        b.reload(False); pg.evaluate("window.__nextup.APP.go('next-up')"); pg.evaluate(W); pg.wait_for_timeout(500); ok((pg.evaluate(W) or {}).get('title', '').startswith('Today: '), f'{tag}: before My Plan was opened today'); pg.evaluate("window.__nextup.APP.verbs.plantoday()"); pg.wait_for_timeout(500)
+        ok(b.text('#v-plan h1') == 'March calendar' and pg.evaluate("() => { const e = document.activeElement, r = e.getBoundingClientRect(); return (e.dataset.day || e.dataset.a) === '2026-03-16' && r.top >= 0 && r.bottom <= innerHeight; }"), f'{tag}: its button opens the calendar at today', b.focus())
+    pg = b.fresh(WIDE, as_='NT', people=False); pg.evaluate(W); pg.wait_for_timeout(400); ok(pg.evaluate(W) is None, 'today: an admin with an empty month is told nothing', pg.evaluate(W))
+    b.done('today')
 
 @test
 def to_what(p):
@@ -324,6 +341,7 @@ def real(p):
         t = P.Live(p, db, size); pg = t.pg; tag = f'real {size[0]}'; pg.on('request', lambda r: asked.append(r.url)); t.again(); t.pick('G1')
         s = [' '.join(x.split()) for x in pg.locator('#v-plan .pld-switch button').all_inner_texts()]; ok(s == ['List', 'Calendar'] and not pg.locator('#v-plan [data-do=signadd], #v-plan [data-do=planview][data-a=people]').count(), f'{tag}: List and Calendar, and no list of people', s)
         pg.evaluate("async () => { const { mine, saveMine } = await import('./nextup/keep.js'); mine().planView = 'people'; saveMine(); }"); t.again(); ok(pg.locator('#v-plan [data-do=planpick]').count() and 'People you signed up' not in t.text('#v-plan'), f'{tag}: a device that remembers that page from the practice copy opens the list')
+        n = len(asked); w = pg.evaluate("() => { const { APP } = window.__nextup; APP.go('next-up'); return APP.views.plan.waits(); }"); pg.wait_for_timeout(300); ok(w is None and not [u for u in asked[n:] if '/plan_' in u], f'{tag}: the front page asks My Plan for nothing', [w, asked[n:]])
         got = [u for u in asked if re.search(r'signups|sign_ups', u)]; ok(asked and not got, f'{tag}: neither signups.js nor signups.css is asked for', got)
         t.done(tag)
 

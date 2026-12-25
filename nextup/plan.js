@@ -244,8 +244,19 @@ function set(el, html) {
   if (f) { const t = $$('button, input, select, h1', el).find(x => sign(x) === f); if (t) { t.focus({ preventScroll: true }); if (at && t.type === 'text') t.setSelectionRange(...at); } }
 }
 const wait = () => state === 'failed' ? `<h1 class="d" tabindex="-1">Your plan could not be read.</h1><p class="pl-lead">Nothing in it is lost. The rest of Next Up works as always.</p><div class="pl-foot"><button type="button" class="btn main" ${does('planagain')}>Try again</button></div>` : '<h1 class="d" tabindex="-1">My Plan</h1><p class="pl-lead pl-wait" role="status">Getting your plan</p>';
+const begin = () => { whose = S.me?.id; plan = month = null; state = 'none'; pos = 0; ownFor = {}; settle(); };
+/** For the front page (next.js asks, at each drawing): the one thing of My Plan that waits for this person, { title, html }, or null. The first people to try it read "You are on top of it" while
+ *  somebody waited for an aloha, or a month stood empty (25 December). The first time, it reads the plan and then has the front page drawn again. An admin is told of their people only: the empty
+ *  month of somebody who is trying the page out is no job */
+let fronting = false;
+const front = () => {
+  if (!can.planFront || !hasPlan()) return null; if (whose !== S.me.id) begin();
+  if (!plan) { if (!fronting) { fronting = true; load(true).finally(() => { fronting = false; if (plan && APP.view === 'next-up' && front()) APP.redraw(); }); } return null; }
+  const m = monthToBuild(), of = MONTHS[+m.slice(5, 7) - 1];
+  return D.front?.(S.me.is_admin, plan.rows.some(r => r.month === m && picked(r)) ? null : { title: `Your ${of} is still open`, html: `<p class="nx-try"><button type="button" class="btn main" ${does('planbuild')}>Build your ${of}</button><span>Start with how you’ll get new sign-ups.</span></p>` }) || null;
+};
 function draw(el) {
-  if (whose !== S.me?.id) { whose = S.me?.id; plan = month = null; state = 'none'; pos = 0; ownFor = {}; settle(); }
+  if (whose !== S.me?.id) begin();
   if (state === 'none') load(); else if (state === 'ready' && Date.now() - readAt > 6e4 && !going.size) load(true);      // somebody with two devices sees the other one's picks
   if (!$('.pl', el)) { el.innerHTML = '<div class="pl"><div class="side pl-rail"></div><section class="fld pl-main"><div class="g"></div><div class="in"></div></section><aside class="pl-side" aria-label="Your month so far"></aside></div><div class="pl-bar"></div>'; }
   const ready = state === 'ready', cal = ready && D.view() !== 'list', main = $('.pl-main', el).classList; el.classList.toggle('pl-off', !ready); main.toggle('done', ready && !cal && pos === END); main.toggle('pld-main', cal); TONE.forEach((t, i) => main.toggle(t, !cal && i === pos));
@@ -319,6 +330,7 @@ Object.assign(APP.verbs, {
   planprint: () => { print(); window.print(); },
   plancopy: async () => { try { await navigator.clipboard.writeText(text()); APP.tell('Copied'); } catch { paper = true; show(); const t = $('#pl-text'); if (t) { t.focus(); t.select(); } APP.tell('Your plan is selected. Copy it now'); } },
   planagain: () => { state = 'none'; show(); },
+  planbuild: () => { D.toList(); forDates.at(monthToBuild()); APP.go('plan'); },
 });
 // A number is saved when the person stops typing, or leaves the box. Its words stand beside the stage as they are typed.
 document.addEventListener('input', ev => { const e = ev.target; if (e.dataset?.plan === 'fix' && fixes()[fix]) { fixes()[fix].title = e.value; saveMine(); unwait(); } if (e.dataset?.plan !== 'number' || !plan) return; const r = rowOf(e.dataset.a); if (!r) return; const o = over(), k = numberKey(r); if (!o[k]) { o[k] = [r.amount || '']; saveMine(); } r.amount = e.value; $$('#v-plan [data-number]').filter(x => x.dataset.number === e.dataset.a).forEach(x => { x.textContent = times(e.value); }); later(r); });
@@ -339,4 +351,4 @@ const forDates = { month: () => month, show, picks: () => STAGES.flatMap(s => ch
   // once the pick itself is saved, the id it is saved under. Another device may have picked the same idea first; or the pick was lost here, and picked again since
   saved: async (id, idea, m) => { if (!plan) return id; const r = rowBy(id) || idea && plan.rows.find(r => r.idea_id === idea && r.month === m); if (r) await going.get(r); if (!r || !was.get(r)) throw new Error('its pick is not saved'); return r.id; },
   at: m => { if (whose !== S.me?.id) { whose = S.me?.id; plan = null; state = 'none'; pos = 0; ownFor = {}; } if (state === 'ready') flushAll(); month = mine().planMonth = m; saveMine(); if (state === 'ready') settle(); } };
-APP.views.plan = { draw, scroller, waits: () => hasPlan() && D.waits?.() || null, again: () => state === 'ready' ? load(true, true) : true };
+APP.views.plan = { draw, scroller, waits: front, again: () => state === 'ready' ? load(true, true) : true };
