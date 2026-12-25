@@ -10,6 +10,8 @@ import { APP } from './app.js';
 import { PAGE as P } from './page.js';
 import { road, voteSay } from './road.js';
 import { can } from './can.js';
+import { pathFull } from './path.js';
+import { soon } from './soon.js';
 
 const { esc, does, line, nb } = K;
 const big = s => s.charAt(0).toUpperCase() + s.slice(1), cm = c => M.committee(c), who = p => p === M.me() ? 'You' : p;
@@ -146,7 +148,8 @@ function votes(n, b) {
 }
 
 // ---------- beside it: the team, the letters, who introduced it ----------
-function side(n, b) {
+const teamOf = n => `<section class="bp-team"><h2 class="pg-h">The team</h2>${K.talkOf(n)}${K.sayBox(n)}</section>`;
+function testOf(n, b) {
   const j = M.job(n), now = j && !M.asking(j) && j.kind !== 'position' && j.d ? j : null, past = K.pastOf(b), ch = now && M.changes(now);
   const this_ = past.filter(p => p[4] || +p[1] >= M.state().year), old = past.filter(p => !this_.includes(p));
   const one = p => K.sheet(K.letterKey(n, p), p[4] ? 'Filed today' : p[5] || p[1], cm(p[0]).name, `${p[3] ? p[3] + ', ' : ''}${who(p[2])}`);
@@ -154,10 +157,22 @@ function side(n, b) {
   const next = !to ? '' : can.early ? `<button type="button" class="p-one-said" ${does('leaf', 'early', n)}><span>${b.early ? 'Draft saved' : 'Start it'}</span> <b>Next testimony</b> <span>${esc(to)}</span>${line('next', 24)}</button>` : `<p class="bp-later"><b>Next testimony:</b> ${esc(to)}. Made when a hearing is set.</p>`;
   const cur = now ? K.sheet(n + '|now', K.band(now).text.replace(/\.$/, '').replace(new RegExp(`^${M.me()}\\b`), 'You'), 'The testimony now', '') : '';
   const diff = ch ? `<button type="button" class="bp-diff" ${does('bp-changes', n, now.id)}>${esc(ch.by)} changed ${ch.n} ${ch.n === 1 ? 'paragraph' : 'paragraphs'}. <b>Show changes</b></button>` : '';
+  return `<section class="bp-test"><h2 class="pg-h">Testimony</h2>${M.wentWithout(n).slice(0, 3).map(x => `<p class="bp-none">No testimony went in for this hearing: ${esc(cm(x.code).full)}, ${esc(M.date(x.at))}.</p>`).join('')}${cur || next || past.length ? `${cur || next || this_.length ? `<div class="p-said-list">${cur}${diff}${this_.map(one).join('')}${next}</div>` : ''}${old.length ? `<h3>Earlier years</h3><div class="p-said-list">${old.map(one).join('')}</div>` : ''}` : '<p class="bp-none">No testimony on this bill yet.</p>'}</section>`;
+}
+function fromOf(n, b) {
   const from = b.from.map(id => M.legislator(id)).filter(Boolean), names = from.length ? '' : b.introducers.join(', '), fk = `from:${n}`;
-  return `<section class="bp-team"><h2 class="pg-h">The team</h2>${K.talkOf(n)}${K.sayBox(n)}</section>
-    <section class="bp-test"><h2 class="pg-h">Testimony</h2>${M.wentWithout(n).slice(0, 3).map(x => `<p class="bp-none">No testimony went in for this hearing: ${esc(cm(x.code).full)}, ${esc(M.date(x.at))}.</p>`).join('')}${cur || next || past.length ? `${cur || next || this_.length ? `<div class="p-said-list">${cur}${diff}${this_.map(one).join('')}${next}</div>` : ''}${old.length ? `<h3>Earlier years</h3><div class="p-said-list">${old.map(one).join('')}</div>` : ''}` : '<p class="bp-none">No testimony on this bill yet.</p>'}</section>
-    ${from.length || names ? `<section class="bp-from"><h2 class="pg-h">Introduced by</h2>${from.length ? `<div class="p-said-list">${some(fk, from, 4).map(l => `<button type="button" class="p-one-said" ${does('leaf', 'legislator', l.id)}><span></span><b>${esc(l.name)}</b> <span></span>${line('next', 24)}</button>`).join('')}</div>${moreBtn(fk, from.length, 4)}` : `<p class="bp-none">${esc(names)}</p>`}</section>` : ''}`;
+  return `${from.length || names ? `<section class="bp-from"><h2 class="pg-h">Introduced by</h2>${from.length ? `<div class="p-said-list">${some(fk, from, 4).map(l => `<button type="button" class="p-one-said" ${does('leaf', 'legislator', l.id)}><span></span><b>${esc(l.name)}</b> <span></span>${line('next', 24)}</button>`).join('')}</div>${moreBtn(fk, from.length, 4)}` : `<p class="bp-none">${esc(names)}</p>`}</section>` : ''}`;
+}
+const side = (n, b) => `${teamOf(n)}\n    ${testOf(n, b)}\n    ${fromOf(n, b)}`;
+
+// The page under its head, in the order the work needs it (R-438). While a hearing is posted and we have a side, what goes into the testimony
+// stands first; otherwise what to say comes first and the testimony already filed comes after the road.
+function inOrder(n, b) {
+  const live = b.stage !== 'stopped', say = live ? K.sayIt(n, '<h2 class="pg-h">Talking points</h2>') : '', who = votes(n, b);
+  const tail = first => `<div class="pg-two bp-low"><div class="bp-main">${first}${foot(n, b)}</div><aside class="bp-side">${fromOf(n, b)}</aside></div>`;
+  if (live && b.stage !== 'law' && b.position && b.position !== 'm' && M.hearingsOf(n).length) return `<div class="bp-pair bp-low"><div class="bp-side">${testOf(n, b)}</div><div class="bp-main">${say}</div></div>
+    <div class="bp-next bp-low"><div class="bp-side">${teamOf(n)}</div><div class="bp-main">${who}</div></div>${roadOf(n, b)}${tail('')}`;
+  return `<div class="pg-two bp-low"><div class="bp-main">${say}${who}</div><aside class="bp-side">${teamOf(n)}</aside></div>${roadOf(n, b)}${tail(`<div class="bp-side">${testOf(n, b)}</div>`)}`;
 }
 
 function history(n, b) {
@@ -191,8 +206,8 @@ APP.views.bill = { draw(el) {
   // On the phone what to do stands straight under the name; the rest about the bill comes after it.
   const all = head(n, b, { side: siding, lead: picking, free: inField }), cutAt = all.indexOf('</div>') + 6, top = all.slice(0, cutAt), rest = all.slice(cutAt);
   const tracked = was === 'new:' + n; was = n;
-  P.draw(el, P.back('Bills') + P.link() + (live ? tell(n) : ''), `<div class="pg-two bp-top"><div class="bp-head">${top}${APP.phone.matches ? `</div>${withWord(move(n, b), ourWord(n, b))}<div class="bp-head">` : ''}${rest}${siding || picking ? `<div class="bp-pick">${K.choices(n, siding, picking)}</div>` : ''}${K.publicLine?.(n) || ''}<p class="bp-about">${b.about ? esc(b.about) + ' ' : ''}${text(b.raw)}</p></div>${APP.phone.matches ? '' : withWord(move(n, b), ourWord(n, b))}</div>
-    ${roadOf(n, b)}<div class="pg-two bp-low"><div class="bp-main">${live ? K.sayIt(n, '<h2 class="pg-h">Talking points</h2>') : ''}${votes(n, b)}${foot(n, b)}</div><aside class="bp-side">${side(n, b)}</aside></div>`);
+  P.draw(el, P.back('Bills') + P.link() + (live ? tell(n) : ''), `<div class="pg-two bp-top"><div class="bp-head">${top}${APP.phone.matches ? `</div>${withWord(move(n, b), ourWord(n, b))}${pathFull(n)}<div class="bp-head">` : ''}${rest}${siding || picking ? `<div class="bp-pick">${K.choices(n, siding, picking)}</div>` : ''}${K.publicLine?.(n) || ''}<p class="bp-about">${b.about ? esc(b.about) + ' ' : ''}${text(b.raw)}</p></div>${APP.phone.matches ? '' : withWord(move(n, b), ourWord(n, b))}</div>
+    ${APP.phone.matches ? '' : pathFull(n)}${soon.order ? inOrder(n, b) : `${roadOf(n, b)}<div class="pg-two bp-low"><div class="bp-main">${live ? K.sayIt(n, '<h2 class="pg-h">Talking points</h2>') : ''}${votes(n, b)}${foot(n, b)}</div><aside class="bp-side">${side(n, b)}</aside></div>`}`);
   K.foldTitle(el, n);
   // Opened from a link: the keyboard starts in the page, so it scrolls at once.
   if (!el.hidden && !APP.leafOpen && was !== opened && document.activeElement === document.body) { const h = el.querySelector('h1'); if (h) { h.tabIndex = -1; h.focus({ preventScroll: true }); } } opened = n;

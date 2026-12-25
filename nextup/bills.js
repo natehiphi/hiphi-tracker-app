@@ -4,6 +4,8 @@
 import * as M from './m.js';
 import { KIT as K } from './kit.js';
 import { APP } from './app.js';
+import { pathLine } from './path.js';
+import { soon } from './soon.js';
 
 const { esc, does } = K, $$ = (s, r) => [...r.querySelectorAll(s)];
 const SHOWN = 60, FOLD = 8, full = new Set(), flip = new Set();   // flip: the people whose line was pressed
@@ -33,13 +35,15 @@ const strip = sc => {
 const led = b => esc(M.leadSays(b)).replace(/ (leads?)$/, '&nbsp;$1'), same = (j, b) => j && b.leads.length && b.leads.every(p => M.has(j, p));
 // Where the testimony stands and by when: always the day it is due, never the hearing's own time without the word Hearing.
 const letterOf = j => !j || M.asking(j) ? 'Testimony filed' : `${M.has(j) ? 'You' : esc(M.holder(j) || 'No lead')}, ${FOR[j.kind]} ${nb(M.byWords(j))}`;
-const row = (b, mark, bold, more) => `<button type="button" class="bd-one ${mark}" ${opens(b.number)}><i></i><span class="bd-nm"><b>${whole(b.name)}</b>, ${K.num(b.number, 1)}</span>${bold || more ? `<span class="bd-say">${bold ? `<b>${bold}</b> ` : ''}${more ? `<span>${more}</span>` : ''}</span>` : ''}</button>`;
+// Where it is on the way through the session, on every live bill's row. It says the vote and the talks, so the other words for them go.
+const along = b => b.stage === 'stopped' ? '' : pathLine(b.number), saidByPath = b => soon.path && !b.unknown && /^(floor|final|governor|law)$/.test(b.stage);
+const row = (b, mark, bold, more) => `<button type="button" class="bd-one ${mark}" ${opens(b.number)}><i></i><span class="bd-nm"><b>${whole(b.name)}</b>, ${K.num(b.number, 1)}</span>${bold || more ? `<span class="bd-say">${bold ? `<b>${bold}</b> ` : ''}${more ? `<span>${more}</span>` : ''}</span>` : ''}${along(b)}</button>`;
 const against = b => b.position < 0 ? 'We oppose it' : '', say = (...l) => l.filter(Boolean).join('. ');
 // Bold is the testimony when it is due today, and the hearing on every other day, so the two are never mistaken for each other.
 const urgent = j => j && !M.asking(j) && M.dayOf(M.due(j).t) <= 0, withWho = j => !j || M.asking(j) ? 'Filed' : j.kind === 'position' ? 'No position yet' : M.has(j) ? 'With you' : M.holder(j) ? `With ${esc(M.holder(j))}` : 'With nobody';
 const jobOf = n => { const j = M.job(n); return j && !j.soon && j.kind !== 'no' ? j : null; };
 function heard(b, all) {
-  if (b.stage === 'final') return row(b, markOf(b.number), 'In conference', say(against(b), all && led(b)));
+  if (b.stage === 'final') return row(b, markOf(b.number), saidByPath(b) ? '' : 'In conference', say(against(b), all && led(b)));
   const j = jobOf(b.number), at = M.hearingsOf(b.number)[0], more = /lateral/.test(gate) && b.path.length === 2, dk = M.gates().find(g => /decking/.test(g.id));
   const h = at ? `Hearing ${nb(M.when(at.at) + (more ? ',' : ''))}${more && dk ? ` then one more ${nb('by ' + M.date(dk.t))}` : ''}` : 'Hearing set', lead = all && !same(j, b) && led(b);
   return urgent(j) ? row(b, markOf(b.number), letterOf(j), say(h, against(b), lead)) : row(b, markOf(b.number), h, say(withWho(j), against(b), lead));
@@ -50,7 +54,7 @@ function past(b, all) {
   if (urgent(j)) return row(b, markOf(b.number), letterOf(j), say(hear, against(b), all && led(b)));
   const by = M.askDay(b.number), ask = b.stage === 'second' && !h && by != null && b.position != null && b.position >= 0 && !b.promised && !b.asked && !b.refused;
   const words = b.stage === 'final' ? 'In conference' : b.stage === 'floor' ? `Waiting for the full ${esc(b.chamber)} vote` : h ? hear : b.position < 0 ? '' : b.promised ? 'Hearing promised' : b.refused ? esc(M.askSays(b)) : b.asked ? 'Asked for its last hearing' : ask ? `${all ? esc(M.askerTo(b)) : 'Ask'} for its last hearing ${nb('by ' + M.date(by))}` : 'No hearing yet';
-  return row(b, markOf(b.number), words, say(h && withWho(j), against(b), all && !ask && !(h && same(j, b)) && led(b)));
+  return row(b, markOf(b.number), saidByPath(b) && words !== hear ? '' : words, say(h && withWho(j), against(b), all && !ask && !(h && same(j, b)) && led(b)));
 }
 // Heard, and no vote is recorded: the leads ask for one, or it stops like a bill that was never heard.
 const unvoted = (b, x, all) => { const done = x && x.done; return row(b, markOf(b.number), done === 'refused' ? esc(M.askSays(b)) : done === 'promised' ? 'Vote promised' : done ? 'Asked for a vote' : x ? `Ask for a vote ${nb('by ' + M.when(x.by))}` : 'No vote yet', say(b.heard ? `Heard ${nb(M.date(b.heard.at))}, no vote recorded` : 'No vote recorded', all && led(b))); };
@@ -100,8 +104,10 @@ function line(b, own, fol, tag, head) {
   const h = M.hearingsOf(n)[0], ask = a.needs ? M.askDay(n) : null;
   const hear = w.tone === 'stopped' ? '' : h ? `Hearing <b>${esc(M.when(h.at))}</b>` : a.promised ? (a.promised.includes(' for ') ? `Promised for <b>${esc(a.promised.split(' for ')[1])}</b>` : 'Hearing promised') : (b.refused || b.asked) && a.needs ? !fol && j && j.kind === 'no' ? '' : `${esc(M.askSays(b))}, <span class="nb">stops <b>${esc(a.needs)}</b></span>` : a.heard && b.heard ? `Heard <b>${esc(M.date(b.heard.at))}</b>, no vote yet` : a.needs && !(!fol && j && M.dayOf(M.due(j).t) === M.dayOf(b.needs)) ? !fol && !j && !b.asked && ask != null ? `${own || M.people().includes(head) ? 'Ask' : esc(M.askerTo(b))} ${M.lost(n) ? 'for a new one ' : ''}<b>by ${esc(M.date(ask))}</b>` : `Needs a ${M.lost(n) ? 'new one' : 'hearing'} <b>by ${esc(a.needs)}</b>` : '';
   const name = `<i></i><span class="ln-nm">${head && M.slug(head) === M.slug(b.name) ? `<b>${esc(n)}</b>` : `<b>${whole(b.name)}</b>, ${K.num(n, 1)}`}${tag ? `<span class="ln-iss">${esc(tag)}</span>` : ''}</span>`;
-  if (fol) return `<button type="button" class="ln ${t}" ${opens(n)}>${name} <span class="ln-who wide${hear ? '' : ' all'}">${who}</span> ${hear ? `<span class="ln-hear">${hear}</span>` : ''}</button>`;
-  return `<button type="button" class="ln ${t}" ${opens(n)}>${name} <span class="ln-job"><span class="ln-who${j && !d ? '' : hear ? ' wide' : ' wide all'}">${who}</span> ${j && !d ? `<span class="ln-due">${j.kind === 'no' ? 'stops' : j.kind === 'check' ? 'heard' : j.kind === 'late' ? 'until' : 'by'} <b>${esc(M.when(M.seen(j)))}</b></span> ` : ''}</span>${hear ? `<span class="ln-hear${j ? ' then' : ''}">${hear}</span>` : ''}</button>`;
+  // The path's own words say where it is, so the line does not say it a second time.
+  const at = !fol && saidByPath(b) && (who === esc(a.where) || who === 'It is law') ? '' : who, path = along(b);
+  if (fol) return `<button type="button" class="ln ${t}" ${opens(n)}>${name} <span class="ln-who wide${hear ? '' : ' all'}">${who}</span> ${hear ? `<span class="ln-hear">${hear}</span>` : ''}${path}</button>`;
+  return `<button type="button" class="ln ${t}" ${opens(n)}>${name} <span class="ln-job">${at ? `<span class="ln-who${j && !d ? '' : hear ? ' wide' : ' wide all'}">${at}</span>` : ''} ${j && !d ? `<span class="ln-due">${j.kind === 'no' ? 'stops' : j.kind === 'check' ? 'heard' : j.kind === 'late' ? 'until' : 'by'} <b>${esc(M.when(M.seen(j)))}</b></span> ` : ''}</span>${hear ? `<span class="ln-hear${j ? ' then' : ''}">${hear}</span>` : ''}${path}</button>`;
 }
 const label = (t, sub, more, page) => `<div class="lab"><h2>${page ? `<button type="button" class="bl-page" ${does('page', 'issue', page)}>${whole(t)}${K.line('next', 20)}</button>` : whole(t)}</h2>${sub ? `<p>${esc(up(sub))}</p>` : ''}${more || ''}</div>`;
 const list = (title, bills, sub, more, own, fol, page, name, most, tag) => `<section class="bl-line bl-list" data-list="${esc(name || title)}">${label(title, sub, more, page)}<div class="bl-lines">${cut(inOrder(bills), name || title, b => line(b, own, fol, tag && tag(b), title), most)}</div></section>`;

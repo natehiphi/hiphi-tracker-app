@@ -169,3 +169,14 @@
 .bp-word p{font-size:16px;line-height:23px}
 .bp-word .soft button{min-height:44px;font-size:15px;font-weight:650;text-decoration:underline;text-underline-offset:5px;text-decoration-thickness:2px}
 .bp-word .nx-none input{display:block;width:100%;min-height:48px;margin:var(--s2) 0 var(--s3);padding:0 var(--s3);font:inherit;font-size:16px;border:2px solid var(--ink);border-radius:var(--s2);background:#fff;color:var(--ink)}
+
+/* The order the work needs (billpage.js inOrder): testimony beside what to say while a hearing is posted, then the team beside who decides. */
+#v-bill{
+.bp-pair,.bp-next{display:grid;gap:var(--s6) var(--s7);grid-template-columns:repeat(2,minmax(0,1fr));align-items:start}
+.bp-next{grid-template-columns:minmax(0,2fr) minmax(0,3fr)}
+.bp-next>.bp-main:empty,.bp-pair>.bp-main:empty{display:none}
+.bp-pair .p-points{margin-top:0}
+.bp-main>.bp-side:first-child{margin-bottom:var(--s6)}
+.bp-side:empty{display:none}
+}
+@media (max-width:999px){#v-bill{.bp-pair,.bp-next{grid-template-columns:minmax(0,1fr);gap:var(--s6)}}}

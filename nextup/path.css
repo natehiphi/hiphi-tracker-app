@@ -1,1 +1,49 @@
-/* nextup/path.js (R-438, 25 Dec 2026) */
+/* A bill's way through the session (path.js). Ocean blue is where it is (the Capitol's), a green tick is behind it, grey is still to come. */
+.pa-full{list-style:none;margin:var(--s6) 0 0;padding:0;display:flex;align-items:flex-start;line-height:20px;font-size:var(--t1)}
+.pa-full li{position:relative;flex:1 1 0;min-width:0;padding:34px var(--s3) 0 0}
+.pa-full li.now,.pa-full li.stopped{flex-grow:2}
+/* the line runs from each mark to the next, green where it has been travelled */
+.pa-full li:not(:last-child)::after{content:"";position:absolute;top:11px;left:30px;right:6px;height:3px;border-radius:2px;background:var(--line)}
+.pa-full li.done::after{background:var(--leaf)}
+.pa-full i{position:absolute;top:2px;left:2px;width:20px;height:20px;border-radius:50%;display:grid;place-items:center;box-shadow:inset 0 0 0 2px color-mix(in oklab,var(--quiet) 55%,#fff)}
+.pa-full li.done i{background:var(--leaf);box-shadow:none;color:#fff}
+.pa-full li.done i svg{width:13px;height:13px;color:#fff}
+.pa-full li.now i{top:0;left:0;width:24px;height:24px;background:var(--sea);box-shadow:0 0 0 4px var(--shore)}
+.pa-full li.stopped i{top:0;left:0;width:24px;height:24px;border-radius:var(--s1);background:var(--ink);box-shadow:none}
+.pa-full li.after i{box-shadow:inset 0 0 0 2px var(--line)}
+.pa-name{font-weight:650}
+.pa-full li.ahead,.pa-full li.after{color:var(--quiet)}
+.pa-full li.after .pa-name{font-weight:500}
+.pa-full li.now{color:var(--sea)}
+.pa-full li.now .pa-name,.pa-full li.stopped .pa-name{font-size:var(--t3);line-height:1.25;font-weight:700;margin-bottom:2px}
+.pa-full li.now .pa-say,.pa-full li.stopped .pa-say{font-size:var(--t2);line-height:1.35}
+@media (max-width:999px){
+  /* on the phone the line runs down: one row a stop, and only the one it is at is spelled out */
+  .pa-full{flex-direction:column;align-items:stretch;margin:0;font-size:15px}
+  .pa-full li,.pa-full li.now,.pa-full li.stopped{flex:0 0 auto;display:flex;flex-wrap:wrap;justify-content:space-between;column-gap:var(--s3);padding:0 0 2px 34px;min-height:22px}
+  .pa-full li:not(:last-child)::after{top:23px;bottom:-1px;left:11px;right:auto;width:2px;height:auto}
+  .pa-full li.now:not(:last-child)::after,.pa-full li.stopped:not(:last-child)::after{top:28px}
+  .pa-full i{top:3px;left:3px;width:18px;height:18px}
+  .pa-full li.now i,.pa-full li.stopped i{top:2px;left:2px;width:20px;height:20px}
+  .pa-full li.now,.pa-full li.stopped{display:block;padding-bottom:var(--s1)}
+  .pa-full li.now .pa-say{display:inline-block;margin-right:var(--s4)}
+  .pa-full li.now .pa-name,.pa-full li.stopped .pa-name{font-size:17px}
+  .pa-full li.now .pa-say,.pa-full li.stopped .pa-say{font-size:15px;line-height:20px}
+}
+
+/* the small one: marks, then the words */
+.pa-line{display:flex;align-items:center;flex-wrap:wrap;gap:2px var(--s2);font-size:var(--t1);line-height:20px;text-align:left}
+.pa-marks{display:flex;align-items:center;flex:none}
+.pa-marks b{display:block;width:7px;height:7px;border-radius:50%;box-shadow:inset 0 0 0 1.5px color-mix(in oklab,var(--quiet) 60%,#fff);background:#fff}
+.pa-marks b+b{margin-left:4px;position:relative}
+.pa-marks b+b::before{content:"";position:absolute;right:100%;top:50%;margin-top:-1px;width:4px;height:2px;background:color-mix(in oklab,var(--quiet) 30%,#fff)}
+.pa-marks b.done{background:var(--leaf);box-shadow:none}
+.pa-marks b.now{width:11px;height:11px;background:var(--sea);box-shadow:0 0 0 1.5px #fff}
+.pa-marks b.stopped{width:9px;height:9px;border-radius:2px;background:var(--ink);box-shadow:none}
+.pa-marks b.after{box-shadow:inset 0 0 0 1.5px var(--line)}
+/* in a list it is the row's second line; in the panel it stands over everything else */
+.ln>.pa-line{grid-column:2/-1;font-size:var(--t1);color:var(--quiet)}
+.bd-one>.pa-line{margin-top:2px}
+/* a white tab, so the marks read the same on every colour; the panel's older strip of chambers would say it twice, so it goes (A-14) */
+#leaf .leaf-body .pa-line{justify-self:start;align-self:flex-start;background:var(--white);color:var(--ink);font-weight:650;padding:var(--s2) var(--s3);border-radius:0 var(--r3) var(--r3) 0}
+#leaf .leaf-body:has(.pa-line) .p-way{display:none}
