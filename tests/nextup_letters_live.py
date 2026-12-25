@@ -1,21 +1,12 @@
 # Next Up LIVE (R-438): a testimony's words, read, remarked on and approved inside Next Up on the real path. The fake Supabase, with letter-text answered here. No request reaches a real host.
-# The switch can.words is turned on by serving a changed nextup/can.js. PATCH: the lines of next.js and places.js that another build still has to change; each is applied only while the file has the old line.
+# The switch can.words is turned on by serving a changed nextup/can.js.
 #   python3 tests/nextup_letters_live.py [base] [--only=name,name] [--shots=dir]     base defaults to http://127.0.0.1:8833
 import sys, json, pathlib
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import nextup_live as L
 from nextup_live import sync_playwright, ok, quiet, lead, by, fresh, hearing, draft, after, signs, key, res, ONLY
 
-PATCH = {
-    'can.js': [('words: DEMO,', 'words: true,')],
-    'next.js': [("(k.out === 'letter' && !can.words && !j.doc)", "(k.out === 'letter' && !M.DEMO && !j.doc)"),
-                ("phone.matches && can.words && !j.nodoc", "phone.matches && can.words && !/k-doc/.test(page) && !j.nodoc")],
-    'places.js': [("text = can.words ? M.wentIn(p) || M.template(b) : null", "text = can.words ? (M.DEMO ? M.wentIn(p) || M.template(b) : M.wentIn(p)) : null"),
-                  ("""<div class="paper p-letter"><div class="p-reuse">${choose ?""", """<div class="paper p-letter"><div class="p-reuse">${!M.DEMO ? `<button type="button" class="btn main" ${does('copy', text.join('\\n\\n'))}>Copy the words<i></i></button>` : choose ?"""),
-                  ("""` : `<div class="p-pretend"><dl>${facts""", """` : `${M.wentState(p) === 'getting' ? '<p class="p-none" role="status">Getting the words</p>' : M.wentState(p) === 'failed' ? '<p class="p-none" role="status">The words could not be read just now.</p>' : ''}<div class="p-pretend"><dl>${facts"""),
-                  ("copy(t, 'paragraph ' + (i + 1))}</div>`).join('')}</div>`", "copy(t, 'paragraph ' + (i + 1))}</div>`).join('')}${ways ? `<div class=\"acts\">${ways}</div>` : ''}</div>`"),
-                  ("${ways ? `<div class=\"acts\">${ways}</div>` : text ? '' :", "${text ? '' : ways ? `<div class=\"acts\">${ways}</div>` :")],
-}
+PATCH = {'can.js': [('words: DEMO,', 'words: true,')]}
 def change(route):
     name = route.request.url.split('?')[0].rsplit('/', 1)[1]; r = route.fetch(); s = r.text()
     for old, new in PATCH[name]: s = s.replace(old, new)
@@ -155,6 +146,24 @@ def filed_testimony(p):
         a = t.pg.locator(f'#leaf a[href="{d["doc_url"]}"]'); a.scroll_into_view_if_needed(); t.shot(f'filed-{mode}-link')
         ok(t.pg.evaluate("h => { const a = document.querySelector(`#leaf a[href=\"${h}\"]`), r = a.getBoundingClientRect(); return a.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)); }", d['doc_url']), f'filed {mode}: the Doc link can be pressed')
         ok(a.count() == 1, f'filed {mode}: the Doc link'); t.done(f'filed {mode}')
+
+@test
+def your_own(p):
+    """approving your own (allowed close to the deadline): the words are shown before the yes, and when they cannot be read it goes as before"""
+    for name, w, h, mode in (('laptop', 1280, 860, 'ok'), ('phone', 375, 812, 'ok'), ('down', 1280, 860, 'down')):
+        def setup(rec):
+            quiet(rec); reads(rec, mode); b = fresh(rec); lead(rec, b, rec.me['id'])
+            return b, draft(rec, b, hearing(rec, b), 'review', submitted_by=rec.me['id'], submitted_at=after(hours=-2))
+        t = P(p, setup, w=w, h=h); b, d = t.x; t.pg.evaluate("n => window.__nextup.APP.leaf('bill', n)", key(b)); t.pg.wait_for_timeout(600)
+        t.press('#leaf [data-do=approveown]', 1500); s = t.text('#leaf')
+        if mode == 'ok':
+            ok(not t.moves() and 'one in four high school students' in s, f'own {name}: nothing is approved before the words were shown', [t.moves(), s[:300]]); t.shot(f'own-{name}')
+            t.pg.evaluate("n => window.__nextup.APP.leaf('bill', n)", key(b)); t.pg.wait_for_timeout(600); t.press('#leaf [data-do=approveown]', 1500)
+            ok(t.moves() == ['approve'], f'own {name}: then it is approved', [t.moves(), t.said_all()[:200]])
+        else:
+            if not t.moves(): t.pg.evaluate("n => window.__nextup.APP.leaf('bill', n)", key(b)); t.pg.wait_for_timeout(600); t.press('#leaf [data-do=approveown]', 1500)
+            ok(t.moves() == ['approve'], f'own {name}: the words cannot be read, so it is approved as before', [t.moves(), t.said_all()[:200]])
+        t.done(f'own {name}', allow=('Failed to load resource',) if mode == 'down' else ())
 
 @test
 def switch_off(p):
