@@ -5,6 +5,8 @@ html[data-ready] .wait{display:none}
 @keyframes wait{to{opacity:1}}
 /* its fade is what brings it in, and a phone set to reduce motion has no fade: there it is simply shown */
 @media (prefers-reduced-motion:reduce){.wait{opacity:1}}
+/* after 20 seconds it also offers another try (nextup.html) */
+.wait:has(.btn){display:grid;gap:18px;justify-items:center;padding:0 24px;text-align:center}.wait .btn{min-width:200px}
 .sorry{max-width:560px;margin:18vh auto 0;padding:0 24px;display:grid;gap:18px;justify-items:start;font-size:var(--t3)}.sorry h1{font-size:var(--t5b)}.sorry .btn{min-width:200px}
 .practice .logo{line-height:1;display:grid;gap:3px}.practice .logo::after{content:"practice";font-size:var(--t1);font-weight:600;letter-spacing:0;color:var(--quiet)}
 header .mine{display:flex;flex-wrap:nowrap}header .who{flex:none}
