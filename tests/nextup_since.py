@@ -24,7 +24,7 @@ with sync_playwright() as p:
             box = pg.locator('.nx-since .sn')
             if not box.count():
                 ok(True, f'{tag}: nothing happened, nothing shown ({n} bills of theirs)'); pg.context.close(); continue
-            said = ' '.join(box.inner_text().split())
+            said = box.get_attribute('aria-label')      # the one line may leave the words to the panel's title
             ok('since Friday' in said or said.startswith('Since Friday'), f'{tag}: it says since Friday', said)
             one = pg.locator('.sn-one'); lines = pg.locator('.sn-line')
             if phone: ok(one.is_visible() and not lines.first.is_visible() and one.bounding_box()['height'] >= 44, f'{tag}: one line on a phone, a finger high', said)
@@ -33,10 +33,17 @@ with sync_playwright() as p:
                 m = pg.evaluate("(()=>{const r=s=>document.querySelector(s).getBoundingClientRect(); return [r('.nx-since').bottom, r('#v-next-up .foot').top, r('#v-next-up .foot').bottom, innerHeight]})()")
                 ok(m[0] <= m[1] and m[2] <= m[3], f'{tag}: it does not lie on the quiet lines, which stay on the screen', m)
             ok(pg.evaluate("document.documentElement.scrollWidth <= innerWidth") or size[0] >= 1180, f'{tag}: no sideways scroll')
+            total = pg.evaluate("(()=>{const m=document.querySelector('.sn-one span').textContent.match(/and (\\d+) more/); return 1+(m?+m[1]:0)})()")
+            words = pg.evaluate("document.querySelector('.sn-one').textContent")
+            ok(__import__('re').match(r'(Stopped|On hold|Vetoed|Hearing \w+( off)?|Said no|Passed|Promised|It is law): [HS]B \d+', words), f'{tag}: the one line names what matters most', words)
+            if phone: ok(pg.evaluate("(()=>{const s=document.querySelector('.sn-one span'); return s.getClientRects().length === 1 && s.getBoundingClientRect().height < 30})()"), f'{tag}: and keeps to one line', words)
+            if not phone:
+                ok(pg.locator('.sn-all').count() == (1 if total > 3 else 0), f'{tag}: "All {total}" only when more than three', total)
+                heads = pg.locator('.sn-line b').all_inner_texts(); ok(not any(h in ('Hearing posted', 'Hearing moved') for h in heads), f'{tag}: a hearing line carries its day', heads)
             btn = pg.locator('[data-do=sinceall]:visible').first
             if btn.count():
                 btn.click(); pg.wait_for_timeout(600); rows = pg.locator('#leaf .sn-row')
-                total = pg.evaluate("parseInt(document.querySelector('.sn-one').textContent)")
+                total = pg.evaluate("(()=>{const m=document.querySelector('.sn-one span').textContent.match(/and (\\d+) more/); return 1+(m?+m[1]:0)})()")
                 ok(rows.count() == total and pg.locator('#leaf .p-h').count() >= 1, f'{tag}: the panel lists all {total}, by day', rows.count())
                 first = rows.first.get_attribute('data-b') or rows.first.get_attribute('data-a'); rows.first.click(); pg.wait_for_timeout(500)
                 ok(pg.locator('#leaf [data-do=back]').count() == 1, f'{tag}: a line opens its bill, with a way back')
@@ -56,5 +63,29 @@ with sync_playwright() as p:
     pg.locator('#wk button[data-to]').first.click(); pg.wait_for_function("window.HIPHI_WEEK && window.HIPHI_WEEK.stop === 1 && " + READY, timeout=90000); pg.wait_for_timeout(2500)
     v = pg.evaluate("(()=>{const v=JSON.parse(sessionStorage.getItem('nextup:since:'+window.__nextup.M.meId())); return [v.from === window.HIPHI_WEEK.stops[0], v.stop, (document.querySelector('.nx-since')||{}).innerText||'']})()")
     ok(v[0] and v[1] == 1, 'practice week: since the stop before this one', v); print('       ', ' '.join(v[2].split()))
+    # ten redraws; then a week stepped through noon, 3 PM and the next morning: nothing told twice, what is new is in the lines; a result that comes in late, once
+    SHOWN = "(()=>Object.keys(JSON.parse(sessionStorage.getItem('nextup:since:'+window.__nextup.M.meId())).shown||{}))()"
+    ROWS = "(()=>[...document.querySelectorAll('.nx-since .sn-line')].map(e=>e.textContent))()"
+    for who in ('KR', 'KV'):
+        pg = page(br, who, (1440, 900), errs, f'{BASE}/nextup-weeks.html?week=2026-02-09&as={who}')
+        pg.wait_for_function("window.HIPHI_WEEK && " + READY, timeout=90000); pg.wait_for_timeout(2500)
+        before = pg.evaluate(SHOWN); lines = pg.evaluate(ROWS)
+        for _ in range(10): pg.evaluate("window.__nextup.APP.draw()")
+        pg.wait_for_timeout(500); ok(pg.evaluate(SHOWN) == before and pg.evaluate(ROWS) == lines, f'{who}: the same list after ten redraws', (before, pg.evaluate(SHOWN)))
+        told = set(before); late = None
+        for stop in (1, 2, 3):
+            pg.locator('#wk button[data-to]').first.click(); pg.wait_for_function(f"window.HIPHI_WEEK && window.HIPHI_WEEK.stop === {stop} && " + READY, timeout=90000); pg.wait_for_timeout(2500)
+            now = pg.evaluate(SHOWN); ln = pg.evaluate(ROWS)
+            ok(not told & set(now), f'{who} stop {stop}: nothing told twice ({len(now)} new)', told & set(now))
+            ok(len(ln) == min(3, len(now)), f'{who} stop {stop}: the lines hold what is new', (ln, now))
+            if late: ok(late not in now, f'{who} stop {stop}: the late result was told once', late); late = None
+            elif stop == 1:
+                # as if one of last week's had only now come in: it was in no list before
+                late = pg.evaluate("""(()=>{const k='nextup:since:'+window.__nextup.M.meId(), v=JSON.parse(sessionStorage.getItem(k)), x=Object.keys(v.told).find(x=>v.told[x][1] === -1); if (x) { delete v.told[x]; sessionStorage.setItem(k, JSON.stringify(v)); window.__nextup.APP.draw(); } return x || null})()""")
+                pg.wait_for_timeout(600)
+                if late: ok(late in pg.evaluate(SHOWN), f'{who}: a result that comes in late, on a day past, is told', late); now = pg.evaluate(SHOWN)
+                else: print('        nothing older to bring in late')
+            told |= set(now)
+        pg.context.close()
     ok(not errs, 'no script error', errs[:3]); br.close()
 print(f'{sum(res)}/{len(res)} passed'); sys.exit(0 if all(res) else 1)

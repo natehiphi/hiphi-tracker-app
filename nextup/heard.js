@@ -20,7 +20,11 @@ const near = h => { const d = M.dayOf(h.at); return d <= 1 && d >= -2 || M.going
 // ---------- who a message reaches ----------
 // The same people as the message box on a bill's page (places.js): the leads, the followers, whoever wrote there in the last 30 days, and anybody named with @.
 const reach = (n, typed) => { const b = M.bill(n), me = M.me(), l = [...new Set([...b.leads, ...b.followers, ...M.talk(n).filter(t => M.now() - t.at < 720).map(t => t.who), ...M.namedIn(typed || '')])].filter(p => p !== me && p !== 'Someone');
-  return l.length ? `Goes by Slack or email to ${M.list(l)}, and anyone you name with @.` : 'Nobody else gets this yet. Name someone with @ and it goes to them by Slack or email.'; };
+  return l; };
+const reachWords = l => l.length ? `Goes by Slack or email to ${M.list(l)}, and anyone you name with @.` : 'Nobody else gets this yet. Name someone with @ and it goes to them by Slack or email.';
+// The button says what pressing it will do: a lead of a bill nobody follows must not leave believing the team knows.
+const saveWords = l => !l.length ? 'Save' : `Save and tell ${l.length > 2 ? `${l.length} people` : M.list(l)}`;
+const whoOf = (n, hid, v) => K.whoRow(n, v, p => does('heardname', `${n}|${hid}`, p));
 
 // ---------- one bill ----------
 function testimony(h, n) {
@@ -39,7 +43,7 @@ function members(h, n) {
 }
 function said(h, n, one) {
   const k = key(h, n), v = K.drafts[k] || '', l = M.talk(n).filter(t => t.text.startsWith(MARK.trim()) && t.at >= h.at - 72 && t.at < h.at + 72), id = `hd-say-${n.replace(/\W/g, '')}`;
-  return `<div class="hd-say">${l.length ? `<ol class="p-tell">${l.map(t => `<li class="${t.who === M.me() ? 'own' : ''}"><p class="p-by">${esc(M.saidBy(t))}</p><p>${esc(t.text)}</p>${t.who === M.me() ? `<button type="button" class="p-back" ${does('untell', t.id)}>Take it back</button>` : ''}</li>`).join('')}</ol>` : ''}<label for="${id}">What did you hear?</label><textarea id="${id}" rows="4" data-draft="${esc(k)}">${esc(v)}</textarea><button type="button" class="btn ${one ? 'main' : 'second'} hd-save" ${does('heardsave', n, h.id)}>Save and tell the team</button><p class="p-reach">${esc(reach(n, v))}</p></div>`;
+  return `<div class="hd-say">${l.length ? `<ol class="p-tell">${l.map(t => `<li class="${t.who === M.me() ? 'own' : ''}"><p class="p-by">${esc(M.saidBy(t))}</p><p>${esc(t.text)}</p>${t.who === M.me() ? `<button type="button" class="p-back" ${does('untell', t.id)}>Take it back</button>` : ''}</li>`).join('')}</ol>` : ''}<label for="${id}">What did you hear${one ? '' : ` on ${esc(n)}`}?</label><p class="p-reach" id="${id}-to">${esc(reachWords(reach(n, v)))}</p><textarea id="${id}" rows="4" aria-describedby="${id}-to" data-draft="${esc(k)}">${esc(v)}</textarea>${whoOf(n, h.id, v)}<button type="button" class="btn ${one ? 'main' : 'second'} hd-save" ${does('heardsave', n, h.id)}>${esc(saveWords(reach(n, v)))}</button></div>`;
 }
 function bill(h, n, one) {
   const b = M.bill(n), o = h.at <= M.now() ? outcome(h, n) : '';
@@ -63,7 +67,7 @@ function page(el, id) {
   if (!h) return PAGE.draw(el, PAGE.back('Week'), missing(id));
   const rank = n => M.bill(n).position === 'm' ? 1 : 0, ours = h.bills.filter(n => M.bill(n)).sort((a, b) => rank(a) - rank(b)), full = h.cancelled ? [] : ours.filter(n => !rank(n)), watched = h.cancelled ? ours : ours.filter(rank);
   const date = `${M.date(h.at)}, ${M.time(h.at)}`;
-  PAGE.draw(el, PAGE.back('Week'), `<div class="hd"><div class="hd-head">${h.cancelled ? '<p class="hd-off">This hearing was called off</p>' : h.was ? `<p class="hd-off">${esc(M.movedFrom(h))}</p>` : ''}<h1 class="d">${h.cancelled ? `<s>${esc(date)}</s>` : esc(date)}</h1>${h.cancelled ? '' : `<p class="hd-clock">${esc(clock(h))}</p>`}<p class="hd-room">${esc(up(M.roomSay(h)))}</p><p>${h.by.map(c => link('committee', c, esc(M.committee(c).full))).join(' and ')}</p>${h.decision ? '<p>For decision only</p>' : ''}${!h.cancelled && h.stream && K.web(h.stream.url) ? `<a class="btn second hd-live" href="${esc(h.stream.url)}" target="_blank" rel="noopener">${esc(h.stream.label)}<span class="sr">, opens YouTube in a new tab</span>${line('play', 28)}</a>` : ''}${full.length > 1 ? `<div class="hd-jump" role="group" aria-label="Our bills in this hearing">${full.map(n => `<button type="button" ${does('heardjump', n)}>${esc(n)}<span class="sr">, ${esc(M.bill(n).name)}</span></button>`).join('')}</div>` : ''}</div>
+  PAGE.draw(el, PAGE.back('Week'), `<div class="hd"><div class="hd-left"><div class="hd-head">${h.cancelled ? '<p class="hd-off">This hearing was called off</p>' : h.was ? `<p class="hd-off">${esc(M.movedFrom(h))}</p>` : ''}<h1 class="d">${h.cancelled ? `<s>${esc(date)}</s>` : esc(date)}</h1>${h.cancelled ? '' : `<p class="hd-clock">${esc(clock(h))}</p>`}<p class="hd-room">${esc(up(M.roomSay(h)))}</p><p>${h.by.map(c => link('committee', c, esc(M.committee(c).full))).join(' and ')}</p>${h.decision ? '<p>For decision only</p>' : ''}${!h.cancelled && h.stream && K.web(h.stream.url) ? `<a class="btn second hd-live" href="${esc(h.stream.url)}" target="_blank" rel="noopener">${esc(h.stream.label)}<span class="sr">, opens YouTube in a new tab</span>${line('play', 28)}</a>` : ''}${h.cancelled || M.now() - h.at >= 3 ? '' : `<div class="hd-going">${K.going(h, { verb: 'heardgoing', quiet: true })}</div>`}</div>${full.length > 1 ? `<div class="hd-jump" role="group" aria-label="Our bills in this hearing">${full.map(n => `<button type="button" ${does('heardjump', n)}>${esc(n)}<span class="sr">, ${esc(M.bill(n).name)}</span></button>`).join('')}</div>` : ''}</div>
     <div class="hd-bills">${full.map(n => bill(h, n, full.length === 1)).join('')}${watched.map(n => `<p class="hd-watch">${link('bill', n, K.named(n))}${h.cancelled ? '' : '<span>We only monitor it</span>'}</p>`).join('')}${ours.length ? '' : '<p>None of our bills are in this hearing.</p>'}</div></div>`);
 }
 
@@ -78,11 +82,17 @@ if (soon.hearing) {
     athearing: id => APP.open('lost', `hearing/${id}`),
     heardfold: k => { open.has(k) ? open.delete(k) : open.add(k); APP.draw(); $(`#v-hearing [data-do=heardfold][data-a="${CSS.escape(k)}"]`)?.focus({ preventScroll: true }); },
     heardjump: n => { const s = $(`#v-hearing .hd-bill[data-bill="${CSS.escape(n)}"]`); if (!s) return; s.scrollIntoView({ block: 'start', behavior: APP.calm.matches ? 'auto' : 'smooth' }); $('h2', s).focus({ preventScroll: true }); },
+    heardgoing: async (id, on) => { if (await APP.change(() => A.going(M.hearing(id), on), { stay: true })) { APP.draw(); $('#v-hearing [data-do=heardgoing]')?.focus({ preventScroll: true }); } },
+    // A name goes into the box as if typed, so the words are kept and the button says who it now goes to.
+    heardname: (key2, p) => { const [n, id] = key2.split('|'), f = $(`#v-hearing [data-draft="${CSS.escape(`heard:${id}:${n}`)}"]`); if (!f) return; f.value = `${f.value.replace(/@\w*$/, '').replace(/\s*$/, '')} @${p} `.trimStart(); f.dispatchEvent(new Event('input', { bubbles: true })); f.focus({ preventScroll: true }); f.setSelectionRange(f.value.length, f.value.length); },
     heardsave: async (n, id) => {
       const h = M.hearing(id), k = key(h, n), t = (K.drafts[k] || '').trim(), field = () => $(`#v-hearing [data-draft="${CSS.escape(k)}"]`); if (!t) return field()?.focus();
-      if (!await APP.change(() => A.tell(n, MARK + t), { stay: true })) return;      // not saved: the words stay in the box
+      const to = reach(n, t);      // who gets it, as the button said it; a name whose alerts are off is said by act.js, and that stands
+      const save = async () => { const e = await A.tell(n, MARK + t); return e && { ...e, say: e.say.startsWith('Your message is on') ? e.say : `Saved on ${n}. ${to.length ? `Told ${M.list(to)}.` : 'Nobody else was told.'}` }; };
+      if (!await APP.change(save, { stay: true })) return;      // not saved: the words stay in the box
       delete K.drafts[k]; APP.draw(); $(`#v-hearing .hd-bill[data-bill="${CSS.escape(n)}"] [data-do=untell]`)?.focus({ preventScroll: true });
     },
   });
-  document.addEventListener('input', ev => { const k = ev.target.dataset?.draft; if (k?.startsWith('heard:')) ev.target.closest('.hd-say').querySelector('.p-reach').textContent = reach(k.split(':')[2], ev.target.value); });
+  document.addEventListener('input', ev => { const k = ev.target.dataset?.draft; if (!k?.startsWith('heard:')) return; const [, id, n] = k.split(':'), say = ev.target.closest('.hd-say'), l = reach(n, ev.target.value), t = document.createElement('div');
+    t.innerHTML = whoOf(n, id, ev.target.value); say.querySelector('.p-reach').textContent = reachWords(l); say.querySelector('.p-who').innerHTML = t.firstChild.innerHTML; say.querySelector('.hd-save').textContent = saveWords(l); });
 }

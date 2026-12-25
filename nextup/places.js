@@ -252,8 +252,9 @@ place('past', key => {
 
 // ---------- hearings and committees ----------
 // Who of us will be in the room. A sitting can be several rows (one to a bill): somebody going to any of them is going.
-const going = h => { const ids = M.goingTo(h), me = M.idOf(M.me()), mine = ids.includes(me), who = ids.map(i => i === me ? 'You' : M.nameOfId(i)).filter(x => x && x !== 'Someone').sort((a, b) => (b === 'You') - (a === 'You'));
-  return `${h2('Who is going')}<div class="p-going"><p>${who.length ? esc(M.list(who)) : 'Nobody has said yet'}</p><button type="button" class="btn small ${mine ? 'second' : 'main'}" data-key="going" ${does('going', h.id, mine ? '' : '1')}>${mine ? 'I’m not going' : 'I’m going'}</button></div>`; };
+// The page for a hearing shows the same (heard.js): its button is its own, and quiet there, where saving what was heard is the one filled button.
+const going = (h, how = {}) => { const ids = M.goingTo(h), me = M.idOf(M.me()), mine = ids.includes(me), who = ids.map(i => i === me ? 'You' : M.nameOfId(i)).filter(x => x && x !== 'Someone').sort((a, b) => (b === 'You') - (a === 'You'));
+  return `${h2('Who is going')}<div class="p-going"><p>${who.length ? esc(M.list(who)) : 'Nobody has said yet'}</p><button type="button" class="btn small ${mine || how.quiet ? 'second' : 'main'}" data-key="going" ${does(how.verb || 'going', h.id, mine ? '' : '1')}>${mine ? 'I’m not going' : 'I’m going'}</button></div>`; };
 // testimony on this bill still has to be written, approved or filed. A bill that needs none this time does not make a hearing late (HB 1850, 3 March).
 const writing = n => M.jobsFor(n).some(j => !j.done && /^(write|fix|approve|second|file|late)$/.test(j.kind));
 place('hearing', id => {
@@ -289,8 +290,10 @@ const talkOf = (n, few) => { const l = M.talk(n), show = few && l.length > few ?
 const reached = n => { const b = M.bill(n), me = M.me(); return [...new Set([...b.leads, ...b.followers, ...M.talk(n).filter(t => M.now() - t.at < 30 * 24).map(t => t.who), ...M.namedIn(drafts['say:' + n] || '')])].filter(p => p !== me && p !== 'Someone'); };
 const reachWords = n => { const l = reached(n);
   return l.length ? `Goes by Slack or email to ${M.list(l)}, and anyone you name with @.` : 'Nobody else gets this yet. Name someone with @ and it goes to them by Slack or email.'; };
-const sayBox = n => { const k = 'say:' + n, v = drafts[k] || '', b = M.bill(n), l = [...new Set(b.leads.concat(b.followers, M.talk(n).map(t => t.who), M.people()))].filter(p => p !== M.me()), named = M.namedIn(v), part = (v.match(/@(\w*)$/) || [])[1], all = l.filter(p => part ? p.toLowerCase().startsWith(part.toLowerCase()) : !named.includes(p)); return `<div class="p-add p-say"><textarea rows="2" data-draft="${esc(k)}" aria-label="A message to the team on this bill" placeholder="Tell the team">${esc(v)}</textarea><div class="p-send"><div class="p-who" role="group" aria-label="Name someone">${all.map(p => `<button type="button" ${does('naming', n, p)}>@${esc(p)}</button>`).join('')}</div><button type="button" class="btn small main" ${does('tell', n)}>Send</button></div><p class="p-reach">${esc(reachWords(n))}</p></div>`; };
-K.talkOf = talkOf; K.sayBox = sayBox;
+// The names offered after @, for this box and the one on the page for a hearing (heard.js): the bill's own people first, then everybody.
+const whoRow = (n, v, press) => { const b = M.bill(n), l = [...new Set(b.leads.concat(b.followers, M.talk(n).map(t => t.who), M.people()))].filter(p => p !== M.me()), named = M.namedIn(v), part = (v.match(/@(\w*)$/) || [])[1], all = l.filter(p => part ? p.toLowerCase().startsWith(part.toLowerCase()) : !named.includes(p)); return `<div class="p-who" role="group" aria-label="Name someone">${all.map(p => `<button type="button" ${press(p)}>@${esc(p)}</button>`).join('')}</div>`; };
+const sayBox = n => { const k = 'say:' + n, v = drafts[k] || ''; return `<div class="p-add p-say"><textarea rows="2" data-draft="${esc(k)}" aria-label="A message to the team on this bill" placeholder="Tell the team">${esc(v)}</textarea><div class="p-send">${whoRow(n, v, p => does('naming', n, p))}<button type="button" class="btn small main" ${does('tell', n)}>Send</button></div><p class="p-reach">${esc(reachWords(n))}</p></div>`; };
+K.talkOf = talkOf; K.sayBox = sayBox; K.whoRow = whoRow; K.going = going;
 // Words written on another bill and not sent: the way back to them stands where the next message is read.
 const unsentOn = n => Object.entries(mine().typed || {}).filter(([k, v]) => k.startsWith('d:say:') && String(v || '').trim()).map(([k]) => k.slice(6)).filter(k => k !== n && M.bill(k) && M.talk(k).some(t => t.to.includes(M.me())));
 // What was asked for may be done by the time it is read: testimony filed since, or a hearing called off (R-440: "file the testimony, 1 hour left" was read a day after it went in).

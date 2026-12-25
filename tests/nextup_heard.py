@@ -39,7 +39,9 @@ with sync_playwright() as p:
             box = pg.locator('#v-hearing textarea[data-draft^="heard:"]'); box.fill('Chair asked about enforcement.'); pg.wait_for_timeout(300)
             pg.reload(); pg.wait_for_function(READY, timeout=60000); pg.wait_for_timeout(900)
             ok(pg.locator('#v-hearing textarea[data-draft^="heard:"]').input_value() == 'Chair asked about enforcement.', f'{tag}: what is typed is kept through a reload')
-            sv = pg.locator('[data-do=heardsave]'); ok(sv.bounding_box()['height'] >= 44 and 'Goes by' in text(pg) or 'Nobody else gets this yet' in text(pg), f'{tag}: the button says who gets it')
+            sv = pg.locator('[data-do=heardsave]'); ok(sv.bounding_box()['height'] >= 44 and sv.inner_text().startswith('Save'), f'{tag}: the button says what it does', sv.inner_text())
+            ok(pg.evaluate("document.querySelector('.hd-say .p-reach').getBoundingClientRect().bottom <= document.querySelector('.hd-say textarea').getBoundingClientRect().top"), f'{tag}: who gets it stands above the box')
+            ok(pg.locator('.hd-say .p-who button').count() > 3 and pg.locator('.hd-going .p-going').count() == 1, f'{tag}: names to press, and who is going in the head')
             sv.click(); pg.wait_for_timeout(1200); s = text(pg)
             ok('At the hearing: Chair asked about enforcement.' in s and pg.locator('#v-hearing textarea[data-draft^="heard:"]').input_value() == '', f'{tag}: saved, stands as written, box empty', s[-300:])
             ok(pg.evaluate("window.__nextup.M.talk('SB 3076').some(t => t.text === 'At the hearing: Chair asked about enforcement.')"), f'{tag}: it is a message to the team on the bill')
@@ -49,15 +51,48 @@ with sync_playwright() as p:
             pg.locator('[data-do=pageback]').click(); pg.wait_for_timeout(800)
             ok(pg.locator('#v-next-up').is_visible() and not pg.locator('#v-hearing').is_visible(), f'{tag}: Back leaves it')
             pg.context.close()
+    # the button's words: nobody, one, two, many, and after typing @Kris; and what is said after
+    for size in ((375, 812), (1440, 900)):
+        pg = page(br, 'KV', size, errs); tag = f'words {size[0]}'
+        hid = pg.evaluate("window.__nextup.M.hearingsOf('SB 3076')[0].id")
+        def lead(*who):
+            pg.evaluate("""w=>{const {M,APP}=window.__nextup, b=M.bill('SB 3076'); b.leads=w; b.followers=[]; const S=M.state(); S.messages=S.messages.filter(t=>t.bill!=='SB 3076'); APP.draw()}""", list(who)); pg.wait_for_timeout(300)
+        pg.evaluate("id => window.__nextup.APP.verbs.athearing(id)", hid); pg.wait_for_timeout(900)
+        sv = pg.locator('[data-do=heardsave]'); box = pg.locator('.hd-say textarea'); hts = []
+        for who, want in (((), 'Save'), (('Kris',), 'Save and tell Kris'), (('Kris', 'Lauren'), 'Save and tell Kris and Lauren'), (('Kris', 'Lauren', 'Saya', 'Nate'), 'Save and tell 4 people')):
+            lead(*who); hts.append(sv.bounding_box()['height']); ok(sv.inner_text().strip() == want, f'{tag}: "{want}"', sv.inner_text())
+        lead(); box.fill('Room was full. @Kris'); pg.wait_for_timeout(300); hts.append(sv.bounding_box()['height'])
+        ok(sv.inner_text().strip() == 'Save and tell Kris' and 'to Kris' in pg.inner_text('.hd-say .p-reach'), f'{tag}: typing @Kris changes the button', sv.inner_text())
+        box.fill('Room was full.'); pg.wait_for_timeout(200); pg.locator('.hd-say .p-who button', has_text='@Lauren').click(); pg.wait_for_timeout(300)
+        ok(box.input_value() == 'Room was full. @Lauren ' and sv.inner_text().strip() == 'Save and tell Lauren', f'{tag}: a name pressed goes into the box', (box.input_value(), sv.inner_text()))
+        ok(len(set(hts)) == 1, f'{tag}: the button never changes height', hts); shot(pg, f'{size[0]}-names')
+        sv.click(); pg.wait_for_timeout(900); s = text(pg, 'body'); ok('Saved on SB 3076. Told Lauren.' in s, f'{tag}: it says who was told', s[-200:]); shot(pg, f'{size[0]}-told')
+        box.fill('Nothing else.'); sv.press('Enter'); pg.wait_for_timeout(900)      # the undo line may lie over the button for a while
+        ok(pg.evaluate("window.__nextup.M.talk('SB 3076').some(t => t.text === 'At the hearing: Nothing else.')"), f'{tag}: saved')
+        pg.context.close()
+    # nobody at all
+    pg = page(br, 'KV', (375, 812), errs)
+    hid = pg.evaluate("window.__nextup.M.hearingsOf('SB 3076')[0].id")
+    pg.evaluate("id => window.__nextup.APP.verbs.athearing(id)", hid); pg.wait_for_timeout(900)
+    pg.evaluate("(()=>{const {M,APP}=window.__nextup, b=M.bill('SB 3076'); b.leads=[]; b.followers=[]; const S=M.state(); S.messages=S.messages.filter(t=>t.bill!=='SB 3076'); APP.draw()})()")
+    pg.locator('.hd-say textarea').fill('Quiet room.'); pg.locator('[data-do=heardsave]').click(); pg.wait_for_timeout(900)
+    ok('Saved on SB 3076. Nobody else was told.' in text(pg, 'body'), 'nobody: it says nobody else was told', text(pg, 'body')[-200:]); shot(pg, '375-nobody'); pg.context.close()
     # many of our bills
     for size in ((375, 812), (1280, 860)):
         pg = page(br, 'KV', size, errs)
-        h = pg.evaluate("(()=>{const M=window.__nextup.M; const h=M.state().hearings.filter(h=>!h.cancelled && h.bills.filter(n=>M.bill(n).position!=='m').length>=3).pop(); return [h.id, h.bills.filter(n=>M.bill(n).position!=='m').length]})()")
+        h = pg.evaluate("(()=>{const M=window.__nextup.M; const h=M.state().hearings.filter(h=>!h.cancelled && h.bills.filter(n=>M.bill(n).position!=='m').length>=3).sort((a,b)=>b.bills.filter(n=>M.bill(n).position!=='m').length-a.bills.filter(n=>M.bill(n).position!=='m').length)[0]; return [h.id, h.bills.filter(n=>M.bill(n).position!=='m').length]})()")
         pg.evaluate("id => window.__nextup.APP.verbs.athearing(id)", h[0]); pg.wait_for_timeout(900)
         ok(pg.evaluate("document.querySelector('.hd-jump').getBoundingClientRect().top < innerHeight * .8"), f'{size[0]}: the row to jump stands at the top')
         ok(pg.locator('#v-hearing .hd-bill').count() == h[1] and pg.locator('#v-hearing .hd-jump button').count() == h[1], f'{size[0]}: {h[1]} bills, each a section, with a row to jump', h)
         last = pg.locator('#v-hearing .hd-jump button').last; n = last.get_attribute('data-a'); last.click(); pg.wait_for_timeout(1200)
         ok(pg.evaluate("n => { const r = document.querySelector(`#v-hearing .hd-bill[data-bill=\"${n}\"]`).getBoundingClientRect(); return r.top < innerHeight * .7 && r.top > -20 }", n), f'{size[0]}: the row jumps to the bill')
+        labels = pg.locator('#v-hearing .hd-say label').all_inner_texts(); ok(all(l.startswith('What did you hear on ') and l.endswith('?') for l in labels), f'{size[0]}: each box says which bill', labels)
+        if size[0] < 1000:
+            pg.locator('#v-hearing .hd-jump button').first.click(); pg.wait_for_timeout(900); last.click(); pg.wait_for_timeout(1200); shot(pg, f'{size[0]}-jumped')
+            m = pg.evaluate("n => { const j=document.querySelector('.hd-jump').getBoundingClientRect(), p=document.querySelector('#v-hearing .pg').getBoundingClientRect(), h=document.querySelector('.hd-bill[data-bill=\"'+n+'\"] h2').getBoundingClientRect(); return [j.top - p.top, h.top - j.bottom, Math.min(...[...document.querySelectorAll('.hd-jump button')].map(b=>b.getBoundingClientRect().height))] }", n)
+            ok(abs(m[0]) < 2 and m[1] >= 0 and m[2] >= 44, f'{size[0]}: after scrolling to the last bill the row stays at the top, covers no heading, a finger high', m)
+            pg.locator('#v-hearing textarea').last.focus(); pg.wait_for_timeout(300)
+            ok(pg.evaluate("getComputedStyle(document.querySelector('.hd-jump')).position") == 'static', f'{size[0]}: while typing the row steps aside')
         shot(pg, f'{size[0]}-many'); pg.context.close()
     # only monitored bills, a wrong id, a hearing called off
     pg = page(br, 'KV', (375, 812), errs)
