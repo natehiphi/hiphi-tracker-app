@@ -310,5 +310,6 @@ document.addEventListener('keydown', ev => { if (ev.key === 'Escape' && !ev.isCo
 // What plan-dates.js is told: what is picked this month, in the order of the stages.
 // at: another page opens a month here (Week, by a date on it), before this page has been seen or after
 const forDates = { month: () => month, show, picks: () => STAGES.flatMap(s => chosen(s.key).map(c => ({ id: rowOf(c.id).id, title: c.title, stage: s.key }))),
+  titles: m => STAGES.flatMap(s => plan.rows.filter(r => r.month === m && picked(r) && stageOf(r) === s.key).map(r => cardOf(r).title)),      // of any month
   at: m => { if (whose !== S.me?.id) { whose = S.me?.id; plan = null; state = 'none'; pos = 0; ownFor = {}; } if (state === 'ready') flushAll(); month = mine().planMonth = m; saveMine(); if (state === 'ready') settle(); } };
 APP.views.plan = { draw, scroller, again: () => state === 'ready' ? load(true, true) : true };

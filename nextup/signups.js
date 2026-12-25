@@ -12,7 +12,7 @@ const { esc, does } = K;
 document.head.append(Object.assign(document.createElement('link'), { rel: 'stylesheet', href: new URL('signups.css', import.meta.url).href }));
 
 // ---------- what is known ----------
-// page: what plan-dates.js tells us. show(), picks() of the open month, coming(from): the person's own dated actions from that day on
+// page: what plan-dates.js tells us. show(), titles(month): what is picked in that month and in the open one, coming(from): the person's own dated actions from that day on
 let page = null, rows = [], coming = [], err = null, many = {}, dup = null, gen = 0, savedAt = 0;      // err: what is wrong in the form, { field, text }. many: the same for each row of the sheet. gen: goes up at each save, so that an emptied form is written anew
 export const setup = x => { page = x; };
 const today = () => time.ymd(time.now());
@@ -37,7 +37,8 @@ const kept = f => { try { return JSON.parse(typed(key(f)) || 'null'); } catch { 
 const keepAs = (f, v) => typed(key(f), JSON.stringify(v));
 const STEPS = [['welcomed_on', 'Welcomed'], ['invited_on', 'Invited'], ['came_on', 'Came']];
 const blankRow = () => ({ name: '', phone: '', zip: '', call: false, text: false }), sheetRows = n => Array.from({ length: n }, blankRow);
-const titles = () => [...new Set(page.picks().map(p => p.title))];
+// where you met: what is picked for the month it is, whichever month the page has open, then for the open one
+const titles = () => [...new Set(page.titles(`${today().slice(0, 7)}-01`))];
 /** the "where you met" choice and its own words, for what is kept on a card */
 const metAs = met => !met ? { met: titles().length ? '' : '*', other: '' } : titles().includes(met) ? { met, other: '' } : { met: '*', other: met };
 const metOf = v => (v.met === '*' ? v.other : v.met).trim().slice(0, 120);
@@ -51,12 +52,13 @@ const draft = f => {
 
 // ---------- the forms ----------
 const bad = k => err?.field === k ? ` aria-invalid="true" aria-describedby="pls-err"` : '', wrong = k => err?.field === k ? `<p class="pld-err" id="pls-err" role="alert">${esc(err.text)}</p>` : '';
-const input = (k, type, label, v, more = '', cls = '') => `<div class="pld-f ${cls}"><label for="pls-${k}">${label}</label><input id="pls-${k}" type="${type}" value="${esc(v)}" ${more} data-plan="sign" data-k="${k}" data-draft="pls:${k}"${bad(k)}>${wrong(k)}</div>`;
+const input = (k, type, label, v, more = '', cls = `pls-${k}`) => `<div class="pld-f ${cls}"><label for="pls-${k}">${label}</label><input id="pls-${k}" type="${type}" value="${esc(v)}" ${more} data-plan="sign" data-k="${k}" data-draft="pls:${k}"${bad(k)}>${wrong(k)}</div>`;
 const tick = (k, label, v, i) => `<label class="pls-tick"><input type="checkbox" data-plan="sign" data-k="${k}"${i === undefined ? '' : ` data-i="${i}"`} data-draft="pls:${k}:${i ?? ''}"${v ? ' checked' : ''}><span>${label}</span></label>`;
 const select = (k, label, v, options, cls = '') => `<div class="pld-f ${cls}"><label for="pls-${k}">${label}</label><select id="pls-${k}" data-plan="sign" data-k="${k}" data-draft="pls:${k}"${bad(k)}>${options.map(([o, t]) => `<option value="${esc(o)}"${o === v ? ' selected' : ''}>${esc(t)}</option>`).join('')}</select>${wrong(k)}</div>`;
 /** the box for words of their own, under a choice that has "Something else" */
 const own = (label, v, shown, cls = '') => `<div class="pld-f pls-else ${cls}"${shown ? '' : ' hidden'}><label for="pls-other">${label}</label><input id="pls-other" type="text" maxlength="120" autocomplete="off" enterkeyhint="done" value="${esc(v)}" data-plan="sign" data-k="other" data-draft="pls:other"${bad('other')}>${wrong('other')}</div>`;
 const metFields = v => { const l = titles(); if (v.met && v.met !== '*' && !l.includes(v.met)) l.push(v.met);
+  if (!l.length) return own('Where you met', v.other, true);
   return `${select('met', 'Where you met', v.met, [['', 'Choose (optional)'], ...l.map(t => [t, t]), ['*', 'Somewhere else']])}${own('Where was it?', v.other, v.met === '*')}`; };
 const quiet = '<p class="pls-quiet">Practice copy: use made-up names. Adults only, 18 and over.</p>';
 const open = (label, cls = '') => `<div class="pld-form pls-form ${cls}" data-gen="${gen}" role="group" aria-label="${esc(label)}">`;
@@ -64,7 +66,7 @@ const saveCancel = `<div class="pld-acts"><button type="button" class="btn main 
 function oneForm(f) {
   const v = draft(f), r = f.id && rows.find(x => x.id === f.id), d = dup && rows.find(x => x.id === dup);
   const days = !r ? '' : STEPS.filter(([k]) => r[k]).map(([k, t]) => `<div class="pld-f pls-day"><label for="pls-${k}">${t}</label><div><input id="pls-${k}" type="date" value="${esc(v[k])}" data-plan="sign" data-k="${k}" data-draft="pls:${k}"><button type="button" class="link" ${does('signclear', k)} aria-label="${esc(`Clear the day: ${t.toLowerCase()}`)}">Clear</button></div></div>`).join('') + (r.invited_on ? input('invited_to', 'text', 'Invited to', v.invited_to, 'maxlength="200" autocomplete="off" enterkeyhint="done"', 'pls-wide') : '');
-  return `${open(r ? `Change ${r.name}` : 'Add a sign-up')}${input('name', 'text', 'Name', v.name, 'maxlength="80" autocomplete="off" autocapitalize="words" enterkeyhint="done"', 'pls-wide')}${input('phone', 'tel', 'Phone', v.phone, 'inputmode="tel" maxlength="30" autocomplete="off" enterkeyhint="done"')}${input('email', 'email', 'Email <span>(optional)</span>', v.email, 'inputmode="email" maxlength="120" autocomplete="off" autocapitalize="off" enterkeyhint="done"')}${input('zip', 'text', 'ZIP', v.zip, 'inputmode="numeric" maxlength="10" autocomplete="off" enterkeyhint="done"')}${metFields(v)}<fieldset class="pls-yes pls-wide"><legend>They said yes to</legend>${tick('call', 'Calls', v.call)}${tick('text', 'Texts', v.text)}</fieldset>${r ? input('note', 'text', 'Note <span>(optional)</span>', v.note, 'maxlength="200" autocomplete="off" enterkeyhint="done"', 'pls-wide') : ''}${days}${quiet}${d ? `<div class="pls-dup pls-wide" role="alert"><b>You already have ${esc(first(d))}. Update that card?</b><div class="pld-acts"><button type="button" class="btn main small" ${does('signupdate')}>Update</button><button type="button" class="link" ${does('signback')}>Go back</button></div></div>` : ''}<div class="pld-acts"><button type="button" class="btn ${d ? 'second' : 'main'} small" ${does('signsave')}>Save</button>${r ? '' : `<button type="button" class="btn second small" ${does('signsave', 'more')}>Save and add another</button>`}<button type="button" class="link" ${does('signcancel')}>Cancel</button>${r ? `<button type="button" class="link pld-remove" ${does('signremove')}>Remove</button>` : ''}</div></div>`;
+  return `${open(r ? `Change ${r.name}` : 'Add a sign-up')}${input('name', 'text', 'Name', v.name, 'maxlength="80" autocomplete="off" autocapitalize="words" enterkeyhint="done"', 'pls-wide')}${input('phone', 'tel', 'Phone', v.phone, 'inputmode="tel" maxlength="30" autocomplete="off" enterkeyhint="done"')}${input('zip', 'text', 'ZIP', v.zip, 'inputmode="numeric" maxlength="10" autocomplete="off" enterkeyhint="done"')}${input('email', 'email', 'Email <span>(optional)</span>', v.email, 'inputmode="email" maxlength="120" autocomplete="off" autocapitalize="off" enterkeyhint="done"', 'pls-email')}${metFields(v)}<fieldset class="pls-yes pls-wide"><legend>They said yes to</legend>${tick('call', 'Calls', v.call)}${tick('text', 'Texts', v.text)}</fieldset>${r ? input('note', 'text', 'Note <span>(optional)</span>', v.note, 'maxlength="200" autocomplete="off" enterkeyhint="done"', 'pls-wide') : ''}${days}${quiet}${d ? `<div class="pls-dup pls-wide" role="alert"><b>You already have ${esc(first(d))}. Update that card?</b><div class="pld-acts"><button type="button" class="btn main small" ${does('signupdate')}>Update</button><button type="button" class="link" ${does('signback')}>Go back</button></div></div></div>` : `<div class="pld-acts"><button type="button" class="btn main small" ${does('signsave')}>Save</button>${r ? '' : `<button type="button" class="btn second small" ${does('signsave', 'more')}>Save and add another</button>`}<button type="button" class="link" ${does('signcancel')}>Cancel</button>${r ? `<button type="button" class="link pld-remove" ${does('signremove')}>Remove</button>` : ''}</div></div>`}`;
 }
 function manyForm(f) {
   const v = draft(f), cell = (i, k, type, label, val, more) => `<div class="pld-f pls-c-${k}"><label for="pls-${k}-${i}">${label}</label><input id="pls-${k}-${i}" type="${type}" value="${esc(val)}" ${more} autocomplete="off" data-plan="sign" data-k="${k}" data-i="${i}" data-draft="pls:${k}:${i}"${many[i]?.field === k ? ` aria-invalid="true" aria-describedby="pls-err-${i}"` : ''}></div>`;
@@ -91,7 +93,7 @@ function card(r, [, , field, step]) {
 export function screen(must) {
   const f = form(), l = live(), adding = f?.kind === 'one' && !f.id, sheet = f?.kind === 'many';
   const groups = GROUPS.map(g => { const here = l.filter(r => groupOf(r) === g[0]); return here.length ? `<section class="pls-g" aria-label="${g[1]}"><h2>${g[1]}</h2><ul>${here.map(r => card(r, g)).join('')}</ul></section>` : ''; }).join('');
-  return `<h1 class="d" tabindex="-1">Your sign-ups</h1><div class="pl-list pld-cal pls"><div class="pls-top"><button type="button" class="btn main" ${does('signadd')} aria-expanded="${adding}">Add a sign-up</button><button type="button" class="btn second" ${does('signmany')} aria-expanded="${sheet}">Add several</button></div>${adding ? oneForm(f) : sheet ? manyForm(f) : ''}${groups || '<p class="pld-none">Nobody yet. Add the first person you meet.</p>'}${must}</div>`;
+  return `<h1 class="d" tabindex="-1">Your sign-ups</h1><p class="pl-lead">Everyone you have met, in any month.</p><div class="pl-list pld-cal pls"><div class="pls-top"><button type="button" class="btn main" ${does('signadd')} aria-expanded="${adding}">Add a sign-up</button><button type="button" class="btn second" ${does('signmany')} aria-expanded="${sheet}">Add several</button></div>${adding ? oneForm(f) : sheet ? manyForm(f) : ''}${groups || '<p class="pld-none">Nobody yet. Add the first person you meet.</p>'}${must}</div>`;
 }
 
 // ---------- saving ----------
@@ -124,7 +126,7 @@ const wrongWith = v => {
 const find = s => [...document.querySelectorAll(`#v-plan ${s}`)].find(x => x.getClientRects().length), sel = (verb, a) => `[data-do="${verb}"]${a ? `[data-a="${a}"]` : ''}`;
 const focus = (...list) => { const el = list.map(find).find(Boolean) || find('h1'); if (el) { el.focus({ preventScroll: true }); el.scrollIntoView({ block: 'nearest' }); } };
 /** a form that has just opened: in sight, and the keyboard in the box that is wanted */
-const enter = s => { const el = find('.pls-form'); if (!el) return; el.scrollIntoView({ block: 'nearest' }); el.querySelector(s)?.focus({ preventScroll: true }); };
+const enter = s => { const el = find('.pls-form'); if (!el) return; const whom = el.closest('.pls-p') || el, box = el.closest('.pl-list'); whom.scrollIntoView({ block: el !== whom || whom.offsetHeight > (box?.clientHeight || innerHeight) ? 'start' : 'nearest' }); el.querySelector(s)?.focus({ preventScroll: true }); };
 const show = () => page.show();
 /** what stands in the form now, as it is kept */
 function read(f) {
@@ -170,8 +172,8 @@ function saveMany(f) {
     went++;
   }
   if (!went && !left.length) { keepAs(f, v); err = { text: 'Type a name and a phone number first.' }; many = {}; show(); return focus('#pls-name-0'); }
-  const same = merged.size ? ` ${both([...merged])} ${merged.size > 1 ? 'were' : 'was'} already on your list: still one card each.` : '';
-  if (!left.length) { done(f); show(); focus(sel('signadd')); return APP.tell(`Saved to your sign-ups.${same}`); }
+  const same = merged.size ? ` ${both([...merged])} ${merged.size > 1 ? 'were' : 'was'} already on your list${merged.size > 1 ? ': still one card each' : ': still one card'}.` : '';
+  if (!left.length) { done(f); show(); focus(sel('signmany')); return APP.tell(`Saved to your sign-ups.${same}`); }
   keepAs(f, { met: v.met, other: v.other, rows: [...left, ...sheetRows(Math.max(0, 5 - left.length))] }); gen++; err = null; many = errs; show();
   const i = Object.keys(errs)[0]; focus(`#pls-${errs[i].field}-${i}`);
   if (went) APP.tell(`Saved the finished rows.${same}`);

@@ -51,7 +51,7 @@ export async function datesBetween(from, to) {
 
 // ---------- the page it is part of ----------
 // plan.js says which month is open and what is picked in it: [{ id: the pick's row, title, stage }], in the order of the stages.
-let page = null; export const setup = x => { page = x; people.setup({ show: x.show, picks: () => x.picks(), coming: from => datesBetween(from, '9999-12-31') }); };
+let page = null; export const setup = x => { page = x; people.setup({ show: x.show, titles: m => [...x.titles(m), ...x.picks().map(p => p.title)], coming: from => datesBetween(from, '9999-12-31') }); };
 const picks = () => page.picks(), pickOf = id => picks().find(p => p.id === id), of = id => among(rows, id), ofMonth = () => picks().flatMap(p => of(p.id).map(d => ({ ...d, pick: p }))).sort(inOrder);
 export const view = () => on && ['cal', 'people'].includes(mine().planView) ? mine().planView : 'list';
 export const toList = () => { if (view() !== 'list') { delete mine().planView; saveMine(); } };

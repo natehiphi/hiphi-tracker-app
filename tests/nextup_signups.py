@@ -31,6 +31,7 @@ class B(P.B):
     def fill(self, **k):
         for f, v in k.items():
             if f in ('call', 'text'): self.pg.set_checked(f'#v-plan .pls-form input[data-k={f}]', v)
+            elif f == 'met' and not self.pg.locator('#pls-met').count(): assert v == '*'      # nothing is picked, so there is only the box for their own words
             elif f in ('met', 'to'): self.pg.select_option(f'#pls-{f}', v)
             else: self.pg.fill(f'#pls-{f}', v)
     def add(self, **k): self.act('signadd'); self.fill(**k); self.save()
@@ -79,9 +80,12 @@ def adding(p):
         b.act('signadd'); b.fill(name='Mail Only', email='mail@example.org'); b.press('#v-plan [data-do=signsave][data-a=more]', 350)
         ok(b.form() and b.focus() == 'INPUT pls-name' and pg.input_value('#pls-name') == '' and pg.input_value('#pls-email') == '' and b.by('Mail Only')['email'] == 'mail@example.org', f'{tag}: Save and add another leaves an empty form', [b.focus(), b.form() and pg.input_value('#pls-name')])
         b.fill(name='Second One', phone='808 555 0178', met='*', other='Sample hall'); b.press('#v-plan [data-do=signsave][data-a=more]', 350)
-        ok(pg.input_value('#pls-met') == '*' and pg.input_value('#pls-other') == 'Sample hall' and pg.input_value('#pls-name') == '', f'{tag}: the place stays filled in')
+        ok(pg.input_value('#pls-other') == 'Sample hall' and pg.input_value('#pls-name') == '', f'{tag}: the place stays filled in')
         b.act('signcancel'); ok(not b.form() and b.focus() == 'BUTTON signadd', f'{tag}: Cancel', b.focus())
         ok(not re.search(r'\d+ of \d|\d+ ?%|\btotal\b|\blate\b', b.text('#v-plan .pls'), re.I), f'{tag}: no counts or lateness', b.text('#v-plan .pls'))
+    # what is picked for the month it is comes first, whichever month is open
+    pg = b.fresh(people=False); b.press('#v-plan [data-do=planmonth][data-a="-1"]', 250); b.pick('G3'); b.press('#v-plan [data-do=planmonth][data-a="1"]', 250); b.pick('G1'); b.people(); b.act('signadd'); opts = pg.locator('#pls-met option').all_inner_texts()
+    ok(opts == ['Choose (optional)', 'Set up at a craft fair', 'Say hello at the library', 'Somewhere else'], 'adding: March’s pick is offered in March, though April is open', opts); b.act('signcancel')
     # this month's picks are choices for where
     pg = b.fresh(people=False); b.pick('G1'); b.people(); b.act('signadd'); opts = pg.locator('#pls-met option').all_inner_texts()
     ok('Say hello at the library' in opts and opts[-1] == 'Somewhere else' and not pg.locator('#pls-other').is_visible(), 'adding: the month’s picks, then Somewhere else', opts)
