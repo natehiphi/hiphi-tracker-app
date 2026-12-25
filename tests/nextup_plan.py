@@ -575,14 +575,15 @@ def cleared_twice(p):
 
 @test
 def who_to_ask(p):
-    """who to ask stands above the steps, before anything more is pressed, and what to expect is with what to say; an idea that has neither shows neither"""
+    """who to ask, how many and by when stand above the steps, before anything more is pressed, and what to expect is with what to say; an idea that has none of it shows none"""
     b = B(p); box = lambda: b.text('#pl-how'); whole = '#pl-how [data-do=planwhole]'
     for size in (WIDE, (320, 568)):
         pg = b.open(size); tag = f'who to ask {size[0]}'
-        b.press('[data-do=planhow][data-a=G1]'); s = box(); ok('Who to ask: Whoever runs the club' in s and s.index('Who to ask:') < s.index('Ask the person who runs it') and 'What to expect' not in s, f'{tag}: who, and then the steps', s)
+        b.press('[data-do=planhow][data-a=G1]'); s = box(); ok('Who to ask: Whoever runs the club' in s and s.index('At their next meeting') < s.index('Who to ask:') < s.index('How many: One club, and a card for each reader.') < s.index('Ask the person who runs it') and 'What to expect' not in s, f'{tag}: by when, who, how many, and then the steps', s)
         b.press(whole); s = box(); ok(s.index('What to say') < s.index('What to expect Some will say no.') < s.index('Done when') and s.count('Who to ask:') == 1, f'{tag}: what to expect comes after what to say', s); ok(not pg.evaluate(WIDER), f'{tag}: nothing past the edge')
-        b.press('[data-do=planhow][data-a=G1]'); b.stage(1); b.press('[data-do=planhow][data-a=R1]'); b.press(whole); s = box(); ok('What to say' in s and 'Who to ask' not in s and 'What to expect' not in s, f'{tag}: an idea without them has no empty line', s)
-    b.done('who to ask')
+        b.press('[data-do=planhow][data-a=G1]'); b.stage(1); b.press('[data-do=planhow][data-a=R1]'); b.press(whole); s = box(); ok('Who to ask: Everybody you met this month.' in s and 'How many: Ten guests' in s and 'What to expect' not in s, f'{tag}: an idea with nothing to expect has no empty line', s)
+    l = b.pg.evaluate("import('./nextup/plan-sample.js').then(async m => { const x = Object.values(m).find(v => v?.ideas || typeof v === 'function') , p = typeof x === 'function' ? await x() : x; return p.ideas.filter(i => !i.how.who || !i.how.many || !i.how.when).map(i => i.id).concat([p.ideas.length]); })"); ok(len(l) == 1 and l[0] > 30, 'who to ask: every sample says who, how many and by when', l); b.done('who to ask')
+    t = Live(p, Tables(marked=True)); t.press('#v-plan [data-do=planhow][data-a=G1]', 300); t.press('#pl-how [data-do=planwhole]', 300); s = t.text('#pl-how'); ok('What to say' in s and 'Who to ask' not in s and 'How many' not in s, 'who to ask: an idea on the real list that has none of it shows no empty line', s); t.done('who to ask, live')
 
 @test
 def headings(p):
