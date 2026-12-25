@@ -157,7 +157,7 @@ def calendar(p):
         listed = sorted((d['on'], d['from']) for d in b.dates())
         b.press(f'#v-plan .pld-cal .pld-e >> nth=0', 250); ok(b.form() and b.vals()[:2] == ['2026-04-11', '08:00'], f'{tag}: pressing a date opens its form', b.form() and b.vals())
         b.fill(on='2026-04-25'); b.save(); ok(pg.locator(f'#v-plan .pld-n[data-a="2026-04-25"]').get_attribute('aria-label').startswith('Saturday, April 25, 2026. 8 AM Ask a canoe club for ten minutes'), f'{tag}: moved in the grid too', pg.locator('#v-plan .pld-n[data-a="2026-04-25"]').get_attribute('aria-label'))
-        labels = pg.eval_on_selector_all('#v-plan .pld-n', 'l => l.map(x => x.getAttribute("aria-label"))'); inGrid = sum(len(re.findall(r'(?:AM|PM|noon) (?:Say|Visit)', s)) for s in labels)
+        labels = pg.eval_on_selector_all('#v-plan .pld-n', 'l => l.map(x => x.getAttribute("aria-label"))'); inGrid = sum(len(re.findall(r'(?:AM|PM|noon) (?:Speak|Ask)', s)) for s in labels)
         shown = pg.locator('#v-plan .pld-e').count(); ok(inGrid == 5 and shown == 5 and len(listed) == 5, f'{tag}: the grid, the list and what is kept agree', [inGrid, shown, listed])
         b.press('#v-plan .pld-cal .pld-e >> nth=0', 250); b.press('[data-do=plandateremove]', 300); ok(pg.locator('#v-plan .pld-e').count() == 4 and b.focus() != 'BODY', f'{tag}: removed from the calendar', b.focus()); b.press('#undo [data-do=undo]', 700); ok(pg.locator('#v-plan .pld-e').count() == 5, f'{tag}: and Undo')
         b.press('#v-plan [data-do=planday][data-a="2026-04-07"]', 250); pg.keyboard.press('Escape'); pg.wait_for_timeout(200); ok(not pg.locator('.pld-ask').count() and b.focus() == 'BUTTON planday 2026-04-07', f'{tag}: Escape closes the question, back on the day', b.focus())
