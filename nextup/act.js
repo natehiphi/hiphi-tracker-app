@@ -9,6 +9,7 @@ import { ROW, POS, nameOfId, idOf, stands, missedTitle, heldNow, HELD } from './
 import { now, dayOf, date, dayT, ymd } from './time.js';
 import { store, saveStore, mine as own, saveMine } from './keep.js';
 import { how } from './reach.js';
+import * as words from './words.js';
 
 const stop = say => { throw Object.assign(new Error(say), { plain: true }); }, TEN = 9.5 * 60e3, meId = () => db.me.id;
 const job = id => { const j = M.anyJob(id); return !j ? stop('Somebody else has done this meanwhile.') : j.done ? stop(`${j.bill}: this is done already${j.by && j.by !== M.me() ? `, by ${j.by}` : ''}. Nothing was changed.`) : j; }, kept = o => JSON.parse(JSON.stringify(o));
@@ -73,6 +74,8 @@ export async function finish(id) {
     // Sending a fixed letter clears the approver's words in the tracker. Taking it back would leave a letter to fix with nobody's words on it, so there is no Undo.
     return Object.assign(e, { say: `${b.number} sent to ${to}`, done: `Sent to ${to}`, gone: heard(j, 'review_requested'), back: k === 'fix' && !DEMO ? null : async () => { await mineYet(j, left); await step(j, 'withdraw'); put(); } });
   }
+  // Nobody approves words they have not been shown. When they cannot be read at all, it goes as it did before.
+  if ((k === 'approve' || k === 'second') && words.on() && d && j.doc) { const why = await words.check(d); if (why) stop(why === 'changed' ? `${b.number}: the words changed since you read them. Read the new ones, then approve. Nothing was approved.` : `${b.number}: read the testimony first, then approve it. Nothing was approved.`); }
   if (k === 'approve' || k === 'second') { readBy(j); await step(j, 'approve'); saveStore(); const left = mark(j); const next = !DEMO && (db.drafts[b.id] || []).find(x => x.id === d.id)?.status === 'second_review' ? 'second_review_requested' : 'approved';
     return Object.assign(e, { say: `${b.number} ${k === 'approve' ? 'approved' : 'looks good'}`, gone: heard(j, next), until: DEMO ? null : Date.now() + TEN, back: async () => { await mineYet(j, left); await step(j, 'unapprove'); saveStore(); } }); }
   stop('There is nothing to finish here.');
@@ -96,7 +99,9 @@ const already = who => `Taken back. ${who} may already have been told`;
 export async function askChange(id, para, text) {
   const j = job(id); await still(j); const was = kept(j.d), note = store.note[j.d.id], to = j.by || M.list(j.b.leads) || 'the writer'; readBy(j);
   await step(j, 'request_changes', text); store.note[j.d.id] = { by: M.me(), para, text, at: Date.now() }; saveStore();
-  return { finish: true, job: id, bill: j.bill, kind: 'change', on: `d:${j.d.id}`, done: `Sent back to ${to}`, say: `${j.bill} sent back to ${to}${can.recall ? '' : told(to, 'changes_requested')}`, back: can.recall ? async () => { restore(j.d, was); if (note) store.note[j.d.id] = note; else delete store.note[j.d.id]; saveStore(); } : null };
+  // The send-back stands whether or not the remark could be kept beside its paragraph.
+  const loose = words.on() && !await words.comment(j.d.id, para, text) && para != null ? '. Your note went, but it could not be saved beside the paragraph' : '';
+  return { finish: true, job: id, bill: j.bill, kind: 'change', on: `d:${j.d.id}`, done: `Sent back to ${to}`, say: `${j.bill} sent back to ${to}${can.recall ? '' : told(to, 'changes_requested')}${loose}`, back: can.recall ? async () => { restore(j.d, was); if (note) store.note[j.d.id] = note; else delete store.note[j.d.id]; saveStore(); } : null };
 }
 /** The words of a letter, changed in here (practice copy). Sending it is a separate step, so this one is quiet. */
 // right: somebody read it again after our position changed, and says it is what we want to say.
@@ -256,7 +261,7 @@ async function field(n, patch, say, waits) {
 }
 const says = v => M.POSITION[v == null ? null : POS[v]];
 export async function position(n, p) {
-  const b = M.bill(n), was = b.position, e = await field(n, { position: p == null ? null : ROW[p] }, `${n} is now “${M.POSITION[p]}”`, { theirs: says, held: `“${M.POSITION[p]}” waits for an admin to say yes` }), wrote = []; if (!e.held && can.words) M.jobsFor(n).filter(j => j.d && !j.ready && !(j.d.id in store.wrote) && was != null).forEach(j => { store.wrote[j.d.id] = was; wrote.push(j.d.id); }); Object.keys(store.wrote).forEach(k => { if (store.wrote[k] === p && (db.drafts[b.id] || []).some(d => d.id === k)) delete store.wrote[k]; }); saveStore();
+  const b = M.bill(n), was = b.position, e = await field(n, { position: p == null ? null : ROW[p] }, `${n} is now “${M.POSITION[p]}”`, { theirs: says, held: `“${M.POSITION[p]}” waits for an admin to say yes` }), wrote = []; if (!e.held && can.words && DEMO) M.jobsFor(n).filter(j => j.d && !j.ready && !(j.d.id in store.wrote) && was != null).forEach(j => { store.wrote[j.d.id] = was; wrote.push(j.d.id); }); Object.keys(store.wrote).forEach(k => { if (store.wrote[k] === p && (db.drafts[b.id] || []).some(d => d.id === k)) delete store.wrote[k]; }); saveStore();
   if (e.back) { const back = e.back; e.back = async () => { await back(); wrote.forEach(k => delete store.wrote[k]); saveStore(); }; } return Object.assign(e, { chose: true });
 }
 export const rename = (n, name) => field(n, { nickname: name || null }, `${n} is now “${name}”`, { theirs: v => v || 'no short name', held: `the name “${name}” waits for an admin to say yes` });

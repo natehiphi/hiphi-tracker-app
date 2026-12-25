@@ -298,6 +298,7 @@ class Fake:
                     it = dict(it)
                     it.setdefault('id', str(uuid.uuid4())) if table not in ('bill_assignments', 'bill_campaigns') else None
                     if table == 'legislator_notes': it = {'created_at': _now(self.rec), 'edited_at': None, 'talked_with': [], 'promised_on': None, 'answer': None, 'committee': None, 'issue_id': None, **it}
+                    if table == 'letter_comments': it = {'created_at': _now(self.rec), 'advocate_id': self.rec.me['id'], **it}      # R-438 07: who and when are the database's
                     if table == 'bill_assignments' and any(r['bill_id'] == it['bill_id'] and r['advocate_id'] == it['advocate_id'] for r in store): continue      # its key is the pair
                     old = next((r for r in store if 'id' in it and r.get('id') == it['id']), None)
                     if old is not None and 'merge-duplicates' in prefer: old.update(it); out.append(dict(old))
