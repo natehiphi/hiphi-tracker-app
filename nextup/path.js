@@ -2,7 +2,7 @@
 // The same stops for every bill, so they are learnt once. Where a bill is comes only from what is already loaded, because the lists draw
 // hundreds of them; the bill's own page adds the days the history knows, from road(n). Both sizes read pathOf(), so they cannot disagree.
 import * as M from './m.js';
-import { codesOf, carryIdle, introYear, carryWords } from '../staff6/model.js';
+import { codesOf, carryWords } from '../staff6/model.js';
 import { KIT as K } from './kit.js';
 import { road } from './road.js';
 import * as F from './fetched.js';
@@ -10,8 +10,7 @@ import { soon } from './soon.js';
 
 const { esc } = K, nb = K.nb, share = (a, b) => a.some(x => b.includes(x));
 
-/** the year a bill was carried over from when it has not moved since (R-388: not revived until it does), else null. Where it stood is then not where it is under way. */
-export const idleSince = b => soon.path && b && !b.unknown && b.stage !== 'stopped' && b.stage !== 'law' && carryIdle(b.raw) ? introYear(b.raw) : null;
+const idleSince = M.idleSince;
 // A bill the second chamber passes unchanged goes straight to the Governor, so talks are only behind it when the record names conferees, their committee or its draft.
 // Not "conference" alone: every hearing is in a "Conference Room".
 const TALKS = /\bconferees?\b|conference committee|\bCD ?\d/i;

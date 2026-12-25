@@ -81,6 +81,22 @@ def repairs(br):
         for n in ('HB1079', 'HB108', 'HB1260'):
             go('#bill/' + n); t = g.inner_text('#v-bill').replace('\xa0', ' ')
             ok('No movement since 2025' in t and not any(x in t for x in ('Agree by', 'Must pass by', 'must pass it by', 'In its last talks', 'agreeing on one version', 'Agreeing on one version')), f'{name}: {n} claims nothing is under way')
+        # The panel, the issues and the deadlines say it from the same rule (M.idleSince).
+        OLD = ('In its last talks', 'agreeing on one version', 'in conference', 'In conference')
+        idle = g.evaluate("(() => { const M = window.__nextup.M; return M.bills().filter(b => b.stage === 'final').map(b => [b.number, !!M.idleSince(b)]); })()")
+        ok(len(idle) >= 15 and all(x[1] for x in idle), f'{name}: every one of the {len(idle)} bills at final talks was carried over and has not moved')
+        for n in [x[0] for x in idle][:: 1 if name == 'laptop' else 7]:
+            g.evaluate("n => window.__nextup.APP.leaf('bill', n)", n); g.wait_for_timeout(120); t = g.inner_text('#leaf').replace('\xa0', ' ')
+            ok('No movement since 2025' in t and not any(x in t for x in OLD), f'{name}: the panel of {n} claims nothing is under way {[x for x in OLD if x in t]}')
+        load(); go('#bills'); g.click('#v-bills .pick [data-a="issue"]'); g.wait_for_timeout(400); w = g.locator('#v-bills .pick [data-a="all"]:visible')
+        if w.count(): w.first.click(); g.wait_for_timeout(500)
+        t = g.inner_text('#v-bills'); ok('in conference' not in t, f'{name}: no issue counts them as in conference')
+        g.click('#v-bills .pick [data-a="dates"]'); g.wait_for_timeout(400); last = g.locator('#v-bills .bd-top button').filter(has_text='Final'); ok(last.count() >= 1, f'{name}: the last deadline is there')
+        if last.count():
+            last.last.click(); g.wait_for_timeout(500); t = g.inner_text('#v-bills .bd').replace('\xa0', ' ').replace('\n', ' ')
+            ok('carried over, no movement since 2025' in t and '0 are in conference' in t, f'{name}: at the last deadline they stand apart from bills in conference {t[:200]}')
+            if SHOTS: g.screenshot(path=f'{SHOTS}/{name}-deadline-final.png')
+        load()
         for n in ('HB10', 'HB1079'):
             go('#bill/' + n)
             gap = g.evaluate("(() => { const a = document.querySelector('#v-bill .pa-full').getBoundingClientRect(), z = document.querySelector('#v-bill .bp-road').getBoundingClientRect(); return Math.round(z.top - a.bottom); })()")

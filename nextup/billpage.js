@@ -10,7 +10,7 @@ import { APP } from './app.js';
 import { PAGE as P } from './page.js';
 import { road, voteSay } from './road.js';
 import { can } from './can.js';
-import { pathFull, idleSince } from './path.js';
+import { pathFull } from './path.js';
 import { soon } from './soon.js';
 
 const { esc, does, line, nb } = K;
@@ -42,7 +42,7 @@ function head(n, b, pick) {
 
 // ---------- the move ----------
 // Where a bill stands when there is no hearing to speak of.
-const still = b => /^(final|floor|governor)$/.test(b.stage) && idleSince(b) ? `No movement since ${idleSince(b)}` : '';
+const still = M.stillSays, idleSince = M.idleSince;
 const standing = (b, a) => still(b) || (b.stage === 'final' ? 'In its last talks' : b.stage === 'floor' ? `Waiting for the ${b.chamber} vote` : b.stage === 'governor' ? 'With the Governor' : b.stage === 'law' ? 'It is law'
   : a.promised || a.heard || (M.lost(b.number) ? 'Hearing cancelled' : b.asked || b.refused || M.differ(b) ? M.askSays(b) : M.noneYet(b)));
 const sits = b => b.stage === 'second' && b.at.length ? `<ul class="bp-who">${b.at.map(c => `<li>${link('committee', c, cm(c).full)}<span>Chair, ${legName(cm(c).chairId)}</span></li>`).join('')}</ul>` : '';

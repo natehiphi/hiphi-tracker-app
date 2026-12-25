@@ -79,7 +79,12 @@ function columns(all) {
     const got = b.heard.concat(b.set);
     cols.push(field(all ? 'bd-team' : hot ? M.toneOf(hot) : 'far', all, n(b.needs, end ? 'still needs its last hearing' : 'still needs a hearing', end ? 'still need their last hearing' : 'still need a hearing'), b.needs, toAsk(b.needs, asks, all), 'needs', n(b.needs, end ? 'still needs its last one' : 'still needs a hearing', end ? 'still need their last one' : 'still need a hearing')));
     cols.push(field('bd-set', true, n(got, b.set.length ? (end ? 'has its last hearing' : 'has a hearing') : 'had its hearing', b.heard.length ? 'have or had a hearing' : end ? 'have their last hearing' : 'have a hearing'), got, cut(got, 'set', x => b.heard.includes(x) ? unvoted(x, byBill.get(x), all) : heard(x, all)), 'set', n(got, b.heard.length ? 'has or had one' : 'has one', b.heard.length ? 'have or had one' : 'have one')));
-  } else if (b.set.length || talks) cols.push(field('bd-set', false, n(b.set, 'is in conference', 'are in conference'), b.set, cut(b.set, 'set', x => heard(x, all)), 'set', 'in conference'));
+  } else if (b.set.length || talks) {
+    // Carried over and not moved since: these are where the last session left them, and nobody is meeting on them.
+    const idle = b.set.filter(x => M.idleSince(x)), set = b.set.filter(x => !M.idleSince(x));
+    cols.push(field('bd-set', false, n(set, 'is in conference', 'are in conference'), set, cut(set, 'set', x => heard(x, all)), 'set', 'in conference'));
+    if (idle.length) cols.push(field('bd-na', false, `carried over, no movement since ${M.idleSince(idle[0])}`, idle, cut(idle, 'idle', x => row(x, markOf(x.number), '', all ? led(x) : '')), 'idle', 'not moving'));
+  }
   // Only bills with three committees to go have this first deadline.
   if (/triple/.test(gate)) b.na.length && cols.push(field('bd-na', false, 'it doesn’t apply to', b.na, `<p class="bd-why">Only for bills with three committees to go</p>${cut(b.na, 'na', x => row(x, markOf(x.number), '', all ? led(x) : ''))}`, 'na'));
   if (b.through.length || !/triple/.test(gate)) cols.push(field('bd-past', true, `${n(b.through, 'has', 'have')} cleared it`, b.through, cut(b.through, 'past', x => past(x, all)), 'past', 'cleared it'));
