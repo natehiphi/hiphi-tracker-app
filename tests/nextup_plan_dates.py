@@ -69,7 +69,7 @@ def refused(p):
     b = B(p)
     for size in (WIDE, PHONE):
         b.fresh(size); tag = f'refused {size[0]}'; b.pick('G1'); b.open_form('G1')
-        for on, f, t, say, at in (('', '', '', 'Pick a day in April.', 'on'), ('2026-05-01', '', '', 'Pick a day in April.', 'on'), ('2026-03-31', '', '', 'Pick a day in April.', 'on'), ('2026-04-11', '10:00', '09:00', 'The end needs to be after the start.', 'to'), ('2026-04-11', '10:00', '10:00', 'The end needs to be after the start.', 'to'), ('2026-04-11', '', '10:00', 'Add a start time too.', 'from')):
+        for on, f, t, say, at in (('', '', '', 'Pick a day in April.', 'on'), ('2026-05-01', '', '', 'Pick a day in April. For a day in May, add this idea to May first.', 'on'), ('2026-03-31', '', '', 'Pick a day in April.', 'on'), ('2026-04-11', '10:00', '09:00', 'The end needs to be after the start.', 'to'), ('2026-04-11', '10:00', '10:00', 'The end needs to be after the start.', 'to'), ('2026-04-11', '', '10:00', 'Add a start time too.', 'from')):
             b.fill(on, f, t); b.save(); ok(b.text('#pld-err') == say and b.pg.get_attribute(f'#pld-{at}', 'aria-invalid') == 'true' and b.focus() == f'INPUT pld-{at}' and not b.dates(False) and b.form(), f'{tag}: {on or "no day"} {f} {t} is refused beside its box', [b.text('#pld-err'), b.focus(), b.dates(False)])
         b.fill('2026-04-11', '09:00', '11:00'); b.save(); ok(len(b.dates()) == 1, f'{tag}: put right, it is saved', b.dates())
     b.done('refused')
@@ -225,7 +225,7 @@ def week(p):
         b.pick('G1'); b.add('G1', '2026-03-18', '14:00', '15:30', 'Kapolei Library'); b.add('G1', '2026-03-21', '09:00', '12:00', 'A made-up fair'); b.stage(1); b.pick('R1'); b.add('R1', '2026-03-17')
         pg.evaluate("window.__nextup.APP.go('week')"); pg.wait_for_timeout(500)
         cards = lambda s='': pg.eval_on_selector_all(f'#v-week {s} .wk-mine', MINE)
-        ok(sorted(cards('.wk-day')) == ['2:00 PM Say hello at the library Until 3:30 PM Kapolei Library From My Plan', 'Any time Host a potluck From My Plan'], f'{tag}: two weekday dates on their days', cards('.wk-day'))
+        ok(sorted(cards('.wk-day')) == ['2:00 PM Say hello at the library Until 3:30 PM Kapolei Library From My Plan', 'Host a potluck From My Plan'], f'{tag}: two weekday dates on their days', cards('.wk-day'))
         heads = pg.eval_on_selector_all('#v-week .wk-day', "l => l.filter(x => x.querySelector('.wk-mine')).map(x => x.querySelector('h2').textContent)"); ok(heads == ['Tue 17', 'Wed 18'], f'{tag}: on the right days', heads)
         ok(pg.eval_on_selector_all('#v-week .wk-end section', MINE) == ['Sat 21 9:00 AM Say hello at the library Until noon A made-up fair From My Plan'], f'{tag}: the Saturday stands under the week', pg.eval_on_selector_all('#v-week .wk-end section', MINE))
         ok(pg.locator('#v-week .wk-hear').count() > 0, f'{tag}: the hearings are there as before')
@@ -233,7 +233,7 @@ def week(p):
         b.press('#v-week .pick [data-a=all]', 400); ok(not cards(), f'{tag}: nothing of it under Everyone', cards()); b.press('#v-week .pick [data-a=mine]', 400); ok(len(cards()) == 3, f'{tag}: and back under Yours', cards())
         b.press('#v-week .wk-end .wk-mine', 700); ok(pg.locator('#v-plan .pld-form').count() == 1 and b.vals() == ['2026-03-21', '09:00', '12:00', 'A made-up fair'] and b.text('#v-plan h1') == 'March calendar', f'{tag}: a press opens that date in the calendar', [b.text('#v-plan h1'), b.form() and b.vals()])
         b.fill('2026-03-20'); b.save(); pg.evaluate("window.__nextup.APP.go('week')"); pg.wait_for_timeout(500); ok(not pg.locator('#v-week .wk-end').count() and len(cards('.wk-day')) == 3, f'{tag}: moved to Friday, it moves here too', cards())
-        pg.evaluate("window.__nextup.APP.go('plan')"); pg.wait_for_timeout(300); b.lst(); b.stage(0); b.pick('G1'); pg.evaluate("window.__nextup.APP.go('week')"); pg.wait_for_timeout(500); ok([c.split(' From')[0] for c in cards()] == ['Any time Host a potluck'], f'{tag}: a pick taken out takes its dates along', cards())
+        pg.evaluate("window.__nextup.APP.go('plan')"); pg.wait_for_timeout(300); b.lst(); b.stage(0); b.pick('G1'); pg.evaluate("window.__nextup.APP.go('week')"); pg.wait_for_timeout(500); ok([c.split(' From')[0] for c in cards()] == ['Host a potluck'], f'{tag}: a pick taken out takes its dates along', cards())
         b.carried(size, '#week', wait=False); pg = b.pg; pg.wait_for_timeout(900); ok(len(pg.eval_on_selector_all('#v-week .wk-mine', MINE)) == 1, f'{tag}: they are there when Week is the first page opened', pg.eval_on_selector_all('#v-week .wk-mine', MINE))
         b.press('#v-week .wk-mine', 1200); ok(b.text('#v-plan h1') == 'March calendar' and pg.locator('#v-plan .pld-form').count() == 1, f'{tag}: and a press opens My Plan for the first time on that date', b.text('#v-plan h1'))
     b.done('week')
@@ -246,7 +246,7 @@ def week_far(p):
     for i in range(6):
         seen[b.text('#v-week .wk-span')] = pg.eval_on_selector_all('#v-week .wk-end section', MINE)
         if i < 5: b.press('#v-week .wk-arrow[data-a="+"]', 350)
-    got = {k: v for k, v in seen.items() if v}; ok(got == {'6 to 10 April': ['Sat 11 9:00 AM Say hello at the library Until noon From My Plan'], '20 to 24 April': ['Sun 26 Any time Say hello at the library From My Plan']}, 'week far: each weekend under its own week', seen)
+    got = {k: v for k, v in seen.items() if v}; ok(got == {'6 to 11 April': ['Sat 11 9:00 AM Say hello at the library Until noon From My Plan'], '20 to 26 April': ['Sun 26 Say hello at the library From My Plan']}, 'week far: each weekend under its own week', seen)
     b.done('week far')
 
 @test
