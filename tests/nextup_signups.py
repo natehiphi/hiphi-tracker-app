@@ -87,11 +87,11 @@ def adding(p):
         ok(not re.search(r'\d+ of \d|\d+ ?%|\btotal\b|\blate\b', b.text('#v-plan .pls'), re.I), f'{tag}: no counts or lateness', b.text('#v-plan .pls'))
     # what is picked for the month it is comes first, whichever month is open
     pg = b.fresh(people=False); b.press('#v-plan [data-do=planmonth][data-a="-1"]', 250); b.pick('G3'); b.press('#v-plan [data-do=planmonth][data-a="1"]', 250); b.pick('G1'); b.people(); b.act('signadd'); opts = pg.locator('#pls-met option').all_inner_texts()
-    ok(opts == ['Choose (optional)', 'Set up at a craft fair', 'Say hello at the library', 'Somewhere else'], 'adding: March’s pick is offered in March, though April is open', opts); b.act('signcancel')
+    ok(opts == ['Choose (optional)', 'Sign people up at a craft fair', 'Speak at a library book club', 'Somewhere else'], 'adding: March’s pick is offered in March, though April is open', opts); b.act('signcancel')
     # this month's picks are choices for where
     pg = b.fresh(people=False); b.pick('G1'); b.people(); b.act('signadd'); opts = pg.locator('#pls-met option').all_inner_texts()
-    ok('Say hello at the library' in opts and opts[-1] == 'Somewhere else' and not pg.locator('#pls-other').is_visible(), 'adding: the month’s picks, then Somewhere else', opts)
-    b.fill(name='Pick Person', phone='18085550179', met='Say hello at the library'); b.save(); ok(b.by('Pick Person')['met'] == 'Say hello at the library' and b.by('Pick Person')['phone'] == '+18085550179', 'adding: met at a pick, and a 1 in front', b.by('Pick Person'))
+    ok('Speak at a library book club' in opts and opts[-1] == 'Somewhere else' and not pg.locator('#pls-other').is_visible(), 'adding: the month’s picks, then Somewhere else', opts)
+    b.fill(name='Pick Person', phone='18085550179', met='Speak at a library book club'); b.save(); ok(b.by('Pick Person')['met'] == 'Speak at a library book club' and b.by('Pick Person')['phone'] == '+18085550179', 'adding: met at a pick, and a 1 in front', b.by('Pick Person'))
     b.done('adding')
 
 @test
@@ -120,8 +120,8 @@ def steps(p):
     b.step('Kimo'); ok(b.by('Kimo Sample')['welcomed_on'] == '2026-03-16' and b.under('Invite next') == ['Kimo Sample', 'Lani Example'] and 'Welcome these first' not in b.heads(), 'steps: welcomed, and the empty heading goes', b.heads())
     ok('Welcomed Kimo' in b.text('#undo') and 'Sample' not in b.text('#undo') and b.focus().startswith('BUTTON signopen'), 'steps: the message has the first name only', [b.text('#undo'), b.focus()])
     b.undo(); ok(b.by('Kimo Sample')['welcomed_on'] == '' and b.under('Welcome these first') == ['Kimo Sample'], 'steps: Undo')
-    b.step('Lani'); opts = pg.locator('#pls-to option').all_inner_texts(); ok(opts == ['Say hello at the library, Sat, April 11', 'Something else'] and b.focus() == 'SELECT pls-to', 'steps: asks to what, from the dated actions', [opts, b.focus()])
-    b.save(); r = b.by('Lani Example'); ok((r['invited_on'], r['invited_to']) == ('2026-03-16', 'Say hello at the library, Sat, April 11') and 'Lani Example' in b.under('See if they came'), 'steps: invited', r)
+    b.step('Lani'); opts = pg.locator('#pls-to option').all_inner_texts(); ok(opts == ['Speak at a library book club, Sat, April 11', 'Something else'] and b.focus() == 'SELECT pls-to', 'steps: asks to what, from the dated actions', [opts, b.focus()])
+    b.save(); r = b.by('Lani Example'); ok((r['invited_on'], r['invited_to']) == ('2026-03-16', 'Speak at a library book club, Sat, April 11') and 'Lani Example' in b.under('See if they came'), 'steps: invited', r)
     b.undo(); ok(b.by('Lani Example')['invited_on'] == '' and b.by('Lani Example')['invited_to'] == '', 'steps: and Undo')
     b.step('Lani'); b.fill(to='*'); b.save(); ok(b.text('#pls-err') == 'Say what you invited them to.', 'steps: Something else needs words', b.text('#pls-err'))
     b.fill(other='A sample picnic'); b.save(); ok(b.by('Lani Example')['invited_to'] == 'A sample picnic', 'steps: in their own words')
@@ -183,7 +183,7 @@ def zones(p):
 
 @test
 def private(p):
-    b = B(p); pg = b.fresh(WIDE, people=False); b.pick('G1'); b.people(); b.add(name='Zelda Quill', phone='8085550177', met='Say hello at the library')
+    b = B(p); pg = b.fresh(WIDE, people=False); b.pick('G1'); b.people(); b.add(name='Zelda Quill', phone='8085550177', met='Speak at a library book club')
     hide = lambda s: not re.search(r'Zelda|Quill|555.?0177', s)
     ok(hide(pg.url) and hide(pg.title()), 'private: not in the address or the title', [pg.url, pg.title()])
     b.press('#v-plan .pld-switch [data-a=list]', 250); pg.evaluate("document.getElementById('undo').hidden = true")      # the message of the save names them by first name, as it may
