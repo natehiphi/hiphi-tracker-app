@@ -29,6 +29,16 @@ export const theirs = (month, at) => {
   const next = `${+month.slice(5, 7) === 12 ? +month.slice(0, 4) + 1 : month.slice(0, 4)}-${String(+month.slice(5, 7) % 12 + 1).padStart(2, '0')}-01`, row = (m, x) => ({ id: `${m}:${at}:${x[0] || 'own'}`, month: m, idea_id: null, own_stage: null, own_title: null, own_builds: null, removed_at: null, created_at: '', ...Array.isArray(x) ? { idea_id: x[0], amount: x[1] } : x });
   const l = THEIRS[at] || []; return [...l.map(x => row(month, x)), ...l.slice(0, BEGUN[at] || 0).map(x => row(next, x))];
 };
+// A few of their picks have a day, so that an admin can see how dates read. All made up: the place in the list, the idea, the day, the hours and where.
+const DATED = [[0, 'G1', 'sat', '09:00', '12:00', 'A made-up library'], [0, 'E1', 22, '11:30', '13:00', ''], [1, 'G3', 'sat', '08:00', '14:00', 'A sample craft fair'], [4, 'G1', 8, '10:00', '', ''], [4, 'R1', 23, '17:30', '19:00', 'A made-up hall']];
+/** the dates of the person at this place in the list, for this month and the next. 'sat': the month's first Saturday */
+export const theirDates = (month, at) => {
+  const next = `${+month.slice(5, 7) === 12 ? +month.slice(0, 4) + 1 : month.slice(0, 4)}-${String(+month.slice(5, 7) % 12 + 1).padStart(2, '0')}-01`, mine = theirs(month, at);
+  return [month, next].flatMap(m => DATED.filter(d => d[0] === at && mine.some(r => r.month === m && r.idea_id === d[1])).map(([, idea, day, from, to, place]) => {
+    const sat = 7 - new Date(Date.UTC(+m.slice(0, 4), +m.slice(5, 7) - 1, 1)).getUTCDay(), n = day === 'sat' ? sat : day;
+    return { id: `${m}:${at}:${idea}:date`, pick_id: `${m}:${at}:${idea}`, on: `${m.slice(0, 8)}${String(n).padStart(2, '0')}`, from, to, place, removed_at: null, created_at: '' };
+  }));
+};
 export const PLAN = {
   must: { title: 'Welcome sign-ups fast', line: 'Say aloha while they still remember you.' },
   goals: [
