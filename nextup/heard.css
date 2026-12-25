@@ -1,1 +1,37 @@
-/* nextup/heard.js (R-438, 25 Dec 2026) */
+/* The hearing page: read on a phone in a hearing room, so large type and one column; on a laptop the time and room stand beside the bills. */
+#v-hearing .pg-lost p{font-size:var(--t3)}
+.hd{display:grid;grid-template-columns:minmax(0,320px) minmax(0,720px);column-gap:var(--s7);align-items:start;padding-top:var(--s4)}
+.hd-head{display:grid;justify-items:start;gap:var(--s2);position:sticky;top:var(--s4)}
+.hd h1{font-size:var(--t5b);margin:0}
+.hd-clock{font-size:var(--t4);font-weight:700;color:var(--sea);line-height:1.2}
+.hd-room{font-size:var(--t4);font-weight:700;line-height:1.2}
+.hd-head p .p-go{min-height:32px;text-align:left}
+.hd-off{font-size:var(--t3);font-weight:700;background:var(--field);border-radius:var(--r3);padding:var(--s3) var(--s4)}
+.hd-live{margin-top:var(--s3)}
+.hd-jump{display:flex;flex-wrap:wrap;gap:var(--s2);margin-top:var(--s4)}
+.hd-jump>button{height:44px;padding:0 14px;font-size:var(--t2);line-height:44px;font-weight:700;border-radius:var(--r3);background:var(--field);color:var(--ink)}
+.hd-bill{padding-bottom:var(--s7);scroll-margin-top:var(--s3)}
+.hd-bill+.hd-bill{border-top:2px solid var(--line);padding-top:var(--s6)}
+.hd-bill>h2{font-size:var(--t5);line-height:1.1;margin:0 0 var(--s3)}
+.hd-bill>h2 button{text-align:left;font:inherit;letter-spacing:inherit}
+.hd-did{font-size:var(--t4);font-weight:700;color:var(--sea)}
+.hd-side{font-size:var(--t3);font-weight:700;margin-bottom:var(--s1)}
+.hd-bill h3{font-size:var(--t3);margin:var(--s5) 0 var(--s2)}
+.hd .p-points li{font-size:var(--t4);line-height:1.35}
+.hd-fold{margin-top:var(--s5)}
+.hd-stand{display:flex;justify-content:space-between;align-items:center;width:100%;min-height:52px;font-size:var(--t3);font-weight:700;border-block:1px solid var(--line)}
+.hd-say{margin-top:var(--s5);display:grid;gap:var(--s2)}
+.hd-say label{font-size:var(--t4);font-weight:700}
+.hd-say textarea{width:100%;min-height:128px;font:inherit;font-size:var(--t3);line-height:1.4;color:inherit;padding:var(--s3) var(--s4);border:2px solid color-mix(in srgb,var(--ink) 40%,transparent);border-radius:var(--r3);background:var(--white);resize:vertical}
+.hd-say textarea:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+.hd-say .btn{justify-self:start;min-height:48px}
+.hd-watch{display:flex;flex-wrap:wrap;gap:0 var(--s3);align-items:center;min-height:44px;padding:var(--s2) 0;border-top:1px solid var(--line);color:var(--quiet)}
+#leaf .hd-go{margin-top:var(--s5);min-height:48px;align-self:flex-start;flex:none}
+@media (max-width:999px){
+  .hd{display:block;padding-top:0}
+  .hd-head{position:static;margin-bottom:var(--s6)}
+  .hd h1{font-size:var(--t5)}
+  .hd .p-points li{font-size:var(--t3)}
+  .hd-bill :is(h2 button,.p-go){min-height:44px}
+  .hd-say .btn{justify-self:stretch;justify-content:center}
+}
