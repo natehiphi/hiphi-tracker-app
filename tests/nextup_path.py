@@ -4,7 +4,7 @@
 import sys
 from playwright.sync_api import sync_playwright
 
-BASE = (sys.argv[1] if len(sys.argv) > 1 else 'http://127.0.0.1:8851').rstrip('/')
+BASE = (sys.argv[1] if len(sys.argv) > 1 else 'http://127.0.0.1:8851').rstrip('/'); SHOTS = next((a[8:] for a in sys.argv if a.startswith('--shots=')), '')
 fails = []
 def ok(cond, what):
     print(('ok   ' if cond else 'FAIL ') + what)
@@ -91,7 +91,7 @@ def repairs(br):
         load(); go('#bills'); g.click('#v-bills .pick [data-a="issue"]'); g.wait_for_timeout(400); w = g.locator('#v-bills .pick [data-a="all"]:visible')
         if w.count(): w.first.click(); g.wait_for_timeout(500)
         t = g.inner_text('#v-bills'); ok('in conference' not in t, f'{name}: no issue counts them as in conference')
-        g.click('#v-bills .pick [data-a="dates"]'); g.wait_for_timeout(400); last = g.locator('#v-bills .bd-top button').filter(has_text='Final'); ok(last.count() >= 1, f'{name}: the last deadline is there')
+        g.click('#v-bills .pick [data-a="dates"]'); g.wait_for_timeout(400); last = g.locator('#v-bills .bd-way [data-do=billsgate][data-a*=final]'); ok(last.count() >= 1, f'{name}: the last deadline is there')
         if last.count():
             last.last.click(); g.wait_for_timeout(500); t = g.inner_text('#v-bills .bd').replace('\xa0', ' ').replace('\n', ' ')
             ok('carried over, no movement since 2025' in t and '0 are in conference' in t, f'{name}: at the last deadline they stand apart from bills in conference {t[:200]}')
