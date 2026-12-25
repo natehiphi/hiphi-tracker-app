@@ -332,6 +332,9 @@ jobs:
       - name: "Next Up: started and sent, in the practice copy and against the fake database (R-414)"
         if: ${{ !cancelled() && matrix.shard == 6 }}
         run: python3 tests/nextup_starts.py http://127.0.0.1:8833
+      - name: "Next Up: one of the page's own files does not arrive, and the page says so (R-438)"
+        if: ${{ !cancelled() && matrix.shard == 5 }}
+        run: python3 tests/nextup_not_in.py http://127.0.0.1:8833
       # The practice weeks start a server of their own (tools/practice_share.mjs).
       - name: "Next Up: the practice weeks, what each stop knows, no browser (R-440)"
         if: ${{ !cancelled() && matrix.shard == 3 }}
