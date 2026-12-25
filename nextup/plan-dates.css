@@ -77,7 +77,7 @@
 
 @media (max-width:999px){
 #v-plan{
-.pl-rail>.pl-month+.pld-switch{display:grid;grid-template-columns:auto auto auto;width:max-content;margin-top:var(--s2)}.pld-switch button{min-width:44px;padding:0 var(--s4);text-align:center}
+.pl-rail>.pld-switch.pld-switch{display:grid;grid-template-columns:auto auto auto;width:max-content;margin-bottom:var(--s2)}.pld-switch button{min-width:44px;padding:0 var(--s4);text-align:center}
 .pl-row:has(>.pld-add) .pl-n{width:auto}
 .pl-row:has(>.pld-add) .pl-pick{grid-row:1}
 .pl-row>.pld-add{grid-area:3/1/4/4;justify-self:start;margin:-4px 0 4px 14px}

@@ -12,6 +12,7 @@ T = {}
 def test(f): T[f.__name__] = f; return f
 SHOTS = next((a[8:] for a in sys.argv if a.startswith('--shots=')), None)
 
+TEN = 'A phone number needs ten digits, or seven for an 808 number.'
 GROUPS = ['Welcome these first', 'Invite next', 'See if they came', 'Came']
 class B(P.B):
     def __init__(self, p, zone=None):
@@ -30,7 +31,7 @@ class B(P.B):
     def act(self, verb, a=None, wait=300): self.press(f'#v-plan [data-do={verb}]' + (f'[data-a="{a}"]' if a else ''), wait)
     def fill(self, **k):
         for f, v in k.items():
-            if f in ('call', 'text'): self.pg.set_checked(f'#v-plan .pls-form input[data-k={f}]', v)
+            if f in ('call', 'text', 'mail'): self.pg.set_checked(f'#v-plan .pls-form input[data-k={f}]', v)
             elif f == 'met' and not self.pg.locator('#pls-met').count(): assert v == '*'      # nothing is picked, so there is only the box for their own words
             elif f in ('met', 'to'): self.pg.select_option(f'#pls-{f}', v)
             else: self.pg.fill(f'#pls-{f}', v)
@@ -70,15 +71,16 @@ def adding(p):
         t = b.text('#v-plan .pls-form'); ok('Practice copy: use made-up names.' in t and 'Adults only, 18 and over.' in t, f'{tag}: the two quiet lines', t)
         b.save(); ok(b.text('#pls-err') == 'Add their name.' and len(b.rows()) == 4, f'{tag}: needs a name', b.text('#pls-err'))
         b.fill(name='Zelda Quill'); b.save(); ok(b.text('#pls-err') == 'Add a phone number or an email.' and len(b.rows()) == 4, f'{tag}: and a phone or an email', b.text('#pls-err'))
-        b.fill(phone='555-0177'); b.save(); ok(b.text('#pls-err') == 'A phone number needs ten digits.' and len(b.rows()) == 4 and pg.input_value('#pls-phone') == '555-0177' and pg.input_value('#pls-name') == 'Zelda Quill', f'{tag}: seven digits are refused, and nothing is lost', b.text('#pls-err'))
-        b.fill(phone='(808) 555-0177', zip='96700', met='*', other='Sample night market', text=True); b.save(); r = b.by('Zelda Quill')
-        ok((r['phone'], r['zip'], r['met'], r['signed_on'], r['ok_call'], r['ok_text'], r['welcomed_on']) == ('+18085550177', '96700', 'Sample night market', '2026-03-16', False, True, ''), f'{tag}: kept as one row', r)
+        b.fill(phone='808 555 017'); b.save(); ok(b.text('#pls-err') == TEN and len(b.rows()) == 4 and pg.input_value('#pls-phone') == '808 555 017' and pg.input_value('#pls-name') == 'Zelda Quill', f'{tag}: nine digits are refused, and nothing is lost', b.text('#pls-err'))
+        b.fill(phone='555-0177', zip='96700', met='*', other='Sample night market', text=True); b.save(); r = b.by('Zelda Quill')
+        ok((r['phone'], r['zip'], r['met'], r['signed_on'], r['ok_call'], r['ok_text'], r['welcomed_on']) == ('+18085550177', '96700', 'Sample night market', '2026-03-16', False, True, ''), f'{tag}: kept as one row, and seven digits are an 808 number', r)
         ok(not b.form() and b.under('Welcome these first') == ['Zelda Quill', 'Kimo Sample'] and b.focus() == f'BUTTON signopen {r["id"]}', f'{tag}: at the top of the first group, with the keyboard on the name', [b.under('Welcome these first'), b.focus()])
         c = b.card('Zelda'); ok('Sample night market, Mon, March 16' in c.inner_text(), f'{tag}: where and when in words', c.inner_text())
         ok(c.locator('a[href="sms:+18085550177"]').count() == 1 and not c.locator('a[href^="tel:"]').count(), f'{tag}: Text only, as they said')
-        ok('No calls or texts' in b.card('Noe').inner_text() and not b.card('Noe').locator('a').count() and b.card('Kimo').locator('a').count() == 2, f'{tag}: a no is said quietly, both yeses give both')
-        b.act('signadd'); b.fill(name='Mail Only', email='mail@example.org'); b.press('#v-plan [data-do=signsave][data-a=more]', 350)
+        ok('No calls, texts or emails' in b.card('Noe').inner_text() and not b.card('Noe').locator('a').count() and b.card('Kimo').locator('a').count() == 2, f'{tag}: a no is said quietly, both yeses give both')
+        b.act('signadd'); b.fill(name='Mail Only', email='mail@example.org', mail=True); b.press('#v-plan [data-do=signsave][data-a=more]', 350)
         ok(b.form() and b.focus() == 'INPUT pls-name' and pg.input_value('#pls-name') == '' and pg.input_value('#pls-email') == '' and b.by('Mail Only')['email'] == 'mail@example.org', f'{tag}: Save and add another leaves an empty form', [b.focus(), b.form() and pg.input_value('#pls-name')])
+        ok(b.card('Mail Only').locator('a').count() == 1 and b.card('Mail Only').locator('a').get_attribute('href') == 'mailto:mail@example.org' and 'No calls' not in b.card('Mail Only').inner_text(), f'{tag}: somebody with only an email has an Email button', b.card('Mail Only').inner_text())
         b.fill(name='Second One', phone='808 555 0178', met='*', other='Sample hall'); b.press('#v-plan [data-do=signsave][data-a=more]', 350)
         ok(pg.input_value('#pls-other') == 'Sample hall' and pg.input_value('#pls-name') == '', f'{tag}: the place stays filled in')
         b.act('signcancel'); ok(not b.form() and b.focus() == 'BUTTON signadd', f'{tag}: Cancel', b.focus())
@@ -99,15 +101,16 @@ def sheet(p):
         pg = b.fresh(size); tag = f'sheet {size[0]}'; b.act('signmany')
         ok(pg.locator('.pls-row').count() == 5 and b.focus() == 'INPUT pls-name-0' and 'Adults only, 18 and over.' in b.text('.pls-many'), f'{tag}: five rows', b.focus())
         b.act('signrows'); ok(pg.locator('.pls-row').count() == 10 and b.focus() == 'INPUT pls-name-5', f'{tag}: Add more rows', b.focus())
-        b.fill(met='*', other='Sample fair'); b.sheet(('Ana Paper', '808-555-0131', '96700'), ('Half Typed', '', ''), ('', '', ''), ('Ben Paper', '808.555.0132', ''), ('Kimo Again', '1 (808) 555-0101', ''), ('Short Number', '555', ''))
+        b.fill(met='*', other='Sample fair'); b.sheet(('Ana Paper', '808-555-0131', '96700'), ('Half Typed', '', ''), ('', '', ''), ('Ben Paper', '808.555.0132', ''), ('kimo  sample', '1 (808) 555-0101', ''), ('Short Number', '555', ''), ('Grandma Paper', '808 555 0131', ''))
         pg.check('input[data-k=call][data-i="0"]'); b.save(); names = sorted(r['name'] for r in b.rows())
-        ok(len(names) == 6 and 'Ana Paper' in names and 'Ben Paper' in names and 'Kimo Sample' in names and 'Kimo Again' not in names, f'{tag}: the complete rows are in, one card a number', names)
-        ok(b.by('Ana Paper')['ok_call'] and not b.by('Ana Paper')['ok_text'] and b.by('Ben Paper')['met'] == 'Sample fair', f'{tag}: with the yes and the one place')
+        ok(names == ['Ana Paper', 'Ben Paper', 'Grandma Paper', 'Keoni Madeup', 'Lani Example', 'Noe Pretend', 'kimo  sample'] or names == ['Ana Paper', 'Ben Paper', 'Grandma Paper', 'Keoni Madeup', 'Kimo Sample', 'Lani Example', 'Noe Pretend'], f'{tag}: the complete rows are in, and nobody is lost', names)
+        ok(b.by('Ana Paper')['ok_call'] and not b.by('Grandma Paper')['ok_call'] and not b.by('Ana Paper')['ok_text'] and b.by('Ben Paper')['met'] == 'Sample fair', f'{tag}: each with their own yes, and the one place')
         ok([pg.input_value(f'#pls-name-{i}') for i in range(3)] == ['Half Typed', 'Short Number', ''] and pg.input_value('#pls-phone-1') == '555', f'{tag}: half-typed rows stay with their words')
-        ok(b.text('#pls-err-0') == 'Add a phone number.' and b.text('#pls-err-1') == 'A phone number needs ten digits.', f'{tag}: each says what it needs', [b.text('#pls-err-0'), b.text('#pls-err-1')])
-        ok('Kimo was already on your list: still one card.' in b.text('#undo'), f'{tag}: the merge is said', b.text('#undo'))
-        b.save(); ok(len(b.rows()) == 6, f'{tag}: pressing Save again adds nobody', len(b.rows()))
-        pg.fill('#pls-phone-0', '8085550133'); pg.fill('#pls-phone-1', '8085550134'); b.save(); ok(not b.form() and len(b.rows()) == 8 and b.focus() == 'BUTTON signmany', f'{tag}: put right, all in and the sheet is closed', [b.form(), len(b.rows()), b.focus()])
+        ok(b.text('#pls-err-0') == 'Add a phone number.' and b.text('#pls-err-1') == TEN, f'{tag}: each says what it needs', [b.text('#pls-err-0'), b.text('#pls-err-1')])
+        told = b.text('.pls-told'); ok(told == '3 people are added. Kimo Sample was on your list already, so that card is updated. Grandma Paper has the same number as Ana Paper. Both are on your list. These rows still need something.' and b.focus().startswith('P '), f'{tag}: it says what became of everybody', [told, b.focus()])
+        b.save(); ok(len(b.rows()) == 7 and b.text('.pls-told') == 'These rows still need something.', f'{tag}: pressing Save again adds nobody', [len(b.rows()), b.text('.pls-told')])
+        pg.fill('#pls-phone-0', '8085550133'); pg.fill('#pls-phone-1', '8085550134'); b.save(); ok(not b.form() and len(b.rows()) == 9 and b.text('.pls-told') == '2 people are added.', f'{tag}: put right, all in and the sheet is closed', [b.form(), len(b.rows()), b.text('.pls-told')])
+        b.act('signadd'); ok(not pg.locator('.pls-told').count(), f'{tag}: the words go with the next thing done')
     b.done('sheet')
 
 @test
@@ -122,6 +125,7 @@ def steps(p):
     b.undo(); ok(b.by('Lani Example')['invited_on'] == '' and b.by('Lani Example')['invited_to'] == '', 'steps: and Undo')
     b.step('Lani'); b.fill(to='*'); b.save(); ok(b.text('#pls-err') == 'Say what you invited them to.', 'steps: Something else needs words', b.text('#pls-err'))
     b.fill(other='A sample picnic'); b.save(); ok(b.by('Lani Example')['invited_to'] == 'A sample picnic', 'steps: in their own words')
+    b.card('Keoni').locator('[data-do=signnot]').click(); pg.wait_for_timeout(350); r = b.by('Keoni Madeup'); ok((r['invited_on'], r['invited_to'], r['welcomed_on']) == ('', '', '2026-03-01') and 'Keoni Madeup' in b.under('Invite next') and 'Keoni is back under Invite next' in b.text('#undo'), 'steps: did not come this time, to be asked again', [r, b.text('#undo')]); b.undo(); ok(b.by('Keoni Madeup')['invited_to'] == 'A sample potluck', 'steps: and Undo')
     b.step('Keoni'); ok(b.by('Keoni Madeup')['came_on'] == '2026-03-16' and b.under('Came') == ['Keoni Madeup', 'Noe Pretend'], 'steps: came, newest sign-up first', b.under('Came'))
     ok(not b.card('Keoni').locator('[data-do=signstep]').count(), 'steps: nothing after came'); b.undo(); ok(b.by('Keoni Madeup')['came_on'] == '', 'steps: Undo'); b.done('steps')
 
@@ -135,8 +139,8 @@ def correcting(p):
         ok(pg.input_value('#pls-name') == 'Keoni Madeup' and pg.input_value('#pls-phone') == '808-555-0103' and pg.input_value('#pls-welcomed_on') == '2026-03-01' and pg.input_value('#pls-invited_on') == '2026-03-10' and not pg.locator('#pls-came_on').count(), f'{tag}: the same form, with the days of each step')
         b.fill(note='Likes mornings', name='Keoni M'); b.act('signclear', 'invited_on'); b.save(); r = b.by('Keoni M')
         ok((r['note'], r['invited_on'], r['invited_to'], r['welcomed_on']) == ('Likes mornings', '', '', '2026-03-01') and 'Keoni M' in b.under('Invite next') and len(b.rows()) == 4, f'{tag}: corrected, a day cleared', r)
-        b.open_card(k); b.fill(phone='808-555-0101'); b.save(); ok(b.text('#pls-err') == 'Kimo already has this phone number.' and b.by('Keoni M')['phone'] == '+18085550103', f'{tag}: cannot take another card’s number', b.text('#pls-err'))
-        b.act('signcancel'); b.open_card(k); b.act('signremove', None, 400)
+        b.open_card(k); b.fill(phone='808-555-0101'); b.save(); ok(b.by('Keoni M')['phone'] == '+18085550101' and b.by('Kimo Sample')['phone'] == '+18085550101' and 'Kimo has the same number' in b.text('#undo'), f'{tag}: two people can share a number, and it is said', b.text('#undo'))
+        b.open_card(k); b.act('signremove', None, 400)
         ok(len(b.rows()) == 3 and len(b.rows(False)) == 4 and 'Removed Keoni' in b.text('#undo') and b.focus() == 'BUTTON signadd', f'{tag}: removed, with Undo', [len(b.rows()), b.text('#undo'), b.focus()])
         b.undo(); ok(len(b.rows()) == 4 and 'Keoni M' in b.under('Invite next'), f'{tag}: back')
     b.done('correcting')
@@ -144,15 +148,22 @@ def correcting(p):
 @test
 def twice(p):
     b = B(p); pg = b.fresh()
-    for typed_ in ('808-555-0101', '(808) 555 0101', '+1 808.555.0101', '18085550101'):
-        b.add(name='Kimo S', phone=typed_); ok('You already have Kimo. Update that card?' in b.text('.pls-dup') and len(b.rows()) == 4, f'twice: {typed_} is Kimo', b.text('.pls-dup'))
+    ASK = 'This number is on your list already. Is this the same person?'
+    for typed_ in ('808-555-0101', '(808) 555 0101', '+1 808.555.0101', '18085550101', '555-0101'):
+        b.add(name='Kimo S', phone=typed_); t = b.text('.pls-dup'); ok(ASK in t and 'Yes, Kimo Sample' in t and 'No, someone else' in t and len(b.rows()) == 4 and not pg.locator('#v-plan .pls-form [data-do=signsave]').count(), f'twice: {typed_} is asked about', t)
         b.act('signback'); ok(not pg.locator('.pls-dup').count() and pg.input_value('#pls-name') == 'Kimo S', 'twice: Go back keeps the words'); b.act('signcancel')
-    b.add(name='Kimo New', phone='8085550101', zip='96701', text=True); b.act('signupdate', None, 400); r = b.by('Kimo New')
-    ok(len(b.rows(False)) == 4 and (r['id'], r['zip'], r['ok_call'], r['ok_text'], r['signed_on']) == ('sample-person-01', '96701', True, True, '2026-03-14'), 'twice: Update puts it on the one card', r)
-    b.add(name='Mail', email='Someone@Example.org'); b.add(name='Mail Two', email='someone@example.ORG'); ok('You already have Mail.' in b.text('.pls-dup') and len(b.rows()) == 5, 'twice: the same email in any case'); b.act('signupdate', None, 400); ok(len(b.rows()) == 5, 'twice: still one row')
+    b.add(name='Kimo S', phone='8085550101', zip='96701', met='*', other='Sample other place', text=True); b.act('signupdate', 'sample-person-01', 400); r = b.by('Kimo Sample')
+    ok(len(b.rows(False)) == 4 and (r['id'], r['zip'], r['ok_call'], r['ok_text'], r['signed_on'], r['met']) == ('sample-person-01', '96701', True, True, '2026-03-14', 'A made-up craft fair'), 'twice: Yes puts it on the one card, whose name, day and place stay', r)
+    b.undo(); ok(b.by('Kimo Sample')['zip'] == '96700', 'twice: and Undo takes it back')
+    # a couple, a parent and a grown child, a kupuna and whoever helps them: one number, two people, each with their own yes
+    b.add(name='Tutu Sample', phone='8085550101'); b.act('signupdate', 'new', 400); r = b.by('Tutu Sample'); ok(len(b.rows()) == 5 and r['phone'] == '+18085550101' and not r['ok_call'] and b.by('Kimo Sample')['ok_call'], 'twice: No, someone else is another person with the same number, and another yes', r)
+    b.add(name='Third Sample', phone='8085550101'); t = b.text('.pls-dup'); ok('Yes, Kimo Sample' in t and 'Yes, Tutu Sample' in t, 'twice: with two of them, it asks which', t); b.act('signback'); b.act('signcancel')
+    b.add(name='Mail', email='Someone@Example.org'); b.add(name='Mail Two', email='someone@example.ORG'); ok('This email is on your list already.' in b.text('.pls-dup') and len(b.rows()) == 6, 'twice: the same email in any case'); b.act('signupdate', b.by('Mail')['id'], 400)
+    ok(len(b.rows()) == 6 and b.by('Mail Two')['email'].lower() == 'someone@example.org', 'twice: the same name with more to it is taken', [r['name'] for r in b.rows()])
+    b.act('signadd'); b.fill(name='Next One'); pg.press('#pls-name', 'Enter'); ok(b.focus() == 'INPUT pls-phone' and not pg.locator('#pls-err').count(), 'twice: the keyboard’s Next goes to the next box and saves nothing', b.focus()); b.act('signcancel')
     b.act('signadd'); b.fill(name='Double Press', phone='8085550188'); pg.dblclick('#v-plan .pls-form [data-do=signsave]:not([data-a])'); pg.wait_for_timeout(400)
-    ok([r['name'] for r in b.rows()].count('Double Press') == 1 and len(b.rows()) == 6 and not any(r['welcomed_on'] == '2026-03-16' for r in b.rows()), 'twice: a double press makes one person, and takes no step', [r['name'] for r in b.rows()])
-    b.act('signadd'); b.fill(name='Double Again', phone='8085550189'); pg.dblclick('#v-plan [data-do=signsave][data-a=more]'); pg.wait_for_timeout(400); ok(len(b.rows()) == 7 and not pg.locator('#pls-err').count(), 'twice: nor Save and add another', [len(b.rows()), b.text('#pls-err')])
+    ok([r['name'] for r in b.rows()].count('Double Press') == 1 and len(b.rows()) == 7 and not any(r['welcomed_on'] == '2026-03-16' for r in b.rows()), 'twice: a double press makes one person, and takes no step', [r['name'] for r in b.rows()])
+    b.act('signadd'); b.fill(name='Double Again', phone='8085550189'); pg.dblclick('#v-plan [data-do=signsave][data-a=more]'); pg.wait_for_timeout(400); ok(len(b.rows()) == 8 and not pg.locator('#pls-err').count(), 'twice: nor Save and add another', [len(b.rows()), b.text('#pls-err')])
     b.done('twice')
 
 @test

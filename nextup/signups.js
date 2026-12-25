@@ -1,7 +1,7 @@
 // My Plan (R-443): the people a coordinator signs up at a talk or a table, the third choice beside List and Calendar. The practice copy only: plan-dates.js imports this file, and plan.js fetches
 // that one for the practice copy alone, so the real tracker asks for none of it.
-// One row a person: { id, name, phone: '+1808…' or '', email, zip, met, signed_on, ok_call, ok_text, welcomed_on, invited_on, invited_to, came_on, note, removed_at, created_at }. The days are
-// Hawaiʻi's calendar as plain words ('YYYY-MM-DD' or ''). One phone number or email is one row, always: a second sign-up is put on the card that is there.
+// One row a person: { id, name, phone: '+1808…' or '', email, zip, met, signed_on, ok_call, ok_text, ok_email, welcomed_on, invited_on, invited_to, came_on, note, removed_at, created_at }. The days are
+// Hawaiʻi's calendar as plain words ('YYYY-MM-DD' or ''). The same name with the same number or email is one row; two people may share a number.
 // Nothing here counts, totals or warns: it is a list of people to be good to, not a report card. Names and numbers are shown on this screen only; a message says a first name at most.
 import { KIT as K } from './kit.js';
 import { APP } from './app.js';
@@ -13,19 +13,19 @@ document.head.append(Object.assign(document.createElement('link'), { rel: 'style
 
 // ---------- what is known ----------
 // page: what plan-dates.js tells us. show(), titles(month): what is picked in that month and in the open one, coming(from): the person's own dated actions from that day on
-let page = null, rows = [], coming = [], err = null, many = {}, dup = null, gen = 0, savedAt = 0;      // err: what is wrong in the form, { field, text }. many: the same for each row of the sheet. gen: goes up at each save, so that an emptied form is written anew
+let page = null, rows = [], coming = [], err = null, many = {}, dup = null, told = '', gen = 0, savedAt = 0;      // err: what is wrong in the form, { field, text }. many: the same for each row of the sheet. dup: the cards that have the same number or email, to ask about, { ids, more, by }. told: what became of a sheet. gen: goes up at each save, so that an emptied form is written anew
 export const setup = x => { page = x; };
 const today = () => time.ymd(time.now());
 export const load = async () => { rows = await signups.read(today()); coming = await page.coming(today()); };
-export const settle = () => { err = dup = null; many = {}; };
+export const settle = () => { err = dup = null; many = {}; told = ''; };
 
 // ---------- words ----------
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'], DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 /** "Sat, April 11" */
 const day = d => { if (!d) return ''; const [y, m, n] = d.split('-').map(Number); return `${DAYS[new Date(Date.UTC(y, m - 1, n)).getUTCDay()]}, ${MONTHS[m - 1]} ${n}`; };
 const first = r => String(r.name).trim().split(/\s+/)[0], both = l => l.length < 2 ? l.join('') : `${l.slice(0, -1).join(', ')} and ${l[l.length - 1]}`;
-/** ten digits, however they were typed, with or without the 1 in front. '' for nothing typed, null for something that is not a number */
-const phoneOf = s => { if (!String(s).trim()) return ''; let d = String(s).replace(/\D/g, ''); if (d.length === 11 && d[0] === '1') d = d.slice(1); return d.length === 10 ? `+1${d}` : null; };
+/** ten digits, however they were typed, with or without the 1 in front. Seven are a Hawaiʻi number, as people write them here: all of Hawaiʻi is 808. '' for nothing typed, null for what is not a number */
+const phoneOf = s => { if (!String(s).trim()) return ''; let d = String(s).replace(/\D/g, ''); if (d.length === 11 && d[0] === '1') d = d.slice(1); if (d.length === 7) d = `808${d}`; return d.length === 10 ? `+1${d}` : null; };
 const shownPhone = p => p ? p.replace(/^\+1(\d{3})(\d{3})(\d{4})$/, '$1-$2-$3') : '';
 
 // ---------- which form ----------
@@ -46,8 +46,8 @@ const draft = f => {
   if (f.kind === 'many') return { ...metAs(''), rows: sheetRows(5), ...kept(f) };
   if (f.kind === 'invite') return { to: coming.length ? '0' : '*', other: '', ...kept(f) };
   const r = f.id && rows.find(x => x.id === f.id);
-  return { name: '', phone: '', email: '', zip: '', call: false, text: false, note: '', welcomed_on: '', invited_on: '', invited_to: '', came_on: '', ...metAs(''),
-    ...r ? { name: r.name, phone: shownPhone(r.phone), email: r.email, zip: r.zip, call: r.ok_call, text: r.ok_text, note: r.note, welcomed_on: r.welcomed_on, invited_on: r.invited_on, invited_to: r.invited_to, came_on: r.came_on, ...metAs(r.met) } : {}, ...kept(f) };
+  return { name: '', phone: '', email: '', zip: '', call: false, text: false, mail: false, note: '', welcomed_on: '', invited_on: '', invited_to: '', came_on: '', ...metAs(''),
+    ...r ? { name: r.name, phone: shownPhone(r.phone), email: r.email, zip: r.zip, call: r.ok_call, text: r.ok_text, mail: r.ok_email, note: r.note, welcomed_on: r.welcomed_on, invited_on: r.invited_on, invited_to: r.invited_to, came_on: r.came_on, ...metAs(r.met) } : {}, ...kept(f) };
 };
 
 // ---------- the forms ----------
@@ -64,13 +64,13 @@ const quiet = '<p class="pls-quiet">Practice copy: use made-up names. Adults onl
 const open = (label, cls = '') => `<div class="pld-form pls-form ${cls}" data-gen="${gen}" role="group" aria-label="${esc(label)}">`;
 const saveCancel = `<div class="pld-acts"><button type="button" class="btn main small" ${does('signsave')}>Save</button><button type="button" class="link" ${does('signcancel')}>Cancel</button></div>`;
 function oneForm(f) {
-  const v = draft(f), r = f.id && rows.find(x => x.id === f.id), d = dup && rows.find(x => x.id === dup);
-  const days = !r ? '' : STEPS.filter(([k]) => r[k]).map(([k, t]) => `<div class="pld-f pls-day"><label for="pls-${k}">${t}</label><div><input id="pls-${k}" type="date" value="${esc(v[k])}" data-plan="sign" data-k="${k}" data-draft="pls:${k}"><button type="button" class="link" ${does('signclear', k)} aria-label="${esc(`Clear the day: ${t.toLowerCase()}`)}">Clear</button></div></div>`).join('') + (r.invited_on ? input('invited_to', 'text', 'Invited to', v.invited_to, 'maxlength="200" autocomplete="off" enterkeyhint="done"', 'pls-wide') : '');
-  return `${open(r ? `Change ${r.name}` : 'Add a sign-up')}${input('name', 'text', 'Name', v.name, 'maxlength="80" autocomplete="off" autocapitalize="words" enterkeyhint="done"', 'pls-wide')}${input('phone', 'tel', 'Phone', v.phone, 'inputmode="tel" maxlength="30" autocomplete="off" enterkeyhint="done"')}${input('zip', 'text', 'ZIP', v.zip, 'inputmode="numeric" maxlength="10" autocomplete="off" enterkeyhint="done"')}${input('email', 'email', 'Email <span>(optional)</span>', v.email, 'inputmode="email" maxlength="120" autocomplete="off" autocapitalize="off" enterkeyhint="done"', 'pls-email')}${metFields(v)}<fieldset class="pls-yes pls-wide"><legend>They said yes to</legend>${tick('call', 'Calls', v.call)}${tick('text', 'Texts', v.text)}</fieldset>${r ? input('note', 'text', 'Note <span>(optional)</span>', v.note, 'maxlength="200" autocomplete="off" enterkeyhint="done"', 'pls-wide') : ''}${days}${quiet}${d ? `<div class="pls-dup pls-wide" role="alert"><b>You already have ${esc(first(d))}. Update that card?</b><div class="pld-acts"><button type="button" class="btn main small" ${does('signupdate')}>Update</button><button type="button" class="link" ${does('signback')}>Go back</button></div></div></div>` : `<div class="pld-acts"><button type="button" class="btn main small" ${does('signsave')}>Save</button>${r ? '' : `<button type="button" class="btn second small" ${does('signsave', 'more')}>Save and add another</button>`}<button type="button" class="link" ${does('signcancel')}>Cancel</button>${r ? `<button type="button" class="link pld-remove" ${does('signremove')}>Remove</button>` : ''}</div></div>`}`;
+  const v = draft(f), r = f.id && rows.find(x => x.id === f.id), d = dup && dup.ids.map(id => rows.find(x => x.id === id)).filter(Boolean);
+  const days = !r ? '' : STEPS.filter(([k]) => r[k]).map(([k, t]) => `<div class="pld-f pls-day"><label for="pls-${k}">${t}</label><div><input id="pls-${k}" type="date" value="${esc(v[k])}" data-plan="sign" data-k="${k}" data-draft="pls:${k}"><button type="button" class="link" ${does('signclear', k)} aria-label="${esc(`Clear the day: ${t.toLowerCase()}`)}">Clear</button></div></div>`).join('') + (r.invited_on ? input('invited_to', 'text', 'Invited to', v.invited_to, `maxlength="200" autocomplete="off" enterkeyhint="${r ? 'done' : 'next'}"`, 'pls-wide') : '');
+  return `${open(r ? `Change ${r.name}` : 'Add a sign-up')}${input('name', 'text', 'Name', v.name, `maxlength="80" autocomplete="off" autocapitalize="words" enterkeyhint="${r ? 'done' : 'next'}"`, 'pls-wide')}${input('phone', 'tel', 'Phone', v.phone, `inputmode="tel" maxlength="30" autocomplete="off" enterkeyhint="${r ? 'done' : 'next'}"`)}${input('zip', 'text', 'ZIP', v.zip, `inputmode="numeric" maxlength="10" autocomplete="off" enterkeyhint="${r ? 'done' : 'next'}"`)}${input('email', 'email', 'Email <span>(optional)</span>', v.email, `inputmode="email" maxlength="120" autocomplete="off" autocapitalize="off" enterkeyhint="${r ? 'done' : 'next'}"`, 'pls-email')}${metFields(v)}<fieldset class="pls-yes pls-wide"><legend>They said yes to</legend>${tick('call', 'Calls', v.call)}${tick('text', 'Texts', v.text)}${tick('mail', 'Emails', v.mail)}</fieldset>${r ? input('note', 'text', 'Note <span>(optional)</span>', v.note, `maxlength="200" autocomplete="off" enterkeyhint="${r ? 'done' : 'next'}"`, 'pls-wide') : ''}${days}${quiet}${d ? `<div class="pls-dup pls-wide" role="alert"><b>This ${dup.by} is on your list already. Is this the same person?</b><div class="pls-same">${d.map(x => `<button type="button" class="btn second small" ${does('signupdate', x.id)}>Yes, ${esc(x.name)}</button>`).join('')}<button type="button" class="btn second small" ${does('signupdate', 'new')}>No, someone else</button></div><div class="pld-acts"><button type="button" class="link" ${does('signback')}>Go back</button></div></div></div>` : `<div class="pld-acts"><button type="button" class="btn main small" ${does('signsave')}>Save</button>${r ? '' : `<button type="button" class="btn second small" ${does('signsave', 'more')}>Save and add another</button>`}<button type="button" class="link" ${does('signcancel')}>Cancel</button>${r ? `<button type="button" class="link pld-remove" ${does('signremove')}>Remove</button>` : ''}</div></div>`}`;
 }
 function manyForm(f) {
   const v = draft(f), cell = (i, k, type, label, val, more) => `<div class="pld-f pls-c-${k}"><label for="pls-${k}-${i}">${label}</label><input id="pls-${k}-${i}" type="${type}" value="${esc(val)}" ${more} autocomplete="off" data-plan="sign" data-k="${k}" data-i="${i}" data-draft="pls:${k}:${i}"${many[i]?.field === k ? ` aria-invalid="true" aria-describedby="pls-err-${i}"` : ''}></div>`;
-  return `${open('Add several', 'pls-many')}${metFields(v)}${v.rows.map((r, i) => `<div class="pls-row" role="group" aria-label="Person ${i + 1}">${cell(i, 'name', 'text', 'Name', r.name, 'maxlength="80" autocapitalize="words"')}${cell(i, 'phone', 'tel', 'Phone', r.phone, 'inputmode="tel" maxlength="30"')}${cell(i, 'zip', 'text', 'ZIP', r.zip, 'inputmode="numeric" maxlength="10"')}${tick('call', 'Calls', r.call, i)}${tick('text', 'Texts', r.text, i)}${many[i] ? `<p class="pld-err" id="pls-err-${i}" role="alert">${esc(many[i].text)}</p>` : ''}</div>`).join('')}<div class="pls-wide"><button type="button" class="link" ${does('signrows')}>Add more rows</button></div>${err ? `<p class="pld-err pls-wide" role="alert">${esc(err.text)}</p>` : ''}${quiet}${saveCancel}</div>`;
+  return `${open('Add several', 'pls-many')}${metFields(v)}${v.rows.map((r, i) => `<div class="pls-row" role="group" aria-label="Person ${i + 1}">${cell(i, 'name', 'text', 'Name', r.name, 'maxlength="80" autocapitalize="words"')}${cell(i, 'phone', 'tel', 'Phone', r.phone, 'inputmode="tel" maxlength="30"')}${cell(i, 'zip', 'text', 'ZIP', r.zip, 'inputmode="numeric" maxlength="10"')}${tick('call', 'Yes to calls', r.call, i)}${tick('text', 'Yes to texts', r.text, i)}${many[i] ? `<p class="pld-err" id="pls-err-${i}" role="alert">${esc(many[i].text)}</p>` : ''}</div>`).join('')}<div class="pls-wide"><button type="button" class="link" ${does('signrows')}>Add more rows</button></div>${err ? `<p class="pld-err pls-wide" role="alert">${esc(err.text)}</p>` : ''}${quiet}${saveCancel}</div>`;
 }
 /** what a dated action is called when somebody was invited to it */
 const asked = d => `${d.title}, ${day(d.on)}`;
@@ -87,35 +87,36 @@ const live = () => rows.filter(r => !r.removed_at).sort((a, b) => b.signed_on.lo
 /** a card. A form that is about this person opens under their name, which turns dark, as the open date does in the calendar */
 function card(r, [, , field, step]) {
   const f = form(), editing = f?.kind === 'one' && f.id === r.id, asking = f?.kind === 'invite' && f.id === r.id;
-  const reach = [r.ok_call && r.phone ? `<a class="btn second small" href="tel:${r.phone}" aria-label="${esc(`Call ${r.name}`)}">Call</a>` : '', r.ok_text && r.phone ? `<a class="btn second small" href="sms:${r.phone}" aria-label="${esc(`Text ${r.name}`)}">Text</a>` : ''].join('');
-  return `<li class="pls-p"><button type="button" class="pls-name${editing || asking ? ' at' : ''}" ${does('signopen', r.id)} aria-expanded="${editing}" aria-label="${esc(`Change: ${r.name}`)}">${esc(r.name)}</button><span class="pls-met">${esc([r.met, day(r.signed_on)].filter(Boolean).join(', '))}</span>${r.invited_to && !r.came_on ? `<span class="pls-met">Invited to ${esc(r.invited_to)}</span>` : ''}${editing ? oneForm(f) : `<div class="pls-acts">${step && !asking ? `<button type="button" class="btn main small" ${does('signstep', r.id, field)} aria-label="${esc(`${step}: ${r.name}`)}">${step}</button>` : ''}${reach}${!r.ok_call && !r.ok_text ? '<span class="pls-no">No calls or texts</span>' : ''}</div>`}${asking ? inviteForm(f, r) : ''}</li>`;
+  const reach = [r.ok_call && r.phone ? `<a class="btn second small" href="tel:${r.phone}" aria-label="${esc(`Call ${r.name}`)}">Call</a>` : '', r.ok_text && r.phone ? `<a class="btn second small" href="sms:${r.phone}" aria-label="${esc(`Text ${r.name}`)}">Text</a>` : '', r.ok_email && r.email ? `<a class="btn second small" href="mailto:${esc(encodeURIComponent(r.email).replace(/%40/, '@'))}" aria-label="${esc(`Email ${r.name}`)}">Email</a>` : ''].join('');
+  return `<li class="pls-p"><button type="button" class="pls-name${editing || asking ? ' at' : ''}" ${does('signopen', r.id)} aria-expanded="${editing}" aria-label="${esc(`Change: ${r.name}`)}">${esc(r.name)}</button><span class="pls-met">${esc([r.met, day(r.signed_on)].filter(Boolean).join(', '))}</span>${r.invited_to && !r.came_on ? `<span class="pls-met">Invited to ${esc(r.invited_to)}</span>` : ''}${editing ? oneForm(f) : `<div class="pls-acts">${step && !asking ? `<button type="button" class="btn main small" ${does('signstep', r.id, field)} aria-label="${esc(`${step}: ${r.name}`)}">${step}</button>` : ''}${reach}${field === 'came_on' && !asking ? `<button type="button" class="btn second small" ${does('signnot', r.id)} aria-label="${esc(`Not this time: ${r.name}`)}">Not this time</button>` : ''}${!r.ok_call && !r.ok_text && !r.ok_email ? '<span class="pls-no">No calls, texts or emails</span>' : ''}</div>`}${asking ? inviteForm(f, r) : ''}</li>`;
 }
 export function screen(must) {
   const f = form(), l = live(), adding = f?.kind === 'one' && !f.id, sheet = f?.kind === 'many';
   const groups = GROUPS.map(g => { const here = l.filter(r => groupOf(r) === g[0]); return here.length ? `<section class="pls-g" aria-label="${g[1]}"><h2>${g[1]}</h2><ul>${here.map(r => card(r, g)).join('')}</ul></section>` : ''; }).join('');
-  return `<h1 class="d" tabindex="-1">Your sign-ups</h1><p class="pl-lead">Everyone you have met, in any month.</p><div class="pl-list pld-cal pls"><div class="pls-top"><button type="button" class="btn main" ${does('signadd')} aria-expanded="${adding}">Add a sign-up</button><button type="button" class="btn second" ${does('signmany')} aria-expanded="${sheet}">Add several</button></div>${adding ? oneForm(f) : sheet ? manyForm(f) : ''}${groups || '<p class="pld-none">Nobody yet. Add the first person you meet.</p>'}${must}</div>`;
+  return `<h1 class="d" tabindex="-1">Your sign-ups</h1><div class="pl-list pld-cal pls"><div class="pls-top"><button type="button" class="btn main" ${does('signadd')} aria-expanded="${adding}">Add a sign-up</button><button type="button" class="btn second" ${does('signmany')} aria-expanded="${sheet}">Add several</button></div>${told ? `<p class="pls-told" role="status" tabindex="-1">${esc(told)}</p>` : ''}${adding ? oneForm(f) : sheet ? manyForm(f) : ''}${groups || '<p class="pld-none">Nobody yet. Add the first person you meet.</p>'}${must}</div>`;
 }
 
 // ---------- saving ----------
 const uuid = () => crypto.randomUUID ? crypto.randomUUID() : '10000000-1000-4000-8000-100000000000'.replace(/[018]/g, c => (+c ^ crypto.getRandomValues(new Uint8Array(1))[0] & 15 >> +c / 4).toString(16));
 const save = async (r, change) => { Object.assign(r, change); try { await signups.save({ ...r }, change); } catch (x) { APP.trouble(x); } };
 const sameEmail = (a, b) => !!a && !!b && a.toLowerCase() === b.toLowerCase();
-/** who has this number or this email already: somebody on the list before somebody removed, the number before the email */
-const match = (phone, email, but) => { const l = rows.filter(r => r.id !== but).sort((a, b) => !!a.removed_at - !!b.removed_at); return l.find(r => phone && r.phone === phone) || l.find(r => sameEmail(r.email, email)); };
+// A number or an email is not a person: a couple, a parent and a grown child, a kupuna and whoever helps them may write the same one. So the same name with the same number is one card; another
+// name is another person, or is asked about. Nobody is ever dropped, or put on somebody else's card, without a word.
+const plain = s => String(s).normalize('NFD').replace(/[\u0300-\u036f\u02bb\u2018\u2019'`.,-]/g, '').toLowerCase().trim().replace(/\s+/g, ' ');
+const sameName = (a, b) => plain(a) === plain(b);
+/** the cards with this number or this email, the same name first */
+const withReach = (p, but) => rows.filter(r => r.id !== but && (p.phone && r.phone === p.phone || sameEmail(r.email, p.email))).sort((a, b) => sameName(b.name, p.name) - sameName(a.name, p.name));
 const fresh = () => ({ signed_on: today(), welcomed_on: '', invited_on: '', invited_to: '', came_on: '', note: '', removed_at: null });
-const person = v => ({ name: v.name.trim().slice(0, 80), phone: phoneOf(v.phone) || '', email: (v.email || '').trim().slice(0, 120), zip: v.zip.trim().slice(0, 10), met: v.met, ok_call: !!v.call, ok_text: !!v.text });
+const person = v => ({ name: v.name.trim().slice(0, 80), phone: phoneOf(v.phone) || '', email: (v.email || '').trim().slice(0, 120), zip: v.zip.trim().slice(0, 10), met: v.met, ok_call: !!v.call, ok_text: !!v.text, ok_email: !!v.mail });
 const make = p => { const r = { id: uuid(), created_at: new Date().toISOString() }; rows.push(r); save(r, { ...fresh(), ...p }); return r; };
-/** a second sign-up, put on the card that is there. What is new is added and nothing that was there is emptied: a yes is only taken back on the card itself. keep: the card's own name stays. A card
- *  that was removed starts again, on the same row. A number or email that is on a third card is left where it is. */
-function merge(r, p, keep) {
-  const free = (k, v) => v && !rows.some(x => x !== r && (k === 'phone' ? x.phone === v : sameEmail(x.email, v))), phone = free('phone', p.phone) ? p.phone : '', email = free('email', p.email) ? p.email : '';
-  if (r.removed_at) save(r, { ...fresh(), ...p, phone: phone || r.phone, email: email || r.email });
-  else save(r, { name: keep ? r.name : p.name, phone: phone || r.phone, email: email || r.email, zip: p.zip || r.zip, met: p.met || r.met, ok_call: r.ok_call || p.ok_call, ok_text: r.ok_text || p.ok_text });
-  return r;
-}
+/** the same person again, put on the card that is there. What is new is added and nothing that was there is emptied: a yes is only taken back on the card itself, and the card keeps its name, unless
+ *  the new one is the same with more to it. A card that was removed starts again, on the same row. */
+const together = (r, p) => { const phone = p.phone || r.phone, email = p.email || r.email; return r.removed_at ? { ...fresh(), ...p, phone, email }
+  : { name: plain(p.name).startsWith(plain(r.name)) ? p.name : r.name, phone, email, zip: p.zip || r.zip, met: r.met || p.met, ok_call: r.ok_call || p.ok_call, ok_text: r.ok_text || p.ok_text, ok_email: r.ok_email || p.ok_email }; };
+const merge = (r, p) => { save(r, together(r, p)); return r; };
 const wrongWith = v => {
   if (!v.name.trim()) return { field: 'name', text: 'Add their name.' };
-  if (phoneOf(v.phone) === null) return { field: 'phone', text: 'A phone number needs ten digits.' };
+  if (phoneOf(v.phone) === null) return { field: 'phone', text: 'A phone number needs ten digits, or seven for an 808 number.' };
   const email = (v.email || '').trim();
   if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return { field: 'email', text: 'Check the email address.' };
   if (!phoneOf(v.phone) && !email) return { field: 'phone', text: 'Add a phone number or an email.' };
@@ -137,46 +138,48 @@ function read(f) {
 function fail(f, v, e) { keepAs(f, v); err = e; dup = null; show(); const x = find(`#pls-${e.field}`); x?.focus(); x?.scrollIntoView({ block: 'nearest' }); }
 /** the form is done with: what was typed is let go */
 const done = f => { typed(key(f), ''); setForm(null); gen++; savedAt = performance.now(); };
-/** one person, new or corrected. more: stay for the next one. update: they said yes to putting it on the card that is there */
-function saveOne(f, more, update) {
+/** an empty form for the next one, met at the same place */
+const stayFor = v => { const next = { kind: 'one', id: null }; keepAs(next, { met: v.met, other: v.other }); setForm(next); };
+/** one person, new or corrected. more: stay for the next one. as: the answer to "Is this the same person?", a card's id, or 'new' for somebody else */
+function saveOne(f, more, as) {
   const v = read(f), r = f.id && rows.find(x => x.id === f.id);
   // the second press of a double press on "Save and add another" lands on an empty form: it asks for nothing
   if (more && !v.name.trim() && !v.phone.trim() && !v.email.trim() && performance.now() - savedAt < 800) return;
   const e = wrongWith(v); if (e) return fail(f, v, e);
-  const p = person({ ...v, met: metOf(v) }), other = match(p.phone, p.email, f.id);
+  const p = person({ ...v, met: metOf(v) }), others = withReach(p, f.id), here = others.filter(x => !x.removed_at);
   let who = r, say;
   if (r) {
-    const same = other && p.phone && other.phone === p.phone ? 'phone' : 'email';
-    if (other && !other.removed_at) return fail(f, v, { field: same, text: `${first(other)} already has this ${same === 'phone' ? 'phone number' : 'email'}.` });
-    if (other) save(other, { ...same === 'phone' ? { phone: '' } : {}, ...sameEmail(other.email, p.email) ? { email: '' } : {} });      // a removed card gives it up
     const days = Object.fromEntries(STEPS.filter(([k]) => r[k]).map(([k]) => [k, v[k] || '']));
-    save(r, { ...p, ...days, note: v.note.trim().slice(0, 200), invited_to: days.invited_on === '' ? '' : v.invited_to.trim().slice(0, 200) }); say = `Saved: ${first(r)}`;
-  } else if (other && !other.removed_at) {
-    if (!update) { keepAs(f, v); err = null; dup = other.id; show(); focus(sel('signupdate')); return; }
-    who = merge(other, p, false); say = `Updated ${first(who)}`;
-  } else { who = other ? merge(other, p, false) : make(p); say = `Saved: ${first(who)}`; }
+    save(r, { ...p, ...days, note: v.note.trim().slice(0, 200), invited_to: days.invited_on === '' ? '' : v.invited_to.trim().slice(0, 200) }); say = `Saved: ${first(r)}${here.length ? `. ${both(here.map(first))} ${here.length > 1 ? 'have' : 'has'} the same ${p.phone && here[0].phone === p.phone ? 'number' : 'email'}` : ''}`;
+  } else if (here.length && !as) { keepAs(f, v); err = null; dup = { ids: here.map(x => x.id), more, by: p.phone && here.some(x => x.phone === p.phone) ? 'number' : 'email' }; show(); focus(sel('signupdate')); find('.pls-dup')?.scrollIntoView({ block: 'nearest' }); return; }
+  else {
+    const same = as ? here.find(x => x.id === as) : others.find(x => x.removed_at && sameName(x.name, p.name));      // a removed card of the same person comes back
+    if (as && same) { done(f); if (more) stayFor(v); return undoable(same, together(same, p), `Updated ${first(same)}`, () => more ? enter('#pls-name') : focus(sel('signopen', same.id))); }
+    who = same ? merge(same, p) : make(p); say = `Saved: ${first(who)}`;
+  }
   done(f);
-  if (more) { const next = { kind: 'one', id: null }; keepAs(next, { met: v.met, other: v.other }); setForm(next); show(); enter('#pls-name'); }
+  if (more) { stayFor(v); show(); enter('#pls-name'); }
   else { show(); focus(sel('signopen', who.id)); }
   APP.tell(say);
 }
-/** the paper sheet: every complete row goes in, a half-typed one stays with its words and says what it needs, an empty one is nothing. What went in leaves the sheet, so no row is saved twice */
+/** the paper sheet: every complete row goes in, a half-typed one stays with its words and says what it needs, an empty one is nothing. What went in leaves the sheet, so no row is saved twice.
+ *  Then the page says what became of everybody: how many are added, and by name whoever was there already or shares a number. */
 function saveMany(f) {
-  const v = read(f), left = [], errs = {}, merged = new Set(); let went = 0;
+  const v = read(f), left = [], errs = {}, was = [], share = []; let added = 0;
   for (const row of v.rows) {
     if (!row.name.trim() && !row.phone.trim() && !row.zip.trim() && !row.call && !row.text) continue;
-    const e = !row.name.trim() ? { field: 'name', text: 'Add their name.' } : !row.phone.trim() ? { field: 'phone', text: 'Add a phone number.' } : phoneOf(row.phone) === null ? { field: 'phone', text: 'A phone number needs ten digits.' } : null;
+    const e = !row.name.trim() ? { field: 'name', text: 'Add their name.' } : !row.phone.trim() ? { field: 'phone', text: 'Add a phone number.' } : phoneOf(row.phone) === null ? { field: 'phone', text: 'A phone number needs ten digits, or seven for an 808 number.' } : null;
     if (e) { errs[left.length] = e; left.push(row); continue; }
-    const p = person({ ...row, met: metOf(v) }), other = match(p.phone, '');
-    if (other) { if (!other.removed_at) merged.add(first(other)); merge(other, p, true); } else make(p);
-    went++;
+    const p = person({ ...row, met: metOf(v) }), others = withReach(p), same = others.find(x => !x.removed_at && sameName(x.name, p.name)), here = others.filter(x => !x.removed_at);
+    if (same) { was.push(merge(same, p).name); continue; }
+    const back = others.find(x => x.removed_at && sameName(x.name, p.name)); if (back) merge(back, p); else make(p); added++;
+    if (here.length) share.push(`${p.name} has the same number as ${both(here.map(x => x.name))}. ${here.length > 1 ? 'All' : 'Both'} are on your list.`);
   }
-  if (!went && !left.length) { keepAs(f, v); err = { text: 'Type a name and a phone number first.' }; many = {}; show(); return focus('#pls-name-0'); }
-  const same = merged.size ? ` ${both([...merged])} ${merged.size > 1 ? 'were' : 'was'} already on your list${merged.size > 1 ? ': still one card each' : ': still one card'}.` : '';
-  if (!left.length) { done(f); show(); focus(sel('signmany')); return APP.tell(`Saved to your sign-ups.${same}`); }
-  keepAs(f, { met: v.met, other: v.other, rows: [...left, ...sheetRows(Math.max(0, 5 - left.length))] }); gen++; err = null; many = errs; show();
-  const i = Object.keys(errs)[0]; focus(`#pls-${errs[i].field}-${i}`);
-  if (went) APP.tell(`Saved the finished rows.${same}`);
+  if (!added && !was.length && !left.length) { keepAs(f, v); err = { text: 'Type a name and a phone number first.' }; many = {}; told = ''; show(); return focus('#pls-name-0'); }
+  const say = [added ? added === 1 ? '1 person is added.' : `${added} people are added.` : '', was.length ? `${both([...new Set(was)])} ${was.length > 1 ? 'were on your list already, so those cards are' : 'was on your list already, so that card is'} updated.` : '', ...share,
+    left.length ? `${left.length > 1 ? 'These rows still need' : 'This row still needs'} something.` : ''].filter(Boolean).join(' ');
+  if (!left.length) done(f); else { keepAs(f, { met: v.met, other: v.other, rows: [...left, ...sheetRows(Math.max(0, 5 - left.length))] }); gen++; err = null; many = errs; }
+  told = say; show(); focus('.pls-told');
 }
 /** a change that can be taken back, with the page's usual message */
 function undoable(r, change, say, after) {
@@ -197,12 +200,12 @@ Object.assign(APP.verbs, {
   signsave: (more, b, el, ev) => {
     const f = form(); if (!f || again(ev) || !find('.pls-form')) return;
     if (f.kind === 'many') return saveMany(f);
-    if (f.kind === 'one') return saveOne(f, !!more, false);
+    if (f.kind === 'one') return saveOne(f, !!more);
     const r = rows.find(x => x.id === f.id), v = read(f), d = coming[v.to], to = v.to === '*' || !d ? v.other.trim().slice(0, 120) : asked(d);
     if (!to) return fail(f, { ...v, to: '*' }, { field: 'other', text: 'Say what you invited them to.' });
     done(f); step(r, { invited_on: today(), invited_to: to }, `Invited ${first(r)}`);
   },
-  signupdate: (a, b, el, ev) => { const f = form(); if (f && !again(ev)) saveOne(f, false, true); },
+  signupdate: (as, b, el, ev) => { const f = form(); if (f && dup && !again(ev)) saveOne(f, dup.more, as); },
   signback: () => { dup = null; show(); find('#pls-name')?.focus(); },
   signcancel: () => { const f = form(); if (!f) return; typed(key(f), ''); setForm(null); gen++; show(); focus(f.kind === 'many' ? sel('signmany') : !f.id ? sel('signadd') : sel('signopen', f.id)); },
   signrows: () => { const f = form(); if (f?.kind !== 'many') return; const v = read(f), n = v.rows.length; v.rows.push(...sheetRows(5)); keepAs(f, v); show(); focus(`#pls-name-${n}`); },
@@ -213,8 +216,12 @@ Object.assign(APP.verbs, {
     try { coming = await page.coming(today()); } catch (x) { return APP.trouble(x); }
     setForm({ kind: 'invite', id }); show(); enter('#pls-to');
   },
+  // most people who are invited do not come the first time: no fuss, they are asked again
+  signnot: (id, b, el, ev) => { const r = rows.find(x => x.id === id); if (r && !again(ev)) step(r, { invited_on: '', invited_to: '' }, `${first(r)} is back under Invite next`); },
   signremove: () => { const f = form(), r = f?.id && rows.find(x => x.id === f.id); if (!r) return; done(f); undoable(r, { removed_at: new Date().toISOString() }, `Removed ${first(r)}`, () => focus(sel('signadd'))); },
 });
+/** the keyboard's Next, in the form for a new person: to the next box, and after the last one to the yeses. It never saves, because the yeses come last */
+function next(x) { const l = [...find('.pls-form').querySelectorAll('input, select')].filter(e => e.getClientRects().length); l[l.indexOf(x) + 1]?.focus(); }
 const keep = ev => {
   const x = ev.target; if (x.dataset?.plan !== 'sign') return; const f = form(); if (!f) return;
   if (x.dataset.k === 'met' || x.dataset.k === 'to') { const o = find('.pls-else'); if (o) o.hidden = x.value !== '*'; }
@@ -224,5 +231,5 @@ document.addEventListener('input', keep); document.addEventListener('change', ke
 document.addEventListener('keydown', ev => {
   const x = ev.target; if (ev.isComposing || !x.closest?.('.pls-form') || x.closest('.pls-many')) return;      // Escape does not throw away a whole sheet of rows
   if (ev.key === 'Escape') { ev.preventDefault(); APP.verbs.signcancel(); }
-  else if (ev.key === 'Enter' && x.dataset?.plan === 'sign' && x.tagName === 'INPUT') { ev.preventDefault(); APP.verbs.signsave(); }
+  else if (ev.key === 'Enter' && x.dataset?.plan === 'sign' && x.tagName === 'INPUT') { ev.preventDefault(); const f = form(); if (f?.kind === 'one' && !f.id) next(x); else APP.verbs.signsave(); }
 });

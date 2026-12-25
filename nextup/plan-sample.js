@@ -79,6 +79,6 @@ export const PLAN = {
 export const people = today => {
   const ago = n => new Date(Date.parse(`${today}T00:00:00Z`) - n * 864e5).toISOString().slice(0, 10);
   return [['Kimo Sample', '01', 2, 'A made-up craft fair', true, true], ['Lani Example', '02', 9, 'A made-up library', true, false, 8], ['Keoni Madeup', '03', 16, 'A sample canoe club', false, true, 15, 6], ['Noe Pretend', '04', 30, 'A made-up night market', false, false, 29, 20, 12]]
-    .map(([name, n, met, where, ok_call, ok_text, w, i, c]) => ({ id: `sample-person-${n}`, name, phone: `+180855501${n}`, email: '', zip: '96700', met: where, signed_on: ago(met), ok_call, ok_text,
+    .map(([name, n, met, where, ok_call, ok_text, w, i, c]) => ({ id: `sample-person-${n}`, name, phone: `+180855501${n}`, email: '', zip: '96700', met: where, signed_on: ago(met), ok_call, ok_text, ok_email: false,
       welcomed_on: w ? ago(w) : '', invited_on: i ? ago(i) : '', invited_to: i ? 'A sample potluck' : '', came_on: c ? ago(c) : '', note: '', removed_at: null, created_at: `${ago(met)}T20:00:00.000Z` }));
 };
