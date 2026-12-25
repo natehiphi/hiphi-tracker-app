@@ -1,0 +1,32 @@
+// Next Up asks for everything its first screen needs at once (R-438, 24 Dec 2026). A file nextup.html does not name is found only when the file that imports it has arrived and been read: a round
+// trip more on every first visit, and nothing looks broken. This fails when a file that Next Up loads is missing from nextup.html's list, when the list names one that nothing imports, and when the
+// sample data or the sign-in library is asked for at another address than staff6/data.js uses (then it comes twice).
+//   node tests/nextup_first_load_test.mjs        run by tools/quick_checks.mjs, before every push and on GitHub
+import fs from 'node:fs';
+import path from 'node:path';
+const read = f => fs.readFileSync(new URL('../' + f, import.meta.url), 'utf8');
+const bad = [], html = read('nextup.html'), data = read('staff6/data.js');
+
+// 1. the modules: main.js and everything it imports, all the way down
+const importsOf = s => [...s.matchAll(/^\s*(?:import|export)\s(?:[^'";]*?\sfrom\s*)?['"]([^'"]+)['"]/gm)].map(m => m[1]).filter(d => d.startsWith('.'));
+const entry = /<script type="module" src="([^"]+)"/.exec(html)?.[1], seen = new Set(), todo = [entry];
+while (todo.length) { const f = todo.pop(); if (seen.has(f)) continue; seen.add(f); for (const d of importsOf(read(f))) todo.push(path.posix.join(path.posix.dirname(f), d)); }
+const named = [...html.matchAll(/<link rel="modulepreload" href="([^"]+)"/g)].map(m => m[1]);
+if (seen.size < 30) bad.push(`only ${seen.size} files were found from ${entry}: this test no longer reads the imports`);
+for (const f of seen) if (!named.includes(f)) bad.push(`nextup.html does not ask for ${f}, which Next Up loads: add <link rel="modulepreload" href="${f}">`);
+for (const f of named) if (!seen.has(f)) bad.push(`nextup.html asks for ${f}, which nothing in Next Up imports: a download for nothing, take the line out`);
+for (const f of new Set(named)) if (named.filter(x => x === f).length > 1) bad.push(`nextup.html asks for ${f} twice`);
+
+// 2. the practice copy's sample data: the address and version of demoInit()
+const snap = /fetch\('(demo\/snapshot\.json\?v=[^']+)'/.exec(data)?.[1], asked = /'(demo\/snapshot\.json[^']*)'/.exec(html)?.[1];
+if (!snap || asked !== snap) bad.push(`nextup.html asks for ${asked}, staff6/data.js for ${snap}: change the ?v= in nextup.html too`);
+if (!/export const DEMO = new URLSearchParams\(location\.search\)\.has\('demo'\)/.test(data) || !/new URLSearchParams\(location\.search\)\.has\('demo'\)/.test(html)) bad.push('nextup.html does not tell the practice copy from the real tracker as staff6/data.js does (DEMO)');
+
+// 3. the real tracker's sign-in library and its parts: the one staff6/data.js starts, and the same list as track.html
+const lib = /import\('https:\/\/cdn\.jsdelivr\.net\/npm\/([^']+)\/\+esm'\)/.exec(data)?.[1], parts = [...html.matchAll(/'((?:@supabase\/)?[\w-]+@\d[\d.]*)'/g)].map(m => m[1]);
+const pub = [...read('track.html').matchAll(/'https:\/\/cdn\.jsdelivr\.net\/npm\/([^']+)\/\+esm'/g)].map(m => m[1]);
+if (!lib || parts[0] !== lib) bad.push(`nextup.html asks for ${parts[0]}, staff6/data.js for ${lib}`);
+if (JSON.stringify([...parts].sort()) !== JSON.stringify([...pub].sort())) bad.push(`the library's parts differ from track.html's: ${parts.join(' ')} / ${pub.join(' ')}`);
+
+if (bad.length) { console.error(bad.map(b => '- ' + b).join('\n')); process.exit(1); }
+console.log(`Next Up asks for its ${named.length} files at once, with the sample data (${snap}) or the library's ${parts.length} parts`);
