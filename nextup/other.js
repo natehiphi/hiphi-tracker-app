@@ -25,7 +25,7 @@ function chairs(led) {
     if (!to.length) return null;                                                          // no chair named yet: nobody to ask
     const who = esc(M.list(to.map(l => l.name))), what = x.vote ? 'vote' : 'hearing';
     // Once it is on the to-do list it is not here too.
-    if (x.done === 'asked') return j && !j.soon || !b.ask || !M.askIsMine(b) ? null : row(n, K.named(n), `${esc(b.ask.by === M.me() ? 'You' : b.ask.by)} asked for a ${what} ${esc(since(b.ask.at))}. No answer yet.`);
+    if (x.done === 'asked') return j && !j.soon || !b.ask || !M.askIsMine(b) ? null : row(n, K.named(n), `${esc(b.ask.by === M.me() ? 'You' : b.ask.by)} asked for a ${what} ${esc(since(b.ask.at))}. No answer yet.${b.gate && M.dayOf(b.gate.t) === 0 ? ` Without a ${what} it stops today.` : ''}`);
     if (x.done || !j || !j.soon || !M.has(j)) return null;
     const r = M.reach(j); return r.email.length || r.phone.length ? row(n, K.named(n), `Ask ${who} for a ${what} by ${esc(M.date(x.by))}`) : null;
   }).filter(Boolean);
