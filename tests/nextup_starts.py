@@ -1,5 +1,5 @@
-# Started and sent (R-414): how many testimonies and emails people start on the public page and how many they say they sent, under More. It is on in the practice copy only (nextup/can.js, starts).
-# The practice copy (?demo=1&as=..), and the live code path against the fake database with the switch turned on inside the test. Helpers from nextup_live.py.
+# Started and sent (R-414): how many testimonies and emails people start on the public page and how many they say they sent, under More. On for the team since 24 Dec 2026 (nextup/can.js, starts).
+# The practice copy (?demo=1&as=..), and the live code path against the fake database with the switch as it is published; the last test turns it off, inside the test. Helpers from nextup_live.py.
 #   python3 tests/nextup_starts.py [base] [--only=name,name] [--shots=folder]     base defaults to http://127.0.0.1:8833
 import sys, pathlib, datetime, re, uuid
 HERE = pathlib.Path(__file__).resolve().parent; sys.path.insert(0, str(HERE))
@@ -25,11 +25,11 @@ def found(p):
     t = Practice(p, 'KV'); t.pg.fill('#find input', 'started'); t.pg.wait_for_timeout(500); t.pg.locator('#find [role=option]', has_text='Started and sent').first.click(); t.pg.wait_for_timeout(900); ok(t.pg.locator('.st-weeks').count() == 1, 'the search opens it'); t.pg.goto(f'{BASE}/nextup.html?demo=1&as=NT#started'); t.pg.wait_for_function("document.documentElement.dataset.ready === '1'"); t.pg.wait_for_timeout(900); ok(t.pg.locator('.st-weeks').count() == 1, 'its own address opens it'); t.done('found')
 
 # ---------- the real path, against the fake database ----------
-def on(pg):
-    """the switch, turned on for this test only"""
-    def turn(r): x = r.fetch(); s = x.text(); assert 'starts: DEMO,' in s, 'the switch is not where it was'; r.fulfill(response=x, body=s.replace('starts: DEMO,', 'starts: true,'))
+def off(pg):
+    """the switch, turned off for this test only: it can be taken back"""
+    def turn(r): x = r.fetch(); s = x.text(); assert 'starts: true,' in s, 'the switch is not where it was'; r.fulfill(response=x, body=s.replace('starts: true,', 'starts: false,'))
     pg.route('**/nextup/can.js', turn)
-def live(p, rows, day=datetime.datetime(2027, 2, 3, 20, 0), before=on):      # Wed 3 Feb 2027, 10:00 AM in Hawaii
+def live(p, rows, day=datetime.datetime(2027, 2, 3, 20, 0), before=None):      # Wed 3 Feb 2027, 10:00 AM in Hawaii
     fake_supa.RPC['act_starts_weekly'] = rows; return Page(p, setup=quiet, before=before, on=day)
 
 @test
@@ -59,8 +59,8 @@ def live_fails(p):
     t.press('#leaf [data-do=startsagain]', 900); ok(t.pg.evaluate(CELLS) == [['This week', '0', '0', '3', '1']], 'live: Try again reads it', t.text('#leaf')); ok('Too few to give a share' in t.text('#leaf'), 'live: too few for a share', t.text('#leaf')); t.done('live fails', allow=('400', 'no answer'))
 
 @test
-def off_on_the_real_tracker(p):
-    t = live(p, [{'week': '2027-02-01', 'act': 'email', 'started': 3, 'sent': 1}], before=None); t.press('#more', 400); ok('Started' not in t.text('#more-menu') and t.pg.locator('#more-menu>*').count() >= 3, 'off: no row under More', t.text('#more-menu')); t.pg.keyboard.press('Escape'); t.pg.fill('#find input', 'started'); t.pg.wait_for_timeout(600)
+def off_again(p):
+    t = live(p, [{'week': '2027-02-01', 'act': 'email', 'started': 3, 'sent': 1}], before=off); t.press('#more', 400); ok('Started' not in t.text('#more-menu') and t.pg.locator('#more-menu>*').count() >= 3, 'off: no row under More', t.text('#more-menu')); t.pg.keyboard.press('Escape'); t.pg.fill('#find input', 'started'); t.pg.wait_for_timeout(600)
     ok('Started and sent' not in t.text('#find'), 'off: the search does not know it'); t.pg.evaluate("location.hash = '#started'"); t.pg.wait_for_timeout(900); ok(t.pg.locator('.st-weeks, .st-how').count() == 0 and 'Started and sent' not in t.text('body'), 'off: its address opens nothing', t.text('body')[:200]); ok(not t.rec.rpc_calls('act_starts_weekly'), 'off: nothing is asked'); t.done('off')
 
 if __name__ == '__main__':

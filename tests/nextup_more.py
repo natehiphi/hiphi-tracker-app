@@ -22,7 +22,7 @@ def menu(p):
         t = Page(p, w, h, march=True); tag = f'menu {w}'; pg = t.pg
         names = pg.eval_on_selector_all('nav>a, nav>button', 'l => l.filter(a => a.getClientRects().length).map(a => a.textContent.trim())'); ok(names == ['Next Up', 'Week', 'Ahead', 'Bills', 'More'], f'{tag}: five places', names)
         pg.click('#more'); pg.wait_for_timeout(400); items = pg.eval_on_selector_all('#more-menu>* b', 'l => l.map(a => a.textContent)')
-        ok(items == ['Legislators', 'Committees', 'Capitol words and dates'] and pg.get_attribute('#more', 'aria-expanded') == 'true', f'{tag}: More holds three things', items); t.shot(f'more-{w}')
+        ok(items == ['Legislators', 'Committees', 'Started and sent', 'Capitol words and dates'] and pg.get_attribute('#more', 'aria-expanded') == 'true', f'{tag}: More holds these four', items); t.shot(f'more-{w}')
         inside = pg.evaluate("() => { const r = document.querySelector('#more-menu').getBoundingClientRect(); return [r.left >= 0, r.right <= innerWidth, r.top >= 0, r.bottom <= innerHeight, document.documentElement.scrollWidth <= innerWidth]; }"); ok(all(inside), f'{tag}: the menu is wholly on the screen', inside)
         ok(not small(t, '#more-menu>*, nav>*'), f'{tag}: a thumb’s height', small(t, '#more-menu>*, nav>*'))
         pg.keyboard.press('Escape'); pg.wait_for_timeout(200); ok(not pg.locator('#more-menu').is_visible() and pg.evaluate("document.activeElement.id") == 'more', f'{tag}: Escape closes it and focus goes back')
