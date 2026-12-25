@@ -14,10 +14,10 @@ import { can, planners } from './can.js';
 import { nameOfId } from './build.js';
 const { esc, does, line } = K, $ = (s, r) => (r || document).querySelector(s), $$ = (s, r) => [...(r || document).querySelectorAll(s)];
 
-// Dates on picks and the month as a calendar are plan-dates.js. It is fetched for the practice copy alone, and after the first screen: until its table exists the real tracker neither asks for it
+// Dates on picks and the month as a calendar are plan-dates.js. It is fetched where can.planDates is on, and after the first screen: with the switch off nothing asks for it
 // nor changes. (When it is turned on for everybody: a plain import here, and its name on nextup.html's list.) Until it is here, or when it does not come, D is these and says nothing.
-const none = () => '', NONE = { stamp: () => 0, touch() {}, load: async () => {}, datesBetween: async () => [], among: () => [], words: none, setup() {}, view: () => 'list', toList() {}, settle() {}, carry: () => 0, under: none, said: none, onDays: () => [], toggle: none };
-export let D = NONE; const datesIn = !DEMO ? null : import('./plan-dates.js').then(m => { D = m; D.setup(forDates); if (APP.view === 'week' || APP.view === 'plan') APP.redraw(); }).catch(e => console.warn('plan dates:', e?.message || e));
+const none = () => '', NONE = { stamp: () => 0, touch() {}, load: async () => {}, datesBetween: async () => [], among: () => [], words: none, setup() {}, view: () => 'list', toList() {}, settle() {}, renamed() {}, retry() {}, carry: (a, b) => { if (can.planDates) { (mine().planCarry ||= []).push([a, b]); saveMine(); } return 0; }, under: none, said: none, onDays: () => [], toggle: none };
+export let D = NONE; const datesIn = !can.planDates ? null : import('./plan-dates.js').then(m => { D = m; D.setup(forDates); if (APP.view === 'week' || APP.view === 'plan') APP.redraw(); }).catch(e => console.warn('plan dates:', e?.message || e));
 
 export const STAGES = [{ key: 'g', name: 'Get new sign-ups', short: 'Sign-ups' }, { key: 'r', name: 'Get them ready to act', short: 'Get ready' }, { key: 'e', name: 'Help them act', short: 'Act' }], TONE = ['today', 'later', 'far'], END = STAGES.length;
 export const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
@@ -76,10 +76,10 @@ const over = () => mine().planOver ||= {}, letGo = k => { typed(k, ''); delete o
 async function load(quiet, lost) {
   const who = S.me?.id, from = tick; let newer = null; if (!quiet) state = 'reading'; readAt = Date.now();
   try {
-    await datesIn; const [p] = await Promise.all([plans.read(), D.load()]); if (who !== S.me?.id) return;
+    await datesIn; let slow = false; const dates = D.load().catch(e => console.warn('plan dates:', e?.message || e)), [p] = await Promise.all([plans.read(), Promise.race([dates, new Promise(ok => setTimeout(() => { slow = true; ok(); }, 1500))])]); if (who !== S.me?.id) return;
     const here = plan ? plan.rows : [], ours = r => going.has(r) || dirty.has(r) || (touched.get(r) || 0) > from, same = r => k => k.month === r.month && idOf(k) === idOf(r);      // ours: what is on its way from here, or was saved since the question was asked, is newer than what was read
-    plan = { ...p, rows: p.rows.map(r => { const k = here.find(same(r)); if (k && ours(k)) return k; const x = k ? Object.assign(k, r) : r; was.set(x, { ...r }); return x; }).concat(here.filter(k => ours(k) && !p.rows.some(same(k)))) };
-    if (!month) { month = firstMonth(); pos = placed(); } state = 'ready'; finish();
+    plan = { ...p, rows: p.rows.map(r => { const k = here.find(same(r)); if (k && ours(k)) return k; if (k && k.id !== r.id) D.renamed(k.id, r.id); const x = k ? Object.assign(k, r) : r; was.set(x, { ...r }); return x; }).concat(here.filter(k => ours(k) && !p.rows.some(same(k)))) };
+    if (!month) { month = firstMonth(); pos = placed(); } state = 'ready'; finish(); dates.then(() => { if (who !== S.me?.id) return; if (slow) calm(); D.retry(); });      // dates that are slow to come do not hold up the plan
     Object.keys(mine().typed).forEach(k => { if (/^d:(own|owngoal|number|fix|fixgoal|pld|pls):/.test(k)) typed(k, ''); });      // until 24 December these were kept a second time, and never let go, so signing out asked about words that were saved
     // a number typed here and not saved, from before a reload or a save that failed. An emptied one counts too
     plan.rows.forEach(r => { const k = numberKey(r), o = over()[k], t = typed(k); if (!o || ours(r) || !picked(r)) return; if (t !== r.amount && o.includes(r.amount)) { r.amount = t; if (lost) stuck.add(r); else later(r); return; } letGo(k); stuck.delete(r); if (t !== r.amount) newer = [cardOf(r).title, t]; });
@@ -95,7 +95,7 @@ let tick = 0; const touched = new WeakMap(), touch = r => touched.set(r, ++tick)
     An own idea that never got there is not on the list, since its words are back in their box, and nothing more is sent for it. */
 function send(r, change) {
   touch(r); const picking = change.removed_at !== undefined; if (picking) D.touch(); const p = (going.get(r) || Promise.resolve()).catch(() => {}).then(() => gone(r) && !was.get(r) ? { ...r } : plans.save({ ...r }, change)).then(s => {
-    was.set(r, { ...s }); r.id = r.idea_id ? s.id : r.id; r.created_at = s.created_at; const k = numberKey(r); if (change.amount !== undefined && typed(k) === change.amount) letGo(k);
+    was.set(r, { ...s }); if (r.idea_id && s.id !== r.id) { D.renamed(r.id, s.id); r.id = s.id; calm(); } if (picking && !change.removed_at) D.retry(); r.created_at = s.created_at; const k = numberKey(r); if (change.amount !== undefined && typed(k) === change.amount) letGo(k);
     if (change.amount === undefined && !over()[k] && (s.amount || '') !== (r.amount || '')) { r.amount = s.amount; calm(); }      // picked on another device already, with a number
   }, e => { const w = was.get(r); if (picking) D.touch(); if (change.removed_at !== undefined && r.removed_at === change.removed_at) r.removed_at = w ? w.removed_at : r.idea_id ? new Date().toISOString() : REMOVED; if (change.amount !== undefined) stuck.add(r); throw e; }).finally(() => { if (going.get(r) === p) going.delete(r); touch(r); if (pos === END) calm(); });
   going.set(r, p); return p;
@@ -326,5 +326,8 @@ document.addEventListener('keydown', ev => { if (ev.key === 'Escape' && !ev.isCo
 // at: another page opens a month here (Week, by a date on it), before this page has been seen or after
 const forDates = { month: () => month, show, picks: () => STAGES.flatMap(s => chosen(s.key).map(c => ({ id: rowOf(c.id).id, title: c.title, stage: s.key }))),
   picksIn: m => STAGES.flatMap(s => plan.rows.filter(r => (!m || r.month === m) && picked(r) && stageOf(r) === s.key).map(r => ({ id: r.id, title: cardOf(r).title }))),      // of any month, or of all
+  offline: () => offline(), calm: () => calm(), idea: id => plan && rowBy(id)?.idea_id || null,
+  // once the pick itself is saved, the id it is saved under. Another device may have picked the same idea first; or the pick was lost here, and picked again since
+  saved: async (id, idea, m) => { if (!plan) return id; const r = rowBy(id) || idea && plan.rows.find(r => r.idea_id === idea && r.month === m); if (r) await going.get(r); if (!r || !was.get(r)) throw new Error('its pick is not saved'); return r.id; },
   at: m => { if (whose !== S.me?.id) { whose = S.me?.id; plan = null; state = 'none'; pos = 0; ownFor = {}; } if (state === 'ready') flushAll(); month = mine().planMonth = m; saveMine(); if (state === 'ready') settle(); } };
 APP.views.plan = { draw, scroller, again: () => state === 'ready' ? load(true, true) : true };

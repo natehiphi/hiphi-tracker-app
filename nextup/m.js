@@ -1,7 +1,8 @@
 // Next Up: what the app knows, with no drawing in it. The screens ask M what to show; what a person can do is in act.js.
 // The questions are the prototype's (backend docs/requests/R-436/proto/model.js); the answers come from the real rows (build.js), on the real clock.
 import { S as db, DB, DEMO, advocate, heldFor } from '../staff6/data.js';
-import { approves, isAskNote, whenAt, filerOf, isDecision as isDecisionRow, draftHearing } from '../staff6/model.js';
+import { approves, isAskNote, whenAt, filerOf, isDecision as isDecisionRow, draftHearing, carryIdle, introYear } from '../staff6/model.js';
+import { soon } from './soon.js';
 import * as time from './time.js';
 import { build, cm, together, legislators as legsNow, allCommittees, nameOfId, idOf, personOf, active, reads, seconds, named as namedIn, stands, spaced, seasonOf, keyOf, titled, askTodo, missed, workday, noneFor, spotSay, NONE, AFTER, ready, lateForOne, sparesSecond } from './build.js';
 import { can, ONE_APPROVAL_HOURS } from './can.js';
@@ -143,6 +144,10 @@ export const namesake = b => S.bills.find(x => x !== b && x.year === b.year && a
 /** a bill still in its first chamber with no hearing: what is missing */
 export const noneYet = b => b.unknown ? 'Just added' : b.stage === 'second' && b.gate?.missed && !b.heard ? `Its last day was ${date(b.gate.t)}` : b.stage === 'second' && !b.at.length ? 'No committee yet' : 'No hearing yet';
 /** how far a bill has come, in a sentence: said beside the stops, which only show it */
+/** the year a bill was carried over from when it has not moved since (R-388: not revived until it does), else null. Where it stood is then not where it is under way. */
+export const idleSince = b => soon.path && b && !b.unknown && b.stage !== 'stopped' && b.stage !== 'law' && carryIdle(b.raw) ? introYear(b.raw) : null;
+/** what is said of such a bill past its committees, where one that moves is in its last talks, waits for the vote or is with the Governor. '' for the others */
+export const stillSays = b => /^(final|floor|governor)$/.test(b.stage) && idleSince(b) ? `No movement since ${idleSince(b)}` : '';
 export const farSay = b => b.stage === 'final' ? 'Passed the House and the Senate, which are agreeing on one version' : !/^(second|floor)$/.test(b.stage) || b.unknown ? '' : b.chamber !== b.own ? `Passed the ${b.own}, now in the ${b.chamber}` : `In the ${b.own}, where it began`;
 /** the subjects the tracker sorts its issues under, each with the bills we work on that are alive */
 const subjectsOf = b => new Set(b.issues.flatMap(i => [i.category].concat((db.issueCats || []).filter(x => x.issue_id === i.id).map(x => x.category))).filter(Boolean));
@@ -155,7 +160,7 @@ export const wordOf = (b, id) => (b.ask?.each[String(id)] || {}).word || '', tol
 /** one chair of two has answered, or they answered differently: then each is named */
 export const differ = b => { const w = chairsOf(b).map(id => wordOf(b, id)); return w.length > 1 && w.some(told) && new Set(w.map(x => told(x) ? x : '')).size > 1; };
 export const eachSays = b => list(chairsOf(b).map(id => { const l = legislator(id), w = wordOf(b, id); return l && `${l.name} ${w === 'said_no' ? 'said no' : w === 'will_schedule' ? `promised a ${b.heard ? 'vote' : 'hearing'}` : 'has not answered'}`; }).filter(Boolean));
-export const answer = n => { const b = row(n), h = hearingsOf(b.number)[0]; return { where: b.stage === 'final' ? 'House and Senate are agreeing on one version' : b.stage === 'floor' ? `Waiting for the vote of the full ${b.chamber}` : place(b), next: h ? `${when(h.at)}, ${roomSay(h)}` : null, moved: movedFrom(h), lost: lostSays(b.number), heard: !h && b.heard ? `Heard ${date(b.heard.at)}, no vote recorded` : '', needs: !h && b.needs ? date(b.needs) : null, stopped: b.stage === 'stopped', promised: !h && b.promised ? `Hearing ${b.promised !== true && dayOf(time.toT(b.promised)) < dayOf(now()) ? 'was ' : ''}promised${b.promised !== true ? ` for ${date(time.toT(b.promised))}` : ''}` : '', refused: !h && b.refused ? `${list(b.ask.no.map(id => legislator(id)?.name).filter(Boolean)) || 'The chair'} said no to a ${b.heard ? 'vote' : 'hearing'}` : '' }; };
+export const answer = n => { const b = row(n), h = hearingsOf(b.number)[0]; return { where: stillSays(b) || (b.stage === 'final' ? 'House and Senate are agreeing on one version' : b.stage === 'floor' ? `Waiting for the vote of the full ${b.chamber}` : place(b)), next: h ? `${when(h.at)}, ${roomSay(h)}` : null, moved: movedFrom(h), lost: lostSays(b.number), heard: !h && b.heard ? `Heard ${date(b.heard.at)}, no vote recorded` : '', needs: !h && b.needs ? date(b.needs) : null, stopped: b.stage === 'stopped', promised: !h && b.promised ? `Hearing ${b.promised !== true && dayOf(time.toT(b.promised)) < dayOf(now()) ? 'was ' : ''}promised${b.promised !== true ? ` for ${date(time.toT(b.promised))}` : ''}` : '', refused: !h && b.refused ? `${list(b.ask.no.map(id => legislator(id)?.name).filter(Boolean)) || 'The chair'} said no to a ${b.heard ? 'vote' : 'hearing'}` : '' }; };
 export const journey = b => { const other = b.own === 'House' ? 'Senate' : 'House', i0 = b.stage === 'law' ? 4 : b.stage === 'governor' ? 3 : b.stage === 'final' ? 2 : b.chamber === b.own ? 0 : 1; return [b.own, other, 'Final vote', 'Governor'].map((name, i) => ({ name, state: i < i0 ? 'done' : i === i0 ? (b.stage === 'stopped' ? 'stopped' : 'now') : 'ahead' })); };
 
 // ---------- where every bill stands against the deadlines ----------
@@ -348,9 +353,9 @@ export function issueStands(bills, { over = false, earlier = false } = {}) {
   let phrase;
   if (watch) phrase = n === 1 ? 'to monitor' : 'we monitor all';
   else if (unheard) phrase = n === 1 ? 'no hearing yet' : 'none has a hearing yet';
-  else if (n === 1) phrase = live[0].stage === 'final' ? 'in conference' : `in the ${live[0].chamber}`;
+  else if (n === 1) phrase = stillSays(live[0]) ? stillSays(live[0]).replace(/^N/, 'n') : live[0].stage === 'final' ? 'in conference' : `in the ${live[0].chamber}`;
   else {
-    const final = live.filter(b => b.stage === 'final').length, passed = live.filter(b => b.stage === 'final' || b.chamber !== b.own), from = [...new Set(passed.map(b => b.own))], at = [...new Set(live.map(b => b.chamber))];
+    const final = live.filter(b => b.stage === 'final' && !idleSince(b)).length, passed = live.filter(b => b.stage === 'final' || b.chamber !== b.own), from = [...new Set(passed.map(b => b.own))], at = [...new Set(live.map(b => b.chamber))];
     phrase = final ? `${all(final)} in conference` : passed.length ? `${all(passed.length)} past ${from.length === 1 ? `the ${from[0]}` : passed.length === 1 ? 'its first chamber' : 'their first chamber'}` : at.length > 1 ? 'none past its first chamber' : `${n === 2 ? 'both' : 'all'} still in the ${at[0]}`;
   }
   return say(n === 1 ? 'One bill alive, ' : `${n} bills alive, `, phrase, rest.length ? [`${n} alive`, ...rest].join(', ') : cap(phrase));
