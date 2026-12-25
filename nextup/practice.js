@@ -1,7 +1,7 @@
 // Next Up: the practice copy only. Its snapshot is last session's real bills on a March Monday; three things the page has to be able to show are not in it, so they are
 // made here, in this tab's memory, as the practice day starts. The database and demo/snapshot.json are not touched, and nothing here runs on the real tracker.
 //   two bills nobody leads (the same two, and the same mark, as staff8/practice.js, because the two share one practice store in a tab)
-//   one bill with a hearing this week and no position yet
+//   one bill with a hearing this week and no position yet, so the public reads none either
 import { S, DEMO, practiceKept } from '../staff6/data.js';
 import { store } from './keep.js';
 const MARK = 'hiphi8_practice_nolead', MARK2 = 'nextup_practice_open', NOLEAD = ['HB2444', 'SB3125'], has = k => { try { return sessionStorage.getItem(k) === '1'; } catch { return false; } }, set = k => { try { sessionStorage.setItem(k, '1'); } catch { /* every load is a fresh day */ } };
@@ -12,7 +12,7 @@ export function practiceDay() {
   joined();
   asOf(); const find = n => S.bills.find(b => b.bill_number === n);
   if (!(practiceKept() && has(MARK))) { NOLEAD.map(find).filter(b => b && (S.assignments[b.id] || []).length === 1 && !(S.drafts[b.id] || []).length).forEach(b => { S.assignments[b.id] = []; }); set(MARK); }
-  if (!(practiceKept() && has(MARK2))) { const b = undecided(); if (b) { b.position = null; } set(MARK2); }
+  if (!(practiceKept() && has(MARK2))) { const b = undecided(); if (b) { b.position = b.public_position = null; } set(MARK2); }
 }
 /** The snapshot was taken after the session, so a few of its rows know what came later: the Governor's messages (which bills became law), and the mark of a last version, (CD1), on a summary. In March nobody knew. */
 function asOf() {

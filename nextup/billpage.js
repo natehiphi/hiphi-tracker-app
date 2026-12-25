@@ -191,7 +191,7 @@ APP.views.bill = { draw(el) {
   // On the phone what to do stands straight under the name; the rest about the bill comes after it.
   const all = head(n, b, { side: siding, lead: picking, free: inField }), cutAt = all.indexOf('</div>') + 6, top = all.slice(0, cutAt), rest = all.slice(cutAt);
   const tracked = was === 'new:' + n; was = n;
-  P.draw(el, P.back('Bills') + P.link() + (live ? tell(n) : ''), `<div class="pg-two bp-top"><div class="bp-head">${top}${APP.phone.matches ? `</div>${withWord(move(n, b), ourWord(n, b))}<div class="bp-head">` : ''}${rest}${siding || picking ? `<div class="bp-pick">${K.choices(n, siding, picking)}</div>` : ''}<p class="bp-about">${b.about ? esc(b.about) + ' ' : ''}${text(b.raw)}</p></div>${APP.phone.matches ? '' : withWord(move(n, b), ourWord(n, b))}</div>
+  P.draw(el, P.back('Bills') + P.link() + (live ? tell(n) : ''), `<div class="pg-two bp-top"><div class="bp-head">${top}${APP.phone.matches ? `</div>${withWord(move(n, b), ourWord(n, b))}<div class="bp-head">` : ''}${rest}${siding || picking ? `<div class="bp-pick">${K.choices(n, siding, picking)}</div>` : ''}${K.publicLine?.(n) || ''}<p class="bp-about">${b.about ? esc(b.about) + ' ' : ''}${text(b.raw)}</p></div>${APP.phone.matches ? '' : withWord(move(n, b), ourWord(n, b))}</div>
     ${roadOf(n, b)}<div class="pg-two bp-low"><div class="bp-main">${live ? K.sayIt(n, '<h2 class="pg-h">Talking points</h2>') : ''}${votes(n, b)}${foot(n, b)}</div><aside class="bp-side">${side(n, b)}</aside></div>`);
   K.foldTitle(el, n);
   // Opened from a link: the keyboard starts in the page, so it scrolls at once.
