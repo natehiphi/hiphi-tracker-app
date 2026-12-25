@@ -296,6 +296,8 @@ Object.assign(APP.verbs, {
   // In the panel the next one down takes the keyboard, so that several can be taken out one after another.
   plandrop: id => { if (offline()) return; const r = rowOf(id); if (!picked(r)) return; const i = $$('#leaf .pl-x').findIndex(x => x.dataset.a === id); takeOut([r], 'Taken out of your plan'); show(); const l = $$('#leaf .pl-x'); const to = l[Math.min(i, l.length - 1)]; (to || $('#leaf-title')).focus({ preventScroll: true }); room(); to?.closest('li').scrollIntoView({ block: 'nearest' }); },
   planclear: () => { if (offline()) return; const l = live(); if (!l.length) return; takeOut(l, `${name()} is cleared`, clearing()); show(); if (APP.phone.matches) top();      // the page is short now, and Bring back stands at its top
+    // on the smallest phones the Undo line would lie over it: the page goes up by that much
+    const x = APP.phone.matches && $$('#v-plan [data-do=planback]').find(e => e.offsetParent), line = $('#undo').getBoundingClientRect(), over = x && line.height ? x.getBoundingClientRect().bottom + 8 - line.top : 0; if (over > 0) box('.pl').scrollTop += over;
     const u = $('#undo [data-do=undo]'); (u || $('#v-plan h1')).focus({ preventScroll: true }); },
   planback: t => { if (offline()) return; const l = cleared().find(s => s[0] === +t)?.[1]; if (!l) return; l.forEach(r => { r.removed_at = null; }); show(); focusOn(null); told = l.length === 1 ? 'Your pick is back' : `Your ${l.length} picks are back`; APP.tell(told); Promise.all(l.map(r => send(r, { removed_at: null }).catch(failed))).then(backIn); backIn(); },
   planprint: () => { print(); window.print(); },

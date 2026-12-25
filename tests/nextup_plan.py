@@ -434,7 +434,7 @@ def list_still(p):
         for stage in (0, 2):
             pg = b.open(size); b.stage(stage) if stage else None; k = 'GRE'[stage]; b.press('#v-plan [data-do=planmore]:visible', 300); b.pick(f'{k}8'); i = write_own(b, 'Their own, at the very end', 'two'); b.reload(); tag = f'list still {size[0]} {k}'
             for what, x in (('one from See more', f'{k}8'), ('their own', i)):
-                e = pg.locator(f'#v-plan [data-do=planpick][data-a="{x}"]'); e.scroll_into_view_if_needed(); pg.wait_for_timeout(150); y = e.bounding_box(); t = pg.evaluate(TOP); q = (y['x'] + 60, y['y'] + y['height'] / 2); pg.mouse.click(*q); pg.wait_for_timeout(350); z = e.bounding_box() if e.count() else None
+                e = pg.locator(f'#v-plan [data-do=planpick][data-a="{x}"]'); e.evaluate("e => e.scrollIntoView({ block: 'center' })"); pg.wait_for_timeout(150); y = e.bounding_box(); t = pg.evaluate(TOP); q = (y['x'] + 60, y['y'] + y['height'] / 2); pg.mouse.click(*q); pg.wait_for_timeout(350); z = e.bounding_box() if e.count() else None
                 hit = pg.evaluate("q => document.elementFromPoint(...q)?.closest('.pl-row')?.dataset.id", list(q)); ok(z and abs(z['y'] - y['y']) < 3 and hit == x, f'{tag}: {what} stays under the finger', [y, z, t, pg.evaluate(TOP), hit])
                 pg.mouse.click(*q); pg.wait_for_timeout(700); pg.mouse.click(*q) if not b.pressed(x) else None; pg.wait_for_timeout(300); l = [r['idea_id'] or r['id'] for r in b.rows() if not r['removed_at']]; ok(sorted(l) == sorted([f'{k}8', i]), f'{tag}: and pressed again it is {what}, nothing else', l)
     b.done('list still')
