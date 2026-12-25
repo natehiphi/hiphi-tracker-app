@@ -574,6 +574,17 @@ def cleared_twice(p):
     b.done('cleared twice')
 
 @test
+def who_to_ask(p):
+    """who to ask stands above the steps, before anything more is pressed, and what to expect is with what to say; an idea that has neither shows neither"""
+    b = B(p); box = lambda: b.text('#pl-how'); whole = '#pl-how [data-do=planwhole]'
+    for size in (WIDE, (320, 568)):
+        pg = b.open(size); tag = f'who to ask {size[0]}'
+        b.press('[data-do=planhow][data-a=G1]'); s = box(); ok('Who to ask: Whoever runs the club' in s and s.index('Who to ask:') < s.index('Ask the person who runs it') and 'What to expect' not in s, f'{tag}: who, and then the steps', s)
+        b.press(whole); s = box(); ok(s.index('What to say') < s.index('What to expect Some will say no.') < s.index('Done when') and s.count('Who to ask:') == 1, f'{tag}: what to expect comes after what to say', s); ok(not pg.evaluate(WIDER), f'{tag}: nothing past the edge')
+        b.press('[data-do=planhow][data-a=G1]'); b.stage(1); b.press('[data-do=planhow][data-a=R1]'); b.press(whole); s = box(); ok('What to say' in s and 'Who to ask' not in s and 'What to expect' not in s, f'{tag}: an idea without them has no empty line', s)
+    b.done('who to ask')
+
+@test
 def headings(p):
     """a long list stands under headings that open one at a time; an idea with no heading, as on the real list today, stands as before"""
     b = B(p); M_ = '#v-plan [data-do=planmore]'; H = '#v-plan [data-do=plangroup]'; six = [f'G{n}' for n in range(1, 7)]
