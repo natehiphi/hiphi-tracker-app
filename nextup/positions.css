@@ -1,0 +1,13 @@
+/* Positions to publish: what the public reads now beside what it would read. The new words stand out by weight and an outline, not by colour alone (A-5). */
+.ps-one{padding:var(--s6) 0;border-top:1px solid var(--line)}.ps-one:first-child{padding-top:var(--s5)}
+.ps-one h2{font-size:var(--t4);line-height:1.15;letter-spacing:-.01em;text-wrap:balance}.ps-one h2 button{text-align:left;font-weight:700;min-height:44px;border-radius:var(--s1)}.ps-one h2 .i{display:inline-block;vertical-align:-.16em;margin-left:2px;transition:transform .15s}.ps-one h2 button:hover .i{transform:translateX(3px)}
+.ps-by{color:var(--quiet);margin-top:var(--s1)}
+.ps-pair{display:grid;grid-template-columns:1fr 1fr;gap:var(--s3);margin:var(--s4) 0 var(--s5)}.ps-pair>div{background:var(--field);border-radius:0 var(--r2) var(--r2) 0;padding:var(--s4)}.ps-pair .ps-new{background:var(--white);box-shadow:inset 0 0 0 2px var(--ink)}
+.ps-pair dt{color:var(--quiet);font-size:var(--t1)}.ps-pair dd{margin:var(--s1) 0 0;font-size:var(--t3);font-weight:550;line-height:1.2;text-wrap:balance}.ps-new dd{font-weight:700}
+.ps-do{display:flex;flex-wrap:wrap;gap:var(--s3)}.ps-do .btn{justify-content:center;padding:0 var(--s5)}
+.ps-lacks{font-weight:600;margin:0 0 var(--s4);text-wrap:pretty}
+.ps-back{display:grid;gap:var(--s3)}.ps-back label{font-weight:650}.ps-back textarea{width:100%;font:inherit;font-size:var(--t2);line-height:1.4;padding:var(--s3) var(--s4);border:0;border-radius:var(--r3);background:var(--field);color:inherit;resize:none}.ps-back p{color:var(--quiet);text-wrap:pretty}
+/* What was just decided, where its buttons stood and as high as they were: nothing below moves up under the finger. */
+.ps-one .ps-did{display:flex;align-items:center;gap:var(--s2);min-height:44px;color:var(--ink);font-weight:700;border-radius:var(--s1)}.ps-back .ps-did{min-height:0}.ps-back .ps-words{color:var(--ink);background:var(--field);border-radius:var(--r3);padding:var(--s3) var(--s4);font-size:var(--t2);line-height:1.4;min-height:calc(2.8em + 2*var(--s3));white-space:pre-wrap;overflow-wrap:anywhere}
+.bp-public{margin-top:var(--s3);font-weight:550;max-width:38em;text-wrap:pretty}.bp-public button{font-weight:700;text-align:left;padding:11px 0;margin:-11px 0;border-radius:var(--s1)}.bp-public button:hover{text-decoration:underline;text-underline-offset:5px;text-decoration-thickness:2px}.bp-public .i{display:inline-block;vertical-align:-.2em;margin-left:2px}
+@media (max-width:999px){.ps-back textarea{font-size:16px}.ps-do .btn{flex:1 1 auto;min-height:48px}.ps-one .ps-did{min-height:48px}.ps-back .ps-did{min-height:0}}
