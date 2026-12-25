@@ -87,6 +87,20 @@
 <aside id="leaf" role="dialog" aria-modal="true" aria-labelledby="leaf-title" hidden></aside>
 <div id="undo" hidden></div>
 <div class="sr" role="status" id="say"></div>
-<script type="module" src="nextup/main.js"></script>
+<!-- When one of the page's own files does not arrive, none of them runs, so none of them can say so: "Getting your bills" stood there for good (R-438, 25 Dec 2026). This is part of the page itself, so it
+     always can. onerror: a file did not come. onload without __nextup: they all came but do not fit together, which happens for some minutes after an update, while the browser still keeps older ones.
+     A file that neither comes nor fails: after 20 seconds the waiting line says so and offers another try, and the page still opens by itself if the file comes after all (a slow phone needs about 13). -->
+<script>
+(function () {
+  var root = document.documentElement, again = '<button class="btn main" type="button" onclick="location.reload()">Try again</button>';
+  window.notIn = function () {
+    if (root.dataset.ready) return;
+    root.classList.add('failed'); root.dataset.ready = '1';
+    document.querySelector('main').innerHTML = '<div class="sorry" role="alert"><h1 class="d">The page did not load</h1><p>Part of it did not arrive. Check your connection, then try again. Nothing you did is lost.</p><p>If that does not help, wait ten minutes: the app may have just been updated.</p>' + again + '</div>';
+  };
+  setTimeout(function () { var w = document.getElementById('wait'); if (w && !root.dataset.ready) w.innerHTML = '<span>Still getting your bills. The connection may be slow.</span>' + again; }, 20000);
+})();
+</script>
+<script type="module" src="nextup/main.js" onerror="notIn()" onload="window.__nextup || notIn()"></script>
 </body>
 </html>
