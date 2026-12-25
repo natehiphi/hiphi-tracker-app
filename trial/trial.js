@@ -580,7 +580,7 @@ async function onDialog(e) {
   else if (k === 'challenges') challenges();
   else if (k === 'signout') sb.auth.signOut().finally(() => location.reload());
   else if (k === 'go') { dlg.close(); move('next', `Moving to ${WEEKS.find(x => x.n === st.week + 1)?.name || 'the next week'}…`); }
-  else if (k === 'over') { setDialog(`<h2 tabindex="-1">Start over</h2><form id="tr-start" class="tr-form">${weekPicker()}${whoPicker()}
+  else if (k === 'over') { setDialog(`<h2 tabindex="-1">Start over</h2><form id="tr-start" class="tr-form">${whoPicker()}${weekPicker()}
       <p class="tr-quiet">This trial ends and its copy is cleared. ${HOW}</p>
       <div class="tr-dacts"><button class="btn primary" type="submit">Start over</button><button class="btn secondary" type="button" data-tr="close">Keep this trial</button></div>
       <p class="tr-msg" role="status" aria-live="polite"></p></form>`);

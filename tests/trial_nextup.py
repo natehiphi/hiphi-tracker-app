@@ -154,6 +154,10 @@ with sync_playwright() as pw:
     ok('Kevin' in pg.get_attribute('#me', 'aria-label') and len(his) > 0, f"{tag}: Next Up is Kevin's, with his jobs ({len(his)}; yours had {jobs})")
     layout(pg, f'{tag} as Kevin'); shot(pg, f'{tag}-kevin.png')
     over_page(pg, f'{tag} as Kevin'); marked(pg, f'{tag} as Kevin')
+    if tag == 'laptop':      # a phone on its side, a tablet, a small laptop: the band still says it is a trial, and the whole time
+      for x, y in ((768, 1024), (844, 390), (1000, 800), (1024, 768), (1240, 800)):
+        pg.set_viewport_size({'width': x, 'height': y}); pg.wait_for_timeout(350); marked(pg, f'{x} wide as Kevin')
+      pg.set_viewport_size({'width': w, 'height': h}); pg.wait_for_timeout(350)
     pg.click('[data-tr="alerts"]'); pg.wait_for_selector('.tr-alert', timeout=8000)
     ok('marked PRACTICE · for Kevin' in pg.inner_text('.tr-dlg') and pg.get_attribute('.tr-alert a', 'href') == '#bill=HB2121', f'{tag}: Alerts says they reach you, for Kevin')
     shot(pg, f'{tag}-alerts.png')

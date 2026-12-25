@@ -190,7 +190,9 @@ body.trial-nu .p-fold:has(> a[href^="?demo=1"]) { display: none; }
 @media (min-width: 1000px) and (max-width: 1240px) {
   body.trial-nu .tr-band:has(.tr-as) .btn[data-tr="challenges"] { display: none; }
   body.trial-nu:has(.tr-as) .tr-onphone { display: block; }
+  body.trial-nu .tr-band:has(.tr-as) .btn { padding: 0 10px; }
 }
+@media (min-width: 768px) and (max-width: 1023px) { body.trial-nu .tr-band .tr-tag { display: inline-block; } }   /* a phone on its side, a tablet */
 /* What Next Up lays over the window begins under the band (--tr-band: its height now, from trial.js): its side panel, the
    dark behind it, and on a phone its search. Above the bar with Undo, as Next Up has it. */
 body.trial-nu #veil { top: var(--tr-band, 56px); }
