@@ -113,7 +113,7 @@ function mates(cls, room) {
 
 // ---------- just approved: what happened, who has it now, and the next one when you ask for it ----------
 const nextSay = j => !j ? '' : j.done ? `${j.ids.length ? esc(M.who(j)) : 'Somebody'} filed it` : j.kind === 'second' ? `${esc(M.who(j))} takes a second look next` : `${M.has(j) ? 'You file' : `${esc(M.who(j) || 'Somebody')} files`} it next`;
-function after(e) { const j = M.anyJob(e.job); return e.kind === 'file' || e.kind === 'late' ? 'The team can see it' : (e.kind === 'approve' || e.kind === 'second') && j && !j.done ? nextSay(j) : ''; }
+function after(e) { const j = M.anyJob(e.job); return e.kind === 'file' || e.kind === 'late' ? 'The team can see it' : (e.kind === 'approve' || e.kind === 'second') && j && !j.done ? nextSay(j) + (w => w ? `. ${w}` : '')(M.oneSays(j)) : ''; }
 // The letter stays where it is. The way on lies just under where Approve was: near the hand, but not where a second press of Approve would land.
 function resting(h, next) {
   const j = M.anyJob(h.e.job);
