@@ -88,8 +88,8 @@ def repairs(br):
         for n in [x[0] for x in idle][:: 1 if name == 'laptop' else 7]:
             g.evaluate("n => window.__nextup.APP.leaf('bill', n)", n); g.wait_for_timeout(120); t = g.inner_text('#leaf').replace('\xa0', ' ')
             ok('No movement since 2025' in t and not any(x in t for x in OLD), f'{name}: the panel of {n} claims nothing is under way {[x for x in OLD if x in t]}')
-        load(); go('#bills'); g.click('#v-bills .pick [data-a="issue"]'); g.wait_for_timeout(400); w = g.locator('#v-bills .pick [data-a="all"]:visible')
-        if w.count(): w.first.click(); g.wait_for_timeout(500)
+        load(); go('#bills'); g.click('#v-bills .pick [data-a="issue"]'); g.wait_for_timeout(400); every = g.locator('#v-bills .pick [data-a="all"]:visible')
+        if every.count(): every.first.click(); g.wait_for_timeout(500)
         t = g.inner_text('#v-bills'); ok('in conference' not in t, f'{name}: no issue counts them as in conference')
         g.click('#v-bills .pick [data-a="dates"]'); g.wait_for_timeout(400); last = g.locator('#v-bills .bd-way [data-do=billsgate][data-a*=final]'); ok(last.count() >= 1, f'{name}: the last deadline is there')
         if last.count():
