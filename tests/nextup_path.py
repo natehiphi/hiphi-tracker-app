@@ -64,6 +64,17 @@ TALKS = '''async ([stage, version, line]) => {
   const before = read(); await new Promise(r => setTimeout(r, 500)); return { before, after: read() };
 }'''
 
+# Text squeezed until it stands one letter under the other: more than five letters, in a box narrower than two letters and taller than four lines.
+SQUEEZED = """() => [...document.querySelectorAll('#v-bill *')].filter(e => [...e.childNodes].some(c => c.nodeType === 3 && c.textContent.trim().length > 5) && !e.closest('.sr') && e.getClientRects().length)
+  .map(e => { const r = e.getBoundingClientRect(), c = getComputedStyle(e), f = parseFloat(c.fontSize), l = parseFloat(c.lineHeight) || f * 1.35; return [e.textContent.trim().slice(0, 40), Math.round(r.width), Math.round(r.height), r.width < 2 * f && r.height > 4 * l]; }).filter(x => x[3]).map(x => x.slice(0, 3))"""
+def squeezed(br):
+    for who, job in (('KV', 'the writer'), ('KR', 'an approver'), ('SY', 'neither')):
+        for w in (375, 390):
+            g = br.new_page(viewport={'width': w, 'height': 812}); g.goto(BASE + f'/nextup.html?demo=1&as={who}'); g.wait_for_function("document.documentElement.dataset.ready === '1'"); bad = []
+            for n in ('HB1523', 'SB3076', 'SB3025', 'HB1573', 'HB2121', 'HB1079', 'HB10'):
+                g.evaluate('h => location.hash = h', '#bill/' + n); g.wait_for_timeout(900); bad += [[n, *x] for x in g.evaluate(SQUEEZED)]
+            ok(not bad, f'{who}, {job}, {w}: no text stands one letter under the other {bad[:3]}'); g.close()
+
 def repairs(br):
     for name, w, h in (('laptop', 1280, 860), ('wide', 1440, 900), ('phone', 375, 812)):
         g = br.new_page(viewport={'width': w, 'height': h}); errs = []
@@ -107,7 +118,7 @@ def repairs(br):
             if name == 'phone':
                 m = g.evaluate("[document.querySelector('.pa-full').offsetHeight, (document.querySelector('#v-bill .bp-test').getBoundingClientRect().top + scrollY) / innerHeight]")
                 ok(m[0] <= 240 and m[1] <= 1.7, f'phone: {n}, path {m[0]}px, testimony starts {m[1]:.2f} screens down')
-        go('#bill/SB3025'); t = g.inner_text('#v-bill .bp-test'); ok('Human Services and Homelessness with Health' in t and 'The testimony now' in t, f'{name}: the testimony now says which committee')
+        go('#bill/SB3025'); t = g.inner_text('#v-bill .bp-test'); ok('Human Services and Homelessness with Health' in t and 'You' in t, f'{name}: the testimony now says which committee, and whose move it is {t[:160]}')
         go('#bills')
         seen = 0
         for how in ('dates', 'lead', 'issue'):
@@ -143,7 +154,7 @@ def repairs(br):
 
 with sync_playwright() as p:
     br = p.chromium.launch()
-    for name, w, h in (('laptop', 1280, 860), ('phone', 375, 812)):
+    for name, w, h in () if '--only=squeezed' in sys.argv else (('laptop', 1280, 860), ('phone', 375, 812)):
         g = br.new_page(viewport={'width': w, 'height': h}); errs = []
         g.on('pageerror', lambda e: errs.append(str(e)))
         g.goto(BASE + '/nextup.html?demo=1&as=KV'); g.wait_for_function("document.documentElement.dataset.ready === '1'")
@@ -173,6 +184,7 @@ with sync_playwright() as p:
         ok(g.evaluate("(() => { const e = document.querySelector('#leaf .pa-line'); if (!e) return false; const r = e.getBoundingClientRect(); return e.contains(document.elementFromPoint(r.x + 6, r.y + r.height / 2)); })()"), f'{name}: the panel shows it, uncovered')
         ok(not g.evaluate("!!document.querySelector('#leaf .p-way')?.offsetParent"), f'{name}: the panel says it once')
         ok(not errs, f'{name}: no script errors {errs}')
-    repairs(br)
+    squeezed(br)
+    if '--only=squeezed' not in sys.argv: repairs(br)
     br.close()
 print(f'\n{len(fails)} failed' if fails else '\nall passed'); sys.exit(1 if fails else 0)
