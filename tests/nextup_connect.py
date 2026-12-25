@@ -240,7 +240,19 @@ def sent_while_open(p):
     t = P(p, shared); b, d = t.x; kv = by(t.rec, 'KV')['id']; d.update(held_by=kv, held_at=after(minutes=-2)); t.pg.locator('#v-next-up .open .acts .btn.second').first.click(); t.pg.wait_for_timeout(1300)
     ok(d['status'] == 'draft' and d['held_by'] == kv and 'Kevin has this testimony' in t.said() and not t.rec.rpc_calls('testimony_transition'), 'sent while Kevin has it: nothing is sent, and the line names Kevin', [t.said(), d['status']]); print('   ', t.said()); t.done('sent while open')
 
-GROUPS = [['leads_together', 'lead_swapped', 'lead_save_fails'], ['lead_somebody_first', 'bill_handed_over', 'begun_is_mine', 'begun_undone'], ['begun_by_somebody_first', 'begun_at_the_same_moment', 'begin_fails', 'given_to_a_person'], ['with_who_holds_it', 'alerts_only_mine', 'note_with_a_teammate'], ['note_somebody_first', 'promised_day', 'promised_to_a_teammate'], ['note_box_after_an_answer', 'team_names_as_before', 'promise_not_kept'], ['let_go', 'admins_bill_taken', 'who_came_off'], ['sent_back_and_given', 'not_an_admin', 'sent_while_open']]
+@test
+def opens_without_the_whole_log(p):
+    """the shared loader asks for everything the Capitol did since your last visit. Next Up shows none of it: asked from 1970 on, the real tracker gave up after 8 seconds, the page waited for that and then said that a part could not be read"""
+    import urllib.parse, re
+    seen = []; since = lambda u: re.search(r'created_at=gt\.([^&]+)', urllib.parse.unquote(u)).group(1)
+    def log(r):
+        if 'source=eq.auto' not in r.request.url or 'created_at=gt.' not in r.request.url: return r.fallback()
+        seen.append(since(r.request.url)); return r.fulfill(status=500, content_type='application/json', headers={'access-control-allow-origin': '*'}, body='{"message":"canceling statement due to statement timeout"}') if seen[-1] < '2026' else r.fallback()
+    t = P(p, two, before=lambda pg: pg.route(REST + 'activity_log*', log)); new = lambda x: x > after(minutes=-5)[:19]
+    ok(len(seen) == 1 and new(seen[0]), 'opening: the log is asked for from now on, not from the start', seen); ok(not t.js("async () => (await import('/staff6/data.js')).S.loadFailed.length") and 'could not be read' not in t.pg.inner_text('body'), 'opening: nothing is said to be missing', t.pg.inner_text('body')[:300])
+    t.js("async () => { await (await import('/nextup/live.js')).again(); }"); ok(len(seen) == 2 and new(seen[1]), 'read again: the same', seen); t.done('opening')
+
+GROUPS = [['leads_together', 'lead_swapped', 'lead_save_fails'], ['lead_somebody_first', 'bill_handed_over', 'begun_is_mine', 'begun_undone'], ['begun_by_somebody_first', 'begun_at_the_same_moment', 'begin_fails', 'given_to_a_person'], ['with_who_holds_it', 'alerts_only_mine', 'note_with_a_teammate'], ['note_somebody_first', 'promised_day', 'promised_to_a_teammate'], ['note_box_after_an_answer', 'team_names_as_before', 'promise_not_kept', 'opens_without_the_whole_log'], ['let_go', 'admins_bill_taken', 'who_came_off'], ['sent_back_and_given', 'not_an_admin', 'sent_while_open']]
 if __name__ == '__main__':
     if '--groups' in sys.argv: print('\n'.join(','.join(g) for g in GROUPS)); assert sorted(sum(GROUPS, [])) == sorted(T), 'a test is in no group'; sys.exit(0)
     with sync_playwright() as p:
