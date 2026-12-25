@@ -24,6 +24,9 @@
 .pl-wait{opacity:0;animation:wait .3s .5s forwards}
 .pl-list{flex:0 1 auto;min-height:0;display:grid;align-content:start;gap:var(--s2);margin:0 -10px 0 -6px;padding:4px 10px 10px 6px;overflow:hidden auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:var(--ink) transparent;container-type:inline-size}
 .pl-list.above{mask-image:linear-gradient(#0000,#000 18px)}.pl-list.below{mask-image:linear-gradient(#000 calc(100% - 18px),#0000)}.pl-list.above.below{mask-image:linear-gradient(#0000,#000 18px,#000 calc(100% - 18px),#0000)}
+.pl-group{margin:var(--s2) 0 0;font-size:var(--t2);font-weight:750;line-height:1.25}.pl-group:not(:has(button)){padding:var(--s2) 4px 0}
+.pl-group button{width:100%;min-height:48px;display:flex;align-items:center;gap:var(--s3);padding:6px 12px 6px 16px;border:0;border-radius:3px var(--r2) var(--r2) 3px;background:color-mix(in srgb,var(--white) 38%,transparent);color:var(--ink);font:inherit;text-align:left;cursor:pointer}.pl-group button:hover{background:color-mix(in srgb,var(--white) 62%,transparent)}
+.pl-group span{flex:1}.pl-group small{font-size:var(--t1);font-weight:500;white-space:nowrap}.pl-group svg{flex:none;rotate:90deg}.pl-group [aria-expanded=true] svg{rotate:-90deg}
 .pl-foot{flex:none;display:flex;align-items:center;gap:var(--s5);padding:var(--s3) 0 var(--s5)}
 .pl-foot .btn{margin-left:auto;gap:var(--s4)}.pl-short{display:none}
 

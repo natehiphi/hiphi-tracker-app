@@ -34,7 +34,7 @@ const firstMonth = () => { const now = thisMonth(), last = mine().planMonth; ret
 
 // ---------- what is known ----------
 let plan = null, state = 'none', whose = null, month = null, readAt = 0;                              // state: none, reading, ready, failed
-let pos = 0, how = null, whole = false, adding = false, paper = false, ownFor = {}, fix = null; const more = new Set(), stay = new Set();         // pos: the stage that is open, or END. how: the idea whose steps are open. paper: the words to copy by hand. fix: the own idea that is being worded anew. stay: ideas taken out since the stage was opened; they keep their place, so that nothing else slides under the finger
+let pos = 0, how = null, whole = false, adding = false, paper = false, ownFor = {}, fix = null; const more = new Set(), stay = new Set(), groups = new Set();         // pos: the stage that is open, or END. how: the idea whose steps are open. paper: the words to copy by hand. fix: the own idea that is being worded anew. stay: ideas taken out since the stage was opened; they keep their place, so that nothing else slides under the finger. groups: the headings under See more that are open
 const idOf = r => r.idea_id || r.id, idea = id => plan.ideas.find(i => i.id === id), rowOf = id => plan.rows.find(r => r.month === month && idOf(r) === id);
 // An idea of their own that is taken out stays in its month's list, with its words and its number, until the person removes it. A row is never deleted, so a removed one has a day in removed_at that no
 // pick can have, and is out of sight on every device.
@@ -45,8 +45,10 @@ const inOrder = l => l.slice().sort((a, b) => !!b.front - !!a.front || (a.sort |
 const byAge = (a, b) => String(a.created_at || '~').localeCompare(String(b.created_at || '~')), owned = k => plan.rows.filter(r => r.month === month && !r.idea_id && r.own_stage === k && !gone(r)).sort(byAge).map(cardOf);
 /** what is picked in a stage: the list's ideas in the list's order, then the person's own, oldest first */
 const chosen = k => { const l = live().filter(r => stageOf(r) === k); return ideas(k).map(i => l.find(r => r.idea_id === i.id)).filter(Boolean).concat(l.filter(r => !r.idea_id).sort(byAge)).map(cardOf); };
+/** the heading an idea stands under when the rest are asked for: a long list opens one heading at a time, so that nobody faces all of it. An idea with none comes before the headings. */
+const groupOf = c => !c.own && !c.front && c.how?.group || '', groupKey = c => groupOf(c) && `${c.stage}|${groupOf(c)}`;
 /** what can be picked: the first six, the rest when asked for, whatever is picked already or was just taken out, and their own. An idea that was retired shows only where it is in a plan. */
-const cards = k => ideas(k).filter(i => picked(rowOf(i.id)) || stay.has(i.id) || i.active !== false && (i.front || more.has(k))).map(i => picked(rowOf(i.id)) ? cardOf(rowOf(i.id)) : i).concat(owned(k));
+const cards = k => ideas(k).filter(i => picked(rowOf(i.id)) || stay.has(i.id) || i.active !== false && (i.front || more.has(k) && (!groupOf(i) || groups.has(groupKey(i))))).map(i => picked(rowOf(i.id)) ? cardOf(rowOf(i.id)) : i).concat(owned(k));
 /** the goals and the must-do of the year that is open. A year that has none yet shows the next one's, else the last one's, and always by their own year. */
 const ofYear = () => plan.years.find(y => !y.year || y.year >= +year()) || plan.years[plan.years.length - 1], goalYear = () => ofYear().year || year();
 const total = () => live().filter(r => stageOf(r)).length, goal = k => ofYear().goals.find(g => g.key === k), builds = c => goal(c.builds) ? `Builds: ${goal(c.builds).name.toLowerCase()}` : '';
@@ -192,6 +194,12 @@ function steps(c) {
   const say = whole ? 'Show less' : rest > 0 ? `See ${many(rest, 'more step', 'more steps')} and what to say` : 'What to say and more';
   return `<div class="pl-box" id="pl-how">${!c.on && builds(c) ? `<p class="pl-goal">${nb(builds(c))}</p>` : ''}<p class="pl-meta">${esc(meta)}</p><ol>${(whole ? l : l.slice(0, n)).map(s => `<li>${nb(s)}</li>`).join('')}</ol>${whole ? part('What to say', h.say && `“${h.say}”`) + part('Done when', h.done) + part('Bring', h.bring) + ((h.deep || []).length ? `<h3>Good to know</h3>${h.deep.map(d => `<p>${nb(d)}</p>`).join('')}` : '') : ''}<button type="button" class="link" ${does('planwhole', c.id)} aria-expanded="${whole}">${say}</button></div>`;
 }
+/** the ideas of a stage as they stand on the page: under their headings once the rest are asked for */
+function listed(k) {
+  const l = cards(k), all = more.has(k) ? ideas(k).filter(i => i.active !== false && groupOf(i)) : [], keys = [...new Set(all.map(groupKey))]; if (!keys.length) return l.map(row).join('');
+  const mine_ = l.filter(c => c.own), head = g => { const n = all.filter(i => groupKey(i) === g).length; return `<h2 class="pl-group"><button type="button" ${does('plangroup', g)} aria-expanded="${groups.has(g)}"><span>${nb(g.slice(2))}</span><small>${many(n, 'idea')}</small>${line('next', 22)}</button></h2>`; };
+  return l.filter(c => !c.own && !keys.includes(groupKey(c))).map(row).join('') + keys.map(g => head(g) + l.filter(c => groupKey(c) === g).map(row).join('')).join('') + (mine_.length ? `<h2 class="pl-group">My own ideas</h2>${mine_.map(row).join('')}` : '');
+}
 const goalOf = (id, key, now) => `<label class="sr" for="${id}">Goal it helps (optional)</label><select id="${id}" ${key}><option value="">Goal it helps (optional)</option>${ofYear().goals.map(g => `<option value="${esc(g.key)}"${now === g.key ? ' selected' : ''}>${esc(g.name)}</option>`).join('')}</select>`;
 const fixing = (c, d = fixes()[c.id]) => `<div class="pl-own pl-fix" data-id="${esc(c.id)}"><label class="sr" for="pl-fix">My own idea</label><input id="pl-fix" type="text" maxlength="90" autocomplete="off" enterkeyhint="done" value="${esc(d.title)}" data-plan="fix" data-draft="fix:${esc(c.id)}">${goalOf('pl-fixg', `data-plan="fixgoal" data-draft="fixgoal:${esc(c.id)}"`, d.goal)}<button type="button" class="btn main small" ${does('planfix')}>${waiting.has(c.id) ? 'Saving' : 'Save'}</button><button type="button" class="link" ${does('planedit', c.id)}>Cancel</button></div>`;
 function row(c) {
@@ -211,7 +219,7 @@ const own = k => !adding ? '' : `<div class="pl-own"><label class="sr" for="pl-o
 const offer = () => cleared().map(([t, l]) => ` <button type="button" class="link" ${does('planback', t)}>Bring back my ${l.length === 1 ? 'pick' : `${l.length} picks`}</button>`).join('');
 function choosing() {
   const s = STAGES[pos], k = s.key, rest = ideas(k).filter(i => !i.front && i.active !== false && !picked(rowOf(i.id)) && (more.has(k) || !stay.has(i.id))).length, next = STAGES[pos + 1];
-  return `${tabs()}<h1 class="d" tabindex="-1">${nb(s.name)}</h1><p class="pl-lead">Build your ${name()}. Tap any you like.${DEMO ? ' <span class="nb">These are samples.</span>' : ''}${offer()}</p>${pos ? '' : must()}<div class="pl-list">${cards(k).map(row).join('')}${own(k)}</div>
+  return `${tabs()}<h1 class="d" tabindex="-1">${nb(s.name)}</h1><p class="pl-lead">Build your ${name()}. Tap any you like.${DEMO ? ' <span class="nb">These are samples.</span>' : ''}${offer()}</p>${pos ? '' : must()}<div class="pl-list">${listed(k)}${own(k)}</div>
     <div class="pl-foot">${rest ? `<button type="button" class="link" ${does('planmore')} aria-expanded="${more.has(k)}">${more.has(k) ? 'Show fewer' : `See ${rest} more`}</button>` : ''}<button type="button" class="link" ${does('planown')} aria-expanded="${adding}">Add my own idea</button><button type="button" class="btn main" ${does('planstage', pos + 1)}><span class="pl-long">${next ? `Next: ${nb(next.name.toLowerCase())}` : `Finish my ${name()}`}</span><span class="pl-short">${next ? 'Next' : 'Finish'}</span>${line('next', 28)}</button></div>${pos ? must() : ''}`;
 }
 /** what the finish says of the saving, and only what is so */
@@ -239,7 +247,7 @@ function draw(el) {
   set($('.pl-rail', el), ready ? rail() : ''); set($('.pl-main>.in', el), !ready ? wait() : cal ? D.calendar(must()) : pos === END ? finished() : choosing()); set($('.pl-side', el), ready ? side() : ''); set($('.pl-bar', el), ready && !cal && pos !== END ? bar() : ''); print(); edges(box('.pl-list'));
 }
 /** another month, or another person: nothing is left open from the one before */
-const settle = () => { D.settle(); how = fix = null; whole = adding = paper = false; more.clear(); stay.clear(); pos = placed(); };
+const settle = () => { D.settle(); how = fix = null; whole = adding = paper = false; more.clear(); stay.clear(); groups.clear(); pos = placed(); };
 /** where the person was in this month: a finished plan opens as finished */
 const placed = () => { const p = month && mine().planAt?.[month] || 0; return p === END && !total() ? 0 : p; };
 
@@ -283,7 +291,8 @@ Object.assign(APP.verbs, {
   planhow: id => { steady(['planhow', id], () => { how = how === id ? null : id; whole = false; }); if (how) land(id); },
   planwhole: id => { steady(['planwhole', id], () => { whole = !whole; }); },
   // The rest of the list appears in its own order, and the keyboard goes to the first idea that was not there before.
-  planmore: () => { const k = STAGES[pos].key, had = $$('#v-plan .pl-row').map(x => x.dataset.id); if (more.has(k)) { more.delete(k); stay.clear(); } else more.add(k); show(); const el = $$('#v-plan .pl-row').find(x => !had.includes(x.dataset.id)); if (el) { $('.pl-pick', el).focus({ preventScroll: true }); reveal(el); } else focusOn(['planmore']); },
+  planmore: () => { const k = STAGES[pos].key, had = $$('#v-plan .pl-row').map(x => x.dataset.id); if (more.has(k)) { more.delete(k); stay.clear(); groups.clear(); } else more.add(k); show(); const el = $$('#v-plan .pl-row').find(x => !had.includes(x.dataset.id)); if (el) { $('.pl-pick', el).focus({ preventScroll: true }); reveal(el); } else { const g = more.has(k) && $('#v-plan .pl-group button'); if (g) { g.focus({ preventScroll: true }); reveal(g); } else focusOn(['planmore']); } },
+  plangroup: g => steady(['plangroup', g], () => { groups.has(g) ? groups.delete(g) : groups.add(g); }),
   planown: () => { adding = !adding; show(); const f = adding && $('#pl-own'); if (f) { f.focus({ preventScroll: true }); reveal(f.parentElement); } else focusOn(['planown']); },
   planadd: () => { const f = $('#pl-own'); let t = f.value.trim(); if (!t) return f.focus(); if (offline()) return; const k = STAGES[pos].key; let g = $('#pl-owng').value; const r = newRow({ own_stage: k, own_title: t, own_builds: g || null, created_at: new Date().toISOString() }); plan.rows.push(r); typed(ownKey(k), ''); ownFor[k] = ''; adding = false; show(); focusOn(APP.phone.matches ? ['planown'] : ['number', r.id]); land(r.id); pop(r.id); APP.say('Added to your plan'); send(r, { removed_at: null }).catch(async x => {
     const w = lastWords(r); if (w) [t, g] = w; if (fix && !picked(rowBy(fix))) fix = null;      // it was worded anew before the answer came: those are the words that go back

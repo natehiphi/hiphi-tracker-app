@@ -561,12 +561,29 @@ def cleared_twice(p):
     b.done('cleared twice')
 
 @test
+def headings(p):
+    """a long list stands under headings that open one at a time; an idea with no heading, as on the real list today, stands as before"""
+    b = B(p); M_ = '#v-plan [data-do=planmore]'; H = '#v-plan [data-do=plangroup]'; six = [f'G{n}' for n in range(1, 7)]
+    for size in ((1366, 768), PHONE, (320, 568)):
+        pg = b.open(size); tag = f'headings {size[0]}'; heads = lambda: [re.sub(r'\s+', ' ', x).strip() for x in pg.locator('#v-plan .pl-group').all_inner_texts()]; at = lambda n: pg.locator(H).nth(n)
+        ok(not heads() and b.ids() == six and b.text(M_) == 'See 8 more', f'{tag}: none before the rest is asked for', [heads(), b.text(M_)])
+        b.press(M_); ok(b.ids() == six + ['G7', 'G8'] and heads() == ['Groups that meet every week 3 ideas', 'Out and about 3 ideas'], f'{tag}: two more, and two closed headings', [b.ids(), heads()])
+        at(0).scroll_into_view_if_needed(); y = at(0).bounding_box(); at(0).click(); pg.wait_for_timeout(300); z = at(0).bounding_box()
+        ok(b.ids() == six + ['G7', 'G8', 'G9', 'G10', 'G11'] and abs(y['y'] - z['y']) < 2 and y['height'] >= 44 and at(0).get_attribute('aria-expanded') == 'true' and pg.evaluate("document.activeElement.dataset.do") == 'plangroup', f'{tag}: one opens in its place, under the finger', [b.ids(), y, z])
+        at(1).click(); pg.wait_for_timeout(300); b.pick('G13'); at(1).click(); pg.wait_for_timeout(300); ok(b.ids()[-1] == 'G13' and 'G12' not in b.ids() and b.pressed('G13'), f'{tag}: closed again, what is picked under it stays in sight', b.ids())
+        b.press(M_); ok(b.ids() == six + ['G13'] and not heads() and b.text(M_) == 'See 7 more', f'{tag}: Show fewer leaves the six and the pick', [b.ids(), heads(), b.text(M_)])
+        b.press(M_); ok(b.ids() == six + ['G7', 'G8', 'G13'] and at(0).get_attribute('aria-expanded') == 'false', f'{tag}: asked for again, the headings are closed', b.ids())
+        i = write_own(b, 'Talk with my aunties'); ok(heads()[-1] == 'My own ideas' and b.ids()[-1] == i, f'{tag}: an own idea does not read as part of the last heading', [heads(), b.ids()])
+        b.stage(2); b.press(M_); ok(not heads() and len(b.ids()) == 8, f'{tag}: a stage without headings is as it was', heads()); ok(not pg.evaluate(WIDER), f'{tag}: nothing past the edge')
+    b.done('headings')
+
+@test
 def more_count(p):
     """R2-5: "See 2 more" says how many are hidden, and no more"""
     b = B(p); M_ = '#v-plan [data-do=planmore]'
     for size in ((1366, 768), PHONE):
-        b.open(size); tag = f'more count {size[0]}'; b.press(M_); b.pick('G7'); b.press(M_); ok(b.text(M_) == 'See 1 more' and b.ids()[-1] == 'G7', f'{tag}: one of the two is picked, one is hidden', b.text(M_)); b.press(M_); ok(len(b.ids()) == 8 and b.text(M_) == 'Show fewer', f'{tag}: and it shows', b.ids())
-        b.pick('G8'); ok(not b.pg.locator(M_).count() and len(b.ids()) == 8, f'{tag}: both picked: there is nothing to hide or show', b.text(M_)); b.pick('G8'); ok(b.text(M_) == 'Show fewer' and len(b.ids()) == 8, f'{tag}: one taken out stays where it is'); b.press(M_); ok(b.text(M_) == 'See 1 more', f'{tag}: until it is asked away', b.text(M_))
+        b.open(size); b.stage(2); tag = f'more count {size[0]}'; b.press(M_); b.pick('E7'); b.press(M_); ok(b.text(M_) == 'See 1 more' and b.ids()[-1] == 'E7', f'{tag}: one of the two is picked, one is hidden', b.text(M_)); b.press(M_); ok(len(b.ids()) == 8 and b.text(M_) == 'Show fewer', f'{tag}: and it shows', b.ids())
+        b.pick('E8'); ok(not b.pg.locator(M_).count() and len(b.ids()) == 8, f'{tag}: both picked: there is nothing to hide or show', b.text(M_)); b.pick('E8'); ok(b.text(M_) == 'Show fewer' and len(b.ids()) == 8, f'{tag}: one taken out stays where it is'); b.press(M_); ok(b.text(M_) == 'See 1 more', f'{tag}: until it is asked away', b.text(M_))
     b.done('more count')
 
 @test
