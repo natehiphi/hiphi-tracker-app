@@ -75,3 +75,10 @@ export const PLAN = {
     idea('E8', 'e', false, 'Bring snacks to a hearing', 'It is a long wait.', 'testifiers', how('1 hour', 'The day of a hearing', 'Fruit and water', ['Ask how many are coming.', 'Pack one more.', 'Share with the row behind you.'], 'Have you eaten?', 'Nobody left early.', SAMPLE)),
   ],
 };
+// Four made-up people a coordinator signed up, one at each step, for the practice copy's Sign-ups. The numbers are 555 ones, which reach nobody. today: 'YYYY-MM-DD', and the days are counted back from it
+export const people = today => {
+  const ago = n => new Date(Date.parse(`${today}T00:00:00Z`) - n * 864e5).toISOString().slice(0, 10);
+  return [['Kimo Sample', '01', 2, 'A made-up craft fair', true, true], ['Lani Example', '02', 9, 'A made-up library', true, false, 8], ['Keoni Madeup', '03', 16, 'A sample canoe club', false, true, 15, 6], ['Noe Pretend', '04', 30, 'A made-up night market', false, false, 29, 20, 12]]
+    .map(([name, n, met, where, ok_call, ok_text, w, i, c]) => ({ id: `sample-person-${n}`, name, phone: `+180855501${n}`, email: '', zip: '96700', met: where, signed_on: ago(met), ok_call, ok_text,
+      welcomed_on: w ? ago(w) : '', invited_on: i ? ago(i) : '', invited_to: i ? 'A sample potluck' : '', came_on: c ? ago(c) : '', note: '', removed_at: null, created_at: `${ago(met)}T20:00:00.000Z` }));
+};

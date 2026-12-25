@@ -1,8 +1,8 @@
 /* My Plan (R-443): dates on picks and the month as a calendar. plan-dates.js asks for this sheet only when its switch is on. The colours, rows and buttons are style.css's and plan.css's. */
 #v-plan{
 /* the two ways to see the month */
-.pld-switch{display:grid;grid-template-columns:auto auto;justify-self:start;align-self:flex-start;padding:2px;background:var(--field);border-radius:var(--s3)}
-.pld-switch button{min-height:44px;padding:0 9px;border-radius:10px;font-weight:650;text-align:center}
+.pld-switch{display:grid;grid-template-columns:auto auto auto;justify-self:start;align-self:flex-start;padding:2px;background:var(--field);border-radius:var(--s3)}
+.pld-switch button{min-height:44px;min-width:44px;white-space:nowrap;padding:0 9px;border-radius:10px;font-weight:650;text-align:center}
 .pld-switch [aria-pressed=true]{background:var(--ink);color:var(--white)}
 
 /* under a picked idea. Beside the number where the row is wide, so that a row is as high picked as not; under it where it is narrow */

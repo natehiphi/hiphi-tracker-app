@@ -4,7 +4,7 @@
 //          It lives beside the practice copy's other changes, in this tab, and is empty on the real tracker.
 import { S, DEMO, savePractice, allRows } from '../staff6/data.js';
 const K = 'nextup_practice', read = (s, k) => { try { return JSON.parse(s.getItem(k) || 'null'); } catch { return null; } }, write = (s, k, v) => { try { s.setItem(k, JSON.stringify(v)); } catch { /* a full or blocked store: kept for this visit only */ } };
-const EMPTY = { words: {}, read: {}, note: {}, begun: {}, given: {}, early: {}, nudged: {}, alerts: {}, wrote: {}, stands: {}, sorted: {}, added: {}, removed: {}, queue: {}, plans: {}, dates: {} };
+const EMPTY = { words: {}, read: {}, note: {}, begun: {}, given: {}, early: {}, nudged: {}, alerts: {}, wrote: {}, stands: {}, sorted: {}, added: {}, removed: {}, queue: {}, plans: {}, dates: {}, signups: {} };
 export const store = Object.assign(JSON.parse(JSON.stringify(EMPTY)), DEMO ? read(sessionStorage, K) : null);
 // A bill put on the list in practice is kept whole, as it is now: the snapshot does not have it.
 export const saveStore = () => { if (!DEMO) return; Object.keys(store.added).forEach(id => { const b = (S.bills || []).find(x => x.id === id); if (b) store.added[id] = b; }); write(sessionStorage, K, store); savePractice(); };
@@ -34,6 +34,12 @@ const practice = {
 export const dates = {
   read: async () => (store.dates[S.me.id] || []).map(r => ({ ...r })),
   save: async (row, change) => { const l = store.dates[S.me.id] ||= []; let r = l.find(x => x.id === row.id); if (!r) l.push(r = { ...row, created_at: row.created_at || new Date().toISOString() }); Object.assign(r, change); saveStore(); return { ...r }; },
+};
+// The people a coordinator has signed up (R-443, signups.js), one row a person: the practice copy's only. A coordinator who has no list yet starts with four made-up people; the admin who tries the
+// page starts with none. A person who is removed keeps their row, with the time in removed_at.
+export const signups = {
+  read: async today => { const me = S.me.id; if (!store.signups[me] && !S.me.is_admin) { const { people } = await sample(); store.signups[me] ||= people(today); saveStore(); } return (store.signups[me] || []).map(r => ({ ...r })); },
+  save: async (row, change) => { const l = store.signups[S.me.id] ||= []; let r = l.find(x => x.id === row.id); if (!r) l.push(r = { ...row }); Object.assign(r, change); saveStore(); return { ...r }; },
 };
 // In the database a person writes only their own picks, and whose a pick is, its month and its idea are set once. So a row is made once, and after that only its number and
 // removed_at are sent. (An upsert would send the rest again, and is refused.) An answer that does not come in 15 seconds counts as lost: the page then looks up what was saved.

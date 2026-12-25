@@ -1,0 +1,54 @@
+/* My Plan (R-443): the sign-ups. signups.js asks for this sheet, and only the practice copy fetches that. The form, its boxes and its buttons are plan-dates.css's; colours are style.css's. */
+#v-plan{
+.pls{gap:var(--s3)}
+.pls>*{min-width:0}
+.pls-top{display:flex;flex-wrap:wrap;gap:var(--s2)}
+.pls-top .btn{height:56px;justify-content:center;gap:var(--s2);padding:0 var(--s5);flex:0 1 auto}
+.pls .pls-form{grid-template-columns:repeat(2,minmax(0,1fr));margin:0;font-weight:500}
+.pls .pls-form>.pls-wide,.pls .pls-form>.pls-quiet,.pls .pls-form>.pld-acts{grid-column:1/-1}
+.pls-form [hidden]{display:none}
+.pls-form select{display:block;width:100%;min-width:0;height:48px;padding:0 var(--s3);border:0;border-radius:var(--s3);background:var(--field);color:var(--ink);font:inherit}
+.pls-form select[aria-invalid]{box-shadow:inset 0 0 0 2px var(--ink)}
+.pls-yes{border:0;padding:0;margin:0;display:flex;flex-wrap:wrap;gap:0 var(--s6)}
+.pls-yes legend{font-weight:700;padding:0}
+.pls-tick{display:inline-flex;align-items:center;gap:var(--s2);min-width:44px;min-height:44px;font-weight:600}
+.pls-tick input{width:24px;height:24px;margin:0;accent-color:var(--ink)}
+.pls-quiet{color:var(--quiet)}
+.pls-dup{display:grid;gap:var(--s2);padding:var(--s3);border-radius:var(--s3);box-shadow:inset 0 0 0 2px var(--ink)}
+.pls-day>div{display:flex;align-items:center;gap:var(--s3)}.pls-day .link{min-width:44px}
+
+/* the paper sheet: one person a line where there is room, a small block each where there is not */
+.pls-row{grid-column:1/-1;display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr) minmax(0,1.3fr) auto auto;gap:var(--s2);align-items:end;padding-top:var(--s2);border-top:1px solid var(--line)}
+.pls-row .pls-tick{min-height:48px}
+.pls-row .pld-err{grid-column:1/-1;margin:0}
+
+.pls-g h2{font-size:var(--t3);line-height:1.2;margin:var(--s2) 0}
+.pls-g ul{list-style:none;padding:0;display:grid;gap:var(--s2)}
+.pls-p{display:grid;grid-template-columns:minmax(0,1fr);justify-items:start;gap:2px;padding:var(--s2) var(--s4) var(--s3);background:var(--white);color:var(--ink);border-radius:3px var(--r2) var(--r2) 3px;line-height:1.3}
+.pls-name{min-height:44px;font-weight:750;font-size:var(--t3);text-align:left;text-decoration:underline;text-underline-offset:4px;overflow-wrap:anywhere;border-radius:var(--s1)}
+/* whom the open form is about, dark as the open date is in the calendar */
+.pls-name.at{background:var(--ink);color:var(--white);padding:0 var(--s3);border-radius:3px var(--s3) var(--s3) 3px}
+.pls-met{color:var(--quiet);overflow-wrap:anywhere;max-width:100%}
+.pls-acts{display:flex;flex-wrap:wrap;align-items:center;gap:var(--s2);margin-top:var(--s2)}
+.pls-acts .btn{justify-content:center;min-width:72px;text-decoration:none}.pls-acts a.btn{color:var(--ink)}
+.pls-no{color:var(--quiet);font-weight:550}
+.pls .pls-p>.pls-form{justify-self:stretch;margin-top:var(--s2)}
+.pls :focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+}
+@container (max-width:600px){
+#v-plan{
+.pls .pls-form{grid-template-columns:minmax(0,1fr)}
+.pls-row{grid-template-columns:minmax(0,3fr) minmax(0,2fr)}
+.pls-row .pls-c-name{grid-column:1/-1}
+}
+}
+@media (max-width:999px){
+#v-plan{
+.pls-top .btn{flex:1 1 140px;padding:0 var(--s3)}
+.pls .pls-form{grid-template-columns:minmax(0,1fr)}
+.pls .pls-p>.pls-form{padding:var(--s3) var(--s2)}
+.pls-row{grid-template-columns:minmax(0,3fr) minmax(0,2fr)}
+.pls-row .pls-c-name{grid-column:1/-1}
+.pls-acts .btn.main{min-width:160px}
+}
+}
