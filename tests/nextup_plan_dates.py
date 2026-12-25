@@ -52,7 +52,7 @@ def add_change(p):
         b.fill('2026-04-11', '09:00', '12:00', 'Kapolei Library'); b.save(); ok(b.lines() == [SATLINE] and not b.form(), f'{tag}: a saved date is one line', b.lines())
         d = b.dates()[0]; ok((d['pick_id'], d['on'], d['from'], d['to'], d['place'], d['removed_at']) == (g, '2026-04-11', '09:00', '12:00', 'Kapolei Library', None) and d['id'] and d['created_at'], f'{tag}: kept as one row', d)
         ok(b.focus() == f'BUTTON plandate {g}', f'{tag}: the keyboard is on the new line', b.focus())
-        label = pg.get_attribute('#v-plan .pld-lines button', 'aria-label'); ok('Saturday, April 11, 2026' in label and 'Say hello at the library' in label, f'{tag}: a screen reader hears the full date', label)
+        label = pg.get_attribute('#v-plan .pld-lines button', 'aria-label'); ok('Saturday, April 11, 2026' in label and 'Speak at a library book club' in label, f'{tag}: a screen reader hears the full date', label)
         b.press('#v-plan .pld-lines button', 200); ok(b.vals() == ['2026-04-11', '09:00', '12:00', 'Kapolei Library'] and pg.locator('[data-do=plandateremove]').count() == 1, f'{tag}: the line opens the same form, with Remove', b.vals())
         b.fill('2026-04-12', '13:30', '', ''); b.save(); ok(b.lines() == ['Sun, April 12, 1:30 PM'] and len(b.dates(False)) == 1, f'{tag}: changed, a Sunday, still one row', [b.lines(), b.dates(False)])
         b.add('G1', '2026-04-30', '16:00', '17:00'); b.add('G1', '2026-04-01'); ok(b.lines() == ['Wed, April 1', 'Sun, April 12, 1:30 PM', 'Thu, April 30, 4 PM to 5 PM'], f'{tag}: several dates on one pick, in order, at both edges of the month', b.lines())
@@ -140,7 +140,7 @@ def calendar(p):
         b.cal(); ok('Nothing is picked for April yet' in b.text('#v-plan .pld-cal'), f'{tag}: no picks: one line that points to the list', b.text('.pld-none'))
         b.press('#v-plan [data-do=planday][data-a="2026-04-07"]', 250); ok('Nothing is picked' in b.text('.pld-ask'), f'{tag}: an empty day with no picks says so'); b.press('.pld-ask [data-do=planview]', 250); ok(pg.locator('#v-plan .pl-row').count() == 6, f'{tag}: and leads to the list')
         b.pick('G1'); b.pick('G2'); b.cal(); g1, g2 = b.rid('G1'), b.rid('G2')
-        any_ = b.text('#v-plan .pld-any'); ok('Any day in April' in any_ and 'Say hello at the library' in any_ and not re.search(r'\d+ (of|left|picks?)|%', any_), f'{tag}: picks with no date are listed under Any day, with no count', any_)
+        any_ = b.text('#v-plan .pld-any'); ok('Any day in April' in any_ and 'Speak at a library book club' in any_ and not re.search(r'\d+ (of|left|picks?)|%', any_), f'{tag}: picks with no date are listed under Any day, with no count', any_)
         b.press('#v-plan [data-do=planday][data-a="2026-04-11"]', 250); ok('What are you doing on Saturday, April 11?' in b.text('.pld-ask') and pg.locator('.pld-choose button').count() == 2 and b.focus().endswith('pld-q'), f'{tag}: an empty day asks, with this month’s picks', [b.text('.pld-ask'), b.focus()])
         b.press(f'.pld-choose [data-a="{g1}"]', 250); ok(b.vals()[0] == '2026-04-11' and b.focus() == 'INPUT pld-from', f'{tag}: the form has the day filled in', [b.vals(), b.focus()])
         b.fill(f='09:00', t='12:00', place='Kapolei Library'); b.save(); ok(b.focus() == f'BUTTON plandate {g1}', f'{tag}: the keyboard is on the date that was saved', b.focus())
@@ -156,8 +156,8 @@ def calendar(p):
             b.press('#v-plan [data-do=planday][data-a="2026-04-11"]', 800); ok(pg.evaluate("document.activeElement.dataset.day") == '2026-04-11' and not pg.locator('.pld-ask').count(), f'{tag}: pressing a day moves to it in the list', b.focus())
         listed = sorted((d['on'], d['from']) for d in b.dates())
         b.press(f'#v-plan .pld-cal .pld-e >> nth=0', 250); ok(b.form() and b.vals()[:2] == ['2026-04-11', '08:00'], f'{tag}: pressing a date opens its form', b.form() and b.vals())
-        b.fill(on='2026-04-25'); b.save(); ok(pg.locator(f'#v-plan .pld-n[data-a="2026-04-25"]').get_attribute('aria-label').startswith('Saturday, April 25, 2026. 8 AM Visit a canoe club'), f'{tag}: moved in the grid too', pg.locator('#v-plan .pld-n[data-a="2026-04-25"]').get_attribute('aria-label'))
-        labels = pg.eval_on_selector_all('#v-plan .pld-n', 'l => l.map(x => x.getAttribute("aria-label"))'); inGrid = sum(len(re.findall(r'(?:AM|PM|noon) (?:Say|Visit)', s)) for s in labels)
+        b.fill(on='2026-04-25'); b.save(); ok(pg.locator(f'#v-plan .pld-n[data-a="2026-04-25"]').get_attribute('aria-label').startswith('Saturday, April 25, 2026. 8 AM Ask a canoe club for ten minutes'), f'{tag}: moved in the grid too', pg.locator('#v-plan .pld-n[data-a="2026-04-25"]').get_attribute('aria-label'))
+        labels = pg.eval_on_selector_all('#v-plan .pld-n', 'l => l.map(x => x.getAttribute("aria-label"))'); inGrid = sum(len(re.findall(r'(?:AM|PM|noon) (?:Speak|Ask)', s)) for s in labels)
         shown = pg.locator('#v-plan .pld-e').count(); ok(inGrid == 5 and shown == 5 and len(listed) == 5, f'{tag}: the grid, the list and what is kept agree', [inGrid, shown, listed])
         b.press('#v-plan .pld-cal .pld-e >> nth=0', 250); b.press('[data-do=plandateremove]', 300); ok(pg.locator('#v-plan .pld-e').count() == 4 and b.focus() != 'BODY', f'{tag}: removed from the calendar', b.focus()); b.press('#undo [data-do=undo]', 700); ok(pg.locator('#v-plan .pld-e').count() == 5, f'{tag}: and Undo')
         b.press('#v-plan [data-do=planday][data-a="2026-04-07"]', 250); pg.keyboard.press('Escape'); pg.wait_for_timeout(200); ok(not pg.locator('.pld-ask').count() and b.focus() == 'BUTTON planday 2026-04-07', f'{tag}: Escape closes the question, back on the day', b.focus())
@@ -225,9 +225,9 @@ def week(p):
         b.pick('G1'); b.add('G1', '2026-03-18', '14:00', '15:30', 'Kapolei Library'); b.add('G1', '2026-03-21', '09:00', '12:00', 'A made-up fair'); b.stage(1); b.pick('R1'); b.add('R1', '2026-03-17')
         pg.evaluate("window.__nextup.APP.go('week')"); pg.wait_for_timeout(500)
         cards = lambda s='': pg.eval_on_selector_all(f'#v-week {s} .wk-mine', MINE)
-        ok(sorted(cards('.wk-day')) == ['2:00 PM Say hello at the library Until 3:30 PM Kapolei Library From My Plan', 'Host a potluck From My Plan'], f'{tag}: two weekday dates on their days', cards('.wk-day'))
+        ok(sorted(cards('.wk-day')) == ['2:00 PM Speak at a library book club Until 3:30 PM Kapolei Library From My Plan', 'Host a potluck From My Plan'], f'{tag}: two weekday dates on their days', cards('.wk-day'))
         heads = pg.eval_on_selector_all('#v-week .wk-day', "l => l.filter(x => x.querySelector('.wk-mine')).map(x => x.querySelector('h2').textContent)"); ok(heads == ['Tue 17', 'Wed 18'], f'{tag}: on the right days', heads)
-        ok(pg.eval_on_selector_all('#v-week .wk-end section', MINE) == ['Sat 21 9:00 AM Say hello at the library Until noon A made-up fair From My Plan'], f'{tag}: the Saturday stands under the week', pg.eval_on_selector_all('#v-week .wk-end section', MINE))
+        ok(pg.eval_on_selector_all('#v-week .wk-end section', MINE) == ['Sat 21 9:00 AM Speak at a library book club Until noon A made-up fair From My Plan'], f'{tag}: the Saturday stands under the week', pg.eval_on_selector_all('#v-week .wk-end section', MINE))
         ok(pg.locator('#v-week .wk-hear').count() > 0, f'{tag}: the hearings are there as before')
         ok(pg.evaluate("(e => e.scrollWidth <= e.clientWidth)(document.querySelector('#v-week .wk')) && document.documentElement.scrollWidth <= innerWidth"), f'{tag}: no sideways scroll'); ok(pg.evaluate("[...document.querySelectorAll('#v-week .wk-mine')].every(x => x.offsetHeight >= 44 && x.scrollWidth <= x.clientWidth)"), f'{tag}: cards are tall enough to press, and nothing is cut off')
         b.press('#v-week .pick [data-a=all]', 400); ok(not cards(), f'{tag}: nothing of it under Everyone', cards()); b.press('#v-week .pick [data-a=mine]', 400); ok(len(cards()) == 3, f'{tag}: and back under Yours', cards())
@@ -246,7 +246,7 @@ def week_far(p):
     for i in range(6):
         seen[b.text('#v-week .wk-span')] = pg.eval_on_selector_all('#v-week .wk-end section', MINE)
         if i < 5: b.press('#v-week .wk-arrow[data-a="+"]', 350)
-    got = {k: v for k, v in seen.items() if v}; ok(got == {'6 to 11 April': ['Sat 11 9:00 AM Say hello at the library Until noon From My Plan'], '20 to 26 April': ['Sun 26 Say hello at the library From My Plan']}, 'week far: each weekend under its own week', seen)
+    got = {k: v for k, v in seen.items() if v}; ok(got == {'6 to 11 April': ['Sat 11 9:00 AM Speak at a library book club Until noon From My Plan'], '20 to 26 April': ['Sun 26 Speak at a library book club From My Plan']}, 'week far: each weekend under its own week', seen)
     b.done('week far')
 
 @test
@@ -255,7 +255,7 @@ def week_weekend(p):
     b = B(p); pg = b.fresh(); b.press('#v-plan [data-do=planmonth][data-a="-1"]', 250); b.pick('G1'); b.add('G1', '2026-03-21', '09:00', '12:00'); b.add('G1', '2026-03-22', '13:00')
     r = pg.evaluate("""async () => { const t = await import(new URL('nextup/time.js', location.href).href), real = Date.now, out = [], look = async () => { t.dawn(); window.__nextup.APP.go('ahead'); window.__nextup.APP.go('week'); await new Promise(r => setTimeout(r, 120)); const f = document.querySelector('#v-week .wk-first'); out.push(f ? f.innerText.replace(/\\s+/g, ' ').trim() : ''); };
       const at = s => { const ms = Date.parse(s); Date.now = () => ms; }; try { for (const s of ['2026-03-20T10:00:00-10:00', '2026-03-21T10:00:00-10:00', '2026-03-22T10:00:00-10:00']) { at(s); await look(); } } finally { Date.now = real; t.dawn(); } return out; }""")
-    ok(r == ['', 'Sat 21 Today 9:00 AM Say hello at the library Until noon From My Plan Sun 22 1:00 PM Say hello at the library From My Plan', 'Sun 22 Today 1:00 PM Say hello at the library From My Plan'], 'week weekend: Friday nothing on top, Saturday both, Sunday only itself', r)
+    ok(r == ['', 'Sat 21 Today 9:00 AM Speak at a library book club Until noon From My Plan Sun 22 1:00 PM Speak at a library book club From My Plan', 'Sun 22 Today 1:00 PM Speak at a library book club From My Plan'], 'week weekend: Friday nothing on top, Saturday both, Sunday only itself', r)
     b.done('week weekend')
 
 @test
