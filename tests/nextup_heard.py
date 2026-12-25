@@ -1,7 +1,7 @@
 # The page for a hearing (R-438): the button in the hearing's panel, the page on a phone and a laptop, "What did you hear?" kept and saved and taken back,
 # a hearing with many of our bills, one with only monitored ones, and an address that leads nowhere.
 #   python3 tests/nextup_heard.py [base] [--shots=folder]     base defaults to http://127.0.0.1:8833
-import sys, pathlib, datetime, time
+import sys, pathlib, datetime, time, re
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 from fake_supa import install
 from playwright.sync_api import sync_playwright
@@ -166,8 +166,8 @@ with sync_playwright() as p:
             pg.evaluate("a => { const {M,APP}=window.__nextup; return import('/staff6/data.js').then(x => { x.S.advocates.find(v=>v.initials===a[0]).prefs = a[1] ? {} : {workflow:{chat:false}}; APP.draw() }) }", [ini, on]); pg.wait_for_timeout(400)
         cur = n; openh(n)
         l = line(); ok('to Kris and Lauren' in l or 'to Lauren and Kris' in l, f'{w}: lead with alerts on and the issue owner are the ones told', l); ok('Kris' in l and 'Lauren' in l and btn() in ('Save and tell Kris and Lauren', 'Save and tell Lauren and Kris'), f'{w}: the button names the same two', (l, btn()))
-        ok('Saya muted this bill.' in l and 'Somebody who' not in l, f'{w}: a follower who muted the bill is left out, and it is said', l)
-        box('@Saya'); ok('Saya' in btn() or '3 people' in btn(), f'{w}: named, they get it all the same', btn()); ok('muted' not in line(), f'{w}: and nothing says they are left out', line()); box('')
+        MUTED = 'Somebody who muted this bill gets it only if you name them.'; ok(MUTED in l and 'Saya' not in l and 'Saya' not in btn(), f'{w}: a follower who muted the bill is left out, and it is said without their name', (l, btn()))
+        box('@Saya'); ok('Saya' in btn() or '3 people' in btn(), f'{w}: named, they get it all the same', btn()); ok('muted' not in line(), f'{w}: and nothing says anybody is left out', line()); box('')
         alerts('KR', False); l = line(); ok('Kris has alerts for messages off.' in l and 'to Kris' not in l and btn() == 'Save and tell Lauren', f'{w}: lead with alerts off is left out, and it is said', (l, btn()))
         shot(pg, f'{w}-alerts-off')
         pg.evaluate("() => import('/staff6/data.js').then(x => { x.S.advocates.find(v=>v.initials==='KR').prefs = {route:{chat:[]}}; window.__nextup.APP.draw() })"); pg.wait_for_timeout(400)
@@ -175,6 +175,7 @@ with sync_playwright() as p:
         box('Full room. @Kris'); ok('Kris has alerts for messages off.' in line() and 'Kris' not in btn(), f'{w}: a name typed whose alerts are off is not promised', (line(), btn()))
         pg.locator(f'#v-hearing .hd-bill[data-bill="{n}"] [data-do=heardsave]').click(); pg.wait_for_timeout(1500); s = text(pg, 'body')
         ok(f'Saved on {n}. Told ' in s and 'Kris has alerts for messages off.' in s and 'Told Kris' not in s, f'{w}: the bar after saving says who was told and who was not', s[-260:])
+        ok(MUTED in s and not re.search(r'Saya[^.]{0,40}muted|Told [^.]*Saya', s), f'{w}: the bar never names who muted it', s[-320:])
         alerts('KR', True)
         cur = m; openh(m)
         if pg.locator(f'#v-hearing .hd-bill[data-bill="{m}"]').count() == 0:
@@ -184,7 +185,7 @@ with sync_playwright() as p:
         pg.locator(SEND).fill('@Kris look'); pg.wait_for_timeout(200); ok('to Kris' in rl() and 'Lauren' not in rl(), f'{w}: monitored bill with a name: that person only', rl())
         pg.locator(SEND).fill('look'); pg.wait_for_timeout(200); ok('nobody is told' in rl(), f'{w}: a name taken out again is gone from the line', rl()); shot(pg, f'{w}-monitor-box')
         pg.keyboard.press('Escape'); pg.wait_for_timeout(300); pg.evaluate("n => window.__nextup.APP.leaf('told', n)", n); pg.wait_for_timeout(700)
-        ok('Kris' in rl() and 'Lauren' in rl() and 'Saya muted this bill.' in rl(), f'{w}: the message box on the bill says the same people', rl()); shot(pg, f'{w}-bill-box')
+        ok('Kris' in rl() and 'Lauren' in rl() and MUTED in rl() and 'Saya' not in rl(), f'{w}: the message box on the bill says the same people, and never who muted it', rl()); shot(pg, f'{w}-bill-box')
         pg.keyboard.press('Escape'); pg.wait_for_timeout(300)
         pg.evaluate("n => import('/staff6/data.js').then(x => { const {M,APP}=window.__nextup, b=M.bill(n); b.leads=[]; b.followers=[]; x.S.billIssues=[]; M.state().messages.length=0; APP.leaf('told', n) })", n); pg.wait_for_timeout(700)
         ok(rl() == 'Nobody else gets this yet. Name someone with @ and it goes to them by Slack or email.', f'{w}: nobody', rl())
