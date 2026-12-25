@@ -22,6 +22,7 @@ import './letters.js';
 import './plan.js';
 import './theirs.js';
 import { practicePositions } from './positions.js';
+import './starts.js';
 import { load as newBills } from './sort.js';
 import './alerts.js';
 import './help.js';
