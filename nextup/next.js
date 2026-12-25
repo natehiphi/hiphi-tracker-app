@@ -46,7 +46,7 @@ function page(t) {
   return `<div class="pic nx-page"><svg viewBox="0 0 92 100" aria-hidden="true"><path d="M0 30V18A18 18 0 0 1 18 0H74A18 18 0 0 1 92 18V30Z" class="top"/><path d="M0 30H92V82A18 18 0 0 1 74 100H18A18 18 0 0 1 0 82Z" fill="#fff"/><text x="46" y="22" class="wd">${wd}</text><text x="46" y="83" class="dn">${n}</text></svg></div>`;
 }
 const hears = j => M.hearingsOf(j.bill).find(h => h.rows.some(x => x.id === j.h?.id)) || M.hearingsOf(j.bill)[0], heard = j => { const h = hears(j); return h ? `Hearing ${keep(day(h.at))}, <span class="nb">${esc(M.roomSay(h))}</span>` : ''; }, moved = h => h && h.was ? `<span class="nx-was">${keep(M.movedFrom(h))}</span>` : '';
-const said = (t, note) => `<div class="say"><b>${keep(t.big)}</b>${note ? `<span class="nx-note">${(x => t.late ? x.replace(t.late, `<strong>${t.late}</strong>`) : x)(keep(note).replace('\n', '<br>'))}</span>` : ''}</div>`;
+const said = (t, note) => `<div class="say"><b>${keep(t.big)}</b>${note ? `<span class="nx-note">${(x => t.late ? x.replace(t.late, `<strong>${t.late}</strong>`) : x)(keep(note).replaceAll('\n', '<br>'))}</span>` : ''}</div>`;
 
 // ---------- the paper beside the job ----------
 let whole1 = null;                                                                        // the letter that is unfolded on the phone

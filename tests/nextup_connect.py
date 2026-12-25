@@ -176,6 +176,20 @@ def promised_to_a_teammate(p):
     ok(len(l) == k + 1 and not n.get('promised_on') and l[-1]['promised_on'] and l[-1]['advocate_id'] == t.rec.me['id'] and l[-1]['answer'] == 'will_schedule', 'promise, Kevin wrote it: a note of my own holds the day', l[-1]); t.done('promise, teammate')
 
 @test
+def promise_not_kept(p):
+    """the day a chair named is here and no hearing is posted: asking again is a job, that morning; until then it is not, and once asked that day it is not"""
+    def told(day, ago=2):
+        def f(rec, who=None):
+            b = march_ask(rec)
+            for n in rec.data['legislator_notes']: n.update(answer='will_schedule', promised_on=(MARCH + datetime.timedelta(days=day)).strftime('%Y-%m-%d'), created_at=ISO(MARCH - datetime.timedelta(days=ago)))
+            return b
+        return f
+    J = "n => { const M = window.__nextup.M, j = M.jobsFor(n).find(j => /^(ask|vote)$/.test(j.kind)); return j && [M.titleOf(j), M.lastSaid(j)]; }"
+    t = P(p, told(0), march=True); j = t.js(J, 'HB 756'); ok(j and j[0].endswith('again') and 'it would be today. No hearing is posted' in j[1], 'promised for today, nothing posted: ask again, and it says why', j); print('   ', j); t.done('promise not kept')
+    t = P(p, told(-1), march=True); j = t.js(J, 'HB 756'); ok(j and 'today' not in j[1] and 'it would be' in j[1], 'promised for yesterday: the same, with the day', j)
+    t = P(p, told(1), march=True); j = t.js(J, 'HB 756'); ok(not j and t.js('n => !!window.__nextup.M.bill(n).promised', 'HB 756'), 'promised for tomorrow: not a job yet', j)
+    t = P(p, told(0, 0), march=True); j = t.js(J, 'HB 756'); ok(not j, 'told today that it is today: not asked again the same day', j)
+@test
 def note_box_after_an_answer(p):
     """a chair who has answered is not asked again in the note box, or a day they named would be lost; the other chair still is"""
     t = P(p, march_ask, march=True); b = t.x; n = will_hear(t, b); t.pg.locator('#leaf [data-do=theday]').nth(3).click(); t.pg.wait_for_timeout(1200); box = t.pg.locator('#leaf textarea[data-draft^="talk:"]'); box.fill('Asked who pays.'); t.pg.wait_for_timeout(300); s = t.pg.locator('#leaf select[data-draft$=":leg"]'); s.select_option(str(n['legislator_id'])); t.pg.wait_for_timeout(400); ok(t.pg.locator('#leaf [data-do=promise]').count() == 0, 'note box: the chair who promised is not asked again')

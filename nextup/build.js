@@ -252,7 +252,9 @@ function jobsOf(bills, hearings) {
     const last = a.notice ? a.t : b.gate.t, days = dayOf(last) - today;
     const j = { id: `ask-${b.id}-${b.at.join('-')}`, code: b.code, cap: b.gate.t, team: a.notice ? a.t : null, gone: a.passed, gave: todo && !b.leadIds.includes(todo.assignee_id) ? true : null, todo, may: everyone() };
     // We asked and nothing is posted: it comes back once, two working days before the last day. A refusal never does.
-    const back = workday(dayOf(last), -2), again = !b.refused && (b.asked || b.promised) && !a.passed && today >= back && dayOf(b.ask.last) < back ? { word: b.ask.answer || 'asked', at: b.ask.last, by: b.ask.by, byId: b.ask.byId } : null;
+    // And a promise that did not hold comes back: the day the chair named is here and nothing is posted (HB 1884, 5 March: a hearing promised for 11 that morning, the bill stopping the next day, and Next Up said there was nothing to do).
+    const day = b.promised && Object.values(b.ask.each).map(x => x.day).filter(Boolean).sort().at(-1), broken = day && today >= dayOf(dayT(day)) && dayOf(b.ask.last) < today;
+    const back = workday(dayOf(last), -2), again = broken || (!b.refused && (b.asked || b.promised) && !a.passed && today >= back && dayOf(b.ask.last) < back) ? { day: broken ? dayT(day) : null, word: b.ask.answer || 'asked', at: b.ask.last, by: b.ask.by, byId: b.ask.byId } : null;
     // A vote is asked for from 8 AM the working day after the hearing, never on the day.
     const early = vote && b.heard && T0 < workday(dayOf(b.heard.at), 1) * 24 + 8;
     const done = (b.asked || b.promised || b.refused) && !again;
