@@ -10,14 +10,14 @@ import { KIT as K } from './kit.js';
 import { APP } from './app.js';
 import { S, DEMO } from '../staff6/data.js';
 import { plans, typed, mine, saveMine } from './keep.js';
-import { can, planners } from './can.js';
+import { can, planners, hasPlan } from './can.js';
 import { nameOfId } from './build.js';
 const { esc, does, line } = K, $ = (s, r) => (r || document).querySelector(s), $$ = (s, r) => [...(r || document).querySelectorAll(s)];
 
 // Dates on picks and the month as a calendar are plan-dates.js. It is fetched where can.planDates is on, and after the first screen: with the switch off nothing asks for it
 // nor changes. (When it is turned on for everybody: a plain import here, and its name on nextup.html's list.) Until it is here, or when it does not come, D is these and says nothing.
 const none = () => '', NONE = { stamp: () => 0, touch() {}, load: async () => {}, datesBetween: async () => [], among: () => [], words: none, setup() {}, view: () => 'list', toList() {}, settle() {}, renamed() {}, retry() {}, carry: (a, b) => { if (can.planDates) { (mine().planCarry ||= []).push([a, b]); saveMine(); } return 0; }, under: none, said: none, onDays: () => [], toggle: none, lead: none, chosen: () => false };
-export let D = NONE; const datesIn = !can.planDates ? null : import('./plan-dates.js').then(m => { D = m; D.setup(forDates); if (APP.view === 'week' || APP.view === 'plan') APP.redraw(); }).catch(e => console.warn('plan dates:', e?.message || e));
+export let D = NONE; const datesIn = !can.planDates ? null : import('./plan-dates.js').then(m => { D = m; D.setup(forDates); if (APP.view === 'week' || APP.view === 'plan' || can.signups && APP.view === 'next-up') APP.redraw(); }).catch(e => console.warn('plan dates:', e?.message || e));
 
 export const STAGES = [{ key: 'g', name: 'Get new sign-ups', short: 'Sign-ups' }, { key: 'r', name: 'Get them ready to act', short: 'Get ready' }, { key: 'e', name: 'Help them act', short: 'Act' }], TONE = ['today', 'later', 'far'], END = STAGES.length;
 export const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
@@ -336,4 +336,4 @@ const forDates = { month: () => month, show, picks: () => STAGES.flatMap(s => ch
   // once the pick itself is saved, the id it is saved under. Another device may have picked the same idea first; or the pick was lost here, and picked again since
   saved: async (id, idea, m) => { if (!plan) return id; const r = rowBy(id) || idea && plan.rows.find(r => r.idea_id === idea && r.month === m); if (r) await going.get(r); if (!r || !was.get(r)) throw new Error('its pick is not saved'); return r.id; },
   at: m => { if (whose !== S.me?.id) { whose = S.me?.id; plan = null; state = 'none'; pos = 0; ownFor = {}; } if (state === 'ready') flushAll(); month = mine().planMonth = m; saveMine(); if (state === 'ready') settle(); } };
-APP.views.plan = { draw, scroller, again: () => state === 'ready' ? load(true, true) : true };
+APP.views.plan = { draw, scroller, waits: () => hasPlan() && D.waits?.() || null, again: () => state === 'ready' ? load(true, true) : true };

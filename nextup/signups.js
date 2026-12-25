@@ -8,7 +8,7 @@ import { APP } from './app.js';
 import * as M from './m.js';
 import * as time from './time.js';
 import { signups, typed, mine, saveMine } from './keep.js';
-import { DEMO } from '../staff6/data.js';
+import { S, DEMO } from '../staff6/data.js';
 const { esc, does } = K;
 document.head.append(Object.assign(document.createElement('link'), { rel: 'stylesheet', href: new URL('signups.css', import.meta.url).href }));
 
@@ -17,7 +17,8 @@ document.head.append(Object.assign(document.createElement('link'), { rel: 'style
 let page = null, rows = [], err = null, many = {}, dup = null, told = '', gen = 0, savedAt = 0;      // err: what is wrong in the form, { field, text }. many: the same for each row of the sheet. dup: the cards that have the same number or email, to ask about, { ids, more, by }. told: what became of a sheet. gen: goes up at each save, so that an emptied form is written anew
 export const setup = x => { page = x; };
 const today = () => time.ymd(time.now()), coming = () => page.coming(today());
-export const load = async () => { rows = await signups.read(today()); };
+let known = '';      // whose rows these are
+export const load = async () => { rows = await signups.read(today()); known = S.me?.id || ''; };
 export const settle = () => { err = dup = null; many = {}; told = ''; seeGone = false; };
 
 // ---------- words ----------
@@ -98,6 +99,15 @@ const live = () => rows.filter(r => !r.removed_at).sort((a, b) => b.signed_on.lo
 // Undo is there for a moment only. Whoever was removed by mistake comes back from here, with everything their card had: where they met, the days of each step, the yeses
 let seeGone = false;
 const gone = () => { const l = rows.filter(r => r.removed_at).sort((a, b) => String(b.removed_at).localeCompare(String(a.removed_at))); return !l.length ? '' : `<section class="pls-g pls-gone" aria-label="Removed"><button type="button" class="link" ${does('signgone')} aria-expanded="${seeGone}">${seeGone ? 'Hide who you removed' : 'See who you removed'}</button>${seeGone ? `<ul>${l.map(r => `<li class="pls-p"><b>${esc(r.name)}</b><span class="pls-met">${esc(r.met ? `${r.met}, added ${day(r.signed_on)}` : `Added ${day(r.signed_on)}`)}</span><div class="pls-acts"><button type="button" class="btn second small" ${does('signreturn', r.id)} aria-label="${esc(`Bring back: ${r.name}`)}">Bring back</button></div></li>`).join('')}</ul>` : ''}</section>`; };
+/** For the front page: who is waiting for this coordinator, { title, html }, or null for nobody. Two people who tried the app in their first week were told "You are on top of it" while the people they
+ *  had signed up had not heard from them (25 December). First names only, as in a message. The first time it is asked it reads the list, and the page is drawn again when it has it */
+let asking = false;
+export const waits = () => {
+  if (known !== S.me?.id) { if (!asking) { asking = true; load().then(() => { if (APP.view === 'next-up' && waits()) APP.redraw(); }, e => console.warn('people waiting:', e?.message || e)).finally(() => { asking = false; }); } return null; }
+  const of = k => live().filter(r => groupOf(r) === k), hello = of('new'), see = of('see').filter(r => r.invited_to && !ahead(r)), l = hello.length ? hello : see; if (!l.length) return null;
+  const names = l.map(first), some = names.length > 3 ? `${names.slice(0, 2).join(', ')} and ${names.length - 2} more` : both(names);
+  return { title: hello.length ? `Say aloha to ${some}` : `Did ${some} come?`, html: `<p class="nx-try"><button type="button" class="btn main" ${does('signgo')}>${hello.length ? 'See your people' : 'Write it down'}</button><span>${hello.length ? `${l.length > 1 ? 'They' : `${esc(names[0])}`} signed up with you and ${l.length > 1 ? 'have' : 'has'} not been welcomed yet.` : 'You invited them. Whoever came is ready for a next step.'}</span></p>` };
+};
 /** a card. A form that is about this person opens under their name, which turns dark, as the open date does in the calendar */
 function card(r, [, , field, step]) {
   const f = form(), editing = f?.kind === 'one' && f.id === r.id, asking = f?.kind === 'invite' && f.id === r.id;
@@ -176,9 +186,9 @@ function saveOne(f, more, as) {
     who = same ? merge(same, p) : make(p); say = `Saved: ${first(who)}`;
   }
   done(f);
-  if (more) { stayFor(v); show(); enter('#pls-name'); }
-  else { show(); focus(sel('signopen', who.id)); }
-  APP.tell(say);
+  // staying for the next one: the word stands above the form. The usual message lay over both Save buttons on a phone while the next name was typed
+  if (more) { stayFor(v); told = say; show(); enter('#pls-name'); APP.verbs.hush(); APP.say(say); return; }
+  told = ''; show(); focus(sel('signopen', who.id)); APP.tell(say);
 }
 /** the paper sheet: every complete row goes in, a half-typed one stays with its words and says what it needs, an empty one is nothing. What went in leaves the sheet, so no row is saved twice.
  *  Then the page says what became of everybody: how many are added, and by name whoever was there already or shares a number. */
@@ -237,6 +247,7 @@ Object.assign(APP.verbs, {
   },
   // most people who are invited do not come the first time: no fuss, they are asked again. The last one they were asked to stays on the card, in words, so that they are asked to something else
   signnot: (id, b, el, ev) => { const r = rows.find(x => x.id === id); if (r && !again(ev)) step(r, { invited_on: '', invited_to: '', missed_on: r.invited_on, missed_to: r.invited_to }, `${first(r)} is back under Invite next`); },
+  signgo: () => { mine().planView = 'people'; saveMine(); APP.go('plan'); },
   signgone: () => { seeGone = !seeGone; show(); focus(sel('signgone')); },
   signreturn: (id, b, el, ev) => { const r = rows.find(x => x.id === id); if (!r?.removed_at || again(ev)) return; save(r, { removed_at: null }); show(); focus(sel('signopen', id)); APP.tell(`${first(r)} is back on your list`); },
   signremove: () => { const f = form(), r = f?.id && rows.find(x => x.id === f.id); if (!r) return; done(f); undoable(r, { removed_at: new Date().toISOString() }, `Removed ${first(r)}`, () => focus(sel('signadd'))); },

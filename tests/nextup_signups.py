@@ -177,6 +177,23 @@ def correcting(p):
     b.done('correcting')
 
 @test
+def waiting(p):
+    """what the front page is told: who has not heard from the coordinator yet, and after a date who was asked to it. First names only, and nothing for anybody who has no plan"""
+    b = B(p); W = "() => window.__nextup.APP.views.plan.waits()"
+    for size in (PHONE, WIDE):
+        pg = b.fresh(size, people=False); tag = f'waiting {size[0]}'; pg.evaluate("window.__nextup.APP.go('next-up')"); pg.wait_for_timeout(300); pg.evaluate(W); pg.wait_for_timeout(300); w = pg.evaluate(W)
+        ok(w and w['title'] == 'Say aloha to Kimo' and 'Kimo signed up with you and has not been welcomed yet.' in w['html'] and 'Sample' not in w['title'] + w['html'] and '555' not in w['html'], f'{tag}: the one who waits, by first name', w)
+        pg.evaluate("window.__nextup.APP.verbs.signgo()"); pg.wait_for_timeout(400); ok(b.text('#v-plan h1') == 'People you signed up', f'{tag}: its button leads to the people', b.text('#v-plan h1'))
+        b.add(name='Ana <b>x</b>', phone='808-555-0141'); w = pg.evaluate(W); ok(w['title'] == 'Say aloha to Ana and Kimo' and 'They signed up with you and have not been welcomed yet.' in w['html'], f'{tag}: two', w)
+        [b.add(name=f'{n} Test', phone=f'808-555-015{i}') for i, n in enumerate(('Ben', 'Cora'))]; w = pg.evaluate(W); ok(w['title'] == 'Say aloha to Cora, Ben and 2 more', f'{tag}: four', w)
+        while pg.locator('#v-plan .pls-g[aria-label="Welcome these first"] [data-do=signstep]').count(): pg.locator('#v-plan .pls-g[aria-label="Welcome these first"] [data-do=signstep]').first.click(); pg.wait_for_timeout(120)
+        see = pg.evaluate("async () => { const m = await import('./nextup/signups.js'), w = m.waits(); return w && w.title; }"); had = [r['name'] for r in b.rows() if r['invited_on'] and not r['came_on']]; ok(see and re.fullmatch(r'Did .+ come[?]', see) and had[0].split()[0] in see, f'{tag}: all welcomed: did the ones who were invited come?', [see, had])
+        while pg.locator('#v-plan [data-do=signnot]').count(): pg.locator('#v-plan [data-do=signnot]').first.click(); pg.wait_for_timeout(120)
+        ok(pg.evaluate(W) is None, f'{tag}: nobody waits, nothing is said', pg.evaluate(W))
+    pg = b.fresh(WIDE, as_='NT', people=False); pg.evaluate(W); pg.wait_for_timeout(300); ok(pg.evaluate(W) is None, 'waiting: an admin who signed nobody up is told nothing', pg.evaluate(W))
+    b.done('waiting')
+
+@test
 def removed(p):
     """Undo is gone after a while, or after the page is closed. Somebody removed by mistake still comes back, with all their card had"""
     b = B(p)
@@ -230,7 +247,7 @@ def testers(p):
     b = B(p)
     for size in (PHONE, WIDE):
         pg = b.fresh(size); tag = f'testers {size[0]}'; s = b.text('.pls-who'); ok(s == 'When this is real, only you and the admins can see these people. No other coordinator can.', f'{tag}: it says who can see them', s)
-        b.act('signadd'); b.fill(name='Mele First', phone='8085550155'); b.act('signsave', 'more'); ok('Saved: Mele' in b.text('#undo') and pg.locator('#undo').is_visible(), f'{tag}: saved, and said', b.text('#undo'))
+        b.act('signadd'); b.fill(name='Mele First', phone='8085550155'); b.act('signsave', 'more'); ok(b.text('.pls-told') == 'Saved: Mele' and not pg.locator('#undo').is_visible(), f'{tag}: saved, and said above the form, so that nothing lies over Save', b.text('.pls-told')); hit = pg.evaluate("() => { const x = [...document.querySelectorAll('#v-plan .pls-form [data-do=signsave]')].pop(), r = (x.scrollIntoView({ block: 'center' }), x.getBoundingClientRect()); return x.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)); }"); ok(hit, f'{tag}: the button is free at once')
         b.fill(name='Lani Quick', phone='8085550155'); b.save(); ok(pg.locator('.pls-dup').is_visible() and not pg.locator('#undo').is_visible(), f'{tag}: the message is gone when the question opens')
         hit = pg.evaluate("() => [...document.querySelectorAll('.pls-dup button')].filter(x => { const r = x.getBoundingClientRect(), e = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return !(e && x.contains(e)); }).map(x => x.textContent)"); ok(not hit, f'{tag}: and each answer can be pressed', hit); b.act('signback'); b.act('signcancel')
         b.card('Keoni').locator('[data-do=signnot]').click(); pg.wait_for_timeout(350); r = b.by('Keoni Madeup'); c = b.card('Keoni').inner_text(); ok('Invited to A sample potluck, didn’t come' in c and r['missed_to'] == 'A sample potluck' and r['missed_on'] and 'Keoni Madeup' in b.under('Invite next'), f'{tag}: not this time: what they were asked to stays on the card', [c, r])

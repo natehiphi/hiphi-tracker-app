@@ -75,6 +75,8 @@ export const toList = () => { if (view() !== 'list') { delete mine().planView; s
 const opened = new Set(); let ask = null, err = null, bring = '';      // opened: days that show all they have. ask: the empty day that was pressed. err: what is wrong in the form, { field, text }. bring: a pressed day, while an idea for it is looked for in the list
 /** another month, or another person */
 export const settle = () => { opened.clear(); ask = err = null; bring = ''; if (can.signups) people.settle(); };
+/** who is waiting for this person, for the front page (signups.js) */
+export const waits = () => people ? people.waits() : null;
 /** in place of the list's own line, while an idea is looked for: which day it is for. A day that was pressed is never typed again */
 export const lead = () => !bring ? '' : `<p class="pl-lead pld-bring" role="status">For <b>${dayName(bring)}</b>: tap an idea, or add your own. <button type="button" class="link" ${does('planbringx')}>Back to the calendar</button></p>`;
 /** plan.js says which pick was pressed or added. True when it was for a pressed day: it is on that day now, and the calendar is open there. One that is picked already is put on the day, and not taken out */
