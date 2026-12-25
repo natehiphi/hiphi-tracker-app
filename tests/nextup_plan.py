@@ -172,6 +172,11 @@ def number(p):
         b.num('G2').press_sequentially('every week'); b.num('G2').evaluate('e => e.blur()'); pg.wait_for_timeout(80); ok(b.row('G2')['amount'] == 'every week', f'{tag}: saved on leaving the box', b.row('G2'))
         ok(b.num('G2').get_attribute('maxlength') == '40', f'{tag}: maxlength 40'); b.num('G2').fill(''); b.num('G2').press_sequentially('z' * 50); ok(len(b.num('G2').input_value()) == 40, f'{tag}: 40 characters and no more', len(b.num('G2').input_value())); pg.wait_for_timeout(900)
         b.reload(); ok(b.pressed('G1') and b.pressed('G2') and b.num('G1').input_value() == '3 sheets a month' and b.num('G2').input_value() == 'z' * 40, f'{tag}: all there after a reload', [b.pressed('G1'), b.rows()])
+        # a number alone says what it is, wherever the plan is read, and is saved and edited as it was typed
+        b.num('G1').fill('2'); b.num('G1').evaluate('e => e.blur()'); pg.wait_for_timeout(900); ok(b.row('G1')['amount'] == '2' and b.num('G1').input_value() == '2 times' and pg.locator('#v-plan [data-number="G1"]').text_content() == '2 times', f'{tag}: a 2 is read as 2 times, and saved as 2', [b.row('G1')['amount'], b.num('G1').input_value()])
+        b.num('G1').click(); ok(b.num('G1').input_value() == '2', f'{tag}: in the box again, it is the 2 they typed', b.num('G1').input_value()); pg.keyboard.press('End'); pg.keyboard.type('0 people'); b.num('G1').evaluate('e => e.blur()'); pg.wait_for_timeout(900); ok(b.row('G1')['amount'] == '20 people' == b.num('G1').input_value(), f'{tag}: words are left as they are', b.row('G1')['amount'])
+        b.num('G1').fill('1'); b.num('G1').evaluate('e => e.blur()'); pg.wait_for_timeout(900); b.reload(); ok(b.num('G1').input_value() == '1 time' and b.row('G1')['amount'] == '1', f'{tag}: and the same after a reload', b.num('G1').input_value())
+        b.num('G1').fill(''); b.num('G1').evaluate('e => e.blur()'); pg.wait_for_timeout(300); r = b.num('G1').evaluate("e => { const c = document.createElement('canvas').getContext('2d'), s = getComputedStyle(e); c.font = `${s.fontWeight} ${s.fontSize} ${s.fontFamily}`; return [c.measureText(e.placeholder).width, e.clientWidth - parseFloat(s.paddingLeft) - parseFloat(s.paddingRight)]; }"); ok(r[0] <= r[1], f'{tag}: the whole question fits in the box', r)
     b.done('number')
 
 @test
