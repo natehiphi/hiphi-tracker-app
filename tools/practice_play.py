@@ -37,7 +37,7 @@ if A and A[0] == 'open':
             q = parse_qs(urlparse(u).query); return f"\n(Another window opened. {'Your email, ready to send. To: ' + (unquote(urlparse(u).path) if u.startswith('mailto:') else q.get('to', [''])[0]) + '. Subject: ' + q.get('su', q.get('subject', ['']))[0] + '. Message: ' + q['body'][0] if 'body' in q else 'It shows ' + u.split('?')[0]})"
         ready = lambda: (pg.wait_for_function("document.documentElement.dataset.ready === '1' && !!document.querySelector('#wk')", timeout=30000), pg.wait_for_timeout(500)); pg.goto(f'http://127.0.0.1:{port}/nextup-weeks.html?shared={rec}&as={who}'); ready()
         # A teammate's change redraws the page and takes the numbers with it. The person still means the button they read: it is looked for by its words, and pressed only when exactly one has them.
-        said = {}; look = lambda: (lambda t: (said.clear(), said.update({int(m[1]): m[2] for m in re.finditer(r'^\[(\d+)\] (.*)$', t, re.M)}), t)[2])(pg.evaluate(SEE))
+        said, hit = {}, {}; look = lambda: (lambda t: (said.clear(), said.update({int(m[1]): m[2] for m in re.finditer(r'^\[(\d+)\] (.*)$', t, re.M)}), t)[2])(pg.evaluate(SEE))
         def again(n):
             if pg.locator(f'[data-play="{n}"]').count(): return n
             was = said.get(n); look(); l = [k for k, v in said.items() if v == was]
@@ -46,8 +46,8 @@ if A and A[0] == 'open':
         def act(a):
             do = a[0]; el = (lambda: pg.locator(f'[data-play="{again(int(a[1]))}"]').first)
             if do == 'picture': f = os.path.join(DIR, f'{rec}-{who}-{int(time.time())}.png'); pg.screenshot(path=f); return f
-            if do == 'press':      # where a finger would land: the part of it that is in sight
-                el().wait_for(state='attached', timeout=4000); x, y = el().evaluate("e => { const r = e.getBoundingClientRect(); return [Math.min(innerWidth - 2, Math.max(1, r.left + Math.min(r.width / 2, 40))), Math.min(innerHeight - 2, Math.max(1, (Math.max(r.top, 0) + Math.min(r.bottom, innerHeight)) / 2))]; }"); (pg.touchscreen.tap if phone else pg.mouse.click)(x, y)
+            if do == 'press':      # where a finger would land: the part of it that is in sight. The log keeps the words that were read and the words under the finger, so a wrong press can be judged later
+                hit.clear(); hit['read'] = said.get(int(a[1])); el().wait_for(state='attached', timeout=4000); hit['pressed'] = el().evaluate("e => (e.innerText || e.getAttribute('aria-label') || '').replace(/\\s+/g, ' ').trim().slice(0, 90)"); x, y = el().evaluate("e => { const r = e.getBoundingClientRect(); return [Math.min(innerWidth - 2, Math.max(1, r.left + Math.min(r.width / 2, 40))), Math.min(innerHeight - 2, Math.max(1, (Math.max(r.top, 0) + Math.min(r.bottom, innerHeight)) / 2))]; }"); (pg.touchscreen.tap if phone else pg.mouse.click)(x, y)
             elif do == 'type': el().fill(a[2], timeout=4000)
             elif do == 'choose': el().select_option(label=a[2], timeout=4000)
             elif do == 'key': pg.keyboard.press(a[1])
@@ -66,7 +66,7 @@ if A and A[0] == 'open':
                 except Exception as e: r = f'That did not work: {str(e).splitlines()[0][:160]}\nLook again: the numbers change with the screen.'
                 try: t = pg.evaluate("new Date().toLocaleString('sv', { timeZone: 'Pacific/Honolulu' }).slice(0, 16)")
                 except Exception: t = ''
-                log.write(json.dumps({'t': t, 'wall': round(time.time()), 'did': a, 'chars': len(r)}, ensure_ascii=False) + '\n'); log.flush()
+                log.write(json.dumps({'t': t, 'wall': round(time.time()), 'did': a, 'chars': len(r), **(hit if a[0] == 'press' else {}), **({'app': 'refused'} if 'Nothing was pressed' in r else {})}, ensure_ascii=False) + '\n'); log.flush()
             k.sendall(r.encode()); k.close()
         os.remove(sock(rec, who)); b.close()
 else:
