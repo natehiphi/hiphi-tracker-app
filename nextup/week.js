@@ -31,7 +31,7 @@ const gateSay = g => /triple/.test(g.id) ? 'A bill sent to three committees must
 const CAPITOL = '<svg class="wk-cap" viewBox="0 0 28 28" aria-hidden="true"><path d="M14 2.500 25.500 9v2.500h-23V9zM5 13.500h3.500v8H5zM12.250 13.500h3.500v8h-3.500zM19.500 13.500H23v8h-3.500zM2.500 23.500h23V26h-23z" fill="currentColor"/></svg>';
 const isWeekend = () => time.monday() > 0;                                                       // the page already shows the Monday to come
 // ---------- your own dates, from My Plan (R-443) ----------
-// Only for somebody who has a plan, and only on their own page: a plan is not the team's to read. Under Everyone too, so that a hearing and a date of their own can be seen together. Off the practice copy the list is always empty (plan-dates.js).
+// Only for somebody who has a plan, and only on their own page: a plan is not the team's to read. Under Everyone too, so that a hearing and a date of their own can be seen together. For anybody without a plan the list is empty, and nothing is asked for (plan-dates.js).
 // A coordinator works weekends, and the five days here are the Capitol's, so Saturday and Sunday stand under them when there is something on them.
 const mineOf = { who: '', by: null, of: null, list: [], failed: false };
 function readMine() {

@@ -83,7 +83,7 @@ def adding(p):
         ok(b.form() and b.focus() == 'INPUT pls-name' and pg.input_value('#pls-name') == '' and pg.input_value('#pls-email') == '' and b.by('Mail Only')['email'] == 'mail@example.org', f'{tag}: Save and add another leaves an empty form', [b.focus(), b.form() and pg.input_value('#pls-name')])
         ok(b.card('Mail Only').locator('a').count() == 1 and b.card('Mail Only').locator('a').get_attribute('href') == 'mailto:mail@example.org' and 'not said yes' not in b.card('Mail Only').inner_text(), f'{tag}: somebody with only an email has an Email button', b.card('Mail Only').inner_text())
         b.fill(name='Second One', phone='808 555 0178', met='*', other='Sample hall'); b.press('#v-plan [data-do=signsave][data-a=more]', 350)
-        ok(pg.input_value('#pls-other') == 'Sample hall' and pg.input_value('#pls-name') == '', f'{tag}: the place stays filled in')
+        ok(pg.input_value('#pls-other') == '' and pg.input_value('#pls-name') == '' and b.text('[data-do=signsame]') == 'Same place as the last person: Sample hall', f'{tag}: the next form is empty, and the last place is one press away', b.text('.pls-form'))
         b.act('signcancel'); ok(not b.form() and b.focus() == 'BUTTON signadd', f'{tag}: Cancel', b.focus())
         ok(not re.search(r'\d+ of \d|\d+ ?%|\btotal\b|\blate\b', b.text('#v-plan .pls'), re.I), f'{tag}: no counts or lateness', b.text('#v-plan .pls'))
     # what is picked for the month it is comes first, whichever month is open
@@ -126,7 +126,9 @@ def elsewhere(p):
         ok(b.text('#pls-err') == ASKS and b.focus() == 'INPUT pls-other' and not [r for r in b.rows() if r['name'] == 'Place Sample'], f'{tag}: an empty box is said on Save, and nobody is saved yet', [b.text('#pls-err'), b.focus()])
         b.fill(other='Sample swap meet'); b.save(); ok(b.by('Place Sample')['met'] == 'Sample swap meet' and 'Sample swap meet, added' in b.card('Place Sample').inner_text(), f'{tag}: the place is on the card', b.card('Place Sample').inner_text())
         # Save and add another keeps it for the next one
-        b.act('signadd'); b.fill(met='*', other='Sample swap meet', name='Second Sample', phone='8085550162'); b.press('#v-plan .pls-form [data-do=signsave][data-a=more]', 350); ok(box.is_visible() and box.input_value() == 'Sample swap meet', f'{tag}: Save and add another keeps the place, in sight'); b.act('signcancel'); ok(b.by('Second Sample')['met'] == 'Sample swap meet', f'{tag}: and the one before has it', b.by('Second Sample')['met'])
+        b.act('signadd'); b.fill(met='*', other='Sample swap meet', name='Second Sample', phone='8085550162'); b.press('#v-plan .pls-form [data-do=signsave][data-a=more]', 350); ok(not box.is_visible() and pg.input_value('#pls-met') == '', f'{tag}: Save and add another fills in no place'); b.fill(name='Third Sample', phone='8085550163'); b.press('#v-plan [data-do=signsame]', 250); ok(box.is_visible() and box.input_value() == 'Sample swap meet' and pg.input_value('#pls-name') == 'Third Sample' and not pg.locator('#v-plan [data-do=signsame]').count() and b.focus() == 'SELECT pls-met', f'{tag}: one press gives the last place, keeps what was typed, and is gone', [b.text('.pls-form'), b.focus()]); b.press('#v-plan .pls-form [data-do=signsave][data-a=more]', 350)
+        b.fill(name='Fourth Sample', phone='8085550164'); b.press('#v-plan .pls-form [data-do=signsave][data-a=more]', 350); ok(b.by('Third Sample')['met'] == 'Sample swap meet' and b.by('Fourth Sample')['met'] == '' and not pg.locator('#v-plan [data-do=signsame]').count(), f'{tag}: left alone, no place is saved, and there is none to offer after it', [b.by('Third Sample')['met'], b.by('Fourth Sample')['met']])
+        b.fill(name='Fifth Sample', phone='8085550165', met='Speak at a library book club'); b.press('#v-plan .pls-form [data-do=signsave][data-a=more]', 350); b.press('#v-plan [data-do=signsame]', 250); ok(pg.input_value('#pls-met') == 'Speak at a library book club' and not box.is_visible(), f'{tag}: and the same for a place from the plan', pg.input_value('#pls-met')); b.act('signcancel'); b.act('signadd'); ok(not pg.locator('#v-plan [data-do=signsame]').count() and pg.input_value('#pls-met') == '', f'{tag}: a plain Add a sign-up offers none'); b.act('signcancel'); ok(b.by('Second Sample')['met'] == 'Sample swap meet', f'{tag}: and the one before has it', b.by('Second Sample')['met'])
         # a card opened later
         i = b.by('Place Sample')['id']; b.open_card(i); ok(box.is_visible() and box.input_value() == 'Sample swap meet', f'{tag}: opened again, the place stands in its box'); b.fill(met=''); b.save(); ok(b.by('Place Sample')['met'] == '', f'{tag}: a place can be taken off')
         b.open_card(i); b.fill(met='*'); ok(box.is_visible(), f'{tag}: the box shows on a card opened later'); b.save(); ok(b.text('#pls-err') == ASKS, f'{tag}: and says so when it is empty', b.text('#pls-err')); b.fill(other='Sample beach cleanup'); b.save(); ok(b.by('Place Sample')['met'] == 'Sample beach cleanup', f'{tag}: and keeps the place', b.by('Place Sample')['met'])
@@ -149,13 +151,14 @@ def steps(p):
     ok('Welcomed Kimo' in b.text('#undo') and 'Sample' not in b.text('#undo') and b.focus().startswith('BUTTON signopen'), 'steps: the message has the first name only', [b.text('#undo'), b.focus()])
     b.undo(); ok(b.by('Kimo Sample')['welcomed_on'] == '' and b.under('Welcome these first') == ['Kimo Sample'], 'steps: Undo')
     b.step('Lani'); opts = pg.locator('#pls-to option').all_inner_texts(); ok(opts == ['Speak at a library book club, Sat, April 11', 'Something else'] and b.focus() == 'SELECT pls-to', 'steps: asks to what, from the dated actions', [opts, b.focus()])
-    b.save(); r = b.by('Lani Example'); ok((r['invited_on'], r['invited_to']) == ('2026-03-16', 'Speak at a library book club, Sat, April 11') and 'Lani Example' in b.under('See if they came'), 'steps: invited', r)
+    b.save(); r = b.by('Lani Example'); ok((r['invited_on'], r['invited_to']) == ('2026-03-16', 'Speak at a library book club, Sat, April 11') and 'Lani Example' in b.under('See if they came'), 'steps: invited', r); c = b.card('Lani Example'); ok(not c.locator('[data-do=signstep]').count() and c.locator('[data-do=signnot]').count() == 1, 'steps: nobody can be marked as having come before the day; that they cannot make it, yes', c.inner_text())
     b.undo(); ok(b.by('Lani Example')['invited_on'] == '' and b.by('Lani Example')['invited_to'] == '', 'steps: and Undo')
     b.step('Lani'); b.fill(to='*'); b.save(); ok(b.text('#pls-err') == 'Say what you invited them to.', 'steps: Something else needs words', b.text('#pls-err'))
-    b.fill(other='A sample picnic'); b.save(); ok(b.by('Lani Example')['invited_to'] == 'A sample picnic', 'steps: in their own words')
+    ok('Nothing is sent.' in b.text('.pls-invite'), 'steps: the question says that nothing is sent', b.text('.pls-invite')); b.fill(other='A sample picnic'); b.save(); ok(b.by('Lani Example')['invited_to'] == 'A sample picnic', 'steps: in their own words')
     b.card('Keoni').locator('[data-do=signnot]').click(); pg.wait_for_timeout(350); r = b.by('Keoni Madeup'); ok((r['invited_on'], r['invited_to'], r['welcomed_on']) == ('', '', '2026-03-01') and 'Keoni Madeup' in b.under('Invite next') and 'Keoni is back under Invite next' in b.text('#undo'), 'steps: did not come this time, to be asked again', [r, b.text('#undo')]); b.undo(); ok(b.by('Keoni Madeup')['invited_to'] == 'A sample potluck', 'steps: and Undo')
     b.step('Keoni'); ok(b.by('Keoni Madeup')['came_on'] == '2026-03-16' and b.under('Came') == ['Keoni Madeup', 'Noe Pretend'], 'steps: came, newest sign-up first', b.under('Came'))
-    ok(not b.card('Keoni').locator('[data-do=signstep]').count(), 'steps: nothing after came'); b.undo(); ok(b.by('Keoni Madeup')['came_on'] == '', 'steps: Undo'); b.done('steps')
+    ok(not b.card('Keoni').locator('[data-do=signstep]').count(), 'steps: nothing after came'); b.undo(); ok(b.by('Keoni Madeup')['came_on'] == '', 'steps: Undo')
+    b.step('Lani Example'); c = b.card('Lani Example').inner_text(); ok('Came to A sample picnic' in c and 'Invited to' not in c, 'steps: and the card says to what', c); b.done('steps')
 
 @test
 def correcting(p):
@@ -268,7 +271,8 @@ def real(p):
     for size in (WIDE, PHONE):
         db = P.Tables(picks=[dict(idea='G3', amount='two')]); asked = []
         t = P.Live(p, db, size); pg = t.pg; tag = f'real {size[0]}'; pg.on('request', lambda r: asked.append(r.url)); t.again(); t.pick('G1')
-        ok(not pg.locator('#v-plan .pld-switch, #v-plan [data-do=planview]').count() and 'People' not in ' '.join(pg.locator('#v-plan .pl-rail button').all_inner_texts()), f'{tag}: no Sign-ups')
+        s = [' '.join(x.split()) for x in pg.locator('#v-plan .pld-switch button').all_inner_texts()]; ok(s == ['List', 'Calendar'] and not pg.locator('#v-plan [data-do=signadd], #v-plan [data-do=planview][data-a=people]').count(), f'{tag}: List and Calendar, and no list of people', s)
+        pg.evaluate("async () => { const { mine, saveMine } = await import('./nextup/keep.js'); mine().planView = 'people'; saveMine(); }"); t.again(); ok(pg.locator('#v-plan [data-do=planpick]').count() and 'People you signed up' not in t.text('#v-plan'), f'{tag}: a device that remembers that page from the practice copy opens the list')
         got = [u for u in asked if re.search(r'signups|sign_ups', u)]; ok(asked and not got, f'{tag}: neither signups.js nor signups.css is asked for', got)
         t.done(tag)
 
