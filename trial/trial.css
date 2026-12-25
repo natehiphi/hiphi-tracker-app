@@ -156,3 +156,49 @@ body.trial-sugs .sg-page { max-width: 880px; margin: 0 auto; }
 .tr-chans summary { cursor: pointer; color: var(--v6-action, #0f7c78); font-weight: 700; width: max-content; }
 .tr-chans p { margin: 4px 0 0; }
 .tr-dlg h3 .tr-quiet { font-weight: 400; font-size: .85em; }
+
+/* R-445: the trial over Next Up. Staff v6's stylesheets are gone by then, so the band and the dialog get their own
+   buttons here, in Next Up's colours. The band is a row of the page above Next Up's, never over it. */
+.tr-whol { font-weight: 700; color: var(--v6-ink, #142B35); }
+.tr-form select { min-height: 48px; padding: 0 12px; border: 1px solid #8A989E; border-radius: 12px; font: inherit; font-size: 16px; background: #fff; color: #142B35; }
+.tr-more, .tr-onphone, body.trial-nu .tr-band .btn.tr-more { display: none; }
+body.trial-nu { --tr-h: 56px; display: flex; flex-direction: column; }
+body.trial-nu .tr-band { flex: none; }
+body.trial-nu #page { flex: 1 1 0; height: auto; min-height: 0; }
+body.trial-nu:has(#undo.stay:not([hidden])) #page { margin-bottom: 48px; }
+body.trial-nu #toast { position: fixed; left: 50%; bottom: 96px; translate: -50% 0; z-index: 70; width: max-content; max-width: min(520px, calc(100vw - 32px)); }
+body.trial-nu #toast .toastmsg { display: flex; align-items: center; gap: 12px; padding: 12px 16px; border-radius: 12px; background: #142B35; color: #fff; font-size: 15px; line-height: 20px; }
+body.trial-nu #toast .toastx { min-width: 44px; min-height: 44px; color: #fff; font-size: 22px; text-align: center; }
+body.trial-nu .tr-band .btn, body.trial-nu .tr-dlg .btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; width: auto; height: auto; min-height: 44px; padding: 0 16px; border-radius: 12px; font-size: 15px; line-height: 20px; font-weight: 700; text-align: center; white-space: nowrap; }
+body.trial-nu .tr-dlg .btn.primary { background: #142B35; color: #fff; }
+body.trial-nu .tr-dlg .btn.secondary { box-shadow: inset 0 0 0 2px #8A989E; color: #142B35; }
+body.trial-nu .tr-dlg .btn.secondary[aria-pressed="true"] { background: #142B35; color: #fff; box-shadow: none; }
+body.trial-nu .tr-band .btn.primary { background: #F4F7F9; color: #142B35; }
+body.trial-nu dialog.tr-dlg { margin: auto; }
+body.trial-nu .tr-dlg :focus-visible { outline: 3px solid #142B35; outline-offset: 2px; }
+/* Next Up's way into its own sample copy has no place inside a trial, which is the practice copy already. */
+body.trial-nu .p-fold:has(> a[href^="?demo=1"]) { display: none; }
+@media (min-width: 1000px) {
+  body.trial-nu .tr-band { height: var(--tr-h); flex-wrap: nowrap; }
+  body.trial-nu .tr-where { flex: 1 1 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  body.trial-nu .tr-acts { flex: none; flex-wrap: nowrap; }
+}
+@media (min-width: 1000px) and (max-width: 1500px) { body.trial-nu .tr-band .tr-hint { display: none; } body.trial-nu .tr-band .btn { padding: 0 12px; } }
+@media (min-width: 1000px) and (max-width: 1360px) { body.trial-nu .tr-band:has(.tr-as) .tr-tag { display: none; } }
+/* Phone: Next Up fills the screen and does not scroll away, so the band stays short: the day with More, whose seat, and
+   one row of four. Challenges and People are under More. */
+@media (max-width: 999px) {
+  body.trial-nu .tr-band { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 8px; padding: 4px 8px 6px; }
+  body.trial-nu .tr-where { grid-area: 1 / 1; align-self: center; font-size: 14px; }
+  body.trial-nu .tr-as { grid-area: 2 / 1 / auto / -1; justify-content: space-between; }
+  body.trial-nu .tr-as b { font-size: 14px; }
+  body.trial-nu .tr-acts { display: contents; }
+  body.trial-nu .tr-band .btn.tr-more { display: inline-flex; grid-area: 1 / 2; }
+  body.trial-nu .tr-band .btn.tr-extra { display: none; }
+  body.trial-nu .tr-onphone { display: block; }
+  body.trial-nu .tr-moved, body.trial-nu .tr-busy { grid-column: 1 / -1; }
+  body.trial-nu .tr-row { grid-column: 1 / -1; display: flex; gap: 6px; }
+  body.trial-nu .tr-band .tr-row .btn { flex: 1 1 auto; padding: 0 6px; font-size: 14px; }
+  body.trial-nu .tr-band .tr-word { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+}
+@media (min-width: 1000px) { body.trial-nu .tr-row { display: contents; } }

@@ -4,8 +4,9 @@
 // A trial plays back real days of the 2026 session on the practice project (pjbezfxxplirpbdgjrpe), never the live one.
 // Each trial has its own copy of the database (trial_1 to trial_10) with its own clock; the practice project's trial_api
 // functions start it, move it and report on it (backend trial/api.sql). Here: sign in with an emailed link, pick a week,
-// then Staff v6 itself runs inside the trial's copy (staff6/data.js TRIAL) under a band that says the trial's day and
-// time, with Next for the person who started it (Nate 10/24: they move the clock, the others see who moved it).
+// then Next Up itself (nextup.html; Staff v6 with ?app=v6) runs inside the trial's copy (staff6/data.js TRIAL) under a band
+// that says the trial's day and time, with Next for the person who started it (Nate 10/24: they move the clock, the
+// others see who moved it). An admin chooses whose seat they play; that person's alerts then come to them (R-445).
 //
 // Nate's words for the design (10/24-25): four stops a day, 9 AM, noon, 3 PM and 6 PM; skip a day; any staff member
 // starts one and adds teammates by name; at a week's end the trial shows which held-back bills were found and missed.
@@ -17,6 +18,7 @@ const PRACTICE_KEY = 'sb_publishable_MlsU3w_8VxIPR0zJ5tuY2w_yuFiIKbw';   // the 
 const SUPABASE_JS = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.2/+esm';   // the version Staff v6 pins
 const TZ = 'Pacific/Honolulu';
 const HERE = location.origin + location.pathname;   // where an emailed sign-in link lands
+const V6 = new URLSearchParams(location.search).get('app') === 'v6';   // the old screens, on request
 
 // The four weeks (Nate 10/24, round 4). A trial starting at one carries on through the later ones.
 export const WEEKS = [
@@ -37,6 +39,9 @@ export const nextLabel = st => !st?.next ? '' : sameDay(st.clock, st.next) ? `Ne
 const firstName = n => (n || '').split(' ')[0];
 
 let sb, api, st, me, polling, alertsNew = 0, acting = null;
+// redirect: the practice project keeps the seat (trial/actas_alerts.sql) and sends that person's alerts to this admin.
+// nu: Next Up is on the page (not Staff v6, not an old copy).
+let redirect = false, nu = false, old = false;
 
 // Acting as a teammate (admins, Nate 7 Nov): kept for this tab and this trial only, so a new tab or trial starts as you.
 const asKey = () => `tr-as-${st.trial_id}`;
@@ -54,10 +59,11 @@ async function borrowStaff6Head() {
     const l = document.createElement('link');
     for (const a of el.attributes) l.setAttribute(a.name, a.value);
     if (l.rel === 'stylesheet') waits.push(new Promise(ok => { l.onload = l.onerror = ok; }));
+    l.dataset.v6 = '';   // taken off again when Next Up takes over the page
     document.head.insertBefore(l, document.getElementById('trialcss'));
   }
   const boot = doc.body.querySelector('style');   // .boot0: the brand line and the message box
-  if (boot) document.head.appendChild(boot.cloneNode(true));
+  if (boot) { const c = boot.cloneNode(true); c.dataset.v6 = ''; document.head.appendChild(c); }
   const brand = doc.body.querySelector('.boot0 .bar');
   await Promise.all(waits);
   return brand ? brand.outerHTML : '<p class="bar"><b>HIPHI Bill Tracker</b></p>';
@@ -117,16 +123,26 @@ function notStaffScreen(email) {
 const weekPicker = () => `<fieldset class="tr-weeks"><legend>Start at</legend>${WEEKS.map(w => `
   <label class="tr-week"><input type="radio" name="tr-week" value="${w.n}"${w.n === 3 ? ' checked' : ''}>
     <span><b>${esc(w.name)}</b> <span class="tr-days">${esc(w.days)}</span><span class="tr-what">${esc(w.what)}</span></span></label>`).join('')}</fieldset>`;
+// An admin's own choice of seat at the start; nobody else sees it (Nate 25 Dec). Themself unless they pick.
+const whoPicker = () => me?.admin ? `<label class="tr-whol" for="tr-who">Who do you want to be?</label>
+  <select id="tr-who" name="tr-who"><option value="">${esc(me.name || 'Yourself')} (you)</option></select>
+  <p class="tr-quiet">Choose a teammate to see their Next Up and have their alerts come to you, marked for them. They get nothing. You can change this later.</p>` : '';
+async function fillWho(root) {
+  const sel = root.querySelector('#tr-who'); if (!sel) return;
+  const { data } = await api.rpc('team');
+  (data || []).forEach(p => sel.add(new Option(p.name, p.email)));
+}
 const HOW = 'Practice a week of session on a copy of the tracker: nothing you do here reaches the real tracker or the public. The clock stops four times a day, at 9 AM, noon, 3 PM and 6 PM, and moves only when you press Next. The trial carries on through the later weeks, and you can add teammates once it starts.';
 
 function startScreen() {
   door(`<h1 tabindex="-1">Start a trial run</h1><p>Hi ${esc(firstName(me.name))}. ${HOW}</p>
-    <form id="tr-start" class="tr-form">${weekPicker()}
+    <form id="tr-start" class="tr-form">${weekPicker()}${whoPicker()}
       <button class="btn primary" type="submit">Start the trial</button>
       <p class="tr-msg" role="status" aria-live="polite"></p></form>
     <p class="tr-quiet">Signed in as ${esc(me.email)} · <button type="button" class="tr-link" id="tr-out">Sign out</button></p>`);
   document.getElementById('tr-out').onclick = () => sb.auth.signOut().finally(() => location.reload());
   document.getElementById('tr-start').onsubmit = e => { e.preventDefault(); startTrial(+e.target.querySelector('input:checked').value, e.target); };
+  fillWho(document.getElementById('tr-start'));
 }
 
 async function startTrial(week, form) {
@@ -134,7 +150,23 @@ async function startTrial(week, form) {
   b.disabled = true; say('.tr-msg', 'Setting up your trial: about 20 seconds…');
   const { error } = await api.rpc('start_trial', { p_week: week });
   if (error) { b.disabled = false; return say('.tr-msg', error.message, true); }
+  const who = form.querySelector('#tr-who')?.value;
+  if (who) await sitAs(who);
   location.reload();
+}
+// The seat chosen on the start page, by email: the teammate's id is the one in the new copy. A miss is not fatal (the trial
+// is running): the page opens as yourself and says so.
+async function sitAs(email) {
+  try {
+    await api.rpc('link_me');
+    const s = await api.rpc('state');
+    const a = await sb.schema(s.data.schema).from('advocates').select('id, email').eq('is_active', true);
+    const p = (a.data || []).find(x => (x.email || '').toLowerCase() === email.toLowerCase());
+    if (!p) throw new Error('that teammate is not in this trial');
+    const { data, error } = await api.rpc('act_as', { p_advocate: p.id });
+    if (error) throw error;
+    st = s.data; setActing(data?.id ? { id: data.id, name: data.name } : null);
+  } catch (e) { try { sessionStorage.setItem('tr-note', `The trial started as you: ${e.message || e}. Choose the teammate under People.`); } catch { /* private window */ } }
 }
 
 // ---- 3. in a trial: Staff v6 inside the trial's copy, under the band ----
@@ -143,23 +175,59 @@ async function enter() {
   // Link this person to their own record in the trial's copy (its staff checks go by sign-in); without it nobody counted
   // as staff there and the tracker showed nothing (R-337, 7 Nov).
   await api.rpc('link_me');
+  // Whose seat: the practice project's answer for the admin who started the trial; else this tab's own note.
+  const srv = me?.admin ? await api.rpc('acting') : null;
+  redirect = !!(srv && !srv.error && srv.data && typeof srv.data === 'object' && 'id' in srv.data);
+  if (redirect) setActing(srv.data.id ? { id: srv.data.id, name: srv.data.name } : null);
   acting = me?.admin ? actingAs() : null;
+  old = !V6 && await olderCopy();
+  nu = !V6 && !old;
   window.HIPHI_TRIAL = { url: PRACTICE_URL, key: PRACTICE_KEY, schema: st.schema, trial_id: st.trial_id, as: acting?.id || null };
   // The app's clock is the trial's: it starts at the stop and runs on while the page is open, as the practice copy's does
   // (staff6/data.js DEMO), so "in 2 hours" and "today" mean the trial's day. The database's now() is the same stop.
   const off = RealDate.now() - new RealDate(st.clock).getTime();
   window.Date = class extends RealDate { constructor(...a) { a.length ? super(...a) : super(RealDate.now() - off); } static now() { return RealDate.now() - off; } };
-  document.body.classList.add('trial');
+  if (nu) await takeOverForNextUp(); else document.body.classList.add('trial');
   const band = document.createElement('div');
   band.id = 'trialband'; band.className = 'tr-band'; band.setAttribute('role', 'region'); band.setAttribute('aria-label', 'Trial run');
-  document.body.insertBefore(band, document.getElementById('app'));
+  document.body.prepend(band);
   drawBand();
   band.addEventListener('click', onBand);
   polling = setInterval(poll, 30000);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) poll(); });
   countNewAlerts();
   sendAlerts();
-  await import('../staff6/app.js');
+  if (nu) await import('../nextup/main.js'); else await import('../staff6/app.js');
+  if (old) toast('This trial started before Next Up’s latest changes, so it opens the old screens. Start over (People) to use Next Up.', { err: false });
+}
+
+// A copy keeps the shape the tracker had the day it was started. Next Up cannot open without the columns of 216 and 217,
+// so an older copy keeps the screens it was made for instead of failing.
+async function olderCopy() {
+  const { error } = await sb.schema(st.schema).from('legislator_notes').select('promised_on, talked_with, edited_at').limit(1);
+  return !!error && /42703|does not exist/i.test(`${error.code} ${error.message}`);
+}
+
+// Next Up's page, taken over as it is (as nextup/weeks.js does): its stylesheets and its body, under the trial's band.
+async function takeOverForNextUp() {
+  // Next Up keeps small things per person in localStorage, and a trial has the live team's ids on the live tracker's own
+  // address. Under the trial's own names here, so nothing done in a trial shows up in the real tracker.
+  const P = Storage.prototype, tr = `tr${st.trial_id}.`;
+  for (const f of ['getItem', 'setItem', 'removeItem']) {
+    const was = P[f];
+    P[f] = function (k, ...rest) { return was.call(this, this === window.localStorage && String(k).startsWith('nextup:') ? tr + k : k, ...rest); };
+  }
+  const page = new DOMParser().parseFromString(await fetch('nextup.html', { cache: 'no-cache' }).then(r => r.text()), 'text/html');
+  const sheets = [...page.querySelectorAll('link[rel="preconnect"], link[rel="stylesheet"]')].map(l => document.importNode(l, true));
+  const ours = document.getElementById('trialcss');
+  await Promise.all(sheets.map(l => new Promise(ok => { if (l.rel !== 'stylesheet' || /fonts\./.test(l.href)) ok(); else l.onload = l.onerror = ok; document.head.insertBefore(l, ours); })));
+  document.querySelectorAll('[data-v6]').forEach(x => x.remove());
+  clearTimeout(window.__bootT);
+  const toastBox = document.getElementById('toast');
+  document.body.className = `trial-nu ${page.body.className}`.trim();
+  document.body.innerHTML = page.body.innerHTML;
+  document.body.querySelectorAll('script').forEach(x => x.remove());
+  if (toastBox) document.body.appendChild(toastBox);
 }
 
 export function bandHTML(s, { busy = '', moved = null, alerts = 0 } = {}) {
@@ -177,8 +245,9 @@ export function bandHTML(s, { busy = '', moved = null, alerts = 0 } = {}) {
   else if (s.last_stop_of_week) act = `<button type="button" class="btn primary sm" data-tr="report">End of the week</button>`;
   else act = `<button type="button" class="btn primary sm" data-tr="next">${esc(nextLabel(s))}</button>${s.next_day && sameDay(s.clock, s.next) ? `<button type="button" class="btn secondary sm" data-tr="skip">Skip to ${esc(fmt(s.next_day, { weekday: 'short' }))}</button>` : ''}`;
   const as = s.acting ? `<span class="tr-as"><b>Acting as ${esc(s.acting.name)}</b> <button type="button" class="btn secondary sm" data-tr="asme">Back to me</button></span>` : '';
+  const more = `<button type="button" class="btn secondary sm tr-more" data-tr="menu" aria-haspopup="dialog">More</button>`;
   return `<span class="tr-where"><b class="tr-tag">Trial run</b> <b class="tr-when">${esc(when)}</b><span class="tr-hint"> · ${esc(w?.name || '')}</span>${who}</span>
-    ${as}<span class="tr-acts">${act}<button type="button" class="btn secondary sm" data-tr="challenges" aria-haspopup="dialog">Challenges</button><button type="button" class="btn secondary sm" data-tr="alerts" aria-haspopup="dialog">Alerts${alerts ? ` <span class="tr-new">${alerts} new</span>` : ''}</button><button type="button" class="btn secondary sm" data-tr="suggest" aria-haspopup="dialog">Suggest</button><button type="button" class="btn secondary sm" data-tr="menu" aria-haspopup="dialog">${others ? `People (${others + 1})` : 'People'}</button></span>`;
+    ${as}<span class="tr-acts"><span class="tr-row">${act}<button type="button" class="btn secondary sm tr-extra" data-tr="challenges" aria-haspopup="dialog">Challenges</button><button type="button" class="btn secondary sm" data-tr="alerts" aria-haspopup="dialog">Alerts${alerts ? ` <span class="tr-new">${alerts}<span class="tr-word"> new</span></span>` : ''}</button><button type="button" class="btn secondary sm" data-tr="suggest" aria-haspopup="dialog">Suggest</button><button type="button" class="btn secondary sm tr-extra" data-tr="menu" aria-haspopup="dialog">${others ? `People (${others + 1})` : 'People'}</button></span>${more}</span>`;
 }
 function drawBand(o) { const b = document.getElementById('trialband'); if (b) b.innerHTML = bandHTML({ ...st, acting }, { ...o, alerts: alertsNew }); }
 
@@ -188,12 +257,25 @@ function drawBand(o) { const b = document.getElementById('trialband'); if (b) b.
 async function sendAlerts() {
   try {
     const tok = (await sb.auth.getSession()).data.session?.access_token;
-    if (tok) fetch(`${PRACTICE_URL}/functions/v1/notify-send`, { method: 'POST', headers: { Authorization: `Bearer ${tok}`, apikey: PRACTICE_KEY } }).catch(() => {});
+    if (tok) return fetch(`${PRACTICE_URL}/functions/v1/notify-send`, { method: 'POST', headers: { Authorization: `Bearer ${tok}`, apikey: PRACTICE_KEY } }).catch(() => {});
   } catch { /* the next poll tries again */ }
 }
 
+// The trial's clock is in the past, so the sign-in library never sees its token run out: renew it by the real clock.
+async function keepSignedIn() {
+  try {
+    const s = (await sb.auth.getSession()).data.session;
+    if (s?.expires_at && s.expires_at * 1000 - RealDate.now() < 120e3) await sb.auth.refreshSession();
+  } catch { /* the next reload signs in again */ }
+}
+
 async function poll() {
+  await keepSignedIn();
   sendAlerts();
+  if (redirect) {   // the seat was changed in another tab or on another device
+    const a = await api.rpc('acting');
+    if (!a.error && a.data && (a.data.id || null) !== (acting?.id || null)) return location.reload();
+  }
   const { data, error } = await api.rpc('state');
   if (error) return;
   if (!data) { clearInterval(polling); return ended(); }
@@ -228,7 +310,20 @@ async function onBand(e) {
   else if (k === 'alerts') alerts();
   else if (k === 'challenges') challenges();
   else if (k === 'suggest') suggestBox();
-  else if (k === 'asme') { setActing(null); location.reload(); }
+  else if (k === 'asme') backToMe(b);
+}
+
+// What is waiting goes out for the seat it was made for, then the seat changes; the page opens again at Next Up's first page.
+async function leaveSeat() { await Promise.race([sendAlerts(), new Promise(ok => setTimeout(ok, 4000))]); }
+function reopen() { if (nu) history.replaceState(null, '', location.pathname + location.search + '#next-up'); location.reload(); }
+async function backToMe(b) {
+  b.disabled = true;
+  if (redirect) {
+    await leaveSeat();
+    const { error } = await api.rpc('act_as', { p_advocate: null });
+    if (error) { b.disabled = false; return toast(error.message); }
+  }
+  setActing(null); reopen();
 }
 
 // ---- R-391: the training's challenges, ticked per person (the one acted as, when an admin acts as a teammate) ----
@@ -303,7 +398,7 @@ async function alerts() {
   try { if (top) localStorage.setItem(seenKey(), String(top)); } catch { /* private window */ }
   alertsNew = 0; drawBand();
   setDialog(`<h2 tabindex="-1">${esc(whose)}</h2>
-    <p class="tr-quiet">${acting ? `What the tracker would have sent ${esc(firstName(acting.name))}, newest first. Your marks are kept as yours.` : 'Your alerts also reach your Slack or email, marked PRACTICE, as they would in session. All of them are here, newest first. Mark each one: it shows what to keep and what to fix.'}</p>
+    <p class="tr-quiet">${acting ? `${redirect ? `What the tracker sends ${esc(firstName(acting.name))}, newest first. New ones also reach you, marked PRACTICE · for ${esc(firstName(acting.name))}; ${esc(firstName(acting.name))} gets nothing. Your own are not sent while you are in this seat.` : `What the tracker would have sent ${esc(firstName(acting.name))}, newest first.`} Your marks are kept as yours.` : 'Your alerts also reach your Slack or email, marked PRACTICE, as they would in session. All of them are here, newest first. Mark each one: it shows what to keep and what to fix.'}</p>
     ${alertRows.length ? `<ul class="tr-alerts">${alertRows.map(a => alertHTML(a, seen)).join('')}</ul>`
       : `<p>No alerts yet. They come as the trial's days pass: hearing notices, testimony drafts and reminders.</p>`}
     <div class="tr-dacts"><button class="btn secondary" type="button" data-tr="close">Close</button></div>`);
@@ -394,6 +489,7 @@ async function menu() {
   dialog(`<h2 tabindex="-1">This trial</h2>${mine ? '' : `<p>${esc(firstName(st.starter_name) || 'The person who started it')} moves the clock.</p>`}
     <h3>People</h3><ul class="tr-people" id="tr-people"><li>Reading the team…</li></ul>
     ${me?.admin ? `<h3>Act as a teammate</h3><p class="tr-quiet">See the trial as they do and do their steps; changes in the trial are saved under their name. Next stays yours. Only admins see this.</p><ul class="tr-people" id="tr-as"><li>Reading the team…</li></ul>` : ''}
+    <p class="tr-onphone"><button class="btn secondary" type="button" data-tr="challenges">Challenges</button></p>
     ${mine ? `<h3>Start over or end</h3><p class="tr-quiet">Start over begins a new trial at the week you pick. Ending clears the trial's copy; what people suggested is kept.</p>
       <div class="tr-dacts"><button class="btn secondary" type="button" data-tr="over">Start over</button><button class="btn secondary" type="button" data-tr="end">End the trial</button></div>` : ''}
     <div class="tr-dacts"><button class="btn secondary" type="button" data-tr="close">Close</button><button type="button" class="tr-link" data-tr="signout">Sign out</button></div>`);
@@ -419,10 +515,11 @@ async function asList() {
 }
 async function actAs(b) {
   b.disabled = true; b.textContent = 'Switching…';
+  if (redirect) await leaveSeat();
   const { data, error } = await api.rpc('act_as', { p_advocate: b.dataset.id });
   if (error) { b.disabled = false; b.textContent = 'Act as'; return toast(error.message); }
   setActing(data?.id ? { id: data.id, name: data.name } : null);
-  location.reload();   // every screen reads the trial again, as them
+  reopen();   // every screen reads the trial again, as them
 }
 
 async function addPerson(b) {
@@ -461,14 +558,16 @@ async function onDialog(e) {
   else if (k === 'reload') location.reload();
   else if (k === 'add') addPerson(b);
   else if (k === 'actas') actAs(b);
-  else if (k === 'asme') { setActing(null); location.reload(); }
+  else if (k === 'asme') backToMe(b);
+  else if (k === 'challenges') challenges();
   else if (k === 'signout') sb.auth.signOut().finally(() => location.reload());
   else if (k === 'go') { dlg.close(); move('next', `Moving to ${WEEKS.find(x => x.n === st.week + 1)?.name || 'the next week'}…`); }
-  else if (k === 'over') { setDialog(`<h2 tabindex="-1">Start over</h2><form id="tr-start" class="tr-form">${weekPicker()}
+  else if (k === 'over') { setDialog(`<h2 tabindex="-1">Start over</h2><form id="tr-start" class="tr-form">${weekPicker()}${whoPicker()}
       <p class="tr-quiet">This trial ends and its copy is cleared. ${HOW}</p>
       <div class="tr-dacts"><button class="btn primary" type="submit">Start over</button><button class="btn secondary" type="button" data-tr="close">Keep this trial</button></div>
       <p class="tr-msg" role="status" aria-live="polite"></p></form>`);
-    dlg.querySelector('#tr-start').onsubmit = ev => { ev.preventDefault(); startTrial(+ev.target.querySelector('input:checked').value, ev.target); }; }
+    dlg.querySelector('#tr-start').onsubmit = ev => { ev.preventDefault(); startTrial(+ev.target.querySelector('input:checked').value, ev.target); };
+    fillWho(dlg); }
   else if (k === 'end') setDialog(`<h2 tabindex="-1">End the trial?</h2><p>Everyone in it goes back to the start page, and its practice testimony Docs go to the trash. What people suggested is kept.</p>
       <div class="tr-dacts"><button class="btn primary" type="button" data-tr="endyes">End the trial</button><button class="btn secondary" type="button" data-tr="close">Keep going</button></div>`);
   else if (k === 'endyes') { b.disabled = true; b.textContent = 'Ending…'; const { error } = await api.rpc('end_trial'); if (error) { b.disabled = false; b.textContent = 'End the trial'; return toast(error.message); } location.reload(); }
@@ -504,9 +603,11 @@ async function boot() {
     if (!me.trial) return startScreen();
     st = me.trial;
     await enter();
+    const note = sessionStorage.getItem('tr-note'); if (note) { sessionStorage.removeItem('tr-note'); toast(note); }
     const dn = sessionStorage.getItem('tr-drafts-note'); if (dn) { sessionStorage.removeItem('tr-drafts-note'); setTimeout(() => toast(`Testimony drafts were not made: ${dn}`), 1500); }
   } catch (e) {
     console.error(e);
+    if (!document.getElementById('app')) return toast(`We could not open the trial: ${e?.message || e}. Reload the page to try again.`);
     door(`<h1 tabindex="-1">We could not open the trial</h1><p>${esc(e?.message || e)}</p><button class="btn primary" type="button" onclick="location.reload()">Try again</button>`);
   }
 }
