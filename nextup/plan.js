@@ -164,6 +164,8 @@ let outs = [], told = ''; const hush = is => { if (is) APP.verbs.hush(); }, back
 const undoable = (say, rows, to = null) => { const e = M.commit({ kind: 'plan', say, on: `plan:${rows.map(idOf).join()}`, back: async () => {
   const l = rows.filter(to ? gone : r => !picked(r) && !gone(r)), one = rows.length === 1 && rows[0]; if (month !== rows[0].month) { month = rows[0].month; settle(); } if (to) pos = STAGES.findIndex(s => s.key === stageOf(one)); l.forEach(r => { r.removed_at = to; }); await Promise.all(l.map(r => send(r, { removed_at: to }))); setTimeout(() => { const a = document.activeElement; if (!a || a === document.body) focusOn(one ? ['planpick', idOf(one)] : null); if (one) land(idOf(one)); }, 30);
 } }); if (!to) outs.push({ e, rows }); APP.undoLine(e); APP.say(APP.phone.matches ? say : `${say}. To undo, press ${/Mac/.test(navigator.platform) ? 'Command' : 'Control'} Z`); return e; };
+/** by its name: after two in a row the line says which one its Undo brings back */
+const outOf = r => `Taken out: ${brief(cardOf(r).title)}`;
 function takeOut(rows, say, at = new Date().toISOString()) {
   rows.forEach(r => { r.removed_at = at; if (r.idea_id) stay.add(r.idea_id); if (how === idOf(r)) how = null; }); const e = undoable(say, rows);
   rows.forEach(r => send(r, { removed_at: at }).catch(x => { M.forget(e); failed(x); }));
@@ -274,7 +276,7 @@ document.addEventListener('scroll', ev => { if (ev.target.classList?.contains('p
 const top = () => { [box('.pl'), box('.pl-list')].forEach(x => { if (x) x.scrollTop = 0; }); };
 Object.assign(APP.verbs, {
   planpick: id => { if (offline()) return; const r = rowOf(id), i = idea(id);
-    if (picked(r)) return steady(['planpick', id], () => takeOut([r], 'Taken out of your plan'));
+    if (picked(r)) return steady(['planpick', id], () => takeOut([r], outOf(r)));
     const n = r || newRow({ idea_id: i.id }); if (!r) plan.rows.push(n); n.removed_at = null; steady(['planpick', id], () => {}); pop(id); land(id); send(n, { removed_at: null }).then(backIn, failed); backIn(); },
   planforget: id => { if (offline()) return; const r = rowOf(id), at = r?.removed_at; if (!at) return; r.removed_at = REMOVED; const e = undoable(`“${brief(r.own_title)}” is deleted`, [r], at);      // by its words, so that it is not taken for the next one that is added
     show(); focusOn(['planown']); send(r, { removed_at: REMOVED }).catch(x => { M.forget(e); failed(x); }); },
@@ -295,7 +297,7 @@ Object.assign(APP.verbs, {
   plansee: () => { flushAll(); paper = false; if ($('#undo').hidden) document.body.style.removeProperty('--said'); APP.draw(); APP.leaf('myplan'); },
   planpeek: () => { const s = box('.pl-side'), c = box('.pl'); c.scrollTo({ top: s.offsetTop - 8, behavior: APP.calm.matches ? 'auto' : 'smooth' }); $('button', s).focus({ preventScroll: true }); },
   // In the panel the next one down takes the keyboard, so that several can be taken out one after another.
-  plandrop: id => { if (offline()) return; const r = rowOf(id); if (!picked(r)) return; const i = $$('#leaf .pl-x').findIndex(x => x.dataset.a === id); takeOut([r], 'Taken out of your plan'); show(); const l = $$('#leaf .pl-x'); const to = l[Math.min(i, l.length - 1)]; (to || $('#leaf-title')).focus({ preventScroll: true }); room(); to?.closest('li').scrollIntoView({ block: 'nearest' }); },
+  plandrop: id => { if (offline()) return; const r = rowOf(id); if (!picked(r)) return; const i = $$('#leaf .pl-x').findIndex(x => x.dataset.a === id); takeOut([r], outOf(r)); show(); const l = $$('#leaf .pl-x'); const to = l[Math.min(i, l.length - 1)]; (to || $('#leaf-title')).focus({ preventScroll: true }); room(); to?.closest('li').scrollIntoView({ block: 'nearest' }); },
   planclear: () => { if (offline()) return; const l = live(); if (!l.length) return; takeOut(l, `${name()} is cleared`, clearing()); show(); if (APP.phone.matches) top();      // the page is short now, and Bring back stands at its top
     // on the smallest phones the Undo line would lie over it: the page goes up by that much
     const x = APP.phone.matches && $$('#v-plan [data-do=planback]').find(e => e.offsetParent), line = $('#undo').getBoundingClientRect(), over = x && line.height ? x.getBoundingClientRect().bottom + 8 - line.top : 0; if (over > 0) box('.pl').scrollTop += over;
