@@ -10,6 +10,7 @@ import * as time from './time.js';
 import { DEMO } from '../staff6/data.js';
 import { plans, dates, typed, mine, saveMine } from './keep.js';
 import { hasPlan } from './can.js';
+import * as people from './signups.js';      // the third choice in the switch; fetched whenever this file is, and never without it
 const { esc, does, line } = K;
 
 /** The one switch, with DEMO at the head of plan.js, which fetches this file: the practice copy only, until the table for dates exists. It turns on for the real tracker once that does, with
@@ -36,7 +37,7 @@ export const among = (l, pick) => !on ? [] : (l || []).filter(d => d.pick_id ===
 let rows = [], changes = 0;
 /** a number that goes up each time a date is added, changed, removed or put back, or a pick is taken out or put back (plan.js says so with touch), so that another page can tell that its copy is old */
 export const stamp = () => changes, touch = () => { changes++; };
-export const load = async () => { if (on) rows = await dates.read(); };
+export const load = async () => { if (!on) return; rows = await dates.read(); await people.load(); };
 /** A person's own dates from one day to another, both included ('YYYY-MM-DD'), for any page: it reads for itself. Only dates of picks that are still picked.
  *  Each: { id, on, from, to, place, title, stage } where stage is 'g', 'r' or 'e' (STAGES' keys in plan.js). */
 export async function datesBetween(from, to) {
@@ -50,13 +51,13 @@ export async function datesBetween(from, to) {
 
 // ---------- the page it is part of ----------
 // plan.js says which month is open and what is picked in it: [{ id: the pick's row, title, stage }], in the order of the stages.
-let page = null; export const setup = x => { page = x; };
+let page = null; export const setup = x => { page = x; people.setup({ show: x.show, titles: m => [...x.titles(m), ...x.picks().map(p => p.title)], coming: from => datesBetween(from, '9999-12-31') }); };
 const picks = () => page.picks(), pickOf = id => picks().find(p => p.id === id), of = id => among(rows, id), ofMonth = () => picks().flatMap(p => of(p.id).map(d => ({ ...d, pick: p }))).sort(inOrder);
-export const view = () => on && mine().planView === 'cal' ? 'cal' : 'list';
-export const toList = () => { if (view() === 'cal') { delete mine().planView; saveMine(); } };
+export const view = () => on && ['cal', 'people'].includes(mine().planView) ? mine().planView : 'list';
+export const toList = () => { if (view() !== 'list') { delete mine().planView; saveMine(); } };
 const opened = new Set(); let ask = null, err = null;      // opened: days that show all they have. ask: the empty day that was pressed. err: what is wrong in the form, { field, text }
 /** another month, or another person */
-export const settle = () => { opened.clear(); ask = err = null; };
+export const settle = () => { opened.clear(); ask = err = null; people.settle(); };
 /** an own idea that was worded anew is a new pick: its dates go with it */
 export const carry = (from, to) => { const l = rows.filter(d => d.pick_id === from); if (l.length) touch(); l.forEach(d => { d.pick_id = to; dates.save({ ...d }, { pick_id: to }); }); return l.length; };      // how many, so that the page is drawn again
 
@@ -85,7 +86,7 @@ export function under(id) {
 export const said = id => among(rows, id).map(d => `<span class="pld-said">${esc(words(d))}</span>`).join('');
 /** the words of each date of a pick, for paper and for the copied text */
 export const onDays = id => among(rows, id).map(words);
-export const toggle = () => !on ? '' : `<div class="pld-switch" role="group" aria-label="Show the month as">${[['list', 'List'], ['cal', 'Calendar']].map(([k, t]) => `<button type="button" ${does('planview', k)} aria-pressed="${view() === k}">${t}</button>`).join('')}</div>`;
+export const toggle = () => !on ? '' : `<div class="pld-switch" role="group" aria-label="Show the month as">${[['list', 'List'], ['cal', 'Calendar'], ['people', 'People']].map(([k, t]) => `<button type="button" ${does('planview', k)} aria-pressed="${view() === k}">${t}</button>`).join('')}</div>`;
 
 // ---------- the calendar ----------
 const tone = p => STAGE[p.stage][0];
@@ -95,6 +96,7 @@ function asking(day) {
   return `<div class="pld-ask" role="group" aria-labelledby="pld-q"><b id="pld-q" tabindex="-1">${l.length ? `What are you doing on ${dayName(day)}?` : `Nothing is picked for ${monthName(day)} yet.`}</b>${l.length ? `<div class="pld-choose">${l.map(p => `<button type="button" class="${tone(p)}" ${does('planchoose', p.id, day)}>${esc(p.title)}</button>`).join('')}</div>` : ''}<div class="pld-acts">${l.length ? '' : `<button type="button" class="btn main small" ${does('planview', 'list')}>Choose in the list</button>`}<button type="button" class="link" ${does('planaskx')}>Cancel</button></div></div>`;
 }
 export function calendar(must) {
+  if (view() === 'people') return people.screen(must);
   const month = page.month(), name = monthName(month), phone = APP.phone.matches, all = ofMonth(), today = time.ymd(time.now()), n = lengthOf(month), lead = weekday(month), days = Array.from({ length: n }, (_, i) => `${month.slice(0, 8)}${two(i + 1)}`);
   const f = form() && pickOf(form().pick) && openFor(form().pick), fd = f && (f.id ? rows.find(r => r.id === f.id).on : f.day);
   const anyday = picks().filter(p => !of(p.id).length), inAny = f && !f.id && !f.day && anyday.some(p => p.id === f.pick);
@@ -128,7 +130,7 @@ const save = async (r, change) => { Object.assign(r, change); touch(); try { awa
 const back = f => [f.id ? sel('plandate', f.pick, f.id) : null, f.day ? sel('planday', f.day) : null, sel('plandate', f.pick)].filter(Boolean);
 
 if (on) Object.assign(APP.verbs, {
-  planview: k => { if (k === 'cal') { mine().planView = 'cal'; saveMine(); } else toList(); settle(); page.show(); [document.querySelector('#v-plan .pl'), find('.pl-list')].forEach(x => { if (x) x.scrollTop = 0; }); focus(sel('planview', k)); },
+  planview: k => { if (k === 'list') toList(); else { mine().planView = k; saveMine(); } settle(); page.show(); [document.querySelector('#v-plan .pl'), find('.pl-list')].forEach(x => { if (x) x.scrollTop = 0; }); focus(sel('planview', k)); },
   plandate: (pick, id) => { const f = form(); ask = null; if (f && f.pick === pick && (f.id || '') === (id || '') && !f.day) return APP.verbs.plandatecancel(); setForm({ pick, id: id || null }); page.show(); enter('on'); },
   // from another page: the month of this date, and the date open to be changed
   planat: async id => { try { if (!rows.some(r => r.id === id)) await load(); } catch (x) { return APP.trouble(x); } const r = rows.find(x => x.id === id && !x.removed_at); if (!r) return;
@@ -160,7 +162,7 @@ if (on) {
   const keep = ev => { if (ev.target.dataset?.plan !== 'pld') return; const f = form(); if (f) typed(key(f), JSON.stringify(read())); };
   document.addEventListener('input', keep); document.addEventListener('change', keep);
   document.addEventListener('keydown', ev => {
-    if (ev.isComposing || !ev.target.closest?.('.pld-form, .pld-ask')) return;
+    if (ev.isComposing || !ev.target.closest?.('.pld-form:not(.pls-form), .pld-ask')) return;
     if (ev.key === 'Escape') { ev.preventDefault(); APP.verbs[ev.target.closest('.pld-ask') ? 'planaskx' : 'plandatecancel'](); }
     else if (ev.key === 'Enter' && ev.target.dataset?.plan === 'pld') { ev.preventDefault(); APP.verbs.plandatesave(); }
   });

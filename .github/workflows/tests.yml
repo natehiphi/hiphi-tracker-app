@@ -323,6 +323,9 @@ jobs:
       - name: "Next Up: dates on the picks in My Plan, the month as a calendar, and Week beside the hearings; the real tracker has none of it yet (R-443)"
         if: ${{ !cancelled() && matrix.shard == 4 }}
         run: python3 tests/nextup_plan_dates.py http://127.0.0.1:8833
+      - name: "Next Up: the people a coordinator signs up in My Plan, each once, on that screen and nowhere else; the real tracker has none of it yet (R-443)"
+        if: ${{ !cancelled() && matrix.shard == 7 }}
+        run: python3 tests/nextup_signups.py http://127.0.0.1:8833
       - name: "Next Up: positions to publish, in the practice copy and against the fake database (R-438)"
         if: ${{ !cancelled() && matrix.shard == 1 }}
         run: python3 tests/nextup_positions.py http://127.0.0.1:8833
