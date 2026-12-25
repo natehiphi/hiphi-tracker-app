@@ -52,7 +52,7 @@ function bill(h, n, one) {
 
 // ---------- the page ----------
 function clock(h) {
-  if (h.at > M.now()) return `Starts in ${M.left(h.at).replace(/ left$/, '')}`;
+  const d = M.dayOf(h.at); if (h.at > M.now()) return d < 1 ? `Starts in ${M.left(h.at).replace(/ left$/, '')}` : d === 1 ? 'Tomorrow' : `In ${d} days`;
   return M.now() - h.at < 3 ? `It began at ${M.time(h.at)}` : `It was ${M.day(h.at)}`;
 }
 const gone = (title, words, button) => `<div class="pg-lost"><h1 class="d">${esc(title)}</h1>${words ? `<p>${esc(words)}</p>` : ''}${button}</div>`;

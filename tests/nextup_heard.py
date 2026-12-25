@@ -27,7 +27,7 @@ with sync_playwright() as p:
             b = pg.locator('#leaf [data-do=athearing]'); ok(b.count() == 1 and b.bounding_box()['height'] >= 44, f'{tag}: the panel of tomorrow\'s hearing has "At the hearing"')
             b.click(); pg.wait_for_timeout(800); s = text(pg)
             ok(pg.url.endswith('#hearing/' + hid) and pg.locator('#v-hearing').is_visible() and not pg.locator('#v-lost').is_visible(), f'{tag}: it has its own address', pg.url)
-            ok('Tue 17 March, 2:00 PM' in s and 'Room 325' in s and 'Judiciary' in s and 'Starts in' in s and 'Watch on YouTube' in s, f'{tag}: time, clock, room, committee, YouTube', s[:200])
+            ok('Tue 17 March, 2:00 PM' in s and 'Room 325' in s and 'Judiciary' in s and 'Tomorrow' in s and 'Watch on YouTube' in s, f'{tag}: time, clock, room, committee, YouTube', s[:200])
             ok('We support it' in s and 'Talking points' in s and 'Where members stand' in s and 'What did you hear?' in s, f'{tag}: side, talking points, stands and the box', s[:400])
             ok(pg.evaluate("document.querySelector('#v-hearing .pg').scrollWidth <= document.querySelector('#v-hearing .pg').clientWidth + 1"), f'{tag}: no sideways scroll')
             if size[0] < 1000:
