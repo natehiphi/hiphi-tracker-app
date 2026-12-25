@@ -11,6 +11,19 @@
 <link rel="apple-touch-icon" href="pub/icon-180.png">
 <meta name="apple-mobile-web-app-title" content="Next Up">
 <meta name="theme-color" content="#ffffff">
+<!-- Everything the first screen needs is asked for at once (R-438, 24 Dec 2026). Left to itself the browser finds a file only once the one that imports it has arrived, and the sample
+     data or the sign-in library only after all of them: on a slow phone that was seconds of "Getting your bills". A name missing or out of date here costs time, never a feature;
+     tests/nextup_first_load_test.mjs says which one. Before the stylesheets, because a script after them would wait for them. -->
+<script>
+(function () {
+  function ask(rel, href, more) { var l = document.createElement('link'); l.rel = rel; l.crossOrigin = 'anonymous'; for (var k in more) l.setAttribute(k, more[k]); l.href = href; document.head.appendChild(l); }
+  // the practice copy (tested as DEMO in staff6/data.js): the same address and version as its demoInit() asks for
+  if (new URLSearchParams(location.search).has('demo')) return ask('preload', 'demo/snapshot.json?v=20261223a', { as: 'fetch', fetchpriority: 'low' });
+  // the real tracker: the library that signs in and reads, and its own parts (the list of track.html)
+  ['@supabase/supabase-js@2.117.2', '@supabase/postgrest-js@2.117.2', '@supabase/auth-js@2.117.2', '@supabase/realtime-js@2.117.2', '@supabase/storage-js@2.117.2', '@supabase/functions-js@2.117.2',
+    '@supabase/phoenix@0.4.5', 'tslib@2.8.1', 'iceberg-js@0.8.1'].forEach(function (p) { ask('modulepreload', 'https://cdn.jsdelivr.net/npm/' + p + '/+esm'); });
+})();
+</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Commissioner:wght,FLAR,VOLM@400..800,0..100,0..100&display=swap">
@@ -27,6 +40,47 @@
 <link rel="stylesheet" href="nextup/letters.css">
 <link rel="stylesheet" href="nextup/plan.css">
 <link rel="stylesheet" href="nextup/more.css">
+<link rel="modulepreload" href="nextup/main.js">
+<link rel="modulepreload" href="staff6/errlog.js">
+<link rel="modulepreload" href="staff6/data.js">
+<link rel="modulepreload" href="nextup/app.js">
+<link rel="modulepreload" href="nextup/m.js">
+<link rel="modulepreload" href="nextup/live.js">
+<link rel="modulepreload" href="nextup/signin.js">
+<link rel="modulepreload" href="nextup/practice.js">
+<link rel="modulepreload" href="nextup/keep.js">
+<link rel="modulepreload" href="nextup/next.js">
+<link rel="modulepreload" href="nextup/places.js">
+<link rel="modulepreload" href="nextup/other.js">
+<link rel="modulepreload" href="nextup/me.js">
+<link rel="modulepreload" href="nextup/page.js">
+<link rel="modulepreload" href="nextup/week.js">
+<link rel="modulepreload" href="nextup/ahead.js">
+<link rel="modulepreload" href="nextup/bills.js">
+<link rel="modulepreload" href="nextup/people.js">
+<link rel="modulepreload" href="nextup/billpage.js">
+<link rel="modulepreload" href="nextup/issue.js">
+<link rel="modulepreload" href="nextup/letters.js">
+<link rel="modulepreload" href="nextup/plan.js">
+<link rel="modulepreload" href="nextup/theirs.js">
+<link rel="modulepreload" href="nextup/sort.js">
+<link rel="modulepreload" href="nextup/alerts.js">
+<link rel="modulepreload" href="nextup/help.js">
+<link rel="modulepreload" href="nextup/search.js">
+<link rel="modulepreload" href="stops.js">
+<link rel="modulepreload" href="nextup/act.js">
+<link rel="modulepreload" href="nextup/kit.js">
+<link rel="modulepreload" href="nextup/links.js">
+<link rel="modulepreload" href="nextup/can.js">
+<link rel="modulepreload" href="staff6/model.js">
+<link rel="modulepreload" href="nextup/time.js">
+<link rel="modulepreload" href="nextup/build.js">
+<link rel="modulepreload" href="nextup/reach.js">
+<link rel="modulepreload" href="nextup/road.js">
+<link rel="modulepreload" href="nextup/fetched.js">
+<link rel="modulepreload" href="nextup/happened.js">
+<link rel="modulepreload" href="staff6/suggest_issue.js">
+<link rel="modulepreload" href="nextup/find.js">
 </head>
 <body>
 <div id="page">
