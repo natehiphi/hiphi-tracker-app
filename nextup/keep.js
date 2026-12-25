@@ -84,7 +84,7 @@ const real = {
   },
 };
 export const plans = DEMO ? practice : real;
-// The same for dates, in the table plan_dates (docs/requests/R-443-dates.sql in the backend repo: written, and not there yet, so can.planDates is off). It calls the day `day` and the hours `starts` and
+// The same for dates, in the table plan_dates (migration 223 in the backend repo). It calls the day `day` and the hours `starts` and
 // `ends`, a clock time or nothing. Whose a date is and its month are set once; the database checks both against the pick it is on.
 const DATE = 'id,pick_id,day,starts,ends,place,removed_at,created_at,updated_at', dated = new Set(), hm = t => (t || '').slice(0, 5);      // dated: the dates known to be in the database
 const fromTable = r => { const { day, starts, ends, ...x } = r; return { ...x, on: day, from: hm(starts), to: hm(ends) }; };

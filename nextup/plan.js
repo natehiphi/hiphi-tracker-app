@@ -14,7 +14,7 @@ import { can, planners } from './can.js';
 import { nameOfId } from './build.js';
 const { esc, does, line } = K, $ = (s, r) => (r || document).querySelector(s), $$ = (s, r) => [...(r || document).querySelectorAll(s)];
 
-// Dates on picks and the month as a calendar are plan-dates.js. It is fetched where can.planDates is on, which is the practice copy alone, and after the first screen: until its table exists the real tracker neither asks for it
+// Dates on picks and the month as a calendar are plan-dates.js. It is fetched where can.planDates is on, and after the first screen: with the switch off nothing asks for it
 // nor changes. (When it is turned on for everybody: a plain import here, and its name on nextup.html's list.) Until it is here, or when it does not come, D is these and says nothing.
 const none = () => '', NONE = { stamp: () => 0, touch() {}, load: async () => {}, datesBetween: async () => [], among: () => [], words: none, setup() {}, view: () => 'list', toList() {}, settle() {}, renamed() {}, retry() {}, carry: (a, b) => { if (can.planDates) { (mine().planCarry ||= []).push([a, b]); saveMine(); } return 0; }, under: none, said: none, onDays: () => [], toggle: none };
 export let D = NONE; const datesIn = !can.planDates ? null : import('./plan-dates.js').then(m => { D = m; D.setup(forDates); if (APP.view === 'week' || APP.view === 'plan') APP.redraw(); }).catch(e => console.warn('plan dates:', e?.message || e));

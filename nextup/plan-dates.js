@@ -13,9 +13,9 @@ import { S } from '../staff6/data.js';
 import * as people from './signups.js';      // the third choice in the switch; fetched whenever this file is, and never without it
 const { esc, does, line } = K;
 
-/** The one switch is can.planDates, which plan.js asks before it fetches this file: the practice copy only, until the table for dates exists. keep.js knows how to read and save it already. */
+/** The one switch is can.planDates, which plan.js asks before it fetches this file: on the real tracker too since 25 Dec 2026 (plan_dates, migration 223). Only for somebody who has a plan: nobody else's page asks for a date. */
 export const on = can.planDates;
-// Its own sheet, asked for only when the switch is on, so that the real tracker gets nothing new.
+// Its own sheet, asked for only when the switch is on.
 if (on) document.head.append(Object.assign(document.createElement('link'), { rel: 'stylesheet', href: new URL('plan-dates.css', import.meta.url).href }));
 
 // ---------- words ----------

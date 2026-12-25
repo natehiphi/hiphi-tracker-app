@@ -1,7 +1,7 @@
 # My Plan's dates and calendar (R-443), on the practice copy as the made-up coordinator (?demo=1&as=CC), where the clock is 16 March 2026 and the plan opens on April.
 # It proves that a date keeps its day and hours (also in a browser in another time zone), that it goes and comes back with its pick, that the list, the calendar, the panel,
-# the copied text, paper and an admin's view say the same, and that the real tracker has nothing of it. The live tests turn the switch on, for the test alone, against a stand-in
-# for the table: a lost connection never loses a date or makes it twice. One browser at a time.
+# the copied text, paper and an admin's view say the same, and that on the real tracker only somebody with a plan has any of it. The live tests save to a stand-in for the table:
+# a lost connection never loses a date or makes it twice. One browser at a time.
 #   python3 tests/nextup_plan_dates.py [base] [--only=a,b]      base defaults to http://127.0.0.1:8833
 import sys, re, time, types, pathlib
 HERE = pathlib.Path(__file__).resolve().parent; sys.path.insert(0, str(HERE))
@@ -286,24 +286,24 @@ def week_weekend(p):
 
 @test
 def real(p):
-    """the real tracker's path: none of it, and no table of dates is asked for"""
+    """the real tracker: somebody with no plan sees none of it and no date is asked for, admin or not; somebody with a plan has dates and the calendar, and nothing of what is still off (the people they sign up)"""
     for size in (WIDE, PHONE):
-        db = P.Tables(picks=[dict(idea='G3', amount='two')]); asked = []
-        t = P.Live(p, db, size); pg = t.pg; tag = f'real {size[0]}'; pg.on('request', lambda r: asked.append(r.url)); t.again(); t.pick('G1')
-        ok(not pg.locator('#v-plan [data-do=plandate], #v-plan .pld-switch, #v-plan [data-do=planview]').count() and 'Add a date' not in t.text('#v-plan') and 'Calendar' not in t.text('#v-plan'), f'{tag}: no Add a date and no Calendar switch')
-        ok(not [u for u in asked if re.search(r'plan_dates|/rest/v1/[a-z_]*date|plan-dates', u)] and not [x['path'] for x in t.rec.reads if 'date' in x['path'].rsplit('/', 1)[-1]], f'{tag}: no dates table and no sheet of its own is asked for', [u for u in asked if 'date' in u])
-        pg.evaluate("window.__nextup.APP.go('week')"); pg.wait_for_timeout(500); ok(not pg.locator('#v-week .wk-mine, #v-week .wk-end').count(), f'{tag}: Week as before'); pg.evaluate("window.__nextup.APP.go('plan')"); pg.wait_for_timeout(300)
-        t.press('#v-plan [data-do=plansee]:visible', 600); ok(not pg.locator('#leaf .pld-said').count() and not pg.locator('#pl-paper em').count(), f'{tag}: none in the panel or on paper')
-        t.done(tag)
+        for admin in (True, False):
+            db = P.Tables(marked=False, admin=admin); t = P.Live(p, db, size); pg = t.pg; tag = f'real {size[0]} no plan{" admin" if admin else ""}'
+            for v in ('week', 'plan', 'nextup'): pg.evaluate(f"window.__nextup.APP.go('{v}')"); pg.wait_for_timeout(400); ok(not pg.locator('.wk-mine, .wk-end, .pld-switch, [data-do=plandate], [data-do=planview]').count(), f'{tag}: nothing of it on {v}')
+            r = [x['path'] for x in t.rec.reads if '/plan_' in x['path']]; ok(t.rec.reads and not r, f'{tag}: no plan and no date is asked for', r); t.done(tag)
+        db = Days(picks=[dict(idea='G3', amount='two')]); asked = []; t = Real(p, db, size); pg = t.pg; tag = f'real {size[0]}'; pg.on('request', lambda r: asked.append(r.url)); t.again()
+        ok(t.pg.locator('#v-plan [data-do=planview]').count() and 'Add a date' in t.text('#v-plan'), f'{tag}: Add a date, and the switch to the calendar')
+        ok(not pg.locator('#v-plan [data-do=planview][data-a=people], #v-plan [data-do=signadd]').count() and 'People' not in t.text('#v-plan .pld-switch') and not [u for u in asked if re.search(r'/rest/v1/[a-z_]*sign_?up', u)], f'{tag}: no list of people, and none is asked for', t.text('#v-plan .pld-switch')); t.done(tag)
 
-# ---------- the real tracker's path, with the switch turned on for the test: on the real tracker it is off until the table is there ----------
+# ---------- the real tracker's path, on a stand-in for the table ----------
 import json, uuid, datetime
 from urllib.parse import urlparse, parse_qs
 MAY_ADD, MAY_CHANGE = {'id', 'pick_id', 'advocate_id', 'month', 'day', 'starts', 'ends', 'place', 'removed_at'}, {'pick_id', 'day', 'starts', 'ends', 'place', 'removed_at'}
 class Days(P.Tables):
-    """plan_dates as docs/requests/R-443-dates.sql has it (backend repo): which column may be written, whose date it is, and that it is on that person's pick, inside its month. put: every write that arrived.
+    """plan_dates as migration 223 has it (backend repo): which column may be written, whose date it is, and that it is on that person's pick, inside its month. put: every write that arrived.
     odd: a word for the next writes, one each: 'lost' (saved, but the answer never came), 'away' (it never arrived), 'out' (the sign-in ran out). blind: reading does not work either"""
-    def __init__(self, days=(), **k): super().__init__(**k); self.first, self.put, self.odd, self.blind, self.ahead, self.swap = list(days), [], [], False, 0, [('planDates: DEMO', 'planDates: true')]
+    def __init__(self, days=(), **k): super().__init__(**k); self.first, self.put, self.odd, self.blind, self.ahead, self.swap = list(days), [], [], False, 0, []
     def setup(self, rec): super().setup(rec); rec.data['plan_dates'] = self.days = [self.day(**d) for d in self.first]
     def now(self, more=0): return datetime.datetime.utcfromtimestamp(time.time() + self.ahead + more).isoformat() + '+00:00'      # by the page's clock, which stands in March
     def day(self, idea, on, starts=None, ends=None, place='', who=None, **k):

@@ -21,7 +21,7 @@ export const can = {
   plan: true,       // My Plan, a coordinator's own plan for the month (R-443; on the real tracker since 24 Dec 2026, Nate's yes). Off: no link in the menu, and #plan opens Next Up
   positions: DEMO,  // whoever may approve publishes a changed position from here, or sends it back (R-438; needs sql/04_publish_position.sql, held, and one try on the real tracker). Off: no word of it anywhere
   starts: true,     // how many testimonies and emails people start on the public page, and how many they send (R-414; act_starts_weekly, 208; on the real tracker since 24 Dec 2026, Nate's yes). Off: no row under More
-  planDates: DEMO,  // dates on the picks in My Plan, the month as a calendar, and Week beside the hearings (R-443; needs the table plan_dates). Off: neither its file nor its table is asked for
+  planDates: true,  // dates on the picks in My Plan, the month as a calendar, and Week beside the hearings (R-443; plan_dates, 223; on the real tracker since 25 Dec 2026, Nate's yes). Off: neither its file nor its table is asked for
   signups: DEMO,    // the people a coordinator signed up, in My Plan (R-443; needs its table, and what a lawyer says of the card). Off: no word of it
   theirPlans: DEMO, // an admin reads the coordinators' plans (R-443). Off: nothing under More, and no word of it on the coordinator's own page
 };
