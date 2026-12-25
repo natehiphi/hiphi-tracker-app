@@ -107,7 +107,7 @@ class Fake:
       return route.fulfill(status=404, headers=h, body='{}')
     route.fulfill(status=404, headers=h, body='{}')
 
-def open_page(b, fake, w=1440, h=900, hash_=''):
+def open_page(b, fake, w=1440, h=900, hash_='?app=v6'):   # the old screens; Next Up in a trial is tests/trial_nextup.py
   mobile = w < 768
   ctx = b.new_context(viewport={'width': w, 'height': h}, is_mobile=mobile, has_touch=mobile, reduced_motion='reduce')
   live = []
