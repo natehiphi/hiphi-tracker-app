@@ -4,7 +4,7 @@
 #   python3 tests/nextup_connect.py [base] [--only=name,name]     base defaults to http://127.0.0.1:8833
 import sys, pathlib, datetime
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
-import nextup_live as L; L.TRY = True      # nextup.html?try=1, until each has been tried once with a real sign-in (nextup/can.js)
+import nextup_live as L
 from nextup_live import sync_playwright, Page, ok, quiet, lead, by, fresh, hearing, draft, after, key, plain, res, ONLY, ISO, MARCH
 T = {}
 def test(f): T[f.__name__] = f; return f
@@ -30,17 +30,6 @@ class P(Page):
         def h(r): return r.fulfill(status=status, content_type='application/json', headers={'access-control-allow-origin': '*'}, body='{"message":"no answer"}') if r.request.method == method else r.fallback()
         self._h = (REST + what, h); self.pg.route(*self._h)
     def mend(self): self.pg.unroute(self._h[0])
-
-# ---------- before the try: the team's own page ----------
-@test
-def off_as_before(p):
-    """without ?try=1 nothing of this is offered, and the old way still works: a lead is handed over whole"""
-    L.TRY = False
-    try:
-        t = P(p, two); b = t.x; kv, pt = by(t.rec, 'KV')['id'], by(t.rec, 'PH')['id']; t.leaf(b); t.press('#leaf [data-key=lead]', 400); ok(not t.pg.locator('#leaf .p-second').count(), 'off: no second lead is offered'); pick(t, 'Patti'); ok(t.leads(b) == [pt], 'off: the lead is handed over whole', [t.said(), t.leads(b)])
-        t.leaf(b); ok(not t.pg.locator('#leaf .p-inwho, #leaf [data-do=theday], #leaf [data-do=promiseday]').count() and t.text('#leaf .p-talk').startswith('You talked with'), 'off: a note is yours, and no day is asked for', [t.text('#leaf .p-talk'), t.pg.locator('#leaf .p-inwho').count()]); t.done('off')
-        t = P(p, shared); b, d = t.x; write(t); ok(not d.get('held_by') and not t.rec.rpc_calls('set_letter_holder'), 'off: opening testimony says nothing to the tracker', t.rec.rpc_calls('set_letter_holder')); ok(not alerts_page(t).count() and 'Alerts' in t.text('#leaf'), 'off: no choice of bills under Alerts', t.text('#leaf')[:200]); t.done('off, testimony')
-    finally: L.TRY = True
 
 # ---------- several leads (213) ----------
 def two(rec): quiet(rec); b = fresh(rec); lead(rec, b, by(rec, 'KV')['id']); hearing(rec, b); return b
@@ -251,7 +240,7 @@ def sent_while_open(p):
     t = P(p, shared); b, d = t.x; kv = by(t.rec, 'KV')['id']; d.update(held_by=kv, held_at=after(minutes=-2)); t.pg.locator('#v-next-up .open .acts .btn.second').first.click(); t.pg.wait_for_timeout(1300)
     ok(d['status'] == 'draft' and d['held_by'] == kv and 'Kevin has this testimony' in t.said() and not t.rec.rpc_calls('testimony_transition'), 'sent while Kevin has it: nothing is sent, and the line names Kevin', [t.said(), d['status']]); print('   ', t.said()); t.done('sent while open')
 
-GROUPS = [['off_as_before', 'leads_together', 'lead_swapped', 'lead_save_fails'], ['lead_somebody_first', 'bill_handed_over', 'begun_is_mine', 'begun_undone'], ['begun_by_somebody_first', 'begun_at_the_same_moment', 'begin_fails', 'given_to_a_person'], ['with_who_holds_it', 'alerts_only_mine', 'note_with_a_teammate'], ['note_somebody_first', 'promised_day', 'promised_to_a_teammate'], ['note_box_after_an_answer', 'team_names_as_before'], ['let_go', 'admins_bill_taken', 'who_came_off'], ['sent_back_and_given', 'not_an_admin', 'sent_while_open']]
+GROUPS = [['leads_together', 'lead_swapped', 'lead_save_fails'], ['lead_somebody_first', 'bill_handed_over', 'begun_is_mine', 'begun_undone'], ['begun_by_somebody_first', 'begun_at_the_same_moment', 'begin_fails', 'given_to_a_person'], ['with_who_holds_it', 'alerts_only_mine', 'note_with_a_teammate'], ['note_somebody_first', 'promised_day', 'promised_to_a_teammate'], ['note_box_after_an_answer', 'team_names_as_before', 'promise_not_kept'], ['let_go', 'admins_bill_taken', 'who_came_off'], ['sent_back_and_given', 'not_an_admin', 'sent_while_open']]
 if __name__ == '__main__':
     if '--groups' in sys.argv: print('\n'.join(','.join(g) for g in GROUPS)); assert sorted(sum(GROUPS, [])) == sorted(T), 'a test is in no group'; sys.exit(0)
     with sync_playwright() as p:
