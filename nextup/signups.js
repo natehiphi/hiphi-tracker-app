@@ -1,5 +1,5 @@
-// My Plan (R-443): the people a coordinator signs up at a talk or a table, the third choice beside List and Calendar. The practice copy only: plan-dates.js imports this file, and plan.js fetches
-// that one for the practice copy alone, so the real tracker asks for none of it.
+// My Plan (R-443): the people a coordinator signs up at a talk or a table, the third choice beside List and Calendar. Only where can.signups is on, the practice copy alone:
+// plan-dates.js asks the switch before it fetches this file, so the real tracker asks for none of it.
 // One row a person: { id, name, phone: '+1808…' or '', email, zip, met, signed_on, ok_call, ok_text, ok_email, welcomed_on, invited_on, invited_to, missed_on, missed_to, came_on, note, removed_at, created_at }. The days are
 // Hawaiʻi's calendar as plain words ('YYYY-MM-DD' or ''). The same name with the same number or email is one row; two people may share a number.
 // Nothing here counts, totals or warns: it is a list of people to be good to, not a report card. Names and numbers are shown on this screen only; a message says a first name at most.

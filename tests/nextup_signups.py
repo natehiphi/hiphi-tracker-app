@@ -271,7 +271,8 @@ def real(p):
     for size in (WIDE, PHONE):
         db = P.Tables(picks=[dict(idea='G3', amount='two')]); asked = []
         t = P.Live(p, db, size); pg = t.pg; tag = f'real {size[0]}'; pg.on('request', lambda r: asked.append(r.url)); t.again(); t.pick('G1')
-        ok(not pg.locator('#v-plan .pld-switch, #v-plan [data-do=planview]').count() and 'People' not in ' '.join(pg.locator('#v-plan .pl-rail button').all_inner_texts()), f'{tag}: no Sign-ups')
+        s = [' '.join(x.split()) for x in pg.locator('#v-plan .pld-switch button').all_inner_texts()]; ok(s == ['List', 'Calendar'] and not pg.locator('#v-plan [data-do=signadd], #v-plan [data-do=planview][data-a=people]').count(), f'{tag}: List and Calendar, and no list of people', s)
+        pg.evaluate("async () => { const { mine, saveMine } = await import('./nextup/keep.js'); mine().planView = 'people'; saveMine(); }"); t.again(); ok(pg.locator('#v-plan [data-do=planpick]').count() and 'People you signed up' not in t.text('#v-plan'), f'{tag}: a device that remembers that page from the practice copy opens the list')
         got = [u for u in asked if re.search(r'signups|sign_ups', u)]; ok(asked and not got, f'{tag}: neither signups.js nor signups.css is asked for', got)
         t.done(tag)
 

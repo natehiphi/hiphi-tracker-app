@@ -10,8 +10,9 @@ import * as time from './time.js';
 import { plans, dates, typed, mine, saveMine, waiting } from './keep.js';
 import { can, hasPlan } from './can.js';
 import { S } from '../staff6/data.js';
-import * as people from './signups.js';      // the third choice in the switch; fetched whenever this file is, and never without it
 const { esc, does, line } = K;
+// The third choice in the switch, the people they sign up. Fetched only where can.signups is on, so that the real tracker asks for nothing of it; every use below asks the switch first.
+const people = can.signups ? await import('./signups.js') : null;
 
 /** The one switch is can.planDates, which plan.js asks before it fetches this file: on the real tracker too since 25 Dec 2026 (plan_dates, migration 223). Only for somebody who has a plan: nobody else's page asks for a date. */
 export const on = can.planDates;
