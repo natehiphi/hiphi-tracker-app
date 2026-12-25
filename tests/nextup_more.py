@@ -17,6 +17,23 @@ go = lambda t, h: (t.pg.evaluate("h => { window.__nextup.APP.close(true); locati
 def small(t, s): return t.pg.evaluate("s => [...document.querySelectorAll(s)].filter(e => e.getClientRects().length && e.getBoundingClientRect().height < 43.5).map(e => e.textContent.trim().slice(0, 40))", s)
 
 @test
+def day_labels(p):
+    """Week on a laptop: Morning and Afternoon stay in sight at the same height, and never one through the other (found 25 Dec 2026)."""
+    seen = """() => { const [a, b] = ['am', 'pm'].map(c => { const e = document.querySelector('#v-week .wk-band.' + c), r = document.createRange(); r.selectNodeContents(e); const t = r.getBoundingClientRect(), k = e.getBoundingClientRect(); return { e, t, k }; });
+      const meet = Math.min(a.t.bottom, b.k.bottom) - Math.max(a.t.top, b.k.top), y = Math.max(a.t.top, b.k.top) + meet / 2, v = document.querySelector('#v-week .wk');
+      return { am: Math.round(a.t.top), pm: Math.round(b.t.top), meet, over: meet <= 0 || (document.elementFromPoint(a.t.left + 6, y) === b.e && getComputedStyle(b.e).backgroundColor === 'rgb(255, 255, 255)'), solid: getComputedStyle(b.e).backgroundColor, wide: b.k.right >= a.t.right && b.k.left <= a.t.left, hidden: b.k.top <= a.t.top && b.k.bottom >= a.t.bottom, end: v.scrollTop + v.clientHeight >= v.scrollHeight - 1 }; }"""
+    for w, h in ((1440, 900), (1280, 800), (1024, 700)):
+        t = Page(p, w, h, march=True, at='#week'); pg = t.pg; tag = f'day labels {w}'; pg.evaluate("window.__nextup.APP.verbs.weekof('all')"); pg.wait_for_timeout(700)
+        first = pg.evaluate(seen); ok(first['pm'] > first['am'] + 60, f'{tag}: at the top, Morning above Afternoon', first); wrong, covered, y, s = [], False, 0, first
+        while not s['end'] and y < 4000:
+            y += 7; pg.evaluate("y => { document.querySelector('#v-week .wk').scrollTop = y; }", y); s = pg.evaluate(seen); covered |= s['hidden']
+            if not s['over'] or s['pm'] < first['am'] or (s['pm'] == first['am'] and not s['hidden']): wrong.append((y, s))
+        ok(first['wide'] and first['solid'] == 'rgb(255, 255, 255)', f'{tag}: Afternoon is on a solid field as wide as Morning', first); ok(covered, f'{tag}: the week is long enough here for the two to meet', s)
+        ok(not wrong, f'{tag}: wherever they meet, only Afternoon is seen, and it stops where Morning stood', wrong[:2]); ok(s['pm'] == first['am'], f'{tag}: at the end Afternoon stands there', s)
+        if SHOTS: pg.screenshot(path=f'{SHOTS}/day-labels-{w}.png')
+        t.done(tag)
+
+@test
 def menu(p):
     for w, h in ((1440, 900), (1280, 800), (390, 844), (360, 740)):
         t = Page(p, w, h, march=True); tag = f'menu {w}'; pg = t.pg
