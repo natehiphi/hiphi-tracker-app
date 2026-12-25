@@ -116,6 +116,32 @@ def sheet(p):
     b.done('sheet')
 
 @test
+def elsewhere(p):
+    """with an idea already picked, as every coordinator has: a place or an invitation in their own words is asked for at once, kept, and never lost without a word"""
+    b = B(p); ASKS, NONE = 'Say where you met, or choose another answer.', 'Choose what you invited them to.'
+    for size in (PHONE, WIDE):
+        pg = b.fresh(size, people=False); tag = f'elsewhere {size[0]}'; b.pick('G1'); b.people(); box = pg.locator('#v-plan #pls-other')
+        b.act('signadd'); ok(not box.is_visible(), f'{tag}: no box before it is wanted'); b.fill(met='*'); ok(box.is_visible(), f'{tag}: Somewhere else shows the box at once, before any Save')
+        b.fill(met='Speak at a library book club'); ok(not box.is_visible(), f'{tag}: and another answer takes it away'); b.fill(met='*', name='Place Sample', phone='8085550161'); b.save()
+        ok(b.text('#pls-err') == ASKS and b.focus() == 'INPUT pls-other' and not [r for r in b.rows() if r['name'] == 'Place Sample'], f'{tag}: an empty box is said on Save, and nobody is saved yet', [b.text('#pls-err'), b.focus()])
+        b.fill(other='Sample swap meet'); b.save(); ok(b.by('Place Sample')['met'] == 'Sample swap meet' and 'Sample swap meet, added' in b.card('Place Sample').inner_text(), f'{tag}: the place is on the card', b.card('Place Sample').inner_text())
+        # Save and add another keeps it for the next one
+        b.act('signadd'); b.fill(met='*', other='Sample swap meet', name='Second Sample', phone='8085550162'); b.press('#v-plan .pls-form [data-do=signsave][data-a=more]', 350); ok(box.is_visible() and box.input_value() == 'Sample swap meet', f'{tag}: Save and add another keeps the place, in sight'); b.act('signcancel'); ok(b.by('Second Sample')['met'] == 'Sample swap meet', f'{tag}: and the one before has it', b.by('Second Sample')['met'])
+        # a card opened later
+        i = b.by('Place Sample')['id']; b.open_card(i); ok(box.is_visible() and box.input_value() == 'Sample swap meet', f'{tag}: opened again, the place stands in its box'); b.fill(met=''); b.save(); ok(b.by('Place Sample')['met'] == '', f'{tag}: a place can be taken off')
+        b.open_card(i); b.fill(met='*'); ok(box.is_visible(), f'{tag}: the box shows on a card opened later'); b.save(); ok(b.text('#pls-err') == ASKS, f'{tag}: and says so when it is empty', b.text('#pls-err')); b.fill(other='Sample beach cleanup'); b.save(); ok(b.by('Place Sample')['met'] == 'Sample beach cleanup', f'{tag}: and keeps the place', b.by('Place Sample')['met'])
+        # the paper sheet: one place for everybody on it
+        n = len(b.rows()); b.act('signmany'); b.fill(met='*'); ok(box.is_visible(), f'{tag}: the sheet shows the box'); b.sheet(('Sheet One', '8085550163', '96817'), ('Sheet Two', '8085550164', '96822')); b.save()
+        ok(b.text('#pls-err') == ASKS and pg.locator('#v-plan .pls-form [role=alert]').count() == 1 and len(b.rows()) == n and pg.input_value('#pls-name-1') == 'Sheet Two', f'{tag}: with an empty box nobody goes in, it is said once, and the rows stay', [b.text('#pls-err'), len(b.rows())])
+        b.fill(other='Sample church fair'); b.save(); ok([b.by(x)['met'] for x in ('Sheet One', 'Sheet Two')] == ['Sample church fair'] * 2 and not b.form(), f'{tag}: then both have the place', [b.by(x)['met'] for x in ('Sheet One', 'Sheet Two')])
+        # "To what?": what is picked and has no date is offered, and never chosen for them
+        b.step('Lani'); opts = pg.locator('#pls-to option').all_inner_texts(); ok(opts == ['Choose', 'Speak at a library book club', 'Something else'] and pg.input_value('#pls-to') == '', f'{tag}: a pick with no date is offered by its name', opts)
+        b.save(); ok(b.text('#pls-err') == NONE and b.focus() == 'SELECT pls-to', f'{tag}: Save asks for a choice', [b.text('#pls-err'), b.focus()]); b.fill(to='*'); ok(box.is_visible(), f'{tag}: Something else shows its box at once')
+        b.fill(to='Speak at a library book club'); ok(not box.is_visible(), f'{tag}: and the pick takes it away'); b.save(); ok(next(r for r in b.rows() if r['name'].startswith('Lani'))['invited_to'] == 'Speak at a library book club' and 'Invited to Speak at a library book club' in b.card('Lani').inner_text(), f'{tag}: invited to a pick with no date', b.card('Lani').inner_text())
+        b.shot(f'elsewhere-{size[0]}')
+    b.done('elsewhere')
+
+@test
 def steps(p):
     b = B(p)
     pg = b.fresh(people=False); b.pick('G1'); b.press('#v-plan [data-do=plandate]', 200); pg.fill('#pld-on', '2026-04-11'); b.press('#v-plan [data-do=plandatesave]', 300); b.people()

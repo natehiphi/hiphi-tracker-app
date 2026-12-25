@@ -188,7 +188,7 @@ const land = id => { reveal(rowEl(id)); if (document.documentElement.classList.c
 const rowEl = id => $$('#v-plan :is(.pl-row,.pl-fix)').find(x => x.dataset.id === id);
 const pop = id => { const t = rowEl(id) && $('.pl-tick', rowEl(id)); if (t && !APP.calm.matches) t.animate([{ transform: 'scale(.6)' }, { transform: 'scale(1.18)' }, { transform: 'none' }], { duration: 260, easing: APP.EASE }); };
 
-const number = (c, label) => `<input class="pl-n" type="text" maxlength="40" autocomplete="off" enterkeyhint="done" value="${esc(c.amount)}" placeholder="How many?" aria-label="${esc(`How many or how often: ${label}`)}" data-plan="number" data-a="${esc(c.id)}" data-box="number:${esc(c.id)}" data-keep="plan:${month}:${esc(c.id)}">`;
+const number = (c, label) => `<input class="pl-n" type="text" maxlength="40" autocomplete="off" enterkeyhint="done" value="${esc(c.amount)}" placeholder="How many times?" aria-label="${esc(`How many times: ${label}`)}" data-plan="number" data-a="${esc(c.id)}" data-box="number:${esc(c.id)}" data-keep="plan:${month}:${esc(c.id)}">`;
 // The steps under an idea: what fits in a glance first (about 55 words), the rest and what to say one press further.
 function steps(c) {
   const h = c.how || {}, l = h.steps || [], meta = [h.time, h.when].filter(Boolean).join(' · '); let n = 0, used = words(meta) + words(h.who || '') + words(h.many || '') + 5; while (n < l.length && used + words(l[n]) <= 56) used += words(l[n++]); n = Math.max(n, 1); const rest = l.length - n, part = (t, s) => s ? `<h3>${t}</h3><p>${esc(s)}</p>` : '';
@@ -325,6 +325,6 @@ document.addEventListener('keydown', ev => { if (ev.key === 'Escape' && !ev.isCo
 // What plan-dates.js is told: what is picked this month, in the order of the stages.
 // at: another page opens a month here (Week, by a date on it), before this page has been seen or after
 const forDates = { month: () => month, show, picks: () => STAGES.flatMap(s => chosen(s.key).map(c => ({ id: rowOf(c.id).id, title: c.title, stage: s.key }))),
-  titles: m => STAGES.flatMap(s => plan.rows.filter(r => r.month === m && picked(r) && stageOf(r) === s.key).map(r => cardOf(r).title)),      // of any month
+  picksIn: m => STAGES.flatMap(s => plan.rows.filter(r => (!m || r.month === m) && picked(r) && stageOf(r) === s.key).map(r => ({ id: r.id, title: cardOf(r).title }))),      // of any month, or of all
   at: m => { if (whose !== S.me?.id) { whose = S.me?.id; plan = null; state = 'none'; pos = 0; ownFor = {}; } if (state === 'ready') flushAll(); month = mine().planMonth = m; saveMine(); if (state === 'ready') settle(); } };
 APP.views.plan = { draw, scroller, again: () => state === 'ready' ? load(true, true) : true };

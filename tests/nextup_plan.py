@@ -470,7 +470,7 @@ def small_things(p):
     # R1-6: what the practice copy says of the saving
     pg = b.open(WIDE); b.pick('G1'); [b.next() for _ in range(3)]; s = b.text('#v-plan .pl-lead'); ok('stays in this tab only' in s and 'and saved' not in s, 'small things: the practice copy does not say that a plan is saved', s)
     # R1-7, R1-8
-    pg = b.open(WIDE); b.pick('G1'); ok(b.text('#v-plan .pl-lead').startswith('Today is March 16. Build your April: tap any you like.'), 'small things: April is next month, and it says what today is', b.text('#v-plan .pl-lead')); ok(b.num('G1').get_attribute('placeholder') == 'How many?' and 'How many or how often' in b.num('G1').get_attribute('aria-label'), 'small things: the box says what it is for')
+    pg = b.open(WIDE); b.pick('G1'); ok(b.text('#v-plan .pl-lead').startswith('Today is March 16. Build your April: tap any you like.'), 'small things: April is next month, and it says what today is', b.text('#v-plan .pl-lead')); ok(b.num('G1').get_attribute('placeholder') == 'How many times?' and 'How many times' in b.num('G1').get_attribute('aria-label'), 'small things: the box says what it is for')
     s = pg.evaluate("() => document.querySelector('#page').textContent"); ok('${' not in s and 'April builds this' in s, 'small things: a screen reader hears words, not code', s[s.find('${') - 60:][:120])
     # R1-9: what is heard
     said = lambda: pg.evaluate("() => document.querySelector('#say').textContent").strip(); b.pick('G1', 300); ok(said().startswith('Taken out: Speak at a library book club. To undo, press'), 'small things: taking out is heard, and how to undo it', said())
