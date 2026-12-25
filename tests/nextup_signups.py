@@ -104,12 +104,12 @@ def sheet(p):
         b.act('signrows'); ok(pg.locator('.pls-row').count() == 10 and b.focus() == 'INPUT pls-name-5', f'{tag}: Add more rows', b.focus())
         b.fill(met='*', other='Sample fair'); b.sheet(('Ana Paper', '808-555-0131', '96700'), ('Half Typed', '', ''), ('', '', ''), ('Ben Paper', '808.555.0132', ''), ('kimo  sample', '1 (808) 555-0101', ''), ('Short Number', '555', ''), ('Grandma Paper', '808 555 0131', ''))
         pg.check('input[data-k=call][data-i="0"]'); b.save(); names = sorted(r['name'] for r in b.rows())
-        ok(names == ['Ana Paper', 'Ben Paper', 'Grandma Paper', 'Keoni Madeup', 'Lani Example', 'Noe Pretend', 'kimo  sample'] or names == ['Ana Paper', 'Ben Paper', 'Grandma Paper', 'Keoni Madeup', 'Kimo Sample', 'Lani Example', 'Noe Pretend'], f'{tag}: the complete rows are in, and nobody is lost', names)
+        ok(names == ['Ana Paper', 'Ben Paper', 'Grandma Paper', 'Keoni Madeup', 'Kimo Sample', 'Lani Example', 'Noe Pretend'], f'{tag}: the complete rows are in, nobody is lost, and a name keeps its capitals', names)
         ok(b.by('Ana Paper')['ok_call'] and not b.by('Grandma Paper')['ok_call'] and not b.by('Ana Paper')['ok_text'] and b.by('Ben Paper')['met'] == 'Sample fair', f'{tag}: each with their own yes, and the one place')
         ok([pg.input_value(f'#pls-name-{i}') for i in range(3)] == ['Half Typed', 'Short Number', ''] and pg.input_value('#pls-phone-1') == '555', f'{tag}: half-typed rows stay with their words')
         x = pg.evaluate("() => { const e = document.querySelector('#pls-err-0').getBoundingClientRect(), f = document.querySelector('#pls-phone-0').getBoundingClientRect(), n = document.querySelector('#pls-name-1').getBoundingClientRect(); return [e.top - f.bottom, n.top - e.bottom]; }"); ok(0 <= x[0] < 16 and x[1] > 0, f'{tag}: right under its box', x)
         ok(b.text('#pls-err-0') == 'Add a phone number.' and b.text('#pls-err-1') == TEN, f'{tag}: each says what it needs', [b.text('#pls-err-0'), b.text('#pls-err-1')])
-        told = b.text('.pls-told'); ok(told == f'{WAIT} 3 people are added. Kimo Sample was on your list already, so that card is updated. Grandma Paper has the same number as Ana Paper. Both are on your list.' and b.focus().startswith('P '), f'{tag}: it says what became of everybody', [told, b.focus()])
+        told = b.text('.pls-told'); ok(told == f'{WAIT} 3 people are added. Kimo Sample was on your list already, so that card is updated. Grandma Paper has the same number as Ana Paper. Both are on your list.' and b.focus().split()[0] == 'P', f'{tag}: it says what became of everybody', [told, b.focus()])
         b.save(); ok(len(b.rows()) == 7 and b.text('.pls-told') == WAIT, f'{tag}: pressing Save again adds nobody', [len(b.rows()), b.text('.pls-told')])
         pg.fill('#pls-phone-0', '8085550133'); pg.fill('#pls-phone-1', '8085550134'); b.save(); ok(not b.form() and len(b.rows()) == 9 and b.text('.pls-told') == '2 people are added.', f'{tag}: put right, all in and the sheet is closed', [b.form(), len(b.rows()), b.text('.pls-told')])
         b.act('signadd'); ok(not pg.locator('.pls-told').count(), f'{tag}: the words go with the next thing done')
@@ -188,8 +188,8 @@ def private(p):
     b = B(p); pg = b.fresh(WIDE, people=False); b.pick('G1'); b.people(); b.add(name='Zelda Quill', phone='8085550177', met='Speak at a library book club')
     hide = lambda s: not re.search(r'Zelda|Quill|555.?0177', s)
     ok(hide(pg.url) and hide(pg.title()), 'private: not in the address or the title', [pg.url, pg.title()])
-    b.press('#v-plan .pld-switch [data-a=list]', 250); pg.evaluate("document.getElementById('undo').hidden = true")      # the message of the save names them by first name, as it may
-    pg.fill('#find input', 'Zelda'); pg.wait_for_timeout(500); found = pg.inner_text('body'); ok(hide(found), 'private: the search does not find them', found[:200]); pg.fill('#find input', ''); pg.keyboard.press('Escape'); pg.wait_for_timeout(200)
+    b.press('#v-plan .pld-switch [data-a=list]', 250); pg.evaluate("document.getElementById('undo').hidden = true; document.getElementById('say').textContent = ''")      # the message of the save, seen and heard, names them by first name to whoever saved them, as it may
+    pg.fill('#find input', 'Zelda'); pg.wait_for_timeout(500); found = pg.inner_text('body'); ok('Nothing for “Zelda”.' in found and hide(found.replace('Nothing for “Zelda”.', '')), 'private: the search does not find them', re.findall(r'.{0,40}(?:Zelda|Quill|555.?0177).{0,40}', found)); pg.fill('#find input', ''); pg.keyboard.press('Escape'); pg.wait_for_timeout(200)
     b.press('#v-plan [data-do=plansee]:visible', 600); ok(hide(pg.inner_html('#leaf')) and hide(pg.inner_html('#pl-paper')), 'private: not in the panel or on paper')
     pg.evaluate("navigator.clipboard.writeText = async t => { window.__copied = t; }"); b.press('#leaf [data-do=plancopy]', 300); copied = pg.evaluate('window.__copied'); ok(copied and hide(copied), 'private: not in the copied text', copied)
     pg.keyboard.press('Escape'); pg.wait_for_timeout(400); pg.evaluate("window.__nextup.APP.go('week')"); pg.wait_for_timeout(600); ok(hide(pg.inner_html('#v-week')), 'private: not on Week')
@@ -199,7 +199,7 @@ def private(p):
     b.press('#v-plan [data-do=readplans]', 700); ok(hide(pg.inner_html('body')), 'private: not on the admin’s reading screen', b.text('#leaf')[:200])
     one = pg.locator('#leaf button', has_text='Coordinator').first
     if one.count(): one.click(); pg.wait_for_timeout(500)
-    ok(one.count() >= 0 and hide(pg.inner_html('body')), 'private: nor in the plan they read'); pg.keyboard.press('Escape'); pg.wait_for_timeout(400)
+    ok(one.count() >= 0 and hide(pg.inner_html('body')), 'private: nor in the plan they read'); pg.evaluate('window.__nextup.APP.close(true)'); pg.wait_for_timeout(500)
     b.people(); ok(hide(pg.inner_html('body')) and 'Nobody yet.' in b.text('#v-plan .pls'), 'private: another person does not see them', b.text('#v-plan .pls')); b.done('private')
 
 SIZES = ((1440, 900), (1024, 768), (768, 1024), PHONE, (360, 740))

@@ -113,7 +113,7 @@ const make = p => { const r = { id: uuid(), created_at: new Date().toISOString()
 /** the same person again, put on the card that is there. What is new is added and nothing that was there is emptied: a yes is only taken back on the card itself, and the card keeps its name, unless
  *  the new one is the same with more to it. A card that was removed starts again, on the same row. */
 const together = (r, p) => { const phone = p.phone || r.phone, email = p.email || r.email; return r.removed_at ? { ...fresh(), ...p, phone, email }
-  : { name: plain(p.name).startsWith(plain(r.name)) ? p.name : r.name, phone, email, zip: p.zip || r.zip, met: r.met || p.met, ok_call: r.ok_call || p.ok_call, ok_text: r.ok_text || p.ok_text, ok_email: r.ok_email || p.ok_email }; };
+  : { name: plain(p.name) !== plain(r.name) && plain(p.name).startsWith(plain(r.name)) ? p.name : r.name, phone, email, zip: p.zip || r.zip, met: r.met || p.met, ok_call: r.ok_call || p.ok_call, ok_text: r.ok_text || p.ok_text, ok_email: r.ok_email || p.ok_email }; };
 const merge = (r, p) => { save(r, together(r, p)); return r; };
 const wrongWith = v => {
   if (!v.name.trim()) return { field: 'name', text: 'Add their name.' };
