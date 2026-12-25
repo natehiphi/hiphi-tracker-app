@@ -4,7 +4,7 @@
 #   python3 tests/nextup_connect.py [base] [--only=name,name]     base defaults to http://127.0.0.1:8833
 import sys, pathlib, datetime
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
-import nextup_live as L
+import nextup_live as L; L.TRY = True      # nextup.html?try=1, until each has been tried once with a real sign-in (nextup/can.js)
 from nextup_live import sync_playwright, Page, ok, quiet, lead, by, fresh, hearing, draft, after, key, plain, res, ONLY, ISO, MARCH
 T = {}
 def test(f): T[f.__name__] = f; return f
@@ -20,7 +20,7 @@ class P(Page):
     def js(self, s, *a): return self.pg.evaluate(s, *a)
     def leaf(self, b): self.js("n => window.__nextup.APP.leaf('bill', n)", key(b)); self.pg.wait_for_timeout(500)
     def person(self, id): self.js("id => window.__nextup.APP.open ? window.__nextup.APP.open('legislator', id) : 0", id); self.pg.wait_for_timeout(700)
-    def reload(self): self.pg.reload(); self.pg.wait_for_function("document.documentElement.dataset.ready === '1'", timeout=20000); self.pg.wait_for_timeout(500)
+    def reload(self): self.pg.reload(timeout=20000); self.pg.wait_for_function("document.documentElement.dataset.ready === '1'", timeout=20000); self.pg.wait_for_timeout(500)
     def leads(self, b): return sorted(a['advocate_id'] for a in self.rec.data['bill_assignments'] if a['bill_id'] == b['id'])
     def seen_leads(self, b): return sorted(self.js("n => window.__nextup.M.bill(n).leadIds", key(b)))
     def jobs(self): return self.js("() => window.__nextup.M.mine(window.__nextup.M.me()).map(j => j.bill + ' ' + j.kind)")
@@ -30,6 +30,17 @@ class P(Page):
         def h(r): return r.fulfill(status=status, content_type='application/json', headers={'access-control-allow-origin': '*'}, body='{"message":"no answer"}') if r.request.method == method else r.fallback()
         self._h = (REST + what, h); self.pg.route(*self._h)
     def mend(self): self.pg.unroute(self._h[0])
+
+# ---------- before the try: the team's own page ----------
+@test
+def off_as_before(p):
+    """without ?try=1 nothing of this is offered, and the old way still works: a lead is handed over whole"""
+    L.TRY = False
+    try:
+        t = P(p, two); b = t.x; kv, pt = by(t.rec, 'KV')['id'], by(t.rec, 'PH')['id']; t.leaf(b); t.press('#leaf [data-key=lead]', 400); ok(not t.pg.locator('#leaf .p-second').count(), 'off: no second lead is offered'); pick(t, 'Patti'); ok(t.leads(b) == [pt], 'off: the lead is handed over whole', [t.said(), t.leads(b)])
+        t.leaf(b); ok(not t.pg.locator('#leaf .p-inwho, #leaf [data-do=theday], #leaf [data-do=promiseday]').count() and t.text('#leaf .p-talk').startswith('You talked with'), 'off: a note is yours, and no day is asked for', [t.text('#leaf .p-talk'), t.pg.locator('#leaf .p-inwho').count()]); t.done('off')
+        t = P(p, shared); b, d = t.x; write(t); ok(not d.get('held_by') and not t.rec.rpc_calls('set_letter_holder'), 'off: opening testimony says nothing to the tracker', t.rec.rpc_calls('set_letter_holder')); ok(not alerts_page(t).count() and 'Alerts' in t.text('#leaf'), 'off: no choice of bills under Alerts', t.text('#leaf')[:200]); t.done('off, testimony')
+    finally: L.TRY = True
 
 # ---------- several leads (213) ----------
 def two(rec): quiet(rec); b = fresh(rec); lead(rec, b, by(rec, 'KV')['id']); hearing(rec, b); return b
@@ -76,13 +87,15 @@ def write(t):
     n.value.close(); t.pg.wait_for_timeout(1100)
 @test
 def begun_is_mine(p):
-    t = P(p, shared); b, d = t.x; me, kv = t.rec.me['id'], by(t.rec, 'KV')['id']; ok('Kevin can do it too' in t.text(), 'begin: it is for both leads', t.text()[:500]); write(t)
+    t = P(p, shared); b, d = t.x; me, kv = t.rec.me['id'], by(t.rec, 'KV')['id']; ok('Kevin can do it too. Whoever opens it first has it' in t.text(), 'begin: it is for both leads, and says what opening it does', t.text()[:500]); write(t)
     ok(t.holds() == [{'p_draft': d['id'], 'p_to': me, 'p_expect': None}], 'begin: opening the Google Doc says who has it', t.holds()); ok('can do it too' not in t.text() and 'is with you now' in t.said(), 'begin: and it is mine', [t.said(), t.text()[:300]]); write(t); ok(len(t.holds()) == 1, 'begin: opened again, nothing more is written', t.holds())
     t.reload(); ok('Fix it' in t.text() or 'Write' in t.text(), 'begin: still on my list', t.text()[:200]); ok('can do it too' not in t.text(), 'begin: still mine alone after a reload', t.text()[:300])
     t.done('begin')
 @test
 def begun_undone(p):
-    t = P(p, shared); b, d = t.x; write(t); t.press('#undo [data-do=undo], #v-next-up [data-do=undo]', 1200); ok(d['held_by'] is None and 'Kevin can do it too' in t.text(), 'begin: Undo lets it go, for both leads again', [t.holds(), t.said()]); t.done('begin undone')
+    t = P(p, shared); b, d = t.x
+    with t.pg.context.expect_page() as n: t.pg.locator('#v-next-up .open a.k-open').click()      # the other link to the same Google Doc
+    n.value.close(); t.pg.wait_for_timeout(1100); ok(d['held_by'] == t.rec.me['id'], 'begin: “Write it in Google Docs” says so too', t.holds()); t.press('#undo [data-do=undo], #v-next-up [data-do=undo]', 1200); ok(d['held_by'] is None and 'Kevin can do it too' in t.text(), 'begin: Undo lets it go, for both leads again', [t.holds(), t.said()]); t.done('begin undone')
 @test
 def begun_by_somebody_first(p):
     t = P(p, shared); b, d = t.x; kv = by(t.rec, 'KV')['id']; d.update(held_by=kv, held_at=after(minutes=-2)); write(t); ok(not t.holds() and 'Kevin has this testimony, since' in t.said() and 'Nothing was changed' in t.said(), 'first: Kevin began it before the page knew, and the line names Kevin', [t.said(), t.holds()]); print('   ', t.said()); ok(d['held_by'] == kv and not [j for j in t.jobs() if j.startswith(key(b))], 'first: it is not on my list any more', t.jobs()); t.done('first')
@@ -162,7 +175,18 @@ def promised_to_a_teammate(p):
     t = P(p, march_ask, march=True); b = t.x; n = will_hear(t, b); n['advocate_id'] = by(t.rec, 'KV')['id']; k = len(t.rec.data['legislator_notes']); t.reload(); t.leaf(b); t.press('#leaf [data-key^="day:"]', 400); t.pg.locator('#leaf [data-do=theday]').nth(2).click(); t.pg.wait_for_timeout(1300); l = t.rec.data['legislator_notes']
     ok(len(l) == k + 1 and not n.get('promised_on') and l[-1]['promised_on'] and l[-1]['advocate_id'] == t.rec.me['id'] and l[-1]['answer'] == 'will_schedule', 'promise, Kevin wrote it: a note of my own holds the day', l[-1]); t.done('promise, teammate')
 
-GROUPS = [['leads_together', 'lead_swapped', 'lead_save_fails'], ['lead_somebody_first', 'bill_handed_over', 'begun_is_mine', 'begun_undone'], ['begun_by_somebody_first', 'begun_at_the_same_moment', 'begin_fails', 'given_to_a_person'], ['with_who_holds_it', 'alerts_only_mine', 'note_with_a_teammate'], ['note_somebody_first', 'promised_day', 'promised_to_a_teammate']]
+@test
+def note_box_after_an_answer(p):
+    """a chair who has answered is not asked again in the note box, or a day they named would be lost; the other chair still is"""
+    t = P(p, march_ask, march=True); b = t.x; n = will_hear(t, b); t.pg.locator('#leaf [data-do=theday]').nth(3).click(); t.pg.wait_for_timeout(1200); box = t.pg.locator('#leaf textarea[data-draft^="talk:"]'); box.fill('Asked who pays.'); t.pg.wait_for_timeout(300); s = t.pg.locator('#leaf select[data-draft$=":leg"]'); s.select_option(str(n['legislator_id'])); t.pg.wait_for_timeout(400); ok(t.pg.locator('#leaf [data-do=promise]').count() == 0, 'note box: the chair who promised is not asked again')
+    other = next(x['legislator_id'] for x in t.rec.data['legislator_notes'] if x['legislator_id'] != n['legislator_id']); s.select_option(str(other)); t.pg.wait_for_timeout(400); ok(t.pg.locator('#leaf [data-do=promise]').count() == 1, 'note box: the chair who has not answered still is'); t.press('#leaf [data-do=promise]', 400); ok(t.pg.locator('#leaf [data-do=whichchair]').count() == 0, 'note box: with one chair left, nobody asks which'); t.press('#leaf .p-add .btn.main', 1200); m = t.rec.data['legislator_notes'][-1]; ok(m['legislator_id'] == other and m['answer'] == 'will_schedule' and m['body'] == 'Asked who pays.' and n['promised_on'], 'note box: written on the one who said so, and the first day stays', [m, t.said()])
+    e = t.pg.locator('#leaf .p-notes li', has_text='will schedule a hearing').first; e.locator('.p-pen').click(); t.pg.wait_for_timeout(500); x = t.pg.locator('#leaf textarea[data-draft^="edit:"]'); was = x.input_value(); t.pg.locator('#leaf .p-notes [data-do=promiseday][aria-pressed=false]').first.click(); t.pg.wait_for_timeout(400); now = x.input_value(); ok(was != now and 'will schedule a hearing' in now, 'note box: another day is in the words at once', [was, now]); t.pg.locator('#leaf .p-notes .btn.main').click(); t.pg.wait_for_timeout(1200); ok(n['body'] == now and n['edited_at'], 'note box: and that is what is saved', n['body']); t.done('note box')
+@test
+def team_names_as_before(p):
+    """the names under a message to the team are plain words, not the button of the note box"""
+    t = P(p, two, w=390, h=844); t.js("n => window.__nextup.APP.open('bill', n)", key(t.x)); t.pg.wait_for_timeout(900); t.pg.locator('.view:not([hidden]) textarea[data-draft^="say:"]').fill('Hello '); t.pg.wait_for_timeout(400); l = t.js("() => [...document.querySelectorAll('.p-say .p-who')].map(e => { const c = getComputedStyle(e); return [c.backgroundImage, c.display, e.scrollHeight <= e.clientHeight + 2]; })"); ok(l and all(x == ['none', 'flex', True] for x in l), 'team: the names stand as they did', l); t.done('team')
+
+GROUPS = [['off_as_before', 'leads_together', 'lead_swapped', 'lead_save_fails'], ['lead_somebody_first', 'bill_handed_over', 'begun_is_mine', 'begun_undone'], ['begun_by_somebody_first', 'begun_at_the_same_moment', 'begin_fails', 'given_to_a_person'], ['with_who_holds_it', 'alerts_only_mine', 'note_with_a_teammate'], ['note_somebody_first', 'promised_day', 'promised_to_a_teammate'], ['note_box_after_an_answer', 'team_names_as_before']]
 if __name__ == '__main__':
     if '--groups' in sys.argv: print('\n'.join(','.join(g) for g in GROUPS)); assert sorted(sum(GROUPS, [])) == sorted(T), 'a test is in no group'; sys.exit(0)
     with sync_playwright() as p:

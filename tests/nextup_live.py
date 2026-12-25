@@ -9,6 +9,8 @@ import fake_supa
 from fake_supa import install, RPC
 
 BASE = ([a for a in sys.argv[1:] if not a.startswith('--')] or ['http://127.0.0.1:8833'])[0].rstrip('/')
+# What is connected but waits for one try with a real sign-in (nextup/can.js, TRY) is on at ?try=1 only. --try: the same tests there.
+TRY = '--try' in sys.argv
 ONLY = next((a[7:] for a in sys.argv if a.startswith('--only=')), None); SHOTS = next((a[8:] for a in sys.argv if a.startswith('--shots=')), None)
 res = []
 def ok(c, m, note=''):
@@ -58,7 +60,7 @@ class Page:
         self.pg.on('console', lambda m: self.errs.append(m.text) if m.type == 'error' else None); self.pg.on('pageerror', lambda e: self.errs.append(str(e)))
         self.rec = install(c, me_email=email); self.rec.shift = (on.replace(tzinfo=datetime.timezone.utc).timestamp() - time.time()) if on else 0; self.x = setup(self.rec) if setup else None
         if before: before(self.pg)
-        self.pg.goto(BASE + '/nextup.html' + at, wait_until='load', timeout=20000)
+        self.pg.goto(BASE + '/nextup.html' + ('?try=1' if TRY else '') + at, wait_until='load', timeout=20000)
         try: self.pg.wait_for_function("document.documentElement.dataset.ready === '1'", timeout=20000)
         except Exception: pass
         self.pg.wait_for_timeout(500)
@@ -418,8 +420,8 @@ def for_a_teammate(p):
     """somebody is away: whoever may is offered their job, with the steps the database takes from anybody, and approving is offered to nobody it would refuse"""
     def setup(rec):
         quiet(rec); kv = by(rec, 'KV')['id']; b, c = fresh(rec), fresh(rec, 1); lead(rec, b, kv); draft(rec, b, hearing(rec, b), 'draft', review_note='Say what it costs.', submitted_by=kv); lead(rec, c, kv); draft(rec, c, hearing(rec, c, committee='FIN'), 'second_review', submitted_by=kv, submitted_at=after(hours=-5), approved_by=by(rec, 'KR')['id'], approved_at=after(hours=-2)); return b, c
-    t = Page(p, setup=setup); b, c = t.x; t.pg.evaluate("p => window.__nextup.APP.leaf('person', p)", t.pg.evaluate("window.__nextup.M.nameOfId(%s)" % json.dumps(by(t.rec, 'KV')['id']))); t.pg.wait_for_timeout(500); l = t.pg.locator('#leaf [data-do=takeover]'); ok(l.count() == 1 and 'Give to someone' in t.text('#leaf'), 'away: the testimony to fix is offered, to do or to give to somebody', t.text('#leaf')[:400])
-    l.first.click(); t.pg.wait_for_timeout(900); s = t.text('#v-next-up .open'); t.shot('for-a-teammate'); h = t.rec.rpc_calls('set_letter_holder'); ok('Fix it and send it back' in s and key(b) in s and 'can do it too' not in s and 'is with you now' in t.said() and len(h) == 1 and h[0]['body']['p_to'] == t.rec.me['id'] and not t.rec.writes_to('testimony_drafts'), 'away: it is in my Next Up, and the tracker says it is with me', s[:300] + ' | ' + t.said())
+    t = Page(p, setup=setup); b, c = t.x; t.pg.evaluate("p => window.__nextup.APP.leaf('person', p)", t.pg.evaluate("window.__nextup.M.nameOfId(%s)" % json.dumps(by(t.rec, 'KV')['id']))); t.pg.wait_for_timeout(500); l = t.pg.locator('#leaf [data-do=takeover]'); ok(l.count() == 1 and ('Give to someone' in t.text('#leaf')) == TRY, 'away: the testimony to fix is offered, and to give it to somebody only where the tracker can keep that', t.text('#leaf')[:400])
+    l.first.click(); t.pg.wait_for_timeout(900); s = t.text('#v-next-up .open'); t.shot('for-a-teammate'); h = t.rec.rpc_calls('set_letter_holder'); ok('Fix it and send it back' in s and key(b) in s and (('can do it too' not in s and 'is with you now' in t.said() and len(h) == 1 and h[0]['body']['p_to'] == t.rec.me['id']) if TRY else ('can do it too' in s and 'still has it too' in t.said() and not h)) and not t.rec.writes_to('testimony_drafts'), 'away: it is in my Next Up, and says whose it is', s[:300] + ' | ' + t.said())
     t.pg.reload(); t.pg.wait_for_function("document.documentElement.dataset.ready === '1'", timeout=20000); t.pg.wait_for_timeout(500); ok(t.pg.evaluate("n => window.__nextup.M.nextUp().some(j => j.bill === n)", key(b)), 'away: still there after a reload')
     t.pg.evaluate("n => window.__nextup.APP.go('next-up', window.__nextup.M.job(n).id)", key(b)); t.pg.wait_for_timeout(600); t.press('#v-next-up .open [data-do=finish]', 1500); r = t.rec.rpc_calls('testimony_transition'); ok(len(r) == 1 and r[0]['body'].get('p_action') == 'submit', 'away: sent on in their place', r or t.said()); t.done('away')
     t = Page(p, setup=lambda rec: (x := setup(rec), plain(rec))[0]); t.pg.evaluate("n => window.__nextup.APP.leaf('bill', n)", key(t.x[0])); t.pg.wait_for_timeout(500); ok(key(t.x[0]) in t.text('#leaf') and not t.pg.evaluate('window.__nextup.M.canApprove() || window.__nextup.M.admin()') and not t.pg.locator('#leaf [data-do=takeover]').count(), 'away: not offered to everybody', t.text('#leaf')[:200]); t.b.close()

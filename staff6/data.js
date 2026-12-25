@@ -2159,10 +2159,11 @@ export const DB = {
     return (S.legLast = out);
   },
   // R-316 W3: every chair ask, for every teammate's rows (a few hundred a session at most). Live only once 183 is in.
-  // R-438: with the day a chair named (217), when it was corrected and who was in the talk (216).
+  // R-438: with the day a chair named (217), when it was corrected and who was in the talk (216). A practice trial begun
+  // before 24 Dec 2026 has no such columns, so a trial asks for whatever its own copy holds.
   async chairAsks() {
     if (DEMO) return (S.chairAsks = []);
-    const { data, error } = await allRows(o => S.supa.from('legislator_notes').select(ASK_COLS, o).not('answer', 'is', null).order('created_at').order('id'));
+    const { data, error } = await allRows(o => S.supa.from('legislator_notes').select(TRIAL ? '*' : ASK_COLS, o).not('answer', 'is', null).order('created_at').order('id'));
     if (error) throw error; return (S.chairAsks = data || []);
   },
   async legNotes(legId) {

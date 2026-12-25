@@ -296,6 +296,9 @@ jobs:
       - name: "Next Up: the real path against the fake database, every screen in December, January and March (R-438)"
         if: ${{ !cancelled() && matrix.shard == 8 }}
         run: python3 tests/nextup_live.py http://127.0.0.1:8833 --only=december_wide,december_phone,march_wide,march_phone,january_wide,ask_for_hearings,ask_given_meanwhile,tell_the_team,follow_and_stand,cannot_read,cannot_read_phone,alerts_off,not_filed_line,phone_in_sight,for_a_teammate,past_week,a_point_of_the_bill,your_own_letter,early_undo,late_and_waiting,saved_while_reading
+      - name: "Next Up: several leads, who has testimony, alerts for bills you lead, corrected notes, a chair's promised day: saved, read back, failed, somebody first, Undo (R-438, migrations 213 to 217)"
+        if: ${{ !cancelled() && matrix.shard == 6 }}
+        run: python3 tests/nextup_connect.py http://127.0.0.1:8833
       - name: "Next Up: a new bill, its issue and its lead (R-438)"
         if: ${{ !cancelled() && matrix.shard == 5 }}
         run: python3 tests/nextup_new_bill.py http://127.0.0.1:8833

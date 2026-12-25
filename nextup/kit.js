@@ -46,7 +46,7 @@ const CAPITOL = 'https://www.capitol.hawaii.gov/', web = u => /^https:\/\/\S+$/i
 /** On the real tracker a letter's words are in its Google Doc: here are the facts it needs, what was asked, and one large way in. */
 function docs(j) {
   const b = band(j), c = j.comment || j.asked, url = web(j.doc), facts = M.head(j.bill, j);
-  return `<div class="paper k-doc"><div class="band ${b.tone}">${b.tone === 'leaf' ? tickOn(24) : ''}<span>${esc(b.text)}</span></div><div class="words" tabindex="0" role="region" aria-label="The testimony’s facts">${c ? `<div class="comment"><b>${esc(c.by || 'Asked for')}</b> ${esc(c.text)}</div>` : ''}<dl class="k-facts">${facts.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl><p class="k-about">${esc(M.bill(j.bill).about)}</p></div>${url ? `<a class="hear k-open" href="${esc(url)}" target="_blank" rel="noopener"><span><b>${/write|fix/.test(j.kind) ? 'Write it in Google Docs' : 'Read the testimony in Google Docs'}</b><span class="sr">, opens in a new tab</span></span>${out(28)}</a>` : `<p class="hear k-none"><span>${j.nodoc ? 'Its Google Doc is made when you press the button.' : 'It has no Google Doc yet.'}</span></p>`}</div>`;
+  return `<div class="paper k-doc"><div class="band ${b.tone}">${b.tone === 'leaf' ? tickOn(24) : ''}<span>${esc(b.text)}</span></div><div class="words" tabindex="0" role="region" aria-label="The testimony’s facts">${c ? `<div class="comment"><b>${esc(c.by || 'Asked for')}</b> ${esc(c.text)}</div>` : ''}<dl class="k-facts">${facts.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl><p class="k-about">${esc(M.bill(j.bill).about)}</p></div>${url ? `<a class="hear k-open" href="${esc(url)}" target="_blank" rel="noopener" ${begins(j)}><span><b>${/write|fix/.test(j.kind) ? 'Write it in Google Docs' : 'Read the testimony in Google Docs'}</b><span class="sr">, opens in a new tab</span></span>${out(28)}</a>` : `<p class="hear k-none"><span>${j.nodoc ? 'Its Google Doc is made when you press the button.' : 'It has no Google Doc yet.'}</span></p>`}</div>`;
 }
 // Whoever is writing it signs it, also when somebody else led the bill as it was begun.
 export const signs = j => { const who = /^(write|fix)$/.test(j.kind) && M.has(j) ? M.me() : j.by; return who ? `${who}, HIPHI` : 'HIPHI'; };
@@ -68,6 +68,8 @@ const people = (verb, a, skip, sub, on) => `<div class="names" role="group" aria
 const positions = (verb, n, one) => `<div class="stand${one ? ' one' : ''}" role="group" aria-label="Our position">${(one ? [2, 1, 0, -1, -2, 'm'] : [2, 1, -1, -2, 0, 'm']).map(p => `<button type="button" aria-pressed="${M.bill(n).position === p}" ${does(verb, n, p)}${p === 'm' ? ' class="mon"' : ''}>${M.POSITION[p]}${p === 'm' ? '<span>, no testimony</span>' : ''}</button>`).join('')}</div>`;
 // The main button of a job. An email opens in Gmail, in a tab of its own, already written; everything else is a button.
 const link = (href, words, attrs, size, sr) => `<a class="btn main" href="${esc(href)}" target="_blank" rel="noopener" ${attrs || ''}>${words}<span class="sr">${sr || ', opens in a new tab'}</span>${out(size || 32)}</a>`;
+/** a link to the testimony's Google Doc: to write or fix it is to begin it (app.js, opened). To read it before filing is not */
+const begins = j => /^(write|fix)$/.test(j.kind) ? does('opened', j.id) : '';
 function main(j, size, leg) {
   const k = M.kind(j); if (j.kind === 'no') return `<button type="button" class="btn main" ${does('tellno', j.bill)}>${esc(k.main)}${line('next', size || 32)}</button>`;
   if (M.asking(j)) {
@@ -82,7 +84,7 @@ function main(j, size, leg) {
   return `<button type="button" class="btn main" ${does('main', j.id)}>${esc(k.main)}${k.out ? out(size || 32) : tick(size || 32)}</button>`;
 }
 // Written for a side we have left: the letter itself comes first, and what sends it on steps down.
-const reread = (j, size) => M.DEMO ? `<button type="button" class="btn main" ${does('leaf', 'outside', 'doc:' + j.id)}>Open the testimony${out(size || 32)}</button>` : web(j.doc) ? link(web(j.doc), 'Open the testimony', '', size, ', opens its Google Doc') : '';
+const reread = (j, size) => M.DEMO ? `<button type="button" class="btn main" ${does('leaf', 'outside', 'doc:' + j.id)}>Open the testimony${out(size || 32)}</button>` : web(j.doc) ? link(web(j.doc), 'Open the testimony', begins(j), size, ', opens its Google Doc') : '';
 // Other bills of mine before the same chair: one press puts each in this email.
 const also = (j, most) => { const l = M.alsoAsk(j), on = M.withIt(j); if (!l.length || M.reach(j).email.length < 1) return ''; const show = l.slice(0, most || l.length), rest = l.length - show.length;
   return `<div class="k-also" role="group" aria-label="Other bills to ask about in the same email"><p>Also before ${M.chairsTo(j.b).length > 1 ? 'these chairs' : 'this chair'}</p>${show.map(x => `<button type="button" aria-pressed="${on.includes(x)}" ${does('also', j.id, x.id)}><span>${esc(x.b.name)}, ${num(x.bill, 1)}</span>${line(on.includes(x) ? 'tick' : 'plus', 24, 3)}</button>`).join('')}${rest > 0 ? `<button type="button" ${does('leaf', 'outside', j.id)}><span>${rest} more</span>${line('next', 24)}</button>` : ''}</div>`; };
