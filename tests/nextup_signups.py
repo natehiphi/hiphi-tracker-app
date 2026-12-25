@@ -190,6 +190,13 @@ def waiting(p):
         see = pg.evaluate("async () => { const m = await import('./nextup/signups.js'), w = m.waits(); return w && w.title; }"); had = [r['name'] for r in b.rows() if r['invited_on'] and not r['came_on']]; ok(see and re.fullmatch(r'Did .+ come[?]', see) and had[0].split()[0] in see, f'{tag}: all welcomed: did the ones who were invited come?', [see, had])
         while pg.locator('#v-plan [data-do=signnot]').count(): pg.locator('#v-plan [data-do=signnot]').first.click(); pg.wait_for_timeout(120)
         ok(pg.evaluate(W) is None, f'{tag}: nobody waits, nothing is said', pg.evaluate(W))
+    # the front page is the first page of the day: My Plan has not been read yet
+    front = lambda: (pg.goto(b.url_front, wait_until='load'), pg.wait_for_selector('#v-next-up h1'), pg.evaluate(W), pg.wait_for_timeout(500), pg.evaluate(W))[-1]
+    pg = b.fresh(PHONE); b.url_front = pg.url.split('#')[0] + '#next-up'; n = len(b.errs); w = front(); ok(w and w['title'] == 'Say aloha to Kimo' and len(b.errs) == n, 'waiting: before My Plan was opened today', [w, b.errs[n:]])
+    pg.goto(b.url_front.replace('#next-up', '#plan')); pg.reload(wait_until='load'); pg.wait_for_selector('#v-plan h1'); b.press('#v-plan .pld-switch [data-a=list]', 250); b.pick('G1'); b.press('#v-plan [data-do=planview][data-a=cal]', 250); b.press('#v-plan [data-do=planday][data-a="2026-04-11"]', 250); b.press('.pld-choose button', 250); b.press('#v-plan [data-do=plandatesave]', 300); b.people()
+    while pg.locator('#v-plan [data-do=signnot]').count(): pg.locator('#v-plan [data-do=signnot]').first.click(); pg.wait_for_timeout(120)
+    b.step('Kimo Sample'); b.act('signstep', 'sample-person-01'); to = [o for o in pg.locator('#pls-to option').all_text_contents() if 'April 11' in o]; pg.select_option('#pls-to', label=to[0]); b.press('#v-plan .pls-form .btn.main', 400); w = front()
+    ok(b.by('Kimo Sample')['invited_to'] and w is None and len(b.errs) == n, 'waiting: nobody is asked whether they came to a day that is still ahead', [b.by('Kimo Sample'), w, b.errs[n:]])
     pg = b.fresh(WIDE, as_='NT', people=False); pg.evaluate(W); pg.wait_for_timeout(300); ok(pg.evaluate(W) is None, 'waiting: an admin who signed nobody up is told nothing', pg.evaluate(W))
     b.done('waiting')
 

@@ -17,7 +17,7 @@ document.head.append(Object.assign(document.createElement('link'), { rel: 'style
 let page = null, rows = [], err = null, many = {}, dup = null, told = '', gen = 0, savedAt = 0;      // err: what is wrong in the form, { field, text }. many: the same for each row of the sheet. dup: the cards that have the same number or email, to ask about, { ids, more, by }. told: what became of a sheet. gen: goes up at each save, so that an emptied form is written anew
 export const setup = x => { page = x; };
 const today = () => time.ymd(time.now()), coming = () => page.coming(today());
-let known = '';      // whose rows these are
+let known = '', soon = [];      // whose rows these are, and the dates to come of that person, for the front page: it is drawn before anybody has opened My Plan
 export const load = async () => { rows = await signups.read(today()); known = S.me?.id || ''; };
 export const settle = () => { err = dup = null; many = {}; told = ''; seeGone = false; };
 
@@ -83,7 +83,7 @@ function manyForm(f) {
 /** what an action is called when somebody is invited to it: with its day, when it has one */
 const asked = d => d.on ? `${d.title}, ${day(d.on)}` : d.title;
 /** what they were invited to has a day, and it is not here yet */
-const ahead = r => coming().some(d => d.on > today() && asked(d) === r.invited_to);
+const ahead = r => (page.ready() ? coming() : soon).some(d => d.on > today() && asked(d) === r.invited_to);
 /** what stands in "To what?" at first: the next dated action. An action with no date is never chosen for them */
 const firstTo = () => { const [d] = coming(); return !d ? '*' : d.on ? asked(d) : ''; };
 function inviteForm(f, r) {
@@ -103,7 +103,7 @@ const gone = () => { const l = rows.filter(r => r.removed_at).sort((a, b) => Str
  *  had signed up had not heard from them (25 December). First names only, as in a message. The first time it is asked it reads the list, and the page is drawn again when it has it */
 let asking = false;
 export const waits = () => {
-  if (known !== S.me?.id) { if (!asking) { asking = true; load().then(() => { if (APP.view === 'next-up' && waits()) APP.redraw(); }, e => console.warn('people waiting:', e?.message || e)).finally(() => { asking = false; }); } return null; }
+  if (known !== S.me?.id) { if (!asking) { asking = true; Promise.all([page.dated(today()), load()]).then(([l]) => { soon = l; if (APP.view === 'next-up' && waits()) APP.redraw(); }, e => console.warn('people waiting:', e?.message || e)).finally(() => { asking = false; }); } return null; }
   const of = k => live().filter(r => groupOf(r) === k), hello = of('new'), see = of('see').filter(r => r.invited_to && !ahead(r)), l = hello.length ? hello : see; if (!l.length) return null;
   const names = l.map(first), some = names.length > 3 ? `${names.slice(0, 2).join(', ')} and ${names.length - 2} more` : both(names);
   return { title: hello.length ? `Say aloha to ${some}` : `Did ${some} come?`, html: `<p class="nx-try"><button type="button" class="btn main" ${does('signgo')}>${hello.length ? 'See your people' : 'Write it down'}</button><span>${hello.length ? `${l.length > 1 ? 'They' : `${esc(names[0])}`} signed up with you and ${l.length > 1 ? 'have' : 'has'} not been welcomed yet.` : 'You invited them. Whoever came is ready for a next step.'}</span></p>` };

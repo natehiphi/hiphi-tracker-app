@@ -66,7 +66,7 @@ export async function datesBetween(from, to) {
 let page = null;
 // People offers what is picked for the month it is and for the open month. somewhere(m): both, without repeats. In "To what?" the dated ones come first, and one with no date is offered by its title.
 const somewhere = m => [...new Map([...page.picksIn(m), ...page.picks()].map(p => [p.id, p])).values()];
-export const setup = x => { page = x; if (can.signups) people.setup({ show: x.show, titles: m => somewhere(m).map(p => p.title), coming: from => {
+export const setup = x => { page = x; if (can.signups) people.setup({ show: x.show, ready: x.ready, dated: from => datesBetween(from, '9999-12-31'), titles: m => somewhere(m).map(p => p.title), coming: from => {
   const all = page.picksIn(), l = rows.filter(d => !d.removed_at && d.on >= from).sort(inOrder).flatMap(d => { const p = all.find(p => p.id === d.pick_id); return p ? [{ title: p.title, on: d.on }] : []; }), has = new Set(l.map(d => d.title));
   return [...l, ...[...new Set(somewhere(`${from.slice(0, 7)}-01`).filter(p => !of(p.id).length).map(p => p.title))].filter(t => !has.has(t)).map(title => ({ title, on: '' }))]; } }); };
 const picks = () => page.picks(), pickOf = id => picks().find(p => p.id === id), of = id => among(rows, id), ofMonth = () => picks().flatMap(p => of(p.id).map(d => ({ ...d, pick: p }))).sort(inOrder);
