@@ -114,12 +114,107 @@ def never_letter(p):
         for leaf in ('team', 'approvals', 'help'): t.pg.evaluate('a => window.__nextup.APP.leaf(a)', leaf); t.pg.wait_for_timeout(600); look(leaf); t.pg.evaluate('() => window.__nextup.APP.close(true)')
         ok(not found, f'{who} {size[0]}: no screen says "letter"', found); t.done(f'words {who} {size[0]}')
 
+# ---------- late testimony with one approval (R-440, can.oneApproval) ----------
+# The rule, against the same cases as the database's own test (backend, docs/requests/R-440/sql/test_01.js). hours: from now to the Capitol's deadline; the hearing is a day later.
+RULE = r"""async () => { const { S, DB, demoTransition: go, setOneApproval } = await import('/staff6/data.js'), { can, ONE_APPROVAL_HOURS: H } = await import('/nextup/can.js'), HR = 36e5, iso = t => new Date(t).toISOString(), out = {}; let n = 0;
+  const hear = (bill, hours, more) => { const at = Date.now() + hours * HR, h = { id: `th${++n}`, bill_id: bill, committee: 'HLT', status: 'scheduled', scheduled_at: iso(at + 24 * HR), testimony_deadline: iso(at), ...more }; S.hearings.push(h); return h; };
+  const draft = (bill, h) => { const d = { id: `td${++n}`, bill_id: bill, committee: 'HLT', hearing_id: h ? h.id : null, status: 'draft', submitted_by: null, approved_by: null, second_approved_at: null }; (S.drafts[bill] ??= []).push(d); return d; }, make = (hours, more) => { const bill = `tb${++n}`, h = hear(bill, hours, more); return [draft(bill, h), h]; };
+  // Filing goes the way a press goes: the practice copy refuses a step that does not fit, as the database does.
+  const act = async (who, d, a) => { S.me = S.advocates.find(x => x.initials === who); try { if (a === 'file') await DB.transition(d.bill_id, d.id, 'file'); else go(d, a); return d.status; } catch (e) { return `no: ${e.message}`; } };
+  const once = async (d, who = 'KV', by = 'KR') => { await act(who, d, 'submit'); return act(by, d, 'approve'); };
+  let [d, h] = make(H + 24); await act('KV', d, 'submit'); out.early = [await act('JN', d, 'approve'), await act('KR', d, 'approve'), await act('KV', d, 'file')]; h.testimony_deadline = iso(Date.now() + (H - 1) * HR); h.scheduled_at = iso(Date.now() + (H + 23) * HR); out.waited = [await act('KV', d, 'file'), d.second_approved_at, await act('KV', d, 'unfile')];
+  [d] = make(H + .05); out.before = await once(d); [d] = make(H - .05); out.after = await once(d); out.first = d.first_for_bill; out.next = await once(draft(d.bill_id, hear(d.bill_id, H + 48))); await act('KV', d, 'file');
+  [d] = make(-3); await act('KV', d, 'submit'); out.past = [await act('KV', d, 'approve'), await act('JN', d, 'approve')];
+  [d] = make(2); await act('JN', d, 'submit'); out.ownLooker = await act('JN', d, 'approve'); [d] = make(2); await act('KR', d, 'submit'); out.ownApprover = [await act('KR', d, 'approve'), await act('JN', d, 'approve')];
+  [d] = make(2); await act('NT', d, 'submit'); out.ownAdmin = [await act('NT', d, 'approve'), await act('NT', d, 'file'), await act('JN', d, 'approve')]; out.afterBoth = await once(draft(d.bill_id, hear(d.bill_id, H + 48)));
+  [d, h] = make(-26); hear(d.bill_id, 140); out.heardAgain = await once(d); [d] = make(2, { status: 'cancelled' }); out.cancelled = await once(d); d = draft(`tb${++n}`, null); out.noHearing = await once(d);
+  [d, h] = make(2); await once(d); h.testimony_deadline = iso(Date.now() + 300 * HR); h.scheduled_at = iso(Date.now() + 324 * HR); out.moved = await act('KV', d, 'file');
+  can.oneApproval = false; [d] = make(2); out.off = [await once(d), await act('KV', d, 'file')]; [d] = make(-3); out.offPast = await once(d); can.oneApproval = true;
+  setOneApproval(() => 0); [d] = make(2); out.zero = [await once(d)]; [d] = make(-1); out.zero.push(await once(d)); setOneApproval(() => null); [d] = make(2); out.none = await once(d);
+  const { tally } = await import('/nextup/summary.js'), t0 = Date.parse('2026-03-02T19:00:00Z'), row = { id: 'a', bill_id: 'b', hearing_id: 'h', committee: 'HLT', status: 'second_review', submitted_by: 'w', submitted_at: iso(t0), approved_by: 'k', approved_at: iso(t0 + HR) }, how = one => tally({ stops: [t0, t0 + 96 * HR], drafts: [{ ...row, one }], hearings: [{ id: 'h', scheduled_at: iso(t0 + 72 * HR), testimony_deadline: iso(t0 + 48 * HR), status: 'scheduled' }], bills: { b: { position: 's', leadIds: ['w'] } }, lists: { 0: [['a', 'second', ['j']]] }, me: 'w' }).rows.map(r => [r.how, r.phase]);
+  out.week = [how(false), how(true)]; return out; }"""
+
+@test
+def one_approval_rule(p):
+    """from so many hours before the deadline one approval is enough; what stays: never by whoever sent it, an own approval keeps the second look, and the bill's next testimony gets it"""
+    t = Practice(p, 'KV'); r = t.pg.evaluate(RULE); no = lambda x: str(x).startswith('no: ')
+    ok(no(r['early'][0]) and r['early'][1] == 'second_review' and no(r['early'][2]), 'with time: the first approval asks for a second look, and it cannot be filed yet', r['early'])
+    ok(r['waited'] == ['filed', None, 'approved'], 'it waited for the second look, and the hours begin: it can be filed; taken back, it is approved', r['waited'])
+    ok(r['before'] == 'second_review' and r['after'] == 'approved' and r['first'] is True, 'minutes before the hours begin two approvals, minutes after one', [r['before'], r['after'], r['first']])
+    ok(r['next'] == 'second_review', 'the bill’s next testimony, with time, still gets its second look', r['next']); ok(r['afterBoth'] == 'approved', 'after one that had both approvals the next needs one, as before', r['afterBoth'])
+    ok(no(r['past'][0]) and r['past'][1] == 'approved', 'past the deadline: never by the writer; one second looker is enough', r['past'])
+    ok(no(r['ownLooker']) and no(r['ownApprover'][0]) and r['ownApprover'][1] == 'approved', 'whoever sent it never gives the one approval', [r['ownLooker'], r['ownApprover']])
+    ok(r['ownAdmin'][0] == 'second_review' and no(r['ownAdmin'][1]) and r['ownAdmin'][2] == 'approved', 'an admin who approves their own: the second look stays, however late', r['ownAdmin'])
+    ok([r['heardAgain'], r['cancelled'], r['noHearing']] == ['second_review'] * 3, 'the second look stays: heard again next week, a cancelled hearing, no hearing', [r['heardAgain'], r['cancelled'], r['noHearing']]); ok(r['moved'] == 'filed', 'approved once while late, then the hearing is moved: it stays approved', r['moved'])
+    ok(r['off'][0] == 'second_review' and no(r['off'][1]) and r['offPast'] == 'second_review', 'the switch off: two approvals, always', [r['off'], r['offPast']]); ok(r['zero'] == ['second_review', 'approved'] and r['none'] == 'second_review', 'the number is one place: 0 is from the deadline on, none turns it off', [r['zero'], r['none']]); ok(r['week'] == [[['missed', 'second']], [['missed', 'file']]], 'how a week went: missed testimony that one approval was enough for was approved and not filed; otherwise it still needed a second look', r['week']); t.b.close()
+
+ENOUGH = 'One approval is enough, because the Capitol’s deadline is within 6 hours'
+def late(p, who, how, size=LAPTOP, at=''):
+    t = Practice(p, who, size); t.pg.goto('about:blank'); t.pg.evaluate("() => { try { sessionStorage.clear(); } catch (e) { /* a blank page has none */ } }")
+    t.pg.goto(f'{BASE}/nextup.html?demo=1&as={who}&late={how}{at}', wait_until='load', timeout=30000); t.pg.wait_for_function("document.documentElement.dataset.ready === '1'", timeout=30000); t.pg.wait_for_timeout(900)
+    t.id, t.bill = t.js("const j = M.state().jobs.find(j => !j.done && j.d && /^(approve|second|file)$/.test(j.kind) && M.bill(j.bill).raw.bill_number === 'HB1523'); return [j.id, j.bill]"); return t
+ROW = "async id => { const { S } = await import('/staff6/data.js'), d = Object.values(S.drafts).flat().find(d => d.id === id), n = x => S.advocates.find(a => a.id === x)?.initials || null; return [d.status, n(d.approved_by), n(d.second_approved_by), n(d.filed_by)]; }"
+def kinds_of(t, p='M.me()'): return t.js(f"return M.mine({p}).flatMap(j => [j, ...(j.more||[])]).filter(j => j.id === '{t.id}').map(j => j.kind)")
+
+@test
+def one_approval_given(p):
+    """approved within the hours: it goes straight to whoever files it, Jaylen and Jess are not asked, and the page says why before and after the press"""
+    for size in (LAPTOP, PHONE):
+        t = late(p, 'KR', 'approve', size); t.go('next-up', t.id); s = t.text('#v-next-up .open'); ok('The first testimony on this bill. Your approval is enough, because the Capitol’s deadline is within 6 hours' in s and 'looks at it after you' not in s, f'{size[0]}: before the press it says one approval is enough', s[:500]); t.shot(f'one-before-{size[0]}')
+        t.press('#v-next-up .open [data-do=main]', 1500); s = t.text('#v-next-up .open'); r = t.pg.evaluate(ROW, t.id); ok(r[:3] == ['approved', 'KR', None] and 'Kevin files it next' in s and ENOUGH in s, f'{size[0]}: after it, who files it next, and why', [r, s[:300]]); t.shot(f'one-after-{size[0]}')
+        ok(kinds_of(t, "'Kevin'") == ['file'] and not kinds_of(t, "'Jaylen'") and not kinds_of(t, "'Jess'"), f'{size[0]}: it is on the list of whoever files it, and on no second looker’s', [kinds_of(t, x) for x in ("'Kevin'", "'Jaylen'", "'Jess'")])
+        t.press('[data-do=undo]:visible', 1500); r = t.pg.evaluate(ROW, t.id); ok(r[0] == 'review' and not r[1], f'{size[0]}: Undo takes the approval back', r); t.done(f'one approval {size[0]}')
+    t = late(p, 'NT', 'approve'); t.pg.evaluate("async id => { const { S } = await import('/staff6/data.js'), M = window.__nextup.M; Object.values(S.drafts).flat().find(d => d.id === id).submitted_by = S.me.id; M.refresh('own'); await window.__nextup.APP.change(() => import('/nextup/act.js').then(a => a.finish(id))); }", t.id); t.pg.wait_for_timeout(900)
+    r = t.pg.evaluate(ROW, t.id); ok(r[0] == 'second_review' and kinds_of(t, "'Jaylen'") == ['second'] and kinds_of(t, "'Jess'") == ['second'] and not kinds_of(t), 'an admin’s own, approved by themselves: the second look stays with Jaylen and Jess', [r, kinds_of(t, "'Jaylen'")]); t.done('own approval')
+
+@test
+def one_approval_waited(p):
+    """it has its first approval and waits for the second when the hours begin: it is ready to file, for whoever files it, with the button and the reason"""
+    for size in (LAPTOP, PHONE):
+        t = late(p, 'KV', 'file', size); t.go('next-up', t.id); s = t.text('#v-next-up .open'); ok(s.startswith('File the testimony') and ENOUGH in s and 'File at the Capitol' in s and 'Kris approved it' in s, f'{size[0]}: File the testimony, and why without the second look', s[:500]); t.shot(f'one-file-{size[0]}')
+        t.go('bill', t.bill); s = t.text('#v-bill .bp-move'); ok('File the testimony' in s and ENOUGH in s and t.pg.locator('#v-bill .bp-move [data-do=finish]').count() == 1, f'{size[0]}: the bill’s page says the same', s)
+        t.pg.evaluate("n => window.__nextup.APP.leaf('bill', n)", t.bill); t.pg.wait_for_timeout(600); s = t.text('#leaf'); ok('File the testimony' in s and ENOUGH in s, f'{size[0]}: and its panel', s[:400]); t.pg.evaluate('() => window.__nextup.APP.close(true)'); t.pg.wait_for_timeout(400)
+        t.go('next-up', t.id); t.press('#v-next-up .open [data-do=finish]', 1500); r = t.pg.evaluate(ROW, t.id); ok(r == ['filed', 'KR', None, 'KV'], f'{size[0]}: Mark as filed is done', r); t.press('[data-do=undo]:visible', 1500); r = t.pg.evaluate(ROW, t.id); ok(r[0] == 'approved', f'{size[0]}: Undo: still to file', r); t.done(f'one waited {size[0]}')
+    for who in ('JN', 'JS'):
+        t = late(p, who, 'file'); ok(not kinds_of(t) and 'HB 1523' not in t.text(), f'{who}: it is not on a second looker’s list any more', t.text()[:300]); t.go('bill', t.bill); s = t.text('#v-bill .bp-move'); ok('Kevin has it to file' in s and ENOUGH in s and 'second look' not in s, f'{who}: the bill says who files it, and why', s); t.done(who)
+    for size in (LAPTOP, PHONE):
+        t = late(p, 'KV', 'file', size); t.go('bill', t.bill); s = t.text('#v-bill .bp-move'); ok('Take it back to change it' in s and 'has to be approved again' in s, f'{size[0]}: whoever sent it can still take it back, as before the hours began', s); t.shot(f'one-back-{size[0]}'); t.press('#v-bill .bp-move [data-do=recall]', 1500); r = t.pg.evaluate(ROW, t.id); ok(r[0] == 'draft' and 'yours to finish again' in t.text('#undo'), f'{size[0]}: taken back, it is theirs to finish', r)
+        t.press('[data-do=undo]:visible', 1500); r = t.pg.evaluate(ROW, t.id); ok(r[:2] == ['second_review', 'KR'] and kinds_of(t) == ['file'], f'{size[0]}: Undo puts it back, to file', [r, kinds_of(t)]); t.pg.evaluate("n => window.__nextup.APP.leaf('bill', n)", t.bill); t.pg.wait_for_timeout(600); ok(t.pg.locator('#leaf [data-do=recall]').count() == 1, f'{size[0]}: the panel offers it too'); t.done(f'taken back {size[0]}')
+    # The hours begin while the second look is open: the page says so and waits. Nothing else slides in under the hand.
+    t = late(p, 'JN', 'file'); t.pg.evaluate("""async id => { const { S } = await import('/staff6/data.js'), M = window.__nextup.M, d = Object.values(S.drafts).flat().find(d => d.id === id), h = S.hearings.find(h => h.id === d.hearing_id); h.testimony_deadline = new Date(Date.now() + 6 * 36e5 + 4000).toISOString(); M.refresh('own'); window.__nextup.APP.go('next-up', id); }""", t.id); t.pg.wait_for_timeout(700)
+    ok(t.text('#v-next-up .open').startswith('Give it a second look'), 'seconds before: it is still a second look', t.text('#v-next-up .open')[:200]); t.pg.wait_for_timeout(4200); t.pg.evaluate("() => { window.__nextup.M.refresh('own'); window.__nextup.APP.redraw(); }"); t.pg.wait_for_timeout(700); s = t.text('#v-next-up .open'); ok(s.startswith('It needs no second look now') and 'Kevin files it next' in s and ENOUGH in s, 'then: it needs no second look now, and who files it', s[:300]); t.shot('one-gone'); t.done('the hours begin')
+    # Past the deadline, and once the hearing has begun.
+    t = late(p, 'KV', 'file'); move = """async ([id, due, start]) => { const { S } = await import('/staff6/data.js'), M = window.__nextup.M, d = Object.values(S.drafts).flat().find(d => d.id === id), h = S.hearings.find(h => h.id === d.hearing_id); h.testimony_deadline = new Date(Date.now() + due * 36e5).toISOString(); h.scheduled_at = new Date(Date.now() + start * 36e5).toISOString(); M.refresh('own'); window.__nextup.APP.redraw(); }"""
+    t.pg.evaluate(move, [t.id, -2, 22]); t.pg.wait_for_timeout(500); t.go('next-up', t.id); s = t.text('#v-next-up .open'); ok(kinds_of(t) == ['late'] and 'One approval is enough, because the Capitol’s deadline has passed' in s and 'Late, but the Capitol still accepts it' in s, 'past the deadline: late, and one approval is enough', s[:300])
+    t.pg.evaluate(move, [t.id, -25, -1]); t.pg.wait_for_timeout(500); ok(kinds_of(t) == ['check'], 'the hearing has begun: whoever was to file it is asked if it went in', kinds_of(t)); t.done('later')
+
+@test
+def one_approval_off(p):
+    """the switch off: the second look, with whoever gives it, and no word of the change on any screen"""
+    for who in ('KV', 'JN', 'KR'):
+        t = late(p, who, 'file'); t.js("M.can.oneApproval = false; M.refresh('own'); APP.redraw();"); t.pg.wait_for_timeout(500); seen = []; look = lambda: seen.append(' '.join(t.pg.inner_text('body').split())); look()
+        ok(kinds_of(t, "'Jaylen'") == ['second'] and kinds_of(t, "'Jess'") == ['second'] and not kinds_of(t, "'Kevin'"), f'{who}, off: a second look, and nothing to file', [kinds_of(t, x) for x in ("'Jaylen'", "'Jess'", "'Kevin'")])
+        t.go('bill', t.bill); look(); t.pg.evaluate("n => window.__nextup.APP.leaf('bill', n)", t.bill); t.pg.wait_for_timeout(500); look(); t.pg.evaluate("window.__nextup.APP.leaf('team')"); t.pg.wait_for_timeout(500); look(); ok(not any(re.search(r'is enough|one approval', x, re.I) for x in seen), f'{who}, off: no word of it', [x[:200] for x in seen if re.search(r'is enough|one approval', x, re.I)]); t.done(f'off {who}')
+    t = late(p, 'KR', 'approve'); t.js("M.can.oneApproval = false; M.refresh('own'); APP.redraw();"); t.go('next-up', t.id); s = t.text('#v-next-up .open'); ok(re.search(r'looks at it after you', s) and 'is enough' not in s, 'off: before Approve it says who looks at it after', s[:300]); t.press('#v-next-up .open [data-do=main]', 1500); r = t.pg.evaluate(ROW, t.id); ok(r[0] == 'second_review' and 'takes a second look next' in t.text('#v-next-up .open'), 'off: Approve asks for the second look', [r, t.text('#v-next-up .open')[:200]]); t.done('off, approve')
+    t = Practice(p, 'KV'); ok(t.js("return M.state().jobs.some(j => j.one)") is False, 'the plain practice day has no such testimony until somebody approves one'); t.done('plain')
+
 # ---------- the live path ----------
 def mine(t): return t.pg.evaluate("window.__nextup.M.mine(window.__nextup.M.me()).flatMap(j => [j, ...(j.more||[])]).map(j => ({id:j.id, kind:j.kind, bill:j.bill, again:!!j.again, ids:j.ids.length, title:window.__nextup.M.kind(j).title}))")
 def asked(rec, b, when, answer='asked'):
     code = 'HOU'; chair = next(m for m in rec.data['committee_members'] if m['committee'] == code and m['role'] == 'chair')
     rec.data.setdefault('legislator_notes', []).append({'id': str(uuid.uuid4()), 'legislator_id': chair['legislator_id'], 'bill_id': b['id'], 'advocate_id': rec.me['id'], 'body': 'Asked for a hearing', 'answer': answer, 'committee': code, 'created_at': when})
 def about(l): return [x for x in l if x['bill'] == 'HB 1732']
+
+@test
+def one_approval_live(p):
+    """the real tracker has not got the change: testimony with one approval and two hours to go waits for its second look, and no screen speaks of it"""
+    def setup(rec, who):
+        quiet(rec); b = fresh(rec); kv = by(rec, 'KV')['id']; lead(rec, b, kv); rec.me.update(is_reviewer=who == 'looks', can_approve=False, is_admin=False); h = hearing(rec, b); h.update(scheduled_at=after(hours=26), testimony_deadline=after(hours=2))
+        d = draft(rec, b, h, 'second_review', submitted_by=kv, submitted_at=after(hours=-30), approved_by=by(rec, 'KR')['id'], approved_at=after(hours=-20), first_for_bill=True); d.update(submitted_by=rec.me['id'] if who == 'files' else kv); return b
+    for at in ('', '?try=1'):
+        for who in ('looks', 'files'):
+            t = Page(p, setup=lambda rec: setup(rec, who), at=at); b = t.x; l = mine(t); k = t.pg.evaluate("() => window.__nextup.M.state().jobs.filter(j => !j.done && j.d).map(j => j.kind)"); ok(k == ['second'] and (len(l) == 1) == (who == 'looks'), f'live {at or "as it is"}, whoever {who}: it waits for the second look', [k, l])
+            t.pg.evaluate("n => window.__nextup.APP.leaf('bill', n)", re.sub(r'(\D+)(\d+)', r'\1 \2', b['bill_number'])); t.pg.wait_for_timeout(600); s = ' '.join(t.pg.inner_text('body').split()); ok(not re.search(r'is enough|one approval', s, re.I) and 'File at the Capitol' not in s, f'live {at or "as it is"}, whoever {who}: no word of it', s[:300]); t.done(f'live {who}')
 
 @test
 def own_testimony(p):

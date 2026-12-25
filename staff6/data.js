@@ -3133,6 +3133,21 @@ function firstStep(d, me, bad, changes = false) {
   }
   if (!changes && d.submitted_by === me.id) bad('Someone else has to approve testimony you sent for approval');
 }
+// R-440 (Nate, 24 Dec 2026, on late testimony: "Yes, one is enough"): from so many hours before the testimony deadline, and after it, one approval is
+// enough, as the database will decide it once docs/requests/R-440/sql/01_late_one_approval.sql (backend) is applied. Only Next Up sets the number (nextup/build.js);
+// without one, as in Staff v6 to v8 and on the real tracker today, the first testimony on a bill needs two approvals, always.
+let oneFrom = () => null;
+export const setOneApproval = f => { oneFrom = f; };
+/** its deadline is so near, or past, that one approval is enough. A hearing that is over counts only while the committee has no other one ahead: that one has its own deadline. */
+export function lateForOne(d) {
+  const hours = oneFrom(), t = x => new Date(x).getTime(), now = Date.now(); if (hours == null || !d?.hearing_id) return false;
+  const h = S.hearings.find(x => x.id === d.hearing_id) || S.draftHearings?.[d.hearing_id]; if (!h || h.status !== 'scheduled' || !h.testimony_deadline || t(h.testimony_deadline) > now + hours * 36e5) return false;
+  return !(t(h.scheduled_at) <= now && S.hearings.some(o => o.bill_id === d.bill_id && o.committee === h.committee && o.status === 'scheduled' && t(o.scheduled_at) > now));
+}
+/** it waits for the second look and may be filed without it: its one approval is by somebody other than whoever sent it */
+export const oneIsEnough = d => d?.status === 'second_review' && (d.approved_by || null) !== (d.submitted_by || null) && lateForOne(d);
+/** does this testimony, already approved, spare the bill's next one the second look? Not when it went with one approval because it was late */
+export const sparesSecond = x => (['approved', 'filed'].includes(x.status) && !(oneFrom() != null && x.first_for_bill)) || !!x.second_approved_at;
 // Simple: the New bills instructions show on the first visit, then fold into a "How this works" link.
 export function demoTransition(d, action, note, url) {
   const me = S.me, now = new Date().toISOString();
@@ -3140,8 +3155,8 @@ export function demoTransition(d, action, note, url) {
   if (action === 'submit') Object.assign(d, { status: 'review', submitted_by: me.id, submitted_at: now, review_note: null });
   else if (action === 'approve' && d.status === 'review') {
     firstStep(d, me, bad);
-    const first = !Object.values(S.drafts).flat().some(x => x.bill_id === d.bill_id && x.id !== d.id && (['approved', 'filed'].includes(x.status) || x.second_approved_at));
-    Object.assign(d, { status: first ? 'second_review' : 'approved', approved_by: me.id, approved_at: now, first_for_bill: first });
+    const first = !Object.values(S.drafts).flat().some(x => x.bill_id === d.bill_id && x.id !== d.id && sparesSecond(x));
+    Object.assign(d, { status: first && !(lateForOne(d) && d.submitted_by !== me.id) ? 'second_review' : 'approved', approved_by: me.id, approved_at: now, first_for_bill: first });
   } else if (action === 'approve' && d.status === 'second_review') {
     if (!me.is_reviewer) bad('The second approval is by a reviewer (Jess or Jaylen)');
     if (d.approved_by === me.id) bad('The second approval has to come from someone other than the first');
@@ -3168,7 +3183,7 @@ export function demoTransition(d, action, note, url) {
 // refusal (permissions, a bad link) comes back as it was. The error carries .raced, so the toast is plain, not red.
 let lastLook = '';
 const FITS = { approve: ['review', 'second_review'], request_changes: ['review', 'second_review'], file: ['approved'], unfile: ['filed'], submit: ['draft'], withdraw: ['review', 'second_review'] };
-const fits = (d, action) => (FITS[action] || [d.status]).includes(d.status) && !(d.status === 'second_review' && ['approve', 'request_changes'].includes(action) && (!S.me?.is_reviewer || (action === 'approve' && d.approved_by === S.me?.id)));
+const fits = (d, action) => ((FITS[action] || [d.status]).includes(d.status) || (action === 'file' && oneIsEnough(d))) && !(d.status === 'second_review' && ['approve', 'request_changes'].includes(action) && (!S.me?.is_reviewer || (action === 'approve' && d.approved_by === S.me?.id)));
 const clockAt = t => new Date(t).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', timeZone: 'Pacific/Honolulu' });
 const hstDay = t => new Date(t).toLocaleDateString('en-CA', { timeZone: 'Pacific/Honolulu' });
 // "at 9:42 AM" today (Hawaiʻi time), "yesterday at 2:00 PM", "on Fri 3/13, 2:00 PM" another day: the app's fmtDT, as whenAt (model.js) says it.
