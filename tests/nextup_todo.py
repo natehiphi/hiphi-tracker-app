@@ -2,6 +2,7 @@
 # The practice copy on its Monday 16 March 2026 (?demo=1&as=..), and the live code path against the fake database (helpers from nextup_live.py).
 #   python3 tests/nextup_todo.py [base] [--only=name,name] [--shots=folder]     base defaults to http://127.0.0.1:8833
 import sys, pathlib, datetime, re, uuid
+import fake_supa
 HERE = pathlib.Path(__file__).resolve().parent; sys.path.insert(0, str(HERE))
 exec((HERE / 'nextup_live.py').read_text().split('\nPAIR = ')[0])      # Page, ok, and the helpers that build a day; its tests are not run
 T = {}
@@ -205,16 +206,48 @@ def asked(rec, b, when, answer='asked'):
     rec.data.setdefault('legislator_notes', []).append({'id': str(uuid.uuid4()), 'legislator_id': chair['legislator_id'], 'bill_id': b['id'], 'advocate_id': rec.me['id'], 'body': 'Asked for a hearing', 'answer': answer, 'committee': code, 'created_at': when})
 def about(l): return [x for x in l if x['bill'] == 'HB 1732']
 
+def late_draft(rec, who, status, hours, me):
+    """testimony Kevin sent, on a bill that has had none, with so many hours to the Capitol's deadline. me: what the signed-in person may do"""
+    quiet(rec); b = fresh(rec); rec.data['testimony_drafts'][:] = [d for d in rec.data['testimony_drafts'] if d['bill_id'] != b['id']]; kv = by(rec, 'KV')['id']; lead(rec, b, kv); rec.me.update({'is_reviewer': False, 'can_approve': False, 'is_admin': False, **me}); h = hearing(rec, b); h.update(scheduled_at=after(hours=hours + 24), testimony_deadline=after(hours=hours))
+    one = {} if status == 'review' else {'approved_by': by(rec, 'KR')['id'], 'approved_at': after(hours=-20), 'first_for_bill': True}
+    return b, draft(rec, b, h, status, submitted_at=after(hours=-30), **{**one, 'submitted_by': rec.me['id'] if who == 'files' else kv})
+def as_database(body, rec, plain=fake_supa.RPC['testimony_transition']):
+    """approve and file as the backend's docs/requests/R-440/sql/01_late_one_approval.sql decides them, for a draft with its own hearing. The other steps are the stand-in's own."""
+    d = next(x for x in rec.data['testimony_drafts'] if x['id'] == body['p_draft']); h = next(x for x in rec.data['hearings'] if x['id'] == d['hearing_id']); late = h['status'] == 'scheduled' and h['testimony_deadline'] <= after(hours=6); a = body.get('p_action')
+    if a == 'approve' and d['status'] == 'review':
+        first = not any(x['bill_id'] == d['bill_id'] and x['id'] != d['id'] and ((x['status'] in ('approved', 'filed') and not x.get('first_for_bill')) or x.get('second_approved_at')) for x in rec.data['testimony_drafts'])
+        d.update(status='second_review' if first and not (late and d['submitted_by'] != rec.me['id']) else 'approved', approved_by=rec.me['id'], approved_at=after(), first_for_bill=first, updated_at=after()); return dict(d)
+    if a == 'file' and d['status'] != 'approved' and not (d['status'] == 'second_review' and late and d['approved_by'] != d['submitted_by']): raise fake_supa.Refused(f"Testimony must be approved before it is filed (status is {d['status']})")
+    return plain(body, rec)
+def panel(t, b): t.pg.evaluate("n => window.__nextup.APP.leaf('bill', n)", re.sub(r'(\D+)(\d+)', r'\1 \2', b['bill_number'])); t.pg.wait_for_timeout(600); return ' '.join(t.pg.inner_text('body').split())
+def steps(t): return [x['body'].get('p_action') for x in t.rec.rpc_calls('testimony_transition')]
+
 @test
 def one_approval_live(p):
-    """the real tracker has not got the change: testimony with one approval and two hours to go waits for its second look, and no screen speaks of it"""
-    def setup(rec, who):
-        quiet(rec); b = fresh(rec); kv = by(rec, 'KV')['id']; lead(rec, b, kv); rec.me.update(is_reviewer=who == 'looks', can_approve=False, is_admin=False); h = hearing(rec, b); h.update(scheduled_at=after(hours=26), testimony_deadline=after(hours=2))
-        d = draft(rec, b, h, 'second_review', submitted_by=kv, submitted_at=after(hours=-30), approved_by=by(rec, 'KR')['id'], approved_at=after(hours=-20), first_for_bill=True); d.update(submitted_by=rec.me['id'] if who == 'files' else kv); return b
-    for at in ('', '?try=1'):
-        for who in ('looks', 'files'):
-            t = Page(p, setup=lambda rec: setup(rec, who), at=at); b = t.x; l = mine(t); k = t.pg.evaluate("() => window.__nextup.M.state().jobs.filter(j => !j.done && j.d).map(j => j.kind)"); ok(k == ['second'] and (len(l) == 1) == (who == 'looks'), f'live {at or "as it is"}, whoever {who}: it waits for the second look', [k, l])
-            t.pg.evaluate("n => window.__nextup.APP.leaf('bill', n)", re.sub(r'(\D+)(\d+)', r'\1 \2', b['bill_number'])); t.pg.wait_for_timeout(600); s = ' '.join(t.pg.inner_text('body').split()); ok(not re.search(r'is enough|one approval', s, re.I) and 'File at the Capitol' not in s, f'live {at or "as it is"}, whoever {who}: no word of it', s[:300]); t.done(f'live {who}')
+    """the real tracker, for the team, until it was tried once: testimony with one approval and two hours to go waits for its second look, and no screen speaks of it"""
+    for who in ('looks', 'files'):
+        t = Page(p, setup=lambda rec: late_draft(rec, who, 'second_review', 2, {'is_reviewer': who == 'looks'})); b, d = t.x; l = mine(t); k = t.pg.evaluate("() => window.__nextup.M.state().jobs.filter(j => !j.done && j.d).map(j => j.kind)"); ok(k == ['second'] and (len(l) == 1) == (who == 'looks'), f'live, whoever {who}: it waits for the second look', [k, l])
+        s = panel(t, b); ok(not re.search(r'is enough|one approval', s, re.I) and 'File at the Capitol' not in s, f'live, whoever {who}: no word of it', s[:300]); t.done(f'live {who}')
+
+@test
+def one_approval_try(p):
+    """the real tracker at ?try=1, against a database that has the change: both cases, and what stays"""
+    old = fake_supa.RPC['testimony_transition']; fake_supa.RPC['testimony_transition'] = as_database
+    try:
+        for w, h in ((1440, 900), (390, 844)):
+            t = Page(p, w, h, at='?try=1', setup=lambda rec: late_draft(rec, 'files', 'second_review', 2, {})); b, d = t.x; t.pg.wait_for_timeout(1600); s = t.text('#v-next-up .open'); ok(s.startswith('File the testimony') and ENOUGH in s, f'try {w}: it was waiting for the second look, and is there to file, with the reason', s[:300])
+            t.press('#v-next-up .open [data-do=finish]', 1600); ok(steps(t) == ['file'] and d['status'] == 'filed', f'try {w}: Mark as filed files it', [steps(t), d['status']]); t.press('#v-next-up [data-do=undo], #undo [data-do=undo]', 1500); ok(steps(t) == ['file', 'unfile'] and [x['kind'] for x in mine(t)] == ['file'] and ENOUGH in t.text('#v-next-up .open'), f'try {w}: Undo, and it is still to file, with the reason', [steps(t), mine(t)]); t.done(f'try, file {w}')
+            t = Page(p, w, h, at='?try=1', setup=lambda rec: late_draft(rec, 'approves', 'review', 2, {'can_approve': True})); b, d = t.x; t.pg.wait_for_timeout(1600); s = t.text('#v-next-up .open'); ok('Your approval is enough' in s, f'try {w}: before Approve it says one is enough', s[:300])
+            t.press('#v-next-up .open [data-do=main]', 1600); s = t.text('#v-next-up'); ok(steps(t) == ['approve'] and d['status'] == 'approved' and 'Kevin files it next' in s and ENOUGH in s, f'try {w}: Approve, and who files it is next', [steps(t), d['status'], s[:300]]); t.shot(f'try-approved-{w}'); t.done(f'try, approve {w}')
+        t = Page(p, at='?try=1', setup=lambda rec: late_draft(rec, 'files', 'second_review', 2, {})); b, d = t.x; s = panel(t, b); ok('Take it back to change it' in s, 'try: whoever sent it can take it back', s[:300]); t.press('#leaf [data-do=recall]', 1500); ok(steps(t) == ['withdraw'] and d['status'] == 'draft', 'try: taken back', [steps(t), d['status']]); t.done('try, back')
+        t = Page(p, at='?try=1', setup=lambda rec: late_draft(rec, 'looks', 'second_review', 2, {'is_reviewer': True})); ok(not mine(t), 'try: it is not on a second looker’s list any more', mine(t)); t.done('try, looks')
+        t = Page(p, at='?try=1', setup=lambda rec: late_draft(rec, 'looks', 'second_review', 30, {'is_reviewer': True})); b, d = t.x; ok([x['kind'] for x in mine(t)] == ['second'], 'try: with time, the second look stays', mine(t)); s = panel(t, b); ok('is enough' not in s, 'try: and no word of one approval', s[:300]); t.done('try, with time')
+        t = Page(p, at='?try=1', setup=lambda rec: late_draft(rec, 'approves', 'review', 30, {'can_approve': True})); b, d = t.x; t.pg.wait_for_timeout(1600); ok('at it after you' in t.text('#v-next-up .open'), 'try: with time, Approve says who looks at it after', t.text('#v-next-up .open')[:300]); t.press('#v-next-up .open [data-do=main]', 1600); ok(d['status'] == 'second_review', 'try: with time, two approvals', d['status']); t.done('try, approve with time')
+        t = Page(p, at='?try=1', setup=lambda rec: late_draft(rec, 'files', 'review', 2, {'is_admin': True})); b, d = t.x; t.pg.evaluate("n => window.__nextup.APP.leaf('bill', n)", b['bill_number'][:2] + ' ' + str(int(b['bill_number'][2:]))); t.pg.wait_for_timeout(600)
+        if t.pg.locator('#leaf [data-do=approveown]').count(): t.press('#leaf [data-do=approveown]', 1600); ok(d['status'] == 'second_review' and 'is enough' not in t.text('#leaf'), 'try: an admin who approves their own: the second look stays', [d['status'], t.text('#leaf')[:300]])
+        else: ok(False, 'try: an admin can approve their own from the bill', t.text('#leaf')[:400])
+        t.done('try, own')
+    finally: fake_supa.RPC['testimony_transition'] = old
 
 @test
 def own_testimony(p):

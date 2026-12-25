@@ -13,7 +13,7 @@ def test(f): T[f.__name__] = f; return f
 SHOTS = next((a[8:] for a in sys.argv if a.startswith('--shots=')), None)
 
 TEN = 'A phone number needs ten digits, or seven for an 808 number.'
-WAIT = 'Half Typed still needs a phone number. Short Number still needs a whole phone number.'
+WAIT = 'Half Typed still needs a phone number or an email. Short Number still needs a whole phone number.'
 GROUPS = ['Welcome these first', 'Invite next', 'See if they came', 'Came']
 class B(P.B):
     def __init__(self, p, zone=None):
@@ -76,7 +76,7 @@ def adding(p):
         b.fill(phone='555-0177', zip='96700', met='*', other='Sample night market', text=True); b.save(); r = b.by('Zelda Quill')
         ok((r['phone'], r['zip'], r['met'], r['signed_on'], r['ok_call'], r['ok_text'], r['welcomed_on']) == ('+18085550177', '96700', 'Sample night market', '2026-03-16', False, True, ''), f'{tag}: kept as one row, and seven digits are an 808 number', r)
         ok(not b.form() and b.under('Welcome these first') == ['Zelda Quill', 'Kimo Sample'] and b.focus() == f'BUTTON signopen {r["id"]}', f'{tag}: at the top of the first group, with the keyboard on the name', [b.under('Welcome these first'), b.focus()])
-        c = b.card('Zelda'); ok('Sample night market, Mon, March 16' in c.inner_text(), f'{tag}: where and when in words', c.inner_text())
+        c = b.card('Zelda'); ok('Sample night market, added Mon, March 16' in c.inner_text(), f'{tag}: where, and the day they were added, in words', c.inner_text())
         ok(c.locator('a[href="sms:+18085550177"]').count() == 1 and not c.locator('a[href^="tel:"]').count(), f'{tag}: Text only, as they said')
         ok('They have not said yes to calls, texts or emails.' in b.card('Noe').inner_text() and 'in person' not in b.card('Noe').inner_text() and not b.card('Noe').locator('a').count() and b.card('Kimo').locator('a').count() == 2, f'{tag}: a no is said quietly, both yeses give both')
         b.act('signadd'); b.fill(name='Mail Only', email='mail@example.org', mail=True); b.press('#v-plan [data-do=signsave][data-a=more]', 350)
@@ -108,12 +108,38 @@ def sheet(p):
         ok(b.by('Ana Paper')['ok_call'] and not b.by('Grandma Paper')['ok_call'] and not b.by('Ana Paper')['ok_text'] and b.by('Ben Paper')['met'] == 'Sample fair', f'{tag}: each with their own yes, and the one place')
         ok([pg.input_value(f'#pls-name-{i}') for i in range(3)] == ['Half Typed', 'Short Number', ''] and pg.input_value('#pls-phone-1') == '555', f'{tag}: half-typed rows stay with their words')
         x = pg.evaluate("() => { const e = document.querySelector('#pls-err-0').getBoundingClientRect(), f = document.querySelector('#pls-phone-0').getBoundingClientRect(), n = document.querySelector('#pls-name-1').getBoundingClientRect(); return [e.top - f.bottom, n.top - e.bottom]; }"); ok(0 <= x[0] < 16 and x[1] > 0, f'{tag}: right under its box', x)
-        ok(b.text('#pls-err-0') == 'Add a phone number.' and b.text('#pls-err-1') == TEN, f'{tag}: each says what it needs', [b.text('#pls-err-0'), b.text('#pls-err-1')])
+        ok(b.text('#pls-err-0') == 'Add a phone number or an email.' and b.text('#pls-err-1') == TEN, f'{tag}: each says what it needs', [b.text('#pls-err-0'), b.text('#pls-err-1')])
         told = b.text('.pls-told'); ok(told == f'{WAIT} 3 people are added. Kimo Sample was on your list already, so that card is updated. Grandma Paper has the same number as Ana Paper. Both are on your list.' and b.focus().split()[0] == 'P', f'{tag}: it says what became of everybody', [told, b.focus()])
         b.save(); ok(len(b.rows()) == 7 and b.text('.pls-told') == WAIT, f'{tag}: pressing Save again adds nobody', [len(b.rows()), b.text('.pls-told')])
         pg.fill('#pls-phone-0', '8085550133'); pg.fill('#pls-phone-1', '8085550134'); b.save(); ok(not b.form() and len(b.rows()) == 9 and b.text('.pls-told') == '2 people are added.', f'{tag}: put right, all in and the sheet is closed', [b.form(), len(b.rows()), b.text('.pls-told')])
         b.act('signadd'); ok(not pg.locator('.pls-told').count(), f'{tag}: the words go with the next thing done')
     b.done('sheet')
+
+@test
+def elsewhere(p):
+    """with an idea already picked, as every coordinator has: a place or an invitation in their own words is asked for at once, kept, and never lost without a word"""
+    b = B(p); ASKS, NONE = 'Say where you met, or choose another answer.', 'Choose what you invited them to.'
+    for size in (PHONE, WIDE):
+        pg = b.fresh(size, people=False); tag = f'elsewhere {size[0]}'; b.pick('G1'); b.people(); box = pg.locator('#v-plan #pls-other')
+        b.act('signadd'); ok(not box.is_visible(), f'{tag}: no box before it is wanted'); b.fill(met='*'); ok(box.is_visible(), f'{tag}: Somewhere else shows the box at once, before any Save')
+        b.fill(met='Speak at a library book club'); ok(not box.is_visible(), f'{tag}: and another answer takes it away'); b.fill(met='*', name='Place Sample', phone='8085550161'); b.save()
+        ok(b.text('#pls-err') == ASKS and b.focus() == 'INPUT pls-other' and not [r for r in b.rows() if r['name'] == 'Place Sample'], f'{tag}: an empty box is said on Save, and nobody is saved yet', [b.text('#pls-err'), b.focus()])
+        b.fill(other='Sample swap meet'); b.save(); ok(b.by('Place Sample')['met'] == 'Sample swap meet' and 'Sample swap meet, added' in b.card('Place Sample').inner_text(), f'{tag}: the place is on the card', b.card('Place Sample').inner_text())
+        # Save and add another keeps it for the next one
+        b.act('signadd'); b.fill(met='*', other='Sample swap meet', name='Second Sample', phone='8085550162'); b.press('#v-plan .pls-form [data-do=signsave][data-a=more]', 350); ok(box.is_visible() and box.input_value() == 'Sample swap meet', f'{tag}: Save and add another keeps the place, in sight'); b.act('signcancel'); ok(b.by('Second Sample')['met'] == 'Sample swap meet', f'{tag}: and the one before has it', b.by('Second Sample')['met'])
+        # a card opened later
+        i = b.by('Place Sample')['id']; b.open_card(i); ok(box.is_visible() and box.input_value() == 'Sample swap meet', f'{tag}: opened again, the place stands in its box'); b.fill(met=''); b.save(); ok(b.by('Place Sample')['met'] == '', f'{tag}: a place can be taken off')
+        b.open_card(i); b.fill(met='*'); ok(box.is_visible(), f'{tag}: the box shows on a card opened later'); b.save(); ok(b.text('#pls-err') == ASKS, f'{tag}: and says so when it is empty', b.text('#pls-err')); b.fill(other='Sample beach cleanup'); b.save(); ok(b.by('Place Sample')['met'] == 'Sample beach cleanup', f'{tag}: and keeps the place', b.by('Place Sample')['met'])
+        # the paper sheet: one place for everybody on it
+        n = len(b.rows()); b.act('signmany'); b.fill(met='*'); ok(box.is_visible(), f'{tag}: the sheet shows the box'); b.sheet(('Sheet One', '8085550163', '96817'), ('Sheet Two', '8085550164', '96822')); b.save()
+        ok(b.text('#pls-err') == ASKS and pg.locator('#v-plan .pls-form [role=alert]').count() == 1 and len(b.rows()) == n and pg.input_value('#pls-name-1') == 'Sheet Two', f'{tag}: with an empty box nobody goes in, it is said once, and the rows stay', [b.text('#pls-err'), len(b.rows())])
+        b.fill(other='Sample church fair'); b.save(); ok([b.by(x)['met'] for x in ('Sheet One', 'Sheet Two')] == ['Sample church fair'] * 2 and not b.form(), f'{tag}: then both have the place', [b.by(x)['met'] for x in ('Sheet One', 'Sheet Two')])
+        # "To what?": what is picked and has no date is offered, and never chosen for them
+        b.step('Lani'); opts = pg.locator('#pls-to option').all_inner_texts(); ok(opts == ['Choose', 'Speak at a library book club', 'Something else'] and pg.input_value('#pls-to') == '', f'{tag}: a pick with no date is offered by its name', opts)
+        b.save(); ok(b.text('#pls-err') == NONE and b.focus() == 'SELECT pls-to', f'{tag}: Save asks for a choice', [b.text('#pls-err'), b.focus()]); b.fill(to='*'); ok(box.is_visible(), f'{tag}: Something else shows its box at once')
+        b.fill(to='Speak at a library book club'); ok(not box.is_visible(), f'{tag}: and the pick takes it away'); b.save(); ok(next(r for r in b.rows() if r['name'].startswith('Lani'))['invited_to'] == 'Speak at a library book club' and 'Invited to Speak at a library book club' in b.card('Lani').inner_text(), f'{tag}: invited to a pick with no date', b.card('Lani').inner_text())
+        b.shot(f'elsewhere-{size[0]}')
+    b.done('elsewhere')
 
 @test
 def steps(p):
@@ -182,6 +208,25 @@ def reload(p):
 def zones(p):
     b = B(p, 'Asia/Tokyo'); pg = b.fresh(); ok(pg.evaluate('Intl.DateTimeFormat().resolvedOptions().timeZone') == 'Asia/Tokyo', 'zones: the browser is there')
     b.add(name='Far Away', phone='8085550190'); ok(b.by('Far Away')['signed_on'] == '2026-03-16' and 'Mon, March 16' in b.card('Far Away').inner_text(), 'zones: Hawaiʻi’s day', b.by('Far Away')); b.done('zones')
+
+@test
+def testers(p):
+    """what the first full round found (24 December): the message over the question, the invitation that was forgotten, who can see the names, the day that looked like the event's, an email on the sheet"""
+    b = B(p)
+    for size in (PHONE, WIDE):
+        pg = b.fresh(size); tag = f'testers {size[0]}'; s = b.text('.pls-who'); ok(s == 'When this is real, only you and the admins can see these people. No other coordinator can.', f'{tag}: it says who can see them', s)
+        b.act('signadd'); b.fill(name='Mele First', phone='8085550155'); b.act('signsave', 'more'); ok('Saved: Mele' in b.text('#undo') and pg.locator('#undo').is_visible(), f'{tag}: saved, and said', b.text('#undo'))
+        b.fill(name='Lani Quick', phone='8085550155'); b.save(); ok(pg.locator('.pls-dup').is_visible() and not pg.locator('#undo').is_visible(), f'{tag}: the message is gone when the question opens')
+        hit = pg.evaluate("() => [...document.querySelectorAll('.pls-dup button')].filter(x => { const r = x.getBoundingClientRect(), e = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return !(e && x.contains(e)); }).map(x => x.textContent)"); ok(not hit, f'{tag}: and each answer can be pressed', hit); b.act('signback'); b.act('signcancel')
+        b.card('Keoni').locator('[data-do=signnot]').click(); pg.wait_for_timeout(350); r = b.by('Keoni Madeup'); c = b.card('Keoni').inner_text(); ok('Invited to A sample potluck, didn’t come' in c and r['missed_to'] == 'A sample potluck' and r['missed_on'] and 'Keoni Madeup' in b.under('Invite next'), f'{tag}: not this time: what they were asked to stays on the card', [c, r])
+        pg.click('#undo [data-do=undo]'); pg.wait_for_timeout(400); c = b.card('Keoni').inner_text(); ok('didn’t come' not in c and 'Invited to A sample potluck' in c, f'{tag}: and Undo takes it off again', c)
+        b.card('Keoni').locator('[data-do=signnot]').click(); pg.wait_for_timeout(350); b.card('Keoni').locator('[data-do=signstep]').click(); pg.wait_for_timeout(350); pg.select_option('#pls-to', '*'); pg.fill('#pls-other', 'A sample walk'); b.save(); c = b.card('Keoni').inner_text(); ok('Invited to A sample walk' in c and 'Invited to A sample potluck, didn’t come' in c, f'{tag}: asked to something else: both can be read', c)
+        b.card('Keoni').locator('[data-do=signstep]').click(); pg.wait_for_timeout(350); ok('didn’t come' not in b.card('Keoni').inner_text(), f'{tag}: once they came, nothing of it')
+        ok(re.search(r'A made-up craft fair, added \w{3}, March 14', b.card('Kimo').inner_text()), f'{tag}: the day is the day they were added', b.card('Kimo').inner_text())
+        b.act('signmany'); pg.fill('#pls-name-0', 'Email Only'); pg.fill('#pls-email-0', 'only@example.test'); pg.check('input[data-k=mail][data-i="0"]'); pg.fill('#pls-name-1', 'Bad Email'); pg.fill('#pls-email-1', 'nope'); b.save(); r = b.by('Email Only')
+        ok(r['email'] == 'only@example.test' and r['ok_email'] and not r['phone'] and pg.input_value('#pls-email-0') == 'nope' and b.text('#pls-err-0') == 'Check the email address.' and 'Bad Email still needs a whole email address.' in b.text('.pls-told'), f'{tag}: an email is enough on the sheet', [r, b.text('.pls-told')])
+        x = pg.evaluate("() => { const e = document.querySelector('#pls-err-0').getBoundingClientRect(), f = document.querySelector('#pls-email-0').getBoundingClientRect(); return [e.top - f.bottom, Math.abs(e.left - f.left), document.documentElement.scrollWidth - innerWidth]; }"); ok(0 <= x[0] < 16 and x[1] < 6 and x[2] <= 0, f'{tag}: what is wrong stands under its box', x)
+    b.done('testers')
 
 @test
 def private(p):

@@ -31,7 +31,7 @@ const gateSay = g => /triple/.test(g.id) ? 'A bill sent to three committees must
 const CAPITOL = '<svg class="wk-cap" viewBox="0 0 28 28" aria-hidden="true"><path d="M14 2.500 25.500 9v2.500h-23V9zM5 13.500h3.500v8H5zM12.250 13.500h3.500v8h-3.500zM19.500 13.500H23v8h-3.500zM2.500 23.500h23V26h-23z" fill="currentColor"/></svg>';
 const isWeekend = () => time.monday() > 0;                                                       // the page already shows the Monday to come
 // ---------- your own dates, from My Plan (R-443) ----------
-// Only under Yours, and only for somebody who has a plan: a plan is not the team's to read. Off the practice copy the list is always empty (plan-dates.js).
+// Only for somebody who has a plan, and only on their own page: a plan is not the team's to read. Under Everyone too, so that a hearing and a date of their own can be seen together. Off the practice copy the list is always empty (plan-dates.js).
 // A coordinator works weekends, and the five days here are the Capitol's, so Saturday and Sunday stand under them when there is something on them.
 const mineOf = { who: '', by: null, of: null, list: [], failed: false };
 function readMine() {
@@ -41,10 +41,10 @@ function readMine() {
   D.datesBetween('0000', '9999').then(l => done(l, false), () => { done(mineOf.list, true); });
 }
 // the hour of each is worked out when it is asked for, because the hours here are counted from today's midnight, and a page can stay open past one
-const mineAll = () => scope === 'mine' ? mineOf.list.map(d => { const [h, m] = d.from.split(':').map(Number); return { ...d, type: 'plan', at: time.dayT(d.on, d.from ? h + m / 60 : 0) }; }) : [];
+const mineAll = () => mineOf.list.map(d => { const [h, m] = d.from.split(':').map(Number); return { ...d, type: 'plan', at: time.dayT(d.on, d.from ? h + m / 60 : 0) }; });
 const mineOn = d => mineAll().filter(e => M.dayOf(e.at) === d), mineIn = k => { const from = time.monday() + k * 7; return [0, 1, 2, 3, 4].flatMap(i => mineOn(from + i).map(e => ({ ...e, day: i }))); };
 const weekOf = e => Math.floor((M.dayOf(e.at) - time.monday()) / 7), hourOf = s => { const [h, m] = s.split(':').map(Number); return M.time(h + m / 60); };
-const mineCard = e => `<button type="button" class="wk-card wk-mine" ${does('planat', e.id)}>${e.from ? `<span class="wk-top"><span class="wk-time">${up(hourOf(e.from))}</span></span> ` : ''}<span class="wk-bill"><b>${whole(e.title)}</b></span>${e.to ? ` <span class="wk-what">Until ${hourOf(e.to)}</span>` : ''}${e.place ? ` <span class="wk-what">${whole(e.place)}</span>` : ''} <span class="wk-what wk-from">From My Plan</span></button>`;
+const mineCard = e => `<button type="button" class="wk-card wk-mine" ${does('planat', e.id)}>${e.from ? `<span class="wk-top"><span class="wk-time">${up(hourOf(e.from))}</span></span> ` : ''}<span class="wk-bill"><b>${whole(e.title)}</b></span>${e.to ? ` <span class="wk-what">Until ${hourOf(e.to)}</span>` : ''}${e.place ? ` <span class="wk-what">${whole(e.place)}</span>` : ''} <span class="wk-what wk-from">From My Plan${scope === 'all' ? '. Only you see it here' : ''}</span></button>`;
 // d: the Saturday, as a day. At the weekend itself what is left of it comes first, above the week that begins on Monday.
 const weekendOf = (d, now = false) => { const l = [d, d + 1].filter(x => !now || x >= 0).map(x => [x, mineOn(x)]).filter(([, c]) => c.length); return l.length ? `<div class="wk-end${now ? ' wk-first' : ''}">${l.map(([x, c]) => { const t = time.dayMonth(time.T(x, 0)); return `<section aria-labelledby="we${x}"><h2 id="we${x}">${t.wd} ${t.n}${x === 0 ? ' <span class="wk-tag">Today</span>' : ''}</h2><div>${c.map(mineCard).join('')}</div></section>`; }).join('')}</div>` : ''; };
 
@@ -139,7 +139,7 @@ function joined(list) {
 const early = e => hour(e.at) < 12 || (hour(e.at) === 12 && e.type !== 'hearing');
 function days(list, ds) {
   const phone = APP.phone.matches, many = list.filter(e => e.type !== 'asks'), cut = many.length > BIG && !all.has(spot());
-  const cell = (d, i, first) => { const here = e => e.day === i && early(e) === first, l = many.filter(here), shown = cut ? l.slice(0, EACH) : l, more = l.length - shown.length, asks = list.filter(e => e.type === 'asks' && here(e)).map(e => card(e) + (e.on ? e.list.map(card).join('') : '')).join('');
+  const cell = (d, i, first) => { const here = e => e.day === i && early(e) === first, l = many.filter(here), shown = cut ? l.filter((e, k) => k < EACH || e.type === 'plan') : l, more = l.length - shown.length, asks = list.filter(e => e.type === 'asks' && here(e)).map(e => card(e) + (e.on ? e.list.map(card).join('') : '')).join('');
     return `<div class="wk-cell ${first ? 'am' : 'pm'}" style="--d:${i + 2}">${shown.map(card).join('')}${more ? `<button type="button" class="wk-more" ${does('weekall', `${i}${first}`)}>Show all ${many.length} <span class="nb">(${more} more here)</span></button>` : ''}${asks}${!first && d.event ? dated(d) : ''}</div>`; };
   const one = (d, i) => `<section class="wk-day" aria-labelledby="wd${i}"><div class="wk-head${d.today ? ' on' : ''}" style="--d:${i + 2}"><h2 id="wd${i}">${d.name} ${d.n}</h2>${d.today && phone ? '<span class="wk-tag">Today</span>' : ''}${d.off ? '<span class="wk-tag">Recess day</span>' : ''}${d.event && !list.length ? ` <button type="button" class="wk-event" ${does('leaf', 'help')}>${esc(d.event)}<span class="wk-word"> deadline</span></button>` : ''}</div>${list.length ? cell(d, i, true) + cell(d, i, false) + (phone && !d.event && !list.some(e => e.day === i) ? '<p class="wk-empty">Nothing on this day.</p>' : '') : ''}</section>`;
   const end = weekendOf(time.monday() + w * 7 + 5); if (!phone) return ds.map(one).join('') + end;
@@ -148,12 +148,13 @@ function days(list, ds) {
   return ds.map((d, i) => i >= from ? one(d, i) : '').join('') + end + (gone.length ? `<h2 class="wk-before">Earlier this week</h2>${gone.map(i => one(ds[i], i)).join('')}` : '');
 }
 function nothing() {
-  const end = lastWeek(), season = M.season(), dated = M.weekDays(w).some(d => d.event), others = scope === 'mine' && (items('all', w).length || (w < 0 && !reading && happened(caresFor('all'), time.monday() + w * 7, time.monday() + w * 7 + 7).list.length));
+  const end = lastWeek(), season = M.season(), dated = M.weekDays(w).some(d => d.event), ends = weekendOf(time.monday() + w * 7 + 5), others = scope === 'mine' && (items('all', w).length || (w < 0 && !reading && happened(caresFor('all'), time.monday() + w * 7, time.monday() + w * 7 + 7).list.length));
   let k = w + 1; while (k <= end && !items(scope, k).length) k++;
   const e = k <= end && items(scope, k)[0], quiet = !M.hearings().length;
   // Out of session, or nothing posted at all: said in one plain line. The opening day is said only when the calendar has it.
   const out = season.over && quiet && !e && !others;
-  const title = out ? 'No hearings on the calendar.' : w < 0 ? (reading === 'wait' ? 'Getting that week' : reading === 'fail' ? 'What happened that week could not be read just now' : scope === 'mine' ? 'Nothing of yours that week' : 'Nothing happened with our bills that week') : w ? 'Nothing due yet' : scope === 'mine' ? (weekendOf(time.monday() + 5) ? 'Nothing of yours from Monday to Friday' : 'Nothing of yours this week') : 'Nothing on the calendar this week';
+  const bare = scope === 'mine' ? 'Nothing of yours from Monday to Friday' : 'Nothing from Monday to Friday';      // when something of their own stands on the Saturday or the Sunday
+  const title = out ? 'No hearings on the calendar.' : w < 0 ? (reading === 'wait' ? 'Getting that week' : reading === 'fail' ? 'What happened that week could not be read just now' : ends ? bare : scope === 'mine' ? 'Nothing of yours that week' : 'Nothing happened with our bills that week') : ends ? bare : w ? 'Nothing due yet' : scope === 'mine' ? 'Nothing of yours this week' : 'Nothing on the calendar this week';
   const say = w < 0 ? '' : out ? (season.opens ? `The session opens ${esc(M.date(season.opens))}.` : 'The session is over.') : quiet && !e && !dated ? 'No hearings are posted yet. They are usually posted a few days ahead.' : '';
   const go = [w > 0 && !out ? `<button type="button" class="btn second small" ${does('go', 'ahead')}>See what is ahead</button>` : '', e ? `<button type="button" class="btn second small" ${does('weekto', k)}>Next is ${esc(M.date(e.at))}</button>` : '', others ? `<button type="button" class="btn second small" ${does('weekof', 'all')}>See everyone’s week</button>` : ''].join('');
   return `<div class="wk-none"><h1 class="d">${title}</h1>${say ? `<p>${say}</p>` : ''}${go ? `<div>${go}</div>` : ''}</div>`;
@@ -185,7 +186,7 @@ function draw(el) {
   if (!wk.clientWidth) return;
   const weekend = isWeekend() && !w ? '<p class="wk-note">It is the weekend. These are the days from Monday.</p>' : '';
   const unread = reading === 'fail' && (phone || list.length) ? '<p class="wk-note wk-unread">What the Capitol did on these days could not be read just now.</p>' : '';
-  const unmine = mineOf.failed && scope === 'mine' ? '<p class="wk-note">The dates in your plan could not be read just now.</p>' : '', first = isWeekend() && !w ? weekendOf(time.monday() - 2, true) : '';
+  const unmine = mineOf.failed ? '<p class="wk-note">The dates in your plan could not be read just now.</p>' : '', first = isWeekend() && !w ? weekendOf(time.monday() - 2, true) : '';
   const html = `${first}${unmine}<div class="wk-in${list.length ? '' : ' wk-bare'}">${phone ? weekend : ''}${phone ? unread : ''}<div class="wk-gap"></div>${ds[0].today ? '<div class="wk-ground"></div>' : ''}${list.length ? '<h2 class="wk-band am">Morning</h2><h2 class="wk-band pm">Afternoon</h2><div class="wk-rule"></div>' : ''}${days(list, ds)}${list.length ? '' : nothing()}${phone ? '' : unread}</div>`;
   const key = html + [wk.clientWidth, wk.clientHeight, document.fonts && document.fonts.status]; if (key === last) return; last = key;
   const was = held && wk.contains(held) ? held : null, again = (was && f === was) || (undoing && !wk.contains(f)), y = tops[spot()] || 0;
