@@ -41,6 +41,7 @@ function comes(x) {
   if (b.refused) return `${esc(M.answer(n).refused)}: ${billBtn(n)}.`;
   if (b.asked) return `${b.ask.byId === M.idOf(M.me()) ? 'You' : esc(b.ask.by)} asked for a ${b.heard ? 'vote' : 'hearing'} on ${billBtn(n)}, ${nb(dayAt(b.ask.at))}. No answer yet.`;
   if (h) return `${house(n)} hears ${billBtn(n)}, ${dayAt(h.at)} at ${nb(M.time(h.at))}.`;
+  if (M.stillSays(b)) return `${billBtn(n)}, has not moved since ${M.idleSince(b)}.`;
   if (b.stage === 'final') return `The House and Senate are agreeing on one version of ${billBtn(n)}.`;
   if (b.stage === 'floor') return `${billBtn(n)}, waits for the vote of the full ${esc(b.chamber)}.`;
   if (b.stage === 'governor') return `${billBtn(n)}, is with the Governor.`;

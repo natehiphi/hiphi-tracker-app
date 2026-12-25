@@ -26,6 +26,9 @@ import './starts.js';
 import { load as newBills } from './sort.js';
 import './alerts.js';
 import './help.js';
+import './path.js';
+import './since.js';
+import './heard.js';
 import { mount } from './search.js';
 
 // The headings are fitted to their lines when they are drawn, so the letters' stylesheet (nextup.html, data-letters) has to be in by then. It nearly always is; without an answer the page opens all the same.
