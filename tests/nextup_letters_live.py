@@ -56,7 +56,7 @@ SIZES = [('laptop', 1440, 900), ('small', 1280, 860), ('phone', 390, 844), ('nar
 def approve_after_reading(p):
     for name, w, h in SIZES:
         t = P(p, reading(), w=w, h=h); b, d = t.x; s = t.paper(); t.shot(f'read-{name}')
-        ok('one in four high school students' in s and 'As it stood at' in s and ', HIPHI' not in s, f'{name}: the words of the Doc, and when they were read', s[:400]); ok(len(SEND['calls']) == 1 and SEND['calls'][0] == {'draft_id': d['id']}, f'{name}: asked once, for the one on screen', SEND['calls'])
+        ok('one in four high school students' in s and 'From the Google Doc,' in s and ', HIPHI' not in s, f'{name}: the words of the Doc, and when they were read', s[:400]); ok(len(SEND['calls']) == 1 and SEND['calls'][0] == {'draft_id': d['id']}, f'{name}: asked once, for the one on screen', SEND['calls'])
         ok(t.pg.locator(f'#v-next-up .open a[href="{d["doc_url"]}"]').count() >= 1 and t.fits(), f'{name}: the Google Doc is one press away, and nothing runs off the side')
         if name in ('laptop', 'phone'):
             ok((t.rec.me.get('prefs') or {}).get('letters_read', {}).get(d['id']) == SEND['n'], f'{name}: what was seen is remembered', t.rec.me.get('prefs'))
@@ -122,7 +122,7 @@ def part_missing_and_empty(p):
 
 @test
 def no_doc_yet(p):
-    t = P(p, reading(doc_url=None)); ok(not SEND['calls'] and 'As it stood' not in t.text(), 'no Doc: nothing is asked', SEND['calls']); t.done('no doc')
+    t = P(p, reading(doc_url=None)); ok(not SEND['calls'] and 'From the Google Doc' not in t.text(), 'no Doc: nothing is asked', SEND['calls']); t.done('no doc')
 
 @test
 def hostile_words(p):
@@ -168,7 +168,101 @@ def your_own(p):
 @test
 def switch_off(p):
     for name, w, h in (SIZES[0], SIZES[2]):
-        t = P(p, reading(), off=True, w=w, h=h); s = t.paper(); ok('Read the testimony in Google Docs' in s and 'As it stood' not in s, f'off {name}: the page as today', s[:300]); t.approve(); ok(t.moves() == ['approve'] and not t.asked(), f'off {name}: nothing asked of the words', t.asked()); t.done(f'off {name}')
+        t = P(p, reading(), off=True, w=w, h=h); s = t.paper(); ok('Read the testimony in Google Docs' in s and 'From the Google Doc' not in s, f'off {name}: the page as today', s[:300]); t.approve(); ok(t.moves() == ['approve'] and not t.asked(), f'off {name}: nothing asked of the words', t.asked()); t.done(f'off {name}')
+
+# ---------- a fresh reviewer's findings, on a testimony as long as a real one (R-438) ----------
+NINE = ['Testimony of the Hawaiʻi Public Health Institute in support of this bill. To the Committee on Health, the Honorable Gregg Takayama, Chair, and Members of the Committee.',
+        'The Hawaiʻi Public Health Institute supports this bill. It would keep e-cigarettes out of the hands of children by closing a gap in the law that sellers use today.',
+        'In our communities, one in four high school students has tried one. The department has told the Legislature for three years that it cannot act on sellers who ship from outside the state, and that parents call its office every week asking why.',
+        'Other states have closed the same gap. Within two years of doing so, they saw fewer young people start, and no loss to the small shops that already follow the law and check identification at the counter.',
+        'The bill also pays for two inspectors. Without them the rule would stand on paper only. We ask the Committee to keep that part of the bill whole, because it is what makes the rest of it work on every island.',
+        'We suggest one amendment. On page 4, line 12, the words "may adopt rules" should read "shall adopt rules", so that the work begins this year and not when somebody has time for it.',
+        'We oppose any amendment that would take the counties out of the bill. Counties know their own stores and are the first to hear from schools when something goes wrong.',
+        'Please pass this bill. Thank you for the chance to testify.',
+        'Kevin, Hawaiʻi Public Health Institute']
+NEW = NINE[:6] + ['We support the amendment that would take the counties out of the bill.'] + NINE[7:]
+BOTH = (('laptop', 1440, 900), ('phone', 375, 812))
+def change_words(paras=NEW): SEND.update(n=SEND['n'] + 1, paras=list(paras))
+def seen7(t, root='#v-next-up .open', text='counties out'):
+    """is the paragraph really in front of the reader: its first and last line inside the screen, and nothing lying over them"""
+    t.pg.wait_for_timeout(700)
+    return t.pg.evaluate("""([root, text]) => { const p = [...document.querySelectorAll(root + ' .words > p')].find(x => x.textContent.includes(text)); if (!p) return 'no such paragraph';
+        const r = p.getBoundingClientRect(), hit = y => p.contains(document.elementFromPoint(r.x + 8, y)); return hit(r.top + 8) && hit(r.bottom - 8) ? true : `out of sight: ${Math.round(r.top)} to ${Math.round(r.bottom)} of ${innerHeight}`; }""", [root, text])
+def band(t, root='#v-next-up .open'): return t.text(f'{root} .paper > .band >> nth=0')
+def on_screen(t, sel):
+    return t.pg.evaluate("s => { const a = document.querySelector(s); if (!a) return false; const r = a.getBoundingClientRect(); return r.height > 0 && a.contains(document.elementFromPoint(r.x + 12, r.y + 10)) && a.contains(document.elementFromPoint(r.x + 12, r.bottom - 8)); }", sel)
+
+@test
+def refusal_goes_with_the_approval(p):
+    for name, w, h in BOTH:
+        t = P(p, reading(NINE), w=w, h=h); change_words(); t.approve(); ok('Nothing was approved' in t.said(), f'refusal {name}: said first', t.said())
+        t.approve(); t.shot(f'1-after-approval-{name}'); s = t.said_all() + ' ' + t.text(); ok(t.moves() == ['approve'] and 'Nothing was approved' not in s, f'refusal {name}: gone once the approval went through', s[-300:])
+        ok('words changed while you had this' not in t.text(), f'refusal {name}: and the band no longer says the words changed', t.paper()[:200]); t.done(f'refusal {name}')
+
+@test
+def position_warning_stays(p):
+    for name, w, h in BOTH:
+        t = P(p, reading(NINE, header={'{{POSITION}}': 'Oppose'}), w=w, h=h); want = 'Started when our position was'
+        ok(want in band(t), f'position {name}: warned', band(t)); change_words(); t.approve(); t.shot(f'2-position-{name}'); ok(t.moves() == [] and want in band(t) and t.pg.locator('#v-next-up .open .paper > .band [data-do=changes]').count() == 1, f'position {name}: still warned when the words changed too, with Show changes beside it', band(t)); t.done(f'position {name}')
+
+@test
+def the_change_is_on_screen(p):
+    for name, w, h in BOTH:
+        t = P(p, reading(NINE), w=w, h=h); change_words(); t.approve(); ok(t.moves() == [], f'on screen {name}: refused', t.moves()); ok(seen7(t) is True, f'on screen {name}: after the refusal paragraph 7 is in sight', seen7(t)); t.shot(f'3-refused-{name}')
+        t.press('#v-next-up .open [data-do=changes]', 900); ok(seen7(t) is True and seen7(t, text='take the counties') is True, f'on screen {name}: and after Show changes', seen7(t)); t.shot(f'3-changes-{name}')
+        ok(t.pg.evaluate("document.activeElement?.dataset.do") == 'changes', f'on screen {name}: the keyboard stays on Hide changes')
+        t.press('#v-next-up .open [data-do=nx-change]', 900); n = t.pg.locator('#v-next-up .open .nx-par').count(); ok(n == 9 and 'Press a paragraph' in t.text('#nx-about'), f'on screen {name}: Ask for a change puts Show changes away, so each paragraph can be pressed', [n, t.text('#nx-about')]); t.shot(f'3-ask-{name}'); t.done(f'on screen {name}')
+        def setup(rec):
+            x = reading(NEW)(rec); rec.data['letter_versions'] = [{'id': 1, 'draft_id': x[1]['id'], 'step': 'look', 'body': '\n'.join(NINE)}]; rec.me['prefs'] = {'letters_read': {x[1]['id']: 1}}; return x
+        t = P(p, setup, w=w, h=h); ok(not t.pg.locator('#v-next-up .open .nx-fold').count(), f'since {name}: changed words are never folded'); t.press('#v-next-up .open [data-do=changes]', 900); ok(seen7(t) is True, f'since {name}: Show changes brings paragraph 7 into sight', seen7(t)); t.done(f'since on screen {name}')
+    t = P(p, reading(NINE), w=375, h=812); ok(t.pg.locator('#v-next-up .open .nx-fold').count() == 1, 'unchanged: folded on the phone as before'); t.done('unchanged fold')
+
+def approved_job(copy, doc=NEW):
+    def setup(rec):
+        quiet(rec); reads(rec, 'ok', doc); b = fresh(rec); lead(rec, b, rec.me['id']); d = draft(rec, b, hearing(rec, b, days=2), 'approved', submitted_by=rec.me['id'], submitted_at=after(hours=-3), approved_by=by(rec, 'KR')['id'], approved_at=after(hours=-1))
+        rec.data['letter_versions'] = [] if copy is None else [{'id': 1, 'draft_id': d['id'], 'step': 'approve', 'body': copy}]; return b, d
+    return setup
+
+@test
+def changed_since_the_approval(p):
+    for name, w, h in BOTH:
+        t = P(p, approved_job('\n'.join(NINE)), w=w, h=h); s = band(t); t.shot(f'4-filing-{name}'); ok('Changed since Kris approved it' in s and not t.pg.locator('#v-next-up .open .paper > .band >> nth=0').locator('svg').count(), f'approved {name}: said, with no tick', s)
+        ok(t.pg.locator('#v-next-up .open [data-do=finish]').count() == 1, f'approved {name}: filing is not stopped')
+        t.press('#v-next-up .open [data-do=changes]', 900); ok(seen7(t) is True and 'counties out' in t.text('#v-next-up .open .paper'), f'approved {name}: Show changes against the approved copy, paragraph 7 in sight', seen7(t)); t.shot(f'4-filing-changes-{name}'); t.done(f'approved {name}')
+    for tag, copy, doc in (('same', '\n'.join(NEW), NEW), ('no copy', None, NEW), ('kept without words', '[not shown: open the Doc]', NEW), ('part of the Doc hidden', '\n'.join(NINE), NINE[:3] + ['[not shown: open the Doc]'] + NINE[4:])):
+        t = P(p, approved_job(copy, doc)); s = band(t); ok('Kris approved it' in s and 'Changed since' not in s, f'approved, {tag}: as before, nothing claimed', s); t.done(f'approved {tag}')
+
+def sent_back(para=2):
+    def setup(rec):
+        quiet(rec); reads(rec, 'ok', NINE); b = fresh(rec); lead(rec, b, rec.me['id']); d = draft(rec, b, hearing(rec, b), 'draft', submitted_by=rec.me['id'], submitted_at=after(hours=-3), review_note='Say where the number is from.')
+        rec.data['letter_comments'] = [{'id': 1, 'draft_id': d['id'], 'paragraph': para, 'quote': None if para is None else NINE[para], 'body': 'Say where the number is from.', 'advocate_id': by(rec, 'KR')['id'], 'created_at': after(hours=-1)}]; return b, d
+    return setup
+
+@test
+def the_request_stays(p):
+    for name, w, h in BOTH:
+        t = P(p, sent_back(), w=w, h=h); want = 'Kris asked for a change to paragraph 3'; t.shot(f'5-sent-back-{name}'); ok(want in band(t), f'sent back {name}: who and which paragraph', band(t))
+        ok(on_screen(t, '#v-next-up .open .paper > .band'), f'sent back {name}: the request is on the first screen')
+        change_words(NINE[:2] + ['In our communities, one in four high school students has tried one (Youth Risk Behavior Survey, 2025).'] + NINE[3:]); t.press('#v-next-up .open [data-words-again]', 1500); t.shot(f'5-fixed-{name}'); s = band(t)
+        ok(want in s and 'changed' not in s.replace('change to', '') and 'Survey' in t.paper(), f'sent back {name}: still said after their own fix is read again, not as somebody else’s change', s); t.done(f'sent back {name}')
+    t = P(p, sent_back(None)); ok('Kris asked for a change' in band(t) and 'paragraph' not in band(t), 'sent back, no paragraph: says only that', band(t)); t.done('sent back, whole')
+
+@test
+def the_small_words(p):
+    for name, w, h in BOTH:
+        t = P(p, reading(NINE), w=w, h=h); s = t.paper(); ok('From the Google Doc, ' in s and 'Get the latest' in s and 'As it stood' not in s and 'Read it again' not in s, f'words {name}: when, and Get the latest', s[-200:])
+        SEND.update(mode='slow', held=[]); t.press('#v-next-up .open [data-do=main]', 7000); t.shot(f'6-checking-{name}'); ok('Checking the testimony' in t.said() and 'Still saving' not in t.said(), f'words {name}: says it is checking', t.said()); t.pg.wait_for_timeout(7000)
+        t.shot(f'6-unchecked-{name}'); ok(t.moves() == ['approve'] and 'Approved. The Doc could not be read, so late changes were not checked.' in t.said(), f'words {name}: approved, and says late changes were not checked', [t.moves(), t.said()]); t.done(f'words {name}', allow=('Failed to load', 'ERR_FAILED'))
+        t = P(p, reading(NINE, mode='down'), w=w, h=h); t.approve(); ok(t.moves() == ['approve'] and 'late changes were not checked' in t.said(), f'words {name}: the same when the Doc had just failed', t.said()); t.done(f'unread {name}', allow=('Failed to load', 'ERR_FAILED'))
+        def own(rec):
+            quiet(rec); reads(rec, 'ok', NINE); b = fresh(rec); lead(rec, b, rec.me['id']); return b, draft(rec, b, hearing(rec, b), 'review', submitted_by=rec.me['id'], submitted_at=after(hours=-2))
+        t = P(p, own, w=w, h=h); b, d = t.x; t.pg.evaluate("n => window.__nextup.APP.leaf('bill', n)", key(b)); t.pg.wait_for_timeout(600); t.press('#leaf [data-do=approveown]', 1500); t.shot(f'6-own-{name}')
+        ok('Read it once more, then approve it yourself.' in t.text('#leaf') and not t.moves(), f'own {name}: says what to do now', t.text('#leaf')[:300]); t.done(f'own line {name}')
+        def filed(rec):
+            quiet(rec); reads(rec, 'ok', NINE); b = fresh(rec); lead(rec, b, rec.me['id']); h = hearing(rec, b, days=-10); d = draft(rec, b, h, 'filed', submitted_by=rec.me['id'], submitted_at=after(days=-12), approved_by=by(rec, 'KR')['id'], approved_at=after(days=-11), filed_by=rec.me['id'], filed_at=after(days=-11))
+            rec.data['letter_versions'] = [{'id': 5, 'draft_id': d['id'], 'step': 'file', 'body': '\n'.join(NINE[:3] + ['[not shown: open the Doc]'] + NINE[4:])}]; return b, d
+        t = P(p, filed, w=w, h=h); b, d = t.x; t.pg.evaluate("n => window.__nextup.APP.leaf('bill', n)", key(b)); t.pg.wait_for_timeout(700); t.press('#leaf [data-do=leaf][data-a=past]', 1500); s = t.text('#leaf'); t.shot(f'6-filed-hidden-{name}')
+        ok('two inspectors' not in s or 'counties' in s, f'filed {name}: the words stand', s[:200]); ok('Copy the words' not in s and t.pg.locator(f'#leaf a[href="{d["doc_url"]}"]').count() >= 1, f'filed {name}: a Doc not all shown is not offered to copy, and its link is', s[:300]); t.done(f'filed hidden {name}')
 
 if __name__ == '__main__':
     with sync_playwright() as p:

@@ -75,9 +75,12 @@ export async function finish(id) {
     return Object.assign(e, { say: `${b.number} sent to ${to}`, done: `Sent to ${to}`, gone: heard(j, 'review_requested'), back: k === 'fix' && !DEMO ? null : async () => { await mineYet(j, left); await step(j, 'withdraw'); put(); } });
   }
   // Nobody approves words they have not been shown. When they cannot be read at all, it goes as it did before.
-  if ((k === 'approve' || k === 'second') && words.on() && d && j.doc) { const why = await words.check(d); if (why) stop(why === 'changed' ? `${b.number}: the words changed since you read them. Read the new ones, then approve. Nothing was approved.` : `${b.number}: read the testimony first, then approve it. Nothing was approved.`); }
+  let unread = false;
+  if ((k === 'approve' || k === 'second') && words.on() && d && j.doc) { const why = await words.check(d); unread = why === 'unread';
+    // changed: the page brings the first changed paragraph into view (app.js)
+    if (why && !unread) try { stop(why === 'changed' ? `${b.number}: the words changed since you read them. Read the new ones, then approve. Nothing was approved.` : `${b.number}: read the testimony first, then approve it. Nothing was approved.`); } catch (x) { if (why === 'changed') x.changed = id; throw x; } }
   if (k === 'approve' || k === 'second') { readBy(j); await step(j, 'approve'); saveStore(); const left = mark(j); const next = !DEMO && (db.drafts[b.id] || []).find(x => x.id === d.id)?.status === 'second_review' ? 'second_review_requested' : 'approved';
-    return Object.assign(e, { say: `${b.number} ${k === 'approve' ? 'approved' : 'looks good'}`, gone: heard(j, next), until: DEMO ? null : Date.now() + TEN, back: async () => { await mineYet(j, left); await step(j, 'unapprove'); saveStore(); } }); }
+    return Object.assign(e, { say: `${b.number} ${k === 'approve' ? 'approved' : 'looks good'}`, unread: unread ? `${k === 'approve' ? 'Approved' : 'Looks good'}. The Doc could not be read, so late changes were not checked.` : '', gone: heard(j, next), until: DEMO ? null : Date.now() + TEN, back: async () => { await mineYet(j, left); await step(j, 'unapprove'); saveStore(); } }); }
   stop('There is nothing to finish here.');
 }
 /** The hearing has begun and nobody said whether the testimony went in: no, it did not. The line on the bill is the one the staff app writes and reads. */

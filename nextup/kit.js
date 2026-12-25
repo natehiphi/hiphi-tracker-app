@@ -57,20 +57,25 @@ const said = (c, i) => `<div class="comment"><b>${esc(c.advocate_id === M.meId()
 function live(j) {
   const url = web(j.doc); if (!j.d || !url) return docs(j);
   const e = W.read(j.d); if (!e.v) return e.flight ? docs(j, 'Getting the words') : docs(j, 'The words could not be read just now.', j.d.id);
-  const t = e.v.paragraphs, d = M.changes(j), on = d && shown.has(j.id), whole = t.join(' ').trim();
-  const b = e.changed && d ? { tone: 'turned', text: `The words changed while you had this. These are the new ones.` } : d ? { tone: '', text: `${d.n} ${d.n === 1 ? 'paragraph' : 'paragraphs'} changed since you last looked` } : band(j);
+  const t = e.v.paragraphs, after = /^(file|late)$/.test(j.kind) && W.sinceApproval(j.d), d = M.changes(j), on = d && shown.has(j.id), whole = t.join(' ').trim();
+  // What the band says. A position that changed comes first, whatever else did. What changed since this person looked is for whoever is reading it to approve; whoever is fixing it keeps what was asked of them.
+  const sent = Date.parse(j.d.submitted_at || 0), last = j.kind === 'fix' && e.comments.filter(c => Date.parse(c.created_at) >= sent).pop(), since = after ? `Changed since ${!j.approved ? 'it was' : j.approved === M.me() ? 'you' : j.approved} approved it.` : '';
+  const where = last && last.paragraph != null ? (t[last.paragraph] !== last.quote && t.includes(last.quote) ? t.indexOf(last.quote) : last.paragraph) + 1 : 0;
+  const b = j.wrote !== undefined ? band(j) : since ? { tone: 'turned', text: since }
+    : /^(approve|second)$/.test(j.kind) && d ? (e.changed ? { tone: 'turned', text: `The words changed while you had this. These are the new ones.` } : { tone: '', text: `${d.n} ${d.n === 1 ? 'paragraph' : 'paragraphs'} changed since you last looked` })
+    : last ? { tone: 'mate', text: `${last.advocate_id === M.meId() ? 'You' : M.nameOfId(last.advocate_id)} asked for a change${where ? ` to paragraph ${where}` : ''}.` } : band(j);
   const warn = !whole ? 'The Doc looks empty. Nothing is written in it yet.' : whole.length < 200 || /\{\{|\[insert/i.test(whole) ? 'The Doc looks unwritten. Check it before it goes any further.' : whole.includes(W.UNREAD) ? 'Part of the Doc cannot be shown here. Open the Doc to read all of it.' : '';
   // Remarks: of the last time it was sent back while it is being fixed; of the times before while it is read, and then only beside the changes.
-  const sent = Date.parse(j.d.submitted_at || 0), fixing = j.d.status === 'draft', note = j.comment, mine = note?.mine ? note : null;
+  const fixing = j.d.status === 'draft', note = j.comment, mine = note?.mine ? note : null;
   const rows = (mine ? [] : e.comments).filter(c => fixing ? Date.parse(c.created_at) >= sent : on);
   const top = note && !mine && !rows.some(c => c.paragraph != null && c.body === note.text) ? note : null, at = new Map();
   rows.forEach(c => { if (top && c.paragraph == null && c.body === top.text) return; let i = c.paragraph, moved = false; if (i != null && t[i] !== c.quote) { const n = t.indexOf(c.quote); moved = n < 0; i = n < 0 ? Math.min(i, t.length - 1) : n; } if (i != null && i < 0) i = null; at.set(i, (at.get(i) || '') + said(c, moved)); });
   const own = c => `<div class="comment${c.mine ? ' mine' : ''}">${c.by ? `<b>${esc(c.by)}</b> ` : ''}${esc(c.text)}</div>`, under = i => (at.get(i) || '') + (mine && mine.para === i ? own(mine) : '');
   const paras = on ? d.rows.map(r => `<p class="${r.p ? 'k-new' : 'k-same'}">${r.p ? pieces(r.p) : esc(r.t)}</p>${r.i == null ? '' : under(r.i)}`).join('') : t.map((p, i) => `<p${mine && mine.para === i ? ' class="marked"' : ''}>${esc(p)}</p>${under(i)}`).join('');
-  const when = M.toT(e.at), stood = `As it stood ${M.dayOf(when) ? '' : 'at '}${M.dayOf(when) ? M.when(when) : M.time(when)}`;
+  const when = M.toT(e.at), stood = `From the Google Doc, ${M.dayOf(when) ? M.when(when) : M.time(when)}`;
   const toggle = d ? `<button type="button" class="k-diff" aria-pressed="${!!on}" ${does('changes', j.id)}>${on ? 'Hide changes' : '<b>Show changes</b>'}</button>` : '';
-  const asof = `<div class="band quiet k-asof"><span role="status">${e.flight ? 'Reading it again' : e.failed ? `${stood}. It could not be read again.` : stood}</span>${e.flight ? '' : retry(j.d.id, 'Read it again')}${warn ? '' : `<a class="k-diff" style="margin-left:var(--s3)" href="${esc(url)}" target="_blank" rel="noopener" ${begins(j)}><b>Google Docs</b><span class="sr">, opens the testimony in a new tab</span></a>`}</div>`;
-  return `<div class="paper"><div class="band ${b.tone}">${b.tone === 'leaf' ? tickOn(24) : ''}<span>${esc(b.text)}</span>${toggle}</div>${warn ? `<div class="band turned k-warn" role="alert"><span>${warn}</span></div>` : ''}<div class="words" tabindex="0" role="region" aria-label="${on ? 'The testimony, with what changed' : 'The testimony'}">${top ? own(top) : ''}${under(null)}${paras}</div>${asof}${warn ? `<a class="hear k-open" href="${esc(url)}" target="_blank" rel="noopener" ${begins(j)}><span><b>Open it in Google Docs</b><span class="sr">, opens in a new tab</span></span>${out(28)}</a>` : ''}</div>`;
+  const asof = `<div class="band quiet k-asof"><span role="status">${e.flight ? 'Getting the latest' : e.failed ? `${stood}. The latest could not be read.` : stood}</span>${e.flight ? '' : retry(j.d.id, 'Get the latest')}${warn ? '' : `<a class="k-diff" style="margin-left:var(--s3)" href="${esc(url)}" target="_blank" rel="noopener" ${begins(j)}><b>Google Docs</b><span class="sr">, opens the testimony in a new tab</span></a>`}</div>`;
+  return `<div class="paper"><div class="band ${b.tone}">${b.tone === 'leaf' ? tickOn(24) : ''}<span>${esc(b.text)}</span>${toggle}</div>${since && j.wrote !== undefined ? `<div class="band turned k-warn"><span>${esc(since)}</span></div>` : ''}${warn ? `<div class="band turned k-warn" role="alert"><span>${warn}</span></div>` : ''}<div class="words" tabindex="0" role="region" aria-label="${on ? 'The testimony, with what changed' : 'The testimony'}">${top ? own(top) : ''}${under(null)}${paras}</div>${asof}${warn ? `<a class="hear k-open" href="${esc(url)}" target="_blank" rel="noopener" ${begins(j)}><span><b>Open it in Google Docs</b><span class="sr">, opens in a new tab</span></span>${out(28)}</a>` : ''}</div>`;
 }
 function letter(j) {
   if (!can.words || j.nodoc) return docs(j);

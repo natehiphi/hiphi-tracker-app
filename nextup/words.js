@@ -52,12 +52,29 @@ export function read(d) {
 }
 /** what has been read already, without asking */
 export const peek = id => box.get(id) || null;
-/** Before an approval: the words are read once more. 'unseen': this person was never shown any. 'changed': not the ones shown. null: the same, or they cannot be read (then as without them). */
+/** Before an approval: the words are read once more. 'unseen': this person was never shown any. 'changed': not the ones shown. 'unread': they cannot be read (the approval goes on, and says so). null: the same. */
+export let checking = false;                  // a save that takes long says what it is waiting for (app.js)
 export async function check(d) {
   const e = entry(d.id), was = e.seen;
-  if (!was && e.failed && Date.now() - e.at < 60e3) return null;
-  await load(d); if (e.failed) return null;
-  return !was ? 'unseen' : text(was) === text(e.v) ? null : 'changed';
+  if (!was && e.failed && Date.now() - e.at < 60e3) return 'unread';
+  checking = true; try { await load(d); } finally { checking = false; } if (e.failed) return 'unread';
+  if (!was) return 'unseen'; if (text(was) !== text(e.v)) return 'changed';
+  e.changed = false; return null;             // what changed under them has now been approved
+}
+/** Waiting to be filed: is the Doc still what was approved? When it is not, "Show changes" compares with the approved copy. No copy, one kept without words, or a part that cannot be shown: nothing is claimed. */
+const oks = new Map();
+export function sinceApproval(d) {
+  const e = entry(d.id), k = `${d.id}|${d.approved_at}`; let x = oks.get(k);
+  if (!x || !x.body && x.at && Date.now() - x.at > 30e3) {
+    oks.set(k, x = { id: null, body: null, at: 0 });
+    (async () => {
+      try { const r = (got(await late(S.supa.from('letter_versions').select('id,body').eq('draft_id', d.id).eq('step', 'approve').order('id', { ascending: false }).limit(1))) || [])[0]; if (r) Object.assign(x, { id: r.id, body: r.body }); }
+      catch (y) { console.warn('letter_versions:', y?.message || y); }
+      x.at = Date.now(); refresh('fetched');
+    })();
+  }
+  if (!x.body || !e.v || x.body.includes(UNREAD) || text(e.v).includes(UNREAD) || x.body === text(e.v)) return false;
+  e.base = { id: x.id, paragraphs: lines(x.body) }; return true;
 }
 /** a remark beside a paragraph (or about the whole, para null), with the words it was about. True: saved. */
 export async function comment(id, para, body) {
@@ -88,7 +105,7 @@ export function compare(was, now, inWords) {
   let i = 0, k = 0; while (i < n || k < m) { if (i < n && k < m && was[i] === now[k]) { flush(); out.push({ p: null, t: now[k], i: k }); i++; k++; } else if (k < m && (i >= n || L[i][k + 1] > L[i + 1][k])) ins.push(k++); else del.push(i++); }
   flush(); return out;
 }
-// "Read it again" and "Try again", wherever the words stand.
+// "Get the latest" and "Try again", wherever the words stand.
 if (typeof document !== 'undefined') document.addEventListener('click', ev => {
   const id = ev.target.closest?.('[data-words-again]')?.dataset.wordsAgain; if (!id) return; const e = entry(id), d = Object.values(S.drafts || {}).flat().find(x => String(x.id) === id);
   if (d) { load(d); e.failed = false; refresh('fetched'); }

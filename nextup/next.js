@@ -8,6 +8,7 @@ import { KIT } from './kit.js';
 import { APP } from './app.js';
 import { typed } from './keep.js';
 import { can } from './can.js';
+import * as W from './words.js';
 import { how } from './reach.js';
 const $ = (s, r) => (r || document).querySelector(s), $$ = (s, r) => [...(r || document).querySelectorAll(s)];
 const { esc, does, line } = KIT, V = () => $('#v-next-up');
@@ -59,7 +60,7 @@ function paper(j) {
   const h = hears(j), b = j.b;
   // No position yet, or nobody to write: what stands here is what the bill would do, not a letter.
   const page = j.kind === 'position' || j.kind === 'assign' ? `<div class="paper"><div class="band quiet"><span>What it would do</span>${KIT.web(b.raw.state_url) ? `<a class="k-diff" href="${esc(b.raw.state_url)}" target="_blank" rel="noopener"><b>Read the bill</b><span class="sr">, opens the Capitol’s site</span></a>` : ''}</div><div class="words" tabindex="0" role="region" aria-label="What the bill would do"><p>${whole(keep(b.about || b.name))}</p></div></div>` : letter(j);
-  const fold = phone.matches && can.words && !/k-doc/.test(page) && !j.nodoc && j.kind !== 'position' && j.kind !== 'assign' && !j.comment && !(panel && panel.kind === 'change') && whole1 !== j.id;
+  const fold = phone.matches && can.words && !/k-doc/.test(page) && !j.nodoc && j.kind !== 'position' && j.kind !== 'assign' && !j.comment && !M.changes(j) && !(panel && panel.kind === 'change') && whole1 !== j.id;      // words that changed are never folded away
   return `<div class="sheet${fold ? ' nx-fold' : ''}">${fold ? page.replace(/<\/div>\s*$/, `<button type="button" class="nx-read" ${does('nx-read', j.id)}>Read the whole testimony${line('down', 24)}</button></div>`) : page}${h ? `<button type="button" class="hear" ${does('leaf', 'hearing', h.id)}><span><b>${heard(j)}</b>${esc(M.stopName(h.by))}${moved(h)}</span>${line('next', 24)}</button>` : ''}</div>`;
 }
 // While a change is being asked for, each paragraph can be pressed to say which one is meant, and what is typed shows where it will stand.
@@ -70,7 +71,7 @@ function letter(j) {
 }
 
 // ---------- what can be done: the buttons, or the small choice that takes their place ----------
-const about = j => !can.words ? (w => w ? `They get your words ${w} at once` : 'They see your words with the testimony')(j ? how(j.by, 'changes_requested') : 'on Slack') : panel.para == null ? 'About the whole testimony' : `About paragraph ${panel.para + 1}`;
+const about = j => !can.words ? (w => w ? `They get your words ${w} at once` : 'They see your words with the testimony')(j ? how(j.by, 'changes_requested') : 'on Slack') : panel.para == null ? `About the whole testimony${(M.DEMO ? M.letter(j) : W.peek(j.d?.id)?.v) ? '. Press a paragraph to point at it.' : ''}` : `About paragraph ${panel.para + 1}`;
 function acts(j, alone) {
   const k = M.kind(j), small = panel && panel.kind, by = j.by === M.me() ? 'yourself' : esc(j.by);
   if (small === 'give') return `<div class="choose"><b>Give it to</b>${KIT.people('give', j.id, M.me())}<div class="soft">${A.canLetGo(j) ? `<button type="button" ${does('nx-letgo', j.id)}>${M.isLead(j.b) ? 'Leave it to whoever opens it first' : `Give it back to ${esc(M.list(j.b.leads))}`}</button>` : ''}<button type="button" data-do="nx-cancel">Cancel</button></div></div>`;
@@ -338,7 +339,7 @@ Object.assign(APP.verbs, {
   'nt-back': (n, row) => APP.change(() => A.writeAfterAll(n, row), { stay: true }),
   'nx-letgo': id => { panel = null; const j = M.job(id); APP.change(() => A.letGo(id), j && M.isLead(j.b) ? { stay: true } : { moment: 'finish', job: id }); },
   'nx-give': id => { panel = { id, me: M.me(), kind: 'give' }; redo('.names button'); },
-  'nx-change': id => { panel = { id, me: M.me(), kind: 'change', text: typed('change:' + id), para: null }; redo('#nx-words'); },
+  'nx-change': id => { KIT.shown.delete(id); panel = { id, me: M.me(), kind: 'change', text: typed('change:' + id), para: null }; redo('#nx-words'); },
   'nx-para': i => { panel.para = panel.para === +i ? null : +i; redo('#nx-words'); const t = $('#nx-words', V()); t.setSelectionRange(t.value.length, t.value.length); },   // point, then write; pressed again, it is the whole letter
   'nx-cancel': cancel,
   'nx-send': id => { const t = panel.text.trim(), p = panel.para; if (t) APP.change(async () => { const e = await A.askChange(id, p, t); typed('change:' + id, ''); return e; }, { moment: 'finish', job: id }); },
