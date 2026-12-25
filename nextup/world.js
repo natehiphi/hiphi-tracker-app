@@ -70,6 +70,7 @@ export function changes(a, b, p = [], out = []) {
   if (same(a, b)) return out;
   if (plain(a) && plain(b)) { for (const k of new Set([...Object.keys(a), ...Object.keys(b)])) if (b[k] === undefined) { if (a[k] !== undefined) out.push({ p: [...p, k], gone: 1 }); } else if (a[k] === undefined && Array.isArray(b[k]) && b[k].length) changes([], b[k], [...p, k], out); else if (a[k] === undefined && p.length === 1 && plain(b[k])) changes({}, b[k], [...p, k], out); else if (a[k] === undefined) out.push({ p: [...p, k], v: copy(b[k]) }); else changes(a[k], b[k], [...p, k], out); return out; }
   if (Array.isArray(a) && Array.isArray(b)) {
+    if (p[1] === 'words') { out.push({ p, v: copy(b) }); return out; }      // the paragraphs of a testimony: their order counts and two can be the same, so they are sent whole
     if ((keyed(a) || !a.length) && (keyed(b) || !b.length)) { a.forEach(x => { if (!b.some(y => y.id === x.id)) out.push({ p: [...p, `#${x.id}`], gone: 1 }); }); b.forEach(y => { const x = a.find(z => z.id === y.id); x ? changes(x, y, [...p, `#${y.id}`], out) : out.push({ p: [...p, `#${y.id}`], v: copy(y) }); }); return out; }
     const left = a.map(x => JSON.stringify(x)), add = []; b.forEach(y => { const i = left.indexOf(JSON.stringify(y)); i < 0 ? add.push(copy(y)) : left.splice(i, 1); }); if (left.length) out.push({ p, cut: left.map(x => JSON.parse(x)) }); if (add.length) out.push({ p, add }); return out; }
   out.push({ p, v: copy(b) }); return out;

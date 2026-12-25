@@ -253,8 +253,8 @@ def week_far(p):
 def week_weekend(p):
     """at the weekend itself, what is left of it comes first, above the week that begins on Monday"""
     b = B(p); pg = b.fresh(); b.press('#v-plan [data-do=planmonth][data-a="-1"]', 250); b.pick('G1'); b.add('G1', '2026-03-21', '09:00', '12:00'); b.add('G1', '2026-03-22', '13:00')
-    r = pg.evaluate("""async () => { const t = await import(new URL('nextup/time.js', location.href).href), real = Date.now, out = [], look = () => { t.dawn(); window.__nextup.APP.go('ahead'); window.__nextup.APP.go('week'); const f = document.querySelector('#v-week .wk-first'); out.push(f ? f.innerText.replace(/\\s+/g, ' ').trim() : ''); };
-      const at = s => { const ms = Date.parse(s); Date.now = () => ms; }; try { for (const s of ['2026-03-20T10:00:00-10:00', '2026-03-21T10:00:00-10:00', '2026-03-22T10:00:00-10:00']) { at(s); look(); } } finally { Date.now = real; t.dawn(); } return out; }""")
+    r = pg.evaluate("""async () => { const t = await import(new URL('nextup/time.js', location.href).href), real = Date.now, out = [], look = async () => { t.dawn(); window.__nextup.APP.go('ahead'); window.__nextup.APP.go('week'); await new Promise(r => setTimeout(r, 120)); const f = document.querySelector('#v-week .wk-first'); out.push(f ? f.innerText.replace(/\\s+/g, ' ').trim() : ''); };
+      const at = s => { const ms = Date.parse(s); Date.now = () => ms; }; try { for (const s of ['2026-03-20T10:00:00-10:00', '2026-03-21T10:00:00-10:00', '2026-03-22T10:00:00-10:00']) { at(s); await look(); } } finally { Date.now = real; t.dawn(); } return out; }""")
     ok(r == ['', 'Sat 21 Today 9:00 AM Say hello at the library Until noon From My Plan Sun 22 1:00 PM Say hello at the library From My Plan', 'Sun 22 Today 1:00 PM Say hello at the library From My Plan'], 'week weekend: Friday nothing on top, Saturday both, Sunday only itself', r)
     b.done('week weekend')
 

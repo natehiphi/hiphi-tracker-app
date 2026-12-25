@@ -223,7 +223,7 @@ export async function follow(n, on) { const b = M.bill(n), set = async v => { aw
 /** A word to whoever has it: a message on the bill that names them, which reaches them the way they chose. */
 /** Who of us will be in the room, the same line Staff v6 keeps. A sitting can be several rows (one to a bill): to go is to be on one of them, not to go is to be on none. */
 export async function going(h, on) {
-  const rows = on ? [h.rows[0].id] : h.rows.map(r => r.id).filter(r => (db.attend?.[r] || []).includes(meId())), set = async v => { for (const r of rows) await DB.attend(r, v); };
+  const rows = on ? [h.rows[0].id] : h.rows.map(r => r.id).filter(r => (db.attend?.[r] || []).includes(meId())), set = async v => { for (const r of rows) await DB.attend(r, v); saveStore(); };      // the practice copy keeps it through a reload, as everything else (R-440: Saya's "I'm going" was gone the next day)
   await set(!!on); return { on: `att:${h.id}`, say: on ? 'You are going' : 'You are not going', back: () => set(!on) };
 }
 export const nudgedBy = who => how(who, 'chat');
@@ -319,14 +319,15 @@ export async function moveIssue(n, to) {
 }
 
 // ---------- legislators ----------
+// unsaid: a chair's answer was written down by mistake, or came from somebody else in the office. A new line says that they have not answered; the old one stays in the history (R-440).
 // A note of a talk: what was said, when, on which bill and who of us was in it (talked_with, 216; empty: whoever wrote it down). promised: a chair said there will be a hearing (true, or the day they named,
 // promised_on, 217), so nobody asks twice.
 const promise = (l, b, code, vote, day) => said('will_schedule', l.name, b, code, vote).replace(/\.$/, day != null ? `, on ${date(day)}.` : '.'), withWhom = ids => !ids?.length || ids.length === 1 && ids[0] === meId() ? [] : ids;
 export async function note(t) {
-  const l = M.legislator(t.leg), b = t.bill ? M.bill(t.bill) : null, code = b && b.at.length ? b.code : null, vote = b && stands(b) === 'heard', yes = !!t.promised, no = !!t.refused, dayNamed = t.promised > 0 && t.promised !== true ? t.promised : null;
+  const l = M.legislator(t.leg), b = t.bill ? M.bill(t.bill) : null, code = b && b.at.length ? b.code : null, vote = b && stands(b) === 'heard', yes = !!t.promised, no = !!t.refused, open = !!t.unsaid, dayNamed = t.promised > 0 && t.promised !== true ? t.promised : null;
   // What somebody wrote themselves stays as they wrote it: “only if we keep it short” never becomes a flat promise. The sentence is ours only when they wrote none.
-  const words = l => t.text ? t.text : yes ? promise(l, b, code, vote, dayNamed) : no ? said('said_no', l.name, b, code, vote) : '', made = [];
-  const opts = { metOn: t.at != null && dayOf(t.at) < 0 ? ymd(t.at) : null, talkedWith: withWhom(t.with), ...(t.issueId ? { issueId: t.issueId } : {}), ...(yes || no ? { answer: yes ? 'will_schedule' : 'said_no', committee: code } : {}), ...(dayNamed != null ? { promisedOn: ymd(dayNamed) } : {}) };
+  const words = l => t.text ? t.text : yes ? promise(l, b, code, vote, dayNamed) : no ? said('said_no', l.name, b, code, vote) : open ? `${l.name} has not answered yet about ${vote ? 'a vote' : 'a hearing'} on ${b.raw.bill_number} (${code}). What was written down before was not their answer.` : '', made = [];
+  const opts = { metOn: t.at != null && dayOf(t.at) < 0 ? ymd(t.at) : null, talkedWith: withWhom(t.with), ...(t.issueId ? { issueId: t.issueId } : {}), ...(yes || no || open ? { answer: yes ? 'will_schedule' : no ? 'said_no' : 'asked', committee: code } : {}), ...(dayNamed != null ? { promisedOn: ymd(dayNamed) } : {}) };
   // Who said it is the one it is written on. Both chairs only when whoever writes it down says both did.
   const to = t.legs || [String(t.leg)]; try { for (const id of to) made.push(await addNote(legRow(id), b ? b.id : null, words(t.legs ? M.legislator(id) : l), opts)); }
   catch (x) { for (const r of made) await dropNote(r).catch(() => {}); throw x; }
