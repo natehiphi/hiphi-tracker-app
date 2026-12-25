@@ -175,6 +175,11 @@ with sync_playwright() as pw:
   back(); ok(f.acting is None and ('act_as', {'p_advocate': None}) in f.posts, 'start: Back to me gives back the seat chosen on the start page')
   pg.click('#trialband [data-tr="menu"]:visible'); pg.click(f'[data-tr="actas"][data-id="{f.kv["id"]}"]')
   pg.wait_for_selector('#trialband .tr-as', timeout=25000); ready(pg)
+  # The Alerts panel says who else gets them, by whether that person was added to the trial.
+  says = lambda: (pg.click('#trialband [data-tr="alerts"]'), pg.wait_for_selector('.tr-alert', timeout=8000), pg.inner_text('.tr-dlg'), pg.click('.tr-dlg [data-tr="close"]'))[2]
+  ok('Kevin gets nothing.' in says(), 'alerts: Kevin is not in the trial and gets nothing')
+  f.trial['members'] = [{'email': 'Kevin@example.test', 'name': f.kv['full_name']}]; pg.reload(); pg.wait_for_selector('#trialband .tr-as', timeout=25000); ready(pg)
+  t = says(); ok('so Kevin gets them too' in t and 'gets nothing' not in t, 'alerts: Kevin was added to the trial and gets them too')
   f.blind = True; pg.reload(); pg.wait_for_selector('#trialband .tr-as', timeout=25000); ready(pg)
   back(); ok(f.acting is None, 'the seat could not be read: Back to me still gives it back'); f.blind = False
   ok(not errs and not live, 'start: no page errors, nothing to the live project', errs[:3]); ctx.close()

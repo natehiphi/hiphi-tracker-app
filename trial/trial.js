@@ -400,8 +400,10 @@ async function alerts() {
   const top = alertRows.reduce((m, a) => Math.max(m, a.id), 0);
   try { if (top) localStorage.setItem(seenKey(), String(top)); } catch { /* private window */ }
   alertsNew = 0; drawBand();
+  const inIt = acting && redirect ? await seatInTrial() : null, who = acting ? esc(firstName(acting.name)) : '';
+  const alsoTo = inIt === null ? `${who} gets them only if you added them to this trial.` : inIt ? `You added ${who} to this trial, so ${who} gets them too.` : `${who} gets nothing.`;
   setDialog(`<h2 tabindex="-1">${esc(whose)}</h2>
-    <p class="tr-quiet">${acting ? `${redirect ? `What the tracker sends ${esc(firstName(acting.name))}, newest first. New ones also reach you, marked PRACTICE · for ${esc(firstName(acting.name))}; ${esc(firstName(acting.name))} gets them only if you added them to this trial. Your own are not sent while you are in this seat.` : `What the tracker would have sent ${esc(firstName(acting.name))}, newest first.`} Your marks are kept as yours.` : 'Your alerts also reach your Slack or email, marked PRACTICE, as they would in session. All of them are here, newest first. Mark each one: it shows what to keep and what to fix.'}</p>
+    <p class="tr-quiet">${acting ? `${redirect ? `What the tracker sends ${esc(firstName(acting.name))}, newest first. New ones also reach you, marked PRACTICE · for ${esc(firstName(acting.name))}; ${alsoTo} Your own are not sent while you are in this seat.` : `What the tracker would have sent ${esc(firstName(acting.name))}, newest first.`} Your marks are kept as yours.` : 'Your alerts also reach your Slack or email, marked PRACTICE, as they would in session. All of them are here, newest first. Mark each one: it shows what to keep and what to fix.'}</p>
     ${alertRows.length ? `<ul class="tr-alerts">${alertRows.map(a => alertHTML(a, seen)).join('')}</ul>`
       : `<p>No alerts yet. They come as the trial's days pass: hearing notices, testimony drafts and reminders.</p>`}
     <div class="tr-dacts"><button class="btn secondary" type="button" data-tr="close">Close</button></div>`);
@@ -504,6 +506,13 @@ async function menu() {
   ul.innerHTML = `<li><b>${esc(me.name)}</b> <span class="tr-quiet">you, moving the clock</span></li>` + (data || []).map(p => `<li><span>${esc(p.name)}</span>${p.in_trial
     ? '<span class="tr-quiet">In the trial</span>'
     : `<button type="button" class="btn secondary sm" data-tr="add" data-email="${esc(p.email)}">Add</button>`}</li>`).join('');
+}
+
+// Is the person acted as also in this trial? By email, as the sender decides it. null = could not be read.
+async function seatInTrial() {
+  const { data, error } = await sb.schema(st.schema).from('advocates').select('email').eq('id', acting.id);
+  const mail = (data?.[0]?.email || '').toLowerCase();
+  return error || !mail ? null : (st.members || []).some(m => (m.email || '').toLowerCase() === mail);
 }
 
 // Everyone on the team in this trial's copy, each with Act as (the person acted as now says so).
