@@ -3,6 +3,8 @@
 import { DEMO, S } from '../staff6/data.js';
 // leads, begin, give, notes, promised and onlyMine are on for the team since 24 Dec 2026 (migrations 213 to 217): tested against the stand-in database (tests/nextup_connect.py), then each saved, read back
 // and put back once on the real tracker with Nate signed in. One of them can be set to DEMO again if it gives trouble: the screen then works as it did before.
+// TRY: on at nextup.html?try=1 only, until it was tried once with a real sign-in. Then the line that uses it becomes true, and TRY goes.
+const TRY = DEMO || new URLSearchParams(location.search).get('try') === '1';
 export const can = {
   leads: true,      // several people lead one bill (bill_assignments, 213). Off: one lead a bill, taken or handed over whole
   words: DEMO,      // a letter's words are read and changed in here. Off: a large button opens its Google Doc, with the facts beside it
@@ -15,13 +17,13 @@ export const can = {
   recall: DEMO,     // a letter sent back can be taken back. Off: the writer was told at once, and the line says so
   onlyMine: true,   // "only bills I lead" for alerts (advocates.alerts_for, 215)
   reviewersStandIn: true,   // the approver's own testimony goes to the second lookers from the start (R-439; on the real tracker since 24 Dec 2026, migration 212, Nate's yes). Off: to an admin, until six hours before the deadline
-  oneApproval: DEMO,   // late testimony needs one approval (R-440, Nate 24 Dec 2026: "Yes, one is enough"). Needs change 1 of the backend's docs/requests/R-440/sql/README.md applied, and one try on the real tracker. Off: two approvals for the first testimony on a bill, always, and no word of this anywhere
+  oneApproval: TRY,    // late testimony needs one approval (R-440, Nate 24 Dec 2026: "Yes, one is enough", "Yes, 6 hours"; the database does it since that evening, migration 219). Off: two approvals for the first testimony on a bill, always, and no word of this anywhere
   plan: true,       // My Plan, a coordinator's own plan for the month (R-443; on the real tracker since 24 Dec 2026, Nate's yes). Off: no link in the menu, and #plan opens Next Up
   positions: DEMO,  // whoever may approve publishes a changed position from here, or sends it back (R-438; needs sql/04_publish_position.sql, held, and one try on the real tracker). Off: no word of it anywhere
   starts: true,     // how many testimonies and emails people start on the public page, and how many they send (R-414; act_starts_weekly, 208; on the real tracker since 24 Dec 2026, Nate's yes). Off: no row under More
   theirPlans: DEMO, // an admin reads the coordinators' plans (R-443). Off: nothing under More, and no word of it on the coordinator's own page
 };
-/** From how many hours before the Capitol's deadline one approval is enough, and after it. Nate has not chosen the number yet; this is the one place for it here. The database's own is one_approval_hours in app_settings, key testimony: the two must say the same. */
+/** From how many hours before the Capitol's deadline one approval is enough, and after it. Nate chose 6 on 24 Dec 2026; this is the one place for it here. The database's own is one_approval_hours in app_settings, key testimony: the two must say the same. */
 export const ONE_APPROVAL_HOURS = 6;
 /** who has a page of their own under My Plan: people marked as coordinators (advocates.has_plan, set by an admin with team_set_plan), and nobody else, admins included: the
  *  database saves only a marked person's picks. In the practice copy, the two that practice.js marks. */
