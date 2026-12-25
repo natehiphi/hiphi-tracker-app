@@ -22,9 +22,9 @@
 .pls-day>div{display:flex;align-items:center;gap:var(--s3)}.pls-day .link{min-width:44px}
 
 /* the paper sheet: one person a line where there is room, a small block each where there is not */
-.pls-row{grid-column:1/-1;display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr) minmax(0,1.3fr) auto auto;gap:var(--s2);align-items:end;padding-top:var(--s2);border-top:1px solid var(--line)}
-.pls-row .pls-tick{min-height:48px}
-.pls-row .pld-err{grid-column:1/-1;order:1;margin:0}.pls-row .pls-c-phone~.pld-err{grid-column:2/-1}
+.pls-row{grid-column:1/-1;display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr) minmax(0,1.2fr) minmax(0,3fr);gap:var(--s2);align-items:end;padding-top:var(--s2);border-top:1px solid var(--line)}
+.pls-ticks{grid-column:1/-1;order:2;display:flex;flex-wrap:wrap;gap:0 var(--s5)}
+.pls-row .pld-err{grid-column:1/-1;order:1;margin:0}.pls-row .pls-c-phone~.pld-err{grid-column:2/-1}.pls-row .pls-c-email~.pld-err{grid-column:4/-1}
 
 .pls-g h2{font-size:var(--t3);line-height:1.2;margin:var(--s2) 0}
 .pls-g ul{list-style:none;padding:0;display:grid;gap:var(--s2)}
@@ -43,7 +43,7 @@
 #v-plan{
 .pls .pls-form{grid-template-columns:minmax(0,3fr) minmax(0,2fr)}.pls .pls-form>:not(.pls-phone,.pls-zip){grid-column:1/-1}
 .pls-row{grid-template-columns:minmax(0,3fr) minmax(0,2fr)}
-.pls-row .pls-c-name{grid-column:1/-1}.pls-row .pls-c-phone~.pld-err{order:0;grid-column:1/-1}
+.pls-row .pls-c-name,.pls-row .pls-c-email{grid-column:1/-1}.pls-row .pls-c-phone~.pld-err{order:0;grid-column:1/-1}
 }
 }
 @media (max-width:999px){
@@ -52,9 +52,11 @@
 /* one hand, at a table: the ZIP stands beside the number, everything else has the whole width */
 .pls .pls-form{grid-template-columns:minmax(0,3fr) minmax(0,2fr)}.pls .pls-form>:not(.pls-phone,.pls-zip){grid-column:1/-1}
 .pls-form .pld-acts .btn{flex:1 1 auto}
+/* the menu lies over the foot of the page: the question about a shared number ends above it, its Go back too */
+.pls-dup{scroll-margin-bottom:calc(64px + var(--s3) + env(safe-area-inset-bottom))}
 .pls .pls-p>.pls-form{padding:var(--s3) var(--s2)}
 .pls-row{grid-template-columns:minmax(0,3fr) minmax(0,2fr)}
-.pls-row .pls-c-name{grid-column:1/-1}.pls-row .pls-c-phone~.pld-err{order:0;grid-column:1/-1}
+.pls-row .pls-c-name,.pls-row .pls-c-email{grid-column:1/-1}.pls-row .pls-c-phone~.pld-err{order:0;grid-column:1/-1}
 .pls-acts .btn.main{min-width:160px}
 }
 }

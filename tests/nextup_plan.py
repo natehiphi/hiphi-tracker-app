@@ -96,10 +96,12 @@ def choosing(p):
         b.press('[data-do=planhow][data-a=G4]'); ok('Builds: partners' in b.text('#pl-how'), f'{tag}: an unpicked idea names its goal in the how-to', b.text('#pl-how')[:120]); b.press('[data-do=planhow][data-a=G4]')
         for i in ('G5', 'G1', 'G4'): b.pick(i)
         ok([b.pressed(f'G{n}') for n in range(1, 8)] == [True, False, False, True, True, False, True], f'{tag}: picks in any order, aria-pressed follows', [b.pressed(f'G{n}') for n in range(1, 8)])
-        def counts():      # picks, goals
-            return (b.text('#v-plan .pl-count'), b.text('#v-plan .pl-rail .pl-goals > p')) if b.wide else (b.text('#v-plan .pl-peek b'), b.text('#v-plan .pl-peek span'))
-        c = counts(); ok(re.match(r'4 ?picks', c[0]) and 'uilds 2 of 5' in c[1], f'{tag}: 4 picks that build 2 of 5 goals', c)
-        b.pick('G4'); c = counts(); ok(re.match(r'3 ?picks', c[0]) and 'uilds 1 of 5' in c[1], f'{tag}: one taken out, 3 picks that build 1 of 5', c)
+        # Nate, 24 Dec, "Hide them": how many picks and how many goals they build stand nowhere while choosing; the goals and their dots do
+        n = lambda: re.findall(r'\d+ ?picks?\b|\d+ of \d+', b.pg.inner_text('#v-plan')); on = lambda: b.pg.locator('#v-plan .pl-goals:visible li.on > span').evaluate_all("l => l.map(x => { const c = x.cloneNode(true); c.querySelectorAll('.sr').forEach(y => y.remove()); return c.textContent.replace(/\\s+/g, ' ').trim(); })")
+        ok(not n() and on() == ['100 sign-ups', '4 partners'], f'{tag}: 4 picks: no count, and the goals they build have their dots', [n(), on()])
+        b.pick('G4'); ok(not n() and on() == ['100 sign-ups'], f'{tag}: one taken out: the same', [n(), on()])
+        see = b.pg.locator('#v-plan .pl-see:has-text("See my plan")' if b.wide else '#v-plan .pl-bar .pl-peek'); ok(see.is_visible() and see.inner_text().strip() == 'See my plan', f'{tag}: the way to the whole plan says so', see.count()); see.click(); b.pg.wait_for_timeout(500)
+        ok(all(t in b.text('#leaf') for t in ('Speak at a library book club', 'Ask five friends')), f'{tag}: and opens it', b.text('#leaf')[:200]); b.pg.keyboard.press('Escape'); b.pg.wait_for_timeout(400)
     for size in (WIDE, (1280, 720), (1366, 650)):
         pg = b.open(size); tag = f'row height {size[0]}x{size[1]}'
         for i, k in enumerate('GRE'):
@@ -412,7 +414,7 @@ def reading(p):
         ok('Sign people up at a craft fair' in s and 'one <b>table</b>' in s and 'canoe' not in s and 'taken out' not in s, f'{tag}: their words as written, and nothing they took out again', s)
     # the coordinator is told who reads it
     for size in (WIDE, PHONE):
-        pg = b.open(size); b.pick('G1'); [b.next() for _ in range(3)]; s = b.text('#v-plan .pl-lead'); ok('Nate can read your plan' in s, f'reading: a coordinator is told, at the end of {size[0]}', s)
+        pg = b.open(size); b.pick('G1'); [b.next() for _ in range(3)]; s = b.text('#v-plan .pl-lead'); ok('Nate, an admin, can read your plan' in s, f'reading: a coordinator is told, at the end of {size[0]}', s)
     b.done('reading')
 
 # ---------- what the first round of testing found (24 Dec 2026), one test each ----------
@@ -468,7 +470,7 @@ def small_things(p):
     # R1-6: what the practice copy says of the saving
     pg = b.open(WIDE); b.pick('G1'); [b.next() for _ in range(3)]; s = b.text('#v-plan .pl-lead'); ok('stays in this tab only' in s and 'and saved' not in s, 'small things: the practice copy does not say that a plan is saved', s)
     # R1-7, R1-8
-    pg = b.open(WIDE); b.pick('G1'); ok(b.num('G1').get_attribute('placeholder') == 'Like 2 a month' and 'How many or how often' in b.num('G1').get_attribute('aria-label'), 'small things: the box shows an example')
+    pg = b.open(WIDE); b.pick('G1'); ok(b.text('#v-plan .pl-lead').startswith('Today is March 16. Build your April: tap any you like.'), 'small things: April is next month, and it says what today is', b.text('#v-plan .pl-lead')); ok(b.num('G1').get_attribute('placeholder') == 'How many?' and 'How many or how often' in b.num('G1').get_attribute('aria-label'), 'small things: the box says what it is for')
     s = pg.evaluate("() => document.querySelector('#page').textContent"); ok('${' not in s and 'April builds this' in s, 'small things: a screen reader hears words, not code', s[s.find('${') - 60:][:120])
     # R1-9: what is heard
     said = lambda: pg.evaluate("() => document.querySelector('#say').textContent").strip(); b.pick('G1', 300); ok(said().startswith('Taken out: Speak at a library book club. To undo, press'), 'small things: taking out is heard, and how to undo it', said())
@@ -575,14 +577,25 @@ def cleared_twice(p):
 
 @test
 def who_to_ask(p):
-    """who to ask stands above the steps, before anything more is pressed, and what to expect is with what to say; an idea that has neither shows neither"""
+    """who to ask, how many and by when stand above the steps, before anything more is pressed, and what to expect is with what to say; an idea that has none of it shows none"""
     b = B(p); box = lambda: b.text('#pl-how'); whole = '#pl-how [data-do=planwhole]'
     for size in (WIDE, (320, 568)):
         pg = b.open(size); tag = f'who to ask {size[0]}'
-        b.press('[data-do=planhow][data-a=G1]'); s = box(); ok('Who to ask: Whoever runs the club' in s and s.index('Who to ask:') < s.index('Ask the person who runs it') and 'What to expect' not in s, f'{tag}: who, and then the steps', s)
+        b.press('[data-do=planhow][data-a=G1]'); s = box(); ok('Who to ask: Whoever runs the club' in s and s.index('At their next meeting') < s.index('Who to ask:') < s.index('How many: One club, and a card for each reader.') < s.index('Ask the person who runs it') and 'What to expect' not in s, f'{tag}: by when, who, how many, and then the steps', s)
         b.press(whole); s = box(); ok(s.index('What to say') < s.index('What to expect Some will say no.') < s.index('Done when') and s.count('Who to ask:') == 1, f'{tag}: what to expect comes after what to say', s); ok(not pg.evaluate(WIDER), f'{tag}: nothing past the edge')
-        b.press('[data-do=planhow][data-a=G1]'); b.stage(1); b.press('[data-do=planhow][data-a=R1]'); b.press(whole); s = box(); ok('What to say' in s and 'Who to ask' not in s and 'What to expect' not in s, f'{tag}: an idea without them has no empty line', s)
-    b.done('who to ask')
+        b.press('[data-do=planhow][data-a=G1]'); b.stage(1); b.press('[data-do=planhow][data-a=R1]'); b.press(whole); s = box(); ok('Who to ask: Everybody you met this month.' in s and 'How many: Ten guests' in s and 'What to expect' not in s, f'{tag}: an idea with nothing to expect has no empty line', s)
+    l = b.pg.evaluate("import('./nextup/plan-sample.js').then(async m => { const x = Object.values(m).find(v => v?.ideas || typeof v === 'function') , p = typeof x === 'function' ? await x() : x; return p.ideas.filter(i => !i.how.who || !i.how.many || !i.how.when).map(i => i.id).concat([p.ideas.length]); })"); ok(len(l) == 1 and l[0] > 30, 'who to ask: every sample says who, how many and by when', l); b.done('who to ask')
+    t = Live(p, Tables(marked=True)); t.press('#v-plan [data-do=planhow][data-a=G1]', 300); t.press('#pl-how [data-do=planwhole]', 300); s = t.text('#pl-how'); ok('What to say' in s and 'Who to ask' not in s and 'How many' not in s, 'who to ask: an idea on the real list that has none of it shows no empty line', s); t.done('who to ask, live')
+
+@test
+def signed_out(p):
+    """the sign-in page takes the line about what was just done away, and what watches its height may still be called after that: here it always is, as a newer browser does now and then (very likely what made sign_in in nextup_more.py red now and then, 24 December; not proven)"""
+    for w, h in (WIDE, PHONE):
+        b = p.chromium.launch(); c = b.new_context(viewport={'width': w, 'height': h}); L.install(c, me_email='nate@example.test'); pg = c.new_page(); errs = []; pg.on('pageerror', lambda e: errs.append(str(e)))
+        pg.add_init_script("localStorage.clear(); window.watching = []; window.ResizeObserver = class extends ResizeObserver { constructor(f) { super(f); window.watching.push(f); } };")
+        pg.goto(BASE + '/nextup.html', wait_until='load'); pg.wait_for_selector('input[type=email]', timeout=20000); pg.wait_for_timeout(300)
+        n = pg.evaluate("() => { for (const f of window.watching) setTimeout(() => f([]), 0); return [window.watching.length, !!document.querySelector('#undo')]; }"); pg.wait_for_timeout(300)
+        ok(n[0] > 0 and not n[1], f'signed out {w}: it is watched, and the line is gone', n); ok(not errs, f'signed out {w}: no script error', errs); ok(pg.locator('input[type=email]').is_visible(), f'signed out {w}: the page to sign in stands'); b.close()
 
 @test
 def headings(p):
@@ -679,7 +692,7 @@ def goals_add_up(p):
 @test
 def readers(p):
     """R3-6: who can read the plan, by name, from the first page on"""
-    b = B(p); WHO = 'Nate can read your plan, to help you.'
+    b = B(p); WHO = 'Nate, an admin, can read your plan, to help you.'
     for size in (WIDE, PHONE):
         b.open(size); tag = f'readers {size[0]}'
         for i in range(3): b.stage(i); ok(b.text('#v-plan .pl-side').count(WHO) == 1 and 'In this practice copy nobody else can' in b.text('#v-plan .pl-side'), f'{tag}: said beside stage {i + 1}', b.text('#v-plan .pl-side')[-120:])
@@ -726,7 +739,7 @@ def small_four(p):
         b.pick('G1'); b.pick('G2'); b.pick('G2', 300); b.pick('G1', 300); b.pick('G2', 300); ok('Taken out: Speak at a library book club' in line(), f'{tag}: another one’s message stays, and says whose it is', line()); b.press('#undo [data-do=undo]', 500); ok(b.pressed('G1') and b.pressed('G2'), f'{tag}: and its Undo works', b.rows())
         b.press('#v-plan [data-do=planclear]', 400); b.press(BACK, 400); ok('Your 3 picks are back' in line(), f'{tag}: a month is back', line()); b.press('#v-plan [data-do=planmonth][data-a="1"]', 300); ok(not line(), f'{tag}: R4-4: the message does not come along to the next month', line()); b.press('#v-plan [data-do=planmonth][data-a="-1"]', 300)
         b.press('#v-plan [data-do=planclear]', 400); b.pick('G1', 300); ok('April is cleared' in line(), f'{tag}: a cleared month with one of three put back keeps its Undo', line()); b.press('#undo [data-do=undo]', 500); ok(len(out(b)) == 3, f'{tag}: which brings the rest', out(b))
-        s = b.text('#v-plan .pl-readers'); ok(s == 'When this is real, Nate can read your plan, to help you. In this practice copy nobody else can.', f'{tag}: R4-2: what the practice copy says of itself is the same everywhere', s)
+        s = b.text('#v-plan .pl-readers'); ok(s == 'When this is real, Nate, an admin, can read your plan, to help you. In this practice copy nobody else can.', f'{tag}: R4-2: what the practice copy says of itself is the same everywhere', s)
     for size in (PHONE, (320, 640), (1366, 768), (1024, 700), (740, 360)):
         pg = b.open(size, 'NT'); tag = f'small four {size[0]}'; x = pg.evaluate(ON_TOP, '#v-plan [data-do=readplans]'); ok(not x and pg.locator('#v-plan [data-do=readplans]').count() == 1 and not pg.evaluate(WIDER), f'{tag}: R4-5: the link to the coordinators’ plans is in sight when the page opens', x)
         if size == (740, 360): x = [round(pg.locator(s).first.bounding_box()['y']) for s in ('#v-plan .pl-month', '#v-plan [data-do=readplans]')]; ok(abs(x[0] - x[1]) < 6, f'{tag}: on a phone held sideways, beside the month', x)
@@ -1136,7 +1149,7 @@ def live_readers(p):
     class Team(Tables):
         theirs = True
         def setup(self, rec): super().setup(rec); l = [a for a in rec.data['advocates'] if a['id'] != self.me]; [a.update(is_admin=False, is_active=True) for a in l]; l[0].update(is_admin=True, full_name='Kai Made-Up'); l[1].update(is_admin=True, full_name='Lani Made-Up'); l[2].update(is_admin=True, is_active=False, full_name='Gone Made-Up')
-    t = Live(p, Team(marked=True, admin=False)); s = t.text('#v-plan .pl-readers'); ok(s in ('Kai and Lani can read your plan, to help you.', 'Lani and Kai can read your plan, to help you.'), 'live readers: the admins who are there, by name', s); t.done('live readers')
+    t = Live(p, Team(marked=True, admin=False)); s = t.text('#v-plan .pl-readers'); ok(s in ('Kai and Lani, the admins, can read your plan, to help you.', 'Lani and Kai, the admins, can read your plan, to help you.'), 'live readers: the admins who are there, by name', s); t.done('live readers')
     db = Team(marked=True, admin=False); db.theirs = False; t = Live(p, db); ok('can read your plan' not in t.text('#v-plan'), 'live readers: while the switch is off, not a word'); t.done('live readers, off')
 
 @test
