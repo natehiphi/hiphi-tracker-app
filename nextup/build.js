@@ -163,6 +163,8 @@ export const askTodo = raw => (db.todos?.[raw.id] || []).find(t => !t.done && AS
  *  once somebody else has sent it for approval, it is theirs. (Staff v6 sends without looking at who has it.) */
 export const heldNow = d => d?.held_by && active(d.held_by) && (!d.submitted_at || d.held_by === d.submitted_by || new Date(d.held_at) > new Date(d.submitted_at)) ? d.held_by : null;
 export const HELD = /^(write|fix|file|late|check)$/;
+// Its last change was who has it, not what somebody asked for: then nobody knows when it was sent back, and no time is said.
+const touched = d => !!d.held_at && !!d.updated_at && Math.abs(new Date(d.updated_at) - new Date(d.held_at)) < 5000;
 const signOff = () => (db.advocates || []).filter(a => a.is_active !== false);
 /** who could approve this letter now, by id; who could give the second look */
 export const approvers = (d, h) => signOff().filter(a => canFirstApprove(a, d, h)).map(a => a.id), seconds = d => signOff().filter(a => canSecondApprove(a, d)).map(a => a.id);
@@ -219,7 +221,7 @@ function jobsOf(bills, hearings) {
       const late = cap <= T0, over = start <= T0, note = askedIn(d), keep = { ...from, id: d.id, cap: late ? start : cap, late: late && !over, over, asked: note && d.status !== 'draft' ? { ...note, at: toT(note.at) } : null, wrote: store.wrote[d.id] ?? madeFor(d, b) };
       if (d.status === 'draft' && !d.review_note && noneFor(b.id, h)) return;
       if (over) { if (d.status === 'approved' && !missed(d)) add(b, 'check', filer(d), { ...keep, cap: Math.max(start + 48, T0 + 12) }); return; }           // the hearing has begun and nobody said whether it was filed
-      if (d.status === 'draft') add(b, d.review_note ? 'fix' : 'write', writers(d, b), { ...keep, ready: !d.submitted_at && !d.review_note && !store.words[d.id], comment: d.review_note ? { by: note?.by || '', para: note?.para ?? null, text: d.review_note, at: note?.at != null ? toT(note.at) : toT(d.updated_at || d.approved_at || Date.now()) } : null });
+      if (d.status === 'draft') add(b, d.review_note ? 'fix' : 'write', writers(d, b), { ...keep, ready: !d.submitted_at && !d.review_note && !store.words[d.id], comment: d.review_note ? { by: note?.by || '', para: note?.para ?? null, text: d.review_note, at: note?.at != null ? toT(note.at) : touched(d) ? null : toT(d.updated_at || d.approved_at || Date.now()) } : null });
       else if (d.status === 'review') {
         // The approver's list; in the last six hours the second lookers' too. Never the writer's.
         const may = approvers(d, h), w = d.submitted_by, ids = reads(d, h, !!h.testimony_deadline && toT(h.testimony_deadline) - T0 <= 6);
