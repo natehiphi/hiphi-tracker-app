@@ -184,21 +184,36 @@ def waiting(p):
         pg = b.fresh(size, people=False); tag = f'waiting {size[0]}'; pg.evaluate("window.__nextup.APP.go('next-up')"); pg.wait_for_timeout(300); pg.evaluate(W); pg.wait_for_timeout(300); w = pg.evaluate(W)
         ok(w and w['title'] == 'Say aloha to Kimo' and 'Kimo signed up with you and has not been welcomed yet.' in w['html'] and 'Sample' not in w['title'] + w['html'] and '555' not in w['html'], f'{tag}: the one who waits, by first name', w)
         pg.evaluate("window.__nextup.APP.verbs.signgo()"); pg.wait_for_timeout(400); ok(b.text('#v-plan h1') == 'People you signed up', f'{tag}: its button leads to the people', b.text('#v-plan h1'))
-        b.add(name='Ana <b>x</b>', phone='808-555-0141'); w = pg.evaluate(W); ok(w['title'] == 'Say aloha to Ana and Kimo' and 'They signed up with you and have not been welcomed yet.' in w['html'], f'{tag}: two', w)
-        [b.add(name=f'{n} Test', phone=f'808-555-015{i}') for i, n in enumerate(('Ben', 'Cora'))]; w = pg.evaluate(W); ok(w['title'] == 'Say aloha to Cora, Ben and 2 more', f'{tag}: four', w)
+        b.add(name='Nobody Reaches', phone='808-555-0149'); b.add(name='Ana <b>x</b>', phone='808-555-0141', call=True); w = pg.evaluate(W); ok(w['title'] == 'Say aloha to Ana and Kimo' and 'They signed up with you and have not been welcomed yet.' in w['html'], f'{tag}: two', w)
+        [b.add(name=f'{n} Test', phone=f'808-555-015{i}', text=True) for i, n in enumerate(('Ben', 'Cora'))]; w = pg.evaluate(W); ok(w['title'] == 'Say aloha to Cora, Ben and 2 more', f'{tag}: four', w)
         while pg.locator('#v-plan .pls-g[aria-label="Welcome these first"] [data-do=signstep]').count(): pg.locator('#v-plan .pls-g[aria-label="Welcome these first"] [data-do=signstep]').first.click(); pg.wait_for_timeout(120)
-        see = pg.evaluate("async () => { const m = await import('./nextup/signups.js'), w = m.waits(); return w && w.title; }"); had = [r['name'] for r in b.rows() if r['invited_on'] and not r['came_on']]; ok(see and re.fullmatch(r'Did .+ come[?]', see) and had[0].split()[0] in see, f'{tag}: all welcomed: did the ones who were invited come?', [see, had])
-        while pg.locator('#v-plan [data-do=signnot]').count(): pg.locator('#v-plan [data-do=signnot]').first.click(); pg.wait_for_timeout(120)
-        ok(pg.evaluate(W) is None, f'{tag}: nobody waits, nothing is said', pg.evaluate(W))
+        w = pg.evaluate(W); ok(w['title'] == 'Who will you invite next?' and 'and others are ready to be asked to something.' in w['html'] and not re.search(r'\d', re.sub('<[^>]*>', '', w['html'])), f'{tag}: all welcomed: the next thing to ask them, with no number', w)
+        # somebody was asked to a day that is over
+        store = f"async ([on, to]) => {{ {KEEP} await k.signups.save({{ id: 'sample-person-01' }}, {{ welcomed_on: '2026-03-02', invited_on: on, invited_to: to }}); }}"
+        for on, to, over in (('2026-03-10', 'Planning evening, Sat, March 14', True), ('2026-03-10', 'Planning evening, Mon, March 16', False), ('2026-03-08', 'A sample walk', True), ('2026-03-10', 'A sample walk', False)):
+            pg.evaluate(store, [on, to]); b.reload(False); w = pg.evaluate(W) or (pg.wait_for_timeout(300), pg.evaluate(W))[1]; ok(('Did ' in w['title'] and 'Kimo' in w['title']) == over, f'{tag}: invited on {on} to {to}: ' + ('did they come?' if over else 'not asked yet'), w)
+        pg.evaluate(store, ['2026-03-10', 'Planning evening, Sat, March 14']); b.reload(False); pg.evaluate("window.__nextup.APP.go('next-up')"); pg.evaluate(W); pg.wait_for_timeout(300); pg.evaluate("window.__nextup.APP.verbs.signgo()"); pg.wait_for_timeout(900)
+        at = pg.evaluate("() => { const r = document.querySelector('#v-plan .pls-g[aria-label=\\'See if they came\\'] .pls-name').getBoundingClientRect(); return [r.top, r.bottom, innerHeight, document.activeElement.textContent]; }"); ok(at[0] >= 0 and at[1] <= at[2] and at[3], f'{tag}: its button lands on the people it named', at)
+        b.step('Kimo'); ok(b.by('Kimo Sample')['came_on'] == '2026-03-14', f'{tag}: They came is on the day of the evening, not on the day it was written down', b.by('Kimo Sample'))
     # the front page is the first page of the day: My Plan has not been read yet
     front = lambda: (pg.goto(b.url_front, wait_until='load'), pg.wait_for_selector('#v-next-up h1'), pg.evaluate(W), pg.wait_for_timeout(500), pg.evaluate(W))[-1]
     pg = b.fresh(PHONE); b.url_front = pg.url.split('#')[0] + '#next-up'; n = len(b.errs); w = front(); ok(w and w['title'] == 'Say aloha to Kimo' and len(b.errs) == n, 'waiting: before My Plan was opened today', [w, b.errs[n:]])
     pg.goto(b.url_front.replace('#next-up', '#plan')); pg.reload(wait_until='load'); pg.wait_for_selector('#v-plan h1'); b.press('#v-plan .pld-switch [data-a=list]', 250); b.pick('G1'); b.press('#v-plan [data-do=planview][data-a=cal]', 250); b.press('#v-plan [data-do=planday][data-a="2026-04-11"]', 250); b.press('.pld-choose button', 250); b.press('#v-plan [data-do=plandatesave]', 300); b.people()
     while pg.locator('#v-plan [data-do=signnot]').count(): pg.locator('#v-plan [data-do=signnot]').first.click(); pg.wait_for_timeout(120)
     b.step('Kimo Sample'); b.act('signstep', 'sample-person-01'); to = [o for o in pg.locator('#pls-to option').all_text_contents() if 'April 11' in o]; pg.select_option('#pls-to', label=to[0]); b.press('#v-plan .pls-form .btn.main', 400); w = front()
-    ok(b.by('Kimo Sample')['invited_to'] and w is None and len(b.errs) == n, 'waiting: nobody is asked whether they came to a day that is still ahead', [b.by('Kimo Sample'), w, b.errs[n:]])
+    ok(b.by('Kimo Sample')['invited_to'] and w['title'] == 'Who will you invite next?' and len(b.errs) == n, 'waiting: nobody is asked whether they came to a day that is still ahead', [b.by('Kimo Sample'), w, b.errs[n:]])
     pg = b.fresh(WIDE, as_='NT', people=False); pg.evaluate(W); pg.wait_for_timeout(300); ok(pg.evaluate(W) is None, 'waiting: an admin who signed nobody up is told nothing', pg.evaluate(W))
     b.done('waiting')
+
+@test
+def to_what(p):
+    """with more than one dated thing the person says which. The first one stood there chosen, and a quick Save wrote down the wrong evening"""
+    b = B(p); pg = b.fresh(WIDE, people=False); [b.pick(i) for i in ('G1', 'G2')]; b.press('#v-plan [data-do=planview][data-a=cal]', 250)
+    for d, n in (('2026-04-08', 0), ('2026-04-16', 1)): b.press(f'#v-plan [data-do=planday][data-a="{d}"]', 250); pg.locator('.pld-choose button').nth(n).click(); pg.wait_for_timeout(250); b.press('#v-plan [data-do=plandatesave]', 300)
+    b.people(); b.add(name='Ina Test', phone='808-555-0141', call=True); b.add(name='Kai Test', phone='808-555-0143', text=True); [b.step(n) for n in ('Ina Test', 'Kai Test')]
+    b.step('Ina Test'); ok(pg.input_value('#pls-to') == '' and 'Choose' in pg.locator('#pls-to option').all_inner_texts(), 'to what: with two dates, none is chosen', pg.locator('#pls-to option').all_inner_texts())
+    b.save(); ok(not b.by('Ina Test')['invited_on'] and b.text('#pls-err'), 'to what: Save asks'); it = [o for o in pg.locator('#pls-to option').all_inner_texts() if 'April 16' in o][0]; pg.select_option('#pls-to', label=it); b.save(); ok(b.by('Ina Test')['invited_to'] == it, 'to what: the one they chose', b.by('Ina Test'))
+    b.step('Kai Test'); ok(pg.input_value('#pls-to') == it, 'to what: the next person, asked to the same', pg.input_value('#pls-to')); b.done('to what')
 
 @test
 def removed(p):

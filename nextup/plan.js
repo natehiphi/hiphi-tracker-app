@@ -328,10 +328,13 @@ document.addEventListener('focusout', ev => { if (ev.target.dataset?.plan !== 'n
 document.addEventListener('keydown', ev => { if (ev.key === 'Escape' && !ev.isComposing && ev.target.closest?.('.pl-own')) { ev.preventDefault(); if (ev.target.closest('.pl-fix')) return APP.verbs.planedit(fix); adding = false; show(); focusOn(['planown']); return; } if (ev.key !== 'Enter' || ev.isComposing) return; const k = ev.target.dataset?.plan; if (k === 'own' || k === 'fix') { ev.preventDefault(); APP.verbs[k === 'own' ? 'planadd' : 'planfix'](); } else if (k === 'number' && APP.phone.matches) ev.target.blur(); });
 // What plan-dates.js is told: what is picked this month, in the order of the stages.
 // at: another page opens a month here (Week, by a date on it), before this page has been seen or after
-const forDates = { month: () => month, ready: () => !!plan, show, picks: () => STAGES.flatMap(s => chosen(s.key).map(c => ({ id: rowOf(c.id).id, title: c.title, stage: s.key }))),
+const forDates = { month: () => month, show, picks: () => STAGES.flatMap(s => chosen(s.key).map(c => ({ id: rowOf(c.id).id, title: c.title, stage: s.key }))),
   picksIn: m => STAGES.flatMap(s => plan.rows.filter(r => (!m || r.month === m) && picked(r) && stageOf(r) === s.key).map(r => ({ id: r.id, title: cardOf(r).title }))),      // of any month, or of all
-  // a pressed day looks for an idea: the list, with the box for one's own words open or not
-  choose: own => { if (pos === END) pos = 0; adding = own; show(); top(); const f = own && $('#pl-own'); if (f) { f.focus({ preventScroll: true }); reveal(f.parentElement); } else focusOn(null); },
+  // a pressed day looks for an idea: the list
+  choose: () => { if (pos === END) pos = 0; adding = false; show(); top(); focusOn(null); },
+  // their own idea, written on a day of the calendar. lost: it could not be saved
+  stages: STAGES.map(s => [s.key, s.name]),
+  addOwn: (k, t, lost) => { const r = newRow({ own_stage: k, own_title: t, created_at: new Date().toISOString() }); plan.rows.push(r); send(r, { removed_at: null }).catch(x => { lost(); failed(x); }); return r.id; },
   offline: () => offline(), calm: () => calm(), idea: id => plan && rowBy(id)?.idea_id || null,
   // once the pick itself is saved, the id it is saved under. Another device may have picked the same idea first; or the pick was lost here, and picked again since
   saved: async (id, idea, m) => { if (!plan) return id; const r = rowBy(id) || idea && plan.rows.find(r => r.idea_id === idea && r.month === m); if (r) await going.get(r); if (!r || !was.get(r)) throw new Error('its pick is not saved'); return r.id; },

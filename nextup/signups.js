@@ -17,7 +17,7 @@ document.head.append(Object.assign(document.createElement('link'), { rel: 'style
 let page = null, rows = [], err = null, many = {}, dup = null, told = '', gen = 0, savedAt = 0;      // err: what is wrong in the form, { field, text }. many: the same for each row of the sheet. dup: the cards that have the same number or email, to ask about, { ids, more, by }. told: what became of a sheet. gen: goes up at each save, so that an emptied form is written anew
 export const setup = x => { page = x; };
 const today = () => time.ymd(time.now()), coming = () => page.coming(today());
-let known = '', soon = [];      // whose rows these are, and the dates to come of that person, for the front page: it is drawn before anybody has opened My Plan
+let known = '';      // whose rows these are
 export const load = async () => { rows = await signups.read(today()); known = S.me?.id || ''; };
 export const settle = () => { err = dup = null; many = {}; told = ''; seeGone = false; };
 
@@ -83,9 +83,11 @@ function manyForm(f) {
 /** what an action is called when somebody is invited to it: with its day, when it has one */
 const asked = d => d.on ? `${d.title}, ${day(d.on)}` : d.title;
 /** what they were invited to has a day, and it is not here yet */
-const ahead = r => (page.ready() ? coming() : soon).some(d => d.on > today() && asked(d) === r.invited_to);
-/** what stands in "To what?" at first: the next dated action. An action with no date is never chosen for them */
-const firstTo = () => { const [d] = coming(); return !d ? '*' : d.on ? asked(d) : ''; };
+const ahead = r => coming().some(d => d.on > today() && asked(d) === r.invited_to);
+/** what stands in "To what?" at first: what the last person was just invited to, or the only dated action. With several to choose from it is never chosen for them: the next one was taken for the answer,
+ *  and saved (25 December). Nor is an action with no date */
+let lastTo = '';
+const firstTo = () => { const l = coming(), dated = l.filter(d => d.on).map(asked); return !l.length ? '*' : dated.includes(lastTo) ? lastTo : dated.length === 1 ? dated[0] : ''; };
 function inviteForm(f, r) {
   const v = draft(f), l = [...new Set([...coming().map(asked), ...v.to && v.to !== '*' ? [v.to] : []])];      // one chosen before stays, even if its date has changed since
   return `${open(`Invite ${r.name}`, 'pls-invite')}${select('to', 'To what?', v.to, [...firstTo() ? [] : [['', 'Choose']], ...l.map(t => [t, t]), ['*', 'Something else']], 'pls-wide')}${own('What is it?', v.other, v.to === '*', 'pls-wide')}<p class="pls-quiet">Nothing is sent. This is your own note of what you asked them to.</p>${saveCancel}</div>`;
@@ -102,11 +104,20 @@ const gone = () => { const l = rows.filter(r => r.removed_at).sort((a, b) => Str
 /** For the front page: who is waiting for this coordinator, { title, html }, or null for nobody. Two people who tried the app in their first week were told "You are on top of it" while the people they
  *  had signed up had not heard from them (25 December). First names only, as in a message. The first time it is asked it reads the list, and the page is drawn again when it has it */
 let asking = false;
+/** the day in "Planning evening, Thu, April 16", the first such day from the day they were invited on; '' where the words have none */
+const dayIn = r => { const m = /, [A-Z][a-z]{2}, ([A-Z][a-z]+) (\d{1,2})$/.exec(r.invited_to), i = m ? MONTHS.indexOf(m[1]) : -1; if (i < 0) return ''; const on = y => `${y}-${String(i + 1).padStart(2, '0')}-${m[2].padStart(2, '0')}`, y = +r.invited_on.slice(0, 4); return on(y) < r.invited_on ? on(y + 1) : on(y); };
+/** it is over, and nobody has written down whether they came: the day has passed, or a week, for words with no day */
+const past = r => { const d = dayIn(r); return !!r.invited_to && (d ? d < today() : time.ymd(time.now() - 7 * 24) >= r.invited_on); };
+/** someone the coordinator may call, text or email. Whoever said yes to nothing is on the list, but the front page does not ask for them day after day: they can only be met in person */
+const reachable = r => !!(r.phone && (r.ok_call || r.ok_text) || r.email && r.ok_email);
+const few = l => { const n = l.map(first); return n.length > 3 ? `${n.slice(0, 2).join(', ')} and ${n.length - 2} more` : both(n); };
+/** who waits, in the order of the front page: first an aloha, then whether they came, then the next thing to ask them to. at: the group it is about */
+function waiting() { const of = (k, ok) => live().filter(r => groupOf(r) === k && ok(r)), hello = of('new', reachable), see = of('see', past), next = of('next', reachable); return { hello, see, next, at: hello.length ? 'new' : see.length ? 'see' : next.length ? 'next' : '' }; }
 export const waits = () => {
-  if (known !== S.me?.id) { if (!asking) { asking = true; Promise.all([page.dated(today()), load()]).then(([l]) => { soon = l; if (APP.view === 'next-up' && waits()) APP.redraw(); }, e => console.warn('people waiting:', e?.message || e)).finally(() => { asking = false; }); } return null; }
-  const of = k => live().filter(r => groupOf(r) === k), hello = of('new'), see = of('see').filter(r => r.invited_to && !ahead(r)), l = hello.length ? hello : see; if (!l.length) return null;
-  const names = l.map(first), some = names.length > 3 ? `${names.slice(0, 2).join(', ')} and ${names.length - 2} more` : both(names);
-  return { title: hello.length ? `Say aloha to ${some}` : `Did ${some} come?`, html: `<p class="nx-try"><button type="button" class="btn main" ${does('signgo')}>${hello.length ? 'See your people' : 'Write it down'}</button><span>${hello.length ? `${l.length > 1 ? 'They' : `${esc(names[0])}`} signed up with you and ${l.length > 1 ? 'have' : 'has'} not been welcomed yet.` : 'You invited them. Whoever came is ready for a next step.'}</span></p>` };
+  if (known !== S.me?.id) { if (!asking) { asking = true; load().then(() => { if (APP.view === 'next-up' && waits()) APP.redraw(); }, e => console.warn('people waiting:', e?.message || e)).finally(() => { asking = false; }); } return null; }
+  const { hello, see, next, at } = waiting(), n = hello.length; if (!at) return null;
+  if (at === 'next') return { title: 'Who will you invite next?', html: `<p class="nx-try"><button type="button" class="btn main" ${does('signgo')}>See your people</button><span>${esc(first(next[0]))} ${next.length > 1 ? 'and others are' : 'is'} ready to be asked to something.</span></p>` };
+  return { title: n ? `Say aloha to ${few(hello)}` : `Did ${few(see)} come?`, html: `<p class="nx-try"><button type="button" class="btn main" ${does('signgo')}>${n ? 'See your people' : 'Write it down'}</button><span>${n ? `${n > 1 ? 'They' : esc(first(hello[0]))} signed up with you and ${n > 1 ? 'have' : 'has'} not been welcomed yet.${see.length ? ` And did ${esc(few(see))} come?` : ''}` : 'You invited them. Whoever came is ready for a next step.'}</span></p>` };
 };
 /** a card. A form that is about this person opens under their name, which turns dark, as the open date does in the calendar */
 function card(r, [, , field, step]) {
@@ -232,7 +243,7 @@ Object.assign(APP.verbs, {
     if (f.kind === 'one') return saveOne(f, !!more);
     const r = rows.find(x => x.id === f.id), v = read(f), to = (v.to === '*' ? v.other : v.to).trim().slice(0, 200);
     if (!to) return fail(f, v, { field: v.to === '*' ? 'other' : 'to', text: v.to === '*' ? 'Say what you invited them to.' : 'Choose what you invited them to.' });
-    done(f); step(r, { invited_on: today(), invited_to: to }, `Invited ${first(r)}`);
+    lastTo = to; done(f); step(r, { invited_on: today(), invited_to: to }, `Invited ${first(r)}`);
   },
   signupdate: (as, b, el, ev) => { const f = form(); if (f && dup && !again(ev)) saveOne(f, dup.more, as); },
   signsame: () => { const f = form(); if (!f?.last || !find('.pls-form')) return; keepAs(f, { ...read(f), ...metAs(f.last) }); show(); focus(titles().length ? '#pls-met' : '#pls-other'); },
@@ -242,12 +253,16 @@ Object.assign(APP.verbs, {
   signclear: k => { const f = form(), x = find(`#pls-${k}`); if (!f || !x) return; x.value = ''; keepAs(f, read(f)); x.focus(); },
   signstep: (id, field, el, ev) => {
     const r = rows.find(x => x.id === id); if (!r || again(ev)) return;
-    if (field !== 'invited_on') return step(r, { [field]: today() }, `${field === 'came_on' ? 'Marked that they came:' : 'Welcomed'} ${first(r)}`);
+    if (field !== 'invited_on') return step(r, { [field]: field === 'came_on' && dayIn(r) && dayIn(r) < today() ? dayIn(r) : today() }, `${field === 'came_on' ? 'Marked that they came:' : 'Welcomed'} ${first(r)}`);
     setForm({ kind: 'invite', id }); show(); enter('#pls-to');
   },
   // most people who are invited do not come the first time: no fuss, they are asked again. The last one they were asked to stays on the card, in words, so that they are asked to something else
   signnot: (id, b, el, ev) => { const r = rows.find(x => x.id === id); if (r && !again(ev)) step(r, { invited_on: '', invited_to: '', missed_on: r.invited_on, missed_to: r.invited_to }, `${first(r)} is back under Invite next`); },
-  signgo: () => { mine().planView = 'people'; saveMine(); APP.go('plan'); },
+  // from the front page to the very people it named: with My Plan not read yet, they are there a moment later
+  signgo: () => {
+    const head = GROUPS.find(g => g[0] === waiting().at)?.[1]; mine().planView = 'people'; saveMine(); APP.go('plan'); let n = 0;
+    const land = () => { const g = head && find(`.pls-g[aria-label="${head}"]`); if (g) { g.querySelector('.pls-name')?.focus({ preventScroll: true }); g.scrollIntoView({ block: 'start' }); } else if (head && n++ < 40 && APP.view === 'plan') setTimeout(land, 100); }; setTimeout(land, 60);
+  },
   signgone: () => { seeGone = !seeGone; show(); focus(sel('signgone')); },
   signreturn: (id, b, el, ev) => { const r = rows.find(x => x.id === id); if (!r?.removed_at || again(ev)) return; save(r, { removed_at: null }); show(); focus(sel('signopen', id)); APP.tell(`${first(r)} is back on your list`); },
   signremove: () => { const f = form(), r = f?.id && rows.find(x => x.id === f.id); if (!r) return; done(f); undoable(r, { removed_at: new Date().toISOString() }, `Removed ${first(r)}`, () => focus(sel('signadd'))); },
