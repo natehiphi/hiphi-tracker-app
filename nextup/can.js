@@ -19,7 +19,7 @@ export const can = {
   oneApproval: DEMO,   // late testimony needs one approval (R-440, Nate 24 Dec 2026: "Yes, one is enough"). Needs change 1 of the backend's docs/requests/R-440/sql/README.md applied, and one try on the real tracker. Off: two approvals for the first testimony on a bill, always, and no word of this anywhere
   plan: true,       // My Plan, a coordinator's own plan for the month (R-443; on the real tracker since 24 Dec 2026, Nate's yes). Off: no link in the menu, and #plan opens Next Up
   positions: DEMO,  // whoever may approve publishes a changed position from here, or sends it back (R-438; needs sql/04_publish_position.sql, held, and one try on the real tracker). Off: no word of it anywhere
-  starts: DEMO,     // how many testimonies and emails people start on the public page, and how many they send (R-414; act_starts_weekly, 208, is on the real tracker). Off: no row under More
+  starts: true,     // how many testimonies and emails people start on the public page, and how many they send (R-414; act_starts_weekly, 208; on the real tracker since 24 Dec 2026, Nate's yes). Off: no row under More
   theirPlans: DEMO, // an admin reads the coordinators' plans (R-443). Off: nothing under More, and no word of it on the coordinator's own page
 };
 /** From how many hours before the Capitol's deadline one approval is enough, and after it. Nate has not chosen the number yet; this is the one place for it here. The database's own is one_approval_hours in app_settings, key testimony: the two must say the same. */
