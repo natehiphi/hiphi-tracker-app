@@ -586,6 +586,16 @@ def who_to_ask(p):
     t = Live(p, Tables(marked=True)); t.press('#v-plan [data-do=planhow][data-a=G1]', 300); t.press('#pl-how [data-do=planwhole]', 300); s = t.text('#pl-how'); ok('What to say' in s and 'Who to ask' not in s and 'How many' not in s, 'who to ask: an idea on the real list that has none of it shows no empty line', s); t.done('who to ask, live')
 
 @test
+def signed_out(p):
+    """the sign-in page takes the line about what was just done away, and what watches its height may still be called after that: here it always is, as a newer browser does now and then"""
+    for w, h in (WIDE, PHONE):
+        b = p.chromium.launch(); c = b.new_context(viewport={'width': w, 'height': h}); L.install(c, me_email='nate@example.test'); pg = c.new_page(); errs = []; pg.on('pageerror', lambda e: errs.append(str(e)))
+        pg.add_init_script("localStorage.clear(); window.watching = []; window.ResizeObserver = class extends ResizeObserver { constructor(f) { super(f); window.watching.push(f); } };")
+        pg.goto(BASE + '/nextup.html', wait_until='load'); pg.wait_for_selector('input[type=email]', timeout=20000); pg.wait_for_timeout(300)
+        n = pg.evaluate("() => { for (const f of window.watching) setTimeout(() => f([]), 0); return [window.watching.length, !!document.querySelector('#undo')]; }"); pg.wait_for_timeout(300)
+        ok(n[0] > 0 and not n[1], f'signed out {w}: it is watched, and the line is gone', n); ok(not errs, f'signed out {w}: no script error', errs); ok(pg.locator('input[type=email]').is_visible(), f'signed out {w}: the page to sign in stands'); b.close()
+
+@test
 def headings(p):
     """a long list stands under headings that open one at a time; an idea with no heading, as on the real list today, stands as before"""
     b = B(p); M_ = '#v-plan [data-do=planmore]'; H = '#v-plan [data-do=plangroup]'; six = [f'G{n}' for n in range(1, 7)]
