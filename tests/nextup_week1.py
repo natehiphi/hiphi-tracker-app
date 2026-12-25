@@ -1,7 +1,7 @@
 # What the first practice week showed (R-440), and who may take over the admin's work while they are away (Nate, 24 Dec 2026: "Kris, Jaylen or Jess", nobody else).
 # The practice copy (?demo=1&as=..) and the live code path against the fake database (helpers from nextup_live.py).
 #   python3 tests/nextup_week1.py [base] [--only=name,name] [--shots=folder]     base defaults to http://127.0.0.1:8833
-# It covers nextup/m.js, nextup/act.js, nextup/places.js and nextup/billpage.js.
+# It covers nextup/m.js, nextup/act.js, nextup/places.js, nextup/alerts.js and nextup/billpage.js.
 import sys, pathlib, re
 HERE = pathlib.Path(__file__).resolve().parent; sys.path.insert(0, str(HERE))
 exec((HERE / 'nextup_todo.py').read_text().split('\n@test\n')[0])      # Practice, Page, ok, test and the helpers; its tests are not run
@@ -163,6 +163,26 @@ def name_waits(p):
     pen = f'#leaf [data-key="name:{n}"]'; t.press(pen, 400); box = t.pg.locator('#leaf [data-form=rename] input'); ok(box.input_value() == '' and box.get_attribute('placeholder'), 'no name yet: the box is empty', box.input_value())
     box.fill('A plain short name'); t.press('#leaf [data-form=rename] button', 1000); s = t.text('#leaf'); ok('“A plain short name” waits for an admin to say yes' in s.replace('\xa0', ' '), 'the bill says that the name waits', s[:300]); t.shot('name-waits')
     t.press(pen, 400); ok(t.pg.locator('#leaf [data-form=rename] input').input_value() == 'A plain short name', 'and the box holds it'); t.done('name')
+
+@test
+def chair_says_first(p):
+    """a chair names a day before anybody asked: the bill has a place for it (Patti, 9 Feb). A wrong answer can be taken back without guessing the right one (Kevin, 11 Feb)"""
+    t = Practice(p, 'KR'); n = t.js("const l = M.state().jobs.filter(j => j.kind === 'ask' && !j.done && M.chairsOf(j.b).length === 1 && !M.told(M.wordOf(j.b, M.chairsOf(j.b)[0])) && !M.jobsFor(j.bill).some(x => x.kind !== 'ask' && !x.done)); return l.length ? l[0].bill : ''"); ok(bool(n), 'a bill whose chair nobody asked yet', n)
+    see = lambda: (t.pg.evaluate("n => window.__nextup.APP.leaf('bill', n)", n), t.pg.wait_for_timeout(600))[1] or t.text('#leaf').replace('\xa0', ' ')
+    s = see(); b = t.pg.locator('#leaf .p-promise button', has_text='already answered? Write it down'); ok(b.count() == 1 and 'asked ' not in t.text('#leaf .p-promise'), 'the bill has a place for it, and does not say that somebody asked', s[:500]); t.shot('chair-says-first')
+    b.click(); t.pg.wait_for_timeout(400); w = t.pg.locator('#leaf .p-answer button'); ok(w.all_inner_texts() in (['Will hear it', 'Said no'], ['Will hold the vote', 'Said no']), 'the two answers, and nothing to take back yet', w.all_inner_texts())
+    w.nth(1).click(); t.pg.wait_for_timeout(1000); s = see(); ok('said no' in s, 'the no stands on the bill', s[:500])
+    t.press('#leaf .p-promise [data-key^="ans:"]', 400); ok(t.pg.locator('#leaf .p-answer button').count() == 2, 'nobody asked, so there is no "No answer yet"')
+    n = t.js("return M.bills().find(b => b.ask && b.ask.asked && b.stage === 'second' && M.chairsOf(b).length === 1 && !M.hearingsOf(b.number).length).number"); see(); t.press('#leaf .p-promise [data-key^="ans:"]', 400); t.pg.locator('#leaf .p-answer button').nth(1).click(); t.pg.wait_for_timeout(1000)
+    s = see(); ok('said no' in s, 'a bill that was asked about, with a no', [n, s[:300]]); t.press('#leaf .p-promise [data-key^="ans:"]', 400); w = t.pg.locator('#leaf .p-answer button'); ok(w.all_inner_texts()[-1:] == ['No answer yet'], 'a wrong one can be taken back', w.all_inner_texts()); t.shot('chair-take-back')
+    w.nth(2).click(); t.pg.wait_for_timeout(1000); s = see(); ok('said no' not in t.text('#leaf .p-promise'), 'the no is gone from the bill', s[:500]); ok(t.js(f"const b = M.bill('{n}'); return !!b.asked && !b.refused && !b.promised"), 'the bill waits for an answer again'); t.done('chair first')
+
+@test
+def alerts_are_your_own(p):
+    """on a record a team shares, one person's "only the bills I lead" is not everybody's (James, 10 Feb)"""
+    t = Practice(p, 'JM'); t.js("window.__nextup.APP.leaf('me')"); t.pg.wait_for_timeout(600); t.press('#leaf [data-do=alertfor][data-a=lead]', 900); ok(t.pg.locator('#leaf [data-do=alertfor][data-a=lead]').get_attribute('aria-pressed') == 'true', 'James keeps to the bills he leads')
+    r = t.pg.evaluate("async () => { const { S } = await import('/staff6/data.js'), { store } = await import('/nextup/keep.js'); return [Object.keys(store.alerts), S.me.id, store.alerts[S.me.id].alerts_for]; }"); ok(r[0] == [r[1]] and r[2] == 'lead', 'kept under his name only', r)
+    t.press('#leaf [data-do=alert][data-a=due]', 800); ok(t.pg.locator('#leaf [data-do=alertfor][data-a=lead]').get_attribute('aria-pressed') == 'true', 'and another switch does not lose it'); t.done('alerts own')
 
 with sync_playwright() as p:
     for name, f in T.items():
