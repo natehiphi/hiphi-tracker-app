@@ -1,6 +1,7 @@
 # My Plan's dates and calendar (R-443), on the practice copy as the made-up coordinator (?demo=1&as=CC), where the clock is 16 March 2026 and the plan opens on April.
 # It proves that a date keeps its day and hours (also in a browser in another time zone), that it goes and comes back with its pick, that the list, the calendar, the panel,
-# the copied text, paper and an admin's view say the same, and that the real tracker has nothing of it. One browser at a time.
+# the copied text, paper and an admin's view say the same, and that the real tracker has nothing of it. The live tests turn the switch on, for the test alone, against a stand-in
+# for the table: a lost connection never loses a date or makes it twice. One browser at a time.
 #   python3 tests/nextup_plan_dates.py [base] [--only=a,b]      base defaults to http://127.0.0.1:8833
 import sys, re, time, types, pathlib
 HERE = pathlib.Path(__file__).resolve().parent; sys.path.insert(0, str(HERE))
@@ -269,6 +270,110 @@ def real(p):
         pg.evaluate("window.__nextup.APP.go('week')"); pg.wait_for_timeout(500); ok(not pg.locator('#v-week .wk-mine, #v-week .wk-end').count(), f'{tag}: Week as before'); pg.evaluate("window.__nextup.APP.go('plan')"); pg.wait_for_timeout(300)
         t.press('#v-plan [data-do=plansee]:visible', 600); ok(not pg.locator('#leaf .pld-said').count() and not pg.locator('#pl-paper em').count(), f'{tag}: none in the panel or on paper')
         t.done(tag)
+
+# ---------- the real tracker's path, with the switch turned on for the test: on the real tracker it is off until the table is there ----------
+import json, uuid, datetime
+from urllib.parse import urlparse, parse_qs
+MAY_ADD, MAY_CHANGE = {'id', 'pick_id', 'advocate_id', 'month', 'day', 'starts', 'ends', 'place', 'removed_at'}, {'pick_id', 'day', 'starts', 'ends', 'place', 'removed_at'}
+class Days(P.Tables):
+    """plan_dates as docs/requests/R-443-dates.sql has it (backend repo): which column may be written, whose date it is, and that it is on that person's pick, inside its month. put: every write that arrived.
+    odd: a word for the next writes, one each: 'lost' (saved, but the answer never came), 'away' (it never arrived). blind: reading does not work either"""
+    def __init__(self, days=(), **k): super().__init__(**k); self.first, self.put, self.odd, self.blind, self.swap = list(days), [], [], False, [('planDates: DEMO', 'planDates: true')]
+    def setup(self, rec): super().setup(rec); rec.data['plan_dates'] = self.days = [self.day(**d) for d in self.first]
+    def day(self, idea, on, starts=None, ends=None, place='', who=None, **k):
+        p = next(r for r in self.rows if r['idea_id'] == idea and r['month'] == on[:7] + '-01' and r['advocate_id'] == (who or self.me)); return {'id': str(uuid.uuid4()), 'pick_id': p['id'], 'advocate_id': p['advocate_id'], 'month': p['month'], 'day': on, 'starts': starts, 'ends': ends, 'place': place, 'removed_at': None, 'created_at': '2026-03-01T00:00:00+00:00', 'updated_at': '2026-03-01T00:00:00+00:00', **k}
+    def before(self, pg):
+        super().before(pg)
+        def on(route):
+            r = route.fetch(); s = r.text()
+            for a, b in self.swap: assert a in s, a; s = s.replace(a, b)
+            route.fulfill(response=r, body=s)
+        pg.route('**/nextup/can.js', on); pg.route('**/rest/v1/plan_dates*', self.dated)
+    def dated(self, route):
+        q = route.request
+        if q.method in ('GET', 'HEAD', 'OPTIONS'): return route.abort('connectionreset') if self.blind and q.method == 'GET' else route.fallback()
+        def say(st, x): return route.fulfill(status=st, headers={**P.CORS, 'content-type': 'application/json'}, body=json.dumps(x))
+        def no(st, code, m): return say(st, {'code': code, 'message': m, 'details': None, 'hint': None})
+        odd = self.odd.pop(0) if self.odd else None
+        if odd == 'away': return route.abort('connectionreset')
+        b, f = json.loads(q.post_data), {k: v[0][3:] for k, v in parse_qs(urlparse(q.url).query).items() if k != 'select'}; self.put.append((q.method, b, f)); now = datetime.datetime.utcnow().isoformat() + '+00:00'
+        if set(b) - (MAY_ADD if q.method == 'POST' else MAY_CHANGE): return no(403, '42501', 'permission denied for table plan_dates')
+        if q.method == 'POST':
+            if not self.marked or b['advocate_id'] != self.me: return no(403, '42501', 'new row violates row-level security policy for table "plan_dates"')
+            if any(d['id'] == b['id'] for d in self.days): return no(409, '23505', 'duplicate key value violates unique constraint')
+            d = {'starts': None, 'ends': None, 'place': '', 'removed_at': None, 'created_at': now, 'updated_at': now, **b}
+        else:
+            l = [d for d in self.days if self.marked and d['advocate_id'] == self.me and all(str(d[k]) == v for k, v in f.items())]
+            if len(l) != 1: return no(406, 'PGRST116', 'JSON object requested, multiple (or no) rows returned')
+            d = {**l[0], **b, 'updated_at': now}
+        if not any((r['id'], r['advocate_id'], r['month']) == (d['pick_id'], d['advocate_id'], d['month']) for r in self.rows): return no(409, '23503', 'insert or update on table "plan_dates" violates foreign key constraint')
+        if d['day'][:7] != d['month'][:7] or d['ends'] and not (d['starts'] and d['ends'] > d['starts']): return no(400, '23514', 'new row violates check constraint')
+        for k in ('starts', 'ends'): d[k] = d[k] and (d[k] + ':00')[:8]      # as Postgres gives a time back
+        if q.method == 'POST': self.days.append(d)
+        else: l[0].update(d)
+        return route.abort('connectionreset') if odd == 'lost' else say(201 if q.method == 'POST' else 200, {k: v for k, v in d.items() if k not in ('advocate_id', 'month', 'updated_at')})
+    def live(self): return [d for d in self.days if not d['removed_at'] and d['advocate_id'] == self.me]
+class Real(P.Live):
+    def lines(self): return [' '.join(x.split()) for x in self.pg.locator('#v-plan .pld-lines button').all_inner_texts()]
+    def add(self, idea, on, f='', t='', place='', wait=500):
+        r = next(r for r in self.db.rows if r['idea_id'] == idea and r['month'] == on[:7] + '-01'); self.press(ADD(r['id']), 200); self.fill(on, f, t, place); self.press('#v-plan [data-do=plandatesave]', wait)
+    def fill(self, *v): [self.pg.fill(f'#pld-{k}', x) for k, x in zip(('on', 'from', 'to', 'place'), v)]
+    def vals(self): return [self.pg.input_value(f'#pld-{k}') for k in ('on', 'from', 'to', 'place')] if self.pg.locator('#pld-on').count() else None
+    def first(self): self.press('#v-plan .pld-lines button', 200)
+    def save(self, wait=500): self.press('#v-plan [data-do=plandatesave]', wait)
+MINE = ['2026-04-11', '09:00', '12:00', 'A made-up library']; LINE = 'Sat, April 11, 9 AM to noon, A made-up library'
+
+@test
+def live(p):
+    """a date is one row in the table: added, changed, removed and brought back, there after a reload, on the calendar and in Week"""
+    other = str(uuid.uuid4())
+    for size in (WIDE, PHONE):
+        db = Days(picks=[dict(idea='G1'), dict(idea='G3'), dict(idea='G2', who=other)], days=[dict(idea='G3', on='2026-04-08', starts='17:30:00', place='A sample hall'), dict(idea='G2', on='2026-04-09', who=other, place='somebody else’s')]); t = Real(p, db, size); pg = t.pg; tag = f'live {size[0]}'; asked = []; pg.on('request', lambda r: asked.append(r.url))
+        ok(t.lines() == ['Wed, April 8, 5:30 PM, A sample hall'], f'{tag}: a date from the table reads as on the practice copy, and only their own', t.lines()); ok(all(x['query'].get('advocate_id') == f'eq.{db.me}' for x in t.rec.reads if x['path'].endswith('/plan_dates')), f'{tag}: only their own are asked for')
+        t.add('G1', *MINE); g = db.find('G1')[0]; w = db.put; ok(len(w) == 1 and w[0][0] == 'POST' and {k: v for k, v in w[0][1].items() if k != 'id'} == {'advocate_id': db.me, 'pick_id': g['id'], 'month': '2026-04-01', 'day': '2026-04-11', 'starts': '09:00', 'ends': '12:00', 'place': 'A made-up library', 'removed_at': None} and t.lines()[0] == LINE and not t.bad(), f'{tag}: a date is one new row on its pick', [w, t.lines(), t.bad()])
+        t.first(); ok(t.vals() == MINE, f'{tag}: its form has it as it was typed', t.vals()); t.fill('2026-04-12', '', '', ''); t.save(); ok(w[-1][0] == 'PATCH' and w[-1][1] == {'day': '2026-04-12', 'starts': None, 'ends': None, 'place': ''} and w[-1][2] == {'id': w[0][1]['id'], 'advocate_id': db.me} and t.lines()[0] == 'Sun, April 12', f'{tag}: changed, the same row, and no hours is nothing and not an empty time', [w[-1], t.lines()])
+        t.first(); t.press('#v-plan [data-do=plandateremove]', 500); ok(set(w[-1][1]) == {'removed_at'} and len(db.live()) == 1 and len(t.lines()) == 1, f'{tag}: removed, the row stays, marked', w[-1]); t.press('#undo [data-do=undo]', 900); ok(w[-1][1] == {'removed_at': None} and len(db.live()) == 2 and 'Sun, April 12' in t.lines(), f'{tag}: Undo', [w[-1], t.lines()])
+        t.again(); ok(sorted(t.lines()) == ['Sun, April 12', 'Wed, April 8, 5:30 PM, A sample hall'], f'{tag}: there after a reload', t.lines()); sw = pg.locator('#v-plan .pld-switch button').all_inner_texts(); ok(sw == ['List', 'Calendar'] and not [u for u in asked if 'plan-sample' in u or 'signups?' in u or '/rest/v1/plan_signups' in u], f'{tag}: a calendar beside the list, and no people yet', sw)
+        t.press('#v-plan [data-do=planview][data-a=cal]', 300); s = t.text('#v-plan'); ok('Made-up idea g1' in s and 'April calendar' in s, f'{tag}: both are on the calendar', s[:300]); ok(not pg.evaluate(P.WIDER), f'{tag}: nothing past the edge'); pg.evaluate("window.__nextup.APP.go('week')"); pg.wait_for_timeout(900); ok('undefined' not in t.text('#v-week') and not t.bad(), f'{tag}: Week opens beside it', t.text('#v-week')[:200])
+        ok(next(d for d in db.days if d['advocate_id'] == other)['place'] == 'somebody else’s' and all(x[1].get('advocate_id', db.me) == db.me for x in w), f'{tag}: nothing of anybody else’s was written'); t.done(tag)
+
+@test
+def live_trouble(p):
+    """a lost connection never loses a date and never makes it twice"""
+    db = Days(picks=[dict(idea='G1'), dict(idea='G3')]); t = Real(p, db); allow = ('ERR_CONNECTION_RESET', 'ERR_INTERNET_DISCONNECTED', 'ERR_FAILED', 'Failed to fetch', '500', '409')
+    db.odd = ['lost']; t.add('G1', *MINE, wait=900); ok(len(db.live()) == 1 and t.lines() == [LINE] and not t.vals() and not t.bad(), 'live trouble: saved, and the answer lost: it is looked up, and it stands', [t.lines(), t.vals(), t.bad()])
+    db.odd = ['away']; new = ['2026-04-18', '13:00', '', 'Another made-up hall']; t.add('G3', *new, wait=900); ok(len(db.live()) == 1 and t.lines() == [LINE] and t.vals() == new and t.bad(), 'live trouble: never arrived: it is not in the plan, the words are back in the box, and the page says so', [t.lines(), t.vals(), t.bad()])
+    t.save(900); ok(len(db.live()) == 2 and len(t.lines()) == 2 and not t.vals(), 'live trouble: Save again saves it, once', [t.lines(), len(db.live())])
+    db.odd, db.blind = ['lost'], True; third = ['2026-04-25', '', '', 'A third place']; t.add('G1', *third, wait=900); t.until(t.vals, 20); ok(len(db.live()) == 3 and t.vals() == third and len(t.lines()) == 2, 'live trouble: saved, the answer lost, and it cannot be looked up: the words are back', [t.lines(), t.vals()])
+    t.pg.fill('#pld-place', 'A third place to go'); db.blind = False; t.save(900); ok(len(db.live()) == 3 and [d['place'] for d in db.live() if d['day'] == '2026-04-25'] == ['A third place to go'] and len(t.lines()) == 3, 'live trouble: a word is added and Save is pressed again: one date, with the new words, and not two', [t.lines(), db.live()])
+    db.odd = ['away']; t.first(); t.fill('2026-04-12', '10:00', '', 'Moved'); t.save(900); ok(LINE in t.lines() and t.vals() == ['2026-04-12', '10:00', '', 'Moved'] and t.bad(), 'live trouble: a change that never arrived: the line is as it was, and the new words are in the box', [t.lines(), t.vals()]); t.save(900); ok('Sun, April 12, 10 AM, Moved' in t.lines() and len(db.live()) == 3, 'live trouble: and Save again changes it', t.lines())
+    db.odd = ['away']; n = len(t.lines()); t.first(); t.press('#v-plan [data-do=plandateremove]', 900); ok(len(t.lines()) == n and len(db.live()) == 3 and t.bad() and not t.pg.locator('#undo:not([hidden]) [data-do=undo]').count(), 'live trouble: a removal that never arrived: the date is back, and no Undo is offered for it', [t.lines(), t.text('#undo')])
+    t.pg.context.set_offline(True); t.add('G3', '2026-04-29', '', '', 'Offline', wait=400); ok(t.vals() == ['2026-04-29', '', '', 'Offline'] and len(t.lines()) == n, 'live trouble: with no connection nothing is sent, and the box stays open with the words', [t.vals(), t.lines()]); t.pg.context.set_offline(False); t.save(900); ok(len(db.live()) == 4 and len(t.lines()) == n + 1, 'live trouble: and with it back, Save saves', t.lines())
+    t.again(); ok(len(t.lines()) == 4, 'live trouble: after a reload the same four', t.lines()); t.done('live trouble', allow)
+
+@test
+def live_order(p):
+    """a date waits for the pick it is on; an idea of one's own that is worded anew keeps its dates; a pick made first on another device has them too"""
+    allow = ('ERR_CONNECTION_RESET', 'ERR_FAILED', 'Failed to fetch', 'no answer', '500', '409'); db = Days(picks=[dict(idea='G3')]); t = Real(p, db); db.writes = []; t.pick('G1', 200); pid = db.find('G1')[0]['id']; t.press(ADD(pid), 200); t.fill(*MINE); t.save(500)
+    ok(not db.put and t.lines() == [LINE], 'live order: the pick is still on its way, so the date has not been sent yet, and it shows', [db.put, t.lines()]); db.let_go(); t.until(lambda: db.put); ok(len(db.live()) == 1 and db.live()[0]['pick_id'] == pid and not t.bad(), 'live order: once the pick is there, the date follows', [db.live(), t.bad()])
+    db.wrong = '500'; t.pg.locator('#v-plan [data-do=planpick][data-a="G2"]').click(); t.pg.wait_for_timeout(700); ok(not t.on('G2') and len(db.live()) == 1, 'live order: a pick that could not be saved has no date', t.lines())
+    # another device picked it first: the row there has another id, and the date goes to that one
+    db.rows.append(db.row('G4')); there = db.find('G4')[0]['id']; t.pick('G4', 700); i = t.pg.locator('#v-plan [data-do=plandate]:not([data-b])').evaluate_all("(l) => l.map(x => x.dataset.a)"); ok(there in i, 'live order: picked on another device first, the page takes that row', i); t.press(ADD(there), 200); t.fill('2026-04-20', '', '', ''); t.save(700);
+    db.rows.append(db.row('G5')); fifth = db.find('G5')[0]['id']; db.writes = []; t.pick('G5', 200); old = t.pg.locator('#v-plan [data-do=plandate]:not([data-b])').evaluate_all('(l) => l.map(x => x.dataset.a)')[-1]; t.press(ADD(old), 200); t.fill('2026-04-21', '', '', 'Begun before'); db.let_go(); t.pg.wait_for_timeout(700); ok(t.vals() == ['2026-04-21', '', '', 'Begun before'], 'live order: a box that was open meanwhile keeps its words', t.vals()); t.save(700); ok([d['pick_id'] for d in db.live() if d['place'] == 'Begun before'] == [fifth] and not t.vals(), 'live order: and they are saved on that row', db.live())
+    ok([d['pick_id'] for d in db.live() if d['day'] == '2026-04-20'] == [there], 'live order: and its date is on it', [there, t.bad(), [(d['day'], d['pick_id']) for d in db.live()]])
+    # worded anew: a new pick, and its dates go with it, also when the first try is lost
+    t.press('#v-plan [data-do=planown]', 200); t.pg.fill('#pl-own', 'Talk with my aunties'); t.press('#v-plan [data-do=planadd]', 700); own = next(r for r in db.rows if r['own_title']); t.press(ADD(own['id']), 200); t.fill('2026-04-22', '', '', 'Her porch'); t.save(700)
+    db.odd = ['away', 'away']; t.press(f'#v-plan [data-do=planedit][data-a="{own["id"]}"]', 300); t.pg.fill('#pl-fix', 'Talk with my uncles'); t.press('#v-plan [data-do=planfix]', 200); t.until(lambda: not db.odd); t.pg.wait_for_timeout(2500); new = next(r for r in db.rows if r['own_title'] == 'Talk with my uncles'); d = next(d for d in db.days if d['place'] == 'Her porch'); ok(d['pick_id'] == own['id'] and not new['removed_at'], 'live order: worded anew, and its date could not go along yet', [own['id'], new, d['pick_id'], db.put[-3:], t.bad()])
+    t.again(); t.until(lambda: d['pick_id'] == new['id']); d = next(d for d in db.days if d['place'] == 'Her porch'); ok(d['pick_id'] == new['id'] and any('Her porch' in x for x in t.lines()), 'live order: at the next opening it does', [d, t.lines()]); t.done('live order', allow)
+
+@test
+def live_admin(p):
+    """an admin reads the dates of the coordinators' plans, once both switches are on"""
+    db = Days(picks=[dict(idea='G1')]); db.swap.append(('theirPlans: DEMO', 'theirPlans: true')); base = db.setup
+    def setup(rec):
+        base(rec); one = next(a for a in rec.data['advocates'] if a['id'] != db.me and a.get('is_active') is not False); one.update(has_plan=True, is_admin=False); db.one = one; db.rows.append(db.row('G2', who=one['id'])); db.days += [db.day('G2', '2026-04-11', '09:00:00', '12:00:00', 'A made-up library', who=one['id']), db.day('G2', '2026-04-18', place='Taken out', who=one['id'], removed_at='2026-03-02T00:00:00+00:00')]
+    db.setup = setup; t = Real(p, db); t.press('#v-plan [data-do=readplans]', 900); t.press('#leaf .p-row', 600); s = t.text('#leaf'); ok(LINE in s and 'Taken out' not in s, 'live admin: the date stands under the idea, and none that was removed', s[:300])
+    q = [x['query'] for x in t.rec.reads if x['path'].endswith('/plan_dates') and x['query'].get('removed_at')]; ok(q and all(db.one['id'] in x['advocate_id'] and db.me not in x['advocate_id'] for x in q), 'live admin: only theirs are asked for', q); ok(not db.put, 'live admin: nothing is written'); t.done('live admin')
 
 def run(names):
     with sync_playwright() as p:
