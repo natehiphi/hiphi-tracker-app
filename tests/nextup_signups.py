@@ -1,8 +1,9 @@
 # My Plan's sign-ups (R-443), on the practice copy as the made-up coordinator (?demo=1&as=CC), where the clock is 16 March 2026. Every person in here is made up.
 # It proves that a person is added once and only once, that a step, a correction and a removal can be followed and taken back, that half-typed words stay, that names and numbers are on this
-# screen and nowhere else, and that the real tracker has nothing of it. One browser at a time.
+# screen and nowhere else, and that the real tracker has nothing of it. Three browsers at a time, or one with --only and a single name.
 #   python3 tests/nextup_signups.py [base] [--only=a,b] [--shots=folder]      base defaults to http://127.0.0.1:8833
-import sys, re, time, types, pathlib, datetime
+import sys, re, time, types, pathlib, datetime, subprocess
+from concurrent.futures import ThreadPoolExecutor
 HERE = pathlib.Path(__file__).resolve().parent; sys.path.insert(0, str(HERE))
 from playwright.sync_api import sync_playwright
 # nextup_plan.py runs its tests when it is loaded, so only the part above that is taken: its browser, its helpers and its stand-in for the real tables
@@ -705,7 +706,15 @@ def against(row, seen, who, r, front):
 
 @test
 def who_has_to_hear(p):
-    """every row of the table, for four people (against): on the day it changes, the day after the old day and the day after the new one"""
+    """every row of the table, for four people (against): on the day it changes, the day after the old day and the day after the new one. In two halves, side by side"""
+    table(p, 0)
+
+@test
+def who_has_to_hear_too(p):
+    """the other half of the table, and what is told, undone or left open after it"""
+    table(p, 1)
+
+def table(p, half):
     b = B(p); PICK, D1 = 'aaaaaaaa-0000-4000-8000-000000000001', 'aaaaaaaa-0000-4000-8000-000000000002'; WHO = ('Ann', 'Ben', 'Dan', 'Cal'); add = '#v-plan .pl-list [data-do=plandate]:not([data-b])'; lines = '#v-plan .pl-list .pld-lines [data-do=plandate]'
     view = lambda v: (b.pg.evaluate(f"window.__nextup.APP.verbs.planview('{v}')"), b.pg.wait_for_timeout(250)); mine = lambda: b.pg.locator('#v-plan .pl-list .pl-row', has_text='Talk with my street').locator('.pl-pick')
     def begin(size):
@@ -739,7 +748,7 @@ def who_has_to_hear(p):
         view('people'); x = b.card(who).locator('[data-do=signheard]'); there = x.count() > 0
         if there: x.click(); b.pg.wait_for_timeout(350)
         return there
-    for what, row in CHANGED.items():
+    for what, row in list(CHANGED.items())[half::2]:
         steps, now, on = row[:3]; begin(WIDE); off = next((n for n, s in enumerate(steps) if s in OFF), None)
         for n, s in enumerate(steps):
             do(s)
@@ -756,6 +765,7 @@ def who_has_to_hear(p):
                 if x.count(): x.click(); b.pg.wait_for_timeout(350)
                 came[w] = b.by(f'{w} Sample')['came_on']
             ok(set(came.values()) == {on}, f'who has to hear: {what}: they came, on that day', came)
+    if not half: return b.done('who has to hear')
     # told that it is off, and then of the new day: they are invited to that one like anybody else
     begin(WIDE); do('off'); knows('Dan'); do('add 2026-04-18'); there = knows('Dan'); view('people'); c = ' '.join(b.card('Dan').inner_text().split()); ok(there and 'Dan Sample' in b.under('See if they came') and 'April 18' in c and 'know' not in c, 'who has to hear: told "off", then told the new day: invited to it', [there, c])
     # something else has been saved since: the step back that is still offered at the foot of the page belongs to that, or is gone. It brought the old day back beside the new one
@@ -770,7 +780,7 @@ def who_has_to_hear(p):
     begin(WIDE); view('people'); b.card('Cal').locator('[data-b=invited_on]').click(); b.pg.wait_for_timeout(300); b.fill(to='Talk with my street, Sat, April 11'); do('off'); do('add 2026-04-18'); view('people')
     if b.form(): b.save()
     c = ' '.join(b.card('Cal').inner_text().split()); ok('Invited to Talk with my street, Sat, April 18' in c and 'They know now' in c, 'who has to hear: a form left open, then off and a new day: they are invited to the new one, and have to hear it', c)
-    b.done('who has to hear')
+    b.done('who has to hear too')
 
 @test
 def new_day(p):
@@ -818,6 +828,14 @@ def run(names):
             except Exception as e: ok(False, f'{name}: the test stopped', str(e)[:700])
             print(f'    {name}: {time.time() - t0:.0f} s', flush=True)
 
-run([n for n in T if not P.ONLY or n in P.ONLY])
-passed, failed = sum(L.res), len(L.res) - sum(L.res)
+names = [n for n in T if not P.ONLY or n in P.ONLY]
+if len(names) < 2: run(names); passed, failed = sum(L.res), len(L.res) - sum(L.res)
+else:      # several at once, each in its own process, as in nextup_plan.py; the longest first, printed in the file's order
+    alone = lambda n: subprocess.run([sys.executable, __file__, P.BASE, f'--only={n}', *(a for a in sys.argv if a.startswith('--shots='))], capture_output=True, text=True); passed = failed = 0
+    with ThreadPoolExecutor(3) as pool:
+        going = {n: pool.submit(alone, n) for n in sorted(names, key=lambda n: not n.startswith('who_has'))}
+        for n in names:
+            r = going[n].result(); lines = [l for l in r.stdout.splitlines() if not re.match(r'\d+ passed, \d+ failed$', l)]; print('\n'.join(lines), flush=True); a, z = sum(l.startswith('PASS ') for l in lines), sum(l.startswith('FAIL ') for l in lines)
+            if r.returncode and not z: print(f'FAIL {n}: the process stopped  [{r.stderr[-600:]}]'); z = 1
+            passed += a; failed += z
 print(f'{passed} passed, {failed} failed'); sys.exit(1 if failed else 0)
