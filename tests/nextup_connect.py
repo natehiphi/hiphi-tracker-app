@@ -101,6 +101,25 @@ def begun_at_the_same_moment(p):
 def begin_fails(p):
     t = P(p, shared); b, d = t.x; t.breaks('rpc/set_letter_holder*', 'POST'); write(t); ok(not d.get('held_by') and 'Kevin can do it too' in t.text() and t.said() and 'with you now' not in t.said(), 'begin fails: said, and it is still with both', [t.said(), t.text()[:200]]); print('   ', t.said()); t.done('begin fails', ('500', 'no answer'))
 @test
+def work_goes_away(p):
+    """Nate, 26 Dec: say when work goes away. One line, once: a teammate has your testimony, its hearing is called off, its bill is put on hold. Not what you handed over yourself"""
+    def on(pg):
+        pg.context.route('**/nextup/soon.js', lambda r: r.fulfill(status=200, content_type='text/javascript', body='export const soon = { path: false, order: false, since: true, hearing: false };'))
+        # a visit four hours later: written before the page's own code reads it, after the old page has said its goodbye
+        pg.add_init_script("if (sessionStorage.getItem('later')) { sessionStorage.removeItem('later'); for (const k of Object.keys(localStorage)) if (k.startsWith('nextup:since:')) { const v = JSON.parse(localStorage.getItem(k)); v.seen -= 4 * 36e5; localStorage.setItem(k, JSON.stringify(v)); } }")
+    def later(t): t.js("() => sessionStorage.setItem('later', '1')"); t.reload(); t.pg.wait_for_timeout(600)
+    def news(t): t.js("() => window.__nextup.APP.leaf('since')"); t.pg.wait_for_timeout(600); return t.text('#leaf')
+    t = P(p, shared, before=on); b, d = t.x; d.update(held_by=None); d.update(held_by=by(t.rec, 'KV')['id'], held_at=after(seconds=-1)); later(t); s = news(t); box = t.text('.nx-since')
+    ok('Now with Kevin' in s and 'testimony, which was yours to write' in s and 'Kevin' in box, 'taken over: who and what, on Next Up and in the list', [box, s[:400]]); ok(s.count('Now with Kevin') == 1, 'and on one line', s[:400]); later(t); ok('Now with Kevin' not in news(t), 'told once', t.text('#leaf')[:300]); t.done('taken over')
+    def holder(rec): b = fresh(rec); quiet(rec); lead(rec, b, by(rec, 'KV')['id']); h = hearing(rec, b, days=4); return b, h, draft(rec, b, h, held_by=rec.me['id'], held_at=after(hours=-2))
+    t = P(p, holder, before=on); b, h, d = t.x; h['status'] = 'cancelled'; later(t); s = news(t)
+    ok('Hearing called off' in s and 'You had testimony to write for it' in s and s.count('Hearing called off') == 1, 'called off: said to whoever had the testimony, though they do not lead the bill', s[:400]); later(t); ok('You had testimony' not in news(t), 'called off: once', t.text('#leaf')[:300]); t.done('called off')
+    t = P(p, shared, before=on); b, d = t.x; t.pg.locator('#v-next-up .open [data-do=nx-give]').click(); t.pg.wait_for_timeout(400); t.pg.locator('#v-next-up .open [data-do=give]', has_text='Patti').first.click(); t.pg.wait_for_timeout(1300); later(t); s = news(t)
+    ok(d['held_by'] == by(t.rec, 'PH')['id'] and 'Now with' not in s and 'your testimony' not in t.text('.nx-since'), 'given by me: not told to me as news', s[:300]); t.done('given')
+    def held(rec): b, d = shared(rec); return b, d, next(h for h in rec.data['hearings'] if h['id'] == d['hearing_id'])
+    t = P(p, held, before=on); b, d, h = t.x; h.update(scheduled_at=after(hours=-20), testimony_deadline=after(hours=-44)); t.rec.data['activity_log'].append({'id': 990001, 'bill_id': b['id'], 'title': 'The committee on HLT recommend that the measure be deferred.', 'occurred_at': after(hours=-19), 'source': 'capitol'}); later(t); s = news(t)
+    ok('On hold' in s and 'You had work on it, and there is nothing more to do now' in s and s.count('On hold') == 1, 'put on hold: said on the line that says so', s[:400]); t.done('on hold')
+@test
 def given_to_a_person(p):
     t = P(p, shared); b, d = t.x; pt = by(t.rec, 'PH')['id']; t.pg.locator('#v-next-up .open [data-do=nx-give]').click(); t.pg.wait_for_timeout(400); t.pg.locator('#v-next-up .open [data-do=give]', has_text='Patti').first.click(); t.pg.wait_for_timeout(1300)
     ok(d['held_by'] == pt and not t.rec.writes_to('bill_assignments') and 'given to Patti' in t.said(), 'give: the testimony is with Patti, and the bill keeps its leads', [t.said(), t.holds()]); print('   ', t.said()); ok(not [j for j in t.jobs() if j.startswith(key(b))], 'give: off my list', t.jobs()); t.reload(); t.leaf(b); ok('Patti' in t.text('#leaf .p-move'), 'give: the bill says who has it, after a reload', t.text('#leaf .p-move')); t.done('give')
@@ -259,7 +278,7 @@ def opens_without_the_whole_log(p):
     ok(len(seen) == 1 and new(seen[0]), 'opening: the log is asked for from now on, not from the start', seen); ok(not t.js("async () => (await import('/staff6/data.js')).S.loadFailed.length") and 'could not be read' not in t.pg.inner_text('body'), 'opening: nothing is said to be missing', t.pg.inner_text('body')[:300])
     t.js("async () => { await (await import('/nextup/live.js')).again(); }"); ok(len(seen) == 2 and new(seen[1]), 'read again: the same', seen); t.done('opening')
 
-GROUPS = [['leads_together', 'lead_swapped', 'lead_save_fails'], ['lead_somebody_first', 'bill_handed_over', 'begun_is_mine', 'begun_undone'], ['begun_by_somebody_first', 'begun_at_the_same_moment', 'begin_fails', 'given_to_a_person'], ['with_who_holds_it', 'alerts_only_mine', 'note_with_a_teammate'], ['note_somebody_first', 'promised_day', 'promised_to_a_teammate'], ['note_box_after_an_answer', 'team_names_as_before', 'promise_not_kept', 'opens_without_the_whole_log'], ['let_go', 'admins_bill_taken', 'who_came_off'], ['sent_back_and_given', 'not_an_admin', 'sent_while_open']]
+GROUPS = [['work_goes_away'], ['leads_together', 'lead_swapped', 'lead_save_fails'], ['lead_somebody_first', 'bill_handed_over', 'begun_is_mine', 'begun_undone'], ['begun_by_somebody_first', 'begun_at_the_same_moment', 'begin_fails', 'given_to_a_person'], ['with_who_holds_it', 'alerts_only_mine', 'note_with_a_teammate'], ['note_somebody_first', 'promised_day', 'promised_to_a_teammate'], ['note_box_after_an_answer', 'team_names_as_before', 'promise_not_kept', 'opens_without_the_whole_log'], ['let_go', 'admins_bill_taken', 'who_came_off'], ['sent_back_and_given', 'not_an_admin', 'sent_while_open']]
 if __name__ == '__main__':
     if '--groups' in sys.argv: print('\n'.join(','.join(g) for g in GROUPS)); assert sorted(sum(GROUPS, [])) == sorted(T), 'a test is in no group'; sys.exit(0)
     with sync_playwright() as p:
