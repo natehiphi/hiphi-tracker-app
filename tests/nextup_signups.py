@@ -303,6 +303,26 @@ def let_them_know(p):
     b.done('let them know')
 
 @test
+def still_to_tell(p):
+    """what a reviewer found in "let them know": it kept silent when the idea had been worded anew, when the person was off the list while the day changed, and when the form was open meanwhile (25 December)"""
+    b = B(p); W = "async () => { const s = await import('./nextup/signups.js'); return s.waits(); }"
+    for size in (PHONE, WIDE):
+        pg = b.fresh(size); tag = f'still to tell {size[0]}'; who = b.rows()[0]; name = who['name'].split()[0]; card = lambda: b.card(name); view = lambda v: (pg.evaluate(f"window.__nextup.APP.verbs.planview('{v}')"), pg.wait_for_timeout(300)); news = lambda: ' '.join(card().locator('.pls-news').inner_text().split()) if card().locator('.pls-news').count() else ''
+        row = lambda: next(r for r in b.rows() if r['id'] == who['id']); line = '#v-plan .pl-list .pld-lines [data-do=plandate]'
+        def to(on): view('list'); b.press(line, 250); pg.fill('#pld-on', on); b.press('#v-plan [data-do=plandatesave]', 450)
+        view('list'); b.stage(0) if hasattr(b, 'stage') else None
+        pg.evaluate(f"async id => {{ {KEEP} for (const r of await k.signups.read('2026-03-16')) await k.signups.save({{ id: r.id }}, {{ welcomed_on: '2026-03-02' }}); await k.signups.save({{ id }}, {{ invited_on: '2026-03-10', invited_to: 'Talk with my neighbors, Mon, April 20', came_on: '', missed_on: '' }}); const pick = {{ id: crypto.randomUUID(), month: '2026-04-01', idea_id: null, own_title: 'Talk with my neighbors', own_stage: 'g', own_builds: 'leaders', removed_at: null }}; await k.plans.save(pick, {{ amount: '' }}); await k.dates.save({{ id: crypto.randomUUID(), pick_id: pick.id, removed_at: null }}, {{ on: '2026-04-20', from: '', to: '', place: '' }}); }}", who['id']); b.reload(False); view('list')
+        b.press('#v-plan .pl-list [data-do=planedit]', 300); pg.fill('#pl-fix', 'Talk with my street'); b.press('#v-plan .pl-fix .btn', 900); view('people'); ok(row()['invited_to'] == 'Talk with my street, Mon, April 20' and not row().get('heard') and news() == '', f'{tag}: the idea is worded anew: the invitation has the new words, and there is nothing to tell', [row(), news()])
+        to('2026-04-27'); b.reload(False); view('people'); ok(row()['invited_to'] == 'Talk with my street, Mon, April 27' and news() == f'The day has changed. Let {name} know. They know now', f'{tag}: then the day changes, and the card says so', [row(), news()])
+        card().locator('[data-do=signheard]').click(); pg.wait_for_timeout(300); pg.evaluate(f"async id => {{ {KEEP} await k.signups.save({{ id }}, {{ removed_at: '2026-03-16T19:00:00Z' }}); }}", who['id']); b.reload(False); to('2026-04-28'); pg.evaluate(f"async id => {{ {KEEP} await k.signups.save({{ id }}, {{ removed_at: null }}); }}", who['id']); b.reload(False); view('people'); ok(row()['invited_to'].endswith('Tue, April 28') and news().startswith('The day has changed.'), f'{tag}: off the list while the day changed, and brought back: the card says so', [row(), news()])
+        pg.evaluate(f"async id => {{ {KEEP} await k.signups.save({{ id }}, {{ invited_on: '', invited_to: '', heard: '' }}); }}", who['id']); b.reload(False); view('people'); card().locator('[data-do=signstep]').click(); pg.wait_for_timeout(300); pg.select_option('#pls-to', 'Talk with my street, Tue, April 28'); to('2026-04-29'); view('people'); b.save()
+        ok(row()['invited_to'].endswith('Wed, April 29') and news().startswith('The day has changed.'), f'{tag}: chosen in an open form, and the day changed before it was saved: the new day, and the card says that they heard the old one', [row(), news()])
+        pg.evaluate(f"async id => {{ {KEEP} await k.signups.save({{ id }}, {{ ok_call: false, ok_text: false, ok_email: false }}); }}", who['id']); b.reload(False); view('people'); w = pg.evaluate(W); ok(f'Let {name} know in person.' in news() and w and w['title'] == f'Let {name} know' and f'Tell {name} in person.' in w['html'], f'{tag}: whoever said yes to nothing is told in person, and both places say so', [news(), w])
+        pg.evaluate(f"async id => {{ {KEEP} await k.signups.save({{ id }}, {{ came_on: '2026-03-15' }}); }}", who['id']); b.reload(False); view('people'); ok(news() == '', f'{tag}: whoever came needs no word of it', news())
+        b.act('signadd'); b.fill(name='Em Test', email='abc@'); b.save(); at = pg.evaluate("document.activeElement.id"); pg.keyboard.type('example.test'); ok(at == 'pls-email' and pg.input_value('#pls-email') == 'abc@example.test', f'{tag}: an email that is not whole: the rest is typed after it', [at, pg.input_value('#pls-email')])
+    b.done('still to tell')
+
+@test
 def straight_to_it(p):
     """a number that is too short in the sheet: the keyboard is in that box, so that the next digit is typed and not taken for a shortcut. And the last place is whole on a narrow phone"""
     b = B(p)

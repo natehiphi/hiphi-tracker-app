@@ -97,7 +97,7 @@ export const chosen = pick => { const day = bring; if (!day || !pickOf(pick) || 
 /** another device had made this pick first, and it is saved under that one's id: what was begun here goes on under it */
 export const renamed = (from, to) => { rows.forEach(d => { if (d.pick_id === from) d.pick_id = to; }); waiting.all().forEach(o => { if (o.row.pick_id === from) waiting.set(o.row.id, { ...o, row: { ...o.row, pick_id: to } }); }); const f = form(), [a, b] = [from, to].map(pick => key({ pick })), t = typed(a); if (t) { typed(b, t); typed(a, ''); } if (f?.pick === from) setForm({ ...f, pick: to }); };
 /** an own idea that was worded anew is a new pick: its dates go with it */
-export const carry = (from, to, quiet) => { if (!known) { (mine().planCarry ||= []).push([from, to]); saveMine(); } const l = rows.filter(d => d.pick_id === from); if (l.length) Promise.all(l.map(d => save(d, { pick_id: to }))).catch(x => { if (!quiet) tell(x); }); return l.length; };      // how many, so that the page is drawn again
+export const carry = (from, to, quiet) => { if (!known) { (mine().planCarry ||= []).push([from, to]); saveMine(); } const l = rows.filter(d => d.pick_id === from); if (l.length) people?.retitle(page.titleOf(from), page.titleOf(to), l.map(d => d.on)); if (l.length) Promise.all(l.map(d => save(d, { pick_id: to }))).catch(x => { if (!quiet) tell(x); }); return l.length; };      // how many, so that the page is drawn again
 
 // ---------- the form ----------
 // One is open at a time. Which one, and what is typed in it, are kept through a redraw and a reload, until it is saved or cancelled.
