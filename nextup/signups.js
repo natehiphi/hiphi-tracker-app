@@ -112,13 +112,14 @@ const events = (id, heard) => { const l = coming().filter(d => d.id), e = eventA
  *  ended: they do not expect it any more: they know that it is off, or it is off and the day they had heard is past. They are asked to something else next.
  *  ask: it is over, and the page asks whether they came: not of an event that did not take place, nor of somebody who was told that it would not, nor while they still have to hear. Whoever has only moved with the
  *       event is asked, told or not: "They know now" is easily forgotten, and they would never be written down.
- *  came, no: "They came" and "Not this time" make sense. On the day itself at the door, whatever they had heard */
+ *  came: "They came" is there from the day itself on, also while they still have to hear: a date that is put right afterwards was the day it took place, and whoever was there was there.
+ *  no: "Not this time" makes sense */
 const stand = r => {
   const e = eventOf(r), t = today();
   if (!e) { const on = dayIn(r), over = !!r.invited_to && (on ? on < t : time.ymd(time.now() - 7 * 24) >= r.invited_on); return { e, heard: on, on, off: false, tell: '', ended: false, ask: over, came: on <= t, no: true }; }      // words of their own are on no calendar: they are over after their day, or after a week when they have none
   const off = !e.live, on = off ? '' : e.on, heard = r.invited_day || dayIn(r), knows = !!r.knows_off;
   const tell = off ? !knows && r.invited_day >= t ? 'off' : '' : knows ? on < t ? '' : on === heard ? 'on' : 'new' : on !== r.invited_day && (on >= t || r.invited_day >= t) ? 'moved' : '';
-  return { e, heard, on, off, tell, ended: off ? !tell : knows, ask: !off && !knows && on < t && !tell, came: !off && (on === t || on < t && !tell), no: off ? !!tell : !knows || on <= t };
+  return { e, heard, on, off, tell, ended: off ? !tell : knows, ask: !off && !knows && on < t && !tell, came: !off && on <= t, no: off ? !!tell : !knows || on <= t };
 };
 const news = r => r.invited_on && !r.came_on ? stand(r).tell : '';
 const NEWS = { off: () => 'It is off your calendar.', on: () => 'It is on your calendar again.', new: s => `It has a new day: ${day(s.on)}.`, moved: () => 'The day has changed.' };
