@@ -48,9 +48,9 @@ def rules(holder):
     return before
 
 def issue(rec, n=0): return [i for i in rec.data['issues'] if not i.get('archived_at')][n]
-def setup_new(rec, owner='KV', active=True):
-    quiet(rec); rec.me['can_approve'] = True      # these bills match no coalition's lead, so they are the approver's to sort (R-440)
-    a, b = issue(rec, 0), issue(rec, 1); a['owner_id'] = by(rec, owner)['id']; b['owner_id'] = by(rec, 'KR')['id']
+def setup_new(rec, owner=None, active=True):
+    quiet(rec); rec.me['can_approve'] = True      # a bill with no issue lead and no coalition lead is the approver's to sort (R-440)
+    a, b = issue(rec, 0), issue(rec, 1); a['owner_id'] = by(rec, owner)['id'] if owner else rec.me['id']; b['owner_id'] = by(rec, 'KR')['id']      # a bill of somebody else's issue is on their list, not this one (R-440)
     if not active: by(rec, owner)['is_active'] = False
     like = fresh(rec); rec.data['bill_issues'][:] = [x for x in rec.data['bill_issues'] if x['bill_id'] != like['id']] + [{'bill_id': like['id'], 'issue_id': a['id']}]
     second = str(uuid.uuid4())      # one id for every answer: a list is now read for each coalition it covers, and the same bill comes back
@@ -70,12 +70,12 @@ def test(f): T[f.__name__] = f; return f
 @test
 def card_and_monitor(p):
     for w, h in ((1440, 900), (390, 844)):
-        t = sorter(p, setup_new, w, h); a, b = t.x; s = t.text('#leaf'); kv = first(t, 'KV'); t.shot(f'live-card-{w}')
-        ok(a['name'] in s and f'Lead: {kv}, who has this issue' in s, f'{w}: the card says the issue and who would lead it', s[:600]); ok(not t.rec.rpcs or not calls(t), f'{w}: nothing saved by looking')
+        t = sorter(p, setup_new, w, h); a, b = t.x; s = t.text('#leaf'); t.shot(f'live-card-{w}')
+        ok(a['name'] in s and 'Lead: You, since this is your issue' in s, f'{w}: the card says the issue and who would lead it', s[:600]); ok(not t.rec.rpcs or not calls(t), f'{w}: nothing saved by looking')
         t.press('#leaf [data-do=sort][data-b=watch]', 1600); c = calls(t)
-        ok(len(c) == 1 and c[0]['p_position'] == 'monitor' and c[0]['p_issue'] == a['id'] and c[0]['p_lead'] == by(t.rec, 'KV')['id'] and c[0]['p_issue_via'] == 'suggested', f'{w}: Monitor it is one save with what the card shows', c)
+        ok(len(c) == 1 and c[0]['p_position'] == 'monitor' and c[0]['p_issue'] == a['id'] and c[0]['p_lead'] == t.rec.me['id'] and c[0]['p_issue_via'] == 'suggested', f'{w}: Monitor it is one save with what the card shows', c)
         # on a phone the panel itself takes it back ("Put HB 9001 back"), and says it aloud: a message at the foot lay on the next bill's answers
-        spoken = t.pg.inner_text('#say') if w < 1000 else t.said(); ok(f'{kv} leads it' in spoken and t.pg.locator('#undo').is_visible() == (w >= 1000), f'{w}: and it says who leads it', spoken); t.press('#undo [data-do=undo]' if w >= 1000 else '#leaf [data-do=putback]', 1600); ok(len(calls(t, 'triage_track_team_undo')) == 1, f'{w}: Undo takes it back', t.said()); t.done(f'card {w}')
+        spoken = t.pg.inner_text('#say') if w < 1000 else t.said(); ok('You lead it' in spoken and t.pg.locator('#undo').is_visible() == (w >= 1000), f'{w}: and it says who leads it', spoken); t.press('#undo [data-do=undo]' if w >= 1000 else '#leaf [data-do=putback]', 1600); ok(len(calls(t, 'triage_track_team_undo')) == 1, f'{w}: Undo takes it back', t.said()); t.done(f'card {w}')
 
 @test
 def change_on_the_card(p):
@@ -102,8 +102,8 @@ def no_guess_goes_to_the_coalition(p):
 
 @test
 def work_on_it(p):
-    t = sorter(p, setup_new); a, b = t.x; kv = first(t, 'KV'); t.press('#leaf [data-do=sort][data-b=work]', 900); s = t.text('#leaf'); t.shot('live-work')
-    ok('Which issue?' in s and 'Who leads it?' in s and 'Our position' in s and f'{kv}, who has this issue' in s and 'Next bill' in s, 'Work on it asks the three things', s[:600])
+    t = sorter(p, setup_new); a, b = t.x; t.press('#leaf [data-do=sort][data-b=work]', 900); s = t.text('#leaf'); t.shot('live-work')
+    ok('Which issue?' in s and 'Who leads it?' in s and 'Our position' in s and 'You, who have this issue' in s and 'Next bill' in s, 'Work on it asks the three things', s[:600])
     t.pg.keyboard.press('Escape'); t.pg.wait_for_timeout(700); ok(not calls(t) and not t.rec.writes, 'closed before Next bill: nothing is saved', t.rec.writes[:3])
     t.pg.evaluate("window.__nextup.APP.leaf('sort')"); t.pg.wait_for_timeout(700); ok(t.pg.locator('#leaf [data-do=sort][data-b=work]').count() == 1 and t.pg.evaluate('window.__nextup.APP.toSort') == 2, 'and the bill is still waiting')
     t.press('#leaf [data-do=sort][data-b=work]', 900); t.press(f'#leaf [data-do=newissue][data-b=""]', 500); ok(t.pg.locator('#leaf [data-do=newwho][aria-pressed=true]').inner_text() == 'You', 'No issue: the suggested lead is you')
@@ -169,6 +169,42 @@ def the_first_answer_stands(p):
     t.pg.evaluate("window.__nextup.APP.leaf('sort')"); t.pg.wait_for_timeout(600); ok('sorted HB 9002: not for us.' in t.text('#leaf'), 'and so does the list', t.text('#leaf')[:300])
     t.pg.reload(wait_until='load'); t.pg.wait_for_timeout(2500); ok('HB 9002' not in t.text(), 'once it has been read it is not said again', t.text()[:300]); t.done('said once')
 
+@test
+def the_issue_lead_sorts(p):
+    """whose list a new bill is on is the rule the card names a lead with: the guessed issue's lead, then the coalition's, then whoever approves"""
+    for who, want in (('issue', 1), ('coalition', 0), ('approver', 0)):
+        def setup(rec, who=who):
+            quiet(rec); rec.me['can_approve'] = who == 'approver'; a = issue(rec, 0); a['owner_id'] = rec.me['id'] if who == 'issue' else by(rec, 'PH')['id']      # the issue's lead runs no coalition of their own here
+            c = rec.data['campaigns']
+            for x in c: x.update(owner_id=None, keywords=[])
+            c[0].update(owner_id=rec.me['id'] if who == 'coalition' else by(rec, 'KV')['id'], keywords=['safety'], name='First Coalition')
+            like = fresh(rec); rec.data['bill_issues'][:] = [x for x in rec.data['bill_issues'] if x['bill_id'] != like['id']] + [{'bill_id': like['id'], 'issue_id': a['id']}]
+            row = {**new_bill(like['id']), 'matches': [{'campaign_id': c[0]['id'], 'name': 'First Coalition', 'terms': ['safety']}]}
+            RPC['triage_queue'] = lambda body, r: [row] if body.get('p_campaign') in (None, c[0]['id']) else []; RPC['triage_track_team'], RPC['triage_track_team_undo'] = _track, _untrack; rec.data['bill_triage'] = []; return a
+        t = sorter(p, setup); s = t.text('#leaf'); ok(waiting(t) == want, f'seen as the {who} lead: {want} to sort', [waiting(t), s[:300]])
+        if who == 'issue': ok('Lead: You, since this is your issue' in s, 'and the card agrees with the list', s[:400])
+        else: ok('HB 9001' not in s, f'seen as the {who} lead: it is not on their list', s[:300])
+        t.done(f'issue lead sorts, {who}')
+
+def searched(rec):
+    """a bill that is not on our list, for the add-from-search panel"""
+    quiet(rec); RPC['triage_track_team'], RPC['triage_track_team_undo'] = _track, _untrack; RPC['triage_queue'] = []; rec.data['bill_triage'] = []; return add_row(rec, str(uuid.uuid4()), 'HB9100', description='Zebras.', title='RELATING TO ZEBRAS.')
+def add_from_search(p):
+    holder = {}; t = Page(p, setup=lambda r: (holder.update(rec=r), searched(r))[1], march=True, before=rules(holder)); t.pg.evaluate("window.__nextup.APP.leaf('untracked', 'HB 9100')"); t.pg.wait_for_timeout(1200); t.press('#leaf [data-do=track]', 900); return t
+def message_in_sight(t): return t.pg.evaluate("() => { const e = document.querySelector('#undo'), b = e.getBoundingClientRect(); return !e.hidden && b.height > 20 && e.contains(document.elementFromPoint(b.left + 40, b.top + b.height / 2)); }")
+
+@test
+def taken_off_since(p):
+    t = add_from_search(p); answered(t.rec, t.x, 'KV'); t.rec.data['bill_assignments'][:] = [x for x in t.rec.data['bill_assignments'] if x['bill_id'] != t.x['id']]      # added once by a teammate, and taken off again: the old answer is still on record
+    t.press('#leaf [data-do=addsave]', 2000); ok(len(calls(t)) == 1 and 'You lead it' in t.said(), 'a bill that was taken off the list is added again by whoever wants it', [calls(t), t.said()]); t.done('taken off since')
+
+@test
+def added_a_moment_ago(p):
+    t = add_from_search(p); t.x.update(tracked=True, stage='introduced'); answered(t.rec, t.x, 'KV'); kv = first(t, 'KV'); t.press('#leaf [data-do=addsave]', 3500); s = t.text('#leaf')
+    ok(not calls(t), 'a teammate has just added it: nothing is written over theirs', calls(t))
+    ok(message_in_sight(t) and f'{kv} sorted HB 9100: on our list. {kv} leads it.' in t.said(), 'and that is said where it can be seen', t.said())
+    ok('Not on our list' not in s and 'Which issue?' not in s and f'{kv} lead' in s, 'the panel shows the bill as it stands now', s[:500]); t.done('added a moment ago')
+
 def moving(rec):
     quiet(rec); b = fresh(rec); lead(rec, b); a, c = issue(rec, 0), issue(rec, 1); a['owner_id'] = None; c['owner_id'] = by(rec, 'KV')['id']; c['talking_points'] = ['Fewer people get hurt.']; b['talking_points'] = None
     rec.data['bill_issues'][:] = [x for x in rec.data['bill_issues'] if x['bill_id'] != b['id']] + [{'bill_id': b['id'], 'issue_id': a['id']}]; return b, a, c
@@ -204,6 +240,15 @@ def phone_in_sight(p):
         ok(len(s) == 5 and all(a and b for _, a, b, _ in s) and pg.inner_text('#leaf-title') != n, f'sort {w}x{h}: and after an answer nothing lies on the next', s)
         if SHOTS: pg.screenshot(path=f'{SHOTS}/sort-{w}x{h}.png')
         pg.locator('#leaf [data-do=putback]').click(); pg.wait_for_timeout(900); ok(pg.inner_text('#leaf-title') == n and not errs, f'sort {w}x{h}: Put it back brings it back', [pg.inner_text('#leaf-title'), errs]); pg.context.close()
+    # three bills a teammate answered first: what they did is said where it can be read, and the answers stay in sight
+    for w, h in ((390, 664), (390, 844)):
+        pg = b.new_context(viewport={'width': w, 'height': h}).new_page(); pg.goto(f'{BASE}/nextup.html?demo=1&as=KR#next-up'); pg.wait_for_function('window.__nextup && window.__nextup.APP.toSort > 4'); pg.wait_for_timeout(500)
+        pg.evaluate("async () => { const { S } = await import('/staff6/data.js'), { store } = await import('/nextup/keep.js'), other = S.advocates.find(a => a.id !== S.me.id && a.is_active !== false).id; store.queue[S.me.id].slice(1, 4).forEach(id => { store.sortedBy[id] = other; }); window.__nextup.APP.leaf('sort'); }"); pg.wait_for_timeout(1500)
+        s = pg.evaluate("() => [...document.querySelectorAll('#leaf .p-news p')].map(e => { const r = e.getBoundingClientRect(), at = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return r.top >= 0 && r.bottom <= innerHeight && e.contains(at); })")
+        ok(s == [True, True, True], f'sort {w}x{h}: the three lines about what a teammate sorted are in sight', s)
+        s = pg.evaluate("() => [...document.querySelectorAll('#leaf .p-guess, #leaf .p-three button, #leaf .p-tally')].map(e => { const r = e.getBoundingClientRect(), at = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return r.bottom <= innerHeight + 1 && e.contains(at); })"); ok(s == [True] * 5, f'sort {w}x{h}: with that news the answers are still in sight', s)
+        if SHOTS: pg.screenshot(path=f'{SHOTS}/sort-news-{w}x{h}.png')
+        pg.context.close()
     b.close()
 
 @test

@@ -1,8 +1,8 @@
 // Next Up: new bills, one at a time. Three answers: monitor it, work on it, not for us. The queue is the tracker's own (DB.triageQueue): the bills whose words match one of
 // our coalitions. It is read once, a moment after the page is up, and again when it runs low.
-// Everyone sorts the new bills of their own issues (Nate, 26 Dec 2026). An issue's lead is whoever leads the coalition whose words matched the bill (campaigns.owner_id). What has no lead is for whoever
-// approves testimony (the data's handle for Kris, so no name stands here), and for admins only if nobody does. Nobody else is asked to sort other people's, admins included: they find a bill by its number.
-// A bill that matches two issues is on both leads' lists. The first answer stands: it leaves the other list, which says who did what, and nothing is written over it.
+// Everyone sorts the new bills of their own issues (Nate, 26 Dec 2026), by the same rule the card names a lead with (chosen): the lead of the issue we guess it is on (issues.owner_id); with none,
+// whoever leads a coalition whose words matched it (campaigns.owner_id). What has no lead is for whoever approves testimony (the data's handle for Kris, so no name stands here), and for admins only if nobody does. Nobody else is asked to sort other people's, admins included: they find a bill by its number.
+// A bill with no issue lead that matches two coalitions is on both leads' lists. The first answer stands: it leaves the other list, which says who did what, and nothing is written over it.
 import { S, DB, DEMO } from '../staff6/data.js';
 import { suggestIssue } from '../staff6/suggest_issue.js';
 import * as M from './m.js';
@@ -17,13 +17,18 @@ let full = false, checked = 0, rows = null, reading = false, failed = false, las
 const camp = id => (S.campaigns || []).find(c => c.id === id), matched = c => (c.keywords || []).length > 0, leadOf = c => c && here(c.owner_id) ? c.owner_id : null;
 const myCamps = () => (S.campaigns || []).filter(c => matched(c) && c.owner_id === S.me?.id);
 const catches = () => { const on = (S.advocates || []).filter(a => a.is_active !== false), yes = on.filter(a => a.can_approve); return (yes.length ? yes : on.filter(a => a.is_admin)).some(a => a.id === S.me?.id); };
-const orphans = () => catches() ? (S.campaigns || []).filter(c => matched(c) && !leadOf(c)) : [], led = r => (r.matches || []).some(m => leadOf(camp(m.campaign_id))), may = () => myCamps().length > 0 || orphans().length > 0;
+const orphans = () => catches() ? (S.campaigns || []).filter(c => matched(c) && !leadOf(c)) : [], may = () => myCamps().length > 0 || orphans().length > 0;
+// whose lists a new bill is on. Empty: nobody leads it, so it is for whoever catches those.
+const leads = r => { const g = guessed(r), iss = issueList().find(i => i.id === g), own = iss && here(iss.owner_id) ? iss.owner_id : null; return own ? [own] : (r.matches || []).map(m => leadOf(camp(m.campaign_id))).filter(Boolean); };
+const onMine = r => { const l = leads(r); return l.length ? l.includes(S.me.id) : catches(); };
+// An issue's lead may run no coalition, and the tracker's queue is cut by coalition. So they read every coalition's (each up to 400, not 400 between them) and keep their own here.
+const ledIssue = () => issueList().some(i => i.owner_id === S.me?.id), reads = () => ledIssue() ? (S.campaigns || []).filter(matched) : [...myCamps(), ...orphans()];
 const ours = r => (S.bills || []).some(b => b.id === r.id && b.tracked !== false), left = () => (rows || []).filter(r => !ours(r) && !(DEMO && store.sorted[r.id]) && !gone.has(String(r.id)) && !done.some(d => d.id === r.id));
 export async function load() {
-  if (reading || !may()) return; if (M.state().over) { rows = []; return count(); }                      // the session is over: what nobody sorted then is not new
+  if (reading || !(may() || ledIssue())) return; if (M.state().over) { rows = []; return count(); }                      // the session is over: what nobody sorted then is not new
   reading = true; failed = false;
-  try { const got = await Promise.all([...myCamps().map(c => DB.triageQueue(c.id, true)), ...orphans().map(c => DB.triageQueue(c.id, true))]), seen = new Set(), own = myCamps().length;
-    full = got.some(l => l.length >= 400); rows = got.flatMap((l, i) => i < own ? l : l.filter(r => !led(r))).filter(r => r && !seen.has(r.id) && seen.add(r.id));
+  try { const got = await Promise.all(reads().map(c => DB.triageQueue(c.id, true))), seen = new Set();
+    full = got.some(l => l.length >= 400); rows = got.flat().filter(r => r && !seen.has(r.id) && seen.add(r.id) && onMine(r));
     if (DEMO) { const day = store.queue[S.me.id] = store.queue[S.me.id] || dozen(rows); rows = day.map(id => rows.find(r => r.id === id)).filter(r => r && !store.sorted[r.id]); }      // a dozen, and the same dozen all day
     await since(); } catch (e) { console.warn('new bills', e?.message || e); failed = true; }
   reading = false; count(); M.refresh('fetched'); heard();
@@ -38,10 +43,10 @@ async function settled(ids) {
   const by = (await read('bill_triage', 'bill_id,decision,decided_by', ids)).filter(x => x.decided_by !== S.me.id), on = by.filter(x => x.decision !== 'skip').map(x => x.bill_id), who = on.length ? await read('bill_assignments', 'bill_id,advocate_id,is_lead', on) : [];
   return by.map(x => ({ id: x.bill_id, by: x.decided_by, choice: x.decision === 'skip' ? 'skip' : 'work', leads: who.filter(a => a.bill_id === x.bill_id && a.is_lead !== false).map(a => a.advocate_id) }));
 }
+const sentence = (x, number) => { const l = (x.leads || []).map(id => id === S.me.id ? 'You' : who(id)); return `${x.by ? who(x.by) : 'Somebody'} sorted ${number}: ${SAY[x.choice] || SAY.work}.${l.length ? ` ${M.list(l)} ${l.length > 1 || l[0] === 'You' ? 'lead' : 'leads'} it.` : ''}`; };
 function tell(x, number) {
   if (gone.has(String(x.id))) return null; gone.add(String(x.id));
-  const leads = (x.leads || []).map(id => id === S.me.id ? 'You' : who(id)), say = `${x.by ? who(x.by) : 'Somebody'} sorted ${number}: ${SAY[x.choice] || SAY.work}.${leads.length ? ` ${M.list(leads)} ${leads.length > 1 || leads[0] === 'You' ? 'lead' : 'leads'} it.` : ''}`;
-  news.push({ id: x.id, say, read: false }); return say;
+  const say = sentence(x, number); news.push({ id: x.id, say, read: false }); return say;
 }
 // What was on this list the last time and is not now, because somebody else answered it: said once. Kept on this device until it has been read.
 async function since() {
@@ -55,9 +60,12 @@ function look() {
   settled(l.map(r => r.id)).then(got => { if (got.map(x => tell(x, keyOf(l.find(r => r.id === x.id)))).some(Boolean)) { count(); APP.redraw(); } }).catch(e => console.warn('who sorted', e?.message || e));
 }
 function newsLines() {
-  const l = news.slice(-3); if (!l.length) return ''; l.forEach(n => { n.read = true; }); const seen = mine().newSeen; if (seen) { l.forEach(n => delete seen[n.id]); saveMine(); }
-  return `<div class="p-news">${l.map(n => `<p>${esc(n.say)}</p>`).join('')}</div>`;
+  const l = news.slice(-3); return l.length ? `<div class="p-news">${l.map(n => `<p data-news="${esc(n.id)}">${esc(n.say)}</p>`).join('')}</div>` : '';
 }
+// A line counts as read only once it is in sight: nothing lying over it (the answers stand fixed on a short phone, and covered three lines that were then never said again). Looked at when the panel has slid in.
+const readNews = el => setTimeout(() => { const seen = mine().newSeen; let any = false;
+  el.querySelectorAll('[data-news]').forEach(p => { const b = p.getBoundingClientRect(); if (!p.contains(document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2))) return; const n = news.find(x => String(x.id) === p.dataset.news); if (!n || n.read) return; n.read = true; any = true; if (seen) delete seen[n.id]; });
+  if (any) { saveMine(); count(); } }, 500);
 // The nearest hearing among the bills in the queue. The tracker loads hearings only for the bills we track, so these are asked for by themselves; without an answer the line stands without a date.
 const soon = new Map();
 async function heard() {
@@ -141,13 +149,13 @@ K.place('sort', () => {
   look();
   // Chosen to work on: its issue, lead and position are asked here. Nothing is saved until the button at the foot.
   const w = K.placing && left().find(x => String(x.id) === String(K.placing)); if (w) return { title: esc(name(w)), tone: 'today', after: K.fit(['t6', 't5b', 't5', 't4'], 3), sub: `<span class="p-when">Not on our list yet, <b class="num">${esc(keyOf(w))}</b></span>`, html: `<div class="p-top">${newAsk(w)}</div><div class="p-foot"><button type="button" class="btn main" ${does('sortnext', w.id)}>${left().length > 1 ? 'Next bill' : 'Done'}${line('next', 28)}</button></div>` };
-  const r = left()[0]; if (!r) { const n = done.length; return { title: reading || (!rows && !failed && may()) ? 'Looking for new bills' : failed ? 'The new bills did not load' : n ? 'All sorted' : 'No new bills to sort', tone: n ? 'leaf' : 'stopped', sub: failed ? 'Close this and open it again in a minute.' : n ? `You sorted ${n}.` : reading ? '' : may() ? 'New bills that match your words show up here as they are introduced. For any other bill, search its number and add it.' : 'Each new bill is sorted by whoever leads its issue. For any other bill, search its number and add it.', after: null, html: `<div class="p-top">${newsLines()}${tally()}</div>` }; }
+  const r = left()[0]; if (!r) { const n = done.length; return { title: reading || (!rows && !failed && (may() || ledIssue())) ? 'Looking for new bills' : failed ? 'The new bills did not load' : n ? 'All sorted' : 'No new bills to sort', tone: n ? 'leaf' : 'stopped', sub: failed ? 'Close this and open it again in a minute.' : n ? `You sorted ${n}.` : reading ? '' : may() ? 'New bills that match your words show up here as they are introduced. For any other bill, search its number and add it.' : 'Each new bill is sorted by whoever leads its issue. For any other bill, search its number and add it.', after: readNews, html: `<div class="p-top">${newsLines()}${tally()}</div>` }; }
   const u = K.readUrl ? K.readUrl(r) : '', why = [...new Set((r.matches || []).flatMap(m => m.terms || []).map(k => mentions(r, k)).filter(Boolean))].slice(0, 3);
   // The Legislature's own words can stop part way: then they end in dots.
   const raw = about(r), all = !raw || /[.!?…]$/.test(raw.trim()) ? raw : `${raw.trim().length > 390 ? raw.trim().replace(/\s+\S*$/, '') : raw.trim()} …`, most = APP.phone.matches ? 190 : 300, brief = cut(all, most), open = fullOf === r.id;
-  return { title: `${esc(name(r))}, <span class="nb">${esc(keyOf(r))}</span>`, tone: 'none', sub: `${esc(open ? all : brief)}${brief !== all ? ` <button type="button" class="p-full" aria-expanded="${open}" ${does('sortfull', r.id)}>${open ? 'Show less' : 'Read all of it'}</button>` : ''}<br><span class="p-facts">${where(r) ? `<span>${esc(where(r))}</span>` : ''}${u ? `<a class="p-go" href="${esc(u)}" target="_blank" rel="noopener"><b>Read the bill</b>${line('next', 20)}<span class="sr">, opens in a new tab</span></a>` : ''}</span>${why.length ? `<br><span class="p-why">Came up because it mentions ${esc(M.list(why))}</span>` : ''}`,
-    html: `${newsLines()}${guessLine(r)}<div class="p-three">${CHOICE.map(([k, t, c, small], i) => `<button type="button" class="${c}${small ? ' p-monitor' : ''}" ${does('sort', r.id, k)}>${small ? `<span><b class="p-big">${t}</b><small>${small}</small></span>` : `<b class="p-big">${t}</b>`}<kbd aria-hidden="true">${i + 1}</kbd></button>`).join('')}</div>${tally()}`,
-    after: el => { K.fit(['t6', 't5b', 't5', 't4'], 3)(el); if (last && last !== r.id && !APP.calm.matches) [$('#leaf-title'), $('.leaf-sub', el)].forEach((x, i) => x && x.animate([{ opacity: 0, transform: `translateX(${cameBack ? -48 : 48}px)` }, { opacity: 1, transform: 'none' }], { duration: 260, delay: i * 40, easing: APP.EASE, fill: 'backwards' })); last = r.id; cameBack = false; } };
+  return { news: newsLines(), title: `${esc(name(r))}, <span class="nb">${esc(keyOf(r))}</span>`, tone: 'none', sub: `${esc(open ? all : brief)}${brief !== all ? ` <button type="button" class="p-full" aria-expanded="${open}" ${does('sortfull', r.id)}>${open ? 'Show less' : 'Read all of it'}</button>` : ''}<br><span class="p-facts">${where(r) ? `<span>${esc(where(r))}</span>` : ''}${u ? `<a class="p-go" href="${esc(u)}" target="_blank" rel="noopener"><b>Read the bill</b>${line('next', 20)}<span class="sr">, opens in a new tab</span></a>` : ''}</span>${why.length ? `<br><span class="p-why">Came up because it mentions ${esc(M.list(why))}</span>` : ''}`,
+    html: `${guessLine(r)}<div class="p-three">${CHOICE.map(([k, t, c, small], i) => `<button type="button" class="${c}${small ? ' p-monitor' : ''}" ${does('sort', r.id, k)}>${small ? `<span><b class="p-big">${t}</b><small>${small}</small></span>` : `<b class="p-big">${t}</b>`}<kbd aria-hidden="true">${i + 1}</kbd></button>`).join('')}</div>${tally()}`,
+    after: el => { K.fit(['t6', 't5b', 't5', 't4'], 3)(el); readNews(el); if (last && last !== r.id && !APP.calm.matches) [$('#leaf-title'), $('.leaf-sub', el)].forEach((x, i) => x && x.animate([{ opacity: 0, transform: `translateX(${cameBack ? -48 : 48}px)` }, { opacity: 1, transform: 'none' }], { duration: 260, delay: i * 40, easing: APP.EASE, fill: 'backwards' })); last = r.id; cameBack = false; } };
 });
 const redo = (id, f) => { f(pick(id)); APP.redraw(); }, more = () => { if (left().length < 5 && full) load(); };
 document.addEventListener('change', ev => { const x = ev.target.dataset?.newissue; if (x && ev.target.value) redo(x, d => { d.issue = ev.target.value; d.others = false; }); });
@@ -163,6 +171,11 @@ Object.assign(APP.verbs, {
   putback: async n => { cameBack = true; K.placing = null; await APP.undo(n); $('#leaf-title')?.focus({ preventScroll: true }); },
 });
 // places.js draws these for a bill added from search. They go on KIT, not exports: places.js must run before this file (it makes K.place).
-// Adding a bill from search: if a teammate put it on the list meanwhile, theirs stands. "Not for us" does not stop it: whoever searched for the bill means to add it.
-const taken = async f => { try { const [x] = await settled([f.id]); if (!x || x.choice === 'skip') return false; APP.say(tell(x, keyOf(f)) || `${keyOf(f)} is on our list already.`); return true; } catch (e) { console.warn('who sorted', e?.message || e); return false; } };
+// Adding a bill from search: if a teammate put it on the list meanwhile, theirs stands. What counts is whether it is on the list now: a bill taken off again keeps its old answer (DB.untrack only
+// un-tracks it), and "not for us" does not stop it either, since whoever searched for the bill means to add it. When it does stop, it is said on screen and the bill is read again, to show as it stands.
+const onList = async id => { if (DEMO) return ours({ id }); const { data, error } = await S.supa.from('bills').select('tracked').eq('id', id).maybeSingle(); if (error) throw error; return !!data?.tracked; };
+const taken = async f => {
+  try { if (!await onList(f.id)) return false; const [x] = await settled([f.id]); if (!DEMO) await APP.again?.();
+    APP.tell(x && x.choice !== 'skip' ? sentence(x, keyOf(f)) : `${keyOf(f)} is on our list already.`); return true; } catch (e) { console.warn('who sorted', e?.message || e); return false; }
+};
 Object.assign(K, { newAsk, chosen, forgetNew: forget, issueList, taken });
