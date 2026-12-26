@@ -200,13 +200,17 @@ const repeated = (ev, el) => { const t = performance.now(), near = Math.hypot(ev
 // When a job is done the next one takes its place, often with its button on the same spot. A second press a second or more later then marked testimony as filed that had not gone in, sent another bill's for
 // approval, or filed again what Undo had just taken back (R-438). So for five seconds after a press that changed the page, a press on the same spot does nothing to another job, and the page says so.
 // Another spot, and the keyboard, work at once. Pressing Not now through a list is meant, and stays as it is. A finger's second press lands beside the first: 40 px count as the same spot.
-let did = null; const HOLD = 5000, SPOT = 40, CHANGES = /^(nx-next|nx-open|undo|finish|main|mailed|notfiled|give|assign|position|nx-send|nt-save|notnow|nx-letgo|takeover|approveown)$/, BRINGS = /^(nx-next|nx-open|undo|mailed)$/;
-// what it would do to a job: end it or hand it on; or begin it (a Doc, the Capitol's page), which is held only where nobody asked for this job
-const acts = el => { const d = el.dataset.do; if (/^(finish|notfiled|give|assign|position|nx-send|nt-save|nx-letgo|takeover|lead)$/.test(d)) return true; if (d === 'notnow') return did.on !== 'notnow'; if (!/^(main|opened|mailed)$/.test(d)) return false; if (!/^(nx-next|nx-open|mailed)$/.test(did.on)) return true; const j = d === 'main' && M.job(el.dataset.a); return !!j && (!!j.nodoc || !M.kind(j).out); };
-const unseen = (ev, el) => !!did && ev.detail > 0 && performance.now() - did.t < HOLD && Math.hypot(ev.clientX - did.x, ev.clientY - did.y) < SPOT && (BRINGS.test(did.on) || el.dataset.a !== did.a) && acts(el);
+// A button that only opens a choice ("Give to someone") is followed by its answers, on a phone on the same spot: there the page says so once, and the next press counts.
+let did = null; const HOLD = 5000, SPOT = 40, OPENS = /^(nx-give|nx-change|nx-nudge|nt-open|nx-cancel|nt-cancel|unfold)$/, CHANGES = /^(nx-next|nx-open|undo|finish|main|mailed|notfiled|give|assign|position|nx-send|nt-save|notnow|nx-letgo|takeover|approveown)$/, BRINGS = /^(nx-next|nx-open|undo|mailed)$/;
+// what it would do to a job: end it, hand it on, or open the question that comes before; or begin it (a Doc, the Capitol's page), which is held only where nobody asked for this job
+const acts = el => { const d = el.dataset.do; if (/^(finish|notfiled|give|handto|assign|position|nx-send|nt-save|nx-letgo|takeover|lead|nudge1?|nx-give|nx-change|nx-nudge|nt-open)$/.test(d)) return true; if (d === 'notnow') return did.on !== 'notnow'; if (!/^(main|opened|mailed)$/.test(d)) return false; if (!/^(nx-next|nx-open|mailed)$/.test(did.on)) return true; const j = d === 'main' && M.job(el.dataset.a); return !!j && (!!j.nodoc || !M.kind(j).out); };
+const unseen = (ev, el) => !!did && ev.detail > 0 && performance.now() - did.t < HOLD && Math.hypot(ev.clientX - did.x, ev.clientY - did.y) < SPOT && (BRINGS.test(did.on) || OPENS.test(did.on) || el.dataset.a !== did.a) && acts(el);
 // It says what the first press did, which is what the person wants to know, and on the phone it keeps that Undo in sight.
-const heldBack = () => { const e = !BRINGS.test(did.on) && M.logOf().filter(x => x.who === M.me()).pop(); line(e && e.say ? `${e.say}. Your second press did nothing` : 'This page just changed. Nothing was pressed', { bad: true, undo: e && phone.matches && M.canUndo(e) ? e.n : 0 }); };
-const pressed = (ev, el) => { did = ev.detail > 0 && CHANGES.test(el.dataset.do) ? { t: performance.now(), x: ev.clientX, y: ev.clientY, on: el.dataset.do, a: el.dataset.a } : null; };
+const heldBack = el => { const asks = OPENS.test(did.on), e = !asks && !BRINGS.test(did.on) && M.logOf().filter(x => x.who === M.me()).pop(); line(e && e.say ? `${e.say}. Your second press did nothing` : `This page just changed. ${asks ? 'Press again if you meant it' : 'Nothing was pressed'}`, { bad: true, undo: e && phone.matches && M.canUndo(e) ? e.n : 0 });
+  if (!asks) return; did = null; const u = $('#undo').getBoundingClientRect(), r = el.getBoundingClientRect();
+  if (r.bottom > u.top && r.top < u.bottom && r.right > u.left && r.left < u.right) el.scrollIntoView({ block: 'center', behavior: APP.calm.matches ? 'auto' : 'smooth' });      // the line lies over the name it speaks of
+};
+const pressed = (ev, el) => { did = ev.detail > 0 && (CHANGES.test(el.dataset.do) || OPENS.test(el.dataset.do)) ? { t: performance.now(), x: ev.clientX, y: ev.clientY, on: el.dataset.do, a: el.dataset.a } : null; };
 const undoSoon = (n, el) => { clearTimeout(later); el.setAttribute('aria-busy', 'true'); const go = () => { const left = busyUntil - performance.now(); if (left > 0 || acting) { later = setTimeout(go, Math.max(left, 60)); return; } el.removeAttribute('aria-busy'); if (M.logOf().some(x => x.n === +n)) APP.undo(n); }; go(); };
 
 // ---------- the verbs every screen uses ----------
@@ -238,7 +242,7 @@ Object.assign(verbs, {
 });
 document.addEventListener('click', ev => {
   const el = ev.target.closest('[data-do]'); if (ev.target.id === 'veil') return APP.close(); if (!el) return;
-  if (!acting && unseen(ev, el)) { ev.preventDefault(); if (performance.now() - did.t > 700) heldBack(); return; }
+  if (!acting && unseen(ev, el)) { ev.preventDefault(); if (performance.now() - did.t > 700) heldBack(el); return; }
   const twice = repeated(ev, el), rests = performance.now() < busyUntil; if (rests && !acting && !twice && el.dataset.do === 'undo') { pressed(ev, el); return undoSoon(el.dataset.a, el); }
   if ((acting && el.dataset.do !== 'reload') || rests) { if (el.tagName === 'A') ev.preventDefault(); return; } const f = verbs[el.dataset.do]; if (!f) { console.error('Nothing answers data-do="' + el.dataset.do + '"'); return; }
   if (el.tagName === 'A' && el.target !== '_blank') ev.preventDefault(); pressed(ev, el); f(el.dataset.a, el.dataset.b, el, ev);

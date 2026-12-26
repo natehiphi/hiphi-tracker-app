@@ -156,6 +156,33 @@ def late_second_press(p):
     t.pg.evaluate("window.__nextup.APP.go('next-up', window.__nextup.M.nextUp()[0].id)"); t.pg.wait_for_timeout(700); ok(not t.pg.locator('.nx-held').count() and t.pg.locator('#v-next-up .open [data-do=main]').count() == 1, 'late press: a job opened from a link is shown at once', t.text('#v-next-up .open')[:120]); t.done('late press: a link')
 
 @test
+def choice_pressed_twice(p):
+    """on a phone the names open where "Give to someone" was, and a second press gave the testimony to whoever lay there; "No testimony this time" the same. And no second press opens a question about the next bill (R-438)"""
+    AGAIN = 'Press again if you meant it'; under = "([x, y]) => document.elementFromPoint(x, y)?.closest('[data-do]')?.dataset.do || ''"
+    def middle(loc): loc.scroll_into_view_if_needed(); b = loc.bounding_box(); return [b['x'] + b['width'] / 2, b['y'] + b['height'] / 2]
+    def practice(w, h):
+        c = p.chromium.launch(); g = c.new_context(viewport={'width': w, 'height': h}, has_touch=w < 1000, is_mobile=w < 1000).new_page(); g.set_default_timeout(5000); g.goto(BASE + '/nextup.html?demo=1&as=KR', wait_until='load'); g.wait_for_function("document.documentElement.dataset.ready === '1'"); g.wait_for_timeout(600)
+        return c, g, (g.touchscreen.tap if w < 1000 else g.mouse.click), lambda: g.evaluate("window.__nextup.M.logOf().map(e => e.say)"), lambda n: (g.evaluate("i => window.__nextup.APP.go('next-up', i)", g.evaluate("n => window.__nextup.M.nextUp().find(j => j.bill === n).id", n)), g.wait_for_timeout(500)), lambda: g.evaluate("() => { const u = document.querySelector('#undo'); return u && !u.hidden ? u.innerText : ''; }")
+    for w, h in ((390, 844), (1440, 900)):
+        for bill, do in (('SB 3025', 'nx-give'), ('HB 1523', 'nx-give'), ('HB 1965', 'nx-give'), ('HB 1839', 'nx-give'), ('HB 1839', 'nt-open'), ('HB 1523', 'nx-change')):
+            for ms in (1000, 2500):
+                c, g, tap, log, go, says = practice(w, h); go(bill); xy = middle(g.locator(f'#v-next-up .open [data-do={do}]').first); tap(*xy); g.wait_for_timeout(ms); on = g.evaluate(under, xy); who = g.evaluate("([x, y]) => document.elementFromPoint(x, y)?.closest('[data-do]')?.dataset.b || ''", xy); tap(*xy); g.wait_for_timeout(700); ok(log() == [], f'choice twice: {do} on {bill} at {w}, {ms} ms, nothing is decided', [on, log()])
+                if on in ('give', 'nt-save'): ok(AGAIN in says(), f'choice twice: {do} on {bill} at {w}, {ms} ms, it says what to do', says()); g.wait_for_timeout(500); xy = g.evaluate("""s => { const l = [...document.querySelectorAll('#v-next-up .open [data-do=' + s[0] + ']')], b = l.find(x => x.dataset.b === s[1]) || l[0], r = b.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; }""", [on, who]); ok(g.evaluate(under, xy) == on, f'choice twice: {do} on {bill} at {w}, {ms} ms, the message does not lie over it', g.evaluate(under, xy)); tap(*xy); g.wait_for_timeout(900); ok(len(log()) == 1, f'choice twice: {do} on {bill} at {w}, {ms} ms, pressed again it is meant', log())
+                c.close()
+        c, g, tap, log, go, says = practice(w, h); go('HB 1839'); g.locator('#v-next-up .open [data-do=nt-open]').first.click(); g.wait_for_timeout(400); xy = middle(g.locator('#v-next-up .open [data-do=nt-cancel]').first); tap(*xy); g.wait_for_timeout(1000); tap(*xy); g.wait_for_timeout(700); ok(log() == [], f'choice twice: the choice closed at {w}, and the same spot does nothing', log()); c.close()
+        # a name beside the spot is a choice, at once
+        c, g, tap, log, go, says = practice(w, h); go('SB 3025'); g.locator('#v-next-up .open [data-do=nx-give]').first.click(); g.wait_for_timeout(500); tap(*middle(g.locator('#v-next-up .open [data-do=give]').nth(5))); g.wait_for_timeout(900); ok(len(log()) == 1, f'choice twice: another name works at once at {w}', log()); c.close()
+        # Kris's day in its own order: when HB 1839 is sent HB 1886 comes, on a phone with "No testimony this time" and "Give to someone" where Send was
+        c, g, tap, log, go, says = practice(w, h); click = lambda d: g.evaluate("d => { const b = document.querySelector(`#v-next-up [data-do=${d}]`); if (b) b.click(); return !!b; }", d); bill = lambda: g.evaluate("() => { const e = document.querySelector('#v-next-up .job.open'), j = e && window.__nextup.M.job(e.dataset.k.slice(4)); return j ? j.bill : ''; }")
+        for _ in range(16):
+            if g.locator('#v-next-up [data-do=nx-next]').count(): click('nx-next'); g.wait_for_timeout(900)
+            if bill() == 'HB 1839' and g.locator('#v-next-up .open [data-do=finish]').count(): break
+            click('finish') or click('position') or click('main'); g.wait_for_timeout(1100)
+            if g.evaluate("!document.querySelector('#leaf').hidden"): g.keyboard.press('Escape'); g.wait_for_timeout(500)
+        n = len(log()); xy = middle(g.locator('#v-next-up .open [data-do=finish]').first); tap(*xy); g.wait_for_timeout(1000); on = g.evaluate(under, xy); tap(*xy); g.wait_for_timeout(700)
+        ok(bill() == 'HB 1886' and len(log()) == n + 1 and not g.locator('#v-next-up .open :is([data-do=nx-cancel],[data-do=nt-cancel])').count(), f'choice twice: HB 1839 sent at {w}, then the same spot opens no question about HB 1886', [bill(), on, log()[n:]]); c.close()
+
+@test
 def own_letter_pressed_twice(p):
     """approving your own testimony in the panel, on a bill somebody else leads: "Lead this bill" then lies under the hand, and a second press made you its lead (R-438)"""
     def setup(rec):
