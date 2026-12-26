@@ -120,6 +120,10 @@ def late_second_press(p):
     def middle(loc): loc.scroll_into_view_if_needed(); b = loc.bounding_box(); return [b['x'] + b['width'] / 2, b['y'] + b['height'] / 2]
     once = {'file': ['file'], 'send': ['submit'], 'approve': ['approve'], 'give': []}
     acts = lambda t: [x['body']['p_action'] for x in t.rec.rpc_calls('testimony_transition')]
+    # while the page rests, a job asked for from elsewhere is shown, and so is the next one after a visit to another page
+    t = Page(p, setup=two('file')); t.press('#v-next-up .open [data-do=finish]', 1500); ok(t.pg.locator('.nx-held').count() == 1, 'late press: the page rests after a filing', t.text('#v-next-up .open')[:120])
+    t.pg.evaluate("window.__nextup.APP.go('next-up', window.__nextup.M.nextUp()[0].id)"); t.pg.wait_for_timeout(700); ok(not t.pg.locator('.nx-held').count() and t.pg.locator('#v-next-up .open [data-do=finish]').count() == 1, 'late press: a job opened from a link is shown at once', t.text('#v-next-up .open')[:120]); t.done('late press: a link')
+    t = Page(p, setup=two('file')); t.press('#v-next-up .open [data-do=finish]', 1500); t.pg.evaluate("window.__nextup.APP.go('week')"); t.pg.wait_for_timeout(500); t.pg.evaluate("window.__nextup.APP.go('next-up')"); t.pg.wait_for_timeout(700); ok(not t.pg.locator('.nx-held').count() and t.pg.locator('#v-next-up .open [data-do=finish]').count() == 1, 'late press: back from another page, the next job is open', t.text('#v-next-up .open')[:120]); t.done('late press: back')
     # whichever name is pressed in the list of people: the way on keeps clear of it
     for i in range(0, 9, 2):
         t = Page(p, 390, 844, setup=two('give')); t.press('#v-next-up .open [data-do=nx-give]', 700); xy = middle(t.pg.locator('#v-next-up .open [data-do=give]').nth(i)); t.pg.touchscreen.tap(*xy); t.pg.wait_for_timeout(1000); t.pg.touchscreen.tap(*xy); t.pg.wait_for_timeout(900)

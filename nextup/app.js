@@ -62,6 +62,7 @@ APP.link = () => location.href.split('#')[0] + '#' + write(view, arg);
 
 // ---------- drawing ----------
 APP.draw = () => {
+  if (view !== 'next-up') APP.views['next-up']?.leave();      // whoever comes back from another page finds the next job, not what was finished before
   $('#me').innerHTML = `<i></i><span>${KIT.esc(M.me())}</span>${KIT.line('bell', 28, 2.6)}`; $('#me').setAttribute('aria-label', `${M.me()}: alerts and sign out`); drawWord();
   VIEWS.forEach(k => { $('#v-' + k).hidden = k !== view; });
   markNav();

@@ -24,7 +24,7 @@ let panel = null, timer = 0, shown = null, read = 0, held = null, unfold = false
 // ---------- what a job says ----------
 // After a job is done nothing new slides in under the pointer: the field says what was done and waits.
 // It was so for approvals only. After File and Send the next testimony's button came to the same spot, and a second press, a second later, marked testimony as filed that never went in (R-438).
-const holds = () => { if (held && (held.me !== M.me() || !(held.away || M.logOf().includes(held.e)) || !M.mine(M.me()).length || !M.bill(held.e.bill))) held = null; return held; };
+const holds = () => { if (held && (held.me !== M.me() || !(held.away || M.logOf().includes(held.e)) || !M.mine(M.me()).length || !M.bill(held.e.bill) || M.inLine(APP.openJob) || signing())) held = null; return held; };
 // Somebody who may sign off testimony that is not on their list opens it here too (an admin, from the bill, a panel or search).
 const signing = () => { const x = APP.openJob && M.anyJob(APP.openJob); return x && !x.done && /^(approve|second)$/.test(x.kind) && !M.has(x) && M.may(x) ? x : null; };
 const open = () => M.inLine(APP.openJob) || signing() || M.nextUp()[0] || null;
@@ -378,4 +378,4 @@ document.addEventListener('keydown', ev => { if (ev.key === 'Escape' && panel &&
 // When what opened a leaf is gone by the time it closes, carry on from the open job.
 let leafWas = false; ['click', 'keydown'].forEach(k => { window.addEventListener(k, () => { leafWas = APP.leafOpen; }, true); window.addEventListener(k, () => { if (leafWas && !APP.leafOpen && APP.view === 'next-up' && document.activeElement === document.body) { const h = $('h1', V()); if (h) h.focus({ preventScroll: true }); } }); });
 
-APP.views['next-up'] = { shown: () => (onShow && onShow.me === M.me() && M.inLine(onShow.id) ? onShow.id : null), draw, play, up, resting: () => !!holds() };
+APP.views['next-up'] = { shown: () => (onShow && onShow.me === M.me() && M.inLine(onShow.id) ? onShow.id : null), draw, play, up, resting: () => !!holds(), leave: () => { held = null; } };
