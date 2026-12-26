@@ -11,6 +11,7 @@ export const toT = time.toT;
 import { store, mine as own, saveMine } from './keep.js';
 import * as words from './words.js';
 import { inPlace, isAway } from './away.js';
+import { forMe } from './reach.js';
 export { isAway };
 const { now, dayOf, date, day, when, left, dayOnly, time: clockTime } = time;
 
@@ -450,7 +451,19 @@ export const offSays = t => { const hol = n => holidayOf(time.ymd(time.T(n, 12))
   return `${hol(d) && hol(d) !== 'Good Friday' ? `${full(d)} is ${hol(d)}. ` : hol(d) ? 'It is Good Friday. ' : ''}${n === 0 ? 'Today' : n === 1 ? 'Tomorrow' : full(n)} is the last working day before it`; };
 
 // ---------- what the team tells one another about a bill ----------
-export const talk = n => S.messages.filter(t => t.bill === n).sort((a, b) => a.at - b.at || a.n - b.n), unread = () => S.messages.filter(t => t.to.includes(me()) && t.who !== me() && !((DEMO && store.read[`chat-${t.billId}`]?.[meId()] || db.chatSeen?.[t.billId]) >= t.raw.created_at) && !S.messages.some(x => x.bill === t.bill && x.who === me() && x.at > t.at)).sort((a, b) => b.at - a.at);
+export const talk = n => S.messages.filter(t => t.bill === n).sort((a, b) => a.at - b.at || a.n - b.n);
+// One rule for the number at the top and the lines on Next Up (R-440). Only the last 7 days, so that old notes are not all news on the first day; after your own last look at the bill's messages; not answered; not a request that has been done.
+export const unread = () => S.messages.filter(t => t.who !== me() && now() - t.at < 7 * 24 && !((DEMO && store.read[`chat-${t.billId}`]?.[meId()] || db.chatSeen?.[t.billId]) >= t.raw.created_at) && !S.messages.some(x => x.bill === t.bill && x.who === me() && x.at > t.at) && forMe(t) && !became(t)).sort((a, b) => b.at - a.at);
+export { forMe };
+/** A nudge asks for one thing, in fixed words (act.js nudgeSays). Once that is done, by anybody: what became of it, "You approved it, 12:11 PM". '' until then, and for every other message. */
+export function became(t) {
+  const m = /^@\S+ (please approve|approve|give it a second look|file the testimony|write the testimony|fix it and send it back|ask )[^:]*: /i.exec(t.text); if (!m || !t.text.slice(m[0].length).startsWith(`${t.bill}, `)) return '';
+  const k = m[1].toLowerCase(), since = v => !!v && toT(v) >= t.at, said = (id, did, at) => { const who = id ? nameOfId(id) : 'Somebody'; return `${who === me() ? 'You' : who} ${did}, ${dayOf(at) === 0 ? clockTime(at) : when(at)}`; };
+  if (k === 'ask ') { const b = bill(t.bill); return b?.ask && b.ask.last >= t.at ? said(b.ask.byId, 'asked', b.ask.last) : ''; }
+  const [at, by, did] = /approve/.test(k) ? ['approved_at', 'approved_by', 'approved it'] : /second/.test(k) ? ['second_approved_at', 'second_approved_by', 'gave it a second look'] : /^file/.test(k) ? ['filed_at', 'filed_by', 'filed it'] : ['submitted_at', 'submitted_by', /^fix/.test(k) ? 'sent it again' : 'wrote it'];
+  const all = db.drafts?.[t.billId] || [], d = all.find(d => since(d[at])), f = d ? null : all.find(d => since(d.filed_at));
+  return d ? said(d[by], did, toT(d[at])) : f ? said(f.filed_by, 'filed it', toT(f.filed_at)) : '';
+}
 export const saidBy = t => `${t.who === me() ? 'You' : t.who}, ${dayOf(t.at) >= -1 ? `${day(t.at)} ${clockTime(t.at)}` : date(t.at)}`;
 export { namedIn };
 

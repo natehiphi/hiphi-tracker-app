@@ -159,6 +159,13 @@
 .nx-count:empty{display:none}
 .nx-count b{display:block;font-size:var(--t5b);line-height:.96;margin-top:-.16em;margin-left:-.03em;font-variation-settings:"FLAR" 100,"VOLM" 60}
 
+/* written to you and not read: words only, above the work */
+.nx-mail{display:grid;gap:2px;margin-bottom:var(--s3)}.nx-mail:empty{display:none}
+.nx-msg{text-align:left;padding:6px 0;font-size:var(--t1);line-height:19px;min-width:0;border-radius:var(--s1)}.nx-msg>span{display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
+.nx-msg:hover>span{text-decoration:underline;text-underline-offset:4px}
+@media (min-width:1000px){.nx-count:empty~.nx-mail{padding-top:38px}.side.nx-crowded .nx-count{padding:20px 0 var(--s2)}.side.nx-crowded .nx-count b{display:inline;font-size:var(--t5);margin:0 6px 0 0}.side.nx-crowded .nx-mail{margin-bottom:var(--s1)}.side.nx-crowded .foot button{padding-block:4px;line-height:20px}}
+@media (max-width:999px){& .nx-mail{order:0;flex:none;margin:0 0 10px;padding:0 20px}& .nx-msg{min-height:44px;font-size:var(--t2);line-height:21px}& .nx-msg>span{-webkit-line-clamp:2}}
+
 /* a teammate whose time runs out today */
 .nx-loud:not(:empty){margin-bottom:var(--s2)}
 .nx-urgent>.g{left:-32px;border-radius:0 var(--r2) var(--r2) 0}
@@ -190,6 +197,7 @@
 .nx-ended .open>.g{box-shadow:none}
 .nx-ended .open>.in{display:block;height:auto;clip-path:none}
 .nx-ended .open h1{white-space:normal}
+@media (min-width:1000px){.nx-ended .open h1.nx-read{font-size:var(--t5b);line-height:1}}   /* two sentences: smaller, so that what stands under them keeps its room */
 .dawn{position:absolute;inset:0;overflow:hidden;border-radius:0 var(--r) var(--r) 0}
 .dawn svg{position:absolute;left:50%;transform:translate(-50%,0);width:min(88cqw,90cqh);height:auto;bottom:calc(min(88cqw,90cqh)*-.36)}
 .dawn circle{fill:var(--on-leaf)}

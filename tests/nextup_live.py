@@ -403,6 +403,29 @@ def save_fails(p):
 def key(b): return b['bill_number'][:2] + ' ' + str(int(b['bill_number'][2:]))
 def body(l): return [x.get('body') for x in l]
 
+def say(rec, b, ini, body, **ago):
+    m = {'id': str(uuid.uuid4()), 'bill_id': b['id'], 'advocate_id': by(rec, ini)['id'], 'body': body, 'created_at': after(**ago), 'deleted_at': None}; rec.data.setdefault('bill_messages', []).append(m); return m
+
+@test
+def message_lines(p):
+    """a message unread for you is a line on Next Up, by the rule its writer is told, and the day is not said to be done over it; old, other people's and done ones are not (R-440)"""
+    def setup(rec):
+        quiet(rec); plain(rec); rec.data['bill_assignments'][:] = []; rec.data['bill_messages'] = []; rec.data['bill_message_reads'] = []
+        b, old, other, watched, asked = [fresh(rec, i) for i in range(5)]; watched['position'] = 'monitor'
+        rec.data['bill_follows'] = [{'advocate_id': rec.me['id'], 'bill_id': x['id']} for x in (b, old, watched, asked)]
+        say(rec, b, 'KV', 'Chair Todd wants a cost page by 5 PM today', hours=-2); say(rec, old, 'KV', f'@{rec.me["full_name"].split()[0]} an old note', days=-8)
+        say(rec, other, 'KV', 'not a bill of yours', hours=-2); say(rec, watched, 'KV', 'only watched', hours=-2)
+        h = hearing(rec, asked, days=-2); draft(rec, asked, h, 'approved', submitted_by=by(rec, 'KV')['id'], submitted_at=after(hours=-30), approved_by=by(rec, 'KR')['id'], approved_at=after(hours=-1))
+        say(rec, asked, 'KV', f'@{by(rec, "KR")["full_name"].split()[0]} please approve my testimony: {key(asked)}, {asked["nickname"]}. 3 hours left.', hours=-3)
+        return b, old, asked
+    for w, h in ((1440, 900), (390, 844)):
+        t = Page(p, w, h, setup=setup, march=True); b, old, asked = t.x; line = t.pg.locator('#v-next-up .nx-msg:visible'); tag = f'message lines {w}'
+        x = t.text('#v-next-up .nx-mail').replace('\xa0', ' '); ok(line.count() == 1 and f'Kevin wrote to you about {key(b)}: Chair Todd wants a cost page' in x, f'{tag}: one line, without an @, with its first words', x or t.text()[:300])
+        ok(t.text('#word') == '1', f'{tag}: the number at the top agrees', t.text('#word')); s = t.text('#v-next-up .stage'); ok('No testimony to do. 1 message to read.' in s and 'on top of it' not in s, f'{tag}: the day is not said to be done', s[:200]); t.shot(f'msg-lines-{w}')
+        t.press('#v-next-up .nx-msg', 900); ok('Chair Todd' in t.text('#leaf') and 'Kevin wrote to you' in t.text('#leaf'), f'{tag}: the line opens what the number opens', t.text('#leaf')[:300]); t.pg.keyboard.press('Escape'); t.pg.wait_for_timeout(600)
+        ok(not line.count() and not t.pg.locator('#word:visible').count() and 'You are on top of it' in t.text('#v-next-up .stage'), f'{tag}: opened, it is gone from both', t.text()[:200])
+        t.pg.evaluate("n => window.__nextup.APP.leaf('told', n)", key(asked)); t.pg.wait_for_timeout(600); x = t.text('#leaf'); ok(f'{by(t.rec, "KR")["full_name"].split()[0]} approved it' in x, f'{tag}: under the request stands what became of it', x[:400]); t.shot(f'msg-done-{w}'); t.done(tag)
+
 @test
 def ask_for_hearings(p):
     """two bills of one chair in one email: written down once, on both, and taken back from both"""
@@ -831,7 +854,7 @@ def phone_in_sight(p):
     t = Page(p, 390, 844, setup=setup, march=True); l = t.pg.locator('#v-next-up .nx-rows [data-do=nx-open]:visible, #v-next-up .nx-side [data-do=nx-open]:visible'); l.last.scroll_into_view_if_needed(); l.last.click(); t.pg.clock.run_for(1500); t.pg.wait_for_timeout(300); s = t.pg.evaluate(IN_SIGHT); ok(s['h1'], 'phone: the job that was opened stands under the header', s)
     b = t.pg.locator('#v-next-up .open [data-do=notnow]'); b.scroll_into_view_if_needed(); b.click(); t.pg.clock.run_for(1500); t.pg.wait_for_timeout(300); s = t.pg.evaluate(IN_SIGHT); ok(s['h1'] and s['undo'], 'phone: after Not now the next job and Undo are both in sight', s); t.shot('phone-not-now'); t.done('phone in sight')
 
-GROUPS = [['own_sent', 'own_read'], ['early_undo', 'late_and_waiting'], ['newest_first', 'hawaii_in_a_point'], ['saved_while_reading'], ['save_hangs', 'last_years_chair'], ['ask_given_meanwhile', 'hearings_as_they_come'], ['opening_week', 'new_chairs', 'not_filed_after_all', 'which_chair_said_no'], ['for_a_teammate'], ['past_week'], ['a_point_of_the_bill', 'your_own_letter'], ['nobody_writes', 'phone_in_sight'], ['this_choice_only', 'only_what_was_mailed'], ['refusal_says_why', 'take_it_back', 'back_from_second', 'plain_sign_in', 'given_and_back', 'nudge_shows_its_words', 'who_said_who_filed', 'this_session_only', 'reload_while_waiting'], ['off_season', 'file_it', 'write_and_send', 'fix_again', 'sort_new_bills'], ['approve', 'other_side', 'who_is_going', 'approve_yes', 'choose_position', 'alerts', 'talking_point'], ['take_a_lead', 'note_and_message', 'somebody_was_first', 'answer_lost', 'save_fails', 'offline'], ['december_wide', 'signed_out'], ['undo_leaves_theirs', 'undo_leaves_the_lead', 'points_together'], ['cannot_read', 'cannot_read_phone', 'alerts_off', 'not_filed_line'], ['march_wide'], ['march_phone'], ['december_phone', 'sort_is_quiet_when_over'], ['january_wide', 'ask_for_hearings', 'tell_the_team', 'follow_and_stand']]   # to run side by side
+GROUPS = [['own_sent', 'own_read', 'message_lines'], ['early_undo', 'late_and_waiting'], ['newest_first', 'hawaii_in_a_point'], ['saved_while_reading'], ['save_hangs', 'last_years_chair'], ['ask_given_meanwhile', 'hearings_as_they_come'], ['opening_week', 'new_chairs', 'not_filed_after_all', 'which_chair_said_no'], ['for_a_teammate'], ['past_week'], ['a_point_of_the_bill', 'your_own_letter'], ['nobody_writes', 'phone_in_sight'], ['this_choice_only', 'only_what_was_mailed'], ['refusal_says_why', 'take_it_back', 'back_from_second', 'plain_sign_in', 'given_and_back', 'nudge_shows_its_words', 'who_said_who_filed', 'this_session_only', 'reload_while_waiting'], ['off_season', 'file_it', 'write_and_send', 'fix_again', 'sort_new_bills'], ['approve', 'other_side', 'who_is_going', 'approve_yes', 'choose_position', 'alerts', 'talking_point'], ['take_a_lead', 'note_and_message', 'somebody_was_first', 'answer_lost', 'save_fails', 'offline'], ['december_wide', 'signed_out'], ['undo_leaves_theirs', 'undo_leaves_the_lead', 'points_together'], ['cannot_read', 'cannot_read_phone', 'alerts_off', 'not_filed_line'], ['march_wide'], ['march_phone'], ['december_phone', 'sort_is_quiet_when_over'], ['january_wide', 'ask_for_hearings', 'tell_the_team', 'follow_and_stand']]   # to run side by side
 if __name__ == '__main__':
     if '--groups' in sys.argv: print('\n'.join(','.join(g) for g in GROUPS)); assert sorted(sum(GROUPS, [])) == sorted(T), 'a test is in no group'; sys.exit(0)
     with sync_playwright() as p:

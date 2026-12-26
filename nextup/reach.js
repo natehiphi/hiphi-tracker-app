@@ -19,14 +19,25 @@ export const how = (who, key, old) => { if (DEMO) return 'on Slack'; const a = (
 /** -> { gets, off (left out: alerts off), monitor, muted (somebody is left out who muted the bill and is not named), mutable (who muted it could not be read, and somebody gets it who is not named) } */
 export function reach(n, typed = '') {
   const b = M.bill(n), me = M.me(), monitor = b.position === 'm', named = M.namedIn(typed);
-  const issues = (S.billIssues || []).filter(x => x.bill_id === b.raw.id).map(x => (S.issues || []).find(i => i.id === x.issue_id)).filter(i => i && !i.archived_at);
-  const theirs = issues.flatMap(i => [i.owner_id, ...(S.issueHelpers || []).filter(h => h.issue_id === i.id).map(h => h.advocate_id), ...(S.issueFollowers?.[i.id] || [])]).filter(Boolean).map(M.nameOfId);
   const writers = M.talk(n).filter(t => M.now() - t.at < 30 * 24).map(t => t.who);
-  const all = [...new Set([...(monitor ? [] : [...b.leads, ...b.followers, ...theirs, ...writers]), ...named])].filter(p => p !== me && p !== 'Someone' && active(idOf(p)));
-  // The practice copy takes everybody's alerts as on. The database reads the older switch first, then what was ticked (how).
-  const on = p => DEMO || (S.advocates || []).find(a => a.id === idOf(p))?.prefs?.workflow?.chat !== false && !!how(p, 'chat');
+  const all = [...new Set([...onBill(b, writers), ...named])].filter(p => p !== me && p !== 'Someone' && active(idOf(p)));
   const mutes = (S.mutedBy?.[b.raw.id] || []).map(M.nameOfId), off = all.filter(p => !on(p)), quiet = all.filter(p => on(p) && mutes.includes(p) && !named.includes(p)), gets = all.filter(p => on(p) && !quiet.includes(p));
   return { gets, off, monitor, muted: quiet.length > 0, mutable: !S.mutedBy && gets.some(p => !named.includes(p)) };
+}
+// The people on a bill who are told of a message there without being named: nobody on a bill we only monitor.
+function onBill(b, writers) {
+  if (b.position === 'm') return [];
+  const issues = (S.billIssues || []).filter(x => x.bill_id === b.raw.id).map(x => (S.issues || []).find(i => i.id === x.issue_id)).filter(i => i && !i.archived_at);
+  const theirs = issues.flatMap(i => [i.owner_id, ...(S.issueHelpers || []).filter(h => h.issue_id === i.id).map(h => h.advocate_id), ...(S.issueFollowers?.[i.id] || [])]).filter(Boolean).map(M.nameOfId);
+  return [...b.leads, ...b.followers, ...theirs, ...writers];
+}
+// The practice copy takes everybody's alerts as on. The database reads the older switch first, then what was ticked (how).
+const on = p => DEMO || (S.advocates || []).find(a => a.id === idOf(p))?.prefs?.workflow?.chat !== false && !!how(p, 'chat');
+/** is this message yours to read? The same rule its writer is told (reach), so what the sender reads and what you see agree (R-440: "Goes by Slack or email to Kris", and nothing for Kris here). Named: always. */
+export function forMe(t) {
+  const me = M.me(); if (t.who === me) return false; if (t.to.includes(me)) return true;
+  const b = M.bill(t.bill); if (!b || !on(me) || S.mutes?.has(b.raw.id) || (S.mutedBy?.[b.raw.id] || []).some(id => M.nameOfId(id) === me)) return false;
+  return onBill(b, M.talk(t.bill).filter(x => x.at <= t.at && t.at - x.at < 30 * 24).map(x => x.who)).includes(me);
 }
 export const offWords = l => l.length ? `${M.list(l)} ${l.length > 1 ? 'have' : 'has'} alerts for messages off.` : '';
 /** who is left out, and why: alerts off by name, a muted bill without one */
