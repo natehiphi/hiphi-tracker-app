@@ -41,7 +41,7 @@ function nobody(writer, h, short) {
   const d = { submitted_by: writer }, may = [...new Set([...approvers(d, h), ...reads(d, h)])]; if (!may.length || !may.every(AW.isAway)) return '';
   const late = !h || (h.testimony_deadline && time.toT(h.testimony_deadline) > time.now()) ? S.advocates.filter(a => a.is_active !== false && a.is_reviewer && a.id !== writer && !AW.isAway(a.id)).map(a => name(a.id)) : [];
   if (short) return `${awayFor(may)}${late.length ? `; ${either(late)} can approve in the last six hours` : '; nobody can approve before then'}`;
-  return `${awayFor(may)}${late.length ? `. Only ${either(late)} can approve before then, in the last six hours before ${h ? 'the' : 'a'} deadline` : '; nobody can approve before then'}`;
+  return `${awayFor(may)}${late.length ? `. ${either(late)} can approve in the last six hours before ${h ? 'the' : 'a'} deadline` : '; nobody can approve before then'}`;
 }
 /** "are away until Tuesday"; back on different days, only the first one back is named: the earlier day said of both was untrue of the other */
 function awayFor(l) {

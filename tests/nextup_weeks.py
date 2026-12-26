@@ -243,12 +243,12 @@ def nobody(b):
     post('practice/t10/new', {'week': '2026-02-09'}); a = page(b); go(a, 'nextup-weeks.html?shared=t10&as=LR')
     KR, NT, LR = [a.evaluate(f"{M}.idOf('{n}')") for n in ('Kris', 'Nate', 'Lauren')]; j = a.evaluate(SEND)
     line = lambda pg: (pg.evaluate("id => window.__nextup.APP.go('next-up', id)", j[0]), pg.wait_for_timeout(900), pg.inner_text('#v-next-up .job.open'))[2]
-    out_form(a, 'Nate', ''); out_press(a, 'Nate'); a.keyboard.press('Escape'); a.wait_for_timeout(600); ok('nobody can approve' not in line(a) and 'can approve before then' not in line(a), 'with one approver here, nothing is said')
+    out_form(a, 'Nate', ''); out_press(a, 'Nate'); a.keyboard.press('Escape'); a.wait_for_timeout(600); ok('nobody can approve' not in line(a) and 'can approve in the last six hours' not in line(a), 'with one approver here, nothing is said')
     out_form(a, 'Kris', ''); say = a.inner_text('#leaf .nx-awaypre'); ok('to Nate' not in say and 'go to Nate' not in say, 'the form never names somebody who is away as getting the work', say)
     out_press(a, 'Kris'); box = a.inner_text('#leaf .nx-awaybox'); a.keyboard.press('Escape'); a.wait_for_timeout(900)
     left = a.evaluate(f"ids => {M}.state().jobs.filter(j => !j.done && !j.soon && !/approve|second/.test(j.kind) && j.ids.length && j.ids.every(x => ids.includes(x))).map(j => j.bill + ' ' + j.kind)", [KR, NT]); ok(not left, 'Kris and Nate both away, nobody chosen: their work goes to somebody who is here', left[:6])
     ok('Kris and Nate are away until' in box and ('Jess or Jaylen' in box or 'Jaylen or Jess' in box), 'the away box says who is missing for approvals and who still can', box)
-    t = line(a); ok('Kris and Nate are away until' in t and 'can approve before then, in the last six hours before the deadline' in t and 'Send to Kris' in t, 'and so does the testimony, above the press', t[:700])
+    t = line(a); ok('Kris and Nate are away until' in t and 'can approve in the last six hours before the deadline' in t and 'Send to Kris' in t, 'and so does the testimony, above the press', t[:700])
     a.screenshot(path=f'{SHOTS}/nobody-1280.png') if SHOTS else None
     a.locator('#v-next-up .job.open button:has-text("Send to")').first.click(); a.wait_for_timeout(2500)
     post('practice/t11/new', {'week': '2026-02-09'}); go(a, 'nextup-weeks.html?shared=t11&as=LR'); j = send(a)
