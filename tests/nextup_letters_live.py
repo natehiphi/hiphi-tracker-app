@@ -313,7 +313,7 @@ def did_it_go_in(p):
 def every_way_into_a_bill(p):
     """the panel, a message and the bill's page look for themselves, and look again later; none counts as having read the words"""
     for name, w, h, at in (('laptop', 1440, 900, '#bills'), ('phone', 390, 844, '#week')):
-        t = P(p, approved_job('\n'.join(NINE)), w=w, h=h, at=at); s = panel(t, key(t.x[0])); t.shot(f'10-panel-{name}'); ok('Changed since Kris approved it' in s, f'panel {name}: says it changed', s[:300]); ok(len(SEND['calls']) == 1, f'panel {name}: asked once', SEND['calls']); ok(not (t.rec.me.get('prefs') or {}).get('letters_read'), f'panel {name}: it does not count as having read them'); t.done(f'panel {name}')
+        t = P(p, approved_job('\n'.join(NINE)), w=w, h=h, at=at); s = panel(t, key(t.x[0])); t.shot(f'10-panel-{name}'); ok('Changed since Kris approved it' in s, f'panel {name}: says it changed', s[:300]); m = t.text('#leaf .p-move'); ok('Changed since Kris approved it.' in m, f'panel {name}: and above File at the Capitol', m); ok(len(SEND['calls']) == 1, f'panel {name}: asked once', SEND['calls']); ok(not (t.rec.me.get('prefs') or {}).get('letters_read'), f'panel {name}: it does not count as having read them'); t.done(f'panel {name}')
     t = P(p, approved_job('\n'.join(NEW)), at='#bills'); s = panel(t, key(t.x[0])); ok('Kris approved it' in s and 'hanged since' not in s, 'panel, the same words: as before', s[:300]); t.done('panel, same')
     def told(rec):
         b, d = approved_job('\n'.join(NINE))(rec); rec.data['bill_messages'] = [{'id': 'm1', 'bill_id': b['id'], 'advocate_id': by(rec, 'KV')['id'], 'body': '@Nate can you write the testimony?', 'mentions': [rec.me['id']], 'created_at': after(hours=-6), 'deleted_at': None, 'edited_at': None}]; return b, d
