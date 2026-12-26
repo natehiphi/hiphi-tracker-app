@@ -82,7 +82,9 @@ jobs:
         run: python3 tests/print_pages.py http://localhost:8832 /tmp
       - name: "When a screen cannot load: one message in plain words next to the thing, Try again that asks again in place, nothing typed lost (R-212 #49)"
         if: ${{ !cancelled() && matrix.shard == 5 }}
-        run: python3 tests/load_fail.py http://localhost:8832 /tmp
+        run: |
+          set -o pipefail
+          python3 -u tests/load_fail.py http://localhost:8832 /tmp 2>&1 | tee /tmp/load_fail.txt || { (grep '^FAIL' /tmp/load_fail.txt || tail -n 1 /tmp/load_fail.txt) | sed 's/%/%25/g; s/^/::error::/'; exit 1; }
       - name: "A start that fails after the early screen keeps the page, one line and a Try again in place of the grey blocks; a saved English still takes the early draw (R-423)"
         if: ${{ !cancelled() && matrix.shard == 5 }}
         run: python3 tests/early_fail.py http://localhost:8832 /tmp
