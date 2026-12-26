@@ -11,7 +11,7 @@ const KEEP = 3 * 60e3, WAIT = 12e3, box = new Map(), past = new Map();
 const late = q => AbortSignal.timeout ? q.abortSignal(AbortSignal.timeout(WAIT)) : q, got = r => { if (r.error) throw r.error; return r.data; };
 const text = v => v.paragraphs.join('\n'), lines = body => body ? String(body).split('\n') : [], stamp = d => [d.status, d.review_note || '', d.submitted_at || ''].join('|');
 // seen: the words last drawn for this person. base: what "Show changes" compares with.
-const entry = id => box.get(id) || box.set(id, { v: null, at: 0, drawn: 0, failed: false, flight: null, seen: null, base: null, changed: false, comments: [], stamp: '', older: false, saw: null, asked: false, unsaid: false, due: 0 }).get(id);
+const entry = id => box.get(id) || box.set(id, { v: null, at: 0, drawn: 0, failed: false, flight: null, seen: null, base: null, changed: false, comments: [], stamp: '', older: false, saw: null, asked: false, anew: false, unsaid: false, due: 0 }).get(id);
 
 async function ask(id) {
   const { data } = await S.supa.auth.getSession();
@@ -47,9 +47,9 @@ function remember(id, vid) {
 const onScreen = (id, where = '') => typeof document !== 'undefined' && [...document.querySelectorAll(`${where} [data-paper]`)].some(p => p.dataset.paper === String(id) && p.getClientRects().length);
 /** For drawing a testimony: what is known now. Asks when there is nothing yet, when its status changed, or when it is come back to after a few minutes. */
 export function read(d) {
-  const e = entry(d.id), now = Date.now(), back = now - e.drawn > KEEP; e.drawn = now; if (!onScreen(d.id)) e.asked = true;      // opened anew: whoever opens it reads what is there now
+  const e = entry(d.id), now = Date.now(), back = now - e.drawn > KEEP; e.drawn = now; if (!onScreen(d.id)) e.asked = e.anew = true;      // opened anew: whoever opens it reads what is there now
   if (!e.flight && (!e.at || e.stamp !== stamp(d) || back && now - e.at > KEEP)) load(d);
-  if (e.v) { if (e.seen && differs(e.seen.paragraphs, e.v.paragraphs)) { e.base = e.seen; e.changed = true; e.unsaid = !e.asked; } if (!e.flight) e.asked = false; e.seen = e.v; remember(d.id, e.v.id); }
+  if (e.v) { if (e.seen && differs(e.seen.paragraphs, e.v.paragraphs)) { e.base = e.seen; e.changed = !e.anew; e.unsaid = !e.asked; } if (!e.flight) e.asked = e.anew = false; e.seen = e.v; remember(d.id, e.v.id); }
   return e;
 }
 /** For a page that says a testimony is approved without drawing its words: they are read, and again after a few minutes, so that it can say when they changed since. It does not count as this person having seen them. The panel can lie over such a page with the words themselves: they are not swapped under whoever reads them there, and looked at once it is closed. */
