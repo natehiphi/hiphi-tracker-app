@@ -44,16 +44,16 @@ def kept_font(route):
 
 # For 1.2 seconds the page takes no press on the same spot for another button that has just come to lie there (a double press, plan.js). A person who means the other button has looked first, so a click here waits as
 # long, once it is scrolled to where it will be pressed (trial). The same button twice stays as quick as it is written, and so does pg.mouse.click, with which the double presses are tested
-_click, _last = Locator.click, {'t': 0, 'x': 0, 'y': 0, 'k': None, 'seen': True}
-def click(self, **k):
+_click, _dbl, _last = Locator.click, Locator.dblclick, {'t': 0, 'x': 0, 'y': 0, 'k': None, 'seen': True}
+def click(self, press=_click, **k):
     if time.time() - _last['t'] > 1.3 or k.get('trial') or k.get('force'): near = False
     else: near = True; _click(self, **{**k, 'trial': True})
     try: x = self.evaluate("e => { const c = e.closest('[data-do]') || e, r = e.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2; return { x, y, k: [c.dataset.do, c.dataset.a, c.dataset.b, c.dataset.do ? '' : c.outerHTML].join('|'), seen: x > 0 && y > 0 && x < innerWidth && y < innerHeight }; }", timeout=k.get('timeout', 4000))
-    except Exception: return _click(self, **k)
+    except Exception: return press(self, **k)
     left = 1.3 - (time.time() - _last['t'])
     if near and left > 0 and x['k'] != _last['k'] and (not _last['seen'] or abs(x['x'] - _last['x']) < 60 and abs(x['y'] - _last['y']) < 60): self.page.wait_for_timeout(int(left * 1000))
-    _click(self, **k); _last.update(x, t=time.time())
-Locator.click = click; Page.click = lambda self, s, **k: self.locator(s).first.click(**k)
+    press(self, **k); _last.update(x, t=time.time())
+Locator.click = click; Locator.dblclick = lambda self, **k: click(self, _dbl, **k); Page.click = lambda self, s, **k: self.locator(s).first.click(**k)
 
 class B:
     """one browser for a test; open() gives a fresh page (its own tab storage) at a size"""
