@@ -212,8 +212,14 @@ def double_click(p):
     b = B(p); on = lambda: b.pg.locator(f'{PK}[aria-pressed=true]').count(); PK = '#v-plan .pl-list .pl-pick'; mid = lambda q: (q['x'] + q['width'] / 2, q['y'] + q['height'] / 2)
     for size in (PHONE, WIDE):
         pg = b.open(size); tag = f'double click {size[0]}'; x = pg.locator(PK).first; x.scroll_into_view_if_needed(); at = mid(x.bounding_box())
-        for gap, n in ((30, 1), (400, 0)):
-            pg.mouse.click(*at); pg.wait_for_timeout(gap); pg.mouse.click(*at); pg.wait_for_timeout(900); ok(on() == n, f'{tag}: two presses {gap} ms apart are one: {"picked" if n else "taken out"}', on())
+        # judged by the page's own clock: on a slow machine a press that is sent after 0.2 s may arrive after half a second, and is then a press of its own (GitHub, 26 December)
+        pg.evaluate("() => { window.__up = []; addEventListener('pointerup', e => __up.push(e.timeStamp), true); }")
+        for want, name in ((1, 'picked'), (0, 'taken out')):
+            for wait in (200, 200, 100, 100, 30, 30, 0, 0):      # closer together on a slow machine, until they arrive within half a second
+                was = on(); pg.mouse.click(*at); pg.wait_for_timeout(wait) if wait else None; pg.mouse.click(*at); pg.wait_for_timeout(900); gap = round(pg.evaluate('__up.at(-1) - __up.at(-2)')); now = on()
+                if gap < 480: break
+                if now != was: pg.mouse.click(*at); pg.wait_for_timeout(900)
+            ok(gap < 480 and was != want and now == want, f'{tag}: two presses that reach the page within half a second are one: {name}', [gap, was, now]); pg.wait_for_timeout(600)
         for n in (1, 0, 1): pg.mouse.click(*at); pg.wait_for_timeout(650); ok(on() == n, f'{tag}: a press of its own a moment later counts', on())
         x.focus(); pg.keyboard.press('Enter'); pg.keyboard.press('Enter'); pg.wait_for_timeout(300); ok(on() == 1, f'{tag}: the keyboard is two presses', on())
         how = pg.locator('#v-plan .pl-list [data-do=planhow]').first; how.scroll_into_view_if_needed(); pg.mouse.dblclick(*mid(how.bounding_box()), delay=30); pg.wait_for_timeout(400); ok(pg.locator('#v-plan [data-do=planhow][aria-expanded=true]').count() == 1, f'{tag}: How to, double clicked, is open')
