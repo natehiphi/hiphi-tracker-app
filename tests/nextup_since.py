@@ -59,6 +59,15 @@ with sync_playwright() as p:
     pg.wait_for_timeout(600); s = ' '.join(pg.locator('.nx-since').inner_text().split())
     ok('Hearing called off' in s, 'a hearing that was there at the last visit and is called off is said first', s)
     pg.context.close()
+    # a hearing of today called off stands before a bill of ours that stopped: somebody may be about to drive there (R-440)
+    pg = page(br, 'KV', (1440, 900), errs)
+    got = pg.evaluate("""(()=>{const M=window.__nextup.M, mine=b=>b && M.yoursBill(b) && b.position != null && b.position !== 'm', h=M.hearings().find(h=>M.dayOf(h.at) < 2 && h.bills.some(n=>mine(M.bill(n)))), k='nextup:since:'+M.meId(), x=JSON.parse(sessionStorage.getItem(k)); h.bills.forEach(n=>{ for (const m of [x.work, x.now]) Object.keys(m||{}).filter(q=>q.startsWith(n+'|')).forEach(q=>delete m[q]); }); sessionStorage.setItem(k, JSON.stringify(x)); M.state().jobs.filter(j=>h.bills.includes(j.bill)).forEach(j=>{ j.ids = []; }); const b=M.bills().find(b=>mine(b) && !h.bills.includes(b.number));
+      const v=JSON.parse(sessionStorage.getItem('nextup:since:'+M.meId())); v.base=[`${h.code}|${h.rows[0].scheduled_at}`]; sessionStorage.setItem('nextup:since:'+M.meId(), JSON.stringify(v));
+      h.cancelled = true; Object.defineProperties(b, {stage: {value: 'stopped'}, over: {value: M.now() - 24}, why: {value: 'No hearing'}}); window.__nextup.APP.draw(); return b.number})()""")
+    pg.wait_for_timeout(900); heads = pg.locator('.nx-since .sn-line b').all_inner_texts(); one = pg.locator('.sn-one span').first.text_content()
+    pg.evaluate("window.__nextup.APP.verbs.sinceall()"); pg.wait_for_timeout(700); told = pg.locator('#leaf .sn-row b').all_inner_texts()
+    ok('Stopped' in told and heads[0] == 'Hearing called off' and one.startswith('Hearing called off'), 'today\'s hearing called off is told before the bill that stopped', (got, heads, one, told))
+    pg.context.close()
     # a practice week: from the stop before
     pg = page(br, 'KR', (1440, 900), errs, f'{BASE}/nextup-weeks.html?week=2026-02-09&as=KR')
     pg.locator('#wk button[data-to]').first.click(); pg.wait_for_function("window.HIPHI_WEEK && window.HIPHI_WEEK.stop === 1 && " + READY, timeout=90000); pg.wait_for_timeout(2500)

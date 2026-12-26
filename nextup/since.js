@@ -65,7 +65,7 @@ function visit() {
 }
 
 // ---------- what happened ----------
-// rank: what matters most comes first. 0 stopped, 1 called off or moved, 2 a chair said no, 3 passed, 4 newly posted or promised.
+// rank: what matters most comes first. -2 a hearing of today or tomorrow called off or moved, -1 what takes your work away, 0 stopped, 1 called off or moved, 2 a chair said no, 3 passed, 4 newly posted or promised.
 const rankOf = e => /^(stopped|hold|veto)$/.test(e.kind) ? 0 : e.kind === 'answer' ? (e.head === 'Said no' ? 2 : 4) : 3;
 // The practice day's sample news (sample) is the same at every look. Otherwise: everything of the last seven days that has not been told, so a result that comes in
 // late, on a day already past, is still told once. The first look marks what was there before it as known, and tells none of that.
@@ -77,9 +77,10 @@ function since() {
   const put = (day, bill, rank, head, what, short, more) => list.push({ day, bill, rank, head, what, short, ...more });
   const when = h => `${M.date(h.at)}, ${M.time(h.at)}`, base = rooms(v.base);
   const work = Object.values(v.work || {});
+  const atHand = t => M.dayOf(t) === 0 || M.dayOf(t) === 1;      // somebody may be about to drive there (R-440)
   M.state().hearings.forEach(h => h.bills.filter(cares).forEach(n => {
     const r = rowOf(h, n), posted = r.notice_posted_at ? time.toT(r.notice_posted_at) : null, mine = work.find(w => w.bill === n && w.code === h.code && HAD[w.kind] && w.at && (h.cancelled || h.was && w.at !== r.scheduled_at));
-    if (h.cancelled) { if (base.has(mark(h)) || mine) put(null, n, mine ? -1 : 1, 'Hearing called off', `It was set for ${when(h)}${mine ? `. ${HAD[mine.kind]}, and there is nothing to send now` : ''}`, mine ? 'Hearing called off, nothing to send' : null, { key: `${n}|Hearing called off|It was set for ${when(h)}` }); return; }
+    if (h.cancelled) { if (base.has(mark(h)) || mine) put(null, n, atHand(h.at) ? -2 : mine ? -1 : 1, 'Hearing called off', `It was set for ${when(h)}${mine ? `. ${HAD[mine.kind]}, and there is nothing to send now` : ''}`, mine ? 'Hearing called off, nothing to send' : null, { key: `${n}|Hearing called off|It was set for ${when(h)}` }); return; }
     if (h.at <= M.now()) {        // a result that its hearing carries: the Capitol's line for it is left out above, so it is said here
       const o = M.dayOf(h.at) >= first && outcome(h, n); if (!o) return; const held = o.startsWith('Put on hold');
       put(M.dayOf(h.at), n, held ? 0 : 3, held ? 'On hold' : 'Passed', `${M.stopName(h.by)}${o.replace(/^(Put on hold|Passed with changes|Passed)/, '')}${o.includes('with changes') ? ', with changes' : ''}`);
@@ -89,7 +90,7 @@ function since() {
     const id = `${n}|hearing|${when(h)}`, room = h.room || '', told = v.told?.[`${n}|room|${when(h)}`]?.[2] ?? v.told?.[id]?.[2] ?? base.get(mark(h));
     if (told != null && told !== room) put(0, n, 1, 'Room changed', `${when(h)}, now ${M.roomSay(h)}`, null, { key: `${n}|room|${when(h)}`, room });
     const due = mine && M.jobsFor(n).find(j => !j.done && M.has(j) && HAD[j.kind] && j.code === h.code);
-    if (posted != null && (sample ? posted >= from && !base.has(mark(h)) : M.dayOf(posted) >= first)) put(M.dayOf(posted), n, mine ? -1 : h.was ? 1 : 4, h.was ? 'Hearing moved' : 'Hearing posted', `${h.was ? 'Now ' : ''}${when(h)}, ${M.roomSay(h)}${mine ? `. ${HAD[mine.kind]}${due ? `, now due ${M.when(M.due(due).t)}` : ''}` : ''}`, `${h.was ? 'Hearing moved to' : 'Hearing'} ${M.date(h.at).replace(/ /g, '\u00a0')}`, { key: id, room });
+    if (posted != null && (sample ? posted >= from && !base.has(mark(h)) : M.dayOf(posted) >= first)) put(M.dayOf(posted), n, h.was && (atHand(h.was.at) || atHand(h.at)) ? -2 : mine ? -1 : h.was ? 1 : 4, h.was ? 'Hearing moved' : 'Hearing posted', `${h.was ? 'Now ' : ''}${when(h)}, ${M.roomSay(h)}${mine ? `. ${HAD[mine.kind]}${due ? `, now due ${M.when(M.due(due).t)}` : ''}` : ''}`, `${h.was ? 'Hearing moved to' : 'Hearing'} ${M.date(h.at).replace(/ /g, '\u00a0')}`, { key: id, room });
   }));
   work.forEach(w => { const t = takenBy(w); if (t) put(0, w.bill, -1, t.did ? `${t.who} ${t.did} the testimony` : `Now with ${t.who}`, `${M.committee(w.code).name} testimony, which was yours to ${TO[w.kind]}`, `${t.who} ${t.did || 'has'} your testimony`, { key: `${w.bill}|taken|${w.d || w.code}|${t.who}` }); });
   // A bill put on hold takes what was still to do on it with it: said on the line that says it is on hold, not on a second one.

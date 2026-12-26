@@ -111,6 +111,8 @@ const drawLeaf = (enter) => {
   else if (had) ($$('button, a, input, textarea, select', el).find(x => sign(x) === was) || $$('[data-do=sort]', el)[sorts] || $('#leaf-title')).focus({ preventScroll: true });
 };
 APP.leaf = (id, arg) => {
+  // "You are going" names one hearing: it does not stay on the screen under another one, whose panel says who is going there (R-440).
+  if (id === 'hearing') { const n = $('#undo:not([hidden]) [data-do=undo]')?.dataset.a, e = n && M.logOf().find(x => x.n === +n); if (e && /^att:/.test(e.on) && e.on !== `att:${arg}`) $('#undo').hidden = true; }
   shut(); const first = !stack.length; if (first) { const e = document.activeElement; came = { e, do: e.dataset.do, a: e.dataset.a, b: e.dataset.b }; }
   stack.push([id, arg]); const el = $('#leaf'); el.hidden = $('#veil').hidden = false; $('#page').inert = true; drawLeaf(true);
   if (first) stepIn();

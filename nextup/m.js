@@ -195,6 +195,8 @@ export const askDay = n => { const b = row(n); return b && b.stage === 'second' 
 export const unanswered = () => asks('all').filter(x => /^(asked|refused)$/.test(x.done) && (isLead(x.bill) || x.bill.ask?.byId === meId())).map(x => Object.assign(x, { stops: x.bill.gate.t })).sort((a, b) => a.stops - b.stops);
 
 export const goingTo = h => uniq(h.rows.flatMap(r => db.attend?.[r.id] || []));
+/** 'You are going', 'You and Saya are going', 'Saya is going'; '' when nobody has said so */
+export const goSay = h => { const w = goingTo(h).map(i => i === meId() ? 'You' : nameOfId(i)).filter(x => x && x !== 'Someone').sort((a, b) => (b === 'You') - (a === 'You')); return w.length ? `${list(w)} ${w.length > 1 || w[0] === 'You' ? 'are' : 'is'} going` : ''; };
 
 // ---------- one week, and what comes after it ----------
 export function week(scope, w) {

@@ -243,7 +243,9 @@ export async function follow(n, on) { const b = M.bill(n), set = async v => { aw
 /** Who of us will be in the room, the same line Staff v6 keeps. A sitting can be several rows (one to a bill): to go is to be on one of them, not to go is to be on none. */
 export async function going(h, on) {
   const rows = on ? [h.rows[0].id] : h.rows.map(r => r.id).filter(r => (db.attend?.[r] || []).includes(meId())), set = async v => { for (const r of rows) await DB.attend(r, v); saveStore(); };      // the practice copy keeps it through a reload, as everything else (R-440: a tester's "I'm going" was gone the next day)
-  await set(!!on); return { on: `att:${h.id}`, say: on ? 'You are going' : 'You are not going', back: () => set(!on) };
+  // Said with its time and room, and the day when it is not today: with two hearings open in a row, "You are going" did not say which (R-440).
+  const d = M.dayOf(h.at), which = `${d === 0 ? '' : d === 1 ? 'tomorrow, ' : `${M.date(h.at)}, `}${M.time(h.at)}, ${M.roomSay(h)}`;
+  await set(!!on); return { on: `att:${h.id}`, say: on ? `You are going: ${which}` : 'You are not going', back: () => set(!on) };
 }
 export const nudgedBy = who => how(who, 'chat');
 /** the words of a nudge. They are shown before it goes, and these are what goes. */

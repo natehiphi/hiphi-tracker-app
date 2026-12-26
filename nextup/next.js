@@ -149,16 +149,19 @@ function waits(x, more) {
 }
 /** practice only: this person has nothing to do on the practice morning, so the page says who has (R-441: Nate's list is empty since Kris leads the bills without a coalition) */
 const elsewhere = () => { const x = M.busiest(); return !x ? '' : `<p class="nx-try"><a class="btn main" href="${KIT.asWho(x.who)}">See ${esc(x.who)}’s day</a><span>In this practice copy, ${esc(x.who)} has the most to do: ${x.n === 1 ? 'one job' : `${x.n} jobs`}.</span></p>`; };
+const goes = h => M.goingTo(h).includes(M.meId());
 function ending() {
   const late = M.stillOut()[0], asked = late ? [] : M.unanswered(), hang = asked[0];
   const sea = M.season(), days = sea.opens == null ? 0 : M.dayOf(sea.opens), rest = sea.over ? (days > 0 ? `The Legislature opens ${days === 1 ? 'tomorrow' : `on ${keep(M.date(sea.opens))}, in ${days} days`}` : 'The session has ended') : '';
   // People you signed up may still wait for you: then the day is not over, and My Plan says who (R-443). Nothing waits: nothing changes.
   const plan = late || hang || rest ? null : APP.views.plan?.waits?.();
-  const next = M.hearings().filter(h => h.bills.some(M.mineToo))[0], heard = next ? next.bills.filter(M.mineToo) : [];
+  // A hearing you said you are going to is yours here too, whoever leads its bills; one of today's that you go to comes first (R-440).
+  const ours = M.hearings().filter(h => goes(h) || h.bills.some(M.mineToo)), next = ours.find(h => goes(h) && M.dayOf(h.at) === 0) || ours[0];
+  const led = next ? next.bills.filter(M.mineToo) : [], heard = led.length ? led : next ? next.bills.slice(0, 3) : [], unsaid = next && !led.length ? next.bills.length - heard.length : 0;
   const cap = (M.billRows('mine').find(r => r.tone === 'capitol') || { bills: [] }).bills.filter(b => !heard.includes(b.number) && !(hang && b === hang.bill)), others = late && M.waiting().flatMap(g => g.jobs).length === 1 ? '' : mates(' nx-flat');
   // One bill: where it is on its way, drawn as the stops on a line.
   const way = (b, here) => { const a = M.answer(b.number); return `<ol class="nx-way">${M.journey(b).map(s => `<li class="${s.state}"${s.state === 'now' ? ' aria-current="step"' : ''}><i>${s.state === 'done' ? line('tick', 24, 3.4) : ''}</i><span>${s.state === 'now' ? `<b>${esc(a.where)}</b>${here ? '' : a.next ? `Hearing ${keep(a.next)}` : a.promised ? keep(a.promised) : a.heard ? keep(a.heard) : b.ask?.answer === 'said_no' ? `The chair said no.${a.needs ? ` It needs a hearing by ${esc(a.needs)}` : ''}` : M.askDay(b.number) != null && !b.asked ? `Ask for a hearing ${keep(`by ${M.date(M.askDay(b.number))}`)}` : a.needs ? `Needs a hearing by ${esc(a.needs)}` : 'No hearing set'}` : s.name}</span></li>`).join('')}</ol>`; };
-  const hearing = !next ? '' : `<div class="fld sea nx-soon" ${does('leaf', 'hearing', next.id)} data-k="soon"><div class="g"></div><div class="in"><h2 class="d"><button type="button" class="cover" ${does('leaf', 'hearing', next.id)}>Hearing ${keep(day(next.at))}</button></h2><p class="room">${esc(M.roomSay(next))}</p>${heard.map(n => `<p>${named(n)}</p>`).join('')}${!cap.length && heard.length === 1 ? way(M.bill(heard[0]), true) : ''}</div></div>`;
+  const hearing = !next ? '' : `<div class="fld sea nx-soon" ${does('leaf', 'hearing', next.id)} data-k="soon"><div class="g"></div><div class="in"><h2 class="d"><button type="button" class="cover" ${does('leaf', 'hearing', next.id)}>Hearing ${keep(day(next.at))}</button></h2><p class="room">${esc(M.roomSay(next))}${goes(next) ? '. <b>You are going</b>' : ''}</p>${heard.map(n => `<p>${named(n)}</p>`).join('')}${unsaid ? `<p>and ${unsaid} more</p>` : ''}${!cap.length && heard.length === 1 ? way(M.bill(heard[0]), true) : ''}</div></div>`;
   const list = !cap.length ? '' : cap.length === 1 ? `<div class="fld sea nx-only" ${does('leaf', 'bill', cap[0].number)} data-k="only"><div class="g"></div><div class="in"><h2 class="d"><button type="button" class="cover" ${does('leaf', 'bill', cap[0].number)}>${esc(cap[0].name)}, <span class="nb">${cap[0].number}</span></button></h2>${way(cap[0])}</div></div>`
     : `<div class="fld sea nx-list" data-k="list"><div class="g"></div><div class="in"><h2 class="d">${cap.length} more at the Capitol</h2><div class="bills" tabindex="-1">${cap.map(b => `<button type="button" ${does('leaf', 'bill', b.number)}><span>${named(b.number)}</span>${line('next', 24)}</button>`).join('')}</div></div></div>`;
   const side = [hearing, others, next ? list : list.replace(' more at', ' at')].filter(Boolean);
@@ -175,10 +178,12 @@ function stage(tall) {
   const rest = unfold ? shows.concat(hidden) : shows, many = phone.matches ? rest.length > 0 : rest.length > 2, small = matchMedia('(max-width:1360px),(max-height:840px)').matches, over = h ? 'leaf' : M.toneOf(cur);
   const next4 = hidden.slice().sort((a, b) => M.due(a).t - M.due(b).t)[0], later = hidden.length ? `<button type="button" class="nx-later" data-do="nx-later" aria-expanded="${unfold}">${unfold ? 'Show fewer' : `Later: ${hidden.length} more, the next by ${keep(M.when(M.due(next4).t))}`}</button>` : '';
   const pic = phone.matches ? 72 : Math.max(small ? 92 : 112, Math.min(tall - (small ? 508 : 592), 248)), gold = mates(many ? ' nx-line' : '', !rest.length);
+  // On the day, a hearing you are going to stands in one quiet line beside your work too: the tile for it is drawn only when nothing is open.
+  const there = M.hearings().find(h => M.dayOf(h.at) === 0 && goes(h)), going = there ? `<button type="button" class="nx-later nx-goes" ${does('leaf', 'hearing', there.id)}>You are going: ${keep(M.time(there.at))}, ${esc(M.roomSay(there))}</button>` : '';
   const lap = (j, i) => (M.toneOf(j) === over ? ' nx-own' : '') + (!i ? '' : M.toneOf(rest[i - 1]) === M.toneOf(j) ? ' nx-gap' : ' nx-under');
   const side = many ? `<div class="nx-rows">${rest.map((j, i) => row(j).replace('data-k=', `style="z-index:${rest.length - i}" data-k=`)).join('')}</div>` : rest.map((j, i) => folded(j, lap(j, i)).replace('data-k=', `style="z-index:${rest.length - i}" data-k=`)).join('');
-  const html = `<div class="nx-one">${h ? resting(h, M.job(next(true))) : opened(cur, all.length < 2, pic >= 100)}</div>${phone.matches && pressing() ? urgent() : ''}${side || gold || later ? `<div class="nx-side${rest.length || later ? '' : ' nx-theirs'}" style="--over:var(--${over})">${side}${later}${gold}</div>` : ''}`;
-  return { cls: many ? 'nx-many' : side || gold || later ? '' : 'nx-alone', cols: side || gold || later ? 'minmax(0,1fr) var(--col)' : 'minmax(0,1fr)', html, cur, pic };
+  const html = `<div class="nx-one">${h ? resting(h, M.job(next(true))) : opened(cur, all.length < 2, pic >= 100)}</div>${phone.matches && pressing() ? urgent() : ''}${side || going || gold || later ? `<div class="nx-side${rest.length || later || going ? '' : ' nx-theirs'}" style="--over:var(--${over})">${side}${later}${going}${gold}</div>` : ''}`;
+  return { cls: many ? 'nx-many' : side || going || gold || later ? '' : 'nx-alone', cols: side || going || gold || later ? 'minmax(0,1fr) var(--col)' : 'minmax(0,1fr)', html, cur, pic };
 }
 
 // ---------- the left margin ----------
