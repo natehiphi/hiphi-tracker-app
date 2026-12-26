@@ -182,6 +182,7 @@ def unmarked(rec):
 
 def year2027(rec, close=True):
     """the 2027 calendar is loaded; no 2027 bill is on the list; new ones wait to be sorted"""
+    rec.me['can_approve'] = True      # the made-up new bills have no issue lead: they are for whoever approves to sort (R-440)
     for i in rec.data['issues'][:3]: i['owner_id'] = rec.me['id']
     for x in rec.data['bills']:      # last session is closed: what did not pass is dead
         if close and x.get('stage') != 'enacted': x['stage'] = 'dead'

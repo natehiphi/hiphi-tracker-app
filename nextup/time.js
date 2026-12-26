@@ -28,3 +28,9 @@ export const monday = () => { const d = at(0).getUTCDay(); return d === 6 ? 2 : 
 export const weekday = t => at(dayOf(t)).getUTCDay();
 export const ymd = t => at(dayOf(t)).toISOString().slice(0, 10);
 export const dayMonth = t => { const x = at(dayOf(t)); return { wd: WD[x.getUTCDay()], n: x.getUTCDate(), month: MONTH[x.getUTCMonth()] }; };
+// The State's holidays while the Legislature sits (HRS 8-1). The session calendar's off_days are the Legislature's recess days, on which we do work, so they say nothing here.
+// R-440, 13 Feb 2026: eight of twelve people were told "by Sun 4:00 PM" and "Mon 9:30 AM" before Presidents' Day, and nothing said that the last day to do it was that Friday.
+const easter = y => { const a = y % 19, b = Math.floor(y / 100), c = y % 100, h = (19 * a + b - Math.floor(b / 4) - Math.floor((b - Math.floor((b + 8) / 25) + 1) / 3) + 15) % 30, l = (32 + 2 * (b % 4) + 2 * Math.floor(c / 4) - h - c % 4) % 7, m = Math.floor((a + 11 * h + 22 * l) / 451), n = h + l - 7 * m + 114; return Date.UTC(y, Math.floor(n / 31) - 1, n % 31 + 1); };
+export const holidayOf = ymd => { const [y, m, d] = ymd.split('-').map(Number), w = new Date(Date.UTC(y, m - 1, d)).getUTCDay(), third = w === 1 && d > 14 && d < 22; return m === 1 && third ? 'Martin Luther King Jr. Day' : m === 2 && third ? 'Presidents’ Day' : m === 3 && (d === 26 && w % 6 || d === 27 && w === 1 || d === 25 && w === 5) ? 'Prince Kūhiō Day' : Date.UTC(y, m - 1, d) === easter(y) - 2 * 864e5 ? 'Good Friday' : m === 5 && w === 1 && d > 24 ? 'Memorial Day' : ''; };
+/** a day nobody here works: a Saturday, a Sunday or a State holiday */
+export const offDay = ymd => new Date(`${ymd}T00:00:00Z`).getUTCDay() % 6 === 0 || !!holidayOf(ymd);

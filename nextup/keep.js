@@ -5,7 +5,7 @@
 import { S, DEMO, savePractice, allRows } from '../staff6/data.js';
 import { can } from './can.js';
 const K = 'nextup_practice', read = (s, k) => { try { return JSON.parse(s.getItem(k) || 'null'); } catch { return null; } }, write = (s, k, v) => { try { s.setItem(k, JSON.stringify(v)); } catch { /* a full or blocked store: kept for this visit only */ } };
-const EMPTY = { words: {}, read: {}, note: {}, begun: {}, given: {}, early: {}, nudged: {}, alerts: {}, wrote: {}, stands: {}, sorted: {}, added: {}, removed: {}, queue: {}, plans: {}, dates: {}, signups: {}, sided: {} };
+const EMPTY = { words: {}, read: {}, note: {}, begun: {}, given: {}, early: {}, nudged: {}, alerts: {}, wrote: {}, stands: {}, sorted: {}, sortedBy: {}, added: {}, removed: {}, queue: {}, plans: {}, dates: {}, signups: {}, sided: {}, away: {} };
 export const store = Object.assign(JSON.parse(JSON.stringify(EMPTY)), DEMO ? read(sessionStorage, K) : null);
 // A bill put on the list in practice is kept whole, as it is now: the snapshot does not have it.
 export const saveStore = () => { if (!DEMO) return; Object.keys(store.added).forEach(id => { const b = (S.bills || []).find(x => x.id === id); if (b) store.added[id] = b; }); write(sessionStorage, K, store); savePractice(); };

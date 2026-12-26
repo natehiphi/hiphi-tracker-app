@@ -2,13 +2,14 @@
 // bills, hearings, jobs, committees, legislators. Nothing here is kept: it is worked out again after every load, look and change.
 //   A bill is keyed by its number, "HB 2121", and one from an earlier session by its number and year, "HB 2121 of 2026": numbers start again every session.
 //   A job is one thing one of us has to do next. It is worked out from the letter's own row, the hearing, our position and what the chair was asked.
-import { S as db, DEMO, SESSION_YEAR, SESSION_OVER, DEADLINES, DEADLINE_ROWS, setOneApproval, lateForOne, oneIsEnough, sparesSecond } from '../staff6/data.js';
+import { S as db, DEMO, SESSION_YEAR, SESSION_OVER, DEADLINES, DEADLINE_ROWS, setOneApproval, setAskerFinishes, askerOf, lateForOne, oneIsEnough, sparesSecond } from '../staff6/data.js';
 import { stopOf, diedish, draftHearing, canFirstApprove, canSecondApprove, filerOf, chairAskOf, askBy, isDecision, legNotesAll, codesOf, legsForSponsors, roomName, companionsOf } from '../staff6/model.js';
 import { stoppedAt, pathwayStops, hearingStream, isResolution } from '../stops.js';
-import { toT, toMs, dayT, now, dayOf, year, EOD, date, ymd, weekday, dayMonth, time } from './time.js';
+import { toT, toMs, dayT, now, dayOf, year, EOD, date, ymd, weekday, dayMonth, time, offDay, holidayOf } from './time.js';
 import { store, mine as own } from './keep.js';
 import { notFiledLine, OLD } from './reach.js';
 import { can, ONE_APPROVAL_HOURS } from './can.js';
+import { cover, lapsed, isAway } from './away.js';
 
 const HR = 3600e3, uniq = a => [...new Set(a)], lazy = (o, k, f) => Object.defineProperty(o, k, { configurable: true, enumerable: true, get() { const v = f(); Object.defineProperty(o, k, { value: v, writable: true, configurable: true, enumerable: true }); return v; } });
 export const spaced = n => String(n || '').replace(/^([A-Z]+)\s*0*(\d)/i, '$1 $2').toUpperCase();
@@ -79,7 +80,7 @@ function billOf(raw, y, rowsOf) {
   if (stage === 'second' && st.hearingState === 'held') b.heard = { at: toT(st.hearing.scheduled_at), room: roomOf(st.hearing), by: at };
   if (stage === 'second' && st.hearingState === 'decided') b.decided = st.decided;
   // What was asked or promised before the hearing was about the hearing. Once it is held, the vote is still to be asked for: without this a kept promise read as "Vote promised", and nobody was told to ask.
-  if (at.length && stage === 'second') { const a = chairAskOf(raw, code, b.heard ? { since: toMs(b.heard.at) } : {}); if (a) { b.ask = { by: nameOfId(a.by), byId: a.by, at: toT(a.at), last: toT(new Date(a.last?.created_at || a.at).getTime()), answer: a.answer, partial: !!a.partial, missing: (a.missing || []).map(String), each: eachSaid(a.rows), get no() { return Object.keys(this.each).filter(id => this.each[id].word === 'said_no'); }, asked: a.rows.some(n => !n.answer || /^(asked|left_message)$/.test(n.answer)), text: a.last?.body || '' }; const all = !a.partial;
+  if (at.length && stage === 'second') { const a = chairAskOf(raw, code, b.heard ? { since: toMs(b.heard.at) } : {}); if (a) { b.ask = { by: nameOfId(a.by), byId: a.by, at: toT(a.at), answer: a.answer, partial: !!a.partial, missing: (a.missing || []).map(String), each: eachSaid(a.rows), get no() { return Object.keys(this.each).filter(id => this.each[id].word === 'said_no'); }, asked: a.rows.some(n => !n.answer || /^(asked|left_message)$/.test(n.answer)), text: a.last?.body || '' }; const all = !a.partial;
     const named = Object.values(b.ask.each).map(x => x.day).filter(Boolean).sort().at(-1); b.promised = all && a.answer === 'will_schedule' ? (named ? toMs(dayT(named, 12)) : true) : false;      // the day a chair named (legislator_notes.promised_on, 217); two chairs, the later one
     b.refused = a.answer === 'said_no'; b.asked = all && /^(asked|left_message)$/.test(a.answer); } }
   lazy(b, 'askT', () => { const a = st.deadline ? askBy(st) : null; return a ? { t: a.notice && !a.passed ? toT(a.at) : b.gate ? b.gate.t : null, notice: !!a.notice && !a.passed, passed: a.passed } : { t: b.gate ? b.gate.t : null, notice: false, passed: false }; });
@@ -152,7 +153,17 @@ export function noneFor(billId, h) {
 // When to hand a letter on, so the next person has time: the app's own times (staff6/steps.js handTime, copied so that its screens do not load with it).
 const HAND = { write: 12, fix: 12, approve: 4, second: 3 }, CHOOSE = 12;      // a side, or a lead, for a hearing that is posted: in time for somebody to write
 const hst = ms => { const d = new Date(ms - 10 * HR); return { ymd: d.toISOString().slice(0, 10), h: d.getUTCHours(), m: d.getUTCHours() * 60 + d.getUTCMinutes() }; }, at = (ymd, h) => new Date(`${ymd}T${String(h).padStart(2, '0')}:00:00-10:00`).getTime();
+// Our own times never fall on a weekend or a State holiday: they move back to the last working day before, late that day (Nate, 26 Dec 2026). The Capitol's deadline never moves.
+const DAY_END = { 4: 18, 3: 19 }, before = d => hst(at(d, 12) - 24 * HR).ymd;
 export function handTime(due, hours) {
+  let d = hst(handAt(due, hours)).ymd; if (!offDay(d)) return handAt(due, hours);
+  while (offDay(d)) d = before(d); return at(d, DAY_END[hours] || 16);
+}
+/** why a day is not that day: '' for a working day */
+export const offName = ms => { const d = hst(ms).ymd, h = holidayOf(d), wd = new Date(`${d}T00:00:00Z`).getUTCDay(); return h || (wd % 6 ? '' : 'the weekend'); };
+/** the same moment, moved back off a day nobody works */
+export const workingDay = ms => { let d = hst(ms).ymd; while (offDay(d)) { d = before(d); ms -= 24 * HR; } return ms; };
+function handAt(due, hours) {
   const t = due - hours * HR, c = hst(t);
   if (hours < 5) { const last = hours === 4 ? 18 : 19; if (c.h < 8) return at(hst(t - 24 * HR).ymd, last); return c.m > last * 60 ? at(c.ymd, last) : t; }
   return c.m <= 16 * 60 && c.h >= 8 ? t : at(hst(due - 24 * HR).ymd, 16);
@@ -171,9 +182,17 @@ export const HELD = /^(write|fix|file|late|check)$/;
 const touched = d => !!d.held_at && !!d.updated_at && Math.abs(new Date(d.updated_at) - new Date(d.held_at)) < 5000;
 const signOff = () => (db.advocates || []).filter(a => a.is_active !== false);
 /** who could approve this letter now, by id; who could give the second look */
-export const approvers = (d, h) => signOff().filter(a => canFirstApprove(a, d, h)).map(a => a.id), seconds = d => signOff().filter(a => canSecondApprove(a, d)).map(a => a.id);
+// Whoever asked for the change may always finish it (askerOf, staff6/data.js), a second looker too.
+setAskerFinishes(() => can.askerFinishes);
+export const approvers = (d, h) => signOff().filter(a => a.id === askerOf(d) || canFirstApprove(a, d, h)).map(a => a.id), seconds = d => signOff().filter(a => canSecondApprove(a, d)).map(a => a.id);
 /** whose list testimony goes to when it is sent for approval: whoever approves, never the writer; near its deadline (near) the second lookers' too. The Send button names these people. */
 export function reads(d, h, near) {
+  // A fixed version goes to whoever asked for the change, and to nobody else's list; near its deadline it is on the usual lists too, in case they do not come.
+  // Somebody who asked and is away does not hold it up: then it goes the usual way.
+  const back = askerOf(d); if (back && !isAway(back)) return near ? uniq([back, ...usual(d, h, near)]) : [back];
+  return usual(d, h, near);
+}
+function usual(d, h, near) {
   const not = a => a.id !== d.submitted_by, pick = f => signOff().filter(a => f(a) && not(a)).map(a => a.id), rev = pick(a => a.is_reviewer), l = uniq([...pick(a => a.can_approve), ...(near ? rev : [])]);
   if (l.length) return l; const stand = can.reviewersStandIn && rev.length ? rev : pick(a => a.is_admin); return stand.length ? stand : approvers(d, h);
 }
@@ -201,18 +220,24 @@ function jobsOf(bills, hearings) {
     if (!who.length && !more.done && /^(write|fix|ask|vote)$/.test(kind) && !(!DEMO && can.give && heldNow(more.d))) { if (out.some(j => !j.done && j.kind === 'assign' && j.b === b)) return null; more = { ...more, forAsk: /^(ask|vote)$/.test(kind) ? kind : null }; kind = 'assign'; who = deciders(); }
     const j = Object.assign({ id: '', bill: b.number, b, kind, ids: who, team: null, cap: null, approved: null, comment: null, done: null, soon: false, behind: false, late: false }, more);
     if (!DEMO && !j.done && can.give && HELD.test(kind) && heldNow(j.d)) { j.ids = [heldNow(j.d)]; j.held = toT(j.d.held_at); }
-    if (!j.done && !j.held) { const g0 = store.given[j.id], g = g0 && g0.kind === kind ? g0 : store.given['next:' + j.id], s = store.begun[j.id]; if (can.give && g && (g.kind === kind || (g.kind === 'file' && kind === 'late'))) { j.ids = [g.to]; j.gave = nameOfId(g.by); } else if (can.begin && s && s.kind === kind) j.ids = [s.by];
+    if (!j.done && !j.held) { const g0 = store.given[j.id], g = g0 && g0.kind === kind ? g0 : store.given['next:' + j.id], s = store.begun[j.id]; if (can.give && g && (g.kind === kind || (g.kind === 'file' && kind === 'late'))) { j.ids = [g.to]; j.gave = nameOfId(g.by); } else if (can.begin && s && s.kind === kind && !lapsed(s)) { j.ids = [s.by]; j.claim = s; }
       // Taken on for a teammate: on the real tracker the database keeps it with them too, so it is with both, and every screen says so.
       // It holds through the steps that follow: a letter that is made gets its own id, and one to file can turn late. Approving stays with whoever may.
       else if (!DEMO && db.me && /^(write|fix|file|late|check|ask|vote)$/.test(kind) && (own().cover?.[j.id] || (j.h && own().cover?.['new-' + j.h.id])) && j.ids.length && !j.ids.includes(db.me.id)) { j.ids = [...j.ids, db.me.id]; j.cover = true; } }
     // Whose list it is (ids) is one thing, who may do it (may) another.
     j.may = /^(position|assign)$/.test(kind) ? everyone() : uniq([...j.ids, ...(more.may || [])]);
+    cover(j);      // somebody away is stood in for, whatever the job (away.js)
     // Testimony more than three working days off waits under Later.
     j.later = !j.done && kind === 'write' && !!j.h && !j.late && dayOf(toT(j.h.scheduled_at)) > workday(today, 3);
     // Nobody is behind on what could not have been done: a hearing posted after the time to hand a letter on, or after the Capitol's deadline.
     const up = j.h && (j.h.notice_posted_at || j.h.created_at) ? toT(j.h.notice_posted_at || j.h.created_at) : -1e9, dl = j.h?.testimony_deadline ? toT(j.h.testimony_deadline) : j.cap;
     const hand = HAND[kind] || (/^(position|assign)$/.test(kind) && j.h ? CHOOSE : 0);
-    if (hand && !j.done && !j.late) { const t = toT(handTime(toMs(j.cap), hand)); if (t > T0) j.team = t; else if (up < t) { const came = j.kind === 'fix' ? j.comment?.at : j.kind === 'approve' ? toT(j.d?.submitted_at) : j.kind === 'second' ? toT(j.d?.approved_at) : null; j.behind = true; j.missed = came > t ? null : t; } }
+    if (hand && !j.done && !j.late) { const ms = toMs(j.cap), t = toT(handTime(ms, hand)), raw = handAt(ms, hand), off = !!offName(raw);
+      // Posted after the time to write, moved back off a day nobody works: judged once for every step of the hearing, or the writer is told nobody is late and the approver is behind for it (R-440).
+      const w = handAt(ms, HAND.write), moved = toT(handTime(ms, HAND.write));
+      if (offName(w) && up >= moved) j.missedIt = moved;        // nobody could have met it, so nobody is late, and the page says why
+      else if (t > T0) { j.team = t; if (off) j.from = toT(raw); }      // moved off a day nobody works, and said so where the time stands
+      else if (up < t) { const came = j.kind === 'fix' ? j.comment?.at : j.kind === 'approve' ? toT(j.d?.submitted_at) : j.kind === 'second' ? toT(j.d?.approved_at) : null; j.behind = true; j.missed = came != null && came > t ? null : t; } }      // nothing came in for a write: a time of yesterday is still said (null counts as 0, which is today)
     if (j.late && !j.done && (hand || kind === 'late') && up < dl) j.behind = true;   // the Capitol's own deadline has passed, and it is still taken until the hearing: also when only the filing is left (R-440: Team said "Nobody is behind now")
     if (!j.done && kind === 'file' && j.cap - T0 < 2 && j.cap > T0) j.behind = false;
     j.any = !j.done && j.ids.length > 1; j.by = j.byId ? nameOfId(j.byId) : j.ids.length ? nameOfId(j.ids[0]) : b.leads[0] || null; const nu = store.nudged[j.id]; j.nudged = nu && nu.kind === kind ? nu.who.map(nameOfId) : null; out.push(j); return j;
@@ -261,17 +286,15 @@ function jobsOf(bills, hearings) {
     // the last day to ask: the notice has to go up by then
     const last = a.notice ? a.t : b.gate.t, days = dayOf(last) - today;
     const j = { id: `ask-${b.id}-${b.at.join('-')}`, code: b.code, cap: b.gate.t, team: a.notice ? a.t : null, gone: a.passed, gave: todo && !b.leadIds.includes(todo.assignee_id) ? true : null, todo, may: everyone() };
-    // We asked and nothing is posted: it comes back once, two working days before the last day. A refusal never does.
-    // And a promise that did not hold comes back: the day the chair named is here and nothing is posted (HB 1884, 5 March: a hearing promised for 11 that morning, the bill stopping the next day, and Next Up said there was nothing to do).
-    const day = b.promised && Object.values(b.ask.each).map(x => x.day).filter(Boolean).sort().at(-1), broken = day && today >= dayOf(dayT(day)) && dayOf(b.ask.last) < today;
-    const back = workday(dayOf(last), -2), again = broken || (!b.refused && (b.asked || b.promised) && !a.passed && today >= back && dayOf(b.ask.last) < back) ? { day: broken ? dayT(day) : null, word: b.ask.answer || 'asked', at: b.ask.last, by: b.ask.by, byId: b.ask.byId } : null;
+    // Once a chair has been asked to hear or vote on a bill, asking them again is never anybody's job (Nate, 26 Dec 2026): not after some days, not as the last day nears, not when a day they named
+    // goes by. The bill's page keeps what was asked and said. Another committee's chair is a first ask (asks are read by committee), and so is a vote after a hearing (read from the hearing on).
     // A vote is asked for from 8 AM the working day after the hearing, never on the day.
     const early = vote && b.heard && T0 < workday(dayOf(b.heard.at), 1) * 24 + 8;
-    const done = (b.asked || b.promised || b.refused) && !again;
-    if (done) add(b, vote ? 'vote' : 'ask', [b.ask.byId].filter(Boolean), { ...j, done: b.promised ? 'Promised' : b.refused ? 'Refused' : 'Asked', at: b.ask.last, byId: b.ask.byId });
+    const done = b.asked || b.promised || b.refused;
+    if (done) add(b, vote ? 'vote' : 'ask', [b.ask.byId].filter(Boolean), { ...j, done: b.promised ? 'Promised' : b.refused ? 'Refused' : 'Asked', at: b.ask.at, byId: b.ask.byId });
     // A chair said no, and the bill can still stop: not a job any more. It is kept for the quiet list and the panel until the team has been told on the bill.
     if (b.refused) { const no = Math.max(...b.ask.no.map(id => b.ask.each[id].at)), ids = uniq([...b.leadIds, b.ask.byId]).filter(x => x && active(x)); if (!(db.messages?.[b.id] || []).some(m => !m.deleted_at && toT(m.created_at) >= no && (ids.includes(m.advocate_id) || /said no/i.test(m.body || '')))) tell.push({ id: `no-${b.id}-${b.at.join('-')}`, bill: b.number, b, kind: 'no', ids, may: everyone(), code: b.code, cap: b.gate.t, byId: b.ask.byId, by: nameOfId(b.ask.byId), done: null, soon: false, late: false, team: null }); }
-    if (!done && !(b.refused) && !early) add(b, vote ? 'vote' : 'ask', again && !who.length ? [again.byId].filter(active) : who, { ...j, again, soon: !again && days > 7 });
+    if (!done && !early) add(b, vote ? 'vote' : 'ask', who, { ...j, soon: days > 7 });
   });
   // One meeting listed twice gives one job.
   const seen = new Set(), jobs = out.filter(j => { if (j.done || !j.h) return true; const k = `${j.b.id}|${j.kind}|${j.code}|${j.h.scheduled_at}`; return seen.has(k) ? false : !!seen.add(k); });

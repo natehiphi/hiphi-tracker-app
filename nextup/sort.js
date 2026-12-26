@@ -1,25 +1,78 @@
 // Next Up: new bills, one at a time. Three answers: monitor it, work on it, not for us. The queue is the tracker's own (DB.triageQueue): the bills whose words match one of
-// our coalitions, for an admin all of them, for somebody who runs a coalition its own. It is read once, a moment after the page is up, and again when it runs low.
+// our coalitions. It is read once, a moment after the page is up, and again when it runs low.
+// Everyone sorts the new bills of their own issues (Nate, 26 Dec 2026), by the same rule the card names a lead with (chosen): the lead of the issue we guess it is on (issues.owner_id); with none,
+// whoever leads a coalition whose words matched it (campaigns.owner_id). What has no lead is for whoever approves testimony (the data's handle for Kris, so no name stands here), and for admins only if nobody does. Nobody else is asked to sort other people's, admins included: they find a bill by its number.
+// A bill with no issue lead that matches two coalitions is on both leads' lists. The first answer stands: it leaves the other list, which says who did what, and nothing is written over it.
 import { S, DB, DEMO } from '../staff6/data.js';
 import { suggestIssue } from '../staff6/suggest_issue.js';
 import * as M from './m.js';
 import { KIT as K } from './kit.js';
 import { APP } from './app.js';
 import { spaced } from './build.js';
-import { saveStore, store } from './keep.js';
+import { mine, saveMine, saveStore, store } from './keep.js';
 import { ROW } from './build.js';
 const { esc, does, line } = K, $ = (s, r) => (r || document).querySelector(s);
 
-let cap = 0, rows = null, reading = false, failed = false, last = null, cameBack = false; const done = [];
-const camps = () => (S.campaigns || []).filter(c => c.owner_id === S.me?.id && (c.keywords || []).length).map(c => c.id), may = () => M.admin() || camps().length > 0;
-const ours = r => (S.bills || []).some(b => b.id === r.id && b.tracked !== false), left = () => (rows || []).filter(r => !ours(r) && !(DEMO && store.sorted[r.id]) && !done.some(d => d.id === r.id));
+let full = false, readAt = 0, checked = 0, rows = null, reading = false, failed = false, last = null, cameBack = false; const done = [];
+const camp = id => (S.campaigns || []).find(c => c.id === id), matched = c => (c.keywords || []).length > 0, leadOf = c => c && here(c.owner_id) ? c.owner_id : null;
+const myCamps = () => (S.campaigns || []).filter(c => matched(c) && c.owner_id === S.me?.id);
+const catches = () => { const on = (S.advocates || []).filter(a => a.is_active !== false), yes = on.filter(a => a.can_approve); return (yes.length ? yes : on.filter(a => a.is_admin)).some(a => a.id === S.me?.id); };
+const orphans = () => catches() ? (S.campaigns || []).filter(c => matched(c) && !leadOf(c)) : [], may = () => myCamps().length > 0 || orphans().length > 0;
+// whose lists a new bill is on. Empty: nobody leads it, so it is for whoever catches those.
+const leads = r => { const g = guessed(r), iss = issueList().find(i => i.id === g), own = iss && here(iss.owner_id) ? iss.owner_id : null; return own ? [own] : (r.matches || []).map(m => leadOf(camp(m.campaign_id))).filter(Boolean); };
+const onMine = r => { const l = leads(r); return l.length ? l.includes(S.me.id) : catches(); };
+// An issue's lead may run no coalition, and the tracker's queue is cut by coalition. So they read every coalition's (each up to 400, not 400 between them) and keep their own here.
+const ledIssue = () => issueList().some(i => i.owner_id === S.me?.id), reads = () => ledIssue() ? (S.campaigns || []).filter(matched) : [...myCamps(), ...orphans()];
+const ours = r => (S.bills || []).some(b => b.id === r.id && b.tracked !== false), left = () => (rows || []).filter(r => !ours(r) && !(DEMO && store.sorted[r.id]) && !gone.has(String(r.id)) && !done.some(d => d.id === r.id));
 export async function load() {
-  if (reading || !may()) return; if (M.state().over) { rows = []; return count(); }                      // the session is over: what nobody sorted then is not new
-  reading = true; failed = false;
-  try { const seen = new Set(), got = await Promise.all(M.admin() ? [DB.triageQueue(null, true)] : camps().map(id => DB.triageQueue(id, true))); rows = got.flat().filter(r => r && !seen.has(r.id) && seen.add(r.id)); if (DEMO) { const day = store.queue[S.me.id] = store.queue[S.me.id] || dozen(rows); rows = day.map(id => rows.find(r => r.id === id)).filter(r => r && !store.sorted[r.id]); }      // a dozen, and the same dozen all day
-    cap = rows.length >= 400 && M.admin() ? Number((await DB.triageCounts()).suggested) - rows.length : 0; } catch (e) { console.warn('new bills', e?.message || e); failed = true; }
+  if (reading || !(may() || ledIssue())) return; if (M.state().over) { rows = []; return count(); }                      // the session is over: what nobody sorted then is not new
+  reading = true; failed = false; readAt = Date.now();
+  // Three coalitions at a time: somebody who leads an issue reads every list, and each full one is about a second of the tracker's work (221).
+  try { const got = [], lists = reads(), seen = new Set(); for (let i = 0; i < lists.length; i += 3) got.push(...await Promise.all(lists.slice(i, i + 3).map(c => DB.triageQueue(c.id, true))));
+    full = got.some(l => l.length >= 400); rows = got.flat().filter(r => r && !seen.has(r.id) && seen.add(r.id) && onMine(r));
+    rows.forEach(r => { if (!(DEMO && store.sorted[r.id])) takenBack(r.id); });      // the tracker's queue has it again: whoever answered took their answer back
+    if (DEMO) { const day = store.queue[S.me.id] = store.queue[S.me.id] || dozen(rows); rows = day.map(id => rows.find(r => r.id === id)).filter(r => r && !store.sorted[r.id]); }      // a dozen, and the same dozen all day
+    await since(); } catch (e) { console.warn('new bills', e?.message || e); failed = true; }
   reading = false; count(); M.refresh('fetched'); heard();
 }
+// ---------- what a teammate answered first ----------
+const news = [], gone = new Set();      // news: { id, say, read }, shown in the panel; gone: off this list, because somebody else answered
+const takenBack = id => { gone.delete(String(id)); const i = news.findIndex(n => n.id === id); if (i >= 0) news.splice(i, 1); };
+// A line is said once. Read, it goes with the next answer or when the panel closes (never from under the eye), and the ones waiting get its room.
+const forgetRead = () => { for (let i = news.length; i--;) if (news[i].read) news.splice(i, 1); };
+new MutationObserver(() => { if ($('#leaf').hidden && news.some(n => n.read)) { forgetRead(); M.refresh('fetched'); } }).observe($('#leaf'), { attributes: true, attributeFilter: ['hidden'] });
+// Who of us, not me, has answered for these bills: [{ id, by, choice, leads }]. The tracker keeps it in bill_triage (021), which anybody on the team may read. An answer that could not be read is an error: nothing is saved blind.
+async function settled(ids) {
+  if (!ids.length) return [];
+  if (DEMO) return ids.filter(id => store.sortedBy[id] && store.sortedBy[id] !== S.me.id).map(id => ({ id, by: store.sortedBy[id], choice: store.sorted[id], leads: store.sorted[id] === 'skip' ? [] : S.assignments?.[id] || [] }));
+  const read = async (table, cols, l) => { const out = []; for (let i = 0; i < l.length; i += 100) { const { data, error } = await S.supa.from(table).select(cols).in('bill_id', l.slice(i, i + 100)); if (error) throw error; out.push(...(data || [])); } return out; };
+  const by = (await read('bill_triage', 'bill_id,decision,decided_by', ids)).filter(x => x.decided_by !== S.me.id), on = by.filter(x => x.decision !== 'skip').map(x => x.bill_id), who = on.length ? await read('bill_assignments', 'bill_id,advocate_id,is_lead', on) : [];
+  return by.map(x => ({ id: x.bill_id, by: x.decided_by, choice: x.decision === 'skip' ? 'skip' : 'work', leads: who.filter(a => a.bill_id === x.bill_id && a.is_lead !== false).map(a => a.advocate_id) }));
+}
+const sentence = (x, number) => { const l = (x.leads || []).map(id => id === S.me.id ? 'You' : who(id)); return `${x.by ? who(x.by) : 'Somebody'} sorted ${number}: ${SAY[x.choice] || SAY.work}.${l.length ? ` ${M.list(l)} ${l.length > 1 || l[0] === 'You' ? 'lead' : 'leads'} it.` : ''}`; };
+function tell(x, number) {
+  if (gone.has(String(x.id))) return null; gone.add(String(x.id));
+  const say = sentence(x, number); news.push({ id: x.id, say, read: false }); return say;
+}
+// What was on this list the last time and is not now, because somebody else answered it: said once. Kept on this device until it has been read.
+async function since() {
+  const was = mine().newSeen || {}, now = new Set(rows.map(r => String(r.id)));
+  try { (await settled(Object.keys(was).filter(id => !now.has(id)))).forEach(x => tell(x, was[x.id])); } catch (e) { console.warn('who sorted', e?.message || e); return; }
+  mine().newSeen = Object.fromEntries([...rows.map(r => [r.id, keyOf(r)]), ...news.filter(n => !n.read).map(n => [n.id, was[n.id]]).filter(x => x[1])]); saveMine();
+}
+// While the panel is open, a teammate may be sorting the same bills: asked again, at most every twenty seconds.
+function look() {
+  const off = (rows || []).filter(r => gone.has(String(r.id))), l = [...left(), ...off]; if (!l.length || Date.now() - checked < 2e4) return; checked = Date.now();
+  // An answer can be taken back: then the bill is on this list again.
+  settled(l.map(r => r.id)).then(got => { const back = off.filter(r => !got.some(x => x.id === r.id)); back.forEach(r => takenBack(r.id)); if (got.map(x => tell(x, keyOf(l.find(r => r.id === x.id)))).some(Boolean) || back.length) { count(); APP.redraw(); } }).catch(e => console.warn('who sorted', e?.message || e));
+}
+function newsLines() {
+  const l = news.slice(0, 3); return l.length ? `<div class="p-news">${l.map(n => `<p data-news="${esc(n.id)}">${esc(n.say)}</p>`).join('')}</div>` : '';
+}
+// A line counts as read only once it is in sight: nothing lying over it (the answers stand fixed on a short phone, and covered three lines that were then never said again). Looked at when the panel has slid in.
+const readNews = el => setTimeout(() => { const seen = mine().newSeen; let any = false;
+  el.querySelectorAll('[data-news]').forEach(p => { const b = p.getBoundingClientRect(); if (!p.contains(document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2))) return; const n = news.find(x => String(x.id) === p.dataset.news); if (!n || n.read) return; n.read = true; any = true; if (seen) delete seen[n.id]; });
+  if (any) { saveMine(); count(); } }, 500);
 // The nearest hearing among the bills in the queue. The tracker loads hearings only for the bills we track, so these are asked for by themselves; without an answer the line stands without a date.
 const soon = new Map();
 async function heard() {
@@ -31,7 +84,7 @@ async function heard() {
 }
 // The practice day's dozen, spread over the queue: up to four of them are bills whose issue we can guess, every third one, so that both kinds are seen.
 const dozen = l => { const known = l.filter(guessed).slice(0, 4), rest = l.filter(r => !known.includes(r)), even = rest.filter((r, i) => i % Math.ceil(rest.length / Math.max(1, 12 - known.length)) === 0), out = []; while (known.length || even.length) { if (known.length) out.push(known.shift()); out.push(...even.splice(0, 2)); } return out.map(r => r.id); };
-export const count = () => { const l = left(); APP.sortMany = cap > 0; APP.toSort = l.length + Math.max(0, cap); APP.sortFirst = Math.min(...l.map(r => soon.get(r.id) ?? Infinity)); };
+export const count = () => { const l = left(); APP.sortMany = full; APP.sortNews = news.find(n => !n.read)?.say || ''; APP.toSort = l.length; APP.sortFirst = Math.min(...l.map(r => soon.get(r.id) ?? Infinity)); };
 // Whole sentences where they fit; anything left out is one press away.
 const cut = (t, n) => { if (t.length <= n + 20) return t; const i = t.slice(0, n).lastIndexOf('. '); return i > n * .4 ? t.slice(0, i + 1) : t.slice(0, n).replace(/[\s,;.]*\S*$/, '') + ' …'; };
 let fullOf = null;
@@ -47,9 +100,9 @@ const here = id => (S.advocates || []).find(a => a.id === id && a.is_active !== 
 function chosen(r) {
   const d = pick(r.id), guess = issueList().some(i => i.id === guessed(r)) ? guessed(r) : null, iss = issueList().find(i => i.id === (d.issue === undefined ? guess : d.issue)) || null;
   const owner = iss && here(iss.owner_id) ? iss.owner_id : null;
-  // Most new bills have no guess. Then it is whoever runs the coalition whose words it matched, not whoever happens to sort it.
-  const camp = (S.campaigns || []).find(c => c.id === (r.matches || [])[0]?.campaign_id), runs = !owner && camp && here(camp.owner_id) ? camp.owner_id : null, first = owner || runs || S.me.id, leadId = d.lead && here(d.lead) ? d.lead : first;
-  return { d, guess, iss, owner, runs, camp, first, leadId, send: { campaignId: (r.matches || [])[0]?.campaign_id || null, issueId: iss?.id || null, issueVia: !guess ? 'staff' : iss?.id === guess ? 'suggested' : 'changed', leadId, position: d.pos == null ? null : ROW[d.pos] } };
+  // Most new bills have no guess. Then it is whoever runs the coalition whose words it matched, not whoever happens to sort it. With two, the one this person runs: it is their list they are sorting.
+  const hit = (r.matches || []).map(m => camp(m.campaign_id)).filter(Boolean), c0 = hit.find(c => c.owner_id === S.me.id) || hit.find(leadOf) || hit[0], runs = !owner ? leadOf(c0) : null, first = owner || runs || S.me.id, leadId = d.lead && here(d.lead) ? d.lead : first;
+  return { d, guess, iss, owner, runs, camp: c0, first, leadId, send: { campaignId: c0?.id || (r.matches || [])[0]?.campaign_id || null, issueId: iss?.id || null, issueVia: !guess ? 'staff' : iss?.id === guess ? 'suggested' : 'changed', leadId, position: d.pos == null ? null : ROW[d.pos] } };
 }
 const forget = id => picks.delete(String(id));
 const who = id => M.nameOfId(id);
@@ -81,13 +134,15 @@ function guessLine(r) {
 // ---------- the three answers ----------
 const SAY = { watch: 'we monitor it', work: 'on our list', skip: 'not for us' };
 async function choose(id, choice) {
-  const r = rows.find(x => String(x.id) === String(id)); if (!r) return null; const n = keyOf(r);
+  const r = rows.find(x => String(x.id) === String(id)); if (!r) return null; const n = keyOf(r); forgetRead();
+  // Somebody else with this bill on their list may have answered while it was on screen: theirs stands, and their choice of lead is not written over.
+  const [other] = await settled([r.id]); if (other) { forget(r.id); const say = tell(other, n); count(); if (say) APP.say(say); APP.redraw(); return null; }
   const send = choice === 'skip' ? null : { ...chosen(r).send, ...(choice === 'watch' ? { position: 'monitor' } : null) };
   if (!send) await DB.triageSkip(r); else await DB.triageTrackTeam(r, send);
-  done.push({ id: r.id, choice }); forget(r.id); if (DEMO) { store.sorted[r.id] = choice; if (choice !== 'skip') store.added[r.id] = 1; } saveStore(); count();
+  done.push({ id: r.id, choice }); forget(r.id); if (DEMO) { store.sorted[r.id] = choice; store.sortedBy[r.id] = S.me.id; if (choice !== 'skip') store.added[r.id] = 1; } saveStore(); count();
   return { fresh: r.id, bill: n, sorted: true, on: `t:${r.id}`, say: `${n}, ${SAY[choice]}${send ? `. ${send.leadId === S.me.id ? 'You lead' : `${who(send.leadId)} leads`} it` : ''}`, back: async () => {
     if (choice === 'skip') await DB.triageUndo(r); else { const u = await DB.triageTrackTeamUndo(r); if (u && u.undone === false) throw Object.assign(new Error(`${n} has changed since. It stays on the list.`), { plain: true }); }
-    done.splice(done.findIndex(d => d.id === r.id), 1); delete store.sorted[r.id]; delete store.added[r.id]; saveStore(); count(); } };
+    done.splice(done.findIndex(d => d.id === r.id), 1); delete store.sorted[r.id]; delete store.sortedBy[r.id]; delete store.added[r.id]; saveStore(); count(); } };
 }
 
 // ---------- the panel ----------
@@ -96,23 +151,29 @@ const CHOICE = [['watch', 'Monitor it', 'sea', 'no testimony'], ['work', 'Work o
 // and is not said (R-440). A word that is not in the words we have here is said as it is.
 export const mentions = (r, k) => { const t = `${r.title || ''} ${r.description || ''}`, w = k.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), m = new RegExp(`(?<![\\p{L}ʻ’'])${w}[\\p{L}ʻ’']*`, 'iu').exec(t); return m ? (m[0].length === k.trim().length ? k.trim() : m[0].toLowerCase().replace(/[ʻ’']+$/, '')) : t.toLowerCase().includes(k.trim().toLowerCase()) ? '' : k.trim(); };
 // The answers and the count stand on the foot of the leaf at a fixed size; only the words above them change.
-const tally = () => { const e = M.logOf().filter(x => x.sorted && x.fresh).pop(), n = APP.toSort; return `<div class="p-tally">${n ? `<p><strong>${n}</strong> to go</p>` : ''}${e && M.canUndo(e) ? `<p class="p-said">${K.tick(24)}${esc(e.say)}</p><button type="button" class="p-put" ${does('putback', e.n)}>${line('back', 24)}<span>${APP.phone.matches && e.bill ? `Put ${esc(e.bill)} back` : 'Put it back'}</span></button>` : ''}</div>`; };
+// A full list was cut at its newest 400, and this person's own may lie past them: then a count of theirs is what was found, not all there is (R-440).
+const OLDER = 'older ones may follow';
+const tally = () => { const e = M.logOf().filter(x => x.sorted && x.fresh).pop(), n = APP.toSort; return `<div class="p-tally">${n ? `<p><strong>${n}</strong> to go${full ? `, ${OLDER}` : ''}</p>` : ''}${e && M.canUndo(e) ? `<p class="p-said">${K.tick(24)}${esc(e.say)}</p><button type="button" class="p-put" ${does('putback', e.n)}>${line('back', 24)}<span>${APP.phone.matches && e.bill ? `Put ${esc(e.bill)} back` : 'Put it back'}</span></button>` : ''}</div>`; };
 K.place('sort', () => {
+  look();
   // Chosen to work on: its issue, lead and position are asked here. Nothing is saved until the button at the foot.
   const w = K.placing && left().find(x => String(x.id) === String(K.placing)); if (w) return { title: esc(name(w)), tone: 'today', after: K.fit(['t6', 't5b', 't5', 't4'], 3), sub: `<span class="p-when">Not on our list yet, <b class="num">${esc(keyOf(w))}</b></span>`, html: `<div class="p-top">${newAsk(w)}</div><div class="p-foot"><button type="button" class="btn main" ${does('sortnext', w.id)}>${left().length > 1 ? 'Next bill' : 'Done'}${line('next', 28)}</button></div>` };
-  const r = left()[0]; if (!r) { const n = done.length; return { title: reading || (!rows && !failed && may()) ? 'Looking for new bills' : failed ? 'The new bills did not load' : n ? 'All sorted' : 'No new bills to sort', tone: n ? 'leaf' : 'stopped', sub: failed ? 'Close this and open it again in a minute.' : n ? `You sorted ${n}.` : reading ? '' : 'Bills that match our words show up here as they are introduced. For any other bill, search its number and add it.', after: null, html: `<div class="p-top">${tally()}</div>` }; }
+  const r = left()[0]; if (!r) { const n = done.length; return { title: reading || (!rows && !failed && (may() || ledIssue())) ? 'Looking for new bills' : failed ? 'The new bills did not load' : full ? 'Nothing to sort in the newest 400' : n ? 'All sorted' : 'No new bills to sort', tone: n ? 'leaf' : 'stopped', sub: failed ? 'Close this and open it again in a minute.' : full && !reading ? `${n ? `You sorted ${n}. ` : ''}Only the newest 400 bills for each coalition were looked at, so ${OLDER}. For any other bill, search its number and add it.` : n ? `You sorted ${n}.` : reading ? '' : may() ? 'New bills that match your words show up here as they are introduced. For any other bill, search its number and add it.' : 'Each new bill is sorted by whoever leads its issue. For any other bill, search its number and add it.', after: readNews, html: `<div class="p-top">${newsLines()}${tally()}</div>` }; }
   const u = K.readUrl ? K.readUrl(r) : '', why = [...new Set((r.matches || []).flatMap(m => m.terms || []).map(k => mentions(r, k)).filter(Boolean))].slice(0, 3);
   // The Legislature's own words can stop part way: then they end in dots.
   const raw = about(r), all = !raw || /[.!?…]$/.test(raw.trim()) ? raw : `${raw.trim().length > 390 ? raw.trim().replace(/\s+\S*$/, '') : raw.trim()} …`, most = APP.phone.matches ? 190 : 300, brief = cut(all, most), open = fullOf === r.id;
-  return { title: `${esc(name(r))}, <span class="nb">${esc(keyOf(r))}</span>`, tone: 'none', sub: `${esc(open ? all : brief)}${brief !== all ? ` <button type="button" class="p-full" aria-expanded="${open}" ${does('sortfull', r.id)}>${open ? 'Show less' : 'Read all of it'}</button>` : ''}<br><span class="p-facts">${where(r) ? `<span>${esc(where(r))}</span>` : ''}${u ? `<a class="p-go" href="${esc(u)}" target="_blank" rel="noopener"><b>Read the bill</b>${line('next', 20)}<span class="sr">, opens in a new tab</span></a>` : ''}</span>${why.length ? `<br><span class="p-why">Came up because it mentions ${esc(M.list(why))}</span>` : ''}`,
+  return { news: newsLines(), title: `${esc(name(r))}, <span class="nb">${esc(keyOf(r))}</span>`, tone: 'none', sub: `${esc(open ? all : brief)}${brief !== all ? ` <button type="button" class="p-full" aria-expanded="${open}" ${does('sortfull', r.id)}>${open ? 'Show less' : 'Read all of it'}</button>` : ''}<br><span class="p-facts">${where(r) ? `<span>${esc(where(r))}</span>` : ''}${u ? `<a class="p-go" href="${esc(u)}" target="_blank" rel="noopener"><b>Read the bill</b>${line('next', 20)}<span class="sr">, opens in a new tab</span></a>` : ''}</span>${why.length ? `<br><span class="p-why">Came up because it mentions ${esc(M.list(why))}</span>` : ''}`,
     html: `${guessLine(r)}<div class="p-three">${CHOICE.map(([k, t, c, small], i) => `<button type="button" class="${c}${small ? ' p-monitor' : ''}" ${does('sort', r.id, k)}>${small ? `<span><b class="p-big">${t}</b><small>${small}</small></span>` : `<b class="p-big">${t}</b>`}<kbd aria-hidden="true">${i + 1}</kbd></button>`).join('')}</div>${tally()}`,
-    after: el => { K.fit(['t6', 't5b', 't5', 't4'], 3)(el); if (last && last !== r.id && !APP.calm.matches) [$('#leaf-title'), $('.leaf-sub', el)].forEach((x, i) => x && x.animate([{ opacity: 0, transform: `translateX(${cameBack ? -48 : 48}px)` }, { opacity: 1, transform: 'none' }], { duration: 260, delay: i * 40, easing: APP.EASE, fill: 'backwards' })); last = r.id; cameBack = false; } };
+    after: el => { K.fit(['t6', 't5b', 't5', 't4'], 3)(el); readNews(el); if (last && last !== r.id && !APP.calm.matches) [$('#leaf-title'), $('.leaf-sub', el)].forEach((x, i) => x && x.animate([{ opacity: 0, transform: `translateX(${cameBack ? -48 : 48}px)` }, { opacity: 1, transform: 'none' }], { duration: 260, delay: i * 40, easing: APP.EASE, fill: 'backwards' })); last = r.id; cameBack = false; } };
 });
-const redo = (id, f) => { f(pick(id)); APP.redraw(); }, more = () => { if (left().length < 5 && rows && rows.length >= 400) load(); };
+const redo = (id, f) => { f(pick(id)); APP.redraw(); };
+// A full list is read again when few are left, so that older bills come up as room is made: at most once a minute, and at once when none are left. It used to be read after every answer (R-440).
+const more = () => { const n = left().length; if (full && n < 5 && (!n || Date.now() - readAt >= 6e4)) load(); };
 document.addEventListener('change', ev => { const x = ev.target.dataset?.newissue; if (x && ev.target.value) redo(x, d => { d.issue = ev.target.value; d.others = false; }); });
 Object.assign(APP.verbs, {
-  sort: async (id, choice) => { const r = left()[0]; if (!r) return; if (choice === 'work') { K.placing = String(r.id); APP.redraw(); return $('#leaf-title').focus({ preventScroll: true }); } await K.stay(() => choose(id, choice)); more(); },
-  sortnext: async id => { if (!await K.stay(() => choose(id, 'work'))) return; K.placing = null; more(); if (!left().length) return APP.close(); APP.redraw(); $('#leaf-title').focus({ preventScroll: true }); },
+  // The bill that was pressed, not whatever is first by now: a teammate's answer can take one away under the hand.
+  sort: async (id, choice) => { const r = left().find(x => String(x.id) === String(id)); if (!r) return APP.redraw(); if (choice === 'work') { K.placing = String(r.id); APP.redraw(); return $('#leaf-title').focus({ preventScroll: true }); } await K.stay(() => choose(id, choice)); more(); },
+  sortnext: async id => { if (!await K.stay(() => choose(id, 'work'))) { if (gone.has(String(id))) { K.placing = null; APP.redraw(); } return; } K.placing = null; more(); if (!left().length) return APP.close(); APP.redraw(); $('#leaf-title').focus({ preventScroll: true }); },
   newchange: id => redo(id, d => { d.change = !d.change; }), newothers: id => redo(id, d => { d.others = !d.others; }), newpeople: id => redo(id, d => { d.people = !d.people; }),
   newissue: (id, i) => redo(id, d => { d.issue = i || null; d.others = false; }),
   newwho: (id, p) => redo(id, d => { d.lead = p ? M.idOf(p) : undefined; d.people = false; }),
@@ -121,4 +182,14 @@ Object.assign(APP.verbs, {
   putback: async n => { cameBack = true; K.placing = null; await APP.undo(n); $('#leaf-title')?.focus({ preventScroll: true }); },
 });
 // places.js draws these for a bill added from search. They go on KIT, not exports: places.js must run before this file (it makes K.place).
-Object.assign(K, { newAsk, chosen, forgetNew: forget, issueList });
+// Adding a bill from search: if a teammate put it on the list meanwhile, theirs stands. What counts is whether it is on the list now: a bill taken off again keeps its old answer (DB.untrack only
+// un-tracks it), and "not for us" does not stop it either, since whoever searched for the bill means to add it. When it does stop, it is said on screen and the bill is read again, to show as it stands.
+// -> the words for that, or '' when it is not on the list. Not known which: an error, so the press says it did not go through and nothing is saved blind. Once it is on the list, nothing that fails after saves over it.
+const onList = async id => { if (DEMO) return ours({ id }); const { data, error } = await S.supa.from('bills').select('tracked').eq('id', id).maybeSingle(); if (error) throw error; return !!data?.tracked; };
+const taken = async f => {
+  if (!await onList(f.id)) return '';
+  let say = `${keyOf(f)} is on our list already.`;
+  try { const [x] = await settled([f.id]); if (x && x.choice !== 'skip') say = sentence(x, keyOf(f)); } catch (e) { console.warn('who sorted', e?.message || e); }
+  if (!DEMO) await APP.again?.(); return say;
+};
+Object.assign(K, { newAsk, chosen, forgetNew: forget, issueList, taken });

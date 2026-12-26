@@ -179,3 +179,28 @@ main{display:grid;grid-template-rows:minmax(0,1fr);min-height:0}
 .k-diff[aria-pressed=true]{font-weight:700;text-decoration:underline;text-underline-offset:4px;text-decoration-thickness:2px}
 .words del{color:var(--quiet);text-decoration-thickness:2px}.words del+ins{margin-left:.3em}
 .words ins{text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:4px;background:color-mix(in oklab,var(--mate) 38%,#fff);font-weight:600;box-decoration-break:clone;-webkit-box-decoration-break:clone}
+
+/* "I am away until" (R-440, away.js): the box with its two choices, and what says who is away. Targets are 44px (A-04). */
+.nx-awaybox,.nx-awaynote{display:flex;flex-direction:column;align-items:flex-start;gap:12px;margin:0 0 20px;padding:16px;border:2px solid currentColor;border-radius:16px;text-align:left}
+.nx-awaynote>.nx-awaynote,.nx-awaynote .nx-awaybox{border:0;margin:0;padding:0}
+.nx-awaynote:has(>.nx-awaybox){padding:16px}
+.nx-awaybox p,.nx-awaynote p,.nx-awaynote h2,.nx-awaynote ul{margin:0}
+.nx-awaynote h2{font-size:1.1rem}.nx-awaynote ul{padding-left:20px}
+.nx-awaybox label{display:flex;flex-direction:column;gap:6px;align-self:stretch;font-weight:700}
+.nx-awaybox select{min-height:48px;width:100%;font:inherit;font-weight:400;padding:0 12px;border:2px solid currentColor;border-radius:10px;background:#fff;color:#111}
+.nx-awaypre{display:flex;flex-direction:column;gap:6px}.nx-awaypre .soft-say{opacity:.8}
+.nx-awaybox .btn,.nx-awaynote .btn,.nx-awayopen{min-height:44px}
+.nx-awayopen{align-self:flex-start;margin:0 0 20px}
+.nx-awaycancel{min-height:44px;background:none;border:0;padding:0;font:inherit;color:inherit;text-decoration:underline;cursor:pointer}
+.nx-awaysay{margin:4px 0 8px}
+.nx-nobody{margin:8px 0 0;font-weight:700}
+.nx-for{font-weight:700}
+/* in a list of many it is under the time, one short line; where the time runs along one line it follows it */
+#v-next-up .nx-row .by .nx-for{font-size:13px;line-height:17px}
+@container (min-height:130px){#v-next-up .nx-row .by .nx-for{padding-left:6px}#v-next-up .nx-row .by .nx-for::before{content:"· "}}
+@media (min-width:1000px) and (max-width:1199px){#v-next-up .nx-row .by .nx-for{padding-left:6px}#v-next-up .nx-row .by .nx-for::before{content:"· "}}
+/* the open job: the line for whom is one more over "Also waiting", which then ran into the clock */
+@media (min-width:1000px){#v-next-up .open:has(.head .nx-for):has(.nx-mates) .doing{padding-top:52px}}
+#v-next-up .nx-awaynotes{order:0;overflow-y:auto;flex:0 1 auto;min-height:0;max-height:55%}
+#v-next-up .nx-awaynotes:empty{display:none}
+@media (max-width:999px){#v-next-up .nx-awaynotes{max-height:none;padding:0 20px;flex:none}}

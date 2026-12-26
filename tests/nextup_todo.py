@@ -157,6 +157,46 @@ def late(p, who, how, size=LAPTOP, at=''):
 ROW = "async id => { const { S } = await import('/staff6/data.js'), d = Object.values(S.drafts).flat().find(d => d.id === id), n = x => S.advocates.find(a => a.id === x)?.initials || null; return [d.status, n(d.approved_by), n(d.second_approved_by), n(d.filed_by)]; }"
 def kinds_of(t, p='M.me()'): return t.js(f"return M.mine({p}).flatMap(j => [j, ...(j.more||[])]).filter(j => j.id === '{t.id}').map(j => j.kind)")
 
+def as_(t, who):
+    """the same tab, somebody else: what was done stays"""
+    t.pg.goto(f'{BASE}/nextup.html?demo=1&as={who}', wait_until='load', timeout=30000); t.pg.wait_for_function("document.documentElement.dataset.ready === '1'", timeout=30000); t.pg.wait_for_timeout(900)
+PICK_ONE = """async () => { const { S } = await import('/staff6/data.js'), M = window.__nextup.M, j = M.state().jobs.find(j => j.bill === 'HB 1573' && j.d && !j.done);
+    Object.assign(j.d, { status: 'review', approved_by: null, approved_at: null, first_for_bill: null }); S.drafts[j.d.bill_id] = [j.d];      // waiting for its first approval, two days ahead: the bill's first testimony, which otherwise needs two looks
+    return [j.id, S.advocates.find(a => a.id === j.d.submitted_by).initials]; }"""
+ACT = "async a => { const A = await import('/nextup/act.js'); await window.__nextup.APP.change(() => A[a[0]](...a.slice(1))); }"
+def asked_back(p, second=False):
+    """Kris (or, at the second look, Jaylen) sends it back; the writer sends the fixed version. -> the page as the writer, and who wrote it"""
+    t = Practice(p, 'KR'); t.id, w = t.pg.evaluate(PICK_ONE)
+    if second: t.pg.evaluate(ACT, ['finish', t.id]); t.pg.wait_for_timeout(600); as_(t, 'JN')
+    t.pg.evaluate(ACT, ['askChange', t.id, None, 'Add how many students this is.']); t.pg.wait_for_timeout(600); as_(t, w); return t, w
+
+@test
+def asked_once(p):
+    """R-440 (Nate, 26 Dec): a chair already asked is nobody's job again, so Help does not promise it, and a finished ask keeps its time"""
+    t = Practice(p, 'KV'); t.pg.evaluate("window.__nextup.APP.leaf('help', 'how:3')"); t.pg.wait_for_timeout(700); s = t.pg.locator('#leaf').text_content()
+    ok('comes once' not in s and 'does not ask you to ask them again' in s, 'Help: asking again is not promised', s[:300])
+    at = t.js("return M.state().jobs.filter(j => j.done && /^(ask|vote)$/.test(j.kind)).map(j => [j.bill, j.done, j.at ?? null])"); ok(at and all(x[2] for x in at), 'a finished ask says when it was asked', at); t.done('asked once')
+
+@test
+def asker_finishes(p):
+    """R-440 (Nate, 26 Dec): the fixed version goes to whoever asked for the change, and their one Approve finishes it, with no second look on top"""
+    for second, who, other in ((False, 'KR', 'JN'), (True, 'JN', 'KR')):
+        t, w = asked_back(p, second); name = {'KR': 'Kris', 'JN': 'Jaylen'}[who]
+        to = t.js(f"return M.approver(M.state().jobs.find(j => j.id === '{t.id}'))"); ok(to == name, f'{who} asked: it is sent back to {name}', to)
+        t.pg.evaluate(ACT, ['finish', t.id]); t.pg.wait_for_timeout(600); as_(t, who); ok(kinds_of(t) == ['approve'], f'{who} asked: it is on their list to approve', kinds_of(t))
+        ok(kinds_of(t, "'%s'" % {'KR': 'Kris', 'JN': 'Jaylen'}[other]) == [], f'{who} asked: and on nobody else’s', kinds_of(t, "'%s'" % {'KR': 'Kris', 'JN': 'Jaylen'}[other]))
+        t.go('next-up', t.id); s = t.text('#v-next-up .open'); ok('You asked for a change, so your approval finishes it' in s and 'looks at it after you' not in s, f'{who} asked: before the press it says so', s[:500])
+        t.press('#v-next-up .open [data-do=main]', 1500); r = t.pg.evaluate(ROW, t.id); ok(r[0] == 'approved' and r[1] == who, f'{who} asked: one press, and it is ready to file', r)
+        r = t.pg.evaluate("id => import('/staff6/data.js').then(({ S }) => Object.values(S.drafts).flat().filter(d => d.status === 'approved' && d.approved_at).map(d => [d.asked_by ?? null, !!d.asked_second]))", t.id); ok(r and all(x == [None, False] for x in r), f'{who} asked: once approved, nobody is kept as having asked', r)
+        t.pg.evaluate("() => window.__nextup.APP.undo(window.__nextup.M.logOf().at(-1).n)"); t.pg.wait_for_timeout(900); ok(kinds_of(t) == ['approve'], f'{who} asked: Undo puts it back on their list', kinds_of(t))
+        t.done(f'asker finishes, {who}')
+
+@test
+def asker_does_not_come(p):
+    """whoever else may approve can still do it, the usual way: the first testimony on a bill still gets its second look"""
+    t, w = asked_back(p, True); t.pg.evaluate(ACT, ['finish', t.id]); t.pg.wait_for_timeout(600); as_(t, 'KR'); t.pg.evaluate(ACT, ['finish', t.id]); t.pg.wait_for_timeout(600); r = t.pg.evaluate(ROW, t.id)
+    ok(r[:2] == ['second_review', 'KR'], 'Kris approves it while Jaylen is out: the usual two looks', r); t.done('asker does not come')
+
 @test
 def one_approval_given(p):
     """approved within the hours: it goes straight to whoever files it, Jaylen and Jess are not asked, and the page says why before and after the press"""
@@ -200,7 +240,7 @@ def one_approval_off(p):
     t = Practice(p, 'KV'); ok(t.js("return M.state().jobs.some(j => j.one)") is False, 'the plain practice day has no such testimony until somebody approves one'); t.done('plain')
 
 # ---------- the live path ----------
-def mine(t): return t.pg.evaluate("window.__nextup.M.mine(window.__nextup.M.me()).flatMap(j => [j, ...(j.more||[])]).map(j => ({id:j.id, kind:j.kind, bill:j.bill, again:!!j.again, ids:j.ids.length, title:window.__nextup.M.kind(j).title}))")
+def mine(t): return t.pg.evaluate("window.__nextup.M.mine(window.__nextup.M.me()).flatMap(j => [j, ...(j.more||[])]).map(j => ({id:j.id, kind:j.kind, bill:j.bill, ids:j.ids.length, title:window.__nextup.M.kind(j).title}))")
 def asked(rec, b, when, answer='asked'):
     code = 'HOU'; chair = next(m for m in rec.data['committee_members'] if m['committee'] == code and m['role'] == 'chair')
     rec.data.setdefault('legislator_notes', []).append({'id': str(uuid.uuid4()), 'legislator_id': chair['legislator_id'], 'bill_id': b['id'], 'advocate_id': rec.me['id'], 'body': 'Asked for a hearing', 'answer': answer, 'committee': code, 'created_at': when})
@@ -291,6 +331,7 @@ def one_line(p):
 
 @test
 def comes_back(p):
+    """nothing brings an ask back (Nate, 26 Dec: a chair who was asked is not asked again by Next Up)"""
     def setup(answer, when):
         def f(rec):
             quiet(rec); rec.data['session_calendar'] = [c for c in rec.data['session_calendar'] if c['session_year'] != 2027]
@@ -299,11 +340,34 @@ def comes_back(p):
     day = lambda d: datetime.datetime(2026, 3, d, 19, 0)
     for answer in ('asked', 'left_message', 'will_schedule', 'said_no'):
         t = Page(p, setup=setup(answer, '2026-03-02T19:00:00Z'), on=day(16)); ok(not about(mine(t)), f'{answer}: asked, and quiet a week before the last day', about(mine(t))); t.b.close()
-        t = Page(p, setup=setup(answer, '2026-03-02T19:00:00Z'), on=day(19)); l = about(mine(t))
-        if answer == 'said_no': ok(not l, 'a refusal never comes back', l)
-        else: ok(len(l) == 1 and l[0]['again'] and l[0]['title'].endswith(' again'), f'{answer}: two working days before, it comes back', l)
-        t.b.close()
-    t = Page(p, setup=setup('asked', '2026-03-19T18:00:00Z'), on=day(20)); ok(not about(mine(t)), 'asked again, it has ended: it comes back once', about(mine(t))); t.done('comes back')
+        t = Page(p, setup=setup(answer, '2026-03-02T19:00:00Z'), on=day(19)); l = about(mine(t)); ok(not l, f'{answer}: two working days before the last day, still not asked again', l); t.done(f'comes back, {answer}')
+
+@test
+def working_days(p):
+    """our own times never fall on a weekend or a holiday (Nate, 26 Dec): they move back to the last working day, the page says why, the Capitol's deadline stays, and nobody is late for what was posted too late"""
+    z = lambda m, d, h, mi=0: f'2026-{m:02d}-{d:02d}T{h:02d}:{mi:02d}:00Z'
+    def setup(deadline, posted):
+        def f(rec):
+            quiet(rec); rec.data['session_calendar'] = [c for c in rec.data['session_calendar'] if c['session_year'] != 2027]
+            b = fresh(rec); lead(rec, b, rec.me['id']); rec.data['hearings'][:] = [h for h in rec.data['hearings'] if h['bill_id'] != b['id']]; rec.data['testimony_drafts'][:] = [d for d in rec.data['testimony_drafts'] if d['bill_id'] != b['id']]
+            h = hearing(rec, b, committee=b['committee']); h.update(testimony_deadline=deadline, scheduled_at=(datetime.datetime.strptime(deadline, '%Y-%m-%dT%H:%M:%SZ') + datetime.timedelta(days=1)).strftime('%Y-%m-%dT%H:%M:%SZ'), notice_posted_at=posted); return b
+        return f
+    J = """n => { const M = window.__nextup.M, j = M.jobsFor(n).find(j => j.kind === 'write'), d = M.due(j), at = t => M.date(t) + ' ' + M.time(t); return [at(d.t), d.whose, at(j.cap), !!j.behind, M.movedSays(j), j.missed == null ? '' : at(j.missed)]; }"""
+    on = lambda d, m=2: datetime.datetime(2026, m, d, 19, 0)      # 9:00 AM in Hawaii
+    def go(deadline, posted, when):
+        t = Page(p, setup=setup(deadline, posted), on=when); n = t.pg.evaluate('id => window.__nextup.M.state().byId.get(id).number', t.x['id']); return t, t.pg.evaluate(J, n), t.text('#v-next-up')
+    # Presidents' Day, Monday 16 February; the Capitol closes Tuesday 9:30 AM
+    t, j, s = go(z(2, 17, 19, 30), z(2, 11, 20), on(12)); ok(j[:3] == ['Fri 13 Feb 4:00 PM', 'team', 'Tue 17 Feb 9:30 AM'] and not j[3], 'holiday: to send it on the Friday before, the Capitol’s deadline as it was', j); ok('Friday, because Monday is a holiday' in s and 'Tue' in s, 'holiday: the front page says why', s[:600]); t.done('holiday')
+    t, j, s = go(z(2, 17, 19, 30), z(2, 14, 18), on(14)); ok(j[1] == 'capitol' and not j[3] and 'so nobody is late' in j[4] and 'so nobody is late' in s and 'Late.' not in s, 'posted on Saturday, after Friday’s time: nobody is late, and the page says so', [j, s[:600]]); print('   ', j[4]); t.done('posted too late')
+    t, j, s = go(z(2, 17, 19, 30), z(2, 11, 20), on(14)); ok(j[3] and j[5] == 'Fri 13 Feb 4:00 PM', 'posted in good time and Friday has gone by: it was due Friday', j); t.done('missed Friday')
+    # posted Friday at 5 PM and sent on Saturday morning: the writer was told nobody is late, so whoever approves is not behind either
+    def sent(rec):
+        b = setup(z(2, 17, 19, 30), z(2, 14, 3))(rec); draft(rec, b, rec.data['hearings'][-1], 'review', submitted_by=rec.me['id'], submitted_at=z(2, 14, 18)); return b
+    t = Page(p, setup=sent, on=on(14)); r = t.pg.evaluate("id => { const M = window.__nextup.M, n = M.state().byId.get(id).number, j = M.jobsFor(n).find(j => j.kind === 'approve'); return [!!j.behind, M.movedSays(j)]; }", t.x['id']); ok(r[0] is False and 'so nobody is late' in r[1], 'posted Friday evening: the approver is not behind either', r); t.done('posted too late, sent')
+    # a weekend with no holiday: the Capitol closes Monday 9 March at 9:30 AM
+    t, j, s = go(z(3, 9, 19, 30), z(3, 2, 20), on(4, 3)); ok(j[:3] == ['Fri 6 March 4:00 PM', 'team', 'Mon 9 March 9:30 AM'] and 'our last working day before the weekend' in s, 'weekend: Friday, and said', [j, s[:600]]); t.done('weekend')
+    # a plain week is as it was
+    t, j, s = go(z(3, 12, 19, 30), z(3, 2, 20), on(4, 3)); ok(j[:2] == ['Wed 11 March 4:00 PM', 'team'] and j[4] == '', 'a working day is left alone', j); t.done('working day')
 
 @test
 def vote_next_morning(p):
@@ -399,7 +463,7 @@ def new_bills_say_when(p):
     was = RPC['triage_queue']; i = str(uuid.uuid4())
     try:
         RPC['triage_queue'] = lambda body, rec: [{'id': i, 'bill_number': 'HB9001', 'chamber': 'house', 'title': 'RELATING TO HEALTH.', 'description': 'Health.', 'introduced_at': None, 'companions': [], 'matches': ['health'], 'lookalike': None}]
-        def setup(rec): quiet(rec); rec.data['session_calendar'] = [c for c in rec.data['session_calendar'] if c['session_year'] != 2027]; hearing(rec, {'id': i}, days=2)
+        def setup(rec): quiet(rec); rec.me['can_approve'] = True; rec.data['session_calendar'] = [c for c in rec.data['session_calendar'] if c['session_year'] != 2027]; hearing(rec, {'id': i}, days=2)      # it matches no issue's lead: the approver's to sort (R-440)
         t = Page(p, setup=setup, on=datetime.datetime(2026, 3, 16, 19, 0)); rec_h = t.rec.data['hearings'][-1]; rec_h['scheduled_at'] = '2026-03-18T19:00:00Z'; t.pg.reload(); t.pg.wait_for_function("document.documentElement.dataset.ready === '1'"); t.pg.wait_for_timeout(1800); s = t.text('#v-next-up .foot'); ok('1 new bill to sort' in s and 'first hearing Wed 18 March' in s, 'the date of the first hearing stands beside them', s); t.done('new bills')
     finally: RPC['triage_queue'] = was
 

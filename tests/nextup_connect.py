@@ -101,6 +101,25 @@ def begun_at_the_same_moment(p):
 def begin_fails(p):
     t = P(p, shared); b, d = t.x; t.breaks('rpc/set_letter_holder*', 'POST'); write(t); ok(not d.get('held_by') and 'Kevin can do it too' in t.text() and t.said() and 'with you now' not in t.said(), 'begin fails: said, and it is still with both', [t.said(), t.text()[:200]]); print('   ', t.said()); t.done('begin fails', ('500', 'no answer'))
 @test
+def work_goes_away(p):
+    """Nate, 26 Dec: say when work goes away. One line, once: a teammate has your testimony, its hearing is called off, its bill is put on hold. Not what you handed over yourself"""
+    def on(pg):
+        pg.context.route('**/nextup/soon.js', lambda r: r.fulfill(status=200, content_type='text/javascript', body='export const soon = { path: false, order: false, since: true, hearing: false };'))
+        # a visit four hours later: written before the page's own code reads it, after the old page has said its goodbye
+        pg.add_init_script("if (sessionStorage.getItem('later')) { sessionStorage.removeItem('later'); for (const k of Object.keys(localStorage)) if (k.startsWith('nextup:since:')) { const v = JSON.parse(localStorage.getItem(k)); v.seen -= 4 * 36e5; localStorage.setItem(k, JSON.stringify(v)); } }")
+    def later(t): t.js("() => sessionStorage.setItem('later', '1')"); t.reload(); t.pg.wait_for_timeout(600)
+    def news(t): t.js("() => window.__nextup.APP.leaf('since')"); t.pg.wait_for_timeout(600); return t.text('#leaf')
+    t = P(p, shared, before=on); b, d = t.x; d.update(held_by=None); d.update(held_by=by(t.rec, 'KV')['id'], held_at=after(seconds=-1)); later(t); s = news(t); box = t.text('.nx-since')
+    ok('Now with Kevin' in s and 'testimony, which was yours to write' in s and 'Kevin' in box, 'taken over: who and what, on Next Up and in the list', [box, s[:400]]); ok(s.count('Now with Kevin') == 1, 'and on one line', s[:400]); later(t); ok('Now with Kevin' not in news(t), 'told once', t.text('#leaf')[:300]); t.done('taken over')
+    def holder(rec): b = fresh(rec); quiet(rec); lead(rec, b, by(rec, 'KV')['id']); h = hearing(rec, b, days=4); return b, h, draft(rec, b, h, held_by=rec.me['id'], held_at=after(hours=-2))
+    t = P(p, holder, before=on); b, h, d = t.x; h['status'] = 'cancelled'; later(t); s = news(t)
+    ok('Hearing called off' in s and 'You had testimony to write for it' in s and s.count('Hearing called off') == 1, 'called off: said to whoever had the testimony, though they do not lead the bill', s[:400]); later(t); ok('You had testimony' not in news(t), 'called off: once', t.text('#leaf')[:300]); t.done('called off')
+    t = P(p, shared, before=on); b, d = t.x; t.pg.locator('#v-next-up .open [data-do=nx-give]').click(); t.pg.wait_for_timeout(400); t.pg.locator('#v-next-up .open [data-do=give]', has_text='Patti').first.click(); t.pg.wait_for_timeout(1300); later(t); s = news(t)
+    ok(d['held_by'] == by(t.rec, 'PH')['id'] and 'Now with' not in s and 'your testimony' not in t.text('.nx-since'), 'given by me: not told to me as news', s[:300]); t.done('given')
+    def held(rec): b, d = shared(rec); return b, d, next(h for h in rec.data['hearings'] if h['id'] == d['hearing_id'])
+    t = P(p, held, before=on); b, d, h = t.x; h.update(scheduled_at=after(hours=-20), testimony_deadline=after(hours=-44)); t.rec.data['activity_log'].append({'id': 990001, 'bill_id': b['id'], 'title': 'The committee on HLT recommend that the measure be deferred.', 'occurred_at': after(hours=-19), 'source': 'capitol'}); later(t); s = news(t)
+    ok('On hold' in s and 'You had work on it, and there is nothing more to do now' in s and s.count('On hold') == 1, 'put on hold: said on the line that says so', s[:400]); t.done('on hold')
+@test
 def given_to_a_person(p):
     t = P(p, shared); b, d = t.x; pt = by(t.rec, 'PH')['id']; t.pg.locator('#v-next-up .open [data-do=nx-give]').click(); t.pg.wait_for_timeout(400); t.pg.locator('#v-next-up .open [data-do=give]', has_text='Patti').first.click(); t.pg.wait_for_timeout(1300)
     ok(d['held_by'] == pt and not t.rec.writes_to('bill_assignments') and 'given to Patti' in t.said(), 'give: the testimony is with Patti, and the bill keeps its leads', [t.said(), t.holds()]); print('   ', t.said()); ok(not [j for j in t.jobs() if j.startswith(key(b))], 'give: off my list', t.jobs()); t.reload(); t.leaf(b); ok('Patti' in t.text('#leaf .p-move'), 'give: the bill says who has it, after a reload', t.text('#leaf .p-move')); t.done('give')
@@ -166,28 +185,35 @@ def promised_to_a_teammate(p):
 
 @test
 def promise_not_kept(p):
-    """the day a chair named is here and no hearing is posted: asking again is a job, that morning; until then it is not, and once asked that day it is not"""
-    def told(day, ago=2):
+    """a chair who was asked is never asked again by Next Up (Nate, 26 Dec): not on or after the day they named, not near the last day. The bill says so as a fact, and a person may still choose to write"""
+    def told(day, ago=2, word='will_schedule'):
         def f(rec, who=None):
             b = march_ask(rec)
-            for n in rec.data['legislator_notes']: n.update(answer='will_schedule', promised_on=(MARCH + datetime.timedelta(days=day)).strftime('%Y-%m-%d'), created_at=ISO(MARCH - datetime.timedelta(days=ago)))
+            for n in rec.data['legislator_notes']: n.update(answer=word, promised_on=(MARCH + datetime.timedelta(days=day)).strftime('%Y-%m-%d') if word == 'will_schedule' else None, created_at=ISO(MARCH - datetime.timedelta(days=ago)))
             return b
         return f
-    J = "n => { const M = window.__nextup.M, j = M.jobsFor(n).find(j => /^(ask|vote)$/.test(j.kind)); return j && [M.titleOf(j), M.lastSaid(j)]; }"
-    t = P(p, told(0), march=True); j = t.js(J, 'HB 756'); ok(j and j[0].endswith('again') and 'it would be today. No hearing is posted' in j[1], 'promised for today, nothing posted: ask again, and it says why', j); print('   ', j); t.done('promise not kept')
-    t = P(p, told(-1), march=True); j = t.js(J, 'HB 756'); ok(j and 'today' not in j[1] and 'it would be' in j[1], 'promised for yesterday: the same, with the day', j); ok(t.js('n => window.__nextup.M.answer(n).promised', 'HB 756').startswith('Hearing was promised for'), 'and the bill says it was promised')
-    t = P(p, told(1), march=True); j = t.js(J, 'HB 756'); ok(not j and t.js('n => !!window.__nextup.M.bill(n).promised', 'HB 756'), 'promised for tomorrow: not a job yet', j)
-    # the promise was kept: the hearing was held on Friday and no vote is recorded, so the vote is asked for, and nobody says that no hearing was posted
+    J = "n => { const M = window.__nextup.M, j = M.jobsFor(n).find(j => /^(ask|vote)$/.test(j.kind) && !j.done); return j ? M.titleOf(j) : null; }"
+    AGAIN = '#leaf a.p-quiet:has-text("again")'
+    t = P(p, told(0), march=True); ok(t.js(J, 'HB 756') is None, 'promised for today, nothing posted: still not a job', t.js(J, 'HB 756')); t.done('promised today')
+    t = P(p, told(-1), march=True); b = t.x; ok(t.js(J, 'HB 756') is None and t.js('n => window.__nextup.M.answer(n).promised', 'HB 756').startswith('Hearing was promised for'), 'promised for yesterday: no job, and the bill says it was promised'); t.leaf(b); s = t.text('#leaf'); ok('promised a hearing for' in s and 'You heard it' in s and 'That day passed with no hearing posted' in s and 'Ask Chairs' not in s, 'and the day that went by is said as a fact', s[:600])
+    a = t.pg.locator(AGAIN); h = a.first.get_attribute('href') if a.count() else ''; ok('following%20up' in h and 'hearing' in h, 'a person can still choose to write to them again, with the words ready', [a.count(), h[:200]]); t.done('promise not kept')
+    # two working days before the last day and after, asked and no answer: nothing comes back
+    t = P(p, told(0, 9, 'asked'), march=True); l = t.js("() => window.__nextup.M.state().jobs.filter(j => !j.done && (j.kind === 'ask' || j.kind === 'vote') && j.b.asked).length"); ok(t.js(J, 'HB 756') is None and l == 0, 'asked long ago and no answer: not asked again', l); t.done('asked long ago')
+    # one chair of two asked: only the other is named and written to
+    def half(rec, who=None):
+        b = told(0, 2, 'asked')(rec); rec.data['legislator_notes'] = [n for n in rec.data['legislator_notes'] if n['id'] == 'ask-CPN']; return b
+    t = P(p, half, march=True); s = t.js("n => { const M = window.__nextup.M, j = M.jobsFor(n).find(j => j.kind === 'ask' && !j.done), ch = M.chairsOf(j.b).map(x => M.legislator(x)), a = j.b.ask; return [M.titleOf(j), ch.filter(l => !a.missing.includes(l.id)).map(l => l.last), ch.filter(l => a.missing.includes(l.id)).map(l => l.last), M.mail(j)[0], M.raise(ch.find(l => !a.missing.includes(l.id)).id).asks.filter(x => x.bill === j.b).map(x => x.done)]; }", 'HB 756')
+    ok(s[1][0] not in s[0] and s[2][0] in s[0] and s[1][0] not in s[3] and s[4] == ['asked'], 'one chair of two asked: the job, the email and the chair\'s own page name only who was not', s); print('   ', s); t.done('one of two asked')
+    # the promise was kept: the hearing was held on Friday and no vote is recorded, so the vote is asked for, and that is a first ask of another step
     def held(rec, who=None):
         b = told(-3, 5)(rec); h = dict(next(h for h in rec.data['hearings'] if h.get('committee'))); h.update(id='held-756', bill_id=b['id'], committee='CPN/HHS', scheduled_at=ISO(MARCH - datetime.timedelta(days=3)), status='scheduled', description='', testimony_deadline=None); rec.data['hearings'] = [x for x in rec.data['hearings'] if x['bill_id'] != b['id']] + [h]; return b
-    t = P(p, held, march=True); s = t.js("n => { const M = window.__nextup.M, b = M.bill(n); return [!!b.heard, b.promised, M.jobsFor(n).map(j => [j.kind, M.titleOf(j), M.lastSaid(j)])]; }", 'HB 756'); ok(s[0] and not s[1] and s[2] and s[2][0][0] == 'vote' and 'for a vote' in s[2][0][1] and not s[2][0][2], 'the promise was kept and the hearing held: now the vote is asked for', s); print('   ', s)
+    t = P(p, held, march=True); s = t.js("n => { const M = window.__nextup.M, b = M.bill(n); return [!!b.heard, b.promised, M.jobsFor(n).map(j => [j.kind, M.titleOf(j)])]; }", 'HB 756'); ok(s[0] and not s[1] and s[2] and s[2][0][0] == 'vote' and 'for a vote' in s[2][0][1], 'the promise was kept and the hearing held: now the vote is asked for', s); print('   ', s); t.done('held')
     def one(rec, who=None):
         b = held(rec); rec.data['legislator_notes'].append(dict(rec.data['legislator_notes'][0], id='vote-CPN', created_at=ISO(MARCH - datetime.timedelta(days=2)), promised_on=None)); return b
-    t = P(p, one, march=True); s = t.js("n => { const M = window.__nextup.M, b = M.bill(n); return [b.promised, b.ask && b.ask.partial, M.jobsFor(n).map(j => j.kind)]; }", 'HB 756'); ok(s == [False, True, ['vote']], 'two chairs, and after the hearing only one has promised the vote: the other is still to ask', s)
+    t = P(p, one, march=True); s = t.js("n => { const M = window.__nextup.M, b = M.bill(n); return [b.promised, b.ask && b.ask.partial, M.jobsFor(n).map(j => j.kind)]; }", 'HB 756'); ok(s == [False, True, ['vote']], 'two chairs, and after the hearing only one has promised the vote: the other is still to ask', s); t.done('held, one')
     def asked(rec, who=None):
         b = held(rec); [n.update(answer='asked', promised_on=None) for n in rec.data['legislator_notes']]; return b
-    t = P(p, asked, march=True); j = t.js(J, 'HB 756'); ok(j and 'for a vote' in j[0], 'asked for a hearing, no answer, and it was held: the vote is asked for too', j)
-    t = P(p, told(0, 0), march=True); j = t.js(J, 'HB 756'); ok(not j, 'told today that it is today: not asked again the same day', j)
+    t = P(p, asked, march=True); j = t.js(J, 'HB 756'); ok(j and 'for a vote' in j, 'asked for a hearing, no answer, and it was held: the vote is asked for too', j); t.done('held, asked')
 @test
 def note_box_after_an_answer(p):
     """a chair who has answered is not asked again in the note box, or a day they named would be lost; the other chair still is"""
@@ -210,8 +236,9 @@ def let_go(p):
     ok(d['held_by'] is None and 'whoever opens it first, you or Kevin' in t.said() and 'Kevin can do it too' in t.text(), 'let go: it is with both leads again', [t.said(), t.holds(), t.text()[:300]]); print('   ', t.said()); t.press(UNDO, 1200); ok(d['held_by'] == me, 'let go: Undo', [t.said(), t.holds()])
     names(t, ('nx-letgo', '')).click(); t.pg.wait_for_timeout(1200); d.update(held_by=kv, held_at=after(seconds=-1)); t.press(UNDO, 1200); ok(d['held_by'] == kv and 'Kevin has it since' in t.said(), 'let go: Kevin opened it since, so Undo leaves it', t.said()); t.done('let go')
     def mine(rec): quiet(rec); plain(rec); b = fresh(rec); lead(rec, b, by(rec, 'KV')['id']); return b, draft(rec, b, hearing(rec, b, days=2), held_by=rec.me['id'], held_at=after(hours=-2))
-    t = P(p, mine); b, d = t.x; l = names(t, ('nx-letgo', '')); ok(l.inner_text() == 'Give it back to Kevin', 'let go: given to somebody who does not lead the bill', l.inner_text()); l.click(); t.pg.wait_for_timeout(1300); ok(d['held_by'] is None and 'is back with Kevin' in t.said() and not [j for j in t.jobs() if j.startswith(key(b))], 'let go: back with Kevin, and off my list', [t.said(), t.jobs()]); print('   ', t.said()); t.done('let go, not a lead')
-    t = P(p, mine); b, d = t.x; l = names(t, ('nx-letgo', '')); t.breaks('rpc/set_letter_holder*', 'POST'); l.click(); t.pg.wait_for_timeout(1300); ok(d['held_by'] == t.rec.me['id'] and [j for j in t.jobs() if j.startswith(key(b))] and 'back with' not in t.said(), 'let go fails: it is still with me, and the line says so', [t.said(), t.jobs()]); t.done('let go fails', ('500', 'no answer'))
+    t = P(p, mine); b, d = t.x; l = names(t, ('nx-letgo', '')); ok(l.inner_text() == 'Give it back to Kevin', 'let go: given to somebody who does not lead the bill', l.inner_text()); t.pg.wait_for_timeout(1700); l.click();      # it opens under the finger: sooner than two seconds, that press is held (late press)
+    t.pg.wait_for_timeout(1300); ok(d['held_by'] is None and 'is back with Kevin' in t.said() and not [j for j in t.jobs() if j.startswith(key(b))], 'let go: back with Kevin, and off my list', [t.said(), t.jobs()]); print('   ', t.said()); t.done('let go, not a lead')
+    t = P(p, mine); b, d = t.x; l = names(t, ('nx-letgo', '')); t.breaks('rpc/set_letter_holder*', 'POST'); t.pg.wait_for_timeout(1700); l.click(); t.pg.wait_for_timeout(1300); ok(d['held_by'] == t.rec.me['id'] and [j for j in t.jobs() if j.startswith(key(b))] and 'back with' not in t.said(), 'let go fails: it is still with me, and the line says so', [t.said(), t.jobs()]); t.done('let go fails', ('500', 'no answer'))
 @test
 def admins_bill_taken(p):
     """an admin who is away had opened it: whoever takes the bill over has the testimony too"""
@@ -252,7 +279,186 @@ def opens_without_the_whole_log(p):
     ok(len(seen) == 1 and new(seen[0]), 'opening: the log is asked for from now on, not from the start', seen); ok(not t.js("async () => (await import('/staff6/data.js')).S.loadFailed.length") and 'could not be read' not in t.pg.inner_text('body'), 'opening: nothing is said to be missing', t.pg.inner_text('body')[:300])
     t.js("async () => { await (await import('/nextup/live.js')).again(); }"); ok(len(seen) == 2 and new(seen[1]), 'read again: the same', seen); t.done('opening')
 
-GROUPS = [['leads_together', 'lead_swapped', 'lead_save_fails'], ['lead_somebody_first', 'bill_handed_over', 'begun_is_mine', 'begun_undone'], ['begun_by_somebody_first', 'begun_at_the_same_moment', 'begin_fails', 'given_to_a_person'], ['with_who_holds_it', 'alerts_only_mine', 'note_with_a_teammate'], ['note_somebody_first', 'promised_day', 'promised_to_a_teammate'], ['note_box_after_an_answer', 'team_names_as_before', 'promise_not_kept', 'opens_without_the_whole_log'], ['let_go', 'admins_bill_taken', 'who_came_off'], ['sent_back_and_given', 'not_an_admin', 'sent_while_open']]
+# ---------- what was switched on for the team on 26 Dec 2026 (nextup/soon.js, R-440): since your last visit, the hearing's own page, the bill's line and its page's order ----------
+LAPTOP, PHONE = (1440, 900), (390, 844)
+HOLD = 'The committee on HLT deferred the measure.'
+def line_of(rec, b, title, **when): rec.data['activity_log'].append({'id': 900000 + len(rec.data['activity_log']), 'bill_id': b['id'], 'title': title, 'details': None, 'type': 'status', 'source': 'auto', 'advocate_id': None, 'occurred_at': after(**when), 'created_at': after(**when)})
+def mine_quiet(rec):
+    """one bill of mine, nothing on the calendar, and one line of the Capitol's from two days ago"""
+    quiet(rec); b = fresh(rec); lead(rec, b, rec.me['id']); rec.data['activity_log'][:] = [r for r in rec.data['activity_log'] if r['bill_id'] != b['id']]; line_of(rec, b, HOLD, days=-2); return b
+def kept(t): return t.js("() => { const k = Object.keys(localStorage).find(k => k.startsWith('nextup:since:')); return k ? JSON.parse(localStorage.getItem(k)) : null; }")
+def come_back(t, hours=5, began=None):
+    """leave the page, let time pass on the device's own record, and open it again: a second visit as the device sees one"""
+    t.pg.goto(L.BASE + '/nextup/since.css'); t.js("([h, b]) => { const k = Object.keys(localStorage).find(k => k.startsWith('nextup:since:')), v = JSON.parse(localStorage.getItem(k)); v.seen = Date.now() - h * 36e5; if (b) v.from = Date.now() - b * 36e5; localStorage.setItem(k, JSON.stringify(v)); }", [hours, began])
+    t.pg.goto(L.BASE + '/nextup.html'); t.pg.wait_for_function("document.documentElement.dataset.ready === '1'", timeout=20000); t.pg.wait_for_timeout(1500)
+news = lambda t: t.js("() => { const s = document.querySelector('.nx-since .sn'); return s ? s.getAttribute('aria-label') + ': ' + s.textContent.replace(/\\s+/g, ' ') : ''; }")
+def panel(t): t.js("() => window.__nextup.APP.leaf('since')"); t.pg.wait_for_timeout(600); return t.text('#leaf')
+def wide(t): return t.js("() => document.documentElement.scrollWidth - innerWidth")
+
+@test
+def since_second_visit(p):
+    for w, h in (LAPTOP, PHONE):
+        t = P(p, mine_quiet, w=w, h=h); b = t.x; v = kept(t)
+        ok(not news(t) and v and v.get('based'), f'since {w}: the first visit says nothing, and marks what was there', [news(t), v and list(v)])
+        line_of(t.rec, b, 'The committee on HLT recommend(s) that the measure be PASSED, unamended. The votes were as follows: 5 Aye(s): a; 0 No(es): none.', minutes=-1); come_back(t)
+        s = news(t); ok('Passed' in s and 'On hold' not in s, f'since {w}: the second says what came in between, and not what was there before', s); ok(wide(t) <= 0, f'since {w}: nothing sideways', wide(t))
+        r = panel(t); ok('Passed' in r and '1 thing on your bills' in r and 'On hold' not in r, f'since {w}: the panel lists it', r[:300])
+        t.pg.reload(); t.pg.wait_for_function("document.documentElement.dataset.ready === '1'", timeout=20000); t.pg.wait_for_timeout(1500); ok('Passed' in news(t), f'since {w}: a reload is the same visit', news(t))
+        come_back(t); ok(not news(t), f'since {w}: the visit after does not tell it again', news(t))
+        line_of(t.rec, b, 'Act 12, on 12/26/2026 (Gov. Msg. No. 1).', minutes=-1); come_back(t, hours=24 * 30, began=24 * 31); s = news(t)
+        ok(s.startswith('In the last 7 days') and 'It is law' in s, f'since {w}: after a month away it says how far back it reaches', s); t.done(f'since {w}')
+
+@test
+def since_comes_with_the_page(p):
+    """the news is worked out from what every load reads anyway: it asks for nothing of its own, so it cannot arrive late and push a button down under a finger. Unread, it does not say nothing happened"""
+    import urllib.parse
+    asked, how = [], {'do': 'answer'}
+    def log(r):
+        u = urllib.parse.unquote(r.request.url)
+        if 'occurred_at=' in u and 'source=eq.team' not in u: asked.append(u)
+        if how['do'] == 'fail' and 'details' in u and 'occurred_at=gt.' in u: return r.fulfill(status=500, content_type='application/json', headers={'access-control-allow-origin': '*'}, body='{"message":"canceling statement due to statement timeout"}')
+        return r.fallback()
+    t = P(p, mine_quiet, before=lambda pg: pg.route(REST + 'activity_log*', log))
+    ok(not [u for u in asked if 'occurred_at=lt.' in u], 'no question of its own: the log is not read a second time for the news', [u[-200:] for u in asked])
+    line_of(t.rec, t.x, 'Act 12, on 12/26/2026.', minutes=-1); come_back(t); ok('It is law' in news(t) and not [u for u in asked if 'occurred_at=lt.' in u], 'a second visit: the news is there, from the load', news(t))
+    how['do'] = 'fail'; come_back(t); r = panel(t); ok('Nothing has happened' not in r and 'could not be read' in r, 'failed: it says so, not that nothing happened', r[:200]); ok(t.text(), 'failed: the page itself stands', t.text()[:100])
+    t.done('since, unread', ('500', 'statement timeout', 'what changed lately', 'recentEvents'))
+
+PASSED = 'The committee on HLT recommend(s) that the measure be PASSED, unamended. The votes were as follows: 5 Aye(s): a; 0 No(es): none.'
+def sight(t, seen): t.js("v => { Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => v }); Object.defineProperty(document, 'hidden', { configurable: true, get: () => v === 'hidden' }); document.dispatchEvent(new Event('visibilitychange')); }", 'visible' if seen else 'hidden')
+def later(t, minutes): t.js("m => { const n = Date.now; Date.now = () => n() + m * 6e4; }", minutes)      # the device's clock goes on
+def left_open(t, hours=5, during=None):
+    """the tab is left open and out of sight, time passes, something happens, and it is looked at again"""
+    sight(t, False); later(t, hours * 60)
+    if during: during()
+    sight(t, True); t.pg.wait_for_timeout(2500)
+def looks(t): later(t, 6); sight(t, True); t.pg.wait_for_timeout(2500)      # back to the tab after six minutes: everything is read again (nextup/live.js)
+def elsewhere_and_back(t): t.js("() => window.__nextup.APP.go('week')"); t.pg.wait_for_timeout(500); t.js("() => window.__nextup.APP.go('next-up')"); t.pg.wait_for_timeout(900)
+def to_file(rec):
+    b = mine_quiet(rec); draft(rec, b, hearing(rec, b), 'approved', submitted_by=rec.me['id'], approved_by=by(rec, 'KR')['id']); return b
+
+@test
+def since_waits_on_the_phone(p):
+    """the box stands over the open job on the phone: news that arrives by itself waits for a press, or it pushes the job's buttons down under a finger"""
+    top = lambda t: t.pg.locator('#v-next-up .open [data-do=finish]').first.bounding_box()['y']
+    lines = lambda t: t.js("async () => (await import('/staff6/data.js')).S.recentEvents.filter(e => /PASSED/.test(e.title)).length")
+    for w, h in (LAPTOP, PHONE):
+        t = P(p, to_file, w=w, h=h); b = t.x; y = top(t); ok(not news(t), f'late news {w}: nothing to tell at first', news(t))
+        left_open(t, during=lambda: line_of(t.rec, b, PASSED, seconds=-1))
+        ok(lines(t) == 1, f'late news {w}: the page has read the line', lines(t))
+        if w > 999: ok('Passed' in news(t), f'late news {w}: in the margin, where it pushes nothing, it comes in', news(t)); t.done(f'late news {w}'); continue
+        ok(not news(t) and abs(top(t) - y) < 1, f'late news {w}: the main button has not moved', [y, top(t), news(t)])
+        ok('PASSED' not in str(kept(t).get('shown')) and 'Passed' not in str(kept(t).get('shown')), f'late news {w}: and what was held back does not count as told', kept(t).get('shown'))
+        looks(t); ok(not news(t) and abs(top(t) - y) < 1, f'late news {w}: nor at the next look', [y, top(t), news(t)])
+        elsewhere_and_back(t); ok('Passed' in news(t), f'late news {w}: another page and back, and it is there', news(t))
+        y = top(t); left_open(t); s = news(t); ok('Passed' in s and abs(top(t) - y) < 1, f'late news {w}: a new visit does not take the box away under a finger either', [y, top(t), s])
+        t.press('.nx-since .sn-one', 900); r = t.text('#leaf'); ok('Passed' in r and 'Nothing' not in r, f'late news {w}: pressing the box held over still opens what it names', r[:200])
+        t.js("() => window.__nextup.APP.close()"); t.pg.wait_for_timeout(600); elsewhere_and_back(t); ok(not news(t), f'late news {w}: after that it is gone', news(t)); t.done(f'late news {w}')
+
+@test
+def since_posted_and_called_off(p):
+    """a hearing posted and called off within one visit: said, not just gone"""
+    t = P(p, mine_quiet); b = t.x; come_back(t)      # a first visit ever tells nothing, so this is the second
+    h = hearing(t.rec, b); h['notice_posted_at'] = after(seconds=-1); h['updated_at'] = after(seconds=1)
+    looks(t); elsewhere_and_back(t); ok('Hearing' in news(t) and 'called off' not in news(t), 'called off: first the hearing is posted', news(t))
+    h.update(status='cancelled', updated_at=after(seconds=2)); looks(t); s = news(t); ok('Hearing called off' in s, 'called off: the same visit says so', s)
+    come_back(t); ok(not news(t), 'called off: told once, the visit after does not say it again', news(t)); t.done('called off')
+
+def shared_meeting(rec):
+    """two bills of mine in one meeting; the Capitol took the first off it before anybody looked"""
+    quiet(rec); l = [fresh(rec, 0), fresh(rec, 1)]; [lead(rec, b, rec.me['id']) for b in l]; hs = [hearing(rec, b, days=4) for b in l]; hs[1]['scheduled_at'] = hs[0]['scheduled_at']
+    for h in hs: h['notice_posted_at'] = after(days=-4)
+    hs[0]['status'] = 'cancelled'; return l, hs
+@test
+def since_one_meeting_two_bills(p):
+    """what was on their calendar is the bill in the meeting, not the meeting: an old cancellation is not told as new"""
+    t = P(p, shared_meeting); (a, b), (ha, hb) = t.x; come_back(t); ok('called off' not in news(t), 'one meeting: a bill taken off before the first visit is not news at the second', news(t))
+    hb.update(status='cancelled', updated_at=after(seconds=2)); come_back(t); r = panel(t); ok(r.count('Hearing called off') == 1 and b['nickname'] in r and a['nickname'] not in r, 'one meeting: the other one, called off now, is said, and only it', r[:300]); t.done('one meeting')
+
+@test
+def since_moved_then_called_off(p):
+    """a hearing moved and then called off is one called-off hearing, at the time it was last set for"""
+    day = lambda t, h: t.js("async x => window.__nextup.M.date((await import('/nextup/time.js')).toT(x))", h['scheduled_at'])
+    for across in (False, True):      # moved and called off within one visit, or with a visit beginning in between
+        tag = 'moved, then off' + (', over two visits' if across else ''); t = P(p, mine_quiet); b = t.x; come_back(t)
+        h = hearing(t.rec, b, days=4); h['notice_posted_at'] = after(seconds=-1); looks(t)
+        h['status'] = 'cancelled'; new = hearing(t.rec, b, days=5); new['notice_posted_at'] = after(seconds=1)
+        if across: come_back(t)
+        else: looks(t)
+        elsewhere_and_back(t); ok('Hearing moved' in news(t) and 'called off' not in news(t), f'{tag}: first it is moved', news(t))
+        new['status'] = 'cancelled'; looks(t); r = panel(t); ok(r.count('Hearing called off') == 1 and f'It was set for {day(t, new)}' in r and f'It was set for {day(t, h)}' not in r, f'{tag}: said once, for the new time', r[:300]); t.done(tag)
+
+def out_of_sight(pg): pg.add_init_script("if (location.pathname.endsWith('nextup.html') && sessionStorage.getItem('hide')) { sessionStorage.removeItem('hide'); Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'hidden' }); Object.defineProperty(document, 'hidden', { configurable: true, get: () => true }); }")
+def with_hearing(rec):
+    """its testimony is already filed: that the hearing was on the calendar is then all that tells it was called off"""
+    b = mine_quiet(rec); h = hearing(rec, b, days=4); h['notice_posted_at'] = after(days=-1); draft(rec, b, h, 'filed', submitted_by=rec.me['id'], filed_by=rec.me['id']); return b, h
+@test
+def since_begun_out_of_sight(p):
+    """a second visit that starts in a tab nobody is looking at is one visit: what was called off is still said, and nothing counts as told until the tab is looked at"""
+    t = P(p, with_hearing, before=out_of_sight); b, h = t.x; come_back(t)
+    h.update(status='cancelled', updated_at=after(seconds=2)); t.js("() => sessionStorage.setItem('hide', '1')"); come_back(t)
+    t.js("() => window.__nextup.APP.draw()"); t.pg.wait_for_timeout(400); v = kept(t)
+    ok(v.get('base') and not v.get('shown'), 'out of sight: drawn again, the calendar of the visit before is still known, and nothing is told', [v.get('base'), v.get('shown')])
+    sight(t, True); t.pg.wait_for_timeout(1500); s = news(t); ok('Hearing called off' in s, 'out of sight: looked at, it is said', s)
+    ok('called off' in str(kept(t).get('shown')), 'out of sight: and now it counts as told', kept(t).get('shown'))
+    come_back(t); ok(not news(t), 'out of sight: the visit after does not say it again', news(t)); t.done('out of sight')
+
+@test
+def since_not_under_a_hand(p):
+    """a tab left open and typed in again: the new visit is drawn when the box is left, not under the hand"""
+    box = lambda t: t.js("() => [document.activeElement.tagName, document.activeElement.value || '']")
+    t = P(p, to_file); b = t.x; t.js("n => window.__nextup.APP.leaf('bill', n)", key(b)); t.pg.wait_for_timeout(900)
+    t.pg.locator('#leaf textarea').first.click(); t.pg.keyboard.type('Half a sentence ')
+    left_open(t, during=lambda: line_of(t.rec, b, PASSED, seconds=-1)); t.pg.keyboard.type('and the rest'); t.pg.wait_for_timeout(300)
+    ok(box(t) == ['TEXTAREA', 'Half a sentence and the rest'], 'typing: in a bill, the words stay in order', box(t)); t.done('typing in a bill')
+    def review(rec): quiet(rec); rec.me.update(can_approve=True); b = fresh(rec); lead(rec, b, by(rec, 'KV')['id']); draft(rec, b, hearing(rec, b), 'review', submitted_by=by(rec, 'KV')['id'], submitted_at=after(hours=-2)); return b
+    t = P(p, review); t.press('#v-next-up .open [data-do=nx-change]', 600); t.pg.keyboard.type('Say what it ')
+    left_open(t); t.pg.keyboard.type('costs'); t.pg.wait_for_timeout(300)
+    ok(box(t) == ['TEXTAREA', 'Say what it costs'], 'typing: Ask for a change keeps the box and every word', box(t)); t.done('typing a change')
+
+def not_mine_yet(rec):
+    """a bill Kevin leads that passed five days ago, and one of mine with nothing on it"""
+    mine = mine_quiet(rec); b = fresh(rec, 1); lead(rec, b, by(rec, 'KV')['id']); rec.data['activity_log'][:] = [r for r in rec.data['activity_log'] if r['bill_id'] != b['id']]; line_of(rec, b, PASSED, days=-5); return mine, b
+@test
+def since_newly_mine(p):
+    """a bill that becomes yours does not bring its old news as new; a late result on a bill that was yours already is still told"""
+    t = P(p, not_mine_yet); mine, b = t.x; lead(t.rec, b, t.rec.me['id']); come_back(t)
+    ok(not news(t), 'newly mine: what happened before the last visit is not news', news(t)); ok('Passed' not in panel(t), 'newly mine: nor in the list', t.text('#leaf')[:300])
+    line_of(t.rec, mine, PASSED, days=-3); come_back(t); s = news(t); ok('Passed' in s and mine['nickname'] in s and b['nickname'] not in s, 'newly mine: a late result on a bill of mine is still told', s)
+    come_back(t); ok(not news(t), 'newly mine: and the old one stays quiet after', news(t)); t.done('newly mine')
+
+def heard_setup(rec):
+    quiet(rec); b = fresh(rec); lead(rec, b, rec.me['id'], by(rec, 'KV')['id']); h = hearing(rec, b, days=1, due=2 / 24); return b, h
+def said_at(t): return [x for x in t.rec.data['bill_messages'] if x['bill_id'] == t.x[0]['id'] and str(x['body']).startswith('At the hearing: ')]
+@test
+def hearing_from_week(p):
+    for w, h in (LAPTOP, PHONE):
+        t = P(p, heard_setup, w=w, h=h, march=True); b, row = t.x; n = key(b)
+        t.js("() => window.__nextup.APP.go('week')"); t.pg.wait_for_timeout(700)
+        hid = t.js("n => window.__nextup.M.hearingsOf(n)[0].id", n); t.press(f'#v-week [data-do=leaf][data-a=hearing][data-b="{hid}"], #v-week [data-do=athearing][data-a="{hid}"]', 700)
+        if t.pg.locator('#leaf .hd-go').count(): t.press('#leaf .hd-go', 900)
+        s = t.text('#v-hearing'); ok(t.pg.url.endswith(f'#hearing/{hid}') and b['nickname'] in s and '325' in s and 'What did you hear' in s, f'hearing {w}: it opens from Week, with the bill and the box', [t.pg.url, s[:200]]); ok(wide(t) <= 0, f'hearing {w}: nothing sideways', wide(t))
+        t.pg.locator('#v-hearing textarea').fill('Chair asked about the cost.'); t.breaks('bill_messages*', 'POST'); t.press('#v-hearing [data-do=heardsave]', 1200)
+        ok(not said_at(t) and t.pg.locator('#v-hearing textarea').input_value() == 'Chair asked about the cost.', f'hearing {w}: a save that fails keeps the words', [said_at(t), t.said()]); t.mend()
+        t.press('#v-hearing [data-do=heardsave]', 1500); ok(len(said_at(t)) == 1 and said_at(t)[0]['advocate_id'] == t.rec.me['id'] and 'Saved on' in t.said(), f'hearing {w}: the note goes to the bill', [said_at(t), t.said()])
+        t.reload(); t.pg.wait_for_timeout(500); ok('Chair asked about the cost.' in t.text('#v-hearing'), f'hearing {w}: and is there after a reload of the page', t.text('#v-hearing')[:300])
+        t.press('#v-hearing [data-do=pageback]', 900); ok(t.pg.url.endswith('#week'), f'hearing {w}: Week, on the button, goes to Week', t.pg.url)
+        t.done(f'hearing {w}', ('500', 'no answer'))
+
+@test
+def bill_page_order(p):
+    def setup(rec):
+        quiet(rec); a, b = fresh(rec, 0), fresh(rec, 1); [lead(rec, x, rec.me['id']) for x in (a, b)]; hearing(rec, a, days=2); return a, b
+    top = lambda t, s: t.js("s => { const e = document.querySelector('#v-bill ' + s); return e && e.getClientRects().length ? e.getBoundingClientRect().top + scrollY : null; }", s)
+    for w, h in (LAPTOP, PHONE):
+        t = P(p, setup, w=w, h=h, march=True); a, b = t.x      # in session: out of it Bills has no list to say it in
+        t.js("n => window.__nextup.APP.open('bill', n)", key(a)); t.pg.wait_for_timeout(1200)
+        pair, road, path = top(t, '.bp-pair'), top(t, '.bp-road'), top(t, '.pa-full'); ok(path is not None and pair is not None and road is not None and path < pair < road, f'bill {w}, hearing posted: the line, then testimony and talking points, then the road', [path, pair, road]); ok(wide(t) <= 0, f'bill {w}: nothing sideways', wide(t))
+        t.js("n => window.__nextup.APP.open('bill', n)", key(b)); t.pg.wait_for_timeout(1200)
+        pair, road, path = top(t, '.bp-pair'), top(t, '.bp-road'), top(t, '.pa-full'); ok(pair is None and path is not None and road is not None and path < road, f'bill {w}, no hearing: the line and the road, with no testimony block over them', [path, pair, road])
+        t.js("() => window.__nextup.APP.go('bills')"); t.pg.wait_for_timeout(900); ok(t.pg.locator('#v-bills .pa-line').count() > 0, f'bill {w}: and the list of Bills says where each stands', t.text('#v-bills')[:200]); t.done(f'bill {w}')
+
+GROUPS = [['work_goes_away'], ['leads_together', 'lead_swapped', 'lead_save_fails'], ['lead_somebody_first', 'bill_handed_over', 'begun_is_mine', 'begun_undone'], ['begun_by_somebody_first', 'begun_at_the_same_moment', 'begin_fails', 'given_to_a_person'], ['with_who_holds_it', 'alerts_only_mine', 'note_with_a_teammate'], ['note_somebody_first', 'promised_day', 'promised_to_a_teammate'], ['note_box_after_an_answer', 'team_names_as_before', 'promise_not_kept', 'opens_without_the_whole_log'], ['let_go', 'admins_bill_taken', 'who_came_off'], ['sent_back_and_given', 'not_an_admin', 'sent_while_open'], ['since_second_visit', 'since_comes_with_the_page'], ['since_waits_on_the_phone', 'since_posted_and_called_off'], ['since_one_meeting_two_bills', 'since_moved_then_called_off'], ['hearing_from_week', 'bill_page_order']]
 if __name__ == '__main__':
     if '--groups' in sys.argv: print('\n'.join(','.join(g) for g in GROUPS)); assert sorted(sum(GROUPS, [])) == sorted(T), 'a test is in no group'; sys.exit(0)
     with sync_playwright() as p:

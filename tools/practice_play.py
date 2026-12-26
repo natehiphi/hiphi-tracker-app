@@ -27,7 +27,7 @@ if A and A[0] == 'open':
     from playwright.sync_api import sync_playwright
     rec, who = A[1], A[2]; phone = '--phone' in OPT; port = next((o[7:] for o in OPT if o.startswith('--port=')), '8860'); log = open(os.path.join(DIR, f'{rec}-{who}.log'), 'a')
     with sync_playwright() as p:
-        b = p.chromium.launch(); c = b.new_context(viewport={'width': 390, 'height': 844} if phone else {'width': 1280, 'height': 800}, has_touch=phone, is_mobile=phone, reduced_motion='reduce'); pg = c.new_page()
+        b = p.chromium.launch(); keepf = os.path.join(DIR, f'{rec}-{who}-state.json'); c = b.new_context(**({'storage_state': keepf} if os.path.exists(keepf) else {}), viewport={'width': 390, 'height': 844} if phone else {'width': 1280, 'height': 800}, has_touch=phone, is_mobile=phone, reduced_motion='reduce'); pg = c.new_page()
         c.route(lambda u: not u.startswith(f'http://127.0.0.1:{port}/') and 'fonts.g' not in u, lambda r: r.abort())      # nothing leaves this computer, whatever is pressed
         # An email or a page that opens beside the app: it is not loaded, but the person is told what would be there.
         beside = []; c.on('page', lambda x: beside.append(x)); pg.add_init_script("document.addEventListener('click', e => { const a = e.target.closest && e.target.closest('a[href]'); if (a && (a.target === '_blank' || /^mailto:/.test(a.href))) window.__beside = a.href; }, true)")
@@ -60,7 +60,7 @@ if A and A[0] == 'open':
             try: k, _ = s.accept()
             except socket.timeout: pg.wait_for_timeout(20); continue
             a = json.loads(k.makefile().readline())
-            if a == ['close']: going = False; r = 'closed'
+            if a == ['close']: going = False; r = 'closed'; c.storage_state(path=keepf)      # the next visit goes on from here, as in a real browser
             else:
                 try: r = act(a)
                 except Exception as e: r = f'That did not work: {str(e).splitlines()[0][:160]}\nLook again: the numbers change with the screen.'

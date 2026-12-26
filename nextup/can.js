@@ -7,14 +7,16 @@ import { DEMO, S } from '../staff6/data.js';
 const TRY = DEMO || new URLSearchParams(location.search).get('try') === '1';
 export const can = {
   leads: true,      // several people lead one bill (bill_assignments, 213). Off: one lead a bill, taken or handed over whole
+  away: DEMO,       // "I am away until": a person's open work goes to whom they choose until the day they are back (R-440, away.js; the real tracker needs sql/07_away.sql). Off: no word of it anywhere
   words: DEMO,      // a letter's words are read and changed in here. Off: a large button opens its Google Doc, with the facts beside it
-  once: DEMO,       // a press that comes late on the same spot, where something else lies by now, is held once: "Press again for HB 2300" (app.js). Nothing in the database: it waits for Nate to feel it and choose (R-438). Off: as it was
+  once: true,       // a press that comes late on the same spot, where something else lies by now, is held once: "Press again for HB 2300" (app.js). Nothing in the database. On for the team since 26 Dec 2026, Nate's yes (R-440). Off: as it was
   begin: true,      // the first of several leads to start testimony has it (testimony_drafts.held_by, 214). Off: it stays with all of them until it is done
   give: true,       // testimony goes to one person (214). What the tracker has no place for goes as before: an ask by its to-do, testimony with no Google Doc yet with its bill. See act.js holds
   fileNext: DEMO,   // who files it is chosen while others still read it. Off: it can be given once it is approved. The tracker keeps one name for a testimony, so one set early would also get what is sent back to fix
   early: DEMO,      // the next committee's letter is begun before there is a hearing. Off: the screen says when it starts
   notes: true,      // a note is corrected at any time by whoever wrote it, and says so, with who of us was in the talk (216). Off: for ten minutes, and the talk was the writer's
   promised: true,   // the day a chair named for the hearing they promised (legislator_notes.promised_on, 217). Off: it stands in the note's words
+  askerFinishes: DEMO,   // whoever asked for a change gets the fixed version, and their Approve finishes it, with no second look on top (Nate, 26 Dec 2026). Off: the tracker keeps no name for who asked; needs sql/06_asker_finishes.sql (R-440, a draft) and the app's part of it
   recall: DEMO,     // a letter sent back can be taken back. Off: the writer was told at once, and the line says so
   onlyMine: true,   // "only bills I lead" for alerts (advocates.alerts_for, 215)
   reviewersStandIn: true,   // the approver's own testimony goes to the second lookers from the start (R-439; on the real tracker since 24 Dec 2026, migration 212, Nate's yes). Off: to an admin, until six hours before the deadline
