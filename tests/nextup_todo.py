@@ -171,6 +171,13 @@ def asked_back(p, second=False):
     t.pg.evaluate(ACT, ['askChange', t.id, None, 'Add how many students this is.']); t.pg.wait_for_timeout(600); as_(t, w); return t, w
 
 @test
+def asked_once(p):
+    """R-440 (Nate, 26 Dec): a chair already asked is nobody's job again, so Help does not promise it, and a finished ask keeps its time"""
+    t = Practice(p, 'KV'); t.pg.evaluate("window.__nextup.APP.leaf('help', 'how:3')"); t.pg.wait_for_timeout(700); s = t.pg.locator('#leaf').text_content()
+    ok('comes once' not in s and 'does not ask you to ask them again' in s, 'Help: asking again is not promised', s[:300])
+    at = t.js("return M.state().jobs.filter(j => j.done && /^(ask|vote)$/.test(j.kind)).map(j => [j.bill, j.done, j.at ?? null])"); ok(at and all(x[2] for x in at), 'a finished ask says when it was asked', at); t.done('asked once')
+
+@test
 def asker_finishes(p):
     """R-440 (Nate, 26 Dec): the fixed version goes to whoever asked for the change, and their one Approve finishes it, with no second look on top"""
     for second, who, other in ((False, 'KR', 'JN'), (True, 'JN', 'KR')):
@@ -180,6 +187,8 @@ def asker_finishes(p):
         ok(kinds_of(t, "'%s'" % {'KR': 'Kris', 'JN': 'Jaylen'}[other]) == [], f'{who} asked: and on nobody else’s', kinds_of(t, "'%s'" % {'KR': 'Kris', 'JN': 'Jaylen'}[other]))
         t.go('next-up', t.id); s = t.text('#v-next-up .open'); ok('You asked for a change, so your approval finishes it' in s and 'looks at it after you' not in s, f'{who} asked: before the press it says so', s[:500])
         t.press('#v-next-up .open [data-do=main]', 1500); r = t.pg.evaluate(ROW, t.id); ok(r[0] == 'approved' and r[1] == who, f'{who} asked: one press, and it is ready to file', r)
+        r = t.pg.evaluate("id => import('/staff6/data.js').then(({ S }) => Object.values(S.drafts).flat().filter(d => d.status === 'approved' && d.approved_at).map(d => [d.asked_by ?? null, !!d.asked_second]))", t.id); ok(r and all(x == [None, False] for x in r), f'{who} asked: once approved, nobody is kept as having asked', r)
+        t.pg.evaluate("() => window.__nextup.APP.undo(window.__nextup.M.logOf().at(-1).n)"); t.pg.wait_for_timeout(900); ok(kinds_of(t) == ['approve'], f'{who} asked: Undo puts it back on their list', kinds_of(t))
         t.done(f'asker finishes, {who}')
 
 @test
@@ -351,6 +360,10 @@ def working_days(p):
     t, j, s = go(z(2, 17, 19, 30), z(2, 11, 20), on(12)); ok(j[:3] == ['Fri 13 Feb 4:00 PM', 'team', 'Tue 17 Feb 9:30 AM'] and not j[3], 'holiday: to send it on the Friday before, the Capitol’s deadline as it was', j); ok('Friday, because Monday is a holiday' in s and 'Tue' in s, 'holiday: the front page says why', s[:600]); t.done('holiday')
     t, j, s = go(z(2, 17, 19, 30), z(2, 14, 18), on(14)); ok(j[1] == 'capitol' and not j[3] and 'so nobody is late' in j[4] and 'so nobody is late' in s and 'Late.' not in s, 'posted on Saturday, after Friday’s time: nobody is late, and the page says so', [j, s[:600]]); print('   ', j[4]); t.done('posted too late')
     t, j, s = go(z(2, 17, 19, 30), z(2, 11, 20), on(14)); ok(j[3] and j[5] == 'Fri 13 Feb 4:00 PM', 'posted in good time and Friday has gone by: it was due Friday', j); t.done('missed Friday')
+    # posted Friday at 5 PM and sent on Saturday morning: the writer was told nobody is late, so whoever approves is not behind either
+    def sent(rec):
+        b = setup(z(2, 17, 19, 30), z(2, 14, 3))(rec); draft(rec, b, rec.data['hearings'][-1], 'review', submitted_by=rec.me['id'], submitted_at=z(2, 14, 18)); return b
+    t = Page(p, setup=sent, on=on(14)); r = t.pg.evaluate("id => { const M = window.__nextup.M, n = M.state().byId.get(id).number, j = M.jobsFor(n).find(j => j.kind === 'approve'); return [!!j.behind, M.movedSays(j)]; }", t.x['id']); ok(r[0] is False and 'so nobody is late' in r[1], 'posted Friday evening: the approver is not behind either', r); t.done('posted too late, sent')
     # a weekend with no holiday: the Capitol closes Monday 9 March at 9:30 AM
     t, j, s = go(z(3, 9, 19, 30), z(3, 2, 20), on(4, 3)); ok(j[:3] == ['Fri 6 March 4:00 PM', 'team', 'Mon 9 March 9:30 AM'] and 'our last working day before the weekend' in s, 'weekend: Friday, and said', [j, s[:600]]); t.done('weekend')
     # a plain week is as it was

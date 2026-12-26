@@ -30,12 +30,17 @@ export async function load() {
   // Three coalitions at a time: somebody who leads an issue reads every list, and each full one is about a second of the tracker's work (221).
   try { const got = [], lists = reads(), seen = new Set(); for (let i = 0; i < lists.length; i += 3) got.push(...await Promise.all(lists.slice(i, i + 3).map(c => DB.triageQueue(c.id, true))));
     full = got.some(l => l.length >= 400); rows = got.flat().filter(r => r && !seen.has(r.id) && seen.add(r.id) && onMine(r));
+    rows.forEach(r => { if (!(DEMO && store.sorted[r.id])) takenBack(r.id); });      // the tracker's queue has it again: whoever answered took their answer back
     if (DEMO) { const day = store.queue[S.me.id] = store.queue[S.me.id] || dozen(rows); rows = day.map(id => rows.find(r => r.id === id)).filter(r => r && !store.sorted[r.id]); }      // a dozen, and the same dozen all day
     await since(); } catch (e) { console.warn('new bills', e?.message || e); failed = true; }
   reading = false; count(); M.refresh('fetched'); heard();
 }
 // ---------- what a teammate answered first ----------
 const news = [], gone = new Set();      // news: { id, say, read }, shown in the panel; gone: off this list, because somebody else answered
+const takenBack = id => { gone.delete(String(id)); const i = news.findIndex(n => n.id === id); if (i >= 0) news.splice(i, 1); };
+// A line is said once. Read, it goes with the next answer or when the panel closes (never from under the eye), and the ones waiting get its room.
+const forgetRead = () => { for (let i = news.length; i--;) if (news[i].read) news.splice(i, 1); };
+new MutationObserver(() => { if ($('#leaf').hidden && news.some(n => n.read)) { forgetRead(); M.refresh('fetched'); } }).observe($('#leaf'), { attributes: true, attributeFilter: ['hidden'] });
 // Who of us, not me, has answered for these bills: [{ id, by, choice, leads }]. The tracker keeps it in bill_triage (021), which anybody on the team may read. An answer that could not be read is an error: nothing is saved blind.
 async function settled(ids) {
   if (!ids.length) return [];
@@ -57,11 +62,12 @@ async function since() {
 }
 // While the panel is open, a teammate may be sorting the same bills: asked again, at most every twenty seconds.
 function look() {
-  const l = left(); if (!l.length || Date.now() - checked < 2e4) return; checked = Date.now();
-  settled(l.map(r => r.id)).then(got => { if (got.map(x => tell(x, keyOf(l.find(r => r.id === x.id)))).some(Boolean)) { count(); APP.redraw(); } }).catch(e => console.warn('who sorted', e?.message || e));
+  const off = (rows || []).filter(r => gone.has(String(r.id))), l = [...left(), ...off]; if (!l.length || Date.now() - checked < 2e4) return; checked = Date.now();
+  // An answer can be taken back: then the bill is on this list again.
+  settled(l.map(r => r.id)).then(got => { const back = off.filter(r => !got.some(x => x.id === r.id)); back.forEach(r => takenBack(r.id)); if (got.map(x => tell(x, keyOf(l.find(r => r.id === x.id)))).some(Boolean) || back.length) { count(); APP.redraw(); } }).catch(e => console.warn('who sorted', e?.message || e));
 }
 function newsLines() {
-  const l = news.slice(-3); return l.length ? `<div class="p-news">${l.map(n => `<p data-news="${esc(n.id)}">${esc(n.say)}</p>`).join('')}</div>` : '';
+  const l = news.slice(0, 3); return l.length ? `<div class="p-news">${l.map(n => `<p data-news="${esc(n.id)}">${esc(n.say)}</p>`).join('')}</div>` : '';
 }
 // A line counts as read only once it is in sight: nothing lying over it (the answers stand fixed on a short phone, and covered three lines that were then never said again). Looked at when the panel has slid in.
 const readNews = el => setTimeout(() => { const seen = mine().newSeen; let any = false;
@@ -128,7 +134,7 @@ function guessLine(r) {
 // ---------- the three answers ----------
 const SAY = { watch: 'we monitor it', work: 'on our list', skip: 'not for us' };
 async function choose(id, choice) {
-  const r = rows.find(x => String(x.id) === String(id)); if (!r) return null; const n = keyOf(r);
+  const r = rows.find(x => String(x.id) === String(id)); if (!r) return null; const n = keyOf(r); forgetRead();
   // Somebody else with this bill on their list may have answered while it was on screen: theirs stands, and their choice of lead is not written over.
   const [other] = await settled([r.id]); if (other) { forget(r.id); const say = tell(other, n); count(); if (say) APP.say(say); APP.redraw(); return null; }
   const send = choice === 'skip' ? null : { ...chosen(r).send, ...(choice === 'watch' ? { position: 'monitor' } : null) };
@@ -178,9 +184,12 @@ Object.assign(APP.verbs, {
 // places.js draws these for a bill added from search. They go on KIT, not exports: places.js must run before this file (it makes K.place).
 // Adding a bill from search: if a teammate put it on the list meanwhile, theirs stands. What counts is whether it is on the list now: a bill taken off again keeps its old answer (DB.untrack only
 // un-tracks it), and "not for us" does not stop it either, since whoever searched for the bill means to add it. When it does stop, it is said on screen and the bill is read again, to show as it stands.
+// -> the words for that, or '' when it is not on the list. Not known which: an error, so the press says it did not go through and nothing is saved blind. Once it is on the list, nothing that fails after saves over it.
 const onList = async id => { if (DEMO) return ours({ id }); const { data, error } = await S.supa.from('bills').select('tracked').eq('id', id).maybeSingle(); if (error) throw error; return !!data?.tracked; };
 const taken = async f => {
-  try { if (!await onList(f.id)) return false; const [x] = await settled([f.id]); if (!DEMO) await APP.again?.();
-    APP.tell(x && x.choice !== 'skip' ? sentence(x, keyOf(f)) : `${keyOf(f)} is on our list already.`); return true; } catch (e) { console.warn('who sorted', e?.message || e); return false; }
+  if (!await onList(f.id)) return '';
+  let say = `${keyOf(f)} is on our list already.`;
+  try { const [x] = await settled([f.id]); if (x && x.choice !== 'skip') say = sentence(x, keyOf(f)); } catch (e) { console.warn('who sorted', e?.message || e); }
+  if (!DEMO) await APP.again?.(); return say;
 };
 Object.assign(K, { newAsk, chosen, forgetNew: forget, issueList, taken });

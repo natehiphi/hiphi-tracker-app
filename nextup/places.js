@@ -420,7 +420,8 @@ Object.assign(V, {
   // Whoever adds it leads it, and is asked at once whether that is right.
   // Adding a bill asks first which issue and who leads it; nothing is saved until Done.
   track: n => { open.add('add:' + n); if (APP.leafOpen && cur && cur.id === 'untracked' && cur.arg === n) return again('#leaf-title'); APP.leaf('untracked', n); },
-  addsave: async n => { const f = F.outside(n); if (!f) return; if (await K.taken(f)) { open.delete('add:' + n); return APP.redraw(); } const send = K.chosen(f).send, e = await stay(() => A.track(n, f, send)); if (!e) return; K.forgetNew(f.id); open.delete('add:' + n); if (APP.view === 'bill' && APP.arg === n) return APP.close(); again('#leaf-title'); return e; },
+  // The check runs inside stay() too, so the busy mark, the words for a slow connection and one press at a time cover it (R-440).
+  addsave: async n => { const f = F.outside(n); if (!f) return; let theirs = ''; const e = await stay(async () => (theirs = await K.taken(f)) ? null : A.track(n, f, K.chosen(f).send)); if (theirs) { open.delete('add:' + n); APP.redraw(); return APP.tell(theirs); } if (!e) return; K.forgetNew(f.id); open.delete('add:' + n); if (APP.view === 'bill' && APP.arg === n) return APP.close(); again('#leaf-title'); return e; },
   moveissue: async n => { const x = $(`[data-mv="${CSS.escape(n)}"]`, root()), to = x && x.value; if (!to) return x && x.focus(); const k = 'move:' + n; open.delete(k); const e = await stay(() => A.moveIssue(n, to === 'none' ? null : to), `[data-key="${CSS.escape(k)}"]`); if (!e) { open.add(k); again(); } },
   untrack: async n => { const e = await APP.change(() => A.untrack(n), { stay: true, tell: true }); if (e) { APP.go('bills'); $('.view:not([hidden]) h1, nav [aria-current]')?.focus({ preventScroll: true }); } return e; },
   // From Next Up: the bill, with the choice for each chair open and in sight.

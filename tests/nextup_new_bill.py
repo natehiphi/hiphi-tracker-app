@@ -2,7 +2,7 @@
 # (no ?demo) against the fake Supabase: the one save and what it carries, Undo, a failed save, a bill added from search, and moving a bill
 # between issues with Undo, with the database's own rule for a bill put on an issue (migration 091) played by this file.
 #   python3 tests/nextup_new_bill.py [base] [--only=name] [--shots=folder]     base defaults to http://127.0.0.1:8833
-import sys, json, pathlib, uuid
+import sys, json, pathlib, re, uuid
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 from playwright.sync_api import sync_playwright
 import fake_supa
@@ -241,6 +241,54 @@ def added_a_moment_ago(p):
     ok(not calls(t), 'a teammate has just added it: nothing is written over theirs', calls(t))
     ok(message_in_sight(t) and f'{kv} sorted HB 9100: on our list. {kv} leads it.' in t.said(), 'and that is said where it can be seen', t.said())
     ok('Not on our list' not in s and 'Which issue?' not in s and f'{kv} lead' in s, 'the panel shows the bill as it stands now', s[:500]); t.done('added a moment ago')
+
+def six(rec):
+    """six bills of my coalition, one list"""
+    base = three(rec, 'runs')[1]; c = rec.data['campaigns'][1]['id']
+    rows = [{**base, 'id': str(uuid.uuid4()), 'bill_number': f'HB{n}', 'matches': [{'campaign_id': c, 'name': 'x', 'terms': ['zebras']}]} for n in range(9001, 9007)]
+    RPC['triage_queue'] = lambda body, r: [x for x in rows if x['id'] not in {d['bill_id'] for d in rec.data['bill_triage']}] if body.get('p_campaign') == c else []
+    return rows
+SORTED = re.compile(r'sorted HB 900\d: not for us\.')
+def closed(t, ms=900): t.pg.evaluate("window.__nextup.APP.close()"); t.pg.wait_for_timeout(ms)
+def opened(t): t.pg.evaluate("window.__nextup.APP.leaf('sort')"); t.pg.wait_for_timeout(1300); return t.text('#leaf')
+
+@test
+def lines_are_said_once(p):
+    """R-440: what a teammate sorted is said once, more than three wait their turn, and the front page stops saying it"""
+    t = sorter(p, six)
+    for x in t.x: answered(t.rec, x, 'KV', 'skip')
+    closed(t); t.pg.reload(wait_until='load'); t.pg.wait_for_timeout(2500); ok(SORTED.search(t.text()), 'the front page says what a teammate sorted', t.text()[:300])
+    a = SORTED.findall(opened(t)); closed(t); front = SORTED.findall(t.text()); ok(len(a) == 3 and len(front) == 1 and front[0] not in a, 'three lines, and the front page goes on to the next one', [a, front])
+    b = SORTED.findall(opened(t)); closed(t); ok(len(b) == 3 and not set(a) & set(b), 'the other three, none said twice', [a, b])
+    ok(not SORTED.search(t.text()) and not SORTED.findall(opened(t)), 'then nothing is left to say, and the front page stops', t.text()[:300]); t.done('lines said once')
+
+@test
+def a_read_line_goes_with_the_next_answer(p):
+    t = sorter(p, six); closed(t); answered(t.rec, t.x[1], 'KV', 'skip'); t.pg.reload(wait_until='load'); t.pg.wait_for_timeout(2500); RPC['triage_skip'] = None; lines = lambda: t.pg.locator('#leaf [data-news]').count()
+    opened(t); ok(lines() == 1, 'the line is there while there is something to sort', t.text('#leaf')[:300]); skip(t); ok(lines() == 0 and waiting(t) == 4, 'read, it goes with the next answer', [lines(), t.text('#leaf')[:300]]); t.done('read line goes')
+
+@test
+def an_answer_taken_back(p):
+    """R-440: a teammate takes their answer back: the bill is on my list again, and the line that said they sorted it is gone"""
+    for how in ('the list is read again', 'the panel is open'):
+        t = sorter(p, lambda rec: three(rec, 'runs')); x = t.x[1]; answered(t.rec, x, 'KV', 'skip'); t.pg.clock.fast_forward(21000); closed(t, 500); opened(t)
+        ok(waiting(t) == 0 and 'sorted HB 9002: not for us.' in t.text('#leaf'), f'{how}: answered by a teammate, it leaves the list', t.text('#leaf')[:300])
+        t.rec.data['bill_triage'].clear()
+        if how == 'the list is read again': t.pg.evaluate("import('/nextup/sort.js').then(m => m.load())"); t.pg.wait_for_timeout(1500)
+        else: t.pg.clock.fast_forward(21000); closed(t, 500); opened(t)
+        s = t.text('#leaf'); ok(waiting(t) == 1 and 'HB 9002' in s and 'sorted HB 9002' not in s, f'{how}: taken back, it is on the list again', [waiting(t), s[:300]]); t.done(f'taken back, {how}')
+
+FAILS = lambda r: r.fulfill(status=500, headers=fake_supa.CORS, content_type='application/json', body='{"message":"no answer"}')
+@test
+def the_check_fails(p):
+    """R-440: adding from search never writes over a teammate's lead when the check fails part way, and a slow check is said"""
+    t = add_from_search(p); t.x.update(tracked=True, stage='introduced'); answered(t.rec, t.x, 'KV'); t.pg.route('**/rest/v1/bill_triage*', FAILS); t.press('#leaf [data-do=addsave]', 3500)
+    ok(not calls(t) and 'HB 9100 is on our list already.' in t.said(), 'on our list, but who sorted it cannot be read: nothing is saved', [calls(t), t.said()]); t.done('check fails, on the list', allow=('500', 'no answer'))
+    t = add_from_search(p); url = re.compile(r'/rest/v1/bills\?select=tracked&'); t.pg.route(url, FAILS); t.press('#leaf [data-do=addsave]', 2500)
+    ok(not calls(t) and 'did not go through' in t.said(), 'not known whether it is on our list: nothing is saved, and the press says so', [calls(t), t.said()]); t.done('check fails', allow=('500', 'no answer'))
+    t = add_from_search(p); held = []; t.pg.route(url, lambda r: held.append(r)); t.press('#leaf [data-do=addsave]', 600)
+    busy = t.pg.locator('#leaf [data-do=addsave][aria-busy=true]').count(); t.pg.clock.fast_forward(7000); t.pg.wait_for_timeout(500)
+    ok(held and busy == 1 and 'Still saving' in t.said(), 'a check that hangs: the button is busy and the page says so', [len(held), busy, t.said()]); t.done('check hangs')
 
 def moving(rec):
     quiet(rec); b = fresh(rec); lead(rec, b); a, c = issue(rec, 0), issue(rec, 1); a['owner_id'] = None; c['owner_id'] = by(rec, 'KV')['id']; c['talking_points'] = ['Fewer people get hurt.']; b['talking_points'] = None
