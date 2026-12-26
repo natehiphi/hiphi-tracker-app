@@ -10,7 +10,7 @@ import { can, ONE_APPROVAL_HOURS } from './can.js';
 export const toT = time.toT;
 import { store, mine as own, saveMine } from './keep.js';
 import * as words from './words.js';
-import { inPlace, isAway } from './away.js';
+import { inPlace, isAway, filerNow, awayOf, endOf } from './away.js';
 import { forMe } from './reach.js';
 export { isAway };
 const { now, dayOf, date, day, when, left, dayOnly, time: clockTime } = time;
@@ -59,7 +59,7 @@ export const may = (j, who = me()) => !!j && (j.may || j.ids).includes(idOf(who)
 export const has = (j, who = me()) => j.ids.includes(idOf(who)), who = j => has(j) ? me() : any(j.ids.map(nameOfId)) || null;
 export const others = j => j.done ? [] : j.ids.map(nameOfId).filter(p => p !== me()).sort((a, b) => rank(a) - rank(b)), holder = j => any(others(j)) || who(j);
 // Who a letter goes to if this writer sends it now. One answer for the Send button, Team, the line after sending and who is told it is late: near the deadline it is more people (R-440).
-export const goesTo = (j, writer) => { const d = { ...(j?.d || {}), submitted_by: writer }; return inPlace(reads(d, j?.h || null, near(j?.h)), j?.b, d).map(nameOfId); };
+export const goesTo = (j, writer) => { const d = { ...(j?.d || {}), submitted_by: writer }; return inPlace(reads(d, j?.h || null, near(j?.h)), j?.b, d, j?.h).map(nameOfId); };
 /** who a letter goes to for approval, by the rule the tracker enforces: never the writer, and somebody other than you is said first */
 export const approver = j => { const l = goesTo(j, meId()), o = l.filter(p => p !== me()); return any(o.length ? o : l) || 'an approver'; };
 
@@ -71,7 +71,9 @@ export const tellFirst = b => [b.ask?.byId && active(b.ask.byId) ? nameOfId(b.as
 export const canSelf = j => !!j && j.kind === 'approve' && !!j.alsoOwn && !has(j) && may(j) && j.d?.submitted_by === meId();
 export const canRecall = j => !!j && (/^(approve|second)$/.test(j.kind) || (/^(file|late)$/.test(j.kind) && j.one)) && !!j.d && /^(review|second_review)$/.test(j.d.status) && j.d.submitted_by === meId();
 /** who files a letter once it is approved, while others still read it */
-export const filesNext = j => { if (!j || !/^(approve|second)$/.test(j.kind) || !j.d) return null; const g = can.fileNext && store.given['next:' + j.d.id], id = g ? g.to : filerOf(j.d); return id ? nameOfId(id) : null; };
+// own: whose it is to file; ids: who will really have it, somebody away stood in for. In words: you, when you are one of them.
+export const filers = j => { if (!j || !/^(approve|second)$/.test(j.kind) || !j.d) return null; const g = can.fileNext && store.given['next:' + j.d.id], own = g ? g.to : filerOf(j.d); return own ? { own, ids: filerNow([own], j.b, j.d) } : null; };
+export const filesNext = j => { const f = filers(j); if (!f) return null; const l = f.ids.map(nameOfId); return l.includes(me()) ? me() : any(l); };
 export const readers = j => { const l = goesTo(j, j.ids[0]); return any((l.includes(me()) ? ['you'] : []).concat(l.filter(p => p !== me()))); };
 
 // ---------- the kinds of job, in the words the screens use ----------
@@ -227,8 +229,10 @@ const movedTo = r => { const t = Date.parse(r.scheduled_at), x = (db.hearings ||
 export const movedAway = () => leftRows().map(r => ({ was: time.toT(r.scheduled_at), h: movedTo(r) })).filter((x, i, l) => x.h && !goingTo(x.h).includes(meId()) && l.findIndex(y => y.h?.id === x.h.id) === i);
 /** your marks on the times a hearing was moved from: "I'm not going" takes them too, or the "Moved" line comes back (R-440) */
 export const movedRows = h => leftRows().filter(r => movedTo(r)?.id === h.id);
+// Somebody away that day does not count as going, though they said so before they left (away.js; practice copy only).
+const goneBy = (id, at) => { const r = awayOf(id); return !!r && at < endOf(r); };
 /** who is going, by name, 'You' first */
-export const goers = h => goingTo(h).map(i => i === meId() ? 'You' : nameOfId(i)).filter(x => x && x !== 'Someone').sort((a, b) => (b === 'You') - (a === 'You'));
+export const goers = h => goingTo(h).filter(i => !goneBy(i, h.at)).map(i => i === meId() ? 'You' : nameOfId(i)).filter(x => x && x !== 'Someone').sort((a, b) => (b === 'You') - (a === 'You'));
 /** the list of who goes has not been read since the page opened (live.js): then nobody is said to be missing */
 export const goUnread = () => !!db.attendUnread, nobodyYet = () => goUnread() ? '' : 'Nobody is going yet';
 /** 'You are going', 'You and Saya are going', 'Saya is going'; '' when nobody has said so */
@@ -486,6 +490,10 @@ const closeBy = j => `the Capitol’s deadline ${!lateForOne(j.d) ? 'was close w
 export const oneSays = j => j && j.one && j.d && !j.done && /^(file|late)$/.test(j.kind) ? `One approval is enough, because ${closeBy(j)}` : '';
 /** the first testimony on a bill needs a second look after this approval (migration 212): said before the press, or two that look alike go different ways and nobody knows why (R-440) */
 export const lookedAfter = j => { if (j.kind !== 'approve' || !j.d || (db.drafts?.[j.b.id] || []).some(x => x.id !== j.d.id && sparesSecond(x))) return ''; if (askerOf(j.d) === meId()) return 'You asked for a change, so your approval finishes it'; if (lateForOne(j.d) && j.d.submitted_by !== meId()) return `The first testimony on this bill. Your approval is enough, because ${closeBy(j)}`; const l = seconds({ ...j.d, status: 'second_review', approved_by: meId() }).filter(x => !isAway(x)).map(nameOfId).filter(p => p && p !== me() && p !== nameOfId(j.d.submitted_by)); return l.length ? `The first testimony on this bill: ${list(l, 'or')} looks at it after you` : ''; };
+/** who could give the second look, when one is still needed and every one of them is away (ids); else nobody */
+export const secondAway = j => { if (!can.away || !j.d || j.done || !/^(approve|second)$/.test(j.kind)) return [];
+  if (j.kind === 'approve' && ((db.drafts?.[j.b.id] || []).some(x => x.id !== j.d.id && sparesSecond(x)) || askerOf(j.d) === meId() || lateForOne(j.d))) return [];
+  const l = seconds({ ...j.d, status: 'second_review', approved_by: j.kind === 'second' ? j.d.approved_by : has(j) ? meId() : j.ids[0] }).filter(x => x !== j.d.submitted_by); return l.length && l.every(isAway) ? l : []; };
 export { holidayOf };
 /** our own time where it moved off a weekend or a holiday: 'Friday, because Monday is a holiday'. And where it had passed already when the hearing was posted: that nobody is late. */
 export const movedSays = j => { const full = t => longDay(t).split(',')[0];

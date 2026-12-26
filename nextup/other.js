@@ -3,6 +3,7 @@
 import * as M from './m.js';
 import { KIT as K } from './kit.js';
 import { APP } from './app.js';
+import { goneSay } from './awayui.js';
 import { personOf } from './build.js';
 import { S as db, heldFor } from '../staff6/data.js';
 import './places.js';                                                                   // it sets K.place, which makes this panel a panel like the others
@@ -39,7 +40,8 @@ function tell() {
 // Your bills heard in the next seven days, by sitting, while nobody has said they are going. One person there is enough, and the tracker has no way to say "not me".
 const sittings = mine => M.hearings().filter(h => h.at - M.now() <= WEEK).map(h => ({ h, bills: h.bills.filter(n => mine.has(n)) })).filter(x => x.bills.length);
 function going(mine) {
-  return M.goUnread() ? [] : sittings(mine).filter(x => !M.goingTo(x.h).length).map(({ h, bills }) => {
+  // Somebody away does not count as going (away.js): the line comes back to the lead.
+  return M.goUnread() ? [] : sittings(mine).filter(x => M.goingTo(x.h).every(id => goneSay(id, x.h.at))).map(({ h, bills }) => {
     return row(h.id, `${esc(atDay(h.at))}, ${esc(M.time(h.at))}, ${esc(M.roomSay(h))}`, bills.map(n => K.named(n)).join('<br>'), 'Nobody has said they are going');
   });
 }

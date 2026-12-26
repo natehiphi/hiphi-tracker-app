@@ -8,6 +8,7 @@ import { suggestIssue } from '../staff6/suggest_issue.js';
 import * as M from './m.js';
 import { KIT as K } from './kit.js';
 import { APP } from './app.js';
+import * as AWAY from './awayui.js';
 import { spaced } from './build.js';
 import { mine, saveMine, saveStore, store } from './keep.js';
 import { ROW } from './build.js';
@@ -120,7 +121,7 @@ function issueAsk(r, c) {
 function leadAsk(r, c) {
   const first = c.first, words = c.owner ? (c.owner === S.me.id ? 'You, who have this issue' : `${esc(who(c.owner))}, who has this issue`) : c.runs && c.runs !== S.me.id ? `${esc(who(c.runs))}, who runs ${esc(coalition(c.camp))}` : 'You';
   return ask('Who leads it?', `${pill(c.leadId === first, does('newwho', r.id), words)}${c.leadId !== first ? pill(true, does('newwho', r.id, who(c.leadId)), c.leadId === S.me.id ? 'You' : esc(who(c.leadId))) : ''}<button type="button" aria-expanded="${!!c.d.people}" ${does('newpeople', r.id)}>Somebody else</button>`,
-    c.d.people ? K.people('newwho', r.id, null, p => { const n = M.working().filter(b => M.isLead(b, p)).length; return n ? K.few(n, 'bill') : 'No bills'; }, p => M.idOf(p) === c.leadId) : '');
+    c.d.people ? K.people('newwho', r.id, null, p => { const gone = AWAY.tileSay(p, true), n = M.working().filter(b => M.isLead(b, p)).length; return gone || (n ? K.few(n, 'bill') : 'No bills'); }, p => M.idOf(p) === c.leadId) : '');
 }
 /** the three questions, in the panel where a new bill is worked on (also a bill added from search) */
 function newAsk(r) {
