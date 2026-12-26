@@ -5,7 +5,7 @@
 import { S as db, DEMO, SESSION_YEAR, SESSION_OVER, DEADLINES, DEADLINE_ROWS, setOneApproval, lateForOne, oneIsEnough, sparesSecond } from '../staff6/data.js';
 import { stopOf, diedish, draftHearing, canFirstApprove, canSecondApprove, filerOf, chairAskOf, askBy, isDecision, legNotesAll, codesOf, legsForSponsors, roomName, companionsOf } from '../staff6/model.js';
 import { stoppedAt, pathwayStops, hearingStream, isResolution } from '../stops.js';
-import { toT, toMs, dayT, now, dayOf, year, EOD, date, ymd, weekday, dayMonth, time } from './time.js';
+import { toT, toMs, dayT, now, dayOf, year, EOD, date, ymd, weekday, dayMonth, time, offDay, holidayOf } from './time.js';
 import { store, mine as own } from './keep.js';
 import { notFiledLine, OLD } from './reach.js';
 import { can, ONE_APPROVAL_HOURS } from './can.js';
@@ -152,7 +152,17 @@ export function noneFor(billId, h) {
 // When to hand a letter on, so the next person has time: the app's own times (staff6/steps.js handTime, copied so that its screens do not load with it).
 const HAND = { write: 12, fix: 12, approve: 4, second: 3 }, CHOOSE = 12;      // a side, or a lead, for a hearing that is posted: in time for somebody to write
 const hst = ms => { const d = new Date(ms - 10 * HR); return { ymd: d.toISOString().slice(0, 10), h: d.getUTCHours(), m: d.getUTCHours() * 60 + d.getUTCMinutes() }; }, at = (ymd, h) => new Date(`${ymd}T${String(h).padStart(2, '0')}:00:00-10:00`).getTime();
+// Our own times never fall on a weekend or a State holiday: they move back to the last working day before, late that day (Nate, 26 Dec 2026). The Capitol's deadline never moves.
+const DAY_END = { 4: 18, 3: 19 }, before = d => hst(at(d, 12) - 24 * HR).ymd;
 export function handTime(due, hours) {
+  let d = hst(handAt(due, hours)).ymd; if (!offDay(d)) return handAt(due, hours);
+  while (offDay(d)) d = before(d); return at(d, DAY_END[hours] || 16);
+}
+/** why a day is not that day: '' for a working day */
+export const offName = ms => { const d = hst(ms).ymd, h = holidayOf(d), wd = new Date(`${d}T00:00:00Z`).getUTCDay(); return h || (wd % 6 ? '' : 'the weekend'); };
+/** the same moment, moved back off a day nobody works */
+export const workingDay = ms => { let d = hst(ms).ymd; while (offDay(d)) { d = before(d); ms -= 24 * HR; } return ms; };
+function handAt(due, hours) {
   const t = due - hours * HR, c = hst(t);
   if (hours < 5) { const last = hours === 4 ? 18 : 19; if (c.h < 8) return at(hst(t - 24 * HR).ymd, last); return c.m > last * 60 ? at(c.ymd, last) : t; }
   return c.m <= 16 * 60 && c.h >= 8 ? t : at(hst(due - 24 * HR).ymd, 16);
@@ -212,7 +222,10 @@ function jobsOf(bills, hearings) {
     // Nobody is behind on what could not have been done: a hearing posted after the time to hand a letter on, or after the Capitol's deadline.
     const up = j.h && (j.h.notice_posted_at || j.h.created_at) ? toT(j.h.notice_posted_at || j.h.created_at) : -1e9, dl = j.h?.testimony_deadline ? toT(j.h.testimony_deadline) : j.cap;
     const hand = HAND[kind] || (/^(position|assign)$/.test(kind) && j.h ? CHOOSE : 0);
-    if (hand && !j.done && !j.late) { const t = toT(handTime(toMs(j.cap), hand)); if (t > T0) j.team = t; else if (up < t) { const came = j.kind === 'fix' ? j.comment?.at : j.kind === 'approve' ? toT(j.d?.submitted_at) : j.kind === 'second' ? toT(j.d?.approved_at) : null; j.behind = true; j.missed = came > t ? null : t; } }
+    if (hand && !j.done && !j.late) { const ms = toMs(j.cap), t = toT(handTime(ms, hand)), raw = handAt(ms, hand), off = !!offName(raw);
+      if (t > T0) { j.team = t; if (off) j.from = toT(raw); }      // moved off a day nobody works, and said so where the time stands
+      else if (off && up >= t) j.missedIt = t;                   // posted after the moved time: nobody could have met it, so nobody is late, and the page says why
+      else if (up < t) { const came = j.kind === 'fix' ? j.comment?.at : j.kind === 'approve' ? toT(j.d?.submitted_at) : j.kind === 'second' ? toT(j.d?.approved_at) : null; j.behind = true; j.missed = came != null && came > t ? null : t; } }      // nothing came in for a write: a time of yesterday is still said (null counts as 0, which is today)
     if (j.late && !j.done && (hand || kind === 'late') && up < dl) j.behind = true;   // the Capitol's own deadline has passed, and it is still taken until the hearing: also when only the filing is left (R-440: Team said "Nobody is behind now")
     if (!j.done && kind === 'file' && j.cap - T0 < 2 && j.cap > T0) j.behind = false;
     j.any = !j.done && j.ids.length > 1; j.by = j.byId ? nameOfId(j.byId) : j.ids.length ? nameOfId(j.ids[0]) : b.leads[0] || null; const nu = store.nudged[j.id]; j.nudged = nu && nu.kind === kind ? nu.who.map(nameOfId) : null; out.push(j); return j;

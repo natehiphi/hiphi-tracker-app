@@ -303,6 +303,29 @@ def comes_back(p):
         t = Page(p, setup=setup(answer, '2026-03-02T19:00:00Z'), on=day(19)); l = about(mine(t)); ok(not l, f'{answer}: two working days before the last day, still not asked again', l); t.done(f'comes back, {answer}')
 
 @test
+def working_days(p):
+    """our own times never fall on a weekend or a holiday (Nate, 26 Dec): they move back to the last working day, the page says why, the Capitol's deadline stays, and nobody is late for what was posted too late"""
+    z = lambda m, d, h, mi=0: f'2026-{m:02d}-{d:02d}T{h:02d}:{mi:02d}:00Z'
+    def setup(deadline, posted):
+        def f(rec):
+            quiet(rec); rec.data['session_calendar'] = [c for c in rec.data['session_calendar'] if c['session_year'] != 2027]
+            b = fresh(rec); lead(rec, b, rec.me['id']); rec.data['hearings'][:] = [h for h in rec.data['hearings'] if h['bill_id'] != b['id']]; rec.data['testimony_drafts'][:] = [d for d in rec.data['testimony_drafts'] if d['bill_id'] != b['id']]
+            h = hearing(rec, b, committee=b['committee']); h.update(testimony_deadline=deadline, scheduled_at=(datetime.datetime.strptime(deadline, '%Y-%m-%dT%H:%M:%SZ') + datetime.timedelta(days=1)).strftime('%Y-%m-%dT%H:%M:%SZ'), notice_posted_at=posted); return b
+        return f
+    J = """n => { const M = window.__nextup.M, j = M.jobsFor(n).find(j => j.kind === 'write'), d = M.due(j), at = t => M.date(t) + ' ' + M.time(t); return [at(d.t), d.whose, at(j.cap), !!j.behind, M.movedSays(j), j.missed == null ? '' : at(j.missed)]; }"""
+    on = lambda d, m=2: datetime.datetime(2026, m, d, 19, 0)      # 9:00 AM in Hawaii
+    def go(deadline, posted, when):
+        t = Page(p, setup=setup(deadline, posted), on=when); n = t.pg.evaluate('id => window.__nextup.M.state().byId.get(id).number', t.x['id']); return t, t.pg.evaluate(J, n), t.text('#v-next-up')
+    # Presidents' Day, Monday 16 February; the Capitol closes Tuesday 9:30 AM
+    t, j, s = go(z(2, 17, 19, 30), z(2, 11, 20), on(12)); ok(j[:3] == ['Fri 13 Feb 4:00 PM', 'team', 'Tue 17 Feb 9:30 AM'] and not j[3], 'holiday: to send it on the Friday before, the Capitol’s deadline as it was', j); ok('Friday, because Monday is a holiday' in s and 'Tue' in s, 'holiday: the front page says why', s[:600]); t.done('holiday')
+    t, j, s = go(z(2, 17, 19, 30), z(2, 14, 18), on(14)); ok(j[1] == 'capitol' and not j[3] and 'so nobody is late' in j[4] and 'so nobody is late' in s and 'Late.' not in s, 'posted on Saturday, after Friday’s time: nobody is late, and the page says so', [j, s[:600]]); print('   ', j[4]); t.done('posted too late')
+    t, j, s = go(z(2, 17, 19, 30), z(2, 11, 20), on(14)); ok(j[3] and j[5] == 'Fri 13 Feb 4:00 PM', 'posted in good time and Friday has gone by: it was due Friday', j); t.done('missed Friday')
+    # a weekend with no holiday: the Capitol closes Monday 9 March at 9:30 AM
+    t, j, s = go(z(3, 9, 19, 30), z(3, 2, 20), on(4, 3)); ok(j[:3] == ['Fri 6 March 4:00 PM', 'team', 'Mon 9 March 9:30 AM'] and 'our last working day before the weekend' in s, 'weekend: Friday, and said', [j, s[:600]]); t.done('weekend')
+    # a plain week is as it was
+    t, j, s = go(z(3, 12, 19, 30), z(3, 2, 20), on(4, 3)); ok(j[:2] == ['Wed 11 March 4:00 PM', 'team'] and j[4] == '', 'a working day is left alone', j); t.done('working day')
+
+@test
 def vote_next_morning(p):
     def setup(hours):
         def f(rec): quiet(rec); b = fresh(rec); lead(rec, b, rec.me['id']); hearing(rec, b, days=hours / 24, committee=b['committee']); return b

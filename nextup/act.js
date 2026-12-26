@@ -5,8 +5,8 @@ import { S as db, DB, DEMO, SESSION_YEAR, isLiveBill, heldFor } from '../staff6/
 import { isDecision } from '../staff6/model.js';
 import * as M from './m.js';
 import { can } from './can.js';
-import { ROW, POS, nameOfId, idOf, stands, missedTitle, heldNow, HELD } from './build.js';
-import { now, dayOf, date, dayT, ymd } from './time.js';
+import { ROW, POS, nameOfId, idOf, stands, missedTitle, heldNow, HELD, workingDay } from './build.js';
+import { now, dayOf, date, dayT, ymd, toT, toMs } from './time.js';
 import { store, saveStore, mine as own, saveMine } from './keep.js';
 import { how, reach, leftOut } from './reach.js';
 import * as words from './words.js';
@@ -196,7 +196,7 @@ export async function give(id, who) {
   if (holds(j) && !DEMO) { const back = await handOn(j, to); return Object.assign(e, { say: `${e.say}. ${who === M.me() ? 'It is in your Next Up' : `${who} has not been told`}`, back }); }
   if (can.give && DEMO) { const was = store.given[id] || null, had = store.begun[id] || null; store.given[id] = { kind: j.kind, to, by: meId() }; delete store.begun[id]; saveStore(); return Object.assign(e, { say: `${e.say}. ${who === M.me() ? 'It is in your Next Up' : `${who} has not been told`}`, back: async () => { if (was) store.given[id] = was; else delete store.given[id]; if (had) store.begun[id] = had; saveStore(); } }); }
   if (M.asking(j)) {
-    await holdsYet(j.b); await askedYet(j.b); const chairs = M.chairsTo(j.b).filter(Boolean), name = chairs.length > 1 ? 'the chairs' : chairs[0]?.name || 'the chair', due = ymd(Math.max(now(), (j.team ?? j.cap) - 48)); let t = M.askTodo(j.b.raw); const prev = t && { assignee_id: t.assignee_id, due_date: t.due_date }, word = told(who, 'given', 'todo');
+    await holdsYet(j.b); await askedYet(j.b); const chairs = M.chairsTo(j.b).filter(Boolean), name = chairs.length > 1 ? 'the chairs' : chairs[0]?.name || 'the chair', due = ymd(Math.max(now(), toT(workingDay(toMs((j.team ?? j.cap) - 48))))); let t = M.askTodo(j.b.raw); const prev = t && { assignee_id: t.assignee_id, due_date: t.due_date }, word = told(who, 'given', 'todo');
     if (!t) { await DB.addTodo(j.b.id, `Ask ${name} for a hearing on ${j.b.raw.bill_number} (${j.b.code})`); t = (db.todos[j.b.id] || []).at(-1); } try { await DB.updateTodo(j.b.id, t.id, { assignee_id: to, due_date: due }); } catch (x) { if (!prev) await DB.deleteTodo(j.b.id, t.id).catch(() => {}); throw x; }
     return Object.assign(e, { say: `${e.say}${word}`, gone: word && !DEMO ? already(who) : null, back: async () => {
       if (!DEMO) { const { data, error } = await db.supa.from('bill_todos').select('assignee_id,due_date,done').eq('id', t.id).maybeSingle(); if (error) throw error; if (!data || data.done || data.assignee_id !== to || (data.due_date || null) !== due) stop(`${j.bill}: ${data?.done ? 'it was done' : data && data.assignee_id === to ? 'somebody changed its day' : 'somebody gave it to somebody else'} since. It was not taken back.`); }

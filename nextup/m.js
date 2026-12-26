@@ -4,6 +4,7 @@ import { S as db, DB, DEMO, advocate, heldFor } from '../staff6/data.js';
 import { approves, isAskNote, whenAt, filerOf, isDecision as isDecisionRow, draftHearing, carryIdle, introYear } from '../staff6/model.js';
 import { soon } from './soon.js';
 import * as time from './time.js';
+import { holidayOf } from './time.js';
 import { build, cm, together, legislators as legsNow, allCommittees, nameOfId, idOf, personOf, active, reads, seconds, named as namedIn, stands, spaced, seasonOf, keyOf, titled, askTodo, missed, workday, noneFor, spotSay, NONE, AFTER, ready, lateForOne, sparesSecond } from './build.js';
 import { can, ONE_APPROVAL_HOURS } from './can.js';
 export const toT = time.toT;
@@ -437,10 +438,11 @@ const closeBy = j => `the Capitol’s deadline ${!lateForOne(j.d) ? 'was close w
 export const oneSays = j => j && j.one && j.d && !j.done && /^(file|late)$/.test(j.kind) ? `One approval is enough, because ${closeBy(j)}` : '';
 /** the first testimony on a bill needs a second look after this approval (migration 212): said before the press, or two that look alike go different ways and nobody knows why (R-440) */
 export const lookedAfter = j => { if (j.kind !== 'approve' || !j.d || (db.drafts?.[j.b.id] || []).some(x => x.id !== j.d.id && sparesSecond(x))) return ''; if (lateForOne(j.d) && j.d.submitted_by !== meId()) return `The first testimony on this bill. Your approval is enough, because ${closeBy(j)}`; const l = seconds({ ...j.d, status: 'second_review', approved_by: meId() }).map(nameOfId).filter(p => p && p !== me() && p !== nameOfId(j.d.submitted_by)); return l.length ? `The first testimony on this bill: ${list(l, 'or')} looks at it after you` : ''; };
-// The State's holidays while the Legislature sits (HRS 8-1). The session calendar's off_days are the Legislature's recess days, on which we do work, so they say nothing here.
-// R-440, 13 Feb 2026: eight of twelve people were told "by Sun 4:00 PM" and "Mon 9:30 AM" before Presidents' Day, and nothing said that the last day to do it was that Friday.
-const easter = y => { const a = y % 19, b = Math.floor(y / 100), c = y % 100, h = (19 * a + b - Math.floor(b / 4) - Math.floor((b - Math.floor((b + 8) / 25) + 1) / 3) + 15) % 30, l = (32 + 2 * (b % 4) + 2 * Math.floor(c / 4) - h - c % 4) % 7, m = Math.floor((a + 11 * h + 22 * l) / 451), n = h + l - 7 * m + 114; return Date.UTC(y, Math.floor(n / 31) - 1, n % 31 + 1); };
-export const holidayOf = ymd => { const [y, m, d] = ymd.split('-').map(Number), w = new Date(Date.UTC(y, m - 1, d)).getUTCDay(), third = w === 1 && d > 14 && d < 22; return m === 1 && third ? 'Martin Luther King Jr. Day' : m === 2 && third ? 'Presidents’ Day' : m === 3 && (d === 26 && w % 6 || d === 27 && w === 1 || d === 25 && w === 5) ? 'Prince Kūhiō Day' : Date.UTC(y, m - 1, d) === easter(y) - 2 * 864e5 ? 'Good Friday' : m === 5 && w === 1 && d > 24 ? 'Memorial Day' : ''; };
+export { holidayOf };
+/** our own time where it moved off a weekend or a holiday: 'Friday, because Monday is a holiday'. And where it had passed already when the hearing was posted: that nobody is late. */
+export const movedSays = j => { const full = t => longDay(t).split(',')[0];
+  if (j.team && j.from != null && due(j).whose === 'team') { const h = holidayOf(time.ymd(j.from)); return `${full(j.team)}, ${h ? `because ${full(j.from)} is a holiday` : 'our last working day before the weekend'}`; }
+  return j.missedIt != null && !j.done && !j.late ? `It was posted after ${when(j.missedIt)}, our last working time for this, so nobody is late` : ''; };
 /** a time on a weekend or a holiday: which holiday, and the last working day before it. '' on a working day, and once that day is over */
 export const offSays = t => { const hol = n => holidayOf(time.ymd(time.T(n, 12))), off = n => time.weekday(time.T(n, 12)) % 6 === 0 || !!hol(n), full = n => longDay(time.T(n, 12)).split(',')[0]; let d = dayOf(t), n = d; if (d < 1 || !off(d)) return ''; while (n > 0 && off(n)) n--; if (off(n)) return '';
   return `${hol(d) && hol(d) !== 'Good Friday' ? `${full(d)} is ${hol(d)}. ` : hol(d) ? 'It is Good Friday. ' : ''}${n === 0 ? 'Today' : n === 1 ? 'Tomorrow' : full(n)} is the last working day before it`; };
