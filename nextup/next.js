@@ -44,7 +44,7 @@ function times(j) {
   };
 }
 // In the Capitol's last hour the open piece says what comes after it, or the deadline reads as the end (R-440).
-const lastHour = j => !j.late && j.h && /^(write|fix|approve|second|file)$/.test(j.kind) && j.cap > M.now() && j.cap - M.now() <= 1 ? `After that it counts as late, accepted until ${M.when(M.toT(j.h.scheduled_at))}` : '';
+const lastHour = j => !j.late && j.h && /^(write|fix|approve|second|file)$/.test(j.kind) && j.cap > M.now() && j.cap - M.now() <= 1 ? `After ${M.time(j.cap)} it counts as late, accepted until ${M.when(M.toT(j.h.scheduled_at))}` : '';
 // A clock on what is due today, a calendar page on what is due later: round is now, square can wait.
 const face = (j, told) => j.kind !== 'check' && M.isToday(j) ? `<div class="pic">${KIT.clock(M.due(j).t, 0, told)}</div>` : page(j.kind === 'check' ? j.start : M.due(j).t);
 function page(t) {
@@ -177,7 +177,7 @@ function ending() {
   // People you signed up may still wait for you: then the day is not over, and My Plan says who (R-443). Nothing waits: nothing changes.
   const plan = late || hang || rest ? null : APP.views.plan?.waits?.();
   // With a message unread the day is not said to be done (R-440: "You are on top of it" over a colleague's request for that same day).
-  const read = M.unread().length, quiet = read ? `No testimony to do. ${read} ${read === 1 ? 'message' : 'messages'} to read.` : rest || M.missedLately().some(x => x.mine) ? 'Nothing to do today' : 'You are on top of it';
+  const read = M.unread().length, quiet = read ? `No testimony to do. ${read} ${read === 1 ? 'message' : 'messages'} to read.` : rest || M.missedLately().concat(M.notKnown()).some(x => x.mine) ? 'Nothing to do today' : 'You are on top of it';
   // A hearing you said you are going to is yours here too, whoever leads its bills; one of today's that you go to comes first (R-440).
   const ours = M.hearings().filter(h => goes(h) || h.bills.some(M.mineToo)), next = ours.find(h => goes(h) && M.dayOf(h.at) === 0) || ours[0];
   const led = next ? next.bills.filter(M.mineToo) : [], heard = led.length ? led : next ? next.bills.slice(0, 3) : [], unsaid = next && !led.length ? next.bills.length - heard.length : 0;
@@ -217,9 +217,12 @@ const count = () => { const n = M.nextUp().length, j = phone.matches && (holds()
 function past() {
   const word = e => /^Hearings asked for on /.test(e.say || '') ? e.say : e.kind === 'ask' ? `${e.bill}, hearing asked for` : e.kind === 'vote' ? `${e.bill}, vote asked for` : e.say, h = holds();
   const undo = e => M.canUndo(e) ? `<button type="button" ${does('undo', e.n)} aria-label="Undo, ${esc(e.say)}">Undo</button>` : '';
+  // Somebody given a job and nudged about it since has been told (R-440).
+  const untold = e => e.tell && !M.anyJob(e.tell.id)?.reminded?.[e.tell.who], saidNow = e => e.tell && !untold(e) ? word(e).replace(`. ${e.tell.who} has not been told`, '') : word(e);
+  const tell = e => untold(e) ? `<button type="button" ${does('tellmate', e.tell.id, e.tell.who)}>Tell ${esc(e.tell.who)}</button>` : '';
   const done = M.doneToday().filter(e => !h || e !== h.e).slice(-3).reverse(), set = M.logOf().filter(e => e.notNow && e.who === M.me()).pop(), note = set && M.canUndo(set) && M.isPut(set.job) ? set : null;
   return (note ? `<div class="fld note"><div class="g"></div><div class="in"><b>${esc(note.bill)}</b><span>Not now</span>${undo(note)}</div></div>` : '') +
-    done.map((e, i) => `<div class="fld done${i ? ' older' : ''}" data-k="done:${e.n}"><div class="g"></div><div class="in">${i ? '' : KIT.tick(28)}<b>${esc(word(e))}</b>${!i && after(e) ? `<span>${esc(after(e))}</span>` : ''}${undo(e)}</div></div>`).join('');
+    done.map((e, i) => `<div class="fld done${i ? ' older' : ''}" data-k="done:${e.n}"><div class="g"></div><div class="in">${i ? '' : KIT.tick(28)}<b>${esc(saidNow(e))}</b>${!i && after(e) ? `<span>${esc(after(e))}</span>` : ''}${tell(e)}${undo(e)}</div></div>`).join('');
 }
 // A teammate whose time runs out today is said out loud, in their own gold, not in small grey.
 // Only what touches you: a bill you lead, work you handed on, or testimony that will come to you to approve. Everybody's late work is behind the Team button.
@@ -250,7 +253,9 @@ function foot() {
   const wait = M.admin() ? M.state().jobs.filter(j => !j.done && j.kind === 'approve' && j.ids.length && !M.has(j)) : [], all = [...new Set(wait.flatMap(j => j.ids))].map(M.nameOfId), signers = all.filter(p => M.personOf(p)?.can_approve), who = signers.length ? signers : all;
   const first = APP.toSort && APP.sortFirst < Infinity ? APP.sortFirst : null;
   const missed = M.missedLately(), gone = missed.filter(x => x.mine);      // several: as many as Team lists behind this button, not only one's own (R-440)
-  return (gone.length ? `<button type="button" class="nx-gone" ${gone.length === 1 ? does('leaf', 'bill', gone[0].bill) : does('leaf', 'team')}>${gone.length === 1 ? `<b>No testimony went in</b> <br>on ${esc(gone[0].bill)}, heard ${keep(M.day(gone[0].at))}` : `<b>No testimony went in</b> <br>on ${missed.length} bills`}</button>` : '')
+  const unsaid = M.notKnown().filter(x => x.mine && !M.has(x.job));      // whoever has the question has it as their job
+  return (unsaid.length ? `<button type="button" class="nx-gone" ${unsaid.length === 1 ? does('leaf', 'bill', unsaid[0].bill) : does('leaf', 'team')}><b>Not known if it went in</b> <br>${unsaid.length === 1 ? `${esc(unsaid[0].bill)}${unsaid[0].job.ids.length ? `, with ${esc(M.list(unsaid[0].job.ids.map(M.nameOfId)))}` : ''}` : `${unsaid.length} bills`}</button>` : '')
+    + (gone.length ? `<button type="button" class="nx-gone" ${gone.length === 1 ? does('leaf', 'bill', gone[0].bill) : does('leaf', 'team')}>${gone.length === 1 ? `<b>No testimony went in</b> <br>on ${esc(gone[0].bill)}, heard ${keep(M.day(gone[0].at))}` : `<b>No testimony went in</b> <br>on ${missed.length} bills`}</button>` : '')
     + (wait.length && APP.places.team ? `<button type="button" ${does('approvals')}>${wait.length} ${wait.length === 1 ? 'waits' : 'wait'} for ${esc(who.length > 2 ? 'others' : M.list(who, 'or'))} <br>to approve</button>` : '')
     + (APP.places.sort && APP.toSort ? `<button type="button" ${does('leaf', 'sort')}>${APP.sortMany ? 'New bills' : many(APP.toSort, 'new bill', 'new bills')} to sort${first ? `, <br> first hearing ${keep(M.date(first))}` : ''}</button>` : APP.places.sort && APP.sortNews ? `<button type="button" ${does('leaf', 'sort')}>${esc(APP.sortNews)}</button>` : '')
     + (APP.toPublish?.() ? `<button type="button" ${does('leaf', 'positions')}>${many(APP.toPublish(), 'position', 'positions')} to publish</button>` : '')

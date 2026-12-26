@@ -326,7 +326,7 @@ def what_is_still_yours(p):
         ok('Then you file it by' in s and 'then you file it' in t.text(), f'sent at {w}: filing is still yours, said at once and where it waits', s[:500]); t.done(f'yours to file {w}')
     # the last hour: what comes after it; three hours off, not yet
     for mins, is_said in ((40, True), (180, False)):
-        t = Page(p, setup=mine_due('draft', mins, sent=False), **morning); s = t.text('#v-next-up .open'); t.shot(f'last-hour-{mins}'); ok(('After that it counts as late, accepted until' in s) == is_said and 'The Capitol closes in' in s, f'last hour: {mins} minutes off', s[:500]); t.done(f'last hour {mins}')
+        t = Page(p, setup=mine_due('draft', mins, sent=False), **morning); s = t.text('#v-next-up .open'); t.shot(f'last-hour-{mins}'); ok(bool(re.search(r'After [0-9:]+ [AP]M it counts as late, accepted until', s)) == is_said and 'The Capitol closes in' in s, f'last hour: {mins} minutes off', s[:500]); t.done(f'last hour {mins}')
     # the deadline passed this morning: it stays in the line that counts down, and says until when it is still taken
     for w, h in ((390, 844), (1440, 900)):
         t = Page(p, w, h, setup=mine_due('review', -60), **morning); b, d = t.x; s = t.text(); t.shot(f'shut-today-{w}')
