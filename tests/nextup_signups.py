@@ -427,8 +427,8 @@ def over_and_undone(p):
         t = change('2026-03-11'); ok('let them know' in t and news().startswith('The day has changed.'), f'{tag}: put right to a day that is over, and they still wait for the 20th: both say it', [t, news()])
         pg.evaluate(f"async id => {{ {KEEP} await k.signups.save({{ id }}, {{ invited_day: '2026-03-11', invited_to: 'Speak at a library book club, Wed, March 11' }}); }}", b.by('Kimo Sample')['id']); b.reload(False)
         t = change('2026-03-12'); ok('let them know' not in t and not news(), f'{tag}: both days are over: neither says it', [t, news()])
-        date(); b.press('#v-plan [data-do=plandateremove]', 450); t = foot(); view('people'); ok('off that day' in t and 'let them know' not in t and not news(), f'{tag}: over, and taken off: neither says it', [t, news()])
         b.card('Kimo').locator('[data-do=signnot]').click(); pg.wait_for_timeout(300); pg.evaluate("import('./nextup/signups.js').then(m => m.load())"); pg.evaluate('window.__nextup.APP.undo()'); pg.wait_for_timeout(700); ok('Invited to Speak at a library book club' in b.card('Kimo').inner_text() and b.by('Kimo Sample')['invited_on'] == '2026-03-10', f'{tag}: the list was read again, and Undo still takes the step back on the card', b.card('Kimo').inner_text())
+        date(); b.press('#v-plan [data-do=plandateremove]', 450); t = foot(); view('people'); ok('off that day' in t and 'let them know' not in t and not news(), f'{tag}: over, and taken off: neither says it', [t, news()])
     b.done('over and undone')
 
 @test
@@ -771,6 +771,32 @@ def who_has_to_hear(p):
     if b.form(): b.save()
     c = ' '.join(b.card('Cal').inner_text().split()); ok('Invited to Talk with my street, Sat, April 18' in c and 'They know now' in c, 'who has to hear: a form left open, then off and a new day: they are invited to the new one, and have to hear it', c)
     b.done('who has to hear')
+
+@test
+def new_day(p):
+    """an event is off, and then the page itself gives it a new day: from the calendar, or into the next month and back with Undo. The line at the foot names who has to hear, and the front page leads to them"""
+    b = B(p); PICK, D1 = 'aaaaaaaa-0000-4000-8000-000000000001', 'aaaaaaaa-0000-4000-8000-000000000002'; lines = '#v-plan .pl-list .pld-lines [data-do=plandate]'; add = '#v-plan .pl-list [data-do=plandate]:not([data-b])'
+    for size in (PHONE, WIDE):
+        tag = f'new day {size[0]}'; view = lambda v: (b.pg.evaluate(f"window.__nextup.APP.verbs.planview('{v}')"), b.pg.wait_for_timeout(300)); said = lambda n: ' '.join(b.card(n).inner_text().split()); foot = lambda: b.text('#undo')
+        def begin():
+            pg = b.fresh(size, people=False); pg.evaluate(f"""async ([pick, d1]) => {{ {KEEP} await k.plans.save({{ id: pick, month: '2026-04-01', idea_id: null, own_title: 'Talk with my street', own_stage: 'g', own_builds: 'leaders', removed_at: null }}, {{ amount: '' }});
+              await k.dates.save({{ id: d1, pick_id: pick, removed_at: null }}, {{ on: '2026-04-11', from: '', to: '', place: '' }}); for (const r of await k.signups.read('2026-03-16')) await k.signups.save(r, {{ removed_at: '2026-03-16T10:00:00Z' }});
+              for (const [i, [n, off, no]] of [['Ann', false, false], ['Dan', true, false], ['Cal', false, true]].entries()) {{ const to = 'Talk with my street, Sat, April 11'; await k.signups.save({{ id: `aaaaaaaa-0000-4000-8000-00000000001${{i}}`, removed_at: null }}, {{ name: `${{n}} Sample`, phone: `+1808555010${{i}}`, email: '', zip: '', met: '', signed_on: `2026-03-${{12 - i}}`, ok_call: true, ok_text: true, ok_email: false, welcomed_on: '2026-03-12', came_on: '', note: '',
+                invited_on: no ? '' : '2026-03-12', invited_id: no ? '' : d1, invited_day: no ? '' : '2026-04-11', knows_off: off, invited_to: no ? '' : to, missed_on: no ? '2026-03-12' : '', missed_id: no ? d1 : '', missed_to: no ? to : '', missed_early: no }}); }} }}""", [PICK, D1]); b.reload(False)
+            view('list'); b.pg.locator(lines).first.click(); b.pg.wait_for_timeout(250); b.press('[data-do=plandateremove]', 400)
+        begin(); view('people'); was = [said(n) for n in ('Ann', 'Dan', 'Cal')]; ok('It is off your calendar. Let Ann know' in was[0] and 'Sat, April 11, which was called off.' in was[1] and 'Dan Sample' in b.under('Invite next') and 'I invited them' in was[1] and 'Not this time' not in was[1], f'{tag}: off: one has to hear, one knows and is asked to something next', was)
+        # into the next month, and back
+        view('list'); b.press(add, 250); b.pg.fill('#pld-on', '2026-05-09'); b.press('#v-plan [data-do=plandatesave]', 300); b.press('[data-do=plandateinto]', 800); t = foot(); ok('In your May plan too' in t and 'Ann and Dan were invited to the old day: let them know' in t, f'{tag}: put in May: the line at the foot says who has to hear', t)
+        view('people'); ok('Sat, May 9. Ann was told Sat, April 11.' in said('Ann') and 'The day has changed. Let Ann know' in said('Ann') and 'It has a new day: Sat, May 9. Let Dan know' in said('Dan'), f'{tag}: and so do the cards', [said('Ann'), said('Dan')]); b.undo(); view('people'); ok([said(n) for n in ('Ann', 'Dan', 'Cal')] == was and [b.by(f'{n} Sample')['invited_id'] for n in ('Ann', 'Dan')] == [D1, D1] and b.by('Cal Sample')['missed_id'] == D1, f'{tag}: with Undo everybody is as before', [said('Ann'), said('Dan'), said('Cal')])
+        b.reload(False); view('people'); ok([said(n) for n in ('Ann', 'Dan', 'Cal')] == was, f'{tag}: and when the page is opened anew', [said('Ann'), said('Dan'), said('Cal')])
+        # in the calendar: the day is pressed, and the idea is on it at once
+        view('list'); b.press('#v-plan [data-do=planmonth][data-a="-1"]', 250) if 'May' in b.text('#v-plan .pl-month') else None; b.press(lines, 250) if b.pg.locator(lines).count() else None; b.pg.evaluate("window.__nextup.APP.verbs.planview('cal')"); b.pg.wait_for_timeout(300); b.pg.evaluate(f"window.__nextup.APP.verbs.planaddon('2026-04-18')"); b.pg.wait_for_timeout(300); b.press(f'#v-plan [data-do=planchoose][data-a="{PICK}"]', 500); t = foot()
+        ok('Saved: Sat, April 18' in t and 'Ann and Dan were invited to the old day: let them know' in t and not b.pg.locator('#undo [data-do=undo]').is_visible(), f'{tag}: a day pressed in the calendar: the same is said, and the older Undo is gone', t); b.press('#v-plan [data-do=plandatesave]', 400)
+        view('people'); b.card('Ann').locator('[data-do=signheard]').click(); b.pg.wait_for_timeout(350); ok('Invited to Talk with my street, Sat, April 18' in said('Ann') and 'told' not in said('Ann') and 'Ann Sample' in b.under('See if they came'), f'{tag}: told: invited to the new day', said('Ann'))
+        # the front page leads to the one it names, who stands further down
+        b.pg.evaluate("window.__nextup.APP.go('next-up')"); b.pg.wait_for_timeout(500); t = b.text('#v-next-up'); b.press('#v-next-up [data-do=signgo]', 900); at = b.pg.evaluate("document.activeElement.textContent.trim()"); ok('Let Dan know' in t and at == 'Dan Sample', f'{tag}: the front page leads to the one it names', [t[:160], at]); wide = b.pg.evaluate('document.documentElement.scrollWidth > innerWidth'); ok(not wide, f'{tag}: nothing is wider than the screen')
+        b.card('Dan').locator('[data-do=signheard]').click(); b.pg.wait_for_timeout(350); ok('Dan Sample' in b.under('See if they came') and 'Invited to Talk with my street, Sat, April 18' in said('Dan'), f'{tag}: told, and invited like anybody else', said('Dan')); b.undo(); ok('Dan Sample' in b.under('Invite next') and 'It has a new day' in said('Dan'), f'{tag}: and Undo', said('Dan'))
+    b.done('new day')
 
 @test
 def real(p):
