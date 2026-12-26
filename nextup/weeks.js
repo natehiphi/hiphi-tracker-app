@@ -17,6 +17,27 @@ const json = async (u, o) => { const r = await fetch(u, { cache: 'no-cache', ...
 const say = t => new Date(t).toLocaleString('en-US', { timeZone: 'Pacific/Honolulu', hour: 'numeric', hourCycle: 'h12' }).replace('12 PM', 'noon'), dayName = (t, o) => new Date(t).toLocaleDateString('en-GB', { timeZone: 'Pacific/Honolulu', weekday: 'short', day: 'numeric', month: 'long', ...o }).replace(',', '');
 const ABOUT = { '2026-01-26': ['The opening days', 'Hundreds of new bills, and the first hearings.'], '2026-02-09': ['The first big deadline', 'House bills sent to three committees must pass the first one by Wednesday, Senate bills by Thursday.'], '2026-03-02': ['The heaviest week', 'Every bill must be through its last committee by Friday.'] };
 
+// What has not reached a shared record yet, oldest first. It goes in order, again and again until the record has it, and it lies in the tab too, so a reload does not drop it.
+// Every answer is read: the browser allows about 64 KB of `keepalive` sends whose answers were never read, and after that it refused each further one (R-440).
+const get = window.fetch.bind(window), BOX = `weeks_unsent:${shared}`, pend = (shared && read(BOX)) || [];
+let going = null, again = 0, tries = 0, deaf = false;
+const hold = () => { try { if (pend.length) real.setItem(BOX, JSON.stringify(pend)); else real.removeItem(BOX); } catch { /* a full or blocked store: held for this visit only */ } };
+const pass = async () => {
+  clearTimeout(again);
+  while (pend.length) {
+    const body = pend[0];
+    try { const r = await get(api, { method: 'POST', body, keepalive: !tries && new Blob([body]).size < 6e4, signal: AbortSignal.timeout(8000) }); await r.text(); if (!r.ok) throw new Error(`the shared record said ${r.status}`); pend.shift(); tries = 0; hold(); }
+    catch (e) { console.warn('not sent to the shared record:', e.message); again = setTimeout(flush, Math.min(500 * ++tries, 3000)); break; }
+  }
+};
+const flush = () => going ||= pass().finally(() => { going = null; told(); });
+/** the bar says so for as long as something is not through, and no longer */
+function told() {
+  const bar = document.querySelector('#wk'); if (!bar) return; let p = bar.querySelector('.wk-unsent');
+  const words = tries && pend.length ? 'Not sent yet: your latest work. Keep this tab open and it goes by itself. What you sent before is safe.' : deaf ? 'The shared record does not answer. Your own work is sent. What others do comes in later.' : '';
+  if (!words) return p?.remove(); if (!p) { p = document.createElement('p'); p.className = 'wk-said wk-unsent'; p.setAttribute('role', 'status'); bar.append(p); } if (p.textContent !== words) p.textContent = words;
+}
+
 // The start page: pick a week, pick who you are, start (R-440, step 5). Nobody is picked unless the address says. `only`: a shared record has its week already.
 async function choose(wk, { was, only, asked }) {
   const weeks = weeksOf(wk), snap = await json('demo/snapshot.json'), e = v => String(v).replace(/[&<>"]/g, c => `&#${c.charCodeAt(0)};`);
@@ -44,6 +65,7 @@ function ownStore(root, kept) {
   Object.entries(root).forEach(([k, v]) => { s[k] = typeof v === 'string' ? v : JSON.stringify(v); }); Object.defineProperty(window, 'sessionStorage', { value: s, configurable: true }); return s;
 }
 async function start() {
+  if (pend.length) await flush();      // left over from before a reload: it goes in first, so the record that is read below has it
   const wk = await json('demo/weeks.json'), weeks = weeksOf(wk), was = read(ON), rec = shared ? await json(api) : null;
   const asked = weeks.includes(q.get('week')) ? q.get('week') : null, week = rec ? rec.week : asked ?? was?.week, as = (q.get('as') || '').toUpperCase();
   // Straight in only when it is known which week and who. An address that asks for somebody who is away that week asks again; on a shared record it opens, to see what lies with them.
@@ -60,14 +82,11 @@ async function start() {
 
   // The clock: time goes on while somebody works, and stands still just before the next stop.
   const RD = Date, t0 = RD.now(), room = end - root[DAY].clock, now = () => played ?? Math.min(RD.now(), t0 + room); let played = null; window.Date = class extends RD { constructor(...a) { a.length ? super(...a) : super(now()); } static now() { return now(); } };
-  const get = window.fetch.bind(window); window.fetch = (u, o) => /(^|\/)demo\/snapshot\.json/.test(String(u?.url || u)) ? Promise.resolve({ ok: true, status: 200, json: async () => world }) : get(u, o);
+  window.fetch = (u, o) => /(^|\/)demo\/snapshot\.json/.test(String(u?.url || u)) ? Promise.resolve({ ok: true, status: 200, json: async () => world }) : get(u, o);
 
   // Kept in this tab, or, with a shared record, sent to it: only what changed, so two people's work does not lie over each other.
-  const base = JSON.parse(JSON.stringify(root)); let queue = Promise.resolve(), out = 0; const bare = (k, v) => { const x = v == null ? {} : JSON.parse(v); if (k === DAY) delete x.clock; return x; }; if (base[DAY]) delete base[DAY].clock;
-  const send = (k, v) => { if (v == null || typeof base[k] === 'string') return; const x = bare(k, v), c = changes(base[k] ?? {}, x, [k]); if (!c.length) return; base[k] = x; out++; const body = JSON.stringify({ stop, who: window.__nextup?.M?.me?.() || '', at: new Date().toISOString(), changes: c, from: me }); queue = queue.then(() => post(body)).then(r => { if (!r.ok) throw new Error(`the shared record said ${r.status}`); }).catch(e => { console.error(e); lost(); }).finally(() => { out--; }); };
-  // The network can drop a send. It is tried again, or the others would never see that step; the same step twice changes nothing.
-  const post = async (body, n = 0) => { try { return await get(api, { method: 'POST', body, keepalive: body.length < 6e4 }); } catch (e) { if (n > 3) throw e; await new Promise(ok => setTimeout(ok, 200 * (n + 1))); return post(body, n + 1); } };
-  const me = Math.random().toString(36).slice(2), lost = () => { const b = document.querySelector('#wk b'); if (b) b.textContent = 'The shared record does not answer. Nothing more is kept.'; };
+  const base = JSON.parse(JSON.stringify(root)), me = Math.random().toString(36).slice(2); let nth = 0; const bare = (k, v) => { const x = v == null ? {} : JSON.parse(v); if (k === DAY) delete x.clock; return x; }; if (base[DAY]) delete base[DAY].clock;
+  const send = (k, v) => { if (v == null || typeof base[k] === 'string') return; const x = bare(k, v), c = changes(base[k] ?? {}, x, [k]); if (!c.length) return; base[k] = x; pend.push(JSON.stringify({ id: `${me}.${++nth}`, stop, who: window.__nextup?.M?.me?.() || '', at: new Date().toISOString(), changes: c, from: me })); hold(); flush(); };
   const tab = (k, v) => { if (v == null) real.removeItem(KEEP + k); else try { real.setItem(KEEP + k, v); } catch { /* a full or blocked store: kept for this visit only */ } };
   ownStore(root, shared ? send : tab); if (!shared) { real.setItem(ON, JSON.stringify({ week, stop })); Object.entries(root).forEach(([k, v]) => tab(k, JSON.stringify(v))); }
   window.HIPHI_WEEK = { week, stop, stops, hearings: world.hearings, name: ABOUT[week][0], begins: dayName(stops[0], { weekday: undefined }) };
@@ -99,12 +118,12 @@ async function start() {
     const el = document.createElement('div'), next = stops[stop + 1], over = stop % 3 === 2; el.id = 'wk'; el.setAttribute('role', 'region'); el.setAttribute('aria-label', 'Practice week');
     const day = stops.findIndex((t, i) => i > stop && i % 3 === 0), go = (to, words) => `<button type="button" data-to="${to}">${words}</button>`;
     el.innerHTML = `<b>${dayName(stops[stop], { month: 'short' })}, ${say(stops[stop])}</b><span>${next ? 'Practice week. New things come in only when you move on.' : 'Practice week. This was its last stop.'}</span>${shared ? '' : `${next && !over ? go(stop + 1, `Go to ${say(next)}`) : ''}${day > 0 ? go(day, 'Next day') : ''}${next ? '' : '<button type="button" data-sum>See how the week went</button>'}`}`;
-    el.addEventListener('click', ev => { const s = ev.target.closest('[data-sum]'); if (s) { if (window.__nextup) import('./summary.js').then(m => m.open(s)); return; } const b = ev.target.closest('[data-to]'); if (!b) return; moveOn(+b.dataset.to); }); document.body.prepend(el);
+    el.addEventListener('click', ev => { const s = ev.target.closest('[data-sum]'); if (s) { if (window.__nextup) import('./summary.js').then(m => m.open(s)); return; } const b = ev.target.closest('[data-to]'); if (!b) return; moveOn(+b.dataset.to); }); document.body.prepend(el); told();
   }
   /** What the others did comes in by itself, as on the real tracker. A new stop loads the page again. */
   async function follow() {
     const [{ S, DEMO_TL }, { store }, { joined }, { count }] = await Promise.all([import('../staff6/data.js'), import('./keep.js'), import('./practice.js'), import('./sort.js')]), M = window.__nextup.M, wait = ms => new Promise(ok => setTimeout(ok, ms));
-    for (;;) { await wait(1200); if (out || window.__nextup.APP.busy()) continue; let r; try { r = await (await get(`${api}?since=${seen}`, { cache: 'no-store' })).json(); } catch { lost(); continue; } if (r.stop !== stop) { await queue; location.reload(); return; } if (out) continue;
+    for (;;) { await wait(1200); if (pend.length || window.__nextup.APP.busy()) continue; let r; try { r = await (await get(`${api}?since=${seen}`, { cache: 'no-store', signal: AbortSignal.timeout(8000) })).json(); deaf = false; told(); } catch { deaf = true; told(); continue; } if (r.stop !== stop) { await flush(); if (pend.length) continue; location.reload(); return; } if (pend.length) continue;
       const mine = r.steps.filter(s => s.from === me), l = r.steps.filter(s => s.from !== me); r.steps.forEach(s => { seen = Math.max(seen, s.n); }); if (!l.length || mine.length === r.steps.length) continue;
       const here = { nextup_practice: store, [DAY]: new Proxy(S, { get: (o, k) => k === 'tl' ? DEMO_TL : k === 'bills' ? Object.fromEntries(o.bills.map(b => [b.id, b])) : o[k] }) };
       l.forEach(s => { put(base, s.changes); const c = s.changes.filter(c => here[c.p[0]]); put(here, c); joined();

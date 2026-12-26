@@ -1,7 +1,7 @@
 # The practice weeks in the browser (R-440): the week starts, moves on, keeps what people did; the plain practice copy is as it was; two people on one shared record.
 #   python3 tests/nextup_weeks.py [--only=week,mates,shared,newbills,away,rules,pairs,nobody,later,replay]        the parts can run side by side. It starts its own server (tools/practice_share.mjs) on a free port. The data itself: node tests/nextup_weeks_test.mjs
 # It covers nextup-weeks.html, nextup/weeks.js, nextup/world.js, nextup/mates.js, nextup/surprises.js, nextup/away.js, nextup/awayui.js, nextup/weeks.css and demo/weeks.json (tools/tests_for.mjs reads this line).
-import json, os, socket, subprocess, sys, tempfile, time, urllib.request
+import json, os, signal, socket, subprocess, sys, tempfile, time, urllib.request
 from playwright.sync_api import sync_playwright
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); s = socket.socket(); s.bind(('127.0.0.1', 0)); PORT = s.getsockname()[1]; s.close(); B = f'http://127.0.0.1:{PORT}/'; res = []
 def ok(c, m, note=''): res.append(bool(c)); print(('PASS ' if c else 'FAIL ') + m + (f'  {str(note)[:600]}' if not c else ''), flush=True)
@@ -56,6 +56,57 @@ def shared(b):
     kv.evaluate('window.old = 1'); post('practice/t1/stop', {'stop': 1}); kv.wait_for_function('!window.old && ' + READY, timeout=15000); kv.wait_for_timeout(500); ok(clock(kv)[1] == '2026-02-09 12' and kv.evaluate(STATUS, j[2]) == st, 'the day moves on for everybody, and it is still approved', clock(kv))
     post('practice/t2/new', {'week': '2026-03-02'}); nt = page(b); go(nt, 'nextup-weeks.html?shared=t2&as=NT'); ok(nt.evaluate(M + '.me()') == 'Nate', 'on a shared record the page of somebody who is away opens too')
     js = page(b); go(js, 'nextup-weeks.html?shared=t1&as=JS'); ok(js.evaluate(STATUS, j[2]) == st, 'somebody who comes later finds it so'); rec = json.load(urllib.request.urlopen(B + 'practice/t1')); ok([s['who'] for s in rec['steps']][:1] == ['Lauren'] and 'Kris' in [s['who'] for s in rec['steps']], 'the record says who did what', [s['who'] for s in rec['steps']])
+    outage(b)
+def outage(b):
+    # The record's server goes away for some seconds and comes back: nothing anybody did is lost, nothing is there twice, and the page says which it is. A server of its own, so it can be stopped.
+    k = socket.socket(); k.bind(('127.0.0.1', 0)); port = k.getsockname()[1]; k.close(); A = f'http://127.0.0.1:{port}/'; d = tempfile.mkdtemp(); run = []; before = len(errs)
+    def up():
+        x = subprocess.Popen(['node', os.path.join(ROOT, 'tools', 'practice_share.mjs'), str(port), d], stdout=subprocess.PIPE); x.stdout.readline(); run.append(x)
+    def down(): run[-1].terminate(); run[-1].wait()
+    def send_to(p, x): return json.load(urllib.request.urlopen(urllib.request.Request(A + p, x if isinstance(x, bytes) else json.dumps(x).encode())))
+    def steps(): return json.load(urllib.request.urlopen(A + 'practice/o1', timeout=5))['steps']
+    def marks(key): return [c['p'][1] for x in steps() for c in x['changes'] if c['p'][0] == key and len(c['p']) > 1]
+    def until(f, secs=12):
+        end = time.time() + secs
+        while time.time() < end:
+            if f(): return True
+            time.sleep(.25)
+        return bool(f())
+    def mark(pg, key, *names, size=1):      # as the app writes: the whole thing again with something more in it, of which only the new is sent
+        for n in names: pg.evaluate("([k, n, size]) => sessionStorage.setItem(k, JSON.stringify({ ...JSON.parse(sessionStorage.getItem(k) || '{}'), [n]: 'x'.repeat(size) }))", [key, n, size]); pg.wait_for_timeout(150)
+    said = lambda pg: ' '.join(pg.locator('#wk .wk-unsent').all_inner_texts())
+    def open_as(who):
+        pg = page(b); pg.goto(A + f'nextup-weeks.html?shared=o1&as={who}'); pg.wait_for_function(READY, timeout=20000); pg.wait_for_timeout(300); return pg
+    try:
+        up(); send_to('practice/o1/new', {'week': '2026-02-09'}); lr, kr = open_as('LR'), open_as('KR')
+        # much work in little time, the server well: every one of them arrives (the browser stopped taking them after 64 KB whose answers were never read)
+        big = [f'b{i}' for i in range(8)]; mark(lr, 't_big', *big, size=15000); ok(until(lambda: marks('t_big') == big, 4) and not said(lr), 'shared: eight large sends one after another all arrive', [marks('t_big'), said(lr)])
+        down(); j = send(lr); mark(lr, 't_lr', 'one', 'two', 'three'); mark(kr, 't_kr', 'uno', 'dos'); lr.wait_for_timeout(4000)
+        ok('Not sent yet' in said(lr) and 'What you sent before is safe' in said(lr) and 'Not sent yet' in said(kr), 'the server gone: each page says what of theirs is not sent', [said(lr), said(kr)])
+        if SHOTS:
+            for w, h in ((1280, 800), (390, 844)): lr.set_viewport_size({'width': w, 'height': h}); lr.wait_for_timeout(300); lr.screenshot(path=f'{SHOTS}/unsent-{w}.png')
+            lr.set_viewport_size({'width': 1280, 'height': 800})
+        up(); came = until(lambda: marks('t_lr') == ['one', 'two', 'three'] and marks('t_kr') == ['uno', 'dos'])
+        ok(came and until(lambda: not said(lr) and not said(kr), 6), 'the server back: both arrive by themselves, in order and once, and the notices go', [marks('t_lr'), marks('t_kr'), said(lr), said(kr)])
+        try: kr.wait_for_function(f"id => {M}.nextUp().some(j => j.kind === 'approve' && j.d.id === id)", arg=j[2], timeout=8000); ok(True, 'and what Lauren sent meanwhile is on Kris’s list')
+        except Exception as e: ok(False, 'and what Lauren sent meanwhile is on Kris’s list', e)
+        # reloaded before it had gone: it goes then
+        down(); mark(lr, 't_re', 'kept'); lr.wait_for_timeout(2500); up(); lr.reload(); lr.wait_for_function(READY, timeout=20000); ok(until(lambda: marks('t_re') == ['kept'], 4), 'a reload does not drop what had not gone', marks('t_re'))
+        # the server has it but the page never hears so: sent again, kept once
+        lost = []
+        def once(route):
+            if route.request.method != 'POST' or lost: return route.continue_()
+            route.fetch(); lost.append(1); route.abort()
+        lr.route('**/practice/o1', once); mark(lr, 't_tw', 'once'); lr.wait_for_timeout(2500); lr.unroute('**/practice/o1'); ok(lost and marks('t_tw') == ['once'] and not said(lr), 'an answer that got lost: the step is there once', [lost, marks('t_tw'), said(lr)])
+        # a server that is there and does not answer
+        run[-1].send_signal(signal.SIGSTOP); mark(kr, 't_st', 'slow'); kr.wait_for_timeout(9500); t = said(kr); run[-1].send_signal(signal.SIGCONT)
+        ok('Not sent yet' in t and until(lambda: marks('t_st') == ['slow'] and not said(kr)) and (kr.wait_for_timeout(2000) or marks('t_st') == ['slow']), 'a server that stops answering is said, and afterwards the step is there once', [t, marks('t_st'), said(kr)])
+        try: send_to('practice/o1', {'stop': 99, 'changes': []})
+        except urllib.error.HTTPError: pass
+        log = os.path.join(d, 'o1.log'); ok(os.path.exists(log) and '400 step' in open(log).read(), 'what the server refuses has its reason in a log beside the record')
+    finally:
+        for x in run: x.send_signal(signal.SIGCONT); x.terminate()
+        lr = kr = None; errs[before:] = [e for e in errs[before:] if 'net::ERR_' not in e]      # the browser's own lines about the server that was taken away
 def newbills(b):
     # a new bill one person puts on the list is on everybody's, at once and after the day moves on; nobody's page takes it off the record
     post('practice/t3/new', {'week': '2026-01-26'}); nt, kr, sy = page(b), page(b), page(b); [go(x, f'nextup-weeks.html?shared=t3&as={w}') for x, w in ((nt, 'NT'), (kr, 'KR'), (sy, 'SY'))]
