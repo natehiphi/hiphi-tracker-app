@@ -10,7 +10,9 @@ from playwright.sync_api import sync_playwright
 P = types.ModuleType('nextup_plan_helpers'); P.__file__ = str(HERE / 'nextup_plan.py'); src = (HERE / 'nextup_plan.py').read_text(); exec(compile(src[:src.index('\nnames = [n for n in T')], P.__file__, 'exec'), P.__dict__)
 L, ok, WIDE, PHONE, KEEP = P.L, P.ok, P.WIDE, P.PHONE, P.KEEP
 T = {}
-def test(f): T[f.__name__] = f; return f
+def test(f):
+    assert f.__name__ not in T, f'two tests are called {f.__name__}: the first would never run'
+    T[f.__name__] = f; return f
 SHOTS = next((a[8:] for a in sys.argv if a.startswith('--shots=')), None)
 
 TEN = 'A phone number needs ten digits, or seven for an 808 number.'
@@ -809,11 +811,11 @@ def new_day(p):
     b.done('new day')
 
 @test
-def put_right(p):
+def date_put_right(p):
     """the date is put right afterwards: it was written down for next week, and really took place last week. Whoever was there can be written down at once, though they are not asked after yet"""
     b = B(p); PICK, D1 = 'aaaaaaaa-0000-4000-8000-000000000001', 'aaaaaaaa-0000-4000-8000-000000000002'; came = '[data-do=signstep][data-b=came_on]'
     for size in (PHONE, WIDE):
-        tag = f'put right {size[0]}'; view = lambda v: (b.pg.evaluate(f"window.__nextup.APP.verbs.planview('{v}')"), b.pg.wait_for_timeout(300)); said = lambda: ' '.join(b.card('Bo').inner_text().split())
+        tag = f'date put right {size[0]}'; view = lambda v: (b.pg.evaluate(f"window.__nextup.APP.verbs.planview('{v}')"), b.pg.wait_for_timeout(300)); said = lambda: ' '.join(b.card('Bo').inner_text().split())
         pg = b.fresh(size, people=False); pg.evaluate(f"""async ([pick, d1]) => {{ {KEEP} await k.plans.save({{ id: pick, month: '2026-03-01', idea_id: null, own_title: 'Talk with my street', own_stage: 'g', own_builds: 'leaders', removed_at: null }}, {{ amount: '' }});
           await k.dates.save({{ id: d1, pick_id: pick, removed_at: null }}, {{ on: '2026-03-20', from: '', to: '', place: '' }}); for (const r of await k.signups.read('2026-03-16')) await k.signups.save(r, {{ removed_at: '2026-03-16T10:00:00Z' }});
           await k.signups.save({{ id: 'aaaaaaaa-0000-4000-8000-000000000010', removed_at: null }}, {{ name: 'Bo Sample', phone: '+18085550100', email: '', zip: '', met: '', signed_on: '2026-03-02', ok_call: true, ok_text: true, ok_email: false, welcomed_on: '2026-03-03', came_on: '', note: '',
@@ -824,7 +826,7 @@ def put_right(p):
         pg.evaluate("window.__nextup.APP.go('next-up')"); pg.wait_for_timeout(400); t = b.text('#v-next-up'); ok('Let Bo know' in t and 'Bo come?' not in t, f'{tag}: the front page does not ask yet', t[:300]); pg.evaluate("window.__nextup.APP.go('plan')"); view('people')
         b.card('Bo').locator(came).click(); pg.wait_for_timeout(400); r = b.by('Bo Sample'); ok(r['came_on'] == '2026-03-12' and 'Bo Sample' in b.under('Came') and 'know' not in said(), f'{tag}: they came, on the day it really was, and there is nothing left to tell', [r['came_on'], said()])
         b.undo(); ok(said() == was, f'{tag}: and Undo', said()); b.card('Bo').locator('[data-do=signheard]').click(); pg.wait_for_timeout(350); c = said(); ok('know' not in c and b.card('Bo').locator(came).count() == 1, f'{tag}: told first, and it is there too', c)
-    b.done('put right')
+    b.done('date put right')
 
 @test
 def real(p):
