@@ -671,7 +671,7 @@ def clear_seen(p):
             pg = b.open(size); five(b); tag = f'clear seen {size[0]}, page {at + 1}'
             if at == 3: b.stage(2); b.next()
             elif at: b.stage(at)
-            b.press('#v-plan [data-do=planclear]', 400); x = pg.evaluate(ON_TOP, BACK); ok(not x and b.focus().startswith('BUTTON undo'), f'{tag}: it can be seen and pressed, beside Undo', [x, b.focus()]); b.press(BACK, 300); ok(len(out(b)) == 5, f'{tag}: and it works', len(out(b)))
+            b.press('#v-plan [data-do=planclear]', 400); x = pg.evaluate(ON_TOP, BACK); ok(not x and b.focus().startswith('BUTTON undo'), f'{tag}: it can be seen and pressed, beside Undo', [x, b.focus()]); b.press(BACK, 300); ok(len(out(b)) == 5, f'{tag}: and it works', [x[0] for x in out(b)])
     b.done('clear seen')
 
 FIX = '#v-plan #pl-fix'
