@@ -277,6 +277,10 @@ def off_its_day(p):
         b.people(); ok(to in card().inner_text() and not card().locator('[data-do=signstep]', has_text='They came').count(), f'{tag}: invited, and the day is not here yet', card().inner_text())
         pg.evaluate("window.__nextup.APP.verbs.planview('list')"); pg.wait_for_timeout(300); b.press('#v-plan .pl-row[data-id=G1] .pld-lines [data-do=plandate]', 250); b.press('#v-plan [data-do=plandateremove]', 400); ok(f"{who['name'].split()[0]} was invited to it: let them know" in b.text('#undo'), f'{tag}: taken off, it says who was invited', b.text('#undo'))
         b.people(); ok(to in card().inner_text() and not card().get_by_text('They came', exact=True).count(), f'{tag}: and does not ask whether they came', card().inner_text())
+    # the day of an event is put right, to one before the invitation was written down; and one in the next year
+    b.fresh(WIDE); who = b.rows()[0]
+    for on, to, came in (('2026-03-16', 'Sat, March 14', True), ('2026-03-16', 'Mon, March 16', True), ('2026-03-16', 'Tue, March 17', False), ('2026-03-16', 'Tue, January 5', False), ('2026-03-01', 'Sun, March 1', True)):
+        b.pg.evaluate(f"async ([id, on, to]) => {{ {KEEP} await k.signups.save({{ id }}, {{ invited_on: on, invited_to: 'Book club, ' + to, came_on: '', missed_on: '' }}); }}", [who['id'], on, to]); b.reload(False); b.people(); n = b.card(who['name'].split()[0]).get_by_text('They came', exact=True).count(); ok(bool(n) == came, f'off its day: {to}: They came is {"" if came else "not "}offered', b.card(who['name'].split()[0]).inner_text())
     b.done('off its day')
 
 @test
