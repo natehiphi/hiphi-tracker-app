@@ -284,7 +284,7 @@ function jobsOf(bills, hearings) {
     const s = stands(b); if (!/^(needs|heard|open)$/.test(s) || !b.gate) return; b.needs = b.gate.t; if (open) return;
     // No side yet, and the day to ask for a hearing is a week off or less: nobody can ask until we have one, so choosing it is work (R-440).
     if (s === 'open') { const a = b.askT, last = a.notice ? a.t : b.gate.t, owners = uniq(b.issues.map(i => i.owner_id)).filter(x => x && active(x));
-      if (b.at.length && !b.unknown && !b.gate.missed && dayOf(last) - today <= 7 && heldFor('bill', b.id)?.fields?.position === undefined && !out.some(j => j.id === `position-${b.id}`)) add(b, 'position', b.leadIds.length ? b.leadIds : owners.length ? owners : deciders(), { id: `position-${b.id}`, code: b.code, cap: b.gate.t, team: a.notice ? a.t : null, forAsk: 'ask' });
+      if (b.at.length && !b.unknown && !b.gate.missed && dayOf(last) - today <= 7 && heldFor('bill', b.id)?.fields?.position === undefined && !out.some(j => j.id === `position-${b.id}`)) add(b, 'position', b.leadIds.length ? b.leadIds : owners.length ? owners : deciders(), { id: `position-${b.id}`, code: b.code, cap: b.gate.t, team: a.notice ? a.t : null, forAsk: b.heard ? 'vote' : 'ask' });      // a bill already heard is waiting for a vote
       return; }
     const vote = s === 'heard', todo = askTodo(raw), a = b.askT, who = todo?.assignee_id && active(todo.assignee_id) ? [todo.assignee_id] : b.leadIds;
     // the last day to ask: the notice has to go up by then

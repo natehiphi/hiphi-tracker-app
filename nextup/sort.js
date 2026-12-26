@@ -92,8 +92,8 @@ function chosen(r) {
 const forget = id => picks.delete(String(id));
 const who = id => M.nameOfId(id);
 // [who, why]: both are saved with the answer, so both are named for what they are (critic, 23 Dec: unlabelled, the issue read as a summary of the bill).
-// A coalition's short name alone reads as nothing to somebody new (R-440).
-const coalition = c => /coalition$/i.test(c.name) ? c.name : `the ${c.name} coalition`;
+// A coalition's short name alone reads as nothing to somebody new (R-440). "General HIPHI" is the general list, not a coalition.
+const coalition = c => /coalition$|^general\b/i.test(c.name) ? c.name : `the ${c.name} coalition`;
 const leadWords = c => [c.leadId === S.me.id ? 'You' : who(c.leadId), c.leadId === c.owner ? (c.owner === S.me.id ? ', since this is your issue' : ', who has this issue') : c.leadId === c.runs ? (c.runs === S.me.id ? `, since you run ${coalition(c.camp)}` : `, who runs ${coalition(c.camp)}`) : ''];
 const pill = (on, attrs, words) => `<button type="button" aria-pressed="${on}" ${attrs}>${words}</button>`;
 const ask = (title, pills, more) => `<div><p class="p-ask">${title}</p><div class="stand" role="group" aria-label="${title}">${pills}</div>${more || ''}</div>`;

@@ -209,8 +209,8 @@ export function week(scope, w) {
   // A hearing you said you are going to is in your week, whoever leads its bills.
   const goes = h => goingTo(h).includes(idOf(me())), mineIn = h => { const l = h.bills.filter(ownsIt); return l.length || !goes(h) ? l : h.bills; };
   S.hearings.filter(h => inWeek(h.at) && mineIn(h).length).forEach(h => out.push({ type: h.cancelled ? 'cancelled' : 'hearing', at: h.at, hearing: h, bills: mineIn(h), follow: h.bills.filter(fol), tone: 'capitol' }));
-  // The day a chair named before there was a committee: it has no other line in the week (R-440).
-  S.bills.filter(b => !b.at.length && b.promised && b.promised !== true && inWeek(time.toT(b.promised)) && ownsIt(b.number) && !hearingsOf(b.number).length).forEach(b => out.push({ type: 'event', kind: 'promised', at: time.toT(b.promised), bill: b.number, head: 'Promised', what: 'A hearing was promised for this day. It is not posted yet' }));
+  // The day a chair named: until the Capitol posts it, this is its only line in the week, with a committee named or not (R-440). After a hearing, what was promised is a vote.
+  S.bills.filter(b => b.promised && b.promised !== true && inWeek(time.toT(b.promised)) && ownsIt(b.number) && !hearingsOf(b.number).length).forEach(b => out.push({ type: 'event', kind: 'promised', at: time.toT(b.promised), bill: b.number, head: 'Promised', what: `A ${b.heard ? 'vote' : 'hearing'} was promised for this day. It is not posted yet` }));
   openJobs().filter(j => asking(j) && fol(j.bill) && inWeek(j.cap)).forEach(j => out.push({ type: 'capitol', at: j.cap, job: j, bill: j.bill, follow: [j.bill], tone: 'capitol', who: who(j) }));
   return out.map(e => Object.assign(e, { day: Math.min(4, dayOf(e.at) - from) })).sort((a, b) => a.at - b.at);
 }

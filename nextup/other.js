@@ -66,7 +66,7 @@ const names = led => inOrder(led.filter(b => !b.named && !heldFor('bill', b.id)?
 // Bills still without our side: its lead's, or where it has none, whoever leads its issue. Nobody is asked to ask for a hearing until a side is chosen (R-440).
 function ourSide() {
   const me = M.meId(), mine = b => b.leads.length ? M.isLead(b) : b.issues.some(i => i.owner_id === me), onMyList = b => M.jobsFor(b.number).some(j => j.kind === 'position' && !j.done && M.has(j));
-  return inOrder(M.bills().filter(b => b.position == null && alive(b) && !b.unknown && mine(b) && !onMyList(b) && heldFor('bill', b.id)?.fields?.position === undefined)).map(b => { const h = M.hearingsOf(b.number)[0], t = M.askDay(b.number); return row(b.number, K.named(b.number), h ? `Heard ${esc(atDay(h.at))}, ${esc(M.time(h.at))}` : !b.at.length ? 'No committee yet' : t != null ? `Ask for a hearing by ${esc(M.date(t))}` : 'No hearing set'); });
+  return inOrder(M.bills().filter(b => b.position == null && alive(b) && !b.unknown && mine(b) && !onMyList(b) && heldFor('bill', b.id)?.fields?.position === undefined)).map(b => { const h = M.hearingsOf(b.number)[0], t = M.askDay(b.number); return row(b.number, K.named(b.number), h ? `Hearing ${esc(atDay(h.at))}, ${esc(M.time(h.at))}` : b.heard ? `Heard ${esc(M.date(b.heard.at))}, no vote recorded` : !b.at.length ? 'No committee yet' : t != null ? `Ask for a hearing by ${esc(M.date(t))}` : 'No hearing set'); });
 }
 function noLead() {
   const me = M.meId(), all = !!personOf(M.me())?.can_approve, helps = i => i.owner_id === me || (db.issueHelpers || []).some(h => h.issue_id === i.id && h.advocate_id === me);

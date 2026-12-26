@@ -240,16 +240,25 @@ def week1(p):
         ok(wk == 1, 'week1: and Week has it on that day', wk)
         raw.update(referrals=['HLT'], committee='HLT', stage='first_decking'); pg.reload(); pg.wait_for_function(READY, timeout=20000); pg.wait_for_timeout(600)
         ok(pg.evaluate("n => !!window.__nextup.M.bill(n).promised", none), 'week1: still read once its committee is named')
+        wk = pg.evaluate("n => { const M = window.__nextup.M; return [0, 1, 2, 3].flatMap(w => M.week('mine', w)).filter(e => e.type === 'event' && e.kind === 'promised' && e.bill === n).length; }", none)
+        ok(wk == 1, 'week1: and Week still has the day until the hearing is posted', wk)
     leaf('bill', theirs); t = text('body'); ok('Lead it with Kevin' in t and 'Lead this bill' not in t, 'week1: the button says you would lead it beside them', t[:400])
     leaf(); pg.fill('#find-box', 'HB'); pg.wait_for_timeout(700); o = [' '.join(x.split()) for x in pg.locator('#find-list [role=option]').all_inner_texts()]
     ok(any(f'Kevin leads' in x for x in o[1:]) and any('You lead' in x for x in o[1:]), 'week1: search names the lead on every bill, not only the first', o[:4])
     pg.fill('#find-box', ''); pg.keyboard.press('Escape'); leaf('team'); t = text('#leaf'); ok('Approves testimony' in t and 'Admin' in t, 'week1: Team says who approves and who is an admin', t[:300])
     leaf('help', 'how:8'); t = text('#leaf'); ok('Who to ask' in t and 'To approve testimony:' in t and 'Carryover' in t, 'week1: Help says who to ask, and what a carryover is', t[:500])
+    ok('HIC coalition' not in t and 'General HIPHI coalition' not in t, 'week1: Help gives no coalition a full name the tracker does not hold', t[-600:])
     leaf('help', 'how:9'); t = text('#leaf'); ok('Go to a hearing for us' in t and 'I’m going' in t and 'Tell the team something' in t, 'week1: Help says what to do at a hearing', t[:500])
     ok(not errs, 'week1: no script error', errs[:3]); b.close()
     def near(rec):
         x = setup(rec); t = next(b for b in rec.data['bills'] if b.get('tracked') and num(b) == x[0][3]); hearing(rec, t, MAR); h = rec.data['hearings'][-1]
         rec.data['testimony_drafts'].append({'id': str(uuid.uuid4()), 'bill_id': t['id'], 'hearing_id': h['id'], 'committee': 'HLT', 'status': 'draft', 'doc_url': 'https://docs.google.com/document/d/x/edit', 'created_at': ISO(MAR), 'updated_at': ISO(MAR), 'submitted_at': None, 'review_note': None}); return x
+    def mine(rec):
+        x = setup(rec); t = next(b for b in rec.data['bills'] if b.get('tracked') and num(b) == x[0][1]); t['public_summary'] = 'Would make a sample change to a sample law, written long enough here to run to the two lines it may take under the name of the bill on a laptop.'; hearing(rec, t, FEB, days=2); return x
+    b, pg, rec, _, errs = live(p, mine, FEB)
+    j = pg.evaluate("() => { const M = window.__nextup.M, x = M.state().jobs.find(j => j.kind === 'write' && !j.done && M.has(j)); return x && x.id; }")
+    for w, h in ((1280, 800), (1440, 900)): ok(not room(pg, 'week1-write', w, h, j), 'week1: (a job alone on its line)')
+    ok(not errs, 'week1: no script error on testimony to write', errs[:3]); b.close()
     b, pg, rec, ((none, no, side, theirs), chair, raw), errs = live(p, near, MAR)
     t = ' '.join(pg.inner_text('#v-next-up').split()); ok('Choose our side' in t and side in t, 'week1: a week from the day to ask, choosing our side is on Next Up', t[:400])
     ok(side not in rows(pg).get('side', []), 'week1: and it is not said twice')
@@ -259,6 +268,33 @@ def week1(p):
     ok('Started for Kevin. Not approved yet.' in t and 'Started for you' not in t, 'week1: a colleague’s testimony is said to be started for them, not for you', t[:400])
     ok(not errs, 'week1: no script error, the day it is work', errs[:3]); b.close()
 
+# What stands under a testimony job's name takes its own room: on a laptop it was printed under the calendar and the paper, and the link could not be pressed.
+ROOM = """() => { const o = document.querySelector('#v-next-up .job.open'), at = s => o.querySelector(s).getBoundingClientRect();
+  return { about: at('.nx-about').bottom, doing: at('.doing').top, paper: at('.sheet').top, main: at('.acts .btn.main').bottom, open: o.getBoundingClientRect().bottom, mates: !!o.querySelector('.nx-mates') }; }"""
+def room(pg, what, w, h, job):
+    pg.set_viewport_size({'width': w, 'height': h}); pg.evaluate("id => { const A = window.__nextup.APP; A.close(true); A.verbs.job(id); }", job); pg.wait_for_timeout(900); r = pg.evaluate(ROOM)
+    ok(r['about'] <= r['doing'] + 1 and r['about'] <= r['paper'] + 1 and r['main'] <= r['open'] + 1, f'{what} at {w}x{h}: what the bill does meets neither the facts nor the paper', r)
+    if SHOTS: pg.screenshot(path=f'{SHOTS}/{what}-{w}.png')
+    try: pg.locator('#v-next-up .job.open .nx-about button').click(timeout=3000); pg.wait_for_timeout(900); opened = pg.locator('#leaf .p-points').count() > 0
+    except Exception as e: opened = False
+    ok(opened, f'{what} at {w}x{h}: and Talking points opens them'); return r['mates']
+# A bill with no side that has had its hearing is waiting for a vote, not for a hearing.
+def week1h(p):
+    FEB, MAR = datetime.datetime(2026, 1, 29, 19, 0), datetime.datetime(2026, 3, 2, 19, 0)
+    for on in (FEB, MAR):
+        def setup(rec):
+            x = bill(rec, 0, position=None, referrals=['HLT'], committee='HLT', stage='first_decking', last_action='Referred', stage_override=None)
+            rec.data['bill_assignments'].append({'bill_id': x['id'], 'advocate_id': rec.me['id']}); rec.data['hearings'][:] = []; rec.data.setdefault('legislator_notes', [])[:] = []; hearing(rec, x, on, days=-3); return num(x)
+        b, pg, rec, n, errs = live(p, setup, on)
+        if on == FEB:
+            got = rows(pg); t = ' '.join(pg.inner_text('#leaf [data-group=side]').split())
+            ok(n in got.get('side', []) and 'no vote recorded' in t and 'Ask for a hearing' not in t, 'week1h: a heard bill with no position says it was heard, not to ask for a hearing', t[:300])
+        else:
+            j = pg.evaluate("n => { const j = window.__nextup.M.state().jobs.find(j => j.bill === n && j.kind === 'position'); return j && j.id; }", n)
+            pg.evaluate("id => window.__nextup.APP.verbs.job(id)", j); pg.wait_for_timeout(900); t = ' '.join(pg.inner_text('#v-next-up .job.open').split())
+            ok('unless it gets a vote' in t and 'unless it gets a hearing' not in t, 'week1h: and choosing our side on it says it stops without a vote', t[:400])
+        ok(not errs, 'week1h: no script error', errs[:3]); b.close()
+
 # The same, on the practice copy: whose testimony it is, what a date is called, and what a new writer is told.
 def week1p(p):
     b = p.chromium.launch(); pg, errs = practice(b, 'KR', 390, 844)
@@ -266,11 +302,13 @@ def week1p(p):
     pg.evaluate("id => window.__nextup.APP.verbs.job(id)", j); pg.wait_for_timeout(900); a = pg.locator('#v-next-up .job.open')
     ok(a.locator('.nx-about p').count() == 1 and a.locator('.nx-about button').count() == 1, 'week1p: testimony to write says what the bill does, with its talking points one press away')
     ok(a.locator('.acts .btn.main').bounding_box()['y'] + 40 < 844, 'week1p: and the button is still on a phone’s first screen')
+    pg.context.close(); pg, more = practice(b, 'KR', 1280, 800); errs += more
+    for w, h in ((1280, 720), (1280, 800), (1440, 900)): ok(room(pg, 'week1p-write', w, h, j), 'week1p: (with the Also waiting line)')
     pg.evaluate("() => { const A = window.__nextup.APP; A.close(true); A.go('bills'); }"); pg.wait_for_timeout(900); t = pg.inner_text('#v-bills')
     ok('cleared it' not in t and re.search(r'(is|are) past [A-Z]', t), 'week1p: what was cleared is named by its date', t[:600])
     ok(not errs, 'week1p: no script error', errs[:3]); b.close()
 
-T = {f.__name__: f for f in [counts, opens, done, real, empty, search, words, week1, week1p]}
+T = {f.__name__: f for f in [counts, opens, done, real, empty, search, words, week1, week1h, week1p]}
 if __name__ == '__main__':
     with sync_playwright() as p:
         for k, f in T.items():
