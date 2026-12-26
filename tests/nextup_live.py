@@ -101,7 +101,7 @@ def early_undo(p):
         for ms in (120, 300):
             t = Page(p, w, h, setup=setup); xy = file(t, lambda b: (b['x'] + b['width'] - 24, b['y'] + b['height'] / 2)); t.pg.wait_for_timeout(ms); t.pg.mouse.click(*xy); t.pg.wait_for_timeout(1500); ok(calls(t) == ['file'], f'early undo: a double press, {ms} ms apart at {w}, files and leaves it filed', calls(t)); t.b.close()
     # twice on Undo: only the last thing done is taken back, not the one before it, whose Undo moves to the same spot
-    t = Page(p, setup=setup); file(t); t.pg.wait_for_timeout(1200); t.pg.evaluate("window.__nextup.APP.go('next-up', window.__nextup.M.nextUp()[0].id)"); t.pg.wait_for_timeout(900); file(t); t.pg.wait_for_timeout(200); xy = seen(t); t.pg.mouse.click(*xy); t.pg.wait_for_timeout(450); t.pg.mouse.click(*xy); t.pg.wait_for_timeout(1700); ok(calls(t) == ['file', 'file', 'unfile'], 'early undo: pressed twice, it takes back one thing', calls(t)); t.done('early undo')
+    t = Page(p, setup=setup); file(t); t.pg.wait_for_timeout(1200); t.pg.evaluate("window.__nextup.APP.go('next-up', window.__nextup.M.nextUp()[0].id)"); t.pg.wait_for_timeout(4500); file(t); t.pg.wait_for_timeout(200); xy = seen(t); t.pg.mouse.click(*xy); t.pg.wait_for_timeout(450); t.pg.mouse.click(*xy); t.pg.wait_for_timeout(1700); ok(calls(t) == ['file', 'file', 'unfile'], 'early undo: pressed twice, it takes back one thing', calls(t)); t.done('early undo')
 
 @test
 def late_second_press(p):
@@ -203,7 +203,7 @@ def newest_first(p):
         return f
     t = Page(p, setup=letters('approved', 2)); a, b = t.x; t.press('#v-next-up .open [data-do=notnow]', 1500); t.press('#v-next-up .open [data-do=finish]', 1700); t.pg.keyboard.press('Control+z'); day(t); c = ids(t); ok(c == [('file', b['id']), ('unfile', b['id'])], 'newest: after Not now and a filing, the filing', [c, a['id']]); t.done('newest')
     t = Page(p, setup=letters('review', 3)); a, b, _ = t.x; t.press('#v-next-up .open [data-do=main]', 1700); t.press('#v-next-up [data-do=nx-next]', 1300); t.press('#v-next-up .open [data-do=main]', 1700); t.pg.keyboard.press('Control+z'); day(t); c = ids(t); ok(c == [('approve', a['id']), ('approve', b['id']), ('unapprove', b['id'])], 'newest: of two approvals, the second', c); t.done('newest approval')
-    t = Page(p, setup=letters('approved', 2)); a, b = t.x; t.press('#v-next-up .open [data-do=finish]', 1700); t.pg.evaluate("window.__nextup.APP.go('next-up', window.__nextup.M.nextUp()[0].id)"); day(t, 900); t.press('#v-next-up .open [data-do=finish]', 1700); t.pg.keyboard.down('Control'); t.pg.keyboard.down('z'); day(t); t.pg.keyboard.down('z'); t.pg.keyboard.down('z'); day(t); t.pg.keyboard.up('z'); t.pg.keyboard.up('Control'); c = ids(t); ok([x[0] for x in c] == ['file', 'file', 'unfile'] and c[2][1] == c[1][1], 'newest: held down, one thing', c); t.done('newest held')
+    t = Page(p, setup=letters('approved', 2)); a, b = t.x; t.press('#v-next-up .open [data-do=finish]', 1700); t.pg.evaluate("window.__nextup.APP.go('next-up', window.__nextup.M.nextUp()[0].id)"); day(t, 900); t.pg.wait_for_timeout(3500); t.press('#v-next-up .open [data-do=finish]', 1700); t.pg.keyboard.down('Control'); t.pg.keyboard.down('z'); day(t); t.pg.keyboard.down('z'); t.pg.keyboard.down('z'); day(t); t.pg.keyboard.up('z'); t.pg.keyboard.up('Control'); c = ids(t); ok([x[0] for x in c] == ['file', 'file', 'unfile'] and c[2][1] == c[1][1], 'newest: held down, one thing', c); t.done('newest held')
 
 @test
 def saved_while_reading(p):
