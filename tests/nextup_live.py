@@ -334,6 +334,23 @@ def what_is_still_yours(p):
             n = t.pg.locator(first).first; n.scroll_into_view_if_needed(); a = n.bounding_box(); x, y = a['x'] + a['width'] / 2, a['y'] + a['height'] / 2; tap(x, y); t.pg.wait_for_timeout(900)
             t.pg.locator(send).first.evaluate("(e, y) => { const r = e.getBoundingClientRect(); e.style.position = 'relative'; e.style.top = `${y - r.y - r.height / 2}px`; e.style.zIndex = 99; }", y); tap(x, y); t.pg.wait_for_timeout(1500)
             ok('Press again' not in t.said() and not t.pg.locator(send).count(), f'nudge {where} at {w}: Send is taken at the first press', [t.said(), t.text()[:300]]); t.done(f'nudge send {where} {w}')
+    # one passed an hour ago and another closes in 20 minutes, both with the same approver: what can still go in is counted down, the other is one quiet line (R-440)
+    def two_waiting(mins, job):
+        def f(rec):
+            quiet(rec); plain(rec); me = rec.me['id']; rec.data['bill_assignments'][:] = [a for a in rec.data['bill_assignments'] if a['advocate_id'] != me]; l = []
+            for n, m in enumerate((-60, mins)):
+                b = fresh(rec, n); lead(rec, b, me); draft(rec, b, hearing(rec, b, days=(m / 60 + 24) / 24, due=1), 'review', submitted_by=me, submitted_at=after(hours=-3)); l.append(b)
+            if job: b = fresh(rec, 2); lead(rec, b, me); draft(rec, b, hearing(rec, b, days=4, due=1))
+            return l
+        return f
+    for w, h in ((390, 844), (1280, 800)):
+        for job, mins, left in ((False, 20, '20 minutes left'), (True, 20, '20 minutes left'), (True, 300, '5 hours left')):
+            t = Page(p, w, h, setup=two_waiting(mins, job), **morning); gone, soon = (key(b) for b in t.x); tag = f'one passed, one in {mins} minutes at {w}, ' + ('a job open' if job else 'nothing open')
+            said = f'{gone}: not approved yet. Accepted late until 8:00 AM tomorrow'; block = t.text('#v-next-up .nx-urgent' if job else '#v-next-up .nx-out'); s = t.text(); t.shot(f'two-{mins}-{w}-{int(job)}')
+            ok(left in block and soon in block and said in block and s.count('Accepted late until') == 1, f'{tag}: the time left is counted down, the passed one is said once', [block, s[:600]])
+            if not job: ok(t.pg.locator('#v-next-up .nx-out [data-do=nx-nudge]').is_visible(), f'{tag}: Nudge stands for the one that can still go in', block)
+            elif w < 1000: hot = t.text('#v-next-up .nx-count .nx-hot'); ok((left in hot) if mins == 20 else (f'{gone}: not approved yet' in hot), f'{tag}: the line at the top', hot)
+            t.done(tag)
     # a called-off hearing: finished and sent is not "started"
     def off(rec): b, d = mine_due('review', 3000)(rec); rec.data['hearings'][-1]['status'] = 'cancelled'; return b, d
     t = Page(p, setup=off, **morning); b, d = t.x; t.pg.evaluate("n => window.__nextup.APP.leaf('bill', n)", key(b)); t.pg.wait_for_timeout(700); s = t.text('#leaf'); ok('The testimony was waiting for approval' in s and 'was started' not in s, 'called off: it was waiting for approval', s[:600]); t.done('called off sent')

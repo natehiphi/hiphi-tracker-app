@@ -115,10 +115,15 @@ const WHAT = { second: 'for a second look', approve: 'to approve', file: 'to fil
 const minded = j => !j.soon && j.ids.length && !has(j) && (j.by === me() || j.b.leadIds.includes(meId()));
 export const waiting = () => { const g = {}; openJobs().filter(minded).sort(first).forEach(j => { const k = `${who(j)}|${WHAT[j.kind]}`; (g[k] = g[k] || []).push(j); }); return Object.keys(g).map(k => ({ who: k.split('|')[0], what: k.split('|')[1], jobs: g[k] })); };
 export const dueToday = () => openJobs().filter(j => !j.soon && j.ids.length && dayOf(due(j).t) <= 0).sort((a, b) => due(a).t - due(b).t);
-/** testimony you sent whose Capitol deadline passed today, not filed yet: it stays first until the day is out (R-440: the countdown jumped to another bill and said nothing of this one) */
+/** testimony you sent whose Capitol deadline passed today, not filed yet: it is said until the day is out (R-440: the countdown jumped to another bill and said nothing of this one) */
 export const shutToday = j => !!j.late && !!j.h?.testimony_deadline && dayOf(toT(j.h.testimony_deadline)) === 0 && j.d?.submitted_by === meId();
 export const notYet = j => ({ approve: 'not approved yet', second: 'no second look yet', write: 'not sent yet', fix: 'not fixed yet' })[j.kind] || 'not filed yet';
-export const stillOut = () => openJobs().filter(j => minded(j) && !asking(j) && !/^(check|no)$/.test(j.kind) && (dayOf(j.cap) <= 0 || shutToday(j))).sort((a, b) => shutToday(b) - shutToday(a) || a.cap - b.cap);
+// First what still has a time today, then what passed it today and is taken until tomorrow, then the rest: one that is past never hides the minutes left on another (R-440).
+const byToday = j => dayOf(j.cap) <= 0 ? 0 : shutToday(j) ? 1 : 2;
+export const outFirst = (a, b) => byToday(a) - byToday(b) || a.cap - b.cap;
+/** the one that passed today, when the countdown shown is another's: a quiet line says what became of it */
+export const passed = (l, shown) => l.find(j => j !== shown && shutToday(j));
+export const stillOut = () => openJobs().filter(j => minded(j) && !asking(j) && !/^(check|no)$/.test(j.kind) && (dayOf(j.cap) <= 0 || shutToday(j))).sort(outFirst);
 export const doneToday = () => log.filter(e => e.finish && e.who === me() && dayOf(e.at) === 0);
 export const logOf = () => log;
 // ---------- a reminder ----------
