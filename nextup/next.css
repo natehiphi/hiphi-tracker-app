@@ -197,7 +197,7 @@
 .nx-ended .open>.g{box-shadow:none}
 .nx-ended .open>.in{display:block;height:auto;clip-path:none}
 .nx-ended .open h1{white-space:normal}
-@media (min-width:1000px){.nx-ended .open h1.nx-read{font-size:var(--t5b);line-height:1}}   /* two sentences: smaller, so that what stands under them keeps its room */
+@media (min-width:1000px){.nx-ended .open h1.nx-unread{font-size:var(--t5b);line-height:1}}   /* two sentences: smaller, so that what stands under them keeps its room */
 .dawn{position:absolute;inset:0;overflow:hidden;border-radius:0 var(--r) var(--r) 0}
 .dawn svg{position:absolute;left:50%;transform:translate(-50%,0);width:min(88cqw,90cqh);height:auto;bottom:calc(min(88cqw,90cqh)*-.36)}
 .dawn circle{fill:var(--on-leaf)}
