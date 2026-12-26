@@ -6,7 +6,7 @@ import { isDecision } from '../staff6/model.js';
 import * as M from './m.js';
 import { can } from './can.js';
 import { noted, claim, lapsed } from './away.js';
-import { ROW, POS, nameOfId, idOf, stands, missedTitle, heldNow, HELD, workingDay } from './build.js';
+import { ROW, POS, nameOfId, idOf, stands, missedTitle, heldNow, HELD, workingDay, nudgeVerbs } from './build.js';
 import { now, dayOf, date, dayT, ymd, toT, toMs } from './time.js';
 import { store, saveStore, mine as own, saveMine } from './keep.js';
 import { how, reach, leftOut } from './reach.js';
@@ -247,8 +247,10 @@ export async function going(h, on) {
 }
 export const nudgedBy = who => how(who, 'chat');
 /** the words of a nudge. They are shown before it goes, and these are what goes. */
-export const nudgeSays = (j, to) => { const who = to || M.others(j)[0], a = M.personOf(who); return `@${String(a?.full_name || who).split(' ')[0]} ${j.kind === 'approve' && j.d?.submitted_by === meId() ? 'please approve my testimony' : M.lowTitle(j)}: ${j.bill}, ${j.b.name}. ${M.left(j.cap)}.`.replace(/\.\.$/, '.'); };
-export async function nudge(id, to) { const j = job(id), who = to || M.others(j)[0], m = await DB.sendMessage(j.b.id, nudgeSays(j, who)), was = store.nudged[id]; store.nudged[id] = { kind: j.kind, who: (was?.kind === j.kind ? was.who : []).concat(idOf(who)) }; saveStore(); return { job: id, bill: j.bill, on: `m:${m.id}`, say: nudgedBy(who) ? `${who} was sent a message about ${j.bill}` : `Your message to ${who} is on ${j.bill}. Their alerts for messages are off`, back: DEMO ? async () => { await DB.deleteMessage(m); if (was) store.nudged[id] = was; else delete store.nudged[id]; saveStore(); } : null }; }
+export const nudgeSays = (j, to) => { const who = to || M.others(j)[0], a = M.personOf(who), l = M.toNudge(j, who), v = l.map(x => nudgeVerbs(x, meId())), same = v.every(x => x[1] === v[0][1]), till = x => x.kind === 'check' ? '' : ` ${x.late ? 'until' : 'by'} ${M.when(x.cap)}`;
+  const what = l.length === 1 ? ` ${v[0][0]} ${j.bill}, ${j.b.name},${till(j)}` : same ? ` ${v[0][1]}: ${l.map(x => x.bill + till(x)).join(', ')}` : `: ${l.map((x, i) => `${v[i][0]} ${x.bill}${till(x)}`).join(', ')}`;
+  return `@${String(a?.full_name || who).split(' ')[0]} please${what.replace(/,$/, '')}.`.replace(/\.\.$/, '.'); };
+export async function nudge(id, to) { const j = job(id), who = to || M.others(j)[0], m = await DB.sendMessage(j.b.id, nudgeSays(j, who)); saveStore(); return { job: id, bill: j.bill, on: `m:${m.id}`, say: nudgedBy(who) ? `${who} was sent a message about ${j.bill}` : `Your message to ${who} is on ${j.bill}. Their alerts for messages are off`, back: DEMO ? async () => { await DB.deleteMessage(m); saveStore(); } : null }; }
 export const open = id => M.pick(id);
 // A line is set aside whole: its other bills do not come up in its place.
 export function notNow(id) { const o = own(), j = job(id), was = o.put.slice(), all = M.lineOfJob(id).map(x => x.id), ids = all.length ? all : [id]; o.put = o.put.filter(x => !ids.includes(x)).concat(ids); saveMine(); return { notNow: true, job: id, bill: j.bill, on: 'put', say: `${j.bill}, not now`, back: async () => { o.put = was; saveMine(); } }; }
