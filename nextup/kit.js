@@ -2,6 +2,7 @@
 import * as M from './m.js';
 import { can } from './can.js';
 import { making, nudgedBy } from './act.js';
+import * as W from './words.js';
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const nb = s => `<span class="nb">${s}</span>`;
 const at = (h, r) => { const a = h / 12 * 2 * Math.PI; return `${(50 + r * Math.sin(a)).toFixed(2)} ${(50 - r * Math.cos(a)).toFixed(2)}`; };
@@ -25,33 +26,67 @@ const num = (n, short) => M.twinName(n) ? `<b class="nb k-num">${esc(n)}</b>${sh
 const named = n => { const b = M.bill(n); return `${esc(b.name).replace(/e-cigarettes?/gi, x => `<span class="nb">${x}</span>`)}, <b class="num">${esc(n)}</b>`; };     // "e-cigarette" is never broken at its hyphen
 
 const askerOf = c => c.by === M.me() ? 'You' : c.by;
+// Approved, and changed since: said wherever it is said who approved it, so nobody's approval stands over words they did not read. On the real tracker only once the words are here (words.js).
+// Who approved it last is the one the copy was taken from. While somebody still has to look, that is the first of the two.
+const okBy = j => (j.kind !== 'second' && j.seen) || j.approved, passed = j => /^(second|file|late|check)$/.test(j.kind) && !!j.d;
+// drawn: its words stand right under it, and are not read again while somebody reads them. Any other page that says it has them read here.
+function changedSince(j, drawn) { if (!passed(j)) return false; if (M.DEMO) return M.stale(j); if (!W.on()) return false; if (!drawn && web(j.doc)) W.glance(j.d); return !!W.peek(j.d.id)?.v && W.sinceApproval(j.d, drawn); }
+const sinceSays = j => `Changed since ${!okBy(j) ? 'it was' : okBy(j) === M.me() ? 'you' : okBy(j)} approved it.`;
 // Where a letter stands, said on the band across its top.
-function band(j) {
+function band(j, drawn) {
   // Our position changed after the words were written: that is said before anything else.
   // On the real tracker nobody can say here that the words are right again, so it is something to check.
-  if (j.wrote !== undefined && !can.words) return { tone: 'turned', text: `Started when our position was “${M.POSITION[j.wrote]}”. It is now “${M.POSITION[M.bill(j.bill).position]}”. Check that the testimony says so.` };
+  if (j.wrote !== undefined && (!can.words || !M.DEMO)) return { tone: 'turned', text: `Started when our position was “${M.POSITION[j.wrote]}”. It is now “${M.POSITION[M.bill(j.bill).position]}”. Check that the testimony says so.` };
   if (j.wrote !== undefined) return { tone: 'turned', text: `Written for “${M.POSITION[j.wrote]}”. Our position is now “${M.POSITION[M.bill(j.bill).position]}”.` };
   if (j.kind === 'write' && j.nodoc) return { tone: 'quiet', text: 'Not started yet.' }; if (j.kind === 'write' && j.ready) return { tone: 'quiet', text: 'Started for you. Not approved yet.' };
   if (j.kind === 'fix') return { tone: 'mate', text: j.comment?.by ? `${askerOf(j.comment)} asked for a change.` : 'It was sent back for a change.' };
-  if (j.kind === 'approve' && M.has(j)) return { tone: 'quiet', text: `${j.by === M.me() ? 'You' : j.by} ${j.fixed ? 'fixed' : 'wrote'} it. Waiting for you.` };
-  if (j.kind === 'approve') return j.fixed ? { tone: 'mate', text: `${j.by} fixed it. Waiting for ${M.has(j) ? 'you' : M.who(j)}.` } : { tone: 'mate', text: `${j.by === M.me() ? 'You' : j.by} wrote it. Waiting for ${M.has(j) ? 'you' : M.who(j)}.` };
+  if (j.kind === 'approve' && M.has(j)) return { tone: 'quiet', text: `${j.by === M.me() ? 'You' : j.by} ${j.fixed ? 'sent it again' : 'wrote it'}. Waiting for you.` };
+  if (j.kind === 'approve') return j.fixed ? { tone: 'mate', text: `${j.by === M.me() ? 'You' : j.by} sent it again. Waiting for ${M.has(j) ? 'you' : M.who(j)}.` } : { tone: 'mate', text: `${j.by === M.me() ? 'You' : j.by} wrote it. Waiting for ${M.has(j) ? 'you' : M.who(j)}.` };
+  if (changedSince(j, drawn)) return { tone: 'turned', text: `${sinceSays(j)}${j.kind === 'second' ? ' One more look.' : ''}` };
   if (j.kind === 'second') return { tone: 'leaf', text: `${j.approved || 'The approver'} approved it. One more look.` };
   if (j.kind === 'write') return { tone: 'quiet', text: 'Not approved yet.' };
-  return j.approved ? { tone: 'leaf', text: `${j.approved === M.me() ? 'You' : j.approved} approved it.` } : { tone: 'quiet', text: 'Not approved yet.' };
+  return okBy(j) ? { tone: 'leaf', text: `${okBy(j) === M.me() ? 'You' : okBy(j)} approved it.` } : { tone: 'quiet', text: 'Not approved yet.' };
 }
 // The letter, to read. A comment sits right under the paragraph it is about.
 // When it came back changed, one press shows what: words taken out are struck through, new ones underlined, with who, when and what was asked.
 const shown = new Set(), pieces = p => p.map(([k, t]) => k === '=' ? esc(t) : k === '-' ? `<del><span class="sr">taken out: </span>${esc(t)}</del>` : `<ins><span class="sr">new: </span>${esc(t)}</ins>`).join('');
 const CAPITOL = 'https://www.capitol.hawaii.gov/', web = u => /^https:\/\/\S+$/i.test(String(u || '')) ? String(u) : '';
 /** On the real tracker a letter's words are in its Google Doc: here are the facts it needs, what was asked, and one large way in. */
-function docs(j) {
-  const b = band(j), c = j.comment || j.asked, url = web(j.doc), facts = M.head(j.bill, j);
-  return `<div class="paper k-doc"><div class="band ${b.tone}">${b.tone === 'leaf' ? tickOn(24) : ''}<span>${esc(b.text)}</span></div><div class="words" tabindex="0" role="region" aria-label="The testimony’s facts">${c ? `<div class="comment"><b>${esc(c.by || 'Asked for')}</b> ${esc(c.text)}</div>` : ''}<dl class="k-facts">${facts.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl><p class="k-about">${esc(M.bill(j.bill).about)}</p></div>${url ? `<a class="hear k-open" href="${esc(url)}" target="_blank" rel="noopener" ${begins(j)}><span><b>${/write|fix/.test(j.kind) ? 'Write it in Google Docs' : 'Read the testimony in Google Docs'}</b><span class="sr">, opens in a new tab</span></span>${out(28)}</a>` : `<p class="hear k-none"><span>${j.nodoc ? 'Its Google Doc is made when you press the button.' : 'It has no Google Doc yet.'}</span></p>`}</div>`;
+function docs(j, state, again) {
+  const b = band(j, true), c = j.comment || j.asked, url = web(j.doc), facts = M.head(j.bill, j);
+  return `<div class="paper k-doc"><div class="band ${b.tone}">${b.tone === 'leaf' ? tickOn(24) : ''}<span>${esc(b.text)}</span></div>${state ? `<div class="band quiet k-state" role="status"><span>${state}</span>${again ? retry(again, 'Try again') : ''}</div>` : ''}<div class="words" tabindex="0" role="region" aria-label="The testimony’s facts">${c ? `<div class="comment"><b>${esc(c.by || 'Asked for')}</b> ${esc(c.text)}</div>` : ''}<dl class="k-facts">${facts.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl><p class="k-about">${esc(M.bill(j.bill).about)}</p></div>${url ? `<a class="hear k-open" href="${esc(url)}" target="_blank" rel="noopener" ${begins(j)}><span><b>${/write|fix/.test(j.kind) ? 'Write it in Google Docs' : 'Read the testimony in Google Docs'}</b><span class="sr">, opens in a new tab</span></span>${out(28)}</a>` : `<p class="hear k-none"><span>${j.nodoc ? 'Its Google Doc is made when you press the button.' : 'It has no Google Doc yet.'}</span></p>`}</div>`;
 }
 // Whoever is writing it signs it, also when somebody else led the bill as it was begun.
 export const signs = j => { const who = /^(write|fix)$/.test(j.kind) && M.has(j) ? M.me() : j.by; return who ? `${who}, HIPHI` : 'HIPHI'; };
+// ---------- the words from the Doc, on the real tracker (words.js). Everything from the Doc goes through esc: none of it is ever read as HTML ----------
+const retry = (id, say) => `<button type="button" class="k-diff" data-words-again="${esc(id)}"><b>${say}</b></button>`;
+const said = (c, i) => `<div class="comment"><b>${esc(c.advocate_id === M.meId() ? 'You' : M.nameOfId(c.advocate_id))}</b> ${esc(c.body)}${i ? `<br><span>This paragraph has changed since. It was about: “${esc(c.quote)}”</span>` : ''}</div>`;
+function live(j) {
+  const url = web(j.doc); if (!j.d || !url) return docs(j);
+  const e = W.read(j.d); if (!e.v) return e.flight ? docs(j, 'Getting the words') : docs(j, 'The words could not be read just now.', j.d.id);
+  const t = e.v.paragraphs, after = changedSince(j, true), d = M.changes(j), on = d && shown.has(j.id), whole = t.join(' ').trim();
+  // What the band says. A position that changed comes first, whatever else did. What changed since this person looked is for whoever is reading it to approve; whoever is fixing it keeps what was asked of them.
+  const sent = Date.parse(j.d.submitted_at || 0), last = j.kind === 'fix' && e.comments.filter(c => Date.parse(c.created_at) >= sent).pop(), since = after ? sinceSays(j) : '';
+  const where = last && last.paragraph != null ? (t[last.paragraph] !== last.quote && t.includes(last.quote) ? t.indexOf(last.quote) : last.paragraph) + 1 : 0;
+  const b = j.wrote !== undefined ? band(j, true) : since ? { tone: 'turned', text: since }
+    : /^(approve|second)$/.test(j.kind) && d ? (e.changed ? { tone: 'turned', text: `The words changed while you had this. These are the new ones.` } : { tone: '', text: `${d.n} ${d.n === 1 ? 'paragraph' : 'paragraphs'} changed since you last looked` })
+    : last ? { tone: 'mate', text: `${last.advocate_id === M.meId() ? 'You' : M.nameOfId(last.advocate_id)} asked for a change${where ? ` to paragraph ${where}` : ''}.` } : band(j, true);
+  const warn = !whole ? 'The Doc looks empty. Nothing is written in it yet.' : whole.length < 200 || /\{\{|\[insert/i.test(whole) ? 'The Doc looks unwritten. Check it before it goes any further.' : whole.includes(W.UNREAD) ? 'Part of the Doc cannot be shown here. Open the Doc to read all of it.' : '';
+  // Remarks: of the last time it was sent back while it is being fixed; of the times before while it is read, and then only beside the changes.
+  const fixing = j.d.status === 'draft', note = j.comment, mine = note?.mine ? note : null;
+  const rows = (mine ? [] : e.comments).filter(c => fixing ? Date.parse(c.created_at) >= sent : on);
+  const top = note && !mine && !rows.some(c => c.paragraph != null && c.body === note.text) ? note : null, at = new Map();
+  rows.forEach(c => { if (top && c.paragraph == null && c.body === top.text) return; let i = c.paragraph, moved = false; if (i != null && t[i] !== c.quote) { const n = t.indexOf(c.quote); moved = n < 0; i = n < 0 ? Math.min(i, t.length - 1) : n; } if (i != null && i < 0) i = null; at.set(i, (at.get(i) || '') + said(c, moved)); });
+  const own = c => `<div class="comment${c.mine ? ' mine' : ''}">${c.by ? `<b>${esc(c.by)}</b> ` : ''}${esc(c.text)}</div>`, under = i => (at.get(i) || '') + (mine && mine.para === i ? own(mine) : '');
+  const paras = on ? d.rows.map(r => `<p class="${r.p ? 'k-new' : 'k-same'}">${r.p ? pieces(r.p) : esc(r.t)}</p>${r.i == null ? '' : under(r.i)}`).join('') : t.map((p, i) => `<p${mine && mine.para === i ? ' class="marked"' : ''}>${esc(p)}</p>${under(i)}`).join('');
+  const when = M.toT(e.at), stood = `From the Google Doc, ${M.dayOf(when) ? M.when(when) : M.time(when)}`;
+  const toggle = d ? `<button type="button" class="k-diff" aria-pressed="${!!on}" ${does('changes', j.id)}>${on ? 'Hide changes' : '<b>Show changes</b>'}</button>` : '';
+  const asof = `<div class="band quiet k-asof"><span role="status">${e.flight ? 'Getting the latest' : e.failed ? `${stood}. The latest could not be read.` : stood}</span>${e.flight ? '' : retry(j.d.id, 'Get the latest')}${warn ? '' : `<a class="k-diff" style="margin-left:var(--s3)" href="${esc(url)}" target="_blank" rel="noopener" ${begins(j)}><b>Google Docs</b><span class="sr">, opens the testimony in a new tab</span></a>`}</div>`;
+  return `<div class="paper" data-paper="${esc(j.d.id)}"><div class="band ${b.tone}">${b.tone === 'leaf' ? tickOn(24) : ''}<span>${esc(b.text)}</span>${toggle}</div>${since && j.wrote !== undefined ? `<div class="band turned k-warn"><span>${esc(since)}</span></div>` : ''}${warn ? `<div class="band turned k-warn" role="alert"><span>${warn}</span></div>` : ''}<div class="words" tabindex="0" role="region" aria-label="${on ? 'The testimony, with what changed' : 'The testimony'}">${top ? own(top) : ''}${under(null)}${paras}</div>${asof}${warn ? `<a class="hear k-open" href="${esc(url)}" target="_blank" rel="noopener" ${begins(j)}><span><b>Open it in Google Docs</b><span class="sr">, opens in a new tab</span></span>${out(28)}</a>` : ''}</div>`;
+}
 function letter(j) {
   if (!can.words || j.nodoc) return docs(j);
+  if (!M.DEMO) return live(j);
   const text = M.letter(j) || [], bill = M.bill(j.bill), d = M.changes(j), b = d && j.wrote === undefined ? { tone: '', text: `${d.by} changed ${d.n} ${d.n === 1 ? 'paragraph' : 'paragraphs'}` } : band(j), kinds = new Set(d ? d.paras.flatMap(p => p ? p.map(x => x[0]) : []) : []), did = !kinds.has('-') ? 'added words' : !kinds.has('+') ? 'took words out' : 'changed it', on = d && shown.has(j.id), c = on ? null : j.comment, asked = on && d.ask;
   const toggle = d ? `<button type="button" class="k-diff" aria-pressed="${!!on}" ${does('changes', j.id)}>${on ? 'Hide changes' : '<b>Show changes</b>'}</button>` : '';
   const note = i => asked && asked.para === i ? `<div class="comment"><b>${esc(asked.by === M.me() ? 'You' : asked.by)}, ${M.date(asked.at).split(' ')[0]}</b> ${esc(asked.text)}</div>` : '';
@@ -99,5 +134,7 @@ const noForm = (n, row) => `<div class="choose nx-none"><label for="nx-why"><b>W
 const nudged = who => { const h = nudgedBy(who); return h ? `${who} was sent a message` : 'Your message is on the bill'; };
 /** practice only: the same page as somebody else, in the same practice week and on the same shared record */
 const asWho = p => { const rec = new URLSearchParams(location.search).get('shared'); return `?${rec ? `shared=${encodeURIComponent(rec)}` : 'demo=1'}&amp;as=${encodeURIComponent(M.personOf(p)?.initials || p)}#next-up`; };
-export const KIT = { asWho, signs, noT, mayNone, noForm, withIt, reread, nudged, also, few, docs, web, CAPITOL, num, shown, positions, main, sent, esc, nb, clock, line, disc, tick, tickOn, out, does, named, band, letter, people, person, jobsOf };
+/** for a page with the button to file it and no words beside it */
+const sinceLine = j => changedSince(j) ? sinceSays(j) : '';
+export const KIT = { sinceLine, passed, okBy, asWho, signs, noT, mayNone, noForm, withIt, reread, nudged, also, few, docs, web, CAPITOL, num, shown, positions, main, sent, esc, nb, clock, line, disc, tick, tickOn, out, does, named, band, letter, people, person, jobsOf };
 export default KIT;

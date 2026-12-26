@@ -10,6 +10,8 @@
 .hd-clock{font-size:var(--t4);font-weight:700;color:var(--sea);line-height:1.2}
 .hd-room{font-size:var(--t4);font-weight:700;line-height:1.2}
 .hd-head p .p-go{min-height:32px;text-align:left}
+/* the way into the testimony, in a line of plain words: it looks like the quiet links elsewhere */
+.hd-open{font-weight:650;text-decoration:underline;text-underline-offset:4px;border-radius:var(--s1)}
 .hd-off{font-size:var(--t3);font-weight:700;background:var(--field);border-radius:var(--r3);padding:var(--s3) var(--s4)}
 .hd-live{margin-top:var(--s3)}
 .hd-jump{display:flex;flex-wrap:wrap;gap:var(--s2);margin-top:var(--s4)}
@@ -45,5 +47,6 @@
   .hd h1{font-size:var(--t5)}
   .hd .p-points li{font-size:var(--t3)}
   .hd-bill :is(h2 button,.p-go){min-height:44px}
+  .hd-bill .hd-open{display:block}
   .hd-say .btn{justify-self:stretch;justify-content:center}
 }

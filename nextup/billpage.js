@@ -7,6 +7,7 @@ import * as A from './act.js';
 import * as F from './fetched.js';
 import { KIT as K } from './kit.js';
 import { APP } from './app.js';
+import * as W from './words.js';
 import { PAGE as P } from './page.js';
 import { road, voteSay } from './road.js';
 import { can } from './can.js';
@@ -71,7 +72,7 @@ function move(n, b) {
     : M.asking(j) && M.mailed(j.id) ? K.sent(j, '', 'all')
     : j.nodoc || j.kind === 'no' ? K.main(j, 32, 'all')
     : k.out && j.kind !== 'check' && !M.turned(j) ? `${K.main(j, 32, 'all')}<button type="button" class="btn second" ${does('finish', j.id)}>${esc(k.second)}${line('tick')}</button>` : read;
-  return `<section class="bp-move ${M.toneOf(j)}" aria-label="Your move"><h2 class="d">${k.title}</h2><div class="bp-by">${K.pic(M.seen(j))}<p><b>${by}</b>${then ? `<br>${then}` : ''}</p></div>${lost ? `<p>${esc(lost)}</p>` : ''}${M.asking(j) || j.kind === 'no' ? K.promised(n) : ''}${K.askedFor(n)}${chairs.length ? `<ul class="bp-chairs">${chairs.map(l => `<li>${link('legislator', l.id, l.name)}${l.phone ? `<span>${K.copy(l.phone, 'the phone number ' + l.phone, true)}</span>` : ''}</li>`).join('')}</ul>` : ''}${chairs.length ? K.talkBtn(chairs[0].id, n) : ''}${K.withIt(j)}<div class="bp-do">${act}</div>${j.one ? K.sentIt(j) : ''}${K.filed(n)}</section>`;
+  return `<section class="bp-move ${M.toneOf(j)}" aria-label="Your move"><h2 class="d">${k.title}</h2><div class="bp-by">${K.pic(M.seen(j))}<p><b>${by}</b>${then ? `<br>${then}` : ''}</p></div>${can.words && K.sinceLine(j) ? `<p><b>${esc(K.sinceLine(j))}</b></p>` : ''}${lost ? `<p>${esc(lost)}</p>` : ''}${M.asking(j) || j.kind === 'no' ? K.promised(n) : ''}${K.askedFor(n)}${chairs.length ? `<ul class="bp-chairs">${chairs.map(l => `<li>${link('legislator', l.id, l.name)}${l.phone ? `<span>${K.copy(l.phone, 'the phone number ' + l.phone, true)}</span>` : ''}</li>`).join('')}</ul>` : ''}${chairs.length ? K.talkBtn(chairs[0].id, n) : ''}${K.withIt(j)}<div class="bp-do">${act}</div>${j.one ? K.sentIt(j) : ''}${K.filed(n)}</section>`;
 }
 
 // ---------- our testimony: none this time, or nobody has said ----------
@@ -152,7 +153,10 @@ function votes(n, b) {
 // ---------- beside it: the team, the letters, who introduced it ----------
 const teamOf = n => `<section class="bp-team"><h2 class="pg-h">The team</h2>${K.talkOf(n)}${K.sayBox(n)}</section>`;
 function testOf(n, b) {
-  const j = M.job(n), now = j && !M.asking(j) && j.kind !== 'position' && j.d ? j : null, past = K.pastOf(b), ch = now && M.changes(now);
+  const j = M.job(n), now = j && !M.asking(j) && j.kind !== 'position' && j.d ? j : null, past = K.pastOf(b);
+  // Approved, on the real tracker: only what changed since the approval counts, not since this person last looked. The words are read for it, once.
+  const filing = now && can.words && !M.DEMO && K.passed(now); if (filing && now.doc) W.glance(now.d);
+  const ch = now && (!filing || W.sinceApproval(now.d)) && M.changes(now);
   const this_ = past.filter(p => p[4] || +p[1] >= M.state().year), old = past.filter(p => !this_.includes(p));
   const one = p => K.sheet(K.letterKey(n, p), p[4] ? 'Filed today' : p[5] || p[1], cm(p[0]).name, `${p[3] ? p[3] + ', ' : ''}${who(p[2])}`);
   const to = b.stage === 'second' && M.nextStop(b) && b.position && b.position !== 'm' ? M.nextStop(b).map(c => cm(c).name).join(' and ') : '';
@@ -160,7 +164,7 @@ function testOf(n, b) {
   // Like the rows under it, this one says which committee it goes to. No third text: whose move it is can take the whole width of a phone.
   const goes = now && soon.path && now.h ? M.head(n, now)[0][1].replace(/^(House|Senate) /, '') : '';
   const cur = now ? K.sheet(n + '|now', K.band(now).text.replace(/\.$/, '').replace(new RegExp(`^${M.me()}\\b`), 'You'), goes || 'The testimony now', '') : '';
-  const diff = ch ? `<button type="button" class="bp-diff" ${does('bp-changes', n, now.id)}>${esc(ch.by)} changed ${ch.n} ${ch.n === 1 ? 'paragraph' : 'paragraphs'}. <b>Show changes</b></button>` : '';
+  const diff = ch ? `<button type="button" class="bp-diff" ${does('bp-changes', n, now.id)}>${M.DEMO ? `${esc(ch.by)} changed ${ch.n} ${ch.n === 1 ? 'paragraph' : 'paragraphs'}` : `${ch.n} ${ch.n === 1 ? 'paragraph' : 'paragraphs'} changed since ${filing ? 'it was approved' : 'you last looked'}`}. <b>Show changes</b></button>` : '';
   return `<section class="bp-test"><h2 class="pg-h">Testimony</h2>${M.wentWithout(n).slice(0, 3).map(x => `<p class="bp-none">No testimony went in for this hearing: ${esc(cm(x.code).full)}, ${esc(M.date(x.at))}.</p>`).join('')}${cur || next || past.length ? `${cur || next || this_.length ? `<div class="p-said-list">${cur}${diff}${this_.map(one).join('')}${next}</div>` : ''}${old.length ? `<h3>Earlier years</h3><div class="p-said-list">${old.map(one).join('')}</div>` : ''}` : '<p class="bp-none">No testimony on this bill yet.</p>'}</section>`;
 }
 function fromOf(n, b) {
