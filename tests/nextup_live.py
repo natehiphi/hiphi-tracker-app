@@ -76,7 +76,12 @@ def test(f): T[f.__name__] = f; return f
 
 @test
 def off_season(p):
-    t = Page(p, setup=quiet); s = t.text(); t.shot('off-season'); print('   ', s[:300]); ok(len(s) > 20 and 'undefined' not in s and 'NaN' not in s and ('20 Jan' in s or NOW.year > 2026), 'off season: the page says something whole', s); t.done('off season')
+    t = Page(p, setup=quiet); s = t.text(); t.shot('off-season'); print('   ', s[:300]); ok(len(s) > 20 and 'undefined' not in s and 'NaN' not in s and ('20 Jan' in s or NOW.year > 2026), 'off season: the page says something whole', s)
+    if t.pg.locator('#v-next-up .nx-rest').count(): h, r = t.text('#v-next-up .stage h1'), t.text('#v-next-up .nx-rest'); ok(h == 'Nothing to do today' and h != r, 'off season: the heading is not the line under it said twice', [h, r])
+    t.done('off season')
+    # A message waiting out of session: the heading says so (R-440).
+    def note(rec): quiet(rec); rec.data['bill_messages'] = []; rec.data['bill_message_reads'] = []; say(rec, fresh(rec), 'KV', f'@{rec.me["full_name"].split()[0]} a question', hours=-2)
+    t = Page(p, setup=note); h = t.text('#v-next-up .stage h1'); ok('1 message to read.' in h, 'off season: a message waiting is in the heading', h); t.shot('off-season-message'); t.done('off season, message')
 
 @test
 def file_it(p):
@@ -473,6 +478,86 @@ def save_fails(p):
 
 def key(b): return b['bill_number'][:2] + ' ' + str(int(b['bill_number'][2:]))
 def body(l): return [x.get('body') for x in l]
+
+def say(rec, b, ini, body, **ago):
+    m = {'id': str(uuid.uuid4()), 'bill_id': b['id'], 'advocate_id': by(rec, ini)['id'], 'body': body, 'created_at': after(**ago), 'deleted_at': None}; rec.data.setdefault('bill_messages', []).append(m); return m
+
+@test
+def message_lines(p):
+    """a message unread for you is a line on Next Up, by the rule its writer is told, and the day is not said to be done over it; old, other people's and done ones are not (R-440)"""
+    def setup(rec):
+        quiet(rec); plain(rec); rec.data['bill_assignments'][:] = []; rec.data['bill_messages'] = []; rec.data['bill_message_reads'] = []
+        b, old, other, watched, asked = [fresh(rec, i) for i in range(5)]; watched['position'] = 'monitor'
+        rec.data['bill_follows'] = [{'advocate_id': rec.me['id'], 'bill_id': x['id']} for x in (b, old, watched, asked)]
+        say(rec, b, 'KV', 'Chair Todd wants a cost page by 5 PM today', hours=-2); say(rec, old, 'KV', f'@{rec.me["full_name"].split()[0]} an old note', days=-8)
+        say(rec, other, 'KV', 'not a bill of yours', hours=-2); say(rec, watched, 'KV', 'only watched', hours=-2)
+        h = hearing(rec, asked); draft(rec, asked, h, 'approved', submitted_by=by(rec, 'KV')['id'], submitted_at=after(hours=-30), approved_by=by(rec, 'KR')['id'], approved_at=after(hours=-1))
+        say(rec, asked, 'KV', f'@{by(rec, "KR")["full_name"].split()[0]} please approve my testimony: {key(asked)}, {asked["nickname"]}. 3 hours left.', hours=-3)
+        return b, old, asked
+    for w, h in ((1440, 900), (390, 844)):
+        look = "() => { const s = getComputedStyle(document.querySelector('#v-next-up .stage h1')); return [s.color, s.display, s.borderTopWidth]; }"
+        t = Page(p, w, h, setup=setup, march=True); b, old, asked = t.x; line = t.pg.locator('#v-next-up .nx-msg:visible'); tag = f'message lines {w}'
+        x = t.text('#v-next-up .nx-mail').replace('\xa0', ' '); ok(line.count() == 1 and f'Kevin wrote to you about {key(b)}: Chair Todd wants a cost page' in x, f'{tag}: one line, without an @, with its first words', x or t.text()[:300])
+        ok(t.text('#word') == '1', f'{tag}: the number at the top agrees', t.text('#word')); s = t.text('#v-next-up .stage'); ok('No testimony to do. 1 message to read.' in s and 'on top of it' not in s, f'{tag}: the day is not said to be done', s[:200]); unread = t.pg.evaluate(look); t.shot(f'msg-lines-{w}')
+        t.press('#v-next-up .nx-msg', 900); ok('Chair Todd' in t.text('#leaf') and 'Kevin wrote to you' in t.text('#leaf'), f'{tag}: the line opens what the number opens', t.text('#leaf')[:300]); t.pg.keyboard.press('Escape'); t.pg.wait_for_timeout(600)
+        ok(not line.count() and not t.pg.locator('#word:visible').count() and 'You are on top of it' in t.text('#v-next-up .stage'), f'{tag}: opened, it is gone from both', t.text()[:200])
+        done = t.pg.evaluate(look); ok(unread == done, f'{tag}: the heading over a message looks like any other heading', [unread, done])
+        t.pg.evaluate("n => window.__nextup.APP.leaf('told', n)", key(asked)); t.pg.wait_for_timeout(600); x = t.text('#leaf'); ok(f'{by(t.rec, "KR")["full_name"].split()[0]} approved it' in x, f'{tag}: under the request stands what became of it', x[:400]); t.shot(f'msg-done-{w}'); t.done(tag)
+
+@test
+def not_yours(p):
+    """a nudge to a teammate is theirs alone, also to a follower and a second lead; "No testimony this time" with no reason is nobody's words, with one it says the reason; a nudge's countdown is not repeated; a called-off hearing ends it (R-440)"""
+    def setup(rec):
+        quiet(rec); plain(rec); rec.data['bill_assignments'][:] = []; rec.data['bill_messages'] = []; rec.data['bill_message_reads'] = []
+        followed, second, bare, why, off, live, moved = [fresh(rec, i) for i in range(7)]; me = rec.me['id']; first, rick = rec.me['full_name'].split()[0], by(rec, 'RK')['full_name'].split()[0]
+        rec.data['bill_follows'] = [{'advocate_id': me, 'bill_id': x['id']} for x in (followed, bare, why)]; lead(rec, second, by(rec, 'RK')['id'], me)
+        def nudge(b, who, title, ago=-4): say(rec, b, 'KV', f'@{who} {title}: {key(b)}, {b["nickname"]}. 12 hours left.', hours=ago)
+        nudge(followed, rick, 'write the testimony'); nudge(second, rick, 'write the testimony'); say(rec, second, 'KV', f'@{rick} From Team: the testimony is not written. Can you get it in?', hours=-3)
+        say(rec, bare, 'KV', 'No testimony this time: HLT, Wed 18 March 9:00 AM.', hours=-2); say(rec, why, 'KV', 'No testimony this time: HLT, Wed 18 March noon. We said it all in the House.', hours=-2)
+        h = hearing(rec, off); h['status'] = 'cancelled'; draft(rec, off, h, 'approved', submitted_by=me, submitted_at=after(hours=-30), approved_by=by(rec, 'KR')['id'], approved_at=after(hours=-6)); nudge(off, first, 'file the testimony', -1)
+        lead(rec, moved, me); hearing(rec, moved)['status'] = 'cancelled'; hearing(rec, moved, days=8); nudge(moved, first, 'write the testimony')
+        lead(rec, live, me); hearing(rec, live); nudge(live, first, 'write the testimony')
+        return [key(b) for b in (followed, second, bare, why, off, live, moved)]
+    t = Page(p, setup=setup, march=True); followed, second, bare, why, off, live, moved = t.x
+    x = t.text('#v-next-up .nx-mail').replace('\xa0', ' ')
+    got = t.pg.evaluate("() => window.__nextup.M.unread().map(m => m.bill)")
+    ok(followed not in got and second not in got, 'not yours: a nudge to a teammate is no line for a follower or a second lead', [got, x])
+    ok(f'{bare}:' not in x, 'not yours: the button\'s own line, no reason typed, is no message', x)
+    ok(f'{why}: No testimony this time: We said it all in the House.' in x and 'HLT' not in x, 'not yours: with a reason the line says the reason and no committee code', x)
+    ok(off not in got and off not in x, 'not yours: a nudge about a called-off hearing is not still to do', [got, x])
+    ok(moved in got, 'not yours: a hearing moved to another day keeps its nudge', got)
+    ok(f'{live}: write the testimony' in x and 'left' not in x, 'not yours: a nudge is said without its old countdown', x)
+    ok(t.text('#word') == '3' and sorted(got) == sorted([why, live, moved]), 'not yours: the number agrees', [t.text('#word'), got]); t.shot('not-yours')
+    t.pg.evaluate("n => window.__nextup.APP.leaf('told', n)", off); t.pg.wait_for_timeout(600); s = t.text('#leaf'); ok(s.count('The hearing was cancelled') == 1, 'not yours: under the request it says once that the hearing was cancelled', s[:400]); t.shot('not-yours-cancelled'); t.done('not yours')
+
+@test
+def nudge_done(p):
+    """a nudge stops counting when the thing it asked for is done, for each kind, and not before: another letter on the same bill is not it (R-440)"""
+    def setup(rec):
+        quiet(rec); rec.data['bill_assignments'][:] = []; rec.data['bill_messages'] = []; rec.data['bill_message_reads'] = []
+        first, kv, kr = rec.me['full_name'].split()[0], by(rec, 'KV')['id'], by(rec, 'KR')['id']; l = [fresh(rec, i) for i in range(8)]
+        def nudge(b, title): say(rec, b, 'KV', f'@{first} {title}: {key(b)}, {b["nickname"]}. 3 hours left.', hours=-3)
+        def letter(b, status, committee='HLT', days=6, **k): return draft(rec, b, hearing(rec, b, days=days, committee=committee), status, submitted_by=kv, submitted_at=after(hours=-4), **k)
+        two, back, side, led, went, looked, wrote, ask = l
+        letter(two, 'approved', approved_by=kr, approved_at=after(hours=-1)); letter(two, 'review', 'FIN', days=7); nudge(two, 'please approve my testimony')
+        letter(back, 'draft', review_note='Add the cost', updated_at=after(hours=-1)); nudge(back, 'please approve my testimony')
+        nudge(side, 'choose our side')
+        lead(rec, led, kv); nudge(led, 'choose who leads it')
+        letter(went, 'filed', days=-2, approved_by=kr, approved_at=after(days=-3), filed_by=kr, filed_at=after(hours=-1)); nudge(went, 'did it go in?')
+        letter(looked, 'approved', approved_by=kr, approved_at=after(hours=-5), second_approved_by=kr, second_approved_at=after(hours=-1)); nudge(looked, 'give it a second look')
+        letter(wrote, 'review').update(submitted_at=after(hours=-1)); nudge(wrote, 'write the testimony')
+        lead(rec, ask, rec.me['id']); nudge(ask, 'ask the chair for a hearing')
+        return [key(b) for b in l]
+    t = Page(p, setup=setup, march=True); two, back, side, led, went, looked, wrote, ask = t.x
+    said = lambda: t.pg.evaluate("() => { const M = window.__nextup.M, u = M.unread(); return Object.fromEntries(M.state().messages.map(m => [m.bill, [M.became(m), u.includes(m)]])); }")
+    r = said(); ok(r[two] == ['', True], 'nudge done: the other letter on the bill is approved, the one still waiting is not', r[two])
+    for n, words, what in ((back, 'sent it back', 'a letter sent back'), (side, 'Our side is chosen', 'our side'), (led, 'Kevin leads it now', 'who leads it'), (went, 'filed it', 'did it go in'), (looked, 'gave it a second look', 'a second look'), (wrote, 'wrote it', 'writing it')):
+        ok(words in r[n][0] and not r[n][1], f'nudge done: {what}', r[n])
+    ok(r[ask] == ['', True], 'nudge done: a chair not asked yet', r[ask])
+    t.pg.evaluate("async n => { const M = window.__nextup.M, A = await import('/nextup/act.js'); await A.finish(M.state().jobs.find(j => j.bill === n && j.kind === 'ask' && !j.done).id); M.refresh('own'); }", ask); t.pg.wait_for_timeout(600)
+    r = said(); ok('asked' in r[ask][0] and not r[ask][1], 'nudge done: a chair asked', r[ask])
+    j = t.pg.evaluate("n => { const M = window.__nextup.M, j = M.state().jobs.find(j => j.bill === n && j.kind === 'ask' && j.done); return j && [j.at ?? null, j.b.ask.at]; }", ask); ok(j and j[0] is not None and j[0] == j[1], 'nudge done: the finished ask keeps the time it was asked', j)
+    t.done('nudge done')
 
 @test
 def ask_for_hearings(p):
@@ -902,7 +987,7 @@ def phone_in_sight(p):
     t = Page(p, 390, 844, setup=setup, march=True); l = t.pg.locator('#v-next-up .nx-rows [data-do=nx-open]:visible, #v-next-up .nx-side [data-do=nx-open]:visible'); l.last.scroll_into_view_if_needed(); l.last.click(); t.pg.clock.run_for(1500); t.pg.wait_for_timeout(300); s = t.pg.evaluate(IN_SIGHT); ok(s['h1'], 'phone: the job that was opened stands under the header', s)
     b = t.pg.locator('#v-next-up .open [data-do=notnow]'); b.scroll_into_view_if_needed(); b.click(); t.pg.clock.run_for(1500); t.pg.wait_for_timeout(300); s = t.pg.evaluate(IN_SIGHT); ok(s['h1'] and s['undo'], 'phone: after Not now the next job and Undo are both in sight', s); t.shot('phone-not-now'); t.done('phone in sight')
 
-GROUPS = [['own_sent', 'own_read'], ['early_undo', 'late_and_waiting'], ['newest_first', 'hawaii_in_a_point'], ['saved_while_reading'], ['save_hangs', 'last_years_chair'], ['ask_given_meanwhile', 'hearings_as_they_come'], ['opening_week', 'new_chairs', 'not_filed_after_all', 'which_chair_said_no'], ['for_a_teammate'], ['past_week'], ['a_point_of_the_bill', 'your_own_letter'], ['nobody_writes', 'phone_in_sight'], ['this_choice_only', 'only_what_was_mailed'], ['refusal_says_why', 'take_it_back', 'back_from_second', 'plain_sign_in', 'given_and_back', 'nudge_shows_its_words', 'who_said_who_filed', 'this_session_only', 'reload_while_waiting'], ['off_season', 'file_it', 'write_and_send', 'fix_again', 'sort_new_bills'], ['approve', 'other_side', 'who_is_going', 'approve_yes', 'choose_position', 'alerts', 'talking_point'], ['take_a_lead', 'note_and_message', 'somebody_was_first', 'answer_lost', 'save_fails', 'offline'], ['december_wide', 'signed_out'], ['undo_leaves_theirs', 'undo_leaves_the_lead', 'points_together'], ['cannot_read', 'cannot_read_phone', 'alerts_off', 'not_filed_line'], ['march_wide'], ['march_phone'], ['december_phone', 'sort_is_quiet_when_over'], ['january_wide', 'ask_for_hearings', 'tell_the_team', 'follow_and_stand'], ['what_is_still_yours']]   # to run side by side
+GROUPS = [['own_sent', 'own_read', 'message_lines', 'not_yours', 'nudge_done'], ['early_undo', 'late_and_waiting'], ['newest_first', 'hawaii_in_a_point'], ['saved_while_reading'], ['save_hangs', 'last_years_chair'], ['ask_given_meanwhile', 'hearings_as_they_come'], ['opening_week', 'new_chairs', 'not_filed_after_all', 'which_chair_said_no'], ['for_a_teammate'], ['past_week'], ['a_point_of_the_bill', 'your_own_letter'], ['nobody_writes', 'phone_in_sight'], ['this_choice_only', 'only_what_was_mailed'], ['refusal_says_why', 'take_it_back', 'back_from_second', 'plain_sign_in', 'given_and_back', 'nudge_shows_its_words', 'who_said_who_filed', 'this_session_only', 'reload_while_waiting'], ['off_season', 'file_it', 'write_and_send', 'fix_again', 'sort_new_bills'], ['approve', 'other_side', 'who_is_going', 'approve_yes', 'choose_position', 'alerts', 'talking_point'], ['take_a_lead', 'note_and_message', 'somebody_was_first', 'answer_lost', 'save_fails', 'offline'], ['december_wide', 'signed_out'], ['undo_leaves_theirs', 'undo_leaves_the_lead', 'points_together'], ['cannot_read', 'cannot_read_phone', 'alerts_off', 'not_filed_line'], ['march_wide'], ['march_phone'], ['december_phone', 'sort_is_quiet_when_over'], ['january_wide', 'ask_for_hearings', 'tell_the_team', 'follow_and_stand'], ['what_is_still_yours'], ['late_second_press', 'choice_pressed_twice', 'next_pressed_twice', 'own_letter_pressed_twice']]   # to run side by side
 if __name__ == '__main__':
     if '--groups' in sys.argv: print('\n'.join(','.join(g) for g in GROUPS)); assert sorted(sum(GROUPS, [])) == sorted(T), 'a test is in no group'; sys.exit(0)
     with sync_playwright() as p:

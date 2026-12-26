@@ -165,6 +165,8 @@ function ending() {
   const sea = M.season(), days = sea.opens == null ? 0 : M.dayOf(sea.opens), rest = sea.over ? (days > 0 ? `The Legislature opens ${days === 1 ? 'tomorrow' : `on ${keep(M.date(sea.opens))}, in ${days} days`}` : 'The session has ended') : '';
   // People you signed up may still wait for you: then the day is not over, and My Plan says who (R-443). Nothing waits: nothing changes.
   const plan = late || hang || rest ? null : APP.views.plan?.waits?.();
+  // With a message unread the day is not said to be done (R-440: "You are on top of it" over a colleague's request for that same day).
+  const read = M.unread().length, quiet = read ? `No testimony to do. ${read} ${read === 1 ? 'message' : 'messages'} to read.` : rest || M.missedLately().some(x => x.mine) ? 'Nothing to do today' : 'You are on top of it';
   const next = M.hearings().filter(h => h.bills.some(M.mineToo))[0], heard = next ? next.bills.filter(M.mineToo) : [];
   const cap = (M.billRows('mine').find(r => r.tone === 'capitol') || { bills: [] }).bills.filter(b => !heard.includes(b.number) && !(hang && b === hang.bill)), others = late && M.waiting().flatMap(g => g.jobs).length === 1 ? '' : mates(' nx-flat');
   // One bill: where it is on its way, drawn as the stops on a line.
@@ -173,7 +175,7 @@ function ending() {
   const list = !cap.length ? '' : cap.length === 1 ? `<div class="fld sea nx-only" ${does('leaf', 'bill', cap[0].number)} data-k="only"><div class="g"></div><div class="in"><h2 class="d"><button type="button" class="cover" ${does('leaf', 'bill', cap[0].number)}>${esc(cap[0].name)}, <span class="nb">${cap[0].number}</span></button></h2>${way(cap[0])}</div></div>`
     : `<div class="fld sea nx-list" data-k="list"><div class="g"></div><div class="in"><h2 class="d">${cap.length} more at the Capitol</h2><div class="bills" tabindex="-1">${cap.map(b => `<button type="button" ${does('leaf', 'bill', b.number)}><span>${named(b.number)}</span>${line('next', 24)}</button>`).join('')}</div></div></div>`;
   const side = [hearing, others, next ? list : list.replace(' more at', ' at')].filter(Boolean);
-  return { cls: 'nx-ended', cols: side.length ? 'minmax(0,1fr) minmax(360px,36%)' : 'minmax(0,1fr)', pic: late || hang ? 112 : 0, html: `${late ? out(late) : hang ? waits(hang, asked.filter(x => x.stops === hang.stops && !x.vote === !hang.vote).length - 1) : `<article class="fld job open${plan ? '' : ' done'}${rest && !side.length ? ' nx-quiet' : ''}" data-k="all"><div class="g"></div>${plan ? '' : sun()}<div class="in"><h1 class="d" tabindex="-1">${plan ? esc(plan.title) : rest || M.missedLately().some(x => x.mine) ? 'Nothing to do today' : 'You are on top of it'}</h1>${rest ? '' : yoursLater()}${rest ? `<p class="nx-rest">${rest}</p>${M.DEMO ? '' : `<p class="nx-try"><a class="btn main" href="${M.practise()}" target="_blank" rel="noopener">Try a busy day<span class="sr">, opens the practice copy in a new tab</span>${line('out')}</a><span>Last session’s bills, on a Monday in March. Nothing is sent.</span></p>`}` : ''}${plan ? plan.html : !rest && M.DEMO ? elsewhere() : ''}</div></article>`}${side.length ? `<div class="nx-after">${side.join('')}</div>` : ''}` };
+  return { cls: 'nx-ended', cols: side.length ? 'minmax(0,1fr) minmax(360px,36%)' : 'minmax(0,1fr)', pic: late || hang ? 112 : 0, html: `${late ? out(late) : hang ? waits(hang, asked.filter(x => x.stops === hang.stops && !x.vote === !hang.vote).length - 1) : `<article class="fld job open${plan ? '' : ' done'}${rest && !side.length ? ' nx-quiet' : ''}" data-k="all"><div class="g"></div>${plan ? '' : sun()}<div class="in"><h1 class="d${read && !plan ? ' nx-unread' : ''}" tabindex="-1">${plan ? esc(plan.title) : quiet}</h1>${rest ? '' : yoursLater()}${rest ? `<p class="nx-rest">${rest}</p>${M.DEMO ? '' : `<p class="nx-try"><a class="btn main" href="${M.practise()}" target="_blank" rel="noopener">Try a busy day<span class="sr">, opens the practice copy in a new tab</span>${line('out')}</a><span>Last session’s bills, on a Monday in March. Nothing is sent.</span></p>`}` : ''}${plan ? plan.html : !rest && M.DEMO ? elsewhere() : ''}</div></article>`}${side.length ? `<div class="nx-after">${side.join('')}</div>` : ''}` };
 }
 
 // ---------- the stage ----------
@@ -221,6 +223,13 @@ function urgent() {
   if (j && !holds() && !open() && j.id === M.stillOut()[0]?.id) return more;        // the large block says it already
   return j ? `<div class="fld mate nx-urgent" ${does('leaf', 'team')} data-k="urgent"><div class="g"></div><div class="in"><button type="button" class="cover" ${does('leaf', 'team')}><b>${M.shutToday(j) ? `${esc(j.bill)}: ${M.notYet(j)}` : j.late ? `Late, until <span class="nb">${esc(M.time(j.cap))}</span>` : M.left(j.cap)}</b></button><span>${M.shutToday(j) ? `Accepted late until ${keep(M.when(j.cap))}` : `${esc(M.others(j)[0])} ${KIT.isDoing(j)}${M.filesNext(j) === M.me() ? ', then yours to file' : ''}`}</span><span class="nx-what">${named(j.bill)}</span>${was && !told ? `<span class="nx-more-late">${passedSays(was)}</span>` : ''}${more ? `<span class="nx-more-late">${more.replace(/<[^>]*>/g, '')}</span>` : ''}</div></div>` : more;
 }
+// What is written to you and not read, one quiet line each above your work, on the same rule as the number at the top, so the two never differ. A bare number was not opened all week (R-440).
+// "and 3 more" opens the first one that is not spelled out above it, on a bill none of those lines is about when there is one.
+const beyond = (l, n) => (l.slice(n).find(t => !l.slice(0, n).some(x => x.bill === t.bill)) || l[n])?.bill || '';
+function mail() {
+  const l = M.unread(), more = l.length - 3;
+  return l.slice(0, 3).map(t => `<button type="button" class="nx-msg" ${does('word', t.bill)}><span><b>${esc(t.who)} wrote to you about ${keep(esc(t.bill))}:</b> ${esc(M.lineSays(t))}</span></button>`).join('') + (l.length ? `<button type="button" class="nx-msg nx-msg-more" data-n="${l.length}" ${does('word', beyond(l, 3))}${more > 0 ? '' : ' hidden'}><span>and ${more} more</span></button>` : '');
+}
 // Quiet lines under what was done: what waits for the approver (an admin's to know, not to do), new bills to sort, and last of all the other things that could be done.
 function foot() {
   const wait = M.admin() ? M.state().jobs.filter(j => !j.done && j.kind === 'approve' && j.ids.length && !M.has(j)) : [], all = [...new Set(wait.flatMap(j => j.ids))].map(M.nameOfId), signers = all.filter(p => M.personOf(p)?.can_approve), who = signers.length ? signers : all;
@@ -258,6 +267,7 @@ function draw(el) {
   clearTimeout(timer); timer = 0; const cur = holds() ? null : open() || (panel && panel.kind === 'nudge' && M.stillOut()[0]) || null; if (panel && (!cur || panel.id !== cur.id || panel.me !== M.me())) panel = null;
   if (cur && KIT.noT.open && !KIT.noT.open.startsWith(cur.bill + '|')) KIT.noT.open = null;
   if (!$('.stage', el)) el.innerHTML = '<div class="side"><p class="nx-count"></p><div class="nx-loud"></div><div class="past"></div><div class="foot"></div></div><div class="stage"></div>';
+  if (!$('.nx-mail', el)) $('.nx-loud', el).insertAdjacentHTML('beforebegin', '<div class="nx-mail"></div>'); put($('.nx-mail', el), mail());
   put($('.nx-count', el), count()); if (M.can.away) { if (!$('.nx-awaynotes', el)) $('.nx-count', el).insertAdjacentHTML('afterend', '<div class="nx-awaynotes"></div>'); put($('.nx-awaynotes', el), AWAY.notes()); } put($('.nx-loud', el), phone.matches && pressing() && (holds() || open()) ? '' : urgent()); put($('.past', el), past()); put($('.foot', el), foot());
   if (soon.since) { if (!$('.nx-since', el)) $('.past', el).insertAdjacentHTML('afterend', '<div class="nx-since"></div>'); const at = $('.nx-since', el); if (!sinceWaits(at)) put(at, sinceBox()); }
   const s = $('.stage', el), x = stage(s.clientHeight), key = M.me() + '|' + (cur ? cur.id + cur.kind : ''), words = $('.words', s), at = words && shown === key ? words.scrollTop : null;
@@ -292,6 +302,10 @@ function fit(el, same) {
   const p = $('.past', el), side = $('.side', el); $$('.fld', p).forEach(t => t.hidden = false);
   const low = () => p.getBoundingClientRect().bottom > $('.foot', side).getBoundingClientRect().top - 16; for (let l = $$('.older', p); l.length && low(); ) l.pop().hidden = true;
   if (soon.since) fitSince(side);
+  // A short screen with a full margin: the count goes on one line, then fewer messages are spelled out and the rest are counted, so that nothing under them is pushed off the page.
+  const said = $$('.nx-msg:not(.nx-msg-more)', side), rest = $('.nx-msg-more', side), foot = $('.foot', side), spell = n => { said.forEach((x, i) => x.hidden = i >= n); rest.hidden = +rest.dataset.n <= n; rest.firstChild.textContent = `and ${rest.dataset.n - n} more`; rest.dataset.a = beyond(M.unread(), n); };
+  const spills = () => foot.getBoundingClientRect().bottom > side.getBoundingClientRect().bottom + 12;
+  side.classList.remove('nx-crowded'); if (said.length) { let n = said.length; spell(n); if (spills()) side.classList.add('nx-crowded'); while (n > 1 && spills()) spell(--n); }
 }
 
 // ---------- motion ----------

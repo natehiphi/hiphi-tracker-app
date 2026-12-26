@@ -104,6 +104,30 @@ def messages(p):
     t.pg.evaluate("n => window.__nextup.APP.leaf('told', n)", n); t.pg.wait_for_timeout(500); t.pg.locator('#leaf textarea').first.fill('Yes.'); t.press('#leaf [data-do=tell]', 900); ok(not t.js('return APP.busy()') and 'Yes.' in t.text('#leaf'), 'after sending nothing holds the page', t.js('return document.activeElement.outerHTML.slice(0, 200)')); t.done('messages')
 
 @test
+def message_lines(p):
+    """practice: whoever the sender is told gets it is shown it; three lines, then the rest in one (R-440)"""
+    for size in (LAPTOP, PHONE):
+        t = Practice(p, 'KR', size); r = t.pg.evaluate("""async () => { const { S } = await import('/staff6/data.js'), M = window.__nextup.M, rk = S.advocates.find(a => a.initials === 'RK'), kr = M.me();
+          const had = M.unread().length, l = M.bills().filter(b => b.position !== 'm' && b.leads.includes(kr) && !M.talk(b.number).length).slice(0, 5);
+          l.forEach((b, i) => { (S.messages[b.id] ||= []).push({ id: 'ml' + i, bill_id: b.id, advocate_id: rk.id, body: `Number ${i}: can you look today?`, created_at: new Date(Date.now() - 6e4 * (i + 1)).toISOString() }); }); M.refresh('own');
+          return { had, n: l.length, now: M.unread().length }; }""")
+        t.pg.wait_for_timeout(600); ok(r['n'] == 5 and r['now'] == r['had'] + 5, f'{size[0]}: five notes without an @ are unread for the lead', r)
+        x = t.text('#v-next-up .nx-mail').replace('\xa0', ' '); n = t.pg.locator('#v-next-up .nx-msg:not(.nx-msg-more):visible').count(); ok((n == 3 if size == PHONE else 1 <= n <= 3) and 'Rick wrote to you about' in x and 'Number 0' in x and f'and {r["now"] - n} more' in x, f'{size[0]}: at most three lines, the newest first, and the rest counted in one', [n, x])
+        foot = t.pg.evaluate("() => [document.querySelector('#v-next-up .foot').getBoundingClientRect().bottom, innerHeight]"); ok(size == PHONE or foot[0] <= foot[1] + 4, f'{size[0]}: the lines push nothing off the page', foot)
+        ok(t.text('#word') == str(r['now']), f'{size[0]}: the number agrees', [t.text('#word'), r]); t.shot(f'msg-many-{size[0]}')
+        t.press('#v-next-up .nx-msg-more', 900); x = t.text('#leaf'); ok(f'Number {n}' in x and 'Number 0' not in x, f'{size[0]}: "and {r["now"] - n} more" opens the first one that is not spelled out', [n, x[:300]])
+        # Every kind of job a nudge can be about is known by the words the nudge is written in.
+        unknown = t.pg.evaluate("""async () => { const M = window.__nextup.M, A = await import('/nextup/act.js'), all = M.state().jobs.concat(M.state().tell || []), any = all.find(j => M.chairsOf(j.b).length);
+          return Object.keys(M.KIND).filter(k => { const b = k === 'no' ? { ...any.b, ask: { each: Object.fromEntries(M.chairsOf(any.b).map(id => [id, { word: 'said_no' }])) } } : any.b, j = all.find(j => j.kind === k) || { ...any, kind: k, b, d: null, more: [] };
+            const got = M.nudgeKind?.(A.nudgeSays(j, 'May').replace(/^@\\S+ /, '')); return got !== (k === 'late' ? 'file' : k); }); }""")
+        ok(not unknown, f'{size[0]}: a nudge of every kind is known for what it asks', unknown); t.done(f'message lines {size[0]}')
+    # A request a minute old on a practice letter, approved: it stops counting and says so (practice letters are stamped as made when the page loads).
+    t = Practice(p, 'KR', LAPTOP); r = t.pg.evaluate("""async () => { const { S } = await import('/staff6/data.js'), M = window.__nextup.M, A = await import('/nextup/act.js'), W = await import('/nextup/words.js');
+      const j = M.state().jobs.find(j => !j.done && j.kind === 'approve' && j.ids.includes(M.idOf(M.me()))); (S.messages[j.b.id] ||= []).push({ id: 'ap', bill_id: j.b.id, advocate_id: M.idOf('Rick'), body: A.nudgeSays(j, M.me()), created_at: new Date(Date.now() - 6e4).toISOString() }); M.refresh('own');
+      if (W.on()) await W.check(j.d); await A.finish(j.id); M.refresh('own'); return [M.became(M.state().messages.find(m => m.id === 'ap')), M.unread().some(m => m.id === 'ap')]; }""")
+    ok('You approved it' in r[0] and not r[1], 'practice: an approval asked for and given', r); t.done('message lines approved')
+
+@test
 def nothing_slides_under_the_hand(p):
     """a teammate's change moves the rows of Team: a press already on its way does nothing and says so; a moment later the same place answers again; the keyboard is not held back"""
     for size in (LAPTOP, PHONE):
