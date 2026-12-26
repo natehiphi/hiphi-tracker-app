@@ -779,6 +779,48 @@ def sittings_and_who_goes(p):
     ok(t.pg.locator('#v-next-up .open [data-do=finish]').count() == 1 and g == 'You are going: 2:15 PM, room 301', 'sittings: on the day one quiet line stands beside the open work', (g, t.text()[:300])); t.done('sittings beside work')
 
 @test
+def where_you_go_is_off_or_moved(p):
+    """today's or tomorrow's hearing you said you are going to, on a bill that is not yours, does not vanish from Next Up when it is called off or moved (R-440)"""
+    def setup(rec, mine=False):
+        rec.data['hearings'][:] = [h for h in rec.data['hearings'] if h['scheduled_at'] < ISO(NOW)]; kv = by(rec, 'KV'); l = []
+        for i, (hours, com) in enumerate([(4, 'HLT'), (5, 'FIN'), (24, 'CPC')]):
+            b = fresh(rec, i); lead(rec, b, kv['id']); h = hearing(rec, b, days=hours / 24, committee=com); h['room'] = f'Conference Room {308 + i}'; l.append((b, h))
+        l[0][1]['status'] = 'cancelled'; l[1][1]['status'] = 'cancelled'; new = hearing(rec, l[1][0], days=1, committee='FIN'); new['room'] = 'Conference Room 430'
+        rec.data.setdefault('hearing_attendance', []).extend({'hearing_id': h['id'], 'advocate_id': rec.me['id']} for _, h in l[:2])
+        if mine: b = fresh(rec, 9); lead(rec, b, rec.me['id']); draft(rec, b, hearing(rec, b, days=3), 'approved', submitted_by=rec.me['id'], approved_by=by(rec, 'KR')['id'])
+        return l
+    for tag, w, h, mine in (('off 1440', 1440, 900, False), ('off 390 beside work', 390, 844, True)):
+        t = Page(p, w, h, setup=lambda rec: setup(rec, mine), march=True); s = [' '.join(x.split()) for x in t.pg.locator('#v-next-up .nx-off').all_inner_texts()]; t.shot(f'off{w}')
+        ok(s == ['Called off: 1:00 PM, room 308', 'Moved: 2:00 PM is now tomorrow, 9:00 AM, room 430'], f'{tag}: both are said, with the old time', (s, t.text()[:400])); t.done(tag)
+
+@test
+def long_day_and_the_joined_card(p):
+    """a long day in Team folds only what is over; a teammate going to a bill we only monitor is seen; a card that stands for its hearing says who goes and takes "I'm going" (R-440)"""
+    def setup(rec):
+        rec.data['hearings'][:] = [h for h in rec.data['hearings'] if h['scheduled_at'] < ISO(NOW)]; kv = by(rec, 'KV')
+        def sit(i, hours, position='support', who=None, going=()):
+            b = fresh(rec, i, position); lead(rec, b, who or kv['id']); h = hearing(rec, b, days=hours / 24, committee=['HLT', 'FIN', 'CPC', 'JHA'][i % 4]); h['room'] = f'Conference Room {300 + i}'
+            rec.data.setdefault('hearing_attendance', []).extend({'hearing_id': h['id'], 'advocate_id': w} for w in going); return b, h
+        for i in range(5): sit(i, -1.5 + i / 20)
+        for i in range(3): sit(5 + i, 1 + i)
+        sit(8, 4, position='m', going=[kv['id']])      # 1:00 PM, on a bill we only monitor
+        b, h = sit(9, 5, who=rec.me['id']); h['testimony_deadline'] = h['scheduled_at']; draft(rec, b, h, 'approved', submitted_by=rec.me['id'], approved_by=by(rec, 'KR')['id'])      # due as it starts: one card
+        return h
+    for w, h in ((1280, 800), (390, 844)):
+        t = Page(p, w, h, setup=setup, march=True); late, tag = t.x, f'long day {w}'; rows = lambda: [' '.join(x.split()) for x in t.pg.locator('#leaf .p-sitting').all_inner_texts()]
+        t.pg.evaluate("window.__nextup.APP.leaf('team')"); t.pg.wait_for_timeout(700); l = rows(); x = t.text('#leaf')
+        ok(len(l) == 5 and l[0].startswith('10:00 AM') and l[-1].startswith('2:00 PM') and '5 earlier hearings' in x, f'{tag}: what is still to come is all shown, what is over is folded', (l, x[:300]))
+        ok(any(r.startswith('1:00 PM Hearing, room 308 Kevin is going') for r in l), f'{tag}: Team shows where Kevin is, on a bill we only monitor', l); t.pg.locator('#leaf .p-sitting').last.scroll_into_view_if_needed(); t.shot(f'long-team{w}')
+        t.press('#leaf [data-key="team:heard"]', 700); ok(len(rows()) == 10, f'{tag}: the earlier ones open', rows()); t.pg.keyboard.press('Escape'); t.pg.wait_for_timeout(600)
+        t.pg.evaluate("window.__nextup.APP.go('week')"); t.pg.wait_for_timeout(700); t.press('#v-week .pick [data-a=all]', 700); ok('Kevin is going' in t.text('#v-week'), f'{tag}: and so does everybody\'s week', t.text('#v-week')[:600]); t.press('#v-week .pick [data-a=mine]', 700)
+        box = t.pg.locator('#v-week .wk-box').filter(has=t.pg.locator('.wk-card.ev')); ok(box.count() == 1 and 'Nobody is going yet' in box.first.inner_text() and box.locator('.wk-me').count() == 1, f'{tag}: the job card that stands for its hearing says who goes and takes the press', t.text('#v-week')[:600])
+        seen = t.pg.evaluate("() => [...document.querySelectorAll('#v-week .wk-box')].map(b => [getComputedStyle(b.querySelector('.wk-card')).borderBottomRightRadius, Math.round(b.querySelector('.wk-foot').getBoundingClientRect().height)])")
+        ok(seen and all(r == '0px' and f <= 46 for r, f in seen), f'{tag}: card and foot are one piece, the foot one row', seen); t.shot(f'long-week{w}')
+        if box.count():
+            box.locator('.wk-me').first.click(); t.pg.wait_for_timeout(1200); ok('You are going: 2:00 PM, room 309' in t.said(), f'{tag}: the press names its hearing', t.said())
+        t.done(tag)
+
+@test
 def who_is_going(p):
     """I am going: my own row for the hearing, and Undo takes that row away again"""
     def setup(rec): quiet(rec); b = fresh(rec); lead(rec, b, rec.me['id']); return hearing(rec, b)
@@ -864,7 +906,7 @@ def phone_in_sight(p):
     t = Page(p, 390, 844, setup=setup, march=True); l = t.pg.locator('#v-next-up .nx-rows [data-do=nx-open]:visible, #v-next-up .nx-side [data-do=nx-open]:visible'); l.last.scroll_into_view_if_needed(); l.last.click(); t.pg.clock.run_for(1500); t.pg.wait_for_timeout(300); s = t.pg.evaluate(IN_SIGHT); ok(s['h1'], 'phone: the job that was opened stands under the header', s)
     b = t.pg.locator('#v-next-up .open [data-do=notnow]'); b.scroll_into_view_if_needed(); b.click(); t.pg.clock.run_for(1500); t.pg.wait_for_timeout(300); s = t.pg.evaluate(IN_SIGHT); ok(s['h1'] and s['undo'], 'phone: after Not now the next job and Undo are both in sight', s); t.shot('phone-not-now'); t.done('phone in sight')
 
-GROUPS = [['own_sent', 'own_read'], ['early_undo', 'late_and_waiting'], ['newest_first', 'hawaii_in_a_point'], ['saved_while_reading'], ['save_hangs', 'last_years_chair'], ['ask_given_meanwhile', 'hearings_as_they_come'], ['opening_week', 'new_chairs', 'not_filed_after_all', 'which_chair_said_no'], ['for_a_teammate'], ['past_week'], ['a_point_of_the_bill', 'your_own_letter'], ['nobody_writes', 'phone_in_sight'], ['this_choice_only', 'only_what_was_mailed'], ['refusal_says_why', 'take_it_back', 'back_from_second', 'plain_sign_in', 'given_and_back', 'nudge_shows_its_words', 'who_said_who_filed', 'this_session_only', 'reload_while_waiting'], ['off_season', 'file_it', 'write_and_send', 'fix_again', 'sort_new_bills'], ['sittings_and_who_goes'], ['approve', 'other_side', 'who_is_going', 'approve_yes', 'choose_position', 'alerts', 'talking_point'], ['take_a_lead', 'note_and_message', 'somebody_was_first', 'answer_lost', 'save_fails', 'offline'], ['december_wide', 'signed_out'], ['undo_leaves_theirs', 'undo_leaves_the_lead', 'points_together'], ['cannot_read', 'cannot_read_phone', 'alerts_off', 'not_filed_line'], ['march_wide'], ['march_phone'], ['december_phone', 'sort_is_quiet_when_over'], ['january_wide', 'ask_for_hearings', 'tell_the_team', 'follow_and_stand']]   # to run side by side
+GROUPS = [['own_sent', 'own_read'], ['early_undo', 'late_and_waiting'], ['newest_first', 'hawaii_in_a_point'], ['saved_while_reading'], ['save_hangs', 'last_years_chair'], ['ask_given_meanwhile', 'hearings_as_they_come'], ['opening_week', 'new_chairs', 'not_filed_after_all', 'which_chair_said_no'], ['for_a_teammate'], ['past_week'], ['a_point_of_the_bill', 'your_own_letter'], ['nobody_writes', 'phone_in_sight'], ['this_choice_only', 'only_what_was_mailed'], ['refusal_says_why', 'take_it_back', 'back_from_second', 'plain_sign_in', 'given_and_back', 'nudge_shows_its_words', 'who_said_who_filed', 'this_session_only', 'reload_while_waiting'], ['off_season', 'file_it', 'write_and_send', 'fix_again', 'sort_new_bills'], ['sittings_and_who_goes'], ['where_you_go_is_off_or_moved', 'long_day_and_the_joined_card'], ['approve', 'other_side', 'who_is_going', 'approve_yes', 'choose_position', 'alerts', 'talking_point'], ['take_a_lead', 'note_and_message', 'somebody_was_first', 'answer_lost', 'save_fails', 'offline'], ['december_wide', 'signed_out'], ['undo_leaves_theirs', 'undo_leaves_the_lead', 'points_together'], ['cannot_read', 'cannot_read_phone', 'alerts_off', 'not_filed_line'], ['march_wide'], ['march_phone'], ['december_phone', 'sort_is_quiet_when_over'], ['january_wide', 'ask_for_hearings', 'tell_the_team', 'follow_and_stand']]   # to run side by side
 if __name__ == '__main__':
     if '--groups' in sys.argv: print('\n'.join(','.join(g) for g in GROUPS)); assert sorted(sum(GROUPS, [])) == sorted(T), 'a test is in no group'; sys.exit(0)
     with sync_playwright() as p:

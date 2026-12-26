@@ -195,6 +195,8 @@ export const askDay = n => { const b = row(n); return b && b.stage === 'second' 
 export const unanswered = () => asks('all').filter(x => /^(asked|refused)$/.test(x.done) && (isLead(x.bill) || x.bill.ask?.byId === meId())).map(x => Object.assign(x, { stops: x.bill.gate.t })).sort((a, b) => a.stops - b.stops);
 
 export const goingTo = h => uniq(h.rows.flatMap(r => db.attend?.[r.id] || []));
+/** Where you said you would be, moved since: on the real tracker a moved hearing is a new row, and your "I'm going" stays on the old one (R-440). */
+export const movedAway = () => (db.hearings || []).filter(r => r.status === 'cancelled' && (db.attend?.[r.id] || []).includes(meId())).map(r => ({ was: time.toT(r.scheduled_at), h: hearings().find(h => h.rows.some(x => x.bill_id === r.bill_id && x.committee === r.committee && x.scheduled_at !== r.scheduled_at)) })).filter((x, i, l) => x.h && !goingTo(x.h).includes(meId()) && l.findIndex(y => y.h === x.h) === i);
 /** 'You are going', 'You and Saya are going', 'Saya is going'; '' when nobody has said so */
 export const goSay = h => { const w = goingTo(h).map(i => i === meId() ? 'You' : nameOfId(i)).filter(x => x && x !== 'Someone').sort((a, b) => (b === 'You') - (a === 'You')); return w.length ? `${list(w)} ${w.length > 1 || w[0] === 'You' ? 'are' : 'is'} going` : ''; };
 
@@ -207,8 +209,8 @@ export function week(scope, w) {
     const waits = /Asked|Refused|Promised/.test(j.done || '') && !hearsSoon(j.bill);      // asked is not heard: the day it stops stays, whatever the chairs answered
     if ((!j.done || waits) && (d.then || waits) && inWeek(j.cap) && !(j.h && inWeek(time.toT(j.h.scheduled_at))) && (waits || dayOf(j.cap) !== dayOf(d.t))) out.push({ type: 'capitol', asked: waits, at: j.cap, job: j, bill: j.bill, tone: 'capitol', who: who(j) });
   });
-  // A hearing you said you are going to is in your week, whoever leads its bills.
-  const goes = h => goingTo(h).includes(idOf(me())), mineIn = h => { const l = h.bills.filter(ownsIt); return l.length || !goes(h) ? l : h.bills; };
+  // A hearing you said you are going to is in your week, whoever leads its bills; in everybody's, one that anybody goes to, also on a bill we only monitor.
+  const goes = h => goingTo(h).includes(idOf(me())), mineIn = h => { const l = h.bills.filter(ownsIt); return l.length || !(all ? goingTo(h).length : goes(h)) ? l : h.bills; };
   S.hearings.filter(h => inWeek(h.at) && mineIn(h).length).forEach(h => out.push({ type: h.cancelled ? 'cancelled' : 'hearing', at: h.at, hearing: h, bills: mineIn(h), follow: h.bills.filter(fol), tone: 'capitol' }));
   openJobs().filter(j => asking(j) && fol(j.bill) && inWeek(j.cap)).forEach(j => out.push({ type: 'capitol', at: j.cap, job: j, bill: j.bill, follow: [j.bill], tone: 'capitol', who: who(j) }));
   return out.map(e => Object.assign(e, { day: Math.min(4, dayOf(e.at) - from) })).sort((a, b) => a.at - b.at);

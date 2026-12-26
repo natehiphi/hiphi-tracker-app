@@ -106,7 +106,10 @@ const asksSay = e => { const n = e.list.length, v = e.list.filter(x => x.job.kin
 const ours = e => e.type === 'event' ? M.isLead(M.bill(e.bill)) || M.follows(M.bill(e.bill)) : e.type === 'filed' ? e.who === M.me() : e.job ? M.has(e.job) : e.bills.some(n => M.isLead(M.bill(n)) || M.jobsFor(n).some(j => M.has(j)));
 
 // Today's and tomorrow's hearings still to come are never folded or cut away, and "I'm going" is pressed on their cards (R-440).
-const near = e => e.type === 'hearing' && e.at > M.now() && M.dayOf(e.at) <= 1;
+const atHand = h => h.at > M.now() && M.dayOf(h.at) <= 1, near = e => e.type === 'hearing' && atHand(e) || !!e.then && atHand(e.then);
+// Under its card: who goes, and the press. A button cannot stand inside one. Not once you go: then the card says so.
+const askable = h => atHand(h) && !M.goingTo(h).includes(M.meId());
+const boxed = (c, h) => `<div class="wk-box">${c}<div class="wk-foot"><span class="wk-what wk-nobody">${esc(M.goSay(h) || 'Nobody is going yet')}</span><button type="button" class="wk-me" ${does('weekgo', h.id)}>I’m going<span class="sr"> to the ${M.time(h.at)} hearing, ${esc(M.roomSay(h))}</span></button></div></div>`;
 // The times a folded line stands for: "10:00 to 10:17 AM".
 const between = l => { const a = M.time(l[0].at), b = M.time(l[l.length - 1].at); return `<span class="nb">${a === b ? a : `${a.slice(-3) === b.slice(-3) ? a.slice(0, -3) : a} to ${b}`}</span>`; };
 
@@ -124,9 +127,9 @@ function card(e) {
   const short = scope === 'all' && !ours(e) ? ' wk-row' : '';
   // Cancelled: it stays where it was, struck through, so nobody drives there and nobody wonders where it went.
   if (e.type === 'cancelled') return `<button type="button" class="wk-card wk-hear wk-off${short}" ${does('leaf', 'hearing', e.hearing.id)}><span class="wk-top"><s class="wk-time">${up(clock(e.at))}</s></span> ${e.bills.map(bill).join(' ')} <span class="wk-what">Hearing cancelled</span>${follow(e)}</button>`;
-  // Who of us will be in the room. For today and tomorrow "I'm going" stands under the card: a button cannot stand inside one.
-  if (e.type === 'hearing') { const h = e.hearing, who = e.at > M.now() ? M.goSay(h) : '', me = M.goingTo(h).includes(M.meId()), ask = near(e) && !me; const c = `<button type="button" class="wk-card wk-hear${short}" ${does('leaf', 'hearing', e.hearing.id)}><span class="wk-top">${at(e.at)}${CAPITOL}</span>${moved(e.hearing)} ${e.bills.map(n => bill(n) + (e.at <= M.now() ? decided(e.hearing, n) : '') + letter(n, e.hearing)).join(' ')} <span class="wk-what">${e.at <= M.now() ? 'Heard in' : 'Hearing,'} <span class="nb">${esc(M.roomSay(e.hearing))}</span>${who && !ask ? `. ${me ? `<b>${who}</b>` : esc(who)}` : ''}</span>${follow(e)}</button>`;
-    return ask ? `<div class="wk-box">${c}<div class="wk-foot"><span class="wk-what wk-nobody">${esc(who || 'Nobody is going yet')}</span><button type="button" class="wk-me" ${does('weekgo', h.id)}>I’m going<span class="sr"> to the ${M.time(h.at)} hearing, ${esc(M.roomSay(h))}</span></button></div></div>` : c; }
+  // Who of us will be in the room.
+  if (e.type === 'hearing') { const h = e.hearing, who = e.at > M.now() ? M.goSay(h) : '', me = M.goingTo(h).includes(M.meId()), ask = askable(h); const c = `<button type="button" class="wk-card wk-hear${short}" ${does('leaf', 'hearing', e.hearing.id)}><span class="wk-top">${at(e.at)}${CAPITOL}</span>${moved(e.hearing)} ${e.bills.map(n => bill(n) + (e.at <= M.now() ? decided(e.hearing, n) : '') + letter(n, e.hearing)).join(' ')} <span class="wk-what">${e.at <= M.now() ? 'Heard in' : 'Hearing,'} <span class="nb">${esc(M.roomSay(e.hearing))}</span>${who && !ask ? `. ${me ? `<b>${who}</b>` : esc(who)}` : ''}</span>${follow(e)}</button>`;
+    return ask ? boxed(c, h) : c; }
   if (e.type === 'event') return `<button type="button" class="wk-card ${e.mate ? 'ev mate' : 'wk-hear'}${short}" data-bills="${esc(e.bill)}" ${does('leaf', 'bill', e.bill)}><span class="wk-top"><span class="wk-time">${esc(e.head)}</span>${e.mate ? '' : CAPITOL}</span> ${bill(e.bill)}${e.what ? ` <span class="wk-what">${esc(e.what)}</span>` : ''}</button>`;
   if (e.type === 'capitol') return `<button type="button" class="wk-card wk-hear${short}" ${does('leaf', 'bill', e.bill)}><span class="wk-top">${by(e.at)}${CAPITOL}</span> ${bill(e.bill)} <span class="wk-what">${M.asking(e.job) ? `Stops unless it gets a ${e.job.kind === 'vote' ? 'vote' : 'hearing'}${e.asked ? `. ${M.askSays(M.bill(e.bill))}` : ''}` : 'The Capitol’s deadline'}</span>${e.follow ? '<span class="wk-what">You follow it</span>' : ''}</button>`;
   if (e.type === 'filed') { const own = e.who === M.me(); return `<button type="button" class="wk-card ev ${own ? 'done' : 'mate'}${short}" data-bills="${esc(e.bill)}" ${does('leaf', 'bill', e.bill)}><span class="wk-top">${at(e.at)}${K.tick(26)}</span> ${bill(e.bill)} <span class="wk-what">${own ? 'Filed' : `${esc(e.who)}, filed`}</span></button>`; }
@@ -134,12 +137,16 @@ function card(e) {
   // Done: when it was done, if that was the same day; no "By" for what is over. Handing it on and the Capitol's deadline on one day: both are said.
   const sat = !j.done && M.dayOf(e.at) - M.dayOf(M.weekDays(w)[0].t) > 4, top = !j.done ? (sat ? `<span class="wk-time"><span class="wk-by">By</span> ${esc(M.date(e.at).split(' ')[0])} ${clock(e.at)}</span>` : by(e.at, j.kind === 'late' || j.late)) : j.at != null && M.dayOf(j.at) === M.dayOf(e.at) ? at(j.at) : `<span class="wk-time">${esc(String(j.done))}</span>`, d = j.done ? null : M.due(j);
   const both = d && d.then != null ? `<span class="wk-what wk-both">The Capitol’s deadline is <span class="nb">${M.dayOf(d.then) === M.dayOf(d.t) ? clock(d.then) : esc(M.when(d.then))}</span></span>` : '';
-  return `<button type="button" class="wk-card ev ${j.done && !own ? 'mate' : e.tone}${short}" data-bills="${esc(e.bill)}" ${own && !j.done && !j.soon ? does('job', j.id) : does('leaf', 'bill', e.bill)}><span class="wk-top">${top}${j.done ? K.tick(26) : ''}</span> ${bill(e.bill)} ${j.done && own && top.includes(String(j.done)) ? '' : `<span class="wk-what">${esc(what)}${e.then ? `. The hearing starts then, <span class="nb">${esc(M.roomSay(e.then))}</span>${M.goSay(e.then) ? `. ${esc(M.goSay(e.then))}` : ''}` : ''}</span>`}${both}</button>`;
+  const foot = e.foot && askable(e.foot);      // the hearing this job runs out at has no card of its own
+  const c = `<button type="button" class="wk-card ev ${j.done && !own ? 'mate' : e.tone}${short}" data-bills="${esc(e.bill)}" ${own && !j.done && !j.soon ? does('job', j.id) : does('leaf', 'bill', e.bill)}><span class="wk-top">${top}${j.done ? K.tick(26) : ''}</span> ${bill(e.bill)} ${j.done && own && top.includes(String(j.done)) ? '' : `<span class="wk-what">${esc(what)}${e.then ? `. The hearing starts then, <span class="nb">${esc(M.roomSay(e.then))}</span>${!foot && M.goSay(e.then) ? `. ${esc(M.goSay(e.then))}` : ''}` : ''}</span>`}${both}</button>`;
+  return foot ? boxed(c, e.foot) : c;
 }
 
 // A job that runs out as its own hearing begins is one card, not two.
 function joined(list) {
-  list.filter(e => e.type === 'job').forEach(e => { const h = list.find(x => x.type === 'hearing' && x.at === e.at && x.bills.includes(e.bill)); if (h) { e.then = h.hearing; h.bills = h.bills.filter(n => n !== e.bill); } });
+  const taken = new Map();
+  list.filter(e => e.type === 'job').forEach(e => { const h = list.find(x => x.type === 'hearing' && x.at === e.at && x.bills.includes(e.bill)); if (h) { e.then = h.hearing; h.bills = h.bills.filter(n => n !== e.bill); if (!taken.has(h)) taken.set(h, e); } });
+  taken.forEach((e, h) => { if (!h.bills.length) e.foot = h.hearing; });      // its one card carries who goes (R-440)
   return list.filter(e => e.type !== 'hearing' || e.bills.length);
 }
 
