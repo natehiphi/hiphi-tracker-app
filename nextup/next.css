@@ -263,7 +263,8 @@
 .nx-state{display:block;font-size:var(--t1);opacity:.85}
 .nx-about p{margin-top:var(--s2);font-size:var(--t2);line-height:1.35;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
 .nx-about button{display:block;min-height:32px;text-decoration:underline;font-size:var(--t2)}
-@media (min-width:1000px){.job.open:has(.nx-about p) .k-about{display:none}}      /* on the phone the line under the name is cut to two, so the facts keep all of it */
+@media (min-width:1000px){.job.open:has(.nx-about p) .k-about{display:none}}      /* on the phone the line under the name is cut to two, so the facts keep all of it; it goes when the buttons need its place, the talking points stay */
+@media (max-width:999px){.job.open.nx-lean .nx-about p{display:none}}
 /* On a laptop the head is a fixed height and what stands under it was printed over these lines, the link with it: here the head takes the room it needs, the link beside the words to keep that small. */
 @media (min-width:1000px){
   #v-next-up .open:has(.nx-about)>.in{grid-template-rows:minmax(var(--head),max-content) minmax(0,1fr)}

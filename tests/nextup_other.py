@@ -345,7 +345,7 @@ def week1p(p):
     pg.context.close(); pg, more = practice(b, 'KR', 1280, 800); errs += more
     for w, h in ((1280, 720), (1280, 800), (1440, 900)): ok(room(pg, 'week1p-write', w, h, j), 'week1p: (with the Also waiting line)')
     pg.evaluate("() => { const A = window.__nextup.APP; A.close(true); A.go('bills'); }"); pg.wait_for_timeout(900); t = pg.inner_text('#v-bills')
-    ok('cleared it' not in t and re.search(r'(is|are) past [A-Z]', t), 'week1p: what was cleared is named by its date', t[:600])
+    ok('cleared it' not in t and re.search(r'made it past [A-Z]', t), 'week1p: what was cleared is named by its date', t[:600])
     ok(not errs, 'week1p: no script error', errs[:3]); b.close()
 
 # The left margin of a laptop when everything is in it: messages, a teammate's late work, what was done, since your last visit, new bills, positions, somebody away. The page does not scroll there,

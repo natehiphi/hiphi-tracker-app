@@ -133,7 +133,7 @@ export const logOf = () => log;
 /** late or due today, so worth a word. Did it go in? has no deadline to chase */
 export const dueNow = j => j.kind !== 'check' && !j.done && !j.soon && (j.late || j.behind || isToday(j));
 /** what one message to this person names: the job it was pressed on and everything else of theirs that is late or due today, the one due first first */
-export const toNudge = (j, p) => { const id = idOf(p); return openJobs().filter(x => x.id !== j.id && x.ids.includes(id) && !has(x) && dueNow(x)).concat(j).sort((a, b) => a.cap - b.cap); };
+export const toNudge = (j, p) => { const id = idOf(p); return openJobs().filter(x => x.id !== j.id && x.ids.includes(id) && !has(x) && dueNow(x) && dayOf(x.cap) === dayOf(j.cap)).concat(j).sort((a, b) => a.cap - b.cap); };
 /** 'Kris reminded Jaylen, 12:02 PM', or '' when nobody has since the last working day began */
 export const remindedSays = (j, p, them = p) => { const r = j.reminded?.[p]; return r ? `${r.mine ? 'You' : r.by} reminded ${them}, ${dayOf(r.at) ? when(r.at) : clockTime(r.at)}` : ''; };
 export const toneOf = j => { if (!has(j)) return j.ids.length ? 'mate' : 'nobody'; const d = dayOf(due(j).t); return nextUp()[0] === j ? 'now' : d <= 0 ? 'today' : d < 5 ? 'later' : 'far'; };

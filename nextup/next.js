@@ -102,7 +102,7 @@ function acts(j, alone) {
 const mateLine = j => { const l = M.lineOfJob(j.id).slice(1); return l.length ? `<p class="nx-mates"><span>Also waiting</span>${l.map(x => `<button type="button" ${does('nx-open', x.id)} aria-label="${esc(M.titleOf(x))}, ${esc(M.bill(x.bill).name)}, ${esc(x.bill)}">${esc(x.bill)}</button>`).join('')}</p>` : ''; };
 // Somebody new writing their first testimony needs to know what the bill does, and where the points are (R-440): the bill's page's own line, two lines at most.
 const aboutBill = j => { const b = M.bill(j.bill); return `<div class="nx-about">${b.about && b.about !== b.name ? `<p>${esc(b.about)}</p>` : ''}${b.position && b.position !== 'm' || b.position === 0 && M.pointsOn(j.bill).list.length ? `<button type="button" ${does('nx-points', j.bill)}>Talking points</button>` : ''}</div>`; };
-const opened = (j, alone, told) => { const t = times(j); return `<article class="fld job open${tone(j)}${panel ? ' nx-choosing' : ''}" data-k="job:${j.id}"><div class="g"></div><div class="in"><div class="head"><h1 class="d" tabindex="-1">${M.kind(j).title}</h1><p class="name" data-name><button type="button" ${does('leaf', 'bill', j.bill)}>${whole(esc(M.bill(j.bill).name))}, <span class="nb"><b>${esc(j.bill)}</b>${line('next', 24, 3)}</span></button></p>${forWhom(j)}${mateLine(j)}${j.kind === 'write' ? aboutBill(j) : ''}</div><div class="doing"><div class="time">${face(j, told && !panel)}${said(t, t.note)}</div>${acts(j, alone)}</div>${paper(j)}</div></article>`; };
+const opened = (j, alone, told) => { const t = times(j); return `<article class="fld job open${tone(j)}${panel ? ' nx-choosing' : ''}" data-k="job:${j.id}"><div class="g"></div><div class="in"><div class="head"><h1 class="d" tabindex="-1">${M.kind(j).title}</h1><p class="name" data-name><button type="button" ${does('leaf', 'bill', j.bill)}>${whole(esc(M.bill(j.bill).name))}, <span class="nb"><b>${esc(j.bill)}</b>${line('next', 24, 3)}</span></button></p>${forWhom(j)}${j.kind === 'write' ? aboutBill(j) : ''}${mateLine(j)}</div><div class="doing"><div class="time">${face(j, told && !panel)}${said(t, t.note)}</div>${acts(j, alone)}</div>${paper(j)}</div></article>`; };
 // The whole field answers a press; the button in it is what the keyboard and a screen reader use, and the words lie above it.
 const title = j => `<h2 class="d"><button type="button" class="cover" ${does('nx-open', j.id)} aria-label="${M.kind(j).title}, ${esc(M.bill(j.bill).name)}, ${esc(j.bill)}">${M.kind(j).title}</button></h2>`;
 const field = (j, cls, inner) => `<article class="fld job${tone(j)}${cls}" ${does('nx-open', j.id)} data-k="job:${j.id}"><div class="g"></div><div class="in">${title(j)}${inner}</div></article>`;
@@ -243,7 +243,7 @@ function urgent() {
 const beyond = (l, n) => (l.slice(n).find(t => !l.slice(0, n).some(x => x.bill === t.bill)) || l[n])?.bill || '';
 function mail() {
   const l = M.unread(), more = l.length - 3;
-  return l.slice(0, 3).map(t => `<button type="button" class="nx-msg" ${does('word', t.bill)}><span><b>${esc(t.who)} wrote to you about ${keep(esc(t.bill))}:</b> ${esc(M.lineSays(t))}</span></button>`).join('') + (l.length ? `<button type="button" class="nx-msg nx-msg-more" data-n="${l.length}" ${does('word', beyond(l, 3))}${more > 0 ? '' : ' hidden'}><span>and ${more} more</span></button>` : '');
+  return l.slice(0, 3).map(t => `<button type="button" class="nx-msg" ${does('word', t.bill)}><span><b>${esc(t.who)} wrote to you${M.dayOf(t.at) < 0 ? ` ${M.dayOf(t.at) === -1 ? 'yesterday' : `on ${keep(M.date(t.at))}`}` : ''} about ${keep(esc(t.bill))}:</b> ${esc(M.lineSays(t))}</span></button>`).join('') + (l.length ? `<button type="button" class="nx-msg nx-msg-more" data-n="${l.length}" ${does('word', beyond(l, 3))}${more > 0 ? '' : ' hidden'}><span>and ${more} more</span></button>` : '');
 }
 // Quiet lines under what was done: what waits for the approver (an admin's to know, not to do), new bills to sort, and last of all the other things that could be done.
 function foot() {
@@ -330,13 +330,14 @@ function letters(side) {
   const said = $$('.nx-msg:not(.nx-msg-more)', side), rest = $('.nx-msg-more', side);
   return { said, spell: n => { said.forEach((x, i) => x.hidden = i >= n); rest.hidden = +rest.dataset.n <= n; rest.firstChild.textContent = `and ${rest.dataset.n - n} more`; rest.dataset.a = beyond(M.unread(), n); } };
 }
-// On the phone the open job's first button stays in the first screen: with messages above it, the first is spelled out and the others are counted beside it (R-440).
+// On the phone the open job's buttons stay in the first screen. What gives way, in this order: the line on what the bill does (it stands on the bill's page, and among the facts until the testimony is begun), messages (the first is
+// spelled out, the others are counted beside it), and, only when not even the first button would be seen, the count at the top (R-440).
 function fitMail(el) {
-  const side = $('.side', el), { said, spell } = letters(side); side.classList.remove('nx-crowded', 'nx-brief'); if (!said.length) return; spell(said.length);
-  const b = $$('.job.open .acts .btn', el).find(x => x.offsetParent), bar = $('nav'); if (!b || !bar) return;
-  let down = 0; for (let x = b.parentElement; x; x = x.parentElement) down += x.scrollTop;      // where it stands before anybody scrolls
-  const low = () => b.getBoundingClientRect().bottom + down > bar.getBoundingClientRect().top - 8;
-  if (said.length > 1 && low()) { side.classList.add('nx-crowded'); spell(1); } if (low()) side.classList.add('nx-brief');      // on a small phone the count above it goes too
+  const side = $('.side', el), o = $('.job.open', el), { said, spell } = letters(side); side.classList.remove('nx-crowded', 'nx-brief'); o?.classList.remove('nx-lean'); if (said.length) spell(said.length);
+  const l = $$('.job.open .acts>.btn', el).filter(x => x.offsetParent), bar = $('nav'); if (!l.length || !bar) return;
+  let down = 0; for (let x = l[0].parentElement; x; x = x.parentElement) down += x.scrollTop;      // where they stand before anybody scrolls
+  const low = b => b.getBoundingClientRect().bottom + down > bar.getBoundingClientRect().top - 8, last = l[l.length - 1];
+  if (low(last)) o.classList.add('nx-lean'); if (said.length > 1 && low(last)) { side.classList.add('nx-crowded'); spell(1); } if (low(l[0])) side.classList.add('nx-brief');
 }
 
 // ---------- motion ----------
