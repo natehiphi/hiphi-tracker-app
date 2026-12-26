@@ -388,6 +388,45 @@ def since_moved_then_called_off(p):
         elsewhere_and_back(t); ok('Hearing moved' in news(t) and 'called off' not in news(t), f'{tag}: first it is moved', news(t))
         new['status'] = 'cancelled'; looks(t); r = panel(t); ok(r.count('Hearing called off') == 1 and f'It was set for {day(t, new)}' in r and f'It was set for {day(t, h)}' not in r, f'{tag}: said once, for the new time', r[:300]); t.done(tag)
 
+def out_of_sight(pg): pg.add_init_script("if (location.pathname.endsWith('nextup.html') && sessionStorage.getItem('hide')) { sessionStorage.removeItem('hide'); Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'hidden' }); Object.defineProperty(document, 'hidden', { configurable: true, get: () => true }); }")
+def with_hearing(rec):
+    """its testimony is already filed: that the hearing was on the calendar is then all that tells it was called off"""
+    b = mine_quiet(rec); h = hearing(rec, b, days=4); h['notice_posted_at'] = after(days=-1); draft(rec, b, h, 'filed', submitted_by=rec.me['id'], filed_by=rec.me['id']); return b, h
+@test
+def since_begun_out_of_sight(p):
+    """a second visit that starts in a tab nobody is looking at is one visit: what was called off is still said, and nothing counts as told until the tab is looked at"""
+    t = P(p, with_hearing, before=out_of_sight); b, h = t.x; come_back(t)
+    h.update(status='cancelled', updated_at=after(seconds=2)); t.js("() => sessionStorage.setItem('hide', '1')"); come_back(t)
+    t.js("() => window.__nextup.APP.draw()"); t.pg.wait_for_timeout(400); v = kept(t)
+    ok(v.get('base') and not v.get('shown'), 'out of sight: drawn again, the calendar of the visit before is still known, and nothing is told', [v.get('base'), v.get('shown')])
+    sight(t, True); t.pg.wait_for_timeout(1500); s = news(t); ok('Hearing called off' in s, 'out of sight: looked at, it is said', s)
+    ok('called off' in str(kept(t).get('shown')), 'out of sight: and now it counts as told', kept(t).get('shown'))
+    come_back(t); ok(not news(t), 'out of sight: the visit after does not say it again', news(t)); t.done('out of sight')
+
+@test
+def since_not_under_a_hand(p):
+    """a tab left open and typed in again: the new visit is drawn when the box is left, not under the hand"""
+    box = lambda t: t.js("() => [document.activeElement.tagName, document.activeElement.value || '']")
+    t = P(p, to_file); b = t.x; t.js("n => window.__nextup.APP.leaf('bill', n)", key(b)); t.pg.wait_for_timeout(900)
+    t.pg.locator('#leaf textarea').first.click(); t.pg.keyboard.type('Half a sentence ')
+    left_open(t, during=lambda: line_of(t.rec, b, PASSED, seconds=-1)); t.pg.keyboard.type('and the rest'); t.pg.wait_for_timeout(300)
+    ok(box(t) == ['TEXTAREA', 'Half a sentence and the rest'], 'typing: in a bill, the words stay in order', box(t)); t.done('typing in a bill')
+    def review(rec): quiet(rec); rec.me.update(can_approve=True); b = fresh(rec); lead(rec, b, by(rec, 'KV')['id']); draft(rec, b, hearing(rec, b), 'review', submitted_by=by(rec, 'KV')['id'], submitted_at=after(hours=-2)); return b
+    t = P(p, review); t.press('#v-next-up .open [data-do=nx-change]', 600); t.pg.keyboard.type('Say what it ')
+    left_open(t); t.pg.keyboard.type('costs'); t.pg.wait_for_timeout(300)
+    ok(box(t) == ['TEXTAREA', 'Say what it costs'], 'typing: Ask for a change keeps the box and every word', box(t)); t.done('typing a change')
+
+def not_mine_yet(rec):
+    """a bill Kevin leads that passed five days ago, and one of mine with nothing on it"""
+    mine = mine_quiet(rec); b = fresh(rec, 1); lead(rec, b, by(rec, 'KV')['id']); rec.data['activity_log'][:] = [r for r in rec.data['activity_log'] if r['bill_id'] != b['id']]; line_of(rec, b, PASSED, days=-5); return mine, b
+@test
+def since_newly_mine(p):
+    """a bill that becomes yours does not bring its old news as new; a late result on a bill that was yours already is still told"""
+    t = P(p, not_mine_yet); mine, b = t.x; lead(t.rec, b, t.rec.me['id']); come_back(t)
+    ok(not news(t), 'newly mine: what happened before the last visit is not news', news(t)); ok('Passed' not in panel(t), 'newly mine: nor in the list', t.text('#leaf')[:300])
+    line_of(t.rec, mine, PASSED, days=-3); come_back(t); s = news(t); ok('Passed' in s and mine['nickname'] in s and b['nickname'] not in s, 'newly mine: a late result on a bill of mine is still told', s)
+    come_back(t); ok(not news(t), 'newly mine: and the old one stays quiet after', news(t)); t.done('newly mine')
+
 def heard_setup(rec):
     quiet(rec); b = fresh(rec); lead(rec, b, rec.me['id'], by(rec, 'KV')['id']); h = hearing(rec, b, days=1, due=2 / 24); return b, h
 def said_at(t): return [x for x in t.rec.data['bill_messages'] if x['bill_id'] == t.x[0]['id'] and str(x['body']).startswith('At the hearing: ')]

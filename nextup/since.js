@@ -59,8 +59,10 @@ function visit() {
     if (v.stop !== week.stop) { const told = recent({ ...v.told, ...v.shown }, s => s < week.stop), last = v.stop < week.stop ? v.stop : week.stop - 1; Object.assign(v, { stop: week.stop, last, told, shown: {}, base: week.stop ? v.hist?.[last] ?? v.known : [], work: week.stop ? v.mine?.[last] ?? v.now : {}, known: [], read: false }); }
     v.from = week.stop ? week.stops[v.last ?? week.stop - 1] : time.toMs((M.dayOf(M.now()) - 1) * 24);
   } else if (DEMO) v.from = time.toMs(time.dayT('2026-03-13', 15));      // the practice day never changes: since Friday at 3
-  else if (v.seen && Date.now() - v.seen >= AWAY) { Object.assign(v, { from: v.seen, base: v.known, known: [], work: v.now, told: recent({ ...v.told, ...v.shown }), shown: {}, read: false }); if (inView()) F.forgetAll('week:-7:1:'); }      // the Capitol's lines are read again
-  if (inView()) { v.seen = Date.now(); if (M.bills().length) {
+  // Begun once, though the tab may be out of sight (a link opened behind, tabs the browser brought back), and then it waits there until somebody looks. Begun again at
+  // every draw, the hearings just remembered were forgotten, and one called off in between was never told (R-440).
+  else if (v.seen && !v.waiting && Date.now() - v.seen >= AWAY) { Object.assign(v, { from: v.seen, base: v.known, known: [], work: v.now, told: recent({ ...v.told, ...v.shown }), shown: {}, read: false, waiting: true }); F.forgetAll('week:-7:1:'); }      // the Capitol's lines are read again
+  if (inView()) { delete v.waiting; v.seen = Date.now(); if (M.bills().length) {
     v.now = myWork(); v.work = { ...v.now, ...v.work };      // what was recorded first stays: the hearing's time as it was before a move
     // What you handed on or stepped down from yourself is not news to you.
     const did = new Set(M.logOf().filter(e => e.who === M.me() && (/^(give|take)$/.test(e.kind) || /\blead/i.test(e.say || ''))).map(e => e.bill)); Object.entries(v.work).forEach(([k, w]) => { if (did.has(w.bill) && !v.now[k]) delete v.work[k]; });
@@ -87,9 +89,13 @@ function since() {
   const put = (day, bill, rank, head, what, short, more) => list.push({ day, bill, rank, head, what, short, ...more });
   const when = h => `${M.date(h.at)}, ${M.time(h.at)}`, base = rooms(v.base), had = rooms(v.known);
   const work = Object.values(v.work || {});
+  // A hearing moved and then called off leaves two rows, both called off. It is one hearing, at the time it was last set for (the notice posted last), and being on
+  // the calendar at either time counts (R-440).
+  const calls = M.state().hearings.filter(h => h.cancelled), setAt = (h, n) => Date.parse(rowOf(h, n).notice_posted_at) || 0;
+  const times = (h, n) => calls.filter(x => x.code === h.code && x.bills.includes(n) && Math.abs(x.at - h.at) < 14 * 24);
   M.state().hearings.forEach(h => h.bills.filter(cares).forEach(n => {
     const r = rowOf(h, n), posted = r.notice_posted_at ? time.toT(r.notice_posted_at) : null, mine = work.find(w => w.bill === n && w.code === h.code && HAD[w.kind] && w.at && (h.cancelled || h.was && w.at !== r.scheduled_at));
-    if (h.cancelled) { if (base.has(mark(h, n)) || had.has(mark(h, n)) || mine) put(null, n, mine ? -1 : 1, 'Hearing called off', `It was set for ${when(h)}${mine ? `. ${HAD[mine.kind]}, and there is nothing to send now` : ''}`, mine ? 'Hearing called off, nothing to send' : null, { key: `${n}|Hearing called off|It was set for ${when(h)}` }); return; }
+    if (h.cancelled) { const all = times(h, n); if (all.some(x => setAt(x, n) > setAt(h, n))) return; if (all.some(x => base.has(mark(x, n)) || had.has(mark(x, n))) || mine) put(null, n, mine ? -1 : 1, 'Hearing called off', `It was set for ${when(h)}${mine ? `. ${HAD[mine.kind]}, and there is nothing to send now` : ''}`, mine ? 'Hearing called off, nothing to send' : null, { key: `${n}|Hearing called off|It was set for ${when(h)}` }); return; }
     if (h.at <= M.now()) {        // a result that its hearing carries: the Capitol's line for it is left out above, so it is said here
       const o = M.dayOf(h.at) >= first && outcome(h, n); if (!o) return; const held = o.startsWith('Put on hold');
       put(M.dayOf(h.at), n, held ? 0 : 3, held ? 'On hold' : 'Passed', `${M.stopName(h.by)}${o.replace(/^(Put on hold|Passed with changes|Passed)/, '')}${o.includes('with changes') ? ', with changes' : ''}`);
@@ -110,7 +116,14 @@ function since() {
   let out = list.filter(e => !seen.has(k(e)) && seen.add(k(e))).sort((a, b) => side(a) - side(b) || a.rank - b.rank || (b.day ?? 0) - (a.day ?? 0));
   if (!sample) {
     const kept = e => [time.toMs((e.day ?? 0) * 24), window.HIPHI_WEEK?.stop ?? 0, ...(e.room != null ? [e.room] : [])], old = e => e.day != null && (!v.from || e.day < M.dayOf(from));
-    if (!v.based && x.state === '' && M.bills().length) { v.based = true; v.told = { ...v.told, ...Object.fromEntries(out.filter(old).map(e => [k(e), [kept(e)[0], -1]])) }; }
+    const before = l => { v.told = { ...v.told, ...Object.fromEntries(l.map(e => [k(e), [kept(e)[0], -1]])) }; };      // marked as known, and never told
+    if (x.state === '' && M.bills().length) {
+      if (!v.based) { v.based = true; before(out.filter(old)); }
+      // A bill that has become yours brings its old news with it, and none of that came since your last visit: marked as the first look's is. A late result on a bill that was already yours is still told (R-440).
+      const mine = M.bills().map(b => b.number).filter(cares);
+      if (v.bills) before(out.filter(e => old(e) && !v.bills.includes(e.bill) && !v.shown?.[k(e)]));
+      v.bills = mine;
+    }
     out = out.filter(e => (e.head === 'Room changed' ? v.told?.[e.key]?.[2] !== e.room : !v.told?.[k(e)]) && (v.based || !old(e)));
     if (v.from && inView()) out.forEach(e => { v.shown = { ...v.shown, [k(e)]: [...(v.shown?.[k(e)] || kept(e)).slice(0, 2), ...kept(e).slice(2)] }; });      // in the list, or only in the count: it has been told
     write(v);
@@ -174,7 +187,8 @@ if (soon.since) {
   };
   APP.verbs.sinceall = () => { const v = visit(); v.read = true; write(v); APP.leaf('since', stood); APP.redraw(); };
   // A page left open over night begins a new visit when somebody comes back to it.
-  const touch = () => { if (!M.meId()) return; const was = read().from; visit(); if (read().from !== was && !DEMO) { APP.unasked = 'late'; APP.redraw(); APP.unasked = false; } };
+  // Drawn as a teammate's change is: not under a hand that is typing. What was drawn while nobody could see counts as told from the first look (R-440).
+  const touch = () => { if (!M.meId()) return; const was = read(); visit(); if (DEMO) return; if (read().from !== was.from) M.refresh('late'); else if (was.waiting) since(); };
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') touch(); else { const v = read(); if (v.seen) write({ ...v, seen: Date.now() }); } });
   setInterval(() => { if (document.visibilityState === 'visible' && document.documentElement.dataset.ready === '1') touch(); }, 60e3);
 }
