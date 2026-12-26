@@ -232,7 +232,7 @@ function put(f) {
 /** What is said once a date is saved: seen, when somebody has to be told of it, and else for the ear only. But a line that asked to tell people of the change before this one, and stands there still, is not so any more:
  *  the new one takes its place */
 let asks = '';
-const saidSaved = (x, what, seen) => { const say = `Saved: ${what}${x.told ? `. ${x.told}` : ''}`, old = asks && document.querySelector('#undo')?.textContent.includes(asks); asks = x.told; seen || x.told || old ? APP.tell(say) : APP.say(say); };
+const saidSaved = (x, what, seen) => { const say = `Saved: ${what}${x.told ? `. ${x.told}` : ''}`, u = document.querySelector('#undo'), old = asks && u && !u.hidden && u.textContent.includes(asks); asks = x.told; seen || x.told || old ? APP.tell(say) : APP.say(say); };
 /** Another day or another date is pressed while a form stands open. What was typed in it is saved first, and said, so that nothing is lost without a word; what cannot be saved stays open and
  *  says why, and false comes back. Only Cancel and Escape let it go. */
 function leave() {
