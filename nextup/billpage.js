@@ -108,7 +108,7 @@ function stop(n, b, s) {
     const a = M.answer(n), h = s.h;
     const first = h ? K.heardDay(h) : s.kind === 'floor' ? 'Waiting for the vote' : s.how === 'deferred' ? `Put on hold${on ? ` ${on}` : ''}`
       : a.promised ? esc(a.promised) : s.heard != null ? `Heard ${nb(esc(M.date(s.heard)))}` : M.lost(n) ? 'Hearing cancelled' : s.kind === 'unassigned' ? 'Not assigned yet' : 'No hearing yet';
-    say = [`<b>${first}</b>`, h && `${nb(M.time(h.at))}, ${nb(esc(M.roomSay(h)))}`, s.by && !idleSince(b) && `Must pass by ${nb(M.date(s.by))}`];
+    say = [`<b>${first}</b>`, h && `${nb(M.time(h.at))}, ${nb(esc(M.roomSay(h)))}`, h && F.putOff(n, h) && F.PUT_OFF, s.by && !idleSince(b) && `Must pass by ${nb(M.date(s.by))}`];
   } else say = [s.kind === 'unassigned' && 'Not assigned yet', s.by && nb(`By ${M.date(s.by)}`)];
   // Our own testimony to this committee, one press from here.
   const p = s.past && s.past.length ? s.past[0] : null;

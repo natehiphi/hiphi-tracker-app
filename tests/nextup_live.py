@@ -1148,7 +1148,49 @@ def after_the_join(p):
     t.pg.keyboard.press('Escape'); t.pg.wait_for_timeout(600); ev("() => { localStorage.clear(); window.__nextup.APP.stale('The tracker is not answering.'); window.__nextup.APP.leaf('since'); }"); t.pg.wait_for_timeout(900); s = t.text('#leaf')
     ok('could not be read' in s and 'Nothing has happened' not in s, 'since: out of date, it does not say nothing happened', s); t.done('after the join', allow=('500',))
 
-GROUPS = [['own_sent', 'own_read', 'message_lines', 'not_yours', 'nudge_done'], ['early_undo', 'late_and_waiting'], ['newest_first', 'hawaii_in_a_point'], ['saved_while_reading'], ['save_hangs', 'last_years_chair'], ['ask_given_meanwhile', 'hearings_as_they_come'], ['opening_week', 'new_chairs', 'not_filed_after_all', 'which_chair_said_no'], ['for_a_teammate'], ['past_week'], ['a_point_of_the_bill', 'your_own_letter'], ['nobody_writes', 'phone_in_sight'], ['this_choice_only', 'only_what_was_mailed'], ['refusal_says_why', 'take_it_back', 'back_from_second', 'plain_sign_in', 'given_and_back', 'nudge_shows_its_words', 'who_said_who_filed', 'this_session_only', 'reload_while_waiting'], ['off_season', 'file_it', 'write_and_send', 'fix_again', 'sort_new_bills'], ['sittings_and_who_goes'], ['one_bill_off_the_sitting', 'moved_from_another_day', 'who_goes_not_read'], ['where_you_go_is_off_or_moved', 'long_day_and_the_joined_card'], ['approve', 'other_side', 'who_is_going', 'approve_yes', 'choose_position', 'alerts', 'talking_point'], ['take_a_lead', 'note_and_message', 'somebody_was_first', 'answer_lost', 'save_fails', 'offline'], ['december_wide', 'signed_out'], ['undo_leaves_theirs', 'undo_leaves_the_lead', 'points_together'], ['cannot_read', 'cannot_read_phone', 'alerts_off', 'not_filed_line'], ['march_wide'], ['march_phone'], ['december_phone', 'sort_is_quiet_when_over'], ['january_wide', 'ask_for_hearings', 'tell_the_team', 'follow_and_stand'], ['what_is_still_yours', 'after_the_join'], ['late_second_press', 'choice_pressed_twice', 'next_pressed_twice', 'own_letter_pressed_twice']]   # to run side by side
+@test
+def after_a_week_out(p):
+    """from a practice week in which somebody was suddenly out: a miss says with whom it stopped, a decision that was put off says so on its next hearing, and one email says one description once (R-440)"""
+    AT = lambda h: datetime.datetime.strptime(h['scheduled_at'], '%Y-%m-%dT%H:%M:%S.000Z') - datetime.timedelta(hours=10)      # the hearing on Hawaii's clock, as the Capitol writes it
+    def line(rec, bill, title, **ago): rec.data['activity_log'].append({'id': len(rec.data['activity_log']) + 9000, 'bill_id': bill['id'], 'type': 'status_auto', 'title': title, 'details': None, 'occurred_at': after(**ago), 'source': 'auto', 'advocate_id': None})
+    def setup(rec):
+        quiet(rec); rec.data['bill_messages'] = []; rec.data['testimony_drafts'][:] = []; rec.data['hearings'][:] = []; rec.data['bill_assignments'][:] = []
+        me, kv, kr = rec.me['id'], by(rec, 'KV')['id'], by(rec, 'KR')['id']; l = [fresh(rec, i) for i in range(10)]
+        for b, k in zip(l, (dict(status='review', submitted_by=kv), dict(status='second_review', submitted_by=kv, approved_by=kr), dict(status='approved', submitted_by=kv, approved_by=kr), dict(status='draft', submitted_by=kv, review_note='Say what it costs.'), dict(status='draft', submitted_by=kv), None, None)):
+            h = hearing(rec, b, days=-1)
+            if k: draft(rec, b, h, **k)
+        lead(rec, l[5], me); put, other, chair = l[7], l[8], l[9]
+        for b, code, off, words in ((put, 'HLT', 0, 'recommend(s) that the measure be deferred until {d} at {t}.'), (other, 'HLT', 1, 'deferred the measure until {d} {t}; CR 325.'), (chair, 'FIN', 0, 'deferred the measure until {d} {t}; CR 308.')):
+            hearing(rec, b, days=-1); n = AT(hearing(rec, b, days=5)) + datetime.timedelta(days=off); line(rec, b, f'The committee(s) on {code} ' + words.format(d=n.strftime('%m-%d-%y'), t=n.strftime('%I:%M%p')), hours=-20)
+        return [key(b) for b in l]
+    t = Page(p, setup=setup, march=True); n = t.x; ev = t.pg.evaluate
+    ev("""async n => { const M = window.__nextup.M, [{ S }, R] = await Promise.all([import('/staff6/data.js'), import('/nextup/reach.js')]), b = M.bill(n), h = S.hearings.find(h => h.bill_id === b.id); S.recentEvents = [...(S.recentEvents || []), { bill_id: b.id, title: R.notFiledLine(h.committee, h.scheduled_at) }]; M.refresh('own'); }""", n[2])
+    ev("window.__nextup.APP.leaf('team')"); t.pg.wait_for_timeout(900); t.shot('out-team')
+    how = ev("() => Object.fromEntries(window.__nextup.M.missedLately().map(x => [x.bill, x.how]))")
+    for i, want in enumerate(('waited for approval, with Kris', 'waited for a second look, with Jaylen or Jess', 'was approved and not filed, with Kevin', 'was sent back to be fixed, with Kevin', 'was not sent for approval, with Kevin', 'was not sent for approval, with you', 'was not sent for approval')):
+        ok(how.get(n[i]) == want and 'It ' + want in t.text('#leaf'), f'missed: {want}', how.get(n[i]))
+    for i, said in ((7, True), (8, False), (9, False)):
+        what = ('its committee put the decision off to this day', 'the record names another day', 'the record is another committee’s')[i - 7]
+        ev("n => window.__nextup.APP.leaf('bill', n)", n[i]); t.pg.wait_for_timeout(1200); s = t.text('#leaf'); ok('Hearing' in s and s.count('The decision was put off to this day') == int(said), f'put off, panel: {what}', s[:400])
+        if said: t.shot('out-put-off')
+        t.pg.keyboard.press('Escape'); ev("n => { location.hash = '#bill/' + n.replace(' ', ''); }", n[i]); t.pg.wait_for_timeout(1200); s = t.text('.view:not([hidden]) .bp-road'); ok('Hearing' in s and s.count('The decision was put off to this day') == int(said), f'put off, bill page: {what}', s[:400])
+        if said: t.shot('out-put-off-page')
+        ev("() => { location.hash = '#next-up'; }"); t.pg.wait_for_timeout(500)
+    t.done('after a week out')
+    pair = lambda rec: [next(b for b in rec.data['bills'] if b['bill_number'] == x) for x in PAIR]
+    def same(rec, words):
+        quiet(rec); a, b = pair(rec)
+        for x, w in zip((a, b), words): x['public_summary'] = w; lead(rec, x, rec.me['id'])
+        return a, b
+    twin = 'Lets people start crossing during the countdown. It applies statewide.'
+    for tag, words in (('same', (twin, twin)), ('not the same', (twin, 'Requires a study of crossings.'))):
+        t = Page(p, setup=lambda rec, w=words: same(rec, w), march=True); a, b = t.x
+        s = t.pg.evaluate("n => { const M = window.__nextup.M, j = M.state().jobs.find(j => j.bill === n && j.kind === 'ask'); return M.mail(j)[1]; }", key(a)); l = [x for x in s.split('\n') if x.startswith('- ')]
+        if tag == 'same': ok(s.count('start crossing during the countdown') == 1 and len(l) == 1 and key(a) in l[0] and key(b) in l[0] and ': each lets people' in l[0], 'email: two bills with one description, said once for both', s)
+        else: ok(len(l) == 2 and 'lets people' in s and 'requires a study' in s, 'email: two descriptions, a line each', s)
+        t.done(f'email {tag}')
+
+GROUPS = [['own_sent', 'own_read', 'message_lines', 'not_yours', 'nudge_done'], ['early_undo', 'late_and_waiting'], ['newest_first', 'hawaii_in_a_point'], ['saved_while_reading'], ['save_hangs', 'last_years_chair'], ['ask_given_meanwhile', 'hearings_as_they_come'], ['opening_week', 'new_chairs', 'not_filed_after_all', 'which_chair_said_no'], ['for_a_teammate'], ['past_week'], ['a_point_of_the_bill', 'your_own_letter'], ['nobody_writes', 'phone_in_sight'], ['this_choice_only', 'only_what_was_mailed'], ['refusal_says_why', 'take_it_back', 'back_from_second', 'plain_sign_in', 'given_and_back', 'nudge_shows_its_words', 'who_said_who_filed', 'this_session_only', 'reload_while_waiting'], ['off_season', 'file_it', 'write_and_send', 'fix_again', 'sort_new_bills'], ['sittings_and_who_goes'], ['one_bill_off_the_sitting', 'moved_from_another_day', 'who_goes_not_read'], ['where_you_go_is_off_or_moved', 'long_day_and_the_joined_card'], ['approve', 'other_side', 'who_is_going', 'approve_yes', 'choose_position', 'alerts', 'talking_point'], ['take_a_lead', 'note_and_message', 'somebody_was_first', 'answer_lost', 'save_fails', 'offline'], ['december_wide', 'signed_out'], ['undo_leaves_theirs', 'undo_leaves_the_lead', 'points_together'], ['cannot_read', 'cannot_read_phone', 'alerts_off', 'not_filed_line'], ['march_wide'], ['march_phone'], ['december_phone', 'sort_is_quiet_when_over'], ['january_wide', 'ask_for_hearings', 'tell_the_team', 'follow_and_stand'], ['what_is_still_yours', 'after_the_join', 'after_a_week_out'], ['late_second_press', 'choice_pressed_twice', 'next_pressed_twice', 'own_letter_pressed_twice']]   # to run side by side
 if __name__ == '__main__':
     if '--groups' in sys.argv: print('\n'.join(','.join(g) for g in GROUPS)); assert sorted(sum(GROUPS, [])) == sorted(T), 'a test is in no group'; sys.exit(0)
     with sync_playwright() as p:

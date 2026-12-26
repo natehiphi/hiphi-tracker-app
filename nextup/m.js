@@ -293,7 +293,10 @@ const lastDay = (g, many) => { const k = Object.keys(LASTDAY).find(x => String(g
 const byName = b => { const t = String(b.raw.title || '').trim(), s = titled(b.raw); return !s || s.length > 140 ? b.num : `${b.num}, ${/^relating to/i.test(t) ? 'relating to ' : ''}${small(s)}`; };
 export const lineOf = b => (s => s ? `${b.num}: ${small(s)}` : byName(b))(inShort(b, 160));
 /** the bills of one email, each on its line: what it does, or for many bills its title at the Capitol, or only the number, whatever still fits into a link (R-440: a chair got ten bare numbers) */
-const LINK = 1500; export const billLines = all => { const l = f => all.map(x => `- ${f(x.b)}`).join('\n'); return [lineOf, byName].map(l).find(t => all.length <= 5 || encodeURIComponent(t).length <= LINK - 520) || l(b => b.num); };
+// Bills of one email with the same words have them said once, for all of them: a chair read one sentence twice over (R-440). "each" where the words are what a bill does, as in `does` below.
+const onLines = (all, f) => { const g = new Map(); all.forEach(x => { const rest = f(x.b).slice(x.b.num.length), k = rest || x.b.num; if (!g.has(k)) g.set(k, { rest, nums: [] }); g.get(k).nums.push(x.b.num); });
+  return [...g.values()].map(({ rest, nums }) => `- ${list(nums)}${nums.length > 1 ? rest.replace(/^: (?=(?!this|its|his)[a-z]+s\b)/, ': each ') : rest}`).join('\n'); };
+const LINK = 1500; export const billLines = all => { const l = f => onLines(all, f); return [lineOf, byName].map(l).find(t => all.length <= 5 || encodeURIComponent(t).length <= LINK - 520) || l(b => b.num); };
 const compose = (j, all, to, again) => { const b = j.b, many = all.length > 1, by = b.gate ? lastDay(b.gate, many) : '', full = db.me?.full_name || '', we = `${again ? 'I am following up on our earlier request. ' : ''}On behalf of the Hawaiʻi Public Health Institute, I respectfully ask you to schedule`, what = does(inShort(b, 320));
   return [`Aloha ${to},`, many ? `${we} hearings on these bills${by}:\n\n${billLines(all)}` : j.kind === 'vote' ? `Mahalo for hearing ${byName(b)}${byName(b) === b.num ? '' : ','} on ${longDay(b.heard.at)}. ${we} it for decision making${by}.${what}` : `${we} a hearing on ${byName(b)}${by && byName(b) !== b.num ? ',' : ''}${by}.${what}`, `Mahalo,\n${full}${full ? '\n' : ''}Hawaiʻi Public Health Institute`]; };
 export const mail = (j, leg) => compose(j, withIt(j), list(chairsTo(j.b, leg).map(surname)) || 'Chair');
@@ -463,10 +466,13 @@ export function wentWithout(n) {
     if (own.some(d => d.status === 'filed' || (ready(d) && !gaveUp(d)))) return false; return !(isDecisionRow(r) && !own.length) && !noneFor(b.raw.id, r); }).map(r => ({ at: toT(r.scheduled_at), row: r, code: r.committee })).sort((a, b) => b.at - a.at);
 }
 const gaveUp = missed;
-/** the last week's hearings that began without our testimony, newest first, for the whole team: a miss is said where people look, not only on the bill's page. how: where it had got to. mine: I lead the bill, or it was with me */
+// Whose step it stopped at, named as the jobs name them, so that whoever reads knows whom to ask without opening people one by one (R-440). Who, never why: no blame.
+const stoppedWith = (b, d, x, st) => { const filer = st === 'approved' && filerOf(d), ids = st === 'review' ? reads(d, x.row, false) : st === 'second_review' ? seconds(d).filter(i => i !== d.submitted_by) : filer && active(filer) ? [filer] : d?.submitted_by && active(d.submitted_by) ? [d.submitted_by] : b.leadIds;
+  const l = ids.filter(active).map(i => i === meId() ? 'you' : nameOfId(i)); return l.length ? `, with ${any(l)}` : ''; };
+/** the last week's hearings that began without our testimony, newest first, for the whole team: a miss is said where people look, not only on the bill's page. how: where it had got to, and with whom. mine: I lead the bill, or it was with me */
 export const missedLately = () => { const from = now() - 168, ids = new Set((db.hearings || []).filter(r => r.status !== 'cancelled' && toT(r.scheduled_at) > from && toT(r.scheduled_at) <= now()).map(r => r.bill_id));
-  return S.bills.filter(b => ids.has(b.raw.id) && b.stage !== 'stopped').flatMap(b => wentWithout(b.number).filter(x => x.at > from).map(x => { const d = (db.drafts?.[b.raw.id] || []).find(d => d.status !== 'cancelled' && (d.hearing_id === x.row.id || d.committee === x.code)), st = d && ready(d) ? 'approved' : d?.status;
-    return { bill: b.number, at: x.at, code: x.code, how: st === 'review' ? 'waited for approval' : st === 'second_review' ? 'waited for a second look' : st === 'approved' ? 'was approved and not filed' : d?.review_note ? 'was sent back to be fixed' : 'was not sent for approval',
+  return S.bills.filter(b => ids.has(b.raw.id) && b.stage !== 'stopped').flatMap(b => wentWithout(b.number).filter(x => x.at > from).map(x => { const d = (db.drafts?.[b.raw.id] || []).find(d => !/^(cancelled|filed)$/.test(d.status) && (d.hearing_id === x.row.id || d.committee === x.code)), st = d && ready(d) ? 'approved' : d?.status;
+    return { bill: b.number, at: x.at, code: x.code, how: (st === 'review' ? 'waited for approval' : st === 'second_review' ? 'waited for a second look' : st === 'approved' ? 'was approved and not filed' : d?.review_note ? 'was sent back to be fixed' : 'was not sent for approval') + stoppedWith(b, d, x, st),
       mine: isLead(b) || !!d && [d.submitted_by, d.approved_by].includes(meId()) || (st === 'review' && (canApprove() || reads(d, x.row, true).includes(meId()))) || (st === 'second_review' && second()) }; })).sort((a, b) => b.at - a.at); };
 /** approved, its hearing more than a week gone, and nobody has said whether it went in */
 export const unsaid = n => S.jobs.filter(j => j.old && !j.done && j.bill === n);

@@ -2,6 +2,8 @@
 // once with what is known (null: on its way), and draws the page again when the answer is in.
 import { S, DB, DEMO, SESSION_YEAR, capitolUrl } from '../staff6/data.js';
 import * as M from './m.js';
+import { ymd } from './time.js';
+import { codesOf } from '../staff6/model.js';
 const box = new Map();
 /** ask(key, fn): the answer, or null while it is on its way, or undefined when it could not be read */
 export function ask(key, fn) {
@@ -11,6 +13,15 @@ export function ask(key, fn) {
 export const forgetAll = part => [...box.keys()].forEach(k => { if (!part || k.startsWith(part)) box.delete(k); });
 /** the bill's history: [when, who, what], newest first */
 export const history = b => { const l = ask(`log:${b.id}`, () => DB.timeline(b.id)); return l && l.map(e => ({ at: M.toT(e.occurred_at), who: e.advocate_id ? M.nameOfId(e.advocate_id) : '', text: String(e.title || '').replace(/\s*&\s*/g, ' and ') })); };
+// The two ways the Capitol writes that a decision was put off, with the committee and the day.
+const PUT = /committees?(?:\(s\))? on\s+([A-Z][A-Z/, ]*?)\s+(?:has |have )?(?:recommend(?:\(s\)|s)?[^.]*?that the measure be deferred|deferred (?:the measure|decision[- ]?making))\s+until\s+(\d\d)-(\d\d)-(\d\d)/i;
+/** whether the bill's history says that this hearing's committee put its decision off to this hearing's day (R-440). Nothing is guessed: the line must name both. Read only where it can be so: a hearing for decision, or a committee that has sat on the bill before */
+export function putOff(n, h) {
+  const b = M.bill(n); if (!b || !(h.decision || M.pastHearings(n).some(p => !p.cancelled && p.by.some(c => h.by.includes(c))))) return false;
+  return (history(b) || []).some(e => { const m = PUT.exec(e.text); return !!m && `20${m[4]}-${m[2]}-${m[3]}` === ymd(h.at) && codesOf(m[1].trim()).some(c => h.by.includes(c)); });
+}
+/** what is said of it, wherever the hearing stands */
+export const PUT_OFF = 'The decision was put off to this day';
 /** a bill the team does not follow, by its number: its row from the Capitol, or undefined when there is none */
 export const outside = n => { const m = String(n).match(/^([A-Z]+) (\d+)(?: of (\d+))?$/); return m ? ask(`bill:${n}`, async () => { const r = await DB.untrackedBill(m[1] + m[2], m[3] ? +m[3] : undefined); return r || undefined; }) : undefined; };
 /** the practice copy looks through titles and summaries, as the live search does: by number first, then by every word */
