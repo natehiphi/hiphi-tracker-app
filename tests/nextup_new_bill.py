@@ -98,6 +98,8 @@ def no_guess_goes_to_the_coalition(p):
     t = sorter(p, setup); s = t.text('#leaf'); ok('Issue: None yet Lead: You, since you run Test Coalition' in ' '.join(s.split()), 'no guess: whoever runs the coalition leads it', s[:600])
     t.press('#leaf [data-do=sort][data-b=work]', 900); on = t.pg.locator('#leaf [data-do=newwho][aria-pressed=true]').inner_text(); ok(on == 'You', 'and Work on it says the same', on)
     t.press('#leaf [data-do=sortnext]', 1700); c = calls(t); ok(len(c) == 1 and c[0]['p_lead'] == t.rec.me['id'] and c[0]['p_issue'] is None and c[0]['p_campaign'] == t.rec.data['campaigns'][0]['id'], 'that is what is saved, in one call', c); t.done('coalition')
+    def short(rec): x = setup(rec); rec.data['campaigns'][0]['name'] = 'HIC'; return x
+    t = sorter(p, short); s = t.text('#leaf'); ok('Lead: You, since you run the HIC coalition' in ' '.join(s.split()), 'a short name alone says it is a coalition (R-440)', s[:600]); t.done('coalition, short name')
     t = sorter(p, lambda rec: setup(rec, False)); s = t.text('#leaf'); ok('Issue: None yet Lead: You' in ' '.join(s.split()), 'somebody who has left runs nothing', s[:600]); t.done('coalition, nobody')
 
 @test

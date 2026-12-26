@@ -38,7 +38,7 @@ function band(j, drawn) {
   // On the real tracker nobody can say here that the words are right again, so it is something to check.
   if (j.wrote !== undefined && (!can.words || !M.DEMO)) return { tone: 'turned', text: `Started when our position was “${M.POSITION[j.wrote]}”. It is now “${M.POSITION[M.bill(j.bill).position]}”. Check that the testimony says so.` };
   if (j.wrote !== undefined) return { tone: 'turned', text: `Written for “${M.POSITION[j.wrote]}”. Our position is now “${M.POSITION[M.bill(j.bill).position]}”.` };
-  if (j.kind === 'write' && j.nodoc) return { tone: 'quiet', text: 'Not started yet.' }; if (j.kind === 'write' && j.ready) return { tone: 'quiet', text: 'Started for you. Not approved yet.' };
+  if (j.kind === 'write' && j.nodoc) return { tone: 'quiet', text: 'Not started yet.' }; if (j.kind === 'write' && j.ready) return { tone: 'quiet', text: `${M.has(j) ? 'Started for you. ' : M.who(j) ? `Started for ${M.who(j)}. ` : 'Started. '}Not approved yet.` };
   if (j.kind === 'fix') return { tone: 'mate', text: j.comment?.by ? `${askerOf(j.comment)} asked for a change.` : 'It was sent back for a change.' };
   if (j.kind === 'approve' && M.has(j)) return { tone: 'quiet', text: `${j.by === M.me() ? 'You' : j.by} ${j.fixed ? 'sent it again' : 'wrote it'}. Waiting for you.` };
   if (j.kind === 'approve') return j.fixed ? { tone: 'mate', text: `${j.by === M.me() ? 'You' : j.by} sent it again. Waiting for ${M.has(j) ? 'you' : M.who(j)}.` } : { tone: 'mate', text: `${j.by === M.me() ? 'You' : j.by} wrote it. Waiting for ${M.has(j) ? 'you' : M.who(j)}.` };

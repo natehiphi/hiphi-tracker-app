@@ -72,6 +72,8 @@ const SR = { skip: 'no talks', done: 'done', now: 'here now', stopped: 'stopped 
 
 // What is true at the stop the bill is at: which committee, when it is heard, and by when that committee has to pass it.
 const ORD = ['1st', '2nd', '3rd'];
+// With no committee named, the day is for REACHING the last one, not for being through it (Lateral; R-440).
+const mustBy = b => !b.at.length && /lateral/.test(b.gate?.id || '') ? 'Must reach its last committee by' : 'Must pass by';
 function nowSay(b, s, past) {
   const n = b.number, on = s.by != null && nb(M.date(s.by)), at = s.key[0] === 'c' && b.at.length, many = at && b.at.length > 1;
   // The stop already names the chamber, so the committee goes without it.
@@ -84,7 +86,7 @@ function nowSay(b, s, past) {
   const h = M.hearingsOf(n)[0], a = M.answer(n), hold = past && past.find(x => x.state === 'now' && x.how === 'deferred');
   const status = h ? `Hearing ${nb(esc(M.date(h.at)))}, ${nb(M.time(h.at))}, ${nb(esc(M.roomSay(h)))}` : hold ? `Put on hold${hold.at != null ? ` ${nb(esc(M.date(hold.at)))}` : ''}` : a.promised ? dated(a.promised)
     : b.heard ? `Heard ${nb(esc(M.date(b.heard.at)))}, no vote yet` : M.lost(n) ? 'Hearing cancelled' : !b.at.length ? 'Not assigned yet' : 'No hearing yet';
-  return [com, status, on && (at ? `${many ? 'These committees' : 'This committee'} must pass it by ${on}` : `Must pass by ${on}`)];
+  return [com, status, on && (at ? `${many ? 'These committees' : 'This committee'} must pass it by ${on}` : `${mustBy(b)} ${on}`)];
 }
 
 /** the whole line, for the bill's own page */

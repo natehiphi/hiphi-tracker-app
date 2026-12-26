@@ -87,7 +87,7 @@ function columns(all) {
   }
   // Only bills with three committees to go have this first deadline.
   if (/triple/.test(gate)) b.na.length && cols.push(field('bd-na', false, 'it doesn’t apply to', b.na, `<p class="bd-why">Only for bills with three committees to go</p>${cut(b.na, 'na', x => row(x, markOf(x.number), '', all ? led(x) : ''))}`, 'na'));
-  if (b.through.length || !/triple/.test(gate)) cols.push(field('bd-past', true, `${n(b.through, 'has', 'have')} cleared it`, b.through, cut(b.through, 'past', x => past(x, all)), 'past', 'cleared it'));
+  if (b.through.length || !/triple/.test(gate)) cols.push(field('bd-past', true, `${n(b.through, 'is', 'are')} past ${g.name}`, b.through, cut(b.through, 'past', x => past(x, all)), 'past', `past ${g.name}`));
   const own = !all, more = (name, l, title, sub) => l.length ? list(title, l, sub, '', own, false, '', name) : '';
   return `<div class="bd"><div class="bd-top">${strip(sc)}</div><div class="lab bd-rule"><h2>By ${nb(M.date(g.t))}</h2><p>${esc(up(g.rule))}</p></div>${counts.length > 1 ? `<div class="bd-counts" role="group" aria-label="Jump to a part">${counts.slice(0, 3).map(([k, c, words, tone]) => `<button type="button" class="${tone}" ${does('billsjump', k)}><b>${c}</b><span>${words}</span></button>`).join('')}</div>` : ''}<div class="bd-cols">${cols.join('')}</div></div>`
     + more('open', b.open, `${b.open.length} with no position yet`, 'choose one, and what is due shows here')
