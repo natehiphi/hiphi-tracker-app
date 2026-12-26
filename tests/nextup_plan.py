@@ -48,11 +48,12 @@ _click, _dbl, _last = Locator.click, Locator.dblclick, {'t': 0, 'x': 0, 'y': 0, 
 def click(self, press=_click, **k):
     if time.time() - _last['t'] > 1.3 or k.get('trial') or k.get('force'): near = False
     else: near = True; _click(self, **{**k, 'trial': True})
-    try: x = self.evaluate("e => { const c = e.closest('[data-do]') || e, r = e.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2; return { x, y, k: [c.dataset.do, c.dataset.a, c.dataset.b, c.dataset.do ? '' : c.outerHTML].join('|'), seen: x > 0 && y > 0 && x < innerWidth && y < innerHeight }; }", timeout=k.get('timeout', 4000))
+    try: x = self.evaluate("e => { const c = e.closest('[data-do]') || e, r = e.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2; return { x, y, k: [c.dataset.do, c.dataset.a, c.dataset.b, c.dataset.do ? '' : c.outerHTML].join('|'), seen: x > 0 && y > 0 && x < innerWidth && y < innerHeight, control: !!e.closest('[data-do],a[href],button,label,input[type=checkbox]') }; }", timeout=k.get('timeout', 4000))
     except Exception: return press(self, **k)
     left = 1.3 - (time.time() - _last['t'])
     if near and left > 0 and x['k'] != _last['k'] and (not _last['seen'] or abs(x['x'] - _last['x']) < 60 and abs(x['y'] - _last['y']) < 60): self.page.wait_for_timeout(int(left * 1000))
-    press(self, **k); _last.update(x, t=time.time())
+    press(self, **k)
+    if x['control']: _last.update(x, t=time.time())      # as the page counts: a click on plain text, a heading, does not end the hold
 Locator.click = click; Locator.dblclick = lambda self, **k: click(self, _dbl, **k); Page.click = lambda self, s, **k: self.locator(s).first.click(**k)
 
 class B:
