@@ -172,6 +172,11 @@ def number(p):
         b.num('G2').press_sequentially('every week'); b.num('G2').evaluate('e => e.blur()'); pg.wait_for_timeout(80); ok(b.row('G2')['amount'] == 'every week', f'{tag}: saved on leaving the box', b.row('G2'))
         ok(b.num('G2').get_attribute('maxlength') == '40', f'{tag}: maxlength 40'); b.num('G2').fill(''); b.num('G2').press_sequentially('z' * 50); ok(len(b.num('G2').input_value()) == 40, f'{tag}: 40 characters and no more', len(b.num('G2').input_value())); pg.wait_for_timeout(900)
         b.reload(); ok(b.pressed('G1') and b.pressed('G2') and b.num('G1').input_value() == '3 sheets a month' and b.num('G2').input_value() == 'z' * 40, f'{tag}: all there after a reload', [b.pressed('G1'), b.rows()])
+        # a number alone says what it is, wherever the plan is read, and is saved and edited as it was typed
+        b.num('G1').fill('2'); b.num('G1').evaluate('e => e.blur()'); pg.wait_for_timeout(900); ok(b.row('G1')['amount'] == '2' and b.num('G1').input_value() == '2 times' and pg.locator('#v-plan [data-number="G1"]').text_content() == '2 times', f'{tag}: a 2 is read as 2 times, and saved as 2', [b.row('G1')['amount'], b.num('G1').input_value()])
+        b.num('G1').click(); ok(b.num('G1').input_value() == '2', f'{tag}: in the box again, it is the 2 they typed', b.num('G1').input_value()); pg.keyboard.press('ArrowRight'); pg.keyboard.type('0 people'); b.num('G1').evaluate('e => e.blur()'); pg.wait_for_timeout(900); ok(b.row('G1')['amount'] == '20 people' == b.num('G1').input_value(), f'{tag}: words are left as they are', b.row('G1')['amount'])
+        b.num('G1').fill('1'); b.num('G1').evaluate('e => e.blur()'); pg.wait_for_timeout(900); b.reload(); ok(b.num('G1').input_value() == '1 time' and b.row('G1')['amount'] == '1', f'{tag}: and the same after a reload', b.num('G1').input_value())
+        b.num('G1').fill(''); b.num('G1').evaluate('e => e.blur()'); pg.wait_for_timeout(300); r = b.num('G1').evaluate("e => { const c = document.createElement('canvas').getContext('2d'), s = getComputedStyle(e); c.font = `${s.fontWeight} ${s.fontSize} ${s.fontFamily}`; return [c.measureText(e.placeholder).width, e.getBoundingClientRect().width - parseFloat(s.paddingLeft) - parseFloat(s.paddingRight)]; }"); ok(r[0] <= r[1], f'{tag}: the whole question fits in the box', r)      # not clientWidth: a newer Chrome leaves the padding out of it
     b.done('number')
 
 @test
@@ -329,12 +334,13 @@ def failed_save(p):
         tag = f'failed read {size[0]}'; block = lambda pg: pg.route('**/nextup/plan-sample.js', lambda r: r.abort())
         pg = b.open(size, before=block, wait=False); pg.wait_for_timeout(700)
         ok(b.text('#v-plan h1') == 'Your plan could not be read.' and b.seen('#v-plan [data-do=planagain]'), f'{tag}: says so, with Try again', b.text('#v-plan h1'))
-        b.press('nav>[href="#next-up"]', 500); ok(b.seen('#v-next-up h1') and not b.seen('#v-plan h1'), f'{tag}: Next Up still works', b.text('#v-next-up')[:80]); b.press('nav>[href="#plan"]', 400)
-        asked = []; pg.on('request', lambda r: asked.append(r.url) if 'plan-sample' in r.url else None)
+        b.press('nav>[href="#next-up"]', 500); ok(b.seen('#v-next-up h1') and not b.seen('#v-plan h1'), f'{tag}: Next Up still works', b.text('#v-next-up')[:80]); b.press('nav>[href="#plan"]', 900); ok(pg.locator('#v-plan .pl-row').count() == 6, f'{tag}: the front page read it again by itself, so it is here', b.text('#v-plan h1'))
+        pg = b.open(size, before=block, wait=False); pg.wait_for_timeout(700); asked = []; pg.on('request', lambda r: asked.append(r.url) if 'plan-sample' in r.url else None)
         pg.unroute('**/nextup/plan-sample.js'); b.press('[data-do=planagain]', 1000); ok(pg.locator('#v-plan .pl-row').count() == 6, f'{tag}: Try again works once the file can be had', [b.text('#v-plan h1'), pg.locator('#v-plan .pl-row').count(), 'the file was asked for again' if asked else 'the file was not asked for again'])
-        # the button itself, with a read that fails and then works
-        pg = b.open(size, frag='#next-up'); pg.evaluate(f"async () => {{ {KEEP} const read = k.plans.read; k.plans.read = () => {{ k.plans.read = read; return Promise.reject(new TypeError('Failed to fetch')); }}; }}")
-        b.press('nav>[href="#plan"]', 500); first = b.text('#v-plan h1'); b.press('[data-do=planagain]', 700); ok(first == 'Your plan could not be read.' and pg.locator('#v-plan .pl-row').count() == 6, f'{tag}: Try again reads the plan', [first, b.text('#v-plan h1')])
+        # the button itself, with a read that fails and then works. Where the front page asks for the plan as well (planFront) it is there before this page is opened, so that is off here, as it is on the real tracker
+        quiet = lambda pg: pg.route('**/nextup/can.js', lambda r: (lambda a: r.fulfill(response=a, body=a.text().replace('planFront: DEMO', 'planFront: false')))(r.fetch()))
+        pg = b.open(size, frag='#next-up', before=quiet); pg.evaluate(f"async () => {{ {KEEP} const read = k.plans.read; window.__mend = () => {{ k.plans.read = read; }}; k.plans.read = () => Promise.reject(new TypeError('Failed to fetch')); }}")
+        b.press('nav>[href="#plan"]', 500); first = b.text('#v-plan h1'); pg.evaluate('__mend()'); b.press('[data-do=planagain]', 700); ok(first == 'Your plan could not be read.' and pg.locator('#v-plan .pl-row').count() == 6, f'{tag}: Try again reads the plan', [first, b.text('#v-plan h1')])
     b.done('failed save', ('Failed to fetch', 'ERR_FAILED', 'dynamically imported module', 'no answer', '[object Object]', 'Object'))
 
 @test
@@ -1072,6 +1078,23 @@ def live_stages(p):
 def live_goals(p):
     """R2-7: what a goal says in brackets, whom it is different for, is on paper and in the text, where there is room"""
     t = Live(p, Tables()); pg = t.pg; t.pick('G1'); page = pg.eval_on_selector_all('#v-plan .pl-rail .pl-goals li', "l => l.map(x => { const s = x.querySelector('span').cloneNode(true); s.querySelector('.sr')?.remove(); return s.textContent; })"); paper = pg.eval_on_selector_all('#pl-paper .pl-five b', 'l => l.map(x => x.textContent)'); ok(len(page) == 3 and [x.split(' (')[0] for x in paper] == page and paper[2].endswith('(on Oʻahu, a third)'), 'live goals: the same words, and the brackets on paper', [page, paper]); t.done('live goals')
+
+@test
+def number_keys(p):
+    """the number with real key presses. Coming back with Tab and typing replaces it, as in any box: "2" and then "3" was saved as 23 for an afternoon, in a version that was never published (25 December)"""
+    b = B(p); AT = "e => [e.value, e.selectionStart, e.selectionEnd, document.activeElement === e]"
+    for size in (WIDE, (1280, 720), PHONE):
+        pg = b.pg and b.pg.evaluate('sessionStorage.clear()'); b.open(size, 'CC'); pg = b.pg; tag = f'number keys {size[0]}'; [b.pick(i) for i in ('G1', 'G2')]; n = b.num('G1'); key = lambda *k: ([pg.keyboard.press(x) for x in k], pg.wait_for_timeout(120)); press = lambda x: n.click(position={'x': x if x > 0 else n.bounding_box()['width'] + x, 'y': 20}); saved = lambda: (pg.wait_for_timeout(850), b.row('G1')['amount'])[1]
+        n.click(); pg.keyboard.type('2'); key('Tab'); ok(saved() == '2' and n.input_value() == '2 times', f'{tag}: typed, and left with Tab')
+        for back, out in (('Shift+Tab', 'Tab'), ('Tab', 'Shift+Tab')):
+            n.evaluate("(e, b) => { const l = [...document.querySelectorAll('#v-plan button, #v-plan input')].filter(x => x.getClientRects().length && x.tabIndex >= 0); l[l.indexOf(e) + (b === 'Tab' ? -1 : 1)].focus(); }", back); key(back); ok(n.evaluate(AT) == ['2', 0, 1, True], f'{tag}: back with {back}, the number is selected', n.evaluate(AT))
+            pg.keyboard.type('3'); ok(n.input_value() == '3', f'{tag}: what is typed takes its place', n.input_value()); key(out); ok(saved() == '3' and n.input_value() == '3 times', f'{tag}: and is saved', [saved(), n.input_value()]); n.click(); key('End', 'Backspace'); pg.keyboard.type('2'); key('Tab'); ok(saved() == '2', f'{tag}: 2 again', saved())
+        press(-12); pg.wait_for_timeout(120); ok(n.evaluate(AT) == ['2', 0, 1, True], f'{tag}: a press selects it too', n.evaluate(AT)); pg.keyboard.type('3'); ok(n.input_value() == '3', f'{tag}: press, and what is typed takes its place', n.input_value()); press(-12); pg.wait_for_timeout(120); ok(n.evaluate(AT) == ['3', 1, 1, True], f'{tag}: the next press puts the caret there', n.evaluate(AT)); key('Backspace'); pg.keyboard.type('2'); pg.keyboard.type('0'); key('Tab'); ok(saved() == '20' and n.input_value() == '20 times', f'{tag}: 20', saved())
+        press(7); pg.wait_for_timeout(120); ok(n.evaluate(AT) == ['20', 0, 2, True], f'{tag}: the first press selects it', n.evaluate(AT)); pg.wait_for_timeout(600); press(7); pg.wait_for_timeout(120); ok(n.evaluate(AT) == ['20', 0, 0, True], f'{tag}: the next press before it, there', n.evaluate(AT)); key('Delete'); pg.keyboard.type('1'); ok(n.input_value() == '10', f'{tag}: 10', n.input_value())
+        # another window in front, and back again: still in the box, with what was typed
+        pg.evaluate("() => { document.hasFocus = () => false; document.activeElement.dispatchEvent(new FocusEvent('focusout', { bubbles: true })); }"); ok(n.input_value() == '10', f'{tag}: another window in front changes nothing in the box', n.input_value()); pg.evaluate("() => { delete document.hasFocus; document.activeElement.dispatchEvent(new FocusEvent('focusin', { bubbles: true })); }"); pg.keyboard.type('5'); ok('5' in n.input_value() and len(n.input_value()) == 3, f'{tag}: and they type on', n.input_value())
+        n.fill('twice a month'); key('Tab', 'Shift+Tab'); ok(n.evaluate(AT) == ['twice a month', 0, 13, True], f'{tag}: words are selected too, as they are', n.evaluate(AT)); pg.keyboard.type('4'); key('Tab'); ok(saved() == '4', f'{tag}: and replaced', saved())
+    b.done('number keys')
 
 @test
 def live_reword(p):

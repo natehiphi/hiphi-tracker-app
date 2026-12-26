@@ -10,18 +10,20 @@ import { KIT as K } from './kit.js';
 import { APP } from './app.js';
 import { S, DEMO } from '../staff6/data.js';
 import { plans, typed, mine, saveMine } from './keep.js';
-import { can, planners } from './can.js';
+import { can, planners, hasPlan } from './can.js';
 import { nameOfId } from './build.js';
 const { esc, does, line } = K, $ = (s, r) => (r || document).querySelector(s), $$ = (s, r) => [...(r || document).querySelectorAll(s)];
 
 // Dates on picks and the month as a calendar are plan-dates.js. It is fetched where can.planDates is on, and after the first screen: with the switch off nothing asks for it
 // nor changes. (When it is turned on for everybody: a plain import here, and its name on nextup.html's list.) Until it is here, or when it does not come, D is these and says nothing.
-const none = () => '', NONE = { stamp: () => 0, touch() {}, load: async () => {}, datesBetween: async () => [], among: () => [], words: none, setup() {}, view: () => 'list', toList() {}, settle() {}, renamed() {}, retry() {}, carry: (a, b) => { if (can.planDates) { (mine().planCarry ||= []).push([a, b]); saveMine(); } return 0; }, under: none, said: none, onDays: () => [], toggle: none };
-export let D = NONE; const datesIn = !can.planDates ? null : import('./plan-dates.js').then(m => { D = m; D.setup(forDates); if (APP.view === 'week' || APP.view === 'plan') APP.redraw(); }).catch(e => console.warn('plan dates:', e?.message || e));
+const none = () => '', NONE = { stamp: () => 0, touch() {}, load: async () => {}, datesBetween: async () => [], among: () => [], words: none, setup() {}, view: () => 'list', toList() {}, settle() {}, renamed() {}, retry() {}, carry: (a, b) => { if (can.planDates) { (mine().planCarry ||= []).push([a, b]); saveMine(); } return 0; }, under: none, said: none, onDays: () => [], toggle: none, lead: none, chosen: () => false };
+export let D = NONE; const datesIn = !can.planDates ? null : import('./plan-dates.js').then(m => { D = m; D.setup(forDates); if (APP.view === 'week' || APP.view === 'plan' || can.signups && APP.view === 'next-up') APP.redraw(); }).catch(e => console.warn('plan dates:', e?.message || e));
 
 export const STAGES = [{ key: 'g', name: 'Get new sign-ups', short: 'Sign-ups' }, { key: 'r', name: 'Get them ready to act', short: 'Get ready' }, { key: 'e', name: 'Help them act', short: 'Act' }], TONE = ['today', 'later', 'far'], END = STAGES.length;
 export const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 const words = s => String(s).split(/\s+/).filter(Boolean).length, many = (n, one, more) => `${n} ${n === 1 ? one : more || one + 's'}`;
+/** "2" beside an idea does not say 2 of what, and the box asks "How many times?": a number alone is read as "2 times", wherever a plan is shown. What is saved stays as it was typed, and words stay words */
+export const times = v => /^\s*\d{1,3}\s*$/.test(v || '') ? many(+v, 'time') : v || '';
 export const nb = s => esc(s).replace(/sign-ups?|must-do:?/gi, '<span class="nb">$&</span>');      // "sign-ups" and "must-do" are never broken at the hyphen
 
 // ---------- the month: always its first day, as the database keeps it ----------
@@ -188,7 +190,8 @@ const land = id => { reveal(rowEl(id)); if (document.documentElement.classList.c
 const rowEl = id => $$('#v-plan :is(.pl-row,.pl-fix)').find(x => x.dataset.id === id);
 const pop = id => { const t = rowEl(id) && $('.pl-tick', rowEl(id)); if (t && !APP.calm.matches) t.animate([{ transform: 'scale(.6)' }, { transform: 'scale(1.18)' }, { transform: 'none' }], { duration: 260, easing: APP.EASE }); };
 
-const number = (c, label) => `<input class="pl-n" type="text" maxlength="40" autocomplete="off" enterkeyhint="done" value="${esc(c.amount)}" placeholder="How many times?" aria-label="${esc(`How many times: ${label}`)}" data-plan="number" data-a="${esc(c.id)}" data-box="number:${esc(c.id)}" data-keep="plan:${month}:${esc(c.id)}">`;
+const typing = id => { const e = document.activeElement; return e?.dataset?.plan === 'number' && e.dataset.a === id; };      // the box somebody is in shows what they typed
+const number = (c, label) => `<input class="pl-n" type="text" maxlength="40" autocomplete="off" enterkeyhint="done" value="${esc(typing(c.id) ? c.amount : times(c.amount))}" placeholder="How many times?" aria-label="${esc(`How many times: ${label}`)}" data-plan="number" data-a="${esc(c.id)}" data-box="number:${esc(c.id)}" data-keep="plan:${month}:${esc(c.id)}">`;
 // The steps under an idea: what fits in a glance first (about 55 words), the rest and what to say one press further.
 function steps(c) {
   const h = c.how || {}, l = h.steps || [], meta = [h.time, h.when].filter(Boolean).join(' · '); let n = 0, used = words(meta) + words(h.who || '') + words(h.many || '') + 5; while (n < l.length && used + words(l[n]) <= 56) used += words(l[n++]); n = Math.max(n, 1); const rest = l.length - n, part = (t, s) => s ? `<h3>${t}</h3><p>${esc(s)}</p>` : '';
@@ -206,7 +209,7 @@ const fixing = (c, d = fixes()[c.id]) => `<div class="pl-own pl-fix" data-id="${
 function row(c) {
   if (c.on && fix === c.id && fixes()[c.id]) return fixing(c);
   const open = how === c.id && !c.own;
-  return `<article class="pl-row${c.on ? ' on' : ''}" data-id="${esc(c.id)}"><button type="button" class="pl-pick" aria-pressed="${!!c.on}" ${does('planpick', c.id)}><i class="pl-tick">${line(c.on ? 'tick' : 'plus', 24, 3.2)}</i><b>${nb(c.title)}</b><small>${nb(c.on ? builds(c) || c.short : c.own ? [c.short, builds(c), c.amount.replace(/^./, x => x.toUpperCase())].filter(Boolean).join('. ') : c.short)}</small></button>${c.on ? number(c, c.title) + D.under(rowOf(c.id).id) : ''}${c.own ? c.on ? `<button type="button" class="pl-how" ${does('planedit', c.id)} aria-label="${esc(`Edit: ${c.title}`)}">Edit</button>` : `<button type="button" class="pl-how" ${does('planforget', c.id)} aria-label="${esc(`Delete for good: ${c.title}`)}">Delete</button>` : `<button type="button" class="pl-how" ${does('planhow', c.id)} aria-expanded="${open}"${open ? ' aria-controls="pl-how"' : ''} aria-label="${open ? 'Close' : 'How to'}: ${esc(c.title)}">${open ? 'Close' : 'How to'}</button>`}${open ? steps(c) : ''}</article>`;
+  return `<article class="pl-row${c.on ? ' on' : ''}" data-id="${esc(c.id)}"><button type="button" class="pl-pick" aria-pressed="${!!c.on}" ${does('planpick', c.id)}><i class="pl-tick">${line(c.on ? 'tick' : 'plus', 24, 3.2)}</i><b>${nb(c.title)}</b><small>${nb(c.on ? builds(c) || c.short : c.own ? [c.short, builds(c), times(c.amount).replace(/^./, x => x.toUpperCase())].filter(Boolean).join('. ') : c.short)}</small></button>${c.on ? number(c, c.title) + D.under(rowOf(c.id).id) : ''}${c.own ? c.on ? `<button type="button" class="pl-how" ${does('planedit', c.id)} aria-label="${esc(`Edit: ${c.title}`)}">Edit</button>` : `<button type="button" class="pl-how" ${does('planforget', c.id)} aria-label="${esc(`Delete for good: ${c.title}`)}">Delete</button>` : `<button type="button" class="pl-how" ${does('planhow', c.id)} aria-expanded="${open}"${open ? ' aria-controls="pl-how"' : ''} aria-label="${open ? 'Close' : 'How to'}: ${esc(c.title)}">${open ? 'Close' : 'How to'}</button>`}${open ? steps(c) : ''}</article>`;
 }
 export const mustOf = y => `<p class="pl-must"><b>${nb(`The one must-do: ${y.must.title.replace(/^./, x => x.toLowerCase())}.`)}</b> ${nb(y.must.line)}</p>`;
 const must = () => mustOf(ofYear());
@@ -220,7 +223,7 @@ const own = k => !adding ? '' : `<div class="pl-own"><label class="sr" for="pl-o
 const offer = () => cleared().map(([t, l]) => ` <button type="button" class="link" ${does('planback', t)}>Bring back my ${l.length === 1 ? 'pick' : `${l.length} picks`}</button>`).join('');
 function choosing() {
   const s = STAGES[pos], k = s.key, rest = ideas(k).filter(i => !i.front && i.active !== false && !picked(rowOf(i.id)) && (more.has(k) || !stay.has(i.id))).length, next = STAGES[pos + 1];
-  return `${tabs()}<h1 class="d" tabindex="-1">${nb(s.name)}</h1><p class="pl-lead">${month > thisMonth() ? `Today is ${MONTHS[+thisMonth().slice(5, 7) - 1]} ${+time.ymd(time.now()).slice(8)}. Build your ${name()}: tap` : `Build your ${name()}. Tap`} any you like.${DEMO ? ' <span class="nb">These are samples.</span>' : ''}${offer()}</p>${pos ? '' : must()}<div class="pl-list">${listed(k)}${own(k)}</div>
+  return `${tabs()}<h1 class="d" tabindex="-1">${nb(s.name)}</h1>${D.lead() || `<p class="pl-lead">${month > thisMonth() ? `Today is ${MONTHS[+thisMonth().slice(5, 7) - 1]} ${+time.ymd(time.now()).slice(8)}. Build your ${name()}: tap` : `Build your ${name()}. Tap`} any you like.${DEMO ? ' <span class="nb">These are samples.</span>' : ''}${offer()}</p>`}${pos ? '' : must()}<div class="pl-list">${listed(k)}${own(k)}</div>
     <div class="pl-foot">${rest ? `<button type="button" class="link" ${does('planmore')} aria-expanded="${more.has(k)}">${more.has(k) ? 'Show fewer' : `See ${rest} more`}</button>` : ''}<button type="button" class="link" ${does('planown')} aria-expanded="${adding}">Add my own idea</button><button type="button" class="btn main" ${does('planstage', pos + 1)}><span class="pl-long">${next ? `Next: ${nb(next.name.toLowerCase())}` : `Finish my ${name()}`}</span><span class="pl-short">${next ? 'Next' : 'Finish'}</span>${line('next', 28)}</button></div>${pos ? must() : ''}`;
 }
 /** what the finish says of the saving, and only what is so */
@@ -230,7 +233,7 @@ const finished = () => { const n = total(); return `${tabs()}<h1 class="d" tabin
 export const both = l => l.join(', ').replace(/, ([^,]+)$/, ' and $1');
 const readers = () => { const l = can.theirPlans ? S.advocates.filter(a => a.is_admin && a.is_active !== false && a.id !== S.me.id).map(a => nameOfId(a.id)) : []; return l.length ? `${DEMO ? ' When this is real,' : ''} ${esc(both(l))}, ${l.length > 1 ? 'the admins' : 'an admin'}, can read your plan, to help you.` : ''; };
 // In the calendar no stage is the open one.
-const side = () => `${STAGES.map((s, i) => { const l = chosen(s.key), here = pos === i && D.view() === 'list'; return `<section class="fld ${TONE[i]}"><div class="g"></div><div class="in"><h2><button type="button" class="cover" ${does('planstage', i)}${here ? ' aria-current="step"' : ''}><i aria-hidden="true">${i + 1}</i><span>${nb(s.name)}</span></button></h2>${l.length ? `<ul>${l.map(c => `<li><b>${nb(c.title)}</b><span data-number="${esc(c.id)}">${esc(c.amount)}</span></li>`).join('')}</ul>` : ''}</div></section>`; }).join('')}${D.view() === 'people' ? '' : `${goals()}${total() ? `<div class="pl-after">${pos === END ? '' : `<button type="button" class="link" ${does('plansee')}>See my plan</button>`}<button type="button" class="link" ${does('planclear')}>Clear ${name()}</button></div>` : ''}${pos !== END && readers() ? `<p class="pl-readers">${readers().trim()}${DEMO ? ' In this practice copy nobody else can.' : ''}</p>` : ''}`}`;      // beside the list of people, Clear and who can read the plan would seem to be about them
+const side = () => `${STAGES.map((s, i) => { const l = chosen(s.key), here = pos === i && D.view() === 'list'; return `<section class="fld ${TONE[i]}"><div class="g"></div><div class="in"><h2><button type="button" class="cover" ${does('planstage', i)}${here ? ' aria-current="step"' : ''}><i aria-hidden="true">${i + 1}</i><span>${nb(s.name)}</span></button></h2>${l.length ? `<ul>${l.map(c => `<li><b>${nb(c.title)}</b><span data-number="${esc(c.id)}">${esc(times(c.amount))}</span></li>`).join('')}</ul>` : ''}</div></section>`; }).join('')}${D.view() === 'people' ? '' : `${goals()}${total() ? `<div class="pl-after">${pos === END ? '' : `<button type="button" class="link" ${does('plansee')}>See my plan</button>`}<button type="button" class="link" ${does('planclear')}>Clear ${name()}</button></div>` : ''}${pos !== END && readers() ? `<p class="pl-readers">${readers().trim()}${DEMO ? ' In this practice copy nobody else can.' : ''}</p>` : ''}`}`;      // beside the list of people, Clear and who can read the plan would seem to be about them
 // No count of picks or goals: Nate, 24 Dec, "Hide them". The words open the same plan as they do beside the list on a laptop.
 const bar = () => `${total() ? `<button type="button" class="pl-peek" ${does('plansee')}>See my plan</button>` : ''}<button type="button" class="btn main" ${does('planstage', pos + 1)}>${pos < END - 1 ? 'Next' : 'Finish'}${line('next', 28)}</button>`;
 
@@ -241,8 +244,19 @@ function set(el, html) {
   if (f) { const t = $$('button, input, select, h1', el).find(x => sign(x) === f); if (t) { t.focus({ preventScroll: true }); if (at && t.type === 'text') t.setSelectionRange(...at); } }
 }
 const wait = () => state === 'failed' ? `<h1 class="d" tabindex="-1">Your plan could not be read.</h1><p class="pl-lead">Nothing in it is lost. The rest of Next Up works as always.</p><div class="pl-foot"><button type="button" class="btn main" ${does('planagain')}>Try again</button></div>` : '<h1 class="d" tabindex="-1">My Plan</h1><p class="pl-lead pl-wait" role="status">Getting your plan</p>';
+const begin = () => { whose = S.me?.id; plan = month = null; state = 'none'; pos = 0; ownFor = {}; settle(); };
+/** For the front page (next.js asks, at each drawing): the one thing of My Plan that waits for this person, { title, html }, or null. The first people to try it read "You are on top of it" while
+ *  somebody waited for an aloha, or a month stood empty (25 December). The first time, it reads the plan and then has the front page drawn again. An admin is told of their people only: the empty
+ *  month of somebody who is trying the page out is no job */
+let fronting = false;
+const front = () => {
+  if (!can.planFront || !hasPlan()) return null; if (whose !== S.me.id) begin();
+  if (!plan) { if (!fronting) { fronting = true; load(true).finally(() => { fronting = false; if (plan && APP.view === 'next-up' && front()) APP.redraw(); }); } return null; }
+  const m = monthToBuild(), of = MONTHS[+m.slice(5, 7) - 1];
+  return D.front?.(S.me.is_admin, plan.rows.some(r => r.month === m && picked(r)) ? null : { title: `Your ${of} is still open`, html: `<p class="nx-try"><button type="button" class="btn main" ${does('planbuild')}>Build your ${of}</button><span>Start with how you’ll get new sign-ups.</span></p>` }) || null;
+};
 function draw(el) {
-  if (whose !== S.me?.id) { whose = S.me?.id; plan = month = null; state = 'none'; pos = 0; ownFor = {}; settle(); }
+  if (whose !== S.me?.id) begin();
   if (state === 'none') load(); else if (state === 'ready' && Date.now() - readAt > 6e4 && !going.size) load(true);      // somebody with two devices sees the other one's picks
   if (!$('.pl', el)) { el.innerHTML = '<div class="pl"><div class="side pl-rail"></div><section class="fld pl-main"><div class="g"></div><div class="in"></div></section><aside class="pl-side" aria-label="Your month so far"></aside></div><div class="pl-bar"></div>'; }
   const ready = state === 'ready', cal = ready && D.view() !== 'list', main = $('.pl-main', el).classList; el.classList.toggle('pl-off', !ready); main.toggle('done', ready && !cal && pos === END); main.toggle('pld-main', cal); TONE.forEach((t, i) => main.toggle(t, !cal && i === pos));
@@ -265,7 +279,7 @@ addEventListener('keydown', ev => {
   const b = ev.target.closest?.('#leaf:is(.pl-mine,.pl-reading) .leaf-head') && $('#leaf .leaf-body'); if (!b || ev.defaultPrevented || ev.metaKey || ev.ctrlKey || ev.altKey || (ev.key === ' ' && ev.target.closest('button'))) return;
   const page = b.clientHeight * .875, by = { ArrowDown: 40, ArrowUp: -40, PageDown: page, PageUp: -page, ' ': ev.shiftKey ? -page : page, End: b.scrollHeight, Home: -b.scrollHeight }[ev.key]; if (by) { ev.preventDefault(); b.scrollBy(0, by); }
 });
-const text = () => { const n = perGoal(), out = [`${titled()} (${year()})`, '', `The one must-do: ${ofYear().must.title.replace(/^./, x => x.toLowerCase())}. ${ofYear().must.line}`]; STAGES.forEach((s, i) => { const l = chosen(s.key); out.push('', `${i + 1}. ${s.name}`, ...l.length ? l.flatMap(c => [`- ${c.title}${c.amount ? ` (${c.amount})` : ''}${goal(c.builds) ? ` [builds: ${goal(c.builds).name.toLowerCase()}]` : ''}`, ...D.onDays(rowOf(c.id).id).map(w => `    ${w}`)]) : ['- Nothing this month']); });
+const text = () => { const n = perGoal(), out = [`${titled()} (${year()})`, '', `The one must-do: ${ofYear().must.title.replace(/^./, x => x.toLowerCase())}. ${ofYear().must.line}`]; STAGES.forEach((s, i) => { const l = chosen(s.key); out.push('', `${i + 1}. ${s.name}`, ...l.length ? l.flatMap(c => [`- ${c.title}${c.amount ? ` (${times(c.amount)})` : ''}${goal(c.builds) ? ` [builds: ${goal(c.builds).name.toLowerCase()}]` : ''}`, ...D.onDays(rowOf(c.id).id).map(w => `    ${w}`)]) : ['- Nothing this month']); });
   out.push('', 'The goals this builds:', ...ofYear().goals.map(g => `- ${inFull(g)}: ${n[g.key] ? many(n[g.key], 'pick') : 'nothing yet'}`), ...other() ? [`- Other: ${many(other(), 'pick')}`] : []); return out.join('\n'); };
 // The paper is always ready behind the page, so the browser's own Print works too. plan.css shows it only when printing, and prints what is open: what an admin is reading (pl-read, from theirs.js), else the
 // person's own plan while My Plan is open (pl-paper). Many picks go in two columns: any plan stays on one page.
@@ -274,7 +288,7 @@ export const sheet = (id, html, dense) => { let p = document.getElementById(id);
 export const onPaper = (i, l, none) => `<section><h2>${i + 1}. ${esc(STAGES[i].name)}</h2>${l.length ? `<ul>${l.map(([t, small, n, days = []]) => `<li><div><b>${nb(t)}</b><small>${nb(small)}</small>${days.map(w => `<em>${esc(w)}</em>`).join('')}</div><span>${esc(n)}</span></li>`).join('')}</ul>` : `<p>${none}</p>`}</section>`;
 function print() {
   if (state !== 'ready') return sheet('pl-paper', ''); const n = perGoal();
-  sheet('pl-paper', `<h1>${esc(titled())} <span>${year()}</span></h1>${must()}${STAGES.map((s, i) => onPaper(i, chosen(s.key).map(c => [c.title, [c.short.replace(/\.?$/, '.'), builds(c) && `${builds(c)}.`].filter(Boolean).join(' '), c.amount, D.onDays(rowOf(c.id).id)]), 'Nothing picked here yet.')).join('')}<section><h2>The goals this builds</h2><div class="pl-five${other() ? ' six' : ''}">${ofYear().goals.map(g => `<div${n[g.key] ? ' class="on"' : ''}><b>${esc(inFull(g))}</b><span>${n[g.key] ? many(n[g.key], 'pick') : 'Nothing yet'}</span></div>`).join('')}${other() ? `<div class="on"><b>Other</b><span>${many(other(), 'pick')}</span></div>` : ''}</div></section>`, total() > 10);
+  sheet('pl-paper', `<h1>${esc(titled())} <span>${year()}</span></h1>${must()}${STAGES.map((s, i) => onPaper(i, chosen(s.key).map(c => [c.title, [c.short.replace(/\.?$/, '.'), builds(c) && `${builds(c)}.`].filter(Boolean).join(' '), times(c.amount), D.onDays(rowOf(c.id).id)]), 'Nothing picked here yet.')).join('')}<section><h2>The goals this builds</h2><div class="pl-five${other() ? ' six' : ''}">${ofYear().goals.map(g => `<div${n[g.key] ? ' class="on"' : ''}><b>${esc(inFull(g))}</b><span>${n[g.key] ? many(n[g.key], 'pick') : 'Nothing yet'}</span></div>`).join('')}${other() ? `<div class="on"><b>Other</b><span>${many(other(), 'pick')}</span></div>` : ''}</div></section>`, total() > 10);
 }
 addEventListener('beforeprint', () => { if (APP.view === 'plan') print(); });
 
@@ -286,8 +300,8 @@ document.addEventListener('scroll', ev => { if (ev.target.classList?.contains('p
 const top = () => { [box('.pl'), box('.pl-list')].forEach(x => { if (x) x.scrollTop = 0; }); };
 Object.assign(APP.verbs, {
   planpick: id => { if (offline()) return; const r = rowOf(id), i = idea(id);
-    if (picked(r)) return steady(['planpick', id], () => takeOut([r], outOf(r)));
-    const n = r || newRow({ idea_id: i.id }); if (!r) plan.rows.push(n); n.removed_at = null; steady(['planpick', id], () => {}); pop(id); land(id); send(n, { removed_at: null }).then(backIn, failed); backIn(); },
+    if (picked(r)) return D.chosen(r.id) || steady(['planpick', id], () => takeOut([r], outOf(r)));
+    const n = r || newRow({ idea_id: i.id }); if (!r) plan.rows.push(n); n.removed_at = null; steady(['planpick', id], () => {}); pop(id); land(id); send(n, { removed_at: null }).then(backIn, failed); backIn(); D.chosen(n.id); },
   planforget: id => { if (offline()) return; const r = rowOf(id), at = r?.removed_at; if (!at) return; r.removed_at = REMOVED; const e = undoable(`“${brief(r.own_title)}” is deleted`, [r], at);      // by its words, so that it is not taken for the next one that is added
     show(); focusOn(['planown']); send(r, { removed_at: REMOVED }).catch(x => { M.forget(e); failed(x); }); },
   planhow: id => { steady(['planhow', id], () => { how = how === id ? null : id; whole = false; }); if (how) land(id); },
@@ -300,7 +314,7 @@ Object.assign(APP.verbs, {
     const w = lastWords(r); if (w) [t, g] = w; if (fix && !picked(rowBy(fix))) fix = null;      // it was worded anew before the answer came: those are the words that go back
     if (!typed(ownKey(k))) { typed(ownKey(k), t); ownFor[k] = g; if (month === r.month && STAGES[pos]?.key === k) adding = true; return failed(x); }
     const read = await load(true, true); if (!read || !picked(r)) APP.trouble({ plain: true, message: read ? `“${t}” was not saved. Add it again.` : `“${t}” may not be saved. Look for it when the connection is back.` });      // the next one is being typed already: its words stay
-  }); },
+  }); D.chosen(r.id); },
   planedit: id => { const r = rowOf(id), d = fixes()[id]; if (fix === id) { unwait(); fix = null; keepFix(id, d?.to ? { ...d, title: d.as[0], goal: d.as[1] } : null); show(); focusOn(['planedit', id]); return; } if (!picked(r)) return; flush(r); if (!d || d.both) keepFix(id, { title: r.own_title, goal: goalNow(r.own_builds) }); fix = id; show(); const f = $('#pl-fix'); f.focus({ preventScroll: true }); f.setSelectionRange(f.value.length, f.value.length); reveal(f.parentElement); },
   planfix: () => { const d = fixes()[fix], f = $('#pl-fix'); if (!d || !f) return; Object.assign(d, { title: f.value, goal: $('#pl-fixg').value }); saveMine(); if (!f.value.trim()) f.focus(); else if (!offline()) saveFix(fix); },
   planstage: i => { D.toList(); pos = +i; mine().planAt = { ...mine().planAt, [month]: pos }; saveMine(); how = fix = null; whole = adding = false; stay.clear(); show(); top(); focusOn(null); },
@@ -316,18 +330,40 @@ Object.assign(APP.verbs, {
   planprint: () => { print(); window.print(); },
   plancopy: async () => { try { await navigator.clipboard.writeText(text()); APP.tell('Copied'); } catch { paper = true; show(); const t = $('#pl-text'); if (t) { t.focus(); t.select(); } APP.tell('Your plan is selected. Copy it now'); } },
   planagain: () => { state = 'none'; show(); },
+  planbuild: () => { D.toList(); forDates.at(monthToBuild()); APP.go('plan'); },
 });
 // A number is saved when the person stops typing, or leaves the box. Its words stand beside the stage as they are typed.
-document.addEventListener('input', ev => { const e = ev.target; if (e.dataset?.plan === 'fix' && fixes()[fix]) { fixes()[fix].title = e.value; saveMine(); unwait(); } if (e.dataset?.plan !== 'number' || !plan) return; const r = rowOf(e.dataset.a); if (!r) return; const o = over(), k = numberKey(r); if (!o[k]) { o[k] = [r.amount || '']; saveMine(); } r.amount = e.value; $$('#v-plan [data-number]').filter(x => x.dataset.number === e.dataset.a).forEach(x => { x.textContent = e.value; }); later(r); });
+document.addEventListener('input', ev => { const e = ev.target; if (e.dataset?.plan === 'fix' && fixes()[fix]) { fixes()[fix].title = e.value; saveMine(); unwait(); } if (e.dataset?.plan !== 'number' || !plan) return; const r = rowOf(e.dataset.a); if (!r) return; const o = over(), k = numberKey(r); if (!o[k]) { o[k] = [r.amount || '']; saveMine(); } r.amount = e.value; $$('#v-plan [data-number]').filter(x => x.dataset.number === e.dataset.a).forEach(x => { x.textContent = times(e.value); }); later(r); });
 document.addEventListener('change', ev => { const e = ev.target; if (e.dataset?.plan === 'owngoal') ownFor[e.dataset.box.split(':')[1]] = e.value; if (e.dataset?.plan === 'fixgoal' && fixes()[fix]) { fixes()[fix].goal = e.value; saveMine(); unwait(); } });
-document.addEventListener('focusout', ev => { if (ev.target.dataset?.plan !== 'number' || !plan) return; const r = rowOf(ev.target.dataset.a); if (r) flush(r); if (APP.leafOpen) APP.draw(); });
+// "2 times" is typed as "2". Whoever comes to it, with the Tab key or a press, has the whole number selected, so that what they type takes its place: with the words taken out under them the caret stood
+// behind the 2, and a 3 was saved as 23 (25 December). The next press puts the caret where it is pressed. pressed: what was pressed last, until a key is. first: the box, until the press that opened it is over
+let pressed = null, first = null; addEventListener('pointerdown', ev => { pressed = ev.target; }, true); addEventListener('keydown', () => { pressed = null; }, true);
+document.addEventListener('focusin', ev => { const e = ev.target, r = e.dataset?.plan === 'number' && plan && rowOf(e.dataset.a); if (r && e.value !== (r.amount || '')) { e.value = r.amount || ''; if (pressed === e) first = e; else e.select(); } });
+document.addEventListener('click', ev => { if (ev.target === first && first.selectionStart === first.selectionEnd) first.select(); first = null; });
+document.addEventListener('focusout', ev => { if (ev.target.dataset?.plan !== 'number' || !plan) return; const r = rowOf(ev.target.dataset.a); if (r) { flush(r); if (document.hasFocus()) ev.target.value = times(r.amount); }      // another window came in front: they are still in the box
+  if (APP.leafOpen) APP.draw(); });
 document.addEventListener('keydown', ev => { if (ev.key === 'Escape' && !ev.isComposing && ev.target.closest?.('.pl-own')) { ev.preventDefault(); if (ev.target.closest('.pl-fix')) return APP.verbs.planedit(fix); adding = false; show(); focusOn(['planown']); return; } if (ev.key !== 'Enter' || ev.isComposing) return; const k = ev.target.dataset?.plan; if (k === 'own' || k === 'fix') { ev.preventDefault(); APP.verbs[k === 'own' ? 'planadd' : 'planfix'](); } else if (k === 'number' && APP.phone.matches) ev.target.blur(); });
 // What plan-dates.js is told: what is picked this month, in the order of the stages.
 // at: another page opens a month here (Week, by a date on it), before this page has been seen or after
 const forDates = { month: () => month, show, picks: () => STAGES.flatMap(s => chosen(s.key).map(c => ({ id: rowOf(c.id).id, title: c.title, stage: s.key }))),
-  picksIn: m => STAGES.flatMap(s => plan.rows.filter(r => (!m || r.month === m) && picked(r) && stageOf(r) === s.key).map(r => ({ id: r.id, title: cardOf(r).title }))),      // of any month, or of all
+  picksIn: m => STAGES.flatMap(s => plan.rows.filter(r => (!m || r.month === m) && picked(r) && stageOf(r) === s.key).map(r => ({ id: r.id, title: cardOf(r).title, stage: s.key }))),      // of any month, or of all
+  // a pressed day looks for an idea: the list
+  choose: () => { if (pos === END) pos = 0; adding = false; show(); top(); focusOn(null); },
+  // their own idea, written on a day of the calendar. lost: it could not be saved
+  stages: STAGES.map(s => [s.key, s.name]),
+  addOwn: (k, t, lost) => { const r = newRow({ own_stage: k, own_title: t, created_at: new Date().toISOString() }); plan.rows.push(r); send(r, { removed_at: null }).catch(x => { lost(); failed(x); }); return r.id; },
+  // A date that goes to another month needs its idea in that month's plan. { row, made: it was not there, or had been taken out, amount: its number before, saved: the promise that it is there }. If it cannot
+  // be saved it is as it was; and where the answer was lost it is taken out again there too, or an idea nobody sees here would stand in that month. A number of its own stays, unless one comes with the idea
+  into: (id, m, amount) => { const r = rowBy(id); let x = plan.rows.find(k => k.month === m && (r.idea_id ? k.idea_id === r.idea_id : !k.idea_id && k.own_title === r.own_title && k.own_stage === r.own_stage)); if (x && picked(x)) return { row: x, made: false, amount: x.amount || '', saved: Promise.resolve(going.get(x)) };
+    const kept = x && { removed_at: x.removed_at, amount: x.amount || '' }, n = amount || kept?.amount || ''; if (!x) plan.rows.push(x = newRow({ month: m, idea_id: r.idea_id, own_stage: r.own_stage, own_title: r.own_title, own_builds: r.own_builds, amount: n, created_at: new Date().toISOString() })); x.removed_at = null; x.amount = n;
+    return { row: x, made: true, amount: kept?.amount || '', saved: send(x, kept && kept.amount !== n ? { removed_at: null, amount: n } : { removed_at: null }).catch(e => { stuck.delete(x);
+      if (e?.code || e?.status === 401) { if (kept) Object.assign(x, kept); else plan.rows = plan.rows.filter(k => k !== x); throw e; }
+      const back = kept || { removed_at: x.idea_id ? new Date().toISOString() : REMOVED }; was.set(x, { ...x, removed_at: null }); Object.assign(x, back); send(x, back).catch(() => stuck.delete(x)); throw e; }) }; },
+  numberOf: id => rowBy(id)?.amount || '', titleOf: id => { const r = rowBy(id); return r ? cardOf(r).title : ''; },
+  // one more or one less in its month, without a word: whoever asks says it. An own idea that has gone to another month is not left standing in this one's list
+  put: (id, on, amount) => { const r = rowBy(id); if (!r || picked(r) === on) return Promise.resolve(); const to = { removed_at: on ? null : r.idea_id ? new Date().toISOString() : REMOVED }; if (amount !== undefined && amount !== (r.amount || '')) to.amount = amount; Object.assign(r, to); return send(r, to); },
   offline: () => offline(), calm: () => calm(), idea: id => plan && rowBy(id)?.idea_id || null,
   // once the pick itself is saved, the id it is saved under. Another device may have picked the same idea first; or the pick was lost here, and picked again since
   saved: async (id, idea, m) => { if (!plan) return id; const r = rowBy(id) || idea && plan.rows.find(r => r.idea_id === idea && r.month === m); if (r) await going.get(r); if (!r || !was.get(r)) throw new Error('its pick is not saved'); return r.id; },
   at: m => { if (whose !== S.me?.id) { whose = S.me?.id; plan = null; state = 'none'; pos = 0; ownFor = {}; } if (state === 'ready') flushAll(); month = mine().planMonth = m; saveMine(); if (state === 'ready') settle(); } };
-APP.views.plan = { draw, scroller, again: () => state === 'ready' ? load(true, true) : true };
+APP.views.plan = { draw, scroller, waits: front, again: () => state === 'ready' ? load(true, true) : true };
