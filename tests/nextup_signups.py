@@ -109,7 +109,7 @@ def sheet(p):
         ok([pg.input_value(f'#pls-name-{i}') for i in range(3)] == ['Half Typed', 'Short Number', ''] and pg.input_value('#pls-phone-1') == '555', f'{tag}: half-typed rows stay with their words')
         x = pg.evaluate("() => { const e = document.querySelector('#pls-err-0').getBoundingClientRect(), f = document.querySelector('#pls-phone-0').getBoundingClientRect(), n = document.querySelector('#pls-name-1').getBoundingClientRect(); return [e.top - f.bottom, n.top - e.bottom]; }"); ok(0 <= x[0] < 16 and x[1] > 0, f'{tag}: right under its box', x)
         ok(b.text('#pls-err-0') == 'Add a phone number or an email.' and b.text('#pls-err-1') == TEN, f'{tag}: each says what it needs', [b.text('#pls-err-0'), b.text('#pls-err-1')])
-        told = b.text('.pls-told'); ok(told == f'{WAIT} 3 people are added. Kimo Sample was on your list already, so that card is updated. Grandma Paper has the same number as Ana Paper. Both are on your list.' and b.focus().split()[0] == 'P', f'{tag}: it says what became of everybody', [told, b.focus()])
+        told = b.text('.pls-told'); ok(told == f'{WAIT} 3 people are added. Kimo Sample was on your list already, so that card is updated. Grandma Paper has the same number as Ana Paper. Both are on your list.' and b.focus() == 'INPUT pls-phone-0', f'{tag}: it says what became of everybody', [told, b.focus()])
         b.save(); ok(len(b.rows()) == 7 and b.text('.pls-told') == WAIT, f'{tag}: pressing Save again adds nobody', [len(b.rows()), b.text('.pls-told')])
         pg.fill('#pls-phone-0', '8085550133'); pg.fill('#pls-phone-1', '8085550134'); b.save(); ok(not b.form() and len(b.rows()) == 9 and b.text('.pls-told') == '2 people are added.', f'{tag}: put right, all in and the sheet is closed', [b.form(), len(b.rows()), b.text('.pls-told')])
         b.act('signadd'); ok(not pg.locator('.pls-told').count(), f'{tag}: the words go with the next thing done')
@@ -282,6 +282,36 @@ def off_its_day(p):
     for on, to, came in (('2026-03-16', 'Sat, March 14', True), ('2026-03-16', 'Mon, March 16', True), ('2026-03-16', 'Tue, March 17', False), ('2026-03-16', 'Tue, January 5', False), ('2026-03-01', 'Sun, March 1', True)):
         b.pg.evaluate(f"async ([id, on, to]) => {{ {KEEP} await k.signups.save({{ id }}, {{ invited_on: on, invited_to: 'Book club, ' + to, came_on: '', missed_on: '' }}); }}", [who['id'], on, to]); b.reload(False); b.people(); n = b.card(who['name'].split()[0]).get_by_text('They came', exact=True).count(); ok(bool(n) == came, f'off its day: {to}: They came is {"" if came else "not "}offered', b.card(who['name'].split()[0]).inner_text())
     b.done('off its day')
+
+@test
+def let_them_know(p):
+    """somebody was invited, and then the day changed: the card says it until the coordinator says that they know, whichever way it changed, and so does the front page"""
+    b = B(p); W = "async () => { const s = await import('./nextup/signups.js'); return s.waits(); }"
+    for size in (WIDE, PHONE):
+        pg = b.fresh(size); tag = f'let them know {size[0]}'; who = b.rows()[0]; name = who['name'].split()[0]; card = lambda: b.card(name); news = lambda: ' '.join(card().locator('.pls-news').inner_text().split()) if card().locator('.pls-news').count() else ''
+        lst = lambda: (pg.evaluate("window.__nextup.APP.verbs.planview('list')"), pg.wait_for_timeout(300)); lst(); b.pick('G1') if pg.locator('#v-plan [data-do=planpick][data-a=G1][aria-pressed=false]').count() else None
+        pg.evaluate(f"async id => {{ {KEEP} for (const r of await k.signups.read('2026-03-16')) await k.signups.save({{ id: r.id }}, {{ welcomed_on: '2026-03-02' }}); await k.signups.save({{ id }}, {{ invited_on: '2026-03-10', invited_to: 'Speak at a library book club, Tue, April 21', came_on: '', missed_on: '' }}); const p = (await k.plans.read()).rows.find(r => r.idea_id === 'G1' && !r.removed_at); await k.dates.save({{ id: crypto.randomUUID(), pick_id: p.id, removed_at: null }}, {{ on: '2026-04-21', from: '', to: '', place: '' }}); }}", who['id']); b.reload(False)
+        b.people(); ok(news() == '', f'{tag}: nothing has changed yet', news()); opened = lambda: b.press('#v-plan .pl-row[data-id=G1] .pld-lines [data-do=plandate]', 250); to = lambda on: (lst(), opened(), pg.fill('#pld-on', on), b.press('#v-plan [data-do=plandatesave]', 400))
+        to('2026-04-23'); b.reload(False); b.people(); ok(news() == f'The day has changed. Let {name} know. They know now' and 'Thu, April 23' in card().inner_text(), f'{tag}: another day: the card says so, after a reload too', news())
+        w = pg.evaluate(W); ok(w and w['title'] == f'Let {name} know' and 'has changed' in w['html'], f'{tag}: and the front page', w); to('2026-04-21'); b.people(); ok(news() == '', f'{tag}: moved back: there is nothing to tell', news())
+        to('2026-04-23'); b.people(); card().locator('[data-do=signheard]').click(); pg.wait_for_timeout(350); ok(news() == '' and (pg.evaluate(W) or {'title': ''})['title'] != f'Let {name} know', f'{tag}: They know now: it is gone, there and on the front page', news()); b.undo(); ok('The day has changed' in news(), f'{tag}: with Undo it is back', news()); card().locator('[data-do=signheard]').click(); pg.wait_for_timeout(350)
+        lst(); b.pick('G1', 300); b.people(); ok(news().startswith('It is off your calendar.'), f'{tag}: the idea is taken out of the plan', news()); card().locator('[data-do=signheard]').click(); pg.wait_for_timeout(350); ok(news() == '', f'{tag}: told', news()); lst(); b.pick('G1', 300); b.people(); ok(news().startswith('It is on your calendar again.'), f'{tag}: and it is on again', news()); card().locator('[data-do=signheard]').click(); pg.wait_for_timeout(350); ok(news() == '', f'{tag}: told that too', news())
+        lst(); opened(); b.press('#v-plan [data-do=plandateremove]', 400); b.people(); ok(news().startswith('It is off your calendar.'), f'{tag}: taken off its day', news()); wide = pg.evaluate('document.documentElement.scrollWidth > innerWidth'); ok(not wide, f'{tag}: nothing is wider than the screen')
+        pg.evaluate(f"async id => {{ {KEEP} await k.signups.save({{ id }}, {{ invited_to: 'Coffee, Thu, April 30', heard: '' }}); }}", who['id']); b.reload(False); b.people(); ok(news() == '', f'{tag}: something of their own words is on no calendar, and nothing is said of it', news())
+        pg.add_init_script("window.__seen = new Set(); new MutationObserver(() => document.querySelectorAll('h1').forEach(h => window.__seen.add(h.textContent.trim()))).observe(document, { childList: true, subtree: true });")
+        pg.evaluate("location.hash = 'next-up'"); pg.reload(); pg.wait_for_function("window.__seen.size && document.querySelector('.nx-try')"); pg.wait_for_timeout(900); seen = pg.evaluate('[...window.__seen]'); ok(seen and not any(x.startswith('Let ') for x in seen), f'{tag}: while the front page is still reading, it never says that something changed', seen)
+    b.done('let them know')
+
+@test
+def straight_to_it(p):
+    """a number that is too short in the sheet: the keyboard is in that box, so that the next digit is typed and not taken for a shortcut. And the last place is whole on a narrow phone"""
+    b = B(p)
+    for size in (WIDE, PHONE, (320, 640)):
+        pg = b.fresh(size, people=False); tag = f'straight to it {size[0]}'; b.pick('G1'); b.people(); b.act('signmany'); b.fill(met='Speak at a library book club'); b.sheet(('Ina Test', '8085550143'), ('Bo Test', '80855501')); b.save()
+        at = pg.evaluate("[document.activeElement.id, document.activeElement.value, document.activeElement.getAttribute('aria-invalid')]"); ok(at[0].startswith('pls-phone-') and at[2] == 'true', f'{tag}: in the box that is wrong', at); pg.keyboard.type('44'); ok(pg.evaluate("[location.hash, document.activeElement.value.replace(/\\D/g, '')]") == ['#plan', '8085550144'], f'{tag}: the next digits go in, and no other page opens', pg.evaluate("[location.hash, document.activeElement.value]"))
+        ok(b.by('Ina Test') and 'Bo Test still needs' in b.text('.pls-told'), f'{tag}: and it says what is saved and what is not', b.text('.pls-told')); b.save(); ok(b.by('Bo Test')['phone'] == '+18085550144', f'{tag}: then it is saved', b.by('Bo Test'))
+        b.act('signadd'); b.fill(met='*', other='The swap meet at the old sugar mill in Waialua', name='Pua Test', phone='8085550145'); b.press('#v-plan .pls-form [data-do=signsave][data-a=more]', 350); r = pg.evaluate("() => { const e = document.querySelector('.pls-again'), x = e.getBoundingClientRect(), f = e.closest('.pls-form').getBoundingClientRect(); return [Math.round(x.right - f.right), e.scrollWidth - e.clientWidth, Math.round(x.height), innerWidth]; }"); ok(r[0] <= 0 and r[1] <= 0 and (size[0] > 1000 or r[2] >= 44), f'{tag}: Same place as the last person is whole', r)
+    b.done('straight to it')
 
 @test
 def to_what(p):

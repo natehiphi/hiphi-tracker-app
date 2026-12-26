@@ -68,13 +68,13 @@ export async function datesBetween(from, to) {
 let page = null;
 // People offers what is picked for the month it is and for the open month. somewhere(m): both, without repeats. In "To what?" the dated ones come first, and one with no date is offered by its title.
 const somewhere = m => [...new Map([...page.picksIn(m), ...page.picks()].map(p => [p.id, p])).values()];
-export const setup = x => { page = x; if (can.signups) people.setup({ show: x.show, titles: m => somewhere(m).map(p => p.title), coming: from => {
+export const setup = x => { page = x; if (can.signups) people.setup({ show: x.show, titles: m => somewhere(m).map(p => p.title), days: () => { const in_ = new Set(page.picksIn().map(p => p.id)); return rows.filter(d => d.on).map(d => ({ on: d.on, title: page.titleOf(d.pick_id), live: !d.removed_at && in_.has(d.pick_id) })); }, coming: from => {
   const all = page.picksIn(), l = rows.filter(d => !d.removed_at && d.on >= from).sort(inOrder).flatMap(d => { const p = all.find(p => p.id === d.pick_id); return p ? [{ title: p.title, on: d.on }] : []; }), has = new Set(l.map(d => d.title));
   return [...l, ...[...new Set(somewhere(`${from.slice(0, 7)}-01`).filter(p => !of(p.id).length).map(p => p.title))].filter(t => !has.has(t)).map(title => ({ title, on: '' }))]; } }); };
 const picks = () => page.picks(), pickOf = id => picks().find(p => p.id === id), of = id => among(rows, id), ofMonth = () => picks().flatMap(p => of(p.id).map(d => ({ ...d, pick: p }))).sort(inOrder);
 export const view = () => on && ['cal', can.signups && 'people'].includes(mine().planView) ? mine().planView : 'list';
 export const toList = () => { if (view() !== 'list') { delete mine().planView; saveMine(); } };
-const opened = new Set(); let ask = null, err = null, bring = '', writing = false, moving = null, sentBy = '', followed = '';      // opened: days that show all they have. ask: the empty day that was pressed. err: what is wrong in the form, { field, text }. bring: a pressed day, while an idea for it is looked for in the list. writing: the pressed day asks for their own words. moving: the date that is on its way to another month. sentBy: the form it was sent from. followed: what is said of the people invited to it
+const opened = new Set(); let ask = null, err = null, bring = '', writing = false, moving = null, sentBy = '', followed = '', moved = null;      // opened: days that show all they have. ask: the empty day that was pressed. err: what is wrong in the form, { field, text }. bring: a pressed day, while an idea for it is looked for in the list. writing: the pressed day asks for their own words. moving: the date that is on its way to another month. sentBy: the form it was sent from. followed: what is said of the people invited to it. moved: the last one that arrived from here, { id, e: its entry for Undo, more: what is to be added to it }
 /** another month, or another person */
 export const settle = () => { opened.clear(); ask = err = null; bring = ''; writing = false; if (can.signups) people.settle(); };
 /** For the front page, in this order: who signed up at what is just over, who waits for an aloha or to be asked how it was, what is on today, a month with nothing in it (plan.js says it), whom to invite next */
@@ -182,11 +182,13 @@ const once = n => !n || n.trim() === '1';      // no number, or one time: with i
  *  was asked for is finished when it is back, and said */
 function arrived(o) {
   const here = moving?.id === o.row.id, at = () => new Date().toISOString(), { off, out = [] } = o.move, w = off && rows.find(d => d.id === off), name = monthName(o.row.on), title = page.titleOf(o.row.pick_id), say = []; let left = false;
+  // what went wrong after the move is added to what was said of it, so that whom to tell and Undo stay in sight
+  const add = (what, more) => { const m = moved; if (m?.id !== o.row.id) return APP.tell(`${what}. ${more}`); if (!m.e) return m.more.push(more); if (!M.canUndo(m.e)) return; m.e.say += `. ${more}`; APP.undoLine(m.e); APP.say(m.e.say); };
   if (!rows.some(d => d.id === o.row.id)) rows.push(here ? moving : { ...o.row });
-  const again = x => refused(x) || x?.status === 401 ? tell(x) : APP.tell(`${title} is in your ${name} plan. Its old day could not be taken off yet: the page tries again by itself.`); rows.filter(d => out.includes(d.id) && !d.removed_at).forEach(d => save(d, { removed_at: at() }).catch(tell));
+  const again = x => refused(x) || x?.status === 401 ? tell(x) : add(`${title} is in your ${name} plan`, 'Its old day could not be taken off yet: the page tries again by itself'); rows.filter(d => out.includes(d.id) && !d.removed_at).forEach(d => save(d, { removed_at: at() }).catch(tell));
   if (w && !w.removed_at) {      // its idea goes along when nothing else keeps it there: no other day, and no number that says there is more to come. Either way that is said
-    save(w, { removed_at: at() }).catch(again); const last = !of(w.pick_id).length; left = last && once(page.numberOf(w.pick_id)); if (left) page.put(w.pick_id, false).catch(x => x?.status === 401 ? tell(x) : APP.tell(`${title} is in your ${name} plan. It may still be in your ${monthName(w.on)} list: take it out there if you like.`));
-    say.push(people?.follow(title, w.on, o.row.on) || '', last && `The idea is ${left ? 'no longer' : 'still'} in your ${monthName(w.on)} plan`);
+    save(w, { removed_at: at() }).catch(again); const last = !of(w.pick_id).length; left = last && once(page.numberOf(w.pick_id)); if (left) page.put(w.pick_id, false).catch(x => x?.status === 401 ? tell(x) : add(`${title} is in your ${name} plan`, `It may still be in your ${monthName(w.on)} list: take it out there if you like`));
+    say.push(people?.follow(title, w.on, o.row.on) || '', left ? `The idea is no longer in your ${monthName(w.on)} plan` : page.numberOf(w.pick_id) ? `Your ${monthName(w.on)} plan still says ${page.timesOf(w.pick_id)}` : '');
   }
   const told = followed = say.filter(Boolean).join('. '); if (!here) APP.tell(`${w ? `Moved to your ${name} plan` : `In your ${name} plan too`}: ${words(o.row)}${told && `. ${told}`}`);
 }
@@ -217,7 +219,7 @@ const tell = x => { page.show(); APP.trouble(x); };
 /** What is typed in the open form, saved: { r, saved }, where saved is the promise that it reached the database. Null when it cannot be: the form then says why. */
 function put(f) {
   const v = read(), month = page.month(), bad = k => find(`#pld-${k}`)?.validity.badInput, there = v.on && !bad('on') ? `${v.on.slice(0, 7)}-01` : '';
-  if (!there || there !== month && !f.into) return there >= months(0) && there <= months(11) ? fail('on', `This is your ${monthName(month)} plan. Pick a day in ${monthName(month)}, or:`, there) : fail('on', `Pick a day in ${monthName(month)}.`);
+  if (!there || there !== month && !f.into) return there >= months(0) && there <= months(11) ? fail('on', `This is your ${monthName(month)} plan. Pick a day in ${monthName(month)}, or:`, there) : fail('on', there && parts(there)[0] !== parts(month)[0] ? `That day is in ${parts(there)[0]}. Pick a day in ${monthName(month)} ${parts(month)[0]}.` : `Pick a day in ${monthName(month)}.`);
   for (const k of ['from', 'to']) if (bad(k)) return fail(k, 'Finish the time, or leave it empty.');
   if (v.to && !v.from) return fail('from', 'Add a start time too.');
   if (v.to && v.to <= v.from) return fail('to', 'The end needs to be after the start.');
@@ -263,7 +265,7 @@ if (on) Object.assign(APP.verbs, {
   // one is taken off when that is saved (arrived): with one save lost in the middle the event was in neither month. A new date leaves this month as it is
   plandateinto: async () => {
     const f = form(); if (!f || moving || !find('.pld-form') || page.offline()) return; const x = put({ ...f, into: true }); if (!x) return; const v = x.v, month = page.month(), to = `${v.on.slice(0, 7)}-01`, title = pickOf(f.pick).title, was = f.id && rows.find(d => d.id === f.id);
-    const goes = !!was && !of(f.pick).some(d => d !== was) && once(page.numberOf(f.pick)), r = moving = { id: uuid(), pick_id: '', removed_at: null, created_at: new Date().toISOString() }, name = monthName(v.on); let there = null, old = [], n = ''; sentBy = key(f); page.show(); APP.say(`Saving it in ${name}`);
+    const goes = !!was && !of(f.pick).some(d => d !== was) && once(page.numberOf(f.pick)), r = moving = { id: uuid(), pick_id: '', removed_at: null, created_at: new Date().toISOString() }, name = monthName(v.on); let there = null, old = [], n = ''; sentBy = key(f); moved = { id: r.id, e: null, more: [] }; page.show(); APP.say(`Saving it in ${name}`);
     try {
       there = page.into(f.pick, to, goes ? page.numberOf(f.pick) : ''); await there.saved; r.pick_id = there.row.id; n = page.numberOf(r.pick_id); if (there.made) old = of(r.pick_id);      // it had been taken out there, with dates of its own: those stay out
       await save(r, { on: v.on, from: v.from.slice(0, 5), to: v.to.slice(0, 5), place: v.place.trim().slice(0, 120) }, { off: was ? was.id : '', out: old.map(d => d.id) });
@@ -276,14 +278,14 @@ if (on) Object.assign(APP.verbs, {
     const told = followed, left = was && !page.picksIn(month).some(p => p.id === f.pick), mineStill = form() && form().pick === f.pick && form().id === f.id;
     typed(key(f), ''); if (mineStill) setForm(null); const go = m => { page.at(m); mine().planView = 'cal'; saveMine(); }, look = d => { opened.add(d.on); page.show(); const box = find('.pl-list'); if (box) box.scrollTop = 0; focus(sel('plandate', d.pick_id, d.id), sel('planday', d.on)); };
     // back: the idea first, then both days in one breath, for the same reason. What was added there since stays, and its idea with it
-    const e = M.commit({ kind: 'plan', say: `${was ? `Moved to your ${name} plan` : `In your ${name} plan too`}: ${words(r)}${told && `. ${told}`}`, on: `plandate:${r.id}`, back: async () => {
-      if (left) await page.put(f.pick, true); const stays = !there.made || of(r.pick_id).some(d => d.id !== r.id) || page.numberOf(r.pick_id) !== n; await Promise.all([was && save(was, { removed_at: null }), save(r, { removed_at: new Date().toISOString() }), ...stays ? [] : old.map(d => save(d, { removed_at: null }))]); if (!stays) await page.put(r.pick_id, false, there.amount); if (was) people?.follow(title, v.on, was.on);
+    const e = M.commit({ kind: 'plan', say: `${was ? `Moved to your ${name} plan` : `In your ${name} plan too`}: ${[words(r), told, ...moved.more].filter(Boolean).join('. ')}`, on: `plandate:${r.id}`, back: async () => {
+      if (left) await page.put(f.pick, true); const stays = !there.made || of(r.pick_id).some(d => d.id !== r.id) || page.numberOf(r.pick_id) !== n; await Promise.all([was && save(was, { removed_at: null }), save(r, { removed_at: new Date().toISOString() }), ...stays ? [] : old.map(d => save(d, { removed_at: null }))]); if (!stays) await page.put(r.pick_id, false, there.amount); if (was) people?.follow(title, v.on, was.on); e.say = `the move to your ${name} plan`;      // "Undone: …" is said of it, and not all that was true before
       if (APP.view === 'plan') { go(month); if (was) look(was); else page.show(); } } });
-    if (APP.view === 'plan' && mineStill) { go(to); look(r); } APP.undoLine(e); APP.say(APP.phone.matches ? e.say : `${e.say}. To undo, press ${/Mac/.test(navigator.platform) ? 'Command' : 'Control'} Z`);
+    moved.e = e; if (APP.view === 'plan' && mineStill) { go(to); look(r); } APP.undoLine(e); APP.say(APP.phone.matches ? e.say : `${e.say}. To undo, press ${/Mac/.test(navigator.platform) ? 'Command' : 'Control'} Z`);
   },
   plandateremove: () => { if (moving && form() && sending(form())) return;
     const f = form(), r = f?.id && rows.find(x => x.id === f.id); if (!r || page.offline()) return; typed(key(f), ''); setForm(null); const told = people?.offDay(pickOf(f.pick).title, r.on); save(r, { removed_at: new Date().toISOString() }).catch(tell);
-    const e = M.commit({ kind: 'plan', say: `It’s off that day, and still in your plan${told ? `. ${told}` : ''}`, on: `plandate:${r.id}`, back: async () => { await save(r, { removed_at: null }); setTimeout(() => focus(sel('plandate', r.pick_id, r.id)), 30); } });
+    const e = M.commit({ kind: 'plan', say: `It’s off that day, and still in your plan${told ? `. ${told}` : ''}`, on: `plandate:${r.id}`, back: async () => { await save(r, { removed_at: null }); e.say = 'taking it off that day'; setTimeout(() => focus(sel('plandate', r.pick_id, r.id)), 30); } });
     APP.undoLine(e); APP.say(APP.phone.matches ? e.say : `${e.say}. To undo, press ${/Mac/.test(navigator.platform) ? 'Command' : 'Control'} Z`); page.show(); focus(sel('plandate', f.pick), sel('planday', r.on));
   },
 });
