@@ -220,7 +220,12 @@ export const stillOn = h => h.cancelled && h.rows.some(sits);
 export const sittingRows = h => h.cancelled ? h.rows : h.rows.concat((db.hearings || []).filter(r => r.status === 'cancelled' && db.attend?.[r.id]?.length && h.rows.some(x => sameSit(r, x))));
 export const goingTo = h => uniq(sittingRows(h).flatMap(r => db.attend?.[r.id] || []));
 /** Where you said you would be, moved since: on the real tracker a moved hearing is a new row, and your "I'm going" stays on the old one (R-440). */
-export const movedAway = () => (db.hearings || []).filter(r => r.status === 'cancelled' && (db.attend?.[r.id] || []).includes(meId()) && !sits(r)).map(r => ({ was: time.toT(r.scheduled_at), h: hearings().find(h => h.rows.some(x => x.bill_id === r.bill_id && x.committee === r.committee && x.scheduled_at !== r.scheduled_at)) })).filter((x, i, l) => x.h && !goingTo(x.h).includes(meId()) && l.findIndex(y => y.h === x.h) === i);
+const leftRows = () => (db.hearings || []).filter(r => r.status === 'cancelled' && (db.attend?.[r.id] || []).includes(meId()) && !sits(r));
+// The sitting such a row was moved to: within two weeks, as build.js reads a move, and still to come. One held since means the bill was heard, and a later one is another hearing, not a move (R-440).
+const movedTo = r => { const t = Date.parse(r.scheduled_at), x = (db.hearings || []).filter(x => x.status !== 'cancelled' && x.bill_id === r.bill_id && x.committee === r.committee && x.scheduled_at !== r.scheduled_at && Math.abs(Date.parse(x.scheduled_at) - t) < 14 * 864e5 && (Date.parse(x.scheduled_at) > t || toT(x.scheduled_at) > now())).sort((a, b) => Date.parse(a.scheduled_at) - Date.parse(b.scheduled_at))[0]; return x && toT(x.scheduled_at) > now() ? hearings().find(h => h.rows.some(y => y.id === x.id)) : null; };
+export const movedAway = () => leftRows().map(r => ({ was: time.toT(r.scheduled_at), h: movedTo(r) })).filter((x, i, l) => x.h && !goingTo(x.h).includes(meId()) && l.findIndex(y => y.h?.id === x.h.id) === i);
+/** your marks on the times a hearing was moved from: "I'm not going" takes them too, or the "Moved" line comes back (R-440) */
+export const movedRows = h => leftRows().filter(r => movedTo(r)?.id === h.id);
 /** who is going, by name, 'You' first */
 export const goers = h => goingTo(h).map(i => i === meId() ? 'You' : nameOfId(i)).filter(x => x && x !== 'Someone').sort((a, b) => (b === 'You') - (a === 'You'));
 /** the list of who goes has not been read since the page opened (live.js): then nobody is said to be missing */
@@ -513,7 +518,12 @@ export function became(t) {
   if (found.length && found.every(Boolean)) return found.sort((x, y) => x.at - y.at).at(-1).say;
   // Its hearing was called off and no other is set: there is nothing left to do, and the nudge stops counting.
   const ahead = (db.hearings || []).filter(h => h.bill_id === t.billId && toT(h.scheduled_at) > t.at);
-  return k !== 'check' && ahead.length && ahead.every(h => h.status === 'cancelled') ? 'The hearing was cancelled' : '';
+  if (k === 'check' || !ahead.length) return '';
+  if (ahead.every(h => h.status === 'cancelled')) return 'The hearing was cancelled';
+  // Nothing left to write: the lead said so, or (no job of this kind being open) every hearing since has begun. Left as a live line it read as something to do now (R-440).
+  const live = ahead.filter(h => h.status !== 'cancelled'), none = k === 'write' ? live.map(h => noTestimony(t.bill, h)) : [];
+  if (none.length && none.every(Boolean)) return said(none.at(-1).who, 'decided: no testimony this time', none.at(-1).at);
+  return live.every(h => toT(h.scheduled_at) <= now()) ? 'The hearing is over' : '';
 }
 // What a nudge's words ask for, by kind: the titles in KIND, and the ones titleOf makes out of names.
 const NAMED = { approve: /^(please approve my|approve .+) testimony: /, ask: /^ask .+ for a hearing: /, vote: /^ask .+ for a vote: /, no: /^(the chairs?|one chair) said no: / };
@@ -526,7 +536,7 @@ const reasonOf = t => { const m = new RegExp(`^(${NONE}|${AFTER}): .*?(noon|\\d 
 export const namedOnly = t => !!nudgeOf(t) || /^(@\S+ )+From (Team|People|Slipping): /.test(t.text) || reasonOf(t) === '';
 /** a message as its line on Next Up says it: without the names when you are one; a nudge without its countdown, which was true when written and carries no time; the button's line without the committee's code */
 export const lineSays = t => { const why = reasonOf(t); if (why) return `${t.text.startsWith(NONE) ? NONE : AFTER}: ${why}`;
-  const said = t.to.includes(me()) ? t.text.replace(/^(@[^\s,:]+[,:]?\s+)+/, '') : t.text; return nudgeOf(t) ? said.replace(/ (time is up|\d+ (minutes?|days?) left|\d+ hours?( \d+ min)? left)\.$/, '') : said; };
+  const said = t.to.includes(me()) ? t.text.replace(/^(@[^\s,:]+[,:]?\s+)+/, '') : t.text; return nudgeOf(t) ? said.replace(`: ${t.bill}, `, ': ').replace(/ (time is up|\d+ (minutes?|days?) left|\d+ hours?( \d+ min)? left)\.$/, '') : said; };
 export const saidBy = t => `${t.who === me() ? 'You' : t.who}, ${dayOf(t.at) >= -1 ? `${day(t.at)} ${clockTime(t.at)}` : date(t.at)}`;
 export { namedIn };
 

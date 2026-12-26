@@ -218,6 +218,9 @@ export const nudgeVerbs = (j, from) => j.kind === 'approve' && j.d?.submitted_by
 const reminds = (m, j, id) => { const a = db.advocates.find(x => x.id === id), first = String(a?.full_name || nameOfId(id)).split(' ')[0].replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), v = nudgeVerbs(j, m.advocate_id), bill = `${j.bill}(?!\\d)`;
   return m.advocate_id !== id && new RegExp(`^@${first}(?![A-Za-z]) please`).test(m.body) && (new RegExp(`${v[0]} ${bill}`).test(m.body) || (m.body.includes(`please ${v[1]}: `) && new RegExp(bill).test(m.body))); };
 
+// When the testimony job came to them: a reminder written before that was about an earlier round (sent back and sent again), and must not hide Nudge from the whole team (R-440).
+const cameAt = j => { const d = j.d || {}, v = j.kind === 'approve' ? d.submitted_at : j.kind === 'second' ? d.approved_at : /^(file|late)$/.test(j.kind) ? d.second_approved_at || d.approved_at : null; return j.kind === 'fix' ? j.comment?.at ?? null : v ? toT(v) : null; };
+
 function jobsOf(bills, hearings) {
   const out = [], tell = [], T0 = now(), today = dayOf(T0);
   const everyone = () => signOff().map(a => a.id);
@@ -250,7 +253,7 @@ function jobsOf(bills, hearings) {
       else if (up < t) { const came = j.kind === 'fix' ? j.comment?.at : j.kind === 'approve' ? toT(j.d?.submitted_at) : j.kind === 'second' ? toT(j.d?.approved_at) : null; j.behind = true; j.missed = came != null && came > t ? null : t; } }      // nothing came in for a write: a time of yesterday is still said (null counts as 0, which is today)
     if (j.late && !j.done && (hand || kind === 'late') && up < dl) j.behind = true;   // the Capitol's own deadline has passed, and it is still taken until the hearing: also when only the filing is left (R-440: Team said "Nobody is behind now")
     if (!j.done && kind === 'file' && j.cap - T0 < 2 && j.cap > T0) j.behind = false;
-    j.any = !j.done && j.ids.length > 1; j.by = j.byId ? nameOfId(j.byId) : j.ids.length ? nameOfId(j.ids[0]) : b.leads[0] || null; j.reminded = {}; if (!j.done) pings.forEach(m => j.ids.forEach(id => { if (reminds(m, j, id)) j.reminded[nameOfId(id)] = { by: nameOfId(m.advocate_id), mine: m.advocate_id === db.me?.id, at: toT(m.created_at) }; })); j.nudged = Object.keys(j.reminded); out.push(j); return j;
+    j.any = !j.done && j.ids.length > 1; j.by = j.byId ? nameOfId(j.byId) : j.ids.length ? nameOfId(j.ids[0]) : b.leads[0] || null; j.reminded = {}; const came = cameAt(j); if (!j.done) pings.forEach(m => j.ids.forEach(id => { if (!(came != null && toT(m.created_at) < came) && reminds(m, j, id)) j.reminded[nameOfId(id)] = { by: nameOfId(m.advocate_id), mine: m.advocate_id === db.me?.id, at: toT(m.created_at) }; })); j.nudged = Object.keys(j.reminded); out.push(j); return j;
   };
   const upOf = new Map(); hearings.filter(h => !h.cancelled).forEach(h => h.rows.forEach(r => { if (!upOf.has(r.bill_id)) upOf.set(r.bill_id, []); upOf.get(r.bill_id).push([h, r]); }));
   bills.forEach(b => {

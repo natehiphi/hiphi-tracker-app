@@ -190,7 +190,7 @@ if (soon.since) {
     // "Nothing has happened" is said only when everything was read: not while the Capitol's lines are on their way, nor when they could not be read.
     let x = since(); if (was && x && !x.list.length) x = was;
     const empty = (title, sub) => ({ title, tone: 'none', sub, html: '' }); if (!x && visit().from) return empty('Your bills', 'Reading what the Capitol did');
-    if (x && !x.list.length && x.state === 'fail') return empty('Your bills', 'What the Capitol did could not be read just now.');
+    if (!x?.list.length && (x?.state === 'fail' || APP.isOld())) return empty('Your bills', 'What the Capitol did could not be read just now.');
     if (!x || !x.list.length) return empty('Nothing new', 'Nothing has happened to your bills since your last visit.');
     const ours = x.list.filter(e => !watched(e)), days = [...new Set(ours.map(e => e.day))].sort((a, b) => (b ?? 1) - (a ?? 1)), head = d => d == null ? 'Called off' : d === 0 ? 'Today' : d === -1 ? 'Yesterday' : M.date(d * 24);
     const row = e => `<button type="button" class="sn-row" ${does('leaf', 'bill', e.bill)}><b>${esc(e.head)}</b><span class="sn-name">${K.named(e.bill)}</span>${e.what ? `<span class="sn-what">${esc(e.what)}</span>` : ''}${line('next', 24)}</button>`;

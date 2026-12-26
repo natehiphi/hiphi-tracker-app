@@ -145,7 +145,7 @@ APP.change = async (fn, how) => {
   const b = how.el || document.activeElement, wait = setTimeout(() => { if (b && b.setAttribute) b.setAttribute('aria-busy', 'true'); }, 120); let e = null;
   try { e = await patient(M.hold(fn)); } catch (x) { clearTimeout(wait); acting = false; if (b && b.removeAttribute) b.removeAttribute('aria-busy'); M.refresh('own'); APP.trouble(x); if (x.changed) APP.toChange(x.changed); return null; }
   clearTimeout(wait); acting = false; if (b && b.removeAttribute) b.removeAttribute('aria-busy'); if (!e) { M.refresh('own'); return null; } if (did) did.t = performance.now();      // a slow save: the page changes only now
-  if (can.words && $('#undo.bad:not(.stay)')) $('#undo').hidden = true;      // an earlier refusal is no longer true
+  if ($('#undo.bad:not(.stay)')) $('#undo').hidden = true;      // an earlier refusal is no longer true, on the real tracker too (R-440)
   const play = view === 'next-up' && !how.stay && how.moment && APP.views['next-up'].play;
   if (play) { APP.close(true); playing = true; try { play(how.moment, how.job, () => { M.commit(e); playing = false; return e; }); } finally { playing = false; } if (e.more || e.unread || phone.matches && !APP.views[view].resting()) APP.undoLine(e); }      // more: not all of it was done, which the card alone does not say
   else { M.commit(e); if (!e.quiet || how.tell) APP.undoLine(e); }
@@ -183,6 +183,7 @@ APP.tell = say => { line(say, {}); APP.say(say); };
 APP.offline = (off, since) => { if (off) line(`You are offline. This is how it stood ${since}.`, { bad: true, stay: true }); else if (/^You are offline/.test($('#undo b')?.textContent || '')) { $('#undo').hidden = true; strip(false); APP.say('You are back online'); } };
 /** Reading the tracker again has not worked: the page says so, and from when it is, until it works. ok: it does again. */
 let old = false;
+APP.isOld = () => old;
 APP.stale = (what, since) => { if (what) { old = true; line(since ? `${what} This is how it stood ${since}.` : what, { bad: true, stay: true, reload: true }); } else if (old) { old = false; if ($('#undo [data-do=reload]')) { $('#undo').hidden = true; strip(false); } } };
 // A panel can end in buttons that stay in sight: on the phone the line about what was just done stands above them.
 APP.room = () => { const f = $('#leaf:not([hidden]) .p-foot'); document.body.style.setProperty('--pf', `${f ? f.offsetHeight : 0}px`); };

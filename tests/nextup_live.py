@@ -137,7 +137,7 @@ def late_second_press(p):
                 n = t.pg.evaluate("window.__nextup.M.logOf().length"); ok(acts(t) == once[kind] and n == 1, f'{tag}: only the first is done', [acts(t), n, t.said()]); t.done(tag)
     # one Send after another down a list: once the next piece has stood long enough to be seen, the first press counts; sooner it was meant for the piece before (held above at 1 and 2 seconds) (R-440)
     for w, h in (LAPTOP, PHONE):
-        t = Page(p, w, h, before=asks, setup=two('send')); tap = tapper(t.pg, w); xy = middle(t.pg.locator('#v-next-up .open [data-do=finish]').first); tap(*xy); t.pg.wait_for_timeout(4000); tap(*xy); t.pg.wait_for_timeout(1300)
+        t = Page(p, w, h, setup=two('send')); tap = tapper(t.pg, w); xy = middle(t.pg.locator('#v-next-up .open [data-do=finish]').first); tap(*xy); t.pg.wait_for_timeout(4000); tap(*xy); t.pg.wait_for_timeout(1300)
         ok(acts(t) == ['submit', 'submit'] and 'Press again' not in t.said(), f'late press at {w}: one Send after another, four seconds apart, both go', [acts(t), t.said()]); t.done(f'late press send send {w}')
     # what it says, that it is read out, that Undo still belongs to what was done, and that it goes away by itself
     for w, h in (LAPTOP, PHONE):
@@ -333,7 +333,7 @@ def what_is_still_yours(p):
         ok('Not approved yet' in s and 'Accepted late until' in s and 'tomorrow' in s, f'shut today at {w}: said until when it is taken', s[:500]); t.done(f'shut today {w}')
         # Nudge, then Send in the box it opened, on the bill's panel and in the large block: one press each. Where the page scrolled, Send has come under the finger: put there here
         for where, first, send in (('panel', '#leaf [data-do=unfold][data-a^="nudge:"]', '#leaf [data-do=nudge]'), ('block', '#v-next-up [data-do=nx-nudge]', '#v-next-up [data-do=nudge1]')):
-            t = Page(p, w, h, before=asks, setup=mine_due('review', 180), **morning); tap = t.pg.touchscreen.tap if w < 1000 else t.pg.mouse.click
+            t = Page(p, w, h, setup=mine_due('review', 180), **morning); tap = t.pg.touchscreen.tap if w < 1000 else t.pg.mouse.click
             if where == 'panel': t.pg.evaluate("n => window.__nextup.APP.leaf('bill', n)", key(t.x[0])); t.pg.wait_for_timeout(900)
             n = t.pg.locator(first).first; n.scroll_into_view_if_needed(); a = n.bounding_box(); x, y = a['x'] + a['width'] / 2, a['y'] + a['height'] / 2; tap(x, y); t.pg.wait_for_timeout(900)
             t.pg.locator(send).first.evaluate("(e, y) => { const r = e.getBoundingClientRect(); e.style.position = 'relative'; e.style.top = `${y - r.y - r.height / 2}px`; e.style.zIndex = 99; }", y); tap(x, y); t.pg.wait_for_timeout(1500)
@@ -1111,7 +1111,44 @@ def phone_in_sight(p):
     t = Page(p, 390, 844, setup=setup, march=True); l = t.pg.locator('#v-next-up .nx-rows [data-do=nx-open]:visible, #v-next-up .nx-side [data-do=nx-open]:visible'); l.last.scroll_into_view_if_needed(); l.last.click(); t.pg.clock.run_for(1500); t.pg.wait_for_timeout(300); s = t.pg.evaluate(IN_SIGHT); ok(s['h1'], 'phone: the job that was opened stands under the header', s)
     b = t.pg.locator('#v-next-up .open [data-do=notnow]'); b.scroll_into_view_if_needed(); b.click(); t.pg.clock.run_for(1500); t.pg.wait_for_timeout(300); s = t.pg.evaluate(IN_SIGHT); ok(s['h1'] and s['undo'], 'phone: after Not now the next job and Undo are both in sight', s); t.shot('phone-not-now'); t.done('phone in sight')
 
-GROUPS = [['own_sent', 'own_read', 'message_lines', 'not_yours', 'nudge_done'], ['early_undo', 'late_and_waiting'], ['newest_first', 'hawaii_in_a_point'], ['saved_while_reading'], ['save_hangs', 'last_years_chair'], ['ask_given_meanwhile', 'hearings_as_they_come'], ['opening_week', 'new_chairs', 'not_filed_after_all', 'which_chair_said_no'], ['for_a_teammate'], ['past_week'], ['a_point_of_the_bill', 'your_own_letter'], ['nobody_writes', 'phone_in_sight'], ['this_choice_only', 'only_what_was_mailed'], ['refusal_says_why', 'take_it_back', 'back_from_second', 'plain_sign_in', 'given_and_back', 'nudge_shows_its_words', 'who_said_who_filed', 'this_session_only', 'reload_while_waiting'], ['off_season', 'file_it', 'write_and_send', 'fix_again', 'sort_new_bills'], ['sittings_and_who_goes'], ['one_bill_off_the_sitting', 'moved_from_another_day', 'who_goes_not_read'], ['where_you_go_is_off_or_moved', 'long_day_and_the_joined_card'], ['approve', 'other_side', 'who_is_going', 'approve_yes', 'choose_position', 'alerts', 'talking_point'], ['take_a_lead', 'note_and_message', 'somebody_was_first', 'answer_lost', 'save_fails', 'offline'], ['december_wide', 'signed_out'], ['undo_leaves_theirs', 'undo_leaves_the_lead', 'points_together'], ['cannot_read', 'cannot_read_phone', 'alerts_off', 'not_filed_line'], ['march_wide'], ['march_phone'], ['december_phone', 'sort_is_quiet_when_over'], ['january_wide', 'ask_for_hearings', 'tell_the_team', 'follow_and_stand'], ['what_is_still_yours'], ['late_second_press', 'choice_pressed_twice', 'next_pressed_twice', 'own_letter_pressed_twice']]   # to run side by side
+@test
+def after_the_join(p):
+    """what a second look at the joined build found: an old reminder, a hearing that was not moved, lines that stayed live or were said twice, and words lost or left wrong after a save (R-440)"""
+    def setup(rec):
+        quiet(rec); rec.data['bill_assignments'][:] = []; rec.data['bill_messages'] = []; rec.data['bill_message_reads'] = []; rec.data['hearings'][:] = [h for h in rec.data['hearings'] if h['scheduled_at'] < ISO(NOW)]
+        me, kv, kr = rec.me['id'], by(rec, 'KV')['id'], by(rec, 'KR')['id']; first = rec.me['full_name'].split()[0]; l = [fresh(rec, i) for i in range(8)]
+        again, told, shut, none, over, wrote, moved, heard = l
+        def nudge(b, title, who='KV', to=None, ago=-3): say(rec, b, who, f'@{to or first} {title}: {key(b)}, {b["nickname"]}. 3 hours left.', hours=ago)
+        for b, sent in ((again, -1), (told, -5)): lead(rec, b, me); draft(rec, b, hearing(rec, b, days=2), 'review', submitted_by=me, submitted_at=after(hours=sent)); nudge(b, 'please approve', to='Kris', ago=-3)
+        lead(rec, shut, me); h = hearing(rec, shut, days=20 / 24); h['testimony_deadline'] = after(hours=-1); draft(rec, shut, h, 'approved', submitted_by=me, submitted_at=after(hours=-6), approved_by=kr, approved_at=after(hours=-5), held_by=kr, held_at=after(hours=-2))
+        h = hearing(rec, none, days=2); nudge(none, 'write the testimony', ago=-4); say(rec, none, 'KV', 'No testimony this time: HLT, Wed 18 March 9:00 AM.', hours=-1)
+        hearing(rec, over, days=-1); nudge(over, 'write the testimony', ago=-48)
+        draft(rec, wrote, hearing(rec, wrote, days=3), 'review', submitted_by=kv, submitted_at=after(hours=-1)); nudge(wrote, 'write the testimony', who='KV', ago=-3)
+        old = hearing(rec, moved, days=-10); old['status'] = 'cancelled'; hearing(rec, moved, days=-7); hearing(rec, moved, days=1)
+        was = hearing(rec, heard, days=3, committee='FIN'); was['status'] = 'cancelled'; hearing(rec, heard, days=2, committee='FIN')
+        for x in (old, was): rec.data.setdefault('hearing_attendance', []).append({'hearing_id': x['id'], 'advocate_id': me})
+        return [key(b) for b in l]
+    t = Page(p, setup=setup, march=True); again, told, shut, none, over, wrote, moved, heard = t.x; ev = t.pg.evaluate
+    rem = ev("() => Object.fromEntries(window.__nextup.M.state().jobs.filter(j => j.kind === 'approve').map(j => [j.bill, Object.keys(j.reminded || {})]))")
+    ok(rem.get(again) == [] and rem.get(told) == ['Kris'], 'reminder: one from before it was sent again does not count, one since does', [rem.get(again), rem.get(told)])
+    ev("n => { const M = window.__nextup.M, j = M.state().jobs.find(j => j.bill === n && !j.done); window.__nextup.APP.go('next-up', j.id); }", shut); t.pg.wait_for_timeout(900); s = t.text('#v-next-up .open')
+    ok(s.count('Not filed yet') == 1 and 'Accepted late' in s, 'passed today: "Not filed yet" is said once', s)
+    r = ev("() => { const M = window.__nextup.M; return Object.fromEntries(M.state().messages.filter(m => M.nudgeOf(m)).map(m => [m.bill, [M.became(m), M.lineSays(m)]])); }")
+    ok('decided: no testimony this time' in r[none][0], 'nudge: the lead said no testimony', r[none]); ok(r[over][0] == 'The hearing is over', 'nudge: the hearing has been held', r[over]); ok(r[wrote][1].count(wrote) == 0, 'nudge: the line does not give the bill number twice', r[wrote])
+    ev("n => window.__nextup.APP.leaf('told', n)", wrote); t.pg.wait_for_timeout(900); s = t.text('#leaf'); ok('wrote it' in s and 'Since then' not in s, 'messages: that it was written is said once', s)
+    moves = lambda: ev("() => window.__nextup.M.movedAway().map(x => x.h.bills[0])")
+    ok(moves() == [heard], 'moved: not when the bill was heard in between', moves())
+    ev("async n => { const M = window.__nextup.M, A = await import('/nextup/act.js'), h = () => M.hearings().find(h => h.bills.includes(n)); await A.going(h(), true); await A.going(h(), false); M.refresh('own'); }", heard); t.pg.wait_for_timeout(600)
+    ok(moves() == [], 'moved: "I am not going" answers it for good', moves())
+    ev("() => window.__nextup.APP.trouble({ plain: true, message: 'That did not go through. Try again.' })"); ev("async n => { const A = await import('/nextup/act.js'); await window.__nextup.APP.change(async () => Object.assign(await A.follow(n, true), { quiet: true })); }", over); t.pg.wait_for_timeout(600)
+    ok(not t.pg.locator('#undo.bad:visible').count(), 'a press that saves takes the earlier failure down', t.said())
+    box = f'#leaf [data-draft="say:{wrote}"]'; t.pg.fill(box, 'Chair asked about cost.')
+    ev("n => { document.querySelector('#leaf [data-do=tell]').click(); const b = document.querySelector(`#leaf [data-draft=\"say:${n}\"]`); b.value += ' And Rep. Lee said yes.'; b.dispatchEvent(new Event('input', { bubbles: true })); }", wrote); t.pg.wait_for_timeout(1500)
+    ok(t.pg.input_value(box) == 'And Rep. Lee said yes.', 'what was typed on while the message saved stays', t.pg.input_value(box))
+    t.pg.keyboard.press('Escape'); t.pg.wait_for_timeout(600); ev("() => { localStorage.clear(); window.__nextup.APP.stale('The tracker is not answering.'); window.__nextup.APP.leaf('since'); }"); t.pg.wait_for_timeout(900); s = t.text('#leaf')
+    ok('could not be read' in s and 'Nothing has happened' not in s, 'since: out of date, it does not say nothing happened', s); t.done('after the join', allow=('500',))
+
+GROUPS = [['own_sent', 'own_read', 'message_lines', 'not_yours', 'nudge_done'], ['early_undo', 'late_and_waiting'], ['newest_first', 'hawaii_in_a_point'], ['saved_while_reading'], ['save_hangs', 'last_years_chair'], ['ask_given_meanwhile', 'hearings_as_they_come'], ['opening_week', 'new_chairs', 'not_filed_after_all', 'which_chair_said_no'], ['for_a_teammate'], ['past_week'], ['a_point_of_the_bill', 'your_own_letter'], ['nobody_writes', 'phone_in_sight'], ['this_choice_only', 'only_what_was_mailed'], ['refusal_says_why', 'take_it_back', 'back_from_second', 'plain_sign_in', 'given_and_back', 'nudge_shows_its_words', 'who_said_who_filed', 'this_session_only', 'reload_while_waiting'], ['off_season', 'file_it', 'write_and_send', 'fix_again', 'sort_new_bills'], ['sittings_and_who_goes'], ['one_bill_off_the_sitting', 'moved_from_another_day', 'who_goes_not_read'], ['where_you_go_is_off_or_moved', 'long_day_and_the_joined_card'], ['approve', 'other_side', 'who_is_going', 'approve_yes', 'choose_position', 'alerts', 'talking_point'], ['take_a_lead', 'note_and_message', 'somebody_was_first', 'answer_lost', 'save_fails', 'offline'], ['december_wide', 'signed_out'], ['undo_leaves_theirs', 'undo_leaves_the_lead', 'points_together'], ['cannot_read', 'cannot_read_phone', 'alerts_off', 'not_filed_line'], ['march_wide'], ['march_phone'], ['december_phone', 'sort_is_quiet_when_over'], ['january_wide', 'ask_for_hearings', 'tell_the_team', 'follow_and_stand'], ['what_is_still_yours', 'after_the_join'], ['late_second_press', 'choice_pressed_twice', 'next_pressed_twice', 'own_letter_pressed_twice']]   # to run side by side
 if __name__ == '__main__':
     if '--groups' in sys.argv: print('\n'.join(','.join(g) for g in GROUPS)); assert sorted(sum(GROUPS, [])) == sorted(T), 'a test is in no group'; sys.exit(0)
     with sync_playwright() as p:

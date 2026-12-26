@@ -99,7 +99,8 @@ if (soon.hearing) {
       const told = gets.length ? `Told ${M.list(gets)}.` : 'Nobody else was told.';
       const save = async () => { const e = await A.tell(n, MARK + t); return e && { ...e, say: [`Saved on ${n}.`, told, leftOut(to)].filter(Boolean).join(' ') }; };
       if (!await APP.change(save, { stay: true })) return;      // not saved: the words stay in the box
-      delete K.drafts[k]; APP.draw(); $(`#v-hearing .hd-bill[data-bill="${CSS.escape(n)}"] [data-do=untell]`)?.focus({ preventScroll: true });
+      const all = (K.drafts[k] || '').trim(), more = all.startsWith(t) ? all.slice(t.length).trim() : all; if (more) K.drafts[k] = more; else delete K.drafts[k];      // what was typed on while it saved stays (R-440)
+      APP.draw(); $(`#v-hearing .hd-bill[data-bill="${CSS.escape(n)}"] [data-do=untell]`)?.focus({ preventScroll: true });
     },
   });
   document.addEventListener('input', ev => { const k = ev.target.dataset?.draft; if (!k?.startsWith('heard:')) return; const [, id, n] = k.split(':'), say = ev.target.closest('.hd-say'), to = reach(n, ev.target.value), t = document.createElement('div');

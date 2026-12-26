@@ -304,6 +304,18 @@ jobs:
       - name: "Next Up: the real path against the fake database, every screen in December, January and March (R-438)"
         if: ${{ !cancelled() && matrix.shard == 8 }}
         run: python3 tests/nextup_live.py http://127.0.0.1:8833 --only=december_wide,december_phone,march_wide,march_phone,january_wide,ask_for_hearings,ask_given_meanwhile,tell_the_team,follow_and_stand,cannot_read,cannot_read_phone,alerts_off,not_filed_line,phone_in_sight,for_a_teammate,past_week,a_point_of_the_bill,your_own_letter,early_undo,late_and_waiting,saved_while_reading
+      - name: "Next Up: the real path against the fake database, messages for you, hearings and who goes (R-440)"
+        if: ${{ !cancelled() && matrix.shard == 1 }}
+        run: python3 tests/nextup_live.py http://127.0.0.1:8833 --only=own_sent,own_read,message_lines,not_yours,nudge_done,sittings_and_who_goes,where_you_go_is_off_or_moved,one_bill_off_the_sitting,moved_from_another_day,who_goes_not_read,long_day_and_the_joined_card,what_is_still_yours,after_the_join
+      - name: "Next Up: since your last visit (R-438, R-440)"
+        if: ${{ !cancelled() && matrix.shard == 2 }}
+        run: python3 tests/nextup_since.py http://127.0.0.1:8833
+      - name: "Next Up: the hearing's own page (R-438)"
+        if: ${{ !cancelled() && matrix.shard == 4 }}
+        run: python3 tests/nextup_heard.py http://127.0.0.1:8833
+      - name: "Next Up: a bill's way through the session, and the order of its page (R-438)"
+        if: ${{ !cancelled() && matrix.shard == 7 }}
+        run: python3 tests/nextup_path.py http://127.0.0.1:8833
       - name: "Next Up: several leads, who has testimony, alerts for bills you lead, corrected notes, a chair's promised day: saved, read back, failed, somebody first, Undo (R-438, migrations 213 to 217)"
         if: ${{ !cancelled() && matrix.shard == 6 }}
         run: python3 tests/nextup_connect.py http://127.0.0.1:8833
