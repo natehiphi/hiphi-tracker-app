@@ -184,7 +184,9 @@ APP.stale = (what, since) => { if (what) { old = true; line(since ? `${what} Thi
 // A panel can end in buttons that stay in sight: on the phone the line about what was just done stands above them.
 APP.room = () => { const f = $('#leaf:not([hidden]) .p-foot'); document.body.style.setProperty('--pf', `${f ? f.offsetHeight : 0}px`); };
 // While new bills are sorted on a phone, the panel itself says what was done and takes it back: a message at the foot would lie on the next answer.
-APP.undoLine = e => e.sorted && phone.matches && APP.toSort && stack.length && stack[stack.length - 1][0] === 'sort' ? APP.say(e.say) : line(e.unread || `${e.say}${/^(ask|vote|file|late)$/.test(e.kind) ? '. The team can see it' : ''}`, { undo: M.canUndo(e) ? e.n : 0 });
+// So an earlier "That did not go through" has to be taken down by hand: left up, it reads as this press failing too (R-440). Offline and out-of-date lines stay.
+const failureGone = () => { if ($('#undo.bad:not(.stay)')) $('#undo').hidden = true; };
+APP.undoLine = e => e.sorted && phone.matches && APP.toSort && stack.length && stack[stack.length - 1][0] === 'sort' ? (failureGone(), APP.say(e.say)) : line(e.unread || `${e.say}${/^(ask|vote|file|late)$/.test(e.kind) ? '. The team can see it' : ''}`, { undo: M.canUndo(e) ? e.n : 0 });
 APP.undo = async n => {
   const l = M.logOf(), e = n ? l.find(x => x.n === +n) : l.filter(M.canUndo).pop(); if (acting) return; $('#undo').hidden = true; if (!e) return; if (!M.canUndo(e)) return APP.trouble({ plain: true, message: 'Too late to take that back here.' });
   acting = true; try { await patient(M.hold(e.back)); } catch (x) { acting = false; M.refresh('own'); APP.trouble(x); return; } acting = false; const done = () => { M.forget(e); M.commit(null); playing = false; return e; };

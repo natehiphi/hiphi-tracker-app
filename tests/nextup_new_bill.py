@@ -186,6 +186,43 @@ def the_issue_lead_sorts(p):
         else: ok('HB 9001' not in s, f'seen as the {who} lead: it is not on their list', s[:300])
         t.done(f'issue lead sorts, {who}')
 
+def cut_off(rec, mine):
+    """an issue lead with `mine` bills of their own, and a coalition of somebody else's that comes back full at 400"""
+    quiet(rec); rec.me['can_approve'] = False; a = issue(rec, 0); a['owner_id'] = rec.me['id']; c = rec.data['campaigns']
+    for i, x in enumerate(c): x.update(owner_id=by(rec, 'KV')['id'], keywords=['zebra'] if i < 6 else [])
+    like = fresh(rec); rec.data['bill_issues'][:] = [x for x in rec.data['bill_issues'] if x['bill_id'] != like['id']] + [{'bill_id': like['id'], 'issue_id': a['id']}]
+    rows = [{**new_bill(like['id'] if k < mine else None, 9001 + k), 'id': str(uuid.uuid4()), 'title': f'RELATING TO ZEBRAS {k}.', 'description': 'Zebras.', 'matches': [{'campaign_id': c[0]['id'], 'name': 'x', 'terms': ['zebras']}]} for k in range(400)]
+    RPC['triage_queue'] = lambda body, r: rows if body.get('p_campaign') == c[0]['id'] else []; RPC['triage_skip'] = None; rec.data['bill_triage'] = []
+# how many of the queue's reads are out at one time
+AT_ONCE = """(() => { const f = window.fetch; let out = 0; window.__atOnce = 0; window.fetch = (u, o) => { if (!String(u?.url || u).includes('/rpc/triage_queue')) return f(u, o); window.__atOnce = Math.max(window.__atOnce, ++out); return f(u, o).finally(() => { out--; }); }; })()"""
+def reads(t): return len(t.rec.rpc_calls('triage_queue'))
+def skip(t): t.press('#leaf [data-do=sort][data-b=skip]', 1800)
+
+@test
+def a_full_list(p):
+    """a list cut at 400: what is said about this person's own is true, and it is not all read again after every answer"""
+    holder = {}
+    t = Page(p, setup=lambda r: (holder.update(rec=r), cut_off(r, 3))[1], march=True, before=lambda pg: (pg.add_init_script(AT_ONCE), rules(holder)(pg))); t.pg.wait_for_timeout(2500)
+    ok('New bills to sort' in t.text(), 'full: the front page puts no number on it', t.text()[:300])
+    t.pg.evaluate("window.__nextup.APP.leaf('sort')"); t.pg.wait_for_timeout(700); s = t.text('#leaf'); n = reads(t)
+    ok('3 to go, older ones may follow' in s and 'More than' not in s, 'full: the count is theirs, and says older ones may follow', s[-300:])
+    at = t.pg.evaluate('window.__atOnce'); ok(n == 6 and at <= 3, 'full: every list is read once, three at a time', [n, at])
+    skip(t); ok(reads(t) == n and waiting(t) == 2, 'full: an answer just after does not read them all again', [n, reads(t), waiting(t)])
+    t.pg.clock.fast_forward(61000); t.pg.wait_for_timeout(500); skip(t); ok(reads(t) == n + 6, 'full: a minute on, it does', [n, reads(t)])
+    skip(t); s = t.text('#leaf'); ok(reads(t) == n + 12, 'full: and at once when none are left', [n, reads(t)])
+    ok('Nothing to sort in the newest 400' in s and 'You sorted 3.' in s and 'older ones may follow' in s and 'All sorted' not in s, 'full: with theirs done, it does not say all is sorted', s[:400]); t.done('a full list')
+    t = Page(p, setup=lambda r: (holder.update(rec=r), cut_off(r, 0))[1], march=True, before=rules(holder)); t.pg.wait_for_timeout(2500); t.pg.evaluate("window.__nextup.APP.leaf('sort')"); t.pg.wait_for_timeout(700); s = t.text('#leaf')
+    ok('Nothing to sort in the newest 400' in s and 'Only the newest 400 bills for each coalition were looked at' in s and 'No new bills to sort' not in s, 'full: none of theirs among them is not none at all', s[:400]); t.done('a full list, none of theirs')
+
+@test
+def phone_failure_line(p):
+    """on a phone the panel says what was done: an earlier failure does not stay up over a press that went through"""
+    def setup(rec): x = setup_new(rec); RPC['triage_skip'] = None; return x
+    t = sorter(p, setup, 390, 844); url = '**/rest/v1/rpc/triage_skip*'
+    t.pg.route(url, lambda r: r.fulfill(status=500, headers=fake_supa.CORS, content_type='application/json', body='{"message":"no answer"}') if r.request.method == 'POST' else r.fallback())
+    skip(t); ok('did not go through' in t.said() and waiting(t) == 2, 'phone: a save that fails is said', [t.said(), waiting(t)])
+    t.pg.unroute(url); skip(t); ok(waiting(t) == 1 and 'did not go through' not in t.said(), 'phone: and the line is gone once the next press has gone through', [t.said(), waiting(t)]); t.done('phone failure line', allow=('500', 'no answer'))
+
 def searched(rec):
     """a bill that is not on our list, for the add-from-search panel"""
     quiet(rec); RPC['triage_track_team'], RPC['triage_track_team_undo'] = _track, _untrack; RPC['triage_queue'] = []; rec.data['bill_triage'] = []; return add_row(rec, str(uuid.uuid4()), 'HB9100', description='Zebras.', title='RELATING TO ZEBRAS.')
@@ -265,7 +302,7 @@ def failed_move(p):
     move_to(t, '#leaf', n, c['id']); ok('did not go through' in t.said() and on(t, b) == [a['id']] and a['name'] in t.text('#leaf .p-issue'), 'half a move does not stand: the old issue stays, and it is said', [on(t, b), t.said()]); t.done('failed move', allow=('500', 'no answer'))
 
 if __name__ == '__main__':
-    keep = {k: RPC.get(k) for k in ('triage_queue', 'triage_track_team', 'triage_track_team_undo')}
+    keep = {k: RPC.get(k) for k in ('triage_queue', 'triage_track_team', 'triage_track_team_undo', 'triage_skip')}
     with sync_playwright() as p:
         for k, f in T.items():
             if ONLY and k not in ONLY.split(','): continue

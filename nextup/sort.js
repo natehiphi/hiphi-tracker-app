@@ -13,7 +13,7 @@ import { mine, saveMine, saveStore, store } from './keep.js';
 import { ROW } from './build.js';
 const { esc, does, line } = K, $ = (s, r) => (r || document).querySelector(s);
 
-let full = false, checked = 0, rows = null, reading = false, failed = false, last = null, cameBack = false; const done = [];
+let full = false, readAt = 0, checked = 0, rows = null, reading = false, failed = false, last = null, cameBack = false; const done = [];
 const camp = id => (S.campaigns || []).find(c => c.id === id), matched = c => (c.keywords || []).length > 0, leadOf = c => c && here(c.owner_id) ? c.owner_id : null;
 const myCamps = () => (S.campaigns || []).filter(c => matched(c) && c.owner_id === S.me?.id);
 const catches = () => { const on = (S.advocates || []).filter(a => a.is_active !== false), yes = on.filter(a => a.can_approve); return (yes.length ? yes : on.filter(a => a.is_admin)).some(a => a.id === S.me?.id); };
@@ -26,8 +26,9 @@ const ledIssue = () => issueList().some(i => i.owner_id === S.me?.id), reads = (
 const ours = r => (S.bills || []).some(b => b.id === r.id && b.tracked !== false), left = () => (rows || []).filter(r => !ours(r) && !(DEMO && store.sorted[r.id]) && !gone.has(String(r.id)) && !done.some(d => d.id === r.id));
 export async function load() {
   if (reading || !(may() || ledIssue())) return; if (M.state().over) { rows = []; return count(); }                      // the session is over: what nobody sorted then is not new
-  reading = true; failed = false;
-  try { const got = await Promise.all(reads().map(c => DB.triageQueue(c.id, true))), seen = new Set();
+  reading = true; failed = false; readAt = Date.now();
+  // Three coalitions at a time: somebody who leads an issue reads every list, and each full one is about a second of the tracker's work (221).
+  try { const got = [], lists = reads(), seen = new Set(); for (let i = 0; i < lists.length; i += 3) got.push(...await Promise.all(lists.slice(i, i + 3).map(c => DB.triageQueue(c.id, true))));
     full = got.some(l => l.length >= 400); rows = got.flat().filter(r => r && !seen.has(r.id) && seen.add(r.id) && onMine(r));
     if (DEMO) { const day = store.queue[S.me.id] = store.queue[S.me.id] || dozen(rows); rows = day.map(id => rows.find(r => r.id === id)).filter(r => r && !store.sorted[r.id]); }      // a dozen, and the same dozen all day
     await since(); } catch (e) { console.warn('new bills', e?.message || e); failed = true; }
@@ -144,12 +145,14 @@ const CHOICE = [['watch', 'Monitor it', 'sea', 'no testimony'], ['work', 'Work o
 // and is not said (R-440). A word that is not in the words we have here is said as it is.
 export const mentions = (r, k) => { const t = `${r.title || ''} ${r.description || ''}`, w = k.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), m = new RegExp(`(?<![\\p{L}ʻ’'])${w}[\\p{L}ʻ’']*`, 'iu').exec(t); return m ? (m[0].length === k.trim().length ? k.trim() : m[0].toLowerCase().replace(/[ʻ’']+$/, '')) : t.toLowerCase().includes(k.trim().toLowerCase()) ? '' : k.trim(); };
 // The answers and the count stand on the foot of the leaf at a fixed size; only the words above them change.
-const tally = () => { const e = M.logOf().filter(x => x.sorted && x.fresh).pop(), n = APP.toSort; return `<div class="p-tally">${n ? `<p>${APP.sortMany ? 'More than ' : ''}<strong>${n}</strong> to go</p>` : ''}${e && M.canUndo(e) ? `<p class="p-said">${K.tick(24)}${esc(e.say)}</p><button type="button" class="p-put" ${does('putback', e.n)}>${line('back', 24)}<span>${APP.phone.matches && e.bill ? `Put ${esc(e.bill)} back` : 'Put it back'}</span></button>` : ''}</div>`; };
+// A full list was cut at its newest 400, and this person's own may lie past them: then a count of theirs is what was found, not all there is (R-440).
+const OLDER = 'older ones may follow';
+const tally = () => { const e = M.logOf().filter(x => x.sorted && x.fresh).pop(), n = APP.toSort; return `<div class="p-tally">${n ? `<p><strong>${n}</strong> to go${full ? `, ${OLDER}` : ''}</p>` : ''}${e && M.canUndo(e) ? `<p class="p-said">${K.tick(24)}${esc(e.say)}</p><button type="button" class="p-put" ${does('putback', e.n)}>${line('back', 24)}<span>${APP.phone.matches && e.bill ? `Put ${esc(e.bill)} back` : 'Put it back'}</span></button>` : ''}</div>`; };
 K.place('sort', () => {
   look();
   // Chosen to work on: its issue, lead and position are asked here. Nothing is saved until the button at the foot.
   const w = K.placing && left().find(x => String(x.id) === String(K.placing)); if (w) return { title: esc(name(w)), tone: 'today', after: K.fit(['t6', 't5b', 't5', 't4'], 3), sub: `<span class="p-when">Not on our list yet, <b class="num">${esc(keyOf(w))}</b></span>`, html: `<div class="p-top">${newAsk(w)}</div><div class="p-foot"><button type="button" class="btn main" ${does('sortnext', w.id)}>${left().length > 1 ? 'Next bill' : 'Done'}${line('next', 28)}</button></div>` };
-  const r = left()[0]; if (!r) { const n = done.length; return { title: reading || (!rows && !failed && (may() || ledIssue())) ? 'Looking for new bills' : failed ? 'The new bills did not load' : n ? 'All sorted' : 'No new bills to sort', tone: n ? 'leaf' : 'stopped', sub: failed ? 'Close this and open it again in a minute.' : n ? `You sorted ${n}.` : reading ? '' : may() ? 'New bills that match your words show up here as they are introduced. For any other bill, search its number and add it.' : 'Each new bill is sorted by whoever leads its issue. For any other bill, search its number and add it.', after: readNews, html: `<div class="p-top">${newsLines()}${tally()}</div>` }; }
+  const r = left()[0]; if (!r) { const n = done.length; return { title: reading || (!rows && !failed && (may() || ledIssue())) ? 'Looking for new bills' : failed ? 'The new bills did not load' : full ? 'Nothing to sort in the newest 400' : n ? 'All sorted' : 'No new bills to sort', tone: n ? 'leaf' : 'stopped', sub: failed ? 'Close this and open it again in a minute.' : full && !reading ? `${n ? `You sorted ${n}. ` : ''}Only the newest 400 bills for each coalition were looked at, so ${OLDER}. For any other bill, search its number and add it.` : n ? `You sorted ${n}.` : reading ? '' : may() ? 'New bills that match your words show up here as they are introduced. For any other bill, search its number and add it.' : 'Each new bill is sorted by whoever leads its issue. For any other bill, search its number and add it.', after: readNews, html: `<div class="p-top">${newsLines()}${tally()}</div>` }; }
   const u = K.readUrl ? K.readUrl(r) : '', why = [...new Set((r.matches || []).flatMap(m => m.terms || []).map(k => mentions(r, k)).filter(Boolean))].slice(0, 3);
   // The Legislature's own words can stop part way: then they end in dots.
   const raw = about(r), all = !raw || /[.!?…]$/.test(raw.trim()) ? raw : `${raw.trim().length > 390 ? raw.trim().replace(/\s+\S*$/, '') : raw.trim()} …`, most = APP.phone.matches ? 190 : 300, brief = cut(all, most), open = fullOf === r.id;
@@ -157,7 +160,9 @@ K.place('sort', () => {
     html: `${guessLine(r)}<div class="p-three">${CHOICE.map(([k, t, c, small], i) => `<button type="button" class="${c}${small ? ' p-monitor' : ''}" ${does('sort', r.id, k)}>${small ? `<span><b class="p-big">${t}</b><small>${small}</small></span>` : `<b class="p-big">${t}</b>`}<kbd aria-hidden="true">${i + 1}</kbd></button>`).join('')}</div>${tally()}`,
     after: el => { K.fit(['t6', 't5b', 't5', 't4'], 3)(el); readNews(el); if (last && last !== r.id && !APP.calm.matches) [$('#leaf-title'), $('.leaf-sub', el)].forEach((x, i) => x && x.animate([{ opacity: 0, transform: `translateX(${cameBack ? -48 : 48}px)` }, { opacity: 1, transform: 'none' }], { duration: 260, delay: i * 40, easing: APP.EASE, fill: 'backwards' })); last = r.id; cameBack = false; } };
 });
-const redo = (id, f) => { f(pick(id)); APP.redraw(); }, more = () => { if (left().length < 5 && full) load(); };
+const redo = (id, f) => { f(pick(id)); APP.redraw(); };
+// A full list is read again when few are left, so that older bills come up as room is made: at most once a minute, and at once when none are left. It used to be read after every answer (R-440).
+const more = () => { const n = left().length; if (full && n < 5 && (!n || Date.now() - readAt >= 6e4)) load(); };
 document.addEventListener('change', ev => { const x = ev.target.dataset?.newissue; if (x && ev.target.value) redo(x, d => { d.issue = ev.target.value; d.others = false; }); });
 Object.assign(APP.verbs, {
   // The bill that was pressed, not whatever is first by now: a teammate's answer can take one away under the hand.
