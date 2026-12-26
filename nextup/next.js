@@ -212,7 +212,7 @@ function urgent() {
 const beyond = (l, n) => (l.slice(n).find(t => !l.slice(0, n).some(x => x.bill === t.bill)) || l[n])?.bill || '';
 function mail() {
   const l = M.unread(), more = l.length - 3;
-  return l.slice(0, 3).map(t => `<button type="button" class="nx-msg" ${does('word', t.bill)}><span><b>${esc(t.who)} wrote to you about ${keep(esc(t.bill))}:</b> ${esc(t.to.includes(M.me()) ? t.text.replace(/^(@[^\s,:]+[,:]?\s+)+/, '') : t.text)}</span></button>`).join('') + (l.length ? `<button type="button" class="nx-msg nx-msg-more" data-n="${l.length}" ${does('word', beyond(l, 3))}${more > 0 ? '' : ' hidden'}><span>and ${more} more</span></button>` : '');
+  return l.slice(0, 3).map(t => `<button type="button" class="nx-msg" ${does('word', t.bill)}><span><b>${esc(t.who)} wrote to you about ${keep(esc(t.bill))}:</b> ${esc(M.lineSays(t))}</span></button>`).join('') + (l.length ? `<button type="button" class="nx-msg nx-msg-more" data-n="${l.length}" ${does('word', beyond(l, 3))}${more > 0 ? '' : ' hidden'}><span>and ${more} more</span></button>` : '');
 }
 // Quiet lines under what was done: what waits for the approver (an admin's to know, not to do), new bills to sort, and last of all the other things that could be done.
 function foot() {

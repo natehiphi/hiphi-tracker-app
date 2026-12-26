@@ -35,7 +35,7 @@ function onBill(b, writers) {
 const on = p => DEMO || (S.advocates || []).find(a => a.id === idOf(p))?.prefs?.workflow?.chat !== false && !!how(p, 'chat');
 /** is this message yours to read? The same rule its writer is told (reach), so what the sender reads and what you see agree (R-440: "Goes by Slack or email to Kris", and nothing for Kris here). Named: always. */
 export function forMe(t) {
-  const me = M.me(); if (t.who === me) return false; if (t.to.includes(me)) return true;
+  const me = M.me(); if (t.who === me) return false; if (t.to.includes(me)) return true; if (M.namedOnly(t)) return false;
   const b = M.bill(t.bill); if (!b || !on(me) || S.mutes?.has(b.raw.id) || (S.mutedBy?.[b.raw.id] || []).some(id => M.nameOfId(id) === me)) return false;
   return onBill(b, M.talk(t.bill).filter(x => x.at <= t.at && t.at - x.at < 30 * 24).map(x => x.who)).includes(me);
 }

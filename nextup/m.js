@@ -457,7 +457,7 @@ export const unread = () => S.messages.filter(t => t.who !== me() && now() - t.a
 export { forMe };
 /** A nudge asks for one thing, in the job's own title (act.js nudgeSays). Once that is done, by anybody: what became of it, "You approved it, 12:11 PM". '' until then, and for every other message. */
 export function became(t) {
-  const to = /^@\S+ /.exec(t.text), words = to ? t.text.slice(to[0].length) : '', k = to && nudgeKind(words), b = k && bill(t.bill); if (!b || !words.slice(words.indexOf(': ') + 2).startsWith(`${t.bill}, `)) return '';
+  const k = nudgeOf(t), b = k && bill(t.bill); if (!b) return '';
   // Still on somebody's list, for this letter or another one on the bill: not done, and nothing is said.
   if ([...S.jobs, ...(S.tell || [])].some(j => !j.done && j.bill === t.bill && (j.kind === k || (k === 'file' && j.kind === 'late')))) return '';
   const since = v => !!v && toT(v) >= t.at, had = v => !!v && toT(v) <= t.at, said = (who, did, at) => `${!who ? 'Somebody' : who === me() ? 'You' : who} ${did}, ${dayOf(at) === 0 ? clockTime(at) : when(at)}`;
@@ -479,11 +479,23 @@ export function became(t) {
   // A letter whose hearing had begun by then, with nothing done on it since, is an old one and not what was meant (but "Did it go in?" is about just those).
   const begun = d => { const h = draftHearing(d); return !!h && toT(h.scheduled_at) <= t.at; };
   const found = (db.drafts?.[t.billId] || []).filter(d => d.status !== 'cancelled' && meant(d) && (k === 'check' || got(d) || !begun(d))).map(got);
-  return found.length && found.every(Boolean) ? found.sort((x, y) => x.at - y.at).at(-1).say : '';
+  if (found.length && found.every(Boolean)) return found.sort((x, y) => x.at - y.at).at(-1).say;
+  // Its hearing was called off and no other is set: there is nothing left to do, and the nudge stops counting.
+  const ahead = (db.hearings || []).filter(h => h.bill_id === t.billId && toT(h.scheduled_at) > t.at);
+  return k !== 'check' && ahead.length && ahead.every(h => h.status === 'cancelled') ? 'The hearing was cancelled' : '';
 }
 // What a nudge's words ask for, by kind: the titles in KIND, and the ones titleOf makes out of names.
 const NAMED = { approve: /^(please approve my|approve .+) testimony: /, ask: /^ask .+ for a hearing: /, vote: /^ask .+ for a vote: /, no: /^(the chairs?|one chair) said no: / };
 export const nudgeKind = words => Object.keys(KIND).find(k => k !== 'late' && (NAMED[k] ? NAMED[k].test(words) : words.startsWith(`${KIND[k][0].toLowerCase()}${KIND[k].slice(1)}: `)));
+/** which kind of job a message nudges about, or '': "@Name the job's title: HB 1, its name. 3 hours left." (act.js nudgeSays) */
+export const nudgeOf = t => { const to = /^@\S+ /.exec(t.text), words = to ? t.text.slice(to[0].length) : '', k = to && nudgeKind(words); return k && words.slice(words.indexOf(': ') + 2).startsWith(`${t.bill}, `) ? k : ''; };
+// The line "No testimony this time" and its way back leave on a bill (act.js noneNote): fixed words, the committee and the time, then a reason if one was typed.
+const reasonOf = t => { const m = new RegExp(`^(${NONE}|${AFTER}): .*?(noon|\\d [AP]M)\\.`).exec(t.text); return m && t.text.slice(m[0].length).trim(); };
+/** is this for nobody but whom it names? A nudge (ours, or staff v6's "From Team:"), whose sender is told only that one person gets it; and the button's line with no reason, which nobody wrote. */
+export const namedOnly = t => !!nudgeOf(t) || /^(@\S+ )+From (Team|People|Slipping): /.test(t.text) || reasonOf(t) === '';
+/** a message as its line on Next Up says it: without the names when you are one; a nudge without its countdown, which was true when written and carries no time; the button's line without the committee's code */
+export const lineSays = t => { const why = reasonOf(t); if (why) return `${t.text.startsWith(NONE) ? NONE : AFTER}: ${why}`;
+  const said = t.to.includes(me()) ? t.text.replace(/^(@[^\s,:]+[,:]?\s+)+/, '') : t.text; return nudgeOf(t) ? said.replace(/ (time is up|\d+ (minutes?|days?) left|\d+ hours?( \d+ min)? left)\.$/, '') : said; };
 export const saidBy = t => `${t.who === me() ? 'You' : t.who}, ${dayOf(t.at) >= -1 ? `${day(t.at)} ${clockTime(t.at)}` : date(t.at)}`;
 export { namedIn };
 
