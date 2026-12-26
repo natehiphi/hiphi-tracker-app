@@ -17,8 +17,9 @@ const onIt = b => uniq([...(db.followersBy?.[b.id] || []), ...(db.drafts?.[b.id]
 /** who may take on a bill an admin leads alone while they are away: whoever approves or gives the second look (Nate, 24 Dec: "Kris, Jaylen or Jess") */
 export const covering = id => { const a = person(id); return !!a && (!!a.is_admin || !!a.can_approve || !!a.is_reviewer); };
 const staffIds = f => (db.advocates || []).filter(a => a.is_active !== false && f(a)).map(a => a.id), admin = id => !!person(id)?.is_admin;
-/** who is left when nobody was chosen and nobody is on the bill: whoever approves, else the admin. '' when they are all away. The form names them */
-export const lastResort = p => [...staffIds(a => a.can_approve), ...staffIds(a => a.is_admin)].find(x => x !== p && !isAway(x)) || '';
+/** who is left when nobody was chosen and nobody is on the bill: whoever approves, else the admin, else whoever gives the second look. sign: for an approval, which the second lookers are not
+ *  handed. '' when they are all away. The form names them */
+export const lastResort = (p, sign) => [...staffIds(a => a.can_approve), ...staffIds(a => a.is_admin), ...(sign ? [] : staffIds(a => covering(a.id)))].find(x => x !== p && !isAway(x)) || '';
 /** whose list this is, with the people who are away stood in for. null: nobody on it is away (or there is nobody at all to give it to). may: who the rules let approve it today.
  *  The person chosen gets it, beside whoever else had it. An approval goes only to somebody the rules let give it (anybody else would be shown a button that is refused),
  *  never for words they wrote, and a second look never by whoever gave the first. */
@@ -33,30 +34,38 @@ export function stand(ids, { b, kind, d, may = [] }) {
   if (chosen.length) return { ids: chosen, gone };
   const ap = staffIds(a => a.can_approve), ad = staffIds(a => a.is_admin);
   // [who could, how many of them get it]
-  const pools = sign ? [[may.filter(x => !admin(x)), 9], [may, 9]] : [[b.leadIds, 9], [onIt(b), 1], [ap, 1], [ad, 1]];
+  // Kris and Nate can both be away: then the second lookers, so that the work is with somebody who is here.
+  const pools = sign ? [[may.filter(x => !admin(x)), 9], [may, 9]] : [[b.leadIds, 9], [onIt(b), 1], [ap, 1], [ad, 1], [staffIds(a => covering(a.id)), 1]];
   for (const [l, n] of pools) { const to = uniq(l).filter(takes).slice(0, n); if (to.length) return { ids: to, gone }; }
   return null;
 }
 /** who is told a testimony waits for approval, somebody away stood in for */
 export const inPlace = (ids, b, d) => stand(ids, { b, kind: 'approve', d, may: (db.advocates || []).filter(a => a.is_active !== false && canFirstApprove(a, d, null)).map(a => a.id) })?.ids || ids;
-/** build.js, on every job still open: the person away is stood in for, and the job says for whom (j.for, an id) */
+/** Taken up by one person while somebody is away (act.js): the claim keeps for whom. Opened by somebody who did not already have it, it lasts only as long as the absence (lapsed) */
+export const claim = (j, by) => j.for ? { held: j.fors.map(p => [p, records()[p]?.from]), had: j.already.includes(by) } : {};
+const still = ([p, from]) => awayOf(p)?.from === from;
+export const lapsed = s => !!s.held && !s.had && !s.held.every(still);
+/** build.js, on every job still open: the people away are stood in for, and the job says for whom (j.fors, ids; j.for, the first) and who had it anyway (j.already), who is not told it is somebody else's */
 export function cover(j) {
   if (!can.away || j.done || !store.away) return;
   const s = stand(j.ids, j);
-  if (s) { j.ids = s.ids; j.may = uniq([...j.may, ...s.ids]); j.for = s.gone[0]; j.held = null; delete j.gave; return; }
+  if (s) { j.already = j.ids.filter(x => !isAway(x)); j.fors = s.gone; j.for = s.gone[0]; j.ids = s.ids; j.may = uniq([...j.may, ...s.ids]); j.held = null; delete j.gave; return; }
+  const held = (j.claim?.held || []).filter(still).map(x => x[0]);
+  if (held.length) { j.fors = held; j.for = held[0]; j.already = j.claim.had ? [j.claim.by] : []; return; }
   if (!j.d) return;
-  // Testimony somebody sent for them: while they are away the next step still says for whom. Once they are back, filing or fixing it is theirs again, not the stand-in's.
-  for (const [p, r] of Object.entries(records())) {
-    const sent = Object.values(r.did || {}).find(x => x && x.d === j.d.id && /^(write|fix)$/.test(x.kind)); if (!sent) continue;
-    if (active(r)) { if (j.ids.includes(sent.by)) j.for = p; } else if (/^(fix|file|late|check)$/.test(j.kind) && j.ids.length === 1 && j.ids[0] === sent.by && works(p)) { j.ids = [p]; j.may = uniq([...j.may, p]); }
-    return;
-  }
+  // Testimony somebody sent for them: while they are away the next step still says for whom. Once one is back, filing or fixing it is theirs again, not the stand-in's. Not what a sender had anyway.
+  const sent = Object.entries(records()).flatMap(([p, r]) => { const x = Object.values(r.did || {}).find(x => x && x.d === j.d.id && /^(write|fix)$/.test(x.kind) && !x.had); return x ? [{ p, r, by: x.by }] : []; });
+  if (!sent.length) return;
+  const by = sent[0].by, back = sent.filter(x => !active(x.r) && works(x.p)).map(x => x.p), gone = sent.filter(x => active(x.r)).map(x => x.p);
+  if (back.length && /^(fix|file|late|check)$/.test(j.kind) && j.ids.length === 1 && j.ids[0] === by) { j.ids = back; j.may = uniq([...j.may, ...back]); }
+  else if (gone.length && j.ids.includes(by)) { j.fors = gone; j.for = gone[0]; j.already = []; }
 }
-/** a step done for somebody away is written on their record, for the short list they get when they are back. Undo takes it off again. */
+/** a step done for somebody away is written on their record (on each one's, when two are away), for the short list they get when they are back. Undo takes it off again. */
 export function noted(j, e) {
-  const r = j.for && records()[j.for]; if (!r || !e) return e;
-  const p = j.for, key = `${j.d?.id || j.id}:${j.kind}`; (r.did ||= {})[key] = { by: db.me.id, bill: j.bill, kind: e.kind === 'change' ? 'change' : j.kind, d: j.d?.id || null, at: time.now() }; saveStore();
-  const back = e.back; if (back) e.back = async () => { await back(); delete records()[p]?.did?.[key]; saveStore(); };
+  const ps = e && j.for ? j.fors.filter(p => records()[p]) : []; if (!ps.length) return e;
+  const key = `${j.d?.id || j.id}:${j.kind}`, step = { by: db.me.id, bill: j.bill, kind: e.kind === 'change' ? 'change' : j.kind, d: j.d?.id || null, at: time.now(), had: j.already.includes(db.me.id) };
+  ps.forEach(p => { (records()[p].did ||= {})[key] = step; }); saveStore();
+  const back = e.back; if (back) e.back = async () => { await back(); ps.forEach(p => delete records()[p]?.did?.[key]); saveStore(); };
   return e;
 }
 /** -> how to take it back */

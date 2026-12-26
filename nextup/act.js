@@ -5,7 +5,7 @@ import { S as db, DB, DEMO, SESSION_YEAR, isLiveBill, heldFor } from '../staff6/
 import { isDecision } from '../staff6/model.js';
 import * as M from './m.js';
 import { can } from './can.js';
-import { noted } from './away.js';
+import { noted, claim, lapsed } from './away.js';
 import { ROW, POS, nameOfId, idOf, stands, missedTitle, heldNow, HELD } from './build.js';
 import { now, dayOf, date, dayT, ymd } from './time.js';
 import { store, saveStore, mine as own, saveMine } from './keep.js';
@@ -96,7 +96,7 @@ export async function notFiled(id) {
 export async function make(id) {
   const j = job(id), h = j.h; if (!DEMO) { await DB.reloadDrafts(j.b.id); if ((db.drafts[j.b.id] || []).some(d => d.committee === j.code && d.status !== 'cancelled' && (d.hearing_id === h.id || !isDecision(h)))) return { quiet: true, made: true, bill: j.bill, say: `The testimony for ${j.bill} is ready` }; }
   await DB.draftNow(h); if (!DEMO) { own().making = Object.assign(own().making || {}, { [h.id]: Date.now() }); saveMine(); return { quiet: true, making: true, bill: j.bill, say: 'The testimony is being started. It will be here in a few minutes' }; }
-  const d = db.drafts[j.b.id].at(-1); if (store.early[j.b.id]) { store.words[d.id] = store.early[j.b.id]; delete store.early[j.b.id]; } if (store.given[id]) store.given[d.id] = store.given[id]; else if (can.begin) store.begun[d.id] = { kind: 'write', by: meId() };
+  const d = db.drafts[j.b.id].at(-1); if (store.early[j.b.id]) { store.words[d.id] = store.early[j.b.id]; delete store.early[j.b.id]; } if (store.given[id]) store.given[d.id] = store.given[id]; else if (can.begin) store.begun[d.id] = { kind: 'write', by: meId(), ...claim(j, meId()) };
   saveStore(); return { quiet: true, made: true, job: d.id, bill: j.bill, say: `The testimony for ${j.bill} is ready` };
 }
 export const making = j => { const t = j && j.h && (own().making || {})[j.h.id]; return !!t && Date.now() - t < 20 * 60e3; };
@@ -171,7 +171,7 @@ export async function unfile(id) {
 }
 
 // ---------- whose it is ----------
-export async function begin(id) { const j = job(id); if (!can.begin || !holds(j) || j.for) return null; if (!DEMO) { const back = await handOn(j, meId()); return { bill: j.bill, on: `d:${j.d.id}`, say: `${j.bill} is with you now`, back }; } const was = store.begun[id] || null; store.begun[id] = { kind: j.kind, by: meId() }; saveStore(); return { bill: j.bill, on: `d:${j.d?.id || id}`, say: `${j.bill} is with you now`, back: async () => { if (was) store.begun[id] = was; else delete store.begun[id]; saveStore(); } }; }
+export async function begin(id) { const j = job(id); if (!can.begin || !holds(j)) return null; if (!DEMO) { const back = await handOn(j, meId()); return { bill: j.bill, on: `d:${j.d.id}`, say: `${j.bill} is with you now`, back }; } const was = store.begun[id] || null; store.begun[id] = { kind: j.kind, by: meId(), ...claim(j, meId()) }; saveStore(); return { bill: j.bill, on: `d:${j.d?.id || id}`, say: `${j.bill} is with you now`, back: async () => { if (was) store.begun[id] = was; else delete store.begun[id]; saveStore(); } }; }
 /** while others still read your letter: who files it when it comes back. Practice only (can.fileNext); on the real tracker it comes back to whoever sent it, who can then give it to somebody. */
 export async function fileNext(id, who) { if (!can.fileNext) return null; const j = job(id), k = 'next:' + j.d.id, was = store.given[k] || null, to = idOf(who); if (to === meId()) delete store.given[k]; else store.given[k] = { kind: 'file', to, by: meId() }; saveStore(); return { bill: j.bill, on: `d:${j.d.id}`, say: to === meId() ? `You file ${j.bill}` : `${who} files ${j.bill} when it is approved`, back: async () => { if (was) store.given[k] = was; else delete store.given[k]; saveStore(); } }; }
 /** can this job be handed over? On the real tracker approving is with whoever may approve, and testimony with no Google Doc yet goes with its bill. */
@@ -187,7 +187,7 @@ export async function take(id) {
   const o = own(); (o.cover = o.cover || {})[id] = j.kind; saveMine(); return { ...e, say: `${j.bill} is in your Next Up on this device. ${was} still ${/ or /.test(was) ? 'have' : 'has'} it too`, back: async () => { delete own().cover[id]; saveMine(); } };
 }
 /** who has this job by name, because they opened it first or were given it; null: whoever leads the bill */
-const hadBy = j => DEMO ? [store.given[j.id], store.begun[j.id]].filter(x => x?.kind === j.kind).map(x => x.to || x.by)[0] || null : j.d ? heldNow(j.d) : null;
+const hadBy = j => DEMO ? [store.given[j.id], store.begun[j.id]].filter(x => x?.kind === j.kind && !lapsed(x)).map(x => x.to || x.by)[0] || null : j.d ? heldNow(j.d) : null;
 /** Testimony you opened, or were given, and are not going to write: it goes back to everyone who leads the bill. Not once it was sent: then it is whoever sent it who fixes and files it. */
 export const canLetGo = j => holds(j) && /^(write|fix)$/.test(j.kind) && !j.d?.submitted_by && hadBy(j) === meId() && j.b.leadIds.some(x => x !== meId());
 export async function letGo(id) {

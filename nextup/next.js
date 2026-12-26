@@ -90,8 +90,8 @@ function acts(j, alone) {
   const second = j.kind === 'check' ? `<button type="button" class="btn second" ${does('notfiled', j.id)}>${esc(k.second)}</button>` : j.nodoc || (M.asking(j) && !M.chairsTo(j.b).length) || (k.out === 'letter' && !M.DEMO && !j.doc) ? '' : k.out ? `<button type="button" class="btn second" ${does('finish', j.id)}>${esc(k.second)}${line('tick')}</button>` : `<button type="button" class="btn second" ${does('nx-change', j.id)}>${esc(k.second)}</button>`;
   // The letter argues for a side we have left: it is opened first, and the step that sends it on is a quiet one.
   if (M.turned(j)) { const files = k.out === 'capitol', quiet = files ? `<button type="button" ${does('finish', j.id)}>${esc(k.second)}</button>` : `<button type="button" ${does('main', j.id)}>${esc(k.main)}</button>`;
-    return `<div class="acts">${KIT.reread(j)}${files ? KIT.main(j).replace('btn main', 'btn second') : second}</div><div class="soft">${quiet}${l}</div>${shared}`; }
-  return `<div class="acts">${KIT.main(j)}${second}</div>
+    return `<div class="acts">${KIT.reread(j)}${files ? KIT.main(j).replace('btn main', 'btn second') : second}</div>${AWAY.nobodySay(j)}<div class="soft">${quiet}${l}</div>${shared}`; }
+  return `<div class="acts">${KIT.main(j)}${second}</div>${AWAY.nobodySay(j)}
     ${soft}`;
 }
 

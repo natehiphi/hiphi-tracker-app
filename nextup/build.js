@@ -9,7 +9,7 @@ import { toT, toMs, dayT, now, dayOf, year, EOD, date, ymd, weekday, dayMonth, t
 import { store, mine as own } from './keep.js';
 import { notFiledLine, OLD } from './reach.js';
 import { can, ONE_APPROVAL_HOURS } from './can.js';
-import { cover } from './away.js';
+import { cover, lapsed } from './away.js';
 
 const HR = 3600e3, uniq = a => [...new Set(a)], lazy = (o, k, f) => Object.defineProperty(o, k, { configurable: true, enumerable: true, get() { const v = f(); Object.defineProperty(o, k, { value: v, writable: true, configurable: true, enumerable: true }); return v; } });
 export const spaced = n => String(n || '').replace(/^([A-Z]+)\s*0*(\d)/i, '$1 $2').toUpperCase();
@@ -202,7 +202,7 @@ function jobsOf(bills, hearings) {
     if (!who.length && !more.done && /^(write|fix|ask|vote)$/.test(kind) && !(!DEMO && can.give && heldNow(more.d))) { if (out.some(j => !j.done && j.kind === 'assign' && j.b === b)) return null; more = { ...more, forAsk: /^(ask|vote)$/.test(kind) ? kind : null }; kind = 'assign'; who = deciders(); }
     const j = Object.assign({ id: '', bill: b.number, b, kind, ids: who, team: null, cap: null, approved: null, comment: null, done: null, soon: false, behind: false, late: false }, more);
     if (!DEMO && !j.done && can.give && HELD.test(kind) && heldNow(j.d)) { j.ids = [heldNow(j.d)]; j.held = toT(j.d.held_at); }
-    if (!j.done && !j.held) { const g0 = store.given[j.id], g = g0 && g0.kind === kind ? g0 : store.given['next:' + j.id], s = store.begun[j.id]; if (can.give && g && (g.kind === kind || (g.kind === 'file' && kind === 'late'))) { j.ids = [g.to]; j.gave = nameOfId(g.by); } else if (can.begin && s && s.kind === kind) j.ids = [s.by];
+    if (!j.done && !j.held) { const g0 = store.given[j.id], g = g0 && g0.kind === kind ? g0 : store.given['next:' + j.id], s = store.begun[j.id]; if (can.give && g && (g.kind === kind || (g.kind === 'file' && kind === 'late'))) { j.ids = [g.to]; j.gave = nameOfId(g.by); } else if (can.begin && s && s.kind === kind && !lapsed(s)) { j.ids = [s.by]; j.claim = s; }
       // Taken on for a teammate: on the real tracker the database keeps it with them too, so it is with both, and every screen says so.
       // It holds through the steps that follow: a letter that is made gets its own id, and one to file can turn late. Approving stays with whoever may.
       else if (!DEMO && db.me && /^(write|fix|file|late|check|ask|vote)$/.test(kind) && (own().cover?.[j.id] || (j.h && own().cover?.['new-' + j.h.id])) && j.ids.length && !j.ids.includes(db.me.id)) { j.ids = [...j.ids, db.me.id]; j.cover = true; } }

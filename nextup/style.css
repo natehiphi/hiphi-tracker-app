@@ -193,6 +193,7 @@ main{display:grid;grid-template-rows:minmax(0,1fr);min-height:0}
 .nx-awayopen{align-self:flex-start;margin:0 0 20px}
 .nx-awaycancel{min-height:44px;background:none;border:0;padding:0;font:inherit;color:inherit;text-decoration:underline;cursor:pointer}
 .nx-awaysay{margin:4px 0 8px}
+.nx-nobody{margin:8px 0 0;font-weight:700}
 .nx-for{font-weight:700}
 /* in a list of many it is under the time, one short line; where the time runs along one line it follows it */
 #v-next-up .nx-row .by .nx-for{font-size:13px;line-height:17px}
