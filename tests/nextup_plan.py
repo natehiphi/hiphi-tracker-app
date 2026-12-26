@@ -47,11 +47,12 @@ def kept_font(route):
 _click, _dbl, _last = Locator.click, Locator.dblclick, {'t': 0, 'x': 0, 'y': 0, 'k': None, 'seen': True}
 def click(self, press=_click, **k):
     if k.get('trial') or k.get('force'): return press(self, **k)
-    _click(self, **{**k, 'trial': True})      # always first to where it will be pressed: measured before that, the next click was compared with a place nobody had pressed
-    try: x = self.evaluate("e => { const c = e.closest('[data-do]') || e, r = e.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2; return { x, y, k: [c.dataset.do, c.dataset.a, c.dataset.b, c.dataset.do ? '' : c.outerHTML].join('|'), seen: x > 0 && y > 0 && x < innerWidth && y < innerHeight, control: !!e.closest('[data-do],a[href],button,label,input[type=checkbox]') }; }", timeout=k.get('timeout', 4000))
+    self.hover(**{x: k[x] for x in ('position', 'timeout') if x in k})      # always first to where it will be pressed: measured before that, the next click was compared with a place nobody had pressed. Not a click with trial: the page hears that one, and took the real one for the second half of a double click
+    try: x = self.evaluate("e => { const c = e.closest('[data-do]') || e, r = e.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2; return { x, y, k: [c.dataset.do, c.dataset.a, c.dataset.b, c.dataset.do ? '' : c.outerHTML].join('|'), seen: x > 0 && y > 0 && x < innerWidth && y < innerHeight, control: !!e.closest('[data-do],a[href],button,label,input[type=checkbox]'), switch: c.matches('[aria-pressed],[aria-expanded]') }; }", timeout=k.get('timeout', 4000))
     except Exception: return press(self, **k)
     left = 1.3 - (time.time() - _last['t'])
     if left > 0 and x['k'] != _last['k'] and (not _last['seen'] or abs(x['x'] - _last['x']) < 60 and abs(x['y'] - _last['y']) < 60): self.page.wait_for_timeout(int(left * 1000))
+    if x['switch'] and x['k'] == _last['k'] and left > .75: self.page.wait_for_timeout(int((left - .75) * 1000))      # on, and off again, are two presses only half a second apart
     press(self, **k)
     if x['control']: _last.update(x, t=time.time())      # as the page counts: a click on plain text, a heading, does not end the hold
 Locator.click = click; Locator.dblclick = lambda self, **k: click(self, _dbl, **k); Page.click = lambda self, s, **k: self.locator(s).first.click(**k)
@@ -204,6 +205,28 @@ def months(p):
         b.press('[data-do=planmonth][data-a="-1"]', 250); ok(m() == 'April 2026' and b.pressed('G2'), f'{tag}: going back keeps the picks', m())
         b.press('[data-do=planmonth][data-a="1"]', 250); b.reload(); ok(m() == 'May 2026', f'{tag}: the month open last opens after a reload', m())
     b.done('months')
+
+@test
+def double_click(p):
+    """a double click on an idea picked it and took it out again (two testers of 26 December). What switches on and off counts it once, and a press of its own half a second later is one"""
+    b = B(p); on = lambda: b.pg.locator(f'{PK}[aria-pressed=true]').count(); PK = '#v-plan .pl-list .pl-pick'; mid = lambda q: (q['x'] + q['width'] / 2, q['y'] + q['height'] / 2)
+    for size in (PHONE, WIDE):
+        pg = b.open(size); tag = f'double click {size[0]}'; x = pg.locator(PK).first; x.scroll_into_view_if_needed(); at = mid(x.bounding_box())
+        # judged by the page's own clock: on a slow machine a press that is sent after 0.2 s may arrive after half a second, and is then a press of its own (GitHub, 26 December)
+        pg.evaluate("() => { window.__up = []; addEventListener('pointerup', e => __up.push(e.timeStamp), true); }")
+        for want, name in ((1, 'picked'), (0, 'taken out')):
+            for wait in (200, 200, 100, 100, 30, 30, 0, 0):      # closer together on a slow machine, until they arrive within half a second
+                was = on(); pg.mouse.click(*at); pg.wait_for_timeout(wait) if wait else None; pg.mouse.click(*at); pg.wait_for_timeout(900); gap = round(pg.evaluate('__up.at(-1) - __up.at(-2)')); now = on()
+                if gap < 480: break
+                if now != was: pg.mouse.click(*at); pg.wait_for_timeout(900)
+            ok(gap < 480 and was != want and now == want, f'{tag}: two presses that reach the page within half a second are one: {name}', [gap, was, now]); pg.wait_for_timeout(600)
+        for n in (1, 0, 1): pg.mouse.click(*at); pg.wait_for_timeout(650); ok(on() == n, f'{tag}: a press of its own a moment later counts', on())
+        x.focus(); pg.keyboard.press('Enter'); pg.keyboard.press('Enter'); pg.wait_for_timeout(300); ok(on() == 1, f'{tag}: the keyboard is two presses', on())
+        how = pg.locator('#v-plan .pl-list [data-do=planhow]').first; how.scroll_into_view_if_needed(); pg.mouse.dblclick(*mid(how.bounding_box()), delay=30); pg.wait_for_timeout(400); ok(pg.locator('#v-plan [data-do=planhow][aria-expanded=true]').count() == 1, f'{tag}: How to, double clicked, is open')
+        # words left in the box are replaced by what is typed next, and are there still when nothing is typed
+        b.press('#v-plan [data-do=planown]', 250); pg.keyboard.type('Garden workday'); b.press('#v-plan [data-do=planown]', 250); b.press('#v-plan [data-do=planown]', 250); ok(pg.input_value('#pl-own') == 'Garden workday' and pg.evaluate('getSelection().toString() || document.activeElement.value.slice(document.activeElement.selectionStart, document.activeElement.selectionEnd)') == 'Garden workday', f'{tag}: my own idea: the words are kept, and marked', pg.input_value('#pl-own'))
+        pg.keyboard.type('Garden workday'); ok(pg.input_value('#pl-own') == 'Garden workday', f'{tag}: typed again they stand there once', pg.input_value('#pl-own'))
+    b.done('double click')
 
 @test
 def finish(p):
