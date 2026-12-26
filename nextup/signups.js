@@ -117,8 +117,11 @@ const invitedTo = id => rows.filter(r => r.invited_id && !r.came_on && idNow(r.i
 const tell = (l, what) => { const on = l.filter(r => !r.removed_at); return on.length ? `${few(on)} ${on.length > 1 ? 'were' : 'was'} invited to ${what}: let them know` : ''; };
 /** An event goes to another day of its month: what to tell the coordinator, or '' */
 export const moved = (id, on) => { tie(); return tell(invitedTo(id).filter(r => r.invited_day !== on && (on >= today() || r.invited_day >= today())), 'the old day'); };
-/** An event went to another month, where it is a new date: its people go with it */
-export const follow = (from, to) => { const l = invitedTo(from), w = mine().signMoved ||= {}; w[from] = to; delete w[to]; saveMine(); l.forEach(r => save(r, { invited_id: to })); return tell(eventAt(to) ? l.filter(news) : l, 'the old day'); };
+/** An event went to another month, where it is a new date: its people go with it. Undo (back) takes it home, and them; but not whoever was waiting for that very day already, and was tied to it only because it came there: they
+ *  are with their own event again, as they were, unless something was marked on their card since */
+let joined = {};
+export const follow = (from, to, back) => { const home = r => { const j = back && joined[r.id]; return j && j.to === from && ['invited_on', 'invited_day', 'knows_off'].every(k => j[k] === r[k]) ? j.from : to; };
+  const l = invitedTo(from), w = mine().signMoved ||= {}; w[from] = to; delete w[to]; saveMine(); l.forEach(r => save(r, { invited_id: home(r) })); return tell(eventAt(to) ? l.filter(news) : l, 'the old day'); };
 /** An event is off its day: who was invited to it. Their card keeps what they were asked to, and nobody is asked whether they came before that day */
 export const offDay = id => { tie(); return tell(invitedTo(id).filter(r => !r.knows_off && r.invited_day >= today()), 'it'); };
 /** An event that was taken off and is written down again, on the day it had or on the day this person heard, is the same event to them */
@@ -128,7 +131,7 @@ const alive = (e, heard) => { if (!e || e.live) return e; const l = page.events(
  *  later, and the card said that the event was off. True when a card changed: a form that is open on it has to be drawn again */
 export const tie = () => rows.filter(r => r.invited_on && !r.came_on).filter(r => {
   if (r.invited_id === undefined) { const l = page.events().filter(d => asked(d) === r.invited_to), d = l.find(d => d.live) || l[0]; if (d) save(r, tiedTo(d, r.heard && dayIn({ ...r, invited_to: r.heard }))); return d; }
-  const e = eventOf(r), d = alive(e, r.invited_day); if (d !== e) save(r, { invited_id: d.id }); return d !== e;
+  const e = eventOf(r), d = alive(e, r.invited_day); if (d !== e) { joined[r.id] = { ...r, from: e.id, to: d.id }; save(r, { invited_id: d.id }); } return d !== e;
 }).length > 0;
 /** somebody was signed up on that day or since, there or at a place that is not said. null: not known yet */
 export const since = (on, title) => known !== S.me?.id ? null : live().some(r => r.signed_on >= on && (!r.met || r.met === title));
