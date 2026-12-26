@@ -692,7 +692,7 @@ def against(row, seen, who, r, front):
     def want(is_, should, what): bad.extend([] if bool(is_) == bool(should) else [f'{what}: {"there" if is_ else "not there"}'])
     want(any(who in s and ' know' in s for s in front), tells, 'the front page has to name them if the card does, and only then: named')
     if who == 'Cal':
-        want(tells, False, 'a reminder for somebody who said no'); want(next_ and f'{SAY[HEARD]}: not this time' in said, True, 'the no as it was said'); want(has('They did come'), now != 'off' and over(day), '"They did come"'); return bad
+        want(tells, False, 'a reminder for somebody who said no'); want(next_ and f'{SAY[HEARD]}: not this time' in said, True, 'the no as it was said'); want(has('They did come'), now != 'off' and over(day), '"They did come"'); want(f'It took place on {SAY[day]}.' in said, now != 'off' and over(day) and day != HEARD, 'the day it took place, before "They did come"'); return bad
     if now == 'off':      # the invitation has come to an end: nobody asks after it, there is nothing left to say no to, and it speaks of the day they had last heard of
         ended = who != 'Ann' or over(heard)
         want(SAY[heard] in said, True, 'the day they had heard of'); want(' off' in said, True, 'a word that it was called off'); want(came or asks, False, '"did they come?" of an event that is off')
@@ -704,7 +704,8 @@ def against(row, seen, who, r, front):
         return bad
     # it stands, on the day it had or on another one: a day that follows one that was off is a move to whoever had not heard "off". When both days are over it is asked, told or not: whoever forgot to press "They know now" would never be written down. And whoever was there can be written down from its day on, asked or not
     knows = who == 'Ben' and r['told'] or now == 'as it was'; late = over(day) and over(HEARD)
-    want(tells, not knows and not late, 'the reminder'); want(asks, over(day) if knows else late, '"did they come?" on the front page'); want(came, over(day), '"They came"'); return bad
+    want(tells, not knows and not late, 'the reminder'); want(asks, over(day) if knows else late, '"did they come?" on the front page'); want(came, over(day), '"They came"')
+    want(f'{who} was told {SAY[HEARD]}.' in said, not knows and day != HEARD, 'which day they were told, for as long as it is another one'); return bad
 
 @test
 def who_has_to_hear(p):
@@ -808,6 +809,16 @@ def new_day(p):
         # the front page leads to the one it names, who stands further down
         b.pg.evaluate("window.__nextup.APP.go('next-up')"); b.pg.wait_for_timeout(500); t = b.text('#v-next-up'); b.press('#v-next-up [data-do=signgo]', 900); at = b.pg.evaluate("document.activeElement.textContent.trim()"); ok('Let Dan know' in t and at == 'Dan Sample', f'{tag}: the front page leads to the one it names', [t[:160], at]); wide = b.pg.evaluate('document.documentElement.scrollWidth > innerWidth'); ok(not wide, f'{tag}: nothing is wider than the screen')
         b.card('Dan').locator('[data-do=signheard]').click(); b.pg.wait_for_timeout(350); ok('Dan Sample' in b.under('See if they came') and 'Invited to Talk with my street, Sat, April 18' in said('Dan'), f'{tag}: told, and invited like anybody else', said('Dan')); b.undo(); ok('Dan Sample' in b.under('Invite next') and 'It has a new day' in said('Dan'), f'{tag}: and Undo', said('Dan'))
+        # nobody told Ann of the first change either: the card goes on saying so when both days are over, and a no is not put on a day that never was
+        begin(); view('list'); b.press(add, 250); b.pg.fill('#pld-on', '2026-04-18'); b.press('#v-plan [data-do=plandatesave]', 400); b.pg.evaluate("window.__real ||= Date.now.bind(Date); Date.now = () => window.__real() + 34 * 864e5"); view('list'); view('people')
+        t = said('Ann'); ok('Sat, April 18. Ann was told Sat, April 11.' in t and 'know' not in t and 'They came' in t, f'{tag}: over, and never told: the card still says so', t); b.card('Ann').locator('[data-do=signnot]').click(); b.pg.wait_for_timeout(350)
+        t = said('Ann'); ok('Sat, April 11: not this time. It took place on Sat, April 18. They did come' in t, f'{tag}: not this time: and the day it really took place', t); b.card('Ann').locator('[data-do=signdid]').click(); b.pg.wait_for_timeout(350); ok(b.by('Ann Sample')['came_on'] == '2026-04-18' and 'Came to Talk with my street, Sat, April 18' in said('Ann'), f'{tag}: they did come, on that day', said('Ann'))
+        # off, told, and on again on the very same day: it is no old day
+        begin(); view('list'); b.press(add, 250); b.pg.fill('#pld-on', '2026-04-11'); b.press('#v-plan [data-do=plandatesave]', 400); t = foot(); ok('Dan thinks it is off: let them know' in t and 'old day' not in t and 'Ann' not in t, f'{tag}: the same day again: who thinks it is off', t)
+        # the idea is taken out of the plan, or the month is cleared: the line says who was invited, and Undo says only what it brought back
+        pick = lambda: b.pg.locator('#v-plan .pl-list .pl-row', has_text='Talk with my street').locator('.pl-pick'); view('list'); b.pg.wait_for_timeout(1300); pick().click(); b.pg.wait_for_timeout(400); t = foot(); ok('Taken out: Talk with my street. Ann was invited to it: let them know' in t, f'{tag}: taken out: who was invited', t); wide = b.pg.evaluate('document.documentElement.scrollWidth > innerWidth'); ok(not wide, f'{tag}: and it fits')
+        b.pg.evaluate("() => { window.__said = []; const { APP } = window.__nextup, s = APP.say; APP.say = x => { window.__said.push(x); s(x); }; }"); b.undo(); u = b.pg.evaluate("window.__said"); ok(any(x == 'Undone: Taken out: Talk with my street' for x in u) and pick().get_attribute('aria-pressed') == 'true', f'{tag}: Undo, without the names', u)
+        b.press('#v-plan [data-do=planclear]:visible', 500); t = foot(); ok('April is cleared. Ann was invited to something in it: let them know' in t, f'{tag}: the month cleared: who was invited', t); b.undo(); view('people'); ok('know' not in said('Ann'), f'{tag}: and back: nothing to tell Ann', said('Ann'))
     b.done('new day')
 
 @test

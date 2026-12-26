@@ -96,6 +96,8 @@ function todays() {
 export const lead = () => !bring ? '' : `<p class="pl-lead pld-bring" role="status">For <b>${dayName(bring)}</b>: tap an idea, or add your own. <button type="button" class="link" ${does('planbringx')}>Back to the calendar</button></p>`;
 /** plan.js says which pick was pressed or added. True when it was for a pressed day: it is on that day now, and the calendar is open there. One that is picked already is put on the day, and not taken out */
 export const chosen = pick => { const day = bring; if (!day || !pickOf(pick) || page.offline()) return false; bring = ''; mine().planView = 'cal'; saveMine(); onDay(pick, day); return true; };
+/** ideas have been taken out of a plan, and their events with them: who was invited to one, in words, or '' */
+export const outWith = (picks, what) => people?.offDay(rows.filter(d => picks.includes(d.pick_id) && !d.removed_at).map(d => d.id), what) || '';
 /** another device had made this pick first, and it is saved under that one's id: what was begun here goes on under it */
 export const renamed = (from, to) => { rows.forEach(d => { if (d.pick_id === from) d.pick_id = to; }); waiting.all().forEach(o => { if (o.row.pick_id === from) waiting.set(o.row.id, { ...o, row: { ...o.row, pick_id: to } }); }); const f = form(), [a, b] = [from, to].map(pick => key({ pick })), t = typed(a); if (t) { typed(b, t); typed(a, ''); } if (f?.pick === from) setForm({ ...f, pick: to }); };
 /** an own idea that was worded anew is a new pick: its dates go with it */
@@ -293,7 +295,7 @@ if (on) Object.assign(APP.verbs, {
     steps.push(moved.e = e); if (APP.view === 'plan' && mineStill) { go(to); look(r); } APP.undoLine(e); APP.say(APP.phone.matches ? e.say : `${e.say}. To undo, press ${/Mac/.test(navigator.platform) ? 'Command' : 'Control'} Z`);
   },
   plandateremove: () => { if (moving && form() && sending(form())) return;
-    const f = form(), r = f?.id && rows.find(x => x.id === f.id); if (!r || page.offline()) return; typed(key(f), ''); setForm(null); newer(); save(r, { removed_at: new Date().toISOString() }).catch(tell); const told = people?.offDay(r.id);
+    const f = form(), r = f?.id && rows.find(x => x.id === f.id); if (!r || page.offline()) return; typed(key(f), ''); setForm(null); newer(); save(r, { removed_at: new Date().toISOString() }).catch(tell); const told = people?.offDay([r.id]);
     const e = M.commit({ kind: 'plan', say: `It’s off that day, and still in your plan${told ? `. ${told}` : ''}`, on: `plandate:${r.id}`, back: async () => { await save(r, { removed_at: null }); e.say = 'taking it off that day'; setTimeout(() => focus(sel('plandate', r.pick_id, r.id)), 30); } });
     steps.push(e); APP.undoLine(e); APP.say(APP.phone.matches ? e.say : `${e.say}. To undo, press ${/Mac/.test(navigator.platform) ? 'Command' : 'Control'} Z`); page.show(); focus(sel('plandate', f.pick), sel('planday', r.on));
   },
