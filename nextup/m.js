@@ -1,6 +1,6 @@
 // Next Up: what the app knows, with no drawing in it. The screens ask M what to show; what a person can do is in act.js.
 // The questions are the prototype's (backend docs/requests/R-436/proto/model.js); the answers come from the real rows (build.js), on the real clock.
-import { S as db, DB, DEMO, advocate, heldFor } from '../staff6/data.js';
+import { S as db, DB, DEMO, advocate, heldFor, askerOf } from '../staff6/data.js';
 import { approves, isAskNote, whenAt, filerOf, isDecision as isDecisionRow, draftHearing, carryIdle, introYear } from '../staff6/model.js';
 import { soon } from './soon.js';
 import * as time from './time.js';
@@ -437,7 +437,7 @@ const closeBy = j => `the Capitol’s deadline ${!lateForOne(j.d) ? 'was close w
 /** why this testimony may be filed without the second look a bill's first one gets. '' when it had both, or needed only one */
 export const oneSays = j => j && j.one && j.d && !j.done && /^(file|late)$/.test(j.kind) ? `One approval is enough, because ${closeBy(j)}` : '';
 /** the first testimony on a bill needs a second look after this approval (migration 212): said before the press, or two that look alike go different ways and nobody knows why (R-440) */
-export const lookedAfter = j => { if (j.kind !== 'approve' || !j.d || (db.drafts?.[j.b.id] || []).some(x => x.id !== j.d.id && sparesSecond(x))) return ''; if (lateForOne(j.d) && j.d.submitted_by !== meId()) return `The first testimony on this bill. Your approval is enough, because ${closeBy(j)}`; const l = seconds({ ...j.d, status: 'second_review', approved_by: meId() }).map(nameOfId).filter(p => p && p !== me() && p !== nameOfId(j.d.submitted_by)); return l.length ? `The first testimony on this bill: ${list(l, 'or')} looks at it after you` : ''; };
+export const lookedAfter = j => { if (j.kind !== 'approve' || !j.d || (db.drafts?.[j.b.id] || []).some(x => x.id !== j.d.id && sparesSecond(x))) return ''; if (askerOf(j.d) === meId()) return 'You asked for a change, so your approval finishes it'; if (lateForOne(j.d) && j.d.submitted_by !== meId()) return `The first testimony on this bill. Your approval is enough, because ${closeBy(j)}`; const l = seconds({ ...j.d, status: 'second_review', approved_by: meId() }).map(nameOfId).filter(p => p && p !== me() && p !== nameOfId(j.d.submitted_by)); return l.length ? `The first testimony on this bill: ${list(l, 'or')} looks at it after you` : ''; };
 export { holidayOf };
 /** our own time where it moved off a weekend or a holiday: 'Friday, because Monday is a holiday'. And where it had passed already when the hearing was posted: that nobody is late. */
 export const movedSays = j => { const full = t => longDay(t).split(',')[0];

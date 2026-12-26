@@ -3150,15 +3150,26 @@ export function lateForOne(d) {
 export const oneIsEnough = d => d?.status === 'second_review' && (d.approved_by || null) !== (d.submitted_by || null) && lateForOne(d);
 /** does this testimony, already approved, spare the bill's next one the second look? Not when it went with one approval because it was late */
 export const sparesSecond = x => (['approved', 'filed'].includes(x.status) && !(oneFrom() != null && x.first_for_bill)) || !!x.second_approved_at;
+// R-440 (Nate, 26 Dec 2026: "Asker finishes the fix"): whoever sent testimony back for a change gets the fixed version, and their one approval finishes it, with no
+// second look on top. Practice only so far: the real database keeps no name for who asked (docs/requests/R-440/sql/06_asker_finishes.sql, backend, a draft). Only Next Up turns it on.
+let asking = () => false;
+export const setAskerFinishes = f => { asking = f; };
+/** who asked for the change this testimony answers, when their approval finishes it: still on the team, still somebody who can approve, and never whoever sent the fixed version */
+export function askerOf(d) {
+  if (!asking() || !d?.asked_by || d.asked_by === d.submitted_by) return null;
+  const a = (S.advocates || []).find(x => x.id === d.asked_by); return a && a.is_active !== false && (a.can_approve || a.is_admin || a.is_reviewer) ? a.id : null;
+}
 // Simple: the New bills instructions show on the first visit, then fold into a "How this works" link.
 export function demoTransition(d, action, note, url) {
   const me = S.me, now = new Date().toISOString();
   const bad = m => { throw new Error(m); };
   if (action === 'submit') Object.assign(d, { status: 'review', submitted_by: me.id, submitted_at: now, review_note: null });
   else if (action === 'approve' && d.status === 'review') {
-    firstStep(d, me, bad);
+    const asked = askerOf(d) === me.id;      // they were allowed to ask, so they are allowed to say it is done
+    if (!asked) firstStep(d, me, bad);
     const first = !Object.values(S.drafts).flat().some(x => x.bill_id === d.bill_id && x.id !== d.id && sparesSecond(x));
-    Object.assign(d, { status: first && !(lateForOne(d) && d.submitted_by !== me.id) ? 'second_review' : 'approved', approved_by: me.id, approved_at: now, first_for_bill: first });
+    // Asked for at the second look: this press is that look, so the bill's next testimony is spared it too.
+    Object.assign(d, { status: first && !asked && !(lateForOne(d) && d.submitted_by !== me.id) ? 'second_review' : 'approved', approved_by: me.id, approved_at: now, first_for_bill: first && !(asked && d.asked_second) });
   } else if (action === 'approve' && d.status === 'second_review') {
     if (!me.is_reviewer) bad('The second approval is by a reviewer (Jess or Jaylen)');
     if (d.approved_by === me.id) bad('The second approval has to come from someone other than the first');
@@ -3166,6 +3177,7 @@ export function demoTransition(d, action, note, url) {
   } else if (action === 'request_changes') {
     if (d.status === 'review') firstStep(d, me, bad, true);
     else if (d.status === 'second_review' && !me.is_reviewer) bad('Only a reviewer can act on a draft in second review');
+    if (asking()) Object.assign(d, { asked_by: me.id, asked_second: d.status === 'second_review' });
     Object.assign(d, { status: 'draft', review_note: note || null });
   }
   else if (action === 'withdraw') d.status = 'draft';

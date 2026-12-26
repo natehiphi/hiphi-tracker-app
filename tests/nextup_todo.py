@@ -157,6 +157,37 @@ def late(p, who, how, size=LAPTOP, at=''):
 ROW = "async id => { const { S } = await import('/staff6/data.js'), d = Object.values(S.drafts).flat().find(d => d.id === id), n = x => S.advocates.find(a => a.id === x)?.initials || null; return [d.status, n(d.approved_by), n(d.second_approved_by), n(d.filed_by)]; }"
 def kinds_of(t, p='M.me()'): return t.js(f"return M.mine({p}).flatMap(j => [j, ...(j.more||[])]).filter(j => j.id === '{t.id}').map(j => j.kind)")
 
+def as_(t, who):
+    """the same tab, somebody else: what was done stays"""
+    t.pg.goto(f'{BASE}/nextup.html?demo=1&as={who}', wait_until='load', timeout=30000); t.pg.wait_for_function("document.documentElement.dataset.ready === '1'", timeout=30000); t.pg.wait_for_timeout(900)
+PICK_ONE = """async () => { const { S } = await import('/staff6/data.js'), M = window.__nextup.M, j = M.state().jobs.find(j => j.bill === 'HB 1573' && j.d && !j.done);
+    Object.assign(j.d, { status: 'review', approved_by: null, approved_at: null, first_for_bill: null }); S.drafts[j.d.bill_id] = [j.d];      // waiting for its first approval, two days ahead: the bill's first testimony, which otherwise needs two looks
+    return [j.id, S.advocates.find(a => a.id === j.d.submitted_by).initials]; }"""
+ACT = "async a => { const A = await import('/nextup/act.js'); await window.__nextup.APP.change(() => A[a[0]](...a.slice(1))); }"
+def asked_back(p, second=False):
+    """Kris (or, at the second look, Jaylen) sends it back; the writer sends the fixed version. -> the page as the writer, and who wrote it"""
+    t = Practice(p, 'KR'); t.id, w = t.pg.evaluate(PICK_ONE)
+    if second: t.pg.evaluate(ACT, ['finish', t.id]); t.pg.wait_for_timeout(600); as_(t, 'JN')
+    t.pg.evaluate(ACT, ['askChange', t.id, None, 'Add how many students this is.']); t.pg.wait_for_timeout(600); as_(t, w); return t, w
+
+@test
+def asker_finishes(p):
+    """R-440 (Nate, 26 Dec): the fixed version goes to whoever asked for the change, and their one Approve finishes it, with no second look on top"""
+    for second, who, other in ((False, 'KR', 'JN'), (True, 'JN', 'KR')):
+        t, w = asked_back(p, second); name = {'KR': 'Kris', 'JN': 'Jaylen'}[who]
+        to = t.js(f"return M.approver(M.state().jobs.find(j => j.id === '{t.id}'))"); ok(to == name, f'{who} asked: it is sent back to {name}', to)
+        t.pg.evaluate(ACT, ['finish', t.id]); t.pg.wait_for_timeout(600); as_(t, who); ok(kinds_of(t) == ['approve'], f'{who} asked: it is on their list to approve', kinds_of(t))
+        ok(kinds_of(t, "'%s'" % {'KR': 'Kris', 'JN': 'Jaylen'}[other]) == [], f'{who} asked: and on nobody else’s', kinds_of(t, "'%s'" % {'KR': 'Kris', 'JN': 'Jaylen'}[other]))
+        t.go('next-up', t.id); s = t.text('#v-next-up .open'); ok('You asked for a change, so your approval finishes it' in s and 'looks at it after you' not in s, f'{who} asked: before the press it says so', s[:500])
+        t.press('#v-next-up .open [data-do=main]', 1500); r = t.pg.evaluate(ROW, t.id); ok(r[0] == 'approved' and r[1] == who, f'{who} asked: one press, and it is ready to file', r)
+        t.done(f'asker finishes, {who}')
+
+@test
+def asker_does_not_come(p):
+    """whoever else may approve can still do it, the usual way: the first testimony on a bill still gets its second look"""
+    t, w = asked_back(p, True); t.pg.evaluate(ACT, ['finish', t.id]); t.pg.wait_for_timeout(600); as_(t, 'KR'); t.pg.evaluate(ACT, ['finish', t.id]); t.pg.wait_for_timeout(600); r = t.pg.evaluate(ROW, t.id)
+    ok(r[:2] == ['second_review', 'KR'], 'Kris approves it while Jaylen is out: the usual two looks', r); t.done('asker does not come')
+
 @test
 def one_approval_given(p):
     """approved within the hours: it goes straight to whoever files it, Jaylen and Jess are not asked, and the page says why before and after the press"""
@@ -419,7 +450,7 @@ def new_bills_say_when(p):
     was = RPC['triage_queue']; i = str(uuid.uuid4())
     try:
         RPC['triage_queue'] = lambda body, rec: [{'id': i, 'bill_number': 'HB9001', 'chamber': 'house', 'title': 'RELATING TO HEALTH.', 'description': 'Health.', 'introduced_at': None, 'companions': [], 'matches': ['health'], 'lookalike': None}]
-        def setup(rec): quiet(rec); rec.data['session_calendar'] = [c for c in rec.data['session_calendar'] if c['session_year'] != 2027]; hearing(rec, {'id': i}, days=2)
+        def setup(rec): quiet(rec); rec.me['can_approve'] = True; rec.data['session_calendar'] = [c for c in rec.data['session_calendar'] if c['session_year'] != 2027]; hearing(rec, {'id': i}, days=2)      # it matches no issue's lead: the approver's to sort (R-440)
         t = Page(p, setup=setup, on=datetime.datetime(2026, 3, 16, 19, 0)); rec_h = t.rec.data['hearings'][-1]; rec_h['scheduled_at'] = '2026-03-18T19:00:00Z'; t.pg.reload(); t.pg.wait_for_function("document.documentElement.dataset.ready === '1'"); t.pg.wait_for_timeout(1800); s = t.text('#v-next-up .foot'); ok('1 new bill to sort' in s and 'first hearing Wed 18 March' in s, 'the date of the first hearing stands beside them', s); t.done('new bills')
     finally: RPC['triage_queue'] = was
 

@@ -15,6 +15,7 @@ export const can = {
   early: DEMO,      // the next committee's letter is begun before there is a hearing. Off: the screen says when it starts
   notes: true,      // a note is corrected at any time by whoever wrote it, and says so, with who of us was in the talk (216). Off: for ten minutes, and the talk was the writer's
   promised: true,   // the day a chair named for the hearing they promised (legislator_notes.promised_on, 217). Off: it stands in the note's words
+  askerFinishes: DEMO,   // whoever asked for a change gets the fixed version, and their Approve finishes it, with no second look on top (Nate, 26 Dec 2026). Off: the tracker keeps no name for who asked; needs sql/06_asker_finishes.sql (R-440, a draft) and the app's part of it
   recall: DEMO,     // a letter sent back can be taken back. Off: the writer was told at once, and the line says so
   onlyMine: true,   // "only bills I lead" for alerts (advocates.alerts_for, 215)
   reviewersStandIn: true,   // the approver's own testimony goes to the second lookers from the start (R-439; on the real tracker since 24 Dec 2026, migration 212, Nate's yes). Off: to an admin, until six hours before the deadline

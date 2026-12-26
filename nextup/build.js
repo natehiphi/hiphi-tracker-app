@@ -2,7 +2,7 @@
 // bills, hearings, jobs, committees, legislators. Nothing here is kept: it is worked out again after every load, look and change.
 //   A bill is keyed by its number, "HB 2121", and one from an earlier session by its number and year, "HB 2121 of 2026": numbers start again every session.
 //   A job is one thing one of us has to do next. It is worked out from the letter's own row, the hearing, our position and what the chair was asked.
-import { S as db, DEMO, SESSION_YEAR, SESSION_OVER, DEADLINES, DEADLINE_ROWS, setOneApproval, lateForOne, oneIsEnough, sparesSecond } from '../staff6/data.js';
+import { S as db, DEMO, SESSION_YEAR, SESSION_OVER, DEADLINES, DEADLINE_ROWS, setOneApproval, setAskerFinishes, askerOf, lateForOne, oneIsEnough, sparesSecond } from '../staff6/data.js';
 import { stopOf, diedish, draftHearing, canFirstApprove, canSecondApprove, filerOf, chairAskOf, askBy, isDecision, legNotesAll, codesOf, legsForSponsors, roomName, companionsOf } from '../staff6/model.js';
 import { stoppedAt, pathwayStops, hearingStream, isResolution } from '../stops.js';
 import { toT, toMs, dayT, now, dayOf, year, EOD, date, ymd, weekday, dayMonth, time, offDay, holidayOf } from './time.js';
@@ -181,9 +181,16 @@ export const HELD = /^(write|fix|file|late|check)$/;
 const touched = d => !!d.held_at && !!d.updated_at && Math.abs(new Date(d.updated_at) - new Date(d.held_at)) < 5000;
 const signOff = () => (db.advocates || []).filter(a => a.is_active !== false);
 /** who could approve this letter now, by id; who could give the second look */
-export const approvers = (d, h) => signOff().filter(a => canFirstApprove(a, d, h)).map(a => a.id), seconds = d => signOff().filter(a => canSecondApprove(a, d)).map(a => a.id);
+// Whoever asked for the change may always finish it (askerOf, staff6/data.js), a second looker too.
+setAskerFinishes(() => can.askerFinishes);
+export const approvers = (d, h) => signOff().filter(a => a.id === askerOf(d) || canFirstApprove(a, d, h)).map(a => a.id), seconds = d => signOff().filter(a => canSecondApprove(a, d)).map(a => a.id);
 /** whose list testimony goes to when it is sent for approval: whoever approves, never the writer; near its deadline (near) the second lookers' too. The Send button names these people. */
 export function reads(d, h, near) {
+  // A fixed version goes to whoever asked for the change, and to nobody else's list; near its deadline it is on the usual lists too, in case they do not come.
+  const back = askerOf(d); if (back) return near ? uniq([back, ...usual(d, h, near)]) : [back];
+  return usual(d, h, near);
+}
+function usual(d, h, near) {
   const not = a => a.id !== d.submitted_by, pick = f => signOff().filter(a => f(a) && not(a)).map(a => a.id), rev = pick(a => a.is_reviewer), l = uniq([...pick(a => a.can_approve), ...(near ? rev : [])]);
   if (l.length) return l; const stand = can.reviewersStandIn && rev.length ? rev : pick(a => a.is_admin); return stand.length ? stand : approvers(d, h);
 }
