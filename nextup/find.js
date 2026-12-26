@@ -41,9 +41,9 @@ export function search(q, opt = {}) {
   const words = s.split(/\s+/).filter(w => !/^(the|a|an|for|of|to|is|in|bill|bills|on|with|and|my|from)$/.test(w)); if (!words.length) return [];
   const has = t => words.every(w => t.includes(w)), hit = text => has(plain(text)), out = [], me = M.me(), bills = M.bills();
   // What is due, and what is on in a room or on a day: asked the way people ask it.
-  const on = { today: 0, tomorrow: 1 }[(s.match(/\b(today|tomorrow)\b/) || [])[1]], isDue = /\b(due|deadlines?|do)\b/.test(s) && (on != null || /\b(week|next|now)\b/.test(s)), room = (s.match(/\broom\s*(\d+)/) || s.match(/^(\d{3})$/) || [])[1];
+  const on = { today: 0, tomorrow: 1 }[(s.match(/\b(today|tomorrow)\b/) || [])[1]], off = /cancel|\bcalled? off\b/.test(s), isDue = /\b(due|deadlines?|do)\b/.test(s) && (on != null || /\b(week|next|now)\b/.test(s)), room = (s.match(/\broom\s*(\d+)/) || s.match(/^(\d{3})$/) || [])[1];
   if (isDue) M.mine(me).filter(j => on == null ? M.dayOf(M.due(j).t) < 5 : on ? M.dayOf(M.due(j).t) === 1 : M.isToday(j)).forEach(j => out.push({ type: 'job', id: j.id, bill: j.bill, title: M.kind(j).title, sub: `${M.nameOf(j.bill)}, ${j.bill}` }));
-  if (room || (/\bhearings?\b/.test(s) && on != null) || /\b(moved|cancel\w*)\b/.test(s)) M.state().hearings.filter(h => h.at > M.now() && (room ? h.room === room || String(+h.room) === room : /cancel/.test(s) ? h.cancelled : /moved/.test(s) ? h.was : !h.cancelled && M.dayOf(h.at) === on)).sort((a, b) => !!a.cancelled - !!b.cancelled || a.at - b.at)
+  if (room || (/\bhearings?\b/.test(s) && on != null) || off || /\bmoved\b/.test(s)) M.state().hearings.filter(h => h.at > M.now() - (off ? 72 : 0) && (room ? h.room === room || String(+h.room) === room : off ? h.cancelled && !M.stillOn(h) : /moved/.test(s) ? h.was : !h.cancelled && M.dayOf(h.at) === on)).sort((a, b) => !!a.cancelled - !!b.cancelled || a.at - b.at)
     .forEach(h => out.push({ type: 'hearing', id: h.id, title: `${h.cancelled ? 'Cancelled, ' : ''}${M.when(h.at)}, ${M.roomSay(h)}`, sub: h.bills.map(n => `${M.nameOf(n)}, ${n}`).join('; '), more: M.stopName(h.by) }));
   if (out.length && (isDue || room)) return out;
   // Do it: "lead HB 2121", "follow HB 2121", "give HB 2121 to" somebody. Only what the tracker can really do.
@@ -95,8 +95,9 @@ export function search(q, opt = {}) {
   // A panel under More whose name was typed comes before the many bills that only mention the word.
   APP.under.filter(x => x.may() && hit(x.name + ' ' + x.words)).forEach(x => out[hit(x.name) ? 'unshift' : 'push'](placeRow([x.id, x.name, x.say])));
   PLACES.forEach(p => { if (hit(p[1] + ' ' + p[3]) && !out.some(x => x.type === 'place' && x.id === p[0])) out.push(placeRow(p)); });
-  // "how do I file": the steps, first.
-  const ways = words.filter(w => !/^(how|do|i|can|does|you|we|it|a|an|the|my|our|something)$/.test(w)); if ((/^how\b/.test(s) || !out.length) && ways.length) (APP.hows || []).forEach(([k, t, w]) => { if (ways.every(x => plain(`${t} ${w}`).includes(x.replace(/(ing|s)$/, '')))) out.unshift({ type: 'how', id: 'how:' + k, title: t, sub: 'How to' }); });
+  // "how do I file": the steps, first. Two words or more that are all in one of them, "ask chair": beside the other answers, second, so that Return still opens what it opened (R-440: new people did not find Help).
+  const ways = words.filter(w => !/^(how|do|i|can|does|you|we|it|a|an|the|my|our|something)$/.test(w)), how = /^how\b/.test(s) || !out.length, topics = !ways.length || !how && ways.length < 2 ? [] : (APP.hows || []).filter(([, t, w]) => ways.every(x => plain(`${t} ${w}`).includes(x.replace(/(ing|s)$/, '')))).map(([k, t]) => ({ type: 'how', id: 'how:' + k, title: t, sub: 'How to' }));
+  if (how) out.unshift(...topics); else out.splice(1, 0, ...topics.slice(0, 2));
   (APP.words || []).forEach(w => { if (hit(w[0]) || (words.length === 1 && plain(w[0]).startsWith(s))) out.push({ type: 'word', id: w[0], title: w[0], sub: w[1], more: w[2] }); });
   return out;
 }

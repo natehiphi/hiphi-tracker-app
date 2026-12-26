@@ -176,6 +176,16 @@ def search(p):
         ok(not errs, f'search {w}: no script error', errs[:3]); pg.context.close()
     b.close()
 
+# New people did not find Help, and "called off" found nothing (R-440): a topic of Help stands beside the other answers, and Return still opens the first.
+def find_help(p):
+    b = p.chromium.launch(); pg, errs = practice(b, 'PT', 1280, 800); ask = lambda q: pg.evaluate("async q => (await import('/nextup/find.js')).search(q).map(r => [r.type, r.title])", q)
+    a = ask('ask chair'); ok(a[1:2] == [['how', 'Ask a chair for a hearing']] and a[0][0] == 'job', 'search: "ask chair" has the job first and the help second', a[:3])
+    a = ask('how do i file'); ok(a[:1] == [['how', 'Write testimony and get it filed']], 'search: "how do I file" begins with writing and filing', a[:3])
+    a = ask('HB 1611'); ok(a[0][0] == 'bill' and not any(x[0] == 'how' for x in a), 'search: a bill number brings no help', a[:3])
+    n = pg.evaluate("() => { const M = window.__nextup.M, h = M.hearings().find(h => h.at > M.now() + 24 && h.bills.length); h.cancelled = true; return h.bills[0]; }")
+    for q in ('called off', 'cancelled'): a = ask(q); ok(len(a) > 0 and a[0][0] == 'hearing' and a[0][1].startswith('Cancelled'), f'search: "{q}" finds the hearing that was called off ({n})', a[:3])
+    ok(not errs, 'search: no script error', errs[:3]); b.close()
+
 # A bill's own words stay as the Legislature wrote them.
 THEIRS = lambda t: re.sub(r'warning letters', '', t)
 def words(p):
@@ -407,7 +417,7 @@ def week1s(p):
         if SHOTS: pg.screenshot(path=f'{SHOTS}/week1s-{w}.png', full_page=True)
         ok(not errs, f'week1s {w}: no script error', errs[:3]); b.close()
 
-T = {f.__name__: f for f in [counts, opens, done, real, empty, search, words, week1, week1h, week1p, week1r, week1s, margin]}
+T = {f.__name__: f for f in [counts, opens, done, real, empty, search, words, week1, week1h, week1p, week1r, week1s, margin, find_help]}
 if __name__ == '__main__':
     with sync_playwright() as p:
         for k, f in T.items():
