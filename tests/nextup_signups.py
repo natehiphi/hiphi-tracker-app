@@ -676,6 +676,7 @@ CHANGED = {
     'off, a new day, and a second one': (['off', 'add 2026-04-18', 'add 2026-04-25'], 'new day', '2026-04-18'),
     'two days off, then one new': (['add 2026-04-25', 'off', 'off', 'add 2026-04-18'], 'new day', '2026-04-18'),
     'off, a new day, and that off': (['off', 'add 2026-04-18', 'off'], 'off', None),
+    'off, and the same idea anew in the plan for May': (['off', 'anew 2026-05-09'], 'off', '2026-05-09'),      # another event: nobody from the first one is asked about it
     'off, with a second day all the time': (['add 2026-04-25', 'off', 'add 2026-04-18'], 'off', None),
 }
 OFF = ('off', 'out', 'clear')
@@ -716,6 +717,7 @@ def who_has_to_hear(p):
         k, _, on = step.partition(' '); pg = b.pg
         if k == 'tell': [knows(w) for w in ('Ann', 'Ben', 'Dan')]; return
         if k == 'aloha': pg.evaluate(f"async () => {{ {KEEP} await k.signups.save({{ id: 'aaaaaaaa-0000-4000-8000-000000000019', removed_at: null }}, {{ name: 'Eve Sample', phone: '+18085550109', email: '', zip: '', met: '', signed_on: '2026-03-15', ok_call: true, ok_text: true, ok_email: false, welcomed_on: '', invited_on: '', invited_id: '', invited_day: '', knows_off: false, invited_to: '', missed_on: '', missed_id: '', missed_to: '', missed_early: false, came_on: '', note: '' }}); }}"); b.reload(False); return
+        if k == 'anew': pg.evaluate(f"async on => {{ {KEEP} const pick = 'aaaaaaaa-0000-4000-8000-000000000003'; await k.plans.save({{ id: pick, month: '2026-05-01', idea_id: null, own_title: 'Talk with my street', own_stage: 'g', own_builds: 'leaders', removed_at: null }}, {{ amount: '' }}); await k.dates.save({{ id: 'aaaaaaaa-0000-4000-8000-000000000004', pick_id: pick, removed_at: null }}, {{ on, from: '', to: '', place: '' }}); }}", on); b.reload(False); return
         view('list')
         if k == 'unsaved': pg.evaluate(f"async d1 => {{ {KEEP} for (const r of await k.signups.read('2026-03-16')) if (r.invited_id && !r.removed_at) await k.signups.save(r, {{ invited_id: d1 }}); }}", D1); b.reload(False); return
         if k in ('out', 'again'): mine().click(); pg.wait_for_timeout(500); return      # picked again, it has its old day again by itself
