@@ -194,8 +194,10 @@ APP.undo = async n => {
 
 // An Undo that can be seen never does nothing. Pressed while the page still rests, it waits for the rest to end. Only a second press on the
 // same spot is left out: it belongs to the press before it, and must not take back what that one has just done.
-let last = { t: -1e9, x: 0, y: 0, undo: false }, later = 0;
-const repeated = (ev, el) => { const t = performance.now(), near = Math.hypot(ev.clientX - last.x, ev.clientY - last.y) < 40, r = ev.detail > 1 || near && (t - last.t < 400 || last.undo); last = { t, x: ev.clientX, y: ev.clientY, undo: el.dataset.do === 'undo' }; return r; };
+let last = { t: -1e9, x: 0, y: 0, undo: false, on: '' }, later = 0;
+const repeated = (ev, el) => { const t = performance.now(), near = Math.hypot(ev.clientX - last.x, ev.clientY - last.y) < 40, r = ev.detail > 1 || near && (t - last.t < 400 || last.undo); last = { t, x: ev.clientX, y: ev.clientY, undo: el.dataset.do === 'undo', on: el.dataset.do }; return r; };
+// "Next" brings another testimony under the hand. A second press on the same spot, before anybody could have read it, does not file, send or approve it.
+const unseen = (ev, el) => ev.detail > 0 && /^nx-(next|open)$/.test(last.on) && performance.now() - last.t < 1500 && Math.hypot(ev.clientX - last.x, ev.clientY - last.y) < 40 && /^(finish|main|notfiled|notnow|give)$/.test(el.dataset.do);
 const undoSoon = (n, el) => { clearTimeout(later); el.setAttribute('aria-busy', 'true'); const go = () => { const left = busyUntil - performance.now(); if (left > 0 || acting) { later = setTimeout(go, Math.max(left, 60)); return; } el.removeAttribute('aria-busy'); if (M.logOf().some(x => x.n === +n)) APP.undo(n); }; go(); };
 
 // ---------- the verbs every screen uses ----------
@@ -227,6 +229,7 @@ Object.assign(verbs, {
 });
 document.addEventListener('click', ev => {
   const el = ev.target.closest('[data-do]'); if (ev.target.id === 'veil') return APP.close(); if (!el) return;
+  if (unseen(ev, el)) { ev.preventDefault(); if (performance.now() - last.t > 700) line('This page just changed. Nothing was pressed', { bad: true }); return; }
   const twice = repeated(ev, el), rests = performance.now() < busyUntil; if (rests && !acting && !twice && el.dataset.do === 'undo') return undoSoon(el.dataset.a, el);
   if ((acting && el.dataset.do !== 'reload') || rests) { if (el.tagName === 'A') ev.preventDefault(); return; } const f = verbs[el.dataset.do]; if (!f) { console.error('Nothing answers data-do="' + el.dataset.do + '"'); return; }
   if (el.tagName === 'A' && el.target !== '_blank') ev.preventDefault(); f(el.dataset.a, el.dataset.b, el, ev);

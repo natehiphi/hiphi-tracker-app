@@ -104,6 +104,43 @@ def early_undo(p):
     t = Page(p, setup=setup); file(t); t.pg.wait_for_timeout(1200); t.pg.evaluate("window.__nextup.APP.go('next-up', window.__nextup.M.nextUp()[0].id)"); t.pg.wait_for_timeout(900); file(t); t.pg.wait_for_timeout(200); xy = seen(t); t.pg.mouse.click(*xy); t.pg.wait_for_timeout(450); t.pg.mouse.click(*xy); t.pg.wait_for_timeout(1700); ok(calls(t) == ['file', 'file', 'unfile'], 'early undo: pressed twice, it takes back one thing', calls(t)); t.done('early undo')
 
 @test
+def late_second_press(p):
+    """a second press where the last one was never acts on another testimony, however late it comes: testimony was marked as filed that never went in (R-438)"""
+    under = "([x,y])=>{const e=document.elementFromPoint(x,y),b=e&&e.closest('[data-do],a[href]');return b?b.dataset.do||b.href:''}"
+    def two(kind):
+        def f(rec):
+            quiet(rec); signs(rec); rec.me.update(is_reviewer=True); me, kr, kv = rec.me['id'], by(rec, 'KR')['id'], by(rec, 'KV')['id']; mine = kind != 'approve'; l = []
+            for i in range(2):
+                b = fresh(rec, i); lead(rec, b, me if mine else kv); k = dict(submitted_by=me if mine else kv, submitted_at=after(hours=-4)); st = {'send': 'draft', 'approve': 'review'}.get(kind, 'approved')
+                if st == 'approved': k.update(approved_by=kr, approved_at=after(hours=-3))
+                if kind == 'send': k['review_note'] = 'Say what it costs.'
+                l.append(draft(rec, b, hearing(rec, b, days=6 + i, committee=['HLT', 'FIN'][i]), st, **k))
+            return l
+        return f
+    def middle(loc): loc.scroll_into_view_if_needed(); b = loc.bounding_box(); return [b['x'] + b['width'] / 2, b['y'] + b['height'] / 2]
+    once = {'file': ['file'], 'send': ['submit'], 'approve': ['approve'], 'give': []}
+    acts = lambda t: [x['body']['p_action'] for x in t.rec.rpc_calls('testimony_transition')]
+    # whichever name is pressed in the list of people: the way on keeps clear of it
+    for i in range(0, 9, 2):
+        t = Page(p, 390, 844, setup=two('give')); t.press('#v-next-up .open [data-do=nx-give]', 700); xy = middle(t.pg.locator('#v-next-up .open [data-do=give]').nth(i)); t.pg.touchscreen.tap(*xy); t.pg.wait_for_timeout(1000); t.pg.touchscreen.tap(*xy); t.pg.wait_for_timeout(900)
+        ok(t.pg.locator('.nx-held').count() == 1, f'late press: given to name {i + 1} on the phone, the page still waits', t.text('#v-next-up .open')[:120]); t.b.close()
+    for kind, mode, gaps in [('file', m, (300, 1000, 4000)) for m in ('mouse', 'touch', 'enter')] + [(k, m, (1000,)) for k in ('send', 'approve', 'give') for m in ('mouse', 'touch', 'enter')]:
+        for ms in gaps:
+            tag = f'late press: {kind}, {mode}, {ms} ms'; t = Page(p, *((390, 844) if mode == 'touch' else (1440, 900)), setup=two(kind))
+            if kind == 'give': t.press('#v-next-up .open [data-do=nx-give]', 700)
+            f = t.pg.locator('#v-next-up .open [data-do=%s]' % {'approve': 'main', 'give': 'give'}.get(kind, 'finish')).first; xy = middle(f)
+            tap = {'mouse': lambda q: t.pg.mouse.click(*q), 'touch': lambda q: t.pg.touchscreen.tap(*q), 'enter': lambda q: t.pg.keyboard.press('Enter')}[mode]
+            if mode == 'enter': f.focus()
+            tap(xy); t.pg.wait_for_timeout(ms)
+            if mode != 'enter' and ms >= 1000: u = t.pg.evaluate(under, xy); ok(not u, f'{tag}: neither Next nor Undo nor another job lies there', u)
+            tap(xy); t.pg.wait_for_timeout(1300); ok(acts(t) == once[kind], f'{tag}: only the first is done', acts(t))
+            if mode != 'enter' and ms == 1000:
+                n = t.pg.locator('#v-next-up [data-do=nx-next]')
+                if not n.count(): ok(False, f'{tag}: the page waits, with a button for the next', t.text('#v-next-up .open')[:120]); t.b.close(); continue
+                q = middle(n.first); tap(q); t.pg.wait_for_timeout(1000); tap(q); t.pg.wait_for_timeout(1200); ok(acts(t) == once[kind] and '2 of' not in t.said(), f'{tag}: Next pressed twice does nothing to the next one', [acts(t), t.said()]); ok(not t.pg.locator('.nx-held').count(), f'{tag}: and the next one is open', t.text('#v-next-up .open')[:120])
+            t.done(tag)
+
+@test
 def newest_first(p):
     """the keyboard's Undo takes back what was done last, not the one that stands first on the page; held down, it is still one"""
     ids = lambda t: [(x['body'].get('p_action'), x['body'].get('p_draft')) for x in t.rec.rpc_calls('testimony_transition')]; day = lambda t, w=1500: t.pg.wait_for_timeout(w)

@@ -166,7 +166,7 @@
 .nx-urgent b{display:block;font-size:var(--t3);line-height:26px}.nx-urgent .in>span{display:block}.nx-what{margin-top:2px;font-weight:650;text-wrap:balance}.nx-more-late{margin-top:8px;padding-top:8px;border-top:1px solid color-mix(in srgb,var(--ink) 22%,transparent)}
 
 /* just approved: the field rests in green until the next one is asked for */
-.nx-held .acts>i{height:60px}
+.nx-held .acts>i{height:60px}.nx-held .nx-over>i{order:1}      /* the empty place lies where the last press was */
 .nx-held .btn.main{background:var(--on-leaf);color:var(--leaf)}.nx-held .btn.main:hover{background:var(--white)}
 .nx-held :is(.btn,.name button,.soft button):focus-visible{outline-color:var(--on-leaf)}
 /* who else is behind, right under the one who is worst off */

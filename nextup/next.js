@@ -19,11 +19,12 @@ const tie = html => html.replace(/(\d) (AM|PM)/g, '$1&nbsp;$2').replace(/([A-Z][
 const day = t => `${M.day(t)} ${M.time(t)}`;                                             // "tomorrow 9:30 AM"
 const whole = html => html.replace(/\b[a-z]+-[a-z]+\b/gi, '<span class="nb">$&</span>'), named = n => whole(KIT.named(n));    // nor does a word with a hyphen
 const phone = matchMedia('(max-width:999px)');
-let panel = null, timer = 0, shown = null, read = 0, held = null, unfold = false;          // panel: the small choice open where the buttons were; read: the letter's type size; held: a letter just approved, until the next is asked for
+let panel = null, timer = 0, shown = null, read = 0, held = null, unfold = false;          // panel: the small choice open where the buttons were; read: the letter's type size; held: a job just finished, until the next is asked for
 
 // ---------- what a job says ----------
-// After an approval nothing new slides in under the pointer: the field says what was approved and waits.
-const holds = () => { if (held && (held.me !== M.me() || !(held.away || M.logOf().includes(held.e)) || !M.mine(M.me()).length || !M.anyJob(held.e.job))) held = null; return held; };
+// After a job is done nothing new slides in under the pointer: the field says what was done and waits.
+// It was so for approvals only. After File and Send the next testimony's button came to the same spot, and a second press, a second later, marked testimony as filed that never went in (R-438).
+const holds = () => { if (held && (held.me !== M.me() || !(held.away || M.logOf().includes(held.e)) || !M.mine(M.me()).length || !M.bill(held.e.bill))) held = null; return held; };
 // Somebody who may sign off testimony that is not on their list opens it here too (an admin, from the bill, a panel or search).
 const signing = () => { const x = APP.openJob && M.anyJob(APP.openJob); return x && !x.done && /^(approve|second)$/.test(x.kind) && !M.has(x) && M.may(x) ? x : null; };
 const open = () => M.inLine(APP.openJob) || signing() || M.nextUp()[0] || null;
@@ -116,11 +117,25 @@ function mates(cls, room) {
 
 // ---------- just approved: what happened, who has it now, and the next one when you ask for it ----------
 const nextSay = j => !j ? '' : j.done ? `${j.ids.length ? esc(M.who(j)) : 'Somebody'} filed it` : j.kind === 'second' ? `${esc(M.who(j))} takes a second look next` : `${M.has(j) ? 'You file' : `${esc(M.who(j) || 'Somebody')} files`} it next`;
+// Who has it now. An approver reads it, the writer mends it; an email that was sent, or testimony that did not go in, is with nobody.
+const thenSay = (e, j) => /^(file|late|check)$/.test(e.kind) ? 'The team can see it' : !j || j.done || M.asking(j) || /^(missed|none|ask|vote|assign)$/.test(e.kind) ? '' : e.away || /^(approve|second)$/.test(e.kind) ? nextSay(j) : `${M.has(j) ? 'You' : esc(M.who(j) || 'Somebody')} ${(M.has(j) ? { approve: 'read', second: 'take a second look at', fix: 'fix', write: 'write' } : { approve: 'reads', second: 'takes a second look at', fix: 'fixes', write: 'writes' })[j.kind] || (M.has(j) ? 'file' : 'files')} it next`;
 function after(e) { const j = M.anyJob(e.job); return e.kind === 'file' || e.kind === 'late' ? 'The team can see it' : (e.kind === 'approve' || e.kind === 'second') && j && !j.done ? nextSay(j) + (w => w ? `. ${w}` : '')(M.oneSays(j)) : ''; }
 // The letter stays where it is. The way on lies just under where Approve was: near the hand, but not where a second press of Approve would land.
+// Where the last press was. Neither the way on nor Undo may come to lie there: a late second press would open the next testimony, or take back what was just done.
+let at = null; addEventListener('pointerdown', ev => { at = { x: ev.clientX, y: ev.clientY, near: ev.pointerType === 'touch' ? 24 : 6 }; }, true);      // a phone draws a tap to the nearest button
+// by its place, not by where it is on its way there
+const lies = b => {
+  let x = b.offsetLeft, y = b.offsetTop, e = b.offsetParent;
+  for (let p = b.parentElement; p; p = p.parentElement) { if (p === e) { x += p.offsetLeft + p.clientLeft; y += p.offsetTop + p.clientTop; e = p.offsetParent; } x -= p.scrollLeft; y -= p.scrollTop; }
+  return at.x > x - at.near && at.x < x + b.offsetWidth + at.near && at.y > y - at.near && at.y < y + b.offsetHeight + at.near;
+};
+const aside = () => {
+  const a = $('.nx-held .acts', V()); if (!a || !at || !held) return;
+  for (const w of ['', 'nx-over', 'nx-under']) { a.className = `acts ${w}`.trim(); held.way = w; if (!$$('[data-do=nx-next],[data-do=undo]', a.closest('.doing')).some(lies)) return; }
+};
 function resting(h, next) {
-  const j = M.anyJob(h.e.job);
-  return `<article class="fld job open done nx-held" data-k="job:${j.id}"><div class="g"></div><div class="in"><div class="head"><h1 class="d" tabindex="-1">${esc(h.e.done)}</h1><p class="name" data-name><button type="button" ${does('leaf', 'bill', j.bill)}>${whole(esc(M.bill(j.bill).name))}, <span class="nb"><b>${esc(j.bill)}</b>${line('next', 24, 3)}</span></button></p></div><div class="doing"><div class="time"><div class="pic">${KIT.tick(100)}</div><div class="say"><b>${nextSay(j)}</b>${(w => w ? `<span class="nx-note">${esc(w)}</span>` : '')(M.oneSays(j))}</div></div><div class="acts"><i></i><button type="button" class="btn main" data-do="nx-next">Next: ${esc(M.lowTitle(next))}, ${keep(esc(next.bill))}${line('next', 28)}</button></div>${M.canUndo(h.e) ? `<div class="soft"><button type="button" ${does('undo', h.e.n)}>Undo</button></div>` : ''}</div>${paper(j)}</div></article>`;
+  const j = M.anyJob(h.e.job), n = h.e.bill, then = h.away && j ? nextSay(j) : thenSay(h.e, j), one = j && /^(approve|second)$/.test(h.e.kind || 'approve') ? M.oneSays(j) : '';
+  return `<article class="fld job open done nx-held" data-k="job:${h.e.job}"><div class="g"></div><div class="in"><div class="head"><h1 class="d" tabindex="-1">${esc(h.e.done)}</h1><p class="name" data-name><button type="button" ${does('leaf', 'bill', n)}>${whole(esc(M.bill(n).name))}, <span class="nb"><b>${esc(n)}</b>${line('next', 24, 3)}</span></button></p></div><div class="doing"><div class="time"><div class="pic">${KIT.tick(100)}</div><div class="say">${then ? `<b>${then}</b>` : ''}${one ? `<span class="nx-note">${esc(one)}</span>` : ''}</div></div><div class="${`acts ${h.way || ''}`.trim()}"><i></i><button type="button" class="btn main" data-do="nx-next">Next: ${esc(M.lowTitle(next))}, ${esc(next.bill).replace(/ /g, "\u00a0")}${line('next', 28)}</button></div>${M.canUndo(h.e) ? `<div class="soft"><button type="button" ${does('undo', h.e.n)}>Undo</button></div>` : ''}</div>${j && j.d ? paper(j) : ''}</div></article>`;
 }
 
 // ---------- nothing left to do ----------
@@ -320,7 +335,7 @@ function play(moment, id, fn) {
   if (moment === 'undo') { APP.openJob = id; settle(380, from || { ['job:' + id]: 'done:' + e.n }, -1); return e; }
   if (moment === 'notnow') { APP.openJob = next(); settle(380); return e; }
   if (!here) { APP.openJob = M.job(still) ? still : onward(); settle(380, { ['done:' + e.n]: 'job:' + id }); return e; }    // done from the search: the open job stays open
-  if ((e.kind === 'approve' || e.kind === 'second') && M.mine(M.me()).length) { held = { e, me: M.me(), then: mates }; APP.openJob = null; settle(260); const b = $('[data-do=nx-next]', V()); if (b) b.focus({ preventScroll: true }); return e; }
+  if (M.mine(M.me()).length) { held = { e, me: M.me(), then: mates }; APP.openJob = null; settle(260); aside(); const b = $('[data-do=nx-next]', V()); if (b) b.focus({ preventScroll: true }); return e; }
   APP.openJob = onward(); const go = () => { timer = 0; if (APP.view !== 'next-up') return; const end = !open(); settle(400, end ? { all: 'job:' + id } : { ['done:' + e.n]: 'job:' + id }, 1); };
   if (APP.calm.matches) { go(); return e; }
   clearTimeout(timer); if (!open() && M.stillOut().length) { settle(400, {}, 1); return e; }           // sent, but not filed: nothing turns green
