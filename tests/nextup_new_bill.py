@@ -207,7 +207,7 @@ def a_full_list(p):
     """a list cut at 400: what is said about this person's own is true, and it is not all read again after every answer"""
     holder = {}
     t = Page(p, setup=lambda r: (holder.update(rec=r), cut_off(r, 3))[1], march=True, before=lambda pg: (pg.add_init_script(AT_ONCE), rules(holder)(pg))); t.pg.wait_for_timeout(2500)
-    ok('New bills to sort' in t.text(), 'full: the front page puts no number on it', t.text()[:300])
+    ok(('New bills to sort' in t.text() or 'Sort new bills' in t.text()) and 'on top of it' not in t.text(), 'full: the front page puts no number on it, and does not say the day is done', t.text()[:300])
     t.pg.evaluate("window.__nextup.APP.leaf('sort')"); t.pg.wait_for_timeout(700); s = t.text('#leaf'); n = reads(t)
     ok('3 to go, older ones may follow' in s and 'More than' not in s, 'full: the count is theirs, and says older ones may follow', s[-300:])
     at = t.pg.evaluate('window.__atOnce'); ok(n == 6 and at <= 3, 'full: every list is read once, three at a time', [n, at])

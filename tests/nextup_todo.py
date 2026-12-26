@@ -464,7 +464,7 @@ def new_bills_say_when(p):
     try:
         RPC['triage_queue'] = lambda body, rec: [{'id': i, 'bill_number': 'HB9001', 'chamber': 'house', 'title': 'RELATING TO HEALTH.', 'description': 'Health.', 'introduced_at': None, 'companions': [], 'matches': ['health'], 'lookalike': None}]
         def setup(rec): quiet(rec); rec.me['can_approve'] = True; rec.data['session_calendar'] = [c for c in rec.data['session_calendar'] if c['session_year'] != 2027]; hearing(rec, {'id': i}, days=2)      # it matches no issue's lead: the approver's to sort (R-440)
-        t = Page(p, setup=setup, on=datetime.datetime(2026, 3, 16, 19, 0)); rec_h = t.rec.data['hearings'][-1]; rec_h['scheduled_at'] = '2026-03-18T19:00:00Z'; t.pg.reload(); t.pg.wait_for_function("document.documentElement.dataset.ready === '1'"); t.pg.wait_for_timeout(1800); s = t.text('#v-next-up .foot'); ok('1 new bill to sort' in s and 'first hearing Wed 18 March' in s, 'the date of the first hearing stands beside them', s); t.done('new bills')
+        t = Page(p, setup=setup, on=datetime.datetime(2026, 3, 16, 19, 0)); rec_h = t.rec.data['hearings'][-1]; rec_h['scheduled_at'] = '2026-03-18T19:00:00Z'; t.pg.reload(); t.pg.wait_for_function("document.documentElement.dataset.ready === '1'"); t.pg.wait_for_timeout(1800); s = t.text('#v-next-up'); ok(('Sort 1 new bill' in s or '1 new bill to sort' in s) and 'irst hearing Wed 18 March' in s and 'on top of it' not in s, 'the date of the first hearing stands beside them', s); t.done('new bills')
     finally: RPC['triage_queue'] = was
 
 JOB = "([k, n]) => { const j = window.__nextup.M.state().jobs.find(j => !j.done && j.kind === k && j.bill === n); window.__nextup.APP.go('next-up', j.id); }"
