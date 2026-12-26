@@ -346,6 +346,21 @@ document.addEventListener('click', ev => { if (ev.target === first && first.sele
 document.addEventListener('focusout', ev => { if (ev.target.dataset?.plan !== 'number' || !plan) return; const r = rowOf(ev.target.dataset.a); if (r) { flush(r); if (document.hasFocus()) ev.target.value = times(r.amount); }      // another window came in front: they are still in the box
   if (APP.leafOpen) APP.draw(); });
 document.addEventListener('keydown', ev => { if (ev.key === 'Escape' && !ev.isComposing && ev.target.closest?.('.pl-own')) { ev.preventDefault(); if (ev.target.closest('.pl-fix')) return APP.verbs.planedit(fix); adding = false; show(); focusOn(['planown']); return; } if (ev.key !== 'Enter' || ev.isComposing) return; const k = ev.target.dataset?.plan; if (k === 'own' || k === 'fix') { ev.preventDefault(); APP.verbs[k === 'own' ? 'planadd' : 'planfix'](); } else if (k === 'number' && APP.phone.matches) ev.target.blur(); });
+// ---------- a press that comes twice ----------
+// Many people press twice, some of them slowly. Save on a date closes its form, the ideas below slide up, and the second press picked one that nobody had chosen; nothing said so, and it stood on the printout
+// (a tester, 25 December). So for a moment after a press, the same spot takes no press for a control that has only just come to lie there. Another spot, the same button again, whatever lay there before, and the
+// keyboard (detail 0) work at once. The page's own guard (app.js, PRESS) is for what somebody else changed, and leaves out what the person did.
+// did: the last press, when, where and on what, and near: which controls could be pressed around it before the page changed
+let did = null; const HOLD = 1200, SPOT = 40, STEP = 8, CONTROL = '[data-do],a[href],button,label,input[type=checkbox]';
+const controlAt = e => { const c = e?.closest?.(CONTROL); return c && (c.closest('label')?.control || c); }, called = c => c.dataset.do ? `${c.dataset.do}|${c.dataset.a || ''}|${c.dataset.b || ''}` : c.id || c.getAttribute('href') || c.dataset.box || c.textContent;
+const around = (x, y) => { const l = []; for (let a = -SPOT; a <= SPOT; a += STEP) for (let b = -SPOT; b <= SPOT; b += STEP) { const c = controlAt(document.elementFromPoint(x + a, y + b)); if (c) l.push([x + a, y + b, called(c)]); } return l; };
+addEventListener('click', ev => {
+  const c = ev.detail > 0 && controlAt(ev.target), ours = APP.view === 'plan' || /^(plan|sign)/.test(c?.dataset?.do); if (!c) return; const { clientX: x, clientY: y, timeStamp: t } = ev, k = called(c);
+  // Next, and Next again, are two steps, unless they are one double click
+  const steps = ev.detail === 1 && did && [k, did.k].every(s => s.startsWith('planstage|'));
+  if (did && t - did.t < HOLD && Math.hypot(x - did.x, y - did.y) <= SPOT && k !== did.k && !steps && !did.near.some(([a, b, n]) => n === k && Math.hypot(a - x, b - y) <= STEP)) { ev.preventDefault(); ev.stopImmediatePropagation(); return; }
+  did = ours ? { t, x, y, k, near: around(x, y) } : null;
+}, true);
 // What plan-dates.js is told: what is picked this month, in the order of the stages.
 // at: another page opens a month here (Week, by a date on it), before this page has been seen or after
 const forDates = { month: () => month, show, full, picks: () => STAGES.flatMap(s => chosen(s.key).map(c => ({ id: rowOf(c.id).id, title: c.title, stage: s.key }))),

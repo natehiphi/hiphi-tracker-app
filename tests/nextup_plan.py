@@ -6,7 +6,7 @@
 import sys, os, re, json, uuid, datetime, pathlib, time, subprocess, hashlib, pickle, tempfile
 from concurrent.futures import ThreadPoolExecutor
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
-from playwright.sync_api import sync_playwright
+from playwright.sync_api import sync_playwright, Locator, Page
 import nextup_live as L
 from fake_supa import CORS
 
@@ -41,6 +41,17 @@ def kept_font(route):
     except Exception:
         try: route.fallback()
         except Exception: pass
+
+# For 1.2 seconds the page takes no press on the same spot for another button that has just come to lie there (a double press, plan.js). A person who means the other button has looked first, so a click here waits as
+# long. The same button twice stays as quick as it is written, and so does pg.mouse.click, with which the double presses are tested
+_click, _last = Locator.click, {'t': 0, 'x': 0, 'y': 0, 'k': None, 'seen': True}
+def click(self, **k):
+    try: x = self.evaluate("e => { const c = e.closest('[data-do]') || e, r = e.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2; return { x, y, k: [c.dataset.do, c.dataset.a, c.dataset.b, c.dataset.do ? '' : c.outerHTML].join('|'), seen: x > 0 && y > 0 && x < innerWidth && y < innerHeight }; }", timeout=k.get('timeout', 4000))
+    except Exception: return _click(self, **k)
+    left = 1.3 - (time.time() - _last['t'])
+    if left > 0 and x['k'] != _last['k'] and (not x['seen'] or not _last['seen'] or abs(x['x'] - _last['x']) < 60 and abs(x['y'] - _last['y']) < 60): self.page.wait_for_timeout(int(left * 1000))
+    _click(self, **k); _last.update(x, t=time.time())
+Locator.click = click; Page.click = lambda self, s, **k: self.locator(s).first.click(**k)
 
 class B:
     """one browser for a test; open() gives a fresh page (its own tab storage) at a size"""
