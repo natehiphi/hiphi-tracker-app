@@ -352,13 +352,16 @@ const forDates = { month: () => month, show, picks: () => STAGES.flatMap(s => ch
   // their own idea, written on a day of the calendar. lost: it could not be saved
   stages: STAGES.map(s => [s.key, s.name]),
   addOwn: (k, t, lost) => { const r = newRow({ own_stage: k, own_title: t, created_at: new Date().toISOString() }); plan.rows.push(r); send(r, { removed_at: null }).catch(x => { lost(); failed(x); }); return r.id; },
-  // A date that goes to another month needs its idea in that month's plan. { row, made: it was not there, or had been taken out, saved: the promise that it is there }. If it cannot be saved it is as it was
-  into: (id, m, amount) => { const r = rowBy(id); let x = plan.rows.find(k => k.month === m && (r.idea_id ? k.idea_id === r.idea_id : !k.idea_id && k.own_title === r.own_title && k.own_stage === r.own_stage)); if (x && picked(x)) return { row: x, made: false, saved: Promise.resolve(going.get(x)) };
-    const kept = x && { removed_at: x.removed_at, amount: x.amount || '' }; if (!x) plan.rows.push(x = newRow({ month: m, idea_id: r.idea_id, own_stage: r.own_stage, own_title: r.own_title, own_builds: r.own_builds, amount, created_at: new Date().toISOString() })); x.removed_at = null; x.amount = amount;
-    return { row: x, made: true, saved: send(x, kept && kept.amount !== amount ? { removed_at: null, amount } : { removed_at: null }).catch(e => { stuck.delete(x); if (kept) Object.assign(x, kept); else plan.rows = plan.rows.filter(k => k !== x); throw e; }) }; },
-  numberOf: id => rowBy(id)?.amount || '',
+  // A date that goes to another month needs its idea in that month's plan. { row, made: it was not there, or had been taken out, amount: its number before, saved: the promise that it is there }. If it cannot
+  // be saved it is as it was; and where the answer was lost it is taken out again there too, or an idea nobody sees here would stand in that month. A number of its own stays, unless one comes with the idea
+  into: (id, m, amount) => { const r = rowBy(id); let x = plan.rows.find(k => k.month === m && (r.idea_id ? k.idea_id === r.idea_id : !k.idea_id && k.own_title === r.own_title && k.own_stage === r.own_stage)); if (x && picked(x)) return { row: x, made: false, amount: x.amount || '', saved: Promise.resolve(going.get(x)) };
+    const kept = x && { removed_at: x.removed_at, amount: x.amount || '' }, n = amount || kept?.amount || ''; if (!x) plan.rows.push(x = newRow({ month: m, idea_id: r.idea_id, own_stage: r.own_stage, own_title: r.own_title, own_builds: r.own_builds, amount: n, created_at: new Date().toISOString() })); x.removed_at = null; x.amount = n;
+    return { row: x, made: true, amount: kept?.amount || '', saved: send(x, kept && kept.amount !== n ? { removed_at: null, amount: n } : { removed_at: null }).catch(e => { stuck.delete(x);
+      if (e?.code || e?.status === 401) { if (kept) Object.assign(x, kept); else plan.rows = plan.rows.filter(k => k !== x); throw e; }
+      const back = kept || { removed_at: x.idea_id ? new Date().toISOString() : REMOVED }; was.set(x, { ...x, removed_at: null }); Object.assign(x, back); send(x, back).catch(() => stuck.delete(x)); throw e; }) }; },
+  numberOf: id => rowBy(id)?.amount || '', titleOf: id => { const r = rowBy(id); return r ? cardOf(r).title : ''; },
   // one more or one less in its month, without a word: whoever asks says it. An own idea that has gone to another month is not left standing in this one's list
-  put: (id, on) => { const r = rowBy(id); if (!r || picked(r) === on) return Promise.resolve(); r.removed_at = on ? null : r.idea_id ? new Date().toISOString() : REMOVED; return send(r, { removed_at: r.removed_at }); },
+  put: (id, on, amount) => { const r = rowBy(id); if (!r || picked(r) === on) return Promise.resolve(); const to = { removed_at: on ? null : r.idea_id ? new Date().toISOString() : REMOVED }; if (amount !== undefined && amount !== (r.amount || '')) to.amount = amount; Object.assign(r, to); return send(r, to); },
   offline: () => offline(), calm: () => calm(), idea: id => plan && rowBy(id)?.idea_id || null,
   // once the pick itself is saved, the id it is saved under. Another device may have picked the same idea first; or the pick was lost here, and picked again since
   saved: async (id, idea, m) => { if (!plan) return id; const r = rowBy(id) || idea && plan.rows.find(r => r.idea_id === idea && r.month === m); if (r) await going.get(r); if (!r || !was.get(r)) throw new Error('its pick is not saved'); return r.id; },

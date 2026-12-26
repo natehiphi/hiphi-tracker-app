@@ -283,6 +283,72 @@ def live_other_month(p):
         t.press('#v-plan [data-do=planview][data-a=list]', 250); t.again(); ok(len(days()) == 3 and not t.pg.locator('#v-plan .pld-late').count(), f'{tag}: and after a reload', days()); t.done(tag, P.NOISE)
 
 @test
+def moved_more(p):
+    """what else somebody does around a move: more in the new month before Undo, a number of its own there, and the form while it is on its way"""
+    b = B(p)
+    for size in (WIDE, PHONE):
+        pg = b.fresh(size); tag = f'moved more {size[0]}'; row = lambda m, i: [r for r in b.rows() if r['month'] == m and r['idea_id'] == i]; on = lambda i, m: sorted(d['on'] for d in b.dates() if d['pick_id'] in [r['id'] for r in row(m, i) if not r['removed_at']])
+        move = lambda i, a, z: (b.press(f'#v-plan .pl-row[data-id={i}] .pld-lines [data-do=plandate]', 250), b.fill(z), b.save(), b.press('[data-do=plandateinto]', 700)); lst = lambda: b.press('#v-plan [data-do=planview][data-a=list]', 250) if not pg.locator('#v-plan .pl-row').count() else None; month = lambda n: (lst(), b.press(f'#v-plan [data-do=planmonth][data-a="{n}"]', 300))
+        # another date there since: Undo takes back the one that was moved
+        b.pick('G1'); b.add('G1', '2026-04-14'); move('G1', 0, '2026-05-05'); lst(); b.add('G1', '2026-05-22'); undo = "async () => { const M = await import('./nextup/m.js'); const e = M.logOf().filter(x => x.kind === 'plan' && x.back && /May/.test(x.say)).pop(); await e.back(); }"
+        pg.evaluate(undo); pg.wait_for_timeout(600); ok(on('G1', '2026-04-01') == ['2026-04-14'] and on('G1', '2026-05-01') == ['2026-05-22'], f'{tag}: Undo leaves what was added there since', [on('G1', '2026-04-01'), on('G1', '2026-05-01')])
+        # taken out there with a number: it has that one when it comes back without one, and after Undo it is as it was
+        pg = b.fresh(size); month(1); b.pick('G1'); b.num('G1').fill('7'); pg.wait_for_timeout(900); b.pick('G1', 300); month(-1); b.pick('G1'); b.num('G1').fill('3'); pg.wait_for_timeout(900); b.add('G1', '2026-04-14'); b.add('G1', '2026-04-15'); move('G1', 0, '2026-05-05'); a, m = row('2026-04-01', 'G1')[0], row('2026-05-01', 'G1')[0]
+        ok(a['amount'] == '3' and not a['removed_at'] and m['amount'] == '7' and not m['removed_at'] and on('G1', '2026-05-01') == ['2026-05-05'], f'{tag}: one of two dates: each month keeps its number', [a, m]); b.press('#undo [data-do=undo]', 700); m = row('2026-05-01', 'G1')[0]; ok(m['amount'] == '7' and m['removed_at'] and len(on('G1', '2026-04-01')) == 2, f'{tag}: and Undo', [m, on('G1', '2026-04-01')])
+        lst(); b.press('#v-plan .pl-row[data-id=G1] .pld-lines [data-do=plandate]', 250); b.press('#v-plan [data-do=plandateremove]', 400); move('G1', 0, '2026-05-05'); m = row('2026-05-01', 'G1')[0]; ok(m['amount'] == '3' and row('2026-04-01', 'G1')[0]['removed_at'], f'{tag}: the only date: April\'s number comes with it', m); b.press('#undo [data-do=undo]', 700); m = row('2026-05-01', 'G1')[0]; ok(m['amount'] == '7' and m['removed_at'] and row('2026-04-01', 'G1')[0]['amount'] == '3' and not row('2026-04-01', 'G1')[0]['removed_at'], f'{tag}: and with Undo it has its own again', b.rows())
+    b.done('moved more')
+    # on its way: the form is as it was sent, so nothing typed there is taken off with the old day
+    for size in (WIDE, PHONE):
+        db = Days([dict(idea='G1', on='2026-04-21')], picks=[dict(idea='G1')]); t = Real(p, db, size); pg = t.pg; tag = f'moved more live {size[0]}'; t.press('#v-plan .pl-row[data-id=G1] .pld-lines [data-do=plandate]', 250); pg.fill('#pld-on', '2026-05-05'); t.save(); db.writes = []; t.press('[data-do=plandateinto]', 400)
+        ok(pg.evaluate("() => { const e = document.querySelector('#v-plan .pld-form'); return e.inert && e.querySelector('.pld-into').innerText; }") == 'Saving it in May…', f'{tag}: the form says that it is saving, and is closed to changes', t.text('#v-plan .pld-form')); pg.evaluate("() => { document.querySelector('#pld-on').value = '2026-04-14'; window.__nextup.APP.verbs.plandatesave(); window.__nextup.APP.verbs.plandateremove(); window.__nextup.APP.verbs.plandatecancel(); }"); pg.wait_for_timeout(300)
+        ok([d['day'] for d in db.live()] == ['2026-04-21'], f'{tag}: nothing else is saved meanwhile', db.live()); db.let_go(); t.until(lambda: [d['day'] for d in db.live()] == ['2026-05-05']); ok([d['day'] for d in db.live()] == ['2026-05-05'] and not pg.locator('#v-plan .pld-form').count() and t.text('#v-plan h1') == 'May calendar', f'{tag}: then it is in May', [db.live(), t.text('#v-plan h1')]); t.done(tag, P.NOISE)
+
+@test
+def half_way(p):
+    """a move to another month that goes wrong on the way, on the real tracker's path: at each of its four saves the server fails, the connection breaks, the answer is lost or never comes, or the page is closed. After
+    each the event stands on one day, on the page and, once the connection is back, in the table; and the page has said what happened. On 29ee2b14 it was on no day, or on two"""
+    HOW = [('may pick', k) for k in ('err', 'away', 'lost', 'mute', 'mute closed', 'kept closed')] + [('may date', k) for k in ('err', 'away', 'lost', 'mute', 'kept', 'mute closed', 'kept closed')] + [('april date', k) for k in ('err', 'away', 'lost', 'mute closed', 'kept closed')] + [('april pick', k) for k in ('err', 'lost', 'mute closed', 'kept closed')]
+    for n, (step, how) in enumerate(HOW):
+        size = (WIDE, PHONE)[n % 2]; word, closed = how.split()[0], how.endswith('closed'); tag = f'half way {size[0]}: {step}, {how}'; db = Days([dict(idea='G1', on='2026-04-21', place='Sample hall')], picks=[dict(idea='G1', amount='2')]); t = Real(p, db, size); pg = t.pg; hit = []
+        def broken(route):
+            q = route.request; b = json.loads(q.post_data) if q.post_data else {}; pick = '/plan_picks' in q.url
+            mine = q.method in ('POST', 'PATCH') and not hit and step == ('may' if (b.get('month') or b.get('day') or '')[:7] == '2026-05' else 'april' if q.method == 'PATCH' and b.get('removed_at') else '-') + (' pick' if pick else ' date')
+            if not mine: return route.fallback()
+            hit.append(q.method); db.now()
+            if not pick: db.odd = [word]; return route.fallback()
+            if word == 'mute': return db.held.append(route)
+            if word == 'away': return route.abort('connectionreset')
+            if word == 'err': db.wrong = '500'; return route.fallback()
+            if word == 'lost': db.wrong = 'lost'; return route.fallback()
+            db.writes = []; return route.fallback()
+        pg.route(re.compile(r'/rest/v1/plan_(picks|dates)'), broken)
+        on = lambda: sorted(d['day'] for d in db.live() if any(r['id'] == d['pick_id'] and not r['removed_at'] for r in db.rows)); t.press('#v-plan [data-do=planview][data-a=cal]', 250); t.press('#v-plan .pld-e' if size[0] > 1000 else '#v-plan .pld-days .pld-e', 250); pg.fill('#pld-on', '2026-05-05'); t.save(); t.press('[data-do=plandateinto]', 60); t.until(lambda: hit, 5); ok(bool(hit), f'{tag}: that save was met', [r[:2] for r in db.put])
+        again = lambda: (pg.reload(wait_until='load', timeout=20000), pg.wait_for_selector('#v-plan .pld-cal h1, #v-plan .pl-row, #v-plan h1', timeout=20000), pg.wait_for_timeout(500)); shown = lambda: (lambda l: [pg.evaluate(f"async m => {{ {KEEP} const d = await import('./nextup/plan-dates.js'); return (await d.datesBetween(m + '-01', m + '-31')).map(x => x.on); }}", m) for m in l])(('2026-04', '2026-05'))
+        if closed: pg.wait_for_timeout(250); db.writes = None; again(); pg.wait_for_timeout(1200)
+        elif word in ('mute', 'kept'):
+            say = pg.locator('.pld-into').inner_text() if pg.locator('.pld-into').count() else ''; ok(say == 'Saving it in May…', f'{tag}: meanwhile it says that it is saving', say); t.until(lambda: t.bad() or t.text('#undo').strip(), 19); pg.wait_for_timeout(900)
+        else: t.until(lambda: t.text('#undo').strip(), 6); pg.wait_for_timeout(700)
+        said = ' '.join(t.text('#undo').split()) if pg.locator('#undo').count() else ''; s = shown(); ok(len(s[0] + s[1]) == 1, f'{tag}: on the page it is on one day', [s, on(), said])
+        pg.evaluate("dispatchEvent(new Event('online'))"); pg.wait_for_timeout(1300); s2 = shown(); ok(len(on()) == 1 and s2[0] + s2[1] == on(), f'{tag}: and in the table, the same one', [on(), s2, [(d['day'], bool(d['removed_at'])) for d in db.days]])
+        ok(bool(said) or closed and (step == 'may pick' and on() == ['2026-04-21'] and pg.locator('#pld-on').count() and pg.input_value('#pld-on') == '2026-05-05' or step.startswith('april')), f'{tag}: and the page said what happened, or its form still stands as it was', said); ok(not closed or on() == [('2026-05-05', '2026-04-21')[step == 'may pick']], f'{tag}: closed on the way, it is finished when the page is back', on()); print(f'    {step}, {how}: {on()} | {said}')
+        if on() == ['2026-04-21'] and not closed: ok(not [r for r in db.rows if r['month'] == '2026-05-01' and not r['removed_at']], f'{tag}: and nothing is left behind in May', db.rows)
+        again(); s3 = shown(); ok(s3 == s2, f'{tag}: the same after a reload', [s2, s3])
+        for r in db.held:
+            try: r.abort()
+            except Exception: pass      # its page is gone
+        db.let_go() if db.writes else None; t.done(tag, P.NOISE + ('timed out',))
+    # and on the practice copy, which saves on the device
+    b = B(p); BREAK = "async ([step, how]) => { " + KEEP + ''' let hit = 0; for (const [o, kind] of [[k.plans, 'pick'], [k.dates, 'date']]) { const save = o.save; o.save = async (r, c) => { const m = String(kind === 'pick' ? r.month : c.on || r.on).slice(0, 7);
+      if (hit || step !== `${m === '2026-05' ? 'may' : c.removed_at ? 'april' : '-'} ${kind}`) return save(r, c); hit = window.__hit = 1; if (/lost|kept/.test(how)) await save(r, c); if (/closed/.test(how)) return new Promise(() => {}); throw how === 'err' ? { code: 'XX000', message: 'no answer' } : new TypeError('Failed to fetch'); }; } }'''
+    for n, (step, how) in enumerate((s, h) for s in ('may pick', 'may date', 'april date', 'april pick') for h in ('err', 'away', 'lost', 'mute closed', 'kept closed')):
+        size = (WIDE, PHONE)[n % 2]; pg = b.fresh(size); tag = f'half way practice {size[0]}: {step}, {how}'; on = lambda: [d['on'] for d in b.dates() if any(r['id'] == d['pick_id'] and not r['removed_at'] for r in b.rows())]
+        b.pick('G1'); b.add('G1', '2026-04-21', place='Sample hall'); b.press('#v-plan .pl-row[data-id=G1] .pld-lines [data-do=plandate]', 250); pg.evaluate(BREAK, [step, how]); b.fill('2026-05-05'); b.save(); b.press('[data-do=plandateinto]', 900); said = ' '.join(b.text('#undo').split()) if pg.locator('#undo').count() else ''; ok(pg.evaluate('window.__hit') == 1, f'{tag}: that save was met')
+        if 'closed' in how: pg.reload(wait_until='load'); pg.wait_for_selector('#v-plan h1'); pg.wait_for_timeout(900)
+        else: ok(bool(said), f'{tag}: the page said what happened', said)
+        pg.evaluate("dispatchEvent(new Event('online'))"); pg.wait_for_timeout(500); a = on(); pg.reload(wait_until='load'); pg.wait_for_selector('#v-plan h1'); pg.wait_for_timeout(600); ok(len(a) == 1 and on() == a, f'{tag}: it is on one day, after a reload too', [a, on(), said]); print(f'    practice: {step}, {how}: {a} | {said}')
+    b.done('half way practice', P.NOISE + ('no answer', '[object Object]', 'Object'))
+
+@test
 def live_bring(p):
     """the same on the real tracker's path: the pick is saved, then its date, once each"""
     for size in (WIDE, PHONE):
@@ -404,8 +470,8 @@ from urllib.parse import urlparse, parse_qs
 MAY_ADD, MAY_CHANGE = {'id', 'pick_id', 'advocate_id', 'month', 'day', 'starts', 'ends', 'place', 'removed_at'}, {'pick_id', 'day', 'starts', 'ends', 'place', 'removed_at'}
 class Days(P.Tables):
     """plan_dates as migration 223 has it (backend repo): which column may be written, whose date it is, and that it is on that person's pick, inside its month. put: every write that arrived.
-    odd: a word for the next writes, one each: 'lost' (saved, but the answer never came), 'away' (it never arrived), 'out' (the sign-in ran out). blind: reading does not work either"""
-    def __init__(self, days=(), **k): super().__init__(**k); self.first, self.put, self.odd, self.blind, self.ahead, self.swap = list(days), [], [], False, 0, []
+    odd: a word for the next writes, one each: 'lost' (saved, but the answer never came), 'away' (it never arrived), 'out' (the sign-in ran out), 'err' (the server failed), 'mute' (it never arrived, and nothing ever says so), 'kept' (saved, and nothing ever says so). blind: reading does not work either"""
+    def __init__(self, days=(), **k): super().__init__(**k); self.first, self.put, self.odd, self.blind, self.ahead, self.swap, self.held = list(days), [], [], False, 0, [], []
     def setup(self, rec): super().setup(rec); rec.data['plan_dates'] = self.days = [self.day(**d) for d in self.first]
     def now(self, more=0): return datetime.datetime.utcfromtimestamp(time.time() + self.ahead + more).isoformat() + '+00:00'      # by the page's clock, which stands in March
     def day(self, idea, on, starts=None, ends=None, place='', who=None, **k):
@@ -424,6 +490,8 @@ class Days(P.Tables):
         def no(st, code, m): return say(st, {'code': code, 'message': m, 'details': None, 'hint': None})
         odd = self.odd.pop(0) if self.odd else None
         if odd == 'away': return route.abort('connectionreset')
+        if odd == 'mute': return self.held.append(route)
+        if odd == 'err': return no(500, 'XX000', 'no answer')
         if odd == 'out': return no(401, '42501', 'permission denied for table plan_dates')      # the sign-in ran out: the tracker takes them for nobody
         b, f = json.loads(q.post_data), {k: v[0][3:] for k, v in parse_qs(urlparse(q.url).query).items() if k != 'select'}; self.put.append((q.method, b, f)); now = self.now()
         if set(b) - (MAY_ADD if q.method == 'POST' else MAY_CHANGE): return no(403, '42501', 'permission denied for table plan_dates')
@@ -440,6 +508,7 @@ class Days(P.Tables):
         for k in ('starts', 'ends'): d[k] = d[k] and (d[k] + ':00')[:8]      # as Postgres gives a time back
         if q.method == 'POST': self.days.append(d)
         else: l[0].update(d)
+        if odd == 'kept': return self.held.append(route)
         return route.abort('connectionreset') if odd == 'lost' else say(201 if q.method == 'POST' else 200, {k: v for k, v in d.items() if k not in ('advocate_id', 'month', 'updated_at')})
     def live(self): return [d for d in self.days if not d['removed_at'] and d['advocate_id'] == self.me]
 class Real(P.Live):

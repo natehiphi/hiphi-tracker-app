@@ -270,7 +270,7 @@ Object.assign(APP.verbs, {
   // from the front page, or from an event that is over: the sheet for several people, met there
   // A sheet that was begun at another place keeps its place, or those people would be filed under this one; and it says so. An empty one is for this one
   signwrite: t => { const f = { kind: 'many' }, v = draft(f), at = metOf(v), begun = v.rows.some(r => r.name.trim() || r.phone.trim() || (r.email || '').trim()); setForm(f); if (!begun || !at) keepAs(f, { ...v, met: t, other: '' }); else if (at !== t) told = `You began this list at another place: ${at}. Save it, then add the people from ${t}.`;
-    arrive(() => { if (!find('.pls-many')) return false; enter('#pls-name-0'); return true; }); },
+    arrive(() => { if (!find('.pls-many')) return false; if (told) focus('.pls-told'); else enter('#pls-name-0'); return true; }); },
   // from the front page to the very people it named: with My Plan not read yet, they are there a moment later
   signgo: () => {
     const head = GROUPS.find(g => g[0] === waiting().at)?.[1]; if (!head) return arrive(() => true);
