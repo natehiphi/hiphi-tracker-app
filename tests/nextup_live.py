@@ -156,6 +156,18 @@ def late_second_press(p):
     t.pg.evaluate("window.__nextup.APP.go('next-up', window.__nextup.M.nextUp()[0].id)"); t.pg.wait_for_timeout(700); ok(not t.pg.locator('.nx-held').count() and t.pg.locator('#v-next-up .open [data-do=main]').count() == 1, 'late press: a job opened from a link is shown at once', t.text('#v-next-up .open')[:120]); t.done('late press: a link')
 
 @test
+def own_letter_pressed_twice(p):
+    """approving your own testimony in the panel, on a bill somebody else leads: "Lead this bill" then lies under the hand, and a second press made you its lead (R-438)"""
+    def setup(rec):
+        quiet(rec); rec.me.update(can_approve=True, is_admin=True, is_reviewer=True); b = fresh(rec); lead(rec, b, by(rec, 'KV')['id']); return b, draft(rec, b, hearing(rec, b), 'review', submitted_by=rec.me['id'], submitted_at=after(hours=-2))
+    for w, h in ((1440, 900), (390, 844)):
+        for ms in (1000, 2000, 4000):
+            tag = f'own letter twice: at {w}, {ms} ms'; t = Page(p, w, h, setup=setup); t.pg.evaluate("n => window.__nextup.APP.leaf('bill', n)", key(t.x[0])); t.pg.wait_for_timeout(600)
+            l = t.pg.locator('#leaf [data-do=approveown]').first; l.scroll_into_view_if_needed(); b = l.bounding_box(); xy = [b['x'] + b['width'] / 2, b['y'] + b['height'] / 2]; tap = t.pg.touchscreen.tap if w < 1000 else t.pg.mouse.click
+            tap(*xy); t.pg.wait_for_timeout(ms); tap(*xy); t.pg.wait_for_timeout(1200); n = t.pg.evaluate("window.__nextup.M.logOf().map(e => e.say)"); a = [x['body']['p_action'] for x in t.rec.rpc_calls('testimony_transition')]
+            ok(a == ['approve'] and len(n) == 1, f'{tag}: approved, and nothing else', [a, n, t.said()]); t.done(tag)
+
+@test
 def newest_first(p):
     """the keyboard's Undo takes back what was done last, not the one that stands first on the page; held down, it is still one"""
     ids = lambda t: [(x['body'].get('p_action'), x['body'].get('p_draft')) for x in t.rec.rpc_calls('testimony_transition')]; day = lambda t, w=1500: t.pg.wait_for_timeout(w)
