@@ -232,7 +232,7 @@ place('bill', n => {
 
 // ---------- a bill we do not track ----------
 // "Tell May", after giving them a job: the nudge as it stands everywhere, open and written. One more press sends it (R-440).
-place('tellmate', arg => { const [id, who] = arg.split('|'), j = M.anyJob(id), had = j && nudge(j, who);
+place('tellmate', arg => { const [id, who = 'a teammate'] = String(arg || '').split('|'), j = M.anyJob(id), had = j && nudge(j, who);
   return { title: `Tell ${esc(who)}`, tone: 'mate', sub: j ? K.named(j.bill) : '', html: `<div class="p-top"></div>${had || `<p class="p-need">This is not with ${esc(who)} now.</p>`}` }; });
 place('untracked', n => {
   if (M.bill(n)) return PLACES.bill(n);                                                  // tracked a moment ago: the same leaf is now the bill's own

@@ -1245,7 +1245,7 @@ def after_a_week_out(p):
     ev("""async n => { const M = window.__nextup.M, [{ S }, R] = await Promise.all([import('/staff6/data.js'), import('/nextup/reach.js')]), b = M.bill(n), h = S.hearings.find(h => h.bill_id === b.id); S.recentEvents = [...(S.recentEvents || []), { bill_id: b.id, title: R.notFiledLine(h.committee, h.scheduled_at) }]; M.refresh('own'); }""", n[2])
     ev("window.__nextup.APP.leaf('team')"); t.pg.wait_for_timeout(900); t.shot('out-team')
     how = ev("() => Object.fromEntries(window.__nextup.M.missedLately().map(x => [x.bill, x.how]))")
-    for i, want in enumerate(('waited for approval, with Kris', 'waited for a second look, with Jaylen or Jess', 'was approved and not filed, with Kevin', 'was sent back to be fixed, with Kevin', 'was not sent for approval, with Kevin', 'was not sent for approval, with you', 'was not sent for approval')):
+    for i, want in enumerate(('waited for approval, with Kris, Jaylen or Jess', 'waited for a second look, with Jaylen or Jess', 'was approved and not filed, with Kevin', 'was sent back to be fixed, with Kevin', 'was not sent for approval, with Kevin', 'was not sent for approval, with you', 'was not sent for approval')):
         ok(how.get(n[i]) == want and 'It ' + want in t.text('#leaf'), f'missed: {want}', how.get(n[i]))
     for i, said in ((7, True), (8, False), (9, False)):
         what = ('its committee put the decision off to this day', 'the record names another day', 'the record is another committee’s')[i - 7]
