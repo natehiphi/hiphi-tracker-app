@@ -124,7 +124,7 @@ def late_second_press(p):
     LAPTOP, PHONE = (1440, 900), (390, 844); HELD = 'Press again for HB 1518'; acts = lambda t: [x['body']['p_action'] for x in t.rec.rpc_calls('testimony_transition')]; tapper = lambda g, w: g.touchscreen.tap if w < 1000 else g.mouse.click
     once = {'file': ['file'], 'check': ['file'], 'missed': [], 'send': ['submit'], 'approve': ['approve'], 'give': [], 'back': ['request_changes']}
     # on the real path, against the stand-in database: each kind of job with another like it behind; beside: 24 px off, as a finger does
-    for kind, gaps in (('file', (300, 1000, 2000, 4000)), ('send', (1000,)), ('approve', (1000,)), ('give', (1000,)), ('check', (1000,)), ('missed', (1000,)), ('back', (1000,))):
+    for kind, gaps in (('file', (300, 1000, 2000, 4000)), ('send', (1000, 2000)), ('approve', (1000,)), ('give', (1000,)), ('check', (1000,)), ('missed', (1000,)), ('back', (1000,))):
         for w, h in (LAPTOP, PHONE):
             for ms, beside in [(g, 0) for g in gaps] + [(1000, 24)]:
                 tag = f'late press: {kind} at {w}, {ms} ms' + (', 24 px beside it' if beside else ''); t = Page(p, w, h, before=asks, setup=two(kind)); tap = tapper(t.pg, w)
@@ -132,6 +132,10 @@ def late_second_press(p):
                 if kind == 'back': t.press('#v-next-up .open [data-do=nx-change]', 600); t.pg.keyboard.type('Say what it costs.')
                 x, y = middle(t.pg.locator('#v-next-up .open [data-do=%s]' % {'approve': 'main', 'check': 'main', 'missed': 'notfiled', 'give': 'give', 'back': 'nx-send'}.get(kind, 'finish')).first); tap(x, y); t.pg.wait_for_timeout(ms); tap(x + beside, y); t.pg.wait_for_timeout(1300)
                 n = t.pg.evaluate("window.__nextup.M.logOf().length"); ok(acts(t) == once[kind] and n == 1, f'{tag}: only the first is done', [acts(t), n, t.said()]); t.done(tag)
+    # one Send after another down a list: once the next piece has stood long enough to be seen, the first press counts; sooner it was meant for the piece before (held above at 1 and 2 seconds) (R-440)
+    for w, h in (LAPTOP, PHONE):
+        t = Page(p, w, h, before=asks, setup=two('send')); tap = tapper(t.pg, w); xy = middle(t.pg.locator('#v-next-up .open [data-do=finish]').first); tap(*xy); t.pg.wait_for_timeout(4000); tap(*xy); t.pg.wait_for_timeout(1300)
+        ok(acts(t) == ['submit', 'submit'] and 'Press again' not in t.said(), f'late press at {w}: one Send after another, four seconds apart, both go', [acts(t), t.said()]); t.done(f'late press send send {w}')
     # what it says, that it is read out, that Undo still belongs to what was done, and that it goes away by itself
     for w, h in (LAPTOP, PHONE):
         t = Page(p, w, h, before=asks, setup=two('file')); tap = tapper(t.pg, w); xy = middle(t.pg.locator('#v-next-up .open [data-do=finish]').first); tap(*xy); t.pg.wait_for_timeout(1200); tap(*xy); t.pg.wait_for_timeout(500)
@@ -161,7 +165,8 @@ def late_second_press(p):
             c, g, tap, log, go = practice(w, h); go('file'); g.locator('#v-next-up .open [data-do=finish]').first.click(); g.wait_for_timeout(1000); xy = middle(g.locator('#v-next-up [data-do=undo]:visible, #undo [data-do=undo]:visible').first); tap(*xy); g.wait_for_timeout(ms); tap(*xy); g.wait_for_timeout(700); ok(log() == [], f'late press: Undo at {w}, then the same spot after {ms} ms, does not file it again', log()); c.close()
     # on a phone Not now can come to lie there: the line says that it would put the bill off, not that it goes on with it
     c, g, tap, log, go = practice(*PHONE); g.wait_for_timeout(1200)      # just opened, the page takes no press yet, here and on the team's page alike
-    xy = middle(g.locator('#v-next-up .open [data-do=finish]').first); tap(*xy); g.wait_for_timeout(900); ok(len(log()) == 1, 'late press: Not now under the finger, the first press counts', log()); g.wait_for_function("([x, y]) => document.elementFromPoint(x, y)?.closest('[data-do]')?.dataset.do === 'notnow'", arg=xy); g.wait_for_timeout(400); on = g.evaluate("([x, y]) => { const e = document.elementFromPoint(x, y)?.closest('[data-do]'); return e ? [e.dataset.do, window.__nextup.M.job(e.dataset.a)?.bill] : []; }", xy); tap(*xy); g.wait_for_timeout(600); s = g.inner_text('#undo')
+    xy = middle(g.locator('#v-next-up .open [data-do=finish]').first); tap(*xy); g.wait_for_timeout(900); ok(len(log()) == 1, 'late press: Not now under the finger, the first press counts', log()); xy = [xy[0], xy[1] + 30]      # beside the first press, as a finger lands: the next piece says one line more in its last hour (R-440), so Not now lies that much lower
+    g.wait_for_function("([x, y]) => document.elementFromPoint(x, y)?.closest('[data-do]')?.dataset.do === 'notnow'", arg=xy); g.wait_for_timeout(400); on = g.evaluate("([x, y]) => { const e = document.elementFromPoint(x, y)?.closest('[data-do]'); return e ? [e.dataset.do, window.__nextup.M.job(e.dataset.a)?.bill] : []; }", xy); tap(*xy); g.wait_for_timeout(600); s = g.inner_text('#undo')
     ok(on[:1] == ['notnow'] and f'Press again to put off {on[1]}' in s and len(log()) == 1, 'late press: Not now under the finger, and the line says what it would do', [on, s, log()]); c.close()
     # until Nate has chosen, the team's page is as it was: nothing is held, and no such line
     t = Page(p, setup=two('file')); xy = middle(t.pg.locator('#v-next-up .open [data-do=finish]').first); t.pg.mouse.click(*xy); t.pg.wait_for_timeout(1000); t.pg.mouse.click(*xy); t.pg.wait_for_timeout(1200); ok(acts(t) == ['file', 'file'] and 'Press again' not in t.said(), 'late press: with the switch off the page is as it was', [acts(t), t.said()]); t.done('late press: off')
@@ -301,6 +306,54 @@ def late_and_waiting(p):
         t = Page(p, w, h, march=True); t.pg.emulate_media(reduced_motion='reduce'); l = t.pg.evaluate("() => { const M = window.__nextup.M, h = M.hearings().slice(0, 12); return h.map(x => ['hearing', x.id]).concat([...new Set(h.flatMap(x => x.bills))].slice(0, 25).map(n => ['bill', n])); }"); n = 0; bad = []
         for k, i in l: t.pg.evaluate("([k, i]) => { window.__nextup.APP.close(true); window.__nextup.APP.leaf(k, i); }", [k, i]); t.pg.wait_for_timeout(120); r = t.pg.evaluate(OWN); n += r[0]; bad += [(i, x) for x in r[1]]
         ok(n > 60 and not bad, f'taps: {n} names in {len(l)} panels are their own at {w}', [n, bad[:4]]); t.done(f'taps {w}')
+
+@test
+def what_is_still_yours(p):
+    """what is late and what comes after sending, said where it is read (R-440): filing is still yours; a deadline that passed today; the Capitol's last hour; anybody may email a chair; yours to approve later"""
+    morning = dict(on=MARCH)      # Monday, 9:00 AM in Hawaii
+    def mine_due(status, mins, sent=True):
+        def f(rec):
+            quiet(rec); plain(rec); me = rec.me['id']; rec.data['bill_assignments'][:] = [a for a in rec.data['bill_assignments'] if a['advocate_id'] != me]; b = fresh(rec); lead(rec, b, me)
+            h = hearing(rec, b, days=(mins / 60 + 24) / 24, due=1); return b, draft(rec, b, h, status, submitted_by=me if sent else None, submitted_at=after(hours=-2) if sent else None)
+        return f
+    # sent from the phone: the line says that filing is still yours, and so does the block that counts down
+    for w, h in ((390, 844), (1440, 900)):
+        t = Page(p, w, h, setup=mine_due('draft', 180, sent=False), **morning); b, d = t.x; t.press('#v-next-up .open [data-do=finish]', 1800); s = t.said() + ' | ' + t.text(); t.shot(f'yours-to-file-{w}')
+        ok('Then you file it by' in s and 'then you file it' in t.text(), f'sent at {w}: filing is still yours, said at once and where it waits', s[:500]); t.done(f'yours to file {w}')
+    # the last hour: what comes after it; three hours off, not yet
+    for mins, is_said in ((40, True), (180, False)):
+        t = Page(p, setup=mine_due('draft', mins, sent=False), **morning); s = t.text('#v-next-up .open'); t.shot(f'last-hour-{mins}'); ok(('After that it counts as late, accepted until' in s) == is_said and 'The Capitol closes in' in s, f'last hour: {mins} minutes off', s[:500]); t.done(f'last hour {mins}')
+    # the deadline passed this morning: it stays in the line that counts down, and says until when it is still taken
+    for w, h in ((390, 844), (1440, 900)):
+        t = Page(p, w, h, setup=mine_due('review', -60), **morning); b, d = t.x; s = t.text(); t.shot(f'shut-today-{w}')
+        ok('Not approved yet' in s and 'Accepted late until' in s and 'tomorrow' in s, f'shut today at {w}: said until when it is taken', s[:500]); t.done(f'shut today {w}')
+        # Nudge, then Send in the box it opened, on the bill's panel and in the large block: one press each. Where the page scrolled, Send has come under the finger: put there here
+        for where, first, send in (('panel', '#leaf [data-do=unfold][data-a^="nudge:"]', '#leaf [data-do=nudge]'), ('block', '#v-next-up [data-do=nx-nudge]', '#v-next-up [data-do=nudge1]')):
+            t = Page(p, w, h, before=asks, setup=mine_due('review', 180), **morning); tap = t.pg.touchscreen.tap if w < 1000 else t.pg.mouse.click
+            if where == 'panel': t.pg.evaluate("n => window.__nextup.APP.leaf('bill', n)", key(t.x[0])); t.pg.wait_for_timeout(900)
+            n = t.pg.locator(first).first; n.scroll_into_view_if_needed(); a = n.bounding_box(); x, y = a['x'] + a['width'] / 2, a['y'] + a['height'] / 2; tap(x, y); t.pg.wait_for_timeout(900)
+            t.pg.locator(send).first.evaluate("(e, y) => { const r = e.getBoundingClientRect(); e.style.position = 'relative'; e.style.top = `${y - r.y - r.height / 2}px`; e.style.zIndex = 99; }", y); tap(x, y); t.pg.wait_for_timeout(1500)
+            ok('Press again' not in t.said() and not t.pg.locator(send).count(), f'nudge {where} at {w}: Send is taken at the first press', [t.said(), t.text()[:300]]); t.done(f'nudge send {where} {w}')
+    # a called-off hearing: finished and sent is not "started"
+    def off(rec): b, d = mine_due('review', 3000)(rec); rec.data['hearings'][-1]['status'] = 'cancelled'; return b, d
+    t = Page(p, setup=off, **morning); b, d = t.x; t.pg.evaluate("n => window.__nextup.APP.leaf('bill', n)", key(b)); t.pg.wait_for_timeout(700); s = t.text('#leaf'); ok('The testimony was waiting for approval' in s and 'was started' not in s, 'called off: it was waiting for approval', s[:600]); t.done('called off sent')
+    # somebody else's ask: anybody may send it, said on their page and on the bill, with the button beside it
+    def asks_of_kris(rec):
+        quiet(rec); plain(rec); me, kr = rec.me['id'], by(rec, 'KR')['id']; rec.data['bill_assignments'][:] = [a for a in rec.data['bill_assignments'] if a['advocate_id'] != me]; b = fresh(rec); lead(rec, b, kr); return b
+    for w, h in ((390, 844), (1440, 900)):
+        t = Page(p, w, h, setup=asks_of_kris, **morning); who, bill = t.pg.evaluate("() => { const M = window.__nextup.M, j = M.state().jobs.find(j => j.kind === 'ask' && !j.done && !j.soon && !M.has(j) && j.ids.length === 1); return j ? [M.nameOfId(j.ids[0]), j.bill] : ['', '']; }"); ok(bool(who), 'anyone: there is an ask with somebody else', who)
+        for kind, arg in (('person', who), ('bill', bill)):
+            t.pg.evaluate("([k, a]) => { window.__nextup.APP.close(true); window.__nextup.APP.leaf(k, a); }", [kind, arg]); t.pg.wait_for_timeout(700); s = t.text('#leaf'); t.shot(f'anyone-{kind}-{w}')
+            ok(f'Anyone may send this. It then comes off {who}’s list' in s and 'Email the chair' in s, f'anyone: on the {kind} at {w}', s[:600])
+        t.done(f'anyone {w}')
+    # waiting for the approver, and yours to approve once the deadline is near
+    def waits(rec):
+        quiet(rec); plain(rec); me, kv = rec.me['id'], by(rec, 'KV')['id']; rec.me.update(is_reviewer=True); rec.data['bill_assignments'][:] = [a for a in rec.data['bill_assignments'] if a['advocate_id'] != me]; b = fresh(rec); lead(rec, b, kv)
+        return draft(rec, b, hearing(rec, b, days=2, due=1), 'review', submitted_by=kv, submitted_at=after(hours=-2))
+    for w, h in ((390, 844), (1440, 900)):
+        t = Page(p, w, h, setup=waits, **morning); s = t.text(); t.shot(f'yours-later-{w}'); ok('You can approve it from 3:00 AM tomorrow' in s and '1 waits for' in s, f'yours later at {w}: said', s[:500])
+        if '1 waits for' in s: t.press('#v-next-up .nx-yours', 900); ok(t.pg.locator('#v-bills').is_visible(), f'yours later at {w}: and it opens them', t.pg.url)
+        t.done(f'yours later {w}')
 
 @test
 def write_and_send(p):
@@ -831,7 +884,7 @@ def phone_in_sight(p):
     t = Page(p, 390, 844, setup=setup, march=True); l = t.pg.locator('#v-next-up .nx-rows [data-do=nx-open]:visible, #v-next-up .nx-side [data-do=nx-open]:visible'); l.last.scroll_into_view_if_needed(); l.last.click(); t.pg.clock.run_for(1500); t.pg.wait_for_timeout(300); s = t.pg.evaluate(IN_SIGHT); ok(s['h1'], 'phone: the job that was opened stands under the header', s)
     b = t.pg.locator('#v-next-up .open [data-do=notnow]'); b.scroll_into_view_if_needed(); b.click(); t.pg.clock.run_for(1500); t.pg.wait_for_timeout(300); s = t.pg.evaluate(IN_SIGHT); ok(s['h1'] and s['undo'], 'phone: after Not now the next job and Undo are both in sight', s); t.shot('phone-not-now'); t.done('phone in sight')
 
-GROUPS = [['own_sent', 'own_read'], ['early_undo', 'late_and_waiting'], ['newest_first', 'hawaii_in_a_point'], ['saved_while_reading'], ['save_hangs', 'last_years_chair'], ['ask_given_meanwhile', 'hearings_as_they_come'], ['opening_week', 'new_chairs', 'not_filed_after_all', 'which_chair_said_no'], ['for_a_teammate'], ['past_week'], ['a_point_of_the_bill', 'your_own_letter'], ['nobody_writes', 'phone_in_sight'], ['this_choice_only', 'only_what_was_mailed'], ['refusal_says_why', 'take_it_back', 'back_from_second', 'plain_sign_in', 'given_and_back', 'nudge_shows_its_words', 'who_said_who_filed', 'this_session_only', 'reload_while_waiting'], ['off_season', 'file_it', 'write_and_send', 'fix_again', 'sort_new_bills'], ['approve', 'other_side', 'who_is_going', 'approve_yes', 'choose_position', 'alerts', 'talking_point'], ['take_a_lead', 'note_and_message', 'somebody_was_first', 'answer_lost', 'save_fails', 'offline'], ['december_wide', 'signed_out'], ['undo_leaves_theirs', 'undo_leaves_the_lead', 'points_together'], ['cannot_read', 'cannot_read_phone', 'alerts_off', 'not_filed_line'], ['march_wide'], ['march_phone'], ['december_phone', 'sort_is_quiet_when_over'], ['january_wide', 'ask_for_hearings', 'tell_the_team', 'follow_and_stand']]   # to run side by side
+GROUPS = [['own_sent', 'own_read'], ['early_undo', 'late_and_waiting'], ['newest_first', 'hawaii_in_a_point'], ['saved_while_reading'], ['save_hangs', 'last_years_chair'], ['ask_given_meanwhile', 'hearings_as_they_come'], ['opening_week', 'new_chairs', 'not_filed_after_all', 'which_chair_said_no'], ['for_a_teammate'], ['past_week'], ['a_point_of_the_bill', 'your_own_letter'], ['nobody_writes', 'phone_in_sight'], ['this_choice_only', 'only_what_was_mailed'], ['refusal_says_why', 'take_it_back', 'back_from_second', 'plain_sign_in', 'given_and_back', 'nudge_shows_its_words', 'who_said_who_filed', 'this_session_only', 'reload_while_waiting'], ['off_season', 'file_it', 'write_and_send', 'fix_again', 'sort_new_bills'], ['approve', 'other_side', 'who_is_going', 'approve_yes', 'choose_position', 'alerts', 'talking_point'], ['take_a_lead', 'note_and_message', 'somebody_was_first', 'answer_lost', 'save_fails', 'offline'], ['december_wide', 'signed_out'], ['undo_leaves_theirs', 'undo_leaves_the_lead', 'points_together'], ['cannot_read', 'cannot_read_phone', 'alerts_off', 'not_filed_line'], ['march_wide'], ['march_phone'], ['december_phone', 'sort_is_quiet_when_over'], ['january_wide', 'ask_for_hearings', 'tell_the_team', 'follow_and_stand'], ['what_is_still_yours']]   # to run side by side
 if __name__ == '__main__':
     if '--groups' in sys.argv: print('\n'.join(','.join(g) for g in GROUPS)); assert sorted(sum(GROUPS, [])) == sorted(T), 'a test is in no group'; sys.exit(0)
     with sync_playwright() as p:

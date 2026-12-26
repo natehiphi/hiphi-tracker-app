@@ -184,7 +184,7 @@ APP.stale = (what, since) => { if (what) { old = true; line(since ? `${what} Thi
 // A panel can end in buttons that stay in sight: on the phone the line about what was just done stands above them.
 APP.room = () => { const f = $('#leaf:not([hidden]) .p-foot'); document.body.style.setProperty('--pf', `${f ? f.offsetHeight : 0}px`); };
 // While new bills are sorted on a phone, the panel itself says what was done and takes it back: a message at the foot would lie on the next answer.
-APP.undoLine = e => e.sorted && phone.matches && APP.toSort && stack.length && stack[stack.length - 1][0] === 'sort' ? APP.say(e.say) : line(e.unread || `${e.say}${/^(ask|vote|file|late)$/.test(e.kind) ? '. The team can see it' : ''}`, { undo: M.canUndo(e) ? e.n : 0 });
+APP.undoLine = e => e.sorted && phone.matches && APP.toSort && stack.length && stack[stack.length - 1][0] === 'sort' ? APP.say(e.say) : line(e.unread || `${e.say}${/^(ask|vote|file|late)$/.test(e.kind) ? '. The team can see it' : ''}${e.then ? `. ${e.then}` : ''}`, { undo: M.canUndo(e) ? e.n : 0 });
 APP.undo = async n => {
   const l = M.logOf(), e = n ? l.find(x => x.n === +n) : l.filter(M.canUndo).pop(); if (acting) return; $('#undo').hidden = true; if (!e) return; if (!M.canUndo(e)) return APP.trouble({ plain: true, message: 'Too late to take that back here.' });
   acting = true; try { await patient(M.hold(e.back)); } catch (x) { acting = false; M.refresh('own'); APP.trouble(x); return; } acting = false; const done = () => { M.forget(e); M.commit(null); playing = false; return e; };
@@ -207,9 +207,13 @@ const billOf = el => { for (const x of [el.dataset.a, el.dataset.b, el.closest('
 const ACTS = /^(finish|notfiled|give|handto|assign|position|pubpos|posbackgo|nx-send|nt-save|nx-letgo|takeover|approveown|recall|sendletter|unfile|lead|unlead|untrack|nudge1?|notnow|nx-give|nx-change|nx-nudge|nt-open)$/;
 // The main button begins some jobs and finishes others; what only opens a Doc or the Capitol's page is held where it is another bill's and nobody asked for that bill.
 const acts = el => { const d = el.dataset.do, j = d === 'main' && M.job(el.dataset.a); return ACTS.test(d) || !!j && (!!j.nodoc || !M.kind(j).out) || /^(main|opened|mailed)$/.test(d) && !/^(nx-next|nx-open|job|leaf|page|mailed)$/.test(did.on) && billOf(el) !== did.bill; };
+// Two ordinary things are not asked about twice (R-440): Send in the box that Nudge has just opened, which is what the press before asked for; and one Send after another down a list, once the
+// next piece has stood long enough to be seen (LIST). Sooner than that the press was meant for the piece before.
+const LIST = 3000, opensSend = el => el.dataset.do === 'nudge1' ? did.on === 'nx-nudge' && did.a === el.dataset.a : el.dataset.do === 'nudge' && did.on === 'unfold' && did.a.startsWith(`nudge:${el.dataset.a}|`);
+const sends = el => el.dataset.do === 'finish' && /^(write|fix)$/.test(M.job(el.dataset.a)?.kind);
 const unseen = (ev, el) => {
-  if (!did || !(ev.detail > 0) || Math.hypot(ev.clientX - did.x, ev.clientY - did.y) >= SPOT || what(el) === did.what || /^(notnow|lead|nudge)$/.test(did.on) && el.dataset.do === did.on) return false;
-  const t = performance.now(), burst = did.told && t - did.told < BURST; return (burst || !did.told && t - did.t < (M.logOf().length !== did.n || billOf(el) !== did.bill ? SAVED : OPENED)) && acts(el);
+  if (!did || !(ev.detail > 0) || Math.hypot(ev.clientX - did.x, ev.clientY - did.y) >= SPOT || what(el) === did.what || /^(notnow|lead|nudge)$/.test(did.on) && el.dataset.do === did.on || opensSend(el)) return false;
+  const t = performance.now(), burst = did.told && t - did.told < BURST; return (burst || !did.told && t - did.t < (M.logOf().length !== did.n || billOf(el) !== did.bill ? did.send && sends(el) ? LIST : SAVED : OPENED)) && acts(el);
 };
 const heldBack = el => {
   const first = !did.told, e = M.logOf().slice(did.n).filter(x => x.who === M.me() && x.say).pop(), n = billOf(el); did.told = performance.now(); if (!first) return;
@@ -219,7 +223,7 @@ const heldBack = el => {
 };
 const pressed = (ev, el) => {
   if (did?.told && /Press again (for|if|to)/.test($('#undo b')?.textContent || '')) $('#undo').hidden = true;      // the question is answered
-  did = can.once && ev.detail > 0 ? { t: performance.now(), x: ev.clientX, y: ev.clientY, on: el.dataset.do, what: what(el), bill: billOf(el), n: M.logOf().length } : null;
+  did = can.once && ev.detail > 0 ? { t: performance.now(), x: ev.clientX, y: ev.clientY, on: el.dataset.do, a: el.dataset.a || '', send: sends(el), what: what(el), bill: billOf(el), n: M.logOf().length } : null;
 };
 document.addEventListener('input', () => { did = null; }, true);      // whoever has typed since has seen the page: "Ask for a change", the note, Send
 const undoSoon = (n, el) => { clearTimeout(later); el.setAttribute('aria-busy', 'true'); const go = () => { const left = busyUntil - performance.now(); if (left > 0 || acting) { later = setTimeout(go, Math.max(left, 60)); return; } el.removeAttribute('aria-busy'); if (M.logOf().some(x => x.n === +n)) APP.undo(n); }; go(); };

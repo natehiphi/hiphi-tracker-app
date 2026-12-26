@@ -167,14 +167,17 @@ const ONLY = 'We only monitor it. There is nothing to do.';
 
 // ---------- a bill ----------
 // Somebody else's job that you may do too: the same buttons as theirs, set quietly, with the words to read first where it is a yes.
+// Anybody may send an ask (build.js, may: everyone), which a teammate's name on it hid: Rick held ten back for fear of asking a chair twice (R-440).
+const anyone = j => M.asking(j) && !j.done && !M.has(j) && j.ids.length && may(j) ? `<p class="p-then">Anyone may send this. It then comes off ${M.others(j).length === 1 ? `${esc(M.others(j)[0])}’s` : 'their'} list</p>` : '';
+const askToo = j => anyone(j) ? `<div class="p-help">${anyone(j)}${(M.mailed(j.id) ? K.sent(j) : K.main(j)).replaceAll('btn main', 'btn small second')}</div>` : '';
 function alsoYou(n, j) {
   const k = M.kind(j), quiet = h => h.replaceAll('btn main', 'btn second');
   if (j.kind === 'position') return K.positions('position', n);
   if (j.kind === 'assign') return '';
-  if (M.asking(j) && M.mailed(j.id)) return quiet(K.sent(j));
+  if (M.asking(j) && M.mailed(j.id)) return anyone(j) + quiet(K.sent(j));
   const read = /^(approve|second)$/.test(j.kind) ? `<button type="button" class="btn second" ${does('leaf', 'past', n + '|now')}>Read the testimony${line('next', 28)}</button>` : '';
   const done = !M.DEMO && (k.out === 'letter' || k.out === 'capitol') && !j.nodoc ? `<button type="button" class="btn second" ${does('finish', j.id)}>${esc(k.second)}${line('tick', 28)}</button>` : '';
-  return read + quiet(K.withIt(j) + K.main(j)) + done;
+  return anyone(j) + read + quiet(K.withIt(j) + K.main(j)) + done;
 }
 // M.journey puts every stopped bill in the second chamber; the ones that stopped where they started are put right here until it does.
 const stops = b => { const l = M.journey(b); return l; };
@@ -347,7 +350,7 @@ place('team', () => {
 const eachOf = l => l.flatMap(j => [j, ...(j.more || [])]);
 place('person', p => {
   if (!M.people().includes(p)) return { title: esc(p), tone: 'stopped', html: '' }; const me = p === M.me(), l = me ? M.mine(p) : eachOf(M.mine(p)), has = eachOf(M.mine(p)).map(j => j.bill), k = led(p), gone = me ? M.waiting().flatMap(g => g.jobs).filter(x => /approve|second/.test(x.kind)).map(x => x.bill) : [], also = k.filter(b => !has.includes(b.number) && !gone.includes(b.number));
-  const job = j => `<li class="p-job ${coral(j)}"><div><h2>${M.kind(j).title}</h2><p class="p-name"><button type="button" class="cover" ${me ? does('job', j.id) : does('leaf', 'bill', j.bill)}>${K.named(j.bill)}${me && j.more?.length ? ` <span class="nb">and ${j.more.length} more</span>` : ''}</button></p><p><b>${byWhen(j)}</b>${j.behind && !me && M.whyBehind(j) ? `<br>${esc(M.whyBehind(j))}` : ''}</p></div>${!me && (j.behind || M.dueNow(j)) ? nudge(j, p) : me || !M.canTake(j) ? line('next', 24) : ''}${me ? '' : help(j)}</li>`;
+  const job = j => `<li class="p-job ${coral(j)}"><div><h2>${M.kind(j).title}</h2><p class="p-name"><button type="button" class="cover" ${me ? does('job', j.id) : does('leaf', 'bill', j.bill)}>${K.named(j.bill)}${me && j.more?.length ? ` <span class="nb">and ${j.more.length} more</span>` : ''}</button></p><p><b>${byWhen(j)}</b>${j.behind && !me && M.whyBehind(j) ? `<br>${esc(M.whyBehind(j))}` : ''}</p></div>${!me && (j.behind || M.dueNow(j)) ? nudge(j, p) : me || !M.canTake(j) ? line('next', 24) : ''}${me ? '' : askToo(j) + help(j)}</li>`;
   // Your letters that somebody else is reading come back to you to file: when, so that a day away can be planned.
   const out = !me ? [] : M.waiting().flatMap(g => g.jobs).filter(x => /approve|second/.test(x.kind) && (M.isLead(x.b) || x.by === p));
   const back = out.length ? `${h2('With others now')}<ul class="p-list">${out.map(x => `<li class="p-job mate"><div><p class="p-name"><button type="button" class="cover" ${does('leaf', 'bill', x.bill)}>${K.named(x.bill)}</button></p><p>${esc(M.holder(x))} ${isDoing(x)}</p><p><b>${M.filesNext(x) === p ? 'Then yours to file' : `Then ${esc(M.filesNext(x) || 'whoever leads it')} files it`} by ${M.when(x.cap)}</b></p></div>${line('next', 24)}</li>`).join('')}</ul>` : '';

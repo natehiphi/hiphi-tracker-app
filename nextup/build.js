@@ -112,7 +112,7 @@ function whyOf(b) {
 /** letters whose hearing was cancelled: somebody wrote them, and the committee can set the hearing again, so the bill still says where they are */
 function calledOff(raw) {
   const all = db.drafts?.[raw.id] || []; return all.map(d => ({ d, h: draftHearing(d) })).filter(({ d, h }) => h && h.status === 'cancelled' && (d.submitted_at || d.review_note || d.approved_at) && toT(h.scheduled_at) > now() - 14 * 24 && !all.some(x => x !== d && x.committee === d.committee && x.created_at > d.created_at && draftHearing(x)?.status !== 'cancelled'))
-    .map(({ d }) => ({ code: d.committee, doc: d.doc_url || '', state: d.approved_at ? 'The testimony was approved' : 'The testimony was started' }));
+    .map(({ d }) => ({ code: d.committee, doc: d.doc_url || '', state: d.approved_at ? 'The testimony was approved' : d.submitted_at && !d.review_note ? 'The testimony was waiting for approval' : 'The testimony was started' }));
 }
 function pastOf(raw) {
   return (db.drafts?.[raw.id] || []).filter(d => d.status === 'filed').map(d => { const h = draftHearing(d), t = toT(d.filed_at || h?.scheduled_at || d.updated_at), y = h ? year(toT(h.scheduled_at)) : year(t); const p = [d.committee, String(y), nameOfId(d.submitted_by || d.filed_by || d.approved_by), null, dayOf(t) === 0, date(t)]; return Object.assign(p, { t, doc: d.doc_url || '', url: d.filed_url || '', draft: d, h, filer: nameOfId(d.filed_by || d.submitted_by || d.approved_by) }); }).sort((a, b) => b.t - a.t);

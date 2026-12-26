@@ -195,6 +195,9 @@
 .dawn circle{fill:var(--on-leaf)}
 .dawn path{fill:none;stroke:var(--ink);stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
 .dawn .hands{stroke:var(--leaf);stroke-width:7;stroke-dasharray:1}
+/* Under "You are on top of it": what waits for the approver and will be yours to approve too (R-440). A press opens it. The sun comes up smaller, so that it does not lie over the words. */
+.nx-yours{display:block;min-height:44px;padding:var(--s2) 0;background:none;border:0;color:inherit;font:inherit;text-align:left;text-wrap:balance;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+.nx-ended .open:has(.nx-yours) .dawn svg{width:min(70cqw,48cqh);bottom:calc(min(70cqw,48cqh)*-.36)}
 .nx-after{display:grid;grid-auto-rows:auto;grid-template-rows:none;row-gap:var(--s4);min-height:0}
 .nx-after{display:flex;flex-direction:column}
 .nx-after>.fld{flex:none}.nx-after>:is(.nx-list,.nx-only,.nx-soon):last-child{flex:1}
