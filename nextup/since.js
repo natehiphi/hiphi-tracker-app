@@ -85,10 +85,12 @@ function since() {
   const atHand = t => M.dayOf(t) === 0 || M.dayOf(t) === 1;      // somebody may be about to drive there (R-440)
   const went = (h, n) => goes(h) || work.some(w => w.kind === 'go' && w.bill === n && w.code === h.code), rank = n => M.bill(n)?.position === 'm' ? 1 : 0;
   // Of a hearing you only go to, it is told once, by one of its bills, and only that it is off, moved or in another room.
-  const toldOf = h => { const own = h.bills.filter(cares); return own.length ? own : h.bills.filter(n => M.bill(n) && went(h, n)).sort((a, b) => rank(a) - rank(b)).slice(0, 1); };
+  // One bill taken off a hearing, or set apart from it: whoever only goes there still goes, so it is not their news.
+  const rest = h => h.cancelled ? M.stillOn(h) : !!h.was && !goes(h) && M.state().hearings.some(x => x !== h && !x.cancelled && x.code === h.code && x.at === h.was.at);
+  const toldOf = h => { const own = h.bills.filter(cares); return own.length ? own : rest(h) ? [] : h.bills.filter(n => M.bill(n) && went(h, n)).sort((a, b) => rank(a) - rank(b)).slice(0, 1); };
   M.state().hearings.forEach(h => toldOf(h).forEach(n => {
     const go = went(h, n), from1 = list.length, r = rowOf(h, n), posted = r.notice_posted_at ? time.toT(r.notice_posted_at) : null, mine = work.find(w => w.bill === n && w.code === h.code && HAD[w.kind] && w.at && (h.cancelled || h.was && w.at !== r.scheduled_at));
-    if (h.cancelled) { if (base.has(mark(h)) || mine || go) put(null, n, atHand(h.at) ? -2 : mine ? -1 : 1, 'Hearing called off', `It was set for ${when(h)}${mine ? `. ${HAD[mine.kind]}, and there is nothing to send now` : ''}`, mine ? 'Hearing called off, nothing to send' : null, { key: `${n}|Hearing called off|It was set for ${when(h)}`, go }); return; }
+    if (h.cancelled) { const off = M.stillOn(h), head = off ? 'Taken off a hearing' : 'Hearing called off'; if (base.has(mark(h)) || mine || go) put(null, n, atHand(h.at) ? -2 : mine ? -1 : 1, head, `It was set for ${when(h)}${off ? '. The hearing itself was not called off' : ''}${mine ? `. ${HAD[mine.kind]}, and there is nothing to send now` : ''}`, mine ? `${head}, nothing to send` : null, { key: `${n}|Hearing called off|It was set for ${when(h)}`, go }); return; }
     if (h.at <= M.now()) {        // a result that its hearing carries: the Capitol's line for it is left out above, so it is said here
       const o = cares(n) && M.dayOf(h.at) >= first && outcome(h, n); if (!o) return; const held = o.startsWith('Put on hold');
       put(M.dayOf(h.at), n, held ? 0 : 3, held ? 'On hold' : 'Passed', `${M.stopName(h.by)}${o.replace(/^(Put on hold|Passed with changes|Passed)/, '')}${o.includes('with changes') ? ', with changes' : ''}`);
@@ -122,7 +124,7 @@ function since() {
 // ---------- on Next Up ----------
 // The bills we only monitor do not stand in the way: each kind of news about them is one line that opens.
 const WATCHED = { Stopped: n => `${n} stopped`, 'On hold': n => `${n} ${n === 1 ? 'was' : 'were'} put on hold`, Vetoed: n => `${n} ${n === 1 ? 'was' : 'were'} vetoed`, Passed: n => `${n} passed`, 'It is law': n => `${n} became law`,
-  'Hearing posted': n => `${n} ${n === 1 ? 'has' : 'have'} a hearing posted`, 'Hearing moved': n => `${n} had a hearing moved`, 'Hearing called off': n => `${n} had a hearing called off`, 'Room changed': n => `${n} had a room change`, 'Said no': n => `${n} had a chair say no`, Promised: n => `${n} got a chair's promise` };
+  'Hearing posted': n => `${n} ${n === 1 ? 'has' : 'have'} a hearing posted`, 'Hearing moved': n => `${n} had a hearing moved`, 'Hearing called off': n => `${n} had a hearing called off`, 'Taken off a hearing': n => `${n} came off a hearing`, 'Room changed': n => `${n} had a room change`, 'Said no': n => `${n} had a chair say no`, Promised: n => `${n} got a chair's promise` };
 const watched = e => !e.go && M.bill(e.bill).position === 'm';      // where you are going is never folded away with what we only watch
 function folded(list) { const g = new Map(); list.filter(watched).forEach(e => g.set(e.head, [...(g.get(e.head) || []), e]));
   return [...g].map(([head, l]) => ({ head, l, words: (WATCHED[head] || (n => `${n}: ${head.toLowerCase()}`))(l.length).replace(/^(\d+)/, `$1 ${l.length === 1 ? 'bill' : 'bills'} we only monitor`) })); }

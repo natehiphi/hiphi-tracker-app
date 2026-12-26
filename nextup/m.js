@@ -194,11 +194,22 @@ export const letterIn = (n, h) => { const b = row(n), rows = h.rows.filter(r => 
 export const askDay = n => { const b = row(n); return b && b.stage === 'second' && b.gate && /needs|heard|open/.test(stands(b)) ? b.askT.t : null; };
 export const unanswered = () => asks('all').filter(x => /^(asked|refused)$/.test(x.done) && (isLead(x.bill) || x.bill.ask?.byId === meId())).map(x => Object.assign(x, { stops: x.bill.gate.t })).sort((a, b) => a.stops - b.stops);
 
-export const goingTo = h => uniq(h.rows.flatMap(r => db.attend?.[r.id] || []));
+// A bill taken off a hearing, or set again for another time, leaves a cancelled row of its own. While the other bills are still heard then, the hearing is on: it was not called off or moved, and who said "I'm going" on that row still is (R-440).
+const sameSit = (a, b) => a.committee === b.committee && Date.parse(a.scheduled_at) === Date.parse(b.scheduled_at);
+const sits = r => S.hearings.some(h => !h.cancelled && h.rows.some(x => sameSit(r, x)));
+/** shown as cancelled, though the hearing itself still takes place without these bills */
+export const stillOn = h => h.cancelled && h.rows.some(sits);
+/** every row somebody may have said "I'm going" on for this hearing */
+export const sittingRows = h => h.cancelled ? h.rows : h.rows.concat((db.hearings || []).filter(r => r.status === 'cancelled' && db.attend?.[r.id]?.length && h.rows.some(x => sameSit(r, x))));
+export const goingTo = h => uniq(sittingRows(h).flatMap(r => db.attend?.[r.id] || []));
 /** Where you said you would be, moved since: on the real tracker a moved hearing is a new row, and your "I'm going" stays on the old one (R-440). */
-export const movedAway = () => (db.hearings || []).filter(r => r.status === 'cancelled' && (db.attend?.[r.id] || []).includes(meId())).map(r => ({ was: time.toT(r.scheduled_at), h: hearings().find(h => h.rows.some(x => x.bill_id === r.bill_id && x.committee === r.committee && x.scheduled_at !== r.scheduled_at)) })).filter((x, i, l) => x.h && !goingTo(x.h).includes(meId()) && l.findIndex(y => y.h === x.h) === i);
+export const movedAway = () => (db.hearings || []).filter(r => r.status === 'cancelled' && (db.attend?.[r.id] || []).includes(meId()) && !sits(r)).map(r => ({ was: time.toT(r.scheduled_at), h: hearings().find(h => h.rows.some(x => x.bill_id === r.bill_id && x.committee === r.committee && x.scheduled_at !== r.scheduled_at)) })).filter((x, i, l) => x.h && !goingTo(x.h).includes(meId()) && l.findIndex(y => y.h === x.h) === i);
+/** who is going, by name, 'You' first */
+export const goers = h => goingTo(h).map(i => i === meId() ? 'You' : nameOfId(i)).filter(x => x && x !== 'Someone').sort((a, b) => (b === 'You') - (a === 'You'));
+/** the list of who goes has not been read since the page opened (live.js): then nobody is said to be missing */
+export const goUnread = () => !!db.attendUnread, nobodyYet = () => goUnread() ? '' : 'Nobody is going yet';
 /** 'You are going', 'You and Saya are going', 'Saya is going'; '' when nobody has said so */
-export const goSay = h => { const w = goingTo(h).map(i => i === meId() ? 'You' : nameOfId(i)).filter(x => x && x !== 'Someone').sort((a, b) => (b === 'You') - (a === 'You')); return w.length ? `${list(w)} ${w.length > 1 || w[0] === 'You' ? 'are' : 'is'} going` : ''; };
+export const goSay = h => { const w = goers(h); return w.length ? `${list(w)} ${w.length > 1 || w[0] === 'You' ? 'are' : 'is'} going` : ''; };
 
 // ---------- one week, and what comes after it ----------
 export function week(scope, w) {

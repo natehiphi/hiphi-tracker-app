@@ -39,7 +39,7 @@ function tell() {
 // Your bills heard in the next seven days, by sitting, while nobody has said they are going. One person there is enough, and the tracker has no way to say "not me".
 const sittings = mine => M.hearings().filter(h => h.at - M.now() <= WEEK).map(h => ({ h, bills: h.bills.filter(n => mine.has(n)) })).filter(x => x.bills.length);
 function going(mine) {
-  return sittings(mine).filter(x => !M.goingTo(x.h).length).map(({ h, bills }) => {
+  return M.goUnread() ? [] : sittings(mine).filter(x => !M.goingTo(x.h).length).map(({ h, bills }) => {
     return row(h.id, `${esc(atDay(h.at))}, ${esc(M.time(h.at))}, ${esc(M.roomSay(h))}`, bills.map(n => K.named(n)).join('<br>'), 'Nobody has said they are going');
   });
 }

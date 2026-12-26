@@ -86,6 +86,21 @@ with sync_playwright() as p:
         pg.wait_for_timeout(900); told = pg.locator('#leaf .sn-row b').all_inner_texts()
         ok(told.count(how) == 1 and told[0] == how, f'where you go, on a bill not yours: "{how}" is told once, and first', told[:5])
         pg.context.close()
+    # one bill taken off a hearing that still takes place: whoever leads it hears that, and somebody who only goes to the hearing is told nothing (R-440)
+    for who, want in (('SY', []), ('KV', ['Taken off a hearing'])):
+        pg = page(br, who, (1440, 900), errs)
+        hid = pg.evaluate("""(()=>{const M=window.__nextup.M, yours=n=>M.yoursBill(M.bill(n)), fit=h=>h.bills.length > 1 && h.bills.every(n=>M.bill(n)) && !M.goingTo(h).includes(M.meId());
+          const h = M.hearings().find(h=>fit(h) && (M.meId() === M.idOf('Kevin') ? yours(h.bills[0]) : !h.bills.some(yours))); return h ? h.id : null})()""")
+        ok(hid, f'{who}: a practice hearing with two bills to try it on')
+        if hid:
+            pg.evaluate("i => window.__nextup.APP.leaf('hearing', i)", hid); pg.wait_for_timeout(600); pg.locator('#leaf [data-do=going]').click(); pg.wait_for_timeout(900); pg.keyboard.press('Escape'); pg.wait_for_timeout(600)
+            n = pg.evaluate("""id => { const M=window.__nextup.M, h=M.hearing(id), k='nextup:since:'+M.meId(), v=JSON.parse(sessionStorage.getItem(k)), r=h.rows[0], n=M.bills().find(b=>b.raw.id === r.bill_id).number;
+              v.base = [`${h.code}|${r.scheduled_at}`]; sessionStorage.setItem(k, JSON.stringify(v)); r.status = 'cancelled';
+              M.state().hearings.push({ ...h, id: h.id + '-off', cancelled: true, bills: [n], rows: [r] }); h.rows = h.rows.slice(1); h.bills = h.bills.filter(x => x !== n);
+              window.__nextup.APP.draw(); window.__nextup.APP.verbs.sinceall(); return n; }""", hid)
+            pg.wait_for_timeout(900); told = [t for t in pg.locator('#leaf .sn-row b').all_inner_texts() if t in ('Hearing called off', 'Taken off a hearing')]
+            ok(told == want, f'{who}: a bill taken off a hearing that goes on ({n})', told)
+        pg.context.close()
     # a practice week: from the stop before
     pg = page(br, 'KR', (1440, 900), errs, f'{BASE}/nextup-weeks.html?week=2026-02-09&as=KR')
     pg.locator('#wk button[data-to]').first.click(); pg.wait_for_function("window.HIPHI_WEEK && window.HIPHI_WEEK.stop === 1 && " + READY, timeout=90000); pg.wait_for_timeout(2500)

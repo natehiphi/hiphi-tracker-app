@@ -109,7 +109,7 @@ const ours = e => e.type === 'event' ? M.isLead(M.bill(e.bill)) || M.follows(M.b
 const atHand = h => h.at > M.now() && M.dayOf(h.at) <= 1, near = e => e.type === 'hearing' && atHand(e) || !!e.then && atHand(e.then);
 // Under its card: who goes, and the press. A button cannot stand inside one. Not once you go: then the card says so.
 const askable = h => atHand(h) && !M.goingTo(h).includes(M.meId());
-const boxed = (c, h) => `<div class="wk-box">${c}<div class="wk-foot"><span class="wk-what wk-nobody">${esc(M.goSay(h) || 'Nobody is going yet')}</span><button type="button" class="wk-me" ${does('weekgo', h.id)}>I’m going<span class="sr"> to the ${M.time(h.at)} hearing, ${esc(M.roomSay(h))}</span></button></div></div>`;
+const boxed = (c, h) => `<div class="wk-box">${c}<div class="wk-foot"><span class="wk-what wk-nobody">${esc(M.goSay(h) || M.nobodyYet())}</span><button type="button" class="wk-me" ${does('weekgo', h.id)}>I’m going<span class="sr"> to the ${M.time(h.at)} hearing, ${esc(M.roomSay(h))}</span></button></div></div>`;
 // The times a folded line stands for: "10:00 to 10:17 AM".
 const between = l => { const a = M.time(l[0].at), b = M.time(l[l.length - 1].at); return `<span class="nb">${a === b ? a : `${a.slice(-3) === b.slice(-3) ? a.slice(0, -3) : a} to ${b}`}</span>`; };
 
@@ -126,7 +126,7 @@ function card(e) {
   if (e.type === 'fold') return `<button type="button" class="wk-card wk-hear wk-row wk-fold" aria-expanded="${e.on}" ${does('weekfold', e.key)}><span class="wk-top"><span class="wk-time">${MANY[e.kind](e.list.length)}</span>${K.line(e.on ? 'up' : 'down', 22, 3)}</span> <span class="wk-what">${e.on ? '' : `${e.list.slice(0, 3).map(x => `<span class="nb">${esc(x.bill)}</span>`).join(', ')} and ${e.list.length - 3} more`}</span></button>`;
   const short = scope === 'all' && !ours(e) ? ' wk-row' : '';
   // Cancelled: it stays where it was, struck through, so nobody drives there and nobody wonders where it went.
-  if (e.type === 'cancelled') return `<button type="button" class="wk-card wk-hear wk-off${short}" ${does('leaf', 'hearing', e.hearing.id)}><span class="wk-top"><s class="wk-time">${up(clock(e.at))}</s></span> ${e.bills.map(bill).join(' ')} <span class="wk-what">Hearing cancelled</span>${follow(e)}</button>`;
+  if (e.type === 'cancelled') return `<button type="button" class="wk-card wk-hear wk-off${short}" ${does('leaf', 'hearing', e.hearing.id)}><span class="wk-top"><s class="wk-time">${up(clock(e.at))}</s></span> ${e.bills.map(bill).join(' ')} <span class="wk-what">${M.stillOn(e.hearing) ? 'Taken off the hearing' : 'Hearing cancelled'}</span>${follow(e)}</button>`;
   // Who of us will be in the room.
   if (e.type === 'hearing') { const h = e.hearing, who = e.at > M.now() ? M.goSay(h) : '', me = M.goingTo(h).includes(M.meId()), ask = askable(h); const c = `<button type="button" class="wk-card wk-hear${short}" ${does('leaf', 'hearing', e.hearing.id)}><span class="wk-top">${at(e.at)}${CAPITOL}</span>${moved(e.hearing)} ${e.bills.map(n => bill(n) + (e.at <= M.now() ? decided(e.hearing, n) : '') + letter(n, e.hearing)).join(' ')} <span class="wk-what">${e.at <= M.now() ? 'Heard in' : 'Hearing,'} <span class="nb">${esc(M.roomSay(e.hearing))}</span>${who && !ask ? `. ${me ? `<b>${who}</b>` : esc(who)}` : ''}</span>${follow(e)}</button>`;
     return ask ? boxed(c, h) : c; }
