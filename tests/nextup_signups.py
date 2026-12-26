@@ -654,8 +654,8 @@ def fits(p):
         b.open_card('sample-person-03'); look('person'); b.act('signcancel'); b.step('Lani'); look('invite')
     b.done('fits')
 
-# Who still has to hear, when an event changes: the table of 26 December (R-443-who-has-to-hear.md in the backend repo), one row a kind of change. Each row: what is done to the event of Sat, April 11, what has become of it,
-# and its new day. A new kind of change is one more row here. The faults it was written for: whoever was invited to an event that was taken off stood there as if it were still on
+# Who still has to hear, when an event changes: the table of 26 December (R-443-who-has-to-hear.md in the backend repo), one row a kind of change: what is done to the event of Sat, April 11; what has become of it; its new day;
+# and the day people had last heard of, where that is another one. A new kind of change is one more row here. The faults it was written for: whoever was invited to an event that was taken off stood there as if it were still on
 HEARD = '2026-04-11'
 CHANGED = {
     'nothing': ([], 'as it was', None),
@@ -666,45 +666,60 @@ CHANGED = {
     'off': (['off'], 'off', None),
     'off, and on again': (['off', 'add 2026-04-11'], 'as it was', None),
     'moved, nobody told, then off': (['to 2026-04-18', 'off'], 'off', '2026-04-18'),
+    'moved, they were told, then off': (['to 2026-04-18', 'tell', 'off'], 'off', '2026-04-18', '2026-04-18'),
+    'moved, nobody told, off, then a new day': (['to 2026-04-18', 'off', 'add 2026-04-25'], 'new day', '2026-04-25'),
     'off, then a new day': (['off', 'add 2026-04-18'], 'new day', '2026-04-18'),
+    'off, then a new day, and somebody to welcome': (['aloha', 'off', 'add 2026-04-18'], 'new day', '2026-04-18'),
     'off, then a new day in another month': (['off', 'add 2026-05-09'], 'new day', '2026-05-09'),
+    'the idea taken out, picked again, and on another day': (['out', 'again', 'to 2026-04-18'], 'new day', '2026-04-18'),
+    'the month cleared, the idea picked again, and on another day': (['clear', 'again', 'to 2026-04-18'], 'new day', '2026-04-18'),
     'off, a new day, and a second one': (['off', 'add 2026-04-18', 'add 2026-04-25'], 'new day', '2026-04-18'),
     'two days off, then one new': (['add 2026-04-25', 'off', 'off', 'add 2026-04-18'], 'new day', '2026-04-18'),
     'off, a new day, and that off': (['off', 'add 2026-04-18', 'off'], 'off', None),
     'off, with a second day all the time': (['add 2026-04-25', 'off', 'add 2026-04-18'], 'off', None),
 }
+OFF = ('off', 'out', 'clear')
 SAY = {'2026-04-04': 'Sat, April 4', '2026-04-11': 'Sat, April 11', '2026-04-18': 'Sat, April 18', '2026-04-25': 'Sat, April 25', '2026-05-09': 'Sat, May 9'}
-def against(now, on, seen, who, r, front):
-    """what is wrong on one card, against the rules of the table. now: what became of the event; on: its new day; seen: the day it is looked at.
-    Ann: nobody told her. Ben: "They know now", after everything. Dan: "They know now" when it was off, before anything that came later. Cal: said no before"""
-    said, under, came = r['card'], r['under'], 'They came' in r['buttons']; asks = any(who in s and 'come?' in s for s in front); tells = 'They know now' in r['buttons']; bad = []; over = lambda d: d < seen
-    def want(is_, should, what): bad.extend([] if is_ == should else [f'{what}: {"there" if is_ else "not there"}'])
+def against(row, seen, who, r, front):
+    """what is wrong on one card, against the rules of the table. seen: the day it is looked at.
+    Ann: nobody told her. Ben: "They know now", after everything. Dan: "They know now" when it was off, and nobody told him what came later. Cal: said no before"""
+    steps, now, on, heard = (*row, HEARD)[:4]; has = lambda b: b in r['buttons']; bad = []; over = lambda d: d < seen
+    said, next_, came, tells = r['card'], r['under'] == 'Invite next', has('They came'), has('They know now'); asks = any(who in s and 'come?' in s for s in front); day = on or HEARD
+    def want(is_, should, what): bad.extend([] if bool(is_) == bool(should) else [f'{what}: {"there" if is_ else "not there"}'])
+    want(any(who in s and ' know' in s for s in front), tells, 'the front page has to name them if the card does, and only then: named')
     if who == 'Cal':
-        want(tells, False, 'a reminder for somebody who said no'); want(under == 'Invite next' and f'{SAY[HEARD]}: not this time' in said, True, 'the no as it was said'); return bad
-    if now == 'off' or who == 'Dan' and now == 'new day' and over(on):      # the invitation has come to an end: nobody asks after it, and it speaks of the day they had heard of
-        want(SAY[HEARD] in said, True, 'the day they had heard of'); want(came or asks, False, '"did they come?" of an event that is off'); want(' off' in said, True, 'a word that it was called off'); want(tells, who == 'Ann' and not over(HEARD), 'the reminder')
-        if who != 'Ann': want(under == 'Invite next', True, '"Invite next"')
+        want(tells, False, 'a reminder for somebody who said no'); want(next_ and f'{SAY[HEARD]}: not this time' in said, True, 'the no as it was said'); want(has('They did come'), now != 'off' and over(day), '"They did come"'); return bad
+    if now == 'off':      # the invitation has come to an end: nobody asks after it, there is nothing left to say no to, and it speaks of the day they had last heard of
+        ended = who != 'Ann' or over(heard)
+        want(SAY[heard] in said, True, 'the day they had heard of'); want(' off' in said, True, 'a word that it was called off'); want(came or asks, False, '"did they come?" of an event that is off')
+        want(tells, not ended, 'the reminder'); want(next_, ended, '"Invite next"'); want(ended and has('Not this time'), False, '"Not this time", and it is over'); return bad
+    want(SAY[day] in said, True, 'the day it has now')
+    if who == 'Dan':      # told that it is off, and not that it is on again: they are not waiting for it, so nobody asks after it. But they may have come, and only the card can say so
+        want(tells, not over(day), 'the reminder'); want(asks, False, '"did they come?" on the front page'); want(came, over(day), '"They came"')
+        if now == 'new day' or over(day): want(next_, True, '"Invite next"')
         return bad
-    if who == 'Dan' and now == 'new day': want(SAY[on] in said, True, 'the new day'); want(tells, True, 'the reminder'); want(under == 'Invite next', True, '"Invite next"'); want(came or asks, False, '"did they come?"'); return bad
-    # it stands, on the day it had or on another one: a day that follows one that was off is a move to whoever had not heard "off"
-    day = on or HEARD; knows = who == 'Ben' and r['told'] or now == 'as it was' and who != 'Dan'; late = over(day) and over(HEARD)
-    want(SAY[day] in said, True, 'the day it has now'); want(tells, not knows and not late, 'the reminder'); want(asks, knows and over(day), '"did they come?" on the front page'); want(came, over(day) if knows else late, '"They came"')
-    if not knows and late: want('written down' in said, True, 'a word that nobody wrote down whether they knew')
-    return bad
+    # it stands, on the day it had or on another one: a day that follows one that was off is a move to whoever had not heard "off". When both days are over it is asked, told or not: whoever forgot to press "They know now" would never be written down
+    knows = who == 'Ben' and r['told'] or now == 'as it was'; late = over(day) and over(HEARD)
+    want(tells, not knows and not late, 'the reminder'); want(asks, over(day) if knows else late, '"did they come?" on the front page'); want(came, over(day) if knows else late, '"They came"'); return bad
 
 @test
 def who_has_to_hear(p):
     """every row of the table, for four people (against): on the day it changes, the day after the old day and the day after the new one"""
     b = B(p); PICK, D1 = 'aaaaaaaa-0000-4000-8000-000000000001', 'aaaaaaaa-0000-4000-8000-000000000002'; WHO = ('Ann', 'Ben', 'Dan', 'Cal'); add = '#v-plan .pl-list [data-do=plandate]:not([data-b])'; lines = '#v-plan .pl-list .pld-lines [data-do=plandate]'
-    view = lambda v: (b.pg.evaluate(f"window.__nextup.APP.verbs.planview('{v}')"), b.pg.wait_for_timeout(250))
+    view = lambda v: (b.pg.evaluate(f"window.__nextup.APP.verbs.planview('{v}')"), b.pg.wait_for_timeout(250)); mine = lambda: b.pg.locator('#v-plan .pl-list .pl-row', has_text='Talk with my street').locator('.pl-pick')
     def begin(size):
         pg = b.fresh(size, people=False); pg.evaluate(f"""async ([pick, d1]) => {{ {KEEP} await k.plans.save({{ id: pick, month: '2026-04-01', idea_id: null, own_title: 'Talk with my street', own_stage: 'g', own_builds: 'leaders', removed_at: null }}, {{ amount: '' }});
           await k.dates.save({{ id: d1, pick_id: pick, removed_at: null }}, {{ on: '{HEARD}', from: '', to: '', place: '' }}); for (const r of await k.signups.read('2026-03-16')) await k.signups.save(r, {{ removed_at: '2026-03-16T10:00:00Z' }});
           for (const [i, n] of ['Ann', 'Ben', 'Dan', 'Cal'].entries()) {{ const no = n === 'Cal', to = 'Talk with my street, Sat, April 11'; await k.signups.save({{ id: `aaaaaaaa-0000-4000-8000-00000000001${{i}}`, removed_at: null }}, {{ name: `${{n}} Sample`, phone: `+1808555010${{i}}`, email: '', zip: '', met: '', signed_on: '2026-03-10', ok_call: true, ok_text: true, ok_email: false, welcomed_on: '2026-03-11', came_on: '', note: '',
             invited_on: no ? '' : '2026-03-12', invited_id: no ? '' : d1, invited_day: no ? '' : '{HEARD}', knows_off: false, invited_to: no ? '' : to, missed_on: no ? '2026-03-12' : '', missed_id: no ? d1 : '', missed_to: no ? to : '', missed_early: no }}); }} }}""", [PICK, D1]); b.reload(False)
     def do(step):
-        k, _, on = step.partition(' '); pg = b.pg; view('list')
+        k, _, on = step.partition(' '); pg = b.pg
+        if k == 'tell': [knows(w) for w in ('Ann', 'Ben', 'Dan')]; return
+        if k == 'aloha': pg.evaluate(f"async () => {{ {KEEP} await k.signups.save({{ id: 'aaaaaaaa-0000-4000-8000-000000000019', removed_at: null }}, {{ name: 'Eve Sample', phone: '+18085550109', email: '', zip: '', met: '', signed_on: '2026-03-15', ok_call: true, ok_text: true, ok_email: false, welcomed_on: '', invited_on: '', invited_id: '', invited_day: '', knows_off: false, invited_to: '', missed_on: '', missed_id: '', missed_to: '', missed_early: false, came_on: '', note: '' }}); }}"); b.reload(False); return
+        view('list')
         if k == 'unsaved': pg.evaluate(f"async d1 => {{ {KEEP} for (const r of await k.signups.read('2026-03-16')) if (r.invited_id && !r.removed_at) await k.signups.save(r, {{ invited_id: d1 }}); }}", D1); b.reload(False); return
+        if k in ('out', 'again'): mine().click(); pg.wait_for_timeout(500); return      # picked again, it has its old day again by itself
+        if k == 'clear': b.press('#v-plan [data-do=planclear]', 500); return
         if k == 'add': b.press(add, 250)
         else: pg.locator(lines).first.click(); pg.wait_for_timeout(250)
         if k == 'off': b.press('[data-do=plandateremove]', 400); return
@@ -722,21 +737,35 @@ def who_has_to_hear(p):
         view('people'); x = b.card(who).locator('[data-do=signheard]'); there = x.count() > 0
         if there: x.click(); b.pg.wait_for_timeout(350)
         return there
-    for what, (steps, now, on) in CHANGED.items():
-        begin(WIDE)
+    for what, row in CHANGED.items():
+        steps, now, on = row[:3]; begin(WIDE); off = next((n for n, s in enumerate(steps) if s in OFF), None)
         for n, s in enumerate(steps):
             do(s)
-            if s == 'off' and 'off' not in steps[:n]: knows('Dan')
-        told = knows('Ben')
+            if n == off: knows('Dan')
+        told = knows('Ben'); first = seen(told); b.reload(False); again = seen(told); ok(first == again, f'who has to hear: {what}: the same when the page is opened anew', [first, again])
         for day in sorted({'2026-03-16', after(HEARD), *([after(on)] if on else [])}):
             later(day); cards, front = seen(told)
-            for w in [w for w in WHO if w != 'Dan' or 'off' in steps]: bad = against(now, on, day, w, cards[w], front); ok(not bad, f'who has to hear: {what}, seen {day}, {w}', [*bad, cards[w]['under'], cards[w]['card'], cards[w]['buttons']])
-    # a new day has been added since: the step back that is still offered at the foot of the page must not bring the old one beside it
-    begin(WIDE); [do(s) for s in ('off', 'add 2026-04-18')]; x = b.pg.locator('#undo [data-do=undo]')
-    if x.is_visible(): x.click(); b.pg.wait_for_timeout(700)
-    days = b.pg.evaluate(f"async () => {{ {KEEP} return (await k.dates.read()).filter(d => !d.removed_at && d.pick_id === '{PICK}').map(d => d.on); }}"); ok(len(days) == 1, 'who has to hear: off, a new day, and Undo: one day, not two', days)
+            for w in [w for w in WHO if w != 'Dan' or off is not None]: bad = against(row, day, w, cards[w], front); ok(not bad, f'who has to hear: {what}, seen {day}, {w}', [*bad, cards[w]['under'], cards[w]['card'], cards[w]['buttons']])
+        # after a new day: whoever came after all is written down with the day it really was
+        if what == 'off, then a new day':
+            view('people'); came = {}
+            for w, verb in (('Ann', 'signstep'), ('Dan', 'signstep'), ('Cal', 'signdid')):
+                x = b.card(w).locator(f'[data-do={verb}]' + ('[data-b=came_on]' if verb == 'signstep' else ''))
+                if x.count(): x.click(); b.pg.wait_for_timeout(350)
+                came[w] = b.by(f'{w} Sample')['came_on']
+            ok(set(came.values()) == {on}, f'who has to hear: {what}: they came, on that day', came)
+    # told that it is off, and then of the new day: they are invited to that one like anybody else
+    begin(WIDE); do('off'); knows('Dan'); do('add 2026-04-18'); there = knows('Dan'); view('people'); c = ' '.join(b.card('Dan').inner_text().split()); ok(there and 'Dan Sample' in b.under('See if they came') and 'April 18' in c and 'know' not in c, 'who has to hear: told "off", then told the new day: invited to it', [there, c])
+    # something else has been saved since: the step back that is still offered at the foot of the page belongs to that, or is gone. It brought the old day back beside the new one
+    live = lambda: b.pg.evaluate(f"async () => {{ {KEEP} return (await k.dates.read()).filter(d => !d.removed_at && d.pick_id === '{PICK}').map(d => d.on).sort(); }}")
+    def back():
+        x = b.pg.locator('#undo [data-do=undo]'); there = x.is_visible()
+        if there: x.click(); b.pg.wait_for_timeout(700)
+        return live()
+    begin(WIDE); do('off'); do('add 2026-04-18'); days = back(); ok(days in (['2026-04-18'], []), 'who has to hear: off, a new day, and Undo: not both days', days)
+    begin(WIDE); do('add 2026-04-25'); do('off'); do('to 2026-04-18'); days = back(); ok(days in (['2026-04-18'], ['2026-04-25']), 'who has to hear: one day off, another one moved, and Undo: not the one before', days)
     # the form to invite somebody was left open, and then the event it names is off and gets a new day
-    begin(WIDE); view('people'); b.card('Cal').locator('[data-b=invited_on]').click(); b.pg.wait_for_timeout(300); b.fill(to='Talk with my street, Sat, April 11'); [do(s) for s in ('off', 'add 2026-04-18')]; view('people')
+    begin(WIDE); view('people'); b.card('Cal').locator('[data-b=invited_on]').click(); b.pg.wait_for_timeout(300); b.fill(to='Talk with my street, Sat, April 11'); do('off'); do('add 2026-04-18'); view('people')
     if b.form(): b.save()
     c = ' '.join(b.card('Cal').inner_text().split()); ok('Invited to Talk with my street, Sat, April 18' in c and 'They know now' in c, 'who has to hear: a form left open, then off and a new day: they are invited to the new one, and have to hear it', c)
     b.done('who has to hear')
