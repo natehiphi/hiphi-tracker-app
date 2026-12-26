@@ -5,7 +5,7 @@ import { approves, isAskNote, whenAt, filerOf, isDecision as isDecisionRow, draf
 import { soon } from './soon.js';
 import * as time from './time.js';
 import { holidayOf } from './time.js';
-import { build, cm, together, legislators as legsNow, allCommittees, nameOfId, idOf, personOf, active, reads, seconds, named as namedIn, stands, spaced, seasonOf, keyOf, titled, askTodo, missed, workday, noneFor, spotSay, NONE, AFTER, ready, lateForOne, sparesSecond, near } from './build.js';
+import { build, cm, together, legislators as legsNow, allCommittees, nameOfId, idOf, personOf, active, reads, seconds, named as namedIn, stands, spaced, seasonOf, keyOf, titled, askTodo, missed, workday, noneFor, spotSay, NONE, AFTER, nudgeAsks, ready, lateForOne, sparesSecond, near } from './build.js';
 import { can, ONE_APPROVAL_HOURS } from './can.js';
 export const toT = time.toT;
 import { store, mine as own, saveMine } from './keep.js';
@@ -497,16 +497,20 @@ export const talk = n => S.messages.filter(t => t.bill === n).sort((a, b) => a.a
 // One rule for the number at the top and the lines on Next Up (R-440). Only the last 7 days, so that old notes are not all news on the first day; after your own last look at the bill's messages; not answered; not a request that has been done.
 export const unread = () => S.messages.filter(t => t.who !== me() && now() - t.at < 7 * 24 && !((DEMO && store.read[`chat-${t.billId}`]?.[meId()] || db.chatSeen?.[t.billId]) >= t.raw.created_at) && !S.messages.some(x => x.bill === t.bill && x.who === me() && x.at > t.at) && forMe(t) && !became(t)).sort((a, b) => b.at - a.at);
 export { forMe };
-/** A nudge asks for one thing, in the job's own title (act.js nudgeSays). Once that is done, by anybody: what became of it, "You approved it, 12:11 PM". '' until then, and for every other message. */
+/** A nudge asks for one thing, or for the same person's few (act.js nudgeSays). Once all of it is done, by anybody: what became of it, "You approved it, 12:11 PM". '' until then, and for every other message. */
 export function became(t) {
-  const k = nudgeOf(t), b = k && bill(t.bill); if (!b) return '';
+  const l = asksIn(t), got = l.map(a => becameOf(t, a.bill, a.kind)); if (!l.length || !got.every(Boolean)) return '';
+  return l.length === 1 ? got[0] : 'Nothing here is left to do';
+}
+function becameOf(t, n, k) {
+  const b = bill(n); if (!b) return '';
   // Still on somebody's list, for this letter or another one on the bill: not done, and nothing is said.
-  if ([...S.jobs, ...(S.tell || [])].some(j => !j.done && j.bill === t.bill && (j.kind === k || (k === 'file' && j.kind === 'late')))) return '';
+  if ([...S.jobs, ...(S.tell || [])].some(j => !j.done && j.bill === n && (j.kind === k || (k === 'file' && j.kind === 'late')))) return '';
   const since = v => !!v && toT(v) >= t.at, had = v => !!v && toT(v) <= t.at, said = (who, did, at) => `${!who ? 'Somebody' : who === me() ? 'You' : who} ${did}, ${dayOf(at) === 0 ? clockTime(at) : when(at)}`;
   if (k === 'ask' || k === 'vote') { const l = (b.asked || b.promised || b.refused) && Object.values(b.ask.each).sort((x, y) => x.at - y.at).at(-1); return l && l.at >= t.at ? said(l.by, 'asked', l.at) : ''; }      // the newest of the chairs' rows: with two chairs, one may have been asked before the nudge
   if (k === 'assign') { const l = b.leads.map(p => p === me() ? 'You' : p).sort((x, y) => (y === 'You') - (x === 'You')); return !l.length ? '' : `${list(l)} ${l.length > 1 || l[0] === 'You' ? 'lead' : 'leads'} it now`; }
   if (k === 'position') return b.position == null ? '' : 'Our side is chosen';
-  if (k === 'no') { const m = S.messages.find(x => x.bill === t.bill && x.id !== t.id && x.at >= t.at && /said no/i.test(x.text) && !/^@\S+ [^:]*said no: /.test(x.text)); return m ? said(m.who, 'told the team', m.at) : ''; }
+  if (k === 'no') { const m = S.messages.find(x => x.bill === n && x.id !== t.id && x.at >= t.at && /said no/i.test(x.text) && !/^@\S+ [^:]*said no: /.test(x.text)); return m ? said(m.who, 'told the team', m.at) : ''; }
   // A step on testimony. The words name the bill, not the letter, so every letter they could have meant must have had the step, or nothing is said.
   const note = d => { const n = store.note[d.id]; return n && (DEMO || n.text === d.review_note) ? n : null; }, sent = d => d.status === 'draft' && d.review_note ? toT(note(d)?.at ?? d.updated_at) : null;
   const on = (d, at, by, did) => since(d[at]) ? { at: toT(d[at]), say: said(d[by] && nameOfId(d[by]), did, toT(d[at])) } : null, filed = d => on(d, 'filed_at', 'filed_by', 'filed it');
@@ -520,29 +524,32 @@ export function became(t) {
     : [d => since(d.submitted_at) || sent(d) != null, d => on(d, 'submitted_at', 'submitted_by', 'sent it again') || filed(d)];
   // A letter whose hearing had begun by then, with nothing done on it since, is an old one and not what was meant (but "Did it go in?" is about just those).
   const begun = d => { const h = draftHearing(d); return !!h && toT(h.scheduled_at) <= t.at; };
-  const found = (db.drafts?.[t.billId] || []).filter(d => d.status !== 'cancelled' && meant(d) && (k === 'check' || got(d) || !begun(d))).map(got);
+  const found = (db.drafts?.[b.id] || []).filter(d => d.status !== 'cancelled' && meant(d) && (k === 'check' || got(d) || !begun(d))).map(got);
   if (found.length && found.every(Boolean)) return found.sort((x, y) => x.at - y.at).at(-1).say;
   // Its hearing was called off and no other is set: there is nothing left to do, and the nudge stops counting.
-  const ahead = (db.hearings || []).filter(h => h.bill_id === t.billId && toT(h.scheduled_at) > t.at);
+  const ahead = (db.hearings || []).filter(h => h.bill_id === b.id && toT(h.scheduled_at) > t.at);
   if (k === 'check' || !ahead.length) return '';
   if (ahead.every(h => h.status === 'cancelled')) return 'The hearing was cancelled';
   // Nothing left to write: the lead said so, or (no job of this kind being open) every hearing since has begun. Left as a live line it read as something to do now (R-440).
-  const live = ahead.filter(h => h.status !== 'cancelled'), none = k === 'write' ? live.map(h => noTestimony(t.bill, h)) : [];
+  const live = ahead.filter(h => h.status !== 'cancelled'), none = k === 'write' ? live.map(h => noTestimony(n, h)) : [];
   if (none.length && none.every(Boolean)) return said(none.at(-1).who, 'decided: no testimony this time', none.at(-1).at);
   return live.every(h => toT(h.scheduled_at) <= now()) ? 'The hearing is over' : '';
 }
-// What a nudge's words ask for, by kind: the titles in KIND, and the ones titleOf makes out of names.
+// The words nudges had until 26 Dec 2026, by kind: the titles in KIND, and the ones titleOf makes out of names. Messages already sent keep them.
 const NAMED = { approve: /^(please approve my|approve .+) testimony: /, ask: /^ask .+ for a hearing: /, vote: /^ask .+ for a vote: /, no: /^(the chairs?|one chair) said no: / };
-export const nudgeKind = words => Object.keys(KIND).find(k => k !== 'late' && (NAMED[k] ? NAMED[k].test(words) : words.startsWith(`${KIND[k][0].toLowerCase()}${KIND[k].slice(1)}: `)));
-/** which kind of job a message nudges about, or '': "@Name the job's title: HB 1, its name. 3 hours left." (act.js nudgeSays) */
-export const nudgeOf = t => { const to = /^@\S+ /.exec(t.text), words = to ? t.text.slice(to[0].length) : '', k = to && nudgeKind(words); return k && words.slice(words.indexOf(': ') + 2).startsWith(`${t.bill}, `) ? k : ''; };
+const oldKind = words => Object.keys(KIND).find(k => k !== 'late' && (NAMED[k] ? NAMED[k].test(words) : words.startsWith(`${KIND[k][0].toLowerCase()}${KIND[k].slice(1)}: `)));
+/** what a message nudges about: each bill it names, with the kind of job. [] when it is no nudge. As act.js nudgeSays writes it, or the old way: "@Name the job's title: HB 1, its name. 3 hours left." */
+export const asksIn = t => { const l = nudgeAsks(t.text); if (l.length) return l; const to = /^@\S+ /.exec(t.text), words = to ? t.text.slice(to[0].length) : '', k = to && oldKind(words); return k && words.slice(words.indexOf(': ') + 2).startsWith(`${t.bill}, `) ? [{ bill: t.bill, kind: k }] : []; };
+export const nudgeOf = t => asksIn(t).find(a => a.bill === t.bill)?.kind || '';
 // The line "No testimony this time" and its way back leave on a bill (act.js noneNote): fixed words, the committee and the time, then a reason if one was typed.
 const reasonOf = t => { const m = new RegExp(`^(${NONE}|${AFTER}): .*?(noon|\\d [AP]M)\\.`).exec(t.text); return m && t.text.slice(m[0].length).trim(); };
 /** is this for nobody but whom it names? A nudge (ours, or staff v6's "From Team:"), whose sender is told only that one person gets it; and the button's line with no reason, which nobody wrote. */
-export const namedOnly = t => !!nudgeOf(t) || /^(@\S+ )+From (Team|People|Slipping): /.test(t.text) || reasonOf(t) === '';
-/** a message as its line on Next Up says it: without the names when you are one; a nudge without its countdown, which was true when written and carries no time; the button's line without the committee's code */
+export const namedOnly = t => !!asksIn(t).length || /^(@\S+ )+From (Team|People|Slipping): /.test(t.text) || reasonOf(t) === '';
+/** a message as its line on Next Up says it: without the names when you are one; a nudge without its bill's number, which stands before it, and once its day is over without its times, which say today and tomorrow; the button's line without the committee's code */
 export const lineSays = t => { const why = reasonOf(t); if (why) return `${t.text.startsWith(NONE) ? NONE : AFTER}: ${why}`;
-  const said = t.to.includes(me()) ? t.text.replace(/^(@[^\s,:]+[,:]?\s+)+/, '') : t.text; return nudgeOf(t) ? said.replace(`: ${t.bill}, `, ': ').replace(/ (time is up|\d+ (minutes?|days?) left|\d+ hours?( \d+ min)? left)\.$/, '') : said; };
+  const said = t.to.includes(me()) ? t.text.replace(/^(@[^\s,:]+[,:]?\s+)+/, '') : t.text, l = asksIn(t); if (!l.length) return said;
+  const s = l.length === 1 ? said.replace(` ${t.bill}, `, ' ') : said, past = dayOf(t.at) !== 0;
+  return (!past ? s : l.length === 1 ? s.replace(/, (by|until) [^,]+\.$/, '.') : s.replace(/ (by|until) [^,]+?(?=,|\.$)/g, '')).replace(/ (time is up|\d+ (minutes?|days?) left|\d+ hours?( \d+ min)? left)\.$/, ''); };
 export const saidBy = t => `${t.who === me() ? 'You' : t.who}, ${dayOf(t.at) >= -1 ? `${day(t.at)} ${clockTime(t.at)}` : date(t.at)}`;
 export { namedIn };
 

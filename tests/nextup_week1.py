@@ -119,7 +119,7 @@ def message_lines(p):
         # Every kind of job a nudge can be about is known by the words the nudge is written in.
         unknown = t.pg.evaluate("""async () => { const M = window.__nextup.M, A = await import('/nextup/act.js'), all = M.state().jobs.concat(M.state().tell || []), any = all.find(j => M.chairsOf(j.b).length);
           return Object.keys(M.KIND).filter(k => { const b = k === 'no' ? { ...any.b, ask: { each: Object.fromEntries(M.chairsOf(any.b).map(id => [id, { word: 'said_no' }])) } } : any.b, j = all.find(j => j.kind === k) || { ...any, kind: k, b, d: null, more: [] };
-            const got = M.nudgeKind?.(A.nudgeSays(j, 'May').replace(/^@\\S+ /, '')); return got !== (k === 'late' ? 'file' : k); }); }""")
+            const got = M.nudgeOf({ text: A.nudgeSays(j, 'May'), bill: j.bill }); return got !== (k === 'late' ? 'file' : k); }); }""")
         ok(not unknown, f'{size[0]}: a nudge of every kind is known for what it asks', unknown); t.done(f'message lines {size[0]}')
     # A request a minute old on a practice letter, approved: it stops counting and says so (practice letters are stamped as made when the page loads).
     t = Practice(p, 'KR', LAPTOP); r = t.pg.evaluate("""async () => { const { S } = await import('/staff6/data.js'), M = window.__nextup.M, A = await import('/nextup/act.js'), W = await import('/nextup/words.js');
