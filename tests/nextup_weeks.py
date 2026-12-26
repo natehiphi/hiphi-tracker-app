@@ -1,5 +1,5 @@
 # The practice weeks in the browser (R-440): the week starts, moves on, keeps what people did; the plain practice copy is as it was; two people on one shared record.
-#   python3 tests/nextup_weeks.py [--only=week,mates,shared,newbills,away,rules,pairs,nobody,later,replay]        the parts can run side by side. It starts its own server (tools/practice_share.mjs) on a free port. The data itself: node tests/nextup_weeks_test.mjs
+#   python3 tests/nextup_weeks.py [--only=week,mates,shared,newbills,away,rules,pairs,nobody,later,replay,found]        the parts can run side by side. It starts its own server (tools/practice_share.mjs) on a free port. The data itself: node tests/nextup_weeks_test.mjs
 # It covers nextup-weeks.html, nextup/weeks.js, nextup/world.js, nextup/mates.js, nextup/surprises.js, nextup/away.js, nextup/awayui.js, nextup/weeks.css and demo/weeks.json (tools/tests_for.mjs reads this line).
 import json, os, signal, socket, subprocess, sys, tempfile, time, urllib.request
 from playwright.sync_api import sync_playwright
@@ -59,7 +59,7 @@ def shared(b):
     outage(b)
 def outage(b):
     # The record's server goes away for some seconds and comes back: nothing anybody did is lost, nothing is there twice, and the page says which it is. A server of its own, so it can be stopped.
-    k = socket.socket(); k.bind(('127.0.0.1', 0)); port = k.getsockname()[1]; k.close(); A = f'http://127.0.0.1:{port}/'; d = tempfile.mkdtemp(); run = []; before = len(errs)
+    k = socket.socket(); k.bind(('127.0.0.1', 0)); port = k.getsockname()[1]; k.close(); A = f'http://127.0.0.1:{port}/'; d = tempfile.mkdtemp(); run = []; opened = []; before = len(errs)
     def up():
         x = subprocess.Popen(['node', os.path.join(ROOT, 'tools', 'practice_share.mjs'), str(port), d], stdout=subprocess.PIPE); x.stdout.readline(); run.append(x)
     def down(): run[-1].terminate(); run[-1].wait()
@@ -76,7 +76,7 @@ def outage(b):
         for n in names: pg.evaluate("([k, n, size]) => sessionStorage.setItem(k, JSON.stringify({ ...JSON.parse(sessionStorage.getItem(k) || '{}'), [n]: 'x'.repeat(size) }))", [key, n, size]); pg.wait_for_timeout(150)
     said = lambda pg: ' '.join(pg.locator('#wk .wk-unsent').all_inner_texts())
     def open_as(who):
-        pg = page(b); pg.goto(A + f'nextup-weeks.html?shared=o1&as={who}'); pg.wait_for_function(READY, timeout=20000); pg.wait_for_timeout(300); return pg
+        pg = page(b); opened.append(pg); pg.goto(A + f'nextup-weeks.html?shared=o1&as={who}'); pg.wait_for_function(READY, timeout=20000); pg.wait_for_timeout(300); return pg
     try:
         up(); send_to('practice/o1/new', {'week': '2026-02-09'}); lr, kr = open_as('LR'), open_as('KR')
         # much work in little time, the server well: every one of them arrives (the browser stopped taking them after 64 KB whose answers were never read)
@@ -105,8 +105,10 @@ def outage(b):
         except urllib.error.HTTPError: pass
         log = os.path.join(d, 'o1.log'); ok(os.path.exists(log) and '400 step' in open(log).read(), 'what the server refuses has its reason in a log beside the record')
     finally:
-        for x in run: x.send_signal(signal.SIGCONT); x.terminate()
-        lr = kr = None; errs[before:] = [e for e in errs[before:] if 'net::ERR_' not in e]      # the browser's own lines about the server that was taken away
+        for x in run: x.send_signal(signal.SIGCONT)
+        for x in opened: x.context.close()      # still open, they went on asking a stopped server, and the errors came after these were cleaned
+        for x in run: x.terminate()
+        errs[before:] = [e for e in errs[before:] if 'net::ERR_' not in e]      # the browser's own lines about the server that was taken away
 def newbills(b):
     # a new bill one person puts on the list is on everybody's, at once and after the day moves on; nobody's page takes it off the record
     post('practice/t3/new', {'week': '2026-01-26'}); nt, kr, sy = page(b), page(b), page(b); [go(x, f'nextup-weeks.html?shared=t3&as={w}') for x, w in ((nt, 'NT'), (kr, 'KR'), (sy, 'SY'))]
@@ -364,11 +366,88 @@ def replay(b):
     # one person holds several due at the same hour: the card that waits names them all
     post('practice/r3/new', {'week': '2026-02-09'}); post('practice/r3/stop', {'stop': 6}); kv = page(b); go(kv, 'nextup-weeks.html?shared=r3&as=KV'); form(kv, '', LR); press(kv); t = home(kv)
     ok('Due at the same time' in t and sum(x in t for x in ('HB 1563', 'HB 1573', 'HB 2256')) == 3, 'the waiting card names all that are due at the same hour', t[:900]); shot(kv, 'card')
+# a fifth review (26 Dec): the stand-in's notice on a laptop, a stand-in who leaves too, what is told on return, the other pickers, and a choice who is away
+# is the notice's OK inside the box that holds the notices, and on the screen
+SEEN = "e => { const b = e.querySelector('[data-do=away-saw]').getBoundingClientRect(), q = e.getBoundingClientRect(); return [b.height > 0 && b.top >= q.top - 1 && b.bottom <= q.bottom + 1 && b.bottom <= innerHeight, Math.round(b.bottom), Math.round(q.bottom), e.scrollHeight - e.clientHeight]; }"
+def found(b):
+    def leaf(pg, *a): pg.keyboard.press('Escape'); pg.wait_for_timeout(500); pg.evaluate("a => window.__nextup.APP.leaf(...a)", list(a)); pg.wait_for_timeout(900); return pg.inner_text('#leaf')
+    def home(pg): pg.keyboard.press('Escape'); pg.wait_for_timeout(500); pg.evaluate("window.__nextup.APP.go('next-up')"); pg.wait_for_timeout(900); return pg.inner_text('#v-next-up')
+    def top(pg, n, kind): pg.keyboard.press('Escape'); pg.wait_for_timeout(500); pg.evaluate("([n, k]) => window.__nextup.APP.go('next-up', window.__nextup.M.state().jobs.find(j => !j.done && j.bill === n && j.kind === k).id)", [n, kind]); pg.wait_for_timeout(900)
+    def say(pg, who, to, day=2):
+        leaf(pg, 'person', who); pg.click(f'#leaf button:has-text("{who} is out")', timeout=5000); pg.wait_for_timeout(400); pg.select_option('#away-to', to); pg.select_option('#away-until', index=day); pg.wait_for_timeout(400); out_press(pg, who); pg.keyboard.press('Escape'); pg.wait_for_timeout(2500)
+    def me_away(pg, to): pg.keyboard.press('Escape'); pg.wait_for_timeout(500); pg.click('#me'); pg.wait_for_timeout(500); pg.click('#leaf button:has-text("I am away until")', timeout=5000); pg.wait_for_timeout(400); pg.select_option('#away-to', to); pg.select_option('#away-until', index=2); pg.wait_for_timeout(400); pg.click('#leaf button.btn.main:has-text("I am away")'); pg.wait_for_timeout(1500); pg.keyboard.press('Escape'); pg.wait_for_timeout(2500)
+    def im_back(pg): home(pg); pg.click('#v-next-up button:has-text("I am back")'); pg.wait_for_timeout(2500)
+    notes = lambda pg: (home(pg), pg.inner_text('#v-next-up .nx-awaynotes'))[1]
+    def step(fn, what):
+        had = list(b.contexts)
+        try: fn()
+        except Exception as e: ok(False, what, str(e)[-500:])
+        for c in b.contexts:
+            if c not in had: c.close()      # a page left open goes on asking for news, and a dozen of them slow a small Mac
+    def rec(name, who, stop=0):
+        post(f'practice/{name}/new', {'week': '2026-02-09', 'stop': stop}); pg = page(b); go(pg, f'nextup-weeks.html?shared={name}&as={who}'); return pg
+    def also(name, who): pg = page(b); go(pg, f'nextup-weeks.html?shared={name}&as={who}'); return pg
+    ident = lambda pg, n: pg.evaluate(f"{M}.idOf('{n}')")
+    def notice():
+        nt = rec('f1', 'NT', 3); JM = ident(nt, 'James'); say(nt, 'Lauren', JM, 3); say(nt, 'Kevin', JM, 6); jm = also('f1', 'JM')
+        for people in ('two', 'three'):
+            if people == 'three': say(nt, 'Patti', JM, 1); jm.wait_for_timeout(2500); home(jm)
+            for w, h in ((1280, 800), (1366, 768), (1440, 900)):
+                jm.set_viewport_size({'width': w, 'height': h}); jm.wait_for_timeout(900); r = jm.eval_on_selector('#v-next-up .nx-awaynotes', SEEN); ok(r[0], f'{w}x{h}, {people} away on different days: the stand-in’s OK is in sight', r)
+                hid = jm.eval_on_selector('#v-next-up .nx-awaysaid', 'e => e.scrollHeight - e.clientHeight') if jm.locator('#v-next-up .nx-awaysaid').count() else None; print(f'  hidden behind the scroll, {w}x{h}, {people}: {hid}px')
+                if (people, w) in (('two', 1280), ('two', 1440), ('three', 1440)): ok(hid == 0, f'{w}x{h}, {people}: and all of its words are', hid)
+                jm.screenshot(path=f'{SHOTS}/notice-{people}-{w}.png') if SHOTS else None
+        jm.set_viewport_size({'width': 390, 'height': 780}); jm.wait_for_timeout(900); jm.screenshot(path=f'{SHOTS}/notice-three-390.png') if SHOTS else None; ok(jm.evaluate("document.documentElement.scrollWidth") <= 390, 'phone: the notice fits')
+        jm.set_viewport_size({'width': 1280, 'height': 800}); jm.wait_for_timeout(900); jm.click('#v-next-up [data-do=away-saw]', timeout=4000); jm.wait_for_timeout(900); ok(not jm.locator('#v-next-up [data-do=away-saw]').count(), 'and one press reads it')
+    step(notice, 'the stand-in’s notice on a laptop')
+    def gone_too():
+        kr = rec('f2', 'KR'); say(kr, 'Lauren', ident(kr, 'James')); jm = also('f2', 'JM'); me_away(jm, ''); t = notes(jm)
+        ok('You are away until' in t and 'comes to you' not in t and 'of theirs now' not in t, 'a stand-in who leaves before OK is not told that work still comes to them', t)
+        im_back(jm); t = notes(jm); ok('Lauren is away until' in t, 'and is told again once back', t)
+    step(gone_too, 'a stand-in who goes away too')
+    def after_filed():
+        kr = rec('f3', 'KR'); lr = also('f3', 'LR'); j = send(lr); n = j[1]; say(kr, 'Lauren', ident(kr, 'James')); im_back(lr)
+        top(kr, n, 'approve'); kr.locator('#v-next-up .job.open .acts button:has-text("Approve")').first.click(); kr.wait_for_timeout(2500); js = also('f3', 'JS'); top(js, n, 'second'); js.locator('#v-next-up .job.open .acts button.btn.main').first.click(); js.wait_for_timeout(2500)
+        lr.wait_for_timeout(1500); top(lr, n, 'file'); lr.locator('#v-next-up .job.open button:has-text("Mark as filed")').first.click(); lr.wait_for_timeout(2500); t = notes(lr)
+        ok(lr.evaluate(STATUS, j[2]) == 'filed' and 'While you were away' in t and 'Filed:' not in t, 'what she files after her return is not told as done while she was away', t)
+    step(after_filed, 'filing after the return')
+    def after_heard(name, approve):
+        kr = rec(name, 'KR'); lr = also(name, 'LR'); j = send(lr); n = j[1]; say(kr, 'Lauren', ident(kr, 'James')); im_back(lr)
+        if approve:
+            top(kr, n, 'approve'); kr.locator('#v-next-up .job.open .acts button:has-text("Approve")').first.click(); kr.wait_for_timeout(2500); js = also(name, 'JS'); top(js, n, 'second'); js.locator('#v-next-up .job.open .acts button.btn.main').first.click(); js.wait_for_timeout(2500)
+        post(f'practice/{name}/stop', {'stop': 6}); go(lr, f'nextup-weeks.html?shared={name}&as=LR'); t = notes(lr); came = lr.evaluate(f"n => {M}.hearingsOf(n).every(h => h.at <= {M}.NOW()) || {M}.wentWithout(n).length > 0 || {M}.state().jobs.some(j => !j.done && j.bill === n && j.kind === 'check')", n)
+        ok(came and 'While you were away' in t and 'No testimony went in' not in t and 'Nobody has said it went in' not in t, f'{"approved" if approve else "sent"}: a hearing after the return is not told as missed while she was away', [came, t])
+    step(lambda: after_heard('f4', True), 'a hearing after the return'); step(lambda: after_heard('f8', False), 'a hearing after the return, not approved')
+    def pickers():
+        kr = rec('f5', 'KR'); lr = also('f5', 'LR'); j = send(lr); n = j[1]; JM = ident(kr, 'James'); say(kr, 'Kevin', JM); say(kr, 'Jess', ''); say(kr, 'Saya', '')
+        free = kr.evaluate(f"{M}.bills().find(b => b.position != null && b.position !== 'm' && b.leads.length === 1 && b.leads[0] === 'Lauren' && b.stage !== 'stopped' && b.number !== '{n}').number")
+        kr.evaluate("n => import('/nextup/act.js').then(A => window.__nextup.APP.change(() => A.unlead(n, 'Lauren'), { stay: true }))", free); kr.wait_for_timeout(1500)      # a bill with no lead: none has that in these weeks
+        def tiles(where, verb):
+            got = {x.split('\n')[0]: x for x in kr.locator(f'{where} [data-do={verb}]').all_inner_texts()}; ok(all('Away until' in got.get(w, '') for w in ('Kevin', 'Jess', 'Saya')) and 'Away' not in got.get('Jaylen', 'Away') and (verb != 'newlead' or 'No bills' in got['Jaylen']), f'{verb}: the lead picker says who is away', got)
+        leaf(kr, 'nolead'); tiles('#leaf', 'newlead'); kr.screenshot(path=f'{SHOTS}/nolead-1280.png') if SHOTS else None
+        kr.keyboard.press('Escape'); kr.wait_for_timeout(500); kr.evaluate("n => window.__nextup.APP.open('bill', n)", free); kr.wait_for_timeout(1200)
+        if not kr.locator('#page [data-do=togglelead]').count(): kr.click('#page [data-key=lead]', timeout=4000); kr.wait_for_timeout(900)
+        tiles('#page', 'togglelead')
+        lr.wait_for_timeout(1500); lr.evaluate("n => window.__nextup.APP.open('bill', n)", n); lr.wait_for_timeout(1200); lr.click('#page button:has-text("Somebody else files it")', timeout=5000); lr.wait_for_timeout(900); t = lr.locator('#page [data-do=filenext]:has-text("Kevin")').inner_text(); ok('Away, goes to James' in t, '"Somebody else files it" says that Kevin is away', t)
+        lr.screenshot(path=f'{SHOTS}/filenext-1280.png') if SHOTS else None
+        lr.locator('#page [data-do=filenext]:has-text("Kevin")').click(); lr.wait_for_timeout(1500); t = lr.inner_text('body'); ok(f'James files {n} when it is approved, for Kevin' in t and f'Kevin files {n}' not in t, 'and after choosing them the line names who will really file it', [l for l in t.split('\n') if 'files' in l][:5])
+    step(pickers, 'the pickers say who is away')
+    def both():
+        kr = rec('f6', 'KR'); JM = ident(kr, 'James'); say(kr, 'Lauren', JM); say(kr, 'James', ''); lr = also('f6', 'LR')
+        home(lr); lr.click('#v-next-up button:has-text("Change")', timeout=5000); lr.wait_for_timeout(700); got = [lr.input_value('#v-next-up #away-to'), lr.locator('#v-next-up .nx-awaypre').inner_text()]
+        ok(got[0] == '' and 'goes to James' not in got[1] and 'go to James' not in got[1], '"Change" with the chosen one away: it shows nobody and promises them nothing', got)
+        lr.click('#v-next-up .nx-awaybox .nx-awaycancel'); lr.wait_for_timeout(600); im_back(lr); kr.wait_for_timeout(1500); t = leaf(kr, 'person', 'Lauren')
+        ok('Back since' in t and 'James had their work' not in t, 'and afterwards nobody who was away is said to have had it', t[:400])
+    step(both, 'the chosen stand-in away too')
+    def own():
+        nt = rec('f7', 'NT'); KV = ident(nt, 'Kevin'); me_away(nt, KV); kr = also('f7', 'KR'); leaf(kr, 'person', 'Nate'); kr.click('#leaf button:has-text("Change")', timeout=5000); kr.wait_for_timeout(700); got = kr.input_value('#leaf #away-to')
+        ok(got == KV, '"Change" on an admin’s own choice shows that name, also to somebody who could not have chosen it', got)
+    step(own, 'an admin’s own choice under "Change"')
 srv = subprocess.Popen(['node', os.path.join(ROOT, 'tools', 'practice_share.mjs'), str(PORT), tempfile.mkdtemp()], stdout=subprocess.PIPE); srv.stdout.readline()
 try:
     with sync_playwright() as p:
         b = p.chromium.launch(**({'channel': os.environ['CHANNEL']} if os.environ.get('CHANNEL') else {}))
-        for f in (week, mates, shared, newbills, away, rules, pairs, nobody, later, replay):
+        for f in (week, mates, shared, newbills, away, rules, pairs, nobody, later, replay, found):
             if not ONLY or f.__name__ in ONLY: f(b)
         ok(not errs, 'no script error', ' | '.join(errs[:4])); b.close()
 finally: srv.terminate()

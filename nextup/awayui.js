@@ -142,7 +142,9 @@ function backSince(p, me) {
   const r = AW.records()[p]; if (!r || AW.active(r)) return ''; const day = time.ymd(AW.endOf(r)), today = M.dayOf(M.NOW()); let n = 0;
   for (let i = -20; i <= 0; i++) { const t = time.T(today + i, 12), y = time.ymd(t), w = time.weekday(t) % 7; if (y > day && w !== 0 && w !== 6 && !M.holidayOf(y)) n++; }
   if (n > 2 || day < time.ymd(time.T(today - 20, 12))) return '';
-  const who = [...new Set([r.to, ...Object.values(r.did || {}).map(x => x.by)])].filter(x => x && x !== p).map(x => x === S.me.id ? 'you' : name(x));
+  // The one chosen is named only if they were here when this person came back: somebody away then did not have it.
+  const t = AW.records()[r.to], gone = !!t && AW.startOf(t) < AW.endOf(r) && AW.endOf(t) >= AW.endOf(r);
+  const who = [...new Set([gone ? '' : r.to, ...Object.values(r.did || {}).map(x => x.by)])].filter(x => x && x !== p).map(x => x === S.me.id ? 'you' : name(x));
   return `<p class="nx-awaysay">Back since ${esc(dayName(day))}.${who.length ? ` ${esc(M.list(who).replace(/^you/, 'You'))} had ${me ? 'your' : 'their'} work.` : ''}</p>`;
 }
 /** under your own name (me.js), and on a teammate's page under Team (places.js) */
@@ -151,8 +153,11 @@ export function section(p) {
   const P = S.advocates.find(a => a.id === p), out = r && (P?.is_admin || P?.can_approve) ? nobody('', null) : '';
   if (r && form?.p !== p) return `<div class="nx-awaybox"><p><b>${me ? 'You are' : `${esc(who)} is`} away until ${esc(dayName(r.until))}.</b> ${hasSay(p, r, me ? 'your' : 'their')}.${out ? ` ${esc(out)}.` : ''}${r.by && r.by !== p ? ` Set by ${r.by === S.me.id ? 'you' : esc(name(r.by))}.` : ''}</p><button type="button" class="btn small second" ${does('away-back', p)}>${me ? 'I am back' : `${esc(who)} is back`}</button> <button type="button" class="nx-awaycancel" ${does('away-change', p)}>Change</button></div>`;
   if (form?.p !== p) return `${backSince(p, me)}<button type="button" class="btn small second nx-awayopen" ${does('away-open', p)}>${me ? 'I am away until…' : `Say that ${esc(who)} is out`}</button>`;
+  // "Change" when the one chosen is away too: the list has no such name, so it showed "Nobody" while the words under it still promised them the work. A choice of the admin's own that others may not make stays.
+  if (form.to && AW.isAway(form.to)) form.to = '';
+  const names = offered(p); if (form.to && !names.includes(form.to)) names.push(form.to);
   const pre = preview(p, form.until, form.to), opts = (l, v) => l.map(([k, t]) => `<option value="${k}"${k === v ? ' selected' : ''}>${esc(t)}</option>`).join('');
-  return `<form class="nx-awaybox" onsubmit="return false" aria-label="${me ? 'I am away' : `${esc(who)} is out`}"><label>${me ? 'I am away until' : `${esc(who)} is out until`}<select data-away="until" id="away-until">${opts(days(), form.until)}</select></label><label>Who takes ${me ? 'your' : 'their'} work?<select data-away="to" id="away-to">${opts([['', 'Nobody in particular'], ...offered(p).map(id => [id, `${id === S.me.id ? 'You' : name(id)}, ${theirs(id).length || 'none'} open`])], form.to)}</select></label>
+  return `<form class="nx-awaybox" onsubmit="return false" aria-label="${me ? 'I am away' : `${esc(who)} is out`}"><label>${me ? 'I am away until' : `${esc(who)} is out until`}<select data-away="until" id="away-until">${opts(days(), form.until)}</select></label><label>Who takes ${me ? 'your' : 'their'} work?<select data-away="to" id="away-to">${opts([['', 'Nobody in particular'], ...names.map(id => [id, `${id === S.me.id ? 'You' : name(id)}, ${theirs(id).length || 'none'} open`])], form.to)}</select></label>
     <div class="nx-awaypre" role="status">${pre.length ? pre.map(x => `<p>${esc(x)}</p>`).join('') : `<p>Nothing is waiting for ${me ? 'you' : esc(who)} now.</p>`}${(t => t ? `<p>${esc(t)}</p>` : '')(hearingsSay(p, form.until, me ? 'you are' : 'they are'))}<p class="soft-say">${meanwhile(p, form.to)} ${me ? 'You keep' : `${esc(who)} keeps`} leading ${me ? 'your' : 'their'} bills.</p></div>
     <button type="button" class="btn main" ${does('away-set', p)}>${me ? 'I am away' : `${esc(who)} is out`}${K.line('tick')}</button><button type="button" class="nx-awaycancel" ${does('away-cancel')}>Cancel</button></form>`;
 }
@@ -171,15 +176,18 @@ const DID = { write: b => `sent ${b} for approval`, fix: b => `fixed ${b} and se
 /** how the testimony of their bills ended while they were away, worst first: what did not go in, what nobody has said went in, what was filed and by whom */
 function ended(p, r) {
   const bills = [...new Set([...Object.values(r.did || {}).map(x => x.bill), ...M.bills().filter(b => b.leadIds.includes(p)).map(b => b.number)])].map(n => M.bill(n)).filter(Boolean);
-  const none = new Map(), unsaid = [], filed = [], jobs = M.state().jobs, from = AW.startOf(r);
+  const none = new Map(), unsaid = [], filed = [], jobs = M.state().jobs;
+  // only what lies between leaving and coming back: what they file afterwards, and a hearing afterwards, did not happen in their absence.
+  // A teammate who says afterwards that testimony for a hearing in between went in is still telling of that time.
+  const from = AW.startOf(r), till = AW.endOf(r), during = t => t > from && t < till;
   bills.forEach(b => {
-    M.wentWithout(b.number).filter(x => x.at > from).forEach(x => { const d = (S.drafts?.[b.raw.id] || []).find(d => d.status !== 'cancelled' && (d.hearing_id === x.row.id || d.committee === x.code));
+    M.wentWithout(b.number).filter(x => during(x.at)).forEach(x => { const d = (S.drafts?.[b.raw.id] || []).find(d => d.status !== 'cancelled' && (d.hearing_id === x.row.id || d.committee === x.code));
       const why = d?.status === 'review' ? 'waited for approval' : d?.status === 'second_review' ? 'waited for a second look' : d?.status === 'approved' ? 'approved and not filed' : d?.review_note ? 'sent back to be fixed' : 'not sent for approval';
       (none.get(why) || none.set(why, new Set()).get(why)).add(b.number); });
     (S.drafts?.[b.raw.id] || []).forEach(d => {
       const h = draftHearing(d); if (!h || h.status === 'cancelled') return;
-      if (d.status === 'filed') { if (d.filed_at && M.toT(d.filed_at) > from) filed.push(`${b.number} by ${d.filed_by === S.me.id ? 'you' : d.filed_by ? name(d.filed_by) : 'somebody'}`); return; }
-      const j = jobs.find(j => !j.done && j.kind === 'check' && j.d?.id === d.id); if (!j || !(j.start > from)) return;
+      if (d.status === 'filed') { const at = d.filed_at ? M.toT(d.filed_at) : null; if (at != null && (during(at) || (at >= till && d.filed_by !== S.me.id && during(M.toT(h.scheduled_at))))) filed.push(`${b.number} by ${d.filed_by === S.me.id ? 'you' : d.filed_by ? name(d.filed_by) : 'somebody'}`); return; }
+      const j = jobs.find(j => !j.done && j.kind === 'check' && j.d?.id === d.id); if (!j || !during(j.start)) return;
       const who = (j.hadIt || j.ids).filter(x => x !== p).map(x => x === S.me.id ? 'you' : name(x)); unsaid.push(`${b.number}${who.length ? `, with ${M.list(who)}` : ''}`);
     });
   });
@@ -191,12 +199,14 @@ export function notes() {
   if (back) { const l = Object.values(back.did || {}).filter(x => x && x.by !== me).sort((a, b) => a.at - b.at); out.push(`<div class="nx-awaynote"><h2>While you were away</h2>${ended(me, back).map(t => `<p>${esc(t)}</p>`).join('')}${l.length ? `<ul>${l.map(x => `<li>${esc(name(x.by))} ${esc((DID[x.kind] || (b => `worked on ${b}`))(x.bill, x))}</li>`).join('')}</ul>` : ''}<p>What ${l.some(x => /^(give|lead)$/.test(x.kind)) ? 'else ' : ''}is still open is yours again${(n => n.length ? `: ${esc(n.join(', '))}` : '')([...new Set(M.state().jobs.filter(j => !j.done && !j.soon && j.d && j.ids.includes(me)).map(j => j.bill))])}.</p><button type="button" class="btn small second" ${does('away-seen', me)}>OK</button></div>`); }
   // Everybody who is away is in one notice with one OK (two notices did not fit beside a laptop's count), counted as the number above counts: asks to one chair are one.
   const theirsNow = p => M.nextUp().filter(j => [j, ...(j.more || [])].some(x => x.for && x.fors.includes(p) && !x.already.includes(me)));
-  const news = Object.entries(AW.records()).filter(([p, r]) => p !== me && AW.active(r) && !r.saw?.[me]).map(([p, r]) => ({ p, r, n: theirsNow(p).length })).filter(x => x.n || x.r.to === me);
+  // Nobody who is away themselves is told that anything comes to them.
+  const news = AW.isAway(me) ? [] : Object.entries(AW.records()).filter(([p, r]) => p !== me && AW.active(r) && !r.saw?.[me]).map(([p, r]) => ({ p, r, n: theirsNow(p).length })).filter(x => x.n || x.r.to === me);
   if (news.length) {
     const got = news.filter(x => x.n), rest = news.filter(x => !x.n), all = [...new Set(got.flatMap(x => theirsNow(x.p)))], until = [...new Set(news.map(x => x.r.until))];
-    const away = until.length === 1 ? `${M.list(news.map(x => name(x.p)))} ${news.length > 1 ? 'are' : 'is'} away until ${dayName(until[0])}.` : `${M.list(news.map((x, i) => `${name(x.p)}${i ? '' : ' is away'} until ${dayName(x.r.until)}`))}.`;
+    // Back on different days: names only. With a day each, the notice ran past the bottom of a laptop's margin, and each job says its own day when it is opened.
+    const away = `${M.list(news.map(x => name(x.p)))} ${news.length > 1 ? 'are' : 'is'} away${until.length === 1 ? ` until ${dayName(until[0])}` : ''}.`;
     const but = rest.some(x => ['can_approve', 'is_admin'].some(k => S.advocates.find(a => a.id === x.p)?.[k] && !S.me[k])) ? ', except approvals' : '';
-    out.push(`<div class="nx-awaynote"><p><b>${esc(away)}</b> ${[got.length ? `You have ${esc(tally(all))} of theirs now.` : '', rest.length ? `What comes up for ${news.length > 1 ? esc(M.list(rest.map(x => name(x.p)))) : 'them'} comes to you${but}.` : ''].filter(Boolean).join(' ')}</p>${hearingsNote(news.map(x => ({ p: x.p, until: x.r.until })))}<button type="button" class="btn small second" ${does('away-saw', news.map(x => x.p).join())}>OK</button></div>`);
+    out.push(`<div class="nx-awaynote"><div class="nx-awaysaid"><p><b>${esc(away)}</b> ${[got.length ? `You have ${esc(tally(all))} of theirs now.` : '', rest.length ? `What comes up for ${news.length > 1 ? esc(M.list(rest.map(x => name(x.p)))) : 'them'} comes to you${but}.` : ''].filter(Boolean).join(' ')}</p>${hearingsNote(news.map(x => ({ p: x.p, until: x.r.until })))}</div><button type="button" class="btn small second" ${does('away-saw', news.map(x => x.p).join())}>OK</button></div>`);
   }
   return out.join('');
 }

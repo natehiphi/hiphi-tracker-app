@@ -192,7 +192,7 @@ main{display:grid;grid-template-rows:minmax(0,1fr);min-height:0}
 .nx-awaybox .btn,.nx-awaynote .btn,.nx-awayopen{min-height:44px}
 .nx-awayopen{align-self:flex-start;margin:0 0 20px}
 .nx-awaycancel{min-height:44px;background:none;border:0;padding:0;font:inherit;color:inherit;text-decoration:underline;cursor:pointer}
-.nx-awaysay{margin:4px 0 8px}.nx-awaynote .nx-hear{min-height:24px;white-space:nowrap}.nx-awaynote:has(>.nx-hears){gap:6px;padding-block:10px}
+.nx-awaysay{margin:4px 0 8px}.nx-awaynote .nx-hear{min-height:24px;white-space:nowrap}.nx-awaynote:has(.nx-hears){gap:6px;padding:8px 12px}.nx-awaysaid{display:flex;flex-direction:column;align-items:flex-start;gap:inherit;align-self:stretch}
 .nx-nobody{margin:8px 0 0;font-weight:700}
 .nx-for{font-weight:700}
 /* in a list of many it is under the time, one short line; where the time runs along one line it follows it */
@@ -203,8 +203,8 @@ main{display:grid;grid-template-rows:minmax(0,1fr);min-height:0}
 @media (min-width:1000px){#v-next-up .open:has(.head .nx-for):has(.nx-mates) .doing{padding-top:52px}}
 #v-next-up .nx-awaynotes{order:0;overflow-y:auto;flex:0 1 auto;min-height:0;max-height:55%}
 #v-next-up .nx-awaynotes:empty{display:none}
-/* a long list on return: the list scrolls, so that the heading and its OK stay in sight */
-@media (min-width:1000px){#v-next-up .nx-awaynotes:has(ul){display:flex;flex-direction:column;max-height:100%}#v-next-up .nx-awaynote:has(>ul){min-height:0}#v-next-up .nx-awaynote>ul{min-height:0;overflow-y:auto}#v-next-up .nx-awaynote>:not(ul){flex:none}}
+/* a long list on return, or a stand-in told of several people: the words scroll, so that the OK stays in sight */
+@media (min-width:1000px){#v-next-up .nx-awaynotes:has(ul,.nx-awaysaid){display:flex;flex-direction:column;max-height:100%}#v-next-up .nx-awaynote:has(>ul,>.nx-awaysaid){min-height:0}#v-next-up .nx-awaynote>:is(ul,.nx-awaysaid){min-height:0;overflow-y:auto}#v-next-up .nx-awaynote>:not(ul,.nx-awaysaid){flex:none}}
 /* a name to choose whose owner is away: the words take the lines they need */
 .man>span:has(.nx-gone){white-space:normal;line-height:18px}
 @media (max-width:999px){#v-next-up .nx-awaynotes{max-height:none;padding:0 20px;flex:none}}
