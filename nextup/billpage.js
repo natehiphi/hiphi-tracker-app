@@ -157,9 +157,9 @@ function testOf(n, b) {
   const one = p => K.sheet(K.letterKey(n, p), p[4] ? 'Filed today' : p[5] || p[1], cm(p[0]).name, `${p[3] ? p[3] + ', ' : ''}${who(p[2])}`);
   const to = b.stage === 'second' && M.nextStop(b) && b.position && b.position !== 'm' ? M.nextStop(b).map(c => cm(c).name).join(' and ') : '';
   const next = !to ? '' : can.early ? `<button type="button" class="p-one-said" ${does('leaf', 'early', n)}><span>${b.early ? 'Draft saved' : 'Start it'}</span> <b>Next testimony</b> <span>${esc(to)}</span>${line('next', 24)}</button>` : `<p class="bp-later"><b>Next testimony:</b> ${esc(to)}. Made when a hearing is set.</p>`;
-  // Like the rows under it, this one says which committee it goes to.
+  // Like the rows under it, this one says which committee it goes to. No third text: whose move it is can take the whole width of a phone.
   const goes = now && soon.path && now.h ? M.head(n, now)[0][1].replace(/^(House|Senate) /, '') : '';
-  const cur = now ? K.sheet(n + '|now', K.band(now).text.replace(/\.$/, '').replace(new RegExp(`^${M.me()}\\b`), 'You'), goes || 'The testimony now', goes ? 'The testimony now' : '') : '';
+  const cur = now ? K.sheet(n + '|now', K.band(now).text.replace(/\.$/, '').replace(new RegExp(`^${M.me()}\\b`), 'You'), goes || 'The testimony now', '') : '';
   const diff = ch ? `<button type="button" class="bp-diff" ${does('bp-changes', n, now.id)}>${esc(ch.by)} changed ${ch.n} ${ch.n === 1 ? 'paragraph' : 'paragraphs'}. <b>Show changes</b></button>` : '';
   return `<section class="bp-test"><h2 class="pg-h">Testimony</h2>${M.wentWithout(n).slice(0, 3).map(x => `<p class="bp-none">No testimony went in for this hearing: ${esc(cm(x.code).full)}, ${esc(M.date(x.at))}.</p>`).join('')}${cur || next || past.length ? `${cur || next || this_.length ? `<div class="p-said-list">${cur}${diff}${this_.map(one).join('')}${next}</div>` : ''}${old.length ? `<h3>Earlier years</h3><div class="p-said-list">${old.map(one).join('')}</div>` : ''}` : '<p class="bp-none">No testimony on this bill yet.</p>'}</section>`;
 }
