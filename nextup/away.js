@@ -61,7 +61,7 @@ function stoodIn(p, j) {
 }
 // "Did it go in?" is asked of whoever had it to file (handed on by name, or standing in) beside the owner: the one who was away cannot know (R-440).
 function askHad(j) {
-  if (j.kind !== 'check' || j.old || j.done || j.gave || !j.d) return;
+  if (j.kind !== 'check' || j.old || j.done || !j.d || store.given[j.d.id]?.kind === 'check') return;      // the question itself given to somebody is theirs alone; the filing given to them is not
   const p = j.for && j.fors ? j.fors[0] : j.ids[0], g = store.given['next:' + j.d.id] || store.given[j.d.id];
   // Handed by name to somebody who was away when it was heard: their stand-in is who had it, not they.
   const named = g && /^(file|late)$/.test(g.kind) && works(g.to) ? g.to : '', went = named || p ? stoodIn(named || p, j) : [], had = named && !went.length ? [named] : went; if (!had.length) return;

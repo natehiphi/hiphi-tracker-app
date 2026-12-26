@@ -129,7 +129,7 @@ export const passed = (l, shown) => l.find(j => j !== shown && shutToday(j));
 export const stillOut = () => openJobs().filter(j => minded(j) && !asking(j) && !/^(check|no)$/.test(j.kind) && (dayOf(j.cap) <= 0 || shutToday(j))).sort(outFirst);
 export const doneToday = () => log.filter(e => e.finish && e.who === me() && dayOf(e.at) === 0);
 export const logOf = () => log;
-/** how many jobs a person has, counted by bill: one line of several is several. The same number wherever it is said (R-440) */
+/** how many jobs a person has, counted by bill: one line of several is several. The same number wherever a person's jobs are counted; the front page counts its lines (R-440) */
 export const jobCount = p => mine(p).reduce((n, j) => n + 1 + (j.more?.length || 0), 0);
 // ---------- a reminder ----------
 /** late or due today, so worth a word. Did it go in? has no deadline to chase */

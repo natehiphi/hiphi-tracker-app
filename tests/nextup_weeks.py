@@ -472,6 +472,8 @@ def found(b):
         say(kr, 'Julie', JM); top(kr, n, 'approve'); kr.locator('#v-next-up .job.open .acts button:has-text("Approve")').first.click(); kr.wait_for_timeout(2500); js = also('g2', 'JS'); top(js, n, 'second'); js.locator('#v-next-up .job.open .acts button.btn.main').first.click(); js.wait_for_timeout(2500)
         lr.goto('about:blank'); post('practice/g2/stop', {'stop': 6}); go(lr, 'nextup-weeks.html?shared=g2&as=LR'); got = lr.evaluate(f"n => {{ const M = {M}, j = M.state().jobs.find(j => !j.done && j.bill === n && j.kind === 'check'); return j && [(j.hadIt || []).map(M.nameOfId), j.ids.map(M.nameOfId)]; }}", n)
         ok(got and got[0] == ['James'] and 'James' in got[1], 'handed by name to somebody away: “Did it go in?” asks the stand-in who had it', got)
+        lr.goto('about:blank'); post('practice/g2/stop', {'stop': 12}); go(lr, 'nextup-weeks.html?shared=g2&as=LR'); got = lr.evaluate(f"n => {{ const M = {M}, j = M.state().jobs.find(j => !j.done && j.bill === n && j.kind === 'check'); return j && [(j.hadIt || []).map(M.nameOfId), j.ids.map(M.nameOfId), M.isAway(M.idOf('Julie'))]; }}", n)
+        ok(got and got[0] == ['James'] and 'James' in got[1] and got[2] is False, 'and still when whoever it was handed to is back: it was the stand-in who had it', got)
     step(by_name, 'filing handed by name to somebody away')
     def nobody_going():
         kr = rec('g3', 'KR'); lr = also('g3', 'LR'); kv = also('g3', 'KV'); ROWS = "() => import('/nextup/other.js').then(o => (o.groups().find(g => g.key === 'going')?.rows || []).map(r => r.id))"; h = lr.evaluate(ROWS)[0]
@@ -482,7 +484,7 @@ def found(b):
         kr = rec('g4', 'KR'); lr = also('g4', 'LR'); j = send(lr); n = j[1]; say(kr, 'Jess', '', 0); say(kr, 'Jaylen', '', 3); top(kr, n, 'approve'); t = kr.inner_text('#v-next-up .nx-nobody')
         ok('Jaylen and Jess are away. Jess is back tomorrow; nobody can give the second look before then' in t.replace('Jess and Jaylen', 'Jaylen and Jess'), 'back on different days: only the first one back is named, for the second look', t)
         k5 = rec('g5', 'KR'); say(k5, 'Nate', '', 3); nt = also('g5', 'NT'); say(nt, 'Kris', '', 0); lr2 = also('g5', 'LR'); n = lr2.evaluate(SEND)[1]; top(lr2, n, 'write'); t = lr2.inner_text('#v-next-up .nx-nobody')
-        ok('are away. Kris is back tomorrow. Only ' in t and 'away until' not in t, 'and for an approval', t)
+        ok('are away. Kris is back tomorrow. ' in t and 'can approve in the last six hours before the deadline' in t and 'away until' not in t, 'and for an approval', t)
     step(two_days, 'back on different days')
 # who had it when it was heard, asked of the rule itself: a made-up check, with absences set the way the page sets them (kept only in this test's own record)
 HAD = """async ([how, LR, JM, KV]) => { const AW = await import('/nextup/away.js'), { store } = await import('/nextup/keep.js'), time = await import('/nextup/time.js'), kept = store.away, wait = () => new Promise(ok => setTimeout(ok, 40));
