@@ -371,6 +371,37 @@ def tied_to_it(p):
     b.done('tied to it')
 
 @test
+def left_open(p):
+    """a form that was left with something typed in it, or with nothing, while the event it names moves, goes off and is written down again: only what was changed by hand is kept, and the rest is the card as it is by
+    then (the third look of 25 December)"""
+    b = B(p)
+    for size in (PHONE, WIDE):
+        pg = b.fresh(size, people=False); tag = f'left open {size[0]}'; view = lambda v: (pg.evaluate(f"window.__nextup.APP.verbs.planview('{v}')"), pg.wait_for_timeout(300)); lines = '#v-plan .pl-list .pld-lines [data-do=plandate]'
+        def news(n): c = b.card(n).locator('.pls-news'); return ' '.join(c.inner_text().split()) if c.count() else ''
+        said = lambda n: ' '.join(b.card(n).inner_text().split())
+        def change(on, at=0): view('list'); pg.locator(lines).nth(at).click(); pg.wait_for_timeout(250); pg.fill('#pld-on', on); b.press('#v-plan [data-do=plandatesave]', 450); view('people')
+        def off(at=0): view('list'); pg.locator(lines).nth(at).click(); pg.wait_for_timeout(250); b.press('#v-plan [data-do=plandateremove]', 450); view('people')
+        def dated(on): pg.evaluate(f"async on => {{ {KEEP} const p = (await k.plans.read()).rows.find(r => r.own_title && !r.removed_at); await k.dates.save({{ id: crypto.randomUUID(), pick_id: p.id, removed_at: null }}, {{ on, from: '', to: '', place: '' }}); }}", on); b.reload(False); view('people')
+        def begin(n): b.card(n).locator('[data-b=welcomed_on]').click() if b.card(n).locator('[data-b=welcomed_on]').count() else None; pg.wait_for_timeout(300); b.card(n).locator('[data-b=invited_on]').click(); pg.wait_for_timeout(300)
+        def note(n, t): b.open_card(b.by(n)['id']); pg.fill('#pls-note', t)
+        def again(): b.card('Kimo').locator('[data-do=signnot]').click(); pg.wait_for_timeout(300); begin('Kimo'); b.fill(to='Talk with my street, Mon, April 20'); b.save()
+        pg.evaluate(f"async () => {{ {KEEP} await k.plans.save({{ id: crypto.randomUUID(), month: '2026-04-01', idea_id: null, own_title: 'Talk with my street', own_stage: 'g', own_builds: 'leaders', removed_at: null }}, {{ amount: '' }}); }}"); b.reload(False); dated('2026-04-20')
+        begin('Kimo'); b.fill(to='Talk with my street, Mon, April 20'); b.save()
+        # moved, a note begun, taken off, and the same idea on that new day again: they still have to hear
+        change('2026-04-27'); note('Kimo Sample', 'Likes mornings'); off(); dated('2026-04-27'); ok(pg.input_value('#pls-note') == 'Likes mornings', f'{tag}: the note is there still'); b.save()
+        ok('Mon, April 27' in said('Kimo') and news('Kimo').startswith('The day has changed.') and b.by('Kimo Sample')['note'] == 'Likes mornings', f'{tag}: a note saved later does not say that they know', [said('Kimo'), b.by('Kimo Sample')])
+        # the other way: written down again on the day they had heard
+        change('2026-04-20'); again(); note('Kimo Sample', 'Has a van'); change('2026-04-27'); off(); dated('2026-04-20'); b.save(); ok('Mon, April 20' in said('Kimo') and not news('Kimo') and b.by('Kimo Sample')['note'] == 'Has a van', f'{tag}: nor does it put them back on the one that is off', [said('Kimo'), b.by('Kimo Sample')])
+        # a step is taken back while something is typed on the card
+        b.card('Kimo').locator('[data-do=signnot]').click(); pg.wait_for_timeout(300); note('Kimo Sample', 'Has two vans'); pg.evaluate('window.__nextup.APP.undo()'); pg.wait_for_timeout(700); b.save(); ok('Invited to Talk with my street, Mon, April 20' in said('Kimo') and b.by('Kimo Sample')['note'] == 'Has two vans', f'{tag}: Undo of the step, then Save: they are invited still', [said('Kimo'), b.by('Kimo Sample')])
+        # typed and put back: nothing is kept
+        note('Kimo Sample', 'x'); pg.fill('#pls-note', 'Has two vans'); ok(pg.evaluate("import('./nextup/keep.js').then(k => k.unsent())") is False, f'{tag}: typed and put back is nothing unsaved'); b.act('signcancel')
+        # "I invited them", left, and pressed again: on the same day the day they heard stays, on a later one it is a new invitation
+        again(); begin('Lani'); ok('April 20' in pg.evaluate("document.querySelector('#pls-to').selectedOptions[0].textContent"), f'{tag}: the last event stands there'); b.act('signadd'); b.act('signcancel'); change('2026-04-21'); begin('Lani'); b.save(); ok('Tue, April 21' in said('Lani') and news('Lani').startswith('The day has changed.'), f'{tag}: left, and pressed again the same day: what they heard then', said('Lani'))
+        b.card('Lani').locator('[data-do=signnot]').click(); pg.wait_for_timeout(300); begin('Lani'); b.act('signadd'); b.act('signcancel'); pg.evaluate("import('./nextup/keep.js').then(k => { const l = Object.values(k.mine().signBegun || {}); l.forEach(o => { o.at = '2026-03-10'; }); k.saveMine(); return l.length; })"); change('2026-04-22'); begin('Lani'); b.save(); ok('Wed, April 22' in said('Lani') and not news('Lani'), f'{tag}: pressed again days later: the day it has now', said('Lani'))
+    b.done('left open')
+
+@test
 def straight_to_it(p):
     """a number that is too short in the sheet: the keyboard is in that box, so that the next digit is typed and not taken for a shortcut. And the last place is whole on a narrow phone"""
     b = B(p)
