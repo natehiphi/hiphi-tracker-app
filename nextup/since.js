@@ -17,6 +17,7 @@ const { esc, does, line } = K, AWAY = 3 * 36e5, MOST = 7 * 864e5, WEEKDAY = { Su
 // And what has been told, because the Capitol's lines carry only a date: this visit's list (shown) and earlier visits' (told), each as { bill|head|what: [its day, the stop] }.
 const box = () => DEMO ? sessionStorage : localStorage, key = () => `nextup:since:${M.meId()}`;
 // While a practice week moves by itself nobody is looking: nothing is kept, so the news still counts from the last stop the person really stood at.
+const whole = s => esc(s).replace(/e-cigarettes?/gi, x => `<i class="nb">${x}</i>`);      // never broken at its hyphen
 const moving = () => document.documentElement.dataset.moving === '1';
 const read = () => { try { return JSON.parse(box().getItem(key()) || 'null') || {}; } catch { return {}; } };
 const write = v => { if (moving()) return; try { box().setItem(key(), JSON.stringify(v)); } catch { /* a full or blocked store: kept for this visit only */ } };
@@ -89,7 +90,7 @@ export const sinceBox = () => {
   const x = soon.since && since(); if (!x || !x.list.length) return '';
   requestAnimationFrame(fitWord);
   const ours = x.list.filter(e => !watched(e)), rest = folded(x.list), top = ours[0], more = x.list.length - (top ? 1 : rest[0].l.length);      // the one line names what matters most, of ours
-  const rows = ours.slice(0, 3).map(e => `<li><button type="button" class="sn-line" ${does('leaf', 'bill', e.bill)}><b>${esc(e.short || e.head)}</b> <span>${esc(M.bill(e.bill).name)}</span> <span class="sn-num">${esc(e.bill)}</span></button></li>`)
+  const rows = ours.slice(0, 3).map(e => `<li><button type="button" class="sn-line" ${does('leaf', 'bill', e.bill)}><b>${esc(e.short || e.head)}</b> <span>${whole(M.bill(e.bill).name)}</span> <span class="sn-num">${esc(e.bill)}</span></button></li>`)
     .concat(rest.slice(0, 3 - Math.min(3, ours.length)).map(g => `<li><button type="button" class="sn-line sn-watch" ${does('sinceall')}><span>${esc(g.words)}</span></button></li>`));
   const first = top ? `${esc(top.head)}: <span class="sn-named" data-num="${esc(top.bill)}">${esc(M.bill(top.bill).name)}</span>` : esc(rest[0].words);
   return `<section class="sn${x.read ? ' sn-read' : ''}" aria-label="${esc(x.word)}, your bills"><h2>${esc(x.word)}</h2><ul>${rows.join('')}</ul>${ours.length > 3 || rest.length > 3 - Math.min(3, ours.length) ? `<button type="button" class="sn-all" ${does('sinceall')}>All ${x.list.length}<span class="sr"> ${esc(x.word.replace(/^S/, 's'))}</span></button>` : ''}<button type="button" class="sn-one" ${does('sinceall')}><span>${first}${more ? `, and ${more} more` : ''}</span> <span class="sn-when">${esc(x.word.replace(/^S/, 's'))}</span></button></section>`;
