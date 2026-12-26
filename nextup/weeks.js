@@ -86,7 +86,8 @@ async function start() {
 
   // Kept in this tab, or, with a shared record, sent to it: only what changed, so two people's work does not lie over each other.
   const base = JSON.parse(JSON.stringify(root)), me = Math.random().toString(36).slice(2); let nth = 0; const bare = (k, v) => { const x = v == null ? {} : JSON.parse(v); if (k === DAY) delete x.clock; return x; }; if (base[DAY]) delete base[DAY].clock;
-  const send = (k, v) => { if (v == null || typeof base[k] === 'string') return; const x = bare(k, v), c = changes(base[k] ?? {}, x, [k]); if (!c.length) return; base[k] = x; pend.push(JSON.stringify({ id: `${me}.${++nth}`, stop, who: window.__nextup?.M?.me?.() || '', at: new Date().toISOString(), changes: c, from: me })); hold(); flush(); };
+  const send = (k, v) => { if (v == null || typeof base[k] === 'string') return; const x = bare(k, v), c = changes(base[k] ?? {}, x, [k]); if (!c.length || (k.startsWith('nextup:since:') && c.every(y => y.p.length === 2 && y.p[1] === 'seen'))) return;      // "seen" is written at every draw: sent alone, open pages kept each other drawing for ever. It goes with the next real change
+     base[k] = x; pend.push(JSON.stringify({ id: `${me}.${++nth}`, stop, who: window.__nextup?.M?.me?.() || '', at: new Date().toISOString(), changes: c, from: me })); hold(); flush(); };
   const tab = (k, v) => { if (v == null) real.removeItem(KEEP + k); else try { real.setItem(KEEP + k, v); } catch { /* a full or blocked store: kept for this visit only */ } };
   ownStore(root, shared ? send : tab); if (!shared) { real.setItem(ON, JSON.stringify({ week, stop })); Object.entries(root).forEach(([k, v]) => tab(k, JSON.stringify(v))); }
   window.HIPHI_WEEK = { week, stop, stops, hearings: world.hearings, name: ABOUT[week][0], begins: dayName(stops[0], { weekday: undefined }) };

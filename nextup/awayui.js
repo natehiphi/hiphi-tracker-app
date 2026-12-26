@@ -37,9 +37,10 @@ const hasSay = (p, r, yours) => { const { left, who } = holds(p, r);
 // Nobody who may approve is here. Who may approve is not widened (Nate's to decide): it is said, so that nobody writes "to Kris" and waits.
 const either = l => l.length > 1 ? `${l.slice(0, -1).join(', ')} or ${l.at(-1)}` : l[0];
 /** writer: whose testimony ('' for anybody's). h: its hearing; with none, said of the deadlines while they are away */
-function nobody(writer, h) {
+function nobody(writer, h, short) {
   const d = { submitted_by: writer }, may = [...new Set([...approvers(d, h), ...reads(d, h)])]; if (!may.length || !may.every(AW.isAway)) return '';
   const late = !h || (h.testimony_deadline && time.toT(h.testimony_deadline) > time.now()) ? S.advocates.filter(a => a.is_active !== false && a.is_reviewer && a.id !== writer && !AW.isAway(a.id)).map(a => name(a.id)) : [];
+  if (short) return `${awayFor(may)}${late.length ? `; ${either(late)} can approve in the last six hours` : '; nobody can approve before then'}`;
   return `${awayFor(may)}${late.length ? `. Only ${either(late)} can approve before then, in the last six hours before ${h ? 'the' : 'a'} deadline` : '; nobody can approve before then'}`;
 }
 /** "are away until Tuesday"; back on different days, only the first one back is named: the earlier day said of both was untrue of the other */
@@ -53,6 +54,8 @@ export function secondSay(j, short) {
   const l = on() ? M.secondAway(j) : []; if (!l.length) return ''; const t = j.h?.testimony_deadline;
   return `${awayFor(l)}${short ? '' : `; nobody can give the second look before then${M.can.oneApproval && t && time.toT(t) > time.now() ? `. One approval is enough in the last ${ONE_APPROVAL_HOURS === 6 ? 'six' : ONE_APPROVAL_HOURS} hours before the deadline` : ''}`}`;
 }
+/** testimony that is sent, and everybody it waits for is away: until when, and who can approve in the last six hours. short: for a line in a list */
+export const approveSay = (j, short) => on() && !j.done && j.kind === 'approve' && j.ids.length && j.ids.every(AW.isAway) ? nobody(j.d?.submitted_by, j.h, short) : '';
 /** on testimony that needs an approval nobody here can give */
 export function nobodySay(j) {
   if (!on() || j.done || !/^(write|fix|approve|second)$/.test(j.kind)) return '';
@@ -93,7 +96,7 @@ function hearingsNote(l) {
 export function billSay(n) {
   if (!on()) return ''; const b = M.bill(n), jobs = M.state().jobs.filter(j => !j.done && !j.soon && j.b === b && j.for);
   const who = [...new Set([...b.leadIds.filter(AW.isAway), ...jobs.flatMap(j => j.fors)])];
-  const second = [...new Set(M.state().jobs.filter(j => !j.done && !j.soon && j.b === b).map(secondSay).filter(Boolean))].map(t => `<p class="nx-awaysay"><b>${esc(t)}.</b></p>`).join('');
+  const second = [...new Set(M.state().jobs.filter(j => !j.done && !j.soon && j.b === b).flatMap(j => [approveSay(j), secondSay(j)]).filter(Boolean))].map(t => `<p class="nx-awaysay"><b>${esc(t)}.</b></p>`).join('');
   return second + who.map(p => { const has = [...new Set(jobs.filter(j => j.fors.includes(p)).flatMap(j => j.ids))].filter(x => !AW.isAway(x)).map(x => x === S.me.id ? 'you' : name(x)), mine = p === S.me.id;
     return `<p class="nx-awaysay"><b>${mine ? 'You are' : `${esc(name(p))} is`} away until ${esc(dayName(AW.awayOf(p).until))}.</b> ${has.length ? `${esc(M.list(has)).replace(/^you/, 'You')} ${has.length > 1 || has[0] === 'you' ? 'have' : 'has'} the work on this bill` : ''}</p>`; }).join('');
 }

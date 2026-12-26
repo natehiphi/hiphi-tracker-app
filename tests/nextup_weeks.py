@@ -1,5 +1,5 @@
 # The practice weeks in the browser (R-440): the week starts, moves on, keeps what people did; the plain practice copy is as it was; two people on one shared record.
-#   python3 tests/nextup_weeks.py [--only=week,mates,shared,newbills,away,rules,pairs,nobody,later,replay,found]        the parts can run side by side. It starts its own server (tools/practice_share.mjs) on a free port. The data itself: node tests/nextup_weeks_test.mjs
+#   python3 tests/nextup_weeks.py [--only=week,mates,shared,newbills,away,rules,pairs,nobody,later,replay,found,asof]        the parts can run side by side. It starts its own server (tools/practice_share.mjs) on a free port. The data itself: node tests/nextup_weeks_test.mjs
 # It covers nextup-weeks.html, nextup/weeks.js, nextup/world.js, nextup/mates.js, nextup/surprises.js, nextup/away.js, nextup/awayui.js, nextup/weeks.css and demo/weeks.json (tools/tests_for.mjs reads this line).
 import json, os, signal, socket, subprocess, sys, tempfile, time, urllib.request
 from playwright.sync_api import sync_playwright
@@ -484,11 +484,59 @@ def found(b):
         k5 = rec('g5', 'KR'); say(k5, 'Nate', '', 3); nt = also('g5', 'NT'); say(nt, 'Kris', '', 0); lr2 = also('g5', 'LR'); n = lr2.evaluate(SEND)[1]; top(lr2, n, 'write'); t = lr2.inner_text('#v-next-up .nx-nobody')
         ok('are away. Kris is back tomorrow. Only ' in t and 'away until' not in t, 'and for an approval', t)
     step(two_days, 'back on different days')
+# who had it when it was heard, asked of the rule itself: a made-up check, with absences set the way the page sets them (kept only in this test's own record)
+HAD = """async ([how, LR, JM, KV]) => { const AW = await import('/nextup/away.js'), { store } = await import('/nextup/keep.js'), time = await import('/nextup/time.js'), kept = store.away, wait = () => new Promise(ok => setTimeout(ok, 40));
+  store.away = {}; try { AW.set(LR, '2099-01-01', JM); if (how === 'stand-in back') AW.set(JM, '2099-01-01', ''); await wait(); const start = time.now(); await wait();
+    if (how === 'stand-in goes too') AW.set(JM, '2099-01-01', KV); if (how === 'stand-in back') AW.end(JM); if (how === 'change') AW.set(LR, '2099-01-01', KV); if (how === 'back and out again') { AW.end(LR); await wait(); AW.set(LR, '2099-01-01', KV); }
+    const j = { kind: 'check', id: 'made', start, ids: [LR], may: [], d: { id: 'made', submitted_by: LR }, b: { id: 'made', leadIds: [LR] } }; AW.cover(j); return (j.hadIt || []); } finally { store.away = kept; } }"""
+# the lowest of the "Also waiting" numbers, against the highest thing under the head: the white card stands beside .doing, not in it
+UNDER = """() => { const j = document.querySelector('#v-next-up .job.open'), m = j?.querySelector('.head .nx-mates'); if (!m || !j.querySelector('.head .nx-for')) return null; const b = e => e.getBoundingClientRect(), low = Math.max(...[...m.querySelectorAll('button')].map(e => b(e).bottom)),
+  top = Math.min(...[...j.querySelectorAll(':scope > .in > :not(.head), :scope > .in > :not(.head) *')].map(b).filter(q => q.height && q.width).map(q => q.top)), last = [...j.querySelectorAll('.doing button')].at(-1); return { bills: m.querySelectorAll('button').length, gap: Math.round(top - low), cut: Math.round(b(last).bottom - b(j).bottom) }; }"""
+# how far the words of the foot reach above or below its own card
+SPILL = """() => { const f = document.querySelector('#v-next-up .others'); if (!f) return null; const c = f.getBoundingClientRect(), l = [...f.querySelectorAll('.cover b, .cover span')].map(e => e.getBoundingClientRect()); return Math.round(Math.max(...l.map(q => Math.max(c.top - q.top, q.bottom - c.bottom)))); }"""
+def asof(b):
+    # a fourth review (26 Dec): who is named after the hearing, an approval with everybody away, the numbers on the card, pages left open
+    def fresh(name, who, stop=0): post(f'practice/{name}/new', {'week': '2026-02-09', 'stop': stop}); pg = page(b); go(pg, f'nextup-weeks.html?shared={name}&as={who}'); return pg
+    def shut(): [c.close() for c in list(b.contexts)]
+    def who_had():
+        a = fresh('s1', 'LR'); LR, JM, KV, KR = [a.evaluate(f"{M}.idOf('{n}')") for n in ('Lauren', 'James', 'Kevin', 'Kris')]
+        for how, want, what in (('stand-in goes too', JM, 'the stand-in goes away afterwards: still theirs'), ('stand-in back', KR, 'the stand-in was away then and is back: whoever really had it'), ('change', JM, '"Change" afterwards: the one chosen then'), ('back and out again', JM, 'back early and out again: the one chosen then')):
+            got = a.evaluate(HAD, [how, LR, JM, KV]); ok(got == [want], 'did it go in? ' + what, got)
+    def sent():
+        mr = fresh('s2', 'MR'); out_form(mr, 'Kris', ''); out_press(mr, 'Kris'); out_form(mr, 'Nate', ''); out_press(mr, 'Nate'); mr.keyboard.press('Escape'); mr.wait_for_timeout(500)
+        said = lambda t: 'away' in t and 'Jaylen' in t and 'Jess' in t and 'last six hours' in t
+        mr.evaluate(f"window.__nextup.APP.go('next-up', {M}.state().jobs.find(j => !j.done && j.bill === 'HB 1898' && j.kind === 'write').id)"); mr.wait_for_timeout(800); mr.locator('#v-next-up .job.open button:has-text("Send to")').first.click(); mr.wait_for_timeout(3000)
+        t = mr.inner_text('#v-next-up'); ok(said(t), 'sent with both approvers away: Next Up still says who can approve', t[-600:]); mr.screenshot(path=f'{SHOTS}/sent-1280.png') if SHOTS else None
+        for w, h in ((1280, 800), (390, 780)):
+            mr.set_viewport_size({'width': w, 'height': h}); mr.wait_for_timeout(900); u = mr.evaluate(SPILL); ok(u is not None and u <= 1, f'{w}x{h}: those words stay on their own card', u); mr.screenshot(path=f'{SHOTS}/sent-{w}.png', full_page=w < 500) if SHOTS else None
+        mr.set_viewport_size({'width': 1280, 'height': 800}); mr.wait_for_timeout(900)
+        mr.evaluate("window.__nextup.APP.open('bill', 'HB 1898')"); mr.wait_for_timeout(1200); t = mr.inner_text('#page'); ok(said(t) and 'would approve it, but' in t and 'Nudge' not in t, 'and the bill, with no Nudge to somebody away', t[:700])
+        mr.screenshot(path=f'{SHOTS}/sentbill-1280.png') if SHOTS else None
+        mr.evaluate("window.__nextup.APP.leaf('team')"); mr.wait_for_timeout(900)
+        if mr.locator('#leaf button:has-text("Show all")').count(): mr.click('#leaf button:has-text("Show all")'); mr.wait_for_timeout(600)
+        t = mr.inner_text('#leaf'); ok('would approve it, but' in t and said(t) and 'Nudge Kris' not in t, 'and Team’s Today line', t[:900])
+    def laptop():
+        nt = fresh('s3', 'NT'); lr = page(b); go(lr, 'nextup-weeks.html?shared=s3&as=LR'); out_form(nt, 'Kevin', nt.evaluate(f"{M}.idOf('Lauren')")); out_press(nt, 'Kevin'); lr.wait_for_timeout(2500)
+        ids = lr.evaluate(f"{M}.state().jobs.filter(j => !j.done && !j.soon && j.for && j.ids.includes({M}.meId())).map(j => j.id)"); found = None
+        for i in ids:
+            lr.evaluate("id => window.__nextup.APP.go('next-up', id)", i); lr.wait_for_timeout(700); u = lr.evaluate(UNDER)
+            if u and (not found or u['bills'] > found[1]): found = (i, u['bills'])
+        ok(found and found[1] >= 4, 'a stand-in’s ask with several bills', [found, ids])
+        for w, h in ((1280, 800), (1366, 768), (1440, 900)):
+            lr.set_viewport_size({'width': w, 'height': h}); lr.wait_for_timeout(900); u = lr.evaluate(UNDER); ok(u and u['gap'] >= 4 and u['cut'] <= 0, f'{w}x{h}: the bill numbers stand clear of the card, its last press in sight', u)
+            lr.screenshot(path=f'{SHOTS}/mates-{w}.png') if SHOTS else None
+    def idle():
+        a = fresh('s4', 'LR'); more = [page(b), page(b)]; [go(x, f'nextup-weeks.html?shared=s4&as={w}') for x, w in zip(more, ('KR', 'JM'))]; a.wait_for_timeout(5000)
+        n = lambda: len(json.load(urllib.request.urlopen(B + 'practice/s4'))['steps']); one = n(); a.wait_for_timeout(6000); two = n(); ok(one == two, 'three pages left open do not keep each other busy', [one, two])
+    for fn in (who_had, sent, laptop, idle):
+        try: fn()
+        except Exception as e: ok(False, fn.__name__, str(e)[-500:])
+        shut()
 srv = subprocess.Popen(['node', os.path.join(ROOT, 'tools', 'practice_share.mjs'), str(PORT), tempfile.mkdtemp()], stdout=subprocess.PIPE); srv.stdout.readline()
 try:
     with sync_playwright() as p:
         b = p.chromium.launch(**({'channel': os.environ['CHANNEL']} if os.environ.get('CHANNEL') else {}))
-        for f in (week, mates, shared, newbills, away, rules, pairs, nobody, later, replay, found):
+        for f in (week, mates, shared, newbills, away, rules, pairs, nobody, later, replay, found, asof):
             if not ONLY or f.__name__ in ONLY: f(b)
         ok(not errs, 'no script error', ' | '.join(errs[:4])); b.close()
 finally: srv.terminate()
