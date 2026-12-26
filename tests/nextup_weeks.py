@@ -1,5 +1,5 @@
 # The practice weeks in the browser (R-440): the week starts, moves on, keeps what people did; the plain practice copy is as it was; two people on one shared record.
-#   python3 tests/nextup_weeks.py [--only=week,mates,shared,newbills,away]        the parts can run side by side. It starts its own server (tools/practice_share.mjs) on a free port. The data itself: node tests/nextup_weeks_test.mjs
+#   python3 tests/nextup_weeks.py [--only=week,mates,shared,newbills,away,rules]        the parts can run side by side. It starts its own server (tools/practice_share.mjs) on a free port. The data itself: node tests/nextup_weeks_test.mjs
 # It covers nextup-weeks.html, nextup/weeks.js, nextup/world.js, nextup/mates.js, nextup/surprises.js, nextup/away.js, nextup/awayui.js, nextup/weeks.css and demo/weeks.json (tools/tests_for.mjs reads this line).
 import json, os, socket, subprocess, sys, tempfile, time, urllib.request
 from playwright.sync_api import sync_playwright
@@ -100,9 +100,14 @@ def away(b):
     # somebody out without warning, and an approver who is away
     post('practice/t5/new', {'week': '2026-02-09'}); a, c = page(b), page(b); go(a, 'nextup-weeks.html?shared=t5&as=LR'); KR = ids(a, 'Kris'); JS2 = ids(a, 'James'); j = send(a); APPROVES = f"id => {M}.state().jobs.find(j => j.d?.id === id && j.kind === 'approve')?.ids"
     ok(a.evaluate(APPROVES, j[2]) == [KR], 'what Lauren sends waits for Kris', a.evaluate(APPROVES, j[2]))
-    a.evaluate("window.__nextup.APP.leaf('person', 'Kris')"); a.wait_for_timeout(900); a.click('#leaf button:has-text("Kris is out")'); a.wait_for_timeout(400); a.select_option('#away-to', JS2); a.select_option('#away-until', index=0); a.wait_for_timeout(400); a.click('#leaf button.btn.main:has-text("Kris is out")'); a.wait_for_timeout(1000)
-    ok(a.evaluate(APPROVES, j[2]) == [JS2] and 'Set by you' in a.inner_text('#leaf'), 'a teammate says "Kris is out": the approval does not wait for Kris, and it says who set it', [a.evaluate(APPROVES, j[2])])
-    go(c, f'nextup-weeks.html?shared=t5&as={JINI}'); ok(c.evaluate(f"id => {M}.nextUp().some(j => j.kind === 'approve' && j.d.id === id)", j[2]), 'it is on James’s list to approve')
+    NT = ids(a, 'Nate'); out_form(a, 'Kris', JS2); say = a.inner_text('#leaf .nx-awaypre'); ok('James cannot approve testimony, so approvals go to Nate.' in say, 'the form says the approvals go past James, and to whom', say); out_press(a, 'Kris')
+    ok(a.evaluate(APPROVES, j[2]) == [NT] and 'Set by you' in a.inner_text('#leaf'), 'a teammate says "Kris is out": the approval does not wait for Kris, and it says who set it', [a.evaluate(APPROVES, j[2])])
+    go(c, f'nextup-weeks.html?shared=t5&as={JINI}'); ok(not c.evaluate(f"id => {M}.state().jobs.some(j => j.kind === 'approve' && j.d?.id === id && j.ids.includes({M}.idOf('James')))", j[2]), 'James is not shown a button that would be refused')
+    nt = page(b); go(nt, 'nextup-weeks.html?shared=t5&as=NT')
+    open_it = lambda: (nt.evaluate("id => window.__nextup.APP.go('next-up', id)", j[2]), nt.wait_for_timeout(900))
+    open_it(); nt.locator('#v-next-up .job.open button:has-text("Ask for a change")').click(); nt.wait_for_timeout(500); nt.fill('#nx-words', 'Say who it helps.'); nt.locator('#v-next-up button:has-text("Send back to")').click(); nt.wait_for_timeout(2500); st = nt.evaluate(STATUS, j[2]); ok(st == 'draft', 'the stand-in presses Ask for a change and it takes', st)
+    a.keyboard.press('Escape'); a.wait_for_timeout(1500); a.evaluate("id => window.__nextup.APP.go('next-up', id)", j[0]); a.wait_for_timeout(900); a.locator('#v-next-up .job.open button:has-text("Send to")').first.click(); a.wait_for_timeout(2500)
+    open_it(); nt.locator('#v-next-up .job.open .acts button:has-text("Approve")').click(); nt.wait_for_timeout(2000); st = nt.evaluate(STATUS, j[2]); ok(st in ('second_review', 'approved'), 'and Approve takes', st)
     wr = c.evaluate(f"(() => {{ const M = {M}, j = M.state().jobs.find(j => !j.done && j.kind === 'write' && j.d && j.ids.includes(M.idOf('James'))); return j && [j.id, M.approver(j)]; }})()"); ok(wr and 'Kris' not in wr[1] and wr[1] != 'James', 'nobody is told to send it to somebody away, or to themself', wr)
     post('practice/t5/stop', {'stop': 3}); c.wait_for_timeout(500); c.reload(); c.wait_for_function(READY, timeout=20000); ok(c.evaluate(f"import('/nextup/away.js').then(m => m.isAway('{KR}'))") is False, 'on the day Kris is back, with nothing to press', clock(c))
     ph = page(b, has_touch=True, is_mobile=True); ph.set_viewport_size({'width': 390, 'height': 780}); post('practice/t6/new', {'week': '2026-02-09'}); go(ph, 'nextup-weeks.html?shared=t6&as=LR'); ph.click('#me'); ph.wait_for_timeout(500); ph.click('#leaf button:has-text("I am away until")'); ph.wait_for_timeout(500); ph.select_option('#away-to', JS2); ph.wait_for_timeout(500)
@@ -111,11 +116,51 @@ def away(b):
     ph.click('#leaf button.btn.main:has-text("I am away")'); ph.wait_for_timeout(900); ph.keyboard.press('Escape'); ph.wait_for_timeout(500); ph.screenshot(path=f'{SHOTS}/away-self-390.png') if SHOTS else None
     p2 = page(b, has_touch=True, is_mobile=True); p2.set_viewport_size({'width': 390, 'height': 780}); w = ph.evaluate(f"import('/nextup/away.js').then(m => m.awayOf({M}.idOf('Lauren'))?.to)"); ini = ph.evaluate(f"id => {M}.personOf({M}.nameOfId(id))?.initials", w) if w else 'JM'; go(p2, f'nextup-weeks.html?shared=t6&as={ini}'); p2.screenshot(path=f'{SHOTS}/standin-390.png') if SHOTS else None
     x = page(b); go(x, 'nextup.html?demo=0'.replace('?demo=0', '?demo=1&as=KR')); ok(x.locator('.nx-awaynote').count() == 0, 'with nobody away, Next Up says nothing about it')
+# who gets the work, asked of the rule itself with a record made up for the question (nothing is kept)
+STAND = """async ([ids, who, to, by, kind, leads, may]) => { const AW = await import('/nextup/away.js'), { store } = await import('/nextup/keep.js'), { S } = await import('/staff6/data.js'), had = store.away, f = (S.followersBy ||= {});
+  store.away = { [who]: { until: '2099-01-01', to, by, did: {} } }; f.made = [to || ids.at(-1), S.advocates.find(a => !a.is_admin && !a.can_approve && !a.is_reviewer && a.is_active !== false && a.id !== who).id];
+  try { const r = AW.stand(ids, { b: { id: 'made', leadIds: leads }, kind, d: { submitted_by: 'somebody' }, may }); return r && r.ids; } finally { store.away = had; delete f.made; } }"""
+# the list of many, row by row: what stands outside its row, and whether the words for somebody away move anything or lie over anything
+ROWS = """() => [...document.querySelectorAll('#v-next-up .nx-row')].map(r => { const box = e => e.getBoundingClientRect(), f = r.querySelector('.nx-for'), words = [r.querySelector('h2'), r.querySelector('.name')], at = () => words.map(e => Math.round(box(e).top - box(r).top));
+  const out = [...r.querySelectorAll('.in *')].filter(e => { const q = box(e); return q.height && (q.top < box(r).top - 1 || q.bottom > box(r).bottom + 1); }).length; if (!f) return { out, for: 0 };
+  const q = box(f), with_ = at(); f.style.display = 'none'; const without = at(); f.style.display = '';
+  return { out, for: 1, moved: String(with_) !== String(without), high: Math.round(q.height), outside: q.top < box(r).top - 1 || q.bottom > box(r).bottom + 1, over: words.some(e => { const z = box(e); return q.left < z.right - 1 && q.right > z.left + 1 && q.top < z.bottom - 1 && q.bottom > z.top + 1; }) }; })"""
+# the open job: how far the clock stands under "Also waiting", and how far its last press sticks out of it
+CLEAR = """() => { const j = document.querySelector('#v-next-up .job.open'), m = j.querySelector('.head .nx-mates'), c = j.querySelector('.doing .time svg'), b = e => e.getBoundingClientRect(), last = [...j.querySelectorAll('.doing button')].at(-1);
+  return m && c && j.querySelector('.head .nx-for') ? { under: Math.round(b(c).top - b(m).bottom), cut: Math.round(b(last).bottom - b(j).bottom) } : null; }"""
+def out_form(pg, who, to):
+    pg.evaluate(f"window.__nextup.APP.leaf('person', '{who}')"); pg.wait_for_timeout(900); pg.click(f'#leaf button:has-text("{who} is out")'); pg.wait_for_timeout(400); pg.select_option('#away-to', to); pg.select_option('#away-until', index=0); pg.wait_for_timeout(400)
+def out_press(pg, who): pg.click(f'#leaf button.btn.main:has-text("{who} is out")'); pg.wait_for_timeout(1000)
+def rules(b):
+    # what a reviewer found (26 Dec): an approval nobody could give, rows printed over one another, an admin's bills handed to anybody, two leads, near the deadline
+    post('practice/t7/new', {'week': '2026-02-09'}); a = page(b); go(a, 'nextup-weeks.html?shared=t7&as=LR')
+    LR, KV, KR, NT, JS, JL, JM = [a.evaluate(f"{M}.idOf('{n}')") for n in ('Lauren', 'Kevin', 'Kris', 'Nate', 'Jess', 'Jaylen', 'James')]
+    q = lambda *x: a.evaluate(STAND, list(x))
+    got = q([LR, KV], LR, JM, LR, 'write', [LR, KV], []); ok(sorted(got) == sorted([KV, JM]), 'two leads: the person chosen gets it too, beside the other lead', got)
+    got = q([KR, JL, JS], KR, NT, KR, 'approve', [KR], [NT, KR, JL, JS]); ok(sorted(got) == sorted([JL, JS, NT]), 'near the deadline the approval stays with the person chosen as well as the second lookers', got)
+    got = q([KR], KR, JM, KR, 'approve', [LR], [NT, KR]); ok(got == [NT], 'an approval goes only to somebody who can give it, not to whoever was chosen', got)
+    got = q([NT], NT, KV, LR, 'write', [NT], []); ok(got and all(x in (KR, JL, JS) for x in got), 'somebody else cannot hand a bill the admin leads alone to just anybody', got)
+    got = q([NT], NT, '', LR, 'write', [NT], []); ok(got and all(x in (KR, JL, JS) for x in got), 'nor does it fall to just anybody when nobody is chosen', got)
+    got = q([NT], NT, KV, NT, 'write', [NT], []); ok(got == [KV], 'the admin’s own choice stands', got)
+    out_form(a, 'Nate', ''); names = a.eval_on_selector_all('#away-to option', 'l => l.map(o => o.textContent)'); say = a.inner_text('#leaf .nx-awaypre')
+    ok('Kevin' not in names and {'Kris', 'Jess', 'Jaylen'} <= set(names) and 'leads alone' in say, '"Nate is out" offers only whoever can take over his bills, and says why', [names, say])
+    a.click('#leaf .nx-awaycancel'); a.wait_for_timeout(400); a.keyboard.press('Escape'); a.wait_for_timeout(600); a.click('#me'); a.wait_for_timeout(500); a.click('#leaf button:has-text("I am away until")'); a.wait_for_timeout(400); a.select_option('#away-to', ''); a.wait_for_timeout(400)
+    say = a.inner_text('#leaf .nx-awaypre'); ok('somebody already on the bill, or to Kris if there is no one' in say, 'with nobody chosen the form says what really happens', say)
+    a.click('#leaf .nx-awaycancel'); a.wait_for_timeout(400); a.keyboard.press('Escape'); a.wait_for_timeout(600)
+    out_form(a, 'Kris', JS); out_press(a, 'Kris'); js = page(b); go(js, 'nextup-weeks.html?shared=t7&as=JS')
+    for w, h in ((1280, 800), (1366, 768), (1440, 900)):
+        js.set_viewport_size({'width': w, 'height': h}); js.wait_for_timeout(900)
+        r = js.evaluate(ROWS); ok(len(r) >= 4 and any(x['for'] for x in r) and not any(x['out'] for x in r), f'{w}: each row in the list keeps its words inside it', r)
+        c = js.evaluate(CLEAR); ok(c and c['under'] >= 0 and c['cut'] <= 0, f'{w}: on the open job "Also waiting" is clear of the clock, and its last button is still in it', c)
+        js.click('#v-next-up .nx-later'); js.wait_for_timeout(900); r = js.evaluate(ROWS); f = [x for x in r if x['for']]      # every line, which is when they are shortest
+        bad = [x for x in f if x['moved'] or x['outside'] or x['over'] or x['high'] > 20]; ok(len(r) >= 5 and f and not bad, f'{w}: with every line shown, "For Kris" is one line under the time and pushes nothing', [len(r), len(f), bad[:3]])
+        js.click('#v-next-up .nx-later'); js.wait_for_timeout(600)
+        js.screenshot(path=f'{SHOTS}/rows-{w}.png') if SHOTS else None
 srv = subprocess.Popen(['node', os.path.join(ROOT, 'tools', 'practice_share.mjs'), str(PORT), tempfile.mkdtemp()], stdout=subprocess.PIPE); srv.stdout.readline()
 try:
     with sync_playwright() as p:
         b = p.chromium.launch(**({'channel': os.environ['CHANNEL']} if os.environ.get('CHANNEL') else {}))
-        for f in (week, mates, shared, newbills, away):
+        for f in (week, mates, shared, newbills, away, rules):
             if not ONLY or f.__name__ in ONLY: f(b)
         ok(not errs, 'no script error', ' | '.join(errs[:4])); b.close()
 finally: srv.terminate()

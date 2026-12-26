@@ -194,6 +194,12 @@ main{display:grid;grid-template-rows:minmax(0,1fr);min-height:0}
 .nx-awaycancel{min-height:44px;background:none;border:0;padding:0;font:inherit;color:inherit;text-decoration:underline;cursor:pointer}
 .nx-awaysay{margin:4px 0 8px}
 .nx-for{font-weight:700}
+/* in a list of many it is under the time, one short line; where the time runs along one line it follows it */
+#v-next-up .nx-row .by .nx-for{font-size:13px;line-height:17px}
+@container (min-height:130px){#v-next-up .nx-row .by .nx-for{padding-left:6px}#v-next-up .nx-row .by .nx-for::before{content:"· "}}
+@media (min-width:1000px) and (max-width:1199px){#v-next-up .nx-row .by .nx-for{padding-left:6px}#v-next-up .nx-row .by .nx-for::before{content:"· "}}
+/* the open job: the line for whom is one more over "Also waiting", which then ran into the clock */
+@media (min-width:1000px){#v-next-up .open:has(.head .nx-for):has(.nx-mates) .doing{padding-top:52px}}
 #v-next-up .nx-awaynotes{order:0;overflow-y:auto;flex:0 1 auto;min-height:0;max-height:55%}
 #v-next-up .nx-awaynotes:empty{display:none}
 @media (max-width:999px){#v-next-up .nx-awaynotes{max-height:none;padding:0 20px;flex:none}}

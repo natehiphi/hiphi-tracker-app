@@ -1,6 +1,6 @@
 // Next Up: "I am away until" (R-440, practice copy only: can.away). Who is away, and whose work goes to whom. No words for the screen here (awayui.js has them): build.js asks this file.
 // Nate, 26 Dec 2026: open work, and whatever comes up meanwhile, goes to the person they choose; if they chose nobody, to somebody already on that bill (another lead, then whoever follows it
-// or has worked on it); to whoever approves only if there is no one, so that one person does not become the hub. A bill keeps its leads: only the work moves. Nothing is rewritten:
+// or has worked on it); to whoever approves only if there is no one (approvals go only to people the rules already let approve: who may approve is not widened until Nate says), so that one person does not become the hub. A bill keeps its leads: only the work moves. Nothing is rewritten:
 // the work is worked out again each time, so on the day they are back, or at "I am back", what is still open is theirs again, and what was half done is where it was.
 import { S as db } from '../staff6/data.js';
 import { canFirstApprove } from '../staff6/model.js';
@@ -14,18 +14,27 @@ export const records = () => can.away && store.away || {};
 export const active = r => !!r && !r.ended && time.ymd(time.now()) < r.until;
 export const awayOf = id => active(records()[id]) ? records()[id] : null, isAway = id => !!awayOf(id);
 const onIt = b => uniq([...(db.followersBy?.[b.id] || []), ...(db.drafts?.[b.id] || []).flatMap(d => [d.submitted_by, d.held_by, d.filed_by])]);
+/** who may take on a bill an admin leads alone while they are away: whoever approves or gives the second look (Nate, 24 Dec: "Kris, Jaylen or Jess") */
+export const covering = id => { const a = person(id); return !!a && (!!a.is_admin || !!a.can_approve || !!a.is_reviewer); };
+const staffIds = f => (db.advocates || []).filter(a => a.is_active !== false && f(a)).map(a => a.id), admin = id => !!person(id)?.is_admin;
+/** who is left when nobody was chosen and nobody is on the bill: whoever approves, else the admin. '' when they are all away. The form names them */
+export const lastResort = p => [...staffIds(a => a.can_approve), ...staffIds(a => a.is_admin)].find(x => x !== p && !isAway(x)) || '';
 /** whose list this is, with the people who are away stood in for. null: nobody on it is away (or there is nobody at all to give it to). may: who the rules let approve it today.
- *  Somebody stands in for an approver as the person chosen, but never for words they wrote, and a second look never by whoever gave the first. */
+ *  The person chosen gets it, beside whoever else had it. An approval goes only to somebody the rules let give it (anybody else would be shown a button that is refused),
+ *  never for words they wrote, and a second look never by whoever gave the first. */
 export function stand(ids, { b, kind, d, may = [] }) {
   const gone = ids.filter(isAway); if (!gone.length) return null;
   const sign = /^(approve|second)$/.test(kind), stay = ids.filter(x => !isAway(x));
-  if (stay.length) return { ids: stay, gone, shared: true };
-  const can1 = id => works(id) && !isAway(id) && (!sign || !d || (kind === 'approve' ? d.submitted_by !== id || !!person(id).is_admin : d.approved_by !== id && d.submitted_by !== id));
-  const chosen = uniq(gone.map(x => awayOf(x).to).filter(x => x && can1(x))); if (chosen.length) return { ids: chosen, gone };
-  const staff = (db.advocates || []).filter(a => a.is_active !== false), ap = staff.filter(a => a.can_approve).map(a => a.id), ad = staff.filter(a => a.is_admin).map(a => a.id);
+  const can1 = id => works(id) && !isAway(id) && (!sign || (may.includes(id) && (!d || (kind === 'approve' ? d.submitted_by !== id || admin(id) : d.approved_by !== id && d.submitted_by !== id))));
+  // Work on a bill an admin leads alone: nobody else may hand it to just anybody. The admin's own choice stands.
+  const alone = b.leadIds.length > 0 && b.leadIds.every(admin) && ids.every(admin), takes = id => can1(id) && (!alone || covering(id));
+  const chosen = uniq(gone.map(x => { const r = awayOf(x); return r.to && (r.by === x ? can1(r.to) : takes(r.to)) ? r.to : ''; }).filter(Boolean));
+  if (stay.length) return { ids: uniq([...stay, ...chosen]), gone, shared: true };
+  if (chosen.length) return { ids: chosen, gone };
+  const ap = staffIds(a => a.can_approve), ad = staffIds(a => a.is_admin);
   // [who could, how many of them get it]
-  const pools = sign ? [[may.filter(x => !person(x)?.is_admin), 9], [may, 9], [ad, 9]] : [[b.leadIds, 9], [onIt(b), 1], [ap, 1], [ad, 1]];
-  for (const [l, n] of pools) { const to = uniq(l).filter(can1).slice(0, n); if (to.length) return { ids: to, gone }; }
+  const pools = sign ? [[may.filter(x => !admin(x)), 9], [may, 9]] : [[b.leadIds, 9], [onIt(b), 1], [ap, 1], [ad, 1]];
+  for (const [l, n] of pools) { const to = uniq(l).filter(takes).slice(0, n); if (to.length) return { ids: to, gone }; }
   return null;
 }
 /** who is told a testimony waits for approval, somebody away stood in for */

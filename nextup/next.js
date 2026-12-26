@@ -104,10 +104,11 @@ const title = j => `<h2 class="d"><button type="button" class="cover" ${does('nx
 const field = (j, cls, inner) => `<article class="fld job${tone(j)}${cls}" ${does('nx-open', j.id)} data-k="job:${j.id}"><div class="g"></div><div class="in">${title(j)}${inner}</div></article>`;
 const folded = (j, cls) => { const t = times(j); return field(j, cls, `<p class="name" data-name>${named(j.bill)}${andMore(j)}</p>${whom(j)}<div class="time">${face(j)}${said(t, M.asking(j) ? (M.due(j).whose === 'team' ? `Stops ${M.date(j.cap)}` : 'or it stops') : j.late ? 'Late, but still accepted' : t.note.split('\n')[0])}</div>`); };
 // Two letters for one bill: each says for whom it is.
-const whom = j => (j.h && M.nextUp().some(x => x !== j && x.bill === j.bill && x.kind === j.kind) ? `<p class="nx-whom">For ${esc(M.committee(j.code).full)}</p>` : '') + forWhom(j);
+const forCode = j => j.h && M.nextUp().some(x => x !== j && x.bill === j.bill && x.kind === j.kind) ? `<p class="nx-whom">For ${esc(M.committee(j.code).full)}</p>` : '', whom = j => forCode(j) + forWhom(j);
 // Done for somebody who is away: whose, and when they are back (away.js).
 const forWhom = j => (t => t ? `<p class="nx-whom nx-for">${esc(t)}</p>` : '')(AWAY.forSay(j));
-const row = j => { const t = times(j).brief; return field(j, ' nx-row', `<p class="name">${whole(esc(M.bill(j.bill).name))}, <b class="num">${esc(j.bill)}</b>${andMore(j)}</p>${whom(j)}<p class="by"><span>${t[0]}</span><b>${t[1]}</b></p>`); };
+// In a list of many, whose it is stands under the time: a line of its own in the narrow column wrapped to three and printed over the next row (R-440).
+const row = j => { const t = times(j).brief, f = AWAY.forShort(j); return field(j, ' nx-row', `<p class="name">${whole(esc(M.bill(j.bill).name))}, <b class="num">${esc(j.bill)}</b>${andMore(j)}</p>${forCode(j)}<p class="by"><span>${t[0]}</span><b>${t[1]}</b>${f ? `<span class="nx-for">${esc(f)}</span>` : ''}</p>`); };
 
 // ---------- with others: how many and with whom, which opens Bills; and, where there is room, each bill and until when, which opens that bill ----------
 const till = j => j.kind === 'check' ? `Heard ${keep(M.when(j.start))}` : `By ${keep(M.when(M.due(j).t))}`;      // Did it go in? has no deadline, only a hearing that is over
