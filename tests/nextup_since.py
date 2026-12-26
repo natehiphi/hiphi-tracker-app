@@ -54,7 +54,7 @@ with sync_playwright() as p:
     # a hearing that was on the calendar at the last visit and is called off now
     pg = page(br, 'KV', (1440, 900), errs)
     mark = pg.evaluate("""(()=>{const M=window.__nextup.M, h=M.hearings().find(h=>h.bills.some(n=>M.yoursBill(M.bill(n)))), v=JSON.parse(sessionStorage.getItem('nextup:since:'+M.meId()));
-      ok = 0; v.base=[`${h.code}|${h.rows[0].scheduled_at}`]; sessionStorage.setItem('nextup:since:'+M.meId(), JSON.stringify(v));
+      ok = 0; v.base=[`${h.bills.find(n=>M.yoursBill(M.bill(n)))}|${h.code}|${h.rows[0].scheduled_at}`]; sessionStorage.setItem('nextup:since:'+M.meId(), JSON.stringify(v));
       h.cancelled = true; M.state(); window.__nextup.APP.draw(); return h.id})()""")
     pg.wait_for_timeout(600); s = ' '.join(pg.locator('.nx-since').inner_text().split())
     ok('Hearing called off' in s, 'a hearing that was there at the last visit and is called off is said first', s)
@@ -103,7 +103,7 @@ with sync_playwright() as p:
         pg.evaluate("(()=>{const {M,APP}=window.__nextup, h=M.hearing(window.__t.h); h.was = {at: h.at - 24, room: h.room}; APP.draw()})()"); pg.wait_for_timeout(500)
         ok(set(pg.evaluate(STORE)['shown']) == before, f'{w}: the same day and time under another heading is not news again', set(pg.evaluate(STORE)['shown']) - before)
         pg.evaluate("""(()=>{const {M,APP}=window.__nextup, h=M.hearing(window.__t.h), k='nextup:since:'+M.meId(), v=JSON.parse(sessionStorage.getItem(k)), id=`${window.__t.n}|hearing|${window.__t.when}`;
-          v.told = {...v.told, [id]: [v.shown[id][0], 0, h.room]}; delete v.shown[id]; v.base = [`${h.code}|${h.rows[0].scheduled_at}~${h.room}`]; sessionStorage.setItem(k, JSON.stringify(v)); h.was = null; APP.draw()})()"""); pg.wait_for_timeout(500)
+          v.told = {...v.told, [id]: [v.shown[id][0], 0, h.room]}; delete v.shown[id]; v.base = [`${window.__t.n}|${h.code}|${h.rows[0].scheduled_at}~${h.room}`]; sessionStorage.setItem(k, JSON.stringify(v)); h.was = null; APP.draw()})()"""); pg.wait_for_timeout(500)
         ok(not any('|room|' in x or x == 'none' for x in pg.evaluate(STORE)['shown']) and not any(x.startswith(pg.evaluate("window.__t.n") + '|hearing|') for x in pg.evaluate(STORE)['shown']), f'{w}: told before, with nothing changed, it stays told')
         pg.evaluate("(()=>{const {M,APP}=window.__nextup, h=M.hearing(window.__t.h); h.room = 'Conference Room 999'; APP.draw(); APP.verbs.sinceall()})()"); pg.wait_for_timeout(700)
         rows = [r for r in pg.locator('#leaf .sn-row').all_text_contents() if 'Room changed' in r]; n = pg.evaluate("window.__t.n")
