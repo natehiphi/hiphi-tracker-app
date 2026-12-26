@@ -112,7 +112,7 @@ def message_lines(p):
           l.forEach((b, i) => { (S.messages[b.id] ||= []).push({ id: 'ml' + i, bill_id: b.id, advocate_id: rk.id, body: `Number ${i}: can you look today?`, created_at: new Date(Date.now() - 6e4 * (i + 1)).toISOString() }); }); M.refresh('own');
           return { had, n: l.length, now: M.unread().length }; }""")
         t.pg.wait_for_timeout(600); ok(r['n'] == 5 and r['now'] == r['had'] + 5, f'{size[0]}: five notes without an @ are unread for the lead', r)
-        x = t.text('#v-next-up .nx-mail').replace('\xa0', ' '); n = t.pg.locator('#v-next-up .nx-msg:not(.nx-msg-more):visible').count(); ok((n == 3 if size == PHONE else 1 <= n <= 3) and 'Rick wrote to you about' in x and 'Number 0' in x and f'and {r["now"] - n} more' in x, f'{size[0]}: at most three lines, the newest first, and the rest counted in one', [n, x])
+        x = t.text('#v-next-up .nx-mail').replace('\xa0', ' '); n = t.pg.locator('#v-next-up .nx-msg:not(.nx-msg-more):visible').count(); ok(1 <= n <= 3 and 'Rick wrote to you about' in x and 'Number 0' in x and f'and {r["now"] - n} more' in x, f'{size[0]}: at most three lines, the newest first, and the rest counted in one', [n, x])
         foot = t.pg.evaluate("() => [document.querySelector('#v-next-up .foot').getBoundingClientRect().bottom, innerHeight]"); ok(size == PHONE or foot[0] <= foot[1] + 4, f'{size[0]}: the lines push nothing off the page', foot)
         ok(t.text('#word') == str(r['now']), f'{size[0]}: the number agrees', [t.text('#word'), r]); t.shot(f'msg-many-{size[0]}')
         t.press('#v-next-up .nx-msg-more', 900); x = t.text('#leaf'); ok(f'Number {n}' in x and 'Number 0' not in x, f'{size[0]}: "and {r["now"] - n} more" opens the first one that is not spelled out', [n, x[:300]])

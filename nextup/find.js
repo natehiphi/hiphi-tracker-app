@@ -91,7 +91,7 @@ export function search(q, opt = {}) {
   if (s.length > 3) notes.forEach((l, id) => { const who = M.legislator(id); if (!who) return; const name = plain(who.name); if (words.every(w => /^(notes?|said|sen|rep|sample)$/.test(w) || name.includes(w))) return;
     l.filter(t => hit(`${t.text} ${t.bill || ''} ${t.bill ? M.nameOf(t.bill) : ''} ${who.name} note notes said`)).forEach(t => out.push({ type: 'note', id, title: t.said, sub: who.name, more: M.noteBy(t) })); });
   M.committees().filter(c => hit(`${c.code} ${c.full} chair committee phone email ${c.chair || ''}`)).forEach(c => out.push({ type: 'committee', id: c.code, title: c.full, sub: [c.chair ? `${c.chair}, chair` : 'Chair not listed yet', c.phone].filter(Boolean).join(', ') }));
-  M.people().filter(p => hit(p + ' team')).forEach(p => { const n = M.mine(p).length; out[plain(p) === s ? 'unshift' : 'push']({ type: 'person', id: p, title: p, sub: `${n ? n + (n > 1 ? ' jobs' : ' job') : 'Nothing'} waiting, leads ${M.working().filter(b => M.isLead(b, p)).length || 'no bills'}` }); });
+  M.people().filter(p => hit(p + ' team')).forEach(p => { const n = M.jobCount(p); out[plain(p) === s ? 'unshift' : 'push']({ type: 'person', id: p, title: p, sub: `${n ? n + (n > 1 ? ' jobs' : ' job') : 'Nothing'} waiting, leads ${M.working().filter(b => M.isLead(b, p)).length || 'no bills'}` }); });
   // A panel under More whose name was typed comes before the many bills that only mention the word.
   APP.under.filter(x => x.may() && hit(x.name + ' ' + x.words)).forEach(x => out[hit(x.name) ? 'unshift' : 'push'](placeRow([x.id, x.name, x.say])));
   PLACES.forEach(p => { if (hit(p[1] + ' ' + p[3]) && !out.some(x => x.type === 'place' && x.id === p[0])) out.push(placeRow(p)); });

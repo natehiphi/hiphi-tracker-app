@@ -5,7 +5,7 @@ import { approves, isAskNote, whenAt, filerOf, isDecision as isDecisionRow, draf
 import { soon } from './soon.js';
 import * as time from './time.js';
 import { holidayOf } from './time.js';
-import { build, cm, together, legislators as legsNow, allCommittees, nameOfId, idOf, personOf, active, reads, seconds, named as namedIn, stands, spaced, seasonOf, keyOf, titled, askTodo, missed, workday, noneFor, spotSay, NONE, AFTER, nudgeAsks, ready, lateForOne, sparesSecond, near } from './build.js';
+import { build, cm, together, legislators as legsNow, allCommittees, nameOfId, idOf, personOf, active, reads, seconds, named as namedIn, stands, spaced, seasonOf, keyOf, titled, askTodo, missed, workday, noneFor, spotSay, NONE, AFTER, nudgeAsks, ready, lateForOne, sparesSecond, near, heldNow } from './build.js';
 import { can, ONE_APPROVAL_HOURS } from './can.js';
 export const toT = time.toT;
 import { store, mine as own, saveMine } from './keep.js';
@@ -129,11 +129,13 @@ export const passed = (l, shown) => l.find(j => j !== shown && shutToday(j));
 export const stillOut = () => openJobs().filter(j => minded(j) && !asking(j) && !/^(check|no)$/.test(j.kind) && (dayOf(j.cap) <= 0 || shutToday(j))).sort(outFirst);
 export const doneToday = () => log.filter(e => e.finish && e.who === me() && dayOf(e.at) === 0);
 export const logOf = () => log;
+/** how many jobs a person has, counted by bill: one line of several is several. The same number wherever it is said (R-440) */
+export const jobCount = p => mine(p).reduce((n, j) => n + 1 + (j.more?.length || 0), 0);
 // ---------- a reminder ----------
 /** late or due today, so worth a word. Did it go in? has no deadline to chase */
 export const dueNow = j => j.kind !== 'check' && !j.done && !j.soon && (j.late || j.behind || isToday(j));
 /** what one message to this person names: the job it was pressed on and everything else of theirs that is late or due today, the one due first first */
-export const toNudge = (j, p) => { const id = idOf(p); return openJobs().filter(x => x.id !== j.id && x.ids.includes(id) && !has(x) && dueNow(x) && dayOf(x.cap) === dayOf(j.cap)).concat(j).sort((a, b) => a.cap - b.cap); };
+export const toNudge = (j, p) => { const id = idOf(p); if (j.kind === 'check') return [j]; return openJobs().filter(x => x.id !== j.id && x.ids.includes(id) && !has(x) && dueNow(x) && dayOf(x.cap) === dayOf(j.cap)).concat(j).sort((a, b) => a.cap - b.cap); };
 /** 'Kris reminded Jaylen, 12:02 PM', or '' when nobody has since the last working day began */
 export const remindedSays = (j, p, them = p) => { const r = j.reminded?.[p]; return r ? `${r.mine ? 'You' : r.by} reminded ${them}, ${dayOf(r.at) ? when(r.at) : clockTime(r.at)}` : ''; };
 export const toneOf = j => { if (!has(j)) return j.ids.length ? 'mate' : 'nobody'; const d = dayOf(due(j).t); return nextUp()[0] === j ? 'now' : d <= 0 ? 'today' : d < 5 ? 'later' : 'far'; };
@@ -295,7 +297,7 @@ const NAMES = /^(Hawai|O.?ahu|Maui|Kaua|Moloka|L.na.i|Medicai?d|Medicare|Alzheim
 const small = s => /^[A-Z][a-z]/.test(s) && !NAMES.test(s) ? s[0].toLowerCase() + s.slice(1) : s, does = s => !s ? '' : /^(?!This|Its|His|Hawaii)[A-Z][a-z]+s\b/.test(s) ? ` The bill ${small(s)}.` : ` ${s}.`, surname = l => l.name.replace(/^(Sen\.|Rep\.) .*/, '$1 ') + l.last;
 /** what the deadline is, for somebody who does not use our names for it */
 const LASTDAY = { triple: 'pass the first of its three committees', lateral: 'reach its final committee', decking: 'pass its committees', crossover: 'pass its first chamber', conference: 'leave conference' };
-const lastDay = (g, many) => { const k = Object.keys(LASTDAY).find(x => String(g.id).includes(x) || g.name.toLowerCase().includes(x)), w = LASTDAY[k]; return ` before ${longDay(g.t)}${w ? `, the last day for ${many ? 'them' : 'it'} to ${many ? w.replace(/\bits\b/g, 'their').replace('final committee', 'final committees').replace('first chamber', 'first chambers') : w}` : ''}`; };
+const lastDay = (g, many) => { const k = Object.keys(LASTDAY).find(x => String(g.id).includes(x) || g.name.toLowerCase().includes(x)), w = LASTDAY[k]; return ` ${dayOf(g.t) === 0 ? `today, ${longDay(g.t).replace(/^[^,]*, /, '')}` : `by ${longDay(g.t)}`}${w ? `, the last day for ${many ? 'them' : 'it'} to ${many ? w.replace(/\bits\b/g, 'their').replace('final committee', 'final committees').replace('first chamber', 'first chambers') : w}` : ''}`; };
 /** the bill by its own name at the Capitol: 'SB 11, relating to wildfire', so the chair knows it without looking the number up */
 const byName = b => { const t = String(b.raw.title || '').trim(), s = titled(b.raw); return !s || s.length > 140 ? b.num : `${b.num}, ${/^relating to/i.test(t) ? 'relating to ' : ''}${small(s)}`; };
 export const lineOf = b => (s => s ? `${b.num}: ${small(s)}` : byName(b))(inShort(b, 160));
@@ -474,13 +476,23 @@ export function wentWithout(n) {
 }
 const gaveUp = missed;
 // Whose step it stopped at, named as the jobs name them, so that whoever reads knows whom to ask without opening people one by one (R-440). Who, never why: no blame.
-const stoppedWith = (b, d, x, st) => { const filer = st === 'approved' && filerOf(d), ids = st === 'review' ? reads(d, x.row, false) : st === 'second_review' ? seconds(d).filter(i => i !== d.submitted_by) : filer && active(filer) ? [filer] : d?.submitted_by && active(d.submitted_by) ? [d.submitted_by] : b.leadIds;
+// Whoever it was given to has it, before whoever sent it or leads the bill: the database's mark, or the practice copy's own (R-440).
+const givenTo = (d, id) => (d && heldNow(d)) || [store.given['next:' + id], store.given[id]].find(g => g && /^(write|fix|file|late)$/.test(g.kind) && active(g.to))?.to || null;
+// Waiting for approval, it waited for everybody the job asked: at the hearing its deadline was past, so whoever looks second too.
+const stoppedWith = (b, d, x, st) => { const id = d?.id || `new-${x.row.id}`, one = i => i && active(i) ? i : null,
+  had = one(givenTo(d, id)) || (st === 'approved' ? one(filerOf(d)) : one(can.begin && store.begun[id]?.by)) || one(d?.submitted_by), ids = st === 'review' ? reads(d, x.row, near(x.row)) : st === 'second_review' ? seconds(d).filter(i => i !== d.submitted_by) : had ? [had] : b.leadIds;
   const l = ids.filter(active).map(i => i === meId() ? 'you' : nameOfId(i)); return l.length ? `, with ${any(l)}` : ''; };
 /** the last week's hearings that began without our testimony, newest first, for the whole team: a miss is said where people look, not only on the bill's page. how: where it had got to, and with whom. mine: I lead the bill, or it was with me */
 export const missedLately = () => { const from = now() - 168, ids = new Set((db.hearings || []).filter(r => r.status !== 'cancelled' && toT(r.scheduled_at) > from && toT(r.scheduled_at) <= now()).map(r => r.bill_id));
   return S.bills.filter(b => ids.has(b.raw.id) && b.stage !== 'stopped').flatMap(b => wentWithout(b.number).filter(x => x.at > from).map(x => { const d = (db.drafts?.[b.raw.id] || []).find(d => !/^(cancelled|filed)$/.test(d.status) && (d.hearing_id === x.row.id || d.committee === x.code)), st = d && ready(d) ? 'approved' : d?.status;
     return { bill: b.number, at: x.at, code: x.code, how: (st === 'review' ? 'waited for approval' : st === 'second_review' ? 'waited for a second look' : st === 'approved' ? 'was approved and not filed' : d?.review_note ? 'was sent back to be fixed' : 'was not sent for approval') + stoppedWith(b, d, x, st),
       mine: isLead(b) || !!d && [d.submitted_by, d.approved_by].includes(meId()) || (st === 'review' && (canApprove() || reads(d, x.row, true).includes(meId()))) || (st === 'second_review' && second()) }; })).sort((a, b) => b.at - a.at); };
+// Approved, its hearing begun, and nobody has said whether it went in. It stays in sight until somebody does, and is never called a miss: nobody knows (R-440).
+// The tracker's own "Did it go in?" job is the question, so a filing that is recorded has none. p: only the rows of a bill they lead or testimony they approved.
+export const notKnown = () => db.noFiledUnread ? [] : S.jobs.filter(j => j.kind === 'check' && !j.done && j.d && j.b.stage !== 'stopped' && !(db.drafts?.[j.b.id] || []).some(d => d.status === 'filed' && d.committee === j.d.committee && (d.hearing_id === j.d.hearing_id || d.id === j.d.id))).map(j => {
+  const ids = j.ids.length ? j.ids : j.had || [], by = j.d.second_approved_by || j.d.approved_by, at = j.d.second_approved_by ? j.d.second_approved_at : j.d.approved_at, name = i => i === meId() ? 'you' : nameOfId(i), approvers = [j.d.approved_by, j.d.second_approved_by].filter(Boolean);
+  return { unknown: true, bill: j.bill, at: j.start, job: { ...j, ids }, how: `Not known if it went in${ids.length ? `, with ${any(ids.map(name))}` : ''}`, approval: by && nameOfId(by) ? `${by === meId() ? 'You' : nameOfId(by)} approved it${at ? ` ${when(toT(at))}` : ''}` : '',
+    about: p => isLead(j.b, p) || approvers.includes(idOf(p)), mine: isLead(j.b) || approvers.includes(meId()) }; }).sort((a, b) => b.at - a.at);
 /** approved, its hearing more than a week gone, and nobody has said whether it went in */
 export const unsaid = n => S.jobs.filter(j => j.old && !j.done && j.bill === n);
 export { spotSay, NONE, AFTER, workday };
