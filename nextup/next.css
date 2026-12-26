@@ -278,3 +278,6 @@
 @media (max-width:999px){#v-next-up .foot br{display:none}}
 #v-next-up .nx-row h2{white-space:normal;line-height:1.05}
 #v-next-up .nx-rows .nx-row :is(h2,h2 button){white-space:normal;text-align:left}
+
+/* the line under the testimony: when it was read, and the two ways on. On a narrow screen the ways go under the time, not beside a word a line */
+.k-asof{flex-wrap:wrap}.k-asof>span{flex:1 0 auto;max-width:100%}

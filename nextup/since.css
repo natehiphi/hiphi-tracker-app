@@ -7,6 +7,7 @@
 .sn-line b,.sn-line span{display:block;overflow-wrap:break-word}
 .sn-line span{color:var(--quiet)}
 .sn-line:hover span{color:var(--ink)}
+.sn-line .nb{font-style:normal;white-space:nowrap}
 .sn-all,.sn-one{padding:6px 0;line-height:20px;font-weight:600;text-decoration:underline;text-underline-offset:5px;text-decoration-thickness:2px;border-radius:var(--s1)}
 .sn-one{display:none;text-align:left}
 .sn-tight .sn{margin-top:var(--s3)}

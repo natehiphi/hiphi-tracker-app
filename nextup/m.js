@@ -8,6 +8,7 @@ import { build, cm, together, legislators as legsNow, allCommittees, nameOfId, i
 import { can, ONE_APPROVAL_HOURS } from './can.js';
 export const toT = time.toT;
 import { store, mine as own, saveMine } from './keep.js';
+import * as words from './words.js';
 const { now, dayOf, date, day, when, left, dayOnly, time: clockTime } = time;
 
 export const POSITION = { null: 'No position yet', 2: 'Strongly support', 1.5: 'Support with changes', 1: 'Support', 0: 'Neutral', '-1': 'Oppose', '-2': 'Strongly oppose', m: 'Monitor' };
@@ -271,12 +272,17 @@ export const mailed = id => { const m = own().mailed[id], j = m && m.kind && S.j
 // ---------- letters ----------
 const SAYS = { null: 'is following', 2: 'strongly supports', 1.5: 'supports, with changes,', 1: 'supports', 0: 'has comments on', '-1': 'opposes', '-2': 'strongly opposes', m: 'is following' };
 export const inWords = b => `${b.num} (${b.name})`;      // the short name as it is written: many are names of programs
-/** the words testimony went in with, where the practice copy has them */
-export const wentIn = p => (can.words && p.draft && store.words[p.draft.id]) || null;
+/** the words testimony went in with. The real tracker has them from the copies (words.js): null until they arrive, and when there are none */
+export const wentIn = p => !can.words || !p.draft ? null : words.on() ? words.filed(p.draft).paragraphs : store.words[p.draft.id] || null;
+/** which copy those words are: 'file' as it was filed, 'approve' as it was approved */
+export const wentAs = p => words.on() && p.draft ? words.filed(p.draft).step : '';
+/** filed a moment ago, and its copy is still on its way */
+export const wentSoon = p => !!p.draft?.filed_at && Date.now() - Date.parse(p.draft.filed_at) < 10 * 60e3;
+export const wentState = p => words.on() && p.draft ? words.filed(p.draft).state : '';
 const close = b => b.position < 0 ? 'Please hold this bill. Thank you for the chance to testify.' : b.position > 0 ? 'Please pass this bill. Thank you for the chance to testify.' : 'Thank you for the chance to comment.';
 export const template = b => [`HIPHI ${SAYS[b.position]} ${inWords(b)}.`, 'Sample paragraph. On the real tracker the words are written here by the person who has the testimony, and they say why it matters.', close(b)];
-/** the words of a letter. Only the practice copy has them here, and there they are plainly a sample; on the real tracker they are in its Google Doc. */
-export const letter = x => { if (!can.words) return null; const j = typeof x === 'string' ? job(x) : x, b = j ? j.b : row(x); return !b ? null : j?.d ? store.words[j.d.id] || store.early[b.id] || template(j.wrote === undefined ? b : Object.create(b, { position: { value: j.wrote } })) : store.early[b.id] || null; };
+/** the practice copy's words, plainly a sample, and changed in here. On the real tracker they are written in the Google Doc and only read here (words.js), so this answers nothing there. */
+export const letter = x => { if (!can.words || !DEMO) return null; const j = typeof x === 'string' ? job(x) : x, b = j ? j.b : row(x); return !b ? null : j?.d ? store.words[j.d.id] || store.early[b.id] || template(j.wrote === undefined ? b : Object.create(b, { position: { value: j.wrote } })) : store.early[b.id] || null; };
 export const starter = b => b.early || template(b);
 /** j: the job the letter belongs to. A bill can have two hearings, and one that has begun is still the letter's own. */
 export const head = (n, j) => { const b = row(n), h = j?.h && S.hearings.find(x => x.rows.some(r => r.id === j.h.id)) || hearingsOf(b.number)[0]; return [['To', h ? stopName(h.by) : place(b)], ['Chair', list(uniq((h ? h.by : b.at).map(c => cm(c).chair).filter(Boolean))) || 'Not listed yet'], ['Hearing', h ? `${date(h.at)}, ${clockTime(h.at)}, ${roomSay(h)}` : 'Not set yet'], ['Position', POSITION[b.position]]]; };
@@ -288,9 +294,14 @@ function wordsChanged(a, b) {
   const run = []; let del = '', ins = ''; const flush = () => { if (del.trim()) run.push(['-', del]); if (ins.trim()) run.push(['+', ins]); else if (ins && !del.trim()) run.push(['=', ins]); del = ins = ''; };
   z.forEach(([q, t]) => { if (q === '=') { flush(); run.push(['=', t]); } else if (q === '-') del += t; else ins += t; }); flush(); return run;
 }
+/** practice copy: are the words, or the side they are for, other than when it was approved? (act.js keeps both.) Nothing kept: nothing is claimed */
+export const stale = j => { const d = DEMO && can.words && j.d, ok = d && (store.read[d.id] || {})[d.second_approved_by || d.approved_by], w = ok && letter(j), t = d && store.sided[d.id]; return !!w && ok.join('\n') !== w.join('\n') || !!t && t.of === (d.second_approved_at || d.approved_at) && t.side !== j.b.position; };
 /** what somebody else changed in a letter since you last read it (practice copy: the words are here) */
 export function changes(j) {
-  if (!can.words || !j.d) return null; const was = (store.read[j.d.id] || {})[meId()], w = letter(j); if (!was || !w || j.by === me() || j.done) return null;
+  if (!can.words || !j.d) return null;
+  if (words.on()) { const e = words.peek(j.d.id); if (!e?.base || !e.v || j.done) return null; const rows = words.compare(e.base.paragraphs, e.v.paragraphs, wordsChanged), n = rows.filter(r => r.p).length; return n ? { n, rows, paras: rows.map(r => r.p), by: 'Somebody', at: now(), ask: null } : null; }      // who changed the Doc is not known
+  // What you sent back before the practice day has no copy: it was the sample, which any words written since are compared with.
+  const was = (store.read[j.d.id] || {})[meId()] || (j.asked?.by === me() && store.words[j.d.id] ? template(j.b) : null), w = letter(j); if (!was || !w || j.by === me() || j.done) return null;
   const paras = Array.from({ length: Math.max(was.length, w.length) }, (_, i) => (was[i] || '') === (w[i] || '') ? null : wordsChanged(was[i] || '', w[i] || '')), n = paras.filter(Boolean).length; return n ? { n, paras, by: j.by, at: j.sent ?? now(), ask: j.asked || null } : null;
 }
 
@@ -388,7 +399,7 @@ export function pastLetters(q) {
   return top < w.length && top * 2 <= w.length ? [] : l.filter(x => x[0] === top).map(x => x[1]);
 }
 /** Where a letter that is used again goes: into the one being written now, or into the bill's next one. Neither: the bill has no letter to come. */
-export const nextLetter = n => { const b = row(n); return !can.words || !b || b.stage !== 'second' || !b.position || b.position === 'm' ? null : jobsFor(b.number).some(j => j.d && j.kind === 'write' && has(j)) ? 'now' : nextStop(b) ? 'early' : null; };
+export const nextLetter = n => { const b = row(n); return !can.words || !DEMO || !b || b.stage !== 'second' || !b.position || b.position === 'm' ? null : jobsFor(b.number).some(j => j.d && j.kind === 'write' && has(j)) ? 'now' : nextStop(b) ? 'early' : null; };
 /** filed, and its hearing is still to come: there is time to put a wrong mark right. Who may: whoever marked it, the bill's leads, an admin (staff6/ui.js mayUnfile says the same) */
 export const filedAhead = b => b.past.filter(p => p.draft.status === 'filed' && p.h && p.h.status !== 'cancelled' && time.toT(p.h.scheduled_at) > now());
 export const canUnfile = (b, p) => filedAhead(b).includes(p) && (!p.draft.filed_by || p.draft.filed_by === meId() || admin() || b.leadIds.includes(meId()));

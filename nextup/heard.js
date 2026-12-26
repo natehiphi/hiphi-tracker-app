@@ -28,8 +28,8 @@ const whoOf = (n, hid, v) => K.whoRow(n, v, p => does('heardname', `${n}|${hid}`
 // A committee can meet twice on a bill, or decide on a later day, and each is a hearing of its own: when this one has nothing, what was filed or is still to do
 // with the same committee is said, with its own day, before anything says there is none.
 const DOING = /^(write|fix|approve|second|file|late|check)$/;
-const filed = (n, p, on) => `<p>Testimony filed by ${p.filer === M.me() ? 'you' : esc(p.filer)}${on}. ${link('past', K.letterKey(n, p), 'Read it')}</p>`;
-const doing = j => `<p>${K.does2(j)}${M.has(j) ? `. <button type="button" class="p-go" ${does('job', j.id)}>Open it</button>` : ''}</p>`;
+const filed = (n, p, on) => `<p>Testimony filed by ${p.filer === M.me() ? 'you' : esc(p.filer)}${on}. ${link('past', K.letterKey(n, p), 'Read it').replace('p-go', 'p-go hd-open')}</p>`;
+const doing = j => `<p>${K.does2(j)}${M.has(j) ? `. <button type="button" class="p-go hd-open" ${does('job', j.id)}>Open it</button>` : ''}</p>`;
 function testimony(h, n) {
   const b = M.bill(n), rows = h.rows.filter(r => r.bill_id === b.raw.id), ids = rows.map(r => r.id), codes = rows.map(r => r.committee), jobs = M.jobsFor(n).filter(j => !j.done && DOING.test(j.kind));
   const own = b.past.find(x => ids.includes(x.h?.id)); if (own) return filed(n, own, '');

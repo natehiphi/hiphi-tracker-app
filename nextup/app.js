@@ -1,12 +1,13 @@
 // The shell: which view is open, the side leaf, the Undo line, the keyboard, and one place where every press is handled.
 // A control says what it does with data-do="verb" (and data-a, data-b). Any screen can add verbs: APP.verbs.nudge = (a, b, el) => {...}
 // Screens put themselves in APP.views (a whole view: { draw, play }) and APP.places (a leaf: arg => ({ title, html, ... })). main.js loads them and boots.
+import * as W from './words.js';
 import * as M from './m.js';
 import * as A from './act.js';
 import { KIT } from './kit.js';
 import { typed } from './keep.js';
 import { modern } from './links.js';
-import { hasPlan, planners } from './can.js';
+import { can, hasPlan, planners } from './can.js';
 const $ = (s, r) => (r || document).querySelector(s), $$ = (s, r) => [...(r || document).querySelectorAll(s)];
 // TABS: the pages reached from the menu, itself or under More. UNDER: which of the menu's five a page belongs to. BACK: where a page opened from nowhere goes back to.
 const TABS = ['next-up', 'week', 'ahead', 'bills', 'legislators', 'committees', 'plan'], UNDER = { bill: 'bills', issue: 'bills', legislator: 'more', legislators: 'more', committees: 'more' }, BACK = { bill: 'bills', issue: 'bills', legislator: 'legislators' };
@@ -131,7 +132,7 @@ APP.close = (now, on) => {
 // A save that takes long says so, and one that gets no answer says what to do: nobody is left pressing a button that does nothing.
 const patient = p => {
   let on = false; const say = (words, o) => { on = true; line(words, { bad: true, stay: true, ...o }); };
-  const a = setTimeout(() => say('Still saving. One moment.'), 6000), b = setTimeout(() => say('The tracker has not answered. Reload the page to see whether it was saved. What you typed is kept.', { reload: true }), 20000);
+  const a = setTimeout(() => say(W.checking ? 'Checking the testimony' : 'Still saving. One moment.'), 6000), b = setTimeout(() => say('The tracker has not answered. Reload the page to see whether it was saved. What you typed is kept.', { reload: true }), 20000);
   return p.finally(() => { clearTimeout(a); clearTimeout(b); if (on) { $('#undo').hidden = true; strip(false); } });
 };
 // Every change runs through here, one at a time. It is saved first; the button that was pressed says so meanwhile. Only then is it shown:
@@ -139,12 +140,13 @@ const patient = p => {
 APP.change = async (fn, how) => {
   how = how || {}; if (acting) return null; if (!M.DEMO && navigator.onLine === false) { APP.trouble({ unsent: true, plain: true }); return null; } acting = true;     // known at once, so nobody waits for it
   const b = how.el || document.activeElement, wait = setTimeout(() => { if (b && b.setAttribute) b.setAttribute('aria-busy', 'true'); }, 120); let e = null;
-  try { e = await patient(M.hold(fn)); } catch (x) { clearTimeout(wait); acting = false; if (b && b.removeAttribute) b.removeAttribute('aria-busy'); M.refresh('own'); APP.trouble(x); return null; }
+  try { e = await patient(M.hold(fn)); } catch (x) { clearTimeout(wait); acting = false; if (b && b.removeAttribute) b.removeAttribute('aria-busy'); M.refresh('own'); APP.trouble(x); if (x.changed) APP.toChange(x.changed); return null; }
   clearTimeout(wait); acting = false; if (b && b.removeAttribute) b.removeAttribute('aria-busy'); if (!e) { M.refresh('own'); return null; }
+  if (can.words && $('#undo.bad:not(.stay)')) $('#undo').hidden = true;      // an earlier refusal is no longer true
   const play = view === 'next-up' && !how.stay && how.moment && APP.views['next-up'].play;
-  if (play) { APP.close(true); playing = true; try { play(how.moment, how.job, () => { M.commit(e); playing = false; return e; }); } finally { playing = false; } if (e.more || phone.matches && !APP.views[view].resting()) APP.undoLine(e); }      // more: not all of it was done, which the card alone does not say
+  if (play) { APP.close(true); playing = true; try { play(how.moment, how.job, () => { M.commit(e); playing = false; return e; }); } finally { playing = false; } if (e.more || e.unread || phone.matches && !APP.views[view].resting()) APP.undoLine(e); }      // more: not all of it was done, which the card alone does not say
   else { M.commit(e); if (!e.quiet || how.tell) APP.undoLine(e); }
-  APP.rest(how.moment ? 700 : 250); if (e.say) APP.say(e.say); return e;
+  APP.rest(how.moment ? 700 : 250); if (e.say) APP.say(e.unread || e.say); return e;
 };
 /** What went wrong, in words, in the place where a change is told. Nothing was changed: the page has already gone back to what is saved. */
 APP.trouble = x => {
@@ -156,6 +158,16 @@ APP.trouble = x => {
   if (lost && !off && APP.again) { line('The connection broke. Looking up what was saved.', { bad: true, stay: true }); APP.again().then(ok => line(ok ? 'The connection broke for a moment. The page now shows what was saved, so look before you do it again.' : 'The tracker is not answering. Reload the page to see whether it was saved.', { bad: true, stay: !ok, reload: !ok })); return; }
   line(x?.unsent ? 'You are offline. It was not saved. Try again when you are back.' : off ? 'You went offline before the tracker answered. When you are back, the page shows what was saved.' : x?.plain ? x.message : out ? 'You have been signed out. Reload the page and sign in: what you typed is kept.' : 'That did not go through. Try again.', { bad: true });
 };
+// After a refusal, and after Show changes: the first changed paragraph is brought into view. On a laptop the testimony scrolls inside its own box, on a phone the page scrolls.
+APP.toChange = id => setTimeout(() => {
+  const j = M.anyJob(id), d = j && M.changes(j), w = d && $(stack.length ? '#leaf .paper .words' : '#v-next-up .open .paper .words'); if (!w) return;
+  const k = d.rows ? d.rows.findIndex(r => r.p) : -1, all = $$(':scope > p', w), p = $(':scope > p.k-new', w) || all[d.rows?.slice(k).find(r => r.i != null)?.i ?? all.length - 1]; if (!p) return;
+  const at = p.getBoundingClientRect(), box = w.getBoundingClientRect(), by = Math.max(-w.scrollTop, Math.min(at.top - box.top - 24, w.scrollHeight - w.clientHeight - w.scrollTop)), behavior = calm.matches ? 'auto' : 'smooth';
+  let page = w.parentElement; while (page && !(page.scrollHeight > page.clientHeight + 1 && /auto|scroll/.test(getComputedStyle(page).overflowY))) page = page.parentElement;
+  w.scrollBy({ top: by, behavior });
+  if (!page) return; const v = page.getBoundingClientRect(), top = at.top - by, low = Math.min(v.bottom, innerHeight);
+  if (top < v.top + 8 || top + at.height > low - 96) page.scrollBy({ top: top - v.top - Math.max(8, Math.min(v.height * .2, low - v.top - at.height - 96)), behavior });
+}, 60);
 // The strip takes its height from the page, so the page fits its words again.
 const strip = on => { const el = $('#undo'), was = el.classList.contains('stay'); el.classList.toggle('stay', on); if (was !== on) dispatchEvent(new Event('resize')); };
 const line = (say, o) => {
@@ -172,7 +184,7 @@ APP.stale = (what, since) => { if (what) { old = true; line(since ? `${what} Thi
 // A panel can end in buttons that stay in sight: on the phone the line about what was just done stands above them.
 APP.room = () => { const f = $('#leaf:not([hidden]) .p-foot'); document.body.style.setProperty('--pf', `${f ? f.offsetHeight : 0}px`); };
 // While new bills are sorted on a phone, the panel itself says what was done and takes it back: a message at the foot would lie on the next answer.
-APP.undoLine = e => e.sorted && phone.matches && APP.toSort && stack.length && stack[stack.length - 1][0] === 'sort' ? APP.say(e.say) : line(`${e.say}${/^(ask|vote|file|late)$/.test(e.kind) ? '. The team can see it' : ''}`, { undo: M.canUndo(e) ? e.n : 0 });
+APP.undoLine = e => e.sorted && phone.matches && APP.toSort && stack.length && stack[stack.length - 1][0] === 'sort' ? APP.say(e.say) : line(e.unread || `${e.say}${/^(ask|vote|file|late)$/.test(e.kind) ? '. The team can see it' : ''}`, { undo: M.canUndo(e) ? e.n : 0 });
 APP.undo = async n => {
   const l = M.logOf(), e = n ? l.find(x => x.n === +n) : l.filter(M.canUndo).pop(); if (acting) return; $('#undo').hidden = true; if (!e) return; if (!M.canUndo(e)) return APP.trouble({ plain: true, message: 'Too late to take that back here.' });
   acting = true; try { await patient(M.hold(e.back)); } catch (x) { acting = false; M.refresh('own'); APP.trouble(x); return; } acting = false; const done = () => { M.forget(e); M.commit(null); playing = false; return e; };
@@ -204,7 +216,7 @@ Object.assign(verbs, {
   unlead: (n, who) => APP.change(() => A.unlead(n, who || M.me()), { stay: true }),
   follow: n => APP.change(() => A.follow(n, !M.follows(M.bill(n))), { stay: true }),
   position: (n, p) => APP.change(() => A.position(n, p === 'm' ? 'm' : +p), { stay: true }),
-  changes: n => { KIT.shown.has(n) ? KIT.shown.delete(n) : KIT.shown.add(n); APP.draw(); if (stack.length) drawLeaf(false); const b = $$('[data-do=changes]').filter(x => x.getClientRects().length).pop(); if (b) b.focus({ preventScroll: true }); },
+  changes: n => { if (KIT.shown.has(n)) KIT.shown.delete(n); else { KIT.shown.add(n); const e = W.peek(M.anyJob(n)?.d?.id); if (e) e.unsaid = false; } APP.draw(); if (stack.length) drawLeaf(false); const b = $$('[data-do=changes]').filter(x => x.getClientRects().length).pop(); if (b) b.focus({ preventScroll: true }); if (KIT.shown.has(n)) APP.toChange(n); },
   // Gmail opens by itself: the main button is a link. Here the job only remembers to ask whether it was sent.
   mailed: (id, leg) => { const j = M.job(id), box = $(`#leaf:not([hidden]) [data-draft="mail:${CSS.escape(id)}"]`), text = box ? box.value : ''; if (j && M.tooLong(j, leg, text)) { clip(text || M.mail(j, leg).join('\n\n')); APP.tell('The message is copied. Paste it into the email'); } claim(id); A.mailed(id); },
   unsent: id => { A.mailed(id, false); const b = $$('[data-do=mailed]').filter(x => x.getClientRects().length).pop(); if (b) b.focus({ preventScroll: true }); },

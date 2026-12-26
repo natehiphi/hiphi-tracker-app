@@ -120,7 +120,10 @@ jobs:
         run: python3 tests/errlog.py
       - name: "A bill link and a returner's Home ask the database one question at time zero, with today's reads as the fallback (R-357 Part 6)"
         if: ${{ !cancelled() && matrix.shard == 2 }}
-        run: python3 tests/page_answer.py http://localhost:8832/
+        # It fails now and then online and never here (25 Dec), and the log needs a sign-in: the lines that failed are written on the run itself. It still fails as before.
+        run: |
+          set -o pipefail
+          python3 -u tests/page_answer.py http://localhost:8832/ 2>&1 | tee /tmp/page_answer.txt || { (grep '^FAIL' /tmp/page_answer.txt || tail -n 1 /tmp/page_answer.txt) | sed 's/%/%25/g; s/^/::error::/'; exit 1; }
       - name: A stop asked for by number, from any browser (D1-3, R-180)
         if: ${{ !cancelled() && matrix.shard == 3 }}
         run: python3 tests/stop_number.py
