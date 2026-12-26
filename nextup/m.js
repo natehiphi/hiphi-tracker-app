@@ -448,6 +448,10 @@ const closeBy = j => `the Capitol’s deadline ${!lateForOne(j.d) ? 'was close w
 export const oneSays = j => j && j.one && j.d && !j.done && /^(file|late)$/.test(j.kind) ? `One approval is enough, because ${closeBy(j)}` : '';
 /** the first testimony on a bill needs a second look after this approval (migration 212): said before the press, or two that look alike go different ways and nobody knows why (R-440) */
 export const lookedAfter = j => { if (j.kind !== 'approve' || !j.d || (db.drafts?.[j.b.id] || []).some(x => x.id !== j.d.id && sparesSecond(x))) return ''; if (askerOf(j.d) === meId()) return 'You asked for a change, so your approval finishes it'; if (lateForOne(j.d) && j.d.submitted_by !== meId()) return `The first testimony on this bill. Your approval is enough, because ${closeBy(j)}`; const l = seconds({ ...j.d, status: 'second_review', approved_by: meId() }).filter(x => !isAway(x)).map(nameOfId).filter(p => p && p !== me() && p !== nameOfId(j.d.submitted_by)); return l.length ? `The first testimony on this bill: ${list(l, 'or')} looks at it after you` : ''; };
+/** who could give the second look, when one is still needed and every one of them is away (ids); else nobody */
+export const secondAway = j => { if (!can.away || !j.d || j.done || !/^(approve|second)$/.test(j.kind)) return [];
+  if (j.kind === 'approve' && ((db.drafts?.[j.b.id] || []).some(x => x.id !== j.d.id && sparesSecond(x)) || askerOf(j.d) === meId() || lateForOne(j.d))) return [];
+  const l = seconds({ ...j.d, status: 'second_review', approved_by: j.kind === 'second' ? j.d.approved_by : has(j) ? meId() : j.ids[0] }).filter(x => x !== j.d.submitted_by); return l.length && l.every(isAway) ? l : []; };
 export { holidayOf };
 /** our own time where it moved off a weekend or a holiday: 'Friday, because Monday is a holiday'. And where it had passed already when the hearing was posted: that nobody is late. */
 export const movedSays = j => { const full = t => longDay(t).split(',')[0];

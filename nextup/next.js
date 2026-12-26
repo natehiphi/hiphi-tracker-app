@@ -76,7 +76,7 @@ function letter(j) {
 const about = j => !can.words ? (w => w ? `They get your words ${w} at once` : 'They see your words with the testimony')(j ? how(j.by, 'changes_requested') : 'on Slack') : panel.para == null ? `About the whole testimony${(M.DEMO ? M.letter(j) : W.peek(j.d?.id)?.v) ? '. Press a paragraph to point at it.' : ''}` : `About paragraph ${panel.para + 1}`;
 function acts(j, alone) {
   const k = M.kind(j), small = panel && panel.kind, by = j.by === M.me() ? 'yourself' : esc(j.by);
-  if (small === 'give') return `<div class="choose"><b>Give it to</b>${KIT.people('give', j.id, M.me())}<div class="soft">${A.canLetGo(j) ? `<button type="button" ${does('nx-letgo', j.id)}>${M.isLead(j.b) ? 'Leave it to whoever opens it first' : `Give it back to ${esc(M.list(j.b.leads))}`}</button>` : ''}<button type="button" data-do="nx-cancel">Cancel</button></div></div>`;
+  if (small === 'give') return `<div class="choose"><b>Give it to</b>${KIT.people('give', j.id, M.me(), AWAY.tileSay)}<div class="soft">${A.canLetGo(j) ? `<button type="button" ${does('nx-letgo', j.id)}>${M.isLead(j.b) ? 'Leave it to whoever opens it first' : `Give it back to ${esc(M.list(j.b.leads))}`}</button>` : ''}<button type="button" data-do="nx-cancel">Cancel</button></div></div>`;
   if (j.kind === 'write' && j.h && KIT.mayNone(j.bill) && KIT.noT.open === `${j.bill}|${j.h.id}`) return KIT.noForm(j.bill, j.h.id);
   if (small === 'change') return `<div class="choose"><label for="nx-words"><b>What should change?</b></label><textarea id="nx-words" rows="3" maxlength="600" aria-describedby="nx-about">${esc(panel.text)}</textarea>
     <p class="about" id="nx-about">${about(j)}</p>
@@ -84,7 +84,7 @@ function acts(j, alone) {
   // Said only when it is so: somebody else can begin this one too.
   const too = M.others(j), from = typeof j.gave === 'string' && j.gave !== M.me() ? `${j.gave} gave it to you` : j.held != null && M.has(j) && (!M.isLead(j.b) || j.b.leads.length > 1) && j.d?.submitted_by !== M.meId() ? `It has been with you since ${M.when(j.held)}` : '', shared = too.length || from ? `<p class="nx-shared">${esc([from, too.length ? `${M.any(too)} can do it too${j.any && M.can.begin && A.holds(j) && !/^(approve|second)$/.test(j.kind) ? '. Whoever opens it first has it' : ''}` : ''].filter(Boolean).join('. '))}</p>` : '', give = A.canGive(j), l = [j.kind === 'write' && j.h && KIT.mayNone(j.bill) ? `<button type="button" ${does('nt-open', j.bill, j.h.id)}>No testimony this time</button>` : '', give ? `<button type="button" ${does('nx-give', j.id)}>${M.asking(j) || A.holds(j) ? 'Give to someone' : 'Hand over the bill'}</button>` : '', alone ? '' : `<button type="button" ${does('notnow', j.id)}>Not now</button>`].join(''), soft = `${l ? `<div class="soft">${l}</div>` : ''}${shared}`;
   if (j.kind === 'position') return `<div class="choose">${KIT.positions('position', j.bill, true)}</div>${soft}`;
-  if (j.kind === 'assign') return `<div class="choose">${KIT.people('assign', j.id, null, p => KIT.few(M.working().filter(b => M.isLead(b, p)).length, 'bill'))}</div>${soft}`;
+  if (j.kind === 'assign') return `<div class="choose">${KIT.people('assign', j.id, null, p => AWAY.tileSay(p, true) || KIT.few(M.working().filter(b => M.isLead(b, p)).length, 'bill'))}</div>${soft}`;
   if (M.asking(j) && M.mailed(j.id)) return KIT.sent(j);
   const second = j.kind === 'check' ? `<button type="button" class="btn second" ${does('notfiled', j.id)}>${esc(k.second)}</button>` : j.nodoc || (M.asking(j) && !M.chairsTo(j.b).length) || (k.out === 'letter' && !M.DEMO && !j.doc) ? '' : k.out ? `<button type="button" class="btn second" ${does('finish', j.id)}>${esc(k.second)}${line('tick')}</button>` : `<button type="button" class="btn second" ${does('nx-change', j.id)}>${esc(k.second)}</button>`;
   // The letter argues for a side we have left: it is opened first, and the step that sends it on is a quiet one.
@@ -118,12 +118,12 @@ function mates(cls, room) {
 }
 
 // ---------- just approved: what happened, who has it now, and the next one when you ask for it ----------
-const nextSay = j => !j ? '' : j.done ? `${j.ids.length ? esc(M.who(j)) : 'Somebody'} filed it` : j.kind === 'second' ? `${esc(M.who(j))} takes a second look next` : `${M.has(j) ? 'You file' : `${esc(M.who(j) || 'Somebody')} files`} it next`;
-function after(e) { const j = M.anyJob(e.job); return e.kind === 'file' || e.kind === 'late' ? 'The team can see it' : (e.kind === 'approve' || e.kind === 'second') && j && !j.done ? nextSay(j) + (w => w ? `. ${w}` : '')(M.oneSays(j)) : ''; }
+const nextSay = j => !j ? '' : j.done ? `${j.ids.length ? esc(M.who(j)) : 'Somebody'} filed it` : j.kind === 'second' ? M.secondAway(j).length ? 'It waits for a second look' : `${esc(M.who(j))} takes a second look next` : `${M.has(j) ? 'You file' : `${esc(M.who(j) || 'Somebody')} files`} it next`;
+function after(e) { const j = M.anyJob(e.job); return e.kind === 'file' || e.kind === 'late' ? 'The team can see it' : (e.kind === 'approve' || e.kind === 'second') && j && !j.done ? nextSay(j) + (w => w ? `. ${w}` : '')(M.oneSays(j) || AWAY.secondSay(j, true)) : ''; }
 // The letter stays where it is. The way on lies just under where Approve was: near the hand, but not where a second press of Approve would land.
 function resting(h, next) {
   const j = M.anyJob(h.e.job);
-  return `<article class="fld job open done nx-held" data-k="job:${j.id}"><div class="g"></div><div class="in"><div class="head"><h1 class="d" tabindex="-1">${esc(h.e.done)}</h1><p class="name" data-name><button type="button" ${does('leaf', 'bill', j.bill)}>${whole(esc(M.bill(j.bill).name))}, <span class="nb"><b>${esc(j.bill)}</b>${line('next', 24, 3)}</span></button></p></div><div class="doing"><div class="time"><div class="pic">${KIT.tick(100)}</div><div class="say"><b>${nextSay(j)}</b>${(w => w ? `<span class="nx-note">${esc(w)}</span>` : '')(M.oneSays(j))}</div></div><div class="acts"><i></i><button type="button" class="btn main" data-do="nx-next">Next: ${esc(M.lowTitle(next))}, ${keep(esc(next.bill))}${line('next', 28)}</button></div>${M.canUndo(h.e) ? `<div class="soft"><button type="button" ${does('undo', h.e.n)}>Undo</button></div>` : ''}</div>${paper(j)}</div></article>`;
+  return `<article class="fld job open done nx-held" data-k="job:${j.id}"><div class="g"></div><div class="in"><div class="head"><h1 class="d" tabindex="-1">${esc(h.e.done)}</h1><p class="name" data-name><button type="button" ${does('leaf', 'bill', j.bill)}>${whole(esc(M.bill(j.bill).name))}, <span class="nb"><b>${esc(j.bill)}</b>${line('next', 24, 3)}</span></button></p></div><div class="doing"><div class="time"><div class="pic">${KIT.tick(100)}</div><div class="say"><b>${nextSay(j)}</b>${(w => w ? `<span class="nx-note">${esc(w)}</span>` : '')(M.oneSays(j) || AWAY.secondSay(j, true))}</div></div><div class="acts"><i></i><button type="button" class="btn main" data-do="nx-next">Next: ${esc(M.lowTitle(next))}, ${keep(esc(next.bill))}${line('next', 28)}</button></div>${M.canUndo(h.e) ? `<div class="soft"><button type="button" ${does('undo', h.e.n)}>Undo</button></div>` : ''}</div>${paper(j)}</div></article>`;
 }
 
 // ---------- nothing left to do ----------
@@ -134,7 +134,7 @@ function sun() {
   return `<div class="dawn" aria-hidden="true"><svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="50"/><path class="marks" d="${t}"/><path class="hands" pathLength="1" d="M${at(10.35, 16)}L50 50L${at(1.35, 33)}"/></svg></div>`;
 }
 // Whoever may finish it can do so from here, and need not find the same button on the bill (R-440: the second lead of a bill nudged the first, who came an hour after the deadline).
-const takes = j => M.canTake(j) && !M.adminJob(j) && !(panel && panel.id === j.id) ? `<div class="soft"><button type="button" ${does('takeover', j.id)}>Do it yourself</button></div>` : '';
+const takes = j => M.canTake(j) && !M.adminJob(j) && !(panel && panel.id === j.id) ? AWAY.backSay() || `<div class="soft"><button type="button" ${does('takeover', j.id)}>Do it yourself</button></div>` : '';
 // Handed on with the time nearly out is not done. Until it is filed the page says who has it and how long is left, in their gold.
 function out(j) {
   const does2 = { approve: 'approves it', second: 'takes a second look', file: 'files it', late: 'files it', fix: 'fixes it' }[j.kind] || 'has it';

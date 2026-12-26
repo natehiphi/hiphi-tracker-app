@@ -203,4 +203,8 @@ main{display:grid;grid-template-rows:minmax(0,1fr);min-height:0}
 @media (min-width:1000px){#v-next-up .open:has(.head .nx-for):has(.nx-mates) .doing{padding-top:52px}}
 #v-next-up .nx-awaynotes{order:0;overflow-y:auto;flex:0 1 auto;min-height:0;max-height:55%}
 #v-next-up .nx-awaynotes:empty{display:none}
+/* a long list on return: the list scrolls, so that the heading and its OK stay in sight */
+@media (min-width:1000px){#v-next-up .nx-awaynotes:has(ul){display:flex;flex-direction:column;max-height:100%}#v-next-up .nx-awaynote:has(>ul){min-height:0}#v-next-up .nx-awaynote>ul{min-height:0;overflow-y:auto}#v-next-up .nx-awaynote>:not(ul){flex:none}}
+/* a name to choose whose owner is away: the words take the lines they need */
+.man>span:has(.nx-gone){white-space:normal;line-height:18px}
 @media (max-width:999px){#v-next-up .nx-awaynotes{max-height:none;padding:0 20px;flex:none}}

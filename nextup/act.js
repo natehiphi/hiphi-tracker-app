@@ -5,7 +5,7 @@ import { S as db, DB, DEMO, SESSION_YEAR, isLiveBill, heldFor } from '../staff6/
 import { isDecision } from '../staff6/model.js';
 import * as M from './m.js';
 import { can } from './can.js';
-import { noted, claim, lapsed } from './away.js';
+import { noted, handed, onBill, claim, lapsed, isAway } from './away.js';
 import { ROW, POS, nameOfId, idOf, stands, missedTitle, heldNow, HELD, workingDay, nudgeVerbs } from './build.js';
 import { now, dayOf, date, dayT, ymd, toT, toMs } from './time.js';
 import { store, saveStore, mine as own, saveMine } from './keep.js';
@@ -178,7 +178,7 @@ export async function fileNext(id, who) { if (!can.fileNext) return null; const 
 export const canGive = j => j.kind !== 'no' && (holds(j) || M.asking(j) || j.kind === 'position' || (j.kind === 'write' && !j.d?.submitted_by));
 /** A teammate's job, done by you: it is yours now. For an ask, and testimony with no Google Doc yet, the real tracker has no place to say so: it stands in both your lists, and the line says that. */
 export async function take(id) {
-  const j = job(id), was = M.holder(j); if (!M.canTake(j)) stop(`${j.bill}: this one cannot be taken over.`); const e = { job: id, bill: j.bill, kind: 'take', on: `d:${j.d?.id || id}` };
+  const j = job(id), was = M.holder(j); if (!M.canTake(j)) stop(`${j.bill}: this one cannot be taken over.`); if (isAway(meId())) stop(`${j.bill}: to do it yourself, press “I am back” first. Nothing was changed.`); const e = { job: id, bill: j.bill, kind: 'take', on: `d:${j.d?.id || id}` };
   // The admin's: the whole bill, and whoever takes it leads it. Testimony the admin sent themself would still come back to them, and what they had opened or were given stays with them: then that job is taken on as well.
   if (M.adminJob(j)) { const l = await lead(j.bill, M.me(), true), sent = j.d?.submitted_by && j.ids.includes(j.d.submitted_by) && /^(fix|file|late)$/.test(j.kind), o = own(), theirs = holds(j) && hadBy(j) && hadBy(j) !== meId(); let g = null; if ((sent || theirs) && holds(j)) try { g = await give(id, M.me()); } catch (x) { await l.back().catch(() => {}); throw x; }
     if (sent && !g) { (o.cover = o.cover || {})[id] = j.kind; saveMine(); }
@@ -195,7 +195,8 @@ export async function letGo(id) {
   if (!DEMO) return Object.assign(e, { back: await handOn(j, null) });
   const g = store.given[id] || null, b = store.begun[id] || null; delete store.given[id]; delete store.begun[id]; saveStore(); return Object.assign(e, { back: async () => { if (g) store.given[id] = g; if (b) store.begun[id] = b; saveStore(); } });
 }
-export async function give(id, who) {
+export async function give(id, who) { const j = job(id); return handed(j, await handOver(id, who), idOf(who)); }      // for somebody away: written down for their return
+async function handOver(id, who) {
   const j = job(id), to = idOf(who), e = { finish: true, job: id, bill: j.bill, kind: 'give', on: `d:${j.d?.id || id}`, done: `Given to ${who}`, say: `${j.bill} given to ${who}` };
   if (holds(j) && !DEMO) { const back = await handOn(j, to); return Object.assign(e, { say: `${e.say}. ${who === M.me() ? 'It is in your Next Up' : `${who} has not been told`}`, back }); }
   if (can.give && DEMO) { const was = store.given[id] || null, had = store.begun[id] || null; store.given[id] = { kind: j.kind, to, by: meId() }; delete store.begun[id]; saveStore(); return Object.assign(e, { say: `${e.say}. ${who === M.me() ? 'It is in your Next Up' : `${who} has not been told`}`, back: async () => { if (was) store.given[id] = was; else delete store.given[id]; if (had) store.begun[id] = had; saveStore(); } }); }
@@ -230,13 +231,15 @@ const mayLead = b => { if (!M.mayLead(b)) stop(`${b.number}: only ${M.covers().j
 /** instead: whoever leads it now hands it over ('me': only the person here does). Otherwise, where several can lead, they lead it together. */
 export async function lead(n, who, instead) {
   mayLead(M.bill(n)); const b = M.bill(n), id = idOf(who || M.me()), was = (await leadsNow(b)).slice(), you = id === meId(), stay = !can.leads || instead === true ? [] : was.filter(x => x !== id && (instead !== 'me' || x !== meId())), l = stay.concat(id), off = was.filter(x => !l.includes(x)), f = db.follows.has(b.id);
+  const ours = [...b.leadIds], had = M.jobsFor(n);
   if (DEMO) setLeadsHere(b, l); else await putLeads(b, l);
-  return { bill: n, led: true, leads: l, off: off.map(nameOfId), on: `l:${b.id}`, say: `${you ? 'You lead' : `${who} leads`} ${n}${off.length ? `, not ${M.list(off.map(nameOfId))}` : stay.length ? ' too' : ''}`, gone: DEMO || you ? null : already(who), back: DEMO ? async () => { setLeadsHere(b, was); if (f) db.follows.add(b.id); } : () => leadsBack(b, l, was) };
+  return onBill(n, ours, had, { bill: n, led: true, leads: l, off: off.map(nameOfId), on: `l:${b.id}`, say: `${you ? 'You lead' : `${who} leads`} ${n}${off.length ? `, not ${M.list(off.map(nameOfId))}` : stay.length ? ' too' : ''}`, gone: DEMO || you ? null : already(who), back: DEMO ? async () => { setLeadsHere(b, was); if (f) db.follows.add(b.id); } : () => leadsBack(b, l, was) }, { kind: 'lead', to: l });
 }
 export async function unlead(n, who) {
   mayLead(M.bill(n)); const b = M.bill(n), id = idOf(who || M.me()), was = (await leadsNow(b)).slice(), you = id === meId(), rest = was.filter(x => x !== id), say = `${you ? 'You no longer lead' : `${who} no longer leads`} ${n}`;
+  const ours = [...b.leadIds], had = M.jobsFor(n);
   if (DEMO) setLeadsHere(b, rest); else await putLeads(b, rest);
-  return { bill: n, led: true, on: `l:${b.id}`, say: rest.length ? say : `${say}. It has no lead now`, gone: DEMO || you ? null : already(who), back: DEMO ? async () => setLeadsHere(b, was) : () => leadsBack(b, rest, was) };
+  return onBill(n, ours, had, { bill: n, led: true, on: `l:${b.id}`, say: rest.length ? say : `${say}. It has no lead now`, gone: DEMO || you ? null : already(who), back: DEMO ? async () => setLeadsHere(b, was) : () => leadsBack(b, rest, was) }, { kind: 'lead', to: rest });
 }
 export async function follow(n, on) { const b = M.bill(n), set = async v => { await DB.follow(b.id, v); const l = db.followersBy[b.id] = (db.followersBy[b.id] || []).filter(x => x !== meId()); if (v) l.push(meId()); saveStore(); }; await set(on); return { bill: n, on: `f:${b.id}`, say: on ? `You follow ${n}` : `You no longer follow ${n}`, back: () => set(!on) }; }
 /** A word to whoever has it: a message on the bill that names them, which reaches them the way they chose. */
@@ -277,8 +280,8 @@ async function field(n, patch, say, waits) {
 }
 const says = v => M.POSITION[v == null ? null : POS[v]];
 export async function position(n, p) {
-  const b = M.bill(n), was = b.position, e = await field(n, { position: p == null ? null : ROW[p] }, `${n} is now “${M.POSITION[p]}”`, { theirs: says, held: `“${M.POSITION[p]}” waits for an admin to say yes` }), wrote = []; if (!e.held && can.words && DEMO) M.jobsFor(n).filter(j => j.d && !j.ready && !(j.d.id in store.wrote) && was != null).forEach(j => { store.wrote[j.d.id] = was; wrote.push(j.d.id); }); Object.keys(store.wrote).forEach(k => { if (store.wrote[k] === p && (db.drafts[b.id] || []).some(d => d.id === k)) delete store.wrote[k]; }); saveStore();
-  if (e.back) { const back = e.back; e.back = async () => { await back(); wrote.forEach(k => delete store.wrote[k]); saveStore(); }; } return Object.assign(e, { chose: true });
+  const b = M.bill(n), ours = [...b.leadIds], had = M.jobsFor(n), was = b.position, e = await field(n, { position: p == null ? null : ROW[p] }, `${n} is now “${M.POSITION[p]}”`, { theirs: says, held: `“${M.POSITION[p]}” waits for an admin to say yes` }), wrote = []; if (!e.held && can.words && DEMO) M.jobsFor(n).filter(j => j.d && !j.ready && !(j.d.id in store.wrote) && was != null).forEach(j => { store.wrote[j.d.id] = was; wrote.push(j.d.id); }); Object.keys(store.wrote).forEach(k => { if (store.wrote[k] === p && (db.drafts[b.id] || []).some(d => d.id === k)) delete store.wrote[k]; }); saveStore();
+  if (e.back) { const back = e.back; e.back = async () => { await back(); wrote.forEach(k => delete store.wrote[k]); saveStore(); }; } Object.assign(e, { chose: true }); return e.held ? e : onBill(n, ours, had, e, { kind: 'position', side: p == null ? '' : M.POSITION[p] });
 }
 export const rename = (n, name) => field(n, { nickname: name || null }, `${n} is now “${name}”`, { theirs: v => v || 'no short name', held: `the name “${name}” waits for an admin to say yes` });
 

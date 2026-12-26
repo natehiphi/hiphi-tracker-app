@@ -1,5 +1,5 @@
 # The practice weeks in the browser (R-440): the week starts, moves on, keeps what people did; the plain practice copy is as it was; two people on one shared record.
-#   python3 tests/nextup_weeks.py [--only=week,mates,shared,newbills,away,rules,pairs,nobody]        the parts can run side by side. It starts its own server (tools/practice_share.mjs) on a free port. The data itself: node tests/nextup_weeks_test.mjs
+#   python3 tests/nextup_weeks.py [--only=week,mates,shared,newbills,away,rules,pairs,nobody,later]        the parts can run side by side. It starts its own server (tools/practice_share.mjs) on a free port. The data itself: node tests/nextup_weeks_test.mjs
 # It covers nextup-weeks.html, nextup/weeks.js, nextup/world.js, nextup/mates.js, nextup/surprises.js, nextup/away.js, nextup/awayui.js, nextup/weeks.css and demo/weeks.json (tools/tests_for.mjs reads this line).
 import json, os, socket, subprocess, sys, tempfile, time, urllib.request
 from playwright.sync_api import sync_playwright
@@ -194,11 +194,67 @@ def nobody(b):
     post('practice/t11/new', {'week': '2026-02-09'}); go(a, 'nextup-weeks.html?shared=t11&as=LR'); j = send(a)
     out_form(a, 'Nate', ''); out_press(a, 'Nate'); a.keyboard.press('Escape'); a.wait_for_timeout(600); out_form(a, 'Kris', ''); say = a.inner_text('#leaf .nx-awaypre'); ok('1 approval waits for Kris, nobody here has it.' in say, 'the form says what stays because nobody here can take it', say)
     out_press(a, 'Kris'); box = a.inner_text('#leaf .nx-awaybox'); ok('1 approval waits for Kris, nobody here has it' in box and 'Nothing of theirs' not in box, 'and Kris’s page does not say that nothing is waiting', box)
+# a third review (26 Dec): what is told on return, "Do it yourself" while away, the second look with both away, the names, one notice, and a button under the band
+def later(b):
+    def act(pg, code): pg.evaluate("async () => { const A = await import('/nextup/act.js'), M = window.__nextup.M, APP = window.__nextup.APP; await APP.change(() => " + code + ", { stay: true }); }"); pg.wait_for_timeout(2500)
+    def top(pg, n, kind): pg.evaluate("([n, k]) => window.__nextup.APP.go('next-up', window.__nextup.M.state().jobs.find(j => !j.done && j.bill === n && j.kind === k).id)", [n, kind]); pg.wait_for_timeout(900); return pg.inner_text('#v-next-up .job.open')
+    def leaf(pg, *a): pg.keyboard.press('Escape'); pg.wait_for_timeout(500); pg.evaluate("a => window.__nextup.APP.leaf(...a)", list(a)); pg.wait_for_timeout(900); return pg.inner_text('#leaf')
+    def billpage(pg, n): pg.evaluate("n => window.__nextup.APP.open('bill', n)", n); pg.wait_for_timeout(1200); return pg.inner_text('#page')
+    def away_say(pg, who, to): leaf(pg, 'person', who); pg.click(f'#leaf button:has-text("{who} is out")', timeout=4000); pg.wait_for_timeout(400); pg.select_option('#away-to', to); pg.select_option('#away-until', index=2); pg.wait_for_timeout(300); out_press(pg, who); pg.keyboard.press('Escape'); pg.wait_for_timeout(2500)
+    def backnote(pg): pg.keyboard.press('Escape'); pg.wait_for_timeout(500); pg.evaluate("window.__nextup.APP.go('next-up')"); pg.wait_for_timeout(600); pg.click('#v-next-up button:has-text("I am back")'); pg.wait_for_timeout(1500); return pg.inner_text('#v-next-up .nx-awaynotes')
+    def undo(pg): pg.locator('#undo button:has-text("Undo"), #v-next-up .past button:has-text("Undo")').first.click(); pg.wait_for_timeout(2500)
+    # somebody with no job and no bill of theirs: the band lay over the button
+    for w, h in ((1280, 800), (390, 780)):
+        post(f'practice/u{w}/new', {'week': '2026-02-09'}); x = page(b); x.set_viewport_size({'width': w, 'height': h}); go(x, f'nextup-weeks.html?shared=u{w}&as=LR'); leaf(x, 'person', 'Jess')
+        try: x.click('#leaf button:has-text("Jess is out")', timeout=4000); x.wait_for_timeout(500); got = x.locator('#leaf #away-to').count() == 1
+        except Exception as e: got = str(e)[-300:]
+        ok(got is True, f'{w}: "Jess is out" can be pressed with a real click', got); x.screenshot(path=f'{SHOTS}/jess-{w}.png') if SHOTS else None; x.context.close()
+    post('practice/u1/new', {'week': '2026-02-09'}); lr, kr, js, jm = page(b), page(b), page(b), page(b)
+    go(lr, 'nextup-weeks.html?shared=u1&as=LR'); LR, JM, KV = [lr.evaluate(f"{M}.idOf('{n}')") for n in ('Lauren', 'James', 'Kevin')]; j = send(lr); n = j[1]
+    # both second lookers away
+    go(kr, 'nextup-weeks.html?shared=u1&as=KR'); away_say(kr, 'Jess', ''); away_say(kr, 'Jaylen', '')
+    t = top(kr, n, 'approve'); ok('Jess' in t and 'are away until' in t and 'nobody can give the second look' in t, 'both second lookers away: the first approval says so before the press', t[-500:])
+    kr.locator('#v-next-up .job.open .acts button:has-text("Approve")').first.click(); kr.wait_for_timeout(2000); t = kr.inner_text('#v-next-up'); cut = kr.eval_on_selector('#v-next-up [data-do=nx-next]', 'e => e.scrollHeight - e.clientHeight'); bare = kr.evaluate("(() => { const n = document.querySelector('#v-next-up .nx-held .say .nx-note'), b = document.querySelector('#v-next-up [data-do=nx-next]'); n.style.display = 'none'; const x = [b.scrollHeight - b.clientHeight, b.offsetHeight]; n.style.display = ''; return [x, [b.scrollHeight - b.clientHeight, b.offsetHeight]]; })()"); print('NEXT BUTTON without and with the line', cut, bare); ok('It waits for a second look' in t and 'takes a second look next' not in t, 'and after it nobody is said to take it next', t[:500]); kr.screenshot(path=f'{SHOTS}/second-kris.png') if SHOTS else None
+    lr.wait_for_timeout(1500); t = billpage(lr, n); ok('would take a second look, but both are away' in t and 'nobody can give the second look' in t, 'the writer reads it on the bill', t[:700]); lr.screenshot(path=f'{SHOTS}/second-bill-1280.png') if SHOTS else None
+    lr.set_viewport_size({'width': 390, 'height': 780}); lr.wait_for_timeout(900); lr.screenshot(path=f'{SHOTS}/second-bill-390.png') if SHOTS else None; lr.set_viewport_size({'width': 1280, 'height': 800}); lr.wait_for_timeout(600)
+    t = leaf(kr, 'team'); ok('would take a second look, but both are away' in t, 'and on Team', t[:700])
+    for who in ('Jess', 'Jaylen'): leaf(kr, 'person', who); kr.click(f'#leaf button:has-text("{who} is back")'); kr.wait_for_timeout(2500)
+    go(js, 'nextup-weeks.html?shared=u1&as=JS'); top(js, n, 'second'); js.locator('#v-next-up .job.open .acts button.btn.main').first.click(); js.wait_for_timeout(2500); ok(js.evaluate(STATUS, j[2]) == 'approved', 'Jess, back, gives the second look', js.evaluate(STATUS, j[2]))
+    # Lauren out, James has her work: she is not offered what would only go back to him
+    away_say(kr, 'Lauren', JM); go(lr, 'nextup-weeks.html?shared=u1&as=LR'); t = lr.inner_text('#v-next-up'); ok('James has it' in t and 'Do it yourself' not in t and 'press “I am back” first' in t, 'away: her Next Up does not offer "Do it yourself", it points to "I am back"', t[:600]); lr.screenshot(path=f'{SHOTS}/self-out-1280.png') if SHOTS else None
+    lr.set_viewport_size({'width': 390, 'height': 780}); lr.wait_for_timeout(900); lr.screenshot(path=f'{SHOTS}/self-out-390.png') if SHOTS else None; lr.set_viewport_size({'width': 1280, 'height': 800}); lr.wait_for_timeout(600)
+    t = billpage(lr, n); ok('Do it yourself' not in t and 'press “I am back” first' in t, 'nor does the bill’s page', t[:600])
+    job = lr.evaluate(f"n => {M}.state().jobs.find(j => !j.done && j.bill === n && j.kind === 'file').id", n); lr.evaluate("id => window.__nextup.APP.verbs.takeover(id)", job); lr.wait_for_timeout(2000); w = lr.evaluate(JOB, [n, 'file']); said = lr.inner_text('body'); ok(w == 'James' and f'{n} is with you now' not in said and 'press “I am back” first. Nothing was changed' in said, 'and a press that gets there anyway says that nothing changed', [w])
+    # the names to choose from
+    kv = page(b); go(kv, 'nextup-weeks.html?shared=u1&as=KV'); mine = kv.evaluate(f"{M}.nextUp().find(j => j.kind === 'write' && j.d)?.id"); kv.evaluate("id => window.__nextup.APP.go('next-up', id)", mine); kv.wait_for_timeout(900); kv.locator('#v-next-up .job.open button:has-text("Give to someone")').click(); kv.wait_for_timeout(700)
+    t = kv.locator('#v-next-up .names .man:has-text("Lauren")').inner_text(); ok('Away, goes to James' in t, '"Give to someone" says that Lauren is away and who has their work', t); kv.screenshot(path=f'{SHOTS}/give-1280.png') if SHOTS else None
+    CUT = "e => [...e.querySelectorAll('span, span *')].some(x => x.scrollWidth > e.clientWidth + 1) || e.scrollWidth > e.clientWidth + 1"; ok(not kv.eval_on_selector('#v-next-up .names .man:has-text("Lauren")', CUT), 'and its words are not cut off')
+    kv.set_viewport_size({'width': 390, 'height': 780}); kv.wait_for_timeout(900); kv.screenshot(path=f'{SHOTS}/give-390.png') if SHOTS else None; ok(kv.evaluate("document.documentElement.scrollWidth") <= 390, 'phone: the names still fit')
+    # both answers to "Did it go in?", as they are told on return
+    post('practice/u1/stop', {'stop': 6}); go(jm, 'nextup-weeks.html?shared=u1&as=JM')
+    t = top(jm, n, 'check'); jm.locator('#v-next-up .job.open .acts button.btn.main').first.click(); jm.wait_for_timeout(2500); go(lr, 'nextup-weeks.html?shared=u1&as=LR'); t = backnote(lr); ok(f'James said {n} went in' in t and 'did not go in' not in t, '"Yes, it went in" is told as that', t)
+    undo(lr); undo(jm); top(jm, n, 'check'); jm.locator('#v-next-up .job.open .acts button.btn.second').first.click(); jm.wait_for_timeout(2500); lr.wait_for_timeout(1500); t = backnote(lr); ok(f'James said {n} did not go in' in t, 'and "No" as that', t)
+    # our side, the leads and a hand-off: told, and never denied
+    post('practice/u2/new', {'week': '2026-02-09'}); go(kr, 'nextup-weeks.html?shared=u2&as=KR'); away_say(kr, 'Lauren', JM); go(jm, 'nextup-weeks.html?shared=u2&as=JM'); n = jm.evaluate(f"p => {M}.state().jobs.find(j => !j.done && j.for === p && j.kind === 'write').bill", LR)
+    act(jm, f"A.position('{n}', 1)"); act(jm, f"A.give(M.state().jobs.find(j => !j.done && j.bill === '{n}' && j.kind === 'write').id, 'Kevin')"); act(jm, f"A.lead('{n}', 'Kevin', true)")
+    go(lr, 'nextup-weeks.html?shared=u2&as=LR'); t = backnote(lr)
+    ok(f'James chose “Support” on {n}' in t and f'James gave {n} to Kevin' in t and f'James changed who leads {n} to Kevin' in t, 'our side, the hand-off and the new lead are each told', t)
+    ok('Nothing was done' not in t and 'What else is still open is yours again' in t, 'and nothing on the screen says otherwise', t); lr.screenshot(path=f'{SHOTS}/back-handed.png') if SHOTS else None
+    seen = lr.eval_on_selector('#v-next-up .nx-awaynotes', "e => { const b = e.querySelector('button').getBoundingClientRect(), q = e.getBoundingClientRect(); return [b.top >= q.top - 1 && b.bottom <= q.bottom + 1, e.scrollHeight - e.clientHeight]; }"); ok(seen[0], '1280x800: the OK under a long list is in sight', seen)
+    post('practice/u3/new', {'week': '2026-02-09'}); go(kr, 'nextup-weeks.html?shared=u3&as=KR'); away_say(kr, 'Lauren', JM); go(lr, 'nextup-weeks.html?shared=u3&as=LR'); t = backnote(lr); ok('Nothing was done' not in t and 'What is still open is yours again' in t, 'with nothing written down the list claims nothing', t)
+    # two people away at once: one notice, all of it in sight, counted as the big number is
+    post('practice/u4/new', {'week': '2026-02-09'}); go(kr, 'nextup-weeks.html?shared=u4&as=KR'); away_say(kr, 'Kevin', JM); away_say(kr, 'Lauren', JM); go(jm, 'nextup-weeks.html?shared=u4&as=JM')
+    boxes = jm.locator('#v-next-up .nx-awaynotes .nx-awaynote'); t = jm.inner_text('#v-next-up .nx-awaynotes'); fit = jm.eval_on_selector('#v-next-up .nx-awaynotes', 'e => [e.scrollHeight, e.clientHeight]')
+    ok(boxes.count() == 1 and 'Kevin' in t and 'Lauren' in t and fit[0] <= fit[1] + 1, '1280x800: both are in one notice, with its OK in sight', [boxes.count(), fit, t]); jm.screenshot(path=f'{SHOTS}/two-1280.png') if SHOTS else None
+    said = sum(int(x) for x in __import__('re').findall(r'(\d+) (?:asks?|testimon\w+|approvals?|choices?)', t)); big = int(jm.inner_text('#v-next-up .nx-count b'))
+    ok(0 < said <= big, 'the notice counts no more than the number above it', [said, big, t])
+    jm.set_viewport_size({'width': 390, 'height': 780}); jm.wait_for_timeout(900); jm.screenshot(path=f'{SHOTS}/two-390.png') if SHOTS else None; jm.set_viewport_size({'width': 1280, 'height': 800}); jm.wait_for_timeout(600)
+    jm.click('#v-next-up .nx-awaynotes button:has-text("OK")'); jm.wait_for_timeout(900); ok('of theirs now' not in jm.inner_text('#v-next-up'), 'one OK reads it for both')
 srv = subprocess.Popen(['node', os.path.join(ROOT, 'tools', 'practice_share.mjs'), str(PORT), tempfile.mkdtemp()], stdout=subprocess.PIPE); srv.stdout.readline()
 try:
     with sync_playwright() as p:
         b = p.chromium.launch(**({'channel': os.environ['CHANNEL']} if os.environ.get('CHANNEL') else {}))
-        for f in (week, mates, shared, newbills, away, rules, pairs, nobody):
+        for f in (week, mates, shared, newbills, away, rules, pairs, nobody, later):
             if not ONLY or f.__name__ in ONLY: f(b)
         ok(not errs, 'no script error', ' | '.join(errs[:4])); b.close()
 finally: srv.terminate()

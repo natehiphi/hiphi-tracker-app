@@ -61,9 +61,17 @@ export function cover(j) {
   else if (gone.length && j.ids.includes(by)) { j.fors = gone; j.for = gone[0]; j.already = []; }
 }
 /** a step done for somebody away is written on their record (on each one's, when two are away), for the short list they get when they are back. Undo takes it off again. */
+// What was answered, not only which job it was: "Did it go in?" has two answers.
 export function noted(j, e) {
-  const ps = e && j.for ? j.fors.filter(p => records()[p]) : []; if (!ps.length) return e;
-  const key = `${j.d?.id || j.id}:${j.kind}`, step = { by: db.me.id, bill: j.bill, kind: e.kind === 'change' ? 'change' : j.kind, d: j.d?.id || null, at: time.now(), had: j.already.includes(db.me.id) };
+  const ps = e && j.for ? j.fors.filter(p => records()[p]) : [];
+  return write(ps, `${j.d?.id || j.id}:${j.kind}`, { bill: j.bill, kind: /^(change|missed)$/.test(e?.kind) ? e.kind : j.kind, d: j.d?.id || null, had: j.already?.includes(db.me.id) }, e);
+}
+/** a job handed on: said to whoever it was stood in for, unless it went back to them */
+export const handed = (j, e, to) => write(e && j.for ? j.fors.filter(p => p !== to && records()[p]) : [], `${j.d?.id || j.id}:give`, { bill: j.bill, kind: 'give', to }, e);
+/** our side chosen, or the leads changed: said to whoever is away and led the bill (ids) or had work on it stood in for */
+export const onBill = (n, ids, jobs, e, x) => write(can.away && e ? uniq([...ids, ...jobs.flatMap(j => j.fors || [])]).filter(isAway) : [], `${x.kind}:${n}`, { bill: n, ...x }, e);
+function write(ps, key, x, e) {
+  if (!ps.length) return e; const step = { by: db.me.id, at: time.now(), ...x };
   ps.forEach(p => { (records()[p].did ||= {})[key] = step; }); saveStore();
   const back = e.back; if (back) e.back = async () => { await back(); ps.forEach(p => delete records()[p]?.did?.[key]); saveStore(); };
   return e;
