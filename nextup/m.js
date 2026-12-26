@@ -142,6 +142,7 @@ export const byWords = j => j.kind === 'check' ? `heard ${when(j.start)}` : `${j
 /** a job's title inside a sentence: only its first letter is lowered, names keep theirs */
 export const lowTitle = j => { const t = titleOf(j); return t.charAt(0).toLowerCase() + t.slice(1); };
 const alive = b => b.stage !== 'stopped' && b.stage !== 'law', wanted = b => alive(b) && b.position !== 'm';
+export const chamberLegs = ch => Object.values(legsNow()).filter(l => l.chamber === ch).sort((a, b) => a.sort.localeCompare(b.sort)).map(l => l.id);
 export const live = () => S.bills.filter(alive), working = () => S.bills.filter(wanted), noLead = () => S.bills.filter(b => !b.leads.length && wanted(b)), watched = () => S.bills.filter(b => alive(b) && b.position === 'm');
 export const hearings = () => S.hearings.filter(h => !h.cancelled && h.at > now()), hearing = id => S.hearings.find(h => h.id === id) || null, hearingsOf = n => hearings().filter(h => h.bills.includes(n)), pastHearings = n => S.hearings.filter(h => h.bills.includes(n) && (h.cancelled || h.at <= now()));
 export const roomSay = h => h && h.room ? (/^[\d]+[A-Z]?$/i.test(h.room) ? `room ${h.room}` : h.room) : 'room not set yet';
@@ -245,6 +246,8 @@ export function week(scope, w) {
   // A hearing you said you are going to is in your week, whoever leads its bills; in everybody's, one that anybody goes to, also on a bill we only monitor.
   const goes = h => goingTo(h).includes(idOf(me())), mineIn = h => { const l = h.bills.filter(ownsIt); return l.length || !(all ? goingTo(h).length : goes(h)) ? l : h.bills; };
   S.hearings.filter(h => inWeek(h.at) && mineIn(h).length).forEach(h => out.push({ type: h.cancelled ? 'cancelled' : 'hearing', at: h.at, hearing: h, bills: mineIn(h), follow: h.bills.filter(fol), tone: 'capitol' }));
+  // The day a chair named: until the Capitol posts it, this is its only line in the week, with a committee named or not (R-440). After a hearing, what was promised is a vote.
+  S.bills.filter(b => b.promised && b.promised !== true && inWeek(time.toT(b.promised)) && ownsIt(b.number) && !hearingsOf(b.number).length).forEach(b => out.push({ type: 'event', kind: 'promised', at: time.toT(b.promised), bill: b.number, head: 'Promised', what: `A ${b.heard ? 'vote' : 'hearing'} was promised for this day. It is not posted yet` }));
   openJobs().filter(j => asking(j) && fol(j.bill) && inWeek(j.cap)).forEach(j => out.push({ type: 'capitol', at: j.cap, job: j, bill: j.bill, follow: [j.bill], tone: 'capitol', who: who(j) }));
   return out.map(e => Object.assign(e, { day: Math.min(4, dayOf(e.at) - from) })).sort((a, b) => a.at - b.at);
 }

@@ -39,7 +39,7 @@ function head(n, b, pick) {
     ${K.titleLine(n, 'bp-title')}
     <div class="bp-facts">${live ? `<button type="button" class="bp-ctl" data-key="pos" aria-expanded="${pick.side}" aria-label="${pos}, change our position" ${does('pickpos', n)}>${pos}${down}</button>` : `<span>${pos}</span>`}
     ${!live || !M.mayLead(b) ? `<span>${esc(lead)}</span>` : !b.leads.length && pick.free ? '' : `<button type="button" class="bp-ctl" data-key="lead" aria-expanded="${pick.lead}" aria-label="${esc(lead)}, change who leads" ${does('picklead', n)}>${esc(lead)}${down}</button>`}
-    ${live && !own ? `${pick.lead || pick.free || !M.offersLead(b) ? '' : `<button type="button" class="bp-ctl" ${does('lead', n)}>Lead this bill</button>`}<button type="button" class="bp-ctl" aria-pressed="${fol}" ${does('follow', n)}>${fol ? `Following${line('tick', 22, 3.4)}` : `Follow${line('plus', 22, 3.2)}`}</button>` : own ? '' : fol ? '<span>You follow it</span>' : ''}</div>`;
+    ${live && !own ? `${pick.lead || pick.free || !M.offersLead(b) ? '' : `<button type="button" class="bp-ctl" ${does('lead', n)}>${K.leadIt(b)}</button>`}<button type="button" class="bp-ctl" aria-pressed="${fol}" ${does('follow', n)}>${fol ? `Following${line('tick', 22, 3.4)}` : `Follow${line('plus', 22, 3.2)}`}</button>` : own ? '' : fol ? '<span>You follow it</span>' : ''}</div>`;
 }
 
 // ---------- the move ----------
@@ -108,7 +108,7 @@ function stop(n, b, s) {
     const a = M.answer(n), h = s.h;
     const first = h ? K.heardDay(h) : s.kind === 'floor' ? 'Waiting for the vote' : s.how === 'deferred' ? `Put on hold${on ? ` ${on}` : ''}`
       : a.promised ? esc(a.promised) : s.heard != null ? `Heard ${nb(esc(M.date(s.heard)))}` : M.lost(n) ? 'Hearing cancelled' : s.kind === 'unassigned' ? 'Not assigned yet' : 'No hearing yet';
-    say = [`<b>${first}</b>`, h && `${nb(M.time(h.at))}, ${nb(esc(M.roomSay(h)))}`, h && F.putOff(n, h) && F.PUT_OFF, s.by && !idleSince(b) && `Must pass by ${nb(M.date(s.by))}`];
+    say = [`<b>${first}</b>`, h && `${nb(M.time(h.at))}, ${nb(esc(M.roomSay(h)))}`, h && F.putOff(n, h) && F.PUT_OFF, s.by && !idleSince(b) && `${!b.at.length && /lateral/.test(b.gate?.id || '') ? 'Must reach its last committee by' : 'Must pass by'} ${nb(M.date(s.by))}`];
   } else say = [s.kind === 'unassigned' && 'Not assigned yet', s.by && nb(`By ${M.date(s.by)}`)];
   // Our own testimony to this committee, one press from here.
   const p = s.past && s.past.length ? s.past[0] : null;

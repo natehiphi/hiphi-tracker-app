@@ -107,7 +107,9 @@ function chosen(r) {
 const forget = id => picks.delete(String(id));
 const who = id => M.nameOfId(id);
 // [who, why]: both are saved with the answer, so both are named for what they are (critic, 23 Dec: unlabelled, the issue read as a summary of the bill).
-const leadWords = c => [c.leadId === S.me.id ? 'You' : who(c.leadId), c.leadId === c.owner ? (c.owner === S.me.id ? ', since this is your issue' : ', who has this issue') : c.leadId === c.runs ? (c.runs === S.me.id ? `, since you run ${c.camp.name}` : `, who runs ${c.camp.name}`) : ''];
+// A coalition's short name alone reads as nothing to somebody new (R-440). "General HIPHI" is the general list, not a coalition.
+const coalition = c => /coalition$|^general\b/i.test(c.name) ? c.name : `the ${c.name} coalition`;
+const leadWords = c => [c.leadId === S.me.id ? 'You' : who(c.leadId), c.leadId === c.owner ? (c.owner === S.me.id ? ', since this is your issue' : ', who has this issue') : c.leadId === c.runs ? (c.runs === S.me.id ? `, since you run ${coalition(c.camp)}` : `, who runs ${coalition(c.camp)}`) : ''];
 const pill = (on, attrs, words) => `<button type="button" aria-pressed="${on}" ${attrs}>${words}</button>`;
 const ask = (title, pills, more) => `<div><p class="p-ask">${title}</p><div class="stand" role="group" aria-label="${title}">${pills}</div>${more || ''}</div>`;
 function issueAsk(r, c) {
@@ -116,7 +118,7 @@ function issueAsk(r, c) {
   return ask('Which issue?', `${g ? pill(id === g.id, does('newissue', r.id, g.id), name(g)) : ''}${c.iss && c.iss.id !== c.guess ? pill(true, does('newissue', r.id, c.iss.id), name(c.iss)) : ''}<button type="button" aria-expanded="${!!c.d.others}" ${does('newothers', r.id)}>Another issue</button>${pill(!id, does('newissue', r.id, ''), 'No issue')}`, list);
 }
 function leadAsk(r, c) {
-  const first = c.first, words = c.owner ? (c.owner === S.me.id ? 'You, who have this issue' : `${esc(who(c.owner))}, who has this issue`) : c.runs && c.runs !== S.me.id ? `${esc(who(c.runs))}, who runs ${esc(c.camp.name)}` : 'You';
+  const first = c.first, words = c.owner ? (c.owner === S.me.id ? 'You, who have this issue' : `${esc(who(c.owner))}, who has this issue`) : c.runs && c.runs !== S.me.id ? `${esc(who(c.runs))}, who runs ${esc(coalition(c.camp))}` : 'You';
   return ask('Who leads it?', `${pill(c.leadId === first, does('newwho', r.id), words)}${c.leadId !== first ? pill(true, does('newwho', r.id, who(c.leadId)), c.leadId === S.me.id ? 'You' : esc(who(c.leadId))) : ''}<button type="button" aria-expanded="${!!c.d.people}" ${does('newpeople', r.id)}>Somebody else</button>`,
     c.d.people ? K.people('newwho', r.id, null, p => { const n = M.working().filter(b => M.isLead(b, p)).length; return n ? K.few(n, 'bill') : 'No bills'; }, p => M.idOf(p) === c.leadId) : '');
 }

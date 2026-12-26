@@ -44,7 +44,7 @@ const row = (title, answer, ...more) => `<span class="s-t">${title}</span>${answ
 const nextDate = () => { const g = M.gates()[0]; return g ? `${esc(g.name)}, ${M.date(g.t)}` : ''; };
 const rows = {
   bill: (r, first) => { const b = M.bill(r.id), w = M.whose(r.id), holds = w.job && M.holder(w.job);
-    return row(K.named(r.id), K.next ? K.next(r.id) : '', esc(M.answer(r.id).where), first && [M.POSITION[b.position], b.leads.length ? esc(M.leadSays(b).replace(/^You/, 'you')) : 'nobody leads', w.job && (w.tone === 'yours' ? 'your move' : holds && M.leadsOf(b) !== holds && `${esc(holds)} ${!/ or /.test(holds) ? 'has it' : w.job.kind === 'write' ? 'can start it' : 'can do it'}`)].filter(Boolean).join(', ')); },
+    return row(K.named(r.id), K.next ? K.next(r.id) : '', esc(M.answer(r.id).where), !first && esc(M.leadSays(b)), first && [M.POSITION[b.position], b.leads.length ? esc(M.leadSays(b).replace(/^You/, 'you')) : 'nobody leads', w.job && (w.tone === 'yours' ? 'your move' : holds && M.leadsOf(b) !== holds && `${esc(holds)} ${!/ or /.test(holds) ? 'has it' : w.job.kind === 'write' ? 'can start it' : 'can do it'}`)].filter(Boolean).join(', ')); },
   committee: r => { const c = M.committee(r.id); return row(esc(r.title), esc(c.phone), c.chair ? `${esc(c.chair)}, chair` : 'Chair not listed yet', esc(c.email)); },
   job: r => { const j = M.job(r.id); return row(esc(r.title), j ? M.byWords(j).replace(/^./, x => x.toUpperCase()) : '', K.named(r.bill)); },
   // A bill we do not track says so, and what pressing it leads to.

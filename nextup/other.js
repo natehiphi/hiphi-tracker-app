@@ -17,7 +17,7 @@ const since = t => M.dayOf(t) >= -1 ? M.day(t) : `on ${M.date(t)}`;
 const atDay = t => M.dayOf(t) <= 1 ? M.day(t).replace(/^t/, 'T') : M.date(t);
 const row = (id, bill, ...more) => ({ id, head: bill, more });
 
-// ---------- the seven groups ----------
+// ---------- the eight groups ----------
 function chairs(led) {
   const mine = new Set(led.filter(b => b.position !== 'm').map(b => b.number));
   return M.asks('all').filter(x => mine.has(x.bill.number)).map(x => {
@@ -63,6 +63,11 @@ function points(led) {
 }
 // A name that waits for an admin's yes has been written.
 const names = led => inOrder(led.filter(b => !b.named && !heldFor('bill', b.id)?.fields?.nickname)).map(b => row(b.number, K.named(b.number), 'It has only its official title'));
+// Bills still without our side: its lead's, or where it has none, whoever leads its issue. Nobody is asked to ask for a hearing until a side is chosen (R-440).
+function ourSide() {
+  const me = M.meId(), mine = b => b.leads.length ? M.isLead(b) : b.issues.some(i => i.owner_id === me), onMyList = b => M.jobsFor(b.number).some(j => j.kind === 'position' && !j.done && M.has(j));
+  return inOrder(M.bills().filter(b => b.position == null && alive(b) && !b.unknown && mine(b) && !onMyList(b) && heldFor('bill', b.id)?.fields?.position === undefined)).map(b => { const h = M.hearingsOf(b.number)[0], t = M.askDay(b.number); return row(b.number, K.named(b.number), h ? `Hearing ${esc(atDay(h.at))}, ${esc(M.time(h.at))}` : b.heard ? `Heard ${esc(M.date(b.heard.at))}, no vote recorded` : !b.at.length ? 'No committee yet' : t != null ? `Ask for a hearing by ${esc(M.date(t))}` : 'No hearing set'); });
+}
 function noLead() {
   const me = M.meId(), all = !!personOf(M.me())?.can_approve, helps = i => i.owner_id === me || (db.issueHelpers || []).some(h => h.issue_id === i.id && h.advocate_id === me);
   const onMyList = b => M.jobsFor(b.number).some(j => j.kind === 'assign' && !j.soon && M.has(j));
@@ -71,7 +76,7 @@ function noLead() {
 
 export function groups() {
   const led = M.bills().filter(b => alive(b) && M.isLead(b)), mine = new Set(led.filter(b => b.position !== 'm').map(b => b.number));
-  return [['chairs', 'Chairs to ask', chairs(led)], ['tell', 'Tell the team', tell()], ['going', 'Who is going', going(mine)], ['members', 'Where members stand', members(mine)],
+  return [['chairs', 'Chairs to ask', chairs(led)], ['tell', 'Tell the team', tell()], ['side', 'Our side to choose', ourSide()], ['going', 'Who is going', going(mine)], ['members', 'Where members stand', members(mine)],
     ['points', 'Talking points', points(led)], ['names', 'Short names', names(led)], ['nolead', 'Bills with no lead', noLead()]].map(([key, title, rows]) => ({ key, title, rows })).filter(g => g.rows.length);
 }
 
@@ -95,6 +100,7 @@ const OPEN = {
     // closing this panel folds everything (places.js watches it), so the members are unfolded after that
     setTimeout(() => { d?.groups.forEach(x => K.open.add(`more:${n}|${x.code}`)); APP.draw(); if (m) onPage(`#v-bill :is([data-do=stance], [data-do=pnstand])[data-a="${CSS.escape(`${n}|${m.id}`)}"]`); }, 60);
   },
+  side: n => { K.open.delete('lead:' + n); bill(n, '[data-do=position]'); },
   points: n => bill(n, '.p-points [data-do=newpoint]'),
   names: n => { K.open.add('name:' + n); bill(n, '.p-form input'); },
   nolead: n => { K.open.delete('pos:' + n); K.open.add('lead:' + n); bill(n, '.p-pick [data-do=togglelead]'); },

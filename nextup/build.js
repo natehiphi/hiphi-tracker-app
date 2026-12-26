@@ -2,7 +2,7 @@
 // bills, hearings, jobs, committees, legislators. Nothing here is kept: it is worked out again after every load, look and change.
 //   A bill is keyed by its number, "HB 2121", and one from an earlier session by its number and year, "HB 2121 of 2026": numbers start again every session.
 //   A job is one thing one of us has to do next. It is worked out from the letter's own row, the hearing, our position and what the chair was asked.
-import { S as db, DEMO, SESSION_YEAR, SESSION_OVER, DEADLINES, DEADLINE_ROWS, setOneApproval, setAskerFinishes, askerOf, lateForOne, oneIsEnough, sparesSecond } from '../staff6/data.js';
+import { S as db, DEMO, SESSION_YEAR, SESSION_OVER, DEADLINES, DEADLINE_ROWS, setOneApproval, setAskerFinishes, askerOf, heldFor, lateForOne, oneIsEnough, sparesSecond } from '../staff6/data.js';
 import { stopOf, diedish, draftHearing, canFirstApprove, canSecondApprove, filerOf, chairAskOf, askBy, isDecision, legNotesAll, codesOf, legsForSponsors, roomName, companionsOf } from '../staff6/model.js';
 import { stoppedAt, pathwayStops, hearingStream, isResolution } from '../stops.js';
 import { toT, toMs, dayT, now, dayOf, year, EOD, date, ymd, weekday, dayMonth, time, offDay, holidayOf } from './time.js';
@@ -83,6 +83,10 @@ function billOf(raw, y, rowsOf) {
   if (at.length && stage === 'second') { const a = chairAskOf(raw, code, b.heard ? { since: toMs(b.heard.at) } : {}); if (a) { b.ask = { by: nameOfId(a.by), byId: a.by, at: toT(a.at), answer: a.answer, partial: !!a.partial, missing: (a.missing || []).map(String), each: eachSaid(a.rows), get no() { return Object.keys(this.each).filter(id => this.each[id].word === 'said_no'); }, asked: a.rows.some(n => !n.answer || /^(asked|left_message)$/.test(n.answer)), text: a.last?.body || '' }; const all = !a.partial;
     const named = Object.values(b.ask.each).map(x => x.day).filter(Boolean).sort().at(-1); b.promised = all && a.answer === 'will_schedule' ? (named ? toMs(dayT(named, 12)) : true) : false;      // the day a chair named (legislator_notes.promised_on, 217); two chairs, the later one
     b.refused = a.answer === 'said_no'; b.asked = all && /^(asked|left_message)$/.test(a.answer); } }
+  // A chair can promise a hearing before the Capitol has named the committee (R-440). The note then carries no committee, so chairAskOf reads it once the named committee's chair is who said it.
+  // Each legislator's newest yes or no counts, so a promise taken back by a later no is no longer said.
+  if (!at.length && stage === 'second') { const each = new Map(); legNotesAll().filter(n => n.bill_id === raw.id && !n.committee && /^(will_schedule|said_no)$/.test(n.answer) && legs[n.legislator_id]?.chamber === b.chamber).sort((x, y) => String(x.created_at).localeCompare(String(y.created_at))).forEach(n => { each.delete(n.legislator_id); each.set(n.legislator_id, n); });
+    const n = [...each.values()].filter(n => n.answer === 'will_schedule').pop(); if (n) b.promised = n.promised_on ? toMs(dayT(String(n.promised_on).slice(0, 10), 12)) : true; }
   lazy(b, 'askT', () => { const a = st.deadline ? askBy(st) : null; return a ? { t: a.notice && !a.passed ? toT(a.at) : b.gate ? b.gate.t : null, notice: !!a.notice && !a.passed, passed: a.passed } : { t: b.gate ? b.gate.t : null, notice: false, passed: false }; });
   lazy(b, 'path', () => stage !== 'second' ? [] : pathwayStops(raw, st, db.counterparts || []).filter(x => x.state === 'next' && x.chamber === st.chamber).map(x => codesOf(x.committee)));
   lazy(b, 'then', () => b.path[0] || []);
@@ -304,7 +308,11 @@ function jobsOf(bills, hearings) {
       else add(b, 'write', writers(null, b), { id: `new-${r.id}`, h: r, cap: late ? h.at : cap, late, code: r.committee, nodoc: true, ready: true });
     });
     // No hearing, and we want one: somebody has to ask the chair. More than a week off, it waits in Ahead, Bills and Week.
-    const s = stands(b); if (!/^(needs|heard|open)$/.test(s) || !b.gate) return; b.needs = b.gate.t; if (open || s === 'open') return;
+    const s = stands(b); if (!/^(needs|heard|open)$/.test(s) || !b.gate) return; b.needs = b.gate.t; if (open) return;
+    // No side yet, and the day to ask for a hearing is a week off or less: nobody can ask until we have one, so choosing it is work (R-440).
+    if (s === 'open') { const a = b.askT, last = a.notice ? a.t : b.gate.t, owners = uniq(b.issues.map(i => i.owner_id)).filter(x => x && active(x));
+      if (b.at.length && !b.unknown && !b.gate.missed && dayOf(last) - today <= 7 && heldFor('bill', b.id)?.fields?.position === undefined && !out.some(j => j.id === `position-${b.id}`)) add(b, 'position', b.leadIds.length ? b.leadIds : owners.length ? owners : deciders(), { id: `position-${b.id}`, code: b.code, cap: b.gate.t, team: a.notice ? a.t : null, forAsk: b.heard ? 'vote' : 'ask' });      // a bill already heard is waiting for a vote
+      return; }
     const vote = s === 'heard', todo = askTodo(raw), a = b.askT, who = todo?.assignee_id && active(todo.assignee_id) ? [todo.assignee_id] : b.leadIds;
     // the last day to ask: the notice has to go up by then
     const last = a.notice ? a.t : b.gate.t, days = dayOf(last) - today;
