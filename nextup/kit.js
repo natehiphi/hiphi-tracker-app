@@ -45,6 +45,8 @@ function band(j, drawn) {
   if (changedSince(j, drawn)) return { tone: 'turned', text: `${sinceSays(j)}${j.kind === 'second' ? ' One more look.' : ''}` };
   if (j.kind === 'second') return { tone: 'leaf', text: `${j.approved || 'The approver'} approved it. One more look.` };
   if (j.kind === 'write') return { tone: 'quiet', text: 'Not approved yet.' };
+  // "Did it go in?" on testimony somebody else had to file: when it was approved and who had it, or nobody can find out (R-440).
+  if (j.hadIt) { const who = M.list(j.hadIt.map(x => x === M.meId() ? 'you' : M.nameOfId(x))), at = j.d?.approved_at; return { tone: 'quiet', text: `${okBy(j) ? `${okBy(j) === M.me() ? 'You' : okBy(j)} approved it${at ? ` ${M.when(M.toT(at))}` : ''}. ` : ''}It was with ${who} to file.` }; }
   return okBy(j) ? { tone: 'leaf', text: `${okBy(j) === M.me() ? 'You' : okBy(j)} approved it.` } : { tone: 'quiet', text: 'Not approved yet.' };
 }
 // The letter, to read. A comment sits right under the paragraph it is about.
