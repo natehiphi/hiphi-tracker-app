@@ -3,6 +3,7 @@
 import * as M from './m.js';
 import * as A from './act.js';
 import { KIT as K } from './kit.js';
+import * as AWAY from './awayui.js';
 import { APP } from './app.js';
 import { outcome } from './road.js';
 import { can } from './can.js';
@@ -324,7 +325,7 @@ const LATE = { approve: () => 'Read it today', second: () => 'Read it today', wr
 const lateSays = j => j.late ? `Past the Capitol’s deadline, accepted until ${M.when(j.cap)}` : M.has(j) ? `Late. ${(LATE[j.kind] || LATE.file)(j).replace(/ today$/, M.dayOf(j.cap) <= 0 ? ' now' : ' today')}` : /write|fix/.test(j.kind) && M.readers(j) ? `Late. ${M.holder(j)} ${/ or /.test(M.holder(j)) ? 'have' : 'has'} to ${j.kind === 'fix' ? 'fix' : j.nodoc ? 'write' : 'finish'} it. Then ${M.readers(j)} ${/^you$| or /.test(M.readers(j)) ? 'approve' : 'approves'} it` : M.asking(j) || j.missed == null ? `Late. ${esc(M.holder(j))} ${isDoing(j)}` : `Late. ${M.whyBehind(j)}`;
 const rankOf = j => j.late ? 0 : j.behind ? 1 : 2, sooner = (a, b) => M.due(a).t - M.due(b).t || rankOf(a) - rankOf(b);
 // One person: what they hold, their soonest deadline large, and what is late under it. In the order of the clock.
-const man = ({ p, l }) => { const me = p === M.me(), k = led(p).length, head = `<button type="button" class="p-man-name" ${does('leaf', 'person', p)}><b>${me ? 'You' : esc(p)}</b> <span>${l.length ? few(l.length, 'job') : 'Nothing waiting'}, leads ${k || 'no bills'}</span>${line('next', 24)}</button>`;
+const man = ({ p, l }) => { const me = p === M.me(), k = led(p).length, head = `<button type="button" class="p-man-name" ${does('leaf', 'person', p)}><b>${me ? 'You' : esc(p)}</b> <span>${l.length ? few(l.length, 'job') : 'Nothing waiting'}, leads ${k || 'no bills'}</span>${line('next', 24)}</button>${AWAY.awaySay(p) ? `<p class="nx-awaysay">${AWAY.awaySay(p)}</p>` : ''}`;
   if (!l.length) return `<li class="p-man p-still">${head}</li>`;
   const by = l.slice().sort(sooner), j = by[0], d = M.due(j), late = by.filter(x => x.late || x.behind), x = late[0];
   return `<li class="p-man ${coral(j)}">${head}<p class="p-big">${M.kind(j).title}${j.late ? '' : j.kind === 'check' ? ` ${byWhen(j).replace(/^H/, '· h')}` : ` by ${M.when(d.t)}`}</p><p>${billLink(j.bill)}</p>${!j.late && !M.asking(j) && d.whose === 'capitol' && M.isToday(j) ? `<p>${closes(d.t)}</p>` : ''}${x ? `<p class="p-lateline">${x === j ? '' : `${billLink(x.bill)}<br>`}<b>${esc(lateSays(x))}</b>${late.length > 1 ? `<br>and ${late.length - 1} more late` : ''}</p>${nudge(x, p)}${help(x)}` : ''}</li>`; };
@@ -345,7 +346,7 @@ place('person', p => {
   const out = !me ? [] : M.waiting().flatMap(g => g.jobs).filter(x => /approve|second/.test(x.kind) && (M.isLead(x.b) || x.by === p));
   const back = out.length ? `${h2('With others now')}<ul class="p-list">${out.map(x => `<li class="p-job mate"><div><p class="p-name"><button type="button" class="cover" ${does('leaf', 'bill', x.bill)}>${K.named(x.bill)}</button></p><p>${esc(M.holder(x))} ${isDoing(x)}</p><p><b>${M.filesNext(x) === p ? 'Then yours to file' : `Then ${esc(M.filesNext(x) || 'whoever leads it')} files it`} by ${M.when(x.cap)}</b></p></div>${line('next', 24)}</li>`).join('')}</ul>` : '';
   return { title: esc(p), tone: me ? 'yours' : 'mate', sub: `${l.length ? few(l.length, 'job') + ' waiting' : 'Nothing waiting'}, leads ${k.length ? few(k.length, 'bill') : 'no bills'}`, after: fit(['t7'], 1),
-    html: `${l.length || also.length ? '' : '<div class="p-top"></div>'}${l.length ? `<ul class="p-list">${l.map(job).join('')}</ul>` : ''}${back}${also.length ? `${h2(`${me ? 'You' : esc(p)} ${l.length ? 'also ' : ''}lead${me ? '' : 's'}`)}<div class="p-list">${also.map(b => row(b.number)).join('')}</div>` : ''}` };
+    html: `${me ? '' : AWAY.section(M.idOf(p))}${l.length || also.length ? '' : '<div class="p-top"></div>'}${l.length ? `<ul class="p-list">${l.map(job).join('')}</ul>` : ''}${back}${also.length ? `${h2(`${me ? 'You' : esc(p)} ${l.length ? 'also ' : ''}lead${me ? '' : 's'}`)}<div class="p-list">${also.map(b => row(b.number)).join('')}</div>` : ''}` };
 });
 place('nolead', () => {
   // A bill given a lead stays where it was, in green, until the leaf is closed, so nothing slides out from under the hand.

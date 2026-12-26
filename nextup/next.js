@@ -12,6 +12,7 @@ import * as W from './words.js';
 import { how } from './reach.js';
 import { soon } from './soon.js';
 import { sinceBox, fitSince } from './since.js';
+import * as AWAY from './awayui.js';
 const $ = (s, r) => (r || document).querySelector(s), $$ = (s, r) => [...(r || document).querySelectorAll(s)];
 const { esc, does, line } = KIT, V = () => $('#v-next-up');
 const many = (n, one, more) => `${n} ${n === 1 ? one : more}`;
@@ -97,13 +98,15 @@ function acts(j, alone) {
 // ---------- the three sizes of a job: open, folded, and a row when many wait ----------
 // The other bills on this line stand under it, each one press away.
 const mateLine = j => { const l = M.lineOfJob(j.id).slice(1); return l.length ? `<p class="nx-mates"><span>Also waiting</span>${l.map(x => `<button type="button" ${does('nx-open', x.id)} aria-label="${esc(M.titleOf(x))}, ${esc(M.bill(x.bill).name)}, ${esc(x.bill)}">${esc(x.bill)}</button>`).join('')}</p>` : ''; };
-const opened = (j, alone, told) => { const t = times(j); return `<article class="fld job open${tone(j)}${panel ? ' nx-choosing' : ''}" data-k="job:${j.id}"><div class="g"></div><div class="in"><div class="head"><h1 class="d" tabindex="-1">${M.kind(j).title}</h1><p class="name" data-name><button type="button" ${does('leaf', 'bill', j.bill)}>${whole(esc(M.bill(j.bill).name))}, <span class="nb"><b>${esc(j.bill)}</b>${line('next', 24, 3)}</span></button></p>${mateLine(j)}</div><div class="doing"><div class="time">${face(j, told && !panel)}${said(t, t.note)}</div>${acts(j, alone)}</div>${paper(j)}</div></article>`; };
+const opened = (j, alone, told) => { const t = times(j); return `<article class="fld job open${tone(j)}${panel ? ' nx-choosing' : ''}" data-k="job:${j.id}"><div class="g"></div><div class="in"><div class="head"><h1 class="d" tabindex="-1">${M.kind(j).title}</h1><p class="name" data-name><button type="button" ${does('leaf', 'bill', j.bill)}>${whole(esc(M.bill(j.bill).name))}, <span class="nb"><b>${esc(j.bill)}</b>${line('next', 24, 3)}</span></button></p>${forWhom(j)}${mateLine(j)}</div><div class="doing"><div class="time">${face(j, told && !panel)}${said(t, t.note)}</div>${acts(j, alone)}</div>${paper(j)}</div></article>`; };
 // The whole field answers a press; the button in it is what the keyboard and a screen reader use, and the words lie above it.
 const title = j => `<h2 class="d"><button type="button" class="cover" ${does('nx-open', j.id)} aria-label="${M.kind(j).title}, ${esc(M.bill(j.bill).name)}, ${esc(j.bill)}">${M.kind(j).title}</button></h2>`;
 const field = (j, cls, inner) => `<article class="fld job${tone(j)}${cls}" ${does('nx-open', j.id)} data-k="job:${j.id}"><div class="g"></div><div class="in">${title(j)}${inner}</div></article>`;
 const folded = (j, cls) => { const t = times(j); return field(j, cls, `<p class="name" data-name>${named(j.bill)}${andMore(j)}</p>${whom(j)}<div class="time">${face(j)}${said(t, M.asking(j) ? (M.due(j).whose === 'team' ? `Stops ${M.date(j.cap)}` : 'or it stops') : j.late ? 'Late, but still accepted' : t.note.split('\n')[0])}</div>`); };
 // Two letters for one bill: each says for whom it is.
-const whom = j => j.h && M.nextUp().some(x => x !== j && x.bill === j.bill && x.kind === j.kind) ? `<p class="nx-whom">For ${esc(M.committee(j.code).full)}</p>` : '';
+const whom = j => (j.h && M.nextUp().some(x => x !== j && x.bill === j.bill && x.kind === j.kind) ? `<p class="nx-whom">For ${esc(M.committee(j.code).full)}</p>` : '') + forWhom(j);
+// Done for somebody who is away: whose, and when they are back (away.js).
+const forWhom = j => (t => t ? `<p class="nx-whom nx-for">${esc(t)}</p>` : '')(AWAY.forSay(j));
 const row = j => { const t = times(j).brief; return field(j, ' nx-row', `<p class="name">${whole(esc(M.bill(j.bill).name))}, <b class="num">${esc(j.bill)}</b>${andMore(j)}</p>${whom(j)}<p class="by"><span>${t[0]}</span><b>${t[1]}</b></p>`); };
 
 // ---------- with others: how many and with whom, which opens Bills; and, where there is room, each bill and until when, which opens that bill ----------
@@ -238,7 +241,7 @@ function draw(el) {
   clearTimeout(timer); timer = 0; const cur = holds() ? null : open() || (panel && panel.kind === 'nudge' && M.stillOut()[0]) || null; if (panel && (!cur || panel.id !== cur.id || panel.me !== M.me())) panel = null;
   if (cur && KIT.noT.open && !KIT.noT.open.startsWith(cur.bill + '|')) KIT.noT.open = null;
   if (!$('.stage', el)) el.innerHTML = '<div class="side"><p class="nx-count"></p><div class="nx-loud"></div><div class="past"></div><div class="foot"></div></div><div class="stage"></div>';
-  put($('.nx-count', el), count()); put($('.nx-loud', el), phone.matches && pressing() && (holds() || open()) ? '' : urgent()); put($('.past', el), past()); put($('.foot', el), foot());
+  put($('.nx-count', el), count()); if (M.can.away) { if (!$('.nx-awaynotes', el)) $('.nx-count', el).insertAdjacentHTML('afterend', '<div class="nx-awaynotes"></div>'); put($('.nx-awaynotes', el), AWAY.notes()); } put($('.nx-loud', el), phone.matches && pressing() && (holds() || open()) ? '' : urgent()); put($('.past', el), past()); put($('.foot', el), foot());
   if (soon.since) { if (!$('.nx-since', el)) $('.past', el).insertAdjacentHTML('afterend', '<div class="nx-since"></div>'); put($('.nx-since', el), sinceBox()); }
   const s = $('.stage', el), x = stage(s.clientHeight), key = M.me() + '|' + (cur ? cur.id + cur.kind : ''), words = $('.words', s), at = words && shown === key ? words.scrollTop : null;
   s.className = 'stage ' + x.cls; s.style.gridTemplateColumns = x.cols; s.style.setProperty('--pic', (x.pic || 0) + 'px');

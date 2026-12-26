@@ -9,6 +9,7 @@ import { toT, toMs, dayT, now, dayOf, year, EOD, date, ymd, weekday, dayMonth, t
 import { store, mine as own } from './keep.js';
 import { notFiledLine, OLD } from './reach.js';
 import { can, ONE_APPROVAL_HOURS } from './can.js';
+import { cover } from './away.js';
 
 const HR = 3600e3, uniq = a => [...new Set(a)], lazy = (o, k, f) => Object.defineProperty(o, k, { configurable: true, enumerable: true, get() { const v = f(); Object.defineProperty(o, k, { value: v, writable: true, configurable: true, enumerable: true }); return v; } });
 export const spaced = n => String(n || '').replace(/^([A-Z]+)\s*0*(\d)/i, '$1 $2').toUpperCase();
@@ -207,6 +208,7 @@ function jobsOf(bills, hearings) {
       else if (!DEMO && db.me && /^(write|fix|file|late|check|ask|vote)$/.test(kind) && (own().cover?.[j.id] || (j.h && own().cover?.['new-' + j.h.id])) && j.ids.length && !j.ids.includes(db.me.id)) { j.ids = [...j.ids, db.me.id]; j.cover = true; } }
     // Whose list it is (ids) is one thing, who may do it (may) another.
     j.may = /^(position|assign)$/.test(kind) ? everyone() : uniq([...j.ids, ...(more.may || [])]);
+    cover(j);      // somebody away is stood in for, whatever the job (away.js)
     // Testimony more than three working days off waits under Later.
     j.later = !j.done && kind === 'write' && !!j.h && !j.late && dayOf(toT(j.h.scheduled_at)) > workday(today, 3);
     // Nobody is behind on what could not have been done: a hearing posted after the time to hand a letter on, or after the Capitol's deadline.
