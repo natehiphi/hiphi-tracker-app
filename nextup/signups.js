@@ -42,7 +42,7 @@ const key = f => f.kind === 'many' ? 'signup:many' : f.kind === 'invite' ? `sign
 const kept = f => { try { return JSON.parse(typed(key(f)) || 'null'); } catch { return null; } };
 /** Of a card only what was changed by hand is kept, and the rest is read from the card as it is by then. The whole form was kept once anything was typed: the event it named meanwhile went elsewhere, and saving a note
  *  put the person back on the old one (25 December) */
-const changed = (f, v) => { const b = base(f), c = Object.fromEntries(Object.entries(v).filter(([k, x]) => (k === 'tied' ? idNow(x) : x) !== b[k])); if (!('tied' in c)) delete c.day; return c; };
+const changed = (f, v) => { const b = base(f), c = Object.fromEntries(Object.entries(v).filter(([k, x]) => (k === 'tied' ? idNow(x) : x) !== b[k])); if (!('tied' in c)) delete c.day, delete c.at; if ('other' in c && 'met' in v) c.met = v.met; return c; };      // their own words for a place go with the answer that says so: which one stands there by itself depends on what is picked
 const keepAs = (f, v) => { const c = f.kind === 'one' && f.id ? changed(f, v) : v; typed(key(f), Object.keys(c).length ? JSON.stringify(c) : ''); };
 const STEPS = [['welcomed_on', 'Welcomed'], ['invited_on', 'Invited'], ['came_on', 'Came']];
 const blankRow = () => ({ name: '', phone: '', zip: '', email: '', call: false, text: false, mail: false }), sheetRows = n => Array.from({ length: n }, blankRow);
@@ -124,11 +124,11 @@ export const offDay = id => tell(invitedTo(id).filter(r => !r.knows_off && r.inv
 /** An event that was taken off and is written down again, on the day it had or on the day this person heard, is the same event to them */
 const alive = (e, heard) => { if (!e || e.live) return e; const l = page.events().filter(d => d.live && d.title === e.title), on = day => day && l.find(d => d.on === day); return on(heard) || on(e.on) || e; };
 /** Keeps the cards with their events. One from before 25 December has no invited_id at all, only the words, and for an hour that day `heard`: what the person last heard. '' is something in the coordinator's own words, and
- *  stays that, even if it reads like an event */
-export const tie = () => rows.filter(r => r.invited_on && !r.came_on).forEach(r => {
-  if (r.invited_id === undefined) { const l = page.events().filter(d => asked(d) === r.invited_to), d = l.find(d => d.live) || l[0]; if (d) save(r, tiedTo(d, r.heard && dayIn({ ...r, invited_to: r.heard }))); return; }
-  const e = eventOf(r), d = alive(e, r.invited_day); if (d !== e) save(r, { invited_id: d.id });
-});
+ *  stays that, even if it reads like an event. True when a card changed: a form that is open on it has to be drawn again */
+export const tie = () => rows.filter(r => r.invited_on && !r.came_on).filter(r => {
+  if (r.invited_id === undefined) { const l = page.events().filter(d => asked(d) === r.invited_to), d = l.find(d => d.live) || l[0]; if (d) save(r, tiedTo(d, r.heard && dayIn({ ...r, invited_to: r.heard }))); return d; }
+  const e = eventOf(r), d = alive(e, r.invited_day); if (d !== e) save(r, { invited_id: d.id }); return d !== e;
+}).length > 0;
 /** somebody was signed up on that day or since, there or at a place that is not said. null: not known yet */
 export const since = (on, title) => known !== S.me?.id ? null : live().some(r => r.signed_on >= on && (!r.met || r.met === title));
 function inviteForm(f, r) {
@@ -217,7 +217,7 @@ const show = () => page.show();
 function read(f) {
   const v = draft(f), el = find('.pls-form'), k = f.kind === 'invite' ? 'to' : 'tied', was = idNow(v[k]); if (!el) return v;
   el.querySelectorAll('[data-k]').forEach(x => { const at = x.dataset.i === undefined ? v : v.rows[x.dataset.i]; if (at) at[x.dataset.k] = x.type === 'checkbox' ? x.checked : x.value; });
-  if (f.kind === 'invite') v.at ||= today(); if (f.kind !== 'many' && idNow(v[k]) !== was) v.day = eventAt(v[k])?.on || '';      // the day it was on when it was chosen: that is what the person heard, whatever becomes of it before this is saved
+  if (f.kind === 'invite') v.at ||= today(); if (f.kind !== 'many' && idNow(v[k]) !== was) { v.day = eventAt(v[k])?.on || ''; v.at = today(); }      // the day it was on when it was chosen: that is what the person heard, whatever becomes of it before this is saved
   return v;
 }
 function fail(f, v, e) { APP.verbs.hush(); keepAs(f, v); err = e; dup = null; show(); const x = find(`#pls-${e.field}`); x?.focus(); atEnd(); x?.scrollIntoView({ block: 'nearest' }); }
@@ -281,7 +281,7 @@ function undoable(r, change, say, after) {
 }
 /** a step taken: words half typed on this card about the steps are older than the step, and are let go */
 function step(r, change, say) {
-  const f = { kind: 'one', id: r.id }, v = kept(f); if (v) { [...STEPS.map(s => s[0]), 'invited_to', 'tied', 'day'].forEach(k => delete v[k]); keepAs(f, v); }
+  const f = { kind: 'one', id: r.id }, v = kept(f); if (v) { [...STEPS.map(s => s[0]), 'invited_to', 'tied', 'day', 'at'].forEach(k => delete v[k]); keepAs(f, v); }
   undoable(r, change, say, () => focus(sel('signopen', r.id)));
 }
 const again = ev => ev?.detail > 1;      // the second press of a double press belongs to the first, whatever has come to stand there

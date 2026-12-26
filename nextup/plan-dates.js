@@ -212,7 +212,7 @@ function send(id) {
   turn.set(id, p); return p;
 }
 /** what waits goes again, quietly: the page has said already that it was not saved. One that is refused now leaves the plan, so that is said */
-export const retry = () => { if (known) people?.tie();
+export const retry = () => { if (known && people?.tie()) page.show();
   const moved = known && mine().planCarry; if (moved) { delete mine().planCarry; saveMine(); moved.forEach(([a, b]) => carry(a, b, true)); }      // ideas that were worded anew while the dates were not here
   const l = waiting.all(); if (l.length) Promise.allSettled(l.map(o => send(o.row.id))).then(a => { const no = a.find(x => refused(x.reason)); if (no) tell(no.reason); else page.calm(); });
 };
@@ -229,12 +229,16 @@ function put(f) {
   let r = f.id && rows.find(x => x.id === f.id); if (!r) rows.push(r = { id: uuid(), pick_id: f.pick, removed_at: null, created_at: new Date().toISOString() });
   const saved = save(r, { on: v.on, from: v.from.slice(0, 5), to: v.to.slice(0, 5), place: v.place.trim().slice(0, 120) }); typed(key(f), ''); setForm(null); if (view() === 'cal') opened.add(r.on); return { r, saved, told };
 }
+/** What is said once a date is saved: seen, when somebody has to be told of it, and else for the ear only. But a line that asked to tell people of the change before this one, and stands there still, is not so any more:
+ *  the new one takes its place */
+let asks = '';
+const saidSaved = (x, what, seen) => { const say = `Saved: ${what}${x.told ? `. ${x.told}` : ''}`, old = asks && document.querySelector('#undo')?.textContent.includes(asks); asks = x.told; seen || x.told || old ? APP.tell(say) : APP.say(say); };
 /** Another day or another date is pressed while a form stands open. What was typed in it is saved first, and said, so that nothing is lost without a word; what cannot be saved stays open and
  *  says why, and false comes back. Only Cancel and Escape let it go. */
 function leave() {
   const f = form(); if (!f || !find('.pld-form:not(.pls-form)')) return true; const now = read(), d = f.id && rows.find(r => r.id === f.id), was = d || { on: f.day || '', from: '', to: '', place: '' };
   if (['on', 'from', 'to', 'place'].every(k => now[k].trim() === was[k]) && !['on', 'from', 'to'].some(k => find(`#pld-${k}`)?.validity.badInput)) { typed(key(f), ''); setForm(null); return true; }
-  if (page.offline()) return false; const title = pickOf(f.pick).title, x = put(f); if (!x) return false; x.saved.then(() => APP.tell(`Saved: ${title}, ${words(x.r)}${x.told && `. ${x.told}`}`), tell); return true;
+  if (page.offline()) return false; const title = pickOf(f.pick).title, x = put(f); if (!x) return false; x.saved.then(() => saidSaved(x, `${title}, ${words(x.r)}`, true), tell); return true;
 }
 // the idea is on the day as soon as it is chosen: people take it to be, and a time and a place may come later or not at all
 const onDay = (pick, day) => { ask = null; writing = false; const r = { id: uuid(), pick_id: pick, removed_at: null, created_at: new Date().toISOString() }; rows.push(r); save(r, { on: day, from: '', to: '', place: '' }).catch(tell); opened.add(day); setForm({ pick, id: r.id, fresh: true }); page.show(); enter('from'); return r; };
@@ -261,7 +265,7 @@ if (on) Object.assign(APP.verbs, {
   planmoreon: day => { opened.add(day); const before = ofMonth().filter(d => d.on === day)[3]; page.show(); if (before) focus(sel('plandate', before.pick.id, before.id)); },
   plandatecancel: () => { const f = form(); if (!f || sending(f)) return; typed(key(f), ''); setForm(null); page.show(); focus(...back(f)); },
   plandatesave: () => { if (moving && form() && sending(form())) return;
-    const f = form(); if (!f || !find('.pld-form') || page.offline()) return; const x = put(f); if (!x) return; page.show(); focus(sel('plandate', f.pick, x.r.id)); x.saved.then(() => x.told ? APP.tell(`Saved: ${words(x.r)}. ${x.told}`) : APP.say(`Saved: ${words(x.r)}`), tell);
+    const f = form(); if (!f || !find('.pld-form') || page.offline()) return; const x = put(f); if (!x) return; page.show(); focus(sel('plandate', f.pick, x.r.id)); x.saved.then(() => saidSaved(x, words(x.r)), tell);
   },
   // An event that goes to another month. Two of the third three typed its name, its times and its place again (25 December). A date belongs to its month's pick, so it is a new one there, and the old
   // one is taken off when that is saved (arrived): with one save lost in the middle the event was in neither month. A new date leaves this month as it is

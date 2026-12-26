@@ -399,7 +399,35 @@ def left_open(p):
         # "I invited them", left, and pressed again: on the same day the day they heard stays, on a later one it is a new invitation
         again(); begin('Lani'); ok('April 20' in pg.evaluate("document.querySelector('#pls-to').selectedOptions[0].textContent"), f'{tag}: the last event stands there'); b.act('signadd'); b.act('signcancel'); change('2026-04-21'); begin('Lani'); b.save(); ok('Tue, April 21' in said('Lani') and news('Lani').startswith('The day has changed.'), f'{tag}: left, and pressed again the same day: what they heard then', said('Lani'))
         b.card('Lani').locator('[data-do=signnot]').click(); pg.wait_for_timeout(300); begin('Lani'); b.act('signadd'); b.act('signcancel'); pg.evaluate("import('./nextup/keep.js').then(k => { const l = Object.values(k.mine().signBegun || {}); l.forEach(o => { o.at = '2026-03-10'; }); k.saveMine(); return l.length; })"); change('2026-04-22'); begin('Lani'); b.save(); ok('Wed, April 22' in said('Lani') and not news('Lani'), f'{tag}: pressed again days later: the day it has now', said('Lani'))
+        # a form open since yesterday, and the event chosen in it today: that is the day of it
+        b.card('Lani').locator('[data-do=signnot]').click(); pg.wait_for_timeout(300); begin('Lani'); b.fill(to='*', other='Tea'); pg.evaluate("import('./nextup/keep.js').then(k => { const t = k.mine().typed; for (const x in t) if (x.startsWith('signup:invite')) t[x] = JSON.stringify({ ...JSON.parse(t[x]), at: '2026-03-10' }); k.saveMine(); })"); b.fill(to='Talk with my street, Wed, April 22'); b.act('signadd'); b.act('signcancel'); change('2026-04-23'); begin('Lani'); b.save()
+        ok('Thu, April 23' in said('Lani') and news('Lani').startswith('The day has changed.'), f'{tag}: open since yesterday, chosen today, and then it moved: that is said', said('Lani'))
+        # two dates on one day, theirs is taken off, and the page is opened anew with the card open: the card is drawn again when it goes to the other one
+        dated('2026-04-23'); b.card('Kimo').locator('[data-do=signnot]').click(); pg.wait_for_timeout(300); begin('Kimo'); first = pg.evaluate("[...document.querySelectorAll('#pls-to option')].filter(o => o.textContent.includes('April 23')).map(o => o.value)"); pg.select_option('#pls-to', value=first[0]); b.save()
+        note('Kimo Sample', 'Two of them'); pg.evaluate(f"async id => {{ {KEEP} await k.dates.save({{ id }}, {{ removed_at: new Date().toISOString() }}); }}", first[0]); b.reload(False); pg.fill('#pls-note', 'One of them'); b.save()
+        ok(b.by('Kimo Sample')['invited_id'] == first[1] and not news('Kimo') and b.by('Kimo Sample')['note'] == 'One of them', f'{tag}: a note typed after that leaves them on the one that is there', [first, said('Kimo'), b.by('Kimo Sample')])
+        # a place in their own words, while nothing is picked, and then something is
+        pg = b.fresh(size); i = b.by('Kimo Sample')['id']; pg.evaluate(f"async id => {{ {KEEP} for (const r of (await k.plans.read()).rows.filter(r => !r.removed_at)) await k.plans.save(r, {{ removed_at: new Date().toISOString() }}); await k.signups.save({{ id }}, {{ met: '' }}); }}", i); b.reload(False); view('people'); b.open_card(i); alone = not pg.locator('#pls-met').count(); pg.fill('#pls-other', 'Swap meet'); view('list'); b.pick('G1'); view('people'); b.save(); ok(alone and b.by('Kimo Sample')['met'] == 'Swap meet', f'{tag}: a place typed before anything was picked is saved', [alone, b.by('Kimo Sample')['met']])
     b.done('left open')
+
+@test
+def over_and_undone(p):
+    """an event that is over: nobody has to hear of it, and the line at the foot of the page does not say so either. And a step is taken back after the list was read again"""
+    b = B(p)
+    for size in (PHONE, WIDE):
+        pg = b.fresh(size, people=False); tag = f'over {size[0]}'; march = lambda: b.press('#v-plan [data-do=planmonth][data-a="-1"]', 300) if 'March' not in b.text('#v-plan .pl-month') else None
+        view = lambda v: (pg.evaluate(f"window.__nextup.APP.verbs.planview('{v}')"), pg.wait_for_timeout(300)); foot = lambda: b.text('#undo')
+        def news(): c = b.card('Kimo').locator('.pls-news'); return ' '.join(c.inner_text().split()) if c.count() else ''
+        def date(): view('list'); march(); pg.locator('#v-plan .pl-row[data-id=G1] .pld-lines [data-do=plandate]').first.click(); pg.wait_for_timeout(250)
+        def change(on): date(); pg.fill('#pld-on', on); b.press('#v-plan [data-do=plandatesave]', 450); t = foot(); view('people'); return t
+        march(); b.pick('G1') if pg.locator('#v-plan [data-do=planpick][data-a=G1][aria-pressed=false]').count() else None
+        pg.evaluate(f"async id => {{ {KEEP} const p = (await k.plans.read()).rows.find(r => r.idea_id === 'G1' && r.month === '2026-03-01' && !r.removed_at), d = crypto.randomUUID(); await k.dates.save({{ id: d, pick_id: p.id, removed_at: null }}, {{ on: '2026-03-20', from: '', to: '', place: '' }}); await k.signups.save({{ id }}, {{ invited_on: '2026-03-10', invited_id: d, invited_day: '2026-03-20', knows_off: false, invited_to: 'Speak at a library book club, Fri, March 20', came_on: '', missed_on: '' }}); }}", b.by('Kimo Sample')['id']); b.reload(False)
+        t = change('2026-03-24'); ok('let them know' in t and news(), f'{tag}: another day that is still to come: both say it', [t, news()])
+        t = change('2026-03-11'); ok('let them know' not in t and not news(), f'{tag}: put right to a day that is over: neither says it', [t, news()])
+        pg.evaluate(f"async id => {{ {KEEP} await k.signups.save({{ id }}, {{ invited_day: '2026-03-11', invited_to: 'Speak at a library book club, Wed, March 11' }}); }}", b.by('Kimo Sample')['id']); b.reload(False)
+        date(); b.press('#v-plan [data-do=plandateremove]', 450); t = foot(); view('people'); ok('off that day' in t and 'let them know' not in t and not news(), f'{tag}: over, and taken off: neither says it', [t, news()])
+        b.card('Kimo').locator('[data-do=signnot]').click(); pg.wait_for_timeout(300); pg.evaluate("import('./nextup/signups.js').then(m => m.load())"); pg.evaluate('window.__nextup.APP.undo()'); pg.wait_for_timeout(700); ok('Invited to Speak at a library book club' in b.card('Kimo').inner_text() and b.by('Kimo Sample')['invited_on'] == '2026-03-10', f'{tag}: the list was read again, and Undo still takes the step back on the card', b.card('Kimo').inner_text())
+    b.done('over and undone')
 
 @test
 def straight_to_it(p):
