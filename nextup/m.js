@@ -276,6 +276,8 @@ export const inWords = b => `${b.num} (${b.name})`;      // the short name as it
 export const wentIn = p => !can.words || !p.draft ? null : words.on() ? words.filed(p.draft).paragraphs : store.words[p.draft.id] || null;
 /** which copy those words are: 'file' as it was filed, 'approve' as it was approved */
 export const wentAs = p => words.on() && p.draft ? words.filed(p.draft).step : '';
+/** filed a moment ago, and its copy is still on its way */
+export const wentSoon = p => !!p.draft?.filed_at && Date.now() - Date.parse(p.draft.filed_at) < 10 * 60e3;
 export const wentState = p => words.on() && p.draft ? words.filed(p.draft).state : '';
 const close = b => b.position < 0 ? 'Please hold this bill. Thank you for the chance to testify.' : b.position > 0 ? 'Please pass this bill. Thank you for the chance to testify.' : 'Thank you for the chance to comment.';
 export const template = b => [`HIPHI ${SAYS[b.position]} ${inWords(b)}.`, 'Sample paragraph. On the real tracker the words are written here by the person who has the testimony, and they say why it matters.', close(b)];

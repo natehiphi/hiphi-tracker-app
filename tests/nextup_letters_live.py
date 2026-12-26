@@ -229,7 +229,7 @@ def changed_since_the_approval(p):
         t = P(p, approved_job('\n'.join(NINE)), w=w, h=h); s = band(t); t.shot(f'4-filing-{name}'); ok('Changed since Kris approved it' in s and not t.pg.locator('#v-next-up .open .paper > .band >> nth=0').locator('svg').count(), f'approved {name}: said, with no tick', s)
         ok(t.pg.locator('#v-next-up .open [data-do=finish]').count() == 1, f'approved {name}: filing is not stopped')
         t.press('#v-next-up .open [data-do=changes]', 900); ok(seen7(t) is True and 'counties out' in t.text('#v-next-up .open .paper'), f'approved {name}: Show changes against the approved copy, paragraph 7 in sight', seen7(t)); t.shot(f'4-filing-changes-{name}'); t.done(f'approved {name}')
-    for tag, copy, doc in (('same', '\n'.join(NEW), NEW), ('no copy', None, NEW), ('kept without words', '[not shown: open the Doc]', NEW), ('part of the Doc hidden', '\n'.join(NINE), NINE[:3] + ['[not shown: open the Doc]'] + NINE[4:])):
+    for tag, copy, doc in (('same', '\n'.join(NEW), NEW), ('no copy', None, NEW), ('kept without words', '[not shown: open the Doc]', NEW)):
         t = P(p, approved_job(copy, doc)); s = band(t); ok('Kris approved it' in s and 'Changed since' not in s, f'approved, {tag}: as before, nothing claimed', s); t.done(f'approved {tag}')
 
 def sent_back(para=2):
@@ -321,6 +321,9 @@ def every_way_into_a_bill(p):
     def told(rec):
         b, d = approved_job('\n'.join(NINE))(rec); rec.data['bill_messages'] = [{'id': 'm1', 'bill_id': b['id'], 'advocate_id': by(rec, 'KV')['id'], 'body': '@Nate can you write the testimony?', 'mentions': [rec.me['id']], 'created_at': after(hours=-6), 'deleted_at': None, 'edited_at': None}]; return b, d
     t = P(p, told); t.pg.evaluate("n => window.__nextup.APP.leaf('told', n)", key(t.x[0])); t.pg.wait_for_timeout(1500); s = t.text('#leaf'); t.shot('10-told'); ok('Kris approved it. It has changed since' in s, 'a message: what happened since says it changed', s[:300]); t.done('told')
+    def told_twice(rec):
+        b, d = second_job(copy=NEW, doc=NEW, taken=-9, status='approved', two=True)(rec); rec.data['bill_messages'] = [{'id': 'm1', 'bill_id': b['id'], 'advocate_id': by(rec, 'KV')['id'], 'body': '@Nate can you write the testimony?', 'mentions': [rec.me['id']], 'created_at': after(hours=-6), 'deleted_at': None, 'edited_at': None}]; return b, d
+    t = P(p, told_twice); t.pg.evaluate("n => window.__nextup.APP.leaf('told', n)", key(t.x[0])); t.pg.wait_for_timeout(1500); s = t.text('#leaf'); ok('Lauren approved it' in s and 'Kris' not in s.split('Since then')[1][:80], 'a message, approved twice: the last one is named, as on the card', s[:300]); t.done('told, twice')
     for first in ('#next-up', '#bills'):
         t = P(p, approved_job('\n'.join(NINE), NINE), at=first); n = key(t.x[0]); s = bill_page(t, n); ok('Kris approved it' in s and 'hanged since' not in s, f'later, from {first}: the same words at first', s[:200]); a = len(SEND['calls']); change_words()
         t.pg.evaluate("location.hash = '#bills'"); t.pg.wait_for_timeout(500); later_on(t, 4 * 60e3); s = bill_page(t, n); ok('Changed since Kris approved it' in s and len(SEND['calls']) == a + 1, f"later, from {first}: the bill's page looks again after a few minutes, once", [len(SEND['calls']) - a, s[:200]]); t.done(f'later {first}')
@@ -336,17 +339,32 @@ def words_under_a_reader(p):
     """a testimony that is open is not read again under whoever reads it: only when they ask, or come back to it"""
     t = P(p, approved_job('\n'.join(NINE), NINE)); a = len(SEND['calls']); change_words(); [(later_on(t, 60e3), t.pg.evaluate("window.__nextup.M.refresh('clock')"), t.pg.wait_for_timeout(300)) for _ in range(6)]
     ok(len(SEND['calls']) == a and 'From the Google Doc' in t.paper(), 'open: the words stay, with the time they are from', len(SEND['calls']) - a); t.press('#v-next-up .open [data-words-again]', 1500); s = band(t); ok('Changed since Kris approved it' in s and not ticks(t), 'open: Get the latest says it changed', s); t.done('under a reader')
+    good = '#leaf [data-do=main]'; held = lambda t: t.text('#leaf .words')
+    # the second look, read in the panel over the bill's page, which looks at the Doc for itself
+    t = P(p, second_job(copy=NINE, doc=NINE), at='#bills'); n = key(t.x[0]); bill_page(t, n); t.pg.evaluate("n => window.__nextup.APP.leaf('past', n + '|now')", n); t.pg.wait_for_timeout(1500); a = len(SEND['calls']); change_words(); [(later_on(t, 60e3), t.pg.evaluate("window.__nextup.M.refresh('clock')"), t.pg.wait_for_timeout(300)) for _ in range(5)]
+    ok(NEW[6] not in held(t) and len(SEND['calls']) == a, "over the bill's page: the words that are being read stay", len(SEND['calls']) - a); t.pg.locator(good).first.click(); t.pg.wait_for_timeout(1500); ok(t.moves() == [], "over the bill's page: the second look is refused, the words are others now", [t.moves(), t.said()]); ok(NEW[6] in held(t), "over the bill's page: and the new ones are there"); t.pg.locator(good).first.click(); t.pg.wait_for_timeout(1500); ok(t.moves() == ['approve'], "over the bill's page: read, it can be given", t.moves()); t.done("over the bill's page")
+    t = P(p, approved_job('\n'.join(NINE), NINE), at='#bills'); n = key(t.x[0]); bill_page(t, n); t.pg.evaluate("n => window.__nextup.APP.leaf('past', n + '|now')", n); t.pg.wait_for_timeout(1500); change_words(); [(later_on(t, 60e3), t.pg.evaluate("window.__nextup.M.refresh('clock')"), t.pg.wait_for_timeout(300)) for _ in range(5)]
+    t.pg.evaluate('window.__nextup.APP.close(true)'); t.pg.wait_for_timeout(7500); s = t.text('#v-bill .bp-test'); ok('Changed since Kris approved it' in s, "the panel is closed: the bill's page looks at once", s[:200]); t.done('panel closed')
+    # come back to after a while (another tab, say): the new words are put in the place of the old ones. The first press is refused, once
+    for tag in ('pressed at once', 'Show changes first'):
+        t = P(p, second_job(copy=NINE, doc=NINE)); change_words(); later_on(t, 4 * 60e3); t.pg.evaluate("window.__nextup.M.refresh('clock')"); t.pg.wait_for_timeout(1500); ok(NEW[6] in t.paper(), f'come back, {tag}: the new words are there')
+        if tag == 'Show changes first': t.press('#v-next-up .open [data-do=changes]', 700)
+        t.approve(); ok(t.moves() == ([] if tag == 'pressed at once' else ['approve']), f'come back, {tag}', [t.moves(), t.said_all()[:160]])
+        if tag == 'pressed at once': ok('the words changed since you read them' in t.said_all(), 'come back: and it says why', t.said_all()[:200]); t.approve(); ok(t.moves() == ['approve'], 'come back: refused once, not twice', t.moves())
+        t.done(f'come back, {tag}')
 
 @test
 def a_part_that_cannot_be_shown(p):
     """a picture or a waiting suggestion hides one place, and the rest is still compared"""
     pic = lambda l: l[:3] + [HID] + l[3:]
     beside = lambda l, s: l[:3] + [f'{s} {HID}'] + l[3:]
-    for tag, copy, doc in (('a picture in both', pic(NINE), pic(NEW)), ('a suggestion waits now', NINE, NEW + [WAITS]), ('a suggestion waited then', NINE + [WAITS], NEW), ('words beside a picture', beside(NINE, 'We support this.'), beside(NINE, 'We oppose this.')), ('a paragraph more, beside a picture', pic(NINE), pic(NINE) + ['One more.'])):
+    for tag, copy, doc in (('a picture in both', pic(NINE), pic(NEW)), ('a suggestion waits now', NINE, NEW + [WAITS]), ('a suggestion waited then', NINE + [WAITS], NEW), ('words beside a picture', beside(NINE, 'We support this.'), beside(NINE, 'We oppose this.')), ('a paragraph more, beside a picture', pic(NINE), pic(NINE) + ['One more.']), ('a picture put in', NINE, pic(NINE)), ('a picture taken out', pic(NINE), NINE), ('a paragraph became a picture', NINE, NINE[:3] + [HID] + NINE[4:]), ('a picture became a sentence', NINE[:3] + [HID] + NINE[4:], NINE[:3] + ['We oppose the part about the counties.'] + NINE[4:]), ('a sentence turned, with a picture put in it', NINE, NINE[:6] + [f'We support the amendment. {HID}'] + NINE[7:]), ('only a picture is left', NINE, [HID]), ('emptied', NINE, [''])):
         t = P(p, approved_job('\n'.join(copy), doc)); s = band(t); ok('Changed since Kris approved it' in s and not ticks(t), f'{tag}: says it changed', s)
-        if tag != 'words beside a picture': t.press('#v-next-up .open [data-do=changes]', 700); x = t.pg.locator('#v-next-up .open .paper .k-new').count(); ok(x == 1, f'{tag}: Show changes shows the one that changed, and not the suggestion', x)
+        if 'picture' not in tag or tag in ('a picture in both', 'a paragraph more, beside a picture'):
+            if tag == 'emptied': t.done(tag); continue
+            t.press('#v-next-up .open [data-do=changes]', 700); x = t.pg.locator('#v-next-up .open .paper .k-new').count(); ok(x == 1, f'{tag}: Show changes shows the one that changed, and not the suggestion', x)
         t.shot(f"10-{tag.replace(' ', '-').replace(',', '')}"); t.done(tag)
-    for tag, copy, doc in (('the same, with a picture', pic(NINE), pic(NINE)), ('a suggestion waits, nothing else', NINE, NINE + [WAITS]), ('a suggestion was put away', NINE + [WAITS], NINE), ('a part can be read now', NINE[:3] + [HID] + NINE[4:], NINE), ('nothing of the Doc can be read', NINE, [HID])):
+    for tag, copy, doc in (('the same, with a picture', pic(NINE), pic(NINE)), ('a suggestion waits, nothing else', NINE, NINE + [WAITS]), ('a suggestion was put away', NINE + [WAITS], NINE)):
         t = P(p, approved_job('\n'.join(copy), doc)); s = band(t); ok('Kris approved it' in s and 'Changed since' not in s, f'{tag}: nothing claimed', s); t.done(tag)
     t = P(p, second_job(copy=pic(NINE), doc=pic(NEW))); s = band(t); ok('Changed since Kris approved it' in s and not ticks(t), 'second look, a picture in both: says it changed', s); t.done('second look, picture')
 
@@ -373,6 +391,8 @@ def filed_and_which_copy(p):
     t = P(p, setup); s = open_it(t); ok(NINE[1][:40] not in s and 'as they were approved' not in s, 'filed, only older words kept: they are not shown as the approved ones', s[:300]); t.done('filed, older')
     t = P(p, approved_job('\n'.join(NINE))); b, d = t.x; t.press('#v-next-up .open [data-do=finish]', 1500); s = open_it(t); ok(t.moves() == ['file'] and NEW[6] not in s, 'filed just now: its copy is not there yet', s[:200])
     t.rec.data['letter_versions'].append(just_now(d, 9, 'file', NEW)); t.pg.evaluate('window.__nextup.APP.close(true)'); later_on(t, 40e3); s = open_it(t); t.pg.wait_for_timeout(600); s = t.text('#leaf'); t.shot('10-filed-late-copy'); ok(NEW[6] in s, 'filed just now: the words it went in with, once they are there', s[:300]); t.done('filed, a little later')
+    t = P(p, approved_job('\n'.join(NINE), NINE)); b, d = t.x; t.press('#v-next-up .open [data-do=finish]', 1500); s = open_it(t); ok('is not here yet' in s and 'No copy could be read' not in s, 'filed just now: its copy is on its way, and that is what it says', s[:300]); t.pg.evaluate('window.__nextup.APP.close(true)'); t.rec.data['letter_versions'].append(just_now(d, 20, 'file', NINE)); later_on(t, 40e3); open_it(t); t.pg.wait_for_timeout(600); ok(NINE[6] in t.text('#leaf'), 'filed: the words of the first filing')
+    t.pg.locator('#leaf [data-do=unfile]').first.click(); t.pg.wait_for_timeout(1500); t.pg.evaluate('window.__nextup.APP.close(true)'); change_words(); t.pg.evaluate("location.hash = '#next-up'"); t.pg.wait_for_timeout(1500); t.press('#v-next-up .open [data-do=finish]', 1500); t.rec.data['letter_versions'].append(just_now(d, 30, 'file', NEW)); open_it(t); t.pg.wait_for_timeout(600); s = t.text('#leaf'); ok(t.moves() == ['file', 'unfile', 'file'] and NEW[6] in s, 'filed, taken back, changed and filed again: the words of the last filing', [t.moves(), s[:200]]); t.done('filed twice')
 
 @test
 def practice_approvals(p):
@@ -388,6 +408,8 @@ def practice_approvals(p):
         g.locator('#leaf [data-do=rightnow]').click(); g.wait_for_timeout(900)
     fresh_day(); go('KV'); s = paper('HB 2121'); ok('Nate approved it' in s[0] and s[1], 'practice, approved before the day: as before', s); go('NT'); side('HB 2121', '1.5'); go('KV'); right('HB 2121', 'Other words that nobody approved.')
     for who, says in (('KV', 'Nate'), ('KR', 'Nate'), ('NT', None)): go(who); s = paper('HB 2121'); ok(not s[1] and 'approved it.' not in s[0].replace('Changed since Nate approved it.', '').replace('Changed since you approved it.', '') and (not says or 'Changed since Nate approved it' in s[0]), f'practice, approved before the day, then rewritten: seen as {who}', s)
+    fresh_day(); go('KV'); g.evaluate("location.hash = '#bill/HB2121'"); g.wait_for_timeout(900); g.locator('#v-bill [data-do=leaf][data-a=early]').first.click(); g.wait_for_timeout(700); g.locator('#leaf textarea').nth(1).fill('Begun early for the next committee.'); g.wait_for_timeout(300); g.locator('#leaf [data-do=keepearly]').click(); g.wait_for_timeout(900); g.evaluate('window.__nextup.APP.close(true)'); s = paper('HB 2121')
+    ok('Nate approved it.' in s[0] and s[1] and 'Begun early' not in g.inner_text('#leaf .paper'), 'practice, the next testimony is begun: the approved one keeps its own words', s)
     fresh_day(); go('KR'); g.evaluate("() => { const M = window.__nextup.M, j = M.jobsFor('HB 1523').find(x => !x.done && x.d); location.hash = '#next-up'; setTimeout(() => window.__nextup.APP.verbs['nx-open'](j.id), 50) }"); g.wait_for_timeout(900); g.locator('#v-next-up .open [data-do=main]').click(); g.wait_for_timeout(800)
     go('NT'); side('HB 1523', '-1'); go('KV'); right('HB 1523'); s = paper('HB 1523'); ok('Changed since Kris approved it' in s[0] and not s[1], 'practice, our side turned and no word changed: the approval was for the other side', s)
     go('NT'); side('HB 1523', '1'); go('KV'); right('HB 1523'); s = paper('HB 1523'); ok('Kris approved it.' in s[0] and 'Changed' not in s[0], 'practice, back to the side it was approved for: approved', s)

@@ -64,7 +64,7 @@ const said = (c, i) => `<div class="comment"><b>${esc(c.advocate_id === M.meId()
 function live(j) {
   const url = web(j.doc); if (!j.d || !url) return docs(j);
   const e = W.read(j.d); if (!e.v) return e.flight ? docs(j, 'Getting the words') : docs(j, 'The words could not be read just now.', j.d.id);
-  const t = e.v.paragraphs, after = changedSince(j, true), d = M.changes(j), on = d && shown.has(j.id), whole = t.join(' ').trim();
+  const t = e.v.paragraphs, after = changedSince(j, true), d = M.changes(j), on = d && shown.has(j.id), whole = t.join(' ').trim(); if (on) e.unsaid = false;      // they have pressed Show changes
   // What the band says. A position that changed comes first, whatever else did. What changed since this person looked is for whoever is reading it to approve; whoever is fixing it keeps what was asked of them.
   const sent = Date.parse(j.d.submitted_at || 0), last = j.kind === 'fix' && e.comments.filter(c => Date.parse(c.created_at) >= sent).pop(), since = after ? sinceSays(j) : '';
   const where = last && last.paragraph != null ? (t[last.paragraph] !== last.quote && t.includes(last.quote) ? t.indexOf(last.quote) : last.paragraph) + 1 : 0;
@@ -136,5 +136,5 @@ const nudged = who => { const h = nudgedBy(who); return h ? `${who} was sent a m
 const asWho = p => { const rec = new URLSearchParams(location.search).get('shared'); return `?${rec ? `shared=${encodeURIComponent(rec)}` : 'demo=1'}&amp;as=${encodeURIComponent(M.personOf(p)?.initials || p)}#next-up`; };
 /** for a page with the button to file it and no words beside it */
 const sinceLine = j => changedSince(j) ? sinceSays(j) : '';
-export const KIT = { sinceLine, passed, asWho, signs, noT, mayNone, noForm, withIt, reread, nudged, also, few, docs, web, CAPITOL, num, shown, positions, main, sent, esc, nb, clock, line, disc, tick, tickOn, out, does, named, band, letter, people, person, jobsOf };
+export const KIT = { sinceLine, passed, okBy, asWho, signs, noT, mayNone, noForm, withIt, reread, nudged, also, few, docs, web, CAPITOL, num, shown, positions, main, sent, esc, nb, clock, line, disc, tick, tickOn, out, does, named, band, letter, people, person, jobsOf };
 export default KIT;

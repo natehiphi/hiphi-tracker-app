@@ -11,7 +11,7 @@ const KEEP = 3 * 60e3, WAIT = 12e3, box = new Map(), past = new Map();
 const late = q => AbortSignal.timeout ? q.abortSignal(AbortSignal.timeout(WAIT)) : q, got = r => { if (r.error) throw r.error; return r.data; };
 const text = v => v.paragraphs.join('\n'), lines = body => body ? String(body).split('\n') : [], stamp = d => [d.status, d.review_note || '', d.submitted_at || ''].join('|');
 // seen: the words last drawn for this person. base: what "Show changes" compares with.
-const entry = id => box.get(id) || box.set(id, { v: null, at: 0, drawn: 0, failed: false, flight: null, seen: null, base: null, changed: false, comments: [], stamp: '', older: false, saw: null }).get(id);
+const entry = id => box.get(id) || box.set(id, { v: null, at: 0, drawn: 0, failed: false, flight: null, seen: null, base: null, changed: false, comments: [], stamp: '', older: false, saw: null, asked: false, unsaid: false, due: 0 }).get(id);
 
 async function ask(id) {
   const { data } = await S.supa.auth.getSession();
@@ -47,11 +47,16 @@ function remember(id, vid) {
 export function read(d) {
   const e = entry(d.id), now = Date.now(), back = now - e.drawn > KEEP; e.drawn = now;
   if (!e.flight && (!e.at || e.stamp !== stamp(d) || back && now - e.at > KEEP)) load(d);
-  if (e.v) { if (e.seen && text(e.seen) !== text(e.v)) { e.base = e.seen; e.changed = true; } e.seen = e.v; remember(d.id, e.v.id); }
+  if (e.v) { if (e.seen && text(e.seen) !== text(e.v)) { e.base = e.seen; e.changed = true; e.unsaid = !e.asked; } if (!e.flight) e.asked = false; e.seen = e.v; remember(d.id, e.v.id); }
   return e;
 }
-/** For a page that says a testimony is approved without drawing its words: they are read, and again after a few minutes, so that it can say when they changed since. It does not count as this person having seen them. */
-export const glance = d => { const e = entry(d.id); if (!e.flight && (!e.at || e.stamp !== stamp(d) || Date.now() - e.at > KEEP)) load(d); };
+/** For a page that says a testimony is approved without drawing its words: they are read, and again after a few minutes, so that it can say when they changed since. It does not count as this person having seen them. The panel can lie over such a page with the words themselves: they are not swapped under whoever reads them there, and looked at once it is closed. */
+const inPanel = id => typeof document !== 'undefined' && [...document.querySelectorAll('#leaf:not([hidden]) [data-words-again]')].some(b => b.dataset.wordsAgain === String(id));
+export function glance(d) {
+  const e = entry(d.id); clearTimeout(e.due); if (e.flight || e.at && e.stamp === stamp(d) && Date.now() - e.at <= KEEP) return;
+  if (inPanel(d.id)) wake(d.id); else load(d);
+}
+function wake(id) { const e = entry(id); clearTimeout(e.due); e.due = setTimeout(() => inPanel(id) ? wake(id) : refresh('clock'), 5e3); }
 /** what has been read already, without asking */
 export const peek = id => box.get(id) || null;
 /** Before an approval: the words are read once more. 'unseen': this person was never shown any. 'changed': not the ones shown. 'unread': they cannot be read (the approval goes on, and says so). null: the same. */
@@ -60,17 +65,14 @@ export async function check(d) {
   const e = entry(d.id), was = e.seen;
   if (!was && e.failed && Date.now() - e.at < 60e3) return 'unread';
   checking = true; try { await load(d); } finally { checking = false; } if (e.failed) { e.saw = was; return 'unread'; } e.saw = null;      // saw: approved without the last look, so these are the words it was given for
-  if (!was) return 'unseen'; if (text(was) !== text(e.v)) return 'changed';
+  if (!was) return 'unseen'; if (text(was) !== text(e.v)) { e.asked = true; return 'changed'; }      // asked: the new ones are announced
+  if (e.unsaid) { e.unsaid = false; return 'changed'; }      // others were put in their place while this person had them open, and nobody said so where they were reading
   e.changed = false; return null;             // what changed under them has now been approved
 }
 /** Approved, and waiting for a second look or to be filed: is the Doc still what was approved? When it is not, "Show changes" compares with the approved copy. No copy yet of the last approval, or one kept without words: nothing is claimed. drawn: the words at hand stand on the screen under it. */
-const oks = new Map(), hides = p => p.includes(UNREAD), waits = p => p.startsWith('Suggested changes are waiting');
-/** Are these other words? Where a part cannot be shown, a picture say, the rest is compared all the same. A paragraph that can be read now and could not before, or the other way round, is not called a change. */
-function differs(was, now) {
-  const a = was.filter(p => !waits(p)), n = now.filter(p => !waits(p)); if (a.join('\n') === n.join('\n')) return false;
-  const gone = a.filter(p => { const i = n.indexOf(p); if (i >= 0) n.splice(i, 1); return i < 0; }), h = l => l.filter(hides).length, d = h(gone) - h(n);      // n: what is new
-  return !d || n.length - h(n) > Math.max(0, d) || gone.length - h(gone) > Math.max(0, -d);
-}
+const oks = new Map(), waits = p => p.startsWith('Suggested changes are waiting');
+/** Are these other words? The same Doc always gives the same text, so any difference is a change: also a picture that came or went, and a Doc that was emptied. Only the line that says suggestions are waiting does not count: a suggestion is not in the testimony yet. */
+const plain = l => l.filter(p => !waits(p)).join('\n'), differs = (was, now) => plain(was) !== plain(now);
 export function sinceApproval(d, drawn) {
   const e = entry(d.id), when = d.second_approved_at || d.approved_at, k = `${d.id}|${when}`; let x = oks.get(k);
   if (!x || !x.body && x.at && Date.now() - x.at > 30e3) {
@@ -83,7 +85,7 @@ export function sinceApproval(d, drawn) {
   }
   if (!e.v || e.older && !drawn) return false; const n = e.v.paragraphs, was = lines(x.body);
   if (e.saw && (d.second_approved_by || d.approved_by) === S.me?.id && differs(e.saw.paragraphs, n)) { e.base = e.saw; return true; }      // the copy was taken after a late change this person was never shown
-  if (!x.body || was.every(hides) || n.every(hides) || !differs(was, n)) return false;
+  if (!x.body || x.body === UNREAD || !differs(was, n)) return false;
   e.base = { id: x.id, paragraphs: [...was.filter(p => !waits(p)), ...n.filter(waits)] }; return true;
 }
 /** a remark beside a paragraph (or about the whole, para null), with the words it was about. True: saved. */
@@ -96,9 +98,9 @@ export async function comment(id, para, body) {
 }
 /** the words testimony went in with: the copy taken when it was marked filed, else when it was last approved; never an older one. The copy of the filing can come a little after it, so it is asked for a few times. state: getting, ok, none, failed */
 export function filed(d) {
-  const id = d.id, since = (r, t) => r && r.body && r.body !== UNREAD && !(Date.parse(r.taken_at) < Date.parse(t)) ? r : null;
-  let x = past.get(id); if (x && !(x.at && Date.now() - x.at > 30e3 && (x.state === 'failed' || x.step !== 'file' && x.tries < 5))) return x;
-  if (!x) past.set(id, x = { state: 'getting', paragraphs: null, step: '', at: 0, tries: 0 }); else if (x.state === 'failed') x.state = 'getting'; x.at = 0; x.tries++;
+  const id = d.id, key = `${id}|${d.filed_at || ''}`, since = (r, t) => r && r.body && r.body !== UNREAD && !(Date.parse(r.taken_at) < Date.parse(t)) ? r : null;
+  let x = past.get(key); if (x && !(x.at && Date.now() - x.at > 30e3 && (x.state === 'failed' || x.step !== 'file' && x.tries < 5))) return x;
+  if (!x) past.set(key, x = { state: 'getting', paragraphs: null, step: '', at: 0, tries: 0 }); else if (x.state === 'failed') x.state = 'getting'; x.at = 0; x.tries++;
   (async () => {
     try {
       const l = got(await late(S.supa.from('letter_versions').select('id,step,body,taken_at').eq('draft_id', id).in('step', ['file', 'approve']).order('id', { ascending: false }).limit(10))) || [], last = s => l.find(y => y.step === s);
