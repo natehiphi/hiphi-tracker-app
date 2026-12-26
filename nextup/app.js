@@ -141,7 +141,7 @@ APP.change = async (fn, how) => {
   how = how || {}; if (acting) return null; if (!M.DEMO && navigator.onLine === false) { APP.trouble({ unsent: true, plain: true }); return null; } acting = true;     // known at once, so nobody waits for it
   const b = how.el || document.activeElement, wait = setTimeout(() => { if (b && b.setAttribute) b.setAttribute('aria-busy', 'true'); }, 120); let e = null;
   try { e = await patient(M.hold(fn)); } catch (x) { clearTimeout(wait); acting = false; if (b && b.removeAttribute) b.removeAttribute('aria-busy'); M.refresh('own'); APP.trouble(x); if (x.changed) APP.toChange(x.changed); return null; }
-  clearTimeout(wait); acting = false; if (b && b.removeAttribute) b.removeAttribute('aria-busy'); if (!e) { M.refresh('own'); return null; }
+  clearTimeout(wait); acting = false; if (b && b.removeAttribute) b.removeAttribute('aria-busy'); if (!e) { M.refresh('own'); return null; } if (did) did.t = performance.now();      // a slow save: the page changes only now
   if (can.words && $('#undo.bad:not(.stay)')) $('#undo').hidden = true;      // an earlier refusal is no longer true
   const play = view === 'next-up' && !how.stay && how.moment && APP.views['next-up'].play;
   if (play) { APP.close(true); playing = true; try { play(how.moment, how.job, () => { M.commit(e); playing = false; return e; }); } finally { playing = false; } if (e.more || e.unread || phone.matches && !APP.views[view].resting()) APP.undoLine(e); }      // more: not all of it was done, which the card alone does not say
@@ -196,6 +196,32 @@ APP.undo = async n => {
 // same spot is left out: it belongs to the press before it, and must not take back what that one has just done.
 let last = { t: -1e9, x: 0, y: 0, undo: false }, later = 0;
 const repeated = (ev, el) => { const t = performance.now(), near = Math.hypot(ev.clientX - last.x, ev.clientY - last.y) < 40, r = ev.detail > 1 || near && (t - last.t < 400 || last.undo); last = { t, x: ev.clientX, y: ev.clientY, undo: el.dataset.do === 'undo' }; return r; };
+// When a job is done the next one takes its place, often with its button on the same spot. A second press a second or more later then marked testimony as filed that had not gone in, sent another bill's for
+// approval, or gave it to whoever's name had opened under the finger (R-438). So a press on the same spot is held once, if something else lies there now and would do something to a job: within five seconds of a
+// press that saved something, or when another bill lies there by now (Next), because nobody has read that one yet; within two of one that only opened a choice about the same bill. Behind can.once: until Nate has chosen, it is in the practice copy only.
+// The page says what was done and "Press again for HB 2300". The next press counts once there was time to read that (1.2 seconds); quicker ones belong to the same burst and are held too.
+// Another spot, the keyboard, and whoever has typed since are never held. A list pressed through on purpose stays as it is: Not now, Lead this bill, a reminder. A finger lands beside its first press: 40 px.
+let did = null; const SAVED = 5000, OPENED = 2000, SPOT = 40, BURST = 1200, what = el => [el.dataset.do, el.dataset.a, el.dataset.b].join('|');
+// Which bill a button is about: it names a job, a bill, or "hand:HB 2121"; one that names nothing (Next, Never mind) belongs to the job it stands in.
+const billOf = el => { for (const x of [el.dataset.a, el.dataset.b, el.closest('[data-k]')?.dataset.k]) for (const k of x ? [x, x.slice(x.indexOf(':') + 1)] : []) { const n = M.job(k)?.bill || (M.bill(k) ? k : ''); if (n) return n; } return ''; };
+const ACTS = /^(finish|notfiled|give|handto|assign|position|pubpos|posbackgo|nx-send|nt-save|nx-letgo|takeover|approveown|recall|sendletter|unfile|lead|unlead|untrack|nudge1?|notnow|nx-give|nx-change|nx-nudge|nt-open)$/;
+// The main button begins some jobs and finishes others; what only opens a Doc or the Capitol's page is held where it is another bill's and nobody asked for that bill.
+const acts = el => { const d = el.dataset.do, j = d === 'main' && M.job(el.dataset.a); return ACTS.test(d) || !!j && (!!j.nodoc || !M.kind(j).out) || /^(main|opened|mailed)$/.test(d) && !/^(nx-next|nx-open|job|leaf|page|mailed)$/.test(did.on) && billOf(el) !== did.bill; };
+const unseen = (ev, el) => {
+  if (!did || !(ev.detail > 0) || Math.hypot(ev.clientX - did.x, ev.clientY - did.y) >= SPOT || what(el) === did.what || /^(notnow|lead|nudge)$/.test(did.on) && el.dataset.do === did.on) return false;
+  const t = performance.now(), burst = did.told && t - did.told < BURST; return (burst || !did.told && t - did.t < (M.logOf().length !== did.n || billOf(el) !== did.bill ? SAVED : OPENED)) && acts(el);
+};
+const heldBack = el => {
+  const first = !did.told, e = M.logOf().slice(did.n).filter(x => x.who === M.me() && x.say).pop(), n = billOf(el); did.told = performance.now(); if (!first) return;
+  line(`${e ? e.say : 'This page just changed'}. Press again ${el.dataset.do === 'notnow' && M.bill(n) ? `to put off ${n}` : e && M.bill(n) && n !== e.bill ? `for ${n}` : 'if you meant it'}`, { bad: true, undo: e && phone.matches && M.canUndo(e) ? e.n : 0 });
+  const u = $('#undo').getBoundingClientRect(), r = el.getBoundingClientRect();
+  if (r.bottom > u.top && r.top < u.bottom && r.right > u.left && r.left < u.right) el.scrollIntoView({ block: 'center', behavior: APP.calm.matches ? 'auto' : 'smooth' });      // the line lies over the button it speaks of
+};
+const pressed = (ev, el) => {
+  if (did?.told && /Press again (for|if|to)/.test($('#undo b')?.textContent || '')) $('#undo').hidden = true;      // the question is answered
+  did = can.once && ev.detail > 0 ? { t: performance.now(), x: ev.clientX, y: ev.clientY, on: el.dataset.do, what: what(el), bill: billOf(el), n: M.logOf().length } : null;
+};
+document.addEventListener('input', () => { did = null; }, true);      // whoever has typed since has seen the page: "Ask for a change", the note, Send
 const undoSoon = (n, el) => { clearTimeout(later); el.setAttribute('aria-busy', 'true'); const go = () => { const left = busyUntil - performance.now(); if (left > 0 || acting) { later = setTimeout(go, Math.max(left, 60)); return; } el.removeAttribute('aria-busy'); if (M.logOf().some(x => x.n === +n)) APP.undo(n); }; go(); };
 
 // ---------- the verbs every screen uses ----------
@@ -227,9 +253,10 @@ Object.assign(verbs, {
 });
 document.addEventListener('click', ev => {
   const el = ev.target.closest('[data-do]'); if (ev.target.id === 'veil') return APP.close(); if (!el) return;
-  const twice = repeated(ev, el), rests = performance.now() < busyUntil; if (rests && !acting && !twice && el.dataset.do === 'undo') return undoSoon(el.dataset.a, el);
+  if (!acting && unseen(ev, el)) { ev.preventDefault(); if (performance.now() - did.t > 700) heldBack(el); return; }
+  const twice = repeated(ev, el), rests = performance.now() < busyUntil; if (rests && !acting && !twice && el.dataset.do === 'undo') { pressed(ev, el); return undoSoon(el.dataset.a, el); }
   if ((acting && el.dataset.do !== 'reload') || rests) { if (el.tagName === 'A') ev.preventDefault(); return; } const f = verbs[el.dataset.do]; if (!f) { console.error('Nothing answers data-do="' + el.dataset.do + '"'); return; }
-  if (el.tagName === 'A' && el.target !== '_blank') ev.preventDefault(); f(el.dataset.a, el.dataset.b, el, ev);
+  if (el.tagName === 'A' && el.target !== '_blank') ev.preventDefault(); pressed(ev, el); f(el.dataset.a, el.dataset.b, el, ev);
 });
 document.addEventListener('keydown', ev => {
   const typing = /^(INPUT|TEXTAREA|SELECT)$/.test(ev.target.tagName), mod = ev.metaKey || ev.ctrlKey;
