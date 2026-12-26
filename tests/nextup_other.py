@@ -198,6 +198,27 @@ def first_day(p):
         ok(not errs, f'first day {w}: no script error', errs[:3]); pg.context.close()
     pg, errs = practice(b, 'KR', 1280, 800); panel(pg); rows = pg.evaluate("async () => (await import('/nextup/other.js')).groups().some(g => g.rows.some(r => r.today))"); t = pg.inner_text('#leaf'); ok(rows and 'None of these has to be done today' not in t and 'Nobody has said they are going to a hearing today. The rest can wait.' in t, 'a hearing today with nobody going is said first in Other possible action items', t[:300]); b.close()
 
+# On a phone the page makes room when the green line lies on the open job's buttons. It did so half a second after presses counted again, and "Mark as filed" came to lie where a finger was on its way to
+# "File at the Capitol" (R-440, found in review). So from 0.56 s after a press no button may change its place, also after a panel closes, and the first of them is never under the line.
+STAND = """() => { window.stands = []; const t0 = performance.now(), go = () => { window.stands.push([performance.now() - t0, [...document.querySelectorAll('#v-next-up .job.open .acts button')].filter(b => b.offsetParent).map(b => b.innerText.trim() + ' ' + Math.round(b.getBoundingClientRect().top)).join(' | ')]); if (performance.now() - t0 < 2200) setTimeout(go, 30); }; go(); }"""
+def stands_still(p):
+    b = p.chromium.launch()
+    for w, h in ((390, 844), (390, 664), (360, 640)):
+        for who, leaf in (('KR', False), ('KR', True), ('JS', False)):
+            pg, errs = practice(b, who, w, h); tag = f'{who} {w}x{h}'
+            if leaf: pg.evaluate("() => { const N = window.__nextup, j = N.M.nextUp().find(j => j.kind === 'write'); N.APP.go('next-up', j.id); }"); pg.wait_for_timeout(900); pg.locator('#v-next-up .job.open .acts [data-do=main]').first.click(); pg.wait_for_timeout(1200); ok(pg.locator('#leaf').is_visible(), f'stands still, {tag}: a panel opens')
+            for step in range(1 if leaf else 3):
+                pg.evaluate(STAND)
+                if leaf: pg.evaluate("window.__nextup.APP.close()")
+                else:
+                    go = pg.locator('#v-next-up .job.open .acts .btn:is([data-do=finish],[data-do=main]):visible')
+                    if not go.count(): break
+                    r = go.last.scroll_into_view_if_needed() or go.last.bounding_box(); pg.mouse.click(r['x'] + r['width'] / 2, r['y'] + r['height'] / 2)
+                pg.wait_for_timeout(2400); l = [x for x in pg.evaluate('window.stands') if x[0] >= 560]; ok(len(l) > 10 and len({x[1] for x in l}) == 1, f'stands still, {tag}, {"a panel closed" if leaf else f"press {step + 1}"}: no button moves once presses count', sorted({x[1] for x in l})[:3])
+                low = pg.evaluate("() => { const u = document.querySelector('#undo'), b = [...document.querySelectorAll('#v-next-up .job.open .acts>.btn')].find(b => b.offsetParent), n = document.querySelector('#v-next-up .job.open :is(h1,h2)').getBoundingClientRect(); return !b || u.hidden ? null : [Math.round(b.getBoundingClientRect().bottom), Math.round(u.getBoundingClientRect().top), Math.round(n.top), Math.round(document.querySelector('header').getBoundingClientRect().bottom)]; }"); ok(not low or low[2] >= low[3] - 1 and (low[0] <= low[1] + 14 or h < 700), f'stands still, {tag}: the first button is clear of the green line, and the name of the job stays', low)
+            ok(not errs, f'stands still, {tag}: no script error', errs[:3]); pg.context.close()
+    b.close()
+
 # A bill's own words stay as the Legislature wrote them.
 THEIRS = lambda t: re.sub(r'warning letters', '', t)
 def words(p):
@@ -431,7 +452,7 @@ def week1s(p):
         if SHOTS: pg.screenshot(path=f'{SHOTS}/week1s-{w}.png', full_page=True)
         ok(not errs, f'week1s {w}: no script error', errs[:3]); b.close()
 
-T = {f.__name__: f for f in [counts, opens, done, real, empty, search, words, week1, week1h, week1p, week1r, week1s, margin, find_help, first_day]}
+T = {f.__name__: f for f in [counts, opens, done, real, empty, search, words, week1, week1h, week1p, week1r, week1s, margin, find_help, first_day, stands_still]}
 if __name__ == '__main__':
     with sync_playwright() as p:
         for k, f in T.items():

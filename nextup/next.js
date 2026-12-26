@@ -290,7 +290,7 @@ function draw(el) {
   if (soon.since) { if (!$('.nx-since', el)) $('.past', el).insertAdjacentHTML('afterend', '<div class="nx-since"></div>'); const at = $('.nx-since', el); if (!sinceWaits(at)) put(at, sinceBox()); }
   const s = $('.stage', el), x = stage(s.clientHeight), key = M.me() + '|' + (cur ? cur.id + cur.kind : ''), words = $('.words', s), at = words && shown === key ? words.scrollTop : null;
   s.className = 'stage ' + x.cls; s.style.gridTemplateColumns = x.cols; s.style.setProperty('--pic', (x.pic || 0) + 'px');
-  const list = $('.nx-rows', s), down = list ? list.scrollTop : 0, fresh = put(s, x.html) || s.querySelector('.filed'); put($('.foot', el), foot()); fit(el, shown === key); shown = key;
+  const list = $('.nx-rows', s), down = list ? list.scrollTop : 0, fresh = put(s, x.html) || s.querySelector('.filed'); put($('.foot', el), foot()); fit(el, shown === key); if (shown !== key) APP.makeRoom?.(); shown = key;
   const rows = $('.nx-rows', s); if (rows && !phone.matches) { const h = rows.clientHeight, n = rows.children.length, half = h / (Math.floor(h / 64 - .5) + .5); rows.style.gridAutoRows = rows.style.gridTemplateRows = n * 64 > h ? half + 'px' : ''; if (fresh) rows.scrollTop = down; }   // too many: the last one shows half, so there is more
   onShow = cur ? { id: cur.id, me: M.me() } : null; last = cur && cur.d ? { id: cur.id, kind: cur.kind, bill: cur.bill, me: M.me(), by: cur.d.approved_by, n: top() } : null;
   const w = $('.words', s); if (fresh) { if (w && at != null) w.scrollTop = at; showComment(w); } edge(w); edge($('.theirs', s));

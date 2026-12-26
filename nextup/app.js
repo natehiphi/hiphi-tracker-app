@@ -124,7 +124,7 @@ APP.back = () => { if (stack.length < 2) return APP.close(); stack.pop(); drawLe
 APP.otherSitting = id => { const n = $('#undo:not([hidden]) [data-do=undo]')?.dataset.a, e = n && M.logOf().find(x => x.n === +n); if (e && /^att:/.test(e.on) && e.on !== `att:${id}`) $('#undo').hidden = true; };
 // on: a page opens next, and takes the panel's step in the browser's history.
 APP.close = (now, on) => {
-  if (!stack.length) return; stack = []; soonRoom(); markNav(); if (!on) stepOut(); const el = $('#leaf'), veil = $('#veil'); $('#page').inert = false;
+  if (!stack.length) return; stack = []; APP.makeRoom(); markNav(); if (!on) stepOut(); const el = $('#leaf'), veil = $('#veil'); $('#page').inert = false;
   const done = () => { if (!stack.length) { el.hidden = veil.hidden = true; el.innerHTML = ''; } };
   if (now || calm.matches) done(); else { veil.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 200, fill: 'forwards' }).finished.then(a => { done(); a.cancel(); }); el.animate([{ transform: 'none' }, { transform: 'translateX(100%)' }], { duration: 220, easing: EASE, fill: 'forwards' }).finished.then(a => { done(); a.cancel(); }); }
   // back to what opened it, or to its twin if the page was drawn again meanwhile
@@ -173,18 +173,19 @@ APP.toChange = id => setTimeout(() => {
 }, 60);
 // The strip takes its height from the page, so the page fits its words again.
 const strip = on => { const el = $('#undo'), was = el.classList.contains('stay'); el.classList.toggle('stay', on); if (was !== on) dispatchEvent(new Event('resize')); };
-// On a phone that line can lie on the buttons of the job in front, for as long as it stays. Once the job stands still the page moves up by the little that is missing, never so far that the job's name goes (R-440).
-let roomTimer = 0;
-const makeRoom = () => {
+// On a phone that line can lie on the buttons of the job in front, for as long as it stays. The page then stands higher by the little that is missing, never so far that the job's name goes (R-440).
+// It moves at once and in one step, while the page still rests or was behind a panel: half a second later "Mark as filed" came to lie where a finger was already on its way to "File at the Capitol".
+// When the same job stays (a nudge, saved after a moment), what stood somewhere else before is not pressed until it has been seen. Places are read from the layout, because the next job may still be gliding in.
+APP.makeRoom = seen => {
   if (!phone.matches || stack.length || view !== 'next-up' || $('#undo').hidden) return;
   const l = $$('#v-next-up .job.open .acts>.btn').filter(b => b.offsetParent), name = $('#v-next-up .job.open :is(h1,h2)'); if (!l.length || !name) return;
-  const u = $('#undo').getBoundingClientRect(), by = Math.min(l[l.length - 1].getBoundingClientRect().bottom + 8 - u.top, name.getBoundingClientRect().top - $('header').getBoundingClientRect().bottom - 8); if (by <= 0 || l[0].getBoundingClientRect().top > u.bottom) return;
-  let page = l[0].parentElement; while (page && !(page.scrollHeight > page.clientHeight + 1 && /auto|scroll/.test(getComputedStyle(page).overflowY))) page = page.parentElement;
-  (page || document.scrollingElement).scrollBy({ top: by, behavior: calm.matches ? 'auto' : 'smooth' });
+  let page = l[0].parentElement; while (page && !(page.scrollHeight > page.clientHeight + 1 && /auto|scroll/.test(getComputedStyle(page).overflowY))) page = page.parentElement; page = page || document.scrollingElement;
+  const at = e => { let t = 0, p = e; for (; p && p !== page; p = p.offsetParent) t += p.offsetTop; return t - page.scrollTop + (p ? page.getBoundingClientRect().top : 0); }, last = l[l.length - 1], u = $('#undo'), foot = u.offsetTop;
+  const by = Math.min(at(last) + last.offsetHeight + 8 - foot, at(name) - $('header').getBoundingClientRect().bottom - 8); if (by <= 0 || at(l[0]) > foot + u.offsetHeight) return;
+  const was = seen && performance.now() >= busyUntil ? standing() : null; page.scrollBy({ top: by, behavior: 'instant' }); if (was) shifted = [...recent(), { at: performance.now(), was, now: standing(), own: true }];
 };
-function soonRoom() { clearTimeout(roomTimer); roomTimer = setTimeout(makeRoom, 700); }
 const line = (say, o) => {
-  const el = $('#undo'); clearTimeout(undoTimer); soonRoom(); el.hidden = false; el.classList.toggle('bad', !!o.bad); strip(!!o.stay); el.innerHTML = `${o.bad ? '' : KIT.tick(24)}<b>${KIT.esc(say)}</b>${o.undo ? `<button type="button" data-do="undo" data-a="${o.undo}">Undo</button>` : o.reload ? '<button type="button" data-do="reload">Reload</button>' : `<button type="button" data-do="hush" aria-label="Close this message">${KIT.line('close', 24)}</button>`}`; if (o.bad) APP.say(say);
+  const el = $('#undo'); clearTimeout(undoTimer); requestAnimationFrame(() => APP.makeRoom(true)); el.hidden = false; el.classList.toggle('bad', !!o.bad); strip(!!o.stay); el.innerHTML = `${o.bad ? '' : KIT.tick(24)}<b>${KIT.esc(say)}</b>${o.undo ? `<button type="button" data-do="undo" data-a="${o.undo}">Undo</button>` : o.reload ? '<button type="button" data-do="reload">Reload</button>' : `<button type="button" data-do="hush" aria-label="Close this message">${KIT.line('close', 24)}</button>`}`; if (o.bad) APP.say(say);
   if (!calm.matches) el.animate([{ transform: 'translateY(16px)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 220, easing: EASE });
   const hide = () => { if (document.hidden || el.matches(':hover, :focus-within')) undoTimer = setTimeout(hide, 3000); else el.hidden = true; }; if (!o.stay) undoTimer = setTimeout(hide, o.bad ? 16000 : 12000);
 };
