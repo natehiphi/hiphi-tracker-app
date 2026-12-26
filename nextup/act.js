@@ -108,7 +108,13 @@ export async function askChange(id, para, text) {
 }
 /** The words of a letter, changed in here (practice copy). Sending it is a separate step, so this one is quiet. */
 // right: somebody read it again after our position changed, and says it is what we want to say.
-export async function letter(id, paras, right) { const j = job(id), was = store.words[j.d.id] || null, made = store.wrote[j.d.id]; store.words[j.d.id] = paras.slice(); delete store.wrote[j.d.id]; saveStore(); return { quiet: !right, bill: j.bill, on: `w:${j.d.id}`, say: right ? `${j.bill}, the testimony is right now` : `${j.bill}, testimony changed`, back: async () => { if (was) store.words[j.d.id] = was; else delete store.words[j.d.id]; if (made !== undefined) store.wrote[j.d.id] = made; saveStore(); } }; }
+// Changed after it was approved: what was approved is kept first, the words (when nobody read them in here: approved before the practice day) and the side they were for.
+function keepApproved(j, right, made) {
+  const d = j.d, by = d.second_approved_by || d.approved_by, of = d.second_approved_at || d.approved_at, had = store.sided[d.id]; if (!by || !/^(approved|second_review)$/.test(d.status)) return () => {};
+  const r = store.read[d.id] = store.read[d.id] || {}; if (!r[by]) r[by] = (M.letter(j) || []).slice(); if (right && made !== undefined && had?.of !== of) store.sided[d.id] = { of, side: made };
+  return () => { if (had) store.sided[d.id] = had; else delete store.sided[d.id]; };
+}
+export async function letter(id, paras, right) { const j = job(id), was = store.words[j.d.id] || null, made = store.wrote[j.d.id], undo = keepApproved(j, right, made); store.words[j.d.id] = paras.slice(); delete store.wrote[j.d.id]; saveStore(); return { quiet: !right, bill: j.bill, on: `w:${j.d.id}`, say: right ? `${j.bill}, the testimony is right now` : `${j.bill}, testimony changed`, back: async () => { if (was) store.words[j.d.id] = was; else delete store.words[j.d.id]; if (made !== undefined) store.wrote[j.d.id] = made; undo(); saveStore(); } }; }
 export async function reuse(n, paras) { const j = M.jobsFor(n).find(x => x.d && x.kind === 'write'); if (!j) stop('There is no testimony being written on this bill.'); const e = await letter(j.id, paras); return Object.assign(e, { quiet: false, say: `${n}, testimony now starts from the earlier one` }); }
 export async function early(n, paras) { const b = M.bill(n), was = store.early[b.id] || null, c = M.stopName(M.nextStop(b) || b.at); store.early[b.id] = paras.slice(); saveStore(); return { bill: n, on: `y:${b.id}`, say: `${n}, draft testimony to ${c} saved`, back: async () => { if (was) store.early[b.id] = was; else delete store.early[b.id]; saveStore(); } }; }
 

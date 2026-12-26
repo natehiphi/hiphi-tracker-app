@@ -273,10 +273,10 @@ export const mailed = id => { const m = own().mailed[id], j = m && m.kind && S.j
 const SAYS = { null: 'is following', 2: 'strongly supports', 1.5: 'supports, with changes,', 1: 'supports', 0: 'has comments on', '-1': 'opposes', '-2': 'strongly opposes', m: 'is following' };
 export const inWords = b => `${b.num} (${b.name})`;      // the short name as it is written: many are names of programs
 /** the words testimony went in with. The real tracker has them from the copies (words.js): null until they arrive, and when there are none */
-export const wentIn = p => !can.words || !p.draft ? null : words.on() ? words.filed(p.draft.id).paragraphs : store.words[p.draft.id] || null;
+export const wentIn = p => !can.words || !p.draft ? null : words.on() ? words.filed(p.draft).paragraphs : store.words[p.draft.id] || null;
 /** which copy those words are: 'file' as it was filed, 'approve' as it was approved */
-export const wentAs = p => words.on() && p.draft ? words.filed(p.draft.id).step : '';
-export const wentState = p => words.on() && p.draft ? words.filed(p.draft.id).state : '';
+export const wentAs = p => words.on() && p.draft ? words.filed(p.draft).step : '';
+export const wentState = p => words.on() && p.draft ? words.filed(p.draft).state : '';
 const close = b => b.position < 0 ? 'Please hold this bill. Thank you for the chance to testify.' : b.position > 0 ? 'Please pass this bill. Thank you for the chance to testify.' : 'Thank you for the chance to comment.';
 export const template = b => [`HIPHI ${SAYS[b.position]} ${inWords(b)}.`, 'Sample paragraph. On the real tracker the words are written here by the person who has the testimony, and they say why it matters.', close(b)];
 /** the practice copy's words, plainly a sample, and changed in here. On the real tracker they are written in the Google Doc and only read here (words.js), so this answers nothing there. */
@@ -292,8 +292,8 @@ function wordsChanged(a, b) {
   const run = []; let del = '', ins = ''; const flush = () => { if (del.trim()) run.push(['-', del]); if (ins.trim()) run.push(['+', ins]); else if (ins && !del.trim()) run.push(['=', ins]); del = ins = ''; };
   z.forEach(([q, t]) => { if (q === '=') { flush(); run.push(['=', t]); } else if (q === '-') del += t; else ins += t; }); flush(); return run;
 }
-/** practice copy: are the words other than the ones kept when it was approved? Nothing kept (approved before the practice day): nothing is claimed */
-export const stale = j => { const ok = DEMO && can.words && j.d && (store.read[j.d.id] || {})[j.d.second_approved_by || j.d.approved_by], w = ok && letter(j); return !!w && ok.join('\n') !== w.join('\n'); };
+/** practice copy: are the words, or the side they are for, other than when it was approved? (act.js keeps both.) Nothing kept: nothing is claimed */
+export const stale = j => { const d = DEMO && can.words && j.d, ok = d && (store.read[d.id] || {})[d.second_approved_by || d.approved_by], w = ok && letter(j), t = d && store.sided[d.id]; return !!w && ok.join('\n') !== w.join('\n') || !!t && t.of === (d.second_approved_at || d.approved_at) && t.side !== j.b.position; };
 /** what somebody else changed in a letter since you last read it (practice copy: the words are here) */
 export function changes(j) {
   if (!can.words || !j.d) return null;

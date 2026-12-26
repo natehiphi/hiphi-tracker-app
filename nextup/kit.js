@@ -28,10 +28,12 @@ const named = n => { const b = M.bill(n); return `${esc(b.name).replace(/e-cigar
 const askerOf = c => c.by === M.me() ? 'You' : c.by;
 // Approved, and changed since: said wherever it is said who approved it, so nobody's approval stands over words they did not read. On the real tracker only once the words are here (words.js).
 // Who approved it last is the one the copy was taken from. While somebody still has to look, that is the first of the two.
-const okBy = j => (j.kind !== 'second' && j.seen) || j.approved, changedSince = j => /^(second|file|late)$/.test(j.kind) && !!j.d && (M.DEMO ? M.stale(j) : W.on() && !!W.peek(j.d.id)?.v && W.sinceApproval(j.d));
+const okBy = j => (j.kind !== 'second' && j.seen) || j.approved, passed = j => /^(second|file|late|check)$/.test(j.kind) && !!j.d;
+// drawn: its words stand right under it, and are not read again while somebody reads them. Any other page that says it has them read here.
+function changedSince(j, drawn) { if (!passed(j)) return false; if (M.DEMO) return M.stale(j); if (!W.on()) return false; if (!drawn && web(j.doc)) W.glance(j.d); return !!W.peek(j.d.id)?.v && W.sinceApproval(j.d, drawn); }
 const sinceSays = j => `Changed since ${!okBy(j) ? 'it was' : okBy(j) === M.me() ? 'you' : okBy(j)} approved it.`;
 // Where a letter stands, said on the band across its top.
-function band(j) {
+function band(j, drawn) {
   // Our position changed after the words were written: that is said before anything else.
   // On the real tracker nobody can say here that the words are right again, so it is something to check.
   if (j.wrote !== undefined && (!can.words || !M.DEMO)) return { tone: 'turned', text: `Started when our position was “${M.POSITION[j.wrote]}”. It is now “${M.POSITION[M.bill(j.bill).position]}”. Check that the testimony says so.` };
@@ -40,7 +42,7 @@ function band(j) {
   if (j.kind === 'fix') return { tone: 'mate', text: j.comment?.by ? `${askerOf(j.comment)} asked for a change.` : 'It was sent back for a change.' };
   if (j.kind === 'approve' && M.has(j)) return { tone: 'quiet', text: `${j.by === M.me() ? 'You' : j.by} ${j.fixed ? 'sent it again' : 'wrote it'}. Waiting for you.` };
   if (j.kind === 'approve') return j.fixed ? { tone: 'mate', text: `${j.by === M.me() ? 'You' : j.by} sent it again. Waiting for ${M.has(j) ? 'you' : M.who(j)}.` } : { tone: 'mate', text: `${j.by === M.me() ? 'You' : j.by} wrote it. Waiting for ${M.has(j) ? 'you' : M.who(j)}.` };
-  if (changedSince(j)) return { tone: 'turned', text: `${sinceSays(j)}${j.kind === 'second' ? ' One more look.' : ''}` };
+  if (changedSince(j, drawn)) return { tone: 'turned', text: `${sinceSays(j)}${j.kind === 'second' ? ' One more look.' : ''}` };
   if (j.kind === 'second') return { tone: 'leaf', text: `${j.approved || 'The approver'} approved it. One more look.` };
   if (j.kind === 'write') return { tone: 'quiet', text: 'Not approved yet.' };
   return okBy(j) ? { tone: 'leaf', text: `${okBy(j) === M.me() ? 'You' : okBy(j)} approved it.` } : { tone: 'quiet', text: 'Not approved yet.' };
@@ -51,7 +53,7 @@ const shown = new Set(), pieces = p => p.map(([k, t]) => k === '=' ? esc(t) : k 
 const CAPITOL = 'https://www.capitol.hawaii.gov/', web = u => /^https:\/\/\S+$/i.test(String(u || '')) ? String(u) : '';
 /** On the real tracker a letter's words are in its Google Doc: here are the facts it needs, what was asked, and one large way in. */
 function docs(j, state, again) {
-  const b = band(j), c = j.comment || j.asked, url = web(j.doc), facts = M.head(j.bill, j);
+  const b = band(j, true), c = j.comment || j.asked, url = web(j.doc), facts = M.head(j.bill, j);
   return `<div class="paper k-doc"><div class="band ${b.tone}">${b.tone === 'leaf' ? tickOn(24) : ''}<span>${esc(b.text)}</span></div>${state ? `<div class="band quiet k-state" role="status"><span>${state}</span>${again ? retry(again, 'Try again') : ''}</div>` : ''}<div class="words" tabindex="0" role="region" aria-label="The testimony’s facts">${c ? `<div class="comment"><b>${esc(c.by || 'Asked for')}</b> ${esc(c.text)}</div>` : ''}<dl class="k-facts">${facts.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl><p class="k-about">${esc(M.bill(j.bill).about)}</p></div>${url ? `<a class="hear k-open" href="${esc(url)}" target="_blank" rel="noopener" ${begins(j)}><span><b>${/write|fix/.test(j.kind) ? 'Write it in Google Docs' : 'Read the testimony in Google Docs'}</b><span class="sr">, opens in a new tab</span></span>${out(28)}</a>` : `<p class="hear k-none"><span>${j.nodoc ? 'Its Google Doc is made when you press the button.' : 'It has no Google Doc yet.'}</span></p>`}</div>`;
 }
 // Whoever is writing it signs it, also when somebody else led the bill as it was begun.
@@ -62,13 +64,13 @@ const said = (c, i) => `<div class="comment"><b>${esc(c.advocate_id === M.meId()
 function live(j) {
   const url = web(j.doc); if (!j.d || !url) return docs(j);
   const e = W.read(j.d); if (!e.v) return e.flight ? docs(j, 'Getting the words') : docs(j, 'The words could not be read just now.', j.d.id);
-  const t = e.v.paragraphs, after = changedSince(j), d = M.changes(j), on = d && shown.has(j.id), whole = t.join(' ').trim();
+  const t = e.v.paragraphs, after = changedSince(j, true), d = M.changes(j), on = d && shown.has(j.id), whole = t.join(' ').trim();
   // What the band says. A position that changed comes first, whatever else did. What changed since this person looked is for whoever is reading it to approve; whoever is fixing it keeps what was asked of them.
   const sent = Date.parse(j.d.submitted_at || 0), last = j.kind === 'fix' && e.comments.filter(c => Date.parse(c.created_at) >= sent).pop(), since = after ? sinceSays(j) : '';
   const where = last && last.paragraph != null ? (t[last.paragraph] !== last.quote && t.includes(last.quote) ? t.indexOf(last.quote) : last.paragraph) + 1 : 0;
-  const b = j.wrote !== undefined ? band(j) : since ? { tone: 'turned', text: since }
+  const b = j.wrote !== undefined ? band(j, true) : since ? { tone: 'turned', text: since }
     : /^(approve|second)$/.test(j.kind) && d ? (e.changed ? { tone: 'turned', text: `The words changed while you had this. These are the new ones.` } : { tone: '', text: `${d.n} ${d.n === 1 ? 'paragraph' : 'paragraphs'} changed since you last looked` })
-    : last ? { tone: 'mate', text: `${last.advocate_id === M.meId() ? 'You' : M.nameOfId(last.advocate_id)} asked for a change${where ? ` to paragraph ${where}` : ''}.` } : band(j);
+    : last ? { tone: 'mate', text: `${last.advocate_id === M.meId() ? 'You' : M.nameOfId(last.advocate_id)} asked for a change${where ? ` to paragraph ${where}` : ''}.` } : band(j, true);
   const warn = !whole ? 'The Doc looks empty. Nothing is written in it yet.' : whole.length < 200 || /\{\{|\[insert/i.test(whole) ? 'The Doc looks unwritten. Check it before it goes any further.' : whole.includes(W.UNREAD) ? 'Part of the Doc cannot be shown here. Open the Doc to read all of it.' : '';
   // Remarks: of the last time it was sent back while it is being fixed; of the times before while it is read, and then only beside the changes.
   const fixing = j.d.status === 'draft', note = j.comment, mine = note?.mine ? note : null;
@@ -134,5 +136,5 @@ const nudged = who => { const h = nudgedBy(who); return h ? `${who} was sent a m
 const asWho = p => { const rec = new URLSearchParams(location.search).get('shared'); return `?${rec ? `shared=${encodeURIComponent(rec)}` : 'demo=1'}&amp;as=${encodeURIComponent(M.personOf(p)?.initials || p)}#next-up`; };
 /** for a page with the button to file it and no words beside it */
 const sinceLine = j => changedSince(j) ? sinceSays(j) : '';
-export const KIT = { sinceLine, asWho, signs, noT, mayNone, noForm, withIt, reread, nudged, also, few, docs, web, CAPITOL, num, shown, positions, main, sent, esc, nb, clock, line, disc, tick, tickOn, out, does, named, band, letter, people, person, jobsOf };
+export const KIT = { sinceLine, passed, asWho, signs, noT, mayNone, noForm, withIt, reread, nudged, also, few, docs, web, CAPITOL, num, shown, positions, main, sent, esc, nb, clock, line, disc, tick, tickOn, out, does, named, band, letter, people, person, jobsOf };
 export default KIT;

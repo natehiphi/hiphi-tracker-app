@@ -292,6 +292,105 @@ def the_practice_copy(p):
         ok(not errs, f'practice {name}: no script error', errs); b.close()
     b = p.chromium.launch(); g = b.new_page(viewport={'width': 1440, 'height': 900}); go('KR'); openit('HB 1523'); g.evaluate("() => { const M = window.__nextup.M, j = M.jobsFor('HB 1523').find(x => x.kind === 'approve'); j.fixed = true; window.__nextup.APP.draw() }"); g.wait_for_timeout(400); s = says(); ok('fixed it' not in s, 'practice: sent again is not called fixed', s); b.close()
 
+HID, WAITS = '[not shown: open the Doc]', 'Suggested changes are waiting in the Doc [not shown: open the Doc]'
+def a_copy(d, i, step, body, **k): return {'id': i, 'draft_id': d['id'], 'step': step, 'body': '\n'.join(body), 'taken_at': after(**k)}
+def ticks(t, root='#v-next-up .open'): return t.pg.locator(f'{root} .paper > .band').first.locator('svg').count()
+def panel(t, n, wait=2000): t.pg.evaluate("n => window.__nextup.APP.leaf('bill', n)", n); t.pg.wait_for_timeout(wait); return t.text('#leaf')
+def bill_page(t, n, wait=2200): t.pg.evaluate("n => { location.hash = '#bill/' + n.replace(' ', '') }", n); t.pg.wait_for_timeout(wait); return t.text('#v-bill .bp-test')
+def later_on(t, ms): t.pg.evaluate("ms => { const n = Date.now.bind(Date); Date.now = () => n() + ms; }", ms)
+
+@test
+def did_it_go_in(p):
+    """the hearing has begun and nobody marked it as filed: the name of whoever approved it stands over the words here too"""
+    def setup(rec, doc=NEW):
+        quiet(rec); reads(rec, 'ok', doc); b = fresh(rec); lead(rec, b, rec.me['id']); h = hearing(rec, b, days=0); h['scheduled_at'] = after(hours=-2); h['testimony_deadline'] = after(hours=-26)
+        d = draft(rec, b, h, 'approved', submitted_by=rec.me['id'], submitted_at=after(hours=-50), approved_by=by(rec, 'KR')['id'], approved_at=after(hours=-48)); rec.data['letter_versions'] = [a_copy(d, 1, 'approve', NINE, hours=-47)]; return b, d
+    for name, w, h in BOTH:
+        t = P(p, setup, w=w, h=h); s = band(t); t.shot(f'10-went-in-{name}'); ok('Changed since Kris approved it' in s and not ticks(t), f'did it go in {name}: says it changed, with no tick', s); s = bill_page(t, key(t.x[0])); ok('Changed since Kris approved it' in s, f"did it go in {name}: and on the bill's page", s[:200]); t.done(f'did it go in {name}')
+    t = P(p, lambda rec: setup(rec, NINE)); s = band(t); ok('Kris approved it.' in s and ticks(t), 'did it go in, the same words: as before', s); t.done('did it go in, same')
+
+@test
+def every_way_into_a_bill(p):
+    """the panel, a message and the bill's page look for themselves, and look again later; none counts as having read the words"""
+    for name, w, h, at in (('laptop', 1440, 900, '#bills'), ('phone', 390, 844, '#week')):
+        t = P(p, approved_job('\n'.join(NINE)), w=w, h=h, at=at); s = panel(t, key(t.x[0])); t.shot(f'10-panel-{name}'); ok('Changed since Kris approved it' in s, f'panel {name}: says it changed', s[:300]); ok(len(SEND['calls']) == 1, f'panel {name}: asked once', SEND['calls']); ok(not (t.rec.me.get('prefs') or {}).get('letters_read'), f'panel {name}: it does not count as having read them'); t.done(f'panel {name}')
+    t = P(p, approved_job('\n'.join(NEW)), at='#bills'); s = panel(t, key(t.x[0])); ok('Kris approved it' in s and 'hanged since' not in s, 'panel, the same words: as before', s[:300]); t.done('panel, same')
+    def told(rec):
+        b, d = approved_job('\n'.join(NINE))(rec); rec.data['bill_messages'] = [{'id': 'm1', 'bill_id': b['id'], 'advocate_id': by(rec, 'KV')['id'], 'body': '@Nate can you write the testimony?', 'mentions': [rec.me['id']], 'created_at': after(hours=-6), 'deleted_at': None, 'edited_at': None}]; return b, d
+    t = P(p, told); t.pg.evaluate("n => window.__nextup.APP.leaf('told', n)", key(t.x[0])); t.pg.wait_for_timeout(1500); s = t.text('#leaf'); t.shot('10-told'); ok('Kris approved it. It has changed since' in s, 'a message: what happened since says it changed', s[:300]); t.done('told')
+    for first in ('#next-up', '#bills'):
+        t = P(p, approved_job('\n'.join(NINE), NINE), at=first); n = key(t.x[0]); s = bill_page(t, n); ok('Kris approved it' in s and 'hanged since' not in s, f'later, from {first}: the same words at first', s[:200]); a = len(SEND['calls']); change_words()
+        t.pg.evaluate("location.hash = '#bills'"); t.pg.wait_for_timeout(500); later_on(t, 4 * 60e3); s = bill_page(t, n); ok('Changed since Kris approved it' in s and len(SEND['calls']) == a + 1, f"later, from {first}: the bill's page looks again after a few minutes, once", [len(SEND['calls']) - a, s[:200]]); t.done(f'later {first}')
+    # the words at hand are older than the approval: what was approved is the newer, so nothing has changed since
+    def waiting(rec):
+        quiet(rec); reads(rec, 'ok', NINE); b = fresh(rec); lead(rec, b, rec.me['id']); return b, draft(rec, b, hearing(rec, b, days=3), 'review', submitted_by=rec.me['id'], submitted_at=after(hours=-2))
+    t = P(p, waiting, at='#bills'); b, d = t.x; t.pg.evaluate("n => window.__nextup.APP.leaf('past', n + '|now')", key(b)); t.pg.wait_for_timeout(1500); ok('counties' in t.text('#leaf') or NINE[1][:20] in t.text('#leaf'), 'read before the approval'); t.pg.evaluate('window.__nextup.APP.close(true)'); change_words()
+    next(x for x in t.rec.data['testimony_drafts'] if x['id'] == d['id']).update(status='approved', approved_by=by(t.rec, 'KR')['id'], approved_at=after(seconds=20), updated_at=after(seconds=20)); t.rec.data['letter_versions'] = [a_copy(d, 60, 'approve', NEW, seconds=25)]
+    t.pg.evaluate("document.dispatchEvent(new Event('visibilitychange'))"); t.pg.wait_for_timeout(2500); s = bill_page(t, key(b)); ok('Kris approved it' in s and 'hanged since' not in s, 'read before the last change that was approved: no false alarm', s[:220]); t.done('no false alarm')
+
+@test
+def words_under_a_reader(p):
+    """a testimony that is open is not read again under whoever reads it: only when they ask, or come back to it"""
+    t = P(p, approved_job('\n'.join(NINE), NINE)); a = len(SEND['calls']); change_words(); [(later_on(t, 60e3), t.pg.evaluate("window.__nextup.M.refresh('clock')"), t.pg.wait_for_timeout(300)) for _ in range(6)]
+    ok(len(SEND['calls']) == a and 'From the Google Doc' in t.paper(), 'open: the words stay, with the time they are from', len(SEND['calls']) - a); t.press('#v-next-up .open [data-words-again]', 1500); s = band(t); ok('Changed since Kris approved it' in s and not ticks(t), 'open: Get the latest says it changed', s); t.done('under a reader')
+
+@test
+def a_part_that_cannot_be_shown(p):
+    """a picture or a waiting suggestion hides one place, and the rest is still compared"""
+    pic = lambda l: l[:3] + [HID] + l[3:]
+    beside = lambda l, s: l[:3] + [f'{s} {HID}'] + l[3:]
+    for tag, copy, doc in (('a picture in both', pic(NINE), pic(NEW)), ('a suggestion waits now', NINE, NEW + [WAITS]), ('a suggestion waited then', NINE + [WAITS], NEW), ('words beside a picture', beside(NINE, 'We support this.'), beside(NINE, 'We oppose this.')), ('a paragraph more, beside a picture', pic(NINE), pic(NINE) + ['One more.'])):
+        t = P(p, approved_job('\n'.join(copy), doc)); s = band(t); ok('Changed since Kris approved it' in s and not ticks(t), f'{tag}: says it changed', s)
+        if tag != 'words beside a picture': t.press('#v-next-up .open [data-do=changes]', 700); x = t.pg.locator('#v-next-up .open .paper .k-new').count(); ok(x == 1, f'{tag}: Show changes shows the one that changed, and not the suggestion', x)
+        t.shot(f"10-{tag.replace(' ', '-').replace(',', '')}"); t.done(tag)
+    for tag, copy, doc in (('the same, with a picture', pic(NINE), pic(NINE)), ('a suggestion waits, nothing else', NINE, NINE + [WAITS]), ('a suggestion was put away', NINE + [WAITS], NINE), ('a part can be read now', NINE[:3] + [HID] + NINE[4:], NINE), ('nothing of the Doc can be read', NINE, [HID])):
+        t = P(p, approved_job('\n'.join(copy), doc)); s = band(t); ok('Kris approved it' in s and 'Changed since' not in s, f'{tag}: nothing claimed', s); t.done(tag)
+    t = P(p, second_job(copy=pic(NINE), doc=pic(NEW))); s = band(t); ok('Changed since Kris approved it' in s and not ticks(t), 'second look, a picture in both: says it changed', s); t.done('second look, picture')
+
+@test
+def approved_without_the_last_look(p):
+    """the Doc changed, could not be read as the approval was given, and can be read again: whoever approved is told that these are not the words they read"""
+    def setup(rec):
+        quiet(rec); signs(rec); reads(rec, 'ok', NINE); l = []
+        for i in range(2): b = fresh(rec, i); lead(rec, b, by(rec, 'KV')['id']); l.append((b, draft(rec, b, hearing(rec, b, days=6 + i, committee=['HLT', 'FIN'][i]), 'review', submitted_by=by(rec, 'KV')['id'], submitted_at=after(hours=-2))))
+        return l
+    for tag, doc in (('changed', NEW), ('the same', NINE)):
+        t = P(p, setup); b, d = t.x[0]; change_words(doc); SEND['mode'] = 'down'; t.rec.data['letter_versions'] = [a_copy(d, 50, 'approve', doc, seconds=120)]; t.approve(1000); SEND['mode'] = 'ok'; ok(t.moves() == ['approve'], f'no last look, {tag}: approved', [t.moves(), t.said()])
+        t.pg.evaluate("n => window.__nextup.APP.leaf('past', n + '|now')", key(b)); t.pg.wait_for_timeout(900)
+        if t.pg.locator('#leaf [data-words-again]').count(): t.press('#leaf [data-words-again]', 1500)
+        s = band(t, '#leaf'); t.shot(f"10-no-look-{tag.replace(' ', '-')}"); ok(('Changed since you approved it' in s and not ticks(t, '#leaf')) if doc is NEW else 'hanged since' not in s, f'no last look, {tag}: and then', s); t.done(f'no last look {tag}', allow=('ERR_FAILED', 'Failed to load'))
+
+@test
+def filed_and_which_copy(p):
+    """after filing: never the words of an approval before the last one, and the copy of the filing when it comes"""
+    def setup(rec):
+        quiet(rec); reads(rec, 'ok', NEW); b = fresh(rec); lead(rec, b, rec.me['id']); d = draft(rec, b, hearing(rec, b, days=-10), 'filed', submitted_by=rec.me['id'], submitted_at=after(days=-12), approved_by=by(rec, 'KR')['id'], approved_at=after(days=-11), filed_by=rec.me['id'], filed_at=after(days=-11))
+        rec.data['letter_versions'] = [a_copy(d, 1, 'approve', NINE, days=-13), a_copy(d, 2, 'file', NINE, days=-13), a_copy(d, 3, 'approve', [HID], days=-11), a_copy(d, 4, 'file', [HID], days=-11)]; return b, d
+    def open_it(t): s = panel(t, key(t.x[0]), 700); t.press('#leaf [data-do=leaf][data-a=past]', 1500); return t.text('#leaf')
+    t = P(p, setup); s = open_it(t); ok(NINE[1][:40] not in s and 'as they were approved' not in s, 'filed, only older words kept: they are not shown as the approved ones', s[:300]); t.done('filed, older')
+    t = P(p, approved_job('\n'.join(NINE))); b, d = t.x; t.press('#v-next-up .open [data-do=finish]', 1500); s = open_it(t); ok(t.moves() == ['file'] and NEW[6] not in s, 'filed just now: its copy is not there yet', s[:200])
+    t.rec.data['letter_versions'].append(a_copy(d, 9, 'file', NEW, seconds=30)); t.pg.evaluate('window.__nextup.APP.close(true)'); later_on(t, 40e3); s = open_it(t); t.pg.wait_for_timeout(600); s = t.text('#leaf'); t.shot('10-filed-late-copy'); ok(NEW[6] in s, 'filed just now: the words it went in with, once they are there', s[:300]); t.done('filed, a little later')
+
+@test
+def practice_approvals(p):
+    """the practice copy: approved before the practice day, a side that turned, a second approval that is asked for again, and a hearing that began"""
+    b = p.chromium.launch(); g = b.new_page(viewport={'width': 1440, 'height': 900}); errs = []; g.on('pageerror', lambda e: errs.append(str(e)[:160]))
+    def go(who): g.goto(f'{L.BASE}/nextup.html?demo=1&as={who}'); g.wait_for_function("document.documentElement.dataset.ready === '1'"); g.wait_for_timeout(500)
+    def fresh_day(): g.goto(f'{L.BASE}/nextup.html?demo=1&as=NT'); g.evaluate('sessionStorage.clear()')
+    def paper(n): g.evaluate("n => window.__nextup.APP.leaf('past', n + '|now')", n); g.wait_for_timeout(700); x = g.locator('#leaf .paper > .band').first; return ' '.join(x.inner_text().split()), x.locator('svg').count()
+    def side(n, v): g.evaluate("([n, v]) => window.__nextup.APP.verbs.position(n, v)", [n, v]); g.wait_for_timeout(800)
+    def right(n, words=None):
+        g.evaluate("n => { const M = window.__nextup.M, j = M.jobsFor(n).find(x => !x.done && x.d); location.hash = '#next-up'; setTimeout(() => window.__nextup.APP.verbs['nx-open'](j.id), 50) }", n); g.wait_for_timeout(900); g.locator('#v-next-up .open [data-do=leaf][data-b^="doc:"]').first.click(); g.wait_for_timeout(700)
+        if words: g.locator('#leaf textarea').nth(1).fill(words); g.wait_for_timeout(300)
+        g.locator('#leaf [data-do=rightnow]').click(); g.wait_for_timeout(900)
+    fresh_day(); go('KV'); s = paper('HB 2121'); ok('Nate approved it' in s[0] and s[1], 'practice, approved before the day: as before', s); go('NT'); side('HB 2121', '1.5'); go('KV'); right('HB 2121', 'Other words that nobody approved.')
+    for who, says in (('KV', 'Nate'), ('KR', 'Nate'), ('NT', None)): go(who); s = paper('HB 2121'); ok(not s[1] and 'approved it.' not in s[0].replace('Changed since Nate approved it.', '').replace('Changed since you approved it.', '') and (not says or 'Changed since Nate approved it' in s[0]), f'practice, approved before the day, then rewritten: seen as {who}', s)
+    fresh_day(); go('KR'); g.evaluate("() => { const M = window.__nextup.M, j = M.jobsFor('HB 1523').find(x => !x.done && x.d); location.hash = '#next-up'; setTimeout(() => window.__nextup.APP.verbs['nx-open'](j.id), 50) }"); g.wait_for_timeout(900); g.locator('#v-next-up .open [data-do=main]').click(); g.wait_for_timeout(800)
+    go('NT'); side('HB 1523', '-1'); go('KV'); right('HB 1523'); s = paper('HB 1523'); ok('Changed since Kris approved it' in s[0] and not s[1], 'practice, our side turned and no word changed: the approval was for the other side', s)
+    go('NT'); side('HB 1523', '1'); go('KV'); right('HB 1523'); s = paper('HB 1523'); ok('Kris approved it.' in s[0] and 'Changed' not in s[0], 'practice, back to the side it was approved for: approved', s)
+    go('NT'); side('HB 1523', '-1'); go('KV'); right('HB 1523')
+    g.evaluate("() => { const M = window.__nextup.M, j = M.jobsFor('HB 1523').find(x => x.d), n = Date.now.bind(Date), by = Date.parse(j.h.scheduled_at) + 36e5 - n(); Date.now = () => n() + by; M.commit(null); M.refresh('clock'); }"); g.wait_for_timeout(600); k = g.evaluate("window.__nextup.M.jobsFor('HB 1523').find(x => x.d)?.kind"); s = paper('HB 1523'); ok(k == 'check' and 'Changed since Kris approved it' in s[0] and not s[1], 'practice, did it go in: says it too', [k, s]); ok(not errs, 'practice: no script error', errs); b.close()
+
 @test
 def the_request_stays(p):
     for name, w, h in BOTH:
