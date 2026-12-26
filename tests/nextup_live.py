@@ -109,17 +109,29 @@ def late_second_press(p):
     under = "([x,y])=>{const e=document.elementFromPoint(x,y),b=e&&e.closest('[data-do],a[href]');return b?b.dataset.do||b.href:''}"
     def two(kind):
         def f(rec):
-            quiet(rec); signs(rec); rec.me.update(is_reviewer=True); me, kr, kv = rec.me['id'], by(rec, 'KR')['id'], by(rec, 'KV')['id']; mine = kind != 'approve'; l = []
+            quiet(rec); signs(rec); rec.me.update(is_reviewer=True); me, kr, kv = rec.me['id'], by(rec, 'KR')['id'], by(rec, 'KV')['id']; mine = kind != 'approve'; l = []; gone = kind in ('check', 'missed')
             for i in range(2):
                 b = fresh(rec, i); lead(rec, b, me if mine else kv); k = dict(submitted_by=me if mine else kv, submitted_at=after(hours=-4)); st = {'send': 'draft', 'approve': 'review'}.get(kind, 'approved')
                 if st == 'approved': k.update(approved_by=kr, approved_at=after(hours=-3))
                 if kind == 'send': k['review_note'] = 'Say what it costs.'
-                l.append(draft(rec, b, hearing(rec, b, days=6 + i, committee=['HLT', 'FIN'][i]), st, **k))
+                h = hearing(rec, b, days=6 + i, committee=['HLT', 'FIN'][i]); l.append(draft(rec, b, h, st, **k))
+                if gone: h.update(scheduled_at=after(hours=i - 3), testimony_deadline=after(hours=i - 27))
             return l
         return f
     def middle(loc): loc.scroll_into_view_if_needed(); b = loc.bounding_box(); return [b['x'] + b['width'] / 2, b['y'] + b['height'] / 2]
-    once = {'file': ['file'], 'send': ['submit'], 'approve': ['approve'], 'give': []}
+    once = {'check': ['file'], 'missed': [], 'file': ['file'], 'send': ['submit'], 'approve': ['approve'], 'give': []}
     acts = lambda t: [x['body']['p_action'] for x in t.rec.rpc_calls('testimony_transition')]
+    # sent back to be changed: a second press did nothing to another job there, so the next one comes by itself, as it always did
+    t = Page(p, setup=two('approve')); t.press('#v-next-up .open [data-do=nx-change]', 600); t.pg.keyboard.type('Say what it costs.'); xy = middle(t.pg.locator('#v-next-up .open [data-do=nx-send]').first); t.pg.mouse.click(*xy); t.pg.wait_for_timeout(1000); t.pg.mouse.click(*xy); t.pg.wait_for_timeout(1200)
+    ok(acts(t) == ['request_changes'] and not t.pg.locator('.nx-held').count(), 'late press: sent back, the next one comes by itself and nothing is done to it', [acts(t), t.text('#v-next-up .open')[:120]]); t.done('late press: sent back')
+    # "Did it go in?", choosing a lead and asking for a hearing had it too. On the practice copy, whose week has all of them
+    for who, kind, sel in (('KR', 'assign', 'assign'), ('KR', 'ask', 'finish')):
+        for w, h in ((1440, 900), (390, 844)):
+            c = p.chromium.launch(); g = c.new_context(viewport={'width': w, 'height': h}, has_touch=w < 1000, is_mobile=w < 1000).new_page(); g.set_default_timeout(5000); g.goto(BASE + f'/nextup.html?demo=1&as={who}', wait_until='load'); g.wait_for_function("document.documentElement.dataset.ready === '1'"); g.wait_for_timeout(600)
+            i = g.evaluate("k => window.__nextup.M.nextUp().find(j => j.kind === k).id", kind); g.evaluate("i => window.__nextup.APP.go('next-up', i)", i); g.wait_for_timeout(500)
+            if kind == 'ask': g.evaluate("i => window.__nextup.APP.verbs.mailed(i)", i); g.wait_for_timeout(400)
+            xy = middle(g.locator(f'#v-next-up .open [data-do={sel}]').first); tap = g.touchscreen.tap if w < 1000 else g.mouse.click; tap(*xy); g.wait_for_timeout(1000); tap(*xy); g.wait_for_timeout(700)
+            l = g.evaluate("window.__nextup.M.logOf().map(e => e.say)"); ok(len(l) == 1 and g.locator('.nx-held').count() == 1, f'late press: {kind} at {w}, only the first is done and the page waits', l); c.close()
     # while the page rests, a job asked for from elsewhere is shown, and so is the next one after a visit to another page
     t = Page(p, setup=two('file')); t.press('#v-next-up .open [data-do=finish]', 1500); ok(t.pg.locator('.nx-held').count() == 1, 'late press: the page rests after a filing', t.text('#v-next-up .open')[:120])
     t.pg.evaluate("window.__nextup.APP.go('next-up', window.__nextup.M.nextUp()[0].id)"); t.pg.wait_for_timeout(700); ok(not t.pg.locator('.nx-held').count() and t.pg.locator('#v-next-up .open [data-do=finish]').count() == 1, 'late press: a job opened from a link is shown at once', t.text('#v-next-up .open')[:120]); t.done('late press: a link')
@@ -128,11 +140,11 @@ def late_second_press(p):
     for i in range(0, 9, 2):
         t = Page(p, 390, 844, setup=two('give')); t.press('#v-next-up .open [data-do=nx-give]', 700); xy = middle(t.pg.locator('#v-next-up .open [data-do=give]').nth(i)); t.pg.touchscreen.tap(*xy); t.pg.wait_for_timeout(1000); t.pg.touchscreen.tap(*xy); t.pg.wait_for_timeout(900)
         ok(t.pg.locator('.nx-held').count() == 1, f'late press: given to name {i + 1} on the phone, the page still waits', t.text('#v-next-up .open')[:120]); t.b.close()
-    for kind, mode, gaps in [('file', m, (300, 1000, 4000)) for m in ('mouse', 'touch', 'enter')] + [(k, m, (1000,)) for k in ('send', 'approve', 'give') for m in ('mouse', 'touch', 'enter')]:
+    for kind, mode, gaps in [('file', m, (300, 1000, 4000)) for m in ('mouse', 'touch', 'enter')] + [(k, m, (1000,)) for k in ('send', 'approve', 'give', 'check', 'missed') for m in ('mouse', 'touch', 'enter')]:
         for ms in gaps:
             tag = f'late press: {kind}, {mode}, {ms} ms'; t = Page(p, *((390, 844) if mode == 'touch' else (1440, 900)), setup=two(kind))
             if kind == 'give': t.press('#v-next-up .open [data-do=nx-give]', 700)
-            f = t.pg.locator('#v-next-up .open [data-do=%s]' % {'approve': 'main', 'give': 'give'}.get(kind, 'finish')).first; xy = middle(f)
+            f = t.pg.locator('#v-next-up .open [data-do=%s]' % {'approve': 'main', 'check': 'main', 'missed': 'notfiled', 'give': 'give'}.get(kind, 'finish')).first; xy = middle(f)
             tap = {'mouse': lambda q: t.pg.mouse.click(*q), 'touch': lambda q: t.pg.touchscreen.tap(*q), 'enter': lambda q: t.pg.keyboard.press('Enter')}[mode]
             if mode == 'enter': f.focus()
             tap(xy); t.pg.wait_for_timeout(ms)

@@ -131,7 +131,7 @@ const lies = b => {
 };
 const aside = () => {
   const a = $('.nx-held .acts', V()); if (!a || !at || !held) return;
-  for (const w of ['', 'nx-over', 'nx-under']) { a.className = `acts ${w}`.trim(); held.way = w; if (!$$('[data-do=nx-next],[data-do=undo]', a.closest('.doing')).some(lies)) return; }
+  for (const w of ['', 'nx-over', 'nx-under']) { a.className = `acts ${w}`.trim(); held.way = w; if (![...$$('[data-do=nx-next],[data-do=undo]', a.closest('.doing')), ...$$('.nx-side .job', V())].some(lies)) return; }
 };
 function resting(h, next) {
   const j = M.anyJob(h.e.job), n = h.e.bill, then = h.away && j ? nextSay(j) : thenSay(h.e, j), one = j && /^(approve|second)$/.test(h.e.kind || 'approve') ? M.oneSays(j) : '';
@@ -327,6 +327,9 @@ const settle = (ms, from, gone) => { move(ms, from, gone); const h = $('h1', V()
 // What opens next: after something is done, what is due today comes first, even if it was set aside; after Not now, what has not been set aside.
 const next = today => { const l = M.nextUp(), j = (today && l.filter(M.isToday).sort((a, b) => M.due(a).t - M.due(b).t)[0]) || l[0]; return j ? j.id : null; };
 
+// Where a second press on the same spot, 1 to 4 seconds later, was measured to act on another job (25 Dec): these wait for "Next". After "Sent back" and "No testimony this time" it did nothing to
+// another job, so there the next one comes by itself, as before. To have the old way back everywhere but after an approval, leave only approve and second in this line.
+const WAITS = /^(approve|second|file|late|check|missed|write|fix|give|assign|ask|vote)$/;
 function play(moment, id, fn) {
   const mates = M.lineOfJob(id).slice(1).map(x => x.id), onward = () => mates.find(x => M.inLine(x)) || next(true);      // when one of a line is done, the next of the line takes its place
   const from = held ? {} : null; held = null;
@@ -335,7 +338,7 @@ function play(moment, id, fn) {
   if (moment === 'undo') { APP.openJob = id; settle(380, from || { ['job:' + id]: 'done:' + e.n }, -1); return e; }
   if (moment === 'notnow') { APP.openJob = next(); settle(380); return e; }
   if (!here) { APP.openJob = M.job(still) ? still : onward(); settle(380, { ['done:' + e.n]: 'job:' + id }); return e; }    // done from the search: the open job stays open
-  if (M.mine(M.me()).length) { held = { e, me: M.me(), then: mates }; APP.openJob = null; settle(260); aside(); const b = $('[data-do=nx-next]', V()); if (b) b.focus({ preventScroll: true }); return e; }
+  if (WAITS.test(e.kind) && M.mine(M.me()).length) { held = { e, me: M.me(), then: mates }; APP.openJob = null; settle(260); aside(); const b = $('[data-do=nx-next]', V()); if (b) b.focus({ preventScroll: true }); return e; }
   APP.openJob = onward(); const go = () => { timer = 0; if (APP.view !== 'next-up') return; const end = !open(); settle(400, end ? { all: 'job:' + id } : { ['done:' + e.n]: 'job:' + id }, 1); };
   if (APP.calm.matches) { go(); return e; }
   clearTimeout(timer); if (!open() && M.stillOut().length) { settle(400, {}, 1); return e; }           // sent, but not filed: nothing turns green
