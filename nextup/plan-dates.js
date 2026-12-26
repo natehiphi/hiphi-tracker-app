@@ -86,7 +86,7 @@ export const front = (admin, empty) => { const t = admin ? null : todays(), w = 
 function over(w, t) {
   if (!people) return null; const now = todayIs(), from = time.ymd(time.now() - 48), d = page.picksIn().filter(p => p.stage === 'g').flatMap(p => of(p.id).filter(d => d.on < now && d.on >= from).map(d => ({ ...d, title: p.title }))).sort(inOrder).pop();
   if (!d || people.since(d.on, d.title) !== false) return null; const y = d.on === time.ymd(time.now() - 24);
-  return { title: `Who signed up ${y ? 'yesterday' : `on ${DAYS[weekday(d.on)]}`}?`, html: `<p class="nx-try"><button type="button" class="btn main" ${does('signwrite', d.title)}>Write them down</button><span>${esc(d.title)}.${w ? ` Also: ${esc(w.title)}${w.title.endsWith('?') ? '' : '.'}${w.also}` : ''}${t ? ` ${esc(t.line)}` : ''}</span></p>` };
+  return { title: `Who signed up ${y ? 'yesterday' : `on ${DAYS[weekday(d.on)]}`}?`, html: `<p class="nx-try"><button type="button" class="btn main" ${does('signwrite', d.title)}>Write them down</button><span>${esc(d.title)}.${w ? ` Also: ${w.also}` : ''}${t ? ` ${esc(t.line)}` : ''}</span></p>` };
 }
 function todays() {
   const now = todayIs(), [d, ...rest] = page.picksIn().flatMap(p => of(p.id).filter(d => d.on === now).map(d => ({ ...d, title: p.title }))).sort(inOrder); if (!d) return null;
