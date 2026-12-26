@@ -198,7 +198,7 @@ let last = { t: -1e9, x: 0, y: 0, undo: false }, later = 0;
 const repeated = (ev, el) => { const t = performance.now(), near = Math.hypot(ev.clientX - last.x, ev.clientY - last.y) < 40, r = ev.detail > 1 || near && (t - last.t < 400 || last.undo); last = { t, x: ev.clientX, y: ev.clientY, undo: el.dataset.do === 'undo' }; return r; };
 // When a job is done the next one takes its place, often with its button on the same spot. A second press a second or more later then marked testimony as filed that had not gone in, sent another bill's for
 // approval, or gave it to whoever's name had opened under the finger (R-438). So a press on the same spot is held once, if something else lies there now and would do something to a job: within five seconds of a
-// press that saved something, or when another bill lies there by now (Next), because nobody has read that one yet; within two of one that only opened a choice about the same bill. Behind can.once: until Nate has chosen, it is in the practice copy only.
+// press that saved something, or when another bill lies there by now (Next), because nobody has read that one yet; within two of one that only opened a choice about the same bill. Behind can.once, on for the team since 26 Dec 2026 (Nate's yes).
 // The page says what was done and "Press again for HB 2300". The next press counts once there was time to read that (1.2 seconds); quicker ones belong to the same burst and are held too.
 // Another spot, the keyboard, and whoever has typed since are never held. A list pressed through on purpose stays as it is: Not now, Lead this bill, a reminder. A finger lands beside its first press: 40 px.
 let did = null; const SAVED = 5000, OPENED = 2000, SPOT = 40, BURST = 1200, what = el => [el.dataset.do, el.dataset.a, el.dataset.b].join('|');
@@ -231,7 +231,7 @@ const clip = t => { const x = document.createElement('textarea'); x.value = t; x
 const claim = id => { const j = M.job(id); return M.can.begin && j && A.holds(j) && j.any && M.has(j) && M.others(j).length && !/approve|second/.test(j.kind) ? APP.change(() => A.begin(id), { stay: true }) : null; };
 Object.assign(verbs, {
   go: v => APP.go(v), leaf: (id, arg) => APP.leaf(id, arg), back: () => APP.back(), close: () => APP.close(), undo: n => APP.undo(n),
-  page: (v, a) => APP.open(v, a), pageback: () => APP.before() ? history.back() : APP.go(BACK[view] || 'next-up'),
+  page: (v, a) => APP.open(v, a), pageback: () => APP.before() ? history.back() : APP.go(view === 'lost' && /^hearing\//i.test(APP.arg) ? 'week' : BACK[view] || 'next-up'),      // a hearing's page is drawn by way of 'lost' (heard.js), and its button says Week
   job: id => APP.go('next-up', id),                                                      // open a job where it is done
   opened: id => { claim(id); },                                                          // a link that opens the Google Doc or the Capitol's site in a tab of its own
   finish: id => APP.change(() => A.finish(id), { moment: 'finish', job: id }),

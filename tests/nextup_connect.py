@@ -210,8 +210,9 @@ def let_go(p):
     ok(d['held_by'] is None and 'whoever opens it first, you or Kevin' in t.said() and 'Kevin can do it too' in t.text(), 'let go: it is with both leads again', [t.said(), t.holds(), t.text()[:300]]); print('   ', t.said()); t.press(UNDO, 1200); ok(d['held_by'] == me, 'let go: Undo', [t.said(), t.holds()])
     names(t, ('nx-letgo', '')).click(); t.pg.wait_for_timeout(1200); d.update(held_by=kv, held_at=after(seconds=-1)); t.press(UNDO, 1200); ok(d['held_by'] == kv and 'Kevin has it since' in t.said(), 'let go: Kevin opened it since, so Undo leaves it', t.said()); t.done('let go')
     def mine(rec): quiet(rec); plain(rec); b = fresh(rec); lead(rec, b, by(rec, 'KV')['id']); return b, draft(rec, b, hearing(rec, b, days=2), held_by=rec.me['id'], held_at=after(hours=-2))
-    t = P(p, mine); b, d = t.x; l = names(t, ('nx-letgo', '')); ok(l.inner_text() == 'Give it back to Kevin', 'let go: given to somebody who does not lead the bill', l.inner_text()); l.click(); t.pg.wait_for_timeout(1300); ok(d['held_by'] is None and 'is back with Kevin' in t.said() and not [j for j in t.jobs() if j.startswith(key(b))], 'let go: back with Kevin, and off my list', [t.said(), t.jobs()]); print('   ', t.said()); t.done('let go, not a lead')
-    t = P(p, mine); b, d = t.x; l = names(t, ('nx-letgo', '')); t.breaks('rpc/set_letter_holder*', 'POST'); l.click(); t.pg.wait_for_timeout(1300); ok(d['held_by'] == t.rec.me['id'] and [j for j in t.jobs() if j.startswith(key(b))] and 'back with' not in t.said(), 'let go fails: it is still with me, and the line says so', [t.said(), t.jobs()]); t.done('let go fails', ('500', 'no answer'))
+    t = P(p, mine); b, d = t.x; l = names(t, ('nx-letgo', '')); ok(l.inner_text() == 'Give it back to Kevin', 'let go: given to somebody who does not lead the bill', l.inner_text()); t.pg.wait_for_timeout(1700); l.click();      # it opens under the finger: sooner than two seconds, that press is held (late press)
+    t.pg.wait_for_timeout(1300); ok(d['held_by'] is None and 'is back with Kevin' in t.said() and not [j for j in t.jobs() if j.startswith(key(b))], 'let go: back with Kevin, and off my list', [t.said(), t.jobs()]); print('   ', t.said()); t.done('let go, not a lead')
+    t = P(p, mine); b, d = t.x; l = names(t, ('nx-letgo', '')); t.breaks('rpc/set_letter_holder*', 'POST'); t.pg.wait_for_timeout(1700); l.click(); t.pg.wait_for_timeout(1300); ok(d['held_by'] == t.rec.me['id'] and [j for j in t.jobs() if j.startswith(key(b))] and 'back with' not in t.said(), 'let go fails: it is still with me, and the line says so', [t.said(), t.jobs()]); t.done('let go fails', ('500', 'no answer'))
 @test
 def admins_bill_taken(p):
     """an admin who is away had opened it: whoever takes the bill over has the testimony too"""
@@ -252,7 +253,83 @@ def opens_without_the_whole_log(p):
     ok(len(seen) == 1 and new(seen[0]), 'opening: the log is asked for from now on, not from the start', seen); ok(not t.js("async () => (await import('/staff6/data.js')).S.loadFailed.length") and 'could not be read' not in t.pg.inner_text('body'), 'opening: nothing is said to be missing', t.pg.inner_text('body')[:300])
     t.js("async () => { await (await import('/nextup/live.js')).again(); }"); ok(len(seen) == 2 and new(seen[1]), 'read again: the same', seen); t.done('opening')
 
-GROUPS = [['leads_together', 'lead_swapped', 'lead_save_fails'], ['lead_somebody_first', 'bill_handed_over', 'begun_is_mine', 'begun_undone'], ['begun_by_somebody_first', 'begun_at_the_same_moment', 'begin_fails', 'given_to_a_person'], ['with_who_holds_it', 'alerts_only_mine', 'note_with_a_teammate'], ['note_somebody_first', 'promised_day', 'promised_to_a_teammate'], ['note_box_after_an_answer', 'team_names_as_before', 'promise_not_kept', 'opens_without_the_whole_log'], ['let_go', 'admins_bill_taken', 'who_came_off'], ['sent_back_and_given', 'not_an_admin', 'sent_while_open']]
+# ---------- what was switched on for the team on 26 Dec 2026 (nextup/soon.js, R-440): since your last visit, the hearing's own page, the bill's line and its page's order ----------
+LAPTOP, PHONE = (1440, 900), (390, 844)
+HOLD = 'The committee on HLT deferred the measure.'
+def line_of(rec, b, title, **when): rec.data['activity_log'].append({'id': 900000 + len(rec.data['activity_log']), 'bill_id': b['id'], 'title': title, 'details': None, 'type': 'status', 'source': 'auto', 'advocate_id': None, 'occurred_at': after(**when), 'created_at': after(**when)})
+def mine_quiet(rec):
+    """one bill of mine, nothing on the calendar, and one line of the Capitol's from two days ago"""
+    quiet(rec); b = fresh(rec); lead(rec, b, rec.me['id']); rec.data['activity_log'][:] = [r for r in rec.data['activity_log'] if r['bill_id'] != b['id']]; line_of(rec, b, HOLD, days=-2); return b
+def kept(t): return t.js("() => { const k = Object.keys(localStorage).find(k => k.startsWith('nextup:since:')); return k ? JSON.parse(localStorage.getItem(k)) : null; }")
+def come_back(t, hours=5, began=None):
+    """leave the page, let time pass on the device's own record, and open it again: a second visit as the device sees one"""
+    t.pg.goto(L.BASE + '/nextup/since.css'); t.js("([h, b]) => { const k = Object.keys(localStorage).find(k => k.startsWith('nextup:since:')), v = JSON.parse(localStorage.getItem(k)); v.seen = Date.now() - h * 36e5; if (b) v.from = Date.now() - b * 36e5; localStorage.setItem(k, JSON.stringify(v)); }", [hours, began])
+    t.pg.goto(L.BASE + '/nextup.html'); t.pg.wait_for_function("document.documentElement.dataset.ready === '1'", timeout=20000); t.pg.wait_for_timeout(1500)
+news = lambda t: t.js("() => { const s = document.querySelector('.nx-since .sn'); return s ? s.getAttribute('aria-label') + ': ' + s.textContent.replace(/\\s+/g, ' ') : ''; }")
+def panel(t): t.js("() => window.__nextup.APP.leaf('since')"); t.pg.wait_for_timeout(600); return t.text('#leaf')
+def wide(t): return t.js("() => document.documentElement.scrollWidth - innerWidth")
+
+@test
+def since_second_visit(p):
+    for w, h in (LAPTOP, PHONE):
+        t = P(p, mine_quiet, w=w, h=h); b = t.x; v = kept(t)
+        ok(not news(t) and v and v.get('based'), f'since {w}: the first visit says nothing, and marks what was there', [news(t), v and list(v)])
+        line_of(t.rec, b, 'The committee on HLT recommend(s) that the measure be PASSED, unamended. The votes were as follows: 5 Aye(s): a; 0 No(es): none.', minutes=-1); come_back(t)
+        s = news(t); ok('Passed' in s and 'On hold' not in s, f'since {w}: the second says what came in between, and not what was there before', s); ok(wide(t) <= 0, f'since {w}: nothing sideways', wide(t))
+        r = panel(t); ok('Passed' in r and '1 thing on your bills' in r and 'On hold' not in r, f'since {w}: the panel lists it', r[:300])
+        t.pg.reload(); t.pg.wait_for_function("document.documentElement.dataset.ready === '1'", timeout=20000); t.pg.wait_for_timeout(1500); ok('Passed' in news(t), f'since {w}: a reload is the same visit', news(t))
+        come_back(t); ok(not news(t), f'since {w}: the visit after does not tell it again', news(t))
+        line_of(t.rec, b, 'Act 12, on 12/26/2026 (Gov. Msg. No. 1).', minutes=-1); come_back(t, hours=24 * 30, began=24 * 31); s = news(t)
+        ok(s.startswith('In the last 7 days') and 'It is law' in s, f'since {w}: after a month away it says how far back it reaches', s); t.done(f'since {w}')
+
+@test
+def since_comes_with_the_page(p):
+    """the news is worked out from what every load reads anyway: it asks for nothing of its own, so it cannot arrive late and push a button down under a finger. Unread, it does not say nothing happened"""
+    import urllib.parse
+    asked, how = [], {'do': 'answer'}
+    def log(r):
+        u = urllib.parse.unquote(r.request.url)
+        if 'occurred_at=' in u and 'source=eq.team' not in u: asked.append(u)
+        if how['do'] == 'fail' and 'details' in u and 'occurred_at=gt.' in u: return r.fulfill(status=500, content_type='application/json', headers={'access-control-allow-origin': '*'}, body='{"message":"canceling statement due to statement timeout"}')
+        return r.fallback()
+    t = P(p, mine_quiet, before=lambda pg: pg.route(REST + 'activity_log*', log))
+    ok(not [u for u in asked if 'occurred_at=lt.' in u], 'no question of its own: the log is not read a second time for the news', [u[-200:] for u in asked])
+    line_of(t.rec, t.x, 'Act 12, on 12/26/2026.', minutes=-1); come_back(t); ok('It is law' in news(t) and not [u for u in asked if 'occurred_at=lt.' in u], 'a second visit: the news is there, from the load', news(t))
+    how['do'] = 'fail'; come_back(t); r = panel(t); ok('Nothing has happened' not in r and 'could not be read' in r, 'failed: it says so, not that nothing happened', r[:200]); ok(t.text(), 'failed: the page itself stands', t.text()[:100])
+    t.done('since, unread', ('500', 'statement timeout', 'what changed lately', 'recentEvents'))
+
+def heard_setup(rec):
+    quiet(rec); b = fresh(rec); lead(rec, b, rec.me['id'], by(rec, 'KV')['id']); h = hearing(rec, b, days=1, due=2 / 24); return b, h
+def said_at(t): return [x for x in t.rec.data['bill_messages'] if x['bill_id'] == t.x[0]['id'] and str(x['body']).startswith('At the hearing: ')]
+@test
+def hearing_from_week(p):
+    for w, h in (LAPTOP, PHONE):
+        t = P(p, heard_setup, w=w, h=h, march=True); b, row = t.x; n = key(b)
+        t.js("() => window.__nextup.APP.go('week')"); t.pg.wait_for_timeout(700)
+        hid = t.js("n => window.__nextup.M.hearingsOf(n)[0].id", n); t.press(f'#v-week [data-do=leaf][data-a=hearing][data-b="{hid}"], #v-week [data-do=athearing][data-a="{hid}"]', 700)
+        if t.pg.locator('#leaf .hd-go').count(): t.press('#leaf .hd-go', 900)
+        s = t.text('#v-hearing'); ok(t.pg.url.endswith(f'#hearing/{hid}') and b['nickname'] in s and '325' in s and 'What did you hear' in s, f'hearing {w}: it opens from Week, with the bill and the box', [t.pg.url, s[:200]]); ok(wide(t) <= 0, f'hearing {w}: nothing sideways', wide(t))
+        t.pg.locator('#v-hearing textarea').fill('Chair asked about the cost.'); t.breaks('bill_messages*', 'POST'); t.press('#v-hearing [data-do=heardsave]', 1200)
+        ok(not said_at(t) and t.pg.locator('#v-hearing textarea').input_value() == 'Chair asked about the cost.', f'hearing {w}: a save that fails keeps the words', [said_at(t), t.said()]); t.mend()
+        t.press('#v-hearing [data-do=heardsave]', 1500); ok(len(said_at(t)) == 1 and said_at(t)[0]['advocate_id'] == t.rec.me['id'] and 'Saved on' in t.said(), f'hearing {w}: the note goes to the bill', [said_at(t), t.said()])
+        t.reload(); t.pg.wait_for_timeout(500); ok('Chair asked about the cost.' in t.text('#v-hearing'), f'hearing {w}: and is there after a reload of the page', t.text('#v-hearing')[:300])
+        t.press('#v-hearing [data-do=pageback]', 900); ok(t.pg.url.endswith('#week'), f'hearing {w}: Week, on the button, goes to Week', t.pg.url)
+        t.done(f'hearing {w}', ('500', 'no answer'))
+
+@test
+def bill_page_order(p):
+    def setup(rec):
+        quiet(rec); a, b = fresh(rec, 0), fresh(rec, 1); [lead(rec, x, rec.me['id']) for x in (a, b)]; hearing(rec, a, days=2); return a, b
+    top = lambda t, s: t.js("s => { const e = document.querySelector('#v-bill ' + s); return e && e.getClientRects().length ? e.getBoundingClientRect().top + scrollY : null; }", s)
+    for w, h in (LAPTOP, PHONE):
+        t = P(p, setup, w=w, h=h, march=True); a, b = t.x      # in session: out of it Bills has no list to say it in
+        t.js("n => window.__nextup.APP.open('bill', n)", key(a)); t.pg.wait_for_timeout(1200)
+        pair, road, path = top(t, '.bp-pair'), top(t, '.bp-road'), top(t, '.pa-full'); ok(path is not None and pair is not None and road is not None and path < pair < road, f'bill {w}, hearing posted: the line, then testimony and talking points, then the road', [path, pair, road]); ok(wide(t) <= 0, f'bill {w}: nothing sideways', wide(t))
+        t.js("n => window.__nextup.APP.open('bill', n)", key(b)); t.pg.wait_for_timeout(1200)
+        pair, road, path = top(t, '.bp-pair'), top(t, '.bp-road'), top(t, '.pa-full'); ok(pair is None and path is not None and road is not None and path < road, f'bill {w}, no hearing: the line and the road, with no testimony block over them', [path, pair, road])
+        t.js("() => window.__nextup.APP.go('bills')"); t.pg.wait_for_timeout(900); ok(t.pg.locator('#v-bills .pa-line').count() > 0, f'bill {w}: and the list of Bills says where each stands', t.text('#v-bills')[:200]); t.done(f'bill {w}')
+
+GROUPS = [['leads_together', 'lead_swapped', 'lead_save_fails'], ['lead_somebody_first', 'bill_handed_over', 'begun_is_mine', 'begun_undone'], ['begun_by_somebody_first', 'begun_at_the_same_moment', 'begin_fails', 'given_to_a_person'], ['with_who_holds_it', 'alerts_only_mine', 'note_with_a_teammate'], ['note_somebody_first', 'promised_day', 'promised_to_a_teammate'], ['note_box_after_an_answer', 'team_names_as_before', 'promise_not_kept', 'opens_without_the_whole_log'], ['let_go', 'admins_bill_taken', 'who_came_off'], ['sent_back_and_given', 'not_an_admin', 'sent_while_open'], ['since_second_visit', 'since_comes_with_the_page'], ['hearing_from_week', 'bill_page_order']]
 if __name__ == '__main__':
     if '--groups' in sys.argv: print('\n'.join(','.join(g) for g in GROUPS)); assert sorted(sum(GROUPS, [])) == sorted(T), 'a test is in no group'; sys.exit(0)
     with sync_playwright() as p:

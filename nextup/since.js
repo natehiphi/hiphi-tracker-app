@@ -19,7 +19,7 @@ const box = () => DEMO ? sessionStorage : localStorage, key = () => `nextup:sinc
 // While a practice week moves by itself nobody is looking: nothing is kept, so the news still counts from the last stop the person really stood at.
 const whole = s => esc(s).replace(/e-cigarettes?/gi, x => `<i class="nb">${x}</i>`);      // never broken at its hyphen
 const moving = () => document.documentElement.dataset.moving === '1';
-const read = () => { try { return JSON.parse(box().getItem(key()) || 'null') || {}; } catch { return {}; } };
+const read = () => { try { const v = JSON.parse(box().getItem(key()) || 'null'); return v && typeof v === 'object' ? v : {}; } catch { return {}; } };
 const write = v => { if (moving()) return; try { box().setItem(key(), JSON.stringify(v)); } catch { /* a full or blocked store: kept for this visit only */ } };
 const cares = n => { const b = M.bill(n); return !!b && M.yoursBill(b); };
 const rowOf = (h, n) => h.rows.find(r => r.bill_id === M.bill(n).raw.id) || h.rows[0], mark = h => `${h.code}|${h.rows[0].scheduled_at}`;
@@ -45,8 +45,12 @@ const rankOf = e => /^(stopped|hold|veto)$/.test(e.kind) ? 0 : e.kind === 'answe
 // late, on a day already past, is still told once. The first look marks what was there before it as known, and tells none of that.
 function since() {
   const v = visit(), sample = DEMO && !window.HIPHI_WEEK; if (!v.from && v.based) return null;
-  const from = v.from ? time.toT(Math.max(v.from, now() - MOST)) : M.now(), first = sample ? Math.max(-7, M.dayOf(from)) : -7;
-  const x = happened(cares, first, 1); if (x.state === 'wait') return null;
+  // The lines reach back a week at most.
+  const long = v.from > 0 && now() - v.from > MOST, from = v.from ? time.toT(Math.max(v.from, now() - MOST)) : M.now(), first = sample ? Math.max(-7, M.dayOf(from)) : -7;
+  // On the real tracker the Capitol's lines of the last eight days come with every load (staff6/data.js, recentEvents). Read from there, the news is there with the page:
+  // asked for on its own it arrived a moment later, and on a phone pushed the job's buttons down under a finger.
+  const have = DEMO ? null : { rows: [...(S.recentEvents || [])].reverse(), failed: !!S.loadFailed?.includes('what changed lately') };
+  const x = happened(cares, first, 1, have); if (x.state === 'wait') return null;
   const list = x.list.filter(e => !e.mate).map(e => ({ day: M.dayOf(e.at), bill: e.bill, rank: rankOf(e), head: e.head, what: e.what || '' }));
   const put = (day, bill, rank, head, what, short, more) => list.push({ day, bill, rank, head, what, short, ...more });
   const when = h => `${M.date(h.at)}, ${M.time(h.at)}`, base = rooms(v.base);
@@ -75,7 +79,8 @@ function since() {
     write(v);
   }
   if (!v.from) return null;
-  const d = M.dayOf(from), word = d >= 0 ? `Since ${from - d * 24 < 12 ? 'this morning' : 'earlier today'}` : d === -1 ? 'Since yesterday' : d >= -6 ? `Since ${WEEKDAY[M.date(from).slice(0, 3)]}` : `Since ${M.date(from)}`;
+  // Away longer than that: "Since Saturday" would read as if that was their last visit, so it says how far back the lines go.
+  const d = M.dayOf(from), word = long && !window.HIPHI_WEEK ? 'In the last 7 days' : d >= 0 ? `Since ${from - d * 24 < 12 ? 'this morning' : 'earlier today'}` : d === -1 ? 'Since yesterday' : d >= -6 ? `Since ${WEEKDAY[M.date(from).slice(0, 3)]}` : `Since ${M.date(from)}`;
   return { list: out, word, read: !!v.read, state: x.state };
 }
 // ---------- on Next Up ----------
@@ -93,7 +98,7 @@ export const sinceBox = () => {
   const rows = ours.slice(0, 3).map(e => `<li><button type="button" class="sn-line" ${does('leaf', 'bill', e.bill)}><b>${esc(e.short || e.head)}</b> <span>${whole(M.bill(e.bill).name)}</span> <span class="sn-num">${esc(e.bill)}</span></button></li>`)
     .concat(rest.slice(0, 3 - Math.min(3, ours.length)).map(g => `<li><button type="button" class="sn-line sn-watch" ${does('sinceall')}><span>${esc(g.words)}</span></button></li>`));
   const first = top ? `${esc(top.head)}: <span class="sn-named" data-num="${esc(top.bill)}">${esc(M.bill(top.bill).name)}</span>` : esc(rest[0].words);
-  return `<section class="sn${x.read ? ' sn-read' : ''}" aria-label="${esc(x.word)}, your bills"><h2>${esc(x.word)}</h2><ul>${rows.join('')}</ul>${ours.length > 3 || rest.length > 3 - Math.min(3, ours.length) ? `<button type="button" class="sn-all" ${does('sinceall')}>All ${x.list.length}<span class="sr"> ${esc(x.word.replace(/^S/, 's'))}</span></button>` : ''}<button type="button" class="sn-one" ${does('sinceall')}><span>${first}${more ? `, and ${more} more` : ''}</span> <span class="sn-when">${esc(x.word.replace(/^S/, 's'))}</span></button></section>`;
+  return `<section class="sn${x.read ? ' sn-read' : ''}" aria-label="${esc(x.word)}, your bills"><h2>${esc(x.word)}</h2><ul>${rows.join('')}</ul>${ours.length > 3 || rest.length > 3 - Math.min(3, ours.length) ? `<button type="button" class="sn-all" ${does('sinceall')}>All ${x.list.length}<span class="sr"> ${esc(x.word.replace(/^[SI]/, c => c.toLowerCase()))}</span></button>` : ''}<button type="button" class="sn-one" ${does('sinceall')}><span>${first}${more ? `, and ${more} more` : ''}</span> <span class="sn-when">${esc(x.word.replace(/^[SI]/, c => c.toLowerCase()))}</span></button></section>`;
 };
 // The one line names the bill by its short name where that keeps to one line, else by its number. "since yesterday" stays only where it fits beside it; otherwise the panel's title says it.
 function fitWord() {
@@ -114,7 +119,10 @@ export function fitSince(side) {
 // ---------- the whole list, day by day ----------
 if (soon.since) {
   APP.places.since = () => {
-    const x = since(); if (!x || !x.list.length) return { title: 'Nothing new', tone: 'none', sub: 'Nothing has happened to your bills since your last visit.', html: '' };
+    // "Nothing has happened" is said only when everything was read: not while the Capitol's lines are on their way, nor when they could not be read.
+    const x = since(), empty = (title, sub) => ({ title, tone: 'none', sub, html: '' }); if (!x && visit().from) return empty('Your bills', 'Reading what the Capitol did');
+    if (x && !x.list.length && x.state === 'fail') return empty('Your bills', 'What the Capitol did could not be read just now.');
+    if (!x || !x.list.length) return empty('Nothing new', 'Nothing has happened to your bills since your last visit.');
     const ours = x.list.filter(e => !watched(e)), days = [...new Set(ours.map(e => e.day))].sort((a, b) => (b ?? 1) - (a ?? 1)), head = d => d == null ? 'Called off' : d === 0 ? 'Today' : d === -1 ? 'Yesterday' : M.date(d * 24);
     const row = e => `<button type="button" class="sn-row" ${does('leaf', 'bill', e.bill)}><b>${esc(e.head)}</b><span class="sn-name">${K.named(e.bill)}</span>${e.what ? `<span class="sn-what">${esc(e.what)}</span>` : ''}${line('next', 24)}</button>`;
     const rest = folded(x.list).map(g => g.l.length === 1 ? `<div class="sn-list">${row(g.l[0])}</div>` : `<details class="sn-fold"><summary>${esc(g.words)}${line('down', 24)}</summary><div class="sn-list">${g.l.map(row).join('')}</div></details>`).join('');
