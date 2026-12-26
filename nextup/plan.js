@@ -166,13 +166,13 @@ addEventListener('pointerdown', () => { down = true; }, true); ['pointerup', 'po
 /** What was taken out is back by hand: its message goes, and its Undo with it once that is saved. told: what is said of a month, which goes when another month is opened */
 let outs = [], told = ''; const hush = is => { if (is) APP.verbs.hush(); }, backIn = () => { outs = outs.filter(({ e, rows }) => { if (!rows.every(picked)) return true; hush($('#undo:not([hidden]) [data-do=undo]')?.dataset.a === String(e.n)); if (rows.some(r => going.has(r))) return true; M.forget(e); return false; }); };
 /** Undo for what was taken out, or removed (to: how it stood before). It is the app's own line, so the keyboard's Undo works too, and a screen reader is told of it: the line is far from the list. */
-const undoable = (say, rows, to = null) => { const e = M.commit({ kind: 'plan', say, on: `plan:${rows.map(idOf).join()}`, back: async () => {
+const undoable = (what, rows, to = null, invited = '') => { const say = invited ? `${what}. ${invited}` : what, e = M.commit({ kind: 'plan', say, on: `plan:${rows.map(idOf).join()}`, back: async () => { e.say = what;
   const l = rows.filter(to ? gone : r => !picked(r) && !gone(r)), one = rows.length === 1 && rows[0]; if (month !== rows[0].month) { month = rows[0].month; settle(); } if (to) pos = STAGES.findIndex(s => s.key === stageOf(one)); l.forEach(r => { r.removed_at = to; }); await Promise.all(l.map(r => send(r, { removed_at: to }))); setTimeout(() => { const a = document.activeElement; if (!a || a === document.body) focusOn(one ? ['planpick', idOf(one)] : null); if (one) land(idOf(one)); }, 30);
 } }); if (!to) outs.push({ e, rows }); APP.undoLine(e); APP.say(APP.phone.matches ? say : `${say}. To undo, press ${/Mac/.test(navigator.platform) ? 'Command' : 'Control'} Z`); return e; };
 /** by its name: after two in a row the line says which one its Undo brings back */
 const outOf = r => `Taken out: ${brief(cardOf(r).title)}`;
-function takeOut(rows, say, at = new Date().toISOString()) {
-  rows.forEach(r => { r.removed_at = at; if (r.idea_id) stay.add(r.idea_id); if (how === idOf(r)) how = null; }); const e = undoable(say, rows);
+function takeOut(rows, say, at = new Date().toISOString(), from = 'it') {      // from: what somebody was invited to, in the message
+  rows.forEach(r => { r.removed_at = at; if (r.idea_id) stay.add(r.idea_id); if (how === idOf(r)) how = null; }); const e = undoable(say, rows, null, D.outWith(rows.map(r => r.id), from));
   rows.forEach(r => send(r, { removed_at: at }).catch(x => { M.forget(e); failed(x); }));
 }
 const uuid = () => crypto.randomUUID ? crypto.randomUUID() : '10000000-1000-4000-8000-100000000000'.replace(/[018]/g, c => (+c ^ crypto.getRandomValues(new Uint8Array(1))[0] & 15 >> +c / 4).toString(16));
@@ -324,7 +324,7 @@ Object.assign(APP.verbs, {
   plansee: () => { flushAll(); paper = false; if ($('#undo').hidden) document.body.style.removeProperty('--said'); APP.draw(); APP.leaf('myplan'); },
   // In the panel the next one down takes the keyboard, so that several can be taken out one after another.
   plandrop: id => { if (offline()) return; const r = rowOf(id); if (!picked(r)) return; const i = $$('#leaf .pl-x').findIndex(x => x.dataset.a === id); takeOut([r], outOf(r)); show(); const l = $$('#leaf .pl-x'); const to = l[Math.min(i, l.length - 1)]; (to || $('#leaf-title')).focus({ preventScroll: true }); room(); to?.closest('li').scrollIntoView({ block: 'nearest' }); },
-  planclear: () => { if (offline()) return; const l = live(); if (!l.length) return; takeOut(l, `${name()} is cleared`, clearing()); show(); if (APP.phone.matches) top();      // the page is short now, and Bring back stands at its top
+  planclear: () => { if (offline()) return; const l = live(); if (!l.length) return; takeOut(l, `${name()} is cleared`, clearing(), 'something in it'); show(); if (APP.phone.matches) top();      // the page is short now, and Bring back stands at its top
     // on the smallest phones the Undo line would lie over it: the page goes up by that much
     const x = APP.phone.matches && $$('#v-plan [data-do=planback]').find(e => e.offsetParent), line = $('#undo').getBoundingClientRect(), over = x && line.height ? x.getBoundingClientRect().bottom + 8 - line.top : 0; if (over > 0) box('.pl').scrollTop += over;
     const u = $('#undo [data-do=undo]'); (u || $('#v-plan h1')).focus({ preventScroll: true }); },

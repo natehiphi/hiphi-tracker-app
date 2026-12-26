@@ -123,15 +123,16 @@ const stand = r => {
 };
 const news = r => r.invited_on && !r.came_on ? stand(r).tell : '';
 const NEWS = { off: () => 'It is off your calendar.', on: () => 'It is on your calendar again.', new: s => `It has a new day: ${day(s.on)}.`, moved: () => 'The day has changed.' };
-/** What the card says of it: the day it has now, and which one they were told when that is another. Of one that they know is off, the day they had heard. Whoever came keeps what they came to */
+/** What the card says of it: the day it has now, and which one they were told when that is another. That stays when the reminder has gone: once both days were over the card read as if they had been told (26 December). Of one that they know is off, the day they had heard. Whoever came keeps what they came to */
 const invited = r => {
   if (r.came_on) return `Came to ${r.invited_to}`; const s = stand(r); if (!s.e) return `Invited to ${r.invited_to}`; const heard = asked({ ...s.e, on: s.heard });
   if (s.off || r.knows_off) return `Invited to ${heard}${s.ended ? ', which was called off.' : ''}${s.on && s.on < today() ? ` It took place after all${s.on === s.heard ? '' : `, on ${day(s.on)}`}.` : ''}`;
-  return `Invited to ${asked(s.e)}${s.tell && r.invited_day ? `. ${first(r)} was told ${day(r.invited_day)}.` : ''}`;
+  return `Invited to ${asked(s.e)}${r.invited_day && r.invited_day !== s.on ? `. ${first(r)} was told ${day(r.invited_day)}.` : ''}`;
 };
 /** who is invited to an event and has not come: somebody who was taken off the list too, since they may be brought back */
 const invitedTo = id => rows.filter(r => r.invited_id && !r.came_on && idNow(r.invited_id) === idNow(id));
-const tell = (l, what) => { const on = l.filter(r => !r.removed_at); return on.length ? `${few(on)} ${on.length > 1 ? 'were' : 'was'} invited to ${what}: let them know` : ''; };
+const tell = (l, what) => { const on = l.filter(r => !r.removed_at), off = on.filter(r => stand(r).tell === 'on'), rest = on.filter(r => !off.includes(r)), say = (l, one, more) => l.length ? `${few(l)} ${l.length > 1 ? more : one}` : '';      // off: it is on the very day they had heard, and they know only that it is off
+  const t = [say(rest, `was invited to ${what}`, `were invited to ${what}`), say(off, 'thinks it is off', 'think it is off')].filter(Boolean).join(', and '); return t && `${t}: let them know`; };
 /** An event has gone to another day of its month: what to tell the coordinator, or '' */
 export const moved = id => { tie(); return tell(invitedTo(id).filter(news), 'the old day'); };
 const refused = id => rows.filter(r => r.missed_id && idNow(r.missed_id) === idNow(id));      // who said no to it
@@ -148,8 +149,8 @@ export const renew = (id, from) => { tie(); const e = page.event(id); if (!e) re
  *  came to the day somebody was waiting for takes its own people along, and not that somebody */
 export const goBack = (from, to) => { const w = mine().signMoved ||= {}, l = invitedTo(from), no = refused(from), home = (j, r, ...same) => j && j.to === from && same.every(k => j[k] === r[k]) ? j.from : to || from; Object.keys(w).forEach(k => { if (w[k] === from) delete w[k]; }); if (to) w[from] = to; saveMine();
   const put = (r, k, at) => { if (r[k] !== at) save(r, { [k]: at }); }; l.forEach(r => put(r, 'invited_id', home(joined[r.id], r, 'invited_on', 'invited_day', 'knows_off'))); no.forEach(r => put(r, 'missed_id', home(joined[`no ${r.id}`], r, 'missed_on'))); };
-/** An event has been taken off its day: who was invited to it, and still waits for it */
-export const offDay = id => { tie(); return tell(invitedTo(id).filter(news), 'it'); };
+/** Events have been taken off their day, one or all of an idea or a month: who was invited, and still waits for it */
+export const offDay = (ids, what = 'it') => { tie(); return tell([...new Set(ids.flatMap(invitedTo))].filter(news), what); };
 /** An event that was taken off and is written down again, on the day it had or on the day this person heard, is the same event to them */
 const alive = (e, heard) => { if (!e || e.live) return e; const l = page.events().filter(d => d.live && d.title === e.title), on = day => day && l.find(d => d.on === day); return on(heard) || on(e.on) || e; };
 /** Keeps the cards with their events. One from before 25 December has no invited_id at all, only the words, and for an hour that day `heard`: what the person last heard. '' is something in the coordinator's own words, and
@@ -200,8 +201,8 @@ const minded = (r, now) => saidNo(r) && r.missed_to === now.invited_to ? { ...no
 // Whatever was said, somebody may have come after all: they said no and came, or nobody knew better that evening. So from the event's own day on that can be said, and the card then has the day it really took
 // place; until 25 December a wrong "not this time" stayed for good. It goes by the event (missed_id), wherever that has gone since: one that is off has nothing to come to. Their own words go by the day in them
 const missedAt = r => { const e = r.missed_id && alive(eventAt(r.missed_id), missedDay(r)); return e ? { on: e.live ? e.on : '', e } : { on: missedDay(r) || today() }; };
-const missed = r => { if (!r.missed_on || r.came_on) return ''; const { on } = missedAt(r);
-  return `<span class="pls-met">Invited${r.missed_to ? ` to ${esc(r.missed_to)}` : ''}${saidNo(r) ? ': not this time' : ', didn’t come'}${r.invited_on || !on || on > today() ? '' : `. <button type="button" class="link" ${does('signdid', r.id)} aria-label="${esc(`They did come: ${r.name}`)}">They did come</button>`}</span>`; };
+const missed = r => { if (!r.missed_on || r.came_on) return ''; const { on, e } = missedAt(r);      // another day than the one they had said no to, or were not there on: "They did come" stood behind a day that never was, and three testers stopped at it
+  return `<span class="pls-met">Invited${r.missed_to ? ` to ${esc(r.missed_to)}` : ''}${saidNo(r) ? ': not this time' : ', didn’t come'}${r.invited_on || !on || on > today() ? '' : `.${e && on !== missedDay(r) ? on < today() ? ` It took place on ${day(on)}.` : ' It is on today.' : ''} <button type="button" class="link" ${does('signdid', r.id)} aria-label="${esc(`They did come: ${r.name}`)}">They did come</button>`}</span>`; };
 /** a card. A form that is about this person opens under their name, which turns dark, as the open date does in the calendar */
 function card(r, [, , field, step]) {
   const f = form(), editing = f?.kind === 'one' && f.id === r.id, asking = f?.kind === 'invite' && f.id === r.id, s = r.invited_on && !r.came_on ? stand(r) : null, press = (k, t, main) => `<button type="button" class="btn ${main ? 'main' : 'second'} small" ${does('signstep', r.id, k)} aria-label="${esc(`${t}: ${r.name}`)}">${t}</button>`;
