@@ -22,8 +22,7 @@ const phone = matchMedia('(max-width:999px)');
 let panel = null, timer = 0, shown = null, read = 0, held = null, unfold = false;          // panel: the small choice open where the buttons were; read: the letter's type size; held: a job just finished, until the next is asked for
 
 // ---------- what a job says ----------
-// After a job is done nothing new slides in under the pointer: the field says what was done and waits.
-// It was so for approvals only. After File and Send the next testimony's button came to the same spot, and a second press, a second later, marked testimony as filed that never went in (R-438).
+// After an approval nothing new slides in under the pointer: the field says what was approved and waits.
 const holds = () => { if (held && (held.me !== M.me() || !(held.away || M.logOf().includes(held.e)) || !M.mine(M.me()).length || !M.bill(held.e.bill) || M.inLine(APP.openJob) || signing())) held = null; return held; };
 // Somebody who may sign off testimony that is not on their list opens it here too (an admin, from the bill, a panel or search).
 const signing = () => { const x = APP.openJob && M.anyJob(APP.openJob); return x && !x.done && /^(approve|second)$/.test(x.kind) && !M.has(x) && M.may(x) ? x : null; };
@@ -118,7 +117,7 @@ function mates(cls, room) {
 // ---------- just approved: what happened, who has it now, and the next one when you ask for it ----------
 const nextSay = j => !j ? '' : j.done ? `${j.ids.length ? esc(M.who(j)) : 'Somebody'} filed it` : j.kind === 'second' ? `${esc(M.who(j))} takes a second look next` : `${M.has(j) ? 'You file' : `${esc(M.who(j) || 'Somebody')} files`} it next`;
 // Who has it now. An approver reads it, the writer mends it; an email that was sent, or testimony that did not go in, is with nobody.
-const thenSay = (e, j) => /^(file|late|check)$/.test(e.kind) ? 'The team can see it' : !j || M.asking(j) || /^(missed|ask|vote|assign)$/.test(e.kind) ? '' : j.done || /^(approve|second)$/.test(e.kind) ? nextSay(j) : `${M.has(j) ? 'You' : esc(M.who(j) || 'Somebody')} ${(M.has(j) ? { approve: 'read', second: 'take a second look at', fix: 'fix', write: 'write' } : { approve: 'reads', second: 'takes a second look at', fix: 'fixes', write: 'writes' })[j.kind] || (M.has(j) ? 'file' : 'files')} it next`;
+const thenSay = (e, j) => /^(file|late|check)$/.test(e.kind) ? 'The team can see it' : e.asked ? `You asked ${esc(e.asked)}` : e.to && j && j.kind === 'approve' ? `${M.has(j) ? 'You read' : `${esc(e.to)} reads`} it next` : !j || M.asking(j) || /^(missed|ask|vote|assign)$/.test(e.kind) ? '' : j.done || /^(approve|second)$/.test(e.kind) ? nextSay(j) : `${M.has(j) ? 'You' : esc(M.who(j) || 'Somebody')} ${(M.has(j) ? { approve: 'read', second: 'take a second look at', fix: 'fix', write: 'write' } : { approve: 'reads', second: 'takes a second look at', fix: 'fixes', write: 'writes' })[j.kind] || (M.has(j) ? 'file' : 'files')} it next`;
 function after(e) { const j = M.anyJob(e.job); return e.kind === 'file' || e.kind === 'late' ? 'The team can see it' : (e.kind === 'approve' || e.kind === 'second') && j && !j.done ? nextSay(j) + (w => w ? `. ${w}` : '')(M.oneSays(j)) : ''; }
 // The letter stays where it is. The way on lies just under where Approve was: near the hand, but not where a second press of Approve would land.
 // Where the last press was. Neither the way on nor Undo may come to lie there: a late second press would open the next testimony, or take back what was just done.
@@ -327,9 +326,9 @@ const settle = (ms, from, gone) => { move(ms, from, gone); const h = $('h1', V()
 // What opens next: after something is done, what is due today comes first, even if it was set aside; after Not now, what has not been set aside.
 const next = today => { const l = M.nextUp(), j = (today && l.filter(M.isToday).sort((a, b) => M.due(a).t - M.due(b).t)[0]) || l[0]; return j ? j.id : null; };
 
-// Where a second press on the same spot, 1 to 4 seconds later, was measured to act on another job (25 Dec): these wait for "Next". After "Sent back" and "No testimony this time" it did nothing to
-// another job, so there the next one comes by itself, as before. To have the old way back everywhere but after an approval, leave only approve and second in this line.
-const WAITS = /^(approve|second|file|late|check|missed|write|fix|give|assign|ask|vote)$/;
+// After these the page waits for "Next" and says who has it now. For Nate to choose (R-438): to let it wait after every finished job, one press more each time, the line reads
+// /^(approve|second|file|late|check|missed|write|fix|give|assign|ask|vote)$/. A late second press is harmless either way: app.js holds it.
+const WAITS = /^(approve|second)$/;
 function play(moment, id, fn) {
   const mates = M.lineOfJob(id).slice(1).map(x => x.id), onward = () => mates.find(x => M.inLine(x)) || next(true);      // when one of a line is done, the next of the line takes its place
   const from = held ? {} : null; held = null;

@@ -72,7 +72,7 @@ export async function finish(id) {
   if (k === 'write' || k === 'fix') {
     const to = M.approver(j); readBy(j); await step(j, 'submit'); if (k === 'write' || !DEMO) delete store.note[d.id]; saveStore(); const left = mark(j);
     // Sending a fixed letter clears the approver's words in the tracker. Taking it back would leave a letter to fix with nobody's words on it, so there is no Undo.
-    return Object.assign(e, { say: `${b.number} sent to ${to}`, done: `Sent to ${to}`, gone: heard(j, 'review_requested'), back: k === 'fix' && !DEMO ? null : async () => { await mineYet(j, left); await step(j, 'withdraw'); put(); } });
+    return Object.assign(e, { to, say: `${b.number} sent to ${to}`, done: `Sent to ${to}`, gone: heard(j, 'review_requested'), back: k === 'fix' && !DEMO ? null : async () => { await mineYet(j, left); await step(j, 'withdraw'); put(); } });
   }
   // Nobody approves words they have not been shown. When they cannot be read at all, it goes as it did before.
   let unread = false;
@@ -140,7 +140,7 @@ async function ask(j, e, byMail = M.mailed(j.id) && M.reach(j).email.length > 0)
   try { for (const l of to) made.push(await addNote(legRow(l.id), b.id, said('asked', l.name, b, b.code, vote), { answer: 'asked', committee: b.code })); if (todo && !left.length) await DB.updateTodo(b.id, todo.id, { done: true }); }
   catch (x) { for (const r of made) await dropNote(r).catch(() => {}); throw x; }
   const m = own().mailed[j.id]; delete own().mailed[j.id]; saveMine(); saveStore();
-  return Object.assign(e, { more: left.length > 0, on: `a:${b.id}`, say: `${b.number}, ${vote ? 'vote' : 'hearing'} asked for${left.length ? `. ${M.list(left.map(l => l.name))} has no email here, so that is still to ask` : ''}`, back: async () => { for (const r of made) await dropNote(r); if (todo && !left.length) await DB.updateTodo(b.id, todo.id, { done: false }); if (m) { own().mailed[j.id] = m; saveMine(); } saveStore(); } });
+  return Object.assign(e, { asked: M.list(to.map(l => l.name)), more: left.length > 0, on: `a:${b.id}`, say: `${b.number}, ${vote ? 'vote' : 'hearing'} asked for${left.length ? `. ${M.list(left.map(l => l.name))} has no email here, so that is still to ask` : ''}`, back: async () => { for (const r of made) await dropNote(r); if (todo && !left.length) await DB.updateTodo(b.id, todo.id, { done: false }); if (m) { own().mailed[j.id] = m; saveMine(); } saveStore(); } });
 }
 /** One email may ask about several bills of the same chair. They are written down together and taken back together; if one does not go through, none does. */
 async function askAll(j, e) {
