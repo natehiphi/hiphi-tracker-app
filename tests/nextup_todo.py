@@ -200,7 +200,7 @@ def one_approval_off(p):
     t = Practice(p, 'KV'); ok(t.js("return M.state().jobs.some(j => j.one)") is False, 'the plain practice day has no such testimony until somebody approves one'); t.done('plain')
 
 # ---------- the live path ----------
-def mine(t): return t.pg.evaluate("window.__nextup.M.mine(window.__nextup.M.me()).flatMap(j => [j, ...(j.more||[])]).map(j => ({id:j.id, kind:j.kind, bill:j.bill, again:!!j.again, ids:j.ids.length, title:window.__nextup.M.kind(j).title}))")
+def mine(t): return t.pg.evaluate("window.__nextup.M.mine(window.__nextup.M.me()).flatMap(j => [j, ...(j.more||[])]).map(j => ({id:j.id, kind:j.kind, bill:j.bill, ids:j.ids.length, title:window.__nextup.M.kind(j).title}))")
 def asked(rec, b, when, answer='asked'):
     code = 'HOU'; chair = next(m for m in rec.data['committee_members'] if m['committee'] == code and m['role'] == 'chair')
     rec.data.setdefault('legislator_notes', []).append({'id': str(uuid.uuid4()), 'legislator_id': chair['legislator_id'], 'bill_id': b['id'], 'advocate_id': rec.me['id'], 'body': 'Asked for a hearing', 'answer': answer, 'committee': code, 'created_at': when})
@@ -291,6 +291,7 @@ def one_line(p):
 
 @test
 def comes_back(p):
+    """nothing brings an ask back (Nate, 26 Dec: a chair who was asked is not asked again by Next Up)"""
     def setup(answer, when):
         def f(rec):
             quiet(rec); rec.data['session_calendar'] = [c for c in rec.data['session_calendar'] if c['session_year'] != 2027]
@@ -299,11 +300,7 @@ def comes_back(p):
     day = lambda d: datetime.datetime(2026, 3, d, 19, 0)
     for answer in ('asked', 'left_message', 'will_schedule', 'said_no'):
         t = Page(p, setup=setup(answer, '2026-03-02T19:00:00Z'), on=day(16)); ok(not about(mine(t)), f'{answer}: asked, and quiet a week before the last day', about(mine(t))); t.b.close()
-        t = Page(p, setup=setup(answer, '2026-03-02T19:00:00Z'), on=day(19)); l = about(mine(t))
-        if answer == 'said_no': ok(not l, 'a refusal never comes back', l)
-        else: ok(len(l) == 1 and l[0]['again'] and l[0]['title'].endswith(' again'), f'{answer}: two working days before, it comes back', l)
-        t.b.close()
-    t = Page(p, setup=setup('asked', '2026-03-19T18:00:00Z'), on=day(20)); ok(not about(mine(t)), 'asked again, it has ended: it comes back once', about(mine(t))); t.done('comes back')
+        t = Page(p, setup=setup(answer, '2026-03-02T19:00:00Z'), on=day(19)); l = about(mine(t)); ok(not l, f'{answer}: two working days before the last day, still not asked again', l); t.done(f'comes back, {answer}')
 
 @test
 def vote_next_morning(p):

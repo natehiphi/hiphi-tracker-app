@@ -166,28 +166,35 @@ def promised_to_a_teammate(p):
 
 @test
 def promise_not_kept(p):
-    """the day a chair named is here and no hearing is posted: asking again is a job, that morning; until then it is not, and once asked that day it is not"""
-    def told(day, ago=2):
+    """a chair who was asked is never asked again by Next Up (Nate, 26 Dec): not on or after the day they named, not near the last day. The bill says so as a fact, and a person may still choose to write"""
+    def told(day, ago=2, word='will_schedule'):
         def f(rec, who=None):
             b = march_ask(rec)
-            for n in rec.data['legislator_notes']: n.update(answer='will_schedule', promised_on=(MARCH + datetime.timedelta(days=day)).strftime('%Y-%m-%d'), created_at=ISO(MARCH - datetime.timedelta(days=ago)))
+            for n in rec.data['legislator_notes']: n.update(answer=word, promised_on=(MARCH + datetime.timedelta(days=day)).strftime('%Y-%m-%d') if word == 'will_schedule' else None, created_at=ISO(MARCH - datetime.timedelta(days=ago)))
             return b
         return f
-    J = "n => { const M = window.__nextup.M, j = M.jobsFor(n).find(j => /^(ask|vote)$/.test(j.kind)); return j && [M.titleOf(j), M.lastSaid(j)]; }"
-    t = P(p, told(0), march=True); j = t.js(J, 'HB 756'); ok(j and j[0].endswith('again') and 'it would be today. No hearing is posted' in j[1], 'promised for today, nothing posted: ask again, and it says why', j); print('   ', j); t.done('promise not kept')
-    t = P(p, told(-1), march=True); j = t.js(J, 'HB 756'); ok(j and 'today' not in j[1] and 'it would be' in j[1], 'promised for yesterday: the same, with the day', j); ok(t.js('n => window.__nextup.M.answer(n).promised', 'HB 756').startswith('Hearing was promised for'), 'and the bill says it was promised')
-    t = P(p, told(1), march=True); j = t.js(J, 'HB 756'); ok(not j and t.js('n => !!window.__nextup.M.bill(n).promised', 'HB 756'), 'promised for tomorrow: not a job yet', j)
-    # the promise was kept: the hearing was held on Friday and no vote is recorded, so the vote is asked for, and nobody says that no hearing was posted
+    J = "n => { const M = window.__nextup.M, j = M.jobsFor(n).find(j => /^(ask|vote)$/.test(j.kind) && !j.done); return j ? M.titleOf(j) : null; }"
+    AGAIN = '#leaf a.p-quiet:has-text("again")'
+    t = P(p, told(0), march=True); ok(t.js(J, 'HB 756') is None, 'promised for today, nothing posted: still not a job', t.js(J, 'HB 756')); t.done('promised today')
+    t = P(p, told(-1), march=True); b = t.x; ok(t.js(J, 'HB 756') is None and t.js('n => window.__nextup.M.answer(n).promised', 'HB 756').startswith('Hearing was promised for'), 'promised for yesterday: no job, and the bill says it was promised'); t.leaf(b); s = t.text('#leaf'); ok('promised a hearing for' in s and 'You heard it' in s and 'That day passed with no hearing posted' in s and 'Ask Chairs' not in s, 'and the day that went by is said as a fact', s[:600])
+    a = t.pg.locator(AGAIN); h = a.first.get_attribute('href') if a.count() else ''; ok('following%20up' in h and 'hearing' in h, 'a person can still choose to write to them again, with the words ready', [a.count(), h[:200]]); t.done('promise not kept')
+    # two working days before the last day and after, asked and no answer: nothing comes back
+    t = P(p, told(0, 9, 'asked'), march=True); l = t.js("() => window.__nextup.M.state().jobs.filter(j => !j.done && (j.kind === 'ask' || j.kind === 'vote') && j.b.asked).length"); ok(t.js(J, 'HB 756') is None and l == 0, 'asked long ago and no answer: not asked again', l); t.done('asked long ago')
+    # one chair of two asked: only the other is named and written to
+    def half(rec, who=None):
+        b = told(0, 2, 'asked')(rec); rec.data['legislator_notes'] = [n for n in rec.data['legislator_notes'] if n['id'] == 'ask-CPN']; return b
+    t = P(p, half, march=True); s = t.js("n => { const M = window.__nextup.M, j = M.jobsFor(n).find(j => j.kind === 'ask' && !j.done), ch = M.chairsOf(j.b).map(x => M.legislator(x)), a = j.b.ask; return [M.titleOf(j), ch.filter(l => !a.missing.includes(l.id)).map(l => l.last), ch.filter(l => a.missing.includes(l.id)).map(l => l.last), M.mail(j)[0], M.raise(ch.find(l => !a.missing.includes(l.id)).id).asks.filter(x => x.bill === j.b).map(x => x.done)]; }", 'HB 756')
+    ok(s[1][0] not in s[0] and s[2][0] in s[0] and s[1][0] not in s[3] and s[4] == ['asked'], 'one chair of two asked: the job, the email and the chair\'s own page name only who was not', s); print('   ', s); t.done('one of two asked')
+    # the promise was kept: the hearing was held on Friday and no vote is recorded, so the vote is asked for, and that is a first ask of another step
     def held(rec, who=None):
         b = told(-3, 5)(rec); h = dict(next(h for h in rec.data['hearings'] if h.get('committee'))); h.update(id='held-756', bill_id=b['id'], committee='CPN/HHS', scheduled_at=ISO(MARCH - datetime.timedelta(days=3)), status='scheduled', description='', testimony_deadline=None); rec.data['hearings'] = [x for x in rec.data['hearings'] if x['bill_id'] != b['id']] + [h]; return b
-    t = P(p, held, march=True); s = t.js("n => { const M = window.__nextup.M, b = M.bill(n); return [!!b.heard, b.promised, M.jobsFor(n).map(j => [j.kind, M.titleOf(j), M.lastSaid(j)])]; }", 'HB 756'); ok(s[0] and not s[1] and s[2] and s[2][0][0] == 'vote' and 'for a vote' in s[2][0][1] and not s[2][0][2], 'the promise was kept and the hearing held: now the vote is asked for', s); print('   ', s)
+    t = P(p, held, march=True); s = t.js("n => { const M = window.__nextup.M, b = M.bill(n); return [!!b.heard, b.promised, M.jobsFor(n).map(j => [j.kind, M.titleOf(j)])]; }", 'HB 756'); ok(s[0] and not s[1] and s[2] and s[2][0][0] == 'vote' and 'for a vote' in s[2][0][1], 'the promise was kept and the hearing held: now the vote is asked for', s); print('   ', s); t.done('held')
     def one(rec, who=None):
         b = held(rec); rec.data['legislator_notes'].append(dict(rec.data['legislator_notes'][0], id='vote-CPN', created_at=ISO(MARCH - datetime.timedelta(days=2)), promised_on=None)); return b
-    t = P(p, one, march=True); s = t.js("n => { const M = window.__nextup.M, b = M.bill(n); return [b.promised, b.ask && b.ask.partial, M.jobsFor(n).map(j => j.kind)]; }", 'HB 756'); ok(s == [False, True, ['vote']], 'two chairs, and after the hearing only one has promised the vote: the other is still to ask', s)
+    t = P(p, one, march=True); s = t.js("n => { const M = window.__nextup.M, b = M.bill(n); return [b.promised, b.ask && b.ask.partial, M.jobsFor(n).map(j => j.kind)]; }", 'HB 756'); ok(s == [False, True, ['vote']], 'two chairs, and after the hearing only one has promised the vote: the other is still to ask', s); t.done('held, one')
     def asked(rec, who=None):
         b = held(rec); [n.update(answer='asked', promised_on=None) for n in rec.data['legislator_notes']]; return b
-    t = P(p, asked, march=True); j = t.js(J, 'HB 756'); ok(j and 'for a vote' in j[0], 'asked for a hearing, no answer, and it was held: the vote is asked for too', j)
-    t = P(p, told(0, 0), march=True); j = t.js(J, 'HB 756'); ok(not j, 'told today that it is today: not asked again the same day', j)
+    t = P(p, asked, march=True); j = t.js(J, 'HB 756'); ok(j and 'for a vote' in j, 'asked for a hearing, no answer, and it was held: the vote is asked for too', j); t.done('held, asked')
 @test
 def note_box_after_an_answer(p):
     """a chair who has answered is not asked again in the note box, or a day they named would be lost; the other chair still is"""

@@ -72,8 +72,8 @@ export const readers = j => { const l = reads({ ...(j.d || {}), submitted_by: j.
 // ---------- the kinds of job, in the words the screens use ----------
 // out: the main button opens something outside (the Capitol's site, a Google Doc, an email) and the second one says it is done.
 export const KIND = { file: 'File the testimony', late: 'File the testimony', check: 'Did it go in?', assign: 'Choose who leads it', fix: 'Fix it and send it back', write: 'Write the testimony', approve: 'Approve the testimony', second: 'Give it a second look', ask: 'Ask for a hearing', vote: 'Ask for a vote', position: 'Choose our side', no: 'Tell the team' };
-// "Ask Chair Lee for a hearing"; two chairs by both names; coming back, "Ask Chair Lee again".
-const askTitle = j => { const ids = chairsOf(j.b), l = ids.map(id => legsNow()[id]?.last).filter(Boolean), who = !l.length ? 'the chair' : `${l.length > 1 ? 'Chairs' : 'Chair'} ${list(l)}`; return j.again ? `Ask ${who} again` : `Ask ${who} for a ${j.kind === 'vote' ? 'vote' : 'hearing'}`; };
+// "Ask Chair Lee for a hearing"; two chairs by both names, or only the one who has not been asked yet: nobody is asked twice (Nate, 26 Dec 2026).
+const askTitle = j => { const l = chairsTo(j.b).map(x => x?.last).filter(Boolean), who = !l.length ? 'the chair' : `${l.length > 1 ? 'Chairs' : 'Chair'} ${list(l)}`; return `Ask ${who} for a ${j.kind === 'vote' ? 'vote' : 'hearing'}`; };
 // Whose testimony: several on one line by different people is nobody's name.
 const approveTitle = j => { const w = j.d?.submitted_by; return !w || (j.more || []).some(x => x.d?.submitted_by !== w) ? KIND.approve : w === meId() ? 'Approve your testimony' : `Approve ${nameOfId(w)}’s testimony`; };
 export const titleOf = j => j.kind === 'approve' ? approveTitle(j) : j.kind === 'ask' || j.kind === 'vote' ? askTitle(j) : j.kind === 'no' ? askSays(j.b) : KIND[j.kind];
@@ -82,8 +82,6 @@ export const kind = j => {
   return ({ file: { title, main: 'File at the Capitol', second: 'Mark as filed', done: 'Filed', out: 'capitol' }, late: { title, main: 'File at the Capitol', second: 'Mark as filed', done: 'Filed', out: 'capitol' }, check: { title, main: 'Yes, it went in', second: 'No, it did not', done: 'Filed' },
     fix: { title, main: 'Open the testimony', second: `Send to ${to} again`, done: `Sent to ${to}`, out: 'letter' }, write: j.nodoc ? { title, main: 'Start the testimony', done: 'Testimony started' } : { title, main: 'Open the testimony', second: `Send to ${to}`, done: `Sent to ${to}`, out: 'letter' },
     approve: { title, main: 'Approve', second: 'Ask for a change', done: 'Approved' }, second: { title, main: 'Looks good', second: 'Ask for a change', done: 'Looks good' }, ask, vote: ask, no: k === 'no' ? { title, main: 'Tell the team', second: noWord(j), done: 'Told' } : null, position: { title, main: 'Choose it', done: 'Chosen' }, assign: { title, main: 'Choose it', done: 'Chosen' } })[k]; };
-/** an ask that has come back: what was heard last time, by whom and when */
-export const lastSaid = j => { const a = j.again; if (!a) return ''; const who = a.byId === meId() ? 'You' : a.by, on = date(a.at); return `${a.word === 'will_schedule' ? `The chair told ${who === 'You' ? 'you' : who} on ${on} ${a.day != null ? `it would be ${dayOf(a.day) === dayOf(now()) ? 'today' : date(a.day)}` : 'they would schedule it'}` : a.word === 'left_message' ? `${who} left a message on ${on}` : `${who} asked on ${on}`}. No ${j.kind === 'vote' ? 'vote' : 'hearing'} is posted`; };
 /** the letter was written for a side we are no longer on, and the next step would send it on or in: read it first */
 export const turned = j => j.wrote !== undefined && /^(approve|second|file|late)$/.test(j.kind);
 /** a chair's answer is written down, or, when all of them have answered, changed */
@@ -95,7 +93,7 @@ export const asking = j => j.kind === 'ask' || j.kind === 'vote';
 export const due = j => j.team && j.team > now() ? { t: j.team, whose: 'team', then: j.cap } : { t: j.cap, whose: 'capitol', then: null };
 export const isToday = j => dayOf(due(j).t) <= 0;
 // One line, not many: the same ask to the same chair or chairs with the same last day, and the same step at the same hearing.
-const lineKey = j => j.kind === 'ask' || j.kind === 'vote' ? `${j.kind}|${chairsOf(j.b).join() || j.code}|${dayOf(j.cap)}|${j.again ? 'again' : ''}` : j.h ? `${j.kind}|${j.h.committee}@${j.h.scheduled_at}` : j.id;
+const lineKey = j => j.kind === 'ask' || j.kind === 'vote' ? `${j.kind}|${chairsTo(j.b).map(l => l?.id).join() || j.code}|${dayOf(j.cap)}` : j.h ? `${j.kind}|${j.h.committee}@${j.h.scheduled_at}` : j.id;
 // Late first, then by the time to hand it on.
 const lateNo = j => j.late || j.behind ? 0 : 1, order = (a, b) => lateNo(a) - lateNo(b) || first(a, b);
 export const mine = p => { const id = idOf(p), lines = new Map(); openJobs().filter(j => !j.soon && j.ids.includes(id)).sort(order).forEach(j => { const k = lineKey(j); lines.has(k) ? lines.get(k).push(j) : lines.set(k, [j]); });
@@ -256,14 +254,20 @@ const byName = b => { const t = String(b.raw.title || '').trim(), s = titled(b.r
 export const lineOf = b => (s => s ? `${b.num}: ${small(s)}` : byName(b))(inShort(b, 160));
 /** the bills of one email, each on its line: what it does, or for many bills its title at the Capitol, or only the number, whatever still fits into a link (R-440: a chair got ten bare numbers) */
 const LINK = 1500; export const billLines = all => { const l = f => all.map(x => `- ${f(x.b)}`).join('\n'); return [lineOf, byName].map(l).find(t => all.length <= 5 || encodeURIComponent(t).length <= LINK - 520) || l(b => b.num); };
-export const mail = (j, leg) => { const b = j.b, all = withIt(j), many = all.length > 1, by = b.gate ? lastDay(b.gate, many) : '', to = list(chairsTo(b, leg).map(surname)) || 'Chair', full = db.me?.full_name || '', we = `${j.again ? 'I am following up on our earlier request. ' : ''}On behalf of the Hawaiʻi Public Health Institute, I respectfully ask you to schedule`, what = does(inShort(b, 320));
+const compose = (j, all, to, again) => { const b = j.b, many = all.length > 1, by = b.gate ? lastDay(b.gate, many) : '', full = db.me?.full_name || '', we = `${again ? 'I am following up on our earlier request. ' : ''}On behalf of the Hawaiʻi Public Health Institute, I respectfully ask you to schedule`, what = does(inShort(b, 320));
   return [`Aloha ${to},`, many ? `${we} hearings on these bills${by}:\n\n${billLines(all)}` : j.kind === 'vote' ? `Mahalo for hearing ${byName(b)}${byName(b) === b.num ? '' : ','} on ${longDay(b.heard.at)}. ${we} it for decision making${by}.${what}` : `${we} a hearing on ${byName(b)}${by && byName(b) !== b.num ? ',' : ''}${by}.${what}`, `Mahalo,\n${full}${full ? '\n' : ''}Hawaiʻi Public Health Institute`]; };
+export const mail = (j, leg) => compose(j, withIt(j), list(chairsTo(j.b, leg).map(surname)) || 'Chair');
 export const subject = j => j.kind === 'vote' ? `Request for decision making on ${j.b.num}` : (l => l.length > 1 ? `Request for hearings on ${l.map(x => x.b.num).join(', ')}` : `Request for a hearing on ${j.b.num}`)(withIt(j));
 /** the same email, ready to send: in Gmail in a new tab on a laptop, in the phone's own mail app on a phone */
-export function gmail(j, text, leg) {
-  const to = chairsTo(j.b, leg).map(l => l.email).filter(Boolean).join(','); let t = text || mail(j, leg).join('\n\n'); if (matchMedia('(max-width:999px)').matches) return `mailto:${to}?subject=${encodeURIComponent(subject(j))}&body=${encodeURIComponent(t.replace(/\n/g, '\r\n'))}`;
-  return `https://mail.google.com/mail/?view=cm&fs=1&to=${to.split(',').map(encodeURIComponent).join(',')}&su=${encodeURIComponent(subject(j))}${tooLong(j, leg, t) ? '' : `&body=${encodeURIComponent(t)}`}`;
-}
+const mailLink = (to, about, t, long) => matchMedia('(max-width:999px)').matches ? `mailto:${to}?subject=${encodeURIComponent(about)}&body=${encodeURIComponent(t.replace(/\n/g, '\r\n'))}`
+  : `https://mail.google.com/mail/?view=cm&fs=1&to=${to.split(',').map(encodeURIComponent).join(',')}&su=${encodeURIComponent(about)}${long ? '' : `&body=${encodeURIComponent(t)}`}`;
+export function gmail(j, text, leg) { const t = text || mail(j, leg).join('\n\n'); return mailLink(chairsTo(j.b, leg).map(l => l.email).filter(Boolean).join(','), subject(j), t, tooLong(j, leg, t)); }
+/** Asking a chair again is nobody's job. A person may still choose to, from the bill's page: an email to the chairs already asked (not one who said no), ready to change before it goes. null: nobody to write to. */
+export const askAgain = b => {
+  const l = chairsOf(b).filter(id => /^(asked|left_message|will_schedule)$/.test(wordOf(b, id))).map(id => legsNow()[id]).filter(x => x?.email); if (!l.length) return null;
+  const kind = b.heard ? 'vote' : 'ask', t = compose({ b, kind }, [{ b }], list(l.map(surname)), true).join('\n\n');
+  return { chairs: l, href: mailLink(l.map(x => x.email).join(','), kind === 'vote' ? `Request for decision making on ${b.num}` : `Request for a hearing on ${b.num}`, t, false) };
+};
 /** Gmail takes only so much from a link. A longer message is never cut: it is copied, the email opens empty, and the page says to paste it. */
 export const tooLong = (j, leg, text) => !matchMedia('(max-width:999px)').matches && encodeURIComponent(text || mail(j, leg).join('\n\n')).length > LINK;
 /** the email for this very request was opened: asking for a hearing and asking for a vote share an id, so the kind is kept with it */
@@ -316,13 +320,13 @@ export function deciders(n) {
 export function callFirst(n) { const d = deciders(n), p = row(n).position; if (!d || !p || p === 'm') return null; const w = m => { const v = m.stance ? m.stance.v * Math.sign(p) : 0; return Math.abs(v) === 2 ? null : (m.role === 'Chair' ? 0 : m.role ? 3 : 6) + (v === -1 ? 0 : v === 0 ? 1 : 2); };
   const l = d.groups.flatMap(g => g.members.map(m => ({ m, code: g.code, w: w(m) }))).filter(x => x.w != null).sort((a, b) => a.w - b.w); return l[0] ? Object.assign({ code: l[0].code }, l[0].m) : null; }
 export function raise(id) {
-  const l = legislator(id), bs = theirBills(id), wait = asks('all').filter(x => !x.done || x.done === 'asked').filter(x => chairsOf(x.bill).includes(String(id))).map(x => { const j = job(x.bill.number); return Object.assign(x, { job: j && asking(j) ? j : null, stops: x.bill.gate.t, mine: x.done ? isLead(x.bill) : askIsMine(x.bill) }); }).sort((a, b) => !!a.done - !!b.done || a.by - b.by || b.mine - a.mine);
+  const l = legislator(id), bs = theirBills(id), wait = asks('all').filter(x => !x.done || x.done === 'asked').filter(x => chairsOf(x.bill).includes(String(id))).map(x => { const w = !x.done && wordOf(x.bill, id); if (w) x.done = w === 'will_schedule' ? 'promised' : w === 'said_no' ? 'refused' : 'asked'; const j = !w && job(x.bill.number); return Object.assign(x, { job: j && asking(j) ? j : null, stops: x.bill.gate.t, mine: x.done ? isLead(x.bill) : askIsMine(x.bill) }); }).sort((a, b) => !!a.done - !!b.done || a.by - b.by || b.mine - a.mine);
   const votes = bs.map(b => ({ bill: b, h: hearingsOf(b.number).find(h => h.by.some(c => l.on.includes(c))), mine: isLead(b) })).filter(x => x.h).sort((a, b) => a.h.at - b.h.at || b.mine - a.mine), told = new Set(wait.concat(votes).map(x => x.bill.number));
   return { asks: wait, votes, rest: bs.filter(b => !told.has(b.number)).map(b => ({ bill: b, mine: isLead(b) })).sort((a, b) => b.mine - a.mine) };
 }
 export function matters() {
   const g = new Map(), add = (id, x) => { if (!id) return; if (!g.has(id)) g.set(id, { id, why: [] }); g.get(id).why.push(x); }, mineB = new Set(S.bills.filter(b => isLead(b) && b.stage === 'second' && wanted(b)).map(b => b.number));
-  asks('all').filter(x => !x.done && askIsMine(x.bill)).forEach(x => chairsOf(x.bill).forEach(id => add(id, { kind: x.vote ? 'vote' : 'ask', bill: x.bill.number, at: x.by, job: job(x.bill.number) })));
+  asks('all').filter(x => !x.done && askIsMine(x.bill)).forEach(x => chairsOf(x.bill).filter(id => !wordOf(x.bill, id)).forEach(id => add(id, { kind: x.vote ? 'vote' : 'ask', bill: x.bill.number, at: x.by, job: job(x.bill.number) })));
   hearings().filter(h => dayOf(h.at) < 5).forEach(h => h.bills.filter(n => mineB.has(n)).forEach(n => h.by.forEach(c => add(cm(c).chairId, { kind: 'hear', bill: n, at: h.at, h }))));
   return [...g.values()].map(p => Object.assign(p, { why: p.why.sort((a, b) => a.at - b.at) })).sort((a, b) => a.why[0].at - b.why[0].at);
 }
