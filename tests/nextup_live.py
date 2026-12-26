@@ -157,12 +157,11 @@ def late_second_press(p):
             c, g, tap, log, go = practice(w, h); go(kind)
             if kind == 'ask': g.evaluate("() => window.__nextup.APP.verbs.mailed(window.__nextup.APP.openJob)"); g.wait_for_timeout(400)
             xy = middle(g.locator(f'#v-next-up .open [data-do={sel}]').nth(i)); tap(*xy); g.wait_for_timeout(1000); tap(*xy); g.wait_for_timeout(700); ok(len(log()) == 1, f'late press: {kind}, button {i + 1}, at {w}: nothing is done to the next job', log()); c.close()
-        for ms in (1000, 1800, 3000):
+        for ms in (1000, 3000):
             c, g, tap, log, go = practice(w, h); go('file'); g.locator('#v-next-up .open [data-do=finish]').first.click(); g.wait_for_timeout(1000); xy = middle(g.locator('#v-next-up [data-do=undo]:visible, #undo [data-do=undo]:visible').first); tap(*xy); g.wait_for_timeout(ms); tap(*xy); g.wait_for_timeout(700); ok(log() == [], f'late press: Undo at {w}, then the same spot after {ms} ms, does not file it again', log()); c.close()
-            if ms > 2000: continue      # Next only opens a job, and after two seconds a press there is meant
-            c, g, tap, log, go = practice(w, h); go('approve'); g.locator('#v-next-up .open [data-do=main]').first.click(); g.wait_for_timeout(1200); xy = middle(g.locator('#v-next-up [data-do=nx-next]').first); tap(*xy); g.wait_for_timeout(ms); tap(*xy); g.wait_for_timeout(700); ok(len(log()) == 1, f'late press: Next at {w}, then the same spot after {ms} ms, does nothing to the job it brought', log()); c.close()
     # on a phone Not now can come to lie there: the line says that it would put the bill off, not that it goes on with it
-    c, g, tap, log, go = practice(*PHONE); xy = middle(g.locator('#v-next-up .open [data-do=finish]').first); tap(*xy); g.wait_for_function("([x, y]) => document.elementFromPoint(x, y)?.closest('[data-do]')?.dataset.do === 'notnow'", arg=xy); g.wait_for_timeout(400); on = g.evaluate("([x, y]) => { const e = document.elementFromPoint(x, y)?.closest('[data-do]'); return e ? [e.dataset.do, window.__nextup.M.job(e.dataset.a)?.bill] : []; }", xy); tap(*xy); g.wait_for_timeout(600); s = g.inner_text('#undo')
+    c, g, tap, log, go = practice(*PHONE); g.wait_for_timeout(1200)      # just opened, the page takes no press yet, here and on the team's page alike
+    xy = middle(g.locator('#v-next-up .open [data-do=finish]').first); tap(*xy); g.wait_for_timeout(900); ok(len(log()) == 1, 'late press: Not now under the finger, the first press counts', log()); g.wait_for_function("([x, y]) => document.elementFromPoint(x, y)?.closest('[data-do]')?.dataset.do === 'notnow'", arg=xy); g.wait_for_timeout(400); on = g.evaluate("([x, y]) => { const e = document.elementFromPoint(x, y)?.closest('[data-do]'); return e ? [e.dataset.do, window.__nextup.M.job(e.dataset.a)?.bill] : []; }", xy); tap(*xy); g.wait_for_timeout(600); s = g.inner_text('#undo')
     ok(on[:1] == ['notnow'] and f'Press again to put off {on[1]}' in s and len(log()) == 1, 'late press: Not now under the finger, and the line says what it would do', [on, s, log()]); c.close()
     # until Nate has chosen, the team's page is as it was: nothing is held, and no such line
     t = Page(p, setup=two('file')); xy = middle(t.pg.locator('#v-next-up .open [data-do=finish]').first); t.pg.mouse.click(*xy); t.pg.wait_for_timeout(1000); t.pg.mouse.click(*xy); t.pg.wait_for_timeout(1200); ok(acts(t) == ['file', 'file'] and 'Press again' not in t.said(), 'late press: with the switch off the page is as it was', [acts(t), t.said()]); t.done('late press: off')
@@ -202,6 +201,19 @@ def choice_pressed_twice(p):
             if g.evaluate("!document.querySelector('#leaf').hidden"): g.keyboard.press('Escape'); g.wait_for_timeout(500)
         n = len(log()); xy = middle(g.locator('#v-next-up .open [data-do=finish]').first); tap(*xy); g.wait_for_timeout(1000); on = g.evaluate(under, xy); tap(*xy); g.wait_for_timeout(700)
         ok(bill() == 'HB 1886' and len(log()) == n + 1 and not g.locator('#v-next-up .open :is([data-do=nx-cancel],[data-do=nt-cancel])').count(), f'choice twice: HB 1839 sent at {w}, then the same spot opens no question about HB 1886', [bill(), on, log()[n:]]); c.close()
+
+@test
+def next_pressed_twice(p):
+    """Next brings another bill, and its button comes to lie where Next was: a second press there, seconds later, chose our position on a bill nobody had read yet (R-438)"""
+    under = "([x, y]) => { const e = document.elementFromPoint(x, y)?.closest('[data-do]'); return e ? e.dataset.do : ''; }"
+    for w, h in ((390, 844), (1440, 900)):
+        for ms in (1000, 2000, 4000):
+            c = p.chromium.launch(); g = c.new_context(viewport={'width': w, 'height': h}, has_touch=w < 1000, is_mobile=w < 1000).new_page(); g.set_default_timeout(8000); g.goto(BASE + '/nextup.html?demo=1&as=KR', wait_until='load'); g.wait_for_function("document.documentElement.dataset.ready === '1'"); g.wait_for_timeout(600)
+            # Kris's day in its own order, as far as HB 1523: the two jobs before it are done with a script's press, which the page never holds
+            for bill, do in (('HB 1562', 'finish'), ('SB 3025', 'finish'), ('HB 1523', 'main')):
+                g.wait_for_function("n => { const e = document.querySelector('#v-next-up .job.open:not(.nx-held)'), j = e && window.__nextup.M.job(e.dataset.k.slice(4)); return !!j && j.bill === n; }", arg=bill); g.wait_for_timeout(1000); g.evaluate("d => document.querySelector(`#v-next-up .open [data-do=${d}]`).click()", do)
+            l = g.locator('#v-next-up [data-do=nx-next]').first; l.wait_for(); g.wait_for_timeout(900); l.scroll_into_view_if_needed(); b = l.bounding_box(); xy = [b['x'] + b['width'] / 2, b['y'] + b['height'] / 2]; tap = g.touchscreen.tap if w < 1000 else g.mouse.click; log = lambda: g.evaluate("window.__nextup.M.logOf().map(e => e.say)"); n = log()
+            tap(*xy); g.wait_for_timeout(ms); on = g.evaluate(under, xy); tap(*xy); g.wait_for_timeout(900); ok(on == 'position', f'next twice: at {w}, {ms} ms, a position of HB 1965 lies where Next was', on); ok(log() == n, f'next twice: at {w}, {ms} ms, nothing is chosen for the bill it brought', [on, log()[len(n):]]); c.close()
 
 @test
 def own_letter_pressed_twice(p):
