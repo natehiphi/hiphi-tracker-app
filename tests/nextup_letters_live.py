@@ -220,7 +220,7 @@ def the_change_is_on_screen(p):
 def approved_job(copy, doc=NEW):
     def setup(rec):
         quiet(rec); reads(rec, 'ok', doc); b = fresh(rec); lead(rec, b, rec.me['id']); d = draft(rec, b, hearing(rec, b, days=2), 'approved', submitted_by=rec.me['id'], submitted_at=after(hours=-3), approved_by=by(rec, 'KR')['id'], approved_at=after(hours=-1))
-        rec.data['letter_versions'] = [] if copy is None else [{'id': 1, 'draft_id': d['id'], 'step': 'approve', 'body': copy}]; return b, d
+        rec.data['letter_versions'] = [] if copy is None else [{'id': 1, 'draft_id': d['id'], 'step': 'approve', 'body': copy, 'taken_at': after(minutes=-59)}]; return b, d
     return setup
 
 @test
@@ -237,6 +237,60 @@ def sent_back(para=2):
         quiet(rec); reads(rec, 'ok', NINE); b = fresh(rec); lead(rec, b, rec.me['id']); d = draft(rec, b, hearing(rec, b), 'draft', submitted_by=rec.me['id'], submitted_at=after(hours=-3), review_note='Say where the number is from.')
         rec.data['letter_comments'] = [{'id': 1, 'draft_id': d['id'], 'paragraph': para, 'quote': None if para is None else NINE[para], 'body': 'Say where the number is from.', 'advocate_id': by(rec, 'KR')['id'], 'created_at': after(hours=-1)}]; return b, d
     return setup
+
+def second_job(copy=NINE, doc=NEW, taken=-59, status='second_review', two=False):
+    """approved by Kris an hour ago. 'second_review': the signed-in admin has the second look and has never opened it. 'approved', two: Lauren looked too, ten minutes ago"""
+    def setup(rec):
+        quiet(rec); rec.me.update(is_reviewer=True); reads(rec, 'ok', doc); b = fresh(rec); lead(rec, b, (rec.me if two else by(rec, 'KV'))['id']); k = dict(second_approved_by=by(rec, 'LR')['id'], second_approved_at=after(minutes=-10)) if two else {}
+        d = draft(rec, b, hearing(rec, b, days=3), status, submitted_by=(rec.me if two else by(rec, 'KV'))['id'], submitted_at=after(hours=-3), approved_by=by(rec, 'KR')['id'], approved_at=after(hours=-1), **k)
+        rec.data['letter_versions'] = [{'id': 1, 'draft_id': d['id'], 'step': 'approve', 'body': '\n'.join(copy), 'taken_at': after(minutes=taken)}]; return b, d
+    return setup
+
+@test
+def the_second_look(p):
+    """nobody's approval stands over words they did not read: the second person sees what changed since the first one approved"""
+    for name, w, h in BOTH:
+        t = P(p, second_job(), w=w, h=h); s = band(t); t.shot(f'7-second-{name}'); ok('Changed since Kris approved it' in s and 'Kris approved it.' != s.strip() and not t.pg.locator('#v-next-up .open .paper > .band >> nth=0').locator('svg').count(), f'second look {name}: says it changed, with no tick', s)
+        t.press('#v-next-up .open [data-do=changes]', 900); ok(seen7(t) is True, f'second look {name}: and shows what', seen7(t)); t.done(f'second look {name}')
+    t = P(p, second_job(doc=NINE)); s = band(t); ok('Kris approved it. One more look.' in s and 'Changed' not in s, 'second look, the same words: as before', s); t.done('second look, same')
+
+@test
+def the_last_approval_counts(p):
+    """approved, sent back, changed and approved again: the copy of the first approval says nothing about the second"""
+    t = P(p, second_job(status='approved', two=True)); s = band(t); ok('Lauren approved it' in s and 'Changed since' not in s and 'Kris' not in s, 'approved twice, only the older copy there: nothing claimed, and the last approver is named', s); t.done('older copy')
+    t = P(p, second_job(copy=NEW, taken=-9, status='approved', two=True)); s = band(t); ok('Lauren approved it' in s and 'Changed since' not in s, 'approved twice, the new copy is the same', s); t.done('newer copy, same')
+    t = P(p, second_job(taken=-9, status='approved', two=True)); s = band(t); ok('Changed since Lauren approved it' in s, 'approved twice, changed after the second: says since whom', s); t.done('newer copy, changed')
+
+@test
+def the_bill_page_looks_too(p):
+    """somebody who goes straight to the bill's page to file is told there that the Doc changed since"""
+    for name, w, h in BOTH:
+        t = P(p, approved_job('\n'.join(NINE)), w=w, h=h, at='#bills'); b, d = t.x; ok(not SEND['calls'], f'bill page {name}: nothing asked before it is opened', SEND['calls'])
+        t.pg.evaluate("n => { location.hash = '#bill/' + n.replace(' ', '') }", key(b)); t.pg.wait_for_timeout(2500); s = t.text('#v-bill .bp-test'); t.shot(f'8-bill-{name}')
+        ok('Changed since Kris approved it' in s and '1 paragraph changed since it was approved' in s, f'bill page {name}: says it changed', s[:260]); ok(len(SEND['calls']) == 1, f'bill page {name}: asked once', SEND['calls']); ok(not (t.rec.me.get('prefs') or {}).get('letters_read'), f'bill page {name}: it does not count as having read them', t.rec.me.get('prefs')); t.done(f'bill page {name}')
+    t = P(p, approved_job('\n'.join(NEW)), at='#bills'); b, d = t.x; t.pg.evaluate("n => { location.hash = '#bill/' + n.replace(' ', '') }", key(b)); t.pg.wait_for_timeout(2500); s = t.text('#v-bill .bp-test'); ok('Kris approved it' in s and 'hanged since' not in s, 'bill page, the same words: as before', s[:260]); t.done('bill page, same')
+
+@test
+def the_practice_copy(p):
+    """the same in the practice copy, with its own sample words"""
+    for name, w, h in BOTH:
+        b = p.chromium.launch(); g = b.new_page(viewport={'width': w, 'height': h}); errs = []; g.on('pageerror', lambda e: errs.append(str(e)[:160]))
+        def go(who): g.goto(f'{L.BASE}/nextup.html?demo=1&as={who}'); g.wait_for_function("document.documentElement.dataset.ready === '1'"); g.wait_for_timeout(500)
+        def openit(n): g.evaluate("n => { const M = window.__nextup.M, j = M.jobsFor(n).find(x => !x.done && x.d); location.hash = '#next-up'; setTimeout(() => window.__nextup.APP.verbs['nx-open'](j.id), 50) }", n); g.wait_for_timeout(900)
+        def says(): return ' '.join(g.locator('#v-next-up .open .paper .band:visible').all_inner_texts())
+        def rewrite(i, words, way='[data-do=leaf][data-b^="doc:"]'): g.locator('#v-next-up .open ' + way).first.click(); g.wait_for_timeout(700); g.locator('#leaf textarea').nth(i).fill(words); g.wait_for_timeout(400)
+        go('KR'); openit('HB 1523'); g.locator('#v-next-up .open [data-do=main]').click(); g.wait_for_timeout(800); go('KV'); openit('HB 1523'); ok('Kris approved it.' in says(), f'practice {name}: approved', says())
+        go('NT'); g.evaluate("() => window.__nextup.APP.verbs.position('HB 1523', '1.5')"); g.wait_for_timeout(800); go('KV'); openit('HB 1523'); rewrite(1, 'Other words.'); g.locator('#leaf [data-do=rightnow]').click(); g.wait_for_timeout(900); openit('HB 1523'); s = says()
+        ok('Changed since Kris approved it' in s and not g.locator('#v-next-up .open .paper > .band').first.locator('svg').count(), f'practice {name}: rewritten after the approval, said with no tick', s)
+        g.evaluate("location.hash = '#bill/HB1523'"); g.wait_for_timeout(900); s = g.inner_text('#v-bill .bp-test'); ok('Changed since Kris approved it' in s, f"practice {name}: and on the bill's page", s[:160])
+        openit('SB 3076'); g.evaluate("() => { window.__nextup.M.jobsFor('SB 3076').find(x => x.kind === 'fix').comment.para = 1 }"); rewrite(1, 'In 2024, one in six high school students used e-cigarettes.', '[data-do=main]')
+        if name == 'phone':
+            x = g.evaluate("(() => { const e = document.querySelector('#leaf .p-edit.hot'), t = e.querySelector('textarea').getBoundingClientRect(), c = e.querySelector('.comment').getBoundingClientRect(), p = e.closest('.paper').getBoundingClientRect(); return [t.width / p.width, c.right <= p.right + 1, c.top >= t.bottom - 1] })()"); ok(x[0] > .9 and x[1] and x[2], 'practice phone: the remark stands under its paragraph, inside the paper', x)
+            if L.SHOTS: g.locator('#leaf .p-edit.hot').scroll_into_view_if_needed(); g.screenshot(path=f'{L.SHOTS}/9-doc-phone.png')
+        g.locator('#leaf [data-do=sendletter]').click(); g.wait_for_timeout(900); go('KR'); openit('SB 3076'); s = says(); ok('Kevin changed 1 paragraph' in s, f'practice {name}: what you sent back before says what changed', s)
+        g.locator('#v-next-up .open [data-do=changes]').first.click(); g.wait_for_timeout(500); ok('one in six' in g.inner_text('#v-next-up .open .paper'), f'practice {name}: and shows it')
+        ok(not errs, f'practice {name}: no script error', errs); b.close()
+    b = p.chromium.launch(); g = b.new_page(viewport={'width': 1440, 'height': 900}); go('KR'); openit('HB 1523'); g.evaluate("() => { const M = window.__nextup.M, j = M.jobsFor('HB 1523').find(x => x.kind === 'approve'); j.fixed = true; window.__nextup.APP.draw() }"); g.wait_for_timeout(400); s = says(); ok('fixed it' not in s, 'practice: sent again is not called fixed', s); b.close()
 
 @test
 def the_request_stays(p):

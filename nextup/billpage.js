@@ -154,8 +154,9 @@ function votes(n, b) {
 const teamOf = n => `<section class="bp-team"><h2 class="pg-h">The team</h2>${K.talkOf(n)}${K.sayBox(n)}</section>`;
 function testOf(n, b) {
   const j = M.job(n), now = j && !M.asking(j) && j.kind !== 'position' && j.d ? j : null, past = K.pastOf(b);
-  // Waiting to be filed, on the real tracker: only what changed since the approval counts, not since this person last looked.
-  const filing = now && can.words && !M.DEMO && /^(file|late)$/.test(now.kind), ch = now && (!filing || W.sinceApproval(now.d)) && M.changes(now);
+  // Approved, on the real tracker: only what changed since the approval counts, not since this person last looked. The words are read for it, once.
+  const filing = now && can.words && !M.DEMO && /^(second|file|late)$/.test(now.kind); if (filing && now.doc) W.glance(now.d);
+  const ch = now && (!filing || W.sinceApproval(now.d)) && M.changes(now);
   const this_ = past.filter(p => p[4] || +p[1] >= M.state().year), old = past.filter(p => !this_.includes(p));
   const one = p => K.sheet(K.letterKey(n, p), p[4] ? 'Filed today' : p[5] || p[1], cm(p[0]).name, `${p[3] ? p[3] + ', ' : ''}${who(p[2])}`);
   const to = b.stage === 'second' && M.nextStop(b) && b.position && b.position !== 'm' ? M.nextStop(b).map(c => cm(c).name).join(' and ') : '';

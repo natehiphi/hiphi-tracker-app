@@ -274,6 +274,8 @@ const SAYS = { null: 'is following', 2: 'strongly supports', 1.5: 'supports, wit
 export const inWords = b => `${b.num} (${b.name})`;      // the short name as it is written: many are names of programs
 /** the words testimony went in with. The real tracker has them from the copies (words.js): null until they arrive, and when there are none */
 export const wentIn = p => !can.words || !p.draft ? null : words.on() ? words.filed(p.draft.id).paragraphs : store.words[p.draft.id] || null;
+/** which copy those words are: 'file' as it was filed, 'approve' as it was approved */
+export const wentAs = p => words.on() && p.draft ? words.filed(p.draft.id).step : '';
 export const wentState = p => words.on() && p.draft ? words.filed(p.draft.id).state : '';
 const close = b => b.position < 0 ? 'Please hold this bill. Thank you for the chance to testify.' : b.position > 0 ? 'Please pass this bill. Thank you for the chance to testify.' : 'Thank you for the chance to comment.';
 export const template = b => [`HIPHI ${SAYS[b.position]} ${inWords(b)}.`, 'Sample paragraph. On the real tracker the words are written here by the person who has the testimony, and they say why it matters.', close(b)];
@@ -290,11 +292,14 @@ function wordsChanged(a, b) {
   const run = []; let del = '', ins = ''; const flush = () => { if (del.trim()) run.push(['-', del]); if (ins.trim()) run.push(['+', ins]); else if (ins && !del.trim()) run.push(['=', ins]); del = ins = ''; };
   z.forEach(([q, t]) => { if (q === '=') { flush(); run.push(['=', t]); } else if (q === '-') del += t; else ins += t; }); flush(); return run;
 }
+/** practice copy: are the words other than the ones kept when it was approved? Nothing kept (approved before the practice day): nothing is claimed */
+export const stale = j => { const ok = DEMO && can.words && j.d && (store.read[j.d.id] || {})[j.d.second_approved_by || j.d.approved_by], w = ok && letter(j); return !!w && ok.join('\n') !== w.join('\n'); };
 /** what somebody else changed in a letter since you last read it (practice copy: the words are here) */
 export function changes(j) {
   if (!can.words || !j.d) return null;
   if (words.on()) { const e = words.peek(j.d.id); if (!e?.base || !e.v || j.done) return null; const rows = words.compare(e.base.paragraphs, e.v.paragraphs, wordsChanged), n = rows.filter(r => r.p).length; return n ? { n, rows, paras: rows.map(r => r.p), by: 'Somebody', at: now(), ask: null } : null; }      // who changed the Doc is not known
-  const was = (store.read[j.d.id] || {})[meId()], w = letter(j); if (!was || !w || j.by === me() || j.done) return null;
+  // What you sent back before the practice day has no copy: it was the sample, which any words written since are compared with.
+  const was = (store.read[j.d.id] || {})[meId()] || (j.asked?.by === me() && store.words[j.d.id] ? template(j.b) : null), w = letter(j); if (!was || !w || j.by === me() || j.done) return null;
   const paras = Array.from({ length: Math.max(was.length, w.length) }, (_, i) => (was[i] || '') === (w[i] || '') ? null : wordsChanged(was[i] || '', w[i] || '')), n = paras.filter(Boolean).length; return n ? { n, paras, by: j.by, at: j.sent ?? now(), ask: j.asked || null } : null;
 }
 

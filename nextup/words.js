@@ -1,5 +1,5 @@
 // Next Up on the real tracker: a testimony's words (R-438; backend sql/07_letter_versions.sql, letter-text). They live in its Google Doc and are written there. Here they are read, when a
-// testimony is drawn on screen and never before, kept for this visit, and compared with what this person saw last (advocates.prefs.letters_read). Remarks sit beside a paragraph
+// testimony is drawn on screen, or a bill's page says that it is approved (glance), and never before, kept for this visit, and compared with what this person saw last (advocates.prefs.letters_read). Remarks sit beside a paragraph
 // (letter_comments). The practice copy has its own sample words (m.js, keep.js) and asks for nothing here.
 import { S, DB, DEMO, SUPABASE_URL, SUPABASE_KEY } from '../staff6/data.js';
 import { can } from './can.js';
@@ -50,6 +50,8 @@ export function read(d) {
   if (e.v) { if (e.seen && text(e.seen) !== text(e.v)) { e.base = e.seen; e.changed = true; } e.seen = e.v; remember(d.id, e.v.id); }
   return e;
 }
+/** For a page that says a testimony is approved without drawing its words: they are read once, so that it can say when they changed since. It does not count as this person having seen them. */
+export const glance = d => { const e = entry(d.id); if (!e.at && !e.flight) load(d); };
 /** what has been read already, without asking */
 export const peek = id => box.get(id) || null;
 /** Before an approval: the words are read once more. 'unseen': this person was never shown any. 'changed': not the ones shown. 'unread': they cannot be read (the approval goes on, and says so). null: the same. */
@@ -61,14 +63,14 @@ export async function check(d) {
   if (!was) return 'unseen'; if (text(was) !== text(e.v)) return 'changed';
   e.changed = false; return null;             // what changed under them has now been approved
 }
-/** Waiting to be filed: is the Doc still what was approved? When it is not, "Show changes" compares with the approved copy. No copy, one kept without words, or a part that cannot be shown: nothing is claimed. */
+/** Approved, and waiting for a second look or to be filed: is the Doc still what was approved? When it is not, "Show changes" compares with the approved copy. No copy yet of the last approval, one kept without words, or a part that cannot be shown: nothing is claimed. */
 const oks = new Map();
 export function sinceApproval(d) {
-  const e = entry(d.id), k = `${d.id}|${d.approved_at}`; let x = oks.get(k);
+  const e = entry(d.id), when = d.second_approved_at || d.approved_at, k = `${d.id}|${when}`; let x = oks.get(k);
   if (!x || !x.body && x.at && Date.now() - x.at > 30e3) {
     oks.set(k, x = { id: null, body: null, at: 0 });
     (async () => {
-      try { const r = (got(await late(S.supa.from('letter_versions').select('id,body').eq('draft_id', d.id).eq('step', 'approve').order('id', { ascending: false }).limit(1))) || [])[0]; if (r) Object.assign(x, { id: r.id, body: r.body }); }
+      try { const r = (got(await late(S.supa.from('letter_versions').select('id,body,taken_at').eq('draft_id', d.id).eq('step', 'approve').order('id', { ascending: false }).limit(1))) || [])[0]; if (r && Date.parse(r.taken_at) >= Date.parse(when)) Object.assign(x, { id: r.id, body: r.body }); }      // the copy is taken just after the approval: an older one is of the approval before
       catch (y) { console.warn('letter_versions:', y?.message || y); }
       x.at = Date.now(); refresh('fetched');
     })();
@@ -87,11 +89,11 @@ export async function comment(id, para, body) {
 /** the words testimony went in with: the copy taken when it was marked filed, else when it was approved. state: getting, ok, none, failed */
 export function filed(id) {
   let x = past.get(id); if (x && !(x.state === 'failed' && Date.now() - x.at > 30e3)) return x;
-  past.set(id, x = { state: 'getting', paragraphs: null, at: 0 });
+  past.set(id, x = { state: 'getting', paragraphs: null, step: '', at: 0 });
   (async () => {
     try {
       const l = (got(await late(S.supa.from('letter_versions').select('id,step,body').eq('draft_id', id).in('step', ['file', 'approve']).order('id', { ascending: false }).limit(10))) || []).filter(r => r.body && r.body !== UNREAD);
-      const r = l.find(y => y.step === 'file') || l[0]; x.paragraphs = r ? lines(r.body) : null; x.state = r ? 'ok' : 'none';
+      const r = l.find(y => y.step === 'file') || l[0]; x.paragraphs = r ? lines(r.body) : null; x.step = r?.step || ''; x.state = r ? 'ok' : 'none';
     } catch (e) { console.warn('letter_versions:', e?.message || e); x.state = 'failed'; }
     x.at = Date.now(); refresh('fetched');
   })();

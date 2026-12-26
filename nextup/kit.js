@@ -26,6 +26,10 @@ const num = (n, short) => M.twinName(n) ? `<b class="nb k-num">${esc(n)}</b>${sh
 const named = n => { const b = M.bill(n); return `${esc(b.name).replace(/e-cigarettes?/gi, x => `<span class="nb">${x}</span>`)}, <b class="num">${esc(n)}</b>`; };     // "e-cigarette" is never broken at its hyphen
 
 const askerOf = c => c.by === M.me() ? 'You' : c.by;
+// Approved, and changed since: said wherever it is said who approved it, so nobody's approval stands over words they did not read. On the real tracker only once the words are here (words.js).
+// Who approved it last is the one the copy was taken from. While somebody still has to look, that is the first of the two.
+const okBy = j => (j.kind !== 'second' && j.seen) || j.approved, changedSince = j => /^(second|file|late)$/.test(j.kind) && !!j.d && (M.DEMO ? M.stale(j) : W.on() && !!W.peek(j.d.id)?.v && W.sinceApproval(j.d));
+const sinceSays = j => `Changed since ${!okBy(j) ? 'it was' : okBy(j) === M.me() ? 'you' : okBy(j)} approved it.`;
 // Where a letter stands, said on the band across its top.
 function band(j) {
   // Our position changed after the words were written: that is said before anything else.
@@ -34,11 +38,12 @@ function band(j) {
   if (j.wrote !== undefined) return { tone: 'turned', text: `Written for “${M.POSITION[j.wrote]}”. Our position is now “${M.POSITION[M.bill(j.bill).position]}”.` };
   if (j.kind === 'write' && j.nodoc) return { tone: 'quiet', text: 'Not started yet.' }; if (j.kind === 'write' && j.ready) return { tone: 'quiet', text: 'Started for you. Not approved yet.' };
   if (j.kind === 'fix') return { tone: 'mate', text: j.comment?.by ? `${askerOf(j.comment)} asked for a change.` : 'It was sent back for a change.' };
-  if (j.kind === 'approve' && M.has(j)) return { tone: 'quiet', text: `${j.by === M.me() ? 'You' : j.by} ${j.fixed ? 'fixed' : 'wrote'} it. Waiting for you.` };
-  if (j.kind === 'approve') return j.fixed ? { tone: 'mate', text: `${j.by} fixed it. Waiting for ${M.has(j) ? 'you' : M.who(j)}.` } : { tone: 'mate', text: `${j.by === M.me() ? 'You' : j.by} wrote it. Waiting for ${M.has(j) ? 'you' : M.who(j)}.` };
+  if (j.kind === 'approve' && M.has(j)) return { tone: 'quiet', text: `${j.by === M.me() ? 'You' : j.by} ${j.fixed ? 'sent it again' : 'wrote it'}. Waiting for you.` };
+  if (j.kind === 'approve') return j.fixed ? { tone: 'mate', text: `${j.by === M.me() ? 'You' : j.by} sent it again. Waiting for ${M.has(j) ? 'you' : M.who(j)}.` } : { tone: 'mate', text: `${j.by === M.me() ? 'You' : j.by} wrote it. Waiting for ${M.has(j) ? 'you' : M.who(j)}.` };
+  if (changedSince(j)) return { tone: 'turned', text: `${sinceSays(j)}${j.kind === 'second' ? ' One more look.' : ''}` };
   if (j.kind === 'second') return { tone: 'leaf', text: `${j.approved || 'The approver'} approved it. One more look.` };
   if (j.kind === 'write') return { tone: 'quiet', text: 'Not approved yet.' };
-  return j.approved ? { tone: 'leaf', text: `${j.approved === M.me() ? 'You' : j.approved} approved it.` } : { tone: 'quiet', text: 'Not approved yet.' };
+  return okBy(j) ? { tone: 'leaf', text: `${okBy(j) === M.me() ? 'You' : okBy(j)} approved it.` } : { tone: 'quiet', text: 'Not approved yet.' };
 }
 // The letter, to read. A comment sits right under the paragraph it is about.
 // When it came back changed, one press shows what: words taken out are struck through, new ones underlined, with who, when and what was asked.
@@ -57,9 +62,9 @@ const said = (c, i) => `<div class="comment"><b>${esc(c.advocate_id === M.meId()
 function live(j) {
   const url = web(j.doc); if (!j.d || !url) return docs(j);
   const e = W.read(j.d); if (!e.v) return e.flight ? docs(j, 'Getting the words') : docs(j, 'The words could not be read just now.', j.d.id);
-  const t = e.v.paragraphs, after = /^(file|late)$/.test(j.kind) && W.sinceApproval(j.d), d = M.changes(j), on = d && shown.has(j.id), whole = t.join(' ').trim();
+  const t = e.v.paragraphs, after = changedSince(j), d = M.changes(j), on = d && shown.has(j.id), whole = t.join(' ').trim();
   // What the band says. A position that changed comes first, whatever else did. What changed since this person looked is for whoever is reading it to approve; whoever is fixing it keeps what was asked of them.
-  const sent = Date.parse(j.d.submitted_at || 0), last = j.kind === 'fix' && e.comments.filter(c => Date.parse(c.created_at) >= sent).pop(), since = after ? `Changed since ${!j.approved ? 'it was' : j.approved === M.me() ? 'you' : j.approved} approved it.` : '';
+  const sent = Date.parse(j.d.submitted_at || 0), last = j.kind === 'fix' && e.comments.filter(c => Date.parse(c.created_at) >= sent).pop(), since = after ? sinceSays(j) : '';
   const where = last && last.paragraph != null ? (t[last.paragraph] !== last.quote && t.includes(last.quote) ? t.indexOf(last.quote) : last.paragraph) + 1 : 0;
   const b = j.wrote !== undefined ? band(j) : since ? { tone: 'turned', text: since }
     : /^(approve|second)$/.test(j.kind) && d ? (e.changed ? { tone: 'turned', text: `The words changed while you had this. These are the new ones.` } : { tone: '', text: `${d.n} ${d.n === 1 ? 'paragraph' : 'paragraphs'} changed since you last looked` })

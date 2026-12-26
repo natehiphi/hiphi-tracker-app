@@ -263,6 +263,8 @@ textarea:focus-visible,.p-form input:focus-visible{outline:3px solid var(--ink);
 .p-edit.hot{display:grid;grid-template-columns:minmax(0,1fr) 204px;align-items:start;margin-block:var(--s2)}
 .p-edit.hot textarea{background:color-mix(in oklab,var(--mate) 22%,#fff);min-height:100%}
 .p-edit.hot .comment{margin:0 -12px 0 0;border-radius:0 var(--r3) var(--r3) 0;height:100%;padding:14px var(--s4)}
+/* on a phone the remark stands under its paragraph, as it does where the testimony is read */
+@media (max-width:720px){.p-edit.hot{grid-template-columns:minmax(0,1fr)}.p-edit.hot .comment{margin:0;border-radius:0 0 var(--r3) var(--r3);height:auto}}
 .p-screen{display:grid;place-content:center;justify-items:center;text-align:center;gap:var(--s2);margin-bottom:calc(-1*var(--end,var(--s7)))}
 .p-screen .i{color:var(--quiet)}
 .p-foot{position:sticky;bottom:calc(-1*var(--end,var(--s7)));margin:0 calc(-1*var(--pad)) calc(-1*var(--end,var(--s7)));padding:var(--s5) var(--pad) calc(var(--s6) + env(safe-area-inset-bottom));background:var(--white)}
