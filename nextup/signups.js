@@ -3,7 +3,7 @@
 // One row a person: { id, name, phone: '+1808…' or '', email, zip, met, signed_on, ok_call, ok_text, ok_email, welcomed_on, invited_on, invited_id, invited_day, knows_off, invited_to, missed_on, missed_to, missed_early, came_on, note, removed_at, created_at }. The days are
 // Hawaiʻi's calendar as plain words ('YYYY-MM-DD' or ''). The same name with the same number or email is one row; two people may share a number.
 // An invitation is tied to its event: invited_id is the date's id in the calendar, '' for something in the coordinator's own words. What the card says of an event is read from the calendar, never from what was written
-// down once. invited_day: the day this person last heard. knows_off: they have heard that it is off. invited_to: their own words, or the event as this person last heard it. Matched by its words and its day, as it was at
+// down once. invited_day: the day this person last heard. knows_off: they do not expect it: they have heard that it is off, or heard of its new day only when that was over. invited_to: their own words, or the event as this person last heard it. Matched by its words and its day, as it was at
 // first, an event that was moved, worded anew or taken off lost its people in six different ways (25 December).
 // Nothing here counts, totals or warns: it is a list of people to be good to, not a report card. Names and numbers are shown on this screen only; a message says a first name at most.
 import { KIT as K } from './kit.js';
@@ -324,9 +324,9 @@ Object.assign(APP.verbs, {
     setForm(f); if (e && !begun(f) && !was) { old[id] = { to: e.id, day: e.on, at: today() }; saveMine(); } show(); enter('#pls-to');
   },
   // most people who are invited do not come the first time: no fuss, they are asked again. The last one they were asked to stays on the card, in words, so that they are asked to something else
-  signnot: (id, b, el, ev) => { const r = rows.find(x => x.id === id); if (!r || again(ev)) return; const e = eventOf(r), heard = e ? r.invited_day || e.on : dayIn(r), stayed = heard ? heard <= today() && (!e || e.live && e.on === heard) : past(r);      // stayed: they stayed away, on the day they had heard of. An event that went elsewhere since, or was taken off, nobody stayed away from
+  signnot: (id, b, el, ev) => { const r = rows.find(x => x.id === id); if (!r || again(ev)) return; const e = eventOf(r), heard = e ? r.invited_day || e.on : dayIn(r), stayed = heard ? heard <= today() && (!e || e.live && e.on === heard && !r.knows_off) : past(r);      // stayed: they stayed away, on the day they had heard of. An event that went elsewhere since, or was off as far as they had heard, nobody stayed away from
     step(r, { ...NOT_INVITED, missed_on: r.invited_on, missed_to: e ? asked({ ...e, on: heard }) : r.invited_to, missed_early: !stayed }, `${first(r)} is back under Invite next`); },
-  signheard: (id, b, el, ev) => { const r = rows.find(x => x.id === id); if (r && !again(ev) && news(r)) step(r, eventOf(r).live ? tiedTo(eventOf(r)) : { knows_off: true }, `Marked that they know: ${first(r)}`); },
+  signheard: (id, b, el, ev) => { const r = rows.find(x => x.id === id); if (r && !again(ev) && news(r)) step(r, eventOf(r).live ? { ...tiedTo(eventOf(r)), knows_off: eventOf(r).on < today() } : { knows_off: true }, `Marked that they know: ${first(r)}`); },
   // pressed by mistake, and seen the next day: Undo is long gone. Two of the third three wrote the whole event again, as "Something else" (25 December)
   signdid: (id, b, el, ev) => { const r = rows.find(x => x.id === id); if (!r?.missed_on || again(ev)) return; const to = { ...NOT_INVITED, invited_on: r.missed_on, invited_to: r.missed_to }, d = dayIn(to); step(r, { ...to, ...NOT_MISSED, came_on: d && d < today() ? d : today() }, `Marked that they came: ${first(r)}`); },
   // from the front page, or from an event that is over: the sheet for several people, met there
