@@ -294,6 +294,9 @@ def the_practice_copy(p):
 
 HID, WAITS = '[not shown: open the Doc]', 'Suggested changes are waiting in the Doc [not shown: open the Doc]'
 def a_copy(d, i, step, body, **k): return {'id': i, 'draft_id': d['id'], 'step': step, 'body': '\n'.join(body), 'taken_at': after(**k)}
+def just_now(d, i, step, body, s=2):
+    """a copy taken a moment after what the test has just pressed: by the clock, not from when the run began"""
+    return {**a_copy(d, i, step, body), 'taken_at': L.ISO(L.datetime.datetime.now(L.datetime.timezone.utc) + L.datetime.timedelta(seconds=s))}
 def ticks(t, root='#v-next-up .open'): return t.pg.locator(f'{root} .paper > .band').first.locator('svg').count()
 def panel(t, n, wait=2000): t.pg.evaluate("n => window.__nextup.APP.leaf('bill', n)", n); t.pg.wait_for_timeout(wait); return t.text('#leaf')
 def bill_page(t, n, wait=2200): t.pg.evaluate("n => { location.hash = '#bill/' + n.replace(' ', '') }", n); t.pg.wait_for_timeout(wait); return t.text('#v-bill .bp-test')
@@ -355,7 +358,7 @@ def approved_without_the_last_look(p):
         for i in range(2): b = fresh(rec, i); lead(rec, b, by(rec, 'KV')['id']); l.append((b, draft(rec, b, hearing(rec, b, days=6 + i, committee=['HLT', 'FIN'][i]), 'review', submitted_by=by(rec, 'KV')['id'], submitted_at=after(hours=-2))))
         return l
     for tag, doc in (('changed', NEW), ('the same', NINE)):
-        t = P(p, setup); b, d = t.x[0]; change_words(doc); SEND['mode'] = 'down'; t.rec.data['letter_versions'] = [a_copy(d, 50, 'approve', doc, seconds=120)]; t.approve(1000); SEND['mode'] = 'ok'; ok(t.moves() == ['approve'], f'no last look, {tag}: approved', [t.moves(), t.said()])
+        t = P(p, setup); b, d = t.x[0]; change_words(doc); SEND['mode'] = 'down'; t.rec.data['letter_versions'] = [just_now(d, 50, 'approve', doc, 60)]; t.approve(1000); SEND['mode'] = 'ok'; ok(t.moves() == ['approve'], f'no last look, {tag}: approved', [t.moves(), t.said()])
         t.pg.evaluate("n => window.__nextup.APP.leaf('past', n + '|now')", key(b)); t.pg.wait_for_timeout(900)
         if t.pg.locator('#leaf [data-words-again]').count(): t.press('#leaf [data-words-again]', 1500)
         s = band(t, '#leaf'); t.shot(f"10-no-look-{tag.replace(' ', '-')}"); ok(('Changed since you approved it' in s and not ticks(t, '#leaf')) if doc is NEW else 'hanged since' not in s, f'no last look, {tag}: and then', s); t.done(f'no last look {tag}', allow=('ERR_FAILED', 'Failed to load'))
@@ -369,7 +372,7 @@ def filed_and_which_copy(p):
     def open_it(t): s = panel(t, key(t.x[0]), 700); t.press('#leaf [data-do=leaf][data-a=past]', 1500); return t.text('#leaf')
     t = P(p, setup); s = open_it(t); ok(NINE[1][:40] not in s and 'as they were approved' not in s, 'filed, only older words kept: they are not shown as the approved ones', s[:300]); t.done('filed, older')
     t = P(p, approved_job('\n'.join(NINE))); b, d = t.x; t.press('#v-next-up .open [data-do=finish]', 1500); s = open_it(t); ok(t.moves() == ['file'] and NEW[6] not in s, 'filed just now: its copy is not there yet', s[:200])
-    t.rec.data['letter_versions'].append(a_copy(d, 9, 'file', NEW, seconds=30)); t.pg.evaluate('window.__nextup.APP.close(true)'); later_on(t, 40e3); s = open_it(t); t.pg.wait_for_timeout(600); s = t.text('#leaf'); t.shot('10-filed-late-copy'); ok(NEW[6] in s, 'filed just now: the words it went in with, once they are there', s[:300]); t.done('filed, a little later')
+    t.rec.data['letter_versions'].append(just_now(d, 9, 'file', NEW)); t.pg.evaluate('window.__nextup.APP.close(true)'); later_on(t, 40e3); s = open_it(t); t.pg.wait_for_timeout(600); s = t.text('#leaf'); t.shot('10-filed-late-copy'); ok(NEW[6] in s, 'filed just now: the words it went in with, once they are there', s[:300]); t.done('filed, a little later')
 
 @test
 def practice_approvals(p):
