@@ -210,9 +210,19 @@ const writers = (d, b) => d?.submitted_by && active(d.submitted_by) ? [d.submitt
 // Who asked for the change, and at which paragraph: known only for the words this person sent themself, and only while the letter still carries those words.
 const askedIn = d => { const n = store.note[d.id]; return n && (DEMO || n.text === d.review_note) ? n : null; };
 
+/** its testimony deadline is 6 hours away or less (or past): the second lookers may then read and approve it too */
+export const near = h => !!h?.testimony_deadline && toT(h.testimony_deadline) - now() <= 6;
+// The words a nudge asks with: for one piece, and in a list of several that ask the same. from: who sends it, who may be asking about their own testimony.
+export const nudgeVerbs = (j, from) => j.kind === 'approve' && j.d?.submitted_by === from ? ['approve my testimony on', 'approve my testimony'] : ({ approve: ['approve', 'approve'], second: ['give a second look to', 'take a second look'], file: ['file', 'file'], late: ['file', 'file'], check: ['say if testimony went in on', 'say if testimony went in'], write: ['write the testimony for', 'write the testimony'], fix: ['fix the testimony for', 'fix the testimony'], ask: ['ask for a hearing on', 'ask for a hearing'], vote: ['ask for a vote on', 'ask for a vote'], position: ['choose our side on', 'choose our side'], assign: ['choose who leads', 'choose who leads'] })[j.kind] || ['see', 'see'];
+// Whether a message reminded this person of this job. It names them first and says please; one message may name several bills.
+const reminds = (m, j, id) => { const a = db.advocates.find(x => x.id === id), first = String(a?.full_name || nameOfId(id)).split(' ')[0].replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), v = nudgeVerbs(j, m.advocate_id), bill = `${j.bill}(?!\\d)`;
+  return m.advocate_id !== id && new RegExp(`^@${first}(?![A-Za-z]) please`).test(m.body) && (new RegExp(`${v[0]} ${bill}`).test(m.body) || (m.body.includes(`please ${v[1]}: `) && new RegExp(bill).test(m.body))); };
+
 function jobsOf(bills, hearings) {
   const out = [], tell = [], T0 = now(), today = dayOf(T0);
   const everyone = () => signOff().map(a => a.id);
+  // Who was reminded of what is read from the team's own messages, so that every teammate sees it, not only the sender (R-440). It stands until the next working day, when Nudge is offered again.
+  const pings = Object.values(db.messages || {}).flat().filter(m => !m.deleted_at && /^@\S+ please/.test(m.body || '') && workday(dayOf(toT(m.created_at)), 1) > today).sort((a, b) => String(a.created_at).localeCompare(String(b.created_at)));
   // Who settles what has nobody: whoever approves; admins only when nobody does.
   const deciders = () => { const l = signOff().filter(a => a.can_approve).map(a => a.id); return l.length ? l : signOff().filter(a => a.is_admin).map(a => a.id); };
   const add = (b, kind, who, more) => {
@@ -238,7 +248,7 @@ function jobsOf(bills, hearings) {
       else if (up < t) { const came = j.kind === 'fix' ? j.comment?.at : j.kind === 'approve' ? toT(j.d?.submitted_at) : j.kind === 'second' ? toT(j.d?.approved_at) : null; j.behind = true; j.missed = came != null && came > t ? null : t; } }      // nothing came in for a write: a time of yesterday is still said (null counts as 0, which is today)
     if (j.late && !j.done && (hand || kind === 'late') && up < dl) j.behind = true;   // the Capitol's own deadline has passed, and it is still taken until the hearing: also when only the filing is left (R-440: Team said "Nobody is behind now")
     if (!j.done && kind === 'file' && j.cap - T0 < 2 && j.cap > T0) j.behind = false;
-    j.any = !j.done && j.ids.length > 1; j.by = j.byId ? nameOfId(j.byId) : j.ids.length ? nameOfId(j.ids[0]) : b.leads[0] || null; const nu = store.nudged[j.id]; j.nudged = nu && nu.kind === kind ? nu.who.map(nameOfId) : null; out.push(j); return j;
+    j.any = !j.done && j.ids.length > 1; j.by = j.byId ? nameOfId(j.byId) : j.ids.length ? nameOfId(j.ids[0]) : b.leads[0] || null; j.reminded = {}; if (!j.done) pings.forEach(m => j.ids.forEach(id => { if (reminds(m, j, id)) j.reminded[nameOfId(id)] = { by: nameOfId(m.advocate_id), mine: m.advocate_id === db.me?.id, at: toT(m.created_at) }; })); j.nudged = Object.keys(j.reminded); out.push(j); return j;
   };
   const upOf = new Map(); hearings.filter(h => !h.cancelled).forEach(h => h.rows.forEach(r => { if (!upOf.has(r.bill_id)) upOf.set(r.bill_id, []); upOf.get(r.bill_id).push([h, r]); }));
   bills.forEach(b => {
@@ -259,7 +269,7 @@ function jobsOf(bills, hearings) {
       if (d.status === 'draft') add(b, d.review_note ? 'fix' : 'write', writers(d, b), { ...keep, ready: !d.submitted_at && !d.review_note && !store.words[d.id], comment: d.review_note ? { by: note?.by || '', para: note?.para ?? null, text: d.review_note, at: note?.at != null ? toT(note.at) : touched(d) ? null : toT(d.updated_at || d.approved_at || Date.now()) } : null });
       else if (d.status === 'review') {
         // The approver's list; in the last six hours the second lookers' too. Never the writer's.
-        const may = approvers(d, h), w = d.submitted_by, ids = reads(d, h, !!h.testimony_deadline && toT(h.testimony_deadline) - T0 <= 6);
+        const may = approvers(d, h), w = d.submitted_by, ids = reads(d, h, near(h));
         add(b, 'approve', ids, { ...keep, may, fixed: !!note, alsoOwn: may.includes(w) && !ids.includes(w) }); }
       else if (d.status === 'second_review' && !ready(d)) { const s = seconds(d), o = s.filter(x => x !== d.submitted_by); add(b, 'second', o.length ? o : s, { ...keep, may: o.length ? o : s }); }
       // Approved; or it was waiting for the second look, and is so late now that its one approval is enough.

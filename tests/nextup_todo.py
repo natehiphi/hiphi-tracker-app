@@ -484,7 +484,7 @@ def nothing_cut_or_covered(p):
 @test
 def names_keep_their_letters(p):
     t = Practice(p, 'KR'); t.pg.evaluate("() => window.__nextup.APP.leaf('team')"); t.pg.wait_for_timeout(700); s = t.text('#leaf'); ok('You: approve Kevin’s testimony' in s, 'the Team panel: a name keeps its capital', s[:500]); t.done('names')
-    t = Practice(p, 'KV'); s = t.js("const j = M.state().jobs.find(j => !j.done && j.kind === 'approve' && j.d.submitted_by === M.meId()); return import('/nextup/act.js').then(A => A.nudgeSays(j))"); ok('please approve my testimony' in s, 'a nudge about your own testimony says whose it is', s); t.done('nudge')
+    t = Practice(p, 'KV'); s = t.js("const j = M.state().jobs.find(j => !j.done && j.kind === 'approve' && j.d.submitted_by === M.meId()); return import('/nextup/act.js').then(A => A.nudgeSays(j))"); ok('approve my testimony' in s, 'a nudge about your own testimony says whose it is', s); t.done('nudge')
 
 @test
 def said_once(p):

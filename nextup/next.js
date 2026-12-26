@@ -3,7 +3,6 @@
 import * as M from './m.js';
 import * as A from './act.js';
 import { S } from '../staff6/data.js';
-import { reads } from './build.js';
 import { KIT } from './kit.js';
 import { APP } from './app.js';
 import { typed } from './keep.js';
@@ -138,9 +137,10 @@ function sun() {
 const takes = j => M.canTake(j) && !M.adminJob(j) && !(panel && panel.id === j.id) ? `<div class="soft"><button type="button" ${does('takeover', j.id)}>Do it yourself</button></div>` : '';
 // Handed on with the time nearly out is not done. Until it is filed the page says who has it and how long is left, in their gold.
 function out(j) {
-  const n = j.nudged, does2 = { approve: 'approves it', second: 'takes a second look', file: 'files it', late: 'files it', fix: 'fixes it' }[j.kind] || 'has it';
-  const w = M.who(j), one = M.others(j)[0];
-  return `<article class="fld job open mate nx-out" data-k="job:${j.id}"><div class="g"></div><div class="in"><div class="head"><h1 class="d" tabindex="-1">${M.others(j).length < 2 ? `${esc(w)} has it` : j.kind === 'approve' ? 'Waiting for approval' : j.kind === 'second' ? 'Waiting for a second look' : `With ${esc(w)}`}</h1><p class="name" data-name><button type="button" ${does('leaf', 'bill', j.bill)}>${whole(esc(M.bill(j.bill).name))}, <span class="nb"><b>${esc(j.bill)}</b>${line('next', 24, 3)}</span></button></p></div><div class="doing"><div class="time"><div class="pic">${KIT.clock(j.cap)}</div><div class="say"><b>${j.late ? `Late, until <span class="nb">${esc(M.time(j.cap))}</span>` : M.left(j.cap)}</b><span class="nx-note">${/file|late/.test(j.kind) ? 'Not filed yet' : M.others(j).length > 1 && /approve|second/.test(j.kind) ? `${esc(w)} can ${does2.replace(/^(approve|take)s/, '$1')}` : `${esc(w)} ${does2} before it can be filed`}<br>The Capitol closes at ${keep(M.time(j.cap))}</span></div></div><div class="acts">${n ? `<p class="btn second nx-told">${KIT.nudged(n[0])}${line('tick')}</p>` : panel && panel.kind === 'nudge' && panel.id === j.id ? `<div class="choose nx-words"><p>“${esc(A.nudgeSays(j))}”</p><button type="button" class="btn main" ${does('nudge1', j.id)}>Send to ${esc(one)}${line('tick')}</button><div class="soft"><button type="button" data-do="nx-cancel">Cancel</button></div></div>` : `<button type="button" class="btn main" ${does('nx-nudge', j.id)}>Nudge ${esc(one)}${line('next', 28)}</button>`}${takes(j)}</div></div></div></article>`;
+  const does2 = { approve: 'approves it', second: 'takes a second look', file: 'files it', late: 'files it', fix: 'fixes it' }[j.kind] || 'has it';
+  // With several who can approve, the sender picks one; and whoever was reminded already is named, with who did it.
+  const w = M.who(j), all = M.others(j), one = panel?.id === j.id && all.includes(panel.to) ? panel.to : all[0], told = all.find(p => j.reminded?.[p]);
+  return `<article class="fld job open mate nx-out" data-k="job:${j.id}"><div class="g"></div><div class="in"><div class="head"><h1 class="d" tabindex="-1">${M.others(j).length < 2 ? `${esc(w)} has it` : j.kind === 'approve' ? 'Waiting for approval' : j.kind === 'second' ? 'Waiting for a second look' : `With ${esc(w)}`}</h1><p class="name" data-name><button type="button" ${does('leaf', 'bill', j.bill)}>${whole(esc(M.bill(j.bill).name))}, <span class="nb"><b>${esc(j.bill)}</b>${line('next', 24, 3)}</span></button></p></div><div class="doing"><div class="time"><div class="pic">${KIT.clock(j.cap)}</div><div class="say"><b>${j.late ? `Late, until <span class="nb">${esc(M.time(j.cap))}</span>` : M.left(j.cap)}</b><span class="nx-note">${/file|late/.test(j.kind) ? 'Not filed yet' : M.others(j).length > 1 && /approve|second/.test(j.kind) ? `${esc(w)} can ${does2.replace(/^(approve|take)s/, '$1')}` : `${esc(w)} ${does2} before it can be filed`}<br>The Capitol closes at ${keep(M.time(j.cap))}</span></div></div><div class="acts">${told ? `<p class="btn second nx-told">${j.reminded[told].mine ? KIT.nudged(told) : esc(M.remindedSays(j, told))}${line('tick')}</p>` : panel && panel.kind === 'nudge' && panel.id === j.id ? `<div class="choose nx-words">${all.length > 1 ? `<label class="nx-to">To <select class="p-select" data-nudgeto>${all.map(p => `<option${p === one ? ' selected' : ''}>${esc(p)}</option>`).join('')}</select></label>` : ''}<p>“${esc(A.nudgeSays(j, one))}”</p><button type="button" class="btn main" ${does('nudge1', j.id, one)}>Send to ${esc(one)}${line('tick')}</button><div class="soft"><button type="button" data-do="nx-cancel">Cancel</button></div></div>` : `<button type="button" class="btn main" ${does('nx-nudge', j.id)}>Nudge ${esc(one)}${line('next', 28)}</button>`}${takes(j)}</div></div></div></article>`;
 }
 // Asked is not answered. While the bill can still stop, the page says so, in the Capitol's blue, because the next move is the chair's.
 function waits(x, more) {
@@ -195,13 +195,15 @@ function past() {
 // A teammate whose time runs out today is said out loud, in their own gold, not in small grey.
 // Only what touches you: a bill you lead, work you handed on, or testimony that will come to you to approve. Everybody's late work is behind the Team button.
 // Approving is the approver's (Kris). An admin may approve any letter, but hears of a late one only when no approver can take it: a letter the approver wrote.
-const willRead = j => reads({ ...(j.d || {}), submitted_by: j.ids[0] }, null).includes(M.meId());
+const willRead = j => M.goesTo(j, j.ids[0]).includes(M.me());
 const toRead = j => /^(write|fix)$/.test(j.kind) && willRead(j);
-const theirs = () => M.behind().filter(j => !M.has(j) && (j.by === M.me() || M.isLead(j.b) || toRead(j))), pressing = () => { const j = theirs()[0]; return j && M.dayOf(j.cap) <= 0 ? j : null; };
+// Approved and not filed is lost without a word: whoever approved it, and whoever approves, is told with the rest (R-440). By the Capitol's clock: ours may not call it behind yet.
+const unfiled = j => !j.done && /^(file|late)$/.test(j.kind) && !M.has(j) && j.ids.length > 0 && j.cap > M.now() && (j.behind || M.dayOf(j.cap) <= 0) && (j.d?.approved_by === M.meId() || j.d?.second_approved_by === M.meId() || !!M.personOf(M.me())?.can_approve);
+const theirs = () => [...new Set(M.behind().filter(j => !M.has(j) && (j.by === M.me() || M.isLead(j.b) || toRead(j))).concat(M.state().jobs.filter(unfiled)))].sort((a, b) => a.cap - b.cap), pressing = () => { const j = theirs()[0]; return j && M.dayOf(j.cap) <= 0 ? j : null; };
 function urgent() {
   const j = pressing(), names = [...new Set(theirs().filter(x => x !== j).map(x => M.others(x)[0]))].filter(n => n && (!j || n !== M.others(j)[0])), n = names.length;
   const only = n === 1 && theirs().find(x => x !== j && M.others(x)[0] === names[0]);
-  const more = n ? `<button type="button" class="nx-too" ${does('leaf', 'team')}>${only ? `${esc(names[0])}: ${esc(only.bill)} ${only.late ? 'until' : 'by'} ${esc(M.when(only.cap))}` : `${n > 2 ? `${names[0]} and ${n - 1} more are` : names.join(' and ') + (n > 1 ? ' are' : ' is')} behind${j ? ' too' : ''}`}</button>` : '';
+  const more = n ? `<button type="button" class="nx-too" ${does('leaf', 'team')}>${only ? `${esc(names[0])}: ${esc(only.bill)} ${only.late ? 'until' : 'by'} ${esc(M.when(only.cap))}` : `${n > 2 ? `${names[0]} and ${n - 1} more` : names.join(' and ')} ${theirs().every(x => x.late || x.behind) ? `${n > 1 ? 'are' : 'is'} behind` : `${n > 1 ? 'have' : 'has'} work due today`}${j ? ' too' : ''}`}</button>` : '';
   if (j && !holds() && !open() && j.id === M.stillOut()[0]?.id) return more;        // the large block says it already
   return j ? `<div class="fld mate nx-urgent" ${does('leaf', 'team')} data-k="urgent"><div class="g"></div><div class="in"><button type="button" class="cover" ${does('leaf', 'team')}><b>${j.late ? `Late, until <span class="nb">${esc(M.time(j.cap))}</span>` : M.left(j.cap)}</b></button><span>${esc(M.others(j)[0])} ${KIT.isDoing(j)}</span><span class="nx-what">${named(j.bill)}</span>${more ? `<span class="nx-more-late">${more.replace(/<[^>]*>/g, '')}</span>` : ''}</div></div>` : more;
 }
@@ -338,7 +340,7 @@ const redo = sel => { draw(V()); const f = $(sel, V()); if (f) f.focus({ prevent
 const cancel = () => { const k = panel && panel.kind; if (!k) return; panel = null; redo(`[data-do=nx-${k}]`); };
 Object.assign(APP.verbs, {
   'nx-nudge': id => { panel = { id, me: M.me(), kind: 'nudge' }; redo('.nx-words .btn'); },
-  nudge1: id => { panel = null; APP.change(() => A.nudge(id), { stay: true }); },
+  nudge1: (id, who) => { panel = null; APP.change(() => A.nudge(id, who), { stay: true }); },
   'nx-read': id => { whole1 = id; redo('.sheet .words'); },
   'nx-next': () => { const h = holds(); held = null; APP.openJob = (h?.then || []).find(x => M.inLine(x)) || next(true); APP.rest(400); settle(400, h ? { ['done:' + h.e.n]: 'job:' + h.e.job } : {}, 1); },
   'nx-open': id => { const h = holds(), was = open(); held = null; if (was && was.id !== id) APP.picked(was.id, id); APP.openJob = id; A.open(id); panel = null; APP.rest(400); settle(380, h ? { ['done:' + h.e.n]: 'job:' + h.e.job } : {}); },
@@ -355,6 +357,7 @@ Object.assign(APP.verbs, {
   'nx-send': id => { const t = panel.text.trim(), p = panel.para; if (t) APP.change(async () => { const e = await A.askChange(id, p, t); typed('change:' + id, ''); return e; }, { moment: 'finish', job: id }); },
   notfiled: id => APP.change(() => A.notFiled(id), { moment: 'finish', job: id }),
 });
+document.addEventListener('change', ev => { if (ev.target.matches?.('[data-nudgeto]') && panel?.kind === 'nudge') { panel.to = ev.target.value; redo('[data-nudgeto]'); } });
 document.addEventListener('input', ev => { if (ev.target.classList?.contains('nx-why')) KIT.noT.why = ev.target.value; });
 document.addEventListener('keydown', ev => { if (ev.key === 'Enter' && ev.target.classList?.contains('nx-why')) { ev.preventDefault(); ev.target.closest('.nx-none').querySelector('.btn').click(); } });
 document.addEventListener('input', ev => {                                                // the words appear in the letter, under their paragraph, as they are typed

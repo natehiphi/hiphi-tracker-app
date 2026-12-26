@@ -252,6 +252,8 @@
 .k-sent .soft a{font-weight:650;line-height:28px;border-radius:var(--s1)}.k-sent .soft a:hover{text-decoration:underline;text-underline-offset:5px;text-decoration-thickness:2px}
 .nx-copy{width:100%}.nx-copy i{flex:none;display:inline-flex;align-items:center;gap:var(--s1)}
 .nx-told{box-shadow:none!important;padding-left:0}
+#v-next-up .nx-to{display:flex;align-items:center;gap:var(--s2);margin-bottom:var(--s3);font-size:var(--t3);font-weight:650}
+#v-next-up .nx-to .p-select{width:auto;min-width:11rem}
 #v-next-up .nx-words p{padding:var(--s3) var(--s4);margin-bottom:var(--s3);background:var(--white);color:var(--ink);border-radius:var(--r3);font-size:var(--t2);line-height:1.4}
 .choose .stand button{height:44px}
 /* handed on, not filed yet: no letter to read here, only who, how long, and one thing to do */
