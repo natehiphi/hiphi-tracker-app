@@ -48,11 +48,16 @@ export const filerNow = (ids, b, d) => stand(ids, { b, kind: 'file', d })?.ids |
 /** when an absence began, and when it is over: the press of "I am back", else the start of the day they are back. From the clock's own time: `from` and `ended` are hours from one day's midnight,
  *  and mean something else the next day */
 export const startOf = r => r.since ? time.toT(r.since) : r.from, endOf = r => r.over ? time.toT(r.over) : time.dayT(r.until, 0);
-/** who had testimony to file for p, by the rule above, when the hearing began while p was away. Asked also after p is back, so the record is read as if it still ran */
+// The absence and the choice as they stood at t: what held before a "Change", or an earlier time away (set keeps them, each with the time it ended), else the record as it is.
+const heldAt = (r, t) => [...(r.before || []), r].find(x => startOf(x) < t && endOf(x) > t);
+/** who had testimony to file for p, by the rule above, when the hearing began while p was away. Everybody is away or here, and has chosen, as at that moment and not as now: somebody who has
+ *  since left, come back or changed their choice was asked about testimony they never had. Read as if those absences still ran */
 function stoodIn(p, j) {
-  const r = records()[p]; if (!r || !(startOf(r) < j.start && endOf(r) > j.start)) return [];
-  store.away[p] = { ...r, ended: 0, until: '9999-01-01' };
-  try { return stand([p], { b: j.b, kind: 'file', d: j.d })?.ids || []; } finally { store.away[p] = r; }
+  const now = store.away; if (!now) return [];
+  const then = Object.fromEntries(Object.entries(now).map(([k, r]) => [k, heldAt(r, j.start)]).filter(x => x[1]).map(([k, x]) => [k, { ...x, ended: 0, over: 0, until: '9999-01-01' }]));
+  if (!then[p]) return [];
+  store.away = then;
+  try { return stand([p], { b: j.b, kind: 'file', d: j.d })?.ids || []; } finally { store.away = now; }
 }
 // "Did it go in?" is asked of whoever had it to file (handed on by name, or standing in) beside the owner: the one who was away cannot know (R-440).
 function askHad(j) {
@@ -101,7 +106,10 @@ function write(ps, key, x, e) {
 /** -> how to take it back */
 export function set(p, until, to) {
   // "Change" is the same absence: what was done stays written down, and what was opened for them stays claimed. Who set it stands unless the choice of name changes.
-  const was = store.away?.[p], on = active(was); (store.away ||= {})[p] = { until, to: to || '', by: on && was.to === (to || '') ? was.by : db.me.id, from: on ? was.from : time.now(), since: on ? was.since : Date.now(), ended: 0, did: on ? was.did : {}, saw: {}, seen: false }; saveStore();
+  const was = store.away?.[p], on = active(was), { before = [], did, saw, seen, ...old } = was || {};
+  // What held until now is kept with the time it ended: "Did it go in?" is asked by it (stoodIn).
+  const past = was ? [...before, on ? { ...old, ended: time.now(), over: Date.now() } : old].slice(-12) : [];
+  (store.away ||= {})[p] = { before: past, until, to: to || '', by: on && was.to === (to || '') ? was.by : db.me.id, from: on ? was.from : time.now(), since: on ? was.since : Date.now(), ended: 0, did: on ? was.did : {}, saw: {}, seen: false }; saveStore();
   return () => { if (was) store.away[p] = was; else delete store.away[p]; saveStore(); };
 }
 export function end(p) { const r = records()[p]; if (!r) return null; const was = { ended: r.ended, over: r.over, seen: r.seen }; r.ended = time.now(); r.over = Date.now(); r.seen = false; saveStore(); return () => { Object.assign(store.away[p], was); saveStore(); }; }

@@ -199,8 +199,16 @@ main{display:grid;grid-template-rows:minmax(0,1fr);min-height:0}
 #v-next-up .nx-row .by .nx-for{font-size:13px;line-height:17px}
 @container (min-height:130px){#v-next-up .nx-row .by .nx-for{padding-left:6px}#v-next-up .nx-row .by .nx-for::before{content:"· "}}
 @media (min-width:1000px) and (max-width:1199px){#v-next-up .nx-row .by .nx-for{padding-left:6px}#v-next-up .nx-row .by .nx-for::before{content:"· "}}
-/* the open job: the line for whom is one more over "Also waiting", which then ran into the clock */
-@media (min-width:1000px){#v-next-up .open:has(.head .nx-for):has(.nx-mates) .doing{padding-top:52px}}
+/* the open job: the line for whom is one more over "Also waiting", and several bills' numbers were printed across the card: a fixed push is never enough, so the head takes the room it needs (as next.css does for .nx-about) */
+@media (min-width:1000px){
+  #v-next-up .open:has(.head .nx-for):has(.nx-mates)>.in{grid-template-rows:minmax(var(--head),max-content) minmax(0,1fr)}
+  #v-next-up .open:has(.head .nx-for):has(.nx-mates) .head{height:auto;padding-bottom:var(--s3)}
+  #v-next-up .open:has(.head .nx-for):has(.nx-mates) .doing{padding-top:0}
+}
+/* the foot is one line high; with who is away and who can approve it spilled over the cards above and below, so there it takes its own height */
+#v-next-up .others:has(.nx-gone){height:auto;min-height:max-content}
+#v-next-up .others:has(.nx-gone)>.in{height:auto;padding-block:12px}
+#v-next-up .others .nx-gone{font-size:var(--t1);font-weight:700}
 #v-next-up .nx-awaynotes{order:0;overflow-y:auto;flex:0 1 auto;min-height:0;max-height:55%}
 #v-next-up .nx-awaynotes:empty{display:none}
 /* A laptop (awayui.js notes): the short cards are never squeezed. Your own box keeps its two presses; who has the work is said under your name. While the form is open the margin is its own,
