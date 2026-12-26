@@ -216,7 +216,7 @@ Object.assign(verbs, {
   unlead: (n, who) => APP.change(() => A.unlead(n, who || M.me()), { stay: true }),
   follow: n => APP.change(() => A.follow(n, !M.follows(M.bill(n))), { stay: true }),
   position: (n, p) => APP.change(() => A.position(n, p === 'm' ? 'm' : +p), { stay: true }),
-  changes: n => { KIT.shown.has(n) ? KIT.shown.delete(n) : KIT.shown.add(n); APP.draw(); if (stack.length) drawLeaf(false); const b = $$('[data-do=changes]').filter(x => x.getClientRects().length).pop(); if (b) b.focus({ preventScroll: true }); if (KIT.shown.has(n)) APP.toChange(n); },
+  changes: n => { if (KIT.shown.has(n)) KIT.shown.delete(n); else { KIT.shown.add(n); const e = W.peek(M.anyJob(n)?.d?.id); if (e) e.unsaid = false; } APP.draw(); if (stack.length) drawLeaf(false); const b = $$('[data-do=changes]').filter(x => x.getClientRects().length).pop(); if (b) b.focus({ preventScroll: true }); if (KIT.shown.has(n)) APP.toChange(n); },
   // Gmail opens by itself: the main button is a link. Here the job only remembers to ask whether it was sent.
   mailed: (id, leg) => { const j = M.job(id), box = $(`#leaf:not([hidden]) [data-draft="mail:${CSS.escape(id)}"]`), text = box ? box.value : ''; if (j && M.tooLong(j, leg, text)) { clip(text || M.mail(j, leg).join('\n\n')); APP.tell('The message is copied. Paste it into the email'); } claim(id); A.mailed(id); },
   unsent: id => { A.mailed(id, false); const b = $$('[data-do=mailed]').filter(x => x.getClientRects().length).pop(); if (b) b.focus({ preventScroll: true }); },

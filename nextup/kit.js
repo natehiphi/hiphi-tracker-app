@@ -64,7 +64,7 @@ const said = (c, i) => `<div class="comment"><b>${esc(c.advocate_id === M.meId()
 function live(j) {
   const url = web(j.doc); if (!j.d || !url) return docs(j);
   const e = W.read(j.d); if (!e.v) return e.flight ? docs(j, 'Getting the words') : docs(j, 'The words could not be read just now.', j.d.id);
-  const t = e.v.paragraphs, after = changedSince(j, true), d = M.changes(j), on = d && shown.has(j.id), whole = t.join(' ').trim(); if (on) e.unsaid = false;      // they have pressed Show changes
+  const t = e.v.paragraphs, after = changedSince(j, true), d = M.changes(j), on = d && shown.has(j.id), whole = t.join(' ').trim();
   // What the band says. A position that changed comes first, whatever else did. What changed since this person looked is for whoever is reading it to approve; whoever is fixing it keeps what was asked of them.
   const sent = Date.parse(j.d.submitted_at || 0), last = j.kind === 'fix' && e.comments.filter(c => Date.parse(c.created_at) >= sent).pop(), since = after ? sinceSays(j) : '';
   const where = last && last.paragraph != null ? (t[last.paragraph] !== last.quote && t.includes(last.quote) ? t.indexOf(last.quote) : last.paragraph) + 1 : 0;
@@ -82,7 +82,7 @@ function live(j) {
   const when = M.toT(e.at), stood = `From the Google Doc, ${M.dayOf(when) ? M.when(when) : M.time(when)}`;
   const toggle = d ? `<button type="button" class="k-diff" aria-pressed="${!!on}" ${does('changes', j.id)}>${on ? 'Hide changes' : '<b>Show changes</b>'}</button>` : '';
   const asof = `<div class="band quiet k-asof"><span role="status">${e.flight ? 'Getting the latest' : e.failed ? `${stood}. The latest could not be read.` : stood}</span>${e.flight ? '' : retry(j.d.id, 'Get the latest')}${warn ? '' : `<a class="k-diff" style="margin-left:var(--s3)" href="${esc(url)}" target="_blank" rel="noopener" ${begins(j)}><b>Google Docs</b><span class="sr">, opens the testimony in a new tab</span></a>`}</div>`;
-  return `<div class="paper"><div class="band ${b.tone}">${b.tone === 'leaf' ? tickOn(24) : ''}<span>${esc(b.text)}</span>${toggle}</div>${since && j.wrote !== undefined ? `<div class="band turned k-warn"><span>${esc(since)}</span></div>` : ''}${warn ? `<div class="band turned k-warn" role="alert"><span>${warn}</span></div>` : ''}<div class="words" tabindex="0" role="region" aria-label="${on ? 'The testimony, with what changed' : 'The testimony'}">${top ? own(top) : ''}${under(null)}${paras}</div>${asof}${warn ? `<a class="hear k-open" href="${esc(url)}" target="_blank" rel="noopener" ${begins(j)}><span><b>Open it in Google Docs</b><span class="sr">, opens in a new tab</span></span>${out(28)}</a>` : ''}</div>`;
+  return `<div class="paper" data-paper="${esc(j.d.id)}"><div class="band ${b.tone}">${b.tone === 'leaf' ? tickOn(24) : ''}<span>${esc(b.text)}</span>${toggle}</div>${since && j.wrote !== undefined ? `<div class="band turned k-warn"><span>${esc(since)}</span></div>` : ''}${warn ? `<div class="band turned k-warn" role="alert"><span>${warn}</span></div>` : ''}<div class="words" tabindex="0" role="region" aria-label="${on ? 'The testimony, with what changed' : 'The testimony'}">${top ? own(top) : ''}${under(null)}${paras}</div>${asof}${warn ? `<a class="hear k-open" href="${esc(url)}" target="_blank" rel="noopener" ${begins(j)}><span><b>Open it in Google Docs</b><span class="sr">, opens in a new tab</span></span>${out(28)}</a>` : ''}</div>`;
 }
 function letter(j) {
   if (!can.words || j.nodoc) return docs(j);

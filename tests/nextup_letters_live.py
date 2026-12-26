@@ -354,6 +354,18 @@ def words_under_a_reader(p):
         t.done(f'come back, {tag}')
 
 @test
+def refused_once_and_only_then(p):
+    """the first press is refused when the words were replaced on the screen, whatever else is going on, and never when somebody opens it anew, asked for the latest, or only a suggestion was added"""
+    third = NEW[:3] + ['A third version of this paragraph.'] + NEW[4:]; refused = lambda t: 'the words changed since you read them' in t.said_all()
+    def away(t, doc): change_words(doc); later_on(t, 4 * 60e3); t.pg.evaluate("window.__nextup.M.refresh('clock')"); t.pg.wait_for_timeout(1500)
+    t = P(p, second_job(copy=NINE, doc=NEW)); t.press('#v-next-up .open [data-do=changes]', 700); away(t, third); ok('third' in t.paper(), 'Show changes left on: the third version is there', t.paper()[:300]); t.approve(); ok(t.moves() == [] and refused(t), 'Show changes left on from before: refused', [t.moves(), t.said_all()[:160]]); t.approve(); ok(t.moves() == ['approve'], 'and once only', t.moves()); t.done('left on')
+    t = P(p, reading(NINE)); away(t, NEW); SEND['mode'] = 'down'; t.approve(); ok(t.moves() == [] and refused(t), 'replaced, and the Doc cannot be read at the press: refused', [t.moves(), t.said_all()[:160]]); t.approve(); ok(t.moves() == ['approve'], 'and then it goes on, as when it cannot be read', t.moves()); t.done('replaced, then down', allow=('ERR_FAILED', 'Failed to load'))
+    t = P(p, reading(NINE)); b, d = t.x; send_back(t, 'Say it the other way round.', 6); ok(t.moves() == ['request_changes'], 'sent back', t.moves()); change_words(NEW); next(x for x in t.rec.data['testimony_drafts'] if x['id'] == d['id']).update(status='review', review_note=None, submitted_at=just_now(d, 0, '', [''])['taken_at'], updated_at=just_now(d, 0, '', [''])['taken_at']); later_on(t, 30 * 60e3)
+    t.pg.evaluate("document.dispatchEvent(new Event('visibilitychange'))"); t.pg.wait_for_timeout(2500); t.pg.evaluate("id => window.__nextup.APP.go('next-up', id)", d['id']); t.pg.wait_for_timeout(1500); ok(NEW[6] in t.paper(), 'sent back and sent again: the new words', t.paper()[:200]); t.approve(); ok(t.moves() == ['request_changes', 'approve'], 'sent back and sent again, opened anew: approved at the first press', [t.moves(), t.said_all()[:160]]); t.done('sent again')
+    t = P(p, reading(NINE)); change_words(); t.press('#v-next-up .open [data-words-again]', 1500); ok(NEW[6] in t.paper(), 'Get the latest: the new words'); t.approve(); ok(t.moves() == ['approve'], 'Get the latest was pressed: approved at the first press', [t.moves(), t.said_all()[:160]]); t.done('asked for')
+    t = P(p, reading(NINE)); change_words(NINE + [WAITS]); t.approve(); ok(t.moves() == ['approve'], 'only a suggestion was added: approved at the first press', [t.moves(), t.said_all()[:160]]); t.done('a suggestion')
+
+@test
 def a_part_that_cannot_be_shown(p):
     """a picture or a waiting suggestion hides one place, and the rest is still compared"""
     pic = lambda l: l[:3] + [HID] + l[3:]

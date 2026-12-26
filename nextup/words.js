@@ -43,15 +43,17 @@ function remember(id, vid) {
   const was = S.me?.prefs?.letters_read || {}; if (was[id] === vid || told.has(`${id}:${vid}`)) return; told.add(`${id}:${vid}`);
   DB.patchPrefs({ letters_read: { ...was, [id]: vid } }).catch(x => console.warn('letters_read:', x?.message || x));
 }
+// Its words stand on the screen already (kit.js marks the paper), in the panel only, or anywhere.
+const onScreen = (id, where = '') => typeof document !== 'undefined' && [...document.querySelectorAll(`${where} [data-paper]`)].some(p => p.dataset.paper === String(id) && p.getClientRects().length);
 /** For drawing a testimony: what is known now. Asks when there is nothing yet, when its status changed, or when it is come back to after a few minutes. */
 export function read(d) {
-  const e = entry(d.id), now = Date.now(), back = now - e.drawn > KEEP; e.drawn = now;
+  const e = entry(d.id), now = Date.now(), back = now - e.drawn > KEEP; e.drawn = now; if (!onScreen(d.id)) e.asked = true;      // opened anew: whoever opens it reads what is there now
   if (!e.flight && (!e.at || e.stamp !== stamp(d) || back && now - e.at > KEEP)) load(d);
-  if (e.v) { if (e.seen && text(e.seen) !== text(e.v)) { e.base = e.seen; e.changed = true; e.unsaid = !e.asked; } if (!e.flight) e.asked = false; e.seen = e.v; remember(d.id, e.v.id); }
+  if (e.v) { if (e.seen && differs(e.seen.paragraphs, e.v.paragraphs)) { e.base = e.seen; e.changed = true; e.unsaid = !e.asked; } if (!e.flight) e.asked = false; e.seen = e.v; remember(d.id, e.v.id); }
   return e;
 }
 /** For a page that says a testimony is approved without drawing its words: they are read, and again after a few minutes, so that it can say when they changed since. It does not count as this person having seen them. The panel can lie over such a page with the words themselves: they are not swapped under whoever reads them there, and looked at once it is closed. */
-const inPanel = id => typeof document !== 'undefined' && [...document.querySelectorAll('#leaf:not([hidden]) [data-words-again]')].some(b => b.dataset.wordsAgain === String(id));
+const inPanel = id => onScreen(id, '#leaf:not([hidden])');
 export function glance(d) {
   const e = entry(d.id); clearTimeout(e.due); if (e.flight || e.at && e.stamp === stamp(d) && Date.now() - e.at <= KEEP) return;
   if (inPanel(d.id)) wake(d.id); else load(d);
@@ -63,10 +65,10 @@ export const peek = id => box.get(id) || null;
 export let checking = false;                  // a save that takes long says what it is waiting for (app.js)
 export async function check(d) {
   const e = entry(d.id), was = e.seen;
+  if (e.unsaid) { e.unsaid = false; return 'changed'; }      // others were put in their place while this person had them open, and nothing said so where they were reading
   if (!was && e.failed && Date.now() - e.at < 60e3) return 'unread';
   checking = true; try { await load(d); } finally { checking = false; } if (e.failed) { e.saw = was; return 'unread'; } e.saw = null;      // saw: approved without the last look, so these are the words it was given for
-  if (!was) return 'unseen'; if (text(was) !== text(e.v)) { e.asked = true; return 'changed'; }      // asked: the new ones are announced
-  if (e.unsaid) { e.unsaid = false; return 'changed'; }      // others were put in their place while this person had them open, and nobody said so where they were reading
+  if (!was) return 'unseen'; if (differs(was.paragraphs, e.v.paragraphs)) { e.asked = true; return 'changed'; }      // asked: the new ones are announced
   e.changed = false; return null;             // what changed under them has now been approved
 }
 /** Approved, and waiting for a second look or to be filed: is the Doc still what was approved? When it is not, "Show changes" compares with the approved copy. No copy yet of the last approval, or one kept without words: nothing is claimed. drawn: the words at hand stand on the screen under it. */
@@ -121,5 +123,5 @@ export function compare(was, now, inWords) {
 // "Get the latest" and "Try again", wherever the words stand.
 if (typeof document !== 'undefined') document.addEventListener('click', ev => {
   const id = ev.target.closest?.('[data-words-again]')?.dataset.wordsAgain; if (!id) return; const e = entry(id), d = Object.values(S.drafts || {}).flat().find(x => String(x.id) === id);
-  if (d) { load(d); e.failed = false; refresh('fetched'); }
+  if (d) { e.asked = true; load(d); e.failed = false; refresh('fetched'); }
 });
