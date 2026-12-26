@@ -298,6 +298,46 @@ def since_comes_with_the_page(p):
     how['do'] = 'fail'; come_back(t); r = panel(t); ok('Nothing has happened' not in r and 'could not be read' in r, 'failed: it says so, not that nothing happened', r[:200]); ok(t.text(), 'failed: the page itself stands', t.text()[:100])
     t.done('since, unread', ('500', 'statement timeout', 'what changed lately', 'recentEvents'))
 
+PASSED = 'The committee on HLT recommend(s) that the measure be PASSED, unamended. The votes were as follows: 5 Aye(s): a; 0 No(es): none.'
+def sight(t, seen): t.js("v => { Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => v }); Object.defineProperty(document, 'hidden', { configurable: true, get: () => v === 'hidden' }); document.dispatchEvent(new Event('visibilitychange')); }", 'visible' if seen else 'hidden')
+def later(t, minutes): t.js("m => { const n = Date.now; Date.now = () => n() + m * 6e4; }", minutes)      # the device's clock goes on
+def left_open(t, hours=5, during=None):
+    """the tab is left open and out of sight, time passes, something happens, and it is looked at again"""
+    sight(t, False); later(t, hours * 60)
+    if during: during()
+    sight(t, True); t.pg.wait_for_timeout(2500)
+def looks(t): later(t, 6); sight(t, True); t.pg.wait_for_timeout(2500)      # back to the tab after six minutes: everything is read again (nextup/live.js)
+def elsewhere_and_back(t): t.js("() => window.__nextup.APP.go('week')"); t.pg.wait_for_timeout(500); t.js("() => window.__nextup.APP.go('next-up')"); t.pg.wait_for_timeout(900)
+def to_file(rec):
+    b = mine_quiet(rec); draft(rec, b, hearing(rec, b), 'approved', submitted_by=rec.me['id'], approved_by=by(rec, 'KR')['id']); return b
+
+@test
+def since_waits_on_the_phone(p):
+    """the box stands over the open job on the phone: news that arrives by itself waits for a press, or it pushes the job's buttons down under a finger"""
+    top = lambda t: t.pg.locator('#v-next-up .open [data-do=finish]').first.bounding_box()['y']
+    lines = lambda t: t.js("async () => (await import('/staff6/data.js')).S.recentEvents.filter(e => /PASSED/.test(e.title)).length")
+    for w, h in (LAPTOP, PHONE):
+        t = P(p, to_file, w=w, h=h); b = t.x; y = top(t); ok(not news(t), f'late news {w}: nothing to tell at first', news(t))
+        left_open(t, during=lambda: line_of(t.rec, b, PASSED, seconds=-1))
+        ok(lines(t) == 1, f'late news {w}: the page has read the line', lines(t))
+        if w > 999: ok('Passed' in news(t), f'late news {w}: in the margin, where it pushes nothing, it comes in', news(t)); t.done(f'late news {w}'); continue
+        ok(not news(t) and abs(top(t) - y) < 1, f'late news {w}: the main button has not moved', [y, top(t), news(t)])
+        ok('PASSED' not in str(kept(t).get('shown')) and 'Passed' not in str(kept(t).get('shown')), f'late news {w}: and what was held back does not count as told', kept(t).get('shown'))
+        looks(t); ok(not news(t) and abs(top(t) - y) < 1, f'late news {w}: nor at the next look', [y, top(t), news(t)])
+        elsewhere_and_back(t); ok('Passed' in news(t), f'late news {w}: another page and back, and it is there', news(t))
+        y = top(t); left_open(t); s = news(t); ok('Passed' in s and abs(top(t) - y) < 1, f'late news {w}: a new visit does not take the box away under a finger either', [y, top(t), s])
+        t.press('.nx-since .sn-one', 900); r = t.text('#leaf'); ok('Passed' in r and 'Nothing' not in r, f'late news {w}: pressing the box held over still opens what it names', r[:200])
+        t.js("() => window.__nextup.APP.close()"); t.pg.wait_for_timeout(600); elsewhere_and_back(t); ok(not news(t), f'late news {w}: after that it is gone', news(t)); t.done(f'late news {w}')
+
+@test
+def since_posted_and_called_off(p):
+    """a hearing posted and called off within one visit: said, not just gone"""
+    t = P(p, mine_quiet); b = t.x; come_back(t)      # a first visit ever tells nothing, so this is the second
+    h = hearing(t.rec, b); h['notice_posted_at'] = after(seconds=-1); h['updated_at'] = after(seconds=1)
+    looks(t); elsewhere_and_back(t); ok('Hearing' in news(t) and 'called off' not in news(t), 'called off: first the hearing is posted', news(t))
+    h.update(status='cancelled', updated_at=after(seconds=2)); looks(t); s = news(t); ok('Hearing called off' in s, 'called off: the same visit says so', s)
+    come_back(t); ok(not news(t), 'called off: told once, the visit after does not say it again', news(t)); t.done('called off')
+
 def heard_setup(rec):
     quiet(rec); b = fresh(rec); lead(rec, b, rec.me['id'], by(rec, 'KV')['id']); h = hearing(rec, b, days=1, due=2 / 24); return b, h
 def said_at(t): return [x for x in t.rec.data['bill_messages'] if x['bill_id'] == t.x[0]['id'] and str(x['body']).startswith('At the hearing: ')]
@@ -329,7 +369,7 @@ def bill_page_order(p):
         pair, road, path = top(t, '.bp-pair'), top(t, '.bp-road'), top(t, '.pa-full'); ok(pair is None and path is not None and road is not None and path < road, f'bill {w}, no hearing: the line and the road, with no testimony block over them', [path, pair, road])
         t.js("() => window.__nextup.APP.go('bills')"); t.pg.wait_for_timeout(900); ok(t.pg.locator('#v-bills .pa-line').count() > 0, f'bill {w}: and the list of Bills says where each stands', t.text('#v-bills')[:200]); t.done(f'bill {w}')
 
-GROUPS = [['leads_together', 'lead_swapped', 'lead_save_fails'], ['lead_somebody_first', 'bill_handed_over', 'begun_is_mine', 'begun_undone'], ['begun_by_somebody_first', 'begun_at_the_same_moment', 'begin_fails', 'given_to_a_person'], ['with_who_holds_it', 'alerts_only_mine', 'note_with_a_teammate'], ['note_somebody_first', 'promised_day', 'promised_to_a_teammate'], ['note_box_after_an_answer', 'team_names_as_before', 'promise_not_kept', 'opens_without_the_whole_log'], ['let_go', 'admins_bill_taken', 'who_came_off'], ['sent_back_and_given', 'not_an_admin', 'sent_while_open'], ['since_second_visit', 'since_comes_with_the_page'], ['hearing_from_week', 'bill_page_order']]
+GROUPS = [['leads_together', 'lead_swapped', 'lead_save_fails'], ['lead_somebody_first', 'bill_handed_over', 'begun_is_mine', 'begun_undone'], ['begun_by_somebody_first', 'begun_at_the_same_moment', 'begin_fails', 'given_to_a_person'], ['with_who_holds_it', 'alerts_only_mine', 'note_with_a_teammate'], ['note_somebody_first', 'promised_day', 'promised_to_a_teammate'], ['note_box_after_an_answer', 'team_names_as_before', 'promise_not_kept', 'opens_without_the_whole_log'], ['let_go', 'admins_bill_taken', 'who_came_off'], ['sent_back_and_given', 'not_an_admin', 'sent_while_open'], ['since_second_visit', 'since_comes_with_the_page'], ['since_waits_on_the_phone', 'since_posted_and_called_off'], ['hearing_from_week', 'bill_page_order']]
 if __name__ == '__main__':
     if '--groups' in sys.argv: print('\n'.join(','.join(g) for g in GROUPS)); assert sorted(sum(GROUPS, [])) == sorted(T), 'a test is in no group'; sys.exit(0)
     with sync_playwright() as p:

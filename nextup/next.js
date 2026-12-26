@@ -11,7 +11,7 @@ import { can } from './can.js';
 import * as W from './words.js';
 import { how } from './reach.js';
 import { soon } from './soon.js';
-import { sinceBox, fitSince } from './since.js';
+import { sinceBox, sinceWaits, fitSince } from './since.js';
 const $ = (s, r) => (r || document).querySelector(s), $$ = (s, r) => [...(r || document).querySelectorAll(s)];
 const { esc, does, line } = KIT, V = () => $('#v-next-up');
 const many = (n, one, more) => `${n} ${n === 1 ? one : more}`;
@@ -239,7 +239,7 @@ function draw(el) {
   if (cur && KIT.noT.open && !KIT.noT.open.startsWith(cur.bill + '|')) KIT.noT.open = null;
   if (!$('.stage', el)) el.innerHTML = '<div class="side"><p class="nx-count"></p><div class="nx-loud"></div><div class="past"></div><div class="foot"></div></div><div class="stage"></div>';
   put($('.nx-count', el), count()); put($('.nx-loud', el), phone.matches && pressing() && (holds() || open()) ? '' : urgent()); put($('.past', el), past()); put($('.foot', el), foot());
-  if (soon.since) { if (!$('.nx-since', el)) $('.past', el).insertAdjacentHTML('afterend', '<div class="nx-since"></div>'); put($('.nx-since', el), sinceBox()); }
+  if (soon.since) { if (!$('.nx-since', el)) $('.past', el).insertAdjacentHTML('afterend', '<div class="nx-since"></div>'); const at = $('.nx-since', el); if (!sinceWaits(at)) put(at, sinceBox()); }
   const s = $('.stage', el), x = stage(s.clientHeight), key = M.me() + '|' + (cur ? cur.id + cur.kind : ''), words = $('.words', s), at = words && shown === key ? words.scrollTop : null;
   s.className = 'stage ' + x.cls; s.style.gridTemplateColumns = x.cols; s.style.setProperty('--pic', (x.pic || 0) + 'px');
   const list = $('.nx-rows', s), down = list ? list.scrollTop : 0, fresh = put(s, x.html) || s.querySelector('.filed'); fit(el, shown === key); shown = key;

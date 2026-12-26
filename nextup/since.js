@@ -13,7 +13,8 @@ const { esc, does, line } = K, AWAY = 3 * 36e5, MOST = 7 * 864e5, WEEKDAY = { Su
 
 // ---------- the visit ----------
 // Kept on this device, one for each person: when the lines begin (from), when the page was last in use (seen), the hearings of their bills that were on the calendar
-// then (known) and at the visit before (base). A hearing that is called off has no time of its own in the data: that it was on the calendar at your last visit is how it is told.
+// at any time in this visit (known) and in the one before (base). A hearing that is called off has no time of its own in the data: that it was on the calendar in one of the two is
+// how it is told. All of the visit is kept, not only its last look: one posted and called off the same day was never told as called off (R-440).
 // And what has been told, because the Capitol's lines carry only a date: this visit's list (shown) and earlier visits' (told), each as { bill|head|what: [its day, the stop] }.
 const box = () => DEMO ? sessionStorage : localStorage, key = () => `nextup:since:${M.meId()}`;
 // While a practice week moves by itself nobody is looking: nothing is kept, so the news still counts from the last stop the person really stood at.
@@ -30,11 +31,11 @@ const recent = (told, keep = () => true) => Object.fromEntries(Object.entries(to
 function visit() {
   const v = read(), week = window.HIPHI_WEEK;
   if (week) {        // the practice weeks: since the stop before this one. Going back a stop, what was told there or later has not been told yet.
-    if (v.stop !== week.stop) { const told = recent({ ...v.told, ...v.shown }, s => s < week.stop), last = v.stop < week.stop ? v.stop : week.stop - 1; Object.assign(v, { stop: week.stop, last, told, shown: {}, base: week.stop ? v.hist?.[last] ?? v.known : [], read: false }); }
+    if (v.stop !== week.stop) { const told = recent({ ...v.told, ...v.shown }, s => s < week.stop), last = v.stop < week.stop ? v.stop : week.stop - 1; Object.assign(v, { stop: week.stop, last, told, shown: {}, base: week.stop ? v.hist?.[last] ?? v.known : [], known: [], read: false }); }
     v.from = week.stop ? week.stops[v.last ?? week.stop - 1] : time.toMs((M.dayOf(M.now()) - 1) * 24);
   } else if (DEMO) v.from = time.toMs(time.dayT('2026-03-13', 15));      // the practice day never changes: since Friday at 3
-  else if (v.seen && Date.now() - v.seen >= AWAY) { Object.assign(v, { from: v.seen, base: v.known, told: recent({ ...v.told, ...v.shown }), shown: {}, read: false }); if (inView()) F.forgetAll('week:-7:1:'); }      // the Capitol's lines are read again
-  if (inView()) { v.seen = Date.now(); if (M.bills().length) { v.known = onCalendar(); if (week) v.hist = { ...v.hist, [week.stop]: v.known }; } }
+  else if (v.seen && Date.now() - v.seen >= AWAY) { Object.assign(v, { from: v.seen, base: v.known, known: [], told: recent({ ...v.told, ...v.shown }), shown: {}, read: false }); if (inView()) F.forgetAll('week:-7:1:'); }      // the Capitol's lines are read again
+  if (inView()) { v.seen = Date.now(); if (M.bills().length) { v.known = [...new Map([...(v.known || []), ...onCalendar()].map(s => [s.split('~')[0], s])).values()]; if (week) v.hist = { ...v.hist, [week.stop]: v.known }; } }
   write(v); return v;
 }
 
@@ -53,10 +54,10 @@ function since() {
   const x = happened(cares, first, 1, have); if (x.state === 'wait') return null;
   const list = x.list.filter(e => !e.mate).map(e => ({ day: M.dayOf(e.at), bill: e.bill, rank: rankOf(e), head: e.head, what: e.what || '' }));
   const put = (day, bill, rank, head, what, short, more) => list.push({ day, bill, rank, head, what, short, ...more });
-  const when = h => `${M.date(h.at)}, ${M.time(h.at)}`, base = rooms(v.base);
+  const when = h => `${M.date(h.at)}, ${M.time(h.at)}`, base = rooms(v.base), had = rooms(v.known);
   M.state().hearings.forEach(h => h.bills.filter(cares).forEach(n => {
     const r = rowOf(h, n), posted = r.notice_posted_at ? time.toT(r.notice_posted_at) : null;
-    if (h.cancelled) { if (base.has(mark(h))) put(null, n, 1, 'Hearing called off', `It was set for ${when(h)}`); return; }
+    if (h.cancelled) { if (base.has(mark(h)) || had.has(mark(h))) put(null, n, 1, 'Hearing called off', `It was set for ${when(h)}`); return; }
     if (h.at <= M.now()) {        // a result that its hearing carries: the Capitol's line for it is left out above, so it is said here
       const o = M.dayOf(h.at) >= first && outcome(h, n); if (!o) return; const held = o.startsWith('Put on hold');
       put(M.dayOf(h.at), n, held ? 0 : 3, held ? 'On hold' : 'Passed', `${M.stopName(h.by)}${o.replace(/^(Put on hold|Passed with changes|Passed)/, '')}${o.includes('with changes') ? ', with changes' : ''}`);
@@ -91,8 +92,13 @@ const watched = e => M.bill(e.bill).position === 'm';
 function folded(list) { const g = new Map(); list.filter(watched).forEach(e => g.set(e.head, [...(g.get(e.head) || []), e]));
   return [...g].map(([head, l]) => ({ head, l, words: (WATCHED[head] || (n => `${n}: ${head.toLowerCase()}`))(l.length).replace(/^(\d+)/, `$1 ${l.length === 1 ? 'bill' : 'bills'} we only monitor`) })); }
 // News, not work: quiet type, no filled block, no count in red. In the margin three lines; where there is no room, and on the phone, one.
+// On the phone it stands above the open job, so it comes, goes and changes only when the person does something: a press, another page, a fresh load. What arrives by itself
+// (the minute's look, or coming back to a tab that was left open) waits for that, or it pushes the job's buttons down under a finger (R-440). Nothing held back counts as told.
+// The practice copy's lines are fetched just after the page, so those may arrive.
+export const sinceWaits = at => APP.phone.matches && at.was != null && !!APP.unasked && !(DEMO && APP.unasked === 'fetched');
+let stood = null;      // what the box was last drawn with: held over into a new visit, pressing it still opens what it names
 export const sinceBox = () => {
-  const x = soon.since && since(); if (!x || !x.list.length) return '';
+  const x = soon.since && since(); if (!x || !x.list.length) return ''; stood = x;
   requestAnimationFrame(fitWord);
   const ours = x.list.filter(e => !watched(e)), rest = folded(x.list), top = ours[0], more = x.list.length - (top ? 1 : rest[0].l.length);      // the one line names what matters most, of ours
   const rows = ours.slice(0, 3).map(e => `<li><button type="button" class="sn-line" ${does('leaf', 'bill', e.bill)}><b>${esc(e.short || e.head)}</b> <span>${whole(M.bill(e.bill).name)}</span> <span class="sn-num">${esc(e.bill)}</span></button></li>`)
@@ -118,9 +124,10 @@ export function fitSince(side) {
 
 // ---------- the whole list, day by day ----------
 if (soon.since) {
-  APP.places.since = () => {
+  APP.places.since = was => {
     // "Nothing has happened" is said only when everything was read: not while the Capitol's lines are on their way, nor when they could not be read.
-    const x = since(), empty = (title, sub) => ({ title, tone: 'none', sub, html: '' }); if (!x && visit().from) return empty('Your bills', 'Reading what the Capitol did');
+    let x = since(); if (was && x && !x.list.length) x = was;
+    const empty = (title, sub) => ({ title, tone: 'none', sub, html: '' }); if (!x && visit().from) return empty('Your bills', 'Reading what the Capitol did');
     if (x && !x.list.length && x.state === 'fail') return empty('Your bills', 'What the Capitol did could not be read just now.');
     if (!x || !x.list.length) return empty('Nothing new', 'Nothing has happened to your bills since your last visit.');
     const ours = x.list.filter(e => !watched(e)), days = [...new Set(ours.map(e => e.day))].sort((a, b) => (b ?? 1) - (a ?? 1)), head = d => d == null ? 'Called off' : d === 0 ? 'Today' : d === -1 ? 'Yesterday' : M.date(d * 24);
@@ -129,9 +136,9 @@ if (soon.since) {
     return { title: esc(x.word), tone: 'none', sub: `${x.list.length} ${x.list.length === 1 ? 'thing' : 'things'} on your bills`,
       html: `${x.state === 'fail' ? '<p class="sn-unread">Some of what the Capitol did could not be read just now.</p>' : ''}${days.map(d => `<h2 class="p-h">${head(d)}</h2><div class="sn-list">${ours.filter(e => e.day === d).map(row).join('')}</div>`).join('')}${rest ? `<h2 class="p-h">We only monitor</h2>${rest}` : ''}` };
   };
-  APP.verbs.sinceall = () => { const v = visit(); v.read = true; write(v); APP.leaf('since'); APP.redraw(); };
+  APP.verbs.sinceall = () => { const v = visit(); v.read = true; write(v); APP.leaf('since', stood); APP.redraw(); };
   // A page left open over night begins a new visit when somebody comes back to it.
-  const touch = () => { if (!M.meId()) return; const was = read().from; visit(); if (read().from !== was && !DEMO) APP.redraw(); };
+  const touch = () => { if (!M.meId()) return; const was = read().from; visit(); if (read().from !== was && !DEMO) { APP.unasked = 'late'; APP.redraw(); APP.unasked = false; } };
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') touch(); else { const v = read(); if (v.seen) write({ ...v, seen: Date.now() }); } });
   setInterval(() => { if (document.visibilityState === 'visible' && document.documentElement.dataset.ready === '1') touch(); }, 60e3);
 }

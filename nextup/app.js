@@ -291,7 +291,7 @@ let sized = 0, wide = innerWidth; addEventListener('resize', () => { if (phone.m
 // They are drawn as they come, but never under a hand that is typing: then they wait until the box is left.
 const writing = () => { const e = document.activeElement; return !!e && /^(TEXTAREA|INPUT)$/.test(e.tagName) && !e.closest('#find') && !/^(checkbox|radio)$/.test(e.type); };
 APP.busy = () => acting || writing();
-const redraw = why => { if (playing) return; if (why !== 'own' && (writing() || acting)) { owed = owed && owed !== 'fetched' ? owed : why || 'late'; return; } const was = why === 'own' ? null : standing(); if (was) stays(); APP.draw(); if (stack.length) drawLeaf(false); if (was) shifted = [...recent(), { at: performance.now(), was, now: standing(), own: why === 'fetched' }]; };
+const redraw = why => { if (playing) return; if (why !== 'own' && (writing() || acting)) { owed = owed && owed !== 'fetched' ? owed : why || 'late'; return; } const was = why === 'own' ? null : standing(); if (was) stays(); APP.unasked = why !== 'own' && (why || 'late'); APP.draw(); APP.unasked = false; if (stack.length) drawLeaf(false); if (was) shifted = [...recent(), { at: performance.now(), was, now: standing(), own: why === 'fetched' }]; };
 // When a teammate's change moves the buttons, a press already on its way lands on another one: a nudge went to Rick, and testimony was marked as filed that was not (R-440, the first practice week, twice).
 // So for a moment after such a change a button that it put under the hand takes no press. Nothing is done, and the page says why.
 const PRESS = '[data-do],a[href]', WAY = 1200, same = e => `${e.dataset.do || ''}|${e.dataset.a || ''}|${e.dataset.b || ''}|${e.dataset.do ? '' : e.getAttribute('href')}`; let shifted = [];
