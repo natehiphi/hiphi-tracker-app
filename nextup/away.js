@@ -58,7 +58,8 @@ function stoodIn(p, j) {
 function askHad(j) {
   if (j.kind !== 'check' || j.old || j.done || j.gave || !j.d) return;
   const p = j.for && j.fors ? j.fors[0] : j.ids[0], g = store.given['next:' + j.d.id] || store.given[j.d.id];
-  const had = g && /^(file|late)$/.test(g.kind) && works(g.to) ? [g.to] : p ? stoodIn(p, j) : []; if (!had.length) return;
+  // Handed by name to somebody who was away when it was heard: their stand-in is who had it, not they.
+  const named = g && /^(file|late)$/.test(g.kind) && works(g.to) ? g.to : '', went = named || p ? stoodIn(named || p, j) : [], had = named && !went.length ? [named] : went; if (!had.length) return;
   j.hadIt = had; const more = had.filter(x => !isAway(x)); j.ids = uniq([...j.ids, ...more]); j.may = uniq([...j.may, ...more]);
 }
 /** Taken up by one person while somebody is away (act.js): the claim keeps for whom. Opened by somebody who did not already have it, it lasts only as long as the absence (lapsed) */

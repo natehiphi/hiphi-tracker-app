@@ -247,7 +247,7 @@ function draw(el) {
   clearTimeout(timer); timer = 0; const cur = holds() ? null : open() || (panel && panel.kind === 'nudge' && M.stillOut()[0]) || null; if (panel && (!cur || panel.id !== cur.id || panel.me !== M.me())) panel = null;
   if (cur && KIT.noT.open && !KIT.noT.open.startsWith(cur.bill + '|')) KIT.noT.open = null;
   if (!$('.stage', el)) el.innerHTML = '<div class="side"><p class="nx-count"></p><div class="nx-loud"></div><div class="past"></div><div class="foot"></div></div><div class="stage"></div>';
-  put($('.nx-count', el), count()); if (M.can.away) { if (!$('.nx-awaynotes', el)) $('.nx-count', el).insertAdjacentHTML('afterend', '<div class="nx-awaynotes"></div>'); put($('.nx-awaynotes', el), AWAY.notes()); } put($('.nx-loud', el), phone.matches && pressing() && (holds() || open()) ? '' : urgent()); put($('.past', el), past()); put($('.foot', el), foot());
+  put($('.nx-count', el), count()); if (M.can.away) { if (!$('.nx-awaynotes', el)) $('.nx-count', el).insertAdjacentHTML('afterend', '<div class="nx-awaynotes"></div>'); put($('.nx-awaynotes', el), AWAY.notes(!phone.matches)); } put($('.nx-loud', el), phone.matches && pressing() && (holds() || open()) ? '' : urgent()); put($('.past', el), past()); put($('.foot', el), foot());
   if (soon.since) { if (!$('.nx-since', el)) $('.past', el).insertAdjacentHTML('afterend', '<div class="nx-since"></div>'); put($('.nx-since', el), sinceBox()); }
   const s = $('.stage', el), x = stage(s.clientHeight), key = M.me() + '|' + (cur ? cur.id + cur.kind : ''), words = $('.words', s), at = words && shown === key ? words.scrollTop : null;
   s.className = 'stage ' + x.cls; s.style.gridTemplateColumns = x.cols; s.style.setProperty('--pic', (x.pic || 0) + 'px');

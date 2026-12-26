@@ -16,6 +16,13 @@ clock = lambda pg: pg.evaluate("[document.querySelector('#wk b').innerText, new 
 PRINT = f"JSON.stringify([new Date().toISOString().slice(0, 16), {M}.bills().map(b => [b.number, b.stage, b.code, b.position, b.leads, b.name]), {M}.hearings().map(h => [h.id, h.bills, h.cancelled]), {M}.state().jobs.map(j => [j.id, j.kind, j.bill, j.ids, j.cap && Math.round(j.cap)]), document.querySelector('#page').innerText.replace(/\\d+ minutes?/g, '')])"
 SEND = f"(() => {{ const j = {M}.nextUp().find(j => j.kind === 'write' && j.d); return j && [j.id, j.bill, j.d.id]; }})()"
 STATUS = "id => import('/staff6/data.js').then(({ S }) => (Object.values(S.drafts).flat().find(d => d.id === id) || {}).status)"
+# A laptop's margin has a short card for what is told (R-440): all of it, and its OK, are in the panel the card opens. A phone says it where it stands.
+def told(pg):
+    if not pg.locator('#v-next-up .nx-awayshort').count(): return pg.inner_text('#v-next-up .nx-awaynotes')
+    pg.locator('#v-next-up .nx-awayshort').first.click(); pg.wait_for_timeout(900); t = pg.inner_text('#leaf'); pg.keyboard.press('Escape'); pg.wait_for_timeout(600); return t
+def read_ok(pg):
+    if pg.locator('#v-next-up .nx-awayshort').count(): pg.locator('#v-next-up .nx-awayshort').first.click(); pg.wait_for_timeout(900); pg.click('#leaf button:has-text("OK")', timeout=4000)
+    else: pg.click('#v-next-up .nx-awaynotes button:has-text("OK")', timeout=4000)
 def send(pg):
     """write testimony the way a person does: open it in Next Up, press the button that sends it on"""
     j = pg.evaluate(SEND); pg.evaluate(f"id => window.__nextup.APP.go('next-up', id)", j[0]); pg.wait_for_timeout(600); pg.locator('#v-next-up button:has-text("Send to")').first.click(); pg.wait_for_timeout(1600); return j
@@ -138,18 +145,18 @@ def away(b):
     lr.keyboard.press('Escape'); lr.wait_for_timeout(500); ok('You are away until' in lr.inner_text('#v-next-up') and lr.locator('#v-next-up button:has-text("I am back")').count() == 1, 'her own Next Up says she is away, with "I am back"')
     js = page(b); JINI = lr.evaluate(f"{M}.personOf('James').initials"); go(js, f'nextup-weeks.html?shared=t4&as={JINI}'); got = js.evaluate(f"p => {M}.state().jobs.filter(j => !j.done && j.for === p).map(j => [j.bill, j.kind, j.ids])", LR)
     ok(got and any(x[0] == who[1] and JS_ID in x[2] for x in got) and all(LR not in x[2] for x in got), 'on a shared record the work is on James’s page, marked for whom', got[:4])
-    note = js.inner_text('#v-next-up .nx-awaynotes'); ok('Lauren is away until' in note and 'of theirs now' in note, 'and one line says that he has it now', note)
+    note = told(js); ok('Lauren is away until' in note and 'of theirs now' in note, 'and one line says that he has it now', note)
     js.evaluate("id => window.__nextup.APP.go('next-up', id)", who[0]); js.wait_for_timeout(900); t = js.inner_text('#v-next-up .job.open'); ok('For Lauren, back Thursday' in t and who[1] in t, 'the job says for whom and when they are back', t[:300])
     ok('No testimony this time' not in t, '"No testimony this time" stays with the bill’s lead', t[-300:])
     js.screenshot(path=f'{SHOTS}/standin-1280.png') if SHOTS else None
-    js.click('#v-next-up .nx-awaynotes button:has-text("OK")'); js.wait_for_timeout(600); ok(not js.inner_text('#v-next-up .side').count('of theirs now'), 'the line is said once')
+    read_ok(js); js.wait_for_timeout(600); ok(not js.inner_text('#v-next-up .side').count('of theirs now'), 'the line is said once')
     js.locator('#v-next-up .job.open button:has-text("Send to")').first.click(); js.wait_for_timeout(2000); ok(js.evaluate(STATUS, who[2]) == 'review', 'James writes and sends it as Lauren could')
     kr = page(b); go(kr, 'nextup-weeks.html?shared=t4&as=KR'); kr.evaluate("window.__nextup.APP.open('bill', '%s')" % who[1]); kr.wait_for_timeout(900); bill = kr.inner_text('#page'); ok('Lauren is away until' in bill, 'a bill she leads says that she is away', bill[:400])
     kr.screenshot(path=f'{SHOTS}/bill-1280.png') if SHOTS else None
     kr.evaluate("window.__nextup.APP.leaf('team')"); kr.wait_for_timeout(900); team = kr.inner_text('#leaf'); ok('Away until' in team and 'James has their work' in team, 'and so does Team', team[:600]); kr.screenshot(path=f'{SHOTS}/team-1280.png') if SHOTS else None
-    lr.wait_for_timeout(2500); lr.click('#v-next-up button:has-text("I am back")'); lr.wait_for_timeout(1200); back = lr.inner_text('#v-next-up .nx-awaynotes'); ok('While you were away' in back and f'James sent {who[1]} for approval' in back and 'yours again' in back, '"I am back": what was done, in one short list', back)
+    lr.wait_for_timeout(2500); lr.click('#v-next-up button:has-text("I am back")'); lr.wait_for_timeout(1200); back = told(lr); ok('While you were away' in back and f'James sent {who[1]} for approval' in back and 'yours again' in back, '"I am back": what was done, in one short list', back)
     now = lr.evaluate(OPEN, LR); ok(now and all(x in had for x in now) and len(now) >= len(had) - 2, 'and what is still open is hers again', [len(had), len(now)]); lr.screenshot(path=f'{SHOTS}/back-1280.png') if SHOTS else None
-    lr.click('#v-next-up .nx-awaynotes button:has-text("OK")'); lr.wait_for_timeout(600); ok('While you were away' not in lr.inner_text('#v-next-up'), 'the list goes once it is read')
+    read_ok(lr); lr.wait_for_timeout(600); ok('While you were away' not in lr.inner_text('#v-next-up'), 'the list goes once it is read')
     # somebody out without warning, and an approver who is away
     post('practice/t5/new', {'week': '2026-02-09'}); a, c = page(b), page(b); go(a, 'nextup-weeks.html?shared=t5&as=LR'); KR = ids(a, 'Kris'); JS2 = ids(a, 'James'); j = send(a); APPROVES = f"id => {M}.state().jobs.find(j => j.d?.id === id && j.kind === 'approve')?.ids"
     ok(a.evaluate(APPROVES, j[2]) == [KR], 'what Lauren sends waits for Kris', a.evaluate(APPROVES, j[2]))
@@ -231,7 +238,7 @@ def pairs(b):
     kv.evaluate("import('/nextup/act.js').then(A => window.__nextup.APP.change(() => A.lead('SB 3234', 'Kevin'), { stay: true }))"); kv.wait_for_timeout(1200)
     out(lr, 'Kevin'); out(jm, 'Lauren'); ok(who(jm) == 'James', 'both leads away: the person chosen has it', who(jm)); press(jm, 'Send to')
     did = jm.evaluate("ids => import('/nextup/away.js').then(m => ids.map(p => Object.values(m.records()[p].did).filter(x => x.bill === 'SB 3234').length))", [ids['Lauren'], ids['Kevin']]); ok(did == [1, 1], 'what was done is written down for each of them', did)
-    back(jm, 'Kevin'); kv.wait_for_timeout(1500); note = kv.inner_text('#v-next-up .nx-awaynotes'); ok(f'James sent {n} for approval' in note, 'so the second one back is told too', note)
+    back(jm, 'Kevin'); kv.wait_for_timeout(1500); note = told(kv); ok(f'James sent {n} for approval' in note, 'so the second one back is told too', note)
 def nobody(b):
     post('practice/t10/new', {'week': '2026-02-09'}); a = page(b); go(a, 'nextup-weeks.html?shared=t10&as=LR')
     KR, NT, LR = [a.evaluate(f"{M}.idOf('{n}')") for n in ('Kris', 'Nate', 'Lauren')]; j = a.evaluate(SEND)
@@ -254,7 +261,7 @@ def later(b):
     def leaf(pg, *a): pg.keyboard.press('Escape'); pg.wait_for_timeout(500); pg.evaluate("a => window.__nextup.APP.leaf(...a)", list(a)); pg.wait_for_timeout(900); return pg.inner_text('#leaf')
     def billpage(pg, n): pg.evaluate("n => window.__nextup.APP.open('bill', n)", n); pg.wait_for_timeout(1200); return pg.inner_text('#page')
     def away_say(pg, who, to): leaf(pg, 'person', who); pg.click(f'#leaf button:has-text("{who} is out")', timeout=4000); pg.wait_for_timeout(400); pg.select_option('#away-to', to); pg.select_option('#away-until', index=2); pg.wait_for_timeout(300); out_press(pg, who); pg.keyboard.press('Escape'); pg.wait_for_timeout(2500)
-    def backnote(pg): pg.keyboard.press('Escape'); pg.wait_for_timeout(500); pg.evaluate("window.__nextup.APP.go('next-up')"); pg.wait_for_timeout(600); pg.click('#v-next-up button:has-text("I am back")'); pg.wait_for_timeout(1500); return pg.inner_text('#v-next-up .nx-awaynotes')
+    def backnote(pg): pg.keyboard.press('Escape'); pg.wait_for_timeout(500); pg.evaluate("window.__nextup.APP.go('next-up')"); pg.wait_for_timeout(600); pg.click('#v-next-up button:has-text("I am back")'); pg.wait_for_timeout(1500); return told(pg)
     def undo(pg): pg.locator('#undo button:has-text("Undo"), #v-next-up .past button:has-text("Undo")').first.click(); pg.wait_for_timeout(2500)
     # somebody with no job and no bill of theirs: the band lay over the button
     for w, h in ((1280, 800), (390, 780)):
@@ -293,16 +300,16 @@ def later(b):
     go(lr, 'nextup-weeks.html?shared=u2&as=LR'); t = backnote(lr)
     ok(f'James chose “Support” on {n}' in t and f'James gave {n} to Kevin' in t and f'James changed who leads {n} to Kevin' in t, 'our side, the hand-off and the new lead are each told', t)
     ok('Nothing was done' not in t and 'What else is still open is yours again' in t, 'and nothing on the screen says otherwise', t); lr.screenshot(path=f'{SHOTS}/back-handed.png') if SHOTS else None
-    seen = lr.eval_on_selector('#v-next-up .nx-awaynotes', "e => { const b = e.querySelector('button').getBoundingClientRect(), q = e.getBoundingClientRect(); return [b.top >= q.top - 1 && b.bottom <= q.bottom + 1, e.scrollHeight - e.clientHeight]; }"); ok(seen[0], '1280x800: the OK under a long list is in sight', seen)
+    seen = lr.eval_on_selector('#v-next-up .nx-awaynotes', "e => { const b = e.querySelector('button').getBoundingClientRect(), q = e.getBoundingClientRect(); return [b.top >= q.top - 1 && b.bottom <= q.bottom + 1, e.scrollHeight - e.clientHeight]; }"); ok(seen[0], '1280x800: the card for a long list is in sight', seen)
     post('practice/u3/new', {'week': '2026-02-09'}); go(kr, 'nextup-weeks.html?shared=u3&as=KR'); away_say(kr, 'Lauren', JM); go(lr, 'nextup-weeks.html?shared=u3&as=LR'); t = backnote(lr); ok('Nothing was done' not in t and 'What is still open is yours again' in t, 'with nothing written down the list claims nothing', t)
     # two people away at once: one notice, all of it in sight, counted as the big number is
     post('practice/u4/new', {'week': '2026-02-09'}); go(kr, 'nextup-weeks.html?shared=u4&as=KR'); away_say(kr, 'Kevin', JM); away_say(kr, 'Lauren', JM); go(jm, 'nextup-weeks.html?shared=u4&as=JM')
-    boxes = jm.locator('#v-next-up .nx-awaynotes .nx-awaynote'); t = jm.inner_text('#v-next-up .nx-awaynotes'); fit = jm.eval_on_selector('#v-next-up .nx-awaynotes', 'e => [e.scrollHeight, e.clientHeight]')
-    ok(boxes.count() == 1 and 'Kevin' in t and 'Lauren' in t and fit[0] <= fit[1] + 1, '1280x800: both are in one notice, with its OK in sight', [boxes.count(), fit, t]); jm.screenshot(path=f'{SHOTS}/two-1280.png') if SHOTS else None
+    boxes = jm.locator('#v-next-up .nx-awaynotes .nx-awaynote'); t = told(jm); fit = jm.eval_on_selector('#v-next-up .nx-awaynotes', 'e => [e.scrollHeight, e.clientHeight]')
+    ok(boxes.count() == 1 and 'Kevin' in t and 'Lauren' in t and fit[0] <= fit[1] + 1, '1280x800: both are in one notice, all of its card in sight', [boxes.count(), fit, t]); jm.screenshot(path=f'{SHOTS}/two-1280.png') if SHOTS else None
     said = sum(int(x) for x in __import__('re').findall(r'(\d+) (?:asks?|testimon\w+|approvals?|choices?)', t)); big = int(jm.inner_text('#v-next-up .nx-count b'))
     ok(0 < said <= big, 'the notice counts no more than the number above it', [said, big, t])
     jm.set_viewport_size({'width': 390, 'height': 780}); jm.wait_for_timeout(900); jm.screenshot(path=f'{SHOTS}/two-390.png') if SHOTS else None; jm.set_viewport_size({'width': 1280, 'height': 800}); jm.wait_for_timeout(600)
-    jm.click('#v-next-up .nx-awaynotes button:has-text("OK")'); jm.wait_for_timeout(900); ok('of theirs now' not in jm.inner_text('#v-next-up'), 'one OK reads it for both')
+    read_ok(jm); jm.wait_for_timeout(900); ok('of theirs now' not in jm.inner_text('#v-next-up'), 'one OK reads it for both')
 # a played week with three people suddenly out (26 Dec): who is named to approve and to file, the hearings, what is told on return, "Change", Team, the card that waits
 def replay(b):
     def q(pg, js, *a): return pg.evaluate(js, *a)
@@ -341,7 +348,7 @@ def replay(b):
     got = q(kr, f"d => {M}.filesNext({M}.state().jobs.find(j => j.d?.id === d && j.kind === 'approve'))", d); ok(got == 'James', 'who files it next is whoever will really have it', got)
     t = leaf(kr, 'team'); ok('Away: Lauren until' in t and '(James)' in t, 'Team says at its top who is away, until when, and who has their work', t[:300]); shot(kr, 'team')
     t = leaf(kr, 'hearing', other[0]); ok('Lauren said they would go, and is away until' in t, 'somebody away does not count as going to a hearing', t); shot(kr, 'hearing')
-    go(jm, 'nextup-weeks.html?shared=r1&as=JM'); t = home(jm); ok('Hearings, nobody going:' in t and n in jm.inner_text('#v-next-up .nx-hears'), 'the stand-in is told of the hearings nobody is going to', t[:900]); shot(jm, 'standin')
+    go(jm, 'nextup-weeks.html?shared=r1&as=JM'); home(jm); jm.click('#v-next-up .nx-awayshort'); jm.wait_for_timeout(900); t = jm.inner_text('#leaf'); ok('Hearings, nobody going:' in t and n in jm.inner_text('#leaf .nx-hears'), 'the stand-in is told of the hearings nobody is going to', t[:900]); shot(jm, 'standin'); jm.keyboard.press('Escape'); jm.wait_for_timeout(600)
     kr.keyboard.press('Escape'); kr.wait_for_timeout(500); kr.evaluate("([n]) => window.__nextup.APP.go('next-up', window.__nextup.M.state().jobs.find(j => !j.done && j.bill === n && j.kind === 'approve').id)", [n]); kr.wait_for_timeout(900); kr.locator('#v-next-up .job.open .acts button:has-text("Approve")').first.click(); kr.wait_for_timeout(2500)
     go(js, 'nextup-weeks.html?shared=r1&as=JS'); js.evaluate("([n]) => window.__nextup.APP.go('next-up', window.__nextup.M.state().jobs.find(j => !j.done && j.bill === n && j.kind === 'second').id)", [n]); js.wait_for_timeout(900); js.locator('#v-next-up .job.open .acts button.btn.main').first.click(); js.wait_for_timeout(2500)
     post('practice/r1/stop', {'stop': 6}); go(lr, 'nextup-weeks.html?shared=r1&as=LR'); home(lr); lr.click('#v-next-up button:has-text("I am back")'); lr.wait_for_timeout(2000)
@@ -349,7 +356,7 @@ def replay(b):
     got = q(lr, CHECK, d); ok(got and sorted(got) == sorted([LR, JM]), '"Did it go in?" is asked of the one who had it to file and of the owner who is back', got)
     lr.evaluate("d => window.__nextup.APP.go('next-up', window.__nextup.M.state().jobs.find(j => !j.done && j.d?.id === d && j.kind === 'check').id)", d); lr.wait_for_timeout(1200); t = lr.inner_text('#v-next-up'); ok('approved it' in t and 'It was with James to file' in t, 'and says who approved it and who had it to file', t[:900]); shot(lr, 'check')
     go(jm, 'nextup-weeks.html?shared=r1&as=JM'); jm.evaluate("d => window.__nextup.APP.go('next-up', window.__nextup.M.state().jobs.find(j => !j.done && j.d?.id === d && j.kind === 'check').id)", d); jm.wait_for_timeout(1200); jm.locator('#v-next-up .job.open .acts button.btn.main').first.click(); jm.wait_for_timeout(2500)
-    lr.wait_for_timeout(1500); t = home(lr); ok(f'Filed: {n} by James' in t, 'the list on return says how the testimony of their bills ended', t[:900]); shot(lr, 'back')
+    lr.wait_for_timeout(1500); home(lr); t = told(lr); ok(f'Filed: {n} by James' in t, 'the list on return says how the testimony of their bills ended', t[:900]); shot(lr, 'back')
     go(kr, 'nextup-weeks.html?shared=r1&as=KR'); t = leaf(kr, 'person', 'Lauren'); ok('Back since' in t and 'James had their work' in t and 'Say that Lauren is out' in t, 'for a little while their page says they are back and who had their work', t[:500]); shot(kr, 'person')
     # nobody approves it: the list says that first. And "Change" keeps what was done.
     post('practice/r2/new', {'week': '2026-02-09'}); go(lr, 'nextup-weeks.html?shared=r2&as=LR'); j = send(lr); n = j[1]; form(lr, '', JM); press(lr)
@@ -361,14 +368,14 @@ def replay(b):
     go(kr, 'nextup-weeks.html?shared=r2&as=NT'); form(kr, 'Kris', JM); press(kr, 'Kris')
     got = q(kr, f"""() => {{ const M = {M}, j = M.state().jobs.find(j => !j.done && j.kind === 'write' && j.h); return M.goesTo({{ ...j, h: {{ ...j.h, testimony_deadline: new Date(Date.now() + 3600e3).toISOString() }} }}, M.idOf('Lauren')); }}""")
     ok(sorted(got) == ['Jaylen', 'Jess', 'Nate'], 'the Send button near the deadline names everybody who will really have it', got)
-    post('practice/r2/stop', {'stop': 6}); go(lr, 'nextup-weeks.html?shared=r2&as=LR'); home(lr); lr.click('#v-next-up button:has-text("I am back")'); lr.wait_for_timeout(2000); t = lr.inner_text('#v-next-up .nx-awaynotes')
+    post('practice/r2/stop', {'stop': 6}); go(lr, 'nextup-weeks.html?shared=r2&as=LR'); home(lr); lr.click('#v-next-up button:has-text("I am back")'); lr.wait_for_timeout(2000); t = told(lr)
     ok('No testimony went in:' in t and n in t and '(waited for approval)' in t and 'Nothing was done' not in t, 'what did not go in is said on return', t)
     # one person holds several due at the same hour: the card that waits names them all
     post('practice/r3/new', {'week': '2026-02-09'}); post('practice/r3/stop', {'stop': 6}); kv = page(b); go(kv, 'nextup-weeks.html?shared=r3&as=KV'); form(kv, '', LR); press(kv); t = home(kv)
     ok('Due at the same time' in t and sum(x in t for x in ('HB 1563', 'HB 1573', 'HB 2256')) == 3, 'the waiting card names all that are due at the same hour', t[:900]); shot(kv, 'card')
 # a fifth review (26 Dec): the stand-in's notice on a laptop, a stand-in who leaves too, what is told on return, the other pickers, and a choice who is away
-# is the notice's OK inside the box that holds the notices, and on the screen
-SEEN = "e => { const b = e.querySelector('[data-do=away-saw]').getBoundingClientRect(), q = e.getBoundingClientRect(); return [b.height > 0 && b.top >= q.top - 1 && b.bottom <= q.bottom + 1 && b.bottom <= innerHeight, Math.round(b.bottom), Math.round(q.bottom), e.scrollHeight - e.clientHeight]; }"
+# is all of it on the screen, not cut by a box around it, and on top where it would be pressed
+WHOLE = "e => { const r = e.getBoundingClientRect(), q = (e.closest('.nx-awaynotes, .leaf-body') || document.body).getBoundingClientRect(), x = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2); return [r.height >= 40 && e.scrollHeight <= e.clientHeight + 1 && r.top >= q.top - 1 && r.bottom <= q.bottom + 1 && r.bottom <= innerHeight && !!x && e.contains(x), Math.round(r.top), Math.round(r.bottom), e.scrollHeight - e.clientHeight]; }"
 def found(b):
     def leaf(pg, *a): pg.keyboard.press('Escape'); pg.wait_for_timeout(500); pg.evaluate("a => window.__nextup.APP.leaf(...a)", list(a)); pg.wait_for_timeout(900); return pg.inner_text('#leaf')
     def home(pg): pg.keyboard.press('Escape'); pg.wait_for_timeout(500); pg.evaluate("window.__nextup.APP.go('next-up')"); pg.wait_for_timeout(900); return pg.inner_text('#v-next-up')
@@ -377,7 +384,7 @@ def found(b):
         leaf(pg, 'person', who); pg.click(f'#leaf button:has-text("{who} is out")', timeout=5000); pg.wait_for_timeout(400); pg.select_option('#away-to', to); pg.select_option('#away-until', index=day); pg.wait_for_timeout(400); out_press(pg, who); pg.keyboard.press('Escape'); pg.wait_for_timeout(2500)
     def me_away(pg, to): pg.keyboard.press('Escape'); pg.wait_for_timeout(500); pg.click('#me'); pg.wait_for_timeout(500); pg.click('#leaf button:has-text("I am away until")', timeout=5000); pg.wait_for_timeout(400); pg.select_option('#away-to', to); pg.select_option('#away-until', index=2); pg.wait_for_timeout(400); pg.click('#leaf button.btn.main:has-text("I am away")'); pg.wait_for_timeout(1500); pg.keyboard.press('Escape'); pg.wait_for_timeout(2500)
     def im_back(pg): home(pg); pg.click('#v-next-up button:has-text("I am back")'); pg.wait_for_timeout(2500)
-    notes = lambda pg: (home(pg), pg.inner_text('#v-next-up .nx-awaynotes'))[1]
+    notes = lambda pg: (home(pg), told(pg))[1]
     def step(fn, what):
         had = list(b.contexts)
         try: fn()
@@ -393,12 +400,12 @@ def found(b):
         for people in ('two', 'three'):
             if people == 'three': say(nt, 'Patti', JM, 1); jm.wait_for_timeout(2500); home(jm)
             for w, h in ((1280, 800), (1366, 768), (1440, 900)):
-                jm.set_viewport_size({'width': w, 'height': h}); jm.wait_for_timeout(900); r = jm.eval_on_selector('#v-next-up .nx-awaynotes', SEEN); ok(r[0], f'{w}x{h}, {people} away on different days: the stand-in’s OK is in sight', r)
-                hid = jm.eval_on_selector('#v-next-up .nx-awaysaid', 'e => e.scrollHeight - e.clientHeight') if jm.locator('#v-next-up .nx-awaysaid').count() else None; print(f'  hidden behind the scroll, {w}x{h}, {people}: {hid}px')
-                if (people, w) in (('two', 1280), ('two', 1440), ('three', 1440)): ok(hid == 0, f'{w}x{h}, {people}: and all of its words are', hid)
+                jm.set_viewport_size({'width': w, 'height': h}); jm.wait_for_timeout(900); r = jm.eval_on_selector('#v-next-up .nx-awayshort', WHOLE); ok(r[0], f'{w}x{h}, {people} away on different days: the stand-in’s card is wholly in sight', r)
                 jm.screenshot(path=f'{SHOTS}/notice-{people}-{w}.png') if SHOTS else None
+                jm.click('#v-next-up .nx-awayshort'); jm.wait_for_timeout(900); r = jm.eval_on_selector('#leaf [data-do=away-saw]', WHOLE); t = jm.inner_text('#leaf'); ok(r[0] and 'Lauren' in t and 'Kevin' in t, f'{w}x{h}, {people}: the panel says it all, with its OK in sight', [r, t[:300]])
+                jm.keyboard.press('Escape'); jm.wait_for_timeout(600)
         jm.set_viewport_size({'width': 390, 'height': 780}); jm.wait_for_timeout(900); jm.screenshot(path=f'{SHOTS}/notice-three-390.png') if SHOTS else None; ok(jm.evaluate("document.documentElement.scrollWidth") <= 390, 'phone: the notice fits')
-        jm.set_viewport_size({'width': 1280, 'height': 800}); jm.wait_for_timeout(900); jm.click('#v-next-up [data-do=away-saw]', timeout=4000); jm.wait_for_timeout(900); ok(not jm.locator('#v-next-up [data-do=away-saw]').count(), 'and one press reads it')
+        jm.set_viewport_size({'width': 1280, 'height': 800}); jm.wait_for_timeout(900); read_ok(jm); jm.wait_for_timeout(900); ok(not jm.locator('.nx-awayshort, [data-do=away-saw]:visible').count() and jm.locator('#leaf:not([hidden])').count() == 0, 'and one press reads it and shuts the panel')
     step(notice, 'the stand-in’s notice on a laptop')
     def gone_too():
         kr = rec('f2', 'KR'); say(kr, 'Lauren', ident(kr, 'James')); jm = also('f2', 'JM'); me_away(jm, ''); t = notes(jm)
@@ -443,6 +450,40 @@ def found(b):
         nt = rec('f7', 'NT'); KV = ident(nt, 'Kevin'); me_away(nt, KV); kr = also('f7', 'KR'); leaf(kr, 'person', 'Nate'); kr.click('#leaf button:has-text("Change")', timeout=5000); kr.wait_for_timeout(700); got = kr.input_value('#leaf #away-to')
         ok(got == KV, '"Change" on an admin’s own choice shows that name, also to somebody who could not have chosen it', got)
     step(own, 'an admin’s own choice under "Change"')
+    # a sixth review (26 Dec)
+    SIZES = ((1280, 800), (1366, 768))
+    def card(pg, what, words, press='away-seen'):
+        for w, h in SIZES:
+            pg.set_viewport_size({'width': w, 'height': h}); home(pg); late = pg.locator('#v-next-up .nx-urgent').count(); r = pg.eval_on_selector('#v-next-up .nx-awayshort', WHOLE); ok(late == 1 and r[0], f'{w}x{h}, {what}, with a late card under it: all of the card is in sight', [late, r]); pg.screenshot(path=f'{SHOTS}/card-{press}-{w}.png') if SHOTS else None
+            pg.click('#v-next-up .nx-awayshort'); pg.wait_for_timeout(900); t = pg.inner_text('#leaf'); r = pg.eval_on_selector(f'#leaf [data-do={press}]', "e => { e.scrollIntoView({ block: 'nearest' }); const r = e.getBoundingClientRect(); return [r.top >= 0 && r.bottom <= innerHeight, r.top, r.bottom]; }"); ok(words in t and r[0], f'{w}x{h}: the panel says it, and OK can be pressed', [t[:300], r]); pg.screenshot(path=f'{SHOTS}/panel-{press}-{w}.png') if SHOTS else None
+            pg.keyboard.press('Escape'); pg.wait_for_timeout(600)
+    def squeezed():
+        nt = rec('g1', 'NT'); JN = ident(nt, 'Jaylen'); say(nt, 'Kevin', '', 3); say(nt, 'Patti', '', 3); say(nt, 'Kris', JN, 3); jn = also('g1', 'JN'); card(jn, 'the stand-in', 'Kris', 'away-saw')
+        kr = also('g1', 'KR')
+        for w, h in SIZES:
+            kr.set_viewport_size({'width': w, 'height': h}); home(kr); got = [kr.eval_on_selector(f'#v-next-up .nx-awaybox {x}', WHOLE.replace('>= 40', '>= 20')) for x in ('b', '[data-do=away-back]', '[data-do=away-change]')]; ok(all(g[0] for g in got), f'{w}x{h}: your own notice, “I am back” and “Change” are in sight', got); kr.screenshot(path=f'{SHOTS}/own-{w}.png') if SHOTS else None
+        kr.click('#v-next-up [data-do=away-change]'); kr.wait_for_timeout(700); r = kr.eval_on_selector('#v-next-up .nx-awaynotes', 'e => e.clientHeight'); ok(r > 300, '“Change”: the form has the margin, not a slit of it', r); kr.screenshot(path=f'{SHOTS}/own-form.png') if SHOTS else None
+        post('practice/g1/stop', {'stop': 12}); go(kr, 'nextup-weeks.html?shared=g1&as=KR'); card(kr, 'on return', 'No testimony went in:')
+        kr.set_viewport_size({'width': 390, 'height': 780}); home(kr); ok(not kr.locator('.nx-awayshort').count() and 'No testimony went in:' in kr.inner_text('#v-next-up .nx-awaynotes'), 'a phone says it all where it stands'); kr.screenshot(path=f'{SHOTS}/return-390.png') if SHOTS else None
+    step(squeezed, 'the notices on a laptop in a real week')
+    def by_name():
+        kr = rec('g2', 'KR'); lr = also('g2', 'LR'); j = send(lr); n = j[1]; JM = ident(kr, 'James')
+        lr.evaluate("n => window.__nextup.APP.open('bill', n)", n); lr.wait_for_timeout(1200); lr.click('#page button:has-text("Somebody else files it")', timeout=5000); lr.wait_for_timeout(900); lr.locator('#page [data-do=filenext]:has-text("Julie")').click(); lr.wait_for_timeout(1500)
+        say(kr, 'Julie', JM); top(kr, n, 'approve'); kr.locator('#v-next-up .job.open .acts button:has-text("Approve")').first.click(); kr.wait_for_timeout(2500); js = also('g2', 'JS'); top(js, n, 'second'); js.locator('#v-next-up .job.open .acts button.btn.main').first.click(); js.wait_for_timeout(2500)
+        post('practice/g2/stop', {'stop': 6}); go(lr, 'nextup-weeks.html?shared=g2&as=LR'); got = lr.evaluate(f"n => {{ const M = {M}, j = M.state().jobs.find(j => !j.done && j.bill === n && j.kind === 'check'); return j && [(j.hadIt || []).map(M.nameOfId), j.ids.map(M.nameOfId)]; }}", n)
+        ok(got and got[0] == ['James'] and 'James' in got[1], 'handed by name to somebody away: “Did it go in?” asks the stand-in who had it', got)
+    step(by_name, 'filing handed by name to somebody away')
+    def nobody_going():
+        kr = rec('g3', 'KR'); lr = also('g3', 'LR'); kv = also('g3', 'KV'); ROWS = "() => import('/nextup/other.js').then(o => (o.groups().find(g => g.key === 'going')?.rows || []).map(r => r.id))"; h = lr.evaluate(ROWS)[0]
+        kv.evaluate("id => import('/nextup/act.js').then(A => window.__nextup.APP.change(() => A.going(window.__nextup.M.hearing(id), true), { stay: true }))", h); lr.wait_for_timeout(2500); ok(h not in lr.evaluate(ROWS), 'somebody says they will go: the line leaves the lead’s list', h)
+        say(kr, 'Kevin', '', 6); lr.wait_for_timeout(2500); ok(h in lr.evaluate(ROWS), 'they are away until after it: the line is back', [h, lr.evaluate(ROWS)])
+    step(nobody_going, 'somebody away does not count as going')
+    def two_days():
+        kr = rec('g4', 'KR'); lr = also('g4', 'LR'); j = send(lr); n = j[1]; say(kr, 'Jess', '', 0); say(kr, 'Jaylen', '', 3); top(kr, n, 'approve'); t = kr.inner_text('#v-next-up .nx-nobody')
+        ok('Jaylen and Jess are away. Jess is back tomorrow; nobody can give the second look before then' in t.replace('Jess and Jaylen', 'Jaylen and Jess'), 'back on different days: only the first one back is named, for the second look', t)
+        k5 = rec('g5', 'KR'); say(k5, 'Nate', '', 3); nt = also('g5', 'NT'); say(nt, 'Kris', '', 0); lr2 = also('g5', 'LR'); n = lr2.evaluate(SEND)[1]; top(lr2, n, 'write'); t = lr2.inner_text('#v-next-up .nx-nobody')
+        ok('are away. Kris is back tomorrow. Only ' in t and 'away until' not in t, 'and for an approval', t)
+    step(two_days, 'back on different days')
 srv = subprocess.Popen(['node', os.path.join(ROOT, 'tools', 'practice_share.mjs'), str(PORT), tempfile.mkdtemp()], stdout=subprocess.PIPE); srv.stdout.readline()
 try:
     with sync_playwright() as p:
