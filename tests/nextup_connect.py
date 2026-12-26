@@ -35,6 +35,12 @@ class P(Page):
 def two(rec): quiet(rec); b = fresh(rec); lead(rec, b, by(rec, 'KV')['id']); hearing(rec, b); return b
 def pick(t, name): t.pg.locator('#leaf .p-pick [data-do=togglelead]', has_text=name).first.click(); t.pg.wait_for_timeout(1000)
 def second(t): t.press('#leaf [data-key=lead]', 400); t.press('#leaf .p-second', 400)
+def names(t, who): t.pg.locator('#v-next-up .open [data-do=nx-give]').click(); t.pg.wait_for_timeout(900); return t.pg.locator('#v-next-up .open [data-do=%s]' % who[0], has_text=who[1]) if who[1] else t.pg.locator('#v-next-up .open [data-do=%s]' % who[0])
+def choose(t, who):
+    """on a laptop the first names can open right where Give was: the page holds a press there once, says so, and the next one counts (R-438)"""
+    l = t.pg.locator('#v-next-up .open [data-do=%s]' % who[0], has_text=who[1]) if who[1] else t.pg.locator('#v-next-up .open [data-do=%s]' % who[0]); l.first.click(); t.pg.wait_for_timeout(300)
+    if 'Press again if you meant it' in t.said(): t.pg.wait_for_timeout(1200); l.first.click()
+
 @test
 def leads_together(p):
     t = P(p, two); b = t.x; kv, pt, me = by(t.rec, 'KV')['id'], by(t.rec, 'PH')['id'], t.rec.me['id']; t.leaf(b); second(t); pick(t, 'You')
@@ -65,7 +71,7 @@ def lead_somebody_first(p):
 def bill_handed_over(p):
     """testimony that has no Google Doc yet goes with its bill: of two leads, only the one who hands it over makes room"""
     def setup(rec): quiet(rec); b = fresh(rec); lead(rec, b, rec.me['id'], by(rec, 'KV')['id']); hearing(rec, b, days=2); return b
-    t = P(p, setup); b = t.x; ok('Hand over the bill' in t.text(), 'hand over: the button says it is the bill', t.text()[:400]); t.pg.locator('#v-next-up .open [data-do=nx-give]').click(); t.pg.wait_for_timeout(400); t.pg.locator('#v-next-up .open [data-do=give]', has_text='Patti').first.click(); t.pg.wait_for_timeout(1300)
+    t = P(p, setup); b = t.x; ok('Hand over the bill' in t.text(), 'hand over: the button says it is the bill', t.text()[:400]); names(t, ('give', 'Patti')); choose(t, ('give', 'Patti')); t.pg.wait_for_timeout(1300)
     ok(t.leads(b) == sorted([by(t.rec, 'KV')['id'], by(t.rec, 'PH')['id']]), 'hand over: Patti leads it with Kevin now', [t.leads(b), t.said()]); print('   ', t.said()); t.press('#undo [data-do=undo], #v-next-up [data-do=undo]', 1200); ok(t.leads(b) == sorted([by(t.rec, 'KV')['id'], t.rec.me['id']]), 'hand over: Undo', t.leads(b)); t.done('hand over')
 
 # ---------- who has testimony (214) ----------
@@ -102,10 +108,10 @@ def begin_fails(p):
     t = P(p, shared); b, d = t.x; t.breaks('rpc/set_letter_holder*', 'POST'); write(t); ok(not d.get('held_by') and 'Kevin can do it too' in t.text() and t.said() and 'with you now' not in t.said(), 'begin fails: said, and it is still with both', [t.said(), t.text()[:200]]); print('   ', t.said()); t.done('begin fails', ('500', 'no answer'))
 @test
 def given_to_a_person(p):
-    t = P(p, shared); b, d = t.x; pt = by(t.rec, 'PH')['id']; t.pg.locator('#v-next-up .open [data-do=nx-give]').click(); t.pg.wait_for_timeout(400); t.pg.locator('#v-next-up .open [data-do=give]', has_text='Patti').first.click(); t.pg.wait_for_timeout(1300)
+    t = P(p, shared); b, d = t.x; pt = by(t.rec, 'PH')['id']; names(t, ('give', 'Patti')); choose(t, ('give', 'Patti')); t.pg.wait_for_timeout(1300)
     ok(d['held_by'] == pt and not t.rec.writes_to('bill_assignments') and 'given to Patti' in t.said(), 'give: the testimony is with Patti, and the bill keeps its leads', [t.said(), t.holds()]); print('   ', t.said()); ok(not [j for j in t.jobs() if j.startswith(key(b))], 'give: off my list', t.jobs()); t.reload(); t.leaf(b); ok('Patti' in t.text('#leaf .p-move'), 'give: the bill says who has it, after a reload', t.text('#leaf .p-move')); t.done('give')
-    t = P(p, shared); b, d = t.x; t.pg.locator('#v-next-up .open [data-do=nx-give]').click(); t.pg.wait_for_timeout(400); t.pg.locator('#v-next-up .open [data-do=give]', has_text='Patti').first.click(); t.pg.wait_for_timeout(1300); t.press('#undo [data-do=undo], #v-next-up [data-do=undo]', 1200); ok(d['held_by'] is None and [j for j in t.jobs() if j.startswith(key(b))], 'give: Undo', [t.holds(), t.said()])
-    t.pg.locator('#v-next-up .open [data-do=nx-give]').click(); t.pg.wait_for_timeout(400); t.pg.locator('#v-next-up .open [data-do=give]', has_text='Patti').first.click(); t.pg.wait_for_timeout(1300); d.update(status='review', submitted_by=d['held_by'], submitted_at=after(minutes=1)); t.press('#undo [data-do=undo], #v-next-up [data-do=undo]', 1200); ok(d['held_by'] and 'not taken back' in t.said(), 'give: Patti has sent it since, so Undo leaves it', t.said()); print('   ', t.said()); t.done('give undone')
+    t = P(p, shared); b, d = t.x; names(t, ('give', 'Patti')); choose(t, ('give', 'Patti')); t.pg.wait_for_timeout(1300); t.press('#undo [data-do=undo], #v-next-up [data-do=undo]', 1200); ok(d['held_by'] is None and [j for j in t.jobs() if j.startswith(key(b))], 'give: Undo', [t.holds(), t.said()])
+    names(t, ('give', 'Patti')); choose(t, ('give', 'Patti')); t.pg.wait_for_timeout(1300); d.update(status='review', submitted_by=d['held_by'], submitted_at=after(minutes=1)); t.press('#undo [data-do=undo], #v-next-up [data-do=undo]', 1200); ok(d['held_by'] and 'not taken back' in t.said(), 'give: Patti has sent it since, so Undo leaves it', t.said()); print('   ', t.said()); t.done('give undone')
 @test
 def with_who_holds_it(p):
     """the holder sees it whether or not they lead the bill; once somebody else has sent it, it is with whoever sent it"""
@@ -200,18 +206,17 @@ def team_names_as_before(p):
     t = P(p, two, w=390, h=844); t.js("n => window.__nextup.APP.open('bill', n)", key(t.x)); t.pg.wait_for_timeout(900); t.pg.locator('.view:not([hidden]) textarea[data-draft^="say:"]').fill('Hello '); t.pg.wait_for_timeout(400); l = t.js("() => [...document.querySelectorAll('.p-say .p-who')].map(e => { const c = getComputedStyle(e); return [c.backgroundImage, c.display, e.scrollHeight <= e.clientHeight + 2]; })"); ok(l and all(x == ['none', 'flex', True] for x in l), 'team: the names stand as they did', l); t.done('team')
 
 # ---------- after the review of 24 Dec ----------
-def names(t, who): t.pg.locator('#v-next-up .open [data-do=nx-give]').click(); t.pg.wait_for_timeout(400); return t.pg.locator('#v-next-up .open [data-do=%s]' % who[0], has_text=who[1]) if who[1] else t.pg.locator('#v-next-up .open [data-do=%s]' % who[0])
 UNDO = '#undo [data-do=undo], #v-next-up [data-do=undo]'
 @test
 def let_go(p):
     """opened only to look, by one of two leads: it can go back to both, also after a reload"""
     t = P(p, shared); b, d = t.x; me, kv = t.rec.me['id'], by(t.rec, 'KV')['id']; l = names(t, ('nx-letgo', '')); ok(not l.count(), 'let go: not offered while it is still with both'); t.press('#v-next-up .open [data-do=nx-cancel]', 300); write(t); t.reload()
-    ok(d['held_by'] == me and 'It has been with you since' in t.text(), 'let go: the page says it is with me', t.text()[:500]); l = names(t, ('nx-letgo', '')); ok(l.inner_text() == 'Leave it to whoever opens it first', 'let go: the words', l.inner_text()); l.click(); t.pg.wait_for_timeout(1200)
+    ok(d['held_by'] == me and 'It has been with you since' in t.text(), 'let go: the page says it is with me', t.text()[:500]); l = names(t, ('nx-letgo', '')); ok(l.inner_text() == 'Leave it to whoever opens it first', 'let go: the words', l.inner_text()); choose(t, ('nx-letgo', '')); t.pg.wait_for_timeout(1200)
     ok(d['held_by'] is None and 'whoever opens it first, you or Kevin' in t.said() and 'Kevin can do it too' in t.text(), 'let go: it is with both leads again', [t.said(), t.holds(), t.text()[:300]]); print('   ', t.said()); t.press(UNDO, 1200); ok(d['held_by'] == me, 'let go: Undo', [t.said(), t.holds()])
-    names(t, ('nx-letgo', '')).click(); t.pg.wait_for_timeout(1200); d.update(held_by=kv, held_at=after(seconds=-1)); t.press(UNDO, 1200); ok(d['held_by'] == kv and 'Kevin has it since' in t.said(), 'let go: Kevin opened it since, so Undo leaves it', t.said()); t.done('let go')
+    names(t, ('nx-letgo', '')); choose(t, ('nx-letgo', '')); t.pg.wait_for_timeout(1200); d.update(held_by=kv, held_at=after(seconds=-1)); t.press(UNDO, 1200); ok(d['held_by'] == kv and 'Kevin has it since' in t.said(), 'let go: Kevin opened it since, so Undo leaves it', t.said()); t.done('let go')
     def mine(rec): quiet(rec); plain(rec); b = fresh(rec); lead(rec, b, by(rec, 'KV')['id']); return b, draft(rec, b, hearing(rec, b, days=2), held_by=rec.me['id'], held_at=after(hours=-2))
-    t = P(p, mine); b, d = t.x; l = names(t, ('nx-letgo', '')); ok(l.inner_text() == 'Give it back to Kevin', 'let go: given to somebody who does not lead the bill', l.inner_text()); l.click(); t.pg.wait_for_timeout(1300); ok(d['held_by'] is None and 'is back with Kevin' in t.said() and not [j for j in t.jobs() if j.startswith(key(b))], 'let go: back with Kevin, and off my list', [t.said(), t.jobs()]); print('   ', t.said()); t.done('let go, not a lead')
-    t = P(p, mine); b, d = t.x; l = names(t, ('nx-letgo', '')); t.breaks('rpc/set_letter_holder*', 'POST'); l.click(); t.pg.wait_for_timeout(1300); ok(d['held_by'] == t.rec.me['id'] and [j for j in t.jobs() if j.startswith(key(b))] and 'back with' not in t.said(), 'let go fails: it is still with me, and the line says so', [t.said(), t.jobs()]); t.done('let go fails', ('500', 'no answer'))
+    t = P(p, mine); b, d = t.x; l = names(t, ('nx-letgo', '')); ok(l.inner_text() == 'Give it back to Kevin', 'let go: given to somebody who does not lead the bill', l.inner_text()); choose(t, ('nx-letgo', '')); t.pg.wait_for_timeout(1300); ok(d['held_by'] is None and 'is back with Kevin' in t.said() and not [j for j in t.jobs() if j.startswith(key(b))], 'let go: back with Kevin, and off my list', [t.said(), t.jobs()]); print('   ', t.said()); t.done('let go, not a lead')
+    t = P(p, mine); b, d = t.x; l = names(t, ('nx-letgo', '')); t.breaks('rpc/set_letter_holder*', 'POST'); choose(t, ('nx-letgo', '')); t.pg.wait_for_timeout(1300); ok(d['held_by'] == t.rec.me['id'] and [j for j in t.jobs() if j.startswith(key(b))] and 'back with' not in t.said(), 'let go fails: it is still with me, and the line says so', [t.said(), t.jobs()]); t.done('let go fails', ('500', 'no answer'))
 @test
 def admins_bill_taken(p):
     """an admin who is away had opened it: whoever takes the bill over has the testimony too"""

@@ -198,19 +198,27 @@ APP.undo = async n => {
 let last = { t: -1e9, x: 0, y: 0, undo: false }, later = 0;
 const repeated = (ev, el) => { const t = performance.now(), near = Math.hypot(ev.clientX - last.x, ev.clientY - last.y) < 40, r = ev.detail > 1 || near && (t - last.t < 400 || last.undo); last = { t, x: ev.clientX, y: ev.clientY, undo: el.dataset.do === 'undo' }; return r; };
 // When a job is done the next one takes its place, often with its button on the same spot. A second press a second or more later then marked testimony as filed that had not gone in, sent another bill's for
-// approval, or filed again what Undo had just taken back (R-438). So for five seconds after a press that changed the page, a press on the same spot does nothing to another job, and the page says so.
-// Another spot, and the keyboard, work at once. Pressing Not now through a list is meant, and stays as it is. A finger's second press lands beside the first: 40 px count as the same spot.
-// A button that only opens a choice ("Give to someone") is followed by its answers, on a phone on the same spot: there the page says so once, and the next press counts.
-let did = null; const HOLD = 5000, SPOT = 40, OPENS = /^(nx-give|nx-change|nx-nudge|nt-open|nx-cancel|nt-cancel|unfold)$/, CHANGES = /^(nx-next|nx-open|undo|finish|main|mailed|notfiled|give|assign|position|nx-send|nt-save|notnow|nx-letgo|takeover|approveown)$/, BRINGS = /^(nx-next|nx-open|undo|mailed)$/;
-// what it would do to a job: end it, hand it on, or open the question that comes before; or begin it (a Doc, the Capitol's page), which is held only where nobody asked for this job
-const acts = el => { const d = el.dataset.do; if (/^(finish|notfiled|give|handto|assign|position|nx-send|nt-save|nx-letgo|takeover|lead|nudge1?|nx-give|nx-change|nx-nudge|nt-open)$/.test(d)) return true; if (d === 'notnow') return did.on !== 'notnow'; if (!/^(main|opened|mailed)$/.test(d)) return false; if (!/^(nx-next|nx-open|mailed)$/.test(did.on)) return true; const j = d === 'main' && M.job(el.dataset.a); return !!j && (!!j.nodoc || !M.kind(j).out); };
-const unseen = (ev, el) => !!did && ev.detail > 0 && performance.now() - did.t < HOLD && Math.hypot(ev.clientX - did.x, ev.clientY - did.y) < SPOT && (BRINGS.test(did.on) || OPENS.test(did.on) || el.dataset.a !== did.a) && acts(el);
-// It says what the first press did, which is what the person wants to know, and on the phone it keeps that Undo in sight.
-const heldBack = el => { const asks = OPENS.test(did.on), e = !asks && !BRINGS.test(did.on) && M.logOf().filter(x => x.who === M.me()).pop(); line(e && e.say ? `${e.say}. Your second press did nothing` : `This page just changed. ${asks ? 'Press again if you meant it' : 'Nothing was pressed'}`, { bad: true, undo: e && phone.matches && M.canUndo(e) ? e.n : 0 });
-  if (!asks) return; did = null; const u = $('#undo').getBoundingClientRect(), r = el.getBoundingClientRect();
-  if (r.bottom > u.top && r.top < u.bottom && r.right > u.left && r.left < u.right) el.scrollIntoView({ block: 'center', behavior: APP.calm.matches ? 'auto' : 'smooth' });      // the line lies over the name it speaks of
+// approval, or gave it to whoever's name had opened under the finger (R-438). So within five seconds a press on the same spot is held once, if something else lies there now and would do something to a job.
+// The page says what was done and "Press again for HB 2300". The next press counts once there was time to read that (1.2 seconds); quicker ones belong to the same burst and are held too.
+// Another spot, the keyboard, and whoever has typed since are never held. A list pressed through on purpose stays as it is: Not now, Lead this bill, a reminder. A finger lands beside its first press: 40 px.
+let did = null; const HOLD = 5000, SPOT = 40, BURST = 1200, what = el => [el.dataset.do, el.dataset.a, el.dataset.b].join('|'), billOf = a => M.job(a)?.bill || a;
+const ACTS = /^(finish|notfiled|give|handto|assign|position|pubpos|posbackgo|nx-send|nt-save|nx-letgo|takeover|approveown|recall|sendletter|unfile|lead|unlead|untrack|nudge1?|notnow|nx-give|nx-change|nx-nudge|nt-open)$/;
+// The main button begins some jobs and finishes others; what only opens a Doc or the Capitol's page is held where it is another bill's and nobody asked for that bill.
+const acts = el => { const d = el.dataset.do, j = d === 'main' && M.job(el.dataset.a); return ACTS.test(d) || !!j && (!!j.nodoc || !M.kind(j).out) || /^(main|opened|mailed)$/.test(d) && !/^(nx-next|nx-open|job|leaf|page|mailed)$/.test(did.on) && billOf(el.dataset.a) !== did.bill; };
+const unseen = (ev, el) => {
+  if (!did || !(ev.detail > 0) || Math.hypot(ev.clientX - did.x, ev.clientY - did.y) >= SPOT || what(el) === did.what || /^(notnow|lead|nudge)$/.test(did.on) && el.dataset.do === did.on) return false;
+  const t = performance.now(), burst = did.told && t - did.told < BURST; return (burst || !did.told && t - did.t < HOLD) && acts(el);
 };
-const pressed = (ev, el) => { did = ev.detail > 0 && (CHANGES.test(el.dataset.do) || OPENS.test(el.dataset.do)) ? { t: performance.now(), x: ev.clientX, y: ev.clientY, on: el.dataset.do, a: el.dataset.a } : null; };
+const heldBack = el => {
+  const first = !did.told, e = M.logOf().slice(did.n).filter(x => x.who === M.me() && x.say).pop(), n = billOf(el.dataset.a); did.told = performance.now(); if (!first) return;
+  line(`${e ? e.say : 'This page just changed'}. Press again ${e && M.bill(n) && n !== e.bill ? `for ${n}` : 'if you meant it'}`, { bad: true, undo: e && phone.matches && M.canUndo(e) ? e.n : 0 });
+  const u = $('#undo').getBoundingClientRect(), r = el.getBoundingClientRect();
+  if (r.bottom > u.top && r.top < u.bottom && r.right > u.left && r.left < u.right) el.scrollIntoView({ block: 'center', behavior: APP.calm.matches ? 'auto' : 'smooth' });      // the line lies over the button it speaks of
+};
+const pressed = (ev, el) => {
+  if (did?.told && /Press again (for|if)/.test($('#undo b')?.textContent || '')) $('#undo').hidden = true;      // the question is answered
+  did = ev.detail > 0 ? { t: performance.now(), x: ev.clientX, y: ev.clientY, on: el.dataset.do, what: what(el), bill: billOf(el.dataset.a), n: M.logOf().length } : null;
+};
 document.addEventListener('input', () => { did = null; }, true);      // whoever has typed since has seen the page: "Ask for a change", the note, Send
 const undoSoon = (n, el) => { clearTimeout(later); el.setAttribute('aria-busy', 'true'); const go = () => { const left = busyUntil - performance.now(); if (left > 0 || acting) { later = setTimeout(go, Math.max(left, 60)); return; } el.removeAttribute('aria-busy'); if (M.logOf().some(x => x.n === +n)) APP.undo(n); }; go(); };
 
