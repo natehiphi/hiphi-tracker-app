@@ -14,7 +14,7 @@ const { esc, does, line } = K, AWAY = 3 * 36e5, MOST = 7 * 864e5, WEEKDAY = { Su
 // ---------- the visit ----------
 // Kept on this device, one for each person: when the lines begin (from), when the page was last in use (seen), the hearings of their bills that were on the calendar
 // at any time in this visit (known) and in the one before (base). A hearing that is called off has no time of its own in the data: that it was on the calendar in one of the two is
-// how it is told. All of the visit is kept, not only its last look: one posted and called off the same day was never told as called off (R-440).
+// how it is told. Each is kept for the bill in it, not for the meeting: a bill taken off a meeting that goes on with another of theirs was told as new much later (R-440). All of the visit is kept, not only its last look: one posted and called off the same day was never told as called off (R-440).
 // And what has been told, because the Capitol's lines carry only a date: this visit's list (shown) and earlier visits' (told), each as { bill|head|what: [its day, the stop] }.
 const box = () => DEMO ? sessionStorage : localStorage, key = () => `nextup:since:${M.meId()}`;
 // While a practice week moves by itself nobody is looking: nothing is kept, so the news still counts from the last stop the person really stood at.
@@ -23,8 +23,11 @@ const moving = () => document.documentElement.dataset.moving === '1';
 const read = () => { try { const v = JSON.parse(box().getItem(key()) || 'null'); return v && typeof v === 'object' ? v : {}; } catch { return {}; } };
 const write = v => { if (moving()) return; try { box().setItem(key(), JSON.stringify(v)); } catch { /* a full or blocked store: kept for this visit only */ } };
 const cares = n => { const b = M.bill(n); return !!b && M.yoursBill(b); };
-const rowOf = (h, n) => h.rows.find(r => r.bill_id === M.bill(n).raw.id) || h.rows[0], mark = h => `${h.code}|${h.rows[0].scheduled_at}`;
-const onCalendar = () => M.hearings().filter(h => h.bills.some(cares)).map(h => `${mark(h)}~${h.room || ''}`), rooms = l => new Map((l || []).map(s => s.split('~')));
+const rowOf = (h, n) => h.rows.find(r => r.bill_id === M.bill(n).raw.id) || h.rows[0], mark = (h, n) => `${n}|${h.code}|${h.rows[0].scheduled_at}`, spot = s => s.split('~')[0];
+const onCalendar = () => M.hearings().flatMap(h => h.bills.filter(cares).map(n => `${mark(h, n)}~${h.room || ''}`)), rooms = l => new Map((l || []).map(s => s.split('~')));
+// A time that has left the calendar while the bill has another with that committee within two weeks of it was moved, not called off (as build.js reads it). It is
+// forgotten, or calling off the new time was told twice: once for each time the hearing ever had (R-440).
+const movedAway = (s, on) => { const [n, code, at] = spot(s).split('|'); return !on.some(x => spot(x) === spot(s)) && on.some(x => { const [m, c, t] = spot(x).split('|'); return m === n && c === code && Math.abs(Date.parse(t) - Date.parse(at)) < 14 * 864e5; }); };
 const now = () => DEMO ? time.toMs(M.now()) : Date.now(), inView = () => document.visibilityState === 'visible';
 // Older than the lines ever reach back: it cannot come up again, so it need not be kept.
 const recent = (told, keep = () => true) => Object.fromEntries(Object.entries(told).filter(([, [day, stop]]) => day >= time.toMs((M.dayOf(M.now()) - 7) * 24) && keep(stop)));
@@ -35,7 +38,7 @@ function visit() {
     v.from = week.stop ? week.stops[v.last ?? week.stop - 1] : time.toMs((M.dayOf(M.now()) - 1) * 24);
   } else if (DEMO) v.from = time.toMs(time.dayT('2026-03-13', 15));      // the practice day never changes: since Friday at 3
   else if (v.seen && Date.now() - v.seen >= AWAY) { Object.assign(v, { from: v.seen, base: v.known, known: [], told: recent({ ...v.told, ...v.shown }), shown: {}, read: false }); if (inView()) F.forgetAll('week:-7:1:'); }      // the Capitol's lines are read again
-  if (inView()) { v.seen = Date.now(); if (M.bills().length) { v.known = [...new Map([...(v.known || []), ...onCalendar()].map(s => [s.split('~')[0], s])).values()]; if (week) v.hist = { ...v.hist, [week.stop]: v.known }; } }
+  if (inView()) { v.seen = Date.now(); if (M.bills().length) { const on = onCalendar(), still = l => (l || []).filter(s => !movedAway(s, on)); v.base = still(v.base); v.known = [...new Map([...still(v.known), ...on].map(s => [spot(s), s])).values()]; if (week) v.hist = { ...v.hist, [week.stop]: v.known }; } }
   write(v); return v;
 }
 
@@ -57,16 +60,16 @@ function since() {
   const when = h => `${M.date(h.at)}, ${M.time(h.at)}`, base = rooms(v.base), had = rooms(v.known);
   M.state().hearings.forEach(h => h.bills.filter(cares).forEach(n => {
     const r = rowOf(h, n), posted = r.notice_posted_at ? time.toT(r.notice_posted_at) : null;
-    if (h.cancelled) { if (base.has(mark(h)) || had.has(mark(h))) put(null, n, 1, 'Hearing called off', `It was set for ${when(h)}`); return; }
+    if (h.cancelled) { if (base.has(mark(h, n)) || had.has(mark(h, n))) put(null, n, 1, 'Hearing called off', `It was set for ${when(h)}`); return; }
     if (h.at <= M.now()) {        // a result that its hearing carries: the Capitol's line for it is left out above, so it is said here
       const o = M.dayOf(h.at) >= first && outcome(h, n); if (!o) return; const held = o.startsWith('Put on hold');
       put(M.dayOf(h.at), n, held ? 0 : 3, held ? 'On hold' : 'Passed', `${M.stopName(h.by)}${o.replace(/^(Put on hold|Passed with changes|Passed)/, '')}${o.includes('with changes') ? ', with changes' : ''}`);
       return;
     }
     // A hearing is told once, by its day and time: not again because the line now says "moved", "Now" or another room. Its room changing after that is news of its own.
-    const id = `${n}|hearing|${when(h)}`, room = h.room || '', told = v.told?.[`${n}|room|${when(h)}`]?.[2] ?? v.told?.[id]?.[2] ?? base.get(mark(h));
+    const id = `${n}|hearing|${when(h)}`, room = h.room || '', told = v.told?.[`${n}|room|${when(h)}`]?.[2] ?? v.told?.[id]?.[2] ?? base.get(mark(h, n));
     if (told != null && told !== room) put(0, n, 1, 'Room changed', `${when(h)}, now ${M.roomSay(h)}`, null, { key: `${n}|room|${when(h)}`, room });
-    if (posted != null && (sample ? posted >= from && !base.has(mark(h)) : M.dayOf(posted) >= first)) put(M.dayOf(posted), n, h.was ? 1 : 4, h.was ? 'Hearing moved' : 'Hearing posted', `${h.was ? 'Now ' : ''}${when(h)}, ${M.roomSay(h)}`, `${h.was ? 'Hearing moved to' : 'Hearing'} ${M.date(h.at).replace(/ /g, '\u00a0')}`, { key: id, room });
+    if (posted != null && (sample ? posted >= from && !base.has(mark(h, n)) : M.dayOf(posted) >= first)) put(M.dayOf(posted), n, h.was ? 1 : 4, h.was ? 'Hearing moved' : 'Hearing posted', `${h.was ? 'Now ' : ''}${when(h)}, ${M.roomSay(h)}`, `${h.was ? 'Hearing moved to' : 'Hearing'} ${M.date(h.at).replace(/ /g, '\u00a0')}`, { key: id, room });
   }));
   const seen = new Set(), k = e => e.key || `${e.bill}|${e.head}|${e.what}`;
   // Our bills first (a side chosen), then those with none yet, then the ones we only monitor; within each, what matters most.

@@ -338,6 +338,30 @@ def since_posted_and_called_off(p):
     h.update(status='cancelled', updated_at=after(seconds=2)); looks(t); s = news(t); ok('Hearing called off' in s, 'called off: the same visit says so', s)
     come_back(t); ok(not news(t), 'called off: told once, the visit after does not say it again', news(t)); t.done('called off')
 
+def shared_meeting(rec):
+    """two bills of mine in one meeting; the Capitol took the first off it before anybody looked"""
+    quiet(rec); l = [fresh(rec, 0), fresh(rec, 1)]; [lead(rec, b, rec.me['id']) for b in l]; hs = [hearing(rec, b, days=4) for b in l]; hs[1]['scheduled_at'] = hs[0]['scheduled_at']
+    for h in hs: h['notice_posted_at'] = after(days=-4)
+    hs[0]['status'] = 'cancelled'; return l, hs
+@test
+def since_one_meeting_two_bills(p):
+    """what was on their calendar is the bill in the meeting, not the meeting: an old cancellation is not told as new"""
+    t = P(p, shared_meeting); (a, b), (ha, hb) = t.x; come_back(t); ok('called off' not in news(t), 'one meeting: a bill taken off before the first visit is not news at the second', news(t))
+    hb.update(status='cancelled', updated_at=after(seconds=2)); come_back(t); r = panel(t); ok(r.count('Hearing called off') == 1 and b['nickname'] in r and a['nickname'] not in r, 'one meeting: the other one, called off now, is said, and only it', r[:300]); t.done('one meeting')
+
+@test
+def since_moved_then_called_off(p):
+    """a hearing moved and then called off is one called-off hearing, at the time it was last set for"""
+    day = lambda t, h: t.js("async x => window.__nextup.M.date((await import('/nextup/time.js')).toT(x))", h['scheduled_at'])
+    for across in (False, True):      # moved and called off within one visit, or with a visit beginning in between
+        tag = 'moved, then off' + (', over two visits' if across else ''); t = P(p, mine_quiet); b = t.x; come_back(t)
+        h = hearing(t.rec, b, days=4); h['notice_posted_at'] = after(seconds=-1); looks(t)
+        h['status'] = 'cancelled'; new = hearing(t.rec, b, days=5); new['notice_posted_at'] = after(seconds=1)
+        if across: come_back(t)
+        else: looks(t)
+        elsewhere_and_back(t); ok('Hearing moved' in news(t) and 'called off' not in news(t), f'{tag}: first it is moved', news(t))
+        new['status'] = 'cancelled'; looks(t); r = panel(t); ok(r.count('Hearing called off') == 1 and f'It was set for {day(t, new)}' in r and f'It was set for {day(t, h)}' not in r, f'{tag}: said once, for the new time', r[:300]); t.done(tag)
+
 def heard_setup(rec):
     quiet(rec); b = fresh(rec); lead(rec, b, rec.me['id'], by(rec, 'KV')['id']); h = hearing(rec, b, days=1, due=2 / 24); return b, h
 def said_at(t): return [x for x in t.rec.data['bill_messages'] if x['bill_id'] == t.x[0]['id'] and str(x['body']).startswith('At the hearing: ')]
@@ -369,7 +393,7 @@ def bill_page_order(p):
         pair, road, path = top(t, '.bp-pair'), top(t, '.bp-road'), top(t, '.pa-full'); ok(pair is None and path is not None and road is not None and path < road, f'bill {w}, no hearing: the line and the road, with no testimony block over them', [path, pair, road])
         t.js("() => window.__nextup.APP.go('bills')"); t.pg.wait_for_timeout(900); ok(t.pg.locator('#v-bills .pa-line').count() > 0, f'bill {w}: and the list of Bills says where each stands', t.text('#v-bills')[:200]); t.done(f'bill {w}')
 
-GROUPS = [['leads_together', 'lead_swapped', 'lead_save_fails'], ['lead_somebody_first', 'bill_handed_over', 'begun_is_mine', 'begun_undone'], ['begun_by_somebody_first', 'begun_at_the_same_moment', 'begin_fails', 'given_to_a_person'], ['with_who_holds_it', 'alerts_only_mine', 'note_with_a_teammate'], ['note_somebody_first', 'promised_day', 'promised_to_a_teammate'], ['note_box_after_an_answer', 'team_names_as_before', 'promise_not_kept', 'opens_without_the_whole_log'], ['let_go', 'admins_bill_taken', 'who_came_off'], ['sent_back_and_given', 'not_an_admin', 'sent_while_open'], ['since_second_visit', 'since_comes_with_the_page'], ['since_waits_on_the_phone', 'since_posted_and_called_off'], ['hearing_from_week', 'bill_page_order']]
+GROUPS = [['leads_together', 'lead_swapped', 'lead_save_fails'], ['lead_somebody_first', 'bill_handed_over', 'begun_is_mine', 'begun_undone'], ['begun_by_somebody_first', 'begun_at_the_same_moment', 'begin_fails', 'given_to_a_person'], ['with_who_holds_it', 'alerts_only_mine', 'note_with_a_teammate'], ['note_somebody_first', 'promised_day', 'promised_to_a_teammate'], ['note_box_after_an_answer', 'team_names_as_before', 'promise_not_kept', 'opens_without_the_whole_log'], ['let_go', 'admins_bill_taken', 'who_came_off'], ['sent_back_and_given', 'not_an_admin', 'sent_while_open'], ['since_second_visit', 'since_comes_with_the_page'], ['since_waits_on_the_phone', 'since_posted_and_called_off'], ['since_one_meeting_two_bills', 'since_moved_then_called_off'], ['hearing_from_week', 'bill_page_order']]
 if __name__ == '__main__':
     if '--groups' in sys.argv: print('\n'.join(','.join(g) for g in GROUPS)); assert sorted(sum(GROUPS, [])) == sorted(T), 'a test is in no group'; sys.exit(0)
     with sync_playwright() as p:
