@@ -348,7 +348,66 @@ def week1p(p):
     ok('cleared it' not in t and re.search(r'(is|are) past [A-Z]', t), 'week1p: what was cleared is named by its date', t[:600])
     ok(not errs, 'week1p: no script error', errs[:3]); b.close()
 
-T = {f.__name__: f for f in [counts, opens, done, real, empty, search, words, week1, week1h, week1p, week1r]}
+# The left margin of a laptop when everything is in it: messages, a teammate's late work, what was done, since your last visit, new bills, positions, somebody away. The page does not scroll there,
+# so whatever does not fit has to give way or be reached by scrolling the margin itself (R-440: "12 new bills to sort" lay under the edge of the window after one approval).
+SEEN = """() => { const s = document.querySelector('#v-next-up .side'), y = getComputedStyle(s).overflowY === 'auto'; if (y) s.scrollTop = 1e6;
+  const at = [...s.querySelectorAll('.foot button')].map(e => { const r = e.getBoundingClientRect(), q = document.elementFromPoint(r.left + 10, (r.top + r.bottom) / 2); return [e.innerText.slice(0, 24), Math.round(r.bottom), !!q && e.contains(q)]; }); if (y) s.scrollTop = 0;
+  const seen = q => [...s.querySelectorAll(q)].filter(e => e.offsetParent), tops = [...s.children].filter(e => e.offsetHeight && e.innerText.trim()).map(e => e.getBoundingClientRect());
+  return { at, scrolls: y, over: tops.some((r, i) => i && r.top < tops[i - 1].bottom - 1), wide: document.documentElement.scrollWidth - innerWidth, said: seen('.nx-msg').map(e => e.innerText.slice(0, 30)), late: seen('.nx-urgent').map(e => e.innerText).join(' ') }; }"""
+def margin(p):
+    b = p.chromium.launch()
+    for msgs in (0, 3):
+        for gone in (False, True):
+            pg, errs = practice(b, 'JS', 1280, 800)
+            for n, t in (('HB 1591', '@Kris ok to use last year’s points?'), ('HB 2300', '@Kris The Department of Health called about this one, please ring them back before the hearing on Wednesday.'), ('HB 1965', '@Kris Can you look at the numbers in the second paragraph before noon? The coalition wants to share them.'))[:msgs]:
+                pg.evaluate("async ([n, t]) => { const D = await import('/staff6/data.js'), K = await import('/nextup/keep.js'); await (D.DB || D).sendMessage(window.__nextup.M.bill(n).id, t); K.saveStore(); }", [n, t])
+            if gone: pg.evaluate("async () => { const W = await import('/nextup/away.js'), K = await import('/nextup/keep.js'), M = window.__nextup.M, T = await import('/nextup/time.js'); (K.store.away ||= {})[M.idOf('Kevin')] = { until: T.ymd(M.now() + 72), to: M.idOf('Kris'), by: M.idOf('Kevin'), at: M.now() }; K.saveStore(); }")
+            pg.goto(f'{BASE}/nextup.html?demo=1&as=KR'); pg.wait_for_function(READY, timeout=20000); pg.wait_for_timeout(500); tag = f"margin, {msgs} messages{', Kevin away' if gone else ''}"
+            if gone: ok('Kevin is away' in pg.inner_text('#v-next-up .side'), f'{tag}: the notice is there', pg.inner_text('#v-next-up .side')[:300])
+            for done in (0, 1, 2):
+                if done:
+                    j = pg.evaluate("() => { const j = window.__nextup.M.nextUp().find(j => j.kind === 'approve'); return j && j.id; }")
+                    if not j: break
+                    pg.evaluate("i => window.__nextup.APP.go('next-up', i)", j); pg.wait_for_timeout(500); pg.locator('#v-next-up button:has-text("Approve")').first.click(); pg.wait_for_timeout(2500); pg.locator('#v-next-up button[data-do=nx-next]').click(); pg.wait_for_timeout(900)
+                for w, h in ((1280, 800), (1366, 768), (1280, 720)):
+                    pg.set_viewport_size({'width': w, 'height': h}); pg.wait_for_timeout(450); r = pg.evaluate(SEEN); what = f'{tag}, {done} done, {w}x{h}'
+                    ok(len(r['at']) >= 3 and all(x[2] for x in r['at']), f'{what}: every line at the foot can be pressed', r); ok(not r['over'] and r['wide'] <= 0, f'{what}: nothing lies over anything, nor off to the side', r); ok('left' in r['late'] or 'until' in r['late'], f'{what}: whose time runs out is said', r['late'])
+                    if msgs: ok(r['said'] and 'wrote to you' in r['said'][0], f'{what}: a message is spelled out', r['said'])
+                    if not gone and h >= 768: ok(not r['scrolls'], f'{what}: it fits without scrolling', r)
+                pg.set_viewport_size({'width': 1280, 'height': 800}); pg.wait_for_timeout(300)
+                if SHOTS: pg.screenshot(path=f'{SHOTS}/margin-{msgs}-{int(gone)}-{done}.png')
+            ok(not errs, f'{tag}: no script error', errs[:3]); pg.context.close()
+    b.close()
+
+# What the last review of somebody's first week found (R-440): the buttons to choose our side once and not twice, a promised vote called a vote, Neutral is a position, and all of the summary on the phone.
+def week1s(p):
+    FEB, MAR = datetime.datetime(2026, 1, 29, 19, 0), datetime.datetime(2026, 3, 2, 19, 0)
+    LONG = 'Requires all public schools to offer free breakfast and lunch to every enrolled student, sets up a special fund to pay for the meals, directs the department to report each year on how many students eat, and appropriates funds for two years.'
+    def setup(rec, on):
+        me, kv = rec.me['id'], next(a for a in rec.data['advocates'] if a['initials'] == 'KV')['id']; k = dict(referrals=['HLT'], committee='HLT', stage='first_decking', last_action='Referred', stage_override=None)
+        l = [bill(rec, 0, **{**k, 'position': None}), bill(rec, 1, **{**k, 'position': 'neutral', 'talking_points': ['One point']}), bill(rec, 2, **{**k, 'public_summary': LONG, 'talking_points': ['One point']}), bill(rec, 3, **k), bill(rec, 4, **{**k, 'position': 'neutral'})]
+        rec.data['bill_assignments'][:] = [{'bill_id': x['id'], 'advocate_id': kv if i == 0 else me} for i, x in enumerate(l)]; rec.data['hearings'][:] = []; rec.data.setdefault('testimony_drafts', [])[:] = []; rec.data.setdefault('legislator_notes', [])[:] = []
+        for b in rec.data['bills']:
+            if b not in l: b['tracked'] = False
+        for x in (l[1], l[2], l[4]):
+            hearing(rec, x, on, 2); rec.data['testimony_drafts'].append({'id': str(uuid.uuid4()), 'bill_id': x['id'], 'hearing_id': rec.data['hearings'][-1]['id'], 'committee': 'HLT', 'status': 'draft', 'doc_url': 'https://docs.google.com/document/d/x/edit', 'created_at': ISO(on), 'updated_at': ISO(on), 'submitted_at': None, 'review_note': None})
+        hearing(rec, l[3], on, -3); chair = next(m['legislator_id'] for m in rec.data['committee_members'] if m['committee'] == 'HLT' and m['role'] == 'chair')
+        rec.data['legislator_notes'].append({'id': str(uuid.uuid4()), 'bill_id': l[3]['id'], 'legislator_id': chair, 'advocate_id': me, 'body': 'x', 'answer': 'will_schedule', 'committee': 'HLT', 'promised_on': ISO(on + datetime.timedelta(days=5))[:10], 'created_at': ISO(on), 'met_on': None, 'talked_with': [], 'issue_id': None, 'edited_at': None})
+        return [num(x) for x in l]
+    for w, h in ((390, 844), (1280, 800)):
+        b, pg, rec, (side, neutral, long, heard, bare), errs = live(p, lambda rec: setup(rec, MAR), MAR, w, h); text = lambda sel: ' '.join(pg.inner_text(sel).split())
+        def leaf(n): pg.evaluate("n => { const A = window.__nextup.APP; A.close(true); A.leaf('bill', n); }", n); pg.wait_for_timeout(700)
+        def write(n): pg.evaluate("n => { const A = window.__nextup.APP, j = window.__nextup.M.jobsFor(n).find(j => j.kind === 'write' && !j.done); A.close(true); A.verbs.job(j.id); }", n); pg.wait_for_timeout(900)
+        leaf(side); n = pg.locator('#leaf [data-do=position]:visible').count(); ok(n == 6 and 'Kevin' in text('#leaf'), f'week1s {w}: six buttons to choose our side, once, for somebody who does not have the job', n)
+        leaf(heard); t = text('#leaf'); ok('Vote promised for' in t and 'Hearing promised' not in t, f'week1s {w}: after its hearing, what the chair promised is a vote', t[:500])
+        write(neutral); ok(pg.locator('#v-next-up .job.open .nx-about button:visible').count() == 1, f'week1s {w}: Neutral is a position, so its talking points are one press away', text('#v-next-up .job.open')[:300])
+        write(bare); ok(not pg.locator('#v-next-up .job.open .nx-about button:visible').count(), f'week1s {w}: with none written, Neutral has no link that opens nothing')
+        write(long); r = pg.evaluate("() => { const o = document.querySelector('#v-next-up .job.open'), a = o.querySelector('.nx-about p'), k = o.querySelector('.k-about'); return { whole: a.scrollHeight <= a.clientHeight + 2, facts: !!k && getComputedStyle(k).display !== 'none' && k.scrollHeight <= k.clientHeight + 2 }; }")
+        ok(r['whole'] or r['facts'], f'week1s {w}: all of what the bill does can be read there', r)
+        if SHOTS: pg.screenshot(path=f'{SHOTS}/week1s-{w}.png', full_page=True)
+        ok(not errs, f'week1s {w}: no script error', errs[:3]); b.close()
+
+T = {f.__name__: f for f in [counts, opens, done, real, empty, search, words, week1, week1h, week1p, week1r, week1s, margin]}
 if __name__ == '__main__':
     with sync_playwright() as p:
         for k, f in T.items():

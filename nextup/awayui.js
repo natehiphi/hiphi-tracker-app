@@ -217,7 +217,7 @@ export function notes(short) {
     const got = news.filter(x => x.n), rest = news.filter(x => !x.n), all = [...new Set(got.flatMap(x => theirsNow(x.p)))], until = [...new Set(news.map(x => x.r.until))];
     // Back on different days: names only. With a day each, the notice ran past the bottom of a laptop's margin, and each job says its own day when it is opened.
     const away = `${M.list(news.map(x => name(x.p)))} ${news.length > 1 ? 'are' : 'is'} away${until.length === 1 ? ` until ${dayName(until[0])}` : ''}.`;
-    const but = rest.some(x => ['can_approve', 'is_admin'].some(k => S.advocates.find(a => a.id === x.p)?.[k] && !S.me[k])) ? ', except approvals' : '';
+    const but = rest.some(x => { const a = S.advocates.find(a => a.id === x.p) || {}; return ['can_approve', 'is_admin'].some(k => a[k] && !S.me[k]) || (a.is_reviewer && !['can_approve', 'is_admin', 'is_reviewer'].some(k => S.me[k])); }) ? ', except approvals' : '';
     const comes = [got.length ? `You have ${tally(all)} of theirs now.` : '', rest.length ? `What comes up for ${news.length > 1 ? M.list(rest.map(x => name(x.p))) : 'them'} comes to you${but}.` : ''].filter(Boolean).join(' ');
     out.push(short ? card(away, comes) : `<div class="nx-awaynote"><div class="nx-awaysaid"><p><b>${esc(away)}</b> ${esc(comes)}</p>${hearingsNote(news.map(x => ({ p: x.p, until: x.r.until })))}</div><button type="button" class="btn small second" ${does('away-saw', news.map(x => x.p).join())}>OK</button></div>`);
   }

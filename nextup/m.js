@@ -28,11 +28,11 @@ export const any = l => { if (l.length < 3) return list(l, 'or'); const s = l.sl
 let S = { bills: [], jobs: [], hearings: [], notes: [], stances: {}, messages: [], gates: [], byKey: new Map(), byId: new Map() }, log = [], seq = 0, busy = 0, late = false;
 const listeners = [], tell = why => listeners.forEach(f => f(why));
 /** refresh(): worked out again from the rows as they are now, and drawn. While somebody's own change is being saved it waits for it. */
-export const refresh = why => { if (busy) { late = true; return; } time.dawn(); S = build(); tell(why); };
+export const refresh = why => { if (busy) { late = true; return; } time.dawn(); S = build(); unreadNow = null; tell(why); };
 /** hold(fn): runs a change that takes a moment; what others did meanwhile is drawn after it */
 export const hold = async fn => { busy++; late = false; try { return await fn(); } finally { busy--; } };
 /** commit(e): a change that was saved is written down for Undo, and everything is worked out again */
-export const commit = e => { if (e && !log.includes(e)) { e.n = ++seq; e.who = me(); e.at = now(); log.push(e); } time.dawn(); S = build(); tell('own'); return e; };
+export const commit = e => { if (e && !log.includes(e)) { e.n = ++seq; e.who = me(); e.at = now(); log.push(e); } time.dawn(); S = build(); unreadNow = null; tell('own'); return e; };
 export const forget = e => { log = log.filter(x => x !== e); };
 export const saving = () => busy > 0;
 /** Undo is offered while the tracker can really take it back, and nothing newer was done to the same thing. */
@@ -181,7 +181,7 @@ export const wordOf = (b, id) => (b.ask?.each[String(id)] || {}).word || '', tol
 /** one chair of two has answered, or they answered differently: then each is named */
 export const differ = b => { const w = chairsOf(b).map(id => wordOf(b, id)); return w.length > 1 && w.some(told) && new Set(w.map(x => told(x) ? x : '')).size > 1; };
 export const eachSays = b => list(chairsOf(b).map(id => { const l = legislator(id), w = wordOf(b, id); return l && `${l.name} ${w === 'said_no' ? 'said no' : w === 'will_schedule' ? `promised a ${b.heard ? 'vote' : 'hearing'}` : 'has not answered'}`; }).filter(Boolean));
-export const answer = n => { const b = row(n), h = hearingsOf(b.number)[0]; return { where: stillSays(b) || (b.stage === 'final' ? 'House and Senate are agreeing on one version' : b.stage === 'floor' ? `Waiting for the vote of the full ${b.chamber}` : place(b)), next: h ? `${when(h.at)}, ${roomSay(h)}` : null, moved: movedFrom(h), lost: lostSays(b.number), heard: !h && b.heard ? `Heard ${date(b.heard.at)}, no vote recorded` : '', needs: !h && b.needs ? date(b.needs) : null, stopped: b.stage === 'stopped', promised: !h && b.promised ? `Hearing ${b.promised !== true && dayOf(time.toT(b.promised)) < dayOf(now()) ? 'was ' : ''}promised${b.promised !== true ? ` for ${date(time.toT(b.promised))}` : ''}` : '', refused: !h && b.refused ? `${list(b.ask.no.map(id => legislator(id)?.name).filter(Boolean)) || 'The chair'} said no to a ${b.heard ? 'vote' : 'hearing'}` : '' }; };
+export const answer = n => { const b = row(n), h = hearingsOf(b.number)[0]; return { where: stillSays(b) || (b.stage === 'final' ? 'House and Senate are agreeing on one version' : b.stage === 'floor' ? `Waiting for the vote of the full ${b.chamber}` : place(b)), next: h ? `${when(h.at)}, ${roomSay(h)}` : null, moved: movedFrom(h), lost: lostSays(b.number), heard: !h && b.heard ? `Heard ${date(b.heard.at)}, no vote recorded` : '', needs: !h && b.needs ? date(b.needs) : null, stopped: b.stage === 'stopped', promised: !h && b.promised ? `${b.heard ? 'Vote' : 'Hearing'} ${b.promised !== true && dayOf(time.toT(b.promised)) < dayOf(now()) ? 'was ' : ''}promised${b.promised !== true ? ` for ${date(time.toT(b.promised))}` : ''}` : '', refused: !h && b.refused ? `${list(b.ask.no.map(id => legislator(id)?.name).filter(Boolean)) || 'The chair'} said no to a ${b.heard ? 'vote' : 'hearing'}` : '' }; };
 export const journey = b => { const other = b.own === 'House' ? 'Senate' : 'House', i0 = b.stage === 'law' ? 4 : b.stage === 'governor' ? 3 : b.stage === 'final' ? 2 : b.chamber === b.own ? 0 : 1; return [b.own, other, 'Final vote', 'Governor'].map((name, i) => ({ name, state: i < i0 ? 'done' : i === i0 ? (b.stage === 'stopped' ? 'stopped' : 'now') : 'ahead' })); };
 
 // ---------- where every bill stands against the deadlines ----------
@@ -506,7 +506,10 @@ export const offSays = t => { const hol = n => holidayOf(time.ymd(time.T(n, 12))
 // ---------- what the team tells one another about a bill ----------
 export const talk = n => S.messages.filter(t => t.bill === n).sort((a, b) => a.at - b.at || a.n - b.n);
 // One rule for the number at the top and the lines on Next Up (R-440). Only the last 7 days, so that old notes are not all news on the first day; after your own last look at the bill's messages; not answered; not a request that has been done.
-export const unread = () => S.messages.filter(t => t.who !== me() && now() - t.at < 7 * 24 && !((DEMO && store.read[`chat-${t.billId}`]?.[meId()] || db.chatSeen?.[t.billId]) >= t.raw.created_at) && !S.messages.some(x => x.bill === t.bill && x.who === me() && x.at > t.at) && forMe(t) && !became(t)).sort((a, b) => b.at - a.at);
+// Worked out once for each drawing: it is asked for several times in a row, and with a busy week's messages that was most of the time a drawing took (R-440).
+let unreadNow = null;
+export const unread = () => unreadNow || (queueMicrotask(() => { unreadNow = null; }), unreadNow = readUnread());
+const readUnread = () => S.messages.filter(t => t.who !== me() && now() - t.at < 7 * 24 && !((DEMO && store.read[`chat-${t.billId}`]?.[meId()] || db.chatSeen?.[t.billId]) >= t.raw.created_at) && !S.messages.some(x => x.bill === t.bill && x.who === me() && x.at > t.at) && forMe(t) && !became(t)).sort((a, b) => b.at - a.at);
 export { forMe };
 /** A nudge asks for one thing, or for the same person's few (act.js nudgeSays). Once all of it is done, by anybody: what became of it, "You approved it, 12:11 PM". '' until then, and for every other message. */
 export function became(t) {

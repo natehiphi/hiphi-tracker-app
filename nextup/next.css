@@ -163,8 +163,8 @@
 .nx-mail{display:grid;gap:2px;margin-bottom:var(--s3)}.nx-mail:empty{display:none}
 .nx-msg{text-align:left;padding:6px 0;font-size:var(--t1);line-height:19px;min-width:0;border-radius:var(--s1)}.nx-msg>span{display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
 .nx-msg:hover>span{text-decoration:underline;text-underline-offset:4px}
-@media (min-width:1000px){.nx-count:empty~.nx-mail{padding-top:38px}.side.nx-crowded .nx-count{padding:20px 0 var(--s2)}.side.nx-crowded .nx-count b{display:inline;font-size:var(--t5);margin:0 6px 0 0}.side.nx-crowded .nx-mail{margin-bottom:var(--s1)}.side.nx-crowded .foot button{padding-block:4px;line-height:20px}}
-@media (max-width:999px){& .nx-mail{order:0;flex:none;margin:0 0 10px;padding:0 20px}& .nx-msg{min-height:44px;font-size:var(--t2);line-height:21px}& .nx-msg>span{-webkit-line-clamp:2}}
+@media (min-width:1000px){.nx-count:empty~.nx-mail{padding-top:38px}.side.nx-crowded .nx-count{padding:20px 0 var(--s2)}.side.nx-crowded .nx-count b{display:inline;font-size:var(--t5);margin:0 6px 0 0}.side.nx-crowded .nx-mail{margin-bottom:var(--s1)}.side.nx-crowded .foot button{padding-block:4px;line-height:20px}.side.nx-brief .nx-urgent :is(.nx-what,.nx-more-late){display:none}.side.nx-crowded .past svg{display:none}.side.nx-crowded .past svg+b{margin-top:0}.side.nx-crowded .past .in{padding-block:10px 8px}.side.nx-over{overflow:hidden auto;overscroll-behavior:contain;scrollbar-width:thin;margin-left:-32px;padding-left:32px}}
+@media (max-width:999px){& .nx-mail{order:0;flex:none;margin:0 0 10px;padding:0 20px}& .nx-msg{min-height:44px;font-size:var(--t2);line-height:21px}& .nx-msg>span{-webkit-line-clamp:2}.side.nx-crowded .nx-mail{grid-template-columns:minmax(0,1fr) auto;column-gap:14px}.side.nx-crowded .nx-msg-more{align-self:center;white-space:nowrap;font-weight:650}.side.nx-brief .nx-count{display:none}}
 
 /* a teammate whose time runs out today */
 .nx-loud:not(:empty){margin-bottom:var(--s2)}
@@ -263,7 +263,7 @@
 .nx-state{display:block;font-size:var(--t1);opacity:.85}
 .nx-about p{margin-top:var(--s2);font-size:var(--t2);line-height:1.35;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
 .nx-about button{display:block;min-height:32px;text-decoration:underline;font-size:var(--t2)}
-.job.open:has(.nx-about p) .k-about{display:none}
+@media (min-width:1000px){.job.open:has(.nx-about p) .k-about{display:none}}      /* on the phone the line under the name is cut to two, so the facts keep all of it */
 /* On a laptop the head is a fixed height and what stands under it was printed over these lines, the link with it: here the head takes the room it needs, the link beside the words to keep that small. */
 @media (min-width:1000px){
   #v-next-up .open:has(.nx-about)>.in{grid-template-rows:minmax(var(--head),max-content) minmax(0,1fr)}

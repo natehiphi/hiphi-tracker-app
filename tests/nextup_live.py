@@ -582,6 +582,42 @@ def nudge_as_written(p):
     t.done('nudge as written')
 
 @test
+def first_button_in_sight(p):
+    """a phone with three messages above the work: the open job's first button is in the first screen, above the menu; the first message is spelled out and the others are counted (R-440)"""
+    for kind, ini, st, extra in (('write', 'KV', 'draft', {}), ('approve', 'KR', 'review', {'submitted_by': 'KV', 'submitted_at': -4}), ('fix', 'KV', 'draft', {'submitted_by': 'KV', 'submitted_at': -6, 'review_note': 'Say what it costs.'})):
+        def setup(rec):
+            quiet(rec); rec.data['bill_assignments'][:] = []; rec.data['bill_messages'] = []; rec.data['bill_message_reads'] = []; l = [fresh(rec, i) for i in range(4)]; lead(rec, l[0], by(rec, 'KV')['id']); me = rec.me['full_name'].split()[0]
+            draft(rec, l[0], hearing(rec, l[0], days=30 / 24), st, **{k: by(rec, v)['id'] if k.endswith('_by') else after(hours=v) if k.endswith('_at') else v for k, v in extra.items()})
+            for i, (b, who) in enumerate(zip(l[1:], ('RK', 'SY', 'JM'))): say(rec, b, who, f'@{me} the chair wants a shorter version of the second page, and could you say what the program costs the state each year, please?', hours=-1 - i)
+        for h in (664, 844):
+            t = Page(p, 390, h, setup=setup, email='kevin@example.com' if ini == 'KV' else 'kris@example.com', march=True); tag = f'phone {h}, {kind}'
+            r = t.pg.evaluate("""() => { const b = [...document.querySelectorAll('#v-next-up .job.open .acts .btn')].find(e => e.offsetParent), n = document.querySelector('nav').getBoundingClientRect(), m = [...document.querySelectorAll('#v-next-up .nx-msg')].filter(e => e.offsetParent), q = b && b.getBoundingClientRect(); return { button: b && [b.innerText.trim(), Math.round(q.top), Math.round(q.bottom)], menu: Math.round(n.top), said: m.map(e => e.innerText.trim().slice(0, 60)), tall: m.map(e => Math.round(e.getBoundingClientRect().height)), wide: document.documentElement.scrollWidth - innerWidth }; }""")
+            ok(r['button'] and r['button'][2] <= r['menu'], f'{tag}: the first button is above the menu', r); ok('wrote to you about' in r['said'][0] and (len(r['said']) >= 3 or r['said'][1] == 'and 2 more'), f'{tag}: the first message is spelled out, the others are there or counted', r['said']); ok(min(r['tall']) >= 44, f'{tag}: every line is tall enough for a finger', r['tall']); ok(r['wide'] <= 0, f'{tag}: nothing off to the side', r['wide'])
+            if len(r['said']) == 2: t.pg.locator('#v-next-up .nx-msg-more').click(); t.pg.wait_for_timeout(900); ok('Saya' in t.text('#leaf') or 'James' in t.text('#leaf'), f'{tag}: "and 2 more" opens one that is not spelled out', t.text('#leaf')[:200])
+            t.shot(f'phone-first-{kind}-{h}'); t.done(tag)
+
+@test
+def refused_and_typed_on(p):
+    """a nudge that is refused still knows whom you chose; words typed on in a talk note while it is saved stay in the box (R-440)"""
+    def setup(rec):
+        quiet(rec); rec.data['bill_assignments'][:] = []; rec.data['bill_messages'] = []; rec.data['bill_message_reads'] = []; kv = by(rec, 'KV')['id']; b = fresh(rec); lead(rec, b, kv); draft(rec, b, hearing(rec, b, days=30 / 24), 'review', submitted_by=kv, submitted_at=after(hours=-4)); return b
+    t = Page(p, 1280, 800, setup=setup, email='kevin@example.com', march=True); b = t.x; mode = ['fail']; held = []
+    def on(r):
+        if r.request.method in ('GET', 'OPTIONS', 'HEAD') or mode[0] == 'ok': return r.fallback()
+        if mode[0] == 'hold': return held.append(r)
+        return r.fulfill(status=500, content_type='application/json', headers=fake_supa.CORS, body='{"message":"no answer"}')
+    for x in ('bill_messages', 'legislator_notes'): t.pg.route(f'**/rest/v1/{x}*', on)
+    t.press('#v-next-up .open [data-do=nx-nudge]', 600); t.pg.locator('[data-nudgeto]').select_option(label='Jess'); t.pg.wait_for_timeout(500); t.press('#v-next-up [data-do=nudge1]', 1500)
+    ok('Send to Jess' in t.text('#v-next-up .nx-words') and '@Jess' in t.text('#v-next-up .nx-words'), 'refused nudge: whom you chose is still chosen', t.text('#v-next-up .open .acts')); mode[0] = 'ok'; t.press('#v-next-up [data-do=nudge1]', 1500)
+    w = [m['body'] for m in t.rec.data['bill_messages'] if m['advocate_id'] == t.rec.me['id']]; ok(len(w) == 1 and w[0].startswith('@Jess'), 'refused nudge: the second press sends it once, to them', w)
+    t.pg.evaluate("n => window.__nextup.APP.leaf('bill', n)", key(b)); t.pg.wait_for_timeout(900); box = '#leaf textarea[data-draft^="talk:"]'; t.pg.locator(box).first.fill('She said it goes in early April'); t.pg.locator('#leaf select[data-draft$=":leg"]').first.select_option(index=3); t.pg.wait_for_timeout(400)
+    mode[0] = 'hold'; t.press('#leaf [data-do=talk]', 500); t.pg.locator(box).first.evaluate('e => { e.focus(); e.setSelectionRange(e.value.length, e.value.length); }'); t.pg.keyboard.type(' or May'); mode[0] = 'ok'; [r.fallback() for r in held]; held.clear(); t.pg.wait_for_timeout(1600)
+    w = [x.get('body') for x in t.rec.data['legislator_notes'][-1:]]; ok(w == ['She said it goes in early April'], 'typed on: what was there at the press is saved', w); ok(t.pg.locator(box).first.input_value().strip() == 'or May', 'typed on: the rest stays in the box', t.pg.locator(box).first.input_value())
+    t.pg.locator(box).first.fill('second note'); t.pg.locator('#leaf select[data-draft$=":leg"]').first.select_option(index=3); t.pg.wait_for_timeout(400); mode[0] = 'hold'; t.press('#leaf [data-do=talk]', 500); t.pg.locator(box).first.evaluate('e => { e.focus(); e.setSelectionRange(0, 0); }'); t.pg.keyboard.type('Also: '); mode[0] = 'ok'; [r.fallback() for r in held]; t.pg.wait_for_timeout(1600)
+    ok(t.pg.locator(box).first.input_value().startswith('Also:'), 'typed on in front of it: nothing typed is lost', t.pg.locator(box).first.input_value())
+    t.done('refused and typed on', allow=('500', 'no answer'))
+
+@test
 def ask_for_hearings(p):
     """two bills of one chair in one email: written down once, on both, and taken back from both"""
     t = Page(p, march=True); t.shot('march'); print('   ', t.text()[:300]); js = t.pg.evaluate("() => { const M = window.__nextup.M; return M.state().jobs.filter(j => j.kind === 'ask' && !j.done && M.has(j)).map(j => [j.id, j.bill, M.alsoAsk(j).map(x => x.id)]); }")
@@ -1212,7 +1248,7 @@ def after_a_week_out(p):
         else: ok(len(l) == 2 and 'lets people' in s and 'requires a study' in s, 'email: two descriptions, a line each', s)
         t.done(f'email {tag}')
 
-GROUPS = [['own_sent', 'own_read', 'message_lines', 'not_yours', 'nudge_done', 'nudge_as_written'], ['early_undo', 'late_and_waiting'], ['newest_first', 'hawaii_in_a_point'], ['saved_while_reading'], ['save_hangs', 'last_years_chair'], ['ask_given_meanwhile', 'hearings_as_they_come'], ['opening_week', 'new_chairs', 'not_filed_after_all', 'which_chair_said_no'], ['for_a_teammate'], ['past_week'], ['a_point_of_the_bill', 'your_own_letter'], ['nobody_writes', 'phone_in_sight'], ['this_choice_only', 'only_what_was_mailed'], ['refusal_says_why', 'take_it_back', 'back_from_second', 'plain_sign_in', 'given_and_back', 'nudge_shows_its_words', 'who_said_who_filed', 'this_session_only', 'reload_while_waiting'], ['off_season', 'file_it', 'write_and_send', 'fix_again', 'sort_new_bills'], ['sittings_and_who_goes'], ['one_bill_off_the_sitting', 'moved_from_another_day', 'who_goes_not_read'], ['where_you_go_is_off_or_moved', 'long_day_and_the_joined_card'], ['approve', 'other_side', 'who_is_going', 'approve_yes', 'choose_position', 'alerts', 'talking_point'], ['take_a_lead', 'note_and_message', 'somebody_was_first', 'answer_lost', 'save_fails', 'offline'], ['december_wide', 'signed_out'], ['undo_leaves_theirs', 'undo_leaves_the_lead', 'points_together'], ['cannot_read', 'cannot_read_phone', 'alerts_off', 'not_filed_line'], ['march_wide'], ['march_phone'], ['december_phone', 'sort_is_quiet_when_over'], ['january_wide', 'ask_for_hearings', 'tell_the_team', 'follow_and_stand'], ['what_is_still_yours', 'after_the_join', 'after_a_week_out'], ['late_second_press', 'choice_pressed_twice', 'next_pressed_twice', 'own_letter_pressed_twice']]   # to run side by side
+GROUPS = [['own_sent', 'own_read', 'message_lines', 'not_yours', 'nudge_done', 'nudge_as_written'], ['first_button_in_sight', 'refused_and_typed_on'], ['early_undo', 'late_and_waiting'], ['newest_first', 'hawaii_in_a_point'], ['saved_while_reading'], ['save_hangs', 'last_years_chair'], ['ask_given_meanwhile', 'hearings_as_they_come'], ['opening_week', 'new_chairs', 'not_filed_after_all', 'which_chair_said_no'], ['for_a_teammate'], ['past_week'], ['a_point_of_the_bill', 'your_own_letter'], ['nobody_writes', 'phone_in_sight'], ['this_choice_only', 'only_what_was_mailed'], ['refusal_says_why', 'take_it_back', 'back_from_second', 'plain_sign_in', 'given_and_back', 'nudge_shows_its_words', 'who_said_who_filed', 'this_session_only', 'reload_while_waiting'], ['off_season', 'file_it', 'write_and_send', 'fix_again', 'sort_new_bills'], ['sittings_and_who_goes'], ['one_bill_off_the_sitting', 'moved_from_another_day', 'who_goes_not_read'], ['where_you_go_is_off_or_moved', 'long_day_and_the_joined_card'], ['approve', 'other_side', 'who_is_going', 'approve_yes', 'choose_position', 'alerts', 'talking_point'], ['take_a_lead', 'note_and_message', 'somebody_was_first', 'answer_lost', 'save_fails', 'offline'], ['december_wide', 'signed_out'], ['undo_leaves_theirs', 'undo_leaves_the_lead', 'points_together'], ['cannot_read', 'cannot_read_phone', 'alerts_off', 'not_filed_line'], ['march_wide'], ['march_phone'], ['december_phone', 'sort_is_quiet_when_over'], ['january_wide', 'ask_for_hearings', 'tell_the_team', 'follow_and_stand'], ['what_is_still_yours', 'after_the_join', 'after_a_week_out'], ['late_second_press', 'choice_pressed_twice', 'next_pressed_twice', 'own_letter_pressed_twice']]   # to run side by side
 if __name__ == '__main__':
     if '--groups' in sys.argv: print('\n'.join(','.join(g) for g in GROUPS)); assert sorted(sum(GROUPS, [])) == sorted(T), 'a test is in no group'; sys.exit(0)
     with sync_playwright() as p:

@@ -306,7 +306,7 @@ jobs:
         run: python3 tests/nextup_live.py http://127.0.0.1:8833 --only=december_wide,december_phone,march_wide,march_phone,january_wide,ask_for_hearings,ask_given_meanwhile,tell_the_team,follow_and_stand,cannot_read,cannot_read_phone,alerts_off,not_filed_line,phone_in_sight,for_a_teammate,past_week,a_point_of_the_bill,your_own_letter,early_undo,late_and_waiting,saved_while_reading
       - name: "Next Up: the real path against the fake database, messages for you, hearings and who goes (R-440)"
         if: ${{ !cancelled() && matrix.shard == 1 }}
-        run: python3 tests/nextup_live.py http://127.0.0.1:8833 --only=own_sent,own_read,message_lines,not_yours,nudge_done,nudge_as_written,sittings_and_who_goes,where_you_go_is_off_or_moved,one_bill_off_the_sitting,moved_from_another_day,who_goes_not_read,long_day_and_the_joined_card,what_is_still_yours,after_the_join,after_a_week_out
+        run: python3 tests/nextup_live.py http://127.0.0.1:8833 --only=own_sent,own_read,message_lines,not_yours,nudge_done,nudge_as_written,first_button_in_sight,refused_and_typed_on,sittings_and_who_goes,where_you_go_is_off_or_moved,one_bill_off_the_sitting,moved_from_another_day,who_goes_not_read,long_day_and_the_joined_card,what_is_still_yours,after_the_join,after_a_week_out
       - name: "Next Up: since your last visit (R-438, R-440)"
         if: ${{ !cancelled() && matrix.shard == 2 }}
         run: python3 tests/nextup_since.py http://127.0.0.1:8833
