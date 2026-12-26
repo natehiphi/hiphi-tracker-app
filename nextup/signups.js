@@ -50,9 +50,13 @@ const metAs = met => met ? { met, other: '' } : { met: titles().length ? '' : '*
 const metOf = v => (v.met === '*' || !v.met && !titles().length ? v.other : v.met).trim().slice(0, 120);
 /** "Somewhere else" chosen, and the box left empty. With nothing picked there is only the box, and it may stay empty: where you met is never a must */
 const noPlace = v => v.met === '*' && !v.other.trim() && titles().length ? { field: 'other', text: 'Say where you met, or choose another answer.' } : null;
+/** the event that stood in "To what?" when the form was opened, and the day it had then: when several people are asked to one event nobody touches that choice, and it is what they heard. Not among the typed words, which
+ *  signing out asks about */
+const begun = f => { const o = mine().signBegun?.[f.id]; return o && coming().some(d => d.id === idNow(o.to)) ? o : null; };
+const letGo = f => { typed(key(f), ''); if (mine().signBegun) delete mine().signBegun[f.id]; saveMine(); };
 const draft = f => {
   if (f.kind === 'many') return { ...metAs(''), rows: sheetRows(5), ...kept(f) };
-  if (f.kind === 'invite') return { to: firstTo(), other: '', ...kept(f) };
+  if (f.kind === 'invite') return { to: firstTo(), other: '', ...begun(f), ...kept(f) };
   const r = f.id && rows.find(x => x.id === f.id);
   return { name: '', phone: '', email: '', zip: '', call: false, text: false, mail: false, note: '', welcomed_on: '', invited_on: '', invited_to: '', came_on: '', ...metAs(''),
     ...r ? { name: r.name, phone: shownPhone(r.phone), email: r.email, zip: r.zip, call: r.ok_call, text: r.ok_text, mail: r.ok_email, note: r.note, welcomed_on: r.welcomed_on, invited_on: r.invited_on, invited_to: r.invited_to, tied: idNow(r.invited_id), came_on: r.came_on, ...metAs(r.met) } : {}, ...kept(f) };
@@ -206,16 +210,16 @@ const enter = s => { const el = find('.pls-form'); if (!el) return; const whom =
 const show = () => page.show();
 /** what stands in the form now, as it is kept */
 function read(f) {
-  const v = draft(f), el = find('.pls-form'), to = f.kind === 'invite' ? idNow(v.to) : ''; if (!el) return v;
+  const v = draft(f), el = find('.pls-form'), k = f.kind === 'invite' ? 'to' : 'tied', was = idNow(v[k]); if (!el) return v;
   el.querySelectorAll('[data-k]').forEach(x => { const at = x.dataset.i === undefined ? v : v.rows[x.dataset.i]; if (at) at[x.dataset.k] = x.type === 'checkbox' ? x.checked : x.value; });
-  if (f.kind === 'invite' && v.to !== to) v.day = eventAt(v.to)?.on || '';      // the day it was on when it was chosen: that is what the person heard, whatever becomes of it before this is saved
+  if (f.kind !== 'many' && idNow(v[k]) !== was) v.day = eventAt(v[k])?.on || '';      // the day it was on when it was chosen: that is what the person heard, whatever becomes of it before this is saved
   return v;
 }
 function fail(f, v, e) { APP.verbs.hush(); keepAs(f, v); err = e; dup = null; show(); const x = find(`#pls-${e.field}`); x?.focus(); atEnd(); x?.scrollIntoView({ block: 'nearest' }); }
 /** the caret after what is typed in the box that is wrong: that is where the missing digits go, and it stood in front of them */
 function atEnd() { const x = document.activeElement; try { x.setSelectionRange(x.value.length, x.value.length); } catch { if (x?.type === 'email') { const v = x.value; x.value = ''; x.value = v; } } }      // an email box takes no caret, but it goes to the end of what is written into it
 /** the form is done with: what was typed is let go */
-const done = f => { typed(key(f), ''); setForm(null); gen++; savedAt = performance.now(); };
+const done = f => { letGo(f); setForm(null); gen++; savedAt = performance.now(); };
 /** an empty form for the next one, met at the same place */
 // Nothing is filled in for the next person, the place included: it was read as an answer that nobody had given (25 December). It is one press away.
 const stayFor = v => setForm({ kind: 'one', id: null, ...metOf(v) ? { last: metOf(v) } : {} });
@@ -229,8 +233,8 @@ function saveOne(f, more, as) {
   let who = r, say;
   if (r) {
     const days = Object.fromEntries(STEPS.filter(([k]) => r[k]).map(([k]) => [k, v[k] || '']));
-    const to = v.invited_to.trim().slice(0, 200), is = !r.came_on && eventOf(r), e = is && idNow(v.tied) !== is.id && alive(eventAt(v.tied));      // another event is chosen on the card, or their own words are changed
-    save(r, { ...p, ...days, note: v.note.trim().slice(0, 200), ...days.invited_on === '' ? NOT_INVITED : e ? tiedTo(e) : !is && to !== r.invited_to ? { ...NOT_INVITED, invited_on: days.invited_on || r.invited_on, invited_to: to } : {} }); say = `Saved: ${first(r)}${here.length ? `. ${both(here.map(first))} ${here.length > 1 ? 'have' : 'has'} the same ${p.phone && here[0].phone === p.phone ? 'number' : 'email'}` : ''}`;
+    const to = v.invited_to.trim().slice(0, 200), is = !r.came_on && eventOf(r), e = is && idNow(v.tied) !== is.id && alive(eventAt(v.tied), v.day);      // another event is chosen on the card, or their own words are changed
+    save(r, { ...p, ...days, note: v.note.trim().slice(0, 200), ...days.invited_on === '' ? NOT_INVITED : e ? tiedTo(e, v.day) : !is && to !== r.invited_to ? { ...NOT_INVITED, invited_on: days.invited_on || r.invited_on, invited_to: to } : {} }); say = `Saved: ${first(r)}${here.length ? `. ${both(here.map(first))} ${here.length > 1 ? 'have' : 'has'} the same ${p.phone && here[0].phone === p.phone ? 'number' : 'email'}` : ''}`;
   } else if (here.length && !as) { APP.verbs.hush(); keepAs(f, v);      // the message about the one before would lie over the question on a phone
     err = null; dup = { ids: here.map(x => x.id), more, by: p.phone && here.some(x => x.phone === p.phone) ? 'number' : 'email' }; show(); focus(sel('signupdate')); find('.pls-dup')?.scrollIntoView({ block: 'nearest' }); return; }
   else {
@@ -272,7 +276,7 @@ function undoable(r, change, say, after) {
 }
 /** a step taken: words half typed on this card about the steps are older than the step, and are let go */
 function step(r, change, say) {
-  const f = { kind: 'one', id: r.id }, v = kept(f); if (v) { [...STEPS.map(s => s[0]), 'invited_to', 'tied'].forEach(k => delete v[k]); keepAs(f, v); }
+  const f = { kind: 'one', id: r.id }, v = kept(f); if (v) { [...STEPS.map(s => s[0]), 'invited_to', 'tied', 'day'].forEach(k => delete v[k]); keepAs(f, v); }
   undoable(r, change, say, () => focus(sel('signopen', r.id)));
 }
 const again = ev => ev?.detail > 1;      // the second press of a double press belongs to the first, whatever has come to stand there
@@ -293,13 +297,13 @@ Object.assign(APP.verbs, {
   signupdate: (as, b, el, ev) => { const f = form(); if (f && dup && !again(ev)) saveOne(f, dup.more, as); },
   signsame: () => { const f = form(); if (!f?.last || !find('.pls-form')) return; keepAs(f, { ...read(f), ...metAs(f.last) }); show(); focus(titles().length ? '#pls-met' : '#pls-other'); },
   signback: () => { dup = null; show(); find('#pls-name')?.focus(); },
-  signcancel: () => { const f = form(); if (!f) return; typed(key(f), ''); setForm(null); gen++; show(); focus(f.kind === 'many' ? sel('signmany') : !f.id ? sel('signadd') : sel('signopen', f.id)); },
+  signcancel: () => { const f = form(); if (!f) return; letGo(f); setForm(null); gen++; show(); focus(f.kind === 'many' ? sel('signmany') : !f.id ? sel('signadd') : sel('signopen', f.id)); },
   signrows: () => { const f = form(); if (f?.kind !== 'many') return; const v = read(f), n = v.rows.length; v.rows.push(...sheetRows(5)); keepAs(f, v); show(); focus(`#pls-name-${n}`); },
   signclear: k => { const f = form(), x = find(`#pls-${k}`); if (!f || !x) return; x.value = ''; keepAs(f, read(f)); x.focus(); },
   signstep: (id, field, el, ev) => {
     const r = rows.find(x => x.id === id); if (!r || again(ev)) return;
     if (field !== 'invited_on') return step(r, field === 'came_on' ? { came_on: dayOf(r) && dayOf(r) < today() ? dayOf(r) : today(), ...eventOf(r) && tiedTo(eventOf(r)) } : { [field]: today() }, `${field === 'came_on' ? 'Marked that they came:' : 'Welcomed'} ${first(r)}`);
-    setForm({ kind: 'invite', id }); show(); enter('#pls-to');
+    const f = { kind: 'invite', id }, e = eventAt(firstTo()); setForm(f); if (e && !begun(f) && !kept(f)) { (mine().signBegun ||= {})[id] = { to: e.id, day: e.on }; saveMine(); } show(); enter('#pls-to');
   },
   // most people who are invited do not come the first time: no fuss, they are asked again. The last one they were asked to stays on the card, in words, so that they are asked to something else
   signnot: (id, b, el, ev) => { const r = rows.find(x => x.id === id); if (r && !again(ev)) step(r, { ...NOT_INVITED, missed_on: r.invited_on, missed_to: wordsOf(r) }, `${first(r)} is back under Invite next`); },
