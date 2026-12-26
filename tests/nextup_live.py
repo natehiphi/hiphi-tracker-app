@@ -434,6 +434,7 @@ NEW = [{'id': str(uuid.uuid4()), 'bill_number': f'HB{n}', 'chamber': 'House', 't
 def sort_new_bills(p):
     was = {k: RPC.get(k) for k in ('triage_queue', 'triage_track_team', 'triage_skip')}
     def setup(rec):
+        rec.me['can_approve'] = True      # these match no issue's lead, so they are the approver's to sort (R-440)
         RPC['triage_queue'] = lambda body, rec: [dict(x) for x in NEW]; RPC['triage_track_team'] = lambda body, rec: (rec.data['bills'].append({**{k: None for k in rec.data['bills'][0]}, **{k: v for k, v in NEW[0].items() if k not in ('matches', 'lookalike', 'introduced_at')}, 'id': body['p_bill'], 'session_year': rec.data['bills'][0]['session_year'], 'tracked': True, 'is_public': False, 'position': body.get('p_position'), 'stage': 'introduced', 'referrals': [], 'sponsors': []}) or {'bill': body['p_bill'], 'tracked': True})
     t = Page(p, setup=setup, march=True); t.pg.wait_for_timeout(1500); print('    to sort:', t.pg.evaluate('window.__nextup.APP.toSort')); ok(t.pg.evaluate('window.__nextup.APP.toSort') == 3, 'sort: the count is the queue', t.pg.evaluate('window.__nextup.APP.toSort'))
     if t.pg.evaluate('window.__nextup.APP.toSort'):

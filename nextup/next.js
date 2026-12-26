@@ -208,7 +208,7 @@ function foot() {
   const missed = M.missedLately(), gone = missed.filter(x => x.mine);      // several: as many as Team lists behind this button, not only one's own (R-440)
   return (gone.length ? `<button type="button" class="nx-gone" ${gone.length === 1 ? does('leaf', 'bill', gone[0].bill) : does('leaf', 'team')}>${gone.length === 1 ? `<b>No testimony went in</b> <br>on ${esc(gone[0].bill)}, heard ${keep(M.day(gone[0].at))}` : `<b>No testimony went in</b> <br>on ${missed.length} bills`}</button>` : '')
     + (wait.length && APP.places.team ? `<button type="button" ${does('approvals')}>${wait.length} ${wait.length === 1 ? 'waits' : 'wait'} for ${esc(who.length > 2 ? 'others' : M.list(who, 'or'))} <br>to approve</button>` : '')
-    + (APP.places.sort && APP.toSort ? `<button type="button" ${does('leaf', 'sort')}>${APP.sortMany ? 'New bills' : many(APP.toSort, 'new bill', 'new bills')} to sort${first ? `, <br> first hearing ${keep(M.date(first))}` : ''}</button>` : '')
+    + (APP.places.sort && APP.toSort ? `<button type="button" ${does('leaf', 'sort')}>${APP.sortMany ? 'New bills' : many(APP.toSort, 'new bill', 'new bills')} to sort${first ? `, <br> first hearing ${keep(M.date(first))}` : ''}</button>` : APP.places.sort && APP.sortNews ? `<button type="button" ${does('leaf', 'sort')}>${esc(APP.sortNews)}</button>` : '')
     + (APP.toPublish?.() ? `<button type="button" ${does('leaf', 'positions')}>${many(APP.toPublish(), 'position', 'positions')} to publish</button>` : '')
     + (APP.places.other ? `<button type="button" class="nx-other" ${does('leaf', 'other')}>Other possible action items</button>` : '');
 }
