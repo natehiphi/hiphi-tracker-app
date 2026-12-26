@@ -51,7 +51,7 @@ with sync_playwright() as p:
             pg.locator('#v-hearing [data-do=untell]').first.click(); pg.wait_for_timeout(900)
             ok('At the hearing: Chair asked' not in text(pg), f'{tag}: taken back')
             pg.locator('[data-do=pageback]').click(); pg.wait_for_timeout(800)
-            ok(pg.locator('#v-next-up').is_visible() and not pg.locator('#v-hearing').is_visible(), f'{tag}: Back leaves it')
+            ok(pg.locator('#v-week').is_visible() and not pg.locator('#v-hearing').is_visible(), f'{tag}: after a reload the button says Week, and goes to Week')
             pg.context.close()
     # the button's words: nobody, one, two, many, and after typing @Kris; and what is said after
     for size in ((375, 812), (1440, 900)):
@@ -154,7 +154,6 @@ with sync_playwright() as p:
         d.setdefault('bill_follows', []).append({'bill_id': b['id'], 'advocate_id': A['SY']['id']}); d.setdefault('bill_mutes', []).append({'bill_id': b['id'], 'advocate_id': A['SY']['id'], 'unmuted_at': None})
         d.setdefault('bill_messages', [])[:] = [m for m in d.get('bill_messages', []) if m['bill_id'] not in (b['id'], mon['id'])]
         for a in d['advocates']: a['prefs'] = {}; a['slack_dm'] = True
-        pg.route('**/nextup/soon.js', lambda r: r.fulfill(content_type='text/javascript', body='export const soon = { path: true, order: true, since: true, hearing: true };'))
         pg.goto(BASE + '/nextup.html'); pg.wait_for_function(READY, timeout=60000); pg.wait_for_timeout(1500)
         N = lambda x: x['bill_number'][:2] + ' ' + x['bill_number'][2:]; n, m = N(b), N(mon)
         def openh(x):

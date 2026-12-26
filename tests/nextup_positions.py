@@ -116,7 +116,9 @@ def live_somebody_first(p):
     t = Page(p, setup=day, before=on, at='#public'); b, r = t.x; b['public_position'] = 'oppose'; r.update(status='approved', decided_by=by(t.rec, 'NT')['id'], decided_at=after()); t.press('#leaf [data-do=pubpos]', 1500)
     ok(not calls(t) and 'settled a moment ago' in t.said(), 'live: published by somebody else meanwhile: nothing is sent, and it says so', [calls(t), t.said()]); t.done('live first')
     t = Page(p, setup=day, before=on, at='#public'); b, r = t.x; b['position'] = 'support'; r['fields'] = {'position': 'support'}; t.press('#leaf [data-do=pubpos]', 1500); ok(not calls(t) and 'changed again' in t.said(), 'live: our side was changed again: it is looked at first', [calls(t), t.said()])
-    ok('HIPHI supports' in t.text(ONE), 'live: and the panel shows the new one', t.text(ONE)); t.press('#leaf [data-do=pubpos]', 1500); ok([c[1]['p_expected'] for c in calls(t)] == ['support'], 'live: which can then be published', calls(t)); t.done('live changed again')
+    ok('HIPHI supports' in t.text(ONE), 'live: and the panel shows the new one', t.text(ONE))
+    t.pg.wait_for_timeout(700); t.press('#leaf [data-do=pubpos]', 1500);      # the panel changed under the finger: sooner than two seconds, the same spot is held once (late press)
+    ok([c[1]['p_expected'] for c in calls(t)] == ['support'], 'live: which can then be published', calls(t)); t.done('live changed again')
 
 @test
 def live_fails(p):

@@ -59,12 +59,12 @@ def shared(b):
 def newbills(b):
     # a new bill one person puts on the list is on everybody's, at once and after the day moves on; nobody's page takes it off the record
     post('practice/t3/new', {'week': '2026-01-26'}); nt, kr, sy = page(b), page(b), page(b); [go(x, f'nextup-weeks.html?shared=t3&as={w}') for x, w in ((nt, 'NT'), (kr, 'KR'), (sy, 'SY'))]
-    LEFT = 'window.__nextup.APP.toSort'; kr.wait_for_function(LEFT + ' > 5'); nt.wait_for_function(LEFT + ' > 5'); was = kr.evaluate(LEFT); nt.locator('button:has-text("new bills to sort")').first.click(); nt.wait_for_timeout(900)
+    LEFT = 'window.__nextup.APP.toSort'; kr.wait_for_function(LEFT + ' > 5'); nt.wait_for_function(LEFT + ' > 2'); was, mine = kr.evaluate(LEFT), nt.evaluate(LEFT); nt.locator('button:has-text("new bills to sort")').first.click(); nt.wait_for_timeout(900)
     for words in ('Monitor it', 'Monitor it', 'Not for us'): nt.locator(f'#leaf button:has-text("{words}")').first.click(); nt.wait_for_timeout(1500)
     rec = lambda: json.load(urllib.request.urlopen(B + 'practice/t3'))['steps']; ids = nt.evaluate("import('/nextup/keep.js').then(m => Object.keys(m.store.added))"); ok(len(ids) == 2, 'Nate monitors two new bills and says no to one', ids)
     HAS = f"ids => ids.filter(i => {M}.bills().some(b => b.id === i && b.position === 'm')).length"; kr.wait_for_timeout(2500); ok(kr.evaluate(HAS, ids) == 2 and sy.evaluate(HAS, ids) == 2, 'they are on Kris’s and Saya’s list without a reload', [kr.evaluate(HAS, ids), sy.evaluate(HAS, ids)])
-    ok(kr.evaluate(LEFT) < was, 'and Kris has fewer to sort', [was, kr.evaluate(LEFT)])
-    twelve = kr.evaluate("import('/nextup/keep.js').then(m => Object.values(m.store.queue).map(l => l.length))"); ok(twelve == [12, 12], 'each has their own dozen for the day, and Nate’s first save leaves Kris’s alone', twelve)
+    ok(kr.evaluate(LEFT) == was, 'Nate sorted bills of his own issues: what Kris has to sort is as it was', [was, kr.evaluate(LEFT)])      # everyone sorts their own (R-440)
+    twelve = kr.evaluate("import('/nextup/keep.js').then(m => Object.values(m.store.queue).map(l => l.length))"); ok(sorted(twelve) == sorted([12, mine]), 'each has their own list for the day, a dozen at most, and Nate’s first save leaves Kris’s alone', twelve)
     for x in (nt, kr, sy): x.evaluate('window.old = 1')
     post('practice/t3/stop', {'stop': 1})
     for x in (nt, kr, sy): x.wait_for_function('!window.old && ' + READY, timeout=20000)

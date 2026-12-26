@@ -3169,7 +3169,8 @@ export function demoTransition(d, action, note, url) {
     if (!asked) firstStep(d, me, bad);
     const first = !Object.values(S.drafts).flat().some(x => x.bill_id === d.bill_id && x.id !== d.id && sparesSecond(x));
     // Asked for at the second look: this press is that look, so the bill's next testimony is spared it too.
-    Object.assign(d, { status: first && !asked && !(lateForOne(d) && d.submitted_by !== me.id) ? 'second_review' : 'approved', approved_by: me.id, approved_at: now, first_for_bill: first && !(asked && d.asked_second) });
+    // The ask is met by this approval, whoever gives it: left there, the same testimony sent again later would go only to that person. Kept aside for Undo.
+    Object.assign(d, { status: first && !asked && !(lateForOne(d) && d.submitted_by !== me.id) ? 'second_review' : 'approved', approved_by: me.id, approved_at: now, first_for_bill: first && !(asked && d.asked_second), asked_was: [d.asked_by || null, !!d.asked_second], asked_by: null, asked_second: false });
   } else if (action === 'approve' && d.status === 'second_review') {
     if (!me.is_reviewer) bad('The second approval is by a reviewer (Jess or Jaylen)');
     if (d.approved_by === me.id) bad('The second approval has to come from someone other than the first');
@@ -3185,7 +3186,7 @@ export function demoTransition(d, action, note, url) {
   else if (action === 'unfile') Object.assign(d, { status: 'approved', filed_by: null, filed_at: null, filed_url: null });
   else if (action === 'unapprove') {   // as the server does (058): the approver, while nothing further has happened
     if (d.status === 'approved' && d.second_approved_by === me.id) Object.assign(d, { status: 'second_review', second_approved_by: null, second_approved_at: null });
-    else if (['second_review', 'approved'].includes(d.status) && d.approved_by === me.id && !d.second_approved_by) Object.assign(d, { status: 'review', approved_by: null, approved_at: null, first_for_bill: null });
+    else if (['second_review', 'approved'].includes(d.status) && d.approved_by === me.id && !d.second_approved_by) Object.assign(d, { status: 'review', approved_by: null, approved_at: null, first_for_bill: null, asked_by: d.asked_was?.[0] || null, asked_second: !!d.asked_was?.[1] });
     else bad('This approval can no longer be undone.');
   }
   else bad('Unknown action');

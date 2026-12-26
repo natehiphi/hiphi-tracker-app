@@ -9,7 +9,7 @@ export const can = {
   leads: true,      // several people lead one bill (bill_assignments, 213). Off: one lead a bill, taken or handed over whole
   away: DEMO,       // "I am away until": a person's open work goes to whom they choose until the day they are back (R-440, away.js; the real tracker needs sql/07_away.sql). Off: no word of it anywhere
   words: DEMO,      // a letter's words are read and changed in here. Off: a large button opens its Google Doc, with the facts beside it
-  once: DEMO,       // a press that comes late on the same spot, where something else lies by now, is held once: "Press again for HB 2300" (app.js). Nothing in the database: it waits for Nate to feel it and choose (R-438). Off: as it was
+  once: true,       // a press that comes late on the same spot, where something else lies by now, is held once: "Press again for HB 2300" (app.js). Nothing in the database. On for the team since 26 Dec 2026, Nate's yes (R-440). Off: as it was
   begin: true,      // the first of several leads to start testimony has it (testimony_drafts.held_by, 214). Off: it stays with all of them until it is done
   give: true,       // testimony goes to one person (214). What the tracker has no place for goes as before: an ask by its to-do, testimony with no Google Doc yet with its bill. See act.js holds
   fileNext: DEMO,   // who files it is chosen while others still read it. Off: it can be given once it is approved. The tracker keeps one name for a testimony, so one set early would also get what is sent back to fix

@@ -203,7 +203,7 @@ textarea:focus-visible,.p-form input:focus-visible{outline:3px solid var(--ink);
 .p-tally{height:44px;margin-top:20px;display:flex;align-items:center;justify-content:space-between;font-size:var(--t3)}
 .p-tally strong{font-size:var(--t4);font-variation-settings:"FLAR" 100,"VOLM" 60}
 .p-top .p-tally{justify-content:start;margin:0}
-/* what a teammate answered first: the bill is off this list, and this says who and what (R-440) */
+/* what a teammate answered first: the bill is off this list, and this says who and what. It stands above the next bill's name, the one place nothing fixed to the foot can lie on (R-440) */
 .p-news{margin-bottom:var(--s3);font-size:var(--t3)}
 .p-said{margin-left:auto;padding-right:var(--s4);font-size:var(--t2);font-weight:650;display:flex;align-items:center;gap:var(--s2)}.p-top .p-said{margin:0;color:inherit}
 .p-put{flex:none;display:flex;align-items:center;gap:var(--s1);height:44px;font-weight:650;border-radius:var(--s2)}

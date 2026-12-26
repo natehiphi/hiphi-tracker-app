@@ -243,8 +243,10 @@ function jobsOf(bills, hearings) {
     const up = j.h && (j.h.notice_posted_at || j.h.created_at) ? toT(j.h.notice_posted_at || j.h.created_at) : -1e9, dl = j.h?.testimony_deadline ? toT(j.h.testimony_deadline) : j.cap;
     const hand = HAND[kind] || (/^(position|assign)$/.test(kind) && j.h ? CHOOSE : 0);
     if (hand && !j.done && !j.late) { const ms = toMs(j.cap), t = toT(handTime(ms, hand)), raw = handAt(ms, hand), off = !!offName(raw);
-      if (t > T0) { j.team = t; if (off) j.from = toT(raw); }      // moved off a day nobody works, and said so where the time stands
-      else if (off && up >= t) j.missedIt = t;                   // posted after the moved time: nobody could have met it, so nobody is late, and the page says why
+      // Posted after the time to write, moved back off a day nobody works: judged once for every step of the hearing, or the writer is told nobody is late and the approver is behind for it (R-440).
+      const w = handAt(ms, HAND.write), moved = toT(handTime(ms, HAND.write));
+      if (offName(w) && up >= moved) j.missedIt = moved;        // nobody could have met it, so nobody is late, and the page says why
+      else if (t > T0) { j.team = t; if (off) j.from = toT(raw); }      // moved off a day nobody works, and said so where the time stands
       else if (up < t) { const came = j.kind === 'fix' ? j.comment?.at : j.kind === 'approve' ? toT(j.d?.submitted_at) : j.kind === 'second' ? toT(j.d?.approved_at) : null; j.behind = true; j.missed = came != null && came > t ? null : t; } }      // nothing came in for a write: a time of yesterday is still said (null counts as 0, which is today)
     if (j.late && !j.done && (hand || kind === 'late') && up < dl) j.behind = true;   // the Capitol's own deadline has passed, and it is still taken until the hearing: also when only the filing is left (R-440: Team said "Nobody is behind now")
     if (!j.done && kind === 'file' && j.cap - T0 < 2 && j.cap > T0) j.behind = false;
@@ -299,7 +301,7 @@ function jobsOf(bills, hearings) {
     // A vote is asked for from 8 AM the working day after the hearing, never on the day.
     const early = vote && b.heard && T0 < workday(dayOf(b.heard.at), 1) * 24 + 8;
     const done = b.asked || b.promised || b.refused;
-    if (done) add(b, vote ? 'vote' : 'ask', [b.ask.byId].filter(Boolean), { ...j, done: b.promised ? 'Promised' : b.refused ? 'Refused' : 'Asked', at: b.ask.last, byId: b.ask.byId });
+    if (done) add(b, vote ? 'vote' : 'ask', [b.ask.byId].filter(Boolean), { ...j, done: b.promised ? 'Promised' : b.refused ? 'Refused' : 'Asked', at: b.ask.at, byId: b.ask.byId });
     // A chair said no, and the bill can still stop: not a job any more. It is kept for the quiet list and the panel until the team has been told on the bill.
     if (b.refused) { const no = Math.max(...b.ask.no.map(id => b.ask.each[id].at)), ids = uniq([...b.leadIds, b.ask.byId]).filter(x => x && active(x)); if (!(db.messages?.[b.id] || []).some(m => !m.deleted_at && toT(m.created_at) >= no && (ids.includes(m.advocate_id) || /said no/i.test(m.body || '')))) tell.push({ id: `no-${b.id}-${b.at.join('-')}`, bill: b.number, b, kind: 'no', ids, may: everyone(), code: b.code, cap: b.gate.t, byId: b.ask.byId, by: nameOfId(b.ask.byId), done: null, soon: false, late: false, team: null }); }
     if (!done && !early) add(b, vote ? 'vote' : 'ask', who, { ...j, soon: days > 7 });

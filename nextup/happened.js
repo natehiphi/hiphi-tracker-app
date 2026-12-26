@@ -31,10 +31,10 @@ export function did(text) {
 }
 const PAGE = { floor: 'Passed', through: 'Passed', hold: 'On hold', governor: 'Passed', law: 'It is law', veto: 'Vetoed' };
 
-/** what happened from one day up to another, both counted from today: { list, state }. state: '' when it is all there, 'wait' while the Capitol's lines are on their way, 'fail' when they could not be read */
-export function happened(cares, from, to) {
+/** what happened from one day up to another, both counted from today: { list, state }. have: the Capitol's lines when the page holds them already, { rows, failed }, so nothing is asked for. state: '' when it is all there, 'wait' while the Capitol's lines are on their way, 'fail' when they could not be read */
+export function happened(cares, from, to, have) {
   if (to <= from) return { list: [], state: '' };
-  const got = F.ask(`week:${from}:${to}:${M.bills().length}`, () => read(from * 24, to * 24)), list = [], within = t => Number.isFinite(t) && M.dayOf(t) >= from && M.dayOf(t) < to;
+  const got = have ? have.rows : F.ask(`week:${from}:${to}:${M.bills().length}`, () => read(from * 24, to * 24)), list = [], within = t => Number.isFinite(t) && M.dayOf(t) >= from && M.dayOf(t) < to;
   const put = (t, bill, kind, head, what, more) => list.push({ type: 'event', at: M.dayOf(t) * 24 + EOD, bill, kind, head, what, ...more });
   const heard = M.state().hearings.filter(h => !h.cancelled && within(h.at)), told = new Set(), join = new Map();
   heard.forEach(h => h.bills.forEach(n => { if (outcome(h, n)) h.by.forEach(c => told.add(`${n}|${c}`)); }));          // its hearing's own card says it already
@@ -51,7 +51,7 @@ export function happened(cares, from, to) {
   const asked = new Set(); M.state().notes.forEach(n => { const b = n.bill && n.answer && cares(n.bill) && M.bill(n.bill), l = b && M.legislator(n.leg); if (!l || !within(n.made)) return; const it = /\ba vote on\b/.test(n.text) || (b.heard && b.heard.at < n.made) ? 'a vote' : 'a hearing';
     if (M.told(n.answer)) return put(n.made, n.bill, 'answer', n.answer === 'said_no' ? 'Said no' : 'Promised', `${l.name}${n.answer === 'said_no' ? '' : `, ${it}`}`);
     const k = `${n.bill}|${M.dayOf(n.made)}`; if (!asked.has(k)) { asked.add(k); put(n.made, n.bill, 'asked', 'Asked', `${n.who === M.me() ? 'You' : n.who} asked for ${it}`, { mate: true }); } });
-  return { list, state: got === null ? 'wait' : got === undefined ? 'fail' : '' };
+  return { list, state: have?.failed ? 'fail' : got === null ? 'wait' : got === undefined ? 'fail' : '' };
 }
 /** many of one kind on one day, as one line: "29 bills passed the full House" */
 export const MANY = { floorSenate: n => `${n} passed the full House`, floorHouse: n => `${n} passed the full Senate`, through: n => `${n} through a committee`, hold: n => `${n} put on hold`, stopped: n => `${n} stopped`, governor: n => `${n} went to the Governor`, law: n => `${n} became law`, veto: n => `${n} vetoed`, back: n => `${n} ${n === 1 ? 'piece' : 'pieces'} of testimony sent back`, answer: n => `${n} answers from chairs`, asked: n => `${n} hearings asked for`, filed: n => `${n} more hearings` };
