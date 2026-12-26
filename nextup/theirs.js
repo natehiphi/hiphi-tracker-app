@@ -7,7 +7,7 @@ import { KIT as K } from './kit.js';
 import { APP } from './app.js';
 import { plans } from './keep.js';
 import { planners } from './can.js';
-import { D, STAGES, TONE, MONTHS, both, nb, moved, thisMonth, monthToBuild, mustOf, sheet, onPaper } from './plan.js';
+import { D, STAGES, TONE, MONTHS, both, nb, moved, thisMonth, monthToBuild, mustOf, sheet, onPaper, times } from './plan.js';
 const { esc, does, line } = K;
 
 let got = null, state = 'none', month = null, listed = null, readAt = 0, turn = 0;                                   // state: none, reading, ready, failed. turn: the reading that was asked for last. listed: the list's month; another one that was opened in somebody's plan is that plan's only
@@ -37,7 +37,7 @@ const ofList = r => r.idea_id && got.ideas.find(i => i.id === r.idea_id), stageO
 const inStage = (id, k) => { const at = r => { const i = ofList(r); return i ? [0, i.front ? 0 : 1, i.sort || 0, ''] : [1, 0, 0, String(r.created_at || '')]; }; return picks(id).filter(r => stageOf(r) === k).map(r => [at(r), r]).sort(([a], [b]) => a[0] - b[0] || a[1] - b[1] || a[2] - b[2] || a[3].localeCompare(b[3])).map(([, r]) => r); };
 const ofYear = () => got.years.find(y => !y.year || y.year >= +month.slice(0, 4)) || got.years[got.years.length - 1], goal = k => ofYear().goals.find(g => g.key === k);
 /** what is said of a pick: its title, the line under it, the goal it builds, and how many or how often */
-const said = r => { const i = ofList(r), g = goal(i ? i.builds : r.own_builds); return [i ? i.title : r.own_title, i ? i.short.replace(/\.?$/, '.') : 'Their own idea.', g ? `Builds: ${g.name.toLowerCase()}` : '', r.amount || '', D.among(got.dates, r.id).map(D.words)]; };
+const said = r => { const i = ofList(r), g = goal(i ? i.builds : r.own_builds); return [i ? i.title : r.own_title, i ? i.short.replace(/\.?$/, '.') : 'Their own idea.', g ? `Builds: ${g.name.toLowerCase()}` : '', times(r.amount), D.among(got.dates, r.id).map(D.words)]; };
 const pick = r => { const [title, short, builds, amount, days] = said(r); return `<li><div><b>${nb(title)}</b><span>${nb(short)}${builds ? ` <span class="nb">${esc(builds)}</span>` : ''}</span>${days.map(w => `<span class="pld-said">${esc(w)}</span>`).join('')}</div>${amount ? `<b class="pl-said">${esc(amount)}</b>` : ''}</li>`; };
 /** What is open here is what the browser's Print gives, and never the admin's own plan behind it (R4-1): one coordinator's month as a sheet with their name on it, or the list. As on the screen, nothing on it is counted. */
 const paper = (title, html, dense) => sheet('pl-read', `<h1>${esc(title)}${month ? ` <span>${month.slice(0, 4)}</span>` : ''}</h1>${html || `<section><p>${state === 'failed' ? 'The plans could not be read.' : 'The plans were not here yet. Print again when they are.'}</p></section>`}`, dense);

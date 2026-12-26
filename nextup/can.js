@@ -23,6 +23,7 @@ export const can = {
   starts: true,     // how many testimonies and emails people start on the public page, and how many they send (R-414; act_starts_weekly, 208; on the real tracker since 24 Dec 2026, Nate's yes). Off: no row under More
   planDates: true,  // dates on the picks in My Plan, the month as a calendar, and Week beside the hearings (R-443; plan_dates, 223; on the real tracker since 25 Dec 2026, Nate's yes). Off: neither its file nor its table is asked for
   signups: DEMO,    // the people a coordinator signed up, in My Plan (R-443; needs its table, and what a lawyer says of the card). Off: no word of it
+  planFront: DEMO,  // the front page says what of My Plan waits for a coordinator: people, a date of today, a month with nothing in it (R-443). Off: not asked, and "You are on top of it" as always
   theirPlans: DEMO, // an admin reads the coordinators' plans (R-443). Off: nothing under More, and no word of it on the coordinator's own page
 };
 /** From how many hours before the Capitol's deadline one approval is enough, and after it. Nate chose 6 on 24 Dec 2026; this is the one place for it here. The database's own is one_approval_hours in app_settings, key testimony: the two must say the same. */
