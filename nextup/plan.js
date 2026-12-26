@@ -359,7 +359,7 @@ const forDates = { month: () => month, show, picks: () => STAGES.flatMap(s => ch
     return { row: x, made: true, amount: kept?.amount || '', saved: send(x, kept && kept.amount !== n ? { removed_at: null, amount: n } : { removed_at: null }).catch(e => { stuck.delete(x);
       if (e?.code || e?.status === 401) { if (kept) Object.assign(x, kept); else plan.rows = plan.rows.filter(k => k !== x); throw e; }
       const back = kept || { removed_at: x.idea_id ? new Date().toISOString() : REMOVED }; was.set(x, { ...x, removed_at: null }); Object.assign(x, back); send(x, back).catch(() => stuck.delete(x)); throw e; }) }; },
-  numberOf: id => rowBy(id)?.amount || '', titleOf: id => { const r = rowBy(id); return r ? cardOf(r).title : ''; }, timesOf: id => times(rowBy(id)?.amount),
+  numberOf: id => rowBy(id)?.amount || '', titleOf: id => { const r = rowBy(id); return r ? cardOf(r).title : ''; }, timesOf: id => times(rowBy(id)?.amount), isIn: id => { const r = rowBy(id); return picked(r) && STAGES.some(s => s.key === stageOf(r)); },
   // one more or one less in its month, without a word: whoever asks says it. An own idea that has gone to another month is not left standing in this one's list
   put: (id, on, amount) => { const r = rowBy(id); if (!r || picked(r) === on) return Promise.resolve(); const to = { removed_at: on ? null : r.idea_id ? new Date().toISOString() : REMOVED }; if (amount !== undefined && amount !== (r.amount || '')) to.amount = amount; Object.assign(r, to); return send(r, to); },
   offline: () => offline(), calm: () => calm(), idea: id => plan && rowBy(id)?.idea_id || null,
