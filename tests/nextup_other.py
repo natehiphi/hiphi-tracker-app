@@ -239,6 +239,8 @@ def week1(p):
     full(none); t = text('#v-bill'); ok('Must reach its last committee by' in t and 'Must pass by' not in t, 'week1: with no committee named, the day is for reaching the last one', t[-600:])
     leaf('bill', none); box = pg.locator(f'#leaf textarea[data-draft="talk:{none}"]'); box.count() and box.fill('Said they will hear it'); pg.wait_for_timeout(400)
     pick = pg.locator(f'select[data-draft="talk:{none}:leg"]:visible').first; ok(pick.count() == 1 and pick.input_value() == '', 'week1: a promise can be written down with no committee, and nobody is picked for you', pick.count())
+    pg.locator(f'textarea[data-draft="talk:{none}"]:visible').first.fill('They will hear it'); pg.wait_for_timeout(300); pg.locator('#leaf [data-do=talk]:visible, #page [data-do=talk]:visible').first.click(); pg.wait_for_timeout(500)
+    ok('Choose which legislator said it' in pg.inner_text('#undo') and pg.locator('#undo').is_visible() and pg.evaluate("document.activeElement?.tagName") == 'SELECT', 'week1: saved without a legislator, the page says what is missing and goes there', [pg.inner_text('#undo'), pg.evaluate("document.activeElement?.outerHTML.slice(0, 80)")])
     if pick.count():
         pick.select_option(chair); pg.wait_for_timeout(500); pg.locator('[data-do=promise]:visible').first.click(); pg.wait_for_timeout(500)
         day = pg.locator('[data-do=promiseday]:visible').nth(2); day.click(); pg.wait_for_timeout(400)
