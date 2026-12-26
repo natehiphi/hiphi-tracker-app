@@ -536,6 +536,26 @@ def pressed_twice(p):
     b.done('pressed twice')
 
 @test
+def told_by_mistake(p):
+    """"They know now" pressed for somebody who was not told, and seen only when the message with Undo is gone: nothing ever asked again (two testers of 26 December). The form says it was pressed, and its Clear puts back what they had heard"""
+    b = B(p); ID = 'aaaaaaaa-0000-4000-8000-000000000032'; card = lambda: ' '.join(b.card('Bo').inner_text().split()); LINE = '#v-plan .pls-form #pls-told_on'; was = lambda: {k: b.by('Bo Sample').get(k) for k in ('invited_id', 'invited_day', 'knows_off', 'invited_to')}
+    def seed(size, on, live=True, heard='2026-04-11', off=False):
+        b.fresh(size, people=False); b.pg.evaluate(f"""async ([id, on, live, heard, off]) => {{ {KEEP} const pick = 'aaaaaaaa-0000-4000-8000-000000000031'; await k.plans.save({{ id: pick, month: '2026-04-01', idea_id: null, own_title: 'Talk with my street', own_stage: 'g', own_builds: 'leaders', removed_at: null }}, {{ amount: '' }});
+          await k.dates.save({{ id, pick_id: pick, removed_at: live ? null : '2026-03-16T10:00:00Z' }}, {{ on, from: '', to: '', place: '' }}); const l = await k.signups.read('2026-03-16'); for (const r of l.slice(1)) await k.signups.save(r, {{ removed_at: '2026-03-16T10:00:00Z' }});
+          await k.signups.save(l[0], {{ name: 'Bo Sample', welcomed_on: '2026-03-12', invited_on: '2026-03-12', invited_id: id, invited_day: heard, knows_off: off, invited_to: 'Talk with my street, ' + (heard === '2026-04-11' ? 'Sat, April 11' : 'Fri, March 20'), came_on: '', missed_on: '' }}); }}""", [ID, on, live, heard, off]); b.reload(False); b.people()
+    def form(): b.card('Bo').locator('.pls-name').click(); b.pg.wait_for_timeout(350)
+    def again(): b.reload(False); b.people()      # the message with Undo is gone
+    for size in (PHONE, WIDE):
+        for name, says, k in (('another day', 'The day has changed. Let Bo know', dict(on='2026-04-18')), ('off', 'It is off your calendar. Let Bo know', dict(on='2026-04-11', live=False)), ('off, then a new day', 'It has a new day: Sat, April 18. Let Bo know', dict(on='2026-04-18', off=True)), ('a day that is over', 'The day has changed. Let Bo know', dict(on='2026-03-14', heard='2026-03-20'))):
+            tag = f'told by mistake {size[0]}, {name}'; seed(size, **k); before, had, head = card(), was(), [h for h in GROUPS if 'Bo Sample' in b.under(h)]; form(); ok(says in before and not b.pg.locator(LINE).count() and 'Told of' not in b.text('.pls-form'), f'{tag}: a reminder, and in the form no word of it', before); b.act('signcancel')
+            b.card('Bo').locator('[data-do=signheard]').click(); b.pg.wait_for_timeout(300); again(); after = card(); ok('Let Bo know' not in after and was() != had, f'{tag}: They know now: no reminder', after)
+            form(); ok('Told of the change' in b.text('.pls-form') and b.pg.input_value(LINE) == '2026-03-16', f'{tag}: the form says when that was pressed', b.text('.pls-form')[-260:]); b.act('signclear', 'told_on'); ok(b.pg.input_value(LINE) == '', f'{tag}: Clear empties it'); b.shot(f'told-{size[0]}'); b.act('signcancel'); ok(card() == after, f'{tag}: Cancel leaves it as it was', card())
+            form(); b.act('signclear', 'told_on'); b.save(); ok(card() == before and was() == had and [h for h in GROUPS if 'Bo Sample' in b.under(h)] == head, f'{tag}: cleared and saved: the reminder is back, word for word', [card(), was(), head]); again(); ok(card() == before, f'{tag}: after a reload too', card()); form(); ok(not b.pg.locator(LINE).count(), f'{tag}: and the line is gone from the form'); b.act('signcancel')
+        # something else saved in the form does not touch it, and a new invitation starts without it
+        tag = f'told by mistake {size[0]}'; b.card('Bo').locator('[data-do=signheard]').click(); b.pg.wait_for_timeout(300); again(); heard = was(); form(); b.fill(note='Brings a friend'); b.save(); form(); ok(was() == heard and b.pg.input_value(LINE) == '2026-03-16', f'{tag}: a note saved: still told', was()); b.act('signclear', 'invited_on'); b.save(); r = b.by('Bo Sample'); ok(not r['told_on'] and not r['told_was'] and not r['invited_on'], f'{tag}: the invitation cleared: that goes with it', r)
+    b.done('told by mistake')
+
+@test
 def down_the_list(p):
     """going down a list, one press each: everybody pressed is marked, also at two presses a second, and nobody by the second half of a double press. Whoever is done keeps their place, with a word and no button (two testers of 26 December: three of five were marked)"""
     b = B(p); mid = lambda q: (q['x'] + q['width'] / 2, q['y'] + q['height'] / 2); NEW, NEXT = 'Welcome these first', 'Invite next'
