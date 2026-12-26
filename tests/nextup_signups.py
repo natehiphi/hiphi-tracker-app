@@ -267,6 +267,19 @@ def put_right(p):
     b.done('put right')
 
 @test
+def off_its_day(p):
+    """an event is taken off its day: the page names who was invited to it, and nobody is asked whether they came before that day"""
+    b = B(p)
+    for size in (WIDE, PHONE):
+        pg = b.fresh(size); tag = f'off its day {size[0]}'; who = b.rows()[0]; to = 'Speak at a library book club, Tue, April 21'; card = lambda: b.card(who['name'].split()[0])
+        pg.evaluate("window.__nextup.APP.verbs.planview('list')"); pg.wait_for_timeout(300); b.pick('G1') if pg.locator('#v-plan [data-do=planpick][data-a=G1][aria-pressed=false]').count() else None
+        pg.evaluate(f"async ([id, to]) => {{ {KEEP} await k.signups.save({{ id }}, {{ invited_on: '2026-03-10', invited_to: to, came_on: '', missed_on: '' }}); const p = (await k.plans.read()).rows.find(r => r.idea_id === 'G1' && !r.removed_at); await k.dates.save({{ id: crypto.randomUUID(), pick_id: p.id, removed_at: null }}, {{ on: '2026-04-21', from: '', to: '', place: '' }}); }}", [who['id'], to]); b.reload(False)
+        b.people(); ok(to in card().inner_text() and not card().locator('[data-do=signstep]', has_text='They came').count(), f'{tag}: invited, and the day is not here yet', card().inner_text())
+        pg.evaluate("window.__nextup.APP.verbs.planview('list')"); pg.wait_for_timeout(300); b.press('#v-plan .pl-row[data-id=G1] .pld-lines [data-do=plandate]', 250); b.press('#v-plan [data-do=plandateremove]', 400); ok(f"{who['name'].split()[0]} was invited to it: let them know" in b.text('#undo'), f'{tag}: taken off, it says who was invited', b.text('#undo'))
+        b.people(); ok(to in card().inner_text() and not card().get_by_text('They came', exact=True).count(), f'{tag}: and does not ask whether they came', card().inner_text())
+    b.done('off its day')
+
+@test
 def to_what(p):
     """with more than one dated thing the person says which. The first one stood there chosen, and a quick Save wrote down the wrong evening"""
     b = B(p); pg = b.fresh(WIDE, people=False); [b.pick(i) for i in ('G1', 'G2')]; b.press('#v-plan [data-do=planview][data-a=cal]', 250)

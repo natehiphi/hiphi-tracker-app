@@ -83,7 +83,7 @@ function manyForm(f) {
 /** what an action is called when somebody is invited to it: with its day, when it has one */
 const asked = d => d.on ? `${d.title}, ${day(d.on)}` : d.title;
 /** what they were invited to has a day, and it is not here yet */
-const ahead = r => coming().some(d => d.on > today() && asked(d) === r.invited_to);
+const ahead = r => { const d = dayIn(r); return !!d && d > today() || coming().some(d => d.on > today() && asked(d) === r.invited_to); };
 /** what stands in "To what?" at first: what the last person was just invited to. Nothing else is ever chosen for them, not even the only dated action: it was taken for the answer, and saved (25 December) */
 let lastTo = '';
 const firstTo = () => { const l = coming(), dated = l.filter(d => d.on).map(asked); return !l.length ? '*' : dated.includes(lastTo) ? lastTo : ''; };
@@ -92,6 +92,8 @@ export const follow = (title, from, to) => {
   const [a, b] = [from, to].map(on => asked({ title, on })), l = live().filter(r => r.invited_to === a && !r.came_on); if (lastTo === a) lastTo = b; l.forEach(r => save(r, { invited_to: b }));
   return l.length ? `${few(l)} ${l.length > 1 ? 'were' : 'was'} invited to the old day: let them know` : '';
 };
+/** An event is off its day: who was invited to it. Their card keeps what they were asked to, and nobody is asked whether they came before that day */
+export const offDay = (title, on) => { const l = live().filter(r => r.invited_to === asked({ title, on }) && !r.came_on); return l.length ? `${few(l)} ${l.length > 1 ? 'were' : 'was'} invited to it: let them know` : ''; };
 /** somebody was signed up on that day or since, there or at a place that is not said. null: not known yet */
 export const since = (on, title) => known !== S.me?.id ? null : live().some(r => r.signed_on >= on && (!r.met || r.met === title));
 function inviteForm(f, r) {
