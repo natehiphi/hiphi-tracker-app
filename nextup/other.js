@@ -42,7 +42,7 @@ const sittings = mine => M.hearings().filter(h => h.at - M.now() <= WEEK).map(h 
 function going(mine) {
   // Somebody away does not count as going (away.js): the line comes back to the lead.
   return M.goUnread() ? [] : sittings(mine).filter(x => M.goingTo(x.h).every(id => goneSay(id, x.h.at))).map(({ h, bills }) => {
-    return row(h.id, `${esc(atDay(h.at))}, ${esc(M.time(h.at))}, ${esc(M.roomSay(h))}`, bills.map(n => K.named(n)).join('<br>'), 'Nobody has said they are going');
+    return Object.assign(row(h.id, `${esc(atDay(h.at))}, ${esc(M.time(h.at))}, ${esc(M.roomSay(h))}`, bills.map(n => K.named(n)).join('<br>'), 'Nobody has said they are going'), { today: M.dayOf(h.at) === 0 });
   });
 }
 function members(mine) {
@@ -85,7 +85,7 @@ export function groups() {
 // ---------- the panel ----------
 const line1 = (g, r) => `<li><button type="button" class="p-one-said ot-row" ${does('other-open', g.key, r.id)}><span class="ot-what"><b>${r.head}</b>${r.more.map(x => `<span>${x}</span>`).join('')}</span>${line('next', 24)}</button></li>`;
 const group = g => { const key = 'other:' + g.key, all = K.open.has(key); return `<section class="ot-group" data-group="${g.key}"><h2 class="p-h">${g.title}</h2><ul class="p-said-list">${(all ? g.rows : g.rows.slice(0, SHOWN)).map(r => line1(g, r)).join('')}</ul>${g.rows.length > SHOWN ? `<button type="button" class="p-quiet" data-key="${key}" aria-expanded="${all}" ${does('unfold', key)}>${all ? 'Show fewer' : `Show all ${g.rows.length}`}</button>` : ''}</section>`; };
-K.place('other', () => { const l = groups(); return { title: 'Other possible action items', sub: 'None of these has to be done today.', tone: 'none', after: K.fit(['t5b', 't5', 't4'], 2), html: l.length ? l.map(group).join('') : '<p class="p-none ot-none">Nothing else right now.</p>' }; });
+K.place('other', () => { const l = groups(); return { title: 'Other possible action items', sub: l.some(g => g.rows.some(r => r.today)) ? 'Nobody has said they are going to a hearing today. The rest can wait.' : 'None of these has to be done today.', tone: 'none', after: K.fit(['t5b', 't5', 't4'], 2), html: l.length ? l.map(group).join('') : '<p class="p-none ot-none">Nothing else right now.</p>' }; });
 
 // ---------- each line opens the place where it is done ----------
 const onPage = sel => queueMicrotask(() => { const f = document.querySelector(sel); if (f) { f.focus({ preventScroll: true }); f.scrollIntoView({ block: 'center' }); } });

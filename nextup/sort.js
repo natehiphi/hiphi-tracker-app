@@ -131,7 +131,7 @@ function newAsk(r) {
 // The sorting card says what Monitor it would save, and lets both be changed first.
 function guessLine(r) {
   const c = chosen(r), n = c.iss ? c.iss.name : c.d.issue === null && c.guess ? 'None' : 'None yet';
-  return `<div class="p-guess"><p>Issue: <b>${esc(n)}</b><br>Lead: <b>${esc(leadWords(c)[0])}</b>${esc(leadWords(c)[1])}</p><button type="button" class="p-quiet" aria-expanded="${!!c.d.change}" aria-label="Change the issue or who leads it" data-key="guess:${esc(r.id)}" ${does('newchange', r.id)}>Change</button></div>${c.d.change ? `<div class="p-new">${issueAsk(r, c)}${leadAsk(r, c)}</div>` : ''}`;
+  return `<div class="p-guess"><p>${c.iss && c.d.issue === undefined ? 'Likely issue' : 'Issue'}: <b>${esc(n)}</b><br>Lead: <b>${esc(leadWords(c)[0])}</b>${esc(leadWords(c)[1])}</p><button type="button" class="p-quiet" aria-expanded="${!!c.d.change}" aria-label="Change the issue or who leads it" data-key="guess:${esc(r.id)}" ${does('newchange', r.id)}>Change</button></div>${c.d.change ? `<div class="p-new">${issueAsk(r, c)}${leadAsk(r, c)}</div>` : ''}`;
 }
 
 // ---------- the three answers ----------

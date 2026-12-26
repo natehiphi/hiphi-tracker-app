@@ -61,7 +61,7 @@ def counts(p):
         bills = [n.split('|')[0] for g, l in got.items() if g != 'going' for n in l]
         ok(set(bills) <= set(want['ledOrNone']), f'{who}: no bill that somebody else leads, followed or not', sorted(set(bills) - set(want['ledOrNone']))[:6])
         print('    ', who, {g: len(l) for g, l in got.items()})
-        panel(pg); t = pg.inner_text('#leaf'); ok('None of these has to be done today.' in t and pg.inner_text('#leaf-title').strip() == 'Other possible action items', f'{who}: the name and the first line')
+        panel(pg); t = pg.inner_text('#leaf'); ok(('Nobody has said they are going to a hearing today. The rest can wait.' if any(x in map(str, got.get('going', [])) for x in pg.evaluate("() => { const M = window.__nextup.M; return M.hearings().filter(h => M.dayOf(h.at) === 0).map(h => String(h.id)); }")) else 'None of these has to be done today.') in t and pg.inner_text('#leaf-title').strip() == 'Other possible action items', f'{who}: the name and the first line')
         ok(all(len(first[g]) == min(3, len(l)) for g, l in got.items()), f'{who}: three in each until asked for more', {g: len(l) for g, l in first.items()})
         small = pg.evaluate("[...document.querySelectorAll('#leaf .leaf-body *')].filter(e => [...e.childNodes].some(n => n.nodeType === 3 && n.nodeValue.trim()) && parseFloat(getComputedStyle(e).fontSize) < 15).length"); ok(not small, f'{who}: nothing under 15px', small)
         ok(not errs, f'{who}: no script error', errs[:3]); pg.context.close()
@@ -185,6 +185,18 @@ def find_help(p):
     n = pg.evaluate("() => { const M = window.__nextup.M, h = M.hearings().find(h => h.at > M.now() + 24 && h.bills.length); h.cancelled = true; return h.bills[0]; }")
     for q in ('called off', 'cancelled'): a = ask(q); ok(len(a) > 0 and a[0][0] == 'hearing' and a[0][1].startswith('Cancelled'), f'search: "{q}" finds the hearing that was called off ({n})', a[:3])
     ok(not errs, 'search: no script error', errs[:3]); b.close()
+
+# "You are on top of it" stood over eleven new bills on somebody's first day, a guess was shown as a fact, and a hearing today with nobody going under "None of these has to be done today" (R-440).
+def first_day(p):
+    b = p.chromium.launch()
+    for w, h in ((1280, 800), (390, 664)):
+        pg, errs = practice(b, 'PT', w, h); st = ' '.join(pg.inner_text('#v-next-up .stage').split()); go = pg.locator('#v-next-up .nx-try [data-a=sort]'); ok('Nothing due today' in st and 'on top of it' not in st and go.count() == 1 and re.search(r'Sort \d+ new bill', go.inner_text()), f'first day {w}: nothing is due, and the new bills are one press away', st[:300])
+        r = go.bounding_box(); bar = pg.evaluate("document.querySelector('nav').getBoundingClientRect().top"); ok(r and r['y'] + r['height'] <= (bar if w < 1000 else h), f'first day {w}: that button is in the first screen', [r, bar]); ok('to sort' not in pg.inner_text('#v-next-up .foot'), f'first day {w}: and it is not said twice', pg.inner_text('#v-next-up .foot'))
+        if SHOTS: pg.screenshot(path=f'{SHOTS}/firstday-{w}.png')
+        go.click(); pg.wait_for_timeout(900); ok(pg.locator('#leaf .p-guess').count() == 1, f'first day {w}: it opens them'); t = pg.inner_text('#leaf .p-guess'); ok(t.startswith('Issue: None yet') or t.startswith('Likely issue: '), f'first day {w}: a guess is called one', t)
+        if SHOTS: pg.screenshot(path=f'{SHOTS}/firstsort-{w}.png')
+        ok(not errs, f'first day {w}: no script error', errs[:3]); pg.context.close()
+    pg, errs = practice(b, 'KR', 1280, 800); panel(pg); rows = pg.evaluate("async () => (await import('/nextup/other.js')).groups().some(g => g.rows.some(r => r.today))"); t = pg.inner_text('#leaf'); ok(rows and 'None of these has to be done today' not in t and 'Nobody has said they are going to a hearing today. The rest can wait.' in t, 'a hearing today with nobody going is said first in Other possible action items', t[:300]); b.close()
 
 # A bill's own words stay as the Legislature wrote them.
 THEIRS = lambda t: re.sub(r'warning letters', '', t)
@@ -419,7 +431,7 @@ def week1s(p):
         if SHOTS: pg.screenshot(path=f'{SHOTS}/week1s-{w}.png', full_page=True)
         ok(not errs, f'week1s {w}: no script error', errs[:3]); b.close()
 
-T = {f.__name__: f for f in [counts, opens, done, real, empty, search, words, week1, week1h, week1p, week1r, week1s, margin, find_help]}
+T = {f.__name__: f for f in [counts, opens, done, real, empty, search, words, week1, week1h, week1p, week1r, week1s, margin, find_help, first_day]}
 if __name__ == '__main__':
     with sync_playwright() as p:
         for k, f in T.items():
