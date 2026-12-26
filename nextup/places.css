@@ -327,6 +327,7 @@ a.p-one-said{color:inherit;text-decoration:none}
 .p-man.mate{--c:var(--mate)}.p-man.today{--c:var(--today)}.p-man.later{--c:var(--later)}.p-man.far{--c:var(--far)}.p-man.p-still{--c:var(--field);padding-bottom:var(--s3)}
 .p-man-name{display:flex;align-items:center;gap:var(--s3);width:100%;min-height:44px;text-align:left;font-size:var(--t2);border-radius:var(--s1)}
 .p-man-name b{font-size:var(--t3)}.p-man-name .i{margin-left:auto}
+.p-man-say{min-width:0}.p-man-say span{display:block}
 .p-man .p-big{font-size:var(--t4);line-height:1.15}
 .p-lateline{margin-top:var(--s2)}
 .p-man>.btn,.p-man>.p-did{margin-top:var(--s2)}

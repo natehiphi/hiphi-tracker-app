@@ -248,7 +248,8 @@ def week1(p):
     pg.fill('#find-box', ''); pg.keyboard.press('Escape'); leaf('team'); t = text('#leaf'); ok('Approves testimony' in t and 'Admin' in t, 'week1: Team says who approves and who is an admin', t[:300])
     leaf('help', 'how:8'); t = text('#leaf'); ok('Who to ask' in t and 'To approve testimony:' in t and 'Carryover' in t, 'week1: Help says who to ask, and what a carryover is', t[:500])
     ok('HIC coalition' not in t and 'General HIPHI coalition' not in t, 'week1: Help gives no coalition a full name the tracker does not hold', t[-600:])
-    leaf('help', 'how:9'); t = text('#leaf'); ok('Go to a hearing for us' in t and 'I’m going' in t and 'Tell the team something' in t, 'week1: Help says what to do at a hearing', t[:500])
+    heard = 'What did you hear?' if pg.evaluate("async () => (await import('./nextup/soon.js')).soon.hearing") else 'Tell the team something'
+    leaf('help', 'how:9'); t = text('#leaf'); ok('Go to a hearing for us' in t and 'I’m going' in t and heard in t, 'week1: Help says what to do at a hearing', t[:500])
     ok(not errs, 'week1: no script error', errs[:3]); b.close()
     def near(rec):
         x = setup(rec); t = next(b for b in rec.data['bills'] if b.get('tracked') and num(b) == x[0][3]); hearing(rec, t, MAR); h = rec.data['hearings'][-1]
@@ -263,10 +264,49 @@ def week1(p):
     t = ' '.join(pg.inner_text('#v-next-up').split()); ok('Choose our side' in t and side in t, 'week1: a week from the day to ask, choosing our side is on Next Up', t[:400])
     ok(side not in rows(pg).get('side', []), 'week1: and it is not said twice')
     leaf = lambda *a: (pg.evaluate("a => { const A = window.__nextup.APP; A.close(true); A.leaf(...a); }", list(a)), pg.wait_for_timeout(600))
-    hid = pg.evaluate("window.__nextup.M.hearings()[0].id"); leaf('hearing', hid); ok(pg.locator('#leaf [data-do=leaf][data-b="how:9"]').count() == 1, 'week1: the hearing links to what to do there')
+    hid = pg.evaluate("window.__nextup.M.hearings()[0].id"); leaf('hearing', hid); ok(pg.locator('#leaf [data-do=howto][data-a="how:9"]').count() == 1, 'week1: the hearing links to what to do there')
     leaf('past', theirs + '|now'); t = ' '.join(pg.inner_text('#leaf').split())
     ok('Started for Kevin. Not approved yet.' in t and 'Started for you' not in t, 'week1: a colleague’s testimony is said to be started for them, not for you', t[:400])
     ok(not errs, 'week1: no script error, the day it is work', errs[:3]); b.close()
+
+# A promise made before a committee is named can be taken back; a bill carried over says the Lateral rule too (with the four switches on, as the team has them); Team and the Help link.
+def week1r(p):
+    FEB = datetime.datetime(2026, 1, 29, 19, 0)
+    def setup(rec):
+        x = bill(rec, 0, referrals=[], committee=None, stage='introduced', intro_year=2025, last_action='Referred', stage_override=None)
+        rec.data['bill_assignments'].append({'bill_id': x['id'], 'advocate_id': rec.me['id']}); rec.data['hearings'][:] = []; rec.data.setdefault('legislator_notes', [])[:] = []
+        hearing(rec, bill(rec, 1, referrals=['HLT'], committee='HLT', stage='first_decking', stage_override=None), FEB)
+        # Any one legislator of the House will do: the chair of a House committee.
+        return num(x), str(next(m['legislator_id'] for m in rec.data['committee_members'] if m['committee'] == 'HLT' and m['role'] == 'chair'))
+    b, pg, rec, (n, leg), errs = live(p, setup, FEB, 390, 844)
+    pg.evaluate("async () => { Object.assign((await import('./nextup/soon.js')).soon, { path: true, order: true, since: true, hearing: true }); }")
+    text = lambda sel: ' '.join(pg.inner_text(sel).split())
+    def leaf(*a): pg.evaluate("a => { const A = window.__nextup.APP; A.close(true); A.leaf(...a); }", list(a)); pg.wait_for_timeout(600)
+    pg.evaluate("n => { const A = window.__nextup.APP; A.close(true); A.open('bill', n); }", n); pg.wait_for_timeout(900); t = text('#v-bill')
+    ok('No movement since 2025' in t and 'Must reach its last committee by' in t and 'deadline for this step' not in t, 'week1r: a bill carried over with no committee says it has to reach its last committee', t[-700:])
+    if SHOTS: pg.screenshot(path=f'{SHOTS}/week1r-carried.png', full_page=True)
+    def say(tick, words):
+        leaf('bill', n); pg.locator(f'#leaf textarea[data-draft="talk:{n}"]').fill(words); pg.locator(f'select[data-draft="talk:{n}:leg"]:visible').first.select_option(leg); pg.wait_for_timeout(400)
+        btn = pg.locator(f'#leaf [data-do={tick}]:visible')
+        if not btn.count(): return False
+        btn.first.click(); pg.wait_for_timeout(400); pg.locator('#leaf [data-do=talk]:visible').first.click(); pg.wait_for_timeout(1200); return True
+    promised = lambda: pg.evaluate("n => !!window.__nextup.M.bill(n).promised", n)
+    ok(say('promise', 'Said they will hear it') and promised(), 'week1r: (a promise is written down)')
+    ok(say('refused', 'Changed their mind') and not promised(), 'week1r: a later no from the same legislator takes the promise back', (rec.data.get('legislator_notes') or [{}])[-1])
+    leaf('bill', n); ok('Hearing promised' not in text('body'), 'week1r: and the bill no longer says a hearing is promised')
+    ok(say('promise', 'Yes after all') and promised(), 'week1r: and a yes after that counts again')
+    if SHOTS: leaf('bill', n); pg.locator(f'#leaf textarea[data-draft="talk:{n}"]').scroll_into_view_if_needed(); pg.screenshot(path=f'{SHOTS}/week1r-promise.png')
+    leaf('team')
+    r = pg.evaluate("() => [...document.querySelectorAll('#leaf .p-man-say')].filter(e => e.children.length > 1).map(e => { const [a, z] = [...e.children].map(c => c.getBoundingClientRect()); return z.top >= a.bottom - 1 && Math.abs(z.left - a.left) < 2; })")
+    if SHOTS: pg.locator('#leaf .p-man-say').last.scroll_into_view_if_needed(); pg.screenshot(path=f'{SHOTS}/week1r-team.png')
+    ok(r and all(r), 'week1r: in Team the role stands on its own line under the jobs', r)
+    leaf('hearing', pg.evaluate("window.__nextup.M.hearings()[0].id"))
+    for turn in ('first', 'again, after folding it'):
+        pg.locator('#leaf :is([data-a="how:9"], [data-b="how:9"])').click(); pg.wait_for_timeout(900)
+        head = pg.locator('#leaf [data-key="how:9"]'); y = head.bounding_box()['y']
+        ok(head.get_attribute('aria-expanded') == 'true' and y < 300, f'week1r: the link to what to do at a hearing opens it at the top, {turn}', [head.get_attribute('aria-expanded'), y])
+        head.click(); pg.wait_for_timeout(300); pg.locator('#leaf [data-do=back]').click(); pg.wait_for_timeout(500)
+    ok(not errs, 'week1r: no script error', errs[:3]); b.close()
 
 # What stands under a testimony job's name takes its own room: on a laptop it was printed under the calendar and the paper, and the link could not be pressed.
 ROOM = """() => { const o = document.querySelector('#v-next-up .job.open'), at = s => o.querySelector(s).getBoundingClientRect();
@@ -308,7 +348,7 @@ def week1p(p):
     ok('cleared it' not in t and re.search(r'(is|are) past [A-Z]', t), 'week1p: what was cleared is named by its date', t[:600])
     ok(not errs, 'week1p: no script error', errs[:3]); b.close()
 
-T = {f.__name__: f for f in [counts, opens, done, real, empty, search, words, week1, week1h, week1p]}
+T = {f.__name__: f for f in [counts, opens, done, real, empty, search, words, week1, week1h, week1p, week1r]}
 if __name__ == '__main__':
     with sync_playwright() as p:
         for k, f in T.items():

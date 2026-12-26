@@ -84,7 +84,9 @@ function billOf(raw, y, rowsOf) {
     const named = Object.values(b.ask.each).map(x => x.day).filter(Boolean).sort().at(-1); b.promised = all && a.answer === 'will_schedule' ? (named ? toMs(dayT(named, 12)) : true) : false;      // the day a chair named (legislator_notes.promised_on, 217); two chairs, the later one
     b.refused = a.answer === 'said_no'; b.asked = all && /^(asked|left_message)$/.test(a.answer); } }
   // A chair can promise a hearing before the Capitol has named the committee (R-440). The note then carries no committee, so chairAskOf reads it once the named committee's chair is who said it.
-  if (!at.length && stage === 'second') { const n = legNotesAll().filter(n => n.bill_id === raw.id && !n.committee && n.answer === 'will_schedule' && legs[n.legislator_id]?.chamber === b.chamber).sort((x, y) => String(x.created_at).localeCompare(String(y.created_at))).pop(); if (n) b.promised = n.promised_on ? toMs(dayT(String(n.promised_on).slice(0, 10), 12)) : true; }
+  // Each legislator's newest yes or no counts, so a promise taken back by a later no is no longer said.
+  if (!at.length && stage === 'second') { const each = new Map(); legNotesAll().filter(n => n.bill_id === raw.id && !n.committee && /^(will_schedule|said_no)$/.test(n.answer) && legs[n.legislator_id]?.chamber === b.chamber).sort((x, y) => String(x.created_at).localeCompare(String(y.created_at))).forEach(n => { each.delete(n.legislator_id); each.set(n.legislator_id, n); });
+    const n = [...each.values()].filter(n => n.answer === 'will_schedule').pop(); if (n) b.promised = n.promised_on ? toMs(dayT(String(n.promised_on).slice(0, 10), 12)) : true; }
   lazy(b, 'askT', () => { const a = st.deadline ? askBy(st) : null; return a ? { t: a.notice && !a.passed ? toT(a.at) : b.gate ? b.gate.t : null, notice: !!a.notice && !a.passed, passed: a.passed } : { t: b.gate ? b.gate.t : null, notice: false, passed: false }; });
   lazy(b, 'path', () => stage !== 'second' ? [] : pathwayStops(raw, st, db.counterparts || []).filter(x => x.state === 'next' && x.chamber === st.chamber).map(x => codesOf(x.committee)));
   lazy(b, 'then', () => b.path[0] || []);

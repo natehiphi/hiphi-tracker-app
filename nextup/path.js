@@ -79,7 +79,8 @@ function nowSay(b, s, past) {
   // The stop already names the chamber, so the committee goes without it.
   const com = at && `<b>${esc(M.stopName(b.at).replace(/^(House|Senate) /, ''))}${s.of > 1 && s.done != null ? `, ${nb(`${ORD[s.done] || `${s.done + 1}th`} of ${s.of}`)}` : ''}</b>`;
   const since = idleSince(b);
-  if (since) return [com, `No movement since ${since}`, s.by > 0 && `The ${b.year} deadline ${s.key === 'talks' ? 'to agree' : s.key[0] === 'v' ? 'for this vote' : at ? `for ${many ? 'these committees' : 'this committee'}` : 'for this step'} is ${on}`];
+  // Carried over with no committee yet, the Lateral rule is still the one to say (R-440).
+  if (since) return [com, `No movement since ${since}`, s.by > 0 && (mustBy(b) !== 'Must pass by' ? `${mustBy(b)} ${on}` : `The ${b.year} deadline ${s.key === 'talks' ? 'to agree' : s.key[0] === 'v' ? 'for this vote' : at ? `for ${many ? 'these committees' : 'this committee'}` : 'for this step'} is ${on}`)];
   if (s.key === 'gov') return ['On the desk'];
   if (s.key === 'talks') return ['Agreeing on one version', on && `Agree by ${on}`];
   if (s.key[0] === 'v') return ['Waiting for the vote', on && `Must pass by ${on}`];
