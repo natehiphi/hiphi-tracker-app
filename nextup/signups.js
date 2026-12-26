@@ -116,15 +116,16 @@ const NEWS = { off: 'It is off your calendar.', on: 'It is on your calendar agai
 const invitedTo = id => rows.filter(r => r.invited_id && !r.came_on && idNow(r.invited_id) === idNow(id));
 const tell = (l, what) => { const on = l.filter(r => !r.removed_at); return on.length ? `${few(on)} ${on.length > 1 ? 'were' : 'was'} invited to ${what}: let them know` : ''; };
 /** An event goes to another day of its month: what to tell the coordinator, or '' */
-export const moved = (id, on) => on < today() ? '' : tell(invitedTo(id).filter(r => r.invited_day !== on), 'the old day');
+export const moved = (id, on) => { tie(); return on < today() ? '' : tell(invitedTo(id).filter(r => r.invited_day !== on), 'the old day'); };
 /** An event went to another month, where it is a new date: its people go with it */
 export const follow = (from, to) => { const l = invitedTo(from), w = mine().signMoved ||= {}; w[from] = to; delete w[to]; saveMine(); l.forEach(r => save(r, { invited_id: to })); const e = eventAt(to); return e && e.on < today() ? '' : tell(e ? l.filter(news) : l, 'the old day'); };
 /** An event is off its day: who was invited to it. Their card keeps what they were asked to, and nobody is asked whether they came before that day */
-export const offDay = id => tell(invitedTo(id).filter(r => !r.knows_off && r.invited_day >= today()), 'it');
+export const offDay = id => { tie(); return tell(invitedTo(id).filter(r => !r.knows_off && r.invited_day >= today()), 'it'); };
 /** An event that was taken off and is written down again, on the day it had or on the day this person heard, is the same event to them */
 const alive = (e, heard) => { if (!e || e.live) return e; const l = page.events().filter(d => d.live && d.title === e.title), on = day => day && l.find(d => d.on === day); return on(heard) || on(e.on) || e; };
 /** Keeps the cards with their events. One from before 25 December has no invited_id at all, only the words, and for an hour that day `heard`: what the person last heard. '' is something in the coordinator's own words, and
- *  stays that, even if it reads like an event. True when a card changed: a form that is open on it has to be drawn again */
+ *  stays that, even if it reads like an event. It is asked each time before the cards are drawn or read, and not only when a date is saved: a date that comes from another month is not on the calendar until its idea is, a moment
+ *  later, and the card said that the event was off. True when a card changed: a form that is open on it has to be drawn again */
 export const tie = () => rows.filter(r => r.invited_on && !r.came_on).filter(r => {
   if (r.invited_id === undefined) { const l = page.events().filter(d => asked(d) === r.invited_to), d = l.find(d => d.live) || l[0]; if (d) save(r, tiedTo(d, r.heard && dayIn({ ...r, invited_to: r.heard }))); return d; }
   const e = eventOf(r), d = alive(e, r.invited_day); if (d !== e) save(r, { invited_id: d.id }); return d !== e;
@@ -159,7 +160,7 @@ const few = l => { const n = l.map(first); return n.length > 3 ? `${n.slice(0, 2
 function waiting() { const of = (k, ok) => live().filter(r => groupOf(r) === k && ok(r)), hello = of('new', reachable), see = of('see', past), next = of('next', reachable), tell = live().filter(news), met = of('new', r => !reachable(r)); return { hello, see, next, met, tell, at: hello.length ? 'new' : tell.length || see.length ? 'see' : next.length ? 'next' : '' }; }
 export const waits = (later, more = '') => {      // more: what is on today. alsoMet: whoever said yes to nothing is a sentence, after the ones who can be reached
   if (known !== S.me?.id) { if (!asking) { asking = true; load().then(() => { if (APP.view === 'next-up') APP.redraw(); }, e => console.warn('people waiting:', e?.message || e)).finally(() => { asking = false; }); } return null; }
-  const { hello, see, next, met, tell, at } = waiting(), n = hello.length, t = tell.length, far = tell.filter(r => !reachable(r)), alsoMet = `${far.length ? ` Tell ${esc(few(far))} in person.` : ''}${met.length ? ` Say aloha to ${esc(few(met))} in person.` : ''}`, end = more ? ` ${esc(more)}` : ''; if (!at || (at === 'next') !== !!later) return null;
+  tie(); const { hello, see, next, met, tell, at } = waiting(), n = hello.length, t = tell.length, far = tell.filter(r => !reachable(r)), alsoMet = `${far.length ? ` Tell ${esc(few(far))} in person.` : ''}${met.length ? ` Say aloha to ${esc(few(met))} in person.` : ''}`, end = more ? ` ${esc(more)}` : ''; if (!at || (at === 'next') !== !!later) return null;
   if (at === 'next') return { title: 'Who will you invite next?', html: `<p class="nx-try"><button type="button" class="btn main" ${does('signgo')}>See your people</button><span>${esc(first(next[0]))} ${next.length > 1 ? 'and others are' : 'is'} ready to be asked to something.${alsoMet}</span></p>` };
   const came = see.length ? ` And did ${esc(few(see))} come?` : '';
   if (!n && t) return { title: `Let ${few(tell)} know`, html: `<p class="nx-try"><button type="button" class="btn main" ${does('signgo')}>See your people</button><span>What you invited ${t > 1 ? 'them' : esc(first(tell[0]))} to has changed.${came}${alsoMet}${end}</span></p>` };
@@ -174,6 +175,7 @@ function card(r, [, , field, step]) {
 // what the database's rule for reading a card says (R-443-signups.sql in the backend repo)
 const WHO = `<p class="pls-quiet pls-who">${DEMO ? 'When this is real, only' : 'Only'} you and the admins can see these people. No other coordinator can.</p>`;
 export function screen(must) {
+  tie();
   const f = form(), l = live(), adding = f?.kind === 'one' && !f.id, sheet = f?.kind === 'many';
   const groups = GROUPS.map(g => { const here = l.filter(r => groupOf(r) === g[0]); return here.length ? `<section class="pls-g" aria-label="${g[1]}"><h2>${g[1]}</h2><ul>${here.map(r => card(r, g)).join('')}</ul></section>` : ''; }).join('');
   return `<h1 class="d" tabindex="-1">People you signed up</h1><div class="pl-list pld-cal pls"><div class="pls-top"><button type="button" class="btn main" ${does('signadd')} aria-expanded="${adding}">Add a sign-up</button><button type="button" class="btn second" ${does('signmany')} aria-expanded="${sheet}">Add several</button></div>${WHO}${told ? `<p class="pls-told" role="status" tabindex="-1">${esc(told)}</p>` : ''}${adding ? oneForm(f) : sheet ? manyForm(f) : ''}${groups || '<p class="pld-none">Nobody yet. Add the first person you meet.</p>'}${gone()}${must}</div>`;

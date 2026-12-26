@@ -430,6 +430,26 @@ def over_and_undone(p):
     b.done('over and undone')
 
 @test
+def by_another_month(p):
+    """an event is taken off, and the same idea comes back to that day by way of another month: the card knows it at once, and not only when the page is opened again (the random test of 25 December)"""
+    b = B(p)
+    for size in (PHONE, WIDE):
+        pg = b.fresh(size, people=False); tag = f'by another month {size[0]}'; lines = '#v-plan .pl-list .pld-lines [data-do=plandate]'; view = lambda v: (pg.evaluate(f"window.__nextup.APP.verbs.planview('{v}')"), pg.wait_for_timeout(300))
+        def news(): c = b.card('Kimo').locator('.pls-news'); return ' '.join(c.inner_text().split()) if c.count() else ''
+        said = lambda: ' '.join(b.card('Kimo').inner_text().split())
+        def date(): view('list'); pg.locator(lines).first.click(); pg.wait_for_timeout(250)
+        def off(): date(); b.press('#v-plan [data-do=plandateremove]', 450)
+        def into(on): date(); pg.fill('#pld-on', on); b.press('#v-plan [data-do=plandatesave]', 300); b.press('[data-do=plandateinto]', 900)
+        def dated(on): pg.evaluate(f"async on => {{ {KEEP} const p = (await k.plans.read()).rows.find(r => r.own_title && !r.removed_at && r.month.slice(0, 7) === on.slice(0, 7)); await k.dates.save({{ id: crypto.randomUUID(), pick_id: p.id, removed_at: null }}, {{ on, from: '', to: '', place: '' }}); }}", on); b.reload(False)
+        pg.evaluate(f"async () => {{ {KEEP} await k.plans.save({{ id: crypto.randomUUID(), month: '2026-04-01', idea_id: null, own_title: 'Talk with my street', own_stage: 'g', own_builds: 'leaders', removed_at: null }}, {{ amount: '' }}); }}"); b.reload(False); dated('2026-04-11')
+        view('people'); b.card('Kimo').locator('[data-b=welcomed_on]').click() if b.card('Kimo').locator('[data-b=welcomed_on]').count() else None; pg.wait_for_timeout(300); b.card('Kimo').locator('[data-b=invited_on]').click(); pg.wait_for_timeout(300); b.fill(to='Talk with my street, Sat, April 11'); b.save()
+        off(); view('people'); ok(news().startswith('It is off your calendar.'), f'{tag}: taken off, and that is said', said())
+        dated('2026-04-25'); into('2026-05-09'); into('2026-04-11'); view('people'); ok('Sat, April 11' in said() and not news(), f'{tag}: the idea is back on that day from May: nothing to tell', said())
+        pg.evaluate("window.__nextup.APP.go('next-up')"); pg.wait_for_timeout(500); ok('Kimo know' not in b.text('#v-next-up'), f'{tag}: nor on the front page', b.text('#v-next-up')[:200]); pg.evaluate("window.__nextup.APP.go('plan')"); pg.wait_for_timeout(400)
+        date(); pg.fill('#pld-on', '2026-04-14'); b.press('#v-plan [data-do=plandatesave]', 500); ok('Kimo was invited to the old day: let them know' in b.text('#undo'), f'{tag}: it moves on, and that is said', b.text('#undo')); view('people'); ok('Tue, April 14' in said() and news().startswith('The day has changed.'), f'{tag}: on the card too', said()); now = said(); b.reload(False); view('people'); ok(said() == now, f'{tag}: the same after a reload', [now, said()])
+    b.done('by another month')
+
+@test
 def straight_to_it(p):
     """a number that is too short in the sheet: the keyboard is in that box, so that the next digit is typed and not taken for a shortcut. And the last place is whole on a narrow phone"""
     b = B(p)
