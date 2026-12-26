@@ -25,7 +25,10 @@ const read = () => { try { const v = JSON.parse(box().getItem(key()) || 'null');
 const write = v => { if (moving()) return; try { box().setItem(key(), JSON.stringify(v)); } catch { /* a full or blocked store: kept for this visit only */ } };
 // Yours, or one you had work on at the last look: testimony somebody gave you stays your business when it goes away, though you neither lead nor follow the bill.
 let worked = new Set();
+const workedOn = work => new Set(Object.values(work || {}).filter(w => w.kind !== 'go').map(w => w.bill));      // going to a hearing is not work on its bill
 const cares = n => { const b = M.bill(n); return !!b && (M.yoursBill(b) || worked.has(n)); };
+// A hearing you said you are going to is yours to hear about too, whoever leads its bills: called off or moved, you must not drive there (R-440).
+const goes = h => M.goingTo(h).includes(M.meId());
 // ---------- the work that was yours ----------
 // Kept with the visit, so that a hearing called off or moved, a bill put on hold, or testimony a teammate has now can say what it was to you (Nate, 26 Dec 2026: say when work goes away).
 const WRITING = /^(write|fix|file|late|check)$/, HAD = { write: 'You had testimony to write for it', fix: 'You had testimony to fix for it', approve: 'You had testimony to approve for it', second: 'You had testimony to look at for it', file: 'You had testimony to file for it', late: 'You had testimony to file for it', wrote: 'You wrote testimony for it' };
@@ -34,6 +37,8 @@ function myWork() {
   const out = {}, put = (bill, key, x) => { out[`${bill}|${key}`] ??= { bill, ...x }; };
   M.state().jobs.filter(j => !j.done && M.has(j) && j.kind !== 'no').forEach(j => put(j.bill, j.d?.id || j.h?.id || j.kind, { kind: j.kind, code: j.code, d: j.d?.id || null, h: j.h?.id || null, at: j.h?.scheduled_at || null }));
   M.bills().forEach(b => (S.drafts?.[b.raw.id] || []).filter(d => d.submitted_by === M.meId() && /^(review|second_review|approved)$/.test(d.status)).forEach(d => put(b.number, d.id, { kind: 'wrote', code: d.committee, d: d.id, at: (S.hearings || []).find(h => h.id === d.hearing_id)?.scheduled_at || null })));
+  // Kept too: where you said you would be. A moved hearing is a new row on the real tracker, and your "I'm going" stays on the old one.
+  M.state().hearings.filter(goes).forEach(h => h.bills.forEach(n => put(n, `go|${h.code}`, { kind: 'go', code: h.code })));
   return out;
 }
 /** testimony that was yours and is a teammate's now: who has it, sent it or filed it. Only what the rows show; null when nobody else's hand is on it, or you handed it over yourself */
@@ -46,7 +51,7 @@ function takenBy(w) {
   return d && /^(write|fix)$/.test(w.kind) && /^(review|second_review|approved)$/.test(d.status) && d.submitted_by && d.submitted_by !== M.meId() ? { who: M.nameOfId(d.submitted_by), did: 'sent' } : null;
 }
 const rowOf = (h, n) => h.rows.find(r => r.bill_id === M.bill(n).raw.id) || h.rows[0], mark = (h, n) => `${n}|${h.code}|${h.rows[0].scheduled_at}`, spot = s => s.split('~')[0];
-const onCalendar = () => M.hearings().flatMap(h => h.bills.filter(cares).map(n => `${mark(h, n)}~${h.room || ''}`)), rooms = l => new Map((l || []).map(s => s.split('~')));
+const onCalendar = () => M.hearings().flatMap(h => h.bills.filter(n => goes(h) || cares(n)).map(n => `${mark(h, n)}~${h.room || ''}`)), rooms = l => new Map((l || []).map(s => s.split('~')));
 // A time that has left the calendar while the bill has another with that committee within two weeks of it was moved, not called off (as build.js reads it). It is
 // forgotten, or calling off the new time was told twice: once for each time the hearing ever had (R-440).
 const movedAway = (s, on) => { const [n, code, at] = spot(s).split('|'); return !on.some(x => spot(x) === spot(s)) && on.some(x => { const [m, c, t] = spot(x).split('|'); return m === n && c === code && Math.abs(Date.parse(t) - Date.parse(at)) < 14 * 864e5; }); };
@@ -66,14 +71,14 @@ function visit() {
     v.now = myWork(); v.work = { ...v.now, ...v.work };      // what was recorded first stays: the hearing's time as it was before a move
     // What you handed on or stepped down from yourself is not news to you.
     const did = new Set(M.logOf().filter(e => e.who === M.me() && (/^(give|take)$/.test(e.kind) || /\blead/i.test(e.say || ''))).map(e => e.bill)); Object.entries(v.work).forEach(([k, w]) => { if (did.has(w.bill) && !v.now[k]) delete v.work[k]; });
-    worked = new Set(Object.values(v.work).map(w => w.bill));
+    worked = workedOn(v.work);
     const on = onCalendar(), still = l => (l || []).filter(s => !movedAway(s, on)); v.base = still(v.base); v.known = [...new Map([...still(v.known), ...on].map(s => [spot(s), s])).values()];
     if (week) { v.hist = { ...v.hist, [week.stop]: v.known }; v.mine = { ...v.mine, [week.stop]: v.now }; } } }
-  worked = new Set(Object.values(v.work || {}).map(w => w.bill)); write(v); return v;
+  worked = workedOn(v.work); write(v); return v;
 }
 
 // ---------- what happened ----------
-// rank: what matters most comes first. 0 stopped, 1 called off or moved, 2 a chair said no, 3 passed, 4 newly posted or promised.
+// rank: what matters most comes first. -2 a hearing of today or tomorrow called off or moved, -1 what takes your work away, 0 stopped, 1 called off or moved, 2 a chair said no, 3 passed, 4 newly posted or promised.
 const rankOf = e => /^(stopped|hold|veto)$/.test(e.kind) ? 0 : e.kind === 'answer' ? (e.head === 'Said no' ? 2 : 4) : 3;
 // The practice day's sample news (sample) is the same at every look. Otherwise: everything of the last seven days that has not been told, so a result that comes in
 // late, on a day already past, is still told once. The first look marks what was there before it as known, and tells none of that.
@@ -93,11 +98,17 @@ function since() {
   // the calendar at either time counts (R-440).
   const calls = M.state().hearings.filter(h => h.cancelled), setAt = (h, n) => Date.parse(rowOf(h, n).notice_posted_at) || 0;
   const times = (h, n) => calls.filter(x => x.code === h.code && x.bills.includes(n) && Math.abs(x.at - h.at) < 14 * 24);
-  M.state().hearings.forEach(h => h.bills.filter(cares).forEach(n => {
-    const r = rowOf(h, n), posted = r.notice_posted_at ? time.toT(r.notice_posted_at) : null, mine = work.find(w => w.bill === n && w.code === h.code && HAD[w.kind] && w.at && (h.cancelled || h.was && w.at !== r.scheduled_at));
-    if (h.cancelled) { const all = times(h, n); if (all.some(x => setAt(x, n) > setAt(h, n))) return; if (all.some(x => base.has(mark(x, n)) || had.has(mark(x, n))) || mine) put(null, n, mine ? -1 : 1, 'Hearing called off', `It was set for ${when(h)}${mine ? `. ${HAD[mine.kind]}, and there is nothing to send now` : ''}`, mine ? 'Hearing called off, nothing to send' : null, { key: `${n}|Hearing called off|It was set for ${when(h)}` }); return; }
+  const atHand = t => M.dayOf(t) === 0 || M.dayOf(t) === 1;      // somebody may be about to drive there (R-440)
+  const went = (h, n) => goes(h) || work.some(w => w.kind === 'go' && w.bill === n && w.code === h.code), rank = n => M.bill(n)?.position === 'm' ? 1 : 0;
+  // Of a hearing you only go to, it is told once, by one of its bills, and only that it is off, moved or in another room.
+  // One bill taken off a hearing, or set apart from it: whoever only goes there still goes, so it is not their news.
+  const rest = h => h.cancelled ? M.stillOn(h) : !!h.was && !goes(h) && M.state().hearings.some(x => x !== h && !x.cancelled && x.code === h.code && x.at === h.was.at);
+  const toldOf = h => { const own = h.bills.filter(cares); return own.length ? own : rest(h) ? [] : h.bills.filter(n => M.bill(n) && went(h, n)).sort((a, b) => rank(a) - rank(b)).slice(0, 1); };
+  M.state().hearings.forEach(h => toldOf(h).forEach(n => {
+    const go = went(h, n), from1 = list.length, r = rowOf(h, n), posted = r.notice_posted_at ? time.toT(r.notice_posted_at) : null, mine = work.find(w => w.bill === n && w.code === h.code && HAD[w.kind] && w.at && (h.cancelled || h.was && w.at !== r.scheduled_at));
+    if (h.cancelled) { const all = times(h, n), off = M.stillOn(h), head = off ? 'Taken off a hearing' : 'Hearing called off'; if (all.some(x => setAt(x, n) > setAt(h, n))) return; if (all.some(x => base.has(mark(x, n)) || had.has(mark(x, n))) || mine || go) put(null, n, atHand(h.at) ? -2 : mine ? -1 : 1, head, `It was set for ${when(h)}${off ? '. The hearing itself was not called off' : ''}${mine ? `. ${HAD[mine.kind]}, and there is nothing to send now` : ''}`, mine ? `${head}, nothing to send` : null, { key: `${n}|Hearing called off|It was set for ${when(h)}`, go }); return; }
     if (h.at <= M.now()) {        // a result that its hearing carries: the Capitol's line for it is left out above, so it is said here
-      const o = M.dayOf(h.at) >= first && outcome(h, n); if (!o) return; const held = o.startsWith('Put on hold');
+      const o = cares(n) && M.dayOf(h.at) >= first && outcome(h, n); if (!o) return; const held = o.startsWith('Put on hold');
       put(M.dayOf(h.at), n, held ? 0 : 3, held ? 'On hold' : 'Passed', `${M.stopName(h.by)}${o.replace(/^(Put on hold|Passed with changes|Passed)/, '')}${o.includes('with changes') ? ', with changes' : ''}`);
       return;
     }
@@ -105,14 +116,15 @@ function since() {
     const id = `${n}|hearing|${when(h)}`, room = h.room || '', told = v.told?.[`${n}|room|${when(h)}`]?.[2] ?? v.told?.[id]?.[2] ?? base.get(mark(h, n));
     if (told != null && told !== room) put(0, n, 1, 'Room changed', `${when(h)}, now ${M.roomSay(h)}`, null, { key: `${n}|room|${when(h)}`, room });
     const due = mine && M.jobsFor(n).find(j => !j.done && M.has(j) && HAD[j.kind] && j.code === h.code);
-    if (posted != null && (sample ? posted >= from && !base.has(mark(h, n)) : M.dayOf(posted) >= first)) put(M.dayOf(posted), n, mine ? -1 : h.was ? 1 : 4, h.was ? 'Hearing moved' : 'Hearing posted', `${h.was ? 'Now ' : ''}${when(h)}, ${M.roomSay(h)}${mine ? `. ${HAD[mine.kind]}${due ? `, now due ${M.when(M.due(due).t)}` : ''}` : ''}`, `${h.was ? 'Hearing moved to' : 'Hearing'} ${M.date(h.at).replace(/ /g, '\u00a0')}`, { key: id, room });
+    if (posted != null && (cares(n) || h.was) && (sample ? posted >= from && !base.has(mark(h, n)) : M.dayOf(posted) >= first)) put(M.dayOf(posted), n, h.was && (atHand(h.was.at) || atHand(h.at)) ? -2 : mine ? -1 : h.was ? 1 : 4, h.was ? 'Hearing moved' : 'Hearing posted', `${h.was ? 'Now ' : ''}${when(h)}, ${M.roomSay(h)}${mine ? `. ${HAD[mine.kind]}${due ? `, now due ${M.when(M.due(due).t)}` : ''}` : ''}`, `${h.was ? 'Hearing moved to' : 'Hearing'} ${M.date(h.at).replace(/ /g, '\u00a0')}`, { key: id, room });
+    if (go) list.slice(from1).forEach(e => { e.go = true; });
   }));
   work.forEach(w => { const t = takenBy(w); if (t) put(0, w.bill, -1, t.did ? `${t.who} ${t.did} the testimony` : `Now with ${t.who}`, `${M.committee(w.code).name} testimony, which was yours to ${TO[w.kind]}`, `${t.who} ${t.did || 'has'} your testimony`, { key: `${w.bill}|taken|${w.d || w.code}|${t.who}` }); });
   // A bill put on hold takes what was still to do on it with it: said on the line that says it is on hold, not on a second one.
-  list.filter(e => e.head === 'On hold' && work.some(w => w.bill === e.bill && w.kind !== 'wrote') && !M.jobsFor(e.bill).some(j => !j.done && M.has(j))).forEach(e => Object.assign(e, { key: `${e.bill}|${e.head}|${e.what}`, rank: -1, short: 'On hold, your work on it stops', what: `${e.what ? `${e.what}. ` : ''}You had work on it, and there is nothing more to do now` }));
+  list.filter(e => e.head === 'On hold' && work.some(w => w.bill === e.bill && !/^(wrote|go)$/.test(w.kind)) && !M.jobsFor(e.bill).some(j => !j.done && M.has(j))).forEach(e => Object.assign(e, { key: `${e.bill}|${e.head}|${e.what}`, rank: -1, short: 'On hold, your work on it stops', what: `${e.what ? `${e.what}. ` : ''}You had work on it, and there is nothing more to do now` }));
   const seen = new Set(), k = e => e.key || `${e.bill}|${e.head}|${e.what}`;
   // Our bills first (a side chosen), then those with none yet, then the ones we only monitor; within each, what matters most.
-  const side = e => { const p = M.bill(e.bill).position; return p === 'm' ? 2 : p == null ? 1 : 0; };
+  const side = e => { const p = M.bill(e.bill).position; return e.go ? 0 : p === 'm' ? 2 : p == null ? 1 : 0; };
   let out = list.filter(e => !seen.has(k(e)) && seen.add(k(e))).sort((a, b) => side(a) - side(b) || a.rank - b.rank || (b.day ?? 0) - (a.day ?? 0));
   if (!sample) {
     const kept = e => [time.toMs((e.day ?? 0) * 24), window.HIPHI_WEEK?.stop ?? 0, ...(e.room != null ? [e.room] : [])], old = e => e.day != null && (!v.from || e.day < M.dayOf(from));
@@ -120,8 +132,9 @@ function since() {
     if (x.state === '' && M.bills().length) {
       if (!v.based) { v.based = true; before(out.filter(old)); }
       // A bill that has become yours brings its old news with it, and none of that came since your last visit: marked as the first look's is. A late result on a bill that was already yours is still told (R-440).
-      const mine = M.bills().map(b => b.number).filter(cares);
-      if (v.bills) before(out.filter(e => old(e) && !v.bills.includes(e.bill) && !v.shown?.[k(e)]));
+      // Where you only go is kept apart (go|HB 1), or a hearing of theirs that was moved would be taken for a newly yours bill's old news and never told.
+      const mine = [...M.bills().map(b => b.number).filter(cares), ...new Set(work.filter(w => w.kind === 'go').map(w => `go|${w.bill}`))], as = e => e.go && !cares(e.bill) ? `go|${e.bill}` : e.bill;
+      if (v.bills) before(out.filter(e => old(e) && !v.bills.includes(as(e)) && !v.shown?.[k(e)]));
       v.bills = mine;
     }
     out = out.filter(e => (e.head === 'Room changed' ? v.told?.[e.key]?.[2] !== e.room : !v.told?.[k(e)]) && (v.based || !old(e)));
@@ -136,8 +149,8 @@ function since() {
 // ---------- on Next Up ----------
 // The bills we only monitor do not stand in the way: each kind of news about them is one line that opens.
 const WATCHED = { Stopped: n => `${n} stopped`, 'On hold': n => `${n} ${n === 1 ? 'was' : 'were'} put on hold`, Vetoed: n => `${n} ${n === 1 ? 'was' : 'were'} vetoed`, Passed: n => `${n} passed`, 'It is law': n => `${n} became law`,
-  'Hearing posted': n => `${n} ${n === 1 ? 'has' : 'have'} a hearing posted`, 'Hearing moved': n => `${n} had a hearing moved`, 'Hearing called off': n => `${n} had a hearing called off`, 'Room changed': n => `${n} had a room change`, 'Said no': n => `${n} had a chair say no`, Promised: n => `${n} got a chair's promise` };
-const watched = e => M.bill(e.bill).position === 'm';
+  'Hearing posted': n => `${n} ${n === 1 ? 'has' : 'have'} a hearing posted`, 'Hearing moved': n => `${n} had a hearing moved`, 'Hearing called off': n => `${n} had a hearing called off`, 'Taken off a hearing': n => `${n} came off a hearing`, 'Room changed': n => `${n} had a room change`, 'Said no': n => `${n} had a chair say no`, Promised: n => `${n} got a chair's promise` };
+const watched = e => !e.go && M.bill(e.bill).position === 'm';      // where you are going is never folded away with what we only watch
 function folded(list) { const g = new Map(); list.filter(watched).forEach(e => g.set(e.head, [...(g.get(e.head) || []), e]));
   return [...g].map(([head, l]) => ({ head, l, words: (WATCHED[head] || (n => `${n}: ${head.toLowerCase()}`))(l.length).replace(/^(\d+)/, `$1 ${l.length === 1 ? 'bill' : 'bills'} we only monitor`) })); }
 // News, not work: quiet type, no filled block, no count in red. In the margin three lines; where there is no room, and on the phone, one.

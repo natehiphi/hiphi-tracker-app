@@ -111,6 +111,7 @@ const drawLeaf = (enter) => {
   else if (had) ($$('button, a, input, textarea, select', el).find(x => sign(x) === was) || $$('[data-do=sort]', el)[sorts] || $('#leaf-title')).focus({ preventScroll: true });
 };
 APP.leaf = (id, arg) => {
+  if (id === 'hearing') APP.otherSitting(arg);
   shut(); const first = !stack.length; if (first) { const e = document.activeElement; came = { e, do: e.dataset.do, a: e.dataset.a, b: e.dataset.b }; }
   stack.push([id, arg]); const el = $('#leaf'); el.hidden = $('#veil').hidden = false; $('#page').inert = true; drawLeaf(true);
   if (first) stepIn();
@@ -119,6 +120,8 @@ APP.leaf = (id, arg) => {
   else $('.leaf-body', el).animate([{ opacity: 0, transform: 'translateX(24px)' }, { opacity: 1, transform: 'none' }], { duration: 220, easing: EASE });
 };
 APP.back = () => { if (stack.length < 2) return APP.close(); stack.pop(); drawLeaf(true); };
+// "You are going" names one hearing: it does not stay on the screen under another one, whose panel or page says who is going there (R-440).
+APP.otherSitting = id => { const n = $('#undo:not([hidden]) [data-do=undo]')?.dataset.a, e = n && M.logOf().find(x => x.n === +n); if (e && /^att:/.test(e.on) && e.on !== `att:${id}`) $('#undo').hidden = true; };
 // on: a page opens next, and takes the panel's step in the browser's history.
 APP.close = (now, on) => {
   if (!stack.length) return; stack = []; markNav(); if (!on) stepOut(); const el = $('#leaf'), veil = $('#veil'); $('#page').inert = false;

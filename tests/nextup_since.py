@@ -59,6 +59,48 @@ with sync_playwright() as p:
     pg.wait_for_timeout(600); s = ' '.join(pg.locator('.nx-since').inner_text().split())
     ok('Hearing called off' in s, 'a hearing that was there at the last visit and is called off is said first', s)
     pg.context.close()
+    # a hearing of today called off stands before a bill of ours that stopped: somebody may be about to drive there (R-440)
+    pg = page(br, 'KV', (1440, 900), errs)
+    got = pg.evaluate("""(()=>{const M=window.__nextup.M, mine=b=>b && M.yoursBill(b) && b.position != null && b.position !== 'm', h=M.hearings().find(h=>M.dayOf(h.at) < 2 && h.bills.some(n=>mine(M.bill(n)))), k='nextup:since:'+M.meId(), x=JSON.parse(sessionStorage.getItem(k)); h.bills.forEach(n=>{ for (const m of [x.work, x.now]) Object.keys(m||{}).filter(q=>q.startsWith(n+'|')).forEach(q=>delete m[q]); }); sessionStorage.setItem(k, JSON.stringify(x)); M.state().jobs.filter(j=>h.bills.includes(j.bill)).forEach(j=>{ j.ids = []; }); const b=M.bills().find(b=>mine(b) && !h.bills.includes(b.number));
+      const v=JSON.parse(sessionStorage.getItem('nextup:since:'+M.meId())); v.base=[`${h.code}|${h.rows[0].scheduled_at}`]; sessionStorage.setItem('nextup:since:'+M.meId(), JSON.stringify(v));
+      h.cancelled = true; Object.defineProperties(b, {stage: {value: 'stopped'}, over: {value: M.now() - 24}, why: {value: 'No hearing'}}); window.__nextup.APP.draw(); return b.number})()""")
+    pg.wait_for_timeout(900); heads = pg.locator('.nx-since .sn-line b').all_inner_texts(); one = pg.locator('.sn-one span').first.text_content()
+    pg.evaluate("window.__nextup.APP.verbs.sinceall()"); pg.wait_for_timeout(700); told = pg.locator('#leaf .sn-row b').all_inner_texts()
+    ok('Stopped' in told and heads[0] == 'Hearing called off' and one.startswith('Hearing called off'), 'today\'s hearing called off is told before the bill that stopped', (got, heads, one, told))
+    pg.context.close()
+    # a hearing you only go to, on a bill that is not yours: called off, or moved to a new row that does not carry your "I'm going", it is still told you (R-440)
+    for how in ('Hearing called off', 'Hearing moved'):
+        pg = page(br, 'SY', (1440, 900), errs)
+        hid = pg.evaluate("(()=>{const M=window.__nextup.M, h=M.hearings().find(h=>M.dayOf(h.at) < 2 && !M.goingTo(h).includes(M.meId()) && h.bills.every(n=>M.bill(n) && !M.yoursBill(M.bill(n)))); window.__nextup.APP.leaf('hearing', h.id); return h.id})()")
+        pg.wait_for_timeout(600); pg.locator('#leaf [data-do=going]').click(); pg.wait_for_timeout(900); pg.keyboard.press('Escape'); pg.wait_for_timeout(600)
+        # (the hearing's own full page is in the practice copy only: the confirmation stays on its own hearing's, not on another's)
+        if how == 'Hearing called off':
+            said = lambda: pg.locator('#undo').inner_text() if pg.locator('#undo').is_visible() else ''
+            pg.evaluate("i => window.__nextup.APP.open('lost', `hearing/${i}`)", hid); pg.wait_for_timeout(600); ok('You are going' in said(), 'the confirmation stays on its own hearing\'s page', said())
+            pg.evaluate("i => window.__nextup.APP.open('lost', `hearing/${window.__nextup.M.hearings().find(h => h.id !== i).id}`)", hid); pg.wait_for_timeout(600); ok('You are going' not in said(), 'and not on another hearing\'s page', said())
+            pg.evaluate("window.__nextup.APP.go('next-up')"); pg.wait_for_timeout(600)
+        pg.evaluate("""([id, how]) => { const M=window.__nextup.M, h=M.hearing(id), k='nextup:since:'+M.meId(), v=JSON.parse(sessionStorage.getItem(k));
+          v.base = [`${h.code}|${h.rows[0].scheduled_at}`]; sessionStorage.setItem(k, JSON.stringify(v));
+          if (how === 'Hearing called off') h.cancelled = true; else { h.was = {at: h.at, room: h.room}; h.at += 24; h.rows = h.rows.map(r => ({...r, id: 'moved-' + r.id, scheduled_at: '2026-03-18T19:00:00Z', notice_posted_at: '2026-03-16T18:30:00Z'})); }
+          window.__nextup.APP.draw(); window.__nextup.APP.verbs.sinceall(); }""", [hid, how])
+        pg.wait_for_timeout(900); told = pg.locator('#leaf .sn-row b').all_inner_texts()
+        ok(told.count(how) == 1 and told[0] == how, f'where you go, on a bill not yours: "{how}" is told once, and first', told[:5])
+        pg.context.close()
+    # one bill taken off a hearing that still takes place: whoever leads it hears that, and somebody who only goes to the hearing is told nothing (R-440)
+    for who, want in (('SY', []), ('KV', ['Taken off a hearing'])):
+        pg = page(br, who, (1440, 900), errs)
+        hid = pg.evaluate("""(()=>{const M=window.__nextup.M, yours=n=>M.yoursBill(M.bill(n)), fit=h=>h.bills.length > 1 && h.bills.every(n=>M.bill(n)) && !M.goingTo(h).includes(M.meId());
+          const h = M.hearings().find(h=>fit(h) && (M.meId() === M.idOf('Kevin') ? yours(h.bills[0]) : !h.bills.some(yours))); return h ? h.id : null})()""")
+        ok(hid, f'{who}: a practice hearing with two bills to try it on')
+        if hid:
+            pg.evaluate("i => window.__nextup.APP.leaf('hearing', i)", hid); pg.wait_for_timeout(600); pg.locator('#leaf [data-do=going]').click(); pg.wait_for_timeout(900); pg.keyboard.press('Escape'); pg.wait_for_timeout(600)
+            n = pg.evaluate("""id => { const M=window.__nextup.M, h=M.hearing(id), k='nextup:since:'+M.meId(), v=JSON.parse(sessionStorage.getItem(k)), r=h.rows[0], n=M.bills().find(b=>b.raw.id === r.bill_id).number;
+              v.base = [`${h.code}|${r.scheduled_at}`]; sessionStorage.setItem(k, JSON.stringify(v)); r.status = 'cancelled';
+              M.state().hearings.push({ ...h, id: h.id + '-off', cancelled: true, bills: [n], rows: [r] }); h.rows = h.rows.slice(1); h.bills = h.bills.filter(x => x !== n);
+              window.__nextup.APP.draw(); window.__nextup.APP.verbs.sinceall(); return n; }""", hid)
+            pg.wait_for_timeout(900); told = [t for t in pg.locator('#leaf .sn-row b').all_inner_texts() if t in ('Hearing called off', 'Taken off a hearing')]
+            ok(told == want, f'{who}: a bill taken off a hearing that goes on ({n})', told)
+        pg.context.close()
     # a practice week: from the stop before
     pg = page(br, 'KR', (1440, 900), errs, f'{BASE}/nextup-weeks.html?week=2026-02-09&as=KR')
     pg.locator('#wk button[data-to]').first.click(); pg.wait_for_function("window.HIPHI_WEEK && window.HIPHI_WEEK.stop === 1 && " + READY, timeout=90000); pg.wait_for_timeout(2500)
