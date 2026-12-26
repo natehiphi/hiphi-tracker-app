@@ -90,7 +90,8 @@ class B:
     def done(self, tag, allow=()):
         bad = [e for e in self.errs if not any(a in e for a in allow)]; ok(not bad, f'{tag}: no page or console error', ' | '.join(bad[:4])); self.b.close()
 
-WIDER_LEAF = "() => [...document.querySelectorAll('#leaf, #leaf .leaf-body')].some(e => e.scrollWidth > e.clientWidth + 1)"
+# a sheet slides in from 24 px to the right, and until it is there it is wider than itself: half a second after the press it was still on its way on a slow machine (GitHub, 26 December). So it is measured when it has arrived, however long that takes
+WIDER_LEAF = "async () => { const l = [...document.querySelectorAll('#leaf, #leaf .leaf-body')]; await Promise.all(l.flatMap(e => e.getAnimations()).map(a => a.finished.catch(() => {}))); return l.some(e => e.scrollWidth > e.clientWidth + 1); }"
 INSIDE = "s => { const e = [...document.querySelectorAll(s)].find(x => x.getClientRects().length); if (!e) return ['none']; const r = e.getBoundingClientRect(); return r.top >= -1 && r.left >= -1 && r.bottom <= innerHeight + 1 && r.right <= innerWidth + 1 ? [] : [Math.round(r.left), Math.round(r.top), Math.round(r.right), Math.round(r.bottom), innerWidth, innerHeight]; }"
 def heights(b): return b.pg.eval_on_selector_all('#v-plan .pl-row', 'l => l.map(x => Math.round(x.getBoundingClientRect().height * 10) / 10)')
 
