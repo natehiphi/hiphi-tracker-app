@@ -336,6 +336,37 @@ def teammate_reminded(p):
         ok(f'{kv} reminded them, 8:00 AM' in man and not t.pg.locator(f'#leaf .p-man button[aria-label="Nudge {who}"]').count(), 'their row says who and when', man); ok(today.count(f'{kv} reminded them') == 2, 'so do both lines under Today', today[:500]); t.shot('team-reminded')
         t.pg.evaluate("n => { window.__nextup.APP.close(true); window.__nextup.APP.leaf('bill', n); }", key(later)); t.pg.wait_for_timeout(700); s = t.text('#leaf'); ok(f'{kv} reminded {who}, 8:00 AM' in s, 'the bill’s panel too', s[:500]); t.done('reminded')
 
+@test
+def one_reminded_of_several(p):
+    """one of several approvers was reminded: the line says so, and Nudge still stands for the others, on the card and on the bill; it goes when all were"""
+    def setup(rec):
+        bare(rec); signers(rec, approve=['KV', 'KR', 'JS']); b = fresh(rec); lead(rec, b, rec.me['id']); h = hearing(rec, b, days=1 + 3 / 24, due=1); draft(rec, b, h, 'review', submitted_by=rec.me['id'], submitted_at=after(hours=-2))
+        said(rec, b, 'JN', f'@{by(rec, "KV")["full_name"].split()[0]} please approve {key(b)} by 12:00 PM today.', hours=-1); return b
+    for w, h in ((1280, 800), (390, 844)):
+        t = Page(p, w, h, setup=setup, march=True); kv, jn, kr, js = t.pg.evaluate("l => l.map(id => window.__nextup.M.nameOfId(id))", [by(t.rec, i)['id'] for i in ('KV', 'JN', 'KR', 'JS')]); card = '#v-next-up .nx-out'
+        ok(f'{jn} reminded {kv}' in t.text(card) and t.pg.locator(f'{card} [data-do=nx-nudge]').count() == 1, f'{w}: the card says who was reminded and still offers Nudge', t.text(card)[:400]); t.shot(f'one-reminded-{w}')
+        t.pg.evaluate("n => window.__nextup.APP.leaf('bill', n)", key(t.x)); t.pg.wait_for_timeout(700); b = t.pg.locator('#leaf [data-do=unfold][data-a^="nudge:"]'); ok(b.count() == 1 and f'{jn} reminded {kv}' in t.text('#leaf'), f'{w}: so does the bill’s panel', t.text('#leaf')[:500])
+        if b.count(): b.click(); t.pg.wait_for_timeout(500); l = t.pg.locator('#leaf .p-nudge select option').all_inner_texts(); ok(sorted(l) == sorted([kr, js]), f'{w}: the menu lists only those nobody reminded', l); t.shot(f'one-reminded-panel-{w}')
+        t.pg.evaluate("() => window.__nextup.APP.close(true)"); t.pg.wait_for_timeout(500)
+        if t.pg.locator(f'{card} [data-do=nx-nudge]').count():
+            t.press(f'{card} [data-do=nx-nudge]', 500); l = t.pg.locator(f'{card} [data-nudgeto] option').all_inner_texts(); ok(sorted(l) == sorted([kr, js]), f'{w}: the same on the card', l); first = l[0]; t.press(f'{card} .nx-words .btn', 1500)
+            s = t.text(card); ok(f'{first} was sent a message' in s and f'reminded {kv}' in s and t.pg.locator(f'{card} [data-do=nx-nudge]').count() == 1, f'{w}: after your own nudge the third can still be nudged', s[:400])
+            t.press(f'{card} [data-do=nx-nudge]', 500); t.press(f'{card} .nx-words .btn', 1500); ok(not t.pg.locator(f'{card} [data-do=nx-nudge]').count() and len(t.rec.writes_to('bill_messages', 'POST')) == 2, f'{w}: all reminded, no Nudge', t.text(card)[:400])
+        t.done(f'one reminded {w}')
+
+@test
+def reminded_of_one_piece(p):
+    """Team: somebody was reminded about one piece and not about another due today: the row says the first and offers Nudge for the second"""
+    def setup(rec):
+        later, sooner = two_to_file(rec); said(rec, sooner, 'KV', f'@{by(rec, "KR")["full_name"].split()[0]} please file {key(sooner)} by 12:00 PM today.', hours=-1); return later, sooner
+    t = Page(p, setup=setup, march=True); later, sooner = t.x; who, kv = t.pg.evaluate("l => l.map(id => window.__nextup.M.nameOfId(id))", [by(t.rec, 'KR')['id'], by(t.rec, 'KV')['id']])
+    t.pg.evaluate(LEAF); t.pg.wait_for_timeout(700); row = t.pg.locator('#leaf .p-man', has=t.pg.locator(f'.p-man-name b:text-is("{who}")')).first; b = row.locator(f'button[aria-label="Nudge {who}"]'); s = ' '.join(row.inner_text().split())
+    ok(f'{kv} reminded them' in s and b.count() == 1, 'the row says who reminded, and still has Nudge', s); t.shot('one-piece')
+    if b.count():
+        b.click(); t.pg.wait_for_timeout(500); x = t.text('#leaf .p-nudge p').replace('\xa0', ' '); ok(key(later) in x, 'the words name the piece nobody had mentioned', x); t.press('#leaf .p-nudge .main', 1300)
+        ok(not row.locator(f'button[aria-label="Nudge {who}"]').count() and t.pg.evaluate("() => !!document.activeElement.closest('.p-man [data-nudged]')"), 'sent: no Nudge left, and the keyboard is on the line that says so', ' '.join(row.inner_text().split()))
+    t.done('one piece')
+
 with sync_playwright() as p:
     for name, f in T.items():
         if ONLY and name not in ONLY.split(','): continue

@@ -345,6 +345,8 @@ def what_is_still_yours(p):
         for kind, arg in (('person', who), ('bill', bill)):
             t.pg.evaluate("([k, a]) => { window.__nextup.APP.close(true); window.__nextup.APP.leaf(k, a); }", [kind, arg]); t.pg.wait_for_timeout(700); s = t.text('#leaf'); t.shot(f'anyone-{kind}-{w}')
             ok(f'Anyone may send this. It then comes off {who}’s list' in s and 'Email the chair' in s, f'anyone: on the {kind} at {w}', s[:600])
+        # "Open the full page" from that panel must not lose it
+        t.pg.evaluate("n => { window.__nextup.APP.close(true); window.__nextup.APP.open('bill', n); }", bill); t.pg.wait_for_timeout(900); s = t.text('#v-bill .bp-move'); t.shot(f'anyone-page-{w}'); ok(f'Anyone may send this. It then comes off {who}’s list' in s and 'Email the chair' in s, f'anyone: on the full page at {w}', s[:600])
         t.done(f'anyone {w}')
     # waiting for the approver, and yours to approve once the deadline is near
     def waits(rec):
