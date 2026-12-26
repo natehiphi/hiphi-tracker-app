@@ -16,7 +16,7 @@ const { esc, does } = K;
 document.head.append(Object.assign(document.createElement('link'), { rel: 'stylesheet', href: new URL('signups.css', import.meta.url).href }));
 
 // ---------- what is known ----------
-// page: what plan-dates.js tells us. show(), titles(month): what is picked in that month and in the open one, coming(from): the person's own dated actions from that day on, then what is picked and has no date, with an empty `on` and `id`. event(id): any date there ever was, { id, on, title, live }, where live says that it is on the calendar now. events(): all of them
+// page: what plan-dates.js tells us. show(), titles(month): what is picked in that month and in the open one, coming(from): the person's own dated actions from that day on, then what is picked and has no date, with an empty `on` and `id`. event(id): any date there ever was, { id, on, from, title, live }, where live says that it is on the calendar now. events(): all of them
 let page = null, rows = [], err = null, many = {}, dup = null, told = '', gen = 0, savedAt = 0;      // err: what is wrong in the form, { field, text }. many: the same for each row of the sheet. dup: the cards that have the same number or email, to ask about, { ids, more, by }. told: what became of a sheet. gen: goes up at each save, so that an emptied form is written anew
 export const setup = x => { page = x; };
 const today = () => time.ymd(time.now()), coming = () => page.coming(today());
@@ -169,11 +169,11 @@ export const waits = (later, more = '') => {      // more: what is on today. als
 };
 /** What became of the last thing they were asked to. "Not this time" pressed before the day is a no beforehand: nobody can have stayed away from what is still to come, and the card said "didn’t come" of it (25 December).
  *  Those words stay when the day has passed. Of words with no day it is not known, unless they are old enough to be over */
-const missedDay = r => dayIn({ invited_on: r.missed_on, invited_to: r.missed_to || '' }), saidNo = r => !!r.missed_on && (r.missed_early || missedDay(r) > today());
+const missedDay = r => dayIn({ invited_on: r.missed_on, invited_to: r.missed_to || '' }), saidNo = r => !!r.missed_on && (r.missed_early || r.missed_early === null || missedDay(r) > today());      // null: said on the day itself, of an event with no time written, so before it or after it
 /** asked to the very thing they had said no to: they changed their mind */
 const minded = (r, now) => saidNo(r) && r.missed_to === now.invited_to ? { ...now, ...NOT_MISSED } : now;
 const missed = r => { if (!r.missed_on || r.came_on) return ''; const d = missedDay(r), early = saidNo(r);
-  return `<span class="pls-met">Invited${r.missed_to ? ` to ${esc(r.missed_to)}` : ''}${early ? ': not this time' : ', didn’t come'}${r.invited_on || early && d ? '' : `. <button type="button" class="link" ${does('signdid', r.id)} aria-label="${esc(`They did come: ${r.name}`)}">They did come</button>`}</span>`; };
+  return `<span class="pls-met">Invited${r.missed_to ? ` to ${esc(r.missed_to)}` : ''}${early ? ': not this time' : ', didn’t come'}${r.invited_on || early && d && r.missed_early !== null ? '' : `. <button type="button" class="link" ${does('signdid', r.id)} aria-label="${esc(`They did come: ${r.name}`)}">They did come</button>`}</span>`; };
 /** a card. A form that is about this person opens under their name, which turns dark, as the open date does in the calendar */
 function card(r, [, , field, step]) {
   const f = form(), editing = f?.kind === 'one' && f.id === r.id, asking = f?.kind === 'invite' && f.id === r.id;
@@ -324,8 +324,9 @@ Object.assign(APP.verbs, {
     setForm(f); if (e && !begun(f) && !was) { old[id] = { to: e.id, day: e.on, at: today() }; saveMine(); } show(); enter('#pls-to');
   },
   // most people who are invited do not come the first time: no fuss, they are asked again. The last one they were asked to stays on the card, in words, so that they are asked to something else
-  signnot: (id, b, el, ev) => { const r = rows.find(x => x.id === id); if (!r || again(ev)) return; const e = eventOf(r), heard = e ? r.invited_day || e.on : dayIn(r), stayed = heard ? heard <= today() && (!e || e.live && e.on === heard && !r.knows_off) : past(r);      // stayed: they stayed away, on the day they had heard of. An event that went elsewhere since, or was off as far as they had heard, nobody stayed away from
-    step(r, { ...NOT_INVITED, missed_on: r.invited_on, missed_to: e ? asked({ ...e, on: heard }) : r.invited_to, missed_early: !stayed }, `${first(r)} is back under Invite next`); },
+  signnot: (id, b, el, ev) => { const r = rows.find(x => x.id === id); if (!r || again(ev)) return; const e = eventOf(r), heard = e ? r.invited_day || e.on : dayIn(r), waited = !e || e.live && e.on === heard && !r.knows_off;      // waited: they were expected on the day they had heard of. An event that went elsewhere since, or was off as far as they had heard, nobody stayed away from
+    const early = !heard ? !past(r) : !waited || heard > today() ? true : heard < today() ? false : e?.from ? +e.from.slice(0, 2) + e.from.slice(3, 5) / 60 > time.now() % 24 : null;      // on the morning itself they call off: nobody stays away before it has begun
+    step(r, { ...NOT_INVITED, missed_on: r.invited_on, missed_to: e ? asked({ ...e, on: heard }) : r.invited_to, missed_early: early }, `${first(r)} is back under Invite next`); },
   signheard: (id, b, el, ev) => { const r = rows.find(x => x.id === id); if (r && !again(ev) && news(r)) step(r, eventOf(r).live ? { ...tiedTo(eventOf(r)), knows_off: eventOf(r).on < today() } : { knows_off: true }, `Marked that they know: ${first(r)}`); },
   // pressed by mistake, and seen the next day: Undo is long gone. Two of the third three wrote the whole event again, as "Something else" (25 December)
   signdid: (id, b, el, ev) => { const r = rows.find(x => x.id === id); if (!r?.missed_on || again(ev)) return; const to = { ...NOT_INVITED, invited_on: r.missed_on, invited_to: r.missed_to }, d = dayIn(to); step(r, { ...to, ...NOT_MISSED, came_on: d && d < today() ? d : today() }, `Marked that they came: ${first(r)}`); },

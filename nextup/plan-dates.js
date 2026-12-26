@@ -69,7 +69,7 @@ let page = null;
 // People offers what is picked for the month it is and for the open month. somewhere(m): both, without repeats. In "To what?" the dated ones come first, and one with no date is offered by its title.
 const somewhere = m => [...new Map([...page.picksIn(m), ...page.picks()].map(p => [p.id, p])).values()];
 /** a date as signups.js knows it: live says that it is on the calendar now */
-const asEvent = d => { const title = d?.on && page.titleOf(d.pick_id); return title ? { id: d.id, on: d.on, title, live: !d.removed_at && page.isIn(d.pick_id) } : null; };
+const asEvent = d => { const title = d?.on && page.titleOf(d.pick_id); return title ? { id: d.id, on: d.on, from: d.from || '', title, live: !d.removed_at && page.isIn(d.pick_id) } : null; };
 export const setup = x => { page = x; if (can.signups) people.setup({ show: x.show, titles: m => somewhere(m).map(p => p.title), event: id => asEvent(rows.find(d => d.id === id)), events: () => rows.map(asEvent).filter(Boolean), coming: from => {
   const all = page.picksIn(), l = rows.filter(d => !d.removed_at && d.on >= from).sort(inOrder).flatMap(d => { const p = all.find(p => p.id === d.pick_id); return p ? [{ id: d.id, title: p.title, on: d.on }] : []; }), has = new Set(l.map(d => d.title));
   return [...l, ...[...new Set(somewhere(`${from.slice(0, 7)}-01`).filter(p => !of(p.id).length).map(p => p.title))].filter(t => !has.has(t)).map(title => ({ id: '', title, on: '' }))]; } }); };
