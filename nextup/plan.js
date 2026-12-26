@@ -311,7 +311,7 @@ Object.assign(APP.verbs, {
   // The rest of the list appears in its own order, and the keyboard goes to the first idea that was not there before.
   planmore: () => { const k = STAGES[pos].key, had = $$('#v-plan .pl-row').map(x => x.dataset.id); if (more.has(k)) { more.delete(k); stay.clear(); groups.clear(); } else more.add(k); show(); const el = $$('#v-plan .pl-row').find(x => !had.includes(x.dataset.id)); if (el) { $('.pl-pick', el).focus({ preventScroll: true }); reveal(el); } else { const g = more.has(k) && $('#v-plan .pl-group button'); if (g) { g.focus({ preventScroll: true }); reveal(g); } else focusOn(['planmore']); } },
   plangroup: g => steady(['plangroup', g], () => { groups.has(g) ? groups.delete(g) : groups.add(g); }),
-  planown: () => { adding = !adding; show(); const f = adding && $('#pl-own'); if (f) { f.focus({ preventScroll: true }); reveal(f.parentElement); } else focusOn(['planown']); },
+  planown: () => { adding = !adding; show(); const f = adding && $('#pl-own'); if (f) { f.focus({ preventScroll: true }); if (f.value) f.select(); reveal(f.parentElement); } else focusOn(['planown']); },      // words kept from before are replaced by what is typed next: typed behind them they stood there twice (26 December)
   planadd: () => { const f = $('#pl-own'); let t = f.value.trim(); if (!t) return f.focus(); if (offline()) return; const k = STAGES[pos].key; let g = $('#pl-owng').value; const r = newRow({ own_stage: k, own_title: t, own_builds: g || null, created_at: new Date().toISOString() }); plan.rows.push(r); typed(ownKey(k), ''); ownFor[k] = ''; adding = false; show(); focusOn(APP.phone.matches ? ['planown'] : ['number', r.id]); land(r.id); pop(r.id); APP.say('Added to your plan'); send(r, { removed_at: null }).catch(async x => {
     const w = lastWords(r); if (w) [t, g] = w; if (fix && !picked(rowBy(fix))) fix = null;      // it was worded anew before the answer came: those are the words that go back
     if (!typed(ownKey(k))) { typed(ownKey(k), t); ownFor[k] = g; if (month === r.month && STAGES[pos]?.key === k) adding = true; return failed(x); }
@@ -348,18 +348,20 @@ document.addEventListener('focusout', ev => { if (ev.target.dataset?.plan !== 'n
 document.addEventListener('keydown', ev => { if (ev.key === 'Escape' && !ev.isComposing && ev.target.closest?.('.pl-own')) { ev.preventDefault(); if (ev.target.closest('.pl-fix')) return APP.verbs.planedit(fix); adding = false; show(); focusOn(['planown']); return; } if (ev.key !== 'Enter' || ev.isComposing) return; const k = ev.target.dataset?.plan; if (k === 'own' || k === 'fix') { ev.preventDefault(); APP.verbs[k === 'own' ? 'planadd' : 'planfix'](); } else if (k === 'number' && APP.phone.matches) ev.target.blur(); });
 // ---------- a press that comes twice ----------
 // Many people press twice, some of them slowly. Save on a date closes its form, the ideas below slide up, and the second press picked one that nobody had chosen; nothing said so, and it stood on the printout
-// (a tester, 25 December). So for a moment after a press, the same spot takes no press for a control that has only just come to lie there. Another spot, the same button again, whatever lay there before, and the
-// keyboard (detail 0) work at once. The page's own guard (app.js, PRESS) is for what somebody else changed, and leaves out what the person did.
+// (a tester, 25 December). So for a moment after a press, the same spot takes no press for a control that has only just come to lie there. Another spot, the same button again (one that switches on and off after half a second), whatever lay
+// there before, and the keyboard (detail 0) work at once. The page's own guard (app.js, PRESS) is for what somebody else changed, and leaves out what the person did.
 // did: the last press, when, where and on what, and near: which controls could be pressed around it before the page changed
-let did = null; const HOLD = 1200, SPOT = 40, STEP = 8, CONTROL = '[data-do],a[href],button,label,input[type=checkbox]';
+let did = null; const HOLD = 1200, TWICE = 500, SPOT = 40, STEP = 8, CONTROL = '[data-do],a[href],button,label,input[type=checkbox]';
 const controlAt = e => { const c = e?.closest?.(CONTROL); return c && (c.closest('label')?.control || c); }, called = c => c.dataset.do ? `${c.dataset.do}|${c.dataset.a || ''}|${c.dataset.b || ''}` : c.id || c.getAttribute('href') || c.dataset.box || c.textContent;
 const around = (x, y) => { const l = []; for (let a = -SPOT; a <= SPOT; a += STEP) for (let b = -SPOT; b <= SPOT; b += STEP) { const c = controlAt(document.elementFromPoint(x + a, y + b)); if (c) l.push([x + a, y + b, called(c)]); } return l; };
 addEventListener('click', ev => {
   const c = ev.detail > 0 && controlAt(ev.target), ours = APP.view === 'plan' || /^(plan|sign)/.test(c?.dataset?.do); if (!c) return; const { clientX: x, clientY: y, timeStamp: t } = ev, k = called(c);
+  // What switches something on and off counts the two halves of a double click once: an idea was picked and taken out again in one go (two of two, 26 December). Each press starts the half second anew
+  if (did && k === did.k && t - did.last < TWICE && c.matches('[aria-pressed],[aria-expanded]')) { did.last = t; ev.preventDefault(); ev.stopImmediatePropagation(); return; }
   // Next, and Next again, are two steps, unless they are one double click
   const steps = ev.detail === 1 && did && [k, did.k].every(s => s.startsWith('planstage|'));
   if (did && t - did.t < HOLD && Math.hypot(x - did.x, y - did.y) <= SPOT && k !== did.k && !steps && !did.near.some(([a, b, n]) => n === k && Math.hypot(a - x, b - y) <= STEP)) { ev.preventDefault(); ev.stopImmediatePropagation(); return; }
-  did = ours ? { t, x, y, k, near: around(x, y) } : null;
+  did = ours ? { t, last: t, x, y, k, near: around(x, y) } : null;
 }, true);
 // What plan-dates.js is told: what is picked this month, in the order of the stages.
 // at: another page opens a month here (Week, by a date on it), before this page has been seen or after

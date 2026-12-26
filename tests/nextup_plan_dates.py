@@ -191,6 +191,23 @@ def pressed_day(p):
     b.done('pressed day')
 
 @test
+def put_back_whole(p):
+    """an event taken off its day and put back keeps its hours and its place: from the list, from the calendar and in another month. Both were lost without a word (two testers of 26 December). And words of their own, left on a day, are not doubled"""
+    b = B(p); vals = lambda: [b.pg.input_value(f'#pld-{k}') for k in ('on', 'from', 'to', 'place')]; off = lambda: (b.press('#v-plan [data-do=plandateremove]', 300), b.pg.wait_for_timeout(1300))
+    for size in (WIDE, PHONE):
+        tag = f'put back {size[0]}'; pg = b.open(size); b.pick('G1'); b.add('G1', '2026-04-11', '17:00', '19:00', 'Hall'); b.press('#v-plan .pl-list [data-do=plandate][data-b]', 300); off(); b.open_form('G1')
+        ok(vals() == ['', '17:00', '19:00', 'Hall'] and 'The time and place it had before are filled in.' in b.text('.pld-form'), f'{tag}: list: the form has the time and the place it had, and says so', [vals(), b.text('.pld-form')[:200]]); b.press('#v-plan [data-do=plandatecancel]', 250); ok(not b.dates(), f'{tag}: Cancel saves nothing')
+        b.open_form('G1'); b.fill('2026-04-18'); b.save(); d = b.dates(); ok(len(d) == 1 and [d[0][k] for k in ('on', 'from', 'to', 'place')] == ['2026-04-18', '17:00', '19:00', 'Hall'], f'{tag}: list: saved whole on its new day', d)
+        b.press('#v-plan .pl-list [data-do=plandate][data-b]', 300); off(); b.cal(); b.press('#v-plan [data-do=planday][data-a="2026-04-11"]', 250); b.press('.pld-choose button', 350); d = b.dates()
+        ok(len(d) == 1 and [d[0][k] for k in ('on', 'from', 'to', 'place')] == ['2026-04-11', '17:00', '19:00', 'Hall'] and vals()[1:] == ['17:00', '19:00', 'Hall'] and 'with the time and place it had before' in b.text('.pld-form'), f'{tag}: calendar: on its day at once, whole, and says so', [d, b.text('.pld-form')[:200]]); b.save()
+        b.lst(); b.press('#v-plan .pl-list [data-do=plandate][data-b]', 300); off(); b.open_form('G1'); b.fill('2026-05-02'); b.save(); b.press('#v-plan [data-do=plandateinto]', 700); d = b.dates(); ok(len(d) == 1 and [d[0][k] for k in ('on', 'from', 'to', 'place')] == ['2026-05-02', '17:00', '19:00', 'Hall'], f'{tag}: in May: whole there too', d)
+        b.press('#v-plan [data-do=planmonth][data-a="-1"]', 300); b.lst(); b.open_form('G1') if b.pg.locator(ADD(b.rid('G1'))).count() else b.add('G1', '2026-04-20'); ok(vals()[1:] == ['', '', ''], f'{tag}: a second one in April, while it stands in May, begins empty', vals()); b.press('#v-plan [data-do=plandatecancel]', 250)
+        # their own words on a day of the calendar
+        b.cal(); b.press('#v-plan [data-do=planday][data-a="2026-04-22"]', 250); b.press('.pld-ask [data-do=planwrite]', 250); pg.keyboard.type('Garden workday'); b.lst(); b.cal(); b.press('#v-plan [data-do=planday][data-a="2026-04-23"]', 250); b.press('.pld-ask [data-do=planwrite]', 250); ok(pg.input_value('#pld-own') == 'Garden workday', f'{tag}: own words are kept for another day', pg.input_value('#pld-own'))
+        pg.keyboard.type('Garden workday'); ok(pg.input_value('#pld-own') == 'Garden workday', f'{tag}: and typed again they stand there once', pg.input_value('#pld-own'))
+    b.done('put back whole')
+
+@test
 def bring(p):
     """a day can be pressed before anything is picked: the day goes along to the list and back, and is never typed again"""
     b = B(p); day = lambda d, w=250: b.press(f'#v-plan [data-do=planday][data-a="{d}"]', w); on = lambda: sorted((d['on'], d['pick_id']) for d in b.dates())

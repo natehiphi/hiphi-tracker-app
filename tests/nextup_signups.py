@@ -152,8 +152,8 @@ def elsewhere(p):
 def steps(p):
     b = B(p)
     pg = b.fresh(people=False); b.pick('G1'); b.press('#v-plan [data-do=plandate]', 200); pg.fill('#pld-on', '2026-04-11'); b.press('#v-plan [data-do=plandatesave]', 300); b.people()
-    b.step('Kimo'); ok(b.by('Kimo Sample')['welcomed_on'] == '2026-03-16' and b.under('Invite next') == ['Kimo Sample', 'Lani Example'] and 'Welcome these first' not in b.heads(), 'steps: welcomed, and the empty heading goes', b.heads())
-    ok('Welcomed Kimo' in b.text('#undo') and 'Sample' not in b.text('#undo') and b.focus().startswith('BUTTON signopen'), 'steps: the message has the first name only', [b.text('#undo'), b.focus()])
+    b.step('Kimo'); ok(b.by('Kimo Sample')['welcomed_on'] == '2026-03-16' and b.under('Invite next') == ['Kimo Sample', 'Lani Example'] and not b.under('Welcome these first') and ' '.join(b.text('#v-plan .pls-did').split()) == 'Kimo Sample Welcomed. Now under Invite next.', 'steps: welcomed, and their place says so', [b.heads(), b.text('#v-plan .pls')[:300]])
+    ok('Welcomed Kimo' in b.text('#undo') and 'Sample' not in b.text('#undo') and b.focus().startswith('LI'), 'steps: the message has the first name only', [b.text('#undo'), b.focus()])
     b.undo(); ok(b.by('Kimo Sample')['welcomed_on'] == '' and b.under('Welcome these first') == ['Kimo Sample'], 'steps: Undo')
     b.step('Lani'); opts = pg.locator('#pls-to option').all_inner_texts(); ok(opts == ['Choose', 'Speak at a library book club, Sat, April 11', 'Something else'] and pg.input_value('#pls-to') == '' and b.focus() == 'SELECT pls-to', 'steps: asks to what, from the dated actions, and chooses none', [opts, b.focus()]); b.fill(to=opts[1])
     b.save(); r = b.by('Lani Example'); ok((r['invited_on'], r['invited_to']) == ('2026-03-16', 'Speak at a library book club, Sat, April 11') and 'Lani Example' in b.under('See if they came'), 'steps: invited', r); c = b.card('Lani Example'); ok(not c.locator('[data-do=signstep]').count() and c.locator('[data-do=signnot]').count() == 1, 'steps: nobody can be marked as having come before the day; that they cannot make it, yes', c.inner_text())
@@ -177,7 +177,7 @@ def correcting(p):
         ok((r['note'], r['invited_on'], r['invited_to'], r['welcomed_on']) == ('Likes mornings', '', '', '2026-03-01') and 'Keoni M' in b.under('Invite next') and len(b.rows()) == 4, f'{tag}: corrected, a day cleared', r)
         b.open_card(k); b.fill(phone='808-555-0101'); b.save(); ok(b.by('Keoni M')['phone'] == '+18085550101' and b.by('Kimo Sample')['phone'] == '+18085550101' and 'Kimo has the same number' in b.text('#undo'), f'{tag}: two people can share a number, and it is said', b.text('#undo'))
         b.open_card(k); b.act('signremove', None, 400)
-        ok(len(b.rows()) == 3 and len(b.rows(False)) == 4 and 'Removed Keoni' in b.text('#undo') and b.focus() == 'BUTTON signadd', f'{tag}: removed, with Undo', [len(b.rows()), b.text('#undo'), b.focus()])
+        ok(len(b.rows()) == 3 and len(b.rows(False)) == 4 and 'Removed Keoni' in b.text('#undo') and b.focus().startswith('LI') and b.text('#v-plan .pls-did').split()[-1] == 'Removed.', f'{tag}: removed, with Undo', [len(b.rows()), b.text('#undo'), b.focus()])
         b.undo(); ok(len(b.rows()) == 4 and 'Keoni M' in b.under('Invite next'), f'{tag}: back')
     b.done('correcting')
 
@@ -529,11 +529,43 @@ def pressed_twice(p):
         pg.wait_for_timeout(1600); pg.mouse.click(*at); pg.wait_for_timeout(300); ok(n() == 2, f'{tag}: a moment later it is a press of its own', n())
         pg, at = date(); pg.mouse.click(*at); pg.wait_for_timeout(60); l = pg.locator(f'{PICK}[aria-pressed=false]'); l.last.scroll_into_view_if_needed(); [pg.mouse.click(*mid(l.nth(l.count() - 1).bounding_box())) for _ in 'ab']; pg.wait_for_timeout(300); ok(n() == 3, f'{tag}: two other ideas, one right after the other and right after Save: both are picked', n())
         pg, at = date(); pg.locator('#v-plan [data-do=plandatesave]').press('Enter'); pg.wait_for_timeout(100); l = pg.locator(f'{PICK}[aria-pressed=false]').first; l.focus(); pg.keyboard.press('Enter'); pg.wait_for_timeout(300); ok(n() == 2, f'{tag}: the keyboard works at once', n())
-        # People: the next card slides up under the finger
+        # People: the next card slid up under the finger. It stays where it is (down_the_list)
         pg = b.fresh(size); [b.add(name=f'Twice {k}', phone=f'808555020{k}', met='*', other='A made-up fair', call=True) for k in (1, 2, 3)]; pg.wait_for_timeout(1300); new = lambda: len(b.under('Welcome these first')); step = pg.locator('#v-plan .pls-g[aria-label="Welcome these first"] [data-do=signstep]'); step.first.click(); pg.wait_for_timeout(1700); step = step.nth(1); step.scroll_into_view_if_needed(); pg.wait_for_timeout(100)
-        k = new(); at = mid(step.bounding_box()); pg.mouse.click(*at); pg.wait_for_timeout(700); under = pg.evaluate(UNDER, at); pg.mouse.click(*at); pg.wait_for_timeout(300); ok(new() == k - 1 and under == 'signstep', f'{tag}: I welcomed them, pressed twice: one person', [k, new(), under])
+        k = new(); at = mid(step.bounding_box()); pg.mouse.click(*at); pg.wait_for_timeout(700); under = pg.evaluate(UNDER, at); pg.mouse.click(*at); pg.wait_for_timeout(300); ok(new() == k - 1 and under == '', f'{tag}: I welcomed them, pressed twice: one person, and nobody else lies there', [k, new(), under])
         pg.wait_for_timeout(1300); b.act('signadd'); x = pg.locator('#v-plan .pls-form input[data-k=call]'); w = pg.locator('#v-plan .pls-form .pls-tick:has(input[data-k=call]) span'); w.click(); ok(x.is_checked(), f'{tag}: a box is ticked by its words'); w.click(); ok(not x.is_checked(), f'{tag}: and the same press again takes it off')
     b.done('pressed twice')
+
+@test
+def down_the_list(p):
+    """going down a list, one press each: everybody pressed is marked, also at two presses a second, and nobody by the second half of a double press. Whoever is done keeps their place, with a word and no button (two testers of 26 December: three of five were marked)"""
+    b = B(p); mid = lambda q: (q['x'] + q['width'] / 2, q['y'] + q['height'] / 2); NEW, NEXT = 'Welcome these first', 'Invite next'
+    BTN = lambda head, verb='signstep': b.pg.locator(f'#v-plan .pls-g[aria-label="{head}"] [data-do={verb}]'); did = lambda name: b.pg.locator('#v-plan .pls-did', has=b.pg.locator('b', has_text=name))
+    def five(size): pg = b.fresh(size); b.act('signmany'); b.sheet(*[(f'{n} Test', f'808555017{i}') for i, n in enumerate(('Una', 'Dua', 'Tria', 'Quad', 'Penta'))]); b.save(); pg.wait_for_timeout(1400); return pg
+    for size in (PHONE, WIDE):
+        tag = f'down the list {size[0]}'
+        for ms in (250, 700, 1100):
+            pg = five(size); n = BTN(NEW).count(); moved = []
+            for _ in range(5):
+                BTN(NEW).first.scroll_into_view_if_needed(); then = BTN(NEW).nth(1).bounding_box(); pg.mouse.click(*mid(BTN(NEW).first.bounding_box())); pg.wait_for_timeout(ms); moved.append(abs(BTN(NEW).first.bounding_box()['y'] - then['y']) if then and BTN(NEW).count() else 0)
+            ok(n - BTN(NEW).count() == 5 and all(x['welcomed_on'] for x in b.rows() if x['name'].endswith(' Test')), f'{tag}: five people, {ms} ms apart: all five are marked', n - BTN(NEW).count()); ok(max(moved) <= 1, f'{tag}: and the next button stays where it is', moved)
+        ok(all(did(x).count() == 1 for x in ('Una', 'Dua', 'Tria', 'Quad', 'Penta')) and did('Una').inner_text().split('\n')[1:] == [f'Welcomed. Now under {NEXT}.'] and not did('Una').locator('button,a').count(), f'{tag}: each keeps their place, with a word and no button', did('Una').all_inner_texts())
+        ok('Una Test' in b.under(NEXT) and 'Una Test' not in b.under(NEW), f'{tag}: and their card is under {NEXT}', b.under(NEXT)); b.shot(f'down-{size[0]}')
+        b.press('#v-plan .pld-switch [data-a=list]', 300); b.people(); ok(not pg.locator('#v-plan .pls-did').count(), f'{tag}: People opened anew: the places are gone')
+        # the second half of a double press, at any speed, marks nobody else; Undo brings the card back to its place
+        for ms in (30, 300, 900):
+            pg = five(size); n = BTN(NEW).count(); BTN(NEW).first.scroll_into_view_if_needed(); at = mid(BTN(NEW).first.bounding_box()); pg.mouse.click(*at); pg.wait_for_timeout(ms); pg.mouse.click(*at); pg.wait_for_timeout(300); ok(BTN(NEW).count() == n - 1, f'{tag}: pressed twice {ms} ms apart: one person', n - BTN(NEW).count())
+        b.undo(); ok(BTN(NEW).count() == n and not pg.locator('#v-plan .pls-did').count(), f'{tag}: Undo: the card is in its place again', BTN(NEW).count())
+        # the same for what else takes a person to another heading, or off the list
+        b.step('Una Test'); b.card('Una Test').locator('[data-do=signstep]').click(); pg.wait_for_timeout(300); b.fill(to='*', other='A made-up fair'); b.save(); ok(did('Una').last.inner_text().split('\n')[1].startswith('Invited. Now under') and pg.locator('#v-plan .pls-g[aria-label="Invite next"] .pls-did').count() == 1, f'{tag}: invited: the place stays', did('Una').all_inner_texts())
+        b.card('Dua Test').locator('.pls-name').click(); pg.wait_for_timeout(300); b.act('signremove'); ok(did('Dua').inner_text().split('\n')[1:] == ['Removed.'] and not b.card('Dua Test').count(), f'{tag}: removed: the place stays, and says so', did('Dua').all_inner_texts()); b.undo(); ok(b.card('Dua Test').count() == 1 and not did('Dua').count(), f'{tag}: and Undo brings the card back')
+        # a new day, and five who were told the old one: "They know now" leaves them under their heading, with less on the card
+        pg = five(size); pg.evaluate(f"""async () => {{ {KEEP} const pick = 'aaaaaaaa-0000-4000-8000-000000000021', id = 'aaaaaaaa-0000-4000-8000-000000000022', heard = 'Talk with my street, Sat, April 11'; await k.plans.save({{ id: pick, month: '2026-04-01', idea_id: null, own_title: 'Talk with my street', own_stage: 'g', own_builds: 'leaders', removed_at: null }}, {{ amount: '' }});
+          await k.dates.save({{ id, pick_id: pick, removed_at: null }}, {{ on: '2026-04-18', from: '', to: '', place: '' }}); for (const r of await k.signups.read('2026-03-16')) await k.signups.save(r, r.name.endsWith(' Test') ? {{ welcomed_on: '2026-03-12', invited_on: '2026-03-12', invited_id: id, invited_day: '2026-04-11', knows_off: false, invited_to: heard }} : {{ removed_at: '2026-03-16T10:00:00Z' }}); }}"""); b.reload(False); b.people(); pg.wait_for_timeout(1400)
+        SEE = 'See if they came'; moved = []; ok(BTN(SEE, 'signheard').count() == 5, f'{tag}: five have to hear of a new day', BTN(SEE, 'signheard').count())
+        for _ in range(5):
+            q = BTN(SEE, 'signheard'); q.first.scroll_into_view_if_needed(); then = q.nth(1).bounding_box() if q.count() > 1 else None; pg.mouse.click(*mid(q.first.bounding_box())); pg.wait_for_timeout(700); moved.append(abs(q.first.bounding_box()['y'] - then['y']) if then and q.count() else 0)
+        ok(not BTN(SEE, 'signheard').count() and max(moved) <= 1 and len(b.under(SEE)) == 5, f'{tag}: They know now, 700 ms apart: all five are marked, and nothing slides', [BTN(SEE, 'signheard').count(), moved, b.under(SEE)])
+    b.done('down the list')
 
 @test
 def straight_to_it(p):
