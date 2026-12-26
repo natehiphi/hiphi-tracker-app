@@ -112,11 +112,13 @@ export const moved = (id, on) => tell(invitedTo(id).filter(r => r.invited_day !=
 export const follow = (from, to) => { const l = invitedTo(from), w = mine().signMoved ||= {}; w[from] = to; delete w[to]; saveMine(); l.forEach(r => save(r, { invited_id: to })); return tell(l, 'the old day'); };
 /** An event is off its day: who was invited to it. Their card keeps what they were asked to, and nobody is asked whether they came before that day */
 export const offDay = id => tell(invitedTo(id).filter(r => !r.knows_off), 'it');
-/** An event that was taken off and is written on the same day again is the same event to whoever was invited. And a card from before 25 December has only the words */
-const alive = e => e && !e.live && page.events().find(d => d.live && d.on === e.on && d.title === e.title) || e;
+/** An event that was taken off and is written down again, on the day it had or on the day this person heard, is the same event to them */
+const alive = (e, heard) => { if (!e || e.live) return e; const l = page.events().filter(d => d.live && d.title === e.title), on = day => day && l.find(d => d.on === day); return on(heard) || on(e.on) || e; };
+/** Keeps the cards with their events. One from before 25 December has no invited_id at all, only the words, and for an hour that day `heard`: what the person last heard. '' is something in the coordinator's own words, and
+ *  stays that, even if it reads like an event */
 export const tie = () => rows.filter(r => r.invited_on && !r.came_on).forEach(r => {
-  if (!r.invited_id) { const d = page.events().find(d => d.live && asked(d) === r.invited_to); if (d) save(r, tiedTo(d)); return; }
-  const e = eventOf(r), d = alive(e); if (d !== e) save(r, { invited_id: d.id });
+  if (r.invited_id === undefined) { const l = page.events().filter(d => asked(d) === r.invited_to), d = l.find(d => d.live) || l[0]; if (d) save(r, tiedTo(d, r.heard && dayIn({ ...r, invited_to: r.heard }))); return; }
+  const e = eventOf(r), d = alive(e, r.invited_day); if (d !== e) save(r, { invited_id: d.id });
 });
 /** somebody was signed up on that day or since, there or at a place that is not said. null: not known yet */
 export const since = (on, title) => known !== S.me?.id ? null : live().some(r => r.signed_on >= on && (!r.met || r.met === title));
@@ -284,7 +286,7 @@ Object.assign(APP.verbs, {
     const f = form(); if (!f || again(ev) || !find('.pls-form')) return;
     if (f.kind === 'many') return saveMany(f);
     if (f.kind === 'one') return saveOne(f, !!more);
-    const r = rows.find(x => x.id === f.id), v = read(f), e = v.to === '*' ? null : alive(eventAt(v.to)), to = (v.to === '*' ? v.other : v.to).trim().slice(0, 200);
+    const r = rows.find(x => x.id === f.id), v = read(f), e = v.to === '*' ? null : alive(eventAt(v.to), v.day), to = (v.to === '*' ? v.other : v.to).trim().slice(0, 200);
     if (!to) return fail(f, v, { field: v.to === '*' ? 'other' : 'to', text: v.to === '*' ? 'Say what you invited them to.' : 'Choose what you invited them to.' });
     lastTo = e?.id || ''; done(f); step(r, { ...NOT_INVITED, invited_on: today(), ...e ? tiedTo(e, v.day) : { invited_to: to } }, `Invited ${first(r)}`);
   },

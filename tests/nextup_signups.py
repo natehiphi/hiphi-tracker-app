@@ -354,6 +354,15 @@ def tied_to_it(p):
         ok('Thu, May 7' in said('Lani') and news('Lani').startswith('The day has changed.'), f'{tag}: chosen in April, and it went to May before it was saved', said('Lani')); b.reload(False); view('people'); ok('Thu, May 7' in said('Lani') and 'Tue, April 21' in said('Kimo'), f'{tag}: the same after a reload', [said('Lani'), said('Kimo')])
         # Undo of an older step, after the event went elsewhere
         b.card('Lani').locator('[data-do=signnot]').click(); pg.wait_for_timeout(300); b.undo(); ok('Thu, May 7' in said('Lani') and news('Lani') != '', f'{tag}: Not this time, and Undo: invited as before', said('Lani')); ok(not pg.evaluate('document.documentElement.scrollWidth > innerWidth'), f'{tag}: nothing is wider than the screen')
+        # the day they heard, and a new date on it: the same event to them. Two people, one of whom knows. And their own words are never taken for an event
+        pg = b.fresh(size, people=False); pg.evaluate(f"async () => {{ {KEEP} await k.plans.save({{ id: crypto.randomUUID(), month: '2026-04-01', idea_id: null, own_title: 'Talk with my street', own_stage: 'g', own_builds: 'leaders', removed_at: null }}, {{ amount: '' }}); }}"); b.reload(False); dated('2026-04-20')
+        for n in ('Kimo', 'Lani'): begin(n); b.fill(to='Talk with my street, Mon, April 20'); b.save()
+        change('2026-04-27'); view('people'); b.card('Lani').locator('[data-do=signheard]').click(); pg.wait_for_timeout(300); change('2026-04-29'); view('people'); ok(news('Kimo') and news('Lani'), f'{tag}: a second change: both have to hear', [news('Kimo'), news('Lani')])
+        change('2026-04-20'); view('people'); ok(not news('Kimo') and news('Lani').startswith('The day has changed.'), f'{tag}: back on the first day: only the one who had been told of another', [news('Kimo'), news('Lani')])
+        change('2026-04-27'); off(); dated('2026-04-20'); view('people'); ok('Mon, April 20' in said('Kimo') and not news('Kimo'), f'{tag}: moved, taken off, and written down on the day they had heard: nothing to tell', [said('Kimo'), said('Lani')])
+        b.card('Kimo').locator('[data-do=signnot]').click(); pg.wait_for_timeout(300); begin('Kimo'); b.fill(to='*', other='Talk with my street, Mon, April 20'); b.save(); b.reload(False); change('2026-04-22'); view('people'); ok('Talk with my street, Mon, April 20' in said('Kimo') and not news('Kimo') and b.by('Kimo Sample')['invited_id'] == '', f'{tag}: their own words stay theirs', said('Kimo'))
+        # a card from before: words alone, and what they last heard
+        pg.evaluate(f"async id => {{ {KEEP} const l = (await import('./nextup/keep.js')), r = (await k.signups.read('2026-03-16')).find(r => r.id === id); await k.signups.save({{ id }}, {{ invited_on: '2026-03-10', invited_id: undefined, invited_day: undefined, knows_off: undefined, invited_to: 'Talk with my street, Wed, April 22', heard: 'Talk with my street, Mon, April 20' }}); }}", b.by('Kimo Sample')['id']); b.reload(False); view('people'); ok('Wed, April 22' in said('Kimo') and news('Kimo').startswith('The day has changed.') and b.by('Kimo Sample')['invited_day'] == '2026-04-20', f'{tag}: a card from before is tied, and keeps what they had heard', [said('Kimo'), b.by('Kimo Sample')])
     b.done('tied to it')
 
 @test
@@ -375,7 +384,7 @@ def to_what(p):
     b.people(); b.add(name='Ina Test', phone='808-555-0141', call=True); b.add(name='Kai Test', phone='808-555-0143', text=True); [b.step(n) for n in ('Ina Test', 'Kai Test')]
     b.step('Ina Test'); ok(pg.input_value('#pls-to') == '' and 'Choose' in pg.locator('#pls-to option').all_inner_texts(), 'to what: with two dates, none is chosen', pg.locator('#pls-to option').all_inner_texts())
     b.save(); ok(not b.by('Ina Test')['invited_on'] and b.text('#pls-err'), 'to what: Save asks'); it = [o for o in pg.locator('#pls-to option').all_inner_texts() if 'April 16' in o][0]; pg.select_option('#pls-to', label=it); b.save(); ok(b.by('Ina Test')['invited_to'] == it, 'to what: the one they chose', b.by('Ina Test'))
-    b.step('Kai Test'); ok(pg.input_value('#pls-to') == it, 'to what: the next person, asked to the same', pg.input_value('#pls-to')); b.done('to what')
+    b.step('Kai Test'); now = pg.evaluate("document.querySelector('#pls-to').selectedOptions[0].textContent"); ok(now == it, 'to what: the next person, asked to the same', now); b.done('to what')
 
 @test
 def removed(p):
