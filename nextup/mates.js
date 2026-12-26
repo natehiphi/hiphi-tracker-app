@@ -20,7 +20,7 @@ export const pick = (jobs, who, me, now, key) => jobs.filter(j => !j.done && !j.
 export async function play({ M, act, S, DB, savePractice, from, to, away = [], news = [], at }) {
   const me = S.me, day = t => new Date(t - 10 * HR).getUTCDate(), end = day(from) === day(to) ? to : from + 2 * HR, did = [], again = () => M.commit(null), leads = (n, a) => M.bill(M.spaced(n.bill))?.leadIds.includes(a.id);
   const be = a => { savePractice(); S.me = a; S.follows = new Set(Object.entries(S.followersBy || {}).filter(([, ids]) => ids.includes(a.id)).map(([id]) => id)); again(); };
-  const team = S.advocates.filter(a => a.is_active !== false && a.id !== me.id && a.initials !== 'CC' && !away.includes(a.initials));
+  const team = S.advocates.filter(a => a.is_active !== false && a.id !== me.id && a.initials !== 'CC' && !away.includes(a.initials) && !M.isAway?.(a.id));      // nor somebody who said they are away (away.js)
   try {
     for (const [r, part] of ROUNDS.entries()) { const t = Math.round(from + (end - from) * part), key = `${from / HR}|${r}`; at(t); again();
       for (const a of team.slice().sort((x, y) => roll(key + x.initials) - roll(key + y.initials))) { at(t + Math.round(roll(key + a.id) * 12 * 6e4)); const told = r ? [] : news.filter(n => leads(n, a)), now = M.now(); if (!told.length && !pick(M.state().jobs, a.id, me.id, now, key).length) continue; be(a);

@@ -7,6 +7,7 @@ import { DEMO, S } from '../staff6/data.js';
 const TRY = DEMO || new URLSearchParams(location.search).get('try') === '1';
 export const can = {
   leads: true,      // several people lead one bill (bill_assignments, 213). Off: one lead a bill, taken or handed over whole
+  away: DEMO,       // "I am away until": a person's open work goes to whom they choose until the day they are back (R-440, away.js; the real tracker needs sql/07_away.sql). Off: no word of it anywhere
   words: DEMO,      // a letter's words are read and changed in here. Off: a large button opens its Google Doc, with the facts beside it
   once: DEMO,       // a press that comes late on the same spot, where something else lies by now, is held once: "Press again for HB 2300" (app.js). Nothing in the database: it waits for Nate to feel it and choose (R-438). Off: as it was
   begin: true,      // the first of several leads to start testimony has it (testimony_drafts.held_by, 214). Off: it stays with all of them until it is done

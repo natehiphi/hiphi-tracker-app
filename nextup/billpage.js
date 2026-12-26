@@ -1,6 +1,7 @@
 // A bill's page: where it stands, whose move it is, and whether we have the votes. The same facts and words as its leaf,
 // with room to see the whole road. (Prototype: billpage.js.)
 import * as M from './m.js';
+import * as AWAY from './awayui.js';
 import { S } from '../staff6/data.js';
 import { isDecision } from '../staff6/model.js';
 import * as A from './act.js';
@@ -34,7 +35,7 @@ let was = null, opened = null;
 function head(n, b, pick) {
   const live = b.stage !== 'stopped', own = M.isLead(b), fol = M.follows(b), lead = b.leads.length ? M.leadSays(b) : 'Nobody leads';
   const pos = M.POSITION[b.position], down = line('down', 22, 3.2);
-  return `<h1 class="d${b.name.length > 45 ? ' long' : ''}">${K.whole(b.name)} <span class="bp-num">${esc(n)}</span></h1><div class="bp-issue">${K.issueLine(n)}</div>
+  return `<h1 class="d${b.name.length > 45 ? ' long' : ''}">${K.whole(b.name)} <span class="bp-num">${esc(n)}</span></h1><div class="bp-issue">${K.issueLine(n)}</div>${AWAY.billSay(n)}
     ${K.titleLine(n, 'bp-title')}
     <div class="bp-facts">${live ? `<button type="button" class="bp-ctl" data-key="pos" aria-expanded="${pick.side}" aria-label="${pos}, change our position" ${does('pickpos', n)}>${pos}${down}</button>` : `<span>${pos}</span>`}
     ${!live || !M.mayLead(b) ? `<span>${esc(lead)}</span>` : !b.leads.length && pick.free ? '' : `<button type="button" class="bp-ctl" data-key="lead" aria-expanded="${pick.lead}" aria-label="${esc(lead)}, change who leads" ${does('picklead', n)}>${esc(lead)}${down}</button>`}
