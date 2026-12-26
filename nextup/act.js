@@ -8,7 +8,7 @@ import { can } from './can.js';
 import { ROW, POS, nameOfId, idOf, stands, missedTitle, heldNow, HELD } from './build.js';
 import { now, dayOf, date, dayT, ymd } from './time.js';
 import { store, saveStore, mine as own, saveMine } from './keep.js';
-import { how } from './reach.js';
+import { how, reach, leftOut } from './reach.js';
 
 const stop = say => { throw Object.assign(new Error(say), { plain: true }); }, TEN = 9.5 * 60e3, meId = () => db.me.id;
 const job = id => { const j = M.anyJob(id); return !j ? stop('Somebody else has done this meanwhile.') : j.done ? stop(`${j.bill}: this is done already${j.by && j.by !== M.me() ? `, by ${j.by}` : ''}. Nothing was changed.`) : j; }, kept = o => JSON.parse(JSON.stringify(o));
@@ -376,7 +376,7 @@ export async function stance(n, leg, v) { const b = M.bill(n), l = M.legislator(
 // ---------- what the team tells one another ----------
 // The tracker sends a message to the people on the bill as soon as it is written, so taking it off the bill does not call it back.
 const OUT = 'Taken off the bill. People may already have it';
-export async function tell(n, text) { const b = M.bill(n), m = await DB.sendMessage(b.id, text), to = M.namedIn(text).filter(p => p !== M.me()); saveStore(); return { bill: n, message: String(m.id), on: `m:${m.id}`, say: to.length ? DEMO || to.every(p => how(p, 'chat')) ? `${M.list(to)} will see it` : `Your message is on ${n}. ${M.list(to.filter(p => !how(p, 'chat')))} ${to.filter(p => !how(p, 'chat')).length > 1 ? 'have' : 'has'} alerts for messages off` : `Message left on ${n}`, gone: DEMO ? '' : OUT, back: async () => { await DB.deleteMessage(m); saveStore(); } }; }
+export async function tell(n, text) { const b = M.bill(n), m = await DB.sendMessage(b.id, text), to = reach(n, text), { off } = to, left = leftOut(to), seen = M.namedIn(text).filter(p => p !== M.me() && !off.includes(p)); saveStore(); return { bill: n, message: String(m.id), on: `m:${m.id}`, say: left ? `${seen.length ? `${M.list(seen)} will see it` : `Your message is on ${n}`}. ${left.slice(0, -1)}` : seen.length ? `${M.list(seen)} will see it` : `Message left on ${n}`, gone: DEMO ? '' : OUT, back: async () => { await DB.deleteMessage(m); saveStore(); } }; }
 export async function untell(id) { const t = M.state().messages.find(x => x.id === String(id)) || stop('That message is not there any more.'); await DB.deleteMessage(t.raw); saveStore(); return { bill: t.bill, on: `m:${id}`, say: DEMO ? 'Message taken back' : OUT, back: DEMO ? async () => { (db.messages[t.billId] = db.messages[t.billId] || []).push(t.raw); saveStore(); } : null }; }
 export async function seen(n) { const l = M.unread().filter(t => t.bill === n); if (!l.length) return; await DB.markChatSeen(l[0].billId).catch(() => {}); if (DEMO) (store.read[`chat-${l[0].billId}`] ||= {})[meId()] = l[0].raw.created_at; saveStore();      // the practice copy forgets what was read at each new stop, unless its own store has it
   M.refresh('own'); }

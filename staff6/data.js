@@ -888,6 +888,8 @@ export const DB = {
     if (S.me) try { localStorage.setItem('hiphi_team', '1'); } catch { /* private window: this visit only */ }
     S.follows = new Set(Object.entries(S.followersBy).filter(([, ids]) => S.me && ids.includes(S.me.id)).map(([id]) => id));
     S.mutes = new Set((mut?.data || []).filter(r => S.me && r.advocate_id === S.me.id).map(r => r.bill_id));
+    // Everybody's, by bill, so Next Up can say who a message will not reach (R-438). null when they could not be read.
+    S.mutedBy = mut?.data ? mut.data.reduce((o, r) => { (o[r.bill_id] ||= []).push(r.advocate_id); return o; }, {}) : null;
     // Nothing owned or followed yet: the empty "My bills" page helps nobody.
     if (S.me && S.owner === 'me' && !S.bills.some(isMine)) S.owner = 'all';
     // The four that went out with the main load, in the same order as above.
@@ -2610,7 +2612,7 @@ export async function demoInit() {
     .map(i => ({ issue_id: i.id, advocate_id: S.me.id, added_by: i.owner_id, added_at: '2026-10-01T00:00:00Z' }));
   // Versions and outcomes are in the snapshot; one follow and one attendance
   // are seeded so those panels have something to show.
-  S.follows = new Set(); S.mutes = new Set(); S.followersBy = {}; S.attend = {}; S.outcomes = Object.fromEntries(snap.outcomes.map(o => [o.hearing_id, o]));
+  S.follows = new Set(); S.mutes = new Set(); S.mutedBy = {}; S.followersBy = {}; S.attend = {}; S.outcomes = Object.fromEntries(snap.outcomes.map(o => [o.hearing_id, o]));
   // Sample public response for the sandbox (R-117): made up from each bill's id, as the public sandbox's follower counts are.
   { const seed = id => [...id].reduce((h, ch) => (h * 31 + ch.charCodeAt(0)) >>> 0, 7);
     S.pubCounts = Object.fromEntries(snap.bills.filter(b => b.position && b.position !== 'monitor').map(b => { const s = seed(b.id);
