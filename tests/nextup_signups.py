@@ -553,6 +553,13 @@ def told_by_mistake(p):
             form(); b.act('signclear', 'told_on'); b.save(); ok(card() == before and was() == had and [h for h in GROUPS if 'Bo Sample' in b.under(h)] == head, f'{tag}: cleared and saved: the reminder is back, word for word', [card(), was(), head]); again(); ok(card() == before, f'{tag}: after a reload too', card()); form(); ok(not b.pg.locator(LINE).count(), f'{tag}: and the line is gone from the form'); b.act('signcancel')
         # something else saved in the form does not touch it, and a new invitation starts without it
         tag = f'told by mistake {size[0]}'; b.card('Bo').locator('[data-do=signheard]').click(); b.pg.wait_for_timeout(300); again(); heard = was(); form(); b.fill(note='Brings a friend'); b.save(); form(); ok(was() == heard and b.pg.input_value(LINE) == '2026-03-16', f'{tag}: a note saved: still told', was()); b.act('signclear', 'invited_on'); b.save(); r = b.by('Bo Sample'); ok(not r['told_on'] and not r['told_was'] and not r['invited_on'], f'{tag}: the invitation cleared: that goes with it', r)
+        # once the day is over nobody can be told in time. The card of whoever was not goes on saying so, and one that is taken back only then says so too
+        def later(to): b.pg.evaluate("to => { window.__real ||= Date.now.bind(Date); const n = Math.round((Date.parse(to) - Date.parse('2026-03-16')) / 864e5); Date.now = () => window.__real() + n * 864e5; }", to); [(b.pg.evaluate(f"window.__nextup.APP.verbs.planview('{v}')"), b.pg.wait_for_timeout(300)) for v in ('list', 'people')]
+        NOT = 'Bo was not marked as told.'; seed(size, on='2026-04-11', live=False); later('2026-04-19'); c = card(); ok(f'Sat, April 11, which was called off. {NOT}' in c and 'They know now' not in c and 'Not this time' not in c and 'Bo Sample' in b.under('Invite next'), f'{tag}: called off, over, and never told: the card says so', c); b.shot(f'never-told-{size[0]}')
+        seed(size, on='2026-04-11', live=False); b.card('Bo').locator('[data-do=signheard]').click(); b.pg.wait_for_timeout(300); again(); later('2026-04-19'); c = card(); ok('which was called off.' in c and 'marked as told' not in c, f'{tag}: told in time: not a word of it', c)
+        form(); b.act('signclear', 'told_on'); b.save(); c = card(); ok(NOT in c and 'Bo Sample' in b.under('Invite next'), f'{tag}: and taken back when it is over: it says so', c)
+        seed(size, on='2026-03-14', heard='2026-03-20'); b.card('Bo').locator('[data-do=signheard]').click(); b.pg.wait_for_timeout(300); b.pg.evaluate(f"async id => {{ {KEEP} const d = (await k.dates.read()).find(d => d.id === id); await k.dates.save(d, {{ on: '2026-04-18' }}); }}", ID); again(); c = card(); ok('The day has changed. Let Bo know' in c and NOT not in c, f'{tag}: told when it was over, and then it has a new day: a reminder', c)
+        later('2026-04-19'); c = card(); ok(f'Sat, April 18. {NOT}' in c and 'Let Bo know' not in c and 'They came' in c, f'{tag}: and when that is over: not marked as told', c)
     b.done('told by mistake')
 
 @test
@@ -742,6 +749,9 @@ def against(row, seen, who, r, front):
     steps, now, on, heard = (*row, HEARD)[:4]; has = lambda b: b in r['buttons']; bad = []; over = lambda d: d < seen
     said, next_, came, tells = r['card'], r['under'] == 'Invite next', has('They came'), has('They know now'); asks = any(who in s and 'come?' in s for s in front); day = on or HEARD
     def want(is_, should, what): bad.extend([] if bool(is_) == bool(should) else [f'{what}: {"there" if is_ else "not there"}'])
+    # one question for every card and every day: can one see who was never told of the last change? While it is in time by the reminder, and after it by a sentence (a tester of 26 December: once a called-off day was over, two cards read the same, and only one of the two had been told)
+    untold = who == 'Ann' and now != 'as it was' and (now == 'off' or day != HEARD) or who == 'Dan' and now != 'off'; said_so = f'{who} was not marked as told.' in said or f'{who} was told {SAY[HEARD]}.' in said
+    want(tells or said_so, untold, 'that nobody told them of the last change'); want(tells and 'not marked as told' in said, False, 'the reminder and "not marked as told" at once')
     want(any(who in s and ' know' in s for s in front), tells, 'the front page has to name them if the card does, and only then: named')
     if who == 'Cal':
         want(tells, False, 'a reminder for somebody who said no'); want(next_ and f'{SAY[HEARD]}: not this time' in said, True, 'the no as it was said'); want(has('They did come'), now != 'off' and over(day), '"They did come"'); want(f'It took place on {SAY[day]}.' in said, now != 'off' and over(day) and day != HEARD, 'the day it took place, before "They did come"'); return bad

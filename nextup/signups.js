@@ -116,21 +116,23 @@ const events = (id, heard) => { const l = coming().filter(d => d.id), e = eventA
  *  ask: it is over, and the page asks whether they came: not of an event that did not take place, nor of somebody who was told that it would not, nor while they still have to hear. Whoever has only moved with the
  *       event is asked, told or not: "They know now" is easily forgotten, and they would never be written down.
  *  came: "They came" is there from the day itself on, also while they still have to hear: a date that is put right afterwards was the day it took place, and whoever was there was there.
- *  no: "Not this time" makes sense */
+ *  no: "Not this time" makes sense
+ *  late: they were not marked as told of the last change, and it is too late to say it. Their card goes on saying so, or it reads word for word like that of somebody who was told, and they may have stood before a closed door (26 December) */
 const stand = r => {
   const e = eventOf(r), t = today();
-  if (!e) { const on = dayIn(r), over = !!r.invited_to && (on ? on < t : time.ymd(time.now() - 7 * 24) >= r.invited_on); return { e, heard: on, on, off: false, tell: '', ended: false, ask: over, came: on <= t, no: true }; }      // words of their own are on no calendar: they are over after their day, or after a week when they have none
+  if (!e) { const on = dayIn(r), over = !!r.invited_to && (on ? on < t : time.ymd(time.now() - 7 * 24) >= r.invited_on); return { e, heard: on, on, off: false, tell: '', ended: false, ask: over, came: on <= t, no: true, late: false }; }      // words of their own are on no calendar: they are over after their day, or after a week when they have none
   const off = !e.live, on = off ? '' : e.on, heard = r.invited_day || dayIn(r), knows = !!r.knows_off;
   const tell = off ? !knows && r.invited_day >= t ? 'off' : '' : knows ? on < t ? '' : on === heard ? 'on' : 'new' : on !== r.invited_day && (on >= t || r.invited_day >= t) ? 'moved' : '';
-  return { e, heard, on, off, tell, ended: off ? !tell : knows, ask: !off && !knows && on < t && !tell, came: !off && on <= t, no: off ? !!tell : !knows || on <= t };
+  return { e, heard, on, off, tell, ended: off ? !tell : knows, ask: !off && !knows && on < t && !tell, came: !off && on <= t, no: off ? !!tell : !knows || on <= t,
+    late: !tell && (off ? !knows && !!r.invited_day : knows || !r.invited_day && !!r.told_on && on >= r.told_on) };      // no invited_day: they heard when it was over, and it has a later day since
 };
 const news = r => r.invited_on && !r.came_on ? stand(r).tell : '';
 const NEWS = { off: () => 'It is off your calendar.', on: () => 'It is on your calendar again.', new: s => `It has a new day: ${day(s.on)}.`, moved: () => 'The day has changed.' };
 /** What the card says of it: the day it has now, and which one they were told when that is another. That stays when the reminder has gone: once both days were over the card read as if they had been told (26 December). Of one that they know is off, the day they had heard. Whoever came keeps what they came to */
 const invited = r => {
-  if (r.came_on) return `Came to ${r.invited_to}`; const s = stand(r); if (!s.e) return `Invited to ${r.invited_to}`; const heard = asked({ ...s.e, on: s.heard });
-  if (s.off || r.knows_off) return `Invited to ${heard}${s.ended ? ', which was called off.' : ''}${s.on && s.on < today() ? ` It took place after all${s.on === s.heard ? '' : `, on ${day(s.on)}`}.` : ''}`;
-  return `Invited to ${asked(s.e)}${r.invited_day && r.invited_day !== s.on ? `. ${first(r)} was told ${day(r.invited_day)}.` : ''}`;
+  if (r.came_on) return `Came to ${r.invited_to}`; const s = stand(r); if (!s.e) return `Invited to ${r.invited_to}`; const heard = asked({ ...s.e, on: s.heard }), late = s.late ? ` ${first(r)} was not marked as told.` : '';
+  if (s.off || r.knows_off) return `Invited to ${heard}${s.ended ? ', which was called off.' : ''}${s.on && s.on < today() ? ` It took place after all${s.on === s.heard ? '' : `, on ${day(s.on)}`}.` : ''}${late}`;
+  return `Invited to ${asked(s.e)}${r.invited_day && r.invited_day !== s.on ? `. ${first(r)} was told ${day(r.invited_day)}.` : late && `.${late}`}`;
 };
 /** who is invited to an event and has not come: somebody who was taken off the list too, since they may be brought back */
 const invitedTo = id => rows.filter(r => r.invited_id && !r.came_on && idNow(r.invited_id) === idNow(id));
