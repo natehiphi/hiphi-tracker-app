@@ -490,8 +490,8 @@ from urllib.parse import urlparse, parse_qs
 MAY_ADD, MAY_CHANGE = {'id', 'pick_id', 'advocate_id', 'month', 'day', 'starts', 'ends', 'place', 'removed_at'}, {'pick_id', 'day', 'starts', 'ends', 'place', 'removed_at'}
 class Days(P.Tables):
     """plan_dates as migration 223 has it (backend repo): which column may be written, whose date it is, and that it is on that person's pick, inside its month. put: every write that arrived.
-    odd: a word for the next writes, one each: 'lost' (saved, but the answer never came), 'away' (it never arrived), 'out' (the sign-in ran out), 'err' (the server failed), 'mute' (it never arrived, and nothing ever says so), 'kept' (saved, and nothing ever says so). blind: reading does not work either"""
-    def __init__(self, days=(), **k): super().__init__(**k); self.first, self.put, self.odd, self.blind, self.ahead, self.swap, self.held = list(days), [], [], False, 0, [], []
+    odd: a word for the next writes, one each: 'lost' (saved, but the answer never came), 'away' (it never arrived), 'out' (the sign-in ran out), 'err' (the server failed), 'mute' (it never arrived, and nothing ever says so), 'kept' (saved, and nothing ever says so), 'wait' (saved, and the answer comes when the test calls it: slow). blind: reading does not work either"""
+    def __init__(self, days=(), **k): super().__init__(**k); self.first, self.put, self.odd, self.blind, self.ahead, self.swap, self.held, self.slow = list(days), [], [], False, 0, [], [], []
     def setup(self, rec): super().setup(rec); rec.data['plan_dates'] = self.days = [self.day(**d) for d in self.first]
     def now(self, more=0): return datetime.datetime.utcfromtimestamp(time.time() + self.ahead + more).isoformat() + '+00:00'      # by the page's clock, which stands in March
     def day(self, idea, on, starts=None, ends=None, place='', who=None, **k):
@@ -529,7 +529,9 @@ class Days(P.Tables):
         if q.method == 'POST': self.days.append(d)
         else: l[0].update(d)
         if odd == 'kept': return self.held.append(route)
-        return route.abort('connectionreset') if odd == 'lost' else say(201 if q.method == 'POST' else 200, {k: v for k, v in d.items() if k not in ('advocate_id', 'month', 'updated_at')})
+        back = {k: v for k, v in d.items() if k not in ('advocate_id', 'month', 'updated_at')}; code = 201 if q.method == 'POST' else 200
+        if odd == 'wait': return self.slow.append(lambda: say(code, back))
+        return route.abort('connectionreset') if odd == 'lost' else say(code, back)
     def live(self): return [d for d in self.days if not d['removed_at'] and d['advocate_id'] == self.me]
 class Real(P.Live):
     def __init__(self, p, db, *a, **k): super().__init__(p, db, *a, **k); db.ahead = self.pg.evaluate('Date.now()') / 1000 - time.time()
@@ -594,7 +596,9 @@ def live_pressed(p):
         ok('Saved: Made-up idea g1, Sat, April 11, 9 AM, A sample pier' in said() and [(x['starts'], x['place']) for x in on('2026-04-11')] == [('09:00:00', 'A sample pier')] and len(w) == 2, f'{tag}: and is said once it is', [said(), db.live()])
         # never arrived: it stays on the day, the line says so, and it goes again
         db.odd = ['away', 'away']; choose('G3', 300); t.until(lambda: not db.odd); pg.wait_for_timeout(600); ok(not on('2026-04-21') and 'Not saved yet' in t.text('.pld-is') and t.bad(), f'{tag}: chosen, and it never arrived: the line says that it is not saved yet', [t.text('.pld-form'), t.bad()])
-        pg.fill('#pld-place', 'A sample dock'); t.save(700); t.until(lambda: on('2026-04-21')); ok([x['place'] for x in on('2026-04-21')] == ['A sample dock'] and not pg.locator('#v-plan .pld-late').count(), f'{tag}: Save sends all of it, once', db.live())
+        # the answer takes a moment, as on a slow phone: until then the event is "not saved yet", and the page takes that away by itself when it comes. It stood there until something else was pressed (26 December)
+        notyet = lambda: pg.locator('#v-plan .pld-e[aria-label*="not saved yet"], #v-plan .pld-late').count(); n = len(w); db.odd = ['wait']; pg.fill('#pld-place', 'A sample dock'); t.save(700); t.until(lambda: db.slow); before = notyet(); db.slow.pop()(); t.until(lambda: not notyet())
+        ok([x['place'] for x in on('2026-04-21')] == ['A sample dock'] and len(w) == n + 1, f'{tag}: Save sends all of it, once', [db.live(), w[n:]]); ok(before and not notyet(), f'{tag}: "not saved yet" until the answer is there, and not after it', [before, notyet()]); ok(pg.evaluate("document.activeElement?.matches('.pld-e')"), f'{tag}: and the keyboard is still on that event', pg.evaluate("document.activeElement?.outerHTML.slice(0, 90)"))
         # no connection: nothing is begun that cannot be saved, and what is typed stays
         n = len(w); day('2026-04-28'); pg.context.set_offline(True); choose('G1'); ok(ask() == 1 and not t.form() and len(w) == n and t.bad(), f'{tag}: with no connection nothing is put on the day, and the question stays', [ask(), t.form(), t.bad()]); pg.context.set_offline(False); choose('G1'); ok(len(on('2026-04-28')) == 1, f'{tag}: with it back, it is', db.live())
         pg.fill('#pld-place', 'Typed on a boat'); pg.context.set_offline(True); day('2026-04-07'); ok(t.vals()[3] == 'Typed on a boat' and not ask() and t.bad(), f'{tag}: leaving for another day with no connection: the words stay in their box', [t.vals(), ask()]); pg.context.set_offline(False); day('2026-04-07', 700); t.until(lambda: on('2026-04-28')[0]['place']); ok(on('2026-04-28')[0]['place'] == 'Typed on a boat' and ask() == 1, f'{tag}: and are saved once it is back', db.live())

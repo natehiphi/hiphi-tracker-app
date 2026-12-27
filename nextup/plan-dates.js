@@ -216,7 +216,7 @@ function send(id) {
       }
       if (me !== S.me.id) return; const w = waiting.get(id); if (same()) { if (o.move) arrived(o); waiting.drop(id); } else if (w) waiting.set(id, { ...w, was: o.row });
     }
-    late.delete(id);
+    if (late.delete(id)) page.calm();      // the page was drawn while it was "Not saved yet": without this it went on saying so on a slow phone, though it was saved (26 December)
   })().finally(() => { turn.delete(id); mark(); touch(); });
   turn.set(id, p); return p;
 }
