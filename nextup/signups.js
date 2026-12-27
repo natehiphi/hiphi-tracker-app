@@ -4,7 +4,7 @@
 // Hawaiʻi's calendar as plain words ('YYYY-MM-DD' or ''). The same name with the same number or email is one row; two people may share a number.
 // An invitation is tied to its event: invited_id is the date's id in the calendar, '' for something in the coordinator's own words. What the card says of an event is read from the calendar, never from what was written
 // down once. invited_day: the day this person last heard, '' when they heard of it only after it was over. knows_off: the last they have heard is that it is off. invited_to: their own words, or the event as this person last heard it. told_on: the day "They know now" was pressed, and told_was: what they had heard before, { invited_day, knows_off, invited_to }, so that a wrong press can be taken back in the form. no_on and no_was are the same for "Not this time".
-// came_before: what they came to before they were invited again (Nate, 27 December), the oldest first, each { id } and what the card kept of it. It is written there once, in words, and never read from the calendar again: they were there, whatever becomes of the event.
+// came_before: what they came to before they were invited again (Nate, 27 December), the oldest first, each { id } and what the card kept of it. It is written there once, in words, and not read from the calendar again: they were there, whatever becomes of the event. Only a day that is put right afterwards is put right there too (dated, below).
 // Everything else on the row is about the newest invitation, so that all of it goes for somebody who came before as for anybody. Matched by its words and its day, as it was at
 // first, an event that was moved, worded anew or taken off lost its people in six different ways (25 December). What a card says of an invitation, which buttons it has, where it stands and what the front page asks is all read from one answer (stand, below).
 // Nothing here counts, totals or warns: it is a list of people to be good to, not a report card. Names and numbers are shown on this screen only; a message says a first name at most.
@@ -18,7 +18,7 @@ const { esc, does } = K;
 document.head.append(Object.assign(document.createElement('link'), { rel: 'stylesheet', href: new URL('signups.css', import.meta.url).href }));
 
 // ---------- what is known ----------
-// page: what plan-dates.js tells us. show(), titles(month): what is picked in that month and in the open one, coming(from): the person's own dated actions from that day on, then what is picked and has no date, with an empty `on` and `id`. event(id): any date there ever was, { id, on, from, title, live }, where live says that it is on the calendar now. events(): all of them
+// page: what plan-dates.js tells us. show(), titles(month): what is picked in that month and in the open one, coming(from): the person's own dated actions from that day on, then what is picked and has no date, with an empty `on` and `id`. event(id): any date there ever was, { id, on, from, title, live, gone }, where live says that it is on the calendar now, and gone when it was taken off its day. events(): all of them
 let page = null, rows = [], err = null, many = {}, dup = null, told = '', gen = 0, savedAt = 0;      // err: what is wrong in the form, { field, text }. many: the same for each row of the sheet. dup: the cards that have the same number or email, to ask about, { ids, more, by }. told: what became of a sheet. gen: goes up at each save, so that an emptied form is written anew
 export const setup = x => { page = x; };
 const today = () => time.ymd(time.now()), coming = () => page.coming(today());
@@ -144,21 +144,45 @@ const invited = r => {
 const invitedTo = id => rows.filter(r => r.invited_id && !r.came_on && idNow(r.invited_id) === idNow(id));
 const tell = (l, what) => { const on = l.filter(r => !r.removed_at), off = on.filter(r => stand(r).tell === 'on'), rest = on.filter(r => !off.includes(r)), say = (l, one, more) => l.length ? `${few(l)} ${l.length > 1 ? more : one}` : '';      // off: it is on the very day they had heard, and they know only that it is off
   const t = [say(rest, `was invited to ${what}`, `were invited to ${what}`), say(off, 'thinks it is off', 'think it is off')].filter(Boolean).join(', and '); return t && `${t}: let them know`; };
-/** An event has gone to another day of its month: what to tell the coordinator, or '' */
-export const moved = id => { tie(); return tell(invitedTo(id).filter(news), 'the old day'); };
+/** An event has gone to another day of its month, from the day it had: what to tell the coordinator, or '' */
+export const moved = (id, from) => { tie(); if (eventAt(id)) dated(id, from, eventAt(id).on); return tell(invitedTo(id).filter(news), 'the old day'); };
+// ---------- the day of an event they came to is put right ----------
+// "Came to …" stays word for word whatever becomes of the event, but not a day that was wrong: an event was over, people were marked as there, and then the coordinator saw that it had been the Friday and not the Saturday. The calendar
+// was put right, and the cards went on saying Saturday, for good once somebody was invited again (a tester, 27 December). A new day is either the old one put right, or another
+// occasion. One that was over already when the old one was given up can only be the old one put right. Any later one is another occasion, also once it has passed, and whoever was there the first time stays on the first day.
+/** each time that somebody came, the oldest first, and the day of the event in its words */
+const visits = r => [...earlier(r), ...r.came_on ? [r] : []], heldOn = v => dayIn({ invited_on: v.came_on, invited_to: v.invited_to || '' });
+/** the same visit on another day: its day and its words change together */
+const onDay = (v, to) => { const on = heldOn(v); return { came_on: to, invited_to: on ? `${v.invited_to.slice(0, -day(on).length)}${day(to)}` : v.invited_to || '' }; };
+/** to that event, or to one of its name that was taken off, and written down again on the same day */
+const visitTo = (v, id) => { if (!v.invited_id) return false; const e = eventAt(v.invited_id), at = eventAt(id); return idNow(v.invited_id) === idNow(id) || !!e && !!at && !e.live && e.title === at.title; };
+const wasThere = (r, id, on) => visits(r).some(v => heldOn(v) === on && visitTo(v, id));
+/** whoever of these came to the event on that day came on the other one. right: each time this was done, for an Undo of something older, which puts back how a card stood before it */
+let right = [], turned = {};
+const putRight = (l, id, from, to) => { if (from === to) return; const is = v => heldOn(v) === from && visitTo(v, id); l.filter(r => wasThere(r, id, from)).forEach(r => save(r, { ...earlier(r).some(is) ? { came_before: earlier(r).map(v => is(v) ? { ...v, ...onDay(v, to) } : v) } : {}, ...r.came_on && is(r) ? onDay(r, to) : {} })); };
+/** An event has another day. old: which one it was before, if it is another date now. by: the day on which the old one went. signOver: the days it has been on before it was given a later one, { on, by }. Of those that the new day can
+ *  put right it is the last one that somebody came to. turned: what goWith did, for goBack */
+const dated = (id, from, to, by = today(), old = id) => {
+  const over = mine().signOver ||= {}, had = over[old], l = [...had || [], ...from <= by ? [{ on: from, by }] : []], o = l.filter(o => to <= o.by).reverse().find(o => rows.some(r => wasThere(r, id, o.on))), who = o ? rows.filter(r => wasThere(r, id, o.on)).map(r => r.id) : [];
+  delete over[old]; const later = [...over[id] || [], ...l.filter(o => to > o.by)]; if (later.length) over[id] = later; saveMine();
+  if (o) { putRight(rows, id, o.on, to); right.push([id, o.on, to]); } if (id !== old) (turned[id] ||= []).push({ old, had, from, on: o?.on, to, who });
+};
+/** and Undo of it: those are on their day again, and whoever was marked since is on the day the event has again */
+const undate = id => { const l = turned[id] || [], over = mine().signOver ||= {}; delete turned[id]; delete over[id]; l.reverse().forEach(({ old, had, from, on, to, who }) => { const went = r => who.includes(r.id), put = (l, day) => { putRight(l, id, to, day); right.push([id, to, day]); };
+  if (from <= today()) put(rows.filter(r => !went(r)), from); if (on) put(rows.filter(went), on); if (had) over[old] = had; }); saveMine(); };
 const refused = id => rows.filter(r => r.missed_id && idNow(r.missed_id) === idNow(id));      // who said no to it
 /** The event is another date from now on, and its people go with it: it went to another month (follow), or it was off and has a new day (renew). joined: how a card stood before, for Undo */
 let joined = {};
 const goWith = (from, to) => { const l = invitedTo(from), no = refused(from), w = mine().signMoved ||= {}; w[from] = to; delete w[to]; saveMine(); l.forEach(r => { joined[r.id] = { ...r, from, to }; save(r, { invited_id: to }); }); no.forEach(r => { joined[`no ${r.id}`] = { ...r, from, to }; save(r, { missed_id: to }); }); return l; };
-export const follow = (from, to) => { const l = goWith(from, to); return tell(eventAt(to) ? l.filter(news) : l, 'the old day'); };
+export const follow = (from, to, was, on) => { const l = goWith(from, to); dated(to, was, on, today(), from); return tell(eventAt(to) ? l.filter(news) : l, 'the old day'); };
 /** A new day is written down for an idea that has none in this plan: it is what was called off there, on another day, and whoever was invited to that has to hear of it (26 December: the page went on as if they were invited to
  *  the day that was off). Not when the idea still has another day, and not from one plan to another, unless the page itself puts it into the next month (from: the month it was written in) */
 export const renew = (id, from) => { tie(); const e = page.event(id); if (!e) return '';
-  for (const m of new Set([e.on.slice(0, 7), (from || e.on).slice(0, 7)])) { const here = page.events().filter(d => d.id !== id && d.title === e.title && d.on.slice(0, 7) === m); if (!here.some(d => d.live)) here.filter(d => idNow(d.id) === d.id).forEach(d => goWith(d.id, id)); }
+  for (const m of new Set([e.on.slice(0, 7), (from || e.on).slice(0, 7)])) { const here = page.events().filter(d => d.id !== id && d.title === e.title && d.on.slice(0, 7) === m); if (!here.some(d => d.live)) here.filter(d => idNow(d.id) === d.id).forEach(d => { goWith(d.id, id); dated(id, d.on, e.on, d.gone ? time.ymd(time.toT(d.gone)) : today(), d.id); }); }
   return tell(invitedTo(id).filter(news), 'the old day'); };
 /** Undo of either, or a date that could not be saved after all: everybody is with the event they were with before, as they were, unless something was marked on their card since. to: where the event itself goes home to; one that only
  *  came to the day somebody was waiting for takes its own people along, and not that somebody */
-export const goBack = (from, to) => { const w = mine().signMoved ||= {}, l = invitedTo(from), no = refused(from), home = (j, r, ...same) => j && j.to === from && same.every(k => j[k] === r[k]) ? j.from : to || from; Object.keys(w).forEach(k => { if (w[k] === from) delete w[k]; }); if (to) w[from] = to; saveMine();
+export const goBack = (from, to) => { undate(from); const w = mine().signMoved ||= {}, l = invitedTo(from), no = refused(from), home = (j, r, ...same) => j && j.to === from && same.every(k => j[k] === r[k]) ? j.from : to || from; Object.keys(w).forEach(k => { if (w[k] === from) delete w[k]; }); if (to) w[from] = to; saveMine();
   const put = (r, k, at) => { if (r[k] !== at) save(r, { [k]: at }); }; l.forEach(r => put(r, 'invited_id', home(joined[r.id], r, 'invited_on', 'invited_day', 'knows_off'))); no.forEach(r => put(r, 'missed_id', home(joined[`no ${r.id}`], r, 'missed_on'))); };
 /** Events have been taken off their day, one or all of an idea or a month: who was invited, and still waits for it */
 export const offDay = (ids, what = 'it') => { tie(); return tell([...new Set(ids.flatMap(invitedTo))].filter(news), what); };
@@ -297,12 +321,14 @@ function saveOne(f, more, as) {
   if (r) {
     const days = Object.fromEntries(linesOf(r).filter(([k]) => !k.startsWith('was_')).map(([k]) => [k, v[k] || ''])), on = k => k in days ? days[k] : r[k];
     const to = v.invited_to.trim().slice(0, 200), is = !r.came_on && eventOf(r), e = is && idNow(v.tied) !== is.id && alive(eventAt(v.tied), v.day);      // another event is chosen on the card, or their own words are changed
+    // the day they came and the words of it change together, whichever of the two is changed: it is still that event
+    const went = r.came_on && on('came_on') && (on('came_on') !== r.came_on ? on('came_on') : to !== r.invited_to && heldOn({ ...r, invited_to: to })), so = went ? onDay(r, went) : null, same = to === r.invited_to || to === so?.invited_to;
     // whoever came keeps what they came to, also without the day they were invited
-    const change = { ...p, ...days, note: v.note.trim().slice(0, 200), ...!on('invited_on') ? on('came_on') ? {} : NOT_INVITED : e ? minded(r, tiedTo(e, v.day)) : !is && to !== r.invited_to ? minded(r, { ...NOT_INVITED, invited_on: days.invited_on || r.invited_on, invited_to: to }) : days.told_on === '' ? { ...r.told_was, ...NOT_TOLD } : {} };
+    const change = { ...p, ...days, note: v.note.trim().slice(0, 200), ...!on('invited_on') ? on('came_on') ? {} : NOT_INVITED : e ? minded(r, tiedTo(e, v.day)) : !is && !same ? minded(r, { ...NOT_INVITED, invited_on: days.invited_on || r.invited_on, invited_to: to }) : days.told_on === '' ? { ...r.told_was, ...NOT_TOLD } : {}, ...so && (same ? so : { came_on: so.came_on }) };
     // "Not this time" was a mistake: they are invited as they were, to where the event is by now, unless they have been invited to something else since
     if (days.no_on === '') Object.assign(change, r.invited_on ? {} : r.no_was ? { ...r.no_was, invited_id: r.missed_id } : { invited_on: r.missed_on, ...eventAt(r.missed_id) ? tiedTo(eventAt(r.missed_id), missedDay(r)) : { invited_to: r.missed_to } }, NOT_MISSED);
     // each earlier "Came" goes by its own Clear and by nothing else. With the new invitation taken back, the last of them is what the card is about again, as before "Invite again"
-    if (earlier(r).length) { const l = earlier(r).filter(b => v[wasKey(b)]).map(b => ({ ...b, came_on: v[wasKey(b)] })), now = { ...r, ...change }; if (l.length && !now.invited_on && !now.came_on && !now.missed_on) { const { id, ...last } = l.pop(); Object.assign(change, last); } change.came_before = l; }
+    if (earlier(r).length) { const l = earlier(r).filter(b => v[wasKey(b)]).map(b => v[wasKey(b)] === b.came_on ? b : { ...b, ...onDay(b, v[wasKey(b)]) }), now = { ...r, ...change }; if (l.length && !now.invited_on && !now.came_on && !now.missed_on) { const { id, ...last } = l.pop(); Object.assign(change, last); } change.came_before = l; }
     save(r, change); say = `Saved: ${first(r)}${here.length ? `. ${both(here.map(first))} ${here.length > 1 ? 'have' : 'has'} the same ${p.phone && here[0].phone === p.phone ? 'number' : 'email'}` : ''}`;
   } else if (here.length && !as) { APP.verbs.hush(); keepAs(f, v);      // the message about the one before would lie over the question on a phone
     err = null; dup = { ids: here.map(x => x.id), more, by: p.phone && here.some(x => x.phone === p.phone) ? 'number' : 'email' }; show(); focus(sel('signupdate')); find('.pls-dup')?.scrollIntoView({ block: 'nearest' }); return; }
@@ -339,8 +365,8 @@ function saveMany(f) {
 }
 /** a change that can be taken back, with the page's usual message */
 function undoable(r, change, say, after) {
-  const was = Object.fromEntries(Object.keys(change).map(k => [k, r[k]])); save(r, change);
-  const e = M.commit({ kind: 'plan', say, on: `signup:${r.id}`, back: async () => { await save(rows.find(x => x.id === r.id) || r, was); tie(); setTimeout(() => focus(sel('signopen', r.id)), 30); } });
+  const was = Object.fromEntries(Object.keys(change).map(k => [k, r[k]])), n = right.length; save(r, change);
+  const e = M.commit({ kind: 'plan', say, on: `signup:${r.id}`, back: async () => { const x = rows.find(x => x.id === r.id) || r; await save(x, was); right.slice(n).forEach(a => putRight([x], ...a)); tie(); setTimeout(() => focus(sel('signopen', r.id)), 30); } });
   APP.undoLine(e); APP.say(APP.phone.matches ? say : `${say}. To undo, press ${/Mac/.test(navigator.platform) ? 'Command' : 'Control'} Z`); show(); after();
 }
 /** a step taken: words half typed on this card about the steps are older than the step, and are let go */

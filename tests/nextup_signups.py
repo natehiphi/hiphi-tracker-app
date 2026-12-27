@@ -543,8 +543,9 @@ def two_events(b, size, bo, clock='2026-03-16'):
     b.clock = clock; at_day(b)
 X, C = 'aaaaaaaa-0000-4000-8000-000000000051', 'aaaaaaaa-0000-4000-8000-000000000052'; STREET, EVENING = 'Talk with my street, Sat, April 11', 'Planning evening, Sat, April 25'
 def at_day(b, to=None):
+    # both Date.now() and new Date(), as the practice copy's own clock does: what is taken off is stamped with the second one
     # from the day the page has now, whichever that is: opened again it goes on from the day it had, and not from March 16
-    b.clock = to or b.clock; b.pg.evaluate("async to => { const t = await import('./nextup/time.js'); window.__real ||= Date.now.bind(Date); window.__days = (window.__days || 0) + Math.round((Date.parse(to) - Date.parse(t.ymd(t.now()))) / 864e5); Date.now = () => window.__real() + window.__days * 864e5; }", b.clock); [(b.pg.evaluate(f"window.__nextup.APP.verbs.planview('{v}')"), b.pg.wait_for_timeout(300)) for v in ('list', 'people')]
+    b.clock = to or b.clock; b.pg.evaluate("async to => { const t = await import('./nextup/time.js'); window.__real ||= Date.now.bind(Date); window.__days = (window.__days || 0) + Math.round((Date.parse(to) - Date.parse(t.ymd(t.now()))) / 864e5); const D = window.__D ||= Date; window.Date = class extends D { constructor(...a) { a.length ? super(...a) : super(Date.now()); } static now() { return window.__real() + window.__days * 864e5; } }; }", b.clock); [(b.pg.evaluate(f"window.__nextup.APP.verbs.planview('{v}')"), b.pg.wait_for_timeout(300)) for v in ('list', 'people')]
 def anew(b, to=None): b.reload(False); at_day(b, to)      # opened again, on the day it was or on a later one: the message with Undo is gone
 def bo_card(b): return ' '.join(b.card('Bo').inner_text().split())
 def bo_form(b): b.card('Bo').locator('.pls-name').click(); b.pg.wait_for_timeout(350); return b.text('.pls-form')
@@ -599,6 +600,112 @@ def invited_again(p, *sizes):
         # a card from before this day has no such list at all
         two_events(b, size, CAME, '2026-04-12'); b.pg.evaluate("() => { for (const x of Object.keys(sessionStorage)) { try { const s = JSON.parse(sessionStorage[x]); if (!s.signups) continue; for (const l of Object.values(s.signups)) l.forEach(r => ['came_before', 'no_on', 'no_was', 'told_on', 'told_was'].forEach(f => delete r[f])); sessionStorage[x] = JSON.stringify(s); } catch { } } }"); anew(b); ok(HAD in bo_card(b) and 'came_before' not in b.by('Bo Sample'), f'{tag}: an older card: they came', bo_card(b)); invite(); c = bo_card(b); ok(f'{HAD} {NEW}' in c, f'{tag}: and it keeps its record', c)
     b.done('invite again')
+
+# ---------- an event is over, and then something becomes of it in the calendar ----------
+# what, the day it had, what is done from April 5 on, which day it really was for whoever came, and the day it has now (None: off the calendar). A day put right is put right on every card of somebody who came; a day that was still
+# ahead when the old one went is another occasion. Everything is done with the page's own forms
+AFTER = [
+    ('nothing', '04-04', [], '04-04', '04-04'),
+    ('the day before', '04-04', ['to 04-03'], '04-03', '04-03'),
+    ('there and back', '04-04', ['to 04-03', 'to 04-04'], '04-04', '04-04'),
+    ('put right twice', '04-04', ['to 04-03', 'to 04-02'], '04-02', '04-02'),
+    ('put right to today', '04-04', ['to 04-05'], '04-05', '04-05'),
+    ('from March into April', '03-28', ['month March', 'to 04-03'], '04-03', '04-03'),
+    ('from March into April, and Undo', '03-28', ['month March', 'to 04-03', 'undo'], '03-28', '03-28'),
+    ('from March into April, and put right there', '03-28', ['month March', 'to 04-03', 'to 04-02'], '04-02', '04-02'),
+    ('a day ahead', '04-04', ['to 04-11'], '04-04', '04-11'),
+    ('a day ahead, and it passes', '04-04', ['to 04-11', 'day 04-13'], '04-04', '04-11'),
+    ('a day ahead, it passes and is put right', '04-04', ['to 04-11', 'day 04-13', 'to 04-10'], '04-04', '04-10'),
+    ('a day ahead by mistake, then the right one', '04-04', ['to 04-11', 'to 04-03'], '04-03', '04-03'),
+    ('a day ahead by mistake, seen a week later', '04-04', ['to 04-11', 'day 04-13', 'to 04-03'], '04-03', '04-03'),
+    ('two days ahead, one after the other, then the right one', '04-04', ['to 04-11', 'to 04-18', 'to 04-03'], '04-03', '04-03'),
+    ('into May', '04-04', ['to 05-02'], '04-04', '05-02'),
+    ('into May, and Undo', '04-04', ['to 05-02', 'undo'], '04-04', '04-04'),
+    ('into May, Undo, and put right', '04-04', ['to 05-02', 'undo', 'to 04-03'], '04-03', '04-03'),
+    ('into May by mistake, then the right day', '04-04', ['to 05-02', 'to 04-03'], '04-03', '04-03'),
+    ('off', '04-04', ['off'], '04-04', None),
+    ('off, and Undo', '04-04', ['off', 'undo'], '04-04', '04-04'),
+    ('off, Undo, and put right', '04-04', ['off', 'undo', 'to 04-03'], '04-03', '04-03'),
+    ('off, and on again the same day', '04-04', ['off', 'add 04-04'], '04-04', '04-04'),
+    ('off, and the right day written down', '04-04', ['off', 'add 04-03'], '04-03', '04-03'),
+    ('off, and a day ahead', '04-04', ['off', 'add 04-11'], '04-04', '04-11'),
+    ('off, and weeks later another day that is over', '04-04', ['off', 'day 04-20', 'add 04-18'], '04-04', '04-18'),
+    ('a day ahead, off, and the right day', '04-04', ['to 04-11', 'off', 'add 04-03'], '04-03', '04-03'),
+    ('the idea out', '04-04', ['out'], '04-04', None),
+    ('the idea out and in', '04-04', ['out', 'out'], '04-04', '04-04'),
+    ('the idea out and in, and put right', '04-04', ['out', 'out', 'to 04-03'], '04-03', '04-03'),
+    ('the month cleared', '04-04', ['clear'], '04-04', None),
+    ('the month cleared, Undo, and put right', '04-04', ['clear', 'undo', 'to 04-03'], '04-03', '04-03'),
+]
+def words(d, title='Talk with my street'): return f"{title}, {datetime.date.fromisoformat('2026-' + d).strftime('%a, %B ')}{int(d[3:])}"
+def it_is_over(b, size, on='04-04'):
+    """April 5. Five people of one event that is over: Abe came. Bea came, and is invited to Planning evening. Cam came, and to Coffee at the park today too. Cy did not come. Una is not marked"""
+    b.fresh(size, people=False); b.pg.evaluate(f"""async ([X, C, on, W]) => {{ {KEEP} for (const [i, [id, t, d]] of [[X, 'Talk with my street', on], [C, 'Planning evening', '2026-04-25'], ['aaaaaaaa-0000-4000-8000-000000000053', 'Coffee at the park', '2026-04-05']].entries()) {{ const pick = `aaaaaaaa-0000-4000-8000-00000000006${{i}}`;
+        await k.plans.save({{ id: pick, month: d.slice(0, 8) + '01', idea_id: null, own_title: t, own_stage: 'g', own_builds: 'leaders', removed_at: null }}, {{ amount: '' }}); await k.dates.save({{ id, pick_id: pick, removed_at: null }}, {{ on: d, from: '', to: '', place: '' }}); }}
+      for (const r of await k.signups.read('2026-03-16')) await k.signups.save(r, {{ removed_at: '2026-03-16T10:00:00Z' }});
+      const was = {{ came_on: on, invited_on: '2026-03-12', invited_id: X, invited_day: on, knows_off: false, invited_to: W }}, none = {{ came_on: '', invited_on: '', invited_id: '', invited_day: '', knows_off: false, invited_to: '' }};
+      for (const [i, [n, x]] of [['Abe', was], ['Bea', {{ ...none, invited_on: '2026-04-05', invited_id: C, invited_day: '2026-04-25', invited_to: 'Planning evening, Sat, April 25', came_before: [{{ id: 'b1', ...was }}] }}], ['Cam', {{ ...none, came_on: '2026-04-05', invited_on: '2026-04-04', invited_id: 'aaaaaaaa-0000-4000-8000-000000000053', invited_day: '2026-04-05', invited_to: 'Coffee at the park, Sun, April 5', came_before: [{{ id: 'c1', ...was }}] }}],
+        ['Cy', {{ ...none, missed_on: '2026-03-12', missed_id: X, missed_to: W, missed_early: false }}], ['Una', {{ ...was, came_on: '' }}]].entries()) await k.signups.save({{ id: `aaaaaaaa-0000-4000-8000-00000000007${{i}}`, removed_at: null }}, {{ name: `${{n}} Sample`, phone: `+1808555012${{i}}`, email: '', zip: '', met: '', signed_on: '2026-03-10', ok_call: true, ok_text: true, ok_email: false, welcomed_on: '2026-03-11', note: '', missed_on: '', missed_id: '', missed_to: '', missed_early: false, came_before: [], ...x }}); }}""", [X, C, f'2026-{on}', words(on)]); b.reload(False); b.clock = '2026-04-05'; at_day(b)
+def in_calendar(b, step):
+    k, _, v = step.partition(' '); pg = b.pg
+    if k == 'undo': return b.undo()
+    if k == 'day': return at_day(b, f'2026-{v}')
+    pg.evaluate("window.__nextup.APP.verbs.planview('list')"); pg.wait_for_timeout(250)
+    if k == 'month':
+        for _ in range(3):
+            at = b.text('#v-plan .pl-month b').split()[0]
+            if at != v: pg.evaluate("n => window.__nextup.APP.verbs.planmonth(n)", '-1' if at in ('April', 'May') else '1'); pg.wait_for_timeout(300)
+        return
+    if k == 'out': pg.locator('#v-plan .pl-list .pl-row', has_text='Talk with my street').locator('.pl-pick').click(); return pg.wait_for_timeout(500)
+    if k == 'clear': return b.press('#v-plan [data-do=planclear]', 500)
+    row = pg.locator('#v-plan .pl-list .pl-row', has_text='Talk with my street'); (row.locator('[data-do=plandate]:not([data-b])') if k == 'add' else row.locator('.pld-lines [data-do=plandate]')).first.click(); pg.wait_for_timeout(250)
+    if k == 'off': return b.press('[data-do=plandateremove]', 400)
+    pg.fill('#pld-on', f'2026-{v}'); b.press('#v-plan [data-do=plandatesave]', 400)
+    if pg.locator('[data-do=plandateinto]').count(): b.press('[data-do=plandateinto]', 900)
+def on_cards(b):
+    b.pg.evaluate("window.__nextup.APP.verbs.planview('people')"); b.pg.wait_for_timeout(300); return {n: ' '.join(' '.join(x.split()) for x in b.card(n).locator('.pls-met').all_inner_texts()[1:]) for n in ('Abe', 'Bea', 'Cam', 'Cy', 'Una')}
+
+def after_it(p, part, size):
+    b = B(p)
+    for what, first, steps, was, now in AFTER[part::3]:
+        it_is_over(b, size, first); [in_calendar(b, s) for s in steps]; c = on_cards(b); tag = f'after it took place {size[0]}: {what}'; came = f'Came to {words(was)}'; today = b.clock[5:]
+        ok(c['Abe'] == came, f'{tag}: who came', c['Abe']); ok(c['Bea'].startswith(f'{came} Invited to {EVENING}') and 'know' not in c['Bea'].replace('They know now', ''), f'{tag}: who came and is invited again', c['Bea']) if what not in ('the month cleared',) else ok(c['Bea'].startswith(f'{came} Invited to {EVENING}'), f'{tag}: who came and is invited again', c['Bea']); ok(c['Cam'] == f'{came} Came to Coffee at the park, Sun, April 5', f'{tag}: who came twice', c['Cam'])
+        r = {n: b.by(f'{n} Sample') for n in ('Abe', 'Bea', 'Cam')}; ok([r['Abe']['came_on'], r['Bea']['came_before'][0]['came_on'], r['Cam']['came_before'][0]['came_on'], r['Cam']['came_on']] == [f'2026-{was}'] * 3 + ['2026-04-05'], f'{tag}: and the day in the form is the day in the words', r)
+        moved = now and now != first and now <= today; ok(c['Cy'].startswith(f'Invited to {words(first)}, didn’t come') and ('It took place on' in c['Cy'] or 'It is on today' in c['Cy']) == bool(moved) and (not moved or now == today or f"It took place on {words(now, '')[2:]}." in c['Cy']), f'{tag}: who did not come', c['Cy'])
+        ok((words(now) in c['Una'] and (now == first or f"Una was told {words(first, '')[2:]}." in c['Una'])) if now else 'called off' in c['Una'] or 'off your calendar' in c['Una'], f'{tag}: who is not marked', c['Una'])
+        anew(b); ok(on_cards(b) == c, f'{tag}: the same when the page is opened anew', on_cards(b))
+    b.done('after it took place')
+
+@test
+def after_it_took_place(p):
+    """an event is over and people are marked, and then its day in the calendar turns out to have been wrong: "Came to ..., Sat, April 4" stayed for good (a tester, 27 December). All that can become of it, for five people: is every sentence true?"""
+    after_it(p, 0, WIDE)
+@test
+def after_it_took_place_2(p):
+    """the second third of it"""
+    after_it(p, 1, WIDE)
+@test
+def after_it_took_place_3(p):
+    """and the last"""
+    after_it(p, 2, WIDE)
+
+@test
+def came_by_hand(p):
+    """the day of a "Came to ..." line and its words change together in the form, the newest and an earlier one, and it is still that event; an older step undone does not bring the wrong day back"""
+    b = B(p); W4, W3, W2 = (f'Came to {words(d)}' for d in ('04-04', '04-03', '04-02')); day = lambda w, d: line(b, w).last.locator('input').fill(f'2026-{d}')
+    def opened(n): b.card(n).locator('.pls-name').click(); b.pg.wait_for_timeout(350)
+    for size in (PHONE, WIDE):
+        tag = f'came by hand {size[0]}'; it_is_over(b, size); ids = b.by('Abe Sample')['invited_id']
+        opened('Bea'); day(W4, '04-03'); b.act('signcancel'); ok(on_cards(b)['Bea'].startswith(W4), f'{tag}: Cancel changes nothing'); opened('Bea'); day(W4, '04-03'); b.save(); c = on_cards(b); ok(c['Bea'].startswith(f'{W3} Invited to {EVENING}') and c['Abe'] == W4, f'{tag}: an earlier one: the words take the day, on that card only', c); opened('Bea'); ok(W3 in b.text('.pls-form') and line(b, W3).locator('input').input_value() == '2026-04-03', f'{tag}: and so does its line in the form', b.text('.pls-form')[-300:]); b.shot(f'hand-{size[0]}'); b.act('signcancel')
+        opened('Abe'); day('Came', '04-03'); b.save(); r = b.by('Abe Sample'); ok(on_cards(b)['Abe'] == W3 and r['came_on'] == '2026-04-03' and r['invited_id'] == ids, f'{tag}: the newest one too', r)
+        opened('Abe'); b.fill(invited_to=words('04-02')); b.save(); r = b.by('Abe Sample'); ok(on_cards(b)['Abe'] == W2 and r['came_on'] == '2026-04-02' and r['invited_id'] == ids, f'{tag}: the day changed in the words: the day follows', r)
+        opened('Abe'); b.fill(invited_to='A walk on the beach'); b.save(); r = b.by('Abe Sample'); ok(on_cards(b)['Abe'] == 'Came to A walk on the beach' and r['came_on'] == '2026-04-02', f'{tag}: other words are theirs', r)
+        in_calendar(b, 'to 04-01'); c = on_cards(b); ok(c['Bea'].startswith(W3) and c['Abe'] == 'Came to A walk on the beach' and c['Cam'].startswith(f"Came to {words('04-01')} "), f'{tag}: what was written by hand stays, the others are put right', c)
+        # a step from before the day was put right is undone after it
+        it_is_over(b, size); b.card('Abe').locator('[data-b=invited_on]').click(); b.pg.wait_for_timeout(350); b.fill(to=EVENING); b.save(); in_calendar(b, 'to 04-03'); b.pg.evaluate("window.__nextup.APP.verbs.planview('people')"); b.pg.wait_for_timeout(300); ok(on_cards(b)['Abe'].startswith(f'{W3} Invited to'), f'{tag}: invited again, then put right', on_cards(b)['Abe']); b.pg.evaluate("document.activeElement?.blur()"); b.pg.keyboard.press('Control+z'); b.pg.wait_for_timeout(700); c = on_cards(b)['Abe']; ok(c == W3, f'{tag}: the invitation undone: they came, on the right day', c)
+        # taken off the list, and brought back after it
+        it_is_over(b, size); b.open_card(b.by('Abe Sample')['id']); b.act('signremove'); in_calendar(b, 'to 04-03'); b.pg.evaluate("window.__nextup.APP.verbs.planview('people')"); b.pg.wait_for_timeout(300); b.act('signgone'); b.pg.locator('#v-plan .pls-gone .pls-p', has_text='Abe').locator('[data-do=signreturn]').click(); b.pg.wait_for_timeout(350); ok(on_cards(b)['Abe'] == W3, f'{tag}: brought back: the right day', on_cards(b)['Abe'])
+    b.done('came by hand')
 
 @test
 def no_by_mistake(p):
