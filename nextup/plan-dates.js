@@ -69,7 +69,7 @@ let page = null;
 // People offers what is picked for the month it is and for the open month. somewhere(m): both, without repeats. In "To what?" the dated ones come first, and one with no date is offered by its title.
 const somewhere = m => [...new Map([...page.picksIn(m), ...page.picks()].map(p => [p.id, p])).values()];
 /** a date as signups.js knows it: live says that it is on the calendar now */
-const asEvent = d => { const title = d?.on && page.titleOf(d.pick_id); return title ? { id: d.id, on: d.on, from: d.from || '', title, live: !d.removed_at && page.isIn(d.pick_id) } : null; };
+const asEvent = d => { const title = d?.on && page.titleOf(d.pick_id); return title ? { id: d.id, on: d.on, from: d.from || '', title, live: !d.removed_at && page.isIn(d.pick_id), gone: d.removed_at || '' } : null; };
 export const setup = x => { page = x; if (can.signups) people.setup({ show: x.show, titles: m => somewhere(m).map(p => p.title), event: id => asEvent(rows.find(d => d.id === id)), events: () => rows.map(asEvent).filter(Boolean), coming: from => {
   const all = page.picksIn(), l = rows.filter(d => !d.removed_at && d.on >= from).sort(inOrder).flatMap(d => { const p = all.find(p => p.id === d.pick_id); return p ? [{ id: d.id, title: p.title, on: d.on }] : []; }), has = new Set(l.map(d => d.title));
   return [...l, ...[...new Set(somewhere(`${from.slice(0, 7)}-01`).filter(p => !of(p.id).length).map(p => p.title))].filter(t => !has.has(t)).map(title => ({ id: '', title, on: '' }))]; } }); };
@@ -199,7 +199,7 @@ function arrived(o) {
   const again = x => refused(x) || x?.status === 401 ? tell(x) : add(`${title} is in your ${name} plan`, 'Its old day could not be taken off yet: the page tries again by itself'); rows.filter(d => out.includes(d.id) && !d.removed_at).forEach(d => save(d, { removed_at: at() }).catch(tell));
   if (w && !w.removed_at) {      // its idea goes along when nothing else keeps it there: no other day, and no number that says there is more to come. Either way that is said
     save(w, { removed_at: at() }).catch(again); const last = !of(w.pick_id).length; left = last && once(page.numberOf(w.pick_id)); if (left) page.put(w.pick_id, false).catch(x => x?.status === 401 ? tell(x) : add(`${title} is in your ${name} plan`, `It may still be in your ${monthName(w.on)} list: take it out there if you like`));
-    say.push(people?.follow(w.id, o.row.id) || '', left ? `The idea is no longer in your ${monthName(w.on)} plan` : page.numberOf(w.pick_id) ? `Your ${monthName(w.on)} plan still says ${page.timesOf(w.pick_id)}` : '');
+    say.push(people?.follow(w.id, o.row.id, w.on, o.row.on) || '', left ? `The idea is no longer in your ${monthName(w.on)} plan` : page.numberOf(w.pick_id) ? `Your ${monthName(w.on)} plan still says ${page.timesOf(w.pick_id)}` : '');
   } else if (!w) say.push(people?.renew(o.row.id, o.move.from) || '');
   const told = followed = say.filter(Boolean).join('. '); if (!here) APP.tell(`${w ? `Moved to your ${name} plan` : `In your ${name} plan too`}: ${words(o.row)}${told && `. ${told}`}`);
 }
@@ -212,7 +212,7 @@ function send(id) {
       try { const pick = await page.saved(o.row.pick_id, o.idea, `${o.row.on.slice(0, 7)}-01`); if (me !== S.me.id) return; if (pick !== o.row.pick_id) { renamed(o.row.pick_id, pick); continue; } await dates.save(o.row, Object.fromEntries(o.parts.map(k => [k, o.row[k]]))); }
       catch (x) {
         if (me !== S.me.id) return; if (!refused(x)) { late.add(id); throw x; } if (!same()) continue;      // changed since: the newer one is asked for
-        waiting.drop(id); late.delete(id); const r = rows.find(d => d.id === id); if (r && o.was) Object.assign(r, o.was); else { rows = rows.filter(d => d !== r); people?.goBack(id); } throw x;
+        waiting.drop(id); late.delete(id); const r = rows.find(d => d.id === id); if (r && o.was) { const on = r.on; Object.assign(r, o.was); if (on !== r.on) people?.moved(id, on); } else { rows = rows.filter(d => d !== r); people?.goBack(id); } throw x;
       }
       if (me !== S.me.id) return; const w = waiting.get(id); if (same()) { if (o.move) arrived(o); waiting.drop(id); } else if (w) waiting.set(id, { ...w, was: o.row });
     }
@@ -238,7 +238,7 @@ function put(f) {
   if (v.to && v.to <= v.from) return fail('to', 'The end needs to be after the start.');
   if (f.into) return { v }; const next = { on: v.on, from: v.from.slice(0, 5), to: v.to.slice(0, 5), place: v.place.trim().slice(0, 120) };
   let r = f.id && rows.find(x => x.id === f.id); const before = r && r.on; if (!r || Object.keys(next).some(k => r[k] !== next[k])) newer(); if (!r) rows.push(r = { id: uuid(), pick_id: f.pick, removed_at: null, created_at: new Date().toISOString() });
-  const saved = save(r, next), told = (!before ? people?.renew(r.id) : before !== v.on ? people?.moved(r.id) : '') || '';      // whoever was invited is invited to the new day
+  const saved = save(r, next), told = (!before ? people?.renew(r.id) : before !== v.on ? people?.moved(r.id, before) : '') || '';      // whoever was invited is invited to the new day
   typed(key(f), ''); setForm(null); if (view() === 'cal') opened.add(r.on); return { r, saved, told };
 }
 /** What is said once a date is saved: seen, when somebody has to be told of it, and else for the ear only. But a line that asked to tell people of the change before this one, and stands there still, is not so any more:

@@ -1,7 +1,7 @@
 # Next Up, "Other possible action items" (R-439): the quiet list's seven groups, each counted again here from the tracker's own facts; that a line leaves once done;
 # that every line opens a place that can do it; and that the panel is right when there is nothing to say (off season, July, the last day, opening day).
 #   python3 tests/nextup_other.py [base] [--only=name,name] [--shots=folder]      base defaults to http://127.0.0.1:8833
-import sys, re, pathlib, datetime, uuid
+import sys, re, os, time, pathlib, datetime, uuid, urllib.request
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 from playwright.sync_api import sync_playwright
 from fake_supa import install
@@ -14,6 +14,10 @@ READY = "document.documentElement.dataset.ready === '1'"
 res = []
 def ok(c, m, note=''):
     res.append(bool(c)); print(('PASS ' if c else 'FAIL ') + m + (f'  [{str(note)[:600]}]' if note and not c else ''), flush=True)
+    if not c: mark('error', f'{m}  {str(note)[:600]}')
+# On GitHub a line written like this stands on the run's own page, where it can be read without the log.
+def mark(kind, words):
+    if os.environ.get('GITHUB_ACTIONS'): print(f'::{kind}::nextup_other: ' + words.replace('%', '%25').replace('\n', '%0A'), flush=True)
 
 def practice(b, who, w=1440, h=900):
     c = b.new_context(viewport={'width': w, 'height': h}, has_touch=w < 1000, is_mobile=w < 1000); c.route(re.compile(r'https://mail\.google\.com/.*'), lambda r: r.fulfill(body='mail'))
@@ -118,10 +122,23 @@ def done(p):
 
 # ---------- the real code path, against the fake database ----------
 ISO = lambda d: d.strftime('%Y-%m-%dT%H:%M:%S.000Z')
+# The library that signs in comes from another site, which does not always answer a GitHub machine (27 Dec 2026). The page has no bills then, and every check after it fails with words about something
+# else. So the parts nextup.html names are asked for once a run, with patience, and the page gets that copy each time it opens.
+LIB = {}
+def library():
+    for part in re.findall(r"'((?:@supabase/)?[a-z-]+@[\d.]+)'", (pathlib.Path(__file__).resolve().parent.parent / 'nextup.html').read_text(encoding='utf8')):
+        url = f'https://cdn.jsdelivr.net/npm/{part}/+esm'
+        for wait in (2, 5, 10, 20, 40, 60):
+            if url in LIB: break
+            try: LIB[url] = urllib.request.urlopen(urllib.request.Request(url, headers={'User-Agent': 'Mozilla/5.0'}), timeout=15).read()
+            except Exception as e: mark('warning', f'{part} did not come: {e}'); print(f'     asked again, {part} did not come: {e}', flush=True); time.sleep(wait)
+        if url not in LIB: raise Exception(f'the sign-in library did not come from cdn.jsdelivr.net in two minutes: {part}')
+    return LIB
 def live(p, setup, on=MARCH, w=1440, h=900):
     b = p.chromium.launch(); c = b.new_context(viewport={'width': w, 'height': h}, has_touch=w < 1000, is_mobile=w < 1000); pg = c.new_page(); errs = []
     pg.clock.install(time=on.replace(tzinfo=datetime.timezone.utc)); pg.on('pageerror', lambda e: errs.append(str(e))); pg.on('console', lambda m: errs.append(m.text) if m.type == 'error' and 'favicon' not in m.text else None)
     rec = install(c, me_email='nate@example.test'); x = setup(rec) if setup else None
+    lib = library(); c.route(re.compile(r'^https://cdn\.jsdelivr\.net/'), lambda r: r.fulfill(headers={'content-type': 'application/javascript; charset=utf-8', 'access-control-allow-origin': '*'}, body=lib[r.request.url]) if r.request.url in lib else r.continue_())
     pg.goto(BASE + '/nextup.html', wait_until='load', timeout=20000); pg.wait_for_function(READY, timeout=20000); pg.wait_for_timeout(500)
     return b, pg, rec, x, errs
 def bill(rec, i, **k):
