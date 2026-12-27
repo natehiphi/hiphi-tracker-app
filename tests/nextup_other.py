@@ -121,9 +121,15 @@ ISO = lambda d: d.strftime('%Y-%m-%dT%H:%M:%S.000Z')
 def live(p, setup, on=MARCH, w=1440, h=900):
     b = p.chromium.launch(); c = b.new_context(viewport={'width': w, 'height': h}, has_touch=w < 1000, is_mobile=w < 1000); pg = c.new_page(); errs = []
     pg.clock.install(time=on.replace(tzinfo=datetime.timezone.utc)); pg.on('pageerror', lambda e: errs.append(str(e))); pg.on('console', lambda m: errs.append(m.text) if m.type == 'error' and 'favicon' not in m.text else None)
-    rec = install(c, me_email='nate@example.test'); x = setup(rec) if setup else None
-    pg.goto(BASE + '/nextup.html', wait_until='load', timeout=20000); pg.wait_for_function(READY, timeout=20000); pg.wait_for_timeout(500)
-    return b, pg, rec, x, errs
+    rec = install(c, me_email='nate@example.test'); x = setup(rec) if setup else None; lost = []
+    pg.on('requestfailed', lambda r: lost.append(f'{r.url} {r.failure}')); pg.on('response', lambda r: lost.append(f'{r.url} {r.status}') if r.status >= 400 else None)
+    # The library that signs in comes from another site. When it does not arrive the page has no bills, and every check after it fails for a reason that is not the page's (GitHub, 27 Dec 2026): so it
+    # is opened again, and when the library stays away the test says that and nothing else.
+    for wait in (2000, 5000, 15000, 0):
+        pg.goto(BASE + '/nextup.html', wait_until='load', timeout=20000); pg.wait_for_function(READY, timeout=20000); pg.wait_for_timeout(500)
+        if pg.evaluate("import('./staff6/data.js').then(D => !!D.S.supa)"): return b, pg, rec, x, errs
+        print(f'     opened again, the sign-in library did not come: {lost[:3]}', flush=True); pg.wait_for_timeout(wait); errs.clear(); away = lost[:3]; lost.clear()
+    b.close(); raise Exception(f'the sign-in library did not come from cdn.jsdelivr.net, four times: {away}')
 def bill(rec, i, **k):
     l = [b for b in rec.data['bills'] if b.get('tracked') and b['bill_number'].startswith('HB') and b.get('stage') not in ('dead', 'vetoed', 'enacted', 'governor', 'conference', 'floor')]
     x = l[i]; x.update(position='support', talking_points=None, nickname=None); x.update(k)
