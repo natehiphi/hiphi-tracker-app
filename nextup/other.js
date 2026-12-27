@@ -3,6 +3,7 @@
 import * as M from './m.js';
 import { KIT as K } from './kit.js';
 import { APP } from './app.js';
+import { goneSay } from './awayui.js';
 import { personOf } from './build.js';
 import { S as db, heldFor } from '../staff6/data.js';
 import './places.js';                                                                   // it sets K.place, which makes this panel a panel like the others
@@ -17,7 +18,7 @@ const since = t => M.dayOf(t) >= -1 ? M.day(t) : `on ${M.date(t)}`;
 const atDay = t => M.dayOf(t) <= 1 ? M.day(t).replace(/^t/, 'T') : M.date(t);
 const row = (id, bill, ...more) => ({ id, head: bill, more });
 
-// ---------- the seven groups ----------
+// ---------- the eight groups ----------
 function chairs(led) {
   const mine = new Set(led.filter(b => b.position !== 'm').map(b => b.number));
   return M.asks('all').filter(x => mine.has(x.bill.number)).map(x => {
@@ -39,8 +40,9 @@ function tell() {
 // Your bills heard in the next seven days, by sitting, while nobody has said they are going. One person there is enough, and the tracker has no way to say "not me".
 const sittings = mine => M.hearings().filter(h => h.at - M.now() <= WEEK).map(h => ({ h, bills: h.bills.filter(n => mine.has(n)) })).filter(x => x.bills.length);
 function going(mine) {
-  return sittings(mine).filter(x => !M.goingTo(x.h).length).map(({ h, bills }) => {
-    return row(h.id, `${esc(atDay(h.at))}, ${esc(M.time(h.at))}, ${esc(M.roomSay(h))}`, bills.map(n => K.named(n)).join('<br>'), 'Nobody has said they are going');
+  // Somebody away does not count as going (away.js): the line comes back to the lead.
+  return M.goUnread() ? [] : sittings(mine).filter(x => M.goingTo(x.h).every(id => goneSay(id, x.h.at))).map(({ h, bills }) => {
+    return Object.assign(row(h.id, `${esc(atDay(h.at))}, ${esc(M.time(h.at))}, ${esc(M.roomSay(h))}`, bills.map(n => K.named(n)).join('<br>'), 'Nobody has said they are going'), { today: M.dayOf(h.at) === 0 });
   });
 }
 function members(mine) {
@@ -63,6 +65,11 @@ function points(led) {
 }
 // A name that waits for an admin's yes has been written.
 const names = led => inOrder(led.filter(b => !b.named && !heldFor('bill', b.id)?.fields?.nickname)).map(b => row(b.number, K.named(b.number), 'It has only its official title'));
+// Bills still without our side: its lead's, or where it has none, whoever leads its issue. Nobody is asked to ask for a hearing until a side is chosen (R-440).
+function ourSide() {
+  const me = M.meId(), mine = b => b.leads.length ? M.isLead(b) : b.issues.some(i => i.owner_id === me), onMyList = b => M.jobsFor(b.number).some(j => j.kind === 'position' && !j.done && M.has(j));
+  return inOrder(M.bills().filter(b => b.position == null && alive(b) && !b.unknown && mine(b) && !onMyList(b) && heldFor('bill', b.id)?.fields?.position === undefined)).map(b => { const h = M.hearingsOf(b.number)[0], t = M.askDay(b.number); return row(b.number, K.named(b.number), h ? `Hearing ${esc(atDay(h.at))}, ${esc(M.time(h.at))}` : b.heard ? `Heard ${esc(M.date(b.heard.at))}, no vote recorded` : !b.at.length ? 'No committee yet' : t != null ? `Ask for a hearing by ${esc(M.date(t))}` : 'No hearing set'); });
+}
 function noLead() {
   const me = M.meId(), all = !!personOf(M.me())?.can_approve, helps = i => i.owner_id === me || (db.issueHelpers || []).some(h => h.issue_id === i.id && h.advocate_id === me);
   const onMyList = b => M.jobsFor(b.number).some(j => j.kind === 'assign' && !j.soon && M.has(j));
@@ -71,14 +78,14 @@ function noLead() {
 
 export function groups() {
   const led = M.bills().filter(b => alive(b) && M.isLead(b)), mine = new Set(led.filter(b => b.position !== 'm').map(b => b.number));
-  return [['chairs', 'Chairs to ask', chairs(led)], ['tell', 'Tell the team', tell()], ['going', 'Who is going', going(mine)], ['members', 'Where members stand', members(mine)],
+  return [['chairs', 'Chairs to ask', chairs(led)], ['tell', 'Tell the team', tell()], ['side', 'Our side to choose', ourSide()], ['going', 'Who is going', going(mine)], ['members', 'Where members stand', members(mine)],
     ['points', 'Talking points', points(led)], ['names', 'Short names', names(led)], ['nolead', 'Bills with no lead', noLead()]].map(([key, title, rows]) => ({ key, title, rows })).filter(g => g.rows.length);
 }
 
 // ---------- the panel ----------
 const line1 = (g, r) => `<li><button type="button" class="p-one-said ot-row" ${does('other-open', g.key, r.id)}><span class="ot-what"><b>${r.head}</b>${r.more.map(x => `<span>${x}</span>`).join('')}</span>${line('next', 24)}</button></li>`;
 const group = g => { const key = 'other:' + g.key, all = K.open.has(key); return `<section class="ot-group" data-group="${g.key}"><h2 class="p-h">${g.title}</h2><ul class="p-said-list">${(all ? g.rows : g.rows.slice(0, SHOWN)).map(r => line1(g, r)).join('')}</ul>${g.rows.length > SHOWN ? `<button type="button" class="p-quiet" data-key="${key}" aria-expanded="${all}" ${does('unfold', key)}>${all ? 'Show fewer' : `Show all ${g.rows.length}`}</button>` : ''}</section>`; };
-K.place('other', () => { const l = groups(); return { title: 'Other possible action items', sub: 'None of these has to be done today.', tone: 'none', after: K.fit(['t5b', 't5', 't4'], 2), html: l.length ? l.map(group).join('') : '<p class="p-none ot-none">Nothing else right now.</p>' }; });
+K.place('other', () => { const l = groups(); return { title: 'Other possible action items', sub: l.some(g => g.rows.some(r => r.today)) ? 'Nobody has said they are going to a hearing today. The rest can wait.' : 'None of these has to be done today.', tone: 'none', after: K.fit(['t5b', 't5', 't4'], 2), html: l.length ? l.map(group).join('') : '<p class="p-none ot-none">Nothing else right now.</p>' }; });
 
 // ---------- each line opens the place where it is done ----------
 const onPage = sel => queueMicrotask(() => { const f = document.querySelector(sel); if (f) { f.focus({ preventScroll: true }); f.scrollIntoView({ block: 'center' }); } });
@@ -95,6 +102,7 @@ const OPEN = {
     // closing this panel folds everything (places.js watches it), so the members are unfolded after that
     setTimeout(() => { d?.groups.forEach(x => K.open.add(`more:${n}|${x.code}`)); APP.draw(); if (m) onPage(`#v-bill :is([data-do=stance], [data-do=pnstand])[data-a="${CSS.escape(`${n}|${m.id}`)}"]`); }, 60);
   },
+  side: n => { K.open.delete('lead:' + n); bill(n, '[data-do=position]'); },
   points: n => bill(n, '.p-points [data-do=newpoint]'),
   names: n => { K.open.add('name:' + n); bill(n, '.p-form input'); },
   nolead: n => { K.open.delete('pos:' + n); K.open.add('lead:' + n); bill(n, '.p-pick [data-do=togglelead]'); },

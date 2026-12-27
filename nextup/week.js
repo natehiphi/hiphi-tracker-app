@@ -7,6 +7,7 @@
 // So the only things with a full colour are the ones that are yours. A long week scrolls, with the day names staying put.
 // On a phone it is one day under another, today first; the days already gone come after.
 import * as M from './m.js';
+import * as A from './act.js';
 import * as time from './time.js';
 import { KIT as K } from './kit.js';
 import { APP } from './app.js';
@@ -84,7 +85,7 @@ const items = (scope, k) => joined(k < 0 ? past(scope, k) : M.week(scope, k));
 function shownOf(scope, k) {
   const from = time.monday() + k * 7, x = k > 0 ? { list: [], state: '' } : happened(caresFor(scope), from, k < 0 ? from + 7 : Math.min(0, from + 5)); reading = x.state;
   const l = items(scope, k).concat(x.list.map(e => Object.assign(e, { day: Math.min(4, M.dayOf(e.at) - from) }))).concat(mineIn(k)).sort((a, b) => a.at - b.at), groups = new Map(), done = new Set(), out = [];
-  const kindOf = e => e.type === 'event' ? e.kind : scope === 'all' && e.type === 'hearing' && e.at > M.now() && !ours(e) && !e.follow.length && e.bills.every(n => M.letterIn(n, e.hearing)) ? 'filed' : null, key = (e, g) => `${scope}${k}|${e.day}|${g}`;
+  const kindOf = e => e.type === 'event' ? e.kind : scope === 'all' && e.type === 'hearing' && e.at > M.now() && M.dayOf(e.at) > 1 && !ours(e) && !e.follow.length && e.bills.every(n => M.letterIn(n, e.hearing)) ? 'filed' : null, key = (e, g) => `${scope}${k}|${e.day}|${g}`;
   l.forEach(e => { const g = kindOf(e); if (g) { const q = key(e, g); groups.set(q, (groups.get(q) || []).concat(e)); } });
   l.forEach(e => { const g = kindOf(e), q = g && key(e, g), many = q && groups.get(q); if (!many || many.length < (g === 'filed' ? 2 : 4)) return out.push(e); if (done.has(q)) return; done.add(q); const on = unfolded.has(q); out.push({ type: 'fold', at: many[many.length - 1].at, day: e.day, kind: g, key: q, on, list: many }); if (on) out.push(...many); });
   return folded(out, scope, k);
@@ -104,6 +105,14 @@ const asksSay = e => { const n = e.list.length, v = e.list.filter(x => x.job.kin
 // Yours, among everybody's: a job you hold, a hearing of a bill you lead or hold a job on.
 const ours = e => e.type === 'event' ? M.isLead(M.bill(e.bill)) || M.follows(M.bill(e.bill)) : e.type === 'filed' ? e.who === M.me() : e.job ? M.has(e.job) : e.bills.some(n => M.isLead(M.bill(n)) || M.jobsFor(n).some(j => M.has(j)));
 
+// Today's and tomorrow's hearings still to come are never folded or cut away, and "I'm going" is pressed on their cards (R-440).
+const atHand = h => h.at > M.now() && M.dayOf(h.at) <= 1, near = e => e.type === 'hearing' && atHand(e) || !!e.then && atHand(e.then);
+// Under its card: who goes, and the press. A button cannot stand inside one. Not once you go: then the card says so.
+const askable = h => atHand(h) && !M.goingTo(h).includes(M.meId());
+const boxed = (c, h) => `<div class="wk-box">${c}<div class="wk-foot"><span class="wk-what wk-nobody">${esc(M.goSay(h) || M.nobodyYet())}</span><button type="button" class="wk-me" ${does('weekgo', h.id)}>I’m going<span class="sr"> to the ${M.time(h.at)} hearing, ${esc(M.roomSay(h))}</span></button></div></div>`;
+// The times a folded line stands for: "10:00 to 10:17 AM".
+const between = l => { const a = M.time(l[0].at), b = M.time(l[l.length - 1].at); return `<span class="nb">${a === b ? a : `${a.slice(-3) === b.slice(-3) ? a.slice(0, -3) : a} to ${b}`}</span>`; };
+
 // A date in the session's own calendar, said in plain words. It joins the cards of its day when there are any.
 const follow = e => !(e.follow || []).length ? '' : `<span class="wk-what">You follow ${e.follow.length === e.bills.length ? 'it' : e.follow.map(n => K.num(n, 1)).join(' and ')}</span>`;
 const dated = d => { const g = M.allGates().find(x => x.name === d.event), over = M.dayOf(d.t) < 0; return `<button type="button" class="wk-card wk-hear" ${does('leaf', 'help', d.event)}><span class="wk-top">${over ? at(EOD) : by(EOD)}${CAPITOL}</span> <span class="wk-bill"><b>${esc(d.event)} deadline</b></span> <span class="wk-what">${esc(g ? gateSay(g) : '')}</span></button>`; };
@@ -113,11 +122,14 @@ const decided = (h, n) => { const o = outcome(h, n); return o ? `<span class="wk
 function card(e) {
   if (e.type === 'plan') return mineCard(e);
   if (e.type === 'asks') return `<button type="button" class="wk-card ev ${e.mine && e.list.every(x => M.has(x.job)) ? e.list[0].tone : 'mate'} wk-row wk-fold wk-asks" aria-expanded="${e.on}" ${does('weekfold', e.key)}><span class="wk-top"><span class="wk-many">${asksSay(e)}</span>${K.line(e.on ? 'up' : 'down', 22, 3)}</span></button>`;
-  if (e.type === 'fold') return `<button type="button" class="wk-card wk-hear wk-row wk-fold" aria-expanded="${e.on}" ${does('weekfold', e.key)}><span class="wk-top"><span class="wk-time">${MANY[e.kind](e.list.length)}</span>${K.line(e.on ? 'up' : 'down', 22, 3)}</span> <span class="wk-what">${e.kind === 'filed' ? 'Testimony filed' : e.on ? '' : `${e.list.slice(0, 3).map(x => `<span class="nb">${esc(x.bill)}</span>`).join(', ')} and ${e.list.length - 3} more`}</span></button>`;
+  if (e.type === 'fold' && e.kind === 'filed') return `<button type="button" class="wk-card wk-hear wk-row wk-fold" aria-expanded="${e.on}" ${does('weekfold', e.key)}><span class="wk-top"><span class="wk-time">${e.list.length} hearings</span>${K.line(e.on ? 'up' : 'down', 22, 3)}</span> <span class="wk-what">${between(e.list)}. Testimony filed</span></button>`;
+  if (e.type === 'fold') return `<button type="button" class="wk-card wk-hear wk-row wk-fold" aria-expanded="${e.on}" ${does('weekfold', e.key)}><span class="wk-top"><span class="wk-time">${MANY[e.kind](e.list.length)}</span>${K.line(e.on ? 'up' : 'down', 22, 3)}</span> <span class="wk-what">${e.on ? '' : `${e.list.slice(0, 3).map(x => `<span class="nb">${esc(x.bill)}</span>`).join(', ')} and ${e.list.length - 3} more`}</span></button>`;
   const short = scope === 'all' && !ours(e) ? ' wk-row' : '';
   // Cancelled: it stays where it was, struck through, so nobody drives there and nobody wonders where it went.
-  if (e.type === 'cancelled') return `<button type="button" class="wk-card wk-hear wk-off${short}" ${does('leaf', 'hearing', e.hearing.id)}><span class="wk-top"><s class="wk-time">${up(clock(e.at))}</s></span> ${e.bills.map(bill).join(' ')} <span class="wk-what">Hearing cancelled</span>${follow(e)}</button>`;
-  if (e.type === 'hearing') return `<button type="button" class="wk-card wk-hear${short}" ${does('leaf', 'hearing', e.hearing.id)}><span class="wk-top">${at(e.at)}${CAPITOL}</span>${moved(e.hearing)} ${e.bills.map(n => bill(n) + (e.at <= M.now() ? decided(e.hearing, n) : '') + letter(n, e.hearing)).join(' ')} <span class="wk-what">${e.at <= M.now() ? 'Heard in' : 'Hearing,'} <span class="nb">${esc(M.roomSay(e.hearing))}</span>${M.goingTo(e.hearing).includes(M.idOf(M.me())) ? '. <b>You are going</b>' : ''}</span>${follow(e)}</button>`;
+  if (e.type === 'cancelled') return `<button type="button" class="wk-card wk-hear wk-off${short}" ${does('leaf', 'hearing', e.hearing.id)}><span class="wk-top"><s class="wk-time">${up(clock(e.at))}</s></span> ${e.bills.map(bill).join(' ')} <span class="wk-what">${M.stillOn(e.hearing) ? 'Taken off the hearing' : 'Hearing cancelled'}</span>${follow(e)}</button>`;
+  // Who of us will be in the room.
+  if (e.type === 'hearing') { const h = e.hearing, who = e.at > M.now() ? M.goSay(h) : '', me = M.goingTo(h).includes(M.meId()), ask = askable(h); const c = `<button type="button" class="wk-card wk-hear${short}" ${does('leaf', 'hearing', e.hearing.id)}><span class="wk-top">${at(e.at)}${CAPITOL}</span>${moved(e.hearing)} ${e.bills.map(n => bill(n) + (e.at <= M.now() ? decided(e.hearing, n) : '') + letter(n, e.hearing)).join(' ')} <span class="wk-what">${e.at <= M.now() ? 'Heard in' : 'Hearing,'} <span class="nb">${esc(M.roomSay(e.hearing))}</span>${who && !ask ? `. ${me ? `<b>${who}</b>` : esc(who)}` : ''}</span>${follow(e)}</button>`;
+    return ask ? boxed(c, h) : c; }
   if (e.type === 'event') return `<button type="button" class="wk-card ${e.mate ? 'ev mate' : 'wk-hear'}${short}" data-bills="${esc(e.bill)}" ${does('leaf', 'bill', e.bill)}><span class="wk-top"><span class="wk-time">${esc(e.head)}</span>${e.mate ? '' : CAPITOL}</span> ${bill(e.bill)}${e.what ? ` <span class="wk-what">${esc(e.what)}</span>` : ''}</button>`;
   if (e.type === 'capitol') return `<button type="button" class="wk-card wk-hear${short}" ${does('leaf', 'bill', e.bill)}><span class="wk-top">${by(e.at)}${CAPITOL}</span> ${bill(e.bill)} <span class="wk-what">${M.asking(e.job) ? `Stops unless it gets a ${e.job.kind === 'vote' ? 'vote' : 'hearing'}${e.asked ? `. ${M.askSays(M.bill(e.bill))}` : ''}` : 'The Capitol’s deadline'}</span>${e.follow ? '<span class="wk-what">You follow it</span>' : ''}</button>`;
   if (e.type === 'filed') { const own = e.who === M.me(); return `<button type="button" class="wk-card ev ${own ? 'done' : 'mate'}${short}" data-bills="${esc(e.bill)}" ${does('leaf', 'bill', e.bill)}><span class="wk-top">${at(e.at)}${K.tick(26)}</span> ${bill(e.bill)} <span class="wk-what">${own ? 'Filed' : `${esc(e.who)}, filed`}</span></button>`; }
@@ -125,12 +137,16 @@ function card(e) {
   // Done: when it was done, if that was the same day; no "By" for what is over. Handing it on and the Capitol's deadline on one day: both are said.
   const sat = !j.done && M.dayOf(e.at) - M.dayOf(M.weekDays(w)[0].t) > 4, top = !j.done ? (sat ? `<span class="wk-time"><span class="wk-by">By</span> ${esc(M.date(e.at).split(' ')[0])} ${clock(e.at)}</span>` : by(e.at, j.kind === 'late' || j.late)) : j.at != null && M.dayOf(j.at) === M.dayOf(e.at) ? at(j.at) : `<span class="wk-time">${esc(String(j.done))}</span>`, d = j.done ? null : M.due(j);
   const both = d && d.then != null ? `<span class="wk-what wk-both">The Capitol’s deadline is <span class="nb">${M.dayOf(d.then) === M.dayOf(d.t) ? clock(d.then) : esc(M.when(d.then))}</span></span>` : '';
-  return `<button type="button" class="wk-card ev ${j.done && !own ? 'mate' : e.tone}${short}" data-bills="${esc(e.bill)}" ${own && !j.done && !j.soon ? does('job', j.id) : does('leaf', 'bill', e.bill)}><span class="wk-top">${top}${j.done ? K.tick(26) : ''}</span> ${bill(e.bill)} ${j.done && own && top.includes(String(j.done)) ? '' : `<span class="wk-what">${esc(what)}${e.then ? `. The hearing starts then, <span class="nb">${esc(M.roomSay(e.then))}</span>` : ''}</span>`}${both}</button>`;
+  const foot = e.foot && askable(e.foot);      // the hearing this job runs out at has no card of its own
+  const c = `<button type="button" class="wk-card ev ${j.done && !own ? 'mate' : e.tone}${short}" data-bills="${esc(e.bill)}" ${own && !j.done && !j.soon ? does('job', j.id) : does('leaf', 'bill', e.bill)}><span class="wk-top">${top}${j.done ? K.tick(26) : ''}</span> ${bill(e.bill)} ${j.done && own && top.includes(String(j.done)) ? '' : `<span class="wk-what">${esc(what)}${e.then ? `. The hearing starts then, <span class="nb">${esc(M.roomSay(e.then))}</span>${!foot && M.goSay(e.then) ? `. ${esc(M.goSay(e.then))}` : ''}` : ''}</span>`}${both}</button>`;
+  return foot ? boxed(c, e.foot) : c;
 }
 
 // A job that runs out as its own hearing begins is one card, not two.
 function joined(list) {
-  list.filter(e => e.type === 'job').forEach(e => { const h = list.find(x => x.type === 'hearing' && x.at === e.at && x.bills.includes(e.bill)); if (h) { e.then = h.hearing; h.bills = h.bills.filter(n => n !== e.bill); } });
+  const taken = new Map();
+  list.filter(e => e.type === 'job').forEach(e => { const h = list.find(x => x.type === 'hearing' && x.at === e.at && x.bills.includes(e.bill)); if (h) { e.then = h.hearing; h.bills = h.bills.filter(n => n !== e.bill); if (!taken.has(h)) taken.set(h, e); } });
+  taken.forEach((e, h) => { if (!h.bills.length) e.foot = h.hearing; });      // its one card carries who goes (R-440)
   return list.filter(e => e.type !== 'hearing' || e.bills.length);
 }
 
@@ -139,9 +155,9 @@ function joined(list) {
 const early = e => hour(e.at) < 12 || (hour(e.at) === 12 && e.type !== 'hearing');
 function days(list, ds) {
   const phone = APP.phone.matches, many = list.filter(e => e.type !== 'asks'), cut = many.length > BIG && !all.has(spot());
-  const cell = (d, i, first) => { const here = e => e.day === i && early(e) === first, l = many.filter(here), shown = cut ? l.filter((e, k) => k < EACH || e.type === 'plan') : l, more = l.length - shown.length, asks = list.filter(e => e.type === 'asks' && here(e)).map(e => card(e) + (e.on ? e.list.map(card).join('') : '')).join('');
+  const cell = (d, i, first) => { const here = e => e.day === i && early(e) === first, l = many.filter(here), shown = cut ? l.filter((e, k) => k < EACH || e.type === 'plan' || near(e)) : l, more = l.length - shown.length, asks = list.filter(e => e.type === 'asks' && here(e)).map(e => card(e) + (e.on ? e.list.map(card).join('') : '')).join('');
     return `<div class="wk-cell ${first ? 'am' : 'pm'}" style="--d:${i + 2}">${shown.map(card).join('')}${more ? `<button type="button" class="wk-more" ${does('weekall', `${i}${first}`)}>Show all ${many.length} <span class="nb">(${more} more here)</span></button>` : ''}${asks}${!first && d.event ? dated(d) : ''}</div>`; };
-  const one = (d, i) => `<section class="wk-day" aria-labelledby="wd${i}"><div class="wk-head${d.today ? ' on' : ''}" style="--d:${i + 2}"><h2 id="wd${i}">${d.name} ${d.n}</h2>${d.today && phone ? '<span class="wk-tag">Today</span>' : ''}${d.off ? '<span class="wk-tag">Recess day</span>' : ''}${d.event && !list.length ? ` <button type="button" class="wk-event" ${does('leaf', 'help')}>${esc(d.event)}<span class="wk-word"> deadline</span></button>` : ''}</div>${list.length ? cell(d, i, true) + cell(d, i, false) + (phone && !d.event && !list.some(e => e.day === i) ? '<p class="wk-empty">Nothing on this day.</p>' : '') : ''}</section>`;
+  const one = (d, i) => `<section class="wk-day" aria-labelledby="wd${i}"><div class="wk-head${d.today ? ' on' : ''}" style="--d:${i + 2}"><h2 id="wd${i}">${d.name} ${d.n}</h2>${d.today && phone ? '<span class="wk-tag">Today</span>' : ''}${d.off ? `<span class="wk-tag">${M.state().hearings.some(h => !h.cancelled && M.dayOf(h.at) === M.dayOf(d.t)) ? 'No floor session' : 'Recess day'}</span>` : ''}${d.event && !list.length ? ` <button type="button" class="wk-event" ${does('leaf', 'help')}>${esc(d.event)}<span class="wk-word"> deadline</span></button>` : ''}</div>${list.length ? cell(d, i, true) + cell(d, i, false) + (phone && !d.event && !list.some(e => e.day === i) ? '<p class="wk-empty">Nothing on this day.</p>' : '') : ''}</section>`;
   const end = weekendOf(time.monday() + w * 7 + 5); if (!phone) return ds.map(one).join('') + end;
   // Today first. What has gone by stays within reach, under its own heading.
   const from = Math.max(0, ds.findIndex(d => d.today)), gone = ds.map((d, i) => i).filter(i => i < from && (list.some(e => e.day === i) || ds[i].event));
@@ -197,6 +213,8 @@ function draw(el) {
 const page = () => document.querySelector('#v-week');
 APP.verbs.weekof = v => { scope = v; APP.draw(); page().querySelector(`.pick [data-a=${v}]`).focus({ preventScroll: true }); };
 APP.verbs.weekfold = k => { unfolded.has(k) ? unfolded.delete(k) : unfolded.add(k); APP.draw(); const f = page().querySelector(`[data-do=weekfold][data-a="${CSS.escape(k)}"]`); if (f) f.focus({ preventScroll: true }); };
+// The same press as in the hearing's panel, with the same Undo; the person is left on the hearing's own card.
+APP.verbs.weekgo = async id => { if (await APP.change(() => A.going(M.hearing(id), true), { stay: true })) page().querySelector(`[data-do=leaf][data-a=hearing][data-b="${CSS.escape(id)}"]`)?.focus({ preventScroll: true }); };
 APP.verbs.weekall = () => { all.add(spot()); APP.draw(); const c = page().querySelector('.wk-card'); if (c) c.focus({ preventScroll: true }); };
 APP.verbs.weekto = v => {
   const was = w, to = v === '+' ? w + 1 : v === '-' ? w - 1 : +v; w = Math.max(firstWeek(), Math.min(lastWeek(), to)); if (w === was) return; APP.draw();

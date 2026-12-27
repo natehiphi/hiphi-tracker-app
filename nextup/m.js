@@ -5,12 +5,13 @@ import { approves, isAskNote, whenAt, filerOf, isDecision as isDecisionRow, draf
 import { soon } from './soon.js';
 import * as time from './time.js';
 import { holidayOf } from './time.js';
-import { build, cm, together, legislators as legsNow, allCommittees, nameOfId, idOf, personOf, active, reads, seconds, named as namedIn, stands, spaced, seasonOf, keyOf, titled, askTodo, missed, workday, noneFor, spotSay, NONE, AFTER, ready, lateForOne, sparesSecond } from './build.js';
+import { build, cm, together, legislators as legsNow, allCommittees, nameOfId, idOf, personOf, active, reads, seconds, named as namedIn, stands, spaced, seasonOf, keyOf, titled, askTodo, missed, workday, noneFor, spotSay, NONE, AFTER, nudgeAsks, ready, lateForOne, sparesSecond, near, heldNow } from './build.js';
 import { can, ONE_APPROVAL_HOURS } from './can.js';
 export const toT = time.toT;
 import { store, mine as own, saveMine } from './keep.js';
 import * as words from './words.js';
-import { inPlace, isAway } from './away.js';
+import { inPlace, isAway, filerNow, awayOf, endOf } from './away.js';
+import { forMe } from './reach.js';
 export { isAway };
 const { now, dayOf, date, day, when, left, dayOnly, time: clockTime } = time;
 
@@ -19,19 +20,19 @@ export const STANCE = { 2: 'Yes', 1: 'Leaning yes', 0: 'Unknown', '-1': 'Leaning
 export const ISLANDS = ['Hawaiʻi Island', 'Maui', 'Kauaʻi', 'Oʻahu'];
 export const list = (l, w = 'and') => l.length < 2 ? l[0] || '' : `${l.slice(0, -1).join(', ')} ${w} ${l[l.length - 1]}`;
 const uniq = a => [...new Set(a)];
-// Who could do it, in words. More than two: the ones it belongs to first, and how many more there are.
+// Who could do it, in words. Three: all of them, the ones it belongs to first. More: two of them, and how many more there are.
 const rank = p => { const a = personOf(p); return !a ? 3 : a.can_approve ? 0 : a.is_admin ? 1 : 2; };
-export const any = l => l.length < 3 ? list(l, 'or') : `${l.slice().sort((a, b) => rank(a) - rank(b)).slice(0, 2).join(', ')} or ${l.length - 2} more`;
+export const any = l => { if (l.length < 3) return list(l, 'or'); const s = l.slice().sort((a, b) => rank(a) - rank(b)); return s.length === 3 ? list(s, 'or') : `${s.slice(0, 2).join(', ')} or ${s.length - 2} more`; };
 
 // ---------- state, change and undo ----------
 let S = { bills: [], jobs: [], hearings: [], notes: [], stances: {}, messages: [], gates: [], byKey: new Map(), byId: new Map() }, log = [], seq = 0, busy = 0, late = false;
 const listeners = [], tell = why => listeners.forEach(f => f(why));
 /** refresh(): worked out again from the rows as they are now, and drawn. While somebody's own change is being saved it waits for it. */
-export const refresh = why => { if (busy) { late = true; return; } time.dawn(); S = build(); tell(why); };
+export const refresh = why => { if (busy) { late = true; return; } time.dawn(); S = build(); unreadNow = null; tell(why); };
 /** hold(fn): runs a change that takes a moment; what others did meanwhile is drawn after it */
 export const hold = async fn => { busy++; late = false; try { return await fn(); } finally { busy--; } };
 /** commit(e): a change that was saved is written down for Undo, and everything is worked out again */
-export const commit = e => { if (e && !log.includes(e)) { e.n = ++seq; e.who = me(); e.at = now(); log.push(e); } time.dawn(); S = build(); tell('own'); return e; };
+export const commit = e => { if (e && !log.includes(e)) { e.n = ++seq; e.who = me(); e.at = now(); log.push(e); } time.dawn(); S = build(); unreadNow = null; tell('own'); return e; };
 export const forget = e => { log = log.filter(x => x !== e); };
 export const saving = () => busy > 0;
 /** Undo is offered while the tracker can really take it back, and nothing newer was done to the same thing. */
@@ -57,20 +58,23 @@ export const leadsOf = b => !b.leads.length ? 'No lead' : list((isLead(b) ? ['Yo
 export const may = (j, who = me()) => !!j && (j.may || j.ids).includes(idOf(who));
 export const has = (j, who = me()) => j.ids.includes(idOf(who)), who = j => has(j) ? me() : any(j.ids.map(nameOfId)) || null;
 export const others = j => j.done ? [] : j.ids.map(nameOfId).filter(p => p !== me()).sort((a, b) => rank(a) - rank(b)), holder = j => any(others(j)) || who(j);
-const mainly = (d, b) => inPlace(reads(d, null), b, d).map(nameOfId);
+// Who a letter goes to if this writer sends it now. One answer for the Send button, Team, the line after sending and who is told it is late: near the deadline it is more people (R-440).
+export const goesTo = (j, writer) => { const d = { ...(j?.d || {}), submitted_by: writer }; return inPlace(reads(d, j?.h || null, near(j?.h)), j?.b, d, j?.h).map(nameOfId); };
 /** who a letter goes to for approval, by the rule the tracker enforces: never the writer, and somebody other than you is said first */
-export const approver = j => { const l = mainly({ ...(j?.d || {}), submitted_by: meId() }, j?.b), o = l.filter(p => p !== me()); return any(o.length ? o : l) || 'an approver'; };
+export const approver = j => { const l = goesTo(j, meId()), o = l.filter(p => p !== me()); return any(o.length ? o : l) || 'an approver'; };
 
 /** who could approve the letter somebody else is still working on, you said first */
 /** a letter you sent for approval that is not approved for good yet: it can be taken back to change, also while it waits for the second look, and when it no longer has to because it is late (R-440) */
 /** your own letter, with the others who approve: you may still approve it yourself, where the live rule lets you */
 /** who hears of it when nobody else on the bill would: whoever asked the chair, else somebody who approves */
-export const tellFirst = b => [b.ask?.byId && active(b.ask.byId) ? nameOfId(b.ask.byId) : null, ...mainly({ submitted_by: meId() })].find(p => p && p !== me()) || '';
+export const tellFirst = b => [b.ask?.byId && active(b.ask.byId) ? nameOfId(b.ask.byId) : null, ...goesTo(null, meId())].find(p => p && p !== me()) || '';
 export const canSelf = j => !!j && j.kind === 'approve' && !!j.alsoOwn && !has(j) && may(j) && j.d?.submitted_by === meId();
 export const canRecall = j => !!j && (/^(approve|second)$/.test(j.kind) || (/^(file|late)$/.test(j.kind) && j.one)) && !!j.d && /^(review|second_review)$/.test(j.d.status) && j.d.submitted_by === meId();
 /** who files a letter once it is approved, while others still read it */
-export const filesNext = j => { if (!j || !/^(approve|second)$/.test(j.kind) || !j.d) return null; const g = can.fileNext && store.given['next:' + j.d.id], id = g ? g.to : filerOf(j.d); return id ? nameOfId(id) : null; };
-export const readers = j => { const l = reads({ ...(j.d || {}), submitted_by: j.ids[0] }, null).map(nameOfId); return any((l.includes(me()) ? ['you'] : []).concat(l.filter(p => p !== me()))); };
+// own: whose it is to file; ids: who will really have it, somebody away stood in for. In words: you, when you are one of them.
+export const filers = j => { if (!j || !/^(approve|second)$/.test(j.kind) || !j.d) return null; const g = can.fileNext && store.given['next:' + j.d.id], own = g ? g.to : filerOf(j.d); return own ? { own, ids: filerNow([own], j.b, j.d) } : null; };
+export const filesNext = j => { const f = filers(j); if (!f) return null; const l = f.ids.map(nameOfId); return l.includes(me()) ? me() : any(l); };
+export const readers = j => { const l = goesTo(j, j.ids[0]); return any((l.includes(me()) ? ['you'] : []).concat(l.filter(p => p !== me()))); };
 
 // ---------- the kinds of job, in the words the screens use ----------
 // out: the main button opens something outside (the Capitol's site, a Google Doc, an email) and the second one says it is done.
@@ -114,9 +118,26 @@ const WHAT = { second: 'for a second look', approve: 'to approve', file: 'to fil
 const minded = j => !j.soon && j.ids.length && !has(j) && (j.by === me() || j.b.leadIds.includes(meId()));
 export const waiting = () => { const g = {}; openJobs().filter(minded).sort(first).forEach(j => { const k = `${who(j)}|${WHAT[j.kind]}`; (g[k] = g[k] || []).push(j); }); return Object.keys(g).map(k => ({ who: k.split('|')[0], what: k.split('|')[1], jobs: g[k] })); };
 export const dueToday = () => openJobs().filter(j => !j.soon && j.ids.length && dayOf(due(j).t) <= 0).sort((a, b) => due(a).t - due(b).t);
-export const stillOut = () => openJobs().filter(j => minded(j) && !asking(j) && !/^(check|no)$/.test(j.kind) && dayOf(j.cap) <= 0).sort((a, b) => a.cap - b.cap);
+/** testimony you sent whose Capitol deadline passed today, not filed yet: it is said until the day is out (R-440: the countdown jumped to another bill and said nothing of this one) */
+export const shutToday = j => !!j.late && !!j.h?.testimony_deadline && dayOf(toT(j.h.testimony_deadline)) === 0 && j.d?.submitted_by === meId();
+export const notYet = j => ({ approve: 'not approved yet', second: 'no second look yet', write: 'not sent yet', fix: 'not fixed yet' })[j.kind] || 'not filed yet';
+// First what still has a time today, then what passed it today and is taken until tomorrow, then the rest: one that is past never hides the minutes left on another (R-440).
+const byToday = j => dayOf(j.cap) <= 0 ? 0 : shutToday(j) ? 1 : 2;
+export const outFirst = (a, b) => byToday(a) - byToday(b) || a.cap - b.cap;
+/** the one that passed today, when the countdown shown is another's: a quiet line says what became of it */
+export const passed = (l, shown) => l.find(j => j !== shown && shutToday(j));
+export const stillOut = () => openJobs().filter(j => minded(j) && !asking(j) && !/^(check|no)$/.test(j.kind) && (dayOf(j.cap) <= 0 || shutToday(j))).sort(outFirst);
 export const doneToday = () => log.filter(e => e.finish && e.who === me() && dayOf(e.at) === 0);
 export const logOf = () => log;
+/** how many jobs a person has, counted by bill: one line of several is several. The same number wherever a person's jobs are counted; the front page counts its lines (R-440) */
+export const jobCount = p => mine(p).reduce((n, j) => n + 1 + (j.more?.length || 0), 0);
+// ---------- a reminder ----------
+/** late or due today, so worth a word. Did it go in? has no deadline to chase */
+export const dueNow = j => j.kind !== 'check' && !j.done && !j.soon && (j.late || j.behind || isToday(j));
+/** what one message to this person names: the job it was pressed on and everything else of theirs that is late or due today, the one due first first */
+export const toNudge = (j, p) => { const id = idOf(p); if (j.kind === 'check') return [j]; return openJobs().filter(x => x.id !== j.id && x.ids.includes(id) && !has(x) && dueNow(x) && dayOf(x.cap) === dayOf(j.cap)).concat(j).sort((a, b) => a.cap - b.cap); };
+/** 'Kris reminded Jaylen, 12:02 PM', or '' when nobody has since the last working day began */
+export const remindedSays = (j, p, them = p) => { const r = j.reminded?.[p]; return r ? `${r.mine ? 'You' : r.by} reminded ${them}, ${dayOf(r.at) ? when(r.at) : clockTime(r.at)}` : ''; };
 export const toneOf = j => { if (!has(j)) return j.ids.length ? 'mate' : 'nobody'; const d = dayOf(due(j).t); return nextUp()[0] === j ? 'now' : d <= 0 ? 'today' : d < 5 ? 'later' : 'far'; };
 export const behind = () => openJobs().filter(j => j.behind && j.ids.length && j.cap > now()).sort((a, b) => a.cap - b.cap);
 export const whyBehind = j => { if (j.late) return `${j.h?.testimony_deadline ? `The deadline was ${when(toT(j.h.testimony_deadline))}. ` : ''}The Capitol takes it until the hearing`; const t = j.missed; if (t == null) return ''; const by = dayOf(t) === 0 ? `by ${clockTime(t)}` : dayOf(t) === -1 ? `by ${clockTime(t)} yesterday` : `by ${date(t)}`; return j.kind === 'approve' || j.kind === 'second' ? `Was meant to be read ${by}` : j.kind === 'position' || j.kind === 'assign' ? `Was meant to be chosen ${by}` : `Was meant to be sent on ${by}`; };
@@ -125,6 +146,7 @@ export const byWords = j => j.kind === 'check' ? `heard ${when(j.start)}` : `${j
 /** a job's title inside a sentence: only its first letter is lowered, names keep theirs */
 export const lowTitle = j => { const t = titleOf(j); return t.charAt(0).toLowerCase() + t.slice(1); };
 const alive = b => b.stage !== 'stopped' && b.stage !== 'law', wanted = b => alive(b) && b.position !== 'm';
+export const chamberLegs = ch => Object.values(legsNow()).filter(l => l.chamber === ch).sort((a, b) => a.sort.localeCompare(b.sort)).map(l => l.id);
 export const live = () => S.bills.filter(alive), working = () => S.bills.filter(wanted), noLead = () => S.bills.filter(b => !b.leads.length && wanted(b)), watched = () => S.bills.filter(b => alive(b) && b.position === 'm');
 export const hearings = () => S.hearings.filter(h => !h.cancelled && h.at > now()), hearing = id => S.hearings.find(h => h.id === id) || null, hearingsOf = n => hearings().filter(h => h.bills.includes(n)), pastHearings = n => S.hearings.filter(h => h.bills.includes(n) && (h.cancelled || h.at <= now()));
 export const roomSay = h => h && h.room ? (/^[\d]+[A-Z]?$/i.test(h.room) ? `room ${h.room}` : h.room) : 'room not set yet';
@@ -161,7 +183,7 @@ export const wordOf = (b, id) => (b.ask?.each[String(id)] || {}).word || '', tol
 /** one chair of two has answered, or they answered differently: then each is named */
 export const differ = b => { const w = chairsOf(b).map(id => wordOf(b, id)); return w.length > 1 && w.some(told) && new Set(w.map(x => told(x) ? x : '')).size > 1; };
 export const eachSays = b => list(chairsOf(b).map(id => { const l = legislator(id), w = wordOf(b, id); return l && `${l.name} ${w === 'said_no' ? 'said no' : w === 'will_schedule' ? `promised a ${b.heard ? 'vote' : 'hearing'}` : 'has not answered'}`; }).filter(Boolean));
-export const answer = n => { const b = row(n), h = hearingsOf(b.number)[0]; return { where: stillSays(b) || (b.stage === 'final' ? 'House and Senate are agreeing on one version' : b.stage === 'floor' ? `Waiting for the vote of the full ${b.chamber}` : place(b)), next: h ? `${when(h.at)}, ${roomSay(h)}` : null, moved: movedFrom(h), lost: lostSays(b.number), heard: !h && b.heard ? `Heard ${date(b.heard.at)}, no vote recorded` : '', needs: !h && b.needs ? date(b.needs) : null, stopped: b.stage === 'stopped', promised: !h && b.promised ? `Hearing ${b.promised !== true && dayOf(time.toT(b.promised)) < dayOf(now()) ? 'was ' : ''}promised${b.promised !== true ? ` for ${date(time.toT(b.promised))}` : ''}` : '', refused: !h && b.refused ? `${list(b.ask.no.map(id => legislator(id)?.name).filter(Boolean)) || 'The chair'} said no to a ${b.heard ? 'vote' : 'hearing'}` : '' }; };
+export const answer = n => { const b = row(n), h = hearingsOf(b.number)[0]; return { where: stillSays(b) || (b.stage === 'final' ? 'House and Senate are agreeing on one version' : b.stage === 'floor' ? `Waiting for the vote of the full ${b.chamber}` : place(b)), next: h ? `${when(h.at)}, ${roomSay(h)}` : null, moved: movedFrom(h), lost: lostSays(b.number), heard: !h && b.heard ? `Heard ${date(b.heard.at)}, no vote recorded` : '', needs: !h && b.needs ? date(b.needs) : null, stopped: b.stage === 'stopped', promised: !h && b.promised ? `${b.heard ? 'Vote' : 'Hearing'} ${b.promised !== true && dayOf(time.toT(b.promised)) < dayOf(now()) ? 'was ' : ''}promised${b.promised !== true ? ` for ${date(time.toT(b.promised))}` : ''}` : '', refused: !h && b.refused ? `${list(b.ask.no.map(id => legislator(id)?.name).filter(Boolean)) || 'The chair'} said no to a ${b.heard ? 'vote' : 'hearing'}` : '' }; };
 export const journey = b => { const other = b.own === 'House' ? 'Senate' : 'House', i0 = b.stage === 'law' ? 4 : b.stage === 'governor' ? 3 : b.stage === 'final' ? 2 : b.chamber === b.own ? 0 : 1; return [b.own, other, 'Final vote', 'Governor'].map((name, i) => ({ name, state: i < i0 ? 'done' : i === i0 ? (b.stage === 'stopped' ? 'stopped' : 'now') : 'ahead' })); };
 
 // ---------- where every bill stands against the deadlines ----------
@@ -194,7 +216,29 @@ export const letterIn = (n, h) => { const b = row(n), rows = h.rows.filter(r => 
 export const askDay = n => { const b = row(n); return b && b.stage === 'second' && b.gate && /needs|heard|open/.test(stands(b)) ? b.askT.t : null; };
 export const unanswered = () => asks('all').filter(x => /^(asked|refused)$/.test(x.done) && (isLead(x.bill) || x.bill.ask?.byId === meId())).map(x => Object.assign(x, { stops: x.bill.gate.t })).sort((a, b) => a.stops - b.stops);
 
-export const goingTo = h => uniq(h.rows.flatMap(r => db.attend?.[r.id] || []));
+// A bill taken off a hearing, or set again for another time, leaves a cancelled row of its own. While the other bills are still heard then, the hearing is on: it was not called off or moved, and who said "I'm going" on that row still is (R-440).
+const sameSit = (a, b) => a.committee === b.committee && Date.parse(a.scheduled_at) === Date.parse(b.scheduled_at);
+const sits = r => S.hearings.some(h => !h.cancelled && h.rows.some(x => sameSit(r, x)));
+/** shown as cancelled, though the hearing itself still takes place without these bills */
+export const stillOn = h => h.cancelled && h.rows.some(sits);
+/** every row somebody may have said "I'm going" on for this hearing */
+export const sittingRows = h => h.cancelled ? h.rows : h.rows.concat((db.hearings || []).filter(r => r.status === 'cancelled' && db.attend?.[r.id]?.length && h.rows.some(x => sameSit(r, x))));
+export const goingTo = h => uniq(sittingRows(h).flatMap(r => db.attend?.[r.id] || []));
+/** Where you said you would be, moved since: on the real tracker a moved hearing is a new row, and your "I'm going" stays on the old one (R-440). */
+const leftRows = () => (db.hearings || []).filter(r => r.status === 'cancelled' && (db.attend?.[r.id] || []).includes(meId()) && !sits(r));
+// The sitting such a row was moved to: within two weeks, as build.js reads a move, and still to come. One held since means the bill was heard, and a later one is another hearing, not a move (R-440).
+const movedTo = r => { const t = Date.parse(r.scheduled_at), x = (db.hearings || []).filter(x => x.status !== 'cancelled' && x.bill_id === r.bill_id && x.committee === r.committee && x.scheduled_at !== r.scheduled_at && Math.abs(Date.parse(x.scheduled_at) - t) < 14 * 864e5 && (Date.parse(x.scheduled_at) > t || toT(x.scheduled_at) > now())).sort((a, b) => Date.parse(a.scheduled_at) - Date.parse(b.scheduled_at))[0]; return x && toT(x.scheduled_at) > now() ? hearings().find(h => h.rows.some(y => y.id === x.id)) : null; };
+export const movedAway = () => leftRows().map(r => ({ was: time.toT(r.scheduled_at), h: movedTo(r) })).filter((x, i, l) => x.h && !goingTo(x.h).includes(meId()) && l.findIndex(y => y.h?.id === x.h.id) === i);
+/** your marks on the times a hearing was moved from: "I'm not going" takes them too, or the "Moved" line comes back (R-440) */
+export const movedRows = h => leftRows().filter(r => movedTo(r)?.id === h.id);
+// Somebody away that day does not count as going, though they said so before they left (away.js; practice copy only).
+const goneBy = (id, at) => { const r = awayOf(id); return !!r && at < endOf(r); };
+/** who is going, by name, 'You' first */
+export const goers = h => goingTo(h).filter(i => !goneBy(i, h.at)).map(i => i === meId() ? 'You' : nameOfId(i)).filter(x => x && x !== 'Someone').sort((a, b) => (b === 'You') - (a === 'You'));
+/** the list of who goes has not been read since the page opened (live.js): then nobody is said to be missing */
+export const goUnread = () => !!db.attendUnread, nobodyYet = () => goUnread() ? '' : 'Nobody is going yet';
+/** 'You are going', 'You and Saya are going', 'Saya is going'; '' when nobody has said so */
+export const goSay = h => { const w = goers(h); return w.length ? `${list(w)} ${w.length > 1 || w[0] === 'You' ? 'are' : 'is'} going` : ''; };
 
 // ---------- one week, and what comes after it ----------
 export function week(scope, w) {
@@ -205,9 +249,11 @@ export function week(scope, w) {
     const waits = /Asked|Refused|Promised/.test(j.done || '') && !hearsSoon(j.bill);      // asked is not heard: the day it stops stays, whatever the chairs answered
     if ((!j.done || waits) && (d.then || waits) && inWeek(j.cap) && !(j.h && inWeek(time.toT(j.h.scheduled_at))) && (waits || dayOf(j.cap) !== dayOf(d.t))) out.push({ type: 'capitol', asked: waits, at: j.cap, job: j, bill: j.bill, tone: 'capitol', who: who(j) });
   });
-  // A hearing you said you are going to is in your week, whoever leads its bills.
-  const goes = h => goingTo(h).includes(idOf(me())), mineIn = h => { const l = h.bills.filter(ownsIt); return l.length || !goes(h) ? l : h.bills; };
+  // A hearing you said you are going to is in your week, whoever leads its bills; in everybody's, one that anybody goes to, also on a bill we only monitor.
+  const goes = h => goingTo(h).includes(idOf(me())), mineIn = h => { const l = h.bills.filter(ownsIt); return l.length || !(all ? goingTo(h).length : goes(h)) ? l : h.bills; };
   S.hearings.filter(h => inWeek(h.at) && mineIn(h).length).forEach(h => out.push({ type: h.cancelled ? 'cancelled' : 'hearing', at: h.at, hearing: h, bills: mineIn(h), follow: h.bills.filter(fol), tone: 'capitol' }));
+  // The day a chair named: until the Capitol posts it, this is its only line in the week, with a committee named or not (R-440). After a hearing, what was promised is a vote.
+  S.bills.filter(b => b.promised && b.promised !== true && inWeek(time.toT(b.promised)) && ownsIt(b.number) && !hearingsOf(b.number).length).forEach(b => out.push({ type: 'event', kind: 'promised', at: time.toT(b.promised), bill: b.number, head: 'Promised', what: `A ${b.heard ? 'vote' : 'hearing'} was promised for this day. It is not posted yet` }));
   openJobs().filter(j => asking(j) && fol(j.bill) && inWeek(j.cap)).forEach(j => out.push({ type: 'capitol', at: j.cap, job: j, bill: j.bill, follow: [j.bill], tone: 'capitol', who: who(j) }));
   return out.map(e => Object.assign(e, { day: Math.min(4, dayOf(e.at) - from) })).sort((a, b) => a.at - b.at);
 }
@@ -251,12 +297,15 @@ const NAMES = /^(Hawai|O.?ahu|Maui|Kaua|Moloka|L.na.i|Medicai?d|Medicare|Alzheim
 const small = s => /^[A-Z][a-z]/.test(s) && !NAMES.test(s) ? s[0].toLowerCase() + s.slice(1) : s, does = s => !s ? '' : /^(?!This|Its|His|Hawaii)[A-Z][a-z]+s\b/.test(s) ? ` The bill ${small(s)}.` : ` ${s}.`, surname = l => l.name.replace(/^(Sen\.|Rep\.) .*/, '$1 ') + l.last;
 /** what the deadline is, for somebody who does not use our names for it */
 const LASTDAY = { triple: 'pass the first of its three committees', lateral: 'reach its final committee', decking: 'pass its committees', crossover: 'pass its first chamber', conference: 'leave conference' };
-const lastDay = (g, many) => { const k = Object.keys(LASTDAY).find(x => String(g.id).includes(x) || g.name.toLowerCase().includes(x)), w = LASTDAY[k]; return ` before ${longDay(g.t)}${w ? `, the last day for ${many ? 'them' : 'it'} to ${many ? w.replace(/\bits\b/g, 'their').replace('final committee', 'final committees').replace('first chamber', 'first chambers') : w}` : ''}`; };
+const lastDay = (g, many) => { const k = Object.keys(LASTDAY).find(x => String(g.id).includes(x) || g.name.toLowerCase().includes(x)), w = LASTDAY[k]; return ` ${dayOf(g.t) === 0 ? `today, ${longDay(g.t).replace(/^[^,]*, /, '')}` : `by ${longDay(g.t)}`}${w ? `, the last day for ${many ? 'them' : 'it'} to ${many ? w.replace(/\bits\b/g, 'their').replace('final committee', 'final committees').replace('first chamber', 'first chambers') : w}` : ''}`; };
 /** the bill by its own name at the Capitol: 'SB 11, relating to wildfire', so the chair knows it without looking the number up */
 const byName = b => { const t = String(b.raw.title || '').trim(), s = titled(b.raw); return !s || s.length > 140 ? b.num : `${b.num}, ${/^relating to/i.test(t) ? 'relating to ' : ''}${small(s)}`; };
 export const lineOf = b => (s => s ? `${b.num}: ${small(s)}` : byName(b))(inShort(b, 160));
 /** the bills of one email, each on its line: what it does, or for many bills its title at the Capitol, or only the number, whatever still fits into a link (R-440: a chair got ten bare numbers) */
-const LINK = 1500; export const billLines = all => { const l = f => all.map(x => `- ${f(x.b)}`).join('\n'); return [lineOf, byName].map(l).find(t => all.length <= 5 || encodeURIComponent(t).length <= LINK - 520) || l(b => b.num); };
+// Bills of one email with the same words have them said once, for all of them: a chair read one sentence twice over (R-440). "each" where the words are what a bill does, as in `does` below.
+const onLines = (all, f) => { const g = new Map(); all.forEach(x => { const rest = f(x.b).slice(x.b.num.length), k = rest || x.b.num; if (!g.has(k)) g.set(k, { rest, nums: [] }); g.get(k).nums.push(x.b.num); });
+  return [...g.values()].map(({ rest, nums }) => `- ${list(nums)}${nums.length > 1 ? rest.replace(/^: (?=(?!this|its|his)[a-z]+s\b)/, ': each ') : rest}`).join('\n'); };
+const LINK = 1500; export const billLines = all => { const l = f => onLines(all, f); return [lineOf, byName].map(l).find(t => all.length <= 5 || encodeURIComponent(t).length <= LINK - 520) || l(b => b.num); };
 const compose = (j, all, to, again) => { const b = j.b, many = all.length > 1, by = b.gate ? lastDay(b.gate, many) : '', full = db.me?.full_name || '', we = `${again ? 'I am following up on our earlier request. ' : ''}On behalf of the Hawaiʻi Public Health Institute, I respectfully ask you to schedule`, what = does(inShort(b, 320));
   return [`Aloha ${to},`, many ? `${we} hearings on these bills${by}:\n\n${billLines(all)}` : j.kind === 'vote' ? `Mahalo for hearing ${byName(b)}${byName(b) === b.num ? '' : ','} on ${longDay(b.heard.at)}. ${we} it for decision making${by}.${what}` : `${we} a hearing on ${byName(b)}${by && byName(b) !== b.num ? ',' : ''}${by}.${what}`, `Mahalo,\n${full}${full ? '\n' : ''}Hawaiʻi Public Health Institute`]; };
 export const mail = (j, leg) => compose(j, withIt(j), list(chairsTo(j.b, leg).map(surname)) || 'Chair');
@@ -426,11 +475,24 @@ export function wentWithout(n) {
     if (own.some(d => d.status === 'filed' || (ready(d) && !gaveUp(d)))) return false; return !(isDecisionRow(r) && !own.length) && !noneFor(b.raw.id, r); }).map(r => ({ at: toT(r.scheduled_at), row: r, code: r.committee })).sort((a, b) => b.at - a.at);
 }
 const gaveUp = missed;
-/** the last week's hearings that began without our testimony, newest first, for the whole team: a miss is said where people look, not only on the bill's page. how: where it had got to. mine: I lead the bill, or it was with me */
+// Whose step it stopped at, named as the jobs name them, so that whoever reads knows whom to ask without opening people one by one (R-440). Who, never why: no blame.
+// Whoever it was given to has it, before whoever sent it or leads the bill: the database's mark, or the practice copy's own (R-440).
+const givenTo = (d, id) => (d && heldNow(d)) || [store.given['next:' + id], store.given[id]].find(g => g && /^(write|fix|file|late)$/.test(g.kind) && active(g.to))?.to || null;
+// Waiting for approval, it waited for everybody the job asked: at the hearing its deadline was past, so whoever looks second too.
+const stoppedWith = (b, d, x, st) => { const id = d?.id || `new-${x.row.id}`, one = i => i && active(i) ? i : null,
+  had = one(givenTo(d, id)) || (st === 'approved' ? one(filerOf(d)) : one(can.begin && store.begun[id]?.by)) || one(d?.submitted_by), ids = st === 'review' ? reads(d, x.row, near(x.row)) : st === 'second_review' ? seconds(d).filter(i => i !== d.submitted_by) : had ? [had] : b.leadIds;
+  const l = ids.filter(active).map(i => i === meId() ? 'you' : nameOfId(i)); return l.length ? `, with ${any(l)}` : ''; };
+/** the last week's hearings that began without our testimony, newest first, for the whole team: a miss is said where people look, not only on the bill's page. how: where it had got to, and with whom. mine: I lead the bill, or it was with me */
 export const missedLately = () => { const from = now() - 168, ids = new Set((db.hearings || []).filter(r => r.status !== 'cancelled' && toT(r.scheduled_at) > from && toT(r.scheduled_at) <= now()).map(r => r.bill_id));
-  return S.bills.filter(b => ids.has(b.raw.id) && b.stage !== 'stopped').flatMap(b => wentWithout(b.number).filter(x => x.at > from).map(x => { const d = (db.drafts?.[b.raw.id] || []).find(d => d.status !== 'cancelled' && (d.hearing_id === x.row.id || d.committee === x.code)), st = d && ready(d) ? 'approved' : d?.status;
-    return { bill: b.number, at: x.at, code: x.code, how: st === 'review' ? 'waited for approval' : st === 'second_review' ? 'waited for a second look' : st === 'approved' ? 'was approved and not filed' : d?.review_note ? 'was sent back to be fixed' : 'was not sent for approval',
-      mine: isLead(b) || !!d && [d.submitted_by, d.approved_by].includes(meId()) || (st === 'review' && canApprove()) || (st === 'second_review' && second()) }; })).sort((a, b) => b.at - a.at); };
+  return S.bills.filter(b => ids.has(b.raw.id) && b.stage !== 'stopped').flatMap(b => wentWithout(b.number).filter(x => x.at > from).map(x => { const d = (db.drafts?.[b.raw.id] || []).find(d => !/^(cancelled|filed)$/.test(d.status) && (d.hearing_id === x.row.id || d.committee === x.code)), st = d && ready(d) ? 'approved' : d?.status;
+    return { bill: b.number, at: x.at, code: x.code, how: (st === 'review' ? 'waited for approval' : st === 'second_review' ? 'waited for a second look' : st === 'approved' ? 'was approved and not filed' : d?.review_note ? 'was sent back to be fixed' : 'was not sent for approval') + stoppedWith(b, d, x, st),
+      mine: isLead(b) || !!d && [d.submitted_by, d.approved_by].includes(meId()) || (st === 'review' && (canApprove() || reads(d, x.row, true).includes(meId()))) || (st === 'second_review' && second()) }; })).sort((a, b) => b.at - a.at); };
+// Approved, its hearing begun, and nobody has said whether it went in. It stays in sight until somebody does, and is never called a miss: nobody knows (R-440).
+// The tracker's own "Did it go in?" job is the question, so a filing that is recorded has none. p: only the rows of a bill they lead or testimony they approved.
+export const notKnown = () => db.noFiledUnread ? [] : S.jobs.filter(j => j.kind === 'check' && !j.done && j.d && j.b.stage !== 'stopped' && !(db.drafts?.[j.b.id] || []).some(d => d.status === 'filed' && d.committee === j.d.committee && (d.hearing_id === j.d.hearing_id || d.id === j.d.id))).map(j => {
+  const ids = j.ids.length ? j.ids : j.had || [], by = j.d.second_approved_by || j.d.approved_by, at = j.d.second_approved_by ? j.d.second_approved_at : j.d.approved_at, name = i => i === meId() ? 'you' : nameOfId(i), approvers = [j.d.approved_by, j.d.second_approved_by].filter(Boolean);
+  return { unknown: true, bill: j.bill, at: j.start, job: { ...j, ids }, how: `Not known if it went in${ids.length ? `, with ${any(ids.map(name))}` : ''}`, approval: by && nameOfId(by) ? `${by === meId() ? 'You' : nameOfId(by)} approved it${at ? ` ${when(toT(at))}` : ''}` : '',
+    about: p => isLead(j.b, p) || approvers.includes(idOf(p)), mine: isLead(j.b) || approvers.includes(meId()) }; }).sort((a, b) => b.at - a.at);
 /** approved, its hearing more than a week gone, and nobody has said whether it went in */
 export const unsaid = n => S.jobs.filter(j => j.old && !j.done && j.bill === n);
 export { spotSay, NONE, AFTER, workday };
@@ -440,6 +502,10 @@ const closeBy = j => `the Capitol’s deadline ${!lateForOne(j.d) ? 'was close w
 export const oneSays = j => j && j.one && j.d && !j.done && /^(file|late)$/.test(j.kind) ? `One approval is enough, because ${closeBy(j)}` : '';
 /** the first testimony on a bill needs a second look after this approval (migration 212): said before the press, or two that look alike go different ways and nobody knows why (R-440) */
 export const lookedAfter = j => { if (j.kind !== 'approve' || !j.d || (db.drafts?.[j.b.id] || []).some(x => x.id !== j.d.id && sparesSecond(x))) return ''; if (askerOf(j.d) === meId()) return 'You asked for a change, so your approval finishes it'; if (lateForOne(j.d) && j.d.submitted_by !== meId()) return `The first testimony on this bill. Your approval is enough, because ${closeBy(j)}`; const l = seconds({ ...j.d, status: 'second_review', approved_by: meId() }).filter(x => !isAway(x)).map(nameOfId).filter(p => p && p !== me() && p !== nameOfId(j.d.submitted_by)); return l.length ? `The first testimony on this bill: ${list(l, 'or')} looks at it after you` : ''; };
+/** who could give the second look, when one is still needed and every one of them is away (ids); else nobody */
+export const secondAway = j => { if (!can.away || !j.d || j.done || !/^(approve|second)$/.test(j.kind)) return [];
+  if (j.kind === 'approve' && ((db.drafts?.[j.b.id] || []).some(x => x.id !== j.d.id && sparesSecond(x)) || askerOf(j.d) === meId() || lateForOne(j.d))) return [];
+  const l = seconds({ ...j.d, status: 'second_review', approved_by: j.kind === 'second' ? j.d.approved_by : has(j) ? meId() : j.ids[0] }).filter(x => x !== j.d.submitted_by); return l.length && l.every(isAway) ? l : []; };
 export { holidayOf };
 /** our own time where it moved off a weekend or a holiday: 'Friday, because Monday is a holiday'. And where it had passed already when the hearing was posted: that nobody is late. */
 export const movedSays = j => { const full = t => longDay(t).split(',')[0];
@@ -450,7 +516,66 @@ export const offSays = t => { const hol = n => holidayOf(time.ymd(time.T(n, 12))
   return `${hol(d) && hol(d) !== 'Good Friday' ? `${full(d)} is ${hol(d)}. ` : hol(d) ? 'It is Good Friday. ' : ''}${n === 0 ? 'Today' : n === 1 ? 'Tomorrow' : full(n)} is the last working day before it`; };
 
 // ---------- what the team tells one another about a bill ----------
-export const talk = n => S.messages.filter(t => t.bill === n).sort((a, b) => a.at - b.at || a.n - b.n), unread = () => S.messages.filter(t => t.to.includes(me()) && t.who !== me() && !((DEMO && store.read[`chat-${t.billId}`]?.[meId()] || db.chatSeen?.[t.billId]) >= t.raw.created_at) && !S.messages.some(x => x.bill === t.bill && x.who === me() && x.at > t.at)).sort((a, b) => b.at - a.at);
+export const talk = n => S.messages.filter(t => t.bill === n).sort((a, b) => a.at - b.at || a.n - b.n);
+// One rule for the number at the top and the lines on Next Up (R-440). Only the last 7 days, so that old notes are not all news on the first day; after your own last look at the bill's messages; not answered; not a request that has been done.
+// Worked out once for each drawing: it is asked for several times in a row, and with a busy week's messages that was most of the time a drawing took (R-440).
+let unreadNow = null;
+export const unread = () => unreadNow || (queueMicrotask(() => { unreadNow = null; }), unreadNow = readUnread());
+const readUnread = () => S.messages.filter(t => t.who !== me() && now() - t.at < 7 * 24 && !((DEMO && store.read[`chat-${t.billId}`]?.[meId()] || db.chatSeen?.[t.billId]) >= t.raw.created_at) && !S.messages.some(x => x.bill === t.bill && x.who === me() && x.at > t.at) && forMe(t) && !became(t)).sort((a, b) => b.at - a.at);
+export { forMe };
+/** A nudge asks for one thing, or for the same person's few (act.js nudgeSays). Once all of it is done, by anybody: what became of it, "You approved it, 12:11 PM". '' until then, and for every other message. */
+export function became(t) {
+  const l = asksIn(t), got = l.map(a => becameOf(t, a.bill, a.kind)); if (!l.length || !got.every(Boolean)) return '';
+  return l.length === 1 ? got[0] : 'Nothing here is left to do';
+}
+function becameOf(t, n, k) {
+  const b = bill(n); if (!b) return '';
+  // Still on somebody's list, for this letter or another one on the bill: not done, and nothing is said.
+  if ([...S.jobs, ...(S.tell || [])].some(j => !j.done && j.bill === n && (j.kind === k || (k === 'file' && j.kind === 'late')))) return '';
+  const since = v => !!v && toT(v) >= t.at, had = v => !!v && toT(v) <= t.at, said = (who, did, at) => `${!who ? 'Somebody' : who === me() ? 'You' : who} ${did}, ${dayOf(at) === 0 ? clockTime(at) : when(at)}`;
+  if (k === 'ask' || k === 'vote') { const l = (b.asked || b.promised || b.refused) && Object.values(b.ask.each).sort((x, y) => x.at - y.at).at(-1); return l && l.at >= t.at ? said(l.by, 'asked', l.at) : ''; }      // the newest of the chairs' rows: with two chairs, one may have been asked before the nudge
+  if (k === 'assign') { const l = b.leads.map(p => p === me() ? 'You' : p).sort((x, y) => (y === 'You') - (x === 'You')); return !l.length ? '' : `${list(l)} ${l.length > 1 || l[0] === 'You' ? 'lead' : 'leads'} it now`; }
+  if (k === 'position') return b.position == null ? '' : 'Our side is chosen';
+  if (k === 'no') { const m = S.messages.find(x => x.bill === n && x.id !== t.id && x.at >= t.at && /said no/i.test(x.text) && !/^@\S+ [^:]*said no: /.test(x.text)); return m ? said(m.who, 'told the team', m.at) : ''; }
+  // A step on testimony. The words name the bill, not the letter, so every letter they could have meant must have had the step, or nothing is said.
+  const note = d => { const n = store.note[d.id]; return n && (DEMO || n.text === d.review_note) ? n : null; }, sent = d => d.status === 'draft' && d.review_note ? toT(note(d)?.at ?? d.updated_at) : null;
+  const on = (d, at, by, did) => since(d[at]) ? { at: toT(d[at]), say: said(d[by] && nameOfId(d[by]), did, toT(d[at])) } : null, filed = d => on(d, 'filed_at', 'filed_by', 'filed it');
+  const back = d => sent(d) != null && sent(d) >= t.at ? { at: sent(d), say: said(note(d)?.by || (d.asked_by && nameOfId(d.asked_by)), 'sent it back', sent(d)) } : null;
+  const open = d => (had(d.submitted_at) || had(d.created_at)) && !had(d.filed_at) && !(sent(d) != null && sent(d) < t.at);      // there when the words were written, and not yet past it
+  const [meant, got] = k === 'approve' ? [d => open(d) && !!d.submitted_at && !had(d.approved_at), d => on(d, 'approved_at', 'approved_by', 'approved it') || filed(d) || back(d)]
+    : k === 'second' ? [d => open(d) && !!d.approved_at && !had(d.second_approved_at) && !(d.status === 'approved' && !d.second_approved_at), d => on(d, 'second_approved_at', 'second_approved_by', 'gave it a second look') || filed(d) || back(d)]
+    : k === 'file' ? [d => open(d) && !!d.approved_at, filed]
+    : k === 'check' ? [d => open(d) && !!d.approved_at, d => filed(d) || (missed(d) ? { at: -Infinity, say: 'It did not go in' } : null)]
+    : k === 'write' ? [d => !had(d.submitted_at) && !had(d.filed_at), d => on(d, 'submitted_at', 'submitted_by', 'wrote it') || filed(d)]
+    : [d => since(d.submitted_at) || sent(d) != null, d => on(d, 'submitted_at', 'submitted_by', 'sent it again') || filed(d)];
+  // A letter whose hearing had begun by then, with nothing done on it since, is an old one and not what was meant (but "Did it go in?" is about just those).
+  const begun = d => { const h = draftHearing(d); return !!h && toT(h.scheduled_at) <= t.at; };
+  const found = (db.drafts?.[b.id] || []).filter(d => d.status !== 'cancelled' && meant(d) && (k === 'check' || got(d) || !begun(d))).map(got);
+  if (found.length && found.every(Boolean)) return found.sort((x, y) => x.at - y.at).at(-1).say;
+  // Its hearing was called off and no other is set: there is nothing left to do, and the nudge stops counting.
+  const ahead = (db.hearings || []).filter(h => h.bill_id === b.id && toT(h.scheduled_at) > t.at);
+  if (k === 'check' || !ahead.length) return '';
+  if (ahead.every(h => h.status === 'cancelled')) return 'The hearing was cancelled';
+  // Nothing left to write: the lead said so, or (no job of this kind being open) every hearing since has begun. Left as a live line it read as something to do now (R-440).
+  const live = ahead.filter(h => h.status !== 'cancelled'), none = k === 'write' ? live.map(h => noTestimony(n, h)) : [];
+  if (none.length && none.every(Boolean)) return said(none.at(-1).who, 'decided: no testimony this time', none.at(-1).at);
+  return live.every(h => toT(h.scheduled_at) <= now()) ? 'The hearing is over' : '';
+}
+// The words nudges had until 26 Dec 2026, by kind: the titles in KIND, and the ones titleOf makes out of names. Messages already sent keep them.
+const NAMED = { approve: /^(please approve my|approve .+) testimony: /, ask: /^ask .+ for a hearing: /, vote: /^ask .+ for a vote: /, no: /^(the chairs?|one chair) said no: / };
+const oldKind = words => Object.keys(KIND).find(k => k !== 'late' && (NAMED[k] ? NAMED[k].test(words) : words.startsWith(`${KIND[k][0].toLowerCase()}${KIND[k].slice(1)}: `)));
+/** what a message nudges about: each bill it names, with the kind of job. [] when it is no nudge. As act.js nudgeSays writes it, or the old way: "@Name the job's title: HB 1, its name. 3 hours left." */
+export const asksIn = t => { const l = nudgeAsks(t.text); if (l.length) return l; const to = /^@\S+ /.exec(t.text), words = to ? t.text.slice(to[0].length) : '', k = to && oldKind(words); return k && words.slice(words.indexOf(': ') + 2).startsWith(`${t.bill}, `) ? [{ bill: t.bill, kind: k }] : []; };
+export const nudgeOf = t => asksIn(t).find(a => a.bill === t.bill)?.kind || '';
+// The line "No testimony this time" and its way back leave on a bill (act.js noneNote): fixed words, the committee and the time, then a reason if one was typed.
+const reasonOf = t => { const m = new RegExp(`^(${NONE}|${AFTER}): .*?(noon|\\d [AP]M)\\.`).exec(t.text); return m && t.text.slice(m[0].length).trim(); };
+/** is this for nobody but whom it names? A nudge (ours, or staff v6's "From Team:"), whose sender is told only that one person gets it; and the button's line with no reason, which nobody wrote. */
+export const namedOnly = t => !!asksIn(t).length || /^(@\S+ )+From (Team|People|Slipping): /.test(t.text) || reasonOf(t) === '';
+/** a message as its line on Next Up says it: without the names when you are one; a nudge without its bill's number, which stands before it, and once its day is over without its times, which say today and tomorrow; the button's line without the committee's code */
+export const lineSays = t => { const why = reasonOf(t); if (why) return `${t.text.startsWith(NONE) ? NONE : AFTER}: ${why}`;
+  const said = t.to.includes(me()) ? t.text.replace(/^(@[^\s,:]+[,:]?\s+)+/, '') : t.text, l = asksIn(t); if (!l.length) return said;
+  const s = l.length === 1 ? said.replace(` ${t.bill}, `, ' ') : said, past = dayOf(t.at) !== 0;
+  return (!past ? s : l.length === 1 ? s.replace(/, (by|until) [^,]+\.$/, '.') : s.replace(/ (by|until) [^,]+?(?=,|\.$)/g, '')).replace(/ (time is up|\d+ (minutes?|days?) left|\d+ hours?( \d+ min)? left)\.$/, ''); };
 export const saidBy = t => `${t.who === me() ? 'You' : t.who}, ${dayOf(t.at) >= -1 ? `${day(t.at)} ${clockTime(t.at)}` : date(t.at)}`;
 export { namedIn };
 

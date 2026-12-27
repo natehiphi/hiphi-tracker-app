@@ -8,6 +8,7 @@ import { suggestIssue } from '../staff6/suggest_issue.js';
 import * as M from './m.js';
 import { KIT as K } from './kit.js';
 import { APP } from './app.js';
+import * as AWAY from './awayui.js';
 import { spaced } from './build.js';
 import { mine, saveMine, saveStore, store } from './keep.js';
 import { ROW } from './build.js';
@@ -107,7 +108,9 @@ function chosen(r) {
 const forget = id => picks.delete(String(id));
 const who = id => M.nameOfId(id);
 // [who, why]: both are saved with the answer, so both are named for what they are (critic, 23 Dec: unlabelled, the issue read as a summary of the bill).
-const leadWords = c => [c.leadId === S.me.id ? 'You' : who(c.leadId), c.leadId === c.owner ? (c.owner === S.me.id ? ', since this is your issue' : ', who has this issue') : c.leadId === c.runs ? (c.runs === S.me.id ? `, since you run ${c.camp.name}` : `, who runs ${c.camp.name}`) : ''];
+// A coalition's short name alone reads as nothing to somebody new (R-440). "General HIPHI" is the general list, not a coalition.
+const coalition = c => /coalition$|^general\b/i.test(c.name) ? c.name : `the ${c.name} coalition`;
+const leadWords = c => [c.leadId === S.me.id ? 'You' : who(c.leadId), c.leadId === c.owner ? (c.owner === S.me.id ? ', since this is your issue' : ', who has this issue') : c.leadId === c.runs ? (c.runs === S.me.id ? `, since you run ${coalition(c.camp)}` : `, who runs ${coalition(c.camp)}`) : ''];
 const pill = (on, attrs, words) => `<button type="button" aria-pressed="${on}" ${attrs}>${words}</button>`;
 const ask = (title, pills, more) => `<div><p class="p-ask">${title}</p><div class="stand" role="group" aria-label="${title}">${pills}</div>${more || ''}</div>`;
 function issueAsk(r, c) {
@@ -116,9 +119,9 @@ function issueAsk(r, c) {
   return ask('Which issue?', `${g ? pill(id === g.id, does('newissue', r.id, g.id), name(g)) : ''}${c.iss && c.iss.id !== c.guess ? pill(true, does('newissue', r.id, c.iss.id), name(c.iss)) : ''}<button type="button" aria-expanded="${!!c.d.others}" ${does('newothers', r.id)}>Another issue</button>${pill(!id, does('newissue', r.id, ''), 'No issue')}`, list);
 }
 function leadAsk(r, c) {
-  const first = c.first, words = c.owner ? (c.owner === S.me.id ? 'You, who have this issue' : `${esc(who(c.owner))}, who has this issue`) : c.runs && c.runs !== S.me.id ? `${esc(who(c.runs))}, who runs ${esc(c.camp.name)}` : 'You';
+  const first = c.first, words = c.owner ? (c.owner === S.me.id ? 'You, who have this issue' : `${esc(who(c.owner))}, who has this issue`) : c.runs && c.runs !== S.me.id ? `${esc(who(c.runs))}, who runs ${esc(coalition(c.camp))}` : 'You';
   return ask('Who leads it?', `${pill(c.leadId === first, does('newwho', r.id), words)}${c.leadId !== first ? pill(true, does('newwho', r.id, who(c.leadId)), c.leadId === S.me.id ? 'You' : esc(who(c.leadId))) : ''}<button type="button" aria-expanded="${!!c.d.people}" ${does('newpeople', r.id)}>Somebody else</button>`,
-    c.d.people ? K.people('newwho', r.id, null, p => { const n = M.working().filter(b => M.isLead(b, p)).length; return n ? K.few(n, 'bill') : 'No bills'; }, p => M.idOf(p) === c.leadId) : '');
+    c.d.people ? K.people('newwho', r.id, null, p => { const gone = AWAY.tileSay(p, true), n = M.working().filter(b => M.isLead(b, p)).length; return gone || (n ? K.few(n, 'bill') : 'No bills'); }, p => M.idOf(p) === c.leadId) : '');
 }
 /** the three questions, in the panel where a new bill is worked on (also a bill added from search) */
 function newAsk(r) {
@@ -128,7 +131,7 @@ function newAsk(r) {
 // The sorting card says what Monitor it would save, and lets both be changed first.
 function guessLine(r) {
   const c = chosen(r), n = c.iss ? c.iss.name : c.d.issue === null && c.guess ? 'None' : 'None yet';
-  return `<div class="p-guess"><p>Issue: <b>${esc(n)}</b><br>Lead: <b>${esc(leadWords(c)[0])}</b>${esc(leadWords(c)[1])}</p><button type="button" class="p-quiet" aria-expanded="${!!c.d.change}" aria-label="Change the issue or who leads it" data-key="guess:${esc(r.id)}" ${does('newchange', r.id)}>Change</button></div>${c.d.change ? `<div class="p-new">${issueAsk(r, c)}${leadAsk(r, c)}</div>` : ''}`;
+  return `<div class="p-guess"><p>${c.iss && c.d.issue === undefined ? 'Likely issue' : 'Issue'}: <b>${esc(n)}</b><br>Lead: <b>${esc(leadWords(c)[0])}</b>${esc(leadWords(c)[1])}</p><button type="button" class="p-quiet" aria-expanded="${!!c.d.change}" aria-label="Change the issue or who leads it" data-key="guess:${esc(r.id)}" ${does('newchange', r.id)}>Change</button></div>${c.d.change ? `<div class="p-new">${issueAsk(r, c)}${leadAsk(r, c)}</div>` : ''}`;
 }
 
 // ---------- the three answers ----------

@@ -38,13 +38,15 @@ function band(j, drawn) {
   // On the real tracker nobody can say here that the words are right again, so it is something to check.
   if (j.wrote !== undefined && (!can.words || !M.DEMO)) return { tone: 'turned', text: `Started when our position was “${M.POSITION[j.wrote]}”. It is now “${M.POSITION[M.bill(j.bill).position]}”. Check that the testimony says so.` };
   if (j.wrote !== undefined) return { tone: 'turned', text: `Written for “${M.POSITION[j.wrote]}”. Our position is now “${M.POSITION[M.bill(j.bill).position]}”.` };
-  if (j.kind === 'write' && j.nodoc) return { tone: 'quiet', text: 'Not started yet.' }; if (j.kind === 'write' && j.ready) return { tone: 'quiet', text: 'Started for you. Not approved yet.' };
+  if (j.kind === 'write' && j.nodoc) return { tone: 'quiet', text: 'Not started yet.' }; if (j.kind === 'write' && j.ready) return { tone: 'quiet', text: `${M.has(j) ? 'Started for you. ' : M.who(j) ? `Started for ${M.who(j)}. ` : 'Started. '}Not approved yet.` };
   if (j.kind === 'fix') return { tone: 'mate', text: j.comment?.by ? `${askerOf(j.comment)} asked for a change.` : 'It was sent back for a change.' };
   if (j.kind === 'approve' && M.has(j)) return { tone: 'quiet', text: `${j.by === M.me() ? 'You' : j.by} ${j.fixed ? 'sent it again' : 'wrote it'}. Waiting for you.` };
   if (j.kind === 'approve') return j.fixed ? { tone: 'mate', text: `${j.by === M.me() ? 'You' : j.by} sent it again. Waiting for ${M.has(j) ? 'you' : M.who(j)}.` } : { tone: 'mate', text: `${j.by === M.me() ? 'You' : j.by} wrote it. Waiting for ${M.has(j) ? 'you' : M.who(j)}.` };
   if (changedSince(j, drawn)) return { tone: 'turned', text: `${sinceSays(j)}${j.kind === 'second' ? ' One more look.' : ''}` };
   if (j.kind === 'second') return { tone: 'leaf', text: `${j.approved || 'The approver'} approved it. One more look.` };
   if (j.kind === 'write') return { tone: 'quiet', text: 'Not approved yet.' };
+  // "Did it go in?" on testimony somebody else had to file: when it was approved and who had it, or nobody can find out (R-440).
+  if (j.hadIt) { const who = M.list(j.hadIt.map(x => x === M.meId() ? 'you' : M.nameOfId(x))), at = j.d?.approved_at; return { tone: 'quiet', text: `${okBy(j) ? `${okBy(j) === M.me() ? 'You' : okBy(j)} approved it${at ? ` ${M.when(M.toT(at))}` : ''}. ` : ''}It was with ${who} to file.` }; }
   return okBy(j) ? { tone: 'leaf', text: `${okBy(j) === M.me() ? 'You' : okBy(j)} approved it.` } : { tone: 'quiet', text: 'Not approved yet.' };
 }
 // The letter, to read. A comment sits right under the paragraph it is about.
@@ -97,7 +99,7 @@ function letter(j) {
   return `<div class="paper"><div class="band ${b.tone}">${b.tone === 'leaf' ? tickOn(24) : ''}<span>${esc(b.text)}</span>${toggle}</div><div class="words" tabindex="0" role="region" aria-label="The testimony"><p class="to">${esc(j.bill)}, ${esc(M.POSITION[j.wrote === undefined ? bill.position : j.wrote]).toLowerCase()}</p>${c && c.para == null ? `<div class="comment${c.mine ? ' mine' : ''}">${c.by ? `<b>${esc(c.by)}</b> ` : ''}${esc(c.text)}</div>` : ''}${text.map((p, i) => `<p${c && c.para === i ? ' class="marked"' : ''}>${esc(p)}</p>${c && c.para === i ? `<div class="comment${c.mine ? ' mine' : ''}">${c.by ? `<b>${esc(c.by)}</b> ` : ''}${esc(c.text)}</div>` : ''}`).join('')}<p class="from">${esc(signs(j))}</p></div></div>`;
 }
 // A person is always the same tile: the name, and under it how much they have. attrs is what a press does.
-const few = (n, one) => `${n || 'No'} ${one}${n === 1 ? '' : 's'}`, jobsOf = p => few(M.mine(p).length, 'job');
+const few = (n, one) => `${n || 'No'} ${one}${n === 1 ? '' : 's'}`, jobsOf = p => few(M.jobCount(p), 'job');
 const person = (p, attrs, sub, on, you) => `<button type="button" class="man${p === M.me() ? ' self' : ''}" ${attrs}${on == null ? '' : ` aria-pressed="${on}"`}><b>${you && p === M.me() ? 'You' : esc(p)}</b><span>${sub || jobsOf(p)}</span></button>`;
 // Names to choose from, in place. verb is run with (a, name); sub says what stands under a name.
 const people = (verb, a, skip, sub, on) => `<div class="names" role="group" aria-label="Choose a person">${M.people().filter(p => p !== skip).map(p => person(p, does(verb, a, p), sub && sub(p), on && on(p), true)).join('')}</div>`;
