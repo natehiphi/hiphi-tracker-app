@@ -162,7 +162,7 @@ def steps(p):
     ok('Nothing is sent.' in b.text('.pls-invite'), 'steps: the question says that nothing is sent', b.text('.pls-invite')); b.fill(other='A sample picnic'); b.save(); ok(b.by('Lani Example')['invited_to'] == 'A sample picnic', 'steps: in their own words')
     b.card('Keoni').locator('[data-do=signnot]').click(); pg.wait_for_timeout(350); r = b.by('Keoni Madeup'); ok((r['invited_on'], r['invited_to'], r['welcomed_on']) == ('', '', '2026-03-01') and 'Keoni Madeup' in b.under('Invite next') and 'Keoni is back under Invite next' in b.text('#undo'), 'steps: did not come this time, to be asked again', [r, b.text('#undo')]); b.undo(); ok(b.by('Keoni Madeup')['invited_to'] == 'A sample potluck', 'steps: and Undo')
     b.step('Keoni'); ok(b.by('Keoni Madeup')['came_on'] == '2026-03-16' and b.under('Came') == ['Keoni Madeup', 'Noe Pretend'], 'steps: came, newest sign-up first', b.under('Came'))
-    ok(not b.card('Keoni').locator('[data-do=signstep]').count(), 'steps: nothing after came'); b.undo(); ok(b.by('Keoni Madeup')['came_on'] == '', 'steps: Undo')
+    x = b.card('Keoni').locator('[data-do=signstep]'); ok(x.all_inner_texts() == ['Invite again'] and 'main' not in x.get_attribute('class').split(), 'steps: after came only Invite again, and it does not push', x.all_inner_texts()); b.undo(); ok(b.by('Keoni Madeup')['came_on'] == '', 'steps: Undo')
     b.step('Lani Example'); c = b.card('Lani Example').inner_text(); ok('Came to A sample picnic' in c and 'Invited to' not in c, 'steps: and the card says to what', c); b.done('steps')
 
 @test
@@ -535,6 +535,101 @@ def pressed_twice(p):
         pg.wait_for_timeout(1300); b.act('signadd'); x = pg.locator('#v-plan .pls-form input[data-k=call]'); w = pg.locator('#v-plan .pls-form .pls-tick:has(input[data-k=call]) span'); w.click(); ok(x.is_checked(), f'{tag}: a box is ticked by its words'); w.click(); ok(not x.is_checked(), f'{tag}: and the same press again takes it off')
     b.done('pressed twice')
 
+def two_events(b, size, bo, clock='2026-03-16'):
+    """Bo alone on the list, and two events of their own in April: Talk with my street on the 11th and Planning evening on the 25th. clock: the day it is looked at"""
+    b.fresh(size, people=False); b.pg.evaluate(f"""async ([X, C, bo]) => {{ {KEEP} for (const [i, [id, t, on]] of [[X, 'Talk with my street', '2026-04-11'], [C, 'Planning evening', '2026-04-25']].entries()) {{ const pick = `aaaaaaaa-0000-4000-8000-00000000004${{i}}`;
+        await k.plans.save({{ id: pick, month: '2026-04-01', idea_id: null, own_title: t, own_stage: 'g', own_builds: 'leaders', removed_at: null }}, {{ amount: '' }}); await k.dates.save({{ id, pick_id: pick, removed_at: null }}, {{ on, from: '', to: '', place: '' }}); }}
+      const l = await k.signups.read('2026-03-16'); for (const r of l.slice(1)) await k.signups.save(r, {{ removed_at: '2026-03-16T10:00:00Z' }}); await k.signups.save(l[0], {{ name: 'Bo Sample', welcomed_on: '2026-03-12', invited_on: '2026-03-12', invited_id: X, invited_day: '2026-04-11', knows_off: false, invited_to: 'Talk with my street, Sat, April 11', came_on: '', missed_on: '', ...bo }}); }}""", [X, C, bo]); b.reload(False)
+    b.clock = clock; at_day(b)
+X, C = 'aaaaaaaa-0000-4000-8000-000000000051', 'aaaaaaaa-0000-4000-8000-000000000052'; STREET, EVENING = 'Talk with my street, Sat, April 11', 'Planning evening, Sat, April 25'
+def at_day(b, to=None):
+    # from the day the page has now, whichever that is: opened again it goes on from the day it had, and not from March 16
+    b.clock = to or b.clock; b.pg.evaluate("async to => { const t = await import('./nextup/time.js'); window.__real ||= Date.now.bind(Date); window.__days = (window.__days || 0) + Math.round((Date.parse(to) - Date.parse(t.ymd(t.now()))) / 864e5); Date.now = () => window.__real() + window.__days * 864e5; }", b.clock); [(b.pg.evaluate(f"window.__nextup.APP.verbs.planview('{v}')"), b.pg.wait_for_timeout(300)) for v in ('list', 'people')]
+def anew(b, to=None): b.reload(False); at_day(b, to)      # opened again, on the day it was or on a later one: the message with Undo is gone
+def bo_card(b): return ' '.join(b.card('Bo').inner_text().split())
+def bo_form(b): b.card('Bo').locator('.pls-name').click(); b.pg.wait_for_timeout(350); return b.text('.pls-form')
+def move(b, id, **c): b.pg.evaluate(f"async ([id, c]) => {{ {KEEP} const d = (await k.dates.read()).find(d => d.id === id); await k.dates.save(d, c); }}", [id, c]); anew(b)
+def front_page(b): b.pg.evaluate("window.__nextup.APP.go('next-up')"); b.pg.wait_for_timeout(400); f = ' '.join(b.pg.inner_text('#v-next-up').split()); b.pg.evaluate("window.__nextup.APP.go('plan')"); b.pg.wait_for_timeout(300); at_day(b); return f
+def line(b, words): return b.pg.locator('#v-plan .pls-form .pls-day', has_text=words)
+def clear(b, words): line(b, words).get_by_role('button').click(); b.pg.wait_for_timeout(200)
+
+@test
+def invite_again(p):
+    """somebody who came can be invited again (Nate, 27 December: "Yes, build it"; the only way was to erase that they came). What they came to stays on the card whatever happens, each step can be taken back by itself, and the front page does not push it"""
+    invited_again(p, PHONE)
+
+@test
+def invite_again_wide(p):
+    """the same on a laptop"""
+    invited_again(p, WIDE)
+
+def invited_again(p, *sizes):
+    b = B(p); CAME = dict(came_on='2026-04-11'); HAD, NEW = f'Came to {STREET}', f'Invited to {EVENING}'; again = '#v-plan [data-do=signstep][data-b=invited_on]'; heads = lambda: [h for h in GROUPS if 'Bo Sample' in b.under(h)]; row = lambda: {k: v for k, v in b.by('Bo Sample').items() if v}      # an empty field and none are the same
+    def invite(to=EVENING): b.pg.locator(again).click(); b.pg.wait_for_timeout(350); b.fill(to=to); b.save()
+    for size in sizes:
+        tag = f'invite again {size[0]}'; two_events(b, size, CAME, '2026-04-11'); was, c0 = row(), bo_card(b); btn = b.pg.locator(again); ok(heads() == ['Came'] and btn.inner_text() == 'Invite again' and btn.get_attribute('aria-label') == 'Invite again: Bo Sample', f'{tag}: whoever came has the button', [heads(), c0]); b.shot(f'came-{size[0]}')
+        # the last one anybody was asked to is offered to the next, and never what this person came to: on its own day it is still among the choices
+        b.pg.locator(again).click(); b.pg.wait_for_timeout(350); o = b.pg.locator('#pls-to option').all_inner_texts(); ok(b.pg.input_value('#pls-to') == '' and STREET in o and EVENING in o, f'{tag}: the same choices, and nothing chosen for them', o); b.fill(to=STREET); b.act('signcancel'); ok(row() == was, f'{tag}: Cancel changes nothing', row())
+        b.act('signadd'); b.fill(name='Ivy Sample', phone='8085550188', call=True); b.save(); b.card('Ivy').locator('[data-do=signstep]').click(); b.pg.wait_for_timeout(300); b.card('Ivy').locator('[data-do=signstep]').click(); b.pg.wait_for_timeout(300); b.fill(to=STREET); b.save()
+        b.pg.locator('#v-plan .pls-g[aria-label=Came] [data-do=signstep]').click(); b.pg.wait_for_timeout(350); ok(b.pg.input_value('#pls-to') == '', f'{tag}: somebody else was just asked to what they came to: still nothing chosen', b.pg.input_value('#pls-to')); b.act('signcancel')
+        i = b.by('Ivy Sample')['id']; b.open_card(i); b.act('signremove')
+        # invited again
+        two_events(b, size, CAME, '2026-04-12'); was, c0 = row(), bo_card(b); invite(); c = bo_card(b); ok(HAD in c and NEW in c and heads() == ['See if they came'] and b.pg.locator('#v-plan .pls-did').inner_text().split('\n')[-1] == 'Invited. Now under See if they came.', f'{tag}: invited, with what they came to still there', [heads(), c]); b.shot(f'again-{size[0]}')
+        b.undo(); ok(row() == was and bo_card(b) == c0 and heads() == ['Came'], f'{tag}: Undo: all as it was', [row(), was])
+        invite(); mid = row(); anew(b); ok(row() == mid and HAD in bo_card(b) and NEW in bo_card(b), f'{tag}: after a reload both are there')
+        f = front_page(b); ok('Bo' not in f, f'{tag}: before the day the front page asks nothing of them', f[:300])
+        # whatever becomes of the first event, they were there
+        for what, ch in (('moved', dict(on='2026-04-18')), ('off', dict(removed_at='2026-04-12T10:00:00Z')), ('on again', dict(removed_at=None, on='2026-04-30'))): move(b, X, **ch); c = bo_card(b); ok(f'{HAD} {NEW}' in c and 'know' not in c, f'{tag}: the first event {what}: not a word changes', c)
+        two_events(b, size, CAME); invite()      # in March the plan opens on April by itself
+        for what, act in (('its idea taken out', lambda: b.pg.locator('#v-plan .pl-list .pl-row', has_text='Talk with my street').locator('.pl-pick').click()), ('the month cleared', lambda: b.press('#v-plan [data-do=planclear]', 500))): b.pg.evaluate("window.__nextup.APP.verbs.planview('list')"); b.pg.wait_for_timeout(300); act(); b.pg.wait_for_timeout(400); at_day(b); ok(HAD in bo_card(b), f'{tag}: {what}: it stays', bo_card(b))
+        # each step taken back by its own Clear, a day later
+        two_events(b, size, CAME, '2026-04-12'); was, c0 = row(), bo_card(b); invite(); anew(b, '2026-04-13'); t = bo_form(b); ok(HAD in t and b.pg.locator('#v-plan .pls-day').count() == 3, f'{tag}: the form has a line for each', t[-330:]); b.shot(f'again-form-{size[0]}'); clear(b, 'Invited'); b.save(); ok(row() == was and bo_card(b) == c0 and heads() == ['Came'], f'{tag}: the new invitation cleared: only that is gone', [row(), was])
+        invite(); anew(b, '2026-04-26'); f = front_page(b); ok('Did Bo come?' in f, f'{tag}: when it is over: did they come?', f[:300]); mid = row(); b.card('Bo').locator('[data-b=came_on]').click(); b.pg.wait_for_timeout(350); c = bo_card(b); ok(f'{HAD} Came to {EVENING}' in c and heads() == ['Came'] and 'Invite again' in c and b.by('Bo Sample')['came_on'] == '2026-04-25', f'{tag}: they came again: both on the card', c); f = front_page(b); ok('Bo' not in f, f'{tag}: and the front page does not put them forward', f[:300])
+        anew(b, '2026-04-27'); both = row(); bo_form(b); line(b, 'Came').last.get_by_role('button').click(); b.save(); ok(row() == mid and heads() == ['See if they came'], f'{tag}: the newer Came cleared: only that one', [row(), mid]); b.card('Bo').locator('[data-b=came_on]').click(); b.pg.wait_for_timeout(350); anew(b); ok(row() == both, f'{tag}: and marked again')
+        bo_form(b); clear(b, HAD); b.act('signcancel'); ok(HAD in bo_card(b), f'{tag}: Cancel keeps it'); bo_form(b); clear(b, HAD); b.save(); c = bo_card(b); ok(HAD not in c and f'Came to {EVENING}' in c and heads() == ['Came'], f'{tag}: the first line goes by its own Clear, and nothing else does', c)
+        bo_form(b); clear(b, 'Invited'); b.save(); c = bo_card(b); ok(f'Came to {EVENING}' in c and heads() == ['Came'], f'{tag}: the day of the invitation cleared: they came all the same', c); bo_form(b); clear(b, 'Came'); b.save(); c = bo_card(b); ok(EVENING not in c and heads() == ['Invite next'], f'{tag}: and Came cleared too: nothing is left of it', c)
+        # a third time, and a no that speaks of the new event only
+        two_events(b, size, dict(CAME, missed_on='2026-03-10', missed_id='', missed_to='An old no, Sat, March 14', missed_early=True), '2026-04-12'); ok('An old no' not in bo_card(b), f'{tag}: a no from before they came is not on the card'); was = row(); invite(); c = bo_card(b); ok('An old no' not in c, f'{tag}: and does not come back with a new invitation', c); before = c
+        b.act('signnot'); c = bo_card(b); ok(f'{HAD} Invited to {EVENING}: not this time' in c and heads() == ['Came'] and 'Invite again' in c and b.pg.locator('#undo').inner_text().startswith('Bo is back under Came'), f'{tag}: Not this time: back under Came, and the no is about the new one', [c, b.pg.locator('#undo').inner_text()]); b.shot(f'again-no-{size[0]}'); f = front_page(b); ok('Bo' not in f, f'{tag}: a no does not bring them to the front page', f[:300])
+        anew(b, '2026-04-13'); bo_form(b); clear(b, 'Not this time'); b.save(); ok(bo_card(b) == before, f'{tag}: the no cleared: invited as before', [bo_card(b), before]); bo_form(b); clear(b, 'Invited'); b.save(); ok(row() == was, f'{tag}: and the invitation cleared: as it was before it', [row(), was])
+        invite(); anew(b, '2026-04-26'); b.act('signnot'); c = bo_card(b); ok(f'{HAD} Invited to {EVENING}, didn’t come' in c and 'They did come' in c, f'{tag}: they did not come: the first line stays', c); b.act('signdid'); c = bo_card(b); ok(f'{HAD} Came to {EVENING}' in c, f'{tag}: and came after all: both', c)
+        # called off, and told: under Came again
+        two_events(b, size, CAME, '2026-04-12'); invite(); move(b, C, removed_at='2026-04-12T10:00:00Z'); c = bo_card(b); ok(f'{HAD} Invited to {EVENING} It is off your calendar. Let Bo know' in c, f'{tag}: the new one is off: they have to hear it', c); b.act('signheard'); c = bo_card(b); ok(f'{HAD} Invited to {EVENING}, which was called off.' in c and heads() == ['Came'] and 'Invite again' in c, f'{tag}: told: under Came again', [heads(), c])
+        b.pg.locator(again).click(); b.pg.wait_for_timeout(350); b.fill(to='*', other='A walk on the beach'); b.save(); c = bo_card(b); ok(f'{HAD} Invited to A walk on the beach' in c and len(b.by('Bo Sample')['came_before']) == 1, f'{tag}: and to something in their own words: the first line is there once', c)
+        # a card from before this day has no such list at all
+        two_events(b, size, CAME, '2026-04-12'); b.pg.evaluate("() => { for (const x of Object.keys(sessionStorage)) { try { const s = JSON.parse(sessionStorage[x]); if (!s.signups) continue; for (const l of Object.values(s.signups)) l.forEach(r => ['came_before', 'no_on', 'no_was', 'told_on', 'told_was'].forEach(f => delete r[f])); sessionStorage[x] = JSON.stringify(s); } catch { } } }"); anew(b); ok(HAD in bo_card(b) and 'came_before' not in b.by('Bo Sample'), f'{tag}: an older card: they came', bo_card(b)); invite(); c = bo_card(b); ok(f'{HAD} {NEW}' in c, f'{tag}: and it keeps its record', c)
+    b.done('invite again')
+
+@test
+def no_by_mistake(p):
+    """"Not this time" pressed for the wrong person on an event still ahead, and seen a day later: the no stayed on the card for good once the event had moved (testers, 26 December). The form has a line for it, and its Clear puts the invitation back as it was"""
+    b = B(p); heads = lambda: [h for h in GROUPS if 'Bo Sample' in b.under(h)]; NO = f'Not this time: {STREET}'; row = lambda: b.by('Bo Sample'); INV = ('invited_on', 'invited_day', 'knows_off', 'invited_to', 'told_on', 'told_was')
+    for size in (PHONE, WIDE):
+        tag = f'no by mistake {size[0]}'; two_events(b, size, {}); before, had = bo_card(b), {k: row().get(k) or None for k in INV}; ok('Not this time:' not in bo_form(b), f'{tag}: no line for it before'); b.act('signcancel'); b.act('signnot'); anew(b, '2026-03-17'); after = bo_card(b); ok(f'Invited to {STREET}: not this time' in after and heads() == ['Invite next'], f'{tag}: pressed', after)
+        t = bo_form(b); ok(NO in t and line(b, NO).locator('input').input_value() == '2026-03-16', f'{tag}: the form names it, with the day it was pressed', t[-260:]); b.shot(f'no-form-{size[0]}'); clear(b, NO); b.act('signcancel'); ok(bo_card(b) == after, f'{tag}: Cancel leaves it'); bo_form(b); b.fill(note='Brings a friend'); b.save(); ok(bo_card(b) == after, f'{tag}: so does a note', bo_card(b))
+        bo_form(b); clear(b, NO); b.save(); ok(bo_card(b) == before and heads() == ['See if they came'] and {k: row().get(k) or None for k in INV} == had and not row()['missed_on'], f'{tag}: cleared: invited as before', [bo_card(b), row()]); anew(b); ok(bo_card(b) == before and 'Not this time:' not in bo_form(b), f'{tag}: after a reload too, and the line is gone'); b.act('signcancel')
+        b.act('signnot'); move(b, X, on='2026-04-18'); bo_form(b); clear(b, NO); b.save(); c = bo_card(b); ok('Invited to Talk with my street, Sat, April 18. Bo was told Sat, April 11. The day has changed. Let Bo know' in c and 'not this time' not in c, f'{tag}: the event has moved since: the no is gone, and they have to hear it', c)
+        two_events(b, size, {}); b.act('signnot'); move(b, X, removed_at='2026-03-16T10:00:00Z'); bo_form(b); clear(b, NO); b.save(); c = bo_card(b); ok(f'Invited to {STREET} It is off your calendar. Let Bo know' in c, f'{tag}: called off since: they have to hear that', c)
+        two_events(b, size, {}); b.act('signnot'); b.step('Bo'); b.fill(to=EVENING); b.save(); c = bo_card(b); ok(f'Invited to {EVENING}' in c and f'{STREET}: not this time' in c, f'{tag}: a no, and invited to something else', c); had = row()['invited_id']; anew(b); bo_form(b); clear(b, NO); b.save(); c = bo_card(b); ok(f'Invited to {EVENING}' in c and 'not this time' not in c and row()['invited_id'] == had and heads() == ['See if they came'], f'{tag}: cleared: only the no goes', c)
+        two_events(b, size, dict(knows_off=False, told_on='2026-03-15', told_was=dict(invited_day='2026-04-04', knows_off=False, invited_to='Talk with my street, Sat, April 4'))); had = {k: row().get(k) for k in INV}; b.act('signnot'); anew(b); bo_form(b); clear(b, NO); b.save(); ok({k: row().get(k) for k in INV} == had and 'Told of the change' in bo_form(b), f'{tag}: what they had been told comes back with it', row())
+    b.done('no by mistake')
+
+@test
+def typed_since(p):
+    """a name opened, a word typed, and Save where the name had stood, all within a moment: Save did nothing (26 December). Whoever has typed has seen the page. With nothing typed the second press of a double press still finds nothing to press"""
+    b = B(p)
+    for size in (PHONE, WIDE):
+        for typed_ in (True, False):
+            two_events(b, size, {}); pg = b.pg; pg.add_style_tag(content='#v-plan .pls{padding-bottom:1400px}'); pg.wait_for_timeout(1300); pg.evaluate("window.__at = []; addEventListener('pointerdown', e => __at.push(e.timeStamp), true)"); q = b.card('Bo').locator('.pls-name').bounding_box(); x, y = q['x'] + 20, q['y'] + q['height'] / 2
+            pg.mouse.click(x, y); pg.wait_for_selector('#pls-name');
+            if typed_: pg.evaluate("document.querySelector('#pls-name').focus({ preventScroll: true })"); pg.keyboard.press('End'); pg.keyboard.type('x')
+            pg.evaluate("""y => { const e = [...document.querySelectorAll('#v-plan .pls-form [data-do=signsave]')].find(e => e.getClientRects().length), at = () => { const r = e.getBoundingClientRect(); return r.y + r.height / 2; }; for (let q = e.parentElement; q; q = q.parentElement) if (Math.abs(at() - y) > 2) q.scrollBy({ top: at() - y, behavior: 'instant' }); if (Math.abs(at() - y) > 2) scrollBy({ top: at() - y, behavior: 'instant' }); }""", y)      # typing brings its own box into sight, so this comes after it
+            r = pg.locator('#v-plan .pls-form [data-do=signsave]:not([data-a])').bounding_box(); near = abs(r['y'] + r['height'] / 2 - y) < 30 and abs(max(x, r['x'] + 6) - x) < 30; pg.mouse.click(max(x, r['x'] + 6), r['y'] + r['height'] / 2); pg.wait_for_timeout(500); t = pg.evaluate('__at'); quick = t[-1] - t[0] < 1150
+            ok(near, f'typed since {size[0]}: Save stands where the name was', [r, x, y])
+            if typed_: ok(not b.form() and any('x' in r['name'] for r in b.rows()), f'typed since {size[0]}: Save saves, {t[-1] - t[0]:.0f} ms after the name was opened', b.form())
+            elif quick: ok(b.form() == 1, f'typed since {size[0]}: with nothing typed the press is still held', b.form())
+    b.done('typed since')
+
 @test
 def told_by_mistake(p):
     """"They know now" pressed for somebody who was not told, and seen only when the message with Undo is gone: nothing ever asked again (two testers of 26 December). The form says it was pressed, and its Clear puts back what they had heard"""
@@ -743,16 +838,18 @@ CHANGED = {
 }
 OFF = ('off', 'out', 'clear')
 SAY = {'2026-04-04': 'Sat, April 4', '2026-04-11': 'Sat, April 11', '2026-04-18': 'Sat, April 18', '2026-04-25': 'Sat, April 25', '2026-05-09': 'Sat, May 9'}
-def against(row, seen, who, r, front):
+def against(row, seen, who, r, front, before=False):
     """what is wrong on one card, against the rules of the table. seen: the day it is looked at.
     Ann: nobody told her. Ben: "They know now", after everything. Dan: "They know now" when it was off, and nobody told him what came later. Cal: said no before"""
     steps, now, on, heard = (*row, HEARD)[:4]; has = lambda b: b in r['buttons']; bad = []; over = lambda d: d < seen
-    said, next_, came, tells = r['card'], r['under'] == 'Invite next', has('They came'), has('They know now'); asks = any(who in s and 'come?' in s for s in front); day = on or HEARD
+    said, next_, came, tells = r['card'], r['under'] == ('Came' if before else 'Invite next'), has('They came'), has('They know now'); asks = any(who in s and 'come?' in s for s in front); day = on or HEARD
     def want(is_, should, what): bad.extend([] if bool(is_) == bool(should) else [f'{what}: {"there" if is_ else "not there"}'])
     # one question for every card and every day: can one see who was never told of the last change? While it is in time by the reminder, and after it by a sentence (a tester of 26 December: once a called-off day was over, two cards read the same, and only one of the two had been told)
     untold = who == 'Ann' and now != 'as it was' and (now == 'off' or day != HEARD) or who == 'Dan' and now != 'off'; said_so = f'{who} was not marked as told.' in said or f'{who} was told {SAY[HEARD]}.' in said
     want(tells or said_so, untold, 'that nobody told them of the last change'); want(tells and 'not marked as told' in said, False, 'the reminder and "not marked as told" at once')
     want(any(who in s and ' know' in s for s in front), tells, 'the front page has to name them if the card does, and only then: named')
+    if before:      # invited again after they came to something: that line stays whatever happens, they stand under Came when the new invitation has come to nothing, and the front page never puts them forward
+        want('Came to A made-up fair, Sat, March 7' in said, True, 'what they came to before'); want(has('Invite again'), next_, '"Invite again" under Came, and only there'); want(any(who in s and 'ready to be asked' in s for s in front), False, 'the front page names them as somebody to invite next')
     if who == 'Cal':
         want(tells, False, 'a reminder for somebody who said no'); want(next_ and f'{SAY[HEARD]}: not this time' in said, True, 'the no as it was said'); want(has('They did come'), now != 'off' and over(day), '"They did come"'); want(f'It took place on {SAY[day]}.' in said, now != 'off' and over(day) and day != HEARD, 'the day it took place, before "They did come"'); return bad
     if now == 'off':      # the invitation has come to an end: nobody asks after it, there is nothing left to say no to, and it speaks of the day they had last heard of
@@ -779,14 +876,24 @@ def who_has_to_hear_too(p):
     """the other half of the table, and what is told, undone or left open after it"""
     table(p, 1)
 
-def table(p, half):
+@test
+def who_has_to_hear_again(p):
+    """the same table for four people who came to something before and were invited again (Nate, 27 December): everything goes for the new invitation as for anybody, and what they came to stays on the card"""
+    table(p, 0, True)
+
+@test
+def who_has_to_hear_again_too(p):
+    """and the other half of it"""
+    table(p, 1, True)
+
+def table(p, half, before=False):
     b = B(p); PICK, D1 = 'aaaaaaaa-0000-4000-8000-000000000001', 'aaaaaaaa-0000-4000-8000-000000000002'; WHO = ('Ann', 'Ben', 'Dan', 'Cal'); add = '#v-plan .pl-list [data-do=plandate]:not([data-b])'; lines = '#v-plan .pl-list .pld-lines [data-do=plandate]'
     view = lambda v: (b.pg.evaluate(f"window.__nextup.APP.verbs.planview('{v}')"), b.pg.wait_for_timeout(250)); mine = lambda: b.pg.locator('#v-plan .pl-list .pl-row', has_text='Talk with my street').locator('.pl-pick')
     def begin(size):
-        pg = b.fresh(size, people=False); pg.evaluate(f"""async ([pick, d1]) => {{ {KEEP} await k.plans.save({{ id: pick, month: '2026-04-01', idea_id: null, own_title: 'Talk with my street', own_stage: 'g', own_builds: 'leaders', removed_at: null }}, {{ amount: '' }});
+        pg = b.fresh(size, people=False); pg.evaluate(f"""async ([pick, d1, before]) => {{ {KEEP} await k.plans.save({{ id: pick, month: '2026-04-01', idea_id: null, own_title: 'Talk with my street', own_stage: 'g', own_builds: 'leaders', removed_at: null }}, {{ amount: '' }});
           await k.dates.save({{ id: d1, pick_id: pick, removed_at: null }}, {{ on: '{HEARD}', from: '', to: '', place: '' }}); for (const r of await k.signups.read('2026-03-16')) await k.signups.save(r, {{ removed_at: '2026-03-16T10:00:00Z' }});
           for (const [i, n] of ['Ann', 'Ben', 'Dan', 'Cal'].entries()) {{ const no = n === 'Cal', to = 'Talk with my street, Sat, April 11'; await k.signups.save({{ id: `aaaaaaaa-0000-4000-8000-00000000001${{i}}`, removed_at: null }}, {{ name: `${{n}} Sample`, phone: `+1808555010${{i}}`, email: '', zip: '', met: '', signed_on: '2026-03-10', ok_call: true, ok_text: true, ok_email: false, welcomed_on: '2026-03-11', came_on: '', note: '',
-            invited_on: no ? '' : '2026-03-12', invited_id: no ? '' : d1, invited_day: no ? '' : '{HEARD}', knows_off: false, invited_to: no ? '' : to, missed_on: no ? '2026-03-12' : '', missed_id: no ? d1 : '', missed_to: no ? to : '', missed_early: no }}); }} }}""", [PICK, D1]); b.reload(False)
+            invited_on: no ? '' : '2026-03-12', invited_id: no ? '' : d1, invited_day: no ? '' : '{HEARD}', knows_off: false, invited_to: no ? '' : to, missed_on: no ? '2026-03-12' : '', missed_id: no ? d1 : '', missed_to: no ? to : '', missed_early: no, came_before: before ? [{{ id: `x${{i}}`, came_on: '2026-03-07', invited_on: '2026-03-01', invited_id: '', invited_day: '', knows_off: false, invited_to: 'A made-up fair, Sat, March 7' }}] : [] }}); }} }}""", [PICK, D1, before]); b.reload(False)
     def do(step):
         k, _, on = step.partition(' '); pg = b.pg
         if k == 'tell': [knows(w) for w in ('Ann', 'Ben', 'Dan')]; return
@@ -821,7 +928,7 @@ def table(p, half):
         told = knows('Ben'); first = seen(told); b.reload(False); again = seen(told); ok(first == again, f'who has to hear: {what}: the same when the page is opened anew', [first, again])
         for day in sorted({'2026-03-16', after(HEARD), *([after(on)] if on else [])}):
             later(day); cards, front = seen(told)
-            for w in [w for w in WHO if w != 'Dan' or off is not None]: bad = against(row, day, w, cards[w], front); ok(not bad, f'who has to hear: {what}, seen {day}, {w}', [*bad, cards[w]['under'], cards[w]['card'], cards[w]['buttons']])
+            for w in [w for w in WHO if w != 'Dan' or off is not None]: bad = against(row, day, w, cards[w], front, before); ok(not bad, f'who has to hear{" again" if before else ""}: {what}, seen {day}, {w}', [*bad, cards[w]['under'], cards[w]['card'], cards[w]['buttons']])
         # after a new day: whoever came after all is written down with the day it really was
         if what == 'off, then a new day':
             view('people'); came = {}
@@ -830,7 +937,7 @@ def table(p, half):
                 if x.count(): x.click(); b.pg.wait_for_timeout(350)
                 came[w] = b.by(f'{w} Sample')['came_on']
             ok(set(came.values()) == {on}, f'who has to hear: {what}: they came, on that day', came)
-    if not half: return b.done('who has to hear')
+    if not half or before: return b.done('who has to hear')
     # told that it is off, and then of the new day: they are invited to that one like anybody else
     begin(WIDE); do('off'); knows('Dan'); do('add 2026-04-18'); there = knows('Dan'); view('people'); c = ' '.join(b.card('Dan').inner_text().split()); ok(there and 'Dan Sample' in b.under('See if they came') and 'April 18' in c and 'know' not in c, 'who has to hear: told "off", then told the new day: invited to it', [there, c])
     # something else has been saved since: the step back that is still offered at the foot of the page belongs to that, or is gone. It brought the old day back beside the new one

@@ -349,9 +349,10 @@ document.addEventListener('keydown', ev => { if (ev.key === 'Escape' && !ev.isCo
 // ---------- a press that comes twice ----------
 // Many people press twice, some of them slowly. Save on a date closes its form, the ideas below slide up, and the second press picked one that nobody had chosen; nothing said so, and it stood on the printout
 // (a tester, 25 December). So for a moment after a press, the same spot takes no press for a control that has only just come to lie there. Another spot, the same button again (one that switches on and off after half a second), whatever lay
-// there before, and the keyboard (detail 0) work at once. The page's own guard (app.js, PRESS) is for what somebody else changed, and leaves out what the person did.
+// there before, the keyboard (detail 0), and whoever has typed since work at once. The page's own guard (app.js, PRESS) is for what somebody else changed, and leaves out what the person did.
 // did: the last press, when, where and on what, and near: which controls could be pressed around it before the page changed
-let did = null; const HOLD = 1200, TWICE = 500, SPOT = 40, STEP = 8, CONTROL = '[data-do],a[href],button,label,input[type=checkbox]';
+let did = null; document.addEventListener('input', ev => { if (ev.target.type !== 'checkbox') did = null; }, true);      // a name opened, a word typed, and Save on the same spot: it did nothing (a tester's robot, 26 December). A tick is a press, and no typing
+const HOLD = 1200, TWICE = 500, SPOT = 40, STEP = 8, CONTROL = '[data-do],a[href],button,label,input[type=checkbox]';
 const controlAt = e => { const c = e?.closest?.(CONTROL); return c && (c.closest('label')?.control || c); }, called = c => c.dataset.do ? `${c.dataset.do}|${c.dataset.a || ''}|${c.dataset.b || ''}` : c.id || c.getAttribute('href') || c.dataset.box || c.textContent;
 const around = (x, y) => { const l = []; for (let a = -SPOT; a <= SPOT; a += STEP) for (let b = -SPOT; b <= SPOT; b += STEP) { const c = controlAt(document.elementFromPoint(x + a, y + b)); if (c) l.push([x + a, y + b, called(c)]); } return l; };
 addEventListener('click', ev => {
