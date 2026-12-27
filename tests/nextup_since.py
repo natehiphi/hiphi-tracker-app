@@ -8,11 +8,14 @@ res = []
 def ok(c, what, more=''):
     res.append(bool(c)); print('  ok  ' if c else '  FAIL', what, '' if c else more, flush=True)
 READY = "document.documentElement.dataset.ready === '1'"
+# On a slow machine the new bills to sort arrive after the page is up and push the lines beside the work to another place; for 1.2 seconds a press on a button that
+# has just come there is refused, on purpose. A person looks first: so does this, or the panel never opens and the test waits for it (three GitHub runs in six, R-440).
+STILL = "() => { const r = [...document.querySelectorAll('#v-next-up .nx-since, #v-next-up .foot, #v-next-up .foot button, #v-next-up .sn button')].map(e => { const b = e.getBoundingClientRect(); return [Math.round(b.left), Math.round(b.top)]; }).join(), w = window.__still ||= { r: null, t: 0 }; if (r !== w.r) { w.r = r; w.t = performance.now(); } return performance.now() - w.t > 1500; }"
 
 def page(br, who, size, errs, url=None):
     w, h = size; c = br.new_context(viewport={'width': w, 'height': h}, has_touch=w < 1000, is_mobile=w < 1000); pg = c.new_page()
     pg.on('pageerror', lambda e: errs.append(str(e))); pg.on('console', lambda m: errs.append(m.text) if m.type == 'error' else None)
-    pg.goto(url or f'{BASE}/nextup.html?demo=1&as={who}'); pg.wait_for_function(READY, timeout=60000); pg.wait_for_timeout(1500); return pg
+    pg.goto(url or f'{BASE}/nextup.html?demo=1&as={who}'); pg.wait_for_function(READY, timeout=60000); pg.wait_for_timeout(1500); pg.wait_for_function(STILL, timeout=60000, polling=100); return pg
 
 with sync_playwright() as p:
     br = p.chromium.launch(); errs = []
