@@ -10,7 +10,7 @@ Every request to https://eivzjbnygscguqqiiuvh.supabase.co is answered here; ever
 is aborted, so nothing reaches a real database. Rows come from demo/snapshot.json (the practice snapshot) at run time.
 Writes are recorded in rec.writes AND applied to the in-memory rows, so a later read sees them.
 """
-import json, re, uuid, base64, time, pathlib, urllib.parse
+import json, os, re, uuid, base64, time, pathlib, tempfile, urllib.parse, urllib.request
 
 PROJECT = 'eivzjbnygscguqqiiuvh'
 HOST = f'https://{PROJECT}.supabase.co'
@@ -324,6 +324,25 @@ class Fake:
         return send(404, {'message': 'fake_supa: unsupported method'})
 
 
+# The library that signs in comes from another site, which does not always answer a GitHub machine (27 Dec 2026): the page has no bills then, and every check after it fails with words about something else.
+# So the parts nextup.html names are asked for once a machine, with patience, and every page gets that copy. A version never changes, so the copy never goes stale.
+CDN, KEPT, LIB, MISSING = 'https://cdn.jsdelivr.net/npm/', pathlib.Path(tempfile.gettempdir()) / 'hiphi-sign-in-library', {}, set()
+def library():
+    for part in re.findall(r"'((?:@supabase/)?[a-z-]+@[\d.]+)'", (ROOT / 'nextup.html').read_text(encoding='utf8')):
+        url, file = f'{CDN}{part}/+esm', KEPT / re.sub(r'[^\w.@-]', '_', part)
+        if url in LIB or url in MISSING: continue
+        if file.exists(): LIB[url] = file.read_bytes(); continue
+        for wait in (2, 5, 10, 20, 40, 0):
+            try:
+                body = urllib.request.urlopen(urllib.request.Request(url, headers={'User-Agent': 'Mozilla/5.0'}), timeout=15).read()
+                if not body: raise Exception('it came empty')
+                LIB[url] = body; KEPT.mkdir(parents=True, exist_ok=True); own = file.with_name(f'{file.name}.{os.getpid()}'); own.write_bytes(body); os.replace(own, file); break      # whole or not at all: other tests run beside this one
+            except Exception as e: print(f'     the sign-in library: {part} did not come: {e}', flush=True); time.sleep(wait)
+        else:
+            MISSING.add(url); print(('::error::' if os.environ.get('GITHUB_ACTIONS') else '') + f'the sign-in library did not come from cdn.jsdelivr.net: {part}. What fails after this fails because of it', flush=True)
+    return LIB
+
+
 def install(target, data=None, me_email='nate@example.test', snapshot_path=None):
     """target: a Playwright Page or BrowserContext (sync API). Call before the first goto. Returns a Recorder."""
     rec = Recorder()
@@ -332,6 +351,8 @@ def install(target, data=None, me_email='nate@example.test', snapshot_path=None)
     def block(route):
         rec.blocked.append(route.request.url)
         route.abort()
+    lib = library()
+    target.route(re.compile('^' + re.escape(CDN)), lambda r: r.fulfill(headers={'content-type': 'application/javascript; charset=utf-8', 'access-control-allow-origin': '*'}, body=lib[r.request.url]) if r.request.url in lib else r.fallback())
     target.route(re.compile(r'^https?://[^/]*supabase\.(co|in)(/|$)'), block)
     target.route(re.compile(r'^https://' + PROJECT + r'\.supabase\.co(/|$)'), fake.handle)
     key = f'sb-{PROJECT}-auth-token'
