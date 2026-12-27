@@ -416,6 +416,23 @@ def who(p):
             b.press('#more', 400); items = pg.evaluate(MENU); ok([i for i in items if i not in ('Positions to publish', 'Started and sent')] == ['Legislators', 'Committees', 'Capitol words and dates'], f'{tag}: More as before', items)
     b.done('who')
 
+# The made-up coordinator is on nobody else's list, so whoever left their page for Kris's day had no way back (the testers of 26 December). An admin is on the list and keeps both ways.
+AWAY = "() => [...document.querySelectorAll('a[href*=\"as=\"]')].map(a => a.getAttribute('href')).filter(h => !h.includes('as=' + new URLSearchParams(location.search).get('as')))"
+@test
+def way_back(p):
+    b = B(p)
+    for size in (WIDE, PHONE):
+        for who in ('CC', 'NT'):
+            pg = b.open(size, who, '#next-up'); tag = f'way_back {who} {size[0]}'
+            pg.evaluate("() => { const A = window.__nextup.APP; A.views.plan.waits = () => null; A.redraw(); }"); pg.wait_for_timeout(300)      # nothing of the plan waits any more
+            l = pg.evaluate(AWAY); ok(bool(l) == (who == 'NT'), f'{tag}: the front page leads to somebody else only where there is a way back', l)
+            if who == 'CC':
+                ok(b.text('#v-next-up .nx-try') == 'Open My Plan', f'{tag}: My Plan is offered in its place', b.text('#v-next-up .nx-try'))
+            b.press('#me', 600); l = pg.evaluate(AWAY); ok(bool(l) == (who == 'NT'), f'{tag}: their own page too', l[:3]); pg.keyboard.press('Escape'); pg.wait_for_timeout(400)
+            if who == 'CC':
+                b.press('#v-next-up .nx-try a', 500); ok(pg.locator('#v-plan').is_visible() and 'as=CC' in pg.url, f'{tag}: and it opens My Plan', pg.url)
+    b.done('way_back')
+
 def no_plan(b, pg, asked, tag):
     ok(not pg.locator('nav>[href="#plan"]').is_visible() and pg.locator('#v-next-up').is_visible() and not pg.locator('#v-plan').is_visible(), f'{tag}: no link, and #plan opens Next Up')
     ok(not asked, f'{tag}: plan-sample.js is never asked for', asked)

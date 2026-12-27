@@ -6,7 +6,7 @@ import { S } from '../staff6/data.js';
 import { KIT } from './kit.js';
 import { APP } from './app.js';
 import { typed } from './keep.js';
-import { can } from './can.js';
+import { can, hasPlan } from './can.js';
 import * as W from './words.js';
 import { how } from './reach.js';
 import { soon } from './soon.js';
@@ -158,7 +158,8 @@ function waits(x, more) {
   return `<article class="fld job open sea nx-out" data-k="job:${n}"><div class="g"></div><div class="in"><div class="head"><h1 class="d" tabindex="-1">${esc(M.askSays(b))}</h1><p class="name" data-name><button type="button" ${does('leaf', 'bill', n)}>${whole(esc(b.name))}, <span class="nb"><b>${esc(n)}</b>${line('next', 24, 3)}</span></button></p></div><div class="doing"><div class="time">${page(x.stops)}<div class="say"><b>${keep(`Stops ${M.date(x.stops)}`)}</b><span class="nx-note">Unless it gets a ${x.vote ? 'vote' : 'hearing'}${some ? `<br>${esc(M.eachSays(b))}` : ''}</span></div></div><div class="acts"><button type="button" class="btn main" ${does('answer', n)}>${!some ? 'Write down the answer' : left.length ? 'Write down their answer' : 'Change their answer'}${line('next', 28)}</button></div><div class="soft">${c ? `<button type="button" ${does('leaf', 'legislator', c.id)}>${esc(c.name)}${c.phone ? `, ${esc(c.phone)}` : ''}</button>` : ''}${more ? `<button type="button" ${does('togate', b.gate.id)}>${more} more asked, no answer yet</button>` : ''}</div></div></div></article>`;
 }
 /** practice only: this person has nothing to do on the practice morning, so the page says who has (R-441: Nate's list is empty since Kris leads the bills without a coalition) */
-const elsewhere = () => { const x = M.busiest(); return !x ? '' : `<p class="nx-try"><a class="btn main" href="${KIT.asWho(x.who)}">See ${esc(x.who)}’s day</a><span>In this practice copy, ${esc(x.who)} has the most to do: ${x.n === 1 ? 'one job' : `${x.n} jobs`}.</span></p>`; };
+// The made-up coordinator (?as=CC) is on nobody else's list, so a way to Kris's day has no way back: My Plan is offered in its place (R-443's testers, 26 Dec 2026).
+const elsewhere = () => { if (hasPlan() && !S.me.is_admin) return `<p class="nx-try"><a class="btn main" href="#plan">Open My Plan${line('next', 28)}</a></p>`; const x = M.busiest(); return !x ? '' : `<p class="nx-try"><a class="btn main" href="${KIT.asWho(x.who)}">See ${esc(x.who)}’s day</a><span>In this practice copy, ${esc(x.who)} has the most to do: ${x.n === 1 ? 'one job' : `${x.n} jobs`}.</span></p>`; };
 // Testimony that waits for the approver and will be yours to approve too once its deadline is near (the second lookers, R-103). Said, so that "on top of it" is not read as nothing waiting (R-440).
 function yoursLater() {
   const me = M.personOf(M.me()); if (!me?.is_reviewer || me.is_admin || me.can_approve) return '';
