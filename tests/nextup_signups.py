@@ -739,6 +739,9 @@ STANDS = [
     ('invited again, and a no', {}, '2026-04-12', [tap('signstep', 'came_on'), again_to(EVENING), tap('signnot')]),
     ('came twice', {}, '2026-04-12', [tap('signstep', 'came_on'), again_to(EVENING), on_day('2026-04-26'), tap('signstep', 'came_on')]),
     ('came twice, invited once more', {}, '2026-04-12', [tap('signstep', 'came_on'), again_to(EVENING), on_day('2026-04-26'), tap('signstep', 'came_on'), again_to('*', other='A walk on the beach')]),
+    ('came, invited to the same once more, and a no', {}, '2026-04-11', [tap('signstep', 'came_on'), again_to(STREET), tap('signnot')]),
+    ('came, invited to the same in their own words, and did not come', dict(invited_id='', invited_day='', invited_to='A walk on the beach', came_on='2026-04-10'), '2026-04-12', [again_to('*', other='A walk on the beach'), on_day('2026-04-20'), tap('signnot')]),
+    ('three visits, the days not in a row', dict(came_on='2026-04-06', invited_id='', invited_day='', invited_to='Tea at mine', came_before=[dict(id='v1', came_on='2026-04-08', invited_on='2026-04-01', invited_to='A walk'), dict(id='v2', came_on='2026-04-04', invited_on='2026-04-02', invited_to='A talk')]), '2026-04-12', []),
 ]
 def keep_all(b): return b.pg.evaluate(f"async () => {{ {KEEP} return JSON.stringify(k.store.signups[S.me.id]); }}")
 def put_all(b, s, day=None):

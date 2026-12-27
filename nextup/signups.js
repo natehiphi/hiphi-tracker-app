@@ -285,7 +285,7 @@ const person = v => ({ name: v.name.trim().slice(0, 80), phone: phoneOf(v.phone)
 const make = p => { const r = { id: uuid(), created_at: new Date().toISOString() }; rows.push(r); save(r, { ...fresh(), ...p }); return r; };
 /** the same person again, put on the card that is there. What is new is added and nothing that was there is emptied: a yes is only taken back on the card itself, and the card keeps its name, unless
  *  the new one is the same with more to it. A card that was removed starts again, on the same row; what they came to before can be put back in the form. */
-const together = (r, p) => { const phone = p.phone || r.phone, email = p.email || r.email; return r.removed_at ? { ...fresh(), ...p, phone, email, cleared: [...r.cleared || [], ...stood(r).map(v => ({ id: uuid(), k: 'came_on', was: part(v, STEP) }))].filter(c => c.k === 'came_on').slice(-MOST) }
+const together = (r, p) => { const phone = p.phone || r.phone, email = p.email || r.email; return r.removed_at ? { ...fresh(), ...p, phone, email, cleared: [...r.cleared || [], ...stood(r).map((v, i, l) => ({ id: v === r ? uuid() : v.id, k: 'came_on', was: part(v, STEP), after: l.slice(0, i).map(x => x.id) }))].filter(c => c.k === 'came_on').slice(-MOST) }
   : { name: plain(p.name) !== plain(r.name) && plain(p.name).startsWith(plain(r.name)) ? p.name : r.name, phone, email, zip: p.zip || r.zip, met: r.met || p.met, ok_call: r.ok_call || p.ok_call, ok_text: r.ok_text || p.ok_text, ok_email: r.ok_email || p.ok_email }; };
 const merge = (r, p) => { save(r, together(r, p)); return r; };
 const wrongWith = v => {
@@ -300,7 +300,7 @@ const wrongWith = v => {
 // ---------- Put it back ----------
 // A Clear was for good: somebody who came was invited again, the wrong Clear was pressed and saved, and that they had been there was lost (a tester, 27 December). So the card keeps what a Clear took away, and its form says so in a quiet
 // line with "Put it back". That works as Clear does: the line stands in the form again, and Save keeps it. On the card itself nothing is said of it.
-// cleared: the oldest first, each { id, k: which line it was, was: what the card said there, left: what the Clear left }. A visit to an earlier event has no left. Whatever nobody has changed since comes back as it was. Else a visit goes among
+// cleared: the oldest first, each { id, k: which line it was, was: what the card said there, left: what the Clear left, after: the visits before it }. A visit to an earlier event has no left. Whatever nobody has changed since comes back as it was. Else a visit goes among
 // the earlier ones, and an invitation or a no to where it would stand if it had not been cleared; what has no place any more is not offered. A step that is pressed on the card is the newer word on the invitation, and only visits are kept through it
 const MOST = 8, sameEvent = (a, b) => { const x = eventAt(a), y = eventAt(b); return !!a && !!b && (idNow(a) === idNow(b) || !!x && !!y && x.title === y.title && x.on === y.on); }, alike = (k, a, b) => /_id$/.test(k) && a && b ? sameEvent(a, b) : JSON.stringify(a?.length === 0 ? '' : a || '') === JSON.stringify(b?.length === 0 ? '' : b || '');
 const wasSaid = ({ k, was: w }) => k === 'came_on' ? cameTo(w) : k === 'welcomed_on' ? `Welcomed, ${day(w.welcomed_on)}` : k === 'told_on' ? `Told of the change, ${day(w.told_on)}` : k === 'no_on' ? `${saidNo(w) ? 'Not this time' : 'Didn’t come'}${w.missed_to ? `: ${w.missed_to}` : ''}` : w.came_on || !w.invited_to ? `Invited, ${day(w.invited_on)}` : `Invited to ${w.invited_to}`;
@@ -310,8 +310,11 @@ function backAs(r, c) {
   if (c.k === 'came_on' && stood(r).some(v => v.came_on === w.came_on && (v.invited_to || '') === (w.invited_to || ''))) return null;
   if (c.left && Object.keys(c.left).every(k => /_was$/.test(k) || alike(k, r[k], c.left[k]))) return { ...w, ...rest };
   if (c.k === 'came_on') {
-    const no = r.missed_on && !r.came_on && about(r.missed_id, r.missed_to); if (!r.came_on && (inv ? about(r.invited_id, r.invited_to) : !r.missed_on || no)) return { ...part(w, STEP), ...rest };
-    const l = [...earlier(r)], i = l.findIndex(v => v.came_on > w.came_on); l.splice(i < 0 ? l.length : i, 0, { id: c.id, ...only(w, STEP) }); return { came_before: l, ...no ? NOT_MISSED : {}, ...rest };
+    // the last thing on the card: it takes the place of what was said of that same event since. An earlier visit stood beside that, and does so again
+    const no = c.left && r.missed_on && !r.came_on && about(r.missed_id, r.missed_to); if (!r.came_on && (inv ? c.left && about(r.invited_id, r.invited_to) : !r.missed_on || no)) return { ...part(w, STEP), ...rest };
+    // right after the visit it came after. Where that one is gone, or is what the card is about by now, by its day
+    const l = [...earlier(r)], b = c.after || [], from = l.reduce((n, v, i) => b.includes(v.id) ? i + 1 : n, 0), lost = b.length && l[from - 1]?.id !== b[b.length - 1]; if (lost && r.came_on && r.came_on <= w.came_on) return { ...away, ...part(w, STEP), ...rest };
+    const i = lost ? l.findIndex((v, i) => i >= from && v.came_on > w.came_on) : from; l.splice(i < 0 ? l.length : i, 0, { id: c.id, ...only(w, STEP) }); return { came_before: l, ...no ? NOT_MISSED : {}, ...rest };
   }
   if (c.k === 'invited_on') return w.came_on || inv || r.came_on && about(r.invited_id, r.invited_to) ? null : { ...away, ...part(w, NOT_INVITED), ...rest };
   if (c.k === 'no_on') return r.missed_on && !r.came_on || r.came_on && about(r.invited_id, r.invited_to) ? null : { ...away, ...inv && about(r.invited_id, r.invited_to) ? NOT_INVITED : {}, ...part(w, NOT_MISSED), ...rest };
@@ -321,7 +324,7 @@ const withBack = (r, ids) => ids.reduce((o, id) => { const x = { ...r, ...o }, c
 /** what a Save has cleared, for the card to keep. gone: the lines that were cleared. left: the card after it. l: its earlier visits after it, before the last of them became what the card is about again */
 function putAway(r, gone, left, l) {
   const was = part(r, STEP), pop = l.length !== (left.came_before || []).length, k = gone.includes('came_on') ? ['came_on'] : ['no_on', 'invited_on'].filter(k => gone.includes(k)), o = { was: { ...was, ...pop ? { came_before: l } : {} }, left: { ...part(left, STEP), ...pop ? { came_before: left.came_before } : {} } };
-  const now = [...gone.includes('welcomed_on') ? [{ k: 'welcomed_on', was: { welcomed_on: r.welcomed_on }, left: { welcomed_on: '' } }] : [], ...earlier(r).filter(b => gone.includes(wasKey(b))).map(({ id, ...b }) => ({ id, k: 'came_on', was: b })), ...(k.length ? k : gone.filter(k => k === 'told_on')).map(k => ({ k, ...o }))].map(c => ({ id: uuid(), ...c }));
+  const now = [...gone.includes('welcomed_on') ? [{ k: 'welcomed_on', was: { welcomed_on: r.welcomed_on }, left: { welcomed_on: '' } }] : [], ...earlier(r).map(({ id, ...b }, i, l) => ({ id, k: 'came_on', was: b, after: l.slice(0, i).map(x => x.id) })).filter(c => gone.includes(wasKey(c))), ...(k.length ? k : gone.filter(k => k === 'told_on')).map(k => ({ k, ...o, ...k === 'came_on' ? { after: earlier(r).map(b => b.id) } : {} }))].map(c => ({ id: uuid(), ...c }));
   return [...(r.cleared || []).filter(c => !now.some(n => n.k === c.k && wasSaid(n) === wasSaid(c))), ...now].slice(-MOST);
 }
 
