@@ -1,9 +1,10 @@
 // My Plan (R-443): the people a coordinator signs up at a talk or a table, the third choice beside List and Calendar. Only where can.signups is on, the practice copy alone:
 // plan-dates.js asks the switch before it fetches this file, so the real tracker asks for none of it.
-// One row a person: { id, name, phone: '+1808…' or '', email, zip, met, signed_on, ok_call, ok_text, ok_email, welcomed_on, invited_on, invited_id, invited_day, knows_off, invited_to, told_on, told_was, missed_on, missed_id, missed_to, missed_early, no_on, no_was, came_on, came_before, note, removed_at, created_at }. The days are
+// One row a person: { id, name, phone: '+1808…' or '', email, zip, met, signed_on, ok_call, ok_text, ok_email, welcomed_on, invited_on, invited_id, invited_day, knows_off, invited_to, told_on, told_was, missed_on, missed_id, missed_to, missed_early, no_on, no_was, came_on, came_was, came_before, invited_was, cleared, note, removed_at, created_at }. The days are
 // Hawaiʻi's calendar as plain words ('YYYY-MM-DD' or ''). The same name with the same number or email is one row; two people may share a number.
 // An invitation is tied to its event: invited_id is the date's id in the calendar, '' for something in the coordinator's own words. What the card says of an event is read from the calendar, never from what was written
-// down once. invited_day: the day this person last heard, '' when they heard of it only after it was over. knows_off: the last they have heard is that it is off. invited_to: their own words, or the event as this person last heard it. told_on: the day "They know now" was pressed, and told_was: what they had heard before, { invited_day, knows_off, invited_to }, so that a wrong press can be taken back in the form. no_on and no_was are the same for "Not this time".
+// down once. invited_day: the day this person last heard, '' when they heard of it only after it was over. knows_off: the last they have heard is that it is off. invited_to: their own words, or the event as this person last heard it. told_on: the day "They know now" was pressed, and told_was: what they had heard before, { invited_day, knows_off, invited_to }, so that a wrong press can be taken back in the form. no_on and no_was are the same for "Not this time", came_was for "They came" (the days are invited_on and came_on), and invited_was for an invitation that took the place of another one or of a no.
+// cleared: what a Clear in the form took away, so that it can be put back there (Put it back, below).
 // came_before: what they came to before they were invited again (Nate, 27 December), the oldest first, each { id } and what the card kept of it. It is written there once, in words, and not read from the calendar again: they were there, whatever becomes of the event. Only a day that is put right afterwards is put right there too (dated, below).
 // Everything else on the row is about the newest invitation, so that all of it goes for somebody who came before as for anybody. Matched by its words and its day, as it was at
 // first, an event that was moved, worded anew or taken off lost its people in six different ways (25 December). What a card says of an invitation, which buttons it has, where it stands and what the front page asks is all read from one answer (stand, below).
@@ -65,10 +66,12 @@ const noPlace = v => v.met === '*' && !v.other.trim() && titles().length ? { fie
 const begun = f => { const o = mine().signBegun?.[f.id]; return o && coming().some(d => d.id === idNow(o.to)) ? o : null; };
 const letGo = f => { typed(key(f), ''); if (mine().signBegun) delete mine().signBegun[f.id]; saveMine(); };
 const draft = f => ({ ...base(f), ...kept(f) });
+/** the card a form is about, with what is put back in the form and not saved yet */
+const cardOf = f => { const r = f.id && rows.find(x => x.id === f.id), back = r && kept(f)?.back; return back?.length ? { ...r, ...withBack(r, back) } : r; };
 /** a form before anything is typed in it */
 const base = f => {
   if (f.kind === 'many') return { ...metAs(''), rows: sheetRows(5) };
-  const r = f.id && rows.find(x => x.id === f.id);
+  const r = cardOf(f);
   if (f.kind === 'invite') return { to: firstFor(r), other: '', ...begun(f) };
   return { name: '', phone: '', email: '', zip: '', call: false, text: false, mail: false, note: '', welcomed_on: '', invited_on: '', invited_to: '', told_on: '', came_on: '', ...metAs(''),
     ...r ? { name: r.name, phone: shownPhone(r.phone), email: r.email, zip: r.zip, call: r.ok_call, text: r.ok_text, mail: r.ok_email, note: r.note, welcomed_on: r.welcomed_on, invited_on: r.invited_on, invited_to: r.invited_to, told_on: r.told_on || '', tied: idNow(r.invited_id), came_on: r.came_on, no_on: r.missed_on && !r.came_on ? r.no_on || r.missed_on : '', ...Object.fromEntries(earlier(r).map(b => [wasKey(b), b.came_on])), ...metAs(r.met) } : {} };
@@ -90,8 +93,8 @@ const quiet = '<p class="pls-quiet">Practice copy: use made-up names. Adults onl
 const open = (label, cls = '') => `<div class="pld-form pls-form ${cls}" data-gen="${gen}" role="group" aria-label="${esc(label)}">`;
 const saveCancel = `<div class="pld-acts"><button type="button" class="btn main small" ${does('signsave')}>Save</button><button type="button" class="link" ${does('signcancel')}>Cancel</button></div>`;
 function oneForm(f) {
-  const v = draft(f), r = f.id && rows.find(x => x.id === f.id), d = dup && dup.ids.map(id => rows.find(x => x.id === id)).filter(Boolean);
-  const days = !r ? '' : linesOf(r).map(([k, t]) => `<div class="pld-f pls-day${/^(was_|no_)/.test(k) ? ' pls-wide' : ''}"><label for="pls-${k}">${t}</label><div><input id="pls-${k}" type="date" value="${esc(v[k])}" data-plan="sign" data-k="${k}" data-box="pls:${k}"><button type="button" class="link" ${does('signclear', k)} aria-label="${esc(`Clear the day: ${t[0].toLowerCase()}${t.slice(1)}`)}">Clear</button></div></div>`).join('') + (r.invited_on && !r.came_on && eventOf(r) ? select('tied', 'Invited to', idNow(v.tied), events(v.tied, idNow(v.tied) === idNow(r.invited_id) ? r.invited_day : v.day), 'pls-wide') : r.invited_on ? input('invited_to', 'text', 'Invited to', v.invited_to, `maxlength="200" autocomplete="off" enterkeyhint="${r ? 'done' : 'next'}"`, 'pls-wide') : '');
+  const v = draft(f), r = cardOf(f), d = dup && dup.ids.map(id => rows.find(x => x.id === id)).filter(Boolean);
+  const days = !r ? '' : linesOf(r).map(([k, t]) => `<div class="pld-f pls-day${/^(was_|no_)/.test(k) ? ' pls-wide' : ''}"><label for="pls-${k}">${esc(t)}</label><div><input id="pls-${k}" type="date" value="${esc(v[k])}" data-plan="sign" data-k="${k}" data-box="pls:${k}"><button type="button" class="link" ${does('signclear', k)} aria-label="${esc(`Clear the day: ${t[0].toLowerCase()}${t.slice(1)}`)}">Clear</button></div></div>`).join('') + (r.invited_on && !r.came_on && eventOf(r) ? select('tied', 'Invited to', idNow(v.tied), events(v.tied, idNow(v.tied) === idNow(r.invited_id) ? r.invited_day : v.day), 'pls-wide') : r.invited_on ? input('invited_to', 'text', 'Invited to', v.invited_to, `maxlength="200" autocomplete="off" enterkeyhint="${r ? 'done' : 'next'}"`, 'pls-wide') : '') + (r.cleared || []).filter(c => backAs(r, c)).reverse().map(c => `<p class="pls-quiet pls-back"><span>Cleared: ${esc(wasSaid(c))}.</span> <button type="button" class="link" ${does('signput', c.id)} aria-label="${esc(`Put it back: ${wasSaid(c)}`)}">Put it back</button></p>`).join('');
   return `${open(r ? `Change ${r.name}` : 'Add a sign-up')}${input('name', 'text', 'Name', v.name, `maxlength="80" autocomplete="off" autocapitalize="words" enterkeyhint="${r ? 'done' : 'next'}"`, 'pls-wide')}${input('phone', 'tel', 'Phone', v.phone, `inputmode="tel" maxlength="30" autocomplete="off" enterkeyhint="${r ? 'done' : 'next'}"`)}${input('zip', 'text', 'ZIP', v.zip, `inputmode="numeric" maxlength="10" autocomplete="off" enterkeyhint="${r ? 'done' : 'next'}"`)}${input('email', 'email', 'Email <span>(optional)</span>', v.email, `inputmode="email" maxlength="120" autocomplete="off" autocapitalize="off" enterkeyhint="${r ? 'done' : 'next'}"`, 'pls-email')}${metFields(v)}${sameAs(f, v)}<fieldset class="pls-yes pls-wide"><legend>They said yes to</legend>${tick('call', 'Calls', v.call)}${tick('text', 'Texts', v.text)}${tick('mail', 'Emails', v.mail)}</fieldset>${r ? input('note', 'text', 'Note <span>(optional)</span>', v.note, `maxlength="200" autocomplete="off" enterkeyhint="${r ? 'done' : 'next'}"`, 'pls-wide') : ''}${days}${quiet}${d ? `<div class="pls-dup pls-wide" role="alert"><b>This ${dup.by} is on your list already. Is this the same person?</b><div class="pls-same">${d.map(x => `<button type="button" class="btn second small" ${does('signupdate', x.id)}>Yes, update ${esc(x.name)}</button>`).join('')}<button type="button" class="btn second small" ${does('signupdate', 'new')}>No, add ${esc(v.name.trim())}</button></div><div class="pld-acts"><button type="button" class="link" ${does('signback')}>Go back</button></div></div></div>` : `<div class="pld-acts"><button type="button" class="btn main small" ${does('signsave')}>Save</button>${r ? '' : `<button type="button" class="btn second small" ${does('signsave', 'more')}>Save and add another</button>`}<button type="button" class="link" ${does('signcancel')}>Cancel</button>${r ? `<button type="button" class="link pld-remove" ${does('signremove')}>Remove</button>` : ''}</div></div>`}`;
 }
 function manyForm(f) {
@@ -150,8 +153,8 @@ export const moved = (id, from) => { tie(); if (eventAt(id)) dated(id, from, eve
 // "Came to …" stays word for word whatever becomes of the event, but not a day that was wrong: an event was over, people were marked as there, and then the coordinator saw that it had been the Friday and not the Saturday. The calendar
 // was put right, and the cards went on saying Saturday, for good once somebody was invited again (a tester, 27 December). A new day is either the old one put right, or another
 // occasion. One that was over already when the old one was given up can only be the old one put right. Any later one is another occasion, also once it has passed, and whoever was there the first time stays on the first day.
-/** each time that somebody came, the oldest first, and the day of the event in its words */
-const visits = r => [...earlier(r), ...r.came_on ? [r] : []], heldOn = v => dayIn({ invited_on: v.came_on, invited_to: v.invited_to || '' });
+/** each time that somebody came, the oldest first, then what was cleared of it and may be put back, and the day of the event in its words */
+const stood = r => [...earlier(r), ...r.came_on ? [r] : []], visits = r => [...stood(r), ...(r.cleared || []).flatMap(c => [c.was, c.left || {}]).flatMap(w => [...w.came_before || [], w]).filter(w => w.came_on)], heldOn = v => dayIn({ invited_on: v.came_on, invited_to: v.invited_to || '' });
 /** the same visit on another day: its day and its words change together */
 const onDay = (v, to) => { const on = heldOn(v); return { came_on: to, invited_to: on ? `${v.invited_to.slice(0, -day(on).length)}${day(to)}` : v.invited_to || '' }; };
 /** to that event, or to one of its name that was taken off, and written down again on the same day */
@@ -159,7 +162,8 @@ const visitTo = (v, id) => { if (!v.invited_id) return false; const e = eventAt(
 const wasThere = (r, id, on) => visits(r).some(v => heldOn(v) === on && visitTo(v, id));
 /** whoever of these came to the event on that day came on the other one. right: each time this was done, for an Undo of something older, which puts back how a card stood before it */
 let right = [], turned = {};
-const putRight = (l, id, from, to) => { if (from === to) return; const is = v => heldOn(v) === from && visitTo(v, id); l.filter(r => wasThere(r, id, from)).forEach(r => save(r, { ...earlier(r).some(is) ? { came_before: earlier(r).map(v => is(v) ? { ...v, ...onDay(v, to) } : v) } : {}, ...r.came_on && is(r) ? onDay(r, to) : {} })); };
+const putRight = (l, id, from, to) => { if (from === to) return; const is = v => v.came_on && heldOn(v) === from && visitTo(v, id), all = x => ({ ...x, ...is(x) ? onDay(x, to) : {}, ...x.came_before ? { came_before: x.came_before.map(all) } : {}, ...x.cleared ? { cleared: x.cleared.map(c => ({ ...c, was: all(c.was), ...c.left ? { left: all(c.left) } : {} })) } : {} });
+  l.filter(r => wasThere(r, id, from)).forEach(r => { const n = all(r); save(r, Object.fromEntries(['came_on', 'invited_to', 'came_before', 'cleared'].filter(k => n[k] !== undefined && JSON.stringify(n[k]) !== JSON.stringify(r[k])).map(k => [k, n[k]]))); }); };
 /** An event has another day. old: which one it was before, if it is another date now. by: the day on which the old one went. signOver: the days it has been on before it was given a later one, { on, by }. Of those that the new day can
  *  put right it is the last one that somebody came to. turned: what goWith did, for goBack */
 const dated = (id, from, to, by = today(), old = id) => {
@@ -269,15 +273,19 @@ const plain = s => String(s).normalize('NFD').replace(/[\u0300-\u036f\u02bb\u201
 const sameName = (a, b) => plain(a) === plain(b);
 /** the cards with this number or this email, the same name first */
 const withReach = (p, but) => rows.filter(r => r.id !== but && (p.phone && r.phone === p.phone || sameEmail(r.email, p.email))).sort((a, b) => sameName(b.name, p.name) - sameName(a.name, p.name));
-const NOT_TOLD = { told_on: '', told_was: null }, NOT_INVITED = { invited_on: '', invited_id: '', invited_day: '', knows_off: false, invited_to: '', ...NOT_TOLD };
+const NOT_TOLD = { told_on: '', told_was: null }, NOT_INVITED = { invited_on: '', invited_id: '', invited_day: '', knows_off: false, invited_to: '', invited_was: null, ...NOT_TOLD };
 const NOT_MISSED = { missed_on: '', missed_id: '', missed_to: '', missed_early: false, no_on: '', no_was: null };
+/** all that the steps after Welcomed say on a card: the newest invitation, and what became of it */
+const STEP = { ...NOT_INVITED, ...NOT_MISSED, came_on: '', came_was: null }, part = (r, o) => Object.fromEntries(Object.keys(o).map(k => [k, r[k] ?? o[k]]));
+/** the same as it stands before a step, for the Clear of that step. What stood before that one again goes along, and nothing older */
+const stands = r => { const o = only(r, STEP); ['invited_was', 'no_was', 'came_was'].filter(k => o[k]).forEach(k => { o[k] = { ...o[k], invited_was: null, no_was: null, came_was: null }; }); return o; };
 const only = (r, o) => Object.fromEntries(Object.keys(o).filter(k => r[k] !== undefined).map(k => [k, r[k]]));
-const fresh = () => ({ signed_on: today(), welcomed_on: '', ...NOT_INVITED, ...NOT_MISSED, came_on: '', came_before: [], note: '', removed_at: null });
+const fresh = () => ({ signed_on: today(), welcomed_on: '', ...NOT_INVITED, ...NOT_MISSED, came_on: '', came_was: null, came_before: [], cleared: [], note: '', removed_at: null });
 const person = v => ({ name: v.name.trim().slice(0, 80), phone: phoneOf(v.phone) || '', email: (v.email || '').trim().slice(0, 120), zip: v.zip.trim().slice(0, 10), met: v.met, ok_call: !!v.call, ok_text: !!v.text, ok_email: !!v.mail });
 const make = p => { const r = { id: uuid(), created_at: new Date().toISOString() }; rows.push(r); save(r, { ...fresh(), ...p }); return r; };
 /** the same person again, put on the card that is there. What is new is added and nothing that was there is emptied: a yes is only taken back on the card itself, and the card keeps its name, unless
- *  the new one is the same with more to it. A card that was removed starts again, on the same row. */
-const together = (r, p) => { const phone = p.phone || r.phone, email = p.email || r.email; return r.removed_at ? { ...fresh(), ...p, phone, email }
+ *  the new one is the same with more to it. A card that was removed starts again, on the same row; what they came to before can be put back in the form. */
+const together = (r, p) => { const phone = p.phone || r.phone, email = p.email || r.email; return r.removed_at ? { ...fresh(), ...p, phone, email, cleared: [...r.cleared || [], ...stood(r).map(v => ({ id: uuid(), k: 'came_on', was: part(v, STEP) }))].filter(c => c.k === 'came_on').slice(-MOST) }
   : { name: plain(p.name) !== plain(r.name) && plain(p.name).startsWith(plain(r.name)) ? p.name : r.name, phone, email, zip: p.zip || r.zip, met: r.met || p.met, ok_call: r.ok_call || p.ok_call, ok_text: r.ok_text || p.ok_text, ok_email: r.ok_email || p.ok_email }; };
 const merge = (r, p) => { save(r, together(r, p)); return r; };
 const wrongWith = v => {
@@ -288,6 +296,34 @@ const wrongWith = v => {
   if (!phoneOf(v.phone) && !email) return { field: 'phone', text: 'Add a phone number or an email.' };
   return null;
 };
+
+// ---------- Put it back ----------
+// A Clear was for good: somebody who came was invited again, the wrong Clear was pressed and saved, and that they had been there was lost (a tester, 27 December). So the card keeps what a Clear took away, and its form says so in a quiet
+// line with "Put it back". That works as Clear does: the line stands in the form again, and Save keeps it. On the card itself nothing is said of it.
+// cleared: the oldest first, each { id, k: which line it was, was: what the card said there, left: what the Clear left }. A visit to an earlier event has no left. Whatever nobody has changed since comes back as it was. Else a visit goes among
+// the earlier ones, and an invitation or a no to where it would stand if it had not been cleared; what has no place any more is not offered. A step that is pressed on the card is the newer word on the invitation, and only visits are kept through it
+const MOST = 8, sameEvent = (a, b) => { const x = eventAt(a), y = eventAt(b); return !!a && !!b && (idNow(a) === idNow(b) || !!x && !!y && x.title === y.title && x.on === y.on); }, alike = (k, a, b) => /_id$/.test(k) && a && b ? sameEvent(a, b) : JSON.stringify(a?.length === 0 ? '' : a || '') === JSON.stringify(b?.length === 0 ? '' : b || '');
+const wasSaid = ({ k, was: w }) => k === 'came_on' ? cameTo(w) : k === 'welcomed_on' ? `Welcomed, ${day(w.welcomed_on)}` : k === 'told_on' ? `Told of the change, ${day(w.told_on)}` : k === 'no_on' ? `${saidNo(w) ? 'Not this time' : 'Didn’t come'}${w.missed_to ? `: ${w.missed_to}` : ''}` : w.came_on || !w.invited_to ? `Invited, ${day(w.invited_on)}` : `Invited to ${w.invited_to}`;
+/** what changes on the card when this is put back, or null when it has no place there */
+function backAs(r, c) {
+  const w = c.was, rest = { cleared: r.cleared.filter(x => x.id !== c.id) }, [id, to] = c.k === 'no_on' ? [w.missed_id, w.missed_to] : [w.invited_id, w.invited_to], about = (i, t) => id ? sameEvent(i, id) : !i && t === to, inv = r.invited_on && !r.came_on, away = r.came_on ? { came_before: [...earlier(r), { id: c.id, ...only(r, STEP) }], ...STEP } : {};
+  if (c.k === 'came_on' && stood(r).some(v => v.came_on === w.came_on && (v.invited_to || '') === (w.invited_to || ''))) return null;
+  if (c.left && Object.keys(c.left).every(k => /_was$/.test(k) || alike(k, r[k], c.left[k]))) return { ...w, ...rest };
+  if (c.k === 'came_on') {
+    const no = r.missed_on && !r.came_on && about(r.missed_id, r.missed_to); if (!r.came_on && (inv ? about(r.invited_id, r.invited_to) : !r.missed_on || no)) return { ...part(w, STEP), ...rest };
+    const l = [...earlier(r)], i = l.findIndex(v => v.came_on > w.came_on); l.splice(i < 0 ? l.length : i, 0, { id: c.id, ...only(w, STEP) }); return { came_before: l, ...no ? NOT_MISSED : {}, ...rest };
+  }
+  if (c.k === 'invited_on') return w.came_on || inv || r.came_on && about(r.invited_id, r.invited_to) ? null : { ...away, ...part(w, NOT_INVITED), ...rest };
+  if (c.k === 'no_on') return r.missed_on && !r.came_on || r.came_on && about(r.invited_id, r.invited_to) ? null : { ...away, ...inv && about(r.invited_id, r.invited_to) ? NOT_INVITED : {}, ...part(w, NOT_MISSED), ...rest };
+  return null;
+}
+const withBack = (r, ids) => ids.reduce((o, id) => { const x = { ...r, ...o }, c = (x.cleared || []).find(c => c.id === id); return { ...o, ...c && backAs(x, c) }; }, {});
+/** what a Save has cleared, for the card to keep. gone: the lines that were cleared. left: the card after it. l: its earlier visits after it, before the last of them became what the card is about again */
+function putAway(r, gone, left, l) {
+  const was = part(r, STEP), pop = l.length !== (left.came_before || []).length, k = gone.includes('came_on') ? ['came_on'] : ['no_on', 'invited_on'].filter(k => gone.includes(k)), o = { was: { ...was, ...pop ? { came_before: l } : {} }, left: { ...part(left, STEP), ...pop ? { came_before: left.came_before } : {} } };
+  const now = [...gone.includes('welcomed_on') ? [{ k: 'welcomed_on', was: { welcomed_on: r.welcomed_on }, left: { welcomed_on: '' } }] : [], ...earlier(r).filter(b => gone.includes(wasKey(b))).map(({ id, ...b }) => ({ id, k: 'came_on', was: b })), ...(k.length ? k : gone.filter(k => k === 'told_on')).map(k => ({ k, ...o }))].map(c => ({ id: uuid(), ...c }));
+  return [...(r.cleared || []).filter(c => !now.some(n => n.k === c.k && wasSaid(n) === wasSaid(c))), ...now].slice(-MOST);
+}
 
 // ---------- what a press does ----------
 const find = s => [...document.querySelectorAll(`#v-plan ${s}`)].find(x => x.getClientRects().length), sel = (verb, a) => `[data-do="${verb}"]${a ? `[data-a="${a}"]` : ''}`;
@@ -312,35 +348,37 @@ const done = f => { letGo(f); setForm(null); gen++; savedAt = performance.now();
 const stayFor = v => setForm({ kind: 'one', id: null, ...metOf(v) ? { last: metOf(v) } : {} });
 /** one person, new or corrected. more: stay for the next one. as: the answer to "Is this the same person?", a card's id, or 'new' for somebody else */
 function saveOne(f, more, as) {
-  const v = read(f), r = f.id && rows.find(x => x.id === f.id);
+  const v = read(f), card = f.id && rows.find(x => x.id === f.id), r = cardOf(f);      // r: the card with what is put back in the form
   // the second press of a double press on "Save and add another" lands on an empty form: it asks for nothing
   if (more && !v.name.trim() && !v.phone.trim() && !v.email.trim() && performance.now() - savedAt < 800) return;
   const e = wrongWith(v) || noPlace(v); if (e) return fail(f, v, e);
   const p = person({ ...v, met: metOf(v) }), others = withReach(p, f.id), here = others.filter(x => !x.removed_at);
-  let who = r, say;
   if (r) {
-    const days = Object.fromEntries(linesOf(r).filter(([k]) => !k.startsWith('was_')).map(([k]) => [k, v[k] || ''])), on = k => k in days ? days[k] : r[k];
+    const had = base(f), lines = linesOf(r).map(([k]) => k), gone = lines.filter(k => had[k] && !v[k]), days = Object.fromEntries(lines.filter(k => !k.startsWith('was_') && (v[k] || '') !== had[k]).map(k => [k, v[k] || ''])), on = k => k in days ? days[k] : r[k];
     const to = v.invited_to.trim().slice(0, 200), is = !r.came_on && eventOf(r), e = is && idNow(v.tied) !== is.id && alive(eventAt(v.tied), v.day);      // another event is chosen on the card, or their own words are changed
     // the day they came and the words of it change together, whichever of the two is changed: it is still that event
     const went = r.came_on && on('came_on') && (on('came_on') !== r.came_on ? on('came_on') : to !== r.invited_to && heldOn({ ...r, invited_to: to })), so = went ? onDay(r, went) : null, same = to === r.invited_to || to === so?.invited_to;
-    // whoever came keeps what they came to, also without the day they were invited
-    const change = { ...p, ...days, note: v.note.trim().slice(0, 200), ...!on('invited_on') ? on('came_on') ? {} : NOT_INVITED : e ? minded(r, tiedTo(e, v.day)) : !is && !same ? minded(r, { ...NOT_INVITED, invited_on: days.invited_on || r.invited_on, invited_to: to }) : days.told_on === '' ? { ...r.told_was, ...NOT_TOLD } : {}, ...so && (same ? so : { came_on: so.came_on }) };
+    // whoever came keeps what they came to, also without the day they were invited. A step that is cleared leaves the card as it was before that step
+    const change = { ...p, ...days, note: v.note.trim().slice(0, 200), ...!on('invited_on') ? on('came_on') ? { came_was: null } : { ...NOT_INVITED, came_was: null, ...r.came_on ? {} : r.invited_was } : e ? minded(r, tiedTo(e, v.day)) : !is && !same ? minded(r, { ...NOT_INVITED, invited_was: r.invited_was || null, invited_on: days.invited_on || r.invited_on, invited_to: to }) : days.told_on === '' ? { ...r.told_was, ...NOT_TOLD } : days.came_on === '' ? { ...r.came_was, ...days, came_was: null } : {}, ...so && (same ? so : { came_on: so.came_on }) };
     // "Not this time" was a mistake: they are invited as they were, to where the event is by now, unless they have been invited to something else since
-    if (days.no_on === '') Object.assign(change, r.invited_on ? {} : r.no_was ? { ...r.no_was, invited_id: r.missed_id } : { invited_on: r.missed_on, ...eventAt(r.missed_id) ? tiedTo(eventAt(r.missed_id), missedDay(r)) : { invited_to: r.missed_to } }, NOT_MISSED);
+    if (days.no_on === '') Object.assign(change, NOT_MISSED, r.invited_on ? {} : r.no_was ? { ...r.no_was, invited_id: r.missed_id } : { invited_on: r.missed_on, ...eventAt(r.missed_id) ? tiedTo(eventAt(r.missed_id), missedDay(r)) : { invited_to: r.missed_to } });
     // each earlier "Came" goes by its own Clear and by nothing else. With the new invitation taken back, the last of them is what the card is about again, as before "Invite again"
-    if (earlier(r).length) { const l = earlier(r).filter(b => v[wasKey(b)]).map(b => v[wasKey(b)] === b.came_on ? b : { ...b, ...onDay(b, v[wasKey(b)]) }), now = { ...r, ...change }; if (l.length && !now.invited_on && !now.came_on && !now.missed_on) { const { id, ...last } = l.pop(); Object.assign(change, last); } change.came_before = l; }
-    save(r, change); say = `Saved: ${first(r)}${here.length ? `. ${both(here.map(first))} ${here.length > 1 ? 'have' : 'has'} the same ${p.phone && here[0].phone === p.phone ? 'number' : 'email'}` : ''}`;
+    const l = earlier(r).filter(b => v[wasKey(b)]).map(b => v[wasKey(b)] === b.came_on ? b : { ...b, ...onDay(b, v[wasKey(b)]) }); if (earlier(r).length) { const before = [...l], now = { ...r, ...change }; if (before.length && !now.invited_on && !now.came_on && !now.missed_on) { const { id, ...last } = before.pop(); Object.assign(change, last); } change.came_before = before; }
+    if (days.came_on === '') change.came_was = null; if (gone.length) change.cleared = putAway(r, gone, { ...r, ...change }, l);
+    const all = { ...r !== card && withBack(card, kept(f).back), ...change }, real = Object.fromEntries(Object.entries(all).filter(([k, x]) => !alike('', x, card[k]))), then = () => focus(sel('signopen', card.id));
+    const say = () => `Saved: ${first(card)}${here.length ? `. ${both(here.map(first))} ${here.length > 1 ? 'have' : 'has'} the same ${p.phone && here[0].phone === p.phone ? 'number' : 'email'}` : ''}`;
+    // Undo, as after any other step: a number typed over, or a Clear that was not meant, was gone for good (a tester, 27 December)
+    done(f); if (Object.keys(real).length) return undoable(card, real, say, then); show(); then(); return APP.tell(say());
   } else if (here.length && !as) { APP.verbs.hush(); keepAs(f, v);      // the message about the one before would lie over the question on a phone
     err = null; dup = { ids: here.map(x => x.id), more, by: p.phone && here.some(x => x.phone === p.phone) ? 'number' : 'email' }; show(); focus(sel('signupdate')); find('.pls-dup')?.scrollIntoView({ block: 'nearest' }); return; }
   else {
     const same = as ? here.find(x => x.id === as) : others.find(x => x.removed_at && sameName(x.name, p.name));      // a removed card of the same person comes back
     if (as && same) { done(f); if (more) stayFor(v); return undoable(same, together(same, p), `Updated ${first(same)}`, () => more ? enter('#pls-name') : focus(sel('signopen', same.id))); }
-    who = same ? merge(same, p) : make(p); say = `Saved: ${first(who)}`;
+    const who = same || make(p), say = () => `Saved: ${first(who)}`; done(f);
+    // staying for the next one: the word stands above the form. The usual message lay over both Save buttons on a phone while the next name was typed
+    if (!more) return undoable(who, same ? together(same, p) : {}, say, () => focus(sel('signopen', who.id)), same ? {} : { removed_at: new Date().toISOString() });
+    if (same) merge(same, p); stayFor(v); told = say(); show(); enter('#pls-name'); APP.verbs.hush(); APP.say(told);
   }
-  done(f);
-  // staying for the next one: the word stands above the form. The usual message lay over both Save buttons on a phone while the next name was typed
-  if (more) { stayFor(v); told = say; show(); enter('#pls-name'); APP.verbs.hush(); APP.say(say); return; }
-  told = ''; show(); focus(sel('signopen', who.id)); APP.tell(say);
 }
 /** the paper sheet: every complete row goes in, a half-typed one stays with its words and says what it needs, an empty one is nothing. What went in leaves the sheet, so no row is saved twice.
  *  Then the page says what became of everybody: how many are added, and by name whoever was there already or shares a number. */
@@ -363,15 +401,17 @@ function saveMany(f) {
   // to the box that is wrong, as in the form for one person: from the message, the next digit was a shortcut and opened another page (25 December). What was said is read out too
   told = say; show(); const at = left.length ? Object.keys(errs).find(i => errs[i]?.field) : undefined; if (at === undefined) return focus('.pls-told'); focus(`#pls-${errs[at].field}-${at}`); atEnd(); APP.say(say);
 }
-/** a change that can be taken back, with the page's usual message */
-function undoable(r, change, say, after) {
-  const was = Object.fromEntries(Object.keys(change).map(k => [k, r[k]])), n = right.length; save(r, change);
+/** a change that can be taken back, with the page's usual message. words: what it says, once it is done. more: what an Undo changes besides */
+function undoable(r, change, words, after, more = {}) {
+  const was = { ...Object.fromEntries(Object.keys(change).map(k => [k, r[k]])), ...more }, n = right.length; if (Object.keys(change).length) save(r, change); const say = typeof words === 'function' ? words() : words;
   const e = M.commit({ kind: 'plan', say, on: `signup:${r.id}`, back: async () => { const x = rows.find(x => x.id === r.id) || r; await save(x, was); right.slice(n).forEach(a => putRight([x], ...a)); tie(); setTimeout(() => focus(sel('signopen', r.id)), 30); } });
   APP.undoLine(e); APP.say(APP.phone.matches ? say : `${say}. To undo, press ${/Mac/.test(navigator.platform) ? 'Command' : 'Control'} Z`); show(); after();
 }
 /** a step taken: words half typed on this card about the steps are older than the step, and are let go */
 function step(r, change, say, word) {
-  const f = { kind: 'one', id: r.id }, v = kept(f); if (v) { [...STEPS.map(s => s[0]), 'told_on', 'no_on', 'invited_to', 'tied', 'day', 'at', ...Object.keys(v).filter(k => k.startsWith('was_'))].forEach(k => delete v[k]); keepAs(f, v); }
+  const f = { kind: 'one', id: r.id }, v = kept(f); if (v) { [...STEPS.map(s => s[0]), 'told_on', 'no_on', 'invited_to', 'tied', 'day', 'at', 'back', ...Object.keys(v).filter(k => k.startsWith('was_'))].forEach(k => delete v[k]); keepAs(f, v); }
+  // the newer word on the invitation: what was cleared of an older one is not put back over it
+  if (r.cleared?.length) change = { ...change, cleared: r.cleared.filter(c => c.k === 'came_on' || c.k === 'welcomed_on' && !change.welcomed_on) };
   onward(r, change, say, word);
 }
 /** The same for whatever takes a person to another heading, or off the list: their place stays (stayed), and stays where it is on the screen while the page grows above it. word: what is said there */
@@ -395,17 +435,19 @@ Object.assign(APP.verbs, {
     if (!to) return fail(f, v, { field: v.to === '*' ? 'other' : 'to', text: v.to === '*' ? 'Say what you invited them to.' : 'Choose what you invited them to.' });
     const now = { ...NOT_INVITED, invited_on: today(), ...e ? tiedTo(e, v.day) : { invited_to: to } }; lastTo = e?.id || ''; done(f);
     // whoever came is invited again: what they came to is put away as it stands, and the card goes on from the new one
-    step(r, r.came_on ? { ...now, ...NOT_MISSED, came_on: '', came_before: [...earlier(r), { id: uuid(), ...only(r, { came_on: '', ...NOT_INVITED, ...NOT_MISSED }) }] } : minded(r, now), `Invited ${first(r)}`, 'Invited.');
+    step(r, r.came_on ? { ...now, ...NOT_MISSED, came_on: '', came_was: null, came_before: [...earlier(r), { id: uuid(), ...only(r, STEP) }] } : { ...minded(r, now), invited_was: r.invited_on || r.missed_on && minded(r, now) !== now ? stands(r) : null }, `Invited ${first(r)}`, 'Invited.');
   },
   signupdate: (as, b, el, ev) => { const f = form(); if (f && dup && !again(ev)) saveOne(f, dup.more, as); },
   signsame: () => { const f = form(); if (!f?.last || !find('.pls-form')) return; keepAs(f, { ...read(f), ...metAs(f.last) }); show(); focus(titles().length ? '#pls-met' : '#pls-other'); },
   signback: () => { dup = null; show(); find('#pls-name')?.focus(); },
   signcancel: () => { const f = form(); if (!f) return; letGo(f); setForm(null); gen++; show(); focus(f.kind === 'many' ? sel('signmany') : !f.id ? sel('signadd') : sel('signopen', f.id)); },
   signrows: () => { const f = form(); if (f?.kind !== 'many') return; const v = read(f), n = v.rows.length; v.rows.push(...sheetRows(5)); keepAs(f, v); show(); focus(`#pls-name-${n}`); },
+  /** a line that was cleared stands in the form again, and is kept with Save, as a Clear is */
+  signput: id => { const f = form(), c = f && (cardOf(f)?.cleared || []).find(c => c.id === id); if (!c || !find('.pls-form')) return; keepAs(f, { ...read(f), back: [...kept(f)?.back || [], id] }); show(); focus(`#pls-${c.k}`, `#pls-was_${id}`, sel('signsave')); },
   signclear: k => { const f = form(), x = find(`#pls-${k}`); if (!f || !x) return; x.value = ''; keepAs(f, read(f)); x.focus(); },
   signstep: (id, field, el, ev) => {
     const r = rows.find(x => x.id === id); if (!r || again(ev)) return;
-    if (field !== 'invited_on') return step(r, field === 'came_on' ? { came_on: stand(r).on && stand(r).on < today() ? stand(r).on : today(), ...eventOf(r) && tiedTo(eventOf(r)) } : { [field]: today() }, `${field === 'came_on' ? 'Marked that they came:' : 'Welcomed'} ${first(r)}`, field === 'came_on' ? 'They came.' : 'Welcomed.');
+    if (field !== 'invited_on') return step(r, field === 'came_on' ? { came_on: stand(r).on && stand(r).on < today() ? stand(r).on : today(), came_was: stands(r), ...eventOf(r) && tiedTo(eventOf(r)) } : { [field]: today() }, `${field === 'came_on' ? 'Marked that they came:' : 'Welcomed'} ${first(r)}`, field === 'came_on' ? 'They came.' : 'Welcomed.');
     // Left without Save or Cancel and pressed again the same day, it is the same invitation, with the day they heard. On a later day it is a new one: they hear the day the event has now
     const f = { kind: 'invite', id }; if (wentTo(r, draft(f).to)) letGo(f); const e = eventAt(firstFor(r)), was = kept(f), old = mine().signBegun ||= {}; if (old[id] && old[id].at !== today()) delete old[id]; if (was && was.at !== today()) keepAs(f, { ...was, day: eventAt(was.to)?.on || '', at: today() });
     setForm(f); if (e && !begun(f) && !was) { old[id] = { to: e.id, day: e.on, at: today() }; saveMine(); } show(); enter('#pls-to');
@@ -413,10 +455,10 @@ Object.assign(APP.verbs, {
   // most people who are invited do not come the first time: no fuss, they are asked again. The last one they were asked to stays on the card, in words, so that they are asked to something else
   signnot: (id, b, el, ev) => { const r = rows.find(x => x.id === id); if (!r || again(ev)) return; const { e, ask, on, heard: known } = stand(r), heard = known || e?.on, waited = !e || on === r.invited_day && !r.knows_off;      // waited: they were expected on the day they had heard of. An event that went elsewhere since, or was off as far as they had heard, or that they heard of when it was over, nobody stayed away from
     const early = !heard ? !ask : !waited || heard > today() ? true : heard < today() ? false : !e?.from || +e.from.slice(0, 2) + e.from.slice(3, 5) / 60 > time.now() % 24;      // on the morning itself they call off: nobody stays away before it has begun, and with no time written nobody knows
-    step(r, { ...NOT_INVITED, missed_on: r.invited_on, missed_id: e ? e.id : '', missed_to: e ? asked({ ...e, on: heard }) : r.invited_to, missed_early: early, no_on: today(), no_was: only(r, NOT_INVITED) }, `${first(r)} is back under ${nameOf(earlier(r).length ? 'came' : 'next')}`, 'Not this time.'); },
+    step(r, { ...NOT_INVITED, missed_on: r.invited_on, missed_id: e ? e.id : '', missed_to: e ? asked({ ...e, on: heard }) : r.invited_to, missed_early: early, no_on: today(), no_was: (({ came_on, came_was, no_was, ...o }) => o)(stands(r)) }, `${first(r)} is back under ${nameOf(earlier(r).length ? 'came' : 'next')}`, 'Not this time.'); },
   signheard: (id, b, el, ev) => { const r = rows.find(x => x.id === id); if (!r || again(ev) || !news(r)) return; const { invited_day, knows_off, invited_to } = r; step(r, { ...eventOf(r).live ? { ...tiedTo(eventOf(r)), ...eventOf(r).on < today() ? { invited_day: '' } : {} } : { knows_off: true }, told_on: today(), told_was: { invited_day, knows_off: !!knows_off, invited_to } }, `Marked that they know: ${first(r)}`, 'They know.'); },
   // pressed by mistake, and seen the next day: Undo is long gone. Two of the third three wrote the whole event again, as "Something else" (25 December)
-  signdid: (id, b, el, ev) => { const r = rows.find(x => x.id === id); if (!r?.missed_on || again(ev)) return; const { on, e } = missedAt(r); if (!on || on > today()) return; step(r, { ...NOT_INVITED, invited_on: r.missed_on, ...e ? tiedTo(e) : { invited_to: r.missed_to }, ...NOT_MISSED, came_on: on }, `Marked that they came: ${first(r)}`, 'They came.'); },
+  signdid: (id, b, el, ev) => { const r = rows.find(x => x.id === id); if (!r?.missed_on || again(ev)) return; const { on, e } = missedAt(r); if (!on || on > today()) return; step(r, { ...NOT_INVITED, invited_on: r.missed_on, ...e ? tiedTo(e) : { invited_to: r.missed_to }, ...NOT_MISSED, came_on: on, came_was: stands(r) }, `Marked that they came: ${first(r)}`, 'They came.'); },
   // from the front page, or from an event that is over: the sheet for several people, met there
   // A sheet that was begun at another place keeps its place, or those people would be filed under this one; and it says so. An empty one is for this one
   signwrite: t => { const f = { kind: 'many' }, v = draft(f), at = metOf(v), begun = v.rows.some(r => r.name.trim() || r.phone.trim() || (r.email || '').trim()); setForm(f); if (!begun || !at) keepAs(f, { ...v, met: t, other: '' }); else if (at !== t) told = `You began this list at another place: ${at}. Save it, then add the people from ${t}.`;

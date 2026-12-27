@@ -217,7 +217,8 @@ def first_day(p):
 
 # On a phone the page makes room when the green line lies on the open job's buttons. It did so half a second after presses counted again, and "Mark as filed" came to lie where a finger was on its way to
 # "File at the Capitol" (R-440, found in review). So from 0.56 s after a press no button may change its place, also after a panel closes, and the first of them is never under the line.
-STAND = """() => { window.stands = []; const t0 = performance.now(), go = () => { window.stands.push([performance.now() - t0, [...document.querySelectorAll('#v-next-up .job.open .acts button')].filter(b => b.offsetParent).map(b => b.innerText.trim() + ' ' + Math.round(b.getBoundingClientRect().top)).join(' | ')]); if (performance.now() - t0 < 2200) setTimeout(go, 30); }; go(); }"""
+# Counted from the moment the press is there, as the page counts it: with the page four times slower it arrived 0.15 s after this is begun, and the buttons from before the press were taken for a move (tried here, 27 December).
+STAND = """() => { const from = () => { window.stands = []; window.t0 = performance.now(); }, go = () => { window.stands.push([performance.now() - t0, [...document.querySelectorAll('#v-next-up .job.open .acts button')].filter(b => b.offsetParent).map(b => b.innerText.trim() + ' ' + Math.round(b.getBoundingClientRect().top)).join(' | ')]); if (performance.now() - t0 < 2200) setTimeout(go, 30); }; window.standFrom = from; from(); addEventListener('click', from, { capture: true, once: true }); go(); }"""
 def stands_still(p):
     b = p.chromium.launch()
     for w, h in ((390, 844), (390, 664), (360, 640)):
@@ -226,7 +227,7 @@ def stands_still(p):
             if leaf: pg.evaluate("() => { const N = window.__nextup, j = N.M.nextUp().find(j => j.kind === 'write'); N.APP.go('next-up', j.id); }"); pg.wait_for_timeout(900); pg.locator('#v-next-up .job.open .acts [data-do=main]').first.click(); pg.wait_for_timeout(1200); ok(pg.locator('#leaf').is_visible(), f'stands still, {tag}: a panel opens')
             for step in range(1 if leaf else 3):
                 pg.evaluate(STAND)
-                if leaf: pg.evaluate("window.__nextup.APP.close()")
+                if leaf: pg.evaluate("() => { window.standFrom(); window.__nextup.APP.close(); }")
                 else:
                     go = pg.locator('#v-next-up .job.open .acts .btn:is([data-do=finish],[data-do=main]):visible')
                     if not go.count(): break

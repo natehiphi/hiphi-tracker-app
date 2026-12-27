@@ -707,6 +707,171 @@ def came_by_hand(p):
         it_is_over(b, size); b.open_card(b.by('Abe Sample')['id']); b.act('signremove'); in_calendar(b, 'to 04-03'); b.pg.evaluate("window.__nextup.APP.verbs.planview('people')"); b.pg.wait_for_timeout(300); b.act('signgone'); b.pg.locator('#v-plan .pls-gone .pls-p', has_text='Abe').locator('[data-do=signreturn]').click(); b.pg.wait_for_timeout(350); ok(on_cards(b)['Abe'] == W3, f'{tag}: brought back: the right day', on_cards(b)['Abe'])
     b.done('came by hand')
 
+# ---------- pressed by mistake, and seen a day later ----------
+# Each state a card can be in, how it comes about, and the day it is looked at. In each of them every Clear of the form and every button of the card is pressed by mistake. The next day it is put right on the page, and then the card, its
+# heading and its form say what they would have said without the mistake (a tester, 27 December: a Clear beside an earlier "Came to ..." was for good, and "I would be nervous about Clear")
+SAID4 = dict(invited_day='2026-04-04', invited_to='Talk with my street, Sat, April 4'); SEEN4 = dict(invited_on='', invited_id='', invited_day='', invited_to='')
+def again_to(to, **own): return lambda b: (b.card('Bo').locator('[data-do=signstep][data-b=invited_on]').click(), b.pg.wait_for_timeout(300), b.fill(to=to, **own), b.save())
+def tap(verb, field=''): return lambda b: (b.card('Bo').locator(f'[data-do={verb}]' + (f'[data-b={field}]' if field else '')).click(), b.pg.wait_for_timeout(350))
+def on_day(d): return lambda b: anew(b, d)
+def off_calendar(b): move(b, X, removed_at='2026-04-01T10:00:00Z')
+def to_day(id, d): return lambda b: move(b, id, on=d)
+STANDS = [
+    ('new', dict(welcomed_on='', **SEEN4), '2026-04-05', []),
+    ('welcomed', dict(SEEN4), '2026-04-05', []),
+    ('invited, still to come', {}, '2026-04-05', []),
+    ('invited, over', {}, '2026-04-12', []),
+    ('invited in their own words', dict(invited_id='', invited_day='', invited_to='A walk on the beach'), '2026-04-12', []),
+    ('still to be told', SAID4, '2026-04-02', []),
+    ('told of the new day', SAID4, '2026-04-02', [tap('signheard')]),
+    ('told of the new day, both over', SAID4, '2026-04-02', [tap('signheard'), on_day('2026-04-13')]),
+    ('told that it is off', {}, '2026-04-02', [off_calendar, tap('signheard')]),
+    ('told that it is off, invited anew', {}, '2026-04-02', [off_calendar, tap('signheard'), again_to(EVENING)]),
+    ('said no before', {}, '2026-04-05', [tap('signnot')]),
+    ('said no, and it is over', {}, '2026-04-05', [tap('signnot'), on_day('2026-04-13')]),
+    ('did not come', {}, '2026-04-13', [tap('signnot')]),
+    ('did not come, invited to the next', {}, '2026-04-13', [tap('signnot'), again_to(EVENING)]),
+    ('came', {}, '2026-04-12', [tap('signstep', 'came_on')]),
+    ('came, not told of the new day', SAID4, '2026-04-12', [tap('signstep', 'came_on')]),
+    ('came, and it went to a later day', {}, '2026-04-12', [tap('signstep', 'came_on'), to_day(X, '2026-05-02')]),
+    ('came after a no', {}, '2026-04-05', [tap('signnot'), on_day('2026-04-13'), tap('signdid')]),
+    ('invited again', {}, '2026-04-12', [tap('signstep', 'came_on'), again_to(EVENING)]),
+    ('invited again, and a no', {}, '2026-04-12', [tap('signstep', 'came_on'), again_to(EVENING), tap('signnot')]),
+    ('came twice', {}, '2026-04-12', [tap('signstep', 'came_on'), again_to(EVENING), on_day('2026-04-26'), tap('signstep', 'came_on')]),
+    ('came twice, invited once more', {}, '2026-04-12', [tap('signstep', 'came_on'), again_to(EVENING), on_day('2026-04-26'), tap('signstep', 'came_on'), again_to('*', other='A walk on the beach')]),
+]
+def keep_all(b): return b.pg.evaluate(f"async () => {{ {KEEP} return JSON.stringify(k.store.signups[S.me.id]); }}")
+def put_all(b, s, day=None):
+    """Bo's card as it was, and the day, in the page that is open: some six hundred times over, a new page each time took a quarter of an hour"""
+    b.clock = day or b.clock
+    b.pg.evaluate(f"async ([s, to]) => {{ {KEEP} const t = await import('./nextup/time.js'), g = await import('./nextup/signups.js'); window.__days += Math.round((Date.parse(to) - Date.parse(t.ymd(t.now()))) / 864e5); if (s) {{ k.store.signups[S.me.id] = JSON.parse(s); k.saveStore(); }} await g.load(); window.__nextup.APP.verbs.planview('people'); }}", [s, b.clock]); b.pg.wait_for_timeout(60)
+def bo_all(b):
+    """the heading, the card, the form with its days, and what is kept of it, without what the page keeps for putting things back"""
+    h = [h for h in GROUPS if 'Bo Sample' in b.under(h)]; c = bo_card(b); open_bo(b); t = b.text('.pls-form').split(' Cleared: ')[0].split(' Practice copy: ')[0]; days = b.pg.evaluate("[...document.querySelectorAll('#v-plan .pls-form :is(input[type=date], #pls-tied, #pls-invited_to)')].map(e => e.id.replace(/was_.*/, 'was') + '=' + e.value)"); shut(b)
+    row = {k: v for k, v in b.by('Bo Sample').items() if v and k != 'cleared' and not k.endswith('_was')}; row['came_before'] = [{k: v for k, v in x.items() if v and k != 'id' and not k.endswith('_was')} for x in row.get('came_before', [])]
+    return dict(under=h, card=c, form=t, days=days, row=row)
+def differs(a, b): return {k: [a[k], b[k]] for k in a if a[k] != b[k]}
+def next_day(d): return (datetime.date.fromisoformat(d) + datetime.timedelta(days=1)).isoformat()
+def call(b, v, *a): b.pg.evaluate("([v, a]) => { window.__nextup.APP.verbs[v](...a); }", [v, a]); b.pg.wait_for_timeout(40)      # what only leads to the button in question is not pressed: a second press on the same spot within 0.4 seconds is left out by the page
+def open_bo(b): call(b, 'signopen', b.by('Bo Sample')['id']); b.pg.locator('#v-plan .pls-form').wait_for()
+def push(b, at, wait=60):
+    b.pg.wait_for_timeout(max(0, 420 - (time.time() - getattr(b, 'pushed', 0)) * 1000)); at.click(); b.pushed = time.time(); b.pg.wait_for_timeout(wait)
+def shut(b): call(b, 'signcancel')
+def put_back(b, n=0): push(b, b.pg.locator('#v-plan .pls-form [data-do=signput]').nth(n))
+def day_lines(b): return b.pg.locator('#v-plan .pls-form .pls-day label').all_inner_texts()
+def clear_nth(b, j): open_bo(b); push(b, b.pg.locator('#v-plan .pls-form .pls-day').nth(j).get_by_role('button')); keep_form(b)
+def keep_form(b): push(b, b.pg.locator('#v-plan .pls-form [data-do=signsave]:not([data-a])'))
+
+def by_mistake(p, part, size):
+    b = B(p); tag0 = f'by mistake {size[0]}'
+    for i, (name, bo, clock, how) in enumerate(STANDS):
+        if i % 4 != part: continue
+        tag = f'{tag0}, {name}'; two_events(b, size, bo, clock)
+        for f in how: f(b)
+        ok(not b.form(), f'{tag}: (the card stands, no form is open)')
+        now = b.clock; then = next_day(now); s = keep_all(b); same_day = bo_all(b); put_all(b, s, then); want = bo_all(b); put_all(b, s, now); open_bo(b); lines = day_lines(b); shut(b); ok('Cleared:' not in want['form'], f'{tag}: (nothing cleared yet)')
+        # every Clear of the form
+        for j, l in enumerate(lines):
+            put_all(b, s, now); clear_nth(b, j); u = b.pg.locator('#undo').inner_text(); after = bo_card(b); cleared = keep_all(b); ok(u.startswith('Saved: Bo') and 'Undo' in u and 'Cleared' not in after and 'Put it back' not in after, f'{tag}: Clear beside "{l}", saved: there is an Undo, and the card itself says nothing of it', [u, after])
+            push(b, b.pg.locator('#undo [data-do=undo]')); d = differs(same_day, bo_all(b)); ok(not d, f'{tag}: "{l}": Undo: all as it was', d)
+            put_all(b, cleared, then)
+            if not j: anew(b)       # once for each state really opened again
+            open_bo(b); t = b.text('.pls-form'); n = b.pg.locator('#v-plan .pls-form [data-do=signput]').count(); ok(n == 1 and t.count('Cleared: ') == 1, f'{tag}: "{l}": the next day the form says what was cleared, once', t[-260:])
+            if not n: shut(b); continue
+            put_back(b); ok(b.pg.locator('#v-plan .pls-form [data-do=signput]').count() == 0 and day_lines(b) == lines and b.pg.evaluate("document.activeElement.closest('.pls-day') !== null"), f'{tag}: "{l}": put back, it stands in the form again, and the keyboard is there', day_lines(b)); keep_form(b)
+            if not j: anew(b)
+            d = differs(want, bo_all(b)); ok(not d, f'{tag}: "{l}": put back and saved: as if it had not been cleared', d)
+        # every step on the card, and its own Clear the next day
+        put_all(b, s, now); steps = b.card('Bo').locator('[data-do=signstep], [data-do=signnot], [data-do=signheard], [data-do=signdid]').evaluate_all("l => l.map(e => [e.dataset.do, e.dataset.b || '', e.innerText.trim()])")
+        for verb, field, word in steps:
+            put_all(b, s, now); push(b, b.card('Bo').locator(f'[data-do={verb}]' + (f'[data-b={field}]' if field else '')))
+            if field == 'invited_on': b.fill(to='*', other='Something quite else'); keep_form(b)
+            c = bo_card(b); ok(c != same_day['card'] or field == 'welcomed_on', f'{tag}: {word}: (pressed)', c); put_all(b, None, then); k = {'signnot': 'no_on', 'signheard': 'told_on', 'signdid': 'came_on'}.get(verb, field); open_bo(b); push(b, b.pg.locator(f'#v-plan .pls-form [data-do=signclear][data-a={k}]')); keep_form(b)
+            d = differs(want, bo_all(b)); ok(not d, f'{tag}: "{word}" pressed by mistake, cleared the next day: as if it had not been pressed', d)
+        # and Remove
+        put_all(b, s, now); open_bo(b); push(b, b.pg.locator('#v-plan [data-do=signremove]')); put_all(b, None, then); back = b.pg.get_by_role('button', name='Bring back: Bo Sample'); back.count() or call(b, 'signgone'); push(b, back); d = differs(want, bo_all(b)); ok(not d, f'{tag}: Remove, and brought back the next day: all is there', d)
+    b.done(tag0)
+
+@test
+def pressed_by_mistake(p):
+    """every Clear of the form and every button of the card, in each state a card can be in, pressed by mistake and put right the next day"""
+    by_mistake(p, 0, PHONE)
+
+@test
+def pressed_by_mistake_2(p):
+    """the same, the second part"""
+    by_mistake(p, 1, WIDE)
+
+@test
+def pressed_by_mistake_3(p):
+    """the same, the third part"""
+    by_mistake(p, 2, PHONE)
+
+@test
+def pressed_by_mistake_4(p):
+    """the same, the last part"""
+    by_mistake(p, 3, WIDE)
+
+def undo_a_save(p, size):
+    b = B(p); tag = f'undo a save {size[0]}'; CAME = dict(came_on='2026-04-11'); HAD, NEW = f'Came to {STREET}', f'Invited to {EVENING}'; strip = lambda: ' '.join(b.pg.locator('#undo').inner_text().split()) if b.pg.locator('#undo').is_visible() else ''
+    key = lambda: (b.pg.evaluate("document.activeElement?.blur()"), b.pg.keyboard.press('Control+z'), b.pg.wait_for_timeout(500)); row = lambda: {k: v for k, v in b.by('Bo Sample').items() if v}; plain = lambda: {k: v for k, v in row().items() if k != 'cleared' and not k.endswith('_was')}; sure = lambda: b.pg.wait_for_timeout(420)
+    # what was typed over: a phone number, an email, everything. Undo and Command Z put back all of it and nothing else
+    two_events(b, size, {}); r0 = b.by('Bo Sample'); i = r0['id']; b.open_card(i); b.save(); ok(strip() == 'Saved: Bo', f'{tag}: nothing changed: saved, and there is nothing to undo', strip()); sure()
+    for what, typed in (('the number', dict(phone='8085550199')), ('the email', dict(email='other@example.com')), ('all of it', dict(name='Beau Sample', phone='8085550198', zip='96817', email='x@example.com', note='After work', call=False, mail=True))):
+        for how in (b.undo, key):
+            b.open_card(i); b.fill(**typed); b.save(); r = next(x for x in b.rows() if x['id'] == i); ok(r != r0 and strip() == f"Saved: {typed.get('name', 'Bo').split()[0]} Undo", f'{tag}: {what} typed over: the message has Undo', [strip(), r]); how(); r = next(x for x in b.rows() if x['id'] == i); ok(r == r0 and not b.form() and strip() == '' or r == r0 and 'Undo' not in strip(), f'{tag}: {what}: as it was', [strip(), {k: [r[k], r0.get(k)] for k in r if r[k] != r0.get(k)}]); sure()
+    ok(b.pg.evaluate("document.activeElement.dataset.a") == i, f'{tag}: and the keyboard is on the name'); b.shot(f'undo-a-save-{size[0]}')
+    # the same number as somebody else: both are said, and the Undo stands there too
+    b.add(name='Cy Sample', phone='8085550177', call=True); sure(); b.open_card(i); b.fill(phone='8085550177'); b.save(); ok(strip() == 'Saved: Bo. Cy has the same number Undo', f'{tag}: the same number: the words and the Undo', strip()); b.shot(f'same-number-undo-{size[0]}'); over = b.pg.evaluate("document.documentElement.scrollWidth - innerWidth"); ok(over <= 0, f'{tag}: it fits', over); b.undo(); ok(b.by('Bo Sample')['phone'] == r0['phone'], f'{tag}: the same number: as it was')
+    # somebody new: Undo takes them off again, and they are among who was removed
+    sure(); n = len(b.rows()); b.add(name='Dee Sample', phone='8085550166', call=True); ok(strip() == 'Saved: Dee Undo' and len(b.rows()) == n + 1, f'{tag}: somebody new has an Undo', strip()); b.undo(); ok(len(b.rows()) == n and 'Dee Sample' not in b.pg.inner_text('#v-plan'), f'{tag}: and is off the list again', len(b.rows())); b.act('signgone'); b.pg.get_by_role('button', name='Bring back: Dee Sample').click(); b.pg.wait_for_timeout(350); ok(b.card('Dee').count() == 1, f'{tag}: and can be brought back')
+    b.act('signadd'); b.fill(name='Eve Sample', phone='8085550155', call=True); b.act('signsave', 'more'); ok(b.form() == 1 and strip() == '', f'{tag}: "Save and add another": the word stands above the form, no message lies over it', strip()); b.act('signcancel')
+    # the visit that was lost (a tester, 27 December)
+    again = lambda to=EVENING, **k: again_to(to, **k)(b)
+    two_events(b, size, CAME, '2026-04-12'); again(); was = plain(); c0 = bo_card(b); sure(); bo_form(b); clear(b, HAD); b.save(); c = bo_card(b); ok(HAD not in c and NEW in c and strip() == 'Saved: Bo Undo', f'{tag}: the visit cleared', [c, strip()]); key(); ok(bo_card(b) == c0 and plain() == was, f'{tag}: Command Z: they were there', bo_card(b))
+    sure(); bo_form(b); clear(b, HAD); b.save(); anew(b, '2026-04-13'); t = bo_form(b); ok(f'Cleared: {HAD}. Put it back' in t and b.pg.get_by_role('button', name=f'Put it back: {HAD}').count() == 1, f'{tag}: the next day the form says so', t[-260:]); b.shot(f'cleared-{size[0]}')
+    put_back(b); b.act('signcancel'); ok(HAD not in bo_card(b), f'{tag}: Cancel: nothing was put back', bo_card(b)); sure(); t = bo_form(b); ok(f'Cleared: {HAD}.' in t, f'{tag}: and it is still offered', t[-200:])
+    put_back(b); b.fill(phone='8085550144', note='Call after six'); sure(); clear(b, HAD); b.save(); ok(plain()['phone'] == '+18085550144' and HAD not in bo_card(b) and [c['k'] for c in row()['cleared']] == ['came_on'], f'{tag}: put back, cleared again in the same form, a number typed: only the number is new, and it is kept once', row()); sure()
+    t = bo_form(b); ok(t.count('Cleared: ') == 1, f'{tag}: one line', t[-300:]); put_back(b); b.fill(phone='8085550101', note=''); b.save(); ok(plain() == was and strip() == 'Saved: Bo Undo', f'{tag}: put back, with the old number: all as it was', [plain(), was]); key(); ok(HAD not in bo_card(b) and plain()['phone'] == '+18085550144' and row()['cleared'], f'{tag}: Undo of that: cleared as before, and still to be put back', row()); sure(); bo_form(b); put_back(b); b.fill(phone='8085550101', note=''); b.save()
+    # other things happened since: it takes its place among what they came to, by its day
+    sure(); bo_form(b); clear(b, HAD); b.save(); anew(b, '2026-04-26'); b.card('Bo').locator('[data-b=came_on]').click(); b.pg.wait_for_timeout(400); again('*', other='A walk on the beach'); c1 = bo_card(b); ok(HAD not in c1 and f'Came to {EVENING} Invited to A walk on the beach' in c1, f'{tag}: (since then they came to the next, and were invited once more)', c1); sure(); bo_form(b); put_back(b); b.save(); c = bo_card(b); ok(f'{HAD} Came to {EVENING} Invited to A walk on the beach' in c, f'{tag}: put back in its place, and nothing else is changed', c)
+    sure(); bo_form(b); ok(b.pg.locator('#v-plan .pls-form [data-do=signput]').count() == 0, f'{tag}: and is not offered again'); b.act('signcancel')
+    # both visits cleared at once, and put back one after the other, the later one first
+    sure(); bo_form(b); clear(b, HAD); sure(); clear(b, f'Came to {EVENING}'); b.save(); c2 = bo_card(b); ok('Came to' not in c2, f'{tag}: both cleared', c2); anew(b, '2026-04-27'); sure(); bo_form(b); n = b.pg.locator('#v-plan .pls-form .pls-back').all_inner_texts(); ok(len(n) == 2 and EVENING in n[0] and STREET in n[1], f'{tag}: two lines, the latest above', n); b.shot(f'cleared-two-{size[0]}'); put_back(b); put_back(b); b.save(); ok(bo_card(b) == c, f'{tag}: both put back, each in its place', bo_card(b))
+    # the only thing a card says is that they came: cleared, invited to something else, and it is there again as a line of its own
+    two_events(b, size, CAME, '2026-04-12'); sure(); bo_form(b); clear(b, 'Came'); clear(b, 'Invited'); b.save(); c = bo_card(b); ok('Came' not in c and 'Invited' not in c, f'{tag}: Invited and Came cleared: nothing is left', c); again(); sure(); t = bo_form(b); ok(f'Cleared: {HAD}.' in t and t.count('Cleared: ') == 1, f'{tag}: invited to the next: that they came to the first is offered still', t[-300:]); put_back(b); b.save(); c = bo_card(b); ok(f'{HAD} {NEW}' in c, f'{tag}: both on the card', c)
+    # an invitation that was cleared is no longer offered once they are invited to something else
+    two_events(b, size, {}, '2026-04-05'); sure(); bo_form(b); clear(b, 'Invited'); b.save(); again(); sure(); t = bo_form(b); ok('Cleared' not in t and NEW[11:] in b.pg.locator('#pls-tied option:checked').inner_text(), f'{tag}: a newer invitation stands: the old one is not offered', t[-300:]); b.act('signcancel')
+    # removed, and signed up again: a new start, and what they came to can be put back
+    two_events(b, size, CAME, '2026-04-12'); again(); sure(); bo_form(b); b.act('signremove'); sure(); b.add(name='Bo Sample', phone='8085550101', call=True); c = bo_card(b); ok(HAD not in c and NEW not in c and strip() == 'Saved: Bo Undo', f'{tag}: removed and signed up again: a new start', [c, strip()]); sure(); t = bo_form(b); ok(f'Cleared: {HAD}.' in t and t.count('Cleared: ') == 1, f'{tag}: what they came to can be put back', t[-300:]); put_back(b); b.save(); ok(HAD in bo_card(b), f'{tag}: and stands again', bo_card(b))
+    # a name of an idea is only ever words
+    ODD = 'Tea & <b>talk</b> "at mine"'; two_events(b, size, dict(came_on='2026-04-11', invited_id='', invited_day='', invited_to=ODD), '2026-04-12'); again(); c0 = bo_card(b); sure(); bo_form(b); clear(b, 'Came to Tea'); b.save(); sure(); t = bo_form(b); ok(f'Cleared: Came to {ODD}. Put it back' in t, f'{tag}: odd signs stay as they are typed', t[-220:]); put_back(b); ok(any(ODD in l for l in day_lines(b)), f'{tag}: in the label too', day_lines(b)); b.save(); ok(bo_card(b) == c0, f'{tag}: odd signs: as it was', bo_card(b))
+    b.done(tag)
+
+@test
+def save_undone(p):
+    """Save has an Undo and Command Z, as every other step has, and a visit that was cleared can be put back later (a tester, 27 December: that somebody had been there was lost for good)"""
+    undo_a_save(p, PHONE)
+
+@test
+def save_undone_wide(p):
+    """the same on a laptop"""
+    undo_a_save(p, WIDE)
+
+@test
+def cleared_then_put_right(p):
+    """a day put right in the calendar holds, also for what was cleared before it: with Undo, and put back later"""
+    b = B(p); sure = lambda: b.pg.wait_for_timeout(420)
+    for size in (PHONE, WIDE):
+        W4, W3 = f"Came to {words('04-04')}", f"Came to {words('04-03')}"
+        for how in ('undo', 'later'):
+            it_is_over(b, size); tag = f'cleared, then put right {size[0]}, {how}'; again = lambda n: (b.card(n).locator('[data-b=invited_on]').click(), b.pg.wait_for_timeout(350), b.fill(to=EVENING), b.save()); wipe = lambda n, w: (sure(), b.card(n).locator('.pls-name').click(), b.pg.wait_for_timeout(350), clear(b, w), b.save())
+            again('Abe'); c0 = on_cards(b)['Abe']; wipe('Abe', W4); ok('Came to' not in on_cards(b)['Abe'], f'{tag}: (the visit is cleared)', on_cards(b)['Abe']); in_calendar(b, 'to 04-03'); b.pg.evaluate("window.__nextup.APP.verbs.planview('people')"); b.pg.wait_for_timeout(300)
+            if how == 'undo': b.pg.evaluate("document.activeElement?.blur()"); b.pg.evaluate("async () => { const m = await import('./nextup/m.js'), e = [...m.logOf()].reverse().find(e => /^Saved: Abe/.test(e.say)); await window.__nextup.APP.undo(e.n); }"); b.pg.wait_for_timeout(500)
+            else: anew(b, '2026-04-07'); b.card('Abe').locator('.pls-name').click(); b.pg.wait_for_timeout(350); t = b.text('.pls-form'); ok(f'Cleared: {W3}. Put it back' in t, f'{tag}: the line has the right day', t[-240:]); put_back(b); b.save()
+            ok(on_cards(b)['Abe'] == c0.replace(W4, W3), f'{tag}: they came, on the right day', [on_cards(b)['Abe'], c0])
+    b.done('cleared, then put right')
+
 @test
 def no_by_mistake(p):
     """"Not this time" pressed for the wrong person on an event still ahead, and seen a day later: the no stayed on the card for good once the event had moved (testers, 26 December). The form has a line for it, and its Clear puts the invitation back as it was"""
