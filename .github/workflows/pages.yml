@@ -4,13 +4,13 @@
 # 3 seconds on a weak 3G phone. Each trimmed file gets a .map beside it, so an error report's file:line:col can be
 # turned back into the repository's own line (node tools/unmap.mjs pub/home.js:1:23456).
 # What a run does: builds the trimmed copy in a scratch folder, checks it (every file still parses as a module, has the
-# same imports as its original and is no bigger; then tools/trim_smoke.py loads the welcome, a returner's Home and a
-# bill page in both looks, and the practice copy, in a phone-sized browser with the privacy signal set, so no visit is
-# counted), and only then publishes it. A failed check publishes nothing, so the last good site stays up and GitHub emails
+# same imports as its original and is no bigger; then tools/trim_smoke.py opens the team's two apps, Staff v6 and Next Up, in
+# the practice copy, on a laptop and a phone), and only then publishes it. Until 27 Dec 2026 it loaded the public page on live
+# data instead, and a slow answer from the database could hold up the team's own updates (R-448, R-449). A failed check publishes nothing, so the last good site stays up and GitHub emails
 # whoever pushed. The repository's files are never changed by this.
 # Why "workflow_run": share-pages and test-shots commit with the job's own token, and GitHub starts no push run for
-# those, so without this their pages and pictures would never be published. share-pages runs hourly January to June and
-# usually changes nothing, so a run that follows one of them first asks the live site which commit it shows
+# those, so without this their pages and pictures would never be published. Both are started by hand only since R-449 and
+# may change nothing, so a run that follows one of them first asks the live site which commit it shows
 # (published.txt, written by tools/trim.mjs: line 1 the commit, line 2 the UTC time) and stops at once, before any install,
 # when that is the commit it would publish. It cannot lose a push this way: a push run, and a manual one, always builds.
 # If published.txt is missing or cannot be fetched (true until Pages is switched), it builds. published.txt also tells
@@ -59,10 +59,6 @@ jobs:
         if: steps.news.outputs.skip != 'true'
         with:
           node-version: 22
-      # Its patterns read the source's line structure, so it runs on the source, before trimming.
-      - name: The page's first load is still split the way R-122 made it
-        if: steps.news.outputs.skip != 'true'
-        run: node tools/check_split.mjs
       - name: esbuild (an exact version, kept out of the repository)
         if: steps.news.outputs.skip != 'true'
         run: npm install --prefix "$RUNNER_TEMP/deps" esbuild@0.28.2 --no-audit --no-fund --loglevel=error
@@ -80,7 +76,7 @@ jobs:
         if: steps.news.outputs.skip != 'true'
         run: |
           python3 tools/trim_smoke.py --serve "$RUNNER_TEMP/site" 8832 > /dev/null 2>&1 &
-          for i in $(seq 1 20); do curl -sf -o /dev/null http://127.0.0.1:8832/track.html && break; sleep 0.5; done
+          for i in $(seq 1 20); do curl -sf -o /dev/null http://127.0.0.1:8832/nextup.html && break; sleep 0.5; done
           TRIM_CHROME=chrome python3 tools/trim_smoke.py http://127.0.0.1:8832/
       - name: Is Pages set to publish from this workflow?
         id: gate

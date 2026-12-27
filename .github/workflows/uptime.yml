@@ -1,3 +1,5 @@
+# By hand only since 27 Dec 2026 (R-449, Nate: the tracker has no public page; the page stays online, unchecked). To bring the
+# hourly check back, put these two lines under "on:":   schedule:   and   - cron: '23 * * 1-6,11,12 *'
 # The published public page, checked once an hour from November to June (R-111, the assessment's U1): a phone-sized
 # browser loads it with the privacy signal set (so the visit is not counted) and the job fails if the page does not
 # draw within 30 seconds, shows "We couldn't load the bills" or throws, on Home, a bill page, Find and the legislators.
@@ -6,8 +8,6 @@
 # minutes are not counted. GitHub may start it late; it is a backstop behind the error reports visitors' browsers send.
 name: Public page check
 on:
-  schedule:
-    - cron: '23 * * 1-6,11,12 *'
   workflow_dispatch:
 concurrency: uptime
 jobs:

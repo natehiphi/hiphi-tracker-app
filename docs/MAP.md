@@ -4,6 +4,9 @@ Read the part your task needs. CLAUDE.md keeps only the rules and pointers. The 
 
 ## Where things stand (verified 2026-10-01)
 
+- **27 Dec 2026 (R-449): the tracker is for the team only, there is no public page.** What this map says about the public tracker
+  describes files that stay online unchanged and unworked on; its tests are still in `tests/` but run nowhere by themselves.
+
 - **Staff v2 is the staff app at the main address** (`index.html` and `staff.html`); the old app stays at `classic.html`
   until Nate's walk-through (R-010), and until then a data-layer change goes into both (`node staff/tools/parity.mjs`).
 - **The public tracker** (`track.html`, `pub/`): people follow issues (R-018); the first visit is R-023's, with two endings
@@ -109,7 +112,7 @@ session is dark (until January 2027).
   ask)`, `shareAsk(b, x)` in bill.js; the routes `#/bill/<n>/testify|email|ask|floor|conference|governor` open the ask
   (`openAsk`). The pages carry no `<meta http-equiv="refresh">` and no `og:url` (Facebook's robot followed the first to
   the general card and links to the second without `?via=`); keep it that way. Built by `node tools/share_pages.mjs`
-  (public views, public key; `--check` to preview, `--out DIR`), hourly January to June and daily otherwise by
+  (public views, public key; `--check` to preview, `--out DIR`), by hand only since R-449 (hourly January to June before) by
   `.github/workflows/share-pages.yml`, which commits only when a page changed. `404.html` sends a `b/` or `i/` link
   whose page is not built yet to the tracker, `b/HB2121-testify` to `#/bill/HB2121/testify`. Each card has its ask's
   picture, and a bill with an issue that ask's picture for its issue (topic icon, colour, name): `pub/og/<ask>.jpg` and
@@ -153,8 +156,8 @@ session is dark (until January 2027).
   (Make a link page; `site_cards`, `public_site_cards`). Home between sessions offers "Write to my legislators".
 - **The published copy is trimmed** (R-422, 29 Nov 2026): the Publish job (`.github/workflows/pages.yml`) runs
   `tools/trim.mjs` (esbuild, whitespace and comments only, pinned; `pub/`, `one/`, `icons.js`, `icons-drawn.js`,
-  `share-icon.js`, `stops.js`), checks the copy (module syntax, the same imports, none bigger, `check_split.mjs` on the source,
-  `tools/trim_smoke.py` on live data) and only then publishes; about 38% less code after gzip. Each trimmed file has a
+  `share-icon.js`, `stops.js`), checks the copy (module syntax, the same imports, none bigger, and
+  `tools/trim_smoke.py`: Staff v6 and Next Up in the practice copy, R-449) and only then publishes; about 38% less code after gzip. Each trimmed file has a
   `.map`: `node tools/unmap.mjs pub/home.js:1:23456` turns an error report's position into the repo's line.
 - **Speed** (R-067): the Supabase library is pinned (`SUPABASE_JS` in core.js, preloaded in track.html; change both
   together), and boot starts `loadReference()` and `loadPool()` alongside the catalog instead of after it.
@@ -820,7 +823,7 @@ python3 tests/consent.py            # the sign-in page's "Keep me updated" start
 python3 tests/year_links.py         # year-proof bill links in the sandbox, with a 2025 copy of one bill served into the snapshot (R-110); 14 checks
 python3 tests/year_links_live.py    # the same on the published site, with the share pages going where they say (R-110, R-169); 11 checks
 python3 tests/errlog.py             # the public page's error reports: what is sent, what never is, the early catcher (R-111); 17 checks
-python3 tests/uptime.py             # the published page draws four screens with no error, as the hourly GitHub job checks it (R-111)
+python3 tests/uptime.py             # the published page draws four screens with no error (R-111; hourly on GitHub until R-449)
 python3 tests/share_links.py        # one share everywhere, the link newcomer, the share pages passing ?via= on, Staff v2's hearing back link and Help words (R-112, R-113, R-114); 24 checks
 python3 tests/share_asks.py         # a shared link opens the ask it names, as a newcomer on a phone; every built share page leads with its ask, no instant redirect, no og:url, the ask's picture; the practice copy's own pages (R-169); 19 checks
 python3 tests/links_keep.py         # the walkthrough link, the My issues link restored in a fresh browser, "What's next", the calendar feed, and the finale on a phone with no issues link (it lives only under More since 10/10, R-123 (a)) (R-123 to R-126); 14 checks

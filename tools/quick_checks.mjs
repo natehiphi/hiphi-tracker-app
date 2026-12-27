@@ -1,4 +1,4 @@
-// The quick checks: the Tests steps that need no browser and take seconds (about 8 together). One list, run in two places
+// The quick checks: the Tests steps that need no browser and take seconds (a few together). One list, run in two places
 // (R-278, Nate's go 15 Oct): before every push from this machine (the pre-push hook in backend/.githooks), so a stale words
 // list or a syntax slip is refused with its reason before it reaches main, and as the first step of Tests on GitHub.
 // Every check runs even when one fails, so one run names every stale check at once instead of one per push.
@@ -36,20 +36,13 @@ function shards() {
   return { ok: !bad.length, out: bad.map(b => `No shard for: ${b}\n  its if: line should be  if: \${{ !cancelled() && matrix.shard == ${light} }}`).join('\n') };
 }
 
+// The public page's own eight checks went with its tests on 27 Dec 2026 (R-449: the tracker has no public page); their files are in tests/ and tools/.
 const CHECKS = [
   ['Every browser step in Tests names its machine (R-345)', shards],
   ['Syntax of every JS file (module-aware)', syntax],
   ['The two staff apps make the same data calls', 'staff/tools/parity.mjs'],
-  ["The public page's first load carries the kernel only (R-122)", 'tools/check_split.mjs'],
   ['Next Up asks for every file of its first screen at once (R-438)', 'tests/nextup_first_load_test.mjs'],
-  ["The suggested bill's rules", 'tests/rank_test.mjs'],
   ['HIPHI\'s words ("e-cigarettes", never "vapes", R-158)', 'tests/words_test.mjs'],
-  ['The share cards lead with the ask and open it (R-169)', 'tests/share_cards_test.mjs'],
-  ['What kind of advocate are you? Its words and its scoring (R-217, a draft)', 'tests/quiz_test.mjs'],
-  ['The words list for the checker panel is current (R-166 step 3)', 'tools/words_extract.mjs', '--check'],
-  ['Where a bill stands: six words, written once (R-212 #44)', 'tests/stands_test.mjs'],
-  ["The Capitol's action lines in plain words, never a committee code (R-212 #45)", 'tests/capitol_words_test.mjs'],
-  ['The public page follows the newest session calendar (R-012)', 'tests/session_year_test.mjs'],
 ];
 
 const failed = [];

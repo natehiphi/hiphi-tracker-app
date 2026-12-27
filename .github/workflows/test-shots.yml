@@ -1,3 +1,4 @@
+# By hand only since 27 Dec 2026 (R-449, Nate: the tracker has no public page, so its A/B tests need no new pictures).
 # Pictures of every A/B test's versions for staff's Tests page (tools/test_shots.py, R-201, Nate 10/7: "screenshots easily
 # accessible so it's easy to compare the multiple options"). Runs on every push that changes the public pages or the
 # practice copy's data, so a version's picture is never older than the version; a picture is retaken only when its screen's
@@ -5,14 +6,6 @@
 # Its own commit (shots/ only) is made with the job's token, which starts no other run.
 name: test-shots
 on:
-  push:
-    branches: [main]
-    paths:
-      - 'track.html'
-      - 'pub/**'
-      - '!pub/og/**'
-      - 'demo/**'
-      - 'tools/test_shots.py'
   workflow_dispatch:
 permissions:
   contents: write

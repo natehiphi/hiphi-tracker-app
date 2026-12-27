@@ -2,8 +2,8 @@
 
 Public repo `natehiphi/hiphi-tracker-app`, published from `main` at
 https://natehiphi.github.io/hiphi-tracker-app/ by the Publish job (R-422, 29 Nov 2026: `.github/workflows/pages.yml`):
-on every push it publishes a trimmed copy (the public tracker's comments and indentation out, `tools/trim.mjs`; the repo's
-files never change), only after its checks pass; a failed check publishes nothing and the last good site stays.
+on every push it publishes a trimmed copy (the comments and indentation of `pub/` out, `tools/trim.mjs`; the repo's
+files never change), only after Staff v6 and Next Up open in it without an error (`tools/trim_smoke.py`); a failed check publishes nothing and the last good site stays.
 `published.txt` on the site names the commit that is live. Rollback: Settings, Pages, Source "Deploy from a branch",
 `main`, `/ (root)`. The backend (schema, migrations, sync, runbooks, `HANDOFF.md`, the items in
 `work/`) is the private repo in `../backend`; its CLAUDE.md says how work flows (the items, the build brief, the lock, the
@@ -18,6 +18,12 @@ page and the staff app and where it stands. Put a new screen or feature on that 
 dates (no new "try both" versions from 15 Oct 2026, no new features from 1 Dec 2026) and the caps on what waits for Nate
 are in the backend CLAUDE.md (rule 13 and the caps bullet). The newest decisions are the items in `../backend/work/`
 (`node tools/work.js show R-0NN`) and `../backend/HANDOFF.md` section 3.
+
+**The tracker is for the team only (R-449, Nate 27 Dec 2026: "There will be no public page portion to the bill tracker").** The
+public page (`track.html`, `act.html`, `one/`, `pub/`, the share pages in `b/`, `i/`, `cal/`) stays online as it is, with no hourly
+job and no test behind it. Build, fix, test and propose nothing for it. The staff apps load `pub/art.js`, `suggest.js`, `ui.js`,
+`titles.js`, `embedsnippet.js` and `base.css`, so never clear the folder out. The rules below that are only about the public page
+(the first visit, the A/B pictures, the rooster, DESIGN Part C) are kept in case it comes back.
 
 ## Who this is for
 
@@ -54,7 +60,8 @@ found because sessions start in the backend repo) walks the whole checklist.
   public page has a plain summary** — all 248 position bills and all 486 monitor bills (backend 3.1y). Since
   R-398 (Nate, 18 Nov 2026): a bill we take a side on (any position but Monitor, Comments counts) needs a
   summary, a nickname and 3 talking points before HIPHI's words show on the public site; Monitor bills need
-  nothing but should have a nickname and summary. Staff write talking points; Claude does not draft them.
+  nothing but should have a nickname and summary. Staff write talking points; Claude does not draft them. With no public page
+  (R-449) that bar gives nobody work; a nickname still helps the team read a list.
 - Mobile and desktop are both first-class. Nate rejected "a wide mobile version" twice. Judge every screen at
   390×844, 320×640, 1440×900, 1280×800 and 1024×768: two columns with a side panel that stays in view, tables
   for collections, a readable column for forms and focused tasks, label-sized buttons beside each other, actions
@@ -73,7 +80,7 @@ found because sessions start in the backend repo) walks the whole checklist.
   nothing by colour alone, reduced motion respected, no sideways page scroll.
 - **Staff's Tests page shows each A/B test's versions as pictures** (R-201): `tools/test_shots.py` photographs each version
   in the practice copy into `shots/` (`shots/shots.json`), and `.github/workflows/test-shots.yml` retakes the ones whose
-  screen changed on every push to `pub/`, `track.html` or `demo/`. A new test, or a version walked to a new spot, needs
+  screen changed (started by hand only since R-449). A new test, or a version walked to a new spot, needs
   its place in the script's list (and in `PLACES` in `staff/setup.js` and `staff5/setup.js`); `tests/versions.py` fails
   when a version has no picture.
 - Never build anything that sends email while testing. **Email to the public is paused until Nate says so.**
@@ -127,7 +134,7 @@ Nate's, not code's — do not start any of these without him:
    (backend REQUESTS R-010). One real password reset confirms the Supabase redirect needs nothing (R-002).
 2. Parked at Nate's request (9/19): rehearsing the January session flip. The 2027 calendar load itself is not
    parked — it has to happen before Wed 20 Jan 2027.
-3. Should `public.html` (the old public page, still live) redirect to `track.html`?
+3. **Closed 27 Dec 2026:** `public.html` stays as it is; there is no public page (R-449).
 4. Content: **closed 9/19.** Every public bill has a plain summary; HB 1779 is cleaned up.
 5. Parked at his request: exact YouTube hearing links (needs a YouTube Data API key in Settings).
 

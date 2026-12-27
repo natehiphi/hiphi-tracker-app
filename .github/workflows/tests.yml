@@ -1,14 +1,10 @@
 # Tests on every push (R-111, the assessment's U1). A public repository's GitHub Actions minutes are free, so this costs
-# nothing against the private Bill-Tracker repository's 2,000 a month (R-104). It fails the push when a screen breaks:
-# the module-aware syntax check of every JS file, the two staff apps' data-call parity, the suggested-bill rules, and
-# three Playwright runs against this commit served locally: every public screen as three kinds of person in the sandbox
-# and on live data (screens_smoke.py), year-proof bill links (year_links.py) and the error reporter (errlog.py); then Staff v2's
-# live path on a fake database (staff_live.py) and its flows in the sandbox (staff_flows.py, R-152). The live
-# half reads production as the public does, with the privacy signal set, so no visit is counted. A red run emails whoever
-# pushed. Since R-278 every step runs even after one fails (the run is still red), so one run lists every stale check. Since
-# R-345 the steps run on eight machines at once (the job below); Staff v3 and v4 are frozen and their checks retired. Since
-# R-352 Staff v6's own tests run here too (two of them, the budget and the journeys, only warn until its cleanup lands). The
-# share-pages commits (b/, i/ and cal/ only; hourly from January to June) do not run it.
+# nothing against the private Bill-Tracker repository's 2,000 a month (R-104). It fails the push when a screen of the team's breaks:
+# the quick checks (tools/quick_checks.mjs), Staff v6's own tests (R-352), staff8's (R-432) and Next Up's (R-438), most of them in
+# the practice copy and some against a fake database. A red run emails whoever pushed. Since R-278 every step runs even after one
+# fails (the run is still red), so one run lists every stale check. Since R-345 the steps run on eight machines at once (below).
+# Since 27 Dec 2026 the public page is not tested (R-449, Nate: the tracker has no public page): its 53 steps are gone from here,
+# their files are still in tests/, and this file's history has the steps if the page ever comes back.
 name: Tests
 on:
   push:
@@ -47,7 +43,7 @@ jobs:
           python-version: '3.12'
       # The steps that need no browser are one list, tools/quick_checks.mjs, which also runs before every push from
       # Nate's machine (backend/.githooks/pre-push, R-278); it runs them all and names every one that fails.
-      - name: "The quick checks: syntax, the staff apps' parity, the first load, the suggested bill, HIPHI's words, share cards, the quiz, the words list, where a bill stands, the Capitol's words"
+      - name: "The quick checks: a machine for every step, syntax, the staff apps' parity, Next Up's first load, HIPHI's words"
         if: ${{ matrix.shard == 1 }}
         run: node tools/quick_checks.mjs
       - name: Playwright
@@ -62,38 +58,6 @@ jobs:
           sleep 1
           python3 tools/serve_tests.py . 8833 > /dev/null 2>&1 &   # staff8's tests (R-432): a server that keeps up with many modules
           sleep 1
-      - name: Every public screen, three kinds of person, sandbox and live
-        if: ${{ !cancelled() && matrix.shard == 3 }}
-        run: python3 tests/screens_smoke.py
-      - name: "Where a bill stands: six words written once, one rule for every list, Help explains them (R-212 #44, R-333, R-309)"
-        if: ${{ !cancelled() && matrix.shard == 4 }}
-        run: python3 tests/stands_page.py
-      - name: "The step line in plain words: each committee named once, one way, and no committee code on the bill page (R-212 #45)"
-        if: ${{ !cancelled() && matrix.shard == 2 }}
-        run: python3 tests/step_line.py
-      - name: "The first visit's doors: Skip this part, Leave, go to Home on every step, and the welcome's Just look around (R-212 #46)"
-        if: ${{ !cancelled() && matrix.shard == 6 }}
-        run: python3 tests/first_visit_doors.py http://localhost:8832 /tmp
-      - name: "Follow from a shared bill returns to the bill: Save your profile, the Mahalo! over it, the story in one quiet line (R-212 #47)"
-        if: ${{ !cancelled() && matrix.shard == 7 }}
-        run: python3 tests/follow_returns.py http://localhost:8832 /tmp
-      - name: "Printing: a clean paper copy of a bill, the walkthrough's letter and the lists, and Print this page in the bill's menu (R-212 #48)"
-        if: ${{ !cancelled() && matrix.shard == 8 }}
-        run: python3 tests/print_pages.py http://localhost:8832 /tmp
-      - name: "When a screen cannot load: one message in plain words next to the thing, Try again that asks again in place, nothing typed lost (R-212 #49)"
-        if: ${{ !cancelled() && matrix.shard == 5 }}
-        run: |
-          set -o pipefail
-          python3 -u tests/load_fail.py http://localhost:8832 /tmp 2>&1 | tee /tmp/load_fail.txt || { (grep '^FAIL' /tmp/load_fail.txt || tail -n 1 /tmp/load_fail.txt) | sed 's/%/%25/g; s/^/::error::/'; exit 1; }
-      - name: "A start that fails after the early screen keeps the page, one line and a Try again in place of the grey blocks; a saved English still takes the early draw (R-423)"
-        if: ${{ !cancelled() && matrix.shard == 5 }}
-        run: python3 tests/early_fail.py http://localhost:8832 /tmp
-      - name: "A new draft on My issues and the issue page: its words and links, the letter case, 44px, none in Edit or between sessions, /changes lands on the drafts, the honesty rule (R-212 #50)"
-        if: ${{ !cancelled() && matrix.shard == 6 }}
-        run: python3 tests/new_draft.py http://localhost:8832 /tmp
-      - name: "This week's hearings in one calendar file on My issues: the line, the file (the one-hearing file's events and UIDs, Testimony due only where it can be sent), the done line, none in Edit, with nothing in the week or between sessions; the one-hearing file unchanged (R-212 #51)"
-        if: ${{ !cancelled() && matrix.shard == 5 }}
-        run: python3 tests/week_cal.py http://localhost:8832 /tmp
       - name: "Staff v6: one word per step and testimony state, no browser (spec 5, D15)"
         if: ${{ !cancelled() && matrix.shard == 4 }}
         run: node tests/staff6_steps_test.mjs
@@ -114,143 +78,6 @@ jobs:
         if: ${{ !cancelled() && matrix.shard == 3 }}
         # R-352 (28 Oct): a hard gate since the cleanup landed (0 misses on 263 screens)
         run: python3 tests/staff6_budget.py --quick
-      - name: Year-proof bill links
-        if: ${{ !cancelled() && matrix.shard == 6 }}
-        run: python3 tests/year_links.py
-      - name: The error reporter
-        if: ${{ !cancelled() && matrix.shard == 7 }}
-        run: python3 tests/errlog.py
-      - name: "A bill link and a returner's Home ask the database one question at time zero, with today's reads as the fallback (R-357 Part 6)"
-        if: ${{ !cancelled() && matrix.shard == 2 }}
-        # It fails now and then online and never here (25 Dec), and the log needs a sign-in: the lines that failed are written on the run itself. It still fails as before.
-        run: |
-          set -o pipefail
-          python3 -u tests/page_answer.py http://localhost:8832/ 2>&1 | tee /tmp/page_answer.txt || { (grep '^FAIL' /tmp/page_answer.txt || tail -n 1 /tmp/page_answer.txt) | sed 's/%/%25/g; s/^/::error::/'; exit 1; }
-      - name: A stop asked for by number, from any browser (D1-3, R-180)
-        if: ${{ !cancelled() && matrix.shard == 3 }}
-        run: python3 tests/stop_number.py
-      - name: The plans' sign-up keeps the promise beside the button, and promises no reminder (D1-6, D1-1)
-        if: ${{ !cancelled() && matrix.shard == 1 }}
-        run: python3 tests/plans_join.py
-      - name: The privacy page, whole and short (J2-3)
-        if: ${{ !cancelled() && matrix.shard == 3 }}
-        run: python3 tests/privacy_page.py
-      - name: A start is counted when testimony or a chair's email opens, once per opening, and never under the quiet rules (R-414)
-        if: ${{ !cancelled() && matrix.shard == 3 }}
-        run: python3 tests/count_starts.py
-      - name: The unsubscribe page changes nothing until its button is pressed (X1-7)
-        if: ${{ !cancelled() && matrix.shard == 7 }}
-        run: python3 tests/unsubscribe_page.py
-      - name: A stopped bill whose same idea became law says so (X4-4)
-        if: ${{ !cancelled() && matrix.shard == 2 }}
-        run: python3 tests/same_idea_law.py
-      - name: "What kind of advocate are you? In the practice copy, and not outside it (R-217, a draft)"
-        if: ${{ !cancelled() && matrix.shard == 8 }}
-        run: python3 tests/quiz.py
-      - name: The words list for the checker panel is current (R-166 step 3)
-        if: ${{ !cancelled() && matrix.shard == 8 }}
-        run: node tools/words_extract.mjs --check
-      - name: "The tracker in other languages: the machinery, with a made-up language (R-166 step 3)"
-        if: ${{ !cancelled() && matrix.shard == 5 }}
-        run: python3 tests/i18n.py
-      - name: "The step tests: thirteen journeys within budget and working (X10-7)"
-        if: ${{ !cancelled() && matrix.shard == 4 }}
-        run: python3 tests/journeys.py
-      - name: Home's first card counts the day's deadlines, and twin bills are one card (R-131, R-244)
-        if: ${{ !cancelled() && matrix.shard == 5 }}
-        run: python3 tests/home_now.py
-      - name: The public page's words on a phone and a laptop, testimony to sharing (R-199 wave 1, R-244)
-        if: ${{ !cancelled() && matrix.shard == 8 }}
-        run: python3 tests/r199_words.py
-      - name: "The story kept when written: with no profile, a letter's reason stays on the device for the next letter (R-212 #26)"
-        if: ${{ !cancelled() && matrix.shard == 8 }}
-        run: python3 tests/story_kept.py
-      - name: "Your letters: the session page's day, stance and Your letter / Your email, the profile's list, a letter whose hearing is gone (R-212 #27)"
-        if: ${{ !cancelled() && matrix.shard == 4 }}
-        run: python3 tests/my_letters.py
-      - name: "Delete buttons: a story, a letter and a phone-only profile, each with Undo or a question on the page (R-212 #28)"
-        if: ${{ !cancelled() && matrix.shard == 4 }}
-        run: python3 tests/delete_buttons.py
-      - name: "Next after a letter: the soonest other open testimony on what you follow, with Write on (R-212 #29)"
-        if: ${{ !cancelled() && matrix.shard == 6 }}
-        run: python3 tests/next_up.py
-      - name: "Fewer repeats: About you's blue box in full once, then one line (R-212 #30)"
-        if: ${{ !cancelled() && matrix.shard == 8 }}
-        run: python3 tests/fewer_repeats.py http://localhost:8832/ /tmp
-      - name: "A second device: where the letters are kept, and sign-in brings them (R-212 #31)"
-        if: ${{ !cancelled() && matrix.shard == 7 }}
-        run: python3 tests/second_device.py http://localhost:8832/ /tmp
-      - name: "Speaking at a hearing, in person or on Zoom (R-212 #32)"
-        if: ${{ !cancelled() && matrix.shard == 3 }}
-        run: python3 tests/speaking.py http://localhost:8832/track.html?demo=1\&codes=0 /tmp
-      - name: "Ask a friend on a phone: the message to change, each ask its own opening, Send yours first (R-212 #33)"
-        if: ${{ !cancelled() && matrix.shard == 7 }}
-        run: python3 tests/ask_friend_phone.py http://localhost:8832/ /tmp
-      - name: "A friend's link: the ask and its deadline, and whether it is done or has passed (R-212 #34)"
-        if: ${{ !cancelled() && matrix.shard == 5 }}
-        run: python3 tests/friend_link.py http://localhost:8832/ /tmp
-      - name: "Closes tomorrow: Home offers one reminder to the friends you asked (R-212 #35)"
-        if: ${{ !cancelled() && matrix.shard == 6 }}
-        run: python3 tests/remind_friends.py http://localhost:8832/ /tmp
-      - name: "This week's asks: every ask due in 7 days, one message to copy, picked bill by bill (R-212 #36)"
-        if: ${{ !cancelled() && matrix.shard == 2 }}
-        run: python3 tests/week_asks.py http://localhost:8832/ /tmp
-      - name: "Send my issues to a friend: You, an issue's menu, the first visit's end, and the friend's arrival (R-212 #37)"
-        if: ${{ !cancelled() && matrix.shard == 1 }}
-        run: python3 tests/send_issues_friend.py http://localhost:8832/ /tmp
-      - name: "Put bills on your website: the code maker, and the website table's fixes (R-212 #38)"
-        if: ${{ !cancelled() && matrix.shard == 1 }}
-        run: python3 tests/embed_page.py http://localhost:8832
-      - name: "The practice copy findable: Help's answer, You's link and the way back out (R-212 #39)"
-        if: ${{ !cancelled() && matrix.shard == 2 }}
-        run: python3 tests/practice_copy.py http://localhost:8832/ /tmp
-      - name: "Legislators by name and title: \"Senator Chang\" in the header search and the finder (R-212 #40)"
-        if: ${{ !cancelled() && matrix.shard == 5 }}
-        run: python3 tests/legislator_names.py http://localhost:8832/ /tmp
-      - name: "Sponsors cleaned, up top and clickable, and Bills they filed on a lawmaker's page (R-212 #41)"
-        if: ${{ !cancelled() && matrix.shard == 3 }}
-        run: python3 tests/sponsors.py http://localhost:8832/ /tmp
-      - name: "A committee's page: the next real hearing, yours, Email the chair, the next hearing's bills (R-212 #42)"
-        if: ${{ !cancelled() && matrix.shard == 2 }}
-        run: python3 tests/committee_page.py http://localhost:8832/ /tmp
-      - name: "Every bill HIPHI tracks keeps its search and filters in the address: bookmark, reload, Back, share (R-212 #43)"
-        if: ${{ !cancelled() && matrix.shard == 3 }}
-        run: python3 tests/allbills_address.py http://localhost:8832/ /tmp
-      - name: Density and splits across 70 screens against the recorded baseline (X9-6)
-        if: ${{ !cancelled() && matrix.shard == 1 }}
-        run: python3 tests/density.py --check
-      # R-357 Part 0 and Part 1 (30 Oct 2026): the light fixes' tests and the bill page's version 2. Each takes the address of this server
-      # first (tour_link.py wants the page itself, track.html, and adds its own query); each goes on one of the lightest machines.
-      - name: "The bill page's tour never opens by itself for someone who arrived on a link, and \"Take the tour\" still works (R-114, R-357 Light fixes b)"
-        if: ${{ !cancelled() && matrix.shard == 2 }}
-        run: python3 tests/tour_link.py http://localhost:8832/track.html
-      - name: "One profile ask per visit: a skip is remembered for the tab, a follow after it does not reopen the sheet, the ending has no \"Turn on alerts\" (C-3, R-357 Light fixes h)"
-        if: ${{ !cancelled() && matrix.shard == 5 }}
-        run: python3 tests/ask_once.py http://localhost:8832
-      - name: "One link style on the public page: underlined inside a sentence, plain when it stands alone, the staff app unchanged (A-5, C-15, R-357 Light fixes c)"
-        if: ${{ !cancelled() && matrix.shard == 6 }}
-        run: python3 tests/link_style.py http://localhost:8832
-      - name: "The bill page as a slide behind ?v2=1, and the small fixes to today's page (R-357 Part 1)"
-        if: ${{ !cancelled() && matrix.shard == 1 }}
-        run: python3 tests/v2_bill.py http://localhost:8832
-      - name: "The issue page opens with its drawing behind ?v2=1 (R-357 pL)"
-        if: ${{ !cancelled() && matrix.shard == 4 }}
-        run: python3 tests/v2_issue.py http://localhost:8832
-      # R-357 Parts 2 to 4 (30 Oct 2026): the letter in three screens, Home's week and the nine-tap first visit, all behind ?v2=1. Each takes the
-      # address of this server first (as v2_bill.py does) and goes on a machine with 9 steps, not all on the one with the fewest.
-      - name: "The letter in three screens behind ?v2=1: your letter, the Capitol account once, send; the email; today's walkthrough unchanged (R-357 Part 2)"
-        if: ${{ !cancelled() && matrix.shard == 7 }}
-        run: python3 tests/v2_letter.py http://localhost:8832
-      - name: "Home's week behind ?v2=1: This week by day, the lit row, Also due with no number, Edit my issues last; today's Home unchanged (R-357 Part 3)"
-        if: ${{ !cancelled() && matrix.shard == 7 }}
-        run: python3 tests/v2_home.py http://localhost:8832
-      - name: "The first visit in nine taps behind ?v2=1: the two teaching screens, the cover that holds, the story card; today's visit unchanged (R-357 Part 4, pK)"
-        if: ${{ !cancelled() && matrix.shard == 8 }}
-        run: python3 tests/v2_first_visit.py http://localhost:8832
-      # R-362 (7 Nov 2026): Version 3, a review version behind ?v3=1 (not a try-both test). One step runs its five screen tests in turn.
-      - name: "Version 3 behind ?v3=1: the first visit to Home in 11 taps, Home's one thing, Find by issue (closed rows), This week, the bill page, the letter and its Mahalo (R-362)"
-        if: ${{ !cancelled() && matrix.shard == 3 }}
-        run: python3 tests/v3_screens.py http://localhost:8832
       # R-432 (9 Dec 2026): staff8 becomes the team's app, so its tests guard every push, two files per machine, on their own server (8833).
       - name: "staff8: bill (R-432)"
         if: ${{ !cancelled() && matrix.shard == 1 }}
