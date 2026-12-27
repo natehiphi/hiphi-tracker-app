@@ -39,7 +39,7 @@ function head(n, b, pick) {
     ${K.titleLine(n, 'bp-title')}
     <div class="bp-facts">${live ? `<button type="button" class="bp-ctl" data-key="pos" aria-expanded="${pick.side}" aria-label="${pos}, change our position" ${does('pickpos', n)}>${pos}${down}</button>` : `<span>${pos}</span>`}
     ${!live || !M.mayLead(b) ? `<span>${esc(lead)}</span>` : !b.leads.length && pick.free ? '' : `<button type="button" class="bp-ctl" data-key="lead" aria-expanded="${pick.lead}" aria-label="${esc(lead)}, change who leads" ${does('picklead', n)}>${esc(lead)}${down}</button>`}
-    ${live && !own ? `${pick.lead || pick.free || !M.offersLead(b) ? '' : `<button type="button" class="bp-ctl" ${does('lead', n)}>Lead this bill</button>`}<button type="button" class="bp-ctl" aria-pressed="${fol}" ${does('follow', n)}>${fol ? `Following${line('tick', 22, 3.4)}` : `Follow${line('plus', 22, 3.2)}`}</button>` : own ? '' : fol ? '<span>You follow it</span>' : ''}</div>`;
+    ${live && !own ? `${pick.lead || pick.free || !M.offersLead(b) ? '' : `<button type="button" class="bp-ctl" ${does('lead', n)}>${K.leadIt(b)}</button>`}<button type="button" class="bp-ctl" aria-pressed="${fol}" ${does('follow', n)}>${fol ? `Following${line('tick', 22, 3.4)}` : `Follow${line('plus', 22, 3.2)}`}</button>` : own ? '' : fol ? '<span>You follow it</span>' : ''}</div>`;
 }
 
 // ---------- the move ----------
@@ -65,7 +65,7 @@ function move(n, b) {
   const d = M.due(j);
   // Not on my list, and mine to sign off all the same: the buttons are here.
   const signs = w.tone === 'mate' && /^(approve|second)$/.test(j.kind) && M.may(j) ? `<div class="bp-do">${K.main(j, 32)}<button type="button" class="btn second" ${does('job', j.id)}>Read the testimony${line('next', 28)}</button></div>` : '';
-  if (w.tone === 'mate') return `<section class="bp-move mate" aria-label="A teammate’s move"><h2 class="d">${esc(M.holder(j))} ${K.isDoing(j)}</h2><div class="bp-by">${K.page(d.t)}<p>${(M.asking(j) ? [`By ${M.when(d.t)}`] : K.times(j)).map((x, i) => i ? esc(x) : `<b>${esc(x)}</b>`).join('<br>')}${M.asking(j) && M.lost(n) ? `<br>${esc(M.lostSays(n))}` : ''}</p></div>${K.askedFor(n)}${K.sentIt(j)}${M.asking(j) || j.kind === 'no' ? K.promised(n) : ''}${signs}${K.help(j)}${K.filed(n)}</section>`;
+  if (w.tone === 'mate') return `<section class="bp-move mate" aria-label="A teammate’s move"><h2 class="d">${esc(M.holder(j))} ${K.isDoing(j)}</h2><div class="bp-by">${K.page(d.t)}<p>${(M.asking(j) ? [`By ${M.when(d.t)}`] : K.times(j)).map((x, i) => i ? esc(x) : `<b>${esc(x)}</b>`).join('<br>')}${M.asking(j) && M.lost(n) ? `<br>${esc(M.lostSays(n))}` : ''}</p></div>${K.askedFor(n)}${K.sentIt(j)}${M.asking(j) || j.kind === 'no' ? K.promised(n) : ''}${signs}${K.nudge(j)}${K.help(j)}${K.askToo(j)}${K.filed(n)}</section>`;
   const chairs = M.asking(j) ? M.chairsTo(b, 'all').filter(Boolean) : [], k = M.kind(j), lost = M.asking(j) && M.lost(n) ? M.lostSays(n) : '';
   const by = j.kind === 'no' ? `Stops ${M.date(j.cap)}` : j.kind === 'check' ? `Heard ${M.when(j.start)}` : j.late ? `Until ${M.when(d.t)}` : `By ${M.when(d.t)}`, then = /^(check|no)$/.test(j.kind) ? '' : K.after(j, true);
   const read = `<button type="button" class="btn main" ${does('job', j.id)}>${j.kind === 'check' ? 'Answer it' : 'Read the testimony'}${line('next', 28)}</button>`;
@@ -108,7 +108,7 @@ function stop(n, b, s) {
     const a = M.answer(n), h = s.h;
     const first = h ? K.heardDay(h) : s.kind === 'floor' ? 'Waiting for the vote' : s.how === 'deferred' ? `Put on hold${on ? ` ${on}` : ''}`
       : a.promised ? esc(a.promised) : s.heard != null ? `Heard ${nb(esc(M.date(s.heard)))}` : M.lost(n) ? 'Hearing cancelled' : s.kind === 'unassigned' ? 'Not assigned yet' : 'No hearing yet';
-    say = [`<b>${first}</b>`, h && `${nb(M.time(h.at))}, ${nb(esc(M.roomSay(h)))}`, s.by && !idleSince(b) && `Must pass by ${nb(M.date(s.by))}`];
+    say = [`<b>${first}</b>`, h && `${nb(M.time(h.at))}, ${nb(esc(M.roomSay(h)))}`, h && F.putOff(n, h) && F.PUT_OFF, s.by && !idleSince(b) && `${!b.at.length && /lateral/.test(b.gate?.id || '') ? 'Must reach its last committee by' : 'Must pass by'} ${nb(M.date(s.by))}`];
   } else say = [s.kind === 'unassigned' && 'Not assigned yet', s.by && nb(`By ${M.date(s.by)}`)];
   // Our own testimony to this committee, one press from here.
   const p = s.past && s.past.length ? s.past[0] : null;

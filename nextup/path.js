@@ -72,19 +72,22 @@ const SR = { skip: 'no talks', done: 'done', now: 'here now', stopped: 'stopped 
 
 // What is true at the stop the bill is at: which committee, when it is heard, and by when that committee has to pass it.
 const ORD = ['1st', '2nd', '3rd'];
+// With no committee named, the day is for REACHING the last one, not for being through it (Lateral; R-440).
+const mustBy = b => !b.at.length && /lateral/.test(b.gate?.id || '') ? 'Must reach its last committee by' : 'Must pass by';
 function nowSay(b, s, past) {
   const n = b.number, on = s.by != null && nb(M.date(s.by)), at = s.key[0] === 'c' && b.at.length, many = at && b.at.length > 1;
   // The stop already names the chamber, so the committee goes without it.
   const com = at && `<b>${esc(M.stopName(b.at).replace(/^(House|Senate) /, ''))}${s.of > 1 && s.done != null ? `, ${nb(`${ORD[s.done] || `${s.done + 1}th`} of ${s.of}`)}` : ''}</b>`;
   const since = idleSince(b);
-  if (since) return [com, `No movement since ${since}`, s.by > 0 && `The ${b.year} deadline ${s.key === 'talks' ? 'to agree' : s.key[0] === 'v' ? 'for this vote' : at ? `for ${many ? 'these committees' : 'this committee'}` : 'for this step'} is ${on}`];
+  // Carried over with no committee yet, the Lateral rule is still the one to say (R-440).
+  if (since) return [com, `No movement since ${since}`, s.by > 0 && (mustBy(b) !== 'Must pass by' ? `${mustBy(b)} ${on}` : `The ${b.year} deadline ${s.key === 'talks' ? 'to agree' : s.key[0] === 'v' ? 'for this vote' : at ? `for ${many ? 'these committees' : 'this committee'}` : 'for this step'} is ${on}`)];
   if (s.key === 'gov') return ['On the desk'];
   if (s.key === 'talks') return ['Agreeing on one version', on && `Agree by ${on}`];
   if (s.key[0] === 'v') return ['Waiting for the vote', on && `Must pass by ${on}`];
   const h = M.hearingsOf(n)[0], a = M.answer(n), hold = past && past.find(x => x.state === 'now' && x.how === 'deferred');
   const status = h ? `Hearing ${nb(esc(M.date(h.at)))}, ${nb(M.time(h.at))}, ${nb(esc(M.roomSay(h)))}` : hold ? `Put on hold${hold.at != null ? ` ${nb(esc(M.date(hold.at)))}` : ''}` : a.promised ? dated(a.promised)
     : b.heard ? `Heard ${nb(esc(M.date(b.heard.at)))}, no vote yet` : M.lost(n) ? 'Hearing cancelled' : !b.at.length ? 'Not assigned yet' : 'No hearing yet';
-  return [com, status, on && (at ? `${many ? 'These committees' : 'This committee'} must pass it by ${on}` : `Must pass by ${on}`)];
+  return [com, status, on && (at ? `${many ? 'These committees' : 'This committee'} must pass it by ${on}` : `${mustBy(b)} ${on}`)];
 }
 
 /** the whole line, for the bill's own page */

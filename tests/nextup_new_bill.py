@@ -98,6 +98,10 @@ def no_guess_goes_to_the_coalition(p):
     t = sorter(p, setup); s = t.text('#leaf'); ok('Issue: None yet Lead: You, since you run Test Coalition' in ' '.join(s.split()), 'no guess: whoever runs the coalition leads it', s[:600])
     t.press('#leaf [data-do=sort][data-b=work]', 900); on = t.pg.locator('#leaf [data-do=newwho][aria-pressed=true]').inner_text(); ok(on == 'You', 'and Work on it says the same', on)
     t.press('#leaf [data-do=sortnext]', 1700); c = calls(t); ok(len(c) == 1 and c[0]['p_lead'] == t.rec.me['id'] and c[0]['p_issue'] is None and c[0]['p_campaign'] == t.rec.data['campaigns'][0]['id'], 'that is what is saved, in one call', c); t.done('coalition')
+    def short(rec): x = setup(rec); rec.data['campaigns'][0]['name'] = 'HIC'; return x
+    t = sorter(p, short); s = t.text('#leaf'); ok('Lead: You, since you run the HIC coalition' in ' '.join(s.split()), 'a short name alone says it is a coalition (R-440)', s[:600]); t.done('coalition, short name')
+    def general(rec): x = setup(rec); rec.data['campaigns'][0]['name'] = 'General HIPHI'; return x
+    t = sorter(p, general); s = t.text('#leaf'); ok('Lead: You, since you run General HIPHI' in ' '.join(s.split()), 'the general list is not called a coalition (R-440)', s[:600]); t.done('coalition, the general list')
     t = sorter(p, lambda rec: setup(rec, False)); s = t.text('#leaf'); ok('Issue: None yet Lead: You' in ' '.join(s.split()), 'somebody who has left runs nothing', s[:600]); t.done('coalition, nobody')
 
 @test
@@ -203,7 +207,7 @@ def a_full_list(p):
     """a list cut at 400: what is said about this person's own is true, and it is not all read again after every answer"""
     holder = {}
     t = Page(p, setup=lambda r: (holder.update(rec=r), cut_off(r, 3))[1], march=True, before=lambda pg: (pg.add_init_script(AT_ONCE), rules(holder)(pg))); t.pg.wait_for_timeout(2500)
-    ok('New bills to sort' in t.text(), 'full: the front page puts no number on it', t.text()[:300])
+    ok(('New bills to sort' in t.text() or 'Sort new bills' in t.text()) and 'on top of it' not in t.text(), 'full: the front page puts no number on it, and does not say the day is done', t.text()[:300])
     t.pg.evaluate("window.__nextup.APP.leaf('sort')"); t.pg.wait_for_timeout(700); s = t.text('#leaf'); n = reads(t)
     ok('3 to go, older ones may follow' in s and 'More than' not in s, 'full: the count is theirs, and says older ones may follow', s[-300:])
     at = t.pg.evaluate('window.__atOnce'); ok(n == 6 and at <= 3, 'full: every list is read once, three at a time', [n, at])

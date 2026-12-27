@@ -2,10 +2,10 @@
 # For each of the five (several leads, who has testimony, which bills alerts are for, notes, the day a chair promised): saved and still there after a reload, a save that fails,
 # somebody else first, and Undo. set_letter_holder answers here as migration 214 wrote it (tests/fake_supa.py). No request reaches a real host.
 #   python3 tests/nextup_connect.py [base] [--only=name,name]     base defaults to http://127.0.0.1:8833
-import sys, pathlib, datetime
+import sys, pathlib, datetime, re
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import nextup_live as L
-from nextup_live import sync_playwright, Page, ok, quiet, lead, by, fresh, hearing, draft, after, key, plain, res, ONLY, ISO, MARCH
+from nextup_live import sync_playwright, Page, ok, quiet, lead, by, fresh, hearing, draft, after, key, plain, res, ONLY, ISO, MARCH, signs
 T = {}
 def test(f): T[f.__name__] = f; return f
 REST = '**/rest/v1/'
@@ -458,7 +458,42 @@ def bill_page_order(p):
         pair, road, path = top(t, '.bp-pair'), top(t, '.bp-road'), top(t, '.pa-full'); ok(pair is None and path is not None and road is not None and path < road, f'bill {w}, no hearing: the line and the road, with no testimony block over them', [path, pair, road])
         t.js("() => window.__nextup.APP.go('bills')"); t.pg.wait_for_timeout(900); ok(t.pg.locator('#v-bills .pa-line').count() > 0, f'bill {w}: and the list of Bills says where each stands', t.text('#v-bills')[:200]); t.done(f'bill {w}')
 
-GROUPS = [['work_goes_away'], ['leads_together', 'lead_swapped', 'lead_save_fails'], ['lead_somebody_first', 'bill_handed_over', 'begun_is_mine', 'begun_undone'], ['begun_by_somebody_first', 'begun_at_the_same_moment', 'begin_fails', 'given_to_a_person'], ['with_who_holds_it', 'alerts_only_mine', 'note_with_a_teammate'], ['note_somebody_first', 'promised_day', 'promised_to_a_teammate'], ['note_box_after_an_answer', 'team_names_as_before', 'promise_not_kept', 'opens_without_the_whole_log'], ['let_go', 'admins_bill_taken', 'who_came_off'], ['sent_back_and_given', 'not_an_admin', 'sent_while_open'], ['since_second_visit', 'since_comes_with_the_page'], ['since_waits_on_the_phone', 'since_posted_and_called_off'], ['since_one_meeting_two_bills', 'since_moved_then_called_off'], ['hearing_from_week', 'bill_page_order']]
+GROUPS = [['work_goes_away'], ['kept_in_sight', 'one_count_of_jobs'], ['leads_together', 'lead_swapped', 'lead_save_fails'], ['lead_somebody_first', 'bill_handed_over', 'begun_is_mine', 'begun_undone'], ['begun_by_somebody_first', 'begun_at_the_same_moment', 'begin_fails', 'given_to_a_person'], ['with_who_holds_it', 'alerts_only_mine', 'note_with_a_teammate'], ['note_somebody_first', 'promised_day', 'promised_to_a_teammate'], ['note_box_after_an_answer', 'team_names_as_before', 'promise_not_kept', 'opens_without_the_whole_log'], ['let_go', 'admins_bill_taken', 'who_came_off'], ['sent_back_and_given', 'not_an_admin', 'sent_while_open'], ['since_second_visit', 'since_comes_with_the_page'], ['since_waits_on_the_phone', 'since_posted_and_called_off'], ['since_one_meeting_two_bills', 'since_moved_then_called_off'], ['hearing_from_week', 'bill_page_order'], ['since_begun_out_of_sight', 'since_not_under_a_hand', 'since_newly_mine']]
+@test
+def kept_in_sight(p):
+    """approved and unanswered testimony stays in Team, a miss names who had it, and a job given away can be told there and then (R-440)"""
+    def setup(rec):
+        quiet(rec); rec.data['bill_assignments'][:] = []; rec.data['testimony_drafts'][:] = []; rec.data['bill_messages'] = []; rec.data['hearings'][:] = []
+        me, kv, ph = rec.me['id'], by(rec, 'KV')['id'], by(rec, 'PH')['id']; signs(rec); l = [fresh(rec, i) for i in range(6)]; [lead(rec, b, me) for b in l]; sent = dict(submitted_by=kv, submitted_at=after(days=-2)); ok_ = dict(approved_by=me, approved_at=after(hours=-20))
+        draft(rec, l[0], hearing(rec, l[0], days=-0.1), 'approved', **sent, **ok_); draft(rec, l[1], hearing(rec, l[1], days=-0.1), 'filed', filed_by=kv, filed_at=after(hours=-5), **sent, **ok_)
+        draft(rec, l[2], hearing(rec, l[2], days=-0.1), held_by=ph, held_at=after(days=-2)); draft(rec, l[3], hearing(rec, l[3], days=-0.1), 'review', **sent)
+        for b in l[4:]: draft(rec, b, hearing(rec, b, days=2))
+        return l
+    t = P(p, setup, march=True); l = t.x; a, f, held, wait, g, h = map(key, l); first = lambda ini: by(t.rec, ini)['full_name'].split()[0]
+    s = t.text('#v-next-up'); ok('Not known if it went in' in s and a in s, 'unknown: whoever approved it is told on their page', s[-300:])
+    t.js("() => window.__nextup.APP.leaf('team')"); t.pg.wait_for_timeout(700); s = t.text('#leaf'); u = t.text('#leaf .p-unknown'); gone = t.text('#leaf .p-gone')
+    ok(f'Not known if it went in, with {first("KV")}' in u and 'You approved it' in u and a in u and f not in u + gone and a not in gone, 'unknown: in Team, with whom to ask, and nothing filed is named', [u, gone])
+    ok(t.pg.locator('#leaf .p-unknown [data-do=unfold]').count() == 1, 'unknown: with a nudge to the person who had it', u)
+    ok(f'with {first("PH")}' in gone, 'miss: testimony never sent is with whoever it was given to', gone)
+    ok(re.search(r'waited for approval, with [^,.]+, [A-Z]\w+ or ', gone), 'miss: what waited for approval names everybody it waited for', gone)
+    ok('2 bills went without testimony, 1 bill not known if filed' in s, 'team: the heading counts what stands under it', s[:200])
+    t.leaf(l[0]); ok('Not known if it went in, with' in t.text('#leaf'), 'unknown: the bill says so too', t.text('#leaf')[:400])
+    jid = t.js("n => window.__nextup.M.jobsFor(n).find(x => x.kind === 'write').id", g); j2 = t.js("n => window.__nextup.M.jobsFor(n).find(x => x.kind === 'write').id", h)
+    t.js("() => window.__nextup.APP.close(true)"); t.js("([i, w]) => window.__nextup.APP.verbs.give(i, w)", [j2, first('PH')]); t.pg.wait_for_timeout(1500); t.js("([i, w]) => window.__nextup.APP.verbs.give(i, w)", [jid, first('PH')]); t.pg.wait_for_timeout(1500)
+    ok('has not been told' in t.said() and f'Tell {first("PH")}' in t.said() and not t.rec.data['bill_messages'], 'tell: offered beside Undo, and nothing is sent by itself', t.said())
+    if t.pg.locator('[data-do=tellmate]:visible').count():
+        t.press('[data-do=tellmate]:visible', 900); t.press('#leaf .p-nudge .btn', 1500); ok(len(t.rec.data['bill_messages']) == 1, 'tell: one press sends what was written', t.rec.data['bill_messages'])
+        ok('and 1 more' in t.said(), 'tell: a nudge about two bills says so', t.said()); t.js("() => window.__nextup.APP.close(true)"); t.pg.wait_for_timeout(500); d = t.text('#v-next-up'); ok(f'{g} given to {first("PH")}. {first("PH")} has not' not in d, 'tell: the done line stops saying it', d[-400:])
+    mail = lambda hours: t.js("([n, h]) => { const M = window.__nextup.M, b = M.bill(n); return M.mail({ id: 'x', bill: n, kind: 'ask', ids: [], b: { ...b, gate: { id: 'lateral', name: 'lateral', t: M.now() + h } } }).join(' '); }", [g, hours])
+    ok(re.search(r' by \w+day, \w+ \d+, the last day', mail(72)) and ' before ' not in mail(72), 'email: by the last day', mail(72)); ok(re.search(r' today, [A-Z]\w+ \d+, the last day', mail(0)), 'email: on the day itself, today', mail(0))
+    t.done('kept in sight')
+@test
+def one_count_of_jobs(p):
+    """“Give it to” and Team count a person's jobs the same way, by bill (R-440)"""
+    t = P(p, None, march=True)
+    r = t.js("async () => { const M = window.__nextup.M, K = (await import('/nextup/kit.js')).KIT; return M.people().map(p => ({ p, says: K.jobsOf(p), lines: M.mine(p).length, bills: M.mine(p).reduce((n, j) => n + 1 + (j.more || []).length, 0) })); }")
+    ok(any(x['bills'] > x['lines'] for x in r) and all(x['says'].split()[0] == str(x['bills'] or 'No') for x in r), 'count: by bill', r); t.done('one count')
+
 if __name__ == '__main__':
     if '--groups' in sys.argv: print('\n'.join(','.join(g) for g in GROUPS)); assert sorted(sum(GROUPS, [])) == sorted(T), 'a test is in no group'; sys.exit(0)
     with sync_playwright() as p:

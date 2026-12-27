@@ -111,6 +111,7 @@ const drawLeaf = (enter) => {
   else if (had) ($$('button, a, input, textarea, select', el).find(x => sign(x) === was) || $$('[data-do=sort]', el)[sorts] || $('#leaf-title')).focus({ preventScroll: true });
 };
 APP.leaf = (id, arg) => {
+  if (id === 'hearing') APP.otherSitting(arg);
   shut(); const first = !stack.length; if (first) { const e = document.activeElement; came = { e, do: e.dataset.do, a: e.dataset.a, b: e.dataset.b }; }
   stack.push([id, arg]); const el = $('#leaf'); el.hidden = $('#veil').hidden = false; $('#page').inert = true; drawLeaf(true);
   if (first) stepIn();
@@ -119,9 +120,11 @@ APP.leaf = (id, arg) => {
   else $('.leaf-body', el).animate([{ opacity: 0, transform: 'translateX(24px)' }, { opacity: 1, transform: 'none' }], { duration: 220, easing: EASE });
 };
 APP.back = () => { if (stack.length < 2) return APP.close(); stack.pop(); drawLeaf(true); };
+// "You are going" names one hearing: it does not stay on the screen under another one, whose panel or page says who is going there (R-440).
+APP.otherSitting = id => { const n = $('#undo:not([hidden]) [data-do=undo]')?.dataset.a, e = n && M.logOf().find(x => x.n === +n); if (e && /^att:/.test(e.on) && e.on !== `att:${id}`) $('#undo').hidden = true; };
 // on: a page opens next, and takes the panel's step in the browser's history.
 APP.close = (now, on) => {
-  if (!stack.length) return; stack = []; markNav(); if (!on) stepOut(); const el = $('#leaf'), veil = $('#veil'); $('#page').inert = false;
+  if (!stack.length) return; stack = []; APP.makeRoom(); markNav(); if (!on) stepOut(); const el = $('#leaf'), veil = $('#veil'); $('#page').inert = false;
   const done = () => { if (!stack.length) { el.hidden = veil.hidden = true; el.innerHTML = ''; } };
   if (now || calm.matches) done(); else { veil.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 200, fill: 'forwards' }).finished.then(a => { done(); a.cancel(); }); el.animate([{ transform: 'none' }, { transform: 'translateX(100%)' }], { duration: 220, easing: EASE, fill: 'forwards' }).finished.then(a => { done(); a.cancel(); }); }
   // back to what opened it, or to its twin if the page was drawn again meanwhile
@@ -142,7 +145,7 @@ APP.change = async (fn, how) => {
   const b = how.el || document.activeElement, wait = setTimeout(() => { if (b && b.setAttribute) b.setAttribute('aria-busy', 'true'); }, 120); let e = null;
   try { e = await patient(M.hold(fn)); } catch (x) { clearTimeout(wait); acting = false; if (b && b.removeAttribute) b.removeAttribute('aria-busy'); M.refresh('own'); APP.trouble(x); if (x.changed) APP.toChange(x.changed); return null; }
   clearTimeout(wait); acting = false; if (b && b.removeAttribute) b.removeAttribute('aria-busy'); if (!e) { M.refresh('own'); return null; } if (did) did.t = performance.now();      // a slow save: the page changes only now
-  if (can.words && $('#undo.bad:not(.stay)')) $('#undo').hidden = true;      // an earlier refusal is no longer true
+  if ($('#undo.bad:not(.stay)')) $('#undo').hidden = true;      // an earlier refusal is no longer true, on the real tracker too (R-440)
   const play = view === 'next-up' && !how.stay && how.moment && APP.views['next-up'].play;
   if (play) { APP.close(true); playing = true; try { play(how.moment, how.job, () => { M.commit(e); playing = false; return e; }); } finally { playing = false; } if (e.more || e.unread || phone.matches && !APP.views[view].resting()) APP.undoLine(e); }      // more: not all of it was done, which the card alone does not say
   else { M.commit(e); if (!e.quiet || how.tell) APP.undoLine(e); }
@@ -170,8 +173,19 @@ APP.toChange = id => setTimeout(() => {
 }, 60);
 // The strip takes its height from the page, so the page fits its words again.
 const strip = on => { const el = $('#undo'), was = el.classList.contains('stay'); el.classList.toggle('stay', on); if (was !== on) dispatchEvent(new Event('resize')); };
+// On a phone that line can lie on the buttons of the job in front, for as long as it stays. The page then stands higher by the little that is missing, never so far that the job's name goes (R-440).
+// It moves at once and in one step, while the page still rests or was behind a panel: half a second later "Mark as filed" came to lie where a finger was already on its way to "File at the Capitol".
+// When the same job stays (a nudge, saved after a moment), what stood somewhere else before is not pressed until it has been seen. Places are read from the layout, because the next job may still be gliding in.
+APP.makeRoom = seen => {
+  if (!phone.matches || stack.length || view !== 'next-up' || $('#undo').hidden) return;
+  const l = $$('#v-next-up .job.open .acts>.btn').filter(b => b.offsetParent), name = $('#v-next-up .job.open :is(h1,h2)'); if (!l.length || !name) return;
+  let page = l[0].parentElement; while (page && !(page.scrollHeight > page.clientHeight + 1 && /auto|scroll/.test(getComputedStyle(page).overflowY))) page = page.parentElement; page = page || document.scrollingElement;
+  const at = e => { let t = 0, p = e; for (; p && p !== page; p = p.offsetParent) t += p.offsetTop; return t - page.scrollTop + (p ? page.getBoundingClientRect().top : 0); }, last = l[l.length - 1], u = $('#undo'), foot = u.offsetTop;
+  const by = Math.min(at(last) + last.offsetHeight + 8 - foot, at(name) - $('header').getBoundingClientRect().bottom - 8); if (by <= 0 || at(l[0]) > foot + u.offsetHeight) return;
+  const was = seen ? standing() : null; page.scrollBy({ top: by, behavior: 'instant' }); if (was) shifted = [...recent(), { at: performance.now(), was, now: standing(), own: true }];
+};
 const line = (say, o) => {
-  const el = $('#undo'); clearTimeout(undoTimer); el.hidden = false; el.classList.toggle('bad', !!o.bad); strip(!!o.stay); el.innerHTML = `${o.bad ? '' : KIT.tick(24)}<b>${KIT.esc(say)}</b>${o.undo ? `<button type="button" data-do="undo" data-a="${o.undo}">Undo</button>` : o.reload ? '<button type="button" data-do="reload">Reload</button>' : `<button type="button" data-do="hush" aria-label="Close this message">${KIT.line('close', 24)}</button>`}`; if (o.bad) APP.say(say);
+  const el = $('#undo'); clearTimeout(undoTimer); requestAnimationFrame(() => APP.makeRoom(true)); el.hidden = false; el.classList.toggle('bad', !!o.bad); strip(!!o.stay); el.innerHTML = `${o.bad ? '' : KIT.tick(24)}<b>${KIT.esc(say)}</b>${o.tell ? `<button type="button" data-do="tellmate" data-a="${KIT.esc(o.tell.id)}" data-b="${KIT.esc(o.tell.who)}">Tell ${KIT.esc(o.tell.who)}</button>` : ''}${o.undo ? `<button type="button" data-do="undo" data-a="${o.undo}">Undo</button>` : o.reload ? '<button type="button" data-do="reload">Reload</button>' : `<button type="button" data-do="hush" aria-label="Close this message">${KIT.line('close', 24)}</button>`}`; if (o.bad) APP.say(say);
   if (!calm.matches) el.animate([{ transform: 'translateY(16px)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 220, easing: EASE });
   const hide = () => { if (document.hidden || el.matches(':hover, :focus-within')) undoTimer = setTimeout(hide, 3000); else el.hidden = true; }; if (!o.stay) undoTimer = setTimeout(hide, o.bad ? 16000 : 12000);
 };
@@ -180,13 +194,14 @@ APP.tell = say => { line(say, {}); APP.say(say); };
 APP.offline = (off, since) => { if (off) line(`You are offline. This is how it stood ${since}.`, { bad: true, stay: true }); else if (/^You are offline/.test($('#undo b')?.textContent || '')) { $('#undo').hidden = true; strip(false); APP.say('You are back online'); } };
 /** Reading the tracker again has not worked: the page says so, and from when it is, until it works. ok: it does again. */
 let old = false;
+APP.isOld = () => old;
 APP.stale = (what, since) => { if (what) { old = true; line(since ? `${what} This is how it stood ${since}.` : what, { bad: true, stay: true, reload: true }); } else if (old) { old = false; if ($('#undo [data-do=reload]')) { $('#undo').hidden = true; strip(false); } } };
 // A panel can end in buttons that stay in sight: on the phone the line about what was just done stands above them.
 APP.room = () => { const f = $('#leaf:not([hidden]) .p-foot'); document.body.style.setProperty('--pf', `${f ? f.offsetHeight : 0}px`); };
 // While new bills are sorted on a phone, the panel itself says what was done and takes it back: a message at the foot would lie on the next answer.
 // So an earlier "That did not go through" has to be taken down by hand: left up, it reads as this press failing too (R-440). Offline and out-of-date lines stay.
 const failureGone = () => { if ($('#undo.bad:not(.stay)')) $('#undo').hidden = true; };
-APP.undoLine = e => e.sorted && phone.matches && APP.toSort && stack.length && stack[stack.length - 1][0] === 'sort' ? (failureGone(), APP.say(e.say)) : line(e.unread || `${e.say}${/^(ask|vote|file|late)$/.test(e.kind) ? '. The team can see it' : ''}`, { undo: M.canUndo(e) ? e.n : 0 });
+APP.undoLine = e => e.sorted && phone.matches && APP.toSort && stack.length && stack[stack.length - 1][0] === 'sort' ? (failureGone(), APP.say(e.say)) : line(e.unread || `${e.say}${/^(ask|vote|file|late)$/.test(e.kind) ? '. The team can see it' : ''}${e.then ? `. ${e.then}` : ''}`, { undo: M.canUndo(e) ? e.n : 0, tell: e.tell });
 APP.undo = async n => {
   const l = M.logOf(), e = n ? l.find(x => x.n === +n) : l.filter(M.canUndo).pop(); if (acting) return; $('#undo').hidden = true; if (!e) return; if (!M.canUndo(e)) return APP.trouble({ plain: true, message: 'Too late to take that back here.' });
   acting = true; try { await patient(M.hold(e.back)); } catch (x) { acting = false; M.refresh('own'); APP.trouble(x); return; } acting = false; const done = () => { M.forget(e); M.commit(null); playing = false; return e; };
@@ -209,9 +224,13 @@ const billOf = el => { for (const x of [el.dataset.a, el.dataset.b, el.closest('
 const ACTS = /^(finish|notfiled|give|handto|assign|position|pubpos|posbackgo|nx-send|nt-save|nx-letgo|takeover|approveown|recall|sendletter|unfile|lead|unlead|untrack|nudge1?|notnow|nx-give|nx-change|nx-nudge|nt-open)$/;
 // The main button begins some jobs and finishes others; what only opens a Doc or the Capitol's page is held where it is another bill's and nobody asked for that bill.
 const acts = el => { const d = el.dataset.do, j = d === 'main' && M.job(el.dataset.a); return ACTS.test(d) || !!j && (!!j.nodoc || !M.kind(j).out) || /^(main|opened|mailed)$/.test(d) && !/^(nx-next|nx-open|job|leaf|page|mailed)$/.test(did.on) && billOf(el) !== did.bill; };
+// Two ordinary things are not asked about twice (R-440): Send in the box that Nudge has just opened, which is what the press before asked for; and one Send after another down a list, once the
+// next piece has stood long enough to be seen (LIST). Sooner than that the press was meant for the piece before.
+const LIST = 3000, opensSend = el => el.dataset.do === 'nudge1' ? did.on === 'nx-nudge' && did.a === el.dataset.a : el.dataset.do === 'nudge' && did.on === 'unfold' && did.a.startsWith(`nudge:${el.dataset.a}|`);
+const sends = el => el.dataset.do === 'finish' && /^(write|fix)$/.test(M.job(el.dataset.a)?.kind);
 const unseen = (ev, el) => {
-  if (!did || !(ev.detail > 0) || Math.hypot(ev.clientX - did.x, ev.clientY - did.y) >= SPOT || what(el) === did.what || /^(notnow|lead|nudge)$/.test(did.on) && el.dataset.do === did.on) return false;
-  const t = performance.now(), burst = did.told && t - did.told < BURST; return (burst || !did.told && t - did.t < (M.logOf().length !== did.n || billOf(el) !== did.bill ? SAVED : OPENED)) && acts(el);
+  if (!did || !(ev.detail > 0) || Math.hypot(ev.clientX - did.x, ev.clientY - did.y) >= SPOT || what(el) === did.what || /^(notnow|lead|nudge)$/.test(did.on) && el.dataset.do === did.on || opensSend(el)) return false;
+  const t = performance.now(), burst = did.told && t - did.told < BURST; return (burst || !did.told && t - did.t < (M.logOf().length !== did.n || billOf(el) !== did.bill ? did.send && sends(el) ? LIST : SAVED : OPENED)) && acts(el);
 };
 const heldBack = el => {
   const first = !did.told, e = M.logOf().slice(did.n).filter(x => x.who === M.me() && x.say).pop(), n = billOf(el); did.told = performance.now(); if (!first) return;
@@ -221,7 +240,7 @@ const heldBack = el => {
 };
 const pressed = (ev, el) => {
   if (did?.told && /Press again (for|if|to)/.test($('#undo b')?.textContent || '')) $('#undo').hidden = true;      // the question is answered
-  did = can.once && ev.detail > 0 ? { t: performance.now(), x: ev.clientX, y: ev.clientY, on: el.dataset.do, what: what(el), bill: billOf(el), n: M.logOf().length } : null;
+  did = can.once && ev.detail > 0 ? { t: performance.now(), x: ev.clientX, y: ev.clientY, on: el.dataset.do, a: el.dataset.a || '', send: sends(el), what: what(el), bill: billOf(el), n: M.logOf().length } : null;
 };
 document.addEventListener('input', () => { did = null; }, true);      // whoever has typed since has seen the page: "Ask for a change", the note, Send
 const undoSoon = (n, el) => { clearTimeout(later); el.setAttribute('aria-busy', 'true'); const go = () => { const left = busyUntil - performance.now(); if (left > 0 || acting) { later = setTimeout(go, Math.max(left, 60)); return; } el.removeAttribute('aria-busy'); if (M.logOf().some(x => x.n === +n)) APP.undo(n); }; go(); };
