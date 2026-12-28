@@ -337,12 +337,12 @@ def replay(b):
     say = form(lr, '', JM)
     ok('to James to file once it is approved' in say, 'the form counts testimony that waits for approval: who files it', say)
     ok('Hearings while you are away:' in say and n in say and other[1] in say and 'Nobody has said they are going' in say, 'the form names the hearings they said they would go to, and of bills they lead alone', say)
-    ok(q(lr, "[...document.querySelectorAll('#away-to option')].some(o => /^James, \\d+ open$/.test(o.textContent))"), 'each name says how much they have already')
+    ok(q(lr, "[...document.querySelectorAll('#away-to option')].some(o => /^James, \\d+ to do$/.test(o.textContent))"), 'each name says how much they have already')
     shot(lr, 'form'); press(lr)
     def change():
         t = home(lr); lr.click('#v-next-up button:has-text("Change")', timeout=5000); lr.wait_for_timeout(700)
-        got = [lr.input_value('#v-next-up #away-to'), lr.locator('#v-next-up .nx-awaypre').inner_text()]; ok(got[0] == JM and 'to James' in got[1], '"Change" opens the same form filled in, and still says what goes to whom', got)
-        lr.click('#v-next-up .nx-awaybox .nx-awaycancel'); lr.wait_for_timeout(600)
+        got = [lr.input_value('#leaf #away-to'), lr.locator('#leaf .nx-awaypre').inner_text()]; ok(got[0] == JM and 'to James' in got[1], '"Change" opens the same form filled in, and still says what goes to whom', got)
+        lr.click('#leaf .nx-awaybox .nx-awaycancel'); lr.wait_for_timeout(400); lr.keyboard.press('Escape'); lr.wait_for_timeout(600)
     step(change, '"Change" beside "I am back"')
     go(kr, 'nextup-weeks.html?shared=r1&as=KR')
     got = q(kr, f"d => {M}.filesNext({M}.state().jobs.find(j => j.d?.id === d && j.kind === 'approve'))", d); ok(got == 'James', 'who files it next is whoever will really have it', got)
@@ -362,7 +362,7 @@ def replay(b):
     post('practice/r2/new', {'week': '2026-02-09'}); go(lr, 'nextup-weeks.html?shared=r2&as=LR'); j = send(lr); n = j[1]; form(lr, '', JM); press(lr)
     def resave():
         was = q(lr, f"p => {{ const r = JSON.stringify(window.__nextup.M.state() && 0); return import('/nextup/away.js').then(m => [m.records()[p].from, m.records()[p].by]); }}", LR); 
-        home(lr); lr.click('#v-next-up button:has-text("Change")', timeout=5000); lr.wait_for_timeout(600); lr.select_option('#v-next-up #away-to', KV); lr.wait_for_timeout(500); lr.click('#v-next-up button.btn.main:has-text("I am away")'); lr.wait_for_timeout(1500)
+        home(lr); lr.click('#v-next-up button:has-text("Change")', timeout=5000); lr.wait_for_timeout(600); lr.select_option('#leaf #away-to', KV); lr.wait_for_timeout(500); lr.click('#leaf button.btn.main:has-text("I am away")'); lr.wait_for_timeout(1500)
         now = q(lr, "p => import('/nextup/away.js').then(m => [m.records()[p].from, m.records()[p].by, m.records()[p].to])", LR); ok(now[:2] == was and now[2] == KV, 'a changed choice is the same absence', [was, now])
     step(resave, '"Change" and save')
     go(kr, 'nextup-weeks.html?shared=r2&as=NT'); form(kr, 'Kris', JM); press(kr, 'Kris')
@@ -441,9 +441,9 @@ def found(b):
     step(pickers, 'the pickers say who is away')
     def both():
         kr = rec('f6', 'KR'); JM = ident(kr, 'James'); say(kr, 'Lauren', JM); say(kr, 'James', ''); lr = also('f6', 'LR')
-        home(lr); lr.click('#v-next-up button:has-text("Change")', timeout=5000); lr.wait_for_timeout(700); got = [lr.input_value('#v-next-up #away-to'), lr.locator('#v-next-up .nx-awaypre').inner_text()]
+        home(lr); lr.click('#v-next-up button:has-text("Change")', timeout=5000); lr.wait_for_timeout(700); got = [lr.input_value('#leaf #away-to'), lr.locator('#leaf .nx-awaypre').inner_text()]
         ok(got[0] == '' and 'goes to James' not in got[1] and 'go to James' not in got[1], '"Change" with the chosen one away: it shows nobody and promises them nothing', got)
-        lr.click('#v-next-up .nx-awaybox .nx-awaycancel'); lr.wait_for_timeout(600); im_back(lr); kr.wait_for_timeout(1500); t = leaf(kr, 'person', 'Lauren')
+        lr.click('#leaf .nx-awaybox .nx-awaycancel'); lr.wait_for_timeout(400); lr.keyboard.press('Escape'); lr.wait_for_timeout(600); im_back(lr); kr.wait_for_timeout(1500); t = leaf(kr, 'person', 'Lauren')
         ok('Back since' in t and 'James had their work' not in t, 'and afterwards nobody who was away is said to have had it', t[:400])
     step(both, 'the chosen stand-in away too')
     def own():
