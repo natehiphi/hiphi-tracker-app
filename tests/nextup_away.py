@@ -67,10 +67,10 @@ def changed(p):
 @test
 def somebody_first(p):
     t = A(p, kevins); b, d = t.x; me = t.rec.me['id']; t.mate('Kevin'); t.press('#leaf [data-do=away-open]', 500); t.fill('JM'); row(t.rec, 'KV', 'LR', since=0, until=3); t.press(GO, 1300)
-    ok(not t.sent('POST') and 'Kevin said since that they are away until' in t.said() and 'Nothing was changed' in t.said() and key(b) + ' write' in t.of('LR'), 'Kevin said it meanwhile: nothing is written over, and the page shows what Kevin said', [t.said(), t.of('LR')]); print('   ', t.said())
+    ok(not t.sent('POST') and 'Kevin said that they are away until' in t.said() and 'Nothing was changed' in t.said() and key(b) + ' write' in t.of('LR'), 'Kevin said it meanwhile: nothing is written over, and the page shows what Kevin said', [t.said(), t.of('LR')]); print('   ', t.said())
     t.rows()[0]['ended_at'] = after(seconds=1); t.press(BACK, 1300); ok(not t.sent('PATCH') and 'Kevin is back already. Nothing was changed.' in t.said() and key(b) + ' write' in t.of('KV'), 'back already: said, and nothing written', [t.said(), t.sent('PATCH')]); print('   ', t.said())
     t.press('#leaf [data-do=away-open]', 500); t.fill('JM'); t.press(GO, 1300); ok(len(t.sent('POST')) == 1 and key(b) + ' write' in t.of('JM'), 'said again: a new time away', t.said()); ok('since' not in t.sent('POST')[0], 'with a start of its own', t.sent('POST'))
-    row(t.rec, 'KV', 'PH', since=0, until=4, said='LR', set_at=after(minutes=1)); t.undo(); ok(not [r for r in t.rows() if r['taken_back_at']] and 'Lauren said since that Kevin is away until' in t.said() and key(b) + ' write' in t.of('PH'), 'Undo leaves what Lauren said since', [t.said(), t.of('PH')]); print('   ', t.said()); t.done('first')
+    row(t.rec, 'KV', 'PH', since=0, until=4, said='LR', set_at=after(minutes=1)); t.undo(); ok(not [r for r in t.rows() if r['taken_back_at']] and 'Lauren said that Kevin is away until' in t.said() and key(b) + ' write' in t.of('PH'), 'Undo leaves what Lauren said since', [t.said(), t.of('PH')]); print('   ', t.said()); t.done('first')
 
 @test
 def not_saved(p):
@@ -150,6 +150,23 @@ def answer_lost(p):
     ok('shows what was saved' in s and len(n) == 1, 'it does not claim that nothing was saved', [s, n]); ok('You are away until' in t.text('#leaf .nx-awaybox') and not t.pg.locator('#away-until').count() and not t.of(me), 'and shows that I am away', [t.text('#leaf .nx-awaybox'), t.of(me)]); t.done('lost', ('Failed to', 'fetch', 'ERR_FAILED', 'TypeError'))
 
 @test
+def over_midnight(p):
+    """the form was opened yesterday: the day that is shown is the day that is saved, and a press on a day that is gone saves nothing"""
+    t = A(p, mine); me = t.rec.me['id']; t.me_leaf(); t.press('#leaf [data-do=away-open]', 500); t.fill('JM', 0); old = t.pg.input_value('#away-until')
+    t.js("() => { const now = Date.now; Date.now = () => now() + 864e5 * 4; }"); t.press(GO, 1000); s = t.said(); new = t.pg.input_value('#away-until')
+    ok(not t.rows() and 'A new day has begun' in s and new > old and t.pg.input_value('#away-to') == by(t.rec, 'JM')['id'], 'the day is gone: nothing is saved, it says so, and the next one is shown with the name still chosen', [t.rows(), s, old, new]); print('   ', s)
+    t.press(GO, 1300); ok(len(t.rows()) == 1 and t.rows()[0]['until'] == new and not t.of(me), 'pressed again: the day that was shown', [t.rows(), t.said()]); t.done('midnight')
+
+@test
+def change_beside_the_work(p):
+    """on a laptop “Change” in the margin opens the form where it has room; on a phone it opens where it stands"""
+    def away(rec): x = mine(rec); row(rec, rec.me['id'], 'JM', since=-2, until=3); return x
+    for w, h in ((1280, 650), (1366, 768)):
+        t = A(p, away, w=w, h=h); t.press('#v-next-up [data-do=away-change]', 1100); r = t.pg.eval_on_selector('#leaf .nx-awaybox', 'e => [e.clientWidth, e.querySelector(".btn.main").getBoundingClientRect().bottom, innerHeight]'); ok(r[0] > 400 and r[1] <= r[2] and not t.pg.locator('#v-next-up form').count(), f'{w}x{h}: the form is wide and its button in sight', r)
+        t.pg.select_option('#away-to', by(t.rec, 'LR')['id']); t.pg.wait_for_timeout(300); t.press(GO, 1300); ok(key(t.x[0]) + ' write' in t.of('LR'), f'{w}x{h}: and it saves', t.said()); t.done(f'change {w}')
+    t = A(p, away, w=390, h=780); t.press('#v-next-up [data-do=away-change]', 900); ok(t.pg.locator('#v-next-up #away-until').is_visible() and not t.js('() => window.__nextup.APP.leafOpen'), 'phone: where it stands'); t.done('change, phone')
+
+@test
 def slow_read(p):
     """the table answers after the page gave up waiting: it opens without it, says so, and its next look draws it"""
     import time as clock
@@ -182,6 +199,8 @@ def did_it_go_in(p):
         quiet(rec); plain(rec); b = fresh(rec); kv = by(rec, 'KV')['id']; lead(rec, b, kv); h = hearing(rec, b, days=2); h.update(scheduled_at=after(hours=-20), testimony_deadline=after(hours=-44)); d = draft(rec, b, h, 'approved', submitted_by=kv, submitted_at=after(hours=-90), approved_by=by(rec, 'KR')['id'], approved_at=after(hours=-80))
         a = row(rec, 'KV', 'JM', since=-70, until=3); row(rec, 'KV', rec.me['id'], since=-70, until=3, said='LR', set_at=after(hours=-50), ended_at=after(hours=-2)); return b, a
     t = A(p, setup); b, a = t.x; k = key(b) + ' check'; ok(k in t.of('KV') and k in t.of(t.rec.me['id']) and k not in t.of('JM'), 'Kevin and I are asked, James is not', [t.of('KV'), t.of(t.rec.me['id']), t.of('JM')]); t.done('did it go in')
+    def by_james(rec): b, a = setup(rec); next(d for d in rec.data['testimony_drafts'] if d['bill_id'] == b['id'] and d['status'] == 'approved').update(submitted_by=by(rec, 'JM')['id'], submitted_at=after(hours=-60)); return b, a
+    t = A(p, by_james); b, a = t.x; k = key(b) + ' check'; ok(k in t.of('KV') and k in t.of('JM') and k not in t.of(t.rec.me['id']), 'James had sent it for Kevin, so James had it to file: James is asked, and I am not, though I was chosen since', [t.of('KV'), t.of('JM'), t.of(t.rec.me['id'])]); t.done('sent by James')
 
 @test
 def approver_away(p):

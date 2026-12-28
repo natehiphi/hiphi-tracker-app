@@ -211,15 +211,13 @@ main{display:grid;grid-template-rows:minmax(0,1fr);min-height:0}
 #v-next-up .others .nx-gone{font-size:var(--t1);font-weight:700}
 #v-next-up .nx-awaynotes{order:0;overflow-y:auto;flex:0 1 auto;min-height:0;max-height:55%}
 #v-next-up .nx-awaynotes:empty{display:none}
-/* A laptop (awayui.js notes): the short cards are never squeezed. Your own box keeps its two presses; who has the work is said under your name. While the form is open the margin is its own,
-   and on a screen that is not tall the late card under a notice says only how long and who. */
+/* A laptop (awayui.js notes): the short cards are never squeezed. Your own box keeps its two presses; who has the work is said under your name, and there the form opens too.
+   On a screen that is not tall the late card under a notice says only how long and who. */
 .nx-awayshort{align-self:stretch;gap:4px;padding:10px 12px;background:none;font:inherit;color:inherit;cursor:pointer}
 .nx-awayshort span::after{content:'';display:inline-block;width:7px;height:7px;margin:0 3px 1px 7px;border:solid currentColor;border-width:2px 2px 0 0;transform:rotate(45deg)}
 #leaf .nx-awaynote{border:0;padding:0}#leaf .nx-awaynote h2{display:none}      /* the panel's title says it */
 @media (min-width:1000px){
 #v-next-up .nx-awaynotes{flex:none;max-height:none;overflow:visible}
-#v-next-up .nx-awaynotes:has(form){flex:0 1 auto;max-height:100%;overflow-y:auto}
-#v-next-up .side:has(.nx-awaynotes form)>:is(.nx-loud,.past,.nx-since,.foot){display:none}
 #v-next-up .nx-awaynotes .nx-awaynote:has(>.nx-awaybox:not(form)){gap:0;padding:8px 12px}
 #v-next-up .nx-awaynotes .nx-awaybox:not(form){gap:2px;border:0;padding:0}
 #v-next-up .nx-awaynotes .nx-awaybox:not(form) .nx-awaymore{display:none}

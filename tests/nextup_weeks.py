@@ -462,7 +462,7 @@ def found(b):
         kr = also('g1', 'KR')
         for w, h in SIZES:
             kr.set_viewport_size({'width': w, 'height': h}); home(kr); got = [kr.eval_on_selector(f'#v-next-up .nx-awaybox {x}', WHOLE.replace('>= 40', '>= 20')) for x in ('b', '[data-do=away-back]', '[data-do=away-change]')]; ok(all(g[0] for g in got), f'{w}x{h}: your own notice, “I am back” and “Change” are in sight', got); kr.screenshot(path=f'{SHOTS}/own-{w}.png') if SHOTS else None
-        kr.click('#v-next-up [data-do=away-change]'); kr.wait_for_timeout(700); r = kr.eval_on_selector('#v-next-up .nx-awaynotes', 'e => e.clientHeight'); ok(r > 300, '“Change”: the form has the margin, not a slit of it', r); kr.screenshot(path=f'{SHOTS}/own-form.png') if SHOTS else None
+        kr.click('#v-next-up [data-do=away-change]'); kr.wait_for_timeout(700); r = kr.eval_on_selector('#leaf .nx-awaybox', 'e => [e.clientWidth, e.clientHeight]'); ok(r[0] > 400 and r[1] > 300, '“Change”: the form opens under your name, where it has room, not in the margin', r); kr.screenshot(path=f'{SHOTS}/own-form.png') if SHOTS else None
         kr.goto('about:blank'); post('practice/g1/stop', {'stop': 12}); go(kr, 'nextup-weeks.html?shared=g1&as=KR'); card(kr, 'on return', 'No testimony went in:')
         kr.set_viewport_size({'width': 390, 'height': 780}); home(kr); ok(not kr.locator('.nx-awayshort').count() and 'No testimony went in:' in kr.inner_text('#v-next-up .nx-awaynotes'), 'a phone says it all where it stands'); kr.screenshot(path=f'{SHOTS}/return-390.png') if SHOTS else None
     step(squeezed, 'the notices on a laptop in a real week')

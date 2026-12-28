@@ -159,31 +159,37 @@ function backSince(p, me) {
   return `<p class="nx-awaysay">Back since ${esc(dayName(day))}.${who.length ? ` ${esc(M.list(who).replace(/^you/, 'You'))} had ${me ? 'your' : 'their'} work.` : ''}</p>`;
 }
 /** under your own name (me.js), and on a teammate's page under Team (places.js) */
-export function section(p) {
+/** margin: beside the work on a laptop, where the form has no room. There the box stays as it is */
+export function section(p, margin) {
   if (!on() || !p) return ''; const me = p === S.me.id, who = name(p), r = AW.awayOf(p);
   // The answer to the press was lost, and what it asked for was saved all the same: the page shows that, not the form again.
   if (form?.p === p && r?.said === S.me.id && r.id !== form.shown && r.until === form.until && r.to === form.to) form = null;
   const P = S.advocates.find(a => a.id === p), out = r && (P?.is_admin || P?.can_approve) ? nobody('', null) : '';
-  if (r && form?.p !== p) return `<div class="nx-awaybox"><p><b>${me ? 'You are' : `${esc(who)} is`} away until ${esc(dayName(r.until))}.</b><span class="nx-awaymore"> ${hasSay(p, r, me ? 'your' : 'their')}.${out ? ` ${esc(out)}.` : ''}${r.by && r.by !== p ? ` Set by ${r.by === S.me.id ? 'you' : esc(name(r.by))}.` : ''}</span></p><button type="button" class="btn small second" ${does('away-back', p)}>${me ? 'I am back' : `${esc(who)} is back`}</button> <button type="button" class="nx-awaycancel" ${does('away-change', p)}>Change</button></div>`;
+  if (r && (form?.p !== p || margin)) return `<div class="nx-awaybox"><p><b>${me ? 'You are' : `${esc(who)} is`} away until ${esc(dayName(r.until))}.</b><span class="nx-awaymore"> ${hasSay(p, r, me ? 'your' : 'their')}.${out ? ` ${esc(out)}.` : ''}${r.by && r.by !== p ? ` Set by ${r.by === S.me.id ? 'you' : esc(name(r.by))}.` : ''}</span></p><button type="button" class="btn small second" ${does('away-back', p)}>${me ? 'I am back' : `${esc(who)} is back`}</button> <button type="button" class="nx-awaycancel" ${does('away-change', p)}>Change</button></div>`;
   if (form?.p !== p) return `${backSince(p, me)}<button type="button" class="btn small second nx-awayopen" ${does('away-open', p)}>${me ? 'I am away until…' : `Say that ${esc(who)} is out`}</button>`;
   // "Change" when the one chosen is away too: the list has no such name, so it showed "Nobody" while the words under it still promised them the work. A choice of the admin's own that others may not make stays.
   if (form.to && AW.isAway(form.to)) form.to = '';
   const names = offered(p); if (form.to && !names.includes(form.to)) names.push(form.to);
+  newDay();
   const pre = preview(p, form.until, form.to), opts = (l, v) => l.map(([k, t]) => `<option value="${k}"${k === v ? ' selected' : ''}>${esc(t)}</option>`).join('');
   return `<form class="nx-awaybox" onsubmit="return false" aria-label="${me ? 'I am away' : `${esc(who)} is out`}"><label>${me ? 'I am away until' : `${esc(who)} is out until`}<select data-away="until" id="away-until">${opts(days(), form.until)}</select></label><label>Who takes ${me ? 'your' : 'their'} work?<select data-away="to" id="away-to">${opts([['', 'Nobody in particular'], ...names.map(id => [id, `${id === S.me.id ? 'You' : name(id)}, ${theirs(id).length || 'none'} open`])], form.to)}</select></label>
     <div class="nx-awaypre" role="status">${pre.length ? pre.map(x => `<p>${esc(x)}</p>`).join('') : `<p>Nothing is waiting for ${me ? 'you' : esc(who)} now.</p>`}${(t => t ? `<p>${esc(t)}</p>` : '')(hearingsSay(p, form.until, me ? 'you are' : 'they are'))}<p class="soft-say">${meanwhile(p, form.to)} ${me ? 'You keep' : `${esc(who)} keeps`} leading ${me ? 'your' : 'their'} bills.</p></div>
     <button type="button" class="btn main" ${does('away-set', p)}>${me ? 'I am away' : `${esc(who)} is out`}${K.line('tick')}</button><button type="button" class="nx-awaycancel" ${does('away-cancel')}>Cancel</button></form>`;
 }
+// A form that was open over midnight: the day it was opened with is no longer among the days to choose from, and the list showed another one than would have been saved.
+const newDay = () => { const l = days(); if (l.some(([y]) => y === form.until)) return false; form.until = l[0][0]; return true; };
 const redraw = id => { APP.redraw(); requestAnimationFrame(() => id && document.getElementById(id)?.focus({ preventScroll: true })); };
 document.addEventListener('change', ev => { const k = ev.target?.dataset?.away; if (!k || !form) return; form[k] = ev.target.value; redraw(ev.target.id); });
 APP.verbs['away-open'] = p => { form = { p, until: days()[0][0], to: obvious(p), shown: '' }; redraw('away-until'); };
-APP.verbs['away-change'] = p => { const r = AW.awayOf(p); if (!r) return; form = { p, until: r.until, to: r.to, shown: r.id }; redraw('away-until'); };
+APP.verbs['away-change'] = p => { const r = AW.awayOf(p); if (!r) return; form = { p, until: r.until, to: r.to, shown: r.id }; if (!APP.leafOpen && !APP.phone.matches) APP.leaf('me'); redraw('away-until'); };
 APP.verbs['away-cancel'] = () => { form = null; redraw(); };
 // Somebody else was first (the real tracker): nothing was changed, and the page shows by now how it stands.
 const first = p => x => { if (!x.away) throw x; form = null; const me = p === S.me.id, by = x.away.by, who = by === S.me.id ? 'You' : by ? name(by) : 'Somebody';
-  throw Object.assign(new Error(x.away.on ? `${who} said since that ${me ? 'you are' : by === p ? 'they are' : `${name(p)} is`} away until ${dayName(AW.awayOf(p)?.until || x.away.until)}. Nothing was changed.` : `${me ? 'You are' : `${name(p)} is`} back already. Nothing was changed.`), { plain: true }); };
+  throw Object.assign(new Error(x.away.on ? `${who} said that ${me ? 'you are' : by === p ? 'they are' : `${name(p)} is`} away until ${dayName(AW.awayOf(p)?.until || x.away.until)}. Nothing was changed.` : `${me ? 'You are' : `${name(p)} is`} back already. Nothing was changed.`), { plain: true }); };
 const taken = (p, back) => async () => { try { await back(); } catch (x) { first(p)(x); } };
-APP.verbs['away-set'] = p => { if (form?.p !== p) return; const { until, to, shown } = form, me = p === S.me.id;
+APP.verbs['away-set'] = p => { if (form?.p !== p) return;
+  if (newDay()) { redraw('away-until'); return APP.trouble({ plain: true, message: `A new day has begun, so the day ${p === S.me.id ? 'you are' : `${name(p)} is`} back is ${dayName(form.until)} now. Look at it, then press again.` }); }
+  const { until, to, shown } = form, me = p === S.me.id;
   return APP.change(async () => { const back = await AW.set(p, until, to, shown).catch(first(p)); form = null; return back && { on: `away:${p}`, say: `${me ? 'You are' : `${name(p)} is`} away until ${dayName(until)}`, back: taken(p, back) }; }, { stay: true }); };
 APP.verbs['away-back'] = p => APP.change(async () => { const back = await AW.end(p).catch(first(p)); return back && { on: `away:${p}`, say: p === S.me.id ? 'You are back' : `${name(p)} is back`, back: taken(p, back) }; }, { stay: true });
 
@@ -218,7 +224,7 @@ function ended(p, r) {
 const card = (head, more) => `<button type="button" class="nx-awaynote nx-awayshort" ${does('leaf', 'away')}><b>${esc(head)}</b><span>${esc(more)}</span></button>`;
 export function notes(short) {
   if (!on()) return ''; const me = S.me.id, out = [], mine = AW.awayOf(me), back = AW.returned(me);
-  if (mine && short !== null) out.push(`<div class="nx-awaynote">${section(me)}</div>`);
+  if (mine && short !== null) out.push(`<div class="nx-awaynote">${section(me, short)}</div>`);
   if (back) { const l = AW.didFor(me, back, M.bills()).filter(x => x.by !== me).sort((a, b) => a.at - b.at), how = ended(me, back); out.push(short ? card('While you were away', how.short || (l.length ? `${l.length} ${l.length > 1 ? 'things were' : 'thing was'} done for you` : 'What is open is yours again')) : `<div class="nx-awaynote"><h2>While you were away</h2>${how.map(t => `<p>${esc(t)}</p>`).join('')}${l.length ? `<ul>${l.map(x => `<li>${esc(name(x.by))} ${esc((DID[x.kind] || (b => `worked on ${b}`))(x.bill, x))}</li>`).join('')}</ul>` : ''}<p>What ${l.some(x => /^(give|lead)$/.test(x.kind)) ? 'else ' : ''}is still open is yours again${(n => n.length ? `: ${esc(n.join(', '))}` : '')([...new Set(M.state().jobs.filter(j => !j.done && !j.soon && j.d && j.ids.includes(me)).map(j => j.bill))])}.</p><button type="button" class="btn small second" ${does('away-seen', me)}>OK</button></div>`); }
   // Everybody who is away is in one notice with one OK (two notices did not fit beside a laptop's count), counted as the number above counts: asks to one chair are one.
   const theirsNow = p => M.nextUp().filter(j => [j, ...(j.more || [])].some(x => x.for && x.fors.includes(p) && !x.already.includes(me)));
