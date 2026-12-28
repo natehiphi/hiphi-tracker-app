@@ -164,6 +164,8 @@ def change_beside_the_work(p):
     for w, h in ((1280, 650), (1366, 768)):
         t = A(p, away, w=w, h=h); t.press('#v-next-up [data-do=away-change]', 1100); r = t.pg.eval_on_selector('#leaf .nx-awaybox', 'e => [e.clientWidth, e.querySelector(".btn.main").getBoundingClientRect().bottom, innerHeight]'); ok(r[0] > 400 and r[1] <= r[2] and not t.pg.locator('#v-next-up form').count(), f'{w}x{h}: the form is wide and its button in sight', r)
         t.pg.select_option('#away-to', by(t.rec, 'LR')['id']); t.pg.wait_for_timeout(300); t.press(GO, 1300); ok(key(t.x[0]) + ' write' in t.of('LR'), f'{w}x{h}: and it saves', t.said()); t.done(f'change {w}')
+    t = A(p, away); t.press('#v-next-up [data-do=away-change]', 900); t.pg.keyboard.press('Escape'); t.pg.wait_for_timeout(700); t.press('#v-next-up [data-do=away-back]', 1300); t.me_leaf()
+    ok(t.pg.locator('#leaf [data-do=away-open]').count() == 1 and not t.pg.locator('#away-until').count(), 'the form was closed and “I am back” pressed: the old form does not come back', t.text('#leaf')[:300]); t.done('change, closed')
     t = A(p, away, w=390, h=780); t.press('#v-next-up [data-do=away-change]', 900); ok(t.pg.locator('#v-next-up #away-until').is_visible() and not t.js('() => window.__nextup.APP.leafOpen'), 'phone: where it stands'); t.done('change, phone')
 
 @test

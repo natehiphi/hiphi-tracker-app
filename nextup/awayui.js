@@ -191,7 +191,7 @@ APP.verbs['away-set'] = p => { if (form?.p !== p) return;
   if (newDay()) { redraw('away-until'); return APP.trouble({ plain: true, message: `A new day has begun, so the day ${p === S.me.id ? 'you are' : `${name(p)} is`} back is ${dayName(form.until)} now. Look at it, then press again.` }); }
   const { until, to, shown } = form, me = p === S.me.id;
   return APP.change(async () => { const back = await AW.set(p, until, to, shown).catch(first(p)); form = null; return back && { on: `away:${p}`, say: `${me ? 'You are' : `${name(p)} is`} away until ${dayName(until)}`, back: taken(p, back) }; }, { stay: true }); };
-APP.verbs['away-back'] = p => APP.change(async () => { const back = await AW.end(p).catch(first(p)); return back && { on: `away:${p}`, say: p === S.me.id ? 'You are back' : `${name(p)} is back`, back: taken(p, back) }; }, { stay: true });
+APP.verbs['away-back'] = p => APP.change(async () => { const back = await AW.end(p).catch(first(p)); if (form?.p === p) form = null; return back && { on: `away:${p}`, say: p === S.me.id ? 'You are back' : `${name(p)} is back`, back: taken(p, back) }; }, { stay: true });
 
 // ---------- on Next Up: said once to whoever got work, and to whoever is back ----------
 const DID = { write: b => `sent ${b} for approval`, fix: b => `fixed ${b} and sent it for approval`, approve: b => `approved ${b}`, second: b => `gave ${b} its second look`, file: b => `filed ${b}`, late: b => `filed ${b}`, check: b => `said ${b} went in`, missed: b => `said ${b} did not go in`,
