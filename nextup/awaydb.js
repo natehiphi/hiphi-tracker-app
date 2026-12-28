@@ -24,7 +24,7 @@ function record(l) {
     const over = stop && stop < begins ? stop : 0;
     // Who chose the name. A change of the day only leaves it with whoever chose it first.
     const same = was && !l[i - 1].ended_at && l[i - 1].since === r.since && was.to === (r.takes || '');
-    out.push({ id: r.id, since, from: since, until: r.until, to: r.takes || '', by: same ? was.by : r.set_by || '', over, ended: r.ended_at ? Date.parse(r.ended_at) : over });
+    out.push({ id: r.id, since, from: since, until: r.until, to: r.takes || '', by: same ? was.by : r.set_by || '', said: r.set_by || '', over, ended: r.ended_at ? Date.parse(r.ended_at) : over });
   });
   const last = out.pop(); return { ...last, before: out };
 }

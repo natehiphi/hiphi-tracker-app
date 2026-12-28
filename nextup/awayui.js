@@ -161,6 +161,8 @@ function backSince(p, me) {
 /** under your own name (me.js), and on a teammate's page under Team (places.js) */
 export function section(p) {
   if (!on() || !p) return ''; const me = p === S.me.id, who = name(p), r = AW.awayOf(p);
+  // The answer to the press was lost, and what it asked for was saved all the same: the page shows that, not the form again.
+  if (form?.p === p && r?.said === S.me.id && r.id !== form.shown && r.until === form.until && r.to === form.to) form = null;
   const P = S.advocates.find(a => a.id === p), out = r && (P?.is_admin || P?.can_approve) ? nobody('', null) : '';
   if (r && form?.p !== p) return `<div class="nx-awaybox"><p><b>${me ? 'You are' : `${esc(who)} is`} away until ${esc(dayName(r.until))}.</b><span class="nx-awaymore"> ${hasSay(p, r, me ? 'your' : 'their')}.${out ? ` ${esc(out)}.` : ''}${r.by && r.by !== p ? ` Set by ${r.by === S.me.id ? 'you' : esc(name(r.by))}.` : ''}</span></p><button type="button" class="btn small second" ${does('away-back', p)}>${me ? 'I am back' : `${esc(who)} is back`}</button> <button type="button" class="nx-awaycancel" ${does('away-change', p)}>Change</button></div>`;
   if (form?.p !== p) return `${backSince(p, me)}<button type="button" class="btn small second nx-awayopen" ${does('away-open', p)}>${me ? 'I am away until…' : `Say that ${esc(who)} is out`}</button>`;

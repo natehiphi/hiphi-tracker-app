@@ -3,7 +3,7 @@
 import { S, DB, DEMO, ASK_COLS, allRows } from '../staff6/data.js';
 import { can } from './can.js';
 import { read as whoIsAway } from './awaydb.js';
-let last = Date.now(), whole = Date.now(), at = new Date().toISOString(), going = false;
+let last = Date.now(), whole = Date.now(), at = new Date().toISOString(), going = false, came = false;      // came: who is away was read, too late to be drawn with the rest
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 export const looked = () => last;
 // staff6's loader turns a part it could not read into an empty list, and names it (S.loadFailed). Here an empty list would be a wrong answer: "nobody has asked", "there is no letter".
@@ -23,7 +23,7 @@ export async function load() {
   // Who is away (R-440). Not read: what was read before stands, and never read yet, everybody's work stays their own and the page says that a part is missing.
   const away = can.away ? whoIsAway().then(() => '', e => { console.warn('who is away:', e?.message || e); return 'bad'; }) : '';
   try { await DB.chairAsks(); } catch (e) { console.warn('chair asks:', e?.message || e); if (asks) S.chairAsks = asks; bad.push('asks'); }
-  const slow = pause(6000), no = await Promise.race([reading, slow.then(() => ({ error: 'slow' }))]); if (await Promise.race([away, slow.then(() => 'slow')])) bad.push('who is away');
+  const slow = pause(6000), no = await Promise.race([reading, slow.then(() => ({ error: 'slow' }))]); const miss = await Promise.race([away, slow.then(() => 'slow')]); if (miss) bad.push('who is away'); if (miss === 'slow') away.then(x => { came = !x; });
   if (!no.error) S.noFiled = no.data || []; S.noFiledUnread = !S.noFiled;
   if (first && bad.some(k => MUST.includes(k))) throw new Error('could not read: ' + bad.join(', ')); return bad;
 }
@@ -39,7 +39,7 @@ export async function look(draw, busy, back) {
     const age = Date.now() - whole; if ((age > 15 * 6e4 || (back && age > 5 * 6e4)) && !busy()) { const from = new Date(Date.now() - 5e3).toISOString(), bad = await load(); await newer(busy); draw(); if (bad.length) return 'stale'; whole = last = Date.now(); at = from; return 'ok'; }
     const since = at, next = new Date(Date.now() - 5e3).toISOString(); let changed = await DB.pollChanges();
     const [away, lead, say, gone, asks] = await Promise.all([can.away ? whoIsAway().then(news => ({ news }), error => ({ error })) : {}, allRows(o => S.supa.from('bill_assignments').select('bill_id,advocate_id,is_lead', o).order('bill_id').order('advocate_id')), S.supa.from('bill_messages').select('*').gt('created_at', since).order('created_at'), S.supa.from('bill_messages').select('id,bill_id').gt('deleted_at', new Date(Date.parse(since) - 3e5).toISOString()), S.supa.from('legislator_notes').select(ASK_COLS).not('answer', 'is', null).or(`created_at.gt.${since},edited_at.gt.${since}`)]);
-    if (away.news) changed = true;
+    if (away.news || came) changed = true; came = false;
     if (!lead.error) { const m = {}; (lead.data || []).forEach(r => (m[r.bill_id] = m[r.bill_id] || []).push(r.advocate_id)); const key = o => Object.keys(o).filter(k => o[k].length).sort().map(k => [k, [...o[k]].sort()]); if (!same(key(m), key(S.assignments || {}))) { S.assignments = m; changed = true; } }
     if (!say.error) for (const r of say.data || []) { const l = S.messages[r.bill_id] = S.messages[r.bill_id] || []; if (!r.deleted_at && !l.some(x => x.id === r.id)) { l.push(r); changed = true; } }
     // a message taken back (Undo of "No testimony this time" is one) goes here too. Its time is the other person's own clock, so five minutes further back are read

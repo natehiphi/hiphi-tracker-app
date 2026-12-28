@@ -112,6 +112,58 @@ def what_was_half_done(p):
     t = A(p, own); ok(key(t.x[0]) + ' file' in t.of(me(t.rec)) and not t.of('KV'), 'sent by me before Kevin left: I file it, as always', [t.of('KV'), t.of(me(t.rec))]); t.done('own')
 
 @test
+def away_again(p):
+    """what somebody sent for Kevin the last time is Kevin's again; when Kevin leaves once more it goes to whoever Kevin chose now, and until it is approved the page names the right one to file it"""
+    me = lambda rec: rec.me['id']
+    def second(status, now=True):
+        def setup(rec):
+            x = kevins(rec, status=status, submitted_by=me(rec), submitted_at=after(hours=-100)); row(rec, 'KV', me(rec), since=-110, until=1, ended_at=after(hours=-80)); d = x[1]
+            if status == 'approved': d.update(approved_by=by(rec, 'KR')['id'], approved_at=after(hours=-90))
+            if now: row(rec, 'KV', 'JM', since=-5, until=4)
+            return x
+        return setup
+    t = A(p, second('approved')); k = key(t.x[0]) + ' file'; ok(k in t.of('JM') and k not in t.of(me(t.rec)) and k not in t.of('KV'), 'away again, James chosen: James files it, not whoever sent it the last time', [t.of('JM'), t.of(me(t.rec)), t.of('KV')]); t.done('again')
+    FILES = "n => { const M = window.__nextup.M, j = M.state().jobs.find(j => j.bill === n && j.kind === 'approve'); return j && M.filesNext(j); }"
+    t = A(p, second('review')); ok(t.js(FILES, key(t.x[0])) == 'James', 'waiting for approval meanwhile: James files it next', t.js(FILES, key(t.x[0]))); t.done('again, waiting')
+    t = A(p, second('review', now=False)); ok(t.js(FILES, key(t.x[0])) == 'Kevin', 'Kevin is back: Kevin files it next, as the page will then show', t.js(FILES, key(t.x[0]))); t.done('back, waiting')
+    def still(rec): x = kevins(rec, status='review', submitted_by=by(rec, 'JM')['id'], submitted_at=after(hours=-2)); row(rec, 'KV', 'JM', since=-5, until=4); return x
+    t = A(p, still); ok(t.js(FILES, key(t.x[0])) == 'James', 'Kevin is still away: whoever sent it files it', t.js(FILES, key(t.x[0]))); t.done('still away')
+
+@test
+def away_again_in_practice(p):
+    """the same in the practice copy, where it is written down and not read from the testimony"""
+    b = p.chromium.launch(); pg = b.new_page(viewport={'width': 1440, 'height': 900}); errs = []; pg.on('pageerror', lambda e: errs.append(str(e))); pg.goto(L.BASE + '/nextup.html?demo=1&as=JM', timeout=20000); pg.wait_for_function("document.documentElement.dataset.ready === '1'", timeout=20000)
+    r = pg.evaluate("""async () => { const { M } = window.__nextup, AW = await import('/nextup/away.js'), act = await import('/nextup/act.js'), me = M.meId(), LR = M.idOf('Lauren'), day = '2099-01-01';
+      const j = M.state().jobs.find(j => /^(write|fix)$/.test(j.kind) && !j.done && !j.soon && j.d && j.b.leadIds.length === 1 && j.ids.length === 1 && ![me, LR].includes(j.ids[0])); if (!j) return 'nothing to write';
+      const p = j.ids[0], next = () => { M.refresh('own'); return M.filesNext(M.state().jobs.find(x => x.d?.id === j.d.id && !x.done)); }, out = [M.nameOfId(p)];
+      await AW.set(p, day, me); M.refresh('own'); await act.finish(j.id); out.push(next()); await AW.end(p); out.push(next()); await AW.set(p, day, LR); out.push(next()); return out; }""")
+    ok(isinstance(r, list) and r[1] == 'James' and r[2] == r[0] and r[3] == 'Lauren', 'practice: James while away, then theirs, then Lauren the next time', r); ok(not errs, 'practice: no script error', errs[:2]); b.close()
+
+@test
+def answer_lost(p):
+    """saved, and only the answer went missing: the page shows that I am away, not the form again, and nothing is written twice"""
+    t = A(p, mine); me = t.rec.me['id']; n = []; t.me_leaf(); t.press('#leaf [data-do=away-open]', 500); day = t.fill('JM')
+    def lose(r):
+        if r.request.method != 'POST': return r.fallback()
+        n.append(1); w = r.request.post_data_json; s = after(seconds=0); t.rec.data.setdefault('team_away', []).append({**w, 'since': s, 'set_at': s, 'ended_at': None, 'taken_back_at': None}); r.abort()
+    t.pg.route(L.fake_supa.HOST + '/rest/v1/team_away*', lose); t.press(GO, 2500); s = t.said()
+    ok('shows what was saved' in s and len(n) == 1, 'it does not claim that nothing was saved', [s, n]); ok('You are away until' in t.text('#leaf .nx-awaybox') and not t.pg.locator('#away-until').count() and not t.of(me), 'and shows that I am away', [t.text('#leaf .nx-awaybox'), t.of(me)]); t.done('lost', ('Failed to', 'fetch', 'ERR_FAILED', 'TypeError'))
+
+@test
+def slow_read(p):
+    """the table answers after the page gave up waiting: it opens without it, says so, and its next look draws it"""
+    import time as clock
+    slow = []
+    def before(pg):
+        def h(r):
+            if not slow: slow.append(1); clock.sleep(0.1); held.append(r); return
+            r.fallback()
+        pg.context.route(L.fake_supa.HOST + '/rest/v1/team_away*', h)
+    held = []
+    def setup(rec): x = kevins(rec); row(rec, 'KV', rec.me['id']); return x
+    t = A(p, setup, before=before); k = key(t.x[0]) + ' write'; ok('could not be read' in t.said() and k in t.of('KV'), 'no answer yet: the page opens and says a part is missing', [t.said(), t.of('KV')]); held[0].fallback(); t.pg.wait_for_timeout(1200); t.look(); ok(k in t.of(t.rec.me['id']) and 'For Kevin, back' in t.text(), 'the answer came: drawn at the next look', [t.of(t.rec.me['id']), t.text()[:300]]); t.done('slow')
+
+@test
 def while_you_were_away(p):
     def setup(rec):
         b, d = mine(rec); jm, kr = by(rec, 'JM')['id'], by(rec, 'KR')['id']; d.update(status='approved', submitted_by=jm, submitted_at=after(hours=-40), approved_by=kr, approved_at=after(hours=-30)); b2 = fresh(rec, 1); lead(rec, b2, rec.me['id']); h = hearing(rec, b2, days=1); draft(rec, b2, h, 'filed', submitted_by=jm, submitted_at=after(hours=-44), approved_by=kr, approved_at=after(hours=-42), filed_by=jm, filed_at=after(hours=-20))

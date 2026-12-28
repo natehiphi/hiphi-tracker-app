@@ -66,8 +66,16 @@ function sentFor(d, b, ever) {
   const by = d.submitted_by, named = d.held_by && d.held_at ? d.held_by : ''; if (!by || !d.submitted_at || (named && tookAt(d) > sentAt(d) && !ever)) return [];
   const had = named && tookAt(d) <= sentAt(d) ? named : '', t = time.toT(d.submitted_at), l = had && had !== by ? [had] : b.leadIds.includes(by) ? [] : b.leadIds;
   // It was theirs by name before anybody left: then it was not taken up for somebody.
-  return l.filter(p => p !== by).map(p => ({ p, r: awayAt(p, t), by })).filter(x => x.r && !(had === by && time.toT(d.held_at) <= startOf(x.r))).map(x => ({ ...x, r: records()[x.p] }));
+  return l.filter(p => p !== by).map(p => ({ p, r: awayAt(p, t), by })).filter(x => x.r && !(had === by && time.toT(d.held_at) <= startOf(x.r)));
 }
+// Testimony somebody sent for them: [{ p, r: the time away it was sent in, by }]. The practice copy has it written down (did), also for a time away that is over. Not what a sender had anyway.
+const sentOf = (d, b) => !d || !b || !can.away || !store.away ? [] : !DEMO ? sentFor(d, b) : Object.entries(records()).flatMap(([p, r]) => {
+  for (const x of [r, ...(r.before || []).slice().reverse()]) { const s = Object.values(x.did || {}).filter(s => s && s.d === d.id && /^(write|fix)$/.test(s.kind)).at(-1); if (s && !s.had) return [{ p, r: x, by: s.by }]; }
+  return [];
+});
+/** Whose the next step of testimony is that `by` sent for somebody away: [] while that time away lasts, then it stays with `by`. Once it is over it is theirs again, also when they have left once
+ *  more since: then it goes to whoever stands in for them now, not to whoever did the last time */
+export const backTo = (d, b, by) => { const l = sentOf(d, b).filter(x => x.by === by); return uniq(l.filter(x => works(x.p) && !still([x.p, x.r.from])).map(x => x.p)); };
 /** what was done for p while they were away, for the list they get when they are back. bills: M.bills(). On the real tracker it is read from the testimony and the asks: who sent, approved, looked twice, filed
  *  and asked a chair. A changed side, new leads and work handed on are not in it: "Since your last visit" says those */
 export function didFor(p, r, bills) {
@@ -111,17 +119,17 @@ export const lapsed = s => !!s.held && !s.had && !s.held.every(still);
 export function cover(j) { if (can.away && !j.done) { standFor(j); askHad(j); } }
 function standFor(j) {
   if (!store.away) return;
+  // Filing it, fixing it or saying whether it went in is theirs again, not the stand-in's. Not what was given to somebody by name since.
+  const back = /^(fix|file|late|check)$/.test(j.kind) && j.ids.length === 1 && !j.gave ? backTo(j.d, j.b, j.ids[0]) : [];
+  if (back.length) { j.ids = back; j.may = uniq([...j.may, ...back]); j.held = null; }
   const s = stand(j.ids, j);
   if (s) { j.already = j.ids.filter(x => !isAway(x)); j.fors = s.gone; j.for = s.gone[0]; j.ids = s.ids; j.may = uniq([...j.may, ...s.ids]); j.held = null; delete j.gave; return; }
   const held = (j.claim?.held || []).filter(still).map(x => x[0]);
-  if (held.length) { j.fors = held; j.for = held[0]; j.already = j.claim.had ? [j.claim.by] : []; return; }
-  if (!j.d) return;
-  // Testimony somebody sent for them: while they are away the next step still says for whom. Once one is back, filing or fixing it is theirs again, not the stand-in's. Not what a sender had anyway.
-  const sent = !DEMO ? sentFor(j.d, j.b) : Object.entries(records()).flatMap(([p, r]) => { const x = Object.values(r.did || {}).find(x => x && x.d === j.d.id && /^(write|fix)$/.test(x.kind) && !x.had); return x ? [{ p, r, by: x.by }] : []; });
-  if (!sent.length) return;
-  const by = sent[0].by, back = sent.filter(x => !active(x.r) && works(x.p)).map(x => x.p), gone = sent.filter(x => active(x.r)).map(x => x.p);
-  if (back.length && /^(fix|file|late|check)$/.test(j.kind) && j.ids.length === 1 && j.ids[0] === by) { j.ids = back; j.may = uniq([...j.may, ...back]); j.held = null; }
-  else if (gone.length && j.ids.includes(by)) { j.fors = gone; j.for = gone[0]; j.already = []; }
+  if (held.length && !back.length) { j.fors = held; j.for = held[0]; j.already = j.claim.had ? [j.claim.by] : []; return; }
+  if (!j.d || back.length) return;
+  // While they are away the next step of testimony somebody sent for them still says for whom.
+  const sent = sentOf(j.d, j.b).filter(x => still([x.p, x.r.from])), by = sent[0]?.by, gone = sent.filter(x => x.by === by).map(x => x.p);
+  if (gone.length && j.ids.includes(by)) { j.fors = gone; j.for = gone[0]; j.already = []; }
 }
 /** a step done for somebody away is written on their record (on each one's, when two are away), for the short list they get when they are back. Undo takes it off again. */
 // What was answered, not only which job it was: "Did it go in?" has two answers.
@@ -143,7 +151,7 @@ function write(ps, key, x, e) {
 export async function set(p, until, to, shown) {
   if (!DEMO) return table.say(p, until, to, shown);
   // "Change" is the same absence: what was done stays written down, and what was opened for them stays claimed. Who set it stands unless the choice of name changes.
-  const was = store.away?.[p], on = active(was), { before = [], did, saw, seen, ...old } = was || {};
+  const was = store.away?.[p], on = active(was), { before = [], saw, seen, ...old } = was || {};
   // What held until now is kept with the time it ended: "Did it go in?" is asked by it (stoodIn).
   const past = was ? [...before, on ? { ...old, ended: time.now(), over: Date.now() } : old].slice(-12) : [];
   (store.away ||= {})[p] = { before: past, until, to: to || '', by: on && was.to === (to || '') ? was.by : db.me.id, from: on ? was.from : time.now(), since: on ? was.since : Date.now(), ended: 0, did: on ? was.did : {}, saw: {}, seen: false }; saveStore();

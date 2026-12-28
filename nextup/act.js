@@ -76,7 +76,7 @@ async function done(id) {
   if (k === 'write' || k === 'fix') {
     const to = M.approver(j); readBy(j); await step(j, 'submit'); if (k === 'write' || !DEMO) delete store.note[d.id]; saveStore(); const left = mark(j);
     // What is still theirs is said at once: once it is approved, filing it may come back to whoever sent it (R-440).
-    if (M.filesNext({ kind: 'approve', d: (db.drafts[b.id] || []).find(x => x.id === d.id) || d }) === M.me()) e.then = `Then you file it ${j.late ? 'before' : 'by'} ${M.when(j.cap)}`;
+    if (M.filesNext({ kind: 'approve', b, d: (db.drafts[b.id] || []).find(x => x.id === d.id) || d }) === M.me()) e.then = `Then you file it ${j.late ? 'before' : 'by'} ${M.when(j.cap)}`;
     // Sending a fixed letter clears the approver's words in the tracker. Taking it back would leave a letter to fix with nobody's words on it, so there is no Undo.
     return Object.assign(e, { say: `${b.number} sent to ${to}`, done: `Sent to ${to}`, gone: heard(j, 'review_requested'), back: k === 'fix' && !DEMO ? null : async () => { await mineYet(j, left); await step(j, 'withdraw'); put(); } });
   }
