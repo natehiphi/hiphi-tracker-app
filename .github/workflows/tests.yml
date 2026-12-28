@@ -146,6 +146,9 @@ jobs:
       - name: "Next Up: several leads, who has testimony, alerts for bills you lead, corrected notes, a chair's promised day: saved, read back, failed, somebody first, Undo (R-438, migrations 213 to 217)"
         if: ${{ !cancelled() && matrix.shard == 6 }}
         run: python3 tests/nextup_connect.py http://127.0.0.1:8833
+      - name: "Next Up: away until, on the real path: each press one write to team_away, read back, somebody first, a failed save, whose work it is on the return (R-440, migration 224)"
+        if: ${{ !cancelled() && matrix.shard == 5 }}
+        run: python3 tests/nextup_away.py http://127.0.0.1:8833
       - name: "Next Up: a new bill, its issue and its lead (R-438)"
         if: ${{ !cancelled() && matrix.shard == 5 }}
         run: python3 tests/nextup_new_bill.py http://127.0.0.1:8833

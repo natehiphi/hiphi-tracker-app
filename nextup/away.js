@@ -1,12 +1,15 @@
-// Next Up: "I am away until" (R-440, practice copy only: can.away). Who is away, and whose work goes to whom. No words for the screen here (awayui.js has them): build.js asks this file.
+// Next Up: "I am away until" (R-440, can.away). Who is away, and whose work goes to whom. No words for the screen here (awayui.js has them): build.js asks this file.
 // Nate, 26 Dec 2026: open work, and whatever comes up meanwhile, goes to the person they choose; if they chose nobody, to somebody already on that bill (another lead, then whoever follows it
 // or has worked on it); to whoever approves only if there is no one (approvals go only to people the rules already let approve: who may approve is not widened until Nate says), so that one person does not become the hub. A bill keeps its leads: only the work moves. Nothing is rewritten:
 // the work is worked out again each time, so on the day they are back, or at "I am back", what is still open is theirs again, and what was half done is where it was.
-import { S as db } from '../staff6/data.js';
+// Who is away is in store.away, one record a person. The practice copy keeps it in its own store; on the real tracker awaydb.js fills it from the table team_away and saves each press there. What the
+// table has no place for is read on the real tracker from the testimony itself: what was taken up for somebody (tookFor), and what was sent and done for them (sentFor, didFor).
+import { S as db, DEMO } from '../staff6/data.js';
 import { canFirstApprove } from '../staff6/model.js';
 import { store, saveStore } from './keep.js';
 import { can } from './can.js';
 import * as time from './time.js';
+import * as table from './awaydb.js';
 
 const uniq = a => [...new Set(a)], person = id => (db.advocates || []).find(a => a.id === id), works = id => !!person(id) && person(id).is_active !== false;
 export const records = () => can.away && store.away || {};
@@ -50,6 +53,39 @@ export const filerNow = (ids, b, d) => stand(ids, { b, kind: 'file', d })?.ids |
 export const startOf = r => r.since ? time.toT(r.since) : r.from, endOf = r => r.over ? time.toT(r.over) : time.dayT(r.until, 0);
 // The absence and the choice as they stood at t: what held before a "Change", or an earlier time away (set keeps them, each with the time it ended), else the record as it is.
 const heldAt = (r, t) => [...(r.before || []), r].find(x => startOf(x) < t && endOf(x) > t);
+// The real tracker keeps who has testimony (held_by, held_at) and who sent it, not for whom. Whether somebody was away at that moment answers it.
+const awayAt = (p, t) => records()[p] ? heldAt(records()[p], t) : undefined, sentAt = d => new Date(d.submitted_at), tookAt = d => new Date(d.held_at);
+/** testimony taken up by `has` while somebody it stood with (base) was away: the claim, as the practice copy keeps it. The tracker cannot tell "I opened it" from "it was given to me", so both end with
+ *  the absence: what is still open is theirs again. null: nobody was away, it is simply theirs */
+export function tookFor(d, has, base) {
+  const t = time.toT(d.held_at), held = base.filter(p => p !== has && works(p)).map(p => [p, awayAt(p, t)?.from]).filter(x => x[1] !== undefined);
+  return held.length ? { by: has, held, had: base.includes(has) } : null;
+}
+/** testimony sent for approval by somebody who had it only because p was away: [{ p, r, by }]. ever: also when it was handed to somebody by name since */
+function sentFor(d, b, ever) {
+  const by = d.submitted_by, named = d.held_by && d.held_at ? d.held_by : ''; if (!by || !d.submitted_at || (named && tookAt(d) > sentAt(d) && !ever)) return [];
+  const had = named && tookAt(d) <= sentAt(d) ? named : '', t = time.toT(d.submitted_at), l = had && had !== by ? [had] : b.leadIds.includes(by) ? [] : b.leadIds;
+  // It was theirs by name before anybody left: then it was not taken up for somebody.
+  return l.filter(p => p !== by).map(p => ({ p, r: awayAt(p, t), by })).filter(x => x.r && !(had === by && time.toT(d.held_at) <= startOf(x.r))).map(x => ({ ...x, r: records()[x.p] }));
+}
+/** what was done for p while they were away, for the list they get when they are back. bills: M.bills(). On the real tracker it is read from the testimony and the asks: who sent, approved, looked twice, filed
+ *  and asked a chair. A changed side, new leads and work handed on are not in it: "Since your last visit" says those */
+export function didFor(p, r, bills) {
+  if (DEMO) return Object.values(r.did || {}).filter(Boolean);
+  const from = startOf(r), till = endOf(r), out = new Map(), who = person(p) || {};
+  const add = (kind, b, by, at) => { const t = at ? time.toT(at) : NaN; if (by && by !== p && t > from && t < till && !out.has(`${kind}:${b.id}:${by}`)) out.set(`${kind}:${b.id}:${by}`, { kind, bill: b.number, by, at: t }); };
+  bills.forEach(b => {
+    const led = b.leadIds.includes(p);
+    (db.drafts?.[b.id] || []).filter(d => d.status !== 'cancelled').forEach(d => {
+      const sent = sentFor(d, b, true).some(x => x.p === p); if (sent) add('write', b, d.submitted_by, d.submitted_at);
+      if (who.can_approve && d.submitted_by !== p) add('approve', b, d.approved_by, d.approved_at);
+      if (who.is_reviewer && d.submitted_by !== p) add('second', b, d.second_approved_by, d.second_approved_at);
+      if (led || sent || d.submitted_by === p) add('file', b, d.filed_by, d.filed_at);
+    });
+    if (led) (db.chairAsks || []).filter(n => n.bill_id === b.id && n.answer).forEach(n => add(/\ba vote on\b/.test(n.body || '') ? 'vote' : 'ask', b, n.advocate_id, n.created_at));
+  });
+  return [...out.values()];
+}
 /** who had testimony to file for p, by the rule above, when the hearing began while p was away. Everybody is away or here, and has chosen, as at that moment and not as now: somebody who has
  *  since left, come back or changed their choice was asked about testimony they never had. Read as if those absences still ran */
 function stoodIn(p, j) {
@@ -81,10 +117,10 @@ function standFor(j) {
   if (held.length) { j.fors = held; j.for = held[0]; j.already = j.claim.had ? [j.claim.by] : []; return; }
   if (!j.d) return;
   // Testimony somebody sent for them: while they are away the next step still says for whom. Once one is back, filing or fixing it is theirs again, not the stand-in's. Not what a sender had anyway.
-  const sent = Object.entries(records()).flatMap(([p, r]) => { const x = Object.values(r.did || {}).find(x => x && x.d === j.d.id && /^(write|fix)$/.test(x.kind) && !x.had); return x ? [{ p, r, by: x.by }] : []; });
+  const sent = !DEMO ? sentFor(j.d, j.b) : Object.entries(records()).flatMap(([p, r]) => { const x = Object.values(r.did || {}).find(x => x && x.d === j.d.id && /^(write|fix)$/.test(x.kind) && !x.had); return x ? [{ p, r, by: x.by }] : []; });
   if (!sent.length) return;
   const by = sent[0].by, back = sent.filter(x => !active(x.r) && works(x.p)).map(x => x.p), gone = sent.filter(x => active(x.r)).map(x => x.p);
-  if (back.length && /^(fix|file|late|check)$/.test(j.kind) && j.ids.length === 1 && j.ids[0] === by) { j.ids = back; j.may = uniq([...j.may, ...back]); }
+  if (back.length && /^(fix|file|late|check)$/.test(j.kind) && j.ids.length === 1 && j.ids[0] === by) { j.ids = back; j.may = uniq([...j.may, ...back]); j.held = null; }
   else if (gone.length && j.ids.includes(by)) { j.fors = gone; j.for = gone[0]; j.already = []; }
 }
 /** a step done for somebody away is written on their record (on each one's, when two are away), for the short list they get when they are back. Undo takes it off again. */
@@ -98,13 +134,14 @@ export const handed = (j, e, to) => write(e && j.for ? j.fors.filter(p => p !== 
 /** our side chosen, or the leads changed: said to whoever is away and led the bill (ids) or had work on it stood in for */
 export const onBill = (n, ids, jobs, e, x) => write(can.away && e ? uniq([...ids, ...jobs.flatMap(j => j.fors || [])]).filter(isAway) : [], `${x.kind}:${n}`, { bill: n, ...x }, e);
 function write(ps, key, x, e) {
-  if (!ps.length) return e; const step = { by: db.me.id, at: time.now(), ...x };
+  if (!ps.length || !DEMO) return e; const step = { by: db.me.id, at: time.now(), ...x };
   ps.forEach(p => { (records()[p].did ||= {})[key] = step; }); saveStore();
   const back = e.back; if (back) e.back = async () => { await back(); ps.forEach(p => delete records()[p]?.did?.[key]); saveStore(); };
   return e;
 }
-/** -> how to take it back */
-export function set(p, until, to) {
+/** shown: the absence the page showed when the form was opened (awaydb.js). -> how to take it back; null: nothing to change */
+export async function set(p, until, to, shown) {
+  if (!DEMO) return table.say(p, until, to, shown);
   // "Change" is the same absence: what was done stays written down, and what was opened for them stays claimed. Who set it stands unless the choice of name changes.
   const was = store.away?.[p], on = active(was), { before = [], did, saw, seen, ...old } = was || {};
   // What held until now is kept with the time it ended: "Did it go in?" is asked by it (stoodIn).
@@ -112,6 +149,10 @@ export function set(p, until, to) {
   (store.away ||= {})[p] = { before: past, until, to: to || '', by: on && was.to === (to || '') ? was.by : db.me.id, from: on ? was.from : time.now(), since: on ? was.since : Date.now(), ended: 0, did: on ? was.did : {}, saw: {}, seen: false }; saveStore();
   return () => { if (was) store.away[p] = was; else delete store.away[p]; saveStore(); };
 }
-export function end(p) { const r = records()[p]; if (!r) return null; const was = { ended: r.ended, over: r.over, seen: r.seen }; r.ended = time.now(); r.over = Date.now(); r.seen = false; saveStore(); return () => { Object.assign(store.away[p], was); saveStore(); }; }
+export async function end(p) { if (!DEMO) return table.back(p); const r = records()[p]; if (!r) return null; const was = { ended: r.ended, over: r.over, seen: r.seen }; r.ended = time.now(); r.over = Date.now(); r.seen = false; saveStore(); return () => { Object.assign(store.away[p], was); saveStore(); }; }
 /** the record of somebody who is back and has not yet read what was done for them */
-export const returned = p => { const r = records()[p]; return r && !active(r) && !r.seen ? r : null; };
+// On the real tracker what was read is kept on the device, and the table keeps every absence: after two weeks nobody is told any more, or each new phone would tell it again.
+export const returned = p => { const r = records()[p]; return r && !active(r) && !r.seen && (DEMO || endOf(r) > time.now() - 14 * 24) ? r : null; };
+/** the notice was read: that somebody is away, and what was done while this person was */
+export const saw = p => { const r = records()[p]; if (!r) return; if (!DEMO) return table.told(p); (r.saw ||= {})[db.me.id] = true; saveStore(); };
+export const sawBack = p => { const r = records()[p]; if (!r) return; if (!DEMO) return table.told(p, true); r.seen = true; saveStore(); };

@@ -4,8 +4,8 @@ import * as AW from './away.js';
 import { APP } from './app.js';
 import { draftHearing } from '../staff6/model.js';
 import { KIT as K } from './kit.js';
-import { S } from '../staff6/data.js';
-import { store, saveStore } from './keep.js';
+import { S, DEMO } from '../staff6/data.js';
+import { store } from './keep.js';
 import { build, approvers, reads } from './build.js';
 import './places.js';   // it sets K.place
 import { ONE_APPROVAL_HOURS } from './can.js';
@@ -107,7 +107,7 @@ export const backSay = () => on() && AW.isAway(S.me.id) ? '<p class="nx-awaysay"
 export const tileSay = (p, lead) => { const r = on() && AW.awayOf(M.idOf(p)); if (!r) return ''; const to = !lead && r.to && !AW.isAway(r.to) ? (r.to === S.me.id ? 'you' : esc(name(r.to))) : ''; return `<span class="nx-gone">${to ? `Away, goes to ${to}` : `Away until ${esc(dayName(r.until))}`}</span>`; };
 
 // ---------- the form: a day, a name, what goes to whom, one press ----------
-let form = null;      // { p: whose, until, to }
+let form = null;      // { p: whose, until, to, shown: the absence the page showed when it was opened (the real tracker's row) }
 // the days they can be back: working days of the next three weeks
 const days = () => { const l = []; for (let i = 1; l.length < 12 && i < 30; i++) { const t = time.T(M.dayOf(M.NOW()) + i, 12), y = time.ymd(t), w = time.weekday(t) % 7; if (w !== 0 && w !== 6 && !M.holidayOf(y)) l.push([y, `${WD[M.date(t).split(' ')[0]]} ${M.date(t).split(' ').slice(1).join(' ')}`]); } return l; };
 const theirs = id => M.state().jobs.filter(j => !j.done && !j.soon && j.ids.includes(id));
@@ -121,7 +121,7 @@ export function preview(p, until, to) {
   const had = store.away?.[p], on = AW.awayOf(p), l = (store.away ||= {}), say = x => x === S.me.id ? 'you' : name(x); let before = on ? [] : theirs(p), after, files = new Map();
   try {
     if (on) { delete l[p]; before = build().jobs.filter(j => !j.done && !j.soon && j.ids.includes(p)); }      // "Change": counted from what is theirs, as the first time
-    l[p] = { ...(on || { did: {} }), until, to, by: S.me.id, ended: 0 }; after = build().jobs;
+    l[p] = { ...(on || { did: {}, before: had ? [...(had.before || []), had] : [] }), until, to, by: S.me.id, ended: 0 }; after = build().jobs;
     // What waits for approval and is theirs to file afterwards goes too.
     after.filter(j => !j.done && !j.soon).forEach(j => { const f = M.filers(j); if (!f || f.own !== p || f.ids.includes(p)) return; const who = M.list(f.ids.map(say)); files.set(who, (files.get(who) || new Set()).add(j.d.id)); });
   } finally { if (had) l[p] = had; else delete l[p]; }
@@ -144,6 +144,8 @@ function meanwhile(p, to) {
   if (signs(P) && !(to && signs(T))) out.push(!to ? `Approvals ${goes}.` : T.is_reviewer ? `${Say(to)} can approve only when a deadline is close, so until then approvals ${goes}.` : `${Say(to)} cannot approve testimony, so approvals ${goes}.`);
   else if (P.is_reviewer && !signs(P) && to && !T.is_reviewer) out.push(`${Say(to)} cannot give a second look, so those stay with whoever else can.`);
   if (boss(p)) out.push(`Only somebody who approves can take over the bills ${say(p)} leads alone.`);
+  // The tracker's messages do not know who is away (sql/07_away.md, 4). Said before the press, or the one chosen waits for a message that goes to somebody else.
+  if (!DEMO) out.push(`Emails and Slack messages still go to ${say(p)}.`);
   return out.join(' ');
 }
 // For two working days after the return the person's page says so, and who had the work: otherwise nothing shows that they were out.
@@ -153,7 +155,7 @@ function backSince(p, me) {
   if (n > 2 || day < time.ymd(time.T(today - 20, 12))) return '';
   // The one chosen is named only if they were here when this person came back: somebody away then did not have it.
   const t = AW.records()[r.to], gone = !!t && AW.startOf(t) < AW.endOf(r) && AW.endOf(t) >= AW.endOf(r);
-  const who = [...new Set([gone ? '' : r.to, ...Object.values(r.did || {}).map(x => x.by)])].filter(x => x && x !== p).map(x => x === S.me.id ? 'you' : name(x));
+  const who = [...new Set([gone ? '' : r.to, ...AW.didFor(p, r, M.bills()).map(x => x.by)])].filter(x => x && x !== p).map(x => x === S.me.id ? 'you' : name(x));
   return `<p class="nx-awaysay">Back since ${esc(dayName(day))}.${who.length ? ` ${esc(M.list(who).replace(/^you/, 'You'))} had ${me ? 'your' : 'their'} work.` : ''}</p>`;
 }
 /** under your own name (me.js), and on a teammate's page under Team (places.js) */
@@ -172,19 +174,23 @@ export function section(p) {
 }
 const redraw = id => { APP.redraw(); requestAnimationFrame(() => id && document.getElementById(id)?.focus({ preventScroll: true })); };
 document.addEventListener('change', ev => { const k = ev.target?.dataset?.away; if (!k || !form) return; form[k] = ev.target.value; redraw(ev.target.id); });
-APP.verbs['away-open'] = p => { form = { p, until: days()[0][0], to: obvious(p) }; redraw('away-until'); };
-APP.verbs['away-change'] = p => { const r = AW.awayOf(p); if (!r) return; form = { p, until: r.until, to: r.to }; redraw('away-until'); };
+APP.verbs['away-open'] = p => { form = { p, until: days()[0][0], to: obvious(p), shown: '' }; redraw('away-until'); };
+APP.verbs['away-change'] = p => { const r = AW.awayOf(p); if (!r) return; form = { p, until: r.until, to: r.to, shown: r.id }; redraw('away-until'); };
 APP.verbs['away-cancel'] = () => { form = null; redraw(); };
-APP.verbs['away-set'] = p => { if (form?.p !== p) return; const { until, to } = form, me = p === S.me.id; form = null;
-  return APP.change(async () => { const back = AW.set(p, until, to); return { on: `away:${p}`, say: `${me ? 'You are' : `${name(p)} is`} away until ${dayName(until)}`, back: async () => back() }; }, { stay: true }); };
-APP.verbs['away-back'] = p => APP.change(async () => { const back = AW.end(p); return back && { on: `away:${p}`, say: p === S.me.id ? 'You are back' : `${name(p)} is back`, back: async () => back() }; }, { stay: true });
+// Somebody else was first (the real tracker): nothing was changed, and the page shows by now how it stands.
+const first = p => x => { if (!x.away) throw x; form = null; const me = p === S.me.id, by = x.away.by, who = by === S.me.id ? 'You' : by ? name(by) : 'Somebody';
+  throw Object.assign(new Error(x.away.on ? `${who} said since that ${me ? 'you are' : by === p ? 'they are' : `${name(p)} is`} away until ${dayName(AW.awayOf(p)?.until || x.away.until)}. Nothing was changed.` : `${me ? 'You are' : `${name(p)} is`} back already. Nothing was changed.`), { plain: true }); };
+const taken = (p, back) => async () => { try { await back(); } catch (x) { first(p)(x); } };
+APP.verbs['away-set'] = p => { if (form?.p !== p) return; const { until, to, shown } = form, me = p === S.me.id;
+  return APP.change(async () => { const back = await AW.set(p, until, to, shown).catch(first(p)); form = null; return back && { on: `away:${p}`, say: `${me ? 'You are' : `${name(p)} is`} away until ${dayName(until)}`, back: taken(p, back) }; }, { stay: true }); };
+APP.verbs['away-back'] = p => APP.change(async () => { const back = await AW.end(p).catch(first(p)); return back && { on: `away:${p}`, say: p === S.me.id ? 'You are back' : `${name(p)} is back`, back: taken(p, back) }; }, { stay: true });
 
 // ---------- on Next Up: said once to whoever got work, and to whoever is back ----------
 const DID = { write: b => `sent ${b} for approval`, fix: b => `fixed ${b} and sent it for approval`, approve: b => `approved ${b}`, second: b => `gave ${b} its second look`, file: b => `filed ${b}`, late: b => `filed ${b}`, check: b => `said ${b} went in`, missed: b => `said ${b} did not go in`,
   give: (b, x) => x.to === x.by ? `took on ${b}` : `gave ${b} to ${x.to === S.me.id ? 'you' : name(x.to)}`, position: (b, x) => x.side ? `chose “${x.side}” on ${b}` : `took our side off ${b}`, lead: (b, x) => `changed who leads ${b} to ${x.to.length ? M.list(x.to.map(id => id === S.me.id ? 'you' : name(id))) : 'nobody'}`, ask: b => `asked for a hearing on ${b}`, vote: b => `asked for a vote on ${b}`, change: b => `sent ${b} back to be fixed` };
 /** how the testimony of their bills ended while they were away, worst first: what did not go in, what nobody has said went in, what was filed and by whom */
 function ended(p, r) {
-  const bills = [...new Set([...Object.values(r.did || {}).map(x => x.bill), ...M.bills().filter(b => b.leadIds.includes(p)).map(b => b.number)])].map(n => M.bill(n)).filter(Boolean);
+  const bills = [...new Set([...AW.didFor(p, r, M.bills()).map(x => x.bill), ...M.bills().filter(b => b.leadIds.includes(p)).map(b => b.number)])].map(n => M.bill(n)).filter(Boolean);
   const none = new Map(), unsaid = [], filed = [], jobs = M.state().jobs;
   // only what lies between leaving and coming back: what they file afterwards, and a hearing afterwards, did not happen in their absence.
   // A teammate who says afterwards that testimony for a hearing in between went in is still telling of that time.
@@ -211,7 +217,7 @@ const card = (head, more) => `<button type="button" class="nx-awaynote nx-awaysh
 export function notes(short) {
   if (!on()) return ''; const me = S.me.id, out = [], mine = AW.awayOf(me), back = AW.returned(me);
   if (mine && short !== null) out.push(`<div class="nx-awaynote">${section(me)}</div>`);
-  if (back) { const l = Object.values(back.did || {}).filter(x => x && x.by !== me).sort((a, b) => a.at - b.at), how = ended(me, back); out.push(short ? card('While you were away', how.short || (l.length ? `${l.length} ${l.length > 1 ? 'things were' : 'thing was'} done for you` : 'What is open is yours again')) : `<div class="nx-awaynote"><h2>While you were away</h2>${how.map(t => `<p>${esc(t)}</p>`).join('')}${l.length ? `<ul>${l.map(x => `<li>${esc(name(x.by))} ${esc((DID[x.kind] || (b => `worked on ${b}`))(x.bill, x))}</li>`).join('')}</ul>` : ''}<p>What ${l.some(x => /^(give|lead)$/.test(x.kind)) ? 'else ' : ''}is still open is yours again${(n => n.length ? `: ${esc(n.join(', '))}` : '')([...new Set(M.state().jobs.filter(j => !j.done && !j.soon && j.d && j.ids.includes(me)).map(j => j.bill))])}.</p><button type="button" class="btn small second" ${does('away-seen', me)}>OK</button></div>`); }
+  if (back) { const l = AW.didFor(me, back, M.bills()).filter(x => x.by !== me).sort((a, b) => a.at - b.at), how = ended(me, back); out.push(short ? card('While you were away', how.short || (l.length ? `${l.length} ${l.length > 1 ? 'things were' : 'thing was'} done for you` : 'What is open is yours again')) : `<div class="nx-awaynote"><h2>While you were away</h2>${how.map(t => `<p>${esc(t)}</p>`).join('')}${l.length ? `<ul>${l.map(x => `<li>${esc(name(x.by))} ${esc((DID[x.kind] || (b => `worked on ${b}`))(x.bill, x))}</li>`).join('')}</ul>` : ''}<p>What ${l.some(x => /^(give|lead)$/.test(x.kind)) ? 'else ' : ''}is still open is yours again${(n => n.length ? `: ${esc(n.join(', '))}` : '')([...new Set(M.state().jobs.filter(j => !j.done && !j.soon && j.d && j.ids.includes(me)).map(j => j.bill))])}.</p><button type="button" class="btn small second" ${does('away-seen', me)}>OK</button></div>`); }
   // Everybody who is away is in one notice with one OK (two notices did not fit beside a laptop's count), counted as the number above counts: asks to one chair are one.
   const theirsNow = p => M.nextUp().filter(j => [j, ...(j.more || [])].some(x => x.for && x.fors.includes(p) && !x.already.includes(me)));
   // Nobody who is away themselves is told that anything comes to them.
@@ -229,5 +235,5 @@ export function notes(short) {
 // The panel behind a short card: the same notices in full (null: without the box for your own absence, which has its place under your name).
 K.place('away', () => ({ title: S.me && AW.returned(S.me.id) ? 'While you were away' : 'Who is away', tone: 'none', html: notes(null) || '<p class="p-none">Nothing else right now.</p>' }));
 const shut = () => { if (APP.leafOpen && !notes(null)) APP.close(); };
-APP.verbs['away-saw'] = ps => { ps.split(',').forEach(p => { const r = AW.records()[p]; if (r) (r.saw ||= {})[S.me.id] = true; }); saveStore(); M.refresh('own'); shut(); };
-APP.verbs['away-seen'] = p => { const r = AW.records()[p]; if (!r) return; r.seen = true; saveStore(); M.refresh('own'); shut(); };
+APP.verbs['away-saw'] = ps => { ps.split(',').forEach(AW.saw); M.refresh('own'); shut(); };
+APP.verbs['away-seen'] = p => { AW.sawBack(p); M.refresh('own'); shut(); };

@@ -6,7 +6,7 @@ import { isDecision } from '../staff6/model.js';
 import * as M from './m.js';
 import { can } from './can.js';
 import { noted, handed, onBill, claim, lapsed, isAway } from './away.js';
-import { ROW, POS, nameOfId, idOf, stands, missedTitle, heldNow, HELD, workingDay, nudgeVerbs } from './build.js';
+import { ROW, POS, nameOfId, idOf, stands, missedTitle, heldNow, holderNow, HELD, workingDay, nudgeVerbs } from './build.js';
 import { now, dayOf, date, dayT, ymd, toT, toMs } from './time.js';
 import { store, saveStore, mine as own, saveMine } from './keep.js';
 import { how, reach, leftOut } from './reach.js';
@@ -192,7 +192,7 @@ export async function take(id) {
   const o = own(); (o.cover = o.cover || {})[id] = j.kind; saveMine(); return { ...e, say: `${j.bill} is in your Next Up on this device. ${was} still ${/ or /.test(was) ? 'have' : 'has'} it too`, back: async () => { delete own().cover[id]; saveMine(); } };
 }
 /** who has this job by name, because they opened it first or were given it; null: whoever leads the bill */
-const hadBy = j => DEMO ? [store.given[j.id], store.begun[j.id]].filter(x => x?.kind === j.kind && !lapsed(x)).map(x => x.to || x.by)[0] || null : j.d ? heldNow(j.d) : null;
+const hadBy = j => DEMO ? [store.given[j.id], store.begun[j.id]].filter(x => x?.kind === j.kind && !lapsed(x)).map(x => x.to || x.by)[0] || null : j.d ? holderNow(j.d, j.b) : null;
 /** Testimony you opened, or were given, and are not going to write: it goes back to everyone who leads the bill. Not once it was sent: then it is whoever sent it who fixes and files it. */
 export const canLetGo = j => holds(j) && /^(write|fix)$/.test(j.kind) && !j.d?.submitted_by && hadBy(j) === meId() && j.b.leadIds.some(x => x !== meId());
 export async function letGo(id) {
