@@ -9,7 +9,7 @@ import { toT, toMs, dayT, now, dayOf, year, EOD, date, ymd, weekday, dayMonth, t
 import { store, mine as own } from './keep.js';
 import { notFiledLine, OLD } from './reach.js';
 import { can, ONE_APPROVAL_HOURS } from './can.js';
-import { cover, lapsed, isAway } from './away.js';
+import { cover, lapsed, isAway, tookFor } from './away.js';
 
 const HR = 3600e3, uniq = a => [...new Set(a)], lazy = (o, k, f) => Object.defineProperty(o, k, { configurable: true, enumerable: true, get() { const v = f(); Object.defineProperty(o, k, { value: v, writable: true, configurable: true, enumerable: true }); return v; } });
 export const spaced = n => String(n || '').replace(/^([A-Z]+)\s*0*(\d)/i, '$1 $2').toUpperCase();
@@ -182,6 +182,10 @@ export const askTodo = raw => (db.todos?.[raw.id] || []).find(t => !t.done && AS
  *  once somebody else has sent it for approval, it is theirs. (Staff v6 sends without looking at who has it.) */
 export const heldNow = d => d?.held_by && active(d.held_by) && (!d.submitted_at || d.held_by === d.submitted_by || new Date(d.held_at) > new Date(d.submitted_at)) ? d.held_by : null;
 export const HELD = /^(write|fix|file|late|check)$/;
+// Taken up while somebody it stood with was away (R-440, away.js; the real tracker, can.away): the claim says for whom. Once they are back it is theirs again, though the tracker still has the other name.
+const tookUp = (d, b) => !DEMO && can.away && heldNow(d) ? tookFor(d, heldNow(d), writers(d, b)) : null;
+/** who has it now, as every list and page here says it */
+export const holderNow = (d, b) => { const c = tookUp(d, b); return c && lapsed(c) ? null : heldNow(d); };
 // Its last change was who has it, not what somebody asked for: then nobody knows when it was sent back, and no time is said.
 const touched = d => !!d.held_at && !!d.updated_at && Math.abs(new Date(d.updated_at) - new Date(d.held_at)) < 5000;
 const signOff = () => (db.advocates || []).filter(a => a.is_active !== false);
@@ -244,9 +248,9 @@ function jobsOf(bills, hearings) {
   const deciders = () => { const l = signOff().filter(a => a.can_approve).map(a => a.id); return l.length ? l : signOff().filter(a => a.is_admin).map(a => a.id); };
   const add = (b, kind, who, more) => {
     // Testimony to write, or a chair to ask, on a bill nobody leads: the one thing to do is choose who leads it. Said once for a bill.
-    if (!who.length && !more.done && /^(write|fix|ask|vote)$/.test(kind) && !(!DEMO && can.give && heldNow(more.d))) { if (out.some(j => !j.done && j.kind === 'assign' && j.b === b)) return null; more = { ...more, forAsk: /^(ask|vote)$/.test(kind) ? kind : null }; kind = 'assign'; who = deciders(); }
+    if (!who.length && !more.done && /^(write|fix|ask|vote)$/.test(kind) && !(!DEMO && can.give && holderNow(more.d, b))) { if (out.some(j => !j.done && j.kind === 'assign' && j.b === b)) return null; more = { ...more, forAsk: /^(ask|vote)$/.test(kind) ? kind : null }; kind = 'assign'; who = deciders(); }
     const j = Object.assign({ id: '', bill: b.number, b, kind, ids: who, team: null, cap: null, approved: null, comment: null, done: null, soon: false, behind: false, late: false }, more);
-    if (!DEMO && !j.done && can.give && HELD.test(kind) && heldNow(j.d)) { j.ids = [heldNow(j.d)]; j.held = toT(j.d.held_at); }
+    if (!DEMO && !j.done && can.give && HELD.test(kind) && holderNow(j.d, b)) { j.ids = [heldNow(j.d)]; j.held = toT(j.d.held_at); j.claim = tookUp(j.d, b); }
     if (!j.done && !j.held) { const g0 = store.given[j.id], g = g0 && g0.kind === kind ? g0 : store.given['next:' + j.id], s = store.begun[j.id]; if (can.give && g && (g.kind === kind || (g.kind === 'file' && /^(late|check)$/.test(kind)) || (g.kind === 'late' && kind === 'check'))) { if (j.old) j.had = [g.to]; else j.ids = [g.to]; j.gave = nameOfId(g.by); } else if (can.begin && s && s.kind === kind && !lapsed(s)) { j.ids = [s.by]; j.claim = s; }
       // Taken on for a teammate: on the real tracker the database keeps it with them too, so it is with both, and every screen says so.
       // It holds through the steps that follow: a letter that is made gets its own id, and one to file can turn late. Approving stays with whoever may.

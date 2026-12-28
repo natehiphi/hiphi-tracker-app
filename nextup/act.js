@@ -6,7 +6,7 @@ import { isDecision } from '../staff6/model.js';
 import * as M from './m.js';
 import { can } from './can.js';
 import { noted, handed, onBill, claim, lapsed, isAway } from './away.js';
-import { ROW, POS, nameOfId, idOf, stands, missedTitle, heldNow, HELD, workingDay, nudgeVerbs } from './build.js';
+import { ROW, POS, nameOfId, idOf, stands, missedTitle, heldNow, holderNow, HELD, workingDay, nudgeVerbs } from './build.js';
 import { now, dayOf, date, dayT, ymd, toT, toMs } from './time.js';
 import { store, saveStore, mine as own, saveMine } from './keep.js';
 import { how, reach, leftOut } from './reach.js';
@@ -76,7 +76,7 @@ async function done(id) {
   if (k === 'write' || k === 'fix') {
     const to = M.approver(j); readBy(j); await step(j, 'submit'); if (k === 'write' || !DEMO) delete store.note[d.id]; saveStore(); const left = mark(j);
     // What is still theirs is said at once: once it is approved, filing it may come back to whoever sent it (R-440).
-    if (M.filesNext({ kind: 'approve', d: (db.drafts[b.id] || []).find(x => x.id === d.id) || d }) === M.me()) e.then = `Then you file it ${j.late ? 'before' : 'by'} ${M.when(j.cap)}`;
+    if (M.filesNext({ kind: 'approve', b, d: (db.drafts[b.id] || []).find(x => x.id === d.id) || d }) === M.me()) e.then = `Then you file it ${j.late ? 'before' : 'by'} ${M.when(j.cap)}`;
     // Sending a fixed letter clears the approver's words in the tracker. Taking it back would leave a letter to fix with nobody's words on it, so there is no Undo.
     return Object.assign(e, { say: `${b.number} sent to ${to}`, done: `Sent to ${to}`, gone: heard(j, 'review_requested'), back: k === 'fix' && !DEMO ? null : async () => { await mineYet(j, left); await step(j, 'withdraw'); put(); } });
   }
@@ -192,7 +192,7 @@ export async function take(id) {
   const o = own(); (o.cover = o.cover || {})[id] = j.kind; saveMine(); return { ...e, say: `${j.bill} is in your Next Up on this device. ${was} still ${/ or /.test(was) ? 'have' : 'has'} it too`, back: async () => { delete own().cover[id]; saveMine(); } };
 }
 /** who has this job by name, because they opened it first or were given it; null: whoever leads the bill */
-const hadBy = j => DEMO ? [store.given[j.id], store.begun[j.id]].filter(x => x?.kind === j.kind && !lapsed(x)).map(x => x.to || x.by)[0] || null : j.d ? heldNow(j.d) : null;
+const hadBy = j => DEMO ? [store.given[j.id], store.begun[j.id]].filter(x => x?.kind === j.kind && !lapsed(x)).map(x => x.to || x.by)[0] || null : j.d ? holderNow(j.d, j.b) : null;
 /** Testimony you opened, or were given, and are not going to write: it goes back to everyone who leads the bill. Not once it was sent: then it is whoever sent it who fixes and files it. */
 export const canLetGo = j => holds(j) && /^(write|fix)$/.test(j.kind) && !j.d?.submitted_by && hadBy(j) === meId() && j.b.leadIds.some(x => x !== meId());
 export async function letGo(id) {

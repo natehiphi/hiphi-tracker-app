@@ -137,7 +137,7 @@ def late_second_press(p):
                 n = t.pg.evaluate("window.__nextup.M.logOf().length"); ok(acts(t) == once[kind] and n == 1, f'{tag}: only the first is done', [acts(t), n, t.said()]); t.done(tag)
     # one Send after another down a list: once the next piece has stood long enough to be seen, the first press counts; sooner it was meant for the piece before (held above at 1 and 2 seconds) (R-440)
     for w, h in (LAPTOP, PHONE):
-        t = Page(p, w, h, setup=two('send')); tap = tapper(t.pg, w); xy = middle(t.pg.locator('#v-next-up .open [data-do=finish]').first); tap(*xy); t.pg.wait_for_timeout(4000); tap(*xy); t.pg.wait_for_timeout(1300)
+        t = Page(p, w, h, setup=two('send')); tap = tapper(t.pg, w); xy = middle(t.pg.locator('#v-next-up .open [data-do=finish]').first); tap(*xy); t.pg.wait_for_timeout(4000); tap(*middle(t.pg.locator('#v-next-up .open [data-do=finish]').first)); t.pg.wait_for_timeout(1300)      # where the button is now: a longer date ("Sat 2 Jan 2027") puts it a line lower
         ok(acts(t) == ['submit', 'submit'] and 'Press again' not in t.said(), f'late press at {w}: one Send after another, four seconds apart, both go', [acts(t), t.said()]); t.done(f'late press send send {w}')
     # what it says, that it is read out, that Undo still belongs to what was done, and that it goes away by itself
     for w, h in (LAPTOP, PHONE):

@@ -5,12 +5,12 @@ import { approves, isAskNote, whenAt, filerOf, isDecision as isDecisionRow, draf
 import { soon } from './soon.js';
 import * as time from './time.js';
 import { holidayOf } from './time.js';
-import { build, cm, together, legislators as legsNow, allCommittees, nameOfId, idOf, personOf, active, reads, seconds, named as namedIn, stands, spaced, seasonOf, keyOf, titled, askTodo, missed, workday, noneFor, spotSay, NONE, AFTER, nudgeAsks, ready, lateForOne, sparesSecond, near, heldNow } from './build.js';
+import { build, cm, together, legislators as legsNow, allCommittees, nameOfId, idOf, personOf, active, reads, seconds, named as namedIn, stands, spaced, seasonOf, keyOf, titled, askTodo, missed, workday, noneFor, spotSay, NONE, AFTER, nudgeAsks, ready, lateForOne, sparesSecond, near, holderNow } from './build.js';
 import { can, ONE_APPROVAL_HOURS } from './can.js';
 export const toT = time.toT;
 import { store, mine as own, saveMine } from './keep.js';
 import * as words from './words.js';
-import { inPlace, isAway, filerNow, awayOf, endOf } from './away.js';
+import { inPlace, isAway, filerNow, backTo, awayOf, endOf } from './away.js';
 import { forMe } from './reach.js';
 export { isAway };
 const { now, dayOf, date, day, when, left, dayOnly, time: clockTime } = time;
@@ -71,8 +71,8 @@ export const tellFirst = b => [b.ask?.byId && active(b.ask.byId) ? nameOfId(b.as
 export const canSelf = j => !!j && j.kind === 'approve' && !!j.alsoOwn && !has(j) && may(j) && j.d?.submitted_by === meId();
 export const canRecall = j => !!j && (/^(approve|second)$/.test(j.kind) || (/^(file|late)$/.test(j.kind) && j.one)) && !!j.d && /^(review|second_review)$/.test(j.d.status) && j.d.submitted_by === meId();
 /** who files a letter once it is approved, while others still read it */
-// own: whose it is to file; ids: who will really have it, somebody away stood in for. In words: you, when you are one of them.
-export const filers = j => { if (!j || !/^(approve|second)$/.test(j.kind) || !j.d) return null; const g = can.fileNext && store.given['next:' + j.d.id], own = g ? g.to : filerOf(j.d); return own ? { own, ids: filerNow([own], j.b, j.d) } : null; };
+// own: whose it is to file (sent for somebody who was away: theirs, once they are back); ids: who will really have it, somebody away stood in for. In words: you, when you are one of them.
+export const filers = j => { if (!j || !/^(approve|second)$/.test(j.kind) || !j.d) return null; const g = can.fileNext && store.given['next:' + j.d.id], has = g ? g.to : filerOf(j.d), whose = g || !has ? [] : backTo(j.d, j.b, has), own = whose[0] || has; return own ? { own, ids: filerNow(whose.length ? whose : [own], j.b, j.d) } : null; };
 export const filesNext = j => { const f = filers(j); if (!f) return null; const l = f.ids.map(nameOfId); return l.includes(me()) ? me() : any(l); };
 export const readers = j => { const l = goesTo(j, j.ids[0]); return any((l.includes(me()) ? ['you'] : []).concat(l.filter(p => p !== me()))); };
 
@@ -477,10 +477,10 @@ export function wentWithout(n) {
 const gaveUp = missed;
 // Whose step it stopped at, named as the jobs name them, so that whoever reads knows whom to ask without opening people one by one (R-440). Who, never why: no blame.
 // Whoever it was given to has it, before whoever sent it or leads the bill: the database's mark, or the practice copy's own (R-440).
-const givenTo = (d, id) => (d && heldNow(d)) || [store.given['next:' + id], store.given[id]].find(g => g && /^(write|fix|file|late)$/.test(g.kind) && active(g.to))?.to || null;
+const givenTo = (d, id, b) => (d && holderNow(d, b)) || [store.given['next:' + id], store.given[id]].find(g => g && /^(write|fix|file|late)$/.test(g.kind) && active(g.to))?.to || null;
 // Waiting for approval, it waited for everybody the job asked: at the hearing its deadline was past, so whoever looks second too.
 const stoppedWith = (b, d, x, st) => { const id = d?.id || `new-${x.row.id}`, one = i => i && active(i) ? i : null,
-  had = one(givenTo(d, id)) || (st === 'approved' ? one(filerOf(d)) : one(can.begin && store.begun[id]?.by)) || one(d?.submitted_by), ids = st === 'review' ? reads(d, x.row, near(x.row)) : st === 'second_review' ? seconds(d).filter(i => i !== d.submitted_by) : had ? [had] : b.leadIds;
+  had = one(givenTo(d, id, b)) || (st === 'approved' ? one(filerOf(d)) : one(can.begin && store.begun[id]?.by)) || one(d?.submitted_by), ids = st === 'review' ? reads(d, x.row, near(x.row)) : st === 'second_review' ? seconds(d).filter(i => i !== d.submitted_by) : had ? [had] : b.leadIds;
   const l = ids.filter(active).map(i => i === meId() ? 'you' : nameOfId(i)); return l.length ? `, with ${any(l)}` : ''; };
 /** the last week's hearings that began without our testimony, newest first, for the whole team: a miss is said where people look, not only on the bill's page. how: where it had got to, and with whom. mine: I lead the bill, or it was with me */
 export const missedLately = () => { const from = now() - 168, ids = new Set((db.hearings || []).filter(r => r.status !== 'cancelled' && toT(r.scheduled_at) > from && toT(r.scheduled_at) <= now()).map(r => r.bill_id));

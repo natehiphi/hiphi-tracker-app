@@ -67,6 +67,9 @@ def _holder(body, rec):
     d.update(held_by=to, held_at=_now(rec) if to else None); return dict(d)
 
 
+AWAY_KEYS = ('id', 'advocate_id', 'since', 'until', 'takes', 'set_by')      # migration 224: what the app may send when somebody is away; only ended_at and taken_back_at may change after
+
+
 NOTE_KEYS = ('body', 'met_on', 'answer', 'committee', 'talked_with', 'promised_on', 'legislator_id')      # migration 216: a change to one of these marks the note as changed
 
 
@@ -291,6 +294,12 @@ class Fake:
         if method in ('POST', 'PATCH', 'DELETE'):
             self.rec.writes.append(entry)
             if table == 'legislator_notes' and any(x.get('promised_on') and x.get('answer', 'will_schedule') != 'will_schedule' for x in (body if isinstance(body, list) else [body or {}])): return send(400, {'code': '23514', 'message': 'promised_on needs a promise'})      # 217
+            if table == 'team_away':      # 224: every row under the name of whoever says it, nothing else sent or changed, nothing removed. 'now' is the database's clock
+                if method == 'DELETE' or set(body) - set(AWAY_KEYS if method == 'POST' else ('ended_at', 'taken_back_at')): return send(403, {'code': '42501', 'message': 'permission denied for table team_away'})
+                if method == 'POST' and body.get('set_by') != self.rec.me['id']: return send(403, {'code': '42501', 'message': 'new row violates row-level security policy for table "team_away"'})
+                if method == 'POST' and body.get('takes') == body.get('advocate_id'): return send(400, {'code': '23514', 'message': 'new row for relation "team_away" violates check constraint "team_away_not_self"'})
+                body = {k: _now(self.rec) if v == 'now' else v for k, v in body.items()}
+                if method == 'POST': body = {'since': _now(self.rec), 'takes': None, 'set_at': _now(self.rec), 'ended_at': None, 'taken_back_at': None, **body}
             if method == 'POST':
                 items = body if isinstance(body, list) else [body]
                 out = []
