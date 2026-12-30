@@ -401,6 +401,8 @@ export const talkers = ids => big1(list([...ids].sort((a, b) => (b === meId()) -
 export const yoursBill = b => isLead(b) || follows(b) || mineToo(b.number);
 /** the session of the year on screen has closed; between the new year's switch and its opening day it has not */
 export const ended = () => { if (!seasonOf().over) return false; const c = (db.sessionCal || []).find(x => +x.session_year === +S.year); return !c?.sine_die || time.dayT(c.sine_die) < now(); };
+/** between two sessions: the day the next one opens, when the calendar has it (R-450) */
+export const overSays = () => { const t = seasonOf().opens; return t == null ? 'The session is over' : `The session opens ${date(t).replace(/ Jan\b.*/, ' January')}`; };
 /** this year's bills on an issue */
 export const billsOn = name => S.bills.filter(b => b.year === S.year && b.issues.some(x => x.name === name));
 /** How an issue stands, in one set of words for its page, By issue and search. bills: this year's. long is head then tail (tail is kept
@@ -410,7 +412,7 @@ export function issueStands(bills, { over = false, earlier = false } = {}) {
   const say = (head, tail = '', short) => ({ head, tail, long: head + tail, short: short || head + tail }), cap = t => t.charAt(0).toUpperCase() + t.slice(1);
   if (!bills.length) return say(earlier ? 'No bills on this yet this year' : 'No bills on this yet');
   const rest = [gov && `${gov} with the Governor`, law && `${law} became law`, stopped && `${stopped} stopped`].filter(Boolean);
-  if (!n) return say(gov ? `${gov === 1 ? 'One bill' : `${gov} bills`} with the Governor` : law ? `${law === 1 ? 'One bill' : `${law} bills`} became law` : over ? 'The session is over' : 'Nothing is alive this year', '', rest.join(', '));
+  if (!n) return say(gov ? `${gov === 1 ? 'One bill' : `${gov} bills`} with the Governor` : law ? `${law === 1 ? 'One bill' : `${law} bills`} became law` : over ? overSays() : 'Nothing is alive this year', '', rest.join(', '));
   const all = k => k === n ? (n === 2 ? 'both' : 'all') : `${k === 1 ? 'one' : k} of them`, watch = live.every(b => b.position === 'm');
   const unheard = !watch && live.every(b => b.position !== 'm' && b.stage === 'second' && !b.heard && !b.promised && !hearingsOf(b.number).length);
   let phrase;

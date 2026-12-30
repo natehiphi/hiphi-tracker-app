@@ -33,14 +33,16 @@ const strip = sc => {
   const was = gone ? `<button type="button" class="gone" ${does('leaf', 'word', gone.name)}><b>${M.date(gone.t)}${K.line('tick', 20, 3.6)}</b><span>${esc(gone.name)}</span></button>` : '';
   return `<div class="bd-way" role="group" aria-label="Which deadline" style="--n:${next.length + (gone ? 1 : 0)}">${was}${next.map(g => { const n = asksAt(g.id) ? M.board(sc, g.id).needs.length : 0; return `<button type="button" ${does('billsgate', g.id)} aria-pressed="${g.id === gate}"><b>${M.date(g.t)}</b><span>${esc(g.name)}</span>${n ? `<em>${n === 1 ? '1 needs a hearing' : `${n} need a hearing`}</em>` : ''}</button>`; }).join('')}</div>`; };
 const led = b => esc(M.leadSays(b)).replace(/ (leads?)$/, '&nbsp;$1'), same = (j, b) => j && b.leads.length && b.leads.every(p => M.has(j, p));
+// What is yours to do stands in the dark ink, not in the blue of a hearing or the green of done.
+const yours = s => `<span class="bd-you">${s}</span>`;
 // Where the testimony stands and by when: always the day it is due, never the hearing's own time without the word Hearing.
-const letterOf = j => !j || M.asking(j) ? 'Testimony filed' : `${M.has(j) ? 'You' : esc(M.holder(j) || 'No lead')}, ${FOR[j.kind]} ${nb(M.byWords(j))}`;
+const letterOf = j => !j || M.asking(j) ? 'Testimony filed' : M.has(j) ? yours(`You, ${FOR[j.kind]} ${nb(M.byWords(j))}`) : `${esc(M.holder(j) || 'No lead')}, ${FOR[j.kind]} ${nb(M.byWords(j))}`;
 // Where it is on the way through the session, on every live bill's row. It says the vote and the talks, so the other words for them go.
 const along = b => b.stage === 'stopped' ? '' : pathLine(b.number), saidByPath = b => soon.path && !b.unknown && /^(floor|final|governor|law)$/.test(b.stage);
 const row = (b, mark, bold, more) => `<button type="button" class="bd-one ${mark}" ${opens(b.number)}><i></i><span class="bd-nm"><b>${whole(b.name)}</b>, ${K.num(b.number, 1)}</span>${bold || more ? `<span class="bd-say">${bold ? `<b>${bold}</b> ` : ''}${more ? `<span>${more}</span>` : ''}</span>` : ''}${along(b)}</button>`;
 const against = b => b.position < 0 ? 'We oppose it' : '', say = (...l) => l.filter(Boolean).join('. ');
 // Bold is the testimony when it is due today, and the hearing on every other day, so the two are never mistaken for each other.
-const urgent = j => j && !M.asking(j) && M.dayOf(M.due(j).t) <= 0, withWho = j => !j || M.asking(j) ? 'Filed' : j.kind === 'position' ? 'No position yet' : M.has(j) ? 'With you' : M.holder(j) ? `With ${esc(M.holder(j))}` : 'With nobody';
+const urgent = j => j && !M.asking(j) && M.dayOf(M.due(j).t) <= 0, withWho = j => !j || M.asking(j) ? 'Filed' : j.kind === 'position' ? 'No position yet' : M.has(j) ? yours('With you') : M.holder(j) ? `With ${esc(M.holder(j))}` : 'With nobody';
 const jobOf = n => { const j = M.job(n); return j && !j.soon && j.kind !== 'no' ? j : null; };
 function heard(b, all) {
   if (b.stage === 'final') return row(b, markOf(b.number), saidByPath(b) ? '' : 'In conference', say(against(b), all && led(b)));
@@ -53,11 +55,11 @@ function past(b, all) {
   const j = jobOf(b.number), h = M.hearingsOf(b.number)[0], hear = h ? `Hearing ${nb(M.when(h.at))}` : '';
   if (urgent(j)) return row(b, markOf(b.number), letterOf(j), say(hear, against(b), all && led(b)));
   const by = M.askDay(b.number), ask = b.stage === 'second' && !h && by != null && b.position != null && b.position >= 0 && !b.promised && !b.asked && !b.refused;
-  const words = b.stage === 'final' ? 'In conference' : b.stage === 'floor' ? `Waiting for the full ${esc(b.chamber)} vote` : h ? hear : b.position < 0 ? '' : b.promised ? 'Hearing promised' : b.refused ? esc(M.askSays(b)) : b.asked ? 'Asked for its last hearing' : ask ? `${all ? esc(M.askerTo(b)) : 'Ask'} for its last hearing ${nb('by ' + M.date(by))}` : 'No hearing yet';
+  const words = b.stage === 'final' ? 'In conference' : b.stage === 'floor' ? `Waiting for the full ${esc(b.chamber)} vote` : h ? hear : b.position < 0 ? '' : b.promised ? 'Hearing promised' : b.refused ? esc(M.askSays(b)) : b.asked ? 'Asked for its last hearing' : ask ? (M.askIsMine(b) ? yours : String)(`${all ? esc(M.askerTo(b)) : 'Ask'} for its last hearing ${nb('by ' + M.date(by))}`) : 'No hearing yet';
   return row(b, markOf(b.number), saidByPath(b) && words !== hear ? '' : words, say(h && withWho(j), against(b), all && !ask && !(h && same(j, b)) && led(b)));
 }
 // Heard, and no vote is recorded: the leads ask for one, or it stops like a bill that was never heard.
-const unvoted = (b, x, all) => { const done = x && x.done; return row(b, markOf(b.number), done === 'refused' ? esc(M.askSays(b)) : done === 'promised' ? 'Vote promised' : done ? 'Asked for a vote' : x ? `Ask for a vote ${nb('by ' + M.when(x.by))}` : 'No vote yet', say(b.heard ? `Heard ${nb(M.date(b.heard.at))}, no vote recorded` : 'No vote recorded', all && led(b))); };
+const unvoted = (b, x, all) => { const done = x && x.done; return row(b, markOf(b.number), done === 'refused' ? esc(M.askSays(b)) : done === 'promised' ? 'Vote promised' : done ? 'Asked for a vote' : x ? (M.askIsMine(b) ? yours : String)(`Ask for a vote ${nb('by ' + M.when(x.by))}`) : 'No vote yet', say(b.heard ? `Heard ${nb(M.date(b.heard.at))}, no vote recorded` : 'No vote recorded', all && led(b))); };
 // The day to ask by is said once, over the bills it is true of.
 function toAsk(bills, asks, all) {
   const set = new Set(bills), l = asks.filter(x => set.has(x.bill)), groups = new Map(), listed = new Set(l.map(x => x.bill)), deadline = M.gates().find(g => g.id === gate);
@@ -89,12 +91,14 @@ function columns(all) {
   if (/triple/.test(gate)) b.na.length && cols.push(field('bd-na', false, 'it doesn’t apply to', b.na, `<p class="bd-why">Only for bills with three committees to go</p>${cut(b.na, 'na', x => row(x, markOf(x.number), '', all ? led(x) : ''))}`, 'na'));
   if (b.through.length || !/triple/.test(gate)) cols.push(field('bd-past', true, `${n(b.through, 'made it', 'made it')} past ${g.name}`, b.through, cut(b.through, 'past', x => past(x, all)), 'past', `past ${g.name}`));
   const own = !all, more = (name, l, title, sub) => l.length ? list(title, l, sub, '', own, false, '', name) : '';
-  return `<div class="bd"><div class="bd-top">${strip(sc)}</div><div class="lab bd-rule"><h2>By ${nb(M.date(g.t))}</h2><p>${esc(up(g.rule))}</p></div>${counts.length > 1 ? `<div class="bd-counts" role="group" aria-label="Jump to a part">${counts.slice(0, 3).map(([k, c, words, tone]) => `<button type="button" class="${tone}" ${does('billsjump', k)}><b>${c}</b><span>${words}</span></button>`).join('')}</div>` : ''}<div class="bd-cols">${cols.join('')}</div></div>`
+  // What is due before the chosen deadline comes first, right under the dates: three of them, the soonest first, and the rest a press away.
+  const before = b.first.length && M.gateOf(b.first[0]), when = before && `${before.name}, ${M.date(before.t)}`;
+  const sooner = b.first.length ? list(`${b.first.length} due before ${g.name}`, b.first, b.first.every(x => M.gateOf(x) === before) ? when : `the first is ${when}`, '', own, false, '', 'first', 3) : '';
+  return `<div class="bd"><div class="bd-top">${strip(sc)}</div>${sooner}<div class="lab bd-rule"><h2>By ${nb(M.date(g.t))}</h2><p>${esc(up(g.rule))}</p></div>${counts.length > 1 ? `<div class="bd-counts" role="group" aria-label="Jump to a part">${counts.slice(0, 3).map(([k, c, words, tone]) => `<button type="button" class="${tone}" ${does('billsjump', k)}><b>${c}</b><span>${words}</span></button>`).join('')}</div>` : ''}<div class="bd-cols">${cols.join('')}</div></div>`
     + more('open', b.open, `${b.open.length} with no position yet`, 'choose one, and what is due shows here')
     + more('quiet', b.quiet, `${b.quiet.length} we oppose`, 'no hearing, so nothing to ask for')
     + more('floor', b.floor, `${b.floor.length} waiting for the full vote`, 'through their committees')
-    + more('new', b.new, `${b.new.length} with no committee yet`, 'nothing to ask until one is named')
-    + more('first', b.first, `${b.first.length} not there yet`, /decking/.test(gate) && !talks ? 'must clear Lateral first' : /crossover|final/.test(gate) ? 'still on the way' : 'still in committee');
+    + more('new', b.new, `${b.new.length} with no committee yet`, 'nothing to ask until one is named');
 }
 
 // ---------- a line of a list ----------
@@ -128,10 +132,10 @@ const now1 = b => b.year === M.state().year;
 const stoppedOf = all => M.bills().filter(b => inIt(b) && b.stage === 'stopped' && now1(b) && (all || M.yoursBill(b)));
 const tucked = all => away('watch', 'billswatch', 'we monitor', watchedOf(all), !all) + away('stopped', 'billsstopped', 'stopped', stoppedOf(all), !all);
 const working = () => M.bills().filter(b => b.stage !== 'stopped' && b.position !== 'm' && now1(b));
-// Nothing to show for the whole team. "The session is over" only when it is. Before the session, or early in one: say that no bill is on
+// Nothing to show for the whole team. Once it is over: when the next one opens. Before the session, or early in one: say that no bill is on
 // the list yet, how many new ones wait (for the people who sort), and your issues by name.
 function opening() {
-  if (M.ended()) return '<div class="bl-nothing"><h1 class="d">The session is over</h1><p>No bill is waiting on anybody.</p></div>';
+  if (M.ended()) return `<div class="bl-nothing"><h1 class="d">${M.overSays()}</h1><p>No bill is waiting on anybody.</p></div>`;
   const y = M.state().year, any = M.bills().some(now1), n = APP.toSort;
   const mine = M.issueNames().filter(x => M.issueRow(x)?.owner_id === M.meId() || M.billsOn(x).some(M.yoursBill));
   return `<div class="bl-nothing bl-start"><h1 class="d">${any ? `No ${y} bill of ours is waiting` : `No ${y} bill is on our list yet`}</h1>${n && APP.places.sort ? `<button type="button" class="btn main small" ${does('leaf', 'sort')}>${APP.sortMany ? 'New bills wait' : `${n} new ${n === 1 ? 'bill waits' : 'bills wait'}`} to be sorted</button>` : ''}${mine.length ? `<h2>Your issues</h2><ul>${mine.map(x => `<li><button type="button" class="bl-page" ${does('page', 'issue', M.slug(x))}>${whole(x)}${K.line('next', 20)}</button></li>`).join('')}</ul>` : ''}</div>`;

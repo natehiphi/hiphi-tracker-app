@@ -26,6 +26,7 @@
 .bd-way button:hover{background:color-mix(in oklab,var(--sea) 13%,var(--shore))}
 .bd-way [aria-pressed=true],.bd-way [aria-pressed=true]:hover{background:var(--sea);color:var(--on-sea)}
 .bd-way button:focus-visible{outline-offset:-5px;outline-color:currentColor}
+.bd>.bl-list{grid-column:1/-1;margin-bottom:var(--s4)}
 .bd-top{grid-column:2;margin-bottom:var(--s4);min-width:0}.lab.bd-rule h2{padding-top:var(--s4)}.lab.bd-rule p{font-size:var(--t2);line-height:23px;color:var(--ink);margin-top:var(--s1)}
 .bl-line+.bl-line{margin-top:0}
 
@@ -83,7 +84,7 @@
 .bd-one:last-child{border-radius:0 0 22px 0}
 .bd-one:focus-visible{outline-offset:-4px;outline-color:currentColor}
 .bd-nm{font-size:var(--t2);text-wrap:pretty}.bd-nm b{font-weight:650}
-:is(.bd-set,.bd-past) .bd-nm{color:var(--ink)}
+:is(.bd-set,.bd-past) :is(.bd-nm,.bd-you){color:var(--ink)}
 .bd-say{display:flex;flex-wrap:wrap;column-gap:var(--s3);font-size:16px}.bd-say b{font-size:var(--t2);font-weight:700}
 /* the day to ask by, said once over its bills */
 /* a day the bills under it have in common: air above it, and no line between it and its bills, so it is not taken for a bill */

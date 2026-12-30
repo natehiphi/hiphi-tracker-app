@@ -21,8 +21,8 @@ const disc = (name, fill, stroke, size) => `<svg class="i" width="${size || 32}"
 const tick = size => disc('tick', '--on-leaf', '--leaf', size), tickOn = size => disc('tick', '--leaf', '--on-leaf', size), out = size => disc('out', '--sea', '--on-sea', size);
 // data-do and its arguments, safely quoted: KIT.do('leaf', 'bill', 'SB 11')
 const does = (verb, a, b) => `data-do="${esc(verb)}"${a != null ? ` data-a="${esc(a)}"` : ''}${b != null ? ` data-b="${esc(b)}"` : ''}`;
-// Two bills can share a name, and then the number is what tells them apart: it stands in bold, with the chamber it came from.
-const num = (n, short) => M.twinName(n) ? `<b class="nb k-num">${esc(n)}</b>${short ? '' : ' '}<span class="nb k-from"${short ? ' hidden' : ''}>${/^H/.test(n) ? 'House' : 'Senate'} bill</span>` : `<span class="nb">${esc(n)}</span>`;
+// Two bills can share a name, and then the number is what tells them apart: it stands in bold, with the chamber it came from. short: in a list, where every number is set the same way (R-450).
+const num = (n, short) => M.twinName(n) && !short ? `<b class="nb k-num">${esc(n)}</b> <span class="nb k-from">${/^H/.test(n) ? 'House' : 'Senate'} bill</span>` : `<span class="nb">${esc(n)}</span>`;
 const named = n => { const b = M.bill(n); return `${esc(b.name).replace(/e-cigarettes?/gi, x => `<span class="nb">${x}</span>`)}, <b class="num">${esc(n)}</b>`; };     // "e-cigarette" is never broken at its hyphen
 
 const askerOf = c => c.by === M.me() ? 'You' : c.by;
