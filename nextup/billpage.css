@@ -29,6 +29,10 @@
 .bp-move:is(.capitol,.stopped,.mate,.nobody) h2.d{font-size:var(--t5);line-height:1.08}
 .bp-move :focus-visible{outline-color:currentColor}.bp-move p{text-wrap:balance}
 .bp-by{display:flex;gap:var(--s4);align-items:center}
+/* asking a chair: a smaller title, and the two quiet ways to write something down side by side where they fit, so that the bill's progress is on the first screen (R-450) */
+.bp-move.ask{padding:var(--s5);gap:var(--s3)}.bp-move.ask h2.d{font-size:var(--t5);line-height:1.08}
+.bp-wrote{display:flex;flex-wrap:wrap;column-gap:var(--s4);align-items:start}.bp-wrote .p-quiet{font-size:var(--t1)}.bp-wrote:empty{display:none}
+.bp-move.ask .bp-do{gap:var(--s2)}.bp-move.ask .bp-do .btn{height:52px}
 .bp-by>svg{flex:none}.bp-by .p-cal{width:66px;height:72px}
 .bp-text{font-weight:650}
 .bp-chairs{list-style:none;padding:0;display:grid;gap:2px}

@@ -64,7 +64,7 @@ function move(n, b) {
   }
   const d = M.due(j);
   // Not on my list, and mine to sign off all the same: the buttons are here.
-  const signs = w.tone === 'mate' && /^(approve|second)$/.test(j.kind) && M.may(j) ? `<div class="bp-do">${K.main(j, 32)}<button type="button" class="btn second" ${does('job', j.id)}>Read the testimony${line('next', 28)}</button></div>` : '';
+  const signs = w.tone === 'mate' && /^(approve|second)$/.test(j.kind) && M.may(j) ? `<div class="bp-do">${K.main(j, 32).replace('btn main', 'btn second')}<button type="button" class="btn second" ${does('job', j.id)}>Read the testimony${line('next', 28)}</button></div>` : '';
   if (w.tone === 'mate') return `<section class="bp-move mate" aria-label="A teammate’s move"><h2 class="d">${esc(M.holder(j))} ${K.isDoing(j)}</h2><div class="bp-by">${K.page(d.t)}<p>${(M.asking(j) ? [`By ${M.when(d.t)}`] : K.times(j)).map((x, i) => i ? esc(x) : `<b>${esc(x)}</b>`).join('<br>')}${M.asking(j) && M.lost(n) ? `<br>${esc(M.lostSays(n))}` : ''}</p></div>${K.askedFor(n)}${K.sentIt(j)}${M.asking(j) || j.kind === 'no' ? K.promised(n) : ''}${signs}${K.nudge(j)}${K.help(j)}${K.askToo(j)}${K.filed(n)}</section>`;
   const chairs = M.asking(j) ? M.chairsTo(b, 'all').filter(Boolean) : [], k = M.kind(j), lost = M.asking(j) && M.lost(n) ? M.lostSays(n) : '';
   const by = j.kind === 'no' ? `Stops ${M.date(j.cap)}` : j.kind === 'check' ? `Heard ${M.when(j.start)}` : j.late ? `Until ${M.when(d.t)}` : `By ${M.when(d.t)}`, then = /^(check|no)$/.test(j.kind) ? '' : K.after(j, true);
@@ -73,7 +73,7 @@ function move(n, b) {
     : M.asking(j) && M.mailed(j.id) ? K.sent(j, '', 'all')
     : j.nodoc || j.kind === 'no' ? K.main(j, 32, 'all')
     : k.out && j.kind !== 'check' && !M.turned(j) ? `${K.main(j, 32, 'all')}<button type="button" class="btn second" ${does('finish', j.id)}>${esc(k.second)}${line('tick')}</button>` : read;
-  return `<section class="bp-move ${M.toneOf(j)}" aria-label="Your move"><h2 class="d">${k.title}</h2><div class="bp-by">${K.pic(M.seen(j))}<p><b>${by}</b>${then ? `<br>${then}` : ''}</p></div>${can.words && K.sinceLine(j) ? `<p><b>${esc(K.sinceLine(j))}</b></p>` : ''}${lost ? `<p>${esc(lost)}</p>` : ''}${M.asking(j) || j.kind === 'no' ? K.promised(n) : ''}${K.askedFor(n)}${chairs.length ? `<ul class="bp-chairs">${chairs.map(l => `<li>${link('legislator', l.id, l.name)}${l.phone ? `<span>${K.copy(l.phone, 'the phone number ' + l.phone, true)}</span>` : ''}</li>`).join('')}</ul>` : ''}${chairs.length ? K.talkBtn(chairs[0].id, n) : ''}${K.withIt(j)}<div class="bp-do">${act}</div>${j.one ? K.sentIt(j) : ''}${K.filed(n)}</section>`;
+  return `<section class="bp-move ${M.toneOf(j)}${M.asking(j) ? ' ask' : ''}" aria-label="Your move"><h2 class="d">${k.title}</h2><div class="bp-by">${K.pic(M.seen(j))}<p><b>${by}</b>${then ? `<br>${then}` : ''}</p></div>${can.words && K.sinceLine(j) ? `<p><b>${esc(K.sinceLine(j))}</b></p>` : ''}${lost ? `<p>${esc(lost)}</p>` : ''}${j.kind === 'no' ? K.promised(n) : ''}${K.askedFor(n)}${chairs.length ? `<ul class="bp-chairs">${chairs.map(l => `<li>${link('legislator', l.id, l.name)}${l.phone ? `<span>${K.copy(l.phone, 'the phone number ' + l.phone, true)}</span>` : ''}</li>`).join('')}</ul>` : ''}${M.asking(j) ? `<div class="bp-wrote">${K.promised(n)}${chairs.length ? K.talkBtn(chairs[0].id, n) : ''}</div>` : ''}${K.withIt(j)}<div class="bp-do">${act}</div>${j.one ? K.sentIt(j) : ''}${K.filed(n)}</section>`;
 }
 
 // ---------- our testimony: none this time, or nobody has said ----------
@@ -87,7 +87,7 @@ function ourWord(n, b) {
     return K.noT.open === `${n}|${r.id}` ? K.noForm(n, r.id) : `<div class="soft"><button type="button" ${does('nt-open', n, r.id)}>No testimony this time${many ? `, ${esc(M.date(t))}` : ''}</button></div>`; }).join('');
   // A chair said no and the team has not been told on the bill: no job, and the button is here.
   const no = M.tellTeam().find(x => x.bill === n), told = no ? `<div class="bp-no"><p><b>${esc(M.askSays(b))}.</b> The team has not been told here.</p><div class="soft"><button type="button" ${does('tellno', n)}>Tell the team</button></div></div>` : '';
-  return told + each + M.unsaid(n).map(j => `<div class="bp-unsaid"><p><b>Nobody has said whether our testimony went in.</b> <span>Its hearing was ${esc(M.date(j.start))}</span></p>${M.may(j) ? `<div class="bp-do"><button type="button" class="btn main" ${does('finish', j.id)}>Yes, it went in${line('tick')}</button><button type="button" class="btn second" ${does('notfiled', j.id)}>No, it did not</button></div>` : ''}</div>`).join('');
+  return told + each + M.unsaid(n).map(j => `<div class="bp-unsaid"><p><b>Nobody has said whether our testimony went in.</b> <span>Its hearing was ${esc(M.date(j.start))}</span></p>${M.may(j) ? `<div class="bp-do"><button type="button" class="btn ${M.has(j) ? 'main' : 'second'}" ${does('finish', j.id)}>Yes, it went in${line('tick')}</button><button type="button" class="btn second" ${does('notfiled', j.id)}>No, it did not</button></div>` : ''}</div>`).join('');
 }
 const withWord = (html, word) => word ? html.replace(/<\/section>$/, `<div class="bp-word">${word}</div></section>`) : html;
 const without = n => M.wentWithout(n).map(x => ({ at: x.at, who: '', text: `No testimony went in for this hearing (${cm(x.code).full})` }));
