@@ -29,7 +29,7 @@ was('picture/yours', { of: 'picture', name: () => 'Your bills' }, 'person', () =
 // ---------- Bills ----------
 add('bills/issues', { of: 'bills', name: () => 'Issues', top: 'Issues', draw: () => {
   const l = M.issueNames().map(n => [n, M.billsOn(n)]), live = l.filter(([, b]) => b.length), rest = l.filter(([, b]) => !b.length), row = ([n, b]) => [n, b.length ? `${few(b.length, 'bill')}. ${M.issueStands(b, { over: M.ended() }).short}` : 'No bill this session', ['page', 'issue', M.slug(n)]];
-  return `${h1('Issues')}${sub(live.length ? `We work on ${few(live.length, 'issue')} this session.` : 'No issue has a bill yet.')}${rows(live.concat(rest).map(row))}`;
+  return `${h1('Issues')}${sub(live.length ? `${few(live.length, 'issue')} ${live.length === 1 ? 'has' : 'have'} a bill this session.` : 'No issue has a bill yet.')}${rows(live.concat(rest).map(row))}`;
 } });
 add('bills/new', { of: 'bills', name: () => 'New to sort', top: 'New to sort', n: () => APP.toSort || 0, draw: () => {
   const n = APP.toSort || 0; return `${h1('New to sort')}${sub(n ? `${n} new ${n === 1 ? 'bill waits' : 'bills wait'} for a yes or no: do we work on it, watch it, or leave it?` : 'No new bill waits.')}${n || APP.sortMany ? `<p class="u-foot" style="margin-top:var(--s5)"><button type="button" class="btn main" ${does('leaf', 'sort')}>Sort them${line('next', 28)}</button></p>` : U.empty('New bills come in every night during session.', 'See all our bills', ['go', 'bills'])}`;

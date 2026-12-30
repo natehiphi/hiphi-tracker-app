@@ -75,7 +75,7 @@ const outside = () => { document.title = `${at.v === 'next-up' ? 'Next Up 2' : [
 // The page before this one, if it was one of ours.
 APP.before = () => { const k = kept.get(here - 1); return k ? [lineName(k.at), called(k.at)].filter(Boolean)[0] : null; };
 /** where the way back leads, in words: the page before, or else the list this one belongs to. '' where there is no way back */
-APP.backName = () => APP.before() || (at.line && phone.matches ? called(at) : BACK[at.v] ? called({ v: BACK[at.v] }) : '');
+APP.backName = () => at.line && phone.matches ? APP.before() || called(at) : BACK[at.v] ? APP.before() || called({ v: BACK[at.v] }) : '';      // a place with a word in the menu has none: the menu is the way
 /** what was opened during this visit, the newest first: [{ hash, name }], for Find */
 const lately = []; const opened = (hash, name) => { const i = lately.findIndex(x => x.hash === hash); if (i >= 0) lately.splice(i, 1); lately.unshift({ hash, name }); lately.length = Math.min(lately.length, 12); };
 APP.lately = () => lately.slice();
@@ -222,8 +222,8 @@ APP.makeRoom = seen => {
   if (!phone.matches || stack.length || at.v !== 'next-up' || $('#undo').hidden) return;
   const l = $$('#v-next-up .job.open .acts>.btn').filter(b => b.offsetParent), name = $('#v-next-up .job.open :is(h1,h2)'); if (!l.length || !name) return;
   let page = l[0].parentElement; while (page && !(page.scrollHeight > page.clientHeight + 1 && /auto|scroll/.test(getComputedStyle(page).overflowY))) page = page.parentElement; page = page || document.scrollingElement;
-  const at = e => { let t = 0, p = e; for (; p && p !== page; p = p.offsetParent) t += p.offsetTop; return t - page.scrollTop + (p ? page.getBoundingClientRect().top : 0); }, last = l[l.length - 1], u = $('#undo'), foot = u.offsetTop;
-  const by = Math.min(at(last) + last.offsetHeight + 8 - foot, at(name) - $('header').getBoundingClientRect().bottom - 8); if (by <= 0 || at(l[0]) > foot + u.offsetHeight) return;
+  const yOf = e => { let t = 0, p = e; for (; p && p !== page; p = p.offsetParent) t += p.offsetTop; return t - page.scrollTop + (p ? page.getBoundingClientRect().top : 0); }, last = l[l.length - 1], u = $('#undo'), foot = u.offsetTop;
+  const by = Math.min(yOf(last) + last.offsetHeight + 8 - foot, yOf(name) - $('header').getBoundingClientRect().bottom - 8); if (by <= 0 || yOf(l[0]) > foot + u.offsetHeight) return;
   const was = seen ? standing() : null; page.scrollBy({ top: by, behavior: 'instant' }); if (was) shifted = [...recent(), { at: performance.now(), was, now: standing(), own: true }];
 };
 const line = (say, o) => {
@@ -335,6 +335,7 @@ const travel = () => {
   if (leaving) { leaving = false; if (wanted) { wanted = false; push(); } else if (stack.length) stepIn(); return; }
   if (stack.length && !inLeaf() && history.state && history.state.n === here) { if (stack.length < 2) return APP.close(); APP.back(); return stepIn(); }
   if (inLeaf() && !stack.length) return history.back();                 // forward, to a panel that is closed: there is nothing to show
+  if (location.hash === '#me' && document.activeElement?.id === 'me') document.activeElement.blur();      // the browser takes #me for the button of that name and puts the focus on it
   const u = under(location.hash), x = read(location.hash), n = history.state && history.state.n; if (u) { keep(); APP.close(true); turnTo(x); for (let i = here + 1; i <= top; i++) kept.delete(i); try { history.replaceState({ n: ++here }, '', '#next-up'); top = here; } catch (e) { /* fine without */ } APP.draw(); outside(); return APP.leaf(u.id); }
   if (same1(x, at) && n === here) return jobStep(); rested(); keep(); APP.close(true); turnTo(x);
   if (n == null) { for (let i = here + 1; i <= top; i++) kept.delete(i); top = ++here; try { history.replaceState({ n: here }, ''); } catch (e) { /* fine without */ } } else here = n;

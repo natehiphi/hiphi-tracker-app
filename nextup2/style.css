@@ -57,6 +57,7 @@ header>nav>a[aria-current]{background:var(--ink);color:var(--white)}
 .who:hover,.soft button:hover{text-decoration:underline;text-underline-offset:5px;text-decoration-thickness:2px}
 
 /* the page: a quiet margin, then the stage */
+#tops{grid-row:2;min-width:0}
 main{grid-row:3;display:grid;grid-template-rows:minmax(0,1fr);min-height:0;min-width:0}
 .view{display:grid;grid-template-rows:minmax(0,1fr);grid-template-columns:var(--gutter) minmax(0,1fr);column-gap:var(--s5);padding:0 var(--edge) 32px;min-height:0;position:relative}
 .view[hidden]{display:none}
