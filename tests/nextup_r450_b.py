@@ -107,7 +107,14 @@ def numbers(p):
         ok(not errs, f'{w}: no script error', errs[:3]); pg.context.close()
         # The lists in panels: the team's day, other possible action items, what is new. The number is plain there too. The page takes no press in its first moment, hence the wait.
         for who, name, opener in (('NH', 'Team', 'text=Team'), ('KR', 'Other possible action items', 'text=Other possible'), ('KR', 'Hearing posted', 'text=Hearing posted')):
-            pg, errs = practice(b, who, w, h, '#next-up'); pg.wait_for_timeout(1200); pg.locator(opener).first.click(); pg.wait_for_timeout(1000)
+            pg, errs = practice(b, who, w, h, '#next-up'); pg.wait_for_timeout(1200)
+            # On a slow machine that first moment is longer and the press is lost: press again until the panel is there, then wait for its rows (red on GitHub on 30 Dec, green here).
+            for _ in range(8):
+                if pg.locator('#leaf').is_visible(): break
+                pg.locator(opener).first.click(); pg.wait_for_timeout(800)
+            for _ in range(20):
+                if pg.locator('.p-row .num:visible,.p-one-said .num:visible,.p-job .p-name .num:visible,.sn-row .num:visible').count() > 2: break
+                pg.wait_for_timeout(400)
             l = pg.evaluate("() => [...document.querySelectorAll('.p-row .num,.p-one-said .num,.p-job .p-name .num,.sn-row .num')].filter(e => e.getClientRects().length).map(e => [e.innerText, getComputedStyle(e).fontWeight])")
             ok(len(l) > 2 and all(x[1] == '500' for x in l), f'{w} {name}: {len(l)} numbers, all plain', l[:5]); shot(pg, f'{w}-numbers-{name[:5]}'); pg.context.close()
     b.close()
