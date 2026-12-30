@@ -197,7 +197,7 @@ main{display:grid;grid-template-rows:minmax(0,1fr);min-height:0}
 .nx-for{font-weight:700}
 /* in a list of many it is under the time, one short line; where the time runs along one line it follows it */
 #v-next-up .nx-row .by .nx-for{font-size:13px;line-height:17px}
-@container (min-height:130px){#v-next-up .nx-row .by .nx-for{padding-left:6px}#v-next-up .nx-row .by .nx-for::before{content:"· "}}
+#v-next-up .nx-tall .nx-row .by .nx-for{padding-left:6px}#v-next-up .nx-tall .nx-row .by .nx-for::before{content:"· "}
 @media (min-width:1000px) and (max-width:1199px){#v-next-up .nx-row .by .nx-for{padding-left:6px}#v-next-up .nx-row .by .nx-for::before{content:"· "}}
 /* the open job: the line for whom is one more over "Also waiting", and several bills' numbers were printed across the card: a fixed push is never enough, so the head takes the room it needs (as next.css does for .nx-about) */
 @media (min-width:1000px){

@@ -50,12 +50,14 @@ const push = () => { if (leaving) { wanted = true; return; } const h = '#' + wri
 // A job picked from the list is a step too: Back returns to the job before it, and does not leave the page.
 APP.picked = (was, id) => { if (inLeaf() || leaving) return; try { if (history.state && history.state.n === here && history.state.back) return history.replaceState({ n: here, job: id, back: true }, '');      // one step, however many were opened
      history.replaceState({ n: here, job: was }, ''); history.pushState({ n: here, job: id, back: true }, ''); } catch (e) { /* fine without */ } };
-const jobStep = () => { const j = history.state && history.state.n === here && view === 'next-up' && !stack.length && history.state.job; if (!j || !M.job(j) || j === APP.openJob) return; APP.openJob = j; APP.draw(); const b = scroller(); if (b) b.scrollTop = 0; };
+const jobStep = () => { const j = history.state && history.state.n === here && view === 'next-up' && !stack.length && history.state.job; if (!j || !M.job(j) || j === APP.openJob) return; rested(); APP.openJob = j; APP.draw(); const b = scroller(); if (b) b.scrollTop = 0; };
 const outside = () => { document.title = `${called(view, arg)}, HIPHI`; };
 // The page before this one, if it was one of ours.
 APP.before = () => { const k = kept.get(here - 1); return k ? called(k.v, k.a) : null; };
+// "Approved" rests on Next Up until the next job is asked for. Another page, Next Up itself or another job asks for it too (R-450). True when it was resting.
+const rested = () => !!APP.views['next-up']?.end?.();
 // Opens a page: a bill, a legislator, an issue. The heading takes the keyboard.
-APP.open = (v, a) => { shut(); keep(); APP.close(true, true); unpin(); view = v; arg = a; push(); APP.draw(); const b = scroller(); if (b) b.scrollTop = 0; outside(); arrive(true); };
+APP.open = (v, a) => { shut(); rested(); keep(); APP.close(true, true); unpin(); view = v; arg = a; push(); APP.draw(); const b = scroller(); if (b) b.scrollTop = 0; outside(); arrive(true); };
 const arrive = first => { const s = $('.view:not([hidden])'); if (!calm.matches && first) s.animate([{ opacity: 0, transform: 'translateY(10px)' }, { opacity: 1, transform: 'none' }], { duration: 200, easing: EASE }); const h = $('h1', s); if (h && first) { h.tabIndex = -1; h.focus({ preventScroll: true }); } };
 // The address of the page that is open, for somebody else.
 APP.link = () => location.href.split('#')[0] + '#' + write(view, arg);
@@ -94,11 +96,12 @@ const drawWord = () => { const l = M.unread(), w = $('#word'), f = $('#find-box'
   // A long name or a message leaves less room for the box: then it says one word, whole.
   if (f) { const c = getComputedStyle(f), room = f.clientWidth - parseFloat(c.paddingLeft) - parseFloat(c.paddingRight); f.placeholder = room > 0 && room < 148 && !phone.matches ? 'Find' : 'Find or do anything'; } };
 APP.go = (v, job, sub) => {                                                                   // open a view, and in Next Up a certain job
-  shut(); if (job) { APP.openJob = job; A.open(job); }
+  shut(); const was = rested(); if (job) { APP.openJob = job; A.open(job); }
   keep(); APP.close(true, true); const changed = v !== view; if (changed && !job) unpin(); view = tab(v) ? v : 'next-up'; arg = sub || null; push();
   APP.draw(); if (changed && !calm.matches) $('#v-' + view).animate([{ opacity: 0 }, { opacity: 1 }], { duration: 160 });
   outside();
   if (job) { const h = $('#v-next-up h1'); if (h) h.focus({ preventScroll: true }); if (view === 'next-up') APP.views[view].up(); }
+  else if (was && view === 'next-up') APP.views[view].up();
 };
 
 // ---------- the leaf: everything tucked away opens here ----------
@@ -302,7 +305,7 @@ const travel = () => {
   if (stack.length && !inLeaf() && history.state && history.state.n === here) { if (stack.length < 2) return APP.close(); APP.back(); return stepIn(); }
   if (inLeaf() && !stack.length) return history.back();                 // forward, to a panel that is closed: there is nothing to show
   const u = under(location.hash), [v, a] = read(location.hash), n = history.state && history.state.n; if (u) { keep(); APP.close(true); view = v; arg = a; for (let i = here + 1; i <= top; i++) kept.delete(i); try { history.replaceState({ n: ++here }, '', '#next-up'); top = here; } catch (e) { /* fine without */ } APP.draw(); outside(); return APP.leaf(u.id); }
-  if (v === view && a === arg && n === here) return jobStep(); keep(); APP.close(true); view = v; arg = a;
+  if (v === view && a === arg && n === here) return jobStep(); rested(); keep(); APP.close(true); view = v; arg = a;
   if (n == null) { for (let i = here + 1; i <= top; i++) kept.delete(i); top = ++here; try { history.replaceState({ n: here }, ''); } catch (e) { /* fine without */ } } else here = n;
   APP.draw(); outside(); const k = n == null ? null : kept.get(here), b = scroller(); if (b) b.scrollTop = k ? k.y : 0; const f = k && sameAs(k.spot); if (f) f.focus({ preventScroll: true }); else arrive(!TABS.includes(v)); };
 addEventListener('popstate', travel); addEventListener('hashchange', travel);
