@@ -75,7 +75,8 @@ const outside = () => { document.title = `${at.v === 'next-up' ? 'Next Up 2' : [
 // The page before this one, if it was one of ours.
 APP.before = () => { const k = kept.get(here - 1); return k ? [lineName(k.at), called(k.at)].filter(Boolean)[0] : null; };
 /** where the way back leads, in words: the page before, or else the list this one belongs to. '' where there is no way back */
-APP.backName = () => at.line && phone.matches ? APP.before() || called(at) : BACK[at.v] ? APP.before() || called({ v: BACK[at.v] }) : '';      // a place with a word in the menu has none: the menu is the way
+const backOf = v => BACK[v] || (phone.matches && info(v)?.of === 'people' && L.PLACES.includes(v) && v !== 'find' ? 'find' : '');      // on a phone the five pages of People are reached through Find
+APP.backName = () => at.line && phone.matches ? APP.before() || called(at) : backOf(at.v) ? APP.before() || called({ v: backOf(at.v) }) : '';      // a place with a word in the menu has none: the menu is the way
 /** what was opened during this visit, the newest first: [{ hash, name }], for Find */
 const lately = []; const opened = (hash, name) => { const i = lately.findIndex(x => x.hash === hash); if (i >= 0) lately.splice(i, 1); lately.unshift({ hash, name }); lately.length = Math.min(lately.length, 12); };
 APP.lately = () => lately.slice();
@@ -294,7 +295,7 @@ const clip = t => { const x = document.createElement('textarea'); x.value = t; x
 const claim = id => { const j = M.job(id); return M.can.begin && j && A.holds(j) && j.any && M.has(j) && M.others(j).length && !/approve|second/.test(j.kind) ? APP.change(() => A.begin(id), { stay: true }) : null; };
 Object.assign(verbs, {
   go: v => APP.go(v), leaf: (id, arg) => APP.leaf(id, arg), back: () => APP.back(), close: () => APP.close(), undo: n => APP.undo(n),
-  page: (v, a) => APP.open(v, a), to: hash => APP.to(hash), pageback: () => APP.before() ? history.back() : at.line && phone.matches ? APP.to(write({ ...at, line: null })) : APP.go(BACK[at.v] || 'next-up'),
+  page: (v, a) => APP.open(v, a), to: hash => APP.to(hash), pageback: () => APP.before() ? history.back() : at.line && phone.matches ? APP.to(write({ ...at, line: null })) : APP.go(backOf(at.v) || 'next-up'),
   job: id => APP.go('next-up', id),                                                      // open a job where it is done
   opened: id => { claim(id); },                                                          // a link that opens the Google Doc or the Capitol's site in a tab of its own
   finish: id => APP.change(() => A.finish(id), { moment: 'finish', job: id }),

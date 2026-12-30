@@ -72,10 +72,10 @@ def run(b, who, w, h):
     def job(j): shut(); pg.evaluate("i => window.__nextup.APP.go('next-up', i)", j['id']); pg.wait_for_timeout(150); both(pg, f"{tag} job {j['key']}")
     def leaf(k, a):
         pg.evaluate("([k, a]) => { const A = window.__nextup.APP; A.close(true); A.leaf(k, a); }", [k, a]); pg.wait_for_timeout(50); both(pg, f'{tag} panel {k} {a or ""}'.strip())
-    def menu(): shut(); pg.locator('#more').click(); pg.wait_for_timeout(30); look(pg, f'{tag} More'); pg.keyboard.press('Escape')
+    def menu(): shut(); pg.evaluate("window.__nextup.APP.leaf('me')"); pg.wait_for_timeout(30); look(pg, f'{tag} your name'); pg.keyboard.press('Escape')
     def search():
         shut(); pg.wait_for_timeout(300)
-        if phone: pg.locator('.find-btn').first.click()
+        if phone: pg.locator('header>nav>[data-of=find]').click()
         else: pg.locator('#find-box').click()
         for q in ('', 'how', 'testimony', 'other', 'zzzz'):
             pg.locator('#find-box').fill(q); pg.wait_for_timeout(40); look(pg, f'{tag} search "{q}"')
