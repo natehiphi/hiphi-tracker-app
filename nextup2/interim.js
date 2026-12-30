@@ -14,7 +14,7 @@ const { esc, does, line } = K, few = (n, w) => `${n || 'No'} ${w}${n === 1 ? '' 
 const add = (key, def) => { if (!APP.views[key]) APP.page(key, def); };
 const h1 = s => `<h1 class="d">${esc(s)}</h1>`, sub = s => `<p class="u-sub">${s}</p>`, way = () => { const b = back(); return b ? `<div class="ln-way">${b}</div>` : ''; };
 /** rows([[name, answer, press, new?]]): lines that open something */
-const rows = l => `<ul class="u-rows">${l.map(([a, b, p, on]) => `<li${on ? ' class="u-new"' : ''}><button type="button" ${does(...p)}><b>${esc(a)}${on ? '<span class="sr">, not read</span>' : ''}</b><span>${esc(b || '')}</span>${line('next', 24)}</button></li>`).join('')}</ul>`;
+const rows = l => `<ul class="u-rows">${l.map(([a, b, p, on]) => `<li${on ? ' class="u-new"' : ''}><button type="button" ${does(...p)}><b>${esc(a)}${on ? '<span class="sr">, not read</span>' : ''}</b>${b ? `<span>${esc(b)}</span>` : '<i></i>'}${line('next', 24)}</button></li>`).join('')}</ul>`;
 // A panel of today's as a page. Its `after` belongs to the drawing of the panel, so it is kept until the page is drawn.
 const was = (key, def, id, arg, opt) => { let p = null; add(key, { ...def, draw: (el, at) => { p = U.asPage(id, arg?.(at), opt?.(at)); return `${way()}${opt?.(at)?.before || ''}${p.html}`; }, after: el => { try { p?.after?.(el); } catch (e) { console.warn(key, e?.message || e); } } }); };
 
@@ -37,7 +37,7 @@ add('bills/new', { of: 'bills', name: () => 'New to sort', top: 'New to sort', n
 
 // ---------- People ----------
 const does2 = a => [a?.is_admin && 'admin', a?.can_approve && 'approves testimony', a?.is_reviewer && 'second look'].filter(Boolean).join(', ');
-add('team', { of: 'people', name: () => 'Team', top: 'Team', draw: () => { const l = M.people(); return `${h1('Team')}${sub(`${l.length} of us. Press a name for what they have now.`)}${rows(l.map(p => [p === M.me() ? `${p} (you)` : p, [few(M.jobCount(p), 'job'), does2(M.personOf(p))].filter(Boolean).join('. '), ['page', 'teammate', p]]))}`; } });
+add('team', { of: 'people', name: () => 'Team', top: 'Team', draw: () => { const l = M.people(); return `${h1('Team')}${sub(`${l.length} of us. Press a name for what they have now.`)}${rows(l.map(p => [p === M.me() ? `${p} (you)` : p, [few(M.jobCount(p), 'job'), does2(M.personOf(p))].filter(Boolean).join(', '), ['page', 'teammate', p]]))}`; } });
 was('teammate', { of: 'people', name: a => a }, 'person', at => at.a);
 was('committee', { of: 'people', name: a => M.committee(a)?.full || M.committee(a)?.name || a }, 'committee', at => at.a);
 const ours = c => M.bills().filter(b => (S.billCampaigns?.[b.id] || []).includes(c.id)), nameC = a => L.coalitionOf(a)?.name || 'Coalition';

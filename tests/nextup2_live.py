@@ -683,7 +683,7 @@ def sort_is_quiet_when_over(p):
 
 @test
 def alerts(p):
-    t = Page(p, setup=quiet); t.pg.evaluate("window.__nextup.APP.leaf('me')"); t.pg.wait_for_timeout(600); n = len(t.rec.writes); b = t.pg.locator('#leaf [data-do=alert]'); ok(b.count() > 0, 'alerts: the switches are there', t.text('#leaf')[:300]); t.shot('alerts')
+    t = Page(p, setup=quiet); t.pg.evaluate("window.__nextup.APP.go('me/alerts')"); t.pg.wait_for_timeout(600); n = len(t.rec.writes); b = t.pg.locator('#v-me-alerts [data-do=alert]'); ok(b.count() > 0, 'alerts: the switches are there', t.text('#v-me-alerts')[:300]); t.shot('alerts')
     if b.count(): b.first.click(); t.pg.wait_for_timeout(1200); w = t.rec.writes_to('advocates', 'PATCH'); ok(len(w) == 1 and set(w[0]['body']) <= {'prefs', 'slack_dm', 'email_digest'}, 'alerts: only my own settings are written', body(w) or t.said()); ok(rec_id(w[0]) == t.rec.me['id'] if w else False, 'alerts: on my own row', w and w[0]['path'])
     t.done('alerts')
 def rec_id(w): return str(w['query'].get('id', '')).replace('eq.', '')
@@ -838,10 +838,10 @@ def your_own_letter(p):
 @test
 def this_choice_only(p):
     """an alert chosen here never writes back what was chosen on another device since the page was loaded, and neither does its Undo"""
-    t = Page(p, setup=quiet); me = next(a for a in t.rec.data['advocates'] if a['id'] == t.rec.me['id']); t.pg.evaluate("window.__nextup.APP.leaf('me')"); t.pg.wait_for_timeout(600)
-    me['prefs'] = {**(me.get('prefs') or {}), 'route': {'chat': [], 'hearings': []}, 'reminders': {'morning': '06:00'}, 'other': 1}; t.press('#leaf [data-do=alert][data-a=given]', 1200); w = t.rec.writes_to('advocates', 'PATCH'); x = w[-1]['body']['prefs'] if w else {}
+    t = Page(p, setup=quiet); me = next(a for a in t.rec.data['advocates'] if a['id'] == t.rec.me['id']); t.pg.evaluate("window.__nextup.APP.go('me/alerts')"); t.pg.wait_for_timeout(600)
+    me['prefs'] = {**(me.get('prefs') or {}), 'route': {'chat': [], 'hearings': []}, 'reminders': {'morning': '06:00'}, 'other': 1}; t.press('#v-me-alerts [data-do=alert][data-a=given]', 1200); w = t.rec.writes_to('advocates', 'PATCH'); x = w[-1]['body']['prefs'] if w else {}
     ok(len(w) == 1 and x['route'].get('chat') == [] and x['route'].get('hearings') == [] and x['reminders'].get('morning') == '06:00' and x.get('other') == 1, 'one alert: what was chosen elsewhere stays', x or t.said())
-    t.press('#leaf [data-do=alloff]', 1200); me['prefs'] = {**me['prefs'], 'other': 2}; t.press('#undo [data-do=undo]', 1300); w = t.rec.writes_to('advocates', 'PATCH'); y = w[-1]['body']['prefs'] if len(w) == 3 else {}; ok(y.get('other') == 2 and y.get('route') == x.get('route'), 'one alert: Undo puts back the alerts and nothing else', y or t.said()); t.done('one alert')
+    t.press('#v-me-alerts [data-do=alloff]', 1200); me['prefs'] = {**me['prefs'], 'other': 2}; t.press('#undo [data-do=undo]', 1300); w = t.rec.writes_to('advocates', 'PATCH'); y = w[-1]['body']['prefs'] if len(w) == 3 else {}; ok(y.get('other') == 2 and y.get('route') == x.get('route'), 'one alert: Undo puts back the alerts and nothing else', y or t.said()); t.done('one alert')
 
 @test
 def only_what_was_mailed(p):

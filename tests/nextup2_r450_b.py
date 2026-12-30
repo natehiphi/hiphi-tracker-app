@@ -106,7 +106,7 @@ def numbers(p):
         pg.locator('#find-box').fill('tobacco'); pg.wait_for_timeout(700); look('search', '#find-list .s-t', 4)
         ok(not errs, f'{w}: no script error', errs[:3]); pg.context.close()
         # The lists in panels: the team's day, other possible action items, what is new. The number is plain there too. The page takes no press in its first moment, hence the wait.
-        for who, name, opener in (('NH', 'Team', 'text=Team'), ('KR', 'Other possible action items', 'text=Other possible'), ('KR', 'Hearing posted', 'text=Hearing posted')):
+        for who, name, opener in (('NH', 'Team', 'header>nav>[data-of=picture]'), ('KR', 'Other possible action items', 'text=Other possible'), ('KR', 'Hearing posted', 'text=Hearing posted')):
             pg, errs = practice(b, who, w, h, '#next-up'); pg.wait_for_timeout(1200); pg.locator(opener).first.click(); pg.wait_for_timeout(1000)
             l = pg.evaluate("() => [...document.querySelectorAll('.p-row .num,.p-one-said .num,.p-job .p-name .num,.sn-row .num')].filter(e => e.getClientRects().length).map(e => [e.innerText, getComputedStyle(e).fontWeight])")
             ok(len(l) > 2 and all(x[1] == '500' for x in l), f'{w} {name}: {len(l)} numbers, all plain', l[:5]); shot(pg, f'{w}-numbers-{name[:5]}'); pg.context.close()
