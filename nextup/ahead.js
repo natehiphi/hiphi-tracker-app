@@ -61,7 +61,7 @@ function letters(l) {
   return `<section class="fld bd-col ah-next${all() ? ' ah-team' : ''}"><div class="g"></div><div class="in"><h2>${l.length === 1 ? 'Testimony on 1 more bill, maybe' : `Testimony on up to ${l.length} more bills`}</h2><p class="ah-when">${due}</p>${[...by].map(([g, r]) => `<h3><b>${isFinite(g.t) ? `Due before ${date(g.t)}` : 'No deadline set'}</b></h3>${r.map(one).join('')}`).join('')}${more ? press(cut === 3 ? 'next' : 'next!', cut === 3 ? `${more} more` : `Show all ${l.length}`) : ''}</div></section>`;
 }
 // No deadline left to meet: said kindly, with the day the next session opens when the calendar has it.
-const done = (season, inside) => `<div class="ah-none"><h1 class="d">${season.over ? 'The session is over.' : 'No deadlines left.'}</h1><p>${season.over ? 'There are no deadlines left to meet. Mahalo for the work.' : 'Every deadline on the calendar has passed.'}${season.opens ? ` The next session opens ${esc(M.date(season.opens))}.` : ''}</p>${inside}</div>`;
+const done = (season, inside) => `<div class="ah-none"><h1 class="d">${season.over ? `${M.overSays()}.` : 'No deadlines left.'}</h1><p>${season.over ? (season.opens ? 'There are no deadlines before then.' : 'There are no deadlines left to meet. Mahalo for the work.') : 'Every deadline on the calendar has passed.'}${season.opens && !season.over ? ` The next session opens ${esc(M.date(season.opens))}.` : ''}</p>${inside}</div>`;
 function page() {
   const c = M.coming(scope), n = c.jobs, season = M.season();
   // A deadline that falls this week is said here too: it is the one most likely to surprise.

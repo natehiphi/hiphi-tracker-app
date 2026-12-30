@@ -41,16 +41,17 @@ const starts = () => { const h = M.hearings().find(x => x.bills.some(M.mineToo))
 // ---------- one answer ----------
 const short = (s, n) => s.length > n ? s.slice(0, n - 1).replace(/\s\S*$/, '') + '…' : s;
 const row = (title, answer, ...more) => `<span class="s-t">${title}</span>${answer ? `<b class="s-n">${answer}</b>` : ''}${more.filter(Boolean).map(x => `<span>${x}</span>`).join('')}`;
+const billNm = n => `${whole(M.bill(n).name)}, ${K.num(n, 1)}`, whole = s => esc(s).replace(/e-cigarettes?/gi, x => `<span class="nb">${x}</span>`);     // never broken at its hyphen
 const nextDate = () => { const g = M.gates()[0]; return g ? `${esc(g.name)}, ${M.date(g.t)}` : ''; };
 const rows = {
   bill: (r, first) => { const b = M.bill(r.id), w = M.whose(r.id), holds = w.job && M.holder(w.job);
-    return row(K.named(r.id), K.next ? K.next(r.id) : '', esc(M.answer(r.id).where), !first && esc(M.leadSays(b)), first && [M.POSITION[b.position], b.leads.length ? esc(M.leadSays(b).replace(/^You/, 'you')) : 'nobody leads', w.job && (w.tone === 'yours' ? 'your move' : holds && M.leadsOf(b) !== holds && `${esc(holds)} ${!/ or /.test(holds) ? 'has it' : w.job.kind === 'write' ? 'can start it' : 'can do it'}`)].filter(Boolean).join(', ')); },
+    return row(billNm(r.id), K.next ? K.next(r.id) : '', esc(M.answer(r.id).where), !first && esc(M.leadSays(b)), first && [M.POSITION[b.position], b.leads.length ? esc(M.leadSays(b).replace(/^You/, 'you')) : 'nobody leads', w.job && (w.tone === 'yours' ? 'your move' : holds && M.leadsOf(b) !== holds && `${esc(holds)} ${!/ or /.test(holds) ? 'has it' : w.job.kind === 'write' ? 'can start it' : 'can do it'}`)].filter(Boolean).join(', ')); },
   committee: r => { const c = M.committee(r.id); return row(esc(r.title), esc(c.phone), c.chair ? `${esc(c.chair)}, chair` : 'Chair not listed yet', esc(c.email)); },
-  job: r => { const j = M.job(r.id); return row(esc(r.title), j ? M.byWords(j).replace(/^./, x => x.toUpperCase()) : '', K.named(r.bill)); },
+  job: r => { const j = M.job(r.id); return row(esc(r.title), j ? M.byWords(j).replace(/^./, x => x.toUpperCase()) : '', billNm(r.bill)); },
   // A bill we do not track says so, and what pressing it leads to.
   untracked: r => row(`${esc(short(r.title, 90))}, <span class="nb">${esc(r.id)}</span>`, `Not on our list. ${esc(r.year || '')}`, esc(part(r.about, 140))),
   legislator: r => { const l = M.legislator(r.id), n = M.notesAbout(t => t.leg === r.id).length, y = M.yours(r.id), k = y.bills.length; return row(esc(r.title), esc(l.phone), [esc(r.sub), [l.town, l.island].filter(Boolean).map(esc).join(', ')].filter(Boolean).join('. '), k && `${y.chair ? 'Has' : 'Votes on'} your ${k > 3 ? `${k} bills` : esc(M.list(y.bills))}`, n && `${n} ${n === 1 ? 'note' : 'notes'}`); },
-  issue: r => row(esc(r.title).replace(/e-cigarettes?/gi, x => `<span class="nb">${x}</span>`), esc(r.sub), 'Issue'),     // never broken at its hyphen
+  issue: r => row(whole(r.title), esc(r.sub), 'Issue'),
   subject: r => row(esc(r.title), esc(r.sub), 'All bills on this, by issue'),
   note: r => row(esc(r.title), `Note about ${esc(r.sub)}`, esc(r.more)),
   hearing: r => row(esc(r.title), '', esc(r.sub), esc(r.more)),
@@ -59,7 +60,7 @@ const rows = {
   place: r => row(esc(r.title), r.id === 'team' ? esc([...new Set(M.behind().map(j => M.who(j)).filter(Boolean))].join(', ')) || 'Nobody' : r.id === 'help' ? nextDate() : esc(r.sub)),
 };
 // A bill found by a word further on in its summary shows the part with that word.
-const part = (s, n) => { const w = box.value.toLowerCase().split(/[^\p{L}\p{N}-]+/u).filter(x => x.length > 2), at = Math.min(...w.map(x => String(s).toLowerCase().indexOf(x)).filter(i => i >= 0), 1e9); return at === 1e9 || at < n - 30 ? short(s, n) : '…' + short(s.slice(at - 45).replace(/^\S*\s/, ''), n); };
+const part = (s, n) => { const w = box.value.toLowerCase().split(/[^\p{L}\p{N}-]+/u).filter(x => x.length > 2), at = Math.min(...w.map(x => { const m = new RegExp(`(^|[^\\p{L}\\p{N}])${x}`, 'u').exec(String(s).toLowerCase()); return m ? m.index + m[1].length : -1; }).filter(i => i >= 0), 1e9); return at === 1e9 || at < n - 30 ? short(s, n) : '…' + short(s.slice(at - 45).replace(/^\S*\s/, ''), n); };
 const plainRow = r => row(esc(r.title), '', r.sub && esc(r.sub));
 // The colour of whose move it is. A committee, a word and a date are the Capitol's; a person is a teammate, or you.
 const mover = n => K.toneOf ? K.toneOf(M.whose(n)) : 'sea';

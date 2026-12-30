@@ -90,13 +90,13 @@ function billLine(b) {
       : watched(b) ? `We monitor it${b.leads.length ? `. ${esc(M.leadSays(b))}` : ''}` : esc(M.leadSays(b));
   const next = asking ? esc(lost ? M.lostSays(n) : M.answer(n).heard || 'No hearing yet') : watched(b) && !M.hearingsOf(n).length && b.stage === 'second' ? '' : K.next(n);
   const keep = s => s.replace(/by \w+ \d+ \w+/, t => nb(t));
-  return `<li><button type="button" class="is-ln ${tone}" ${does('leaf', 'bill', n)}><i></i><span><span class="is-nm">${M.plain(b.name) === M.plain(M.issue(APP.arg)?.name || '') ? '' : `<b>${whole(b.name)}</b> `}<b class="nb">${esc(n)}</b></span><span class="is-sub">${next ? `${keep(next)}. ` : ''}${keep(move)}</span></span></button></li>`;
+  return `<li><button type="button" class="is-ln ${tone}" ${does('leaf', 'bill', n)}><i></i><span><span class="is-nm">${M.plain(b.name) === M.plain(M.issue(APP.arg)?.name || '') ? `<b class="nb">${esc(n)}</b>` : `<b>${whole(b.name)}</b>, ${K.num(n, 1)}`}</span><span class="is-sub">${next ? `${keep(next)}. ` : ''}${keep(move)}</span></span></button></li>`;
 }
 const chamber = (title, l, key, cls) => l.length ? `<section class="is-ch ${cls || ''}"><h2 class="pg-h">${title}</h2>${capped(l, key, billLine)}</section>` : '';
 // said: the one bill is already told at the top, so it is not listed again.
 function bills(i, said) {
   const k = part => `is-all:${i.slug}:${part}`, gov = i.live.filter(b => b.stage === 'governor'), going = l => l.filter(b => b.stage !== 'governor'), law = i.bills.filter(b => b.stage === 'law');
-  const quiet = (title, l, part, why) => l.length ? `<section class="is-stopped"><h2>${title}</h2>${capped(l, k(part), b => `<li><button type="button" class="is-st" ${does('leaf', 'bill', b.number)}><span><b>${whole(b.name)}</b> <span class="nb">${esc(b.number)}</span></span>${why ? `<span>${esc(why(b))}</span>` : ''}</button></li>`)}</section>` : '';
+  const quiet = (title, l, part, why) => l.length ? `<section class="is-stopped"><h2>${title}</h2>${capped(l, k(part), b => `<li><button type="button" class="is-st" ${does('leaf', 'bill', b.number)}><span><b>${whole(b.name)}</b>, ${K.num(b.number, 1)}</span>${why ? `<span>${esc(why(b))}</span>` : ''}</button></li>`)}</section>` : '';
   const year = M.state().year, when = year && year < new Date().getFullYear() ? `Stopped in ${year}` : 'Stopped this year';
   const both = going(i.senate).length + going(i.house).length;
   return `${!said && both ? `<div class="is-both">${chamber('In the Senate', going(i.senate), k('s'))}${chamber('In the House', going(i.house), k('h'))}</div>` : ''}${said ? '' : chamber('In conference between both', i.final, k('f'), 'is-final') + chamber('With the Governor', gov, k('g'), 'is-final')}${quiet('Became law', law, 'law')}${quiet(when, i.stopped, 'st', b => b.why || 'It did not get through')}`;
@@ -131,14 +131,14 @@ function points(i) {
 // ---------- what goes with them ----------
 // One hearing is told in the sentence at the top and on its bills already; the list is for several.
 function hearings(i) {
-  const names = l => l.slice(0, 5).map(n => `<span>${whole(M.bill(n).name)}, <b class="nb">${esc(n)}</b></span>`).join('') + (l.length > 5 ? `<span>and ${l.length - 5} more</span>` : '');
+  const names = l => l.slice(0, 5).map(n => `<span>${whole(M.bill(n).name)}, ${K.num(n, 1)}</span>`).join('') + (l.length > 5 ? `<span>and ${l.length - 5} more</span>` : '');
   return i.hearings.length < 2 ? '' : sec('Hearings', capped(i.hearings, `is-all:${i.slug}:hear`, ({ h, bills: l }) => `<button type="button" class="is-hear" ${does('leaf', 'hearing', h.id)}><b>${big(dayAt(h.at))}, ${nb(M.time(h.at))}</b><span>${esc(M.stopName(h.by))}</span>${names(l)}</button>`, 'div', 'is-list'), 'is-hearings');
 }
 function letter(x) {
   const n = x.bill, mine = x.job && M.has(x.job), filed = !x.job, tone = filed ? 'done' : markOf(n);      // the testimony's own state, not the bill's
   const go = filed ? does('leaf', 'past', K.letterKey(n, x.past)) : mine ? does('job', x.job.id) : does('leaf', 'bill', n);
   const who = x.who === M.me() ? 'you' : esc(x.who || 'no lead');
-  return `<li><button type="button" class="is-ln is-let ${tone}" ${go}><i></i><span><span class="is-nm"><b>${whole(M.bill(n).name)}</b> <b class="nb">${esc(n)}</b></span><span class="is-sub">${filed ? `Filed to ${esc(x.to)}` : esc(x.state)}, ${who}</span></span></button></li>`;
+  return `<li><button type="button" class="is-ln is-let ${tone}" ${go}><i></i><span><span class="is-nm"><b>${whole(M.bill(n).name)}</b>, ${K.num(n, 1)}</span><span class="is-sub">${filed ? `Filed to ${esc(x.to)}` : esc(x.state)}, ${who}</span></span></button></li>`;
 }
 function testimony(i) {
   const l = i.letters, more = l.length - SHOWN, key = 'is-letters:' + i.slug, all = K.open.has(key);
