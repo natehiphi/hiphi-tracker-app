@@ -10,6 +10,7 @@ import { practiceDay, practicePerson } from './practice.js';
 import { saveStore } from './keep.js';
 // The order is CONTRACT.md's (R-451): the shared pieces, then each builder's files, then the ones that stay as they are, the search last.
 import './kit.js';
+import './awayui.js';      // before places.js: each needs the other, and it is places.js that has to run first of the two, which it does when this one asks for it
 import './places.js';
 import './page.js';
 import './data2.js';
@@ -68,6 +69,7 @@ import './setup_data.js';
 import './plan.js';
 import './theirs.js';
 import './starts.js';
+import './interim.js';
 import { mount } from './search.js';
 
 // The headings are fitted to their lines when they are drawn, so the letters' stylesheet (nextup2.html, data-letters) has to be in by then. It nearly always is; without an answer the page opens all the same.
