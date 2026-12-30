@@ -100,7 +100,9 @@ function acts(j, alone) {
   // The letter argues for a side we have left: it is opened first, and the step that sends it on is a quiet one.
   if (M.turned(j)) { const files = k.out === 'capitol', quiet = files ? `<button type="button" ${does('finish', j.id)}>${esc(k.second)}</button>` : `<button type="button" ${does('main', j.id)}>${esc(k.main)}</button>`;
     return `<div class="acts">${KIT.reread(j)}${files ? KIT.main(j).replace('btn main', 'btn second') : second}</div>${AWAY.nobodySay(j)}<div class="soft">${quiet}${l}</div>${shared}`; }
-  return `<div class="acts">${KIT.main(j)}${second}</div>${AWAY.nobodySay(j)}
+  // Opened from its bill's page by somebody who may approve it, while it is with a teammate: the dark button means yours, so here it is outlined (R-450, B12).
+  const main = KIT.main(j), theirs = /^(approve|second)$/.test(j.kind) && !M.has(j);
+  return `<div class="acts">${theirs ? main.replace('btn main', 'btn second') : main}${second}</div>${AWAY.nobodySay(j)}
     ${soft}`;
 }
 

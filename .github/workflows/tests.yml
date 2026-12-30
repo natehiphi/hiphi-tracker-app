@@ -201,6 +201,13 @@ jobs:
       - name: "Next Up: what the first practice week showed, and who may take over the admin's work (R-440)"
         if: ${{ !cancelled() && matrix.shard == 8 }}
         run: python3 tests/nextup_week1.py http://127.0.0.1:8833
+      # Three files in one step: each runs even when one before it fails, and the step is red if any was.
+      - name: "Next Up: the repairs of its design review, front page, search and Bills, a bill's panel and page (R-450)"
+        if: ${{ !cancelled() && matrix.shard == 7 }}
+        run: |
+          red=0
+          for f in tests/nextup_r450_*.py; do python3 "$f" http://127.0.0.1:8833 || red=1; done
+          exit $red
       - name: "staff8: alerts and help (R-432)"
         if: ${{ !cancelled() && matrix.shard == 5 }}
         run: python3 tests/staff8_alerts_help.py http://127.0.0.1:8833

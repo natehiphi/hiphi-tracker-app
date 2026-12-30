@@ -54,6 +54,8 @@ with sync_playwright() as p:
                 ok(l and not bad, f'B12 {size}: {who}, a teammate’s job has no dark button ({len(l)} bills)', bad)
             g = page('NH', '#bill/HB1523'); t = g.evaluate("() => [...document.querySelectorAll('#v-bill .bp-move .bp-do .btn')].map(e => [e.textContent.trim(), e.className])")
             ok([x[0] for x in t] == ['Approve', 'Read the testimony'] and all('second' in x[1] for x in t), f'B12 {size}: whoever may approve it still can, with two outlined buttons', t); shot(g, 'B12')
+            g.locator('#v-bill .bp-do .btn', has_text='Read the testimony').first.click(); g.wait_for_timeout(1200); t = g.evaluate("() => [...document.querySelectorAll('#v-next-up .open .acts .btn')].map(b => [b.innerText.trim(), b.className])")
+            ok([x[0] for x in t] == ['Approve', 'Ask for a change'] and all('second' in x[1] and 'main' not in x[1] for x in t), f'B12 {size}: the same on Next Up, opened with Read the testimony', t); shot(g, 'B12-next-up')
             g = page('KR', '#bill/HB1523'); ok(g.evaluate(DARK, '#v-bill .bp-move'), f'B12 {size}: your own job keeps its dark button')
 
         if want('B13'):

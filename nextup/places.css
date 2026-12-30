@@ -405,3 +405,5 @@ a.p-one-said{color:inherit;text-decoration:none}
   #leaf:has(.p-under-name) .leaf-head,#leaf:has(.p-under-name):has(.round[data-do=back]) .leaf-head{padding:14px 64px 14px 20px!important}#leaf:has(.p-under-name):has(.round[data-do=back]) .leaf-head{padding-left:64px!important}
   #leaf .p-under-name .leaf-top{position:static;margin:0 -8px}#leaf .p-under-name .leaf-page{padding:0 8px;font-size:15px}#leaf .p-under-name .leaf-sub{margin-top:0}
 }
+/* In a list the bill's number is plain wherever the list stands, as on Bills, Ahead and Week (R-450). On a card and in a title it stays bold. */
+:is(.p-row,.p-one-said,.p-job .p-name,.sn-row,.hd-watch) .num{font-weight:500;font-size:inherit}
