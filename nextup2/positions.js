@@ -132,5 +132,5 @@ K.publicLine = n => {
   return `<p class="bp-public">${still} ${may() ? `<button type="button" ${does('leaf', 'positions', n)}>Publish the change or send it back${line('next', 20)}</button>` : `The change waits for ${esc(deciders())}.`}</p>`;
 };
 APP.toPublish = () => may() ? toDo().length : 0;
-// The tracker's message that a position waits opens nextup2.html#public (04_publish_position.sql).
+// The tracker's message that a position waits opens nextup.html#public, and the same address works here (04_publish_position.sql).
 APP.under.push({ id: 'positions', at: 'public', on: () => can.positions, name: 'Positions to publish', may, say: () => { const n = APP.toPublish(); return n ? `${n} ${n === 1 ? 'waits' : 'wait'} for a yes` : 'None waits now'; }, words: 'positions position publish public side support oppose changed waiting approve yes' });

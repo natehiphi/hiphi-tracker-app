@@ -1,5 +1,5 @@
 // The practice weeks (R-440): what is known at a stop, and how the practice day goes on from one stop to the next. No drawing and no browser here, so
-// tests/nextup2_weeks_test.mjs can check it alone. `snap` is demo/snapshot.json, `wk` is demo/weeks.json (backend tools/build_weeks.js says how the hours are set).
+// tests/nextup_weeks_test.mjs can check it alone. `snap` is demo/snapshot.json, `wk` is demo/weeks.json (backend tools/build_weeks.js says how the hours are set).
 const HR = 36e5, iso = t => new Date(t).toISOString(), copy = x => JSON.parse(JSON.stringify(x));
 const SIDES = ['strongly_support', 'strongly_oppose', 'support', 'support_amend', 'oppose', 'neutral'];      // the job that makes the Google Docs makes none for a bill we only monitor
 export const SNAPSHOT_DAY = '2026-03-16T09:00:00-10:00';                     // what the kept practice day is marked with (staff6/data.js DEMO_ASOF)

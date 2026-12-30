@@ -1,5 +1,5 @@
 // The practice weeks (R-440): how the week went, opened from the week line at the last stop. A person comes here to see which testimony went in and which did not.
-// `tally` is a pure function (no browser, no Next Up), so tests/nextup2_weekend.py can check it on made-up rows. It works from the practice day (drafts, hearings)
+// `tally` is a pure function (no browser, no Next Up), so tests/nextup_weekend.py can check it on made-up rows. It works from the practice day (drafts, hearings)
 // and the two records weeks.js keeps in the tab: nu2weeks_lists (at each stop, whose list each testimony was on) and nu2weeks_did. It gives no score and names no fault.
 const HR = 36e5, ms = s => s ? Date.parse(s) : NaN;
 /** the Capitol's deadline for a hearing; 24 hours before it when none is posted */
