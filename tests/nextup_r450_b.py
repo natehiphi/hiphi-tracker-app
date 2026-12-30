@@ -32,6 +32,10 @@ def search(p):
             r = find(q); ok(any(x['id'] == want for x in r if x['type'] == 'bill'), f'{w}: "{q}" still finds {want}', r[:3])
         ok(not find('?') and not find('- /'), f'{w}: a sign alone finds nothing', len(find('?')))
         slow = pg.evaluate("async () => { const f = (await import('./nextup/find.js')).search; f('tax'); const t = performance.now(); ['chang', 'health', 'tobacco', 'ways', 'credit'].forEach(q => f(q)); return Math.round((performance.now() - t) / 5); }"); print(f'    {w}: {slow} ms a search')
+        # Bills that are not on our list are asked for word by word; a slash or an apostrophe between the words loses none of them (R-451).
+        far = lambda q: pg.evaluate("async q => { const o = (await import('./nextup/fetched.js')).searchPractice(q); return (await import('./nextup/find.js')).search(q, { outside: o }).filter(x => x.type === 'untracked').map(x => x.id); }", q)
+        a, c, d = far('health/care'), far('health care'), far("children's health"); ok(len(a) > 20 and a == c, f'{w}: "health/care" finds what "health care" finds', [len(a), len(c)]); ok('HB 1402' in d and d == far('children’s health'), f'{w}: "children\'s health" finds HB 1402', d)
+        r = typed('health/care'); ok(not any(x.startswith('Nothing') for x in r) and len(r) > 3, f'{w}: and on the screen', r[:3]); pg.keyboard.press('Escape'); pg.wait_for_timeout(200)
         r = find('lead hb 756'); ok(r and r[0]['type'] == 'do', f'{w}: "lead hb 756" is still something to do', r[:2])
         r = find('kevin'); ok(r and r[0]['type'] == 'person', f'{w}: a colleague named in full is first', r[:2])
         ok(not errs, f'{w}: no script error', errs[:3]); pg.context.close()

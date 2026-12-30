@@ -185,3 +185,13 @@
 .bp-side:empty{display:none}
 }
 @media (max-width:999px){#v-bill{.bp-pair,.bp-next{grid-template-columns:minmax(0,1fr);gap:var(--s6)}}}
+/* To ask a chair is the tallest card. In a low window it is wider, with its two buttons side by side, and on a phone it is set tighter, under one line that says where the bill is: its progress stays on the first screen (R-450, B13; R-451). */
+@media (min-width:1200px) and (max-height:840px){#v-bill{
+.bp-top:has(>.bp-move.ask){grid-template-columns:minmax(0,1fr) 456px}
+.bp-move.ask .bp-do:not(:has(>:only-child)){grid-template-columns:minmax(0,1.25fr) minmax(0,1fr)}.bp-move.ask .bp-do .btn{padding-left:16px;white-space:nowrap}
+.bp-top:has(>.bp-move.ask)+.pa-full{margin-top:var(--s5)}
+}}
+@media (max-width:999px){#v-bill{
+.bp-at:has(.pa-line){margin-top:var(--s2)}.bp-at .pa-line{font-size:var(--t2);line-height:22px;font-weight:650;color:var(--sea)}
+.bp-move.ask{padding:var(--s4);gap:var(--s2)}.bp-move.ask h2.d{font-size:var(--t4)}.bp-move.ask .bp-by .p-cal{width:55px;height:60px}
+}}

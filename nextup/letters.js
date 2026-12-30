@@ -14,6 +14,8 @@ const holder = x => x.job?.kind === 'assign' ? 'Nobody yet' : x.job && M.has(x.j
 // ---------- this year's testimony ----------
 const late = j => j.kind === 'late' || j.late;
 const lead = j => j.kind === 'check' ? 'heard' : late(j) ? 'until' : 'by';
+// In the list, a time that is the approver's says so, as on Next Up (R-450, B9).
+const whose = j => /^(approve|second)$/.test(j.kind) && !late(j) ? 'approve by' : lead(j);
 const stamp = r => M.when(r.job.kind === 'check' ? r.job.start : r.by);
 const VERB = { write: 'Finish', fix: 'Fix', file: 'File', late: 'File', position: 'Choose our side on', assign: 'Choose who leads' };
 // The one sentence at the top: what this person most needs to know. For everyone, the letter that is due first, whoever has it.
@@ -37,11 +39,11 @@ const name = n => `<span class="ln-nm"><b>${whole(M.bill(n).name)}</b>, ${K.num(
 // The letter the sentence names stands open as a field, in the colour of whose move it is, the way the first job does in Next Up.
 function openRow(r) {
   const j = r.job, mine = M.has(j), word = lead(j), when = w => nb(`${w} ${esc(stamp(r))}`), then = mine && j.kind !== 'check' ? K.after(j).replace(/Due in [^<]*(<br>)?/, '').replace(/<br>/g, '. ') : '';
-  return `<div class="lt-open ${M.toneOf(j)}"><div><p class="lt-open-nm"><button type="button" class="p-go" ${does('leaf', 'bill', r.bill)}>${whole(M.bill(r.bill).name)}, ${K.num(r.bill, 1)}</button></p><p>${mine ? `<b>${when(word.charAt(0).toUpperCase() + word.slice(1))}</b>` : `${j.kind === 'assign' ? `Nobody yet. ${esc(M.holder(j))}` : esc(r.who || 'No lead')} ${K.isDoing(j)}, <b>${when(word)}</b>`}${then ? `<br>${then}` : ''}</p></div>${mine ? `<button type="button" class="btn main" ${does('job', j.id)}>Open it in Next Up${line('next', 28)}</button>` : ''}</div>`;
+  return `<div class="lt-open ${M.toneOf(j)}"><div><p class="lt-open-nm"><button type="button" class="p-go" ${does('leaf', 'bill', r.bill)}>${whole(M.bill(r.bill).name)}, ${K.num(r.bill, 1)}</button></p><p>${mine ? `<b>${when(whose(j).charAt(0).toUpperCase() + whose(j).slice(1))}</b>` : `${j.kind === 'assign' ? `Nobody yet. ${esc(M.holder(j))}` : esc(r.who || 'No lead')} ${K.isDoing(j)}, <b>${when(word)}</b>`}${then ? `<br>${then}` : ''}</p></div>${mine ? `<button type="button" class="btn main" ${does('job', j.id)}>Open it in Next Up${line('next', 28)}</button>` : ''}</div>`;
 }
 function row(r) {
   const j = r.job, mine = M.has(j);
-  return `<button type="button" class="ln ${M.toneOf(j)}" ${mine ? does('job', j.id) : does('leaf', 'bill', r.bill)}><i></i><span class="lt-what">${name(r.bill)}${j.kind === 'position' ? ' <span class="lt-note">No position yet</span>' : ''}</span> <span class="lt-who">${holder(r)}</span> <span class="lt-when">${lead(j)} ${nb(esc(stamp(r)))}</span>${line('next', 22)}</button>`;
+  return `<button type="button" class="ln ${M.toneOf(j)}" ${mine ? does('job', j.id) : does('leaf', 'bill', r.bill)}><i></i><span class="lt-what">${name(r.bill)}${j.kind === 'position' ? ' <span class="lt-note">No position yet</span>' : ''}</span> <span class="lt-who">${holder(r)}</span> <span class="lt-when">${whose(j)} ${nb(esc(stamp(r)))}</span>${line('next', 22)}</button>`;
 }
 function filedRow(x) {
   return `<button type="button" class="ln done" ${does('leaf', 'past', K.letterKey(x.bill, x.past))}><i></i><span class="lt-what">${name(x.bill)}</span> <span class="lt-who">${x.who === M.me() ? 'You' : esc(x.who || '')}</span> <span class="lt-when"><b>${x.today ? 'today' : esc(x.at)}</b> <span>${esc(x.to)}</span></span>${line('next', 22)}</button>`;

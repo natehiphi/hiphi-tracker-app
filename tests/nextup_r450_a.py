@@ -58,10 +58,21 @@ def hour_left(p):
         t = Practice(p, 'PH', size); s = t.text('#v-next-up'); ok('closes in 30 minutes' in s and '30 minutes left' not in s, f'{w}: and never twice', s[:300]); t.done(f'PH {w}')
 
 @test
+def short_phone(p):
+    """B5 and B8 on a phone with little height: the two marks stay in sight, and so does the first button (R-451)"""
+    for size in ((390, 664), (360, 640), (320, 640), (320, 568), (375, 667)):
+        t = Practice(p, 'KR', size); n = f'{size[0]}x{size[1]}'; bar = t.pg.locator('nav').bounding_box()['y']
+        for sel, say in (('.nx-mine', 'SB 3025: 1 hour left'), ('.nx-hot:not(.nx-mine)', 'Patti: SB 3234, 30 minutes left')):
+            e = t.pg.locator(f'#v-next-up .nx-count {sel}'); b = e.is_visible() and e.bounding_box(); ok(b and b['y'] + b['height'] < 160 and b['x'] >= 0 and t.text(f'#v-next-up .nx-count {sel}') == say, f'{n}: "{say}" at the top', b)
+        ok(t.text('#v-next-up .nx-count').startswith('10'), f'{n}: with the count'); b = t.pg.locator('#v-next-up .open .acts>.btn').first.bounding_box(); ok(b['y'] + b['height'] <= bar, f'{n}: the first button over the menu', [b, bar])
+        ok(t.pg.locator('#v-next-up .nx-since .sn-one').is_visible() and t.pg.locator('#v-next-up .nx-msg').first.is_visible(), f'{n}: the message and what is new are still on the page'); t.shot(f'short-{n}'); t.done(n)
+
+@test
 def nobody_goes(p):
     """B7: nobody is going to today's hearing: said on the job's card, with "I'm going"; the quiet list keeps its name"""
     for size in BOTH:
         w = size[0]; t = Practice(p, 'KR', size); s = t.text('#v-next-up .open'); ok('Nobody is going yet' in s and 'I’m going' in s, f'{w}: said on the card, with the button', s[-200:]); ok(t.text('#v-next-up .foot button.nx-other') == 'Other possible action items', f'{w}: the quiet list keeps its name')
+        if w > 999: r = t.js("const e = document.querySelector('#v-next-up .open .words'); return [e.clientHeight, e.scrollHeight]"); ok(r[1] - r[0] <= 6, f'{w}: and the whole of a short testimony is still in sight', r)
         t.pg.locator('#v-next-up .open .sheet').evaluate("e => e.scrollIntoView({ block: 'end' })"); t.shot(f'nobody-{w}')
         g = t.pg.locator('#v-next-up .open [data-do=nx-going]')
         if g.count():
@@ -76,17 +87,23 @@ def names_the_bill(p):
     for who in ('KR', 'JN'):
         t = Practice(p, who, PHONE); s = t.text('#v-next-up .nx-hot:not(.nx-mine)'); ok(s == 'Patti: SB 3234, 30 minutes left', f'{who} 390: the line at the top', s); b = t.pg.locator('#v-next-up .nx-hot:not(.nx-mine)').bounding_box(); ok(b['x'] >= 0 and b['x'] + b['width'] <= 390, f'{who} 390: whole', b); t.done(f'{who} 390')
         for size in (LAPTOP, (1280, 720), (1100, 700)): t = Practice(p, who, size); s = t.text('#v-next-up .nx-urgent'); ok(s.count('SB 3234') == 1 and '30 minutes left' in s and 'Patti' in s, f'{who} {size[0]}: the card in the margin', s); t.shot(f'alert-{who}-{size[0]}'); t.done(f'{who} {size[0]}')
+    for size in BOTH: t = Practice(p, 'JN', size); s = t.text('#v-next-up .nx-more-late'); ok('Kris, HB 1562, and Kevin, SB 3076, are behind too' in s, f'JN {size[0]}: the others who are behind, each with the bill', s); t.done(f'JN others {size[0]}')
 
 @test
 def whose_time(p):
     """B9: what waits for approval says whose time it is, and "2 waiting" opens those two"""
     t = Practice(p, 'KV'); s = t.text('#v-next-up .others'); ok('approve by 11:00 AM today' in s and 'You file by 3:00 PM today' in s, 'KV 1440: each says who has until when', s); t.shot('waits-KV'); t.done('KV 1440')
     for size in BOTH:
-        w = size[0]; t = Practice(p, 'KR', size); s = t.text('#v-next-up .others'); ok('then you file the first by 1:00 PM tomorrow' in s, f'KR {w}: whose time, on one line', s)
+        w = size[0]; t = Practice(p, 'KR', size); s = t.text('#v-next-up .others'); ok('the first by 10:00 AM tomorrow. You file the first by 1:00 PM tomorrow' in s, f'KR {w}: whose time, on one line: the approver’s and yours', s)
+        ok(t.js("const e = document.querySelector('#v-next-up .others'), r = document.createRange(); r.selectNodeContents(e.querySelector('.cover')); const a = r.getBoundingClientRect(), b = e.getBoundingClientRect(); return a.top >= b.top && a.bottom <= b.bottom"), f'KR {w}: and the words fit in the field')
         for who, bills in (('KR', ('HB 1591', 'HB 1875')), ('KV', ('HB 1523', 'HB 1573'))):
             t = t if who == 'KR' else Practice(p, who, size); t.press('#v-next-up .others .cover', 1100); t.shot(f'two-{who}-{w}')
             seen = t.js("return [...document.querySelectorAll('#v-bills .lt-state .ln')].filter(e => { const r = e.getBoundingClientRect(), v = document.querySelector('#v-bills .bl').getBoundingClientRect(); return r.top >= v.top - 1 && r.bottom <= Math.min(v.bottom, innerHeight); }).map(e => e.dataset.b || e.dataset.a)")
-            ok(tuple(seen[:2]) == bills, f'{who} {w}: "2 waiting" opens those two, first on the page', seen[:5]); t.done(f'{who} {w}')
+            ok(tuple(seen[:2]) == bills, f'{who} {w}: "2 waiting" opens those two, first on the page', seen[:5])
+            if who == 'KV': ok('approve by 11:00 AM today' in t.text('#v-bills'), f'KV {w}: and the list says approve by')
+            t.done(f'{who} {w}')
+    t = Practice(p, 'KV', PHONE); s = t.text('#v-next-up .others'); ok('the first by 11:00 AM today. You file the first by 3:00 PM today' in s, 'KV 390: the approver’s 11:00 AM is there on the phone', s); t.done('KV 390')
+    for size in ((1280, 720), (1100, 700)): t = Practice(p, 'KR', size); r = t.js("const a = document.querySelector('#v-next-up .others .cover').getBoundingClientRect(), b = document.querySelector('#v-next-up .others').getBoundingClientRect(); return [a.top, a.bottom, b.top, b.bottom, innerHeight]"); ok(r[0] >= r[2] and r[1] <= r[3] <= r[4], f'KR {size[0]}: the field holds its words', r); t.done(f'KR field {size[0]}')
 
 @test
 def small_words(p):
@@ -94,6 +111,9 @@ def small_words(p):
     for size in BOTH:
         w = size[0]; t = Practice(p, 'KR', size); t.go('next-up', 'dd5'); s = t.text('#v-next-up .nx-row[data-k="job:dd2"]'); ok('Late' in s and '1:10 PM' in s, f'{w}: a late row says Late', s); s = t.text('#v-next-up .nx-row[data-k="job:dd1"]'); ok('Late' not in s, f'{w}: one that is not late does not', s); t.shot(f'late-{w}')
         t.press('nav>[href="#week"]'); s = t.text('#v-week [data-do=job][data-a=dd2]'); ok('Late' in s, f'{w}: its card in Week too', s); t.shot(f'late-week-{w}'); t.done(f'late {w}')
+        for who, bill in (('KV', 'SB 3076'), ('PH', 'SB 3234')):
+            t = Practice(p, who, size); s = t.text('#v-next-up .open'); ok(bill in s and 'Late. It was meant to be sent on by' in s and s.count('Late') == 1, f'{w}: {who}, the open job that missed our own time says Late, once', s[:300]); ok(t.text('#v-next-up .open .nx-note strong').startswith('Late. '), f'{w}: {who}, in bold'); t.shot(f'late-open-{who}-{w}')
+            t.press('nav>[href="#week"]'); s = t.text(f'#v-week [data-do=job][data-bills="{bill}"]'); ok('Late.' in s, f'{w}: {who}, and its card in Week', s); t.done(f'late {who} {w}')
         t = Practice(p, 'JN', size); s = t.text(); ok('Approve by 11:00 AM today' in s and 'Read it by' not in s, f'{w}: Approve by', s[:300]); t.pg.evaluate("window.__nextup.APP.leaf('bill', 'HB 1523')"); t.pg.wait_for_timeout(700); s = t.text('#leaf'); ok('read it by' not in s.lower(), f'{w}: nor in the bill’s panel', s[:400]); t.done(f'approve by {w}')
 
 with sync_playwright() as p:

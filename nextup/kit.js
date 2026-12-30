@@ -139,7 +139,11 @@ const noForm = (n, row) => `<div class="choose nx-none"><label for="nx-why"><b>W
 const nudged = who => { const h = nudgedBy(who); return h ? `${who} was sent a message` : 'Your message is on the bill'; };
 /** practice only: the same page as somebody else, in the same practice week and on the same shared record */
 const asWho = p => { const rec = new URLSearchParams(location.search).get('shared'); return `?${rec ? `shared=${encodeURIComponent(rec)}` : 'demo=1'}&amp;as=${encodeURIComponent(M.personOf(p)?.initials || p)}#next-up`; };
+/** "Late" is said of what the page Team says it of: past the Capitol's deadline, or a time of ours that was missed. In one place, so that the open job, its folded card and its card in Week agree (R-451) */
+const isLate = j => j.kind === 'late' || !!j.late || (!!j.behind && j.missed != null && !M.asking(j));
+/** the dark button means yours: a job of a teammate that you may do too has the same buttons, outlined (R-450, B12) */
+const quiet = (j, html) => M.has(j) ? html : html.replaceAll('btn main', 'btn second');
 /** for a page with the button to file it and no words beside it */
 const sinceLine = j => changedSince(j) ? sinceSays(j) : '';
-export const KIT = { sinceLine, passed, okBy, asWho, signs, noT, mayNone, noForm, withIt, reread, nudged, also, few, docs, web, CAPITOL, num, shown, positions, main, sent, esc, nb, clock, line, disc, tick, tickOn, out, does, named, band, letter, people, person, jobsOf };
+export const KIT = { isLate, quiet, sinceLine, passed, okBy, asWho, signs, noT, mayNone, noForm, withIt, reread, nudged, also, few, docs, web, CAPITOL, num, shown, positions, main, sent, esc, nb, clock, line, disc, tick, tickOn, out, does, named, band, letter, people, person, jobsOf };
 export default KIT;

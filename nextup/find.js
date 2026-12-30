@@ -1,7 +1,7 @@
 // The search engine behind the one box, "Find or do anything" (R-438). It draws nothing: search(q) answers with a list of
 // { type, id, title, ... } and search.js decides how each one looks. An action comes with run(), which the caller puts through APP.change.
 import * as M from './m.js';
-import { yearSay } from './fetched.js';
+import { yearSay, wordsIn } from './fetched.js';
 import * as A from './act.js';
 import { APP } from './app.js';
 
@@ -41,7 +41,7 @@ const letterRow = x => ({ type: 'letter', id: x.bill, key: x.key, title: `${x.ye
 /** search(q, { outside }): every answer to what was typed. outside: rows of bills that are not on our list, when they have arrived. */
 export function search(q, opt = {}) {
   const s = plain(q); if (!s) return [];
-  const words = s.split(/\s+/).filter(w => !/^(the|a|an|for|of|to|is|in|bill|bills|on|with|and|my|from)$/.test(w) && /[\p{L}\p{N}]/u.test(w)); if (!words.length) return [];
+  const small = /^(the|a|an|for|of|to|is|in|bill|bills|on|with|and|my|from)$/, words = s.split(/[\s/]+/).filter(w => !small.test(w) && /[\p{L}\p{N}]/u.test(w)); if (!words.length) return [];
   const has = t => words.every(w => starts(t, w)), hit = text => has(plain(text)), out = [], me = M.me(), bills = M.bills();
   // What is due, and what is on in a room or on a day: asked the way people ask it.
   const on = { today: 0, tomorrow: 1 }[(s.match(/\b(today|tomorrow)\b/) || [])[1]], off = /cancel|\bcalled? off\b/.test(s), isDue = /\b(due|deadlines?|do)\b/.test(s) && (on != null || /\b(week|next|now)\b/.test(s)), room = (s.match(/\broom\s*(\d+)/) || s.match(/^(\d{3})$/) || [])[1];
@@ -84,7 +84,9 @@ export function search(q, opt = {}) {
     mine.slice(0, 20).forEach(x => out.push(letterRow(x)));
   }
   // Bills that are not on our list.
-  const seen = new Set(); (opt.outside || []).forEach(r => { const n = M.spaced(r.bill_number); if (M.bill(n) || seen.has(n) || !hit(`${r.bill_number} ${r.title || ''} ${r.description || ''}`)) return; seen.add(n); out.push({ type: 'untracked', id: n, title: M.titled(r), sub: n, about: r.description || '', year: yearSay(r) }); });
+  // They were asked for word by word as fetched.js cuts them, so they are looked at with the same words: "health/care" is two, "children's" is "children" (R-451).
+  const asked = wordsIn(q).map(plain).filter(w => !small.test(w)), fits = text => { const t = plain(text); return asked.every(w => starts(t, w)); };
+  const seen = new Set(); (opt.outside || []).forEach(r => { const n = M.spaced(r.bill_number); if (M.bill(n) || seen.has(n) || !fits(`${r.bill_number} ${r.title || ''} ${r.description || ''}`)) return; seen.add(n); out.push({ type: 'untracked', id: n, title: M.titled(r), sub: n, about: r.description || '', year: yearSay(r) }); });
   // A whole subject: its bills, by issue.
   M.subjects().forEach(c => { if (hit(`${c.name} bills subject`) && words.some(w => starts(plain(c.name), w))) out.unshift({ type: 'subject', id: c.key, title: c.name, sub: `${c.n} alive` }); });
   // Legislators by name, island or town; then the notes about them by any of their words. Everybody at once is a page, not an answer.

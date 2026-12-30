@@ -12,7 +12,7 @@ import * as W from './words.js';
 import { PAGE as P } from './page.js';
 import { road, voteSay } from './road.js';
 import { can } from './can.js';
-import { pathFull } from './path.js';
+import { pathFull, pathLine } from './path.js';
 import { soon } from './soon.js';
 
 const { esc, does, line, nb } = K;
@@ -214,10 +214,11 @@ APP.views.bill = { draw(el) {
   if (can.leads === false || !M.DEMO) F.billTalks(b);
   const w = M.whose(n), j = w.job, live = b.stage !== 'stopped', free = !b.leads.length && live && b.position !== 'm';
   const siding = K.open.has('pos:' + n) || (b.position == null && live && !(w.tone === 'yours' && j.kind === 'position')), inField = free && w.tone === 'capitol' && b.stage !== 'law', picking = !inField && (K.open.has('lead:' + n) || (free && !siding));
+  // To ask a chair is the tallest card of all: on a phone the bill's progress stands over it in one line, and spelled out under it (R-450, B13).
   // On the phone what to do stands straight under the name; the rest about the bill comes after it.
   const all = head(n, b, { side: siding, lead: picking, free: inField }), cutAt = all.indexOf('</div>') + 6, top = all.slice(0, cutAt), rest = all.slice(cutAt);
-  const tracked = was === 'new:' + n; was = n;
-  P.draw(el, P.back('Bills') + P.link() + (live ? tell(n) : ''), `<div class="pg-two bp-top"><div class="bp-head">${top}${APP.phone.matches ? `</div>${withWord(move(n, b), ourWord(n, b))}${pathFull(n)}<div class="bp-head">` : ''}${rest}${siding || picking ? `<div class="bp-pick">${K.choices(n, siding, picking)}</div>` : ''}${K.publicLine?.(n) || ''}<p class="bp-about">${b.about ? esc(b.about) + ' ' : ''}${text(b.raw)}</p></div>${APP.phone.matches ? '' : withWord(move(n, b), ourWord(n, b))}</div>
+  const card = withWord(move(n, b), ourWord(n, b)), tracked = was === 'new:' + n; was = n;
+  P.draw(el, P.back('Bills') + P.link() + (live ? tell(n) : ''), `<div class="pg-two bp-top"><div class="bp-head">${top}${APP.phone.matches ? `${/^<section class="bp-move \w+ ask"/.test(card) ? `<div class="bp-at">${pathLine(n)}</div>` : ''}</div>${card}${pathFull(n)}<div class="bp-head">` : ''}${rest}${siding || picking ? `<div class="bp-pick">${K.choices(n, siding, picking)}</div>` : ''}${K.publicLine?.(n) || ''}<p class="bp-about">${b.about ? esc(b.about) + ' ' : ''}${text(b.raw)}</p></div>${APP.phone.matches ? '' : card}</div>
     ${APP.phone.matches ? '' : pathFull(n)}${soon.order ? inOrder(n, b) : `${roadOf(n, b)}<div class="pg-two bp-low"><div class="bp-main">${live ? K.sayIt(n, '<h2 class="pg-h">Talking points</h2>') : ''}${votes(n, b)}${foot(n, b)}</div><aside class="bp-side">${side(n, b)}</aside></div>`}`);
   K.foldTitle(el, n);
   // Opened from a link: the keyboard starts in the page, so it scrolls at once.

@@ -15,7 +15,7 @@
 .sn-tight .sn-one{display:block;font-weight:600}
 .sn-read :is(h2,b,.sn-one,.sn-all){color:var(--quiet);font-weight:500}
 @media (max-width:999px){
-  #v-next-up .nx-since{order:0;padding:0 20px 6px}
+  #v-next-up .nx-since{order:0;padding:0 20px 6px}#v-next-up .nx-newslow .nx-since{order:2;padding-top:10px}
   .sn{margin:0;font-size:var(--t2)}
   .sn :is(h2,ul,.sn-all){display:none}
   .sn .sn-one{display:flex;flex-wrap:wrap;align-content:center;column-gap:.3em;min-height:44px}

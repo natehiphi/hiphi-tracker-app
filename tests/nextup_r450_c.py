@@ -58,7 +58,20 @@ with sync_playwright() as p:
             ok([x[0] for x in t] == ['Approve', 'Ask for a change'] and all('second' in x[1] and 'main' not in x[1] for x in t), f'B12 {size}: the same on Next Up, opened with Read the testimony', t); shot(g, 'B12-next-up')
             g = page('KR', '#bill/HB1523'); ok(g.evaluate(DARK, '#v-bill .bp-move'), f'B12 {size}: your own job keeps its dark button')
 
+            for who, at, say in (('KR', '#legislator/135', 'Rick will ask'), ('KR', '#legislator/130', 'Kevin will ask'), ('PT', '#issue/let-counties-regulate-tobacco', 'Kevin will ask')):
+                g = page(who, at); t = g.evaluate("() => [...document.querySelectorAll('.pn-ask.mate, .is-job.mate')].filter(e => e.getClientRects().length).map(e => [e.innerText.replace(/\\s+/g, ' '), [...e.querySelectorAll('.btn')].map(b => [b.innerText.trim(), getComputedStyle(b).backgroundColor === 'rgb(43, 19, 33)'])])"); shot(g, 'B12-' + at[1:].replace('/', '-'))
+                ok(t and any(say in x[0] for x in t) and all(len(x[1]) == 2 and not any(b[1] for b in x[1]) for x in t), f'B12 {size}: {who} {at}, a teammate’s ask has its two buttons, outlined', t)
+            g = page('KR', '#legislator/130'); ok(g.evaluate(DARK, '#v-legislator .pn-ask.far'), f'B12 {size}: your own ask there keeps its dark button')
+
         if want('B13'):
+            for who, n in (('KR', 'HB1518'), ('KR', 'HB2360'), ('KR', 'HB1732'), ('KV', 'HB1563')):
+                if size == 'phone':
+                    g = page(who, '#bill/' + n); y = g.evaluate(BOX, '#v-bill .bp-at .pa-line'); bar = g.evaluate(BOX, 'nav')[0]; b = g.evaluate(BOX, '#v-bill .bp-move .bp-do .btn'); shot(g, 'B13-line-' + n)
+                    ok(y and y[1] <= bar and 'committees' in g.evaluate(FLAT, '#v-bill .bp-at'), f'B13 phone: {n}, where the bill is stands on the first screen, over the card', (y, bar)); ok(b[1] <= bar, f'B13 phone: {n}, and the first button too', (b, bar))
+                else:
+                    for lw, lh in ((1440, 780), (1366, 768)):
+                        g = page(who, '#bill/' + n); g.set_viewport_size({'width': lw, 'height': lh}); g.wait_for_timeout(400); y = g.evaluate(BOX, '#v-bill .pa-full'); ok(y[1] <= lh, f'B13 {lw}x{lh}: {n}, the whole line is on the first screen', y)
+                        x = g.evaluate("() => [...document.querySelectorAll('#v-bill .bp-move .btn')].filter(e => e.scrollWidth > e.clientWidth + 1 || e.scrollHeight > e.clientHeight + 1).map(e => e.innerText)"); ok(not x, f'B13 {lw}x{lh}: {n}, the words fit in its buttons', x); shot(g, f'B13-{lw}-{n}')
             for who, n, was in (('KV', 'HB1563', 703 if size == 'laptop' else 622), ('KR', 'HB2360', 721 if size == 'laptop' else 622), ('KR', 'HB1732', 558 if size == 'laptop' else 522)):
                 g = page(who, '#bill/' + n); card, way = g.evaluate(BOX, '#v-bill .bp-move'), g.evaluate(BOX, '#v-bill .pa-full'); shot(g, 'B13-' + n)
                 less = 80 if size == 'laptop' else 30; ok(card[2] <= was - less, f'B13 {size}: {n}, the card is at least {less}px shorter than it was ({was})', card)
