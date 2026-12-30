@@ -19,18 +19,19 @@ APP.verbs['u-menu'] = (id, b, el) => { const was = document.querySelector('.u-li
 export const form = (id, f) => { forms.set(id, f); return `<form data-form="${esc(id)}">${f.ask.map(a => `<label>${esc(a.label)}<input name="${a.key}" value="${esc(a.value || '')}"></label>`).join('')}<button type="submit" class="btn main small">${esc(f.send)}</button></form>`; };
 document.addEventListener('submit', async ev => { const f = forms.get(ev.target.dataset.form); if (!f) return; ev.preventDefault(); const v = Object.fromEntries(new FormData(ev.target)), e = await APP.change(() => f.save(v), { stay: true }); if (e) f.then?.(e); });
 export const empty = (say, label, press) => `<div class="u-empty"><p>${esc(say)}</p>${label ? `<button type="button" class="btn main small" ${does(...press)}>${esc(label)}</button>` : ''}</div>`;
-export const bar = (say, l, done) => { let b = document.querySelector('.u-bar'); if (say == null) return b?.remove(); if (!b) { b = document.createElement('div'); b.className = 'u-bar'; document.body.append(b); } b.innerHTML = `<b>${esc(say)}</b>${l.map(x => `<button type="button" ${does(...x.press)}>${esc(x.say)}</button>`).join('')}<button type="button" ${does(...done)}>Done</button>`; };
+export const bar = (say, l, done) => { let b = document.querySelector('#u-bar'); if (say == null) return b?.remove(); if (!b) { b = document.createElement('div'); b.id = 'u-bar'; document.body.append(b); } b.innerHTML = `<b>${esc(say)}</b>${l.map(x => `<button type="button" ${does(...x.press)}>${esc(x.say)}</button>`).join('')}<button type="button" ${does(...done)}>Done</button>`; };
 export const many = async (say, l, fn) => { const es = []; for (const x of l) { const e = await fn(x); if (e) es.push(e); } return { on: 'many:' + l.join(), say, back: async () => { for (const e of es.reverse()) await e.back(); } }; };
 """
-KEYS = r"""const l = []; export const key = (k, words, fn, o) => l.push({ k, words, fn, on: o?.on }); export const keys = () => l;
-document.addEventListener('keydown', ev => { if (/^(INPUT|TEXTAREA|SELECT)$/.test(ev.target.tagName) || ev.metaKey || ev.ctrlKey || ev.altKey) return; const k = ev.key === ' ' ? 'Space' : ev.key.length === 1 ? ev.key.toUpperCase() : ev.key, x = l.find(y => y.k === k && (!y.on || y.on())); if (x) x.fn(ev); });
+KEYS = r"""const l = []; export const key = (k, words, fn, o) => l.push({ k, words, fn: fn || (() => false), on: o?.on, always: o?.always }); export const keys = () => l;
+document.addEventListener('keydown', ev => { if (/^(INPUT|TEXTAREA|SELECT)$/.test(ev.target.tagName) || ev.metaKey || ev.ctrlKey || ev.altKey || ev.defaultPrevented) return; if (/^(Enter| )$/.test(ev.key) && ev.target.closest('button, a')) return; const x = l.find(y => !y.always && y.k === ev.key && (!y.on || y.on())); if (x) x.fn(ev); });
 """
 DATA = r"""import { store, saveStore } from './keep.js'; let n = 0; const all = () => ((store.two ||= {})['lists2'] ||= []);
-export const lists = id => all().filter(l => l.list === id), saveList = async (id, name, q) => { const x = { id: `l${Date.now()}${n++}`, list: id, name, q }; all().push(x); saveStore(); return { on: 'lists', say: `Saved: ${name}`, back: async () => { all().splice(all().indexOf(x), 1); } }; };
+export const lists = id => JSON.parse(JSON.stringify(all().filter(l => l.list === id))),      // copies, as the real one gives
+   saveList = async (id, name, q) => { const x = { id: `l${Date.now()}${n++}`, list: id, name, q }; all().push(x); saveStore(); return { on: 'lists', say: `Saved: ${name}`, back: async () => { all().splice(all().indexOf(x), 1); } }; };
 export const dropList = async k => { const i = all().findIndex(l => l.id === k), x = all()[i]; all().splice(i, 1); saveStore(); return { on: 'lists', say: `Removed: ${x.name}`, back: async () => { all().splice(i, 0, x); } }; };
 """
 CSS = """<style>.li-tops,.u-tops{display:flex;gap:20px}.li-tops button{height:44px;font-weight:650;color:var(--quiet);white-space:nowrap}.li-tops [aria-current]{color:var(--ink);box-shadow:inset 0 -3px var(--ink)}.u-lines button{display:flex;justify-content:space-between;width:100%;min-height:44px;align-items:center;padding:0 12px;font-weight:650}.u-lines em{font-style:normal;color:var(--quiet);font-weight:500}
-.u-bar{position:fixed;z-index:30;left:48px;right:48px;bottom:24px;background:var(--ink);color:#fff;border-radius:18px;padding:10px 12px 10px 22px;display:flex;flex-wrap:wrap;gap:6px;align-items:center}.u-bar b{margin-right:14px}.u-bar button{height:44px;padding:0 14px;font-weight:650;border-radius:12px;background:rgb(255 255 255/.13)}.u-bar button:last-child{margin-left:auto;background:none}@media(max-width:999px){.u-bar{left:8px;right:8px;bottom:90px}.li-tops{gap:18px}}</style>"""
+#u-bar{position:fixed;z-index:30;left:48px;right:48px;bottom:24px;background:var(--ink);color:#fff;border-radius:18px;padding:10px 12px 10px 22px;display:flex;flex-wrap:wrap;gap:6px;align-items:center}#u-bar b{margin-right:14px}#u-bar button{height:44px;padding:0 14px;font-weight:650;border-radius:12px;background:rgb(255 255 255/.13)}#u-bar button:last-child{margin-left:auto;background:none}@media(max-width:999px){#u-bar{left:8px;right:8px;bottom:90px}.li-tops{gap:18px}}</style>"""
 real = lambda f: (ROOT / 'nextup2' / f).exists() and re.search(r'export\s+(const|function|\{\s*\w)', (ROOT / 'nextup2' / f).read_text())
 FRAME = bool(real('ui.js') and 'APP.page' in (ROOT / 'nextup2/app.js').read_text())
 def app(s):
@@ -47,6 +48,8 @@ def serve(ctx):
     js = lambda t: lambda r: r.fulfill(status=200, content_type='text/javascript', body=t)
     if not FRAME:
         ctx.route('**/nextup2/ui.js', js(UI)); ctx.route('**/nextup2/keys.js', js(KEYS)); ctx.route('**/nextup2/data2.js', js(DATA)); ctx.route('**/nextup2/app.js', js(app((ROOT / 'nextup2/app.js').read_text())))
+    k = (ROOT / 'nextup2/links.js'); k = k.read_text() if k.exists() else ''
+    if FRAME and 'bills-new' not in k: ctx.route('**/nextup2/links.js', js(k.replace("'bills/new',", "'bills/new', 'bills-new',", 1)))
     m = (ROOT / 'nextup2/main.js').read_text()
     if 'bills-new.js' not in m: ctx.route('**/nextup2/main.js', js(m.replace("import { mount }", "import './bills-new.js';\nimport { mount }", 1)))
     h = (ROOT / 'nextup2.html').read_text(); more = ''.join(f'<link rel="stylesheet" href="nextup2/{c}.css">' for c in ('list', 'filter') if f'nextup2/{c}.css' not in h) + ('' if FRAME else CSS)
@@ -141,13 +144,13 @@ def beside_and_back(p):
 
 @test
 def picking(p):
-    t = Page(p, at='#bills-new?who=all&hearing=need'); k = t.keys(); row = lambda i: t.pg.locator(f'.li-r[data-key="{k[i]}"]'); picked = lambda: t.js("async () => (await import('/nextup2/list.js')).picked('bills-new')"); bar = lambda: t.js("() => (document.querySelector('.u-bar, [data-bar]') || {}).textContent || ''")
+    t = Page(p, at='#bills-new?who=all&hearing=need'); k = t.keys(); row = lambda i: t.pg.locator(f'.li-r[data-key="{k[i]}"]'); picked = lambda: t.js("async () => (await import('/nextup2/list.js')).picked('bills-new')"); bar = lambda: t.js("() => { const b = document.querySelector('#u-bar'); return b && !b.hidden ? b.textContent : ''; }")
     ok(row(1).locator('.li-box').evaluate('e => getComputedStyle(e).opacity') == '0', 'no boxes until one points at a row'); row(1).hover(); t.wait(100); ok(row(1).locator('.li-box').evaluate('e => getComputedStyle(e).opacity') == '1', 'the row under the pointer shows its box')
     row(1).locator('.li-box').click(); t.wait(); ok(picked() == [k[1]] and bar().startswith('1 picked'), 'one is picked, the bar says so', bar()); row(4).locator('.li-box').click(modifiers=['Shift']); t.wait(); ok(picked() == k[1:5] and '4 picked' in bar(), 'with Shift, the ones in between too', picked()); t.shot('picking')
     row(7).locator('.li-go').click(); t.wait(); ok(picked() == k[1:5] + [k[7]] and 'open' not in t.q(), 'while picking a press on a row picks it', picked()); t.chip('Have a hearing').click(); t.wait(); ok('5 not in this list' in bar(), 'a filter keeps what was picked and says so', bar()); t.chip('Need one').click(); t.wait()
     t.pg.get_by_text('Pick all 49').click(); t.wait(); ok(len(picked()) == 49 and 'Pick all' not in bar(), 'Pick all takes the whole list, not only what is in sight', bar()); t.pg.keyboard.press('Escape'); t.wait(); ok(not picked() and not bar(), 'Esc lets go')
     t.pg.locator('.li-do .btn', has_text='More').click(); t.pg.get_by_text('Pick several').click(); t.wait(); ok(row(20).locator('.li-box').evaluate('e => getComputedStyle(e).opacity') == '1' and 'you want' in bar(), 'More, Pick several: every row shows its box', bar())
-    f = t.js("ks => ks.filter(n => { const M = window.__nextup.M, b = M.bill(n); return !M.isLead(b) && !M.follows(b); }).slice(0, 3)", k); [t.pg.locator(f'.li-r[data-key="{x}"] .li-box').click() for x in f]; t.wait(); t.pg.locator('.u-bar button, [data-bar] button', has_text='Follow').first.click(); t.wait(500); fol = lambda: t.js("l => l.filter(n => window.__nextup.M.follows(window.__nextup.M.bill(n)))", f)
+    f = t.js("ks => ks.filter(n => { const M = window.__nextup.M, b = M.bill(n); return !M.isLead(b) && !M.follows(b); }).slice(0, 3)", k); [t.pg.locator(f'.li-r[data-key="{x}"] .li-box').click() for x in f]; t.wait(); t.pg.locator('#u-bar button', has_text='Follow').first.click(); t.wait(500); fol = lambda: t.js("l => l.filter(n => window.__nextup.M.follows(window.__nextup.M.bill(n)))", f)
     ok(fol() == f, 'one press does it for all three', fol()); t.pg.locator('#undo [data-do=undo]').click(); t.wait(600); ok(fol() == [], 'one Undo takes all three back', fol()); t.go('#week'); ok(not bar() and not picked(), 'on another page the picks are gone, and the bar'); t.done('picking')
 
 @test

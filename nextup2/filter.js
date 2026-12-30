@@ -98,7 +98,7 @@ Object.assign(APP.verbs, {
   'fi-all': key => { whole.add(key); again(LIST.now()); },
   'fi-set': (key, value) => { const id = LIST.now(), q = LIST.q(id); go(id, pressed(LIST.def(id), q, key, value)); },
   'fi-save': id => { naming = id; open.delete(id); again(id); document.querySelector('.fi-form input')?.focus(); },
-  'fi-load': k => { const id = LIST.now(), l = lists(id).find(x => String(x.id) === String(k)); if (l) go(id, isList(id, LIST.q(id)) === l ? { who: LIST.q(id).who } : still(LIST.def(id), l.q)); },      // a second press goes back to the usual list
+  'fi-load': k => { const id = LIST.now(), l = lists(id).find(x => String(x.id) === String(k)); if (l) go(id, isList(id, LIST.q(id))?.id === l.id ? { who: LIST.q(id).who } : still(LIST.def(id), l.q)); },      // a second press goes back to the usual list
   'fi-drop': async k => { const id = LIST.now(); await APP.change(() => D.dropList(k), { stay: true }); again(id); },
 });
 APP.saves?.('fi-drop');

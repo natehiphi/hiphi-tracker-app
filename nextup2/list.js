@@ -79,9 +79,9 @@ const whoOf = (id, d, q) => { if (!d.whose) return ''; const l = [...Object.keys
 const buttons = (id, q) => { const on = sides.get(id) === 'filter' && !phone(); return `<div class="li-do">${def(id).filters.length ? `<button type="button" class="btn second small li-filter" ${does('fi-open', id)} aria-expanded="${on}">Filter</button>` : ''}${U.menu(`li-more:${id}`, 'More', () => lines(id), { small: true })}</div>`; };
 function chips(id, d, q) {
   const quick = d.chips.map((c, i) => { const ks = Object.keys(c.q), on = ks.every(k => q[k] === c.q[k]); return { i, c, ks, on }; }), off = new Set(quick.filter(x => x.on).flatMap(x => x.ks)), mine = F.isList(id, q);
-  const more = mine ? [] : F.chosen(id, q).filter(x => !off.has(x.key)), any = quick.some(x => x.on) || more.length || mine, saved = F.lists(id).filter(l => l === mine || !phone()).slice(0, 3);
+  const more = mine ? [] : F.chosen(id, q).filter(x => !off.has(x.key)), any = quick.some(x => x.on) || more.length || mine, saved = F.lists(id).filter(l => l.id === mine?.id || !phone()).slice(0, 3);
   const one = x => `<button type="button" class="li-chip" ${does('li-chip', x.i)} aria-pressed="${x.on}">${esc(x.c.say)} <em>${len(id, { ...without(d, plainQ(q), x.ks), ...x.c.q })}</em>${x.on ? icon : ''}</button>`;
-  const l = [...quick.filter(x => !phone() || !any || x.on).map(one), ...saved.map(l => `<button type="button" class="li-chip" ${does('fi-load', l.id)} aria-pressed="${l === mine}">${esc(l.name)}${l === mine ? icon : ''}</button>`),
+  const l = [...quick.filter(x => !phone() || !any || x.on).map(one), ...saved.map(l => `<button type="button" class="li-chip" ${does('fi-load', l.id)} aria-pressed="${l.id === mine?.id}">${esc(l.name)}${l.id === mine?.id ? icon : ''}</button>`),
     ...more.map((x, i) => `<button type="button" class="li-chip${i ? '' : ' li-gap'}" ${does('fi-set', x.key, x.value)} aria-pressed="true" aria-label="${esc(`${x.name}: ${x.say}. Take it off`)}">${esc(x.say)}${icon}</button>`), any && !mine && (more.length + off.size > 1) ? `<button type="button" class="li-clear" ${does('li-clear')}>Clear</button>` : ''].filter(Boolean);
   return `<div class="li-chips">${l.join('')}</div>`;
 }
@@ -157,11 +157,11 @@ export const where = (id, k) => { const l = road(id, k); return l ? { n: l.index
 // ---------- picking several ----------
 export const picked = id => { const p = picks.get(id); return !p ? [] : rows(id, current(id)).map(def(id).key).filter(k => p.has(k)).concat([...p].filter(k => !rows(id, current(id)).some(r => def(id).key(r) === k))); };
 const bar = id => { const p = picks.get(id), d = def(id); if (!p?.size && !picking.has(id)) return U.bar(null); const all = rows(id, current(id)).map(d.key), away = [...(p || [])].filter(k => !all.includes(k)).length, n = p?.size || 0;
-  U.bar(!n ? `Press the ${noun(id, 2)} you want` : `${n} picked${away ? `, ${away} not in this list` : ''}`, [...(n ? d.pick : []), ...(all.some(k => !p?.has(k)) ? [{ say: `Pick all ${all.length}`, press: ['li-all'], end: true }] : [])], ['li-done']); };
+  U.bar(!n ? `Press the ${noun(id, 2)} you want` : `${n} picked${away ? `, ${away} not in this list` : ''}`, [...(n ? d.pick : []), ...(all.some(k => !p?.has(k)) ? [{ say: `Pick all ${all.length}`, press: ['li-all'], all: true }] : [])], ['li-done']); };
 const pick = (id, ks, on) => { const p = picks.get(id) || new Set(); ks.forEach(k => on ? p.add(k) : p.delete(k)); picks.set(id, p); mark(id); bar(id); };
 const done = id => { picks.delete(id); picking.delete(id); from = null; if (boxes.get(id)?.isConnected) mark(id); U.bar(null); };
 // Another page: what was picked is let go, and its bar goes with it.
-const watch = (el, id) => new MutationObserver(() => { if (el.hidden && (picks.get(id)?.size || picking.has(id))) done(id); }).observe(el, { attributes: true, attributeFilter: ['hidden'] });
+const watch = (el, id, s = el.closest('.view') || el) => new MutationObserver(() => { if (s.hidden && (picks.get(id)?.size || picking.has(id))) done(id); }).observe(s, { attributes: true, attributeFilter: ['hidden'] });
 // On a phone: press and hold. The finger that held must not open the row when it lifts.
 function hold(b, id) {
   let t = 0, at = null, swallow = false; const stop = () => { clearTimeout(t); at = null; };
@@ -204,10 +204,12 @@ Object.assign(APP.verbs, {
 // ---------- the keyboard ----------
 const free = () => now() && !APP.leafOpen, at = () => document.activeElement?.closest?.('.li-r')?.dataset.key || current(now()).open || null, onRow = () => free() && !!at() && !document.activeElement?.closest?.('button:not(.li-box),input,.li-side');
 const move = by => ev => { ev?.preventDefault?.(); const id = now(), k = at(), l = walk.keys, i = k == null ? (by > 0 ? 0 : -1) : l.indexOf(k) + by, n = l[i]; if (n == null) return; if (current(id).open) show(id, n); focus(id, n); };
-key('J', 'The next one in a list', move(1), { on: free }); key('K', 'The one before', move(-1), { on: free });
-key('Space', 'Open it beside the list, or close it', ev => { ev?.preventDefault?.(); const id = now(), k = at(); if (phone() || !def(id).beside) return; current(id).open === k ? side(id, '') : show(id, k); focus(id, k); }, { on: onRow });
+key('j', 'The next one in a list', move(1), { on: free }); key('k', 'The one before', move(-1), { on: free });
+// keys.js leaves Space alone on a link, since there it presses. A row is a link that Space does not press, so the list hears it itself and only has it listed for Help.
+key('Space', 'Open it beside the list, or close it', null, { always: true });
+document.addEventListener('keydown', ev => { if (ev.key !== ' ' || ev.defaultPrevented || ev.metaKey || ev.ctrlKey || ev.altKey || /^(INPUT|TEXTAREA|SELECT)$/.test(ev.target.tagName) || APP.menuOpen?.() || !onRow() || document.activeElement.closest('.li-box')) return; const id = now(), k = at(); if (phone() || !def(id).beside) return; ev.preventDefault(); current(id).open === k ? side(id, '') : show(id, k); focus(id, k); });
 key('Enter', 'Open its page', () => { if (!document.activeElement?.closest?.('a')) to(now(), at()); }, { on: onRow });      // on the row itself the link does it
-key('X', 'Pick it, to do one thing with several', () => { const id = now(); if (def(id).pick) APP.verbs['li-pick'](at()); }, { on: onRow });
+key('x', 'Pick it, to do one thing with several', () => { const id = now(); if (def(id).pick) APP.verbs['li-pick'](at()); }, { on: onRow });
 document.addEventListener('keydown', ev => { const id = now(); if (ev.key !== 'Escape' || ev.defaultPrevented || !id || APP.leafOpen || /^(INPUT|TEXTAREA)$/.test(ev.target.tagName) && ev.target.value) return; if (picks.get(id)?.size || picking.has(id)) { ev.preventDefault(); done(id); } else if (sides.get(id) || current(id).open && !phone()) { ev.preventDefault(); const k = current(id).open; side(id, ''); if (k) focus(id, k); } });
 
 /** the element that scrolls, for the page's own scroller() */

@@ -1,5 +1,7 @@
 /* One list for everything there are many of (list.js, R-451). Laptop: a table, and beside it the filter or the row that is open. Phone: two lines a row. */
-.view:has(>.li){grid-template-columns:minmax(0,1fr);padding:0;column-gap:0}
+.view:has(>.li),.u-pg:has(>.li){display:grid;grid-template:minmax(0,1fr)/minmax(0,1fr);padding:0;column-gap:0;overflow:hidden}
+.view[hidden]{display:none}
+.u-pg>.li{max-width:none}
 .li{display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr);min-height:0;min-width:0}
 .li.sided{grid-template-columns:minmax(0,1fr) clamp(372px,32.2vw,464px)}
 .li-main{overflow:hidden auto;padding:0 var(--s7) var(--s7);min-width:0;scroll-padding:52px 0 96px}
@@ -9,7 +11,7 @@
 
 /* whose, the title, the chips */
 .li-row{display:flex;align-items:center;justify-content:space-between;gap:var(--s4)}
-.li-head h1.d{font-size:38px;line-height:1.08;margin:var(--s4) 0 var(--s3);text-wrap:pretty}
+.li .li-head h1.d{font-size:38px;line-height:1.08;margin:var(--s4) 0 var(--s3);text-wrap:pretty}
 .li-tops{min-width:0}
 .li-who{display:flex;gap:20px;margin-left:auto}
 .li-who button{height:44px;font-weight:650;color:var(--quiet);white-space:nowrap}
@@ -40,8 +42,8 @@
 .li-h button:hover,.li-h [aria-sort] button{color:var(--ink)}
 .li-up{width:9px;height:9px;border:solid currentColor;border-width:2.2px 0 0 2.2px;rotate:45deg;margin-top:4px}
 .li-down{rotate:225deg;margin-top:-5px}
-.li-g h2{font-size:18px;font-weight:700;line-height:24px;padding:var(--s5) 0 var(--s2)}
-.li-g:first-child h2,.li-h+.li-g h2{padding-top:var(--s4)}
+.li .li-g h2{margin:0;font-size:18px;font-weight:700;line-height:24px;padding:var(--s5) 0 var(--s2)}
+.li .li-g:first-child h2,.li .li-h+.li-g h2{padding-top:var(--s4)}
 .li-g em{color:var(--quiet)}
 .li-r{position:relative;min-height:44px}
 .li:not(.phone) .li-r>*{min-width:0;padding-right:var(--s3)}
@@ -68,15 +70,15 @@
 /* beside the list */
 .li-side{background:var(--field);border-radius:36px 0 0 0;overflow-y:auto;padding:var(--s5) var(--s7) var(--s7) var(--s6);min-width:0}
 .li-sidetop{display:flex;align-items:center;gap:18px;min-height:44px;margin-bottom:var(--s3)}
-.li-sidetop h2{font-size:28px;margin:0}.li-sidetop h2:focus{outline:none}
+.li .li .li-sidetop h2{font-size:28px;margin:0}.li-sidetop h2:focus{outline:none}
 .li-sidetop>:first-child{margin-right:auto}
 .li-sidetop button{height:44px;font-weight:650}
 .li-page{margin-top:var(--s5)}
 .li-in{line-height:1.4}
 .li-in>*+*{margin-top:var(--s3)}
-.li-in h2{font-size:28px;line-height:1.08;margin:0;letter-spacing:-.015em}
-.li-in dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:0 var(--s4)}
-.li-in dt{color:var(--quiet)}.li-in dt,.li-in dd{margin:0;padding:9px 0;border-top:1px solid var(--line)}.li-in dd{font-weight:650;text-align:right}
+.li .li-in h2{font-size:28px;line-height:1.08;margin:0;letter-spacing:-.015em}
+.li-in dl{display:grid;grid-template-columns:auto minmax(0,1fr)}
+.li-in dt{color:var(--quiet)}.li-in dt,.li-in dd{margin:0;padding:9px 0;border-top:1px solid var(--line)}.li-in dd{font-weight:650;text-align:right;padding-left:var(--s4)}
 .li-set+.li-set{margin-top:var(--s5)}
 .li-set h3{font-size:16px;font-weight:650;color:var(--quiet);margin-bottom:var(--s1)}
 
@@ -85,11 +87,11 @@
 /* the phone */
 @media (max-width:999px){
   .li-main{padding:0 16px var(--s7);overflow-x:hidden}
-  .li-head h1.d{font-size:27px;margin:var(--s3) 0 var(--s3)}
+  .li .li-head h1.d{font-size:27px;margin:var(--s3) 0 var(--s3)}
   .li-row{gap:var(--s2)}.li-who{margin-left:0;gap:16px}.li-do{gap:var(--s2);align-self:center}
   .li-chips{gap:var(--s2);margin-bottom:var(--s3)}.li-chip{padding:0 13px 0 11px}.li-gap{margin-left:0}
   .li-t{margin:0 -16px}
-  .li-g h2{padding:var(--s4) 16px var(--s1)}
+  .li .li-g h2{padding:var(--s4) 16px var(--s1)}
   .li-r{display:flex;border-top:1px solid var(--line);padding:0 16px}
   .li-g+.li-r{border-top:0}
   .li-go{flex:1;white-space:normal;line-height:21px;padding:10px 0 11px;min-width:0;-webkit-touch-callout:none;user-select:none;-webkit-user-select:none}
