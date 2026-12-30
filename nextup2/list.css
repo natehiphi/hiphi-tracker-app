@@ -70,7 +70,7 @@
 /* beside the list */
 .li-side{background:var(--field);border-radius:36px 0 0 0;overflow-y:auto;padding:var(--s5) var(--s7) var(--s7) var(--s6);min-width:0}
 .li-sidetop{display:flex;align-items:center;gap:18px;min-height:44px;margin-bottom:var(--s3)}
-.li .li .li-sidetop h2{font-size:28px;margin:0}.li-sidetop h2:focus{outline:none}
+.li .li-sidetop h2{font-size:28px;margin:0 auto 0 0}.li-sidetop h2:focus{outline:none}
 .li-sidetop>:first-child{margin-right:auto}
 .li-sidetop button{height:44px;font-weight:650}
 .li-page{margin-top:var(--s5)}
