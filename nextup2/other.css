@@ -1,0 +1,6 @@
+/* "Other possible action items": the quiet list. Its rows are the panel's one-line rows, with a second line under the name; no colour of its own. */
+.ot-group+.ot-group{margin-top:var(--s6)}.ot-group .p-h{margin-top:0}
+.ot-group ul{list-style:none;padding:0}
+.p-one-said.ot-row{grid-template-columns:minmax(0,1fr) 24px;text-align:left}
+.p-one-said.ot-row>span.ot-what:first-child{display:grid;gap:var(--s1);color:inherit;white-space:normal;text-wrap:pretty;font-size:var(--t2)}
+.ot-none{font-size:var(--t3)}

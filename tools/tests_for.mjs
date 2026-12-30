@@ -38,6 +38,12 @@ const APPS = [
   { app: 'nextup', own: f => f.startsWith('nextup/') || /^(nextup(-weeks)?\.html|demo\/weeks\.json)$/.test(f), prefix: 'nextup_', smoke: 'nextup_smoke.py', layout: null,
     shared: ['nextup/app.js', 'nextup/main.js', 'nextup/m.js', 'nextup/build.js', 'nextup/act.js', 'nextup/kit.js', 'nextup/can.js', 'nextup/keep.js', 'nextup/practice.js',
       'nextup/style.css', 'nextup/more.css', 'nextup.html'] },
+  // Next Up 2 (R-451): made from Next Up, with files and tests of its own, so its shared files are the same ones.
+  { app: 'nextup2', own: f => f.startsWith('nextup2/') || f === 'nextup2.html', prefix: 'nextup2_', smoke: 'nextup2_smoke.py', layout: null,
+    shared: ['nextup2/app.js', 'nextup2/main.js', 'nextup2/m.js', 'nextup2/build.js', 'nextup2/act.js', 'nextup2/kit.js', 'nextup2/can.js', 'nextup2/keep.js', 'nextup2/practice.js',
+      'nextup2/style.css', 'nextup2/more.css', 'nextup2.html'] },
+  // The fresh design (R-451), to compare with the two. A file of it that no test is named after gets the smoke test too.
+  { app: 'fresh', own: f => f.startsWith('fresh/') || f === 'fresh.html', prefix: 'fresh_', smoke: 'fresh_smoke.py', layout: null, shared: ['fresh.html'] },
   // act.html, one bill and one action (R-360): its own small app in one/, with its own test.
   { app: 'act', own: f => f === 'act.html' || f.startsWith('one/'), prefix: 'act_', smoke: 'act_screens.py', layout: null, shared: [] },
   { app: 'public', own: f => f.startsWith('pub/') || /^(track|track-a|public|embed|404)\.html$/.test(f) || f === 'stops.js' || f === 'demo/snapshot.json',
@@ -46,7 +52,7 @@ const APPS = [
       'pub/demo.js', 'pub/start.js', 'track.html', 'stops.js', 'demo/snapshot.json'] },
 ];
 const FROZEN = /^(staff3|staff4)[_/.]/;
-const testApp = t => t.startsWith('nextup_') ? 'nextup' : t.startsWith('act_') ? 'act' : t.startsWith('staff6_') ? 'staff6' : t.startsWith('staff5_') ? 'staff5' : FROZEN.test(t) ? null
+const testApp = t => t.startsWith('nextup2_') ? 'nextup2' : t.startsWith('fresh_') ? 'fresh' : t.startsWith('nextup_') ? 'nextup' : t.startsWith('act_') ? 'act' : t.startsWith('staff6_') ? 'staff6' : t.startsWith('staff5_') ? 'staff5' : FROZEN.test(t) ? null
   : t.startsWith('staff_') ? 'staff v2' : 'public';
 
 const sh = (cmd, args) => { try { return execFileSync(cmd, args, { cwd: ROOT, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }); } catch { return ''; } };
@@ -57,10 +63,10 @@ function changedFiles() {
   return [...new Set(committed.split('\n').filter(Boolean).concat(open))];
 }
 
-// The command Tests runs for a test (its arguments), or the plain one for tests Tests does not run.
+// The command Tests (or Tests of Next Up 2) runs for a test (its arguments), or the plain one for tests neither runs.
 const ciRun = {};
-try {
-  for (const m of fs.readFileSync(path.join(ROOT, '.github/workflows/tests.yml'), 'utf8').matchAll(/run: ((?:\w+=\w+ )?python3 tests\/([\w]+\.py)[^\n]*)/g))
+for (const yml of ['tests.yml', 'tests-nextup2.yml']) try {
+  for (const m of fs.readFileSync(path.join(ROOT, '.github/workflows', yml), 'utf8').matchAll(/run: ((?:\w+=\w+ )?python3 tests\/([\w]+\.py)[^\n]*)/g))
     ciRun[m[2]] ??= m[1].trim();
 } catch {}
 const cmdFor = t => ciRun[t] || `python3 tests/${t}`;

@@ -352,8 +352,9 @@ def library():
     return LIB
 
 
-def install(target, data=None, me_email='nate@example.test', snapshot_path=None):
-    """target: a Playwright Page or BrowserContext (sync API). Call before the first goto. Returns a Recorder."""
+def install(target, data=None, me_email='nate@example.test', snapshot_path=None, gate=False):
+    """target: a Playwright Page or BrowserContext (sync API). Call before the first goto. Returns a Recorder.
+    Next Up 2 opens for Nate only while he tries it out (nextup2/gate.js, R-451). Its tests play the whole team, so they get an open gate; gate=True leaves the real one standing (nextup2_gate.py)."""
     rec = Recorder()
     fake = Fake(rec, data if data is not None else build_data(snapshot_path), me_email)
     # Broadest first: Playwright tries the most recently added route first, so the project route below wins for its host.
@@ -364,6 +365,7 @@ def install(target, data=None, me_email='nate@example.test', snapshot_path=None)
     target.route(re.compile('^' + re.escape(CDN)), lambda r: r.fulfill(headers={'content-type': 'application/javascript; charset=utf-8', 'access-control-allow-origin': '*'}, body=lib[r.request.url]) if r.request.url in lib else r.fallback())
     target.route(re.compile(r'^https?://[^/]*supabase\.(co|in)(/|$)'), block)
     target.route(re.compile(r'^https://' + PROJECT + r'\.supabase\.co(/|$)'), fake.handle)
+    if not gate: target.route('**/nextup2/gate.js*', lambda r: r.fulfill(content_type='text/javascript', body='export const mayOpen = async () => true;'))
     key = f'sb-{PROJECT}-auth-token'
     # A sign-out removes the key; the tab then remembers it (sessionStorage survives the reload) so the sign-in page can show.
     target.add_init_script(f"try{{ const K='{key}', rm=Storage.prototype.removeItem; Storage.prototype.removeItem=function(k){{ if(k===K) sessionStorage.setItem('fake_supa_signed_out','1'); return rm.call(this,k); }};"
