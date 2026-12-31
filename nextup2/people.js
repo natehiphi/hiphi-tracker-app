@@ -245,6 +245,6 @@ APP.page('team', { of: 'people', top: 'Team', name: () => 'Team', draw: el => {
 
 // ---------- the words on top, on a phone ----------
 // Five words do not fit there, and shorter ones would not say what they open. So the row is pushed sideways like the one of Bills, with the open word in sight. Find, in the bar below, stays the way back.
-const FIVE = ['legislators', 'committees', 'team', 'coalitions', 'supporters'], on5 = () => APP.phone.matches && FIVE.includes(APP.at?.v) && !APP.at.a, backName = APP.backName, draw = APP.draw;
+const FIVE = ['legislators', 'committees', 'team', 'coalitions', 'supporters'], on5 = () => APP.phone.matches && FIVE.includes(APP.at?.v) && !APP.at.a, backName = APP.backName;
 APP.backName = () => on5() ? '' : backName();
-APP.draw = (...a) => { const x = draw(...a); if (on5()) { const n = $('.view:not([hidden]) .u-tops'), w = n && $('[aria-current]', n); if (w) n.scrollLeft = w.offsetLeft - n.offsetLeft - (n.clientWidth - w.offsetWidth) / 2; } return x; };
+APP.onDraw.push(() => { if (!on5()) return; const n = $('.view:not([hidden]) .u-tops') || $('#tops .u-tops'), w = n && $('[aria-current]', n); if (w) n.scrollLeft = w.offsetLeft - n.offsetLeft - (n.clientWidth - w.offsetWidth) / 2; });

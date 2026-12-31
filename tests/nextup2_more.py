@@ -43,7 +43,7 @@ def menu(p):
         ok(not pg.locator('#more, #more-menu, header [data-a=team]').count(), f'{tag}: no More and no Team in the menu'); ok(not small(t, 'header>nav>*'), f'{tag}: a thumb’s height', small(t, 'header>nav>*'))
         for v in ('legislators', 'committees'):
             if phone: pg.click('header>nav>[data-of=find]'); pg.wait_for_timeout(400); pg.click(f'#v-find [data-a={v}]')
-            else: pg.click('header>nav>[data-of=people]'); pg.wait_for_timeout(400); pg.click(f'#tops a[href="#{v}"]')
+            else: pg.click('header>nav>[data-of=people]'); pg.wait_for_timeout(400); pg.click(f'.u-tops a[href="#{v}"]:visible')
             pg.wait_for_timeout(600); ok(pg.evaluate('location.hash') == f'#{v}' and pg.locator(f'#v-{v}').is_visible() and pg.evaluate(CURRENT) == [PEOPLE(w)], f'{tag}: {v} opens, {PEOPLE(w)} is marked', [pg.evaluate('location.hash'), pg.evaluate(CURRENT)])
             t.shot(f'{v}-{w}'); ok(not pg.evaluate(OLD), f'{tag}: {v}, no way to the older app', pg.evaluate(OLD))
         go(t, '#next-up'); pg.click('#me'); pg.wait_for_timeout(600); items = pg.eval_on_selector_all('#leaf .p-line b', 'l => l.map(a => a.textContent)'); ok(items == ['Messages', 'Alerts', 'Help and keys', 'Started and sent', 'Setup'], f'{tag}: under the name, what is for them', items); t.shot(f'name-{w}'); ok(not small(t, '#leaf .p-line'), f'{tag}: a thumb’s height there too', small(t, '#leaf .p-line'))
@@ -65,7 +65,7 @@ def sign_in(p):
 @test
 def addresses(p):
     t = Page(p, march=True); pg = t.pg; l = pg.evaluate("() => { const M = window.__nextup.M, x = M.legs()[0]; return [x.id, M.slug(x.name.replace(/^\\S+ /, '')), x.name]; }")
-    for h, v, said in [('#legislators', 'legislators', 'Senate'), ('#/legislators', 'legislators', 'Senate'), ('#/lawmakers', 'legislators', 'Senate'), ('#committees', 'committees', 'committees'), ('#/committees', 'committees', 'committees'), (f'#legislator/{l[1]}', 'legislator', l[2]), (f'#legislator/{l[0]}', 'legislator', l[2]), (f'#/legislator/{l[0]}', 'legislator', l[2])]:
+    for h, v, said in [('#legislators', 'legislators', 'legislators'), ('#/legislators', 'legislators', 'legislators'), ('#/lawmakers', 'legislators', 'legislators'), ('#committees', 'committees', 'committees'), ('#/committees', 'committees', 'committees'), (f'#legislator/{l[1]}', 'legislator', l[2]), (f'#legislator/{l[0]}', 'legislator', l[2]), (f'#/legislator/{l[0]}', 'legislator', l[2])]:
         go(t, '#next-up'); go(t, h); s = t.text('.view:not([hidden])'); ok(pg.evaluate('window.__nextup.APP.view') == v and said.lower() in s.lower() and pg.evaluate(CURRENT) == ['People'], f'address {h} opens {v}', [pg.evaluate('window.__nextup.APP.view'), s[:120]])
     t.done('addresses')
 
@@ -74,13 +74,13 @@ def committees_yours_first(p):
     def setup(rec): quiet(rec); b = fresh(rec); b.update(stage='first_decking'); lead(rec, b, rec.me['id']); return b
     for w, h in ((1440, 900), (390, 844)):
         t = Page(p, w, h, setup=setup, march=True, at='#committees'); pg = t.pg
-        r = pg.evaluate("() => { const M = window.__nextup.M, mine = M.bills().filter(b => b.stage === 'second' && (M.isLead(b) || M.follows(b))); const want = M.committees().filter(c => c.members.length && mine.some(b => b.at.includes(c.code))).map(c => c.full); const g = [...document.querySelectorAll('#v-committees .lg-group')].map(x => [x.querySelector('h2').textContent, [...x.querySelectorAll('h3')].map(h => h.textContent.trim())]); return [want, g]; }")
-        own = pg.evaluate("""() => { const M = window.__nextup.M, mine = b => M.isLead(b) || M.follows(b); return [...document.querySelectorAll('#v-committees .lg-group:first-of-type .lg-com')].map(s => { const c = s.querySelector('.lg-cname').dataset.b, h = M.hearings().filter(h => h.by.includes(c) && h.bills.some(n => M.bill(n) && mine(M.bill(n)))).sort((a, b) => a.at - b.at)[0], t = s.querySelector('.lg-hear').innerText; return [c, h ? M.when(h.at) : 'No hearing', t]; }); }""")
-        ok(all(w in t for _, w, t in own), f'committees {w}: beside your bills, the hearing is one of yours', own)
-        want, g = r; ok(want and g and g[0][0] == 'With your bills' and sorted(g[0][1]) == sorted(want) and g[1][0] == 'Other committees' and not set(g[1][1]) & set(want), f'committees {w}: yours first, under their own heading', r)
-        pg.locator('#v-committees .lg-cname').first.click(); pg.wait_for_timeout(600); ok('Members' in t.text('#leaf') and pg.evaluate(CURRENT) == [PEOPLE(w)], f'committees {w}: the panel opens'); pg.click('#leaf [data-do=close]'); pg.wait_for_timeout(400)
-        pg.locator('#v-committees [data-do=lgcom]').first.click(); pg.wait_for_timeout(300); ok(pg.locator('#v-committees .lg-who li').count() > 2, f'committees {w}: its members unfold')
-        go(t, '#legislators'); c = pg.eval_on_selector_all('#v-legislators [data-do=lgby]', 'l => [...new Set(l.map(b => b.textContent))]'); ok(c == ['By name', 'By island'], f'committees {w}: Legislators keeps two ways', c); t.done(f'committees {w}')
+        # Since R-451 the committees are a list: yours by itself first, the hearing beside each is one with a bill of yours, and a press goes on to the committee's page.
+        rows = "() => [...document.querySelectorAll('#v-committees .li-r')].map(r => [r.dataset.key, r.innerText])"; pg.wait_for_function("document.querySelector('#v-committees .li-r')")
+        want = pg.evaluate("() => { const M = window.__nextup.M, mine = M.bills().filter(b => b.stage === 'second' && (M.isLead(b) || M.follows(b))); return M.committees().filter(c => c.members.length && mine.some(b => b.at.includes(c.code))).map(c => c.code); }"); got = pg.evaluate(rows); ok(want and sorted(k for k, _ in got) == sorted(want), f'committees {w}: opens on yours', [want, got])
+        own = pg.evaluate("""ks => { const M = window.__nextup.M, mine = b => M.isLead(b) || M.follows(b); return ks.map(c => { const h = M.hearings().filter(h => h.by.includes(c) && h.bills.some(n => M.bill(n) && mine(M.bill(n)))).sort((a, b) => a.at - b.at)[0]; return [c, h ? M.when(h.at) : '']; }); }""", [k for k, _ in got]); ok(all(x in dict(map(tuple, got))[c].replace('\u00a0', ' ') for c, x in own), f'committees {w}: beside your bills, the hearing is one of yours', [own, got])
+        go(t, '#committees?who=all'); pg.wait_for_function("document.querySelectorAll('#v-committees .li-g').length > 1"); g = pg.eval_on_selector_all('#v-committees .li-g h2', "l => l.map(h => h.firstChild.textContent.trim())"); all_ = [k for k, _ in pg.evaluate(rows)]; ok(g[0] == 'With your bills' and sorted(all_[:len(want)]) == sorted(want) and len(all_) > len(want), f'committees {w}: among all of them yours first, under their own heading', [g, all_])
+        go(t, f'#committee/{want[0]}'); s = t.text('#v-committee'); ok('members' in s and 'Our bills there' in s and pg.evaluate(CURRENT) == [PEOPLE(w)], f'committees {w}: its page opens', s[:200]); ok(pg.locator('#v-committee .people-members li').count() > 2, f'committees {w}: with its members')
+        go(t, '#legislators?who=all&group=island'); pg.wait_for_function("document.querySelectorAll('#v-legislators .li-g').length > 1"); c = pg.eval_on_selector_all('#v-legislators .li-g h2', "l => l.map(h => h.firstChild.textContent.trim())"); ok('Oʻahu' in c and 'Kauaʻi' in c, f'committees {w}: Legislators can be read by island too', c); t.done(f'committees {w}')
 
 @test
 def no_old_app(p):
