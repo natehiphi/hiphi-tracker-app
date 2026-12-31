@@ -76,6 +76,9 @@ def bills_page(p):
     t.click('#v-bills .u-tops a:has-text("Testimony")'); t.wait(400); ok(t.js("() => location.hash") == '#bills/testimony' and t.pg.locator('#v-bills-testimony h1').count() == 1, 'Testimony, beside Bills', t.js('() => location.hash'))
     t.click('#v-bills-testimony .pick button:has-text("Everyone")'); t.wait(300); ok(t.q() == {'who': 'all'} and t.pg.locator('#v-bills-testimony .pick [aria-pressed=true]').inner_text() == 'Everyone', 'everyone’s is in the address', t.q())
     t.js('() => history.back()'); t.wait(600); ok(t.js("() => location.hash.startsWith('#bills')") and t.pg.locator('#v-bills').is_visible(), 'Back: the list again', t.js('() => location.hash'))
+    # On a laptop a press opens the bill beside the list, a second one its page; Back is the list with the bill still beside it
+    k = t.keys()[2]; row = f'#v-bills .li-r[data-key="{k}"] .li-go'; t.click(row); ok(t.q().get('open') == k and t.pg.locator('#v-bills .li-beside').is_visible(), 'a press: beside the list', t.q()); t.click(row); t.wait(500); ok(t.js('() => location.hash') == '#bill/' + k.replace(' ', ''), 'pressed again: its page', t.js('() => location.hash'))
+    t.js('() => history.back()'); t.wait(600); ok(t.js("() => location.hash.startsWith('#bills')") and t.q().get('open') == k, 'Back: the list, with that bill beside it', t.js('() => location.hash')); t.click('#v-bills .li-beside [data-do=li-side], #v-bills [data-do=li-side]')
     # A link with Cmd or Ctrl is the browser's: a new tab, and this one stays
     at = t.js('() => location.hash')
     with t.c.expect_page(timeout=8000) as w: t.pg.locator('#v-bills .u-tops a', has_text='Issues').click(modifiers=['ControlOrMeta'])

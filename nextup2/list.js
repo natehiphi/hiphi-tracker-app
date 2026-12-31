@@ -186,8 +186,8 @@ const lines = id => { const d = def(id), q = current(id), c = d.cols.find(x => x
 // ---------- what a press does ----------
 const run = p => p && APP.verbs[p[0]]?.(p[1], p[2]), to = (id, k) => { const d = def(id), r = base(d).find(x => d.key(x) === k); if (r) run(d.open(r)); }, show = (id, k) => { sides.delete(id); change(id, { ...current(id), open: k }); }, focus = (id, k) => { const e = reach(boxes.get(id), k); if (e) { e.querySelector('.li-go').focus({ preventScroll: true }); e.scrollIntoView({ block: 'nearest' }); } };
 Object.assign(APP.verbs, {
-  // A press opens the row beside the list on a laptop; on a phone, and with Enter, its page. While several are picked it picks.
-  'li-row': (k, _, el, ev) => { const id = now(), d = def(id); if (boxes.get(id).classList.contains('picking')) return APP.verbs['li-pick'](k, null, el, ev); !phone() && d.beside && ev?.detail !== 0 ? show(id, k) : to(id, k); },
+  // A press opens the row beside the list on a laptop; on a phone, with Enter, and pressed again, its page. While several are picked it picks.
+  'li-row': (k, _, el, ev) => { const id = now(), d = def(id); if (boxes.get(id).classList.contains('picking')) return APP.verbs['li-pick'](k, null, el, ev); !phone() && d.beside && ev?.detail !== 0 && current(id).open !== k ? show(id, k) : to(id, k); },
   'li-open': k => to(now(), k), 'li-next': by => { const id = now(), k = step1(id, current(id).open, +by); if (k != null) { show(id, k); reach(boxes.get(id), k)?.scrollIntoView({ block: 'nearest' }); } },
   'li-side': what => side(now(), what), 'li-look': id => phone() ? APP.leaf('list', id) : side(id, 'look'),
   'li-who': w => { const id = now(); change(id, { ...plainQ(current(id)), who: w }); }, 'li-clear': () => { const id = now(); change(id, F.bare(def(id), current(id))); F.again(id); },
