@@ -27,9 +27,11 @@ export function did(text) {
   if (/^(Enrolled|Transmitted) to (the )?Governor/i.test(t)) return { kind: 'governor' };
   if (/^(Became )?Act \d+/i.test(t)) return { kind: 'law' };
   if (/vetoed/i.test(t) && !/override|notice of intent/i.test(t)) return { kind: 'veto' };
+  // "Re-Referred to HHS, WAM.": other committees have it now. Only a second referral is news; the first one is how every bill begins.
+  const again = t.match(/^\s*[Rr]e-?\s?[Rr]eferred to\s+(?:the [Cc]ommittee\(s\) on\s+)?([A-Z]{2,4}(?:\s*[,/]\s*[A-Z]{2,4}\b)*)/); if (again) { const way = again[1].split(',').map(x => codesOf(x.trim())).filter(l => l.length); return way.length ? { kind: 'referred', codes: way[0], way } : null; }
   return null;
 }
-const PAGE = { floor: 'Passed', through: 'Passed', hold: 'On hold', governor: 'Passed', law: 'It is law', veto: 'Vetoed' };
+const PAGE = { floor: 'Passed', through: 'Passed', hold: 'On hold', governor: 'Passed', law: 'It is law', veto: 'Vetoed', referred: 'Sent to other committees' };
 
 /** what happened from one day up to another, both counted from today: { list, state }. have: the Capitol's lines when the page holds them already, { rows, failed }, so nothing is asked for. state: '' when it is all there, 'wait' while the Capitol's lines are on their way, 'fail' when they could not be read */
 export function happened(cares, from, to, have) {
@@ -41,10 +43,10 @@ export function happened(cares, from, to, have) {
   (got || []).forEach(e => {
     const b = M.state().byId.get(e.bill_id), x = b && cares(b.number) && did(e.title); if (!x) return; const n = b.number, t = toT(e.occurred_at);
     if (!x.codes) return put(t, n, x.kind + (x.to || ''), PAGE[x.kind], x.kind === 'floor' ? `The full ${x.to === 'House' ? 'Senate' : 'House'}${x.votes ? `, ${voteSay(x.votes)}` : ''}. Now in the ${x.to}` : x.kind === 'governor' ? 'Now with the Governor' : x.kind === 'veto' ? 'By the Governor' : '');
-    if (x.codes.some(c => told.has(`${n}|${c}`))) return; const k = `${n}|${M.dayOf(t)}|${x.kind}`, was = join.get(k);          // two committees sitting together write a line each
-    if (was) { was.codes = [...new Set(was.codes.concat(x.codes))]; was.votes = null; was.changed = was.changed || x.changed; } else join.set(k, { ...x, n, t });
+    if (x.kind !== 'referred' && x.codes.some(c => told.has(`${n}|${c}`))) return; const k = `${n}|${M.dayOf(t)}|${x.kind}`, was = join.get(k);          // two committees sitting together write a line each
+    if (was && x.kind === 'referred') return; if (was) { was.codes = [...new Set(was.codes.concat(x.codes))]; was.votes = null; was.changed = was.changed || x.changed; } else join.set(k, { ...x, n, t });
   });
-  join.forEach(x => put(x.t, x.n, x.kind, PAGE[x.kind], `${M.stopName(x.codes)}${x.votes ? `, ${voteSay(x.votes)}` : ''}${x.changed ? ', with changes' : ''}`));
+  join.forEach(x => put(x.t, x.n, x.kind, PAGE[x.kind], x.way ? `Now with ${x.way.map((l, i) => i ? M.stopName(l).replace(/^(House|Senate) /, '') : M.stopName(l)).join(', then ')}` : `${M.stopName(x.codes)}${x.votes ? `, ${voteSay(x.votes)}` : ''}${x.changed ? ', with changes' : ''}`));
   M.bills().filter(b => b.stage === 'stopped' && b.year === M.state().year && within(b.over) && cares(b.number)).forEach(b => put(b.over, b.number, 'stopped', 'Stopped', b.why.replace(/ by \w{3} \d+ \w+$/, '')));
   // Ours: a letter sent back to its writer, and what was asked of a chair and answered.
   M.state().jobs.forEach(j => { const c = j.comment || j.asked; if (j.d && c && within(c.at) && cares(j.bill)) put(c.at, j.bill, 'back', 'Sent back', c.by ? `${c.by === M.me() ? 'You' : c.by} asked for a change` : 'It was sent back for a change', { mate: true }); });
@@ -54,4 +56,4 @@ export function happened(cares, from, to, have) {
   return { list, state: have?.failed ? 'fail' : got === null ? 'wait' : got === undefined ? 'fail' : '' };
 }
 /** many of one kind on one day, as one line: "29 bills passed the full House" */
-export const MANY = { promised: n => `${n} hearings promised`, floorSenate: n => `${n} passed the full House`, floorHouse: n => `${n} passed the full Senate`, through: n => `${n} through a committee`, hold: n => `${n} put on hold`, stopped: n => `${n} stopped`, governor: n => `${n} went to the Governor`, law: n => `${n} became law`, veto: n => `${n} vetoed`, back: n => `${n} ${n === 1 ? 'piece' : 'pieces'} of testimony sent back`, answer: n => `${n} answers from chairs`, asked: n => `${n} hearings asked for`, filed: n => `${n} more hearings` };
+export const MANY = { promised: n => `${n} hearings promised`, floorSenate: n => `${n} passed the full House`, floorHouse: n => `${n} passed the full Senate`, through: n => `${n} through a committee`, referred: n => `${n} sent to other committees`, hold: n => `${n} put on hold`, stopped: n => `${n} stopped`, governor: n => `${n} went to the Governor`, law: n => `${n} became law`, veto: n => `${n} vetoed`, back: n => `${n} ${n === 1 ? 'piece' : 'pieces'} of testimony sent back`, answer: n => `${n} answers from chairs`, asked: n => `${n} hearings asked for`, filed: n => `${n} more hearings` };

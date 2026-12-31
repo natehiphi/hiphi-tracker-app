@@ -3,10 +3,11 @@
 //   l     the bills to count among; left out, ours()
 //   p     a name, as in M.people()
 //   t     hours, 0 is today's midnight
-import { S, DEMO } from '../staff6/data.js';
+import { S, DEMO, DEADLINE_ROWS } from '../staff6/data.js';
 import * as M from './m.js';
 import { KIT as K } from './kit.js';
 import { happened } from './happened.js';
+import { dayT, ymd, weekday, offDay } from './time.js';
 
 // The limits of "at risk" and "too much today". They are guesses until a session has tried them, and Nate's to set.
 //   HOURS     not filed, and the Capitol closes within this many hours
@@ -16,13 +17,14 @@ import { happened } from './happened.js';
 //   NUDGE     a reminder counts for this many hours: nobody sends a second one meanwhile
 export const HOURS = 2, ASK_DAYS = 1, LEAD_DAYS = 7, MUCH = 5, NUDGE = 2;
 const REACH = 8;      // on the real tracker the Capitol's lines of this many days come with every load (staff6/data.js, recentEvents)
+export const FAR = 60;      // nobody is told what moved further back than this many days: the whole log is too slow to read
 
 // Worked out once for each state of the rows, for each person and minute: a list asks the same for every row and every choice of its filter.
 let box = { of: null, me: '', at: 0, got: new Map() };
 const once = (name, l, f) => { const of = M.state(), me = M.me(), at = Math.floor(M.now() * 60); if (box.of !== of || box.me !== me || box.at !== at) box = { of, me, at, got: new Map() }; if (l) return f(); if (!box.got.has(name)) box.got.set(name, f()); return box.got.get(name).slice(); };
 
 // ---------- our bills ----------
-const muted = b => !!S.mutes?.has(b.id);
+export const muted = b => !!S.mutes?.has(b.id);
 /** ours(who): alive, of this year, and we do more than monitor. 'me': led, followed or worked on by me, and not muted. A name: the ones that person leads */
 export const ours = who => once(`ours:${who || ''}`, null, () => { const y = M.state().year, l = M.working().filter(b => b.year === y); return !who || who === 'all' ? l : who === 'me' ? l.filter(b => M.yoursBill(b) && !muted(b)) : l.filter(b => b.leads.includes(who)); });
 const among = l => l || ours();
@@ -66,10 +68,37 @@ export const atRisk = l => once('risk', l, () => {
 export const posted = (since, l) => { const on = new Set(among(l)), out = new Map(), by = M.state().byId; M.hearings().slice().sort((a, b) => a.at - b.at).forEach(h => h.rows.forEach(r => { const b = by.get(r.bill_id); if (b && on.has(b) && r.notice_posted_at && M.toT(r.notice_posted_at) >= since && !out.has(b)) out.set(b, h); })); return [...out.keys()]; };
 /** what happened to our bills since then, newest first: { list: [{ b, at, kind, head, what }], from, state }. Bills that stopped or became law meanwhile are among them.
  *  The Capitol's lines carry a day and no hour, so the whole day counts. from: the day the answer really reaches back to, for the page to say; state: '' when all of it is there, 'fail' when it could not be read.
- *  kind: floorHouse and floorSenate (passed, to that side), through, hold, stopped, governor, law, veto; and ours: asked, answer, back */
+ *  kind: floorHouse and floorSenate (passed, to that side), through, referred (sent to other committees), hold, stopped, governor, law, veto; and ours: asked, answer, back */
 export const moved = (since, l) => {
-  const on = l ? new Set(l) : null, y = M.state().year, cares = n => { const b = M.bill(n); return !!b && (on ? on.has(b) : b.year === y && b.position !== 'm'); }, from = DEMO ? M.dayOf(since) : Math.max(M.dayOf(since), -REACH);
-  const rows = (S.recentEvents || []).filter(e => { const d = M.dayOf(M.toT(e.occurred_at)); return d >= from && d < 1; });      // happened() takes the rows it is given as they are
-  const got = happened(cares, from, 1, { rows, failed: !!S.loadFailed?.includes('what changed lately') });
+  const on = l ? new Set(l) : null, y = M.state().year, cares = n => { const b = M.bill(n); return !!b && (on ? on.has(b) : b.year === y && b.position !== 'm'); }, from = Math.max(M.dayOf(since), -FAR), here = DEMO || from >= -REACH;
+  // Further back than what came with the page: asked for, once, by its days (happened.js), and until it is there the state is 'wait'.
+  const rows = here && (S.recentEvents || []).filter(e => { const d = M.dayOf(M.toT(e.occurred_at)); return d >= from && d < 1; });      // happened() takes the rows it is given as they are
+  const got = happened(cares, from, 1, here ? { rows, failed: !!S.loadFailed?.includes('what changed lately') } : undefined);
   return { list: got.list.map(e => ({ b: M.bill(e.bill), at: e.at, kind: e.kind, head: e.head, what: e.what })).sort((a, b) => b.at - a.at), from, state: got.state };
 };
+/** the moment "since Friday" means: 3 PM on the working day before this one, when the Capitol's notices of that day are out. Everybody's number counts from it */
+export const lastDay = () => { let d = -1; while (d > -10 && offDay(ymd(d * 24 + 12))) d--; return d * 24 + 15; };
+/** hearings of our bills called off, that were set for after then. The data does not say when one was called off, so nobody claims it: [{ b, at, kind, head, what }] */
+export const calledOff = (since, l) => { const on = new Set(among(l)), out = new Map(); M.state().hearings.filter(h => h.cancelled && h.at >= since).forEach(h => h.bills.forEach(n => { const b = M.bill(n); if (b && on.has(b) && !out.has(b) && !M.hearingsOf(n).some(x => x.was)) out.set(b, { b, at: Math.min(h.at, M.now()), kind: 'off', head: 'Hearing called off', what: `It was set for ${M.when(h.at)}` }); })); return [...out.values()]; };
+
+// ---------- how a session ends ----------
+/** every bill of a year that we do more than monitor, whether it still moves or not. 'me': led, followed or worked on by me */
+export const every = (year, who) => M.bills().filter(b => b.year === year && b.position !== 'm' && (who !== 'me' || M.yoursBill(b) && !muted(b)));
+export const talks = l => l.filter(b => b.stage === 'final' && !M.stillSays(b)), governor = l => l.filter(b => b.stage === 'governor' && !M.stillSays(b)), law = l => l.filter(b => b.stage === 'law'), stopped = l => l.filter(b => b.stage === 'stopped');
+/** the number of its Act, where the Capitol's last line gives it. A later line can replace that one, and nothing is guessed: '' then */
+export const act = b => /\bAct\s+0*(\d{1,3})\b/.exec(b.raw.last_action || '')?.[1] || '';
+/** the Governor's days, counted in working days from the last day of session: the 35th to name the bills that may be vetoed, the 45th to veto. The Legislature's own count is what binds, so the page says "about" */
+export const governorDay = (sine, n) => { const y = +String(sine).slice(0, 4), memorial = 31 - (new Date(Date.UTC(y, 4, 31)).getUTCDay() + 6) % 7, off = new Set([`${y}-05-${memorial}`, `${y}-06-11`, `${y}-07-04`]); let t = dayT(sine, 12), k = 0; while (k < n) { t += 24; if (weekday(t) % 6 && !off.has(ymd(t))) k++; } return t; };
+/** season(): which part of the year it is, for the words of Big Picture: { key, year, ... }
+ *    session   hearings are held                       talks     House and Senate agree on one version; by: the day they must have
+ *    governor  the session is over, and bills of ours wait for the Governor; list, veto: the two days
+ *    between   nothing moves; opens: when the next session does, or null.  year: the session all this is about */
+export function season() {
+  const y = M.state().year, now = M.now(), day = k => DEADLINE_ROWS.find(r => r.key === k && !r.replaces)?.deadline_date, over = M.season().over, last = !over || M.ended() ? y : y - 1;
+  const sine = (S.sessionCal || []).find(c => +c.session_year === last)?.sine_die || (last === y ? day('sine_die') : null), end = sine ? dayT(sine) : null;
+  if (over || end != null && end < now) { const list = sine ? governorDay(sine, 35) : 0, veto = sine ? governorDay(sine, 45) : 0; return veto && M.dayOf(now) <= M.dayOf(veto) && every(last).some(b => b.stage === 'governor') ? { key: 'governor', year: last, list, veto } : { key: 'between', year: last, ended: end, opens: M.season().opens }; }
+  const back = day('second_crossover'); if (back && dayT(back) < now) { const by = day('final_decking'); return { key: 'talks', year: y, by: by && dayT(by) >= now ? dayT(by) : end }; }
+  return { key: 'session', year: y };
+}
+/** past(year, who): the deadlines that have gone, the latest first: [{ gate, t, made, fell }]. made: the bills that got past it, also the ones that stopped only later; fell: the ones it stopped */
+export const past = (year, who) => { const now = M.now(), all = every(year, who).filter(b => !M.stillSays(b)), dead = b => b.stage === 'stopped', gates = M.allGates().filter(g => g.last < now); return gates.map((g, i) => ({ gate: g, t: g.last, made: all.filter(b => !dead(b) || b.over != null && b.over > g.last + 12), fell: all.filter(b => dead(b) && b.over != null && b.over <= g.last + 12 && b.over > (gates[i - 1]?.last ?? -Infinity) + 12) })).reverse(); };

@@ -146,6 +146,10 @@ function since() {
   const d = M.dayOf(from), word = long && !window.HIPHI_WEEK ? 'In the last 7 days' : d >= 0 ? `Since ${from - d * 24 < 12 ? 'this morning' : 'earlier today'}` : d === -1 ? 'Since yesterday' : d >= -6 ? `Since ${WEEKDAY[M.date(from).slice(0, 3)]}` : `Since ${M.date(from)}`;
   return { list: out, word, read: !!v.read, state: x.state };
 }
+/** when this person was last here, as the lines above count it: a time, or null when that is not known or was a moment ago */
+export const lastVisit = () => { if (!soon.since || !M.meId()) return null; const f = visit().from; if (!f) return null; const t = time.toT(Math.max(f, now() - MOST)); return M.now() - t < 1 ? null : t; };
+/** what concerns only this person, for Big Picture's Yours (moved.js): another room, testimony that a teammate has now, a hearing they go to. The Capitol's own news is count.js's */
+export const own = () => (soon.since && since()?.list || []).filter(e => M.bill(e.bill) && (e.head === 'Room changed' || e.head === 'Taken off a hearing' || /\|taken\|/.test(e.key || ''))).map(e => ({ b: M.bill(e.bill), at: M.now(), kind: 'mine', head: e.head, what: e.what }));
 // ---------- on Next Up ----------
 // The bills we only monitor do not stand in the way: each kind of news about them is one line that opens.
 const WATCHED = { Stopped: n => `${n} stopped`, 'On hold': n => `${n} ${n === 1 ? 'was' : 'were'} put on hold`, Vetoed: n => `${n} ${n === 1 ? 'was' : 'were'} vetoed`, Passed: n => `${n} passed`, 'It is law': n => `${n} became law`,
