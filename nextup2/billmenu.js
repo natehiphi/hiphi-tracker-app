@@ -13,7 +13,7 @@ import * as U from './ui.js';
 
 const { esc, does, line } = K, plain = m => { throw Object.assign(new Error(m), { plain: true }); }, few = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
 const OURS = { 2: 'We strongly support it', 1.5: 'We support it, with changes', 1: 'We support it', 0: 'We are neutral on it', '-1': 'We oppose it', '-2': 'We strongly oppose it', m: 'We only monitor it', null: 'No position yet' };
-const camps = () => (S.campaigns || []).filter(c => !c.archived_at), inCamp = b => S.billCampaigns?.[b.raw.id] || [], campName = c => c.public_name || c.name, muted = b => !!S.mutes?.has(b.raw.id);
+const { camps, campName } = L, inCamp = b => S.billCampaigns?.[b.raw.id] || [], muted = b => !!S.mutes?.has(b.raw.id);
 
 /** the coalitions it is with, by the name the team says */
 export const coalitions = n => { const l = inCamp(M.bill(n)); return camps().filter(c => l.includes(c.id)).map(campName); };
@@ -24,8 +24,8 @@ export function facts(n) {
   return [
     live ? U.menu(`billmenu-position:${n}`, pos, () => [2, 1, -1, -2, 0, 'm'].map(v => ({ say: `${M.POSITION[v]}${v === 'm' ? ', no testimony' : ''}`, now: b.position === v ? 'Now' : '', press: ['position', n, v] }))) : said(pos),
     !live || !M.mayLead(b) ? said(lead) : U.menu(`billmenu-lead:${n}`, lead, () => [
-      !own && M.offersLead(b) && { say: b.leads.length ? M.can.leads ? `Lead it with ${M.list(b.leads)}` : 'Lead it yourself' : 'Lead it yourself', press: ['lead', n] },
-      { say: b.leads.length ? 'Change who leads it' : 'Choose who leads it', press: ['leaf', 'billmenu-lead', n] },
+      !own && M.offersLead(b) && { say: b.leads.length && M.can.leads ? `Lead it with ${M.list(b.leads)}` : 'Lead it', press: ['lead', n] },
+      { say: b.leads.length ? 'Change the lead' : 'Choose a lead', press: ['leaf', 'billmenu-lead', n] },
       own && { say: 'Step down as lead', press: ['unlead', n], away: true }]),
     ...(small || own || !live ? [] : [`<button type="button" class="btn second small billmenu-follow" aria-pressed="${fol}" ${does('follow', n)}>${fol ? `Following${line('tick', 20, 3.2)}` : 'Follow'}</button>`]),
     U.menu(`billmenu-more:${n}`, 'More', () => more(n)),
@@ -49,7 +49,9 @@ const cut = s => s.length > 22 ? `${s.slice(0, 21).replace(/\s\S*$/, '')}…` : 
 
 // ---------- the small panels ----------
 const place = (id, draw) => U.panel(id, n => { const b = M.bill(n); return b ? { sub: `${b.name}, ${n}`, ...draw(b, n) } : null; }), shut = () => APP.close();
-place('billmenu-lead', (b, n) => ({ title: b.leads.length ? M.leadSays(b) : 'Who leads it?', html: K.choices(n, false, true) }));
+// The one place where the lead of a bill is chosen: from the bill, from Big Picture, from a hearing, from a coalition. For a bill nobody leads it says what the lead does first, and by when.
+const firstStep = n => { const t = M.askDay(n), d = t == null ? -1 : M.dayOf(t); return d < 0 ? 'Whoever leads it asks for its hearings and has its testimony written.' : `Whoever leads it asks for a hearing. The last day to ask is ${d === 0 ? `today, ${M.time(t)}` : d === 1 ? 'tomorrow' : M.date(t)}.`; };
+place('billmenu-lead', (b, n) => ({ title: b.leads.length ? M.leadSays(b) : 'Choose a lead', html: `${b.leads.length ? '' : `<p class="p-first">${esc(firstStep(n)).replace(/(\w{3}) (\d+) (\w+)\.$/, '$1&nbsp;$2&nbsp;$3.')}</p>`}${K.choices(n, false, b.leads.length ? true : 'bare')}` }));      // the title has asked it already
 place('billmenu-name', (b, n) => { const held = M.nameHeld(b);
   return { title: 'Short name', html: `${held ? `<p class="u-note">“${esc(held)}” waits for an admin to say yes.</p>` : ''}${U.form(`name:${n}`, { ask: [{ key: 'name', label: 'What we call it', kind: 'text', value: held || (b.named ? b.name : ''), note: `Without one it is called “${M.titled(b.raw)}”.` }], send: 'Save', then: shut,
     save: async v => { const t = v.name.trim(); if (t.length > 80) plain(`That is ${t.length} letters long. 80 is the most.`); if (t === (b.named ? b.name : '')) return null; const e = await A.rename(n, t); return e && !t && !e.held ? Object.assign(e, { say: `${n} has no short name now` }) : e; } })}` }; });
@@ -88,8 +90,9 @@ place('billmenu-mute', (b, n) => { let r = null; try { r = riskOf(b.raw); } catc
 // ---------- the stage, by hand ----------
 const stageOf = v => v ? STAGE_LABEL[v] || v : '';
 async function setStage(n, v) {
-  const b = M.bill(n), was = b.raw.stage_override || null, now = v || null; if (!M.admin()) plain('Only an admin can correct the stage.'); if (was === now) return null; const set = async x => { await DB.updateBill(b.raw.id, { stage_override: x }); saveStore(); F.forgetAll(`log:${b.raw.id}`); };
-  await set(now); return { bill: n, on: `st:${b.raw.id}`, say: now ? `${n} stands at “${stageOf(now)}” now, set by hand` : `${n} follows the Capitol’s record again`, back: () => set(was) };
+  const b = M.bill(n), was = b.raw.stage_override || null, now = v || null; if (!M.admin()) plain('Only an admin can correct the stage.'); if (was === now) return null; const stands = v => v ? `is set by hand to “${stageOf(v)}”` : 'follows the Capitol’s record';
+  const set = async (x, base, say) => { const r = await DB.saveBillFields(b.raw.id, { stage_override: x }, { stage_override: base }); saveStore(); F.forgetAll(`log:${b.raw.id}`); if (r.conflicts.length) plain(say(r.conflicts[0].theirs)); };
+  await set(now, was, v => `Somebody has changed the stage since you opened this. ${n} ${stands(v)} now. Nothing of yours was saved.`); return { bill: n, on: `st:${b.raw.id}`, say: now ? `${n} stands at “${stageOf(now)}” now, set by hand` : `${n} follows the Capitol’s record again`, back: () => set(was, now, v => `Somebody has changed the stage since. ${n} ${stands(v)} now. It was not taken back.`) };
 }
 place('billmenu-stage', (b, n) => !M.admin() ? { title: 'Only for admins', html: '' } : { title: 'Correct the stage', html: `<p>The Capitol’s record says <b>“${esc(stageOf(b.raw.stage) || 'nothing')}”</b>.${b.raw.stage_override ? ` It is set by hand to <b>“${esc(stageOf(b.raw.stage_override))}”</b>.` : ''}</p>${U.form(`stage:${n}`, {
   ask: [{ key: 'to', label: 'Where the bill really is', kind: 'one', value: b.raw.stage_override || '', options: [['', 'Automatic (what the Capitol says)'], ...STAGES] }], note: 'For everybody, until you set it back to Automatic. The Capitol’s own record is not changed.', send: 'Save', save: v => setStage(n, v.to), then: shut })}` });

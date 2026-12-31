@@ -164,21 +164,23 @@ export function section(p, margin) {
   if (form?.p === p && r?.said === S.me.id && r.id !== form.shown && r.until === form.until && r.to === form.to) form = null;
   const P = S.advocates.find(a => a.id === p), out = r && (P?.is_admin || P?.can_approve) ? nobody('', null) : '';
   if (r && (form?.p !== p || margin)) return `<div class="nx-awaybox"><p><b>${me ? 'You are' : `${esc(who)} is`} away until ${esc(dayName(r.until))}.</b><span class="nx-awaymore"> ${hasSay(p, r, me ? 'your' : 'their')}.${out ? ` ${esc(out)}.` : ''}${r.by && r.by !== p ? ` Set by ${r.by === S.me.id ? 'you' : esc(name(r.by))}.` : ''}</span></p><button type="button" class="btn small second" ${does('away-back', p)}>${me ? 'I am back' : `${esc(who)} is back`}</button> <button type="button" class="nx-awaycancel" ${does('away-change', p)}>Change</button></div>`;
-  if (form?.p !== p) return `${backSince(p, me)}<button type="button" class="btn small second nx-awayopen" ${does('away-open', p)}>${me ? 'I am away until…' : `Say that ${esc(who)} is out`}</button>`;
+  if (form?.p !== p) return `${backSince(p, me)}<button type="button" class="btn small second nx-awayopen" ${does('away-open', p)}>${me ? 'I am away until…' : `Say that ${esc(who)} is away`}</button>`;
   // "Change" when the one chosen is away too: the list has no such name, so it showed "Nobody" while the words under it still promised them the work. A choice of the admin's own that others may not make stays.
   if (form.to && AW.isAway(form.to)) form.to = '';
   const names = offered(p); if (form.to && !names.includes(form.to)) names.push(form.to);
   newDay();
   const pre = preview(p, form.until, form.to), opts = (l, v) => l.map(([k, t]) => `<option value="${k}"${k === v ? ' selected' : ''}>${esc(t)}</option>`).join('');
-  return `<form class="nx-awaybox" onsubmit="return false" aria-label="${me ? 'I am away' : `${esc(who)} is out`}"><label>${me ? 'I am away until' : `${esc(who)} is out until`}<select data-away="until" id="away-until">${opts(days(), form.until)}</select></label><label>Who takes ${me ? 'your' : 'their'} work?<select data-away="to" id="away-to">${opts([['', 'Nobody in particular'], ...names.map(id => [id, `${id === S.me.id ? 'You' : name(id)}, ${(n => n ? `${n} to do` : 'nothing to do now')(theirs(id).length)}`])], form.to)}</select></label>
+  return `<form class="nx-awaybox" onsubmit="return false" aria-label="${me ? 'I am away' : `${esc(who)} is away`}"><label>${me ? 'I am away until' : `${esc(who)} is away until`}<select data-away="until" id="away-until">${opts(days(), form.until)}</select></label><label>Who takes ${me ? 'your' : 'their'} work?<select data-away="to" id="away-to">${opts([['', 'Nobody in particular'], ...names.map(id => [id, `${id === S.me.id ? 'You' : name(id)}, ${(n => n ? K.few(n, 'job') : 'nothing to do now')(M.jobCount(name(id)))}`])], form.to)}</select></label>
     <div class="nx-awaypre" role="status">${pre.length ? pre.map(x => `<p>${esc(x)}</p>`).join('') : `<p>Nothing is waiting for ${me ? 'you' : esc(who)} now.</p>`}${(t => t ? `<p>${esc(t)}</p>` : '')(hearingsSay(p, form.until, me ? 'you are' : 'they are'))}<p class="soft-say">${meanwhile(p, form.to)} ${me ? 'You keep' : `${esc(who)} keeps`} leading ${me ? 'your' : 'their'} bills.</p></div>
-    <button type="button" class="btn main" ${does('away-set', p)}>${me ? 'I am away' : `${esc(who)} is out`}${K.line('tick')}</button><button type="button" class="nx-awaycancel" ${does('away-cancel')}>Cancel</button></form>`;
+    <button type="button" class="btn main" ${does('away-set', p)}>${me ? 'I am away' : `${esc(who)} is away`}${K.line('tick')}</button><button type="button" class="nx-awaycancel" ${does('away-cancel')}>Cancel</button></form>`;
 }
 // A form that was open over midnight: the day it was opened with is no longer among the days to choose from, and the list showed another one than would have been saved.
 const newDay = () => { const l = days(); if (l.some(([y]) => y === form.until)) return false; form.until = l[0][0]; return true; };
 const redraw = id => { APP.redraw(); requestAnimationFrame(() => id && document.getElementById(id)?.focus({ preventScroll: true })); };
 document.addEventListener('change', ev => { const k = ev.target?.dataset?.away; if (!k || !form) return; form[k] = ev.target.value; redraw(ev.target.id); });
 APP.verbs['away-open'] = p => { form = { p, until: days()[0][0], to: obvious(p), shown: '' }; redraw('away-until'); };
+// From Find: the form under your name, open. When you are away already, what stands there says until when.
+APP.verbs['away-me'] = () => { APP.leaf('me'); if (!AW.awayOf(S.me.id)) APP.verbs['away-open'](S.me.id); };
 // On Next Up the margin has no room for the form, so it opens under your name; on a teammate's page it stands where the button was.
 APP.verbs['away-change'] = p => { const r = AW.awayOf(p); if (!r) return; form = { p, until: r.until, to: r.to, shown: r.id }; if (!APP.leafOpen && !APP.phone.matches && APP.view === 'next-up') APP.leaf('me'); redraw('away-until'); };
 APP.verbs['away-cancel'] = () => { form = null; redraw(); };

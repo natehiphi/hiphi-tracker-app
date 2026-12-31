@@ -35,7 +35,7 @@ const filed = (n, p, on) => `<p>Testimony filed by ${p.filer === M.me() ? 'you' 
 const doing = (j, x) => `<p>${x?.say ? esc(x.say) : K.does2(j)}${M.has(j) ? `. <button type="button" class="p-go hd-open" ${does('job', j.id)}>Open it</button>` : ''}</p>`;
 function testimony(h, n) {
   const b = M.bill(n), rows = h.rows.filter(r => r.bill_id === b.raw.id), ids = rows.map(r => r.id), codes = rows.map(r => r.committee), jobs = M.jobsFor(n).filter(j => !j.done && DOING.test(j.kind));
-  const own = b.past.find(x => ids.includes(x.h?.id)); if (own) return filed(n, own, '');
+  const own = b.past.find(x => ids.includes(x.h?.id)); if (own) return filed(n, own, `, ${K.nb(esc(M.when(own.t)))}`);
   const job = jobs.find(j => ids.includes(j.h?.id)); if (job) return doing(job, letter(n, h));
   if (M.noTestimony(n, h)) return '<p>No testimony from us this time</p>';
   const at = p => p.h ? time.toT(p.h.scheduled_at) : p.t;
@@ -108,7 +108,7 @@ const moreLines = h => [{ say: 'Send someone', press: ['leaf', 'hearingsend', h.
 // ---------- an admin sends somebody, or takes them off (home-20, bill-40) ----------
 // Somebody is marked on one of the hearing's rows, and going means marked on any of them: the database sends a message for every row an admin puts a teammate on, so it is one row, that of the bill we care most about.
 const rowFor = h => { const n = oursIn(h).full[0]; return h.rows.find(r => n && r.bill_id === M.bill(n).raw.id) || h.rows[0]; };
-const which = h => `${M.dayOf(h.at) === 0 ? 'today' : M.date(h.at)}, ${M.time(h.at)}, ${M.roomSay(h)}`, told = p => how(p, 'hearing_assigned', 'hearing'), attend = async (rows, on, id) => { for (const r of rows) await DB.attend(r, on, id); saveStore(); };
+const which = h => `${M.dayOf(h.at) === 0 ? 'today' : M.date(h.at)}, ${M.time(h.at)}, ${M.roomSay(h)}`, told = p => how(p, 'hearing_assigned', 'hearing'), attend = async (rows, on, id) => { await A.each(rows, r => DB.attend(r, on, id), r => DB.attend(r, !on, id)); saveStore(); };
 const send = (h, p) => { const id = M.idOf(p), row = rowFor(h).id, by = told(p); return attend([row], true, id).then(() => ({ on: `att:${h.id}:${id}`, say: `${p} is going: ${which(h)}. ${by ? `They are told ${by}` : 'Their alerts for this are off, so nobody tells them'}`, back: async () => { await attend([row], false, id); if (by) setTimeout(() => APP.tell(`${p} is off it again. The message may already have gone`)); } })); };
 const takeOff = (h, p) => { const id = M.idOf(p), rows = M.sittingRows(h).filter(r => (S.attend?.[r.id] || []).includes(id)).map(r => r.id), by = told(p); return attend(rows, false, id).then(() => ({ on: `att:${h.id}:${id}`, say: `${p} is off the hearing ${which(h)}. Nobody tells them`, back: async () => { await attend(rows, true, id); if (by) setTimeout(() => APP.tell(`${p} is going again, and is told ${by}`)); } })); };
 U.panel('hearingsend', id => {
@@ -122,7 +122,7 @@ U.panel('hearingsend', id => {
 // ---------- the right video (bill-38) ----------
 const VIDEO = /^https:\/\/([\w-]+\.)*(youtube\.com|youtu\.be|olelo\.org|capitol\.hawaii\.gov)(\/|$)/i, NOT = 'Use a https link from YouTube, ʻŌlelo or the Capitol.';
 const setVideo = async (h, url) => { if (url && !VIDEO.test(url)) throw Object.assign(new Error(NOT), { plain: true }); const was = h.rows.map(r => [r.id, r.stream_url || '']); if (was.every(x => x[1] === url)) return null;
-  for (const [id] of was) await DB.setHearingStream(id, url); return { on: `video:${h.id}`, say: url ? 'The video link is changed, for everybody' : 'The hearing has the chamber’s own channel again', back: async () => { for (const [id, x] of was) await DB.setHearingStream(id, x); } }; };
+  await A.each(was, x => DB.setHearingStream(x[0], url), x => DB.setHearingStream(...x)); return { on: `video:${h.id}`, say: url ? 'The video link is changed, for everybody' : 'The hearing has the chamber’s own channel again', back: () => A.each(was, x => DB.setHearingStream(...x), x => DB.setHearingStream(x[0], url)) }; };
 U.panel('hearingvideo', id => { const h = M.hearing(id); if (!h || h.cancelled) return null; return { title: h.stream ? 'Wrong video link' : 'Add the video link', sub: `${M.stopName(h.by)}, ${which(h)}`, html: U.form(`video:${h.id}`, { ask: [{ key: 'url', label: 'The link to this hearing’s video', kind: 'link', value: h.rows.find(r => r.stream_url)?.stream_url || '', note: `${NOT} Leave it empty for the chamber’s own channel.` }], send: 'Save the link', save: v => setVideo(h, String(v.url || '').trim()), then: () => APP.close() }) }; });
 
 if (soon.hearing) {

@@ -175,7 +175,7 @@ export const sinceBox = () => {
   requestAnimationFrame(fitWord);
   const ours = x.list.filter(e => !watched(e)), rest = folded(x.list), top = ours[0], more = x.list.length - (top ? 1 : rest[0].l.length);      // the one line names what matters most, of ours
   const first = top ? `${esc(top.head)}: <span class="sn-named" data-num="${esc(top.bill)}">${esc(M.bill(top.bill).name)}</span>` : esc(rest[0].words);
-  return `<section class="sn${x.read ? ' sn-read' : ''}" aria-label="${esc(x.word)}, your bills"><button type="button" class="sn-one" ${does('sinceall')}><span>${first}${more ? `, and ${more} more` : ''}</span> <span class="sn-when">${esc(x.word.replace(/^[SI]/, c => c.toLowerCase()))}</span></button></section>`;
+  return `<section class="sn${x.read ? ' sn-read' : ''}" aria-label="${esc(x.word)}, your bills"><button type="button" class="sn-one" ${does('sinceall')}><span>${first}${more ? `, and ${more} other ${more === 1 ? 'thing' : 'things'}` : ''}</span> <span class="sn-when">${esc(x.word.replace(/^[SI]/, c => c.toLowerCase()))}</span></button></section>`;
 };
 // The one line names the bill by its short name where that keeps to one line, else by its number. "since yesterday" stays only where it fits beside it; otherwise the panel's title says it.
 function fitWord() {

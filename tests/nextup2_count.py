@@ -6,15 +6,15 @@ from playwright.sync_api import sync_playwright
 ROOT = pathlib.Path(__file__).resolve().parent.parent; BASE = ([a for a in sys.argv[1:] if not a.startswith('--')] or ['http://127.0.0.1:8833'])[0].rstrip('/'); res = []
 def ok(c, m, note=''): res.append(bool(c)); print(('PASS ' if c else 'FAIL ') + m + (f'  {str(note)[:900]}' if not c else ''), flush=True)
 
-READ = """async () => { const C = await import('/nextup2/count.js'), M = window.__nextup.M, n = l => l.map(b => b.number), all = C.ours(), st = b => M.stands(b), live = b => b.stage !== 'stopped' && b.stage !== 'law';
+READ = """async () => { const C = await import('/nextup2/count.js'), { S } = await import('/staff6/data.js'), M = window.__nextup.M, n = l => l.map(b => b.number), all = C.ours(), st = b => M.stands(b), live = b => b.stage !== 'stopped' && b.stage !== 'law';
   const people = {}; for (const p of M.people()) { const w = n2(C.withYou(p)); if (w) people[p] = [w, C.today(p).length, C.withYou(p).every(j => j.ids?.length), C.today(p).every(j => C.withYou(p).includes(j))]; } function n2(l) { return l.length; }
   const again = M.bills().filter(b => live(b) && b.position !== 'm'), mine = C.ours('me');
-  return { ours: n(all), need: n(C.need()), have: n(C.have()), rest: n(C.rest()), noAsk: n(C.noAsk()), again: n(again), needAgain: n(all.filter(b => st(b) === 'needs')), haveAgain: n(all.filter(b => st(b) === 'set')), noAskAgain: n(all.filter(b => st(b) === 'needs' && !b.ask)),
+  return { ours: n(all), need: n(C.need()), have: n(C.have()), rest: n(C.rest()), noAsk: n(C.noAsk()), again: n(again), needAgain: n(all.filter(b => st(b) === 'needs')), haveAgain: n(all.filter(b => st(b) === 'set')), noAskAgain: n(all.filter(b => st(b) === 'needs' && !b.ask && !(S.todos?.[b.raw.id] || []).some(t => !t.done && t.assignee_id && /^ask /i.test(t.title)))),
     gates: C.byGate().map(g => [g.gate.id, M.date(g.t), n(g.list), g.t]), people, risk: C.atRisk().map(r => ({ b: r.b.number, why: r.why, until: r.until, who: r.who })), riskMine: C.atRisk(mine).map(r => r.b.number), mine: n(mine), mineAgain: n(all.filter(b => M.yoursBill(b))),
     past: C.atRisk().filter(r => r.until <= M.now()).length, order: C.atRisk().every((r, i, l) => !i || l[i - 1].until <= r.until), much: M.people().filter(p => C.tooMuch(p)), MUCH: C.MUCH };
 }"""
 DAYS = {'2026-01-26': dict(risk=0, ours=211), '2026-02-09': dict(risk=8, ours=244, need=207, have=13, rest=24), '2026-03-02': dict(risk=8, ours=115, need=59, have=23, rest=33),
-        '2026-03-16': dict(risk=6, ours=75, need=49, have=19, rest=7, noAsk=47, gates=[1, 36, 12], people={'Kris': 10, 'Jaylen': 3, 'Jess': 3, 'Kevin': 2, 'James': 1, 'Patti': 1})}
+        '2026-03-16': dict(risk=6, ours=75, need=49, have=19, rest=7, noAsk=46, gates=[1, 36, 12], people={'Kris': 10, 'Jaylen': 3, 'Jess': 3, 'Kevin': 2, 'James': 1, 'Patti': 1})}
 
 def start(p, day):
     b = p.chromium.launch(); c = b.new_context(viewport={'width': 1440, 'height': 900}); pg = c.new_page(); errs = []; pg.on('pageerror', lambda e: errs.append(str(e)))

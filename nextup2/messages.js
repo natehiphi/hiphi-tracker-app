@@ -35,15 +35,16 @@ const rows = () => {
   same.forEach(l => (l.length < 3 ? l.map(i => [i]) : [l]).forEach(g => out.push({ key: g[0].key, note: g[0], who: 'The tracker', bills: g.map(i => numberOf(i.bill_id) || i.bill_number || '').filter(Boolean), at: M.toT(g[0].at), title: titleOf(g[0]), say: wordsOf(g[0]), keys: g.map(i => i.key), unread: g.some(i => i.unread) })));
   return out;
 };
-// What was read by being opened keeps its place until the list is opened again, so that nothing moves under the hand. What somebody pressed for goes where it belongs at once.
+// What was read by being opened keeps its place until the list is opened again, so that nothing moves under the hand. What somebody pressed for goes where it belongs at once, and so does what they answered:
+// nothing leaves "Not answered" by itself.
 let at = { n: null, group: new Map() };
-const groupOf = r => { const n = history.state?.n ?? 0; if (at.n !== n) at = { n, group: new Map() }; const g = r.open ? 'open' : r.note && r.unread ? 'new' : 'rest', was = at.group.get(r.key); if (!was || g === 'open') at.group.set(r.key, g); return at.group.get(r.key); };
+const groupOf = r => { const n = history.state?.n ?? 0; if (at.n !== n) at = { n, group: new Map() }; const g = r.open ? 'open' : r.note && r.unread ? 'new' : 'rest', was = at.group.get(r.key); if (!was || g === 'open' || was === 'open') at.group.set(r.key, g); return at.group.get(r.key); };
 const GROUPS = [['open', 'Not answered'], ['new', 'From the tracker, not read'], ['rest', 'Answered or read']].map(([key, name]) => ({ key, name, test: r => groupOf(r) === key }));
 const about = r => r.bill ? K.named ? `${esc(M.nameOf(r.bill))}, ${nb(esc(r.bill))}` : esc(r.bill) : r.bills.length === 1 && M.bill(r.bills[0]) ? `${esc(M.nameOf(r.bills[0]))}, ${nb(esc(r.bills[0]))}` : r.bills.length ? `${r.bills.length} bills` : '';
 const dot = r => r.unread ? '<i class="ms-new"></i><span class="sr">Not read. </span>' : '', who = r => r.note ? r.title : r.who, short = (s, n = 160) => s.length > n ? `${s.slice(0, n - 1).replace(/\s\S*$/, '')}…` : s;
 const f = q => ({ ...q, open: '' }), unread = q => LIST.rows('me/messages', f(q || LIST.q('me/messages'))).filter(r => r.unread);
 
-LIST.define('me/messages', {
+LIST.define('me/messages', { anew: true,
   noun: ['message', 'messages'], rows, key: r => r.key, called: r => `${who(r)}${r.bill ? ` on ${r.bill}` : ''}`, order: 'at', title: () => 'Messages',
   cols: [{ key: 'from', name: 'From', phone: 1, width: 230, cell: r => `${dot(r)}${r.unread ? `<b>${esc(who(r))}</b>` : esc(who(r))}`, sort: r => who(r) },
     { key: 'say', name: 'Message', phone: 2, cell: (r, small) => `${small ? '' : '<span class="ms-say">'}<span class="ms-about">${about(r)}</span>${small ? '' : '<br>'}${r.say ? `${small && about(r) ? '. ' : ''}${esc(short(r.say, small ? 90 : 160))}` : ''}${small ? '' : '</span>'}` },
@@ -63,7 +64,7 @@ const one = k => rows().find(r => r.key === k) || rows().find(r => r.keys.includ
 const back = r => r.unread ? '' : r.note || M.now() - r.at < 7 * 24 && !r.own && !r.came ? `<button type="button" class="btn second small" ${does('ms-unread', r.key)}>Mark as not read</button>` : '';
 const tools = r => { const l = [r.open ? `<button type="button" class="btn second small" ${does('ms-done', r.key)}>No answer needed</button>` : r.off && !r.own && !r.came ? `<button type="button" class="btn second small" ${does('ms-undone', r.key)}>It does need an answer</button>` : '', back(r)].filter(Boolean); return l.length ? `<div class="ms-do">${l.join('')}</div>` : ''; };
 const body = r => r.note ? `<p class="u-note">The tracker, ${esc(M.when(r.at))}</p>${r.say ? `<p>${esc(r.say)}</p>` : ''}${r.bills.length ? `<div class="p-list ms-bills">${r.bills.map(n => M.bill(n) ? `<a class="ms-bill" href="${esc(write({ v: 'bill', a: n }))}" ${does('to', write({ v: 'bill', a: n }))}><b>${esc(M.nameOf(n))}</b>, ${nb(esc(n))}</a>` : `<p>${esc(n)}</p>`).join('')}</div>` : ''}${tools(r)}`
-  : `<p class="ms-on">${about(r)}</p>${K.talkOf(r.bill)}${K.sinceThen(r.bill, r.t)}${K.sayBox(r.bill)}${K.unsentOn(r.bill).map(n => `<p class="u-note">Not sent yet: your words on <button type="button" class="ms-link" ${does('to', write({ v: 'bill', a: n, line: 'messages' }))}>${nb(esc(n))}</button></p>`).join('')}${tools(r)}`;
+  : `<p class="ms-on">${about(r)}</p>${K.talkOf(r.bill)}${K.sinceThen(r.bill, r.t)}${K.sayBox(r.bill, r.who)}${K.unsentOn(r.bill).map(n => `<p class="u-note">Not sent yet: your words on <button type="button" class="ms-link" ${does('to', write({ v: 'bill', a: n, line: 'messages' }))}>${nb(esc(n))}</button></p>`).join('')}${tools(r)}`;
 // To open it is to read it. That is no change somebody made, so nothing is said of it; "Mark as not read" stands on it.
 const kept = new Set();
 const reads = r => { if (!r.unread || kept.has(r.key)) return; kept.add(r.key); setTimeout(() => D.seen(r.keys).then(() => { kept.delete(r.key); M.refresh('own'); }, e => { kept.delete(r.key); console.warn('read', e?.message || e); }), 0); };
@@ -76,8 +77,10 @@ Object.assign(APP.verbs, {
   'ms-unread': k => { const r = one(k); shut(); at.group.delete(k); return APP.change(() => D.unseen(r.note ? r.keys : r.keys.slice(-1)), { stay: true, tell: true }); },
   'ms-all': () => { const l = unread(); if (!l.length) return APP.tell('All of them are read already'); return APP.change(() => D.seen(l.flatMap(r => r.keys)), { stay: true, tell: true }); },
 });
-// From the first page: the message itself. One that is not here any more stands on its bill.
-APP.verbs.word = n => { const r = n ? one(n) : rows().filter(x => x.unread).sort((a, b) => b.at - a.at)[0]; r ? APP.leaf('message', r.key) : n ? APP.open('bill', n) : APP.go('me/messages'); };
+/** what is not read, in words for the menu under your name: as many as "Not read" on the page, and whose they are, because the mark on top counts only teammates */
+K.notRead = () => { const l = rows().filter(r => r.unread), n = l.length, t = l.filter(r => r.note).length; return !n ? 'All read' : `${n} not read${!t ? '' : t === n ? ', from the tracker' : `, ${t} of them from the tracker`}`; };
+// From the first page: the message itself. The mark on top says whose it is, so without a bill it opens a teammate's, never a note of the tracker's that came later. One that is not here any more stands on its bill.
+APP.verbs.word = n => { const r = n ? one(n) : rows().filter(x => x.unread).sort((a, b) => !!a.note - !!b.note || b.at - a.at)[0]; r ? APP.leaf('message', r.key) : n ? APP.open('bill', n) : APP.go('me/messages'); };
 ['ms-done', 'ms-undone', 'ms-unread', 'ms-all'].forEach(v => APP.saves(v));
 
 // ---------- the page ----------

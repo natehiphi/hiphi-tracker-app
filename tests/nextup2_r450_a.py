@@ -115,7 +115,7 @@ def whose_time(p):
 def small_words(p):
     """"Late" as a word on late cards, once, and "Approve by" in place of "Read it by" """
     for size in BOTH:
-        w = size[0]; t = Practice(p, 'KR', size); s = side(t, 'dd2'); ok(s.startswith('Late, until 1:10 PM') and s.count('Late') == 1, f'{w}: the late one beside the open one says Late', s); s = side(t, 'dd1'); ok('Late' not in s, f'{w}: one that is not late does not', s); s = allwith(t); ok('HB 1562. Late' in s and len(re.findall(r'\bLate\b', s.split('wait')[0])) == 1, f'{w}: so does the list, once', s[:400]); t.shot(f'late-{w}')
+        w = size[0]; t = Practice(p, 'KR', size); s = side(t, 'dd2'); ok(s.startswith('Late, until 1:10 PM') and s.count('Late') == 1, f'{w}: the late one beside the open one says Late', s); s = side(t, 'dd1'); ok('Late' not in s, f'{w}: one that is not late does not', s); s = allwith(t); ok('Late, until 1:10 PM Fix it and send it again Youth mental health app pilot, HB 1562' in s and len(re.findall(r'\bLate\b', s.split('wait')[0])) == 1, f'{w}: so does the list, once', s[:400]); t.shot(f'late-{w}')
         t.press('nav>[href="#week"]'); s = t.text('#v-week [data-do=job][data-a=dd2]'); ok('Late' in s, f'{w}: its card in Week too', s); t.shot(f'late-week-{w}'); t.done(f'late {w}')
         # Late, or closing within two hours: one reason stands there, the more pressing one.
         for who, bill, why in (('KV', 'SB 3076', 'Late, so it comes first'), ('PH', 'SB 3234', 'First, because the Capitol closes in 30 minutes')):

@@ -22,7 +22,7 @@ class Practice:
         if SHOTS: self.pg.screenshot(path=f'{SHOTS}/{name}.png')
     def done(self, tag): ok(not self.errs, f'{tag}: no script error', ' | '.join(self.errs[:3])); self.b.close()
 
-TITLES = re.compile(r'^(Write the testimony|Fix it and send it back|Approve (.+’s|your|the) testimony|Give the second approval|File the testimony|Did it go in\?|Ask (the chair|Chairs? .+?) (for a (hearing|vote)|again)|Choose our (side|position)|Choose who leads it)$')
+TITLES = re.compile(r'^(Write the testimony|Fix it and send it again|Approve (.+’s|your|the) testimony|Give the second approval|File the testimony|Did it go in\?|Ask (the chair|Chairs? .+?) (for a (hearing|vote)|again)|Choose our (side|position)|Choose a lead)$')
 MINE = "return M.mine(M.me()).flatMap(j => [j, ...(j.more||[])]).map(j => ({kind:j.kind, title:M.kind(j).title, bill:j.bill, mon:j.b.position==='m', lead:j.b.leadIds.includes(M.meId()), ids:j.ids.includes(M.meId()), writer:j.d?.submitted_by===M.meId(), today:M.isToday(j), later:!!j.later}))"
 
 @test
@@ -33,7 +33,7 @@ def kinds(p):
         ok(all(x['ids'] and not x['mon'] and x['kind'] != 'no' for x in l), f'{who}: nothing that is not theirs, nothing on a monitored bill, no "Tell the team"', l)
         ok(all(x['lead'] for x in l if x['kind'] in ('ask', 'vote')) or who in ('NT', 'KR'), f'{who}: an ask is its lead’s', l)
         ok(not [x for x in l if x['kind'] == 'second' and x['writer']], f'{who}: never a second look at your own')
-        t.pg.evaluate("() => { location.hash = '#next-up/all'; }"); t.pg.wait_for_timeout(700); s = t.text('#v-next-up-all h1'); n = t.pg.evaluate("async () => (await import('/nextup2/count.js')).withYou().length"); ok(s.startswith(f'{n} with you' if n else 'Nothing is with you'), f'{who}: "with you" counts the list behind it', [n, s]); t.done(who)
+        t.pg.evaluate("() => { location.hash = '#next-up/all'; }"); t.pg.wait_for_timeout(700); s = t.text('#v-next-up-all h1'); n = t.pg.evaluate("async () => (await import('/nextup2/count.js')).withYou().length"); ok(s.startswith(f'{n} with you' if n else 'Nothing'), f'{who}: "with you" counts the list behind it', [n, s]); t.done(who)
 
 @test
 def nobody_left_out(p):
@@ -297,7 +297,7 @@ def own_testimony(p):
 def no_lead(p):
     def setup(rec):
         quiet(rec); b = fresh(rec); lead(rec, b); hearing(rec, b); hearing(rec, b, days=8, committee='FIN'); rec.me.update(is_admin=False, can_approve=True); return b
-    t = Page(p, setup=setup); b = t.x; l = [x for x in mine(t) if x['bill'].replace(' ', '') == b['bill_number']]; ok([x['kind'] for x in l] == ['assign'] and l[0]['title'] == 'Choose who leads it', 'live: testimony to write with no lead is one "Choose who leads it", for whoever approves', l); t.done('no lead')
+    t = Page(p, setup=setup); b = t.x; l = [x for x in mine(t) if x['bill'].replace(' ', '') == b['bill_number']]; ok([x['kind'] for x in l] == ['assign'] and l[0]['title'] == 'Choose a lead', 'live: testimony to write with no lead is one "Choose a lead", for whoever approves', l); t.done('no lead')
 
 @test
 def no_testimony_live(p):

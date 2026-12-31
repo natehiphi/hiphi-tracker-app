@@ -40,15 +40,15 @@ function ask(q) {
   return r.filter(x => full(x, q)).concat(r.filter(x => !full(x, q)));                     // a committee named in full comes first
 }
 // Before a word is typed: where the five pages of People are, what was opened last, what can be done, and Help. The same on a laptop, under the box, and on a phone, as the page Find.
-const PEOPLE = [['legislators', 'Legislators'], ['committees', 'Committees'], ['team', 'Team'], ['coalitions', 'Coalitions'], ['supporters', 'Supporters']];
+const PEOPLE = [['legislators', 'Legislators'], ['committees', 'Committees'], ['team', 'Team'], ['coalitions', 'Coalitions'], ['supporters', 'Supporters']], people = () => PEOPLE.filter(([v]) => v !== 'supporters' || APP.views.supporters?.top);
 const start = () => { const here = (id, title, press) => ({ type: 'act', id, title, press });
-  return [['People', PEOPLE.map(([k, w]) => here(k, w, ['go', k]))], ['Opened lately', APP.lately().slice(0, 3).map(x => here(x.hash, x.name, ['to', x.hash]))], ['Do', DO()],
+  return [['People', people().map(([k, w]) => here(k, w, ['go', k]))], ['Opened lately', APP.lately().slice(0, 3).map(x => here(x.hash, x.name, ['to', x.hash]))], ['Do', DO()],
     ['Help', [here('how', 'How do I…', ['go', 'me/help']), here('words', 'Capitol words and dates', ['leaf', 'help', 'words'])]]].filter(x => x[1].length); };
 const TRY = 'Type a bill, a name, a word like lunch or housing, a question like “food bills that need a hearing”, or what you want to do';
 
 // ---------- the answers, by what they are ----------
 // key: the group's own name in the row of words on top, where it can be asked for alone; without one it only stands under All. few: how many of it stand under All.
-const GROUPS = [['', 'Answer', ['ask'], 4], ['', 'Do', ['do', 'act'], 4], ['', 'With you', ['job'], 3], ['', 'Hearings', ['hearing'], 8], ['bills', 'Bills', ['bill'], 3], ['new', 'Not on our list', ['untracked'], 2], ['people', 'People', ['legislator', 'person', 'supporter', 'note'], 3],
+const GROUPS = [['', 'Answer', ['ask'], 4], ['', 'Do', ['do', 'act'], 4], ['', 'With you', ['job'], 3], ['', 'Hearings', ['hearing'], 8], ['bills', 'Bills', ['bill'], 3], ['new', 'Not on our list', ['untracked'], 2], ['people', 'People', ['legislator', 'person', 'coalition', 'supporter', 'note'], 3],
   ['committees', 'Committees', ['committee'], 2], ['issues', 'Issues', ['issue', 'subject'], 2], ['testimony', 'Testimony', ['letter'], 2], ['messages', 'Messages', ['message'], 2], ['', 'Pages', ['place'], 3], ['', 'Help', ['how', 'word'], 2]];
 const groupOf = r => GROUPS.findIndex(g => g[2].includes(r.type)), LAST = /^(Do|Pages|Help)$/;
 /** the answers in their groups. The group of the first answer stands first; what one can do, pages and help come last unless that is what was asked for */
@@ -111,17 +111,19 @@ APP.verbs['find-older'] = async () => { const y = older = { asked: box.value.tri
 APP.verbs['find-tab'] = k => { tab = k; draw(); if (!small()) quietly(); };
 function mark() { $$('[role=option]', list).forEach((e, i) => { const on = i === at; e.setAttribute('aria-selected', on); if (on) e.scrollIntoView({ block: 'nearest' }); }); at >= 0 ? box.setAttribute('aria-activedescendant', 's-' + at) : box.removeAttribute('aria-activedescendant'); }
 // The bills that are not on our list: asked a moment after the last key, and dropped if the words have changed by then.
+const joined = q => q.replace(/^([hs]c?[br])\s+(?=\d+$)/i, '$1');      // "HB 5" is one number: asked for in two parts, HB 5 itself was not among the first forty
 function fetchOutside() {
   const q = box.value.trim(); clearTimeout(wait);
-  const words = q.split(/\s+/).filter(w => !E.SMALL.test(w.toLowerCase())).join(' ');
+  const words = joined(q).split(/\s+/).filter(w => !E.SMALL.test(w.toLowerCase())).join(' ');
   if (words.length < 3 || /^(lead|follow|give|mute)\s/i.test(q) || E.question(q)) { outside = { asked: '', rows: null }; return; }
   const y = outside = { asked: q, rows: null };
   wait = setTimeout(async () => { let l = []; try { l = await (DEMO ? F.searchPractice(words) : F.searchLive(words)); } catch (e) { y.failed = true; console.warn('search', e?.message || e); } if (outside !== y || box.value.trim() !== q) return; y.rows = l || []; if (opened) draw(true); }, 200);
 }
 // Supporters are read once, when an admin looks for a name; the database gives them to nobody else.
 function fetchPeople() { const q = box.value.trim(); if (!M.admin() || S.peopleLoaded || S.peopleLoading || !/[a-z]{3}|@/i.test(q) || /^[hs]c?[br]\s*\d/i.test(q)) return; DB.loadPeople().then(() => { if (opened) draw(true); }, e => console.warn('supporters', e?.message || e)); }
-// On a phone the words stand in the address, for Back. Never what may be somebody's name, email or phone number: that is kept in this page's memory only, for the step it was typed in.
-let held = { n: -1, q: '' }; const step = () => history.state?.n ?? -1, secret = q => q.includes('@') || /\d{5}|\d{3}\D\d{4}/.test(q) || M.admin() && (S.peopleLoading || supporters(q).length > 0);
+// On a phone the words stand in the address, for Back. Never what may be somebody's name, email, phone number or street address: that is kept in this page's memory only, for the step it was typed in.
+const STREET = /\d{2,}[\d-]*[a-z]?\s+.*\b(?:street|avenue|ave|highway|hwy|road|rd|drive|dr|blvd|boulevard|way|place|pl|lane|ln|loop|parkway|pkwy|circle|court)\b/i;      // "who serves 1130 N Nimitz Hwy"
+let held = { n: -1, q: '' }; const step = () => history.state?.n ?? -1, secret = q => q.includes('@') || E.isAddress(q) || E.halfAddress(q) && /\s/.test(q) || STREET.test(q) || /\d{5}|\d{3}\D\d{4}/.test(q) || M.admin() && (S.peopleLoading || supporters(q).length > 0);
 const remember = () => { const q = box.value.trim(), s = !!q && secret(q); held = { n: step(), q: s ? q : '' }; APP.set({ q: s || !q ? {} : { q } }); };
 function show(on) {
   wrap.classList.toggle('open', on && !!(box.value || !small()));
@@ -146,7 +148,7 @@ function pick(i) {
   switch (r.type) {
     case 'do': return APP.change(r.run, { stay: true, tell: true });
     case 'act': return APP.verbs[r.press[0]](...r.press.slice(1));
-    case 'ask': return APP.to(r.id);
+    case 'ask': return r.who ? leaf('team-write', r.who) : APP.to(r.id);
     case 'job': return r.other ? APP.open('bill', r.bill) : APP.go('next-up', r.id);      // Next Up holds only your own list
     case 'letter': return leaf('past', r.key);
     case 'note': return APP.to(`${write({ v: 'legislator', a: r.id })}/talks`);
@@ -156,6 +158,7 @@ function pick(i) {
     case 'word': return leaf('word', r.id);
     case 'place': return r.id === 'nolead' ? APP.verbs.to('#bills?who=all&lead=nobody') : LEAF[r.id] || APP.under.some(x => x.id === r.id) ? leaf(LEAF[r.id] || r.id) : APP.go(r.id);
     case 'person': return APP.open('teammate', r.id);
+    case 'coalition': return APP.to(`#coalition/${encodeURIComponent(r.id)}`);
     case 'untracked': return APP.open('bill', r.id);
     default: return APP.open(r.type, r.id);      // bill, issue, legislator, committee, hearing, supporter: each has its page, and Back comes back here
   }
@@ -186,7 +189,7 @@ export function mount(el) {
   M.on(() => { if (opened) draw(true); });
   // Another page, or this one again: the box holds what the address holds.
   const where = () => `${APP.at.v}?${APP.at.q?.q || ''}`;
-  APP.onDraw.push(() => { if (small() ? !onPage() : at0 === where()) { if (small() && opened) { box.value = ''; show(false); } return; } at0 = where(); if (APP.at.v !== 'find') return; const q = APP.at.q.q || (held.n === step() ? held.q : ''); if (box.value.trim() !== q) { box.value = q; tab = ''; fetchOutside(); } if (q || small()) { show(true); draw(true); } if (!small()) box.focus({ preventScroll: true }); });
+  APP.onDraw.push(() => { if (small() ? !onPage() : at0 === where()) { if (small() && opened) { box.value = ''; show(false); } return; } const left = !small() && at0?.startsWith('find?'); at0 = where(); if (APP.at.v !== 'find') { if (left) { box.value = ''; show(false); } return; } const q = APP.at.q.q || (held.n === step() ? held.q : ''); if (box.value.trim() !== q) { box.value = q; tab = ''; fetchOutside(); } if (q || small()) { show(true); draw(true); } if (!small()) box.focus({ preventScroll: true }); });
 }
 
 // Find as a page: on a phone, and on a laptop for whoever opens its address. What can be reached without typing stands under the box.

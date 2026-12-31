@@ -30,7 +30,8 @@ with sync_playwright() as p:
         def page(who, hash=''):
             for c in opened: c.close()
             opened.clear(); c = br.new_context(viewport={'width': w, 'height': h}); opened.append(c); g = c.new_page(); g.errs = []; g.on('pageerror', lambda e: g.errs.append(str(e)))
-            g.goto(f'{BASE}/nextup2.html?demo=1&as={who}{hash}'); g.wait_for_function("document.documentElement.dataset.ready === '1'"); g.evaluate("document.fonts.ready.then(() => true)"); g.wait_for_timeout(500); return g
+            g.goto(f'{BASE}/nextup2.html?demo=1&as={who}{hash}', wait_until='domcontentloaded');      # not for the Capitol's photographs, which now and then do not come
+            g.wait_for_function("document.documentElement.dataset.ready === '1'"); g.evaluate("document.fonts.ready.then(() => true)"); g.wait_for_timeout(500); return g
         def panel(g, n): g.evaluate("() => { if (__nextup.APP.leafOpen) __nextup.APP.close(true); }"); g.evaluate("n => __nextup.APP.leaf('bill', n)", n); g.wait_for_timeout(500)
         def shot(g, name):
             if SHOTS: g.screenshot(path=f'{SHOTS}/{name}-{size}.png')
@@ -44,11 +45,11 @@ with sync_playwright() as p:
 
         if want('B12'):
             for who in ('KV', 'KR', 'NH'):
-                g = page(who); l = g.evaluate("() => { const M = __nextup.M, seen = {}; return M.bills().filter(b => b.stage !== 'stopped').map(b => [b.number, M.moveOf(b.number)]).filter(([n, w]) => w.tone === 'mate' && (seen[w.job.kind] = (seen[w.job.kind] || 0) + 1) <= 3).map(([n, w]) => [n, w.job.kind]); }")
+                g = page(who); l = g.evaluate("() => { const M = __nextup.M, seen = {}; return M.bills().filter(b => b.stage !== 'stopped').map(b => [b.number, M.moveOf(b.number)]).filter(([n, w]) => w.tone === 'mate' && (seen[w.job.kind] = (seen[w.job.kind] || 0) + 1) <= 3).map(([n, w]) => [n, w.job.kind]); }"); hot = g.evaluate("() => { const M = __nextup.M; return M.state().jobs.filter(j => !j.done && (M.isLate(j) || j.cap - M.now() <= 2)).map(j => j.bill); }")
                 bad = []
                 for n, k in l:
                     if k in ('approve', 'second'): g.evaluate("n => __nextup.APP.leaf('past', n + '|now')", n); g.wait_for_timeout(350); bad += [('testimony', n, k, x) for x in g.evaluate(DARK, '#leaf')]
-                    g.evaluate("n => { __nextup.APP.close(true); location.hash = '#bill/' + n.replace(' ', ''); }", n); g.wait_for_timeout(350); bad += [('page', n, k, x) for x in g.evaluate(DARK, '#v-bill') if x != 'Send']      # Send belongs to the box for a message to the team
+                    g.evaluate("() => { if (__nextup.APP.leafOpen) __nextup.APP.close(); }"); g.wait_for_function("() => !__nextup.APP.leafOpen"); g.wait_for_timeout(120); g.evaluate("n => { location.hash = '#bill/' + n.replace(' ', ''); }", n); g.wait_for_function("n => document.querySelector('#v-bill:not([hidden])')?.innerText.replace(/\\u00a0/g, ' ').includes(n)", arg=n); g.wait_for_timeout(350); bad += [('page', n, k, x) for x in g.evaluate(DARK, '#v-bill') if x != 'Send' and not (x.startswith('Nudge ') and n in hot)]      # Send belongs to the box for a message to the team; a reminder is dark when the job is late or in its last two hours
                 ok(l and not bad, f'B12 {size}: {who}, a teammate’s job has no dark button ({len(l)} bills)', bad)
             g = page('NH', '#bill/HB1523'); t = g.evaluate("() => [...document.querySelectorAll('#v-bill .bp-move .bp-do .btn')].map(e => [e.textContent.trim(), e.className])")
             ok([x[0] for x in t] == ['Approve', 'Read the testimony'] and all('second' in x[1] for x in t), f'B12 {size}: whoever may approve it still can, with two outlined buttons', t); shot(g, 'B12')

@@ -68,7 +68,7 @@ export const form = (id, f) => { forms.set(id, f); return `<form class="u-form" 
 const drop = id => (forms.get(id)?.ask || []).forEach(x => { delete K.drafts[keyOf(id, x.key)]; });
 const formEl = id => $$('[data-form]').find(e => e.dataset.form === id && e.getClientRects().length), says = id => { const b = formEl(id) && $('.u-send span', formEl(id)); if (b) b.textContent = sendSays(id); };
 async function send(id) {
-  const f = forms.get(id), el = formEl(id); if (!f || !el) return; const v = valuesOf(id), miss = f.ask.find(x => x.must && empty1(v[x.key]));
+  const f = forms.get(id), el = formEl(id); if (!f || !el || APP.resting()) return; const v = valuesOf(id), miss = f.ask.find(x => x.must && empty1(v[x.key]));
   $$('.u-miss', el).forEach(p => { p.hidden = true; });
   if (miss) { const at = $$('[data-f]', el).find(x => x.dataset.key === miss.key), p = $('.u-miss', at.closest('.u-field')); p.textContent = miss.options ? 'Choose one first' : 'This is still empty'; p.hidden = false; APP.say(`${miss.label}. ${p.textContent}`); return (at.matches('div') ? $('button', at) : at).focus(); }
   const e = await APP.change(() => f.save(v), { stay: true, el: $('.u-send', el) }); if (!e) return; drop(id); if (f.then) f.then(e); else APP.redraw();
@@ -85,7 +85,7 @@ APP.verbs['u-pick'] = (k, v, el) => {
 /** empty('No food bill has a hearing yet.', 'See the 15 that need one', press) */
 export const empty = (say, label, press) => `<div class="u-empty"><p>${esc(say)}</p>${label && press ? `<button type="button" class="btn second small" ${does(...press)}>${esc(label)}${line('next', 24)}</button>` : ''}</div>`;
 /** nudge(j, 'Patti'): the button, or who has reminded them and when, for everybody */
-export const nudge = (j, p, named) => { const r = j.reminded?.[p]; return r && C.nudged?.(j, p) ? `<span class="u-nudged">${K.tickOn ? K.tickOn(22) : ''}Nudged ${esc(M.dayOf(r.at) ? M.when(r.at) : M.time(r.at).replace(/ [AP]M$/, ''))} by ${esc(r.mine ? 'you' : r.by)}</span>` : `<button type="button" class="btn second small u-small" ${does('leaf', 'nudge', `${j.id}|${p}`)} aria-label="Nudge ${esc(p)}">Nudge${named ? `<span class="nudge-name">${esc(p)}</span>` : ''}</button>`; };
+export const nudge = (j, p, named) => { const r = j.reminded?.[p]; return r && C.nudged?.(j, p) ? `<span class="u-nudged">${K.tickOn ? K.tickOn(22) : ''}Nudged ${esc(M.dayOf(r.at) ? M.when(r.at) : M.time(r.at).replace(/ [AP]M$/, ''))} by ${esc(r.mine ? 'you' : r.by)}</span>` : `<button type="button" class="btn second small u-small" ${does('leaf', 'nudge', `${j.id}|${p}`)} aria-label="Nudge ${esc(p)}"><span>Nudge${named ? `<span class="nudge-name"> ${esc(p)}</span>` : ''}</span></button>`; };
 
 /** bar('3 picked', [{ say, press }], donePress): the dark bar at the foot. bar(null) takes it away; another page does so too. On a phone two of them stand there and the rest are under More */
 export function bar(say, l = [], done) {
@@ -98,9 +98,9 @@ APP.left = () => { bar(null); shutMenu(); };      // app.js calls it when anothe
 
 /** many(n => `Lead is Patti on ${n} bills`, bills, b => A.lead(b, 'Patti')) -> one entry with one Undo. Saved one after another; where one fails, the others stand and the line says why */
 export async function many(say, items, fn) {
-  const done = []; let why = null, n = 0;
-  for (const x of items) { try { const e = await fn(x); n++; if (e) done.push(e); } catch (x1) { why ||= x1; if (!x1?.plain && x1?.code !== 'P0001') break; } }      // what is no refusal is the connection: the rest would fail as well
-  if (why && !done.length) throw why; if (!done.length) return null;
+  const done = [], half = []; let why = null, n = 0;      // half: one that was saved only in part. It is not counted, and Undo takes that part back too
+  for (const x of items) { try { const e = await fn(x); n++; if (e) done.push(e); } catch (x1) { why ||= x1; if (x1?.half) half.push(x1.half); if (!x1?.plain && x1?.code !== 'P0001') break; } }      // what is no refusal is the connection: the rest would fail as well
+  if (why && !done.length && !half.length) throw why; if (!done.length && !half.length) return null;
   const words = typeof say === 'function' ? say(done.length) : say, reason = why && (why.plain || why.code === 'P0001' ? why.message : 'The tracker did not answer.');
-  return { on: `many:${done.map(e => e.on).join()}`, say: why ? `${n} of ${items.length} saved. ${reason}` : words, more: !!why, back: done.some(e => !e.back) ? null : async () => { for (const e of done.slice().reverse()) await e.back(); } };
+  return { on: `many:${done.map(e => e.on).join()}`, say: why ? `${n} of ${items.length} saved. ${reason}` : words, more: !!why, back: done.some(e => !e.back) ? null : async () => { for (const e of [...half, ...done.slice().reverse()]) await e.back(); } };
 }

@@ -24,7 +24,9 @@ def until(t, js, arg=None):
     try: t.pg.wait_for_function(js, arg=arg, timeout=15000); return True
     except Exception: return False
 def said(t, words): return until(t, "w => (document.querySelector('#undo')?.textContent || '').includes(w)", words)
-def back(t, words): t.click('#undo [data-do=undo]'); return until(t, "w => !(document.querySelector('#undo')?.textContent || '').includes(w) || /taken back|undone|again/i.test(document.querySelector('#undo').textContent)", words)
+def back(t, words):
+    """Undo, until it is said; the page takes no press in the moment after it has changed"""
+    t.click('#undo [data-do=undo]'); r = until(t, "w => !(document.querySelector('#undo')?.textContent || '').includes(w) || /taken back|undone|again/i.test(document.querySelector('#undo').textContent)", words); t.wait(750); return r
 def leads(t, ks): return t.js(f"ks => ks.map(k => {M}.bill(k).leads)", ks)
 def places(t, ks): return t.js(f"ks => ks.map(k => {M}.bill(k).position)", ks)
 
@@ -97,12 +99,12 @@ def sheets(p):
 @test
 def testimony(p):
     """all of it by where it stands, mine or everyone's; what did not go in and earlier sessions when they are asked for; one filter for all"""
-    t = Practice(p, at='#bills/testimony?who=all'); L = "async q => (await import('/nextup2/list.js')).rows('bills/testimony', q).length"; c = t.js(f"() => ({{ open: {M}.letters('all').length, mine: {M}.letters('mine').length, filed: {M}.filed('all').length, past: {M}.pastLetters('').length, missed: {M}.bills().reduce((n, b) => n + {M}.wentWithout(b.number).length, 0) }})")
+    t = Practice(p, at='#bills/testimony?who=all'); L = "async q => (await import('/nextup2/list.js')).rows('bills/testimony', q).length"; c = t.js(f"() => ({{ open: {M}.letters('all').length, mine: {M}.letters('mine').length, by: {M}.letters('mine').filter(x => {M}.has(x.job)).length, filed: {M}.filed('all').length, past: {M}.pastLetters('').length, missed: {M}.bills().reduce((n, b) => n + {M}.wentWithout(b.number).length, 0) }})")
     ok(t.title() == f'Everyone’s testimony: {c["open"]} to finish', 'the title: whose, and how many are to finish', t.title()); ok(t.js(L, {'who': 'all'}) == c['open'] + c['filed'], 'everything of this session', c); ok(t.js(L, {'who': 'all', 'also': 'last'}) == c['open'] + c['past'], 'and of the earlier ones'); ok(t.js(L, {'who': 'all', 'state': 'missed'}) == c['missed'] > 0, 'what did not go in, the whole session', c)
     h = [x.rsplit(' ', 1)[0] for x in t.pg.locator('#v-bills-testimony .li-g h2').all_inner_texts()]; ok(h == [x for x in ['Did it go in?', 'Late, still accepted', 'To write', 'Sent back', 'Waiting for approval', 'Second approval', 'Ready to file', 'Filed'] if x in h] and 'Filed' in h and len(h) > 4, 'its states are the groups', h); ok('Second look' not in t.pg.locator('#v-bills-testimony').inner_text(), 'a second approval is called that'); t.shot('testimony')
     for w, q in (('To write', 'write,fix'), ('To approve', 'approve,second'), ('To file', 'file,check'), ('Did not go in', 'missed')): x = t.pg.locator('#v-bills-testimony .li-chip', has_text=re.compile('^' + w)).first; n = int(x.locator('em').inner_text()); x.click(); t.wait(); ok(len(t.keys()) == n and t.q().get('state') == q, f'{w}: {n}', [len(t.keys()), t.q()]); t.shot('testimony-' + q.split(',')[0]); x.click(); t.wait()
     # mine opens where it is done, somebody else's its bill
-    t.go('#bills/testimony?who=me'); ok(t.title() == f'Your testimony: {c["mine"]} to finish', 'yours', t.title()); r = t.js(f"() => {M}.letters('mine').find(x => {M}.has(x.job)).job.id"); t.click(f'.li-r[data-key="j:{r}"] .li-go'); ok(t.pg.locator('.li-beside').is_visible() and t.pg.locator('.li-page').inner_text() == 'Open it in Next Up', 'a press: beside the list', t.q()); t.click('.li-page'); t.wait(500); ok(t.js('() => location.hash').startswith('#next-up'), 'and where it is done', t.js('() => location.hash')); t.pg.go_back(); t.wait(500)
+    t.go('#bills/testimony?who=me'); ok(t.title() == f'Your testimony: {c["mine"]} to finish' + (f', {c["by"] or "none"} of them by you' if c['by'] < c['mine'] else ''), 'yours', t.title()); r = t.js(f"() => {M}.letters('mine').find(x => {M}.has(x.job)).job.id"); t.click(f'.li-r[data-key="j:{r}"] .li-go'); ok(t.pg.locator('.li-beside').is_visible() and t.pg.locator('.li-page').inner_text() == 'Open it in Next Up', 'a press: beside the list', t.q()); t.click('.li-page'); t.wait(500); ok(t.js('() => location.hash').startswith('#next-up'), 'and where it is done', t.js('() => location.hash')); t.pg.go_back(); t.wait(500)
     t.go('#bills/testimony?who=all'); r = t.js(f"() => {M}.letters('all').find(x => !{M}.has(x.job)).job.id"); t.click(f'.li-r[data-key="j:{r}"] .li-go'); ok('Next Up' not in t.pg.locator('.li-page').inner_text(), 'not one’s own: its bill'); t.click('.li-page'); t.wait(500); ok(re.match(r'#bill/\w+(/testimony)?$', t.js('() => location.hash')), 'its bill', t.js('() => location.hash')); t.pg.go_back(); t.wait(500)
     # earlier testimony by the same filter: words, without marks, in any year; a press reads it
     x = t.js(f"() => {{ const l = {M}.pastLetters(''), o = l.find(x => +x.year < {M}.state().year); return o && [o.key, o.year, o.num]; }}")
@@ -163,6 +165,17 @@ def not_saved(p):
     """a save that fails: a plain sentence, and the page as it was"""
     t, ks = begin(p); camp = "async ks => { const { S } = await import('/staff6/data.js'); return ks.map(k => (S.billCampaigns[window.__nextup.M.bill(k).id] || []).length); }"; was = t.js(camp, ks); t.pg.route('**/rest/v1/bill_campaigns*', lambda r: r.fulfill(status=500, headers={'access-control-allow-origin': '*', 'content-type': 'application/json'}, body='{"message":"no"}') if r.request.method != 'OPTIONS' else r.fallback())
     bar(t, 'Coalition'); t.pg.locator('#leaf .fi-one').filter(has_not_text=re.compile('in it')).first.click(); t.wait(); t.click('#leaf [data-do=picked-save]'); t.wait(1500); ok(t.js(camp, ks) == was, 'nothing changed on the page', t.js(camp, ks)); s = t.js("() => [...document.querySelectorAll('[role=alert], .trouble, #trouble, #undo')].filter(e => e.getClientRects().length).map(e => e.textContent).join(' ')"); ok(s.strip() and 'now' not in s.split('Undo')[0][-20:], 'and it says so', s); ok(t.js(PICKED) == t.js(PICKED) and len(t.js(PICKED)) == 3, 'the three stay picked'); t.done('not saved', allow=('500', 'Failed to load', '{message: no}'))
+
+@test
+def half_out(p):
+    """three bills are taken out of a coalition one after the other; the third is refused, so the first two go back in"""
+    def setup(rec): l = three(rec); c = next(x for x in rec.data['campaigns'] if not x.get('archived_at')); ids = {b['id'] for b in l}; rec.data['bill_campaigns'] = [x for x in rec.data['bill_campaigns'] if x['bill_id'] not in ids] + [{'bill_id': i, 'campaign_id': c['id']} for i in ids]; rec.camp = c; return l
+    t, ks = begin(p, setup); c = t.rec.camp; ids = {b['id'] for b in t.x}; here = lambda: {x['bill_id'] for x in t.rec.data['bill_campaigns'] if x['campaign_id'] == c['id'] and x['bill_id'] in ids}; ok(here() == ids, 'half out: all three are in', here()); seen = []
+    def third(r):
+        if r.request.method != 'DELETE': return r.fallback()
+        seen.append(1); return r.fallback() if len(seen) < 3 else r.fulfill(status=500, headers={'access-control-allow-origin': '*', 'content-type': 'application/json'}, body='{"message":"no"}')
+    t.pg.route('**/rest/v1/bill_campaigns*', third); bar(t, 'Coalition'); t.click(f'#leaf [data-do=picked-camp][data-a="{c["id"]}"]'); t.click('#leaf [data-do=picked-out]'); t.wait(2500)
+    ok(len(seen) == 3 and here() == ids, 'half out: the first two are back in when the third is refused', [len(seen), len(here())]); ok(t.js("async ([ks, c]) => { const { S } = await import('/staff6/data.js'); return ks.every(k => S.billCampaigns[window.__nextup.M.bill(k).id].includes(c)); }", [ks, c['id']]), 'half out: and the page still has all three in it')
 
 @test
 def sorted_lately(p):

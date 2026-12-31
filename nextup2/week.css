@@ -58,10 +58,9 @@
 .wk-end{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:16px;margin-top:var(--s4);padding-top:var(--s4);border-top:1px solid var(--line)}.wk-end.wk-first{margin-bottom:var(--s4);padding:0 0 var(--s4);border:0;border-bottom:1px solid var(--line)}
 .wk-end h2{margin-bottom:var(--s2)}.wk-end section>div{display:grid;gap:var(--s2)}
 
-/* what is due: the colour says whose it is and how soon, as on Next Up */
+/* what is due: whose it is and when stands in its words, so the stripe has one quiet colour (FINDINGS 8) */
 .wk-due1{--c:var(--line);position:relative;display:grid;gap:1px;width:100%;min-height:44px;padding:8px 10px 9px 16px;text-align:left;font-size:16px;line-height:1.3;background:var(--white);box-shadow:inset 0 0 0 1px var(--line);border-radius:0 var(--r3) var(--r3) 0}
 .wk-due1::before{content:"";position:absolute;inset:0 auto 0 0;width:6px;background:var(--c)}.wk-due1:hover{background:var(--field)}.wk-name b,.wk-mine .wk-name{font-weight:650}
-.wk-due1.now{--c:var(--now)}.wk-due1.today{--c:var(--today)}.wk-due1.later{--c:var(--later)}.wk-due1.far{--c:var(--far)}.wk-due1.mate{--c:var(--mate)}.wk-due1.cap{--c:var(--sea)}.wk-due1.done{--c:var(--leaf)}.wk-due1.nobody{--c:var(--ink)}
 .wk-fold{grid-template-columns:minmax(0,1fr) 22px;align-items:center}
 
 .wk-none{padding:var(--s4) 0 var(--s5)}.wk-none p{font-size:var(--t3)}.wk-none>div{display:flex;flex-wrap:wrap;gap:var(--s3);margin-top:var(--s4)}

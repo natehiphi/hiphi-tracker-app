@@ -4,13 +4,13 @@
 import { S } from '../staff6/data.js';
 import * as M from './m.js';
 import * as A from './act.js';
-import * as AWAY from './awayui.js';
 import * as U from './ui.js';
 import * as D from './data2.js';
 import { KIT as K } from './kit.js';
 import { APP } from './app.js';
 import { mine, saveMine } from './keep.js';
 import { LIST } from './list.js';
+import { camps, campName as nameC } from './links.js';
 
 const { esc, does, line } = K, few = n => `${n} ${n === 1 ? 'bill' : 'bills'}`, these = n => n === 1 ? 'this bill' : `these ${n} bills`, clean = o => Object.keys(o).forEach(k => delete o[k]);
 const ids = () => LIST.picked('bills'), bills = () => ids().map(M.bill).filter(Boolean), chosen = {};      // chosen: what is pressed in the open panel, not saved yet
@@ -31,8 +31,8 @@ const lead = {
     const l = bills(), p = chosen.who, some = p != null && l.some(b => b.leads.length === 1 && b.leads[0] !== p), n = p == null ? 0 : l.filter(b => newLead(b, p)).length, fixed = l.filter(b => !M.mayLead(b)), both = p && l.some(b => b.leads.length > 1 && !M.isLead(b, p));
     const who = p === M.me() ? 'You lead' : p === '' ? 'Nobody leads' : `${p} leads`;
     return { title: `Who leads ${these(l.length)}?`, sub: `${leadsNow(l).map((x, i) => i ? x.replace(/^(You|Nobody|Several)/, w => w.toLowerCase()) : x).join(', ')} now.${away(l)}`,
-      html: `${K.people('picked-who', '', null, q => AWAY.tileSay(q, true) || K.few(M.working().filter(b => M.isLead(b, q)).length, 'bill'), q => q === p)}<button type="button" class="p-quiet picked-none" aria-pressed="${p === ''}" ${does('picked-who', '', '')}>Take the lead off</button>${some && p ? `<div class="p-new"><div><p class="p-ask">Where somebody leads already</p><div class="stand" role="group" aria-label="Where somebody leads already"><button type="button" aria-pressed="${!chosen.with}" ${does('picked-with', '')}>${esc(p === M.me() ? 'You take over' : `${p} takes over`)}</button><button type="button" aria-pressed="${!!chosen.with}" ${does('picked-with', '1')}>They lead it together</button></div></div></div>` : ''}${both ? '<p class="u-note">Where several lead already, they all stay.</p>' : ''}${fixed.length ? `<p class="u-note">${esc(`${M.list(fixed.slice(0, 3).map(b => b.number))}${fixed.length > 3 ? ` and ${fixed.length - 3} more` : ''} ${fixed.length === 1 ? 'stays' : 'stay'} with ${M.list([...new Set(fixed.flatMap(b => b.leads))])}. Only ${M.list(M.covers(), 'or')} can take over what an admin leads.`)}</p>` : ''}`,
-      foot: p == null ? button('Choose who leads', true) : n ? button(`${who} ${few(n)}`) : button(p === '' ? 'Nobody leads them now' : `${who} all of them already`, true) };
+      html: `${K.people('picked-who', '', null, K.ledSay, q => q === p)}<button type="button" class="p-quiet picked-none" aria-pressed="${p === ''}" ${does('picked-who', '', '')}>Take the lead off</button>${some && p ? `<div class="p-new"><div><p class="p-ask">Where somebody leads already</p><div class="stand" role="group" aria-label="Where somebody leads already"><button type="button" aria-pressed="${!chosen.with}" ${does('picked-with', '')}>${esc(p === M.me() ? 'You take over' : `${p} takes over`)}</button><button type="button" aria-pressed="${!!chosen.with}" ${does('picked-with', '1')}>They lead it together</button></div></div></div>` : ''}${both ? '<p class="u-note">Where several lead already, they all stay.</p>' : ''}${fixed.length ? `<p class="u-note">${esc(`${M.list(fixed.slice(0, 3).map(b => b.number))}${fixed.length > 3 ? ` and ${fixed.length - 3} more` : ''} ${fixed.length === 1 ? 'stays' : 'stay'} with ${M.list([...new Set(fixed.flatMap(b => b.leads))])}. Only ${M.list(M.covers(), 'or')} can take over what an admin leads.`)}</p>` : ''}`,
+      foot: p == null ? button('Choose a lead', true) : n ? button(`${who} ${few(n)}`) : button(p === '' ? 'Nobody leads them now' : `${who} all of them already`, true) };
   },
   save() { const p = chosen.who, l = bills().filter(b => newLead(b, p)).map(b => b.number), who = p === M.me() ? 'You lead' : p === '' ? 'Nobody leads' : `${p} leads`;
     return U.many(n => `${who} ${few(n)}${p ? '' : ' now'}`, l, n => { const b = M.bill(n); return p === '' ? leaves(n) : A.lead(n, p, !chosen.with && b.leads.length === 1 && !M.isLead(b, p) || undefined); }); },
@@ -51,7 +51,7 @@ const position = {
 };
 
 // ---------- a coalition ----------
-const camps = () => (S.campaigns || []).filter(c => !c.archived_at), inIt = (b, c) => (S.billCampaigns?.[b.id] || []).includes(c.id), nameC = c => c.public_name || c.name;
+const inIt = (b, c) => (S.billCampaigns?.[b.id] || []).includes(c.id);
 const coalition = {
   draw() {
     const l = bills(), c = camps().find(x => x.id === chosen.camp), n = c ? l.filter(b => inIt(b, c)).length : 0, out = l.length - n;

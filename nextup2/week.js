@@ -45,7 +45,7 @@ const watched = () => everything().filter(r => r.watch && !r.h.cancelled);
 const over = h => h.at <= M.now(), ahead = r => !r.h.cancelled && !over(r.h);
 // Each hearing named by its issue, for whoever asks for it: a column of the list, a line on the card.
 const named = x => String(x.cols || '').split(',').includes('issue'), issuesOf = r => [...new Set((r.watch ? r.all : r.ours).flatMap(n => M.bill(n).issues.map(i => i.name)))];
-const camps = () => (S.campaigns || []).filter(c => !c.archived_at), inCamp = (n, v) => (S.billCampaigns?.[M.bill(n).id] || []).includes(camps().find(c => c.slug === v || c.id === v)?.id), slugOf = i => i.slug || M.slug(i.name), ofIssue = (n, v) => M.bill(n).issues.some(i => slugOf(i) === v), some = (v, f) => String(v).split(',').some(f);
+const inCamp = (n, v) => (S.billCampaigns?.[M.bill(n).id] || []).includes(L.camps().find(c => c.slug === v || c.id === v)?.id), slugOf = i => i.slug || M.slug(i.name), ofIssue = (n, v) => M.bill(n).issues.some(i => slugOf(i) === v), some = (v, f) => String(v).split(',').some(f);
 /** the bills a hearing shows: yours, or all of ours, and of a filter only those it asks for */
 function billsOf(r, x = q()) {
   let l = r.watch ? r.all : x.who === 'me' && !x.coalition ? (r.yours.length ? r.yours : r.ours.length ? r.ours : r.all) : r.ours.length ? r.ours : r.all;
@@ -54,11 +54,12 @@ function billsOf(r, x = q()) {
 
 // How our testimony for one hearing of one bill stands. A bill can have two hearings, so it is matched to the hearing's own rows. todo: somebody still has to do something before it is in.
 export function letter(n, h) {
-  const b = M.bill(n), rows = h.rows.filter(r => r.bill_id === b.id).map(r => r.id), l = (jobsOf().get(n) || []).filter(j => !M.asking(j) && rows.includes(j.h?.id)), day = t => M.dayOf(t) === 0 ? M.time(t) : M.date(t).split(' ').slice(0, M.dayOf(t) > -5 ? 1 : 3).join(' ');
+  const b = M.bill(n), rows = h.rows.filter(r => r.bill_id === b.id).map(r => r.id), l = (jobsOf().get(n) || []).filter(j => !M.asking(j) && rows.includes(j.h?.id)), day = t => M.dayOf(t) === 0 ? `today, ${M.time(t)}` : M.date(t).split(' ').slice(0, M.dayOf(t) > -5 ? 1 : 3).join(' ');
   const p = b.past.find(x => rows.includes(x.h?.id)), sent = l.find(j => j.done === 'Filed'); if (p || sent) { const by = p ? p.filer : M.who(sent); return { filed: true, say: `Testimony filed${by && by !== 'Someone' ? ` by ${by === M.me() ? 'you' : by}` : ''}${p ? `, ${day(p.t)}` : ''}` }; }
   let j = l.find(x => !x.done); if (!j && !over(h) && b.position == null) j = choosing(n);     // one choice for the bill, however many hearings
   if (!j || over(h) && j.kind !== 'check') return b.position === 'm' ? { say: 'We only monitor it' } : M.noTestimony(n, h) ? { say: 'No testimony this time' } : !over(h) && b.position != null ? { say: 'Nobody writes testimony yet', todo: true } : over(h) || b.position == null ? null : { say: '' };
-  const mine = M.has(j), who = M.holder(j), t = M.due(j).t, k = j.kind, due = M.dayOf(t) === M.dayOf(h.at) ? (M.dayOnly(t) ? 'the end of the day' : M.time(t)) : `${M.date(t).split(' ')[0]}${M.dayOnly(t) ? '' : ` ${M.time(t)}`}`, x = say => ({ say, todo: true, mine, job: mine ? j.id : '' });      // under another day's heading never "today"
+  const mine = M.has(j), who = M.holder(j), t = M.due(j).t, k = j.kind, short = !M.dayOnly(t) && t > M.now() && t - M.now() <= 2 ? `, ${M.left(t).replace(/ /g, '\u00a0')}` : '',
+    due = M.dayOf(t) === M.dayOf(h.at) ? (M.dayOnly(t) ? 'the end of the day' : `${M.time(t)}${short}`) : M.dayOf(t) === 0 ? (M.dayOnly(t) ? 'the end of today' : `${M.when(t)}${short}`) : `${M.date(t).split(' ')[0]}${M.dayOnly(t) ? '' : ` ${M.time(t)}`}`, x = say => ({ say, todo: true, mine, job: mine ? j.id : '' });      // what is due today says so under every day's heading: "Mon" was read as next Monday
   if (k === 'position') return x(`Waiting for ${mine ? 'you' : who || 'somebody'} to choose our position`);
   if (k === 'assign' || !who) return x('Nobody writes testimony yet');
   if (k === 'approve') return x(mine ? `You approve it by ${due}` : `With ${who} to approve`);
@@ -74,7 +75,7 @@ const chamberOf = r => r.h.by.map(c => M.committee(c).chamber), one = v => v && 
 const filters = [
   { key: 'needs', name: 'What needs us', none: 'All', options: () => NEEDS, test: (r, v) => !!NEEDS.find(x => x[0] === v)?.[2](r) },
   { key: 'issue', name: 'Issue', many: true, words: v => M.issueOf(v) || v, options: () => (S.issues || []).filter(i => !i.archived_at).map(i => [slugOf(i), i.name]).sort((a, b) => a[1].localeCompare(b[1])), test: (r, v) => (r.watch ? r.all : r.ours.concat(r.yours)).some(n => ofIssue(n, v)) },
-  { key: 'coalition', name: 'Coalition', many: true, options: () => camps().map(c => [c.slug || c.id, c.public_name || c.name]), test: (r, v) => r.all.some(n => inCamp(n, v)) },
+  { key: 'coalition', name: 'Coalition', many: true, options: () => L.camps().map(c => [L.campSlug(c), L.campName(c)]), test: (r, v) => r.all.some(n => inCamp(n, v)) },
   { key: 'chamber', name: 'Chamber', options: () => [['House', 'House'], ['Senate', 'Senate']], test: (r, v) => chamberOf(r).includes(v) },
 ];
 function title(x, n) {
@@ -140,8 +141,8 @@ const caresFor = who => n => { const b = M.bill(n); return who === 'me' ? M.isLe
 const dues = LIST.per(() => ({ v: (() => { const x = q(), w = at(), from = monday(w), who = x.who === 'me' && !x.coalition ? 'me' : 'all', cares = caresFor(who), me = M.me(), on = e => Object.assign(e, { day: Math.min(4, M.dayOf(e.at) - from) }), gone = w > 0 ? { list: [], state: '' } : happened(cares, from, w < 0 ? from + 7 : Math.min(0, from + 5)); reading = gone.state;
   const own = w < 0 ? M.bills().filter(b => who === 'all' || M.isLead(b) || b.past.some(p => p.filer === me)).flatMap(b => b.past.filter(p => M.dayOf(p.t) >= from && M.dayOf(p.t) < from + 7 && (who === 'all' || p.filer === me || M.isLead(b))).map(p => ({ type: 'filed', at: p.t, bill: b.number, who: p.h && p.t > time.toT(p.h.scheduled_at) ? p[2] : p.filer }))) : M.week(who === 'me' ? 'mine' : 'all', w).filter(e => e.type === 'job' || e.type === 'capitol');
   return own.map(on).concat(gone.list.map(on)).filter(e => fits(e.bill, x)).sort((a, b) => a.at - b.at); })() }));
-/** how many things are due this week, for Ahead: the number on "What is due" */
-export const dueThisWeek = who => M.week(who === 'me' ? 'mine' : 'all', 0).filter(e => e.type === 'job' || e.type === 'capitol').length;
+/** what is due this week, for Ahead: n is the number on "What is due"; mine of them wait for you and done are done. The rest is with teammates, on bills you lead or follow. */
+export const dueThisWeek = who => { const l = M.week(who === 'me' ? 'mine' : 'all', 0).filter(e => e.type === 'job' || e.type === 'capitol'), done = l.filter(e => e.job?.done); return { n: l.length, done: done.length, mine: l.filter(e => e.job && !e.job.done && M.has(e.job)).length }; };
 const promises = LIST.per(() => { const x = q(), w = at(); return w < 0 ? [] : M.week(x.who === 'me' && !x.coalition ? 'mine' : 'all', w).filter(e => e.type === 'event' && e.kind === 'promised' && fits(e.bill, x)); });
 // Hearings still to be asked for are many, and alike: a day's fold into one line, everyone's always, yours when a day holds more than three. So do four or more of one kind that happened on a day.
 const toAsk = e => !(e.follow || []).length && (e.type === 'job' ? !e.job.done && M.asking(e.job) : e.type === 'capitol' && !e.asked && M.asking(e.job));

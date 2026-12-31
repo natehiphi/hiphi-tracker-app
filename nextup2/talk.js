@@ -165,6 +165,8 @@ const earlier = t => { const l = (t.raw.history || []).slice().reverse(); return
 U.panel('talk', a => {
   open = a || ''; if (st().asked && !$('#leaf:not([hidden]) :is(.talk-four,#talk-said)')) forms.delete(open);      // closed at the question after a talk was saved: opened again it is the next talk, not that question
   const s = st(), t = s.note && noteOf(s.note); if (s.asked) return stand(s); if (s.note && !t) return { title: 'This talk is not here any more', html: '' };
+  // Somebody else's talk can be read here, not changed: the tracker would refuse it.
+  if (t && !M.canEditNote(t)) return { title: 'A talk', sub: `With ${namesOf(s.legs)}`, html: `<p class="talk-said">${esc(t.said)}</p><p class="talk-by">${esc(M.noteBy(t))}</p>`, foot: mayRemove(t) ? `<button type="button" class="btn second" ${does('talk-gone', t.id)}>Remove this talk</button>` : '' };
   return { title: t ? 'Change this talk' : 'Write down a talk', sub: t ? `With ${namesOf(s.legs)}` : '',
     html: `<div class="u-form talk">${t ? '' : who(s)}
       <div class="u-field" data-talk="said"><label class="u-label" for="talk-said">What did they say?</label><textarea id="talk-said" rows="4" maxlength="4000" data-draft="${esc(words(open))}">${esc(K.drafts[words(open)] ?? (t ? t.text : ''))}</textarea><p class="u-miss" hidden>Write what they said first</p></div>
@@ -176,7 +178,7 @@ U.panel('talk', a => {
 const FOUR = [2, 1, -1, -2];
 function stand(s) {
   const n = s.asked, many = s.legs.length > 1, row = id => { const v = M.stance(n, id)?.v || 0; return `<div class="u-field">${many ? `<p class="u-label">${esc(nameOf(id))}</p>` : ''}<div class="u-chips talk-four" role="group" aria-label="Where ${esc(nameOf(id))} stands on ${esc(n)}">${FOUR.map(x => chip(does('talk-stand', id, x), x === v, M.STANCE[x])).join('')}</div></div>`; };
-  return { title: many ? `Where do they stand on ${n}?` : `Where does ${nameOf(s.legs[0])} stand on ${n}?`, sub: `${M.bill(n)?.name || n}. Your talk is saved.`, html: `<div class="u-form talk">${s.legs.map(row).join('')}</div>`, foot: `<button type="button" class="btn ${s.told ? 'main' : 'second'}" ${does('talk-end')}>${s.told ? 'Done' : 'They did not say'}</button>` };
+  return { title: many ? `Where do they stand on ${n}?` : `Where does ${nameOf(s.legs[0])} stand on ${n}?`, sub: `${M.bill(n)?.name || n}. ${s.note ? 'The talk is changed.' : 'Your talk is saved.'}`, html: `<div class="u-form talk">${s.legs.map(row).join('')}</div>`, foot: `<button type="button" class="btn ${s.told ? 'main' : 'second'}" ${does('talk-end')}>${s.told ? 'Done' : s.note ? 'Leave it as it is' : 'They did not say'}</button>` };
 }
 
 // ---------- what a press does ----------
@@ -193,10 +195,12 @@ Object.assign(APP.verbs, {
     const key = words(open), s = st(), t = s.note && noteOf(s.note), text = String($('#talk-said')?.value ?? K.drafts[key] ?? '').trim(), b = billOf(s), issue = issueOf(s); $$('#leaf .u-miss').forEach(p => { p.hidden = true; });
     if (!s.legs.length) return miss('who'); if (!text && !s.answer) return miss('said'); if (s.day > today() || !s.day) s.day = today();
     if (!t) { const e = await press(() => save({ legs: s.legs, text, bill: b?.number, issue, day: s.day, inIt: s.inIt, answer: s.answer, on: s.on })); if (!e) return; const on = typedOn(text); if (on) { s.answer = ''; s.on = ''; return goOn(on.startsWith(text) ? on.slice(text.length).trim() : on); } delete K.drafts[key]; if (!b) return end(); s.asked = b.number; return redraw('.u-chip'); }
-    const r = t.raw, day = v => v ? String(v).slice(0, 10) : null, patch = { body: text }, in1 = withWhom(s.inIt), same = (x, y) => JSON.stringify((x || []).slice().sort()) === JSON.stringify((y || []).slice().sort());
+    const r = t.raw, was = t.text, day = v => v ? String(v).slice(0, 10) : null, patch = { body: text }, in1 = withWhom(s.inIt), same = (x, y) => JSON.stringify((x || []).slice().sort()) === JSON.stringify((y || []).slice().sort());
     if (s.day !== ymd(t.at)) patch.met_on = s.day; if ((b?.id || null) !== (r.bill_id || null)) patch.bill_id = b?.id || null; if (issue !== (r.issue_id || null)) patch.issue_id = issue; if (M.can.notes && !same(in1, r.talked_with)) patch.talked_with = in1;
     if (t.answer === 'will_schedule' && (s.on || null) !== day(r.promised_on)) { patch.promised_on = s.on || null; const w = A.dayedWords(t.id, text, r.promised_on ? dayT(day(r.promised_on), 12) : null, s.on ? dayT(s.on, 12) : null); if (w != null) patch.body = w; }      // our own sentence names the new day at once; somebody's own words stay
-    const e = Object.keys(patch).length === 1 && text === r.body ? true : await press(() => change(t.id, patch)); if (!e) return; const on = typedOn(text); if (on) return goOn(on); delete K.drafts[key]; end();
+    const e = Object.keys(patch).length === 1 && text === r.body ? true : await press(() => change(t.id, patch)); if (!e) return; const on = typedOn(text); if (on) return goOn(on); delete K.drafts[key];
+    // Other words may mean another answer: a talk corrected from "for it" to "against it" left them standing where they were (R-451). The day or who was there changes nothing about that.
+    if (b && text !== was) { s.asked = b.number; return redraw('.u-chip'); } end();
   },
   'talk-stand': async (id, v) => { const s = st(), n = s.asked, e = M.stance(n, id)?.v === +v || await press(() => A.stance(n, id, +v)); if (!e) return; s.told = true; s.legs.length > 1 ? redraw() : end(); },
   'talk-end': end,

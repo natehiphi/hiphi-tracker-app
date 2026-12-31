@@ -14,7 +14,7 @@ import { LIST } from './list.js';
 const { esc, does, line } = K, nb = s => `<span class="nb">${s}</span>`, me = () => M.me(), split = v => String(v || '').split(',').filter(Boolean), year = () => M.state().year;
 const STATE = { write: 'write', position: 'write', assign: 'write', fix: 'fix', approve: 'approve', second: 'second', file: 'file', late: 'file', check: 'check' };
 const STATES = [['write', 'To write'], ['fix', 'Sent back'], ['approve', 'Waiting for approval'], ['second', 'Second approval'], ['file', 'Ready to file'], ['check', 'Did it go in?'], ['filed', 'Filed'], ['missed', 'Did not go in']];
-const DO = { write: 'Write it', position: 'Choose position', assign: 'Choose who leads', fix: 'Fix it', approve: 'Approve it', second: 'Second approval', file: 'File it', late: 'File it' };
+const DO = { write: 'Write it', position: 'Choose position', assign: 'Choose a lead', fix: 'Fix it', approve: 'Approve it', second: 'Second approval', file: 'File it', late: 'File it' };
 const open = r => !!r.job, late = r => open(r) && r.st !== 'check' && (r.job.kind === 'late' || !!r.job.late), on = t => M.dayOf(t) === 0 ? M.time(t) : M.date(t);
 
 // ---------- the rows: one for each piece of testimony ----------
@@ -57,7 +57,7 @@ const GROUPS = [{ key: 'check', name: 'Did it go in?', test: r => r.st === 'chec
 const groups = q => { const l = GROUPS.filter(g => g.key !== 'missed'), y = String(year()); return [...l, { key: 'filed', name: 'Filed', test: r => r.st === 'filed' && r.year === y }, GROUPS.find(g => g.key === 'missed'), ...[...new Set(rowsNow().map(r => r.year))].filter(x => x !== y).sort().reverse().map(x => ({ key: x, name: `Filed in ${x}`, test: r => r.year === x }))]; };
 const TITLE = { 'write,fix': 'to write', 'approve,second': 'waiting for approval', approve: 'waiting for approval', second: 'waiting for a second approval', 'file,check': 'to file', missed: 'that did not go in', filed: 'filed' }, narrowed = q => Object.keys(q).some(k => !/^(who|sort|group|cols|open|also)$/.test(k));
 const title = (q, n) => {
-  const w = q.who === 'me' ? 'Your testimony' : 'Everyone’s testimony', only = narrowed(q); if (!only) { const m = LIST.rows('bills/testimony', q).filter(open).length; return m ? `${w}: ${m} to finish` : w; }
+  const w = q.who === 'me' ? 'Your testimony' : 'Everyone’s testimony', only = narrowed(q); if (!only) { const l = LIST.rows('bills/testimony', q).filter(open), m = l.length, by = l.filter(r => r.job && M.has(r.job)).length; return m ? `${w}: ${m} to finish${q.who === 'me' && by < m ? `, ${by || 'none'} of them by you` : ''}` : w; }
   return q.state && TITLE[q.state] && Object.keys(q).filter(k => !/^(who|sort|group|cols|open|also|state|person)$/.test(k)).length === 0 ? `${w} ${TITLE[q.state]}${n ? `: ${n}` : ''}` : `${w}${n ? `: ${n} found` : ''}`;
 };
 const none = q => {

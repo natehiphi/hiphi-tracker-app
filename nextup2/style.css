@@ -215,3 +215,5 @@ main{grid-row:3;display:grid;grid-template-rows:minmax(0,1fr);min-height:0;min-w
 /* a name to choose whose owner is away: the words take the lines they need */
 .man>span:has(.nx-gone){white-space:normal;line-height:18px}
 @media (max-width:999px){#v-next-up .nx-awaynotes{max-height:none;padding:0 20px;flex:none}}
+/* the sentence over the names, where the lead of a bill is chosen */
+.p-first{margin-bottom:var(--s4)}

@@ -6,6 +6,7 @@ import * as A from './act.js';
 import { S, DB, DEMO, heldFor } from '../staff6/data.js';
 import { store, saveStore } from './keep.js';
 import { ask, forgetAll } from './fetched.js';
+import { prepYear } from './data2.js';
 import { KIT as K } from './kit.js';
 import { APP } from './app.js';
 import * as U from './ui.js';
@@ -32,7 +33,7 @@ async function fresh(i, keys) {
   if (DEMO) return; const { data, error } = await S.supa.from('issues').select(keys.join(',')).eq('id', i.id).maybeSingle(); if (error) throw error; if (!data) stop('That issue is not there any more.'); Object.assign(i, data);
 }
 /** change(i, { goal }, 'The goal is saved') -> the entry for APP.change, or null when it says so already. A day that is only a stamp (…_at) goes along and is no reason to stop. */
-async function change(i, now, say) {
+export async function change(i, now, say) {
   const keys = Object.keys(now), told = keys.filter(k => !/_at$/.test(k)), seen = part(i, told); await fresh(i, keys);
   if (!alike(seen, part(i, told))) stop(`${i.name}: somebody changed this a moment ago. You see it as it is now, and nothing was saved.`);
   const was = part(i, keys), want = part(now, told); if (told.length && alike(part(i, told), want)) return null;
@@ -98,12 +99,12 @@ async function partner(i, r, v) {
 async function dropPartner(i, r) { await DB.removePartnerPosition(r.id); again(i); return { issue: i.name, on: `isspp:${r.id}`, say: `${r.partner_name} is off the list`, back: async () => { await DB.savePartnerPosition({ ...r }, { insert: true }); again(i); } }; }
 
 // ---------- getting it ready between two sessions (091): six answers, then an admin's yes. The rules are v6's (staff6/prep.js), so both say the same of an issue ----------
-export const between = () => M.season().over || M.ended(), next = () => { const d = new Date(), y = M.state().year; return y > d.getFullYear() || !between() ? y : y + 1; };
+export const between = () => M.season().over || M.ended(), next = prepYear;
 const into = i => live().find(x => x.id === i.proposal_into)?.name || 'another issue';
 export const STEPS = [
   { k: 'words', name: 'Name and description', ok: i => !!i.wording_checked_at, says: () => 'Checked' }, { k: 'outlook', name: 'What happened, and what to expect', ok: i => !!i.outlook_checked_at, says: i => i.outlook || 'Checked' },
   { k: 'goal', name: 'Our goal', ok: i => !!(i.goal || '').trim(), says: i => i.goal }, { k: 'points', name: 'At least three talking points', ok: i => (i.talking_points || []).length >= 3, says: i => `${i.talking_points.length} ready` },
-  { k: 'top', name: 'One of our top issues?', ok: i => !!i.top_pick, says: i => i.top_pick === 'no' ? 'No' : 'Yes' }, { k: 'plan', name: 'Keep it, join it with another, or let it go', ok: i => !!i.proposal, says: i => i.proposal === 'merge' ? `Join it with ${into(i)}` : i.proposal === 'retire' ? 'Let it go' : 'Keep it' }];
+  { k: 'top', name: 'One of our top issues?', ok: i => !!i.top_pick, says: i => i.top_pick === 'no' ? 'No' : 'Yes' }, { k: 'plan', name: 'Keep it, join it with another, or put it away', ok: i => !!i.proposal, says: i => i.proposal === 'merge' ? `Join it with ${into(i)}` : i.proposal === 'retire' ? 'Put it away' : 'Keep it' }];
 const HELPER = /^(goal|points)$/;
 /** { state: todo | ready | approved | sent_back, done, of, first } */
 export const prep = i => { const n = STEPS.filter(s => s.ok(i)).length; return { state: /^(ready|approved|sent_back)$/.test(i.prep_state) ? i.prep_state : 'todo', done: n, of: STEPS.length, first: STEPS.find(s => !s.ok(i) && (runs(i) || HELPER.test(s.k))) || null, by: i.prep_by ? M.nameOfId(i.prep_by) : '', note: i.prep_note || '' }; };
@@ -142,12 +143,12 @@ const DO = {
   goal: (i, x) => goalForm(i, () => { K.open.delete('iss-step:goal'); APP.redraw(); }), points: (i, x) => `<p>${(i.talking_points || []).length || 'None'} so far.</p><p class="iss-acts">${small('Write talking points', 'to', `${to(i)}/points`)}</p>`,
   top: (i, x) => `<p class="iss-acts">${small('Yes, a top issue', 'issue-step', x, 'yes')}${small('No', 'issue-step', x, 'no')}</p>`,
   plan: (i, x) => K.open.has('iss-merge') ? U.form(`iss-merge:${i.id}`, { ask: [{ key: 'into', label: 'Join it with', kind: 'one', options: live().filter(o => o !== i).map(o => [o.id, o.name]).sort((a, b) => a[1].localeCompare(b[1])), must: true }], note: 'Nothing changes until an admin says yes.', send: 'Join it with this one', save: v => change(must(x), { proposal: 'merge', proposal_into: v.into }, 'It is joined once an admin says yes'), then: () => { K.open.delete('iss-merge'); K.open.delete('iss-step:plan'); APP.redraw(); } })
-    : `<p class="iss-acts">${small('Keep it', 'issue-step', x, 'keep')}${small('Join it with another', 'unfold', 'iss-merge')}${small('Let it go', 'issue-step', x, 'retire')}</p>` };
+    : `<p class="iss-acts">${small('Keep it', 'issue-step', x, 'keep')}${small('Join it with another', 'unfold', 'iss-merge')}${small('Put it away', 'issue-step', x, 'retire')}</p>` };
 export const goalForm = (i, after) => U.form(`iss-goal:${i.id}`, { ask: [{ key: 'goal', label: `What do we want to win in ${next()}? One or two sentences`, kind: 'long', value: i.goal || '' }], send: 'Save the goal', save: v => goal(slugOf(i), v.goal), then: after });
 U.panel('issue-prep', arg => {
   const i = row(arg); if (!i) return gone; const x = slugOf(i), p = prep(i), all = p.done === p.of, my = s => runs(i) || HELPER.test(s.k) && helps(i), ends = /^(merge|retire)$/.test(i.proposal || '');
   const one = s => { const ok = s.ok(i), key = `iss-step:${s.k}`, open = my(s) && p.state !== 'approved' && (!ok || K.open.has(key)); return `<li${ok ? ' class="ok"' : ''}><h3>${ok ? K.tickOn(24) : '<i class="iss-todo"></i>'}<span>${esc(s.name)}</span>${ok && my(s) && !open && p.state !== 'approved' ? small('Change', 'unfold', key) : ''}</h3>${open ? DO[s.k](i, x) : ok ? `<p>${esc(s.says(i))}</p>` : `<p>${owner(i) ? `${esc(owner(i))} answers this.` : 'Nobody owns it yet.'}</p>`}</li>`; };
-  const yes = !M.admin() || p.state !== 'ready' ? '' : `<div class="iss-yes"><h3>Your yes</h3>${U.form(`iss-yes:${i.id}`, { ask: [], note: i.proposal === 'merge' ? `Your yes joins it with ${into(i)} at once: its ${M.billsOn(i.name).length} bills of this year and whoever follows it move there. That cannot be taken back.` : i.proposal === 'retire' ? 'Your yes takes this issue off the list at once.' : 'It is kept for the new session.', send: i.proposal === 'merge' ? 'Yes, join them now' : i.proposal === 'retire' ? 'Yes, let it go now' : 'Yes, it is ready', save: () => review(x, 'approve'), then: ends ? () => { APP.close(true); APP.go('bills/issues'); } : undefined })}${U.form(`iss-back:${i.id}`, { ask: [{ key: 'note', label: 'Or say what should change', kind: 'long', must: true }], send: owner(i) ? `Send it back to ${owner(i)}` : 'Send it back', save: v => review(x, 'send_back', v.note.trim()) })}</div>`;
+  const yes = !M.admin() || p.state !== 'ready' ? '' : `<div class="iss-yes"><h3>Your yes</h3>${U.form(`iss-yes:${i.id}`, { ask: [], note: i.proposal === 'merge' ? `Your yes joins it with ${into(i)} at once: its ${M.billsOn(i.name).length} bills of this year and whoever follows it move there. That cannot be taken back.` : i.proposal === 'retire' ? 'Your yes takes this issue off the list at once.' : 'It is kept for the new session.', send: i.proposal === 'merge' ? 'Yes, join them now' : i.proposal === 'retire' ? 'Yes, put it away now' : 'Yes, it is ready', save: () => review(x, 'approve'), then: ends ? () => { APP.close(true); APP.go('bills/issues'); } : undefined })}${U.form(`iss-back:${i.id}`, { ask: [{ key: 'note', label: 'Or say what should change', kind: 'long', must: true }], send: owner(i) ? `Send it back to ${owner(i)}` : 'Send it back', save: v => review(x, 'send_back', v.note.trim()) })}</div>`;
   return { title: `Get it ready for ${next()}`, sub: i.name, html: `<div class="iss-panel">${p.state === 'sent_back' && p.note ? `<p class="iss-note"><b>${esc(p.by || 'An admin')} asked for a change:</b> ${esc(p.note)}</p>` : ''}${p.state === 'approved' ? `<p class="iss-note">${esc(p.by || 'An admin')} has said yes.</p>` : ''}${yes}<ol class="iss-steps">${STEPS.map(one).join('')}</ol></div>`,
     foot: p.state === 'approved' || p.state === 'ready' ? p.state === 'ready' && runs(i) ? small('Open it again', 'issue-step', x, 'unready') : '' : runs(i) ? all ? `<button type="button" class="btn main" ${does('issue-step', x, 'ready')}>It is ready${line('next', 28)}</button>` : `<p>${p.done} of ${p.of} are answered</p>` : '' };
 });

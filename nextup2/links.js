@@ -13,13 +13,16 @@ export const LINES = {
   bill: { testimony: 'Testimony', points: 'Talking points', messages: 'Messages', decides: 'Who decides next', facts: 'History and facts' },
   issue: { bills: 'Bills', testimony: 'Testimony', points: 'Talking points', messages: 'Messages', decides: 'Who decides next', goal: 'Goal and history' },
   hearing: { bills: 'Bills', points: 'Talking points', decides: 'Who decides next' },
-  coalition: { bills: 'Bills', team: 'Who helps' },
+  coalition: { hearings: 'Hearings', bills: 'Bills', team: 'People', update: 'The update' },
   legislator: { talks: 'Talks', bills: 'Bills', about: 'About' },
-  supporter: { facts: 'Facts', talks: 'Talks' },
+  supporter: { talks: 'Notes', follow: 'To follow up', facts: 'About them', agreed: 'What they agreed to', history: 'History' },
   setup: { session: 'Session', team: 'Team accounts', yes: 'Waiting for your yes', records: 'Issues and coalitions', connect: 'Alerts and connections', data: 'Personal data' },
 };
 const THINGS = ['bill', 'issue', 'hearing', 'legislator', 'committee', 'coalition', 'supporter', 'teammate'], bare = name => String(name || '').replace(/^\S+ /, '');
 const tidy = h => { try { return decodeURIComponent(h); } catch { return h; } }, slugOf = c => c.slug || M.slug(c.name);
+/** the coalitions there are, and their names in one place: the full one, which a newcomer understands and which stands everywhere, and the short one the team uses, where it is one: HEAL.
+ *  "Climate Health" and its like only say the full one in other words, so they stand nowhere. */
+export const camps = () => (S.campaigns || []).filter(c => !c.archived_at), campSlug = slugOf, campName = c => c?.public_name || c?.name || '', campShort = c => /^[A-Z]{2,6}$/.test(c?.name || '') && c.name !== campName(c) ? c.name : '';
 /** the coalition an address names, as the database has it */
 export const coalitionOf = x => (S.campaigns || []).find(c => slugOf(c) === String(x).toLowerCase() || M.slug(c.name) === M.slug(x) || c.id === x) || null;
 

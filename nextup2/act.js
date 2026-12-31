@@ -147,13 +147,14 @@ async function ask(j, e, byMail = M.mailed(j.id) && M.reach(j).email.length > 0)
   try { for (const l of to) made.push(await addNote(legRow(l.id), b.id, said('asked', l.name, b, b.code, vote), { answer: 'asked', committee: b.code })); if (todo && !left.length) await DB.updateTodo(b.id, todo.id, { done: true }); }
   catch (x) { for (const r of made) await dropNote(r).catch(() => {}); throw x; }
   const m = own().mailed[j.id]; delete own().mailed[j.id]; saveMine(); saveStore();
-  return Object.assign(e, { more: left.length > 0, on: `a:${b.id}`, say: `${b.number}, ${vote ? 'vote' : 'hearing'} asked for${left.length ? `. ${M.list(left.map(l => l.name))} has no email here, so that is still to ask` : ''}`, back: async () => { for (const r of made) await dropNote(r); if (todo && !left.length) await DB.updateTodo(b.id, todo.id, { done: false }); if (m) { own().mailed[j.id] = m; saveMine(); } saveStore(); } });
+  const still = left.length ? `. ${M.list(left.map(l => l.name))} has no email here, so that is still to ask` : '';      // the line names everybody who was asked (FINDINGS 19)
+  return Object.assign(e, { more: left.length > 0, still, on: `a:${b.id}`, say: `${b.number}: asked ${M.list(to.map(l => l.name))} for a ${vote ? 'vote' : 'hearing'}${still}`, back: async () => { for (const r of made) await dropNote(r); if (todo && !left.length) await DB.updateTodo(b.id, todo.id, { done: false }); if (m) { own().mailed[j.id] = m; saveMine(); } saveStore(); } });
 }
 /** One email may ask about several bills of the same chair. They are written down together and taken back together; if one does not go through, none does. */
 async function askAll(j, e) {
   const byMail = M.mailed(j.id) && M.reach(j).email.length > 0, l = M.withIt(j), got = [], names = l.map(x => x.bill), undo = async () => { for (const x of got.slice().reverse()) await x.back(); };
   if (l.length < 2) return ask(j, e); try { for (const x of l) got.push(await ask(x, {}, byMail)); } catch (x) { await undo().catch(() => {}); throw x; }
-  const was = (own().also || {})[j.id] || null; if (was) delete own().also[j.id]; saveMine(); return Object.assign(e, { more: got[0].more, on: got[0].on, say: `Hearings asked for on ${M.list(names)}${got[0].more ? `. ${got[0].say.split('. ').slice(1).join('. ')}` : ''}`, back: async () => { await undo(); if (was) { (own().also = own().also || {})[j.id] = was; saveMine(); } } });
+  const was = (own().also || {})[j.id] || null; if (was) delete own().also[j.id]; saveMine(); return Object.assign(e, { more: got[0].more, on: got[0].on, say: `Hearings asked for on ${M.list(names)}${got[0].still}`, back: async () => { await undo(); if (was) { (own().also = own().also || {})[j.id] = was; saveMine(); } } });
 }
 export const also = (id, other) => { const o = own().also = own().also || {}, on = M.withIt(job(id)).some(x => x.id === other), l = o[id] && !Array.isArray(o[id]) ? o[id] : {}; o[id] = { ...l, [other]: !on }; const m = own().mailed[id]; if (m && m.ids) m.ids = on ? m.ids.filter(x => x !== other) : m.ids.concat(other); saveMine(); return !on; };
 /** The email was opened, and it names these bills. Whether it was sent, only the person knows, so the job asks. */
@@ -225,7 +226,7 @@ const alike = (a, b) => a.slice().sort().join() === b.slice().sort().join(), lea
 const putLeads = async (b, l) => {
   const had = (db.assignments[b.id] || []).slice(), add = l.filter(x => !had.includes(x)), off = had.filter(x => !l.includes(x)), rows = () => db.supa.from('bill_assignments');
   if (add.length) { const { error } = await rows().upsert(add.map(x => ({ bill_id: b.id, advocate_id: x, is_lead: true })), { onConflict: 'bill_id,advocate_id', ignoreDuplicates: true }); if (error) throw error; db.assignments[b.id] = had.concat(add); }
-  if (off.length) { const { error } = await rows().delete().eq('bill_id', b.id).in('advocate_id', off); if (error) { if (!add.length) throw error; stop(`${M.list(add.map(nameOfId))} ${add.length > 1 ? 'lead' : 'leads'} ${b.number} now, but ${M.list(off.map(nameOfId))} could not be taken off. Try again.`); } }
+  if (off.length) { const { error } = await rows().delete().eq('bill_id', b.id).in('advocate_id', off); if (error) { if (!add.length) throw error; const both = had.concat(add); throw Object.assign(new Error(`${M.list(add.map(nameOfId))} ${add.length > 1 ? 'lead' : 'leads'} ${b.number} now, but ${M.list(off.map(nameOfId))} could not be taken off. Try again.`), { plain: true, half: { on: `l:${b.id}`, back: () => leadsBack(b, both, had) } }); } }      // half: what was saved all the same, for the Undo of several at once (ui.js, many)
   db.assignments[b.id] = l.slice();
 };
 /** what somebody else did to the leads, in words */
@@ -249,9 +250,11 @@ export async function unlead(n, who) {
 }
 export async function follow(n, on) { const b = M.bill(n), set = async v => { await DB.follow(b.id, v); const l = db.followersBy[b.id] = (db.followersBy[b.id] || []).filter(x => x !== meId()); if (v) l.push(meId()); saveStore(); }; await set(on); return { bill: n, on: `f:${b.id}`, say: on ? `You follow ${n}` : `You no longer follow ${n}`, back: () => set(!on) }; }
 /** A word to whoever has it: a message on the bill that names them, which reaches them the way they chose. */
+/** A hearing with several bills is saved bill by bill (who goes, its video). When one is refused, those before it are put back, so that what the page says ("did not go through") is so; where that fails too, it says how far it came. */
+export const each = async (l, to, from) => { const done = []; try { for (const x of l) { await to(x); done.push(x); } } catch (e) { let left = 0; for (const x of done.reverse()) await Promise.resolve().then(() => from(x)).catch(() => { left++; }); if (left) throw Object.assign(new Error(`Saved for ${left} of the ${l.length} bills only. Try again.`), { plain: true }); throw e; } };
 /** Who of us will be in the room, the same line Staff v6 keeps. A sitting can be several rows (one to a bill): to go is to be on one of them, not to go is to be on none. */
 export async function going(h, on) {
-  const rows = on ? [h.rows[0].id] : M.sittingRows(h).concat(M.movedRows(h)).map(r => r.id).filter(r => (db.attend?.[r] || []).includes(meId())), set = async v => { for (const r of rows) await DB.attend(r, v); saveStore(); };      // the practice copy keeps it through a reload, as everything else (R-440: a tester's "I'm going" was gone the next day)
+  const rows = on ? [h.rows[0].id] : M.sittingRows(h).concat(M.movedRows(h)).map(r => r.id).filter(r => (db.attend?.[r] || []).includes(meId())), set = async v => { await each(rows, r => DB.attend(r, v), r => DB.attend(r, !v)); saveStore(); };      // the practice copy keeps it through a reload, as everything else (R-440: a tester's "I'm going" was gone the next day)
   // Said with its time and room, and the day when it is not today: with two hearings open in a row, "You are going" did not say which (R-440).
   const d = M.dayOf(h.at), which = `${d === 0 ? '' : d === 1 ? 'tomorrow, ' : `${M.date(h.at)}, `}${M.time(h.at)}, ${M.roomSay(h)}`;
   await set(!!on); return { on: `att:${h.id}`, say: on ? `You are going: ${which}` : 'You are not going', back: () => set(!on) };
@@ -306,8 +309,8 @@ export async function track(n, raw, o) {
 export async function untrack(n) {
   const b = M.bill(n) || stop('That bill is not on our list.'), raw = b.raw; if (!M.canDrop(n)) stop(`${n} has testimony on its way, or the public can see it. It stays on the list.`);
   if (!DEMO) { const r = await DB.billNow(b.id, ['is_public', 'tracked']), l = await DB.reloadDrafts(b.id); if (r) Object.assign(raw, r); if (raw.is_public || l.some(d => !/^(draft|cancelled)$/.test(d.status))) stop(`${n}: ${raw.is_public ? 'the public can see it now' : 'it has testimony on its way now'}. It stays on the list.`); if (r && r.tracked === false) stop(`${n} was taken off our list already.`); }
-  const hs = (db.hearings || []).filter(h => h.bill_id === raw.id);
-  await DB.untrack(raw.id); if (DEMO) { store.removed[raw.id] = 1; delete store.added[raw.id]; } saveStore();
+  const hs = (db.hearings || []).filter(h => h.bill_id === raw.id), bills = db.bills, hearings = db.hearings;      // refused: the bill and its hearings are still there
+  try { await DB.untrack(raw.id); } catch (x) { db.bills = bills; db.hearings = hearings; throw x; } if (DEMO) { store.removed[raw.id] = 1; delete store.added[raw.id]; } saveStore();
   return { bill: n, on: `t:${raw.id}`, say: `We do not track ${n} any more`, back: async () => {
     if (!DEMO) { const { error } = await db.supa.from('bills').update({ tracked: true }).eq('id', raw.id); if (error) throw error; }
     delete store.removed[raw.id]; if (!db.bills.some(x => x.id === raw.id)) db.bills.push(raw); db.hearings.push(...hs.filter(h => !db.hearings.some(x => x.id === h.id))); saveStore(); } };
@@ -392,11 +395,13 @@ export async function promiseDay(n, leg, day) {
   const say = `${n}: ${l.name} promised a ${b.heard ? 'vote' : 'hearing'}${day != null ? ` for ${date(day)}` : ', with no day'}`; if (r.advocate_id !== meId()) return Object.assign(await note({ leg, legs: [String(leg)], bill: n, text: '', promised: day ?? true, at: now() }), { say });
   return { bill: n, note: String(r.id), on: `n:${r.id}`, say, back: await correct(r, { promised_on: day != null ? ymd(day) : null, body: dayWords(r, day) }) };
 }
+// data.js changes the row on the page before it asks. Refused, the row goes back to what it was, so that the page is true and the same press can be tried again.
+const kindly = async (rows, is, save) => { const at = () => rows().findIndex(is), i = at(), had = i < 0 ? null : { ...rows()[i] }; try { return await save(); } catch (x) { const k = at(); if (k >= 0) { if (had) rows()[k] = had; else rows().splice(k, 1); } throw x; } };
 const SAYS = { 2: 'yes', 1: 'leaning_yes', 0: 'unknown', '-1': 'leaning_no', '-2': 'no' };
 export async function stance(n, leg, v) { const b = M.bill(n), l = M.legislator(leg), was = M.stance(n, leg)?.v || 0; if (was === v) return null;
   // Read again first: a teammate may have written a stand, or a note beside it, since this page was opened.
   const same = async (x, end) => { if (DEMO) return; const { data, error } = await db.supa.from('legislator_stances').select('*').eq('bill_id', b.id).eq('legislator_id', legRow(leg)).maybeSingle(); if (error) throw error; const i = db.stances.findIndex(s => s.bill_id === b.id && String(s.legislator_id) === String(leg)); if (data) { if (i < 0) db.stances.push(data); else db.stances[i] = data; } const s = data?.stance || 'unknown'; if (s !== SAYS[x]) { const k = Object.keys(SAYS).find(z => SAYS[z] === s); stop(`${data?.updated_by && data.updated_by !== meId() ? nameOfId(data.updated_by) : 'Somebody'} wrote “${M.STANCE[k] || s}” for ${l.name} ${end}`); } };
-  await same(was, 'a moment ago. Nothing was changed.'); const set = async x => { await DB.setStance(b.id, legRow(leg), { stance: SAYS[x] }); if (DEMO) store.stands[`${b.id}|${leg}`] = db.stances.find(s => s.bill_id === b.id && String(s.legislator_id) === String(leg)); saveStore(); }; await set(v); return { bill: n, leg, on: `s:${n}|${leg}`, say: `${l.name}, ${M.STANCE[v].toLowerCase()} on ${n}`, back: async () => { await same(v, 'since. It was not taken back.'); await set(was); } }; }
+  await same(was, 'a moment ago. Nothing was changed.'); const set = async x => { await kindly(() => db.stances, s => s.bill_id === b.id && String(s.legislator_id) === String(leg), () => DB.setStance(b.id, legRow(leg), { stance: SAYS[x] })); if (DEMO) store.stands[`${b.id}|${leg}`] = db.stances.find(s => s.bill_id === b.id && String(s.legislator_id) === String(leg)); saveStore(); }; await set(v); return { bill: n, leg, on: `s:${n}|${leg}`, say: `${l.name}, ${M.STANCE[v].toLowerCase()} on ${n}`, back: async () => { await same(v, 'since. It was not taken back.'); await set(was); } }; }
 
 // ---------- what the team tells one another ----------
 // The tracker sends a message to the people on the bill as soon as it is written, so taking it off the bill does not call it back.

@@ -2,17 +2,17 @@
 // made here, in this tab's memory, as the practice day starts. The database and demo/snapshot.json are not touched, and nothing here runs on the real tracker.
 //   two bills nobody leads (the same two, and the same mark, as staff8/practice.js, because the two share one practice store in a tab)
 //   one bill with a hearing this week and no position yet, so the public reads none either
-// Next Up's marks count here too, and are only read: the practice day is shared, and what Next Up made in it is not made a second time.
+// The marks are Next Up's too, both ways: the practice day is shared in a tab, and what one of the two made in it the other must not make a second time (it chose HB 1961 where HB 1965 was chosen already).
 import { S, DEMO, practiceKept } from '../staff6/data.js';
-import { store } from './keep.js';
+import { store, setupKept } from './keep.js';
 import { can } from './can.js';
-const MARK = 'hiphi8_practice_nolead', MARK2 = 'nu2_practice_open', MARK3 = 'nu2_practice_late', THEIRS = { [MARK2]: 'nextup_practice_open', [MARK3]: 'nextup_practice_late' }, NOLEAD = ['HB2444', 'SB3125'], has = k => { try { return [k, THEIRS[k]].some(x => x && sessionStorage.getItem(x) === '1'); } catch { return false; } }, set = k => { try { sessionStorage.setItem(k, '1'); } catch { /* every load is a fresh day */ } };
+const MARK = 'hiphi8_practice_nolead', MARK2 = 'nu2_practice_open', MARK3 = 'nu2_practice_late', THEIRS = { [MARK2]: 'nextup_practice_open', [MARK3]: 'nextup_practice_late' }, NOLEAD = ['HB2444', 'SB3125'], has = k => { try { return [k, THEIRS[k]].some(x => x && sessionStorage.getItem(x) === '1'); } catch { return false; } }, set = k => { try { [k, THEIRS[k]].forEach(x => x && sessionStorage.setItem(x, '1')); } catch { /* every load is a fresh day */ } };
 /** bills put on the list, or taken off it, before a reload or by somebody else on a shared record. A page that did not take them in would later save the list without them. */
 export function joined() { Object.values(store.added).forEach(r => { if (r.id && !S.bills.some(b => b.id === r.id)) { S.bills.push(r); S.demoTriaged?.add(r.id); } }); S.bills = S.bills.filter(b => !store.removed[b.id]); }
 export function practiceDay() {
   if (!DEMO) return;
   joined();
-  asOf(); const find = n => S.bills.find(b => b.bill_number === n);
+  asOf(); setupKept(); const find = n => S.bills.find(b => b.bill_number === n);
   if (!(practiceKept() && has(MARK))) { NOLEAD.map(find).filter(b => b && (S.assignments[b.id] || []).length === 1 && !(S.drafts[b.id] || []).length).forEach(b => { S.assignments[b.id] = []; }); set(MARK); }
   // Late testimony with one approval (R-440), only when the address asks for it: ?late=approve, testimony due today that waits for its first approval; ?late=file, one that got it an hour ago, with 7 hours left, and still waits for the second approval.
   const late = can.oneApproval && new URLSearchParams(location.search).get('late'); if (/^(approve|file)$/.test(late || '') && !(practiceKept() && has(MARK3))) { lateOne(late === 'file'); set(MARK3); }

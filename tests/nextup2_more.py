@@ -29,7 +29,7 @@ def menu(p):
             else: pg.click('header>nav>[data-of=people]'); pg.wait_for_timeout(400); pg.click(f'.u-tops a[href="#{v}"]:visible')
             pg.wait_for_timeout(600); ok(pg.evaluate('location.hash') == f'#{v}' and pg.locator(f'#v-{v}').is_visible() and pg.evaluate(CURRENT) == [PEOPLE(w)], f'{tag}: {v} opens, {PEOPLE(w)} is marked', [pg.evaluate('location.hash'), pg.evaluate(CURRENT)])
             t.shot(f'{v}-{w}'); ok(not pg.evaluate(OLD), f'{tag}: {v}, no way to the older app', pg.evaluate(OLD))
-        go(t, '#next-up'); pg.click('#me'); pg.wait_for_timeout(600); items = pg.eval_on_selector_all('#leaf .p-line b', 'l => l.map(a => a.textContent)'); ok(items == ['Messages', 'Alerts', 'Colours', 'Getting started', 'Help and keys', 'Started and sent', 'Setup'], f'{tag}: under the name, what is for them', items); t.shot(f'name-{w}'); ok(not small(t, '#leaf .p-line'), f'{tag}: a thumb’s height there too', small(t, '#leaf .p-line'))
+        go(t, '#next-up'); pg.click('#me'); pg.wait_for_timeout(600); items = pg.eval_on_selector_all('#leaf .p-line b', 'l => l.map(a => a.textContent)'); ok(items == ['Messages', 'Alerts', 'Colours', 'Getting started', 'Help and keys', 'Add somebody you met', 'Started and sent', 'Setup'], f'{tag}: under the name, what is for them', items); t.shot(f'name-{w}'); ok(not small(t, '#leaf .p-line'), f'{tag}: a thumb’s height there too', small(t, '#leaf .p-line'))
         inside = pg.evaluate("() => { const r = document.querySelector('#leaf').getBoundingClientRect(); return [r.left >= 0, r.right <= innerWidth, r.top >= 0, r.bottom <= innerHeight, document.documentElement.scrollWidth <= innerWidth]; }"); ok(all(inside), f'{tag}: it is wholly on the screen', inside)
         pg.click('#leaf [data-do=go][data-a="me/help"]'); pg.wait_for_timeout(600); s = t.text('#v-me-help'); ok('Crossover' in s and 'Write testimony and get it filed' in s and 'Undo what you just did' in s, f'{tag}: Help has the words, the dates, how to, and the keys', s[:300]); ok(not pg.evaluate(OLD), f'{tag}: help, no way to the older app', pg.evaluate(OLD))
         go(t, '#next-up'); pg.click('#me'); pg.wait_for_timeout(500); pg.keyboard.press('Escape'); pg.wait_for_timeout(500); ok(not pg.locator('#leaf').is_visible() and pg.evaluate('document.activeElement.id') == 'me', f'{tag}: Escape closes it and focus goes back')
@@ -67,7 +67,7 @@ def committees_yours_first(p):
 
 @test
 def no_old_app(p):
-    mine = 'nextup2.html nextup2/app.js nextup2/main.js nextup2/links.js nextup2/me.js nextup2/interim.js nextup2/setup.js nextup2/alerts.js nextup2/signin.js nextup2/help.js nextup2/people.js nextup2/week.js nextup2/ahead.js nextup2/next.js'.split()
+    mine = 'nextup2.html nextup2/app.js nextup2/main.js nextup2/links.js nextup2/me.js nextup2/setup.js nextup2/alerts.js nextup2/signin.js nextup2/help.js nextup2/people.js nextup2/week.js nextup2/ahead.js nextup2/next.js'.split()
     bad = [(f, i + 1) for f in mine for i, l in enumerate((ROOT / f).read_text().split('\n')) if re.search(r'Staff(\s|\\u00a0|&nbsp;)v\d|staff\d\.html', l) and not l.startswith(('export const six', '//'))]
     ok(not bad, 'source: no link and no words to the older app in these files', bad)
     for w, h in ((1440, 900), (390, 844)):
@@ -115,12 +115,12 @@ def whose_late(p):
             if admin == 'approver': rec.me.update(can_approve=True)
             elif admin: rec.me.update(is_admin=True)
             return b
-        t = Page(p, setup=setup); b = t.x; n = num(b); s = t.text()
+        t = Page(p, setup=setup, march=True); b = t.x; n = num(b); s = t.text()      # at nine in the morning: "within two hours" is of the same day
         ok(n in t.pg.evaluate(LATE), f'late, {tag}: the letter is behind', t.pg.evaluate(LATE))
         seen = n in ' '.join(t.pg.locator('#v-next-up .nx-yellow').all_inner_texts()).replace('\xa0', ' ')      # since R-451: only when the Capitol closes within two hours, and you may help. Before that it stands on Big Picture, for everybody
         if shown is not None: ok(seen == shown, f"late, {tag}: {'said' if shown else 'not said'} in Next Up", s[:400])
         t.pg.evaluate("window.__nextup.APP.to('#picture')"); t.pg.wait_for_selector('#v-picture h1'); t.pg.wait_for_timeout(400); ok(n in t.text('#v-picture').replace('\xa0', ' '), f'late, {tag}: Big Picture has it at risk, for everybody', t.text('#v-picture')[:300]); t.pg.evaluate("window.__nextup.APP.go('next-up')"); t.pg.wait_for_timeout(300)
-        # a bill nobody leads is a job, "Choose who leads it", for whoever approves; an admin gets it only when nobody does (R-439)
+        # a bill nobody leads is a job, "Choose a lead", for whoever approves; an admin gets it only when nobody does (R-439)
         lists = t.pg.evaluate("() => window.__nextup.M.nextUp().some(j => j.kind === 'assign')")
         ok(lists == (admin == 'approver'), f"late, {tag}: choosing who leads the bill nobody leads is {'' if admin == 'approver' else 'not '}on your list", s[:400])
         t.pg.evaluate("window.__nextup.APP.leaf('team')"); t.pg.wait_for_timeout(600); ok(t.pg.evaluate("location.hash") == '#picture/team' and t.pg.locator('.team-rows li').count() > 0, f'late, {tag}: the team’s day still has the whole list', t.text('#page')[:300]); t.done(f'late {tag}')
@@ -138,7 +138,7 @@ def practice_copy(p):
             pg.on('console', lambda m: errs.append(m.text) if m.type == 'error' else None); pg.on('pageerror', lambda e: errs.append(str(e)))
             pg.goto(f'{BASE}/nextup2.html?demo=1&as={who}'); pg.wait_for_function("document.documentElement.dataset.ready === '1'", timeout=20000); pg.wait_for_timeout(500)
             shot = lambda n: SHOTS and pg.screenshot(path=f'{SHOTS}/demo-{who}-{n}-{w}.png'); shot('next-up')
-            bad = pg.evaluate("() => { const M = window.__nextup.M, f = document.querySelector('#v-next-up .nx-loud'), s = f ? f.innerText : ''; return M.behind().filter(j => !M.has(j) && !M.isLead(j.b) && !M.follows(j.b) && j.by !== M.me() && !(M.canApprove() && (!M.admin() || j.ids.some(id => M.personOf(M.nameOfId(id))?.can_approve))) && s.includes(j.bill)).map(j => j.bill); }"); ok(not bad, f'{who} {w}: no late work of others that does not touch you', bad)
+            bad = pg.evaluate("() => { const M = window.__nextup.M, f = document.querySelector('#v-next-up .nx-loud'), s = f ? f.innerText : ''; return M.behind().filter(j => !(M.canTake(j) && j.cap - M.now() <= 2) && !M.has(j) && !M.isLead(j.b) && !M.follows(j.b) && j.by !== M.me() && !(M.canApprove() && (!M.admin() || j.ids.some(id => M.personOf(M.nameOfId(id))?.can_approve))) && s.includes(j.bill)).map(j => j.bill); }"); ok(not bad, f'{who} {w}: no late work of others that does not touch you, except in its last two hours for whoever may help', bad)
             ok(('with no lead' in pg.inner_text('#v-next-up')) <= pg.evaluate('window.__nextup.M.admin()'), f'{who} {w}: no lead only for admins')
             pg.click('#me'); pg.wait_for_timeout(500); shot('name'); pg.keyboard.press('Escape')
             pg.evaluate("location.hash = '#committees'"); pg.wait_for_timeout(600); shot('committees')

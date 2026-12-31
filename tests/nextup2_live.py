@@ -139,6 +139,8 @@ def late_second_press(p):
     def middle(loc): loc.scroll_into_view_if_needed(); b = loc.bounding_box(); return [b['x'] + b['width'] / 2, b['y'] + b['height'] / 2]
     LAPTOP, PHONE = (1440, 900), (390, 844); HELD = 'Press again for HB 1518'; acts = lambda t: [x['body']['p_action'] for x in t.rec.rpc_calls('testimony_transition')]; tapper = lambda g, w: g.touchscreen.tap if w < 1000 else g.mouse.click
     once = {'file': ['file'], 'check': ['file'], 'missed': [], 'send': ['submit'], 'approve': ['approve'], 'give': [], 'back': ['request_changes']}
+    # What was done stands for a moment with the name of the next job; then that one is there, with its own button.
+    def arrived(t): t.pg.wait_for_function("() => !document.querySelector('#v-next-up .filed') && !!document.querySelector('#v-next-up .open [data-do=finish]') && !document.getAnimations().some(a => a.playState === 'running')")
     # on the real path, against the stand-in database: each kind of job with another like it behind; beside: 24 px off, as a finger does
     for kind, gaps in (('file', (300, 1000, 2000, 4000)), ('send', (1000, 2000)), ('approve', (1000,)), ('give', (1000,)), ('check', (1000,)), ('missed', (1000,)), ('back', (1000,))):
         for w, h in (LAPTOP, PHONE):
@@ -154,13 +156,13 @@ def late_second_press(p):
         ok(acts(t) == ['submit', 'submit'] and 'Press again' not in t.said(), f'late press at {w}: one Send after another, four seconds apart, both go', [acts(t), t.said()]); t.done(f'late press send send {w}')
     # what it says, that it is read out, that Undo still belongs to what was done, and that it goes away by itself
     for w, h in (LAPTOP, PHONE):
-        t = Page(p, w, h, setup=two('file')); tap = tapper(t.pg, w); xy = middle(t.pg.locator('#v-next-up .open [data-do=finish]').first); tap(*xy); t.pg.wait_for_timeout(1200); tap(*xy); t.pg.wait_for_timeout(500)
+        t = Page(p, w, h, setup=two('file')); tap = tapper(t.pg, w); xy = middle(t.pg.locator('#v-next-up .open [data-do=finish]').first); tap(*xy); arrived(t); tap(*xy); t.pg.wait_for_timeout(500)
         ok(HELD in t.said() and HELD in (t.pg.text_content('#say') or ''), f'late press at {w}: it says how to go on, and reads it out', [t.said(), t.pg.text_content('#say')]); ok('HB 108 filed' in t.said(), f'late press at {w}: and what the first one did', t.said()); ok(w > 1000 or t.pg.locator('#undo [data-do=undo]:visible').count() == 1, f'late press at {w}: its Undo is in sight', t.said()); t.shot(f'late-{w}')
         u = t.pg.locator('#v-next-up [data-do=undo]:visible, #undo [data-do=undo]:visible'); ok(u.count() >= 1, f'late press at {w}: there is an Undo for the filing', u.count()); t.pg.wait_for_timeout(16500); ok(HELD not in t.said(), f'late press at {w}: the line goes away by itself', t.said()); t.press('#v-next-up .nx-all', 600); t.press('#leaf [data-key="wy:done"]', 400); t.press('#leaf [data-do=undo]', 1300);      # after the line, Undo stands under All with you for the day
         ok(acts(t) == ['file', 'unfile'], f'late press at {w}: and Undo takes back the filing', acts(t)); t.done(f'late press says {w}')
     # it stands in nobody's way: another spot, the keyboard, and the same spot once there was time to read
-    t = Page(p, setup=two('file')); f = t.pg.locator('#v-next-up .open [data-do=finish]').first; b = f.bounding_box(); y = b['y'] + b['height'] / 2; t.pg.mouse.click(b['x'] + 30, y); t.pg.wait_for_timeout(1000); t.pg.mouse.click(b['x'] + b['width'] - 30, y); t.pg.wait_for_timeout(1200); ok(acts(t) == ['file', 'file'], 'late press: another spot works at once', acts(t)); t.done('late press: another spot')
-    for key in ('Enter', 'Space'): t = Page(p, setup=two('file')); t.pg.mouse.click(*middle(t.pg.locator('#v-next-up .open [data-do=finish]').first)); t.pg.wait_for_timeout(1000); t.pg.locator('#v-next-up .open [data-do=finish]').first.focus(); t.pg.keyboard.press(key); t.pg.wait_for_timeout(1200); ok(acts(t) == ['file', 'file'], f'late press: {key} on a button that was reached works at once', acts(t)); t.done(f'late press: {key}')
+    t = Page(p, setup=two('file')); f = t.pg.locator('#v-next-up .open [data-do=finish]').first; b = f.bounding_box(); y = b['y'] + b['height'] / 2; t.pg.mouse.click(b['x'] + 30, y); arrived(t); t.pg.mouse.click(b['x'] + b['width'] - 30, y); t.pg.wait_for_timeout(1200); ok(acts(t) == ['file', 'file'], 'late press: another spot works at once', acts(t)); t.done('late press: another spot')
+    for key in ('Enter', 'Space'): t = Page(p, setup=two('file')); t.pg.mouse.click(*middle(t.pg.locator('#v-next-up .open [data-do=finish]').first)); arrived(t); t.pg.locator('#v-next-up .open [data-do=finish]').first.focus(); t.pg.keyboard.press(key); t.pg.wait_for_timeout(1200); ok(acts(t) == ['file', 'file'], f'late press: {key} on a button that was reached works at once', acts(t)); t.done(f'late press: {key}')
     t = Page(p, setup=two('file')); xy = middle(t.pg.locator('#v-next-up .open [data-do=finish]').first); t.pg.mouse.click(*xy); t.pg.wait_for_timeout(5800); t.pg.mouse.click(*xy); t.pg.wait_for_timeout(1200); ok(acts(t) == ['file', 'file'], 'late press: after five seconds the same spot works', acts(t)); t.done('late press: after five seconds')
     # somebody quick reads the line and presses again; a burst, once a second, does nothing however long it goes on
     for w, h in (LAPTOP, PHONE):
@@ -188,7 +190,7 @@ def late_second_press(p):
     tap(*xy); g.wait_for_timeout(600); ok(len(log()) == 1, 'late press: beside the first press, a second one decides nothing about the next job', log()); c.close()
     # the switch, turned off (nextup2/can.js, once): the page is as it was, nothing is held, and no such line
     off = lambda pg: pg.route('**/nextup2/can.js*', lambda r: (lambda a: r.fulfill(response=a, body=a.text().replace('once: true', 'once: false')))(r.fetch()))
-    t = Page(p, before=off, setup=two('file')); xy = middle(t.pg.locator('#v-next-up .open [data-do=finish]').first); t.pg.mouse.click(*xy); t.pg.wait_for_timeout(1000); t.pg.mouse.click(*xy); t.pg.wait_for_timeout(1200); ok(acts(t) == ['file', 'file'] and 'Press again' not in t.said(), 'late press: with the switch off the page is as it was', [acts(t), t.said()]); t.done('late press: off')
+    t = Page(p, before=off, setup=two('file')); xy = middle(t.pg.locator('#v-next-up .open [data-do=finish]').first); t.pg.mouse.click(*xy); arrived(t); t.pg.mouse.click(*xy); t.pg.wait_for_timeout(1200); ok(acts(t) == ['file', 'file'] and 'Press again' not in t.said(), 'late press: with the switch off the page is as it was', [acts(t), t.said()]); t.done('late press: off')
 
 @test
 def choice_pressed_twice(p):
@@ -210,7 +212,7 @@ def choice_pressed_twice(p):
         c, g, tap, log, go, says = practice(w, h); go('HB 1839'); soft(g, 'nt-open').click(); g.wait_for_timeout(400); xy = middle(g.locator('#v-next-up .open [data-do=nt-cancel]').first); tap(*xy); g.wait_for_timeout(1000); tap(*xy); g.wait_for_timeout(700); ok(log() == [], f'choice twice: the choice closed at {w}, and the same spot does nothing', log()); c.close()
         # a name beside the spot is a choice, at once
         c, g, tap, log, go, says = practice(w, h); go('SB 3025'); soft(g, 'nx-give').click(); g.wait_for_timeout(500); tap(*middle(g.locator('#v-next-up .open [data-do=give]').nth(5))); g.wait_for_timeout(900); ok(len(log()) == 1, f'choice twice: another name works at once at {w}', log()); c.close()
-        # the same testimony, one button after another on one spot: "Do it yourself" and then "Mark as filed", "Take it back" and then Send, handed over and then "Lead this bill"
+        # the same testimony, one button after another on one spot: "Take it over" and then "Mark as filed", "Take it back" and then Send, handed over and then "Lead this bill"
         for show, bill, first, sel in (("APP.open('bill', n)", 'HB 2121', None, '#v-bill [data-do=takeover]'), ("APP.to('#bill/' + n.replace(' ', '') + '/testimony')", 'HB 1591', None, '#v-bill [data-do=recall]'), ("APP.open('bill', n)", 'HB 2121', '#v-bill [data-do=unfold][data-a^="hand:"]', '#v-bill [data-do=handto]')):
             for ms in (1200, 2500):
                 c, g, tap, log, go, says = practice(w, h); g.evaluate('n => { const APP = window.__nextup.APP; ' + show + '; }', bill); g.wait_for_timeout(700)
@@ -433,7 +435,7 @@ def own_read(p):
 def fix_again(p):
     """sending a fixed letter clears the approver's words in the tracker, so nothing offers to take that back"""
     def setup(rec): quiet(rec); b = fresh(rec); lead(rec, b, rec.me['id']); h = hearing(rec, b); return b, draft(rec, b, h, 'draft', review_note='Say what it costs.', submitted_by=rec.me['id'])
-    t = Page(p, setup=setup); s = t.text(); ok('Fix it and send it back' in s and 'Say what it costs.' in s, 'fix: the job and the words asked for', s[:300]); t.press('#v-next-up .open [data-do=finish]', 1600); c = t.rec.rpc_calls('testimony_transition'); ok(len(c) == 1 and c[0]['body'].get('p_action') == 'submit', 'fix: testimony_transition submit', c or t.said())
+    t = Page(p, setup=setup); s = t.text(); ok('Fix it and send it again' in s and 'Say what it costs.' in s, 'fix: the job and the words asked for', s[:300]); t.press('#v-next-up .open [data-do=finish]', 1600); c = t.rec.rpc_calls('testimony_transition'); ok(len(c) == 1 and c[0]['body'].get('p_action') == 'submit', 'fix: testimony_transition submit', c or t.said())
     ok(not t.pg.locator('[data-do=undo]:visible').count(), 'fix: no Undo is offered', t.text()[:200]); t.pg.keyboard.press('Meta+z'); t.pg.wait_for_timeout(800); ok(len(t.rec.rpc_calls('testimony_transition')) == 1, 'fix: the keyboard does not take it back either'); t.done('fix')
 
 @test
@@ -571,6 +573,7 @@ def nudge_done(p):
     for n, words, what in ((back, 'sent it back', 'a letter sent back'), (side, 'Our position is chosen', 'our side'), (led, 'Kevin leads it now', 'who leads it'), (went, 'filed it', 'did it go in'), (looked, 'gave it the second approval', 'a second approval'), (wrote, 'wrote it', 'writing it')):
         ok(words in r[n][0] and not r[n][1], f'nudge done: {what}', r[n])
     ok(r[ask] == ['', True], 'nudge done: a chair not asked yet', r[ask])
+    k = t.pg.evaluate("n => ['Fix it and send it back', 'Fix it and send it again', 'Choose who leads it', 'Choose a lead'].map(w => window.__nextup.M.nudgeOf({ bill: n, text: `@Kris ${w[0].toLowerCase()}${w.slice(1)}: ${n}, its name. 3 hours left.` }))", ask); ok(k == ['fix', 'fix', 'assign', 'assign'], 'nudge done: a reminder that was sent with the older words is still known as one (R-451)', k)
     t.pg.evaluate("async n => { const M = window.__nextup.M, A = await import('/nextup2/act.js'); await A.finish(M.state().jobs.find(j => j.bill === n && j.kind === 'ask' && !j.done).id); M.refresh('own'); }", ask); t.pg.wait_for_timeout(600)
     r = said(); ok('asked' in r[ask][0] and not r[ask][1], 'nudge done: a chair asked', r[ask])
     j = t.pg.evaluate("n => { const M = window.__nextup.M, j = M.state().jobs.find(j => j.bill === n && j.kind === 'ask' && j.done); return j && [j.at ?? null, j.b.ask.at]; }", ask); ok(j and j[0] is not None and j[0] == j[1], 'nudge done: the finished ask keeps the time it was asked', j)
@@ -797,7 +800,7 @@ def for_a_teammate(p):
     def setup(rec):
         quiet(rec); kv = by(rec, 'KV')['id']; b, c = fresh(rec), fresh(rec, 1); lead(rec, b, kv); draft(rec, b, hearing(rec, b), 'draft', review_note='Say what it costs.', submitted_by=kv); lead(rec, c, kv); draft(rec, c, hearing(rec, c, committee='FIN'), 'second_review', submitted_by=kv, submitted_at=after(hours=-5), approved_by=by(rec, 'KR')['id'], approved_at=after(hours=-2)); return b, c
     t = Page(p, setup=setup); b, c = t.x; t.pg.evaluate("p => window.__nextup.APP.leaf('person', p)", t.pg.evaluate("window.__nextup.M.nameOfId(%s)" % json.dumps(by(t.rec, 'KV')['id']))); t.pg.wait_for_timeout(500); ok(t.pg.locator('#v-teammate [data-do=leaf][data-a=team-take]').count() == 1, 'away: the testimony to fix is offered', t.text('#v-teammate')[:400]); t.press('#v-teammate [data-do=leaf][data-a=team-take]', 600); l = t.pg.locator('#leaf [data-do=takeover]'); ok(l.count() == 1 and re.search('omeone else|to someone|Give', t.text('#leaf')), 'away: to me, or to somebody', t.text('#leaf')[:400])
-    l.first.click(); t.pg.wait_for_timeout(900); s = t.text('#v-next-up .open'); t.shot('for-a-teammate'); h = t.rec.rpc_calls('set_letter_holder'); ok('Fix it and send it back' in s and key(b) in s and 'can do it too' not in s and 'is with you now' in t.said() and len(h) == 1 and h[0]['body']['p_to'] == t.rec.me['id'] and not t.rec.writes_to('testimony_drafts'), 'away: it is in my Next Up, and says whose it is', s[:300] + ' | ' + t.said())
+    l.first.click(); t.pg.wait_for_timeout(900); s = t.text('#v-next-up .open'); t.shot('for-a-teammate'); h = t.rec.rpc_calls('set_letter_holder'); ok('Fix it and send it again' in s and key(b) in s and 'can do it too' not in s and 'is with you now' in t.said() and len(h) == 1 and h[0]['body']['p_to'] == t.rec.me['id'] and not t.rec.writes_to('testimony_drafts'), 'away: it is in my Next Up, and says whose it is', s[:300] + ' | ' + t.said())
     t.pg.reload(); t.pg.wait_for_function("document.documentElement.dataset.ready === '1'", timeout=20000); t.pg.wait_for_timeout(500); ok(t.pg.evaluate("n => window.__nextup.M.nextUp().some(j => j.bill === n)", key(b)), 'away: still there after a reload')
     t.pg.evaluate("n => window.__nextup.APP.go('next-up', window.__nextup.M.job(n).id)", key(b)); t.pg.wait_for_timeout(600); t.press('#v-next-up .open [data-do=finish]', 1500); r = t.rec.rpc_calls('testimony_transition'); ok(len(r) == 1 and r[0]['body'].get('p_action') == 'submit', 'away: sent on in their place', r or t.said()); t.done('away')
     t = Page(p, setup=lambda rec: (x := setup(rec), plain(rec))[0]); t.bill(key(t.x[0])); ok(key(t.x[0]) in t.text('#v-bill') and not t.pg.evaluate('window.__nextup.M.canApprove() || window.__nextup.M.admin()') and not t.pg.locator('#v-bill [data-do=takeover]').count(), 'away: not offered to everybody', t.text('#v-bill')[:200]); t.b.close()
@@ -1096,7 +1099,7 @@ def who_goes_not_read(p):
         t.pg.evaluate("window.__nextup.APP.leaf('other')"); t.pg.wait_for_timeout(700); return w, m, one, t.text('#leaf')
     t = Page(p, setup=setup, march=True, before=lambda pg: fail(pg, 'hearing_attendance')); said = t.said(); w, m, one, other = looks(t)
     ok('could not be read' in said, 'not read at first: the page says so', said)
-    ok('Nobody is going' not in w + m and 'Nobody has said' not in one + other and 'Who is going could not be read' in one, 'not read at first: nobody is said to be missing', (w[:300], m[:300], one[:300], other[:300])); t.done('not read at first', allow=('500',))
+    ok('Nobody is going' not in w + m and not any(x in one + other for x in ('Nobody has said', 'Nobody is going')) and 'Who is going could not be read' in one, 'not read at first: nobody is said to be missing', (w[:300], m[:300], one[:300], other[:300])); t.done('not read at first', allow=('500',))
     t = Page(p, setup=setup, march=True); fail(t.pg, 'hearing_attendance'); bad = t.pg.evaluate("() => window.__nextup.APP.again()"); t.pg.wait_for_timeout(1500); w, m, one, other = looks(t)
     ok('Kevin is going' in w and 'Kevin is going' in m and 'Kevin' in one and 'Nobody has said they are going' in other, 'not read later: the earlier list stays, and mine still has nobody', (bad, w[:300], m[:300], one[:300])); t.done('not read later', allow=('500',))
 
@@ -1198,9 +1201,9 @@ def new_chairs(p):
 @test
 def nobody_writes(p):
     def setup(rec): quiet(rec); signs(rec); b = fresh(rec); lead(rec, b); return b, hearing(rec, b)      # R-439: a bill with no lead goes to whoever approves, not to an admin
-    t = Page(p, setup=setup); b, h = t.x; s = t.text(); ok('Choose who leads it' in s, 'a hearing on a bill nobody leads is a job for whoever may approve', s[:300]); t.shot('nobody-writes')
+    t = Page(p, setup=setup); b, h = t.x; s = t.text(); ok('Choose a lead' in s, 'a hearing on a bill nobody leads is a job for whoever may approve', s[:300]); t.shot('nobody-writes')
     t.pg.evaluate("location.hash = '#bills/testimony'"); t.pg.wait_for_timeout(700); s = t.text('#page'); ok('Every letter is filed' not in s and 'To write' in s, 'it stands in Testimony under To write', s[:300]); t.pg.evaluate("location.hash = '#next-up'"); t.pg.wait_for_timeout(500)
-    k = by(t.rec, 'KV'); t.press('#v-next-up .open [data-do=assign][data-b="Kevin"]'); w = [x for x in t.rec.writes_to('bill_assignments') if x['method'] == 'POST']; ok(w and k['id'] in str(w[-1]['body']), 'choosing somebody makes them the lead', str(w)[:300]); ok('Choose who leads it' not in t.text(), 'and the job is done'); t.done('nobody writes')
+    k = by(t.rec, 'KV'); t.press('#v-next-up .open [data-do=assign][data-b="Kevin"]'); w = [x for x in t.rec.writes_to('bill_assignments') if x['method'] == 'POST']; ok(w and k['id'] in str(w[-1]['body']), 'choosing somebody makes them the lead', str(w)[:300]); ok('Choose a lead' not in t.text(), 'and the job is done'); t.done('nobody writes')
     def member(rec): x = setup(rec); rec.me.update(is_admin=False, can_approve=False, is_reviewer=False); return x
     t = Page(p, setup=member); s = t.text(); ok('with no lead' not in s and 'Choose who' not in s, 'who may not choose is not told of it at the side', s[:300]); t.pg.evaluate("location.hash = '#bills/testimony'"); t.pg.wait_for_timeout(600); t.pg.locator('#v-bills-testimony .li-who button', has_text='Everyone').click(); t.pg.wait_for_timeout(400); s = t.text('#page'); ok('Nobody yet' in s, 'Testimony says nobody writes it yet', s[:300]); t.done('nobody writes, a member')
 IN_SIGHT = "() => { const h = document.querySelector('#v-next-up .open h1').getBoundingClientRect(), u = document.querySelector('#undo'), r = u.getBoundingClientRect(); return { h1: h.top > 40 && h.bottom < innerHeight * .75, undo: !u.hidden && r.top > 0 && r.bottom < innerHeight && /Undo/.test(u.innerText) }; }"

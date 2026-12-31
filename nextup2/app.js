@@ -36,7 +36,7 @@ const SAVES = new Set(); APP.saves = verb => { SAVES.add(verb); };
 
 APP.fromMore = (id, a) => APP.leaf(id, a);      // theirs.js opens its panel this way
 APP.say = t => { const s = $('#say'); s.textContent = s.textContent === t ? `${t}\u00a0` : t; };      // the same words twice are read out twice
-APP.rest = ms => { busyUntil = Math.max(busyUntil, performance.now() + ms); };          // ignore presses for a moment, so a double press cannot do two things
+APP.rest = ms => { busyUntil = Math.max(busyUntil, performance.now() + ms); }; APP.resting = () => acting || performance.now() < busyUntil;          // ignore presses for a moment, so a double press cannot do two things
 
 // ---------- addresses ----------
 // links.js knows them all: #bills?hearing=need, #legislator/last-name, #bill/HB2121/testimony. One that leads nowhere, or to a page that is not for this person, says so and offers the nearest list.
@@ -69,21 +69,21 @@ const jobStep = () => { const j = history.state && history.state.n === here && a
 // The window's name is set here and nowhere else: the open line, the page, HIPHI. The first page has the app's own name, so that its tab is told from Next Up's.
 const outside = () => { document.title = `${at.v === 'next-up' ? 'Next Up 2' : [lineName(at), called(at)].filter(Boolean).join(', ')}, HIPHI`; };
 // The page before this one, if it was one of ours.
-APP.before = () => { const k = kept.get(here - 1); return k ? [lineName(k.at), called(k.at)].filter(Boolean)[0] : null; };
+APP.before = () => { const k = kept.get(here - 1)?.at; return !k ? null : k.v === at.v && String(k.a ?? '') === String(at.a ?? '') && lineName(k) || info(k.v)?.way?.(k.a) || called(k); };      // way: a page whose title keeps a person's name to itself says it here, on the screen
 /** where the way back leads, in words: the page before, or else the list this one belongs to. '' where there is no way back */
 const backOf = v => BACK[v] || (phone.matches && info(v)?.of === 'people' && L.PLACES.includes(v) && v !== 'find' ? 'find' : '');      // on a phone the five pages of People are reached through Find
 APP.backName = () => at.line && phone.matches ? APP.before() || called(at) : backOf(at.v) ? APP.before() || called({ v: backOf(at.v) }) : '';      // a place with a word in the menu has none: the menu is the way
 /** what was opened during this visit, the newest first: [{ hash, name }], for Find */
 const lately = []; const opened = (hash, name) => { const i = lately.findIndex(x => x.hash === hash); if (i >= 0) lately.splice(i, 1); lately.unshift({ hash, name }); lately.length = Math.min(lately.length, 12); };
 APP.lately = () => lately.slice();
-const THING = /^(bill|issue|legislator|committee|coalition|supporter)$/, noteOpened = (v, a) => { if (THING.test(v) && a != null) opened(L.write({ v, a }), v === 'bill' && M.bill(a) ? `${M.bill(a).name}, ${a}` : called({ v, a })); };
+const THING = /^(bill|issue|legislator|committee|coalition)$/, noteOpened = (v, a) => { if (THING.test(v) && a != null) opened(L.write({ v, a }), v === 'bill' && M.bill(a) ? `${M.bill(a).name}, ${a}` : called({ v, a })); };
 // "Approved" rests on Next Up until the next job is asked for. Another page, Next Up itself or another job asks for it too (R-450). True when it was resting.
 const rested = () => !!APP.views['next-up']?.end?.();
 const turnTo = x => { if (x.v !== at.v) { info(at.v)?.leave?.(); APP.left?.(); } at = x; };
 // Opens a page: a bill, a legislator, an issue. The heading takes the keyboard.
 const enter = x => { rested(); keep(); APP.close(true, true); unpin(); turnTo(x); push(); APP.draw(); const b = scroller(); if (b) b.scrollTop = 0; outside(); noteOpened(at.v, at.a); arrive(true); };
 APP.open = (v, a) => enter(v === 'lost' ? read(`#${a}`) : info(v) ? { v, a: a ?? null, line: null, q: {} } : LOST(`${v}/${a}`));
-const arrive = first => { const s = $('main>.view:not([hidden])'); if (!calm.matches && first) s.animate([{ opacity: 0, transform: 'translateY(10px)' }, { opacity: 1, transform: 'none' }], { duration: 200, easing: EASE }); const h = $('h1', s); if (h && first) { h.tabIndex = -1; h.focus({ preventScroll: true }); } };
+const arrive = first => { const s = $('main>.view:not([hidden])'); if (!calm.matches && first) s.animate([{ opacity: 0, transform: 'translateY(10px)' }, { opacity: 1, transform: 'none' }], { duration: 200, easing: EASE }); const h = $('h1', s); if (h && first && (at.v !== 'find' || phone.matches)) { h.tabIndex = -1; h.focus({ preventScroll: true }); } };      // on a laptop Find has the keyboard in its box: without it the answers shut again
 /** to('#bills?hearing=need'): opens an address, a step for Back. A panel with an address of its own opens over Next Up */
 APP.to = hash => { const u = under(hash); if (u) return APP.leaf(u.id); const x = read(hash); if (same1(x, at)) { APP.close(true); return; } enter(x); };
 /** set({ line, q }): the same page with another line or other filters: no step, the scroll and the focus stay. q takes the place of the whole of what stood there; what is empty in it goes */
@@ -196,11 +196,12 @@ APP.change = async (fn, how) => {
   APP.rest(how.moment ? 700 : 250); if (e.say) APP.say(e.unread || e.say); return e;
 };
 /** What went wrong, in words, in the place where a change is told. Nothing was changed: the page has already gone back to what is saved. */
-APP.trouble = x => {
+APP.trouble = (x, undo) => {      // undo: the number of the change that was being taken back. It can be half taken back by now, so its Undo stays there until it has worked
   const off = navigator.onLine === false, lost = /failed to fetch|networkerror|load failed|abort|timed? ?out/i.test(x && x.message || ''), out = x && (x.status === 401 || /jwt|not authenticated|session/i.test(x.message || ''));
   if (!x?.plain) console.error(x);
   // The database's own refusals, and the ones data.js words itself, say why. Trying again would not help, so they are shown as they are.
   const why = x && !x.plain && (x.code === 'P0001' || (x.constructor === Error && !x.code && !lost)) && /^\p{Lu}.*\S$/su.test(x.message || '') ? x.message : x?.code === '42501' && !out ? 'The tracker does not let you do this. Nothing was changed.' : ''; if (why) return line(/[.!?]$/.test(why) ? why : `${why}.`, { bad: true });
+  if (undo && !out && !x?.plain) { const say = 'This is not undone yet, or only a part of it: the tracker did not answer. Press Undo again.', show = () => line(say, { bad: true, stay: true, undo, close: true }); show(); if (lost && !off && APP.again) APP.again().then(show, show); return; }
   // The answer was lost, and with it whether it was saved. So nothing is claimed: the tracker is read again, and the page shows what is there.
   if (lost && !off && APP.again) { line('The connection broke. Looking up what was saved.', { bad: true, stay: true }); APP.again().then(ok => line(ok ? 'The connection broke for a moment. The page now shows what was saved, so look before you do it again.' : 'The tracker is not answering. Reload the page to see whether it was saved.', { bad: true, stay: !ok, reload: !ok })); return; }
   line(x?.unsent ? 'You are offline. It was not saved. Try again when you are back.' : off ? 'You went offline before the tracker answered. When you are back, the page shows what was saved.' : x?.plain ? x.message : out ? 'You have been signed out. Reload the page and sign in: what you typed is kept.' : 'That did not go through. Try again.', { bad: true });
@@ -229,7 +230,7 @@ APP.makeRoom = seen => {
   const was = seen ? standing() : null; page.scrollBy({ top: by, behavior: 'instant' }); if (was) shifted = [...recent(), { at: performance.now(), was, now: standing(), own: true }];
 };
 const line = (say, o) => {
-  const el = $('#undo'); clearTimeout(undoTimer); requestAnimationFrame(() => APP.makeRoom(true)); el.hidden = false; el.classList.toggle('bad', !!o.bad); strip(!!o.stay); el.innerHTML = `${o.bad ? '' : KIT.tick(24)}<b>${KIT.esc(say)}</b>${o.tell ? `<button type="button" data-do="tellmate" data-a="${KIT.esc(o.tell.id)}" data-b="${KIT.esc(o.tell.who)}">Tell ${KIT.esc(o.tell.who)}</button>` : ''}${o.undo ? `<button type="button" data-do="undo" data-a="${o.undo}">Undo</button>` : o.reload ? '<button type="button" data-do="reload">Reload</button>' : `<button type="button" data-do="hush" aria-label="Close this message">${KIT.line('close', 24)}</button>`}`; if (o.bad) APP.say(say);
+  const el = $('#undo'); clearTimeout(undoTimer); requestAnimationFrame(() => APP.makeRoom(true)); el.hidden = false; el.classList.toggle('bad', !!o.bad); strip(!!o.stay); el.innerHTML = `${o.bad ? '' : KIT.tick(24)}<b>${KIT.esc(say)}</b>${o.tell ? `<button type="button" data-do="tellmate" data-a="${KIT.esc(o.tell.id)}" data-b="${KIT.esc(o.tell.who)}">Tell ${KIT.esc(o.tell.who)}</button>` : ''}${o.undo ? `<button type="button" data-do="undo" data-a="${o.undo}">Undo</button>${o.close ? `<button type="button" data-do="hush" aria-label="Close this message">${KIT.line('close', 24)}</button>` : ''}` : o.reload ? '<button type="button" data-do="reload">Reload</button>' : `<button type="button" data-do="hush" aria-label="Close this message">${KIT.line('close', 24)}</button>`}`; if (o.bad) APP.say(say);
   if (!calm.matches) el.animate([{ transform: 'translateY(16px)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 220, easing: EASE });
   const hide = () => { if (document.hidden || el.matches(':hover, :focus-within')) undoTimer = setTimeout(hide, 3000); else el.hidden = true; }; if (!o.stay) undoTimer = setTimeout(hide, o.bad ? 16000 : 12000);
 };
@@ -248,15 +249,16 @@ const failureGone = () => { if ($('#undo.bad:not(.stay)')) $('#undo').hidden = t
 APP.undoLine = e => e.sorted && phone.matches && APP.toSort && stack.length && stack[stack.length - 1][0] === 'sort' ? (failureGone(), APP.say(e.say)) : line(e.unread || `${e.say}${/^(ask|vote|file|late)$/.test(e.kind) ? '. The team can see it' : ''}${(t => t ? `. ${t}` : '')(e.then || APP.onward(e))}`, { undo: M.canUndo(e) ? e.n : 0, tell: e.tell });
 APP.undo = async n => {
   const l = M.logOf(), e = n ? l.find(x => x.n === +n) : l.filter(M.canUndo).pop(); if (acting) return; $('#undo').hidden = true; if (!e) return; if (!M.canUndo(e)) return APP.trouble({ plain: true, message: 'Too late to take that back here.' });
-  acting = true; try { await patient(M.hold(e.back)); } catch (x) { acting = false; M.refresh('own'); APP.trouble(x); return; } acting = false; const done = () => { M.forget(e); M.commit(null); playing = false; return e; };
-  if (at.v === 'next-up' && !stack.length && (e.finish || e.notNow)) { playing = true; try { APP.views['next-up'].play('undo', e.job, done); } finally { playing = false; } } else done();
-  APP.rest(400); if (e.gone) APP.tell(e.gone); APP.say(`Undone: ${e.say}`);
+  acting = true; try { await patient(M.hold(e.back)); } catch (x) { acting = false; M.refresh('own'); APP.trouble(x, e.n); return; } acting = false; strip(false); const done = () => { M.forget(e); M.commit(null); playing = false; return e; }, shown = at.v === 'next-up' && !stack.length && (e.finish || e.notNow);
+  if (shown) { playing = true; try { APP.views['next-up'].play('undo', e.job, done); } finally { playing = false; } } else done();
+  APP.rest(400); if (e.gone) return APP.tell(e.gone); if (!shown) line('Undone', {}); APP.say(`Undone: ${e.say}`);      // where the job itself comes back into sight, that says it
 };
 
 // An Undo that can be seen never does nothing. Pressed while the page still rests, it waits for the rest to end. Only a second press on the
 // same spot is left out: it belongs to the press before it, and must not take back what that one has just done.
-let last = { t: -1e9, x: 0, y: 0, undo: false }, later = 0;
-const repeated = (ev, el) => { const t = performance.now(), near = Math.hypot(ev.clientX - last.x, ev.clientY - last.y) < 40, r = ev.detail > 1 || near && (t - last.t < 400 || last.undo); last = { t, x: ev.clientX, y: ev.clientY, undo: el.dataset.do === 'undo' }; return r; };
+let last = { t: -1e9, x: 0, y: 0, undo: false, quick: false }, later = 0;
+const repeated = (ev, el) => { const t = performance.now(), near = Math.hypot(ev.clientX - last.x, ev.clientY - last.y) < 40, r = ev.detail > 1 || near && (t - last.t < 400 || last.undo); last = { t, x: ev.clientX, y: ev.clientY, undo: el.dataset.do === 'undo', quick: ev.detail > 1 || ev.detail > 0 && near && t - last.t < 400 }; return r; };
+document.addEventListener('input', () => { last = { ...last, t: -1e9 }; }, true);      // something was typed in between: that is no double click
 // When a job is done the next one takes its place, often with its button on the same spot. A second press a second or more later then marked testimony as filed that had not gone in, sent another bill's for
 // approval, or gave it to whoever's name had opened under the finger (R-438). So a press on the same spot is held once, if something else lies there now and would do something to a job: within five seconds of a
 // press that saved something, or when another bill lies there by now (Next), because nobody has read that one yet; within two of one that only opened a choice about the same bill. Behind can.once, on for the team since 26 Dec 2026 (Nate's yes).
@@ -282,6 +284,8 @@ const heldBack = el => {
   const u = $('#undo').getBoundingClientRect(), r = el.getBoundingClientRect();
   if (r.bottom > u.top && r.top < u.bottom && r.right > u.left && r.left < u.right) el.scrollIntoView({ block: 'center', behavior: APP.calm.matches ? 'auto' : 'smooth' });      // the line lies over the button it speaks of
 };
+// An approval that has just come up takes no press for a second, because nobody has read it yet. A press in that second is answered, or a quick person takes it for approved.
+APP.tooSoon = () => line('Not approved yet: it had just opened. Read it, then press again', { bad: true });
 const pressed = (ev, el) => {
   if (did?.told && /Press again (for|if|to)/.test($('#undo b')?.textContent || '')) $('#undo').hidden = true;      // the question is answered
   did = can.once && ev.detail > 0 ? { t: performance.now(), x: ev.clientX, y: ev.clientY, on: el.dataset.do, a: el.dataset.a || '', send: sends(el), what: what(el), bill: billOf(el), n: M.logOf().length } : null;
@@ -322,7 +326,8 @@ document.addEventListener('click', ev => {
   const el = ev.target.closest('[data-do]'); if (ev.target.id === 'veil') return APP.close(); if (!el || newTab(ev, el)) return;
   if (!acting && unseen(ev, el)) { ev.preventDefault(); if (performance.now() - did.t > 700) heldBack(el); return; }
   const twice = repeated(ev, el), rests = performance.now() < busyUntil; if (rests && !acting && !twice && el.dataset.do === 'undo') { pressed(ev, el); return undoSoon(el.dataset.a, el); }
-  if ((acting && el.dataset.do !== 'reload') || rests) { if (el.tagName === 'A') ev.preventDefault(); return; } const f = verbs[el.dataset.do]; if (!f) { console.error('Nothing answers data-do="' + el.dataset.do + '"'); return; }
+  if (last.quick && SAVES.has(el.dataset.do)) { if (el.tagName === 'A') ev.preventDefault(); return; }      // a double click saves once: two test messages went out, and a switch was turned on and off again
+  if ((acting && el.dataset.do !== 'reload') || rests) { if (el.tagName === 'A') ev.preventDefault(); if (rests && !acting && !twice && el.dataset.do === 'main' && /^(approve|second)$/.test(M.job(el.dataset.a)?.kind) && at.v === 'next-up') APP.tooSoon(); return; } const f = verbs[el.dataset.do]; if (!f) { console.error('Nothing answers data-do="' + el.dataset.do + '"'); return; }
   if (el.tagName === 'A' && el.target !== '_blank') ev.preventDefault(); pressed(ev, el); f(el.dataset.a, el.dataset.b, el, ev);
 });
 document.addEventListener('keydown', ev => {

@@ -4,6 +4,7 @@ import * as M from './m.js';
 import * as A from './act.js';
 import { KIT as K } from './kit.js';
 import * as AWAY from './awayui.js';
+import * as C from './count.js';
 import { APP } from './app.js';
 import { can } from './can.js';
 import { typed, store, saveStore, mine } from './keep.js';
@@ -102,7 +103,7 @@ const promised = n => {
 };
 // Filed, with its hearing still to come: who and when, and the way back for a mark that was wrong.
 const filed = (n, only) => { const b = M.bill(n); return M.filedAhead(b).filter(p => !only || p === only).map(p => { const by = `${p.filer === M.me() ? 'you' : esc(p.filer)}, ${nb(esc(M.when(p.t)))}`, no = M.canUnfile(b, p) ? `<button type="button" class="p-quiet" ${does('unfile', p.draft.id)}>Mark as not filed</button>` : '';
-  return only ? `<span class="p-promise p-filed"><span>Filed by ${by}</span>${no}</span>` : `<div class="p-promise p-filed"><p>Testimony filed by ${by}</p><div class="billpage-also"><button type="button" class="p-quiet" ${does('leaf', 'past', letterKey(n, p))}>Read it</button>${no}</div></div>`; }).join(''); };
+  return only ? `<span class="p-promise p-filed"><span>Filed by ${by}</span>${no}</span>` : `<div class="p-promise p-filed"><p>Testimony filed by ${by}</p><div class="billpage-also"><button type="button" class="p-quiet" ${does('leaf', 'past', letterKey(n, p))}>Read it</button>${K.web(p.draft.filed_url) ? `<a class="p-quiet" href="${esc(K.web(p.draft.filed_url))}" target="_blank" rel="noopener">Confirmation from the Capitol<span class="sr">, opens in a new tab</span></a>` : ''}${no}</div></div>`; }).join(''); };
 // Sent, and not read yet: the writer can still have it back.
 const sentIt = j => M.canRecall(j) ? `<div class="p-promise p-filed"><p>You sent it${Number.isFinite(M.toT(j.d.submitted_at)) ? ` ${nb(esc(M.when(M.toT(j.d.submitted_at))))}` : ''}</p>${j.d.status === 'second_review' ? '<p>If you take it back, it has to be approved again</p>' : ''}<button type="button" class="p-quiet" ${does('recall', j.id)}>Take it back to change it</button>${M.canSelf(j) ? ` <button type="button" class="p-quiet" ${does('approveown', j.id)}>Approve it yourself</button>` : ''}</div>${backTo(j)}` : '';
 // Your letter with somebody else comes back to be filed: when, and by whom, so that a day away can be planned.
@@ -126,7 +127,7 @@ const sheet = (key, when, what, who) => `<button type="button" class="p-one-said
 const nb = K.nb;
 // The two things a bill needs from us: a position, and people who lead it. A name hands it over; a second lead is a choice of its own. A name pressed again steps down.
 const adding = b => M.can.leads && (b.leads.length > 1 || b.leads.length === 1 && open.has('two:' + b.number));
-const choices = (n, side, lead) => { const b = M.bill(n); return !side && !lead ? '' : `<div class="p-pick">${side ? `<div>${b.position == null && b.about ? `<p class="p-about">${esc(b.about)}</p>` : ''}<p class="p-ask">Our position</p>${K.positions('position', n)}</div>` : ''}${lead ? `<div><p class="p-ask">${adding(b) && b.leads.length === 1 ? `Who leads it with ${esc(you(b.leads[0]).toLowerCase() === 'you' ? 'you' : b.leads[0])}?` : 'Who leads it?'}</p>${K.people('togglelead', n, null, p => AWAY.tileSay(p, true) || K.few(led(p).length, 'bill'), p => b.leads.includes(p))}${M.can.leads && b.leads.length === 1 ? `<button type="button" class="p-quiet p-second" data-key="two:${esc(n)}" aria-pressed="${adding(b)}" ${does('unfold', 'two:' + n)}>${adding(b) ? 'Only one lead' : 'Add a second lead'}</button>` : ''}${M.isLead(b) ? `<button type="button" class="btn small second p-down" ${does('unlead', n)}>Step down as lead</button>` : ''}</div>` : ''}</div>`; };
+const choices = (n, side, lead) => { const b = M.bill(n); return !side && !lead ? '' : `<div class="p-pick">${side ? `<div>${b.position == null && b.about ? `<p class="p-about">${esc(b.about)}</p>` : ''}<p class="p-ask">Our position</p>${K.positions('position', n)}</div>` : ''}${lead ? `<div>${lead === 'bare' ? '' : `<p class="p-ask">${adding(b) && b.leads.length === 1 ? `Who leads it with ${esc(you(b.leads[0]).toLowerCase() === 'you' ? 'you' : b.leads[0])}?` : 'Who leads it?'}</p>`}${K.people('togglelead', n, null, K.ledSay, p => b.leads.includes(p))}${M.can.leads && b.leads.length === 1 ? `<button type="button" class="p-quiet p-second" data-key="two:${esc(n)}" aria-pressed="${adding(b)}" ${does('unfold', 'two:' + n)}>${adding(b) ? 'Only one lead' : 'Add a second lead'}</button>` : ''}${M.isLead(b) ? `<button type="button" class="btn small second p-down" ${does('unlead', n)}>Step down as lead</button>` : ''}</div>` : ''}</div>`; };
 // ---------- a bill we do not track ----------
 // Its page is billpage.js's. Here is only what is asked before it goes on our list: the issue, our position, who leads it.
 place('untracked', n => { const f = F.outside(n), num = String(n).replace(/ of \d+$/, ''); if (M.bill(n)) return { title: 'It is on our list', html: `<button type="button" class="btn main" ${does('page', 'bill', n)}>Open the bill${line('next', 28)}</button>` };
@@ -157,17 +158,21 @@ place('past', key => {
 // Who of us will be in the room. A sitting can be several rows (one to a bill): somebody going to any of them is going.
 // The page for a hearing shows the same (heard.js): its button is its own, and quiet there, where saving what was heard is the one filled button.
 const going = (h, how = {}) => { const ids = M.goingTo(h), me = M.idOf(M.me()), mine = ids.includes(me), gone = ids.map(i => AWAY.goneSay(i, h.at)).filter(Boolean), who = ids.filter(i => !AWAY.goneSay(i, h.at)).map(i => i === me ? 'You' : M.nameOfId(i)).filter(x => x && x !== 'Someone').sort((a, b) => (b === 'You') - (a === 'You'));
-  return `${h2('Who is going')}<div class="p-going"><p>${who.length ? esc(M.list(who)) : gone.length ? '' : M.goUnread() ? 'Who is going could not be read' : 'Nobody has said yet'}${gone.map((g, i) => `${i || who.length ? '<br>' : ''}${esc(g)}`).join('')}</p><button type="button" class="btn small ${mine || how.quiet ? 'second' : 'main'}" data-key="going" ${does(how.verb || 'going', h.id, mine ? '' : '1')}>${mine ? 'I’m not going' : 'I’m going'}</button></div><button type="button" class="p-quiet" ${does('howto', 'how:9')}>What to do at a hearing</button>`; };
+  return `${h2('Who is going')}<div class="p-going"><p>${who.length ? esc(M.list(who)) : gone.length ? '' : M.goUnread() ? 'Who is going could not be read' : M.nobodyYet()}${gone.map((g, i) => `${i || who.length ? '<br>' : ''}${esc(g)}`).join('')}</p><button type="button" class="btn small ${mine || how.quiet ? 'second' : 'main'}" data-key="going" ${does(how.verb || 'going', h.id, mine ? '' : '1')}>${mine ? 'I’m not going' : 'I’m going'}</button></div><button type="button" class="p-quiet" ${does('howto', 'how:9')}>What to do at a hearing</button>`; };
 // ---------- what the team tells one another ----------
 // The messages on one bill, oldest first as people talk, and the box to answer. Names after @ stand out; your own last one can be taken back.
 const atNames = t => esc(t).replace(new RegExp(`@(${M.people().join('|')})\\b`, 'gi'), m => `<b>${m}</b>`);
 const talkOf = (n, few) => { const l = M.talk(n), show = few && l.length > few ? l.slice(-few) : l; return `${l.length ? `<ol class="p-tell">${show.map(t => `<li class="${t.who === M.me() ? 'own' : ''}"><p class="p-by">${esc(M.saidBy(t))}</p><p>${atNames(t.text)}</p>${M.became(t) ? `<p class="p-by">${esc(M.became(t))}</p>` : ''}${t.who === M.me() ? `<button type="button" class="p-back" ${does('untell', t.id)}>Take it back</button>` : ''}</li>`).join('')}</ol>` : ''}`; };
+// Said afterwards by name, as the line under the box said it before; and taken back, the words are in the box again, not lost.
+const tellIt = async (n, t, k) => { const { gets } = reach(n, t), e = await A.tell(n, t); if (!e) return e; const was = e.back;
+  return { ...e, say: /^Message left on /.test(e.say) && gets.length ? `${gets.length > 3 ? `${gets.length} people get` : `${M.list(gets)} ${gets.length > 1 ? 'get' : 'gets'}`} your message on ${n}` : e.say, back: was && (async () => { await was(); if (!(drafts[k] || '').trim()) drafts[k] = t; }) }; };
 // Who a message reaches, said before it is sent: the database's own rule, the same for the page of a hearing (reach.js).
 const reached = n => reach(n, drafts['say:' + n] || '').gets;
 const reachWords = n => say(reach(n, drafts['say:' + n] || ''));
 // The names offered after @, for this box and the one on the page for a hearing (heard.js): the bill's own people first, then everybody.
 const whoRow = (n, v, press) => { const b = M.bill(n), l = [...new Set(b.leads.concat(b.followers, M.talk(n).map(t => t.who), M.people()))].filter(p => p !== M.me()), named = M.namedIn(v), part = (v.match(/@(\w*)$/) || [])[1], all = l.filter(p => part ? p.toLowerCase().startsWith(part.toLowerCase()) : !named.includes(p)); return `<div class="p-who" role="group" aria-label="Name someone">${all.map(p => `<button type="button" ${press(p)}>@${esc(p)}</button>`).join('')}</div>`; };
-const sayBox = n => { const k = 'say:' + n, v = drafts[k] || ''; return `<div class="p-add p-say"><textarea rows="2" data-draft="${esc(k)}" aria-label="A message to the team on this bill" placeholder="Tell the team">${esc(v)}</textarea><div class="p-send">${whoRow(n, v, p => does('naming', n, p))}<button type="button" class="btn small main" ${does('tell', n)}>Send</button></div><p class="p-reach">${esc(reachWords(n))}</p></div>`; };
+// to: whom one answers here, when the box stands under their message.
+const sayBox = (n, to) => { const k = 'say:' + n, v = drafts[k] || ''; return `<div class="p-add p-say"><textarea rows="2" data-draft="${esc(k)}" aria-label="${to ? `Your answer to ${esc(to)}` : 'A message to the team on this bill'}" placeholder="${to ? `Answer ${esc(to)}` : 'Tell the team'}">${esc(v)}</textarea><div class="p-send">${whoRow(n, v, p => does('naming', n, p))}<button type="button" class="btn small main" ${does('tell', n)}>Send</button></div><p class="p-reach">${esc(reachWords(n))}</p></div>`; };
 K.talkOf = talkOf; K.sayBox = sayBox; K.whoRow = whoRow; K.going = going;
 // Words written on another bill and not sent: the way back to them stands where the next message is read.
 const unsentOn = n => Object.entries(mine().typed || {}).filter(([k, v]) => k.startsWith('d:say:') && String(v || '').trim()).map(([k]) => k.slice(6)).filter(k => k !== n && M.bill(k) && M.talk(k).some(M.forMe));
@@ -181,11 +186,13 @@ K.sinceThen = sinceThen; K.unsentOn = unsentOn;
 Object.assign(K, { sayIt, talkBtn, choices, pastOf, letterKey, does2, isDoing, copy, contact, pic, page, fit, fold, heardDay, few, times, askedFor, promised, filed, sentIt, livesOn, ONLY, readUrl: F.readUrl });
 
 // ---------- the team ----------
-const led = p => M.working().filter(b => M.isLead(b, p));
+const led = p => C.leads(p);
+/** under a name wherever a lead is chosen: how many bills are with them already, or that they are away */
+K.ledSay = p => AWAY.tileSay(p, true) || (n => n ? K.few(n, 'bill') : 'No bills')(led(p).length);
 // Somebody is away: their job, done by you, or given to somebody else. Only for whoever may, and only where it can really be done.
 // What the admin leads is taken over whole: whoever takes it leads the bill, and it is not handed to anybody else from here.
 K.askToo = askToo;
-const help = j => { if (!M.canTake(j)) return ''; const away = AWAY.backSay(); if (M.adminJob(j)) return away || `<div class="p-help"><button type="button" class="btn small second" ${does('takeover', j.id)}>Take over this bill</button><p>You lead it then, not ${esc(M.list(j.b.leads))}.</p></div>`; const key = 'hand:' + j.id, one = M.others(j).length === 1 ? M.others(j)[0] : null; return `<div class="p-help">${away || `<button type="button" class="btn small second" ${does('takeover', j.id)}>Do it yourself</button>`}${A.canGive(j) ? `<button type="button" class="p-quiet" data-key="${esc(key)}" aria-expanded="${open.has(key)}" ${does('unfold', key)}>${A.holds(j) || M.asking(j) ? 'Give to someone' : 'Hand over the bill'}</button>${open.has(key) ? K.people('handto', j.id, one, AWAY.tileSay) : ''}` : ''}</div>`; };
+const help = j => { if (!M.canTake(j)) return ''; const away = AWAY.backSay(); if (M.adminJob(j)) return away || `<div class="p-help"><button type="button" class="btn small second" ${does('takeover', j.id)}>Take it over</button><p>You lead the bill then, not ${esc(M.list(j.b.leads))}.</p></div>`; const key = 'hand:' + j.id, one = M.others(j).length === 1 ? M.others(j)[0] : null; return `<div class="p-help">${away || `<button type="button" class="btn small second" ${does('takeover', j.id)}>Take it over</button>`}${A.canGive(j) ? `<button type="button" class="p-quiet" data-key="${esc(key)}" aria-expanded="${open.has(key)}" ${does('unfold', key)}>${A.holds(j) || M.asking(j) ? 'Give to someone' : 'Hand over the bill'}</button>${open.has(key) ? K.people('handto', j.id, one, AWAY.tileSay) : ''}` : ''}</div>`; };
 K.help = help;
 // ---------- the stand-ins for what a main button opens ----------
 const mail = j => M.mail(j).join('\n\n');
@@ -235,8 +242,8 @@ Object.assign(V, {
   unfold: key => { const on = !open.has(key); on ? open.add(key) : open.delete(key); again(on && key.startsWith('name:') ? '.p-form input' : on && key.startsWith('nudge:') ? '.p-nudge .btn' : `[data-key="${CSS.escape(key)}"]`); },
   // Chosen: the choice folds away again, and says what it now is.
   position: async (n, p) => { const v = p === 'm' ? 'm' : +p, at = APP.leafOpen || APP.view === 'bill'; if (!at) return APP.change(() => A.position(n, v), { stay: true, tell: true }); const had = open.has('pos:' + n); open.delete('pos:' + n); const e = await stay(() => A.position(n, v), K.placing ? null : '[data-key=pos]'); if (!e && had) { open.add('pos:' + n); again(); } },
-  togglelead: (n, who) => { const b = M.bill(n); if (who === M.me() && b.leads.length === 1 && b.leads[0] === who) { open.delete('lead:' + n); open.delete('two:' + n); return APP.leafId === 'billmenu-lead' ? APP.close() : again('[data-key=lead]'); }      // the only lead, marked already: that settles it. Stepping down has its own button
-    const off = b.leads.includes(who), more = adding(b) || !b.leads.length; if (M.can.leads && (off || more)) open.add('lead:' + n); else open.delete('lead:' + n); open.delete('two:' + n); return stay(() => off ? A.unlead(n, who) : A.lead(n, who, !more), off || more ? null : '[data-key=lead]'); },
+  togglelead: (n, who) => { const b = M.bill(n), none = !b.leads.length; if (who === M.me() && b.leads.length === 1 && b.leads[0] === who) { open.delete('lead:' + n); open.delete('two:' + n); return APP.leafId === 'billmenu-lead' ? APP.close() : again('[data-key=lead]'); }      // the only lead, marked already: that settles it. Stepping down has its own button
+    const off = b.leads.includes(who), more = adding(b) || !b.leads.length; if (M.can.leads && (off || more)) open.add('lead:' + n); else open.delete('lead:' + n); open.delete('two:' + n); return stay(() => off ? A.unlead(n, who) : A.lead(n, who, !more), off || more ? null : '[data-key=lead]').then(e => { if (e && none && APP.leafId === 'billmenu-lead') APP.back(); return e; }); },      // a bill nobody led has its lead now: the panel has its answer
   lead: (n, who) => stay(() => A.lead(n, who || M.me()), '[data-key=lead]'),
   unlead: n => { open.delete('lead:' + n); return stay(() => A.unlead(n, M.me()), '[data-do=lead]'); },
   follow: n => stay(() => A.follow(n, !M.follows(M.bill(n))), '[data-do=follow]'),
@@ -272,7 +279,7 @@ Object.assign(V, {
   reusefor: (key, b, el) => { const s = el.closest('.p-reuse').querySelector('select'); if (s.value) V.reuse(key, s.value); else s.focus(); },
   // Word for a teammate: the page of the bill, with the cursor where it is written.
   tellteam: n => { APP.open('bill', n); queueMicrotask(() => V['bp-tell'](n)); },
-  tell: async n => { const k = 'say:' + n, t = (drafts[k] || '').trim(); if (!t) return land(box(k)); const e = await stay(() => A.tell(n, t)); if (e) { const all = (drafts[k] || '').trim(), more = all.startsWith(t) ? all.slice(t.length).trim() : all; if (more) drafts[k] = more; else delete drafts[k]; again(); if (!more && document.activeElement?.matches?.('textarea,input')) document.activeElement.blur(); land(more ? box(k) : '[data-do=untell]'); } },      // what was typed on while it saved stays (R-440)
+  tell: async n => { const k = 'say:' + n, t = (drafts[k] || '').trim(); if (!t) return land(box(k)); const e = await stay(() => tellIt(n, t, k)); if (e) { const all = (drafts[k] || '').trim(), more = all.startsWith(t) ? all.slice(t.length).trim() : all; if (more) drafts[k] = more; else delete drafts[k]; again(); if (!more && document.activeElement?.matches?.('textarea,input')) document.activeElement.blur(); land(more ? box(k) : '[data-do=untell]'); } },      // what was typed on while it saved stays (R-440)
       // not back into the empty box: a box with the cursor in it holds back what others do
   untell: id => stay(() => A.untell(id), '[data-draft^="say:"]'),
   // A name goes in after what is typed.

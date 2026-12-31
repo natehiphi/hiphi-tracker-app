@@ -44,6 +44,9 @@ export function mark(text, words) {
   let end = 0, html = ''; hits.sort((a, b) => a[0] - b[0] || b[1] - a[1]).forEach(([a, b]) => { if (a < end) return; html += `${esc(String(text).slice(end, a))}<mark>${esc(String(text).slice(a, b))}</mark>`; end = b; }); return html + esc(String(text).slice(end));
 }
 
+/** a street address, or the beginning of one: a number, then a word ("1250 Punchbowl"), also after a direction ("1130 N Nimitz"). It is personal, so it never goes into the address of a page */
+export const isAddress = v => /^\d[\d-]*[a-z]?\s+(?:[nsew]\.?\s+)?['‘’]?\p{L}{2,}/iu.test(v), halfAddress = v => /^\d{3,}[\d-]*$|^\d[\d-]*[a-z]?(?:\s+['‘’]?\p{L}\.?)+$/iu.test(v);
+
 // ---------- plain questions ----------
 // [what is typed, the filters it means (bills.js), how it is said after "Bills that ..."]
 const PARTS = [
@@ -52,7 +55,7 @@ const PARTS = [
   [/\b(?:has|have|having|with|got|gets?|that have) (?:(?:a|an|their) )?hearings?\b/, { hearing: 'have' }, 'have a hearing'],
   [/\b(?:at risk|in danger|in trouble)\b/, { risk: '1' }, 'are at risk'], [/\b(?:testimony )?(?:is |are |thats? )?(?:late|overdue)(?: testimony)?\b/, { risk: 'late' }, 'have late testimony'],
   [/\b(?:nobody|no ?one) (?:leads|has|is leading)\b|\b(?:no|without a?|need a) lead\b|\bunassigned\b/, { lead: 'nobody' }, 'have no lead'],
-  [/\bwe (?:strongly )?support\b|\bsupported\b/, { side: 'strongly_support,support,support_amend' }, 'we support'], [/\bwe (?:strongly )?oppose\b|\bopposed\b/, { side: 'oppose,strongly_oppose' }, 'we oppose'], [/\bwe (?:only )?(?:monitor|watch)\b|\bmonitored\b/, { side: 'monitor' }, 'we monitor'],
+  [/\bwe (?:strongly )?support\b|\bsupported\b|^ supports? $/, { side: 'strongly_support,support,support_amend' }, 'we support'], [/\bwe (?:strongly )?oppose\b|\bopposed\b|^ oppos(?:es?|ing) $/, { side: 'oppose,strongly_oppose' }, 'we oppose'], [/\bwe (?:only )?(?:monitor|watch)\b|\bmonitored\b/, { side: 'monitor' }, 'we monitor'],
   [/\b(?:stopped|dead|died|failed)\b/, { stage: 'stopped' }, 'stopped'], [/\b(?:became law|(?:is|are|now) law|signed)\b/, { stage: 'law' }, 'are law'], [/\b(?:with|at|to) the governor\b|\bgovernors? desk\b/, { stage: 'governor' }, 'are with the Governor'],
   [/\b(?:to approve|needs? approval|waiting for approval|waits? for (?:an )?approval)\b/, { testimony: 'approve' }, 'wait for approval'], [/\b(?:testimony )?(?:to file|not filed|unfiled)\b/, { testimony: 'file' }, 'have testimony to file'], [/\b(?:testimony )?(?:to write|not written)\b/, { testimony: 'write' }, 'have testimony to write'],
   [/\b(?:amended|with changes|were changed|new version)\b/, { only: 'changed' }, 'changed'], [/\bin the house\b/, { chamber: 'House' }, 'are in the House'], [/\bin the senate\b/, { chamber: 'Senate' }, 'are in the Senate']];
@@ -62,7 +65,7 @@ const byDay = new RegExp(`\\b(?:(?:that )?(?:stops?|dies?|die|must|hearings?|nee
 const FILLER = /^(what|whats|which|who|whos|whose|how|many|much|do|does|did|is|are|was|were|the|a|an|of|on|in|for|to|that|thats|those|still|have|has|our|ours|us|we|i|me|my|mine|all|any|bills?|show|list|find|see|give|and|with|right|now|today|currently|there|yet|it|them|they|be|been|by|lead|leads|led|leading|hearings?|testimony|everyones?|everybodys?|team|please|get|got|week|this|next|soon)$/;
 /** the day "since Friday" means, as an address: '' for the last working day, which is what Big Picture opens with */
 const sinceDay = day => { const today = T.weekday(M.now()), back = day === 'yesterday' ? 1 : (today - DAYS.indexOf(day) + 7) % 7 || 7; let last = 1; while (T.offDay(T.ymd(-last * 24))) last++; return back === last ? '' : T.ymd(-back * 24); };
-/** question(q) -> { to, title } where a page answers; { q, topic, that } where a list does; or null */
+/** question(q) -> { to, title } where a page answers; { q, topic, that } where a list does; or null. loose: only the word "hearing" made a question of it, so without an answer it was none */
 export function question(q) {
   let s = ` ${plain(q).replace(/[?!,]/g, ' ').replace(/\s+/g, ' ')} `, m;
   if ((m = s.match(new RegExp(`\\bsince (?:last )?(${DAYS.join('|')}|yesterday)\\b`)))) { const d = sinceDay(m[1]), say = m[1][0].toUpperCase() + m[1].slice(1); return { to: `#picture${d ? `?since=${d}` : ''}`, title: `What moved since ${m[1] === 'yesterday' ? m[1] : say}` }; }
@@ -70,18 +73,20 @@ export function question(q) {
   if (/\bwhat(?:s| is)? (?:happened|moved|changed|new|going on)\b/.test(s)) return { to: '#picture', title: 'What moved lately' };
   if (/\bwho(?:s| is| else is)? (?:going|goes|attending)\b|\b(?:nobody|no ?one)(?: is|s)? going\b|\bam i going\b/.test(s)) return { going: true, to: '#week', title: 'Who is going to which hearing' };
   if (/\btoo much\b|\bwho(?:s| is)? (?:busy|swamped)\b|\bwho has what\b|\bwho needs help\b/.test(s)) return { to: '#picture', title: 'Who has what, and who has too much' };
+  // A message stands on a bill: the page of the teammate, or of the team, asks which one.
+  if (/\b(?:write|send|message|email|text)\b/.test(s) && !/\btestimony\b/.test(s)) { const p = M.people().find(x => x !== M.me() && new RegExp(`\\b${plain(x)}\\b`).test(s)); if (p) return { to: `#teammate/${(M.personOf(p)?.initials || p).toLowerCase()}`, title: `Write to ${p}`, who: p }; if (new RegExp(`\\b${plain(M.me() || '')}\\b`).test(s) && M.me()) return { to: '#me/messages', title: 'Your messages' }; if (/\b(?:write|send)(?: a)? message\b|\bmessage (?:somebody|someone|a teammate|the team)\b/.test(s)) return { to: '#team', title: 'Write to somebody on the team' }; }
   if (/\bwhat (?:do|should) i (?:do|have)\b|\b(?:my|all my) (?:jobs|tasks|to ?dos?|work)\b|\bwith me\b/.test(s)) return { to: '#next-up/all', title: 'Everything with you' };
-  const out = {}, that = []; let some = false; const mine = /\b(?:my|mine|do i)\b/.test(s);
+  const out = {}, that = []; let some = false, loose = false; const mine = /\b(?:my|mine|do i)\b/.test(s);
   if ((m = s.match(byDay))) { const day = +(m[1] || m[4]), mon = MONTHS.indexOf(m[2] || m[3]), g = M.gates().filter(x => { const [, d, w] = M.date(x.t).split(' '); return +d === day && w?.toLowerCase().startsWith(MONTHS[mon]); }); if (g.length) { out.by = g.map(x => x.id).join(','); that.push(`need a hearing by ${M.date(g[0].t)}`); some = true; s = s.replace(byDay, ' '); } }
   for (const [r, f, say] of PARTS) { if (!r.test(s) || Object.keys(f).some(k => k in out) || f.hearing && out.by) continue; Object.assign(out, f); that.push(say); some = true; s = s.replace(r, ' '); }
   const people = M.people(), led = people.find(p => new RegExp(`\\b${plain(p)}s?\\b`).test(s)); if (led && !out.lead && (some || /\b(?:leads?|bills)\b/.test(s))) { out.lead = M.personOf(led)?.initials || led; that.push(`${led === M.me() ? 'you lead' : `${led} leads`}`); s = s.replace(new RegExp(`\\b${plain(led)}s?\\b`), ' '); some = true; }
   if (mine && /\bbills?\b/.test(s)) some = true;
   const rest = split(s).filter(w => !FILLER.test(w));
   // "food hearing": what it is about, and that it is about a hearing. A day or a room asks for the hearings themselves, which find.js lists.
-  if (!some && rest.length && /\bhearings?\b/.test(s) && !/\b(?:today|tomorrow|room|cancell?ed|moved|calendar|go to|chair|ask)\b/.test(s)) { out.hearing = 'have'; that.push('have a hearing'); some = true; }
+  if (!some && rest.length && /\bhearings?\b/.test(s) && !/\b(?:today|tomorrow|room|cancell?ed|moved|calendar|go to|chair|ask)\b/.test(s)) { out.hearing = 'have'; that.push('have a hearing'); some = loose = true; }
   if (!some) return null; out.who = mine ? 'me' : 'all';
   if (!rest.length) return { q: out, topic: '', that };
   const subject = M.subjects().find(c => rest.every(w => starts(plain(c.name), w))), issues = M.issueNames().filter(n => fits(plain(n), rest));
   if (subject) out.subject = subject.key; else if (issues.length === 1) out.issue = M.issue?.(M.slug(issues[0]))?.slug || M.slug(issues[0]); else out.words = rest.join(' ');
-  return { q: out, topic: subject ? subject.name.split(/[ ,]/)[0] : issues.length === 1 && !subject ? issues[0] : rest.join(' '), that };
+  return { q: out, loose, topic: subject ? subject.name.split(/[ ,]/)[0] : issues.length === 1 && !subject ? issues[0] : rest.join(' '), that };
 }

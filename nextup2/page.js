@@ -39,5 +39,5 @@ K.count = count;
 
 // An address that leads nowhere says so, and offers the nearest list.
 APP.views.lost = { draw(el) { const a = String(APP.arg || ''), m = a.match(/^(legislator|bill|issue)[/-](.*)$/i), k = m && m[1].toLowerCase();
-  const to = k === 'legislator' ? ['legislators', 'See all legislators'] : k === 'bill' || k === 'issue' ? ['bills', 'See all bills'] : ['next-up', 'Go to Next Up'], what = k === 'legislator' ? `No legislator here is called “${m[2]}”` : k === 'bill' ? `There is no bill ${m[2].toUpperCase().replace(/([HS]B)\s*(\d)/, '$1 $2')} here` : k === 'issue' ? `There is no issue called “${m[2].replace(/-/g, ' ')}”` : 'There is no page at this address';
+  const to = k === 'legislator' ? ['legislators', 'See all legislators'] : k === 'bill' || k === 'issue' ? ['bills', 'See all bills'] : ['next-up', 'Go to Next Up'], what = k === 'legislator' ? `No legislator here is called “${m[2]}”` : k === 'bill' ? `There is no bill ${m[2].toUpperCase().replace(/([HS]B)\s*(\d)/, '$1 $2')} here` : k === 'issue' ? `There is no issue called “${m[2].replace(/-/g, ' ')}”` : /^setup\b/i.test(a) ? 'Only admins can open Setup' : 'There is no page at this address';
   draw(el, '', `<div class="pg-lost"><h1 class="d">${esc(what)}</h1><button type="button" class="btn main" ${does('go', to[0])}>${to[1]}${line('next', 28)}</button></div>`); } };
