@@ -1,5 +1,5 @@
 // The one box, "Find or do anything" (R-438). find.js answers; this draws the answers so that most questions end in the list itself.
-// On the phone it is a round button in the header that opens the box over the whole header, with the answers filling the page below.
+// On the phone it stands on top of a page of its own, #find (R-451): the answers fill that page once a word is typed, and the words stay in its address, so that Back brings them again.
 import * as M from './m.js';
 import { KIT as K } from './kit.js';
 import { APP } from './app.js';
@@ -8,10 +8,11 @@ import { DEMO } from '../staff6/data.js';
 import * as F from './fetched.js';
 
 const { esc } = K, $ = (s, r) => (r || document).querySelector(s), $$ = (s, r) => [...(r || document).querySelectorAll(s)];
-const LEAF = { other: 'other', alerts: 'me', team: 'team', nolead: 'nolead', sort: 'sort', help: 'help' }, SHOWN = 40;
-let wrap, box, list, opener, found = [], at = -1, opened = false, quiet = false, told = 0, came = null;
+const LEAF = { other: 'other', nolead: 'nolead', sort: 'sort', help: 'help' }, SHOWN = 40;
+const small = () => APP.phone.matches, onPage = () => small() && APP.at.v === 'find';
+let wrap, box, list, found = [], at = -1, opened = false, quiet = false, told = 0, came = null;
 // Bills that are not on our list arrive after the rest. asked: the words they were asked for; rows: what came back (null: on its way).
-let outside = { asked: '', rows: null }, wait = 0;
+let outside = { asked: '', rows: null }, wait = 0, at0 = null;
 
 // Asked as typed first. If nothing fits, the same question without its small words, then with fewer and fewer of its words:
 // "who chairs transportation" finds the chair and "dental hygienist testimony" finds the bill and its letters. It gives up before it feels slow.
@@ -36,7 +37,7 @@ function ask(q) {
 }
 // Before a word is typed: what people look for most, each with its answer already there. Your next hearing, who is behind, what is new, the words.
 const starts = () => { const h = M.hearings().find(x => x.bills.some(M.mineToo)), n = h && h.bills.find(M.mineToo);
-  return [n && { type: 'bill', id: n }, place('team'), place('sort'), place('help')].filter(Boolean); };
+  return [n && { type: 'bill', id: n }, place('picture/team'), place('sort'), place('help')].filter(Boolean); };
 
 // ---------- one answer ----------
 const short = (s, n) => s.length > n ? s.slice(0, n - 1).replace(/\s\S*$/, '') + '…' : s;
@@ -57,14 +58,14 @@ const rows = {
   hearing: r => row(esc(r.title), '', esc(r.sub), esc(r.more)),
   word: r => row(esc(r.title), r.more && esc(r.more), esc(r.sub)),
   letter: r => row(esc(r.title), '', [esc(r.sub), r.past && esc(M.committee(r.past[0]).full)].filter(Boolean).join(', ')),
-  place: r => row(esc(r.title), r.id === 'team' ? esc([...new Set(M.behind().map(j => M.who(j)).filter(Boolean))].join(', ')) || 'Nobody' : r.id === 'help' ? nextDate() : esc(r.sub)),
+  place: r => row(esc(r.title), r.id === 'picture/team' ? esc([...new Set(M.behind().map(j => M.who(j)).filter(Boolean))].join(', ')) || 'Nobody' : r.id === 'help' ? nextDate() : esc(r.sub)),
 };
 // A bill found by a word further on in its summary shows the part with that word.
 const part = (s, n) => { const w = box.value.toLowerCase().split(/[^\p{L}\p{N}-]+/u).filter(x => x.length > 2), at = Math.min(...w.map(x => { const m = new RegExp(`(^|[^\\p{L}\\p{N}])${x}`, 'u').exec(String(s).toLowerCase()); return m ? m.index + m[1].length : -1; }).filter(i => i >= 0), 1e9); return at === 1e9 || at < n - 30 ? short(s, n) : '…' + short(s.slice(at - 45).replace(/^\S*\s/, ''), n); };
 const plainRow = r => row(esc(r.title), '', r.sub && esc(r.sub));
 // The colour of whose move it is. A committee, a word and a date are the Capitol's; a person is a teammate, or you.
 const mover = n => K.toneOf ? K.toneOf(M.whose(n)) : 'sea';
-const tone = r => r.type === 'bill' ? mover(r.id) : r.type === 'job' || r.type === 'do' ? mover(r.bill) : r.type === 'person' ? (r.id === M.me() ? 'p-now' : 'mate') : { committee: 'sea', word: 'sea', issue: 'sea', legislator: 'sea', note: 'sea', hearing: 'sea', letter: 's-done' }[r.type] || { team: 'mate', week: 'sea', help: 'sea', legislators: 'sea', testimony: 's-done' }[r.id] || 'p-still';
+const tone = r => r.type === 'bill' ? mover(r.id) : r.type === 'job' || r.type === 'do' ? mover(r.bill) : r.type === 'person' ? (r.id === M.me() ? 'p-now' : 'mate') : { committee: 'sea', word: 'sea', issue: 'sea', legislator: 'sea', note: 'sea', hearing: 'sea', letter: 's-done' }[r.type] || { 'picture/team': 'mate', team: 'mate', week: 'sea', help: 'sea', legislators: 'sea', 'bills/testimony': 's-done' }[r.id] || 'p-still';
 
 const FAILED = '<p class="s-none">Bills that are not on our list could not be searched just now. Type again to try again.</p>';
 // keepAt: a late arrival must not move the answer somebody has chosen
@@ -74,7 +75,7 @@ function draw(keepAt) {
   // the bills that are not ours are not to be lost behind forty that are
   const extra = all.slice(SHOWN).filter(x => x.type === 'untracked').slice(0, 5); if (extra.length) found.push(...extra);
   at = q && found.length ? 0 : -1; if (had) { const i = found.findIndex(x => x.type === had.type && x.id === had.id && x.title === had.title); if (i >= 0) at = i; }
-  list.hidden = !opened; box.setAttribute('aria-expanded', opened);
+  const out = opened && !(small() && !q); list.hidden = !out; box.setAttribute('aria-expanded', out);      // on the phone the page itself is there until a word is typed
   list.innerHTML = found.length ? found.map((r, i) => `<button type="button" role="option" tabindex="-1" id="s-${i}" class="s-r ${tone(r)}${q && !i ? ' first' : ''}" data-do="pick" data-a="${i}" aria-selected="${i === at}"><span class="s-m">${(rows[r.type] || plainRow)(r, q && !i)}</span>${r.type === 'do' ? K.line('tick', 28) : K.line('next', 24)}</button>`).join('') + (all.length > found.length ? `<p class="s-none">${all.length - found.length} more. Type more words.</p>` : '') + (failed ? FAILED : '') : failed ? FAILED : `<p class="s-none">${pending ? 'Looking at the Capitol’s other bills' : `Nothing for “${esc(q)}”. Try a bill’s number, a person or a committee.`}</p>`;
   if (!keepAt) list.scrollTop = 0; mark(); clearTimeout(told); if (opened && q && !pending) told = setTimeout(() => APP.say(found.length ? `${all.length} found` : 'Nothing found'), 500);
 }
@@ -88,21 +89,23 @@ function fetchOutside() {
   wait = setTimeout(async () => { let l = []; try { l = await (DEMO ? F.searchPractice(words) : F.searchLive(words)); } catch (e) { y.failed = true; console.warn('search', e?.message || e); } if (outside !== y || box.value.trim() !== q) return; y.rows = l || []; if (opened) draw(true); }, 200);
 }
 function show(on) {
-  wrap.classList.toggle('open', on); box.tabIndex = APP.phone.matches && !on ? -1 : 0;
+  wrap.classList.toggle('open', on && !!(box.value || !small()));
   if (on === opened) return; opened = on;
   if (on) draw(); else { list.hidden = true; box.setAttribute('aria-expanded', false); box.removeAttribute('aria-activedescendant'); }
 }
 // Closed, and the keyboard goes back to where it was.
 function leave() {
   box.value = ''; show(false);
-  const back = APP.phone.matches ? opener : came && document.contains(came) && came.getClientRects().length ? came : null;
+  if (onPage()) { APP.set({ q: {} }); show(true); return quietly(); }
+  const back = came && document.contains(came) && came.getClientRects().length ? came : null;
   if (back && back !== box) back.focus({ preventScroll: true }); else box.blur();
 }
 
+const quietly = () => { quiet = true; box.focus({ preventScroll: true }); quiet = false; };
 function pick(i) {
-  const r = found[i]; if (!r) return; show(false); box.value = '';
-  // closing a panel comes back here: to the box without opening the list, or on the phone to its button
-  const home = () => { if (APP.phone.matches) opener.focus({ preventScroll: true }); else { quiet = true; box.focus({ preventScroll: true }); quiet = false; } };
+  const r = found[i]; if (!r) return; if (!small()) { show(false); box.value = ''; }      // on the phone the answers stay under whatever is opened, for the way back
+  // closing a panel comes back here: to the box without opening the list; on the phone to the answers, without the keyboard coming up
+  const home = () => { if (small()) box.blur(); else quietly(); };
   const leaf = (id, arg) => { home(); APP.leaf(id, arg); };
   if (r.type === 'do') { if (APP.phone.matches) home(); return APP.change(r.run, { stay: true, tell: true }); }
   if (APP.phone.matches) box.blur();
@@ -113,26 +116,22 @@ function pick(i) {
   if (r.type === 'subject') return APP.verbs.billssubject(r.id, 'all');
   if (r.type === 'how') return leaf('help', r.id);
   if (r.type === 'word') return APP.places.word ? leaf('word', r.id) : leaf('help');
-  if (r.type === 'place') return LEAF[r.id] || APP.under.some(x => x.id === r.id) ? leaf(LEAF[r.id] || r.id) : r.id === 'testimony' ? APP.go('bills', null, 'testimony') : APP.go(r.id);
+  if (r.type === 'place') return LEAF[r.id] || APP.under.some(x => x.id === r.id) ? leaf(LEAF[r.id] || r.id) : APP.go(r.id);
   leaf(r.type, r.id);
 }
 
 const GLASS = '<svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><circle cx="8.6" cy="8.6" r="5.8" fill="none" stroke="currentColor" stroke-width="2.4"/><path d="m13 13 4.4 4.4" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>';
 export function mount(el) {
   if (!el) return; wrap = el;
-  el.innerHTML = `<button type="button" class="find-btn" aria-label="Search">${GLASS}</button><label class="sr" for="find-box">Find or do anything</label>${GLASS}<input id="find-box" type="text" role="combobox" aria-expanded="false" aria-controls="find-list" aria-autocomplete="list" autocomplete="off" spellcheck="false" enterkeyhint="search" placeholder="Find or do anything"><button type="button" class="find-x" aria-label="Close search">${K.line('close', 24)}</button><div id="find-list" role="listbox" aria-label="Answers" hidden></div>`;
-  box = $('input', el); list = $('#find-list', el); opener = $('.find-btn', el); APP.verbs.pick = i => pick(+i);
-  // on the phone the box is off the screen until it is asked for, and Tab goes to the button instead
+  el.innerHTML = `<label class="sr" for="find-box">Find or do anything</label>${GLASS}<input id="find-box" type="text" role="combobox" aria-expanded="false" aria-controls="find-list" aria-autocomplete="list" autocomplete="off" spellcheck="false" enterkeyhint="search" placeholder="Find or do anything"><button type="button" class="find-x" aria-label="Clear">${K.line('close', 24)}</button><div id="find-list" role="listbox" aria-label="Answers" hidden></div>`;
+  box = $('input', el); list = $('#find-list', el); APP.verbs.pick = i => pick(+i);
   APP.phone.addEventListener('change', () => show(false)); show(false);
-  opener.addEventListener('click', () => { quiet = false; came = opener; wrap.classList.add('open'); box.focus({ preventScroll: true }); show(true); });
-  $('.find-x', el).addEventListener('click', () => { came = opener; leave(); });
-  box.addEventListener('input', () => { opened = true; wrap.classList.add('open'); box.tabIndex = 0; fetchOutside(); draw(); });
+  $('.find-x', el).addEventListener('click', () => leave());
+  box.addEventListener('input', () => { opened = true; wrap.classList.toggle('open', !!(box.value || !small())); if (onPage()) APP.set({ q: { q: box.value.trim() } }); fetchOutside(); draw(); });
   box.addEventListener('focus', ev => { if (ev.relatedTarget && !wrap.contains(ev.relatedTarget)) came = ev.relatedTarget; if (quiet) return; show(true); });
   box.addEventListener('click', () => show(true));
   // On the phone the keyboard can be put away while the answers stay; they close by the button, by Escape or by going elsewhere.
   box.addEventListener('blur', () => { if (!APP.phone.matches) show(false); });
-  document.addEventListener('pointerdown', ev => { if (opened && APP.phone.matches && !wrap.contains(ev.target)) { box.value = ''; show(false); } });
-  wrap.addEventListener('focusout', ev => { if (opened && APP.phone.matches && ev.relatedTarget && !wrap.contains(ev.relatedTarget)) { box.value = ''; show(false); } });
   list.addEventListener('mousedown', ev => ev.preventDefault());                          // the box keeps the keyboard while the mouse picks
   list.addEventListener('mousemove', ev => { const o = ev.target.closest('[role=option]'), i = o ? +o.dataset.a : -1; if (o && i !== at) { at = i; $$('[role=option]', list).forEach((e, k) => e.setAttribute('aria-selected', k === at)); box.setAttribute('aria-activedescendant', 's-' + at); } });
   box.addEventListener('keydown', ev => {
@@ -143,4 +142,6 @@ export function mount(el) {
   });
   document.addEventListener('keydown', ev => { if (ev.key === '/' || ((ev.metaKey || ev.ctrlKey) && ev.key.toLowerCase() === 'k')) quiet = false; }, true);   // asked for by key: the list opens
   M.on(() => { if (opened) draw(true); });
+  // Another page, or this one again: the box holds what the address holds.
+  APP.onDraw.push(() => { if (small() ? !onPage() : at0 === APP.at.v) { if (small() && opened) { box.value = ''; show(false); } return; } at0 = APP.at.v; if (APP.at.v !== 'find') return; const q = APP.at.q.q || ''; if (box.value.trim() !== q) { box.value = q; fetchOutside(); } if (q || small()) { show(true); draw(true); } if (!small()) box.focus({ preventScroll: true }); });
 }

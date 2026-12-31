@@ -204,9 +204,9 @@ def chair_says_first(p):
 @test
 def alerts_are_your_own(p):
     """on a record a team shares, one person's "only the bills I lead" is not everybody's (James, 10 Feb)"""
-    t = Practice(p, 'JM'); t.js("window.__nextup.APP.leaf('me')"); t.pg.wait_for_timeout(600); t.press('#leaf [data-do=alertfor][data-a=lead]', 900); ok(t.pg.locator('#leaf [data-do=alertfor][data-a=lead]').get_attribute('aria-pressed') == 'true', 'James keeps to the bills he leads')
+    t = Practice(p, 'JM'); t.js("window.__nextup.APP.go('me/alerts')"); t.pg.wait_for_timeout(600); t.press('#v-me-alerts [data-do=alertfor][data-a=lead]', 900); ok(t.pg.locator('#v-me-alerts [data-do=alertfor][data-a=lead]').get_attribute('aria-pressed') == 'true', 'James keeps to the bills he leads')
     r = t.pg.evaluate("async () => { const { S } = await import('/staff6/data.js'), { store } = await import('/nextup2/keep.js'); return [Object.keys(store.alerts), S.me.id, store.alerts[S.me.id].alerts_for]; }"); ok(r[0] == [r[1]] and r[2] == 'lead', 'kept under his name only', r)
-    t.press('#leaf [data-do=alert][data-a=due]', 800); ok(t.pg.locator('#leaf [data-do=alertfor][data-a=lead]').get_attribute('aria-pressed') == 'true', 'and another switch does not lose it'); t.done('alerts own')
+    t.press('#v-me-alerts [data-do=alert][data-a=due]', 800); ok(t.pg.locator('#v-me-alerts [data-do=alertfor][data-a=lead]').get_attribute('aria-pressed') == 'true', 'and another switch does not lose it'); t.done('alerts own')
 
 @test
 def in_plain_words(p):

@@ -138,13 +138,13 @@ def with_who_holds_it(p):
     t = P(p, wait); b, d = t.x; t.leaf(b); s = t.text('#leaf'); ok('Give to someone' not in s and 'Hand over the bill' not in s and 'files it' not in t.text('#leaf .p-quiet'), 'held: while it is read, nobody can be given the approving', s[:400]); t.done('held, read')
 
 # ---------- which bills alerts are for (215) ----------
-def alerts_page(t): t.js("() => window.__nextup.APP.leaf('me')"); t.pg.wait_for_timeout(500); return t.pg.locator('[data-do=alertfor][data-a=lead]')
+def alerts_page(t): t.js("() => window.__nextup.APP.go('me/alerts')"); t.pg.wait_for_timeout(500); return t.pg.locator('[data-do=alertfor][data-a=lead]')
 @test
 def alerts_only_mine(p):
-    t = P(p, two); l = alerts_page(t); ok(l.count() == 1, 'alerts: the choice is there', t.text('#leaf')[:300]); l.click(); t.pg.wait_for_timeout(900); w = t.rec.writes_to('advocates', 'PATCH'); ok(len(w) == 1 and w[0]['body'] == {'alerts_for': 'lead'} and t.rec.me['alerts_for'] == 'lead', 'alerts: only this choice is written', w); ok('if none of its leads would get them' in t.text('#leaf'), 'alerts: what still comes is said', t.text('#leaf')[:300])
+    t = P(p, two); l = alerts_page(t); ok(l.count() == 1, 'alerts: the choice is there', t.text('#v-me-alerts')[:300]); l.click(); t.pg.wait_for_timeout(900); w = t.rec.writes_to('advocates', 'PATCH'); ok(len(w) == 1 and w[0]['body'] == {'alerts_for': 'lead'} and t.rec.me['alerts_for'] == 'lead', 'alerts: only this choice is written', w); ok('if none of its leads would get them' in t.text('#v-me-alerts'), 'alerts: what still comes is said', t.text('#v-me-alerts')[:300])
     t.reload(); l = alerts_page(t); ok(l.get_attribute('aria-pressed') == 'true', 'alerts: still so after a reload'); t.breaks('advocates*', 'PATCH'); t.press('[data-do=alertfor][data-a=both]', 1200); ok(t.rec.me['alerts_for'] == 'lead' and t.pg.locator('[data-do=alertfor][data-a=lead]').get_attribute('aria-pressed') == 'true' and t.said(), 'alerts fail: said, and the page shows what the tracker has', t.said()); print('   ', t.said()); t.done('alerts', ('500', 'no answer'))
     def old(rec): b = two(rec); [a.pop('alerts_for', None) for a in rec.data['advocates']]; return b
-    t = P(p, old); ok(alerts_page(t).count() == 0 and 'Alerts' in t.text('#leaf'), 'alerts: a trial from before the column has no such choice'); t.done('alerts, older trial')
+    t = P(p, old); ok(alerts_page(t).count() == 0 and 'Alerts' in t.text('#v-me-alerts'), 'alerts: a trial from before the column has no such choice'); t.done('alerts, older trial')
 
 # ---------- notes (216) and the day a chair promised (217) ----------
 @test

@@ -10,6 +10,7 @@ import { can, ONE_APPROVAL_HOURS } from './can.js';
 export const toT = time.toT;
 import { store, mine as own, saveMine } from './keep.js';
 import * as words from './words.js';
+import * as C from './count.js';      // read when it is asked for, never while the files start: count.js needs this one first
 import { inPlace, isAway, filerNow, backTo, awayOf, endOf } from './away.js';
 import { forMe } from './reach.js';
 export { isAway };
@@ -101,8 +102,10 @@ export const due = j => j.team && j.team > now() ? { t: j.team, whose: 'team', t
 export const isToday = j => dayOf(due(j).t) <= 0;
 // One line, not many: the same ask to the same chair or chairs with the same last day, and the same step at the same hearing.
 const lineKey = j => j.kind === 'ask' || j.kind === 'vote' ? `${j.kind}|${chairsTo(j.b).map(l => l?.id).join() || j.code}|${dayOf(j.cap)}` : j.h ? `${j.kind}|${j.h.committee}@${j.h.scheduled_at}` : j.id;
-// Late first, then by the time to hand it on.
-const lateNo = j => j.late || j.behind ? 0 : 1, order = (a, b) => lateNo(a) - lateNo(b) || first(a, b);
+// First what the Capitol closes within two hours, the soonest first: after that nobody can put it right. Then what is late, then by the time to hand it on (R-451, FINDINGS 1: a letter that closed in an hour stood small beside one that was only behind).
+/** the Capitol closes within HOURS (count.js), and it is a job that has to be done before that: not an ask for a hearing, nor a look whether something went in */
+export const closing = j => !/^(ask|vote|check|no)$/.test(j.kind) && !j.done && j.cap > now() && j.cap - now() <= (C.HOURS ?? 2);
+const lateNo = j => j.late || j.behind ? 0 : 1, order = (a, b) => (closing(a) ? 0 : 1) - (closing(b) ? 0 : 1) || (closing(a) ? a.cap - b.cap : 0) || lateNo(a) - lateNo(b) || first(a, b);
 export const mine = p => { const id = idOf(p), lines = new Map(); openJobs().filter(j => !j.soon && j.ids.includes(id)).sort(order).forEach(j => { const k = lineKey(j); lines.has(k) ? lines.get(k).push(j) : lines.set(k, [j]); });
   // The line's first job carries the others. Only my own lists are written on the jobs themselves; a teammate's is read off a copy.
   return [...lines.values()].map(([j, ...more]) => { if (id === meId()) { more.forEach(x => { x.more = []; }); j.more = more; return j; } return more.length ? Object.create(j, { more: { value: more, enumerable: true } }) : j; }); };

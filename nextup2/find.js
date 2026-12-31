@@ -19,21 +19,30 @@ const notesByLeg = () => { const m = new Map(); M.notesAbout(t => t.leg).forEach
 // ---------- the pages and panels that can be asked for ----------
 const PLACES = [
   ['other', 'Other possible action items', () => '', 'other possible action items ideas what else spare time'],
-  ['alerts', 'Alerts', () => 'Choose what reaches you, by Slack or email', 'alerts follow lead only notifications slack email settings remind reminders turn off'],
-  ['team', 'Who is behind', () => { const n = new Set(M.behind().flatMap(j => M.who(j) || [])).size; return n ? `${M.behind().length} ${M.behind().length === 1 ? 'job is' : 'jobs are'} late` : 'Nothing is late'; }, 'behind late team who nudge overdue'],
+  ['me/alerts', 'Alerts', () => 'Choose what reaches you, by Slack or email', 'alerts follow lead only notifications slack email settings remind reminders turn off'],
+  ['picture/team', 'Who is behind', () => { const n = new Set(M.behind().flatMap(j => M.who(j) || [])).size; return n ? `${M.behind().length} ${M.behind().length === 1 ? 'job is' : 'jobs are'} late` : 'Nothing is late'; }, 'behind late team who nudge overdue day'],
   ['nolead', 'Bills with no lead', () => few(M.noLead().length), 'no lead nobody leading unassigned without lead'],
   ['sort', 'New bills to sort', () => APP.toSort ? `${APP.toSort} to go${APP.sortMany ? ', older ones may follow' : ''}` : APP.sortMany ? 'None in the newest 400' : 'None waiting', 'new bills sort triage watch decide'],
   ['help', 'Capitol words and dates', () => '', 'help words dates deadlines glossary calendar'],
   ['week', 'Hearings this week', () => '', 'hearings hearing week schedule calendar going to attending attend'],
-  ['testimony', 'All testimony', () => 'Where all testimony stands, and earlier ones', 'testimony letters all written approve approval waiting filed earlier past reuse'],
+  ['bills/testimony', 'All testimony', () => 'Where all testimony stands, and earlier ones', 'testimony letters all written approve approval waiting filed earlier past reuse'],
   ['legislators', 'Legislators', () => allOf(), 'legislators directory senate house where they stand'],
   ['committees', 'Committees', () => 'Chair, members, hearings and our bills', 'committees committee chairs chair members list'],
   ['ahead', 'What is ahead', () => '', 'ahead draft next letter coming up later next week month plan future upcoming prepare letters'],
+  ['picture', 'Big Picture', () => 'Where we stand', 'big picture overview where do we stand risk at risk everybody'],
+  ['bills/issues', 'Issues', () => 'Our bills by issue', 'issues issue topics subjects'],
+  ['team', 'Team', () => 'Who we are, and what each has now', 'team teammates colleagues staff people more'],
+  ['coalitions', 'Coalitions', () => '', 'coalitions coalition partners groups campaigns'],
+  ['supporters', 'Supporters', () => 'Not in here yet', 'supporters supporter contacts people public'],
+  ['me/messages', 'Messages', () => 'What teammates wrote to you', 'messages message inbox updates unread read'],
+  ['me/help', 'Help and keys', () => 'How do I, and the keys', 'help how do keys keyboard shortcuts questions'],
+  ['me', 'Your name', () => 'Away, alerts, help, sign out', 'me account profile away vacation sign out log out practice copy more'],
+  ['setup', 'Setup', () => 'For admins', 'setup settings admin accounts configuration connections', () => M.admin()],
   ['bills', 'Which bills need a hearing', () => '', 'status bills need hearing cleared deadline lateral decking'],
 ];
 const allOf = () => 'Senate and House, and where they stand';      // no number: a seat with two people on file would make it wrong
 const placeRow = p => ({ type: 'place', id: p[0], title: p[1], sub: p[2]() });
-export const place = id => { const p = PLACES.find(x => x[0] === id); return p ? placeRow(p) : null; };
+export const place = id => { const p = PLACES.find(x => x[0] === id && (!x[4] || x[4]())); return p ? placeRow(p) : null; };
 
 // A letter filed before: found by its bill, issue, year, committee or writer. The words inside are in Google Docs and are not searched.
 const letterRow = x => ({ type: 'letter', id: x.bill, key: x.key, title: `${x.year} testimony, ${M.nameOf(x.bill)}`, sub: `${x.num}${x.who && x.who !== 'Someone' ? `, ${x.who}` : ''}`, past: x.past });
@@ -99,7 +108,7 @@ export function search(q, opt = {}) {
   M.people().filter(p => hit(p + ' team')).forEach(p => { const n = M.jobCount(p); out[plain(p) === s ? 'unshift' : 'push']({ type: 'person', id: p, title: p, sub: `${n ? n + (n > 1 ? ' jobs' : ' job') : 'Nothing'} waiting, leads ${M.working().filter(b => M.isLead(b, p)).length || 'no bills'}` }); });
   // A panel under More whose name was typed comes before the many bills that only mention the word.
   APP.under.filter(x => x.may() && hit(x.name + ' ' + x.words)).forEach(x => out[hit(x.name) ? 'unshift' : 'push'](placeRow([x.id, x.name, x.say])));
-  PLACES.forEach(p => { if (hit(p[1] + ' ' + p[3]) && !out.some(x => x.type === 'place' && x.id === p[0])) out.push(placeRow(p)); });
+  PLACES.forEach(p => { if ((!p[4] || p[4]()) && hit(p[1] + ' ' + p[3]) && !out.some(x => x.type === 'place' && x.id === p[0])) out.push(placeRow(p)); });
   // Whoever is called what was typed comes first, a colleague or a legislator, then the committees of that name: "chang", "finance". Only something to do that was asked for stands above.
   const called = x => x.type === 'person' ? plain(x.title) : x.type === 'legislator' ? plain(x.title).replace(/^(sen|rep) /, '') : x.type === 'committee' ? plain(`${x.id} ${x.title.replace(/^(Senate|House) /, '')} ${M.committee(x.id).chair || ''}`).replace(/ (sen|rep) /, ' ') : '';
   const rank = x => x.type === 'do' ? 0 : !words.some(w => starts(called(x), w)) ? 4 : x.type === 'person' && plain(x.title) === s ? 1 : x.type === 'committee' ? 3 : 2;

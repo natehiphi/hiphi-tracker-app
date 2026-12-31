@@ -172,7 +172,7 @@ def search(p):
     for w, h in [(1440, 900), (390, 844)]:
         pg, errs = practice(b, 'KR', w, h)
         for q in ['other possible action items', 'what else', 'spare time', 'ideas']:
-            if w < 1000: pg.click('.find-btn')
+            if w < 1000: pg.click('header>nav>[data-of=find]')
             pg.fill('#find-box', q); pg.wait_for_timeout(350); o = pg.locator('#find-list [role=option]', has_text='Other possible action items'); ok(o.count(), f'search {w}: “{q}” finds it')
             if q == 'other possible action items' and o.count(): o.first.click(); pg.wait_for_timeout(600); ok(pg.locator('#leaf .ot-group').count(), f'search {w}: and opens it'); pg.evaluate("window.__nextup.APP.close(true)"); pg.wait_for_timeout(300)
             else: pg.keyboard.press('Escape'); pg.wait_for_timeout(200)

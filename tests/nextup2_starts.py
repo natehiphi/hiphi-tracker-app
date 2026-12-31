@@ -8,7 +8,7 @@ T = {}
 def test(f): T[f.__name__] = f; return f
 LAPTOP, PHONE = (1440, 900), (390, 844)
 exec('class Practice:' + (HERE / 'nextup2_todo.py').read_text().split('\nclass Practice:')[1].split('\nTITLES = ')[0])      # one person's page in the practice copy
-def opened(t): t.press('#more', 400); t.press('#more-menu [data-a=starts]', 900)
+def opened(t): t.press('#me', 600); t.press('#leaf [data-a=starts]', 900)
 CELLS = "() => [...document.querySelectorAll('.st-weeks tbody tr')].map(r => [...r.children].map(c => c.innerText.trim()))"
 
 @test
@@ -18,7 +18,7 @@ def practice(p):
         ok('sample numbers' in l and 'say they sent' in l, f'{tag}: the practice copy says these are samples, and what sent means', l[:240]); ok(len(r) == 8 and r[0][0] == 'This week' and r[-1][0] == '26 Jan', f'{tag}: one row a week, the newest first', r)
         sums = [sum(int(x[i]) for x in r) for i in (1, 2, 3, 4)]; shown = [int(x) for x in t.pg.evaluate("() => [...document.querySelectorAll('.st-one dd')].map(e => e.innerText)")]; ok(sums == shown, f'{tag}: the totals are the rows added up', [sums, shown]); ok(f'{round(100 * sums[1] / sums[0])}% say they sent it' in l and 'were sent' not in l, f'{tag}: the share, as what people say', l); ok(l.index('A start counts when') < l.index('Week by week') and 'never tell us' in l, f'{tag}: what the words mean stands above the weeks', l)
         ok(t.pg.evaluate("[document.getElementById(document.querySelector('.st-weeks').getAttribute('aria-labelledby')).innerText, document.querySelectorAll('.st-weeks colgroup').length]") == ['Week by week', 3], f'{tag}: the table has a name and its groups')
-        ok(t.pg.get_attribute('#more', 'aria-current') == 'true', f'{tag}: the menu shows where that is'); wide = t.pg.evaluate("[document.documentElement.scrollWidth <= innerWidth, [...document.querySelectorAll('#leaf *')].filter(e => e.getBoundingClientRect().right > innerWidth + 1).length]"); ok(wide == [True, 0], f'{tag}: nothing is wider than the screen', wide); t.shot(f'starts-{who}-{size[0]}'); t.done(tag)
+        ok(t.pg.locator('#leaf [data-do=back]').count() == 1, f'{tag}: Back leads to your name again'); wide = t.pg.evaluate("[document.documentElement.scrollWidth <= innerWidth, [...document.querySelectorAll('#leaf *')].filter(e => e.getBoundingClientRect().right > innerWidth + 1).length]"); ok(wide == [True, 0], f'{tag}: nothing is wider than the screen', wide); t.shot(f'starts-{who}-{size[0]}'); t.done(tag)
 
 @test
 def found(p):
@@ -60,7 +60,7 @@ def live_fails(p):
 
 @test
 def off_again(p):
-    t = live(p, [{'week': '2027-02-01', 'act': 'email', 'started': 3, 'sent': 1}], before=off); t.press('#more', 400); ok('Started' not in t.text('#more-menu') and t.pg.locator('#more-menu>*').count() >= 3, 'off: no row under More', t.text('#more-menu')); t.pg.keyboard.press('Escape'); t.pg.fill('#find input', 'started'); t.pg.wait_for_timeout(600)
+    t = live(p, [{'week': '2027-02-01', 'act': 'email', 'started': 3, 'sent': 1}], before=off); t.press('#me', 600); ok('Started' not in t.text('#leaf') and t.pg.locator('#leaf .p-line').count() >= 3, 'off: no row under the name', t.text('#leaf')); t.pg.keyboard.press('Escape'); t.pg.fill('#find input', 'started'); t.pg.wait_for_timeout(600)
     ok('Started and sent' not in t.text('#find'), 'off: the search does not know it'); t.pg.evaluate("location.hash = '#started'"); t.pg.wait_for_timeout(900); ok(t.pg.locator('.st-weeks, .st-how').count() == 0 and 'Started and sent' not in t.text('body'), 'off: its address opens nothing', t.text('body')[:200]); ok(not t.rec.rpc_calls('act_starts_weekly'), 'off: nothing is asked'); t.done('off')
 
 if __name__ == '__main__':

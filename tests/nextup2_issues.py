@@ -123,7 +123,7 @@ def search(p):
         for w, h in ((1440, 900), (390, 844)):
             pg, errs = practice(b, who, w, h, '#next-up')
             for q in ('e-cigarette', 'school meals', 'tobacco', 'HB 756'):
-                if w < 1000: press(pg, '.find-btn', 200)
+                if w < 1000: press(pg, 'header>nav>[data-of=find]', 400)
                 else: pg.locator('#find-box').click()
                 pg.locator('#find-box').fill(q); pg.wait_for_timeout(350)
                 r = pg.evaluate("""q => { const M = window.__nextup.M, t = [...document.querySelectorAll('#find-list [role=option]')].map(x => x.querySelector('.s-t').textContent.trim()), kinds = [...document.querySelectorAll('#find-list [role=option] .s-t')];

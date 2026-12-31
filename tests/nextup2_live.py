@@ -167,7 +167,7 @@ def late_second_press(p):
         for ms in (1000, 3000):
             c, g, tap, log, go = practice(w, h); go('file'); g.locator('#v-next-up .open [data-do=finish]').first.click(); g.wait_for_timeout(1000); xy = middle(g.locator('#v-next-up [data-do=undo]:visible, #undo [data-do=undo]:visible').first); tap(*xy); g.wait_for_timeout(ms); tap(*xy); g.wait_for_timeout(700); ok(log() == [], f'late press: Undo at {w}, then the same spot after {ms} ms, does not file it again', log()); c.close()
     # on a phone Not now can come to lie there: the line says that it would put the bill off, not that it goes on with it
-    c, g, tap, log, go = practice(*PHONE); g.wait_for_timeout(1200)      # just opened, the page takes no press yet, here and on the team's page alike
+    c, g, tap, log, go = practice(*PHONE); g.evaluate("window.__nextup.APP.go('next-up', 'dd2')"); g.wait_for_timeout(1200)      # just opened, the page takes no press yet, here and on the team's page alike
     xy = middle(g.locator('#v-next-up .open [data-do=finish]').first); tap(*xy); g.wait_for_timeout(900); ok(len(log()) == 1, 'late press: Not now under the finger, the first press counts', log()); xy = [xy[0], xy[1] + 30]      # beside the first press, as a finger lands: the next piece says one line more in its last hour (R-440), so Not now lies that much lower
     g.wait_for_function("([x, y]) => document.elementFromPoint(x, y)?.closest('[data-do]')?.dataset.do === 'notnow'", arg=xy); g.wait_for_timeout(400); on = g.evaluate("([x, y]) => { const e = document.elementFromPoint(x, y)?.closest('[data-do]'); return e ? [e.dataset.do, window.__nextup.M.job(e.dataset.a)?.bill] : []; }", xy); tap(*xy); g.wait_for_timeout(600); s = g.inner_text('#undo')
     ok(on[:1] == ['notnow'] and f'Press again to put off {on[1]}' in s and len(log()) == 1, 'late press: Not now under the finger, and the line says what it would do', [on, s, log()]); c.close()
@@ -218,7 +218,8 @@ def next_pressed_twice(p):
     for w, h in ((390, 844), (1440, 900)):
         for ms in (1000, 2000, 4000):
             c = p.chromium.launch(); g = c.new_context(viewport={'width': w, 'height': h}, has_touch=w < 1000, is_mobile=w < 1000).new_page(); g.set_default_timeout(8000); g.goto(BASE + '/nextup2.html?demo=1&as=KR', wait_until='load'); g.wait_for_function("document.documentElement.dataset.ready === '1'"); g.wait_for_timeout(600)
-            # Kris's day in its own order, as far as HB 1523: the two jobs before it are done with a script's press, which the page never holds
+            # Kris's day as far as HB 1523: the two jobs before it are done with a script's press, which the page never holds. HB 1562 is opened first, since what the Capitol closes soonest now stands above it (R-451)
+            g.evaluate("window.__nextup.APP.go('next-up', 'dd2')")
             for bill, do in (('HB 1562', 'finish'), ('SB 3025', 'finish'), ('HB 1523', 'main')):
                 g.wait_for_function("n => { const e = document.querySelector('#v-next-up .job.open:not(.nx-held)'), j = e && window.__nextup.M.job(e.dataset.k.slice(4)); return !!j && j.bill === n; }", arg=bill); g.wait_for_timeout(1000); g.evaluate("d => document.querySelector(`#v-next-up .open [data-do=${d}]`).click()", do)
             l = g.locator('#v-next-up [data-do=nx-next]').first; l.wait_for(); g.wait_for_timeout(900); l.scroll_into_view_if_needed(); b = l.bounding_box(); xy = [b['x'] + b['width'] / 2, b['y'] + b['height'] / 2]; tap = g.touchscreen.tap if w < 1000 else g.mouse.click; log = lambda: g.evaluate("window.__nextup.M.logOf().map(e => e.say)"); n = log()
@@ -683,7 +684,7 @@ def sort_is_quiet_when_over(p):
 
 @test
 def alerts(p):
-    t = Page(p, setup=quiet); t.pg.evaluate("window.__nextup.APP.leaf('me')"); t.pg.wait_for_timeout(600); n = len(t.rec.writes); b = t.pg.locator('#leaf [data-do=alert]'); ok(b.count() > 0, 'alerts: the switches are there', t.text('#leaf')[:300]); t.shot('alerts')
+    t = Page(p, setup=quiet); t.pg.evaluate("window.__nextup.APP.go('me/alerts')"); t.pg.wait_for_timeout(600); n = len(t.rec.writes); b = t.pg.locator('#v-me-alerts [data-do=alert]'); ok(b.count() > 0, 'alerts: the switches are there', t.text('#v-me-alerts')[:300]); t.shot('alerts')
     if b.count(): b.first.click(); t.pg.wait_for_timeout(1200); w = t.rec.writes_to('advocates', 'PATCH'); ok(len(w) == 1 and set(w[0]['body']) <= {'prefs', 'slack_dm', 'email_digest'}, 'alerts: only my own settings are written', body(w) or t.said()); ok(rec_id(w[0]) == t.rec.me['id'] if w else False, 'alerts: on my own row', w and w[0]['path'])
     t.done('alerts')
 def rec_id(w): return str(w['query'].get('id', '')).replace('eq.', '')
@@ -838,10 +839,10 @@ def your_own_letter(p):
 @test
 def this_choice_only(p):
     """an alert chosen here never writes back what was chosen on another device since the page was loaded, and neither does its Undo"""
-    t = Page(p, setup=quiet); me = next(a for a in t.rec.data['advocates'] if a['id'] == t.rec.me['id']); t.pg.evaluate("window.__nextup.APP.leaf('me')"); t.pg.wait_for_timeout(600)
-    me['prefs'] = {**(me.get('prefs') or {}), 'route': {'chat': [], 'hearings': []}, 'reminders': {'morning': '06:00'}, 'other': 1}; t.press('#leaf [data-do=alert][data-a=given]', 1200); w = t.rec.writes_to('advocates', 'PATCH'); x = w[-1]['body']['prefs'] if w else {}
+    t = Page(p, setup=quiet); me = next(a for a in t.rec.data['advocates'] if a['id'] == t.rec.me['id']); t.pg.evaluate("window.__nextup.APP.go('me/alerts')"); t.pg.wait_for_timeout(600)
+    me['prefs'] = {**(me.get('prefs') or {}), 'route': {'chat': [], 'hearings': []}, 'reminders': {'morning': '06:00'}, 'other': 1}; t.press('#v-me-alerts [data-do=alert][data-a=given]', 1200); w = t.rec.writes_to('advocates', 'PATCH'); x = w[-1]['body']['prefs'] if w else {}
     ok(len(w) == 1 and x['route'].get('chat') == [] and x['route'].get('hearings') == [] and x['reminders'].get('morning') == '06:00' and x.get('other') == 1, 'one alert: what was chosen elsewhere stays', x or t.said())
-    t.press('#leaf [data-do=alloff]', 1200); me['prefs'] = {**me['prefs'], 'other': 2}; t.press('#undo [data-do=undo]', 1300); w = t.rec.writes_to('advocates', 'PATCH'); y = w[-1]['body']['prefs'] if len(w) == 3 else {}; ok(y.get('other') == 2 and y.get('route') == x.get('route'), 'one alert: Undo puts back the alerts and nothing else', y or t.said()); t.done('one alert')
+    t.press('#v-me-alerts [data-do=alloff]', 1200); me['prefs'] = {**me['prefs'], 'other': 2}; t.press('#undo [data-do=undo]', 1300); w = t.rec.writes_to('advocates', 'PATCH'); y = w[-1]['body']['prefs'] if len(w) == 3 else {}; ok(y.get('other') == 2 and y.get('route') == x.get('route'), 'one alert: Undo puts back the alerts and nothing else', y or t.said()); t.done('one alert')
 
 @test
 def only_what_was_mailed(p):

@@ -16,7 +16,7 @@ def search(p):
     for w, h in SIZES:
         pg, errs = practice(b, 'KR', w, h, '#next-up'); find = lambda q: pg.evaluate(FOUND, q)
         def typed(q):
-            if w < 1000: press(pg, '.find-btn', 200)
+            if w < 1000: press(pg, 'header>nav>[data-of=find]', 400)
             else: pg.locator('#find-box').click()
             pg.locator('#find-box').fill(q); pg.wait_for_timeout(600); return [' '.join(x.split()) for x in pg.locator('#find-list [role=option]').all_inner_texts()]
         r = typed('chang'); shot(pg, f'{w}-search-chang'); ok(r and r[0].startswith('Sen. Stanley Chang'), f'{w}: "chang" finds Sen. Chang first', r[:3])
@@ -101,16 +101,16 @@ def numbers(p):
             to(pg, 'issue/' + s); shot(pg, f'{w}-issue-{s[:20]}'); look(f'issue {s}', '#v-issue :is(.is-nm,.is-st>span:first-child,.is-hear>span)')
         to(pg, 'legislator/206'); shot(pg, f'{w}-legislator'); look('a legislator, where they stand', '#v-legislator .ct-who>.p-go'); look('a legislator, introduced', '#v-legislator .pn-intro .p-one-said')
         to(pg, 'next-up'); 
-        if w < 1000: press(pg, '.find-btn', 200)
+        if w < 1000: press(pg, 'header>nav>[data-of=find]', 400)
         else: pg.locator('#find-box').click()
         pg.locator('#find-box').fill('tobacco'); pg.wait_for_timeout(700); look('search', '#find-list .s-t', 4)
         ok(not errs, f'{w}: no script error', errs[:3]); pg.context.close()
         # The lists in panels: the team's day, other possible action items, what is new. The number is plain there too. The page takes no press in its first moment, hence the wait.
-        for who, name, opener in (('NH', 'Team', 'text=Team'), ('KR', 'Other possible action items', 'text=Other possible'), ('KR', 'Hearing posted', 'text=Hearing posted')):
+        for who, name, opener in (('NH', 'Team', 'header>nav>[data-of=picture]'), ('KR', 'Other possible action items', 'text=Other possible'), ('KR', 'Hearing posted', 'text=Hearing posted')):
             pg, errs = practice(b, who, w, h, '#next-up'); pg.wait_for_timeout(1200)
             # On a slow machine that first moment is longer and the press is lost: press again until the panel is there, then wait for its rows (red on GitHub on 30 Dec, green here).
             for _ in range(8):
-                if pg.locator('#leaf').is_visible(): break
+                if pg.locator('#leaf').is_visible() or pg.locator('#v-picture').is_visible(): break
                 pg.locator(opener).first.click(); pg.wait_for_timeout(800)
             for _ in range(20):
                 if pg.locator('.p-row .num:visible,.p-one-said .num:visible,.p-job .p-name .num:visible,.sn-row .num:visible').count() > 2: break

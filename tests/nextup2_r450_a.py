@@ -32,7 +32,7 @@ def approved_ends(p):
         w = size[0]
         def approve():
             t = Practice(p, 'KR', size); t.go('next-up', 'dd1'); t.press('#v-next-up .open [data-do=main]', 900); ok(t.text('#v-next-up h1') == 'Approved' and t.pg.locator('#v-next-up .open [data-do=undo]').count() == 1, f'{w}: it rests on Approved, with Undo', t.text('#v-next-up h1')); return t
-        t = approve(); t.press('nav>[href="#next-up"]'); s = t.text('#v-next-up .open'); ok('Approved' not in s and 'HB 1562' in s, f'{w}: pressing Next Up shows the next job', s[:120])
+        t = approve(); t.press('nav>[href="#next-up"]'); s = t.text('#v-next-up .open'); ok('Approved' not in s and 'SB 3025' in s, f'{w}: pressing Next Up shows the next job', s[:120])
         ok(t.pg.locator('#v-next-up .past [data-do=undo]').count() == 1, f'{w}: and what was approved can still be undone'); t.shot(f'after-approved-{w}'); t.done(f'nav {w}')
         t = approve(); t.press('nav>[href="#week"]'); t.press('#v-week [data-do=job][data-a=dd2]'); s = t.text('#v-next-up .open'); ok('HB 1562' in s and 'Approved' not in s, f'{w}: another bill’s card in Week opens that job', s[:120]); t.done(f'week {w}')
         t = approve(); t.press('nav>[href="#bills"]'); t.press('nav>[href="#next-up"]'); s = t.text('#v-next-up .open'); ok('Approved' not in s, f'{w}: leaving the page ends it', s[:120]); t.done(f'leaving {w}')
@@ -42,17 +42,17 @@ def approved_ends(p):
 
 @test
 def hour_left(p):
-    """B5: your own deadline within two hours is marked, also at the top of the phone, and the order stays"""
+    """B5: your own deadline within two hours is marked, also at the top of the phone. Since R-451 the one the Capitol closes within two hours comes first, before what is late (FINDINGS 1)"""
     for size in BOTH:
         w = size[0]; t = Practice(p, 'KR', size); row = lambda i: t.text(f'#v-next-up .nx-row[data-k="job:{i}"]')
-        ok('1 hour left' in row('dd5') and '2 hours left' in row('dd1'), f'{w}: 10:00 and 11:00 are marked', [row('dd5'), row('dd1')]); ok(' left' not in row('dd10'), f'{w}: 4:00 PM is not', row('dd10'))
-        ok(t.js("return [...document.querySelectorAll('#v-next-up .stage [data-k^=\"job:\"]')].map(e => e.dataset.k.slice(4)).join()") == 'dd2,dd5,dd1,' + t.js("return M.nextUp().slice(3, 5).map(j => j.id).join()"), f'{w}: the order is what it was'); t.shot(f'front-{w}')
+        n = t.text('#v-next-up .open'); ok('SB 3025' in n and 'closes in 1 hour' in n and '2 hours left' in row('dd1'), f'{w}: 10:00 is the job in front and says so, 11:00 is marked', [n[:120], row('dd1')]); ok(' left' not in row('dd10'), f'{w}: 4:00 PM is not', row('dd10'))
+        ok(t.js("return [...document.querySelectorAll('#v-next-up .stage [data-k^=\"job:\"]')].map(e => e.dataset.k.slice(4)).join()") == 'dd5,dd2,dd1,' + t.js("return M.nextUp().slice(3, 5).map(j => j.id).join()"), f'{w}: what closes first, then what is late, then the others by time'); t.shot(f'front-{w}')
         top = '#v-next-up .nx-count [data-do=nx-open]'
         if w > 999: ok(not t.pg.locator(top).count() or not t.pg.locator(top).is_visible(), 'on the laptop the row says it, and the margin does not say it again')
         else:
-            ok(t.text(top) == 'SB 3025: 1 hour left', 'the top of the phone names it', t.text('#v-next-up .nx-count')); b = t.pg.locator(top).bounding_box(); ok(b['y'] + b['height'] < 200 and b['height'] >= 44 and b['x'] + b['width'] <= 390, 'in sight, and as large as a finger', b)
+            ok(t.text(top) == 'HB 1523: 2 hours left', 'the top of the phone names the next one', t.text('#v-next-up .nx-count')); b = t.pg.locator(top).bounding_box(); ok(b['y'] + b['height'] < 200 and b['height'] >= 44 and b['x'] + b['width'] <= 390, 'in sight, and as large as a finger', b)
             l = t.pg.locator('#v-next-up .open .acts>.btn').last.bounding_box(); ok(l['y'] + l['height'] < t.pg.locator('nav').bounding_box()['y'], 'the open job’s buttons are still in the first screen', l)
-            t.press(top); ok('SB 3025' in t.text('#v-next-up .open .head'), 'a press opens it', t.text('#v-next-up .open')[:100]); ok('SB 3025' not in t.text('#v-next-up .nx-count'), 'and then it is not said twice', t.text('#v-next-up .nx-count'))
+            t.press(top); ok('HB 1523' in t.text('#v-next-up .open .head'), 'a press opens it', t.text('#v-next-up .open')[:100]); ok('HB 1523' not in t.text('#v-next-up .nx-count'), 'and then it is not said twice', t.text('#v-next-up .nx-count'))
         t.done(f'KR {w}')
         t = Practice(p, 'JN', size); s = t.text('#v-next-up .open .time'); ok('2 hours left' in s, f'{w}: the open job says it too', s); t.done(f'JN {w}')
         t = Practice(p, 'PH', size); s = t.text('#v-next-up'); ok('closes in 30 minutes' in s and '30 minutes left' not in s, f'{w}: and never twice', s[:300]); t.done(f'PH {w}')
@@ -61,8 +61,8 @@ def hour_left(p):
 def short_phone(p):
     """B5 and B8 on a phone with little height: the two marks stay in sight, and so does the first button (R-451)"""
     for size in ((390, 664), (360, 640), (320, 640), (320, 568), (375, 667)):
-        t = Practice(p, 'KR', size); n = f'{size[0]}x{size[1]}'; bar = t.pg.locator('nav').bounding_box()['y']
-        for sel, say in (('.nx-mine', 'SB 3025: 1 hour left'), ('.nx-hot:not(.nx-mine)', 'Patti: SB 3234, 30 minutes left')):
+        t = Practice(p, 'KR', size); n = f'{size[0]}x{size[1]}'; size[1] < 600 and t.go('next-up', 'dd2'); bar = t.pg.locator('nav').bounding_box()['y']
+        for sel, say in (('.nx-mine', 'SB 3025: 1 hour left' if size[1] < 600 else 'HB 1523: 2 hours left'), ('.nx-hot:not(.nx-mine)', 'Patti: SB 3234, 30 minutes left')):
             e = t.pg.locator(f'#v-next-up .nx-count {sel}'); b = e.is_visible() and e.bounding_box(); ok(b and b['y'] + b['height'] < 160 and b['x'] >= 0 and t.text(f'#v-next-up .nx-count {sel}') == say, f'{n}: "{say}" at the top', b)
         ok(t.text('#v-next-up .nx-count').startswith('10'), f'{n}: with the count'); b = t.pg.locator('#v-next-up .open .acts>.btn').first.bounding_box(); ok(b['y'] + b['height'] <= bar, f'{n}: the first button over the menu', [b, bar])
         ok(t.pg.locator('#v-next-up .nx-since .sn-one').is_visible() and t.pg.locator('#v-next-up .nx-msg').first.is_visible(), f'{n}: the message and what is new are still on the page'); t.shot(f'short-{n}'); t.done(n)
@@ -71,7 +71,7 @@ def short_phone(p):
 def nobody_goes(p):
     """B7: nobody is going to today's hearing: said on the job's card, with "I'm going"; the quiet list keeps its name"""
     for size in BOTH:
-        w = size[0]; t = Practice(p, 'KR', size); s = t.text('#v-next-up .open'); ok('Nobody is going yet' in s and 'I’m going' in s, f'{w}: said on the card, with the button', s[-200:]); ok(t.text('#v-next-up .foot button.nx-other') == 'Other possible action items', f'{w}: the quiet list keeps its name')
+        w = size[0]; t = Practice(p, 'KR', size); t.go('next-up', 'dd2'); s = t.text('#v-next-up .open'); ok('Nobody is going yet' in s and 'I’m going' in s, f'{w}: said on the card, with the button', s[-200:]); ok(t.text('#v-next-up .foot button.nx-other') == 'Other possible action items', f'{w}: the quiet list keeps its name')
         if w > 999: r = t.js("const e = document.querySelector('#v-next-up .open .words'); return [e.clientHeight, e.scrollHeight]"); ok(r[1] - r[0] <= 6, f'{w}: and the whole of a short testimony is still in sight', r)
         t.pg.locator('#v-next-up .open .sheet').evaluate("e => e.scrollIntoView({ block: 'end' })"); t.shot(f'nobody-{w}')
         g = t.pg.locator('#v-next-up .open [data-do=nx-going]')
