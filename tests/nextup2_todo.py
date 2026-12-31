@@ -477,7 +477,7 @@ def chosen_in_time(p):
 def nothing_here_says_where(p):
     """practice: somebody with nothing to do that morning reads how our bills stand and has one press to the Big Picture; whose day is busy stands on their own page (R-451)"""
     for size in (LAPTOP, (1280, 720), PHONE, (360, 640), (768, 1024)):
-        t = Practice(p, 'NT', size); s = t.text('#v-next-up .open'); ok(re.search(r'^Nothing due today \d+ of our bills (is|are) at risk', s) and t.text('#v-next-up .nx-try') == 'See the Big Picture', f'{size[0]}: it says how our bills stand, and one press leads there', s[:200])
+        t = Practice(p, 'SY', size); s = t.text('#v-next-up .open'); ok(re.search(r'^Nothing due today \d+ of our bills (is|are) at risk', s) and t.text('#v-next-up .nx-try') == 'See the Big Picture', f'{size[0]}: it says how our bills stand, and one press leads there', s[:200])
         r = t.js("const o = document.querySelector('#v-next-up .open').getBoundingClientRect(), b = document.querySelector('#v-next-up .nx-try .btn').getBoundingClientRect(); return { seen: b.top >= o.top && b.bottom <= Math.min(o.bottom, innerHeight), wide: document.documentElement.scrollWidth - innerWidth }"); ok(r['seen'] and r['wide'] <= 0, f'{size[0]}x{size[1]}: the button is on the first screen, nothing sideways', r); t.shot(f'elsewhere-{size[0]}')
         if size == PHONE: t.press('#v-next-up .nx-try .btn', 900); ok(t.pg.evaluate('location.hash') == '#picture', 'pressed: the Big Picture', t.pg.evaluate('location.hash'))
         t.done(f'nothing here {size[0]}')
