@@ -37,6 +37,8 @@ jobs:
         run: |
           python3 tools/serve_tests.py . 8833 > /dev/null 2>&1 &   # a server that keeps up with many modules (R-432)
           sleep 1
+      - name: Each red line stands on the run's own page, where it can be read without the log (R-451)
+        run: echo "::add-matcher::.github/red-lines.json"
       # machine 1, about 17 minutes
       - name: "Next Up 2: the people a coordinator signs up in My Plan"
         if: ${{ !cancelled() && matrix.shard == 1 }}

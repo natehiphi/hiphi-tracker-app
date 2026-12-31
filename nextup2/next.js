@@ -8,6 +8,7 @@ import * as U from './ui.js';
 import { S } from '../staff6/data.js';
 import { KIT } from './kit.js';
 import { APP } from './app.js';
+import { write } from './links.js';
 import { typed, mine as own, saveMine } from './keep.js';
 import { can, hasPlan } from './can.js';
 import { key } from './keys.js';
@@ -56,7 +57,7 @@ const onAfter = (h, l) => { const f = l[0], n = run && run.me === M.me() && run.
 /** jobs that are no bill's step: a hearing that moved, a chair who did not answer, and what other pages put in (APP.extra). "with you" does not count them. */
 export const extras = () => [...moves(), ...followUps(), ...APP.extra.flatMap(f => { try { return f() || []; } catch (e) { console.warn('extra', e?.message || e); return []; } })].map(x => ({ ...x, x: true, id: `x:${x.id}` }));
 const extraOf = id => /^x:/.test(id || '') ? extras().find(x => x.id === id) || null : null;
-const open = () => extraOf(APP.openJob) ? null : M.inLine(APP.openJob) || signing() || queue()[0] || null, openX = () => holds() ? null : extraOf(APP.openJob) || (open() ? null : extras()[0] || null);
+const open = () => extraOf(APP.openJob) ? null : M.inLine(APP.openJob) || signing() || queue()[0] || null, openX = () => holds() ? null : extraOf(APP.openJob) || (open() ? null : extras().find(x => !x.aside) || null);
 /** the ones after the open one: jobs in their order, the others among them by their hour */
 const coming = (cur, x) => { const l = queue().filter(j => j !== cur && !(j.more || []).includes(cur) && !(holds() && j.id === held.e.job)); extras().filter(e => !x || e.id !== x.id).forEach(e => { const t = e.until ?? 24, at = l.findIndex(j => !j.x && !M.closing(j) && !KIT.isLate(j) && M.due(j).t > t); l.splice(at < 0 ? l.length : at, 0, e); }); return l; };
 
@@ -235,7 +236,8 @@ function ahead() {
   const asks = M.state().jobs.filter(j => !j.done && j.soon && M.asking(j) && M.has(j)).sort((a, b) => M.due(a).t - M.due(b).t), day = asks[0] && M.dayOf(M.due(asks[0]).t), same = asks.filter(j => M.dayOf(M.due(j).t) === day);
   if (h) { const l = h.bills.filter(M.mineToo), n = l.length; out.push({ t: h.at, at: M.dayOf(h.at) > 1 ? M.date(h.at) : `${M.dayOf(h.at) ? 'Tomorrow ' : ''}${M.time(h.at)}`, title: `Hearing, ${M.roomSay(h)}`, say: `${n ? `${M.bill(l[0]).name}, ${l[0]}${n > 1 ? `, and ${n - 1} more` : ''}` : ''}${goes(h) ? `${n ? '. ' : ''}You are going` : ''}`, press: ['leaf', 'hearing', h.id] }); }
   if (same.length) out.push({ t: M.due(same[0]).t, at: M.date(M.due(same[0]).t), title: same.length > 1 ? `Ask for ${same.length} hearings` : M.titleOf(same[0]), say: asks.length > same.length ? `The first of your ${asks.length} bills that need one` : same.length > 1 ? 'Your bills that need one' : `${M.bill(same[0].bill).name}, ${same[0].bill}`, press: same.length > 1 ? ['go', 'picture'] : ['leaf', 'bill', same[0].bill] });
-  return out.sort((a, b) => a.t - b.t).map(x => `<article class="nx-card"><p class="nx-at">${keep(x.at)}</p><h2><button type="button" class="cover" ${does(...x.press)}>${esc(x.title)}</button></h2><p class="nx-of">${esc(x.say)}</p></article>`);
+  extras().filter(x => x.aside).forEach(x => out.unshift({ t: -1e9, at: x.say, title: x.title, say: '', press: x.press }));
+  return out.sort((a, b) => a.t - b.t).map(x => `<article class="nx-card"><p class="nx-at">${keep(x.at)}</p><h2><button type="button" class="cover" ${does(...x.press)}>${esc(x.title)}</button></h2>${x.say ? `<p class="nx-of">${esc(x.say)}</p>` : ''}</article>`);
 }
 function ending() {
   const late = M.stillOut()[0], sea = M.season(), days = sea.opens == null ? 0 : M.dayOf(sea.opens), rest = !sea.over ? '' : days > 0 ? `The session opens ${days === 1 ? 'tomorrow' : keep(M.date(sea.opens).replace(/ \d{4}$/, ''))}` : 'The session has ended';
@@ -248,7 +250,7 @@ function ending() {
   const said = strip || (t ? `<div class="nx-letter"><p class="comment"><b>${esc(t.who)}</b> ${esc(M.lineSays(t))}</p><p>About ${esc(M.bill(t.bill).name)}, <span class="nb">${esc(t.bill)}</span></p><p class="nx-letter-do"><button type="button" class="btn small second" ${does('word', t.bill)}>Answer ${esc(t.who)}</button>${l.length > 1 ? `<button type="button" class="nx-else" ${does('go', 'me/messages')}>${l.length - 1} more</button>` : ''}</p></div>` : '');
   const body = plan ? plan.html : rest ? `<p class="nx-rest">${rest}</p>${M.DEMO ? '' : `<p class="nx-try"><a class="btn main" href="${M.practise()}" target="_blank" rel="noopener">Try a busy day<span class="sr">, opens the practice copy in a new tab</span>${line('out')}</a></p>`}`
     : `${yoursLater()}${at}${sorts ? main(['leaf', 'sort'], APP.sortMany ? 'Sort new bills' : `Sort ${APP.toSort} new ${APP.toSort === 1 ? 'bill' : 'bills'}`) : hasPlan() && !S.me.is_admin ? elsewhere() : main(['go', 'picture'], 'See the Big Picture')}`;
-  const quiet = (!t || !!strip) && !plan; return { cards: rest ? [] : ahead(), pic: 0, html: `<article class="fld job open${plan ? '' : ' done'}${quiet ? ' nx-quiet' : ''}" data-k="all"><div class="g"></div>${quiet ? sun() : ''}<div class="in"><h1 class="d" tabindex="-1">${title}</h1>${body}${said}</div></article>` };
+  const quiet = (!t || !!strip) && !plan; return { cards: rest ? ahead().slice(0, extras().some(x => x.aside) ? 1 : 0) : ahead(), pic: 0, html: `<article class="fld job open${plan ? '' : ' done'}${quiet ? ' nx-quiet' : ''}" data-k="all"><div class="g"></div>${quiet ? sun() : ''}<div class="in"><h1 class="d" tabindex="-1">${title}</h1>${body}${said}</div></article>` };
 }
 
 // ---------- the page ----------
@@ -364,7 +366,7 @@ Object.assign(APP.verbs, {
   'nx-letgo': id => { panel = null; const j = M.job(id); APP.change(() => A.letGo(id), j && M.isLead(j.b) ? { stay: true } : { moment: 'finish', job: id }); },
   'nx-give': id => { panel = { id, me: M.me(), kind: 'give' }; redo('.names button'); },
   'nx-change': id => { KIT.shown.delete(id); panel = { id, me: M.me(), kind: 'change', text: typed('change:' + id), para: null }; redo('#nx-words'); },
-  'nx-points': n => { APP.leaf('bill', n); KIT.land('.p-points button'); },
+  'nx-points': n => APP.verbs.to(write({ v: 'bill', a: n, line: 'points' })),
   'nx-para': i => { panel.para = panel.para === +i ? null : +i; redo('#nx-words'); const t = $('#nx-words', V()); t.setSelectionRange(t.value.length, t.value.length); },   // point, then write; pressed again, it is the whole letter
   'nx-cancel': cancel,
   'nx-send': id => { const t = panel.text.trim(), p = panel.para; if (t) APP.change(async () => { const e = await A.askChange(id, p, t); typed('change:' + id, ''); return e; }, { moment: 'finish', job: id }); },

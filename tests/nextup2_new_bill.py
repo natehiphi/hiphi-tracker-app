@@ -130,9 +130,9 @@ def from_search(p):
     def setup(rec):
         quiet(rec); RPC['triage_track_team'], RPC['triage_track_team_undo'] = _track, _untrack; RPC['triage_queue'] = []; return add_row(rec, str(uuid.uuid4()), 'HB9100', description='Zebras.', title='RELATING TO ZEBRAS.')
     holder = {}; t = Page(p, setup=lambda r: (holder.update(rec=r), setup(r))[1], march=True, before=rules(holder)); x = t.x; t.pg.evaluate("window.__nextup.APP.leaf('untracked', 'HB 9100')"); t.pg.wait_for_timeout(1200)
-    t.press('#leaf [data-do=track]', 900); s = t.text('#leaf'); ok('Which issue?' in s and 'Who leads it?' in s and 'Done' in s and not calls(t), 'adding from search asks first', s[:500])
+    s = t.text('#leaf'); ok('Which issue?' in s and 'Who leads it?' in s and 'Done' in s and not calls(t), 'adding from search asks first', s[:500])
     t.press('#leaf [data-do=addsave]', 2000); c = calls(t); ok(len(c) == 1 and c[0]['p_bill'] == x['id'] and c[0]['p_lead'] == t.rec.me['id'] and c[0]['p_position'] is None, 'Done is the one save, with a lead', c or t.said())
-    ok('No issue yet' in t.text('#leaf') and 'You lead it' in t.said(), 'the panel is the bill now', [t.text('#leaf')[:300], t.said()]); t.press('#undo [data-do=undo]', 1600); ok(len(calls(t, 'triage_track_team_undo')) == 1, 'Undo takes it back', t.said()); t.done('from search')
+    ok('It is on our list' in t.text('#leaf') and 'You lead it' in t.said(), 'the panel says it is on our list', [t.text('#leaf')[:300], t.said()]); t.press('#undo [data-do=undo]', 1600); ok(len(calls(t, 'triage_track_team_undo')) == 1, 'Undo takes it back', t.said()); t.done('from search')
 
 # ---------- everyone sorts their own (R-440, Nate 26 Dec 2026) ----------
 def three(rec, me='admin'):
@@ -231,7 +231,7 @@ def searched(rec):
     """a bill that is not on our list, for the add-from-search panel"""
     quiet(rec); RPC['triage_track_team'], RPC['triage_track_team_undo'] = _track, _untrack; RPC['triage_queue'] = []; rec.data['bill_triage'] = []; return add_row(rec, str(uuid.uuid4()), 'HB9100', description='Zebras.', title='RELATING TO ZEBRAS.')
 def add_from_search(p):
-    holder = {}; t = Page(p, setup=lambda r: (holder.update(rec=r), searched(r))[1], march=True, before=rules(holder)); t.pg.evaluate("window.__nextup.APP.leaf('untracked', 'HB 9100')"); t.pg.wait_for_timeout(1200); t.press('#leaf [data-do=track]', 900); return t
+    holder = {}; t = Page(p, setup=lambda r: (holder.update(rec=r), searched(r))[1], march=True, before=rules(holder)); t.pg.evaluate("window.__nextup.APP.leaf('untracked', 'HB 9100')"); t.pg.wait_for_timeout(1200); return t
 def message_in_sight(t): return t.pg.evaluate("() => { const e = document.querySelector('#undo'), b = e.getBoundingClientRect(); return !e.hidden && b.height > 20 && e.contains(document.elementFromPoint(b.left + 40, b.top + b.height / 2)); }")
 
 @test
@@ -244,7 +244,7 @@ def added_a_moment_ago(p):
     t = add_from_search(p); t.x.update(tracked=True, stage='introduced'); answered(t.rec, t.x, 'KV'); kv = first(t, 'KV'); t.press('#leaf [data-do=addsave]', 3500); s = t.text('#leaf')
     ok(not calls(t), 'a teammate has just added it: nothing is written over theirs', calls(t))
     ok(message_in_sight(t) and f'{kv} sorted HB 9100: on our list. {kv} leads it.' in t.said(), 'and that is said where it can be seen', t.said())
-    ok('Not on our list' not in s and 'Which issue?' not in s and f'{kv} lead' in s, 'the panel shows the bill as it stands now', s[:500]); t.done('added a moment ago')
+    ok('It is on our list' in s and 'Which issue?' not in s and f'{kv} lead' in t.said(), 'the panel says it is on our list, and who leads it', [s[:300], t.said()]); t.press('#leaf [data-do=page][data-a=bill]', 1200); ok(f'{kv} lead' in t.text('#v-bill'), 'and its page is one press away', t.text('#v-bill')[:300]); t.done('added a moment ago')
 
 def six(rec):
     """six bills of my coalition, one list"""
@@ -301,21 +301,23 @@ def on(t, b): return sorted(x['issue_id'] for x in t.rec.data['bill_issues'] if 
 def leads(t, b): return [x['advocate_id'] for x in t.rec.data['bill_assignments'] if x['bill_id'] == b['id']]
 def mover(p, w=1440, h=900, setup=moving):
     holder = {}; t = Page(p, w, h, setup=lambda r: (holder.update(rec=r), setup(r))[1], march=True, before=rules(holder)); return t
-def move_to(t, view, n, to):
-    t.press(f'{view} .p-mover', 500); t.pg.select_option(f'{view} [data-mv="{n}"]', to); t.press(f'{view} [data-do=moveissue]', 1700)
+def issues_of(t, n): t.pg.evaluate("n => { const A = window.__nextup.APP; A.close(true); A.leaf('billmenu-issue', n); }", n); t.pg.wait_for_timeout(700); return t.text('#leaf')
+def move_to(t, n, to):
+    issues_of(t, n); o = t.pg.locator('#leaf select:has(option[value="%s"])' % to)      # few issues are buttons, many a list
+    if o.count(): o.first.select_option(to)
+    else: t.pg.locator(f'#leaf [data-do=u-pick][data-b="{to}"]').first.click()
+    t.press('#leaf .u-send', 1700)
 
 @test
 def move_and_undo(p):
-    for w, h, view in ((1440, 900, '#leaf'), (390, 844, '.view:not([hidden])')):
-        t = mover(p, w, h); b, a, c = t.x; n = b['bill_number'].replace('HB', 'HB ')
-        if view == '#leaf': t.pg.evaluate("n => window.__nextup.APP.leaf('bill', n)", n)
-        else: t.pg.evaluate("n => { location.hash = '#bill/' + n.replace(' ', ''); }", n)
-        t.pg.wait_for_timeout(900); ok(a['name'] in t.text(f'{view} .p-issue'), f'{w}: the issue stands under the name', t.text(view)[:300]); ok('All bills:' not in t.text(view) and 'Staff v6' not in t.text(view), f'{w}: no All bills line and no Staff v6')
-        move_to(t, view, n, c['id']); kv = first(t, 'KV'); s = t.said(); t.shot(f'live-moved-{w}')
+    for w, h in ((1440, 900), (390, 844)):
+        t = mover(p, w, h); b, a, c = t.x; n = b['bill_number'].replace('HB', 'HB '); t.pg.evaluate("n => { location.hash = '#bill/' + n.replace(' ', ''); }", n); t.pg.wait_for_timeout(900)
+        ok(a['name'] in issues_of(t, n), f'{w}: the issue stands under More, Issue', t.text('#leaf')[:300]); ok('All bills:' not in t.text('#v-bill') and 'Staff v6' not in t.text('#v-bill'), f'{w}: no All bills line and no Staff v6')
+        move_to(t, n, c['id']); kv = first(t, 'KV'); s = t.said(); t.shot(f'live-moved-{w}')
         ok(on(t, b) == [c['id']] and leads(t, b) == [by(t.rec, 'KV')['id']] and b['talking_points'] == ['Fewer people get hurt.'], f'{w}: moved, with the lead and the points the database gives', [on(t, b), leads(t, b), b['talking_points']])
-        ok(c['name'] in s and f'{kv} leads it' in s and 'talking points' in s, f'{w}: and each of the three is said', s); ok(c['name'] in t.text(f'{view} .p-issue'), f'{w}: the line shows the new issue')
+        ok(c['name'] in s and f'{kv} leads it' in s and 'talking points' in s, f'{w}: and each of the three is said', s)
         t.press('#undo [data-do=undo]', 1900); row = next(x for x in t.rec.data['bills'] if x['id'] == b['id'])
-        ok(on(t, b) == [a['id']] and leads(t, b) == [] and not row['talking_points'], f'{w}: Undo puts all of it back', [on(t, b), leads(t, b), row['talking_points'], t.said()]); ok(a['name'] in t.text(f'{view} .p-issue'), f'{w}: and the line says so'); t.done(f'move {w}')
+        ok(on(t, b) == [a['id']] and leads(t, b) == [] and not row['talking_points'], f'{w}: Undo puts all of it back', [on(t, b), leads(t, b), row['talking_points'], t.said()]); ok(a['name'] in issues_of(t, n) and c['name'] not in t.text('#leaf .billpage-rows'), f'{w}: and the panel says so', t.text('#leaf')[:300]); t.done(f'move {w}')
 
 @test
 def phone_in_sight(p):
@@ -344,14 +346,14 @@ def phone_in_sight(p):
 def give_and_refuse(p):
     def none(rec): b, a, c = moving(rec); rec.data['bill_issues'][:] = [x for x in rec.data['bill_issues'] if x['bill_id'] != b['id']]; return b, a, c
     t = mover(p, setup=none); b, a, c = t.x; n = b['bill_number'].replace('HB', 'HB '); t.pg.evaluate("n => window.__nextup.APP.leaf('bill', n)", n); t.pg.wait_for_timeout(900)
-    ok('No issue yet' in t.text('#leaf .p-issue') and 'Give it one' in t.text('#leaf .p-issue'), 'a bill on no issue says so'); move_to(t, '#leaf', n, c['id']); ok(on(t, b) == [c['id']], 'it is given one', on(t, b))
+    ok('on no issue yet' in issues_of(t, n) and 'Which issue?' in t.text('#leaf'), 'a bill on no issue says so', t.text('#leaf')[:200]); move_to(t, n, c['id']); ok(on(t, b) == [c['id']], 'it is given one', on(t, b))
     lead(t.rec, b, by(t.rec, 'KR')['id']); w = len(t.rec.writes); t.press('#undo [data-do=undo]', 1900); ok('changed since' in t.said() and len(t.rec.writes) == w and on(t, b) == [c['id']], 'somebody changed the lead since: nothing is taken back, and it says so', t.said()); t.done('give and refuse')
 
 @test
 def failed_move(p):
     t = mover(p); b, a, c = t.x; n = b['bill_number'].replace('HB', 'HB '); t.pg.evaluate("n => window.__nextup.APP.leaf('bill', n)", n); t.pg.wait_for_timeout(900)
     t.pg.route('**/rest/v1/bill_issues*', lambda r: r.fulfill(status=500, headers=fake_supa.CORS, content_type='application/json', body='{"message":"no answer"}') if r.request.method == 'DELETE' and a['id'] in r.request.url else r.fallback())
-    move_to(t, '#leaf', n, c['id']); ok('did not go through' in t.said() and on(t, b) == [a['id']] and a['name'] in t.text('#leaf .p-issue'), 'half a move does not stand: the old issue stays, and it is said', [on(t, b), t.said()]); t.done('failed move', allow=('500', 'no answer'))
+    move_to(t, n, c['id']); ok('did not go through' in t.said() and on(t, b) == [a['id']] and a['name'] in issues_of(t, n), 'half a move does not stand: the old issue stays, and it is said', [on(t, b), t.said()]); t.done('failed move', allow=('500', 'no answer'))
 
 if __name__ == '__main__':
     keep = {k: RPC.get(k) for k in ('triage_queue', 'triage_track_team', 'triage_track_team_undo', 'triage_skip')}

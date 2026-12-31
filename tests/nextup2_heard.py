@@ -28,8 +28,7 @@ with sync_playwright() as p:
             pg = page(br, who, size, errs); tag = f'{who} {size[0]}'
             hid = pg.evaluate("window.__nextup.M.hearingsOf('SB 3076')[0].id")
             pg.evaluate("id => window.__nextup.APP.leaf('hearing', id)", hid); pg.wait_for_timeout(600)
-            b = pg.locator('#leaf [data-do=athearing]'); ok(b.count() == 1 and b.bounding_box()['height'] >= 44, f'{tag}: the panel of tomorrow\'s hearing has "At the hearing"')
-            b.click(); pg.wait_for_timeout(800); s = text(pg)
+            s = text(pg)
             ok(pg.url.endswith('#hearing/' + hid) and pg.locator('#v-hearing').is_visible() and not pg.locator('#v-lost').is_visible(), f'{tag}: it has its own address', pg.url)
             ok('Tue 17 March, 2:00 PM' in s and 'room 325' in s and 'Judiciary' in s and 'tomorrow' in s and 'Watch on YouTube' in s, f'{tag}: time, clock, room, committee, YouTube', s[:200])
             ok(pg.locator('.hd-going .p-going').count() == 1, f'{tag}: who is going stands in the head'); part(pg, 'points'); s = text(pg); ok('We support it' in s and 'Talking points' in s and 'What did you hear?' in s, f'{tag}: position, talking points and the box', s[:400])
@@ -169,15 +168,15 @@ with sync_playwright() as p:
         alerts('KR', True)
         cur = m; openh(m)
         if pg.locator(f'#v-hearing .hd-bill[data-bill="{m}"]').count() == 0:
-            pg.evaluate("n => window.__nextup.APP.leaf('told', n)", m); pg.wait_for_timeout(700); SAY, SEND = '#leaf .p-say .p-reach', '#leaf .p-say textarea'
+            pg.evaluate("n => window.__nextup.APP.leaf('message', n)", m); pg.wait_for_timeout(700); SAY, SEND = '#leaf .p-say .p-reach', '#leaf .p-say textarea'
         rl = lambda: ' '.join(pg.inner_text(SAY).split())
         ok('We only monitor this bill, so nobody is told unless you name them with @.' == rl(), f'{w}: monitored bill, no name: nobody', rl())
         pg.locator(SEND).fill('@Kris look'); pg.wait_for_timeout(200); ok('to Kris' in rl() and 'Lauren' not in rl(), f'{w}: monitored bill with a name: that person only', rl())
         pg.locator(SEND).fill('look'); pg.wait_for_timeout(200); ok('nobody is told' in rl(), f'{w}: a name taken out again is gone from the line', rl()); shot(pg, f'{w}-monitor-box')
-        pg.keyboard.press('Escape'); pg.wait_for_timeout(300); pg.evaluate("n => window.__nextup.APP.leaf('told', n)", n); pg.wait_for_timeout(700)
+        pg.keyboard.press('Escape'); pg.wait_for_timeout(300); pg.evaluate("n => window.__nextup.APP.leaf('message', n)", n); pg.wait_for_timeout(700)
         ok('Kris' in rl() and 'Lauren' in rl() and MUTED in rl() and 'Saya' not in rl(), f'{w}: the message box on the bill says the same people, and never who muted it', rl()); shot(pg, f'{w}-bill-box')
         pg.keyboard.press('Escape'); pg.wait_for_timeout(300)
-        pg.evaluate("n => import('/staff6/data.js').then(x => { const {M,APP}=window.__nextup, b=M.bill(n); b.leads=[]; b.followers=[]; x.S.billIssues=[]; M.state().messages.length=0; APP.leaf('told', n) })", n); pg.wait_for_timeout(700)
+        pg.evaluate("n => import('/staff6/data.js').then(x => { const {M,APP}=window.__nextup, b=M.bill(n); b.leads=[]; b.followers=[]; x.S.billIssues=[]; M.state().messages.length=0; APP.leaf('message', n) })", n); pg.wait_for_timeout(700)
         ok(rl() == 'Nobody else gets this yet. Name someone with @ and it goes to them by Slack or email.', f'{w}: nobody', rl())
         ok(not errs2, f'{w}: no script error on the live path', errs2[:3]); c.close()
     ok(not errs, 'no script error', errs[:3]); br.close()

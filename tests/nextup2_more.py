@@ -122,7 +122,7 @@ def whose_late(p):
         # a bill nobody leads is a job, "Choose who leads it", for whoever approves; an admin gets it only when nobody does (R-439)
         lists = t.pg.evaluate("() => window.__nextup.M.nextUp().some(j => j.kind === 'assign')")
         ok(lists == (admin == 'approver'), f"late, {tag}: choosing who leads the bill nobody leads is {'' if admin == 'approver' else 'not '}on your list", s[:400])
-        t.pg.evaluate("window.__nextup.APP.leaf('team')"); t.pg.wait_for_timeout(600); ok('behind' in t.text('#leaf') and 'Nobody is behind' not in t.text('#leaf'), f'late, {tag}: the team’s day still has the whole list'); t.done(f'late {tag}')
+        t.pg.evaluate("window.__nextup.APP.leaf('team')"); t.pg.wait_for_timeout(600); ok(t.pg.evaluate("location.hash") == '#picture/team' and t.pg.locator('.team-rows li').count() > 0, f'late, {tag}: the team’s day still has the whole list', t.text('#page')[:300]); t.done(f'late {tag}')
 
 @test
 def ahead_yours(p):

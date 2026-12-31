@@ -9,7 +9,7 @@ opt = lambda k: next((a.split('=', 1)[1] for a in sys.argv if a.startswith(f'--{
 ONLY, SHOTS = opt('only'), opt('shots')
 PEOPLE = [ONLY] if ONLY else ['KV', 'KR', 'NT', 'LR']
 READY = "document.documentElement.dataset.ready === '1'"
-SAME = {'help', 'word', 'untracked', 'committee', 'legislator', 'person', 'bill', 'hearing', 'past', 'early'}
+SAME = {'help', 'word', 'untracked', 'committee', 'legislator', 'person', 'bill', 'hearing', 'past', 'early', 'member', 'talk', 'cal', 'way', 'wrote', 'pinned', 'issue-new', 'issue-who', 'issue-words', 'issue-partner', 'issue-prep'}
 found, looked, broke = {}, 0, []
 
 # what can be seen (and the words only a screen reader gets), then what is only read out or shown on hover
@@ -32,7 +32,8 @@ PLAN = r"""() => { const M = window.__nextup.M, A = window.__nextup.APP, B = M.b
     ...[k(b => M.isLead(b) && b.stage === 'second'), k(b => b.position === 'm' && b.stage === 'second'), k(b => b.stage === 'stopped' && b.past.length), k(b => b.position == null), k(b => b.stage === 'final'), ...jobs.map(j => j.bill)].map(hash).filter(Boolean)];
   const past = B.find(b => b.past.length);
   const leaves = [['bill', k(b => M.isLead(b) && b.stage === 'second')], ['bill', k(b => b.position === 'm')], ['bill', k(b => b.stage === 'stopped')], ['bill', k(b => !b.leads.length && b.position > 0)], ['hearing', H[0] && H[0].id], ['hearing', (H.find(h => h.by.length > 1) || {}).id],
-    ['committee', 'HLT'], ['legislator', M.committee('HLT').chairId], ['person', M.people()[3]], ['told', k(b => M.isLead(b))], ['word', 'Monitor'], ['word', 'Second approval'], ['past', past && past.past[0].draft.id], ['tellmate', J.filter(j => !j.done && !M.has(j) && j.ids.length && j.b.leads.length).map(j => `${j.id}|${M.nameOfId(j.ids[0])}`)[0]], ['untracked', 'HB 5'], ['untracked', 'HB 99999'],
+    ['committee', 'HLT'], ['legislator', M.committee('HLT').chairId], ['person', M.people()[3]], ['message', k(b => M.isLead(b))], ['word', 'Monitor'], ['word', 'Second approval'], ['past', past && past.past[0].draft.id], ['nudge', (J.find(j => !j.done && !M.has(j) && j.ids.length && j.b.leads.length) || {}).id], ['member', M.committee('HLT').chairId + '|' + k(b => b.at.includes('HLT'))], ['talk', 'bill:' + k(b => M.isLead(b))], ['cal', 'week'], ['way', k(b => M.isLead(b))], ['wrote', k(b => M.isLead(b))], ['pinned', k(b => M.isLead(b))], ['picture-lead', k(b => !b.leads.length)],
+    ...['new', 'who', 'words', 'partner', 'prep'].map(x => ['issue-' + x, x === 'new' ? k(b => M.isLead(b)) : M.slug(I[0]) + (x === 'partner' ? '|' : '')]), ...['lead', 'name', 'issue', 'coalition', 'mute', 'stage', 'stop', 'copy'].map(x => ['billmenu-' + x, k(b => M.isLead(b) && b.stage === 'second')]), ['untracked', 'HB 5'], ['untracked', 'HB 99999'],
     ['early', k(b => M.nextLetter(b.number) === 'early')], ['list', 'bills'], ['filter', 'bills'], ['help'], ['help', 'dates'], ['help', 'words'], ...[0, 1, 2, 3, 4, 5, 6, 7].map(n => ['help', 'how:' + n]), ...jobs.filter(j => j.mine).map(j => ['outside', j.id]), ...jobs.filter(j => j.mine).map(j => ['outside', 'doc:' + j.id])].filter(x => x.length < 2 || x[1]);
   // a panel added later is opened too, without having to be named here
   Object.keys(A.places || {}).filter(p => p !== 'early' && !leaves.some(l => l[0] === p)).forEach(p => leaves.push([p]));

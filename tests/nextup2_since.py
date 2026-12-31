@@ -75,7 +75,7 @@ with sync_playwright() as p:
     for how in ('Hearing called off', 'Hearing moved'):
         pg = page(br, 'SY', (390, 844), errs)
         hid = pg.evaluate("(()=>{const M=window.__nextup.M, h=M.hearings().find(h=>M.dayOf(h.at) < 2 && !M.goingTo(h).includes(M.meId()) && h.bills.every(n=>M.bill(n) && !M.yoursBill(M.bill(n)))); window.__nextup.APP.leaf('hearing', h.id); return h.id})()")
-        pg.wait_for_timeout(600); pg.locator('#leaf [data-do=going]').click(); pg.wait_for_timeout(900); pg.keyboard.press('Escape'); pg.wait_for_timeout(600)
+        pg.wait_for_timeout(600); pg.locator('#v-hearing [data-do=heardgoing]').click(); pg.wait_for_timeout(900)
         # (the hearing's own full page is in the practice copy only: the confirmation stays on its own hearing's, not on another's)
         if how == 'Hearing called off':
             said = lambda: pg.locator('#undo').inner_text() if pg.locator('#undo').is_visible() else ''
@@ -96,7 +96,7 @@ with sync_playwright() as p:
           const h = M.hearings().find(h=>fit(h) && (M.meId() === M.idOf('Kevin') ? yours(h.bills[0]) : !h.bills.some(yours))); return h ? h.id : null})()""")
         ok(hid, f'{who}: a practice hearing with two bills to try it on')
         if hid:
-            pg.evaluate("i => window.__nextup.APP.leaf('hearing', i)", hid); pg.wait_for_timeout(600); pg.locator('#leaf [data-do=going]').click(); pg.wait_for_timeout(900); pg.keyboard.press('Escape'); pg.wait_for_timeout(600)
+            pg.evaluate("i => window.__nextup.APP.leaf('hearing', i)", hid); pg.wait_for_timeout(600); pg.locator('#v-hearing [data-do=heardgoing]').click(); pg.wait_for_timeout(900)
             n = pg.evaluate("""id => { const M=window.__nextup.M, h=M.hearing(id), k='nu2:since:'+M.meId(), v=JSON.parse(sessionStorage.getItem(k)), r=h.rows[0], n=M.bills().find(b=>b.raw.id === r.bill_id).number;
               v.base = [`${h.code}|${r.scheduled_at}`]; sessionStorage.setItem(k, JSON.stringify(v)); r.status = 'cancelled';
               M.state().hearings.push({ ...h, id: h.id + '-off', cancelled: true, bills: [n], rows: [r] }); h.rows = h.rows.slice(1); h.bills = h.bills.filter(x => x !== n);

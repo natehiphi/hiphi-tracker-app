@@ -117,8 +117,8 @@ def repairs(br):
         idle = g.evaluate("(() => { const M = window.__nextup.M; return M.bills().filter(b => b.stage === 'final').map(b => [b.number, !!M.idleSince(b)]); })()")
         ok(len(idle) >= 15 and all(x[1] for x in idle), f'{name}: every one of the {len(idle)} bills at final talks was carried over and has not moved')
         for n in [x[0] for x in idle][:: 1 if name == 'laptop' else 7]:
-            g.evaluate("n => window.__nextup.APP.leaf('bill', n)", n); g.wait_for_timeout(120); t = g.inner_text('#leaf').replace('\xa0', ' ')
-            ok('No movement since 2025' in t and not any(x in t for x in OLD), f'{name}: the panel of {n} claims nothing is under way {[x for x in OLD if x in t]}')
+            g.evaluate("n => window.__nextup.APP.leaf('bill', n)", n); g.wait_for_timeout(120); t = g.inner_text('#v-bill').replace('\xa0', ' ')
+            ok('No movement since 2025' in t and not any(x in t for x in OLD), f'{name}: the page of {n} claims nothing is under way {[x for x in OLD if x in t]}')
         load(); go('#bills?who=all&also=watch&stage=final'); g.wait_for_timeout(400); rows = g.evaluate("async () => { const L = await import('./nextup2/list.js'), M = window.__nextup.M; return L.rows('bills', L.q('bills')).map(b => [b.number, !!M.idleSince(b), b.position === 'm']); }")
         said = g.evaluate("() => [...document.querySelectorAll('#v-bills .li-r')].map(e => [e.dataset.key, e.innerText.replace(/\\s+/g, ' ')])"); idle_ours = {n for n, i, m in rows if i and not m}; t = [x for n, x in said if n in idle_ours]
         ok(len(rows) >= 15 and len(t) > 0 and all('No movement since 2025' in x and 'talks' not in x for x in t), f'{name}: in the list, the ones we work on at the last step say that nothing has moved since 2025 {[x for x in t if "No movement" not in x][:2]}')
@@ -183,9 +183,6 @@ with sync_playwright() as p:
         for how in ('', '&group=by', '&group=lead', '&group=issue'):
             go('#bills?who=all' + how); g.wait_for_timeout(300); t = g.evaluate("[...document.querySelectorAll('#v-bills .li-r')].map(e => e.offsetHeight)")
             ok(t and (max(t) <= 48 if name == 'laptop' else max(t) <= 110) and wide(), f'{name}: Bills {how}, one line to a row on a laptop, three at most on a phone ({len(t)} rows, {max(t)}px)')
-        g.evaluate("() => window.__nextup.APP.leaf('bill', 'HB 1523')"); g.wait_for_timeout(900)
-        ok(g.evaluate("(() => { const e = document.querySelector('#leaf .pa-line'); if (!e) return false; const r = e.getBoundingClientRect(); return e.contains(document.elementFromPoint(r.x + 6, r.y + r.height / 2)); })()"), f'{name}: the panel shows it, uncovered')
-        ok(not g.evaluate("!!document.querySelector('#leaf .p-way')?.offsetParent"), f'{name}: the panel says it once')
         ok(not errs, f'{name}: no script errors {errs}')
     if '--only=results' not in sys.argv: squeezed(br)
     if '--only=squeezed' not in sys.argv: results(br)

@@ -65,7 +65,7 @@ def people(p):
     for who, n, h, _ in l[1:4]: go(pg, h); ok(pg.locator(f'{V} .team-cards li').count() == n and said(pg).find(who) >= 0, f'who has what: {who} has {n}, and the page shows them', said(pg)[:200])
     go(pg, '#picture/team'); s = said(pg); n = num(s.split('things')[0][-4:]); ok(pg.locator(f'{V} .team-rows li').count() == n, 'the team’s day: the sentence counts its rows', s[:200]); ok(all(x in s for x in ('Hearings today', 'Nudge Patti', 'Take over', 'have no lead')), 'the team’s day: hearings, reminders, stepping in, bills without a lead', s)
     pg.locator(f'{V} .team-take').first.click(); s = leaf(pg, 'Take over'); ok('Do it yourself' in s and 'Give to someone' in s, 'take over: do it yourself or give it to somebody', s); shut(pg)
-    pg.locator(f'{V} [data-do=leaf][data-a=nolead]').click(); ok(num(leaf(pg)) >= 1, 'bills without a lead open, to choose one'); shut(pg); ok(not errs, 'people: no script error', errs); b.close()
+    pg.locator(f'{V} [data-a="#bills?who=all&lead=nobody"]').click(); pg.wait_for_function("() => document.querySelectorAll('#v-bills .li-r').length > 0"); ok('no lead' in said(pg).lower() or 'nobody' in said(pg).lower(), 'bills without a lead open as a list', said(pg)[:300]); ok(not errs, 'people: no script error', errs); b.close()
 
 @test
 def moved(p):

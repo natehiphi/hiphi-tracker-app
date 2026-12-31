@@ -114,7 +114,7 @@ def small_words(p):
         for who, bill in (('KV', 'SB 3076'), ('PH', 'SB 3234')):
             t = Practice(p, who, size); s = t.text('#v-next-up .open'); ok(bill in s and 'Late. It was meant to be sent on by' in s and s.count('Late') == 1, f'{w}: {who}, the open job that missed our own time says Late, once', s[:300]); ok(t.text('#v-next-up .open .nx-note strong').startswith('Late. '), f'{w}: {who}, in bold'); t.shot(f'late-open-{who}-{w}')
             t.press('nav>[href="#week"]'); t.press('#v-week .wk-due'); s = t.text(f'#v-week [data-do=job][data-bills="{bill}"]'); ok('Late.' in s, f'{w}: {who}, and its card in Week', s); t.done(f'late {who} {w}')
-        t = Practice(p, 'JN', size); s = t.text(); ok('Approve by 11:00 AM today' in s and 'Read it by' not in s, f'{w}: Approve by', s[:300]); t.pg.evaluate("window.__nextup.APP.leaf('bill', 'HB 1523')"); t.pg.wait_for_timeout(700); s = t.text('#leaf'); ok('read it by' not in s.lower(), f'{w}: nor in the bill’s panel', s[:400]); t.done(f'approve by {w}')
+        t = Practice(p, 'JN', size); s = t.text(); ok('Approve by 11:00 AM today' in s and 'Read it by' not in s, f'{w}: Approve by', s[:300]); t.pg.evaluate("window.__nextup.APP.leaf('bill', 'HB 1523')"); t.pg.wait_for_timeout(700); s = t.text('#v-bill'); ok('Approve' in s and 'read it by' not in s.lower(), f'{w}: nor on the bill’s page', s[:400]); t.done(f'approve by {w}')
 
 with sync_playwright() as p:
     for name, f in T.items():
