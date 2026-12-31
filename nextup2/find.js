@@ -99,7 +99,7 @@ function things(s, out) {
     if (ask) act('ask', `Ask ${name} for a hearing`, M.mine(M.me()).some(j => j.id === ask.id || (j.more || []).some(m => m.id === ask.id)) ? ['job', ask.id] : ['page', 'bill', ask.bill], `${M.nameOf(ask.bill)}, ${ask.bill}`); }
   if (sure) DO().filter(x => E.fits(plain(`${x.title} ${{ talk: 'note call called met meeting spoke log conversation', update: 'report partners email newsletter summary', away: 'vacation leave sick out holiday off until back', cal: 'calendar outlook google phone hearings export', issue: 'create add start topic' }[x.id]}`), E.split(s))).forEach(x => { if (!l.some(y => y.id === x.id)) l.push(x); });
   // "I am sick today", "away on Friday": said of oneself, whatever else stands beside it.
-  if (M.can.away && !l.some(y => y.id === 'away') && /\b(away|sick|ill|vacation|holiday|day off|off (?:today|tomorrow|until|on|next|this)|on leave|out (?:today|tomorrow|until|on|next|this))\b/.test(s) && (/\b(i|im|i’m|i'm|am|me|my|say)\b/.test(s) || /^(away|sick|ill|vacation|off|out|on leave)\b/.test(s)) && !/^who\b/.test(s)) l.push({ ...DO().find(x => x.id === 'away'), said: true });
+  if (M.can.away && /\b(away|sick|ill|vacation|holiday|day off|off (?:today|tomorrow|until|on|next|this)|on leave|out (?:today|tomorrow|until|on|next|this))\b/.test(s) && (/\b(i|im|i’m|i'm|am|me|my|say)\b/.test(s) || /^(away|sick|ill|vacation|off|out|on leave)\b/.test(s)) && !/^who\b/.test(s)) { const i = l.findIndex(y => y.id === 'away'); if (i >= 0) l.splice(i, 1); l.push({ ...DO().find(x => x.id === 'away'), said: true }); }
   if (sure) l.push(...admin(E.split(s)));
   return l;
 }

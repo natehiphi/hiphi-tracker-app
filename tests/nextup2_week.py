@@ -41,17 +41,17 @@ with sync_playwright() as p:
         # going, from the card, and Undo
         hid = pg.locator(CARDS).first.get_attribute('data-hearing'); press(pg, f'[data-hearing="{hid}"] .wk-me')
         ok(till(pg, "h => /You are going/.test(document.querySelector(`[data-hearing=\"${h}\"] .wk-who`)?.textContent) && !document.querySelector(`[data-hearing=\"${h}\"] .wk-me`)", hid), f'{w}: "I’m going" is said on the hearing at once')
-        calm(pg); press(pg, '#undo [data-do=undo]'); ok(till(pg, "h => /Nobody is going yet/.test(document.querySelector(`[data-hearing=\"${h}\"] .wk-who`)?.textContent)", hid), f'{w}: and Undo takes it back')
+        calm(pg); press(pg, '#undo [data-do=undo]'); ok(till(pg, "h => (c => !!c?.querySelector('.wk-me') && !c.querySelector('.wk-you'))(document.querySelector(`[data-hearing=\"${h}\"]`))", hid), f'{w}: and Undo takes it back')
         # what is due: the number is the list it opens
         calm(pg); due = int(pg.locator('.wk-due em').inner_text()); press(pg, '.wk-due'); till(pg, "() => !!document.querySelector('#v-week .wk-due1')")
         for i in range(pg.locator('#v-week .wk-fold').count()): pg.locator('#v-week .wk-fold[aria-expanded=false]').first.click() if pg.locator('#v-week .wk-fold[aria-expanded=false]').count() else None
-        got = pg.evaluate("() => document.querySelectorAll('#v-week .wk-due1:not(.wk-fold)').length"); ok(got == due, f'{w}: "What is due {due}" opens {due}', got); shot(pg, f'{w}-due'); press(pg, '.wk-due')
+        got = pg.evaluate("() => document.querySelectorAll('#v-week .wk-due1:not(.wk-fold)').length"); done = pg.evaluate("() => [...document.querySelectorAll('#v-week .wk-due1:not(.wk-fold)')].filter(e => e.matches('.done')).length"); ok(got - done == due, f'{w}: "What is due {due}" opens {due} to do, and what is done beside them', [got, done]); shot(pg, f'{w}-due'); press(pg, '.wk-due')
         # everyone
         k = int(re.sub(r'\D', '', pg.locator('#v-week .li-who [data-a=all]').inner_text())); press(pg, '#v-week .li-who [data-a=all]')
         ok(till(pg, "k => document.querySelectorAll('#v-week .wk-hear').length === k", k) and pg.evaluate(H1).startswith(f'Everyone’s {k} '), f'{w}: Everyone {k} shows {k}', pg.evaluate(H1)); shot(pg, f'{w}-everyone')
         # the filters, in the address
         chip = pg.locator('#v-week .li-chip').first; k = int(chip.locator('em').inner_text()); chip.click()
-        ok(till(pg, "k => document.querySelectorAll('#v-week .wk-hear').length === k", k) and 'needs=nobody' in pg.url and all('Nobody' in t for t in pg.locator(f'{CARDS} .wk-who').all_inner_texts()), f'{w}: "Nobody is going {k}" leaves {k}, each of them so')
+        ok(till(pg, "k => document.querySelectorAll('#v-week .wk-hear').length === k", k) and 'needs=nobody' in pg.url and pg.locator(f'{CARDS} .wk-who span:not(.sr), {CARDS} .wk-you').count() == 0, f'{w}: "Nobody is going {k}" leaves {k}, each of them so')
         to(pg, '#week?who=all&chamber=House', '#v-week .li-chip[data-a=chamber]'); ok(all(t.startswith('House') for t in pg.locator('#v-week .wk-where').all_inner_texts()), f'{w}: one chamber')
         slug = pg.evaluate("() => { const M = window.__nextup.M, b = M.hearings().filter(h => M.dayOf(h.at) < 5).flatMap(h => h.bills).map(n => M.bill(n)).find(b => b.position !== 'm' && b.position != null && b.issues.length); return [b.issues[0].slug || M.slug(b.issues[0].name), b.issues[0].name]; }")
         to(pg, f'#week?who=all&issue={slug[0]}', '#v-week .li-chip[data-a=issue]'); ok(slug[1] in text(pg, '#v-week .li-chip[data-a=issue]') and pg.locator(CARDS).count() > 0, f'{w}: one issue, named on its chip', slug)
@@ -93,7 +93,7 @@ with sync_playwright() as p:
         calm(pg); to(pg, f'#hearing/{hid}', '#v-hearing .ln-list'); press(pg, '#v-hearing [data-do=u-menu]'); m = text(pg, '#u-menu'); ok('Send someone' in m and 'admin' in m and 'Put in my calendar' in m and 'video link' in m, f'{w}: More', m); press(pg, '#u-menu [data-do=leaf][data-a=hearingsend]')
         till(pg, "() => !!document.querySelector('#leaf [data-do=heardsend]')"); lead = pg.evaluate("h => { const M = window.__nextup.M; return M.hearing(h).bills.filter(n => M.bill(n).position !== 'm').flatMap(n => M.bill(n).leads).filter(p => p !== 'Nate'); }", hid); first = pg.locator('#leaf [data-do=heardsend]').first.get_attribute('data-b')
         ok(not lead or first in lead, f'{w}: whoever leads its bills stands first', (first, lead)); press(pg, '#leaf [data-do=heardsend]'); ok(till(pg, "p => !!document.querySelector(`#leaf [data-do=heardoff][data-b=\"${p}\"]`) && /They are told on Slack/.test(document.body.innerText)", first), f'{w}: sent, and it says how they hear of it'); shot(pg, f'{w}-send')
-        calm(pg); pg.locator('#leaf [data-do=heardoff]').first.press('Enter'); ok(till(pg, "p => !!document.querySelector(`#leaf [data-do=heardsend][data-b=\"${p}\"]`) && /Nobody tells them/.test(document.body.innerText)", first), f'{w}: taken off, and it says that nobody tells them'); pg.context.close()
+        calm(pg); pg.locator('#leaf [data-do=heardoff]').first.press('Enter'); ok(till(pg, "p => !!document.querySelector(`#leaf [data-do=heardsend][data-b=\"${p}\"]`) && /you do not need to go to this hearing any more/.test(window.__nextup.M.state().messages.map(m => m.text).join(' '))", first), f'{w}: taken off, and a message on the bill tells them'); pg.context.close()
         pg = page(br, 'KV', size, f'#hearing/{hid}'); till(pg, "() => !!document.querySelector('#v-hearing [data-do=u-menu]')"); press(pg, '#v-hearing [data-do=u-menu]'); ok('Send someone' not in text(pg, '#u-menu'), f'{w}: only admins send somebody'); pg.context.close()
 
         # ---------- Ahead ----------
