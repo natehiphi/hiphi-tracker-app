@@ -1,12 +1,12 @@
 # Next Up 2, the saves (R-451): every kind of save that had no test on the stand-in database (tests/fake_supa.py). Each one is pressed with the mouse, clock at Monday 16 March 2026, 9:00 AM in Hawaii, and four things
 # are checked: exactly what is sent, once · Undo sends exactly what takes it back, and the page's data is as it was · the save refused: the page's data is as it was, and it says so in plain words · pressed twice quickly: sent once.
-#   python3 tests/nextup2_saves.py [base] [--only=name,name]     base defaults to http://127.0.0.1:8833
+#   python3 tests/nextup2_saves.py [base] [--only=name,name] [--not=name,name]     base defaults to http://127.0.0.1:8833
 import sys, json, time, datetime, pathlib
 HERE = pathlib.Path(__file__).resolve().parent; REPO = HERE.parent; sys.path.insert(0, str(HERE))
 from playwright.sync_api import sync_playwright
 import fake_supa
 from fake_supa import install
-BASE = ([a for a in sys.argv[1:] if not a.startswith('--')] or ['http://127.0.0.1:8833'])[0].rstrip('/'); ONLY = next((a[7:].split(',') for a in sys.argv if a.startswith('--only=')), None)
+BASE = ([a for a in sys.argv[1:] if not a.startswith('--')] or ['http://127.0.0.1:8833'])[0].rstrip('/'); ONLY = next((a[7:].split(',') for a in sys.argv if a.startswith('--only=')), None); NOT = next((a[6:].split(',') for a in sys.argv if a.startswith('--not=')), [])
 MARCH = datetime.datetime(2026, 3, 16, 19, 0, tzinfo=datetime.timezone.utc); READS = {'my_inbox', 'list_follow_counts', 'partner_queue', 'triage_followed', 'triage_queue', 'triage_counts', 'claim_advocate', 'act_starts_weekly', 'team_email_on'}
 res = []
 def ok(c, m, note=''): res.append(bool(c)); print(('PASS ' if c else 'FAIL ') + m + (f'  [{str(note)[:700]}]' if note and not c else ''), flush=True); return bool(c)
@@ -56,7 +56,8 @@ class Page:
         return f()
     def rest(self): self.pg.wait_for_function('!window.__nextup.APP.busy()'); self.pg.wait_for_timeout(700)      # after a save the page rests for a moment: a press then is not one
     def click(self, sel, times=1):
-        l = self.pg.locator(sel).first; l.wait_for(state='visible'); l.scroll_into_view_if_needed(); b = l.bounding_box()
+        l = self.pg.locator(sel).first; l.wait_for(state='visible'); l.scroll_into_view_if_needed(); b, was = l.bounding_box(), None
+        while b != was: self.pg.wait_for_timeout(120); b, was = l.bounding_box(), b      # a panel that slides in: pressed on its way, the mouse misses the button and nothing is sent
         for i in range(times): i and self.pg.wait_for_timeout(90); self.pg.mouse.click(b['x'] + b['width'] / 2, b['y'] + b['height'] / 2)
     def press(self, verb, a=None, b=None, times=1):
         """a button with this verb, pressed with the mouse. For what stands deep in a page: who is offered it is another test's to say"""
@@ -206,7 +207,7 @@ if __name__ == '__main__':
     with sync_playwright() as p:
         br = p.chromium.launch()
         for n, f in T.items():
-            if ONLY and not any(o in n for o in ONLY): continue
+            if ONLY and not any(o in n for o in ONLY) or any(o in n for o in NOT): continue
             try: f(br)
             except Exception as e: ok(False, f'{n}: ran to the end', str(e)[:500])
         br.close()
