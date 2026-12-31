@@ -50,7 +50,8 @@ const twin = j => j.h && M.nextUp().some(x => x !== j && x.bill === j.bill && x.
 const jobRow = j => { const t = M.due(j).t, back = backSays(j.id); const late = !back && (K.isLate(j) || j.late); return { t: j.kind === 'check' ? 'Heard' : short(t), late, b: M.kind(j).title, hot: M.closing(j) ? M.left(j.cap) : '', n: `${M.bill(j.bill).name}, ${j.bill}`, more: [twin(j), back ? `Put down, back ${/^\d/.test(back) ? `at ${back}` : back}` : ''].filter(Boolean).join('. '), dot: true, press: ['job', j.id] }; };
 // The others of its kind, which the open job takes one after the other: each can be opened from here on its own.
 const jobRows = j => [jobRow(j), ...M.lineOfJob(j.id).slice(1).map(x => ({ t: '', b: '', n: `${M.bill(x.bill).name}, ${x.bill}`, more: '', sub: true, press: ['job', x.id] }))];
-const extraRow = x => ({ t: x.until != null ? short(x.until) : '', b: x.title, n: x.bill ? `${M.bill(x.bill).name}, ${x.bill}` : [x.say].flat()[0], press: ['wy-x', x.id] });
+// By the end of today: the word over the rows says it, and there is no hour to name.
+const extraRow = x => ({ t: x.until == null || M.dayOf(x.until) === 0 && x.until % 24 > 23.9 ? '' : short(x.until), b: x.title, n: x.bill ? `${M.bill(x.bill).name}, ${x.bill}` : [x.say].flat()[0], press: ['wy-x', x.id] });
 APP.verbs['wy-x'] = id => { APP.close(true); APP.go('next-up'); APP.openJob = id; APP.draw(); };
 
 // What waits for somebody else: testimony of mine with an approver, work I handed on, what I approved and nobody has filed yet, a chair who was asked.
@@ -90,7 +91,8 @@ const fold = (key, words, html) => { const on = K.open.has(key); return `<div cl
 const didRow = e => ({ t: M.dayOf(e.at) === 0 ? M.time(e.at) : M.date(e.at).split(' ').slice(0, 2).join(' '), b: e.b, n: e.n, press: ['leaf', 'bill', e.bill], undo: e.undo });
 const onBills = () => { const n = C.withYou().length, l = new Set(C.withYou().flatMap(j => [j, ...(j.more || [])]).map(j => j.bill)).size; return l > n ? `${n} ${n === 1 ? 'job' : 'jobs'} on ${l} bills` : ''; };      // several bills can be one job: the number is of jobs, and says so where the list is longer
 // Nothing of yours, and still somebody owes you an answer, or something waits without a day: then the title does not say that nothing is with you, for the lines below would say the opposite.
-const nothing = () => { const w = waiting(); return w.l.length ? `Nothing to do now: ${w.say}` : asksLater().length || extras().length || APP.toSort || APP.toPublish?.() ? 'Nothing is due now' : 'Nothing is with you now'; };
+const nothing = () => { const w = waiting(), l = extras(), due = l.filter(e => e.until != null && M.dayOf(e.until) <= 0).length, rest = asksLater().length || l.length || APP.toSort || APP.toPublish?.(), say = w.l.length ? `: ${w.say}` : '';
+  return due ? `${due} ${due === 1 ? 'thing' : 'things'} to do today` : rest ? `Nothing is due now${say}` : say ? `Nothing to do now${say}` : 'Nothing is with you now'; };
 export const title = () => { const n = C.withYou().length, d = C.today().length; return !n ? nothing() : `${n} with you, ${d ? `${d} due today` : 'none due today'}`; };
 function list() {
   const q = queue(), x = extras(), now = q.slice(0, 1).flatMap(jobRows), rest = q.slice(1), today = rest.filter(j => M.isToday(j) || j.kind === 'check'), later = rest.filter(j => !today.includes(j)).sort((a, b) => M.due(a).t - M.due(b).t), soon = e => e.until != null && M.dayOf(e.until) <= 0;

@@ -72,7 +72,7 @@ const doneBtn = (f, main) => `<button type="button" class="btn small ${main ? 'm
 (APP.extra ||= []).push(() => {
   if (!M.admin()) return []; const l = opens().filter(f => isMine(f) && f.due && late(f) >= 0 && late(f) <= 7).sort(soonest); if (!l.length) return [];
   if (l.length > 3) return [{ id: 'supporters', title: `Follow up with ${l.length} supporters`, say: l.some(f => late(f) > 0) ? 'Some of it was due before today.' : 'All of it is due today.', until: T.EOD, label: 'See who', press: ['to', '#supporters?follow=mine'] }];
-  return l.map(f => ({ id: `supporters:${f.id}`, title: `Follow up with ${nameOf(f.person || person(f.person_id))}`, say: f.what, until: T.EOD, label: 'Open their page', press: ['to', `#supporter/${f.person_id}`], acts: `<div class="acts">${callBtn(f.person || {})}<button type="button" class="btn main" ${does('supporters-done', f.id)}><span>I did it</span>${line('tick', 24, 3)}</button></div>` }));
+  return l.map(f => ({ id: `supporters:${f.id}`, title: `Follow up with ${nameOf(f.person || person(f.person_id))}`, say: f.what, until: T.EOD, label: 'Open their page', press: ['to', `#supporter/${f.person_id}`], acts: `<div class="acts">${callBtn(f.person || {}).replace('btn second', 'btn main')}<button type="button" class="btn ${callBtn(f.person || {}).startsWith('<a') ? 'second' : 'main'}" ${does('supporters-done', f.id)}><span>I did it</span>${line('tick', 24, 3)}</button></div>` }));
 });
 
 // ---------- how to reach them ----------
