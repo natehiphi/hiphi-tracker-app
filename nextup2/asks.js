@@ -3,7 +3,7 @@
 import * as M from './m.js';
 import * as D from './data2.js';
 import { S, DB } from '../staff6/data.js';
-import { chairAskMail } from '../staff6/model.js';
+import { chairAskMail, chairAskOf } from '../staff6/model.js';
 import * as time from './time.js';
 import { KIT as K } from './kit.js';
 import { APP } from './app.js';
@@ -38,17 +38,19 @@ const codeOf = (b, id) => b.at.find(c => String(M.committee(c)?.chairId) === Str
 const twinAhead = b => (b.twins || []).map(x => x.bill && M.bill(typeof x.bill === 'string' ? x.bill : x.bill.number)).find(t => t && t.stage !== 'stopped' && M.hearingsOf(t.number).length);
 const quiet = (id, n, extra = '') => `<div class="soft"><button type="button" class="nx-else" ${does('sugg', id, 'later')}>Ask me in two weeks</button>${extra}</div>`;
 const worked = from => { let n = 0; for (let d = M.dayOf(from) + 1; d <= 0; d++) { const t = time.T(d, 12); if (time.weekday(t) % 6 && !time.holidayOf(time.ymd(t))) n++; } return n; };
+// Who to reach, beside it: the phone is often the quicker way after a silence.
+const reach = (l, does2 = 'chairs') => `<div class="sheet"><div class="paper">${l.map(x => `<button type="button" class="band sea to-chair" ${does('leaf', 'legislator', x.id)}><span><b>${esc(x.name)}</b>${esc(does2)}${does2 === 'chairs' && x.chairs ? ` ${esc(M.committee(x.chairs)?.full || '')}` : ''}</span>${line('next', 24)}</button><div class="reach">${x.phone ? `<a href="tel:${esc(x.phone.replace(/[^\d+]/g, ''))}">${line('phone', 28, 2.4)}${esc(x.phone)}</a>` : ''}${x.email ? `<span>${line('mail', 28, 2.4)}${esc(x.email)}</span>` : ''}</div>`).join('')}</div></div>`;
 export function followUps() {
   return M.unanswered().filter(x => !isMuted(x.bill)).map(x => {
     const b = x.bill, n = b.number, thing = x.vote ? 'vote' : 'hearing', chairs = M.chairsOf(b).map(M.legislator).filter(Boolean), stops = `${n} stops on ${M.date(x.stops)} unless it gets a ${thing}`;
     if (x.done === 'refused') {
       const id = key(b, 'no'); if (suggGone(id)) return null; const no = chairs.filter(l => M.wordOf(b, l.id) === 'said_no'), vice = [...new Set(no.map(l => M.committee(codeOf(b, l.id))?.vice))].map(v => v && M.legislator(v)).filter(v => v && v.email && !no.includes(v)), twin = twinAhead(b); if (!no.length) return null;
       const one = vice.length ? link(write(mails(vice), `Request for a ${thing} on ${bare(b)}`), `Email ${who(vice)}`) : '', two = twin ? `<button type="button" class="btn ${one ? 'second' : 'main'}" ${does('leaf', 'bill', twin.number)}>${esc(twin.number)} has a hearing${line('next', 28)}</button>` : ''; if (!one && !two) return null;
-      return { id: `no:${n}`, title: `${who(no)} said no`, bill: n, page: x.stops, big: vice.length ? 'Ask the vice chair' : 'The same bill is still moving', say: stops, at: 'After a no', until: null, acts: `<div class="acts">${one}${two}</div><div class="soft"><button type="button" class="nx-else" ${does('sugg', id, 'never')}>Leave it</button><button type="button" class="nx-else" ${does('ask-mute', n)}>Stop pushing this bill</button></div>` };
+      return { id: `no:${n}`, title: `${who(no)} said no`, bill: n, page: x.stops, big: vice.length ? 'Ask the vice chair' : 'The same bill is still moving', paper: vice.length ? reach(vice, 'is vice chair') : '', say: stops, at: 'After a no', until: null, acts: `<div class="acts">${one}${two}</div><div class="soft"><button type="button" class="nx-else" ${does('sugg', id, 'never')}>Leave it</button><button type="button" class="nx-else" ${does('ask-mute', n)}>Stop pushing this bill</button></div>` };
     }
-    const id = key(b, 'wait'), t = M.askDay(n), days = worked(b.ask.at); if (days < (t != null && M.dayOf(t) <= 2 ? 2 : 3) || suggGone(id)) return null;
+    const id = key(b, 'wait'), t = M.askDay(n), word = chairAskOf(b.raw, b.code)?.rows.filter(r => !/^(will_schedule|said_no)$/.test(r.answer || '')).at(-1), at = word ? M.toT(word.created_at) : b.ask.at, days = worked(at); if (days < (t != null && M.dayOf(t) <= 2 ? 2 : 3) || suggGone(id)) return null;
     const left = chairs.filter(l => !M.told(M.wordOf(b, l.id))), to = mails(left);
-    return { id: `wait:${n}`, title: `No answer from ${who(left) || 'the chair'}`, bill: n, page: x.stops, big: `Asked ${M.dayOf(b.ask.at) < -13 ? `on ${M.date(b.ask.at)}` : M.date(b.ask.at)}`, say: stops, at: `Asked ${M.dayOf(b.ask.at) < -13 ? M.date(b.ask.at) : M.day(b.ask.at)}`, until: null,
+    return { id: `wait:${n}`, title: `No answer from ${who(left) || 'the chair'}`, bill: n, page: x.stops, big: `${word?.answer === 'left_message' ? 'Message left' : 'Asked'} ${M.dayOf(at) >= -1 ? M.day(at) : M.date(at)}`, paper: reach(left), say: stops, at: `Asked ${M.dayOf(at) >= -1 ? M.day(at) : M.date(at)}`, until: null,
       acts: `<div class="acts">${to.length ? link(again(b, left.filter(l => l.email), x.vote), to.length > 1 ? 'Email them again' : 'Email again') : ''}<button type="button" class="btn second" ${does('answer', n)}>Write down the answer</button></div>${quiet(id, n, `<button type="button" class="nx-else" ${does('ask-left', n)}>I left a message</button>`)}` };
   }).filter(Boolean);
 }
@@ -56,7 +58,7 @@ export function followUps() {
 APP.verbs['ask-left'] = n => APP.change(async () => {
   const b = M.bill(n), left = M.chairsOf(b).map(M.legislator).filter(l => l && !M.told(M.wordOf(b, l.id))), made = [];
   const undo = async () => { for (const r of made) await DB.delLegNote(r.id, r.legislator_id); if (!M.DEMO) S.chairAsks = (S.chairAsks || []).filter(r => !made.includes(r)); };
-  try { for (const l of left) { const code = codeOf(b, l.id), leg = (S.legislators || []).find(x => String(x.id) === String(l.id))?.id ?? l.id, r = await DB.addLegNote(leg, b.raw.id, `Left a message for ${l.name} about ${b.heard ? 'a vote' : 'a hearing'} on ${bare(b)} (${code}).`, { answer: 'left_message', committee: code }); if (!M.DEMO) (S.chairAsks ||= []).push(r); made.push(r); } } catch (e) { await undo().catch(() => {}); throw e; }
+  try { const code = b.code; for (const l of left) { const leg = (S.legislators || []).find(x => String(x.id) === String(l.id))?.id ?? l.id, r = await DB.addLegNote(leg, b.raw.id, `Left a message for ${l.name} about ${b.heard ? 'a vote' : 'a hearing'} on ${bare(b)} (${code}).`, { answer: 'left_message', committee: code }); if (!M.DEMO) (S.chairAsks ||= []).push(r); made.push(r); } } catch (e) { await undo().catch(() => {}); throw e; }
   return { on: `a:${b.raw.id}`, bill: n, say: `${n}: you left a message`, back: undo };
 }, { stay: true });
 ['sugg', 'ask-later', 'ask-mute', 'ask-left'].forEach(v => APP.saves(v));
