@@ -66,7 +66,7 @@ def run(b, who, w, h):
                 for of in ('me', 'all'): pg.evaluate("h => { location.hash = h; }", f'#bills?who={of}&group={by}'); pg.wait_for_timeout(60); both(pg, f'{tag} Bills {by} {of}')
         if v in ('#week', '#ahead', '#bills/testimony'):
             if pg.evaluate("() => { const b = [...document.querySelectorAll('.view:not([hidden]) [data-a=all]')].find(x => x.getClientRects().length); if (b) b.click(); return !!b; }"):
-                pg.wait_for_timeout(50); both(pg, f'{tag} {v} Everyone'); pg.evaluate("() => [...document.querySelectorAll('.view:not([hidden]) [data-a=mine]')].forEach(x => x.click())")
+                pg.wait_for_timeout(50); both(pg, f'{tag} {v} Everyone'); pg.evaluate("() => [...document.querySelectorAll('.view:not([hidden]) :is([data-a=mine],[data-do=li-who][data-a=me])')].forEach(x => x.click())")
     def job(j): shut(); pg.evaluate("i => window.__nextup.APP.go('next-up', i)", j['id']); pg.wait_for_timeout(150); both(pg, f"{tag} job {j['key']}")
     def leaf(k, a):
         if k in ('list', 'filter'): shut(); pg.evaluate("() => { location.hash = '#bills'; }"); pg.wait_for_timeout(200)      # they stand over the list they are about

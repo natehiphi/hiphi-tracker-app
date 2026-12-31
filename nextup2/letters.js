@@ -55,10 +55,10 @@ const filters = [
 // ---------- the groups, the title, and nothing there ----------
 const GROUPS = [{ key: 'check', name: 'Did it go in?', test: r => r.st === 'check' }, { key: 'late', name: 'Late, still accepted', test: late }, ...STATES.filter(([k]) => !/check|filed/.test(k)).map(([key, name]) => ({ key, name, test: r => r.st === key }))];
 const groups = q => { const l = GROUPS.filter(g => g.key !== 'missed'), y = String(year()); return [...l, { key: 'filed', name: 'Filed', test: r => r.st === 'filed' && r.year === y }, GROUPS.find(g => g.key === 'missed'), ...[...new Set(rowsNow().map(r => r.year))].filter(x => x !== y).sort().reverse().map(x => ({ key: x, name: `Filed in ${x}`, test: r => r.year === x }))]; };
-const TITLE = { 'write,fix': 'to write', 'approve,second': 'to approve', 'file,check': 'to file', missed: 'that did not go in', filed: 'filed' }, narrowed = q => Object.keys(q).some(k => !/^(who|sort|group|cols|open|also)$/.test(k));
+const TITLE = { 'write,fix': 'to write', 'approve,second': 'waiting for approval', approve: 'waiting for approval', second: 'waiting for a second approval', 'file,check': 'to file', missed: 'that did not go in', filed: 'filed' }, narrowed = q => Object.keys(q).some(k => !/^(who|sort|group|cols|open|also)$/.test(k));
 const title = (q, n) => {
   const w = q.who === 'me' ? 'Your testimony' : 'Everyone’s testimony', only = narrowed(q); if (!only) { const m = LIST.rows('bills/testimony', q).filter(open).length; return m ? `${w}: ${m} to finish` : w; }
-  return q.state && TITLE[q.state] && Object.keys(q).filter(k => !/^(who|sort|group|cols|open|also|state)$/.test(k)).length === 0 ? `${w} ${TITLE[q.state]}${n ? `: ${n}` : ''}` : `${w}${n ? `: ${n} found` : ''}`;
+  return q.state && TITLE[q.state] && Object.keys(q).filter(k => !/^(who|sort|group|cols|open|also|state|person)$/.test(k)).length === 0 ? `${w} ${TITLE[q.state]}${n ? `: ${n}` : ''}` : `${w}${n ? `: ${n} found` : ''}`;
 };
 const none = q => {
   const team = q.who === 'me' ? LIST.rows('bills/testimony', { ...q, who: 'all' }).length : 0, see = team === 1 ? 'See the one of everyone’s' : `See the ${team} of everyone’s`;
@@ -95,4 +95,6 @@ LIST.define('bills/testimony', {
 });
 Object.assign(APP.verbs, { 'lt-in': id => APP.change(() => A.finish(id), { stay: true }), 'lt-out': id => APP.change(() => A.notFiled(id), { stay: true }) });
 ['lt-in', 'lt-out'].forEach(APP.saves);
+// The ways in from Next Up: what waits for approval. 'mine': this person's own testimony that others have to approve, so only what stands with them; otherwise all of it, whoever has it.
+APP.verbs.approvals = who => { const l = who === 'mine' ? M.waiting().flatMap(g => g.jobs).filter(j => /^(approve|second)$/.test(j.kind)) : [], q = l.length ? { who: 'me', state: STATES.map(x => x[0]).filter(k => l.some(j => STATE[j.kind] === k)).join(','), person: [...new Set(l.flatMap(j => M.others(j)).map(ini))].join(',') } : { who: 'all', state: 'approve,second' }; APP.to(L.write({ v: 'bills/testimony', q })); };
 APP.page('bills/testimony', { of: 'bills', top: 'Testimony', name: () => 'Testimony', draw: el => { older(); LIST.draw(el, 'bills/testimony'); }, scroller: () => LIST.scroller('bills/testimony') });

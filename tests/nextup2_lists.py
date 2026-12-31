@@ -65,7 +65,11 @@ def renamed(p):
     t = Practice(p, at='#bills?who=all&hearing=need'); t.click('.li-filter'); t.js("() => document.querySelector('[data-do=fi-save]').click()"); t.wait(); t.pg.locator('.fi-form input').fill('To ask'); t.pg.keyboard.press('Enter'); t.wait(600); ok(t.chip('To ask').count() == 1, 'a list is saved')
     if not t.pg.locator('.fi-ren').count(): t.click('.fi-name[data-a=":lists"]')
     t.click('.fi-ren'); i = t.pg.locator('.fi-form input'); ok(i.input_value() == 'To ask', 'Rename: its name stands there'); i.fill('Chairs to ask'); t.pg.keyboard.press('Enter'); t.wait(600); ok(t.chip('Chairs to ask').count() == 1 and t.chip('To ask').count() == 0, 'it has another name', t.pg.locator('.li-chip').all_inner_texts())
-    ok(said(t, 'Chairs to ask'), 'and says so', undo(t)); t.click('#undo [data-do=undo]'); t.wait(600); ok(t.chip('To ask').count() == 1, 'Undo: the name it had'); t.done('renamed')
+    ok(said(t, 'Chairs to ask'), 'and says so', undo(t)); t.click('#undo [data-do=undo]'); t.wait(600); ok(t.chip('To ask').count() == 1, 'Undo: the name it had')
+    # what somebody saved in Staff v6 is offered when all of it can be asked here, and only then
+    t.js("async () => { const { S } = await import('/staff6/data.js'), kv = S.advocates.find(a => a.initials === 'KV').id; S.me.prefs = { ...S.me.prefs, views: [{ id: 'v1', name: 'Kevin, no hearing', f: { scope: 'all', owners: [kv], stands: ['a'] } }, { id: 'v2', name: 'Three committees', f: { scope: 'all', tripleF: true } }] }; }"); t.go('#bills?who=all'); f = t.pg.locator('.fi-name[data-a=":earlier"]')
+    if not f.count(): t.click('.li-filter')
+    f.click(); t.wait(); l = t.pg.locator('[data-do=fi-early]'); ok(l.all_inner_texts() == ['Kevin, no hearing'], 'a list from Staff v6', l.all_inner_texts()); l.first.click(); t.wait(); ok(t.q() == {'who': 'all', 'lead': 'KV', 'hearing': 'need'}, 'opens the same question here', t.q()); t.done('renamed')
 
 @test
 def groups(p):

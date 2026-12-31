@@ -8,6 +8,7 @@ import { KIT as K } from './kit.js';
 import { APP } from './app.js';
 import * as L from './links.js';
 import { LIST } from './list.js';
+import { ymd } from './time.js';
 
 const { esc } = K, nb = s => `<span class="nb">${s}</span>`, up = s => s ? s[0].toUpperCase() + s.slice(1) : '';
 const alive = b => b.stage !== 'stopped' && b.stage !== 'law', dead = b => !alive(b), risk = LIST.per(() => new Map(C.atRisk().map(r => [r.b, r]))), work = LIST.per(() => { const m = new Map(); M.state().jobs.forEach(j => { if (!j.done && !j.soon && j.ids.length && !/^(no|assign)$/.test(j.kind)) (m.get(j.bill) || m.set(j.bill, []).get(j.bill)).push(j); }); m.forEach(l => l.sort((x, y) => M.due(x).t - M.due(y).t)); return m; });
@@ -121,6 +122,19 @@ const foot = q => {
 const touched = b => S.pulse?.[b.id]?.last_team_touch || null;
 const lead = b => !b.leads.length ? 'No lead' : M.list(b.leads.map(p => p === M.me() ? 'You' : p).sort((a, c) => (c === 'You') - (a === 'You')));
 
+// ---------- lists saved in the app before (advocates.prefs.views, staff6/filters.js) ----------
+// Only read, never written: that app goes on using them. One is offered when everything it asks for can be asked here, so that a name never opens another list than it did.
+const V6 = { stands: { a: ['hearing', 'need'], b: ['hearing', 'have'], dead: ['stage', 'stopped'] }, stageF: { conference: 'final', governor: 'governor', enacted: 'law', dead: 'stopped' } };
+function fromV6(f) {
+  const q = { who: { all: 'all', coal: 'coalitions' }[f.scope] || 'me' }; let whole = true; const put = (k, l) => { if (l.some(x => !x) || q[k]) whole = false; else if (l.length) q[k] = l.join(','); }, list = k => Array.isArray(f[k]) ? f[k] : [];
+  put('side', list('poss').map(p => POS.some(x => x[0] === p) && p)); put('coalition', list('camps').map(id => camps().find(c => c.id === id)).map(c => c && (c.slug || c.id))); put('lead', list('owners').map(id => id === 'none' ? 'nobody' : S.advocates.find(a => a.id === id && a.is_active !== false)?.initials));
+  put('issue', list('issues').map(id => (S.issues || []).find(i => i.id === id && !i.archived_at)).map(i => i && slugOf(i))); put('sent', list('cmtes')); put('sponsor', list('spons').map(String));
+  if (f.stageF) put('stage', [V6.stageF[f.stageF]]); list('stands').forEach(x => V6.stands[x] ? put(V6.stands[x][0], [V6.stands[x][1]]) : (whole = false)); if (f.hearF) put('hearing', ['week']); if (f.riskF) q.risk = '1'; if (f.carryF) q.only = 'carried';
+  if (f.due) put('by', [M.gates().find(g => ymd(g.t) === f.due)?.id]); if (list('pris').length || list('lsts').length || f.tripleF) whole = false;
+  return whole && Object.keys(q).length > 1 ? q : null;
+}
+const earlier = () => (S.me?.prefs?.views || []).map(v => ({ id: v.id, name: v.name, q: fromV6(v.f || {}) })).filter(v => v.q);
+
 LIST.define('bills', {
   noun: ['bill', 'bills'], rows: () => M.bills(), key: b => b.number, called: b => `${b.name}, ${b.number}`, whose: { me: b => M.yoursBill(b), coalitions: helps }, offers: w => w !== 'coalitions' || helped().size > 0 && helped().size < camps().length,      // whoever helps all of them has that list already: Everyone
    title, order: 'next',
@@ -140,7 +154,7 @@ LIST.define('bills', {
   chips: [{ say: 'At risk', q: { risk: '1' } }, { say: 'Have a hearing', q: { hearing: 'have' } }, { say: 'Need one', q: { hearing: 'need' } }], filters,
   open: b => ['to', L.write({ v: 'bill', a: b.number })],
   beside: b => `<h2>${esc(b.name)}</h2><p>${nb(`<b>${esc(b.number)}</b>`)}, ${esc(up(M.place(b)))}${b.raw.current_version ? '. With changes' : ''}</p>${b.about && b.about !== b.name ? `<p>${esc(b.about)}</p>` : ''}<dl><dt>What comes next</dt><dd>${nextSay(b)}</dd>${b.gate && stands(b) === 'needs' ? `<dt>Stops without a hearing</dt><dd>${esc(M.date(b.gate.t))}</dd>` : ''}<dt>Lead</dt><dd>${esc(lead(b))}</dd><dt>Position</dt><dd>${esc(M.POSITION[b.position])}</dd>${campsOf(b).length ? `<dt>Coalition</dt><dd>${esc(campsOf(b).join(', '))}</dd>` : ''}</dl>`,
-  pick: [],
+  pick: [], earlier,
   none, foot,
   sheet: [['Bill', b => b.number], ['Name', b => b.name], ['What comes next', b => { const x = nextOf(b); return `${x.say}${x.at ? ` ${x.at}` : ''}`; }], ['Lead', b => b.leads.join(', ')], ['Position', b => M.POSITION[b.position]], ['Committee', b => alive(b) ? M.stopName(b.at) : ''], ['Coalitions', b => campsOf(b).join(', ')], ['Last action', b => b.raw.last_action || ''], ['Last action date', b => b.raw.last_action_date || '']],
 });
