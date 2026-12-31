@@ -1,0 +1,21 @@
+/* Next Up 2: a thing's page (lines.js, R-451): its name and sentence, the job beside them, then lines on the left and the open one on the right. */
+.ln-way{display:flex;align-items:center;justify-content:space-between;gap:var(--s4);min-height:44px}
+.ln-back{display:inline-flex;align-items:center;gap:var(--s2);min-height:44px;padding-right:12px;font-weight:500;color:var(--quiet);border-radius:var(--s2)}.ln-back:hover{color:var(--ink)}.ln-back:hover span{text-decoration:underline;text-underline-offset:5px;text-decoration-thickness:2px}
+.ln-head{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:var(--s5);align-items:start;margin-top:var(--s2)}
+.ln-page h1.d{font-size:var(--t5b);line-height:1.04;max-width:22em}
+.ln-head h1 .num{font-weight:500;color:var(--quiet);font-size:.6em;letter-spacing:0;white-space:nowrap}
+.ln-say{font-size:var(--t4);line-height:1.25;margin-top:var(--s3);max-width:36em;text-wrap:pretty}
+.ln-facts{display:flex;flex-wrap:wrap;gap:var(--s2);margin-top:var(--s4)}/* what can be changed or done about it: quiet beside its one dark button */
+.ln-facts .btn{background:var(--field);box-shadow:none;border-color:transparent}.ln-facts .btn:hover{background:var(--field-lift)}
+.ln-do{width:min(440px,36vw)}.ln-under{margin-top:var(--s5)}
+.ln-two{display:grid;grid-template-columns:minmax(260px,372px) minmax(0,1fr);gap:var(--s7);margin-top:var(--s6);align-items:start}
+.ln-list{list-style:none;padding:0;margin:0 0 0 calc(var(--edge) * -1)}
+.ln-row{display:grid;grid-template-columns:minmax(0,1fr) 24px;gap:2px var(--s3);width:100%;min-height:64px;padding:12px 18px 12px var(--edge);text-align:left;border-radius:0 32px 32px 0}
+.ln-row b{font-size:var(--t3);line-height:1.2}.ln-row span{grid-column:1;color:var(--quiet);line-height:1.3;overflow-wrap:break-word}.ln-row svg{grid-column:2;grid-row:1/span 2;align-self:center}
+.ln-row:hover{background:var(--field)}.ln-row.on{background:var(--field-lift)}.ln-row.on span{color:var(--ink)}.ln-row:not(.on) svg{opacity:.45}
+.ln-mark{display:inline-grid;place-items:center;min-width:12px;height:12px;border-radius:50%;background:var(--now);color:var(--ink);font-style:normal;font-size:var(--t1);font-weight:750;margin-right:8px}.ln-mark:not(:has(.sr)){min-width:24px;height:24px}
+.ln-open h2{font-size:var(--t5);line-height:1.1;margin:0;font-weight:700}.ln-in{margin-top:var(--s4);max-width:760px}.ln-in h3{font-size:var(--t3);margin-top:var(--s5)}
+@media (max-width:999px){
+  .ln-page h1.d{font-size:var(--t5)}.ln-head{grid-template-columns:minmax(0,1fr)}.ln-do{width:auto}.ln-say{font-size:var(--t3);line-height:1.38}.ln-two{display:block;margin-top:var(--s5)}
+  .ln-list{margin:0 calc(var(--edge) * -1);border-top:1px solid var(--line)}.ln-list li{border-bottom:1px solid var(--line)}.ln-row{border-radius:0;padding-right:var(--edge)}
+}

@@ -1,0 +1,46 @@
+/* A bill's way through the session (path.js). Green is behind it, ocean blue is where it is (the Capitol's), an outline is still to come. A mark is flat where it begins and round where it ends, like every field here. */
+.pa-full{list-style:none;margin:0;padding:0;display:flex;align-items:flex-start;font-size:var(--t2);line-height:1.35}
+.pa-full li{position:relative;flex:1 1 0;min-width:0;padding:34px var(--s3) 0 0}
+.pa-full li:last-child{flex:0 1 150px}
+/* the line runs from each mark to the next, green where it has been travelled */
+.pa-full li:not(:last-child)::after{content:"";position:absolute;top:9px;left:22px;right:0;height:4px;background:var(--line)}
+.pa-full li.done:not(:last-child)::after{background:var(--leaf)}
+.pa-full i,.pa-steps i{display:block;width:22px;height:22px;border-radius:0 11px 11px 0;background:var(--white);box-shadow:inset 0 0 0 2px color-mix(in oklab,var(--quiet) 55%,#fff)}
+.pa-full i{position:absolute;top:0;left:0}
+.pa-full .done i,.pa-steps i.done{background:var(--leaf);box-shadow:none}.pa-full .now i,.pa-steps i.now{background:var(--sea);box-shadow:none}.pa-full .stopped i,.pa-steps i.stopped{background:var(--ink);box-shadow:none}
+/* talks that were not held, or that nothing shows, and what a stopped bill never reached: quieter still */
+.pa-full :is(.skip,.after) i,.pa-steps i:is(.skip,.after){box-shadow:inset 0 0 0 2px var(--line)}
+/* carried over and not moving (R-388): nothing on the line is in an active colour */
+.pa-full.idle .done i,.pa-full.idle li.done:not(:last-child)::after,.pa-bar.idle i.done{background:var(--quiet)}.pa-full.idle .now i,.pa-bar.idle i.now{background:var(--white);box-shadow:inset 0 0 0 4px var(--quiet)}
+.pa-name{overflow-wrap:break-word}button.pa-name{display:block;min-height:32px;margin:-5px 0;padding:5px 0;text-align:left;border-radius:var(--s1)}button.pa-name:hover{text-decoration:underline;text-underline-offset:4px;text-decoration-thickness:2px}
+.pa-full li:is(.ahead,.after,.skip){color:var(--quiet)}.pa-full li.now{color:var(--sea);font-weight:700}.pa-full li.stopped{font-weight:700}.pa-full.idle li.now{color:var(--ink)}
+.pa-full li.now .pa-say,.pa-full li.stopped .pa-say{margin-top:2px}
+/* the phone's: the marks in a row and one line of words; the whole way opens from it */
+.pa-bar{display:grid;grid-template-columns:minmax(0,1fr) 24px;align-items:center;gap:8px var(--s3);width:100%;min-height:56px;text-align:left;border-radius:var(--s2)}
+.pa-steps{display:flex;gap:6px;grid-column:1/-1}.pa-steps i{flex:1;height:12px;border-radius:0 6px 6px 0;width:auto}.pa-bar .pa-words{font-weight:650;color:var(--sea)}.pa-bar.idle .pa-words{color:var(--ink)}
+@media (max-width:999px){.pa-full{display:none}}
+
+/* the small one: marks, then the words */
+.pa-line{display:flex;align-items:center;flex-wrap:wrap;gap:2px var(--s2);font-size:var(--t1);line-height:20px;text-align:left}
+.pa-marks{display:flex;align-items:center;flex:none}
+.pa-marks b{display:block;width:7px;height:7px;border-radius:50%;box-shadow:inset 0 0 0 1.5px color-mix(in oklab,var(--quiet) 60%,#fff);background:#fff}
+.pa-marks b+b{margin-left:4px;position:relative}
+.pa-marks b+b::before{content:"";position:absolute;right:100%;top:50%;margin-top:-1px;width:4px;height:2px;background:color-mix(in oklab,var(--quiet) 30%,#fff)}
+.pa-marks b.done{background:var(--leaf);box-shadow:none}
+.pa-marks b.now{width:11px;height:11px;background:var(--sea);box-shadow:0 0 0 1.5px #fff}
+.pa-marks b.stopped{width:9px;height:9px;border-radius:2px;background:var(--ink);box-shadow:none}
+.pa-marks b.after{box-shadow:inset 0 0 0 1.5px var(--line)}
+.pa-marks b.skip{width:4px;height:4px;box-shadow:none;background:color-mix(in oklab,var(--quiet) 55%,#fff)}
+/* the carried-over words are the longest there are: the marks give up a little so that a narrow column still holds one line */
+.pa-line:has(>.idle){column-gap:var(--s1)}
+.pa-marks.idle b+b{margin-left:2px}
+.pa-marks.idle b+b::before{width:2px}
+.pa-marks.idle b.done{background:var(--quiet)}
+.pa-marks.idle b.now{width:9px;height:9px;background:#fff;box-shadow:inset 0 0 0 2px var(--quiet)}
+/* in a list it is the row's second line; in the panel it stands over everything else */
+
+/* a white tab, so the marks read the same on every colour; the panel's older strip of chambers would say it twice, so it goes (A-14) */
+#leaf .leaf-body .pa-line{justify-self:start;align-self:flex-start;background:var(--white);color:var(--ink);font-weight:650;padding:var(--s2) var(--s3);border-radius:0 var(--r3) var(--r3) 0}
+
+/* with the strip gone the Capitol's side ends in its own space: pulled up, what follows was printed over the committees (R-450) */
+

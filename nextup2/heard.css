@@ -1,0 +1,34 @@
+/* A hearing's page (R-451): the shared page of lines (lines.css), with who goes on the right of its head. Read on a phone in a hearing room, so the talking points and what one writes are large. */
+#v-hearing{
+/* room under the last Save, so that the line that says how a save went never lies over it for good */
+.ln-page{padding-bottom:112px}
+.pg-lost{padding-top:var(--s5)}.pg-lost p{font-size:var(--t3);margin:var(--s3) 0 var(--s4)}.pg-lost .btn{margin-top:var(--s4)}
+.hd-live{background:var(--sea);color:var(--on-sea);box-shadow:none}
+.hd-going{padding:var(--s4) var(--s4) var(--s3) var(--s5);background:var(--field);border-radius:0 var(--r2) var(--r2) 0}
+.hd-going .p-h{font-size:var(--t3);margin:0 0 var(--s2)}.hd-going .p-going{display:flex;align-items:center;justify-content:space-between;gap:var(--s3)}.hd-going .p-quiet{min-height:44px}
+.hd-bill{scroll-margin-top:64px}.hd-bill+.hd-bill,.hd-bill+.hd-watch{margin-top:var(--s4);padding-top:var(--s4);border-top:1px solid var(--line)}
+.ln-in .hd-bill h3,.hd-group h3{margin:0 0 var(--s1);font-size:var(--t3);line-height:1.25;font-weight:700}.hd-bill h3 .p-go,.hd-group h3 .p-go{font:inherit;text-align:left;min-height:32px}
+.hd-bill>p{line-height:1.4}.hd-did{font-weight:700;color:var(--sea)}
+.hd-open{font-weight:650;text-decoration:underline;text-underline-offset:4px;border-radius:var(--s1)}
+.hd-watch{display:flex;flex-wrap:wrap;gap:0 var(--s3);align-items:center;min-height:44px;padding:var(--s2) 0}.hd-watch span{color:var(--quiet)}
+/* the scrolling page has padding above, and what is sticky stops below it: so the row is drawn up by as much */
+.hd-jump{position:sticky;top:-12px;z-index:3;display:flex;gap:var(--s2);margin-bottom:var(--s4);padding:var(--s2) 0;overflow-x:auto;scrollbar-width:none;background:var(--white)}
+.hd-jump>button{flex:none;height:44px;padding:0 14px;font-weight:700;border-radius:0 22px 22px 0;background:var(--field)}.hd-jump>button:hover{background:var(--field-lift)}.hd-jump>button:focus-visible{outline-offset:-3px}
+.p-points{margin-top:var(--s2)}.p-points li{font-size:var(--t3);line-height:1.4}
+.hd-say{margin-top:var(--s4);display:grid;gap:var(--s2)}.hd-say label{font-size:var(--t3);font-weight:700}
+.hd-say textarea{width:100%;min-height:112px;font:inherit;font-size:var(--t3);line-height:1.4;color:inherit;padding:var(--s3) var(--s4);border:2px solid color-mix(in srgb,var(--ink) 40%,transparent);border-radius:var(--r3);background:var(--white);resize:vertical}.hd-say textarea:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+.hd-say .p-reach{margin:0}.hd-say .btn{justify-self:start;min-height:48px;line-height:20px}.hd-say .p-who{gap:0 var(--s3)}
+.hd-group+.hd-group{margin-top:var(--s5)}.hd-call{display:flex;flex-wrap:wrap;gap:var(--s1) var(--s4);margin-bottom:var(--s3)}.hd-call a{display:inline-flex;align-items:center;min-height:44px;font-weight:650;text-decoration:underline;text-underline-offset:4px;overflow-wrap:anywhere}
+.hd-members{list-style:none;padding:0;margin:0;border-top:1px solid var(--line)}
+.hd-member{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 var(--s4);align-items:center;min-height:52px;border-bottom:1px solid var(--line)}
+.hd-member>div:first-child{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 var(--s3)}.hd-member>div:first-child span{font-size:16px;color:var(--quiet)}.hd-leg{font-weight:650;min-height:32px;line-height:32px;border-radius:var(--s1)}.hd-leg:hover{text-decoration:underline;text-underline-offset:4px;text-decoration-thickness:2px}
+.hd-stand{display:flex;align-items:center;gap:var(--s2);min-height:44px;padding:0 var(--s2);border-radius:var(--s1);font-size:16px}.hd-stand:hover{background:var(--field)}
+.hd-five{grid-column:1/-1;padding:var(--s2) 0 var(--s3)}.hd-five>div{display:flex;flex-wrap:wrap;gap:var(--s2);margin-top:var(--s2)}.hd-five button{min-height:44px;padding:0 14px;border-radius:0 22px 22px 0;background:var(--field);font-weight:600}.hd-five button:hover{background:var(--field-lift)}.hd-five [aria-pressed=true]{background:var(--ink);color:var(--white)}
+.hd-all{margin-top:var(--s4)}
+}
+.hd-send{list-style:none;padding:0;margin:var(--s2) 0 var(--s5);border-top:1px solid var(--line)}.hd-send li{display:flex;align-items:center;justify-content:space-between;gap:var(--s4);min-height:60px;padding:6px 0;border-bottom:1px solid var(--line)}.hd-send span:not(.sr){display:block;font-size:16px;color:var(--quiet);line-height:1.3}.hd-send .btn{flex:none}
+#leaf .hd-go{margin-top:var(--s5);min-height:48px;align-self:flex-start;flex:none}
+@media (max-width:999px){#v-hearing{
+.hd-jump{top:-16px;margin-inline:-16px;padding-inline:16px}.ln-page:has(textarea:focus) .hd-jump{position:static}
+:is(.hd-bill,.hd-group) .p-go{display:inline-block;min-height:44px;padding:9px 0;line-height:1.3}.hd-leg{display:inline-block;min-height:44px;padding:9px 0;line-height:1.3}.hd-member>div:first-child{display:block}.hd-member>div:first-child span{display:block;margin-top:-8px;padding-bottom:6px}.hd-stand{padding-right:0}.hd-say .btn{justify-self:stretch;justify-content:center}.hd-going{margin-left:-16px}
+}}

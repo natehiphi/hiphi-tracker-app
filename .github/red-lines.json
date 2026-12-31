@@ -1,0 +1,1 @@
+{ "problemMatcher": [{ "owner": "red-lines", "severity": "error", "pattern": [{ "regexp": "^(FAIL .*)$", "message": 1 }] }] }

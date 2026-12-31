@@ -1,0 +1,330 @@
+/* Next Up 2: one job open, always in the same place, and one column beside it. The look is ../look-bc.html; only this view is styled here. */
+/* The fixed places, in one list: the column beside, the height of the headline and name, the width of the time and buttons, the widest page. */
+#v-next-up{--col:320px;--many:372px;--head:150px;--do:324px;--page:600px;--gap:36px;--open-t:44px;--open-l:var(--s7);--open-r:36px;--open-b:33px;--tile:200px}
+#v-next-up .stage{display:grid;min-height:0;grid-template-rows:minmax(0,1fr)}
+
+#v-next-up{
+.nx-one{position:relative;z-index:2;display:grid;grid-template-rows:minmax(0,1fr);min-height:0;min-width:0}
+
+/* the column beside: your other jobs reach in under the open one; what a teammate has stands apart */
+.nx-side{position:relative;z-index:1;display:flex;flex-direction:column;min-height:0;min-width:0}
+.nx-side>.job{flex:0 1 284px;container-type:size}
+.nx-side .job>.g{left:calc(-1*var(--r));overflow:hidden}
+/* the shadow of the open job is drawn on what it falls on, so none of it can land on the white */
+.nx-side .job>.g::before{content:"";position:absolute;inset:-60px auto -60px -60px;width:calc(60px + var(--r));box-shadow:0 0 26px 0 color-mix(in srgb,color-mix(in oklab,var(--over) 45%,var(--ink)) 40%,transparent)}
+.nx-side>.job:first-child>.g::before{top:0;border-top-right-radius:var(--r)}
+.nx-side>.job:last-child>.g::before{bottom:0;border-bottom-right-radius:var(--r)}
+
+/* folded: the whole field answers */
+.fld[data-do]{cursor:pointer}
+.fld[data-do] :is(.name,.time,.by,.room,p){position:relative;z-index:1}
+.fld[data-do]:hover>.g::after{opacity:.14}
+.job[data-do]:hover>.g{right:-6px}
+.nx-side>.job>.in{padding:28px 20px var(--s5) var(--s6)}
+.job h2{font-size:var(--t5);line-height:1}
+.name{font-size:var(--t4);line-height:1.24;text-wrap:balance}
+.job:not(.open) .name{font-size:var(--t3);line-height:1.3;margin-top:var(--s2)}
+.say{min-width:0}.say>*{display:block}.say .nx-note{text-wrap:balance}
+.job:not(.open) .time{flex:none;margin-top:18px;display:flex;align-items:flex-start;gap:14px;font-size:var(--t2);line-height:1.35}
+.job:not(.open) .pic{height:68px}
+.job:not(.open) .say b{font-size:var(--t3);line-height:1.2;text-wrap:balance}
+.job:not(.open) .say>*+*{margin-top:2px}
+.pic{flex:none}.pic svg{height:100%;width:auto}
+.nx-page .top{fill:var(--ink)}.nx-page text{text-anchor:middle;font-weight:700}.nx-page .wd{font-size:19px;fill:#fff}.nx-page .dn{font-size:52px;fill:var(--ink);letter-spacing:-.03em}
+
+/* alone in the column there is room for the time to stand under its picture */
+@container (min-height:430px){
+  .nx-side>.job.job>.in{padding-top:var(--open-t);padding-bottom:36px}
+  .nx-side>.job.job h2{font-size:var(--t5b);line-height:.96}
+  .nx-side>.job.job .name{margin-top:var(--s4)}
+  .nx-side>.job.job .time{display:block;margin-top:28px;font-size:var(--t3)}
+  .nx-side>.job.job .pic{height:116px;margin-bottom:var(--s4)}
+  .nx-side>.job.job .say b{font-size:var(--t4)}
+  .nx-side>.job.job .say .nx-two,.nx-side>.job.job .nx-note{margin-top:var(--s2)}
+}
+
+/* three beside the open one on a small laptop: the last line keeps its distance from the edge */
+@container (max-height:270px){.nx-side>.job.job>.in{padding-top:18px}.nx-side>.job.job .time{margin-top:12px}}
+
+/* the other bills of the line stand under the name: what is below starts under them */
+@media (min-width:1000px){.open:has(.nx-mates) .doing{padding-top:28px}}
+
+/* a row, when many wait: one flat list, the time first, so a glance down the column is the day */
+
+/* open: the same places for every job */
+.open{container-type:size}
+.open>.g{box-shadow:none}
+.open>.in{display:grid;align-items:stretch;grid-template-columns:var(--do) minmax(0,var(--page));grid-template-rows:var(--head) minmax(0,1fr);column-gap:var(--gap);padding:var(--open-t) var(--open-r) var(--open-b) var(--open-l);clip-path:inset(0 0 0 0 round 0 var(--r) var(--r) 0)}
+
+.head{grid-column:1/-1;min-width:0;height:var(--head)}
+.head .name{margin-top:18px}
+.head .name button{border-radius:var(--s1);text-wrap:inherit}
+.head .name .i{display:inline-block;vertical-align:-.16em;margin-left:2px;transition:transform .15s}
+.head .name button:hover{text-decoration:underline;text-underline-offset:5px;text-decoration-thickness:2px}
+.head .name button:hover .i{transform:translateX(4px)}
+.open h1{font-size:var(--t7);line-height:.94;margin-top:-.162em;letter-spacing:-.03em;white-space:nowrap;text-wrap-style:balance}
+.open h1:focus-visible{outline:none}
+.doing{display:flex;flex-direction:column;min-height:0;min-width:0}
+.open .time{flex:1 1 0;min-height:0;font-size:var(--t3);line-height:1.3}
+.open .pic{height:var(--pic);margin-bottom:var(--s4)}
+.open .say b{font-size:var(--t5);line-height:1.12;letter-spacing:-.015em;text-wrap:balance}
+.open .say .nx-note{margin-top:var(--s2)}
+/* while something is being chosen, and in a very low window, the picture stands beside the words */
+.open:is(.nx-choosing,.nx-tight) .time{display:flex;align-items:flex-start;gap:var(--s4);font-size:var(--t2)}
+.open:is(.nx-choosing,.nx-tight) .pic{height:92px;margin:0}
+.open:is(.nx-choosing,.nx-tight) .say b{font-size:var(--t4)}
+.open:is(.nx-choosing,.nx-tight) .say .nx-note{margin-top:var(--s1)}
+.nx-choosing.nx-tight .pic,.nx-tighter .say>:not(b){display:none}
+
+/* the letter: the paper ends where the letter ends, and the hearing it is for is its last piece */
+.sheet{align-self:start;max-height:100%;min-height:0;width:100%;display:flex;flex-direction:column;background:var(--white);border-radius:var(--r3);box-shadow:0 16px 40px -8px rgb(43 19 33 / .3);overflow:hidden}
+.sheet .paper{flex:0 1 auto;border-radius:0;box-shadow:none}
+.sheet .band{min-height:52px;padding-inline:var(--lead)}
+.sheet .words{flex:0 1 auto;padding:22px var(--lead) 24px;font-size:var(--read,18px);line-height:1.46}
+.sheet{--lead:26px}
+.sheet .words p{margin-bottom:.8em}.sheet .words p:last-child{margin-bottom:0}
+.sheet .words p.marked+.comment{margin-block:.65em .95em}
+.sheet .comment{font-size:.95em}
+:is(.sheet .words,.theirs).nx-more{mask-image:linear-gradient(#000 calc(100% - 44px),transparent)}
+.hear{flex:none;display:flex;align-items:center;justify-content:space-between;gap:var(--s3);min-height:62px;padding:10px var(--s4) 10px var(--lead);border-top:1px solid var(--line);color:var(--sea);line-height:1.28;font-weight:500;transition:background-color .15s}
+
+.hear b{display:block;font-weight:650}.hear>span{text-wrap:balance}
+.hear:hover,.to-chair:hover{background:var(--shore)}
+.hear .i,.to-chair .i{transition:transform .15s}.hear:hover .i,.to-chair:hover .i{transform:translateX(4px)}
+.hear:focus-visible,.to-chair:focus-visible{outline-color:currentColor;outline-offset:-6px}
+.to-chair{justify-content:space-between;width:100%;padding-block:var(--s4);font-weight:500}
+.to-chair b{display:block;font-size:var(--t4);line-height:1.2}
+.reach{flex:none;display:grid;gap:var(--s2);padding:var(--s5) var(--lead) 0;font-size:var(--t3);font-weight:650;line-height:28px;color:var(--ink)}
+.nx-two .reach{display:flex;flex-wrap:wrap;gap:0 var(--s5);padding-block:var(--s2) 0;font-size:var(--t2)}.nx-two .to-chair{padding-block:var(--s3)}.nx-two .words{padding-top:var(--s4)}
+.reach span{display:flex;align-items:center;gap:var(--s3);user-select:text}.reach .i{color:var(--sea)}
+/* asking for a change: every paragraph can be pressed */
+.nx-par{display:block;width:calc(100% + 24px);margin:0 -12px var(--s2);padding:8px 12px;border-radius:var(--s3);background:var(--field);transition:background-color .15s;text-wrap:pretty}
+.nx-par:hover{background:color-mix(in oklab,var(--mate) 34%,#fff)}
+.nx-par[aria-pressed=true]{background:color-mix(in oklab,var(--mate) 22%,#fff)}
+.nx-par:focus-visible{outline-offset:-3px}
+.sheet .nx-par+.comment{margin:0 0 var(--s3)}
+
+/* a small choice, where the buttons were */
+.choose{flex:none;margin-top:var(--s4)}
+.choose>b,.choose label{display:block;font-size:var(--t3);line-height:1.3;margin-bottom:var(--s3)}
+.choose textarea{display:block;width:100%;border:0;border-radius:var(--r3);background:var(--white);color:var(--ink);font:inherit;font-size:var(--t2);line-height:1.4;padding:var(--s3) var(--s4);resize:none}
+.about{margin:var(--s2) 0 var(--s3);font-weight:600}
+.choose .btn{width:100%}
+.choose .btn:disabled{opacity:.42;cursor:default;transform:none;background:var(--ink)}
+
+/* with others */
+.others{z-index:3;flex:none;margin-left:var(--s4)}
+.job~.others{margin-top:var(--s4)}
+
+.others>.in{padding:22px var(--s4) 14px var(--s4)}
+.others .cover{flex:none;display:flex;align-items:baseline;gap:var(--s3);font-size:var(--t3);line-height:1.2;font-weight:600;text-wrap:balance}
+.others .cover b{font-size:var(--t5);line-height:1;font-variation-settings:"FLAR" 100,"VOLM" 60}
+.theirs{width:calc(100% + 20px);margin:var(--s2) -10px 0;min-height:0;overflow-y:auto}
+.theirs button{position:relative;z-index:1;display:block;width:100%;padding:7px 10px;border-radius:var(--s3);line-height:1.3;transition:background-color .15s}
+.theirs button:hover{background:rgb(255 255 255 / .32)}
+.theirs button:focus-visible{outline-offset:-3px}
+.theirs span{display:block}.theirs .what{font-weight:600;text-wrap:pretty}.theirs span .nb,.theirs .what .num{display:inline}
+
+/* with the column to itself, each of them reads like a job: what, a clock or a page, until when */
+
+.theirs .pic{height:68px}.theirs .till b{text-wrap:balance;display:block}
+
+/* whose these are, once, in the same shape as the gold */
+
+/* written to you and not read: words only, above the work */
+.nx-mail{display:grid;gap:2px;margin-bottom:var(--s3)}.nx-mail:empty{display:none}
+.nx-msg{text-align:left;padding:6px 0;font-size:var(--t1);line-height:19px;min-width:0;border-radius:var(--s1)}.nx-msg>span{display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
+.nx-msg:hover>span{text-decoration:underline;text-underline-offset:4px}
+
+@media (max-width:999px){& .nx-mail{order:0;flex:none;margin:0 0 10px;padding:0 20px}& .nx-msg{min-height:44px;font-size:var(--t2);line-height:21px}& .nx-msg>span{-webkit-line-clamp:2}}
+
+/* a teammate whose time runs out today */
+.nx-loud:not(:empty){margin-bottom:var(--s2)}
+
+/* just approved: the field rests in green until the next one is asked for */
+.nx-held .acts>i{height:60px}
+.nx-held .btn.main{background:var(--on-leaf);color:var(--leaf)}.nx-held .btn.main:hover{background:var(--white)}
+.nx-held :is(.btn,.name button,.soft button):focus-visible{outline-color:var(--on-leaf)}
+/* who else is behind, right under the one who is worst off */
+
+/* what is behind you */
+.past{display:grid;gap:var(--s2)}
+.past .fld[hidden]{display:none}
+.past .g{left:-32px;border-radius:0 var(--r2) var(--r2) 0}
+.past .in{padding:var(--s4) var(--s3) 14px 0;height:auto;line-height:22px}
+.past .in>*{position:relative}
+.past :is(b,span){text-wrap:balance}
+.past svg+b{margin-top:var(--s2)}
+.past .older .in{padding-block:var(--s3) 11px}
+.past button{font-weight:600;line-height:26px;text-decoration:underline;text-underline-offset:5px;text-decoration-thickness:2px}
+.past button:focus-visible{outline-color:currentColor}
+.filed{position:absolute;inset:0;padding:44px var(--s7) var(--s7);display:flex;flex-direction:column;justify-content:space-between;color:var(--on-leaf);font-size:var(--t7)}
+
+/* nothing left to do */
+.nx-ended{column-gap:var(--s4)}
+.nx-ended .open>.g{box-shadow:none}
+.nx-ended .open>.in{display:block;height:auto;clip-path:none}
+.nx-ended .open h1{white-space:normal}
+   /* two sentences: smaller, so that what stands under them keeps its room */
+.dawn{position:absolute;inset:0;overflow:hidden;border-radius:0 var(--r) var(--r) 0}
+.dawn svg{position:absolute;left:50%;transform:translate(-50%,0);width:min(88cqw,90cqh);height:auto;bottom:calc(min(88cqw,90cqh)*-.36)}
+.dawn circle{fill:var(--on-leaf)}
+.dawn path{fill:none;stroke:var(--ink);stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
+.dawn .hands{stroke:var(--leaf);stroke-width:7;stroke-dasharray:1}
+/* Under "You are on top of it": what waits for the approver and will be yours to approve too (R-440). A press opens it. The sun comes up smaller, so that it does not lie over the words. */
+.nx-yours{display:block;min-height:44px;padding:var(--s2) 0;background:none;border:0;color:inherit;font:inherit;text-align:left;text-wrap:balance;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+.nx-ended .open:has(.nx-yours) .dawn svg{width:min(70cqw,48cqh);bottom:calc(min(70cqw,48cqh)*-.36)}
+
+}
+
+@media (max-width:1360px),(max-height:840px){
+  #v-next-up{--col:278px;--many:336px;--head:122px;--do:272px;--gap:28px;--open-t:40px;--open-r:28px;--open-b:28px;--tile:200px;
+  .head .name{margin-top:13px}
+  .open .pic{margin-bottom:var(--s3)}.open .say .nx-note{margin-top:6px}
+  .open:is(.nx-choosing,.nx-tight) .pic{height:72px}
+  .sheet{--lead:20px}.sheet .band{min-height:46px}.sheet .words{padding-block:14px 16px;line-height:1.42}.sheet .words p{margin-bottom:.72em}.hear{min-height:54px;padding-block:7px}.reach{padding-top:10px;gap:0}.reach a{min-height:44px}.to-chair{padding-block:12px}
+  .acts{margin-top:16px}.choose{margin-top:12px}
+  .nx-side>.job>.in{padding:22px 16px 18px 28px}
+  .job:not(.open) .time{margin-top:14px}.job:not(.open) .pic{height:60px}
+  .others>.in{padding-block:18px 10px}
+  .filed{padding-top:40px}
+  .nx-held .acts>i{height:54px}
+  .theirs .pic{height:54px}
+  .choose .names{gap:6px}.choose .man{padding-block:3px 5px}.choose .man :is(b,span){line-height:18px}
+  .foot{margin-bottom:18px}
+
+  }
+}
+@media (min-width:1600px) and (min-height:900px){
+  #v-next-up{--col:368px;--many:400px;--do:348px;--page:620px;--gap:48px;--open-r:48px;.sheet{--lead:32px}.sheet .words{padding-block:26px 28px}}
+}
+
+/* what the Capitol moved: said under the hearing it is now */
+
+/* it can be begun by somebody else too */
+.nx-whom{font-size:var(--t2);line-height:1.3;margin-top:2px}.nx-shared{margin-top:var(--s2);line-height:24px}
+/* A bill's state under its name in the list of those at the Capitol, and what the bill does above testimony still to write (R-440). The facts below do not say it twice. */
+
+.nx-about p{margin-top:var(--s2);font-size:var(--t2);line-height:1.35;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+.nx-about button{display:block;min-height:32px;text-decoration:underline;font-size:var(--t2)}
+@media (min-width:1000px){.job.open:has(.nx-about p) .k-about{display:none}}      /* on the phone the line under the name is cut to two, so the facts keep all of it; it goes when the buttons need its place, the talking points stay */
+
+/* On a laptop the head is a fixed height and what stands under it was printed over these lines, the link with it: here the head takes the room it needs, the link beside the words to keep that small. */
+@media (min-width:1000px){
+  #v-next-up .open:has(.nx-about)>.in{grid-template-rows:minmax(var(--head),max-content) minmax(0,1fr)}
+  #v-next-up .open:has(.nx-about) .head{height:auto;padding-bottom:var(--s3)}
+  #v-next-up .open:has(.nx-about) .doing{padding-top:0}
+  .nx-about{display:flex;align-items:center;gap:var(--s4);margin-top:var(--s2)}.nx-about p{margin-top:0;min-width:0}.nx-about button{flex:none}
+}
+/* back from Gmail */
+.k-sent .soft a{font-weight:650;line-height:28px;border-radius:var(--s1)}.k-sent .soft a:hover{text-decoration:underline;text-underline-offset:5px;text-decoration-thickness:2px}
+.nx-copy{width:100%}.nx-copy i{flex:none;display:inline-flex;align-items:center;gap:var(--s1)}
+.nx-told{box-shadow:none!important;padding-left:0}
+#v-next-up .nx-to{display:flex;align-items:center;gap:var(--s2);margin-bottom:var(--s3);font-size:var(--t3);font-weight:650}
+#v-next-up .nx-to .p-select{width:auto;min-width:11rem}
+#v-next-up .nx-words p{padding:var(--s3) var(--s4);margin-bottom:var(--s3);background:var(--white);color:var(--ink);border-radius:var(--r3);font-size:var(--t2);line-height:1.4}
+.choose .stand button{height:44px}
+/* handed on, not filed yet: no letter to read here, only who, how long, and one thing to do */
+#v-next-up .nx-ended .nx-out>.in{display:grid;height:100%;grid-template-columns:minmax(0,440px)}
+/* Asked, no answer yet: the words are longer, so they get the whole width, on one line; the rest keeps its place. */
+#v-next-up .nx-ended .nx-out.sea>.in{grid-template-columns:minmax(0,1fr)}#v-next-up .nx-ended .nx-out.sea h1{white-space:nowrap}#v-next-up .nx-out.sea .doing{max-width:440px}
+/* a laptop at 125% or 150%: the margin is narrow, so its lines wrap, and a waiting row puts its time under its name instead of beside it */
+@media (min-width:1000px) and (max-width:1199px){#v-next-up{
+  & .foot button{white-space:normal;line-height:19px;font-size:15px;padding:6px 0;text-align:left}& .foot br{display:none}
+
+}}
+/* phone: whose time runs out now, beside the count */
+
+/* The new to-do list (R-439): what waits under Later, the others on a line, and why there is no testimony this time. */
+
+.nx-mates{display:flex;flex-wrap:wrap;align-items:center;gap:0 var(--s3);margin-top:var(--s2);font-size:15px;line-height:22px;position:relative}
+.nx-mates button{min-height:44px;font-weight:700;text-decoration:underline;text-underline-offset:5px;text-decoration-thickness:2px}
+.nx-none input{display:block;width:100%;min-height:48px;margin:var(--s2) 0 var(--s3);padding:0 var(--s3);font:inherit;font-size:16px;border:2px solid var(--ink);border-radius:var(--s2);background:#fff;color:var(--ink)}
+
+#v-next-up .foot button{white-space:normal;text-align:left;text-wrap:balance}
+@media (max-width:999px){#v-next-up .foot br{display:none}}
+
+/* the line under the testimony: when it was read, and the two ways on. On a narrow screen the ways go under the time, not beside a word a line */
+.k-asof{flex-wrap:wrap}.k-asof>span{flex:1 0 auto;max-width:100%}
+/* what waits for approval names two times on its one line (R-451): the field is as tall as its words */
+
+/* ---------- Next Up 2 (R-451, SHAPE.md): the first page. One job from the left edge, two more beside it, one line to the rest. No left margin. ---------- */
+#v-next-up.nx2{--card:352px;--do:348px;--page:400px;--head:auto;--open-t:48px;--open-l:var(--edge);--open-r:48px;--open-b:36px;grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr);padding:0 var(--edge) 48px 0}
+#v-next-up.nx2 .nx-top,#v-next-up.nx2 .nx-low{display:none}
+#v-next-up.nx2 .nx-awaynotes{padding:0 0 var(--s3) var(--edge)}
+#v-next-up.nx2 .stage{grid-row:2;grid-template-columns:minmax(0,1fr) var(--card);column-gap:0}
+#v-next-up.nx2 .open>.in,#v-next-up.nx2 .nx-ended .nx-out>.in{height:100%;grid-template-columns:minmax(300px,1fr) minmax(300px,var(--page));grid-template-rows:auto minmax(0,1fr);column-gap:48px}
+#v-next-up.nx2 .open:not(:has(.sheet))>.in{grid-template-columns:minmax(0,1fr)}
+#v-next-up.nx2 .open .head{height:auto;padding-bottom:34px}#v-next-up.nx2 .open h1{font-size:var(--t6);line-height:1}
+#v-next-up.nx2 .open .head .name{font-size:25px;line-height:32px;margin-top:var(--s2)}
+#v-next-up.nx2 .open .doing{padding-top:0;max-width:var(--do)}#v-next-up.nx2 .nx-ended .doing{max-width:440px}
+#v-next-up.nx2 .open .say b{font-size:34px;line-height:1.1}#v-next-up.nx2 .open .say .nx-note{display:block;font-size:19px;line-height:1.35;margin-top:var(--s2)}
+#v-next-up.nx2 .open:is(.nx-choosing,.nx-tight) .say b{font-size:var(--t4)}#v-next-up.nx2 .open:is(.nx-choosing,.nx-tight) .say .nx-note{font-size:var(--t2);margin-top:var(--s1)}
+#v-next-up.nx2 .open.nx-tighter .say .nx-note+.nx-note{display:none}#v-next-up.nx2 .open.nx-tighter .say .nx-note:first-of-type{display:block}
+#v-next-up.nx2 .acts{gap:10px}#v-next-up.nx2 .soft{gap:0 var(--s5);margin-top:var(--s3)}
+.nx-else{display:inline-flex;align-items:center;gap:6px;min-height:40px;font-size:var(--t2);font-weight:650;white-space:nowrap;border-radius:var(--s1)}.nx-else:hover{text-decoration:underline;text-underline-offset:5px;text-decoration-thickness:2px}
+.nx-run{margin-top:var(--s2);font-size:var(--t2);font-weight:700}
+#v-next-up.nx2 .nx-mates{font-size:var(--t2);margin-top:var(--s1)}#v-next-up.nx2 .words.nx-fades{cursor:pointer}
+#v-next-up.nx2 .nx-shared{font-size:var(--t2);line-height:1.35;margin-top:var(--s1)}
+/* the paper: the request, the first lines, the hearing */
+#v-next-up.nx2 .sheet{--lead:22px;--read:17px}#v-next-up.nx2 .sheet .words{padding:18px var(--lead) 20px}#v-next-up.nx2 .sheet .words>.comment{margin:0 0 var(--s4) calc(-1*var(--lead));padding-left:var(--lead)}
+#v-next-up.nx2 .words.nx-fades{overflow:hidden;padding-bottom:6px;mask-image:linear-gradient(#000 calc(100% - 46px),rgb(0 0 0 / .3))}
+#v-next-up.nx2 .nx-read,#v-next-up.nx2 .nx-points{display:flex;flex:none;align-items:center;justify-content:space-between;gap:10px;width:100%;min-height:48px;padding:0 var(--s4) 0 var(--lead);text-align:left;font-size:var(--t2);font-weight:650;color:var(--ink);background:var(--white);border-top:1px solid var(--line)}
+#v-next-up.nx2 :is(.nx-read,.nx-points):hover{background:var(--field)}#v-next-up.nx2 :is(.nx-read,.nx-points):focus-visible{outline-offset:-4px}
+.nx-newer{flex:none;padding:12px 22px;background:var(--field);color:var(--ink);font-size:var(--t2);line-height:1.35;font-weight:600}
+.nx-hearing{flex:none;display:flex;align-items:center;gap:var(--s3);min-height:64px;padding:10px 14px 10px var(--lead);background:var(--shore);color:var(--sea);line-height:1.3}
+.nx-hearing>p{flex:1;min-width:0}.nx-hearing>p>*{display:block}.nx-hearing .btn{flex:none}
+/* beside it */
+#v-next-up.nx2 .nx-side{padding:0;overflow:hidden auto;scrollbar-width:none}
+.nx-card{position:relative;margin-left:32px;padding:20px 0;border-bottom:1px solid var(--line);line-height:1.35}
+.nx-card .nx-at{font-size:24px;line-height:1.15;font-weight:700;letter-spacing:-.01em}.nx-card h2{font-size:20px;line-height:1.2;font-weight:700;margin-top:10px}.nx-card h2 button{font-weight:inherit;text-align:left}.nx-card .nx-of{color:var(--quiet);margin-top:2px;text-wrap:pretty}
+.nx-card .cover::after{content:"";position:absolute;inset:0}.nx-card:hover h2 button{text-decoration:underline;text-underline-offset:4px;text-decoration-thickness:2px}.nx-card:has(.cover:focus-visible){outline:3px solid var(--ink);outline-offset:-3px;border-radius:var(--s2)}.nx-card .cover:focus-visible{outline:none}
+.nx-card.hot{margin-left:0;padding:24px 24px 24px 32px;background:var(--today);border:0;border-radius:0 0 36px 0}.nx-card.hot .nx-of{color:var(--ink)}
+.nx-all{display:flex;align-items:center;gap:var(--s2);min-height:44px;margin:var(--s3) 0 var(--s4) 32px;font-weight:700;border-radius:var(--s1)}.nx-all:hover{text-decoration:underline;text-underline-offset:5px;text-decoration-thickness:2px}
+/* today's hearing you go to, and on the laptop what takes work away from you: under All with you, in quiet type */
+.nx-goes{display:block;min-height:44px;margin:calc(-1*var(--s3)) 0 var(--s3) 32px;padding:10px 0;text-align:left;font-size:var(--t1);line-height:22px;color:var(--quiet);border-radius:var(--s1)}.nx-goes:hover{color:var(--ink)}.nx-side .nx-since{margin-left:32px}
+.nx-yellow{display:flex;align-items:center;min-height:56px;margin:auto 0 0 32px;padding:8px 24px 8px 18px;background:var(--mate);border-radius:0 28px 28px 0;line-height:1.3}.nx-yellow:hover{background:color-mix(in oklab,var(--mate) 82%,#fff)}
+/* nothing due */
+#v-next-up.nx2 .nx-ended .open[data-k=all]>.in{display:block;padding:56px 48px 36px var(--edge);position:relative}#v-next-up.nx2 .nx-rest{max-width:34ch;font-size:23px;margin-top:var(--s3)}#v-next-up.nx2 .nx-try{margin-top:var(--s5)}#v-next-up.nx2 .nx-try .btn{min-width:340px}
+#v-next-up.nx2 .dawn svg{width:min(56cqw,62cqh);bottom:calc(min(56cqw,62cqh)*-.34)}
+.nx-letter{max-width:640px;margin-top:56px;padding:22px 24px 24px 0;background:var(--white);color:var(--ink);border-radius:var(--r3)}.nx-letter .comment{margin:0;padding:14px 24px;font-size:var(--t2)}.nx-letter>p+p{padding-left:24px;margin-top:var(--s3);color:var(--quiet)}.nx-letter .nx-letter-do{display:flex;align-items:center;gap:var(--s4);color:var(--ink)}
+@media (max-width:1360px),(max-height:840px){
+  #v-next-up.nx2{--card:300px;--do:300px;--page:380px;--open-t:34px;--open-r:32px;--open-b:24px;padding-bottom:24px}#v-next-up.nx2 .open>.in{column-gap:32px;grid-template-columns:minmax(270px,1fr) minmax(280px,var(--page))}
+  #v-next-up.nx2 .open h1{font-size:46px}#v-next-up.nx2 .open .head{padding-bottom:22px}#v-next-up.nx2 .open .head .name{font-size:21px;line-height:27px}#v-next-up.nx2 .open .say b{font-size:27px}#v-next-up.nx2 .open .say .nx-note{font-size:17px}
+  .nx-card{margin-left:22px;padding:16px 0}.nx-card .nx-at{font-size:21px}.nx-card h2{font-size:18px;margin-top:6px}.nx-card.hot{padding:18px 18px 18px 22px}.nx-all,.nx-goes,.nx-side .nx-since{margin-left:22px}.nx-yellow{margin-left:22px;padding-left:14px}.nx-letter{margin-top:28px}
+}
+@media (min-width:1000px) and (max-width:1150px){#v-next-up.nx2{--card:250px;--open-r:24px}#v-next-up.nx2 .open>.in{column-gap:22px;grid-template-columns:minmax(250px,1fr) minmax(270px,340px)}#v-next-up.nx2 .open .btn{font-size:17px;padding:0 12px 0 14px}.nx-hearing{padding-inline:16px 10px;gap:8px}}
+@media (max-width:999px){
+  #v-next-up.nx2{padding:0 0 28px}#v-next-up.nx2 .nx-top,#v-next-up.nx2 .nx-low{display:block;flex:none}#v-next-up.nx2 .nx-top{order:0}#v-next-up.nx2 .stage{order:1}#v-next-up.nx2 .nx-low{order:3}#v-next-up.nx2 .nx-awaynotes{order:2;padding:0 16px}
+  #v-next-up.nx2:has(>.stage.nx-ended)>.stage{display:block}
+  .nx-pill{display:inline-flex;align-items:center;gap:var(--s4);min-height:44px;margin:0 0 10px;padding:0 14px 0 16px;background:var(--today);border-radius:0 22px 22px 0;font-size:var(--t2)}
+  #v-next-up.nx2 .nx-one{padding-right:8px}#v-next-up.nx2 .open>.in,#v-next-up.nx2 .nx-ended .open>.in,#v-next-up.nx2 .nx-ended .nx-out>.in{display:block;height:auto;padding:36px 16px 24px}#v-next-up.nx2 .open .head{padding:0}#v-next-up.nx2 .open h1{font-size:50px;line-height:1.02;letter-spacing:-.03em;margin-top:-.08em}
+  #v-next-up.nx2 .open .head .name{font-size:21px;line-height:26px;margin-top:12px}#v-next-up.nx2 .open .doing{max-width:none}#v-next-up.nx2 .open .time{gap:16px;margin-top:30px;align-items:center}#v-next-up.nx2 .open .say b{font-size:24px}#v-next-up.nx2 .open .say .nx-note{font-size:17px;margin-top:4px;line-height:1.3}
+  .nx-strip{display:block;width:calc(100% + 0px);margin:26px 0 0 -16px;padding:14px 16px;min-height:52px;text-align:left;background:var(--mate);color:var(--ink);border-radius:0 24px 24px 0;font-size:var(--t2);line-height:1.35}
+  #v-next-up.nx2 .nx-asked{margin:18px 0 0 -16px;padding:14px 16px;border-radius:0 24px 24px 0;font-size:var(--t2)}
+  #v-next-up.nx2 .open .acts{margin-top:28px;gap:10px}#v-next-up.nx2 .soft{margin-top:8px}.nx-else{min-height:44px}#v-next-up.nx2 .sheet{margin-top:30px;--lead:18px}
+  #v-next-up.nx2 .nx-side{margin:0;overflow:visible;padding:0 16px}.nx-card,.nx-card.hot,.nx-all,.nx-goes,.nx-yellow{margin-left:0}.nx-card.hot{margin-left:-16px;padding-left:16px;margin-top:10px;border-radius:0 28px 28px 0}.nx-yellow{margin:0 16px 0 0;padding-left:16px}.nx-low .nx-mail{margin:12px 0 0!important;padding:0 16px!important}.nx-low .nx-since{padding:0 16px}
+  #v-next-up.nx2 .nx-ended .open[data-k=all]{height:auto;min-height:0}#v-next-up.nx2 .nx-ended .open[data-k=all]>.in{padding:32px 16px 28px}#v-next-up.nx2 .nx-ended .open.nx-quiet[data-k=all]>.in{padding-bottom:calc(46vw + 24px)}#v-next-up.nx2 .dawn svg{width:92vw;bottom:-46vw}#v-next-up.nx2 .nx-rest{font-size:20px}#v-next-up.nx2 .nx-try .btn{min-width:0;width:calc(100vw - 48px)}
+  .nx-letter{margin-top:26px;padding-right:16px}.nx-letter .comment{padding-left:16px}.nx-letter>p+p{padding-left:16px}
+}
+@media (max-width:380px),(max-width:999px) and (max-height:760px){#v-next-up.nx2 .open h1{font-size:38px}#v-next-up.nx2 .open>.in{padding-top:24px}#v-next-up.nx2 .open .time{margin-top:16px}#v-next-up.nx2 .open .acts{margin-top:16px}#v-next-up.nx2 .nx-asked{margin-top:14px;padding-block:10px}}
+@media (max-width:999px) and (max-height:620px){#v-next-up.nx2 .open h1{font-size:32px}#v-next-up.nx2 .open>.in{padding-top:18px}#v-next-up.nx2 .open .head .name{margin-top:8px;font-size:18px;line-height:23px}#v-next-up.nx2 .open .time .pic{height:52px;margin:0}#v-next-up.nx2 .open .time{margin-top:12px}#v-next-up.nx2 .open .acts{margin-top:12px}#v-next-up.nx2 .open .say b{font-size:20px}}
+
+/* All with you */
+.wy section+section{margin-top:var(--s5)}.wy-h{font-size:18px;font-weight:700;line-height:24px;padding-bottom:var(--s2);border-bottom:1px solid var(--line)}.wy-list{list-style:none;padding:0}.wy-list li{display:flex;align-items:center;gap:var(--s3);border-bottom:1px solid var(--line)}.wy section .wy-list li:last-child{border-bottom:0}
+.wy-row{flex:1;min-width:0;display:grid;grid-template-columns:104px minmax(0,1fr);gap:0 var(--s4);padding:12px 0;line-height:1.35;border-radius:var(--s1)}.wy-t{font-weight:700;white-space:nowrap}.wy-b>b{font-size:19px;font-weight:700}.wy-b>span{display:block;color:var(--quiet);text-wrap:pretty}.wy-row:hover .wy-b>b{text-decoration:underline;text-underline-offset:4px;text-decoration-thickness:2px}
+.wy-list li:has(+.wy-sub){border-bottom:0}.wy-sub .wy-row{padding:0 0 12px}.wy-list li:has(+.wy-sub) .wy-row{padding-bottom:6px}.wy-sub .wy-b>span{text-decoration-color:currentColor}.wy-sub .wy-row:hover .wy-b>span{text-decoration:underline;text-underline-offset:4px}
+.wy-hot{font-style:normal;font-weight:700;padding:2px 12px 3px 8px;margin-left:4px;background:var(--today);border-radius:0 14px 14px 0;white-space:nowrap}
+.wy-undo{flex:none;min-height:44px;padding:0 4px;font-weight:700;text-decoration:underline;text-underline-offset:5px;text-decoration-thickness:2px}.wy-note{color:var(--quiet);padding:var(--s2) 0}
+.wy-foot{margin-top:var(--s6)}.wy-fold{border-top:1px solid var(--line)}.wy-more{display:flex;align-items:center;justify-content:space-between;gap:var(--s3);width:100%;min-height:52px;font-size:var(--t2);font-weight:700}.wy-more:hover{text-decoration:underline;text-underline-offset:5px;text-decoration-thickness:2px}.wy-more[aria-expanded=true] svg{transform:rotate(180deg)}
+.wy-mate{display:flex;align-items:center;gap:var(--s4);font-size:var(--t3);line-height:1.35}.wy-mate .pic{flex:none;height:84px}.wy-mate .pic svg{height:100%;width:auto}.wy-mate b{font-size:var(--t4)}.wy-mate .pic svg circle{fill:var(--field)}.wy-do{display:flex;flex-wrap:wrap;align-items:center;gap:var(--s3);margin:var(--s5) 0}.wy-do>.p-line{flex-basis:100%}.wy-do>*{margin:0}
+@media (max-width:999px){.wy-row{grid-template-columns:82px minmax(0,1fr);gap:0 12px;padding:14px 0}.wy-t{font-size:16px}.wy-b>b{font-size:17px}}
+/* filing */
+.fl-steps{list-style:none;padding:0;counter-reset:fl}.fl-steps>li{counter-increment:fl;position:relative;padding:0 0 var(--s5) 48px}.fl-steps>li::before{content:counter(fl);position:absolute;left:0;top:-3px;width:32px;height:32px;display:grid;place-items:center;background:var(--field);border-radius:0 16px 16px 0;font-weight:700}.fl-steps h2{font-size:20px;line-height:26px;margin-bottom:var(--s3)}.fl-steps p{line-height:1.4;margin-bottom:var(--s3)}
+.fl-steps .btn.main{width:100%;max-width:348px}.fl-two{display:flex;flex-wrap:wrap;align-items:center;gap:var(--s4)}.fl{border-top:1px solid var(--line)}.fl-row{display:grid;grid-template-columns:148px minmax(0,1fr) auto;gap:4px var(--s3);align-items:center;padding:8px 0;border-bottom:1px solid var(--line);min-height:56px}.fl-row dt{color:var(--quiet)}.fl-row dd{margin:0;overflow-wrap:anywhere;line-height:1.35}.fl-row dd span{display:block}
+.fl-link{display:grid;gap:var(--s2);margin-bottom:var(--s3);font-weight:600}.fl-link input{width:100%;min-height:52px;border:0;border-radius:var(--r3);background:var(--field);padding:12px var(--s4);font:inherit;box-shadow:inset 0 0 0 1px var(--line)}.fl-link input[aria-invalid]{box-shadow:inset 0 0 0 2px var(--now)}
+@media (max-width:999px){.fl-steps>li{padding-left:0}.fl-steps>li::before{position:static;float:left;margin-right:12px}.fl-steps h2{line-height:32px}.fl-row{grid-template-columns:minmax(0,1fr) auto}.fl-row dt{grid-column:1/-1}}
+@media (max-width:999px) and (min-height:761px){#v-next-up.nx2 .open .time .pic{height:var(--pic);width:auto;flex:none}#v-next-up.nx2 .open .time .pic svg{height:100%;width:auto}#v-next-up.nx2 .dawn svg{bottom:-4vw}}
+#v-next-up.nx2 .nx-x .reach span{overflow-wrap:anywhere;min-width:0;white-space:normal}#v-next-up.nx2 .nx-x .sheet{align-self:start;height:auto;max-height:100%;overflow:auto}
+.fl-row .btn i{display:inline-flex;align-items:center;gap:4px;font-style:normal}.fl-row .btn.did{padding-inline:8px}
+#v-next-up.nx2 .nx-x .reach{padding-bottom:var(--s4)}

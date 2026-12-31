@@ -1,0 +1,32 @@
+/* What is left of the old page of Bills (R-451): Ahead's fields. Bills and Testimony are lists: list.css and filter.css. */
+/* Ahead's fields */
+#v-ahead{
+
+/* a day the bills under it have in common: air above it, and no line between it and its bills, so it is not taken for a bill */
+
+/* where the rows carry a mark, everything steps in by the same amount */
+
+}
+
+/* ---------- the phone ---------- */
+
+/* A bill we only watch keeps its quiet tab and stays a white row, so that it is not taken for the chosen answer. */
+
+/* The answers of the search on a phone: under its box, down to the bar of places. */
+.find .find-x{display:none}
+@media (max-width:999px){
+header .find.open{z-index:40;background:var(--white)}
+header .find.open .find-x{place-items:center;width:44px;height:44px;border-radius:50%}
+header .find.open #find-list{position:fixed;inset:var(--top) 0 var(--foot);width:auto;max-height:none;border-radius:0;box-shadow:none;background:var(--white);border-top:1px solid var(--line);padding:8px 8px 24px 0;margin:0}
+
+}
+
+/* New bills to sort: the small words under "Monitor it", and the way to read all of a long description. */
+.p-three small{display:block;font-size:var(--t1);font-weight:500;line-height:1.3}
+.p-three .p-monitor>span{display:grid;justify-items:start;text-align:left}
+.p-full{display:inline-flex;align-items:center;min-height:44px;font-weight:650;text-decoration:underline;text-underline-offset:4px}
+/* low enough that the three answers and "Decide later" stand on a laptop without scrolling */
+@media (min-width:1000px){#leaf:has(.p-three){--three:clamp(56px,8.4vh,110px)}}
+/* opened in full, the whole panel scrolls: the words first, then the three answers, never one over the other */
+#leaf:has(.p-full[aria-expanded=true]):has(.p-three){display:block;overflow-y:auto}
+#leaf:has(.p-three) .leaf-head{padding-bottom:26px}

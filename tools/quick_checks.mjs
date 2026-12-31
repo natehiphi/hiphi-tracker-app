@@ -22,9 +22,10 @@ function syntax() {
 }
 
 // Tests runs on eight machines at once (R-345): each browser step names the one shard that runs it. A step that names none
-// would run on all eight, or with a typo on none; this names the shard with the fewest steps for it.
-function shards() {
-  const yml = fs.readFileSync(root + '.github/workflows/tests.yml', 'utf8');
+// would run on all eight, or with a typo on none; this names the shard with the fewest steps for it. Next Up 2's own run
+// (tests-nextup2.yml, R-451) is held to the same.
+function shards(file) {
+  const yml = fs.readFileSync(root + '.github/workflows/' + file, 'utf8');
   const n = ((yml.match(/shard: \[([\d, ]+)\]/) || [, '1'])[1]).split(',').length;
   const steps = yml.split(/^      - /m).filter(b => /^\s+run: (python3 tests\/|node (tests|tools)\/)/m.test(b) && !/quick_checks\.mjs/.test(b));
   const count = Array(n + 1).fill(0), bad = [];
@@ -38,10 +39,11 @@ function shards() {
 
 // The public page's own eight checks went with its tests on 27 Dec 2026 (R-449: the tracker has no public page); their files are in tests/ and tools/.
 const CHECKS = [
-  ['Every browser step in Tests names its machine (R-345)', shards],
+  ['Every browser step in Tests names its machine (R-345)', () => shards('tests.yml')],
+  ['Every browser step in Tests of Next Up 2 names its machine (R-451)', () => shards('tests-nextup2.yml')],
   ['Syntax of every JS file (module-aware)', syntax],
   ['The two staff apps make the same data calls', 'staff/tools/parity.mjs'],
-  ['Next Up asks for every file of its first screen at once (R-438)', 'tests/nextup_first_load_test.mjs'],
+  ['Next Up and Next Up 2 ask for every file of their first screen at once (R-438)', 'tests/nextup_first_load_test.mjs'],
   ['HIPHI\'s words ("e-cigarettes", never "vapes", R-158)', 'tests/words_test.mjs'],
 ];
 
