@@ -26,7 +26,7 @@ ul,ol{list-style:none;padding:0;margin:0}
 .is-folders{display:flex;flex-wrap:wrap;gap:var(--s2);margin-top:var(--s4)}.is-folders .btn,.is-list .btn{gap:6px}
 /* who decides next */
 .is-bench{padding:10px 0;border-top:1px solid var(--line);line-height:1.4}.is-bench>ul{margin:var(--s2) 0 0 var(--s4)}.is-still+.is-none{padding-top:10px;border-top:1px solid var(--line)}.is-bench li,.is-tl li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:var(--s4);padding:10px 0;border-top:1px solid var(--line);line-height:1.35}.is-bench li:last-child{border-bottom:1px solid var(--line)}.is-bench ul+.is-none{margin-top:var(--s2)}
-.is-floor{margin-top:var(--s3)}.is-bench li b{text-align:right;font-weight:650}
+.is-floor{margin-top:var(--s3)}.is-bench li .p-go{display:inline-flex;align-items:center;min-height:32px;margin-block:-6px}.is-bench li b{text-align:right;font-weight:650}
 .is-said>p,.is-partners>p{margin:var(--s2) 0 var(--s3)}.is-said .p-notes{display:grid;gap:var(--s2);margin-top:var(--s3)}.is-said .p-notes li{margin-left:0;padding-left:var(--s4);font-size:var(--t2)}
 /* goal and history */
 .is-goal>p:has(.btn){display:flex;flex-wrap:wrap;gap:var(--s2) var(--s4);align-items:center}.is-big{font-size:var(--t3);line-height:1.4;max-width:34em;text-wrap:pretty}.is-goal>p+p,.is-goal>.u-form+p,.is-goal>form+p,.is-said>form+p{margin-top:var(--s3)}.is-plain li{padding:4px 0}
@@ -68,7 +68,7 @@ ul,ol{list-style:none;padding:0;margin:0}
 .is-edit textarea{font-size:16px}.is-edit .btn{height:44px}
 .is-edit>div{flex-wrap:wrap}.is-left:not(:empty){flex:1 0 100%}
 .ln-in p .is-link,.is-tl .p-go,.is-bench .p-go,.is-plain .is-link{display:inline;padding-block:12px;margin-block:-12px}
-.is-bench li{gap:var(--s3)}.is-tl li{grid-template-columns:84px minmax(0,1fr);gap:var(--s3)}
+.is-bench li{gap:var(--s3)}.is-bench li .p-go{min-height:44px;margin-block:-11px;padding-block:0}.is-tl li{grid-template-columns:84px minmax(0,1fr);gap:var(--s3)}
 }}
 
 /* the panels about an issue */
