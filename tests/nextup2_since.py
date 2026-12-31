@@ -10,7 +10,7 @@ def ok(c, what, more=''):
 READY = "document.documentElement.dataset.ready === '1'"
 # On a slow machine the new bills to sort arrive after the page is up and push the lines beside the work to another place; for 1.2 seconds a press on a button that
 # has just come there is refused, on purpose. A person looks first: so does this, or the panel never opens and the test waits for it (three GitHub runs in six, R-440).
-STILL = "() => { const r = [...document.querySelectorAll('#v-next-up .nx-since, #v-next-up .foot, #v-next-up .foot button, #v-next-up .sn button')].map(e => { const b = e.getBoundingClientRect(); return [Math.round(b.left), Math.round(b.top)]; }).join(), w = window.__still ||= { r: null, t: 0 }; if (r !== w.r) { w.r = r; w.t = performance.now(); } return performance.now() - w.t > 1500; }"
+STILL = "() => { const r = [...document.querySelectorAll('#v-next-up .nx-since, #v-next-up .nx-all, #v-next-up .sn button')].map(e => { const b = e.getBoundingClientRect(); return [Math.round(b.left), Math.round(b.top)]; }).join(), w = window.__still ||= { r: null, t: 0 }; if (r !== w.r) { w.r = r; w.t = performance.now(); } return performance.now() - w.t > 1500; }"
 
 def page(br, who, size, errs, url=None):
     w, h = size; c = br.new_context(viewport={'width': w, 'height': h}, has_touch=w < 1000, is_mobile=w < 1000); pg = c.new_page()
@@ -19,7 +19,7 @@ def page(br, who, size, errs, url=None):
 
 with sync_playwright() as p:
     br = p.chromium.launch(); errs = []
-    for size in ((1440, 900), (1280, 860), (375, 812), (390, 844)):
+    for size in ((375, 812), (390, 844)):      # on a laptop these lines stand on Big Picture (R-451)
         phone = size[0] < 1000
         for who in ('KV', 'KR', 'SY'):
             pg = page(br, who, size, errs); tag = f'{who} {size[0]}'
@@ -55,7 +55,7 @@ with sync_playwright() as p:
                 ok(pg.locator('.sn.sn-read').count() == 1, f'{tag}: once opened the line goes quiet, and stays')
             pg.context.close()
     # a hearing that was on the calendar at the last visit and is called off now
-    pg = page(br, 'KV', (1440, 900), errs)
+    pg = page(br, 'KV', (390, 844), errs)
     mark = pg.evaluate("""(()=>{const M=window.__nextup.M, h=M.hearings().find(h=>h.bills.some(n=>M.yoursBill(M.bill(n)))), v=JSON.parse(sessionStorage.getItem('nu2:since:'+M.meId()));
       ok = 0; v.base=[`${h.bills.find(n=>M.yoursBill(M.bill(n)))}|${h.code}|${h.rows[0].scheduled_at}`]; sessionStorage.setItem('nu2:since:'+M.meId(), JSON.stringify(v));
       h.cancelled = true; M.state(); window.__nextup.APP.draw(); return h.id})()""")
@@ -63,17 +63,17 @@ with sync_playwright() as p:
     ok('Hearing called off' in s, 'a hearing that was there at the last visit and is called off is said first', s)
     pg.context.close()
     # a hearing of today called off stands before a bill of ours that stopped: somebody may be about to drive there (R-440)
-    pg = page(br, 'KV', (1440, 900), errs)
+    pg = page(br, 'KV', (390, 844), errs)
     got = pg.evaluate("""(()=>{const M=window.__nextup.M, mine=b=>b && M.yoursBill(b) && b.position != null && b.position !== 'm', h=M.hearings().find(h=>M.dayOf(h.at) < 2 && h.bills.some(n=>mine(M.bill(n)))), k='nu2:since:'+M.meId(), x=JSON.parse(sessionStorage.getItem(k)); h.bills.forEach(n=>{ for (const m of [x.work, x.now]) Object.keys(m||{}).filter(q=>q.startsWith(n+'|')).forEach(q=>delete m[q]); }); sessionStorage.setItem(k, JSON.stringify(x)); M.state().jobs.filter(j=>h.bills.includes(j.bill)).forEach(j=>{ j.ids = []; }); const b=M.bills().find(b=>mine(b) && !h.bills.includes(b.number));
       const v=JSON.parse(sessionStorage.getItem('nu2:since:'+M.meId())); v.base=[`${h.code}|${h.rows[0].scheduled_at}`]; sessionStorage.setItem('nu2:since:'+M.meId(), JSON.stringify(v));
       h.cancelled = true; Object.defineProperties(b, {stage: {value: 'stopped'}, over: {value: M.now() - 24}, why: {value: 'No hearing'}}); window.__nextup.APP.draw(); return b.number})()""")
-    pg.wait_for_timeout(900); heads = pg.locator('.nx-since .sn-line b').all_inner_texts(); one = pg.locator('.sn-one span').first.text_content()
+    pg.wait_for_timeout(900); heads = pg.locator('.nx-since .sn-line b').all_text_contents(); one = pg.locator('.sn-one span').first.text_content()
     pg.evaluate("window.__nextup.APP.verbs.sinceall()"); pg.wait_for_timeout(700); told = pg.locator('#leaf .sn-row b').all_inner_texts()
     ok('Stopped' in told and heads[0] == 'Hearing called off' and one.startswith('Hearing called off'), 'today\'s hearing called off is told before the bill that stopped', (got, heads, one, told))
     pg.context.close()
     # a hearing you only go to, on a bill that is not yours: called off, or moved to a new row that does not carry your "I'm going", it is still told you (R-440)
     for how in ('Hearing called off', 'Hearing moved'):
-        pg = page(br, 'SY', (1440, 900), errs)
+        pg = page(br, 'SY', (390, 844), errs)
         hid = pg.evaluate("(()=>{const M=window.__nextup.M, h=M.hearings().find(h=>M.dayOf(h.at) < 2 && !M.goingTo(h).includes(M.meId()) && h.bills.every(n=>M.bill(n) && !M.yoursBill(M.bill(n)))); window.__nextup.APP.leaf('hearing', h.id); return h.id})()")
         pg.wait_for_timeout(600); pg.locator('#leaf [data-do=going]').click(); pg.wait_for_timeout(900); pg.keyboard.press('Escape'); pg.wait_for_timeout(600)
         # (the hearing's own full page is in the practice copy only: the confirmation stays on its own hearing's, not on another's)
@@ -91,7 +91,7 @@ with sync_playwright() as p:
         pg.context.close()
     # one bill taken off a hearing that still takes place: whoever leads it hears that, and somebody who only goes to the hearing is told nothing (R-440)
     for who, want in (('SY', []), ('KV', ['Taken off a hearing'])):
-        pg = page(br, who, (1440, 900), errs)
+        pg = page(br, who, (390, 844), errs)
         hid = pg.evaluate("""(()=>{const M=window.__nextup.M, yours=n=>M.yoursBill(M.bill(n)), fit=h=>h.bills.length > 1 && h.bills.every(n=>M.bill(n)) && !M.goingTo(h).includes(M.meId());
           const h = M.hearings().find(h=>fit(h) && (M.meId() === M.idOf('Kevin') ? yours(h.bills[0]) : !h.bills.some(yours))); return h ? h.id : null})()""")
         ok(hid, f'{who}: a practice hearing with two bills to try it on')

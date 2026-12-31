@@ -6,6 +6,8 @@ import { APP } from './app.js';
 import { goneSay } from './awayui.js';
 import { personOf } from './build.js';
 import { S as db, heldFor } from '../staff6/data.js';
+import * as U from './ui.js';
+import { thanks, followUps, suggGone, askRests, isMuted } from './asks.js';
 import './places.js';                                                                   // it sets K.place, which makes this panel a panel like the others
 
 const { esc, does, line } = K, WEEK = 7 * 24, SHOWN = 3, POINTS = 3;
@@ -18,10 +20,11 @@ const since = t => M.dayOf(t) >= -1 ? M.day(t) : `on ${M.date(t)}`;
 const atDay = t => M.dayOf(t) <= 1 ? M.day(t).replace(/^t/, 'T') : M.date(t);
 const row = (id, bill, ...more) => ({ id, head: bill, more });
 
-// ---------- the eight groups ----------
+// ---------- the groups ----------
 function chairs(led) {
   const mine = new Set(led.filter(b => b.position !== 'm').map(b => b.number));
-  return M.asks('all').filter(x => mine.has(x.bill.number)).map(x => {
+  const onList = new Set(followUps().map(x => x.bill));                                  // no answer for days, or a no: that is a line of its own on Next Up
+  return M.asks('all').filter(x => mine.has(x.bill.number) && !onList.has(x.bill.number) && !askRests(x.bill) && !isMuted(x.bill)).map(x => {
     const b = x.bill, n = b.number, j = M.jobsFor(n).find(M.asking), to = M.chairsTo(b).filter(Boolean);
     if (!to.length) return null;                                                          // no chair named yet: nobody to ask
     const who = esc(M.list(to.map(l => l.name))), what = x.vote ? 'vote' : 'hearing';
@@ -76,14 +79,20 @@ function noLead() {
   return inOrder(M.noLead().filter(b => alive(b) && (all || b.issues.some(helps)) && !onMyList(b))).map(b => { const h = M.hearingsOf(b.number)[0]; return row(b.number, K.named(b.number), h ? `Heard ${esc(atDay(h.at))}, ${esc(M.time(h.at))}` : 'No hearing set'); });
 }
 
+// The hearing we asked for is posted: a word of thanks. The mail opens with its address and its subject, and the words are the person's own.
+const mahalo = () => thanks().map(x => Object.assign(row(x.key, K.named(x.b.number), `To ${esc(M.list(x.chairs.map(l => l.name)))}. The hearing is ${esc(M.when(x.h.at))}`), { href: x.href, key: x.key }));
+// Done, or not this one: such a line stays away for good; put off, it is back in two weeks. The mark names what the line is about (this hearing, this bill), so the next one comes up again.
+const keyOf = (g, r) => r.key || `nu:${g}:${r.id}`;
+
 export function groups() {
   const led = M.bills().filter(b => alive(b) && M.isLead(b)), mine = new Set(led.filter(b => b.position !== 'm').map(b => b.number));
-  return [['chairs', 'Chairs to ask', chairs(led)], ['tell', 'Tell the team', tell()], ['side', 'Our side to choose', ourSide()], ['going', 'Who is going', going(mine)], ['members', 'Where members stand', members(mine)],
-    ['points', 'Talking points', points(led)], ['names', 'Short names', names(led)], ['nolead', 'Bills with no lead', noLead()]].map(([key, title, rows]) => ({ key, title, rows })).filter(g => g.rows.length);
+  return [['chairs', 'Chairs to ask', chairs(led)], ['tell', 'Tell the team', tell()], ['side', 'Our position to choose', ourSide()], ['going', 'Who is going', going(mine)], ['thanks', 'Thank the chair', mahalo()], ['members', 'Where members stand', members(mine)],
+    ['points', 'Talking points', points(led)], ['names', 'Short names', names(led)], ['nolead', 'Bills with no lead', noLead()]].map(([key, title, rows]) => ({ key, title, rows: rows.filter(r => !suggGone(keyOf(key, r))) })).filter(g => g.rows.length);
 }
 
 // ---------- the panel ----------
-const line1 = (g, r) => `<li><button type="button" class="p-one-said ot-row" ${does('other-open', g.key, r.id)}><span class="ot-what"><b>${r.head}</b>${r.more.map(x => `<span>${x}</span>`).join('')}</span>${line('next', 24)}</button></li>`;
+const away = (g, r) => { const k = keyOf(g.key, r), id = `ot:${k}`; return U.menu(id, 'Put away', () => [{ say: 'Done', now: '', press: ['sugg', k, 'done'] }, { say: 'Not this one', now: '', press: ['sugg', k, 'never'] }, { say: 'In two weeks', now: '', press: ['sugg', k, 'later'] }], { small: true }); };
+const line1 = (g, r) => { const said = `<span class="ot-what"><b>${r.head}</b>${r.more.map(x => `<span>${x}</span>`).join('')}</span>`; return `<li class="ot-li">${r.href ? `<a class="p-one-said ot-row" href="${esc(r.href)}" target="_blank" rel="noopener">${said}${line('out', 24)}<span class="sr">, opens your email</span></a>` : `<button type="button" class="p-one-said ot-row" ${does('other-open', g.key, r.id)}>${said}${line('next', 24)}</button>`}${away(g, r)}</li>`; };
 const group = g => { const key = 'other:' + g.key, all = K.open.has(key); return `<section class="ot-group" data-group="${g.key}"><h2 class="p-h">${g.title}</h2><ul class="p-said-list">${(all ? g.rows : g.rows.slice(0, SHOWN)).map(r => line1(g, r)).join('')}</ul>${g.rows.length > SHOWN ? `<button type="button" class="p-quiet" data-key="${key}" aria-expanded="${all}" ${does('unfold', key)}>${all ? 'Show fewer' : `Show all ${g.rows.length}`}</button>` : ''}</section>`; };
 K.place('other', () => { const l = groups(); return { title: 'Other possible action items', sub: l.some(g => g.rows.some(r => r.today)) ? 'Nobody has said they are going to a hearing today. The rest can wait.' : 'None of these has to be done today.', tone: 'none', after: K.fit(['t5b', 't5', 't4'], 2), html: l.length ? l.map(group).join('') : '<p class="p-none ot-none">Nothing else right now.</p>' }; });
 
