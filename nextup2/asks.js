@@ -34,7 +34,7 @@ APP.verbs['ask-later'] = id => { const l = linesOf(id), b = l[0].b, t = M.toT(ne
 APP.verbs['ask-mute'] = n => { const b = M.bill(n); APP.change(async () => { await DB.mute(b.raw.id, true); return { on: `mute:${b.raw.id}`, bill: n, say: `${n}: no more asks and alerts for you, until it has a hearing`, back: () => DB.mute(b.raw.id, false) }; }, { stay: true }); };
 
 // ---------- no answer, and after a no (issues-34) ----------
-const codeOf = (b, id) => b.at.find(c => String(M.committee(c)?.chairId) === String(id)) || b.at[0], who = l => M.list(l.map(x => x.name)), key = (b, what) => `nu:${what}:${b.raw.id}:${b.raw.current_committee || b.at[0]}`;
+const codeOf = (b, id) => b.at.find(c => String(M.committee(c)?.chairId) === String(id)) || b.at[0], who = l => M.list(l.map(x => { const r = (S.legislators || []).find(y => String(y.id) === String(x.id)), last = String(r?.sort_name || '').split(',')[0]; return last ? `${x.name.split(' ')[0]} ${last}` : x.name; })), key = (b, what) => `nu:${what}:${b.raw.id}:${b.raw.current_committee || b.at[0]}`;
 const twinAhead = b => (b.twins || []).map(x => x.bill && M.bill(typeof x.bill === 'string' ? x.bill : x.bill.number)).find(t => t && t.stage !== 'stopped' && M.hearingsOf(t.number).length);
 const quiet = (id, n, extra = '') => `<div class="soft"><button type="button" class="nx-else" ${does('sugg', id, 'later')}>Ask me in two weeks</button>${extra}</div>`;
 const worked = from => { let n = 0; for (let d = M.dayOf(from) + 1; d <= 0; d++) { const t = time.T(d, 12); if (time.weekday(t) % 6 && !time.holidayOf(time.ymd(t))) n++; } return n; };
@@ -48,7 +48,7 @@ export function followUps() {
     }
     const id = key(b, 'wait'), t = M.askDay(n), days = worked(b.ask.at); if (days < (t != null && M.dayOf(t) <= 2 ? 2 : 3) || suggGone(id)) return null;
     const left = chairs.filter(l => !M.told(M.wordOf(b, l.id))), to = mails(left);
-    return { id: `wait:${n}`, title: `No answer from ${who(left) || 'the chair'}`, bill: n, page: x.stops, big: `Asked ${M.dayOf(b.ask.at) < -13 ? `on ${M.date(b.ask.at)}` : M.date(b.ask.at)}`, say: stops, at: 'No answer yet', until: null,
+    return { id: `wait:${n}`, title: `No answer from ${who(left) || 'the chair'}`, bill: n, page: x.stops, big: `Asked ${M.dayOf(b.ask.at) < -13 ? `on ${M.date(b.ask.at)}` : M.date(b.ask.at)}`, say: stops, at: `Asked ${M.dayOf(b.ask.at) < -13 ? M.date(b.ask.at) : M.day(b.ask.at)}`, until: null,
       acts: `<div class="acts">${to.length ? link(again(b, left.filter(l => l.email), x.vote), to.length > 1 ? 'Email them again' : 'Email again') : ''}<button type="button" class="btn second" ${does('answer', n)}>Write down the answer</button></div>${quiet(id, n, `<button type="button" class="nx-else" ${does('ask-left', n)}>I left a message</button>`)}` };
   }).filter(Boolean);
 }

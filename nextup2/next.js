@@ -88,27 +88,29 @@ const hears = j => M.hearingsOf(j.bill).find(h => h.rows.some(x => x.id === j.h?
 const said = (big, note) => `<div class="say"><b>${keep(big)}</b>${note.map(x => `<span class="nx-note">${keep(x)}</span>`).join('')}</div>`;
 
 // ---------- the paper beside the job ----------
-const FIRST = 34, count = s => (String(s).match(/[^\s\u00a0]*[\p{L}\p{N}][^\s\u00a0]*/gu) || []).length;
+const FIRST = 34, WHOLE = 64, count = s => (String(s).match(/[^\s\u00a0]*[\p{L}\p{N}][^\s\u00a0]*/gu) || []).length;
 // The request stands whole on top, then the first lines, which fade; one press opens it all. A letter that is there to be approved is never cut.
-function firstLines(html, id) {
+function firstLines(html, id, most = FIRST, bare = false) {
   const t = document.createElement('template'); t.innerHTML = html; const w = $('.words', t.content); if (!w) return html;
   const ask = $('.comment', w), mark = $('.marked', w); if (ask) { w.prepend(ask); if (mark) ask.after(mark); $$('.to', w).forEach(e => e.remove()); }
+  if (bare) $('.band', t.content)?.remove();
+  if (count(w.textContent) - count(ask?.textContent || '') <= most) return t.innerHTML;      // short enough to stand there whole: nothing to open
   let n = 0, cut = false; [...w.querySelectorAll(':scope > :not(.comment), :scope > dl > *')].filter(e => e.tagName !== 'DL').forEach(e => {
     if (cut) return e.remove(); const c = count(e.textContent), room = FIRST - n; n += c;
     if (c > room + 8) { e.textContent = `${e.textContent.trim().split(/\s+/).slice(0, Math.max(room, 8)).join(' ')}…`; cut = true; } else if (n >= FIRST) cut = true;
   });
-  const gone = cut && n > 0; if (!gone) return t.innerHTML; w.classList.add('nx-fades'); w.removeAttribute('tabindex');
+  const gone = cut && n > 0; if (!gone) return t.innerHTML; w.classList.add('nx-fades'); w.removeAttribute('tabindex'); w.dataset.do = 'nx-read'; w.dataset.a = id;
   w.insertAdjacentHTML('afterend', `<button type="button" class="nx-read" ${does('nx-read', id)}>Read it all${line('down', 24)}</button>`); return t.innerHTML;
 }
 const hearing = j => {
   const h = hears(j); if (!h) return ''; const go = M.goSay(h), none = !go && !M.goUnread() && h.at > M.now(), at = `Hearing ${keep(M.dayOf(h.at) === 0 ? M.time(h.at) : `${M.day(h.at)} ${M.time(h.at)}`)}, <span class="nb">${esc(M.roomSay(h))}</span>`;
   const under = h.was ? keep(M.movedFrom(h)) : go ? esc(go) : none ? esc(M.nobodyYet()) : esc(M.stopName(h.by));
-  return `<div class="nx-hear"><button type="button" ${does('leaf', 'hearing', h.id)}><b>${at}</b><span>${under}</span></button>${none ? `<button type="button" class="btn small second" ${does('nx-going', h.id)}>I’m going<span class="sr"> to the ${M.time(h.at)} hearing, ${esc(M.roomSay(h))}</span></button>` : ''}</div>`;
+  return `<div class="nx-hearing"><p><b>${at}</b><span>${under}</span></p>${none ? `<button type="button" class="btn small second" ${does('nx-going', h.id)}>I’m going<span class="sr"> to the ${M.time(h.at)} hearing, ${esc(M.roomSay(h))}</span></button>` : ''}</div>`;
 };
 // The bill has a newer version than the one this testimony was begun on (testimony-12): a fact and its day, and no word on what changed.
 const newer = j => { const d = j.d, b = j.b?.raw; if (!d || !b?.current_version || (d.version || null) === b.current_version || /^(filed|cancelled)$/.test(d.status)) return ''; const t = M.versionDay?.(j.bill); return `<p class="nx-newer">A newer version of the bill came out${t != null ? ` ${keep(M.date(t))}` : ''}</p>`; };
 function paper(j) {
-  const all = openAll === j.id, short = html => all ? html : firstLines(html, j.id);
+  const all = openAll === j.id, roomy = !phone.matches && innerHeight > 840 && j.kind !== 'write', short = (html, bare) => all ? html : firstLines(html, j.id, roomy ? WHOLE : FIRST, bare);
   if (M.asking(j)) {
     const to = M.chairsTo(j.b), c = M.committee(j.b.at[0]);
     const who = to.length ? to.map(l => `<button type="button" class="band sea to-chair" ${does('leaf', 'legislator', l.id)}><span><b>${esc(l.name)}</b>chairs ${esc(M.committee(l.chairsAll.find(x => j.b.at.includes(x)) || l.chairs).full)}</span>${line('next', 24)}</button><div class="reach">${l.phone ? `<a href="tel:${esc(l.phone.replace(/[^\d+]/g, ''))}">${line('phone', 28, 2.4)}${esc(l.phone)}</a>` : ''}${l.email ? `<span>${line('mail', 28, 2.4)}${esc(l.email)}</span>` : ''}</div>`).join('') : `<div class="band sea to-chair"><span><b>No chair named yet</b>${esc(c.full)}</span></div>`;
@@ -119,7 +121,7 @@ function paper(j) {
   const page = bare ? `<div class="paper"><div class="band quiet"><span>What it would do</span>${KIT.web(b.raw.state_url) ? `<a class="k-diff" href="${esc(b.raw.state_url)}" target="_blank" rel="noopener"><b>Read the bill</b><span class="sr">, opens the Capitol’s site</span></a>` : ''}</div><div class="words" tabindex="0" role="region" aria-label="What the bill would do"><p>${whole(keep(b.about || b.name))}</p></div></div>` : letter(j);
   const uncut = signs(j) || panel?.kind === 'change' || KIT.shown.has(j.id), ask = phone.matches && !uncut && j.comment;      // on the phone the request stands above the clock, once
   const points = j.kind === 'write' && (b.position && b.position !== 'm' || b.position === 0 && M.pointsOn(j.bill).list.length) ? `<button type="button" class="nx-points" ${does('nx-points', j.bill)}>Talking points${line('next', 24)}</button>` : '';
-  return `<div class="sheet${uncut ? '' : ' nx-short'}">${newer(j)}${uncut ? page : short(ask ? page.replace(/<div class="comment[^>]*>.*?<\/div>/s, '') : page)}${points}${hearing(j)}</div>`;
+  return `<div class="sheet${uncut ? '' : ' nx-short'}">${newer(j)}${uncut ? page : short((ask ? page.replace(/<div class="comment[^>]*>.*?<\/div>/s, '') : page).replace(/(Started[^<]*?\.) Not approved yet\./, '$1'), !!ask)}${points}${hearing(j)}</div>`;
 }
 // While a change is being asked for, each paragraph can be pressed to say which one is meant, and what is typed shows where it will stand.
 function letter(j) {
@@ -147,7 +149,7 @@ function acts(j) {
   if (j.kind === 'position') return `<div class="choose">${KIT.positions('position', j.bill, true)}</div>${soft}`;
   if (j.kind === 'assign') return `<div class="choose">${KIT.people('assign', j.id, null, p => AWAY.tileSay(p, true) || KIT.few(M.working().filter(b => M.isLead(b, p)).length, 'bill'))}</div>${soft}`;
   if (M.asking(j) && M.mailed(j.id)) return KIT.sent(j);
-  const second = j.kind === 'check' ? `<button type="button" class="btn second" ${does('notfiled', j.id)}>${esc(k.second)}</button>` : j.nodoc || (M.asking(j) && !M.chairsTo(j.b).length) || (k.out === 'letter' && !M.DEMO && !j.doc) ? '' : k.out ? `<button type="button" class="btn second" ${does('finish', j.id)}>${esc(k.second)}${line('tick')}</button>` : `<button type="button" class="btn second" ${does('nx-change', j.id)}>${esc(k.second)}</button>`;
+  const second = j.kind === 'check' ? `<button type="button" class="btn second" ${does('notfiled', j.id)}>${esc(k.second)}</button>` : j.nodoc || (M.asking(j) && !M.chairsTo(j.b).length) || (k.out === 'letter' && !M.DEMO && !j.doc) ? '' : k.out ? `<button type="button" class="btn second" ${does('finish', j.id)}>${j.kind === 'fix' ? `Send it back<span class="sr">: ${esc(k.second)}</span>` : esc(k.second)}${line('tick')}</button>` : `<button type="button" class="btn second" ${does('nx-change', j.id)}>${esc(k.second)}</button>`;
   // Filing is a step of its own: the PDF, the Capitol's page, its questions with our answers (filing.js).
   const filing = k.out === 'capitol' && !j.nodoc ? `<button type="button" class="btn main" ${does('leaf', 'filing', j.id)}>${esc(k.main)}${line('next', 28)}</button>` : '';
   // The letter argues for a side we have left: it is opened first, and the step that sends it on is a quiet one.
@@ -159,7 +161,7 @@ function acts(j) {
 }
 
 // ---------- the open job ----------
-const mateLine = j => { const l = M.lineOfJob(j.id).slice(1); return l.length ? `<p class="nx-mates"><span>Also waiting</span>${l.map(x => `<button type="button" ${does('nx-open', x.id)} aria-label="${esc(M.titleOf(x))}, ${esc(M.bill(x.bill).name)}, ${esc(x.bill)}">${esc(x.bill)}</button>`).join('')}</p>` : ''; };
+const mateLine = j => { const l = M.lineOfJob(j.id).slice(1); return l.length ? `<p class="nx-mates">${M.asking(j) ? 'Also' : 'Then'} ${keep(l[0].bill)}${l.length > 1 ? ` and ${l.length - 1} more` : ''}</p>` : ''; };      // the others of its kind, one after the other; each is a row in "All with you"
 const nameLine = n => `<p class="name" data-name><button type="button" ${does('leaf', 'bill', n)}>${whole(esc(M.bill(n).name))}, <span class="nb"><b>${esc(n)}</b>${line('next', 24, 3)}</span></button></p>`;
 const forCode = j => j.h && M.nextUp().some(x => x !== j && x.bill === j.bill && x.kind === j.kind) ? `<p class="nx-whom">For ${esc(M.committee(j.code).full)}</p>` : '', whom = j => forCode(j) + forWhom(j);
 const forWhom = j => (t => t ? `<p class="nx-whom nx-for">${esc(t)}</p>` : '')(AWAY.forSay(j));
@@ -238,17 +240,18 @@ function ending() {
   // People you signed up may still wait for you: then the day is not over, and My Plan says who (R-443). Nothing waits: nothing changes.
   const plan = rest ? null : APP.views.plan?.waits?.(), l = M.unread(), t = l[0], sorts = !rest && !plan && !t && !!(APP.places.sort && APP.toSort), risk = rest || plan ? [] : C.atRisk(), yours = risk.filter(r => r.who.includes(M.me()) || M.isLead(r.b)).length;
   const title = plan ? esc(plan.title) : rest ? 'Nothing due' : 'Nothing due today', main = (press, words) => `<p class="nx-try"><button type="button" class="btn main" ${does(...press)}>${words}${line('next', 28)}</button></p>`;
-  const at = risk.length ? `<p class="nx-rest">${risk.length} of our bills ${risk.length === 1 ? 'is' : 'are'} at risk. ${yours ? yours === risk.length ? risk.length === 1 ? 'It is yours.' : 'All are yours.' : `${yours} ${yours === 1 ? 'is' : 'are'} yours.` : risk.length === 1 ? 'It is not yours.' : 'None is yours.'}</p>` : '';
-  const said = t ? `<div class="nx-letter"><p class="comment"><b>${esc(t.who)}</b> ${esc(M.lineSays(t))}</p><p>About ${esc(M.bill(t.bill).name)}, <span class="nb">${esc(t.bill)}</span></p><p class="nx-letter-do"><button type="button" class="btn small second" ${does('word', t.bill)}>Answer ${esc(t.who)}</button>${l.length > 1 ? `<button type="button" class="nx-else" ${does('go', 'me/messages')}>${l.length - 1} more</button>` : ''}</p></div>` : '';
+  const at = risk.length ? `<p class="nx-rest">${risk.length} of our bills ${risk.length === 1 ? 'is' : 'are'} at risk${yours ? yours === risk.length ? ', and yours' : `, ${yours} of them yours` : `, ${risk.length === 1 ? 'not' : 'none'} yours`}</p>` : '';
+  const strip = phone.matches && t && l.length === 1 ? `<button type="button" class="comment nx-strip" ${does('word', t.bill)}><span><b>${esc(t.who)}</b> ${esc(M.lineSays(t))}</span></button>` : '';
+  const said = strip || (t ? `<div class="nx-letter"><p class="comment"><b>${esc(t.who)}</b> ${esc(M.lineSays(t))}</p><p>About ${esc(M.bill(t.bill).name)}, <span class="nb">${esc(t.bill)}</span></p><p class="nx-letter-do"><button type="button" class="btn small second" ${does('word', t.bill)}>Answer ${esc(t.who)}</button>${l.length > 1 ? `<button type="button" class="nx-else" ${does('go', 'me/messages')}>${l.length - 1} more</button>` : ''}</p></div>` : '');
   const body = plan ? plan.html : rest ? `<p class="nx-rest">${rest}</p>${M.DEMO ? '' : `<p class="nx-try"><a class="btn main" href="${M.practise()}" target="_blank" rel="noopener">Try a busy day<span class="sr">, opens the practice copy in a new tab</span>${line('out')}</a></p>`}`
     : `${yoursLater()}${at}${sorts ? main(['leaf', 'sort'], APP.sortMany ? 'Sort new bills' : `Sort ${APP.toSort} new ${APP.toSort === 1 ? 'bill' : 'bills'}`) : hasPlan() && !S.me.is_admin ? elsewhere() : main(['go', 'picture'], 'See the Big Picture')}`;
-  const quiet = !t && !plan; return { cards: rest ? [] : ahead(), pic: 0, html: `<article class="fld job open${plan ? '' : ' done'}${quiet ? ' nx-quiet' : ''}" data-k="all"><div class="g"></div>${quiet ? sun() : ''}<div class="in"><h1 class="d" tabindex="-1">${title}</h1>${body}${said}</div></article>` };
+  const quiet = (!t || !!strip) && !plan; return { cards: rest ? [] : ahead(), pic: 0, html: `<article class="fld job open${plan ? '' : ' done'}${quiet ? ' nx-quiet' : ''}" data-k="all"><div class="g"></div>${quiet ? sun() : ''}<div class="in"><h1 class="d" tabindex="-1">${title}</h1>${body}${said}</div></article>` };
 }
 
 // ---------- the page ----------
 function stage(tall) {
   const h = holds(), x = openX(), cur = h || x ? null : open(), rest = !h && !x && !cur, end = rest ? ending() : null, l = rest ? [] : coming(cur, x), hot = phone.matches && !h ? l.find(j => !j.x && M.closing(j)) : null, after = l.filter(j => j !== hot), next = after.slice(0, phone.matches ? 1 : 2);
-  const small = matchMedia('(max-width:1360px),(max-height:840px)').matches, pic = phone.matches ? 74 : end ? end.pic : Math.max(small ? 84 : 104, Math.min(tall - (small ? 470 : 576), 180));
+  const small = matchMedia('(max-width:1360px),(max-height:840px)').matches, pic = phone.matches ? innerHeight > 760 && !hot && !panel ? 104 : 74 : end ? end.pic : Math.max(small ? 84 : 104, Math.min(tall - (small ? 470 : 576), 180));
   const html = `<div class="nx-one">${h ? resting(h, l[0]) : x ? openedX(x) : cur ? opened(cur, pic >= 100) : end.html}</div><div class="nx-side">${(end ? end.cards.slice(0, phone.matches ? 1 : 2) : next.map(card)).join('')}${allLine()}${phone.matches ? '' : yellow()}</div>`;
   return { cls: rest ? 'nx-ended' : '', html, cur, x, pic, hot };
 }
@@ -287,7 +290,7 @@ function draw(el) {
   if (phone.matches) { let b = $('.nx-since', low); if (!b) { low.innerHTML = '<div class="nx-loud"></div><div class="nx-mail"></div><div class="nx-since"></div>'; b = $('.nx-since', low); } put($('.nx-loud', low), yellow()); put($('.nx-mail', low), x.cls === 'nx-ended' ? '' : mail(1)); if (soon.since && !sinceWaits(b)) put(b, sinceBox()); } else if (low.innerHTML) low.innerHTML = '';
   fit(el); if (shown !== k) { APP.makeRoom?.(); seenAt = performance.now(); } shown = k;
   onShow = cur ? { id: cur.id, me: M.me() } : null; last = cur && cur.d ? { id: cur.id, kind: cur.kind, bill: cur.bill, me: M.me(), by: cur.d.approved_by, n: top() } : null;
-  const w = $('.words', s); if (fresh) { if (w && at != null) w.scrollTop = at; showComment(w); } edge(w);
+  const w = $('.words', s); if (w?.tabIndex === 0 && w.scrollHeight <= w.clientHeight + 1) w.removeAttribute('tabindex'); if (fresh) { if (w && at != null) w.scrollTop = at; showComment(w); } edge(w);
 }
 function showComment(w) { const c = w && $('.comment', w); if (!c) return; const m = ($('.marked', w) || c).getBoundingClientRect(), r = c.getBoundingClientRect(), b = w.getBoundingClientRect(); if (r.bottom > b.bottom - 12 || r.top < b.top) w.scrollTop += Math.min(r.bottom - b.bottom + 28, m.top - b.top - 12); }
 const edge = w => { if (w) w.classList.toggle('nx-more', w.scrollHeight - w.scrollTop - w.clientHeight > 6); };
@@ -346,7 +349,7 @@ Object.assign(APP.verbs, {
   'nx-nudge': id => { panel = { id, me: M.me(), kind: 'nudge' }; redo('.nx-words .btn'); },
   nudge1: async (id, who) => { const was = panel; panel = null; if (!await APP.change(() => A.nudge(id, who), { stay: true }) && was && !panel) { panel = was; APP.redraw(); } },      // refused: whom you chose is still chosen (R-440)
   'nx-read': id => { openAll = id; redo('.sheet .words'); },
-  'nx-going': async id => { if (await APP.change(() => A.going(M.hearing(id), true), { stay: true })) $('.open .nx-hear button', V())?.focus({ preventScroll: true }); },
+  'nx-going': async id => { if (await APP.change(() => A.going(M.hearing(id), true), { stay: true })) $('.open h1', V())?.focus({ preventScroll: true }); },
   'nx-next': () => { const h = holds(), l = h ? coming(null, null) : []; held = null; openNow((h?.then || []).find(x => M.inLine(x)) || l[0]?.id || next(), 1); },
   'nx-skip': id => { const j = afterThis(id); if (j) openNow(j.id, 1); },
   'nx-open': id => { const was = open(); held = null; if (was && was.id !== id && !/^x:/.test(id)) APP.picked(was.id, id); if (!/^x:/.test(id)) A.open(id); openNow(id); },
