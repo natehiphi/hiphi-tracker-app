@@ -489,10 +489,10 @@ def kept_in_sight(p):
     t.done('kept in sight')
 @test
 def one_count_of_jobs(p):
-    """“Give it to” and Team count a person's jobs the same way, by bill (R-440)"""
+    """“Give it to” and Team count a person's jobs the same way: as many as stand on that person's own Next Up (R-440, R-451)"""
     t = P(p, None, march=True)
     r = t.js("async () => { const M = window.__nextup.M, K = (await import('/nextup2/kit.js')).KIT; return M.people().map(p => ({ p, says: K.jobsOf(p), lines: M.mine(p).length, bills: M.mine(p).reduce((n, j) => n + 1 + (j.more || []).length, 0) })); }")
-    ok(any(x['bills'] > x['lines'] for x in r) and all(x['says'].split()[0] == str(x['bills'] or 'No') for x in r), 'count: by bill', r); t.done('one count')
+    ok(any(x['bills'] > x['lines'] for x in r) and all(x['says'].split()[0] == str(x['lines'] or 'No') for x in r), 'count: as many as on their own Next Up', r); t.done('one count')
 
 if __name__ == '__main__':
     if '--groups' in sys.argv: print('\n'.join(','.join(g) for g in GROUPS)); assert sorted(sum(GROUPS, [])) == sorted(T), 'a test is in no group'; sys.exit(0)

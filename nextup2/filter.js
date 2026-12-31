@@ -84,7 +84,8 @@ export function fill(box, id) { put(box, lines(id)); const q = LIST.q(id); box.q
 export function again(id) { document.querySelectorAll(`.fi[data-id="${CSS.escape(id)}"]`).forEach(b => fill(b, id)); document.querySelectorAll('.fi-show').forEach(b => { b.textContent = show(id); }); }
 const show = id => { const n = LIST.rows(id, LIST.q(id)).length; return n ? `Show ${LIST.many(id, n)}` : `No ${LIST.noun(id, 0)} like that`; };
 // On a phone: a page of its own, by way of the panel every page uses, so Back and Esc close it.
-U.panel('filter', id => LIST.def(id) && ({ title: 'Filter', html: `<div class="fi" data-id="${esc(id)}"></div>`, foot: `<button type="button" class="btn main fi-show" ${does('close')}>${esc(show(id))}</button>`, after: el => { const b = el.querySelector('.fi'); if (b) fill(b, id); } }));
+// Only over the list it narrows: its presses mean the list one is looking at.
+U.panel('filter', id => LIST.now() === id && LIST.def(id) && ({ title: 'Filter', html: `<div class="fi" data-id="${esc(id)}"></div>`, foot: `<button type="button" class="btn main fi-show" ${does('close')}>${esc(show(id))}</button>`, after: el => { const b = el.querySelector('.fi'); if (b) fill(b, id); } }));
 /** open(id): the filter of a list that is on the page */
 const openIt = id => { open.delete(id); naming = ''; APP.phone.matches ? APP.leaf('filter', id) : LIST.side(id, 'filter'); };
 export { openIt as open };

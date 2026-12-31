@@ -62,15 +62,14 @@ def run(b, who, w, h):
         if v == '#plan' and pg.locator('#v-plan').is_visible():      # My Plan: only whoever has one gets past Next Up here
             for i in (1, 2, 3): pg.evaluate("i => window.__nextup.APP.verbs.planstage(i)", i); pg.wait_for_timeout(40); both(pg, f'{tag} {v}, stage {i + 1}')
         if v == '#bills':
-            for by in ('lead', 'issue', 'dates'):
-                for of in ('all', 'mine'):
-                    for a in (by, of): pg.evaluate("a => document.querySelector(`#v-bills .pick [data-a=\"${a}\"]`)?.click()", a)
-                    pg.wait_for_timeout(30); both(pg, f'{tag} Bills {by} {of}')
+            for by in ('', 'lead', 'issue', 'by'):
+                for of in ('me', 'all'): pg.evaluate("h => { location.hash = h; }", f'#bills?who={of}&group={by}'); pg.wait_for_timeout(60); both(pg, f'{tag} Bills {by} {of}')
         if v in ('#week', '#ahead', '#bills/testimony'):
             if pg.evaluate("() => { const b = [...document.querySelectorAll('.view:not([hidden]) [data-a=all]')].find(x => x.getClientRects().length); if (b) b.click(); return !!b; }"):
                 pg.wait_for_timeout(50); both(pg, f'{tag} {v} Everyone'); pg.evaluate("() => [...document.querySelectorAll('.view:not([hidden]) [data-a=mine]')].forEach(x => x.click())")
     def job(j): shut(); pg.evaluate("i => window.__nextup.APP.go('next-up', i)", j['id']); pg.wait_for_timeout(150); both(pg, f"{tag} job {j['key']}")
     def leaf(k, a):
+        if k in ('list', 'filter'): shut(); pg.evaluate("() => { location.hash = '#bills'; }"); pg.wait_for_timeout(200)      # they stand over the list they are about
         pg.evaluate("([k, a]) => { const A = window.__nextup.APP; A.close(true); A.leaf(k, a); }", [k, a]); pg.wait_for_timeout(50); both(pg, f'{tag} panel {k} {a or ""}'.strip())
     def menu(): shut(); pg.evaluate("window.__nextup.APP.leaf('me')"); pg.wait_for_timeout(30); look(pg, f'{tag} your name'); pg.keyboard.press('Escape')
     def search():
