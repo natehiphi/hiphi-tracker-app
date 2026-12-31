@@ -36,7 +36,7 @@ def keys_change_the_job(p):
 @test
 def a_finished_job_says_what_is_next(p):
     for size in (LAPTOP, PHONE):
-        t = Copy(p, size=size); w = size[0]; t.pg.click(f'{O} [data-do=finish]'); t.pg.wait_for_selector('#v-next-up .nx-then'); s = t.text('#v-next-up .filed'); ok(s.startswith('Filed Next: fix it and send it back, HB 1562'), f'{w}: it names the next job', s); t.shot(f'moment-{w}')
+        t = Copy(p, size=size); w = size[0]; t.pg.click(f'{O} [data-do=finish]'); t.pg.wait_for_selector('#v-next-up .nx-then'); s = t.text('#v-next-up .filed'); ok(s.startswith('Filed Next: fix it and send it again, HB 1562'), f'{w}: it names the next job', s); t.shot(f'moment-{w}')
         t.job('HB 1562'); ok('SB 3025 filed' in t.text('#undo') and 'Undo' in t.text('#undo'), f'{w}: and Undo stays', t.text('#undo')); t.done(f'moment, {w}')
 
 @test

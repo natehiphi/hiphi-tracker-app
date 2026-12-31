@@ -93,7 +93,7 @@ def practice(p):
 @test
 def names(p):
     """coalitions by their full names; Supporters is offered once there is something to see; a photo that does not come leaves no box"""
-    t = Practice(p, at='#coalitions'); s = t.view(); ok('Tobacco-Free Hawaiʻi, CTFH' in s and 'Drug-Free Hawaiʻi' in s and 'Climate & Health,' not in s, 'coalitions: full names, and the short one beside them where the team uses it', s[:300]); real = t.js("() => !!window.__nextup.APP.views.supporters.top"); ok(real or 'Supporters' not in t.text('#tops'), 'no word for a page that is not here yet', t.text('#tops'))
+    t = Practice(p, at='#coalitions'); s = t.view().replace(' ,', ','); ok('Tobacco-Free Hawaiʻi, CTFH' in s and 'Drug-Free Hawaiʻi' in s and 'Climate & Health,' not in s, 'coalitions: full names, and the short one beside them where the team uses it', s[:300]); real = t.js("() => !!window.__nextup.APP.views.supporters.top"); ok(real or 'Supporters' not in t.text('#tops'), 'no word for a page that is not here yet', t.text('#tops'))
     t.pg.route('**/*.jpg', lambda r: r.abort()); t.go('#legislator/' + str(t.js("async () => { const M = await import('/nextup2/m.js'); return M.legs().find(l => l.photo).id; }"))); ok(t.js("() => [...document.querySelectorAll('.people-photo')].every(e => getComputedStyle(e).visibility === 'hidden' || e.naturalWidth > 0)"), 'no grey box where a photo has not come')
     t.go('#committees'); s = t.view(); n = s.split(' committees have a bill of yours')[0].split()[-1]; ok(f'Have a bill of ours {n}' in s, 'committees: one number for yours', s[:300]); t.done('names')
 

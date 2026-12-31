@@ -167,6 +167,17 @@ def not_saved(p):
     bar(t, 'Coalition'); t.pg.locator('#leaf .fi-one').filter(has_not_text=re.compile('in it')).first.click(); t.wait(); t.click('#leaf [data-do=picked-save]'); t.wait(1500); ok(t.js(camp, ks) == was, 'nothing changed on the page', t.js(camp, ks)); s = t.js("() => [...document.querySelectorAll('[role=alert], .trouble, #trouble, #undo')].filter(e => e.getClientRects().length).map(e => e.textContent).join(' ')"); ok(s.strip() and 'now' not in s.split('Undo')[0][-20:], 'and it says so', s); ok(t.js(PICKED) == t.js(PICKED) and len(t.js(PICKED)) == 3, 'the three stay picked'); t.done('not saved', allow=('500', 'Failed to load', '{message: no}'))
 
 @test
+def half_out(p):
+    """three bills are taken out of a coalition one after the other; the third is refused, so the first two go back in"""
+    def setup(rec): l = three(rec); c = next(x for x in rec.data['campaigns'] if not x.get('archived_at')); ids = {b['id'] for b in l}; rec.data['bill_campaigns'] = [x for x in rec.data['bill_campaigns'] if x['bill_id'] not in ids] + [{'bill_id': i, 'campaign_id': c['id']} for i in ids]; rec.camp = c; return l
+    t, ks = begin(p, setup); c = t.rec.camp; ids = {b['id'] for b in t.x}; here = lambda: {x['bill_id'] for x in t.rec.data['bill_campaigns'] if x['campaign_id'] == c['id'] and x['bill_id'] in ids}; ok(here() == ids, 'half out: all three are in', here()); seen = []
+    def third(r):
+        if r.request.method != 'DELETE': return r.fallback()
+        seen.append(1); return r.fallback() if len(seen) < 3 else r.fulfill(status=500, headers={'access-control-allow-origin': '*', 'content-type': 'application/json'}, body='{"message":"no"}')
+    t.pg.route('**/rest/v1/bill_campaigns*', third); bar(t, 'Coalition'); t.click(f'#leaf [data-do=picked-camp][data-a="{c["id"]}"]'); t.click('#leaf [data-do=picked-out]'); t.wait(2500)
+    ok(len(seen) == 3 and here() == ids, 'half out: the first two are back in when the third is refused', [len(seen), len(here())]); ok(t.js("async ([ks, c]) => { const { S } = await import('/staff6/data.js'); return ks.every(k => S.billCampaigns[window.__nextup.M.bill(k).id].includes(c)); }", [ks, c['id']]), 'half out: and the page still has all three in it')
+
+@test
 def sorted_lately(p):
     """what the team answered lately is read from bill_triage; taking it back calls the function v6 calls for that answer"""
     def setup(rec):
