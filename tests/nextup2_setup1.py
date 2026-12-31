@@ -130,7 +130,7 @@ def hand_over_keep(p):
 @test
 def coalition(p):
     def f(rec): quiet(rec); c = rec.data['campaigns'][0]; c.update(owner_id=None, slack_channel=None, keywords=['one', 'two']); return c
-    t = Page(p, setup=f); c = t.x; s = go(t, '#setup/records'); ok('Nobody has it' in s, 'a coalition nobody has stands out', s[:200]); row(t, c['public_name']); leaf(t, 'Words that find its bills'); pt = by(t.rec, 'PT')['id']
+    t = Page(p, setup=f); c = t.x; s = go(t, '#setup/records'); ok('Nobody owns it' in s, 'a coalition nobody has stands out', s[:200]); row(t, c['public_name']); leaf(t, 'Words that find its bills'); pt = by(t.rec, 'PT')['id']
     t.pg.select_option('#leaf [data-key=owner]', pt); t.pg.fill('#leaf [data-key=words]', 'one, , three ,four'); t.pg.fill('#leaf [data-key=channel]', '#sample'); click(t, '#leaf .u-send'); told(t, 'is saved'); w = wrote(t, 'campaigns'); ok(w == [{'owner_id': pt, 'slack_channel': '#sample', 'keywords': ['one', 'three', 'four']}], 'a coalition: the three fields v6 sends', w)
     undo(t); ok((c['owner_id'], c['slack_channel'], c['keywords']) == (None, None, ['one', 'two']), 'a coalition: Undo', c); no_save(t, 'campaigns'); row(t, c['public_name']); leaf(t, 'Words that find its bills'); t.pg.fill('#leaf [data-key=words]', 'five'); click(t, '#leaf .u-send'); trouble(t)
     ok(t.pg.input_value('#leaf [data-key=words]') == 'five' and t.pg.evaluate("async n => (await import('/staff6/data.js')).S.campaigns.find(c => c.name === n).keywords.join()", c['name']) == 'one,two', 'a coalition: a save that fails leaves the words in the box and the page as it was'); t.done('coalition', allow=OURS)

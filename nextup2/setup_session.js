@@ -68,7 +68,7 @@ APP.saves('session-mark'); APP.verbs['session-mark'] = async (key, on) => {
   const e = await K.stay(() => D.setApp('readiness', old => ({ ...(old || {}), [key]: { done: !!on, note: old?.[key]?.note || '', by: S.me?.initials || null, at: new Date().toISOString() } }), `${r.name}: marked as ${on ? 'done' : 'not done'}`)); if (e) { marked = true; APP.back(); APP.redraw(); }
 };
 // What stops the session, or the bills from coming in, does not wait until somebody opens Setup: it is a job in an admin's Next Up. Once the session has begun, only what has stopped counts.
-const begun = () => { const c = calOf(+SESSION_YEAR); return !SESSION_OVER && (!c?.opening_day || dayT(c.opening_day, 0) <= M.now()); }, STOPPED = { sync: 'Bills have stopped coming in', outbox: 'Messages have stopped going out' };
+const begun = () => { const c = calOf(+SESSION_YEAR); return !SESSION_OVER && (!c?.opening_day || dayT(c.opening_day, 0) <= M.now()); }, STOPPED = { outbox: 'Messages have stopped going out' };      // that the tracker does not read the Capitol any more is said by Big Picture (picture.js), once
 APP.extra.push(() => { if (!M.admin()) return []; const on = begun(), l = urgent(false).filter(r => !on || STOPPED[r.key]); if (!l.length) return [];
   return [{ id: 'setup-ready', title: on ? STOPPED[l[0].key] : `Get ready for the ${year()} session`, say: on ? l[0].fix : `${few(l.length, 'urgent thing is', 'urgent things are')} not ready yet: ${first(l.map(r => `“${r.name}”`), 2)}`, label: 'Open the list', press: ['to', '#setup/session'] }]; });
 
