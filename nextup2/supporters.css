@@ -75,6 +75,6 @@
   .supporters-find{flex:1 0 100%}
   .supporters-find input{height:48px}.supporters-find svg{top:14px}
   .supporters-job{padding:var(--s4)}
-  .supporters-reach .p-copy{min-height:44px;display:inline-flex;align-items:center;flex-wrap:wrap}.supporters-bills a{padding:11px 0}
+  .supporters-reach .p-copy{min-height:44px;display:inline-flex;align-items:center;flex-wrap:wrap}.supporters-bills a{padding:12px 0}
   .supporters-tl li{grid-template-columns:minmax(0,1fr);gap:0}
 }

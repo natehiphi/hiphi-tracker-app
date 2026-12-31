@@ -12,7 +12,6 @@ import * as LINKS from './links.js';
 import * as F from './filter.js';
 import { S, DB, DEMO, EMPTY_PF, islandOf } from '../staff6/data.js';
 import { INTERESTS, ISLANDS, personName, parsePeopleCSV, geoSuggest, geoDistricts, looksLikeAddress } from '../staff6/model.js';
-import { TITLES, titleLabel } from '../pub/titles.js';
 import { KIT as K } from './kit.js';
 import { APP } from './app.js';
 import { LIST } from './list.js';
@@ -36,9 +35,11 @@ const held = {}, ours = k => typeof k === 'string' && k.startsWith('f:supporters
 K.drafts = new Proxy(kept, { get: (o, k) => ours(k) ? held[k] : o[k], set: (o, k, v) => { if (ours(k)) held[k] = v; else o[k] = v; return true; }, has: (o, k) => ours(k) ? k in held : k in o, deleteProperty: (o, k) => { if (ours(k)) delete held[k]; else delete o[k]; return true; } });
 
 // ---------- the people ----------
+let titles = null; const titleLabel = k => titles?.titleLabel(k) || '';      // the words for "nurse", "kupuna" and so on: asked for when an admin opens the list, not by everybody at the start
 let last = null, asking = null, failed = false;      // last: the list as it was read last. The app empties S.people when it reads everything again, and a page must not go blank for that
 const have = () => { if (S.peopleLoaded) last = S.people; return last; }, person = id => (S.peopleLoaded ? S.people : last || []).find(p => String(p.id) === String(id)) || null;
 function load() {
+  if (M.admin() && !titles) { titles = { titleLabel: () => '' }; import('../pub/titles.js').then(t => { titles = t; M.refresh('fetched'); }, () => { titles = null; }); }
   if (!M.admin() || S.peopleLoaded || asking || failed) return;
   asking = DB.loadPeople().then(() => { asking = null; if (!S.peopleLoaded) return setTimeout(load, 300); M.refresh('fetched'); }, x => { asking = null; failed = true; console.warn('supporters', clean(x).message); M.refresh('fetched'); });
 }
@@ -104,7 +105,7 @@ const filters = [
   { key: 'seen', name: 'Last active', options: () => SEEN, words: v => `Active in the last ${v} days`, test: (p, v) => !!p.last_active && Date.now() - new Date(p.last_active) < v * 864e5 },
   { key: 'house', name: 'House district', rare: true, many: true, options: districts('house_district', 'House'), words: v => `House ${v}`, test: (p, v) => p.house_district === +v },
   { key: 'senate', name: 'Senate district', rare: true, many: true, options: districts('senate_district', 'Senate'), words: v => `Senate ${v}`, test: (p, v) => p.senate_district === +v },
-  { key: 'title', name: 'They are', rare: true, many: true, options: used('titles', titleLabel), words: v => titleLabel(v) || TITLES.find(t => t.k === v)?.label || 'Something else', test: has('titles') },
+  { key: 'title', name: 'They are', rare: true, many: true, options: used('titles', titleLabel), words: v => titleLabel(v) || 'Something else', test: has('titles') },
   { key: 'bill', name: 'Follows a bill', rare: true, many: true, options: used('bill_ids', id => { const b = billOf(id); return b ? `${b.number}, ${b.name}` : ''; }), words: () => 'A bill of another year', test: has('bill_ids') },
   { key: 'coalition', name: 'Follows bills of a coalition', rare: true, many: true, options: () => (S.campaigns || []).filter(c => !c.archived_at).map(c => [String(c.id), c.public_name || c.name]), words: () => 'A coalition that is closed', test: (p, v) => campsOf(p).has(v) },
   { key: 'list', name: 'Follows a list', rare: true, many: true, options: used('list_ids', id => (S.lists || []).find(l => l.id === id)?.title || ''), words: () => 'A list', test: has('list_ids') },
