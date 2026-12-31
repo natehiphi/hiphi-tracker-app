@@ -1,5 +1,7 @@
 /* A hearing's page (R-451): the shared page of lines (lines.css), with who goes on the right of its head. Read on a phone in a hearing room, so the talking points and what one writes are large. */
 #v-hearing{
+/* room under the last Save, so that the line that says how a save went never lies over it for good */
+.ln-page{padding-bottom:112px}
 .ln-head h1{font-size:40px;line-height:1.05}.pg-lost{padding-top:var(--s5)}.pg-lost p{font-size:var(--t3);margin:var(--s3) 0 var(--s4)}.pg-lost .btn{margin-top:var(--s4)}
 .hd-live{background:var(--sea);color:var(--on-sea);box-shadow:none}
 .hd-going{padding:var(--s4) var(--s4) var(--s3) var(--s5);background:var(--field);border-radius:0 var(--r2) var(--r2) 0}

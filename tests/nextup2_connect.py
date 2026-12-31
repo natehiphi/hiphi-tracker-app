@@ -435,14 +435,14 @@ def hearing_from_week(p):
     for w, h in (LAPTOP, PHONE):
         t = P(p, heard_setup, w=w, h=h, march=True); b, row = t.x; n = key(b)
         t.js("() => window.__nextup.APP.go('week')"); t.pg.wait_for_timeout(700)
-        hid = t.js("n => window.__nextup.M.hearingsOf(n)[0].id", n); t.press(f'#v-week [data-do=leaf][data-a=hearing][data-b="{hid}"], #v-week [data-do=athearing][data-a="{hid}"]', 700)
+        hid = t.js("n => window.__nextup.M.hearingsOf(n)[0].id", n); t.press(f'#v-week .wk-hear[data-hearing="{hid}"] .wk-open', 700); head = t.text('#v-hearing'); t.js("h => window.__nextup.APP.to(`#hearing/${h}/points`)", hid); t.pg.wait_for_timeout(700)
         if t.pg.locator('#leaf .hd-go').count(): t.press('#leaf .hd-go', 900)
-        s = t.text('#v-hearing'); ok(t.pg.url.endswith(f'#hearing/{hid}') and b['nickname'] in s and '325' in s and 'What did you hear' in s, f'hearing {w}: it opens from Week, with the bill and the box', [t.pg.url, s[:200]]); ok(wide(t) <= 0, f'hearing {w}: nothing sideways', wide(t))
+        s = head + t.text('#v-hearing'); ok(t.pg.url.endswith(f'#hearing/{hid}/points') and b['nickname'] in s and '325' in s and 'What did you hear' in s, f'hearing {w}: it opens from Week, with the bill and the box', [t.pg.url, s[:200]]); ok(wide(t) <= 0, f'hearing {w}: nothing sideways', wide(t))
         t.pg.locator('#v-hearing textarea').fill('Chair asked about the cost.'); t.breaks('bill_messages*', 'POST'); t.press('#v-hearing [data-do=heardsave]', 1200)
         ok(not said_at(t) and t.pg.locator('#v-hearing textarea').input_value() == 'Chair asked about the cost.', f'hearing {w}: a save that fails keeps the words', [said_at(t), t.said()]); t.mend()
         t.press('#v-hearing [data-do=heardsave]', 1500); ok(len(said_at(t)) == 1 and said_at(t)[0]['advocate_id'] == t.rec.me['id'] and 'Saved on' in t.said(), f'hearing {w}: the note goes to the bill', [said_at(t), t.said()])
         t.reload(); t.pg.wait_for_timeout(500); ok('Chair asked about the cost.' in t.text('#v-hearing'), f'hearing {w}: and is there after a reload of the page', t.text('#v-hearing')[:300])
-        t.press('#v-hearing [data-do=pageback]', 900); ok(t.pg.url.endswith('#week'), f'hearing {w}: Week, on the button, goes to Week', t.pg.url)
+        t.press('#v-hearing [data-do=pageback]', 900); ok(t.pg.url.endswith('#week' if w > 1000 else f'#hearing/{hid}'), f'hearing {w}: the button goes back: to Week, on a phone from the line to its hearing', t.pg.url)
         t.done(f'hearing {w}', ('500', 'no answer'))
 
 @test
