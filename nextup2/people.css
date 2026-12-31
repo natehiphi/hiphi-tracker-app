@@ -1,182 +1,69 @@
-/* Legislators and committees: the lists, then one person's page. */
-:is(#v-legislators,#v-committees){grid-template-rows:44px minmax(0,1fr);
-&::after{content:"";position:absolute;left:0;right:0;top:43px;height:1px;background:color-mix(in srgb,var(--ink) 26%,#fff);opacity:0;pointer-events:none}
-&>.pick{grid-area:1/2;display:flex;align-items:center;gap:var(--s1);margin:0 0 0 -10px;height:44px;justify-self:start}
-.pick button{padding:0 10px;height:34px;line-height:34px;border-radius:10px;white-space:nowrap;color:var(--quiet);transition:color .15s}
-.pick button:hover,.pick [aria-pressed=true]{color:var(--ink)}.pick [aria-pressed=true]{font-weight:700}
-.pick i{width:1px;height:22px;margin:0 var(--s3);background:color-mix(in srgb,var(--ink) 22%,#fff)}
-.lg-title{grid-area:1/1;font-size:var(--t4);font-weight:700;line-height:44px;letter-spacing:-.01em}
-.lg-find{grid-area:1/2;justify-self:end;position:relative;width:min(340px,34%)}
-.lg-find svg{position:absolute;left:14px;top:12px;pointer-events:none}
-/* quieter than the search above it: a line to write on, not a second box */
-.lg-find input{width:100%;height:44px;border:0;border-radius:0;background:none;box-shadow:inset 0 -2px 0 var(--line);padding:0 var(--s3) 0 42px;transition:box-shadow .15s}
-.lg-find input::placeholder{color:var(--quiet);opacity:1}.lg-find input:hover{box-shadow:inset 0 -2px 0 color-mix(in srgb,var(--ink) 45%,transparent)}.lg-find input:focus{border-radius:var(--s2)}
-.lg{grid-area:2/1/3/3;display:block;padding-top:20px}
-.lg-group{display:grid;grid-template-columns:var(--gutter) minmax(0,1fr);column-gap:var(--s5)}
-.lg-group+.lg-group{margin-top:44px}
-.lab h2{font-size:var(--t3);line-height:26px;font-weight:700;padding-top:14px;text-wrap:balance}.lab p{font-size:var(--t1);line-height:20px;color:var(--quiet);margin-top:2px}
-.lab p::first-letter{text-transform:uppercase}
-/* the ones who matter now are fields; coral when it is yours to ask, pale blue when they hear a bill of yours */
-.lg-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:2px var(--s4)}
-.lg-grid.tiles{gap:var(--s4);margin-bottom:var(--s3)}
-/* by island: a tile stands as high as two plain names, and they fill the row beside it */
-.lg-grid.mixed .lg-tile{grid-row:span 2;margin-bottom:var(--s3)}
-.lg-tile{--c:var(--shore);display:grid;align-content:start;padding:16px 20px 18px;border-radius:0 32px 32px 0;background:var(--c);line-height:1.35;transition:background-color .15s}
-.lg-tile.now{--c:var(--now)}.lg-tile.today{--c:var(--today)}.lg-tile.later{--c:var(--later)}.lg-tile.far{--c:var(--far)}.lg-tile.mate{--c:var(--mate)}
-.lg-tile.shore{color:var(--sea)}.lg-tile.shore .lg-nm{color:var(--ink)}
-.lg-tile:hover{background:color-mix(in oklab,var(--c) 84%,#fff)}.lg-tile:active{background:color-mix(in oklab,var(--c) 70%,#fff)}
-.lg-tile:focus-visible{outline-offset:-6px}
-.lg-nm{font-size:var(--t4);line-height:1.15;letter-spacing:-.01em}
-.lg-role{color:var(--ink);margin-top:2px;text-wrap:balance}
-.lg-why{margin-top:10px;text-wrap:pretty}
-.lg-more{margin-top:2px}
-/* everybody else is plain lettering, in four columns */
-.lg-one{display:grid;align-content:start;gap:2px;margin:0 -12px;padding:14px 12px 16px;border-radius:var(--s3);font-size:var(--t1);line-height:20px;color:var(--quiet);transition:background-color .12s}
-.lg-one b{font-size:var(--t2);line-height:23px;font-weight:650;color:var(--ink)}
-.lg-one:hover{background:var(--field)}.lg-one:active{background:var(--field-lift)}
-.lg-have b{font-size:inherit;line-height:inherit}.lg-have:empty{display:none}.lg-said{color:var(--ink);font-size:var(--t2);line-height:23px;margin-top:2px}
-.tiles .lg-one{margin:0;box-shadow:inset 0 0 0 1px var(--line);border-radius:0 32px 32px 0;padding:18px 20px 20px}.tiles .lg-one b{font-size:var(--t4);line-height:1.15}
-.lg-coms{display:grid}
-.lg-com{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1.25fr) minmax(0,1fr) 128px 128px;grid-template-areas:"name chair hear n mem" "who who who who who";column-gap:var(--s4);align-items:center;padding:12px 0;border-top:1px solid var(--line);line-height:1.35}
-.lg-com:first-child{border-top:0;padding-top:0}
-.lg-com h3{grid-area:name;font-size:var(--t3);line-height:1.2}
-.lg-cname{font-weight:700;text-align:left;min-height:44px;border-radius:var(--s1)}.lg-cname svg{display:inline-block;vertical-align:-4px;margin-left:2px}
-.lg-chair{grid-area:chair;color:var(--quiet)}.lg-chair .lg-link{color:var(--ink)}
-.lg-link{font-weight:600;text-align:left;text-decoration:underline;text-underline-offset:4px;text-decoration-color:color-mix(in srgb,var(--ink) 30%,transparent);border-radius:var(--s1);min-height:32px}.lg-link:hover{text-decoration-color:currentColor}
-.lg-hear{grid-area:hear;justify-self:start;display:grid;text-align:left;border-radius:var(--s2);color:var(--sea)}button.lg-hear{background:var(--shore);padding:6px 12px;min-height:44px}button.lg-hear:hover{background:color-mix(in oklab,var(--shore) 84%,var(--sea) 12%)}.lg-hear.none{color:var(--quiet)}
-.lg-n .lg-yours{display:block;color:var(--ink);font-weight:650}.lg-n{grid-area:n;color:var(--quiet)}.lg-n b{font-size:var(--t4);color:var(--ink)}
-.lg-mem{grid-area:mem;justify-self:end;display:inline-flex;align-items:center;gap:var(--s1);min-height:44px;color:var(--quiet);white-space:nowrap;border-radius:var(--s1)}.lg-mem:hover{color:var(--ink)}.lg-mem[aria-expanded=true] svg{rotate:180deg}
-.lg-who{grid-area:who;list-style:none;margin:var(--s2) 0 0;padding:var(--s3) var(--s4);display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:var(--s1) var(--s4);background:var(--field);border-radius:0 var(--r2) var(--r2) 0}.lg-who span{color:var(--quiet);font-size:var(--t1)}
-.lg-none{display:grid;justify-items:start;gap:var(--s5);padding:8vh 0 0 calc(var(--gutter) + var(--s5))}.lg-none h1{font-size:var(--t5b)}
-}
-@media (max-width:1360px),(max-height:840px){:is(#v-legislators,#v-committees){.lg{padding-top:14px}.lg-tile{padding:14px 16px 16px;border-radius:0 28px 28px 0}}}
+/* Next Up 2: legislators, committees, a page for each, and the team. The lists are list.css, a page's frame lines.css; the margins of both are var(--edge). */
+/* the box above a list: beside the title on a laptop, under the chips on a phone */
+.li-main:has(>.people-find){position:relative;padding-inline:var(--edge) }
+.people-find{position:absolute;top:58px;right:var(--edge);width:372px;z-index:4}
+.people-find svg{position:absolute;left:14px;top:12px;pointer-events:none}
+.people-find input{width:100%;height:44px;border:0;border-radius:var(--r3);background:var(--field);padding:0 var(--s3) 0 42px;font:inherit;color:inherit}.people-find input::placeholder{color:var(--quiet);opacity:1}
+.li-main:has(>.people-find) .li-head h1.d{padding-right:400px;min-height:44px}
+.people-sug{position:absolute;inset:48px 0 auto;background:var(--white);border-radius:var(--r3);box-shadow:inset 0 0 0 1px var(--line);padding:var(--s2) var(--s4);max-height:380px;overflow:auto}
+.people-sug p{padding:var(--s2) 0;color:var(--quiet)}.people-sug ul{list-style:none;padding:0;margin:0}.people-sug button{width:100%;min-height:44px;padding:8px 0;text-align:left;line-height:1.35}.people-sug button:hover{text-decoration:underline;text-underline-offset:4px}
+/* who it is, beside the list and on their page */
+.people-photo{width:72px;height:90px;object-fit:cover;object-position:50% 20%;border-radius:0 var(--r3) var(--r3) 0;background:var(--field)}
+.people-top{display:flex;gap:var(--s4);align-items:flex-start}
+.people-why{list-style:none;padding:0;display:grid;gap:var(--s3)}
+.people-members{list-style:none;padding:0;margin:var(--s2) 0 0;display:grid}.people-members .p-go{min-height:36px;text-align:left}.people-members span{color:var(--quiet)}
+.people-role{display:block;font-size:var(--t2);line-height:1.4;color:var(--quiet);margin-bottom:var(--s3)}
+.people-way{display:flex;align-items:center;gap:18px}.people-way button{min-height:44px;font-weight:650}
+.ln-head>div:has(>.people-photo){display:grid;grid-template-columns:auto minmax(0,1fr);column-gap:var(--s5);align-content:start}.ln-head>div>.people-photo{grid-row:1/span 4;width:104px;height:130px}.ln-head>div:has(>.people-photo)>:not(.people-photo){grid-column:2}
+.ln-page:is([data-kind=legislator],[data-kind=committee]) .ln-facts{gap:var(--s2) var(--s5);align-items:center}
+.ln-page[data-kind=legislator] .ln-in{max-width:none}
+.people-two{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(0,1fr);gap:var(--s6) var(--s7)}.people-two>div{display:grid;gap:var(--s6);align-content:start}.people-two h2{font-size:var(--t4);line-height:1.15;font-weight:700}.people-two .u-rows{margin-top:var(--s3)}.people-two .talk-list{margin-top:var(--s3)}
+.u-rows .people-bill{color:var(--ink);font-size:var(--t3);line-height:1.25}.people-bill b{font-size:inherit}.people-hear{width:100%;text-align:left}.people-hear b{font-size:var(--t5);line-height:1.1}
+/* the team: who, what they lead, on which issues, what is with them now */
+.people-team{list-style:none;padding:0;margin:var(--s5) 0 0;border-top:1px solid var(--line)}
+.people-team li{display:grid;grid-template-columns:minmax(0,1.2fr) 160px minmax(0,2fr) 128px;gap:4px var(--s5);align-items:baseline;padding:14px 0;border-bottom:1px solid var(--line);line-height:1.35}
+.people-team p{color:var(--quiet)}.people-team .p-go{color:var(--ink);text-align:left}.people-team .people-name{font-size:var(--t3);font-weight:700}
 
-/* one person */
-#v-legislator{
-.pn-head{display:grid;grid-template-columns:minmax(0,1fr) var(--side);column-gap:var(--s7);align-items:start;padding:20px 0 var(--s6);font-size:var(--t3);line-height:1.35}
-.pn-head h1{font-size:var(--t5b)}
-.pn-role{font-weight:700;margin-top:var(--s3)}
-/* the number, the address, and their two copy marks one under the other */
-.pn-call{display:grid;grid-template-columns:auto 28px minmax(0,1fr) auto;gap:0 var(--s2);align-items:center;font-size:var(--t2)}
-.pn-call>p,.pn-call .p-copy{display:grid;grid-template-columns:subgrid;grid-column:1/3;align-items:center;text-align:left}
-.pn-call .p-copy i{justify-self:start;white-space:nowrap}
-.pn-call .btn{grid-area:1/4/3/5}
-.pn-call .p-wrote{grid-column:1/-1;justify-self:start}
-.pn-answer{font-size:var(--t6);line-height:1;max-width:11.5em;margin-bottom:var(--s5)}
-.pn-near{display:grid;gap:var(--s3);margin:calc(var(--s2)*-1) 0 var(--s5);font-size:var(--t3);line-height:1.4}
-.pn-ask.big.pn-today{grid-template-columns:minmax(0,1fr) auto;align-items:center;margin-bottom:var(--s3)}.pn-today .btn{gap:var(--s4)}.pn-ask.big.pn-today h3{margin-bottom:var(--s2)}
-.pn-answer.none{color:var(--quiet);font-size:var(--t5)}
-/* what waits on them: a field in the colour of whose move it is */
+/* ---------- what waits on somebody: a field in the colour of whose move it is ---------- */
 .pn-ask{--c:var(--field);background:var(--c);border-radius:0 var(--r2) var(--r2) 0;padding:18px var(--s5) 20px;display:grid;gap:var(--s3);align-content:start;font-size:var(--t2)}
-.pn-ask.now{--c:var(--now)}.pn-ask.today{--c:var(--today)}.pn-ask.later{--c:var(--later)}.pn-ask.far{--c:var(--far)}.pn-ask.mate{--c:var(--mate)}.pn-ask.capitol{--c:var(--shore);color:var(--sea)}.pn-ask.nobody{--c:var(--white);box-shadow:inset 0 0 0 2px var(--ink)}
-.pn-ask h3{font-size:var(--t3);line-height:1.2;font-weight:700}
-.pn-bill{margin-top:var(--s1);text-wrap:pretty}
-.pn-ask.big{border-radius:0 var(--r) var(--r) 0;padding:var(--s5) var(--s6) 28px;grid-template-columns:minmax(0,1fr) auto;gap:var(--s5) var(--s6);font-size:var(--t3);align-items:start}
-.pn-ask.big h3{grid-column:1/-1;margin-bottom:calc(var(--s2)*-1);font-size:var(--t5);line-height:1.08;font-variation-settings:"FLAR" 100,"VOLM" 60;letter-spacing:-.022em}
-.pn-by{display:flex;gap:var(--s4);align-items:center;line-height:1.3;white-space:nowrap}
-.pn-by .p-cal{width:66px;height:72px}
-.pn-do{grid-column:1/-1;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--s3)}.pn-do>.btn:only-child,.pn-do>.k-sent{grid-column:1/-1}
-.pn-more{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--s3);margin-top:var(--s3)}
-.pn-more .pn-do{grid-template-columns:none}
-/* a teammate's here is only to know about, so its gold is the pale one, and its words begin where yours do */
-.pn-more .pn-ask{padding-left:var(--s6)}.pn-more .pn-ask.mate{--c:color-mix(in oklab,var(--mate) 34%,#fff)}
-.pn-more>:last-child:nth-child(odd){grid-column:1/-1}
-.pn-sheet{margin-top:var(--s7)}
-.pn-sheet .ct-who{font-size:var(--t2);line-height:1.35;padding-top:10px;text-wrap:pretty}.pn-sheet .ct-head .ct-who{padding:0}
-.pn-sheet .ct-who p{font-size:var(--t1);line-height:20px;color:var(--quiet);margin-top:2px}
-.pn-add{display:inline-flex;align-items:center;gap:2px;margin:2px 0 0 -5px;font-weight:650;font-size:var(--t1);line-height:32px;border-radius:var(--s1)}.pn-add:hover{text-decoration:underline;text-underline-offset:4px;text-decoration-thickness:2px}
-.pn-intro{margin-top:var(--s7)}.pn-intro .pg-h{margin-bottom:var(--s3)}
-.pn-intro .p-one-said{grid-template-columns:minmax(0,1fr) auto 24px}.pn-intro .p-one-said>span:first-child{color:inherit;white-space:normal}
-/* the others who ask stand apart from your card */
-.pn-ask+.pn-also{margin-top:var(--s5)}
-/* what we know of them stands on its own pale ground */
-.pn-side{display:grid;gap:var(--s6)}
-.pn-notes{background:var(--field);border-radius:0 var(--r) var(--r) 0;padding:var(--s5);display:grid;gap:var(--s4)}
-.pn-notes .p-notes+.p-add,.pn-notes .p-add{margin:0}
-.p-one-said.pn-com{grid-template-columns:minmax(0,1fr) auto 24px;min-height:50px}
-.pn-side .pg-h+.p-said-list{margin-top:var(--s3)}
-}
-.pn-notes .p-talk select{background-color:var(--white)}
-@media (max-width:1360px),(max-height:840px){#v-legislator .pn-head{column-gap:var(--s6)}}
+.pn-ask.now{--c:var(--now)}.pn-ask.today{--c:var(--today)}.pn-ask.later{--c:var(--later)}.pn-ask.far{--c:var(--far)}.pn-ask.mate{--c:color-mix(in oklab,var(--mate) 34%,#fff)}.pn-ask.capitol{--c:var(--shore);color:var(--sea)}.pn-ask.nobody{--c:var(--white);box-shadow:inset 0 0 0 2px var(--ink)}
+.pn-ask h3{font-size:var(--t3);line-height:1.2;font-weight:700;margin:0}.pn-bill{margin-top:var(--s1);text-wrap:pretty}
+.pn-ask.big h3{font-size:var(--t4);line-height:1.1}.ln-in .pn-ask h3{margin:0}
+.pn-by{display:flex;gap:var(--s3);align-items:center;line-height:1.3}.pn-by .p-cal{width:56px;height:62px;flex:none}
+.pn-do{display:grid;gap:var(--s2)}
+.pn-more{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--s3);margin-top:var(--s3)}.pn-more>:last-child:nth-child(odd){grid-column:1/-1}
+.pn-near{display:grid;gap:var(--s3);margin-bottom:var(--s5);line-height:1.4}.pn-also{display:grid;gap:var(--s1);margin-block:var(--s4)}
+.pn-sheet h3,.pn-intro h3{margin-top:var(--s5)}
+.ct-row.pn-row{display:grid;grid-template-columns:minmax(0,1fr) 236px;gap:var(--s2) var(--s4);align-items:center;padding:10px 0;border-top:1px solid var(--line)}
+.pn-row .ct-who{font-size:var(--t2);line-height:1.35;padding:0;text-wrap:pretty}.pn-row .ct-who .p-go{text-align:left}.pn-row .ct-who p{color:var(--quiet);margin-top:2px}
+.pn-add{grid-column:1/-1;justify-self:start;display:inline-flex;align-items:center;gap:2px;margin-left:-5px;font-weight:650;min-height:36px;border-radius:var(--s1)}.pn-add:hover{text-decoration:underline;text-underline-offset:4px;text-decoration-thickness:2px}
+.pn-fold{display:flex;align-items:center;justify-content:space-between;gap:var(--s3);width:100%;min-height:52px;text-align:left;border-top:1px solid var(--line);border-radius:var(--s1)}.pn-fold:hover{background:var(--field)}.pn-fold[aria-expanded=true] svg{rotate:180deg}
+.pn-all{margin-top:var(--s4)}
+.pn-last{color:var(--quiet);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 
-#v-legislator{
-.pn-fold{display:flex;align-items:center;justify-content:space-between;gap:var(--s3);width:100%;min-height:52px;text-align:left;font-size:var(--t2);border-top:1px solid var(--line);border-radius:var(--s1)}.pn-fold:hover{background:var(--field)}.pn-fold[aria-expanded=true] svg{rotate:180deg}
-}
+/* one press opens where somebody stands, on a bill's page and on their own */
+:is(.ln-page,#v-bill){
+.pn-stand{display:flex;align-items:center;justify-content:space-between;gap:var(--s3);min-height:48px;padding:8px 14px;text-align:left;background:var(--field);border-radius:0 var(--r2) var(--r2) 0;line-height:1.3}
+.pn-stand span span{color:var(--quiet);font-weight:400}.pn-stand[aria-expanded=true] svg{rotate:180deg}
+.pn-stand.set{background:var(--shore)}.one .pn-stand b{font-weight:500;color:var(--quiet)}
+.pn-five{grid-column:1/-1;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:var(--s2)}.pn-five button{min-height:44px;padding:0 12px;text-align:left;border-radius:var(--r3);box-shadow:inset 0 0 0 1px var(--line);background:var(--white)}.pn-five [aria-pressed=true]{background:var(--ink);color:var(--white);font-weight:700}
 }
 
-/* real data: long towns and titles break instead of pushing a column wider */
-:is(#v-legislators,#v-committees){.lg-one,.lg-tile,.lab,.lg-com>*{min-width:0;overflow-wrap:anywhere}.lg-note{color:var(--quiet);font-size:var(--t2);margin:0 0 var(--s5) calc(var(--gutter) + var(--s5))}}
-#v-legislator{.pn-all{margin-top:var(--s4)}.pn-nocom{margin-top:var(--s3)}.pn-call.none{display:block}}
-/* an address too long to share its line with Email: the button goes under it */
-@media (min-width:1000px){#v-legislator .pn-call.long .btn{grid-area:auto;grid-column:1/-1;justify-self:start;margin-top:var(--s3)}}
+@media (min-width:1000px) and (max-width:1240px){.people-find{width:300px}.li-main:has(>.people-find) .li-head h1.d{padding-right:320px}.pn-more{grid-template-columns:minmax(0,1fr)}.people-team li{grid-template-columns:minmax(0,1.2fr) 140px minmax(0,1.6fr) 110px;column-gap:var(--s4)}}
+/* beside an open row the title and the box share less room: the box goes under it, and whose list it is under the words on top */
+@media (min-width:1000px) and (max-width:1300px){.li.sided .li-main:has(>.people-find) .li-row:has(>.li-tops){flex-wrap:wrap;row-gap:0}.li.sided .li-main:has(>.people-find) .li-who{margin-left:0}}
+@media (min-width:1000px){.li.sided .people-find{position:relative;inset:auto;width:auto;max-width:420px;margin-top:var(--s3)}.li.sided .li-main:has(>.people-find) .li-head h1.d{padding-right:0}}
 
 /* ---------- the phone ---------- */
 @media (max-width:999px){
-  :is(#v-legislators,#v-committees){display:flex;flex-direction:column;padding:0;
-  &::after{display:none}
-  .lg-title{order:-2;margin:0 16px}
-  .lg-find{order:-1;width:auto;align-self:stretch;margin:4px 16px 0;justify-self:stretch}
-  .lg-find input{height:48px}.lg-find svg{top:14px}
-  &>.pick{display:none}.pg .pick{display:flex;flex-wrap:wrap;height:auto;margin:-4px -10px var(--s4);padding:0 0 4px;gap:0;border-bottom:1px solid var(--line)}
-  .pick button{height:44px;line-height:44px;min-width:44px;padding:0 10px}
-  .pick i{flex:0 0 100%;height:0;margin:0}
-  .lg{flex:1 1 0;min-height:0;margin:0;padding:12px 16px 32px;overflow:hidden auto}
-  .lg-group{display:block}.lg-group+.lg-group{margin-top:28px}
-  .lab h2{padding-top:0}.lab{margin-bottom:var(--s3)}
-  .lg-grid,.lg-grid.tiles{grid-template-columns:minmax(0,1fr)}
-  .lg-coms{gap:var(--s3)}
-  .lg-com,.lg-com:first-child{grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"name name" "chair chair" "hear hear" "n mem" "who who";row-gap:2px;padding:10px 14px;border:1px solid var(--line);border-radius:0 24px 24px 0}
-  .lg-com.idle{grid-template-areas:"name name" "chair chair" "hear hear" "n mem" "who who"}
-  .lg-link,.lg-cname{min-height:44px}
-  .lg-hear.none{padding:4px 0}
-  .lg-who{grid-template-columns:minmax(0,1fr);gap:0;padding:4px 12px}
-  .lg-grid{gap:0}.lg-grid.tiles{gap:var(--s3);margin:0}
-  .lg-grid.mixed .lg-tile{grid-row:auto;margin:var(--s2) 0}
-  .lg-tile,.tiles .lg-tile{padding:14px 16px 16px;border-radius:0 24px 24px 0}
-  .lg-one{margin:0;padding:12px 0;min-height:48px;border-radius:0;border-bottom:1px solid var(--line)}
-  .tiles .lg-one{padding:14px 16px;border-bottom:0}
-  .lg-note{margin:0 0 var(--s4)}
-  .lg-group>.lab{position:sticky;top:-12px;z-index:3;display:flex;align-items:baseline;flex-wrap:wrap;gap:0 var(--s3);padding:var(--s4) 0 var(--s2);margin-bottom:0;background:var(--white)}
-  .lg-grid:not(.tiles) .lg-one:not(.bare){grid-template-columns:minmax(0,1fr) auto;column-gap:var(--s3);align-items:baseline}.lg-one:not(.bare) :is(.lg-at,.lg-said){grid-column:1/-1;grid-row:2}.lg-one .lg-have{grid-column:2;grid-row:1;text-align:right}
-  .lg-none{padding:6vh 0 0}.lg-none h1{font-size:var(--t5b)}
-  }
-  #v-legislator{
-  .pn-head{grid-template-columns:minmax(0,1fr);gap:var(--s4);padding:4px 0 var(--s5);overflow-wrap:anywhere}
-  .pn-call{grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--s1) var(--s3)}.pn-call .p-wrote,.pn-call .btn:only-of-type{grid-column:1/-1;justify-self:start}
-  .pn-ask .pn-with .p-go{display:inline;min-height:0;padding-block:12px;margin-block:-12px}
-  .pn-call .btn{grid-area:auto;justify-content:center;gap:var(--s3);height:52px;padding:0 var(--s3)}
-  .pn-call>p.pn-mail{display:block;grid-column:auto;justify-self:start;font-size:var(--t1);color:var(--quiet);user-select:all}
-  .pn-answer{max-width:none;margin-bottom:var(--s4)}
-  .pn-ask,.pn-ask.big{padding:16px;gap:var(--s3);border-radius:0 24px 24px 0;overflow-wrap:anywhere}
-  .pn-ask.big,.pn-ask.big.pn-today{grid-template-columns:minmax(0,1fr)}
-  .pn-ask.big h3{margin:0}
-  .pn-ask :is(.btn.main,.btn.second){justify-content:space-between}
-  .pn-ask .p-go{min-height:44px}
-  .pn-by{white-space:normal}
-  .pn-do,.pn-more{grid-template-columns:minmax(0,1fr)}
-  .pn-more>:last-child:nth-child(odd){grid-column:auto}.pn-more .pn-ask,.pn-more .pn-ask.mate{padding-left:16px}
-  .pn-all{width:100%;justify-content:center;height:48px}
-  .pn-add{min-height:44px}
-  .pn-sheet,.pn-intro{margin-top:var(--s6)}
-  .pn-intro .p-one-said{grid-template-columns:minmax(0,1fr) 24px}.pn-intro .p-one-said>span:not(:first-child){display:none}
-  .pn-notes{padding:16px;border-radius:0 24px 24px 0}
-  }
-}
-
-/* a stand nobody knows yet is one line: the name, and Unknown to press */
-@media (max-width:999px){.ct-row.pn-row.one{grid-template-columns:minmax(0,1fr) auto;column-gap:var(--s3);align-items:center;padding:6px 0}.ct-row.one .ct-who{padding:6px 0!important}.ct-row.one .pn-stand b{font-weight:500;color:var(--quiet)}.ct-row.one .pn-five{grid-column:1/-1;margin-bottom:var(--s3)}}
-
-/* ---------- what was last heard from them ---------- */
-.pn-last{color:var(--quiet);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
-.pn-note1{display:grid;gap:2px;width:100%;margin:0 0 var(--s4);padding:var(--s2) 0;text-align:left;font-size:var(--t2);line-height:1.4;border-block:1px solid var(--line)}
-.pn-words{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
-:is(#v-legislators,#v-committees) .lg-rest{margin:var(--s3) 0 var(--s5) calc(var(--gutter) + var(--s5))}@media (max-width:999px){:is(#v-legislators,#v-committees) .lg-rest{margin-left:0}}
-@media (min-width:1000px) and (max-width:1200px){:is(#v-legislators,#v-committees) .lg-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
-
-/* one press opens where somebody stands, on a bill's page and on their own */
-:is(#v-legislator,#v-bill){
-.pn-stand{display:flex;align-items:center;justify-content:space-between;gap:var(--s3);min-height:48px;padding:8px 14px;text-align:left;background:var(--field);border-radius:0 var(--r2) var(--r2) 0;line-height:1.3}
-.pn-stand span span{color:var(--quiet);font-weight:400;font-size:var(--t1)}.pn-stand[aria-expanded=true] svg{rotate:180deg}
-.pn-stand.set{background:var(--shore)}
-.pn-five{display:grid;gap:var(--s1)}.pn-five button{min-height:48px;padding:0 14px;text-align:left;border-radius:var(--r3);box-shadow:inset 0 0 0 1px var(--line);background:var(--white)}.pn-five [aria-pressed=true]{background:var(--ink);color:var(--white);font-weight:700}
+  .people-find{position:relative;inset:auto;width:auto;margin-bottom:var(--s2)}.people-find input{height:48px}.people-find svg{top:14px}.li-main:has(>.people-find) .li-head h1.d{padding-right:0;min-height:0}
+  .people-sug{position:static;margin-top:var(--s2)}.li-main:has(>.people-find) .li-t{margin-inline:calc(var(--edge)*-1)}
+  .ln-head>div:has(>.people-photo){column-gap:var(--s4)}.ln-head>div>.people-photo{width:84px;height:105px;grid-row:1}.ln-head>div:has(>.people-photo)>h1{grid-column:2;align-self:center}.ln-head>div:has(>.people-photo)>:not(h1,.people-photo){grid-column:1/-1}
+  .people-members .p-go,.people-way button{min-height:44px}
+  .people-two{grid-template-columns:minmax(0,1fr)}
+  .people-team li{grid-template-columns:minmax(0,1fr) auto}.people-team li>:nth-child(3){grid-column:1/-1;grid-row:3}.people-team li>div,.people-team li>:nth-child(2){grid-column:1}.people-team li>:nth-child(4){grid-column:2;grid-row:1}.people-team .p-go{min-height:44px}
+  .pn-ask,.pn-ask.big{padding:16px;border-radius:0 24px 24px 0;overflow-wrap:anywhere}.pn-ask :is(.btn.main,.btn.second){justify-content:space-between}.pn-ask .p-go{min-height:44px}
+  .pn-more{grid-template-columns:minmax(0,1fr)}.pn-all{width:100%;justify-content:center;height:48px}.pn-add{min-height:44px}
+  .ct-row.pn-row{grid-template-columns:minmax(0,1fr)}.ct-row.pn-row.one{grid-template-columns:minmax(0,1fr) auto}
+  :is(.ln-page,#v-bill) .pn-five{grid-template-columns:minmax(0,1fr)}
 }

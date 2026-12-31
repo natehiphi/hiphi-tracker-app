@@ -58,10 +58,10 @@ with sync_playwright() as p:
             ok([x[0] for x in t] == ['Approve', 'Ask for a change'] and all('second' in x[1] and 'main' not in x[1] for x in t), f'B12 {size}: the same on Next Up, opened with Read the testimony', t); shot(g, 'B12-next-up')
             g = page('KR', '#bill/HB1523'); ok(g.evaluate(DARK, '#v-bill .bp-move'), f'B12 {size}: your own job keeps its dark button')
 
-            for who, at, say in (('KR', '#legislator/135', 'Rick will ask'), ('KR', '#legislator/130', 'Kevin will ask'), ('PT', '#issue/let-counties-regulate-tobacco', 'Kevin will ask')):
+            for who, at, say in (('KR', '#legislator/135/bills', 'Rick will ask'), ('KR', '#legislator/130/bills', 'Kevin will ask'), ('PT', '#issue/let-counties-regulate-tobacco', 'Kevin will ask')):
                 g = page(who, at); t = g.evaluate("() => [...document.querySelectorAll('.pn-ask.mate, .is-job.mate')].filter(e => e.getClientRects().length).map(e => [e.innerText.replace(/\\s+/g, ' '), [...e.querySelectorAll('.btn')].map(b => [b.innerText.trim(), getComputedStyle(b).backgroundColor === 'rgb(43, 19, 33)'])])"); shot(g, 'B12-' + at[1:].replace('/', '-'))
                 ok(t and any(say in x[0] for x in t) and all(len(x[1]) == 2 and not any(b[1] for b in x[1]) for x in t), f'B12 {size}: {who} {at}, a teammate’s ask has its two buttons, outlined', t)
-            g = page('KR', '#legislator/130'); ok(g.evaluate(DARK, '#v-legislator .pn-ask.far'), f'B12 {size}: your own ask there keeps its dark button')
+            g = page('KR', '#legislator/130/bills'); ok(g.evaluate(DARK, '#v-legislator .pn-ask.far'), f'B12 {size}: your own ask there keeps its dark button')
 
         if want('B13'):
             for who, n in (('KR', 'HB1518'), ('KR', 'HB2360'), ('KR', 'HB1732'), ('KV', 'HB1563')):

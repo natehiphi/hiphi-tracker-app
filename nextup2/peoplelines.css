@@ -1,0 +1,9 @@
+/* Next Up 2: a talk written down (talk.js), and the talks on somebody's page. Everything else in the panel is the shared form (ui.css). */
+.talk .u-chip .talk-x{font-style:normal;margin-left:10px}
+.talk-more{min-height:44px;padding:8px 4px;font-weight:600;text-decoration:underline;text-decoration-color:var(--line);text-underline-offset:4px;text-align:left}.talk-more:hover{text-decoration-color:currentColor}
+.talk-on{display:grid;gap:var(--s1);margin-top:var(--s2)}.talk input[type=date]{max-width:260px}
+.talk-was summary{min-height:44px;display:flex;align-items:center;font-weight:600;cursor:pointer}.talk-was p{padding-block:var(--s2)}.talk-was span{color:var(--quiet)}
+.talk-list{display:grid;max-width:44em;list-style:none;padding:0;margin:0}.ln-in p+.talk-list{margin-top:var(--s4)}.talk-list li{padding-block:var(--s4);border-top:1px solid var(--line)}.talk-list li:first-child{border-top:0;padding-top:0}
+.talk-by{color:var(--quiet);margin-top:4px}.talk-list .talk-who{font-weight:700}.talk-said{line-height:1.45;white-space:pre-line}
+.talk-open{min-height:32px;font-weight:600;text-decoration:underline;text-decoration-color:var(--line);text-underline-offset:4px}.talk-open:hover{text-decoration-color:currentColor}
+@media (max-width:999px){.talk-open{min-height:44px}}
