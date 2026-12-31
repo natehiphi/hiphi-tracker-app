@@ -1251,7 +1251,7 @@ def after_a_week_out(p):
         what = ('its committee put the decision off to this day', 'the record names another day', 'the record is another committee’s')[i - 7]
         ev("n => window.__nextup.APP.leaf('bill', n)", n[i]); t.pg.wait_for_timeout(1200); s = t.text('#leaf'); ok('Hearing' in s and s.count('The decision was put off to this day') == int(said), f'put off, panel: {what}', s[:400])
         if said: t.shot('out-put-off')
-        t.pg.keyboard.press('Escape'); ev("n => { location.hash = '#bill/' + n.replace(' ', ''); }", n[i]); t.pg.wait_for_timeout(1200); s = t.text('.view:not([hidden]) .bp-road'); ok('Hearing' in s and s.count('The decision was put off to this day') == int(said), f'put off, bill page: {what}', s[:400])
+        t.pg.keyboard.press('Escape'); ev("n => { location.hash = '#bill/' + n.replace(' ', ''); }", n[i]); t.pg.wait_for_timeout(1200); s = t.text('.view:not([hidden]) .ln-say'); ok(re.search('hears it|decides on it', s) and s.count('The decision was put off to this day') == int(said), f'put off, bill page: {what}', s[:400])
         if said: t.shot('out-put-off-page')
         ev("() => { location.hash = '#next-up'; }"); t.pg.wait_for_timeout(500)
     t.done('after a week out')

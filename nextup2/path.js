@@ -1,11 +1,10 @@
 // A bill's way through the session, as one line (R-438, Nate 25 Dec 2026: "Bills need to have a legislative pathway showing where they are within session").
 // The same stops for every bill, so they are learnt once. Where a bill is comes only from what is already loaded, because the lists draw
-// hundreds of them; the bill's own page adds the days the history knows, from road(n). Both sizes read pathOf(), so they cannot disagree.
+// hundreds of them; what was decided at a stop, and when, opens from its name (facts.js, the panel "way"). Every size reads pathOf(), so they cannot disagree.
+import * as F from './fetched.js';
 import * as M from './m.js';
 import { codesOf, carryWords } from '../staff6/model.js';
 import { KIT as K } from './kit.js';
-import { road } from './road.js';
-import * as F from './fetched.js';
 import { soon } from './soon.js';
 
 const { esc } = K, nb = K.nb, share = (a, b) => a.some(x => b.includes(x));
@@ -66,46 +65,26 @@ export const pathLine = n => {
   return `<span class="pa-line"><span class="pa-marks${idleSince(b) ? ' idle' : ''}" aria-hidden="true">${l.map(s => `<b class="${s.state}"></b>`).join('')}</span><span class="pa-words">${esc(pathWords(b, l))}</span></span>`;
 };
 
-// A date never breaks between its day and its month.
-const dated = t => esc(t).replace(/\b\w{3} \d+ \w+/g, x => nb(x));
-const SR = { skip: 'no talks', done: 'done', now: 'here now', stopped: 'stopped here', ahead: 'not yet', after: 'never reached' };
-
-// What is true at the stop the bill is at: which committee, when it is heard, and by when that committee has to pass it.
-const ORD = ['1st', '2nd', '3rd'];
-// With no committee named, the day is for REACHING the last one, not for being through it (Lateral; R-440).
-const mustBy = b => !b.at.length && /lateral/.test(b.gate?.id || '') ? 'Must reach its last committee by' : 'Must pass by';
-function nowSay(b, s, past) {
-  const n = b.number, on = s.by != null && nb(M.date(s.by)), at = s.key[0] === 'c' && b.at.length, many = at && b.at.length > 1;
-  // The stop already names the chamber, so the committee goes without it.
-  const com = at && `<b>${esc(M.stopName(b.at).replace(/^(House|Senate) /, ''))}${s.of > 1 && s.done != null ? `, ${nb(`${ORD[s.done] || `${s.done + 1}th`} of ${s.of}`)}` : ''}</b>`;
-  const since = idleSince(b);
-  // Carried over with no committee yet, the Lateral rule is still the one to say (R-440).
-  if (since) return [com, `No movement since ${since}`, s.by > 0 && (mustBy(b) !== 'Must pass by' ? `${mustBy(b)} ${on}` : `The ${b.year} deadline ${s.key === 'talks' ? 'to agree' : s.key[0] === 'v' ? 'for this vote' : at ? `for ${many ? 'these committees' : 'this committee'}` : 'for this step'} is ${on}`)];
-  if (s.key === 'gov') return ['On the desk'];
-  if (s.key === 'talks') return ['Agreeing on one version', on && `Agree by ${on}`];
-  if (s.key[0] === 'v') return ['Waiting for the vote', on && `Must pass by ${on}`];
-  const h = M.hearingsOf(n)[0], a = M.answer(n), hold = past && past.find(x => x.state === 'now' && x.how === 'deferred');
-  const status = h ? `Hearing ${nb(esc(M.date(h.at)))}, ${nb(M.time(h.at))}, ${nb(esc(M.roomSay(h)))}` : hold ? `Put on hold${hold.at != null ? ` ${nb(esc(M.date(hold.at)))}` : ''}` : a.promised ? dated(a.promised)
-    : b.heard ? `Heard ${nb(esc(M.date(b.heard.at)))}, no vote yet` : M.lost(n) ? 'Hearing cancelled' : !b.at.length ? 'Not assigned yet' : 'No hearing yet';
-  return [com, status, on && (at ? `${many ? 'These committees' : 'This committee'} must pass it by ${on}` : `${mustBy(b)} ${on}`)];
+const SR = { skip: 'nothing recorded', done: 'done', now: 'here now', stopped: 'stopped here', ahead: 'not yet', after: 'never reached' };
+/** by when the bill has to be through the stop it is at, in a few words, or why it does not move; '' when neither is known */
+export function mustSay(b, s = pathOf(b).find(x => x.state === 'now')) {
+  if (!s) return ''; const since = idleSince(b), on = s.by > 0 && s.by < Infinity ? M.date(s.by) : '';
+  if (since) return `No movement since ${since}`; if (s.key === 'gov') return 'On the desk'; if (!on) return '';
+  // With no committee named, the day is for REACHING the last one, not for being through it (Lateral; R-440).
+  return s.key === 'talks' ? `Agree by ${on}` : !b.at.length && /lateral/.test(b.gate?.id || '') ? `Reach its last committee by ${on}` : `Pass by ${on}`;
 }
-
-/** the whole line, for the bill's own page */
+/** the six stops for the bill's own page: a mark and a name each, and one more line only where it is now. A stop that is behind it opens what was decided there (facts.js) */
 export function pathFull(n) {
-  const b = soon.path && M.bill(n), stops = b && pathOf(b); if (!stops || !stops.length) return '';
-  const past = road(n), since = idleSince(b);                   // the days, once the history is here
-  const hist = F.history(b), met = !!hist && hist.some(e => TALKS.test(e.text));
-  const dayOf = s => { const x = past.filter(p => p.state === 'done' && p.chamber === s.chamber && p.kind === (s.key[0] === 'c' ? 'committee' : 'floor') && p.at != null).pop(); return s.chamber && x ? nb(esc(M.date(x.at))) : ''; };
-  const item = s => {
-    // The history can show the talks that the row alone did not; without it nothing is claimed either way.
-    const state = s.state === 'skip' && met ? 'done' : s.state, none = state === 'skip' && hist && hist.length;
-    const say = state === 'done' ? [b.stage !== 'law' && s.key === 'talks' ? 'Agreed' : dayOf(s)]
-      : state === 'skip' ? [none && 'Not needed']
-      : state === 'now' ? nowSay(b, s, past)
-      : state === 'stopped' ? ['Stopped here']
-      : state === 'after' ? [] : [s.key === 'talks' ? 'If the two versions differ' : !since && s.by != null && `by ${nb(M.date(s.by))}`];
-    const sr = state === 'skip' ? (none ? '' : 'nothing recorded') : state === 'now' && since ? 'where it stood' : SR[state];
-    return `<li class="${state}"${state === 'now' || state === 'stopped' ? ' aria-current="step"' : ''}><i aria-hidden="true">${state === 'done' ? K.tickOn(14) : ''}</i><p class="pa-name">${esc(s.name)}${sr ? `<span class="sr">, ${sr}</span>` : ''}</p>${say.filter(Boolean).map(x => `<p class="pa-say">${x}</p>`).join('')}</li>`;
-  };
-  return `<ol class="pa-full${since ? ' idle' : ''}" aria-label="Where it is in the session">${stops.map(item).join('')}</ol>`;
+  const b = soon.path && M.bill(n), all = b && pathOf(b); if (!all || !all.length) return '';
+  // The history can show the talks that the row alone did not; without it nothing is claimed either way.
+  const since = idleSince(b), hist = F.history(b), met = !!hist && hist.some(e => TALKS.test(e.text)), stops = all.map(s => s.state === 'skip' && met ? { ...s, state: 'done' } : s), at = s => s.state === 'now' || s.state === 'stopped';
+  const say = s => s.state === 'now' ? M.stillSays(b) ? '' : mustSay(b, s) :      // not moved: the sentence over it says so
+     s.state === 'stopped' ? 'Stopped here' : '', name = s => `${esc(s.name)}<span class="sr">, ${s.state === 'now' && since ? 'where it stood' : s.state === 'skip' && hist?.length ? 'not needed' : SR[s.state]}</span>`;
+  const open = s => /^(done|now|stopped)$/.test(s.state) && s.chamber;
+  return `<ol class="pa-full${since ? ' idle' : ''}" aria-label="Where it is in the session">${stops.map(s => `<li class="${s.state}"${at(s) ? ' aria-current="step"' : ''}><i aria-hidden="true"></i>${open(s) ? `<button type="button" class="pa-name" ${K.does('leaf', 'way', `${n}|${s.key}`)}>${name(s)}</button>` : `<p class="pa-name">${name(s)}</p>`}${say(s) ? `<p class="pa-say">${nb(esc(say(s)))}</p>` : ''}</li>`).join('')}</ol>`;
+}
+/** the same in one line, for a phone: a press opens every stop */
+export function pathBar(n) {
+  const b = soon.path && M.bill(n), l = b && pathOf(b); if (!l || !l.length) return ''; const s = l.find(x => x.state === 'now' || x.state === 'stopped'), must = s?.state === 'now' ? mustSay(b, s) : '', words = !s || s.state === 'stopped' ? pathWords(b, l) : `${s.chamber || s.name}${must ? `, ${must.charAt(0).toLowerCase()}${must.slice(1)}` : ''}`;
+  return `<button type="button" class="pa-bar${idleSince(b) ? ' idle' : ''}" ${K.does('leaf', 'way', n)}><span class="pa-steps" aria-hidden="true">${l.map(x => `<i class="${x.state}"></i>`).join('')}</span><span class="pa-words">${esc(words)}</span><span class="sr">, see the whole way</span>${K.line('next', 24)}</button>`;
 }
