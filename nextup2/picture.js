@@ -76,7 +76,7 @@ APP.extra.push(() => { const h = dataHours(); return M.admin() && !DEMO && C.sea
 function deadlines(l, who) {
   const g = C.byGate(l).filter(x => x.t < Infinity), no = C.noAsk(l), b = (x, w) => door(w, `gate:${x.gate.id}`, who, { by: x.gate.id }, x.list), day = t => esc(M.date(t));
   const first = g[0], next = g[1], say = !first ? (C.need(l).length ? '' : l.length ? 'None of them needs a hearing now.' : '') : `${b(first, first.list.length)} must have a hearing by ${day(first.t)} or ${first.list.length === 1 ? 'it stops' : 'they stop'}${next ? `, ${b(next, next.list.length)} more by ${day(next.t)}` : ''}${g[2] ? ` and ${b(g[2], g[2].list.length)} by ${day(g[2].t)}` : ''}.`;
-  return `${say}${no.length ? ` Nobody has asked for ${door(no.length, 'noask', who, { hearing: 'noask' }, no)} of them yet.` : ''}`;
+  return `${say}${no.length ? ` Nobody has asked for ${door(no.length, 'noask', who, { hearing: 'noask' }, no)} of them.` : ''}`;
 }
 const gateOf = key => key.startsWith('gate:') ? ['Need a hearing by the same day', who => (C.byGate(C.ours(who)).find(x => `gate:${x.gate.id}` === key) || { list: [] }).list] : null;
 const listOf = key => gateOf(key) || lists[key];

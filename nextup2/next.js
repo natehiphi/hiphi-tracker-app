@@ -157,7 +157,7 @@ function acts(j) {
   if (j.kind === 'position') return `<div class="choose">${KIT.positions('position', j.bill, true)}</div>${soft}`;
   if (j.kind === 'assign') return `<div class="choose">${KIT.people('assign', j.id, null, p => AWAY.tileSay(p, true) || KIT.few(M.working().filter(b => M.isLead(b, p)).length, 'bill'))}</div>${soft}`;
   if (M.asking(j) && M.mailed(j.id)) return KIT.sent(j);
-  const second = j.kind === 'check' ? `<button type="button" class="btn second" ${does('notfiled', j.id)}>${esc(k.second)}</button>` : j.nodoc || (M.asking(j) && !M.chairsTo(j.b).length) || (k.out === 'letter' && !M.DEMO && !j.doc) ? '' : k.out ? `<button type="button" class="btn second" ${does('finish', j.id)}>${esc(k.second)}${line('tick')}</button>` : `<button type="button" class="btn second" ${does('nx-change', j.id)}>${esc(k.second)}</button>`;
+  const second = j.kind === 'check' ? `<button type="button" class="btn second" ${does('notfiled', j.id)}>${esc(k.second)}</button>` : j.nodoc || (M.asking(j) && !M.chairsTo(j.b).length) || (k.out === 'letter' && !M.DEMO && !j.doc) ? '' : k.out ? `<button type="button" class="btn second" ${does('finish', j.id)}>${j.kind === 'fix' ? `Send it again<span class="sr">: ${esc(k.second)}</span>` : esc(k.second)}${line('tick')}</button>` : `<button type="button" class="btn second" ${does('nx-change', j.id)}>${esc(k.second)}</button>`;
   // Filing is a step of its own: the PDF, the Capitol's page, its questions with our answers (filing.js).
   const filing = k.out === 'capitol' && !j.nodoc ? KIT.main(j, 28) : '';
   // The letter argues for a side we have left: it is opened first, and the step that sends it on is a quiet one.
@@ -401,7 +401,8 @@ document.addEventListener('keydown', ev => { if (ev.key === 'Escape' && panel &&
 // ---------- the keys ----------
 // J and K open the next job and the one before it, in the order of "All with you". The heading has the focus, so a screen reader follows. Looking through them approves, sends, files and takes over nothing (home-47).
 const mouse = matchMedia('(hover:hover) and (pointer:fine)');
-const step = by => { if (!mouse.matches || panel) return false; if (holds()) { if (by > 0) APP.verbs['nx-next'](); return; } const l = coming(null, null), x = openX(), cur = x || open(), i = cur ? l.findIndex(j => j.id === cur.id || (j.more || []).some(m => m.id === cur.id)) : -1, to = l[i + by]; if (!cur || !to) { APP.say(by > 0 ? 'That is the last one' : 'That is the first one'); return; } openNow(to.id, by); };
+// At an end it says so; an Undo that stands there is not written over.
+const step = by => { if (!mouse.matches || panel) return false; if (holds()) { if (by > 0) APP.verbs['nx-next'](); return; } const l = coming(null, null), x = openX(), cur = x || open(), i = cur ? l.findIndex(j => j.id === cur.id || (j.more || []).some(m => m.id === cur.id)) : -1, to = l[i + by]; if (!cur || !to) { const say = by > 0 ? 'That is the last one' : 'That is the first one'; if ($('#undo').hidden) APP.tell(say); else APP.say(say); return; } openNow(to.id, by); };
 key('j', 'The next job on Next Up', () => step(1), { on: 'next-up' }); key('k', 'The job before it', () => step(-1), { on: 'next-up' });
 // While an approval is open. Approve is Shift and A, never a plain a: a letter meant for another window once approved two (19 Sep 2026).
 const reading = () => { const j = APP.view === 'next-up' && mouse.matches && !holds() && !panel && !openX() && open(); return j && signs(j) ? j : null; }, press = s => { const b = $(`.open .acts ${s}, .open .soft ${s}`, V()); if (b) b.click(); return !!b; };

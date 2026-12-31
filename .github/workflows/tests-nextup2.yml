@@ -52,6 +52,9 @@ jobs:
       - name: "Next Up 2: Big Picture, the team’s day, a teammate and the update (R-451)"
         if: ${{ !cancelled() && matrix.shard == 1 }}
         run: python3 tests/nextup2_picture.py http://127.0.0.1:8833
+      - name: "Next Up 2: what the reviewers found on the first page, Big Picture and the lists (R-451)"
+        if: ${{ !cancelled() && matrix.shard == 1 }}
+        run: python3 tests/nextup2_mend1.py http://127.0.0.1:8833
       # machine 2, about 16 minutes
       - name: "Next Up 2: dates on the picks in My Plan, the month as a calendar, and Week beside the hearings"
         if: ${{ !cancelled() && matrix.shard == 2 }}
