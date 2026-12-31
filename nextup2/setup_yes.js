@@ -3,7 +3,7 @@
 import * as M from './m.js';
 import * as U from './ui.js';
 import * as S2 from './setup_parts.js';
-import { S, DB, DEMO, waitingChanges, practiceKept } from '../staff6/data.js';
+import { S, DB, DEMO, waitingChanges } from '../staff6/data.js';
 import { KIT as K } from './kit.js';
 import { APP } from './app.js';
 import { ask, forgetAll } from './fetched.js';
@@ -20,16 +20,18 @@ const row = c => (c.kind === 'bill' ? S.bills : c.kind === 'issue' ? S.issues : 
 const of = c => { const r = row(c); return !r ? 'something that is gone' : c.kind === 'bill' ? num(r) : r.name || r.title; }, place = c => { const r = row(c); return !r ? null : c.kind === 'bill' ? ['page', 'bill', num(r)] : c.kind === 'issue' ? ['page', 'issue', r.slug || M.slug(r.name)] : null; };
 const value = (k, v) => v == null || v === '' || Array.isArray(v) && !v.length ? 'Nothing' : typeof v === 'boolean' ? (v ? 'Yes' : 'No') : k === 'stance' ? SIDE[v] || String(v) : /_until$/.test(k) ? M.date(M.toT(`${v}T22:00:00Z`)) : String(v);
 const keys = c => Object.keys(c.fields || {}), what = c => M.list(keys(c).map((k, i) => i ? low(say(c.kind, k)) : say(c.kind, k))), by = c => M.nameOfId(c.proposed_by);
-export const list = () => waitingChanges().filter(c => c.kind !== 'position');
+const many = c => keys(c).length > 1 || keys(c)[0] === 'talking_points', them = c => many(c) ? 'them' : 'it';
+export const list = () => { samples(); return waitingChanges().filter(c => c.kind !== 'position'); };
 const line1 = c => { const k = keys(c), v = k.length === 1 && typeof c.fields[k[0]] === 'string' ? `: “${value(k[0], c.fields[k[0]])}”` : ''; return `${by(c)}, ${M.when(M.toT(c.proposed_at))}${v.length > 90 ? `${v.slice(0, 88)}…”` : v}`; };
 
-/** Two samples to try it on, once Setup is opened in the practice copy: nothing in them is new wording, only a bill's own words, one shorter and one longer */
+/** Two samples to try it on, in the practice copy, from the first moment somebody asks what waits: made when Setup's page was drawn, the number on its line and the first page were wrong until then. Nothing in them
+ *  is new wording, only a bill's own words, one longer and one shorter. A day that has a change of its own, answered or not, gets none */
 let sampled = !DEMO;
-const samples = () => {
-  if (sampled) return; sampled = true; if (practiceKept() || window.HIPHI_WEEK || list().length) return; const who = (S.advocates || []).find(a => a.initials === 'KV') || S.advocates[0], l = M.bills().filter(b => b.raw?.nickname && b.raw.talking_points?.length > 1 && b.stage !== 'stopped').slice(0, 2); if (l.length < 2) return;
+function samples() {
+  if (sampled || !M.bills().length) return; sampled = true; if (window.HIPHI_WEEK || (S.publicChanges || []).some(c => c.kind !== 'position')) return; const who = (S.advocates || []).find(a => a.initials === 'KV') || S.advocates[0], l = M.bills().filter(b => b.raw?.nickname && b.raw.talking_points?.length > 1 && b.stage !== 'stopped').slice(0, 2); if (l.length < 2) return;
   const put = (b, fields, h) => (S.publicChanges ||= []).push({ id: `pc-setup-${b.raw.id}`, kind: 'bill', target_id: b.raw.id, fields, before: Object.fromEntries(Object.keys(fields).map(k => [k, b.raw[k] ?? null])), proposed_by: who.id, proposed_at: new Date(Date.now() - h * 36e5).toISOString(), status: 'waiting', decided_by: null, decided_at: null, note: null });
   put(l[0], { nickname: `${l[0].raw.nickname} bill` }, 3); put(l[1], { talking_points: l[1].raw.talking_points.slice(0, -1) }, 20);
-};
+}
 
 // ---------- the answer ----------
 const COLS = { bill: 'nickname,talking_points,public_summary,public_action,public_action_until,is_public', issue: 'name,description,talking_points,stance,category,outlook,recommended,first_visit,icon', list: 'title,description,is_published,icon,slug' }, TABLE = { bill: 'bills', issue: 'issues', list: 'public_lists' };
@@ -44,16 +46,18 @@ async function again(id, seen) {
 const moved = c => { const r = row(c); return !!r && Object.keys(c.before || {}).some(k => k in r && !same(r[k], c.before[k])); };
 async function decide(id, yes, note, seen) {
   const c = await again(id, seen); if (yes && moved(c) && !seen.moved) stop(`${of(c)} has changed since ${by(c)} wrote this. You see it as it is now. Nothing was saved.`);
-  await S2.saying(DB.decidePublicChange(id, yes, note)); saveStore(); return { on: `yes:${id}`, say: yes ? `Yes. ${what(c)} of ${of(c)} is changed` : `Sent back to ${by(c)}. Nothing was changed on ${of(c)}`, bill: c.kind === 'bill' ? of(c) : undefined };
+  await S2.saying(DB.decidePublicChange(id, yes, note)); saveStore(); return { on: `yes:${id}`, say: yes ? `Yes. ${what(c)} of ${of(c)} ${many(c) ? 'are' : 'is'} changed` : `Sent back to ${by(c)}. Nothing was changed on ${of(c)}`, bill: c.kind === 'bill' ? of(c) : undefined };
 }
 
 // ---------- the page and its panel ----------
 const positions = () => APP.under.find(x => x.id === 'positions' && x.may()), toPublish = () => positions() && APP.toPublish?.() || 0, count = () => toPublish() + list().length + readyOnes().length;
 // An issue that its owner has marked as ready waits for a yes as well (setup_session.js has its panel).
 const readyOnes = () => (S.issues || []).filter(i => !i.archived_at && i.published_at && i.prep_state === 'ready'), readyPress = () => { const l = readyOnes(); return l.length === 1 ? ['leaf', 'setup-prep', l[0].id] : ['leaf', 'setup-owner', 'ready']; }, owners = l => M.list([...new Set(l.filter(i => i.owner_id).map(i => M.nameOfId(i.owner_id)))]);
+/** the rows of the page: [what it is, whose and since when, what a press opens] */
+const all = () => { const l = list(), n = toPublish(), r = readyOnes(); return [...(n ? [['Positions to publish', `${n} ${n === 1 ? 'bill' : 'bills'}`, ['leaf', 'positions']]] : []), ...(r.length ? [[r.length === 1 ? `${r[0].name}, ready for ${prepYear()}` : `Issues that are ready for ${prepYear()}`, r.length === 1 ? owners(r) : few(r.length, 'issue'), readyPress()]] : []), ...l.map(c => [`${what(c)}, ${of(c)}`, line1(c), ['leaf', 'setup-yes', c.id]])]; };
 export const line = { key: 'yes', name: 'Waiting for your yes', say: () => { const n = count(); return n ? `${n} ${n === 1 ? 'waits' : 'wait'} for you` : 'Nothing waits'; }, mark: () => count() || '',
-  draw: () => { samples(); if (!DEMO) ask('setup:yes', () => DB.publicChanges().then(() => true)); const l = list(), n = toPublish(), r = readyOnes();
-    return n || l.length || r.length ? S2.rows([...(n ? [['Positions to publish', `${n} ${n === 1 ? 'bill' : 'bills'}`, ['leaf', 'positions']]] : []), ...(r.length ? [[r.length === 1 ? `${r[0].name}, ready for ${prepYear()}` : `Issues that are ready for ${prepYear()}`, r.length === 1 ? owners(r) : few(r.length, 'issue'), readyPress()]] : []), ...l.map(c => [`${what(c)}, ${of(c)}`, line1(c), ['leaf', 'setup-yes', c.id]])]) : U.empty('Nothing waits for you. A teammate’s new short name or talking point comes here first.', 'See all our bills', ['go', 'bills']); } };
+  draw: () => { if (!DEMO) ask('setup:yes', () => DB.publicChanges().then(() => true)); const l = list(), n = toPublish(), r = readyOnes();
+    return n || l.length || r.length ? S2.rows(all()) : U.empty('Nothing waits for you. A teammate’s new short name or talking point comes here first.', 'See all our bills', ['go', 'bills']); } };
 const words = (k, v, other) => Array.isArray(v) && v.length ? `<ul>${v.map(x => `<li>${other && !other.includes(x) ? `<b>${esc(x)}</b>` : esc(x)}</li>`).join('')}</ul>` : `<p>${esc(value(k, v))}</p>`;
 const seen = new Map();      // what the panel showed, so that an answer is an answer to that
 U.panel('setup-yes', id => {
@@ -62,7 +66,7 @@ U.panel('setup-yes', id => {
   const pair = k => { const now = r ? r[k] : c.before?.[k], next = c.fields[k], pts = Array.isArray(next), gone = pts ? (now || []).filter(x => !next.includes(x)).length : 0, fresh = pts ? next.filter(x => !(now || []).includes(x)).length : 0;
     const n = pts ? cap([fresh && `${fresh} new`, gone && `${gone} taken off`, !fresh && !gone && 'in another order'].filter(Boolean).join(', ')) : '';
     return `<section>${keys(c).length > 1 ? S2.head(say(c.kind, k), n) : n ? `<p class="s2-p s2-first">${esc(n)}.</p>` : ''}<div class="s2-two"><div><h3>Now</h3>${words(k, now, pts ? next : null)}</div><div><h3>${esc(name)} wants</h3>${words(k, next, pts ? now || [] : null)}</div></div></section>`; };
-  return { title: `${what(c)}, ${of(c)}`, sub: `${name} changed ${keys(c).length === 1 && !/s$/.test(what(c)) ? 'it' : 'them'} ${M.when(M.toT(c.proposed_at))}.`, html: `${off ? `<p class="s2-says">${esc(`${of(c)} has changed since ${name} wrote this.${dead ? ` You can only send it back, so that ${name} looks again.` : ' A yes puts these words in the place of what is there now.'}`)}</p>` : ''}${keys(c).map(pair).join('')}
+  return { title: `${what(c)}, ${of(c)}`, sub: `${name} changed ${them(c)} ${M.when(M.toT(c.proposed_at))}.`, html: `${off ? `<p class="s2-says">${esc(`${of(c)} has changed since ${name} wrote this.${dead ? ` You can only send it back, so that ${name} looks again.` : ' A yes puts these words in the place of what is there now.'}`)}</p>` : ''}${keys(c).map(pair).join('')}
     <div class="s2-acts">${dead ? '' : S2.button('Yes, change it', ['setup-yesgo', id], { main: true })}${go ? S2.button(c.kind === 'bill' ? 'Open the bill' : 'Open the issue', go) : ''}</div>${dead ? '' : `<p class="s2-p s2-under">Everybody sees the new words at once, and ${esc(name)} is told. There is no Undo: to change it later, change the words themselves.</p>`}
     ${S2.head(dead ? 'Send it back' : 'Or send it back')}<div class="s2-go">${U.form(`setup-no:${id}`, { ask: [{ key: 'why', label: `Why? ${name} gets these words`, kind: 'long', must: true }], send: `Send it back to ${name}`, save: v => decide(id, false, v.why.trim().slice(0, 400), seen.get(id)), then: () => APP.back() })}</div>` };
 });
@@ -71,7 +75,10 @@ APP.saves('setup-yesgo');
 // What waits is not among the things the app reads at the start. An admin's first page asks for it, and again after five minutes: the minute's own look does not bring it.
 let askedAt = 0, asking = false; const sign = () => JSON.stringify(list().map(c => [c.id, c.fields]));
 const lookFor = () => { if (DEMO || asking || Date.now() - askedAt < 3e5) return; asking = true; const was = sign(); DB.publicChanges().catch(e => console.warn('changes that wait:', e?.message || e)).then(() => { asking = false; askedAt = Date.now(); if (sign() !== was) M.refresh('fetched'); }); };
-// On an admin's first page: one line, however many wait. Positions have a line of their own under the name.
-APP.extra.push(() => { if (M.admin()) lookFor(); const l = M.admin() ? list() : [], r = M.admin() ? readyOnes() : []; if (!l.length && !r.length) return []; const c = l[0], n = l.length + r.length, whose = M.list([...new Set([...l.map(by), ...r.filter(i => i.owner_id).map(i => M.nameOfId(i.owner_id))])]);
+// On an admin's first page: one job, however many wait, with what it is about on the paper beside it. Positions alone are no job: they have a line of their own under the name.
+const sheet = (head, html) => `<div class="sheet"><div class="paper"><div class="band quiet"><span>${esc(head)}</span></div><div class="words">${html}</div></div></div>`;
+APP.extra.push(() => { if (M.admin()) lookFor(); const l = M.admin() ? list() : [], r = M.admin() ? readyOnes() : []; if (!l.length && !r.length) return [];
+  const c = l[0], k = toPublish(), n = l.length + r.length + k, sent = waitingChanges().filter(x => x.kind === 'position'), whose = M.list([...new Set([...l, ...(k ? sent : [])].map(by).concat(r.filter(i => i.owner_id).map(i => M.nameOfId(i.owner_id))))]);      // the number is that of the page it opens, positions too
   if (!l.length && n === 1) return [{ id: `yes:${r[0].id}`, title: `${r[0].name} for ${prepYear()}: yes or no?`, say: `${whose || 'Its owner'} marked it as ready`, until: null, label: 'Look at it', press: readyPress() }];
-  return [n === 1 ? { id: `yes:${c.id}`, title: `${what(c)} of ${of(c)}: yes or no?`, say: `${by(c)} changed ${keys(c).length === 1 && !/s$/.test(what(c)) ? 'it' : 'them'}`, until: null, label: 'Look at it', press: ['leaf', 'setup-yes', c.id] } : { id: 'yes', title: `${n} ${!r.length ? 'changes' : l.length ? 'things' : 'issues'} wait for your yes`, say: whose, until: null, label: 'See them', press: ['to', '#setup/yes'] }]; });
+  return [n === 1 ? { id: `yes:${c.id}`, title: `${what(c)} of ${of(c)}: yes or no?`, say: `${by(c)} changed ${them(c)}`, until: null, label: 'Look at it', press: ['leaf', 'setup-yes', c.id], paper: sheet(`${by(c)} wants`, keys(c).map(x => words(x, c.fields[x])).join('')) }
+    : { id: 'yes', title: `${n} ${!r.length ? 'changes' : l.length || k ? 'things' : 'issues'} wait for your yes`, say: k > sent.length ? '' : `From ${whose || 'the team'}`, until: null, label: 'See them', press: ['to', '#setup/yes'], paper: sheet('What waits', all().slice(0, 5).map(([a, b]) => `<p><b>${esc(a)}</b><br>${esc(b)}</p>`).join('')) }]; });

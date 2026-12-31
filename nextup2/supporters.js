@@ -15,6 +15,7 @@ import { INTERESTS, ISLANDS, personName, parsePeopleCSV, geoSuggest, geoDistrict
 import { KIT as K } from './kit.js';
 import { APP } from './app.js';
 import { LIST } from './list.js';
+import { ask as once } from './fetched.js';
 
 const { esc, does, line } = K, U = UI.U || UI, ID = 'supporters', $ = (s, r) => (r || document).querySelector(s);
 const few = (n, one, many) => `${n.toLocaleString('en-US')} ${n === 1 ? one : many || one + 's'}`, big = s => s.charAt(0).toUpperCase() + s.slice(1), plain = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036fʻ’‘']/g, '').toLowerCase();
@@ -68,11 +69,17 @@ const followNew = async (ids, v) => { const me = M.meId(), who = v.who || me, wh
 APP.verbs['supporters-done'] = id => save(() => followDone(id)); APP.saves?.('supporters-done');
 const doneBtn = (f, main) => `<button type="button" class="btn small ${main ? 'main' : 'second'}" ${does('supporters-done', f.id)} aria-label="Done: ${esc(f.what)}">Done</button>`;
 
+// Beside the job, as beside an ask to a chair: who it is, how to reach them, and what was written down last. Without it most of the field stood empty on a laptop.
+const lately = id => { once(`supporter-notes:${id}`, () => DB.personNotes(id).catch(x => { throw clean(x); })); return (S.peopleNotes?.[id] || [])[0]; };
+const who = f => { const p = f.person || person(f.person_id) || {}, n = lately(f.person_id);
+  return `<div class="sheet"><div class="paper"><button type="button" class="band sea to-chair" ${does('to', `#supporter/${f.person_id}`)}><span><b>${esc(nameOf(f.person || person(f.person_id)))}</b>What we know about them</span>${line('next', 24)}</button>${p.phone && !APP.phone.matches || p.email ? `<div class="reach">${p.phone && !APP.phone.matches ? `<a href="tel:${esc(dial(p.phone))}">${line('phone', 28, 2.4)}${esc(p.phone)}</a>` : ''}${p.email ? `<span>${line('mail', 28, 2.4)}${K.mail(p.email)}</span>` : ''}</div>` : ''}${n ? `<div class="words"><p>${esc(n.body)}</p><p class="u-note">${esc(M.nameOfId(n.advocate_id) || 'A teammate')}, ${esc(on(n.created_at))}</p></div>` : ''}</div></div>`; };
+
 // On the first page of the admin who took it, on its day. One left lying longer than a week stays in the list only: a first page that repeats itself is not read.
 (APP.extra ||= []).push(() => {
   if (!M.admin()) return []; const l = opens().filter(f => isMine(f) && f.due && late(f) >= 0 && late(f) <= 7).sort(soonest); if (!l.length) return [];
-  if (l.length > 3) return [{ id: 'supporters', title: `Follow up with ${l.length} supporters`, say: l.some(f => late(f) > 0) ? 'Some of it was due before today.' : 'All of it is due today.', until: T.EOD, label: 'See who', press: ['to', '#supporters?follow=mine'] }];
-  return l.map(f => ({ id: `supporters:${f.id}`, title: `Follow up with ${nameOf(f.person || person(f.person_id))}`, say: f.what, until: T.EOD, label: 'Open their page', press: ['to', `#supporter/${f.person_id}`], acts: `<div class="acts">${callBtn(f.person || {}).replace('btn second', 'btn main')}<button type="button" class="btn ${callBtn(f.person || {}).startsWith('<a') ? 'second' : 'main'}" ${does('supporters-done', f.id)}><span>I did it</span>${line('tick', 24, 3)}</button></div>` }));
+  if (l.length > 3) return [{ id: 'supporters', title: `Follow up with ${l.length} supporters`, say: l.some(f => late(f) > 0) ? 'Some of it was due before today.' : 'All of it is due today.', until: T.EOD, label: 'See who', press: ['to', '#supporters?follow=mine'],
+    paper: `<div class="sheet"><div class="paper"><div class="words">${l.slice(0, 5).map(f => `<p><b>${esc(nameOf(f.person || person(f.person_id)))}</b><br>${esc(f.what)}</p>`).join('')}${l.length > 5 ? `<p>And ${l.length - 5} more</p>` : ''}</div></div></div>` }];
+  return l.map(f => ({ id: `supporters:${f.id}`, title: `Follow up with ${nameOf(f.person || person(f.person_id))}`, say: f.what, until: T.EOD, label: 'Open their page', press: ['to', `#supporter/${f.person_id}`], paper: who(f), acts: `<div class="acts">${callBtn(f.person || {}).replace('btn second', 'btn main')}<button type="button" class="btn ${callBtn(f.person || {}).startsWith('<a') ? 'second' : 'main'}" ${does('supporters-done', f.id)}><span>I did it</span>${line('tick', 24, 3)}</button></div>` }));
 });
 
 // ---------- how to reach them ----------
