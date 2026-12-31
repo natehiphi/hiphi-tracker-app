@@ -84,6 +84,9 @@ jobs:
       - name: "Next Up 2: started and sent"
         if: ${{ !cancelled() && matrix.shard == 5 }}
         run: python3 tests/nextup2_starts.py http://127.0.0.1:8833
+      - name: "Next Up 2: every address, the menu, the keys, the phone's bar, Setup, and the shared pieces (R-451)"
+        if: ${{ !cancelled() && matrix.shard == 5 }}
+        run: python3 tests/nextup2_frame.py http://127.0.0.1:8833
       # machine 6, about 17 minutes
       - name: "Next Up 2: My Plan, a coordinator's own plan for the month"
         if: ${{ !cancelled() && matrix.shard == 6 }}

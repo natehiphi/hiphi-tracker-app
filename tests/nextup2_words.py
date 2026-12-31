@@ -74,7 +74,7 @@ def run(b, who, w, h):
         pg.evaluate("([k, a]) => { const A = window.__nextup.APP; A.close(true); A.leaf(k, a); }", [k, a]); pg.wait_for_timeout(50); both(pg, f'{tag} panel {k} {a or ""}'.strip())
     def menu(): shut(); pg.evaluate("window.__nextup.APP.leaf('me')"); pg.wait_for_timeout(30); look(pg, f'{tag} your name'); pg.keyboard.press('Escape')
     def search():
-        shut(); pg.wait_for_timeout(300)
+        shut(); pg.wait_for_timeout(800)      # on a phone the bar takes no press in its first 0.3 s after somebody typed, and Find is in it now
         if phone: pg.locator('header>nav>[data-of=find]').click()
         else: pg.locator('#find-box').click()
         for q in ('', 'how', 'testimony', 'other', 'zzzz'):

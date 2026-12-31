@@ -171,6 +171,8 @@ body:has(#undo.stay:not([hidden])) :is(#page,#leaf){height:calc(100dvh - 48px)}
 
 /* ---------- the frame of Next Up 2 (R-451) ---------- */
 /* today's pages reach from edge to edge with fixed margins of 32: on a wide window, where the edge is 48, they follow it */
+/* My Plan stays as it is: its rail and its row of picks need the room of the old margin */
+@media (min-width:1361px) and (min-height:841px){#v-plan{padding-inline:32px}}
 @media (min-width:1361px) and (min-height:841px){.view>:is(.ah,.bl,.pg,.lg){margin-inline:calc(var(--edge) * -1);padding-inline:var(--edge)}:is(.nx-urgent,.past .past-x,.past)>.g,.past .g{left:calc(var(--edge) * -1)}}
 @media (max-width:999px){
   /* the bar has Find in the place of People, which is reached through it */

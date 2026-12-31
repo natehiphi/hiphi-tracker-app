@@ -168,6 +168,7 @@ APP.otherSitting = id => { const n = $('#undo:not([hidden]) [data-do=undo]')?.da
 // on: a page opens next, and takes the panel's step in the browser's history.
 APP.close = (now, on) => {
   if (!stack.length) return; stack = []; APP.makeRoom(); markNav(); if (!on) stepOut(); const el = $('#leaf'), veil = $('#veil'); $('#page').inert = false;
+  if (el.contains(document.activeElement)) document.activeElement.blur();      // a box that is taken away does not say that it was left: the phone's bar would stay away as if somebody still typed
   const done = () => { if (!stack.length) { el.hidden = veil.hidden = true; el.innerHTML = ''; } };
   if (now || calm.matches) done(); else { veil.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 200, fill: 'forwards' }).finished.then(a => { done(); a.cancel(); }); el.animate([{ transform: 'none' }, { transform: 'translateX(100%)' }], { duration: 220, easing: EASE, fill: 'forwards' }).finished.then(a => { done(); a.cancel(); }); }
   // back to what opened it, or to its twin if the page was drawn again meanwhile
@@ -371,8 +372,10 @@ document.addEventListener('focusout', () => setTimeout(() => { if (owed && !writ
 // They come back under a finger that may be tapping what was there before, so for as long as it takes to see them (0.3 s) they take no press.
 let barsAt = -1e9; addEventListener('click', ev => { if (performance.now() - barsAt < 300 && ev.isTrusted && ev.target.closest?.('header>nav, .pl-bar')) { ev.preventDefault(); ev.stopImmediatePropagation(); } }, true);
 let boxOut = 0; const typingIn = e => !!e && phone.matches && /^(TEXTAREA|INPUT)$/.test(e.tagName) && !/^(checkbox|radio|date)$/.test(e.type) && !e.closest('#find');
-document.addEventListener('focusin', ev => { if (!typingIn(ev.target)) return; clearTimeout(boxOut); const r = document.documentElement; if (r.classList.contains('typing')) return; r.classList.add('typing'); if (ev.target.closest('#leaf')) ev.target.scrollIntoView({ block: 'center' }); });
-document.addEventListener('focusout', () => { clearTimeout(boxOut); boxOut = setTimeout(() => { const r = document.documentElement; if (typingIn(document.activeElement) || !r.classList.contains('typing')) return; const l = $('#leaf'), y = l.scrollTop, h = $('.leaf-head', l); r.classList.remove('typing'); barsAt = performance.now(); l.scrollTop = 0; const b = $('.leaf-body', l); if (b && y) b.scrollTop = Math.max(0, y - (h ? h.offsetHeight : 0)); }, 250); });
+const boxLeft = () => { clearTimeout(boxOut); boxOut = setTimeout(() => { const r = document.documentElement; if (typingIn(document.activeElement) || !r.classList.contains('typing')) return; const l = $('#leaf'), y = l.scrollTop, h = $('.leaf-head', l); r.classList.remove('typing'); barsAt = performance.now(); l.scrollTop = 0; const b = $('.leaf-body', l); if (b && y) b.scrollTop = Math.max(0, y - (h ? h.offsetHeight : 0)); }, 250); };
+// A box that is drawn away while it has the focus never says that it was left: then the next thing that gets the focus says it.
+document.addEventListener('focusin', ev => { if (!typingIn(ev.target)) return document.documentElement.classList.contains('typing') && boxLeft(); clearTimeout(boxOut); const r = document.documentElement; if (r.classList.contains('typing')) return; r.classList.add('typing'); if (ev.target.closest('#leaf')) ev.target.scrollIntoView({ block: 'center' }); });
+document.addEventListener('focusout', boxLeft);
 // What is typed is kept until it is sent, through a reload and a lost sign-in. A box asks for it with data-keep="its own name".
 document.addEventListener('input', ev => { const k = ev.target.dataset && ev.target.dataset.keep; if (k) typed(k, ev.target.value); });
 
