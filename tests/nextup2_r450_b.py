@@ -92,7 +92,7 @@ def numbers(p):
         def look(name, sel, least=2): r = pg.evaluate(NUMBERS, sel); ok(r['n'] >= least and not r['bad'], f'{w} {name}: {r["n"]} numbers, all set the same way', [len(r['bad']), r['bad'][:4]])
         row = '#v-bills .li-r :is(.li-l1,.li-c:nth-child(2))'; look('Bills', row, 20)
         for v in ('by', 'lead', 'issue'): to_list(pg, f'#bills?who=me&group={v}'); look(f'Bills, by {v}', row, 20)
-        to_list(pg, '#bills/testimony'); look('Testimony', '#v-bills-testimony .ln-nm', 4)
+        to_list(pg, '#bills/testimony'); look('Testimony', '#v-bills-testimony .li-r :is(.li-l1,.li-c:nth-child(1))', 4)
         to(pg, 'ahead'); look('Ahead', '#v-ahead .bd-nm', 10)
         for s in pg.evaluate("(() => { const M = window.__nextup.M, l = M.issueNames().map(n => [M.slug(n), M.billsOn(n)]); return [l.slice().sort((a, b) => b[1].filter(x => x.stage !== 'stopped').length - a[1].filter(x => x.stage !== 'stopped').length)[0][0], l.slice().sort((a, b) => b[1].length - a[1].length)[0][0]]; })()"):
             to(pg, 'issue/' + s); shot(pg, f'{w}-issue-{s[:20]}'); look(f'issue {s}', '#v-issue :is(.is-nm,.is-st>span:first-child,.is-hear>span)')

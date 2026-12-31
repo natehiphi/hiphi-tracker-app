@@ -18,7 +18,7 @@ class Page:
     def go(s, h): s.pg.evaluate('h => { location.hash = h; }', h); s.wait(500)
     def js(s, x, a=None): return s.pg.evaluate(x, a)
     def click(s, sel, **k): s.pg.locator(sel).first.click(**k); s.wait()
-    def keys(s): return s.js("() => [...document.querySelectorAll('.li-r')].map(e => e.dataset.key)")
+    def keys(s): return s.js("() => [...document.querySelectorAll('.view:not([hidden]) .li-r')].map(e => e.dataset.key)")
     def title(s): return s.js("() => document.querySelector('#li-title').textContent")
     def q(s): return s.js("() => Object.fromEntries(new URLSearchParams(location.hash.split('?')[1] || ''))")
     def n(s, q): return s.js("async q => (await import('/nextup2/list.js')).rows('bills', q).length", q)
@@ -74,7 +74,7 @@ def bills_page(p):
     ok(t.js("() => location.hash.startsWith('#bills?')") and len(t.keys()) == n, f"a deadline on Ahead opens the {n} it says", [t.js('() => location.hash'), len(t.keys()), t.title()])
     # Testimony is a page of its own: whose it is stands in the address, and Back returns to the list as it was
     t.click('#v-bills .u-tops a:has-text("Testimony")'); t.wait(400); ok(t.js("() => location.hash") == '#bills/testimony' and t.pg.locator('#v-bills-testimony h1').count() == 1, 'Testimony, beside Bills', t.js('() => location.hash'))
-    t.click('#v-bills-testimony .pick button:has-text("Everyone")'); t.wait(300); ok(t.q() == {'who': 'all'} and t.pg.locator('#v-bills-testimony .pick [aria-pressed=true]').inner_text() == 'Everyone', 'everyone’s is in the address', t.q())
+    t.click('#v-bills-testimony .li-who button:has-text("Everyone")'); t.wait(300); ok(t.q() == {'who': 'all'} and t.pg.locator('#v-bills-testimony .li-who [aria-pressed=true]').inner_text() == 'Everyone', 'everyone’s is in the address', t.q())
     t.js('() => history.back()'); t.wait(600); ok(t.js("() => location.hash.startsWith('#bills')") and t.pg.locator('#v-bills').is_visible(), 'Back: the list again', t.js('() => location.hash'))
     # On a laptop a press opens the bill beside the list, a second one its page; Back is the list with the bill still beside it
     k = t.keys()[2]; row = f'#v-bills .li-r[data-key="{k}"] .li-go'; t.click(row); ok(t.q().get('open') == k and t.pg.locator('#v-bills .li-beside').is_visible(), 'a press: beside the list', t.q()); t.click(row); t.wait(500); ok(t.js('() => location.hash') == '#bill/' + k.replace(' ', ''), 'pressed again: its page', t.js('() => location.hash'))

@@ -55,6 +55,10 @@ const all = () => own('lists2') || [], next = l => String(l.reduce((n, x) => Mat
 export const lists = id => all().filter(x => x.of === id);
 /** the same name again takes the place of the one before */
 export const saveList = (id, name, q) => setOwn('lists2', (l = []) => { const was = l.find(x => x.of === id && x.name === name); return was ? l.map(x => x === was ? { ...x, q } : x) : [...l, { id: next(l), of: id, name, q }]; }, `“${name}” is saved`);
+/** another name for a saved list. Two of one kind never have the same: the chips could not be told apart */
+export const renameList = (listId, name) => { name = String(name || '').trim().slice(0, 40); const x = all().find(l => String(l.id) === String(listId)); if (!x || !name) stop('Give the list a name.');
+  if (all().some(l => l !== x && l.of === x.of && String(l.id) !== String(listId) && l.name.toLowerCase() === name.toLowerCase())) stop(`You have a list called “${name}” already.`);
+  return setOwn('lists2', (l = []) => l.map(y => String(y.id) === String(listId) ? { ...y, name } : y), `The list is called “${name}” now`); };
 export const dropList = listId => setOwn('lists2', (l = []) => l.filter(x => String(x.id) !== String(listId)), `“${all().find(x => String(x.id) === String(listId))?.name || 'The list'}” is gone from your lists`);
 
 // ---------- read and not read ----------
@@ -78,6 +82,28 @@ const turn = async (keys, read, say) => {
 /** seen(['m:12']) and unseen([...]): the keys of S.inbox */
 export const seen = keys => turn(keys, true, keys.length === 1 ? 'Marked as read' : `${keys.length} marked as read`);
 export const unseen = keys => turn(keys, false, keys.length === 1 ? 'Marked as not read' : `${keys.length} marked as not read`);
+
+// ---------- bills and coalitions (bill_campaigns), one or many (v6: DB.addToCampaign, DB.toggleCampaign) ----------
+const campRow = (id, c) => ({ bill_id: id, campaign_id: c }), campHere = (id, c, on) => { const l = (S.billCampaigns ||= {})[id] ||= []; S.billCampaigns[id] = on ? [...new Set([...l, c])] : l.filter(x => x !== c); };
+async function putCamps(ids, c, on) {
+  if (!ids.length) return; if (!DEMO) { const t = S.supa.from('bill_campaigns');
+    if (on) fine(await t.upsert(ids.map(id => campRow(id, c)), { onConflict: 'bill_id,campaign_id', ignoreDuplicates: true })); else for (const id of ids) fine(await S.supa.from('bill_campaigns').delete().eq('bill_id', id).eq('campaign_id', c)); }
+  ids.forEach(id => campHere(id, c, on)); if (DEMO) saveStore();      // the page changes only once it is saved
+}
+/** setCoalition([bill ids], campaign id, true, 'Three bills are in Keiki now'): only the ones that change are written, and Undo puts back only those. null: nothing would change */
+export async function setCoalition(ids, c, on, say) {
+  const l = ids.filter(id => (S.billCampaigns?.[id] || []).includes(c) !== on); if (!l.length) return null;
+  await putCamps(l, c, on); return { on: `camp:${c}:${l.join()}`, say, back: () => putCamps(l, c, !on) };
+}
+
+// ---------- new bills: what was answered lately, by whoever answered (bill_triage, 021: anybody on the team may read it) ----------
+/** sortedLately(20) -> [{ id, choice: 'track' | 'skip', by, at, raw }], newest first. raw: the bill's number and title */
+export async function sortedLately(most = 20) {
+  if (DEMO) return Object.entries(store.sorted).map(([id, x]) => ({ id: isNaN(id) ? id : +id, choice: x === 'skip' ? 'skip' : 'track', by: store.sortedBy[id] || null, at: null, raw: null })).reverse().slice(0, most);
+  const l = fine(await S.supa.from('bill_triage').select('bill_id,decision,decided_by,decided_at').order('decided_at', { ascending: false }).limit(most)) || [], ids = l.map(x => x.bill_id);
+  const b = ids.length ? fine(await S.supa.from('bills').select('id,bill_number,title,nickname,tracked').in('id', ids)) || [] : [];
+  return l.map(x => ({ id: x.bill_id, choice: x.decision === 'skip' ? 'skip' : 'track', by: x.decided_by, at: x.decided_at, raw: b.find(y => y.id === x.bill_id) || null })).filter(x => x.raw);
+}
 
 /** What waits for a change to the database: on in the practice copy only. Each builder adds the name of theirs: D.ready.followups */
 export const ready = new Proxy({}, { get: (o, k) => k in o ? o[k] : DEMO });
