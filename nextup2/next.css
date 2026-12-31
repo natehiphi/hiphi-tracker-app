@@ -328,3 +328,8 @@
 #v-next-up.nx2 .nx-x .reach span{overflow-wrap:anywhere;min-width:0;white-space:normal}#v-next-up.nx2 .nx-x .sheet{align-self:start;height:auto;max-height:100%;overflow:auto}
 .fl-row .btn i{display:inline-flex;align-items:center;gap:4px;font-style:normal}.fl-row .btn.did{padding-inline:8px}
 #v-next-up.nx2 .nx-x .reach{padding-bottom:var(--s4)}
+
+/* unread words about this bill, above the testimony somebody is about to sign: the whole line is the press */
+.nx-talk{display:flex;align-items:center;justify-content:space-between;gap:var(--s3);width:100%;min-height:52px;text-align:left}.nx-talk:hover{text-decoration:underline;text-underline-offset:4px}.nx-talk:focus-visible{outline-offset:-4px}
+/* the white sheet on the green page keeps the dark ring: the light one was not to be seen on it */
+.nx-held .nx-hearing .btn:focus-visible,.nx-held .sheet :focus-visible{outline-color:var(--ink)}

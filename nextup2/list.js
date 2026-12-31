@@ -59,8 +59,8 @@ function settle(id, q, ps) {
 
 // ---------- the address, and how a list was left ----------
 const memory = id => own().lists?.[id];
-/** what a list keeps for next time: not the words typed, not the row that is open. saved: a list somebody gives a name keeps its words too, they are most of what it is */
-export const keepable = (d, q, saved) => { const n = plainQ(q); if (saved) return n; (d.filters || []).forEach(f => { if (f.words === true) delete n[f.key]; }); return n; };
+/** what a list keeps for next time: not the words typed, not what was only added for a look (Also show), not the row that is open. saved: a list somebody gives a name keeps its words too, they are most of what it is */
+export const keepable = (d, q, saved) => { const n = plainQ(q); if (saved) return n; (d.filters || []).forEach(f => { if (f.words === true || f.add) delete n[f.key]; }); return n; };
 /** the choices of whose this person has. Your coalitions: only for whoever helps one */
 const whoseOf = d => [...Object.keys(d.whose).filter(w => !d.offers || d.offers(w)), 'all'];
 const usual = id => { const d = def(id); return !d.whose ? {} : { who: d.start || whoseOf(d).find(w => w !== 'all' && base(d).some(F.test(d, { who: w }))) || 'all' }; };
@@ -73,7 +73,7 @@ export { current as q };
 /** change(id, q): the list as somebody has just asked for it. It is the address now, and how the list opens next time */
 export function change(id, q) {
   const d = def(id), n = Object.fromEntries(Object.entries(q).filter(([, v]) => v != null && v !== '').map(([k, v]) => [k, String(v)])); if (d.whose && !n.who) n.who = 'all';
-  left.set(id, { me: M.me(), q: plainQ(n) }); const k = keepable(d, n); delete k.sort; const o = own(); (o.lists ||= {})[id] = k; saveMine(); if (APP.leafOpen) owed = { id, q: n }; APP.set({ q: n });
+  left.set(id, { me: M.me(), q: plainQ(n) }); const k = keepable(d, n); delete k.sort; const o = own(); (o.lists ||= {})[id] = k; saveMine(); if (APP.leafOpen) owed = { id, q: n }; APP.set({ q: n }); APP.say(title(id, n));
 }
 // On a phone the filter is a step of its own in the browser's history. Closed, the address is the one from before it was opened: what was chosen there is written into the list's own step.
 let owed = null; addEventListener('popstate', () => { const o = owed; if (!o || APP.leafOpen) return; owed = null; if (now() === o.id) APP.set({ q: o.q }); });
@@ -185,7 +185,7 @@ function hold(b, id) {
 const bareText = h => { const t = document.createElement('template'); t.innerHTML = h; t.content.querySelectorAll('.sr,svg').forEach(x => x.remove()); return t.content.textContent.replace(/[\s\u00a0]+/g, ' ').trim(); };
 /** sheet(id, keys?): the whole list as it stands, or only these: { name, rows, csv, text }. text is for pasting into Google Sheets */
 export function sheet(id, keys) {
-  const d = def(id), q = current(id), cs = colsOf(d, q), extra = cs.filter(c => c.extra), cols = d.sheet ? [...d.sheet, ...extra.map(c => [c.name, r => bareText(c.cell(r))])] : cs.map(c => [typeof c.name === 'function' ? noun(id, 1) : c.name, r => bareText(c.cell(r))]);
+  const d = def(id), q = current(id), cs = colsOf(d, q), had = new Set((d.sheet || []).map(c => c[0])), extra = cs.filter(c => c.extra && !had.has(c.name) && !had.has(`${c.name}s`)), cols = d.sheet ? [...d.sheet, ...extra.map(c => [c.name, r => bareText(c.cell(r))])] : cs.map(c => [typeof c.name === 'function' ? noun(id, 1) : c.name, r => bareText(c.cell(r))]);
   const on = keys && new Set(keys), out = [cols.map(c => c[0]), ...rows(id, q).filter(r => !on || on.has(d.key(r))).map(r => cols.map(c => String(c[1](r) ?? '').replace(/[\t\r\n]+/g, ' ')))], safe = v => /^[=+@]/.test(v) ? `'${v}` : v;      // a cell that begins like a formula stays words
   return { name: `hiphi-${noun(id, 2).replace(/\W+/g, '-')}.csv`, rows: out, text: out.map(r => r.map(safe).join('\t')).join('\n'), csv: '\ufeff' + out.map(r => r.map(v => `"${safe(v).replace(/"/g, '""')}"`).join(',')).join('\r\n') };
 }

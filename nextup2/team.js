@@ -4,6 +4,7 @@ import * as M from './m.js';
 import * as C from './count.js';
 import * as U from './ui.js';
 import * as AWAY from './awayui.js';
+import { S } from '../staff6/data.js';
 import { KIT as K } from './kit.js';
 import { APP } from './app.js';
 import { back } from './lines.js';
@@ -45,11 +46,18 @@ APP.page('picture/team', { of: 'picture', name: () => 'The team’s day', draw: 
 U.panel('team-write', p => { const on = [...new Set(C.withYou(p).flatMap(eachOf).map(j => j.bill).concat(led(p).map(b => b.number)))].slice(0, 8); return { title: `Write to ${p}`, html: `<p>A message stands on a bill, where the whole team can read it. Which bill is it about?</p>${on.length ? `<ul class="u-rows team-which">${on.map(n => `<li data-n="${esc(n)}"><button type="button" ${does('team-writeon', n, p)}><b>${esc(M.nameOf(n))}, <span class="nb">${esc(n)}</span></b><span></span>${line('next', 24)}</button></li>`).join('')}</ul>` : ''}<p><button type="button" class="picture-go" ${does('to', '#bills?who=all')}>Another bill${line('next', 24)}</button></p>` }; });
 APP.verbs['team-writeon'] = (n, p) => { const k = `say:${n}`; if (!new RegExp(`@${p}\\b`, 'i').test(K.drafts[k] || '')) K.drafts[k] = `@${p} ${K.drafts[k] || ''}`; APP.to(`#bill/${M.slug(n)}/messages`); };
 
+// What somebody finished today, for an admin: from the tracker's own rows of who did what and when, so it is there for everybody's work. Closed, one line.
+const today = (at, by, id) => at && by === id && M.dayOf(M.toT(at)) === 0 && M.toT(at) <= M.now() ? M.toT(at) : null;
+const didToday = id => { const l = [], by = new Map(M.bills().map(b => [String(b.id), b])), add = (b, t, say) => { if (b && t != null) l.push({ b, t, say }); };
+  Object.entries(S.drafts || {}).forEach(([k, ds]) => (ds || []).forEach(d => { const b = by.get(String(k)); add(b, today(d.submitted_at, d.submitted_by, id), 'sent for approval'); add(b, today(d.approved_at, d.approved_by, id), 'approved'); add(b, today(d.second_approved_at, d.second_approved_by, id), 'approved'); add(b, today(d.filed_at, d.filed_by, id), 'filed'); }));
+  (S.chairAsks || []).concat(M.DEMO ? S.demoNotes || [] : []).filter(r => r.answer === 'asked').forEach(r => add(by.get(String(r.bill_id)), today(r.created_at, r.advocate_id, id), `asked ${M.legislator(String(r.legislator_id))?.name || 'the chair'}`)); return l.sort((a, b) => b.t - a.t); };
+const doneSay = p => { const l = M.admin() ? didToday(M.idOf(p)) : []; return l.length ? `<details class="moved-fold team-done"><summary><b>${l.length}</b> done today${line('down', 24)}</summary><ul class="team-side">${l.map(x => `<li><a class="team-h" ${page(x.b.number)}><b>${esc(M.time(x.t))}</b><span>${esc(x.b.name)}, <span class="nb">${esc(x.b.number)}</span><br><em>${esc(up(x.say))}</em></span></a></li>`).join('')}</ul></details>` : ''; };
+
 // ---------- one teammate ----------
 const ROLES = [['can_approve', 'approves testimony'], ['is_reviewer', 'gives a second approval'], ['is_admin', 'is an admin']];
 const card = (j, p, me) => { const l = eachOf(j); return `<li data-j="${esc(j.id)}"${K.isLate(j) ? ' class="late"' : ''}><span class="picture-what"><b class="team-what">${esc(M.kind(j).title)}</b><span class="picture-why">${state(j) || esc(up(M.dayOf(M.due(j).t) <= 0 ? `by ${clock(j)} today` : `by ${clock(j)}`))}</span>${l.map(x => `<span class="team-bill">${bill(x)}${l.length > 1 && !me ? take(x) : ''}</span>`).join('')}</span><span class="picture-do">${me ? open(j) : `${l.length > 1 ? '' : take(j)}${M.dueNow(j) || C.atRisk().some(r => r.job === j) ? nudge(j, p) : ''}`}</span></li>`; };
 APP.page('teammate', { of: 'people', name: a => a, draw: (el, at) => {
   const p = at.a, me = p === M.me(), l = C.withYou(p), late = l.filter(K.isLate).length, k = led(p), roles = ROLES.filter(([x]) => M.personOf(p)?.[x]).map(x => x[1]), who = M.personOf(p)?.initials || p, on = l.flatMap(eachOf).length, unsaid = M.notKnown().filter(x => x.about(p) && !x.job.ids.includes(M.idOf(p)));
   return `${way()}<div class="picture team"><h1 class="d">${me ? 'You' : esc(p)}</h1><p class="picture-sub">${l.length ? `${few(l.length, 'job')}${on > l.length ? ` on ${on} bills` : ''}${late ? `, ${late} behind` : ''}.` : 'Nothing to do now.'} ${k.length ? `Leads <a class="picture-door" href="#bills?who=all&amp;lead=${esc(who)}">${few(k.length, 'bill')}</a>.` : 'Leads no bills.'}${roles.length ? ` ${up(M.list(roles))}.` : ''}</p>${me ? `<p><a class="picture-go" href="#next-up/all">All with you${line('next', 24)}</a></p>` : `<p><button type="button" class="picture-go" ${does('leaf', 'team-write', p)}>Write to ${esc(p)}${line('next', 24)}</button></p>${AWAY.section(M.idOf(p))}`}
-    ${l.length ? `<ul class="picture-rows team-cards">${l.map(j => card(j, p, me)).join('')}</ul>` : ''}${told('Not known if it went in', unsaid, x => x.how)}</div>`;
+    ${l.length ? `<ul class="picture-rows team-cards">${l.map(j => card(j, p, me)).join('')}</ul>` : ''}${told('Not known if it went in', unsaid, x => x.how)}${me ? '' : doneSay(p)}</div>`;
 } });

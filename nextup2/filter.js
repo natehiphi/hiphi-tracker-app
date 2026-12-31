@@ -5,6 +5,7 @@
 //     many    several may be chosen: a row that fits any of them stays. Between two filters a row has to fit both
 //     words   true: it is typed, not chosen. A function: what to call a value that is not among the options (an old address)
 //     rare    stands under "More filters"
+//     top     the choice that stands first whatever its number (No lead)
 //     add     what it names is hidden until it is chosen ("Also show": stopped bills). Its numbers say how many more there would be
 import { KIT as K } from './kit.js';
 import { APP } from './app.js';
@@ -50,7 +51,7 @@ export function put(box, parts) {
 const chev = '<i class="fi-chev"></i>', plain = s => String(s).normalize('NFD').replace(/[\u0300-\u036fʻ’‘']/g, '').toLowerCase();
 function choices(id, d, f, q) {
   const on = valuesOf(f, q), left = LIST.base(d).filter(test(d, q, f.key)), n = v => { let c = 0; for (const r of left) if (f.test(r, v, q)) c++; return c; };
-  let l = f.options().map(([v, w]) => ({ v, w, n: n(v), on: on.includes(v) })).filter(o => o.n || o.on); const many = l.length > FEW; if (many) l = l.map((o, i) => ({ ...o, i })).sort((a, b) => b.on - a.on || b.n - a.n || a.i - b.i);
+  let l = f.options().filter(o => !o[2] || on.includes(o[0])).map(([v, w]) => ({ v, w, n: n(v), on: on.includes(v) })).filter(o => o.n || o.on); const many = l.length > FEW; if (many) l = l.map((o, i) => ({ ...o, i })).sort((a, b) => b.on - a.on || (b.v === f.top) - (a.v === f.top) || b.n - a.n || a.i - b.i);
   const key = `${id}:${f.key}`, t = plain(typed.get(key) || ''), found = t ? l.filter(o => plain(o.w).includes(t)) : l, shown = whole.has(key) || t || found.length <= FEW + 1 ? found : found.slice(0, FEW);
   const row = o => `<button type="button" class="fi-one" ${does('fi-set', f.key, o.v)} aria-pressed="${o.on}"><span>${esc(o.w)}</span><em>${f.add ? '+' : ''}${o.n}</em></button>`;
   return `<div class="fi-box" role="group" aria-label="${esc(f.name)}">${many ? `<input type="search" data-fi="${esc(key)}" value="${esc(typed.get(key) || '')}" placeholder="Type to find one" aria-label="Find in ${esc(f.name)}" autocomplete="off">` : ''}${shown.map(row).join('') || `<p>${t ? 'None of that name' : 'Nothing to choose here now'}</p>`}${shown.length < found.length ? `<button type="button" class="fi-more" ${does('fi-all', key)}>${found.length - shown.length} more${chev}</button>` : ''}</div>`;

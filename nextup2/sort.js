@@ -150,9 +150,10 @@ async function choose(id, choice) {
   // Somebody else with this bill on their list may have answered while it was on screen: theirs stands, and their choice of lead is not written over.
   const [other] = await settled([r.id]); if (other) { forget(r.id); const say = tell(other, n); count(); if (say) APP.say(say); APP.redraw(); return null; }
   const send = choice === 'skip' ? null : { ...chosen(r).send, ...(choice === 'watch' ? { position: 'monitor' } : null) };
+  const under = send && issueList().find(i => i.id === send.issueId)?.name;      // the issue may be our guess: it is said, so that a wrong one is seen while Undo is there
   if (!send) await DB.triageSkip(r); else await DB.triageTrackTeam(r, send);
   done.push({ id: r.id, choice }); front = after ? after.id : null; FETCH.forgetAll('new:lately'); forget(r.id); if (DEMO) { store.sorted[r.id] = choice; store.sortedBy[r.id] = S.me.id; if (choice !== 'skip') store.added[r.id] = 1; } saveStore(); count();
-  return { fresh: r.id, bill: n, sorted: true, on: `t:${r.id}`, say: `${n}, ${SAY[choice]}${send ? `. ${send.leadId === S.me.id ? 'You lead' : `${who(send.leadId)} leads`} it` : ''}`, back: async () => {
+  return { fresh: r.id, bill: n, sorted: true, on: `t:${r.id}`, say: `${n}, ${SAY[choice]}${send && under ? `, under ${under}` : ''}${send ? `. ${send.leadId === S.me.id ? 'You lead' : `${who(send.leadId)} leads`} it` : ''}`, back: async () => {
     if (choice === 'skip') await DB.triageUndo(r); else { const u = await DB.triageTrackTeamUndo(r); if (u && u.undone === false) throw Object.assign(new Error(`${n} has changed since. It stays on the list.`), { plain: true }); }
     done.splice(done.findIndex(d => d.id === r.id), 1); delete store.sorted[r.id]; delete store.sortedBy[r.id]; delete store.added[r.id]; if (APP.leafOpen) front = r.id; FETCH.forgetAll('new:lately'); saveStore(); count(); } };
 }

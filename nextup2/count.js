@@ -93,7 +93,7 @@ export const talks = l => l.filter(b => b.stage === 'final' && !M.stillSays(b)),
 /** the number of its Act, where the Capitol's last line gives it. A later line can replace that one, and nothing is guessed: '' then */
 export const act = b => /\bAct\s+0*(\d{1,3})\b/.exec(b.raw.last_action || '')?.[1] || '';
 /** the Governor's days, counted in working days from the last day of session: the 35th to name the bills that may be vetoed, the 45th to veto. The Legislature's own count is what binds, so the page says "about" */
-export const governorDay = (sine, n) => { const y = +String(sine).slice(0, 4), memorial = 31 - (new Date(Date.UTC(y, 4, 31)).getUTCDay() + 6) % 7, off = new Set([`${y}-05-${memorial}`, `${y}-06-11`, `${y}-07-04`]); let t = dayT(sine, 12), k = 0; while (k < n) { t += 24; if (weekday(t) % 6 && !off.has(ymd(t))) k++; } return t; };
+export const governorDay = (sine, n) => { const y = +String(sine).slice(0, 4), memorial = 31 - (new Date(Date.UTC(y, 4, 31)).getUTCDay() + 6) % 7, seen = d => { const t = dayT(d, 12), w = weekday(t); return ymd(w === 0 ? t + 24 : w === 6 ? t - 24 : t); }, off = new Set([`${y}-05-${memorial}`, seen(`${y}-06-11`), seen(`${y}-07-04`)]); let t = dayT(sine, 12), k = 0; while (k < n) { t += 24; if (weekday(t) % 6 && !off.has(ymd(t))) k++; } return t; };
 /** season(): which part of the year it is, for the words of Big Picture: { key, year, ... }
  *    session   hearings are held                       talks     House and Senate agree on one version; by: the day they must have
  *    governor  the session is over, and bills of ours wait for the Governor; list, veto: the two days
