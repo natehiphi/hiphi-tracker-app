@@ -14,7 +14,7 @@ import { LIST } from './list.js';
 const { esc, does, line } = K, nb = s => `<span class="nb">${s}</span>`, me = () => M.me(), split = v => String(v || '').split(',').filter(Boolean), year = () => M.state().year;
 const STATE = { write: 'write', position: 'write', assign: 'write', fix: 'fix', approve: 'approve', second: 'second', file: 'file', late: 'file', check: 'check' };
 const STATES = [['write', 'To write'], ['fix', 'Sent back'], ['approve', 'Waiting for approval'], ['second', 'Second approval'], ['file', 'Ready to file'], ['check', 'Did it go in?'], ['filed', 'Filed'], ['missed', 'Did not go in']];
-const DO = { write: 'Write it', position: 'Choose our position', assign: 'Choose who leads', fix: 'Fix it', approve: 'Approve it', second: 'Second approval', file: 'File it', late: 'File it' };
+const DO = { write: 'Write it', position: 'Choose position', assign: 'Choose who leads', fix: 'Fix it', approve: 'Approve it', second: 'Second approval', file: 'File it', late: 'File it' };
 const open = r => !!r.job, late = r => open(r) && r.st !== 'check' && (r.job.kind === 'late' || !!r.job.late), on = t => M.dayOf(t) === 0 ? M.time(t) : M.date(t);
 
 // ---------- the rows: one for each piece of testimony ----------
@@ -83,9 +83,9 @@ LIST.define('bills/testimony', {
   noun: ['piece of testimony', 'pieces of testimony'], rows: all, key: r => r.key, called: r => `${r.b.name}, ${r.b.num}`, whose: { me: r => r.mine }, counts: (r, q) => open(r) || narrowed(q), title, order: 'stands',
   cols: [
     { key: 'bill', name: 'Bill', phone: 1, cell: r => `<b>${esc(r.b.name)}</b>, ${nb(esc(r.b.num))}`, sort: num },
-    { key: 'stands', name: 'Where it stands', width: 268, phone: 2, cell: standsHtml, sort: soon },
-    { key: 'with', name: 'Who', width: 150, phone: 2, cell: (r, phone) => esc(phone && !open(r) ? place(r) : names(r)), sort: r => names(r) || null },
-    { key: 'for', name: 'For', width: 250, cell: r => esc(place(r)), sort: r => place(r) || null },
+    { key: 'stands', name: 'Where it stands', width: 246, phone: 2, cell: standsHtml, sort: soon },
+    { key: 'with', name: 'Who', width: 126, phone: 2, cell: (r, phone) => esc(phone && !open(r) ? place(r) : names(r)), sort: r => names(r) || null },
+    { key: 'for', name: 'For', width: 320, cell: r => esc(place(r)), sort: r => place(r) || null },
     { key: 'side', name: 'Position', width: 168, extra: true, cell: r => esc(M.POSITION[r.b.position]), sort: r => M.POSITION[r.b.position] },
     { key: 'issue', name: 'Issue', width: 230, extra: true, cell: r => esc(r.b.issues.map(i => i.name).join(', ')), sort: r => r.b.issues[0]?.name || null },
   ],
@@ -95,6 +95,6 @@ LIST.define('bills/testimony', {
 });
 Object.assign(APP.verbs, { 'lt-in': id => APP.change(() => A.finish(id), { stay: true }), 'lt-out': id => APP.change(() => A.notFiled(id), { stay: true }) });
 ['lt-in', 'lt-out'].forEach(APP.saves);
-// The ways in from Next Up: what waits for approval. 'mine': this person's own testimony that others have to approve, so only what stands with them; otherwise all of it, whoever has it.
-APP.verbs.approvals = who => { const l = who === 'mine' ? M.waiting().flatMap(g => g.jobs).filter(j => /^(approve|second)$/.test(j.kind)) : [], q = l.length ? { who: 'me', state: STATES.map(x => x[0]).filter(k => l.some(j => STATE[j.kind] === k)).join(','), person: [...new Set(l.flatMap(j => M.others(j)).map(ini))].join(',') } : { who: 'all', state: 'approve,second' }; APP.to(L.write({ v: 'bills/testimony', q })); };
+// The ways in from Next Up: what waits for approval. 'mine': this person's own testimony that others have to approve, so only what stands with them; otherwise what waits for the approver, whoever has it: as many as the button said.
+APP.verbs.approvals = who => { const l = who === 'mine' ? M.waiting().flatMap(g => g.jobs).filter(j => /^(approve|second)$/.test(j.kind)) : [], q = l.length ? { who: 'me', state: STATES.map(x => x[0]).filter(k => l.some(j => STATE[j.kind] === k)).join(','), person: [...new Set(l.flatMap(j => M.others(j)).map(ini))].join(',') } : { who: 'all', state: 'approve' }; APP.to(L.write({ v: 'bills/testimony', q })); };
 APP.page('bills/testimony', { of: 'bills', top: 'Testimony', name: () => 'Testimony', draw: el => { older(); LIST.draw(el, 'bills/testimony'); }, scroller: () => LIST.scroller('bills/testimony') });

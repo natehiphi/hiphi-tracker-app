@@ -44,7 +44,7 @@ def several(p):
     bar(t, 'Coalition'); t.pg.locator('#leaf .fi-one', has_text=name).click(); t.wait(); ok(t.pg.locator('#leaf [data-do=picked-save]').count() == 0 and 'Take 3 bills out' in t.pg.locator('#leaf [data-do=picked-out]').inner_text(), 'all in it: only the way out is offered'); t.click('#leaf [data-do=picked-out]'); ok(said(t, 'out of') and t.js(camp, ks) == c0, 'and out again', undo(t))
     t.pg.keyboard.press('Escape'); t.wait(); ok(t.js(PICKED) == [] and t.pg.locator('#u-bar').is_hidden(), 'Esc puts them down')
     t.go('#bills?who=all'); f = t.js(f"() => {M}.bills().filter(b => b.stage !== 'stopped' && b.stage !== 'law' && b.position !== 'm' && !{M}.yoursBill(b)).slice(0, 2).map(b => b.number)"); n = t.js("async () => (await import('/nextup2/list.js')).rows('bills', { who: 'me' }).length"); pick(t, f); bar(t, 'Follow')
-    ok(said(t, 'You follow 2 bills more') and t.js("async () => (await import('/nextup2/list.js')).rows('bills', { who: 'me' }).length") == n + 2, 'followed: they are in Yours', undo(t)); ok(t.pg.locator('#u-bar button', has_text='Unfollow').count() == 1, 'and the bar offers Unfollow'); t.wait(3300); bar(t, 'Unfollow'); ok(said(t, 'no longer follow 2 bills'), 'unfollowed', undo(t)); t.done('several')
+    ok(said(t, 'You follow 2 bills more') and t.js("async () => (await import('/nextup2/list.js')).rows('bills', { who: 'me' }).length") == n + 2, 'followed: they are in Yours', undo(t)); ok(t.pg.locator('#u-bar button', has_text='Unfollow').count() == 1, 'and the bar offers Unfollow'); t.pg.locator('#u-bar button', has_text='Unfollow').press('Enter'); ok(said(t, 'no longer follow 2 bills'), 'unfollowed', undo(t)); t.done('several')
 
 @test
 def asked(p):

@@ -165,7 +165,7 @@ export const where = (id, k) => { const l = road(id, k); return l ? { n: l.index
 // ---------- picking several ----------
 export const picked = id => { const p = picks.get(id); return !p ? [] : rows(id, current(id)).map(def(id).key).filter(k => p.has(k)).concat([...p].filter(k => !rows(id, current(id)).some(r => def(id).key(r) === k))); };
 const bar = id => { const p = picks.get(id), d = def(id); if (!p?.size && !picking.has(id)) return edits.has(id) ? U.bar(d.change, [], ['li-change', id]) : U.bar(null); const all = rows(id, current(id)).map(d.key), away = [...(p || [])].filter(k => !all.includes(k)).length, n = p?.size || 0;
-  U.bar(!n ? `Press the ${noun(id, 2)} you want` : `${n} picked${away ? `, ${away} not in this list` : ''}`, [...(n ? typeof d.pick === 'function' ? d.pick([...p]) : d.pick : []), ...(all.some(k => !p?.has(k)) ? [{ say: `Pick all ${all.length}`, press: ['li-all'], all: true }] : [])], ['li-done']); };
+  U.bar(!n ? `Press the ${noun(id, 2)} you want` : `${n} picked${away ? `, ${away} not in this list` : ''}`, [...(n ? typeof d.pick === 'function' ? d.pick([...p]) : d.pick : []), ...(all.some(k => !p?.has(k)) ? [{ say: `Pick all ${all.length}`, press: ['li-all'], all: !n || !phone() }] : [])], ['li-done']); };
 const pick = (id, ks, on) => { if (edits.delete(id)) APP.draw(); const p = picks.get(id) || new Set(); ks.forEach(k => on ? p.add(k) : p.delete(k)); picks.set(id, p); mark(id); bar(id); };
 const done = id => { picks.delete(id); picking.delete(id); edits.delete(id); from = null; if (boxes.get(id)?.isConnected) mark(id); U.bar(null); };
 // Another page: what was picked is let go, and its bar goes with it.

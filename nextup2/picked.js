@@ -83,7 +83,7 @@ Object.assign(APP.verbs, {
 ['picked-save', 'picked-out', 'picked-asked', 'picked-follow'].forEach(APP.saves);
 /** what the bar offers for the ones that are picked */
 export const offers = keys => { const l = keys.map(M.bill).filter(Boolean), followed = l.some(b => M.follows(b)) && l.every(b => M.follows(b) || M.isLead(b));
-  return [{ say: 'Choose a lead', press: ['picked-open', 'lead'] }, { say: 'Our position', press: ['picked-open', 'position'] }, { say: followed ? 'Unfollow' : 'Follow', press: ['picked-follow', followed ? 'off' : 'on'] }, { say: 'Asked the chair', press: ['picked-asked'] }, { say: 'Coalition', press: ['picked-open', 'coalition'] }]; };
+  return [{ say: APP.phone.matches ? 'Lead' : 'Choose a lead', press: ['picked-open', 'lead'] }, { say: APP.phone.matches ? 'Position' : 'Our position', press: ['picked-open', 'position'] }, { say: followed ? 'Unfollow' : 'Follow', press: ['picked-follow', followed ? 'off' : 'on'] }, { say: 'Asked the chair', press: ['picked-asked'] }, { say: 'Coalition', press: ['picked-open', 'coalition'] }]; };
 LIST.def('bills').pick = offers;
 
 // ---------- in the list itself: More, Change in the list ----------

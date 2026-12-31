@@ -69,7 +69,7 @@
 .li-go:focus-visible{outline:none}.li-go:focus-visible::after{outline:3px solid var(--ink);outline-offset:-3px;border-radius:0 var(--r3) var(--r3) 0}
 .li-r:hover{background:color-mix(in srgb,var(--field) 55%,#fff)}
 .li-r.on,.li-r.open{background:var(--field)}
-.li-r.open{box-shadow:inset 4px 0 var(--ink)}
+.li-r.open{box-shadow:inset 4px 0 var(--ink)}.li:not(.phone) .li-r.open:not(:has(>.li-c0)){box-shadow:-10px 0 var(--field),-14px 0 var(--ink)}
 .li.sided .li-r.open{padding-left:0}
 .li-edit{position:relative;z-index:1;min-height:36px;max-width:100%;padding:0 10px;margin-left:-10px;border-radius:10px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .li-edit:hover{background:var(--field-lift)}
