@@ -4,3 +4,4 @@
 .lt-note{margin-top:var(--s4);padding:var(--s3) var(--s4);background:var(--white);border-radius:0 var(--r3) var(--r3) 0}.lt-note b{font-weight:650}
 .lt-ask{display:flex;flex-wrap:wrap;gap:var(--s2);margin-top:var(--s4)}
 }
+.lt-for{display:flex;gap:6px}.lt-for span{min-width:0;overflow:hidden;text-overflow:ellipsis}.lt-for i{flex:none;font-style:normal;color:var(--quiet)}

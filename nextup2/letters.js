@@ -32,7 +32,7 @@ function all() {
     ...M.bills().flatMap(b => [...b.past.map(p => ({ key: `p:${p.draft.id}`, bill: b.number, b, past: p, st: 'filed', t: p.t, code: p[0], who: [p[2]].filter(Boolean), filer: p.filer, year: String(p[1]), mine: M.isLead(b) || p[2] === me() || p.filer === me() })), ...missedOf(b)])];
 }
 const you = p => p === me() ? 'You' : p, names = r => open(r) ? r.job.kind === 'assign' ? 'Nobody yet' : r.holder : r.who.length ? M.list(r.who.map(you).sort((a, b) => (b === 'You') - (a === 'You'))) : r.st === 'missed' ? 'No lead' : '';
-const place = r => M.stopName(split(String(r.code || '').replace(/\//g, ','))) || '';
+const codes = r => split(String(r.code || '').replace(/\//g, ',')), place = r => M.stopName(codes(r)) || '';      // a row names the first of several committees and counts the rest; beside the list and in a sheet they all stand
 /** where it stands, with its day: the words of the job, or what became of it */
 const stands = r => r.unsaid ? ['Nobody said if it went in'] : r.st === 'missed' ? ['Heard without it', M.date(r.t)] : r.st === 'filed' ? ['Filed', r.past[4] ? 'today' : r.year === String(year()) ? M.date(r.t) : `${M.date(r.t)} ${r.year}`] : r.st === 'check' ? ['Did it go in? Heard', on(r.t)] : late(r) ? [`${DO[r.job.kind]}, late until`, on(r.t)] : [`${DO[r.job.kind]} by`, on(r.t)];
 const standsHtml = r => { const [say, at] = stands(r); return `${esc(say)}${at ? ` <b>${nb(esc(at))}</b>` : ''}`; };
@@ -85,7 +85,7 @@ LIST.define('bills/testimony', {
     { key: 'bill', name: 'Bill', phone: 1, cell: r => `<b>${esc(r.b.name)}</b>, ${nb(esc(r.b.num))}`, sort: num },
     { key: 'stands', name: 'Where it stands', width: 246, phone: 2, cell: standsHtml, sort: soon },
     { key: 'with', name: 'Who', width: 126, phone: 2, cell: (r, phone) => esc(phone && !open(r) ? place(r) : names(r)), sort: r => names(r) || null },
-    { key: 'for', name: 'For', width: 320, cell: r => esc(place(r)), sort: r => place(r) || null },
+    { key: 'for', name: 'For', width: 'clamp(180px, calc(70vw - 540px), 340px)', cell: r => { const [one, ...more] = codes(r); return one ? `<span class="lt-for"><span>${esc(M.stopName([one]))}</span>${more.length ? `<i>+ ${more.length} more</i>` : ''}</span>` : ''; }, sort: r => place(r) || null },
     { key: 'side', name: 'Position', width: 168, extra: true, cell: r => esc(M.POSITION[r.b.position]), sort: r => M.POSITION[r.b.position] },
     { key: 'issue', name: 'Issue', width: 230, extra: true, cell: r => esc(r.b.issues.map(i => i.name).join(', ')), sort: r => r.b.issues[0]?.name || null },
   ],
