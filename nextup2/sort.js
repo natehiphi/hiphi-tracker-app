@@ -251,7 +251,7 @@ LIST.define(NEW, {
 // An answer, looked at again: what was said, by whom, and the way back. A bill on our list can be put back by whoever put it there, or an admin, as long as nothing was done with it since (the database says which).
 const mayBack = x => x.choice === 'skip' || x.by === S.me.id || M.admin();
 U.panel('sorted', id => { const x = lately().find(same(id)); if (!x) return { title: 'It is among the new bills again', sub: 'Whoever sorts it next sees it there.', html: '' };
-  return { title: esc(name(x.raw)), sub: `<b>${esc(keyOf(x.raw))}</b>, ${esc(DONE[x.choice].replace(/^./, c => c.toLowerCase()))}. ${esc(by(x).replace(/^./, c => c.toUpperCase()))} sorted it${esc(whenDone(x).replace(/^, /, ' on '))}.`, html: '',
+  return { title: esc(name(x.raw)), sub: `${keyOf(x.raw)}, ${DONE[x.choice].replace(/^./, c => c.toLowerCase())}. ${by(x).replace(/^./, c => c.toUpperCase())} sorted it${whenDone(x).replace(/^, /, ' on ')}.`, html: '',
     foot: `${mayBack(x) ? `<button type="button" class="btn main" ${does('sortback', String(id))}>Put it back among the new ones${line('back', 24)}</button>` : ''}${x.choice === 'skip' ? '' : `<button type="button" class="btn second" ${does('to', L.write({ v: 'bill', a: keyOf(x.raw) }))}>Open the bill</button>`}` }; });
 APP.verbs.sortback = async id => {
   const x = lately().find(same(id)); if (!x) return; const r = x.raw, n = keyOf(r), was = store.sorted[r.id], one = l => (l || []).length < 2, camps = S.billCampaigns?.[r.id] || [], lead = S.assignments?.[r.id] || [], iss = (S.billIssues || []).filter(i => i.bill_id === r.id), row = (S.bills || []).find(same(r.id));

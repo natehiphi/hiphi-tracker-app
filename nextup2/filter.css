@@ -21,10 +21,10 @@
 .fi-typed input{background:var(--white)}
 .fi-save{font-weight:650}.fi-save .fi-chev{rotate:-45deg;margin:0 0 0 -2px}
 .fi-own{display:flex;align-items:center}.fi-own .fi-one{flex:1;min-width:0}
-.fi-drop{min-height:40px;padding:0 10px;color:var(--quiet);font-weight:650;border-radius:10px}.fi-drop:hover{color:var(--ink);background:var(--field)}
+:is(.fi-drop,.fi-ren){min-height:40px;padding:0 10px;color:var(--quiet);font-weight:650;border-radius:10px}:is(.fi-drop,.fi-ren):hover{color:var(--ink);background:var(--field)}
 .fi-form{padding:var(--s3) 0}.fi-note{padding:10px 0;color:var(--quiet)}
 @media (max-width:999px){
-  .fi-name,.fi-save,.fi-one,.fi-more,.fi-drop{min-height:50px}
+  .fi-name,.fi-save,.fi-one,.fi-more,.fi-drop,.fi-ren{min-height:50px}
   .fi-box{background:var(--field)}.fi-box input{background:var(--white)}.fi-typed input{background:var(--field)}
   .fi-one:hover{background:none}.fi-one:is([aria-pressed=true],[aria-checked=true]):hover{background:var(--ink)}
   .fi-show{justify-content:center;width:100%}
