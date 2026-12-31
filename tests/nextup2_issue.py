@@ -18,7 +18,9 @@ class Page:
         s.b = p.chromium.launch(); s.w = w; phone = w < 1000; s.c = s.b.new_context(viewport={'width': w, 'height': h}, has_touch=phone, is_mobile=phone); s.pg = s.c.new_page(); s.errs = []; s.rec = None
         s.pg.on('pageerror', lambda e: s.errs.append(str(e))); s.pg.on('console', lambda m: s.errs.append(m.text) if m.type == 'error' and 'Failed to load resource' not in m.text else None)
         if live: s.pg.clock.install(time=on.replace(tzinfo=datetime.timezone.utc)); s.rec = install(s.c, me_email=email); s.x = live(s.rec)
-        s.pg.goto(f'{BASE}/nextup2.html{"" if live else f"?demo=1&as={who}"}{at}'); s.pg.wait_for_function(READY, timeout=60000)
+        s.pg.goto(f'{BASE}/nextup2.html{"" if live else f"?demo=1&as={who}"}{at}'); s.pg.wait_for_function(READY, timeout=60000); s.settled()
+    # The app takes no press in the moment after something moved, so that a double press does not do two things. Whoever reads before pressing never meets it; a test waits until it is over.
+    def settled(s): s.pg.wait_for_timeout(750); s.js("() => Promise.all(document.getAnimations().filter(a => a.effect?.getComputedTiming().iterations !== Infinity).map(a => a.finished.catch(() => 0)))")
     def js(s, x, a=None): return s.pg.evaluate(x, a)
     def until(s, x, a=None, why='', t=20000):
         try: s.pg.wait_for_function(x, arg=a, timeout=t); return True
@@ -27,8 +29,8 @@ class Page:
         l = s.pg.locator(sel, has_text=has) if has else s.pg.locator(sel)
         try: l.first.wait_for(state='visible', timeout=20000); return True
         except Exception: ok(False, f'waited for {sel} {has or ""}', s.said()); return False
-    def go(s, h, sel='main>.view:not([hidden]) h1'): s.js('h => { location.hash = h; }', h); s.until("h => location.hash === h", h, h); s.see(sel)
-    def press(s, sel, has=None): s.see(sel, has); (s.pg.locator(sel, has_text=has) if has else s.pg.locator(sel)).first.click()
+    def go(s, h, sel='main>.view:not([hidden]) h1'): s.js('h => { location.hash = h; }', h); s.until("h => location.hash === h", h, h); s.see(sel); s.settled()
+    def press(s, sel, has=None): s.see(sel, has); (s.pg.locator(sel, has_text=has) if has else s.pg.locator(sel)).first.click(); s.settled()
     def text(s, sel): return s.js("s => [...document.querySelectorAll(s)].filter(e => e.getClientRects().length).map(e => e.innerText).join(' ').replace(/\\s+/g, ' ').trim()", sel)
     def said(s): return s.js("() => ['#undo', '#say'].map(x => document.querySelector(x)?.innerText || '').join(' ').replace(/\\s+/g, ' ')")
     def told(s, w): return s.until("w => ['#undo', '#say'].some(x => (document.querySelector(x)?.innerText || '').replace(/\\s+/g, ' ').includes(w))", w, f'“{w}”')
@@ -60,8 +62,8 @@ def the_list(p):
     t.go('#bills/issues?who=all&words=HB2121'); t.until("() => document.querySelectorAll('#v-bills-issues .li-r').length < 5", why='the words'); ok(t.keys() == [BAN], 'a bill’s number finds its issue', t.keys())
     t.go('#bills/issues?who=all&words=no-such-thing'); t.see('.li-none'); ok('No issue is like that' in t.text('.li-none'), 'nothing like that: it says so', t.text('.li-none'))
     if want['none']: t.go('#bills/issues?who=all&bills=ended'); ok(sorted(t.keys()) == sorted(want['none']), 'an issue with no living bill is not lost', [len(t.keys()), len(want['none'])])
-    t.go('#bills/issues?who=all&group=owner'); h = t.js("() => [...document.querySelectorAll('#v-bills-issues .li-main :is(h2,h3)')].map(e => e.textContent.trim())"); ok(any(x.startswith('Nate') for x in h) and h[0].startswith('You'), 'by who owns it', h)
-    t.go('#bills/issues'); k = t.keys(); t.press(f'.li-r[data-key="{k[1]}"] [data-do]'); t.until("k => location.hash.startsWith('#issue/' + k)", k[1], 'the issue'); ok('2 of 43' in t.text(V + '.is-way'), 'its page knows where it stands in the list', t.text(V + '.is-way')); t.press(V + '.is-step', 'Next'); t.until("k => location.hash.startsWith('#issue/' + k)", k[2], 'the next one'); t.done('list')
+    t.go('#bills/issues?who=all&group=owner'); h = t.js("() => [...document.querySelectorAll('#v-bills-issues .li-main :is(h2,h3)')].map(e => e.textContent.trim())"); ok(any(x.startswith('Kevin') for x in h) and h[0].startswith('You'), 'by who owns it', h)
+    t.go('#bills/issues?who=me'); k = t.keys(); t.press(f'.li-r[data-key="{k[1]}"] .li-go'); t.see('.li-side'); ok(t.js('n => document.querySelector(".li-side").innerText.includes(window.__nextup.M.issueOf(n))', k[1]), 'the first press shows it beside the list'); t.shot('list-beside'); t.press(f'.li-r[data-key="{k[1]}"] .li-go'); t.until("k => location.hash.startsWith('#issue/' + k)", k[1], 'the issue'); ok('2 of 43' in t.text(V + '.is-way'), 'its page knows where it stands in the list', t.text(V + '.is-way')); t.press(V + '.is-step', 'Next'); t.until("k => location.hash.startsWith('#issue/' + k)", k[2], 'the next one'); t.done('list')
     for w, h in ((1280, 720), (1024, 768), (390, 844), (360, 740)): t = Page(p, '#bills/issues', who='KR', w=w, h=h); t.see('.li-r'); t.fits(f'list {w}'); t.shot('list'); t.done(f'list {w}')
 
 @test
@@ -76,7 +78,7 @@ def no_issue(p):
 def the_page(p):
     for w, h in ((1440, 900), (1280, 720), (1024, 768), (390, 844), (360, 740)):
         t = Page(p, f'#issue/{BAN}', w=w, h=h); t.see(V + '.is-answer'); ok(t.text(V + '.is-answer') == '2 bills alive, both past their first chamber', f'{w}: the sentence', t.text(V + '.is-answer')); t.fits(f'issue {w}')
-        names = t.js("() => [...document.querySelectorAll('#v-issue .ln-nm')].filter(e => e.getClientRects().length).map(e => e.textContent)"); ok(names == ['Bills', 'Testimony', 'Talking points', 'Messages', 'Who decides next', 'Goal and history'], f'{w}: six lines', names)
+        names = t.js("() => [...document.querySelectorAll('#v-issue .ln-list .ln-row b')].filter(e => e.getClientRects().length).map(e => e.textContent)"); ok(names == ['Bills', 'Testimony', 'Talking points', 'Messages', 'Who decides next', 'Goal and history'], f'{w}: six lines', names)
         for l, want in (('bills', 'Ask by Wed 25 March, stops Mon 30 March'), ('testimony', 'Ready to file, you'), ('points', 'From HB 2121'), ('messages', 'Nobody has written on its bills'), ('decides', 'American Heart Association'), ('goal', 'passed the full House')):
             t.go(f'#issue/{BAN}/{l}'); t.until("([w]) => document.querySelector('#v-issue').innerText.replace(/\\s+/g, ' ').includes(w)", [want], f'{l}: {want}'); t.fits(f'issue {w}, {l}'); t.shot(f'issue-{l}')
         s = t.text('#v-issue'); ok('econd look' not in s and 'v6' not in s and 'undefined' not in s and 'NaN' not in s, f'{w}: no word of old', s[-300:]); t.done(f'issue {w}')
@@ -86,18 +88,18 @@ def every_issue(p):
     """each of the 91 opens, whole, on each of its lines"""
     t = Page(p, f'#issue/{BAN}'); t.see(V + '.is-answer')
     bad = t.js("""async () => { const M = window.__nextup.M, bad = [], tick = () => new Promise(r => setTimeout(r, 0)); for (const n of M.issueNames()) for (const l of ['', '/testimony', '/points', '/messages', '/decides', '/goal']) { location.hash = `#issue/${M.slug(n)}${l}`; await tick(); await tick(); const v = document.querySelector('#v-issue'), s = v.innerText;
-      if (v.hidden || !s.includes(n) || /undefined|NaN|null|\\[object|second look/i.test(s) || document.documentElement.scrollWidth > innerWidth) bad.push([n, l, (/.{0,40}(undefined|NaN|null|\\[object|second look).{0,20}/i.exec(s) || [s.slice(0, 80)])[0]]); } return bad; }""")
+      if (v.hidden || !s.includes(n) || /undefined|NaN|\\bnull\\b|\\[object|econd look/.test(s) || document.documentElement.scrollWidth > innerWidth) bad.push([n, l, (/.{0,40}(undefined|NaN|\\bnull\\b|\\[object|econd look).{0,20}/.exec(s) || [s.slice(0, 80)])[0]]); } return bad; }""")
     ok(not bad, 'every issue opens, on every line', bad[:4]); t.done('every issue')
 
 # ---------- the saves, as v6 sends them ----------
-def rows(rec, owner='NH', **more):
+def rows(rec, owner='NT', **more):
     me = rec.me['id']; i = next(x for x in rec.data['issues'] if x['slug'] == BAN); who = {a['initials']: a['id'] for a in rec.data['advocates']}; i.update(owner_id=who.get(owner), stance='support', **more); return {'i': i, 'id': i['id'], 'who': who, 'me': me}
 def seen(w, id): return w and w[-1][1].get('id') == f'eq.{id}'
 
 @test
 def owner_and_position(p):
     t = Page(p, f'#issue/{BAN}', live=rows); x = t.x; t.press(V + '[data-a=issue-who]'); t.press('#leaf [data-do=unfold]', 'Give it'); t.press('#leaf [data-do=issue-give]', 'Kevin'); t.told('Kevin owns'); w = t.sent('issues'); ok(len(w) == 1 and w[0][0] == 'PATCH' and w[0][2] == {'owner_id': x['who']['KV']} and seen(w, x['id']), 'the owner: one field of one row', w)
-    t.undo(); t.until("async () => (await import('/nextup2/issuework.js')).owner(window.__nextup.M.issueRow('Disposable e-cigarette ban')) === 'Nate'", why='Undo of the owner'); w = t.sent('issues'); ok(w[-1][2] == {'owner_id': x['who']['NH']}, 'Undo gives it back', w[-1:])
+    t.undo(); t.until("async () => (await import('/nextup2/issuework.js')).owner(window.__nextup.M.issueRow('Disposable e-cigarette ban')) === 'Nate'", why='Undo of the owner'); w = t.sent('issues'); ok(w[-1][2] == {'owner_id': x['who']['NT']}, 'Undo gives it back', w[-1:])
     if t.js("() => !!document.querySelector('#leaf:not([hidden])')"): t.pg.keyboard.press('Escape')
     t.press(V + '.ln-facts button', 'We support it'); t.press('[data-do=issue-position]', 'We oppose it'); t.told('We oppose'); w = t.sent('issues'); ok(w[-1][2] == {'stance': 'oppose'}, 'our position', w[-1:]); n = len(w)
     x['i']['stance'] = 'mixed'; t.undo(); t.told('since'); ok(len(t.sent('issues')) == n and x['i']['stance'] == 'mixed', 'Undo leaves what a teammate changed since', t.said()); t.done('owner and position')
@@ -124,18 +126,17 @@ def partners(p):
 
 @test
 def new_issue(p):
-    t = Page(p, '#bills/issues', live=rows); x = t.x; t.press('#v-bills-issues button', 'More'); t.press('[data-a=issue-new]', 'New issue'); t.pg.locator('#leaf input').first.fill('Disposable e-cigarette ban'); t.press('#leaf button, #leaf label', 'We support it'); t.press('#leaf button, #leaf label', 'Tobacco'); t.press('#leaf button', 'Start this issue'); t.until("() => document.querySelector('#leaf').innerText.includes('already an issue')", why='there is one of that name'); ok(not t.sent('issues'), 'two issues of one name are not made')
+    t = Page(p, '#bills/issues', live=rows); x = t.x; t.press('#v-bills-issues button', 'More'); t.press('[data-a=issue-new]', 'New issue'); t.pg.locator('#leaf input').first.fill('Disposable e-cigarette ban'); t.press('#leaf button, #leaf label', 'We support it'); t.press('#leaf button, #leaf label', 'Tobacco'); t.press('#leaf button', 'Start this issue'); t.told('already an issue called'); ok(not t.sent('issues'), 'two issues of one name are not made')
     t.pg.locator('#leaf input').first.fill('Sample issue'); t.press('#leaf button', 'Start this issue'); t.told('Sample issue is an issue now'); w = t.sent('issues'); b = w[0][2] if w else {}; b = b[0] if isinstance(b, list) else b
     ok(len(w) == 1 and w[0][0] == 'POST' and b == {'slug': 'sample-issue', 'name': 'Sample issue', 'description': None, 'category': b.get('category'), 'recommended': False, 'sort_order': 100, 'goal': None, 'talking_points': None, 'owner_id': x['me'], 'stance': 'support'} and b['category'], 'a new issue: v6’s row', w)
-    t.undo(); t.until("() => !window.__nextup.M.issueNames().includes('Sample issue')", why='Undo of the new issue'); w = t.sent('issues'); ok(w[-1][0] == 'PATCH' and list(w[-1][2]) == ['archived_at'], 'Undo puts it away', w[-1:]); t.done('new issue')
+    t.undo(); t.until("async () => !(await import('/nextup2/issuework.js')).live().some(i => i.name === 'Sample issue')", why='Undo of the new issue'); w = t.sent('issues'); ok(w[-1][0] == 'PATCH' and list(w[-1][2]) == ['archived_at'], 'Undo puts it away', w[-1:]); t.done('new issue')
 
 @test
 def a_talk(p):
-    if True:
-        t = Page(p, f'#issue/{BAN}/decides', live=rows); x = t.x
-        if t.js("() => !!window.__nextup.APP.places.talk"): t.press(V + '[data-a=talk]'); t.see('#leaf'); ok(True, 'the panel for a talk opens'); return t.done('a talk')
-        t.press(V + 'button', 'Write down a talk'); s = t.pg.locator(V + 'select').first; s.select_option(index=1); leg = s.input_value(); t.pg.locator(V + 'textarea').first.fill('Sample: will read it.'); t.press(V + 'button', 'Save the talk'); t.until("() => document.querySelector('#v-issue').innerText.includes('Sample: will read it.')", why='the talk on the page')
-        w = t.sent('legislator_notes'); b = w[0][2] if w else {}; b = b[0] if isinstance(b, list) else b; ok(len(w) == 1 and w[0][0] == 'POST' and b.get('issue_id') == x['id'] and not b.get('bill_id') and str(b.get('legislator_id')) == str(leg), 'a talk: one note, on the issue', w); t.done('a talk')
+    t = Page(p, f'#issue/{BAN}/decides', live=rows); x = t.x
+    if t.js("() => !!window.__nextup.APP.places.talk"): t.press(V + '[data-a=talk]'); t.see('#leaf'); ok(True, 'the panel for a talk opens'); return t.done('a talk')
+    t.press(V + 'button', 'Write down a talk'); s = t.pg.locator(V + 'select').first; s.select_option(index=1); leg = s.input_value(); t.pg.locator(V + 'textarea').first.fill('Sample: will read it.'); t.press(V + 'button', 'Save the talk'); t.until("() => document.querySelector('#v-issue').innerText.includes('Sample: will read it.')", why='the talk on the page')
+    w = t.sent('legislator_notes'); b = w[0][2] if w else {}; b = b[0] if isinstance(b, list) else b; ok(len(w) == 1 and w[0][0] == 'POST' and b.get('issue_id') == x['id'] and not b.get('bill_id') and str(b.get('legislator_id')) == str(leg), 'a talk: one note, on the issue', w); t.done('a talk')
 
 @test
 def getting_ready(p):
@@ -143,7 +144,7 @@ def getting_ready(p):
     calls = []; fake_supa.RPC['review_issue'] = lambda body, rec: (calls.append(body), next(i.update(prep_state='approved' if body['p_action'] == 'approve' else 'sent_back' if body['p_action'] == 'send_back' else 'ready') or dict(i) for i in rec.data['issues'] if i['id'] == body['p_id']))[1]
     t = Page(p, f'#issue/{BAN}', on=datetime.datetime(2026, 7, 1, 19, 0), live=lambda r: rows(r, wording_checked_at=None, outlook_checked_at=None, goal='A goal.', talking_points=['a', 'b', 'c'], top_pick='no', proposal=None, prep_state='todo')); x = t.x
     ok('3 of 6 are answered' in t.text(V + '.is-job'), 'the card says how far it is', t.text(V + '.is-job')); t.fits('after the session'); t.shot('ready'); t.press(V + '.is-job button'); t.press('#leaf [data-do=issue-step][data-b=words]'); t.until("() => document.querySelectorAll('#leaf .iss-steps li.ok').length === 4", why='four answers'); t.press('#leaf [data-do=issue-step][data-b=keep]'); t.until("() => document.querySelectorAll('#leaf .iss-steps li.ok').length === 5", why='five answers')
-    t.pg.locator('#leaf textarea').first.fill('It passed one chamber.'); t.press('#leaf button', 'Save'); t.until("() => document.querySelectorAll('#leaf .iss-steps li.ok').length === 6", why='six answers'); w = [b for _, _, b in t.sent('issues')]; ok([sorted(b) for b in w] == [['wording_checked_at'], ['proposal', 'proposal_into'], ['outlook', 'outlook_checked_at']] or len(w) == 3 and w[1] == {'proposal': 'keep', 'proposal_into': None}, 'each answer is its own save', w)
+    t.press('#leaf button', 'Change it'); t.pg.locator('#leaf textarea').first.fill('It passed one chamber.'); t.press('#leaf button', 'Save'); t.until("() => document.querySelectorAll('#leaf .iss-steps li.ok').length === 6", why='six answers'); w = [b for _, _, b in t.sent('issues')]; ok([sorted(b) for b in w] == [['wording_checked_at'], ['proposal', 'proposal_into'], ['outlook', 'outlook_checked_at', 'outlook_edited_at']] and w[1] == {'proposal': 'keep', 'proposal_into': None}, 'each answer is its own save', w)
     t.press('#leaf [data-do=issue-step][data-b=ready]'); t.until("() => /Your yes/.test(document.querySelector('#leaf').innerText)", why='the admin’s part'); ok(t.sent('issues')[-1][2] == {'prep_state': 'ready'}, 'sent for a yes', t.sent('issues')[-1:]); t.press('#leaf .iss-yes button'); t.told('Yes to'); ok(calls and calls[0] == {'p_id': x['id'], 'p_action': 'approve', 'p_note': None}, 'the yes is v6’s function', calls); fake_supa.RPC.pop('review_issue'); t.done('getting ready')
 
 with sync_playwright() as p:

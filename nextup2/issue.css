@@ -1,7 +1,7 @@
 /* Next Up 2: an issue's page (issue.js), what can be done to one (issuework.js), and the few things of its own that the list of issues has (issues.js). The page itself is lines.css, the list list.css. */
 #v-issue{
 ul,ol{list-style:none;padding:0;margin:0}
-.is-link{color:inherit;text-decoration:none}
+.is-link{color:inherit;text-decoration:none}.is-link.nb{white-space:nowrap}
 .is-none,.is-quiet{color:var(--quiet)}.is-none{font-size:var(--t2);line-height:1.4}
 .is-way{display:flex;gap:var(--s4);align-items:center;color:var(--quiet)}.is-step{color:var(--ink);font-weight:650;text-decoration:none;min-height:40px;display:inline-flex;align-items:center}.is-step:hover{text-decoration:underline;text-underline-offset:5px;text-decoration-thickness:2px}
 .is-fact{display:inline-flex;align-items:center;min-height:40px;padding:0 var(--s2);font-weight:650}
@@ -29,7 +29,7 @@ ul,ol{list-style:none;padding:0;margin:0}
 .is-floor{margin-top:var(--s3)}.is-bench li b{text-align:right;font-weight:650}
 .is-said>p,.is-partners>p{margin:var(--s2) 0 var(--s3)}.is-said .p-notes{display:grid;gap:var(--s2);margin-top:var(--s3)}.is-said .p-notes li{margin-left:0;padding-left:var(--s4);font-size:var(--t2)}
 /* goal and history */
-.is-big{font-size:var(--t3);line-height:1.4;max-width:34em;text-wrap:pretty}.is-goal>p+p,.is-goal>.u-form+p,.is-goal>form+p,.is-said>form+p{margin-top:var(--s3)}.is-plain li{padding:4px 0}
+.is-goal>p:has(.btn){display:flex;flex-wrap:wrap;gap:var(--s2) var(--s4);align-items:center}.is-big{font-size:var(--t3);line-height:1.4;max-width:34em;text-wrap:pretty}.is-goal>p+p,.is-goal>.u-form+p,.is-goal>form+p,.is-said>form+p{margin-top:var(--s3)}.is-plain li{padding:4px 0}
 .is-tl li{grid-template-columns:104px minmax(0,1fr)}.is-tl{border-bottom:1px solid var(--line)}.is-tl span{color:var(--quiet)}.is-tl .nb{color:inherit}.is-tl p{overflow-wrap:break-word}
 /* the talking points */
 .is-top{display:flex;align-items:center;justify-content:flex-end;gap:var(--s4);min-height:44px;margin-top:calc(var(--s4)*-1)}
@@ -67,7 +67,7 @@ ul,ol{list-style:none;padding:0;margin:0}
 .is-tool,.is-tool.more{opacity:1;width:44px;height:44px}
 .is-edit textarea{font-size:16px}.is-edit .btn{height:44px}
 .is-edit>div{flex-wrap:wrap}.is-left:not(:empty){flex:1 0 100%}
-.is-bp .is-link,.is-floor .is-link,.is-tl .is-link{display:inline-flex;align-items:center;min-height:44px;margin-block:-11px}
+.ln-in p .is-link,.is-tl .p-go,.is-bench .p-go,.is-plain .is-link{display:inline;padding-block:12px;margin-block:-12px}
 .is-bench li{gap:var(--s3)}.is-tl li{grid-template-columns:84px minmax(0,1fr);gap:var(--s3)}
 }}
 
