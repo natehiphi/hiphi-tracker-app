@@ -71,7 +71,7 @@ def asked_line(p):
     """several hearings asked for with one email are all named; the bills still without an answer open on the date they are about"""
     t = Practice(p, 'KV'); r = t.pg.evaluate("""async () => { const m = await import('/nextup2/m.js'), M = window.__nextup.M; M.logOf().push({ n: 9001, who: M.me(), at: Date.now(), t: M.now(), finish: true, kind: 'ask', bill: 'HB 1', job: 'x', say: 'Hearings asked for on HB 1 and HB 2', day: 0 }); M.logOf().at(-1).at = M.now(); return M.doneToday().length; }"""); print('    ', r)
     t.pg.evaluate("window.__nextup.APP.draw()"); t.pg.wait_for_timeout(400); ok('Hearings asked for on HB 1 and HB 2' in t.text(), 'the margin names every bill', [r, t.text()[-300:]]); t.b.close()
-    t = Practice(p, 'KV'); g = t.js("const l = M.gates(); return l[l.length - 1].id"); t.pg.evaluate("g => window.__nextup.APP.verbs.togate(g)", g); t.pg.wait_for_timeout(700); ok(t.pg.locator(f'#v-bills [data-do=billsgate][data-a="{g}"][aria-pressed=true]').count() == 1, 'Bills opens on the date asked for', g); t.done('asked')
+    t = Practice(p, 'KV'); g = t.pg.evaluate("async () => { const C = await import('/nextup2/count.js'), x = C.byGate(C.ours('me')).at(-1); return [x.gate.id, x.list.map(b => b.number).sort()]; }"); t.pg.evaluate("g => window.__nextup.APP.verbs.togate(g)", g[0]); t.pg.wait_for_timeout(700); l = sorted(t.pg.evaluate("() => [...document.querySelectorAll('#v-bills .li-r')].map(e => e.dataset.key)")); ok(l == g[1] and f'by={g[0]}' in t.pg.evaluate('location.hash'), 'Bills opens on the date asked for, with the bills that stop there', [g, l]); t.done('asked')
 
 @test
 def another_was_first(p):
@@ -229,7 +229,7 @@ def read_right(p):
     n = t.pg.evaluate("""async () => { const { S } = await import('/staff6/data.js'), M = window.__nextup.M, seen = new Set(), l = M.state().jobs.filter(j => /^(approve|second)$/.test(j.kind) && !j.done && j.h && !seen.has(j.h.id) && seen.add(j.h.id)).slice(0, 3), id = w => S.advocates.find(a => a.initials === w).id;
       l.forEach((j, i) => { S.assignments[j.b.id] = [id(i < 2 ? 'KR' : 'MR')]; if (i > 1) j.d.submitted_by = id('MR'); const h = S.hearings.find(h => h.id === j.h.id); h.scheduled_at = new Date(Date.now() - 5 * 36e5).toISOString(); h.testimony_deadline = null; }); M.refresh('own'); window.__nextup.APP.draw(); const g = M.missedLately(); return [g.length, g.filter(x => x.mine).length]; }""")
     t.pg.wait_for_timeout(500); foot = t.text('#v-next-up .foot'); ok(n[1] >= 2 and f'on {n[0]} bills' in foot, 'the margin counts what Team lists', [n, foot[:200]]); t.done('read right')
-    t = Practice(p, 'NT'); b = t.pg.locator('#v-next-up .foot button', has_text='to approve'); n = int(b.inner_text().split()[0]); b.click(); t.pg.wait_for_timeout(1200); l = t.pg.locator('#v-bills .lt-state:is([aria-label^="Waiting for approval"],[aria-label^="Second look"])'); ok(l.count() and l.first.is_visible(), f'{n} wait to be approved: the press opens the list they stand on', t.text('#v-bills')[:300]); t.shot('to-approve'); t.done('to approve')
+    t = Practice(p, 'NT'); b = t.pg.locator('#v-next-up .foot button', has_text='to approve'); n = int(b.inner_text().split()[0]); b.click(); t.pg.wait_for_timeout(1200); l = t.pg.locator('#v-bills-testimony .lt-state:is([aria-label^="Waiting for approval"],[aria-label^="Second look"])'); ok(l.count() and l.first.is_visible(), f'{n} wait to be approved: the press opens the list they stand on', t.text('#v-bills-testimony')[:300]); t.shot('to-approve'); t.done('to approve')
 
 @test
 def nothing_left_out(p):

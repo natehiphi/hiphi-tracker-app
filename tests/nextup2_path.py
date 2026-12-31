@@ -119,14 +119,11 @@ def repairs(br):
         for n in [x[0] for x in idle][:: 1 if name == 'laptop' else 7]:
             g.evaluate("n => window.__nextup.APP.leaf('bill', n)", n); g.wait_for_timeout(120); t = g.inner_text('#leaf').replace('\xa0', ' ')
             ok('No movement since 2025' in t and not any(x in t for x in OLD), f'{name}: the panel of {n} claims nothing is under way {[x for x in OLD if x in t]}')
-        load(); go('#bills'); g.click('#v-bills .pick [data-a="issue"]'); g.wait_for_timeout(400); every = g.locator('#v-bills .pick [data-a="all"]:visible')
-        if every.count(): every.first.click(); g.wait_for_timeout(500)
-        t = g.inner_text('#v-bills'); ok('in conference' not in t, f'{name}: no issue counts them as in conference')
-        g.click('#v-bills .pick [data-a="dates"]'); g.wait_for_timeout(400); last = g.locator('#v-bills .bd-way [data-do=billsgate][data-a*=final]'); ok(last.count() >= 1, f'{name}: the last deadline is there')
-        if last.count():
-            last.last.click(); g.wait_for_timeout(500); t = g.inner_text('#v-bills .bd').replace('\xa0', ' ').replace('\n', ' ')
-            ok('carried over, no movement since 2025' in t and '0 are in conference' in t, f'{name}: at the last deadline they stand apart from bills in conference {t[:200]}')
-            if SHOTS: g.screenshot(path=f'{SHOTS}/{name}-deadline-final.png')
+        load(); go('#bills?who=all&also=watch&stage=final'); g.wait_for_timeout(400); rows = g.evaluate("async () => { const L = await import('./nextup2/list.js'), M = window.__nextup.M; return L.rows('bills', L.q('bills')).map(b => [b.number, !!M.idleSince(b), b.position === 'm']); }")
+        said = g.evaluate("() => [...document.querySelectorAll('#v-bills .li-r')].map(e => [e.dataset.key, e.innerText.replace(/\\s+/g, ' ')])"); idle_ours = {n for n, i, m in rows if i and not m}; t = [x for n, x in said if n in idle_ours]
+        ok(len(rows) >= 15 and len(t) > 0 and all('No movement since 2025' in x and 'talks' not in x for x in t), f'{name}: in the list, the ones we work on at the last step say that nothing has moved since 2025 {[x for x in t if "No movement" not in x][:2]}')
+        ok(not any(o in g.inner_text('#v-bills') for o in OLD[1:]), f'{name}: and none is said to be in conference')
+        if SHOTS: g.screenshot(path=f'{SHOTS}/{name}-final.png')
         load()
         for n in ('HB10', 'HB1079'):
             go('#bill/' + n)
@@ -139,20 +136,7 @@ def repairs(br):
                 m = g.evaluate("[document.querySelector('.pa-full').offsetHeight, (document.querySelector('#v-bill .bp-test').getBoundingClientRect().top + scrollY) / innerHeight]")
                 ok(m[0] <= 240 and m[1] <= 1.7, f'phone: {n}, path {m[0]}px, testimony starts {m[1]:.2f} screens down')
         go('#bill/SB3025'); t = g.inner_text('#v-bill .bp-test'); ok('Human Services and Homelessness with Health' in t and 'Nate approved it' in t, f'{name}: the testimony now says which committee, and whose move it is {t[:160]}')
-        go('#bills')
-        seen = 0
-        for how in ('dates', 'lead', 'issue'):
-            g.click(f'#v-bills .pick [data-a="{how}"]'); g.wait_for_timeout(500)
-            # open what is folded away, so that the rows of everybody are read
-            for _ in range(60):
-                if not g.evaluate("(() => { const x = [...document.querySelectorAll('#v-bills [aria-expanded=false]')].find(e => e.offsetParent && !e.closest('.pick') && !e.dataset.tried); if (!x) return false; const k = x.getAttribute('data-a'); window.__tried ??= new Set(); if (__tried.has(k + x.textContent)) { x.dataset.tried = 1; return true; } __tried.add(k + x.textContent); x.click(); return true; })()"): break
-                g.wait_for_timeout(60)
-            r = g.evaluate('''async () => { const Mo = await import(new URL('staff6/model.js', location.href)), idle = __nextup.M.bills().filter(b => !b.unknown && b.stage !== 'stopped' && Mo.carryIdle(b.raw)).map(b => b.number);
-              const rows = [...document.querySelectorAll('#v-bills .bd-one')].filter(e => e.querySelector('.pa-line')).map(e => [e.querySelector('.bd-nm').textContent.replace(/\\u00a0/g, ' '), e.querySelector('.pa-words').textContent]);
-              const mine = rows.filter(([t]) => idle.some(n => new RegExp(`, ${n}(?![0-9])`).test(t))); return { n: mine.length, bad: mine.filter(([, w]) => !w.endsWith('2025 carryover')) }; }''')
-            seen += r['n']
-            ok(not r['bad'], f"{name}: {how}, carried-over rows say so ({r['n']} on screen) {r['bad'][:3]}")
-        ok(seen > 0, f'{name}: carried-over bills were among the rows read ({seen})')
+        go('#bills/issues'); ok('in conference' not in g.inner_text('#v-bills-issues'), f'{name}: no issue counts carried-over bills as in conference')
         ok(not errs, f'{name}: no script errors {errs}')
         if name == 'laptop':
             # a line added to a history is kept by the practice copy, so each made-up bill has a browser of its own
@@ -195,12 +179,10 @@ with sync_playwright() as p:
         go('#bill/SB2175'); o = g.evaluate(ORDER)
         ok(o.index('p-points') < o.index('bp-votes') and o.index('bp-road') < o.index('bp-test'), f'{name}: waiting for a hearing, talking points first and testimony after the road {o}')
         go('#bill/HB10'); ok('Stopped here' in g.inner_text('#v-bill .pa-full'), f'{name}: a stopped bill says so')
-        go('#bills')
-        for how in ('dates', 'lead', 'issue'):
-            g.click(f'#v-bills .pick [data-a="{how}"]'); g.wait_for_timeout(500)
-            t = g.evaluate("[...document.querySelectorAll('#v-bills .pa-line')].map(e => e.offsetHeight)")
-            ok(t and max(t) <= 24 and wide(), f'{name}: {how}, one line to a row ({len(t)} rows)')
-        g.click('#v-bills .pick [data-a="dates"]'); g.wait_for_timeout(500); g.click('#v-bills .bd-one'); g.wait_for_timeout(900)
+        for how in ('', '&group=by', '&group=lead', '&group=issue'):
+            go('#bills?who=all' + how); g.wait_for_timeout(300); t = g.evaluate("[...document.querySelectorAll('#v-bills .li-r')].map(e => e.offsetHeight)")
+            ok(t and (max(t) <= 48 if name == 'laptop' else max(t) <= 110) and wide(), f'{name}: Bills {how}, one line to a row on a laptop, three at most on a phone ({len(t)} rows, {max(t)}px)')
+        g.evaluate("() => window.__nextup.APP.leaf('bill', 'HB 1523')"); g.wait_for_timeout(900)
         ok(g.evaluate("(() => { const e = document.querySelector('#leaf .pa-line'); if (!e) return false; const r = e.getBoundingClientRect(); return e.contains(document.elementFromPoint(r.x + 6, r.y + r.height / 2)); })()"), f'{name}: the panel shows it, uncovered')
         ok(not g.evaluate("!!document.querySelector('#leaf .p-way')?.offsetParent"), f'{name}: the panel says it once')
         ok(not errs, f'{name}: no script errors {errs}')

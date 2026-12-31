@@ -30,7 +30,7 @@ function nextIs(b) {
   if (M.stands(b) === 'open') return { t: a ?? stops, say: 'Choose our position' };
   if (M.stands(b) === 'needs') return a == null ? { t: stops, say: 'Stops', at: M.date(stops) } : { t: a, say: 'Ask by', at: M.date(a) };
   if (M.stands(b) === 'heard') return { t: a ?? stops, say: 'Ask for a vote by', at: M.date(a ?? stops) };
-  return { t: 6e7, say: b.stage === 'floor' || M.stands(b) === 'floor' ? `Full ${b.chamber} votes next` : M.place(b) };
+  return { t: 6e7, say: M.stillSays(b) || (b.stage === 'floor' || M.stands(b) === 'floor' ? `Full ${b.chamber} votes next` : M.place(b)) };
 }
 const nextSay = b => { const x = nextOf(b); return `${esc(x.say)}${x.at ? ` <b>${nb(esc(x.at))}</b>` : ''}`; };
 

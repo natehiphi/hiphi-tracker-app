@@ -117,7 +117,7 @@ Object.assign(APP.verbs, {
 let shown = 'me', by = null;
 APP.views['bills/testimony'] = { draw(el, at) {
   if (by !== M.me()) { by = M.me(); shown = 'me'; } if (at.q.who) shown = at.q.who === 'all' ? 'all' : 'me';
-  if (!$('.bl', el)) el.innerHTML = `<div class="foot pick" role="group" aria-label="Whose testimony">${[['me', 'Yours'], ['all', 'Everyone']].map(([k, t]) => `<button type="button" ${does('lt-who', k)}>${t}</button>`).join('')}</div><div class="bl lt"></div>`;
+  if (!$('.bl', el)) el.innerHTML = `<div class="foot pick" role="group" aria-label="Whose testimony">${[['me', 'Yours'], ['all', 'Everyone']].map(([k, t]) => `<button type="button" data-of="who" ${does('lt-who', k)}>${t}</button>`).join('')}</div><div class="bl lt"></div>`;
   $$('.pick button', el).forEach(b => b.setAttribute('aria-pressed', b.dataset.a === shown)); draw($('.bl', el), shown === 'all' ? 'all' : 'mine');
 } };
 APP.verbs['lt-who'] = who => { APP.set({ q: { who } }); $('.pick [aria-pressed=true]', $(`#v-bills-testimony`, document))?.focus({ preventScroll: true }); };

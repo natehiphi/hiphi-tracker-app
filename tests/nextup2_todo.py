@@ -423,7 +423,7 @@ def no_clock_on_did_it_go_in(p):
     def march(rec): quiet(rec); rec.data['session_calendar'] = [c for c in rec.data['session_calendar'] if c['session_year'] != 2027]; b = base(rec, -0.2); b['position'] = 'oppose'; return b      # a bill we oppose: no chair is asked, so this is its one job
     t = Page(p, setup=march, on=datetime.datetime(2026, 3, 19, 20, 0)); n = f"HB {int(t.x['bill_number'][2:])}"; t.pg.evaluate('n => window.__nextup.APP.leaf("bill", n)', n); t.pg.wait_for_timeout(700); s = t.text('#leaf'); ok(re.search(r'Kevin has to say if it was filed Heard \S+ [AP]M today', s), 'the bill says when it was heard', s[:400])
     t.pg.evaluate("() => window.__nextup.APP.close(true)"); t.pg.wait_for_timeout(500); t.pg.evaluate("() => { location.hash = '#bills'; }"); t.pg.wait_for_timeout(900); seen = ''
-    for by_ in ('lead', 'issue', 'dates'): t.pg.evaluate("a => document.querySelector(`#v-bills .pick [data-a=\"${a}\"]`)?.click()", by_); t.pg.wait_for_timeout(400); seen += ' ' + t.text('#v-bills')
+    for by_ in ('lead', 'issue', 'by'): t.pg.evaluate("a => { location.hash = '#bills?who=me&group=' + a; }", by_); t.pg.wait_for_timeout(400); seen += ' ' + t.text('#v-bills')
     w = t.pg.evaluate("n => { const M = window.__nextup.M; return M.byWords(M.jobsFor(n).find(j => j.kind === 'check')); }", n); ok(w.startswith('heard ') and 'was filed by' not in seen, 'and Bills gives it no deadline, however it is sorted', w); t.done('no clock in session')
 
 @test

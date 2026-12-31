@@ -376,7 +376,7 @@ def what_is_still_yours(p):
         return draft(rec, b, hearing(rec, b, days=2, due=1), 'review', submitted_by=kv, submitted_at=after(hours=-2))
     for w, h in ((390, 844), (1440, 900)):
         t = Page(p, w, h, setup=waits, **morning); s = t.text(); t.shot(f'yours-later-{w}'); ok('You can approve it from 3:00 AM tomorrow' in s and '1 waits for' in s, f'yours later at {w}: said', s[:500])
-        if '1 waits for' in s: t.press('#v-next-up .nx-yours', 900); ok(t.pg.locator('#v-bills').is_visible(), f'yours later at {w}: and it opens them', t.pg.url)
+        if '1 waits for' in s: t.press('#v-next-up .nx-yours', 900); ok(t.pg.locator('#v-bills-testimony').is_visible(), f'yours later at {w}: and it opens them', t.pg.url)
         t.done(f'yours later {w}')
 
 @test
@@ -768,8 +768,7 @@ def which_chair_said_no(p):
     t.pg.evaluate("window.__nextup.APP.close()"); t.pg.wait_for_timeout(500); told = lambda: t.pg.evaluate("n => window.__nextup.M.tellTeam().some(j => j.bill === n)", n); ok(told() and not t.pg.evaluate("window.__nextup.M.mine(window.__nextup.M.me()).some(j => j.kind === 'no')"), 'no: not a job in Next Up, and kept as something still to tell the team')      # R-439
     ok('One chair said no' in t.pg.evaluate("n => { const { M } = window.__nextup, w = [0, 1, 2, 3, 4].map(i => M.week('all', i)).flat().filter(e => e.bill === n && e.type === 'capitol'); return w.length === 1 && w[0].asked ? M.askSays(M.bill(n)) : JSON.stringify(w.map(e => e.type)); }", n), 'no: Week keeps the day it stops')
     t.pg.evaluate("async ([n, who]) => { const m = await import('./staff6/data.js'), b = window.__nextup.M.bill(n); (m.S.messages[b.id] = m.S.messages[b.id] || []).push({ id: 'stray', bill_id: b.id, advocate_id: who, body: 'Does anybody have the flyer?', created_at: new Date(Date.now() + 1000).toISOString() }); window.__nextup.M.refresh('own'); }", [n, by(t.rec, 'KV')['id']]); t.pg.wait_for_timeout(400); ok(told(), 'no: a teammate writing about something else does not end it')
-    t.pg.evaluate("window.__nextup.APP.go('bills')"); t.pg.wait_for_timeout(400)
-    for v in ('lead', 'issue', 'dates'): t.pg.evaluate("v => window.__nextup.APP.verbs.billsby(v)", v); t.pg.wait_for_timeout(300); l = [' '.join(x.split()) for x in t.pg.locator('#v-bills [data-b="%s"]:visible' % n).all_inner_texts()]; ok((l or v == 'issue') and not any('Ask by' in x or 'for its last hearing by' in x for x in l) and (v == 'issue' or 'said no' in t.text('#v-bills')), f'no: Bills, {v}, does not ask again', l)
+    for v in ('', 'lead', 'issue', 'by'): t.pg.evaluate("v => { location.hash = '#bills?who=me' + (v ? '&group=' + v : ''); }", v); t.pg.wait_for_timeout(500); l = [' '.join(x.split()) for x in t.pg.locator('#v-bills .li-r[data-key="%s"]' % n).all_inner_texts()]; ok(len(l) == 1 and 'Ask by' not in l[0] and 'said no' in l[0], f'no: Bills, {v or "as it opens"}, does not ask again', l)
     t.pg.evaluate("n => window.__nextup.APP.open('bill', n)", n); t.pg.wait_for_timeout(900); t.press('#v-bill .bp-word [data-do=tellno]', 900); v = t.pg.input_value('#v-bill [data-draft^="say:"]'); ok('said no' in v and 'stops on' in v, 'no: the words for the team are written already', v); t.press('#v-bill .p-say [data-do=tell]', 1300); w = t.rec.writes_to('bill_messages', 'POST'); ok(len(w) == 1 and 'said no' in str(w[0]['body'].get('body')) and not told(), 'no: the team is told once, and that is the end of it', body(w) or t.said())
     t.done('no')
 
