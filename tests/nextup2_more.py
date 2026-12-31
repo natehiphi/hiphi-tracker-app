@@ -18,23 +18,6 @@ go = lambda t, h: (t.pg.evaluate("h => { window.__nextup.APP.close(true); locati
 def small(t, s): return t.pg.evaluate("s => [...document.querySelectorAll(s)].filter(e => e.getClientRects().length && e.getBoundingClientRect().height < 43.5).map(e => e.textContent.trim().slice(0, 40))", s)
 
 @test
-def day_labels(p):
-    """Week on a laptop: Morning and Afternoon stay in sight at the same height, and never one through the other (found 25 Dec 2026)."""
-    seen = """() => { const [a, b] = ['am', 'pm'].map(c => { const e = document.querySelector('#v-week .wk-band.' + c), r = document.createRange(); r.selectNodeContents(e); const t = r.getBoundingClientRect(), k = e.getBoundingClientRect(); return { e, t, k }; });
-      const meet = Math.min(a.t.bottom, b.k.bottom) - Math.max(a.t.top, b.k.top), y = Math.max(a.t.top, b.k.top) + meet / 2, v = document.querySelector('#v-week .wk');
-      return { am: Math.round(a.t.top), pm: Math.round(b.t.top), meet, over: meet <= 0 || (document.elementFromPoint(a.t.left + 6, y) === b.e && getComputedStyle(b.e).backgroundColor === 'rgb(255, 255, 255)'), solid: getComputedStyle(b.e).backgroundColor, wide: b.k.right >= a.t.right && b.k.left <= a.t.left, hidden: b.k.top <= a.t.top && b.k.bottom >= a.t.bottom, end: v.scrollTop + v.clientHeight >= v.scrollHeight - 1 }; }"""
-    for w, h in ((1440, 900), (1280, 800), (1024, 700)):
-        t = Page(p, w, h, march=True, at='#week'); pg = t.pg; tag = f'day labels {w}'; pg.evaluate("window.__nextup.APP.verbs.weekof('all')"); pg.wait_for_timeout(700)
-        first = pg.evaluate(seen); ok(first['pm'] > first['am'] + 60, f'{tag}: at the top, Morning above Afternoon', first); wrong, covered, y, s = [], False, 0, first
-        while not s['end'] and y < 4000:
-            y += 7; pg.evaluate("y => { document.querySelector('#v-week .wk').scrollTop = y; }", y); s = pg.evaluate(seen); covered |= s['hidden']
-            if not s['over'] or s['pm'] < first['am'] or (s['pm'] == first['am'] and not s['hidden']): wrong.append((y, s))
-        ok(first['wide'] and first['solid'] == 'rgb(255, 255, 255)', f'{tag}: Afternoon is on a solid field as wide as Morning', first); ok(covered, f'{tag}: the week is long enough here for the two to meet', s)
-        ok(not wrong, f'{tag}: wherever they meet, only Afternoon is seen, and it stops where Morning stood', wrong[:2]); ok(s['pm'] == first['am'], f'{tag}: at the end Afternoon stands there', s)
-        if SHOTS: pg.screenshot(path=f'{SHOTS}/day-labels-{w}.png')
-        t.done(tag)
-
-@test
 def menu(p):
     """More and Team are gone (R-451). What they held: Legislators and Committees under People, Ahead beside Week, the words and dates in Help, the panels for whoever may use them under the name, the team's day in Big Picture"""
     for w, h in ((1440, 900), (1280, 800), (390, 844), (360, 740)):
@@ -106,14 +89,14 @@ def week_fold(p):
         t = Page(p, w, h, march=True, at='#week'); pg = t.pg; folded_any = 0
         for k in (0, 1):
             for scope in ('all', 'mine'):
-                pg.evaluate("([s, k]) => { const A = window.__nextup.APP; A.verbs.weekof(s); A.verbs.weekto(k); }", [scope, k]); pg.wait_for_timeout(900)
+                pg.evaluate("h => window.__nextup.APP.to(h)", f"#week?who={'me' if scope == 'mine' else 'all'}&due=1" + ('&week=2026-03-23' if k else '')); pg.wait_for_timeout(900)      # what is due stands in Week when it is asked for
                 n = pg.evaluate(DAYS, [scope, k]); said = {int(d): s for d, s, _ in pg.evaluate(SAID)}; need = {d for d, (a, _) in enumerate(n) if a > (1 if scope == 'all' else 3)}
                 ok(set(said) == need and all(re.match(want(n[d][0], n[d][1], scope), said[d]) for d in said), f'week {w} {scope} {k}: a line for each day with many, with the right counts', [n, said])
                 folded_any += len(said)
                 if scope == 'all' and said:
-                    t.shot(f'week-{w}-{k}'); before = pg.locator('#v-week .wk-card').count(); d = max(said, key=lambda d: n[d][0]); line = pg.locator(f'#v-week .wk-asks[data-a$="|{d}|asks"]'); line.click(); pg.wait_for_timeout(500)
-                    ok(pg.locator('#v-week .wk-card').count() == before + n[d][0] and line.get_attribute('aria-expanded') == 'true' and pg.evaluate("document.activeElement.classList.contains('wk-asks')"), f'week {w} {k}: unfolds in place into that many', [before, pg.locator('#v-week .wk-card').count(), n[d]])
-                    t.shot(f'week-{w}-{k}-open'); line.click(); pg.wait_for_timeout(500); ok(pg.locator('#v-week .wk-card').count() == before, f'week {w} {k}: and folds again')
+                    t.shot(f'week-{w}-{k}'); before = pg.locator('#v-week .wk-due1:not(.wk-fold)').count(); d = max(said, key=lambda d: n[d][0]); line = pg.locator(f'#v-week .wk-asks[data-a$="|{d}|asks"]'); line.click(); pg.wait_for_timeout(500)
+                    ok(pg.locator('#v-week .wk-due1:not(.wk-fold)').count() == before + n[d][0] and line.get_attribute('aria-expanded') == 'true' and pg.evaluate("document.activeElement.classList.contains('wk-asks')"), f'week {w} {k}: unfolds in place into that many', [before, pg.locator('#v-week .wk-due1:not(.wk-fold)').count(), n[d]])
+                    t.shot(f'week-{w}-{k}-open'); line.click(); pg.wait_for_timeout(500); ok(pg.locator('#v-week .wk-due1:not(.wk-fold)').count() == before, f'week {w} {k}: and folds again')
         ok(folded_any > 0, f'week {w}: there was something to fold'); ok(not small(t, '#v-week .wk-asks'), f'week {w}: a thumb’s height'); t.done(f'week {w}')
 
 # ---------- Next Up: whose late work ----------
@@ -143,8 +126,8 @@ def whose_late(p):
 
 @test
 def ahead_yours(p):
-    t = Page(p, march=True, at='#ahead'); r = t.pg.evaluate("() => { const M = window.__nextup.M; return [...document.querySelectorAll('#v-ahead .ah [data-do=leaf][data-a=bill]')].map(e => e.dataset.b).filter(n => { const b = M.bill(n); return !(M.mineToo(n) || M.follows(b) || M.isLead(b)); }); }")
-    ok(t.pg.locator('#v-ahead .pick [data-a=mine]').get_attribute('aria-pressed') == 'true' and not r, 'Ahead opens on Yours with nothing of anybody else’s', r); t.done('ahead')
+    t = Page(p, march=True, at='#ahead'); r = t.pg.evaluate("() => { const M = window.__nextup.M; return [...document.querySelectorAll('#v-ahead [data-do=leaf][data-a=bill]')].map(e => e.dataset.b).filter(n => { const b = M.bill(n); return !(M.mineToo(n) || M.follows(b) || M.isLead(b)); }); }")
+    ok(t.pg.locator('#v-ahead .li-who [data-a=me]').get_attribute('aria-pressed') == 'true' and not r, 'Ahead opens on Yours with nothing of anybody else’s', r); t.done('ahead')
 
 @test
 def practice_copy(p):
@@ -158,7 +141,7 @@ def practice_copy(p):
             ok(('with no lead' in pg.inner_text('#v-next-up')) <= pg.evaluate('window.__nextup.M.admin()'), f'{who} {w}: no lead only for admins')
             pg.click('#me'); pg.wait_for_timeout(500); shot('name'); pg.keyboard.press('Escape')
             pg.evaluate("location.hash = '#committees'"); pg.wait_for_timeout(600); shot('committees')
-            pg.evaluate("location.hash = '#week'"); pg.wait_for_timeout(500); pg.evaluate("() => { const A = window.__nextup.APP; A.verbs.weekof('all'); A.verbs.weekto(1); }"); pg.wait_for_timeout(900); ok(pg.locator('#v-week .wk-asks').count() > 0, f'{who} {w}: Week for Everyone folds the requests'); shot('week-all')
+            pg.evaluate("location.hash = '#week'"); pg.wait_for_timeout(500); pg.evaluate("window.__nextup.APP.to('#week?who=all&due=1&week=2026-03-23')"); pg.wait_for_timeout(900); ok(pg.locator('#v-week .wk-asks').count() > 0, f'{who} {w}: Week for Everyone folds the requests'); shot('week-all')
             ok(not pg.evaluate(OLD), f'{who} {w}: no way to the older app', pg.evaluate(OLD)); ok(not errs, f'{who} {w}: no script error', errs); b.close()
 
 if __name__ == '__main__':

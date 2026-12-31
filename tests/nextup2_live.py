@@ -793,9 +793,9 @@ def for_a_teammate(p):
 @test
 def past_week(p):
     """a week that has gone says what happened to our bills, read once from the Capitol's own lines; when they cannot be read it says so instead of saying nothing happened"""
-    t = Page(p, march=True, at='#week'); go = lambda k: (t.pg.evaluate("k => { const { APP } = window.__nextup; APP.verbs.weekof('all'); APP.verbs.weekto(k); }", k), t.pg.wait_for_timeout(1200)); go(-1); s = t.text('#v-week'); t.shot('past-week'); ok('passed the full House' in s and 'passed the full Senate' in s, 'past week: the votes are there', s[:400])
-    f = t.pg.locator('#v-week .wk-fold').first; n = t.pg.locator('#v-week .wk-card').count(); f.click(); t.pg.wait_for_timeout(400); ok(t.pg.locator('#v-week .wk-card').count() > n and t.pg.evaluate("document.activeElement.classList.contains('wk-fold')"), 'past week: many of one kind open, and the keyboard stays on the line'); go(-2); s = t.text('#v-week'); ok(' stopped' in s and 'Passed' in s, 'past week: what stopped, and what the committees did', s[:400]); t.done('past week')
-    t = Page(p, march=True, at='#week'); t.pg.route('**/rest/v1/activity_log*', lambda r: r.fulfill(status=500, content_type='application/json', body='{"message":"no answer"}') if 'lt.' in r.request.url else r.fallback()); t.pg.evaluate("() => window.__nextup.APP.verbs.weekto(-1)"); t.pg.wait_for_timeout(1500); s = t.text('#v-week'); ok('could not be read' in s and 'Nothing happened' not in s, 'past week: a failed read is said', s[:300]); t.b.close()
+    t = Page(p, march=True, at='#week'); go = lambda k: (t.pg.evaluate("h => window.__nextup.APP.to(h)", f"#week?who=all&due=1&week={'2026-03-09' if k == -1 else '2026-03-02'}"), t.pg.wait_for_timeout(1200)); go(-1); s = t.text('#v-week'); t.shot('past-week'); ok('passed the full House' in s and 'passed the full Senate' in s, 'past week: the votes are there', s[:400])
+    f = t.pg.locator('#v-week .wk-fold').first; n = t.pg.locator('#v-week .wk-due1').count(); f.click(); t.pg.wait_for_timeout(400); ok(t.pg.locator('#v-week .wk-due1').count() > n and t.pg.evaluate("document.activeElement.classList.contains('wk-fold')"), 'past week: many of one kind open, and the keyboard stays on the line'); go(-2); s = t.text('#v-week'); ok(' stopped' in s and 'Passed' in s, 'past week: what stopped, and what the committees did', s[:400]); t.done('past week')
+    t = Page(p, march=True, at='#week'); t.pg.route('**/rest/v1/activity_log*', lambda r: r.fulfill(status=500, content_type='application/json', body='{"message":"no answer"}') if 'lt.' in r.request.url else r.fallback()); t.pg.evaluate("window.__nextup.APP.to('#week?week=2026-03-09')"); t.pg.wait_for_timeout(1500); s = t.text('#v-week'); ok('could not be read' in s and 'Nothing happened' not in s, 'past week: a failed read is said', s[:300]); t.b.close()
 
 @test
 def a_point_of_the_bill(p):
@@ -992,15 +992,14 @@ def sittings_and_who_goes(p):
         today = [sit(i, 5 + i / 4, going=[kv['id']] if i == 0 else []) for i in range(4)]; later = [sit(i + 4, 49 + i / 4) for i in range(4)]
         return today, later
     for w, h in ((1440, 900), (390, 844)):
-        t = Page(p, w, h, setup=setup, march=True); (today, later), tag = t.x, f'sittings {w}'; wk = lambda: t.text('#v-week'); t.pg.evaluate("window.__nextup.APP.go('week')"); t.pg.wait_for_timeout(700); t.press('#v-week .pick [data-a=all]', 700)
-        ids = [t.pg.evaluate("r => window.__nextup.M.hearings().find(h => h.rows.some(x => x.id === r)).id", x['id']) for _, x in today]; ok(all(t.pg.locator(f'#v-week [data-do=leaf][data-a=hearing][data-b="{i}"]').count() == 1 for i in ids), f'{tag}: none of today\'s four hearings is folded away', wk()[:600])
-        ok('4 hearings' in wk() and '10:00 to 10:45 AM. Testimony filed' in wk() and 'more hearings' not in wk(), f'{tag}: the folded line says when they are', wk()[:900])
-        ok('Kevin is going' in wk() and wk().count('Nobody is going yet') == 3 and t.pg.locator('#v-week .wk-me').count() == 4, f'{tag}: who goes, on each card of today', wk()[:900])
+        t = Page(p, w, h, setup=setup, march=True); (today, later), tag = t.x, f'sittings {w}'; wk = lambda: t.text('#v-week'); t.pg.evaluate("window.__nextup.APP.go('week')"); t.pg.wait_for_timeout(700); t.press('#v-week .li-who [data-a=all]', 700)
+        ids = [t.pg.evaluate("r => window.__nextup.M.hearings().find(h => h.rows.some(x => x.id === r)).id", x['id']) for _, x in today]; ok(all(t.pg.locator(f'#v-week .wk-hear[data-hearing="{i}"]').count() == 1 for i in ids), f'{tag}: none of today\'s four hearings is folded away', wk()[:600])
+        day = lambda: t.text('#v-week .wk-day.on'); ok('Kevin is going' in day() and day().count('Nobody is going yet') == 3 and t.pg.locator('#v-week .wk-day.on .wk-me').count() == 4, f'{tag}: who goes, on each card of today', wk()[:900])
         ok('No floor session' in wk() and wk().count('Recess day') == 1, f'{tag}: a day with hearings says there is no floor session, one without stays a recess day', wk()[:900])
         ok(t.pg.evaluate('document.documentElement.scrollWidth <= innerWidth'), f'{tag}: no sideways scroll'); t.shot(f'week{w}')
         t.press(f'#v-week [data-do=weekgo][data-a="{ids[1]}"]', 1200); body = [x['body'][0] if isinstance(x['body'], list) else x['body'] for x in t.rec.writes_to('hearing_attendance', 'POST')]
         ok(len(body) == 1 and body[0]['advocate_id'] == t.rec.me['id'] and body[0]['hearing_id'] == today[1][1]['id'], f'{tag}: "I\'m going" on the card writes my own row', body)
-        ok('You are going: 2:15 PM, room 301' in t.said(), f'{tag}: the confirmation names its hearing', t.said()); ok('You are going' in wk() and t.pg.locator('#v-week .wk-me').count() == 3, f'{tag}: the card says so', wk()[:900])
+        ok('You are going: 2:15 PM, room 301' in t.said(), f'{tag}: the confirmation names its hearing', t.said()); ok('You are going' in day() and t.pg.locator('#v-week .wk-day.on .wk-me').count() == 3, f'{tag}: the card says so', wk()[:900])
         t.pg.evaluate("h => window.__nextup.APP.leaf('hearing', h)", ids[2]); t.pg.wait_for_timeout(700); ok('You are going' not in t.said(), f'{tag}: it does not stay under another hearing', t.said()); t.pg.keyboard.press('Escape'); t.pg.wait_for_timeout(600)
         t.pg.evaluate("window.__nextup.APP.leaf('team')"); t.pg.wait_for_timeout(700); l = [' '.join(x.split()) for x in t.pg.locator('#leaf .p-sitting').all_inner_texts()]
         ok(len(l) == 4 and l[0].startswith('2:00 PM Hearing, room 300 Kevin is going') and 'You are going' in l[1] and 'Nobody is going yet' in l[2], f'{tag}: Team lists the day\'s hearings in time order, with who goes', l); t.shot(f'team{w}')
@@ -1040,7 +1039,7 @@ def one_bill_off_the_sitting(p):
     for tag, again in (('one taken off', False), ('one set again for tomorrow', True)):
         t = Page(p, setup=lambda rec: setup(rec, again), march=True); l = t.x; s = t.text(); off = t.pg.locator('#v-next-up .nx-off').all_inner_texts()
         ok(not off and 'You are going' in s and 'room 308' in s, f'{tag}: the hearing is not said to be off or moved, and I am still going', (off, s[:400]))
-        t.pg.evaluate("window.__nextup.APP.go('week')"); t.pg.wait_for_timeout(700); t.press('#v-week .pick [data-a=all]', 700); w = t.text('#v-week')
+        t.pg.evaluate("window.__nextup.APP.go('week')"); t.pg.wait_for_timeout(700); t.press('#v-week .li-who [data-a=all]', 700); w = t.text('#v-week')
         ok('You are going' in w and w.count('Nobody is going yet') == again and 'Hearing cancelled' not in w, f'{tag}: the week says the same', w[:700]); ok(again or 'Taken off the hearing' in w, f'{tag}: the bill that came off says only that', w[:700])
         if not again:
             off = t.pg.evaluate("r => window.__nextup.M.state().hearings.find(h => h.cancelled && h.rows.some(x => x.id === r)).id", l[0][1]['id']); t.pg.evaluate("h => window.__nextup.APP.leaf('hearing', h)", off); t.pg.wait_for_timeout(700); o = t.text('#leaf')
@@ -1066,7 +1065,7 @@ def who_goes_not_read(p):
         draft(rec, b, h, 'filed', filed_by=kv['id'], filed_at=after(hours=-2), submitted_by=kv['id'], approved_by=by(rec, 'KR')['id']); rec.data.setdefault('hearing_attendance', []).append({'hearing_id': h['id'], 'advocate_id': kv['id']})
         mine = fresh(rec, 1); lead(rec, mine, rec.me['id']); m = hearing(rec, mine, days=5 / 24); draft(rec, mine, m, 'filed', filed_by=rec.me['id'], filed_at=after(hours=-2), submitted_by=rec.me['id'], approved_by=by(rec, 'KR')['id']); return h      # mine has nobody going
     def looks(t):
-        t.pg.evaluate("window.__nextup.APP.go('week')"); t.pg.wait_for_timeout(700); t.press('#v-week .pick [data-a=all]', 700); w = t.text('#v-week')
+        t.pg.evaluate("window.__nextup.APP.go('week')"); t.pg.wait_for_timeout(700); t.press('#v-week .li-who [data-a=all]', 700); w = t.text('#v-week')
         t.pg.evaluate("window.__nextup.APP.leaf('team')"); t.pg.wait_for_timeout(700); m = t.text('#leaf'); t.pg.keyboard.press('Escape'); t.pg.wait_for_timeout(600)
         t.pg.evaluate("window.__nextup.APP.leaf('hearing', window.__nextup.M.hearings()[0].id)"); t.pg.wait_for_timeout(700); one = t.text('#leaf'); t.pg.keyboard.press('Escape'); t.pg.wait_for_timeout(600)
         t.pg.evaluate("window.__nextup.APP.leaf('other')"); t.pg.wait_for_timeout(700); return w, m, one, t.text('#leaf')
@@ -1095,10 +1094,9 @@ def long_day_and_the_joined_card(p):
         ok(len(l) == 5 and l[0].startswith('10:00 AM') and l[-1].startswith('2:00 PM') and '5 earlier hearings' in x, f'{tag}: what is still to come is all shown, what is over is folded', (l, x[:300]))
         ok(any(r.startswith('1:00 PM Hearing, room 308 Kevin is going') for r in l), f'{tag}: Team shows where Kevin is, on a bill we only monitor', l); t.pg.locator('#leaf .p-sitting').last.scroll_into_view_if_needed(); t.shot(f'long-team{w}')
         t.press('#leaf [data-key="team:heard"]', 700); r = rows(); ok(len(r) == 10, f'{tag}: the earlier ones open', r); ok('Kevin. ' in r[0] and 'going' not in r[0] and 'Kevin' not in r[1], f'{tag}: one already begun keeps its names, and says nothing where there are none', r[:2]); t.pg.keyboard.press('Escape'); t.pg.wait_for_timeout(600)
-        t.pg.evaluate("window.__nextup.APP.go('week')"); t.pg.wait_for_timeout(700); t.press('#v-week .pick [data-a=all]', 700); ok('Kevin is going' in t.text('#v-week'), f'{tag}: and so does everybody\'s week', t.text('#v-week')[:600]); t.press('#v-week .pick [data-a=mine]', 700)
-        box = t.pg.locator('#v-week .wk-box').filter(has=t.pg.locator('.wk-card.ev')); ok(box.count() == 1 and 'Nobody is going yet' in box.first.inner_text() and box.locator('.wk-me').count() == 1, f'{tag}: the job card that stands for its hearing says who goes and takes the press', t.text('#v-week')[:600])
-        seen = t.pg.evaluate("() => [...document.querySelectorAll('#v-week .wk-box')].map(b => [getComputedStyle(b.querySelector('.wk-card')).borderBottomRightRadius, Math.round(b.querySelector('.wk-foot').getBoundingClientRect().height)])")
-        ok(seen and all(r == '0px' and f <= 46 for r, f in seen), f'{tag}: card and foot are one piece, the foot one row', seen); t.shot(f'long-week{w}')
+        t.pg.evaluate("window.__nextup.APP.go('week')"); t.pg.wait_for_timeout(700); t.press('#v-week .li-who [data-a=all]', 700); ok('Kevin is going' in t.text('#v-week'), f'{tag}: and so does everybody\'s week', t.text('#v-week')[:600]); t.press('#v-week .li-who [data-a=me]', 700)
+        box = t.pg.locator('#v-week .wk-hear').filter(has=t.pg.locator('.wk-letter.yours')); ok(box.count() == 1 and 'Nobody is going yet' in box.first.inner_text() and box.locator('.wk-me').count() == 1, f'{tag}: the hearing with your job on it says who goes and takes the press', t.text('#v-week')[:600])
+        t.shot(f'long-week{w}')
         if box.count():
             box.locator('.wk-me').first.click(); t.pg.wait_for_timeout(1200); ok('You are going: 2:00 PM, room 309' in t.said(), f'{tag}: the press names its hearing', t.said())
         t.done(tag)

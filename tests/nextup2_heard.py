@@ -14,6 +14,8 @@ READY = "document.documentElement.dataset.ready === '1'"
 def shot(pg, n):
     if SHOTS: pg.screenshot(path=f'{SHOTS}/{n}.png')
 def text(pg, s='#v-hearing'): return ' '.join(pg.inner_text(s).split())
+# The page is lines now (R-451): on a phone each is a page of its own, so the line that is asked for is opened by its address.
+def part(pg, k): pg.evaluate("k => { const A = window.__nextup.APP; A.to(`#hearing/${A.at.a}/${k}`); }", k); pg.wait_for_selector(f'#v-hearing .ln-in', timeout=30000); pg.wait_for_timeout(700)
 def page(br, who, size, errs, hash=''):
     w, h = size; c = br.new_context(viewport={'width': w, 'height': h}, has_touch=w < 1000, is_mobile=w < 1000); pg = c.new_page()
     pg.on('pageerror', lambda e: errs.append(str(e))); pg.on('console', lambda m: errs.append(m.text) if m.type == 'error' else None)
@@ -29,29 +31,29 @@ with sync_playwright() as p:
             b = pg.locator('#leaf [data-do=athearing]'); ok(b.count() == 1 and b.bounding_box()['height'] >= 44, f'{tag}: the panel of tomorrow\'s hearing has "At the hearing"')
             b.click(); pg.wait_for_timeout(800); s = text(pg)
             ok(pg.url.endswith('#hearing/' + hid) and pg.locator('#v-hearing').is_visible() and not pg.locator('#v-lost').is_visible(), f'{tag}: it has its own address', pg.url)
-            ok('Tue 17 March, 2:00 PM' in s and 'Room 325' in s and 'Judiciary' in s and 'Tomorrow' in s and 'Watch on YouTube' in s, f'{tag}: time, clock, room, committee, YouTube', s[:200])
-            ok('We support it' in s and 'Talking points' in s and 'Where members stand' in s and 'What did you hear?' in s, f'{tag}: side, talking points, stands and the box', s[:400])
-            ok(pg.evaluate("document.querySelector('#v-hearing .pg').scrollWidth <= document.querySelector('#v-hearing .pg').clientWidth + 1"), f'{tag}: no sideways scroll')
-            if size[0] < 1000:
-                h = pg.evaluate("document.querySelector('#v-hearing .pg').scrollHeight / document.querySelector('#v-hearing .pg').clientHeight"); print(f'       one bill: {h:.2f} phone screens')
+            ok('Tue 17 March, 2:00 PM' in s and 'room 325' in s and 'Judiciary' in s and 'tomorrow' in s and 'Watch on YouTube' in s, f'{tag}: time, clock, room, committee, YouTube', s[:200])
+            ok(pg.locator('.hd-going .p-going').count() == 1, f'{tag}: who is going stands in the head'); part(pg, 'points'); s = text(pg); ok('We support it' in s and 'Talking points' in s and 'What did you hear?' in s, f'{tag}: position, talking points and the box', s[:400])
+            ok(pg.evaluate("document.querySelector('#v-hearing').scrollWidth <= document.querySelector('#v-hearing').clientWidth + 1"), f'{tag}: no sideways scroll')
             shot(pg, f'{size[0]}-{who}-hearing')
-            pg.locator('[data-do=heardfold]').click(); pg.wait_for_timeout(500)
-            ok(pg.locator('#v-hearing [data-do=pnstand], #v-hearing [data-do=stance]').count() > 3 and pg.locator('[data-do=heardfold]').get_attribute('aria-expanded') == 'true', f'{tag}: the members unfold, each can be written down')
+            part(pg, 'decides'); pg.locator('[data-do=heardfold]').first.click(); pg.wait_for_timeout(500)
+            ok(pg.locator('#v-hearing [data-do=heardstance]').count() == 5 and pg.locator('[data-do=heardfold]').first.get_attribute('aria-expanded') == 'true', f'{tag}: the members unfold, each can be written down')
             shot(pg, f'{size[0]}-{who}-members')
-            box = pg.locator('#v-hearing textarea[data-draft^="heard:"]'); box.fill('Chair asked about enforcement.'); pg.wait_for_timeout(300)
+            part(pg, 'points'); box = pg.locator('#v-hearing textarea[data-draft^="heard:"]'); box.fill('Chair asked about enforcement.'); pg.wait_for_timeout(300)
             pg.reload(); pg.wait_for_function(READY, timeout=60000); pg.wait_for_timeout(900)
             ok(pg.locator('#v-hearing textarea[data-draft^="heard:"]').input_value() == 'Chair asked about enforcement.', f'{tag}: what is typed is kept through a reload')
             sv = pg.locator('[data-do=heardsave]'); ok(sv.bounding_box()['height'] >= 44 and sv.inner_text().startswith('Save'), f'{tag}: the button says what it does', sv.inner_text())
             ok(pg.evaluate("document.querySelector('.hd-say .p-reach').getBoundingClientRect().bottom <= document.querySelector('.hd-say textarea').getBoundingClientRect().top"), f'{tag}: who gets it stands above the box')
-            ok(pg.locator('.hd-say .p-who button').count() > 3 and pg.locator('.hd-going .p-going').count() == 1, f'{tag}: names to press, and who is going in the head')
+            ok(pg.locator('.hd-say .p-who button').count() > 3, f'{tag}: names to press')
             sv.click(); pg.wait_for_timeout(1200); s = text(pg)
             ok('At the hearing: Chair asked about enforcement.' in s and pg.locator('#v-hearing textarea[data-draft^="heard:"]').input_value() == '', f'{tag}: saved, stands as written, box empty', s[-300:])
             ok(pg.evaluate("window.__nextup.M.talk('SB 3076').some(t => t.text === 'At the hearing: Chair asked about enforcement.')"), f'{tag}: it is a message to the team on the bill')
             shot(pg, f'{size[0]}-{who}-saved')
             pg.locator('#v-hearing [data-do=untell]').first.click(); pg.wait_for_timeout(900)
             ok('At the hearing: Chair asked' not in text(pg), f'{tag}: taken back')
-            pg.locator('[data-do=pageback]').click(); pg.wait_for_timeout(800)
-            ok(pg.locator('#v-week').is_visible() and not pg.locator('#v-hearing').is_visible(), f'{tag}: after a reload the button says Week, and goes to Week')
+            pg.locator('#v-hearing [data-do=pageback], #v-hearing .ln-way [data-do]').first.click(); pg.wait_for_timeout(800)
+            # A line is a page of its own on a phone: its way back is the hearing. On a laptop the line stands beside, and the way back is Week.
+            if size[0] < 1000: ok(pg.locator('#v-hearing .ln-list').is_visible(), f'{tag}: after a reload the button goes back to the hearing')
+            else: ok(pg.locator('#v-week').is_visible() and not pg.locator('#v-hearing').is_visible(), f'{tag}: after a reload the button says Week, and goes to Week')
             pg.context.close()
     # the button's words: nobody, one, two, many, and after typing @Kris; and what is said after
     for size in ((375, 812), (1440, 900)):
@@ -59,7 +61,7 @@ with sync_playwright() as p:
         hid = pg.evaluate("window.__nextup.M.hearingsOf('SB 3076')[0].id")
         def lead(*who):
             pg.evaluate("""w=>{const {M,APP}=window.__nextup, b=M.bill('SB 3076'); b.leads=w; b.followers=[]; const S=M.state(); S.messages=S.messages.filter(t=>t.bill!=='SB 3076'); APP.draw()}""", list(who)); pg.wait_for_timeout(300)
-        pg.evaluate("id => window.__nextup.APP.verbs.athearing(id)", hid); pg.wait_for_timeout(900)
+        pg.evaluate("id => window.__nextup.APP.verbs.athearing(id)", hid); pg.wait_for_timeout(900); part(pg, 'points')
         sv = pg.locator('[data-do=heardsave]'); box = pg.locator('.hd-say textarea'); hts = []
         for who, want in (((), 'Save'), (('Kris',), 'Save and tell Kris'), (('Kris', 'Lauren'), 'Save and tell Kris and Lauren'), (('Kris', 'Lauren', 'Saya', 'Nate'), 'Save and tell 4 people')):
             lead(*who); hts.append(sv.bounding_box()['height']); ok(sv.inner_text().strip() == want, f'{tag}: "{want}"', sv.inner_text())
@@ -75,7 +77,7 @@ with sync_playwright() as p:
     # nobody at all
     pg = page(br, 'KV', (375, 812), errs)
     hid = pg.evaluate("window.__nextup.M.hearingsOf('SB 3076')[0].id")
-    pg.evaluate("id => window.__nextup.APP.verbs.athearing(id)", hid); pg.wait_for_timeout(900)
+    pg.evaluate("id => window.__nextup.APP.verbs.athearing(id)", hid); pg.wait_for_timeout(900); part(pg, 'points')
     pg.evaluate("(()=>{const {M,APP}=window.__nextup, b=M.bill('SB 3076'); b.leads=[]; b.followers=[]; const S=M.state(); S.messages=S.messages.filter(t=>t.bill!=='SB 3076'); APP.draw()})()")
     pg.locator('.hd-say textarea').fill('Quiet room.'); pg.locator('[data-do=heardsave]').click(); pg.wait_for_timeout(900)
     ok('Saved on SB 3076. Nobody else was told.' in text(pg, 'body'), 'nobody: it says nobody else was told', text(pg, 'body')[-200:]); shot(pg, '375-nobody'); pg.context.close()
@@ -84,6 +86,8 @@ with sync_playwright() as p:
         pg = page(br, 'KV', size, errs)
         h = pg.evaluate("(()=>{const M=window.__nextup.M; const h=M.state().hearings.filter(h=>!h.cancelled && h.bills.filter(n=>M.bill(n).position!=='m').length>=3).sort((a,b)=>b.bills.filter(n=>M.bill(n).position!=='m').length-a.bills.filter(n=>M.bill(n).position!=='m').length)[0]; return [h.id, h.bills.filter(n=>M.bill(n).position!=='m').length]})()")
         pg.evaluate("id => window.__nextup.APP.verbs.athearing(id)", h[0]); pg.wait_for_timeout(900)
+        # Notes are taken from the day before a hearing, and by whoever goes there: so they go.
+        pg.evaluate("id => import('/nextup2/act.js').then(A => window.__nextup.APP.change(() => A.going(window.__nextup.M.hearing(id), true), { stay: true }))", h[0]); pg.wait_for_timeout(700); part(pg, 'points')
         ok(pg.evaluate("document.querySelector('.hd-jump').getBoundingClientRect().top < innerHeight * .8"), f'{size[0]}: the row to jump stands at the top')
         ok(pg.locator('#v-hearing .hd-bill').count() == h[1] and pg.locator('#v-hearing .hd-jump button').count() == h[1], f'{size[0]}: {h[1]} bills, each a section, with a row to jump', h)
         last = pg.locator('#v-hearing .hd-jump button').last; n = last.get_attribute('data-a'); last.click(); pg.wait_for_timeout(1200)
@@ -91,7 +95,7 @@ with sync_playwright() as p:
         labels = pg.locator('#v-hearing .hd-say label').all_inner_texts(); ok(all(l.startswith('What did you hear on ') and l.endswith('?') for l in labels), f'{size[0]}: each box says which bill', labels)
         if size[0] < 1000:
             pg.locator('#v-hearing .hd-jump button').first.click(); pg.wait_for_timeout(900); last.click(); pg.wait_for_timeout(1200); shot(pg, f'{size[0]}-jumped')
-            m = pg.evaluate("n => { const j=document.querySelector('.hd-jump').getBoundingClientRect(), p=document.querySelector('#v-hearing .pg').getBoundingClientRect(), h=document.querySelector('.hd-bill[data-bill=\"'+n+'\"] h2').getBoundingClientRect(); return [j.top - p.top, h.top - j.bottom, Math.min(...[...document.querySelectorAll('.hd-jump button')].map(b=>b.getBoundingClientRect().height))] }", n)
+            m = pg.evaluate("n => { const j=document.querySelector('.hd-jump').getBoundingClientRect(), p=document.querySelector('.hd-jump').closest('.ln-page').parentElement.getBoundingClientRect(), h=document.querySelector('.hd-bill[data-bill=\"'+n+'\"] h3').getBoundingClientRect(); return [j.top - p.top, h.top - j.bottom, Math.min(...[...document.querySelectorAll('.hd-jump button')].map(b=>b.getBoundingClientRect().height))] }", n)
             ok(abs(m[0]) < 2 and m[1] >= 0 and m[2] >= 44, f'{size[0]}: after scrolling to the last bill the row stays at the top, covers no heading, a finger high', m)
             pg.locator('#v-hearing textarea').last.focus(); pg.wait_for_timeout(300)
             ok(pg.evaluate("getComputedStyle(document.querySelector('.hd-jump')).position") == 'static', f'{size[0]}: while typing the row steps aside')
@@ -99,7 +103,7 @@ with sync_playwright() as p:
     # only monitored bills, a wrong id, a hearing called off
     pg = page(br, 'KV', (375, 812), errs)
     mon = pg.evaluate("(()=>{const M=window.__nextup.M; return M.hearings().find(h=>h.bills.every(n=>M.bill(n).position==='m')).id})()")
-    pg.evaluate("id => window.__nextup.APP.verbs.athearing(id)", mon); pg.wait_for_timeout(800)
+    pg.evaluate("id => window.__nextup.APP.verbs.athearing(id)", mon); pg.wait_for_timeout(800); part(pg, 'bills')
     ok('We only monitor it' in text(pg) and pg.locator('#v-hearing textarea').count() == 0, 'none of ours to speak for: one line each, no box', text(pg)[:200]); shot(pg, '375-monitor')
     pg.context.close()
     pg = page(br, 'KV', (375, 812), errs, '#hearing/XYZ-1')
@@ -117,7 +121,7 @@ with sync_playwright() as p:
           if (b.position!=='m' && !b.past.some(p=>ids.includes(p.h?.id)) && M.jobsFor(n).some(j=>!j.done && /^(write|fix|approve|second|file|late|check)$/.test(j.kind) && ids.includes(j.h?.id)) && !b.past.some(p=>h.rows.some(r=>r.committee===p[0]))) { APP.verbs.athearing(h.id); return [h.id, n] } } return null})()"""); pg.wait_for_timeout(900)
         ok(bool(found), f'{w}: a bill with testimony to do, to try with')
         if found:
-            sel = f'#v-hearing .hd-bill[data-bill="{found[1]}"] > h2 ~ p:nth-of-type(2)'; was = text(pg, sel)
+            sel = f'#v-hearing .hd-bill[data-bill="{found[1]}"] > h3 ~ p:nth-of-type(2)'; part(pg, 'bills'); was = text(pg, sel)
             pg.evaluate("a => { const {M,APP}=window.__nextup, h=M.hearing(a[0]), b=M.bill(a[1]); h.rows.filter(r=>r.bill_id===b.raw.id).forEach(r=>{ r.id='another-day' }); APP.draw() }", found); pg.wait_for_timeout(500)
             ok(text(pg, sel) == was and 'Nobody writes' not in was, f'{w}: the job for the same committee is said', (was, text(pg, sel)))
         pg.context.close()
@@ -144,7 +148,7 @@ with sync_playwright() as p:
         pg.goto(BASE + '/nextup2.html'); pg.wait_for_function(READY, timeout=60000); pg.wait_for_timeout(1500)
         N = lambda x: x['bill_number'][:2] + ' ' + x['bill_number'][2:]; n, m = N(b), N(mon)
         def openh(x):
-            pg.evaluate("n => window.__nextup.APP.verbs.athearing(window.__nextup.M.hearingsOf(n)[0].id)", x); pg.wait_for_timeout(800)
+            pg.evaluate("n => window.__nextup.APP.verbs.athearing(window.__nextup.M.hearingsOf(n)[0].id)", x); pg.wait_for_timeout(800); part(pg, 'points')
         def line(): return ' '.join(pg.inner_text(f'#v-hearing .hd-bill[data-bill="{cur}"] .p-reach').split())
         def btn(): return pg.locator(f'#v-hearing .hd-bill[data-bill="{cur}"] [data-do=heardsave]').inner_text().strip()
         def box(t): pg.locator(f'#v-hearing .hd-bill[data-bill="{cur}"] textarea').fill(t); pg.wait_for_timeout(200)
