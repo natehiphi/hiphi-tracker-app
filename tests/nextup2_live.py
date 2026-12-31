@@ -916,7 +916,7 @@ def this_session_only(p):
     """search among the bills that are not ours lists this session's only: the numbers start again every year"""
     def setup(rec): quiet(rec); o = next(b for b in rec.data['bills'] if b.get('tracked')); y = o['session_year']; rec.data['bills'] += [dict(o, id=str(uuid.uuid4()), bill_number=n, session_year=s, tracked=False, nickname=None, title=w, description=w) for n, s, w in (('HB9991', y - 1, 'Relating to sunscreen.'), ('HB9992', y - 1, 'Relating to sunscreen.'), ('HB9992', y, 'Relating to taxation.'))]
     t = Page(p, setup=setup); box = t.pg.locator('#find-box')
-    for q, want in (('HB 9991', None), ('HB 9992', 'Taxation')): box.fill(q); t.pg.wait_for_timeout(900); x = t.pg.locator('#found, [role=listbox]').first.inner_text(); ok('unscreen' not in x and (want in x if want else 'Nothing for' in x), f'this session: {q}', x[:200])
+    for q, want in (('HB 9991', None), ('HB 9992', 'Taxation')): box.fill(q); t.pg.wait_for_timeout(900); x = t.pg.locator('#find-list').inner_text(); ok('unscreen' not in x and (want in x if want else 'Nothing for' in x), f'this session: {q}', x[:200])
     t.done('this session')
 
 @test
