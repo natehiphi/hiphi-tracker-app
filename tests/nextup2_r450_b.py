@@ -20,7 +20,7 @@ def search(p):
             else: pg.locator('#find-box').click()
             pg.locator('#find-box').fill(q); pg.wait_for_timeout(600); return [' '.join(x.split()) for x in pg.locator('#find-list [role=option]').all_inner_texts()]
         r = typed('chang'); shot(pg, f'{w}-search-chang'); ok(r and r[0].startswith('Sen. Stanley Chang'), f'{w}: "chang" finds Sen. Chang first', r[:3])
-        pg.keyboard.press('Enter'); pg.wait_for_timeout(700); ok(pg.locator('#leaf').is_visible() and 'Stanley Chang' in pg.inner_text('#leaf'), f'{w}: and Enter opens him, not an approval', pg.evaluate('location.hash')); pg.evaluate('window.__nextup.APP.close()'); pg.wait_for_timeout(400)
+        pg.keyboard.press('Enter'); pg.wait_for_timeout(700); ok('Stanley Chang' in pg.inner_text('main>.view:not([hidden])') and pg.evaluate('window.__nextup.APP.at.v') == 'legislator', f'{w}: and Enter opens him, not an approval', pg.evaluate('location.hash')); pg.evaluate('window.__nextup.APP.close()'); pg.wait_for_timeout(400)
         for q, name in (('finance', 'Finance'), ('health', 'Health'), ('ways', 'Ways and Means')):
             r = find(q); ok(r and r[0]['type'] == 'committee' and name in r[0]['title'], f'{w}: "{q}" finds the committee first', r[:3])
         shown = typed('health'); shot(pg, f'{w}-search-health'); ok('Health' in shown[0] and 'chair' in shown[0].lower(), f'{w}: "health" on the screen begins with the committee', shown[:2]); pg.keyboard.press('Escape'); pg.wait_for_timeout(200)
