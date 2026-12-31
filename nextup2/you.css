@@ -29,3 +29,11 @@
 .fd-page ul{list-style:none;padding:0;margin:0}.fd-page li{border-bottom:1px solid var(--line)}.fd-page li:last-child{border:0}
 .fd-page li button{width:100%;min-height:48px;text-align:left;font-size:var(--t3);font-weight:700;line-height:1.25;padding:8px 0}.fd-page li button:hover{text-decoration:underline;text-underline-offset:4px}
 @media (min-width:1000px){.fd-page{max-width:640px}}
+
+/* ---------- Messages ---------- */
+.ms-new{display:inline-block;width:10px;height:10px;border-radius:50%;background:var(--now);margin-right:8px;flex:none;vertical-align:1px}
+.ms-say{display:block;line-height:1.4;padding:6px 0;text-wrap:pretty}.ms-about{font-weight:700}.li-l2 .ms-about{font-weight:650}
+.ms-when{font-weight:500;font-size:var(--t2);color:var(--quiet);margin-left:4px;white-space:nowrap}.li-foot .btn+.u-note{margin-top:var(--s4)}
+.ms-on{font-weight:700}.ms-do{display:flex;flex-wrap:wrap;gap:var(--s2);margin-top:var(--s4)}.ms-bills{margin-top:var(--s3)}.ms-bill{display:block;padding:10px 0;border-top:1px solid var(--line)}.ms-bill:hover{text-decoration:underline;text-underline-offset:4px}
+.ms-link{font:inherit;text-decoration:underline;text-underline-offset:4px;color:var(--ink);min-height:32px}@media (max-width:999px){.ms-link{min-height:44px}.ms-bill{min-height:44px}}
+@media (min-width:1000px){.li[data-id="me/messages"] .li-r.open>.li-c:first-child{padding-left:14px}}.ms-one .p-tell{margin-top:var(--s3)}
