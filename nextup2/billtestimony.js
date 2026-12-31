@@ -59,7 +59,8 @@ function ourWord(n, b) {
 /** which of ours a draft began as. Only while it is worked on, and with no word on what has changed since */
 const startedFrom = d => { const x = d.from_draft_id && /^(draft|review|second_review)$/.test(d.status) && Object.values(S.drafts || {}).flat().find(y => y.id === d.from_draft_id); return x ? `<p class="u-note">Started from our testimony to ${esc(names([x.committee]))}.</p>` : ''; };
 // Who it waits for is said before this; when that is you, the others who could do it are worth a word.
-const readBy = j => j.done ? '' : j.kind === 'second' ? `${M.has(j) && !/\byou\b/i.test(M.readers(j)) ? `You or ${M.readers(j)}` : big(M.readers(j))} can give it.` : j.kind === 'approve' && M.has(j) && !/\byou\b/i.test(M.readers(j)) ? `${big(M.readers(j))} can approve it too.` : '';
+// The names are those the job on top has (M.others, M.holder): the writer is never one of them, as nobody gives the second approval to their own testimony.
+const readBy = j => { const l = j.done ? [] : M.others(j), all = (M.has(j) ? ['You'] : []).concat(l); return j.kind === 'second' && all.length ? `${M.any(all)} can give it.` : j.kind === 'approve' && M.has(j) && l.length ? `${M.any(l)} can approve it too.` : ''; };
 function current(n, b) {
   const j = nowOf(n), h = M.hearingsOf(n)[0], day = h && (M.dayOf(h.at) < 2 && M.dayOf(h.at) >= 0 ? `For ${M.day(h.at)}’s hearing.` : `For the hearing on ${M.date(h.at)}.`), filed = K.filed(n);
   if (!j) return !h ? '' : filed ? `<p class="billpage-lead"><b>${nb(esc(day))}</b></p>` : '';

@@ -161,7 +161,9 @@ export const lost = n => hearingsOf(n).length ? null : S.hearings.filter(h => h.
 export const stopName = codes => { const l = codes.map(c => cm(c)); return l.length ? `${l[0].chamber} ${together(l.map(c => c.name))}`.trim() : ''; };
 export const place = b => b.stage === 'floor' ? `Full ${b.chamber}` : b.stage === 'final' ? 'House and Senate talks' : b.stage === 'governor' ? 'With the Governor' : b.stage === 'law' ? 'It is law' : b.at.length ? stopName(b.at) : b.unknown ? 'Just added' : b.stage === 'second' ? `${b.chamber}, no committee yet` : b.chamber;
 /** Off our list again: only a bill the public does not see, with no letter on its way. The public's side is set in Staff v6. */
-export const canDrop = n => { const b = row(n); return !!b && !b.raw.is_public && !jobsFor(n).some(j => j.d && !j.done) && !(db.drafts?.[b.raw.id] || []).some(d => !/^(draft|cancelled)$/.test(d.status)); };
+/** why a bill has to stay on our list, in a few words, or '' when it can go */
+export const keeps = n => { const b = row(n), l = b ? db.drafts?.[b.raw.id] || [] : []; return !b ? '' : jobsFor(n).some(j => j.d && !j.done) || l.some(d => !/^(draft|cancelled|filed)$/.test(d.status)) ? 'Testimony on its way' : l.some(d => d.status === 'filed') ? 'Testimony went in' : b.raw.is_public ? 'On the public page' : ''; };
+export const canDrop = n => !!row(n) && !keeps(n);
 export const mineToo = n => { const b = row(n); return !!b && (isLead(b) && b.position !== 'm' || openJobs().some(j => j.bill === b.number && (has(j) || j.by === me()))); };
 /** Whose move is it: yours, mate, capitol, watch (we only monitor it) or stopped. One answer, used for the colour everywhere. */
 export const whose = n => { const b = row(n), j = job(n); return !b || !alive(b) ? { tone: 'stopped' } : j && !j.soon ? (has(j) ? { tone: 'yours', job: j } : { tone: 'mate', who: who(j), job: j }) : { tone: b.position === 'm' ? 'watch' : 'capitol' }; };

@@ -162,7 +162,7 @@ APP.leaf = (id, arg) => {
 };
 APP.back = () => { if (stack.length < 2) return APP.close(); stack.pop(); drawLeaf(true); };
 // "You are going" names one hearing: it does not stay on the screen under another one, whose panel or page says who is going there (R-440).
-APP.otherSitting = id => { const n = $('#undo:not([hidden]) [data-do=undo]')?.dataset.a, e = n && M.logOf().find(x => x.n === +n); if (e && /^att:/.test(e.on) && e.on !== `att:${id}`) $('#undo').hidden = true; };
+APP.otherSitting = id => { const n = $('#undo:not([hidden]) [data-do=undo]')?.dataset.a, e = n && M.logOf().find(x => x.n === +n); if (e && /^att:/.test(e.on) && e.on !== `att:${id}` && !e.on.startsWith(`att:${id}:`)) $('#undo').hidden = true; };
 // The button that opened the panel is gone (Nudge became "Nudged 9:02 by you"): the keyboard stays on its row, else at the top of the page, not in the menu.
 const nearby = j => { const row = j && $(`.view:not([hidden]) [data-j="${CSS.escape(j)}"]`), h = $('.view:not([hidden]) h1'); if (h && !h.hasAttribute('tabindex')) h.tabIndex = -1; return row && row.querySelector('a[href],button') || h || $('nav [aria-current]'); };
 // on: a page opens next, and takes the panel's step in the browser's history.
