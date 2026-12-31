@@ -117,6 +117,17 @@ def getting_ready(p):
         t.pg.evaluate("() => { const f = window.__nextup.APP.extra.flatMap(f => f() || []).find(x => x.id === 'setup-ready'); window.__nextup.APP.to(f.press[1]); }"); t.pg.wait_for_selector('#v-setup .s2-rows'); ok('Everybody can sign in' in t.text('#v-setup') or 'can sign in' in t.text('#v-setup'), f'{w}: and opens the list', t.text('#v-setup')[:500]); t.done(f'ready {w}')
     t = Page(p, setup=lambda r: (new(r), plain(r))[0], on=dec); t.pg.wait_for_timeout(600); ok('setup-ready' not in t.pg.evaluate(LINES) and 'Get ready' not in t.text(), 'whoever is no admin is not told'); t.done('not ready')
 
+# ---------- what stands across two parts ----------
+@test
+def across_parts(p):
+    """issues-27, issues-26, issues-23: the update from a coalition's page, its bills after Follow, and an issue's own steps from Setup: each opens what another part of the app made"""
+    b = p.chromium.launch(); pg = b.new_page(viewport={'width': 1440, 'height': 900}); errs = []; pg.on('pageerror', lambda x: errs.append(str(x))); pg.goto(f'{BASE}/nextup2.html?demo=1&as=NT#coalition/heal/update', timeout=30000); pg.wait_for_function("document.documentElement.dataset.ready === '1'", timeout=60000)
+    def close(h): pg.evaluate("h => { window.__nextup.APP.close(true); location.hash = h; }", h); pg.wait_for_timeout(900)      # a page that just opened takes no press for its first moments
+    pg.locator('#v-coalition .ln-open .btn', has_text='Write an update').click(); pg.wait_for_selector('#leaf .update-doc a[href]'); s = pg.inner_text('#leaf .update-doc'); l = pg.eval_on_selector_all('#leaf .update-doc a[href]', 'l => l.map(a => a.href)'); ok(s.startswith('Healthy Eating, Active Living') and l and all(x.startswith('https://www.capitol.hawaii.gov/') for x in l), 'the update opens on that coalition, and its links go to the Capitol', [s[:80], l[:3]])
+    close('#coalition/heal'); pg.locator('#v-coalition button', has_text='Follow').first.click(); pg.wait_for_function("() => /You follow HEAL/.test(document.querySelector('#undo').innerText)"); close('#bills'); pg.wait_for_function("() => /Your coalitions/.test(document.querySelector('#v-bills').innerText)"); ok(True, 'after Follow its bills are in Bills, under Your coalitions')
+    close('#setup/session'); pg.locator('#v-setup button', has_text='Issues for 2026').click(); pg.wait_for_function("() => /Everybody’s issues/.test(document.querySelector('#leaf').innerText)"); pg.wait_for_timeout(700); pg.locator('#leaf .s2-rows button').first.click(); pg.wait_for_function("() => /’s issues/.test(document.querySelector('#leaf').innerText.slice(0, 60))"); pg.wait_for_timeout(700); pg.locator('#leaf .s2-rows button').first.click()
+    pg.locator('#leaf button', has_text='Fill in what is missing').click(); pg.wait_for_function("() => /Keep, merge or retire/.test(document.querySelector('#leaf').innerText)"); ok(not errs, 'Setup opens the steps of an issue’s owner', errs); b.close()
+
 # ---------- one name, one panel ----------
 @test
 def one_name_each(p):
