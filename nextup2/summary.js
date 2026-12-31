@@ -59,7 +59,7 @@ function page({ rows, bills, M, W, me, nameOfId }) {
   const title = r => { const b = bills[r.bill_id]; return `<b>${esc(b.name)}</b> <span class="wk-num">${esc(b.num || b.number)}</span>`; };
   const hearing = r => `${esc(M.committee(r.committee).full.replace(/\s*&\s*/g, ' and '))}, hearing ${when(r.at)}`;
   const row = (r, more = []) => `<li data-how="${r.how}"><p>${title(r)}</p><p class="wk-sub">${hearing(r)}</p>${more.map(x => `<p>${x}</p>`).join('')}</li>`;
-  const you = r => r.first == null ? 'It was never on your list.' : `You first saw it ${when(r.first)}.`, HOW = { write: 'It was not written yet', approve: 'It was not approved yet', second: 'It still needed a second look', file: 'It was approved, and not filed' };
+  const you = r => r.first == null ? 'It was never on your list.' : `You first saw it ${when(r.first)}.`, HOW = { write: 'It was not written yet', approve: 'It was not approved yet', second: 'It still needed a second approval', file: 'It was approved, and not filed' };
   const story = r => [`${r.how === 'late' ? `Due ${when(r.due)}, and went in ${when(r.filed)}.` : `Due ${when(r.due)}.`} ${HOW[r.phase]}${r.on.length === 1 && r.on[0] === me ? '' : `, ${who(r.on)}`}. ${you(r)}`];
   // Nobody could have been in time with what reached them after the deadline, so it stands apart and is not called missed.
   const after = r => (r.how === 'missed' || r.how === 'late') && (r.posted || r.first != null && r.first > r.due), reached = r => [`Due ${when(r.due)}. ${r.posted ? 'The hearing was posted after that.' : you(r)} ${r.how === 'late' ? `It went in ${when(r.filed)}.` : 'It did not go in.'}`];

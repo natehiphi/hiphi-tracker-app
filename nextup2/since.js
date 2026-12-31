@@ -78,8 +78,8 @@ function visit() {
 }
 
 // ---------- what happened ----------
-// rank: what matters most comes first. -2 a hearing of today or tomorrow called off or moved, -1 what takes your work away, 0 stopped, 1 called off or moved, 2 a chair said no, 3 passed, 4 newly posted or promised.
-const rankOf = e => /^(stopped|hold|veto)$/.test(e.kind) ? 0 : e.kind === 'answer' ? (e.head === 'Said no' ? 2 : 4) : 3;
+// rank: what matters most comes first. -2 a hearing of today or tomorrow called off or moved, -1 what takes your work away, 0 stopped, 1 called off or moved, 2 a chair said no, 3 passed, 4 newly posted or promised, 5 sent to other committees.
+const rankOf = e => /^(stopped|hold|veto)$/.test(e.kind) ? 0 : e.kind === 'answer' ? (e.head === 'Said no' ? 2 : 4) : e.kind === 'referred' ? 5 : 3;
 // The practice day's sample news (sample) is the same at every look. Otherwise: everything of the last seven days that has not been told, so a result that comes in
 // late, on a day already past, is still told once. The first look marks what was there before it as known, and tells none of that.
 function since() {
@@ -146,6 +146,10 @@ function since() {
   const d = M.dayOf(from), word = long && !window.HIPHI_WEEK ? 'In the last 7 days' : d >= 0 ? `Since ${from - d * 24 < 12 ? 'this morning' : 'earlier today'}` : d === -1 ? 'Since yesterday' : d >= -6 ? `Since ${WEEKDAY[M.date(from).slice(0, 3)]}` : `Since ${M.date(from)}`;
   return { list: out, word, read: !!v.read, state: x.state };
 }
+/** when this person was last here, as the lines above count it: a time, or null when that is not known or was a moment ago */
+export const lastVisit = () => { if (!soon.since || !M.meId()) return null; const f = visit().from; if (!f) return null; const t = time.toT(Math.max(f, now() - MOST)); return M.now() - t < 1 ? null : t; };
+/** what concerns only this person, for Big Picture's Yours (moved.js): another room, testimony that a teammate has now, a hearing they go to. The Capitol's own news is count.js's */
+export const own = () => (soon.since && since()?.list || []).filter(e => M.bill(e.bill) && (e.head === 'Room changed' || e.head === 'Taken off a hearing' || /\|taken\|/.test(e.key || ''))).map(e => ({ b: M.bill(e.bill), at: M.now(), kind: 'mine', head: e.head, what: e.what }));
 // ---------- on Next Up ----------
 // The bills we only monitor do not stand in the way: each kind of news about them is one line that opens.
 const WATCHED = { Stopped: n => `${n} stopped`, 'On hold': n => `${n} ${n === 1 ? 'was' : 'were'} put on hold`, Vetoed: n => `${n} ${n === 1 ? 'was' : 'were'} vetoed`, Passed: n => `${n} passed`, 'It is law': n => `${n} became law`,
