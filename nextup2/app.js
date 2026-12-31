@@ -83,7 +83,7 @@ const turnTo = x => { if (x.v !== at.v) { info(at.v)?.leave?.(); APP.left?.(); }
 // Opens a page: a bill, a legislator, an issue. The heading takes the keyboard.
 const enter = x => { rested(); keep(); APP.close(true, true); unpin(); turnTo(x); push(); APP.draw(); const b = scroller(); if (b) b.scrollTop = 0; outside(); noteOpened(at.v, at.a); arrive(true); };
 APP.open = (v, a) => enter(v === 'lost' ? read(`#${a}`) : info(v) ? { v, a: a ?? null, line: null, q: {} } : LOST(`${v}/${a}`));
-const arrive = first => { const s = $('main>.view:not([hidden])'); if (!calm.matches && first) s.animate([{ opacity: 0, transform: 'translateY(10px)' }, { opacity: 1, transform: 'none' }], { duration: 200, easing: EASE }); const h = $('h1', s); if (h && first) { h.tabIndex = -1; h.focus({ preventScroll: true }); } };
+const arrive = first => { const s = $('main>.view:not([hidden])'); if (!calm.matches && first) s.animate([{ opacity: 0, transform: 'translateY(10px)' }, { opacity: 1, transform: 'none' }], { duration: 200, easing: EASE }); const h = $('h1', s); if (h && first && (at.v !== 'find' || phone.matches)) { h.tabIndex = -1; h.focus({ preventScroll: true }); } };      // on a laptop Find has the keyboard in its box: without it the answers shut again
 /** to('#bills?hearing=need'): opens an address, a step for Back. A panel with an address of its own opens over Next Up */
 APP.to = hash => { const u = under(hash); if (u) return APP.leaf(u.id); const x = read(hash); if (same1(x, at)) { APP.close(true); return; } enter(x); };
 /** set({ line, q }): the same page with another line or other filters: no step, the scroll and the focus stay. q takes the place of the whole of what stood there; what is empty in it goes */

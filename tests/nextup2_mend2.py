@@ -123,6 +123,13 @@ def points(p):
         b.fill(words); t.pg.click('#leaf .u-send'); ok(bool(t.pg.wait_for_function("w => document.body.innerText.replace(/\\s+/g, ' ').includes(w)", arg=want, timeout=20000)), f'{want}: said in words'); ok(b.input_value() == words and not sent(t), f'{want}: the words stay, nothing is sent', sent(t)); t.pg.wait_for_function('!window.__nextup.APP.busy()'); t.pg.evaluate("() => { window.__t = performance.now(); }"); t.pg.wait_for_function('performance.now() - window.__t > 900')
     t.b.close()
 
+@test
+def find_by_address(p):
+    """the address of Find on a laptop (a link sent from a phone, or "search everything" under an empty list): its answers stand open, and the box is empty again on the next page"""
+    t = Practice(p); state = "() => [document.querySelector('#find input').value, !document.querySelector('#find-list').hidden, window.__nextup.APP.at.v]"
+    t.js("() => window.__nextup.APP.to('#find?q=lunch')"); t.wait(f"({state})()[1]"); t.pg.wait_for_timeout(500); ok(t.js(state) == ['lunch', True, 'find'], 'Find by its address, 1440: the answers stand open', t.js(state))
+    t.pg.go_back(); t.wait(f"({state})()[2] !== 'find'"); t.pg.wait_for_timeout(300); s = t.js(state); ok(s[:2] == ['', False], 'after Back the box is empty and nothing lies over the page', s); t.done('find_by_address')
+
 if __name__ == '__main__':
     with sync_playwright() as p:
         for n, f in T.items():

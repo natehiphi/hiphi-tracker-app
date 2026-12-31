@@ -188,7 +188,7 @@ export function mount(el) {
   M.on(() => { if (opened) draw(true); });
   // Another page, or this one again: the box holds what the address holds.
   const where = () => `${APP.at.v}?${APP.at.q?.q || ''}`;
-  APP.onDraw.push(() => { if (small() ? !onPage() : at0 === where()) { if (small() && opened) { box.value = ''; show(false); } return; } at0 = where(); if (APP.at.v !== 'find') return; const q = APP.at.q.q || (held.n === step() ? held.q : ''); if (box.value.trim() !== q) { box.value = q; tab = ''; fetchOutside(); } if (q || small()) { show(true); draw(true); } if (!small()) box.focus({ preventScroll: true }); });
+  APP.onDraw.push(() => { if (small() ? !onPage() : at0 === where()) { if (small() && opened) { box.value = ''; show(false); } return; } const left = !small() && at0?.startsWith('find?'); at0 = where(); if (APP.at.v !== 'find') { if (left) { box.value = ''; show(false); } return; } const q = APP.at.q.q || (held.n === step() ? held.q : ''); if (box.value.trim() !== q) { box.value = q; tab = ''; fetchOutside(); } if (q || small()) { show(true); draw(true); } if (!small()) box.focus({ preventScroll: true }); });
 }
 
 // Find as a page: on a phone, and on a laptop for whoever opens its address. What can be reached without typing stands under the box.
