@@ -81,7 +81,10 @@ def back(p):
         pg.go_back(); pg.wait_for_timeout(500); s = at(t); ok(s['v'] == 'bills/issues' and abs(pg.evaluate("document.querySelector('#v-bills-issues .u-pg').scrollTop") - y) < 3 and pg.evaluate("document.activeElement.dataset.b") == a, f'{tag}: Back returns to the same spot and the same row', [s['v'], y, pg.evaluate("document.activeElement.dataset.b"), a])
         pg.go_forward(); pg.wait_for_timeout(500); ok(at(t)['v'] == 'issue', f'{tag}: Forward goes there again', at(t)['v'])
         go(t, '#week'); pg.click('#tops a[href="#ahead"]'); pg.wait_for_timeout(400); pg.go_back(); pg.wait_for_timeout(400); ok(at(t)['v'] == 'week', f'{tag}: a word on top is a step', at(t)['v'])
-        go(t, '#next-up'); pg.click('#me'); pg.wait_for_timeout(500); pg.click('#leaf [data-do=go][data-a="me/alerts"]'); pg.wait_for_timeout(500); ok(at(t)['v'] == 'me/alerts' and not at(t)['leaf'], f'{tag}: a page from a panel', at(t)); pg.click('#v-me-alerts [data-do=pageback]'); pg.wait_for_timeout(500); ok(at(t)['v'] == 'next-up' and not at(t)['leaf'], f'{tag}: and its own way back', at(t)); t.done(tag)
+        go(t, '#next-up'); pg.click('#me'); pg.wait_for_timeout(500); pg.click('#leaf [data-do=go][data-a="me/alerts"]'); pg.wait_for_timeout(500); ok(at(t)['v'] == 'me/alerts' and not at(t)['leaf'], f'{tag}: a page from a panel', at(t)); pg.click('#v-me-alerts [data-do=pageback]'); pg.wait_for_timeout(500); ok(at(t)['v'] == 'next-up' and not at(t)['leaf'], f'{tag}: and its own way back', at(t))
+        # An address opened over a panel: Back is the page under the panel, not one further and out of the app
+        go(t, '#bills'); pg.evaluate("() => window.__nextup.APP.leaf('me')"); pg.wait_for_function("() => history.state && history.state.leaf"); pg.evaluate("() => { location.hash = '#week'; }"); pg.wait_for_function("() => window.__nextup.APP.at.v === 'week'"); pg.wait_for_timeout(300)
+        pg.go_back(); pg.wait_for_timeout(600); s = at(t) if 'nextup2.html' in pg.url else {'v': pg.url, 'leaf': None}; ok(s['v'] == 'bills' and not s['leaf'], f'{tag}: Back from an address opened over a panel is the page that was there', s); t.done(tag)
 
 @test
 def phone(p):

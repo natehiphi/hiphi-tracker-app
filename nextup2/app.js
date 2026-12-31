@@ -63,7 +63,7 @@ const kept = new Map(), scroller = () => (APP.views[at.v]?.scroller ? APP.views[
 const spotOf = e => e && e.dataset && e.dataset.do ? { do: e.dataset.do, a: e.dataset.a, b: e.dataset.b } : null;
 const keep = () => { const b = scroller(), e = came || spotOf(document.activeElement); kept.set(here, Object.assign(kept.get(here) || {}, { at, y: b ? b.scrollTop : 0, spot: e ? { do: e.do, a: e.a, b: e.b } : null })); };
 // An open panel is a step of its own, so that Back, on the laptop or by the phone's own gesture, closes it and stays on the page. A page opened from the panel takes that step's place.
-let leaving = false, wanted = false;
+let leaving = false, wanted = false, passing = false;
 const inLeaf = () => !!(history.state && history.state.leaf), stepIn = () => { if (inLeaf() || leaving) return; try { history.pushState({ n: here, leaf: true }, ''); } catch (e) { /* fine without */ } }, stepOut = () => { if (inLeaf() && !leaving) { leaving = true; history.back(); } };
 const push = () => { if (leaving) { wanted = true; return; } const h = write(at), over = inLeaf(); if (location.hash === h || same1(read(location.hash), at)) return stepOut(); try { for (let i = here + 1; i <= top; i++) kept.delete(i); top = ++here; history[over ? 'replaceState' : 'pushState']({ n: here }, '', h); } catch (e) { /* a locked-down frame: the page still opens */ } };
 // A job picked from the list is a step too: Back returns to the job before it, and does not leave the page.
@@ -338,7 +338,8 @@ document.addEventListener('click', ev => { const a = ev.target.closest('header>n
 const travel = () => {
   if (leaving) { leaving = false; if (wanted) { wanted = false; push(); } else if (stack.length) stepIn(); return; }
   if (stack.length && !inLeaf() && history.state && history.state.n === here) { if (stack.length < 2) return APP.close(); APP.back(); return stepIn(); }
-  if (inLeaf() && !stack.length) return history.back();                 // forward, to a panel that is closed: there is nothing to show
+  // The step of a panel that is closed: there is nothing to show, so one further. Once: from another page the browser tells of the step twice (popstate, hashchange), and two steps back would leave the app.
+  if (inLeaf() && !stack.length) { if (!passing) { passing = true; history.back(); } return; } passing = false;
   if (location.hash === '#me' && document.activeElement?.id === 'me') document.activeElement.blur();      // the browser takes #me for the button of that name and puts the focus on it
   const u = under(location.hash), x = read(location.hash), n = history.state && history.state.n; if (u) { keep(); APP.close(true); turnTo(x); for (let i = here + 1; i <= top; i++) kept.delete(i); try { history.replaceState({ n: ++here }, '', '#next-up'); top = here; } catch (e) { /* fine without */ } APP.draw(); outside(); return APP.leaf(u.id); }
   if (same1(x, at) && n === here) return jobStep(); rested(); keep(); APP.close(true); turnTo(x);
