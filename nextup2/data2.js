@@ -79,5 +79,9 @@ const turn = async (keys, read, say) => {
 export const seen = keys => turn(keys, true, keys.length === 1 ? 'Marked as read' : `${keys.length} marked as read`);
 export const unseen = keys => turn(keys, false, keys.length === 1 ? 'Marked as not read' : `${keys.length} marked as not read`);
 
+// ---------- messages from before the last 90 days, for Find ----------
+/** the newest 50 with the longest of these words in them; one that was taken back is not among them */
+export const olderMessages = async q => { if (DEMO) return []; const w = String(q).split(/[^\p{L}\p{N}-]+/u).sort((a, b) => b.length - a.length)[0]; return !w || w.length < 3 ? [] : fine(await S.supa.from('bill_messages').select('id,bill_id,advocate_id,body,created_at').is('deleted_at', null).ilike('body', `%${w}%`).order('created_at', { ascending: false }).limit(50)) || []; };
+
 /** What waits for a change to the database: on in the practice copy only. Each builder adds the name of theirs: D.ready.followups */
 export const ready = new Proxy({}, { get: (o, k) => k in o ? o[k] : DEMO });

@@ -1,0 +1,31 @@
+/* Next Up 2: Find, and what stands behind your own name (R-451): messages, alerts, colours, getting started, help. */
+/* ---------- Find: the answers in groups, the group's name at the left ---------- */
+.find #find-list{width:760px;max-width:calc(100vw - 32px);padding:var(--s4) var(--s6) var(--s5);scroll-padding:64px 0 var(--s4)}
+.fd-tabs{display:flex;gap:4px 22px;flex-wrap:wrap;margin-bottom:var(--s2);border-bottom:1px solid var(--line)}
+.fd-tabs button{min-height:44px;padding:4px 0;font-weight:650;color:var(--quiet);border-bottom:3px solid transparent;margin-bottom:-1px;white-space:nowrap}.fd-tabs button:hover{color:var(--ink)}
+.fd-tabs button[aria-pressed=true]{color:var(--ink);font-weight:750;border-color:var(--ink)}.fd-tabs em{font-style:normal;font-weight:500}
+.fd-also{color:var(--quiet);padding:var(--s2) 0;line-height:1.4;text-wrap:pretty}.fd-also b{color:var(--ink)}
+.fd-g{display:grid;grid-template-columns:116px minmax(0,1fr);padding:var(--s2) 0}.fd-g+.fd-g{border-top:1px solid var(--line)}
+.fd-n{color:var(--quiet);font-weight:650;padding-top:10px}.fd-l{min-width:0;display:grid}
+.fd-one{display:flex;align-items:center;gap:var(--s3);min-width:0}
+.fd-r{flex:1;min-width:0;min-height:40px;display:grid;align-items:center;padding:8px 12px;text-align:left;border-radius:var(--r3);line-height:1.35;scroll-margin-block:var(--s4)}
+.fd-r[aria-selected=true]{background:var(--field)}.fd-r:hover{background:var(--field)}
+.fd-r .s-t{font-size:inherit;font-weight:700}.fd-r .s-n{font-weight:500;color:var(--quiet)}.fd-r .s-n b{font-weight:650}
+.find mark,.fd-r mark{background:var(--far);color:inherit;border-radius:4px;padding:1px 2px;margin:0 -2px;-webkit-box-decoration-break:clone;box-decoration-break:clone}
+.fd-call{min-height:40px;height:40px;padding:0 16px;flex:none}
+.fd-all{display:inline-flex;align-items:center;gap:var(--s2);justify-self:start;min-height:44px;padding:4px 12px;font-weight:700;border-radius:var(--r3);text-align:left}.fd-all:hover{text-decoration:underline;text-underline-offset:4px}
+.fd-all svg{width:18px;height:18px}.find .s-none{padding:var(--s3) 12px;line-height:1.4}
+.fd-capitol{margin-top:var(--s6);max-width:44em}.fd-capitol h2{font-size:var(--t4);line-height:1.2}
+.start .fd-r{min-height:34px;padding-block:5px}.start .fd-n{padding-top:6px}
+@media (max-width:999px){
+  .find{--gap:0}header .find.open #find-list{width:auto;max-width:none;padding:var(--s2) var(--edge) var(--s6)}
+  .fd-tabs{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin:0 calc(var(--edge)*-1) var(--s2);padding:0 var(--edge)}.fd-tabs::-webkit-scrollbar{display:none}
+  .fd-g{grid-template-columns:minmax(0,1fr);padding:0}.fd-g+.fd-g{border:0;margin-top:var(--s5)}.fd-n{padding:0 0 var(--s2);border-bottom:1px solid var(--line)}
+  .fd-one{border-bottom:1px solid var(--line)}.fd-r{padding:10px 0;min-height:56px;border-radius:0}.fd-r[aria-selected=true],.fd-r:hover{background:none}.fd-r .s-t{font-size:var(--t3)}
+  .fd-call{min-height:44px;height:44px}.fd-all{padding:10px 0;font-size:var(--t3)}.find .s-none{padding:var(--s3) 0}
+}
+/* the page Find, before a word is typed */
+.fd-page section+section{margin-top:var(--s5)}.u-pg .fd-page h2{font-size:inherit;font-weight:650;color:var(--quiet);margin:0;padding-bottom:var(--s2);border-bottom:1px solid var(--line)}
+.fd-page ul{list-style:none;padding:0;margin:0}.fd-page li{border-bottom:1px solid var(--line)}.fd-page li:last-child{border:0}
+.fd-page li button{width:100%;min-height:48px;text-align:left;font-size:var(--t3);font-weight:700;line-height:1.25;padding:8px 0}.fd-page li button:hover{text-decoration:underline;text-underline-offset:4px}
+@media (min-width:1000px){.fd-page{max-width:640px}}
