@@ -6,6 +6,7 @@ import * as A from './act.js';
 import { APP } from './app.js';
 import * as E from './everyday.js';
 import { LIST } from './list.js';
+import { KIT } from './kit.js';
 import { S } from '../staff6/data.js';
 
 const { plain } = M, { starts, lineOf } = E;
@@ -34,6 +35,7 @@ const PLACES = [
   ['coalitions', 'Coalitions', () => '', 'coalitions coalition partners groups campaigns'],
   ['supporters', 'Supporters', () => 'Not in here yet', 'supporters supporter contacts people public'],
   ['me/messages', 'Messages', () => 'What teammates wrote to you', 'messages message inbox updates unread read'],
+  ['colours', 'Colours', () => 'Choose your own', 'colours colors colour color palette theme look'], ['start', 'Getting started', () => 'The first steps, ticked by themselves', 'getting started new first steps checklist', () => !!KIT.starting?.()],
   ['me/help', 'Help and keys', () => 'How do I, and the keys', 'help how do keys keyboard shortcuts questions'],
   ['me', 'Your name', () => 'Away, alerts, help, sign out', 'me account profile away vacation sign out log out practice copy more'],
   ['setup', 'Setup', () => 'For admins', 'setup settings admin accounts configuration connections', () => M.admin()],

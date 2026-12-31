@@ -12,7 +12,7 @@ import * as F from './fetched.js';
 import { write } from './links.js';
 
 const { esc } = K, $ = (s, r) => (r || document).querySelector(s), $$ = (s, r) => [...(r || document).querySelectorAll(s)];
-const LEAF = { other: 'other', nolead: 'nolead', sort: 'sort', help: 'help' }, SHOWN = 40;      // SHOWN: under one of the words on top
+const LEAF = { other: 'other', nolead: 'nolead', sort: 'sort', help: 'help', colours: 'colours', start: 'start' }, SHOWN = 40;      // SHOWN: under one of the words on top
 const small = () => APP.phone.matches, onPage = () => small() && APP.at.v === 'find';
 let wrap, box, list, found = [], at = -1, opened = false, quiet = false, told = 0, came = null, words = [], tab = '';      // tab: the one kind that is shown, '' for all
 // Bills that are not on our list arrive after the rest. asked: the words they were asked for; rows: what came back (null: on its way).
@@ -74,10 +74,10 @@ const rows = {
   note: r => row(lit(part(r.title, 140)), `A note about ${esc(r.sub)}`, esc(r.more)),
   message: r => row(lit(part(r.title, 140)), `${lit(r.who)}, ${esc(M.when(r.at))}`, esc(r.sub)),
   hearing: r => row(esc(r.title), esc(r.sub), esc(r.more)),
-  word: r => row(lit(r.title), r.more && esc(r.more), esc(r.sub)),
+  word: r => row(lit(r.title), esc(r.sub).replace(/\.$/, ''), esc(APP.wordWhen(r.title))),
   letter: r => row(lit(r.title), esc(r.sub), r.past && esc(M.committee(r.past[0]).full)),
   place: r => row(lit(r.title), r.id === 'picture/team' ? esc([...new Set(M.behind().map(j => M.who(j)).filter(Boolean))].join(', ')) || 'Nobody' : r.id === 'help' ? nextDate() : esc(r.sub)),
-  supporter: r => row(lit(r.title), esc(r.sub)),
+  supporter: r => row(lit(r.title), esc(r.sub)), ask: r => row(esc(r.title), esc(r.sub)), act: r => row(esc(r.title), esc(r.sub)),
 };
 // A bill found by a word further on in its summary shows the part with that word; a message the sentence.
 const part = (s, n) => { s = String(s || ''); const w = words.flatMap(x => [x, ...E.kin(x).map(k => k.k)]).filter(x => x.length > 2), at = Math.min(...w.map(x => { const m = new RegExp(`(^|[^\\p{L}\\p{N}])${x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`, 'u').exec(s.toLowerCase()); return m ? m.index + m[1].length : -1; }).filter(i => i >= 0), 1e9); return at === 1e9 || at < n - 30 ? short(s, n) : '…' + short(s.slice(at - 45).replace(/^\S*\s/, ''), n); };

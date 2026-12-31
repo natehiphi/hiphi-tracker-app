@@ -74,11 +74,15 @@ const askNate = () => { const n = nate(); if (!n || n.id === S.me?.id) return ''
   return `<section class="hp-ask"><h2 class="p-h">Ask Nate</h2><textarea rows="2" data-draft="${ASK}" aria-label="Your question to Nate" placeholder="Your question">${esc(K.drafts[ASK] || '')}</textarea><a class="btn second" href="${esc(slack)}" target="_blank" rel="noopener" ${does('asknate')}>Copy it and open Slack${line('out', 24)}</a><p class="u-note">${n.slack_user_id ? 'His messages open in Slack. Paste it there and send it.' : 'Slack opens. Write to Nate there: paste it and send it.'}</p></section>`; };
 APP.verbs.asknate = () => { const t = (K.drafts[ASK] || '').trim(); if (!t) return; navigator.clipboard?.writeText(`${t} (from Help)`).then(() => APP.tell('Copied. Paste it in Slack'), () => APP.tell('It could not be copied. Copy it from the box yourself')); };
 
-let toKeys = false;
+let toKeys = false; const showKeys = el => { const k = el.querySelector('#keys'); k?.scrollIntoView({ block: 'start' }); k?.querySelector('[role=switch]')?.focus({ preventScroll: true }); };
 APP.page('me/help', { of: '', name: () => 'Help', draw: () => { const h = help(undefined, false), [how, rest] = [h.html.slice(0, h.html.indexOf('<h2 class="p-h">')), h.html.slice(h.html.indexOf('<h2 class="p-h">'))];
   return `${LN.back()}<h1 class="d">Help</h1><div class="u-was leaf-body hp">${how}<div class="p-folds p-how hp-more">${K.fold('hp:self', 'What the tracker does by itself', () => `<dl class="p-words">${itself()}</dl>`)}${K.fold('hp:moved', 'Where did it go', () => `<p class="u-note">The old names, and where each is now.</p><dl class="hp-moved">${MOVED().map(([a, b, press]) => `<div><dt>${esc(a)}</dt><dd><button type="button" class="ms-link" ${does(...press)}>${esc(b)}</button></dd></div>`).join('')}</dl>`)}</div>${askNate()}${keyList()}${rest}</div>`; },
-  after: el => { if (!toKeys) return; toKeys = false; const k = el.querySelector('#keys'); k?.scrollIntoView({ block: 'start' }); k?.querySelector('[role=switch]')?.focus({ preventScroll: true }); } });
-key('?', 'Help, and this list of keys', () => { toKeys = true; if (APP.at.v === 'me/help') APP.redraw(); else APP.go('me/help'); });
+  after: el => { if (toKeys) { toKeys = false; showKeys(el); } } });
+key('?', 'Help, and this list of keys', () => { if (APP.at.v === 'me/help') return showKeys(document); toKeys = true; APP.go('me/help'); });
+
+// G and then a letter, as in v6: for whoever has it in the fingers. The next key decides; anything else is let go.
+const JUMP = { n: ['Next Up', 'next-up'], p: ['Big Picture', 'picture'], w: ['Week', 'week'], b: ['Bills', 'bills'], i: ['Issues', 'bills/issues'], t: ['Testimony', 'bills/testimony'], l: ['Legislators', 'legislators'], m: ['Messages', 'me/messages'] };
+key('g', `Then a letter: ${Object.entries(JUMP).map(([k, [w]]) => `${k} ${w}`).join(', ')}`, () => { const until = performance.now() + 1500; document.addEventListener('keydown', ev => { const to = JUMP[ev.key]; if (!to || performance.now() > until || ev.metaKey || ev.ctrlKey || ev.altKey || /^(INPUT|TEXTAREA|SELECT)$/.test(ev.target.tagName) || APP.leafOpen) return; ev.preventDefault(); ev.stopImmediatePropagation(); APP.go(to[1]); }, { once: true, capture: true }); });
 
 // ---------- Getting started ----------
 // For the first 45 days (as in v6: from the first look, kept once in the person's own settings). A step is ticked from what the tracker has, or because its page was opened. Nothing is saved
