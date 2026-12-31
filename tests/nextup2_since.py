@@ -31,7 +31,7 @@ with sync_playwright() as p:
             one = pg.locator('.sn-one')
             ok(one.is_visible() and one.bounding_box()['height'] >= 44, f'{tag}: one line on a phone, a finger high', said)
             ok(pg.evaluate("document.documentElement.scrollWidth <= innerWidth") or size[0] >= 1180, f'{tag}: no sideways scroll')
-            total = pg.evaluate("(()=>{const m=document.querySelector('.sn-one span').textContent.match(/and (\\d+) more/); return 1+(m?+m[1]:0)})()")
+            total = pg.evaluate("(()=>{const m=document.querySelector('.sn-one span').textContent.match(/and (\\d+) (?:more|other)/); return 1+(m?+m[1]:0)})()")
             words = pg.evaluate("document.querySelector('.sn-one').textContent")
             named = pg.evaluate("""(()=>{const M=window.__nextup.M, a=document.querySelector('.sn-named'); if (!a) return null; const b=M.bill(a.dataset.num); return [b.position !== 'm', a.textContent === b.name || a.textContent === b.number]})()""")
             ok(__import__('re').match(r'(Stopped|On hold|Vetoed|Hearing \w+( off)?|Room changed|Said no|Passed|Promised|It is law): \S', words) and named == [True, True], f'{tag}: the one line names what matters most, a bill of ours, by name or number', (words, named))
@@ -39,7 +39,7 @@ with sync_playwright() as p:
             btn = pg.locator('[data-do=sinceall]:visible').first
             if btn.count():
                 btn.click(); pg.wait_for_timeout(600); rows = pg.locator('#leaf .sn-row')
-                total = pg.evaluate("(()=>{const m=document.querySelector('.sn-one span').textContent.match(/and (\\d+) more/); return 1+(m?+m[1]:0)})()")
+                total = pg.evaluate("(()=>{const m=document.querySelector('.sn-one span').textContent.match(/and (\\d+) (?:more|other)/); return 1+(m?+m[1]:0)})()")
                 ok(rows.count() == total and pg.locator('#leaf .p-h').count() >= 1, f'{tag}: the panel lists all {total}, by day', rows.count())
                 first = rows.first.get_attribute('data-b') or rows.first.get_attribute('data-a'); rows.first.click(); pg.wait_for_timeout(500)
                 ok(pg.locator('.view:not([hidden]) .ln-way :is(a,button)').first.is_visible() and pg.evaluate('location.hash') != '#next-up', f'{tag}: a line opens its page, with a way back', pg.evaluate('location.hash'))

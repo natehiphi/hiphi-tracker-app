@@ -212,7 +212,8 @@ def first_day(p):
 # On a phone the page makes room when the green line lies on the open job's buttons. It did so half a second after presses counted again, and "Mark as filed" came to lie where a finger was on its way to
 # "File at the Capitol" (R-440, found in review). So from 0.56 s after a press no button may change its place, also after a panel closes, and the first of them is never under the line.
 # Counted from the moment the press is there, as the page counts it: with the page four times slower it arrived 0.15 s after this is begun, and the buttons from before the press were taken for a move (tried here, 27 December).
-STAND = """() => { const from = () => { window.stands = []; window.t0 = performance.now(); }, go = () => { window.stands.push([performance.now() - t0, [...document.querySelectorAll('#v-next-up .job.open .acts button')].filter(b => b.offsetParent).map(b => b.innerText.trim() + ' ' + Math.round(b.getBoundingClientRect().top)).join(' | ')]); if (performance.now() - t0 < 2200) setTimeout(go, 30); }; window.standFrom = from; from(); addEventListener('click', from, { capture: true, once: true }); go(); }"""
+# What was done stands for a moment, with no button to press; it is counted from when the next job has come (R-451).
+STAND = """() => { const from = () => { window.stands = []; window.t0 = performance.now(); }, go = () => { if (document.querySelector('#v-next-up .filed')) from(); window.stands.push([performance.now() - t0, [...document.querySelectorAll('#v-next-up .job.open .acts button')].filter(b => b.offsetParent).map(b => b.innerText.trim() + ' ' + Math.round(b.getBoundingClientRect().top)).join(' | ')]); if (performance.now() - t0 < 2200) setTimeout(go, 30); }; window.standFrom = from; from(); addEventListener('click', from, { capture: true, once: true }); go(); }"""
 def stands_still(p):
     b = p.chromium.launch()
     for w, h in ((390, 844), (390, 664), (360, 640)):
@@ -226,7 +227,7 @@ def stands_still(p):
                     go = pg.locator('#v-next-up .job.open .acts .btn:is([data-do=finish],[data-do=main]):visible')
                     if not go.count(): break
                     r = go.last.scroll_into_view_if_needed() or go.last.bounding_box(); pg.mouse.click(r['x'] + r['width'] / 2, r['y'] + r['height'] / 2)
-                pg.wait_for_timeout(2400); l = [x for x in pg.evaluate('window.stands') if x[0] >= 560]; ok(len(l) > 10 and len({x[1] for x in l}) == 1, f'stands still, {tag}, {"a panel closed" if leaf else f"press {step + 1}"}: no button moves once presses count', sorted({x[1] for x in l})[:3])
+                pg.wait_for_timeout(3800); l = [x for x in pg.evaluate('window.stands') if x[0] >= 560]; ok(len(l) > 10 and len({x[1] for x in l}) == 1, f'stands still, {tag}, {"a panel closed" if leaf else f"press {step + 1}"}: no button moves once presses count', sorted({x[1] for x in l})[:3])
                 low = pg.evaluate("() => { const u = document.querySelector('#undo'), b = [...document.querySelectorAll('#v-next-up .job.open .acts>.btn')].find(b => b.offsetParent), n = document.querySelector('#v-next-up .job.open :is(h1,h2)').getBoundingClientRect(); return !b || u.hidden ? null : [Math.round(b.getBoundingClientRect().bottom), Math.round(u.getBoundingClientRect().top), Math.round(n.top), Math.round(document.querySelector('header').getBoundingClientRect().bottom)]; }"); ok(not low or low[2] >= low[3] - 1 and (low[0] <= low[1] + 14 or h < 700), f'stands still, {tag}: the first button is clear of the green line, and the name of the job stays', low)
             ok(not errs, f'stands still, {tag}: no script error', errs[:3]); pg.context.close()
     b.close()

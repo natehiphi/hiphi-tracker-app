@@ -172,7 +172,7 @@ with sync_playwright() as p:
         ok(g.locator(steps).count() == 6 and g.locator(words).count() == 1, f'{name}: six stops, one current')
         now = g.inner_text(words).replace('\xa0', ' ')
         ok(('Senate committees' in now or now.startswith('Senate')) and 'ass by Mon 30 March' in now, f'{name}: HB 1523 says where it is, and until when it must be through {now}')
-        t = g.inner_text('#v-bill .ln-say').replace('\xa0', ' '); ok(t == 'Senate Transportation hears it tomorrow at 3:00 PM, room 229.', f'{name}: and the sentence over it says who hears it, when and where {t}')
+        t = g.inner_text('#v-bill .ln-say').replace('\xa0', ' '); ok(t == 'Senate Transportation hears it tomorrow at 3:00 PM, room 229. Nobody is going yet. I’m going', f'{name}: and the sentence over it says who hears it, when and where {t}')
         g.evaluate("window.__nextup.APP.leaf('way', 'HB 1523')"); g.wait_for_timeout(500); t = g.inner_text('#leaf').replace('\xa0', ' '); ok('Hearing tomorrow, 3:00 PM, room 229' in t and 'Senate Judiciary' in t, f'{name}: a press tells every stop'); g.keyboard.press('Escape'); g.wait_for_timeout(400)
         o = g.evaluate(ROWS)
         ok(o == ['Testimony', 'Talking points', 'Messages', 'Who decides next', 'History and facts'], f'{name}: testimony, talking points, messages, who decides, history and facts {o}')

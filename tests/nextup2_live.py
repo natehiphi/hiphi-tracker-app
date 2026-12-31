@@ -139,6 +139,8 @@ def late_second_press(p):
     def middle(loc): loc.scroll_into_view_if_needed(); b = loc.bounding_box(); return [b['x'] + b['width'] / 2, b['y'] + b['height'] / 2]
     LAPTOP, PHONE = (1440, 900), (390, 844); HELD = 'Press again for HB 1518'; acts = lambda t: [x['body']['p_action'] for x in t.rec.rpc_calls('testimony_transition')]; tapper = lambda g, w: g.touchscreen.tap if w < 1000 else g.mouse.click
     once = {'file': ['file'], 'check': ['file'], 'missed': [], 'send': ['submit'], 'approve': ['approve'], 'give': [], 'back': ['request_changes']}
+    # What was done stands for a moment with the name of the next job; then that one is there, with its own button.
+    def arrived(t): t.pg.wait_for_function("() => !document.querySelector('#v-next-up .filed') && !!document.querySelector('#v-next-up .open [data-do=finish]') && !document.getAnimations().some(a => a.playState === 'running')")
     # on the real path, against the stand-in database: each kind of job with another like it behind; beside: 24 px off, as a finger does
     for kind, gaps in (('file', (300, 1000, 2000, 4000)), ('send', (1000, 2000)), ('approve', (1000,)), ('give', (1000,)), ('check', (1000,)), ('missed', (1000,)), ('back', (1000,))):
         for w, h in (LAPTOP, PHONE):
@@ -154,13 +156,13 @@ def late_second_press(p):
         ok(acts(t) == ['submit', 'submit'] and 'Press again' not in t.said(), f'late press at {w}: one Send after another, four seconds apart, both go', [acts(t), t.said()]); t.done(f'late press send send {w}')
     # what it says, that it is read out, that Undo still belongs to what was done, and that it goes away by itself
     for w, h in (LAPTOP, PHONE):
-        t = Page(p, w, h, setup=two('file')); tap = tapper(t.pg, w); xy = middle(t.pg.locator('#v-next-up .open [data-do=finish]').first); tap(*xy); t.pg.wait_for_timeout(1200); tap(*xy); t.pg.wait_for_timeout(500)
+        t = Page(p, w, h, setup=two('file')); tap = tapper(t.pg, w); xy = middle(t.pg.locator('#v-next-up .open [data-do=finish]').first); tap(*xy); arrived(t); tap(*xy); t.pg.wait_for_timeout(500)
         ok(HELD in t.said() and HELD in (t.pg.text_content('#say') or ''), f'late press at {w}: it says how to go on, and reads it out', [t.said(), t.pg.text_content('#say')]); ok('HB 108 filed' in t.said(), f'late press at {w}: and what the first one did', t.said()); ok(w > 1000 or t.pg.locator('#undo [data-do=undo]:visible').count() == 1, f'late press at {w}: its Undo is in sight', t.said()); t.shot(f'late-{w}')
         u = t.pg.locator('#v-next-up [data-do=undo]:visible, #undo [data-do=undo]:visible'); ok(u.count() >= 1, f'late press at {w}: there is an Undo for the filing', u.count()); t.pg.wait_for_timeout(16500); ok(HELD not in t.said(), f'late press at {w}: the line goes away by itself', t.said()); t.press('#v-next-up .nx-all', 600); t.press('#leaf [data-key="wy:done"]', 400); t.press('#leaf [data-do=undo]', 1300);      # after the line, Undo stands under All with you for the day
         ok(acts(t) == ['file', 'unfile'], f'late press at {w}: and Undo takes back the filing', acts(t)); t.done(f'late press says {w}')
     # it stands in nobody's way: another spot, the keyboard, and the same spot once there was time to read
-    t = Page(p, setup=two('file')); f = t.pg.locator('#v-next-up .open [data-do=finish]').first; b = f.bounding_box(); y = b['y'] + b['height'] / 2; t.pg.mouse.click(b['x'] + 30, y); t.pg.wait_for_timeout(1000); t.pg.mouse.click(b['x'] + b['width'] - 30, y); t.pg.wait_for_timeout(1200); ok(acts(t) == ['file', 'file'], 'late press: another spot works at once', acts(t)); t.done('late press: another spot')
-    for key in ('Enter', 'Space'): t = Page(p, setup=two('file')); t.pg.mouse.click(*middle(t.pg.locator('#v-next-up .open [data-do=finish]').first)); t.pg.wait_for_timeout(1000); t.pg.locator('#v-next-up .open [data-do=finish]').first.focus(); t.pg.keyboard.press(key); t.pg.wait_for_timeout(1200); ok(acts(t) == ['file', 'file'], f'late press: {key} on a button that was reached works at once', acts(t)); t.done(f'late press: {key}')
+    t = Page(p, setup=two('file')); f = t.pg.locator('#v-next-up .open [data-do=finish]').first; b = f.bounding_box(); y = b['y'] + b['height'] / 2; t.pg.mouse.click(b['x'] + 30, y); arrived(t); t.pg.mouse.click(b['x'] + b['width'] - 30, y); t.pg.wait_for_timeout(1200); ok(acts(t) == ['file', 'file'], 'late press: another spot works at once', acts(t)); t.done('late press: another spot')
+    for key in ('Enter', 'Space'): t = Page(p, setup=two('file')); t.pg.mouse.click(*middle(t.pg.locator('#v-next-up .open [data-do=finish]').first)); arrived(t); t.pg.locator('#v-next-up .open [data-do=finish]').first.focus(); t.pg.keyboard.press(key); t.pg.wait_for_timeout(1200); ok(acts(t) == ['file', 'file'], f'late press: {key} on a button that was reached works at once', acts(t)); t.done(f'late press: {key}')
     t = Page(p, setup=two('file')); xy = middle(t.pg.locator('#v-next-up .open [data-do=finish]').first); t.pg.mouse.click(*xy); t.pg.wait_for_timeout(5800); t.pg.mouse.click(*xy); t.pg.wait_for_timeout(1200); ok(acts(t) == ['file', 'file'], 'late press: after five seconds the same spot works', acts(t)); t.done('late press: after five seconds')
     # somebody quick reads the line and presses again; a burst, once a second, does nothing however long it goes on
     for w, h in (LAPTOP, PHONE):
@@ -188,7 +190,7 @@ def late_second_press(p):
     tap(*xy); g.wait_for_timeout(600); ok(len(log()) == 1, 'late press: beside the first press, a second one decides nothing about the next job', log()); c.close()
     # the switch, turned off (nextup2/can.js, once): the page is as it was, nothing is held, and no such line
     off = lambda pg: pg.route('**/nextup2/can.js*', lambda r: (lambda a: r.fulfill(response=a, body=a.text().replace('once: true', 'once: false')))(r.fetch()))
-    t = Page(p, before=off, setup=two('file')); xy = middle(t.pg.locator('#v-next-up .open [data-do=finish]').first); t.pg.mouse.click(*xy); t.pg.wait_for_timeout(1000); t.pg.mouse.click(*xy); t.pg.wait_for_timeout(1200); ok(acts(t) == ['file', 'file'] and 'Press again' not in t.said(), 'late press: with the switch off the page is as it was', [acts(t), t.said()]); t.done('late press: off')
+    t = Page(p, before=off, setup=two('file')); xy = middle(t.pg.locator('#v-next-up .open [data-do=finish]').first); t.pg.mouse.click(*xy); arrived(t); t.pg.mouse.click(*xy); t.pg.wait_for_timeout(1200); ok(acts(t) == ['file', 'file'] and 'Press again' not in t.said(), 'late press: with the switch off the page is as it was', [acts(t), t.said()]); t.done('late press: off')
 
 @test
 def choice_pressed_twice(p):
