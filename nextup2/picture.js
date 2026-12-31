@@ -49,8 +49,8 @@ const riskRow = (x, i) => { const gone = x.who.length === 1 && x.who[0] !== M.me
 const riskPart = (l, risk, who, words) => `<section class="picture-risk"><h2>${words || 'At risk'}</h2>${risk.length ? `<ol class="picture-rows">${risk.slice(0, ROWS).map(riskRow).join('')}</ol>${risk.length > ROWS ? door(`See all ${risk.length}`, 'risk', who, { risk: '1' }, risk.map(x => x.b), 'picture-go picture-more') : ''}` : ''}</section>`;
 // Choosing who leads a bill nobody leads, without leaving the page. After it the row is gone from At risk, or it is that person's.
 U.panel('picture-lead', n => { const b = M.bill(n); if (!b) return { title: 'This bill is not here', html: '' }; const led = b.leads, t = M.askDay(n); return led.length ? { title: `${together(led)} ${led.length > 1 ? 'lead' : 'leads'} it now`, sub: `${b.name}, ${b.number}`, html: `<button type="button" class="btn main" ${does('page', 'bill', n)}>Open the bill${line('next', 28)}</button>` } : { title: 'Who leads it?', sub: `${b.name}, ${b.number}`, html: `<p>${t != null && M.dayOf(t) >= 0 ? `Whoever leads it asks for a hearing. The last day to ask is ${esc(lastDay(t))}.` : 'Whoever leads it asks for its hearings and has its testimony written.'}</p>${K.people('picture-led', n, '', p => AWAY.tileSay(p, true) || ledSay(p))}` }; });
-// The number the page Team and everybody's own page say: bills we only monitor are no work, and would hide who has room.
-const ledSay = p => { const k = C.ours(p).length; return k ? `Leads ${few(k)}` : 'No bills'; };
+const ledSay = p => { const k = M.working().filter(b => M.isLead(b, p)).length;      // the same number as on a bill and on the page of a teammate
+  return k ? `Leads ${few(k)}` : 'No bills'; };
 APP.saves('picture-led'); APP.verbs['picture-led'] = async (n, who) => { if (await APP.change(() => A.lead(n, who), { stay: true })) APP.close(); };
 
 // ---------- who has what ----------
