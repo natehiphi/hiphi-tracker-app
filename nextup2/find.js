@@ -31,7 +31,7 @@ const PLACES = [
   ['bills/issues', 'Issues', () => 'Our bills by issue', 'issues issue topics subjects'],
   ['team', 'Team', () => 'Who we are, and what each has now', 'team teammates colleagues staff people more'],
   ['coalitions', 'Coalitions', () => '', 'coalitions coalition partners groups campaigns'],
-  ['supporters', 'Supporters', () => 'Not in here yet', 'supporters supporter contacts people public'],
+  ['supporters', 'Supporters', () => 'For admins', 'supporters supporter contacts people public', () => M.admin()],
   ['me/messages', 'Messages', () => 'What teammates wrote to you', 'messages message inbox updates unread read'],
   ['colours', 'Colours', () => 'Choose your own', 'colours colors colour color palette theme look'], ['start', 'Getting started', () => 'The first steps, ticked by themselves', 'getting started new first steps checklist', () => !!KIT.starting?.()],
   ['me/help', 'Help and keys', () => 'How do I, and the keys', 'help how do keys keyboard shortcuts questions'],

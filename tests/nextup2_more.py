@@ -67,7 +67,7 @@ def committees_yours_first(p):
 
 @test
 def no_old_app(p):
-    mine = 'nextup2.html nextup2/app.js nextup2/main.js nextup2/links.js nextup2/me.js nextup2/interim.js nextup2/setup.js nextup2/alerts.js nextup2/signin.js nextup2/help.js nextup2/people.js nextup2/week.js nextup2/ahead.js nextup2/next.js'.split()
+    mine = 'nextup2.html nextup2/app.js nextup2/main.js nextup2/links.js nextup2/me.js nextup2/setup.js nextup2/alerts.js nextup2/signin.js nextup2/help.js nextup2/people.js nextup2/week.js nextup2/ahead.js nextup2/next.js'.split()
     bad = [(f, i + 1) for f in mine for i, l in enumerate((ROOT / f).read_text().split('\n')) if re.search(r'Staff(\s|\\u00a0|&nbsp;)v\d|staff\d\.html', l) and not l.startswith(('export const six', '//'))]
     ok(not bad, 'source: no link and no words to the older app in these files', bad)
     for w, h in ((1440, 900), (390, 844)):

@@ -18,9 +18,7 @@ import { ymd, dayT } from './time.js';
 const { esc, does, line, nb } = K, few = (n, one, many) => `${n} ${n === 1 ? one : many || one + 's'}`, big = s => s.charAt(0).toUpperCase() + s.slice(1);
 const stop = say => { throw Object.assign(new Error(say), { plain: true }); };
 const SHOWN = 3, ROWS = 8, WEEK = 7;      // how many things to do, and how many rows of a line, stand there before "Show all"; the days that "this week" means here, as in v6 and in the filter of Bills
-// The lines of the page. links.js knows two of them; an address with one of the others would not be found.
-const NAMES = LINKS.LINES.coalition = { hearings: 'Hearings', bills: 'Bills', team: 'People', update: 'The update' };
-document.head.append(Object.assign(document.createElement('link'), { rel: 'stylesheet', href: new URL('coalitions.css', import.meta.url).href }));
+const NAMES = LINKS.LINES.coalition;      // the lines of the page, named in links.js for the window's title too
 
 // ---------- what a coalition is ----------
 const camps = () => (S.campaigns || []).filter(c => !c.archived_at), slugOf = c => c.slug || M.slug(c.name), nameOf = c => c.public_name || c.name;

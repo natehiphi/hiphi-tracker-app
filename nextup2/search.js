@@ -42,7 +42,7 @@ function ask(q) {
 // Before a word is typed: where the five pages of People are, what was opened last, what can be done, and Help. The same on a laptop, under the box, and on a phone, as the page Find.
 const PEOPLE = [['legislators', 'Legislators'], ['committees', 'Committees'], ['team', 'Team'], ['coalitions', 'Coalitions'], ['supporters', 'Supporters']];
 const start = () => { const here = (id, title, press) => ({ type: 'act', id, title, press });
-  return [['People', PEOPLE.map(([k, w]) => here(k, w, ['go', k]))], ['Opened lately', APP.lately().slice(0, 3).map(x => here(x.hash, x.name, ['to', x.hash]))], ['Do', DO()],
+  return [['People', PEOPLE.filter(([k]) => k !== 'supporters' || M.admin()).map(([k, w]) => here(k, w, ['go', k]))], ['Opened lately', APP.lately().slice(0, 3).map(x => here(x.hash, x.name, ['to', x.hash]))], ['Do', DO()],
     ['Help', [here('how', 'How do I…', ['go', 'me/help']), here('words', 'Capitol words and dates', ['leaf', 'help', 'words'])]]].filter(x => x[1].length); };
 const TRY = 'Type a bill, a name, a word like lunch or housing, a question like “food bills that need a hearing”, or what you want to do';
 

@@ -76,7 +76,7 @@ APP.backName = () => at.line && phone.matches ? APP.before() || called(at) : bac
 /** what was opened during this visit, the newest first: [{ hash, name }], for Find */
 const lately = []; const opened = (hash, name) => { const i = lately.findIndex(x => x.hash === hash); if (i >= 0) lately.splice(i, 1); lately.unshift({ hash, name }); lately.length = Math.min(lately.length, 12); };
 APP.lately = () => lately.slice();
-const THING = /^(bill|issue|legislator|committee|coalition|supporter)$/, noteOpened = (v, a) => { if (THING.test(v) && a != null) opened(L.write({ v, a }), v === 'bill' && M.bill(a) ? `${M.bill(a).name}, ${a}` : called({ v, a })); };
+const THING = /^(bill|issue|legislator|committee|coalition)$/, noteOpened = (v, a) => { if (THING.test(v) && a != null) opened(L.write({ v, a }), v === 'bill' && M.bill(a) ? `${M.bill(a).name}, ${a}` : called({ v, a })); };
 // "Approved" rests on Next Up until the next job is asked for. Another page, Next Up itself or another job asks for it too (R-450). True when it was resting.
 const rested = () => !!APP.views['next-up']?.end?.();
 const turnTo = x => { if (x.v !== at.v) { info(at.v)?.leave?.(); APP.left?.(); } at = x; };

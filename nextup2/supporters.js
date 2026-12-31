@@ -19,8 +19,6 @@ import { LIST } from './list.js';
 const { esc, does, line } = K, U = UI.U || UI, ID = 'supporters', $ = (s, r) => (r || document).querySelector(s);
 const few = (n, one, many) => `${n.toLocaleString('en-US')} ${n === 1 ? one : many || one + 's'}`, big = s => s.charAt(0).toUpperCase() + s.slice(1), plain = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036fʻ’‘']/g, '').toLowerCase();
 const stop = say => { throw Object.assign(new Error(say), { plain: true }); };
-document.head.append(Object.assign(document.createElement('link'), { rel: 'stylesheet', href: new URL('supporters.css', import.meta.url).href }));
-LINKS.LINES.supporter = { talks: 'Notes', follow: 'To follow up', facts: 'About them', agreed: 'What they agreed to', history: 'History' };
 
 // ---------- what goes wrong, without the row it is about ----------
 // The database answers a refusal with the row in `details`, and the frame writes what it is told to the console. So only the words and the code go on.
