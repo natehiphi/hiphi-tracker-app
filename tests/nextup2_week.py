@@ -71,6 +71,9 @@ with sync_playwright() as p:
         if w > 1000:
             press(pg, '#v-week [data-do=u-menu]'); press(pg, '#u-menu [data-do=weekas]'); ok(till(pg, "k => [...document.querySelectorAll('#v-week .li-r')].filter(e => e.getClientRects().length).length === k", had) and 'Today' in text(pg, '#v-week .li-g h2'), 'the same hearings as a list, by day'); shot(pg, 'list')
             press(pg, '#v-week [data-do=u-menu]'); press(pg, '#u-menu [data-do=weekas]'); till(pg, "() => !!document.querySelector('#v-week .wk-hear')?.getClientRects().length")
+        press(pg, '#v-week [data-do=u-menu]'); press(pg, '#u-menu [data-do=weekissue]')
+        ok(till(pg, "() => { const M = window.__nextup.M, l = [...document.querySelectorAll('#v-week .wk-bill')].filter(e => M.bill(e.dataset.bill).issues.length); return l.length && l.every(e => M.bill(e.dataset.bill).issues.some(i => (e.querySelector('.wk-issue')?.textContent || M.bill(e.dataset.bill).name) === i.name)); }"), f'{w}: each hearing named by its issue, when asked'); shot(pg, f'{w}-issues')
+        press(pg, '#v-week [data-do=u-menu]'); press(pg, '#u-menu [data-do=weekissue]'); till(pg, "() => !/cols=/.test(location.hash)")
         # the file for a calendar
         pg.evaluate("() => window.__nextup.APP.leaf('cal', 'week')"); till(pg, "() => !!document.querySelector('#leaf [data-do=weekfile]')"); ok('Times can change' in text(pg, '#leaf'), f'{w}: it says that times can change')
         with pg.expect_download() as d: press(pg, '#leaf [data-do=weekfile]')

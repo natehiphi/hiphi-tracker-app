@@ -71,6 +71,8 @@
 @media (max-width:1360px),(max-height:840px){#v-week{.wk-go{margin-top:58px}.wk-in{--gap:14px}.li-head h1.d{padding-right:440px}}}
 /* the filter beside the days: the title has the line to itself */
 @media (min-width:1000px){#v-week .li.sided :is(.wk-go){grid-area:2/1;justify-self:stretch;justify-content:space-between;margin-top:var(--s3)}#v-week .li.sided .li-head h1.d{padding-right:0}#v-week .li.sided .wk-in{--gap:10px}#v-week .li.sided .wk-who{flex-wrap:wrap}}
+/* five narrow days: the button goes under who is going */
+@media (min-width:1000px) and (max-width:1239px){#v-week .wk-who{flex-wrap:wrap}#v-week .wk-who>:first-child{flex:1 0 100%}}
 
 /* Phone: one day under another, today first. */
 @media (max-width:999px){#v-week{

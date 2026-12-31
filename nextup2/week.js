@@ -43,6 +43,8 @@ const everything = LIST.per(() => { const from = monday(at()), me = M.meId();
     return { h, id: h.id, at: h.at, day: Math.min(4, M.dayOf(h.at) - from), all, yours: all.filter(yoursIs), ours: ours.length ? ours : [], go: going.includes(me), watch: !ours.length && !all.some(yoursIs) && !going.length }; }).filter(r => r.all.length).sort((a, b) => a.at - b.at || a.id.localeCompare(b.id)); });
 const watched = () => everything().filter(r => r.watch && !r.h.cancelled);
 const over = h => h.at <= M.now(), ahead = r => !r.h.cancelled && !over(r.h);
+// Each hearing named by its issue, for whoever asks for it: a column of the list, a line on the card.
+const named = x => String(x.cols || '').split(',').includes('issue'), issuesOf = r => [...new Set((r.watch ? r.all : r.ours).flatMap(n => M.bill(n).issues.map(i => i.name)))];
 const camps = () => (S.campaigns || []).filter(c => !c.archived_at), inCamp = (n, v) => (S.billCampaigns?.[M.bill(n).id] || []).includes(camps().find(c => c.slug === v || c.id === v)?.id), slugOf = i => i.slug || M.slug(i.name), ofIssue = (n, v) => M.bill(n).issues.some(i => slugOf(i) === v), some = (v, f) => String(v).split(',').some(f);
 /** the bills a hearing shows: yours, or all of ours, and of a filter only those it asks for */
 function billsOf(r, x = q()) {
@@ -90,6 +92,7 @@ LIST.define('week', {
     { key: 'bills', name: 'Our bills', width: 270, cell: r => esc(names(r)), sort: names },
     { key: 'letter', name: 'Testimony', width: 296, phone: 2, cell: r => esc(wordsOf(r)), sort: wordsOf },
     { key: 'who', name: 'Who goes', width: 176, phone: 2, cell: r => esc(goes(r)), sort: r => nobody(r) ? '' : goes(r) },
+    { key: 'issue', name: 'Issue', width: 230, extra: true, cell: r => esc(issuesOf(r).join(', ')), sort: r => issuesOf(r)[0] || '' },
   ],
   groups: () => ds().map((d, i) => ({ key: String(i), name: `${d.today ? 'Today, ' : ''}${d.name} ${d.n} ${d.month}`, test: r => r.day === i })),
   filters, open: r => ['to', hash(r.id)], none: x => { const e = nothing(x); return [e.say, ...(e.go[0] || [])]; },
@@ -98,7 +101,7 @@ LIST.define('week', {
 });
 const asList = () => !APP.phone.matches && (q().as === 'list' || !!q().sort);
 const CHIPS = [{ say: 'Nobody is going', q: { needs: 'nobody' } }, { say: 'Testimony to do', q: { needs: 'letter' } }]; Object.defineProperty(LIST.def('week'), 'chips', { get: () => at() < 0 ? [] : CHIPS });      // in a week that has gone nobody can go any more
-Object.defineProperty(LIST.def('week'), 'more', { get: () => [!APP.phone.matches && (asList() ? { say: 'As a calendar', press: ['weekas', ''] } : { say: 'As a list', press: ['weekas', 'list'] }), { say: 'Put in my calendar', press: ['leaf', 'cal', 'week'] }, { say: 'Session dates', press: ['leaf', 'help', 'dates'] }].filter(Boolean) });
+Object.defineProperty(LIST.def('week'), 'more', { get: () => [!APP.phone.matches && (asList() ? { say: 'As a calendar', press: ['weekas', ''] } : { say: 'As a list', press: ['weekas', 'list'] }), { say: 'Put in my calendar', press: ['leaf', 'cal', 'week'] }, { say: named(q()) ? 'Hide the issues' : 'Name each hearing’s issue', press: ['weekissue', ''] }, { say: 'Session dates', press: ['leaf', 'help', 'dates'] }].filter(Boolean) });
 
 // ---------- your own dates, from My Plan (R-443) ----------
 // Only for somebody who has a plan, and only on their own page: a plan is not the team's to read. Under Everyone too, so that a hearing and a date of their own can be seen together. For anybody without a plan the list is empty, and nothing is asked for (plan-dates.js).
@@ -118,9 +121,9 @@ const weekendOf = (d, now = false) => { const l = [d, d + 1].filter(x => !now ||
 
 // ---------- a hearing on its day ----------
 const moved = h => { if (!h.was) return ''; const was = h.was, same = M.dayOf(was.at) === M.dayOf(h.at), near = Math.abs(M.dayOf(was.at) - M.dayOf(h.at)) < 5; return `<span class="wk-moved">Moved from ${esc(same ? '' : near ? `${M.date(was.at).split(' ')[0]} ` : `${M.date(was.at)}, `)}${clock(was.at)}${was.room && was.room !== h.room ? `, ${esc(M.roomSay(was))}` : ''}</span>`; };
-const inHearing = r => { const x = q(), l = billsOf(r, x), rest = r.watch ? 0 : r.ours.filter(n => !l.includes(n)).length, tag = x.issue && x.issue.includes(',');
-  return l.map(n => { const s = letter(n, r.h), did = over(r.h) ? outcome(r.h, n) : '', b = M.bill(n), of = x.issue ? b.issues.find(i => some(x.issue, v => slugOf(i) === v))?.name : '';
-    return `<div class="wk-bill" data-bill="${esc(n)}"><a class="wk-name" href="${esc(L.write({ v: 'bill', a: n }))}" ${does('to', L.write({ v: 'bill', a: n }))}><b>${whole(b.name)}</b>, ${nb(esc(n))}</a>${tag && of ? `<span class="wk-letter">${esc(of)}</span>` : ''}${did ? `<span class="wk-letter wk-did">${esc(did)}</span>` : ''}${!s?.say ? '' : s.job ? `<button type="button" class="wk-letter yours" ${does('job', s.job)}>${K.isLate(M.job(s.job)) ? '<b>Late.</b> ' : ''}${tight(s.say)}</button>` : `<span class="wk-letter">${s.filed ? K.tickOn(18) : ''}${tight(s.say)}</span>`}${r.h.cancelled || !M.follows(b) || x.who !== 'me' ? '' : '<span class="wk-letter">You follow it</span>'}</div>`; }).join('') + (rest ? `<p class="wk-letter wk-rest">and ${rest} more of our bills</p>` : ''); };
+const inHearing = r => { const x = q(), l = billsOf(r, x), rest = r.watch ? 0 : r.ours.filter(n => !l.includes(n)).length, tag = named(x) || x.issue && x.issue.includes(',');
+  return l.map(n => { const s = letter(n, r.h), did = over(r.h) ? outcome(r.h, n) : '', b = M.bill(n), of = (x.issue ? b.issues.find(i => some(x.issue, v => slugOf(i) === v)) : b.issues[0])?.name || '';
+    return `<div class="wk-bill" data-bill="${esc(n)}"><a class="wk-name" href="${esc(L.write({ v: 'bill', a: n }))}" ${does('to', L.write({ v: 'bill', a: n }))}><b>${whole(b.name)}</b>, ${nb(esc(n))}</a>${tag && of && of !== b.name ? `<span class="wk-letter wk-issue">${whole(of)}</span>` : ''}${did ? `<span class="wk-letter wk-did">${esc(did)}</span>` : ''}${!s?.say ? '' : s.job ? `<button type="button" class="wk-letter yours" ${does('job', s.job)}>${K.isLate(M.job(s.job)) ? '<b>Late.</b> ' : ''}${tight(s.say)}</button>` : `<span class="wk-letter">${s.filed ? K.tickOn(18) : ''}${tight(s.say)}</span>`}${r.h.cancelled || !M.follows(b) || x.who !== 'me' ? '' : '<span class="wk-letter">You follow it</span>'}</div>`; }).join('') + (rest ? `<p class="wk-letter wk-rest">and ${rest} more of our bills</p>` : ''); };
 function hearing(r) {
   const h = r.h, off = h.cancelled, going = r.go, foot = off || r.watch || over(h) && M.now() - h.at > STAYS ? '' : `<div class="wk-who"><span>${going ? `<b>${esc(M.goSay(h) || 'You are going')}</b>` : esc(M.goSay(h) || M.nobodyYet())}</span>${going || over(h) ? '' : `<button type="button" class="wk-me" ${does('weekgo', h.id)}>I’m going<span class="sr"> to the ${M.time(h.at)} hearing, ${esc(M.roomSay(h))}</span></button>`}</div>`;
   return `<article class="wk-hear${off ? ' wk-off' : ''}${over(h) ? ' wk-over' : ''}${r.watch ? ' wk-watched' : ''}" data-hearing="${esc(h.id)}"><a class="wk-open" href="${esc(hash(h.id))}" ${does('to', hash(h.id))}><span class="wk-time">${off ? `<s>${up(clock(h.at))}</s>` : up(clock(h.at))}</span>${off ? `<span class="wk-moved">${M.stillOn(h) ? 'Taken off the hearing' : 'Hearing cancelled'}</span>` : moved(h)}<span class="wk-where">${esc(M.stopName(h.by))}, ${nb(esc(M.roomSay(h)))}</span></a><div class="wk-bills">${inHearing(r)}</div>${foot}</article>`;
@@ -199,6 +202,7 @@ Object.assign(APP.verbs, {
     if (!APP.calm.matches) page().querySelectorAll('.wk').forEach(e => e.animate([{ opacity: 0, transform: `translateX(${w > was ? 28 : -28}px)` }, { opacity: 1, transform: 'none' }], { duration: 220, easing: APP.EASE })); },
   weekof: v => { change({ who: v === 'mine' ? 'me' : v }); },
   weekdue: () => { change({ due: q().due ? '' : '1' }); if (q().due && !APP.phone.matches) page().querySelector('.wk-duehead')?.scrollIntoView({ block: 'nearest', behavior: APP.calm.matches ? 'auto' : 'smooth' }); },
+  weekissue: () => { change({ cols: named(q()) ? '' : 'issue' }); focus('.li-main .u-open'); },
   weekas: v => { change({ as: v, sort: '' }); focus('.li-main .u-open'); },
   weekfold: k => { unfolded.has(k) ? unfolded.delete(k) : unfolded.add(k); APP.draw(); },
   // The same press as on the hearing's own page, with the same Undo; the person is left on the hearing.
