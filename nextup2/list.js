@@ -144,7 +144,7 @@ function look(id) {
   return [...set('Sorted by', [one('li-by', '', !by, d.groups?.(plainQ({ who: q.who, group: q.group })).length ? 'What must happen first' : 'The usual order'), ...d.cols.filter(c => c.sort).map(c => one('li-by', c.key, by === c.key, `${name(c)}${by === c.key ? (down ? ', last first' : ', first to last') : ''}`))]),
     ...set('In groups', (d.groupings || []).map(([v, w], i) => one('li-group', v, (q.group || d.groupings[0][0]) === v, w))), ...(phone() ? [] : set('More columns', d.cols.filter(c => c.extra).map(c => one('li-col', c.key, x.includes(c.key), name(c), 'switch')), 'group'))];
 }
-U.panel('list', id => ({ title: 'Sort', html: `<div class="li-look">${look(id).join('')}</div>`, foot: `<button type="button" class="btn main" ${does('close')}>Show the list</button>` }));
+U.panel('list', id => def(id) && ({ title: 'Sort', html: `<div class="li-look">${look(id).join('')}</div>`, foot: `<button type="button" class="btn main" ${does('close')}>Show the list</button>` }));
 export const sideOf = id => sides.get(id) || '', side = (id, what) => { const q = current(id); what ? sides.set(id, what) : sides.delete(id); if (q.open) { delete q.open; APP.set({ q }); } else APP.draw(); const e = boxes.get(id)?.querySelector(what ? '.li-side h2, .li-side button' : '.li-filter'); if (e && (what || !document.activeElement || document.activeElement === document.body)) e.focus({ preventScroll: true }); };
 
 // ---------- the list as a road: Previous, Next ----------
