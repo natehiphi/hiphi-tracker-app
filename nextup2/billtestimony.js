@@ -37,8 +37,10 @@ function before(n) {
     // To start from it: in practice it fills the testimony that is being written; on the real tracker both are Google Docs, and what is needed is copied by hand.
     const from = !x.p || !start ? '' : can.words && M.DEMO ? `<button type="button" class="p-quiet" ${does('billtestimony-from', x.key, n)}>Start from this</button>` : K.web(x.p.doc) ? `<a class="p-quiet" href="${esc(K.web(x.p.doc))}" target="_blank" rel="noopener">Open its Google Doc and copy what you need</a>` : '';
     return `<li>${open}${from || url ? `<div class="billpage-also">${from}${url ? `<a class="p-quiet" href="${esc(url)}" target="_blank" rel="noopener">Confirmation from the Capitol</a>` : ''}</div>` : ''}</li>`; };
-  if (!l.length && !missed.length) return '';
-  return `<section><h3>Earlier testimony</h3><ul class="billpage-rows">${show.map(one).join('')}</ul>${show.length < l.length || all && l.length > 4 ? `<button type="button" class="billpage-more" aria-expanded="${all}" ${does('billpage-more', key)}>${all ? 'Show fewer' : `Show all ${l.length}`}${line('down', 24)}</button>` : ''}${missed.length ? `<p class="u-note">No testimony went in for ${missed.length > 1 ? 'these hearings' : 'this hearing'}: ${missed.map(x => `${esc(names([x.code]))}, ${nb(esc(M.date(x.at)))}`).join('; ')}.</p>` : ''}</section>`;
+  // Its hearing was cancelled: the words are there all the same, and the committee can set the hearing again.
+  const off = M.bill(n).called.map(x => { const doc = K.web(x.doc), body = `<b>${esc(names([x.code]))}, hearing cancelled</b><span>${esc(x.state)}</span>`; return `<li>${doc ? `<a class="billpage-go" href="${esc(doc)}" target="_blank" rel="noopener">${body}${K.out(24)}<span class="sr">, opens its Google Doc</span></a>` : `<div class="billpage-go">${body}</div>`}</li>`; }).join('');
+  if (!l.length && !missed.length && !off) return '';
+  return `<section><h3>Earlier testimony</h3><ul class="billpage-rows">${off}${show.map(one).join('')}</ul>${show.length < l.length || all && l.length > 4 ? `<button type="button" class="billpage-more" aria-expanded="${all}" ${does('billpage-more', key)}>${all ? 'Show fewer' : `Show all ${l.length}`}${line('down', 24)}</button>` : ''}${missed.length ? `<p class="u-note">No testimony went in for ${missed.length > 1 ? 'these hearings' : 'this hearing'}: ${missed.map(x => `${esc(names([x.code]))}, ${nb(esc(M.date(x.at)))}`).join('; ')}.</p>` : ''}</section>`;
 }
 
 // ---------- none this time, or nobody has said ----------

@@ -181,6 +181,8 @@ function stand(s) {
 // ---------- what a press does ----------
 const miss = k => { const f = $(`#leaf [data-talk=${k}]`), p = $('.u-miss', f); p.hidden = false; APP.say(p.textContent); $('input,textarea', f)?.focus(); p.scrollIntoView({ block: 'nearest' }); };
 const redraw = sel => { APP.redraw(); if (sel) $(`#leaf ${sel}`)?.focus({ preventScroll: true }); }, end = () => { forms.delete(open); APP.back(); }, press = fn => APP.change(fn, { stay: true, el: $('#leaf [data-do=talk-save]') });
+// What is typed on while it is being saved is not lost: it stays in the box, as the next talk or as the same one, changed again.
+const typedOn = text => { const now = String($('#talk-said')?.value ?? '').trim(); return !now || now === text ? '' : now; }, goOn = left => { K.drafts[words(open)] = left; redraw('#talk-said'); };
 Object.assign(APP.verbs, {
   'talk-who': id => { const s = st(), on = s.legs.includes(id); s.legs = on ? s.legs.filter(x => x !== id) : [...s.legs, id]; s.find = ''; s.more = false; redraw(!s.legs.length ? '#talk-find' : on || s.legs.length > 1 ? '[data-do=talk-more]' : '#talk-said'); },
   'talk-more': () => { st().more = true; redraw('#talk-find'); }, 'talk-team': () => { st().team = true; redraw('[data-do=talk-in]'); },
@@ -189,11 +191,11 @@ Object.assign(APP.verbs, {
   'talk-save': async () => {
     const key = words(open), s = st(), t = s.note && noteOf(s.note), text = String($('#talk-said')?.value ?? K.drafts[key] ?? '').trim(), b = billOf(s), issue = issueOf(s); $$('#leaf .u-miss').forEach(p => { p.hidden = true; });
     if (!s.legs.length) return miss('who'); if (!text && !s.answer) return miss('said'); if (s.day > today() || !s.day) s.day = today();
-    if (!t) { const e = await press(() => save({ legs: s.legs, text, bill: b?.number, issue, day: s.day, inIt: s.inIt, answer: s.answer, on: s.on })); if (!e) return; delete K.drafts[key]; if (!b) return end(); s.asked = b.number; return redraw('.u-chip'); }
+    if (!t) { const e = await press(() => save({ legs: s.legs, text, bill: b?.number, issue, day: s.day, inIt: s.inIt, answer: s.answer, on: s.on })); if (!e) return; const on = typedOn(text); if (on) { s.answer = ''; s.on = ''; return goOn(on.startsWith(text) ? on.slice(text.length).trim() : on); } delete K.drafts[key]; if (!b) return end(); s.asked = b.number; return redraw('.u-chip'); }
     const r = t.raw, day = v => v ? String(v).slice(0, 10) : null, patch = { body: text }, in1 = withWhom(s.inIt), same = (x, y) => JSON.stringify((x || []).slice().sort()) === JSON.stringify((y || []).slice().sort());
     if (s.day !== ymd(t.at)) patch.met_on = s.day; if ((b?.id || null) !== (r.bill_id || null)) patch.bill_id = b?.id || null; if (issue !== (r.issue_id || null)) patch.issue_id = issue; if (M.can.notes && !same(in1, r.talked_with)) patch.talked_with = in1;
     if (t.answer === 'will_schedule' && (s.on || null) !== day(r.promised_on)) { patch.promised_on = s.on || null; const w = A.dayedWords(t.id, text, r.promised_on ? dayT(day(r.promised_on), 12) : null, s.on ? dayT(s.on, 12) : null); if (w != null) patch.body = w; }      // our own sentence names the new day at once; somebody's own words stay
-    const e = Object.keys(patch).length === 1 && text === r.body ? true : await press(() => change(t.id, patch)); if (e) { delete K.drafts[key]; end(); }
+    const e = Object.keys(patch).length === 1 && text === r.body ? true : await press(() => change(t.id, patch)); if (!e) return; const on = typedOn(text); if (on) return goOn(on); delete K.drafts[key]; end();
   },
   'talk-stand': async (id, v) => { const s = st(), n = s.asked, e = M.stance(n, id)?.v === +v || await press(() => A.stance(n, id, +v)); if (!e) return; s.told = true; s.legs.length > 1 ? redraw() : end(); },
   'talk-end': end,

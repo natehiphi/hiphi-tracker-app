@@ -22,7 +22,7 @@ class Practice:
         if SHOTS: self.pg.screenshot(path=f'{SHOTS}/{name}.png')
     def done(self, tag): ok(not self.errs, f'{tag}: no script error', ' | '.join(self.errs[:3])); self.b.close()
 
-TITLES = re.compile(r'^(Write the testimony|Fix it and send it back|Approve (.+’s|your|the) testimony|Give the second approval|File the testimony|Did it go in\?|Ask (the chair|Chairs? .+?) (for a (hearing|vote)|again)|Choose our side|Choose who leads it)$')
+TITLES = re.compile(r'^(Write the testimony|Fix it and send it back|Approve (.+’s|your|the) testimony|Give the second approval|File the testimony|Did it go in\?|Ask (the chair|Chairs? .+?) (for a (hearing|vote)|again)|Choose our (side|position)|Choose who leads it)$')
 MINE = "return M.mine(M.me()).flatMap(j => [j, ...(j.more||[])]).map(j => ({kind:j.kind, title:M.kind(j).title, bill:j.bill, mon:j.b.position==='m', lead:j.b.leadIds.includes(M.meId()), ids:j.ids.includes(M.meId()), writer:j.d?.submitted_by===M.meId(), today:M.isToday(j), later:!!j.later}))"
 
 @test
@@ -33,7 +33,7 @@ def kinds(p):
         ok(all(x['ids'] and not x['mon'] and x['kind'] != 'no' for x in l), f'{who}: nothing that is not theirs, nothing on a monitored bill, no "Tell the team"', l)
         ok(all(x['lead'] for x in l if x['kind'] in ('ask', 'vote')) or who in ('NT', 'KR'), f'{who}: an ask is its lead’s', l)
         ok(not [x for x in l if x['kind'] == 'second' and x['writer']], f'{who}: never a second look at your own')
-        n = t.js('return M.nextUp().length'); s = t.text('#v-next-up .nx-count'); ok(n == 0 or s.startswith(str(n)), f'{who}: "with you" counts lines', [n, s]); t.done(who)
+        t.pg.evaluate("() => { location.hash = '#next-up/all'; }"); t.pg.wait_for_timeout(700); s = t.text('#v-next-up-all h1'); n = t.pg.evaluate("async () => (await import('/nextup2/count.js')).withYou().length"); ok(s.startswith(f'{n} with you' if n else 'Nothing is with you'), f'{who}: "with you" counts the list behind it', [n, s]); t.done(who)
 
 @test
 def nobody_left_out(p):
@@ -44,21 +44,18 @@ def nobody_left_out(p):
 @test
 def later_and_lines(p):
     for who, size in [(w, s) for w in ('KV', 'KR', 'NT') for s in (LAPTOP, PHONE)]:
-        t = Practice(p, who, size); shown = t.js("return [...document.querySelectorAll('#v-next-up .stage [data-k^=\"job:\"]')].map(e => e.dataset.k.slice(4))")
-        miss = t.js("return M.nextUp().filter(j => M.isToday(j)).map(j => j.id)"); ok(all(i in shown for i in miss), f'{who} {size[0]}: nothing due today is under Later', [miss, shown])
-        ok(len(shown) <= max(5, 1 + len(miss)), f'{who} {size[0]}: five lines at most unless more are due today', shown); t.shot(f'{who}-{size[0]}')
-        if t.pg.locator('#v-next-up .nx-later').count():
-            said = t.text('#v-next-up .nx-later'); ok(re.match(r'Later: \d+ more, the next by ', said), f'{who} {size[0]}: the Later line says how many and by when', said); t.press('#v-next-up .nx-later')
-            ok(t.pg.locator('#v-next-up .stage [data-k^="job:"]').count() == t.js('return M.nextUp().length') and t.text('#v-next-up .nx-later') == 'Show fewer', f'{who} {size[0]}: it unfolds in place')
+        t = Practice(p, who, size); shown = t.pg.evaluate("() => [...document.querySelectorAll('#v-next-up .nx-one [data-k^=\"job:\"], #v-next-up .nx-side [data-j]')].map(e => e.dataset.j || e.dataset.k.slice(4))")
+        l = t.js("return M.nextUp().map(j => j.id)"); ok(len(shown) <= 3, f'{who} {size[0]}: one job, and at most two after it', shown); t.shot(f'{who}-{size[0]}')
+        said = t.text('#v-next-up .nx-all'); today = t.pg.evaluate("async () => { const C = await import('/nextup2/count.js'); return [C.withYou().length, C.today().length]; }")
+        ok(said == 'All with you' if not today[0] else re.search(r'(\d+) with you', said).group(1) == str(today[0]) and ('none due today' in said if not today[1] else 'due today' in said), f'{who} {size[0]}: the line under them says how many there are, and how many today', [said, today])
+        t.press('#v-next-up .nx-all', 700); n = t.pg.locator('#leaf .wy-row, #leaf li').count(); ok(n >= len(l), f'{who} {size[0]}: and it opens all of them', [n, len(l)])
         t.done(f'later {who} {size[0]}')
 
 @test
 def margin(p):
-    t = Practice(p, 'NT'); s = t.text('#v-next-up .foot'); ok(re.search(r'\d+ waits? for Kris to approve', s), 'the admin’s quiet line says who is waited for', s)
-    ok('to ask for' not in s and 'no lead' not in s, 'asks and bills with no lead are not in the margin', s)
-    t.js("APP.places.other = APP.places.other || { draw() {} }; APP.draw();"); t.pg.wait_for_timeout(500); l = t.pg.locator('#v-next-up .foot button').last
-    ok(l.inner_text().strip() == 'Other possible action items' and l.get_attribute('data-a') == 'other', 'the last quiet line is Other possible action items, with no number', l.inner_text()); t.done('margin')
-    t = Practice(p, 'KR'); ok('to approve' not in t.text('#v-next-up .foot'), 'the approver has no such line: it is on the list'); t.done('margin KR')
+    t = Practice(p, 'NT'); t.press('#v-next-up .nx-all', 700); s = t.text('#leaf'); ok(re.search(r'waits? for Kris|With Kris to approve|testimon(y|ies) to approve', s), 'the admin reads under All with you who is waited for', s[-600:])
+    ok('to ask for' not in t.text('#v-next-up .nx-side') and 'no lead' not in t.text('#v-next-up .nx-side'), 'asks and bills with no lead are not beside the job', t.text('#v-next-up .nx-side'))
+    ok('Other possible action items' in s, 'Other possible action items stands there too, with no number', s[-600:]); t.done('margin')
 
 @test
 def admin_approves(p):
@@ -214,16 +211,16 @@ def one_approval_waited(p):
     for size in (LAPTOP, PHONE):
         t = late(p, 'KV', 'file', size); t.go('next-up', t.id); s = t.text('#v-next-up .open'); ok(s.startswith('File the testimony') and ENOUGH in s and 'File at the Capitol' in s and 'Kris approved it' in s, f'{size[0]}: File the testimony, and why without the second look', s[:500]); t.shot(f'one-file-{size[0]}')
         t.go('bill', t.bill); s = t.text('#v-bill .bp-move'); ok('File the testimony' in s and ENOUGH in s and t.pg.locator('#v-bill .bp-move [data-do=billtestimony-filed]').count() == 1, f'{size[0]}: the bill’s page says the same', s)
-        t.pg.evaluate("n => window.__nextup.APP.leaf('bill', n)", t.bill); t.pg.wait_for_timeout(600); s = t.text('#leaf'); ok('File the testimony' in s and ENOUGH in s, f'{size[0]}: and its panel', s[:400]); t.pg.evaluate('() => window.__nextup.APP.close(true)'); t.pg.wait_for_timeout(400)
+        t.pg.evaluate("n => window.__nextup.APP.leaf('bill', n)", t.bill); t.pg.wait_for_timeout(600); s = t.text('#v-bill'); ok('File the testimony' in s and ENOUGH in s, f'{size[0]}: and its page', s[:400]); t.pg.evaluate('() => window.__nextup.APP.close(true)'); t.pg.wait_for_timeout(400)
         t.go('next-up', t.id); t.press('#v-next-up .open [data-do=finish]', 1500); r = t.pg.evaluate(ROW, t.id); ok(r == ['filed', 'KR', None, 'KV'], f'{size[0]}: Mark as filed is done', r); t.press('[data-do=undo]:visible', 1500); r = t.pg.evaluate(ROW, t.id); ok(r[0] == 'approved', f'{size[0]}: Undo: still to file', r); t.done(f'one waited {size[0]}')
     for who in ('JN', 'JS'):
-        t = late(p, who, 'file'); ok(not kinds_of(t) and 'HB 1523' not in t.text(), f'{who}: it is not on a second looker’s list any more', t.text()[:300]); t.go('bill', t.bill); s = t.text('#v-bill .bp-move'); ok('Kevin has it to file' in s and ENOUGH in s and 'second look' not in s, f'{who}: the bill says who files it, and why', s); t.done(who)
+        t = late(p, who, 'file'); ok(not kinds_of(t) and 'HB 1523' not in t.text(), f'{who}: it is not on a second looker’s list any more', t.text()[:300]); t.go('bill', t.bill); s = t.text('#v-bill .bp-move'); ok('Kevin has it to file' in s and ENOUGH in s and 'second approval' not in s, f'{who}: the bill says who files it, and why', s); t.done(who)
     for size in (LAPTOP, PHONE):
         t = late(p, 'KV', 'file', size); t.pg.evaluate("n => window.__nextup.APP.to('#bill/' + n.replace(' ', '') + '/testimony')", t.bill); t.pg.wait_for_timeout(700); s = t.text('#v-bill .bp-test'); ok('Take it back to change it' in s and 'has to be approved again' in s, f'{size[0]}: whoever sent it can still take it back, as before the hours began', s); t.shot(f'one-back-{size[0]}'); t.press('#v-bill .bp-test [data-do=recall]', 1500); r = t.pg.evaluate(ROW, t.id); ok(r[0] == 'draft' and 'yours to finish again' in t.text('#undo'), f'{size[0]}: taken back, it is theirs to finish', r)
-        t.press('[data-do=undo]:visible', 1500); r = t.pg.evaluate(ROW, t.id); ok(r[:2] == ['second_review', 'KR'] and kinds_of(t) == ['file'], f'{size[0]}: Undo puts it back, to file', [r, kinds_of(t)]); t.pg.evaluate("n => window.__nextup.APP.leaf('bill', n)", t.bill); t.pg.wait_for_timeout(600); ok(t.pg.locator('#leaf [data-do=recall]').count() == 1, f'{size[0]}: the panel offers it too'); t.done(f'taken back {size[0]}')
+        t.press('[data-do=undo]:visible', 1500); r = t.pg.evaluate(ROW, t.id); ok(r[:2] == ['second_review', 'KR'] and kinds_of(t) == ['file'], f'{size[0]}: Undo puts it back, to file', [r, kinds_of(t)]); t.pg.evaluate("n => window.__nextup.APP.leaf('bill', n)", t.bill); t.pg.wait_for_timeout(600); ok(t.pg.locator('#v-bill [data-do=recall]').count() >= 1, f'{size[0]}: its page offers it too', t.text('#v-bill')[:400]); t.done(f'taken back {size[0]}')
     # The hours begin while the second look is open: the page says so and waits. Nothing else slides in under the hand.
     t = late(p, 'JN', 'file'); t.pg.evaluate("""async id => { const { S } = await import('/staff6/data.js'), M = window.__nextup.M, d = Object.values(S.drafts).flat().find(d => d.id === id), h = S.hearings.find(h => h.id === d.hearing_id); h.testimony_deadline = new Date(Date.now() + 6 * 36e5 + 4000).toISOString(); M.refresh('own'); window.__nextup.APP.go('next-up', id); }""", t.id); t.pg.wait_for_timeout(700)
-    ok(t.text('#v-next-up .open').startswith('Give the second approval'), 'seconds before: it is still a second look', t.text('#v-next-up .open')[:200]); t.pg.wait_for_timeout(4200); t.pg.evaluate("() => { window.__nextup.M.refresh('own'); window.__nextup.APP.redraw(); }"); t.pg.wait_for_timeout(700); s = t.text('#v-next-up .open'); ok(s.startswith('It needs no second look now') and 'Kevin files it next' in s and ENOUGH in s, 'then: it needs no second look now, and who files it', s[:300]); t.shot('one-gone'); t.done('the hours begin')
+    ok(t.text('#v-next-up .open').startswith('Give the second approval'), 'seconds before: it is still a second look', t.text('#v-next-up .open')[:200]); t.pg.wait_for_timeout(4200); t.pg.evaluate("() => { window.__nextup.M.refresh('own'); window.__nextup.APP.redraw(); }"); t.pg.wait_for_timeout(700); s = t.text('#v-next-up .open'); ok(s.startswith('It needs no second approval now') and 'Kevin files it next' in s and ENOUGH in s, 'then: it needs no second look now, and who files it', s[:300]); t.shot('one-gone'); t.done('the hours begin')
     # Past the deadline, and once the hearing has begun.
     t = late(p, 'KV', 'file'); move = """async ([id, due, start]) => { const { S } = await import('/staff6/data.js'), M = window.__nextup.M, d = Object.values(S.drafts).flat().find(d => d.id === id), h = S.hearings.find(h => h.id === d.hearing_id); h.testimony_deadline = new Date(Date.now() + due * 36e5).toISOString(); h.scheduled_at = new Date(Date.now() + start * 36e5).toISOString(); M.refresh('own'); window.__nextup.APP.redraw(); }"""
     t.pg.evaluate(move, [t.id, -2, 22]); t.pg.wait_for_timeout(500); t.go('next-up', t.id); s = t.text('#v-next-up .open'); ok(kinds_of(t) == ['late'] and 'One approval is enough, because the Capitol’s deadline has passed' in s and 'Late, but the Capitol still accepts it' in s, 'past the deadline: late, and one approval is enough', s[:300])
@@ -236,7 +233,7 @@ def one_approval_off(p):
         t = late(p, who, 'file'); t.js("M.can.oneApproval = false; M.refresh('own'); APP.redraw();"); t.pg.wait_for_timeout(500); seen = []; look = lambda: seen.append(' '.join(t.pg.inner_text('body').split())); look()
         ok(kinds_of(t, "'Jaylen'") == ['second'] and kinds_of(t, "'Jess'") == ['second'] and not kinds_of(t, "'Kevin'"), f'{who}, off: a second look, and nothing to file', [kinds_of(t, x) for x in ("'Jaylen'", "'Jess'", "'Kevin'")])
         t.go('bill', t.bill); look(); t.pg.evaluate("n => window.__nextup.APP.leaf('bill', n)", t.bill); t.pg.wait_for_timeout(500); look(); t.pg.evaluate("window.__nextup.APP.leaf('team')"); t.pg.wait_for_timeout(500); look(); ok(not any(re.search(r'is enough|one approval', x, re.I) for x in seen), f'{who}, off: no word of it', [x[:200] for x in seen if re.search(r'is enough|one approval', x, re.I)]); t.done(f'off {who}')
-    t = late(p, 'KR', 'approve'); t.js("M.can.oneApproval = false; M.refresh('own'); APP.redraw();"); t.go('next-up', t.id); s = t.text('#v-next-up .open'); ok(re.search(r'looks at it after you', s) and 'is enough' not in s, 'off: before Approve it says who looks at it after', s[:300]); t.press('#v-next-up .open [data-do=main]', 1500); r = t.pg.evaluate(ROW, t.id); ok(r[0] == 'second_review' and 'takes a second look next' in t.text('#v-next-up .open'), 'off: Approve asks for the second look', [r, t.text('#v-next-up .open')[:200]]); t.done('off, approve')
+    t = late(p, 'KR', 'approve'); t.js("M.can.oneApproval = false; M.refresh('own'); APP.redraw();"); t.go('next-up', t.id); s = t.text('#v-next-up .open'); ok(re.search(r'looks at it after you', s) and 'is enough' not in s, 'off: before Approve it says who looks at it after', s[:300]); t.press('#v-next-up .open [data-do=main]', 1500); r = t.pg.evaluate(ROW, t.id); ok(r[0] == 'second_review' and 'second approval next' in t.text('#v-next-up .open'), 'off: Approve asks for the second look', [r, t.text('#v-next-up .open')[:200]]); t.done('off, approve')
     t = Practice(p, 'KV'); ok(t.js("return M.state().jobs.some(j => j.one)") is False, 'the plain practice day has no such testimony until somebody approves one'); t.done('plain')
 
 # ---------- the live path ----------
@@ -279,13 +276,13 @@ def one_approval_try(p):
             t.press('#v-next-up .open [data-do=finish]', 1600); ok(steps(t) == ['file'] and d['status'] == 'filed', f'try {w}: Mark as filed files it', [steps(t), d['status']]); t.press('#v-next-up [data-do=undo], #undo [data-do=undo]', 1500); ok(steps(t) == ['file', 'unfile'] and [x['kind'] for x in mine(t)] == ['file'] and ENOUGH in t.text('#v-next-up .open'), f'try {w}: Undo, and it is still to file, with the reason', [steps(t), mine(t)]); t.done(f'try, file {w}')
             t = Page(p, w, h, at='?try=1', setup=lambda rec: late_draft(rec, 'approves', 'review', 2, {'can_approve': True})); b, d = t.x; t.pg.wait_for_timeout(1600); s = t.text('#v-next-up .open'); ok('Your approval is enough' in s, f'try {w}: before Approve it says one is enough', s[:300])
             t.press('#v-next-up .open [data-do=main]', 1600); s = t.text('#v-next-up'); ok(steps(t) == ['approve'] and d['status'] == 'approved' and 'Kevin files it next' in s and ENOUGH in s, f'try {w}: Approve, and who files it is next', [steps(t), d['status'], s[:300]]); t.shot(f'try-approved-{w}'); t.done(f'try, approve {w}')
-        t = Page(p, at='?try=1', setup=lambda rec: late_draft(rec, 'files', 'second_review', 2, {})); b, d = t.x; s = panel(t, b); ok('Take it back to change it' in s, 'try: whoever sent it can take it back', s[:300]); t.press('#leaf [data-do=recall]', 1500); ok(steps(t) == ['withdraw'] and d['status'] == 'draft', 'try: taken back', [steps(t), d['status']]); t.done('try, back')
+        t = Page(p, at='?try=1', setup=lambda rec: late_draft(rec, 'files', 'second_review', 2, {})); b, d = t.x; s = panel(t, b); ok('Take it back to change it' in s, 'try: whoever sent it can take it back', s[:300]); t.press('#v-bill [data-do=recall]', 1500); ok(steps(t) == ['withdraw'] and d['status'] == 'draft', 'try: taken back', [steps(t), d['status']]); t.done('try, back')
         t = Page(p, at='?try=1', setup=lambda rec: late_draft(rec, 'looks', 'second_review', 2, {'is_reviewer': True})); ok(not mine(t), 'try: it is not on a second looker’s list any more', mine(t)); t.done('try, looks')
         t = Page(p, at='?try=1', setup=lambda rec: late_draft(rec, 'looks', 'second_review', 30, {'is_reviewer': True})); b, d = t.x; ok([x['kind'] for x in mine(t)] == ['second'], 'try: with time, the second look stays', mine(t)); s = panel(t, b); ok('is enough' not in s, 'try: and no word of one approval', s[:300]); t.done('try, with time')
         t = Page(p, at='?try=1', setup=lambda rec: late_draft(rec, 'approves', 'review', 30, {'can_approve': True})); b, d = t.x; t.pg.wait_for_timeout(1600); ok('at it after you' in t.text('#v-next-up .open'), 'try: with time, Approve says who looks at it after', t.text('#v-next-up .open')[:300]); t.press('#v-next-up .open [data-do=main]', 1600); ok(d['status'] == 'second_review', 'try: with time, two approvals', d['status']); t.done('try, approve with time')
         t = Page(p, at='?try=1', setup=lambda rec: late_draft(rec, 'files', 'review', 2, {'is_admin': True})); b, d = t.x; t.pg.evaluate("n => window.__nextup.APP.leaf('bill', n)", b['bill_number'][:2] + ' ' + str(int(b['bill_number'][2:]))); t.pg.wait_for_timeout(600)
-        if t.pg.locator('#leaf [data-do=approveown]').count(): t.press('#leaf [data-do=approveown]', 1600); ok(d['status'] == 'second_review' and 'is enough' not in t.text('#leaf'), 'try: an admin who approves their own: the second look stays', [d['status'], t.text('#leaf')[:300]])
-        else: ok(False, 'try: an admin can approve their own from the bill', t.text('#leaf')[:400])
+        if t.pg.locator('#v-bill [data-do=approveown]').count(): t.press('#v-bill [data-do=approveown]', 1600); ok(d['status'] == 'second_review' and 'is enough' not in t.text('#v-bill'), 'try: an admin who approves their own: the second look stays', [d['status'], t.text('#v-bill')[:300]])
+        else: ok(False, 'try: an admin can approve their own from the bill', t.text('#v-bill')[:400])
         t.done('try, own')
     finally: fake_supa.RPC['testimony_transition'] = old
 
@@ -326,7 +323,7 @@ def one_line(p):
         l = [next(b for b in rec.data['bills'] if b['bill_number'] == n and b.get('tracked')) for n in ('HB1732', 'HB2444')]
         for b in l: b['position'] = 'support'; lead(rec, b, rec.me['id'])
         return l
-    t = Page(p, setup=setup, march=True); l = mine(t); s = t.text(); ok(len(l) == 2 and s and t.text('#v-next-up .nx-count').startswith('1'), 'live: two asks of one chair with one last day are one line', [l, s[:200]])
+    t = Page(p, setup=setup, march=True); l = mine(t); s = t.text(); ok(len(l) == 2 and s and t.text('#v-next-up .nx-all').startswith('1 with you'), 'live: two asks of one chair with one last day are one line', [l, s[:200]])
     ok(re.search(r'Ask Chairs? .+ for a hearing', s) and t.pg.locator('#v-next-up .open .nx-mates button').count() == 1, 'live: it names the chair, and the other bill stands under it', s[:300]); t.shot('one-line'); t.done('one line')
 
 @test
@@ -421,7 +418,7 @@ def no_clock_on_did_it_go_in(p):
     def two(rec): quiet(rec); b = base(rec, -1); c = fresh(rec, 1); lead(rec, c, rec.me['id']); hearing(rec, c, days=2); return b
     t = Page(p, setup=two); s = t.text('#v-next-up .others'); ok('Heard ' in s and 'By ' not in s, 'with a teammate to say if it went in: when it was heard, and no deadline', s); t.done('no clock')
     def march(rec): quiet(rec); rec.data['session_calendar'] = [c for c in rec.data['session_calendar'] if c['session_year'] != 2027]; b = base(rec, -0.2); b['position'] = 'oppose'; return b      # a bill we oppose: no chair is asked, so this is its one job
-    t = Page(p, setup=march, on=datetime.datetime(2026, 3, 19, 20, 0)); n = f"HB {int(t.x['bill_number'][2:])}"; t.pg.evaluate('n => window.__nextup.APP.leaf("bill", n)', n); t.pg.wait_for_timeout(700); s = t.text('#leaf'); ok(re.search(r'Kevin has to say if it was filed Heard \S+ [AP]M today', s), 'the bill says when it was heard', s[:400])
+    t = Page(p, setup=march, on=datetime.datetime(2026, 3, 19, 20, 0)); n = f"HB {int(t.x['bill_number'][2:])}"; t.pg.evaluate('n => window.__nextup.APP.leaf("bill", n)', n); t.pg.wait_for_timeout(700); s = t.text('#v-bill'); ok(re.search(r'Kevin has to say if it was filed Heard \S+ [AP]M today', s), 'the bill says when it was heard', s[:400])
     t.pg.evaluate("() => window.__nextup.APP.close(true)"); t.pg.wait_for_timeout(500); t.pg.evaluate("() => { location.hash = '#bills'; }"); t.pg.wait_for_timeout(900); seen = ''
     for by_ in ('lead', 'issue', 'by'): t.pg.evaluate("a => { location.hash = '#bills?who=me&group=' + a; }", by_); t.pg.wait_for_timeout(400); seen += ' ' + t.text('#v-bills')
     w = t.pg.evaluate("n => { const M = window.__nextup.M; return M.byWords(M.jobsFor(n).find(j => j.kind === 'check')); }", n); ok(w.startswith('heard ') and 'was filed by' not in seen, 'and Bills gives it no deadline, however it is sorted', w); t.done('no clock in session')
@@ -496,7 +493,7 @@ def nothing_cut_or_covered(p):
 
 @test
 def names_keep_their_letters(p):
-    t = Practice(p, 'KR'); t.pg.evaluate("() => window.__nextup.APP.leaf('team')"); t.pg.wait_for_timeout(700); s = t.text('#leaf'); ok('You: approve Kevin’s testimony' in s, 'the Team panel: a name keeps its capital', s[:500]); t.done('names')
+    t = Practice(p, 'KR'); t.pg.evaluate("() => window.__nextup.APP.leaf('team')"); t.pg.wait_for_timeout(700); s = t.text('#page'); ok('kevin' not in s and 'Kevin' in s, 'the team’s day: a name keeps its capital', s[:500]); t.done('names')
     t = Practice(p, 'KV'); s = t.js("const j = M.state().jobs.find(j => !j.done && j.kind === 'approve' && j.d.submitted_by === M.meId()); return import('/nextup2/act.js').then(A => A.nudgeSays(j))"); ok('approve my testimony' in s, 'a nudge about your own testimony says whose it is', s); t.done('nudge')
 
 @test

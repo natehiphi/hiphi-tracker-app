@@ -140,7 +140,7 @@ def filed_testimony(p):
         def setup(rec, mode=mode):
             quiet(rec); reads(rec); b = fresh(rec); lead(rec, b, rec.me['id']); h = hearing(rec, b, days=-10); d = draft(rec, b, h, 'filed', submitted_by=rec.me['id'], submitted_at=after(days=-12), approved_by=by(rec, 'KR')['id'], approved_at=after(days=-11), filed_by=rec.me['id'], filed_at=after(days=-11))
             rec.data['letter_versions'] = [] if mode == 'none' else [{'id': 5, 'draft_id': d['id'], 'step': 'approve', 'body': 'An older copy.'}, {'id': 6, 'draft_id': d['id'], 'step': 'file', 'body': '\n'.join(WORDS)}]; return b, d
-        t = P(p, setup); b, d = t.x; t.pg.evaluate("n => window.__nextup.APP.leaf('bill', n)", key(b)); t.pg.wait_for_timeout(700); t.press('#leaf [data-do=leaf][data-a=past]', 1500); s = t.text('#leaf'); t.shot(f'filed-{mode}')
+        t = P(p, setup); b, d = t.x; bill_page(t, key(b), 700); t.press('#v-bill .bp-test [data-do=leaf][data-a=past]', 1500); s = t.text('#leaf'); t.shot(f'filed-{mode}')
         if mode == 'ok': ok('one in four' in s and 'An older copy' not in s and 'sample' not in s.lower() and 'Copy the words' in s, 'filed: the words it went in with', s[:400])
         else: ok('Sample paragraph' not in s and 'one in four' not in s and 'Position then' in s, 'filed, no copy kept: the facts as today, and no sample', s[:400])
         a = t.pg.locator(f'#leaf a[href="{d["doc_url"]}"]'); a.scroll_into_view_if_needed(); t.shot(f'filed-{mode}-link')
@@ -154,14 +154,14 @@ def your_own(p):
         def setup(rec):
             quiet(rec); reads(rec, mode); b = fresh(rec); lead(rec, b, rec.me['id'])
             return b, draft(rec, b, hearing(rec, b), 'review', submitted_by=rec.me['id'], submitted_at=after(hours=-2))
-        t = P(p, setup, w=w, h=h); b, d = t.x; t.pg.evaluate("n => window.__nextup.APP.leaf('bill', n)", key(b)); t.pg.wait_for_timeout(600)
-        t.press('#leaf [data-do=approveown]', 1500); s = t.text('#leaf')
+        t = P(p, setup, w=w, h=h); b, d = t.x; bill_page(t, key(b), 700)
+        t.press('#v-bill [data-do=approveown]', 1500); s = t.text('#leaf')
         if mode == 'ok':
             ok(not t.moves() and 'one in four high school students' in s, f'own {name}: nothing is approved before the words were shown', [t.moves(), s[:300]]); t.shot(f'own-{name}')
-            t.pg.evaluate("n => window.__nextup.APP.leaf('bill', n)", key(b)); t.pg.wait_for_timeout(600); t.press('#leaf [data-do=approveown]', 1500)
+            t.pg.evaluate('window.__nextup.APP.close(true)'); bill_page(t, key(b), 700); t.press('#v-bill [data-do=approveown]', 1500)
             ok(t.moves() == ['approve'], f'own {name}: then it is approved', [t.moves(), t.said_all()[:200]])
         else:
-            if not t.moves(): t.pg.evaluate("n => window.__nextup.APP.leaf('bill', n)", key(b)); t.pg.wait_for_timeout(600); t.press('#leaf [data-do=approveown]', 1500)
+            if not t.moves(): bill_page(t, key(b), 700); t.press('#v-bill [data-do=approveown]', 1500)
             ok(t.moves() == ['approve'], f'own {name}: the words cannot be read, so it is approved as before', [t.moves(), t.said_all()[:200]])
         t.done(f'own {name}', allow=('Failed to load resource',) if mode == 'down' else ())
 
@@ -298,7 +298,6 @@ def just_now(d, i, step, body, s=2):
     """a copy taken a moment after what the test has just pressed: by the clock, not from when the run began"""
     return {**a_copy(d, i, step, body), 'taken_at': L.ISO(L.datetime.datetime.now(L.datetime.timezone.utc) + L.datetime.timedelta(seconds=s))}
 def ticks(t, root='#v-next-up .open'): return t.pg.locator(f'{root} .paper > .band').first.locator('svg').count()
-def panel(t, n, wait=2000): t.pg.evaluate("n => window.__nextup.APP.leaf('bill', n)", n); t.pg.wait_for_timeout(wait); return t.text('#leaf')
 def bill_page(t, n, wait=2200): t.pg.evaluate("n => { location.hash = '#bill/' + n.replace(' ', '') + '/testimony' }", n); t.pg.wait_for_timeout(wait); return t.text('#v-bill .bp-test')
 def later_on(t, ms): t.pg.evaluate("ms => { const n = Date.now.bind(Date); Date.now = () => n() + ms; }", ms)
 
@@ -314,16 +313,16 @@ def did_it_go_in(p):
 
 @test
 def every_way_into_a_bill(p):
-    """the panel, a message and the bill's page look for themselves, and look again later; none counts as having read the words"""
+    """the bill's page, its testimony and a message look for themselves, and look again later; none counts as having read the words"""
     for name, w, h, at in (('laptop', 1440, 900, '#bills'), ('phone', 390, 844, '#week')):
-        t = P(p, approved_job('\n'.join(NINE)), w=w, h=h, at=at); s = panel(t, key(t.x[0])); t.shot(f'10-panel-{name}'); ok('Changed since Kris approved it' in s, f'panel {name}: says it changed', s[:300]); m = t.text('#leaf .p-move'); ok('Changed since Kris approved it.' in m, f'panel {name}: and above File at the Capitol', m); ok(len(SEND['calls']) == 1, f'panel {name}: asked once', SEND['calls']); ok(not (t.rec.me.get('prefs') or {}).get('letters_read'), f'panel {name}: it does not count as having read them'); t.done(f'panel {name}')
-    t = P(p, approved_job('\n'.join(NEW)), at='#bills'); s = panel(t, key(t.x[0])); ok('Kris approved it' in s and 'hanged since' not in s, 'panel, the same words: as before', s[:300]); t.done('panel, same')
+        t = P(p, approved_job('\n'.join(NINE)), w=w, h=h, at=at); s = bill_page(t, key(t.x[0])); t.shot(f'10-panel-{name}'); ok('Changed since Kris approved it' in s, f'panel {name}: says it changed', s[:300]); t.pg.evaluate("n => window.__nextup.APP.open('bill', n)", key(t.x[0])); t.pg.wait_for_timeout(700); m = t.text('#v-bill .bp-move'); ok('Changed since Kris approved it.' in m, f'panel {name}: and above File at the Capitol', m); ok(len(SEND['calls']) == 1, f'panel {name}: asked once', SEND['calls']); ok(not (t.rec.me.get('prefs') or {}).get('letters_read'), f'panel {name}: it does not count as having read them'); t.done(f'panel {name}')
+    t = P(p, approved_job('\n'.join(NEW)), at='#bills'); s = bill_page(t, key(t.x[0])); ok('Kris approved it' in s and 'hanged since' not in s, 'panel, the same words: as before', s[:300]); t.done('panel, same')
     def told(rec):
         b, d = approved_job('\n'.join(NINE))(rec); rec.data['bill_messages'] = [{'id': 'm1', 'bill_id': b['id'], 'advocate_id': by(rec, 'KV')['id'], 'body': '@Nate can you write the testimony?', 'mentions': [rec.me['id']], 'created_at': after(hours=-6), 'deleted_at': None, 'edited_at': None}]; return b, d
-    t = P(p, told); t.pg.evaluate("n => window.__nextup.APP.leaf('told', n)", key(t.x[0])); t.pg.wait_for_timeout(1500); s = t.text('#leaf'); t.shot('10-told'); ok('Kris approved it. It has changed since' in s, 'a message: what happened since says it changed', s[:300]); t.done('told')
+    t = P(p, told); t.pg.evaluate("n => window.__nextup.APP.verbs.word('')", key(t.x[0])); t.pg.wait_for_timeout(1500); s = t.text('#leaf'); t.shot('10-told'); ok('Kris approved it. It has changed since' in s, 'a message: what happened since says it changed', s[:300]); t.done('told')
     def told_twice(rec):
         b, d = second_job(copy=NEW, doc=NEW, taken=-9, status='approved', two=True)(rec); rec.data['bill_messages'] = [{'id': 'm1', 'bill_id': b['id'], 'advocate_id': by(rec, 'KV')['id'], 'body': '@Nate can you write the testimony?', 'mentions': [rec.me['id']], 'created_at': after(hours=-6), 'deleted_at': None, 'edited_at': None}]; return b, d
-    t = P(p, told_twice); t.pg.evaluate("n => window.__nextup.APP.leaf('told', n)", key(t.x[0])); t.pg.wait_for_timeout(1500); s = t.text('#leaf'); ok('Lauren approved it' in s and 'Kris' not in s.split('Since then')[1][:80], 'a message, approved twice: the last one is named, as on the card', s[:300]); t.done('told, twice')
+    t = P(p, told_twice); t.pg.evaluate("n => window.__nextup.APP.verbs.word('')", key(t.x[0])); t.pg.wait_for_timeout(1500); s = t.text('#leaf'); ok('Lauren approved it' in s and 'Kris' not in s.split('Since then')[1][:80], 'a message, approved twice: the last one is named, as on the card', s[:300]); t.done('told, twice')
     for first in ('#next-up', '#bills'):
         t = P(p, approved_job('\n'.join(NINE), NINE), at=first); n = key(t.x[0]); s = bill_page(t, n); ok('Kris approved it' in s and 'hanged since' not in s, f'later, from {first}: the same words at first', s[:200]); a = len(SEND['calls']); change_words()
         t.pg.evaluate("location.hash = '#bills'"); t.pg.wait_for_timeout(500); later_on(t, 4 * 60e3); s = bill_page(t, n); ok('Changed since Kris approved it' in s and len(SEND['calls']) == a + 1, f"later, from {first}: the bill's page looks again after a few minutes, once", [len(SEND['calls']) - a, s[:200]]); t.done(f'later {first}')
@@ -399,7 +398,7 @@ def filed_and_which_copy(p):
     def setup(rec):
         quiet(rec); reads(rec, 'ok', NEW); b = fresh(rec); lead(rec, b, rec.me['id']); d = draft(rec, b, hearing(rec, b, days=-10), 'filed', submitted_by=rec.me['id'], submitted_at=after(days=-12), approved_by=by(rec, 'KR')['id'], approved_at=after(days=-11), filed_by=rec.me['id'], filed_at=after(days=-11))
         rec.data['letter_versions'] = [a_copy(d, 1, 'approve', NINE, days=-13), a_copy(d, 2, 'file', NINE, days=-13), a_copy(d, 3, 'approve', [HID], days=-11), a_copy(d, 4, 'file', [HID], days=-11)]; return b, d
-    def open_it(t): s = panel(t, key(t.x[0]), 700); t.press('#leaf [data-do=leaf][data-a=past]', 1500); return t.text('#leaf')
+    def open_it(t): t.pg.evaluate('window.__nextup.APP.close(true)'); bill_page(t, key(t.x[0]), 900); t.press('#v-bill .bp-test [data-do=leaf][data-a=past]', 1500); return t.text('#leaf')
     t = P(p, setup); s = open_it(t); ok(NINE[1][:40] not in s and 'as they were approved' not in s, 'filed, only older words kept: they are not shown as the approved ones', s[:300]); t.done('filed, older')
     t = P(p, approved_job('\n'.join(NINE))); b, d = t.x; t.press('#v-next-up .open [data-do=finish]', 1500); s = open_it(t); ok(t.moves() == ['file'] and NEW[6] not in s, 'filed just now: its copy is not there yet', s[:200])
     t.rec.data['letter_versions'].append(just_now(d, 9, 'file', NEW)); t.pg.evaluate('window.__nextup.APP.close(true)'); later_on(t, 40e3); s = open_it(t); t.pg.wait_for_timeout(600); s = t.text('#leaf'); t.shot('10-filed-late-copy'); ok(NEW[6] in s, 'filed just now: the words it went in with, once they are there', s[:300]); t.done('filed, a little later')
@@ -446,12 +445,12 @@ def the_small_words(p):
         t = P(p, reading(NINE, mode='down'), w=w, h=h); t.approve(); ok(t.moves() == ['approve'] and 'late changes were not checked' in t.said(), f'words {name}: the same when the Doc had just failed', t.said()); t.done(f'unread {name}', allow=('Failed to load', 'ERR_FAILED'))
         def own(rec):
             quiet(rec); reads(rec, 'ok', NINE); b = fresh(rec); lead(rec, b, rec.me['id']); return b, draft(rec, b, hearing(rec, b), 'review', submitted_by=rec.me['id'], submitted_at=after(hours=-2))
-        t = P(p, own, w=w, h=h); b, d = t.x; t.pg.evaluate("n => window.__nextup.APP.leaf('bill', n)", key(b)); t.pg.wait_for_timeout(600); t.press('#leaf [data-do=approveown]', 1500); t.shot(f'6-own-{name}')
+        t = P(p, own, w=w, h=h); b, d = t.x; bill_page(t, key(b), 700); t.press('#v-bill [data-do=approveown]', 1500); t.shot(f'6-own-{name}')
         ok('Read it once more, then approve it yourself.' in t.text('#leaf') and not t.moves(), f'own {name}: says what to do now', t.text('#leaf')[:300]); t.done(f'own line {name}')
         def filed(rec):
             quiet(rec); reads(rec, 'ok', NINE); b = fresh(rec); lead(rec, b, rec.me['id']); h = hearing(rec, b, days=-10); d = draft(rec, b, h, 'filed', submitted_by=rec.me['id'], submitted_at=after(days=-12), approved_by=by(rec, 'KR')['id'], approved_at=after(days=-11), filed_by=rec.me['id'], filed_at=after(days=-11))
             rec.data['letter_versions'] = [{'id': 5, 'draft_id': d['id'], 'step': 'file', 'body': '\n'.join(NINE[:3] + ['[not shown: open the Doc]'] + NINE[4:])}]; return b, d
-        t = P(p, filed, w=w, h=h); b, d = t.x; t.pg.evaluate("n => window.__nextup.APP.leaf('bill', n)", key(b)); t.pg.wait_for_timeout(700); t.press('#leaf [data-do=leaf][data-a=past]', 1500); s = t.text('#leaf'); t.shot(f'6-filed-hidden-{name}')
+        t = P(p, filed, w=w, h=h); b, d = t.x; bill_page(t, key(b), 700); t.press('#v-bill .bp-test [data-do=leaf][data-a=past]', 1500); s = t.text('#leaf'); t.shot(f'6-filed-hidden-{name}')
         ok('two inspectors' not in s or 'counties' in s, f'filed {name}: the words stand', s[:200]); ok('Copy the words' not in s and t.pg.locator(f'#leaf a[href="{d["doc_url"]}"]').count() >= 1, f'filed {name}: a Doc not all shown is not offered to copy, and its link is', s[:300]); t.done(f'filed hidden {name}')
 
 if __name__ == '__main__':

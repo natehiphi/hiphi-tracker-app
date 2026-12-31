@@ -37,7 +37,7 @@ const names = fit(['t5b', 't5', 't4'], 3);
 
 // ---------- words for deadlines and moves ----------
 // Somebody else's job is told, never ordered, and never said to be under way: the tracker knows who has it, not what they are doing.
-const HAS = { file: 'has it to file', late: 'has it to file', fix: 'has the testimony to fix', write: 'has the testimony to write', approve: 'has it to approve', second: 'has it for the second approval', position: 'has our side to choose', assign: 'has a lead to choose', check: 'has to say if it was filed', no: 'has to tell the team a chair said no' };
+const HAS = { file: 'has it to file', late: 'has it to file', fix: 'has the testimony to fix', write: 'has the testimony to write', approve: 'has it to approve', second: 'has it for the second approval', position: 'has our position to choose', assign: 'has a lead to choose', check: 'has to say if it was filed', no: 'has to tell the team a chair said no' };
 // A job for several leads that nobody has begun: "Ivy or Noa will write it".
 const WILL = { fix: 'will fix the testimony', approve: 'will approve it', second: 'will give the second approval', file: 'will file it', late: 'will file it', check: 'will say if it was filed', write: 'will write it', ask: 'will ask for a hearing', vote: 'will ask for a vote', position: 'will choose our position', assign: 'will choose who leads it', no: 'will tell the team a chair said no' }, isDoing = j => { if (AWAY.approveSay(j)) return / or /.test(M.holder(j)) ? `would approve it, but ${M.others(j).length > 2 ? 'all' : 'both'} are away` : 'would approve it, but is away'; if (j.kind === 'second' && M.secondAway(j).length) return / or /.test(M.holder(j)) ? 'would give the second approval, but both are away' : 'would take a second look, but is away'; const t = / or /.test(M.holder(j)) || M.asking(j) ? WILL[j.kind] : HAS[j.kind]; return j.kind === 'write' && j.d ? t.replace('write it', 'finish the testimony').replace('to write', 'to finish') : t; };
 const dueBy = j => j.kind === 'no' ? `it stops ${M.date(j.cap)}` : j.kind === 'check' ? `heard ${M.when(j.start)}` : `${j.late ? 'late, accepted until' : M.due(j).whose === 'team' ? (/approve|second/.test(j.kind) ? 'approve by' : /position|assign/.test(j.kind) ? 'choose by' : 'send it by') : 'due'} ${M.when(M.due(j).t)}`, does2 = j => M.has(j) ? `<b>You</b>: ${low(todo(j))}` : `<b>${esc(M.holder(j))}</b> ${isDoing(j)}, ${dueBy(j)}`;
@@ -102,7 +102,7 @@ const promised = n => {
 };
 // Filed, with its hearing still to come: who and when, and the way back for a mark that was wrong.
 const filed = (n, only) => { const b = M.bill(n); return M.filedAhead(b).filter(p => !only || p === only).map(p => { const by = `${p.filer === M.me() ? 'you' : esc(p.filer)}, ${nb(esc(M.when(p.t)))}`, no = M.canUnfile(b, p) ? `<button type="button" class="p-quiet" ${does('unfile', p.draft.id)}>Mark as not filed</button>` : '';
-  return only ? `<span class="p-promise p-filed"><span>Filed by ${by}</span>${no}</span>` : `<div class="p-promise p-filed"><p>Testimony filed by ${by}</p>${no}</div>`; }).join(''); };
+  return only ? `<span class="p-promise p-filed"><span>Filed by ${by}</span>${no}</span>` : `<div class="p-promise p-filed"><p>Testimony filed by ${by}</p><div class="billpage-also"><button type="button" class="p-quiet" ${does('leaf', 'past', letterKey(n, p))}>Read it</button>${no}</div></div>`; }).join(''); };
 // Sent, and not read yet: the writer can still have it back.
 const sentIt = j => M.canRecall(j) ? `<div class="p-promise p-filed"><p>You sent it${Number.isFinite(M.toT(j.d.submitted_at)) ? ` ${nb(esc(M.when(M.toT(j.d.submitted_at))))}` : ''}</p>${j.d.status === 'second_review' ? '<p>If you take it back, it has to be approved again</p>' : ''}<button type="button" class="p-quiet" ${does('recall', j.id)}>Take it back to change it</button>${M.canSelf(j) ? ` <button type="button" class="p-quiet" ${does('approveown', j.id)}>Approve it yourself</button>` : ''}</div>${backTo(j)}` : '';
 // Your letter with somebody else comes back to be filed: when, and by whom, so that a day away can be planned.
@@ -178,7 +178,7 @@ const sinceThen = (n, t) => { const b = M.bill(n); if (!t || !b) return ''; cons
    wroteSince(n, t, /wrote it|sent it again/.test(said)); };      // said once here too (R-440)
 K.sinceThen = sinceThen; K.unsentOn = unsentOn;
 // Pieces the pages of a bill, a person and an issue share with the leaf.
-Object.assign(K, { sayIt, choices, pastOf, letterKey, does2, isDoing, copy, contact, pic, page, fit, fold, heardDay, few, times, askedFor, promised, filed, sentIt, livesOn, ONLY, readUrl: F.readUrl });
+Object.assign(K, { sayIt, talkBtn, choices, pastOf, letterKey, does2, isDoing, copy, contact, pic, page, fit, fold, heardDay, few, times, askedFor, promised, filed, sentIt, livesOn, ONLY, readUrl: F.readUrl });
 
 // ---------- the team ----------
 const led = p => M.working().filter(b => M.isLead(b, p));
