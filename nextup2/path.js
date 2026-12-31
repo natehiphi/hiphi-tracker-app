@@ -75,7 +75,8 @@ export function mustSay(b, s = pathOf(b).find(x => x.state === 'now')) {
 /** the six stops for the bill's own page: a mark and a name each, and one more line only where it is now. A stop that is behind it opens what was decided there (facts.js) */
 export function pathFull(n) {
   const b = soon.path && M.bill(n), stops = b && pathOf(b); if (!stops || !stops.length) return ''; const since = idleSince(b), at = s => s.state === 'now' || s.state === 'stopped';
-  const say = s => s.state === 'now' ? mustSay(b, s) : s.state === 'stopped' ? 'Stopped here' : '', name = s => `${esc(s.name)}<span class="sr">, ${s.state === 'now' && since ? 'where it stood' : SR[s.state]}</span>`;
+  const say = s => s.state === 'now' ? M.stillSays(b) ? '' : mustSay(b, s) :      // not moved: the sentence over it says so
+     s.state === 'stopped' ? 'Stopped here' : '', name = s => `${esc(s.name)}<span class="sr">, ${s.state === 'now' && since ? 'where it stood' : SR[s.state]}</span>`;
   const open = s => /^(done|now|stopped)$/.test(s.state) && s.chamber;
   return `<ol class="pa-full${since ? ' idle' : ''}" aria-label="Where it is in the session">${stops.map(s => `<li class="${s.state}"${at(s) ? ' aria-current="step"' : ''}><i aria-hidden="true"></i>${open(s) ? `<button type="button" class="pa-name" ${K.does('leaf', 'way', `${n}|${s.key}`)}>${name(s)}</button>` : `<p class="pa-name">${name(s)}</p>`}${say(s) ? `<p class="pa-say">${nb(esc(say(s)))}</p>` : ''}</li>`).join('')}</ol>`;
 }

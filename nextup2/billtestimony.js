@@ -12,11 +12,11 @@ import { PAGE as P } from './page.js';
 import { can } from './can.js';
 
 const { esc, does, line, nb } = K, big = s => s.charAt(0).toUpperCase() + s.slice(1), cm = c => M.committee(c), who = p => p === M.me() ? 'You' : p;
-const names = codes => { const l = codes.map(c => cm(c)); return `${l[0].chamber} ${l.map(c => c.name).join(' and ')}`.trim(); };
+const names = codes => M.stopName(codes);
 // The testimony that is on its way: written, waiting for a yes, or to be filed.
 const nowOf = n => { const j = M.job(n); return j && !M.asking(j) && j.kind !== 'position' && j.d ? j : null; };
 const wants = b => b.position != null && b.position !== 'm' && b.stage !== 'stopped' && b.stage !== 'law';
-const bandOf = j => K.band(j).text.replace(/\.$/, '').replace(new RegExp(`^${M.me()}\\b`), 'You');
+const bandOf = j => K.band(j).text.replace('One more look', 'It needs a second approval').replace(/\.$/, '').replace(new RegExp(`^${M.me()}\\b`), 'You');
 
 // ---------- before: ours on this bill, and on the same one in the other chamber ----------
 // Of this bill what is filed counts, once its hearing is over; of the other one everything that was worked on, because a colleague's draft there is what to read first. Older hearings arrive a moment later.
@@ -38,7 +38,7 @@ function before(n) {
     const from = !x.p || !start ? '' : can.words && M.DEMO ? `<button type="button" class="p-quiet" ${does('billtestimony-from', x.key, n)}>Start from this</button>` : K.web(x.p.doc) ? `<a class="p-quiet" href="${esc(K.web(x.p.doc))}" target="_blank" rel="noopener">Open its Google Doc and copy what you need</a>` : '';
     return `<li>${open}${from || url ? `<div class="billpage-also">${from}${url ? `<a class="p-quiet" href="${esc(url)}" target="_blank" rel="noopener">Confirmation from the Capitol</a>` : ''}</div>` : ''}</li>`; };
   if (!l.length && !missed.length) return '';
-  return `<section><h3>Earlier testimony</h3><ul class="billpage-rows">${show.map(one).join('')}</ul>${show.length < l.length || all && l.length > 4 ? `<button type="button" class="billpage-more" aria-expanded="${all}" ${does('billpage-more', key)}>${all ? 'Show fewer' : `Show all ${l.length}`}${line('down', 24)}</button>` : ''}${missed.map(x => `<p class="u-note">No testimony went in for this hearing: ${esc(cm(x.code).full)}, ${esc(M.date(x.at))}.</p>`).join('')}</section>`;
+  return `<section><h3>Earlier testimony</h3><ul class="billpage-rows">${show.map(one).join('')}</ul>${show.length < l.length || all && l.length > 4 ? `<button type="button" class="billpage-more" aria-expanded="${all}" ${does('billpage-more', key)}>${all ? 'Show fewer' : `Show all ${l.length}`}${line('down', 24)}</button>` : ''}${missed.length ? `<p class="u-note">No testimony went in for ${missed.length > 1 ? 'these hearings' : 'this hearing'}: ${missed.map(x => `${esc(names([x.code]))}, ${nb(esc(M.date(x.at)))}`).join('; ')}.</p>` : ''}</section>`;
 }
 
 // ---------- none this time, or nobody has said ----------
