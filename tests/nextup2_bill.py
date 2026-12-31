@@ -38,7 +38,7 @@ class Practice:
 def as_drawn(p):
     """the sentence, the job, the six stops, the five lines with their answer, and never too much of it"""
     t = Practice(p, '#bill/HB1523'); s = t.text()
-    ok(t.text('#v-bill .ln-say') == 'Senate Transportation hears it tomorrow at 3:00 PM, room 229.', 'one sentence says where it stands', t.text('#v-bill .ln-say'))
+    ok(t.text('#v-bill .ln-say') == 'Senate Transportation hears it tomorrow at 3:00 PM, room 229. Nobody is going yet. I’m going', 'one sentence says where it stands, and who goes', t.text('#v-bill .ln-say'))
     ok(t.text('.billpage-job').startswith('Approve Kevin’s testimony By 11:00 AM today') and 'Read the testimony' in t.text('.billpage-job'), 'the job, until when, and one button', t.text('.billpage-job')); ok(t.pg.locator('.billpage-job svg.pic, .billpage-job .pic').count() == 0, 'and no clock in it')
     ok(t.js(f"() => [...document.querySelectorAll('#v-bill .ln-facts button')].map(e => e.innerText.trim())") == ['We support it', 'Patti leads', 'Follow', 'More'], 'what can be changed is four buttons')
     ok(t.js("() => [...document.querySelectorAll('.ln-row b')].map(e => e.innerText.trim())") == ['Testimony', 'Talking points', 'Messages', 'Who decides next', 'History and facts'], 'five lines')
