@@ -78,8 +78,8 @@ function visit() {
 }
 
 // ---------- what happened ----------
-// rank: what matters most comes first. -2 a hearing of today or tomorrow called off or moved, -1 what takes your work away, 0 stopped, 1 called off or moved, 2 a chair said no, 3 passed, 4 newly posted or promised.
-const rankOf = e => /^(stopped|hold|veto)$/.test(e.kind) ? 0 : e.kind === 'answer' ? (e.head === 'Said no' ? 2 : 4) : 3;
+// rank: what matters most comes first. -2 a hearing of today or tomorrow called off or moved, -1 what takes your work away, 0 stopped, 1 called off or moved, 2 a chair said no, 3 passed, 4 newly posted or promised, 5 sent to other committees.
+const rankOf = e => /^(stopped|hold|veto)$/.test(e.kind) ? 0 : e.kind === 'answer' ? (e.head === 'Said no' ? 2 : 4) : e.kind === 'referred' ? 5 : 3;
 // The practice day's sample news (sample) is the same at every look. Otherwise: everything of the last seven days that has not been told, so a result that comes in
 // late, on a day already past, is still told once. The first look marks what was there before it as known, and tells none of that.
 function since() {

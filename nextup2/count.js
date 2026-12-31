@@ -74,7 +74,7 @@ export const moved = (since, l) => {
   // Further back than what came with the page: asked for, once, by its days (happened.js), and until it is there the state is 'wait'.
   const rows = here && (S.recentEvents || []).filter(e => { const d = M.dayOf(M.toT(e.occurred_at)); return d >= from && d < 1; });      // happened() takes the rows it is given as they are
   const got = happened(cares, from, 1, here ? { rows, failed: !!S.loadFailed?.includes('what changed lately') } : undefined);
-  return { list: got.list.map(e => ({ b: M.bill(e.bill), at: e.at, kind: e.kind, head: e.head, what: e.what })).sort((a, b) => b.at - a.at), from, state: got.state };
+  return { list: got.list.map(e => ({ b: M.bill(e.bill), at: Math.min(e.at, M.now()), kind: e.kind, head: e.head, what: e.what })).sort((a, b) => b.at - a.at), from, state: got.state };
 };
 /** the moment "since Friday" means: 3 PM on the working day before this one, when the Capitol's notices of that day are out. Everybody's number counts from it */
 export const lastDay = () => { let d = -1; while (d > -10 && offDay(ymd(d * 24 + 12))) d--; return d * 24 + 15; };

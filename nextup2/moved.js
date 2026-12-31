@@ -72,7 +72,7 @@ let last = ''; const open = APP.leaf; APP.leaf = (id, arg) => { if (id === 'move
 
 // Any day of the last sixty. A date typed by hand that is out of reach is brought back to the nearest one there is.
 U.panel('moved-day', () => ({ title: 'Since which day?', html: `<form class="u-form" data-movedday><div class="u-field"><label class="u-label" for="moved-date">Day</label><input id="moved-date" type="date" required min="${ymd(-C.FAR * 24)}" max="${ymd(M.now())}" value="${aDay(APP.at.q.since) ? esc(APP.at.q.since) : ymd(C.lastDay())}"><p class="u-note">Up to ${C.FAR} days back.</p></div><button type="submit" class="btn main u-send"><span>Show what moved</span>${line('next', 28)}</button></form>` }));
-document.addEventListener('submit', ev => { if (!ev.target.matches?.('[data-movedday]')) return; ev.preventDefault(); const v = ev.target.querySelector('input').value; if (!aDay(v)) return; APP.close(); APP.set({ q: { ...APP.at.q, since: v } }); });
+document.addEventListener('submit', ev => { if (!ev.target.matches?.('[data-movedday]')) return; ev.preventDefault(); const v = ev.target.querySelector('input').value; if (aDay(v)) APP.to(`#${APP.at.v}?since=${v}`); });
 
 // Which bills got past each deadline that has gone, and which it stopped: what the old page of deadlines showed (R-451).
 U.panel('moved-past', who => {

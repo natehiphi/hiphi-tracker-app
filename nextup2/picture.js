@@ -65,9 +65,9 @@ const minePart = () => { const n = C.withYou().length, d = C.today(M.me()).lengt
 
 // ---------- how old the Capitol's data is ----------
 // Everybody reads these numbers, so when the tracker has not read the Capitol for half a day the page says so above them (home-46). Practice stands still, so there it says nothing.
-export const dataHours = () => { if (DEMO) return 0; const r = (S.syncRuns || []).find(x => x.ok && x.finished_at); return r ? M.now() - M.toT(r.finished_at) : null; };
+export const dataHours = () => { const l = DEMO ? [] : S.syncRuns || []; if (!l.length) return 0; const r = l.find(x => x.ok && x.finished_at); return r ? M.now() - M.toT(r.finished_at) : null; };      // null: runs, and none that worked
 const OLD = 12, BROKEN = 36;
-const stale = () => { const h = dataHours(); return h == null ? 'It is not known when the tracker last read the Capitol’s data, so this may be old.' : h > OLD ? `The Capitol’s data is from ${M.when(M.now() - h)}. What has happened since is not in here.` : ''; };
+const stale = () => { const h = dataHours(); return h == null ? 'The tracker has not read the Capitol’s data for a while, so this may be old.' : h > OLD ? `The Capitol’s data is from ${M.when(M.now() - h)}. What has happened since is not in here.` : ''; };
 APP.extra.push(() => { const h = dataHours(); return M.admin() && !DEMO && C.season().key !== 'between' && (h == null || h > BROKEN) ? [{ id: 'picture-data', title: 'The tracker has stopped reading the Capitol', say: h == null ? 'No reading has worked lately.' : `The last one that worked was ${M.when(M.now() - h)}. Until it reads again, hearings and moves are missing for everybody.`, until: M.now(), label: 'See the settings', press: ['page', 'setup'] }] : []; });
 
 // ---------- the words of the season ----------
