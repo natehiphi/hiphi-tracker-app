@@ -247,7 +247,7 @@ function facts(i) {
     !own && M.admin() ? small('Take it', ['issue-take', x]) : '',
     W.runs(r) ? U.menu(`issue-pos:${x}`, W.posSays(r), () => W.POS.map(p => ({ say: p[1], now: (r.stance || '') === p[0] ? 'Now' : '', press: ['issue-position', x, p[0]], away: !p[0] }))) : `<span class="is-fact">${esc(W.posSays(r))}</span>`,
     !W.owns(r) && !W.helps(r) ? small(W.follows(r) ? `${line('tick', 20, 3.4)}Following` : 'Follow', ['issue-follow', x], `aria-pressed="${W.follows(r)}"`) : '',
-    U.menu(`issue-more:${x}`, 'More', () => [{ say: 'Change the words', press: ['leaf', 'issue-words', x] }, ...(W.between() ? [] : [{ say: `Get it ready for ${M.state().year + 1}`, press: ['leaf', 'issue-prep', x], admin: true }]), { say: 'Copy the link', press: ['copy', APP.link()] }])].filter(Boolean);
+    U.menu(`issue-more:${x}`, 'More', () => [{ say: 'Change the words', press: ['leaf', 'issue-words', x] }, ...(W.between() ? [] : [{ say: `Get it ready for ${W.next()}`, press: ['leaf', 'issue-prep', x], admin: true }]), { say: 'Copy the link', press: ['copy', APP.link()] }])].filter(Boolean);
 }
 function draw(el, at) {
   W.restore(); const i = M.issue(at.a), one = i.live.length === 1, between = W.between(), x = between ? null : first(i), c = between ? '' : ahead(i, x), wait = W.waiting(i.row), w = LIST.where('bills/issues', i.slug), go = (by, say) => { const k = LIST.step('bills/issues', i.slug, by); return k ? `<a class="is-step" href="#issue/${esc(k)}" ${does('to', `#issue/${k}`)}>${say}</a>` : ''; };
