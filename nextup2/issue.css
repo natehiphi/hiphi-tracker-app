@@ -59,7 +59,7 @@
 @media (max-width:999px){#v-issue{
 .is-job{padding:var(--s4)}
 .is-more,.is-copy{min-height:44px}.is-way{display:none}
-.ln-say .p-go,.is-job .p-go{display:inline;padding-block:12px;margin-block:-12px}
+.ln-say .p-go,.is-job .p-go{display:inline;padding-block:10px;margin-block:-10px}
 .is-take{display:inline-flex;align-items:center;min-height:44px}
 .ln-facts .btn,.ln-in .btn.small{min-height:44px}
 .is-pt{grid-template-columns:28px minmax(0,1fr)}.is-pt>p{grid-column:2}
