@@ -537,10 +537,16 @@ class Real(P.Live):
     def __init__(self, p, db, *a, **k): super().__init__(p, db, *a, **k); db.ahead = self.pg.evaluate('Date.now()') / 1000 - time.time()
     def lines(self): return [' '.join(x.split()) for x in self.pg.locator('#v-plan .pld-lines button').all_inner_texts()]
     def add(self, idea, on, f='', t='', place='', wait=500):
-        r = next(r for r in self.db.rows if r['idea_id'] == idea and r['month'] == on[:7] + '-01'); self.press(ADD(r['id']), 200); self.fill(on, f, t, place); self.press('#v-plan [data-do=plandatesave]', wait)
+        r = next(r for r in self.db.rows if r['idea_id'] == idea and r['month'] == on[:7] + '-01'); self.opens(ADD(r['id'])); self.fill(on, f, t, place); self.press('#v-plan [data-do=plandatesave]', wait)
     def fill(self, *v): [self.pg.fill(f'#pld-{k}', x) for k, x in zip(('on', 'from', 'to', 'place'), v)]
     def vals(self): return [self.pg.input_value(f'#pld-{k}') for k in ('on', 'from', 'to', 'place')] if self.pg.locator('#pld-on').count() else None
-    def first(self): self.press('#v-plan .pld-lines button', 200)
+    def opens(self, s):
+        """a press that opens a date's form. On GitHub one such press opened none (31 December, never seen here; most likely the page was drawn anew just under the pointer): whoever sees no form presses once more, and so does this, and says so. Never while one stands open: that would close it"""
+        self.press(s, 200)
+        if self.pg.locator('#pld-on').count(): return
+        try: self.pg.wait_for_selector('#pld-on', timeout=2000)
+        except Exception: print('    the form did not open, pressed again:', s); self.press(s, 200)
+    def first(self): self.opens('#v-plan .pld-lines button')
     def form(self): return self.pg.locator('#v-plan .pld-form').count()
     def save(self, wait=500): self.press('#v-plan [data-do=plandatesave]', wait)
 TYPED = ['2026-04-11', '09:00', '12:00', 'A made-up library']; TOLD = 'Sat, April 11, 9 AM to noon, A made-up library'
@@ -567,7 +573,7 @@ def live_trouble(p):
     db.odd = ['lost']; t.add('G1', *TYPED, wait=300); t.until(lambda: not late()); ok(len(db.live()) == 1 and t.lines() == [TOLD] and not late(), 'live trouble: saved, and the answer lost: it is there once', [t.lines(), len(db.live())])
     db.odd = ['away', 'away']; t.add('G3', '2026-04-18', '13:00', '', 'Another made-up hall', wait=300); t.until(lambda: not db.odd); t.pg.wait_for_timeout(800); ok(len(db.live()) == 1 and len(t.lines()) == 2 and late() == 1 and t.bad() and 'not saved yet' in t.pg.locator('#v-plan .pld-lines button', has_text='Another').get_attribute('aria-label'), 'live trouble: never arrived, twice: it stays in the plan, and says that it is not saved yet', [t.lines(), late(), t.bad()])
     t.again(); t.until(lambda: len(db.live()) == 2 and not late()); ok(len(on('2026-04-18')) == 1 and len(t.lines()) == 2 and not late(), 'live trouble: after a reload it is sent again, and saved once', [t.lines(), late()])
-    db.odd, db.blind = ['lost', 'lost'], True; t.add('G1', '2026-04-25', '', '', 'A third place', wait=300); t.until(lambda: not db.odd or late()); db.odd = []; t.press('#v-plan .pld-lines button:has-text("third")', 200); t.fill('2026-04-25', '', '', 'A third place to go'); db.blind = False; t.save(900); t.until(lambda: not late()); ok([d['place'] for d in on('2026-04-25')] == ['A third place to go'] and len(t.lines()) == 3, 'live trouble: saved with its answer lost, and then changed: one date, with the newer words', [t.lines(), db.live()])
+    db.odd, db.blind = ['lost', 'lost'], True; t.add('G1', '2026-04-25', '', '', 'A third place', wait=300); t.until(lambda: not db.odd or late()); db.odd = []; t.opens('#v-plan .pld-lines button:has-text("third")'); t.fill('2026-04-25', '', '', 'A third place to go'); db.blind = False; t.save(900); t.until(lambda: not late()); ok([d['place'] for d in on('2026-04-25')] == ['A third place to go'] and len(t.lines()) == 3, 'live trouble: saved with its answer lost, and then changed: one date, with the newer words', [t.lines(), db.live()])
     # two quick changes, the first one lost: what is there in the end is the second
     db.odd = ['away']; t.first(); t.fill('2026-04-12', '10:00', '', 'Moved'); t.save(0); t.first(); t.fill('2026-04-13', '11:00', '', 'Moved twice'); t.save(900); t.until(lambda: not late()); ok('Mon, April 13, 11 AM, Moved twice' in t.lines() and len(on('2026-04-13')) == 1 and len(db.live()) == 3 and not late(), 'live trouble: two quick changes, the first one lost: the second stands, here and there', [t.lines(), db.live()])
     db.odd = ['away', 'away']; n = len(t.lines()); t.first(); t.press('#v-plan [data-do=plandateremove]', 300); t.until(lambda: not db.odd); ok(len(t.lines()) == n - 1 and len(db.live()) == n, 'live trouble: a removal that never arrived: it is out of the plan here', t.lines()); t.again(); t.until(lambda: len(db.live()) == n - 1); ok(len(db.live()) == n - 1 and len(t.lines()) == n - 1, 'live trouble: and once it can be sent, there too', [t.lines(), len(db.live())])
