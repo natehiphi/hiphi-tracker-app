@@ -179,6 +179,8 @@ const newDay = () => { const l = days(); if (l.some(([y]) => y === form.until)) 
 const redraw = id => { APP.redraw(); requestAnimationFrame(() => id && document.getElementById(id)?.focus({ preventScroll: true })); };
 document.addEventListener('change', ev => { const k = ev.target?.dataset?.away; if (!k || !form) return; form[k] = ev.target.value; redraw(ev.target.id); });
 APP.verbs['away-open'] = p => { form = { p, until: days()[0][0], to: obvious(p), shown: '' }; redraw('away-until'); };
+// From Find: the form under your name, open. When you are away already, what stands there says until when.
+APP.verbs['away-me'] = () => { APP.leaf('me'); if (!AW.awayOf(S.me.id)) APP.verbs['away-open'](S.me.id); };
 // On Next Up the margin has no room for the form, so it opens under your name; on a teammate's page it stands where the button was.
 APP.verbs['away-change'] = p => { const r = AW.awayOf(p); if (!r) return; form = { p, until: r.until, to: r.to, shown: r.id }; if (!APP.leafOpen && !APP.phone.matches && APP.view === 'next-up') APP.leaf('me'); redraw('away-until'); };
 APP.verbs['away-cancel'] = () => { form = null; redraw(); };

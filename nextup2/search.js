@@ -48,7 +48,7 @@ const TRY = 'Type a bill, a name, a word like lunch or housing, a question like 
 
 // ---------- the answers, by what they are ----------
 // key: the group's own name in the row of words on top, where it can be asked for alone; without one it only stands under All. few: how many of it stand under All.
-const GROUPS = [['', 'Answer', ['ask'], 4], ['', 'Do', ['do', 'act'], 4], ['', 'With you', ['job'], 3], ['', 'Hearings', ['hearing'], 8], ['bills', 'Bills', ['bill'], 3], ['new', 'Not on our list', ['untracked'], 2], ['people', 'People', ['legislator', 'person', 'supporter', 'note'], 3],
+const GROUPS = [['', 'Answer', ['ask'], 4], ['', 'Do', ['do', 'act'], 4], ['', 'With you', ['job'], 3], ['', 'Hearings', ['hearing'], 8], ['bills', 'Bills', ['bill'], 3], ['new', 'Not on our list', ['untracked'], 2], ['people', 'People', ['legislator', 'person', 'coalition', 'supporter', 'note'], 3],
   ['committees', 'Committees', ['committee'], 2], ['issues', 'Issues', ['issue', 'subject'], 2], ['testimony', 'Testimony', ['letter'], 2], ['messages', 'Messages', ['message'], 2], ['', 'Pages', ['place'], 3], ['', 'Help', ['how', 'word'], 2]];
 const groupOf = r => GROUPS.findIndex(g => g[2].includes(r.type)), LAST = /^(Do|Pages|Help)$/;
 /** the answers in their groups. The group of the first answer stands first; what one can do, pages and help come last unless that is what was asked for */
@@ -158,6 +158,7 @@ function pick(i) {
     case 'word': return leaf('word', r.id);
     case 'place': return r.id === 'nolead' ? APP.verbs.to('#bills?who=all&lead=nobody') : LEAF[r.id] || APP.under.some(x => x.id === r.id) ? leaf(LEAF[r.id] || r.id) : APP.go(r.id);
     case 'person': return APP.open('teammate', r.id);
+    case 'coalition': return APP.to(`#coalition/${encodeURIComponent(r.id)}`);
     case 'untracked': return APP.open('bill', r.id);
     default: return APP.open(r.type, r.id);      // bill, issue, legislator, committee, hearing, supporter: each has its page, and Back comes back here
   }

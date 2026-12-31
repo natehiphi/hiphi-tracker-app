@@ -62,6 +62,7 @@ import { practicePositions } from './positions.js';
 import './setup.js';
 import './setup_session.js';
 import './setup_team.js';
+import './setup_leave.js';
 import './setup_yes.js';
 import './setup_records.js';
 import './setup_connect.js';
@@ -69,7 +70,6 @@ import './setup_data.js';
 import './plan.js';
 import './theirs.js';
 import './starts.js';
-import './interim.js';
 import { mount } from './search.js';
 
 // The headings are fitted to their lines when they are drawn, so the letters' stylesheet (nextup2.html, data-letters) has to be in by then. It nearly always is; without an answer the page opens all the same.

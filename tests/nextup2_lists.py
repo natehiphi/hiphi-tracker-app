@@ -24,7 +24,9 @@ def until(t, js, arg=None):
     try: t.pg.wait_for_function(js, arg=arg, timeout=15000); return True
     except Exception: return False
 def said(t, words): return until(t, "w => (document.querySelector('#undo')?.textContent || '').includes(w)", words)
-def back(t, words): t.click('#undo [data-do=undo]'); return until(t, "w => !(document.querySelector('#undo')?.textContent || '').includes(w) || /taken back|undone|again/i.test(document.querySelector('#undo').textContent)", words)
+def back(t, words):
+    """Undo, until it is said; the page takes no press in the moment after it has changed"""
+    t.click('#undo [data-do=undo]'); r = until(t, "w => !(document.querySelector('#undo')?.textContent || '').includes(w) || /taken back|undone|again/i.test(document.querySelector('#undo').textContent)", words); t.wait(750); return r
 def leads(t, ks): return t.js(f"ks => ks.map(k => {M}.bill(k).leads)", ks)
 def places(t, ks): return t.js(f"ks => ks.map(k => {M}.bill(k).position)", ks)
 

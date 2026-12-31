@@ -239,17 +239,14 @@ function yoursLater() {
 const goes = h => M.goers(h).includes('You');      // not on the days you are away, as the hearing's own page says
 // Beside open work, today's hearing you said you would go to: one quiet line (R-440).
 const goesLine = () => { const l = M.hearings().filter(h => M.dayOf(h.at) === 0 && h.at + 1 > M.now() && goes(h)); return l.length ? `<button type="button" class="nx-goes" ${does('leaf', 'hearing', l[0].id)}>You are going: ${keep(M.time(l[0].at))}, ${esc(M.roomSay(l[0]))}${l.length > 1 ? `, and ${l.length - 1} more` : ''}</button>` : ''; };
-/** the hearings of mine that are to be asked for later: { t, at, title, say, press }, or null. Its press opens those bills, each with its last day to ask */
-export function asksLater() {
-  const asks = M.state().jobs.filter(j => !j.done && j.soon && M.asking(j) && M.has(j)).sort((a, b) => M.due(a).t - M.due(b).t); if (!asks.length) return null; const t = M.due(asks[0]).t, same = asks.filter(j => M.dayOf(M.due(j).t) === M.dayOf(t)), n = same.length, one = asks.length === 1;
-  return { t, at: M.date(t), title: n > 1 ? `Ask for ${n} hearings` : M.titleOf(same[0]), say: asks.length > n ? `The first of your ${asks.length} bills that need one` : one ? `${M.bill(same[0].bill).name}, ${same[0].bill}` : 'Your bills that need one', press: one ? ['leaf', 'bill', same[0].bill] : ['leaf', 'asks', ''] };
-}
-U.panel('asks', () => { const l = M.state().jobs.filter(j => !j.done && M.asking(j) && M.has(j)).sort((a, b) => M.due(a).t - M.due(b).t); return { title: l.length === 1 ? '1 hearing to ask for' : `${l.length} hearings to ask for`, html: l.length ? `<ul class="u-rows">${l.map(j => `<li data-n="${esc(j.bill)}"><button type="button" ${does('page', 'bill', j.bill)}><b>${esc(M.bill(j.bill).name)}, <span class="nb">${esc(j.bill)}</span></b><span>Ask by ${keep(M.date(M.due(j).t))}</span>${line('next', 24)}</button></li>`).join('')}</ul>` : '<p>None is to be asked for now.</p>' }; });
+/** the chairs you will ask, with more than a week to go: soonest first */
+export const asksLater = () => M.state().jobs.filter(j => !j.done && j.soon && M.asking(j) && M.has(j)).sort((a, b) => M.due(a).t - M.due(b).t);
 // What comes next on a day with nothing due: the next hearing that is yours, and the first day something has to be asked for.
 function ahead() {
   const ours = M.hearings().filter(h => goes(h) || h.bills.some(M.mineToo)), h = ours.find(h => goes(h) && M.dayOf(h.at) === 0) || ours[0], out = [];
+  const asks = asksLater(), day = asks[0] && M.dayOf(M.due(asks[0]).t), same = asks.filter(j => M.dayOf(M.due(j).t) === day);
   if (h) { const l = h.bills.filter(M.mineToo), n = l.length; out.push({ t: goes(h) && M.dayOf(h.at) === 0 ? -2e9 : h.at, at: M.dayOf(h.at) > 1 ? M.date(h.at) : `${M.dayOf(h.at) ? 'Tomorrow ' : ''}${M.time(h.at)}`, title: `Hearing, ${M.roomSay(h)}`, say: `${n ? `${M.bill(l[0]).name}, ${l[0]}${n > 1 ? `, and ${n - 1} more` : ''}` : ''}${goes(h) ? `${n ? '. ' : ''}You are going` : ''}`, press: ['leaf', 'hearing', h.id] }); }
-  const a = asksLater(); if (a) out.push(a);
+  if (same.length) out.push({ t: M.due(same[0]).t, at: M.date(M.due(same[0]).t), title: same.length > 1 ? `Ask for ${same.length} hearings` : M.titleOf(same[0]), say: asks.length > same.length ? `The first of your ${asks.length} bills that need one` : same.length > 1 ? 'Your bills that need one' : `${M.bill(same[0].bill).name}, ${same[0].bill}`, press: asks.length > 1 ? ['leaf', 'asks'] : ['leaf', 'bill', same[0].bill] });
   extras().filter(x => x.aside).forEach(x => out.unshift({ t: -1e9, at: x.say, title: x.title, say: '', press: x.press }));
   return out.sort((a, b) => a.t - b.t).map(x => `<article class="nx-card"><p class="nx-at">${keep(x.at)}</p><h2><button type="button" class="cover" ${does(...x.press)}>${esc(x.title)}</button></h2>${x.say ? `<p class="nx-of">${esc(x.say)}</p>` : ''}</article>`);
 }

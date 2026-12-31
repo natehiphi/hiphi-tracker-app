@@ -18,7 +18,7 @@ const { esc, does, line } = K, ROWS = 8, STRIP = 100, few = (n, w = 'bill') => `
 
 // ---------- a number and the list behind it ----------
 // The list is a page of Bills wherever that page can show exactly these bills. Where it has no such filter, or would show others, they stand in a panel.
-const lists = { noask: ['Need a hearing, and nobody has asked', who => C.noAsk(C.ours(who))], talks: ['In final talks', who => C.talks(C.every(C.season().year, who))], governor: ['With the Governor', who => C.governor(C.every(C.season().year, who))], law: ['Became law', who => C.law(C.every(C.season().year, who))], stopped: ['Stopped', who => C.stopped(C.every(C.season().year, who))], rest: ['Need no hearing now', who => C.rest(C.ours(who))], risk: ['At risk', who => C.atRisk(C.ours(who)).map(x => x.b)] };
+const lists = { noask: ['Need a hearing, and nobody is asking', who => C.noAsk(C.ours(who))], talks: ['In final talks', who => C.talks(C.every(C.season().year, who))], governor: ['With the Governor', who => C.governor(C.every(C.season().year, who))], law: ['Became law', who => C.law(C.every(C.season().year, who))], stopped: ['Stopped', who => C.stopped(C.every(C.season().year, who))], rest: ['Need no hearing now', who => C.rest(C.ours(who))], risk: ['At risk', who => C.atRisk(C.ours(who)).map(x => x.b)] };
 const same = (q, l) => { try { const r = LIST.rows('bills', q); if (r.length !== l.length) return false; const on = new Set(l.map(b => b.number)); return r.every(b => on.has(b.number)); } catch { return false; } };
 const press = (key, who, q, l) => q && same({ who, ...q }, l) ? `href="#bills?${esc(new URLSearchParams({ who, ...q }))}"` : null;
 /** door(html, key, who, q, l): the number with its words, as a link to its list */
@@ -74,11 +74,11 @@ const stale = () => { const h = dataHours(); return h == null ? 'The tracker has
 APP.extra.push(() => { const h = dataHours(); return M.admin() && !DEMO && C.season().key !== 'between' && (h == null || h > BROKEN) ? [{ id: 'picture-data', title: 'The tracker has stopped reading the Capitol', say: h == null ? 'No reading has worked lately.' : `The last one that worked was ${M.when(M.now() - h)}. Until it reads again, hearings and moves are missing for everybody.`, until: M.now(), label: 'See the settings', press: ['page', 'setup'] }] : []; });
 
 // ---------- the words of the season ----------
-/** the line under the sentence: until when the bills need their hearing, and for how many no ask is written down. Each number opens its bills */
+/** the line under the sentence: until when the bills need their hearing, and for how many nobody has asked or said they will. Each number opens its bills */
 function deadlines(l, who) {
   const g = C.byGate(l).filter(x => x.t < Infinity), no = C.noAsk(l), b = (x, w) => door(w, `gate:${x.gate.id}`, who, { by: x.gate.id }, x.list), day = t => esc(M.date(t));
   const first = g[0], next = g[1], say = !first ? (C.need(l).length ? '' : l.length ? 'None of them needs a hearing now.' : '') : `${b(first, first.list.length)} must have a hearing by ${day(first.t)} or ${first.list.length === 1 ? 'it stops' : 'they stop'}${next ? `, ${b(next, next.list.length)} more by ${day(next.t)}` : ''}${g[2] ? ` and ${b(g[2], g[2].list.length)} by ${day(g[2].t)}` : ''}.`;
-  return `${say}${no.length ? ` Nobody has asked for ${door(no.length, 'noask', who, { hearing: 'noask' }, no)} of them.` : ''}`;
+  return `${say}${no.length ? ` Nobody is asking for ${door(no.length, 'noask', who, { hearing: 'noask' }, no)} of them.` : ''}`;
 }
 const gateOf = key => key.startsWith('gate:') ? ['Need a hearing by the same day', who => (C.byGate(C.ours(who)).find(x => `gate:${x.gate.id}` === key) || { list: [] }).list] : null;
 const listOf = key => gateOf(key) || lists[key];

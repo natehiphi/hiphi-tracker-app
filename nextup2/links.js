@@ -13,9 +13,9 @@ export const LINES = {
   bill: { testimony: 'Testimony', points: 'Talking points', messages: 'Messages', decides: 'Who decides next', facts: 'History and facts' },
   issue: { bills: 'Bills', testimony: 'Testimony', points: 'Talking points', messages: 'Messages', decides: 'Who decides next', goal: 'Goal and history' },
   hearing: { bills: 'Bills', points: 'Talking points', decides: 'Who decides next' },
-  coalition: { bills: 'Bills', team: 'Who helps' },
+  coalition: { hearings: 'Hearings', bills: 'Bills', team: 'People', update: 'The update' },
   legislator: { talks: 'Talks', bills: 'Bills', about: 'About' },
-  supporter: { facts: 'Facts', talks: 'Talks' },
+  supporter: { talks: 'Notes', follow: 'To follow up', facts: 'About them', agreed: 'What they agreed to', history: 'History' },
   setup: { session: 'Session', team: 'Team accounts', yes: 'Waiting for your yes', records: 'Issues and coalitions', connect: 'Alerts and connections', data: 'Personal data' },
 };
 const THINGS = ['bill', 'issue', 'hearing', 'legislator', 'committee', 'coalition', 'supporter', 'teammate'], bare = name => String(name || '').replace(/^\S+ /, '');

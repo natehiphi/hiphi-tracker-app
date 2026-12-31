@@ -49,7 +49,7 @@ const filters = [
   { key: 'words', name: 'Words', words: true, test: (b, v) => finds(b, v) },      // the same words in the same places as Find, so that both find the same bills
   { key: 'issue', name: 'Issue', many: true, words: v => M.issueOf(v) || v, options: () => (S.issues || []).filter(i => !i.archived_at).map(i => [slugOf(i), i.name]).sort((a, b) => a[1].localeCompare(b[1])), test: (b, v) => b.issues.some(i => slugOf(i) === v) },
   { key: 'subject', name: 'Subject', many: true, options: () => M.subjects().map(c => [c.key, c.name]), test: M.inSubject },
-  { key: 'hearing', name: 'Hearing', options: () => [['need', 'Need one'], ['noask', 'Need one, nobody has asked'], ['have', 'Have one'], ['week', 'Have one within seven days'], ['none', 'Need none now']], test: (b, v) => v === 'need' ? stands(b) === 'needs' : v === 'noask' ? stands(b) === 'needs' && !b.ask : v === 'have' ? stands(b) === 'set' : v === 'week' ? !!first(b) && M.dayOf(first(b).at) < 7 : !/^(needs|set)$/.test(stands(b)) },
+  { key: 'hearing', name: 'Hearing', options: () => [['need', 'Need one'], ['noask', 'Need one, nobody is asking'], ['have', 'Have one'], ['week', 'Have one within seven days'], ['none', 'Need none now']], test: (b, v) => v === 'need' ? stands(b) === 'needs' : v === 'noask' ? C.noAsk([b]).length > 0 : v === 'have' ? stands(b) === 'set' : v === 'week' ? !!first(b) && M.dayOf(first(b).at) < 7 : !/^(needs|set)$/.test(stands(b)) },
   { key: 'lead', name: 'Lead', none: 'Anyone', many: true, options: () => [['nobody', 'No lead'], ...M.people().map(p => [M.personOf(p)?.initials || p, p === M.me() ? 'You' : p])], test: (b, v) => v === 'nobody' ? !b.leads.length : b.leads.some(p => (M.personOf(p)?.initials || p) === v) },
   { key: 'side', name: 'Position', many: true, options: () => POS, test: (b, v) => posOf(b) === v },
   { key: 'stage', name: 'Stage', many: true, options: () => STAGE, test: (b, v) => stageOf(b) === v },
@@ -91,7 +91,7 @@ const byCommittee = q => { const m = new Map(); LIST.base(LIST.def('bills')).fil
 const chairsSay = b => { const l = M.chairsOf(b).map(id => M.legislator(id)?.name).filter(Boolean); return l.length ? `, ${M.list(l)}` : ''; };
 
 // ---------- the title: whose, how many, what they have in common ----------
-const THAT = { need: ['needs a hearing', 'need a hearing'], have: ['has a hearing', 'have a hearing'], week: ['has a hearing within seven days', 'have a hearing within seven days'], none: ['needs no hearing now', 'need no hearing now'], noask: ['needs a hearing nobody has asked for', 'need a hearing nobody has asked for'] };
+const THAT = { need: ['needs a hearing', 'need a hearing'], have: ['has a hearing', 'have a hearing'], week: ['has a hearing within seven days', 'have a hearing within seven days'], none: ['needs no hearing now', 'need no hearing now'], noask: ['needs a hearing nobody is asking for', 'need a hearing nobody is asking for'] };
 function title(q, n) {
   const one = v => v && !v.includes(',') ? v : '', topic = one(q.issue) ? M.issueOf(q.issue) : one(q.subject) ? M.subjects().find(c => c.key === q.subject)?.name : '', what = topic && topic.length <= 34 ? `${low(topic)} ` : '';
   const by = q.by && q.by.split(',').map(id => M.gates().find(g => g.id === id)?.t).filter(Boolean).sort((a, b) => b - a)[0], hearing = by ? `${n === 1 ? 'needs' : 'need'} a hearing by ${M.date(by)}` : THAT[q.hearing]?.[n === 1 ? 0 : 1];

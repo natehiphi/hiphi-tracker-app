@@ -58,6 +58,9 @@ jobs:
       - name: "Next Up 2: every kind of save is sent once, taken back exactly, and leaves the page as it was when it is refused (R-451)"
         if: ${{ !cancelled() && matrix.shard == 1 }}
         run: python3 tests/nextup2_saves.py http://127.0.0.1:8833 --not=several,found
+      - name: "Next Up 2: Supporters, a supporter’s page and their follow-ups (R-451)"
+        if: ${{ !cancelled() && matrix.shard == 1 }}
+        run: python3 tests/nextup2_supporters.py http://127.0.0.1:8833
       # machine 2, about 16 minutes
       - name: "Next Up 2: dates on the picks in My Plan, the month as a calendar, and Week beside the hearings"
         if: ${{ !cancelled() && matrix.shard == 2 }}
@@ -68,6 +71,12 @@ jobs:
       - name: "Next Up 2: Bills, Testimony and New to sort as one list (R-451)"
         if: ${{ !cancelled() && matrix.shard == 2 }}
         run: python3 tests/nextup2_lists.py http://127.0.0.1:8833
+      - name: "Next Up 2: Setup: the session, alerts and connections, personal data (R-451)"
+        if: ${{ !cancelled() && matrix.shard == 2 }}
+        run: python3 tests/nextup2_setup2.py http://127.0.0.1:8833
+      - name: "Next Up 2: what the reviewers found in Setup, the supporters and the coalitions stays mended (R-451)"
+        if: ${{ !cancelled() && matrix.shard == 2 }}
+        run: python3 tests/nextup2_mended.py http://127.0.0.1:8833
       # machine 3, about 16 minutes
       - name: "Next Up 2: a late second press on the same spot does nothing to another job, and decides nothing"
         if: ${{ !cancelled() && matrix.shard == 3 }}
@@ -81,6 +90,9 @@ jobs:
       - name: "Next Up 2: the first page: order, approvals, filing and what I did (R-451)"
         if: ${{ !cancelled() && matrix.shard == 3 }}
         run: python3 tests/nextup2_next.py http://127.0.0.1:8833
+      - name: "Next Up 2: Setup: team accounts, handing over, issues and coalitions, waiting for a yes (R-451)"
+        if: ${{ !cancelled() && matrix.shard == 3 }}
+        run: python3 tests/nextup2_setup1.py http://127.0.0.1:8833
       # machine 4, about 17 minutes
       - name: "Next Up 2: a testimony's words, read, remarked on and approved inside the app"
         if: ${{ !cancelled() && matrix.shard == 4 }}
@@ -125,6 +137,9 @@ jobs:
       - name: "Next Up 2: what the reviewers found in finding, bills, issues, the week and people (R-451)"
         if: ${{ !cancelled() && matrix.shard == 5 }}
         run: python3 tests/nextup2_mend2.py http://127.0.0.1:8833
+      - name: "Next Up 2: the last pieces, who is not shown Setup and Supporters, and every page once (R-451)"
+        if: ${{ !cancelled() && matrix.shard == 5 }}
+        run: python3 tests/nextup2_last.py http://127.0.0.1:8833
       # machine 6, about 17 minutes
       - name: "Next Up 2: My Plan, a coordinator's own plan for the month"
         if: ${{ !cancelled() && matrix.shard == 6 }}
@@ -185,3 +200,6 @@ jobs:
       - name: "Next Up 2: the saves of several bills at once, and those the reviewers found wrong (R-451)"
         if: ${{ !cancelled() && matrix.shard == 8 }}
         run: python3 tests/nextup2_saves.py http://127.0.0.1:8833 --only=several,found
+      - name: "Next Up 2: Coalitions, a coalition’s page and its update (R-451)"
+        if: ${{ !cancelled() && matrix.shard == 8 }}
+        run: python3 tests/nextup2_coalitions.py http://127.0.0.1:8833

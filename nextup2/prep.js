@@ -4,21 +4,22 @@ import * as M from './m.js';
 import * as U from './ui.js';
 import * as A from './act.js';
 import { change } from './issuework.js';
-import { S, DB, DEMO, SESSION_YEAR, SESSION_OVER, heldFor } from '../staff6/data.js';
+import { S, DB, DEMO, heldFor } from '../staff6/data.js';
+import { prepYear as next } from './data2.js';
 import { KIT as K } from './kit.js';
 import { APP } from './app.js';
 const { esc, does, line } = K, SHOWN = 8, iso = () => new Date().toISOString(), short = (t, n = 90) => { const s = String(t || '').replace(/\s+/g, ' ').trim(); return s.length > n ? `${s.slice(0, n).replace(/\s\S*$/, '')}…` : s; };
 const live = () => (S.issues || []).filter(i => !i.archived_at && i.published_at), one = id => (S.issues || []).find(i => i.id === id), owner = i => i.owner_id ? M.nameOfId(i.owner_id) : '';
 const helps = i => (S.issueHelpers || []).some(h => h.issue_id === i.id && h.advocate_id === M.meId()), owns = i => i.owner_id === M.meId(), works = i => M.admin() || owns(i) || helps(i), marks = i => M.admin() || owns(i);
-const next = () => SESSION_OVER ? +SESSION_YEAR + (M.ended() ? 1 : 0) : +SESSION_YEAR, points = i => i.talking_points || [];
-const KEEP = { keep: 'Keep it', merge: 'Merge it into another', retire: 'Retire it' };
+const points = i => i.talking_points || [];
+const KEEP = { keep: 'Keep it', merge: 'Join it with another', retire: 'Put it away' };
 /** the five steps: what it is called when it is missing, whether it is done, what stands there */
 const STEPS = [
   { key: 'wording', name: 'Name and description', miss: 'a look at its words', done: i => !!i.wording_checked_at, now: i => i.wording_checked_at ? 'Checked' : 'Not checked yet' },
   { key: 'goal', name: 'Our goal', miss: 'a goal', done: i => !!(i.goal || '').trim(), now: i => i.goal ? short(i.goal) : 'Not written yet' },
   { key: 'points', name: 'Talking points', miss: 'talking points', done: i => points(i).length >= 3, now: i => points(i).length ? `${points(i).length} of at least 3` : 'None yet' },
   { key: 'top', name: 'A top issue?', miss: 'top issue or not', done: i => !!i.top_pick, now: i => i.top_pick === 'yes' ? 'Yes' : i.top_pick === 'no' ? 'No' : 'Not answered yet' },
-  { key: 'plan', name: 'Keep, merge or retire', miss: 'keep, merge or retire', done: i => !!i.proposal, now: i => i.proposal === 'merge' ? `Merge into ${one(i.proposal_into)?.name || 'another issue'}` : KEEP[i.proposal] || 'Not answered yet' }];
+  { key: 'plan', name: 'Keep it, join it or put it away', miss: 'keep it, join it or put it away', done: i => !!i.proposal, now: i => i.proposal === 'merge' ? `Join it with ${one(i.proposal_into)?.name || 'another issue'}` : KEEP[i.proposal] || 'Not answered yet' }];
 const stateOf = i => /^(approved|ready|sent_back)$/.test(i.prep_state || '') ? i.prep_state : STEPS.some(s => s.done(i)) ? 'started' : 'todo', ORDER = { sent_back: 0, started: 1, todo: 2, ready: 3, approved: 4 }, by = i => i.prep_by ? M.nameOfId(i.prep_by) : 'an admin';
 const missing = i => STEPS.filter(s => !s.done(i)), says = i => { const k = stateOf(i), m = missing(i); return k === 'approved' ? 'Ready' : k === 'ready' ? 'Waits for an admin’s yes' : k === 'sent_back' ? `Sent back by ${by(i)}` : m.length === STEPS.length ? 'Not started' : m.length ? `Missing: ${M.list(m.map(s => s.miss))}` : 'All there, not marked ready'; };
 const sorted = l => l.slice().sort((a, b) => ORDER[stateOf(a)] - ORDER[stateOf(b)] || a.name.localeCompare(b.name));
@@ -55,5 +56,5 @@ U.panel('prep-step', arg => { const [id, key] = String(arg || '').split('|'), i 
     : key === 'goal' ? f({ ask: [{ key: 'goal', label: `What do we want to reach in ${next()}?`, kind: 'long', value: began(arg, 'goal', i.goal || ''), note: 'One or two sentences. Only staff see it.' }], save: v => { const g = v.goal.trim(); if (g.length > 600) stop(`The goal is too long: ${g.length} letters. 600 at most.`); if ((i.goal || '') !== base.get(arg)) stop(CHANGED(i)); return put(i, { goal: g || null }, `${i.name}: the goal is saved`); } })
       : key === 'points' ? f({ ask: [{ key: 'points', label: 'Talking points, one on each line', kind: 'long', value: began(arg, 'points', inBox(i).slice()).join('\n'), note: `Three to five, of ${A.POINTS.long} letters at most. ${!M.admin() && waits(i) ? 'These wait for an admin’s yes.' : 'You write them; nothing is filled in for you.'}` }], save: v => savePoints(i, v.points, arg) })
         : key === 'top' ? f({ ask: [{ key: 'top', label: `Should we lead with it in ${next()}?`, kind: 'one', options: [['yes', 'Yes'], ['no', 'No']], value: i.top_pick || '', must: true, note: 'An admin confirms it.' }], save: v => put(i, { top_pick: v.top }, `${i.name}: ${v.top === 'yes' ? 'a top issue' : 'not a top issue'}`) })
-          : f({ ask: [{ key: 'plan', label: `What happens to it in ${next()}?`, kind: 'one', options: Object.entries(KEEP), value: i.proposal || '', must: true, note: 'Nothing changes until an admin says yes.' }, { key: 'into', label: 'If it is merged, into which?', kind: 'one', options: [['', 'Not merged'], ...live().filter(x => x.id !== i.id).sort((a, b) => a.name.localeCompare(b.name)).map(x => [x.id, x.name])], value: i.proposal_into || '' }],
-            save: v => { if (v.plan === 'merge' && !v.into) throw Object.assign(new Error('Choose the issue it goes into.'), { plain: true }); return put(i, { proposal: v.plan, proposal_into: v.plan === 'merge' ? v.into : null }, `${i.name}: ${KEEP[v.plan].toLowerCase()}`); } }) }; });
+          : f({ ask: [{ key: 'plan', label: `What happens to it in ${next()}?`, kind: 'one', options: Object.entries(KEEP), value: i.proposal || '', must: true, note: 'Nothing changes until an admin says yes.' }, { key: 'into', label: 'If it is joined, with which? That one stays', kind: 'one', options: [['', 'Not joined'], ...live().filter(x => x.id !== i.id).sort((a, b) => a.name.localeCompare(b.name)).map(x => [x.id, x.name])], value: i.proposal_into || '' }],
+            save: v => { if (v.plan === 'merge' && !v.into) throw Object.assign(new Error('Choose the issue it is joined with.'), { plain: true }); return put(i, { proposal: v.plan, proposal_into: v.plan === 'merge' ? v.into : null }, `${i.name}: ${KEEP[v.plan].toLowerCase()}`); } }) }; });

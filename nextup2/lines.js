@@ -6,7 +6,7 @@ import * as L from './links.js';
 const { esc, does, line } = K, $ = (s, r) => (r || document).querySelector(s);
 /** the line that is open: the address's, else `first`, else the first that carries a mark, else the first. On a phone only the address opens one */
 const openOf = o => o.lines.find(x => x.key === APP.at.line) || (APP.phone.matches ? null : o.lines.find(x => x.key === o.first) || o.lines.find(x => x.mark?.()) || o.lines[0]);
-const row = (x, on) => { const m = x.mark?.(); return `<li><button type="button" class="ln-row${on ? ' on' : ''}" ${on && !APP.phone.matches ? 'aria-current="true" ' : ''}${does('ln-open', x.key)}><b>${esc(x.name)}</b><span>${m ? `<i class="ln-mark">${typeof m === 'string' ? esc(m) : '<span class="sr">New</span>'}</i>` : ''}${esc(x.say() || '')}</span>${line('next', 24)}</button></li>`; };
+const row = (x, on) => { const m = x.mark?.(); return `<li><button type="button" class="ln-row${on ? ' on' : ''}" ${on && !APP.phone.matches ? 'aria-current="true" ' : ''}${does('ln-open', x.key)}><b>${esc(x.name)}</b><span>${m ? typeof m === 'string' ? `<i class="ln-mark">${esc(m)}</i><span class="sr"> to look at. </span>` : '<i class="ln-mark"><span class="sr">New. </span></i>' : ''}${esc(x.say() || '')}</span>${line('next', 24)}</button></li>`; };
 /** the way back, in words: for a page that is not built of lines too */
 export const back = () => { const w = APP.backName(); return w ? `<button type="button" class="ln-back" ${does('pageback')}>${line('back', 24, 3)}<span>${esc(w)}</span></button>` : ''; };
 

@@ -77,7 +77,7 @@ def numbers_say_whose(p):
 
 @test
 def lists_say_what_they_hold(p):
-    t = Copy(p); t.go('#bills?who=all&hearing=noask', 'h1'); s = t.text(f'{V} h1'); ok('nobody has asked for' in s, 'the title says why these', s)
+    t = Copy(p); t.go('#bills?who=all&hearing=noask', 'h1'); s = t.text(f'{V} h1'); ok('nobody is asking for' in s, 'the title says why these', s)
     t.go('#bills?who=all&words=food', 'h1'); s = t.text(); b = t.pg.locator(f'{V} .li-rest', has_text='about food'); ok('“food” in them' in s, 'a word: the title says it is in the bills', s[:200]); n = int(re.search(r'See the (\d+) about', b.inner_text())[1]); b.click(); t.till("() => /subject=/.test(location.hash)"); t.calm(); t.till("n => document.querySelectorAll('#v-bills .li-r').length === n", n); ok(True, f'and the way to all {n} of the subject'); t.done('lists')
 
 @test
