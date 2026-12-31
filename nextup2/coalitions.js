@@ -49,7 +49,7 @@ LIST.define('coalitions', {
   cols: [
     { key: 'name', name: 'Coalition', phone: 1, cell: r => `<b>${esc(nameOf(r.c))}</b>${shortOf(r.c) ? `, ${nb(esc(shortOf(r.c)))}` : ''}`, sort: r => nameOf(r.c) },
     { key: 'week', name: 'Hearings in 7 days', width: 190, phone: 2, cell: (r, phone) => phone ? r.week.length ? few(r.week.length, 'hearing') : '' : r.week.length ? String(r.week.length) : NONE, sort: r => -r.week.length },
-    { key: 'need', name: 'Bills that need one', width: 200, phone: 2, cell: (r, phone) => phone ? r.need.length ? `${few(r.need.length, 'bill')} ${r.need.length === 1 ? 'needs' : 'need'} one` : '' : r.need.length ? `${r.need.length} of ${r.ours.length}` : NONE, sort: r => -r.need.length },
+    { key: 'need', name: 'Bills that need one', width: 200, phone: 2, cell: (r, phone) => phone ? r.need.length ? `${few(r.need.length, 'bill')} ${r.need.length === 1 ? 'needs' : 'need'} ${r.week.length ? 'one' : 'a hearing'}` : '' : r.need.length ? `${r.need.length} of ${r.ours.length}` : NONE, sort: r => -r.need.length },
     { key: 'owner', name: 'Owner', width: 130, phone: 2, cell: (r, phone) => esc(phone ? ownerSays(r.c) : ownerOf(r.c)), sort: r => r.c.owner_id ? ownerOf(r.c) : '' },
     { key: 'alive', name: 'Bills alive', width: 120, extra: true, cell: r => String(r.ours.length), sort: r => -r.ours.length },
   ],
@@ -127,7 +127,7 @@ function stands(x) {
   return `${lead}${risk ? `, and ${go(billsAt(x.c, '&risk=1'), n === 1 ? 'it is at risk' : `${risk} ${risk === 1 ? 'is' : 'are'} at risk`)}` : ''}. ${w ? `${few(w, 'hearing')} in the next seven days, ${w > 1 ? 'the first ' : ''}${next}.` : next ? `The next hearing is ${next}.` : 'No hearing is on the calendar.'}`;
 }
 const facts = c => [`<span class="coalitions-fact">${esc(ownerSays(c))}</span>`, ...(owns(c) ? [] : [`<button type="button" class="btn second small u-small" aria-pressed="${follows(c)}" ${does('coalitions-follow', slugOf(c))}>${follows(c) ? `Following${line('tick', 20, 3.2)}` : 'Follow'}</button>`])];
-APP.page('coalition', { of: 'people', name: a => { const c = LINKS.coalitionOf(a); return c ? nameOf(c) : 'Coalition'; }, draw: (el, at) => {
+APP.page('coalition', { of: 'people', name: a => { const c = LINKS.coalitionOf(a); return c ? callOf(c) : 'Coalition'; }, draw: (el, at) => {
   const c = LINKS.coalitionOf(at.a); if (!c) { el.innerHTML = `<div class="ln-page"><div class="ln-way">${L.back()}</div>${U.empty('This coalition is not here any more.', 'See all coalitions', ['go', 'coalitions'])}</div>`; return; }
   const x = about(c), f = followers(c), counts = [[x.ours.length, 'alive'], [x.watch.length, 'we monitor'], [x.over.length, 'stopped or law']].filter(p => p[0]).map(p => p.join(' ')).join(', ');
   L.page(el, { kind: 'coalition', a: at.a, name: nameOf(c), num: shortOf(c), html: stands(x), facts: facts(c), under: todo(x), first: x.hear.length ? 'hearings' : 'bills', lines: [
