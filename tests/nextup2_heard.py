@@ -166,17 +166,19 @@ with sync_playwright() as p:
         ok(f'Saved on {n}. Told ' in s and 'Kris has alerts for messages off.' in s and 'Told Kris' not in s, f'{w}: the bar after saving says who was told and who was not', s[-260:])
         ok(MUTED in s and not re.search(r'Saya[^.]{0,40}muted|Told [^.]*Saya', s), f'{w}: the bar never names who muted it', s[-320:])
         alerts('KR', True)
+        # The box for a message to the team stands on the bill's own page since R-451.
+        def wrote(x): pg.evaluate("n => { const A = window.__nextup.APP; A.close(true); A.to('#bill/' + n.replace(' ', '') + '/messages'); }", x); pg.wait_for_selector('#v-bill .p-say .p-reach'); pg.wait_for_timeout(300)
         cur = m; openh(m)
         if pg.locator(f'#v-hearing .hd-bill[data-bill="{m}"]').count() == 0:
-            pg.evaluate("n => window.__nextup.APP.leaf('message', n)", m); pg.wait_for_timeout(700); SAY, SEND = '#leaf .p-say .p-reach', '#leaf .p-say textarea'
+            wrote(m); SAY, SEND = '#v-bill .p-say .p-reach', '#v-bill .p-say textarea'
         rl = lambda: ' '.join(pg.inner_text(SAY).split())
         ok('We only monitor this bill, so nobody is told unless you name them with @.' == rl(), f'{w}: monitored bill, no name: nobody', rl())
         pg.locator(SEND).fill('@Kris look'); pg.wait_for_timeout(200); ok('to Kris' in rl() and 'Lauren' not in rl(), f'{w}: monitored bill with a name: that person only', rl())
         pg.locator(SEND).fill('look'); pg.wait_for_timeout(200); ok('nobody is told' in rl(), f'{w}: a name taken out again is gone from the line', rl()); shot(pg, f'{w}-monitor-box')
-        pg.keyboard.press('Escape'); pg.wait_for_timeout(300); pg.evaluate("n => window.__nextup.APP.leaf('message', n)", n); pg.wait_for_timeout(700)
+        wrote(n); SAY = '#v-bill .p-say .p-reach'
         ok('Kris' in rl() and 'Lauren' in rl() and MUTED in rl() and 'Saya' not in rl(), f'{w}: the message box on the bill says the same people, and never who muted it', rl()); shot(pg, f'{w}-bill-box')
         pg.keyboard.press('Escape'); pg.wait_for_timeout(300)
-        pg.evaluate("n => import('/staff6/data.js').then(x => { const {M,APP}=window.__nextup, b=M.bill(n); b.leads=[]; b.followers=[]; x.S.billIssues=[]; M.state().messages.length=0; APP.leaf('message', n) })", n); pg.wait_for_timeout(700)
+        pg.evaluate("n => import('/staff6/data.js').then(x => { const {M,APP}=window.__nextup, b=M.bill(n); b.leads=[]; b.followers=[]; x.S.billIssues=[]; M.state().messages.length=0; APP.draw() })", n); pg.wait_for_timeout(700)
         ok(rl() == 'Nobody else gets this yet. Name someone with @ and it goes to them by Slack or email.', f'{w}: nobody', rl())
         ok(not errs2, f'{w}: no script error on the live path', errs2[:3]); c.close()
     ok(not errs, 'no script error', errs[:3]); br.close()

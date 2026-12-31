@@ -76,8 +76,8 @@
 
 /* Phone: one day under another, today first. */
 @media (max-width:999px){#v-week{
-.li-head h1.d{padding-right:0}.wk-go{grid-area:auto;justify-self:stretch;justify-content:space-between;flex-direction:row-reverse;margin:0 0 var(--s2);gap:var(--s1)}
-.wk-step{margin-left:-12px}.wk-span{min-width:0;padding:0 2px}.wk-arrow:last-child{margin-right:0}.wk-now{order:3}.wk-arrow[hidden]{display:none}
+.li-head h1.d{padding-right:0}.wk-go{grid-area:auto;justify-self:stretch;justify-content:space-between;flex-flow:row-reverse wrap-reverse;margin:0 0 var(--s2);gap:var(--s1)}
+.wk-step{margin:0 auto 0 -12px}.wk-span{min-width:0;padding:0 2px}.wk-arrow:last-child{margin-right:0}.wk-now{order:3}.wk-arrow[hidden]{display:none}
 .wk-in{display:block;margin:0}
 .wk-day{display:block;margin:0 -16px;padding:0 16px var(--s3)}.wk-day.on{background:var(--warm)}.wk-ground{display:none}
 .wk-head{position:sticky;top:0;z-index:2;margin:0 -16px;padding:10px 16px 6px;background:var(--white)}.wk-day.on .wk-head{background:var(--warm)}

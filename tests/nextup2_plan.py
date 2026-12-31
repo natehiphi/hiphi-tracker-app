@@ -404,9 +404,9 @@ def who(p):
         for who in ('CC', 'NT'):
             pg = b.open(size, who, '#next-up'); tag = f'who {who} {size[0]}'; names = pg.evaluate(NAV)
             want = FIVE + ['My Plan'] if b.wide else BAR
-            ok(names == want, f'{tag}: the menu has My Plan as its sixth word, the phone’s bar keeps its five', names); row = pg.evaluate("() => [...document.querySelectorAll('#tops a')].map(a => a.textContent.trim())"); ok(row == ([] if b.wide else ['Next Up', 'My Plan']), f'{tag}: on a phone it stands beside Next Up', row)
+            ok(names == want, f'{tag}: the menu has My Plan as its sixth word, the phone’s bar keeps its five', names); row = pg.evaluate("() => [...document.querySelectorAll(':is(#tops, .view:not([hidden])) .u-tops a')].map(a => a.textContent.trim())"); ok(row == ([] if b.wide else ['Next Up', 'My Plan']), f'{tag}: on a phone it stands beside Next Up', row)
             if not b.wide and who == 'CC':
-                b.press('#tops a[href="#plan"]', 500); ok(pg.locator('#v-plan').is_visible(), f'{tag}: and opens there'); b.press('header>nav>[data-of=week]', 500); b.press('#tops a[href="#ahead"]', 500)
+                b.press(':is(#tops, .view:not([hidden])) .u-tops a[href="#plan"]', 500); ok(pg.locator('#v-plan').is_visible(), f'{tag}: and opens there'); b.press('header>nav>[data-of=week]', 500); b.press(':is(#tops, .view:not([hidden])) .u-tops a[href="#ahead"]', 500)
                 cur = pg.evaluate("() => [...document.querySelectorAll('header>nav>[aria-current]')].map(a => a.textContent.trim())"); ok(pg.locator('#v-ahead').is_visible() and cur == ['Week'], f'{tag}: Ahead opens beside Week, with Week marked', cur); b.press('header>nav>[data-of=next-up]', 500)
             b.pg.keyboard.press('Escape'); b.press('#me', 600); items = pg.evaluate(MENU); ok(('Coordinators’ plans' in items) == (who == 'NT'), f'{tag}: only an admin has Coordinators’ plans under their name', items)
         for who in (None, 'KV', 'KR', 'JN'):

@@ -10,14 +10,16 @@ LAPTOP, PHONE = (1440, 900), (390, 844)
 exec('class Practice:' + (HERE / 'nextup2_todo.py').read_text().split('\nclass Practice:')[1].split('\nTITLES = ')[0])      # one person's page in the practice copy
 SAYS = '“HIPHI {}”'.format
 def opened(t): t.pg.evaluate("location.hash = '#public'"); t.pg.wait_for_timeout(900)
+# How many wait stands on All with you since R-451; until then it was a line in the margin of the first page.
+def allwith(t): t.pg.evaluate("() => { const A = window.__nextup.APP; A.close(true); A.to('#next-up/all'); }"); t.pg.wait_for_selector('#v-next-up-all h1'); t.pg.wait_for_timeout(400); return ' '.join(t.text('#v-next-up-all').replace('\xa0', ' ').split())
 def side(t, n): return t.pg.evaluate("async n => { const { S } = await import('./staff6/data.js'); const b = S.bills.filter(x => x.bill_number === n).sort((a, z) => z.session_year - a.session_year)[0]; return [b.position, b.public_position]; }", n)
 
 # ---------- the practice copy ----------
 ROW = '#leaf .ps-one[data-bill="{}"]'.format
 @test
 def kris_publishes(p):
-    t = Practice(p, 'KR'); f = t.pg.locator('#v-next-up .foot button', has_text='to publish'); ok(f.inner_text().split() == '2 positions to publish'.split(), 'Next Up says quietly how many wait', f.inner_text() if f.count() else 'no line')
-    f.click(); t.pg.wait_for_timeout(900); l = t.text('#leaf'); ok('Positions to publish' in l and 'there is no Undo' in l and 'change our side on the bill' in l, 'the panel says what publishing does, and how it is changed later', l[:200])
+    t = Practice(p, 'KR'); allwith(t); f = t.pg.locator('#v-next-up-all .wy-row', has_text='to publish'); ok(f.inner_text().split() == '2 Positions to publish'.split(), 'Next Up says quietly how many wait', f.inner_text() if f.count() else 'no line')
+    f.click(); t.pg.wait_for_timeout(900); l = t.text('#leaf'); ok('Positions to publish' in l and 'there is no Undo' in l and 'change our position on the bill' in l, 'the panel says what publishing does, and how it is changed later', l[:200])
     ok(re.search(r'HB 2121.*Kevin changed it.*Hearing .*The public reads now HIPHI supports It would read HIPHI strongly supports.*HB 108.*Rick changed it.*HIPHI has comments It would read HIPHI opposes', l), 'the next hearing first; each says who changed it, what the public reads and what it would read', l); t.shot('panel')
     names = [t.pg.locator('#leaf .ps-do button').nth(i).get_attribute('aria-label') for i in range(4)]; ok(len(set(names)) == 4 and names[0] == 'Publish it, HB 2121, HIPHI strongly supports', 'a screen reader hears which bill each button is for', names)
     ok(side(t, 'HB2121') == ['strongly_support', 'support'], 'nothing is changed by looking'); b = t.pg.locator(ROW('HB 2121') + ' [data-do=pubpos]').bounding_box(); x, y = b['x'] + b['width'] / 2, b['y'] + b['height'] / 2; low = t.pg.locator(ROW('HB 108')).bounding_box()['y']
@@ -26,7 +28,7 @@ def kris_publishes(p):
     l = t.text(ROW('HB 2121')); ok('The public reads now HIPHI strongly supports' in l and 'Published' in l and not t.pg.locator(ROW('HB 2121') + ' .ps-do').count(), 'what was done stands where the buttons were', l); ok('Published' in t.text('#undo') and SAYS('strongly supports') in t.text('#undo'), 'and is said', t.text('#undo')); t.shot('published')
     ok(t.pg.locator('#undo [data-do=undo]').count() == 0, 'no Undo is offered: the tracker has none for this'); t.pg.keyboard.press('Meta+z'); t.pg.keyboard.press('Control+z'); t.pg.wait_for_timeout(500); ok(side(t, 'HB2121') == ['strongly_support'] * 2, 'nor does the keyboard take it back')
     t.pg.focus(ROW('HB 108') + ' [data-do=pubpos]'); t.pg.keyboard.press('Enter'); t.pg.wait_for_timeout(1300); ok(t.pg.evaluate("document.activeElement.className") == 'ps-did', 'the keyboard stands on the words that say so', t.pg.evaluate("document.activeElement.outerHTML.slice(0, 80)")); l = t.text('#leaf'); ok('All decided' in l and not t.pg.locator('#leaf [data-do=pubpos]').count(), 'after the last one the panel says so', l); t.shot('done')
-    t.press('#leaf [data-do=close]', 700); ok('to publish' not in t.text('#v-next-up .foot'), 'and the quiet line is gone', t.text('#v-next-up .foot')); opened(t); ok('No position waits' in t.text('#leaf') and not t.pg.locator('#leaf .ps-one').count(), 'opened again, it is empty', t.text('#leaf')); t.done('kris publishes')
+    t.press('#leaf [data-do=close]', 700); ok('to publish' not in allwith(t), 'and the quiet line is gone', t.text('#v-next-up-all')); opened(t); ok('No position waits' in t.text('#leaf') and not t.pg.locator('#leaf .ps-one').count(), 'opened again, it is empty', t.text('#leaf')); t.done('kris publishes')
 
 @test
 def kris_sends_back(p):
@@ -36,7 +38,7 @@ def kris_sends_back(p):
     ok(t.pg.locator(box).count() and t.pg.input_value(box) == 'Wait for the call on Friday' and t.pg.locator(go).is_enabled(), 'what was typed is kept when the panel is closed'); t.press(go, 1300)
     ok(side(t, 'HB108') == ['oppose', 'neutral'], 'the public reads what it read, and our own side stays', side(t, 'HB108')); l = t.text(n); ok('Sent back to Rick' in l and 'Wait for the call on Friday' in l and not t.pg.locator(n + ' .btn').count(), 'the bill says so in its place, with the reason', l)
     ok(t.pg.locator('#undo [data-do=undo]').count() == 0 and 'Rick' in t.text('#undo'), 'it says to whom, and offers no Undo', t.text('#undo')); t.shot('back')
-    t.press('#leaf [data-do=close]', 700); ok(re.search(r'1 position\s+to publish', t.text('#v-next-up .foot')), 'the quiet line counts one less', t.text('#v-next-up .foot')); opened(t); l = t.text('#leaf'); ok(t.pg.locator('#leaf .ps-one').count() == 1 and re.search(r'Sent back.*HB 108.*You sent it back.*Wait for the call on Friday', l), 'opened again, it stands under Sent back', l); t.press('#leaf [data-do=close]', 700)
+    t.press('#leaf [data-do=close]', 700); ok(re.search(r'1 Position to publish', allwith(t)), 'the quiet line counts one less', t.text('#v-next-up-all')); opened(t); l = t.text('#leaf'); ok(t.pg.locator('#leaf .ps-one').count() == 1 and re.search(r'Sent back.*HB 108.*You sent it back.*Wait for the call on Friday', l), 'opened again, it stands under Sent back', l); t.press('#leaf [data-do=close]', 700)
     t.go('bill', 'HB 108'); l = t.text('.bp-public'); ok('You sent this change back' in l and SAYS('has comments') in l, 'the bill’s page says so', l); t.done('kris sends back')
 
 @test
@@ -59,7 +61,7 @@ def words_first(p):
     """a side is not published before the public page has its three things (R-398)"""
     t = Practice(p, 'KR'); t.pg.evaluate("async () => { const { S } = await import('./staff6/data.js'); S.bills.filter(x => x.bill_number === 'HB108').forEach(b => { b.talking_points = null; }); }"); opened(t)
     x = t.text('#leaf .ps-one[data-bill="HB 108"]'); ok('needs 3 talking points first' in x and not t.pg.locator('#leaf .ps-one[data-bill="HB 108"] [data-do=pubpos]').count(), 'it says what is missing and has no button to publish', x); t.shot('lacks')
-    t.press('#leaf .ps-one[data-bill="HB 108"] .btn.main', 900); ok('HB 108' in t.text('#leaf-title') or 'HB 108' in t.text('#leaf'), 'the button opens the bill', t.text('#leaf')[:120]); t.done('words first')
+    t.press('#leaf .ps-one[data-bill="HB 108"] .btn.main', 900); ok('HB 108' in t.text('#v-bill'), 'the button opens the bill', t.text('#v-bill')[:120]); t.done('words first')
 
 @test
 def on_a_phone(p):
@@ -136,12 +138,12 @@ def live_an_admins_own(p):
 @test
 def live_may_not(p):
     def setup(rec): quiet(rec); x = changed(rec); plain(rec); return x
-    t = Page(p, setup=setup, before=on, at='#public'); b, r = t.x; ok('can publish' in t.text('#leaf') and not t.pg.locator('#leaf [data-do=pubpos]').count(), 'live: whoever may not is told who can', t.text('#leaf')); t.press('#leaf [data-do=close]', 700); ok('to publish' not in t.text('#v-next-up'), 'live: and has no line', t.text('#v-next-up .foot')); t.done('live may not')
+    t = Page(p, setup=setup, before=on, at='#public'); b, r = t.x; ok('can publish' in t.text('#leaf') and not t.pg.locator('#leaf [data-do=pubpos]').count(), 'live: whoever may not is told who can', t.text('#leaf')); t.press('#leaf [data-do=close]', 700); ok('to publish' not in allwith(t), 'live: and has no line', t.text('#v-next-up-all')); t.done('live may not')
 
 @test
 def off_on_the_real_tracker(p):
     """until Nate turns it on there is no word of it, for anybody"""
-    t = Page(p, setup=day); b, r = t.x; n = f"{b['bill_number'][:2]} {int(b['bill_number'][2:])}"; ok('to publish' not in t.text('#v-next-up'), 'off: no line on Next Up', t.text('#v-next-up .foot')); t.press('#me', 600); ok('publish' not in t.text('#leaf').lower(), 'off: no row under the name', t.text('#leaf')); t.pg.keyboard.press('Escape')
+    t = Page(p, setup=day); b, r = t.x; n = f"{b['bill_number'][:2]} {int(b['bill_number'][2:])}"; ok('to publish' not in t.text('#v-next-up') and 'to publish' not in allwith(t), 'off: no line on Next Up', t.text('#v-next-up-all')); t.press('#me', 600); ok('publish' not in t.text('#leaf').lower(), 'off: no row under the name', t.text('#leaf')); t.pg.keyboard.press('Escape')
     t.pg.fill('#find input', 'publish'); t.pg.wait_for_timeout(600); ok('Positions to publish' not in t.text('#find'), 'off: the search does not know it'); t.pg.keyboard.press('Escape'); t.pg.evaluate("n => window.__nextup ? window.__nextup.APP.open('bill', n) : (location.hash = '#bill/' + n.replace(' ', ''))", n); t.pg.wait_for_timeout(900)
     ok(b['nickname'] in t.text('#v-bill') and not t.pg.locator('.bp-public').count() and 'public still reads' not in t.text('#v-bill'), 'off: no line on the bill’s page', t.text('#v-bill')[:200]); t.pg.evaluate("location.hash = '#public'"); t.pg.wait_for_timeout(900); ok(not t.pg.locator('#leaf:not([hidden])').count() and t.pg.locator('#v-lost:not([hidden])').count() == 1, 'off: its address is not known'); ok(not calls(t), 'off: nothing is called'); t.done('off')
 

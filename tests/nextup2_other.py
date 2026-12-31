@@ -78,7 +78,9 @@ AT = {'chairs': '#v-bill .bp-do .btn, #leaf #talk-find, #leaf #talk-said, #leaf 
       'points': '#v-bill [data-do=newpoint]', 'names': '#leaf input', 'nolead': '#leaf [data-do=togglelead]'}
 # What a chair answered is written down with the talk (nextup2/talk.js): whom, the answer, and what was said.
 def answered(pg, words, said):
-    pg.wait_for_selector('#leaf #talk-said'); pg.locator('#leaf [data-do=talk-answer]', has_text=words).click(); pg.fill('#leaf #talk-said', said); pg.click('#leaf [data-do=talk-save]'); pg.wait_for_selector('#leaf .talk-four')
+    pg.wait_for_selector('#leaf #talk-said')
+    if not pg.locator('#leaf [data-do=talk-answer]').count(): pg.locator('#leaf [data-do=talk-who]').first.click(); pg.wait_for_selector('#leaf [data-do=talk-answer]')      # two chairs: who it was is chosen first
+    pg.locator('#leaf [data-do=talk-answer]', has_text=words).click(); pg.fill('#leaf #talk-said', said); pg.click('#leaf [data-do=talk-save]'); pg.wait_for_selector('#leaf .talk-four')
 def press(pg, g, key, wait=500):
     panel(pg); unfold(pg); pg.locator(f'#leaf [data-do=other-open][data-a="{g}"][data-b="{key}"]').click(); pg.wait_for_timeout(wait)
 def opens(p):
@@ -230,7 +232,7 @@ def stands_still(p):
     b.close()
 
 # A bill's own words stay as the Legislature wrote them.
-THEIRS = lambda t: re.sub(r'warning letters', '', t)
+THEIRS = lambda t: re.sub(r'warning letters|can we get the CTFH letter attached', '', t)      # a bill about warning letters, and a teammate's own words in the practice messages
 def words(p):
     """testimony, never letter, on the panels this part keeps: a bill, the team, a person, a hearing, a legislator, an issue, earlier testimony, search"""
     b = p.chromium.launch()
@@ -277,7 +279,7 @@ def week1(p):
     ok('Nothing due today' in t and 'See the Big Picture' in t, 'week1: nothing is due, and the bills at the Capitol are one press away', t[:400])
     ok('Choose our position' not in t, 'week1: far from the day to ask, choosing our side is not yet work', t[:300])
     got = rows(pg); ok(got.get('side') == [side], 'week1: a bill of yours with no position is under Our position to choose', got)
-    press(pg, 'side', side, 800); ok(pg.locator('[data-do=position]:visible').count() > 0, 'week1: and its line opens at the position buttons')
+    press(pg, 'side', side, 800); pg.locator('#v-bill [data-do=u-menu][data-a^="billmenu-position"]').first.click(); pg.wait_for_timeout(300); ok(pg.locator('[data-do=position]:visible').count() == 6, 'week1: and its line opens the bill, where the six positions are one press away')
     full = lambda n: (pg.evaluate("n => { const A = window.__nextup.APP; A.close(true); A.open('bill', n); }", n), pg.wait_for_timeout(800))
     full(none); pg.evaluate("() => window.__nextup.APP.to(location.hash.split('?')[0].replace(/\/facts$/, '') + '/facts')"); pg.wait_for_timeout(600); t = text('#v-bill'); ok('Must reach its last committee by' in t and 'Must pass by' not in t, 'week1: with no committee named, the day is for reaching the last one', t[-600:])
     leaf('talk', f'bill:{none}'); ok(not pg.locator('#leaf [data-do=talk-who][aria-pressed=true]').count() and pg.input_value('#talk-about') == f'b:{none}', 'week1: a promise can be written down with no committee, and nobody is picked for you', text('#leaf')[:300])
@@ -298,7 +300,7 @@ def week1(p):
     full(theirs); pg.locator('#v-bill [data-do=u-menu]', has_text='Kevin').first.click(); pg.wait_for_timeout(300); t = text('body'); ok('Lead it with Kevin' in t and 'Lead this bill' not in t, 'week1: the button says you would lead it beside them', t[:400])
     leaf(); pg.fill('#find-box', 'HB'); pg.wait_for_timeout(700); o = [' '.join(x.split()) for x in pg.locator('#find-list [role=option]').all_inner_texts()]
     ok(any(f'Kevin leads' in x for x in o[1:]) and any('You lead' in x for x in o[1:]), 'week1: search names the lead on every bill, not only the first', o[:4])
-    pg.fill('#find-box', ''); pg.keyboard.press('Escape'); leaf('team'); t = text('#leaf'); ok('Approves testimony' in t and 'Admin' in t, 'week1: Team says who approves and who is an admin', t[:300])
+    pg.fill('#find-box', ''); pg.keyboard.press('Escape'); roles = [(leaf('person', w), text('#v-teammate'))[1] for w in pg.evaluate("() => ['can_approve', 'is_admin'].map(k => window.__nextup.M.people().find(p => p !== window.__nextup.M.me() && window.__nextup.M.personOf(p)?.[k])).filter(Boolean)")]; ok('pproves testimony' in roles[0] and all('s an admin' in x for x in roles[1:]), 'week1: a teammate’s page says who approves and who is an admin', [x[:200] for x in roles])
     leaf('help', 'how:8'); t = text('#leaf'); ok('Who to ask' in t and 'To approve testimony:' in t and 'Carryover' in t, 'week1: Help says who to ask, and what a carryover is', t[:500])
     ok('HIC coalition' not in t and 'General HIPHI coalition' not in t, 'week1: Help gives no coalition a full name the tracker does not hold', t[-600:])
     heard = 'What did you hear?' if pg.evaluate("async () => (await import('./nextup2/soon.js')).soon.hearing") else 'Tell the team something'
@@ -335,8 +337,8 @@ def week1r(p):
     pg.evaluate("async () => { Object.assign((await import('./nextup2/soon.js')).soon, { path: true, order: true, since: true, hearing: true }); }")
     text = lambda sel: ' '.join(pg.inner_text(sel).split())
     def leaf(*a): pg.evaluate("a => { const A = window.__nextup.APP; A.close(true); A.leaf(...a); }", list(a)); pg.wait_for_timeout(600)
-    pg.evaluate("n => { const A = window.__nextup.APP; A.close(true); A.open('bill', n); }", n); pg.wait_for_timeout(900); pg.evaluate("() => window.__nextup.APP.to(location.hash.split('?')[0] + '/facts')"); pg.wait_for_timeout(600); t = text('#v-bill')
-    ok('No movement since 2025' in t and 'Must reach its last committee by' in t and 'deadline for this step' not in t, 'week1r: a bill carried over with no committee says it has to reach its last committee', t[-700:])
+    pg.evaluate("n => { const A = window.__nextup.APP; A.close(true); A.open('bill', n); }", n); pg.wait_for_timeout(900); t = text('#v-bill'); pg.evaluate("() => window.__nextup.APP.to(location.hash.split('?')[0] + '/facts')"); pg.wait_for_timeout(600); t += ' ' + text('#v-bill')
+    ok('no movement since 2025' in t.lower() and 'Must reach its last committee by' in t and 'deadline for this step' not in t, 'week1r: a bill carried over with no committee says it has to reach its last committee', t[-700:])
     if SHOTS: pg.screenshot(path=f'{SHOTS}/week1r-carried.png', full_page=True)
     def say(answer, words):
         leaf('talk', f'leg:{leg}|bill:{n}'); btn = pg.locator(f'#leaf [data-do=talk-answer][data-a={answer}]')
@@ -446,8 +448,8 @@ def week1s(p):
         b, pg, rec, (side, neutral, long, heard, bare), errs = live(p, lambda rec: setup(rec, MAR), MAR, w, h); text = lambda sel: ' '.join(pg.inner_text(sel).split())
         def leaf(n): pg.evaluate("n => { const A = window.__nextup.APP; A.close(true); A.leaf('bill', n); }", n); pg.wait_for_timeout(700)
         def write(n): pg.evaluate("n => { const A = window.__nextup.APP, j = window.__nextup.M.jobsFor(n).find(j => j.kind === 'write' && !j.done); A.close(true); A.verbs.job(j.id); }", n); pg.wait_for_timeout(900)
-        leaf(side); n = pg.locator('#leaf [data-do=position]:visible').count(); ok(n == 6 and 'Kevin' in text('#leaf'), f'week1s {w}: six buttons to choose our side, once, for somebody who does not have the job', n)
-        leaf(heard); t = text('#leaf'); ok('Vote promised for' in t and 'Hearing promised' not in t, f'week1s {w}: after its hearing, what the chair promised is a vote', t[:500])
+        leaf(side); pg.locator('#v-bill [data-do=u-menu][data-a^="billmenu-position"]').first.click(); pg.wait_for_timeout(300); n = pg.locator('[data-do=position]:visible').count(); ok(n == 6 and 'Kevin' in text('#v-bill'), f'week1s {w}: six buttons to choose our side, once, for somebody who does not have the job', n)
+        leaf(heard); t = text('#v-bill'); ok('promised a vote for' in t and 'promised a hearing' not in t, f'week1s {w}: after its hearing, what the chair promised is a vote', t[:500])
         write(neutral); ok(pg.locator('#v-next-up .job.open .nx-points:visible').count() == 1, f'week1s {w}: Neutral is a position, so its talking points are one press away', text('#v-next-up .job.open')[:300])
         write(bare); ok(not pg.locator('#v-next-up .job.open .nx-points:visible').count(), f'week1s {w}: with none written, Neutral has no link that opens nothing')
         write(long); more = pg.locator('#v-next-up .job.open .nx-read:visible'); more.count() and more.click(); pg.wait_for_timeout(500); ok(LONG in text('#v-next-up .job.open .sheet'), f'week1s {w}: all of what the bill does can be read there', text('#v-next-up .job.open .sheet')[:500])

@@ -19,8 +19,6 @@ const dayName = until => { const t = time.dayT(until), [wd, ...d] = M.date(t).sp
 const stood = j => on() && j?.for && !j.already.includes(S.me.id) && AW.awayOf(j.for);
 /** "For Kevin, back Thursday": on every job somebody has for a teammate who is away */
 export const forSay = j => { const r = stood(j); return r ? `For ${name(j.for)}, back ${dayName(r.until)}` : ''; };
-/** the same in a list of many, where there is room for a name under the time and no more: the day is said when it is opened */
-export const forShort = j => stood(j) ? `For ${name(j.for)}` : '';
 const WHAT = k => /approve|second/.test(k) ? ['approval', 'approvals'] : /ask|vote/.test(k) ? ['ask', 'asks'] : /position|assign/.test(k) ? ['choice', 'choices'] : ['testimony', 'testimonies'];
 /** "2 testimonies and 1 approval" */
 const tally = jobs => { const c = new Map(); jobs.forEach(j => { const [one, many] = WHAT(j.kind); c.set(one, [(c.get(one)?.[0] || 0) + 1, many]); }); return M.list([...c].map(([one, [n, many]]) => `${n} ${n > 1 ? many : one}`)); };

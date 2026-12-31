@@ -67,6 +67,9 @@ def first(t, ini): return t.pg.evaluate('id => window.__nextup.M.nameOfId(id)', 
 T = {}
 def test(f): T[f.__name__] = f; return f
 
+# What stood in the margin of the first page stands on All with you since R-451.
+def allwith(t): t.pg.evaluate("() => { const A = window.__nextup.APP; A.close(true); A.go('next-up'); A.to('#next-up/all'); }"); t.pg.wait_for_selector('#v-next-up-all h1'); t.pg.wait_for_timeout(500); return ' '.join(t.text('#v-next-up-all').replace('\xa0', ' ').split())
+
 @test
 def card_and_monitor(p):
     for w, h in ((1440, 900), (390, 844)):
@@ -169,7 +172,7 @@ def the_first_answer_stands(p):
     ok(heard in s and waiting(t) == 0, 'it leaves the list, and says who did what', [s[:400], t.said()]); t.done('sorted by another')
     # the next day: it was on the list the last time, and a teammate has said not for us since
     t = sorter(p, lambda rec: three(rec, 'runs')); x = t.x[1]; answered(t.rec, x, 'KV', 'skip'); t.pg.reload(wait_until='load'); t.pg.wait_for_timeout(2500)
-    s = t.text(); ok(f'{first(t, "KV")} sorted HB 9002: not for us.' in s and waiting(t) == 0, 'gone since last time: the front page says so', s[:400])
+    s = allwith(t); ok(f'{first(t, "KV")} sorted HB 9002: not for us.' in s and waiting(t) == 0, 'gone since last time: All with you says so', s[:400])
     t.pg.evaluate("window.__nextup.APP.leaf('sort')"); t.pg.wait_for_timeout(600); ok('sorted HB 9002: not for us.' in t.text('#leaf'), 'and so does the list', t.text('#leaf')[:300])
     t.pg.reload(wait_until='load'); t.pg.wait_for_timeout(2500); ok('HB 9002' not in t.text(), 'once it has been read it is not said again', t.text()[:300]); t.done('said once')
 
@@ -261,8 +264,8 @@ def lines_are_said_once(p):
     """R-440: what a teammate sorted is said once, more than three wait their turn, and the front page stops saying it"""
     t = sorter(p, six)
     for x in t.x: answered(t.rec, x, 'KV', 'skip')
-    closed(t); t.pg.reload(wait_until='load'); t.pg.wait_for_timeout(2500); ok(SORTED.search(t.text()), 'the front page says what a teammate sorted', t.text()[:300])
-    a = SORTED.findall(opened(t)); closed(t); front = SORTED.findall(t.text()); ok(len(a) == 3 and len(front) == 1 and front[0] not in a, 'three lines, and the front page goes on to the next one', [a, front])
+    closed(t); t.pg.reload(wait_until='load'); t.pg.wait_for_timeout(2500); s = allwith(t); ok(SORTED.search(s), 'All with you says what a teammate sorted', s[:300])
+    a = SORTED.findall(opened(t)); closed(t); front = SORTED.findall(allwith(t)); ok(len(a) == 3 and len(front) == 1 and front[0] not in a, 'three lines, and All with you goes on to the next one', [a, front])
     b = SORTED.findall(opened(t)); closed(t); ok(len(b) == 3 and not set(a) & set(b), 'the other three, none said twice', [a, b])
     ok(not SORTED.search(t.text()) and not SORTED.findall(opened(t)), 'then nothing is left to say, and the front page stops', t.text()[:300]); t.done('lines said once')
 

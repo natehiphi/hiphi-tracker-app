@@ -153,7 +153,7 @@ const drawLeaf = (enter) => {
 const OWN = { bill: 'bill', hearing: 'hearing', committee: 'committee', legislator: 'legislator', person: 'teammate', team: 'picture/team' };
 APP.leaf = (id, arg) => {
   if (OWN[id]) return id === 'person' && arg === M.me() ? APP.go('next-up', null, 'all') : APP.open(OWN[id], arg);
-  const first = !stack.length; if (first) { const e = document.activeElement; came = { e, do: e.dataset.do, a: e.dataset.a, b: e.dataset.b }; }
+  const first = !stack.length; if (first) { const e = document.activeElement; came = { e, do: e.dataset.do, a: e.dataset.a, b: e.dataset.b, j: e.closest('[data-j]')?.dataset.j }; }
   stack.push([id, arg]); const el = $('#leaf'); el.hidden = $('#veil').hidden = false; $('#page').inert = true; drawLeaf(true);
   if (first) stepIn();
   if (calm.matches) return;
@@ -163,6 +163,8 @@ APP.leaf = (id, arg) => {
 APP.back = () => { if (stack.length < 2) return APP.close(); stack.pop(); drawLeaf(true); };
 // "You are going" names one hearing: it does not stay on the screen under another one, whose panel or page says who is going there (R-440).
 APP.otherSitting = id => { const n = $('#undo:not([hidden]) [data-do=undo]')?.dataset.a, e = n && M.logOf().find(x => x.n === +n); if (e && /^att:/.test(e.on) && e.on !== `att:${id}`) $('#undo').hidden = true; };
+// The button that opened the panel is gone (Nudge became "Nudged 9:02 by you"): the keyboard stays on its row, else at the top of the page, not in the menu.
+const nearby = j => { const row = j && $(`.view:not([hidden]) [data-j="${CSS.escape(j)}"]`), h = $('.view:not([hidden]) h1'); if (h && !h.hasAttribute('tabindex')) h.tabIndex = -1; return row && row.querySelector('a[href],button') || h || $('nav [aria-current]'); };
 // on: a page opens next, and takes the panel's step in the browser's history.
 APP.close = (now, on) => {
   if (!stack.length) return; stack = []; APP.makeRoom(); markNav(); if (!on) stepOut(); const el = $('#leaf'), veil = $('#veil'); $('#page').inert = false;
@@ -170,7 +172,7 @@ APP.close = (now, on) => {
   const done = () => { if (!stack.length) { el.hidden = veil.hidden = true; el.innerHTML = ''; } };
   if (now || calm.matches) done(); else { veil.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 200, fill: 'forwards' }).finished.then(a => { done(); a.cancel(); }); el.animate([{ transform: 'none' }, { transform: 'translateX(100%)' }], { duration: 220, easing: EASE, fill: 'forwards' }).finished.then(a => { done(); a.cancel(); }); }
   // back to what opened it, or to its twin if the page was drawn again meanwhile
-  const back = !now && came && (document.contains(came.e) ? came.e : came.do && $$('#page [data-do]').find(x => x.dataset.do === came.do && x.dataset.a === came.a && x.dataset.b === came.b) || $('.view:not([hidden]) h1, nav [aria-current]')); if (back) back.focus({ preventScroll: true }); came = null;
+  const back = !now && came && (document.contains(came.e) ? came.e : came.do && $$('#page [data-do]').find(x => x.dataset.do === came.do && x.dataset.a === came.a && x.dataset.b === came.b) || nearby(came.j)); if (back) back.focus({ preventScroll: true }); came = null;
 };
 
 // ---------- changes and Undo ----------

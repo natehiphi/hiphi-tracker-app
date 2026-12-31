@@ -33,7 +33,7 @@ export function sayOf(n, plain) {
   const need = asking || !b.position && b.position !== 0 ? '' : K.needs(n), then = need ? ` ${dated(dot(need))}` : '';
   if (b.stage === 'governor') return `It is on the Governor’s desk.${mon}`; if (b.stage === 'final') return `It passed both chambers. The House and the Senate are agreeing on one version.${then}${mon}`;
   if (b.stage === 'floor') return `It waits for the vote of the full ${b.chamber}.${then}${mon}`;
-  const lost = M.lost(n) ? ` ${dated(dot(M.lostSays(n)))}` : ''; if (!b.at.length) return `No committee has it yet.${lost}${then}${mon}`;
+  const lost = M.lost(n) ? ` ${dated(dot(M.lostSays(n)))}` : ''; if (!b.at.length) return `No committee has it yet.${a.promised ? ` ${dated(dot(a.promised))}` : ''}${lost}${then}${mon}`;
   return `${a.promised ? `${of(b.at)} ${dated(dot(a.promised.replace(/^(Hearing|Vote) promised/, (x, w) => `promised a ${w.toLowerCase()}`)))}` : b.heard ? `${of(b.at)} heard it ${M.dayOf(b.heard.at) < -1 ? 'on ' : ''}${nb(esc(M.day(b.heard.at)))} and has not voted.` : `${of(b.at)} has not set a hearing.`}${lost}${then}${mon}`;
 }
 

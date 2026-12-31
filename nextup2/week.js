@@ -201,7 +201,6 @@ Object.assign(APP.verbs, {
   weekto: v => { const was = at(), w = Math.max(firstWeek().v, Math.min(lastWeek().v, v === '+' ? was + 1 : v === '-' ? was - 1 : +v)); if (w === was) return; change({ week: w ? time.ymd(time.T(monday(w), 12)) : '' });
     if (!document.activeElement || document.activeElement === document.body) focus('.wk-arrow:not([hidden])'); APP.say(`${span(w)}. ${LIST.title('week', q())}`);
     if (!APP.calm.matches) page().querySelectorAll('.wk').forEach(e => e.animate([{ opacity: 0, transform: `translateX(${w > was ? 28 : -28}px)` }, { opacity: 1, transform: 'none' }], { duration: 220, easing: APP.EASE })); },
-  weekof: v => { change({ who: v === 'mine' ? 'me' : v }); },
   weekdue: () => { change({ due: q().due ? '' : '1' }); if (q().due && !APP.phone.matches) page().querySelector('.wk-duehead')?.scrollIntoView({ block: 'nearest', behavior: APP.calm.matches ? 'auto' : 'smooth' }); },
   weekissue: () => { change({ cols: named(q()) ? '' : 'issue' }); focus('.li-main .u-open'); },
   weekas: v => { change({ as: v, sort: '' }); focus('.li-main .u-open'); },

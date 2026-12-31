@@ -84,7 +84,7 @@
 .p-copy i{flex:none;display:inline-flex;align-items:center;gap:var(--s1);min-width:28px;height:28px;justify-content:center;font:650 var(--t2)/1 "Commissioner",sans-serif;font-variation-settings:normal;letter-spacing:0;transition:transform .15s}
 .p-copy:hover i svg{transform:scale(1.12)}.p-copy:active i svg{transform:scale(.92)}
 .p-copy:hover>span{text-decoration:underline;text-underline-offset:5px;text-decoration-thickness:2px}
-.btn.p-copy i{gap:var(--s2);font:inherit}
+.btn.p-copy{font-weight:650;border-radius:var(--r3)}.btn.p-copy i{gap:var(--s2);font:inherit;min-width:0;height:auto}
 .p-para>.p-copy{justify-self:end;align-self:start;color:var(--quiet);height:44px;min-width:44px;justify-content:center;margin:-7px 0 -8px}
 .p-para>.p-copy:hover{color:var(--ink)}.p-para>.p-copy.did{color:var(--leaf)}
 

@@ -386,19 +386,12 @@ async function correct(r, patch, typed) {
 const dayWords = (r, day) => { const b = M.bill(r.bill_id), l = M.legislator(r.legislator_id); if (!b || !l) return r.body; const s = v => d => promise(l, b, r.committee, v, d), old = r.promised_on ? dayT(r.promised_on, 12) : null, mine = [s(false), s(true)].find(f => f(old) === r.body); return mine ? mine(day) : r.body; };
 /** the words in the box of a note, when they are ours and name the day: the same with the new one. null: somebody's own, which stay */
 export const dayedWords = (id, typed, was, to) => { const r = M.state().notes.find(x => x.id === String(id))?.raw; return r && (typed ?? r.body) === dayWords(r, was) ? dayWords(r, to) : null; };
-/** t: the words, and what else was changed: at (the day of the talk), bill, with (who was in it), day (the one a chair named; null: none) */
-export async function editNote(id, t) {
-  const n = M.state().notes.find(x => x.id === String(id)) || stop('That note is not there any more.'), r = n.raw, patch = { body: t.text }; if (t.at != null && dayOf(t.at) !== dayOf(n.at)) patch.met_on = ymd(t.at); if ('bill' in t) patch.bill_id = t.bill ? M.bill(t.bill).id : null; if (t.with) patch.talked_with = withWhom(t.with);
-  if ('day' in t && r.answer === 'will_schedule') { patch.promised_on = t.day != null ? ymd(t.day) : null; if (t.text === r.body) patch.body = dayWords(r, t.day); }
-  return { note: String(id), on: `n:${id}`, say: 'Note changed', back: await correct(r, patch, true) };
-}
 /** The day a chair named for the hearing they promised. On your own note of it, that note is corrected; on a teammate's, whose words are theirs, what you heard is a note of your own. */
 export async function promiseDay(n, leg, day) {
   const b = M.bill(n), l = M.legislator(leg), x = b.ask?.each[String(leg)], r = x && M.state().notes.find(t => t.id === x.id)?.raw; if (!r || x.word !== 'will_schedule') stop(`${n}: ${l.name} has not promised a ${b.heard ? 'vote' : 'hearing'} any more. Nothing was changed.`);
   const say = `${n}: ${l.name} promised a ${b.heard ? 'vote' : 'hearing'}${day != null ? ` for ${date(day)}` : ', with no day'}`; if (r.advocate_id !== meId()) return Object.assign(await note({ leg, legs: [String(leg)], bill: n, text: '', promised: day ?? true, at: now() }), { say });
   return { bill: n, note: String(r.id), on: `n:${r.id}`, say, back: await correct(r, { promised_on: day != null ? ymd(day) : null, body: dayWords(r, day) }) };
 }
-export async function dropNoteOf(id) { const n = M.state().notes.find(x => x.id === String(id)) || stop('That note is not there any more.'); await dropNote(n.raw); saveStore(); return { on: `n:${id}`, say: 'Note taken off', back: DEMO ? async () => { (db.demoNotes = db.demoNotes || []).unshift(n.raw); saveStore(); } : null }; }
 const SAYS = { 2: 'yes', 1: 'leaning_yes', 0: 'unknown', '-1': 'leaning_no', '-2': 'no' };
 export async function stance(n, leg, v) { const b = M.bill(n), l = M.legislator(leg), was = M.stance(n, leg)?.v || 0; if (was === v) return null;
   // Read again first: a teammate may have written a stand, or a note beside it, since this page was opened.

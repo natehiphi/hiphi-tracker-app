@@ -224,7 +224,6 @@ K.stay = stay;
 const unaim = () => Object.keys(mem).filter(k => /^talk:[^:]+:bill$/.test(k)).map(k => k.slice(0, -5)).forEach(k => { if (!(drafts[k] || '').trim() && !mem[k + ':promise'] && !mem[k + ':refused']) letGo(k); });
 const box = k => `[data-draft="${CSS.escape(k)}"]`, letGo = key => { ['in:', 'later:'].forEach(x => open.delete(x + key)); Object.keys(mem).concat(['', ':who', ':leg', ':at', ':bill'].map(x => key + x)).forEach(k => { if (k === key || k.startsWith(key + ':')) delete drafts[k]; }); };
 Object.assign(V, {
-  going: (id, on) => stay(() => A.going(M.hearing(id), on), '[data-key=going]'),
   // The chair's no, from the line that says they promised or were asked.
   filenext: (id, who) => { open.delete('next:' + id); return stay(() => A.fileNext(id, who), `[data-key="${CSS.escape('next:' + id)}"]`); },
   recall: id => stay(() => A.recall(id)),
@@ -233,11 +232,10 @@ Object.assign(V, {
   heard: (n, x) => { const [id, w] = x.split('|'), b = M.bill(n), l = M.legislator(id), yes = w === 'will_schedule', no = w === 'said_no'; if (b.ask && (b.ask.each[id] || {}).word === w) return; open.delete('ans:' + n); const k = `day:${n}:${id}`; if (yes) open.add(k); else open.delete(k);      // promised: for which day stands open at once
     return stay(async () => Object.assign(await A.note({ leg: id, legs: [id], bill: n, text: '', promised: yes, refused: no, unsaid: !yes && !no, at: M.now() }), { say: `${n}: ${l.name} ${yes ? `promised ${b.heard ? 'a vote' : 'a hearing'}` : no ? 'said no' : 'has not answered yet'}` }), `[data-key="${CSS.escape(yes ? k : 'ans:' + n)}"]`).then(e => { if (!e) { open.delete(k); open.add('ans:' + n); again(); } return e; }); },
   unfile: async id => { const own = !!$('#leaf [data-was="past"]'), e = await APP.change(() => A.unfile(id), { stay: true }); if (e && own) APP.back(); else again(); },
-  wholetitle: n => { open.add('title:' + n); if (APP.leafOpen) { const p = $('#leaf .p-title'); p.classList.add('all'); p.nextElementSibling.remove(); $('#leaf-title').focus({ preventScroll: true }); } else APP.draw(); },
   unfold: key => { const on = !open.has(key); on ? open.add(key) : open.delete(key); again(on && key.startsWith('name:') ? '.p-form input' : on && key.startsWith('nudge:') ? '.p-nudge .btn' : `[data-key="${CSS.escape(key)}"]`); },
   // Chosen: the choice folds away again, and says what it now is.
   position: async (n, p) => { const v = p === 'm' ? 'm' : +p, at = APP.leafOpen || APP.view === 'bill'; if (!at) return APP.change(() => A.position(n, v), { stay: true, tell: true }); const had = open.has('pos:' + n); open.delete('pos:' + n); const e = await stay(() => A.position(n, v), K.placing ? null : '[data-key=pos]'); if (!e && had) { open.add('pos:' + n); again(); } },
-  togglelead: (n, who) => { const b = M.bill(n); if (who === M.me() && b.leads.length === 1 && b.leads[0] === who) { open.delete('lead:' + n); open.delete('two:' + n); return again('[data-key=lead]'); }      // the only lead, marked already: that settles it. Stepping down has its own button
+  togglelead: (n, who) => { const b = M.bill(n); if (who === M.me() && b.leads.length === 1 && b.leads[0] === who) { open.delete('lead:' + n); open.delete('two:' + n); return APP.leafId === 'billmenu-lead' ? APP.close() : again('[data-key=lead]'); }      // the only lead, marked already: that settles it. Stepping down has its own button
     const off = b.leads.includes(who), more = adding(b) || !b.leads.length; if (M.can.leads && (off || more)) open.add('lead:' + n); else open.delete('lead:' + n); open.delete('two:' + n); return stay(() => off ? A.unlead(n, who) : A.lead(n, who, !more), off || more ? null : '[data-key=lead]'); },
   lead: (n, who) => stay(() => A.lead(n, who || M.me()), '[data-key=lead]'),
   unlead: n => { open.delete('lead:' + n); return stay(() => A.unlead(n, M.me()), '[data-do=lead]'); },
@@ -247,7 +245,6 @@ Object.assign(V, {
   track: n => { open.add('add:' + n); if (APP.leafOpen && cur && cur.id === 'untracked' && cur.arg === n) return again('#leaf-title'); APP.leaf('untracked', n); },
   // The check runs inside stay() too, so the busy mark, the words for a slow connection and one press at a time cover it (R-440).
   addsave: async n => { const f = F.outside(n); if (!f) return; let theirs = ''; const e = await stay(async () => (theirs = await K.taken(f)) ? null : A.track(n, f, K.chosen(f).send)); if (theirs) { open.delete('add:' + n); APP.redraw(); return APP.tell(theirs); } if (!e) return; K.forgetNew(f.id); open.delete('add:' + n); if (APP.view === 'bill' && APP.arg === n) return APP.close(); again('#leaf-title'); return e; },
-  moveissue: async n => { const x = $(`[data-mv="${CSS.escape(n)}"]`, root()), to = x && x.value; if (!to) return x && x.focus(); const k = 'move:' + n; open.delete(k); const e = await stay(() => A.moveIssue(n, to === 'none' ? null : to), `[data-key="${CSS.escape(k)}"]`); if (!e) { open.add(k); again(); } },
   untrack: async n => { const e = await APP.change(() => A.untrack(n), { stay: true, tell: true }); if (e) { APP.go('bills'); $('.view:not([hidden]) h1, nav [aria-current]')?.focus({ preventScroll: true }); } return e; },
   // From Next Up: what a chair answered goes where every talk goes; with one chair left to answer, they are chosen already.
   answer: n => { const l = M.chairsOf(M.bill(n)).filter(id => !M.told(M.wordOf(M.bill(n), id))); APP.leaf('talk', `${l.length === 1 ? `leg:${l[0]}|` : ''}bill:${n}`); },

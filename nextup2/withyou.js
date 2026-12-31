@@ -10,7 +10,7 @@ import { APP } from './app.js';
 import { mine as own, saveMine } from './keep.js';
 import { keysOff } from './keys.js';
 import { back } from './lines.js';
-import { queue, extras, backSays, behindYou } from './next.js';
+import { queue, extras, backSays, behindYou, unfiled } from './next.js';
 const { esc, does, line } = K, ME = () => S.me?.id, WEEK = 7 * 24, few = (n, one, more) => `${n} ${n === 1 ? one : more || `${one}s`}`;
 const short = t => { const d = M.dayOf(t), [w, n, m] = M.date(t).split(' '); return d <= 0 ? M.time(t) : d === 1 ? 'Tomorrow' : d < 21 ? `${w} ${n}` : `${n} ${m}`; };
 
@@ -51,9 +51,9 @@ const jobRows = j => [jobRow(j), ...M.lineOfJob(j.id).slice(1).map(x => ({ t: ''
 const extraRow = x => ({ t: x.until != null ? short(x.until) : '', b: x.title, n: x.bill ? `${M.bill(x.bill).name}, ${x.bill}` : [x.say].flat()[0], press: ['wy-x', x.id] });
 APP.verbs['wy-x'] = id => { APP.close(true); APP.go('next-up'); APP.openJob = id; APP.draw(); };
 
-// What waits for somebody else: testimony of mine with an approver, work I handed on, a chair who was asked.
+// What waits for somebody else: testimony of mine with an approver, work I handed on, what I approved and nobody has filed yet, a chair who was asked.
 const waiting = () => {
-  const jobs = M.waiting().flatMap(g => g.jobs).sort((a, b) => M.due(a).t - M.due(b).t), asked = M.unanswered(), sign = j => /^(approve|second)$/.test(j.kind);
+  const mine = M.waiting().flatMap(g => g.jobs), jobs = mine.concat(M.state().jobs.filter(j => unfiled(j) && !mine.some(x => x.id === j.id))).sort((a, b) => M.due(a).t - M.due(b).t), asked = M.unanswered(), sign = j => /^(approve|second)$/.test(j.kind);
   const l = jobs.map(j => ({ t: short(j.kind === 'check' ? j.start : M.due(j).t), b: `${M.bill(j.bill).name}, ${j.bill}`, n: `With ${M.who(j)} ${sign(j) ? 'to approve' : { write: 'to write', fix: 'to fix', file: 'to file', late: 'to file' }[j.kind] || ''}`.trim(), more: sign(j) && M.filesNext(j) === M.me() ? `You file by ${M.when(j.cap)}` : '', dot: true, press: ['leaf', 'bill', j.bill] }))
     .concat(asked.map(x => ({ t: short(x.stops), b: `${x.bill.name}, ${x.bill.number}`, n: x.done === 'refused' ? M.eachSays(x.bill) : `Asked ${M.list(M.chairsOf(x.bill).map(M.legislator).filter(Boolean).map(c => c.name)) || 'the chair'}, no answer yet`, press: ['answer', x.bill.number] })));
   const n = jobs.length, a = asked.length; return { l, say: [n && jobs.every(sign) ? `${n} ${n === 1 ? 'waits' : 'wait'} for approval` : n ? `${n} with others` : '', a ? few(a, 'chair to answer', 'chairs to answer') : ''].filter(Boolean).join(', ') };
@@ -88,6 +88,8 @@ function list() {
   const q = queue(), x = extras(), now = q.slice(0, 1).flatMap(jobRows), rest = q.slice(1), today = rest.filter(j => M.isToday(j) || j.kind === 'check'), later = rest.filter(j => !today.includes(j)).sort((a, b) => M.due(a).t - M.due(b).t), soon = e => e.until != null && M.dayOf(e.until) <= 0;
   const going = M.hearings().filter(h => M.dayOf(h.at) === 0 && M.goers(h).includes('You')).map(h => ({ t: M.time(h.at), b: 'You are going to a hearing', n: `${M.roomSay(h)}, ${h.bills.filter(M.mineToo).concat(h.bills).slice(0, 1).join('')}`, press: ['leaf', 'hearing', h.id] }));
   const sort = APP.places.sort && APP.toSort ? [{ t: String(APP.toSort), b: `New ${APP.toSort === 1 ? 'bill' : 'bills'} to sort`, n: APP.sortFirst < Infinity ? `The first hearing is ${M.when(APP.sortFirst)}` : '', press: ['leaf', 'sort'] }] : APP.places.sort && APP.sortNews ? [{ b: APP.sortNews, press: ['leaf', 'sort'] }] : [];
+  // Where publishing a changed position is switched on: how many wait for a yes.
+  const pub = APP.toPublish?.() || 0; if (pub) sort.push({ t: String(pub), b: pub === 1 ? 'Position to publish' : 'Positions to publish', press: ['leaf', 'positions'] });
   const w = waiting(), a = approver(), d = did(), dayOf0 = d.filter(e => M.dayOf(e.at) === 0).length, days = d.length ? `<p class="wy-note">Undo changes the tracker. What the Capitol has, it keeps.</p>${rows(d.map(e => ({ t: M.dayOf(e.at) === 0 ? M.time(e.at) : M.date(e.at).split(' ').slice(0, 2).join(' '), b: e.b, n: e.n, press: ['leaf', 'bill', e.bill], undo: e.undo })))}` : '';
   return `<div class="wy">${group('Now', now)}${group('Today', today.flatMap(jobRows).concat(x.filter(soon).map(extraRow), going))}${group('Later', later.flatMap(jobRows))}${group('Any time', x.filter(e => !soon(e)).map(extraRow).concat(sort))}${group('On record', record())}
     <div class="wy-foot">${w.l.length || a ? fold('wy:wait', w.say || a.b, rows([a, ...w.l].filter(Boolean))) : ''}${d.length ? fold('wy:done', dayOf0 ? `${dayOf0} done today` : `${d.length} done in the last 7 days`, days) : ''}${APP.places.other ? `<div class="wy-fold"><button type="button" class="wy-more" ${does('leaf', 'other')}>Other possible action items${line('next', 22, 3)}</button></div>` : ''}</div></div>`;

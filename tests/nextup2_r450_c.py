@@ -48,7 +48,7 @@ with sync_playwright() as p:
                 bad = []
                 for n, k in l:
                     if k in ('approve', 'second'): g.evaluate("n => __nextup.APP.leaf('past', n + '|now')", n); g.wait_for_timeout(350); bad += [('testimony', n, k, x) for x in g.evaluate(DARK, '#leaf')]
-                    g.evaluate("n => { __nextup.APP.close(true); location.hash = '#bill/' + n.replace(' ', ''); }", n); g.wait_for_timeout(350); bad += [('page', n, k, x) for x in g.evaluate(DARK, '#v-bill')]
+                    g.evaluate("n => { __nextup.APP.close(true); location.hash = '#bill/' + n.replace(' ', ''); }", n); g.wait_for_timeout(350); bad += [('page', n, k, x) for x in g.evaluate(DARK, '#v-bill') if x != 'Send']      # Send belongs to the box for a message to the team
                 ok(l and not bad, f'B12 {size}: {who}, a teammate’s job has no dark button ({len(l)} bills)', bad)
             g = page('NH', '#bill/HB1523'); t = g.evaluate("() => [...document.querySelectorAll('#v-bill .bp-move .bp-do .btn')].map(e => [e.textContent.trim(), e.className])")
             ok([x[0] for x in t] == ['Approve', 'Read the testimony'] and all('second' in x[1] for x in t), f'B12 {size}: whoever may approve it still can, with two outlined buttons', t); shot(g, 'B12')

@@ -185,7 +185,8 @@ const card = j => {
 const allLine = () => { const n = C.withYou().length, d = C.today().length; return `<button type="button" class="nx-all" ${does('leaf', 'withyou')}>${n ? `${n > 1 ? `All ${n}` : '1'} with you, ${d ? `${d === n && n > 1 ? 'all' : d} due today` : 'none due today'}` : 'All with you'}${line('next', 22, 3)}</button>`; };
 const willRead = j => M.goesTo(j, j.ids[0]).includes(M.me());
 const toRead = j => /^(write|fix)$/.test(j.kind) && willRead(j);
-const unfiled = j => !j.done && /^(file|late)$/.test(j.kind) && !M.has(j) && j.ids.length > 0 && j.cap > M.now() && (j.behind || M.dayOf(j.cap) <= 0) && (j.d?.approved_by === M.meId() || j.d?.second_approved_by === M.meId() || !!M.personOf(M.me())?.can_approve);
+/** approved, due today and not filed by whoever has it: whoever approved it, or may, is told */
+export const unfiled = j => !j.done && /^(file|late)$/.test(j.kind) && !M.has(j) && j.ids.length > 0 && j.cap > M.now() && (j.behind || M.dayOf(j.cap) <= 0) && (j.d?.approved_by === M.meId() || j.d?.second_approved_by === M.meId() || !!M.personOf(M.me())?.can_approve);
 const outWithPassed = () => (l => l.some(M.shutToday) ? l : [])(M.stillOut());
 const theirs = () => [...new Set(M.behind().filter(j => !M.has(j) && (j.by === M.me() || M.isLead(j.b) || toRead(j))).concat(M.state().jobs.filter(unfiled), outWithPassed()))].sort(M.outFirst), pressing = () => { const j = theirs()[0]; return j && (M.dayOf(j.cap) <= 0 || M.shutToday(j)) ? j : null; };
 /** the testimony of teammates that touches you and is behind: a bill you lead, work you handed on, or what will come to you to approve */
@@ -248,7 +249,7 @@ function ending() {
   const at = risk.length ? `<p class="nx-rest">${risk.length} of our bills ${risk.length === 1 ? 'is' : 'are'} at risk${yours ? yours === risk.length ? ', and yours' : `, ${yours} of them yours` : `, ${risk.length === 1 ? 'not' : 'none'} yours`}</p>` : '';
   const strip = phone.matches && t && l.length === 1 ? `<button type="button" class="comment nx-strip" ${does('word', t.bill)}><span><b>${esc(t.who)}</b> ${esc(M.lineSays(t))}</span></button>` : '';
   const said = strip || (t ? `<div class="nx-letter"><p class="comment"><b>${esc(t.who)}</b> ${esc(M.lineSays(t))}</p><p>About ${esc(M.bill(t.bill).name)}, <span class="nb">${esc(t.bill)}</span></p><p class="nx-letter-do"><button type="button" class="btn small second" ${does('word', t.bill)}>Answer ${esc(t.who)}</button>${l.length > 1 ? `<button type="button" class="nx-else" ${does('go', 'me/messages')}>${l.length - 1} more</button>` : ''}</p></div>` : '');
-  const body = plan ? plan.html : rest ? `<p class="nx-rest">${rest}</p>${M.DEMO ? '' : `<p class="nx-try"><a class="btn main" href="${M.practise()}" target="_blank" rel="noopener">Try a busy day<span class="sr">, opens the practice copy in a new tab</span>${line('out')}</a></p>`}`
+  const body = plan ? plan.html : rest ? `<p class="nx-rest">${rest}</p>${M.DEMO ? '' : `<p class="nx-try"><a class="btn main" href="${M.practise()}" target="_blank" rel="noopener">Try a busy day<span class="sr">, opens in a new tab</span>${line('out')}</a></p>`}`
     : `${yoursLater()}${at}${sorts ? main(['leaf', 'sort'], APP.sortMany ? 'Sort new bills' : `Sort ${APP.toSort} new ${APP.toSort === 1 ? 'bill' : 'bills'}`) : hasPlan() && !S.me.is_admin ? elsewhere() : main(['go', 'picture'], 'See the Big Picture')}`;
   const quiet = (!t || !!strip) && !plan; return { cards: rest ? ahead().slice(0, extras().some(x => x.aside) ? 1 : 0) : ahead(), pic: 0, html: `<article class="fld job open${plan ? '' : ' done'}${quiet ? ' nx-quiet' : ''}" data-k="all"><div class="g"></div>${quiet ? sun() : ''}<div class="in"><h1 class="d" tabindex="-1">${title}</h1>${body}${said}</div></article>` };
 }

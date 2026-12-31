@@ -42,11 +42,11 @@ def whose(p):
     b = p.chromium.launch()
     for who in PEOPLE:
         pg, errs = practice(b, who); d = pg.evaluate(DATA)
-        own = pg.evaluate("async () => (await import('./nextup2/count.js')).ours('me').length"); ok(pg.evaluate(WHOSE) == ('Yours' if own else 'Everyone'), f'{who}: Bills opens on Yours, or on everyone’s for somebody who has none', [own, pg.evaluate(WHOSE)]); at(pg, '#bills?who=me'); seen = set(pg.evaluate(ROWS)); ok(seen <= set(d['theirs']), f'{who}: Yours holds only their bills', sorted(seen - set(d['theirs']))[:8])
+        own = pg.evaluate("async () => (await import('./nextup2/count.js')).ours('me').length"); ok(pg.evaluate(WHOSE) == ('Yours' if own else 'Your coalitions' if who == 'SY' else 'Everyone'), f'{who}: Bills opens on Yours; for somebody who has none on their coalitions’, or on everyone’s', [own, pg.evaluate(WHOSE)]); at(pg, '#bills?who=me'); seen = set(pg.evaluate(ROWS)); ok(seen <= set(d['theirs']), f'{who}: Yours holds only their bills', sorted(seen - set(d['theirs']))[:8])
         ok(foot(pg, 'watch') == d['monitor'], f'{who}: the count of monitored bills at the foot is theirs', [foot(pg, 'watch'), d['monitor']]); ok(foot(pg, 'stopped') == d['stopped'], f'{who}: and the count of stopped ones, or law', [foot(pg, 'stopped'), d['stopped']])
         at(pg, '#bills?who=me&group=issue&also=watch,stopped'); unfold(pg); seen = set(pg.evaluate(ROWS)); names = set(pg.evaluate(HEADS)) - {'No issue yet'}
         ok(seen <= set(d['theirs']), f'{who}: by issue, with what we monitor and what stopped, still only theirs', sorted(seen - set(d['theirs']))[:8]); ok(set(d['must']) <= seen, f'{who}: and all of them', sorted(set(d['must']) - seen)[:8])
-        want = set(pg.evaluate("t => { const M = window.__nextup.M; return t.map(n => M.bill(n).issues[0]?.name).filter(Boolean); }", sorted(seen))); ok(names == want, f'{who}: every issue they have a bill on is there, and no other', [sorted(want - names)[:5], sorted(names - want)[:5]])
+        want = set(pg.evaluate("t => { const M = window.__nextup.M; return t.map(n => M.bill(n).issues[0]?.name).filter(Boolean); }", sorted(seen))); names = {re.sub(r'\s\d+$', '', x) for x in names}; ok(names == want, f'{who}: every issue they have a bill on is there, and no other', [sorted(want - names)[:5], sorted(names - want)[:5]])
         if SHOTS: pg.screenshot(path=f'{SHOTS}/1440-{who}-by-issue.png')
         at(pg, '#bills?who=me&group=issue'); press(pg, '#v-bills .li-who button:has-text("Everyone")'); q = pg.evaluate('location.hash'); ok('who=all' in q and 'group=issue' in q, f'{who}: Everyone stays by issue', q)
         ok(foot(pg, 'watch') == d['teamMonitor'], f'{who}: under Everyone the count is the team’s', [foot(pg, 'watch'), d['teamMonitor']])

@@ -147,13 +147,11 @@ export const toNudge = (j, p) => { const id = idOf(p); if (j.kind === 'check') r
 export const remindedSays = (j, p, them = p) => { const r = j.reminded?.[p]; return r ? `${r.mine ? 'You' : r.by} reminded ${them}, ${dayOf(r.at) ? when(r.at) : clockTime(r.at)}` : ''; };
 export const toneOf = j => { if (!has(j)) return j.ids.length ? 'mate' : 'nobody'; const d = dayOf(due(j).t); return nextUp()[0] === j ? 'now' : d <= 0 ? 'today' : d < 5 ? 'later' : 'far'; };
 export const behind = () => openJobs().filter(j => j.behind && j.ids.length && j.cap > now()).sort((a, b) => a.cap - b.cap);
-export const whyBehind = j => { if (j.late) return `${j.h?.testimony_deadline ? `The deadline was ${when(toT(j.h.testimony_deadline))}. ` : ''}The Capitol takes it until the hearing`; const t = j.missed; if (t == null) return ''; const by = dayOf(t) === 0 ? `by ${clockTime(t)}` : dayOf(t) === -1 ? `by ${clockTime(t)} yesterday` : `by ${date(t)}`; return j.kind === 'approve' || j.kind === 'second' ? `Was meant to be read ${by}` : j.kind === 'position' || j.kind === 'assign' ? `Was meant to be chosen ${by}` : `Was meant to be sent on ${by}`; };
 /** by when, inside a sentence. "Did it go in?" has no deadline: its hearing is what is said, and the day its picture shows (seen) */
 export const byWords = j => j.kind === 'check' ? `heard ${when(j.start)}` : `${j.kind === 'late' ? 'until' : 'by'} ${when(due(j).t)}`, seen = j => j.kind === 'check' ? j.start : due(j).t;
 /** a job's title inside a sentence: only its first letter is lowered, names keep theirs */
 export const lowTitle = j => { const t = titleOf(j); return t.charAt(0).toLowerCase() + t.slice(1); };
 const alive = b => b.stage !== 'stopped' && b.stage !== 'law', wanted = b => alive(b) && b.position !== 'm';
-export const chamberLegs = ch => Object.values(legsNow()).filter(l => l.chamber === ch).sort((a, b) => a.sort.localeCompare(b.sort)).map(l => l.id);
 export const live = () => S.bills.filter(alive), working = () => S.bills.filter(wanted), noLead = () => S.bills.filter(b => !b.leads.length && wanted(b)), watched = () => S.bills.filter(b => alive(b) && b.position === 'm');
 export const hearings = () => S.hearings.filter(h => !h.cancelled && h.at > now()), hearing = id => S.hearings.find(h => h.id === id) || null, hearingsOf = n => hearings().filter(h => h.bills.includes(n)), pastHearings = n => S.hearings.filter(h => h.bills.includes(n) && (h.cancelled || h.at <= now()));
 export const roomSay = h => h && h.room ? (/^[\d]+[A-Z]?$/i.test(h.room) ? `room ${h.room}` : h.room) : 'room not set yet';
@@ -169,8 +167,6 @@ export const whose = n => { const b = row(n), j = job(n); return !b || !alive(b)
 /** A hearing still to be asked for, with time left: it is in nobody's Next Up yet, and it is somebody's all the same. moveOf says so where a bill is looked at by itself. */
 export const toAsk = n => { const j = job(n); return j && j.soon && asking(j) ? j : null; };
 export const moveOf = n => { const j = toAsk(n); return !j ? whose(n) : has(j) ? { tone: 'yours', job: j } : { tone: 'mate', who: who(j), job: j }; };
-/** one colour for each bill, the same in every list: whose move it is. '' is ocean blue, at the Capitol */
-export const markOf = n => { const b = row(n), w = moveOf(n), filed = () => doneToday().some(e => e.bill === n && !job(e.job)) && whose(n).tone === 'capitol'; return b.stage === 'law' ? 'done' : w.tone === 'stopped' ? 'quietly' : w.job ? toneOf(w.job) : filed() ? 'done' : b.position === 'm' ? 'quietly' : b.leads.length ? '' : 'nobody'; };
 /** the same idea by the same short name, still moving, when this one has stopped and is no official twin of it */
 export const namesake = b => S.bills.find(x => x !== b && x.year === b.year && alive(x) && x.name === b.name) || null;
 /** a bill still in its first chamber with no hearing: what is missing */
@@ -193,7 +189,6 @@ export const wordOf = (b, id) => (b.ask?.each[String(id)] || {}).word || '', tol
 export const differ = b => { const w = chairsOf(b).map(id => wordOf(b, id)); return w.length > 1 && w.some(told) && new Set(w.map(x => told(x) ? x : '')).size > 1; };
 export const eachSays = b => list(chairsOf(b).map(id => { const l = legislator(id), w = wordOf(b, id); return l && `${l.name} ${w === 'said_no' ? 'said no' : w === 'will_schedule' ? `promised a ${b.heard ? 'vote' : 'hearing'}` : 'has not answered'}`; }).filter(Boolean));
 export const answer = n => { const b = row(n), h = hearingsOf(b.number)[0]; return { where: stillSays(b) || (b.stage === 'final' ? 'House and Senate are agreeing on one version' : b.stage === 'floor' ? `Waiting for the vote of the full ${b.chamber}` : place(b)), next: h ? `${when(h.at)}, ${roomSay(h)}` : null, moved: movedFrom(h), lost: lostSays(b.number), heard: !h && b.heard ? `Heard ${date(b.heard.at)}, no vote recorded` : '', needs: !h && b.needs ? date(b.needs) : null, stopped: b.stage === 'stopped', promised: !h && b.promised ? `${b.heard ? 'Vote' : 'Hearing'} ${b.promised !== true && dayOf(time.toT(b.promised)) < dayOf(now()) ? 'was ' : ''}promised${b.promised !== true ? ` for ${date(time.toT(b.promised))}` : ''}` : '', refused: !h && b.refused ? `${list(b.ask.no.map(id => legislator(id)?.name).filter(Boolean)) || 'The chair'} said no to a ${b.heard ? 'vote' : 'hearing'}` : '' }; };
-export const journey = b => { const other = b.own === 'House' ? 'Senate' : 'House', i0 = b.stage === 'law' ? 4 : b.stage === 'governor' ? 3 : b.stage === 'final' ? 2 : b.chamber === b.own ? 0 : 1; return [b.own, other, 'Final vote', 'Governor'].map((name, i) => ({ name, state: i < i0 ? 'done' : i === i0 ? (b.stage === 'stopped' ? 'stopped' : 'now') : 'ahead' })); };
 
 // ---------- where every bill stands against the deadlines ----------
 export { stands };
@@ -209,8 +204,6 @@ export const askers = b => { const j = openJobs().find(x => x.b === b && asking(
 export const practise = () => `?demo=1${db.me?.initials ? `&amp;as=${encodeURIComponent(db.me.initials)}` : ''}#next-up`;
 /** practice only: a teammate with something to do on this morning, the most first; for the page of somebody who has nothing */
 export const busiest = () => people().filter(p => p !== me()).map(p => ({ who: p, n: mine(p).filter(j => !j.done).length })).filter(x => x.n).sort((x, y) => y.n - x.n)[0];
-/** in a list: whose ask it is; the lead, unless it was handed on */
-export const askerSay = b => { const l = askers(b); return !l.length || l.join() === b.leads.join() ? leadSays(b) : `${any(l.map(p => p === me() ? 'You' : p))} to ask`; };
 /** the same, said before a day: who is to ask */
 export const askerTo = b => { const l = askers(b); return !l.length ? 'No lead, ask' : l.length === 1 && l[0] === me() ? 'You ask' : `${any(l.map(p => p === me() ? 'You' : p))} to ask`; };
 /** our letter for this bill at this hearing is in */
@@ -270,17 +263,6 @@ export function coming(scope) {
   gates().forEach(g => { if (late(g.t)) Object.assign(on(g.t), { gate: g, need: C.byGate(C.ours(scope === 'all' ? 'all' : 'me')).find(x => x.gate.id === g.id)?.list.length || 0 }); });
   const next = bills.filter(b => b.position != null && nextStop(b) && /needs|heard|set/.test(stands(b))).map(b => { const ask = stands(b) === 'needs', h = hearingsOf(b.number)[0], i = gateNo(b); return { bill: b, to: nextStop(b), gate: S.gates[Math.min(S.gates.length - 1, Math.max(0, i) + (ask ? 0 : 1))] || gateOf(b), after: h ? h.at : null, ask, started: !!b.early }; }).sort((a, b) => a.gate.t - b.gate.t || (a.after || 9e6) - (b.after || 9e6));
   return { days: [...days.values()].sort((a, b) => dayOf(a.t) - dayOf(b.t)), next, week: l.filter(x => x.week), jobs: (scope === 'all' ? openJobs() : nextUp()).filter(j => !j.soon && !asking(j) && j.kind !== 'no' && j.ids.length && !late(due(j).t)).length, bills: bills.length };
-}
-/** Bills in rows. Each row: title, tone, its bills in the order they need somebody. by: mine | all | issue */
-export function billRows(by) {
-  const rank = new Map(), soon = l => { l.forEach(b => { if (rank.has(b)) return; const j = job(b.number), h = hearingsOf(b.number)[0]; rank.set(b, j && !j.soon ? due(j).t : h ? 1000 + h.at : b.gate ? 5000 + b.gate.t : 9e5); }); return l.sort((a, b) => rank.get(a) - rank.get(b) || (a.num < b.num ? -1 : 1)); };
-  const l = S.bills.filter(wanted), watch = scope => { const w = scope.filter(b => alive(b) && b.position === 'm'); return w.length ? [{ title: 'Monitor', sub: 'nothing to do', tone: 'watch', bills: w }] : []; };
-  if (by === 'issue') { const g = {}; l.forEach(b => (g[b.issue || ''] = g[b.issue || ''] || []).push(b)); return Object.keys(g).sort((a, b) => !a - !b || a.localeCompare(b)).map(k => ({ title: k || 'No issue yet', issue: k || null, bills: soon(g[k]) })).concat(watch(S.bills)); }
-  if (by === 'all') { const g = {}; l.forEach(b => (b.leads.length ? b.leads : ['']).forEach(p => (g[p] = g[p] || []).push(b))); return Object.keys(g).sort().map(k => ({ title: k || 'No lead', who: k || null, bills: soon(g[k]) })).concat(watch(S.bills)); }
-  const mineAll = S.bills.filter(b => mineToo(b.number)), rows = [], yours = mineAll.filter(b => whose(b.number).tone === 'yours'); if (yours.length) rows.push({ title: 'Yours', tone: 'yours', bills: soon(yours) });
-  const w = waiting(); w.forEach(x => rows.push({ title: `With ${x.who}`, sub: x.what, tone: 'mate', bills: uniq(x.jobs.map(j => j.b)) }));
-  const cap = mineAll.filter(b => whose(b.number).tone === 'capitol'); if (cap.length) rows.push({ title: 'At the Capitol', sub: 'nothing to do now', tone: 'capitol', bills: soon(cap) });
-  rows.push(...watch(S.bills.filter(b => isLead(b)))); const stop = S.bills.filter(b => isLead(b) && b.stage === 'stopped' && b.position !== 'm'); if (stop.length) rows.push({ title: 'Stopped this year', tone: 'stopped', bills: stop }); return rows;
 }
 
 // ---------- the email that asks a chair for a hearing or a vote: the approved words (R-316 W3), to every chair whose address the tracker has ----------

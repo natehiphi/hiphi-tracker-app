@@ -34,7 +34,7 @@ def menu(p):
         pg.click('#leaf [data-do=go][data-a="me/help"]'); pg.wait_for_timeout(600); s = t.text('#v-me-help'); ok('Crossover' in s and 'Write testimony and get it filed' in s and 'Undo what you just did' in s, f'{tag}: Help has the words, the dates, how to, and the keys', s[:300]); ok(not pg.evaluate(OLD), f'{tag}: help, no way to the older app', pg.evaluate(OLD))
         go(t, '#next-up'); pg.click('#me'); pg.wait_for_timeout(500); pg.keyboard.press('Escape'); pg.wait_for_timeout(500); ok(not pg.locator('#leaf').is_visible() and pg.evaluate('document.activeElement.id') == 'me', f'{tag}: Escape closes it and focus goes back')
         go(t, '#picture'); ok('The team’s day' in t.text('#v-picture') and pg.evaluate(CURRENT) == ['Big Picture'], f'{tag}: the team’s day is in Big Picture', t.text('#v-picture')[:200])
-        go(t, '#week'); ok(pg.evaluate(CURRENT) == ['Week'], f'{tag}: Week is marked on Week', pg.evaluate(CURRENT)); pg.click('#tops a[href="#ahead"]'); pg.wait_for_timeout(500); ok(pg.locator('#v-ahead').is_visible() and pg.evaluate(CURRENT) == ['Week'], f'{tag}: Ahead stands beside it', pg.evaluate(CURRENT))
+        go(t, '#week'); ok(pg.evaluate(CURRENT) == ['Week'], f'{tag}: Week is marked on Week', pg.evaluate(CURRENT)); pg.click(':is(#tops, .view:not([hidden])) .u-tops a[href="#ahead"]'); pg.wait_for_timeout(500); ok(pg.locator('#v-ahead').is_visible() and pg.evaluate(CURRENT) == ['Week'], f'{tag}: Ahead stands beside it', pg.evaluate(CURRENT))
         if w > 1000: pg.keyboard.press('5'); pg.wait_for_timeout(300); ok(pg.locator('#v-legislators').is_visible(), f'{tag}: the key 5 is People'); pg.keyboard.press('4'); pg.wait_for_timeout(400); ok(pg.evaluate('window.__nextup.APP.view') == 'bills', f'{tag}: the key 4 is Bills')
         t.done(tag)
 
@@ -100,16 +100,16 @@ def week_fold(p):
         ok(folded_any > 0, f'week {w}: there was something to fold'); ok(not small(t, '#v-week .wk-asks'), f'week {w}: a thumb’s height'); t.done(f'week {w}')
 
 # ---------- Next Up: whose late work ----------
-def late(rec, follow=False, mine=False):
+def late(rec, follow=False, mine=False, days=0.3):
     """a teammate's letter that is behind, on a bill that is not yours; and a bill nobody leads with a hearing"""
-    quiet(rec); plain(rec); kv = by(rec, 'KV')['id']; b, c = fresh(rec), fresh(rec, 1); lead(rec, b, kv, *([rec.me['id']] if mine else [])); draft(rec, b, hearing(rec, b, days=0.3, due=1), 'draft', submitted_by=kv)
+    quiet(rec); plain(rec); kv = by(rec, 'KV')['id']; b, c = fresh(rec), fresh(rec, 1); lead(rec, b, kv, *([rec.me['id']] if mine else [])); draft(rec, b, hearing(rec, b, days=days, due=1), 'draft', submitted_by=kv)
     if follow: rec.data['bill_follows'] = [{'advocate_id': rec.me['id'], 'bill_id': b['id']}]
     lead(rec, c); hearing(rec, c, days=9); return b
 LATE = "() => window.__nextup.M.behind().map(j => j.bill)"
 @test
 def whose_late(p):
     num = lambda b: f"{b['bill_number'][:2]} {int(b['bill_number'][2:])}"
-    for tag, kw, shown, admin in [('not yours', {}, False, False), ('you follow', {'follow': True}, False, False), ('you lead with them', {'mine': True}, None, False), ('you approve', {}, True, 'approver'), ('an admin, while somebody else approves', {}, False, True)]:
+    for tag, kw, shown, admin in [('not yours', {}, False, False), ('you follow', {'follow': True}, False, False), ('you lead with them', {'mine': True}, None, False), ('you approve', {}, False, 'approver'), ('you approve, under two hours', {'days': 0.07}, True, 'approver'), ('not yours, under two hours', {'days': 0.07}, False, False), ('an admin, while somebody else approves', {}, False, True)]:
         def setup(rec, kw=kw, admin=admin):
             b = late(rec, **kw)
             if admin == 'approver': rec.me.update(can_approve=True)
@@ -117,8 +117,9 @@ def whose_late(p):
             return b
         t = Page(p, setup=setup); b = t.x; n = num(b); s = t.text()
         ok(n in t.pg.evaluate(LATE), f'late, {tag}: the letter is behind', t.pg.evaluate(LATE))
-        seen = t.pg.locator('#v-next-up .nx-urgent, #v-next-up .nx-too').count() > 0
+        seen = n in ' '.join(t.pg.locator('#v-next-up .nx-yellow').all_inner_texts()).replace('\xa0', ' ')      # since R-451: only when the Capitol closes within two hours, and you may help. Before that it stands on Big Picture, for everybody
         if shown is not None: ok(seen == shown, f"late, {tag}: {'said' if shown else 'not said'} in Next Up", s[:400])
+        t.pg.evaluate("window.__nextup.APP.to('#picture')"); t.pg.wait_for_selector('#v-picture h1'); t.pg.wait_for_timeout(400); ok(n in t.text('#v-picture').replace('\xa0', ' '), f'late, {tag}: Big Picture has it at risk, for everybody', t.text('#v-picture')[:300]); t.pg.evaluate("window.__nextup.APP.go('next-up')"); t.pg.wait_for_timeout(300)
         # a bill nobody leads is a job, "Choose who leads it", for whoever approves; an admin gets it only when nobody does (R-439)
         lists = t.pg.evaluate("() => window.__nextup.M.nextUp().some(j => j.kind === 'assign')")
         ok(lists == (admin == 'approver'), f"late, {tag}: choosing who leads the bill nobody leads is {'' if admin == 'approver' else 'not '}on your list", s[:400])

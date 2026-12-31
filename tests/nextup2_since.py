@@ -50,7 +50,7 @@ with sync_playwright() as p:
                 total = pg.evaluate("(()=>{const m=document.querySelector('.sn-one span').textContent.match(/and (\\d+) more/); return 1+(m?+m[1]:0)})()")
                 ok(rows.count() == total and pg.locator('#leaf .p-h').count() >= 1, f'{tag}: the panel lists all {total}, by day', rows.count())
                 first = rows.first.get_attribute('data-b') or rows.first.get_attribute('data-a'); rows.first.click(); pg.wait_for_timeout(500)
-                ok(pg.locator('#leaf [data-do=back]').count() == 1, f'{tag}: a line opens its bill, with a way back')
+                ok(pg.locator('.view:not([hidden]) .ln-way :is(a,button)').first.is_visible() and pg.evaluate('location.hash') != '#next-up', f'{tag}: a line opens its page, with a way back', pg.evaluate('location.hash'))
                 pg.keyboard.press('Escape'); pg.wait_for_timeout(300); pg.keyboard.press('Escape'); pg.wait_for_timeout(500)
                 ok(pg.locator('.sn.sn-read').count() == 1, f'{tag}: once opened the line goes quiet, and stays')
             pg.context.close()
@@ -81,7 +81,7 @@ with sync_playwright() as p:
             said = lambda: pg.locator('#undo').inner_text() if pg.locator('#undo').is_visible() else ''
             pg.evaluate("i => window.__nextup.APP.open('lost', `hearing/${i}`)", hid); pg.wait_for_timeout(600); ok('You are going' in said(), 'the confirmation stays on its own hearing\'s page', said())
             pg.evaluate("i => window.__nextup.APP.open('lost', `hearing/${window.__nextup.M.hearings().find(h => h.id !== i).id}`)", hid); pg.wait_for_timeout(600); ok('You are going' not in said(), 'and not on another hearing\'s page', said())
-            pg.evaluate("window.__nextup.APP.go('next-up')"); pg.wait_for_timeout(600)
+        pg.evaluate("window.__nextup.APP.go('next-up')"); pg.wait_for_timeout(600)
         pg.evaluate("""([id, how]) => { const M=window.__nextup.M, h=M.hearing(id), k='nu2:since:'+M.meId(), v=JSON.parse(sessionStorage.getItem(k));
           v.base = [`${h.code}|${h.rows[0].scheduled_at}`]; sessionStorage.setItem(k, JSON.stringify(v));
           if (how === 'Hearing called off') h.cancelled = true; else { h.was = {at: h.at, room: h.room}; h.at += 24; h.rows = h.rows.map(r => ({...r, id: 'moved-' + r.id, scheduled_at: '2026-03-18T19:00:00Z', notice_posted_at: '2026-03-16T18:30:00Z'})); }

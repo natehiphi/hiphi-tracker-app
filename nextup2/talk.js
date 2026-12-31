@@ -49,7 +49,7 @@ const withWhom = ids => !ids?.length || ids.length === 1 && ids[0] === M.meId() 
 const add = async (leg, billId, body, opts) => { const r = await DB.addLegNote(legRow(leg), billId, body, opts); if (!DEMO) (S.chairAsks = S.chairAsks || []).push(r); return r; };
 const drop = async r => { await DB.delLegNote(r.id, r.legislator_id); S.chairAsks = (S.chairAsks || []).filter(x => x.id !== r.id); };
 /** who can have answered about a hearing for this bill: the chair of the committee that has it, or anybody of its chamber while no committee is named; not once it has a hearing, or they said it already */
-const mayAnswer = (b, id) => !!b && b.stage === 'second' && !b.heard && !M.hearingsOf(b.number).length && !M.told(M.wordOf(b, id)) && (b.at.length ? M.chairsOf(b).includes(String(id)) : M.legislator(id)?.chamber === b.chamber);
+const mayAnswer = (b, id) => !!b && b.stage === 'second' && !b.heard && !M.hearingsOf(b.number).length && (!b.at.length || !M.told(M.wordOf(b, id))) && (b.at.length ? M.chairsOf(b).includes(String(id)) : M.legislator(id)?.chamber === b.chamber);
 // Our own sentence, only when they wrote none. act.js writes the same ones, and the rest of the app knows them by their words.
 const ours = (answer, l, b, day) => { const at = b.at.length ? ` (${b.code})` : '', what = `a hearing on ${b.raw.bill_number}${at}`; return answer === 'will_schedule' ? `${l.name} will schedule ${what}${day ? `, on ${M.date(dayT(day, 12))}` : ''}.` : answer === 'said_no' ? `${l.name} said no to ${what}.` : `Asked for ${what}.`; };
 /** save({ legs, text, bill, issue, day, inIt, answer, on }): one row for each of them. If one is refused, the ones already written are taken back */
@@ -163,7 +163,8 @@ const team = s => !M.can.notes ? '' : `<div class="u-field"><p class="u-label" i
 const earlier = t => { const l = (t.raw.history || []).slice().reverse(); return l.length ? `<details class="talk-was"><summary>Earlier wording</summary>${l.map(x => `<p>${esc(x.body)}<br><span>${esc(up(dayWords(toT(x.at))))}</span></p>`).join('')}</details>` : ''; };
 
 U.panel('talk', a => {
-  open = a || ''; const s = st(), t = s.note && noteOf(s.note); if (s.asked) return stand(s); if (s.note && !t) return { title: 'This talk is not here any more', html: '' };
+  open = a || ''; if (st().asked && !$('#leaf:not([hidden]) :is(.talk-four,#talk-said)')) forms.delete(open);      // closed at the question after a talk was saved: opened again it is the next talk, not that question
+  const s = st(), t = s.note && noteOf(s.note); if (s.asked) return stand(s); if (s.note && !t) return { title: 'This talk is not here any more', html: '' };
   return { title: t ? 'Change this talk' : 'Write down a talk', sub: t ? `With ${namesOf(s.legs)}` : '',
     html: `<div class="u-form talk">${t ? '' : who(s)}
       <div class="u-field" data-talk="said"><label class="u-label" for="talk-said">What did they say?</label><textarea id="talk-said" rows="4" maxlength="4000" data-draft="${esc(words(open))}">${esc(K.drafts[words(open)] ?? (t ? t.text : ''))}</textarea><p class="u-miss" hidden>Write what they said first</p></div>
