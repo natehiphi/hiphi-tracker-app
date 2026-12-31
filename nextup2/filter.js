@@ -17,7 +17,7 @@ const { esc, does } = K, U = UI.U || UI, D = TWO.D || TWO, FEW = 7;      // FEW:
 const split = v => String(v ?? '').split(',').filter(Boolean), defOf = (d, key) => (d.filters || []).find(f => f.key === key);
 const valuesOf = (f, q) => f.words === true ? (String(q[f.key] || '').trim() ? [String(q[f.key]).trim()] : []) : split(q[f.key]);
 const open = new Map(), whole = new Set(), typed = new Map();      // which line stands open, for each list; which of them show every choice; what is typed in its box
-let naming = '';      // the list that is being given a name
+let naming = '', renaming = '';      // the list that is being given a name; the saved one that gets another
 
 // ---------- the questions ----------
 /** test(def, q, but): a function that says whether a row stays. but: a filter left out, to count what its choices would give */
@@ -64,9 +64,10 @@ const same = (a, b) => { const k = o => JSON.stringify(Object.entries(o || {}).f
 export const lists = id => D.lists?.(id) || [];
 /** which saved list this is, if any */
 export const isList = (id, q) => lists(id).find(l => same(l.q, q)) || null;
+const newName = (id, x) => U.form(`fi-name:${x.id}`, { ask: [{ key: 'name', label: 'Its new name', kind: 'text', value: x.name, must: true }], send: 'Save the name', save: v => D.renameList(x.id, v.name), then: () => { renaming = ''; again(id); } });
 function saved(id, q) {
   const l = lists(id), on = open.get(id) === ':lists', any = Object.keys(q).length > (q.who ? 1 : 0), out = [];
-  if (l.length) out.push(`<div class="fi-line${on ? ' on' : ''}"><button type="button" class="fi-name" ${does('fi-fold', ':lists')} aria-expanded="${on}"><span>Your saved lists</span><b class="none">${l.length}</b>${chev}</button>${on ? `<div class="fi-box">${l.map(x => `<div class="fi-own"><button type="button" class="fi-one" ${does('fi-load', x.id)} aria-pressed="${same(x.q, q)}"><span>${esc(x.name)}</span></button><button type="button" class="fi-drop" ${does('fi-drop', x.id)} aria-label="Remove the list ${esc(x.name)}">Remove</button></div>`).join('')}</div>` : ''}</div>`);
+  if (l.length) out.push(`<div class="fi-line${on ? ' on' : ''}"><button type="button" class="fi-name" ${does('fi-fold', ':lists')} aria-expanded="${on}"><span>Your saved lists</span><b class="none">${l.length}</b>${chev}</button>${on ? `<div class="fi-box">${l.map(x => renaming === String(x.id) ? `<div class="fi-form">${newName(id, x)}</div>` : `<div class="fi-own"><button type="button" class="fi-one" ${does('fi-load', x.id)} aria-pressed="${same(x.q, q)}"><span>${esc(x.name)}</span></button><button type="button" class="fi-drop" ${does('fi-rename', x.id)} aria-label="Give the list ${esc(x.name)} another name">Rename</button><button type="button" class="fi-drop" ${does('fi-drop', x.id)} aria-label="Remove the list ${esc(x.name)}">Remove</button></div>`).join('')}</div>` : ''}</div>`);
   const d = LIST.def(id);
   if (naming === id) out.push(`<div class="fi-line fi-form">${U.form(`fi-save:${id}`, { ask: [{ key: 'name', label: 'What do you call this list?', kind: 'text', value: LIST.title(id, q).slice(0, 40), must: true }], send: 'Save this list', save: v => D.saveList(id, String(v.name).trim().slice(0, 40), LIST.keepable(d, q)), then: () => { naming = ''; again(id); } })}</div>`);
   else if (any && !isList(id, q)) out.push(l.length < 8 ? `<div class="fi-line"><button type="button" class="fi-save" ${does('fi-save', id)}>Save this list${chev}</button></div>` : '<div class="fi-line"><p class="fi-note">You have eight saved lists. Remove one to save another.</p></div>');
@@ -87,7 +88,7 @@ const show = id => { const n = LIST.rows(id, LIST.q(id)).length; return n ? `Sho
 // Only over the list it narrows: its presses mean the list one is looking at.
 U.panel('filter', id => LIST.now() === id && LIST.def(id) && ({ title: 'Filter', html: `<div class="fi" data-id="${esc(id)}"></div>`, foot: `<button type="button" class="btn main fi-show" ${does('close')}>${esc(show(id))}</button>`, after: el => { const b = el.querySelector('.fi'); if (b) fill(b, id); } }));
 /** open(id): the filter of a list that is on the page */
-const openIt = id => { open.delete(id); naming = ''; APP.phone.matches ? APP.leaf('filter', id) : LIST.side(id, 'filter'); };
+const openIt = id => { open.delete(id); naming = renaming = ''; APP.phone.matches ? APP.leaf('filter', id) : LIST.side(id, 'filter'); };
 export { openIt as open };
 export const F = { open: openIt, chosen, test, pressed, bare, still, put, fill, again, lists, isList };
 
@@ -95,11 +96,12 @@ export const F = { open: openIt, chosen, test, pressed, bare, still, put, fill, 
 const go = (id, q) => { LIST.change(id, q); again(id); };
 Object.assign(APP.verbs, {
   'fi-open': id => LIST.sideOf(id) === 'filter' && !APP.phone.matches ? LIST.side(id, '') : openIt(id),
-  'fi-fold': key => { const id = LIST.now(); open.get(id) === key ? open.delete(id) : open.set(id, key); naming = ''; again(id); },
+  'fi-fold': key => { const id = LIST.now(); open.get(id) === key ? open.delete(id) : open.set(id, key); naming = renaming = ''; again(id); },
   'fi-all': key => { whole.add(key); again(LIST.now()); },
   'fi-set': (key, value) => { const id = LIST.now(), q = LIST.q(id); go(id, pressed(LIST.def(id), q, key, value)); },
   'fi-save': id => { naming = id; open.delete(id); again(id); document.querySelector('.fi-form input')?.focus(); },
   'fi-load': k => { const id = LIST.now(), l = lists(id).find(x => String(x.id) === String(k)); if (l) go(id, isList(id, LIST.q(id))?.id === l.id ? { who: LIST.q(id).who } : still(LIST.def(id), l.q)); },      // a second press goes back to the usual list
+  'fi-rename': k => { renaming = String(k); again(LIST.now()); const i = [...document.querySelectorAll('.fi-form input')].find(e => e.getClientRects().length); i?.focus(); i?.select(); },
   'fi-drop': async k => { const id = LIST.now(); await APP.change(() => D.dropList(k), { stay: true }); again(id); },
 });
 APP.saves?.('fi-drop');

@@ -7,8 +7,6 @@ import * as C from './count.js';
 import { KIT as K } from './kit.js';
 import { APP } from './app.js';
 import * as L from './links.js';
-import * as A from './act.js';
-import * as U from './ui.js';
 import { LIST } from './list.js';
 
 const { esc } = K, nb = s => `<span class="nb">${s}</span>`, up = s => s ? s[0].toUpperCase() + s.slice(1) : '';
@@ -42,8 +40,10 @@ const STAGE = [['first', 'In its first chamber'], ['second', 'In its second cham
 const camps = () => (S.campaigns || []).filter(c => !c.archived_at), campOf = v => camps().find(c => c.slug === v || c.id === v), inCamp = (b, v) => (S.billCampaigns?.[b.id] || []).includes(campOf(v)?.id), campsOf = b => (S.billCampaigns?.[b.id] || []).map(id => camps().find(c => c.id === id)?.public_name).filter(Boolean);
 const TESTIMONY = [['write', 'To write or fix'], ['approve', 'Waits for approval'], ['file', 'To file'], ['late', 'Late'], ['in', 'Filed at least once'], ['no', 'None yet']];
 const testimony = (b, v) => { const j = letter(b); return v === 'late' ? risk().get(b)?.why === 'late' : v === 'in' ? b.past.length > 0 : v === 'no' ? !j && !b.past.length : !!j && (v === 'write' ? /^(write|fix)$/ : v === 'approve' ? /^(approve|second)$/ : /^(file|late|check)$/).test(j.kind); };
-const plain = LIST.per(() => new Map()), text = b => { const m = plain(); if (!m.has(b)) m.set(b, M.slug(`${b.name} ${b.about} ${b.number} ${b.number.replace(' ', '')} ${b.issues.map(i => i.name).join(' ')}`)); return m.get(b); };
+const plain = LIST.per(() => new Map()), text = b => { const m = plain(); if (!m.has(b)) m.set(b, M.slug(`${b.name} ${b.about} ${b.raw.title || ''} ${b.raw.description || ''} ${b.number} ${b.number.replace(' ', '')} ${b.issues.map(i => i.name).join(' ')}`)); return m.get(b); };
 const introducers = LIST.per(() => { const m = new Map(); LIST.base(LIST.def('bills')).forEach(b => b.from.forEach(id => m.set(String(id), 1))); return [...m.keys()].map(id => [id, M.legislator(id)?.name]).filter(x => x[1]).sort((a, b) => a[1].localeCompare(b[1])); });
+// Every committee a bill was sent to: the ones behind it, the one it is in, and the ones still to come. "CPH/WAM" is two.
+const ever = new WeakMap(), sentTo = b => { let l = ever.get(b.raw); if (!l) ever.set(b.raw, l = [...new Set([...(b.raw.referrals || []), b.raw.committee || ''].flatMap(c => String(c).split(/[/,\s]+/)).filter(Boolean).concat(b.at))]); return l; };
 const filters = [
   { key: 'words', name: 'Words', words: true, test: (b, v) => { const t = text(b); return M.slug(v).split('-').filter(Boolean).every(w => t.startsWith(w) || t.includes(`-${w}`)); } },
   { key: 'issue', name: 'Issue', many: true, words: v => M.issueOf(v) || v, options: () => (S.issues || []).filter(i => !i.archived_at).map(i => [slugOf(i), i.name]).sort((a, b) => a[1].localeCompare(b[1])), test: (b, v) => b.issues.some(i => slugOf(i) === v) },
@@ -53,6 +53,7 @@ const filters = [
   { key: 'side', name: 'Position', many: true, options: () => POS, test: (b, v) => posOf(b) === v },
   { key: 'stage', name: 'Stage', many: true, options: () => STAGE, test: (b, v) => stageOf(b) === v },
   { key: 'committee', name: 'Committee now', many: true, words: v => M.stopName([v]) || v, options: () => [...new Set(M.bills().filter(alive).flatMap(b => b.at))].map(c => [c, M.stopName([c])]).sort((a, b) => a[1].localeCompare(b[1])), test: (b, v) => alive(b) && b.at.includes(v) },
+  { key: 'sent', name: 'Committee, ever', rare: true, many: true, words: v => M.stopName([v]) || v, options: () => [...new Set(M.bills().flatMap(sentTo))].map(c => [c, M.stopName([c])]).sort((a, b) => a[1].localeCompare(b[1])), test: (b, v) => sentTo(b).includes(v) },
   { key: 'testimony', name: 'Testimony', options: () => TESTIMONY, test: testimony },
   { key: 'coalition', name: 'Coalition', many: true, options: () => camps().map(c => [c.slug || c.id, c.public_name || c.name]), test: inCamp },
   { key: 'risk', name: 'At risk', rare: true, options: () => [['1', 'At risk'], ['late', 'Its testimony is late'], ['filing', 'Not filed, the Capitol closes soon'], ['ask', 'Nobody has asked, last day'], ['nolead', 'Nobody leads it, a week left']], test: (b, v) => { const r = risk().get(b); return !!r && (v === '1' || r.why === v); } },
@@ -63,8 +64,12 @@ const filters = [
   { key: 'only', name: 'Only', rare: true, many: true, options: () => [['changed', 'With changes'], ['carried', `Carried over from ${M.state().year - 1}`]], test: (b, v) => v === 'changed' ? !!b.raw.current_version : !!carryWords(b.raw) },
   // Left out until asked for. A stage or a position that names them asks for them too.
   { key: 'also', name: 'Also show', add: true, many: true, options: () => [['watch', 'Bills we monitor'], ['stopped', 'Stopped bills, and law'], ['last', 'Bills of earlier sessions'], ['muted', 'Bills you muted']],
-    test: (b, v, q) => v === 'watch' ? alive(b) && b.position === 'm' && !/monitor/.test(q.side || '') : v === 'stopped' ? dead(b) && !/stopped|law/.test(q.stage || '') : v === 'last' ? b.year !== M.state().year : q.who === 'me' && !!S.mutes?.has(b.id) },
+    test: (b, v, q) => v === 'watch' ? alive(b) && b.position === 'm' && !/monitor/.test(q.side || '') : v === 'stopped' ? dead(b) && !/stopped|law/.test(q.stage || '') : v === 'last' ? b.year !== M.state().year : /^(me|coalitions)$/.test(q.who) && !!S.mutes?.has(b.id) },
 ];
+
+// The coalitions this person helps (advocates.prefs.coalitions: 'all', or a list of ids). Somebody who leads nothing lands on their bills.
+const helped = LIST.per(() => { const c = S.me?.prefs?.coalitions; return new Set(camps().filter(x => c === 'all' || Array.isArray(c) && c.includes(x.id)).map(x => x.id)); });
+const helps = b => (S.billCampaigns?.[b.id] || []).some(id => helped().has(id));
 
 // ---------- the groups: what must happen first ----------
 const GROUPS = [
@@ -77,7 +82,12 @@ const GROUPS = [
 const byLead = () => [{ key: '', name: 'No lead', test: b => !b.leads.length }, ...[M.me(), ...M.people().filter(p => p !== M.me())].map(p => ({ key: p, name: p === M.me() ? 'You' : p, test: b => b.leads.includes(p) }))];
 // What the old page of deadlines said: which bills still have to get a hearing, by the day they stop without one.
 const byGate = () => [...C.byGate(C.need()).map(({ gate: g }) => ({ key: g.id, name: g.name ? `Must have a hearing by ${M.date(g.t)} (${g.name})` : 'Needs a hearing', test: b => stands(b) === 'needs' && (b.gate?.id || '') === g.id })), GROUPS.find(g => g.key === 'set'), GROUPS.find(g => g.key === 'watch'), GROUPS.find(g => g.key === 'dead'), GROUPS.find(g => g.key === 'rest')];
-const byIssue = () => [...M.issueNames().map(n => ({ key: n, name: n, test: b => b.issues[0]?.name === n })), { key: '', name: 'No issue yet', test: () => true }];
+// A bill with two issues stands under both. The name of an issue opens its page.
+const byIssue = () => [...M.issueNames().map(n => ({ key: n, name: n, shared: true, press: ['to', L.write({ v: 'issue', a: slugOf(M.issueRow(n) || { name: n }) })], test: b => b.issues.some(i => i.name === n) })), { key: '', name: 'No issue yet', test: () => true }];
+// Whom to ask: one block for each committee with its chair, the one with the earliest last day first. A bill that two committees hear together stands under both names at once.
+const byCommittee = q => { const m = new Map(); LIST.base(LIST.def('bills')).filter(b => alive(b) && b.at.length).forEach(b => { const k = b.at.join('/'), x = m.get(k) || m.set(k, { at: b.at, t: 9e9, b }).get(k); if (stands(b) === 'needs') x.t = Math.min(x.t, nextOf(b).t); });
+  return [...m].sort((a, b) => a[1].t - b[1].t || M.stopName(a[1].at).localeCompare(M.stopName(b[1].at))).map(([k, x]) => ({ key: k, name: `${M.stopName(x.at)}${chairsSay(x.b)}`, press: x.at.length === 1 ? ['to', L.write({ v: 'committee', a: x.at[0] })] : null, test: b => alive(b) && b.at.join('/') === k })).concat({ key: '', name: 'Not in a committee now', test: () => true }); };
+const chairsSay = b => { const l = M.chairsOf(b).map(id => M.legislator(id)?.name).filter(Boolean); return l.length ? `, ${M.list(l)}` : ''; };
 
 // ---------- the title: whose, how many, what they have in common ----------
 const THAT = { need: ['needs a hearing', 'need a hearing'], have: ['has a hearing', 'have a hearing'], week: ['has a hearing within seven days', 'have a hearing within seven days'], none: ['needs nothing now', 'need nothing now'] };
@@ -85,7 +95,7 @@ function title(q, n) {
   const one = v => v && !v.includes(',') ? v : '', topic = one(q.issue) ? M.issueOf(q.issue) : one(q.subject) ? M.subjects().find(c => c.key === q.subject)?.name : '', what = topic && topic.length <= 34 ? `${low(topic)} ` : '';
   const by = q.by && q.by.split(',').map(id => M.gates().find(g => g.id === id)?.t).filter(Boolean).sort((a, b) => b - a)[0], hearing = by ? `${n === 1 ? 'needs' : 'need'} a hearing by ${M.date(by)}` : THAT[q.hearing]?.[n === 1 ? 0 : 1];
   const that = [q.risk && (n === 1 ? 'is at risk' : 'are at risk'), hearing].filter(Boolean).join(' and ');
-  return `${q.who === 'me' ? 'Your' : 'Everyone’s'} ${n ? `${n} ` : ''}${what}${n === 1 ? 'bill' : 'bills'}${that ? ` that ${that}` : ''}`;
+  return `${q.who === 'me' ? 'Your' : q.who === 'coalitions' ? 'Your coalitions’' : 'Everyone’s'} ${n ? `${n} ` : ''}${what}${n === 1 ? 'bill' : 'bills'}${that ? ` that ${that}` : ''}`;
 }
 const low = s => /^[A-Z][a-z]/.test(s) && !/^(Hawai|Medic|Native)/.test(s) ? s[0].toLowerCase() + s.slice(1) : s;
 const numKey = b => { const m = /^(\D+)(\d+)/.exec(b.num); return [m[1], +m[2]]; }, soon = b => [nextOf(b).t, numKey(b)];
@@ -93,6 +103,9 @@ const numKey = b => { const m = /^(\D+)(\d+)/.exec(b.num); return [m[1], +m[2]];
 const none = q => {
   const year = M.state().year, everyone = q.who === 'all' ? '' : 'See everyone’s';
   if (q.risk) return ['Nothing here is at risk today.', 'See the bills that need a hearing', ['to', `#bills?who=${q.who || 'all'}&hearing=need`]];
+  const team = everyone && Object.keys(q).some(k => !/^(who|sort|group|cols|open)$/.test(k)) ? LIST.rows('bills', { ...q, who: 'all' }).length : 0;
+  if (team) return [`${q.who === 'me' ? 'No bill of yours' : 'No bill of your coalitions'} ${q.words ? `has “${q.words}” in it` : 'is like that'}.`, team === 1 ? 'See the one of everyone’s' : `See the ${team} of everyone’s`, ['li-who', 'all']];
+  if (q.words) return [`No bill of ours has “${q.words}” in it.`, 'Look everywhere for it', ['to', `#find?q=${encodeURIComponent(q.words)}`]];
   if (Object.keys(q).some(k => !/^(who|sort|group|cols|open)$/.test(k))) return ['No bill is like that.', 'Take the filters off', ['li-clear']];
   if (C.ours().length && everyone) return ['No bill of yours is moving right now.', everyone, ['to', '#bills?who=all']];
   if (M.ended()) return [`${M.overSays()} No bill is waiting on anybody.`, 'Show the ones that stopped, or are law', ['to', '#bills?who=all&also=stopped']];
@@ -105,28 +118,31 @@ const foot = q => {
   const on = String(q.also || '').split(',').filter(Boolean), n = LIST.rows('bills', q).length; if (!n) return '';
   return REST.filter(([k]) => !on.includes(k)).map(([k, say]) => [k, say, LIST.rows('bills', { ...q, also: [...on, k].join(',') }).length - n]).filter(x => x[2] > 0).map(([k, say, more]) => `<button type="button" class="li-rest" ${K.does('fi-set', 'also', k)}>${say(more)}<i class="fi-chev"></i></button>`).join('');
 };
+const touched = b => S.pulse?.[b.id]?.last_team_touch || null;
 const lead = b => !b.leads.length ? 'No lead' : M.list(b.leads.map(p => p === M.me() ? 'You' : p).sort((a, c) => (c === 'You') - (a === 'You')));
 
 LIST.define('bills', {
-  noun: ['bill', 'bills'], rows: () => M.bills(), key: b => b.number, called: b => `${b.name}, ${b.number}`, whose: { me: b => M.yoursBill(b) }, title, order: 'next',
+  noun: ['bill', 'bills'], rows: () => M.bills(), key: b => b.number, called: b => `${b.name}, ${b.number}`, whose: { me: b => M.yoursBill(b), coalitions: helps }, offers: w => w !== 'coalitions' || helped().size > 0 && helped().size < camps().length,      // whoever helps all of them has that list already: Everyone
+   title, order: 'next',
   cols: [
     { key: 'bill', name: 'Bill', phone: 1, cell: b => `<b>${esc(b.name)}</b>, ${nb(esc(b.number))}`, sort: numKey },
     { key: 'next', name: 'What comes next', width: 268, phone: 2, cell: nextSay, sort: soon },
     { key: 'lead', name: 'Lead', width: 104, phone: 2, cell: (b, phone) => esc(phone ? M.leadSays(b) : lead(b)), sort: b => b.leads.length ? lead(b) : '' },
     { key: 'side', name: 'Position', width: 168, cell: b => esc(M.POSITION[b.position]), sort: b => POS.findIndex(x => x[0] === posOf(b)) },
     { key: 'committee', name: 'Committee', width: 230, extra: true, cell: b => esc(alive(b) ? M.stopName(b.at) : ''), sort: b => alive(b) ? M.stopName(b.at) : '' },
+    { key: 'title', name: 'The Capitol’s title', width: 320, extra: true, cell: b => esc(b.raw.title || ''), sort: b => b.raw.title || null },
     { key: 'coalition', name: 'Coalition', width: 190, extra: true, cell: b => esc(campsOf(b).join(', ')), sort: b => campsOf(b)[0] },
     { key: 'last', name: 'Last action', width: 120, extra: true, cell: b => b.raw.last_action_date ? esc(M.date(M.toT(`${b.raw.last_action_date}T12:00:00-10:00`))) : '', sort: b => b.raw.last_action_date ? -Date.parse(b.raw.last_action_date) : null },
+    { key: 'touch', name: 'We last did something', width: 190, extra: true, cell: b => { const t = touched(b); return t ? esc(M.date(M.toT(t))) : 'Nothing yet'; }, sort: b => touched(b) ? -Date.parse(touched(b)) : null },
   ],
-  groupings: [['', 'What must happen first'], ['by', 'The day it stops'], ['lead', 'Who leads'], ['issue', 'Issue']],
-  groups: q => q.group === 'by' ? byGate() : q.group === 'lead' ? byLead() : q.group === 'issue' ? byIssue() : q.risk || q.hearing || q.by || q.words ? [] : GROUPS,
+  groupings: [['', 'What must happen first'], ['by', 'The day it stops'], ['lead', 'Who leads'], ['issue', 'Issue'], ['committee', 'Committee and chair']],
+  groups: q => q.group === 'by' ? byGate() : q.group === 'lead' ? byLead() : q.group === 'issue' ? byIssue() : q.group === 'committee' ? byCommittee(q) : q.risk || q.hearing || q.by || q.words ? [] : GROUPS,
   chips: [{ say: 'At risk', q: { risk: '1' } }, { say: 'Have a hearing', q: { hearing: 'have' } }, { say: 'Need one', q: { hearing: 'need' } }], filters,
   open: b => ['to', L.write({ v: 'bill', a: b.number })],
   beside: b => `<h2>${esc(b.name)}</h2><p>${nb(`<b>${esc(b.number)}</b>`)}, ${esc(up(M.place(b)))}${b.raw.current_version ? '. With changes' : ''}</p>${b.about && b.about !== b.name ? `<p>${esc(b.about)}</p>` : ''}<dl><dt>What comes next</dt><dd>${nextSay(b)}</dd>${b.gate && stands(b) === 'needs' ? `<dt>Stops without a hearing</dt><dd>${esc(M.date(b.gate.t))}</dd>` : ''}<dt>Lead</dt><dd>${esc(lead(b))}</dd><dt>Position</dt><dd>${esc(M.POSITION[b.position])}</dd>${campsOf(b).length ? `<dt>Coalition</dt><dd>${esc(campsOf(b).join(', '))}</dd>` : ''}</dl>`,
-  pick: [{ say: 'Follow', press: ['bills-follow'] }], none, foot,
+  pick: [],
+  none, foot,
   sheet: [['Bill', b => b.number], ['Name', b => b.name], ['What comes next', b => { const x = nextOf(b); return `${x.say}${x.at ? ` ${x.at}` : ''}`; }], ['Lead', b => b.leads.join(', ')], ['Position', b => M.POSITION[b.position]], ['Committee', b => alive(b) ? M.stopName(b.at) : ''], ['Coalitions', b => campsOf(b).join(', ')], ['Last action', b => b.raw.last_action || ''], ['Last action date', b => b.raw.last_action_date || '']],
 });
-// Follow is the one thing for several that is only one's own. The others (a lead, our position, asked the chair, a coalition) belong to picked.js.
-APP.verbs['bills-follow'] = () => { const l = LIST.picked('bills').filter(n => { const b = M.bill(n); return b && !M.isLead(b) && !M.follows(b); }); if (!l.length) return APP.tell('You lead or follow all of them already'); return APP.change(() => U.many(`Following ${l.length} ${l.length === 1 ? 'bill' : 'bills'}`, l, n => A.follow(n, true)), { stay: true }); };
-APP.saves('bills-follow');
+// What the bar does for several bills, and changing a lead or a position in the rows, is picked.js.
 APP.page('bills', { of: 'bills', top: 'Bills', name: () => 'Bills', draw: el => LIST.draw(el, 'bills'), scroller: () => LIST.scroller('bills') });
