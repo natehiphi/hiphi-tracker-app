@@ -17,10 +17,10 @@ APP.verbs['s2-show'] = k => APP.set({ q: { ...APP.at.q, show: k } });
 export const switches = l => `<ul class="s2-switches">${l.map(x => `<li><div><b>${esc(x.name)}</b>${x.say || x.why ? `<span>${esc([x.say, x.why].filter(Boolean).join(' '))}</span>` : ''}</div>${x.why ? `<em>${x.on ? 'On' : 'Off'}</em>` : `<button type="button" role="switch" class="p-sw" aria-checked="${!!x.on}" aria-label="${esc(x.name)}" ${does(...x.press)}><i></i><span>${x.on ? 'On' : 'Off'}</span></button>`}</li>`).join('')}</ul>`;
 /** moves([[what, where it goes, html?]]): what will change, line by line, before anything does. html: a choice at the end of the line */
 export const moves = l => l.length ? `<ul class="s2-moves">${l.map(([a, b, html]) => `<li><b>${esc(a)}</b>${html || `<span>${esc(b || '')}</span>`}</li>`).join('')}</ul>` : '';
-/** step('setup-archive', arg => ({ title, sub?, says?, moves?: [[what, where]], html?, note?, send, save(), then?(entry) } | null)): the panel before a step that changes much or cannot be taken back.
+/** step('setup-archive', arg => ({ title, sub?, says?, moves?: [[what, where]], html?, ask?, note?, send, save(values), then?(entry) } | null)): the panel before a step that changes much or cannot be taken back.
  *  It says first what changes and how much; the one dark button names the step. Open it with ['leaf', 'setup-archive', arg]. note says whether it can be taken back. When it is done the panel goes back to where one was. */
 export const step = (id, draw) => U.panel(id, arg => { const o = draw(arg); if (!o) return { title: 'This is not here any more', html: '' };
-  return { title: o.title, sub: o.sub, html: `${o.says ? `<p class="s2-says">${esc(o.says)}</p>` : ''}${moves(o.moves || [])}${o.html || ''}<div class="s2-go">${U.form(`${id}:${arg ?? ''}`, { ask: [], note: o.note, send: o.send, save: o.save, then: o.then || (() => APP.back()) })}</div>`, after: o.after }; });
+  return { title: o.title, sub: o.sub, html: `${o.says ? `<p class="s2-says">${esc(o.says)}</p>` : ''}${moves(o.moves || [])}${o.html || ''}<div class="s2-go">${U.form(`${id}:${arg ?? ''}`, { ask: o.ask || [], note: o.note, send: o.send, save: o.save, then: o.then || (() => APP.back()) })}</div>`, after: o.after }; });
 /** head('Sign-in', 'Signed in 16 March'): a heading inside a panel or a page, with its answer */
 export const head = (words, say) => `<h2 class="s2-h">${esc(words)}</h2>${say ? `<p class="s2-p">${esc(say)}</p>` : ''}`;
 /** does what `press` says, as a small button */
