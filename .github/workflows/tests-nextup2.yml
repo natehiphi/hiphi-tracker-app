@@ -68,6 +68,9 @@ jobs:
       - name: "Next Up 2: Setup: the session, alerts and connections, personal data (R-451)"
         if: ${{ !cancelled() && matrix.shard == 2 }}
         run: python3 tests/nextup2_setup2.py http://127.0.0.1:8833
+      - name: "Next Up 2: what the reviewers found in Setup, the supporters and the coalitions stays mended (R-451)"
+        if: ${{ !cancelled() && matrix.shard == 2 }}
+        run: python3 tests/nextup2_mended.py http://127.0.0.1:8833
       # machine 3, about 16 minutes
       - name: "Next Up 2: a late second press on the same spot does nothing to another job, and decides nothing"
         if: ${{ !cancelled() && matrix.shard == 3 }}

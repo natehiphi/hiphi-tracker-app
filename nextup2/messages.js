@@ -43,7 +43,7 @@ const about = r => r.bill ? K.named ? `${esc(M.nameOf(r.bill))}, ${nb(esc(r.bill
 const dot = r => r.unread ? '<i class="ms-new"></i><span class="sr">Not read. </span>' : '', who = r => r.note ? r.title : r.who, short = (s, n = 160) => s.length > n ? `${s.slice(0, n - 1).replace(/\s\S*$/, '')}…` : s;
 const f = q => ({ ...q, open: '' }), unread = q => LIST.rows('me/messages', f(q || LIST.q('me/messages'))).filter(r => r.unread);
 
-LIST.define('me/messages', {
+LIST.define('me/messages', { anew: true,
   noun: ['message', 'messages'], rows, key: r => r.key, called: r => `${who(r)}${r.bill ? ` on ${r.bill}` : ''}`, order: 'at', title: () => 'Messages',
   cols: [{ key: 'from', name: 'From', phone: 1, width: 230, cell: r => `${dot(r)}${r.unread ? `<b>${esc(who(r))}</b>` : esc(who(r))}`, sort: r => who(r) },
     { key: 'say', name: 'Message', phone: 2, cell: (r, small) => `${small ? '' : '<span class="ms-say">'}<span class="ms-about">${about(r)}</span>${small ? '' : '<br>'}${r.say ? `${small && about(r) ? '. ' : ''}${esc(short(r.say, small ? 90 : 160))}` : ''}${small ? '' : '</span>'}` },

@@ -66,6 +66,7 @@ const whoseOf = d => [...Object.keys(d.whose).filter(w => !d.offers || d.offers(
 const usual = id => { const d = def(id); return !d.whose ? {} : { who: d.start || whoseOf(d).find(w => w !== 'all' && base(d).some(F.test(d, { who: w }))) || 'all' }; };
 function current(id) {
   const d = def(id), at = APP.at?.v === d.page ? APP.at.q : null; if (at && Object.keys(at).length) return d.whose && !whoseOf(d).includes(at.who) ? { ...at, who: 'all' } : { ...at };      // an address says exactly what is shown
+  if (d.anew) return usual(id);      // Messages: a filter from yesterday would hide the one that is new
   if (left.get(id)?.me !== M.me()) { const m = memory(id); left.set(id, { me: M.me(), q: m && Object.keys(m).length && (!d.whose || whoseOf(d).includes(m.who)) ? F.still(d, m) : usual(id) }); } return { ...left.get(id).q };
 }
 export { current as q };

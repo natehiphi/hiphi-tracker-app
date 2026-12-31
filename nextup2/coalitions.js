@@ -67,7 +67,7 @@ const dayAt = t => nb(esc(`${M.day(t)} at ${M.time(t)}`)), firstOf = b => M.hear
 function work(x) {
   const out = [], until = b => M.askDay(b.number) ?? firstOf(b)?.at ?? b.gate?.t ?? Infinity;
   x.ours.filter(b => !b.leads.length).forEach(b => out.push({ kind: 'lead', b, t: until(b) }));
-  C.noAsk(x.ours).filter(b => b.leads.length && b.code).forEach(b => out.push({ kind: 'ask', b, t: until(b) }));
+  C.unasked(x.ours).filter(b => b.leads.length && b.code).forEach(b => out.push({ kind: 'ask', b, t: until(b) }));
   x.all.filter(b => !dead(b)).forEach(b => { const ask = M.askTodo(b.raw); (S.todos?.[b.id] || []).filter(t => !t.done && !t.assignee_id && t !== ask).forEach(t => out.push({ kind: 'todo', b, todo: t, t: t.due_date ? dayT(t.due_date) : Infinity })); });
   return out.sort((p, q) => p.t - q.t);
 }

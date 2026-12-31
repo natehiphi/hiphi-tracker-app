@@ -88,8 +88,9 @@ place('billmenu-mute', (b, n) => { let r = null; try { r = riskOf(b.raw); } catc
 // ---------- the stage, by hand ----------
 const stageOf = v => v ? STAGE_LABEL[v] || v : '';
 async function setStage(n, v) {
-  const b = M.bill(n), was = b.raw.stage_override || null, now = v || null; if (!M.admin()) plain('Only an admin can correct the stage.'); if (was === now) return null; const set = async x => { await DB.updateBill(b.raw.id, { stage_override: x }); saveStore(); F.forgetAll(`log:${b.raw.id}`); };
-  await set(now); return { bill: n, on: `st:${b.raw.id}`, say: now ? `${n} stands at “${stageOf(now)}” now, set by hand` : `${n} follows the Capitol’s record again`, back: () => set(was) };
+  const b = M.bill(n), was = b.raw.stage_override || null, now = v || null; if (!M.admin()) plain('Only an admin can correct the stage.'); if (was === now) return null; const stands = v => v ? `is set by hand to “${stageOf(v)}”` : 'follows the Capitol’s record';
+  const set = async (x, base, say) => { const r = await DB.saveBillFields(b.raw.id, { stage_override: x }, { stage_override: base }); saveStore(); F.forgetAll(`log:${b.raw.id}`); if (r.conflicts.length) plain(say(r.conflicts[0].theirs)); };
+  await set(now, was, v => `Somebody has changed the stage since you opened this. ${n} ${stands(v)} now. Nothing of yours was saved.`); return { bill: n, on: `st:${b.raw.id}`, say: now ? `${n} stands at “${stageOf(now)}” now, set by hand` : `${n} follows the Capitol’s record again`, back: () => set(was, now, v => `Somebody has changed the stage since. ${n} ${stands(v)} now. It was not taken back.`) };
 }
 place('billmenu-stage', (b, n) => !M.admin() ? { title: 'Only for admins', html: '' } : { title: 'Correct the stage', html: `<p>The Capitol’s record says <b>“${esc(stageOf(b.raw.stage) || 'nothing')}”</b>.${b.raw.stage_override ? ` It is set by hand to <b>“${esc(stageOf(b.raw.stage_override))}”</b>.` : ''}</p>${U.form(`stage:${n}`, {
   ask: [{ key: 'to', label: 'Where the bill really is', kind: 'one', value: b.raw.stage_override || '', options: [['', 'Automatic (what the Capitol says)'], ...STAGES] }], note: 'For everybody, until you set it back to Automatic. The Capitol’s own record is not changed.', send: 'Save', save: v => setStage(n, v.to), then: shut })}` });

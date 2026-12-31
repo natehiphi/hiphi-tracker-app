@@ -6,6 +6,7 @@
 import { S, DEMO, DEADLINE_ROWS } from '../staff6/data.js';
 import * as M from './m.js';
 import { KIT as K } from './kit.js';
+import { active } from './build.js';
 import { happened } from './happened.js';
 import { dayT, ymd, weekday, offDay } from './time.js';
 
@@ -30,8 +31,10 @@ export const ours = who => once(`ours:${who || ''}`, null, () => { const y = M.s
 const among = l => l || ours();
 // The three of them together are always all the bills.
 export const need = l => among(l).filter(b => M.stands(b) === 'needs'), have = l => among(l).filter(b => M.stands(b) === 'set'), rest = l => among(l).filter(b => !/^(needs|set)$/.test(M.stands(b)));
-/** needs a hearing, and nobody has written down that a chair was asked or has promised one */
-export const noAsk = l => need(l).filter(b => !b.ask);
+/** needs a hearing, and nobody has asked the chair yet */
+export const unasked = l => need(l).filter(b => !b.ask);
+/** ...and nobody has written down that they will */
+export const noAsk = l => unasked(l).filter(b => !(id => id && active(id))(M.askTodo(b.raw)?.assignee_id));
 /** the ones that need a hearing, by the day they stop without one, soonest first: [{ gate, t, list }] */
 export const byGate = l => { const g = new Map(); need(l).forEach(b => { const x = b.gate || { id: '', name: '', t: Infinity }; if (!g.has(x.id)) g.set(x.id, { gate: x, t: x.t, list: [] }); g.get(x.id).list.push(b); }); return [...g.values()].sort((a, b) => a.t - b.t); };
 

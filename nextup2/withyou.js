@@ -10,7 +10,7 @@ import { APP } from './app.js';
 import { mine as own, saveMine } from './keep.js';
 import { keysOff } from './keys.js';
 import { back } from './lines.js';
-import { queue, extras, backSays, behindYou, unfiled } from './next.js';
+import { queue, extras, backSays, behindYou, unfiled, asksLater } from './next.js';
 const { esc, does, line } = K, ME = () => S.me?.id, WEEK = 7 * 24, few = (n, one, more) => `${n} ${n === 1 ? one : more || `${one}s`}`;
 const short = t => { const d = M.dayOf(t), [w, n, m] = M.date(t).split(' '); return d <= 0 ? M.time(t) : d === 1 ? 'Tomorrow' : d < 21 ? `${w} ${n}` : `${n} ${m}`; };
 
@@ -85,7 +85,7 @@ const record = () => M.notKnown().filter(x => x.mine && !M.has(x.job)).map(x => 
   .concat(M.missedLately().filter(x => x.mine).map(x => ({ t: short(x.at), b: 'No testimony went in', n: `${M.bill(x.bill).name}, ${x.bill}`, press: ['leaf', 'bill', x.bill] })));
 
 const fold = (key, words, html) => { const on = K.open.has(key); return `<div class="wy-fold"><button type="button" class="wy-more" data-key="${key}" aria-expanded="${on}" ${does('unfold', key)}>${esc(words)}${line('down', 22, 3)}</button>${on ? html : ''}</div>`; };
-export const title = () => { const n = C.withYou().length, d = C.today().length; return !n ? 'Nothing is with you' : `${n} with you, ${d ? `${d} due today` : 'none due today'}`; };
+export const title = () => { const n = C.withYou().length, d = C.today().length; return !n ? `Nothing is with you${asksLater().length ? ' yet' : ''}` : `${n} with you, ${d ? `${d} due today` : 'none due today'}`; };
 function list() {
   const q = queue(), x = extras(), now = q.slice(0, 1).flatMap(jobRows), rest = q.slice(1), today = rest.filter(j => M.isToday(j) || j.kind === 'check'), later = rest.filter(j => !today.includes(j)).sort((a, b) => M.due(a).t - M.due(b).t), soon = e => e.until != null && M.dayOf(e.until) <= 0;
   const going = M.hearings().filter(h => M.dayOf(h.at) === 0 && M.goers(h).includes('You')).map(h => ({ t: M.time(h.at), b: 'You are going to a hearing', n: `${M.roomSay(h)}, ${h.bills.filter(M.mineToo).concat(h.bills).slice(0, 1).join('')}`, press: ['leaf', 'hearing', h.id] }));
@@ -93,9 +93,12 @@ function list() {
   // Where publishing a changed position is switched on: how many wait for a yes.
   const pub = APP.toPublish?.() || 0; if (pub) sort.push({ t: String(pub), b: pub === 1 ? 'Position to publish' : 'Positions to publish', press: ['leaf', 'positions'] });
   const w = waiting(), a = approver(), d = did(), dayOf0 = d.filter(e => M.dayOf(e.at) === 0).length, days = d.length ? `<p class="wy-note">Undo changes the tracker. What the Capitol has, it keeps.</p>${rows(d.map(e => ({ t: M.dayOf(e.at) === 0 ? M.time(e.at) : M.date(e.at).split(' ').slice(0, 2).join(' '), b: e.b, n: e.n, press: ['leaf', 'bill', e.bill], undo: e.undo })))}` : '';
-  return `<div class="wy">${group('Now', now)}${group('Today', today.flatMap(jobRows).concat(x.filter(soon).map(extraRow), going))}${group('Later', later.flatMap(jobRows))}${group('Any time', x.filter(e => !soon(e)).map(extraRow).concat(sort))}${group('On record', record())}
+  return `<div class="wy">${group('Now', now)}${group('Today', today.flatMap(jobRows).concat(x.filter(soon).map(extraRow), going))}${group('Later', later.flatMap(jobRows).concat(asksRow()))}${group('Any time', x.filter(e => !soon(e)).map(extraRow).concat(sort))}${group('On record', record())}
     <div class="wy-foot">${w.l.length || a ? fold('wy:wait', w.say || a.b, rows([a, ...w.l].filter(Boolean))) : ''}${d.length ? fold('wy:done', dayOf0 ? `${dayOf0} done today` : `${d.length} done in the last 7 days`, days) : ''}${APP.places.other ? `<div class="wy-fold"><button type="button" class="wy-more" ${does('leaf', 'other')}>Other possible action items${line('next', 22, 3)}</button></div>` : ''}</div></div>`;
 }
+// The chairs you will ask, yours by the bill or because you said “I’ll ask”. They become work a week before their last day; until then they are one line here, and this list.
+const bills = n => few(n, 'bill', 'bills'), asksRow = () => { const l = asksLater(); return l.length ? [{ t: short(M.due(l[0]).t), b: l.length === 1 ? M.kind(l[0]).title : 'Chairs to ask', n: l.length === 1 ? `${M.bill(l[0].bill).name}, ${l[0].bill}` : `For ${bills(l.length)}, this is the first day`, press: l.length === 1 ? ['leaf', 'bill', l[0].bill] : ['leaf', 'asks'] }] : []; };
+U.panel('asks', () => { const l = asksLater(); return { title: 'Chairs to ask', sub: l.length ? `For ${bills(l.length)}, each by the day it says` : '', html: l.length ? `<div class="wy">${rows(l.map(j => ({ t: short(M.due(j).t), b: `${M.bill(j.bill).name}, ${j.bill}`, n: M.kind(j).title, press: ['leaf', 'bill', j.bill] })))}</div>` : '<p class="p-none">No chair is left for you to ask later.</p>' }; });
 U.panel('withyou', () => ({ title: title(), html: list() }));
 APP.page('next-up/all', { of: 'next-up', name: () => 'All with you', draw: () => `<div class="ln-way">${back()}</div><h1 class="d">${esc(title())}</h1><div class="u-was leaf-body">${list()}</div>` });
 

@@ -106,7 +106,7 @@ def open_leave(t): go(t, '#setup/team'); row(t, t.x['kv']['full_name']); leaf(t,
 @test
 def hand_over(p):
     t = Page(p, setup=leaver); x = t.x; before = stands(t); s = open_leave(t); first = x['pt']['full_name'].split()[0]
-    ok(key(x['b']) in s and f'Stays with {first}' in s and 'Testimony on' in s and 'Call the chair' in s and x['c']['name'] in s and x['i']['name'] in s, 'leaving: everything is in the list before anything moves', s); ok(not t.rec.writes and not rpc(t, 'set_bill_leads') and not rpc(t, 'team_save'), 'leaving: nothing has moved yet')
+    ok(key(x['b']) in s and f'Stays with {first}' in s and 'Testimony on' in s and 'Call the chair' in s and x['c']['public_name'] in s and x['i']['name'] in s, 'leaving: everything is in the list before anything moves', s); ok(not t.rec.writes and not rpc(t, 'set_bill_leads') and not rpc(t, 'team_save'), 'leaving: nothing has moved yet')
     t.pg.select_option('#leaf [data-key=all]', x['pt']['id']); t.pg.wait_for_function("id => [...document.querySelectorAll('#leaf .s2-give select')].every(s => s.value === id)", arg=x['pt']['id']); click(t, '#leaf .u-send'); told(t, 'handed over'); w = rpc(t, 'set_bill_leads'); pt, kv = x['pt']['id'], x['kv']['id']
     ok(w == [{'p_bill_ids': [x['a']['id']], 'p_to': pt, 'p_group': None}], 'leaving: only the bill he leads alone goes through set_bill_leads', w); ok(t.rec.writes_to('bill_assignments', 'DELETE') and leads(t.rec, x['b']['id']) == [pt], 'leaving: of two leads the other stays', leads(t.rec, x['b']['id']))
     h = rpc(t, 'set_letter_holder'); ok([(y['p_draft'], y['p_to'], y['p_expect']) for y in h] == [(x['d']['id'], pt, None), (x['e']['id'], pt, kv)] or sorted((y['p_draft'], y['p_to'], y['p_expect'] or '') for y in h) == sorted([(x['d']['id'], pt, ''), (x['e']['id'], pt, kv)]), 'leaving: his testimony moves too', h)
@@ -124,15 +124,15 @@ def hand_over_fails(p):
 @test
 def hand_over_keep(p):
     t = Page(p, setup=leaver); open_leave(t); click(t, '#leaf label:has-text("Leave it on"), #leaf button:has-text("Leave it on")'); t.pg.wait_for_function("() => !/turn/i.test(document.querySelector('#leaf .u-send').innerText)"); click(t, '#leaf .u-send'); told(t, 'work is handed over'); ok(stands(t)['on'] and not rpc(t, 'team_save'), 'away for long: the work goes and the account stays on')
-    t.x['c']['owner_id'] = by(t.rec, 'KR')['id']; undo(t); told(t, 'except'); s = stands(t); ok(s['c'] == by(t.rec, 'KR')['id'] and s['a'] == [t.x['kv']['id']], 'Undo: what somebody has changed since stays, and it is said', [t.said(), s]); t.done('keep')
+    rk = by(t.rec, 'RK')['id']; ok(t.x['c']['owner_id'] != rk, 'the coalition is not with Rick yet'); t.x['c']['owner_id'] = rk; undo(t); told(t, 'except'); s = stands(t); ok(s['c'] == rk and s['a'] == [t.x['kv']['id']], 'Undo: what somebody has changed since stays, and it is said', [t.said(), s]); t.done('keep')
 
 # ---------- issues and coalitions ----------
 @test
 def coalition(p):
     def f(rec): quiet(rec); c = rec.data['campaigns'][0]; c.update(owner_id=None, slack_channel=None, keywords=['one', 'two']); return c
-    t = Page(p, setup=f); c = t.x; s = go(t, '#setup/records'); ok('Nobody has it' in s, 'a coalition nobody has stands out', s[:200]); row(t, c['name']); leaf(t, 'Words that find its bills'); pt = by(t.rec, 'PT')['id']
+    t = Page(p, setup=f); c = t.x; s = go(t, '#setup/records'); ok('Nobody has it' in s, 'a coalition nobody has stands out', s[:200]); row(t, c['public_name']); leaf(t, 'Words that find its bills'); pt = by(t.rec, 'PT')['id']
     t.pg.select_option('#leaf [data-key=owner]', pt); t.pg.fill('#leaf [data-key=words]', 'one, , three ,four'); t.pg.fill('#leaf [data-key=channel]', '#sample'); click(t, '#leaf .u-send'); told(t, 'is saved'); w = wrote(t, 'campaigns'); ok(w == [{'owner_id': pt, 'slack_channel': '#sample', 'keywords': ['one', 'three', 'four']}], 'a coalition: the three fields v6 sends', w)
-    undo(t); ok((c['owner_id'], c['slack_channel'], c['keywords']) == (None, None, ['one', 'two']), 'a coalition: Undo', c); no_save(t, 'campaigns'); row(t, c['name']); leaf(t, 'Words that find its bills'); t.pg.fill('#leaf [data-key=words]', 'five'); click(t, '#leaf .u-send'); trouble(t)
+    undo(t); ok((c['owner_id'], c['slack_channel'], c['keywords']) == (None, None, ['one', 'two']), 'a coalition: Undo', c); no_save(t, 'campaigns'); row(t, c['public_name']); leaf(t, 'Words that find its bills'); t.pg.fill('#leaf [data-key=words]', 'five'); click(t, '#leaf .u-send'); trouble(t)
     ok(t.pg.input_value('#leaf [data-key=words]') == 'five' and t.pg.evaluate("async n => (await import('/staff6/data.js')).S.campaigns.find(c => c.name === n).keywords.join()", c['name']) == 'one,two', 'a coalition: a save that fails leaves the words in the box and the page as it was'); t.done('coalition', allow=OURS)
 
 def two_issues(rec):

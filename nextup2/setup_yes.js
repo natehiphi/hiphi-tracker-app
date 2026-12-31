@@ -8,6 +8,7 @@ import { KIT as K } from './kit.js';
 import { APP } from './app.js';
 import { ask, forgetAll } from './fetched.js';
 import { saveStore } from './keep.js';
+import { prepYear } from './data2.js';
 const { esc } = K, { few, stop, cap } = S2, same = (a, b) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
 
 // ---------- what a change is, in words ----------
@@ -47,10 +48,12 @@ async function decide(id, yes, note, seen) {
 }
 
 // ---------- the page and its panel ----------
-const positions = () => APP.under.find(x => x.id === 'positions' && x.may()), toPublish = () => positions() && APP.toPublish?.() || 0, count = () => toPublish() + list().length;
+const positions = () => APP.under.find(x => x.id === 'positions' && x.may()), toPublish = () => positions() && APP.toPublish?.() || 0, count = () => toPublish() + list().length + readyOnes().length;
+// An issue that its owner has marked as ready waits for a yes as well (setup_session.js has its panel).
+const readyOnes = () => (S.issues || []).filter(i => !i.archived_at && i.published_at && i.prep_state === 'ready'), readyPress = () => { const l = readyOnes(); return l.length === 1 ? ['leaf', 'setup-prep', l[0].id] : ['leaf', 'setup-owner', 'ready']; }, owners = l => M.list([...new Set(l.filter(i => i.owner_id).map(i => M.nameOfId(i.owner_id)))]);
 export const line = { key: 'yes', name: 'Waiting for your yes', say: () => { const n = count(); return n ? `${n} ${n === 1 ? 'waits' : 'wait'} for you` : 'Nothing waits'; }, mark: () => count() || '',
-  draw: () => { samples(); if (!DEMO) ask('setup:yes', () => DB.publicChanges().then(() => true)); const l = list(), n = toPublish();
-    return n || l.length ? S2.rows([...(n ? [['Positions to publish', `${n} ${n === 1 ? 'bill' : 'bills'}`, ['leaf', 'positions']]] : []), ...l.map(c => [`${what(c)}, ${of(c)}`, line1(c), ['leaf', 'setup-yes', c.id]])]) : U.empty('Nothing waits for you. A teammate’s new short name or talking point comes here first.', 'See all our bills', ['go', 'bills']); } };
+  draw: () => { samples(); if (!DEMO) ask('setup:yes', () => DB.publicChanges().then(() => true)); const l = list(), n = toPublish(), r = readyOnes();
+    return n || l.length || r.length ? S2.rows([...(n ? [['Positions to publish', `${n} ${n === 1 ? 'bill' : 'bills'}`, ['leaf', 'positions']]] : []), ...(r.length ? [[r.length === 1 ? `${r[0].name}, ready for ${prepYear()}` : `Issues that are ready for ${prepYear()}`, r.length === 1 ? owners(r) : few(r.length, 'issue'), readyPress()]] : []), ...l.map(c => [`${what(c)}, ${of(c)}`, line1(c), ['leaf', 'setup-yes', c.id]])]) : U.empty('Nothing waits for you. A teammate’s new short name or talking point comes here first.', 'See all our bills', ['go', 'bills']); } };
 const words = (k, v, other) => Array.isArray(v) && v.length ? `<ul>${v.map(x => `<li>${other && !other.includes(x) ? `<b>${esc(x)}</b>` : esc(x)}</li>`).join('')}</ul>` : `<p>${esc(value(k, v))}</p>`;
 const seen = new Map();      // what the panel showed, so that an answer is an answer to that
 U.panel('setup-yes', id => {
@@ -69,4 +72,6 @@ APP.saves('setup-yesgo');
 let askedAt = 0, asking = false; const sign = () => JSON.stringify(list().map(c => [c.id, c.fields]));
 const lookFor = () => { if (DEMO || asking || Date.now() - askedAt < 3e5) return; asking = true; const was = sign(); DB.publicChanges().catch(e => console.warn('changes that wait:', e?.message || e)).then(() => { asking = false; askedAt = Date.now(); if (sign() !== was) M.refresh('fetched'); }); };
 // On an admin's first page: one line, however many wait. Positions have a line of their own under the name.
-APP.extra.push(() => { if (M.admin()) lookFor(); const l = M.admin() ? list() : []; if (!l.length) return []; const c = l[0]; return [l.length === 1 ? { id: `yes:${c.id}`, title: `${what(c)} of ${of(c)}: yes or no?`, say: `${by(c)} changed ${keys(c).length === 1 && !/s$/.test(what(c)) ? 'it' : 'them'}`, until: null, label: 'Look at it', press: ['leaf', 'setup-yes', c.id] } : { id: 'yes', title: `${l.length} changes wait for your yes`, say: M.list([...new Set(l.map(by))]), until: null, label: 'See them', press: ['to', '#setup/yes'] }]; });
+APP.extra.push(() => { if (M.admin()) lookFor(); const l = M.admin() ? list() : [], r = M.admin() ? readyOnes() : []; if (!l.length && !r.length) return []; const c = l[0], n = l.length + r.length, whose = M.list([...new Set([...l.map(by), ...r.filter(i => i.owner_id).map(i => M.nameOfId(i.owner_id))])]);
+  if (!l.length && n === 1) return [{ id: `yes:${r[0].id}`, title: `${r[0].name} for ${prepYear()}: yes or no?`, say: `${whose || 'Its owner'} marked it as ready`, until: null, label: 'Look at it', press: readyPress() }];
+  return [n === 1 ? { id: `yes:${c.id}`, title: `${what(c)} of ${of(c)}: yes or no?`, say: `${by(c)} changed ${keys(c).length === 1 && !/s$/.test(what(c)) ? 'it' : 'them'}`, until: null, label: 'Look at it', press: ['leaf', 'setup-yes', c.id] } : { id: 'yes', title: `${n} ${!r.length ? 'changes' : l.length ? 'things' : 'issues'} wait for your yes`, say: whose, until: null, label: 'See them', press: ['to', '#setup/yes'] }]; });

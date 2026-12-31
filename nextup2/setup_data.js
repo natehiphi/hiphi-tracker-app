@@ -7,8 +7,12 @@ import { KIT as K } from './kit.js';
 import { APP } from './app.js';
 import { ask, forgetAll } from './fetched.js';
 import { S, DB, DEMO } from '../staff6/data.js';
-const { esc, does } = K, { stop, few, cap, button, saying } = S2, count = (...x) => cap(few(...x));
+import { clean } from './supporters.js';
+const { esc, does } = K, { stop, few, cap, button } = S2, count = (...x) => cap(few(...x));
 const small = (say, ...press) => button(say, press), acts = (...l) => `<div class="s2-acts">${l.join('')}</div>`, note = t => `<p class="s2-under">${esc(t)}</p>`;
+
+// The database answers a refusal with the row it is about, and the frame writes what it is told to the console: only the words and the code go on (supporters.js).
+const saying = async p => { try { return await S2.saying(p); } catch (e) { throw clean(e); } };
 
 // ---------- forget a person ----------
 // Whose address it is stands nowhere but in this page's memory: in no draft, in no address, in no line of the log. It is let go as soon as they are forgotten, or the page is closed.
@@ -19,7 +23,7 @@ const TEAM = 'That is somebody of the team. Turn their account off under Team ac
 async function look() {
   const email = who.email.toLowerCase(), tel = digits(who.phone); if (!email && !tel) stop(WHY.nothing); if (email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) stop(WHY.email); if (tel && !/^[2-9]\d{2}[2-9]\d{6}$/.test(tel) || who.phone && !tel) stop(WHY.phone);
   if (email && (S.advocates || []).some(a => String(a.email || '').toLowerCase() === email)) stop(TEAM);
-  if (!DEMO) { S.peopleLoaded = false; await DB.loadPeople(); if (!S.peopleLoaded) stop('The list of supporters is still being read. Try again in a moment.'); }
+  if (!DEMO) { S.peopleLoaded = false; await saying(DB.loadPeople()); if (!S.peopleLoaded) stop('The list of supporters is still being read. Try again in a moment.'); }
   const l = (S.people || []).filter(p => email && String(p.email || '').toLowerCase() === email || tel && digits(p.phone) === tel), ids = new Set(l.map(p => p.id));
   // The database empties a record by its email: one that only has this number stays, unless their account has it too.
   found = { l, byPhone: l.filter(p => String(p.email || '').toLowerCase() !== email).length, tasks: (S.followups || []).filter(f => ids.has(f.person_id)).length }; return { quiet: true, on: 'forget-look' };
@@ -48,11 +52,11 @@ const tonight = r => kinds(r).filter(x => +x.due > 0 && (x.kind !== 'unconfirmed
 const keepSay = r => `The nightly clean-up is ${r.on ? 'on' : 'off'}`, again = e => { forgetAll('setup:kept'); return e; };
 U.panel('setup-keep', () => { const r = kept(); if (r === null) return { title: 'How long things are kept', html: note('Reading it.') }; if (!r) return { title: 'How long things are kept', html: note('It could not be read just now. Close this and try again in a moment.') };
   return { title: 'How long things are kept', sub: `${keepSay(r)}. ${r.on ? 'Each night it deletes what is past its time.' : 'What is past its time is counted, and stays.'}`, html: `${S2.facts(kinds(r).map(x => [String(x.label).replace(/'/g, '’'), when(x)]))}${note(`${r.last_run ? `Last counted ${M.when(M.toT(r.last_run))}. ` : ''}The times are fixed and cannot be changed here.${r.texts_live ? '' : ' Numbers nobody confirmed stay until texts really go out.'}`)}${acts(small('Count again', 'data-count'), r.on ? small('Turn the clean-up off', 'data-clean') : small('Turn the clean-up on', 'leaf', 'setup-clean'))}` }; });
-const clean = async (on, say) => { await saying(DB.retentionSet(on)); return again({ on: 'retention', say, back: async () => { await DB.retentionSet(!on); again(); } }); };
-APP.saves('data-clean'); APP.verbs['data-clean'] = async () => { if (await APP.change(() => clean(false, 'The nightly clean-up is off'), { stay: true })) APP.redraw(); };
+const cleanUp = async (on, say) => { await saying(DB.retentionSet(on)); return again({ on: 'retention', say, back: async () => { await DB.retentionSet(!on); again(); } }); };
+APP.saves('data-clean'); APP.verbs['data-clean'] = async () => { if (await APP.change(() => cleanUp(false, 'The nightly clean-up is off'), { stay: true })) APP.redraw(); };
 APP.verbs['data-count'] = async () => { if (await APP.change(async () => { await saying(DB.retentionCount()); return again({ on: 'count', say: 'Counted again. Nothing was deleted', back: null }); }, { stay: true })) APP.redraw(); };
 S2.step('setup-clean', () => { const r = kept(); if (!r) return null; const l = tonight(r), n = l.reduce((t, x) => t + +x.due, 0);
-  return { title: 'Turn the clean-up on?', says: n ? `${count(n, 'record')} would be deleted tonight.` : `Nothing would be deleted tonight.${sum(r, 'due') ? ' Numbers nobody confirmed stay until texts really go out.' : ''}`, moves: l.map(x => [String(x.label).replace(/'/g, '’'), few(+x.due, 'record')]), note: 'From then on, each night deletes what is past its time. What is deleted does not come back; the clean-up itself can be turned off again.', send: n ? `Turn it on: ${few(n, 'record')} deleted tonight` : 'Turn it on', save: () => clean(true, 'The nightly clean-up is on') }; });
+  return { title: 'Turn the clean-up on?', says: n ? `${count(n, 'record')} would be deleted tonight.` : `Nothing would be deleted tonight.${sum(r, 'due') ? ' Numbers nobody confirmed stay until texts really go out.' : ''}`, moves: l.map(x => [String(x.label).replace(/'/g, '’'), few(+x.due, 'record')]), note: 'From then on, each night deletes what is past its time. What is deleted does not come back; the clean-up itself can be turned off again.', send: n ? `Turn it on: ${few(n, 'record')} deleted tonight` : 'Turn it on', save: () => cleanUp(true, 'The nightly clean-up is on') }; });
 
 export const line = { key: 'data', name: 'Personal data', say: () => { const r = kept(); return r ? keepSay(r) : 'Forget a person, and how long things are kept'; },
   draw: () => { const r = kept(), n = r ? sum(r, 'due') : 0; return `<p class="u-sub">Forgetting a person who asks for it is done here.</p>${S2.rows([['Forget a person', 'Their record, account, texts and emails', ['leaf', 'setup-forget']], ['How long things are kept', r ? `${keepSay(r)}${n ? `. ${few(n, 'record is', 'records are')} past their time` : ''}` : r === null ? 'Reading it' : 'Could not be read just now', ['leaf', 'setup-keep']]])}`; } };

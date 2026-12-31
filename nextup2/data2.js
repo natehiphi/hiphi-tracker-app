@@ -23,6 +23,9 @@ export async function save({ on, say, bill, first, read, write, here, change }) 
   return { on, say, bill, back: async () => { if (!alike(await get(), now)) stop('Somebody has changed this since. Nothing was taken back.'); await put(old); } };
 }
 
+/** the session the issues are made ready for, in the middle of a session too: the one after the day they are due (S.issuePrep, 6 November 2026: the session of 2027) */
+export const prepYear = () => { const d = String(S.issuePrep?.due || ''); return /^\d{4}-\d\d/.test(d) ? +d.slice(0, 4) + (+d.slice(5, 7) > 4 ? 1 : 0) : +SESSION_YEAR + 1; };
+
 // ---------- a person's own settings (advocates.prefs) ----------
 const ownOn = key => `own:${S.me?.id}:${key}`;
 /** own('palette'): this person's own setting, or undefined */

@@ -73,8 +73,17 @@ export const supporters = q => {
 // ---------- things to do ----------
 const has = (kind, id) => !!APP[kind][id];      // a panel or a press that another page brings: offered only where it is there
 /** what can be done from here with nothing typed */
-export const DO = () => [has('places', 'talk') && { type: 'act', id: 'talk', title: 'Write down a talk', press: ['leaf', 'talk', ''] }, has('places', 'update') && { type: 'act', id: 'update', title: 'Write an update', press: ['leaf', 'update', ''] }, M.can.away && { type: 'act', id: 'away', title: 'Say that I am away', press: ['leaf', 'away', M.me()] },
+export const DO = () => [has('places', 'talk') && { type: 'act', id: 'talk', title: 'Write down a talk', press: ['leaf', 'talk', ''] }, has('places', 'update') && { type: 'act', id: 'update', title: 'Write an update', press: ['leaf', 'update', ''] }, M.can.away && { type: 'act', id: 'away', title: 'Say that I am away', press: ['away-me'] },
   { type: 'act', id: 'cal', title: 'Put in my calendar', sub: 'This week’s hearings', press: ['leaf', 'cal', 'week'] }, { type: 'act', id: 'issue', title: 'New issue', press: ['leaf', 'issue-new', ''] }].filter(Boolean);
+// What only an admin does, by the words people have for it. Each opens the very place in Setup.
+const ADMIN = [['add', 'Add a person', 'new teammate staff account somebody joins hire invite', ['setup-add']], ['signin', 'Make a sign-in link', 'signin sign in login log in password cannot get in account', ['to', '#setup/team?show=signin']], ['leave', 'Somebody leaves the team', 'leaving hand over turn off account remove person quit', ['to', '#setup/team']],
+  ['days', 'The session’s days', 'session days dates deadlines calendar recess holidays crossover', ['leaf', 'setup-days']], ['map', 'Committee map', 'committee map pairs house senate same subject counterparts', ['leaf', 'setup-map']], ['approve', 'Changes that wait for your yes', 'approve approval publish proposed changes issues ready', ['to', '#setup/yes']],
+  ['join', 'Join two issues', 'join merge combine issues issue double duplicate', ['to', '#setup/records?show=issues']], ['coalition', 'Change a coalition', 'coalitions coalition words name owner rename', ['to', '#setup/records?show=coalitions']], ['alerts', 'Alerts for the team', 'slack alerts connections daily message email google calendar youtube', ['to', '#setup/connect']],
+  ['forget', 'Forget a person', 'forget person erase privacy request supporter data', ['leaf', 'setup-forget']], ['keep', 'How long things are kept', 'retention keep kept old data clean up', ['leaf', 'setup-keep']]];
+const admin = words => M.admin() ? ADMIN.filter(([, t, w]) => E.fits(plain(`${t} ${w} setup`), words)).map(([id, title, , press]) => ({ type: 'act', id: `setup-${id}`, title, sub: 'Setup, for admins', press })) : [];
+// A coalition by the name everybody sees or by the short one the team uses: "ctfh", "tobacco-free", "heal".
+const slug = c => c.slug || M.slug(c.name), shown = c => c.public_name || c.name;
+const coalitions = words => (S.campaigns || []).filter(c => !c.archived_at && E.fits(plain(`${shown(c)} ${c.name} coalition`), words) && !words.every(w => starts('coalitions', w))).map(c => ({ type: 'coalition', id: slug(c), title: shown(c), sub: shown(c) === c.name ? 'A coalition' : `A coalition, ${c.name} for short`, short: plain(c.name) }));
 /** ...and with the bill, the legislator or the thing to do that was typed. Each opens something or is one press with an Undo; nothing is sent from here */
 function things(s, out) {
   const l = [], act = (id, title, press, sub = '') => l.push({ type: 'act', id, title, sub, press }), b = M.bills().find(x => plain(x.number) === s.replace(/^(?:un)?mute /, '')), sure = s.length > 3;
@@ -84,6 +93,7 @@ function things(s, out) {
     if (has('places', 'talk')) act('talk', `Write down a talk with ${name}`, ['leaf', 'talk', `leg:${g.id}`]);
     const ask = M.state().jobs.find(j => !j.done && j.kind === 'ask' && M.has(j) && M.chairsOf(j.b).map(String).includes(String(g.id))); if (ask) act('ask', `Ask ${name} for a hearing`, ['job', ask.id], M.nameOf(ask.bill)); }
   if (sure) DO().filter(x => E.fits(plain(`${x.title} ${{ talk: 'note call called met meeting spoke log conversation', update: 'report partners email newsletter summary', away: 'vacation leave sick out holiday off until back', cal: 'calendar outlook google phone hearings export', issue: 'create add start topic' }[x.id]}`), E.split(s))).forEach(x => { if (!l.some(y => y.id === x.id)) l.push(x); });
+  if (sure) l.push(...admin(E.split(s)));
   return l;
 }
 
@@ -129,6 +139,7 @@ export function search(q, opt = {}) {
   issues.sort((a, b) => a[2] - b[2] || a[3] - b[3]).filter(up).forEach(put);
   found.forEach(([b]) => out.push({ type: 'bill', id: b.number, title: b.name, sub: b.number }));
   issues.filter(x => !up(x)).forEach(put);
+  if (!opt.part || s.length > 2) coalitions(words).forEach(x => out.push(x));
   // Earlier letters. "Last year's testimony" alone means the ones on my own bills.
   if (/earlier|past|last|\bold\b|testimon|letter|\b20\d\d\b/.test(s)) {
     const about = words.filter(w => !/^(earlier|past|last|old|years?|testimon\w*|letters?|from)$/.test(w));
@@ -158,7 +169,7 @@ export function search(q, opt = {}) {
   PLACES.forEach(p => { if (placed(p) && hit(p[1] + ' ' + p[3]) && !out.some(x => x.type === 'place' && x.id === p[0])) out.push(placeRow(p)); });
   // Whoever is called what was typed comes first, a colleague or a legislator, then the committees of that name: "chang", "finance". Only something to do that was asked for stands above.
   const called = x => x.type === 'person' ? plain(x.title) : x.type === 'legislator' ? plain(x.title).replace(/^(sen|rep) /, '') : x.type === 'committee' ? plain(`${x.id} ${x.title.replace(/^(Senate|House) /, '')} ${M.committee(x.id).chair || ''}`).replace(/ (sen|rep) /, ' ') : '';
-  const rank = x => x.type === 'do' ? 0 : x.type === 'place' && plain(x.title).startsWith(s) ? 1 : !words.some(w => starts(called(x), w)) ? 4 : x.type === 'person' && plain(x.title) === s ? 1 : x.type === 'committee' ? 3 : 2;
+  const rank = x => x.type === 'do' ? 0 : x.type === 'coalition' ? x.short === s || plain(x.title).startsWith(s) ? 2 : 4 : x.type === 'place' && plain(x.title).startsWith(s) ? 1 : !words.some(w => starts(called(x), w)) ? 4 : x.type === 'person' && plain(x.title) === s ? 1 : x.type === 'committee' ? 3 : 2;
   out.splice(0, out.length, ...out.map((x, i) => [rank(x), i, x]).sort((a, b) => a[0] - b[0] || a[1] - b[1]).map(x => x[2]));
   // "how do I file": the steps, first. Two words or more that are all in one of them, "ask chair": beside the other answers, second, so that Return still opens what it opened (R-440: new people did not find Help).
   const ways = words.filter(w => !/^(how|do|i|can|does|you|we|it|a|an|the|my|our|something)$/.test(w)), how = /^how\b/.test(s) || !out.length, topics = !ways.length || !how && ways.length < 2 ? [] : (APP.hows || []).filter(([, t, w]) => ways.every(x => starts(plain(`${t} ${w}`), x.replace(/(ing|s)$/, '')))).map(([k, t]) => ({ type: 'how', id: 'how:' + k, title: t, sub: 'How to' }));

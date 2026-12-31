@@ -32,4 +32,6 @@ export const later = say => `<div class="u-later"><b>Not in here yet</b>${esc(sa
 export const saying = async p => { try { return await p; } catch (e) { if (/^(22023|23505|42501)$/.test(e?.code || '') && /^\p{Lu}[^_]*[.!?]$/u.test(e.message || '')) throw Object.assign(new Error(e.message), { plain: true }); throw e; } };
 export const stop = message => { throw Object.assign(new Error(message), { plain: true }); };
 export const few = (n, one, more = `${one}s`) => `${n || 'no'} ${n === 1 ? one : more}`;
+/** what a coalition is called, here as under People: Tobacco-Free Hawaiʻi, not CTFH */
+export const called = c => c?.public_name || c?.name || '';
 export const cap = s => String(s).replace(/^./, c => c.toUpperCase());
