@@ -93,7 +93,7 @@ def keys(p):
 @test
 def checklist(p):
     t = Setup(p, 'session'); s = t.text('.ln-in'); t.shot('session'); ok('2 things are not ready yet, 1 of them urgent' in s and 'Kevin and Lauren cannot sign in yet' in s and 'Public words' not in s, 'checklist: what is not ready, with names, without what is for the public page', s)
-    ok(t.pg.locator('#v-setup .ln-row .ln-mark').first.evaluate("e => e.firstChild.textContent") == '1', 'checklist: the number of urgent things stands on the line')
+    ok(t.pg.locator('#v-setup .ln-row .ln-mark').first.inner_text() == '1', 'checklist: the number of urgent things stands on the line')
     r = t.pg.locator('#v-setup .ln-row').first.evaluate("e => e.textContent"); ok('1 to look at. 2 things' in r, 'checklist: read out, the number does not run into the words', r); t.press('.ln-in .u-rows button >> nth=0', 600); ok('#setup/team' in t.pg.evaluate('location.hash'), 'checklist: a line opens the thing itself', t.pg.evaluate('location.hash'))
     t.pg.evaluate("location.hash = '#setup/session'"); t.pg.wait_for_timeout(500); t.press('.ln-in .u-rows button >> nth=1', 500); ok('One full rehearsal' in t.text('#leaf'), 'checklist: one that nobody can check opens its words', t.text('#leaf')); t.press('#leaf [data-do=session-mark]')
     v = t.setting('readiness')['rehearsal']; ok(v['done'] is True and set(v) == {'done', 'note', 'by', 'at'} and v['by'] == t.rec.me['initials'], 'checklist: marked as done, as v6 marks it', v); s = t.text('.ln-in'); ok('One thing is not ready yet' in s, 'checklist: it is off the list', s[:200]); t.undo(); ok(not (t.setting('readiness') or {}).get('rehearsal'), 'checklist: Undo', t.setting('readiness'))
