@@ -70,7 +70,7 @@ async function join(from, into) {
 }
 S2.step('setup-join', id => { const i = issue(id); if (!i || i.archived_at) return null; const l = billsOn(i), n = linked(i), left = behind(i), to = K.drafts[`f:setup-join:${id}:into`], b = to && issue(to), here = b ? new Set(billsOn(b).map(x => x.id)) : new Set();
   return { title: `Join ${i.name} with another issue`, says: b ? `${n ? `${cap(few(n, 'bill'))} and everybody who follows` : 'Everybody who follows'} ${i.name} ${n ? 'move' : 'moves'} to ${b.name}, and ${i.name} is put away. This cannot be taken back.` : `Choose the issue that stays. ${n ? `${cap(few(n, 'bill'))} and everybody who follows ${i.name} move` : `Everybody who follows ${i.name} moves`} there, and ${i.name} is put away. This cannot be taken back.`,
-    moves: b ? l.map(x => [`${x.nickname || M.bill(num(x))?.name || 'A bill'}, ${num(x)}`, here.has(x.id) ? 'Is there already' : `To ${b.name}`]).concat(left.length ? [[cap(M.list(left)), `Not moved: stays with ${i.name}`]] : []) : [],
+    moves: l.map(x => [`${x.nickname || M.bill(num(x))?.name || 'A bill'}, ${num(x).replace(' ', '\u00a0')}`, !b ? 'Moves' : here.has(x.id) ? 'Is there already' : `To ${b.name}`]).concat(left.length ? [[cap(M.list(left)), `Not moved: stays with ${i.name}`]] : []),      // the list stands there before the choice, so that the choice does not move under the hand
     ask: [{ key: 'into', label: 'The issue that stays', kind: 'one', must: true, value: '', options: live().filter(x => x.id !== id).sort((x, y) => (y.category === i.category) - (x.category === i.category) || byName(x, y)).map(x => [x.id, x.name]) }],
     send: v => v.into ? `Join it with ${issue(v.into)?.name}` : 'Join them', save: v => join(id, v.into), then: () => APP.close() }; });
 
