@@ -32,6 +32,7 @@
 .supporters-groups .on b::after{content:", open now";font-weight:400}
 .supporters-groups .btn span{color:inherit}
 .supporters-do{display:flex;flex-wrap:wrap;gap:var(--s3);margin:var(--s4) 0 0}
+.supporters-do+.u-form,.supporters-do+.u-note{margin-top:var(--s5)}
 .supporters-write{margin-bottom:var(--s5)}
 .supporters-note{margin-top:var(--s4)}
 .ln-in>h3,.leaf-body>h3,#leaf .supporters-groups+h3{font-size:var(--t3);margin:var(--s5) 0 var(--s2)}
