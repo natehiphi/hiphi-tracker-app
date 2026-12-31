@@ -147,6 +147,29 @@ def getting_ready(p):
     t.press('#leaf button', 'Change it'); t.pg.locator('#leaf textarea').first.fill('It passed one chamber.'); t.press('#leaf button', 'Save'); t.until("() => document.querySelectorAll('#leaf .iss-steps li.ok').length === 6", why='six answers'); w = [b for _, _, b in t.sent('issues')]; ok([sorted(b) for b in w] == [['wording_checked_at'], ['proposal', 'proposal_into'], ['outlook', 'outlook_checked_at', 'outlook_edited_at']] and w[1] == {'proposal': 'keep', 'proposal_into': None}, 'each answer is its own save', w)
     t.press('#leaf [data-do=issue-step][data-b=ready]'); t.until("() => /Your yes/.test(document.querySelector('#leaf').innerText)", why='the admin’s part'); ok(t.sent('issues')[-1][2] == {'prep_state': 'ready'}, 'sent for a yes', t.sent('issues')[-1:]); t.press('#leaf .iss-yes button'); t.told('Yes to'); ok(calls and calls[0] == {'p_id': x['id'], 'p_action': 'approve', 'p_note': None}, 'the yes is v6’s function', calls); fake_supa.RPC.pop('review_issue'); t.done('getting ready')
 
+@test
+def what_was_there(p):
+    """what Next Up already had on this page: take a bill nobody leads, keep the talking points, and why a bill stopped"""
+    t = Page(p, f'#issue/{BAN}', live=lambda r: (r.data['bill_assignments'].__setitem__(slice(None), [a for a in r.data['bill_assignments'] if a['bill_id'] not in {x['bill_id'] for x in r.data['bill_issues'] if x['issue_id'] == rows(r)['id']}]), rows(r))[1]); x = t.x
+    t.press(V + '.is-bl [data-do=lead]'); t.until("() => document.querySelectorAll('#v-issue .is-bl [data-do=lead]').length === 1", why='one bill has a lead'); w = t.sent('bill_assignments'); b = w[-1][2] if w else {}; b = b[0] if isinstance(b, list) else b; ok(b.get('advocate_id') == x['me'], 'a bill nobody leads can be taken here', w); t.done('lead')
+    t = Page(p, f'#issue/{BAN}/points', live=lambda r: rows(r, talking_points=['One.', 'Two.', 'Three.'], published_at=None)); x = t.x; pts = lambda: x['i']['talking_points']; box = V + 'textarea.is-ta'
+    t.press(V + '[data-do=is-new]'); t.pg.locator(box).fill('Four.'); t.press(V + '.is-edit [data-do=is-keep]'); t.told('point added'); ok(pts() == ['One.', 'Two.', 'Three.', 'Four.'], 'a point is added', pts())
+    t.press(V + '.is-pt:nth-child(2) [data-do=is-change]'); t.pg.locator(box).fill('Two, better.'); t.press(V + '.is-edit [data-do=is-save]'); t.until("() => !document.querySelector('#v-issue textarea.is-ta')", why='the point is saved'); ok(pts()[1] == 'Two, better.', 'changed', pts())
+    t.pg.locator(V + '.is-pt:nth-child(3)').hover(); t.press(V + '.is-pt:nth-child(3) [data-do=is-move]'); t.until("() => !document.querySelector('#v-issue .is-pt:nth-child(3)').innerText.includes('Three.')", why='the point moved'); ok(pts() != ['One.', 'Two, better.', 'Three.', 'Four.'] and sorted(pts()) == sorted(['One.', 'Two, better.', 'Three.', 'Four.']), 'moved, and none lost', pts()); n = len(pts())
+    t.pg.locator(V + '.is-pt:last-child').hover(); t.press(V + '.is-pt:last-child [data-do=is-drop]'); t.until("n => document.querySelectorAll('#v-issue .is-pt').length === n - 1", n, 'one point less'); ok(len(pts()) == n - 1, 'and taken off', pts()); t.done('points')
+    t = Page(p, '#issue/more-local-food-in-school-meals/bills', who='NT'); s = t.text(V + '[data-part=st]'); ok('Stopped this year 7' in s and t.pg.locator(V + '[data-part=st] li').count() == 4, 'what stopped, the first four', s[:300]); t.press(V + '[data-part=st] .is-more'); s = t.js("() => [...document.querySelectorAll('#v-issue [data-part=st] li')].map(e => e.innerText.replace(/\\s+/g, ' '))"); ok(len(s) == 7 and all(re.search(r'(did not|not |stopped|Stopped|No |held|before)', x) for x in s), 'all seven, each with why', s); t.done('stopped')
+
+@test
+def words_that_wait(p):
+    """a change to a published issue's words by somebody who is no admin waits, and can be taken back; a bill that goes against the issue says so; the topic moves with its second ones"""
+    t = Page(p, f'#issue/{BAN}', who='KV'); n = t.js("() => { const i = window.__nextup.M.issueRow('Disposable e-cigarette ban'); return !!i.published_at; }"); t.press(V + '.ln-facts button', 'More'); t.press('[data-a=issue-words]'); t.pg.locator('#leaf textarea').first.fill('Other words.'); t.press('#leaf button', 'Save the words')
+    if n: t.told('Sent to an admin'); t.see(V + '.is-held'); ok('waits for an admin' in t.text(V + '.is-held'), 'it says what waits', t.text(V + '.is-held')); t.press(V + '.is-held .p-go'); t.until("() => !document.querySelector('#v-issue .is-held')", why='taken back')
+    else: t.told('words are changed')
+    t.done('waits'); t = Page(p, f'#issue/{BAN}', who='NT'); t.press(V + '.ln-facts button', 'We support it'); t.press('[data-do=issue-position]', 'We oppose it'); t.until("() => [...document.querySelectorAll('#v-issue .is-odd')].length === 2", why='the note on both bills'); ok(t.text(V + '.is-odd').count('We support this one') == 2, 'a bill that goes against the issue says so', t.text(V + '.is-odd')); t.undo(); t.until("() => !document.querySelector('#v-issue .is-odd')", why='Undo')
+    d = t.js("""async () => { const { S } = await import('/staff6/data.js'), M = window.__nextup.M; for (const n of M.issueNames()) { const l = M.billsOn(n), f = new Set(l.flatMap(b => (S.drafts[b.id] || []).filter(d => d.folder_id && d.status !== 'cancelled').map(d => d.folder_id))); if (f.size) return [M.slug(n), [...f]]; } return null; }""")
+    if d: t.go(f'#issue/{d[0]}/testimony'); l = t.js("() => [...document.querySelectorAll('#v-issue .is-folders a')].map(a => a.href)"); ok(l == ['https://drive.google.com/drive/folders/' + x for x in d[1]], 'each Drive folder once', [l, d])
+    t.done('words that wait')
+
 with sync_playwright() as p:
     for n, f in T.items():
         if ONLY and n not in ONLY.split(','): continue
