@@ -108,6 +108,14 @@ def a_follow_up_due_today(p):
         till(t, "() => !/Thank her/.test(document.querySelector('#v-next-up').innerText)"); undo(t); till(t, "() => /Follow up with Malia Mock/.test(document.querySelector('#v-next-up').innerText)"); ok(f['done_at'] is None and len(t.rec.data['people_followups']) == 2, f'{w}: Undo opens the same one again', t.rec.data['people_followups'])
         refuse(t, 'people_followups', 'PATCH'); click(t, '#v-next-up [data-do=supporters-done]'); trouble(t); ok('Follow up with Malia Mock' in t.text(), f'{w}: a save that fails leaves it there'); t.done(f'follow-up {w}', allow=OURS)
 
+# ---------- one name, one panel ----------
+@test
+def one_name_each(p):
+    """two parts of the app that call a panel by the same name: the later one silently takes the place of the other (Setup's two issue panels did, before they were joined)"""
+    src = (pathlib.Path(__file__).resolve().parent.parent / 'nextup2/app.js').read_text(); a = 'views: {}, places: {}'; trap = lambda n: "new Proxy({}, { set(o, k, v) { if (k in o) (window.__twice ||= []).push('" + n + " ' + k); o[k] = v; return true; } })"
+    b = p.chromium.launch(); pg = b.new_page(); pg.route('**/nextup2/app.js*', lambda r: r.fulfill(body=src.replace(a, f"views: {trap('page')}, places: {trap('panel')}", 1), content_type='text/javascript')); pg.goto(f'{BASE}/nextup2.html?demo=1&as=NT', timeout=30000); pg.wait_for_function("document.documentElement.dataset.ready === '1'", timeout=60000)
+    n = pg.evaluate("Object.keys(window.__nextup.APP.places).length"); ok(src.count(a) == 1 and n > 60 and not pg.evaluate("window.__twice || []"), f'each of {n} panels and every page has a name of its own', pg.evaluate("window.__twice || []")); b.close()
+
 # ---------- who is not shown what ----------
 @test
 def closed_to_others(p):

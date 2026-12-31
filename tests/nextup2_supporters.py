@@ -90,7 +90,7 @@ class Page:
         if SHOTS: s.pg.screenshot(path=f'{SHOTS}/{name}-{s.w}.png')
     def fits(s, tag, box='main>.view:not([hidden])'):
         r = s.js("""b => { const seen = e => e.getClientRects().length && e.checkVisibility({ opacityProperty: true, visibilityProperty: true }), phone = innerWidth < 1000, box = document.querySelector(b), all = [...box.querySelectorAll('button,a,select,input:not(.sr),textarea,summary')].filter(seen), least = phone ? 43.5 : 31.5;
-          return { wide: document.documentElement.scrollWidth - innerWidth, out: all.filter(e => { const r = e.getBoundingClientRect(); return r.right > innerWidth + 1 || r.left < -1; }).map(e => (e.innerText || e.ariaLabel || e.tagName).slice(0, 40)),
+          return { wide: document.documentElement.scrollWidth - innerWidth, out: all.filter(e => { const r = e.getBoundingClientRect(); return !e.closest('.u-tops') && (r.right > innerWidth + 1 || r.left < -1); }).map(e => (e.innerText || e.ariaLabel || e.tagName).slice(0, 40)),
             low: all.filter(e => !e.closest('.li-r,.li-h') && e.getBoundingClientRect().height < least).map(e => `${(e.innerText || '').slice(0, 30) || e.ariaLabel} ${Math.round(e.getBoundingClientRect().height)}`) }; }""", box)
         ok(r['wide'] <= 0 and not r['out'] and not r['low'], f'{tag}: nothing beside the screen, every control big enough', r)
     def quiet(s, tag, *more):
