@@ -11,7 +11,7 @@ export const SURPRISES = [
   { week: '2026-02-09', kind: 'moved', bill: 'HB2340', committee: 'HED', was: T('2026-02-13', '14:00'), at: T('2026-02-11', '15:00'), to: T('2026-02-13', '08:30') },
   { week: '2026-02-09', kind: 'cancelled', bill: 'HB1780', committee: 'EDN', was: T('2026-02-12', '14:00'), at: T('2026-02-12', '09:00') },
   { week: '2026-02-09', kind: 'news', does: 'said no', bill: 'HB1512', at: T('2026-02-10', '12:00'), say: 'Made up for practice: the committee’s office called. There will be no hearing on HB 1512 this session.' },
-  { week: '2026-03-02', kind: 'news', does: 'turned', bill: 'HB2233', at: T('2026-03-02', '15:00'), say: 'Made up for practice: HB 2233 was rewritten and now does the opposite of what we asked for. Our side and its testimony may have to change.' },
+  { week: '2026-03-02', kind: 'news', does: 'turned', bill: 'HB2233', at: T('2026-03-02', '15:00'), say: 'Made up for practice: HB 2233 was rewritten and now does the opposite of what we asked for. Our position and its testimony may have to change.' },
 ];
 /** who is not there at all, by week */
 export const AWAY = { '2026-03-02': ['NT'] };

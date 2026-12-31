@@ -36,6 +36,8 @@ b,strong{font-weight:700}
 svg{display:block;flex:none}
 :focus{outline:none}
 :focus-visible{outline:3px solid var(--ink);outline-offset:3px}
+/* a heading that is only read from is not something to press: the page puts the reader there, and no frame is drawn around it */
+:is(h1,h2,h3)[tabindex="-1"]:focus-visible{outline:none}
 /* large lettering: the capitals, not the line box, sit on the grid */
 .d{font-weight:700;font-variation-settings:"FLAR" 100,"VOLM" 60;letter-spacing:-.022em;line-height:.96;margin-top:-.172em;margin-left:-.045em;text-wrap:balance}
 
@@ -88,7 +90,6 @@ main{grid-row:3;display:grid;grid-template-rows:minmax(0,1fr);min-height:0;min-w
 .cover:focus-visible::after{outline:3px solid currentColor;outline-offset:-10px;border-radius:0 calc(var(--r) - 8px) calc(var(--r) - 8px) 0}
 .fld:has(.cover:hover)>.g::after,a.fld:hover>.g::after{opacity:.14}
 .job:has(.cover:hover)>.g:not(.beyond),.bill:has(.cover:hover)>.g{right:-6px}
-
 
 /* buttons */
 .acts{flex:none;display:grid;gap:var(--s3);margin-top:var(--s5)}
@@ -186,9 +187,7 @@ main{grid-row:3;display:grid;grid-template-rows:minmax(0,1fr);min-height:0;min-w
 .nx-nobody{margin:8px 0 0;font-weight:700}
 .nx-for{font-weight:700}
 /* in a list of many it is under the time, one short line; where the time runs along one line it follows it */
-#v-next-up .nx-row .by .nx-for{font-size:13px;line-height:17px}
-#v-next-up .nx-tall .nx-row .by .nx-for{padding-left:6px}#v-next-up .nx-tall .nx-row .by .nx-for::before{content:"· "}
-@media (min-width:1000px) and (max-width:1199px){#v-next-up .nx-row .by .nx-for{padding-left:6px}#v-next-up .nx-row .by .nx-for::before{content:"· "}}
+
 /* the open job: the line for whom is one more over "Also waiting", and several bills' numbers were printed across the card: a fixed push is never enough, so the head takes the room it needs (as next.css does for .nx-about) */
 @media (min-width:1000px){
   #v-next-up .open:has(.head .nx-for):has(.nx-mates)>.in{grid-template-rows:minmax(var(--head),max-content) minmax(0,1fr)}
@@ -212,7 +211,7 @@ main{grid-row:3;display:grid;grid-template-rows:minmax(0,1fr);min-height:0;min-w
 #v-next-up .nx-awaynotes .nx-awaybox:not(form){gap:2px;border:0;padding:0}
 #v-next-up .nx-awaynotes .nx-awaybox:not(form) .nx-awaymore{display:none}
 }
-@media (min-width:1000px) and (max-height:999px){#v-next-up .side:has(.nx-awaynote) .nx-urgent :is(.nx-what,.nx-more-late){display:none}}
+
 /* a name to choose whose owner is away: the words take the lines they need */
 .man>span:has(.nx-gone){white-space:normal;line-height:18px}
 @media (max-width:999px){#v-next-up .nx-awaynotes{max-height:none;padding:0 20px;flex:none}}

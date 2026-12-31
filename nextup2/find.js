@@ -11,8 +11,6 @@ import { S } from '../staff6/data.js';
 
 const { plain } = M, { starts, lineOf } = E;
 const stopped = b => b.stage === 'stopped';
-// The box of words over the list of bills looks for the same words in the same places as Find does, so that "All 13 as a list" opens thirteen. It belongs into bills.js itself: test: (b, v) => finds(b, v).
-{ const w = LIST.def('bills')?.filters.find(f => f.key === 'words'); if (w) w.test = (b, v) => E.finds(b, v); }
 const few = n => `${n || 'No'} bill${n === 1 ? '' : 's'}`;
 const notesByLeg = () => { const m = new Map(); M.notesAbout(t => t.leg).forEach(t => { const k = String(t.leg); if (!m.has(k)) m.set(k, []); m.get(k).push(t); }); return m; };
 

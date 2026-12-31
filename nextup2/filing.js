@@ -3,7 +3,7 @@
 import * as M from './m.js';
 import * as A from './act.js';
 import * as U from './ui.js';
-import { S, DB } from '../staff6/data.js';
+import { S } from '../staff6/data.js';
 import { KIT as K } from './kit.js';
 import { APP } from './app.js';
 const { esc, does, line, out } = K;
@@ -32,11 +32,10 @@ U.panel('filing', id => {
     <li><h2>Mark it filed here</h2><label class="fl-link"><span>Confirmation link, if you have it</span><input type="url" inputmode="url" autocomplete="off" placeholder="https://" data-fl="${esc(id)}" value="${esc(links[id] || '')}"${bad[id] ? ' aria-invalid="true" aria-describedby="fl-bad"' : ''}></label>${bad[id] ? `<p class="u-miss" id="fl-bad" role="alert">${esc(bad[id])}</p>` : ''}<button type="button" class="btn main" ${does('fl-done', id)}>Mark as filed${line('tick', 28)}</button></li></ol>` };
 });
 // The link goes with the step that files it: the tracker has no later step that saves one. The save is the same one as Mark as filed on the first page.
-const withLink = async (url, fn) => { if (!url) return fn(); const was = DB.transition; DB.transition = function (bill, id, action, note, link) { return was.call(DB, bill, id, action, note, action === 'file' && !link ? url : link); }; try { return await fn(); } finally { DB.transition = was; } };
 APP.verbs['fl-done'] = async id => {
   const url = (links[id] || '').trim(); bad[id] = url && !/^https:\/\/[^\s]+\.[^\s]+$/i.test(url) ? 'The link must begin with https:// and have no spaces. Paste it again, or leave it empty.' : '';
   if (bad[id]) { APP.redraw(); document.querySelector('[data-fl]')?.focus(); return; }
-  const e = await APP.change(() => withLink(url, () => A.finish(id)), { moment: 'finish', job: id }); if (e) { delete links[id]; if (APP.leafId === 'filing') APP.close(); }
+  const e = await APP.change(() => A.finish(id, url), { moment: 'finish', job: id }); if (e) { delete links[id]; if (APP.leafId === 'filing') APP.close(); }
 };
 APP.saves('fl-done');
 document.addEventListener('input', ev => { const id = ev.target.dataset?.fl; if (id) links[id] = ev.target.value; });

@@ -2,7 +2,7 @@
 #v-hearing{
 /* room under the last Save, so that the line that says how a save went never lies over it for good */
 .ln-page{padding-bottom:112px}
-.ln-head h1{font-size:40px;line-height:1.05}.pg-lost{padding-top:var(--s5)}.pg-lost p{font-size:var(--t3);margin:var(--s3) 0 var(--s4)}.pg-lost .btn{margin-top:var(--s4)}
+.pg-lost{padding-top:var(--s5)}.pg-lost p{font-size:var(--t3);margin:var(--s3) 0 var(--s4)}.pg-lost .btn{margin-top:var(--s4)}
 .hd-live{background:var(--sea);color:var(--on-sea);box-shadow:none}
 .hd-going{padding:var(--s4) var(--s4) var(--s3) var(--s5);background:var(--field);border-radius:0 var(--r2) var(--r2) 0}
 .hd-going .p-h{font-size:var(--t3);margin:0 0 var(--s2)}.hd-going .p-going{display:flex;align-items:center;justify-content:space-between;gap:var(--s3)}.hd-going .p-quiet{min-height:44px}
@@ -29,6 +29,6 @@
 .hd-send{list-style:none;padding:0;margin:var(--s2) 0 var(--s5);border-top:1px solid var(--line)}.hd-send li{display:flex;align-items:center;justify-content:space-between;gap:var(--s4);min-height:60px;padding:6px 0;border-bottom:1px solid var(--line)}.hd-send span:not(.sr){display:block;font-size:16px;color:var(--quiet);line-height:1.3}.hd-send .btn{flex:none}
 #leaf .hd-go{margin-top:var(--s5);min-height:48px;align-self:flex-start;flex:none}
 @media (max-width:999px){#v-hearing{
-.ln-head h1{font-size:30px}.hd-jump{top:-16px;margin-inline:-16px;padding-inline:16px}.ln-page:has(textarea:focus) .hd-jump{position:static}
+.hd-jump{top:-16px;margin-inline:-16px;padding-inline:16px}.ln-page:has(textarea:focus) .hd-jump{position:static}
 :is(.hd-bill,.hd-group) .p-go{display:inline-block;min-height:44px;padding:9px 0;line-height:1.3}.hd-leg{display:inline-block;min-height:44px;padding:9px 0;line-height:1.3}.hd-member>div:first-child{display:block}.hd-member>div:first-child span{display:block;margin-top:-8px;padding-bottom:6px}.hd-stand{padding-right:0}.hd-say .btn{justify-self:stretch;justify-content:center}.hd-going{margin-left:-16px}
 }}

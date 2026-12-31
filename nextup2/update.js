@@ -1,5 +1,5 @@
 // Next Up 2: Write an update (R-451, SHAPE.md): the week in plain words, from the same counts as Big Picture, to copy into an email. For a coalition's partners it holds only what is no secret:
-// our side on a bill, its hearings, what the Capitol did. For staff also where our testimony stands and what is at risk. Nothing is sent from here, and links go to the Capitol's own page of a bill.
+// our position on a bill, its hearings, what the Capitol did. For staff also where our testimony stands and what is at risk. Nothing is sent from here, and links go to the Capitol's own page of a bill.
 // The two choices are remembered where Staff v6 keeps them (advocates.prefs.memo: audience, coalition).
 import * as M from './m.js';
 import * as C from './count.js';
@@ -9,7 +9,7 @@ import { S, DEMO, capitolUrl } from '../staff6/data.js';
 import { ymd } from './time.js';
 import { KIT as K } from './kit.js';
 import { APP } from './app.js';
-const { esc, does } = K, WEEK = 7 * 24, MOST = 12, few = (n, w = 'bill') => `${n} ${w}${n === 1 ? '' : 's'}`, up = s => s ? s[0].toUpperCase() + s.slice(1) : '';
+const { esc, does } = K, WEEK = 7 * 24, MOST = 12, few = (n, w = 'bill') => `${n} ${w}${n === 1 ? '' : 's'}`;
 const OURS = { 2: 'HIPHI strongly supports it', 1.5: 'HIPHI supports it with changes', 1: 'HIPHI supports it', 0: 'HIPHI is commenting on it', '-1': 'HIPHI opposes it', '-2': 'HIPHI strongly opposes it' };
 const camps = () => (S.campaigns || []).filter(c => !c.archived_at), called = c => c.public_name || c.name, inCamp = (b, id) => (S.billCampaigns?.[b.id] || []).includes(id);
 

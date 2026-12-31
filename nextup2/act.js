@@ -53,26 +53,27 @@ async function mineYet(j, left) {
   if (LEFT.map(k => d[k] ?? '').join('|') !== left) stop(`${j.bill}: ${(STEP[d.status] || (() => 'It has changed'))(d)} since. It was not taken back.`);
 }
 const nice = async p => { try { return await p; } catch (e) { if (e && e.raced) stop(e.message); throw e; } };
-const step = (j, action, note) => nice(DB.transition(j.b.id, j.d.id, action, note));
+const step = (j, action, note, url) => nice(DB.transition(j.b.id, j.d.id, action, note, url));
 /** what this letter's row was, put back whole: only in the practice copy, where nobody was told */
 const restore = (d, was) => { Object.keys(d).forEach(k => { if (!(k in was)) delete d[k]; }); Object.assign(d, was); };
 const readBy = j => { if (!can.words || !j.d) return; const w = M.letter(j); if (w) (store.read[j.d.id] = store.read[j.d.id] || {})[meId()] = w.slice(); };
 
 /** Undo takes the letter back, not the message the tracker has already sent: this is who has it. Empty in the practice copy, where nobody is told. */
 function heard(j, key) {
-  // The approver's own testimony goes to the second lookers too, from the start, unless somebody else approves (R-439; the database's migration 212).
+  // The approver's own testimony goes to the second approvers too, from the start, unless somebody else approves (R-439; the database's migration 212).
   if (DEMO) return ''; const act = (db.advocates || []).filter(a => a.is_active !== false && a.id !== meId()), me = (db.advocates || []).find(a => a.id === meId()), alone = !!me?.can_approve && !me.is_admin && !act.some(a => a.can_approve && !a.is_admin), l = act.filter(a => key === 'review_requested' ? a.is_admin || a.can_approve || a.is_reviewer && alone : key === 'second_review_requested' ? a.is_reviewer : key === 'filed' ? a.is_admin : a.id === j.d.submitted_by || j.b.leadIds.includes(a.id)).map(a => nameOfId(a.id)).filter(p => how(p, key));
   return l.length ? `Taken back. ${M.list(l)} ${l.length > 1 ? 'were' : 'was'} already told` : 'Taken back';
 }
 // ---------- letters ----------
-export async function finish(id) {
-  const first = job(id), them = (M.asking(first) ? M.withIt(first) : [first]).slice(), e = await done(id); them.forEach(x => noted(x, e)); return e;      // for somebody away: written down for their return
+// url: the Capitol's confirmation link, in the same step as filing
+export async function finish(id, url) {
+  const first = job(id), them = (M.asking(first) ? M.withIt(first) : [first]).slice(), e = await done(id, url); them.forEach(x => noted(x, e)); return e;      // for somebody away: written down for their return
 }
-async function done(id) {
+async function done(id, url) {
   const j = job(id), b = j.b, k = j.kind, d = j.d, e = { finish: true, job: id, bill: b.number, kind: k, done: M.kind(j).done, on: `d:${d?.id || id}` };
   if (M.asking(j)) return askAll(j, e); await still(j); const was = d && kept(d), note = d && store.note[d.id], pair = d && kept({ begun: store.begun[id] || null, given: store.given[id] || null });
   const put = () => { if (!DEMO) return; restore(d, was); if (note) store.note[d.id] = note; else delete store.note[d.id]; if (pair.begun) store.begun[id] = pair.begun; if (pair.given) store.given[id] = pair.given; saveStore(); };
-  if (k === 'file' || k === 'late' || k === 'check') { await step(j, 'file'); saveStore(); const left = mark(j); return Object.assign(e, { say: `${b.number} filed`, gone: heard(j, 'filed'), back: async () => { await mineYet(j, left); await step(j, 'unfile'); saveStore(); } }); }
+  if (k === 'file' || k === 'late' || k === 'check') { await step(j, 'file', undefined, url || undefined); saveStore(); const left = mark(j); return Object.assign(e, { say: `${b.number} filed`, gone: heard(j, 'filed'), back: async () => { await mineYet(j, left); await step(j, 'unfile'); saveStore(); } }); }
   if (k === 'write' || k === 'fix') {
     const to = M.approver(j); readBy(j); await step(j, 'submit'); if (k === 'write' || !DEMO) delete store.note[d.id]; saveStore(); const left = mark(j);
     // What is still theirs is said at once: once it is approved, filing it may come back to whoever sent it (R-440).
@@ -213,7 +214,7 @@ async function handOver(id, who) {
       if (prev) await DB.updateTodo(j.b.id, t.id, prev); else await DB.deleteTodo(j.b.id, t.id); } });
   }
   // The bill goes with it. Of several leads only the one who hands it over makes room; the others stay.
-  const l = await lead(j.bill, who, M.isLead(j.b) ? 'me' : true), with1 = l.leads.filter(x => x !== to).map(nameOfId), off = l.off.filter(p => p !== M.me()); return Object.assign(e, { say: `${who} leads ${j.bill} now${with1.length ? `, with ${M.list(with1)}` : `${off.length ? `, not ${M.list(off)}` : ''}, and ${j.kind === 'position' ? 'chooses our side' : 'has its testimony'}`}`, back: l.back, gone: l.gone });
+  const l = await lead(j.bill, who, M.isLead(j.b) ? 'me' : true), with1 = l.leads.filter(x => x !== to).map(nameOfId), off = l.off.filter(p => p !== M.me()); return Object.assign(e, { say: `${who} leads ${j.bill} now${with1.length ? `, with ${M.list(with1)}` : `${off.length ? `, not ${M.list(off)}` : ''}, and ${j.kind === 'position' ? 'chooses our position' : 'has its testimony'}`}`, back: l.back, gone: l.gone });
 }
 /** Nobody leads it: whoever is chosen does, and what is due on it is theirs. */
 export async function assign(id, who) { const j = job(id); if (j.kind !== 'assign') stop(`${j.bill} has a lead now.`); const l = await lead(j.bill, who), you = who === M.me(); return { ...l, finish: true, job: id, kind: 'assign', done: `${you ? 'You lead' : `${who} leads`} it`, say: `${you ? 'You lead' : `${who} leads`} ${j.bill} now` }; }

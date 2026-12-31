@@ -3,6 +3,7 @@
 import * as M from './m.js';
 import { KIT as K } from './kit.js';
 import { APP } from './app.js';
+import { write } from './links.js';
 import { goneSay } from './awayui.js';
 import { personOf } from './build.js';
 import { S as db, heldFor } from '../staff6/data.js';
@@ -68,7 +69,7 @@ function points(led) {
 }
 // A name that waits for an admin's yes has been written.
 const names = led => inOrder(led.filter(b => !b.named && !heldFor('bill', b.id)?.fields?.nickname)).map(b => row(b.number, K.named(b.number), 'It has only its official title'));
-// Bills still without our side: its lead's, or where it has none, whoever leads its issue. Nobody is asked to ask for a hearing until a side is chosen (R-440).
+// Bills still without our position: its lead's, or where it has none, whoever leads its issue. Nobody is asked to ask for a hearing until a side is chosen (R-440).
 function ourSide() {
   const me = M.meId(), mine = b => b.leads.length ? M.isLead(b) : b.issues.some(i => i.owner_id === me), onMyList = b => M.jobsFor(b.number).some(j => j.kind === 'position' && !j.done && M.has(j));
   return inOrder(M.bills().filter(b => b.position == null && alive(b) && !b.unknown && mine(b) && !onMyList(b) && heldFor('bill', b.id)?.fields?.position === undefined)).map(b => { const h = M.hearingsOf(b.number)[0], t = M.askDay(b.number); return row(b.number, K.named(b.number), h ? `Hearing ${esc(atDay(h.at))}, ${esc(M.time(h.at))}` : b.heard ? `Heard ${esc(M.date(b.heard.at))}, no vote recorded` : !b.at.length ? 'No committee yet' : t != null ? `Ask for a hearing by ${esc(M.date(t))}` : 'No hearing set'); });
@@ -98,22 +99,20 @@ K.place('other', () => { const l = groups(); return { title: 'Other possible act
 
 // ---------- each line opens the place where it is done ----------
 const onPage = sel => queueMicrotask(() => { const f = document.querySelector(sel); if (f) { f.focus({ preventScroll: true }); f.scrollIntoView({ block: 'center' }); } });
-const bill = (n, sel) => { APP.leaf('bill', n); if (sel) K.land(sel); };
+const bill = (n, sel) => { APP.open('bill', n); onPage(`#v-bill ${sel}`); }, small = (id, arg, sel) => { APP.leaf(id, arg); onPage(`#leaf ${sel}`); };
 const OPEN = {
-  // Asked already: the choice for what each chair answered. Still to ask: the button that writes to them.
-  chairs: n => { const b = M.bill(n); if (b.asked) return APP.verbs.answer(n); bill(n, '.p-move ~ .btn'); },        // the button stands under the line about the job
+  // Asked already: what they answered, in the panel for a talk. Still to ask: the button that writes to them.
+  chairs: n => M.bill(n).asked ? APP.verbs.answer(n) : bill(n, '.bp-do .btn'),
   tell: n => APP.verbs.tellno(n),
-  going: id => { APP.leaf('hearing', id); K.land('[data-key=going]'); },
-  // Stands are set on the bill's own page: every member is shown, and the first one not written down is where the keyboard starts.
+  going: id => { APP.open('hearing', id); onPage('#v-hearing [data-do=heardgoing]'); },
+  // The first member nobody has written down yet; the next one is one press away on the bill.
   members: key => {
-    const [n, code] = key.split('|'), d = M.deciders(n), g = d && d.groups.find(x => x.code === code);
-    const m = g && g.members.find(x => M.legislator(x.id) && (!x.stance || !x.stance.v)); APP.open('bill', n);
-    // closing this panel folds everything (places.js watches it), so the members are unfolded after that
-    setTimeout(() => { d?.groups.forEach(x => K.open.add(`more:${n}|${x.code}`)); APP.draw(); if (m) onPage(`#v-bill :is([data-do=stance], [data-do=pnstand])[data-a="${CSS.escape(`${n}|${m.id}`)}"]`); }, 60);
+    const [n, code] = key.split('|'), g = M.deciders(n)?.groups.find(x => x.code === code), m = g && g.members.find(x => M.legislator(x.id) && (!x.stance || !x.stance.v));
+    m ? small('member', `${m.id}|${n}`, '[data-do=stance]') : APP.verbs.to(write({ v: 'bill', a: n, line: 'decides' }));
   },
-  side: n => { K.open.delete('lead:' + n); bill(n, '[data-do=position]'); },
-  points: n => bill(n, '.p-points [data-do=newpoint]'),
-  names: n => { K.open.add('name:' + n); bill(n, '.p-form input'); },
-  nolead: n => { K.open.delete('pos:' + n); K.open.add('lead:' + n); bill(n, '.p-pick [data-do=togglelead]'); },
+  side: n => bill(n, ':is([data-do=position], [data-do=u-menu])'),
+  points: n => { APP.verbs.to(write({ v: 'bill', a: n, line: 'points' })); onPage('#v-bill [data-do=newpoint]'); },
+  names: n => small('billmenu-name', n, 'input'),
+  nolead: n => small('billmenu-lead', n, '[data-do=togglelead]'),
 };
 APP.verbs['other-open'] = (k, id) => OPEN[k](id);

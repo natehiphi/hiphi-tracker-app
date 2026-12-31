@@ -65,6 +65,8 @@
 .li:not(.phone) .li-r>*{min-width:0;padding-right:var(--s3)}
 .li-c{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .li-go{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;line-height:43px}
+/* a long name is cut, its number never */
+.li:not(.phone) .li-go:has(>b+.nb){display:flex}.li:not(.phone) .li-go>b:has(+.nb){min-width:0;overflow:hidden;text-overflow:ellipsis}.li:not(.phone) .li-go>b+.nb{flex:none;margin-left:.28em}
 .li-go::after{content:"";position:absolute;inset:0}
 .li-go:focus-visible{outline:none}.li-go:focus-visible::after{outline:3px solid var(--ink);outline-offset:-3px;border-radius:0 var(--r3) var(--r3) 0}
 .li-r:hover{background:color-mix(in srgb,var(--field) 55%,#fff)}
@@ -111,10 +113,10 @@
   .li-chips{gap:6px;margin-bottom:var(--s3)}.li-chip{padding:0 11px 0 9px;gap:6px;letter-spacing:-.005em}.li-gap{margin-left:0}
   @media (max-width:380px){.li-chips{gap:5px}.li-chip{font-size:15px;padding:0 9px 0 8px;gap:5px}}
   .li-t{margin:0 -16px}
-  .li .li-g h2{padding:var(--s4) 16px var(--s1)}
+  .li .li-g h2{padding:var(--s4) 16px var(--s1)}.li-g a{position:relative}.li-g a::before{content:"";position:absolute;inset:-6px 0}
   .li-r{display:flex;border-top:1px solid var(--line);padding:0 16px}
   .li-g+.li-r{border-top:0}
-  .li-go{flex:1;white-space:normal;line-height:21px;padding:10px 0 11px;min-width:0;-webkit-touch-callout:none;user-select:none;-webkit-user-select:none}
+  .li-go{flex:1;white-space:normal;line-height:21px;padding:10px 0 11px;min-height:44px;min-width:0;-webkit-touch-callout:none;user-select:none;-webkit-user-select:none}
   .li-l1,.li-l2{display:block}.li-l2{color:var(--quiet)}
   .li-box{display:none;height:auto;min-height:44px;flex:none;align-items:start;padding-top:11px;margin-right:2px}
   .li.picking .li-box{display:grid}

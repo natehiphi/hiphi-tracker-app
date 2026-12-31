@@ -6,6 +6,7 @@ import { store, saveStore } from './keep.js';
 import { KIT as K } from './kit.js';
 import { APP } from './app.js';
 import * as U from './ui.js';
+import * as T from './talk.js';
 import { PAGE as P } from './page.js';
 
 const { esc, does, line, nb } = K, cm = c => M.committee(c), who = p => p === M.me() ? 'You' : p, low = s => s.charAt(0).toLowerCase() + s.slice(1);
@@ -23,7 +24,7 @@ const member = (n, m, both) => { const l = M.legislator(m.id), x = m.stance, not
   return `<li><button type="button" class="billpage-go decides-one ${m.side}" ${does('leaf', 'member', `${m.id}|${n}`)}><b>${esc(l.name)}${m.role ? `<small>${m.role}</small>` : ''}</b><span>${x ? `<em>${esc(M.STANCE[x.v])}</em> ${stood(x)}` : both ? '' : 'Not asked yet'}${note?.contact_id ? `${x ? '. ' : ', '}${esc(who(M.nameOfId(note.contact_id)))} ${note.contact_id === M.meId() ? 'know' : 'knows'} them` : ''}</span>${line('next', 24)}</button></li>`; };
 const rowOf = (n, leg) => { const b = M.bill(n); return (S.stances || []).find(x => x.bill_id === b.raw.id && String(x.legislator_id) === String(leg)) || null; };
 export function draw(n) {
-  const b = M.bill(n), d = M.deciders(n), notes = M.notesOn(n), talks = `<section class="decides-talks">${K.fold(`notes:${n}`, `Talks with legislators${notes.length ? `, ${notes.length}` : ''}`, () => `<div class="bp-notes">${K.talkBox(`talk:${n}`, { bill: n })}${K.notesOf(notes, 'bill')}</div>`)}</section>`;
+  const b = M.bill(n), d = M.deciders(n), kept = new Set(M.notesOn(n).map(t => t.id)), notes = T.talks(t => kept.has(t.id)), talks = `<section class="decides-talks"><h3>Talks with legislators</h3>${T.block(`bill:${n}`, notes, { bill: n })}</section>`;
   if (!d) return `<div class="billpage-part"><p class="billpage-lead">${esc(waitsFor(b))}.</p>${talks}</div>`;
   const c = P.count(n), f = M.callFirst(n), l = f && M.legislator(f.id), w = M.moveOf(n), ask = w.job && M.asking(w.job), asking = ask && w.tone === 'yours', word = ask ? '' : K.promised(n); let call = '';
   // While a hearing is still yours to ask for, the call to make is in the field at the top: one first step, not two.
@@ -55,14 +56,14 @@ export async function known(n, leg, to) {
 }
 U.panel('member', arg => {
   const [id, n] = String(arg).split('|'), l = M.legislator(id), b = M.bill(n); if (!l || !b) return null;
-  const x = M.stance(n, id), now = x ? x.v : 0, r = rowOf(n, id), seat = (M.deciders(n)?.members || []).find(m => String(m.id) === String(id)), talks = M.state().notes.filter(t => String(t.leg) === String(id) && (!t.bill || t.bill === n)).sort((a, z) => z.at - a.at), form = `member:${n}|${id}`;
+  const x = M.stance(n, id), now = x ? x.v : 0, r = rowOf(n, id), seat = (M.deciders(n)?.members || []).find(m => String(m.id) === String(id)), talks = T.talks(t => String(t.leg) === String(id) && (!t.bill || t.bill === n)), form = `member:${n}|${id}`;
   const team = M.people().filter(p => p !== M.me()).map(p => [M.idOf(p), p]), gone = r?.contact_id && ![M.meId(), ...team.map(t => t[0])].includes(r.contact_id) ? [[r.contact_id, M.nameOfId(r.contact_id)]] : [];
   return { title: l.name, sub: `${seat?.role ? `${seat.role}. ` : ''}${b.name}, ${n}`, html: `
     <section class="member-part"><h3 id="member-q">Where do they stand on ${esc(n)}?</h3><div class="u-chips" role="group" aria-labelledby="member-q">${FIVE.map(v => `<button type="button" class="u-chip" aria-pressed="${v === now}" ${does('stance', `${n}|${id}`, v)}>${esc(M.STANCE[v])}</button>`).join('')}</div>
       <p class="u-note">${x ? `${stood(x)}${x.was != null && x.was !== x.v ? `. Was ${esc(low(M.STANCE[x.was]))}` : ''}.` : 'Nobody has written it down yet.'}${b.position < 0 ? ' We oppose it, so a no is with us.' : ''}</p></section>
     <section class="member-part">${U.form(form, { ask: [{ key: 'note', label: 'A note, for the team', kind: 'text', value: r?.note || '' }, { key: 'contact', label: 'Who on our team knows them?', kind: 'one', value: r?.contact_id || '', options: [['', 'Nobody yet'], [M.meId(), 'You'], ...team, ...gone] }], send: 'Save', save: v => { if (v.note.trim().length > LONG) plain(`The note is ${v.note.trim().length} letters long. ${LONG} is the most.`); return known(n, id, { note: v.note, contact_id: v.contact }); } })}</section>
     <section class="member-part"><h3>Phone and email</h3>${K.contact(l)}</section>
-    <section class="member-part"><h3>Talks</h3>${K.fold(`talkto:${n}|${id}`, 'Write down a talk', () => K.talkBox(`talk:${id}`, { leg: id, bill: n }))}${K.notesOf(talks.slice(0, 5), 'leg')}</section>
+    <section class="member-part"><h3>Talks</h3>${T.block(`leg:${id}|bill:${n}`, talks, { leg: id })}</section>
     <button type="button" class="p-quiet" ${does('page', 'legislator', id)}>Open their page</button>`,
     after: el => { const i = el.querySelector(`[data-f="${CSS.escape(form)}"][data-key="note"]`); if (i) i.maxLength = LONG; } };
 });

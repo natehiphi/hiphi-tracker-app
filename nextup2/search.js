@@ -12,7 +12,7 @@ import * as F from './fetched.js';
 import { write } from './links.js';
 
 const { esc } = K, $ = (s, r) => (r || document).querySelector(s), $$ = (s, r) => [...(r || document).querySelectorAll(s)];
-const LEAF = { other: 'other', nolead: 'nolead', sort: 'sort', help: 'help', colours: 'colours', start: 'start' }, SHOWN = 40;      // SHOWN: under one of the words on top
+const LEAF = { other: 'other', sort: 'sort', help: 'help', colours: 'colours', start: 'start' }, SHOWN = 40;      // SHOWN: under one of the words on top
 const small = () => APP.phone.matches, onPage = () => small() && APP.at.v === 'find';
 let wrap, box, list, found = [], at = -1, opened = false, quiet = false, told = 0, came = null, words = [], tab = '';      // tab: the one kind that is shown, '' for all
 // Bills that are not on our list arrive after the rest. asked: the words they were asked for; rows: what came back (null: on its way).
@@ -154,7 +154,7 @@ function pick(i) {
     case 'subject': return APP.to(`#bills?who=all&subject=${encodeURIComponent(r.id)}&group=issue`);
     case 'how': return leaf('help', r.id);
     case 'word': return leaf('word', r.id);
-    case 'place': return LEAF[r.id] || APP.under.some(x => x.id === r.id) ? leaf(LEAF[r.id] || r.id) : APP.go(r.id);
+    case 'place': return r.id === 'nolead' ? APP.verbs.to('#bills?who=all&lead=nobody') : LEAF[r.id] || APP.under.some(x => x.id === r.id) ? leaf(LEAF[r.id] || r.id) : APP.go(r.id);
     case 'person': return APP.open('teammate', r.id);
     case 'untracked': return APP.open('bill', r.id);
     default: return APP.open(r.type, r.id);      // bill, issue, legislator, committee, hearing, supporter: each has its page, and Back comes back here
@@ -185,7 +185,8 @@ export function mount(el) {
   document.addEventListener('keydown', ev => { if (ev.key === '/' || ((ev.metaKey || ev.ctrlKey) && ev.key.toLowerCase() === 'k')) quiet = false; }, true);   // asked for by key: the list opens
   M.on(() => { if (opened) draw(true); });
   // Another page, or this one again: the box holds what the address holds.
-  APP.onDraw.push(() => { if (small() ? !onPage() : at0 === APP.at.v) { if (small() && opened) { box.value = ''; show(false); } return; } at0 = APP.at.v; if (APP.at.v !== 'find') return; const q = APP.at.q.q || (held.n === step() ? held.q : ''); if (box.value.trim() !== q) { box.value = q; tab = ''; fetchOutside(); } if (q || small()) { show(true); draw(true); } if (!small()) box.focus({ preventScroll: true }); });
+  const where = () => `${APP.at.v}?${APP.at.q?.q || ''}`;
+  APP.onDraw.push(() => { if (small() ? !onPage() : at0 === where()) { if (small() && opened) { box.value = ''; show(false); } return; } at0 = where(); if (APP.at.v !== 'find') return; const q = APP.at.q.q || (held.n === step() ? held.q : ''); if (box.value.trim() !== q) { box.value = q; tab = ''; fetchOutside(); } if (q || small()) { show(true); draw(true); } if (!small()) box.focus({ preventScroll: true }); });
 }
 
 // Find as a page: on a phone, and on a laptop for whoever opens its address. What can be reached without typing stands under the box.
@@ -200,5 +201,3 @@ K.capitol = f => {
   const facts = [['Last action', f.last_action && `${esc(String(f.last_action).replace(/\.\s*$/, ''))}${f.last_action_date ? `, ${esc(day(f.last_action_date))}` : ''}`], ['Coming hearings', next.map(one).join('<br>') || (h === null ? 'Looking them up' : h === undefined ? 'They could not be read just now' : DEMO ? '' : 'None')], ['Hearings it had', was.map(one).join('<br>')], ['Introduced by', esc(listOf(f.sponsors).slice(0, 6).join(', '))], ['The same bill in the other chamber', listOf(f.companions).map(n => n.replace(/^([A-Z]+)\s*(\d+)$/, '$1 $2')).map(n => `<a class="ms-link" href="${esc(write({ v: 'bill', a: n }))}" ${K.does('page', 'bill', n)}>${K.num(n, 1)}</a>`).join(', ')]].filter(x => x[1]);
   return `<div class="fd-capitol">${facts.length ? `<h2>What the Capitol has on it</h2><dl class="u-facts">${facts.map(([a, b]) => `<div><dt>${a}</dt><dd>${b}</dd></div>`).join('')}</dl>` : DEMO ? '<p class="u-note">The practice copy knows only its number and what it is about.</p>' : ''}</div>`;
 };
-// Until billpage.js asks for it itself, it is put at the foot of that page.
-APP.onDraw.push(() => { if (APP.at.v !== 'bill' || M.bill(APP.at.a)) return; const f = F.outside(APP.at.a), el = document.querySelector('#v-bill :is(.bp-new, .billpage-new)'); if (f && el && !el.querySelector('.fd-capitol')) el.insertAdjacentHTML('beforeend', K.capitol(f)); });

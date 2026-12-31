@@ -24,22 +24,17 @@
 /* what opens something ends in a small chevron; the line under it is only for the pointer */
 .p-go{font:inherit;color:inherit;text-align:left;border-radius:var(--s1);text-wrap:pretty}
 .p-go-i{display:inline-block;vertical-align:-.24em;margin-left:3px;transition:transform .15s}
-.p-go:hover,.p-heard:is(button):hover .p-big,.p-line:hover{text-decoration:underline;text-underline-offset:4px;text-decoration-thickness:2px}
+.p-go:hover,.p-line:hover{text-decoration:underline;text-underline-offset:4px;text-decoration-thickness:2px}
 .p-go:hover .p-go-i{transform:translateX(3px)}
-.p-go:active,.p-heard:is(button):active,.p-line:active{opacity:.7}
+.p-go:active,.p-line:active{opacity:.7}
 /* who leads: a choice that opens in place, so its chevron points down */
-.p-lead{display:inline-flex;align-items:center;gap:2px;font-weight:650;margin:-7px -6px -7px -12px;padding:7px 6px 7px 12px;border-radius:var(--s3);transition:background-color .15s}
-.p-lead .i{transition:transform .15s}
-.p-lead:hover,.p-lead[aria-expanded=true]{background:color-mix(in srgb,currentColor 10%,transparent)}
-.p-lead:active{background:color-mix(in srgb,currentColor 18%,transparent)}
-.p-lead[aria-expanded=true] .i{transform:rotate(180deg)}
 
 /* the head's colour runs on under it and ends round: whose move, by when, and the way to do it */
 .p-top{margin:calc(-1*(var(--under) + var(--s6))) calc(-1*var(--pad)) var(--s3);padding:calc(var(--under) + var(--s1)) var(--pad) var(--s6);display:grid;gap:var(--s5);align-content:start;background:var(--c);border-radius:0 0 var(--r) 0}
 #leaf.yours .p-top{--c:var(--now)}#leaf.today .p-top{--c:var(--today)}#leaf.later .p-top{--c:var(--later)}#leaf.far .p-top{--c:var(--far)}#leaf.mate .p-top{--c:var(--mate)}#leaf.stopped .p-top{--c:var(--field-lift)}#leaf.leaf .p-top{--c:var(--leaf);color:var(--on-leaf)}
 #leaf.sea .p-top,#leaf.capitol .p-top{--c:var(--sea);color:var(--on-sea)}
 #leaf .p-top :focus-visible,.sea :focus-visible,#leaf .p-row:focus-visible{outline-color:currentColor}
-.p-move{display:flex;align-items:center;gap:20px}
+
 .p-cal{width:88px;height:96px}
 .p-cal text{text-anchor:middle;font-weight:700}
 .p-then{font-size:var(--t3);line-height:1.3;margin-top:var(--s1);text-wrap:pretty}
@@ -48,48 +43,24 @@
 
 /* fields in the body: from the leaf's edge, round where they end */
 .p-now{--c:var(--now)} .p-still{--c:var(--field)}
-.p-box,.p-row,.p-job,.p-notes li{margin-left:calc(-1*var(--pad));padding-left:var(--pad);background:var(--c);border-radius:0 var(--r2) var(--r2) 0}
-.p-list,.p-free,.p-notes{list-style:none;padding:0;display:grid;gap:var(--s3)}
+.p-row{margin-left:calc(-1*var(--pad));padding-left:var(--pad);background:var(--c);border-radius:0 var(--r2) var(--r2) 0}
+.p-list{list-style:none;padding:0;display:grid;gap:var(--s3)}
 .p-row{position:relative;width:calc(100% + var(--pad));display:grid;gap:var(--s1);padding-block:18px;padding-right:64px;transition:background-color .15s}
 .p-row.leaf{--c:var(--leaf);color:var(--on-leaf)}.p-row.sea{--c:var(--shore);color:var(--sea)}
-.p-row>.i,.p-job>.i{position:absolute;right:20px;top:50%;margin-top:-12px;transition:transform .15s}
-.p-row:hover,.p-job:has(.cover:hover){background:color-mix(in oklab,var(--c) 86%,#fff)}
+.p-row>.i{position:absolute;right:20px;top:50%;margin-top:-12px;transition:transform .15s}
+.p-row:hover{background:color-mix(in oklab,var(--c) 86%,#fff)}
 .p-row.p-still:hover{background:var(--field-lift)}
-.p-row:hover>.i,.p-job:has(.cover:hover)>.i{transform:translateX(3px)}
-.p-row:active,.p-job:has(.cover:active){background:color-mix(in oklab,var(--c) 74%,#fff)}
+.p-row:hover>.i{transform:translateX(3px)}
+.p-row:active{background:color-mix(in oklab,var(--c) 74%,#fff)}
 .p-row:focus-visible{outline-offset:-8px;border-radius:0 var(--r2) var(--r2) 0}
-.p-box.p-still .p-heard{color:var(--ink)}
 
 /* the Capitol's side of a bill: the hearing, the committee, and along the foot how far it has come */
-.p-box.p-cap{padding-block:28px 0;border-radius:0 var(--r) var(--r) 0}
-.p-cap{display:grid;gap:var(--s3)}
-.p-top>.p-cap{margin-bottom:calc(-1*var(--s6))}
-.p-box.p-cap{padding-right:var(--s5)}
-/* under another colour the Capitol's side is pale: there is nothing to do in it */
-.p-box.p-cap.sea{--c:var(--shore);color:var(--sea)}.p-box.sea .p-way{background:color-mix(in srgb,var(--sea) 14%,var(--shore))}.p-box.sea .p-way::before{background:var(--sea)}.p-box.sea .p-way :is(.done,.now){color:var(--on-sea)}
-.p-heard{width:100%;display:flex;align-items:center;justify-content:space-between;gap:var(--s4);border-radius:var(--s2)}
-.p-heard:not(button){display:block}
-.p-heard:focus-visible{outline-offset:8px}
 
-.p-heard .i{margin-right:-8px;transition:transform .15s}.p-heard:hover .i{transform:translateX(4px)}
-.p-need{font-size:var(--t3);line-height:1.3;margin-top:var(--s1)}
-.p-at{display:grid;justify-items:start;gap:2px;font-size:var(--t3);line-height:1.3}
+/* under another colour the Capitol's side is pale: there is nothing to do in it */
+
 /* the way is itself a field: flat where the bill began, round where it is now */
-.p-way{--from:var(--pad);--step:calc((100% - var(--from))/4);position:relative;list-style:none;margin:var(--s3) calc(-1*var(--s5)) 0 calc(-1*var(--pad));padding:0 0 0 var(--from);display:grid;grid-template-columns:repeat(4,minmax(0,1fr));height:60px;border-radius:0 0 var(--r) 0;background:color-mix(in srgb,var(--on-sea) 14%,var(--sea));overflow:hidden}
-.p-top .p-way{margin-right:calc(-1*var(--pad))}
-.p-way::before{content:"";position:absolute;inset:0 auto 0 0;width:calc(var(--from) + var(--step)*var(--at) - 20px);background:var(--on-sea);border-radius:0 30px 30px 0}
-.p-way li{position:relative;display:flex;align-items:center;gap:var(--s1);white-space:nowrap}
-.p-way li .i{margin-left:-4px}
+
 /* a stopped bill's label has a mark before it, so its end needs more room */
-.p-way:has(.stopped)::before{width:calc(var(--from) + var(--step)*var(--at) - 6px)}
-@media (max-width:999px){.p-way .stopped .i{width:16px;height:16px}}
-.p-way .done,.p-way .now{color:var(--sea)}
-.p-way .now,.p-way .stopped{font-weight:700}
-.p-still .p-way,#leaf.stopped .p-top .p-way{background:var(--field-lift)}
-.p-still .p-way::before{background:var(--ink)}
-.p-still .p-way .done,.p-still .p-way .stopped{color:var(--white)}
-.p-cap+.p-twin{margin-top:var(--s3)}
-.p-twin>span:first-child{margin-bottom:2px}
 
 /* testimony: one letter to a line */
 .p-said-list{border-bottom:1px solid var(--line)}
@@ -100,10 +71,6 @@
 .p-one-said .i{transition:transform .15s}.p-one-said:hover .i{transform:translateX(3px)}
 .p-one-said:focus-visible{outline-offset:-3px}
 /* today, by the clock: the time, then who has what, and the bill under it */
-.p-one-said.p-clock{grid-template-columns:84px minmax(0,1fr) 24px;padding-block:9px}
-.p-clock .p-of{display:block;color:var(--quiet);text-wrap:pretty}.p-clock .p-of b{font-weight:600;color:inherit}
-.p-doc .p-act{font-size:var(--t4);line-height:1.25;font-weight:700;text-wrap:balance}
-.p-text .paper{height:auto;min-height:0}.p-text .paper>p{padding-inline:var(--s4);margin:0 0 var(--s4)}
 
 /* a letter lies over the end of the head's colour and runs down to the foot, as it does in Next Up */
 .p-under{height:calc(var(--under) + 84px);padding:0;margin-bottom:0}
@@ -124,23 +91,11 @@
 /* a chair, and how to reach them */
 .p-call{display:grid;gap:2px;justify-items:start}
 .p-phone{font-size:var(--t5);font-weight:700;font-variation-settings:"FLAR" 100,"VOLM" 60;letter-spacing:-.022em;line-height:1.2;white-space:nowrap}
-.p-one .p-phone{font-size:var(--t6);line-height:1.1}
-.p-one .p-call{font-size:var(--t3);gap:var(--s1)}
-.p-one.p-top{align-content:start}
-.p-chairs{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:var(--s5)}
-.p-chair{display:grid;grid-template-rows:subgrid;grid-row:span 3;align-content:start}
-.p-chairs:not(.p-one){grid-template-rows:repeat(3,auto);row-gap:0}
-.p-chair .p-name{font-weight:650}
-.p-one .p-chair{display:block}.p-one .p-chair .p-name{font-size:var(--t4)}.p-one .p-chair>p+p{font-size:var(--t3)}
-.p-chair .p-call{margin-top:var(--s4)}
-.p-chairs:not(.p-one) .p-call p+p{font-size:var(--t1)}
-.p-live{background:var(--on-sea);color:var(--sea)}
-.p-live:hover{background:var(--white)}
 
 /* notes of talks, and the box to write one: its button comes with the first word */
-.p-notes li{--c:var(--field);padding-block:var(--s4);padding-right:var(--s5);font-size:var(--t3);line-height:1.35}
+
 .p-by{color:var(--quiet);margin-top:var(--s1);font-size:var(--t2)}
-.p-notes+.p-add{margin-top:var(--s4)}
+
 .p-send{display:none;flex-wrap:wrap;justify-content:flex-end;gap:var(--s3);margin-top:var(--s3)}
 .p-add textarea:not(:placeholder-shown)+.p-send{display:flex}
 textarea,.p-form input{font:inherit;color:inherit;letter-spacing:inherit;width:100%;border:0;border-radius:var(--r3);background:var(--white);box-shadow:inset 0 0 0 2px var(--line);padding:var(--s4) 20px;resize:none;overflow:hidden;display:block;transition:box-shadow .15s,background-color .15s}
@@ -158,13 +113,12 @@ textarea:focus-visible,.p-form input:focus-visible{outline:3px solid var(--ink);
 .p-folds{margin-top:var(--s7);border-bottom:1px solid var(--line)}
 .p-fold{border-top:1px solid var(--line)}
 .p-line{width:100%;height:60px;display:flex;align-items:center;justify-content:space-between;font-size:var(--t3);font-weight:650;border-radius:var(--s1)}
-.p-quit{color:var(--quiet);font-weight:500}.p-free .at h2:focus-visible{outline:none}
+
 .p-line .i{transition:transform .16s var(--ease)}
 .p-line[aria-expanded=true] .i{transform:rotate(180deg)}
 .p-in{padding:0 0 var(--s5)}
 .p-form{display:flex;gap:var(--s3)}.leaf-sub .p-form{margin:0 0 var(--s4)}.leaf-sub .p-form input{color:var(--ink)}
-.p-pen{display:inline-grid;place-items:center;width:40px;height:40px;margin:-8px 0 -8px 2px;border-radius:50%;vertical-align:middle;letter-spacing:0}.p-pen .i{width:28px;height:28px;opacity:.72}.p-pen:hover,.p-pen[aria-expanded=true]{background:color-mix(in srgb,currentColor 10%,transparent)}.p-pen:hover .i{opacity:1}.p-pen:active{background:color-mix(in srgb,currentColor 18%,transparent)}
-.p-tick{margin-right:auto;display:flex;align-items:center;gap:var(--s3);height:44px;font-weight:600;border-radius:var(--s2)}.p-tick i{width:28px;height:28px;border-radius:8px;display:grid;place-items:center;box-shadow:inset 0 0 0 2px var(--ink)}.p-tick .i{opacity:0}.p-tick[aria-pressed=true] i{background:var(--ink);color:var(--white)}.p-tick[aria-pressed=true] .i{opacity:1}.p-tick:hover i{background:var(--field-lift)}.p-tick[aria-pressed=true]:hover i{background:var(--ink)}
+
 .p-form input{height:52px;min-width:0;padding-block:0;font-size:var(--t3)}
 .p-form .btn{height:52px!important}
 .p-hist{display:grid;gap:var(--s3)}
@@ -172,21 +126,8 @@ textarea:focus-visible,.p-form input:focus-visible{outline:3px solid var(--ink);
 .p-hist dt{color:var(--quiet)}
 
 /* the team and a person */
-.p-did{display:flex;align-items:center;gap:var(--s2);min-height:44px;line-height:1.2}
-.btn.p-did{background:var(--leaf);color:var(--on-leaf)}
-.p-job{position:relative;display:flex;align-items:center;justify-content:space-between;gap:var(--s4);padding-block:20px;padding-right:20px}
-.p-job:has(>.i){padding-right:64px}
-.p-job h2{font-size:var(--t4);line-height:1.2;font-weight:700;letter-spacing:-.01em}
-.p-job .p-name{margin:2px 0}
-.p-job .cover:focus-visible::after{border-radius:0 calc(var(--r2) - 8px) calc(var(--r2) - 8px) 0}
-.p-job>.btn,.p-job>.p-did{position:relative;z-index:1}
 
 /* nobody leads these yet */
-.p-free .at{display:grid;gap:var(--s3);padding-bottom:var(--s5)}
-.p-free li:not(:first-child).at{padding-top:var(--s5)}
-.p-free h2{font-size:var(--t6)}
-.p-free .p-facts{font-size:var(--t3)}
-.p-free .names{margin-top:var(--s3)}
 
 /* new bills: three fields to throw it into, always in the same place */
 #leaf:has(.p-three){--three:clamp(76px,12.5vh,150px);grid-template-rows:minmax(min-content,1fr) auto;overflow-y:auto}
@@ -223,8 +164,6 @@ textarea:focus-visible,.p-form input:focus-visible{outline:3px solid var(--ink);
 .p-sw[aria-checked=true]{background:var(--ink);color:var(--white);padding:0 46px 0 18px;box-shadow:none}
 .p-sw[aria-checked=true] i{transform:translateX(44px);background:var(--white)}
 .p-sw[aria-checked=true]:hover{background:var(--ink-lift)}
-#leaf .leaf-body>.p-end{margin-top:auto}
-.p-alerts+.p-end{translate:0 0}
 
 /* the year on a line */
 .p-dates{list-style:none;padding:0}
@@ -247,8 +186,8 @@ textarea:focus-visible,.p-form input:focus-visible{outline:3px solid var(--ink);
 
 /* the stand-ins: plainly plain, and as tall as the leaf */
 .p-pretend{display:flex;flex-direction:column}
-#leaf .leaf-body>.p-pretend,#leaf .leaf-body>.p-doc,#leaf .leaf-body>.p-screen{flex:1 0 auto}
-.p-pretend,.p-doc,.p-screen{background:var(--field);margin-inline:calc(-1*var(--pad));padding-inline:var(--pad)}
+#leaf .leaf-body>.p-pretend,#leaf .leaf-body>.p-doc{flex:1 0 auto}
+.p-pretend,.p-doc{background:var(--field);margin-inline:calc(-1*var(--pad));padding-inline:var(--pad)}
 .p-pretend dl{flex:1;display:grid;grid-auto-rows:minmax(56px,1fr);padding-block:var(--s2);max-height:620px}
 .p-pretend dl div{display:grid;grid-template-columns:148px 1fr;gap:var(--s4);align-items:center;font-size:var(--t3);line-height:1.3}
 .p-pretend dl div+div{border-top:1px solid color-mix(in srgb,var(--ink) 12%,transparent)}
@@ -267,8 +206,7 @@ textarea:focus-visible,.p-form input:focus-visible{outline:3px solid var(--ink);
 .p-edit.hot .comment{margin:0 -12px 0 0;border-radius:0 var(--r3) var(--r3) 0;height:100%;padding:14px var(--s4)}
 /* on a phone the remark stands under its paragraph, as it does where the testimony is read */
 @media (max-width:720px){.p-edit.hot{grid-template-columns:minmax(0,1fr)}.p-edit.hot .comment{margin:0;border-radius:0 0 var(--r3) var(--r3);height:auto}}
-.p-screen{display:grid;place-content:center;justify-items:center;text-align:center;gap:var(--s2);margin-bottom:calc(-1*var(--end,var(--s7)))}
-.p-screen .i{color:var(--quiet)}
+
 .p-foot{position:sticky;bottom:calc(-1*var(--end,var(--s7)));margin:0 calc(-1*var(--pad)) calc(-1*var(--end,var(--s7)));padding:var(--s5) var(--pad) calc(var(--s6) + env(safe-area-inset-bottom));background:var(--white)}
 .p-foot .btn{width:100%}
 a.p-one-said{color:inherit;text-decoration:none}
@@ -278,19 +216,12 @@ a.p-one-said{color:inherit;text-decoration:none}
 #find-list{position:absolute;right:0;top:calc(100% + 8px);width:640px;max-height:calc(100vh - var(--top) - 32px);overflow-y:auto;overscroll-behavior:contain;padding:var(--s4) var(--s4) var(--s4) 0;background:linear-gradient(#fff,#fff) bottom/100% 32px no-repeat local,linear-gradient(transparent,var(--line)) bottom/100% 24px no-repeat scroll,#fff;border-radius:var(--r2);scroll-padding:var(--s4);box-shadow:0 0 0 1px var(--line),0 18px 48px rgb(43 19 33 / .26)}
 #find-list[hidden]{display:none}
 /* An answer is a white row with a tab of its colour, whose move it is. The one the keyboard or the mouse is on is the whole field; it starts on the first, which is the largest. */
-.s-r{--on:var(--ink);position:relative;isolation:isolate;width:100%;display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:var(--s4);align-items:center;padding:12px 20px 12px 36px;line-height:1.35;border-radius:0 var(--r2) var(--r2) 0;scroll-margin-block:var(--s4)}
-.s-r.sea{--on:var(--on-sea);color:var(--ink)}.s-r.s-done{--c:var(--leaf);--on:var(--on-leaf)}.s-r.p-still{--c:var(--line)}
-.s-r::before{content:"";position:absolute;z-index:-1;inset:6px auto 6px 0;width:14px;background:var(--c);border-radius:0 14px 14px 0;transition:width .18s var(--ease),inset .18s var(--ease)}
-.s-r[aria-selected=true]{color:var(--on)}
-.s-r[aria-selected=true]::before{inset:0 auto 0 0;width:100%;border-radius:0 var(--r2) var(--r2) 0}
-.s-r+.s-r{margin-top:var(--s1)}
-.find .s-r .i{position:static;opacity:0;transition:opacity .15s}.find .s-r[aria-selected=true] .i{opacity:1}
-.s-r:active::before{filter:brightness(.95)}
+
 .s-m{display:grid;gap:2px;text-wrap:pretty}
 .s-t{font-size:var(--t3);line-height:1.25}
 .s-n{font-weight:700}
 .first{padding-block:20px 22px}
-.first+.s-r{margin-top:var(--s3)}
+
 .first .s-m{gap:var(--s1)}
 .first .s-n{font-size:var(--t4);line-height:1.15;letter-spacing:-.015em;font-variation-settings:"FLAR" 100,"VOLM" 60;margin-block:2px}
 .first .s-m:not(:has(.s-n)) .s-t{font-size:var(--t4);font-weight:700;line-height:1.15;letter-spacing:-.015em;font-variation-settings:"FLAR" 100,"VOLM" 60}
@@ -298,19 +229,19 @@ a.p-one-said{color:inherit;text-decoration:none}
 
 @media (max-width:1360px),(max-height:840px){
   .p-sw{height:40px}.p-sw i{top:5px;left:5px}.p-h{margin-top:var(--s6)}
-  .p-cal{width:76px;height:83px}.p-line{height:54px}.p-way{height:52px}
+  .p-cal{width:76px;height:83px}.p-line{height:54px}
   .p-tally{margin-top:var(--s3)}
-  .p-box.p-cap{padding-block-start:22px}.p-row{padding-block:14px}
+  .p-row{padding-block:14px}
 }
-@media (prefers-reduced-motion:reduce){.p-go:hover .p-go-i,.p-row:hover>.i,.p-heard:hover .i{transform:none}}
+@media (prefers-reduced-motion:reduce){.p-go:hover .p-go-i,.p-row:hover>.i{transform:none}}
 
 /* the official title, small under the name; on the phone it folds after two lines */
 .p-title{display:block;font-size:var(--t1);line-height:20px;font-weight:500;color:var(--quiet);overflow-wrap:anywhere}
-.leaf-sub .p-title{margin-top:var(--s2);color:inherit}.p-rest1 .p-title{margin-top:var(--s2);color:inherit}.p-rest1>:first-child{margin-top:0}
-.p-rest{display:none;min-height:44px;font-size:var(--t1);font-weight:650;text-decoration:underline;text-underline-offset:4px;border-radius:var(--s1)}
-@media (max-width:999px){.p-title{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}.p-title.all{display:block}.p-rest{display:block}}
+.leaf-sub .p-title{margin-top:var(--s2);color:inherit}
+
+@media (max-width:999px){.p-title{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}.p-title.all{display:block}}
 /* long links and long words wrap */
-.p-tell p,.p-notes p,.p-hist dd,.p-askfor p,.comment,.p-going p{overflow-wrap:anywhere;min-width:0}
+.p-tell p,.p-hist dd,.p-askfor p,.comment,.p-going p{overflow-wrap:anywhere;min-width:0}
 .p-hist div{grid-template-columns:148px minmax(0,1fr)}
 .p-reach{margin-top:var(--s2);font-size:var(--t1);line-height:20px;color:var(--quiet)}
 /* what the approver asked for */
@@ -323,35 +254,19 @@ a.p-one-said{color:inherit;text-decoration:none}
 .p-going{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:var(--s3);font-size:var(--t3)}
 .p-going .btn{min-height:44px}
 /* the team: a field to a person */
-.p-man{margin-left:calc(-1*var(--pad));padding:var(--s3) var(--s5) var(--s4) var(--pad);background:var(--c,var(--field));border-radius:0 var(--r2) var(--r2) 0;display:grid;gap:var(--s1);justify-items:start;font-size:var(--t2);line-height:1.35}
-.p-man.mate{--c:var(--mate)}.p-man.today{--c:var(--today)}.p-man.later{--c:var(--later)}.p-man.far{--c:var(--far)}.p-man.p-still{--c:var(--field);padding-bottom:var(--s3)}
-.p-man-name{display:flex;align-items:center;gap:var(--s3);width:100%;min-height:44px;text-align:left;font-size:var(--t2);border-radius:var(--s1)}
-.p-man-name b{font-size:var(--t3)}.p-man-name .i{margin-left:auto}
-.p-man-say{min-width:0}.p-man-say span{display:block}
-.p-man .p-big{font-size:var(--t4);line-height:1.15}
-.p-lateline{margin-top:var(--s2)}
-.p-man>.btn,.p-man>.p-did{margin-top:var(--s2)}
 
 /* the letter after this one */
-.p-one-said.p-next>span:nth-child(3){display:flex;align-items:center;gap:6px;font-weight:650}
 
 /* a bill: what you are to it, in two quiet buttons */
 .p-down{margin-top:var(--s3)}
-.p-mine{display:flex;gap:var(--s3);margin-top:var(--s4)}
-.p-mine .btn{--c:transparent;box-shadow:inset 0 0 0 2px color-mix(in srgb,currentColor 62%,transparent)}.p-mine .btn:hover{background:color-mix(in srgb,currentColor 12%,transparent);box-shadow:inset 0 0 0 2px currentColor}.p-mine [aria-pressed=true]{background:color-mix(in srgb,currentColor 12%,transparent)}
-.leaf-sub .p-lead{margin-block:-7px}
+
 /* choosing its position and its leads */
 .p-pick{display:grid;gap:var(--s5)}
 .p-about{font-size:var(--t3);line-height:1.35;margin-bottom:var(--s4);text-wrap:pretty}
 #leaf.stopped .p-top .man:not([aria-pressed=true]):not(:hover){background:var(--white)}
 /* a note: who said it, in their name; under it who of us was there, and when */
-.p-notes li{position:relative}.p-says{font-size:var(--t2);margin-bottom:2px}
-.p-notes li>.p-pen{position:absolute;right:12px;top:14px;margin:0}.p-notes li:has(>.p-pen)>p:not(.p-by){padding-right:44px}
-.p-talk{flex:1 1 100%;font-size:var(--t2);line-height:40px}
-.p-talk select,.p-inwho{field-sizing:content;font:inherit;font-weight:650;line-height:24px;color:inherit;appearance:none;border:0;height:36px;max-width:100%;text-overflow:ellipsis;padding:0 30px 0 12px;border-radius:var(--s3);background:var(--field) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M7 10l5 5 5-5' fill='none' stroke='%232B1321' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") right 6px center/20px no-repeat;cursor:pointer}
-.p-talk .p-inwho{display:inline-block;text-align:left;vertical-align:baseline;line-height:36px;padding-block:0}
-.p-talk select:hover,.p-inwho:hover{background-color:var(--field-lift)}
-.p-notes .p-add textarea{background:var(--white)}.p-notes .p-talk select,.p-notes .p-inwho,.p-notes .p-add .p-which button:not([aria-pressed=true],.p-quiet){background-color:var(--white)}.p-days .p-quiet{background:none;padding:0 var(--s2)}
+
+.p-days .p-quiet{background:none;padding:0 var(--s2)}
 /* which bills alerts are about */
 .p-for{display:grid;gap:var(--s3);margin-bottom:var(--s5)}
 /* the email, ready */
@@ -362,29 +277,27 @@ a.p-one-said{color:inherit;text-decoration:none}
 .p-head div{display:grid;grid-template-columns:96px 1fr;gap:var(--s3)}.p-head dt{color:var(--quiet)}
 .p-doc .paper>.comment{margin:var(--s2) var(--s5) var(--s3) 0}
 
-.p-only{margin-top:var(--s4);color:var(--quiet);text-wrap:pretty}
 .p-answer{align-items:center;margin-top:var(--s2)}.p-answer>span{flex:1 1 100%;font-size:var(--t2);font-weight:600}.p-answer button,.p-promise .p-days button:not(.p-quiet){color:var(--ink)}.p-promise .p-days{margin-bottom:var(--s3)}
 /* on the bill's own blue, what is chosen is dark, or it would vanish into it */
 .p-promise .p-which button[aria-pressed=true],.p-promise .p-which button[aria-pressed=true]:hover{background:var(--ink);color:var(--white)}
 .p-nudge{position:relative;z-index:1;display:flex;flex-wrap:wrap;align-items:center;gap:var(--s2) var(--s4);margin-top:var(--s3)}.p-nudge p{flex:1 1 100%;padding:var(--s3) var(--s4);background:var(--white);color:var(--ink);border-radius:var(--r3);font-size:var(--t2);line-height:1.4;overflow-wrap:anywhere}
 .p-nudge .p-ask{display:flex;align-items:center;gap:var(--s2);flex:1 1 100%;margin:0}
-.p-nudge .p-select{width:auto;min-width:11rem}.p-move [data-key^="nudge:"]{margin-top:var(--s3)}
-.p-job:has(>.p-nudge){flex-wrap:wrap}.p-job>.p-nudge{flex:1 1 100%;margin-top:0}.p-second{display:block;margin-top:var(--s2)}
+.p-nudge .p-select{width:auto;min-width:11rem}
+.p-second{display:block;margin-top:var(--s2)}
 /* what to say: short lines, one under another, with the way to copy them all */
 .p-points ul{margin:var(--s2) 0 0;padding:0;list-style:none;border-bottom:1px solid var(--line)}.p-points li{padding:var(--s3) 0;border-top:1px solid var(--line);font-size:var(--t3);line-height:1.4;text-wrap:pretty;overflow-wrap:anywhere}
-.p-points>p{font-size:var(--t2);color:var(--quiet)}.p-waits{display:block;font-size:var(--t1);color:var(--quiet);margin-top:2px}.p-points .p-addpt{margin-top:var(--s1)}.p-newpt{margin-top:var(--s4);display:grid;gap:var(--s3)}.p-newpt textarea{width:100%;min-height:76px;border:0;border-radius:var(--r3);background:var(--white);box-shadow:inset 0 0 0 2px var(--ink);padding:var(--s3) var(--s4);font:inherit;font-size:max(16px,var(--t3));line-height:1.45;color:inherit;resize:none}.p-newpt>div{display:flex;justify-content:flex-end;gap:var(--s3)}.p-of .p-late{color:var(--ink);font-weight:700}.p-ptop{display:flex;align-items:flex-end;justify-content:space-between;gap:var(--s3)}.p-ptop h2{flex:1}.p-ptop .p-copy{flex:none;font-size:var(--t2);font-weight:650}
-.bp-main>.p-points{max-width:760px;margin-bottom:var(--s7)}
+.p-points>p{font-size:var(--t2);color:var(--quiet)}.p-waits{display:block;font-size:var(--t1);color:var(--quiet);margin-top:2px}.p-points .p-addpt{margin-top:var(--s1)}.p-newpt{margin-top:var(--s4);display:grid;gap:var(--s3)}.p-newpt textarea{width:100%;min-height:76px;border:0;border-radius:var(--r3);background:var(--white);box-shadow:inset 0 0 0 2px var(--ink);padding:var(--s3) var(--s4);font:inherit;font-size:max(16px,var(--t3));line-height:1.45;color:inherit;resize:none}.p-newpt>div{display:flex;justify-content:flex-end;gap:var(--s3)}.p-ptop{display:flex;align-items:flex-end;justify-content:space-between;gap:var(--s3)}.p-ptop h2{flex:1}.p-ptop .p-copy{flex:none;font-size:var(--t2);font-weight:650}
+
 /* sorting on a phone: the issue and the lead that one press saves, the three answers and what is left stay in sight; the bill's words scroll above them */
 #leaf .p-facts .p-go{white-space:nowrap}#leaf .p-facts .p-go .i{display:inline-block;vertical-align:-4px}
 @media (max-width:999px){#leaf:has(.p-three){--three:58px}.p-three{position:sticky;bottom:52px;z-index:3;gap:var(--s2);padding-top:0;background:var(--white)}.p-guess{padding-block:var(--s2)}.p-guess p{flex:1 1 0}.p-guess:not(:has(+.p-new)){position:sticky;bottom:242px;z-index:3;margin:auto 0 0;background:var(--white)}.p-three b{font-size:var(--t4)}.p-three+.p-tally .p-said{display:none}.p-three+.p-tally{position:sticky;bottom:0;z-index:3;margin:0;height:52px;background:var(--white)}#leaf:has(.p-three){display:flex;flex-direction:column}#leaf:has(.p-three)>*{flex:none}#leaf:has(.p-three) .leaf-body{display:contents}#leaf:has(.p-three) .leaf-body>*{padding-inline:var(--pad)}#leaf .leaf-body>.p-new+.p-three{margin-top:auto}}
-@media (max-width:999px){.p-talk{line-height:50px}.p-talk select,.p-talk .p-inwho{height:44px}.p-talk .p-inwho{line-height:44px}}
+
 @media (max-width:999px){.p-ptop .p-copy{min-height:44px}.p-points>p .p-go{min-height:44px}}
 /* somebody else's job, taken on or passed on; and what a chair answered, beside the words of whoever wrote it down */
 .p-help{position:relative;z-index:1;display:flex;flex-wrap:wrap;align-items:center;gap:var(--s2) var(--s4);margin-top:var(--s3)}.p-help .names{flex:1 1 100%}
-.p-job:has(>.p-help){flex-wrap:wrap}.p-job>.p-help{flex:1 1 100%;margin-top:0}
-.p-mark{display:flex;align-items:center;gap:var(--s1);font-size:var(--t2);font-weight:650;margin-top:var(--s1)}
+
 /* the sentence under a note never pushes its box wider than its column */
-.p-add,.p-send,.p-talk{min-width:0;max-width:100%}
+.p-add,.p-send{min-width:0;max-width:100%}
 /* A new bill: which issue, who leads it and our position, asked before it is saved. */
 .p-new{display:grid;gap:var(--s5)}
 .p-new .stand button{height:auto;min-height:52px;padding-block:6px;line-height:1.3;text-align:left;text-wrap:balance}
@@ -395,15 +308,8 @@ a.p-one-said{color:inherit;text-decoration:none}
 .p-guess p{flex:1 1 16em;text-wrap:pretty}.p-guess .p-quiet{min-height:44px;margin:0}
 .p-guess+.p-new{margin-bottom:var(--s6)}
 /* Under a bill's name: its issue, and a small way to move it. */
-.p-issue{display:flex;flex-wrap:wrap;align-items:center;gap:0 var(--s4);font-size:var(--t2);font-weight:650;line-height:1.3}
-.p-issue .p-go{display:inline-flex;align-items:center;gap:4px;min-height:44px;text-align:left}.p-issue .p-go .i{flex:none}
-.p-issue>span{line-height:44px}
-.p-mover{font:inherit;color:inherit;min-height:44px;min-width:44px;text-decoration:underline;text-underline-offset:4px;font-weight:500;border-radius:var(--s2)}
-.p-mv{display:flex;flex-wrap:wrap;gap:var(--s3);margin:0 0 var(--s3)}.p-mv .p-select{flex:1 1 14em;width:auto}.p-mv .btn{min-height:48px}
+
 /* A bill's panel on a phone (places.js): only its name and Close stay, beside each other; the rest of the head stands under it and scrolls (R-450). */
-@media (max-width:999px){
-  #leaf:has(.p-under-name) .leaf-head,#leaf:has(.p-under-name):has(.round[data-do=back]) .leaf-head{padding:14px 64px 14px 20px!important}#leaf:has(.p-under-name):has(.round[data-do=back]) .leaf-head{padding-left:64px!important}
-  #leaf .p-under-name .leaf-top{position:static;margin:0 -8px}#leaf .p-under-name .leaf-page{padding:0 8px;font-size:15px}#leaf .p-under-name .leaf-sub{margin-top:0}
-}
+
 /* In a list the bill's number is plain wherever the list stands, as on Bills, Ahead and Week (R-450). On a card and in a title it stays bold. */
-:is(.p-row,.p-one-said,.p-job .p-name,.sn-row,.hd-watch) .num{font-weight:500;font-size:inherit}
+:is(.p-row,.p-one-said,.sn-row,.hd-watch) .num{font-weight:500;font-size:inherit}

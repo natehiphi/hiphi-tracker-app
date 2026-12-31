@@ -17,15 +17,15 @@ export const records = () => can.away && store.away || {};
 export const active = r => !!r && !r.ended && time.ymd(time.now()) < r.until;
 export const awayOf = id => active(records()[id]) ? records()[id] : null, isAway = id => !!awayOf(id);
 const onIt = b => uniq([...(db.followersBy?.[b.id] || []), ...(db.drafts?.[b.id] || []).flatMap(d => [d.submitted_by, d.held_by, d.filed_by])]);
-/** who may take on a bill an admin leads alone while they are away: whoever approves or gives the second look (Nate, 24 Dec: "Kris, Jaylen or Jess") */
+/** who may take on a bill an admin leads alone while they are away: whoever approves or gives the second approval (Nate, 24 Dec: "Kris, Jaylen or Jess") */
 export const covering = id => { const a = person(id); return !!a && (!!a.is_admin || !!a.can_approve || !!a.is_reviewer); };
 const staffIds = f => (db.advocates || []).filter(a => a.is_active !== false && f(a)).map(a => a.id), admin = id => !!person(id)?.is_admin;
-/** who is left when nobody was chosen and nobody is on the bill: whoever approves, else the admin, else whoever gives the second look. sign: for an approval, which the second lookers are not
+/** who is left when nobody was chosen and nobody is on the bill: whoever approves, else the admin, else whoever gives the second approval. sign: for an approval, which the second approvers are not
  *  handed. '' when they are all away. The form names them */
 export const lastResort = (p, sign) => [...staffIds(a => a.can_approve), ...staffIds(a => a.is_admin), ...(sign ? [] : staffIds(a => covering(a.id)))].find(x => x !== p && !isAway(x)) || '';
 /** whose list this is, with the people who are away stood in for. null: nobody on it is away (or there is nobody at all to give it to). may: who the rules let approve it today.
  *  The person chosen gets it, beside whoever else had it. An approval goes only to somebody the rules let give it (anybody else would be shown a button that is refused),
- *  never for words they wrote, and a second look never by whoever gave the first. */
+ *  never for words they wrote, and a second approval never by whoever gave the first. */
 export function stand(ids, { b, kind, d, may = [] }) {
   const gone = ids.filter(isAway); if (!gone.length) return null;
   const sign = /^(approve|second)$/.test(kind), stay = ids.filter(x => !isAway(x));
@@ -33,13 +33,13 @@ export function stand(ids, { b, kind, d, may = [] }) {
   // Work on a bill an admin leads alone: nobody else may hand it to just anybody. The admin's own choice stands.
   const alone = b.leadIds.length > 0 && b.leadIds.every(admin) && ids.every(admin), takes = id => can1(id) && (!alone || covering(id));
   const chosen = uniq(gone.map(x => { const r = awayOf(x); return r.to && (r.by === x ? can1(r.to) : takes(r.to)) ? r.to : ''; }).filter(Boolean));
-  // Somebody who approves is away: the other approver keeps their approvals also in the last six hours, when the second lookers come onto the list (the Send button promised that name).
+  // Somebody who approves is away: the other approver keeps their approvals also in the last six hours, when the second approvers come onto the list (the Send button promised that name).
   const other = kind === 'approve' && gone.some(x => person(x)?.can_approve || admin(x)) ? lastResort(gone[0], true) : '';
   if (stay.length) return { ids: uniq([...stay, ...chosen, ...(other && can1(other) && other !== d?.submitted_by ? [other] : [])]), gone, shared: true };
   if (chosen.length) return { ids: chosen, gone };
   const ap = staffIds(a => a.can_approve), ad = staffIds(a => a.is_admin);
   // [who could, how many of them get it]
-  // Kris and Nate can both be away: then the second lookers, so that the work is with somebody who is here.
+  // Kris and Nate can both be away: then the second approvers, so that the work is with somebody who is here.
   const pools = sign ? [[may.filter(x => !admin(x)), 9], [may, 9]] : [[b.leadIds, 9], [onIt(b), 1], [ap, 1], [ad, 1], [staffIds(a => covering(a.id)), 1]];
   for (const [l, n] of pools) { const to = uniq(l).filter(takes).slice(0, n); if (to.length) return { ids: to, gone }; }
   return null;
@@ -142,7 +142,7 @@ export function noted(j, e) {
 }
 /** a job handed on: said to whoever it was stood in for, unless it went back to them */
 export const handed = (j, e, to) => write(e && j.for ? j.fors.filter(p => p !== to && records()[p]) : [], `${j.d?.id || j.id}:give`, { bill: j.bill, kind: 'give', to }, e);
-/** our side chosen, or the leads changed: said to whoever is away and led the bill (ids) or had work on it stood in for */
+/** our position chosen, or the leads changed: said to whoever is away and led the bill (ids) or had work on it stood in for */
 export const onBill = (n, ids, jobs, e, x) => write(can.away && e ? uniq([...ids, ...jobs.flatMap(j => j.fors || [])]).filter(isAway) : [], `${x.kind}:${n}`, { bill: n, ...x }, e);
 function write(ps, key, x, e) {
   if (!ps.length || !DEMO) return e; const step = { by: db.me.id, at: time.now(), ...x };

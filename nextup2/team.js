@@ -9,7 +9,7 @@ import { APP } from './app.js';
 import { back } from './lines.js';
 import { button as nudge } from './nudge.js';
 const { esc, does, line } = K, few = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`, up = s => s[0].toUpperCase() + s.slice(1), way = () => { const b = back(); return b ? `<div class="ln-way">${b}</div>` : ''; };
-const led = p => M.working().filter(b => M.isLead(b, p)), page = b => `href="#bill/${esc(M.slug(b))}"`, addr = p => `#teammate/${esc(String(M.personOf(p)?.initials || p).toLowerCase())}`;
+const led = p => M.working().filter(b => M.isLead(b, p)), page = b => `href="#bill/${esc(M.slug(b))}"`;
 /** a card of Next Up can hold several bills, one email to one chair. Whoever covers sees each of them (R-440) */
 const eachOf = j => [j, ...(j.more || [])], bill = j => `<a class="picture-name" ${page(j.bill)}><b>${esc(M.nameOf(j.bill))}</b>, <span class="nb">${esc(j.bill)}</span></a>`;
 /** when it is due, and what is late said in words */
@@ -33,7 +33,7 @@ APP.page('picture/team', { of: 'picture', name: () => 'The team’s day', draw: 
   return `${way()}<div class="picture team u-wide"><h1 class="d">${l.length ? `${few(l.length, 'thing')} ${l.length === 1 ? 'is' : 'are'} late or due today` : 'Nothing is due today'}</h1>${late ? `<p class="picture-sub">${late === l.length ? late === 1 ? 'It is late.' : 'All of them are late.' : `${late} ${late === 1 ? 'is' : 'are'} late.`}</p>` : ''}
     <div class="picture-two"><section>${l.length ? `<ul class="picture-rows team-rows">${l.map(dayRow).join('')}</ul>` : '<p class="moved-none">Whoever has something due soon stands on Big Picture.</p>'}</section>
     <aside>${out}<h2>Hearings today</h2>${heard.length ? `<ul class="team-side">${heard.map(hearing).join('')}</ul>` : '<p class="moved-none">No hearing of ours today.</p>'}${told('No testimony went in', gone, x => `It ${x.how}`)}${told('Not known if it went in', unsaid, x => x.how)}
-    ${read.length || none ? `<h2>Also waiting</h2><ul class="team-side">${read.length ? `<li><button type="button" class="team-h" ${does('approvals')}><b>${read.length}</b><span>${read.length === 1 ? 'testimony waits' : 'testimonies wait'} to be read</span></button></li>` : ''}${none ? `<li><button type="button" class="team-h" ${does('leaf', 'nolead', '')}><b>${none}</b><span>${none === 1 ? 'bill has' : 'bills have'} no lead</span></button></li>` : ''}</ul>` : ''}</aside></div></div>`;
+    ${read.length || none ? `<h2>Also waiting</h2><ul class="team-side">${read.length ? `<li><button type="button" class="team-h" ${does('approvals')}><b>${read.length}</b><span>${read.length === 1 ? 'testimony waits' : 'testimonies wait'} to be read</span></button></li>` : ''}${none ? `<li><button type="button" class="team-h" ${does('to', '#bills?who=all&lead=nobody')}><b>${none}</b><span>${none === 1 ? 'bill has' : 'bills have'} no lead</span></button></li>` : ''}</ul>` : ''}</aside></div></div>`;
 } });
 
 // ---------- one teammate ----------

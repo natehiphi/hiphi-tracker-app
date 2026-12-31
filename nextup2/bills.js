@@ -9,8 +9,9 @@ import { APP } from './app.js';
 import * as L from './links.js';
 import { LIST } from './list.js';
 import { ymd } from './time.js';
+import { finds } from './everyday.js';
 
-const { esc } = K, nb = s => `<span class="nb">${s}</span>`, up = s => s ? s[0].toUpperCase() + s.slice(1) : '';
+const { esc } = K, nb = s => `<span class="nb">${s}</span>`;
 const alive = b => b.stage !== 'stopped' && b.stage !== 'law', dead = b => !alive(b), risk = LIST.per(() => new Map(C.atRisk().map(r => [r.b, r]))), work = LIST.per(() => { const m = new Map(); M.state().jobs.forEach(j => { if (!j.done && !j.soon && j.ids.length && !/^(no|assign)$/.test(j.kind)) (m.get(j.bill) || m.set(j.bill, []).get(j.bill)).push(j); }); m.forEach(l => l.sort((x, y) => M.due(x).t - M.due(y).t)); return m; });
 const LETTER = /^(write|fix|approve|second|file|late|check)$/, letter = b => (work().get(b.number) || []).find(j => LETTER.test(j.kind)), first = b => M.hearingsOf(b.number)[0];
 
@@ -41,12 +42,11 @@ const STAGE = [['first', 'In its first chamber'], ['second', 'In its second cham
 const camps = () => (S.campaigns || []).filter(c => !c.archived_at), campOf = v => camps().find(c => c.slug === v || c.id === v), inCamp = (b, v) => (S.billCampaigns?.[b.id] || []).includes(campOf(v)?.id), campsOf = b => (S.billCampaigns?.[b.id] || []).map(id => camps().find(c => c.id === id)?.public_name).filter(Boolean);
 const TESTIMONY = [['write', 'To write or fix'], ['approve', 'Waits for approval'], ['file', 'To file'], ['late', 'Late'], ['in', 'Filed at least once'], ['no', 'None yet']];
 const testimony = (b, v) => { const j = letter(b); return v === 'late' ? risk().get(b)?.why === 'late' : v === 'in' ? b.past.length > 0 : v === 'no' ? !j && !b.past.length : !!j && (v === 'write' ? /^(write|fix)$/ : v === 'approve' ? /^(approve|second)$/ : /^(file|late|check)$/).test(j.kind); };
-const plain = LIST.per(() => new Map()), text = b => { const m = plain(); if (!m.has(b)) m.set(b, M.slug(`${b.name} ${b.about} ${b.raw.title || ''} ${b.raw.description || ''} ${b.number} ${b.number.replace(' ', '')} ${b.issues.map(i => i.name).join(' ')}`)); return m.get(b); };
 const introducers = LIST.per(() => { const m = new Map(); LIST.base(LIST.def('bills')).forEach(b => b.from.forEach(id => m.set(String(id), 1))); return [...m.keys()].map(id => [id, M.legislator(id)?.name]).filter(x => x[1]).sort((a, b) => a[1].localeCompare(b[1])); });
 // Every committee a bill was sent to: the ones behind it, the one it is in, and the ones still to come. "CPH/WAM" is two.
 const ever = new WeakMap(), sentTo = b => { let l = ever.get(b.raw); if (!l) ever.set(b.raw, l = [...new Set([...(b.raw.referrals || []), b.raw.committee || ''].flatMap(c => String(c).split(/[/,\s]+/)).filter(Boolean).concat(b.at))]); return l; };
 const filters = [
-  { key: 'words', name: 'Words', words: true, test: (b, v) => { const t = text(b); return M.slug(v).split('-').filter(Boolean).every(w => t.startsWith(w) || t.includes(`-${w}`)); } },
+  { key: 'words', name: 'Words', words: true, test: (b, v) => finds(b, v) },      // the same words in the same places as Find, so that both find the same bills
   { key: 'issue', name: 'Issue', many: true, words: v => M.issueOf(v) || v, options: () => (S.issues || []).filter(i => !i.archived_at).map(i => [slugOf(i), i.name]).sort((a, b) => a[1].localeCompare(b[1])), test: (b, v) => b.issues.some(i => slugOf(i) === v) },
   { key: 'subject', name: 'Subject', rare: true, many: true, options: () => M.subjects().map(c => [c.key, c.name]), test: M.inSubject },
   { key: 'hearing', name: 'Hearing', options: () => [['need', 'Need one'], ['have', 'Have one'], ['week', 'Have one within seven days'], ['none', 'Need nothing now']], test: (b, v) => v === 'need' ? stands(b) === 'needs' : v === 'have' ? stands(b) === 'set' : v === 'week' ? !!first(b) && M.dayOf(first(b).at) < 7 : !/^(needs|set)$/.test(stands(b)) },
@@ -153,7 +153,7 @@ LIST.define('bills', {
   groups: q => q.group === 'by' ? byGate() : q.group === 'lead' ? byLead() : q.group === 'issue' ? byIssue() : q.group === 'committee' ? byCommittee(q) : q.risk || q.hearing || q.by || q.words ? [] : GROUPS,
   chips: [{ say: 'At risk', q: { risk: '1' } }, { say: 'Have a hearing', q: { hearing: 'have' } }, { say: 'Need one', q: { hearing: 'need' } }], filters,
   open: b => ['to', L.write({ v: 'bill', a: b.number })],
-  beside: b => `<h2>${esc(b.name)}</h2><p>${nb(`<b>${esc(b.number)}</b>`)}, ${esc(up(M.place(b)))}${b.raw.current_version ? '. With changes' : ''}</p>${b.about && b.about !== b.name ? `<p>${esc(b.about)}</p>` : ''}<dl><dt>What comes next</dt><dd>${nextSay(b)}</dd>${b.gate && stands(b) === 'needs' ? `<dt>Stops without a hearing</dt><dd>${esc(M.date(b.gate.t))}</dd>` : ''}<dt>Lead</dt><dd>${esc(lead(b))}</dd><dt>Position</dt><dd>${esc(M.POSITION[b.position])}</dd>${campsOf(b).length ? `<dt>Coalition</dt><dd>${esc(campsOf(b).join(', '))}</dd>` : ''}</dl>`,
+  beside: b => K.billBeside(b.number),
   pick: [], earlier,
   none, foot,
   sheet: [['Bill', b => b.number], ['Name', b => b.name], ['What comes next', b => { const x = nextOf(b); return `${x.say}${x.at ? ` ${x.at}` : ''}`; }], ['Lead', b => b.leads.join(', ')], ['Position', b => M.POSITION[b.position]], ['Committee', b => alive(b) ? M.stopName(b.at) : ''], ['Coalitions', b => campsOf(b).join(', ')], ['Last action', b => b.raw.last_action || ''], ['Last action date', b => b.raw.last_action_date || '']],

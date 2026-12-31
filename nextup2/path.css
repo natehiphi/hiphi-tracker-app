@@ -38,10 +38,9 @@
 .pa-marks.idle b.done{background:var(--quiet)}
 .pa-marks.idle b.now{width:9px;height:9px;background:#fff;box-shadow:inset 0 0 0 2px var(--quiet)}
 /* in a list it is the row's second line; in the panel it stands over everything else */
-.ln>.pa-line{grid-column:2/-1;font-size:var(--t1);color:var(--quiet)}
-.bd-one>.pa-line{margin-top:2px}
+
 /* a white tab, so the marks read the same on every colour; the panel's older strip of chambers would say it twice, so it goes (A-14) */
 #leaf .leaf-body .pa-line{justify-self:start;align-self:flex-start;background:var(--white);color:var(--ink);font-weight:650;padding:var(--s2) var(--s3);border-radius:0 var(--r3) var(--r3) 0}
-#leaf .leaf-body:has(.pa-line) .p-way{display:none}
+
 /* with the strip gone the Capitol's side ends in its own space: pulled up, what follows was printed over the committees (R-450) */
-#leaf .leaf-body:has(.pa-line) .p-top>.p-cap{margin-bottom:0}#leaf .leaf-body:has(.pa-line) .p-box.p-cap{padding-bottom:var(--s5)}#leaf .p-at:empty{display:none}
+

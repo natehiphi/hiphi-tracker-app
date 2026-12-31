@@ -6,6 +6,7 @@ import * as W from './issuework.js';
 import * as C from './count.js';
 import * as U from './ui.js';
 import * as L from './lines.js';
+import * as T from './talk.js';
 import { S, DB, DEMO } from '../staff6/data.js';
 import { KIT as K } from './kit.js';
 import { APP } from './app.js';
@@ -87,7 +88,7 @@ function field(f, one) {
   // Who may do it can, also when it is not on their list; only your own list opens in Next Up.
   const may = M.may ? M.may(j) : mine, act = !may ? '' : !M.asking(j) && !mine ? `<button type="button" class="btn second" ${does('to', hrefOf(x.bill.number))}>Open the bill${line('next', 28)}</button>` : !M.asking(j) ? `<button type="button" class="btn main" ${does('job', j.id)}>Open it in Next Up${line('next', 28)}</button>` : K.quiet(j, M.mailed(j.id) ? K.sent(j, '', 'all') : `${K.withIt(j)}<div class="is-do">${K.main(j, 32, 'all')}<button type="button" class="btn second" ${does('finish', j.id)}>${esc(M.kind(j).second)}${line('tick')}</button></div>`);
   const by = j.kind === 'no' ? `Stops ${M.date(j.cap)}` : j.kind === 'check' ? `Heard ${M.when(j.start)}` : `${j.late ? 'Until' : 'By'} ${M.when(d.t)}`;
-  return `<aside class="is-job ${mine ? M.toneOf(j) : 'mate'}"><h3>${mine ? `Yours: ${esc(M.lowTitle(j))}` : `${esc(who)} ${K.isDoing(j).replace('take a second look', 'give the second approval')}`}</h3><p>${billBtn(x.bill.number)}</p>${at}<div class="is-when">${K.pic(M.seen(j), 72)}<p><b>${by}</b></p></div>${act}</aside>`;
+  return `<aside class="is-job ${mine ? M.toneOf(j) : 'mate'}"><h3>${mine ? `Yours: ${esc(M.lowTitle(j))}` : `${esc(who)} ${K.isDoing(j)}`}</h3><p>${billBtn(x.bill.number)}</p>${at}<div class="is-when">${K.pic(M.seen(j), 72)}<p><b>${by}</b></p></div>${act}</aside>`;
 }
 
 // ---------- line: its bills ----------
@@ -136,7 +137,7 @@ function points(i) {
 }
 
 // ---------- line: testimony ----------
-const STATE = { 'Second look': 'Waits for a second approval' };
+const STATE = { 'Second approval': 'Waits for a second approval' };
 const docOf = d => d && (d.doc_url || d.filed_url) || '', openDoc = (u, what) => u ? `<a class="btn second small" href="${esc(u)}" target="_blank" rel="noopener" aria-label="Open the Doc: ${esc(what)}">Open the Doc</a>` : '';
 const letter = i => x => {
   const n = x.bill, doc = docOf(x.past?.draft || x.job?.d), mine = x.job && M.has(x.job), filed = !x.job, go = filed ? does('leaf', 'past', K.letterKey(n, x.past)) : mine ? does('job', x.job.id) : does('to', hrefOf(n, 'testimony')), who = x.who === M.me() ? 'you' : esc(x.who || 'no lead');
@@ -178,22 +179,16 @@ function bench(g) {
 }
 // Its talks: the ones kept on its bills, and the ones kept on the issue itself, which are read when the line opens.
 const issueTalks = i => ask(`is-talks:${i.row.id}`, async () => { const l = await DB.conversations({ billId: null, issueIds: [i.row.id] }).catch(() => []); if (!DEMO) l.forEach(r => { if (r?.id && r.legislator_id) { S.chairAsks ||= []; if (!S.chairAsks.some(x => x.id === r.id)) S.chairAsks.push(r); } }); return l; });
-// The panel for a talk is talk.js's. Until it is there the plain form stands in its place: the same row in the same table (v6: legislator_notes, with the issue and no bill).
-function talkForm(i) {
-  const g = benches(i).all, seen = new Set(), l = g.flatMap(x => [...x.who.values()].sort((a, b) => (b.role === 'Chair') - (a.role === 'Chair')).map(p => [p, x.code])).filter(([p]) => !seen.has(p.id) && seen.add(p.id)).map(([p, c]) => [p.id, `${M.legislator(p.id)?.name || ''}, ${p.role ? `${p.role.toLowerCase()}, ` : ''}${M.stopName([c])}`]), rest = M.legs().filter(x => !seen.has(x.id)).sort((a, b) => a.sort.localeCompare(b.sort)).map(x => [x.id, `${x.name}, ${x.chamber}`]);
-  return U.form(`is-talk:${i.slug}`, { ask: [{ key: 'leg', label: 'Who did you talk to?', kind: 'one', options: l.concat(rest), must: true }, { key: 'text', label: 'What did they say?', kind: 'long', must: true }, { key: 'at', label: 'When', kind: 'one', options: [0, -1, -2, -3, -4, -5, -6, -7].map(d => [String(d), d === 0 ? 'Today' : d === -1 ? 'Yesterday' : M.date(d * 24 + 12)]), value: '0' }], send: 'Save the talk',
-    save: v => { if (v.text.trim().length > 4000) throw Object.assign(new Error('A note can have 4,000 characters.'), { plain: true }); return A.note({ leg: v.leg, text: v.text.trim(), at: +v.at * 24 + 12, issueId: i.row.id }); }, then: () => { K.open.delete('is-talk:' + i.slug); APP.redraw(); } });
-}
 function partners(i) {
   const l = W.partners(i.row), edit = r => does('leaf', 'issue-partner', `${i.slug}${r ? `|${r.id}` : ''}`), on = r => { const b = r.bill_id && M.bills().find(x => x.id === r.bill_id); return b ? nb(esc(b.number)) : 'the whole issue'; };
   const rows = (l || []).slice().sort((a, b) => b.session_year - a.session_year || W.PARTNER.findIndex(p => p[0] === a.stance) - W.PARTNER.findIndex(p => p[0] === b.stance) || a.partner_name.localeCompare(b.partner_name));
   return `<section class="is-partners"><h3>Partners</h3>${l === null ? none('One moment.') : l === undefined ? none('Where partners stand could not be read. Open this page again in a moment.') : rows.length ? capped(rows, 'is-pp:' + i.slug, r => `<li class="is-row"><button type="button" ${edit(r)}><span class="is-nm"><b>${esc(r.partner_name)}</b></span><span class="is-sub">${esc(W.PARTNER.find(p => p[0] === r.stance)?.[1] || 'Not known')}, ${on(r)}, ${r.session_year}${r.note ? `. ${esc(short(r.note, 160))}` : ''}</span></button></li>`) : none('No partner’s position is written down yet.')}<p><button type="button" class="btn second small" ${edit()}>${line('plus', 22, 3)}Add a partner</button></p></section>`;
 }
 function decides(i) {
-  issueTalks(i); const g = benches(i), key = 'is-talk:' + i.slug, form = !APP.places.talk && K.open.has(key), talk = `<p><button type="button" class="btn second small" ${APP.places.talk ? does('leaf', 'talk', `issue:${i.slug}`) : does('is-open', key)}>${line('pen', 22, 2.6)}Write down a talk</button></p>`, l = i.notes, all = K.open.has('is-notes:' + i.slug);
+  issueTalks(i); const g = benches(i), ids = new Set(i.notes.map(t => t.id));
   const free = g.all.length > 0, still = free && !known(i);
   return `${free ? '<h3>Where they stand</h3>' : ''}${g.all.map(bench).join('')}${still ? `<p class="is-none">Nobody has told us yet where they stand. It is written down on the bill: ${[...new Set(g.all.flatMap(x => x.bills.map(b => b.number)))].slice(0, 4).map(n => numBtn(n, 'decides')).join(', ')}.</p>` : ''}${g.floor.map(b => `<p class="is-floor">${PAST[b.stage](b)}</p>`).join('')}${g.all.length || g.floor.length ? '' : none(i.live.length ? 'No committee has one of its bills now.' : 'None of its bills is alive, so nobody decides on it now.')}
-    <section class="is-said"><h3>Talks with legislators</h3>${form ? `${talkForm(i)}<p><button type="button" class="btn second small" ${does('is-open', key)}>Cancel</button></p>` : talk}${l.length ? `<ul class="p-notes">${(all ? l : l.slice(0, 3)).map(t => K.notesOf([t], t.leg ? '' : 'leg').replace(/^<ul class="p-notes">/, '').replace(/<\/ul>$/, '')).join('')}</ul>${l.length > 3 ? toggle('is-notes:' + i.slug, all, all ? 'Show fewer' : `Show all ${l.length}`) : ''}` : none('No talk is written down yet.')}</section>${partners(i)}`;
+    <section class="is-said"><h3>Talks with legislators</h3>${T.block(`issue:${i.slug}`, T.talks(t => ids.has(t.id)))}</section>${partners(i)}`;
 }
 const decidesSays = i => { const x = benches(i), g = x.all, n = known(i), up = x.floor[0]?.stage; return !g.length && up ? up === 'floor' ? `The full ${x.floor[0].chamber}` : up === 'final' ? 'House and Senate, in the final talks' : 'The Governor' : g.length ? `${g.length > 2 ? few(g.length, 'committee') : M.list(g.map(x => M.stopName([x.code])))}. ${n ? `We know where ${n === 1 ? 'one member stands' : `${n} members stand`}` : 'No stand known yet'}` : 'Nobody for now'; };
 

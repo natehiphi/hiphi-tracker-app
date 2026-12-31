@@ -14,11 +14,11 @@ export function practiceDay() {
   joined();
   asOf(); const find = n => S.bills.find(b => b.bill_number === n);
   if (!(practiceKept() && has(MARK))) { NOLEAD.map(find).filter(b => b && (S.assignments[b.id] || []).length === 1 && !(S.drafts[b.id] || []).length).forEach(b => { S.assignments[b.id] = []; }); set(MARK); }
-  // Late testimony with one approval (R-440), only when the address asks for it: ?late=approve, testimony due today that waits for its first approval; ?late=file, one that got it an hour ago, with 7 hours left, and still waits for the second look.
+  // Late testimony with one approval (R-440), only when the address asks for it: ?late=approve, testimony due today that waits for its first approval; ?late=file, one that got it an hour ago, with 7 hours left, and still waits for the second approval.
   const late = can.oneApproval && new URLSearchParams(location.search).get('late'); if (/^(approve|file)$/.test(late || '') && !(practiceKept() && has(MARK3))) { lateOne(late === 'file'); set(MARK3); }
   if (!(practiceKept() && has(MARK2))) { const b = undecided(); if (b) { b.position = b.public_position = null; } set(MARK2); }
 }
-/** The testimony that waits for approval and is due first, made the bill's first one: what went in for its earlier hearings is left out, because only a bill's first testimony needs the second look. */
+/** The testimony that waits for approval and is due first, made the bill's first one: what went in for its earlier hearings is left out, because only a bill's first testimony needs the second approval. */
 function lateOne(approved) {
   const due = d => Date.parse((S.hearings.find(h => h.id === d.hearing_id) || {}).testimony_deadline || 0), d = Object.values(S.drafts || {}).flat().filter(x => x.status === 'review' && due(x) > Date.now()).sort((a, b) => due(a) - due(b))[0], by = d && S.advocates.find(a => a.can_approve && !a.is_admin && a.is_active !== false && a.id !== d.submitted_by); if (!by) return;
   S.drafts[d.bill_id] = [d]; if (approved) Object.assign(d, { status: 'second_review', approved_by: by.id, approved_at: new Date(Date.now() - 36e5).toISOString(), first_for_bill: true });

@@ -1,8 +1,8 @@
 // Positions to publish (R-438; Nate, 22 Dec 2026: Kris can publish positions too). A person comes here to decide whether the public reads our changed side on a bill.
-// When a teammate changes our side on a bill the public sees, the public keeps reading the old one until somebody who may approve publishes it. The database does the holding
+// When a teammate changes our position on a bill the public sees, the public keeps reading the old one until somebody who may approve publishes it. The database does the holding
 // (public_position_follow, 204) and the publishing (publish_position, decide_public_change; docs/requests/R-438/sql/04_publish_position.sql in the backend lets the approver do both).
 // Neither can be taken back there: a published side is changed again on the bill, and a change that was sent back is changed again by whoever made it. So no Undo is offered here, and the page says so.
-import { S as db, DB, DEMO, publicPositionPending, isLiveBill, barDone, barMet, practiceKept } from '../staff6/data.js';
+import { S as db, DEMO, publicPositionPending, isLiveBill, barDone, barMet, practiceKept } from '../staff6/data.js';
 import * as M from './m.js';
 import { KIT as K } from './kit.js';
 import { APP } from './app.js';
@@ -77,9 +77,9 @@ async function read() {
 // A bill that was just decided keeps its place in the open panel, with what was done where its buttons stood. Otherwise the next bill slides up, and a second press on the same spot publishes that one too:
 // it did, up to a second later (24 Dec 2026), and there is no Undo. K.open forgets it when the panel closes.
 const decided = new Map(), keepPlace = (x, how) => { decided.set(x.n, { ...x, how }); K.open.add('posdid:' + x.n); }, stays = n => K.open.has('posdid:' + n) ? decided.get(n) : null;
-const find = n => list().find(x => x.n === n), gone = n => stop(`${n} was settled a moment ago. Nothing more was changed.`), moved = n => stop(`${n}: our side was changed again a moment ago. Look at it before you decide.`);
+const find = n => list().find(x => x.n === n), gone = n => stop(`${n} was settled a moment ago. Nothing more was changed.`), moved = n => stop(`${n}: our position was changed again a moment ago. Look at it before you decide.`);
 async function publish(n, seen) {
-  const b = M.bill(n), id = b.raw.id; await again(id); const x = find(n); if (!x) gone(n); if ((x.next ?? '') !== (seen || '')) moved(n); if (x.lacks) stop(`${n} still needs ${x.lacks} before the public can read our side.`);
+  const b = M.bill(n), id = b.raw.id; await again(id); const x = find(n); if (!x) gone(n); if ((x.next ?? '') !== (seen || '')) moved(n); if (x.lacks) stop(`${n} still needs ${x.lacks} before the public can read our position.`);
   if (DEMO) { Object.assign(x.r, { public_position: x.next, public_published_at: now(), public_published_by: db.me.id }); if (x.w) Object.assign(x.w, { status: 'approved', decided_by: db.me.id, decided_at: now() }); }
   else { got(await db.supa.rpc('publish_position', { p_bill: id, p_expected: x.next })); x.r.public_position = x.next; keep(y => y === id, []); await again(id).catch(e => console.warn('positions:', e?.message || e)); }
   keepPlace(x, { published: true }); saveStore(); return { bill: n, position: 'published', on: `public:${id}`, say: `Published. On ${n} the public now reads “${reads(x.next)}”` };
@@ -94,7 +94,7 @@ async function sendBack(n, seen) {
 
 // ---------- the panel ----------
 const you = id => id === db.me?.id ? 'You' : M.nameOfId(id);
-const said = x => { const h = M.hearingsOf(x.n)[0], by = x.w && x.by ? `${you(x.by)} changed it ${M.when(M.toT(x.at))}` : x.by ? `${you(x.by)} changed it` : 'Our side was changed'; return esc(h ? `${by}. Hearing ${M.when(h.at)}` : by); };
+const said = x => { const h = M.hearingsOf(x.n)[0], by = x.w && x.by ? `${you(x.by)} changed it ${M.when(M.toT(x.at))}` : x.by ? `${you(x.by)} changed it` : 'Our position was changed'; return esc(h ? `${by}. Hearing ${M.when(h.at)}` : by); };
 const pair = (x, a = 'The public reads now', b = 'It would read') => `<dl class="ps-pair"><div><dt>${a}</dt><dd>${esc(reads(x.now))}</dd></div><div class="ps-new"><dt>${b}</dt><dd>${esc(reads(x.next))}</dd></div></dl>`;
 const stands = x => `The public keeps reading “${esc(reads(x.now))}”. The team’s position stays “${esc(M.POSITION[x.b.position])}” until somebody changes it on the bill.`;
 const backBox = x => { const key = 'posback:' + x.n, who = x.by && x.by !== db.me.id ? M.nameOfId(x.by) : '', id = `ps-${esc(x.r.id)}`, text = K.drafts[key] || ''; return `<div class="ps-back"><label for="${id}">${who ? `Why? ${esc(who)} gets these words` : 'Why?'}</label><textarea id="${id}" rows="2" maxlength="500" aria-describedby="${id}-s" data-draft="${esc(key)}">${esc(text)}</textarea>
@@ -112,7 +112,7 @@ K.place('positions', first => {
   if (!may()) { const own = all.filter(x => x.by === db.me?.id && !x.back); return { title: 'Positions to publish', tone: 'none', sub: `${esc(deciders())} can publish a changed position.`, html: own.length ? `<h2 class="p-h">You changed</h2><div class="p-said-list">${own.map(x => row2(x, `The public still reads “${reads(x.now)}”`, `Waiting: “${reads(x.next)}”`)).join('')}</div>` : '' }; }
   queueMicrotask(read); const wait = all.filter(x => !x.back), just = [...decided.keys()].filter(n => stays(n) && !wait.some(x => x.n === n)).map(stays), back = all.filter(x => x.back && !just.some(y => y.n === x.n));
   return { title: wait.length ? 'Positions to publish' : just.length ? 'All decided' : 'No position waits', tone: 'none', after: K.fit(['t5b', 't5', 't4'], 2),
-    sub: wait.length ? 'Our side changed on these bills. The public page changes the moment you publish, and there is no Undo. To change it later, change our side on the bill.' : 'When a teammate changes our side on a bill the public can see, it waits here for a yes.',
+    sub: wait.length ? 'Our position changed on these bills. The public page changes the moment you publish, and there is no Undo. To change it later, change our position on the bill.' : 'When a teammate changes our position on a bill the public can see, it waits here for a yes.',
     html: `${unread ? '<p class="ps-lacks">The newest changes could not be read just now. Close this and open it again in a minute.</p>' : ''}${wait.concat(just).sort((a, b) => (b.n === first) - (a.n === first) || order(a, b)).map(one).join('')}${back.length ? `<h2 class="p-h">Sent back</h2><div class="p-said-list">${back.map(settled).join('')}</div>` : ''}` };
 });
 Object.assign(APP.verbs, {

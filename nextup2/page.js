@@ -13,9 +13,8 @@ function draw(el, side, html, after) {
   const l = $('.pg-side', el), r = $('.pg-in', el); if (l.innerHTML !== side) l.innerHTML = side; r.innerHTML = html; $$('textarea', r).forEach(K.grow); if (after) after(r); b.scrollTop = y;
   if (had && !el.contains(document.activeElement)) { const t = had.h ? $('h1', el) : $$('button, a, input, textarea, select', el).find(x => sign(x) === had.s); if (t) { if (had.h) t.tabIndex = -1; t.focus({ preventScroll: true }); if (had.at != null && t.setSelectionRange && t.type !== 'number') try { t.setSelectionRange(had.at, had.to); } catch (e) { /* not a field with words */ } } }
 }
-// The margin of a page: back to where you came from, and the page's own address to send to somebody. No address to give, no button.
-const back = list => `<button type="button" class="pg-back" ${does('pageback')}>${line('back', 24, 3.2)}<span>${esc(APP.before() || list).replace(/^([HS]B) /, '$1&nbsp;')}</span></button>`;
-const link = () => { const a = APP.link(); return a ? `<button type="button" class="pg-link p-copy" ${does('copy', a)}><i>${line('link', 24, 2.6)}</i>Copy link</button>` : ''; };
+// The page's own address, to send to somebody. No address to give, no button.
+const link = () => { const a = APP.link(); return a ? `<button type="button" class="btn small second p-copy" ${does('copy', a)}><span>Copy link</span><i>${line('link', 22, 2.6)}</i></button>` : ''; };
 
 // ---------- the count sheet ----------
 // Five places in a row, from yes to no. Where the tile stands is the answer, and the tile says it in words; its tint only helps. One press on another place moves it.
@@ -28,8 +27,6 @@ const row = (left, n, id, cls) => `<div class="ct-row ${cls || ''}"><div class="
 // The tile slides from where it stood to where it now stands.
 APP.verbs.stance = async (key, v) => { const [n, id] = key.split('|'), at = () => $(`.view:not([hidden]) [data-do=stance][data-a="${CSS.escape(key)}"][aria-pressed=true] span`), was = at(), x = was && was.getBoundingClientRect().left;
   if (!M.stance(n, id) && +v === 0 || (M.stance(n, id) || {}).v === +v) return; PAGE.just = key;
-  // What they said comes next, so the note box beside it is already about the same bill, or the same person.
-  const [box, k, val] = APP.view === 'bill' ? [n, 'leg', id] : [id, 'bill', n]; if (!(K.drafts['talk:' + box] || '').trim()) K.drafts[`talk:${box}:${k}`] = val;
   await APP.change(() => A.stance(n, id, +v), { stay: true });
   const now = at(); if (now && was && !APP.calm.matches) now.animate([{ transform: `translateX(${x - now.getBoundingClientRect().left}px)` }, { transform: 'none' }], { duration: 220, easing: APP.EASE }); };
 // "6 of 10 with us, 2 unknown", in words that fit what we want from the bill. Two committees that sit together are counted together, and the line says so.
@@ -37,7 +34,7 @@ function count(n) { const d = M.deciders(n), p = M.bill(n).position; if (!d || !
   if (d.unknown === d.of) return { big: 'No stands known yet', say: '', rest: [`${d.of} members`, both].filter(Boolean).join(', '), none: true };
   return { big: `${p ? d.with : d.yes} of ${d.of}`, say: p ? 'with us' : 'say yes', rest: [rest, both].filter(Boolean).join(', ') }; }
 
-export const PAGE = { draw, back, link, heads, track, row, count, just: null };
+export const PAGE = { draw, link, heads, track, row, count, just: null };
 K.count = count;
 
 // An address that leads nowhere says so, and offers the nearest list.

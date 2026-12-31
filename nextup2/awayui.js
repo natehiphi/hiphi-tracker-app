@@ -49,7 +49,7 @@ function awayFor(l) {
   const day = l.map(x => AW.awayOf(x).until).sort()[0], first = l.filter(x => AW.awayOf(x).until === day).map(say);
   return `${Say(who)} ${many(who) ? 'are' : 'is'} away${first.length === l.length ? ` until ${dayName(day)}` : `. ${Say(first)} ${many(first) ? 'are' : 'is'} back ${dayName(day)}`}`;
 }
-/** the first testimony on a bill waits for a second look, and everybody who could give it is away. Who may give it is not widened here either */
+/** the first testimony on a bill waits for a second approval, and everybody who could give it is away. Who may give it is not widened here either */
 export function secondSay(j, short) {
   const l = on() ? M.secondAway(j) : []; if (!l.length) return ''; const t = j.h?.testimony_deadline;
   return `${awayFor(l)}${short ? '' : `; nobody can give the second approval before then${M.can.oneApproval && t && time.toT(t) > time.now() ? `. One approval is enough in the last ${ONE_APPROVAL_HOURS === 6 ? 'six' : ONE_APPROVAL_HOURS} hours before the deadline` : ''}`}`;
@@ -195,7 +195,7 @@ APP.verbs['away-back'] = p => APP.change(async () => { const back = await AW.end
 
 // ---------- on Next Up: said once to whoever got work, and to whoever is back ----------
 const DID = { write: b => `sent ${b} for approval`, fix: b => `fixed ${b} and sent it for approval`, approve: b => `approved ${b}`, second: b => `gave ${b} its second approval`, file: b => `filed ${b}`, late: b => `filed ${b}`, check: b => `said ${b} went in`, missed: b => `said ${b} did not go in`,
-  give: (b, x) => x.to === x.by ? `took on ${b}` : `gave ${b} to ${x.to === S.me.id ? 'you' : name(x.to)}`, position: (b, x) => x.side ? `chose “${x.side}” on ${b}` : `took our side off ${b}`, lead: (b, x) => `changed who leads ${b} to ${x.to.length ? M.list(x.to.map(id => id === S.me.id ? 'you' : name(id))) : 'nobody'}`, ask: b => `asked for a hearing on ${b}`, vote: b => `asked for a vote on ${b}`, change: b => `sent ${b} back to be fixed` };
+  give: (b, x) => x.to === x.by ? `took on ${b}` : `gave ${b} to ${x.to === S.me.id ? 'you' : name(x.to)}`, position: (b, x) => x.side ? `chose “${x.side}” on ${b}` : `took our position off ${b}`, lead: (b, x) => `changed who leads ${b} to ${x.to.length ? M.list(x.to.map(id => id === S.me.id ? 'you' : name(id))) : 'nobody'}`, ask: b => `asked for a hearing on ${b}`, vote: b => `asked for a vote on ${b}`, change: b => `sent ${b} back to be fixed` };
 /** how the testimony of their bills ended while they were away, worst first: what did not go in, what nobody has said went in, what was filed and by whom */
 function ended(p, r) {
   const bills = [...new Set([...AW.didFor(p, r, M.bills()).map(x => x.bill), ...M.bills().filter(b => b.leadIds.includes(p)).map(b => b.number)])].map(n => M.bill(n)).filter(Boolean);

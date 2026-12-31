@@ -3,14 +3,15 @@
 .view.u-view{display:grid;grid-template:minmax(0,1fr)/minmax(0,1fr);padding:0}
 .u-pg{min-height:0;min-width:0;padding:12px var(--edge) 64px;overflow:hidden auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:var(--line) transparent}
 .u-pg>*{max-width:1080px}.u-pg>.ln-page,.u-pg>.u-wide{max-width:none}
-.u-pg h1.d{font-size:var(--t6);margin-top:.12em}
+/* three sizes of title: Next Up's own; a thing, and Big Picture; a list or a page that is only named (list.css has the lists) */
+.u-pg h1.d{font-size:var(--t5b);margin-top:.12em}:is(#v-team,#v-coalitions,#v-supporters,#v-me-alerts,#v-me-help) .u-pg h1.d,:is(#v-team,#v-coalitions,#v-supporters,#v-me-alerts,#v-me-help).u-pg h1.d{font-size:38px;line-height:1.08}
 .u-sub{font-size:var(--t4);line-height:1.25;margin-top:var(--s3);max-width:38em;text-wrap:pretty}
 .u-pg h2{font-size:var(--t4);line-height:1.2;margin-top:var(--s6)}
 .u-note{color:var(--quiet);max-width:44em;line-height:1.4}
 /* the words that belong together, under the menu */
 .u-tops{display:flex;gap:4px 28px;padding:0 var(--edge) var(--s3);font-size:var(--t3);font-weight:600}
 .u-tops a{color:var(--quiet);min-height:40px;display:flex;align-items:center;gap:8px;white-space:nowrap;border-radius:var(--s1)}
-.u-tops a:hover{color:var(--ink)}.u-tops a[aria-current]{color:var(--ink);font-weight:700;text-decoration:underline;text-underline-offset:8px;text-decoration-thickness:3px;text-decoration-color:var(--now)}
+.u-tops a:hover{color:var(--ink)}.u-tops a[aria-current]{color:var(--ink);font-weight:700;background:linear-gradient(var(--now),var(--now)) 0 calc(50% + 16px)/100% 3px no-repeat}
 .u-tops span{display:inline-grid;place-items:center;min-width:26px;height:26px;padding:0 8px;border-radius:0 13px 13px 0;background:var(--mate);color:var(--ink);font-size:var(--t1);font-weight:750;text-decoration:none}
 /* plain rows that open something */
 .u-rows{list-style:none;padding:0;margin-top:var(--s5);border-top:1px solid var(--line)}
@@ -45,7 +46,7 @@
 #u-bar button{min-height:48px;padding:0 14px;font-weight:650;border-radius:var(--s3);color:inherit;background:none;white-space:nowrap}#u-bar button:hover{background:var(--ink-lift)}#u-bar button:focus-visible{outline-color:var(--white);outline-offset:-3px}
 .u-bar-on .u-pg{padding-bottom:120px}
 @media (max-width:999px){
-  .u-pg{padding:16px var(--edge) 32px}.u-pg h1.d{font-size:var(--t5b)}.u-sub{font-size:var(--t3)}
+  .u-pg{padding:16px var(--edge) 32px}.u-pg h1.d,:is(#v-team,#v-coalitions,#v-supporters,#v-me-alerts,#v-me-help) .u-pg h1.d,:is(#v-team,#v-coalitions,#v-supporters,#v-me-alerts,#v-me-help).u-pg h1.d{font-size:var(--t5)}.u-sub{font-size:var(--t3)}
   .u-tops{gap:4px 18px;padding:4px var(--edge) 0;overflow-x:auto;scrollbar-width:none;font-size:var(--t2);border-bottom:1px solid var(--line)}.u-tops::-webkit-scrollbar{display:none}.u-tops :is(a,button){min-height:48px}.u-tops button{display:flex;align-items:center;gap:8px;font-weight:650;margin-left:-4px;padding-right:12px}.u-tops .u-way{all:unset}
   .u-rows :is(button,a){grid-template-columns:minmax(0,1fr) 24px;min-height:60px}.u-rows b,.u-rows span{grid-column:1}.u-rows i{display:none}.u-rows svg{grid-column:2;grid-row:1/span 2}
   .u-facts div{grid-template-columns:minmax(0,1fr);gap:2px}

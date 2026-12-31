@@ -21,7 +21,7 @@ export const panel = (id, draw) => K.place(id, arg => { const p = draw(arg) || {
 export const asPage = (id, arg, { title, sub, head = true } = {}) => { const p = APP.places[id](arg); return { html: `${head ? `<h1 class="d">${title || p.title}</h1>` : ''}${sub ?? p.sub ? `<p class="u-sub">${sub ?? p.sub}</p>` : ''}<div class="u-was leaf-body">${p.html}</div>`, after: p.after }; };
 
 // ---------- a menu ----------
-const menus = new Map(); let shown = null, mark = null;      // shown: the id of the open one
+const menus = new Map(); let shown = null;      // shown: the id of the open one
 /** menu('more:HB 1523', 'More', () => [{ say, now?, press, admin?, away? }], { small }): seven lines at most, each with its present value on the right */
 export const menu = (id, words, lines, { small = false } = {}) => { menus.set(id, lines); return `<button type="button" class="btn second small u-open${small ? ' u-small' : ''}" aria-haspopup="menu" aria-expanded="${shown === id}" ${does('u-menu', id)}><span>${esc(words)}</span>${down}</button>`; };
 const button = () => $$('[data-do=u-menu]').find(b => b.dataset.a === shown && b.getClientRects().length), box = () => { let m = $('#u-menu'); if (!m) { m = document.createElement('div'); m.id = 'u-menu'; m.setAttribute('role', 'menu'); m.hidden = true; document.body.append(m); } return m; };
@@ -85,7 +85,7 @@ APP.verbs['u-pick'] = (k, v, el) => {
 /** empty('No food bill has a hearing yet.', 'See the 15 that need one', press) */
 export const empty = (say, label, press) => `<div class="u-empty"><p>${esc(say)}</p>${label && press ? `<button type="button" class="btn second small" ${does(...press)}>${esc(label)}${line('next', 24)}</button>` : ''}</div>`;
 /** nudge(j, 'Patti'): the button, or who has reminded them and when, for everybody */
-export const nudge = (j, p) => { const r = j.reminded?.[p]; return r && C.nudged?.(j, p) ? `<span class="u-nudged">${K.tickOn ? K.tickOn(22) : ''}Nudged ${esc(M.dayOf(r.at) ? M.when(r.at) : M.time(r.at).replace(/ [AP]M$/, ''))} by ${esc(r.mine ? 'you' : r.by)}</span>` : `<button type="button" class="btn second small u-small" ${does('leaf', 'nudge', `${j.id}|${p}`)} aria-label="Nudge ${esc(p)}">Nudge</button>`; };
+export const nudge = (j, p, named) => { const r = j.reminded?.[p]; return r && C.nudged?.(j, p) ? `<span class="u-nudged">${K.tickOn ? K.tickOn(22) : ''}Nudged ${esc(M.dayOf(r.at) ? M.when(r.at) : M.time(r.at).replace(/ [AP]M$/, ''))} by ${esc(r.mine ? 'you' : r.by)}</span>` : `<button type="button" class="btn second small u-small" ${does('leaf', 'nudge', `${j.id}|${p}`)} aria-label="Nudge ${esc(p)}">Nudge${named ? `<span class="nudge-name">${esc(p)}</span>` : ''}</button>`; };
 
 /** bar('3 picked', [{ say, press }], donePress): the dark bar at the foot. bar(null) takes it away; another page does so too. On a phone two of them stand there and the rest are under More */
 export function bar(say, l = [], done) {

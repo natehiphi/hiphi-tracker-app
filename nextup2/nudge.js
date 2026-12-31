@@ -14,8 +14,9 @@ export const reachable = j => j && !M.has(j) ? M.others(j).filter(p => !M.isAway
 /** button(j): Nudge with the name on it, or who has reminded them already. '' when there is nobody to remind. who: whose row it stands on, when several have the job */
 export const button = (j, who) => {
   const l = reachable(j), p = who ? l.find(x => x === who) : l.find(x => C.nudged(j, x)) || l[0]; if (!p) return '';
-  return U.nudge(j, p).replace('>Nudge</button>', `>Nudge<span class="nudge-name">${esc(p)}</span></button>`);      // on a phone the name stands in the row already (picture.css)
+  return U.nudge(j, p, true);      // on a phone the name stands in the row already (picture.css)
 };
+K.nudge = j => M.dueNow(j) ? button(j) : '';
 // The first of several is chosen; another is one press away. What they were told lately is said here too, so nobody is reminded twice.
 U.panel('nudge', a => {
   const arg = String(a || ''), i = arg.lastIndexOf('|'), id = arg.slice(0, i), p = arg.slice(i + 1), j = M.job(id); if (!j) return { title: 'This is done', html: '<p>Somebody has finished it since. There is nothing to remind anybody of.</p>' };

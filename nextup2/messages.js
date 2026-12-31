@@ -63,7 +63,7 @@ const one = k => rows().find(r => r.key === k) || rows().find(r => r.keys.includ
 const back = r => r.unread ? '' : r.note || M.now() - r.at < 7 * 24 && !r.own && !r.came ? `<button type="button" class="btn second small" ${does('ms-unread', r.key)}>Mark as not read</button>` : '';
 const tools = r => { const l = [r.open ? `<button type="button" class="btn second small" ${does('ms-done', r.key)}>No answer needed</button>` : r.off && !r.own && !r.came ? `<button type="button" class="btn second small" ${does('ms-undone', r.key)}>It does need an answer</button>` : '', back(r)].filter(Boolean); return l.length ? `<div class="ms-do">${l.join('')}</div>` : ''; };
 const body = r => r.note ? `<p class="u-note">The tracker, ${esc(M.when(r.at))}</p>${r.say ? `<p>${esc(r.say)}</p>` : ''}${r.bills.length ? `<div class="p-list ms-bills">${r.bills.map(n => M.bill(n) ? `<a class="ms-bill" href="${esc(write({ v: 'bill', a: n }))}" ${does('to', write({ v: 'bill', a: n }))}><b>${esc(M.nameOf(n))}</b>, ${nb(esc(n))}</a>` : `<p>${esc(n)}</p>`).join('')}</div>` : ''}${tools(r)}`
-  : `<p class="ms-on">${about(r)}</p>${K.talkOf(r.bill)}${K.sayBox(r.bill)}${tools(r)}`;
+  : `<p class="ms-on">${about(r)}</p>${K.talkOf(r.bill)}${K.sinceThen(r.bill, r.t)}${K.sayBox(r.bill)}${K.unsentOn(r.bill).map(n => `<p class="u-note">Not sent yet: your words on <button type="button" class="ms-link" ${does('to', write({ v: 'bill', a: n, line: 'messages' }))}>${nb(esc(n))}</button></p>`).join('')}${tools(r)}`;
 // To open it is to read it. That is no change somebody made, so nothing is said of it; "Mark as not read" stands on it.
 const kept = new Set();
 const reads = r => { if (!r.unread || kept.has(r.key)) return; kept.add(r.key); setTimeout(() => D.seen(r.keys).then(() => { kept.delete(r.key); M.refresh('own'); }, e => { kept.delete(r.key); console.warn('read', e?.message || e); }), 0); };
@@ -76,6 +76,8 @@ Object.assign(APP.verbs, {
   'ms-unread': k => { const r = one(k); shut(); at.group.delete(k); return APP.change(() => D.unseen(r.note ? r.keys : r.keys.slice(-1)), { stay: true, tell: true }); },
   'ms-all': () => { const l = unread(); if (!l.length) return APP.tell('All of them are read already'); return APP.change(() => D.seen(l.flatMap(r => r.keys)), { stay: true, tell: true }); },
 });
+// From the first page: the message itself. One that is not here any more stands on its bill.
+APP.verbs.word = n => { const r = n ? one(n) : rows().filter(x => x.unread).sort((a, b) => b.at - a.at)[0]; r ? APP.leaf('message', r.key) : n ? APP.open('bill', n) : APP.go('me/messages'); };
 ['ms-done', 'ms-undone', 'ms-unread', 'ms-all'].forEach(v => APP.saves(v));
 
 // ---------- the page ----------

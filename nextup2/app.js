@@ -18,16 +18,12 @@ const verbs = {}; let at = { v: 'next-up', a: null, line: null, q: {} }, stack =
 //   top    its word in the row on top, beside the others of the same place; n() is the number behind it
 //   draw   gives back html, or puts it into el itself. el is the box that scrolls; the scroll, the focus and the cursor are kept through every redraw
 // OLD: what is known here of the pages that still draw themselves the way Next Up does, by APP.views[key] = { draw(el) }. A file that calls APP.page for one of them takes its place.
-// arg: what an old page is given beside its section.
-const PAGES = {}, legName = a => M.legislator(a)?.name || 'Legislator', twoFirst = () => hasPlan() && phone.matches;
+const PAGES = {}, twoFirst = () => hasPlan() && phone.matches;
 const OLD = {
   'next-up': { of: 'next-up', name: () => 'Next Up', get top() { return twoFirst() ? 'Next Up' : ''; } },
-  week: { of: 'week', name: () => 'Week', top: 'Week' }, ahead: { of: 'week', name: () => 'Ahead', top: 'Ahead' },
-  'bills/testimony': { of: 'bills', name: () => 'Testimony', top: 'Testimony' },
-  legislators: { of: 'people', name: () => 'Legislators', top: 'Legislators' }, committees: { of: 'people', name: () => 'Committees', top: 'Committees' },
   // My Plan is only for whoever has one (can.js). A sixth word on a laptop; the phone's bar holds five, so there it stands beside Next Up, since both say what to do.
   plan: { get of() { return twoFirst() ? 'next-up' : 'plan'; }, name: () => 'My Plan', get top() { return twoFirst() ? 'My Plan' : ''; } },
-  bill: { of: 'bills', name: a => a }, issue: { of: 'bills', name: a => M.issueOf(a) || 'Issue' }, hearing: { of: 'week', name: () => 'Hearing', arg: at => at.a }, legislator: { of: 'people', name: legName }, lost: { of: '', name: () => 'Not found' },
+  lost: { of: '', name: () => 'Not found' },
 };
 const info = v => PAGES[v] || OLD[v] || null, idOf = v => `v-${v.replace(/\//g, '-')}`;
 // Where a page goes back to when it was opened from nowhere.
@@ -59,7 +55,7 @@ APP.placeName = () => ({ 'next-up': 'Next Up', picture: 'Big Picture', week: 'We
 APP.tops = () => { const p = info(at.v); if (!p || !p.top || !L.PLACES.includes(at.v)) return []; return L.PLACES.filter(k => info(k)?.top && info(k).of === p.of && (!info(k).may || info(k).may(null))).map(k => ({ key: k, say: info(k).top, n: info(k).n?.() || 0, href: L.write({ v: k }), on: k === at.v })); };
 // Each step back returns to the same scroll and the same control. What is kept is only in this page's memory; the browser holds the number of the step.
 const sectionOf = v => $('#' + idOf(v)), boxOf = v => PAGES[v] ? $('.u-pg', sectionOf(v)) : sectionOf(v);
-const kept = new Map(), scroller = () => (APP.views[at.v]?.scroller ? APP.views[at.v].scroller() : PAGES[at.v] ? boxOf(at.v) : at.v === 'next-up' ? $('#v-next-up') : $('.view:not([hidden]) :is(.wk,.ah,.bl,.pg)')), sameAs = s => s && $$('#page [data-do]').find(x => x.dataset.do === s.do && x.dataset.a === s.a && x.dataset.b === s.b && x.getClientRects().length); let here = 0, top = 0;
+const kept = new Map(), scroller = () => (APP.views[at.v]?.scroller ? APP.views[at.v].scroller() : PAGES[at.v] ? boxOf(at.v) : at.v === 'next-up' ? $('#v-next-up') : $('.view:not([hidden]) .pg')), sameAs = s => s && $$('#page [data-do]').find(x => x.dataset.do === s.do && x.dataset.a === s.a && x.dataset.b === s.b && x.getClientRects().length); let here = 0, top = 0;
 const spotOf = e => e && e.dataset && e.dataset.do ? { do: e.dataset.do, a: e.dataset.a, b: e.dataset.b } : null;
 const keep = () => { const b = scroller(), e = came || spotOf(document.activeElement); kept.set(here, Object.assign(kept.get(here) || {}, { at, y: b ? b.scrollTop : 0, spot: e ? { do: e.do, a: e.a, b: e.b } : null })); };
 // An open panel is a step of its own, so that Back, on the laptop or by the phone's own gesture, closes it and stays on the page. A page opened from the panel takes that step's place.
@@ -118,7 +114,7 @@ APP.draw = () => {
   $('#me').innerHTML = `<i></i><span>${KIT.esc(M.me())}</span>`; $('#me').setAttribute('aria-label', `${M.me()}: messages, alerts, help${M.admin() ? ', setup' : ''} and sign out`); drawWord();
   const s = section(at.v), p = info(at.v); $$('main>.view').forEach(x => { if (x.hidden !== (x !== s)) x.hidden = x !== s; }); s.setAttribute('aria-label', called(at));
   document.documentElement.dataset.of = p.of || ''; document.documentElement.dataset.at = at.v; markNav();
-  if (PAGES[at.v]) paint(PAGES[at.v], $('.u-pg', s)); else { const v = APP.views[at.v]; if (v) v.draw(s, p.arg ? p.arg(at) : at); }
+  if (PAGES[at.v]) paint(PAGES[at.v], $('.u-pg', s)); else { const v = APP.views[at.v]; if (v) v.draw(s, at); }
   // The words on top stand over a page that does not put them in its own html.
   const row = $('#tops'), html = $('.u-tops', s) ? '' : APP.topsHtml?.() || ''; if (row.innerHTML !== html) row.innerHTML = html; row.hidden = !html; owed = false; $('.u-tops [aria-current]', row)?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' }); APP.onDraw.forEach(f => f());
 };
@@ -153,8 +149,10 @@ const drawLeaf = (enter) => {
   markNav(); if (enter) $('#leaf-title').focus({ preventScroll: true }); // The same control again, if it is still there; else the heading, never whatever happens to stand in its place. Only sorting goes on to the same answer for the next bill.
   else if (had) ($$('button, a, input, textarea, select', el).find(x => sign(x) === was) || $$('[data-do=sort]', el)[sorts] || $('#leaf-title')).focus({ preventScroll: true });
 };
+// What has a page of its own opens there, from everywhere (FINDINGS 7): it is never a panel beside its own page.
+const OWN = { bill: 'bill', hearing: 'hearing', committee: 'committee', legislator: 'legislator', person: 'teammate', team: 'picture/team' };
 APP.leaf = (id, arg) => {
-  if (id === 'hearing') APP.otherSitting(arg); if (/^(bill|legislator|committee)$/.test(id)) noteOpened(id, arg);
+  if (OWN[id]) return id === 'person' && arg === M.me() ? APP.go('next-up', null, 'all') : APP.open(OWN[id], arg);
   const first = !stack.length; if (first) { const e = document.activeElement; came = { e, do: e.dataset.do, a: e.dataset.a, b: e.dataset.b }; }
   stack.push([id, arg]); const el = $('#leaf'); el.hidden = $('#veil').hidden = false; $('#page').inert = true; drawLeaf(true);
   if (first) stepIn();
@@ -296,7 +294,7 @@ const clip = t => { const x = document.createElement('textarea'); x.value = t; x
 const claim = id => { const j = M.job(id); return M.can.begin && j && A.holds(j) && j.any && M.has(j) && M.others(j).length && !/approve|second/.test(j.kind) ? APP.change(() => A.begin(id), { stay: true }) : null; };
 Object.assign(verbs, {
   go: v => APP.go(v), leaf: (id, arg) => APP.leaf(id, arg), back: () => APP.back(), close: () => APP.close(), undo: n => APP.undo(n),
-  page: (v, a) => APP.open(v, a), to: hash => APP.to(hash), pageback: () => APP.before() ? history.back() : at.line && phone.matches ? APP.to(write({ ...at, line: null })) : APP.go(backOf(at.v) || 'next-up'),
+  page: (v, a) => APP.open(v, a), to: hash => APP.to(hash), pageback: () => APP.before() ? history.back() : at.line && phone.matches ? APP.set({ line: null }) : APP.go(backOf(at.v) || 'next-up'),
   job: id => APP.go('next-up', id),                                                      // open a job where it is done
   opened: id => { claim(id); },                                                          // a link that opens the Google Doc or the Capitol's site in a tab of its own
   finish: id => APP.change(() => A.finish(id), { moment: 'finish', job: id }),
@@ -333,7 +331,7 @@ document.addEventListener('keydown', ev => {
   if (mod && !ev.shiftKey && ev.key.toLowerCase() === 'z' && !typing) { ev.preventDefault(); const b = [...$$('#undo:not([hidden]) [data-do=undo]'), ...$$('.view:not([hidden]) [data-do=undo]')].filter(x => x.getClientRects().length && !x.closest('[inert]')).sort((x, y) => y.dataset.a - x.dataset.a)[0]; if (b && !ev.repeat) APP.undo(b.dataset.a); return; }
 });
 document.addEventListener('keydown', ev => { const d = { ArrowRight: 1, ArrowLeft: -1 }[ev.key], tabs = places(), i = tabs.indexOf(document.activeElement); if (!d || i < 0) return; ev.preventDefault(); const n = tabs[(i + d + tabs.length) % tabs.length]; APP.go(n.getAttribute('href').slice(1)); n.focus(); });
-document.addEventListener('click', ev => { const a = ev.target.closest('header>nav>a, .logo'); if (a && !ev.metaKey && !ev.ctrlKey) { ev.preventDefault(); APP.go(a.getAttribute('href').slice(1)); } });
+document.addEventListener('click', ev => { const a = ev.target.closest('header>nav>a'); if (a && !ev.metaKey && !ev.ctrlKey) { ev.preventDefault(); APP.go(a.getAttribute('href').slice(1)); } });
 // Back, Forward, or an address typed by hand. The step that is left is remembered first, while it is still on the screen.
 const travel = () => {
   if (leaving) { leaving = false; if (wanted) { wanted = false; push(); } else if (stack.length) stepIn(); return; }

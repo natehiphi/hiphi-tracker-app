@@ -119,6 +119,10 @@ export const list = (l, { leg, bill } = {}) => {
   return l.length ? `<ul class="talk-list">${l.map(one).join('')}</ul>` : '';
 };
 
+/** block('bill:HB 1523', talks): the button, the newest three talks and the rest behind one press: the same on a bill, on an issue and beside a member */
+export const block = (arg, l, how = {}, none = 'Nobody has written down a talk yet.') => { const key = `talks:${arg}`, all = K.open.has(key), more = l.length > 4;
+  return `<div class="talk-block"><button type="button" class="btn second small" ${does('leaf', 'talk', arg)}>Write down a talk</button>${l.length ? list(more && !all ? l.slice(0, 3) : l, how) : none ? `<p class="u-note">${esc(none)}</p>` : ''}${more ? `<button type="button" class="talk-open" data-key="${esc(key)}" aria-expanded="${all}" ${does('unfold', key)}>${all ? 'Show fewer' : `Show all ${l.length}`}</button>` : ''}</div>`; };
+
 // ---------- the panel ----------
 // What was typed is kept by its box (K.drafts) until it is saved, also when the page is closed. The other choices are kept while the page is open.
 const forms = new Map(), words = a => `said:${a}`, today = () => ymd(M.now()), yesterday = () => ymd(M.now() - 24); let open = '';      // open: what the panel was opened with

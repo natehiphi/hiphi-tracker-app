@@ -33,7 +33,7 @@ export async function play({ M, act, S, DB, savePractice, from, to, away = [], n
   } finally { be(me); savePractice(); }
   return did;
   async function tellIt(n, b) {
-    if (n.does === 'turned') { await act.tell(b.number, 'This bill was rewritten and now does the opposite of what we asked for. I changed our side to Oppose, and its testimony has to be read again.'); await act.position(b.number, -1); return; }
+    if (n.does === 'turned') { await act.tell(b.number, 'This bill was rewritten and now does the opposite of what we asked for. I changed our position to Oppose, and its testimony has to be read again.'); await act.position(b.number, -1); return; }
     const chairs = M.chairsOf(b); await act.note({ leg: chairs[0], legs: chairs.length > 1 ? chairs : null, bill: b.number, refused: true, text: 'The office called back: there will be no hearing on this bill this session. (Made up for practice.)' });
   }
 }

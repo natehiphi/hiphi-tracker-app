@@ -9,7 +9,7 @@ export const on = () => can.words && !DEMO;
 export const UNREAD = '[not shown: open the Doc]';
 const KEEP = 3 * 60e3, WAIT = 12e3, box = new Map(), past = new Map();
 const late = q => AbortSignal.timeout ? q.abortSignal(AbortSignal.timeout(WAIT)) : q, got = r => { if (r.error) throw r.error; return r.data; };
-const text = v => v.paragraphs.join('\n'), lines = body => body ? String(body).split('\n') : [], stamp = d => [d.status, d.review_note || '', d.submitted_at || ''].join('|');
+const lines = body => body ? String(body).split('\n') : [], stamp = d => [d.status, d.review_note || '', d.submitted_at || ''].join('|');
 // seen: the words last drawn for this person. base: what "Show changes" compares with.
 const entry = id => box.get(id) || box.set(id, { v: null, at: 0, drawn: 0, failed: false, flight: null, seen: null, base: null, changed: false, comments: [], stamp: '', older: false, saw: null, asked: false, anew: false, unsaid: false, due: 0 }).get(id);
 
@@ -71,7 +71,7 @@ export async function check(d) {
   if (!was) return 'unseen'; if (differs(was.paragraphs, e.v.paragraphs)) { e.asked = true; return 'changed'; }      // asked: the new ones are announced
   e.changed = false; return null;             // what changed under them has now been approved
 }
-/** Approved, and waiting for a second look or to be filed: is the Doc still what was approved? When it is not, "Show changes" compares with the approved copy. No copy yet of the last approval, or one kept without words: nothing is claimed. drawn: the words at hand stand on the screen under it. */
+/** Approved, and waiting for a second approval or to be filed: is the Doc still what was approved? When it is not, "Show changes" compares with the approved copy. No copy yet of the last approval, or one kept without words: nothing is claimed. drawn: the words at hand stand on the screen under it. */
 const oks = new Map(), waits = p => p.startsWith('Suggested changes are waiting');
 /** Are these other words? The same Doc always gives the same text, so any difference is a change: also a picture that came or went, and a Doc that was emptied. Only the line that says suggestions are waiting does not count: a suggestion is not in the testimony yet. */
 const plain = l => l.filter(p => !waits(p)).join('\n'), differs = (was, now) => plain(was) !== plain(now);

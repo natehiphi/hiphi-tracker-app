@@ -22,7 +22,7 @@ import { moves } from './withyou.js';
 const $ = (s, r) => (r || document).querySelector(s), $$ = (s, r) => [...(r || document).querySelectorAll(s)];
 const { esc, does, line } = KIT, V = () => $('#v-next-up');
 const tie = html => html.replace(/(\d) (AM|PM)/g, '$1&nbsp;$2').replace(/([A-Z][a-z]{2}) (\d+) (Jan|Feb|March|April|May|June|July|Aug|Sept|Oct|Nov|Dec)/g, '$1&nbsp;$2&nbsp;$3'), keep = s => tie(esc(s));   // a time or a date never breaks in two
-const whole = html => html.replace(/\b[a-z]+-[a-z]+\b/gi, '<span class="nb">$&</span>'), named = n => whole(KIT.named(n));    // nor does a word with a hyphen
+const whole = html => html.replace(/\b[a-z]+-[a-z]+\b/gi, '<span class="nb">$&</span>');    // nor does a word with a hyphen
 const phone = matchMedia('(max-width:999px)');
 M.KIND.position = 'Choose our position';      // one word for it everywhere (FINDINGS 10)
 let panel = null, timer = 0, shown = null, held = null, openAll = null, seenAt = 0;          // panel: the small choice open where the buttons were; held: a letter just approved, until the next is asked for; openAll: the paper that was opened to its end; seenAt: since when this job stands here
@@ -39,10 +39,10 @@ const backs = () => own().later || {}, wake = () => { const l = backs(); let any
 export const backSays = id => { const b = M.isPut(id) && M.anyJob(id)?.b, r = b && askRests(b); return b && isMuted(b) ? 'when it has a hearing' : r ? `on ${M.date(M.toT(r))}` : sunk(id); };
 const sunk = id => !M.isPut(id) ? '' : backs()[id] ? M.time(backs()[id]) : 'tomorrow';
 const quarter = t => Math.ceil(t * 4) / 4, backAt = j => { const due = M.due(j).t, now = M.now(), t = quarter(due > now ? Math.min(now + 2, Math.max(due - 1, (now + due) / 2)) : now + 2); return due > now && t >= due ? null : t; };      // always before its own hour; null when there is no time left to put it down
-/** what is with this person, in the order it is done: M.nextUp(), and what was put down but is due today stays before the work of another day (FINDINGS 1).
+/** what is with this person, in the order it is done (M.nextUp()).
  *  While one approval after another is read, the ones still to read follow at once, after what the Capitol closes within two hours. */
 export function queue() {
-  const l = M.nextUp(), put = l.filter(j => M.isPut(j.id)), up = l.filter(j => !put.includes(j)), first = j => M.closing(j) || KIT.isLate(j) || M.isToday(j), all = !put.length ? l : [...up.filter(first), ...put.filter(first), ...up.filter(j => !first(j)), ...put.filter(j => !first(j))];
+  const all = M.nextUp();
   const left = run && run.me === M.me() && run.on ? all.filter(j => flat([j]).some(x => run.ids.includes(x.id))) : []; if (left.length < 2) return all;
   const hot = all.filter(j => M.closing(j) && !left.includes(j)); return [...hot, ...left, ...all.filter(j => !hot.includes(j) && !left.includes(j))];
 }

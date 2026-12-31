@@ -17,7 +17,7 @@ import * as TALK from './billmessages.js';
 import * as VOTE from './decides.js';
 import * as FACTS from './facts.js';
 
-const { esc, does, line, nb } = K, big = s => s.charAt(0).toUpperCase() + s.slice(1), cm = c => M.committee(c), dated = t => esc(t).replace(/\b\w{3} \d+ \w+/g, x => nb(x));
+const { esc, does, line, nb } = K, cm = c => M.committee(c), dated = t => esc(t).replace(/\b\w{3} \d+ \w+/g, x => nb(x));
 
 // ---------- the sentence ----------
 const sits = codes => { const l = codes.map(c => cm(c)); return `${esc(l[0]?.chamber || '')} ${l.map((c, i) => `<button type="button" class="billpage-link1" ${does('page', 'committee', codes[i])}>${esc(c.name)}</button>`).join(' with ')}`.trim(); };
@@ -38,8 +38,6 @@ export function sayOf(n, plain) {
 }
 
 // ---------- the job ----------
-// The words of kit.js, places.js and m.js for the second approval and for our position, as they are said now.
-const now = s => String(s).replace('take a second look', 'give the second approval').replace(/\bour side\b/, 'our position');
 const field = (tone, label, title, html) => `<section class="billpage-job bp-move ${tone}" aria-label="${label}"><h2 class="d">${title}</h2>${html}</section>`;
 const whoLeads = n => `<div class="billpage-acts bp-do"><button type="button" class="btn main" ${does('leaf', 'billmenu-lead', n)}>Choose who leads it${line('next', 28)}</button>${M.offersLead(M.bill(n)) ? `<button type="button" class="btn second" ${does('lead', n)}>Lead it yourself</button>` : ''}</div>`;
 function job(n, b) {
@@ -49,14 +47,14 @@ function job(n, b) {
   if (w.tone === 'mate') {
     // Not on my list, and mine to approve all the same: the buttons are here.
     const signs = /^(approve|second)$/.test(j.kind) && M.may(j) ? `<div class="billpage-acts bp-do">${K.main(j, 28).replace('btn main', 'btn second')}<button type="button" class="btn second" ${does('job', j.id)}>Read the testimony${line('next', 28)}</button></div>` : '';
-    return field('mate', 'A teammate’s job', `${esc(M.holder(j))} ${now(K.isDoing(j))}`, `<p>${(asks ? [`By ${M.when(d.t)}`] : K.times(j)).map((x, i) => i ? esc(x) : `<b>${esc(x)}</b>`).join('<br>')}</p>${lost}${asks || j.kind === 'no' ? K.promised(n) : ''}${signs}<div class="billpage-help">${K.nudge(j)}${K.help(j)}${K.askToo(j)}</div>`);
+    return field('mate', 'A teammate’s job', `${esc(M.holder(j))} ${K.isDoing(j)}`, `<p>${(asks ? [`By ${M.when(d.t)}`] : K.times(j)).map((x, i) => i ? esc(x) : `<b>${esc(x)}</b>`).join('<br>')}</p>${lost}${asks || j.kind === 'no' ? K.promised(n) : ''}${signs}<div class="billpage-help">${K.nudge(j)}${K.help(j)}${K.askToo(j)}</div>`);
   }
   const k = M.kind(j), chairs = asks ? M.chairsTo(b, 'all').filter(Boolean) : [], by = j.kind === 'no' ? `Stops ${M.date(j.cap)}` : j.kind === 'check' ? `Heard ${M.when(j.start)}` : j.late ? `Until ${M.when(d.t)}` : `By ${M.when(d.t)}`, then = /^(check|no)$/.test(j.kind) ? '' : [!d.then ? '' : b.gate && !M.hearingsOf(n).length ? `Without ${b.heard ? 'a vote' : 'a hearing'} it stops ${M.date(d.then)}` : `The Capitol closes ${M.dayOf(d.then) === 0 ? `at ${M.time(d.then)}` : M.dayOf(d.then) === 1 ? `at ${M.when(d.then)}` : M.when(d.then)}`, M.movedSays?.(j), M.oneSays?.(j)].filter(Boolean).map(x => dated(x)).join('<br>');
   const read = `<button type="button" class="btn main" ${does('job', j.id)}>${j.kind === 'check' ? 'Answer it' : 'Read the testimony'}${line('next', 28)}</button>`, files = /^(file|late)$/.test(j.kind) && j.d;
   const act = j.kind === 'position' ? K.positions('position', n) : j.kind === 'assign' ? '' : asks && M.mailed(j.id) ? K.sent(j, '', 'all') : j.nodoc || j.kind === 'no' ? K.main(j, 28, 'all')
     : k.out && j.kind !== 'check' && !M.turned(j) ? `${K.main(j, 28, 'all')}<button type="button" class="btn second" ${does(files ? 'billtestimony-filed' : 'finish', j.id)}>${esc(k.second)}${line('tick')}</button>` : read;
-  return field(`${M.toneOf(j)}${asks ? ' ask' : ''}`, 'Your job', now(k.title), `<p><b>${by}</b>${then ? `<br>${then}` : ''}</p>${can.words && K.sinceLine(j) ? `<p><b>${esc(K.sinceLine(j))}</b></p>` : ''}${lost}
-    ${chairs.length ? `<ul class="billpage-chairs">${chairs.map(l => `<li><button type="button" class="billpage-link1" ${does('page', 'legislator', l.id)}>${esc(l.name)}</button>${l.phone ? APP.phone.matches ? `<a class="billpage-call" href="tel:${esc(l.phone.replace(/[^\d+]/g, ''))}"><span class="sr">Call </span>${esc(l.phone)}</a>` : `<span>${K.copy(l.phone, `the phone number ${l.phone}`, true)}</span>` : ''}</li>`).join('')}</ul>` : ''}${K.askedFor(n)}${asks || j.kind === 'no' ? K.promised(n) : ''}${chairs.length ? `<button type="button" class="p-quiet" ${does('bp-said', n, chairs[0].id)}>Write down a talk</button>` : ''}${K.withIt(j)}${j.kind === 'assign' ? whoLeads(n) : `<div class="billpage-acts bp-do">${act}</div>`}${TEST.linkBox(j)}`);
+  return field(`${M.toneOf(j)}${asks ? ' ask' : ''}`, 'Your job', k.title, `<p><b>${by}</b>${then ? `<br>${then}` : ''}</p>${can.words && K.sinceLine(j) ? `<p><b>${esc(K.sinceLine(j))}</b></p>` : ''}${lost}
+    ${chairs.length ? `<ul class="billpage-chairs">${chairs.map(l => `<li><button type="button" class="billpage-link1" ${does('page', 'legislator', l.id)}>${esc(l.name)}</button>${l.phone ? APP.phone.matches ? `<a class="billpage-call" href="tel:${esc(l.phone.replace(/[^\d+]/g, ''))}"><span class="sr">Call </span>${esc(l.phone)}</a>` : `<span>${K.copy(l.phone, `the phone number ${l.phone}`, true)}</span>` : ''}</li>`).join('')}</ul>` : ''}${K.askedFor(n)}${asks || j.kind === 'no' ? K.promised(n) : ''}${chairs.length && !K.promised(n) ? `<button type="button" class="p-quiet" ${does('bp-said', n, chairs[0].id)}>Write down a talk</button>` : ''}${K.withIt(j)}${j.kind === 'assign' ? whoLeads(n) : `<div class="billpage-acts bp-do">${act}</div>`}${TEST.linkBox(j)}`);
 }
 
 // ---------- the way: back to the list, and through it ----------
@@ -86,7 +84,7 @@ function untracked(n) {
   if (f === null) return `${top}<div class="billpage-new"><h1 class="d">${esc(num)}</h1><p role="status">Looking for it</p></div>`;
   if (!f) return `${top}<div class="billpage-new">${old ? `<h1 class="d">There is no ${esc(num)} this session</h1><p>We worked on ${esc(old.number)}: ${esc(old.name)}.</p><button type="button" class="btn main" ${does('page', 'bill', old.number)}>Open ${esc(old.number)}${line('next', 28)}</button>` : `<h1 class="d">There is no bill ${esc(num)} here</h1><p>Check the number, or look for a word from its title.</p>${all}`}</div>`;
   const cs = f.committee ? String(f.committee).split(/[\/,]/).map(x => x.trim()).filter(Boolean) : [], u = F.readUrl(f);
-  return `${top}<div class="billpage-new"><h1 class="d">${esc(f.nickname || M.titled(f))} <span class="num">${esc(num)}</span></h1><p><b>We do not track it.</b>${cs.length ? ` It is with ${esc(M.stopName(cs))}.` : ''}</p>${f.description ? `<p>${esc(f.description)}</p>` : ''}<button type="button" class="btn main" ${does('track', n)}>Track it${line('plus', 28)}</button>${u ? `<a class="p-quiet" href="${esc(u)}" target="_blank" rel="noopener">Read the bill at the Capitol<span class="sr">, opens in a new tab</span></a>` : ''}</div>`;
+  return `${top}<div class="billpage-new"><h1 class="d">${esc(f.nickname || M.titled(f))} <span class="num">${esc(num)}</span></h1><p><b>We do not track it.</b>${cs.length ? ` It is with ${esc(M.stopName(cs))}.` : ''}</p>${f.description ? `<p>${esc(f.description)}</p>` : ''}<button type="button" class="btn main" ${does('track', n)}>Track it${line('plus', 28)}</button>${u ? `<a class="p-quiet" href="${esc(u)}" target="_blank" rel="noopener">Read the bill at the Capitol<span class="sr">, opens in a new tab</span></a>` : ''}${K.capitol(f)}</div>`;
 }
 
 // ---------- the page ----------
@@ -100,7 +98,7 @@ APP.page('bill', { of: 'bills', name: a => a, leave: () => TALK.forget(null), dr
 /** the same bill in short, for the panel that stands beside a list */
 export function beside(n) {
   const b = M.bill(n); if (!b) return ''; const w = M.moveOf(n), j = w.job, c = (MENU.coalitions?.(n) || []);
-  const rows = [['Now', j ? w.tone === 'yours' ? `You: ${now(M.lowTitle(j))}` : `${M.holder(j)} ${now(K.isDoing(j))}` : '', 1], ['Testimony', TEST.say(n)], ['Way', b.unknown ? '' : pathWords(b)], ['Lead', b.leads.length ? M.leadsOf(b) : 'Nobody yet'], ['Position', M.POSITION[b.position]], [c.length > 1 ? 'Coalitions' : 'Coalition', c.join(', ')]];
+  const rows = [['Now', j ? w.tone === 'yours' ? `You: ${M.lowTitle(j)}` : `${M.holder(j)} ${K.isDoing(j)}` : '', 1], ['Testimony', TEST.say(n)], ['Way', b.unknown ? '' : pathWords(b)], ['Lead', b.leads.length ? M.leadsOf(b) : 'Nobody yet'], ['Position', M.POSITION[b.position]], [c.length > 1 ? 'Coalitions' : 'Coalition', c.join(', ')]];
   return `<h2>${esc(b.name)}</h2><p>${nb(`<b>${esc(n)}</b>`)}. ${sayOf(n, true)}</p><dl>${rows.filter(x => x[1]).map(([k, v, html]) => `<dt>${k}</dt><dd>${html ? v : esc(v)}</dd>`).join('')}</dl>`;
 }
 K.billBeside = beside;
@@ -111,5 +109,5 @@ Object.assign(APP.verbs, {
   'billpage-more': k => { K.open.has(k) ? K.open.delete(k) : K.open.add(k); APP.leafOpen ? APP.redraw() : APP.draw(); },
   // Word for a teammate, from anywhere (places.js tellteam, tellno): the line Messages, with the cursor in the box. A talk with a legislator: the line Who decides next, with the note that is for them.
   'bp-tell': n => { toLine(n, 'messages'); queueMicrotask(() => { const t = document.querySelector(`#v-bill [data-draft="${CSS.escape(`say:${n}`)}"]`); if (t) { t.focus({ preventScroll: true }); t.closest('.p-say').scrollIntoView({ block: 'nearest' }); } }); },
-  'bp-said': (n, leg) => { toLine(n, VOTE.has(n) ? 'decides' : 'facts'); queueMicrotask(() => APP.verbs.talkto(String(leg), n)); },
+  'bp-said': (n, leg) => APP.leaf('talk', `leg:${leg}|bill:${n}`),
 });

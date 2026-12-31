@@ -9,22 +9,16 @@
 .view.page::after{content:"";position:absolute;left:0;right:0;top:0;height:1px;background:color-mix(in srgb,var(--ink) 26%,#fff);opacity:0;pointer-events:none}
 .view.pg-above::after{opacity:1}
 .pg-side{position:sticky;top:0;align-self:start;display:grid;justify-items:start;gap:2px;padding-top:12px;z-index:2}
-.pg-back,.pg-link{display:inline-flex;align-items:flex-start;gap:var(--s1);min-height:44px;padding:10px 8px 10px 0;margin-left:-6px;line-height:24px;color:var(--quiet);border-radius:var(--s2);text-align:left;transition:color .15s}
-.pg-link{margin-left:-4px;padding-left:0}
-.pg-link i{height:24px}
-.pg-back:hover,.pg-link:hover{color:var(--ink)}
-.pg-back:hover span{text-decoration:underline;text-underline-offset:5px;text-decoration-thickness:2px}
 .pg-in{min-width:0}
 .pg h1:focus-visible{outline:none}
-.pg h2.pg-h{font-size:var(--t4);font-weight:700;letter-spacing:-.01em;line-height:1.15}
+
 /* two clear areas: what the page is for, and what goes with it */
-.pg-two{display:grid;grid-template-columns:minmax(0,1fr) var(--side);column-gap:var(--s7);align-items:start}
+
 .pg-lost{display:grid;justify-items:start;gap:var(--s6);padding-top:12vh}
 .pg-lost h1{font-size:var(--t6);max-width:14em}.pg-lost .btn{gap:var(--s5)}
 /* pieces of the leaf that stand on a page: they begin at their own edge, not at the leaf's */
 .pg{--pad:20px}
-.pg .p-notes li{--c:var(--white);margin-left:0;border-radius:0 var(--r2) var(--r2) 0;font-size:var(--t2);line-height:1.4;padding:var(--s4) var(--s5) var(--s4) 20px}
-.pg .p-notes .p-by{font-size:var(--t1)}
+
 .pg .p-add textarea{font-size:var(--t2);line-height:1.4}
 .pg .p-row{width:100%;margin-left:0}
 .pg .p-one-said{grid-template-columns:auto minmax(0,1fr) auto 24px}
@@ -49,7 +43,7 @@
 .ct p.r{text-align:right}
 .ct-head{padding:0 0 6px;align-items:end}.ct-head .ct::before{display:none}.ct-head b{font-size:var(--t1);line-height:20px;font-weight:500;color:var(--quiet);text-align:center;white-space:nowrap}
 .ct-head+.ct-row::before{display:none}
-@media (max-width:1360px),(max-height:840px){:root{--side:360px}.pg-two{column-gap:var(--s6)}.ct{--w:86px}.ct-row{padding:11px 0}}
+@media (max-width:1360px),(max-height:840px){:root{--side:360px}.ct{--w:86px}.ct-row{padding:11px 0}}
 
 /* the first quiet line of a leaf that has a page of its own */
 .leaf-top{position:absolute;top:28px;left:calc(var(--s7) - 10px);display:flex;gap:var(--s3)}
@@ -74,7 +68,7 @@
 .p-say .p-send{display:flex}
 .pg .p-say .p-who{gap:0 var(--s3)}.pg .p-say .p-who button{font-weight:550;font-size:var(--t1);line-height:32px}
 /* one line in a leaf that leads to a count or a list: the number is what is read */
-.p-count{margin-top:var(--s5)}.p-what{display:block;margin-top:var(--s3);font-size:var(--t2);line-height:1.4;max-width:32em}.p-count .p-line{height:auto;min-height:54px;padding-block:var(--s2);font-weight:500;text-align:left;gap:var(--s4)}.p-count .p-line b{font-weight:700}.p-count .i{flex:none}
+
 /* on a page, Send is an outline until something is typed: the one dark button is the job's */
 .pg .p-say textarea:placeholder-shown+.p-send .btn.main{background:none;color:inherit;box-shadow:inset 0 0 0 2px color-mix(in srgb,var(--ink) 40%,transparent)}
 .p-reuse{padding:var(--s5) var(--s5) var(--s2);display:grid;gap:var(--s3)}.p-reuse .btn.small{justify-self:start}
@@ -85,16 +79,14 @@
   .view.page{display:flex;flex-direction:column;padding:0}
   .view.page>.pg{flex:1 1 0;min-height:0;display:block;margin:0;padding:0 16px 32px;overflow:hidden auto;overflow-wrap:break-word}
   .pg-side{position:static;display:flex;justify-content:space-between;align-items:center;gap:var(--s3);padding-top:4px}
-  .pg-back,.pg-link{align-items:center;margin-left:0;padding:8px 0}.pg-back{min-width:0;flex:0 1 auto}.pg-back span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.pg-link{flex:none;white-space:nowrap}.pg-link{margin-left:auto}
   @media (max-width:374px){.pg-side{gap:var(--s1)}}
-  .pg-two{grid-template-columns:minmax(0,1fr);row-gap:var(--s6)}
-  .pg-two>*{min-width:0}
+
   .pg-lost{padding-top:8vh}.pg-lost h1{font-size:var(--t5b)}
-  .pg .p-notes li{padding:12px 14px}
+
   .pg .p-add textarea{font-size:16px}
   .pg .p-add select{max-width:100%;min-height:44px}
   .pg .p-go{min-height:44px}
-  .pg .p-pen{width:44px;height:44px}
+
   .pg .p-say .p-who button{line-height:44px}
   .p-back{line-height:44px;top:0}
 

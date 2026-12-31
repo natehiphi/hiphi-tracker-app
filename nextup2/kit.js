@@ -42,8 +42,8 @@ function band(j, drawn) {
   if (j.kind === 'fix') return { tone: 'mate', text: j.comment?.by ? `${askerOf(j.comment)} asked for a change.` : 'It was sent back for a change.' };
   if (j.kind === 'approve' && M.has(j)) return { tone: 'quiet', text: `${j.by === M.me() ? 'You' : j.by} ${j.fixed ? 'sent it again' : 'wrote it'}. Waiting for you.` };
   if (j.kind === 'approve') return j.fixed ? { tone: 'mate', text: `${j.by === M.me() ? 'You' : j.by} sent it again. Waiting for ${M.has(j) ? 'you' : M.who(j)}.` } : { tone: 'mate', text: `${j.by === M.me() ? 'You' : j.by} wrote it. Waiting for ${M.has(j) ? 'you' : M.who(j)}.` };
-  if (changedSince(j, drawn)) return { tone: 'turned', text: `${sinceSays(j)}${j.kind === 'second' ? ' One more look.' : ''}` };
-  if (j.kind === 'second') return { tone: 'leaf', text: `${j.approved || 'The approver'} approved it. One more look.` };
+  if (changedSince(j, drawn)) return { tone: 'turned', text: `${sinceSays(j)}${j.kind === 'second' ? ' It needs a second approval.' : ''}` };
+  if (j.kind === 'second') return { tone: 'leaf', text: `${j.approved || 'The approver'} approved it. It needs a second approval.` };
   if (j.kind === 'write') return { tone: 'quiet', text: 'Not approved yet.' };
   // "Did it go in?" on testimony somebody else had to file: when it was approved and who had it, or nobody can find out (R-440).
   if (j.hadIt) { const who = M.list(j.hadIt.map(x => x === M.meId() ? 'you' : M.nameOfId(x))), at = j.d?.approved_at; return { tone: 'quiet', text: `${okBy(j) ? `${okBy(j) === M.me() ? 'You' : okBy(j)} approved it${at ? ` ${M.when(M.toT(at))}` : ''}. ` : ''}It was with ${who} to file.` }; }
@@ -140,7 +140,7 @@ const nudged = who => { const h = nudgedBy(who); return h ? `${who} was sent a m
 /** practice only: the same page as somebody else, in the same practice week and on the same shared record */
 const asWho = p => { const rec = new URLSearchParams(location.search).get('shared'); return `?${rec ? `shared=${encodeURIComponent(rec)}` : 'demo=1'}&amp;as=${encodeURIComponent(M.personOf(p)?.initials || p)}#next-up`; };
 /** "Late" is said of what the page Team says it of: past the Capitol's deadline, or a time of ours that was missed. In one place, so that the open job, its folded card and its card in Week agree (R-451) */
-const isLate = j => j.kind === 'late' || !!j.late || (!!j.behind && j.missed != null && !M.asking(j));
+const isLate = j => M.isLate(j);
 /** the dark button means yours: a job of a teammate that you may do too has the same buttons, outlined (R-450, B12) */
 const quiet = (j, html) => M.has(j) ? html : html.replaceAll('btn main', 'btn second');
 /** for a page with the button to file it and no words beside it */

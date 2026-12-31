@@ -23,7 +23,7 @@ const nextSay = r => { const x = r.first; if (!x) return r.bills.length ? (r.bil
 const stands = r => { const n = r.bills.length - r.up.length; return [r.up.length ? `${r.up.length} alive` : '', n ? `${n} ended` : ''].filter(Boolean).join(', ') || 'None'; };
 const owner = r => { const o = W.owner(r.i); return o ? o === M.me() ? 'You' : o : 'Nobody'; };
 
-const GROUPS = [{ key: 'risk', name: 'With a bill at risk', test: r => r.up.some(b => risk().has(b)) }, { key: 'set', name: 'With a hearing', test: r => is(r, 'set') }, { key: 'need', name: 'A bill needs a hearing', test: r => is(r, 'needs') },
+const GROUPS = [{ key: 'risk', name: 'With a bill at risk', test: r => r.up.some(b => risk().has(b)) }, { key: 'set', name: 'Have a hearing', test: r => is(r, 'set') }, { key: 'need', name: 'A bill needs a hearing', test: r => is(r, 'needs') },
   { key: 'rest', name: 'Nothing to do now', test: r => r.up.length > 0 }, { key: 'none', name: 'No bill alive this year', test: () => true }];
 const THAT = { need: 'with a bill that needs a hearing', have: 'with a hearing' };
 const looseBills = LIST.per(() => C.ours().filter(b => !b.issues.length && alive(b))), loose = () => looseBills();
@@ -43,7 +43,7 @@ LIST.define('bills/issues', {
   groupings: [['', 'What must happen first'], ['topic', 'Topic'], ['owner', 'Who owns it']],
   groups: q => q.group === 'topic' ? (S.categories || []).map(c => ({ key: c.key, name: c.name, test: r => r.i.category === c.key })).concat({ key: '', name: 'No topic', test: () => true })
     : q.group === 'owner' ? [{ key: '', name: 'Nobody owns these', test: r => !W.owner(r.i) }, ...[M.me(), ...M.people().filter(p => p !== M.me())].map(p => ({ key: p, name: p === M.me() ? 'You' : p, test: r => W.owner(r.i) === p }))] : q.risk || q.words ? [] : GROUPS,
-  chips: [{ say: 'At risk', q: { risk: '1' } }, { say: 'With a hearing', q: { hearing: 'have' } }, { say: 'Need one', q: { hearing: 'need' } }],
+  chips: [{ say: 'At risk', q: { risk: '1' } }, { say: 'Have a hearing', q: { hearing: 'have' } }, { say: 'Need one', q: { hearing: 'need' } }],
   filters: [
     { key: 'words', name: 'Words', words: true, test: (r, v) => { const t = textOf(r); return M.slug(v).split('-').filter(Boolean).every(w => t.startsWith(w) || t.includes(`-${w}`)); } },
     { key: 'subject', name: 'Topic', many: true, options: () => (S.categories || []).map(c => [c.key, c.name]), test: inTopic },

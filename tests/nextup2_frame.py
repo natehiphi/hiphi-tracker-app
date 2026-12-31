@@ -66,9 +66,10 @@ def keyboard(p):
     pg.keyboard.press('/'); pg.wait_for_timeout(200); ok(pg.evaluate("document.activeElement.id") == 'find-box', 'key /: the box'); pg.keyboard.type('2'); pg.wait_for_timeout(300); ok(at(t)['v'] == 'next-up', 'keys are silent while somebody types'); pg.keyboard.press('Escape'); pg.wait_for_timeout(200)
     pg.evaluate("document.activeElement.blur()"); pg.keyboard.press('Meta+k'); pg.wait_for_timeout(200); ok(pg.evaluate("document.activeElement.id") == 'find-box', 'Cmd K: the box'); pg.keyboard.press('Escape'); pg.wait_for_timeout(200)
     pg.click('#me'); pg.wait_for_timeout(500); pg.keyboard.press('3'); pg.wait_for_timeout(300); ok(at(t)['leaf'] and at(t)['v'] == 'next-up', 'keys are silent under a panel'); pg.keyboard.press('Escape'); pg.wait_for_timeout(500); ok(not at(t)['leaf'], 'Esc closes it')
-    pg.evaluate("window.__nextup.APP.go('bills')"); pg.wait_for_timeout(400); pg.focus('header .logo'); seen = []
-    for _ in range(12):
-        pg.keyboard.press('Tab'); x = pg.evaluate("() => { const e = document.activeElement; return [e.dataset.of || e.dataset.a || e.id, getComputedStyle(e).outlineStyle]; }"); seen.append(x)
+    pg.evaluate("window.__nextup.APP.go('bills')"); pg.wait_for_timeout(400); pg.focus('header nav a'); seen = []
+    for k in range(12):
+        if k: pg.keyboard.press('Tab')
+        x = pg.evaluate("() => { const e = document.activeElement; return [e.dataset.of || e.dataset.a || e.id, getComputedStyle(e).outlineStyle]; }"); seen.append(x)
     ok([x[0] for x in seen[:5]] == ['next-up', 'picture', 'week', 'bills', 'people'] and all(x[1] == 'solid' for x in seen if x[0] != 'find-box'), 'Tab goes through the menu, and one sees where it is', seen); ok(['bills/issues', 'bills/testimony'] == [x[0] for x in seen if str(x[0]).startswith('bills/')][:2], 'and then through the words on top', seen)
     # the person's own switch
     pg.evaluate("async () => { const { S } = await import('/staff6/data.js'); S.me.prefs = { ...(S.me.prefs || {}), keys: 'off' }; document.activeElement.blur(); }"); pg.keyboard.press('3'); pg.wait_for_timeout(300); ok(at(t)['v'] == 'bills', 'keys switched off do nothing', at(t)['v']); t.done('keyboard')

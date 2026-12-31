@@ -16,7 +16,7 @@ const names = codes => M.stopName(codes);
 // The testimony that is on its way: written, waiting for a yes, or to be filed.
 const nowOf = n => { const j = M.job(n); return j && !M.asking(j) && j.kind !== 'position' && j.d ? j : null; };
 const wants = b => b.position != null && b.position !== 'm' && b.stage !== 'stopped' && b.stage !== 'law';
-const bandOf = j => K.band(j).text.replace('One more look', 'It needs a second approval').replace(/\.$/, '').replace(new RegExp(`^${M.me()}\\b`), 'You');
+const bandOf = j => K.band(j).text.replace(/\.$/, '').replace(new RegExp(`^${M.me()}\\b`), 'You');
 
 // ---------- before: ours on this bill, and on the same one in the other chamber ----------
 // Of this bill what is filed counts, once its hearing is over; of the other one everything that was worked on, because a colleague's draft there is what to read first. Older hearings arrive a moment later.
@@ -87,9 +87,8 @@ export function draw(n) {
 }
 
 // ---------- filed, with the Capitol's confirmation ----------
-// The link is a box of its own above "Mark as filed", empty most of the time, and it never holds up filing. act.js files without one, so it goes in here, on the one call that files this testimony.
+// The link is a box of its own above "Mark as filed", empty most of the time, and it never holds up filing. It goes with the step that files, since the tracker has no later one that saves it.
 const linkOf = id => String(K.drafts[`filed:${id}`] || '').trim(), LINK = /^https:\/\/\S+$/i;
-const withLink = (d, url, fn) => { if (!url) return fn(); const was = DB.transition; DB.transition = (b, id, act, note, u) => was.call(DB, b, id, act, note, id === d.id && act === 'file' ? url : u); return Promise.resolve().then(fn).finally(() => { DB.transition = was; }); };
 /** the box, or the small press that opens it */
 export const linkBox = j => !/^(file|late)$/.test(j.kind) || !j.d ? '' : !K.open.has(`filed:${j.id}`) && !linkOf(j.id) ? `<button type="button" class="p-quiet" ${does('billtestimony-link', j.id)}>Add the Capitol’s confirmation link</button>`
   : `<div class="billpage-link"><label for="billpage-filed">Confirmation link, if the Capitol gave one</label><input id="billpage-filed" type="url" autocomplete="off" placeholder="https://" data-draft="${esc(`filed:${j.id}`)}" value="${esc(K.drafts[`filed:${j.id}`] || '')}"></div>`;
@@ -97,7 +96,7 @@ Object.assign(APP.verbs, {
   'billtestimony-link': id => { K.open.add(`filed:${id}`); APP.draw(); document.getElementById('billpage-filed')?.focus(); },
   'billtestimony-filed': async id => {
     const j = M.job(id), url = linkOf(id); if (!j) return; if (url && !LINK.test(url)) { APP.trouble({ plain: true, message: 'The confirmation link must start with https:// and have no spaces. Paste it again, or leave it empty.' }); return document.getElementById('billpage-filed')?.focus(); }
-    const e = await APP.change(() => withLink(j.d, url, () => A.finish(id)), { stay: true }); if (e) { delete K.drafts[`filed:${id}`]; K.open.delete(`filed:${id}`); } return e;
+    const e = await APP.change(() => A.finish(id, url), { stay: true }); if (e) { delete K.drafts[`filed:${id}`]; K.open.delete(`filed:${id}`); } return e;
   },
   'billtestimony-from': (key, n) => APP.verbs.reuse(key, n),
   'billtestimony-changes': (n, id) => { K.shown.add(id); APP.leaf('past', `${n}|now`); },

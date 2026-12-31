@@ -1,49 +1,16 @@
 /* What is left of the old page of Bills (R-451): Ahead's fields. Bills and Testimony are lists: list.css and filter.css. */
 /* Ahead's fields */
 #v-ahead{
-.bd-col{--pad:20px}
-.bd-col>.g{border-radius:0 32px 32px 0;box-shadow:none}
-.bd-col.now{--c:var(--now)}.bd-team{--c:color-mix(in oklab,var(--mate) 38%,#fff)}.bd-set{--c:var(--shore);color:var(--sea)}.bd-none{--c:var(--field);color:var(--quiet)}
-.bd-col>.in{padding:var(--s4) 0 10px}
-.bd-col h2{display:flex;align-items:baseline;gap:10px;padding:0 var(--pad) var(--s3);font-size:var(--t3);line-height:1.2;font-weight:650}
-.bd-col h2 b{font-size:var(--t5b);line-height:1;font-variation-settings:"FLAR" 100,"VOLM" 60;letter-spacing:-.022em}
-.bd-one{position:relative;display:grid;row-gap:3px;width:100%;padding:11px var(--pad) 12px;line-height:22px;transition:background-color .12s}
-.bd-one::before{content:"";position:absolute;left:var(--pad);right:var(--pad);top:0;height:1px;background:color-mix(in srgb,currentColor 20%,transparent)}
-.bd-one:hover{background:color-mix(in srgb,currentColor 7%,transparent)}.bd-one:active{background:color-mix(in srgb,currentColor 13%,transparent)}
-.bd-one:last-child{border-radius:0 0 22px 0}
-.bd-one:focus-visible{outline-offset:-4px;outline-color:currentColor}
-.bd-nm{font-size:var(--t2);text-wrap:pretty}.bd-nm b{font-weight:650}
-.bd-set .bd-nm{color:var(--ink)}
-.bd-say{display:flex;flex-wrap:wrap;column-gap:var(--s3);font-size:16px}.bd-say b{font-size:var(--t2);font-weight:700}
+
 /* a day the bills under it have in common: air above it, and no line between it and its bills, so it is not taken for a bill */
-.bd-col h3{position:relative;display:flex;width:100%;flex-wrap:wrap;align-items:center;column-gap:8px;padding:12px var(--pad) 0;font-size:var(--t2);line-height:22px;font-weight:700}
-.bd-col .bd-one+h3{padding-top:26px}.bd-col .bd-one+h3::before{top:12px}.bd-col h3+.bd-one::before{display:none}.bd-col h3+.bd-one{padding-top:0}
-.bd-col h3::before{content:"";position:absolute;left:var(--pad);right:var(--pad);top:0;height:1px;background:color-mix(in srgb,currentColor 20%,transparent)}
-.bd-col h3 span:not(.nb){flex-basis:100%;font-size:16px;font-weight:400}
-.ah-next h3+.bd-one{padding-top:8px}.ah-next h3+.bd-one::before{display:none}.bd-col h3{padding-bottom:10px}.ah-next h3{padding-bottom:0}
+
 /* where the rows carry a mark, everything steps in by the same amount */
-.bd-marks h2,.bd-marks h3,.bd-marks .bd-one{padding-left:44px}.bd-marks :is(h3,.bd-one)::before{left:44px}
-.bd-one>i{display:none}.bd-marks .bd-one>i{display:block}
-.bd-one>i{position:absolute;left:0;top:14px;width:22px;height:26px;border-radius:0 13px 13px 0;background:var(--k,var(--sea))}
-.bd-one.now{--k:var(--now)}.bd-one.today{--k:var(--today)}.bd-one.later{--k:var(--later)}.bd-one.far{--k:var(--far)}.bd-one.mate{--k:var(--mate)}.bd-one.done{--k:var(--leaf)}.bd-one.nobody>i{background:#fff;box-shadow:inset 0 0 0 2px var(--ink)}.bd-team .bd-one.far{--k:var(--today)}
+
 }
-@media (max-width:1360px),(max-height:840px){#v-ahead{.bd-one{padding-block:9px 10px;line-height:20px;row-gap:2px}.bd-one>i{top:11px}.bd-col{--pad:18px}.bd-col>.in{padding-top:var(--s3)}.bd-say{font-size:var(--t1)}}}
 
 /* ---------- the phone ---------- */
-@media (max-width:999px){
-#v-ahead{
-.bd-col{--pad:16px}
-.bd-one{min-height:44px}
-.bd-col>.g{border-radius:var(--r2)}
-.bd-marks h2,.bd-marks h3,.bd-marks .bd-one{padding-left:36px}
-.bd-marks :is(h3,.bd-one)::before{left:36px}
-.bd-one>i{width:18px}
-}
-}
 
 /* A bill we only watch keeps its quiet tab and stays a white row, so that it is not taken for the chosen answer. */
-.find .s-r.p-watch{background:none;--c:color-mix(in oklab,var(--sea) 30%,#fff)}
-.find .s-r.p-watch[aria-selected=true]{--on:var(--ink)}
 
 /* The answers of the search on a phone: under its box, down to the bar of places. */
 .find .find-x{display:none}
@@ -51,7 +18,7 @@
 header .find.open{z-index:40;background:var(--white)}
 header .find.open .find-x{place-items:center;width:44px;height:44px;border-radius:50%}
 header .find.open #find-list{position:fixed;inset:var(--top) 0 var(--foot);width:auto;max-height:none;border-radius:0;box-shadow:none;background:var(--white);border-top:1px solid var(--line);padding:8px 8px 24px 0;margin:0}
-header .find.open .s-r{min-height:48px}
+
 }
 
 /* New bills to sort: the small words under "Monitor it", and the way to read all of a long description. */

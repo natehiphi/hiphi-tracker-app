@@ -10,7 +10,7 @@ import { STAGE_LABEL } from '../staff6/data.js';
 import { road, voteSay } from './road.js';
 import { mustSay, pathOf, pathWords } from './path.js';
 
-const { esc, does, line, nb } = K, big = s => s.charAt(0).toUpperCase() + s.slice(1), cm = c => M.committee(c), who = p => p === M.me() ? 'You' : p, web = u => K.web(u);
+const { esc, does, line, nb } = K, big = s => s.charAt(0).toUpperCase() + s.slice(1), cm = c => M.committee(c), who = p => p === M.me() ? 'You' : p;
 const day = t => M.dayOf(t) >= -1 && M.dayOf(t) <= 1 ? M.day(t) : M.date(t);
 const link = (press, words) => `<button type="button" class="billpage-link1" ${does(...press)}>${esc(words)}</button>`;
 

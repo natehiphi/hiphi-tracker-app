@@ -1,5 +1,5 @@
 /* The practice weeks (R-440): the line above Next Up that says what time it is there, and moves it on. */
-.wk-wait{font:600 18px/1.4 system-ui,sans-serif;padding:32px;color:#6E5864}
+
 /* the start page. style.css is not on it (it is the app's frame), so the few colours it needs are named again */
 .wk-pick{--ink:#2B1321;--quiet:#6E5864;--line:#EAE1E6;--field:#F6F1F4;font:500 17px/1.4 "Commissioner",system-ui,sans-serif;color:var(--ink);max-width:1040px;margin:0 auto;padding:32px 24px 48px}
 .wk-pick *{box-sizing:border-box}

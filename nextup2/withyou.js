@@ -9,6 +9,7 @@ import { KIT as K } from './kit.js';
 import { APP } from './app.js';
 import { mine as own, saveMine } from './keep.js';
 import { keysOff } from './keys.js';
+import { back } from './lines.js';
 import { queue, extras, backSays, behindYou } from './next.js';
 const { esc, does, line } = K, ME = () => S.me?.id, WEEK = 7 * 24, few = (n, one, more) => `${n} ${n === 1 ? one : more || `${one}s`}`;
 const short = t => { const d = M.dayOf(t), [w, n, m] = M.date(t).split(' '); return d <= 0 ? M.time(t) : d === 1 ? 'Tomorrow' : d < 21 ? `${w} ${n}` : `${n} ${m}`; };
@@ -92,7 +93,7 @@ function list() {
     <div class="wy-foot">${w.l.length || a ? fold('wy:wait', w.say || a.b, rows([a, ...w.l].filter(Boolean))) : ''}${d.length ? fold('wy:done', dayOf0 ? `${dayOf0} done today` : `${d.length} done in the last 7 days`, days) : ''}${APP.places.other ? `<div class="wy-fold"><button type="button" class="wy-more" ${does('leaf', 'other')}>Other possible action items${line('next', 22, 3)}</button></div>` : ''}</div></div>`;
 }
 U.panel('withyou', () => ({ title: title(), html: list() }));
-APP.page('next-up/all', { of: 'next-up', name: () => 'All with you', draw: () => `<h1 class="d">${esc(title())}</h1><div class="u-was leaf-body">${list()}</div>` });
+APP.page('next-up/all', { of: 'next-up', name: () => 'All with you', draw: () => `<div class="ln-way">${back()}</div><h1 class="d">${esc(title())}</h1><div class="u-was leaf-body">${list()}</div>` });
 
 // J and K go through the rows here too; Enter is the button's own.
 document.addEventListener('keydown', ev => {

@@ -2,10 +2,10 @@
 // bills, hearings, jobs, committees, legislators. Nothing here is kept: it is worked out again after every load, look and change.
 //   A bill is keyed by its number, "HB 2121", and one from an earlier session by its number and year, "HB 2121 of 2026": numbers start again every session.
 //   A job is one thing one of us has to do next. It is worked out from the letter's own row, the hearing, our position and what the chair was asked.
-import { S as db, DEMO, SESSION_YEAR, SESSION_OVER, DEADLINES, DEADLINE_ROWS, setOneApproval, setAskerFinishes, askerOf, heldFor, lateForOne, oneIsEnough, sparesSecond } from '../staff6/data.js';
+import { S as db, DEMO, SESSION_YEAR, SESSION_OVER, DEADLINE_ROWS, setOneApproval, setAskerFinishes, askerOf, heldFor, lateForOne, oneIsEnough, sparesSecond } from '../staff6/data.js';
 import { stopOf, diedish, draftHearing, canFirstApprove, canSecondApprove, filerOf, chairAskOf, askBy, isDecision, legNotesAll, codesOf, legsForSponsors, roomName, companionsOf } from '../staff6/model.js';
 import { stoppedAt, pathwayStops, hearingStream, isResolution } from '../stops.js';
-import { toT, toMs, dayT, now, dayOf, year, EOD, date, ymd, weekday, dayMonth, time, offDay, holidayOf } from './time.js';
+import { toT, toMs, dayT, now, dayOf, year, date, ymd, weekday, dayMonth, time, offDay, holidayOf } from './time.js';
 import { store, mine as own } from './keep.js';
 import { notFiledLine, OLD } from './reach.js';
 import { can, ONE_APPROVAL_HOURS } from './can.js';
@@ -189,11 +189,11 @@ export const holderNow = (d, b) => { const c = tookUp(d, b); return c && lapsed(
 // Its last change was who has it, not what somebody asked for: then nobody knows when it was sent back, and no time is said.
 const touched = d => !!d.held_at && !!d.updated_at && Math.abs(new Date(d.updated_at) - new Date(d.held_at)) < 5000;
 const signOff = () => (db.advocates || []).filter(a => a.is_active !== false);
-/** who could approve this letter now, by id; who could give the second look */
-// Whoever asked for the change may always finish it (askerOf, staff6/data.js), a second looker too.
+/** who could approve this letter now, by id; who could give the second approval */
+// Whoever asked for the change may always finish it (askerOf, staff6/data.js), a second approver too.
 setAskerFinishes(() => can.askerFinishes);
 export const approvers = (d, h) => signOff().filter(a => a.id === askerOf(d) || canFirstApprove(a, d, h)).map(a => a.id), seconds = d => signOff().filter(a => canSecondApprove(a, d)).map(a => a.id);
-/** whose list testimony goes to when it is sent for approval: whoever approves, never the writer; near its deadline (near) the second lookers' too. The Send button names these people. */
+/** whose list testimony goes to when it is sent for approval: whoever approves, never the writer; near its deadline (near) the second approvers' too. The Send button names these people. */
 export function reads(d, h, near) {
   // A fixed version goes to whoever asked for the change, and to nobody else's list; near its deadline it is on the usual lists too, in case they do not come.
   // Somebody who asked and is away does not hold it up: then it goes the usual way.
@@ -218,7 +218,7 @@ const writers = (d, b) => d?.submitted_by && active(d.submitted_by) ? [d.submitt
 // Who asked for the change, and at which paragraph: known only for the words this person sent themself, and only while the letter still carries those words.
 const askedIn = d => { const n = store.note[d.id]; return n && (DEMO || n.text === d.review_note) ? n : null; };
 
-/** its testimony deadline is 6 hours away or less (or past): the second lookers may then read and approve it too */
+/** its testimony deadline is 6 hours away or less (or past): the second approvers may then read and approve it too */
 export const near = h => !!h?.testimony_deadline && toT(h.testimony_deadline) - now() <= 6;
 // The words a nudge asks with: for one piece, and in a list of several that ask the same. from: who sends it, who may be asking about their own testimony.
 const ASKS = { approve: ['approve', 'approve'], second: ['give a second look to', 'take a second look'], file: ['file', 'file'], late: ['file', 'file'], check: ['say if testimony went in on', 'say if testimony went in'], write: ['write the testimony for', 'write the testimony'], fix: ['fix the testimony for', 'fix the testimony'], ask: ['ask for a hearing on', 'ask for a hearing'], vote: ['ask for a vote on', 'ask for a vote'], position: ['choose our side on', 'choose our side'], assign: ['choose who leads', 'choose who leads'] }, MINE = ['approve my testimony on', 'approve my testimony'], SEE = ['see', 'see'];
@@ -291,11 +291,11 @@ function jobsOf(bills, hearings) {
       if (over) { if (ready(d) && !missed(d)) add(b, 'check', filer(d), { ...keep, cap: Math.max(start + 48, T0 + 12) }); return; }           // the hearing has begun and nobody said whether it was filed
       if (d.status === 'draft') add(b, d.review_note ? 'fix' : 'write', writers(d, b), { ...keep, ready: !d.submitted_at && !d.review_note && !store.words[d.id], comment: d.review_note ? { by: note?.by || '', para: note?.para ?? null, text: d.review_note, at: note?.at != null ? toT(note.at) : touched(d) ? null : toT(d.updated_at || d.approved_at || Date.now()) } : null });
       else if (d.status === 'review') {
-        // The approver's list; in the last six hours the second lookers' too. Never the writer's.
+        // The approver's list; in the last six hours the second approvers' too. Never the writer's.
         const may = approvers(d, h), w = d.submitted_by, ids = reads(d, h, near(h));
         add(b, 'approve', ids, { ...keep, may, fixed: !!note, alsoOwn: may.includes(w) && !ids.includes(w) }); }
       else if (d.status === 'second_review' && !ready(d)) { const s = seconds(d), o = s.filter(x => x !== d.submitted_by); add(b, 'second', o.length ? o : s, { ...keep, may: o.length ? o : s }); }
-      // Approved; or it was waiting for the second look, and is so late now that its one approval is enough.
+      // Approved; or it was waiting for the second approval, and is so late now that its one approval is enough.
       else if (ready(d)) add(b, late ? 'late' : 'file', filer(d), keep);
     });
     if (b.stage !== 'second' && !upOf.has(b.id)) return;

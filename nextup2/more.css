@@ -25,7 +25,7 @@ header .mine{display:flex;flex-wrap:nowrap}header .who{flex:none}
 .nx-try{display:flex;align-items:center;gap:var(--s4);margin-top:var(--s5);position:relative;z-index:1}.nx-try .btn{flex:none;gap:var(--s4)}.nx-try>span{max-width:30ch;line-height:1.3;font-size:var(--t2)}
 @media (max-width:999px){.nx-try{flex-direction:column;align-items:flex-start;gap:var(--s2);margin-top:var(--s4)}}
 .p-none{color:var(--quiet);font-weight:550}.p-room{margin-top:2px}.p-watch{--c:var(--shore);background:var(--shore);color:var(--ink)}
-a.p-line{display:flex;align-items:center;justify-content:space-between}.p-plain{cursor:default}
+a.p-line{display:flex;align-items:center;justify-content:space-between}
 a.man{display:block}
 .paper.p-letter+.acts{margin-top:var(--s4)}.p-sum{font-size:var(--t3);font-weight:600;margin-bottom:var(--s4)}.p-one-way thead th,.p-one-way tr>*+*{width:120px}.p-why{color:var(--quiet)}
 .p-how ol{margin:0;padding:4px 0 var(--s4) 1.3em;display:grid;gap:10px;line-height:1.4}.p-how li::marker{font-weight:700}a.k-diff{display:flex;align-items:center}
@@ -78,12 +78,11 @@ body{min-width:0}
   .leaf-top,#leaf:has(.round[data-do=back]) .leaf-top{top:8px;left:12px;right:60px;gap:0}#leaf:has(.round[data-do=back]) .leaf-top{left:58px}.leaf-page{height:44px;padding:0 8px;font-size:15px;white-space:nowrap}#leaf:has(.round[data-do=back]) .leaf-page{padding:0 6px;font-size:14px}#leaf:has(.round[data-do=back]) .leaf-page::after{display:none}
   #leaf.paged .leaf-head,#leaf.paged:has(.round[data-do=back]) .leaf-head{padding-top:64px!important}
   /* words that are buttons get a thumb's height without pushing the lines apart */
-  #leaf :is(.p-go,.p-pen,.p-copy,.p-facts button,.p-facts a,.p-call a,.p-hist button){position:relative}#leaf :is(.p-go,.p-copy,.p-facts button,.p-facts a,.p-call a)::before{content:"";position:absolute;inset:-13px -4px}
+  #leaf :is(.p-go,.p-copy,.p-facts button,.p-facts a,.p-call a,.p-hist button){position:relative}#leaf :is(.p-go,.p-copy,.p-facts button,.p-facts a,.p-call a)::before{content:"";position:absolute;inset:-13px -4px}
   /* where such words stand right under each other they get some room, and none reaches over the next line, or a tap on one would open the other */
-  #leaf .leaf-sub:is(.p-facts,:has(.p-lead)),#leaf .leaf-sub .p-facts{row-gap:12px}#leaf .leaf-sub .p-lead::before,#leaf .p-lead::before{inset-block:-3px}
-  #leaf .p-at{gap:10px}#leaf .p-at .p-go:not(:last-child)::before{inset-block:-16px -5px}#leaf .p-at .p-go:not(:first-child)::before{inset-block:-5px -16px}#leaf .p-at .p-go:not(:first-child):not(:last-child)::before{inset-block:-5px}
-  #leaf .p-chair .p-name:has(.p-go) + p:has(.p-go){margin-top:10px}#leaf .p-chair .p-name .p-go::before{inset-block:-13px -5px}#leaf .p-chair .p-name + p .p-go::before{inset-block:-5px -17px}
-  .p-pen{width:44px;height:44px}.p-sw{width:76px;height:44px!important}.p-sw i{top:7px!important;left:7px!important}.p-sw[aria-checked=true] i{transform:translateX(32px)}.p-sw[aria-checked=true]{padding:0 40px 0 14px}.p-sw{padding:0 10px 0 42px}.p-alerts thead th,.p-alerts tr>*+*{width:76px;padding-left:8px!important}.p-one-way thead th,.p-one-way tr>*+*{width:90px}
+  #leaf .leaf-sub:is(.p-facts),#leaf .leaf-sub .p-facts{row-gap:12px}
+
+  .p-sw{width:76px;height:44px!important}.p-sw i{top:7px!important;left:7px!important}.p-sw[aria-checked=true] i{transform:translateX(32px)}.p-sw[aria-checked=true]{padding:0 40px 0 14px}.p-sw{padding:0 10px 0 42px}.p-alerts thead th,.p-alerts tr>*+*{width:76px;padding-left:8px!important}.p-one-way thead th,.p-one-way tr>*+*{width:90px}
   .round{top:8px;left:10px;width:44px;height:44px}.round.end{right:10px}
   #leaf h1{font-size:var(--t5b)}
   .names{grid-template-columns:repeat(2,minmax(0,1fr))}.man{min-height:52px}
@@ -93,18 +92,17 @@ body{min-width:0}
   /* Next Up: the open job from edge to edge, the letter under its buttons, then the rest in the order they are due */
   #v-next-up{display:flex;flex-direction:column;overflow-y:auto;overscroll-behavior:contain;padding:0 0 28px;--open-t:26px;--open-l:20px;--open-r:18px;--open-b:22px}
   #v-next-up>.side{display:contents}
-  #v-next-up .nx-count{order:0;padding:2px 20px 10px;font-size:var(--t3)}
-  #v-next-up .nx-count b{display:inline;font-size:var(--t5);margin:0 6px 0 0}
+
   #v-next-up .stage{order:1;display:block;flex:none}
   #v-next-up .nx-loud{order:2;margin:0!important}
   #v-next-up .past{order:3;margin-top:14px}
   #v-next-up .foot{order:4;margin:16px 20px 0!important}
   #v-next-up .foot button{min-height:44px}
   /* all done: who is late and what is left come straight after "You are on top of it", then the hearings and what was sent */
-  #v-next-up:has(>.stage.nx-ended){& >.stage{display:contents}& >.stage>*,& .nx-loud,& .foot,& .past{flex:none}& >.stage>article{order:1}& .nx-loud:not(:empty){margin-top:10px!important}& .foot{order:3}& >.stage>.nx-after{order:4;margin-top:20px}& .past{order:5}}
+  #v-next-up:has(>.stage.nx-ended){& >.stage{display:contents}& >.stage>*,& .nx-loud,& .foot,& .past{flex:none}& >.stage>article{order:1}& .nx-loud:not(:empty){margin-top:10px!important}& .foot{order:3}& .past{order:5}}
   #v-next-up .g{border-radius:0 var(--r) var(--r) 0}
-  #v-next-up :is(.nx-one,.nx-side,.nx-after){display:block;min-height:0}
-  #v-next-up :is(.open,.nx-row,.nx-side>.job){container-type:normal}
+  #v-next-up :is(.nx-one,.nx-side){display:block;min-height:0}
+  #v-next-up :is(.open,.nx-side>.job){container-type:normal}
   #v-next-up .open>.in,#v-next-up .nx-ended .nx-out>.in{display:block;height:auto;clip-path:none;padding:var(--open-t) var(--open-r) var(--open-b) var(--open-l)}
   #v-next-up .head{height:auto}#v-next-up .head .name{margin-top:12px}
   #v-next-up .open h1,#v-next-up .nx-ended .nx-out.sea h1{font-size:var(--t7);white-space:normal;line-height:.98;margin-top:0}
@@ -115,21 +113,16 @@ body{min-width:0}
   #v-next-up .sheet{margin-top:18px;max-height:none;--lead:18px;--read:17px}
   #v-next-up .words{overflow:visible;mask-image:none!important}
   /* the letter to its first lines, so what comes after it is not a long way down; one press shows it all */
-  #v-next-up .nx-fold .words{max-height:176px;overflow:hidden;mask-image:linear-gradient(#000 calc(100% - 56px),transparent)!important}
+
   .nx-read{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;min-height:52px;padding:0 var(--lead);text-align:left;font-size:var(--t2);font-weight:700;color:var(--ink);border-top:1px solid var(--line)}
   #v-next-up .hear{min-height:60px}
   #v-next-up .nx-side{margin-top:10px}
-  #v-next-up .nx-rows{display:block;margin:0;padding:0;overflow:visible;border-radius:0}
-  #v-next-up .nx-row>.g{border-radius:0;left:0}
-  #v-next-up .nx-row:first-child>.g{border-top-right-radius:var(--r)}#v-next-up .nx-row:last-child>.g{border-bottom-right-radius:var(--r)}
-  #v-next-up .nx-row>.g::before{display:none}
-  #v-next-up .nx-row>.in{min-height:72px;height:auto;padding:12px 18px 12px 20px;grid-template-columns:82px minmax(0,1fr)}
-  #v-next-up .nx-row .name.name{font-size:var(--t2);line-height:21px;margin-top:2px}
-  #v-next-up .others,#v-next-up .others:is(.nx-line,.nx-flat){height:auto;margin:10px 0 0}
-  #v-next-up .others>.in,#v-next-up .others:is(.nx-line,.nx-flat)>.in{height:auto;min-height:64px;padding:14px 20px;justify-content:center}
-  #v-next-up .others.nx-line .cover{font-size:var(--t3)}
-  #v-next-up .nx-urgent>.g,#v-next-up .past .g{left:0}#v-next-up .nx-urgent>.in,#v-next-up .past .in{padding-left:20px;padding-right:18px}
-  #v-next-up .nx-urgent{margin-top:10px}#v-next-up .nx-too{margin:10px 20px 0;min-height:44px}
+
+  #v-next-up .others{height:auto;margin:10px 0 0}
+  #v-next-up .others>.in{height:auto;min-height:64px;padding:14px 20px;justify-content:center}
+
+  #v-next-up .past .g{left:0}#v-next-up .past .in{padding-left:20px;padding-right:18px}
+
   #v-next-up .past button{min-height:44px}
   #v-next-up .choose .man{min-height:52px;padding-block:7px}#v-next-up .choose .stand button{height:52px}
   #v-next-up .filed{padding:26px 20px;font-size:var(--t7)}#v-next-up .filed svg{width:96px;height:96px}
@@ -137,20 +130,17 @@ body{min-width:0}
   #v-next-up .nx-ended .open[data-k=all]>.in{height:100%}#v-next-up .dawn svg{width:112vw;bottom:-44vw}
   /* a button and a sentence under the words: they set the height, and the clock rises below them (50vw of it is seen) */
   #v-next-up .nx-ended .open[data-k=all]:has(.nx-try):not(.nx-quiet){height:auto;&>.in{height:auto;position:relative;z-index:1;padding-bottom:calc(50vw + var(--s4))}& .dawn svg{bottom:-62vw}}
-  #v-next-up .nx-after>.fld{margin-top:10px}#v-next-up .nx-after .in{padding:20px}
-  #v-next-up .nx-after .bills button{min-height:48px}
+
   #v-next-up .nx-held .acts>i{display:none}
   .cover:focus-visible::after{border-radius:var(--s3)}
 }
 @media (max-width:380px){:root{--t7:40px}header>nav>a,header>nav>a[aria-current]{font-size:11.5px}}
-@media (max-width:999px){.p-pretend dl{grid-auto-rows:minmax(48px,auto);max-height:none}.p-pretend dl div{grid-template-columns:92px minmax(0,1fr);gap:var(--s2);padding-block:var(--s2)}.p-pretend dd{overflow-wrap:break-word}#page #v-legislator .pn-answer{font-size:min(var(--t6),9.2vw)}.p-mail textarea{min-height:320px}}
+@media (max-width:999px){.p-pretend dl{grid-auto-rows:minmax(48px,auto);max-height:none}.p-pretend dl div{grid-template-columns:92px minmax(0,1fr);gap:var(--s2);padding-block:var(--s2)}.p-pretend dd{overflow-wrap:break-word}.p-mail textarea{min-height:320px}}
 .p-to{display:grid;gap:var(--s1)}
-@media (min-width:1000px) and (max-width:1240px){.lg-one .nb{white-space:normal}}
-@media (max-width:1240px){#leaf .p-chairs{display:block}#leaf .p-chair{display:block}#leaf .p-chair+.p-chair{margin-top:var(--s5);padding-top:var(--s4);border-top:1px solid color-mix(in srgb,currentColor 30%,transparent)}#leaf .p-chairs:not(.p-one) .p-call p+p{font-size:var(--t2)}}
-@media (max-width:999px){#v-next-up .name button,.is-bill button,#page .p-go,#page .k-diff{position:relative}#v-next-up .name button::before,#page .p-go::before,#page .k-diff::before{content:"";position:absolute;inset:-12px -4px}}
+
+@media (max-width:999px){#v-next-up .name button,#page .p-go,#page .k-diff{position:relative}#v-next-up .name button::before,#page .p-go::before,#page .k-diff::before{content:"";position:absolute;inset:-12px -4px}}
 /* phone: a link at the end of a sentence keeps the sentence's own line */
-@media (max-width:999px){
-  #page .bp-about .bp-text{display:inline;min-height:0;padding:0;line-height:inherit}}
+
 /* a line that stays (offline, or the tracker does not answer) has its own strip, so it never lies over a button */
 #undo.stay{left:0!important;right:0;bottom:0;translate:none;max-width:none!important;width:100%;min-height:48px;border-radius:0;justify-content:center;box-shadow:none}
 body:has(#undo.stay:not([hidden])) :is(#page,#leaf){height:calc(100dvh - 48px)}
@@ -167,13 +157,12 @@ body:has(#undo.stay:not([hidden])) :is(#page,#leaf){height:calc(100dvh - 48px)}
 @media (max-width:999px){.typing #page{grid-template-rows:var(--top) auto minmax(0,1fr) 0}}
 /* a phone on its side: the job and its button before everything else */
 @media (max-height:500px) and (max-width:999px){:root{--top:48px;--foot:calc(44px + env(safe-area-inset-bottom))}header>nav>a,header>nav>a[aria-current]{flex-direction:row;justify-content:center;height:44px;padding:0}header>nav>a i{width:36px}header,.view,.leaf-body,.leaf-head{padding-left:max(16px,env(safe-area-inset-left))!important;padding-right:max(16px,env(safe-area-inset-right))!important}#v-next-up .open .time svg{display:none}}
-@media (max-width:999px){#leaf .p-notes li>.p-pen{position:absolute}}
 
 /* ---------- the frame of Next Up 2 (R-451) ---------- */
 /* today's pages reach from edge to edge with fixed margins of 32: on a wide window, where the edge is 48, they follow it */
 /* My Plan stays as it is: its rail and its row of picks need the room of the old margin */
 @media (min-width:1361px) and (min-height:841px){#v-plan{padding-inline:32px}}
-@media (min-width:1361px) and (min-height:841px){.view>:is(.ah,.bl,.pg,.lg){margin-inline:calc(var(--edge) * -1);padding-inline:var(--edge)}:is(.nx-urgent,.past .past-x,.past)>.g,.past .g{left:calc(var(--edge) * -1)}}
+@media (min-width:1361px) and (min-height:841px){.view>:is(.ah,.bl,.pg){margin-inline:calc(var(--edge) * -1);padding-inline:var(--edge)}:is(.past)>.g,.past .g{left:calc(var(--edge) * -1)}}
 @media (max-width:999px){
   /* the bar has Find in the place of People, which is reached through it */
   header>nav>a.wide{display:none!important}header>nav>a.narrow{display:flex}

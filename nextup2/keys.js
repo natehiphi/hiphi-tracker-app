@@ -8,7 +8,8 @@ const list = [];
 export const key = (k, words, fn, { on = null, always = false } = {}) => { list.push({ k, words, fn, on, always }); };
 export const keys = () => list.slice();
 /** the person's own switch, kept with their settings. "off" is what is saved, so whoever never touched it has the keys */
-export const keysOff = () => D.own('keys') === 'off';
+// Until it is said here, it is as in the staff app, which keeps it in the browser.
+export const keysOff = () => { const v = D.own('keys'); if (v != null) return v === 'off'; try { return localStorage.getItem('sv_keys') === 'off'; } catch { return false; } };
 const here = x => x.on == null || (typeof x.on === 'function' ? x.on() : x.on === APP.at.v);
 // 'A' and 'a' are two keys; a digit or a sign is one with or without Shift, since keyboards differ.
 const is = (x, ev) => x.k === ev.key || x.k === 'Space' && ev.key === ' ';
