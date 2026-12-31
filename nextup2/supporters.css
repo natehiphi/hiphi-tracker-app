@@ -1,0 +1,79 @@
+/* Next Up 2: the supporters (supporters.js, R-451). The list, the page and the panels are the shared ones; here is only what no other page has. */
+.supporters-tools{position:relative;display:flex;flex-wrap:wrap;align-items:center;gap:var(--s3);margin:var(--s3) 0 var(--s2)}
+.supporters-find{position:relative;flex:0 1 340px;min-width:220px}
+.supporters-find svg{position:absolute;left:14px;top:12px;pointer-events:none}
+.supporters-find input{width:100%;height:44px;border:0;border-radius:var(--r3);background:var(--field);padding:0 var(--s3) 0 42px;font:inherit;color:inherit}
+.supporters-find input::placeholder{color:var(--quiet);opacity:1}
+.supporters-tools .btn{white-space:nowrap}
+.supporters-tools .btn[aria-pressed=true]{background:var(--ink);color:var(--white)}
+.supporters-now{color:var(--ink);background:var(--far);border-radius:var(--s1);padding:1px 6px}
+.supporters-none{color:var(--quiet);padding:var(--s3) 0}
+.supporters-say{margin:var(--s2) 0 var(--s3)}
+.supporters-way{padding:var(--s4) var(--edge) 0}
+.supporters-closed .btn{margin-top:var(--s5);max-width:380px;gap:var(--s4)}
+.supporters-road{display:flex;align-items:center;gap:18px}
+.supporters-road button{min-height:44px;font-weight:650}
+.supporters-reach{display:flex;flex-wrap:wrap;align-items:center;gap:var(--s2) var(--s5)}
+.supporters-reach p{margin:0;overflow-wrap:anywhere}
+.supporters-reach .p-copy{min-height:32px}
+.supporters-job{display:grid;gap:var(--s3);justify-items:start;background:var(--warm);border-radius:var(--r3);padding:var(--s4) var(--s5)}
+.supporters-job p{margin:0;font-size:var(--t3);line-height:1.3}
+.supporters-job p b{display:table;font-size:var(--t2);margin-bottom:var(--s1)}
+.supporters-l{list-style:none;padding:0;margin:0}
+.supporters-l li{display:flex;align-items:center;justify-content:space-between;gap:var(--s4);padding:var(--s3) 0;border-bottom:1px solid var(--line)}
+.supporters-l li>div{min-width:0}
+.supporters-l li p{margin:0;white-space:pre-wrap;overflow-wrap:anywhere}
+.supporters-l li b{display:block;line-height:1.35;overflow-wrap:anywhere}
+.supporters-l li span{color:var(--quiet)}
+.supporters-l li>.btn,.supporters-l li>.link{flex:none}
+.supporters-l li>.link{min-height:44px;text-decoration:underline;text-underline-offset:4px}
+.supporters-groups li>button:first-child{flex:1;min-width:0;text-align:left;min-height:44px}
+.supporters-groups li>button:first-child:hover b{text-decoration:underline;text-underline-offset:4px;text-decoration-thickness:2px}
+.supporters-groups .on b::after{content:", open now";font-weight:400}
+.supporters-groups .btn span{color:inherit}
+.supporters-do{display:flex;flex-wrap:wrap;gap:var(--s3);margin:var(--s4) 0 0}
+.supporters-write{margin-bottom:var(--s5)}
+.supporters-note{margin-top:var(--s4)}
+.ln-in>h3,.leaf-body>h3,#leaf .supporters-groups+h3{font-size:var(--t3);margin:var(--s5) 0 var(--s2)}
+.ln-in>h3:first-child{margin-top:0}
+.supporters-bills,.supporters-tl{list-style:none;padding:0;margin:0}
+.supporters-bills a{display:inline-block;padding:7px 0;text-decoration:underline;text-underline-offset:4px;text-decoration-color:var(--line)}
+.supporters-bills a:hover{text-decoration-color:currentColor}
+.supporters-tl li{display:grid;grid-template-columns:110px minmax(0,1fr);gap:var(--s4);padding:9px 0;border-bottom:1px solid var(--line)}
+.supporters-tl time{color:var(--quiet)}
+.supporters-quote{margin:0 0 var(--s4);padding:var(--s4);background:var(--field);border-radius:var(--r3);white-space:pre-wrap;overflow-wrap:anywhere}
+.supporters-in,.supporters-file textarea,.supporters-place input{width:100%;min-height:48px;border:0;border-radius:var(--r3);background:var(--field);padding:var(--s3) var(--s4);font:inherit;color:inherit}
+.supporters-in{margin:var(--s2) 0}
+.supporters-place{margin-bottom:var(--s5)}
+.supporters-place>div:first-of-type{display:flex;gap:var(--s2);align-items:center;margin-top:var(--s2)}
+.supporters-places ul{list-style:none;padding:0;margin:var(--s2) 0 0}
+.supporters-places button{width:100%;min-height:44px;text-align:left;border-bottom:1px solid var(--line)}
+.supporters-two{list-style:none;padding:0;margin:0}
+.supporters-two li{display:grid;grid-template-columns:64px minmax(0,1fr);gap:0 var(--s3);padding:var(--s3) 0;border-bottom:1px solid var(--line)}
+.supporters-two i{grid-row:1/span 2;font-style:normal;color:var(--quiet)}
+.supporters-two span{color:var(--quiet);overflow-wrap:anywhere}
+.supporters-stop{margin-top:var(--s4);color:var(--ink)}
+.supporters-file .btn.main{cursor:pointer;margin-bottom:var(--s3)}
+.supporters-file input:focus-visible+*{outline:none}
+.supporters-file label:has(+input:focus-visible){outline:3px solid var(--sea);outline-offset:3px}
+.supporters-file .u-label{margin-top:var(--s5)}
+.supporters-file textarea{margin-top:var(--s2)}
+.supporters-part{border-bottom:1px solid var(--line)}
+.supporters-part summary{display:flex;align-items:center;gap:7px;min-height:52px;cursor:pointer;list-style:none;font-size:var(--t3)}
+.supporters-part summary::-webkit-details-marker{display:none}
+.supporters-part summary svg{margin-left:auto}
+.supporters-part[open] summary svg{transform:rotate(90deg)}
+.supporters-part ul{list-style:none;padding:0 0 var(--s4);margin:0}
+.supporters-part li{padding:5px 0;line-height:1.35;overflow-wrap:anywhere}
+.supporters-part li span{display:block;color:var(--quiet)}
+.supporters-same{margin:0;padding:var(--s3) 0;font-size:var(--t3);border-bottom:1px solid var(--line)}
+/* where there is room the search and the two buttons stand beside the title, as on the other pages of People */
+@media (min-width:1300px){.li:not(.sided) .li-main:has(>.supporters-tools){position:relative}.li:not(.sided) .supporters-tools{position:absolute;top:60px;right:var(--s7);margin:0;flex-wrap:nowrap}.li:not(.sided) .supporters-find{flex:none;width:260px}.li:not(.sided) .li-main:has(>.supporters-tools) .li-head h1.d{padding-right:700px;min-height:44px}}
+@media (max-width:999px){
+  .supporters-tools{gap:var(--s2)}
+  .supporters-find{flex:1 0 100%}
+  .supporters-find input{height:48px}.supporters-find svg{top:14px}
+  .supporters-job{padding:var(--s4)}
+  .supporters-reach .p-copy,.supporters-bills a{min-height:44px;display:inline-flex;align-items:center;flex-wrap:wrap}
+  .supporters-tl li{grid-template-columns:minmax(0,1fr);gap:0}
+}
