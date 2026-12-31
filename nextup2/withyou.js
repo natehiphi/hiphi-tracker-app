@@ -1,1 +1,100 @@
-export {};
+// Next Up 2: "All 10 with you" (R-451, SHAPE.md). The one list of everything that is mine: Now, Today, Later, Any time; under it what waits for others, what I did (today and seven days back, each with Undo),
+// and the other things that could be done. The same list as a panel over the first page and as the page #next-up/all. Here too: the hearing that moved, and a teammate whose time runs out.
+import * as M from './m.js';
+import * as A from './act.js';
+import * as C from './count.js';
+import * as U from './ui.js';
+import { S, DB } from '../staff6/data.js';
+import { KIT as K } from './kit.js';
+import { APP } from './app.js';
+import { mine as own, saveMine } from './keep.js';
+import { keysOff } from './keys.js';
+import { queue, extras, backSays, behindYou } from './next.js';
+const { esc, does, line } = K, ME = () => S.me?.id, WEEK = 7 * 24, few = (n, one, more) => `${n} ${n === 1 ? one : more || `${one}s`}`;
+const short = t => { const d = M.dayOf(t), [w, n, m] = M.date(t).split(' '); return d <= 0 ? M.time(t) : d === 1 ? 'Tomorrow' : d < 21 ? `${w} ${n}` : `${n} ${m}`; };
+
+// ---------- a hearing I was going to moved, or was called off (home-21) ----------
+const seen = () => own().off ||= {}, soonest = (was, now) => Math.min(was > M.now() ? was : now, now);
+export const moves = () => M.movedAway().filter(x => x.h.at > M.now()).map(({ was, h }) => ({ id: `moved:${h.id}`, title: 'The hearing moved', bill: M.movedRows(h).map(r => M.bills().find(b => b.id === r.bill_id)?.number).find(Boolean) || h.bills[0], page: h.at,
+  big: `Now ${M.when(h.at)}, ${M.roomSay(h)}`, say: `It was ${M.when(was)}. You said you would go`, at: `Now ${short(h.at)}`, until: M.dayOf(was) <= 1 || M.dayOf(h.at) <= 1 ? soonest(was, h.at) : null,
+  acts: `<div class="acts"><button type="button" class="btn main" ${does('moved-me', h.id)}>Move me too${line('tick', 28)}</button><button type="button" class="btn second" ${does('moved-no', h.id)}>No, I am not going</button></div>` }))
+  .concat(M.state().hearings.filter(h => h.cancelled && !M.stillOn(h) && !seen()[h.id] && (M.dayOf(h.at) === 0 || M.dayOf(h.at) === 1) && M.goingTo(h).includes(ME()) && !M.movedAway().some(x => x.was === h.at)).map(h => ({ id: `off:${h.id}`, title: 'The hearing was called off', bill: h.bills[0], page: h.at,
+    big: `Not ${M.when(h.at)}, ${M.roomSay(h)}`, say: 'You said you would go', at: 'Called off', until: h.at, acts: `<div class="acts"><button type="button" class="btn main" ${does('off-seen', h.id)}>I have seen it${line('tick', 28)}</button><button type="button" class="btn second" ${does('leaf', 'hearing', h.id)}>Open the hearing</button></div>` })));
+// First on the new one, then off every old one. If the second does not go through, somebody is down for both: that is said.
+const leave = async rows => { for (const r of rows) await DB.attend(r.id, false); };
+APP.verbs['moved-me'] = id => APP.change(async () => {
+  const h = M.hearing(id), old = M.movedRows(h), to = (h.rows.find(r => r.bill_id === old[0]?.bill_id) || h.rows[0]).id; await DB.attend(to, true);
+  try { await leave(old); } catch (e) { throw Object.assign(new Error('You are going to the new hearing, but the tracker still has you at the old one too. Take yourself off that one.'), { plain: true, cause: e }); }
+  return { on: `att:${id}`, say: `You are going: ${M.when(h.at)}, ${M.roomSay(h)}`, back: async () => { await DB.attend(to, false); for (const r of old) await DB.attend(r.id, true); } };
+}, { stay: true });
+APP.verbs['moved-no'] = id => APP.change(async () => { const h = M.hearing(id), old = M.movedRows(h); await leave(old); return { on: `att:${id}`, say: 'You are not going', back: async () => { for (const r of old) await DB.attend(r.id, true); } }; }, { stay: true });
+APP.verbs['off-seen'] = id => { seen()[id] = 1; saveMine(); APP.redraw(); };
+['moved-me', 'moved-no', 'wy-undo', 'nx-pause'].forEach(v => APP.saves(v));
+
+// ---------- a teammate's last two hours: what it is, a nudge, or do it yourself (FINDINGS 11) ----------
+U.panel('behind', id => {
+  const l = behindYou(), j = l.find(x => x.id === id) || l[0]; if (!j) return { title: 'It is done', html: '<p class="p-none">Nothing of your team’s is running out of time.</p>' };
+  const who = M.others(j), shut = M.shutToday(j), rest = l.filter(x => x !== j), nudge = K.nudge(j);
+  return { title: `${who.length ? M.any(who) : M.who(j)} ${who.length > 1 ? 'have' : 'has'} ${j.bill}`, sub: M.bill(j.bill).name, html: `<div class="wy-mate"><div class="pic">${K.clock(j.cap)}</div><p><b>${esc(shut ? `N${M.notYet(j).slice(1)}` : j.late ? `Late, until ${M.when(j.cap)}` : M.left(j.cap))}</b><br>${esc(`${M.any(who)} ${K.isDoing(j)}`)}. ${esc(shut || j.late ? `The Capitol takes it late until ${M.when(j.cap)}.` : `The Capitol closes at ${M.time(j.cap)}.`)}</p></div>
+    <div class="wy-do">${nudge}${K.help(j)}<button type="button" class="p-line" ${does('leaf', 'bill', j.bill)}>Open the bill${line('next', 24)}</button></div>${rest.length ? `<h2 class="p-h">Also behind</h2>${rows(rest.map(x => ({ t: short(x.cap), b: M.bill(x.bill).name, n: x.bill, more: `${M.any(M.others(x))} ${K.isDoing(x)}`, press: ['leaf', 'behind', x.id] })))}` : ''}` };
+});
+
+// ---------- the list ----------
+// t: when; b: what; n: under it, in grey; hot: little time left, in the orange that means it; undo: a button of its own at the end
+const row = r => `<li${r.now ? ' class="wy-now"' : ''}><button type="button" class="wy-row" ${does(...r.press)}><span class="wy-t">${esc(r.t || '').replace(/ (AM|PM)$/, '\u00a0$1')}</span><span class="wy-b"><b>${esc(r.b)}</b>${r.hot ? ` <i class="wy-hot">${esc(r.hot)}</i>` : ''}<span>${esc([r.n, r.more].filter(Boolean).join(r.dot ? '. ' : ', ')).replace(/([HS]B) (\d)/g, '$1\u00a0$2')}</span></span></button>${r.undo ? `<button type="button" class="wy-undo" ${does(...r.undo)}>Undo<span class="sr">, ${esc(r.b)}</span></button>` : ''}</li>`;
+const rows = l => `<ul class="wy-list">${l.map(row).join('')}</ul>`;
+const group = (name, l) => l.length ? `<section><h2 class="wy-h">${name}</h2>${rows(l)}</section>` : '';
+const jobRow = j => { const t = M.due(j).t, more = (j.more || []).length, back = backSays(j.id); return { t: j.kind === 'check' ? 'Heard' : short(t), b: M.kind(j).title, hot: M.closing(j) ? M.left(j.cap) : '', n: `${M.bill(j.bill).name}, ${j.bill}${more ? `, and ${more} more` : ''}`, more: back ? `Put down, back ${/^\d/.test(back) ? `at ${back}` : back}` : K.isLate(j) || j.late ? 'Late' : '', dot: true, press: ['job', j.id] }; };
+const extraRow = x => ({ t: x.until != null ? short(x.until) : '', b: x.title, n: x.bill ? `${M.bill(x.bill).name}, ${x.bill}` : [x.say].flat()[0], press: ['wy-x', x.id] });
+APP.verbs['wy-x'] = id => { APP.close(true); APP.go('next-up'); APP.openJob = id; APP.draw(); };
+
+// What waits for somebody else: testimony of mine with an approver, work I handed on, a chair who was asked.
+const waiting = () => {
+  const jobs = M.waiting().flatMap(g => g.jobs).sort((a, b) => M.due(a).t - M.due(b).t), asked = M.unanswered(), sign = j => /^(approve|second)$/.test(j.kind);
+  const l = jobs.map(j => ({ t: short(j.kind === 'check' ? j.start : M.due(j).t), b: `${M.bill(j.bill).name}, ${j.bill}`, n: `With ${M.who(j)} ${sign(j) ? 'to approve' : { write: 'to write', fix: 'to fix', file: 'to file', late: 'to file' }[j.kind] || ''}`.trim(), more: sign(j) && M.filesNext(j) === M.me() ? `You file by ${M.when(j.cap)}` : '', dot: true, press: ['leaf', 'bill', j.bill] }))
+    .concat(asked.map(x => ({ t: short(x.stops), b: `${x.bill.name}, ${x.bill.number}`, n: x.done === 'refused' ? M.eachSays(x.bill) : `Asked ${M.list(M.chairsOf(x.bill).map(M.legislator).filter(Boolean).map(c => c.name)) || 'the chair'}, no answer yet`, press: ['answer', x.bill.number] })));
+  const n = jobs.length, a = asked.length; return { l, say: [n && jobs.every(sign) ? `${n} ${n === 1 ? 'waits' : 'wait'} for approval` : n ? `${n} with others` : '', a ? few(a, 'chair to answer', 'chairs to answer') : ''].filter(Boolean).join(', ') };
+};
+// An admin also sees what waits for the approver, as a line to that list.
+const approver = () => { const l = !M.admin() ? [] : M.state().jobs.filter(j => !j.done && j.kind === 'approve' && j.ids.length && !M.has(j)); if (!l.length) return null; const all = [...new Set(l.flatMap(j => j.ids))].map(M.nameOfId), sign = all.filter(p => M.personOf(p)?.can_approve), who = sign.length ? sign : all; return { b: `${few(l.length, 'testimony', 'testimonies')} to approve`, n: `With ${who.length > 2 ? 'the approvers' : M.list(who, 'or')}`, press: ['approvals'] }; };
+
+// ---------- what I did: this visit, and the tracker's own rows of the last seven days (home-6) ----------
+const TOOK = { file: ['Filed', 'unfile', 'It is not marked as filed any more. The Capitol still has it'], approve: ['Approved', 'unapprove', 'Your approval is taken back'], second: ['Second approval', '', ''], send: ['Sent for approval', 'withdraw', 'It is yours to finish again'] };
+function did() {
+  const log = M.logOf().filter(e => e.finish && e.who === M.me()), here = new Set(log.map(e => e.on)), out = log.map(e => ({ at: e.at, b: e.say.replace(/^([HS]B \d+)[:,]? /, (m, n) => `${n}: `), n: M.bill(e.bill)?.name || '', bill: e.bill, undo: M.canUndo(e) ? ['undo', e.n] : null }));
+  const from = M.now() - WEEK, me = ME(), name = b => `${b.nickname || M.bills().find(x => x.id === b.id)?.name || b.title}`;
+  Object.entries(S.drafts || {}).forEach(([id, l]) => { const b = M.bills().find(x => String(x.id) === String(id)); if (!b) return; (l || []).forEach(d => {
+    if (here.has(`d:${d.id}`)) return;
+    const add = (kind, at, by, can) => { const t = at && by === me ? M.toT(at) : null; if (t == null || t < from || t > M.now()) return; const [say, step] = TOOK[kind]; out.push({ at: t, b: `${b.number}: ${say.charAt(0).toLowerCase()}${say.slice(1)}`, n: name(b), bill: b.number, undo: can && step ? ['wy-undo', `${id}|${d.id}`, kind] : null, warn: kind === 'file' }); };
+    add('file', d.filed_at, d.filed_by, d.status === 'filed'); add('second', d.second_approved_at, d.second_approved_by, false);
+    add('approve', d.approved_at, d.approved_by, /^(approved|second_review)$/.test(d.status) && M.now() - M.toT(d.approved_at || 0) < 1 / 6); add('send', d.submitted_at, d.submitted_by, /^(review|second_review)$/.test(d.status));
+  }); });
+  (S.chairAsks || []).concat(M.DEMO ? S.demoNotes || [] : []).filter(r => r.answer === 'asked' && r.advocate_id === me && M.toT(r.created_at) >= from && M.toT(r.created_at) <= M.now()).forEach(r => { const b = M.bills().find(x => x.id === r.bill_id); if (b && !log.some(e => e.bill === b.number && /^(ask|vote)$/.test(e.kind))) out.push({ at: M.toT(r.created_at), b: `${b.number}: asked ${M.legislator(String(r.legislator_id))?.name || 'the chair'}`, n: b.name, bill: b.number, undo: ['wy-undo', `${r.id}|${r.legislator_id}`, 'ask'] }); });
+  return out.sort((a, b) => b.at - a.at);
+}
+APP.verbs['wy-undo'] = (ids, kind) => APP.change(async () => {
+  const [a, b] = ids.split('|'); if (kind === 'ask') { await DB.delLegNote(a, b); S.chairAsks = (S.chairAsks || []).filter(r => String(r.id) !== a); return { on: `ask:${a}`, say: 'The ask is taken back in the tracker' }; }
+  const [, step, say] = TOOK[kind], n = M.bills().find(x => String(x.id) === a)?.number; await DB.transition(a, b, step); return { bill: n, on: `d:${b}`, say: `${n}: ${say.charAt(0).toLowerCase()}${say.slice(1)}` };
+}, { stay: true });
+const record = () => M.notKnown().filter(x => x.mine && !M.has(x.job)).map(x => ({ b: 'Not known if it went in', n: `${M.nameOf?.(x.bill) || M.bill(x.bill).name}, ${x.bill}`, more: x.job.ids.length ? `With ${M.list(x.job.ids.map(M.nameOfId))}` : '', dot: true, press: ['leaf', 'bill', x.bill] }))
+  .concat(M.missedLately().filter(x => x.mine).map(x => ({ t: short(x.at), b: 'No testimony went in', n: `${M.bill(x.bill).name}, ${x.bill}`, press: ['leaf', 'bill', x.bill] })));
+
+const fold = (key, words, html) => { const on = K.open.has(key); return `<div class="wy-fold"><button type="button" class="wy-more" data-key="${key}" aria-expanded="${on}" ${does('unfold', key)}>${esc(words)}${line('down', 22, 3)}</button>${on ? html : ''}</div>`; };
+export const title = () => { const n = C.withYou().length, d = C.today().length; return !n ? 'Nothing is with you' : `${n} with you, ${d ? `${d} due today` : 'none due today'}`; };
+function list() {
+  const q = queue(), x = extras(), now = q.slice(0, 1).map(j => ({ ...jobRow(j), now: true })), rest = q.slice(1), today = rest.filter(j => M.isToday(j) || j.kind === 'check'), later = rest.filter(j => !today.includes(j)).sort((a, b) => M.due(a).t - M.due(b).t), soon = e => e.until != null && M.dayOf(e.until) <= 0;
+  const going = M.hearings().filter(h => M.dayOf(h.at) === 0 && M.goers(h).includes('You')).map(h => ({ t: M.time(h.at), b: 'You are going to a hearing', n: `${M.roomSay(h)}, ${h.bills.filter(M.mineToo).concat(h.bills).slice(0, 1).join('')}`, press: ['leaf', 'hearing', h.id] }));
+  const sort = APP.places.sort && APP.toSort ? [{ t: String(APP.toSort), b: `New ${APP.toSort === 1 ? 'bill' : 'bills'} to sort`, n: APP.sortFirst < Infinity ? `The first hearing is ${M.when(APP.sortFirst)}` : '', press: ['leaf', 'sort'] }] : APP.places.sort && APP.sortNews ? [{ b: APP.sortNews, press: ['leaf', 'sort'] }] : [];
+  const w = waiting(), a = approver(), d = did(), dayOf0 = d.filter(e => M.dayOf(e.at) === 0).length, days = d.length ? `<p class="wy-note">Undo changes the tracker. What the Capitol has, it keeps.</p>${rows(d.map(e => ({ t: M.dayOf(e.at) === 0 ? M.time(e.at) : M.date(e.at).split(' ').slice(0, 2).join(' '), b: e.b, n: e.n, press: ['leaf', 'bill', e.bill], undo: e.undo })))}` : '';
+  return `<div class="wy">${group('Now', now)}${group('Today', today.map(jobRow).concat(x.filter(soon).map(extraRow), going))}${group('Later', later.map(jobRow))}${group('Any time', x.filter(e => !soon(e)).map(extraRow).concat(sort))}${group('On record', record())}
+    <div class="wy-foot">${w.l.length || a ? fold('wy:wait', w.say || a.b, rows([a, ...w.l].filter(Boolean))) : ''}${d.length ? fold('wy:done', dayOf0 ? `${dayOf0} done today` : `${d.length} done in the last 7 days`, days) : ''}${APP.places.other ? `<div class="wy-fold"><button type="button" class="wy-more" ${does('leaf', 'other')}>Other possible action items${line('next', 22, 3)}</button></div>` : ''}</div></div>`;
+}
+U.panel('withyou', () => ({ title: title(), html: list() }));
+APP.page('next-up/all', { of: 'next-up', name: () => 'All with you', draw: () => `<h1 class="d">${esc(title())}</h1><div class="u-was leaf-body">${list()}</div>` });
+
+// J and K go through the rows here too; Enter is the button's own.
+document.addEventListener('keydown', ev => {
+  const by = { j: 1, ArrowDown: 1, k: -1, ArrowUp: -1 }[ev.key], root = APP.leafId === 'withyou' ? document.querySelector('#leaf') : !APP.leafOpen && APP.view === 'next-up/all' ? document.querySelector('#v-next-up-all') : null;
+  if (!by || !root || ev.defaultPrevented || ev.metaKey || ev.ctrlKey || ev.altKey || keysOff() || /^(INPUT|TEXTAREA|SELECT)$/.test(ev.target.tagName)) return;
+  const l = [...root.querySelectorAll('.wy-row')], i = l.indexOf(document.activeElement); if (i < 0 && /^Arrow/.test(ev.key)) return; ev.preventDefault(); l[i < 0 ? 0 : Math.max(0, Math.min(l.length - 1, i + by))]?.focus();
+});
