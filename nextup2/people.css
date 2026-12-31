@@ -13,8 +13,9 @@
 .people-why{list-style:none;padding:0;display:grid;gap:var(--s3)}
 .people-members{list-style:none;padding:0;margin:var(--s2) 0 0;display:grid}.people-members .p-go{min-height:36px;text-align:left}.people-members span{color:var(--quiet)}
 .people-role{display:block;font-size:var(--t2);line-height:1.4;color:var(--quiet);margin-bottom:var(--s3)}
+.people-photo.wait{position:absolute;visibility:hidden}
 .people-way{display:flex;align-items:center;gap:18px}.people-way button{min-height:44px;font-weight:650}
-.ln-head>div:has(>.people-photo){display:grid;grid-template-columns:auto minmax(0,1fr);column-gap:var(--s5);align-content:start}.ln-head>div>.people-photo{grid-row:1/span 4;width:104px;height:130px}.ln-head>div:has(>.people-photo)>:not(.people-photo){grid-column:2}
+.ln-head>div:has(>.people-photo:not(.wait)){display:grid;grid-template-columns:auto minmax(0,1fr);column-gap:var(--s5);align-content:start}.ln-head>div>.people-photo{grid-row:1/span 4;width:104px;height:130px}.ln-head>div:has(>.people-photo:not(.wait))>:not(.people-photo){grid-column:2}
 .ln-page:is([data-kind=legislator],[data-kind=committee]) .ln-facts{gap:var(--s2) var(--s5);align-items:center}
 .ln-page[data-kind=legislator] .ln-in{max-width:none}
 .people-two{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(0,1fr);gap:var(--s6) var(--s7)}.people-two>div{display:grid;gap:var(--s6);align-content:start}.people-two h2{font-size:var(--t4);line-height:1.15;font-weight:700}.people-two .u-rows{margin-top:var(--s3)}.people-two .talk-list{margin-top:var(--s3)}
@@ -58,7 +59,7 @@
 @media (max-width:999px){
   .people-find{position:relative;inset:auto;width:auto;margin-bottom:var(--s2)}.people-find input{height:48px}.people-find svg{top:14px}.li-main:has(>.people-find) .li-head h1.d{padding-right:0;min-height:0}
   .people-sug{position:static;margin-top:var(--s2)}.li-main:has(>.people-find) .li-t{margin-inline:calc(var(--edge)*-1)}
-  .ln-head>div:has(>.people-photo){column-gap:var(--s4)}.ln-head>div>.people-photo{width:84px;height:105px;grid-row:1}.ln-head>div:has(>.people-photo)>h1{grid-column:2;align-self:center}.ln-head>div:has(>.people-photo)>:not(h1,.people-photo){grid-column:1/-1}
+  .ln-head>div:has(>.people-photo:not(.wait)){column-gap:var(--s4)}.ln-head>div>.people-photo{width:84px;height:105px;grid-row:1}.ln-head>div:has(>.people-photo:not(.wait))>h1{grid-column:2;align-self:center}.ln-head>div:has(>.people-photo:not(.wait))>:not(h1,.people-photo){grid-column:1/-1}
   .people-members .p-go,.people-way button{min-height:44px}
   .people-two{grid-template-columns:minmax(0,1fr)}
   .people-team li{grid-template-columns:minmax(0,1fr) auto}.people-team li>:nth-child(3){grid-column:1/-1;grid-row:3}.people-team li>div,.people-team li>:nth-child(2){grid-column:1}.people-team li>:nth-child(4){grid-column:2;grid-row:1}.people-team .p-go{min-height:44px}

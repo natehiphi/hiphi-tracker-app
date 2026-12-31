@@ -58,7 +58,8 @@ export function letter(n, h) {
   const p = b.past.find(x => rows.includes(x.h?.id)), sent = l.find(j => j.done === 'Filed'); if (p || sent) { const by = p ? p.filer : M.who(sent); return { filed: true, say: `Testimony filed${by && by !== 'Someone' ? ` by ${by === M.me() ? 'you' : by}` : ''}${p ? `, ${day(p.t)}` : ''}` }; }
   let j = l.find(x => !x.done); if (!j && !over(h) && b.position == null) j = choosing(n);     // one choice for the bill, however many hearings
   if (!j || over(h) && j.kind !== 'check') return b.position === 'm' ? { say: 'We only monitor it' } : M.noTestimony(n, h) ? { say: 'No testimony this time' } : !over(h) && b.position != null ? { say: 'Nobody writes testimony yet', todo: true } : over(h) || b.position == null ? null : { say: '' };
-  const mine = M.has(j), who = M.holder(j), t = M.due(j).t, k = j.kind, due = M.dayOf(t) === M.dayOf(h.at) ? (M.dayOnly(t) ? 'the end of the day' : M.time(t)) : `${M.date(t).split(' ')[0]}${M.dayOnly(t) ? '' : ` ${M.time(t)}`}`, x = say => ({ say, todo: true, mine, job: mine ? j.id : '' });      // under another day's heading never "today"
+  const mine = M.has(j), who = M.holder(j), t = M.due(j).t, k = j.kind, short = !M.dayOnly(t) && t > M.now() && t - M.now() <= 2 ? `, ${M.left(t).replace(/ /g, '\u00a0')}` : '',
+    due = M.dayOf(t) === M.dayOf(h.at) ? (M.dayOnly(t) ? 'the end of the day' : `${M.time(t)}${short}`) : M.dayOf(t) === 0 ? (M.dayOnly(t) ? 'the end of today' : `${M.when(t)}${short}`) : `${M.date(t).split(' ')[0]}${M.dayOnly(t) ? '' : ` ${M.time(t)}`}`, x = say => ({ say, todo: true, mine, job: mine ? j.id : '' });      // what is due today says so under every day's heading: "Mon" was read as next Monday
   if (k === 'position') return x(`Waiting for ${mine ? 'you' : who || 'somebody'} to choose our position`);
   if (k === 'assign' || !who) return x('Nobody writes testimony yet');
   if (k === 'approve') return x(mine ? `You approve it by ${due}` : `With ${who} to approve`);

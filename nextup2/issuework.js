@@ -32,7 +32,7 @@ async function fresh(i, keys) {
   if (DEMO) return; const { data, error } = await S.supa.from('issues').select(keys.join(',')).eq('id', i.id).maybeSingle(); if (error) throw error; if (!data) stop('That issue is not there any more.'); Object.assign(i, data);
 }
 /** change(i, { goal }, 'The goal is saved') -> the entry for APP.change, or null when it says so already. A day that is only a stamp (…_at) goes along and is no reason to stop. */
-async function change(i, now, say) {
+export async function change(i, now, say) {
   const keys = Object.keys(now), told = keys.filter(k => !/_at$/.test(k)), seen = part(i, told); await fresh(i, keys);
   if (!alike(seen, part(i, told))) stop(`${i.name}: somebody changed this a moment ago. You see it as it is now, and nothing was saved.`);
   const was = part(i, keys), want = part(now, told); if (told.length && alike(part(i, told), want)) return null;

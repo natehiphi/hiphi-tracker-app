@@ -14,12 +14,12 @@ const led = p => M.working().filter(b => M.isLead(b, p)), page = b => `href="#bi
 const eachOf = j => [j, ...(j.more || [])], bill = j => `<a class="picture-name" ${page(j.bill)}><b>${esc(M.nameOf(j.bill))}</b>, <span class="nb">${esc(j.bill)}</span></a>`;
 /** when it is due, and what is late said in words */
 const clock = j => { const d = M.due(j); return M.dayOnly(d.t) ? up(M.day(d.t)) : M.dayOf(d.t) === 0 ? M.time(d.t) : M.when(d.t); };
-const state = j => !K.isLate(j) ? M.closing(j) ? `<b class="team-late">${esc(M.left(j.cap))}</b>` : '' : true ? `<b class="team-late">Late${j.late || j.cap - M.now() < 24 ? `, ${esc(j.cap - M.now() <= 1 ? M.left(j.cap) : `until ${M.dayOf(j.cap) ? M.when(j.cap) : M.time(j.cap)}`)}` : ''}</b>` : '';
-const take = j => !M.has(j) && M.canTake(j) ? `<button type="button" class="team-take" ${does('leaf', 'team-take', j.id)} aria-label="Take over ${esc(M.lowTitle(j))}, ${esc(j.bill)}">Take over</button>` : '';
+const state = j => K.isLate(j) ? `<b class="team-late">Late${j.late || j.cap - M.now() < 24 ? `, ${esc(j.cap - M.now() <= 1 ? M.left(j.cap) : `until ${M.dayOf(j.cap) ? M.when(j.cap) : M.time(j.cap)}`)}` : ''}</b>` : M.closing(j) ? `<b class="team-late">${esc(M.left(j.cap))}</b>` : '';
+const take = j => !M.has(j) && M.canTake(j) ? `<button type="button" class="team-take" ${does('leaf', 'team-take', j.id)} aria-label="Step in: ${esc(M.lowTitle(j))}, ${esc(j.bill)}">Step in</button>` : '';
 const open = j => `<button type="button" class="btn main small u-small picture-mine" ${does('job', j.id)}>Open it</button>`;
 // Doing it yourself, giving it to somebody, handing over the bill: the same choices as everywhere (places.js, help).
 U.panel('team-take', id => { const j = M.job(id); if (!j) return { title: 'This is done', html: '<p>Somebody has finished it since.</p>' }; if (M.has(j)) return { title: 'This is with you now', sub: `${M.nameOf(j.bill)}, ${j.bill}`, html: `<button type="button" class="btn main" ${does('job', id)}>Open it${line('next', 28)}</button>` };
-  return { title: 'Take over', sub: `${M.nameOf(j.bill)}, ${j.bill}`, html: `<p class="team-now">${esc(M.holder(j) || 'Nobody')} ${K.isDoing(j)} by ${esc(M.when(M.due(j).t))}.</p>${K.askToo(j)}${K.help(j) || '<p>Only whoever leads the bill or an approver can step in here.</p>'}` }; });
+  return { title: 'Step in', sub: `${M.nameOf(j.bill)}, ${j.bill}`, html: `<p class="team-now">${esc(M.holder(j) || 'Nobody')} ${K.isDoing(j)} by ${esc(M.when(M.due(j).t))}.</p>${K.askToo(j)}${K.help(j) || '<p>Only whoever leads the bill or an approver can step in here.</p>'}` }; });
 
 // ---------- the team's day ----------
 /** late, or due today, each once, whoever has it, in the one order of every list of jobs (FINDINGS 1): what the Capitol closes within two hours, what is late, then the clock */
