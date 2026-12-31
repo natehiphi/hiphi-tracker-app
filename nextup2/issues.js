@@ -20,7 +20,7 @@ const is = (r, k) => r.up.some(b => M.stands(b) === k), PEOPLE = () => M.people(
 const text = LIST.per(() => new Map()), textOf = r => { const m = text(); if (!m.has(r)) m.set(r, M.slug(`${r.name} ${r.i.description || ''} ${r.bills.map(b => `${b.name} ${b.number} ${b.number.replace(' ', '')}`).join(' ')}`)); return m.get(r); };
 const topicOf = k => (S.categories || []).find(c => c.key === k)?.name || '', inTopic = (r, k) => r.i.category === k || (S.issueCats || []).some(x => x.issue_id === r.i.id && x.category === k);
 const nextSay = r => { const x = r.first; if (!x) return r.bills.length ? (r.bills.some(b => b.stage === 'law') ? 'It is law' : 'All its bills stopped') : 'No bill this year'; return `${nb(esc(x.b.number))}: ${nextCol().cell(x.b).replace(/^([A-Z])(?=[a-z])/, c => c.toLowerCase())}`; };
-const stands = r => { const n = r.bills.length - r.up.length; return [r.up.length ? `${r.up.length} alive` : '', n ? `${n} ended` : ''].filter(Boolean).join(', ') || 'None'; };
+const stands = r => { const l = r.bills.filter(b => b.stage === 'law').length, n = r.bills.length - r.up.length - l; return [r.up.length ? `${r.up.length} alive` : '', l ? `${l} law` : '', n ? `${n} stopped` : ''].filter(Boolean).join(', ') || 'None'; };      // in the words of the issue's own page
 const owner = r => { const o = W.owner(r.i); return o ? o === M.me() ? 'You' : o : 'Nobody'; };
 
 const GROUPS = [{ key: 'risk', name: 'With a bill at risk', test: r => r.up.some(b => risk().has(b)) }, { key: 'set', name: 'Have a hearing', test: r => is(r, 'set') }, { key: 'need', name: 'A bill needs a hearing', test: r => is(r, 'needs') },

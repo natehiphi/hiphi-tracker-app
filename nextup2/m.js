@@ -380,7 +380,9 @@ export const talkers = ids => big1(list([...ids].sort((a, b) => (b === meId()) -
 
 // ---------- issues ----------
 /** yours: a bill you lead or follow, or one where work is truly yours (approving, a second approval) */
-export const yoursBill = b => isLead(b) || follows(b) || mineToo(b.number);
+// Whoever asked a chair waits for the answer: the bill stays theirs until there is one, or "21 of your bills need a hearing" would become 20 by asking.
+const waitsFor = b => b.ask?.byId === meId() && b.asked && !hearingsOf(b.number).length && b.stage !== 'stopped' && b.stage !== 'law';
+export const yoursBill = b => isLead(b) || follows(b) || mineToo(b.number) || waitsFor(b);
 /** the session of the year on screen has closed; between the new year's switch and its opening day it has not */
 export const ended = () => { if (!seasonOf().over) return false; const c = (db.sessionCal || []).find(x => +x.session_year === +S.year); return !c?.sine_die || time.dayT(c.sine_die) < now(); };
 /** between two sessions: the day the next one opens, when the calendar has it (R-450) */

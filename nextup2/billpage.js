@@ -1,6 +1,7 @@
 // A bill's page (R-451): its name, one sentence that says where it stands, what can be changed about it, the job when there is one, its way through the session, and five lines that already say their answer:
 // Testimony (billtestimony.js), Talking points, Messages (billmessages.js), Who decides next (decides.js), History and facts (facts.js). The buttons under the name are in billmenu.js, the six stops in path.js.
 import * as M from './m.js';
+import * as A from './act.js';
 import * as AWAY from './awayui.js';
 import * as F from './fetched.js';
 import * as L from './links.js';
@@ -21,6 +22,7 @@ const { esc, does, line, nb } = K, cm = c => M.committee(c), dated = t => esc(t)
 
 // ---------- the sentence ----------
 const sits = codes => { const l = codes.map(c => cm(c)); return `${esc(l[0]?.chamber || '')} ${l.map((c, i) => `<button type="button" class="billpage-link1" ${does('page', 'committee', codes[i])}>${esc(c.name)}</button>`).join(' with ')}`.trim(); };
+const goes = (h, plain) => { const l = M.goers(h), say = M.goSay(h) || M.nobodyYet(); return `${say ? ` ${esc(say)}.` : ''}${plain || M.goUnread() || l.includes('You') ? '' : ` <button type="button" class="billpage-link1" data-key="going" ${does('billpage-going', h.id)}>I’m going</button>`}`; };
 const dot = s => /[.!?]$/.test(s) ? s : `${s}.`;
 /** where it stands, in one or two sentences. plain: without the committees as links, for the panel beside a list */
 export function sayOf(n, plain) {
@@ -28,7 +30,8 @@ export function sayOf(n, plain) {
   if (b.unknown) return 'The practice copy does not hold where it stands.'; if (b.stage === 'law') return 'It is law.';
   if (b.stage === 'stopped') return `${b.year < M.state().year ? `It stopped in ${b.year}.` : 'It stopped this year.'}${b.why ? ` ${dated(dot(b.why))}` : ''}`;
   const w = M.moveOf(n), asking = w.job && M.asking(w.job), mon = b.position === 'm' ? ` ${esc(K.ONLY)}` : '';
-  if (h) return `${of(h.by)} ${h.decision ? 'decides on' : 'hears'} it <b>${nb(esc(M.dayOf(h.at) < 2 ? M.day(h.at) : `on ${M.date(h.at)}`))} at ${nb(M.time(h.at))}</b>, ${nb(esc(M.roomSay(h)))}.${a.moved ? ` ${dated(dot(a.moved))}` : ''}${F.putOff(n, h) ? ` ${F.PUT_OFF}.` : ''}${mon}`;
+  // The day opens the hearing, and who goes stands behind it, with the way to say "I'm going".
+  if (h) return `${of(h.by)} ${h.decision ? 'decides on' : 'hears'} it ${(t => plain ? `<b>${t}</b>` : `<button type="button" class="billpage-link1 billpage-when" ${does('page', 'hearing', h.id)}><b>${t}</b></button>`)(`${nb(esc(M.dayOf(h.at) < 2 ? M.day(h.at) : `on ${M.date(h.at)}`))} at ${nb(M.time(h.at))}`)}, ${nb(esc(M.roomSay(h)))}.${mon ? '' : goes(h, plain)}${a.moved ? ` ${dated(dot(a.moved))}` : ''}${F.putOff(n, h) ? ` ${F.PUT_OFF}.` : ''}${mon}`;
   if (still) return `${b.stage === 'final' ? 'It passed the House and the Senate, which have to agree on one version. ' : b.stage === 'floor' ? `It waits for the vote of the full ${b.chamber}. ` : ''}${dated(dot(still))}${mon}`;
   const need = asking || !b.position && b.position !== 0 ? '' : K.needs(n), then = need ? ` ${dated(dot(need))}` : '';
   if (b.stage === 'governor') return `It is on the Governor’s desk.${mon}`; if (b.stage === 'final') return `It passed both chambers. The House and the Senate are agreeing on one version.${then}${mon}`;
@@ -104,7 +107,9 @@ export function beside(n) {
 K.billBeside = beside;
 
 const toLine = (n, k) => { if (APP.at.line !== k || APP.at.a !== n) APP.phone.matches || APP.at.a !== n ? APP.to(L.write({ v: 'bill', a: n, line: k })) : APP.set({ line: k }); };
+APP.saves('billpage-going');
 Object.assign(APP.verbs, {
+  'billpage-going': async id => { if (await APP.change(() => A.going(M.hearing(id), true), { stay: true })) document.querySelector('#v-bill .billpage-when')?.focus({ preventScroll: true }); },
   'billpage-step': step,
   'billpage-more': k => { K.open.has(k) ? K.open.delete(k) : K.open.add(k); APP.leafOpen ? APP.redraw() : APP.draw(); },
   // Word for a teammate, from anywhere (places.js tellteam, tellno): the line Messages, with the cursor in the box. A talk with a legislator: the line Who decides next, with the note that is for them.

@@ -40,9 +40,9 @@ function ask(q) {
   return r.filter(x => full(x, q)).concat(r.filter(x => !full(x, q)));                     // a committee named in full comes first
 }
 // Before a word is typed: where the five pages of People are, what was opened last, what can be done, and Help. The same on a laptop, under the box, and on a phone, as the page Find.
-const PEOPLE = [['legislators', 'Legislators'], ['committees', 'Committees'], ['team', 'Team'], ['coalitions', 'Coalitions'], ['supporters', 'Supporters']];
+const PEOPLE = [['legislators', 'Legislators'], ['committees', 'Committees'], ['team', 'Team'], ['coalitions', 'Coalitions'], ['supporters', 'Supporters']], people = () => PEOPLE.filter(([v]) => v !== 'supporters' || APP.views.supporters?.top);
 const start = () => { const here = (id, title, press) => ({ type: 'act', id, title, press });
-  return [['People', PEOPLE.map(([k, w]) => here(k, w, ['go', k]))], ['Opened lately', APP.lately().slice(0, 3).map(x => here(x.hash, x.name, ['to', x.hash]))], ['Do', DO()],
+  return [['People', people().map(([k, w]) => here(k, w, ['go', k]))], ['Opened lately', APP.lately().slice(0, 3).map(x => here(x.hash, x.name, ['to', x.hash]))], ['Do', DO()],
     ['Help', [here('how', 'How do I…', ['go', 'me/help']), here('words', 'Capitol words and dates', ['leaf', 'help', 'words'])]]].filter(x => x[1].length); };
 const TRY = 'Type a bill, a name, a word like lunch or housing, a question like “food bills that need a hearing”, or what you want to do';
 
@@ -111,17 +111,19 @@ APP.verbs['find-older'] = async () => { const y = older = { asked: box.value.tri
 APP.verbs['find-tab'] = k => { tab = k; draw(); if (!small()) quietly(); };
 function mark() { $$('[role=option]', list).forEach((e, i) => { const on = i === at; e.setAttribute('aria-selected', on); if (on) e.scrollIntoView({ block: 'nearest' }); }); at >= 0 ? box.setAttribute('aria-activedescendant', 's-' + at) : box.removeAttribute('aria-activedescendant'); }
 // The bills that are not on our list: asked a moment after the last key, and dropped if the words have changed by then.
+const joined = q => q.replace(/^([hs]c?[br])\s+(?=\d+$)/i, '$1');      // "HB 5" is one number: asked for in two parts, HB 5 itself was not among the first forty
 function fetchOutside() {
   const q = box.value.trim(); clearTimeout(wait);
-  const words = q.split(/\s+/).filter(w => !E.SMALL.test(w.toLowerCase())).join(' ');
+  const words = joined(q).split(/\s+/).filter(w => !E.SMALL.test(w.toLowerCase())).join(' ');
   if (words.length < 3 || /^(lead|follow|give|mute)\s/i.test(q) || E.question(q)) { outside = { asked: '', rows: null }; return; }
   const y = outside = { asked: q, rows: null };
   wait = setTimeout(async () => { let l = []; try { l = await (DEMO ? F.searchPractice(words) : F.searchLive(words)); } catch (e) { y.failed = true; console.warn('search', e?.message || e); } if (outside !== y || box.value.trim() !== q) return; y.rows = l || []; if (opened) draw(true); }, 200);
 }
 // Supporters are read once, when an admin looks for a name; the database gives them to nobody else.
 function fetchPeople() { const q = box.value.trim(); if (!M.admin() || S.peopleLoaded || S.peopleLoading || !/[a-z]{3}|@/i.test(q) || /^[hs]c?[br]\s*\d/i.test(q)) return; DB.loadPeople().then(() => { if (opened) draw(true); }, e => console.warn('supporters', e?.message || e)); }
-// On a phone the words stand in the address, for Back. Never what may be somebody's name, email or phone number: that is kept in this page's memory only, for the step it was typed in.
-let held = { n: -1, q: '' }; const step = () => history.state?.n ?? -1, secret = q => q.includes('@') || /\d{5}|\d{3}\D\d{4}/.test(q) || M.admin() && (S.peopleLoading || supporters(q).length > 0);
+// On a phone the words stand in the address, for Back. Never what may be somebody's name, email, phone number or street address: that is kept in this page's memory only, for the step it was typed in.
+const STREET = /\d{2,}[\d-]*[a-z]?\s+.*\b(?:street|avenue|ave|highway|hwy|road|rd|drive|dr|blvd|boulevard|way|place|pl|lane|ln|loop|parkway|pkwy|circle|court)\b/i;      // "who serves 1130 N Nimitz Hwy"
+let held = { n: -1, q: '' }; const step = () => history.state?.n ?? -1, secret = q => q.includes('@') || E.isAddress(q) || E.halfAddress(q) && /\s/.test(q) || STREET.test(q) || /\d{5}|\d{3}\D\d{4}/.test(q) || M.admin() && (S.peopleLoading || supporters(q).length > 0);
 const remember = () => { const q = box.value.trim(), s = !!q && secret(q); held = { n: step(), q: s ? q : '' }; APP.set({ q: s || !q ? {} : { q } }); };
 function show(on) {
   wrap.classList.toggle('open', on && !!(box.value || !small()));

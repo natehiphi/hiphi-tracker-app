@@ -15,13 +15,16 @@ import { APP } from './app.js';
 import { PAGE as P } from './page.js';
 import { LIST } from './list.js';
 import * as L from './lines.js';
+import * as E from './everyday.js';
 const { esc, does, line, nb } = K, $ = (s, r) => (r || document).querySelector(s), up = s => s ? s[0].toUpperCase() + s.slice(1) : '';
 const few = (n, one, many) => `${n} ${n === 1 ? one : many || one + 's'}`, towns = t => { const a = String(t || '').split(', '); return a.length > 3 ? `${a.slice(0, 2).join(', ')} and more` : t; };   // a district can name a dozen places
 const alive = b => b.stage !== 'stopped' && b.stage !== 'law', ours = b => alive(b) && b.position !== 'm', isYours = b => M.isLead(b) || M.follows(b), chairs = l => l.chairsAll.map(c => M.committee(c).name);
 // In January nobody may be on a committee yet: said once on a screen, quietly.
 const unposted = () => !M.legs().some(l => l.on.length), NOTYET = 'Committees are not posted yet.';
 const raw = LIST.per(() => new Map(S.legislators.map(l => [String(l.id), l]))), PARTY = { D: 'Democrat', R: 'Republican' }, party = id => PARTY[raw().get(id)?.party] || raw().get(id)?.party || '';
-const photo = (l, cls = '') => K.web(l.photo) ? `<img class="people-photo ${cls}" src="${esc(l.photo)}" alt="" loading="lazy" decoding="async">` : '';
+// It takes its place only once it is there: the Capitol's server can take long, or never answer, and an empty grey box says nothing.
+const came = new Set(), photo = (l, cls = '') => K.web(l.photo) ? `<img class="people-photo ${cls}${came.has(l.photo) ? '' : ' wait'}" src="${esc(l.photo)}" alt="" decoding="async">` : '';
+document.addEventListener('load', ev => { const c = ev.target.classList; if (c?.contains('people-photo')) { came.add(ev.target.getAttribute('src')); c.remove('wait'); } }, true);
 document.addEventListener('error', ev => { if (ev.target.classList?.contains('people-photo')) ev.target.remove(); }, true);      // the Capitol's picture did not come: the name is enough
 const digits = p => String(p).replace(/[^\d+]/g, ''), roomNo = r => String(r).replace(/^(conference )?room\s*/i, ''), isle = l => l.island === 'Maui' && /Molokaʻi/.test(l.town) ? 'Maui County' : l.island;
 const talkBtn = (id, n, cls = 'small second') => `<button type="button" class="btn ${cls}" ${does('talkto', id, n)}>Write down a talk</button>`;
@@ -43,7 +46,7 @@ const last = LIST.per(() => T.lastTalks()), said = l => T.lastSays(last(), l.id)
 // ---------- the box above a list: a name, a town, a committee, or the address somebody lives at ----------
 // What is typed narrows the list and is part of its address, as every filter is. A street address never is: it is looked up, shown and forgotten.
 let rest = 0, home = null, asked = 0;      // home: what the address box says now: { note } or { list } or { two, say }
-const isHome = v => /^\d[\d-]*[a-z]?\s+\p{L}{2,}/iu.test(v), half = v => /^\d{3,}[\d-]*\s*\p{L}?$/u.test(v);      // "1250 P": an address that is still being typed
+const isHome = E.isAddress, half = E.halfAddress;      // half: one that is still being typed, "1250 P", "1130 N N"
 const homeHtml = () => !home ? '' : home.note ? `<p>${esc(home.note)}</p>` : home.list ? `<ul>${home.list.map((a, i) => `<li><button type="button" ${does('people-home', i)}>${esc(a.label)}</button></li>`).join('')}</ul>` : `<p>${esc(home.say)}</p><ul>${home.two.map(l => `<li><button type="button" ${does('to', `#legislator/${l.id}`)}><b>${esc(l.name)}</b> ${esc([role(l), `${l.chamber} district ${l.district}`].filter(Boolean).join(', '))}</button></li>`).join('')}</ul>`;
 const showHome = x => { home = x; const b = $('.view:not([hidden]) .people-sug'); if (b) { b.innerHTML = homeHtml(); b.hidden = !x; if (x?.two || x?.note) APP.say(b.textContent); } };
 function look(v) {
@@ -114,7 +117,7 @@ const coms = LIST.per(() => { const hs = M.hearings().filter(h => h.bills.some(n
   return M.committees().filter(c => c.members.length).map(c => { const l = here.filter(b => b.at.includes(c.code)), n = l.filter(ours), mine = l.filter(isYours), any = hs.filter(h => h.by.includes(c.code)), my = any.find(h => h.bills.some(x => M.bill(x) && isYours(M.bill(x)))); return { c, code: c.code, n: n.length, y: mine.length, k: n.filter(isYours).length, h: mine.length ? my : any[0], any: any[0] }; }).sort((a, b) => b.k - a.k || b.y - a.y || b.n - a.n || a.c.full.localeCompare(b.c.full)); });
 const count = x => [x.n ? `${x.n} of our bills` : '', x.k ? `${x.k} yours` : x.y ? `${x.y} you monitor` : ''].filter(Boolean).join(', ') || 'None', chairOf = x => M.legislator(x.c.chairId);
 LIST.define('committees', {
-  noun: ['committee', 'committees'], key: x => x.code, called: x => x.c.full, rows: () => coms(), whose: { me: x => x.y > 0 }, order: 'bills',
+  noun: ['committee', 'committees'], key: x => x.code, called: x => x.c.full, rows: () => coms(), whose: { me: x => x.k > 0 }, order: 'bills',
   title: (q, n) => `${q.who === 'me' || Object.keys(q).some(k => !/^(who|sort|group|cols|open)$/.test(k)) ? '' : 'All '}${n || 'No'} ${q.chamber ? `${q.chamber} ` : ''}${n === 1 ? 'committee' : 'committees'}${q.who === 'me' ? ` ${n === 1 ? 'has' : 'have'} a bill of yours` : q.hears ? ` ${n === 1 ? 'hears' : 'hear'} our bills this week` : q.bills ? ` ${n === 1 ? 'has' : 'have'} a bill of ours` : ''}`,
   cols: [
     { key: 'name', name: 'Committee', phone: 1, sort: x => x.c.full, cell: x => `<b>${esc(x.c.full)}</b>` },
@@ -123,7 +126,7 @@ LIST.define('committees', {
     { key: 'chair', name: 'Chair', width: 'clamp(130px,18.5vw,264px)', phone: 2, sort: x => chairOf(x)?.sort, cell: (x, phone) => { const l = chairOf(x); return esc(l ? l.name : phone ? '' : 'Not listed yet'); } },
     { key: 'members', name: 'Members', width: 110, extra: true, sort: x => x.c.members.length, cell: x => String(x.c.members.length) },
   ],
-  groupings: [['', 'Those with our bills first'], ['chamber', 'Chamber']], groups: q => q.group === 'chamber' ? ['Senate', 'House'].map(c => ({ key: c, name: c, test: x => x.c.chamber === c })) : q.who === 'me' || q.words || q.bills || q.hears ? [] : [{ key: 'y', name: 'With your bills', test: x => x.y > 0 }, { key: 'n', name: 'With other bills of ours', test: x => x.n > 0 }, { key: '', name: 'The others', test: () => true }],
+  groupings: [['', 'Those with our bills first'], ['chamber', 'Chamber']], groups: q => q.group === 'chamber' ? ['Senate', 'House'].map(c => ({ key: c, name: c, test: x => x.c.chamber === c })) : q.who === 'me' || q.words || q.bills || q.hears ? [] : [{ key: 'y', name: 'With your bills', test: x => x.k > 0 }, { key: 'n', name: 'With other bills of ours', test: x => x.n > 0 }, { key: '', name: 'The others', test: () => true }],
   chips: [{ say: 'Hear our bills this week', q: { hears: 'week' } }, { say: 'Have a bill of ours', q: { bills: '1' } }],
   filters: [{ key: 'words', name: 'Words', words: true, test: (x, v) => { const t = M.plain(`${x.c.full} ${x.c.name} ${x.code} ${x.c.chamber} ${x.c.members.map(id => M.legislator(id)?.name || '').join(' ')}`); return M.plain(v).split(/\s+/).every(w => t.includes(w)); } },
     { key: 'chamber', name: 'Chamber', options: () => [['Senate', 'Senate'], ['House', 'House']], test: (x, v) => x.c.chamber === v }, { key: 'hears', name: 'Hearing on our bills', options: () => [['week', 'Within seven days']], test: x => !!x.any && M.dayOf(x.any.at) < 7 }, { key: 'bills', name: 'Our bills', options: () => [['1', 'Has one']], test: x => x.n > 0 }],
