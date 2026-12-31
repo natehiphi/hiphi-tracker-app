@@ -52,7 +52,7 @@ function awayFor(l) {
 /** the first testimony on a bill waits for a second look, and everybody who could give it is away. Who may give it is not widened here either */
 export function secondSay(j, short) {
   const l = on() ? M.secondAway(j) : []; if (!l.length) return ''; const t = j.h?.testimony_deadline;
-  return `${awayFor(l)}${short ? '' : `; nobody can give the second look before then${M.can.oneApproval && t && time.toT(t) > time.now() ? `. One approval is enough in the last ${ONE_APPROVAL_HOURS === 6 ? 'six' : ONE_APPROVAL_HOURS} hours before the deadline` : ''}`}`;
+  return `${awayFor(l)}${short ? '' : `; nobody can give the second approval before then${M.can.oneApproval && t && time.toT(t) > time.now() ? `. One approval is enough in the last ${ONE_APPROVAL_HOURS === 6 ? 'six' : ONE_APPROVAL_HOURS} hours before the deadline` : ''}`}`;
 }
 /** testimony that is sent, and everybody it waits for is away: until when, and who can approve in the last six hours. short: for a line in a list */
 export const approveSay = (j, short) => on() && !j.done && j.kind === 'approve' && j.ids.length && j.ids.every(AW.isAway) ? nobody(j.d?.submitted_by, j.h, short) : '';
@@ -142,7 +142,7 @@ function meanwhile(p, to) {
   const out = [`What comes up meanwhile goes ${to ? `to ${say(to)} too` : `to somebody already on the bill${last ? `, or to ${say(last)} if there is no one` : ''}`}.`];
   const Say = id => say(id).replace(/^you/, 'You'), goes = signer ? `go to ${say(signer)}` : `wait for ${p === S.me.id ? 'you' : say(p)}`;
   if (signs(P) && !(to && signs(T))) out.push(!to ? `Approvals ${goes}.` : T.is_reviewer ? `${Say(to)} can approve only when a deadline is close, so until then approvals ${goes}.` : `${Say(to)} cannot approve testimony, so approvals ${goes}.`);
-  else if (P.is_reviewer && !signs(P) && to && !T.is_reviewer) out.push(`${Say(to)} cannot give a second look, so those stay with whoever else can.`);
+  else if (P.is_reviewer && !signs(P) && to && !T.is_reviewer) out.push(`${Say(to)} cannot give a second approval, so those stay with whoever else can.`);
   if (boss(p)) out.push(`Only somebody who approves can take over the bills ${say(p)} leads alone.`);
   // The tracker's messages do not know who is away (sql/07_away.md, 4). Said before the press, or the one chosen waits for a message that goes to somebody else.
   if (!DEMO) out.push(`Emails and Slack messages still go to ${say(p)}.`);
@@ -194,7 +194,7 @@ APP.verbs['away-set'] = p => { if (form?.p !== p) return;
 APP.verbs['away-back'] = p => APP.change(async () => { const back = await AW.end(p).catch(first(p)); if (form?.p === p) form = null; return back && { on: `away:${p}`, say: p === S.me.id ? 'You are back' : `${name(p)} is back`, back: taken(p, back) }; }, { stay: true });
 
 // ---------- on Next Up: said once to whoever got work, and to whoever is back ----------
-const DID = { write: b => `sent ${b} for approval`, fix: b => `fixed ${b} and sent it for approval`, approve: b => `approved ${b}`, second: b => `gave ${b} its second look`, file: b => `filed ${b}`, late: b => `filed ${b}`, check: b => `said ${b} went in`, missed: b => `said ${b} did not go in`,
+const DID = { write: b => `sent ${b} for approval`, fix: b => `fixed ${b} and sent it for approval`, approve: b => `approved ${b}`, second: b => `gave ${b} its second approval`, file: b => `filed ${b}`, late: b => `filed ${b}`, check: b => `said ${b} went in`, missed: b => `said ${b} did not go in`,
   give: (b, x) => x.to === x.by ? `took on ${b}` : `gave ${b} to ${x.to === S.me.id ? 'you' : name(x.to)}`, position: (b, x) => x.side ? `chose “${x.side}” on ${b}` : `took our side off ${b}`, lead: (b, x) => `changed who leads ${b} to ${x.to.length ? M.list(x.to.map(id => id === S.me.id ? 'you' : name(id))) : 'nobody'}`, ask: b => `asked for a hearing on ${b}`, vote: b => `asked for a vote on ${b}`, change: b => `sent ${b} back to be fixed` };
 /** how the testimony of their bills ended while they were away, worst first: what did not go in, what nobody has said went in, what was filed and by whom */
 function ended(p, r) {
@@ -205,7 +205,7 @@ function ended(p, r) {
   const from = AW.startOf(r), till = AW.endOf(r), during = t => t > from && t < till;
   bills.forEach(b => {
     M.wentWithout(b.number).filter(x => during(x.at)).forEach(x => { const d = (S.drafts?.[b.raw.id] || []).find(d => d.status !== 'cancelled' && (d.hearing_id === x.row.id || d.committee === x.code));
-      const why = d?.status === 'review' ? 'waited for approval' : d?.status === 'second_review' ? 'waited for a second look' : d?.status === 'approved' ? 'approved and not filed' : d?.review_note ? 'sent back to be fixed' : 'not sent for approval';
+      const why = d?.status === 'review' ? 'waited for approval' : d?.status === 'second_review' ? 'waited for a second approval' : d?.status === 'approved' ? 'approved and not filed' : d?.review_note ? 'sent back to be fixed' : 'not sent for approval';
       (none.get(why) || none.set(why, new Set()).get(why)).add(b.number); });
     (S.drafts?.[b.raw.id] || []).forEach(d => {
       const h = draftHearing(d); if (!h || h.status === 'cancelled') return;
