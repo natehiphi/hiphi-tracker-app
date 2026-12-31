@@ -206,7 +206,7 @@ async function personNew(v) {
   const p = await DB.addPerson({ email, name: name || null, phone: phone || null }); if (!p?.id) stop('That did not come back. Look for them in the list before you add them again.');
   const isNew = !p.created_at || Math.abs(Date.now() - new Date(p.created_at)) < 6e5; return { ...entry(`person:${p.id}`, isNew ? `${nameOf(p)} is in Supporters` : `${nameOf(p)} was in Supporters already`, isNew ? () => DB.deletePerson(p.id) : null), id: p.id };
 }
-APP.under?.push({ id: 'supporters-add', name: 'Add somebody you met', may: () => !!S.me, say: () => 'A new supporter', words: 'supporter supporters contact person met new add somebody people names' });
+APP.under?.push({ id: 'supporters-add', at: 'add-supporter', on: () => !!S.me, name: 'Add somebody you met', may: () => !!S.me, say: () => 'A new supporter', words: 'supporter supporters contact person met new add somebody people names' });
 
 // ---------- a follow-up and a tag, for one or for several ----------
 let several = [];      // who was picked when the panel was opened
