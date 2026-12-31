@@ -122,7 +122,7 @@ const title = (q, n) => { const all = (have() || []).length, k = nextOf().size; 
 LIST.define(ID, {
   page: ID, noun: ['supporter', 'supporters'], rows: rowsNow, key: p => String(p.id), called: nameOf, title, filters,
   cols: [
-    { key: 'name', name: 'Name', width: 'minmax(130px,1fr)', phone: 1, cell: p => esc(nameOf(p)), sort: p => p.name || p.email || '' },
+    { key: 'name', name: 'Name', width: 'minmax(130px,1fr)', phone: 1, cell: p => `<b>${esc(nameOf(p))}</b>`, sort: p => p.name || p.email || '' },
     { key: 'follow', name: 'To follow up', width: 'minmax(150px,1.5fr)', phone: 2, cell: followCell, sort: p => nextOf().has(p.id) ? dueT(nextOf().get(p.id)) ?? 1e8 : null },
     { key: 'lives', name: 'Lives in', width: 'minmax(218px,1fr)', phone: 2, cell: (p, small) => small && nextOf().has(p.id) ? '' : esc(lives(p)), sort: p => p.island ? [p.island, p.house_district || 0] : null },
     { key: 'tags', name: 'Tags', width: 'minmax(90px,1fr)', cell: p => esc((p.tags || []).join(', ')), sort: p => (p.tags || []).join(', ') },

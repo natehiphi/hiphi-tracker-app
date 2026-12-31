@@ -65,5 +65,8 @@ U.panel('setup-yes', id => {
 });
 APP.verbs['setup-yesgo'] = async id => { if (await APP.change(() => decide(id, true, '', seen.get(id)), { stay: true })) APP.back(); };
 APP.saves('setup-yesgo');
+// What waits is not among the things the app reads at the start. An admin's first page asks for it, and again after five minutes: the minute's own look does not bring it.
+let askedAt = 0, asking = false; const sign = () => JSON.stringify(list().map(c => [c.id, c.fields]));
+const lookFor = () => { if (DEMO || asking || Date.now() - askedAt < 3e5) return; asking = true; const was = sign(); DB.publicChanges().catch(e => console.warn('changes that wait:', e?.message || e)).then(() => { asking = false; askedAt = Date.now(); if (sign() !== was) M.refresh('fetched'); }); };
 // On an admin's first page: one line, however many wait. Positions have a line of their own under the name.
-APP.extra.push(() => { const l = M.admin() ? list() : []; if (!l.length) return []; const c = l[0]; return [l.length === 1 ? { id: `yes:${c.id}`, title: `${what(c)} of ${of(c)}: yes or no?`, say: `${by(c)} changed ${keys(c).length === 1 && !/s$/.test(what(c)) ? 'it' : 'them'}`, until: null, label: 'Look at it', press: ['leaf', 'setup-yes', c.id] } : { id: 'yes', title: `${l.length} changes wait for your yes`, say: M.list([...new Set(l.map(by))]), until: null, label: 'See them', press: ['to', '#setup/yes'] }]; });
+APP.extra.push(() => { if (M.admin()) lookFor(); const l = M.admin() ? list() : []; if (!l.length) return []; const c = l[0]; return [l.length === 1 ? { id: `yes:${c.id}`, title: `${what(c)} of ${of(c)}: yes or no?`, say: `${by(c)} changed ${keys(c).length === 1 && !/s$/.test(what(c)) ? 'it' : 'them'}`, until: null, label: 'Look at it', press: ['leaf', 'setup-yes', c.id] } : { id: 'yes', title: `${l.length} changes wait for your yes`, say: M.list([...new Set(l.map(by))]), until: null, label: 'See them', press: ['to', '#setup/yes'] }]; });

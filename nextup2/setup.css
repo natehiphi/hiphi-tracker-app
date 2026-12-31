@@ -20,14 +20,13 @@
 .s2-two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--s5);margin-top:var(--s4)}.s2-two h3{font-size:var(--t2);color:var(--quiet);margin:0 0 var(--s2)}.s2-two :is(p,li){line-height:1.4;overflow-wrap:break-word}.s2-two ul{padding-left:1.1em;display:grid;gap:var(--s2)}
 @media (max-width:999px){
   .s2-rows button:not(.btn){grid-template-columns:minmax(0,1fr) 24px}.s2-moves li{grid-template-columns:minmax(0,1fr)}.s2-two{grid-template-columns:minmax(0,1fr)}
-  .s2-choose{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin-inline:calc(var(--edge) * -1);padding-inline:var(--edge)}.s2-choose::-webkit-scrollbar{display:none}.s2-choose .u-chip{white-space:nowrap}
+  .s2-choose{gap:6px}.s2-choose .u-chip{padding:8px 11px 8px 9px}
 }
 .s2-first{margin-top:0}.s2-first~.s2-choose{margin-top:var(--s5)}.s2-under{color:var(--quiet);margin-top:var(--s3)}
 .s2-all{display:grid;grid-template-columns:auto minmax(0,1fr);gap:var(--s4);align-items:center}.s2-give li{align-items:start;padding:12px 0}.s2-give li>div{display:grid;gap:4px}
 .s2-which summary{cursor:pointer;min-height:32px;line-height:32px;color:var(--quiet);width:max-content;border-radius:var(--s1)}.s2-which ul{padding-left:1.1em;display:grid;gap:4px;line-height:1.35;margin-bottom:var(--s2)}
 .s2-find{width:100%;min-height:52px;border:0;border-radius:var(--r3);background:var(--field);padding:0 var(--s4);margin-top:var(--s4);font:inherit}.s2-find+.s2-rows{margin-top:var(--s3)}.s2-rows li[hidden]{display:none}
 .s2-with li{grid-template-columns:minmax(0,1fr) auto}.s2-with .link{text-align:left}.s2-add{margin-top:var(--s4)}
-.leaf-body .s2-choose{margin-inline:0;padding-inline:0;flex-wrap:wrap;overflow:visible}
 /* On a phone the line that says "saved" lies over the foot of a panel: while it is there the panel goes on below it, so that its last button can still be brought into sight. */
 @media (max-width:999px){body:has(#undo:not([hidden])) #leaf .leaf-body:has(.s2-acts,.s2-go){padding-bottom:104px}}
 @media (max-width:999px){.s2-which summary{min-height:44px;line-height:44px}}
