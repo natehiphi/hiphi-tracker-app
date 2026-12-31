@@ -34,7 +34,7 @@ export function pathOf(b) {
   const reso = /^[HS]C?R/.test(b.num), single = /^[HS]R /.test(b.num), own = b.own, other = own === 'House' ? 'Senate' : 'House', stopped = b.stage === 'stopped';
   const gate = id => { const g = !reso && !stopped && M.allGates().find(x => x.id === id); return g ? g.t : null; };
   const stops = [{ key: 'c1', name: `${own} committees`, chamber: own, by: gate('first_decking') }, { key: 'v1', name: `${own} vote`, chamber: own, by: gate('first_crossover') },
-    ...(single ? [] : [{ key: 'c2', name: `${other} committees`, chamber: other, by: gate('second_decking') }, { key: 'v2', name: `${other} vote`, chamber: other, by: gate('second_crossover') }, { key: 'talks', name: 'Final talks', by: gate('final_decking') }]),
+    ...(single ? [] : [{ key: 'c2', name: `${other} committees`, chamber: other, by: gate('second_decking') }, { key: 'v2', name: `${other} vote`, chamber: other, by: gate('second_crossover') }, { key: 'talks', name: 'Conference', by: gate('final_decking') }]),
     ...(reso ? [] : [{ key: 'gov', name: b.stage === 'law' ? 'Law' : 'Governor', by: null }])];
   const at = here(b, b.chamber === own), i = stops.findIndex(s => s.key === at);
   stops.forEach((s, k) => { s.state = !at || k < i ? 'done' : k === i ? (stopped ? 'stopped' : 'now') : stopped ? 'after' : 'ahead'; });

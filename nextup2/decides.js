@@ -17,10 +17,11 @@ const waitsFor = b => b.stage === 'governor' ? 'The Governor decides' : b.stage 
 
 /** what a chair was asked about a hearing, and answered. The votes are another question: a chair who promised a hearing was never "not asked yet" */
 const HEARS = { asked: 'Asked for', will_schedule: 'Promised', said_no: 'Said no to' }, heard = (b, id) => { const x = b.ask?.each?.[String(id)]; return x && HEARS[x.word] ? { ...x, say: `${HEARS[x.word]} ${b.heard ? 'a vote' : 'a hearing'}` } : null; };
+const since = t => M.dayOf(t) >= -1 ? M.day(t) : `on ${M.date(t)}`, open = b => b.ask?.asked && !b.promised && !b.refused && !M.chairsOf(b).some(id => M.told(M.wordOf(b, id)));
 const nobody = (b, d) => d.members.some(m => heard(b, m.id)) ? 'how they vote is not known yet' : 'nobody has asked them yet';
 
 /** the line in a few words */
-export function say(n) { const b = M.bill(n), d = M.deciders(n); if (!d) return waitsFor(b); const c = P.count(n); return c.none ? `${d.of} members, ${nobody(b, d)}` : `${c.big} ${c.say}, ${c.rest}`.replace(', both committees together', ''); }
+export function say(n) { const b = M.bill(n), d = M.deciders(n); if (!d) return waitsFor(b); const c = P.count(n); return c.none ? open(b) ? `${b.ask.by === M.me() ? 'You' : b.ask.by || 'Somebody'} asked ${since(b.ask.at)}, no answer yet` : `${d.of} members, ${nobody(b, d)}` : `${c.big} ${c.say}, ${c.rest}`.replace(', both committees together', ''); }
 
 // ---------- the members ----------
 const stood = x => `${esc(x.who === M.me() ? 'You' : x.who || 'Somebody')}, ${nb(esc(M.dayOf(x.at) >= -1 ? M.day(x.at) : M.date(x.at).replace(/^\w+ /, '')))}`;

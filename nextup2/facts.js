@@ -15,8 +15,8 @@ const day = t => M.dayOf(t) >= -1 && M.dayOf(t) <= 1 ? M.day(t) : M.date(t);
 const link = (press, words) => `<button type="button" class="billpage-link1" ${does(...press)}>${esc(words)}</button>`;
 
 // ---------- versions ----------
-// The Capitol keeps each draft as a page of its own. Only the newest one's address has been opened and checked, so the others are listed with their day and are reached from the bill's page there.
-const OLDER = false, NAME = { H: 'House draft', S: 'Senate draft', F: 'Floor draft', C: 'Conference draft' }, DRAFT = /\b([HSFC])\.?D\.?\s?(\d{1,2})\b/g;
+// The Capitol keeps each draft as a page of its own, all named alike: SB3025_.HTM, SB3025_SD1_.HTM. So every version opens its own words.
+const OLDER = true, NAME = { H: 'House draft', S: 'Senate draft', F: 'Floor draft', C: 'Conference draft' }, DRAFT = /\b([HSFC])\.?D\.?\s?(\d{1,2})\b/g;
 const textOf = (b, v) => { const m = /^([A-Z]+)(\d+)$/.exec(String(b.raw.bill_number || '').toUpperCase().replace(/\s/g, '')); return m ? `https://www.capitol.hawaii.gov/sessions/session${b.year}/bills/${m[1]}${m[2]}_${v ? `${v}_` : ''}.HTM` : ''; };
 /** [{ v: 'HD1', name, at }], as they came: its own chamber's, the other's, the floor's, the last talks' */
 export function versions(b, hist) {
@@ -32,6 +32,8 @@ function drafts(b) {
 }
 
 // ---------- the facts ----------
+/** what the bill does, in one short line: the team's own words, else the first sentence of the Capitol's */
+export const whatOf = b => { const t = String(b.about || b.raw.description || '').replace(/\s+/g, ' ').trim(); if (!t || M.plain(t) === M.plain(b.name) || M.plain(t) === M.plain(b.raw.title || '')) return ''; const one = /^.{20,}?[.!?](?=\s|$)/.exec(t)?.[0] || t; return one.length > 190 ? `${one.slice(0, 180).replace(/[\s,;]+\S*$/, '')}…` : one; };
 const few = (key, l, max) => l.length > max + 1 && !K.open.has(key) ? l.slice(0, max) : l, more = (key, len, max) => len > max + 1 ? ` <button type="button" class="billpage-link1" aria-expanded="${K.open.has(key)}" ${does('billpage-more', key)}>${K.open.has(key) ? 'Show fewer' : `and ${len - max} more`}</button>` : '';
 const same = (a, b) => M.plain(a).replace(/[^a-z0-9]+/g, '') === M.plain(b).replace(/[^a-z0-9]+/g, '');
 const official = b => { const t = String(b.raw.title || '').trim().replace(/\.$/, ''); return !t ? '' : t === t.toUpperCase() ? `Relating to ${M.titled(b.raw)}`.replace(/^Relating to (?!.)/, '') : t; };
@@ -44,10 +46,10 @@ export function facts(n) {
   const b = M.bill(n), r = b.raw, u = F.readUrl(r), desc = String(r.description || '').trim(), sum = String(r.public_summary || '').trim(), twins = b.twins.map(t => t.bill && M.bill(t.bill) ? `${link(['page', 'bill', t.bill], t.bill)}, ${esc(M.bill(t.bill).name)}. ${esc(M.answer(t.bill).where)}` : esc(t.n)).filter(Boolean);
   const hand = r.stage_override && STAGE_LABEL[r.stage_override], must = /^(second|floor|final)$/.test(b.stage) && !b.unknown && b.gate && b.gate.t < Infinity ? `${esc(mustIs(b))} by ${nb(esc(M.date(b.gate.t)))}${b.gate.name ? ` (${esc(b.gate.name)})` : ''}` : '';
   return [
-    ['Where it stands', b.unknown ? 'The practice copy does not hold it. The real tracker shows it at once.' : `${esc(pathWords(b))}${hand ? `<br><small>Set by hand to “${esc(hand)}”. The Capitol’s record says “${esc(STAGE_LABEL[r.stage] || r.stage || 'nothing')}”.</small>` : ''}${M.admin() && APP.phone.matches ? `<br>${link(['leaf', 'billmenu-stage', n], 'Correct the stage')}` : ''}`],
+    ['Stage', b.unknown ? 'The practice copy does not hold it. The real tracker shows it at once.' : `${esc(pathWords(b))}${hand ? `<br><small>Set by hand to “${esc(hand)}”. The Capitol’s record says “${esc(STAGE_LABEL[r.stage] || r.stage || 'nothing')}”.</small>` : ''}${M.admin() && APP.phone.matches ? `<br>${link(['leaf', 'billmenu-stage', n], 'Correct the stage')}` : ''}`],
     [b.at.length > 1 ? 'Committees' : 'Committee', b.stage === 'second' && b.at.map(c => { const l = cm(c).chairId && M.legislator(cm(c).chairId); return `${link(['page', 'committee', c], `${cm(c).chamber || ''} ${cm(c).name}`.trim())}, ${l ? `chaired by ${link(['page', 'legislator', l.id], l.name)}` : 'its chair is not listed yet'}`; }).join('<br>')],
-    ['Deadline', must], ['What it does', sum && esc(sum)],
-    [sum ? 'In the Capitol’s words' : 'What it does', desc && !same(desc, sum) && !same(desc, r.title) && `${esc(desc)}${sum ? '' : ' <small>(the Capitol’s words)</small>'}`],
+    ['Deadline', must], ['What it does', sum && whatOf(b) !== sum && esc(sum)],
+    [sum ? 'In the Capitol’s words' : 'What it does', desc && whatOf(b) !== desc && !same(desc, sum) && !same(desc, r.title) && `${esc(desc)}${sum ? '' : ' <small>(the Capitol’s words)</small>'}`],
     ['Official title', official(b) && !same(official(b), b.name) && esc(official(b))], ['Introduced by', introduced(b)],
     [`The same bill in the ${b.own === 'House' ? 'Senate' : 'House'}`, twins.join('<br>')],
     ['Last action', r.last_action && `${esc(String(r.last_action).replace(/\s*&\s*/g, ' and '))}${r.last_action_date ? ` <small>${nb(esc(M.date(M.toT(`${String(r.last_action_date).slice(0, 10)}T12:00:00-10:00`))))}</small>` : ''}`],
@@ -58,12 +60,15 @@ export function facts(n) {
 const mustIs = b => b.stage === 'final' ? 'The House and the Senate must agree' : b.stage === 'floor' ? `Must pass the ${b.chamber}` : !b.at.length && /lateral/.test(b.gate?.id || '') ? 'Must reach its last committee' : b.heard ? 'Must pass this committee' : b.at.length > 1 ? 'Must pass these committees' : 'Must have a hearing and pass this committee';
 
 // ---------- everything that has happened ----------
+// The Capitol writes its committees as three letters. The first time one is named in a line it opens that committee, with its full name for whoever hears or points at it.
+const coded = t => { const seen = new Set(); return esc(t).replace(/\b[A-Z]{3}\b/g, c => { const x = !seen.has(c) && CODES().has(c) && cm(c); if (!x || !x.full) return c; seen.add(c); return `<button type="button" class="billpage-link1" title="${esc(x.full)}" ${does('page', 'committee', c)}>${c}<span class="sr">, ${esc(x.full)}</span></button>`; }); };
+const CODES = () => new Set(M.committees().map(c => c.code));
 const without = n => M.wentWithout(n).map(x => ({ at: x.at, who: '', text: `No testimony went in for this hearing (${cm(x.code).full})` }));
 function history(n, b) {
   const got = F.history(b), key = `hist:${n}`, l = got === null ? null : (got || []).concat(without(n)).sort((x, y) => y.at - x.at), all = K.open.has(key);
   if (l === null) return '<p class="u-note" role="status">Getting it</p>'; if (got === undefined) return '<p class="u-note">The history could not be read just now. It is tried again in half a minute.</p>';
   if (!l.length) return '<p class="u-note">Nothing is written down yet.</p>';
-  return `<dl class="p-hist">${(all || l.length < 11 ? l : l.slice(0, 8)).map(x => `<div><dt>${esc(big(M.dayOf(x.at) >= -1 ? M.when(x.at) : M.date(x.at)))}</dt><dd>${x.who ? `${esc(who(x.who))}: ` : ''}${esc(x.text)}</dd></div>`).join('')}</dl>${l.length < 11 ? '' : `<button type="button" class="billpage-more" aria-expanded="${all}" ${does('billpage-more', key)}>${all ? 'Show fewer' : `Show all ${l.length}`}${line('down', 24)}</button>`}`;
+  return `<dl class="p-hist">${(all || l.length < 11 ? l : l.slice(0, 8)).map(x => `<div><dt>${esc(big(M.dayOf(x.at) >= -1 ? M.when(x.at) : M.date(x.at)))}</dt><dd>${x.who ? `${esc(who(x.who))}: ${esc(x.text)}` : coded(x.text)}</dd></div>`).join('')}</dl>${l.length < 11 ? '' : `<button type="button" class="billpage-more" aria-expanded="${all}" ${does('billpage-more', key)}>${all ? 'Show fewer' : `Show all ${l.length}`}${line('down', 24)}</button>`}`;
 }
 export function say(n) {
   const b = M.bill(n), done = pathOf(b).filter(s => s.state === 'done' && s.chamber).pop(), r = done && road(n).filter(x => x.state === 'done' && x.chamber === done.chamber && x.at != null).pop();
@@ -80,10 +85,10 @@ function stop(n, b, s) {
   else if (s.state === 'stopped') l = ['Stopped here', s.how === 'deferred' && `Put on hold${on ? ` on ${on}` : ''}`, s.why];
   else if (s.state === 'now') { const h = s.h, a = M.answer(n); l = [still || (h ? `${K.heardDay(h)}, ${M.time(h.at)}, ${M.roomSay(h)}` : s.kind === 'floor' ? 'Waiting for the vote' : s.kind === 'talks' ? 'The two are agreeing on one version' : s.kind === 'governor' ? 'On the desk' : s.how === 'deferred' ? `Put on hold${on ? ` on ${on}` : ''}` : a.promised || (s.heard != null ? `Heard on ${M.date(s.heard)}, no vote yet` : M.lost(n) ? 'Hearing cancelled' : s.kind === 'unassigned' ? 'Not assigned yet' : 'No hearing yet')), h && F.putOff(n, h) && F.PUT_OFF, !still && mustSay(b)]; }
   else l = [s.kind === 'unassigned' ? 'Not assigned yet' : 'Still to come', s.by && `Has to be through by ${M.date(s.by)}`];
-  const p = s.past?.[0], name = s.kind === 'committee' ? s.codes.map(c => link(['page', 'committee', c], cm(c).full || cm(c).name)).join(' and ') : esc(s.kind === 'floor' ? `Vote of the full ${s.chamber}` : s.kind === 'talks' ? 'Final talks' : s.kind === 'governor' ? 'The Governor' : s.kind === 'end' ? 'Stopped' : `${s.chamber} committee`);
+  const p = s.past?.[0], name = s.kind === 'committee' ? s.codes.map(c => link(['page', 'committee', c], cm(c).full || cm(c).name)).join(' and ') : esc(s.kind === 'floor' ? `Vote of the full ${s.chamber}` : s.kind === 'talks' ? 'Conference' : s.kind === 'governor' ? 'The Governor' : s.kind === 'end' ? 'Stopped' : `${s.chamber} committee`);
   return `<li class="${s.state}"><b>${name}</b>${l.filter(Boolean).map(x => `<span>${esc(x)}</span>`).join('')}${p ? `<button type="button" class="p-quiet" ${does('leaf', 'past', K.letterKey(n, p))}>Our testimony, ${esc(p[5] || p[1])}</button>` : ''}</li>`;
 }
 U.panel('way', arg => {
-  const [n, key] = String(arg).split('|'), b = M.bill(n); if (!b) return null; const l = pathOf(b), one = key && l.find(s => s.key === key), part = s => { const x = stopsOf(n, s.key); return x.length ? `<ul class="facts-way">${x.map(y => stop(n, b, y)).join('')}</ul>` : `<p class="u-note">${s.state === 'skip' ? 'Nothing in the record says that talks were held.' : s.state === 'after' ? 'It never got here.' : 'Still to come.'}</p>`; };
+  const [n, key] = String(arg).split('|'), b = M.bill(n); if (!b) return null; const l = pathOf(b), one = key && l.find(s => s.key === key), part = s => { const x = stopsOf(n, s.key); return x.length ? `<ul class="facts-way">${x.map(y => stop(n, b, y)).join('')}</ul>` : `<p class="u-note">${s.state === 'skip' ? 'Nothing in the record says that a conference was held.' : s.state === 'after' ? 'It never got here.' : 'Still to come.'}</p>`; };
   return { title: one ? one.name : 'Its way through the session', sub: `${b.name}, ${n}`, html: one ? `${part(one)}<button type="button" class="p-quiet" ${does('leaf', 'way', n)}>See the whole way</button>` : `${M.farSay(b) ? `<p>${esc(M.farSay(b))}.</p>` : ''}${l.map(s => `<h3>${esc(s.name)}</h3>${part(s)}`).join('')}` };
 });

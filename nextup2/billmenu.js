@@ -42,7 +42,7 @@ function more(n) {
     live && { say: muted(b) ? 'Unmute' : 'Mute', now: muted(b) ? 'It is muted' : h ? `After the hearing ${M.day(h.at)}` : '', press: ['mute', n] },
     { say: 'Copy link', press: ['billmenu-link', n] },
     !small && { say: 'Correct the stage', now: b.raw.stage_override ? 'Set by hand' : '', admin: true, press: ['leaf', 'billmenu-stage', n] },
-    M.canDrop(n) && { say: 'Stop tracking', away: true, press: b.leads.some(p => p !== M.me()) ? ['leaf', 'billmenu-stop', n] : ['untrack', n] },
+    { say: 'Stop tracking', now: M.keeps(n), away: true, press: M.keeps(n) ? ['billmenu-stays', n] : b.leads.some(p => p !== M.me()) ? ['leaf', 'billmenu-stop', n] : ['untrack', n] },
   ].filter(Boolean);
 }
 const cut = s => s.length > 22 ? `${s.slice(0, 21).replace(/\s\S*$/, '')}…` : s;
@@ -53,8 +53,9 @@ const place = (id, draw) => U.panel(id, n => { const b = M.bill(n); return b ? {
 const firstStep = n => { const t = M.askDay(n), d = t == null ? -1 : M.dayOf(t); return d < 0 ? 'Whoever leads it asks for its hearings and has its testimony written.' : `Whoever leads it asks for a hearing. The last day to ask is ${d === 0 ? `today, ${M.time(t)}` : d === 1 ? 'tomorrow' : M.date(t)}.`; };
 place('billmenu-lead', (b, n) => ({ title: b.leads.length ? M.leadSays(b) : 'Choose a lead', html: `${b.leads.length ? '' : `<p class="p-first">${esc(firstStep(n)).replace(/(\w{3}) (\d+) (\w+)\.$/, '$1&nbsp;$2&nbsp;$3.')}</p>`}${K.choices(n, false, b.leads.length ? true : 'bare')}` }));      // the title has asked it already
 place('billmenu-name', (b, n) => { const held = M.nameHeld(b);
-  return { title: 'Short name', html: `${held ? `<p class="u-note">“${esc(held)}” waits for an admin to say yes.</p>` : ''}${U.form(`name:${n}`, { ask: [{ key: 'name', label: 'What we call it', kind: 'text', value: held || (b.named ? b.name : ''), note: `Without one it is called “${M.titled(b.raw)}”.` }], send: 'Save', then: shut,
-    save: async v => { const t = v.name.trim(); if (t.length > 80) plain(`That is ${t.length} letters long. 80 is the most.`); if (t === (b.named ? b.name : '')) return null; const e = await A.rename(n, t); return e && !t && !e.held ? Object.assign(e, { say: `${n} has no short name now` }) : e; } })}` }; });
+  return { title: 'Short name', html: `${held ? `<p class="u-note">“${esc(held)}”</p>${K.waitSay('bill', b.raw.id)}` : ''}${U.form(`name:${n}`, { ask: [{ key: 'name', label: 'What we call it', kind: 'text', value: held || (b.named ? b.name : ''), note: `Without one it is called “${M.titled(b.raw)}”.` }], send: 'Save', then: shut,
+    save: async v => { const t = v.name.trim(); if (t.length > 80) plain(`That is ${t.length} letters long. 80 is the most.`); if (t === (b.named ? b.name : '')) return null; const e = await A.rename(n, t); return e && !t && !e.held ? Object.assign(e, { say: `${n} has no short name now` }) : e; } })}`,
+    after: () => { setTimeout(() => { const i = document.querySelector('#leaf .u-form input'); if (i && document.activeElement?.id === 'leaf-title') { i.focus({ preventScroll: true }); i.select(); } }, 60); } }; });
 
 // ---------- issues ----------
 /** a second issue, or off one that is not the first. The first one is moved with act.js moveIssue, which knows what else an issue brings along */
@@ -108,6 +109,8 @@ Object.assign(APP.verbs, {
   mute: n => { const b = M.bill(n), h = M.hearingsOf(n)[0]; if (muted(b)) return APP.change(() => mute(n), { stay: true });
     if (h) return APP.trouble({ plain: true, message: `This bill has a hearing in ${M.stopName(h.by)} ${M.dayOf(h.at) > 1 ? `on ${M.date(h.at)}` : M.day(h.at)}. It can be muted once that hearing is over.` });
     let r = null; try { r = riskOf(b.raw); } catch { /* it has no deadline */ } return r ? APP.leaf('billmenu-mute', n) : APP.change(() => mute(n), { stay: true }); },
+  // A line that is missing says nothing: it stands there with its reason, as Mute does.
+  'billmenu-stays': n => APP.trouble({ plain: true, message: { 'Testimony on its way': `Testimony on ${n} is on its way. Send none this time first, then it can go.`, 'Testimony went in': `Our testimony on ${n} went in. It stays on our list, so that the record is complete. You can mute it for yourself.`, 'On the public page': `${n} is on the public page, so it stays on our list. You can mute it for yourself.` }[M.keeps(n)] || `${n} can go now. Press it again.` }),
   'billmenu-camp': (n, id) => APP.change(() => camp(n, id), { stay: true }),
   'billmenu-off': (n, id) => { const b = M.bill(n); return APP.change(() => b.issues[0]?.id === id && b.issues.length === 1 ? A.moveIssue(n, null) : also(n, id, false), { stay: true }); },
   'billmenu-link': async n => { try { await navigator.clipboard.writeText(address(n)); APP.tell(`The link to ${n} is copied`); } catch { APP.leaf('billmenu-copy', n); } },
