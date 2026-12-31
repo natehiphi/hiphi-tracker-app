@@ -24,6 +24,9 @@ jobs:
     name: Next Up 2, ${{ matrix.shard }} of 8
     runs-on: ubuntu-latest
     timeout-minutes: 45
+    defaults:
+      run:
+        shell: bash .github/all-red.sh {0}   # a step with more than ten red checks says the others too (R-451)
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5

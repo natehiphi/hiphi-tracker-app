@@ -425,7 +425,7 @@ def way_back(p):
         for who in ('CC', 'NT'):
             pg = b.open(size, who, '#next-up'); tag = f'way_back {who} {size[0]}'
             pg.evaluate("() => { const A = window.__nextup.APP; A.views.plan.waits = () => null; A.redraw(); }"); pg.wait_for_timeout(300)      # nothing of the plan waits any more
-            l = pg.evaluate(AWAY); ok(bool(l) == (who == 'NT'), f'{tag}: the front page leads to somebody else only where there is a way back', l)
+            l = pg.evaluate(AWAY); ok(not l, f'{tag}: the front page leads to nobody else: without a name of their own on the list there would be no way back', l)
             if who == 'CC':
                 ok(b.text('#v-next-up .nx-try') == 'Open My Plan', f'{tag}: My Plan is offered in its place', b.text('#v-next-up .nx-try'))
             b.press('#me', 600); l = pg.evaluate(AWAY); ok(bool(l) == (who == 'NT'), f'{tag}: their own page too', l[:3]); pg.keyboard.press('Escape'); pg.wait_for_timeout(400)

@@ -75,11 +75,13 @@ function why(j) {
   if (late) return first ? 'Late, so it comes first' : 'Late, but the Capitol still accepts it';
   const d = M.due(j); return d.whose === 'team' ? `The Capitol’s deadline is ${M.when(d.then)}` : M.isToday(j) ? `The Capitol closes in ${M.left(d.t).replace(' left', '')}` : 'The Capitol’s deadline';
 }
+// The last three quarters of an hour: that late testimony is still taken, and until when. Before that it would only be more to read.
+const lastHour = j => !j.late && j.h && /^(write|fix|approve|second|file)$/.test(j.kind) && j.cap > M.now() && j.cap - M.now() <= .75 ? `After ${M.time(j.cap)} it counts as late, accepted until ${M.when(M.toT(j.h.scheduled_at))}` : '';
 // By when: the picture, one large line, and one line more; a second one only for what would surprise: a hearing that moved, a day off, whose approval is enough.
 function times(j) {
   if (j.kind === 'check') return { big: `Its hearing was ${M.when(j.start)}`, note: [why(j)] };
   const d = M.due(j), ask = M.asking(j), late = isLate(j) || j.late, big = ask && j.gone ? 'Ask now' : `${ask ? 'Ask by' : j.late ? 'Until' : /position|assign/.test(j.kind) ? 'Choose by' : d.whose === 'team' ? signs(j) ? 'Approve by' : 'Send it by' : 'By'} ${M.when(d.t)}`;
-  const more = [ask && (M.lost(j.bill) ? M.lostSays(j.bill) : j.gone ? 'The time to post a notice has passed. Only the chair can still fit it in' : ''), (j.missedIt != null || j.from != null) && M.movedSays(j), M.offSays(d.t), M.has(j) && !late ? M.lookedAfter(j) || M.oneSays(j) : ''].find(Boolean);
+  const more = [ask && (M.lost(j.bill) ? M.lostSays(j.bill) : j.gone ? 'The time to post a notice has passed. Only the chair can still fit it in' : ''), lastHour(j), (j.missedIt != null || j.from != null) && M.movedSays(j), M.offSays(d.t), M.has(j) ? M.lookedAfter(j) || (late && phone.matches ? '' : M.oneSays(j)) : ''].find(Boolean);
   return { big, note: [why(j), more].filter(Boolean) };
 }
 const face = (j, told) => j.kind !== 'check' && M.isToday(j) ? `<div class="pic">${KIT.clock(M.due(j).t, 0, told)}</div>` : page(j.kind === 'check' ? j.start : M.due(j).t);
@@ -173,7 +175,9 @@ const field = (id, cls, head, time, does2, right) => `<article class="fld job op
 const opened = (j, told) => { const t = times(j), n = nth(j.id), ask = phone.matches && !signs(j) && panel?.kind !== 'change' && j.comment; return field(j.id, `${tone(j)}${panel ? ' nx-choosing' : ''}`, `<h1 class="d" tabindex="-1">${M.kind(j).title}</h1>${nameLine(j.bill)}${n ? `<p class="nx-run">${n}</p>` : ''}${whom(j)}${mateLine(j)}${ask ? `<p class="comment nx-asked">${ask.by ? `<b>${esc(ask.by)}</b> ` : ''}${esc(ask.text)}</p>` : ''}`, `${face(j, told && !panel)}${said(t.big, t.note)}`, acts(j), paper(j)); };
 // A job that is no bill's: its title, what it is about, and its one or two buttons.
 const openedX = x => field(x.id, ' nx-x', `<h1 class="d" tabindex="-1">${esc(x.title)}</h1>${x.bill ? nameLine(x.bill) : ''}`, `${x.page != null ? page(x.page) : ''}${said(x.big || x.say || '', x.big ? [x.say].flat().filter(Boolean) : [])}`, x.acts || `<div class="acts"><button type="button" class="btn main" ${does(...x.press)}>${esc(x.label || 'Open it')}${line('next', 28)}</button></div>`, x.paper || '');
-const nextSay = j => !j ? '' : j.done ? `${j.ids.length ? esc(M.who(j)) : 'Somebody'} filed it` : j.kind === 'second' ? M.secondAway(j).length ? 'It waits for the second approval' : `${esc(M.who(j))} gives the second approval next` : `${M.has(j) ? 'You file' : `${esc(M.who(j) || 'Somebody')} files`} it next`;
+const nextSay = (j, safe = esc) => !j ? '' : j.done ? `${j.ids.length ? safe(M.who(j)) : 'Somebody'} filed it` : j.kind === 'second' ? M.secondAway(j).length ? 'It waits for the second approval' : `${safe(M.who(j))} gives the second approval next` : `${M.has(j) ? 'You file' : `${safe(M.who(j) || 'Somebody')} files`} it next`;
+// Nothing else is with this person: the job leaves at once, so the line under it says who has it now.
+APP.onward = e => /^(approve|second)$/.test(e.kind) && !M.mine(M.me()).length ? nextSay(M.anyJob(e.job), x => x) : '';
 
 // ---------- beside it: the next ones, the line to all of it, and a teammate's last two hours ----------
 const dayWord = t => { const d = M.dayOf(t); return d <= 0 ? M.time(t) : d === 1 ? 'Tomorrow' : M.date(t).split(' ').slice(0, 2).join(' '); };

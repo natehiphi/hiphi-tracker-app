@@ -245,7 +245,7 @@ APP.room = () => { const f = $('#leaf:not([hidden]) .p-foot'); document.body.sty
 // While new bills are sorted on a phone, the panel itself says what was done and takes it back: a message at the foot would lie on the next answer.
 // So an earlier "That did not go through" has to be taken down by hand: left up, it reads as this press failing too (R-440). Offline and out-of-date lines stay.
 const failureGone = () => { if ($('#undo.bad:not(.stay)')) $('#undo').hidden = true; };
-APP.undoLine = e => e.sorted && phone.matches && APP.toSort && stack.length && stack[stack.length - 1][0] === 'sort' ? (failureGone(), APP.say(e.say)) : line(e.unread || `${e.say}${/^(ask|vote|file|late)$/.test(e.kind) ? '. The team can see it' : ''}${e.then ? `. ${e.then}` : ''}`, { undo: M.canUndo(e) ? e.n : 0, tell: e.tell });
+APP.undoLine = e => e.sorted && phone.matches && APP.toSort && stack.length && stack[stack.length - 1][0] === 'sort' ? (failureGone(), APP.say(e.say)) : line(e.unread || `${e.say}${/^(ask|vote|file|late)$/.test(e.kind) ? '. The team can see it' : ''}${(t => t ? `. ${t}` : '')(e.then || APP.onward(e))}`, { undo: M.canUndo(e) ? e.n : 0, tell: e.tell });
 APP.undo = async n => {
   const l = M.logOf(), e = n ? l.find(x => x.n === +n) : l.filter(M.canUndo).pop(); if (acting) return; $('#undo').hidden = true; if (!e) return; if (!M.canUndo(e)) return APP.trouble({ plain: true, message: 'Too late to take that back here.' });
   acting = true; try { await patient(M.hold(e.back)); } catch (x) { acting = false; M.refresh('own'); APP.trouble(x); return; } acting = false; const done = () => { M.forget(e); M.commit(null); playing = false; return e; };
@@ -270,7 +270,7 @@ const ACTS = /^(finish|notfiled|give|handto|assign|position|pubpos|posbackgo|nx-
 const acts = el => { const d = el.dataset.do, j = d === 'main' && M.job(el.dataset.a); return ACTS.test(d) || SAVES.has(d) || !!j && (!!j.nodoc || !M.kind(j).out) || /^(main|opened|mailed)$/.test(d) && !/^(nx-next|nx-open|job|leaf|page|mailed)$/.test(did.on) && billOf(el) !== did.bill; };
 // Two ordinary things are not asked about twice (R-440): Send in the box that Nudge has just opened, which is what the press before asked for; and one Send after another down a list, once the
 // next piece has stood long enough to be seen (LIST). Sooner than that the press was meant for the piece before.
-const LIST = 3000, opensSend = el => el.dataset.do === 'nudge1' ? did.on === 'nx-nudge' && did.a === el.dataset.a : el.dataset.do === 'nudge' && did.on === 'unfold' && did.a.startsWith(`nudge:${el.dataset.a}|`);
+const LIST = 3000, opensSend = el => el.dataset.do === 'nudge1' ? did.on === 'nx-nudge' && did.a === el.dataset.a : el.dataset.do === 'nudge-send' ? did.what.startsWith(`leaf|nudge|${el.dataset.a}`) : el.dataset.do === 'nudge' && did.on === 'unfold' && did.a.startsWith(`nudge:${el.dataset.a}|`);
 const sends = el => el.dataset.do === 'finish' && /^(write|fix)$/.test(M.job(el.dataset.a)?.kind);
 const unseen = (ev, el) => {
   if (!did || !(ev.detail > 0) || Math.hypot(ev.clientX - did.x, ev.clientY - did.y) >= SPOT || what(el) === did.what || /^(notnow|lead|nudge)$/.test(did.on) && el.dataset.do === did.on || opensSend(el)) return false;
@@ -278,7 +278,7 @@ const unseen = (ev, el) => {
 };
 const heldBack = el => {
   const first = !did.told, e = M.logOf().slice(did.n).filter(x => x.who === M.me() && x.say).pop(), n = billOf(el); did.told = performance.now(); if (!first) return;
-  line(`${e ? e.say : 'This page just changed'}. Press again ${el.dataset.do === 'notnow' && M.bill(n) ? `to put off ${n}` : e && M.bill(n) && n !== e.bill ? `for ${n}` : 'if you meant it'}`, { bad: true, undo: e && phone.matches && M.canUndo(e) ? e.n : 0 });
+  line(`${e ? e.say : 'This page just changed'}. Press again ${el.dataset.do === 'notnow' && M.bill(n) ? `to put off ${n}` : e && M.bill(n) && n !== e.bill ? `for ${n}` : 'if you meant it'}`, { bad: true, undo: e && M.canUndo(e) ? e.n : 0 });
   const u = $('#undo').getBoundingClientRect(), r = el.getBoundingClientRect();
   if (r.bottom > u.top && r.top < u.bottom && r.right > u.left && r.left < u.right) el.scrollIntoView({ block: 'center', behavior: APP.calm.matches ? 'auto' : 'smooth' });      // the line lies over the button it speaks of
 };
