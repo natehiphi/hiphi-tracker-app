@@ -12,7 +12,7 @@ import { dayT, ymd } from './time.js';
 import { S, DB, DEMO, SESSION_YEAR, SESSION_OVER } from '../staff6/data.js';
 import { parseTrackerCsv } from '../staff6/model.js';
 const { esc, does, line: icon } = K, { few, cap, stop, head, button, saying } = S2, fine = r => { if (r.error) throw r.error; return r.data; };
-const count = (...x) => cap(few(...x)), first = (l, n = 8) => l.length > n ? `${l.slice(0, n).join(', ')} and ${l.length - n} more` : M.list(l), low = t => t.charAt(0).toLowerCase() + t.slice(1);
+const count = (...x) => cap(few(...x)), first = (l, n = 8) => l.length > n ? `${l.slice(0, n).join(', ')} and ${l.length - n} more` : M.list(l);
 const small = (say, ...press) => button(say, press), acts = (...l) => l.some(Boolean) ? `<div class="s2-acts">${l.join('')}</div>` : '', sub = t => `<p class="u-sub">${esc(t)}</p>`, note = t => `<p class="s2-under">${esc(t)}</p>`;
 const same = 'That is how it is already. Nothing was saved.', day = d => M.date(dayT(String(d).slice(0, 10)));
 /** the session one gets ready for: the next one, once this one is over */
@@ -69,7 +69,7 @@ APP.saves('session-mark'); APP.verbs['session-mark'] = async (key, on) => {
 // What stops the session, or the bills from coming in, does not wait until somebody opens Setup: it is a job in an admin's Next Up. Once the session has begun, only what has stopped counts.
 const begun = () => { const c = calOf(+SESSION_YEAR); return !SESSION_OVER && (!c?.opening_day || dayT(c.opening_day, 0) <= M.now()); }, STOPPED = { sync: 'Bills have stopped coming in', outbox: 'Messages have stopped going out' };
 APP.extra.push(() => { if (!M.admin()) return []; const on = begun(), l = urgent(false).filter(r => !on || STOPPED[r.key]); if (!l.length) return [];
-  return [{ id: 'setup-ready', title: on ? STOPPED[l[0].key] : `Get ready for the ${year()} session`, say: on ? l[0].fix : `${few(l.length, 'urgent thing is', 'urgent things are')} not ready: ${M.list(l.map(r => low(r.name)))}`, label: 'Open the list', press: ['to', '#setup/session'] }]; });
+  return [{ id: 'setup-ready', title: on ? STOPPED[l[0].key] : `Get ready for the ${year()} session`, say: on ? l[0].fix : `${few(l.length, 'urgent thing is', 'urgent things are')} not ready yet: ${first(l.map(r => `“${r.name}”`), 2)}`, label: 'Open the list', press: ['to', '#setup/session'] }]; });
 
 // ---------- the session's days ----------
 const COLS = 'session_year,opening_day,sine_die,off_days', short = d => d ? String(d).slice(0, 10) : null;

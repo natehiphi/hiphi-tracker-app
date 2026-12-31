@@ -1,12 +1,12 @@
 # Next Up 2, the last pieces (R-451): the note pinned on a bill, the stage corrected by an admin, following an issue, a new issue and its words, a talk about an issue (more-1, 2, 3, 4, 13), what of the
-# issues stands in Setup (issues-11, issues-21, more-5), and what other pages put on an admin's first page: a teammate's change that waits for a yes, and a supporter's follow-up that is due.
+# issues stands in Setup (issues-11, issues-21, more-5), and what other pages put on an admin's first page: a teammate's change that waits for a yes, a supporter's follow-up that is due, and what of a new session is not ready.
 # Then who is not shown Setup and Supporters, and every place and every kind of page once: no error, nothing beyond the edge.
 # For each save: what is sent is what v6 sends, then Undo, then the same with the save failing. The live code path against tests/fake_supa.py, and the practice copy.
 #   python3 tests/nextup2_last.py [base] [--only=name] [--shots=folder]      base defaults to http://127.0.0.1:8833
 import sys, json, uuid, pathlib
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 from playwright.sync_api import sync_playwright
-import nextup2_live as L, nextup2_setup1 as S1
+import nextup2_live as L, nextup2_setup1 as S1, nextup2_setup2 as S2
 from nextup2_live import Page, ok, quiet, fresh, lead, plain, by, key, after, BASE, SHOTS
 from nextup2_setup1 import told, undo, leaf, click, rpc, trouble, OURS
 from nextup2_frame import WIDER
@@ -107,6 +107,15 @@ def a_follow_up_due_today(p):
         ok('Malia' not in t.pg.title() and 'Malia' not in t.pg.url, f'{w}: neither the window nor the address names her'); click(t, '#v-next-up [data-do=supporters-done]'); told(t, 'Followed up with'); wr = W(t, 'people_followups'); ok(len(wr) == 1 and wr[0]['method'] == 'PATCH' and list(wr[0]['body']) == ['done_at'] and '9100' in str(wr[0]['query']), f'{w}: done, sent as v6 does', wr)
         till(t, "() => !/Thank her/.test(document.querySelector('#v-next-up').innerText)"); undo(t); till(t, "() => /Follow up with Malia Mock/.test(document.querySelector('#v-next-up').innerText)"); ok(f['done_at'] is None and len(t.rec.data['people_followups']) == 2, f'{w}: Undo opens the same one again', t.rec.data['people_followups'])
         refuse(t, 'people_followups', 'PATCH'); click(t, '#v-next-up [data-do=supporters-done]'); trouble(t); ok('Follow up with Malia Mock' in t.text(), f'{w}: a save that fails leaves it there'); t.done(f'follow-up {w}', allow=OURS)
+
+@test
+def getting_ready(p):
+    """home-45: between two sessions an admin's first page says what of the new session is not ready, and opens the list; nobody else is told"""
+    dec = L.datetime.datetime(2026, 12, 14, 19, 0); new = lambda r: (quiet(r), S2.base(r))[1]
+    for w, h in ((1440, 900), (390, 844)):
+        t = Page(p, w, h, setup=new, on=dec); till(t, "() => /Get ready for the 2027 session/.test(document.querySelector('main>.view:not([hidden])').innerText)"); ok('not ready' in t.text(), f'{w}: it says what is urgent', t.text()[:400]); ok(not t.pg.evaluate(WIDER), f'{w}: nothing hangs out', t.pg.evaluate(WIDER)); t.shot(f'ready-{w}')
+        t.pg.evaluate("() => { const f = window.__nextup.APP.extra.flatMap(f => f() || []).find(x => x.id === 'setup-ready'); window.__nextup.APP.to(f.press[1]); }"); t.pg.wait_for_selector('#v-setup .s2-rows'); ok('Everybody can sign in' in t.text('#v-setup') or 'can sign in' in t.text('#v-setup'), f'{w}: and opens the list', t.text('#v-setup')[:500]); t.done(f'ready {w}')
+    t = Page(p, setup=lambda r: (new(r), plain(r))[0], on=dec); t.pg.wait_for_timeout(600); ok('setup-ready' not in t.pg.evaluate(LINES) and 'Get ready' not in t.text(), 'whoever is no admin is not told'); t.done('not ready')
 
 # ---------- one name, one panel ----------
 @test
