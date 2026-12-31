@@ -104,6 +104,15 @@ def talk_sends(p):
     pg.locator('#leaf [data-do=talk-save]').click(); w = wrote(t, 1, 'POST'); x = w[0]['body'] if w else {}; ok(bool(x.get('issue_id')) and not x.get('bill_id') and x.get('met_on') == '2026-03-15' and (not more or len(x.get('talked_with') or []) == 2), 'issue: its id, no bill, the day before, and who was there', x); ok(until(t, "document.querySelector('#leaf').hidden"), 'issue: no question about a bill after it'); t.done('issue')
 
 @test
+def talk_promise(p):
+    """a bill before two chairs: the yes of one is written on that chair only, with its committee; an ask closes the to-do somebody had for it"""
+    def joint(rec): quiet(rec); b = next(b for b in rec.data['bills'] if b['bill_number'] == 'HB756'); lead(rec, b, rec.me['id']); rec.data['legislator_notes'] = []; return b, [next(m['legislator_id'] for m in rec.data['committee_members'] if m['committee'] == k and m['role'] == 'chair') for k in ('CPN', 'HHS')]
+    for which, both in (('will_schedule', False), ('asked', True)):
+        t = Page(p, setup=joint, march=True); pg = t.pg; b, c = t.x; opened(t, f'leg:{c[0]}' + (f',{c[1]}' if both else '') + '|bill:HB 756'); pg.locator(f'#leaf [data-do=talk-answer][data-a={which}]').click(); pg.locator('#leaf [data-do=talk-save]').click(); w = [x['body'] for x in wrote(t, 2 if both else 1, 'POST')]
+        ok(sorted(str(x['legislator_id']) for x in w) == sorted(map(str, c if both else c[:1])) and all(x.get('answer') == which and x['bill_id'] == b['id'] and x.get('committee') and x['body'] for x in w), f'promise: {which} goes to whoever was asked, with our own sentence when nothing was typed', w)
+        until(t, "document.querySelector('#leaf .talk-four')"); said = pg.evaluate(f"c => c.map(i => {M}.wordOf({M}.bill('HB 756'), String(i)) || '')", c); ok(said == ([which, which] if both else [which, '']), f'promise: {which} is known of that chair only', said); t.done(f'promise {which}')
+
+@test
 def talk_halves(p):
     """the second row is refused: the first is taken back, it is said, and what was typed is still there"""
     t = Page(p, setup=calm, march=True); pg = t.pg; c = chairs(t); seen = []
