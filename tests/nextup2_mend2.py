@@ -130,6 +130,14 @@ def find_by_address(p):
     t.js("() => window.__nextup.APP.to('#find?q=lunch')"); t.wait(f"({state})()[1]"); t.pg.wait_for_timeout(500); ok(t.js(state) == ['lunch', True, 'find'], 'Find by its address, 1440: the answers stand open', t.js(state))
     t.pg.go_back(); t.wait(f"({state})()[2] !== 'find'"); t.pg.wait_for_timeout(300); s = t.js(state); ok(s[:2] == ['', False], 'after Back the box is empty and nothing lies over the page', s); t.done('find_by_address')
 
+@test
+def nothing_at_risk(p):
+    """Big Picture of somebody with no bill at risk: no heading over nothing, and one press to the team's, whose number is the number of rows it opens"""
+    for w, h in ((1440, 900), (390, 844)):
+        t = Practice(p, 'NT', w, h, '#picture/yours'); t.wait("document.querySelector('.view:not([hidden]) .u-empty')"); s = t.view(); n = int((s.split(' of the team’s other bills')[0].split() or ['0'])[-1]) if ' of the team’s other bills' in s else 0
+        ok(n and t.js("() => ![...document.querySelectorAll('.view:not([hidden]) h2')].some(h => h.innerText.trim() === 'At risk')"), f'nothing of mine at risk, {w}: it says how many of the others are, and no heading stands over nothing', s[:300])
+        t.pg.locator('.view:not([hidden]) .u-empty button').click(); t.wait("document.querySelector('.view:not([hidden]) .picture-risk li')"); k = t.js("() => document.querySelectorAll('.view:not([hidden]) .picture-risk li').length"); ok(k == n, f'nothing of mine at risk, {w}: the number is the number of rows it opens', [k, n]); t.done(f'nothing_at_risk {w}')
+
 if __name__ == '__main__':
     with sync_playwright() as p:
         for n, f in T.items():
