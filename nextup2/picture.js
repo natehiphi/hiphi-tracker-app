@@ -23,7 +23,7 @@ const same = (q, l) => { try { const r = LIST.rows('bills', q); if (r.length !==
 const press = (key, who, q, l) => q && same({ who, ...q }, l) ? `href="#bills?${esc(new URLSearchParams({ who, ...q }))}"` : null;
 /** door(html, key, who, q, l): the number with its words, as a link to its list */
 const door = (html, key, who, q, l, cls = 'picture-door') => { const h = press(key, who, q, l); return h ? `<a class="${cls}" ${h}>${html}</a>` : `<button type="button" class="${cls}" ${does('leaf', 'picture-list', `${key}|${who}`)}>${html}</button>`; };
-const place = b => up(M.place(b)), billRow = b => `<li data-n="${esc(b.number)}"><button type="button" ${does('page', 'bill', b.number)}><b>${esc(b.name)}, <span class="nb">${esc(b.number)}</span></b><span>${esc([place(b), b.stage === 'law' && C.act(b) ? `Act ${C.act(b)}` : ''].filter(Boolean).join('. '))}</span>${line('next', 24)}</button></li>`;
+const place = b => up(M.place(b)), askRow = b => { const t = M.askDay(b.number), w = M.askers(b); return `${w.length ? w.map(p => p === M.me() ? 'You' : p).join(', ') : 'No lead'}${t == null ? '' : M.dayOf(t) < 0 ? `. The day to ask was ${M.date(t)}` : `. Ask by ${M.dayOf(t) < 2 ? lastDay(t) : M.date(t)}`}`; }, billRow = (b, i, l, ask) => `<li data-n="${esc(b.number)}"><button type="button" ${does('page', 'bill', b.number)}><b>${esc(b.name)}, <span class="nb">${esc(b.number)}</span></b><span>${esc(ask ? askRow(b) : [place(b), b.stage === 'law' && C.act(b) ? `Act ${C.act(b)}` : ''].filter(Boolean).join('. '))}</span>${line('next', 24)}</button></li>`;
 
 // ---------- the three groups, as a picture ----------
 const GROUPS = (l, who) => [['need', C.need(l), 'need a hearing', { hearing: 'need' }], ['have', C.have(l), 'have one', { hearing: 'have' }], ['rest', C.rest(l), 'need nothing', { hearing: 'none' }]].map(([k, list, say, q]) => ({ k, list, say: list.length === 1 ? say.replace('need', 'needs').replace('have', 'has') : say, q, who }));
@@ -36,7 +36,7 @@ function pictureOf(l, who, risk) {
 // ---------- at risk ----------
 const VERB = { write: 'Write it', fix: 'Fix it', late: 'File it', file: 'File it', approve: 'Approve it', second: 'Approve it' };
 const until = t => { const m = Math.round((t - M.now()) * 60); return m < 61 ? M.left(t) : `until ${M.dayOf(t) ? M.when(t) : M.time(t)}`; }, lastDay = t => { const d = M.dayOf(t); return d === 0 ? `today, ${M.time(t)}` : d === 1 ? 'tomorrow' : d < 0 ? 'past' : M.date(t); };
-const reason = x => x.why === 'late' ? `Testimony late, ${until(x.until)}.` : x.why === 'filing' ? `Not filed, ${until(x.until)}.` : x.why === 'ask' ? `No hearing, last day to ask is ${lastDay(x.until)}.` : 'No hearing, and nobody leads it.';
+const reason = x => x.why === 'late' ? `Testimony late, ${until(x.until)}.` : x.why === 'filing' ? `Not filed, ${until(x.until)}.` : x.why === 'ask' ? `No hearing, last day to ask is ${lastDay(x.until)}.` : `No hearing, ask by ${lastDay(x.until)}.`;
 function riskButton(x) {
   const me = M.me(), j = x.job, main = (say, ...p) => `<button type="button" class="btn main small u-small picture-mine" ${does(...p)}>${say}</button>`, plain = (say, ...p) => `<button type="button" class="btn second small u-small" ${does(...p)}>${say}</button>`;
   if (!x.who.length) return plain('Choose a lead', 'leaf', 'picture-lead', x.b.number);
@@ -56,7 +56,7 @@ APP.saves('picture-led'); APP.verbs['picture-led'] = async (n, who) => { if (awa
 const MARKS = 12;
 function whoPart() {
   const me = M.me(), all = M.people().map(p => ({ p, l: C.withYou(p), away: M.isAway(M.idOf(p)) })), l = all.filter(x => x.l.length).sort((a, b) => (b.p === me) - (a.p === me) || b.l.length - a.l.length || a.p.localeCompare(b.p)), rest = all.length - l.length;
-  const row = x => { const late = x.l.filter(K.isLate).length, due = C.today(x.p).length, much = C.tooMuch(x.p), say = much ? `Too much today: ${due} due` : late ? `${late} late` : x.away ? 'Away' : '';
+  const row = x => { const late = x.l.filter(K.isLate).length, due = C.today(x.p).length, much = C.tooMuch(x.p), say = much ? `<i>Too much today: </i>${due} due` : late ? `${late} late` : x.away ? 'Away' : '';
     return `<li><a href="${x.p === me ? '#next-up/all' : `#teammate/${esc((M.personOf(x.p)?.initials || x.p).toLowerCase())}`}" data-p="${esc(x.p)}"><b>${x.p === me ? 'You' : esc(x.p)}</b><span class="picture-jobs${x.p === me ? ' mine' : ''}" aria-hidden="true">${x.l.slice(0, MARKS).map((j, i) => `<i${i < late ? ' class="late"' : ''}></i>`).join('')}</span><span class="picture-say${much ? ' much' : ''}">${say}</span><span class="picture-count">${x.l.length}</span></a></li>`; };
   return `<section class="picture-who"><h2>Who has what</h2>${l.length ? `<ul>${l.map(row).join('')}</ul>` : '<p class="moved-none">Nobody has anything due.</p>'}<div class="picture-foot"><span>${!l.length || !rest ? '' : rest === 1 ? '1 other has nothing due' : `${rest} others have nothing due`}</span><button type="button" class="picture-go" ${does('page', 'picture/team')}>The team’s day${line('next', 24)}</button></div></section>`;
 }
@@ -99,4 +99,4 @@ APP.page('picture', { of: 'picture', name: () => 'Big Picture', draw: draw('all'
 APP.page('picture/yours', { of: 'picture', name: () => 'Your bills', draw: draw('me') });
 // The width of the window decides between marks and blocks.
 APP.phone.addEventListener('change', () => { if (APP.at.v === 'picture') APP.redraw(); });
-U.panel('picture-list', arg => { const i = arg.lastIndexOf('|'), key = arg.slice(0, i), who = arg.slice(i + 1), x = listOf(key); if (!x) return { title: 'This list is not here', html: '' }; const l = x[1](who); return { title: x[0], sub: `${few(l.length)}, ${who === 'me' ? 'yours' : 'everyone’s'}`, html: l.length ? `<ul class="u-rows moved-list">${l.map(billRow).join('')}</ul>` : '<p>None now.</p>' }; });
+U.panel('picture-list', arg => { const i = arg.lastIndexOf('|'), key = arg.slice(0, i), who = arg.slice(i + 1), x = listOf(key); if (!x) return { title: 'This list is not here', html: '' }; const ask = key === 'noask', l = x[1](who), by = b => M.askDay(b.number) ?? 9e6; if (ask) l.sort((a, b) => by(a) - by(b)); return { title: x[0], sub: `${few(l.length)}, ${who === 'me' ? 'yours' : 'everyone’s'}`, html: l.length ? `<ul class="u-rows moved-list">${l.map((b, k) => billRow(b, k, l, ask)).join('')}</ul>` : '<p>None now.</p>' }; });

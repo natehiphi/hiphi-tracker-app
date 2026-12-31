@@ -25,7 +25,7 @@ U.panel('nudge', arg => {
   return { title: `Nudge ${who}`, sub: `${M.nameOf(j.bill)}, ${j.bill}`,
     html: `<div class="nudge-panel">${others}${r ? `<p class="nudge-had">${K.tick(28)}<b>${r.mine ? 'You' : esc(r.by)} reminded ${esc(who)} at ${M.time(r.at)}.</b></p><p>Give it a little time. From ${M.time(r.at + C.NUDGE)} on you can send another one.</p>`
       : `<div><p class="u-label">What it says</p><blockquote class="nudge-words">${esc(A.nudgeSays(j, who))}</blockquote>${more ? `<p class="u-note">It names ${more === 1 ? 'one more thing' : `${more} more things`} ${esc(who)} has due the same day, so that one message is enough.</p>` : ''}</div>
-      <div><p class="u-label">Where it goes</p><p>${A.nudgedBy(who) ? `To ${esc(who)}, by ${esc(A.nudgedBy(who))}, and on the bill, where the team can read it.` : `On the bill, where the team can read it. ${esc(who)} has switched off alerts for messages, so nothing else reaches them.`}</p></div>`}</div>`,
+      <div><p class="u-label">Where it goes</p><p>${A.nudgedBy(who) ? `To ${esc(who)} ${esc(A.nudgedBy(who))}, and on the bill, where the team can read it.` : `On the bill, where the team can read it. ${esc(who)} has switched off alerts for messages, so nothing else reaches them.`}</p></div>`}</div>`,
     foot: r ? '' : `<button type="button" class="btn main" ${does('nudge-send', id, who)}>Send to ${esc(who)}${K.line('next', 28)}</button>` };
 });
 APP.verbs['nudge-to'] = (id, who) => { APP.back(); APP.leaf('nudge', `${id}|${who}`); };

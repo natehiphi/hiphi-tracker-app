@@ -96,3 +96,5 @@
 .prep-say{margin-top:8px}.prep-text{white-space:pre-line}.prep-still{padding:10px 0;display:grid;gap:4px}.prep-rows strong{color:var(--ink)}
 .u-pg .picture-bills{margin-top:12px}
 .team-bill .picture-name::after{inset:-11px 0}
+.picture-say i{font-style:normal}
+@media (min-width:1000px) and (max-width:1199px){.picture-say i{display:none}.picture-marks i{font-size:10px;letter-spacing:-.04em}.picture-foot{gap:8px}.picture-foot>span{font-size:var(--t1)}}
