@@ -22,13 +22,13 @@ export const moves = () => M.movedAway().filter(x => x.h.at > M.now()).map(({ wa
   .concat(M.state().hearings.filter(h => h.cancelled && !M.stillOn(h) && !seen()[h.id] && (M.dayOf(h.at) === 0 || M.dayOf(h.at) === 1) && M.goingTo(h).includes(ME()) && !M.movedAway().some(x => x.was === h.at)).map(h => ({ id: `off:${h.id}`, title: 'The hearing was called off', bill: h.bills[0], page: h.at,
     big: `Not ${M.when(h.at)}, ${M.roomSay(h)}`, say: 'You said you would go', at: `Not ${short(h.at).replace(/^T/, 't')}`, until: h.at, acts: `<div class="acts"><button type="button" class="btn main" ${does('off-seen', h.id)}>I have seen it${line('tick', 28)}</button><button type="button" class="btn second" ${does('leaf', 'hearing', h.id)}>Open the hearing</button></div>` })));
 // First on the new one, then off every old one. If the second does not go through, somebody is down for both: that is said.
-const leave = async rows => { for (const r of rows) await DB.attend(r.id, false); };
+const mark = (rows, on) => A.each(rows, r => DB.attend(r.id, on), r => DB.attend(r.id, !on)), leave = rows => mark(rows, false);
 APP.verbs['moved-me'] = id => APP.change(async () => {
   const h = M.hearing(id), old = M.movedRows(h), to = (h.rows.find(r => r.bill_id === old[0]?.bill_id) || h.rows[0]).id; await DB.attend(to, true);
   try { await leave(old); } catch (e) { throw Object.assign(new Error('You are going to the new hearing, but the tracker still has you at the old one too. Take yourself off that one.'), { plain: true, cause: e }); }
-  return { on: `att:${id}`, say: `You are going: ${M.when(h.at)}, ${M.roomSay(h)}`, back: async () => { await DB.attend(to, false); for (const r of old) await DB.attend(r.id, true); } };
+  return { on: `att:${id}`, say: `You are going: ${M.when(h.at)}, ${M.roomSay(h)}`, back: async () => { await DB.attend(to, false); await mark(old, true); } };
 }, { stay: true });
-APP.verbs['moved-no'] = id => APP.change(async () => { const h = M.hearing(id), old = M.movedRows(h); await leave(old); return { on: `att:${id}`, say: 'You are not going', back: async () => { for (const r of old) await DB.attend(r.id, true); } }; }, { stay: true });
+APP.verbs['moved-no'] = id => APP.change(async () => { const h = M.hearing(id), old = M.movedRows(h); await leave(old); return { on: `att:${id}`, say: 'You are not going', back: () => mark(old, true) }; }, { stay: true });
 APP.verbs['off-seen'] = id => { seen()[id] = 1; saveMine(); APP.redraw(); };
 ['moved-me', 'moved-no', 'wy-undo', 'nx-pause'].forEach(v => APP.saves(v));
 

@@ -197,9 +197,9 @@ T['found: Undo of a filing after the hearing'] = old_undo
 def stream(b, rec): h = next(h for h in rec.data['hearings'] if h['id'] == b['p_hearing']); h['stream_url'] = b['p_url'] or None; return h['stream_url']
 JOINT = "() => String(window.__nextup.M.hearings().find(h => h.rows.length > 1 && window.__nextup.M.dayOf(h.at) >= 0 && !h.cancelled).id)"
 def joint(br):
-    was = fake_supa.RPC.get('set_hearing_stream'); fake_supa.RPC['set_hearing_stream'] = stream; everywhere = lambda rec: rec.data.update(hearing_attendance=[{'id': f'at{n}', 'hearing_id': h['id'], 'advocate_id': named(rec, 'Patti')['id']} for n, h in enumerate(rec.data['hearings'])])
+    was = fake_supa.RPC.get('set_hearing_stream'); fake_supa.RPC['set_hearing_stream'] = stream; everywhere = lambda who: lambda rec: rec.data.update(hearing_attendance=[{'id': f'at{n}', 'hearing_id': h['id'], 'advocate_id': who(rec)} for n, h in enumerate(rec.data['hearings'])])
     def video(t, k): t.leaf('hearingvideo', t.js(JOINT)); t.pg.locator('#leaf input').first.fill('https://www.youtube.com/watch?v=abc'); t.click('#leaf .u-send', k)
-    refused(br, 'the video of a hearing with several bills', video, 2); refused(br, 'somebody off a hearing with several bills', lambda t, k: t.press('heardoff', t.js(JOINT), 'Patti', k), 2, setup=everywhere); fake_supa.RPC.pop('set_hearing_stream') if was is None else fake_supa.RPC.__setitem__('set_hearing_stream', was)
+    refused(br, 'the video of a hearing with several bills', video, 2); refused(br, 'somebody off a hearing with several bills', lambda t, k: t.press('heardoff', t.js(JOINT), 'Patti', k), 2, setup=everywhere(lambda rec: named(rec, 'Patti')['id'])); refused(br, 'me off a hearing with several bills', lambda t, k: t.press('heardgoing', t.js(JOINT), '', k), 2, setup=everywhere(lambda rec: rec.me['id'])); fake_supa.RPC.pop('set_hearing_stream') if was is None else fake_supa.RPC.__setitem__('set_hearing_stream', was)
 T['found: a hearing with several bills, half saved'] = joint
 
 if __name__ == '__main__':

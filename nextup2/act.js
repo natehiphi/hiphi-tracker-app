@@ -250,9 +250,11 @@ export async function unlead(n, who) {
 }
 export async function follow(n, on) { const b = M.bill(n), set = async v => { await DB.follow(b.id, v); const l = db.followersBy[b.id] = (db.followersBy[b.id] || []).filter(x => x !== meId()); if (v) l.push(meId()); saveStore(); }; await set(on); return { bill: n, on: `f:${b.id}`, say: on ? `You follow ${n}` : `You no longer follow ${n}`, back: () => set(!on) }; }
 /** A word to whoever has it: a message on the bill that names them, which reaches them the way they chose. */
+/** A hearing with several bills is saved bill by bill (who goes, its video). When one is refused, those before it are put back, so that what the page says ("did not go through") is so; where that fails too, it says how far it came. */
+export const each = async (l, to, from) => { const done = []; try { for (const x of l) { await to(x); done.push(x); } } catch (e) { let left = 0; for (const x of done.reverse()) await Promise.resolve().then(() => from(x)).catch(() => { left++; }); if (left) throw Object.assign(new Error(`Saved for ${left} of the ${l.length} bills of this hearing only. Try again.`), { plain: true }); throw e; } };
 /** Who of us will be in the room, the same line Staff v6 keeps. A sitting can be several rows (one to a bill): to go is to be on one of them, not to go is to be on none. */
 export async function going(h, on) {
-  const rows = on ? [h.rows[0].id] : M.sittingRows(h).concat(M.movedRows(h)).map(r => r.id).filter(r => (db.attend?.[r] || []).includes(meId())), set = async v => { for (const r of rows) await DB.attend(r, v); saveStore(); };      // the practice copy keeps it through a reload, as everything else (R-440: a tester's "I'm going" was gone the next day)
+  const rows = on ? [h.rows[0].id] : M.sittingRows(h).concat(M.movedRows(h)).map(r => r.id).filter(r => (db.attend?.[r] || []).includes(meId())), set = async v => { await each(rows, r => DB.attend(r, v), r => DB.attend(r, !v)); saveStore(); };      // the practice copy keeps it through a reload, as everything else (R-440: a tester's "I'm going" was gone the next day)
   // Said with its time and room, and the day when it is not today: with two hearings open in a row, "You are going" did not say which (R-440).
   const d = M.dayOf(h.at), which = `${d === 0 ? '' : d === 1 ? 'tomorrow, ' : `${M.date(h.at)}, `}${M.time(h.at)}, ${M.roomSay(h)}`;
   await set(!!on); return { on: `att:${h.id}`, say: on ? `You are going: ${which}` : 'You are not going', back: () => set(!on) };
