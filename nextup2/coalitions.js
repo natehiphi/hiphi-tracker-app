@@ -21,10 +21,7 @@ const SHOWN = 3, ROWS = 8, WEEK = 7;      // how many things to do, and how many
 const NAMES = LINKS.LINES.coalition;      // the lines of the page, named in links.js for the window's title too
 
 // ---------- what a coalition is ----------
-const camps = () => (S.campaigns || []).filter(c => !c.archived_at), slugOf = c => c.slug || M.slug(c.name), nameOf = c => c.public_name || c.name;
-/** the short name the team uses, where it is one: HEAL. The others only say the long name in other words */
-const shortOf = c => /^[A-Z]{2,6}$/.test(c.name || '') && c.name !== nameOf(c) ? c.name : '';
-const callOf = c => shortOf(c) || nameOf(c);
+const { camps, campSlug: slugOf, campName: nameOf, campShort: shortOf } = LINKS;
 const inIt = (c, b) => (S.billCampaigns?.[b.id] || []).includes(c.id), dead = b => /^(stopped|law)$/.test(b.stage), thisYear = b => b.year === M.state().year;
 const helped = () => D.own('coalitions'), follows = c => { const v = helped(); return v === 'all' || Array.isArray(v) && v.includes(c.id); }, owns = c => !!c.owner_id && c.owner_id === M.meId();
 const ownerOf = c => !c.owner_id ? 'Nobody' : owns(c) ? 'You' : M.nameOfId(c.owner_id), ownerSays = c => `${ownerOf(c)} ${owns(c) ? 'own' : 'owns'} it`;
@@ -75,7 +72,7 @@ const dates = b => { const t = M.askDay(b.number), end = b.gate?.t; return t == 
 function item(c, w) {
   const { b } = w, n = b.number, take = (verb, words, ...a) => `<button type="button" class="btn second small u-small" ${does(verb, ...a)} aria-label="${esc(`${words}: ${w.kind === 'todo' ? w.todo.title : `${b.name}, ${n}`}`)}">${esc(words)}</button>`;
   let sub, end = '';
-  if (w.kind === 'lead') { const h = firstOf(b); sub = [dates(b) || (h ? `Hearing <b>${dayAt(h.at)}</b>` : ''), 'Nobody leads it'].filter(Boolean).join('. '); if (M.mayLead(b)) end = take('lead', 'Take it', n, M.me()); }
+  if (w.kind === 'lead') { const h = firstOf(b); sub = [dates(b) || (h ? `Hearing <b>${dayAt(h.at)}</b>` : ''), 'Nobody leads it'].filter(Boolean).join('. '); if (M.mayLead(b)) end = take('lead', 'Lead it', n, M.me()); }
   else if (w.kind === 'ask') {
     const id = askerOf(b), me = id ? id === M.meId() : M.isLead(b), who = id && !me && !b.leadIds.includes(id) ? `, ${M.nameOfId(id)} asks` : '';
     sub = [dates(b), esc(M.leadSays(b) + who)].filter(Boolean).join('. '); end = me ? '<span class="coalitions-yours">Yours to ask</span>' : mayAsk(c, b) ? take('coalitions-ask', 'I’ll ask', n) : '';
@@ -125,7 +122,7 @@ function stands(x) {
   return `${lead}${risk ? `, and ${go(billsAt(x.c, '&risk=1'), n === 1 ? 'it is at risk' : `${risk} ${risk === 1 ? 'is' : 'are'} at risk`)}` : ''}. ${w ? `${few(w, 'hearing')} in the next seven days, ${w > 1 ? 'the first ' : ''}${next}.` : next ? `The next hearing is ${next}.` : 'No hearing is on the calendar.'}`;
 }
 const facts = c => [`<span class="coalitions-fact">${esc(ownerSays(c))}</span>`, ...(owns(c) ? [] : [`<button type="button" class="btn second small u-small" aria-pressed="${follows(c)}" ${does('coalitions-follow', slugOf(c))}>${follows(c) ? `Following${line('tick', 20, 3.2)}` : 'Follow'}</button>`])];
-APP.page('coalition', { of: 'people', name: a => { const c = LINKS.coalitionOf(a); return c ? callOf(c) : 'Coalition'; }, draw: (el, at) => {
+APP.page('coalition', { of: 'people', name: a => { const c = LINKS.coalitionOf(a); return c ? nameOf(c) : 'Coalition'; }, draw: (el, at) => {
   const c = LINKS.coalitionOf(at.a); if (!c) { el.innerHTML = `<div class="ln-page"><div class="ln-way">${L.back()}</div>${U.empty('This coalition is not here any more.', 'See all coalitions', ['go', 'coalitions'])}</div>`; return; }
   const x = about(c), f = followers(c), counts = [[x.ours.length, 'alive'], [x.watch.length, 'we monitor'], [x.over.length, 'stopped or law']].filter(p => p[0]).map(p => p.join(' ')).join(', ');
   L.page(el, { kind: 'coalition', a: at.a, name: nameOf(c), num: shortOf(c), html: stands(x), facts: facts(c), under: todo(x), first: x.hear.length ? 'hearings' : 'bills', lines: [
@@ -139,7 +136,7 @@ APP.page('coalition', { of: 'people', name: a => { const c = LINKS.coalitionOf(a
 // ---------- what is saved ----------
 /** Follow. 'all' stays 'all' when one is switched on; switched off, it becomes the list of all the others (v6, setSupport) */
 const follow = (c, on) => D.setOwn('coalitions', was => { const l = was === 'all' ? camps().map(x => x.id) : Array.isArray(was) ? was : []; return !on ? l.filter(id => id !== c.id) : was === 'all' ? was : [...new Set([...l, c.id])]; },
-  on ? `You follow ${callOf(c)}. Its bills are in Bills, under Your coalitions` : `You no longer follow ${callOf(c)}`);
+  on ? `You follow ${nameOf(c)}. Its bills are in Bills, under Your coalitions` : `You no longer follow ${nameOf(c)}`);
 /** the to-dos of one bill as the database has them now: somebody else may have been first */
 const fresh = async b => { if (DEMO) return; const { data, error } = await S.supa.from('bill_todos').select('*').eq('bill_id', b.id).order('sort_order').order('created_at'); if (error) throw error; S.todos[b.id] = data || []; };
 const rowOf = (b, id) => (S.todos?.[b.id] || []).find(t => String(t.id) === String(id)), kept = () => { if (DEMO) saveStore(); };

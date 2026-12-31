@@ -33,5 +33,5 @@ export const saying = async p => { try { return await p; } catch (e) { if (/^(22
 export const stop = message => { throw Object.assign(new Error(message), { plain: true }); };
 export const few = (n, one, more = `${one}s`) => `${n || 'no'} ${n === 1 ? one : more}`;
 /** what a coalition is called, here as under People: Tobacco-Free Hawaiʻi, not CTFH */
-export const called = c => c?.public_name || c?.name || '';
+export { campName as called } from './links.js';
 export const cap = s => String(s).replace(/^./, c => c.toUpperCase());

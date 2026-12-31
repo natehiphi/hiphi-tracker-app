@@ -4,6 +4,7 @@ import * as M from './m.js';
 import { S, DB, DEMO } from '../staff6/data.js';
 import { store, saveStore } from './keep.js';
 import { ask } from './fetched.js';
+import { each } from './act.js';
 const copy = v => v === undefined ? undefined : JSON.parse(JSON.stringify(v));
 // The database gives the parts of a value back in an order of its own: two are the same when their parts are.
 const flat = v => Array.isArray(v) ? v.map(flat) : v && typeof v === 'object' ? Object.fromEntries(Object.keys(v).sort().filter(k => v[k] !== undefined).map(k => [k, flat(v[k])])) : v ?? null;
@@ -91,8 +92,8 @@ export const unseen = keys => turn(keys, false, keys.length === 1 ? 'Marked as n
 // ---------- bills and coalitions (bill_campaigns), one or many (v6: DB.addToCampaign, DB.toggleCampaign) ----------
 const campRow = (id, c) => ({ bill_id: id, campaign_id: c }), campHere = (id, c, on) => { const l = (S.billCampaigns ||= {})[id] ||= []; S.billCampaigns[id] = on ? [...new Set([...l, c])] : l.filter(x => x !== c); };
 async function putCamps(ids, c, on) {
-  if (!ids.length) return; if (!DEMO) { const t = S.supa.from('bill_campaigns');
-    if (on) fine(await t.upsert(ids.map(id => campRow(id, c)), { onConflict: 'bill_id,campaign_id', ignoreDuplicates: true })); else for (const id of ids) fine(await S.supa.from('bill_campaigns').delete().eq('bill_id', id).eq('campaign_id', c)); }
+  const t = () => S.supa.from('bill_campaigns'), add = async l => fine(await t().upsert(l.map(id => campRow(id, c)), { onConflict: 'bill_id,campaign_id', ignoreDuplicates: true }));
+  if (!ids.length) return; if (!DEMO) { if (on) await add(ids); else await each(ids, async id => fine(await t().delete().eq('bill_id', id).eq('campaign_id', c)), id => add([id])); }      // one after the other: when a later one is refused, the first ones go back in
   ids.forEach(id => campHere(id, c, on)); if (DEMO) saveStore();      // the page changes only once it is saved
 }
 /** setCoalition([bill ids], campaign id, true, 'Three bills are in Keiki now'): only the ones that change are written, and Undo puts back only those. null: nothing would change */

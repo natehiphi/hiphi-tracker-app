@@ -155,7 +155,7 @@ function acts(j) {
   const from = typeof j.gave === 'string' && j.gave !== M.me() ? `${j.gave} gave it to you` : j.held != null && M.has(j) && (!M.isLead(j.b) || j.b.leads.length > 1) && j.d?.submitted_by !== M.meId() ? `It has been with you since ${M.when(j.held)}` : '', too = M.others(j), shares = too.length && j.any && M.can.begin && A.holds(j) && !signs(j);
   const shared = from || shares ? `<p class="nx-shared">${esc(from || `${M.any(too)} can do it too. Whoever opens it first has it`)}</p>` : '', skip = nth(j.id) && afterThis(j.id) ? `<button type="button" class="nx-else" ${does('nx-skip', j.id)}>Skip</button>` : '', soft = (h => h ? `<div class="soft">${h}</div>` : '')(skip + elseWise(j)) + shared;
   if (j.kind === 'position') return `<div class="choose">${KIT.positions('position', j.bill, true)}</div>${soft}`;
-  if (j.kind === 'assign') return `<div class="choose">${KIT.people('assign', j.id, null, p => AWAY.tileSay(p, true) || KIT.few(M.working().filter(b => M.isLead(b, p)).length, 'bill'))}</div>${soft}`;
+  if (j.kind === 'assign') return `<div class="choose">${KIT.people('assign', j.id, null, KIT.ledSay)}</div>${soft}`;
   if (M.asking(j) && M.mailed(j.id)) return KIT.sent(j);
   const second = j.kind === 'check' ? `<button type="button" class="btn second" ${does('notfiled', j.id)}>${esc(k.second)}</button>` : j.nodoc || (M.asking(j) && !M.chairsTo(j.b).length) || (k.out === 'letter' && !M.DEMO && !j.doc) ? '' : k.out ? `<button type="button" class="btn second" ${does('finish', j.id)}>${j.kind === 'fix' ? `Send it again<span class="sr">: ${esc(k.second)}</span>` : esc(k.second)}${line('tick')}</button>` : `<button type="button" class="btn second" ${does('nx-change', j.id)}>${esc(k.second)}</button>`;
   // Filing is a step of its own: the PDF, the Capitol's page, its questions with our answers (filing.js).
@@ -218,7 +218,7 @@ function sun() {
   let t = ''; for (let i = 0; i < 12; i++) t += `M${at(i, 44)}L${at(i, i % 3 ? 41.5 : 39)}`;
   return `<div class="dawn" aria-hidden="true"><svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="50"/><path class="marks" d="${t}"/><path class="hands" pathLength="1" d="M${at(10.35, 16)}L50 50L${at(1.35, 33)}"/></svg></div>`;
 }
-const takes = j => M.canTake(j) && !M.adminJob(j) && !(panel && panel.id === j.id) ? AWAY.backSay() || `<div class="soft"><button type="button" ${does('takeover', j.id)}>Do it yourself</button></div>` : '';
+const takes = j => M.canTake(j) && !M.adminJob(j) && !(panel && panel.id === j.id) ? AWAY.backSay() || `<div class="soft"><button type="button" ${does('takeover', j.id)}>Take it over</button></div>` : '';
 const passedSays = j => `${esc(j.bill)}: ${M.notYet(j)}. Accepted late until ${keep(M.when(j.cap))}`;
 // Handed on with the time nearly out is not done. Until it is filed the page says who has it and how long is left, in their gold.
 function out(j) {

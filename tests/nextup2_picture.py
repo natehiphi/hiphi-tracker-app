@@ -63,8 +63,8 @@ def sizes(p):
 def people(p):
     b, pg, errs = start(p, '2026-03-16'); go(pg, '#picture'); l = pg.evaluate("() => [...document.querySelectorAll('.picture-who li a')].map(a => [a.dataset.p, +a.querySelector('.picture-count').innerText, a.getAttribute('href'), a.querySelectorAll('.picture-jobs i').length])"); ok(l and l[0][0] == 'Kris' and l[0][2] == '#next-up/all' and all(x[1] == x[3] for x in l), 'who has what: you first, a mark for each job', l)
     for who, n, h, _ in l[1:4]: go(pg, h); ok(pg.locator(f'{V} .team-cards li').count() == n and said(pg).find(who) >= 0, f'who has what: {who} has {n}, and the page shows them', said(pg)[:200])
-    go(pg, '#picture/team'); s = said(pg); n = num(s.split('things')[0][-4:]); ok(pg.locator(f'{V} .team-rows li').count() == n, 'the team’s day: the sentence counts its rows', s[:200]); ok(all(x in s for x in ('Hearings today', 'Nudge Patti', 'Step in', 'have no lead')), 'the team’s day: hearings, reminders, stepping in, bills without a lead', s)
-    pg.locator(f'{V} .team-take').first.click(); s = leaf(pg, 'Step in'); ok('Do it yourself' in s and 'Give to someone' in s, 'step in: do it yourself or give it to somebody', s); shut(pg)
+    go(pg, '#picture/team'); s = said(pg); n = num(s.split('things')[0][-4:]); ok(pg.locator(f'{V} .team-rows li').count() == n, 'the team’s day: the sentence counts its rows', s[:200]); ok(all(x in s for x in ('Hearings today', 'Nudge Patti', 'Take it over', 'have no lead')), 'the team’s day: hearings, reminders, taking over, bills without a lead', s)
+    pg.locator(f'{V} .team-take').first.click(); s = leaf(pg, 'Take it over?'); ok('Take it over' in s and 'Give to someone' in s, 'take over: have it yourself or give it to somebody', s); shut(pg)
     pg.locator(f'{V} [data-a="#bills?who=all&lead=nobody"]').click(); pg.wait_for_function("() => document.querySelectorAll('#v-bills .li-r').length > 0"); ok('no lead' in said(pg).lower() or 'nobody' in said(pg).lower(), 'bills without a lead open as a list', said(pg)[:300]); ok(not errs, 'people: no script error', errs); b.close()
 
 @test
@@ -104,7 +104,7 @@ def leads(p):
     def setup(rec):
         for a in list(rec.data['bill_assignments']):
             if a['bill_id'] == next(b['id'] for b in rec.data['bills'] if b['bill_number'] == 'HB2444'): rec.data['bill_assignments'].remove(a)
-    t = march(p, setup); pg = t.pg; go(pg, '#picture'); li = pg.locator(f'{V} .picture-risk li[data-why=nolead]').first; ok(li.count() == 1, 'lead: a bill nobody leads is at risk', said(pg)[:500]); n = li.get_attribute('data-n'); li.locator('button').click(); leaf(pg, 'Who leads it?'); pg.locator('#leaf [data-do=picture-led][data-b=Kevin]').click(); pg.wait_for_function("() => document.querySelector('#leaf').hidden"); w = t.rec.writes_to('bill_assignments', 'POST'); b = w[-1]['body'] if w else {}; b = b[0] if isinstance(b, list) else b
+    t = march(p, setup); pg = t.pg; go(pg, '#picture'); li = pg.locator(f'{V} .picture-risk li[data-why=nolead]').first; ok(li.count() == 1, 'lead: a bill nobody leads is at risk', said(pg)[:500]); n = li.get_attribute('data-n'); li.locator('button').click(); leaf(pg, 'Choose a lead'); pg.locator('#leaf [data-do=togglelead][data-b=Kevin]').click(); pg.wait_for_function("() => document.querySelector('#leaf').hidden"); w = t.rec.writes_to('bill_assignments', 'POST'); b = w[-1]['body'] if w else {}; b = b[0] if isinstance(b, list) else b
     ok(b.get('advocate_id') == by(t.rec, 'KV')['id'] and b.get('bill_id') == next(x['id'] for x in t.rec.data['bills'] if x['bill_number'] == n.replace(' ', '')), 'lead: saved as Staff v6 saves it, in bill_assignments', w); ok(not pg.locator(f'{V} .picture-risk li[data-why=nolead][data-n="{n}"]').count(), 'lead: the row does not ask any more'); t.done('lead')
 
 @test

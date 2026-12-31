@@ -69,7 +69,7 @@ def address(p):
 def days(p):
     """what is due today says today under every day; a lead to choose is not "testimony due"; a bill whose hearing you asked for stays yours"""
     t = Practice(p, at='#week'); s = t.view(); ok('due 10:00 AM today, 1 hour left' in s.replace('\xa0', ' ') and 'Mon 10:00 AM' not in s and 'by Mon 11:00' not in s, 'Week: due today, and how long is left', s[:900])
-    t.go('#ahead'); s = t.view(); ok('Choose who leads 1 bill' in s, 'Ahead: to choose a lead has its own words', s[:1200]); rows = t.js("() => [...document.querySelectorAll('.view:not([hidden]) li, .view:not([hidden]) details')].map(e => e.innerText).filter(x => /^Testimony due/.test(x))"); ok(not any('HB 2444' in x or 'SB 3125' in x for x in rows), 'Ahead: a bill without a lead is not under testimony', rows)
+    t.go('#ahead'); s = t.view(); ok('Choose a lead for 1 bill' in s, 'Ahead: to choose a lead has its own words', s[:1200]); rows = t.js("() => [...document.querySelectorAll('.view:not([hidden]) li, .view:not([hidden]) details')].map(e => e.innerText).filter(x => /^Testimony due/.test(x))"); ok(not any('HB 2444' in x or 'SB 3125' in x for x in rows), 'Ahead: a bill without a lead is not under testimony', rows)
     r = t.js("""async () => { const M = await import('/nextup2/m.js'), A = await import('/nextup2/act.js'), C = await import('/nextup2/count.js'), APP = window.__nextup.APP, j = M.mine(M.me()).find(x => x.kind === 'ask' && x.bill === 'HB 1991'), n = C.ours('me').length; if (!j) return null;
       await APP.change(() => A.finish(j.id), { stay: true }); return [n, C.ours('me').length, M.yoursBill(M.bill('HB 1991')), M.bill('HB 1991').asked]; }"""); ok(r and r[3] and r[2] and r[0] == r[1], 'asked: the bill stays yours while the chair has not answered', r); t.done('days')
 
@@ -93,7 +93,7 @@ def practice(p):
 @test
 def names(p):
     """coalitions by their full names; Supporters is offered once there is something to see; a photo that does not come leaves no box"""
-    t = Practice(p, at='#coalitions'); s = t.view(); ok('Tobacco-Free Hawaiʻi' in s and 'CTFH' not in s and 'HIAPA' not in s, 'coalitions: full names', s[:300]); real = t.js("() => !!window.__nextup.APP.views.supporters.top"); ok(real or 'Supporters' not in t.text('#tops'), 'no word for a page that is not here yet', t.text('#tops'))
+    t = Practice(p, at='#coalitions'); s = t.view(); ok('Tobacco-Free Hawaiʻi, CTFH' in s and 'Drug-Free Hawaiʻi' in s and 'Climate & Health,' not in s, 'coalitions: full names, and the short one beside them where the team uses it', s[:300]); real = t.js("() => !!window.__nextup.APP.views.supporters.top"); ok(real or 'Supporters' not in t.text('#tops'), 'no word for a page that is not here yet', t.text('#tops'))
     t.pg.route('**/*.jpg', lambda r: r.abort()); t.go('#legislator/' + str(t.js("async () => { const M = await import('/nextup2/m.js'); return M.legs().find(l => l.photo).id; }"))); ok(t.js("() => [...document.querySelectorAll('.people-photo')].every(e => getComputedStyle(e).visibility === 'hidden' || e.naturalWidth > 0)"), 'no grey box where a photo has not come')
     t.go('#committees'); s = t.view(); n = s.split(' committees have a bill of yours')[0].split()[-1]; ok(f'Have a bill of ours {n}' in s, 'committees: one number for yours', s[:300]); t.done('names')
 

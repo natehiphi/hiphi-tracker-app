@@ -109,7 +109,7 @@ const filters = [
   { key: 'senate', name: 'Senate district', rare: true, many: true, options: districts('senate_district', 'Senate'), words: v => `Senate ${v}`, test: (p, v) => p.senate_district === +v },
   { key: 'title', name: 'They are', rare: true, many: true, options: used('titles', titleLabel), words: v => titleLabel(v) || 'Something else', test: has('titles') },
   { key: 'bill', name: 'Follows a bill', rare: true, many: true, options: used('bill_ids', id => { const b = billOf(id); return b ? `${b.number}, ${b.name}` : ''; }), words: () => 'A bill of another year', test: has('bill_ids') },
-  { key: 'coalition', name: 'Follows bills of a coalition', rare: true, many: true, options: () => (S.campaigns || []).filter(c => !c.archived_at).map(c => [String(c.id), c.public_name || c.name]), words: () => 'A coalition that is closed', test: (p, v) => campsOf(p).has(v) },
+  { key: 'coalition', name: 'Follows bills of a coalition', rare: true, many: true, options: () => LINKS.camps().map(c => [String(c.id), LINKS.campName(c)]), words: () => 'A coalition that is closed', test: (p, v) => campsOf(p).has(v) },
   { key: 'list', name: 'Follows a list', rare: true, many: true, options: used('list_ids', id => (S.lists || []).find(l => l.id === id)?.title || ''), words: () => 'A list', test: has('list_ids') },
   { key: 'account', name: 'Has an account', rare: true, options: () => [['yes', 'Yes'], ['no', 'No']], test: (p, v) => (v === 'yes') === !!p.has_account },
 ];

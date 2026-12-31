@@ -5,7 +5,6 @@ import * as M from './m.js';
 import * as A from './act.js';
 import * as C from './count.js';
 import * as U from './ui.js';
-import * as AWAY from './awayui.js';
 import { together } from './build.js';
 import { S, DEMO } from '../staff6/data.js';
 import { KIT as K } from './kit.js';
@@ -39,7 +38,7 @@ const until = t => { const m = Math.round((t - M.now()) * 60); return m < 61 ? M
 const reason = x => x.why === 'late' ? `Testimony late, ${until(x.until)}.` : x.why === 'filing' ? `Not filed, ${until(x.until)}.` : x.why === 'ask' ? `No hearing, last day to ask is ${lastDay(x.until)}.` : `No hearing, ask by ${lastDay(x.until)}.`;
 function riskButton(x) {
   const me = M.me(), j = x.job, main = (say, ...p) => `<button type="button" class="btn main small u-small picture-mine" ${does(...p)}>${say}</button>`, plain = (say, ...p) => `<button type="button" class="btn second small u-small" ${does(...p)}>${say}</button>`;
-  if (!x.who.length) return plain('Choose a lead', 'leaf', 'picture-lead', x.b.number);
+  if (!x.who.length) return plain('Choose a lead', 'leaf', 'billmenu-lead', x.b.number);
   if (x.who.includes(me)) return j ? main(VERB[j.kind] || 'Ask the chair', 'job', j.id) : main('Ask the chair', 'page', 'bill', x.b.number);
   if (!j) return plain('Open the bill', 'page', 'bill', x.b.number);
   return nudge(j) || (reachable(j).length ? '' : plain('Take it over', 'leaf', 'nudge', `${j.id}|${x.who[0]}`));
@@ -49,11 +48,6 @@ const riskRow = (x, i) => { const gone = x.who.length === 1 && x.who[0] !== M.me
 // None of one's own: the title says so already. A heading over nothing would be a hole, so there is the way to the team's instead.
 const othersRisk = who => { const k = who === 'me' ? C.atRisk(C.ours()).length : 0; return k ? U.empty(`${k} of the team’s other bills ${k === 1 ? 'is' : 'are'} at risk.`, 'See them', ['to', '#picture']) : ''; };
 const riskPart = (l, risk, who, words) => !risk.length && !words ? othersRisk(who) : `<section class="picture-risk"><h2>${words || 'At risk'}</h2>${risk.length ? `<ol class="picture-rows">${risk.slice(0, ROWS).map(riskRow).join('')}</ol>${risk.length > ROWS ? door(`See all ${risk.length}`, 'risk', who, { risk: '1' }, risk.map(x => x.b), 'picture-go picture-more') : ''}` : ''}</section>`;
-// Choosing who leads a bill nobody leads, without leaving the page. After it the row is gone from At risk, or it is that person's.
-U.panel('picture-lead', n => { const b = M.bill(n); if (!b) return { title: 'This bill is not here', html: '' }; const led = b.leads, t = M.askDay(n); return led.length ? { title: `${together(led)} ${led.length > 1 ? 'lead' : 'leads'} it now`, sub: `${b.name}, ${b.number}`, html: `<button type="button" class="btn main" ${does('page', 'bill', n)}>Open the bill${line('next', 28)}</button>` } : { title: 'Who leads it?', sub: `${b.name}, ${b.number}`, html: `<p class="team-now">${t != null && M.dayOf(t) >= 0 ? `Whoever leads it asks for a hearing. The last day to ask is ${esc(lastDay(t))}.` : 'Whoever leads it asks for its hearings and has its testimony written.'}</p>${K.people('picture-led', n, '', p => AWAY.tileSay(p, true) || ledSay(p))}` }; });
-const ledSay = p => { const k = M.working().filter(b => M.isLead(b, p)).length;      // the same number as on a bill and on the page of a teammate
-  return k ? `Leads ${few(k)}` : 'No bills'; };
-APP.saves('picture-led'); APP.verbs['picture-led'] = async (n, who) => { if (await APP.change(() => A.lead(n, who), { stay: true })) APP.close(); };
 
 // ---------- who has what ----------
 const MARKS = 12;

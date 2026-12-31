@@ -4,6 +4,7 @@ import * as M from './m.js';
 import * as A from './act.js';
 import { KIT as K } from './kit.js';
 import * as AWAY from './awayui.js';
+import * as C from './count.js';
 import { APP } from './app.js';
 import { can } from './can.js';
 import { typed, store, saveStore, mine } from './keep.js';
@@ -126,7 +127,7 @@ const sheet = (key, when, what, who) => `<button type="button" class="p-one-said
 const nb = K.nb;
 // The two things a bill needs from us: a position, and people who lead it. A name hands it over; a second lead is a choice of its own. A name pressed again steps down.
 const adding = b => M.can.leads && (b.leads.length > 1 || b.leads.length === 1 && open.has('two:' + b.number));
-const choices = (n, side, lead) => { const b = M.bill(n); return !side && !lead ? '' : `<div class="p-pick">${side ? `<div>${b.position == null && b.about ? `<p class="p-about">${esc(b.about)}</p>` : ''}<p class="p-ask">Our position</p>${K.positions('position', n)}</div>` : ''}${lead ? `<div><p class="p-ask">${adding(b) && b.leads.length === 1 ? `Who leads it with ${esc(you(b.leads[0]).toLowerCase() === 'you' ? 'you' : b.leads[0])}?` : 'Who leads it?'}</p>${K.people('togglelead', n, null, p => AWAY.tileSay(p, true) || K.few(led(p).length, 'bill'), p => b.leads.includes(p))}${M.can.leads && b.leads.length === 1 ? `<button type="button" class="p-quiet p-second" data-key="two:${esc(n)}" aria-pressed="${adding(b)}" ${does('unfold', 'two:' + n)}>${adding(b) ? 'Only one lead' : 'Add a second lead'}</button>` : ''}${M.isLead(b) ? `<button type="button" class="btn small second p-down" ${does('unlead', n)}>Step down as lead</button>` : ''}</div>` : ''}</div>`; };
+const choices = (n, side, lead) => { const b = M.bill(n); return !side && !lead ? '' : `<div class="p-pick">${side ? `<div>${b.position == null && b.about ? `<p class="p-about">${esc(b.about)}</p>` : ''}<p class="p-ask">Our position</p>${K.positions('position', n)}</div>` : ''}${lead ? `<div><p class="p-ask">${adding(b) && b.leads.length === 1 ? `Who leads it with ${esc(you(b.leads[0]).toLowerCase() === 'you' ? 'you' : b.leads[0])}?` : 'Who leads it?'}</p>${K.people('togglelead', n, null, K.ledSay, p => b.leads.includes(p))}${M.can.leads && b.leads.length === 1 ? `<button type="button" class="p-quiet p-second" data-key="two:${esc(n)}" aria-pressed="${adding(b)}" ${does('unfold', 'two:' + n)}>${adding(b) ? 'Only one lead' : 'Add a second lead'}</button>` : ''}${M.isLead(b) ? `<button type="button" class="btn small second p-down" ${does('unlead', n)}>Step down as lead</button>` : ''}</div>` : ''}</div>`; };
 // ---------- a bill we do not track ----------
 // Its page is billpage.js's. Here is only what is asked before it goes on our list: the issue, our position, who leads it.
 place('untracked', n => { const f = F.outside(n), num = String(n).replace(/ of \d+$/, ''); if (M.bill(n)) return { title: 'It is on our list', html: `<button type="button" class="btn main" ${does('page', 'bill', n)}>Open the bill${line('next', 28)}</button>` };
@@ -185,11 +186,13 @@ K.sinceThen = sinceThen; K.unsentOn = unsentOn;
 Object.assign(K, { sayIt, talkBtn, choices, pastOf, letterKey, does2, isDoing, copy, contact, pic, page, fit, fold, heardDay, few, times, askedFor, promised, filed, sentIt, livesOn, ONLY, readUrl: F.readUrl });
 
 // ---------- the team ----------
-const led = p => M.working().filter(b => M.isLead(b, p));
+const led = p => C.leads(p);
+/** under a name wherever a lead is chosen: how many bills are with them already, or that they are away */
+K.ledSay = p => AWAY.tileSay(p, true) || (n => n ? K.few(n, 'bill') : 'No bills')(led(p).length);
 // Somebody is away: their job, done by you, or given to somebody else. Only for whoever may, and only where it can really be done.
 // What the admin leads is taken over whole: whoever takes it leads the bill, and it is not handed to anybody else from here.
 K.askToo = askToo;
-const help = j => { if (!M.canTake(j)) return ''; const away = AWAY.backSay(); if (M.adminJob(j)) return away || `<div class="p-help"><button type="button" class="btn small second" ${does('takeover', j.id)}>Take over this bill</button><p>You lead it then, not ${esc(M.list(j.b.leads))}.</p></div>`; const key = 'hand:' + j.id, one = M.others(j).length === 1 ? M.others(j)[0] : null; return `<div class="p-help">${away || `<button type="button" class="btn small second" ${does('takeover', j.id)}>Do it yourself</button>`}${A.canGive(j) ? `<button type="button" class="p-quiet" data-key="${esc(key)}" aria-expanded="${open.has(key)}" ${does('unfold', key)}>${A.holds(j) || M.asking(j) ? 'Give to someone' : 'Hand over the bill'}</button>${open.has(key) ? K.people('handto', j.id, one, AWAY.tileSay) : ''}` : ''}</div>`; };
+const help = j => { if (!M.canTake(j)) return ''; const away = AWAY.backSay(); if (M.adminJob(j)) return away || `<div class="p-help"><button type="button" class="btn small second" ${does('takeover', j.id)}>Take it over</button><p>You lead the bill then, not ${esc(M.list(j.b.leads))}.</p></div>`; const key = 'hand:' + j.id, one = M.others(j).length === 1 ? M.others(j)[0] : null; return `<div class="p-help">${away || `<button type="button" class="btn small second" ${does('takeover', j.id)}>Take it over</button>`}${A.canGive(j) ? `<button type="button" class="p-quiet" data-key="${esc(key)}" aria-expanded="${open.has(key)}" ${does('unfold', key)}>${A.holds(j) || M.asking(j) ? 'Give to someone' : 'Hand over the bill'}</button>${open.has(key) ? K.people('handto', j.id, one, AWAY.tileSay) : ''}` : ''}</div>`; };
 K.help = help;
 // ---------- the stand-ins for what a main button opens ----------
 const mail = j => M.mail(j).join('\n\n');
@@ -239,8 +242,8 @@ Object.assign(V, {
   unfold: key => { const on = !open.has(key); on ? open.add(key) : open.delete(key); again(on && key.startsWith('name:') ? '.p-form input' : on && key.startsWith('nudge:') ? '.p-nudge .btn' : `[data-key="${CSS.escape(key)}"]`); },
   // Chosen: the choice folds away again, and says what it now is.
   position: async (n, p) => { const v = p === 'm' ? 'm' : +p, at = APP.leafOpen || APP.view === 'bill'; if (!at) return APP.change(() => A.position(n, v), { stay: true, tell: true }); const had = open.has('pos:' + n); open.delete('pos:' + n); const e = await stay(() => A.position(n, v), K.placing ? null : '[data-key=pos]'); if (!e && had) { open.add('pos:' + n); again(); } },
-  togglelead: (n, who) => { const b = M.bill(n); if (who === M.me() && b.leads.length === 1 && b.leads[0] === who) { open.delete('lead:' + n); open.delete('two:' + n); return APP.leafId === 'billmenu-lead' ? APP.close() : again('[data-key=lead]'); }      // the only lead, marked already: that settles it. Stepping down has its own button
-    const off = b.leads.includes(who), more = adding(b) || !b.leads.length; if (M.can.leads && (off || more)) open.add('lead:' + n); else open.delete('lead:' + n); open.delete('two:' + n); return stay(() => off ? A.unlead(n, who) : A.lead(n, who, !more), off || more ? null : '[data-key=lead]'); },
+  togglelead: (n, who) => { const b = M.bill(n), none = !b.leads.length; if (who === M.me() && b.leads.length === 1 && b.leads[0] === who) { open.delete('lead:' + n); open.delete('two:' + n); return APP.leafId === 'billmenu-lead' ? APP.close() : again('[data-key=lead]'); }      // the only lead, marked already: that settles it. Stepping down has its own button
+    const off = b.leads.includes(who), more = adding(b) || !b.leads.length; if (M.can.leads && (off || more)) open.add('lead:' + n); else open.delete('lead:' + n); open.delete('two:' + n); return stay(() => off ? A.unlead(n, who) : A.lead(n, who, !more), off || more ? null : '[data-key=lead]').then(e => { if (e && none && APP.leafId === 'billmenu-lead') APP.back(); return e; }); },      // a bill nobody led has its lead now: the panel has its answer
   lead: (n, who) => stay(() => A.lead(n, who || M.me()), '[data-key=lead]'),
   unlead: n => { open.delete('lead:' + n); return stay(() => A.unlead(n, M.me()), '[data-do=lead]'); },
   follow: n => stay(() => A.follow(n, !M.follows(M.bill(n))), '[data-do=follow]'),

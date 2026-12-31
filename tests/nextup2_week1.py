@@ -31,7 +31,7 @@ def takeover(p):
         t = Practice(p, who); l = JOBS(t); ok(sorted(x['kind'] for x in l) == ['ask', 'fix', 'write'], f'{name}: Nate has three kinds of work', l)
         for j in l:
           tag = f'{name}, {j["kind"]}'; t.pg.evaluate("n => window.__nextup.APP.leaf('bill', n)", j['bill']); t.pg.wait_for_timeout(600); s = t.text('#v-bill')
-          ok('Take over this bill' in s and 'You lead it then, not Nate' in s and 'Give to someone' not in s and 'Lead this bill' not in s, f'{tag}: its page offers the bill, and says what that means', s[:400]); t.shot(f'takeover-{who}')
+          ok('Take it over' in s and 'You lead the bill then, not Nate' in s and 'Give to someone' not in s and 'Lead this bill' not in s, f'{tag}: its page offers the bill, and says what that means', s[:400]); t.shot(f'takeover-{who}')
           t.press('#v-bill [data-do=takeover]', 1300); r = t.pg.evaluate("n => { const M = window.__nextup.M, b = M.bill(n); return { leads: b.leads, mine: M.mine(M.me()).some(j => j.bill === n), nate: M.mine('Nate').some(j => j.bill === n) }; }", j['bill'])
           ok(r['leads'] == [name] and r['mine'] and not r['nate'], f'{tag}: leads it now, has the work, and Nate has not', r); said = t.pg.inner_text('body'); ok(f'You lead {j["bill"]} now, not Nate' in said.replace('\xa0', ' ') or f'You lead {j["bill"]}, not Nate' in said.replace('\xa0', ' '), f'{tag}: the line says so', said[-300:])
           t.pg.locator('button:visible', has_text=re.compile(r'^Undo')).first.click(); t.pg.wait_for_timeout(900); ok(t.pg.evaluate("n => window.__nextup.M.bill(n).leads", j['bill']) == ['Nate'], f'{tag}: Undo gives it back to Nate')

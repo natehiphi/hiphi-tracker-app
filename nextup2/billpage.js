@@ -42,7 +42,7 @@ export function sayOf(n, plain) {
 
 // ---------- the job ----------
 const field = (tone, label, title, html) => `<section class="billpage-job bp-move ${tone}" aria-label="${label}"><h2 class="d">${title}</h2>${html}</section>`;
-const whoLeads = n => `<div class="billpage-acts bp-do"><button type="button" class="btn main" ${does('leaf', 'billmenu-lead', n)}>Choose who leads it${line('next', 28)}</button>${M.offersLead(M.bill(n)) ? `<button type="button" class="btn second" ${does('lead', n)}>Lead it yourself</button>` : ''}</div>`;
+const whoLeads = n => `<div class="billpage-acts bp-do"><button type="button" class="btn main" ${does('leaf', 'billmenu-lead', n)}>Choose a lead${line('next', 28)}</button>${M.offersLead(M.bill(n)) ? `<button type="button" class="btn second" ${does('lead', n)}>Lead it</button>` : ''}</div>`;
 function job(n, b) {
   const w = M.moveOf(n), j = w.job; if (b.stage === 'law' || w.tone === 'stopped' || w.tone === 'watch') return '';
   if (w.tone === 'capitol') return b.leads.length || b.position == null ? '' : field('nobody', 'Nobody leads it', 'Nobody leads it', whoLeads(n));

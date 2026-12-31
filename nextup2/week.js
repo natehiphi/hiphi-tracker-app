@@ -45,7 +45,7 @@ const watched = () => everything().filter(r => r.watch && !r.h.cancelled);
 const over = h => h.at <= M.now(), ahead = r => !r.h.cancelled && !over(r.h);
 // Each hearing named by its issue, for whoever asks for it: a column of the list, a line on the card.
 const named = x => String(x.cols || '').split(',').includes('issue'), issuesOf = r => [...new Set((r.watch ? r.all : r.ours).flatMap(n => M.bill(n).issues.map(i => i.name)))];
-const camps = () => (S.campaigns || []).filter(c => !c.archived_at), inCamp = (n, v) => (S.billCampaigns?.[M.bill(n).id] || []).includes(camps().find(c => c.slug === v || c.id === v)?.id), slugOf = i => i.slug || M.slug(i.name), ofIssue = (n, v) => M.bill(n).issues.some(i => slugOf(i) === v), some = (v, f) => String(v).split(',').some(f);
+const inCamp = (n, v) => (S.billCampaigns?.[M.bill(n).id] || []).includes(L.camps().find(c => c.slug === v || c.id === v)?.id), slugOf = i => i.slug || M.slug(i.name), ofIssue = (n, v) => M.bill(n).issues.some(i => slugOf(i) === v), some = (v, f) => String(v).split(',').some(f);
 /** the bills a hearing shows: yours, or all of ours, and of a filter only those it asks for */
 function billsOf(r, x = q()) {
   let l = r.watch ? r.all : x.who === 'me' && !x.coalition ? (r.yours.length ? r.yours : r.ours.length ? r.ours : r.all) : r.ours.length ? r.ours : r.all;
@@ -75,7 +75,7 @@ const chamberOf = r => r.h.by.map(c => M.committee(c).chamber), one = v => v && 
 const filters = [
   { key: 'needs', name: 'What needs us', none: 'All', options: () => NEEDS, test: (r, v) => !!NEEDS.find(x => x[0] === v)?.[2](r) },
   { key: 'issue', name: 'Issue', many: true, words: v => M.issueOf(v) || v, options: () => (S.issues || []).filter(i => !i.archived_at).map(i => [slugOf(i), i.name]).sort((a, b) => a[1].localeCompare(b[1])), test: (r, v) => (r.watch ? r.all : r.ours.concat(r.yours)).some(n => ofIssue(n, v)) },
-  { key: 'coalition', name: 'Coalition', many: true, options: () => camps().map(c => [c.slug || c.id, c.public_name || c.name]), test: (r, v) => r.all.some(n => inCamp(n, v)) },
+  { key: 'coalition', name: 'Coalition', many: true, options: () => L.camps().map(c => [L.campSlug(c), L.campName(c)]), test: (r, v) => r.all.some(n => inCamp(n, v)) },
   { key: 'chamber', name: 'Chamber', options: () => [['House', 'House'], ['Senate', 'Senate']], test: (r, v) => chamberOf(r).includes(v) },
 ];
 function title(x, n) {

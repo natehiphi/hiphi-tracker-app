@@ -148,7 +148,7 @@ function pick(i) {
   switch (r.type) {
     case 'do': return APP.change(r.run, { stay: true, tell: true });
     case 'act': return APP.verbs[r.press[0]](...r.press.slice(1));
-    case 'ask': return APP.to(r.id);
+    case 'ask': return r.who ? leaf('team-write', r.who) : APP.to(r.id);
     case 'job': return r.other ? APP.open('bill', r.bill) : APP.go('next-up', r.id);      // Next Up holds only your own list
     case 'letter': return leaf('past', r.key);
     case 'note': return APP.to(`${write({ v: 'legislator', a: r.id })}/talks`);

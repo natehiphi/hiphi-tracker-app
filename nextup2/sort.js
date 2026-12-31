@@ -8,7 +8,6 @@ import { suggestIssue } from '../staff6/suggest_issue.js';
 import * as M from './m.js';
 import { KIT as K } from './kit.js';
 import { APP } from './app.js';
-import * as AWAY from './awayui.js';
 import { spaced } from './build.js';
 import { mine, saveMine, saveStore, store } from './keep.js';
 import { ROW } from './build.js';
@@ -119,7 +118,7 @@ const forget = id => picks.delete(String(id));
 const who = id => M.nameOfId(id);
 // [who, why]: both are saved with the answer, so both are named for what they are (critic, 23 Dec: unlabelled, the issue read as a summary of the bill).
 // A coalition's short name alone reads as nothing to somebody new (R-440). "General HIPHI" is the general list, not a coalition.
-const coalition = c => /coalition$|^general\b/i.test(c.name) ? c.name : `the ${c.name} coalition`;
+const coalition = c => (n => /coalition$|^general\b/i.test(n) ? n : `the ${n} coalition`)(L.campName(c));
 const leadWords = c => [c.leadId === S.me.id ? 'You' : who(c.leadId), c.leadId === c.owner ? (c.owner === S.me.id ? ', since this is your issue' : ', who has this issue') : c.leadId === c.runs ? (c.runs === S.me.id ? `, since you run ${coalition(c.camp)}` : `, who runs ${coalition(c.camp)}`) : ''];
 const pill = (on, attrs, words) => `<button type="button" aria-pressed="${on}" ${attrs}>${words}</button>`;
 const ask = (title, pills, more) => `<div><p class="p-ask">${title}</p><div class="stand" role="group" aria-label="${title}">${pills}</div>${more || ''}</div>`;
@@ -131,7 +130,7 @@ function issueAsk(r, c) {
 function leadAsk(r, c) {
   const first = c.first, words = c.owner ? (c.owner === S.me.id ? 'You, who have this issue' : `${esc(who(c.owner))}, who has this issue`) : c.runs && c.runs !== S.me.id ? `${esc(who(c.runs))}, who runs ${esc(coalition(c.camp))}` : 'You';
   return ask('Who leads it?', `${pill(c.leadId === first, does('newwho', r.id), words)}${c.leadId !== first ? pill(true, does('newwho', r.id, who(c.leadId)), c.leadId === S.me.id ? 'You' : esc(who(c.leadId))) : ''}<button type="button" aria-expanded="${!!c.d.people}" ${does('newpeople', r.id)}>Somebody else</button>`,
-    c.d.people ? K.people('newwho', r.id, null, p => { const gone = AWAY.tileSay(p, true), n = M.working().filter(b => M.isLead(b, p)).length; return gone || (n ? K.few(n, 'bill') : 'No bills'); }, p => M.idOf(p) === c.leadId) : '');
+    c.d.people ? K.people('newwho', r.id, null, K.ledSay, p => M.idOf(p) === c.leadId) : '');
 }
 /** the three questions, in the panel where a new bill is worked on (also a bill added from search) */
 function newAsk(r) {
@@ -236,7 +235,7 @@ LIST.define(NEW, {
   groups: q => q.words ? [] : [{ key: 'new', name: 'To sort', test: i => i.fresh && !i.later }, { key: 'later', name: 'Put off until later', test: i => i.fresh }, { key: 'done', name: 'Sorted lately', test: () => true }],
   filters: [
     { key: 'words', name: 'Words', words: true, test: (i, v) => { const t = M.slug(`${i.r.title || ''} ${i.r.description || ''} ${i.r.bill_number} ${keyOf(i.r)}`); return M.slug(v).split('-').filter(Boolean).every(w => t.startsWith(w) || t.includes(`-${w}`)); } },
-    { key: 'coalition', name: 'Coalition', many: true, options: () => campsWith().map(c => [c.slug || c.id, c.public_name || c.name]), test: (i, v) => (i.r.matches || []).some(m => { const c = camp(m.campaign_id); return c && (c.slug === v || c.id === v); }) },
+    { key: 'coalition', name: 'Coalition', many: true, options: () => campsWith().map(c => [L.campSlug(c), L.campName(c)]), test: (i, v) => (i.r.matches || []).some(m => { const c = camp(m.campaign_id); return c && (c.slug === v || c.id === v); }) },
     { key: 'issue', name: 'Likely issue', many: true, options: () => [...issueList().map(x => [x.slug || M.slug(x.name), x.name]), ['none', 'None yet']], test: (i, v) => { const x = i.fresh && issueFor(i.r); return v === 'none' ? i.fresh && !x : !!x && (x.slug || M.slug(x.name)) === v; } },
     { key: 'list', name: 'On whose list', none: 'Anyone', many: true, options: () => [...M.people().map(p => [M.personOf(p)?.initials || p, p === M.me() ? 'You' : p]), ['nobody', 'Nobody']], test: (i, v) => { const l = i.fresh ? leads(i.r) : []; return i.fresh && (v === 'nobody' ? !l.length : l.some(id => M.personOf(who(id))?.initials === v)); } },
     { key: 'chamber', name: 'Began in', rare: true, options: () => [['H', 'House'], ['S', 'Senate']], test: (i, v) => i.r.bill_number.startsWith(v) },

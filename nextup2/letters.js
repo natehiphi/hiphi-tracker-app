@@ -14,7 +14,7 @@ import { LIST } from './list.js';
 const { esc, does, line } = K, nb = s => `<span class="nb">${s}</span>`, me = () => M.me(), split = v => String(v || '').split(',').filter(Boolean), year = () => M.state().year;
 const STATE = { write: 'write', position: 'write', assign: 'write', fix: 'fix', approve: 'approve', second: 'second', file: 'file', late: 'file', check: 'check' };
 const STATES = [['write', 'To write'], ['fix', 'Sent back'], ['approve', 'Waiting for approval'], ['second', 'Second approval'], ['file', 'Ready to file'], ['check', 'Did it go in?'], ['filed', 'Filed'], ['missed', 'Did not go in']];
-const DO = { write: 'Write it', position: 'Choose position', assign: 'Choose who leads', fix: 'Fix it', approve: 'Approve it', second: 'Second approval', file: 'File it', late: 'File it' };
+const DO = { write: 'Write it', position: 'Choose position', assign: 'Choose a lead', fix: 'Fix it', approve: 'Approve it', second: 'Second approval', file: 'File it', late: 'File it' };
 const open = r => !!r.job, late = r => open(r) && r.st !== 'check' && (r.job.kind === 'late' || !!r.job.late), on = t => M.dayOf(t) === 0 ? M.time(t) : M.date(t);
 
 // ---------- the rows: one for each piece of testimony ----------

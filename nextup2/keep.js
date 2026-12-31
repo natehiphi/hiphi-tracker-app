@@ -11,12 +11,14 @@ export const store = Object.assign(JSON.parse(JSON.stringify(EMPTY)), DEMO ? rea
 // What Setup changes stays in this tab as well: new or changed accounts, a coalition's words, joined or put-away issues. Only what is no longer as the practice day began is kept.
 // Not in the practice week, whose record several people share: there one person's whole list would lie over another's.
 const LISTS = ['campaigns', 'issues', 'billIssues'], ACCOUNT = ['id', 'full_name', 'initials', 'email', 'is_admin', 'can_approve', 'is_reviewer', 'is_active'], account = a => Object.fromEntries(ACCOUNT.map(k => [k, a[k] ?? null])); let began = null;
+// My Plan's made-up coordinators are no accounts of the team: practice.js puts them in on every load. Kept here, one came back without their plan, and a reload took My Plan away.
+const madeUp = a => /^0{8}-0{4}-4000-8000-0{10}/.test(a.id);
 export function setupKept() {
   if (!DEMO || window.HIPHI_WEEK) return; began = { ...Object.fromEntries(LISTS.map(k => [k, JSON.stringify(S[k])])), people: new Map((S.advocates || []).map(a => [a.id, JSON.stringify(account(a))])) };
-  const x = store.setup || {}; LISTS.forEach(k => { if (x[k]) S[k] = x[k]; }); (x.people || []).forEach(p => { const a = S.advocates.find(a => a.id === p.id); if (a) Object.assign(a, p); else S.advocates.push({ prefs: {}, ...p }); });
+  const x = store.setup || {}; LISTS.forEach(k => { if (x[k]) S[k] = x[k]; }); (x.people || []).filter(p => !madeUp(p)).forEach(p => { const a = S.advocates.find(a => a.id === p.id); if (a) Object.assign(a, p); else S.advocates.push({ prefs: {}, ...p }); });
   addEventListener('pagehide', () => { if (!S.practiceCleared) saveStore(); });
 }
-const setupNow = () => ({ ...Object.fromEntries(LISTS.filter(k => JSON.stringify(S[k]) !== began[k]).map(k => [k, S[k]])), people: (S.advocates || []).map(account).filter(a => began.people.get(a.id) !== JSON.stringify(a)) });
+const setupNow = () => ({ ...Object.fromEntries(LISTS.filter(k => JSON.stringify(S[k]) !== began[k]).map(k => [k, S[k]])), people: (S.advocates || []).filter(a => !madeUp(a)).map(account).filter(a => began.people.get(a.id) !== JSON.stringify(a)) });
 export const saveStore = () => { if (!DEMO) return; if (began) store.setup = setupNow(); Object.keys(store.added).forEach(id => { const b = (S.bills || []).find(x => x.id === id); if (b) store.added[id] = b; }); write(sessionStorage, K, store); savePractice(); };
 const box = () => DEMO ? sessionStorage : localStorage, key = () => `nu2:${S.me?.id || 'nobody'}`;
 let who = null, own = null;

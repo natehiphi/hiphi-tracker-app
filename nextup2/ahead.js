@@ -38,7 +38,7 @@ function asks(l, all, open) {
   return [{ key: `ask${M.dayOf(l[0].by)}${l[0].week ? 'w' : ''}`, tone: !n ? 'done' : yours ? 'yours' : 'mate', say: n ? `Last day to ask for ${what}` : words.length === 1 ? `${words[0]}, ${many(l.length, 'bill', 'bills')}` : `${l.length} asked or answered`, sub: one ? `Or ${n === 1 ? 'it stops' : 'they stop'} ${nb(date(stopOf(now[0])))}` : '', names: esc(names((n ? now : l).map(x => x.bill))), rows: now.concat(l.filter(x => x.done)).map(each), open: open && n > 0 }];
 }
 // "Testimony" has no plural, so a day says how many bills. Choosing who leads a bill, or our position, is no testimony: each has its own line, and says what it is.
-const WHAT = { assign: n => `Choose who leads ${many(n, 'bill', 'bills')}`, position: n => `Choose our position on ${many(n, 'bill', 'bills')}` }, whatOf = j => WHAT[j.kind] ? j.kind : '';
+const WHAT = { assign: n => `Choose a lead for ${many(n, 'bill', 'bills')}`, position: n => `Choose our position on ${many(n, 'bill', 'bills')}` }, whatOf = j => WHAT[j.kind] ? j.kind : '';
 const jobs = l => ['', 'position', 'assign'].flatMap(k => due(l.filter(j => whatOf(j) === k), k));
 const due = (l, k) => !l.length ? [] : [(n => ({ key: `job${M.dayOf(M.due(l[0]).t)}${k}`, tone: l.some(M.has) ? 'yours' : 'mate', say: k ? WHAT[k](n) : `Testimony due on ${many(n, 'bill', 'bills')}`, names: esc(names(l.map(j => M.bill(j.bill)))), rows: first(l, j => M.bill(j.bill)).map(j => row(M.bill(j.bill), `${M.has(j) ? 'You' : esc(M.holder(j) || 'No lead')}, ${FOR[j.kind]} ${nb(M.byWords(j))}`, M.has(j) && !j.soon ? press(`Open it<span class="sr">: ${esc(M.bill(j.bill).name)}</span>`, 'job', j.id) : '')) }))(new Set(l.map(j => j.bill)).size)];
 // Each hearing leads to its own page.

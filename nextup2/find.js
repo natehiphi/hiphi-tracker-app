@@ -5,6 +5,8 @@ import { yearSay, wordsIn } from './fetched.js';
 import * as A from './act.js';
 import { APP } from './app.js';
 import * as E from './everyday.js';
+import * as L from './links.js';
+import * as C from './count.js';
 import { LIST } from './list.js';
 import { KIT } from './kit.js';
 import { S } from '../staff6/data.js';
@@ -55,7 +57,7 @@ const coming = () => M.hearings().filter(h => h.bills.some(n => M.bill(n)?.posit
 function asked(q) {
   const x = E.question(q); if (!x) return [];
   if (x.going) { const l = coming().filter(h => M.dayOf(h.at) < 7), n = l.filter(h => !M.goers(h).length).length; return [{ type: 'ask', id: x.to, going: true, title: x.title, sub: !l.length ? 'No hearing in the next seven days' : !n ? `Somebody goes to each of the ${l.length} in the next seven days` : `${l.length} in the next seven days, nobody is going to ${n === l.length ? 'any of them' : n} yet` }]; }
-  if (x.to) return [{ type: 'ask', id: x.to, title: x.title, sub: '' }];
+  if (x.to) return [{ type: 'ask', id: x.to, title: x.title, sub: x.who ? 'It asks which bill it is about' : '', who: x.who }];
   const row = (f, that) => { const n = LIST.rows('bills', f).length, mine = f.who === 'all' && n ? LIST.rows('bills', { ...f, who: 'me' }).length : 0, whose = f.who === 'me' ? 'Your ' : '';
     return { type: 'ask', id: `#bills?${new URLSearchParams(f).toString().replace(/%2C/g, ',')}`, n, title: up(`${whose}${x.topic ? `${x.topic.length > 40 ? '' : /^[A-Z]{2}/.test(x.topic) ? x.topic : x.topic.toLowerCase()} ` : ''}bills`) + (that.length ? ` that ${that.join(' and ')}` : ''), sub: `${n || 'None'}${mine ? `, ${mine === n ? 'all' : mine} of them yours` : ''}` }; };
   if (x.loose && !['have', 'need'].some(hearing => LIST.rows('bills', { ...x.q, hearing }).length)) return [];      // "language before the hearing" is no question about bills
@@ -81,12 +83,11 @@ export const DO = () => [has('places', 'talk') && { type: 'act', id: 'talk', tit
 // What only an admin does, by the words people have for it. Each opens the very place in Setup.
 const ADMIN = [['add', 'Add a person', 'new teammate staff account somebody joins hire invite', ['setup-add']], ['signin', 'Make a sign-in link', 'signin sign in login log in password cannot get in account', ['to', '#setup/team?show=signin']], ['leave', 'Somebody leaves the team', 'leaving hand over turn off account remove person quit', ['to', '#setup/team']],
   ['days', 'The session’s days', 'session days dates deadlines calendar recess holidays crossover', ['leaf', 'setup-days']], ['map', 'Committee map', 'committee map pairs house senate same subject counterparts', ['leaf', 'setup-map']], ['approve', 'Changes that wait for your yes', 'approve approval publish proposed changes issues ready', ['to', '#setup/yes']],
-  ['join', 'Join two issues', 'join merge combine issues issue double duplicate', ['to', '#setup/records?show=issues']], ['coalition', 'Change a coalition', 'coalitions coalition words name owner rename', ['to', '#setup/records?show=coalitions']], ['alerts', 'Alerts for the team', 'slack alerts connections daily message email google calendar youtube', ['to', '#setup/connect']],
+  ['join', 'Join two issues', 'join merge combine issues issue double duplicate', ['to', '#setup/records?show=issues']], ['coalition', 'Change a coalition', 'coalitions coalition words name owner rename', ['to', '#setup/records?show=coalitions']], ['alerts', 'Alerts for the team', 'slack alerts connections daily message email google calendar youtube who is told gets told hears about notified notification', ['to', '#setup/connect']],
   ['forget', 'Forget a person', 'forget person erase privacy request supporter data', ['leaf', 'setup-forget']], ['keep', 'How long things are kept', 'retention keep kept old data clean up', ['leaf', 'setup-keep']]];
 const admin = words => M.admin() ? ADMIN.filter(([, t, w]) => E.fits(plain(`${t} ${w} setup`), words)).map(([id, title, , press]) => ({ type: 'act', id: `setup-${id}`, title, sub: 'Setup, for admins', press })) : [];
 // A coalition by the name everybody sees or by the short one the team uses: "ctfh", "tobacco-free", "heal".
-const slug = c => c.slug || M.slug(c.name), shown = c => c.public_name || c.name;
-const coalitions = words => (S.campaigns || []).filter(c => !c.archived_at && E.fits(plain(`${shown(c)} ${c.name} coalition`), words) && !words.every(w => starts('coalitions', w))).map(c => ({ type: 'coalition', id: slug(c), title: shown(c), sub: shown(c) === c.name ? 'A coalition' : `A coalition, ${c.name} for short`, short: plain(c.name) }));
+const coalitions = words => L.camps().filter(c => E.fits(plain(`${L.campName(c)} ${c.name} coalition`), words) && !words.every(w => starts('coalitions', w))).map(c => ({ type: 'coalition', id: L.campSlug(c), title: L.campName(c), sub: L.campShort(c) ? `A coalition, ${L.campShort(c)} for short` : 'A coalition', short: plain(c.name) }));
 /** ...and with the bill, the legislator or the thing to do that was typed. Each opens something or is one press with an Undo; nothing is sent from here */
 function things(s, out) {
   const l = [], act = (id, title, press, sub = '') => l.push({ type: 'act', id, title, sub, press }), b = M.bills().find(x => plain(x.number) === s.replace(/^(?:un)?mute /, '')), sure = s.length > 3;
@@ -172,7 +173,7 @@ export function search(q, opt = {}) {
   if (M.admin() && !opt.part) supporters(q).slice(0, 40).forEach(p => out.push({ type: 'supporter', id: p.id, title: personName(p), sub: [[p.island, p.senate_district ? `Senate ${p.senate_district}` : '', p.house_district ? `House ${p.house_district}` : ''].filter(Boolean).join(', '), p.last_active ? `active ${M.date(M.toT(p.last_active))}` : ''].filter(Boolean).join('. ') || 'Supporter' }));
   // What the team wrote on bills, in the last 90 days (what is read at the start), and older ones once they were asked for. Nothing is marked as read because it was found.
   if (s.length > 2) M.state().messages.filter(t => hit(`${t.text} ${t.who}`)).sort((x, y) => y.at - x.at).concat((opt.older || []).filter(t => hit(`${t.text} ${t.who}`))).forEach(t => out.push({ type: 'message', id: t.bill, key: t.id, title: t.text, who: t.who, at: t.at, sub: M.bill(t.bill) ? `${M.nameOf(t.bill)}, ${t.bill}` : t.bill }));
-  M.people().filter(p => hit(p + ' team')).forEach(p => { const n = M.jobCount(p); out[plain(p) === s ? 'unshift' : 'push']({ type: 'person', id: p, title: p, sub: `${n ? n + (n > 1 ? ' jobs' : ' job') : 'Nothing'} waiting, leads ${M.working().filter(b => M.isLead(b, p)).length || 'no bills'}` }); });
+  M.people().filter(p => hit(p + ' team')).forEach(p => { const n = M.jobCount(p); out[plain(p) === s ? 'unshift' : 'push']({ type: 'person', id: p, title: p, sub: `${n ? n + (n > 1 ? ' jobs' : ' job') : 'Nothing'} waiting, ${(n => n ? `leads ${few(n)}` : 'leads no bills')(C.leads(p).length)}` }); });
   // A panel under More whose name was typed comes before the many bills that only mention the word.
   APP.under.filter(x => x.may() && hit(x.name + ' ' + x.words)).forEach(x => out[hit(x.name) ? 'unshift' : 'push'](placeRow([x.id, x.name, x.say])));
   PLACES.forEach(p => { if (placed(p) && hit(p[1] + ' ' + p[3]) && !out.some(x => x.type === 'place' && x.id === p[0])) out.push(placeRow(p)); });
@@ -180,13 +181,13 @@ export function search(q, opt = {}) {
   const called = x => x.type === 'person' ? plain(x.title) : x.type === 'legislator' ? plain(x.title).replace(/^(sen|rep) /, '') : x.type === 'committee' ? plain(`${x.id} ${x.title.replace(/^(Senate|House) /, '')} ${M.committee(x.id).chair || ''}`).replace(/ (sen|rep) /, ' ') : '';
   // The very number that was typed comes first, also when it is not on our list; and words for a setting find the setting, unless a bill is named so.
   const settings = !found.some(([b]) => has(lineOf(b).head)), set = x => settings && SETTINGS.test(x.id) && (p => p && words.every(w => starts(plain(`${p[1]} ${p[3]}`), w)))(PLACES.find(p => p[0] === x.id));
-  const rank = x => x.type === 'do' ? 0 : x.type === 'coalition' ? x.short === s || plain(x.title).startsWith(s) ? 2 : 4 : x.type === 'untracked' && plain(x.id) === s ? 1 : x.type === 'place' && (plain(x.title).startsWith(s) || set(x)) ? 1 : !words.some(w => starts(called(x), w)) ? 4 : x.type === 'person' && plain(x.title) === s ? 1 : x.type === 'committee' ? 3 : 2;
+  const rank = x => x.type === 'do' ? 0 : x.type === 'coalition' ? x.short === s || plain(x.title) === s ? 1 : words.every(w => plain(x.title).split(' ').includes(w)) && words.length > 1 ? 2 : 4 : x.type === 'untracked' && plain(x.id) === s ? 1 : x.type === 'place' && (plain(x.title).startsWith(s) || set(x)) ? 1 : !words.some(w => starts(called(x), w)) ? 4 : x.type === 'person' && plain(x.title) === s ? 1 : x.type === 'committee' ? 3 : 2;
   out.splice(0, out.length, ...out.map((x, i) => [rank(x), i, x]).sort((a, b) => a[0] - b[0] || a[1] - b[1]).map(x => x[2]));
   // "how do I file": the steps, first. Two words or more that are all in one of them, "ask chair": beside the other answers, second, so that Return still opens what it opened (R-440: new people did not find Help).
   const ways = words.filter(w => !/^(how|do|i|can|does|you|we|it|a|an|the|my|our|something)$/.test(w)), how = /^how\b/.test(s) || !out.length, topics = !ways.length || !how && ways.length < 2 ? [] : (APP.hows || []).filter(([, t, w]) => ways.every(x => starts(plain(`${t} ${w}`), x.replace(/(ing|s)$/, '')))).map(([k, t]) => ({ type: 'how', id: 'how:' + k, title: t, sub: 'How to' }));
   if (how) out.unshift(...topics); else out.splice(1, 0, ...topics.slice(0, 2));
   (APP.words || []).forEach(w => { if (hit(w[0]) || (words.length === 1 && plain(w[0]).startsWith(s))) out.push({ type: 'word', id: w[0], title: w[0], sub: w[1], more: w[2] }); });
-  // What one can do comes last (search.js), unless its whole name was typed.
-  if (!opt.part) things(s, out).forEach(x => plain(x.title) === s ? out.unshift(x) : out.push(x));
+  // What one can do comes last (search.js), unless its whole name was typed, or two words of one of Setup's.
+  if (!opt.part) { const named = x => plain(x.title) === s || /^setup-/.test(x.id) && ways.length > 1 && ways.every(w => starts(plain(x.title), w)); things(s, out).forEach(x => named(x) ? out.unshift(x) : out.push(x)); }
   return [...asks, ...out];
 }

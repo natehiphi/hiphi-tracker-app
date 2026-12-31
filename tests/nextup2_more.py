@@ -120,7 +120,7 @@ def whose_late(p):
         seen = n in ' '.join(t.pg.locator('#v-next-up .nx-yellow').all_inner_texts()).replace('\xa0', ' ')      # since R-451: only when the Capitol closes within two hours, and you may help. Before that it stands on Big Picture, for everybody
         if shown is not None: ok(seen == shown, f"late, {tag}: {'said' if shown else 'not said'} in Next Up", s[:400])
         t.pg.evaluate("window.__nextup.APP.to('#picture')"); t.pg.wait_for_selector('#v-picture h1'); t.pg.wait_for_timeout(400); ok(n in t.text('#v-picture').replace('\xa0', ' '), f'late, {tag}: Big Picture has it at risk, for everybody', t.text('#v-picture')[:300]); t.pg.evaluate("window.__nextup.APP.go('next-up')"); t.pg.wait_for_timeout(300)
-        # a bill nobody leads is a job, "Choose who leads it", for whoever approves; an admin gets it only when nobody does (R-439)
+        # a bill nobody leads is a job, "Choose a lead", for whoever approves; an admin gets it only when nobody does (R-439)
         lists = t.pg.evaluate("() => window.__nextup.M.nextUp().some(j => j.kind === 'assign')")
         ok(lists == (admin == 'approver'), f"late, {tag}: choosing who leads the bill nobody leads is {'' if admin == 'approver' else 'not '}on your list", s[:400])
         t.pg.evaluate("window.__nextup.APP.leaf('team')"); t.pg.wait_for_timeout(600); ok(t.pg.evaluate("location.hash") == '#picture/team' and t.pg.locator('.team-rows li').count() > 0, f'late, {tag}: the team’s day still has the whole list', t.text('#page')[:300]); t.done(f'late {tag}')

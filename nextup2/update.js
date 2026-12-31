@@ -9,9 +9,10 @@ import { S, DEMO, capitolUrl } from '../staff6/data.js';
 import { ymd } from './time.js';
 import { KIT as K } from './kit.js';
 import { APP } from './app.js';
+import { camps, campName as called } from './links.js';
 const { esc, does } = K, WEEK = 7 * 24, MOST = 12, few = (n, w = 'bill') => `${n} ${w}${n === 1 ? '' : 's'}`;
 const OURS = { 2: 'HIPHI strongly supports it', 1.5: 'HIPHI supports it with changes', 1: 'HIPHI supports it', 0: 'HIPHI is commenting on it', '-1': 'HIPHI opposes it', '-2': 'HIPHI strongly opposes it' };
-const camps = () => (S.campaigns || []).filter(c => !c.archived_at), called = c => c.public_name || c.name, inCamp = (b, id) => (S.billCampaigns?.[b.id] || []).includes(id);
+const inCamp = (b, id) => (S.billCampaigns?.[b.id] || []).includes(id);
 
 // ---------- the words ----------
 /** where our testimony for this hearing stands, for staff */

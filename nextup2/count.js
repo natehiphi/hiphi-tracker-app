@@ -28,6 +28,8 @@ const once = (name, l, f) => { const of = M.state(), me = M.me(), at = Math.floo
 export const muted = b => !!S.mutes?.has(b.id);
 /** ours(who): alive, of this year, and we do more than monitor. 'me': led, followed or worked on by me, and not muted. A name: the ones that person leads */
 export const ours = who => once(`ours:${who || ''}`, null, () => { const y = M.state().year, l = M.working().filter(b => b.year === y); return !who || who === 'all' ? l : who === 'me' ? l.filter(b => M.yoursBill(b) && !muted(b)) : l.filter(b => b.leads.includes(who)); });
+/** the bills somebody leads, of ours: the number on Big Picture, on Team, on a teammate's page, in Find and wherever a lead is chosen */
+export const leads = p => ours(p);
 const among = l => l || ours();
 // The three of them together are always all the bills.
 export const need = l => among(l).filter(b => M.stands(b) === 'needs'), have = l => among(l).filter(b => M.stands(b) === 'set'), rest = l => among(l).filter(b => !/^(needs|set)$/.test(M.stands(b)));
