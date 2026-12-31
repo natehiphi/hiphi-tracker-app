@@ -69,11 +69,11 @@ function first(i) {
 function ahead(i, f) {
   const h = i.hearings[0], it = h ? 'one' : 'a hearing', out = [];
   const open = i.live.filter(b => !watched(b) && M.askDay(b.number) != null && !b.heard && !b.asked && !b.promised && !b.refused && !(f && f.n === b.number)).sort((a, b) => M.askDay(a.number) - M.askDay(b.number));
-  if (h) { const day = nb(`${dayAt(h.h.at)} at ${M.time(h.h.at)}`), of = h.bills.length > 4 ? few(h.bills.length, 'bill') : numList(h.bills); out.push(`The next hearing is ${i.hearings.length > 1 ? day : `<a class="p-go is-link nb" href="#hearing/${esc(h.h.id)}" ${does('page', 'hearing', h.h.id)}>${day}</a>`}${i.live.length > 1 ? `, for ${of}` : ''}.`); }
+  if (h) { const day = `${nb(dayAt(h.h.at))} at ${nb(M.time(h.h.at))}`, of = h.bills.length > 4 ? few(h.bills.length, 'bill') : numList(h.bills); out.push(`The next hearing is ${i.hearings.length > 1 ? day : `<a class="p-go is-link" href="#hearing/${esc(h.h.id)}" ${does('page', 'hearing', h.h.id)}>${day}</a>`}${i.live.length > 1 ? `, for ${of}` : ''}.`); }
   // When the card beside it is the first request, that is said there, once; the next one stands in the list below.
   const said = f && (f.free || M.asking(f.x.job));
   if (open.length && !said) {
-    const b = open[0], t = M.askDay(b.number), by = nb('by ' + M.date(t)), l = open.filter(x => M.askDay(x.number) === t), job = M.job(b.number), j = job && M.asking(job) ? job : null, n = nb(esc(b.number)), leads = !h && (!f || t < f.t);
+    const b = open[0], t = M.askDay(b.number), by = 'by ' + nb(M.date(t)), l = open.filter(x => M.askDay(x.number) === t), job = M.job(b.number), j = job && M.asking(job) ? job : null, n = nb(esc(b.number)), leads = !h && (!f || t < f.t);
     const who = j && (M.has(j) ? 'You ask' : `${esc(M.holder(j))} will ask`), free = b.leads.length ? '' : ' Nobody leads it.';
     out.push(l.length > 1 ? `${l.length > 3 ? few(l.length, 'bill') : numList(l.map(x => x.number))} still need ${it}, ${by}.` : leads ? `${n} comes first: ${j ? `${who} for a hearing ${by}` : `ask for a hearing ${by}`}.${free}` : j ? `${who} for ${it} for ${n} ${by}.` : `${n} still needs ${it}: ask ${by}.${free}`);
     if (l.length === 1 && free) out.push(`<button type="button" class="p-go is-take" ${does('lead', b.number)}>Lead this bill</button>`);
