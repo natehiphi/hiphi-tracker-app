@@ -2,12 +2,12 @@
 @font-face { font-family: Okina; src: local("Avenir Next"), local("AvenirNext-Regular"), local("Segoe UI"), local("Roboto"), local("Helvetica Neue"), local("Arial"); unicode-range: U+2BB; }
 /* The fresh design (R-451, stage 4), "The road". One face, two weights of ink, one colour for what is yours to do now; everything else is the lines. */
 :root {
-  --ink: #12303a; --soft: #3f5a63; --line: #8fa7af; --act: #b4005e; --act2: #8f004a; --near: #fff; --far: #d9e5e8;
+  --ink: #12303a; --soft: #3f5a63; --line: #8fa7af; --act: #b4005e; --act2: #8f004a; --near: #fff; --far: #d9e5e8; --sky: linear-gradient(90deg, var(--near) 0, var(--near) 26%, var(--far) 100%) fixed;
   --face: Okina, "Nunito Sans", "Avenir Next", "Segoe UI Variable Text", "Segoe UI", Roboto, system-ui, sans-serif;
 }
 * { box-sizing: border-box; }
 html { height: 100%; -webkit-text-size-adjust: 100%; }
-body { margin: 0; min-height: 100%; font: 16px/1.45 var(--face); color: var(--ink); background: linear-gradient(90deg, var(--near) 0, var(--near) 26%, var(--far) 100%) fixed; }
+body { margin: 0; min-height: 100%; font: 16px/1.45 var(--face); color: var(--ink); background: var(--sky); }
 h1, h2, p, ol, dl, dd { margin: 0; padding: 0; }
 ol { list-style: none; }
 button, input, select, textarea { font: inherit; color: inherit; }
@@ -26,6 +26,7 @@ button { cursor: pointer; }
 #top { display: grid; grid-template-columns: minmax(0, 1fr) auto 220px; gap: 32px; align-items: center; padding: 16px 40px 10px; min-height: 84px; }
 #say { display: flex; align-items: center; gap: 24px; }
 #say h1 { font-size: 24px; line-height: 1.25; font-weight: 700; letter-spacing: -.01em; text-wrap: balance; }
+#say h1 .go { font-weight: inherit; }
 #say p { color: var(--soft); margin-top: 3px; }
 #say.with h1 { font-size: 21px; }
 .go { background: none; border: 0; padding: 0; font-weight: 600; color: var(--ink); text-decoration: underline; text-decoration-thickness: 1.5px; text-underline-offset: 4px; text-decoration-color: var(--line); text-align: left; }
@@ -44,7 +45,11 @@ button { cursor: pointer; }
 #stage { position: relative; overflow: hidden; overflow: clip; }
 #stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
 #axis { position: absolute; left: 0; right: 0; height: 26px; color: var(--soft); font-size: 15px; line-height: 24px; }
+#axis { z-index: 1; pointer-events: none; }
 #axis span { position: absolute; top: 0; white-space: nowrap; }
+#axis [data-gate] { pointer-events: auto; }
+#axis [data-key] { cursor: pointer; }
+#axis [data-key]:hover { text-decoration: underline; text-underline-offset: 3px; }
 #axis .gate { color: var(--ink); font-weight: 700; }
 #road { position: absolute; inset: 0; cursor: default; }
 #road.hit { cursor: pointer; }
@@ -61,13 +66,23 @@ button { cursor: pointer; }
 #road .ok::before { content: ""; display: inline-block; width: 6px; height: 11px; border: solid var(--ink); border-width: 0 2.5px 2.5px 0; transform: rotate(45deg); margin: 0 11px 2px 4px; }
 #road .on:hover .nick, #road .cur .nick, #road .on:hover .when:only-child, #road .cur .when:only-child { text-decoration: underline; text-decoration-thickness: 1.5px; text-underline-offset: 3px; }
 #road .on > span { position: relative; text-shadow: 0 0 3px #fff, 0 0 3px #fff, 0 0 4px #fff; }
+/* a very long name ends in dots on the road; its page has all of it */
+#road .nick { display: inline-block; max-width: 52ch; overflow: hidden; text-overflow: ellipsis; vertical-align: bottom; }
+/* a row of a list is as wide as the window and goes on in a second line: who and by when are never cut off */
+#road .set { max-width: calc(100% - 54px); white-space: normal; overflow-wrap: anywhere; }
+#road .set .num { white-space: nowrap; }
+#road .set .nick { display: inline; }
 @keyframes in { from { opacity: 0; } }
+/* drawn again where one is: nothing comes in anew */
+.again #road .on, .again .cap, .again #bill { animation: none; }
 .cap { position: absolute; background: none; border: 0; padding: 4px; margin: -4px; text-align: left; font-size: 15px; line-height: 19px; font-weight: 600; white-space: nowrap; animation: in 200ms both; }
 .cap b { font-size: 26px; line-height: 28px; font-weight: 700; display: block; }
 .cap:hover span { text-decoration: underline; text-underline-offset: 3px; }
+.cap.low b { display: inline; font-size: 15px; line-height: 19px; }
 .key { position: absolute; left: 40px; bottom: 10px; font-size: 15px; line-height: 20px; color: var(--soft); }
 .key i { display: inline-block; width: 10px; height: 10px; border-radius: 50%; background: var(--ink); margin: 0 7px 0 18px; }
-.key i:first-child { margin-left: 0; }
+.key span { display: block; }
+.key i:first-child, .key span + i { margin-left: 0; }
 .key .r { background: #fff; box-shadow: inset 0 0 0 2px var(--ink); }
 .key .s { border-radius: 0; width: 5px; height: 14px; vertical-align: -2px; }
 #plate { position: absolute; pointer-events: none; background: var(--ink); color: #fff; padding: 8px 14px 9px; line-height: 22px; max-width: min(460px, 94vw); z-index: 3; }
@@ -77,7 +92,7 @@ button { cursor: pointer; }
 
 /* ---- one bill: the road parts around it ---- */
 #bill { position: absolute; left: 0; right: 0; animation: in 200ms 40ms both; }
-#bill .in { margin: 0 104px; }
+#bill .in { margin: 0 104px; overflow-wrap: anywhere; }
 #bill h1 { font-size: 28px; line-height: 1.2; font-weight: 700; letter-spacing: -.01em; }
 #bill h1:focus-visible, .was:focus-visible { outline: none; }
 #bill h1 span { font-weight: 400; color: var(--soft); margin-right: 6px; }
@@ -93,9 +108,13 @@ button { cursor: pointer; }
 .way .open { background: linear-gradient(var(--line) 7px, transparent 7px 19px, var(--line) 19px); }
 .steps { display: flex; margin: 0 0 8px; }
 .steps li { flex: 1 1 0; min-width: 0; position: relative; padding-right: 10px; color: var(--soft); }
-.steps li::before { content: ""; position: absolute; top: -25px; left: 0; width: 12px; height: 12px; border-radius: 50%; background: #fff; box-shadow: inset 0 0 0 2.5px var(--ink); }
-.steps .ok::before { background: var(--ink); }
+/* the marks of the road: a dot is something to do, a ring a hearing, a bar where it stops. What is done has a tick; the large one is where the bill is now */
+.steps li::before { content: ""; position: absolute; top: -24px; left: 0; width: 10px; height: 10px; border-radius: 50%; background: var(--ink); box-shadow: 0 0 0 2px #fff; }
+.steps .ring::before { top: -25px; width: 12px; height: 12px; background: #fff; box-shadow: inset 0 0 0 2.5px var(--ink); }
+.steps .bar::before { top: -29px; width: 5px; height: 20px; border-radius: 0; box-shadow: none; }
+.steps .ok::before { top: -28px; left: -2px; width: 18px; height: 18px; box-shadow: none; background: #fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 18 18'%3E%3Cpath d='M4 9.5l3.6 3.6L14 5.5' fill='none' stroke='%2312303a' stroke-width='2.6'/%3E%3C/svg%3E"); }
 .steps .at::before { width: 20px; height: 20px; top: -29px; left: -2px; background: var(--ink); box-shadow: 0 0 0 3px #fff; }
+.steps .at.ring::before { background: #fff; box-shadow: inset 0 0 0 4px var(--ink), 0 0 0 3px #fff; }
 .steps .at.me::before { background: var(--act); }
 .steps .at, .steps .at strong { color: var(--ink); }
 .steps .at.me strong { color: var(--act); }
@@ -110,7 +129,7 @@ button { cursor: pointer; }
 .words .to { color: var(--soft); }
 .note { margin-top: 12px; padding: 9px 14px; background: #fbe9f2; max-width: 72ch; }
 .note.calm { background: #eef4f5; overflow-wrap: anywhere; }
-textarea { display: block; width: 100%; max-width: 74ch; margin-top: 12px; border: 0; background: #fff; padding: 10px 16px; line-height: 1.5; resize: vertical; box-shadow: 0 0 0 1.5px var(--soft); }
+textarea { display: block; width: 100%; max-width: 74ch; margin-top: 12px; border: 0; background: #fff; padding: 10px 16px; line-height: 1.5; resize: none; overflow: hidden; box-shadow: 0 0 0 1.5px var(--soft); }
 .acts, .one { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 16px; align-items: center; }
 /* on a laptop what one presses stays in sight while the words are read */
 @media (min-width: 761px) { .do .acts, .do .one { position: sticky; bottom: 0; z-index: 2; margin-top: 8px; padding: 8px 0; background: #fdfefe; }
@@ -126,7 +145,9 @@ textarea { display: block; width: 100%; max-width: 74ch; margin-top: 12px; borde
 .b1:focus-visible, .b2:focus-visible, .back:focus-visible { border-radius: 22px; }
 .one select { height: 44px; border: 0; box-shadow: inset 0 0 0 2px var(--ink); background: #fff; border-radius: 22px; padding: 0 16px; }
 .err { color: var(--act); font-weight: 700; }
-.err:not(:empty) { margin-top: 10px; }
+.err { flex-basis: 100%; }
+.err:empty { display: none; }
+.kept { color: var(--soft); }
 .side { font-size: 15px; line-height: 1.45; }
 .side dt { font-weight: 700; margin-top: 14px; }
 .side dt:first-child { margin-top: 0; }
@@ -134,6 +155,12 @@ textarea { display: block; width: 100%; max-width: 74ch; margin-top: 12px; borde
 .side b { font-weight: 600; }
 .side p { margin-top: 16px; }
 
+/* a long list on a laptop: the way back, find and the days stay in sight */
+@media (min-width: 761px) {
+  [data-view=set] #top { position: sticky; top: 0; z-index: 5; background: var(--sky); }
+  [data-view=set] #axis { position: sticky; z-index: 4; height: 30px; background: var(--sky); }
+  [data-view=set] #axis span { top: 6px; }
+}
 @media (max-height: 760px) and (min-width: 761px) {
   #top { padding-top: 8px; padding-bottom: 4px; min-height: 68px; }
   #say h1 { font-size: 22px; }
@@ -158,6 +185,7 @@ textarea { display: block; width: 100%; max-width: 74ch; margin-top: 12px; borde
   #scope { gap: 18px; margin-top: 8px; }
   #scope button { min-height: 44px; }
   #say .go { display: inline-flex; min-height: 44px; align-items: center; margin-right: 12px; }
+  #say h1 .go { margin-right: 0; }
   [data-view=bill] #scope, [data-view=bill] #findbox { display: none; }
   #road .row { width: 100%; min-height: 48px; padding: 7px 12px 7px 40px; line-height: 22px; white-space: normal; border-bottom: 1px solid var(--line); }
   #road .row::before { inset: 0; border-radius: 0; }
@@ -166,6 +194,13 @@ textarea { display: block; width: 100%; max-width: 74ch; margin-top: 12px; borde
   #road .row.did::after { display: none; }
   #road .row .when { display: block; }
   #road .row .when + .num { margin-left: 0; }
+  #road .row .nick { display: inline; }
+  #road .row { overflow-wrap: anywhere; }
+  /* a row that waits for somebody else, or for the Capitol, is a line and no dot: the dot is something for you to do */
+  #road .row.plain::after { top: 17px; height: 2px; border-radius: 0; }
+  #road .row.plain .who { display: block; margin-left: 0; }
+  #road .set { max-width: calc(100% - 32px); }
+  #road .set .who { margin-left: 0; }
   #road:focus-visible .row.cur::before { outline-offset: -3px; }
   #road .set .who { font-size: 15px; }
   .key { left: 16px; right: 16px; }
@@ -175,18 +210,24 @@ textarea { display: block; width: 100%; max-width: 74ch; margin-top: 12px; borde
   #bill h1 { font-size: 23px; }
   #bill h1 span { display: block; font-size: 17px; }
   #bill .is { font-size: 17px; }
-  .way { display: block; margin-top: 14px; }
+  /* on a phone the thing to do comes first, and the road of the bill after it */
+  .body { display: flex; flex-direction: column; }
+  .work { display: contents; }
+  .do { order: 1; margin-top: 18px; }
+  .side { order: 3; margin-top: 24px; }
+  .way { display: block; order: 2; margin-top: 24px; }
   .way > li { padding: 0; }
   .way > li.now { padding-top: 34px; }
   .way > li.now::before { content: ""; position: absolute; top: 10px; left: 0; right: 0; height: 4px; background: var(--line); }
   .way .g { right: 0; top: -1px; }
-  .steps li::before { top: -28px; }
-  .steps .at::before { top: -32px; }
+  .steps li::before { top: -27px; }
+  .steps .ring::before { top: -28px; }
+  .steps .ok::before { top: -31px; }
+  .steps .at::before, .steps .bar::before { top: -32px; }
   .way .line { margin-top: 8px; color: var(--soft); }
   .way .line b { display: inline; }
-  .work { grid-template-columns: minmax(0, 1fr); gap: 24px; margin-top: 18px; }
-  .one input { flex-basis: 100%; max-width: none; }
+  .one input, .one label { flex-basis: 100%; max-width: none; }
   .one, .acts { gap: 10px; }
-  .was .go, .side .go { display: inline-flex; min-height: 44px; align-items: center; }
+  .was .go, .side .go, .note .go { display: inline-flex; min-height: 44px; align-items: center; }
 }
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }

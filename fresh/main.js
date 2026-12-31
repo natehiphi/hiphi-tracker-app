@@ -5,6 +5,7 @@ import { load } from '../nextup2/live.js';
 import { practiceDay, practicePerson } from '../nextup2/practice.js';
 import { saveStore } from '../nextup2/keep.js';
 import * as View from './view.js';
+import { practice } from './bill.js';
 
 if (!DEMO) throw new Error('This page works on the practice data only.');
 hooks.render = () => {}; hooks.afterLoad = () => {}; hooks.toast = () => {};
@@ -13,13 +14,16 @@ await DB.init(); await load(); practiceDay(); practicePerson(); M.refresh('own')
 
 // whose practice: the same tab goes on as somebody else, with what was done so far
 const as = $('#as'); as.innerHTML = M.people().map(p => { const a = M.personOf(p), o = document.createElement('option'); o.value = a?.initials || ''; o.textContent = p; o.defaultSelected = p === M.me(); return o.outerHTML; }).join('');
-as.addEventListener('change', () => { location.href = `${location.pathname}?demo=1&as=${encodeURIComponent(as.value)}`; });
+as.addEventListener('change', () => { location.href = `${location.pathname}${practice(as.value)}`; });
 addEventListener('pagehide', () => { saveStore(); savePractice(); });
+// a link to Next Up 2 opens a tab that starts with a copy of this one's practice store: what was done here is written into it first
+addEventListener('click', e => { if (e.target.closest?.('a[href^="nextup2.html"]')) saveStore(); }, true);
 
-$('#wait').remove(); $('#top').hidden = false; $('#stage').hidden = false;
+$('#wait').hidden = true; $('#top').hidden = false; $('#stage').hidden = false;
 View.begin({ stage: $('#stage'), canvas: $('#stage canvas'), road: $('#road'), caps: $('#caps'), axis: $('#axis'), plate: $('#plate'), bill: $('#bill'), find: $('#find'), live: $('#live') });
 let soon = 0; M.on(why => { if (why === 'fetched') { clearTimeout(soon); soon = setTimeout(View.again, 60); } });
-setInterval(() => { if (!document.hidden && View.V.mode.kind === 'road') View.again(); }, 60e3);      // the times are said as what is left
+// The times are said as what is left, and a step is late once its hour has passed: every minute the steps are worked out again, also when somebody comes back to a tab left open.
+const tick = () => { if (document.hidden) return; M.refresh('clock'); View.minute(); }; setInterval(tick, 60e3); document.addEventListener('visibilitychange', tick);
 window.__fresh = { V: View.V, S, M }; document.documentElement.dataset.ready = '1';
 
 // The letters come from another address and nothing waits for them. Once they are here everything is measured again.

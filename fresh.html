@@ -45,7 +45,7 @@ if (new URLSearchParams(location.search).has('demo')) {
   var $ = function (id) { return document.getElementById(id); }, root = document.documentElement;
   if (!new URLSearchParams(location.search).has('demo')) { $('only').hidden = false; root.dataset.ready = '1'; return; }
   $('wait').hidden = false; $('as').hidden = false;
-  window.notIn = function () { if (root.dataset.ready) return; root.dataset.ready = 'no'; $('wait').innerHTML = 'The page did not load. Check your connection, then <button type="button" class="go" onclick="location.reload()">try again</button>'; };
+  window.notIn = function () { if (root.dataset.ready) return; root.dataset.ready = 'no'; $('wait').hidden = false; $('top').hidden = $('stage').hidden = true; $('wait').innerHTML = 'The page did not load. Check your connection, then <button type="button" class="go" onclick="location.reload()">try again</button>'; };
   setTimeout(function () { if (!root.dataset.ready) $('wait').textContent = 'Still getting the bills. The connection may be slow.'; }, 20000);
   var s = document.createElement('script'); s.type = 'module'; s.src = 'fresh/main.js'; s.onerror = window.notIn; document.body.appendChild(s);
   addEventListener('unhandledrejection', window.notIn); addEventListener('error', window.notIn);

@@ -6,7 +6,7 @@ from playwright.sync_api import sync_playwright
 BASE = ([a for a in sys.argv[1:] if not a.startswith('--')] or ['http://127.0.0.1:8833'])[0].rstrip('/'); res = []
 def ok(c, m, note=''): res.append(bool(c)); print(('PASS ' if c else 'FAIL ') + m + (f'  {str(note)[:900]}' if not c else ''), flush=True)
 
-READ = """async () => { const C = await import('/nextup2/count.js'), M = await import('/nextup2/m.js'), n = l => l.length, st = b => M.stands(b), of = l => ({ all: n(l), have: n(l.filter(b => st(b) === 'set')), still: n(l.filter(b => st(b) === 'final')), gates: C.byGate(l).map(g => [g.gate.id, n(g.list)]) });
+READ = """async () => { const C = await import('/nextup2/count.js'), M = await import('/nextup2/m.js'), n = l => l.length, st = b => M.stands(b), of = l => ({ all: n(l), have: n(l.filter(b => st(b) === 'set')), rest: n(C.rest(l)), gates: C.byGate(l).map(g => [g.gate.id, n(g.list)]) });
   const cards = l => l.length, since = M.toT('2026-03-13T15:00:00-10:00'), people = {}; for (const p of M.people()) people[p] = { jobs: cards(C.withYou(p)), today: cards(C.today(p)), leads: n(C.ours(p)) };
   return { me: M.me(), team: of(C.ours()), mine: of(C.ours('me')), risk: C.atRisk().map(r => r.b.number), riskMine: C.atRisk(C.ours('me')).map(r => r.b.number), withMe: cards(C.withYou()), today: cards(C.today()), posted: C.posted(since).map(b => b.number), people, nolead: C.ours().filter(b => !b.leads.length).map(b => b.number) }; }"""
 LINES = "[...document.querySelectorAll('#road [role=option]')].length"; OPEN = "[...document.querySelectorAll('#road .on')].map(e => e.dataset.n)"
@@ -20,10 +20,11 @@ class Page:
 
 def ends(t, x, tag, own):
     """the numbers at the ends of the lines, and the lines behind each"""
-    c = t.caps(); want = {f'wall:{i}': n for i, n in x['gates'] if own or n > 1}; got = {k: v for k, v in c.items() if k.startswith('wall:')}
-    # a day before the main one carries its number on its own line, not at the ends
-    ok(all(want.get(k) == v for k, v in got.items()) and sum(v for k, v in want.items() if k not in got) <= 2, f'{tag}: how many stop on each day', [got, want]); ok(c.get('have', 0) == x['have'], f'{tag}: {x["have"]} have a hearing', c)
-    if not own: ok(c.get('still', 0) == x['still'], f'{tag}: {x["still"]} waiting since last year', c)
+    c = t.caps(); want = {f'wall:{i}': n for i, n in x['gates']}; got = {k: v for k, v in c.items() if k.startswith('wall:')}
+    # a day before the main one carries its number at the top, beside its name
+    top = {k: int(m[1]) for k, s in t.run("[...document.querySelectorAll('#axis [data-key]')].map(e => [e.dataset.key, e.innerText])") if (m := re.search(r': (\d+) stops?$', s))}; got.update(top)
+    ok(all(want.get(k) == v for k, v in got.items()) and (own or got == want), f'{tag}: how many stop on each day', [got, want]); ok(c.get('have', 0) == x['have'], f'{tag}: {x["have"]} have a hearing', c)
+    if not own: ok(c.get('rest', 0) == x['rest'], f'{tag}: {x["rest"]} need nothing now', c); ok(c.get('have', 0) + c.get('rest', 0) + sum(got.values()) == x['all'], f'{tag}: the numbers add up to all {x["all"]}', [c, got])
     for k, v in c.items():
         t.run("k => document.querySelector(`.cap[data-key=\"${k}\"]`).click()", k); t.pg.wait_for_function("k => location.hash.includes(encodeURIComponent(k))", arg=k); n = len(t.run(OPEN)); s = t.text('#answer'); ok(n == v and re.search(rf'\b{v}\b', s), f'{tag}: {k}, {v} written, {v} lines behind it', [n, s]); t.pg.click('.back'); t.pg.wait_for_function("document.querySelectorAll('.cap').length > 0")
 
@@ -54,7 +55,7 @@ with sync_playwright() as p:
             if who == 'KR':
                 for n, v in x['people'].items():      # find says the same of a person as the picture does
                     t.go(f'#all/find%3A{n}'); s = t.text('#answer'); lead = x['people'][n]['leads']; want = f'{lead} bill' if lead else 'no bills'; do = f'{v["jobs"]} thing' if v['jobs'] else 'nothing to do'; ok(want in s and do in s and (not v['today'] or f'{v["today"]} today' in s), f'find “{n}”: {lead} led, {v["jobs"]} to do, {v["today"]} today', s)
-                t.go('#all/risk'); ok(sorted(t.run(OPEN)) == sorted(x['risk']), 'at risk: its lines', t.run(OPEN)); t.go('#all/since'); ok(set(x['posted']) <= set(t.run(OPEN)), 'since Friday: its lines', t.run(OPEN))
+                t.go('#all/risk'); ok(sorted(t.run(OPEN)) == sorted(x['risk']), 'at risk: its lines', t.run(OPEN)); t.go('#all/since'); ok(set(x['posted']) == set(t.run(OPEN)), f'since Friday: {len(x["posted"])} written, and those lines and no others', t.run(OPEN))
                 # after something is done the numbers are the engine's again
                 t.go('#SB-3025'); t.pg.click('[data-do=filed]'); t.pg.wait_for_selector('#was'); t.pg.click('.back'); t.pg.wait_for_function("document.querySelectorAll('#road .on').length > 0"); y = t.run(READ); s = t.text('#say'); ok(y['withMe'] == x['withMe'] - 1 and f'{y["today"] - 1} more today' in s and f'{y["withMe"] - y["today"]} later' in s, 'one filed: one fewer, on the page and in the engine', [s, y['withMe'], y['today']])
             ok(not t.errs, f'{name}: no script error', t.errs[:3])

@@ -1,15 +1,23 @@
 // The fresh design (R-451): one bill. Where it is, what comes next and who has it stand on top; its road runs through the middle; below are the one thing to do and what people said.
 import { M, me, step, later, hearing, group, testimony, when, ends, things, cardBills } from './facts.js';
+import { typed } from '../nextup2/keep.js';
 import { G } from './lay.js';
 import { road, voteSay } from '../nextup2/road.js';
 import * as Act from './act.js';
 import * as say from './say.js';
 
+// Words typed and not sent yet are kept, through Back and a reload, until they are sent (keep.js). What should change goes by Next Up 2's own name for it, so it stands there too.
+export const KEY = { wr: j => `words:${j.id}`, nt: j => `change:${j.id}` };
 const { esc } = say, CAPITOL = 'https://www.capitol.hawaii.gov/';
-const btn = (a, c, x, v = '') => `<button type="button" class="${c}" data-do="${a}"${v ? ` data-v="${esc(v)}"` : ''}>${x}</button>`, out = (href, c, x) => `<a class="${c}" href="${esc(href)}" target="_blank" rel="noopener">${x}</a>`;
+const btn = (a, c, x, v = '') => `<button type="button" class="${c}" data-do="${a}"${v ? ` data-v="${esc(v)}"` : ''}>${x}</button>`, /** rel=opener for our own page: only then does the new tab start with what was done here (its practice store is copied) */
+  out = (href, c, x) => `<a class="${c}" href="${esc(href)}" target="_blank" rel="${/^nextup2/.test(href) ? 'opener' : 'noopener'}">${x}</a>`;
+/** how to reach a legislator: on a phone one touch calls or writes */
+export const contact = l => [l.room && `Room ${esc(l.room)}`, l.phone && `<a class="go" href="tel:${esc(l.phone.replace(/[^\d+]/g, ''))}">${esc(l.phone)}</a>`, l.email && `<a class="go" href="mailto:${esc(l.email)}">${esc(l.email)}</a>`].filter(Boolean).join(', ');
 const who = l => say.up(say.names(l.map(M.nameOfId))), short = t => M.date(t).replace(/^\w+ /, ''), you = p => p === me() ? 'you' : p || '';
-/** the same place in Next Up 2, as the same person */
-export const there = a => `nextup2.html?demo=1&as=${encodeURIComponent(M.personOf(me())?.initials || '')}#${a}`;
+/** the practice day in the address goes along, to somebody else's page and to Next Up 2 */
+export const practice = as => `?demo=1&as=${encodeURIComponent(as)}${['season', 'day', 'late'].map(k => { const v = new URLSearchParams(location.search).get(k); return v ? `&${k}=${encodeURIComponent(v)}` : ''; }).join('')}`;
+/** the same place in Next Up 2, as the same person, on the same day */
+export const there = a => `nextup2.html${practice(M.personOf(me())?.initials || '')}#${a}`;
 export const elsewhere = b => there(`bill/${b.number.replace(/\s/g, '')}`);
 
 const stop = s => s.kind === 'floor' ? `Full ${s.chamber}` : s.kind === 'governor' ? 'Governor' : s.kind === 'talks' ? 'House and Senate agree' : s.kind === 'committee' ? M.stopName(s.codes) : 'A committee, not named yet';
@@ -18,17 +26,18 @@ const soft = s => esc(s).replace(/Transportation/g, 'Transpor\u00adtation').repl
 /** how it went there. "With changes" is all that is said about amendments */
 const went = s => [[s.changed ? 'With changes' : '', s.votes ? voteSay(s.votes).replace(/ /g, '\u00a0') : ''].filter(Boolean).join(', '), s.at != null ? short(s.at) : ''].filter(Boolean);
 
+/** the marks are the ones of the road: a dot is something to do, a ring a hearing, a bar where it stops; what is done has a tick. The large one is where the bill is now */
 function steps(b) {
-  const h = hearing(b), j = step(b), t = testimony(b), l = later(b), row = [], my = j && (M.has(j) || /^(approve|second)$/.test(j.kind) && M.may(j)), st = (c, a, x) => row.push(`<li class="${c}${c === 'at' && my ? ' me' : ''}"><strong>${a}</strong> <span>${x}</span></li>`), now = () => `${who(j.ids)}, ${say.by(j, M.when)}`;
+  const h = hearing(b), j = step(b), t = testimony(b), l = later(b), row = [], my = j && (M.has(j) || /^(approve|second)$/.test(j.kind) && M.may(j)), st = (c, a, x) => row.push(`<li class="${c}${/^at/.test(c) && my ? ' me' : ''}"><strong>${a}</strong> <span>${x}</span></li>`), now = () => `${who(j.ids)}, ${say.by(j, M.when)}`;
   if (t) {
     const d = t.d || {}, n = id => esc(say.up(you(M.nameOfId(id)))), k = j?.kind, at = t.at, cap = t.j ? t.j.late ? `late, taken until ${M.when(t.j.cap)}` : `by ${M.when(t.cap)}` : '';
     st(at > 0 ? 'ok' : 'at', at > 0 ? 'Written' : k === 'fix' ? 'Fix' : 'Write', at > 0 ? n(d.submitted_by) : now());
     st(at > 1 ? 'ok' : at === 1 ? 'at' : '', at > 1 ? 'Approved' : k === 'second' ? 'Second approval' : 'Approve', at > 1 ? n(d.second_approved_by || d.approved_by) : at === 1 ? now() : esc(`by ${say.names(M.goesTo(t.j, d.submitted_by || t.j.ids[0])) || 'an approver'}`));
     st(at > 2 ? 'ok' : at === 2 ? 'at' : '', at > 2 ? 'Filed' : 'File', at > 2 ? `${n(d.filed_by)}${t.past?.t != null ? `, ${M.day(t.past.t)}` : ''}` : at === 2 ? now() : cap);
-    st('', 'Hearing', `${M.when(t.start)}, ${M.roomSay(t.sit)}`);
-  } else if (h) { if (j) st('at', say.verb(j), now()); st(j ? '' : 'at', 'Hearing', `${M.when(h.at)}, ${M.roomSay(h)}`); }
-  else if (group(b) === 1) { const a = j || l; if (j?.kind === 'assign') st('at', 'Choose a lead', now()); else st(b.ask ? 'ok' : j ? 'at' : '', b.ask ? 'Asked' : 'Ask', b.ask ? `${esc(say.up(you(b.ask.by)))}, ${short(b.ask.at)}` : a ? `${a.ids.length ? `${who(a.ids)}, ` : ''}by ${say.clock(when(a))}` : ''); st(b.ask || !j ? 'at' : '', 'Hearing', b.promised ? 'promised, no day yet' : 'none yet'); st('', 'Stops', `${M.date(b.gate.t)}, without one`); }
-  else st('at', M.stands(b) === 'final' ? 'Waiting' : 'No hearing', M.stands(b) === 'final' ? 'no talks yet' : 'none yet');
+    st(at > 2 ? 'at ring' : 'ring', 'Hearing', `${M.when(t.start)}, ${M.roomSay(t.sit)}`);
+  } else if (h) { if (j) st('at', say.verb(j), now()); st(j ? 'ring' : 'at ring', 'Hearing', `${M.when(h.at)}, ${M.roomSay(h)}`); }
+  else if (group(b) === 1) { const a = j || l; if (j?.kind === 'assign') st('at', 'Choose a lead', now()); else st(b.ask ? 'ok' : a ? 'at' : '', b.ask ? 'Asked' : 'Ask', b.ask ? `${esc(say.up(you(b.ask.by)))}, ${short(b.ask.at)}` : a ? `${a.ids.length ? `${who(a.ids)}, ` : ''}by ${say.clock(when(a))}` : ''); st(b.ask || !a ? 'at ring' : 'ring', 'Hearing', b.promised ? 'promised, no day yet' : 'none yet'); st('bar', 'Stops', `${M.date(b.gate.t)}, without one`); }
+  else st('at ring', M.stands(b) === 'final' ? 'Waiting' : 'No hearing', M.stands(b) === 'final' ? 'no talks yet' : 'none yet');
   return row.join('');
 }
 function way(b) {
@@ -40,40 +49,43 @@ function way(b) {
 const H = (a, s = '') => `<h2>${a}</h2>${s ? `<p class="sub">${s}</p>` : ''}`, para = l => (l || []).map(p => `<p>${esc(p)}</p>`).join('');
 const letter = j => { const l = M.letter(j), f = Object.fromEntries(M.head(j.bill, j)); return `<div class="words" id="words" tabindex="0" role="region" aria-label="The testimony"><p class="to">To ${esc(f.To || '')}${f.Position ? `. Our position: ${esc(f.Position.toLowerCase())}` : ''}</p>${l ? para(l) : '<p>The words are not here yet.</p>'}</div>`; };
 const note = j => { const c = j.comment || j.asked; return c ? `<p class="note"><b>${esc(say.up(you(c.by)) || 'Asked for')}:</b> ${esc(c.text)}</p>` : ''; };
-const reach = b => { const l = M.chairsOf(b).map(M.legislator).filter(Boolean); return l.length ? `<p class="note calm">${l.map(c => `<b>${esc(c.name)}</b>${[c.phone, c.room && `room ${c.room}`, c.email].filter(Boolean).map(x => `, ${esc(x)}`).join('')}`).join('<br>')}</p>` : ''; };
-/** what closes when, said as whose time it is: the Capitol closes, and then still takes it as late; ours is there to leave time for the next person */
-const times = (j, t) => { if (!t?.cap) return ''; const late = j.late || t.cap <= M.now(), d = M.due(j); return late ? `It is late. The Capitol closed ${M.when(t.cap)} and still takes it until ${M.when(j.cap)}.` : `${d.whose === 'team' ? `${M.when(d.t)} is our own time. ` : j.behind ? 'Our own time has passed. ' : ''}The Capitol closes ${M.when(t.cap)}. After that it is late, and taken until ${M.when(t.start)}.`; };
-const sorry = '<p class="err" role="alert"></p>';
+const chairs = b => M.chairsOf(b).map(M.legislator).filter(Boolean), chairOf = (c, b) => { const at = b.at.filter(x => (c.chairsAll || []).includes(x)); return at.length ? `chair of ${esc(M.stopName(at))}` : 'chair'; };
+const reach = b => { const l = chairs(b); return l.length ? `<p class="note calm">${l.map(c => `<b>${esc(c.name)}</b>, ${chairOf(c, b)}. ${contact(c)}`).join('<br>')}</p>` : ''; };
+/** when it is due, said as whose time it is: the Capitol's, after which it still takes it as late; ours is there to leave time for the next person. The heading above says one of them, so that one is not said again.
+ *  Ours has passed only where somebody could have met it (missed): work that came back after that time is not behind */
+const times = (j, t) => { if (!t?.cap) return ''; const late = j.late || t.cap <= M.now(), d = M.due(j), it = /^(position|assign)$/.test(j.kind) ? 'Testimony' : 'It', ours = d.whose === 'team' ? `${M.when(d.t)} is our own deadline. ` : j.behind && j.missed != null ? 'Our own deadline has passed. ' : '';
+  return late ? `It was due at the Capitol ${M.when(t.cap)}, and is still taken until ${M.when(j.cap)}.` : `${ours}${ours || it === 'Testimony' ? `${it} is due at the Capitol by ${M.when(t.cap)}. ` : ''}After that it counts as late, and is taken until ${M.when(t.start)}.`; };
+const sorry = '<p class="err" role="alert"></p>', kept = t => `<span class="kept"${t ? '' : ' hidden'}>Not sent yet, kept here</span>`;
 
 /** the one thing to do on this bill, or who does it; what was done here just now can be taken back in the same place */
 function doing(b, told) {
-  const j = step(b), t = testimony(b), h = hearing(b), e = Act.last(b.number), nx = things()[0], was = !e && !told ? '' : `<div class="was" id="was" tabindex="-1"><p><b>${esc(told || `${e.say}.`)}</b> ${told ? '' : `${esc(say.hasNow(b))} ${btn('undo', 'go', 'Undo')}`}</p>${nx && !told && !cardBills(nx).includes(b) ? `<p>${btn('next', 'go', `Next: ${esc(say.verb(nx).toLowerCase())} ${cardBills(nx).length > 1 ? say.many(cardBills(nx).length, 'bill') : say.spaced(nx.bill)}, ${esc(say.by(nx, M.when))}`, nx.id)}</p>` : ''}</div>`;
+  const j = step(b), t = testimony(b), h = hearing(b), e = Act.last(b.number), nx = things()[0], was = !e && !told ? '' : `<div class="was" id="was" tabindex="-1"><p><b>${esc(told || `${e.say}.`)}</b> ${told ? '' : btn('undo', 'go', 'Undo')}</p>${nx && !told && !cardBills(nx).includes(b) ? `<p>${btn('next', 'go', esc(say.after(nx)).replace(/\b([HS]B) (?=\d)/g, '$1\u00a0'), nx.id)}</p>` : ''}</div>`;
   if (!j) {
     if (t?.past) return was + H('Testimony is filed', `Nothing more to do before the hearing, ${M.when(h ? h.at : t.start)}.`);
     const l = later(b); if (b.ask) return was + H(`${esc(M.askSays(b))}`, `Without a hearing it stops ${M.date(b.gate.t)}.`) + reach(b);
-    if (l) return was + H(`${l.ids.length ? who(l.ids) : 'Somebody'} ${l.ids.length === 1 && !M.has(l) ? 'asks' : 'ask'} for a hearing by ${say.clock(when(l))}`, `Not yet this week. Without a hearing it stops ${M.date(b.gate.t)}.`) + reach(b);
+    if (l) return was + H(`${l.ids.length ? who(l.ids) : 'Somebody'} ${l.ids.length === 1 && !M.has(l) ? 'asks' : 'ask'} for a hearing by ${say.clock(when(l))}`, `There is still time: it is not for this week. Without a hearing it stops ${M.date(b.gate.t)}.`) + reach(b);
     return was + H('Nothing to do now', M.stands(b) === 'quiet' ? 'If it does get a hearing, we write testimony against it.' : M.stands(b) === 'final' ? 'House and Senate have to meet first.' : '');
   }
   const mine = M.has(j), k = j.kind, by = say.by(j, M.when), w = M.nameOfId(j.d?.submitted_by) || j.by || M.list(b.leads) || 'the writer';
   if (/^(approve|second)$/.test(k) && (mine || M.may(j))) return was + H(`${w === me() ? 'Your' : `${esc(w)}’s`} testimony, to ${k === 'second' ? 'approve a second time' : 'approve'} ${by}`, `${mine ? '' : `It is with ${esc(say.names(j.ids.map(M.nameOfId)))}, and you can approve it too. `}${times(j, t)}`) + letter(j) +
-    `<form class="one" data-form="back">${btn('approve', 'b1', 'Approve it')}<label for="nt">or ask ${esc(w)} to</label><input id="nt" type="text" autocomplete="off" placeholder="what should change"><button class="b2">Send it back</button></form>${sorry}`;
-  if (!mine) return was + H(`${who(j.ids) || 'Nobody yet'} ${j.ids.length > 1 ? say.plural(j) : say.does(j)}, ${by}`, `Nothing for you to do. ${times(j, t)}`) + (k === 'fix' ? note(j) : '') + (j.d && k !== 'write' ? letter(j) : k === 'ask' ? reach(b) : '');
-  if (k === 'file' || k === 'late') return was + H(`File the testimony, ${by}`, `${M.nameOfId(j.d?.approved_by) ? `${esc(say.up(you(M.nameOfId(j.d.approved_by))))} approved it. ` : ''}${times(j, t)}`) + letter(j) + `<div class="acts">${out(CAPITOL, 'b1', 'File it at the Capitol<span class="sr">, opens in a new tab</span>')}${btn('copy', 'b2', 'Copy the words')}${btn('filed', 'b2', `${b.number} is filed`)}</div>${sorry}<p class="sub">This is practice: look at the Capitol’s site, but do not file there.</p>`;
-  if (k === 'check') return was + H('Did the testimony go in?', `The hearing was ${M.when(j.start)}.`) + `<div class="acts">${btn('filed', 'b1', 'Yes, it is filed')}${out(elsewhere(b), 'b2', 'No, in Next Up 2')}</div>${sorry}`;
-  if (k === 'fix' || k === 'write') { const to = M.approver(j); return was + H(`${k === 'fix' ? 'Fix' : 'Write'} the testimony, ${by}`, times(j, t)) + (k === 'fix' ? note(j) : '') + (j.nodoc ? `<div class="acts">${btn('start', 'b1', 'Start the testimony')}</div>${sorry}` : `<label class="sr" for="wr">The testimony</label><textarea id="wr" rows="${G.small ? 9 : 8}">${esc((M.letter(j) || []).join('\n\n'))}</textarea><div class="acts">${btn('send', 'b1', `Send it to ${esc(to)}`)}</div>${sorry}`); }
-  if (k === 'position') return was + H(`Choose our position, ${by}`, times(j, { cap: h?.due, start: h?.at })) + `<div class="acts">${[['1', 'Support'], ['2', 'Strongly support'], ['-1', 'Oppose'], ['-2', 'Strongly oppose']].map(([v, x]) => btn('position', 'b2', x, v)).join('')}</div>${sorry}`;
-  if (k === 'ask' || k === 'vote') return was + H(`Ask for ${k === 'vote' ? 'a vote' : 'a hearing'}, ${by}`, `Without ${k === 'vote' ? 'a vote' : 'a hearing'} it stops ${M.date(b.gate.t)}.`) + reach(b) + `<div class="acts">${btn('asked', 'b1', 'I asked')}</div>${sorry}`;
-  if (k === 'assign') return was + H(`Choose who leads it, ${by}`, ends(b) ? `Nobody has asked for a hearing. Without one it stops ${M.date(b.gate.t)}.` : 'Whoever leads it writes the testimony.') + `<form class="one" data-form="lead"><label for="ld">Who leads it</label><select id="ld"><option value="">Choose a person</option>${M.people().map(p => `<option value="${esc(p)}">${esc(p === me() ? `${p} (you)` : p)}</option>`).join('')}</select><button class="b1">Give it to them</button></form>${sorry}`;
-  return was + H(say.verb(j), by) + `<div class="acts">${out(elsewhere(b), 'b1', 'Open it in Next Up 2')}</div>`;
+    `<form class="one" data-form="back">${btn('approve', 'b1', 'Approve it')}<label for="nt">or ask ${esc(w)} to</label><input id="nt" type="text" autocomplete="off" placeholder="what should change" value="${esc(typed(KEY.nt(j)))}"><button class="b2">Send it back</button>${sorry}</form>`;
+  if (!mine) return was + H(`${who(j.ids) || 'Nobody yet'} ${j.ids.length > 1 ? say.plural(j) : say.does(j)}, ${by}`, `${times(j, t)} Nothing for you to do.`.trim()) + (k === 'fix' ? note(j) : '') + (j.d && k !== 'write' ? letter(j) : k === 'ask' ? reach(b) : '');
+  if (k === 'file' || k === 'late') return was + H(`File the testimony, ${by}`, `${M.nameOfId(j.d?.approved_by) ? `${esc(say.up(you(M.nameOfId(j.d.approved_by))))} approved it. ` : ''}${times(j, t)}`) + letter(j) + `<div class="acts">${out(CAPITOL, 'b1', 'File it at the Capitol<span class="sr">, opens in a new tab</span>')}${btn('copy', 'b2', 'Copy the words')}${btn('filed', 'b2', `${b.number} is filed`)}${sorry}</div><p class="sub">This is practice: look at the Capitol’s site, but do not file there.</p>`;
+  if (k === 'check') return was + H('Did the testimony go in?', `The hearing was ${M.when(j.start)}.`) + `<div class="acts">${btn('filed', 'b1', 'Yes, it is filed')}${out(elsewhere(b), 'b2', `No: open it in ${say.APP}`)}${sorry}</div>`;
+  if (k === 'fix' || k === 'write') { const to = M.approver(j); return was + H(`${k === 'fix' ? 'Fix' : 'Write'} the testimony, ${by}`, times(j, t)) + (k === 'fix' ? note(j) : '') + (j.nodoc ? `<div class="acts">${btn('start', 'b1', 'Start the testimony')}${sorry}</div>` : `<label class="sr" for="wr">The testimony</label><textarea id="wr" rows="8">${esc(typed(KEY.wr(j)) || (M.letter(j) || []).join('\n\n'))}</textarea><div class="acts">${btn('send', 'b1', `Send it to ${esc(to)}`)}${kept(typed(KEY.wr(j)))}${sorry}</div>`); }
+  if (k === 'position') return was + H(`Choose our position, ${by}`, times(j, { cap: h?.due, start: h?.at })) + `<div class="acts">${[['1', 'Support'], ['2', 'Strongly support'], ['-1', 'Oppose'], ['-2', 'Strongly oppose']].map(([v, x]) => btn('position', 'b2', x, v)).join('')}${sorry}</div>`;
+  if (k === 'ask' || k === 'vote') return was + H(`Ask for ${k === 'vote' ? 'a vote' : 'a hearing'}, ${by}`, `Without ${k === 'vote' ? 'a vote' : 'a hearing'} it stops ${M.date(b.gate.t)}.`) + reach(b) + `<div class="acts">${btn('asked', 'b1', 'I asked')}${sorry}</div>`;
+  if (k === 'assign') return was + H(`Choose who leads it, ${by}`, ends(b) ? `Nobody has asked for a hearing. Without one it stops ${M.date(b.gate.t)}.` : 'Whoever leads it writes the testimony.') + `<form class="one" data-form="lead"><label for="ld">Who leads it</label><select id="ld"><option value="">Choose a person</option>${M.people().map(p => `<option value="${esc(p)}">${esc(p === me() ? `${p} (you)` : p)}</option>`).join('')}</select><button class="b1">Give it to them</button>${sorry}</form>`;
+  return was + H(say.verb(j), by) + `<div class="acts">${out(elsewhere(b), 'b1', `Open it in ${say.APP}`)}</div>`;
 }
 function side(b) {
-  const d = [], j = step(b), said = M.talk(b.number), notes = M.notesOn(b.number), earlier = b.past.filter(p => !M.filedAhead(b).includes(p));
+  const d = [], j = step(b), said = M.talk(b.number), notes = [...new Map(M.notesOn(b.number).map(m => [`${M.noteBy(m)}|${m.text}`, m])).values()], earlier = b.past.filter(p => !M.filedAhead(b).includes(p));
   if (said.length || notes.length) d.push(`<dt>What people said</dt>${said.slice(-3).map(m => `<dd><b>${esc(M.saidBy(m))}:</b> ${esc(m.text)}</dd>`).join('')}${notes.slice(0, 2).map(m => `<dd><b>${esc(M.noteBy(m))}:</b> ${esc(m.text)}</dd>`).join('')}`);
-  const ch = !(j?.kind === 'ask' || later(b) || b.ask) && group(b) < 2 && M.chairsOf(b).map(M.legislator).filter(Boolean); if (ch?.length) d.push(`<dt>${ch.length > 1 ? 'Chairs' : 'Chair'}</dt>${ch.map(c => `<dd>${esc(c.name)}, ${esc(c.phone || '')}</dd>`).join('')}`);
+  const ch = !(j?.kind === 'ask' || later(b) || b.ask) && group(b) < 2 && M.chairsOf(b).map(M.legislator).filter(Boolean); if (ch?.length) d.push(`<dt>${ch.length > 1 ? 'Chairs' : 'Chair'}</dt>${ch.map(c => `<dd>${esc(c.name)}, ${contact({ phone: c.phone })}</dd>`).join('')}`);
   if (earlier.length) { const p = earlier.slice().sort((x, y) => y.t - x.t)[0]; d.push(`<dt>Earlier testimony</dt><dd>${earlier.length}, the last by ${esc(you(p[2] || p.filer))}, ${short(p.t)}</dd>`); }
-  return `${d.length ? `<dl>${d.join('')}</dl>` : ''}<p>${out(elsewhere(b), 'go', 'Everything else, in Next Up 2')}</p>`;
+  return `${d.length ? `<dl>${d.join('')}</dl>` : ''}<p>${out(elsewhere(b), 'go', `Everything else, in ${say.APP}`)}</p>`;
 }
 export function page(b, told) {
   const pos = b.position == null ? 'We have no position yet.' : b.position === 'm' ? 'We only monitor it.' : `Our position: ${esc(M.POSITION[b.position].toLowerCase())}.`;
-  return `<div class="in"><h1 id="bt" tabindex="-1"><span>${say.spaced(b.number)}</span> ${esc(b.name)}</h1><p class="is">${esc(say.standing(b))}</p><p class="what">${esc(b.about)} ${pos}</p><div class="body">${way(b)}<div class="work"><div class="do">${doing(b, told)}</div><div class="side">${side(b)}</div></div></div></div>`;
+  return `<div class="in"><h1 id="bt" tabindex="-1"><span>${say.spaced(b.number)}</span> ${esc(b.name)}</h1><p class="is">${esc(say.standing(b, G.small))}</p><p class="what">${esc(b.about)} ${pos}</p><div class="body">${way(b)}<div class="work"><div class="do">${doing(b, told)}</div><div class="side">${side(b)}</div></div></div></div>`;
 }
