@@ -10,7 +10,7 @@ import { APP } from './app.js';
 import { mine as own, saveMine } from './keep.js';
 import { keysOff } from './keys.js';
 import { back } from './lines.js';
-import { queue, extras, backSays, behindYou, unfiled } from './next.js';
+import { queue, extras, backSays, behindYou, unfiled, asksLater } from './next.js';
 const { esc, does, line } = K, ME = () => S.me?.id, WEEK = 7 * 24, few = (n, one, more) => `${n} ${n === 1 ? one : more || `${one}s`}`;
 const short = t => { const d = M.dayOf(t), [w, n, m] = M.date(t).split(' '); return d <= 0 ? M.time(t) : d === 1 ? 'Tomorrow' : d < 21 ? `${w} ${n}` : `${n} ${m}`; };
 
@@ -42,12 +42,12 @@ U.panel('behind', id => {
 
 // ---------- the list ----------
 // t: when; b: what; n: under it, in grey; hot: little time left, in the orange that means it; undo: a button of its own at the end
-const row = r => `<li${r.sub ? ' class="wy-sub"' : ''}><button type="button" class="wy-row" ${does(...r.press)}><span class="wy-t">${esc(r.t || '').replace(/ (AM|PM)$/, '\u00a0$1')}</span><span class="wy-b">${r.b ? `<b>${esc(r.b)}</b>` : ''}${r.hot ? ` <i class="wy-hot">${esc(r.hot)}</i>` : ''}<span>${esc([r.n, r.more].filter(Boolean).join(r.dot ? '. ' : ', ')).replace(/([HS]B) (\d)/g, '$1\u00a0$2').replace(/(\d) (AM|PM)/g, '$1\u00a0$2')}</span></span></button>${r.undo ? `<button type="button" class="wy-undo" ${does(...r.undo)}>Undo<span class="sr">, ${esc(r.b)}</span></button>` : ''}</li>`;
+const row = r => `<li${r.sub ? ' class="wy-sub"' : ''}><button type="button" class="wy-row" ${does(...r.press)}><span class="wy-t">${r.late ? '<i>Late, until</i> ' : ''}${esc(r.t || '').replace(/ (AM|PM)$/, '\u00a0$1')}</span><span class="wy-b">${r.b ? `<b>${esc(r.b)}</b>` : ''}${r.hot ? ` <i class="wy-hot">${esc(r.hot)}</i>` : ''}<span>${esc([r.n, r.more].filter(Boolean).join(r.dot ? '. ' : ', ')).replace(/([HS]B) (\d)/g, '$1\u00a0$2').replace(/(\d) (AM|PM)/g, '$1\u00a0$2')}</span></span></button>${r.undo ? `<button type="button" class="wy-undo" ${does(...r.undo)}>Undo<span class="sr">, ${esc(r.b)}</span></button>` : ''}</li>`;
 const rows = l => `<ul class="wy-list">${l.map(row).join('')}</ul>`;
 const group = (name, l) => l.length ? `<section><h2 class="wy-h">${name}</h2>${rows(l)}</section>` : '';
 // Two hearings of one bill are two jobs with the same words: the committee tells them apart, as on Next Up.
 const twin = j => j.h && M.nextUp().some(x => x !== j && x.bill === j.bill && x.kind === j.kind) ? `For ${M.committee(j.code).full}` : '';
-const jobRow = j => { const t = M.due(j).t, back = backSays(j.id); return { t: j.kind === 'check' ? 'Heard' : short(t), b: M.kind(j).title, hot: M.closing(j) ? M.left(j.cap) : '', n: `${M.bill(j.bill).name}, ${j.bill}`, more: [twin(j), back ? `Put down, back ${/^\d/.test(back) ? `at ${back}` : back}` : K.isLate(j) || j.late ? 'Late' : ''].filter(Boolean).join('. '), dot: true, press: ['job', j.id] }; };
+const jobRow = j => { const t = M.due(j).t, back = backSays(j.id); const late = !back && (K.isLate(j) || j.late); return { t: j.kind === 'check' ? 'Heard' : short(t), late, b: M.kind(j).title, hot: M.closing(j) ? M.left(j.cap) : '', n: `${M.bill(j.bill).name}, ${j.bill}`, more: [twin(j), back ? `Put down, back ${/^\d/.test(back) ? `at ${back}` : back}` : ''].filter(Boolean).join('. '), dot: true, press: ['job', j.id] }; };
 // The others of its kind, which the open job takes one after the other: each can be opened from here on its own.
 const jobRows = j => [jobRow(j), ...M.lineOfJob(j.id).slice(1).map(x => ({ t: '', b: '', n: `${M.bill(x.bill).name}, ${x.bill}`, more: '', sub: true, press: ['job', x.id] }))];
 const extraRow = x => ({ t: x.until != null ? short(x.until) : '', b: x.title, n: x.bill ? `${M.bill(x.bill).name}, ${x.bill}` : [x.say].flat()[0], press: ['wy-x', x.id] });
@@ -58,7 +58,7 @@ const waiting = () => {
   const mine = M.waiting().flatMap(g => g.jobs), jobs = mine.concat(M.state().jobs.filter(j => unfiled(j) && !mine.some(x => x.id === j.id))).sort((a, b) => M.due(a).t - M.due(b).t), asked = M.unanswered(), sign = j => /^(approve|second)$/.test(j.kind);
   const l = jobs.map(j => ({ t: j.kind === 'check' ? 'Heard' : short(M.due(j).t), b: `${M.bill(j.bill).name}, ${j.bill}`, n: `With ${M.who(j)} ${sign(j) ? 'to approve' : { write: 'to write', fix: 'to fix', file: 'to file', late: 'to file', check: 'to say if it was filed' }[j.kind] || ''}`.trim(), more: j.kind === 'check' ? M.when(j.start) : j.late ? `Late, accepted until ${M.when(j.cap)}` : sign(j) && M.filesNext(j) === M.me() ? `You file by ${M.when(j.cap)}` : '', dot: true, press: ['leaf', 'bill', j.bill] }))
     .concat(asked.map(x => ({ t: short(x.stops), b: `${x.bill.name}, ${x.bill.number}`, n: x.done === 'refused' ? M.eachSays(x.bill) : `Asked ${M.list(M.chairsOf(x.bill).map(M.legislator).filter(Boolean).map(c => c.name)) || 'the chair'}, no answer yet`, press: ['answer', x.bill.number] })));
-  const n = jobs.length, a = asked.length; return { l, say: [n && jobs.every(sign) ? `${n} ${n === 1 ? 'waits' : 'wait'} for approval` : n ? `${n} with others` : '', a ? few(a, 'chair to answer', 'chairs to answer') : ''].filter(Boolean).join(', ') };
+  const n = jobs.length, a = asked.length, chairs = new Set(asked.flatMap(x => M.chairsOf(x.bill).filter(id => !M.told(M.wordOf(x.bill, id))).map(String))).size || a; return { l, say: [n && jobs.every(sign) ? `${n} ${n === 1 ? 'waits' : 'wait'} for approval` : n ? `${n} with others` : '', a ? `${chairs === 1 ? '1 chair has' : `${chairs} chairs have`} not answered` : ''].filter(Boolean).join(', ') };
 };
 // An admin also sees what waits for the approver, as a line to that list.
 const approver = () => { const l = !M.admin() ? [] : M.state().jobs.filter(j => !j.done && j.kind === 'approve' && j.ids.length && !M.has(j)); if (!l.length) return null; const all = [...new Set(l.flatMap(j => j.ids))].map(M.nameOfId), sign = all.filter(p => M.personOf(p)?.can_approve), who = sign.length ? sign : all; return { b: `${few(l.length, 'testimony', 'testimonies')} to approve`, n: `With ${who.length > 2 ? 'the approvers' : M.list(who, 'or')}`, press: ['approvals'] }; };
@@ -70,34 +70,38 @@ function did() {
   const from = M.now() - WEEK, me = ME(), name = b => `${b.nickname || M.bills().find(x => x.id === b.id)?.name || b.title}`;
   Object.entries(S.drafts || {}).forEach(([id, l]) => { const b = M.bills().find(x => String(x.id) === String(id)); if (!b) return; (l || []).forEach(d => {
     if (here.has(`d:${d.id}`)) return;
-    const add = (kind, at, by, can) => { const t = at && by === me ? M.toT(at) : null; if (t == null || t < from || t > M.now()) return; const [say, step] = TOOK[kind]; out.push({ at: t, b: `${b.number}: ${say.charAt(0).toLowerCase()}${say.slice(1)}`, n: name(b), bill: b.number, undo: can && step ? ['wy-undo', `${id}|${d.id}`, kind] : null, warn: kind === 'file' }); };
-    add('file', d.filed_at, d.filed_by, d.status === 'filed'); add('second', d.second_approved_at, d.second_approved_by, false);
+    const add = (kind, at, by, can) => { const t = at && by === me ? M.toT(at) : null; if (t == null || t < from || t > M.now()) return; const [say, step] = TOOK[kind]; out.push({ at: t, b: `${b.number}: ${say.charAt(0).toLowerCase()}${say.slice(1)}`, n: name(b), bill: b.number, undo: can && step ? ['wy-undo', `${id}|${d.id}`, kind] : null }); };
+    add('file', d.filed_at, d.filed_by, d.status === 'filed' && canUnfile(d)); add('second', d.second_approved_at, d.second_approved_by, false);
     add('approve', d.approved_at, d.approved_by, /^(approved|second_review)$/.test(d.status) && M.now() - M.toT(d.approved_at || 0) < 1 / 6); add('send', d.submitted_at, d.submitted_by, /^(review|second_review)$/.test(d.status));
   }); });
   (S.chairAsks || []).concat(M.DEMO ? S.demoNotes || [] : []).filter(r => r.answer === 'asked' && r.advocate_id === me && M.toT(r.created_at) >= from && M.toT(r.created_at) <= M.now()).forEach(r => { const b = M.bills().find(x => x.id === r.bill_id); if (b && !log.some(e => e.bill === b.number && /^(ask|vote)$/.test(e.kind))) out.push({ at: M.toT(r.created_at), b: `${b.number}: asked ${M.legislator(String(r.legislator_id))?.name || 'the chair'}`, n: b.name, bill: b.number, undo: ['wy-undo', `${r.id}|${r.legislator_id}`, 'ask'] }); });
   return out.sort((a, b) => b.at - a.at);
 }
+// Filed can be taken back only until the hearing, as everywhere else (act.js, unfile). What is taken back is read again first: a teammate may have gone on with it since.
+const canUnfile = d => { const x = M.pastLetter(d.id); return !!x && M.canUnfile(M.bill(x.bill), x.past); }, STILL = { approve: /^(approved|second_review)$/, send: /^(review|second_review)$/ };
 APP.verbs['wy-undo'] = (ids, kind) => APP.change(async () => {
-  const [a, b] = ids.split('|'); if (kind === 'ask') { await DB.delLegNote(a, b); S.chairAsks = (S.chairAsks || []).filter(r => String(r.id) !== a); return { on: `ask:${a}`, say: 'The ask is taken back in the tracker' }; }
-  const [, step, say] = TOOK[kind], n = M.bills().find(x => String(x.id) === a)?.number; await DB.transition(a, b, step); return { bill: n, on: `d:${b}`, say: `${n}: ${say.charAt(0).toLowerCase()}${say.slice(1)}` };
+  const [a, b] = ids.split('|'); if (kind === 'file') return A.unfile(b); if (kind === 'ask') { await DB.delLegNote(a, b); S.chairAsks = (S.chairAsks || []).filter(r => String(r.id) !== a); return { on: `ask:${a}`, say: 'The ask is taken back in the tracker' }; }
+  const [, step, say] = TOOK[kind], n = M.bills().find(x => String(x.id) === a)?.number; if (!M.DEMO && !(await DB.reloadDrafts(a)).some(d => String(d.id) === b && STILL[kind].test(d.status))) throw Object.assign(new Error(`${n}: somebody has gone on with it since. It was not taken back.`), { plain: true }); await DB.transition(a, b, step); return { bill: n, on: `d:${b}`, say: `${n}: ${say.charAt(0).toLowerCase()}${say.slice(1)}` };
 }, { stay: true });
 const record = () => M.notKnown().filter(x => x.mine && !M.has(x.job)).map(x => ({ b: 'Not known if it went in', n: `${M.nameOf?.(x.bill) || M.bill(x.bill).name}, ${x.bill}`, more: x.job.ids.length ? `With ${M.list(x.job.ids.map(M.nameOfId))}` : '', dot: true, press: ['leaf', 'bill', x.bill] }))
   .concat(M.missedLately().filter(x => x.mine).map(x => ({ t: short(x.at), b: 'No testimony went in', n: `${M.bill(x.bill).name}, ${x.bill}`, press: ['leaf', 'bill', x.bill] })));
 
 const fold = (key, words, html) => { const on = K.open.has(key); return `<div class="wy-fold"><button type="button" class="wy-more" data-key="${key}" aria-expanded="${on}" ${does('unfold', key)}>${esc(words)}${line('down', 22, 3)}</button>${on ? html : ''}</div>`; };
-export const title = () => { const n = C.withYou().length, d = C.today().length; return !n ? 'Nothing is with you' : `${n} with you, ${d ? `${d} due today` : 'none due today'}`; };
+const didRow = e => ({ t: M.dayOf(e.at) === 0 ? M.time(e.at) : M.date(e.at).split(' ').slice(0, 2).join(' '), b: e.b, n: e.n, press: ['leaf', 'bill', e.bill], undo: e.undo });
+const onBills = () => { const n = C.withYou().length, l = new Set(C.withYou().flatMap(j => [j, ...(j.more || [])]).map(j => j.bill)).size; return l > n ? `${n} ${n === 1 ? 'job' : 'jobs'} on ${l} bills` : ''; };      // several bills can be one job: the number is of jobs, and says so where the list is longer
+export const title = () => { const n = C.withYou().length, d = C.today().length; return !n ? 'Nothing is with you now' : `${n} with you, ${d ? `${d} due today` : 'none due today'}`; };
 function list() {
   const q = queue(), x = extras(), now = q.slice(0, 1).flatMap(jobRows), rest = q.slice(1), today = rest.filter(j => M.isToday(j) || j.kind === 'check'), later = rest.filter(j => !today.includes(j)).sort((a, b) => M.due(a).t - M.due(b).t), soon = e => e.until != null && M.dayOf(e.until) <= 0;
   const going = M.hearings().filter(h => M.dayOf(h.at) === 0 && M.goers(h).includes('You')).map(h => ({ t: M.time(h.at), b: 'You are going to a hearing', n: `${M.roomSay(h)}, ${h.bills.filter(M.mineToo).concat(h.bills).slice(0, 1).join('')}`, press: ['leaf', 'hearing', h.id] }));
   const sort = APP.places.sort && APP.toSort ? [{ t: String(APP.toSort), b: `New ${APP.toSort === 1 ? 'bill' : 'bills'} to sort`, n: APP.sortFirst < Infinity ? `The first hearing is ${M.when(APP.sortFirst)}` : '', press: ['leaf', 'sort'] }] : APP.places.sort && APP.sortNews ? [{ b: APP.sortNews, press: ['leaf', 'sort'] }] : [];
   // Where publishing a changed position is switched on: how many wait for a yes.
   const pub = APP.toPublish?.() || 0; if (pub) sort.push({ t: String(pub), b: pub === 1 ? 'Position to publish' : 'Positions to publish', press: ['leaf', 'positions'] });
-  const w = waiting(), a = approver(), d = did(), dayOf0 = d.filter(e => M.dayOf(e.at) === 0).length, days = d.length ? `<p class="wy-note">Undo changes the tracker. What the Capitol has, it keeps.</p>${rows(d.map(e => ({ t: M.dayOf(e.at) === 0 ? M.time(e.at) : M.date(e.at).split(' ').slice(0, 2).join(' '), b: e.b, n: e.n, press: ['leaf', 'bill', e.bill], undo: e.undo })))}` : '';
-  return `<div class="wy">${group('Now', now)}${group('Today', today.flatMap(jobRows).concat(x.filter(soon).map(extraRow), going))}${group('Later', later.flatMap(jobRows))}${group('Any time', x.filter(e => !soon(e)).map(extraRow).concat(sort))}${group('On record', record())}
+  const ask = q.length ? null : asksLater(), w = waiting(), a = approver(), d = did(), dayOf0 = d.filter(e => M.dayOf(e.at) === 0).length, days = d.length ? `<p class="wy-note">Undo changes the tracker. What the Capitol has, it keeps.</p>${rows(d.slice(0, dayOf0).map(didRow))}${dayOf0 && dayOf0 < d.length ? '<h3 class="wy-before">In the days before</h3>' : ''}${rows(d.slice(dayOf0).map(didRow))}` : '';
+  return `<div class="wy">${group('Now', now)}${group('Today', today.flatMap(jobRows).concat(x.filter(soon).map(extraRow), going))}${group('Later', later.flatMap(jobRows).concat(ask ? [{ t: short(ask.t), b: ask.title, n: ask.say, press: ask.press }] : []))}${group('Any time', x.filter(e => !soon(e)).map(extraRow).concat(sort))}${group('On record', record())}
     <div class="wy-foot">${w.l.length || a ? fold('wy:wait', w.say || a.b, rows([a, ...w.l].filter(Boolean))) : ''}${d.length ? fold('wy:done', dayOf0 ? `${dayOf0} done today` : `${d.length} done in the last 7 days`, days) : ''}${APP.places.other ? `<div class="wy-fold"><button type="button" class="wy-more" ${does('leaf', 'other')}>Other possible action items${line('next', 22, 3)}</button></div>` : ''}</div></div>`;
 }
-U.panel('withyou', () => ({ title: title(), html: list() }));
-APP.page('next-up/all', { of: 'next-up', name: () => 'All with you', draw: () => `<div class="ln-way">${back()}</div><h1 class="d">${esc(title())}</h1><div class="u-was leaf-body">${list()}</div>` });
+U.panel('withyou', () => ({ title: title(), sub: onBills(), html: list() }));
+APP.page('next-up/all', { of: 'next-up', name: () => 'All with you', draw: () => `<div class="ln-way">${back()}</div><h1 class="d">${esc(title())}</h1>${onBills() ? `<p class="u-sub">${onBills()}</p>` : ''}<div class="u-was leaf-body">${list()}</div>` });
 
 // J and K go through the rows here too; Enter is the button's own.
 document.addEventListener('keydown', ev => {

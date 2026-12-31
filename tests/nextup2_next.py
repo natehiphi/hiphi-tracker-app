@@ -23,6 +23,8 @@ def asked(rec, b, answer='asked', **ago):
     return ids
 def one(rec, n='HB1732'): b = next(b for b in rec.data['bills'] if b['bill_number'] == n); lead(rec, b, rec.me['id']); rec.data['legislator_notes'] = []; return b
 
+calm = lambda t: t.pg.wait_for_function("() => !window.__nextup.APP.resting()")      # no press is taken while a change of page settles
+
 @test
 def filing(p):
     """the Capitol's questions with our answers, the PDF, who testifies, and the confirmation link in the same save that marks it filed"""
@@ -62,13 +64,13 @@ def approvals(p):
 
 @test
 def moving_focus(p):
-    """J and K move the focus through the page and stop at its ends; Enter opens and saves nothing"""
+    """J opens the next job of the list and K the one before; both stop at the ends, say so, and save nothing"""
     def setup(rec): quiet(rec); return [ready(rec, i, days=6 + i, com=c) for i, c in enumerate(('HLT', 'FIN', 'CPC'))]
-    t = Page(p, setup=setup, march=True); at = lambda: t.pg.evaluate("document.activeElement.className || document.activeElement.tagName"); seen = []
-    for k in 'jjjjjj': t.pg.keyboard.press(k); seen.append(at())
-    ok(seen[-1] == seen[-2] and 'nx-all' in seen[-1] and any('cover' in x for x in seen), 'J: through the next ones to the last, and it stays there', seen)
-    for _ in range(8): t.pg.keyboard.press('k')
-    ok(at() == 'd', 'K: back to the open job', at()); t.pg.keyboard.press('j'); t.pg.keyboard.press('Enter'); name_is(t, num(t.x[1][0])); ok(not t.rec.writes and not acts(t), 'Enter: opens the job, and nothing is saved', t.rec.writes); t.done('J and K')
+    t = Page(p, setup=setup, march=True); l = [num(x[0]) for x in t.x]; name_is(t, l[0])
+    for n in l[1:]: calm(t); t.pg.keyboard.press('j'); name_is(t, n)
+    calm(t); t.pg.keyboard.press('j'); until(t, "() => /last one/.test(document.querySelector('#undo').innerText) && /last one/.test(document.querySelector('#say').textContent)"); name_is(t, l[-1]); ok(True, 'J: from job to job to the last, and it stays there and says so', l)
+    for n in l[-2::-1]: calm(t); t.pg.keyboard.press('k'); name_is(t, n)
+    calm(t); t.pg.keyboard.press('k'); until(t, "() => /first one/.test(document.querySelector('#say').textContent)"); name_is(t, l[0]); ok(not t.rec.writes and not acts(t), 'K: back to the first, and nothing is saved', t.rec.writes); t.done('J and K')
 
 @test
 def with_you(p):

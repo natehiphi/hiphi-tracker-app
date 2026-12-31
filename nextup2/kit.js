@@ -105,7 +105,7 @@ const person = (p, attrs, sub, on, you) => `<button type="button" class="man${p 
 const people = (verb, a, skip, sub, on) => `<div class="names" role="group" aria-label="Choose a person">${M.people().filter(p => p !== skip).map(p => person(p, does(verb, a, p), sub && sub(p), on && on(p), true)).join('')}</div>`;
 
 // HIPHI's position, to choose from. Read from most for to most against, so the two strong ones are never side by side. verb is run with (bill, position).
-const positions = (verb, n, one) => `<div class="stand${one ? ' one' : ''}" role="group" aria-label="Our position">${(one ? [2, 1, 0, -1, -2, 'm'] : [2, 1, -1, -2, 0, 'm']).map(p => `<button type="button" aria-pressed="${M.bill(n).position === p}" ${does(verb, n, p)}${p === 'm' ? ' class="mon"' : ''}>${M.POSITION[p]}${p === 'm' ? '<span>, no testimony</span>' : ''}</button>`).join('')}</div>`;
+const positions = (verb, n, one) => `<div class="stand${one ? ' one' : ''}" role="group" aria-label="Our position">${[2, 1, -1, -2, 0, 'm'].map(p => `<button type="button" aria-pressed="${M.bill(n).position === p}" ${does(verb, n, p)}${p === 'm' ? ' class="mon"' : ''}>${M.POSITION[p]}${p === 'm' ? '<span>, no testimony</span>' : ''}</button>`).join('')}</div>`;
 // The main button of a job. An email opens in Gmail, in a tab of its own, already written; everything else is a button.
 const link = (href, words, attrs, size, sr) => `<a class="btn main" href="${esc(href)}" target="_blank" rel="noopener" ${attrs || ''}>${words}<span class="sr">${sr || ', opens in a new tab'}</span>${out(size || 32)}</a>`;
 /** a link to the testimony's Google Doc: to write or fix it is to begin it (app.js, opened). To read it before filing is not */
@@ -148,5 +148,6 @@ const quiet = (j, html) => M.has(j) ? html : html.replaceAll('btn main', 'btn se
 const sinceLine = j => changedSince(j) ? sinceSays(j) : '';
 /** who asked for the change: the testimony's own row does not say it, the remark kept beside its paragraph does */
 const asker = j => { const c = j.comment; if (!c || c.by || c.mine || M.DEMO || !can.words || !j.d || j.nodoc) return c?.by || ''; const x = (W.read(j.d).comments || []).filter(r => r.body === c.text).pop(); return x ? x.advocate_id === M.meId() ? 'You' : M.nameOfId(x.advocate_id) : ''; };
-export const KIT = { isLate, quiet, sinceLine, asker, passed, okBy, asWho, signs, noT, mayNone, noForm, withIt, reread, nudged, also, few, docs, web, CAPITOL, num, shown, positions, main, sent, esc, nb, clock, line, disc, tick, tickOn, out, does, named, band, letter, people, person, jobsOf };
+const mail = s => esc(s).replace('@', '<wbr>@');      // an address breaks before its @, never inside a word
+export const KIT = { mail, isLate, quiet, sinceLine, asker, passed, okBy, asWho, signs, noT, mayNone, noForm, withIt, reread, nudged, also, few, docs, web, CAPITOL, num, shown, positions, main, sent, esc, nb, clock, line, disc, tick, tickOn, out, does, named, band, letter, people, person, jobsOf };
 export default KIT;

@@ -23,8 +23,9 @@ export function when(q) {
 const exact = w => w.key === 'day' || w.key === 'visit' ? M.when(w.t) : `the start of ${M.date(w.t)}`;
 
 // ---------- what moved ----------
-// Everybody's: our bills and the ones that stopped or became law meanwhile. Yours: also a bill you only follow, and what concerns only you, from since.js: another room, testimony somebody else has now.
-const mine = () => { const y = M.state().year; return M.bills().filter(b => b.year === y && M.yoursBill(b) && !C.muted(b)); };
+// Everybody's: our bills and the ones that stopped or became law meanwhile. Yours are always a part of them, so a bill we only monitor is in neither. What concerns only you comes on top, from since.js:
+// another room, testimony somebody else has now.
+const mine = () => C.every(M.state().year, 'me');
 const KINDS = [
   ['posted', n => n === 1 ? 'got a hearing' : 'hearings posted', 'Hearings posted'], ['off', n => n === 1 ? 'had its hearing called off' : 'hearings called off', 'Hearings called off'], ['mine', n => n === 1 ? 'has news for you' : 'things that concern you', 'What concerns you'],
   ['through', n => n === 1 ? 'got through its committee' : 'got through a committee', 'Got through a committee'], ['floor', () => 'passed the full House or Senate', 'Passed the full House or Senate'], ['referred', () => 'sent to other committees', 'Sent to other committees'],

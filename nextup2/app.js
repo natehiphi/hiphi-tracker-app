@@ -36,7 +36,7 @@ const SAVES = new Set(); APP.saves = verb => { SAVES.add(verb); };
 
 APP.fromMore = (id, a) => APP.leaf(id, a);      // theirs.js opens its panel this way
 APP.say = t => { const s = $('#say'); s.textContent = s.textContent === t ? `${t}\u00a0` : t; };      // the same words twice are read out twice
-APP.rest = ms => { busyUntil = Math.max(busyUntil, performance.now() + ms); };          // ignore presses for a moment, so a double press cannot do two things
+APP.rest = ms => { busyUntil = Math.max(busyUntil, performance.now() + ms); }; APP.resting = () => acting || performance.now() < busyUntil;          // ignore presses for a moment, so a double press cannot do two things
 
 // ---------- addresses ----------
 // links.js knows them all: #bills?hearing=need, #legislator/last-name, #bill/HB2121/testimony. One that leads nowhere, or to a page that is not for this person, says so and offers the nearest list.
@@ -282,6 +282,8 @@ const heldBack = el => {
   const u = $('#undo').getBoundingClientRect(), r = el.getBoundingClientRect();
   if (r.bottom > u.top && r.top < u.bottom && r.right > u.left && r.left < u.right) el.scrollIntoView({ block: 'center', behavior: APP.calm.matches ? 'auto' : 'smooth' });      // the line lies over the button it speaks of
 };
+// An approval that has just come up takes no press for a second, because nobody has read it yet. A press in that second is answered, or a quick person takes it for approved.
+APP.tooSoon = () => line('Not approved yet: it had just opened. Read it, then press again', { bad: true });
 const pressed = (ev, el) => {
   if (did?.told && /Press again (for|if|to)/.test($('#undo b')?.textContent || '')) $('#undo').hidden = true;      // the question is answered
   did = can.once && ev.detail > 0 ? { t: performance.now(), x: ev.clientX, y: ev.clientY, on: el.dataset.do, a: el.dataset.a || '', send: sends(el), what: what(el), bill: billOf(el), n: M.logOf().length } : null;
@@ -322,7 +324,7 @@ document.addEventListener('click', ev => {
   const el = ev.target.closest('[data-do]'); if (ev.target.id === 'veil') return APP.close(); if (!el || newTab(ev, el)) return;
   if (!acting && unseen(ev, el)) { ev.preventDefault(); if (performance.now() - did.t > 700) heldBack(el); return; }
   const twice = repeated(ev, el), rests = performance.now() < busyUntil; if (rests && !acting && !twice && el.dataset.do === 'undo') { pressed(ev, el); return undoSoon(el.dataset.a, el); }
-  if ((acting && el.dataset.do !== 'reload') || rests) { if (el.tagName === 'A') ev.preventDefault(); return; } const f = verbs[el.dataset.do]; if (!f) { console.error('Nothing answers data-do="' + el.dataset.do + '"'); return; }
+  if ((acting && el.dataset.do !== 'reload') || rests) { if (el.tagName === 'A') ev.preventDefault(); if (rests && !acting && !twice && el.dataset.do === 'main' && /^(approve|second)$/.test(M.job(el.dataset.a)?.kind) && at.v === 'next-up') APP.tooSoon(); return; } const f = verbs[el.dataset.do]; if (!f) { console.error('Nothing answers data-do="' + el.dataset.do + '"'); return; }
   if (el.tagName === 'A' && el.target !== '_blank') ev.preventDefault(); pressed(ev, el); f(el.dataset.a, el.dataset.b, el, ev);
 });
 document.addEventListener('keydown', ev => {
