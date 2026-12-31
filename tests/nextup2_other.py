@@ -67,7 +67,7 @@ def counts(p):
         bills = [n.split('|')[0] for g, l in got.items() if g != 'going' for n in l]
         ok(set(bills) <= set(want['ledOrNone']), f'{who}: no bill that somebody else leads, followed or not', sorted(set(bills) - set(want['ledOrNone']))[:6])
         print('    ', who, {g: len(l) for g, l in got.items()})
-        panel(pg); t = pg.inner_text('#leaf'); ok(('Nobody has said they are going to a hearing today. The rest can wait.' if any(x in map(str, got.get('going', [])) for x in pg.evaluate("() => { const M = window.__nextup.M; return M.hearings().filter(h => M.dayOf(h.at) === 0).map(h => String(h.id)); }")) else 'None of these has to be done today.') in t and pg.inner_text('#leaf-title').strip() == 'Other possible action items', f'{who}: the name and the first line')
+        panel(pg); t = pg.inner_text('#leaf'); ok(('Nobody is going yet to a hearing today that has a bill of yours. The rest can wait.' if any(x in map(str, got.get('going', [])) for x in pg.evaluate("() => { const M = window.__nextup.M; return M.hearings().filter(h => M.dayOf(h.at) === 0).map(h => String(h.id)); }")) else 'None of these has to be done today.') in t and pg.inner_text('#leaf-title').strip() == 'Other possible action items', f'{who}: the name and the first line')
         ok(all(len(first[g]) == min(3, len(l)) for g, l in got.items()), f'{who}: three in each until asked for more', {g: len(l) for g, l in first.items()})
         small = pg.evaluate("[...document.querySelectorAll('#leaf .leaf-body *')].filter(e => [...e.childNodes].some(n => n.nodeType === 3 && n.nodeValue.trim()) && parseFloat(getComputedStyle(e).fontSize) < 15).length"); ok(not small, f'{who}: nothing under 15px', small)
         ok(not errs, f'{who}: no script error', errs[:3]); pg.context.close()
@@ -207,7 +207,7 @@ def first_day(p):
         go.click(); pg.wait_for_timeout(900); ok(pg.locator('#leaf .p-guess').count() == 1, f'first day {w}: it opens them'); t = pg.inner_text('#leaf .p-guess'); ok(t.startswith('Issue: None yet') or t.startswith('Likely issue: '), f'first day {w}: a guess is called one', t)
         if SHOTS: pg.screenshot(path=f'{SHOTS}/firstsort-{w}.png')
         ok(not errs, f'first day {w}: no script error', errs[:3]); pg.context.close()
-    pg, errs = practice(b, 'KR', 1280, 800); panel(pg); rows = pg.evaluate("async () => (await import('/nextup2/other.js')).groups().some(g => g.rows.some(r => r.today))"); t = pg.inner_text('#leaf'); ok(rows and 'None of these has to be done today' not in t and 'Nobody has said they are going to a hearing today. The rest can wait.' in t, 'a hearing today with nobody going is said first in Other possible action items', t[:300]); b.close()
+    pg, errs = practice(b, 'KR', 1280, 800); panel(pg); rows = pg.evaluate("async () => (await import('/nextup2/other.js')).groups().some(g => g.rows.some(r => r.today))"); t = pg.inner_text('#leaf'); ok(rows and 'None of these has to be done today' not in t and 'Nobody is going yet to a hearing today that has a bill of yours. The rest can wait.' in t, 'a hearing today with nobody going is said first in Other possible action items', t[:300]); b.close()
 
 # On a phone the page makes room when the green line lies on the open job's buttons. It did so half a second after presses counted again, and "Mark as filed" came to lie where a finger was on its way to
 # "File at the Capitol" (R-440, found in review). So from 0.56 s after a press no button may change its place, also after a panel closes, and the first of them is never under the line.
