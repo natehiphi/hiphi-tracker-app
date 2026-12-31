@@ -115,5 +115,20 @@ export async function sortedLately(most = 20) {
 /** the newest 50 with the longest of these words in them; one that was taken back is not among them */
 export const olderMessages = async q => { if (DEMO) return []; const w = String(q).split(/[^\p{L}\p{N}-]+/u).sort((a, b) => b.length - a.length)[0]; return !w || w.length < 3 ? [] : fine(await S.supa.from('bill_messages').select('id,bill_id,advocate_id,body,created_at').is('deleted_at', null).ilike('body', `%${w}%`).order('created_at', { ascending: false }).limit(50)) || []; };
 
+// ---------- what the team knows about a legislator ----------
+// The six parts of v6's profile. The real tracker has no table for them yet (v6 shows them in its practice copy only; the draft is docs/requests/R-451/sql/legislator_known.sql), so ready.known is on in the practice copy alone.
+export const KNOWN = [['how', 'How to work with them', 'How they like to be approached'], ['knows', 'Who on our team knows them', 'You, or who, and from where'], ['cares', 'What they care about', 'The issues they champion, and why'], ['history', 'History with HIPHI', 'What we asked before, and what they did for our bills'], ['office', 'Their office', 'An aide’s name and work phone or email. Never a personal one'], ['watch', 'What to watch out for', 'What they have said or done in public life']];
+const knownRows = id => (two().known ||= {})[id] || [], putKnown = (id, l) => { if (!DEMO) stop('This waits for a change to the database.'); (two().known ||= {})[id] = l; saveStore(); };
+/** known(legislator id) -> [{ id, part, text, by, at, edited }], newest first */
+export const known = id => knownRows(id).slice().sort((a, b) => b.at - a.at);
+export const mayKnown = x => x.by === M.meId() || M.admin();
+/** One line written, changed or taken off. Each person changes only their own, an admin any; Undo puts back that one line and leaves what others wrote since. */
+export function setKnown(id, line, v) {
+  const l = knownRows(id), was = line ? l.find(x => x.id === line) : null, text = String(v?.text || '').trim(), name = M.legislator(id)?.name || 'them'; if (line && !was) stop('Somebody has taken this off since.'); if (was && !mayKnown(was)) stop('Only whoever wrote it can change it.');
+  if (v && !text) stop('Write what you know first.'); if (text.length > 600) stop(`This is ${text.length} letters long. 600 is the most.`);
+  const x = v ? { ...(was || { id: `k${Date.now().toString(36)}${l.length}`, by: M.meId(), at: M.now() }), part: v.part, text, ...(was ? { edited: M.now() } : {}) } : null, key = (x || was).id; putKnown(id, [...l.filter(y => y.id !== key), ...(x ? [x] : [])]);
+  return { on: `known:${key}`, say: !v ? `Taken off what we know about ${name}` : was ? `Changed: what we know about ${name}` : `Added to what we know about ${name}`, back: () => putKnown(id, [...knownRows(id).filter(y => y.id !== key), ...(was ? [was] : [])]) };
+}
+
 /** What waits for a change to the database: on in the practice copy only. Each builder adds the name of theirs: D.ready.followups */
 export const ready = new Proxy({}, { get: (o, k) => k in o ? o[k] : DEMO });
