@@ -52,3 +52,5 @@
 .hp-ask{margin-top:var(--s6)}.hp-ask textarea{width:100%;border:2px solid var(--line);border-radius:var(--r3);padding:12px 16px;font:inherit;font-size:max(16px,1em);margin:var(--s3) 0;resize:vertical;background:var(--white);color:inherit}.hp-ask .btn{display:inline-flex}.hp-ask .u-note{margin-top:var(--s3)}
 .hp-steps{border-bottom:1px solid var(--line)}.hp-step{width:100%;min-height:68px;display:flex;align-items:center;gap:var(--s4);padding:var(--s3) 0;border-top:1px solid var(--line);line-height:1.35}.hp-step>span{flex:1}.hp-step>i{width:32px;height:32px;flex:none;border-radius:50%;display:grid;place-items:center;box-shadow:inset 0 0 0 2px var(--line)}.hp-step.done>i{background:var(--leaf);color:var(--on-leaf);box-shadow:none}
 @media (max-width:999px){.al-line{flex-wrap:wrap}.al-line>:first-child{flex-basis:calc(100% - 92px)}.al-times .al-line>:first-child{flex-basis:100%}.al-times .al-line .p-sw{margin-left:auto}.hp-list>div{min-height:44px}.me-pal{padding-inline:var(--s2)}}
+/* a bill’s number stands after its name in the plain weight, as in every list */
+.fd-r .s-t .nb,.ms-about .nb,.ms-on .nb,.ms-bill .nb{font-weight:500}

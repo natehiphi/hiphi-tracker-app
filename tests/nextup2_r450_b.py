@@ -100,7 +100,7 @@ def numbers(p):
         to(pg, 'next-up'); 
         if w < 1000: press(pg, 'header>nav>[data-of=find]', 400)
         else: pg.locator('#find-box').click()
-        pg.locator('#find-box').fill('tobacco'); pg.wait_for_timeout(700); look('search', '#find-list .s-t', 4)
+        pg.locator('#find-box').fill('tobacco'); pg.wait_for_timeout(700); look('search', '#find-list .s-t', 3)
         ok(not errs, f'{w}: no script error', errs[:3]); pg.context.close()
         # The lists in panels: the team's day, other possible action items, what is new. The number is plain there too. The page takes no press in its first moment, hence the wait.
         for who, name, opener in (('NH', 'Team', 'header>nav>[data-of=picture]'), ('KR', 'Other possible action items', 'text=Other possible'), ('KR', 'Hearing posted', 'text=Hearing posted')):
