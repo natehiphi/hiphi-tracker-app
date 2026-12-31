@@ -1,5 +1,5 @@
 /* Bills, Testimony: this year's letters by where each stands, and beside them the sheet where an earlier one is found. */
-#v-bills .lt{
+#v-bills-testimony .lt{
 grid-template-columns:minmax(0,1fr) var(--side);column-gap:var(--s7);align-items:start;row-gap:0;
 .lt-year{min-width:0}
 h1{font-size:var(--t5b);line-height:1.04;max-width:14em;margin:0 0 var(--s6) calc(var(--gutter) + var(--s5));padding-top:6px;text-wrap:balance}
@@ -52,7 +52,7 @@ mark{background:color-mix(in srgb,var(--ink) 11%,transparent);color:inherit;font
 .lt-hits .lt-more{margin:0 var(--s3)}
 .lt-nothing{display:grid;justify-items:start;gap:var(--s4);padding:var(--s4) var(--s3) var(--s3);font-size:var(--t3);line-height:1.3;font-weight:650}
 }
-@media (max-width:1360px),(max-height:840px){#v-bills .lt{column-gap:var(--s6);
+@media (max-width:1360px),(max-height:840px){#v-bills-testimony .lt{column-gap:var(--s6);
   h1{margin-bottom:var(--s5);padding-top:4px}
   .lt-state+.lt-state{margin-top:var(--s4)}.lt-state h2{padding-top:10px}
   .lt-also{margin-top:-12px;margin-bottom:var(--s5)}.lt-open{padding:14px var(--s4) 16px 42px}
@@ -60,9 +60,9 @@ mark{background:color-mix(in srgb,var(--ink) 11%,transparent);color:inherit;font
   .lt-none{min-height:46px;padding:11px 0 0 42px;line-height:21px}.lt-more{margin-left:42px}
   .lt-past{padding-top:10px}.pg-h{padding-bottom:var(--s3)}.lt-hit{padding-block:9px 10px}}}
 /* the way down to the search is for the phone only */
-#v-bills .lt .lt-jump{display:none}
-#v-bills .lt .lt-open-nm{overflow-wrap:anywhere}
-@media (max-width:999px){#v-bills .lt{
+#v-bills-testimony .lt .lt-jump{display:none}
+#v-bills-testimony .lt .lt-open-nm{overflow-wrap:anywhere}
+@media (max-width:999px){#v-bills-testimony .lt{
 grid-template-columns:minmax(0,1fr);row-gap:var(--s7);
 h1,.lt-also{margin-left:0}
 .lt-jump{display:inline-flex;align-items:center;width:auto;height:44px;margin:var(--s2) 0 var(--s4)}

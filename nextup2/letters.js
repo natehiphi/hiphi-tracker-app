@@ -62,7 +62,7 @@ function year(scope) {
   if (done.length) out.push(section('Filed', done.length, part(done, 'lt:filed', FEW).map(filedRow).join('') + more('lt:filed', done.length, FEW)));
   const empty = !rows.length && !done.length && scope === 'mine';
   const far = rows.length + Math.min(done.length, FEW) > 3;             // nearer than that, the search itself is in sight
-  return `<h1 class="d">${sentence(rows, done.length, scope)}</h1>${waiting(rows, scope)}${out.join('')}${far ? `<button type="button" class="btn small second lt-jump" ${does('ltjump')}>Find earlier testimony</button>` : ''}${empty ? `<button type="button" class="btn small second lt-all" ${does('billsby', 'all')}>See everyone’s testimony</button>` : ''}`;
+  return `<h1 class="d">${sentence(rows, done.length, scope)}</h1>${waiting(rows, scope)}${out.join('')}${far ? `<button type="button" class="btn small second lt-jump" ${does('ltjump')}>Find earlier testimony</button>` : ''}${empty ? `<button type="button" class="btn small second lt-all" ${does('lt-who', 'all')}>See everyone’s testimony</button>` : ''}`;
 }
 
 // ---------- the testimony we wrote before ----------
@@ -112,4 +112,12 @@ Object.assign(APP.verbs, {
   // On the phone the search stands under this year's letters: one press goes to it.
   ltjump: () => { const i = $('#lt-q', at); $('.lt-past', at).scrollIntoView({ block: 'start', behavior: APP.calm.matches ? 'auto' : 'smooth' }); i.focus({ preventScroll: true }); },
 });
-APP.letters = { draw };
+// ---------- the page ----------
+// Whose it is stands in the address, #bills/testimony?who=all, so that a link opens what was meant; without one it opens as it was left.
+let shown = 'me', by = null;
+APP.views['bills/testimony'] = { draw(el, at) {
+  if (by !== M.me()) { by = M.me(); shown = 'me'; } if (at.q.who) shown = at.q.who === 'all' ? 'all' : 'me';
+  if (!$('.bl', el)) el.innerHTML = `<div class="foot pick" role="group" aria-label="Whose testimony">${[['me', 'Yours'], ['all', 'Everyone']].map(([k, t]) => `<button type="button" ${does('lt-who', k)}>${t}</button>`).join('')}</div><div class="bl lt"></div>`;
+  $$('.pick button', el).forEach(b => b.setAttribute('aria-pressed', b.dataset.a === shown)); draw($('.bl', el), shown === 'all' ? 'all' : 'mine');
+} };
+APP.verbs['lt-who'] = who => { APP.set({ q: { who } }); $('.pick [aria-pressed=true]', $(`#v-bills-testimony`, document))?.focus({ preventScroll: true }); };

@@ -18,12 +18,12 @@ const verbs = {}; let at = { v: 'next-up', a: null, line: null, q: {} }, stack =
 //   top    its word in the row on top, beside the others of the same place; n() is the number behind it
 //   draw   gives back html, or puts it into el itself. el is the box that scrolls; the scroll, the focus and the cursor are kept through every redraw
 // OLD: what is known here of the pages that still draw themselves the way Next Up does, by APP.views[key] = { draw(el) }. A file that calls APP.page for one of them takes its place.
-// as: another page's section and argument, for an address that today's page shows by itself. arg: what an old page is given beside its section.
+// arg: what an old page is given beside its section.
 const PAGES = {}, legName = a => M.legislator(a)?.name || 'Legislator', twoFirst = () => hasPlan() && phone.matches;
 const OLD = {
   'next-up': { of: 'next-up', name: () => 'Next Up', get top() { return twoFirst() ? 'Next Up' : ''; } },
   week: { of: 'week', name: () => 'Week', top: 'Week' }, ahead: { of: 'week', name: () => 'Ahead', top: 'Ahead' },
-  bills: { of: 'bills', name: () => 'Bills', top: 'Bills' }, 'bills/testimony': { of: 'bills', name: () => 'Testimony', top: 'Testimony', as: ['bills', 'testimony'] },
+  'bills/testimony': { of: 'bills', name: () => 'Testimony', top: 'Testimony' },
   legislators: { of: 'people', name: () => 'Legislators', top: 'Legislators' }, committees: { of: 'people', name: () => 'Committees', top: 'Committees' },
   // My Plan is only for whoever has one (can.js). A sixth word on a laptop; the phone's bar holds five, so there it stands beside Next Up, since both say what to do.
   plan: { get of() { return twoFirst() ? 'next-up' : 'plan'; }, name: () => 'My Plan', get top() { return twoFirst() ? 'My Plan' : ''; } },
@@ -32,7 +32,7 @@ const OLD = {
 const info = v => PAGES[v] || OLD[v] || null, idOf = v => `v-${v.replace(/\//g, '-')}`;
 // Where a page goes back to when it was opened from nowhere.
 const BACK = { bill: 'bills', issue: 'bills/issues', hearing: 'week', legislator: 'legislators', committee: 'committees', coalition: 'coalitions', supporter: 'supporters', teammate: 'team', setup: 'me', 'me/messages': 'me', 'me/alerts': 'me', 'me/help': 'me', 'next-up/all': 'next-up', 'picture/team': 'picture', 'picture/yours': 'picture' };
-export const APP = { verbs, views: {}, places: {}, calm, phone, EASE, openJob: null, toSort: 0, under: [], extra: [], onDraw: [], get at() { return at; }, get view() { const as = info(at.v)?.as; return as ? as[0] : at.v; }, get arg() { const as = info(at.v)?.as; return as ? as[1] : at.a; }, get leafId() { return stack.length ? stack[stack.length - 1][0] : null; }, get leafOpen() { return !!stack.length; } };
+export const APP = { verbs, views: {}, places: {}, calm, phone, EASE, openJob: null, toSort: 0, under: [], extra: [], onDraw: [], get at() { return at; }, get view() { return at.v; }, get arg() { return at.a; }, get leafId() { return stack.length ? stack[stack.length - 1][0] : null; }, get leafOpen() { return !!stack.length; } };
 APP.page = (key, def) => { PAGES[key] = def; APP.views[key] = def; };
 APP.hasPlan = () => hasPlan();
 /** a verb that saves: a press on it that comes late, on a spot where something else has come to lie, is held once (see unseen) */
@@ -58,8 +58,8 @@ APP.placeName = () => ({ 'next-up': 'Next Up', picture: 'Big Picture', week: 'We
 /** the pages of the open one's place that have a word on top: [{ key, say, n, href, on }] */
 APP.tops = () => { const p = info(at.v); if (!p || !p.top || !L.PLACES.includes(at.v)) return []; return L.PLACES.filter(k => info(k)?.top && info(k).of === p.of && (!info(k).may || info(k).may(null))).map(k => ({ key: k, say: info(k).top, n: info(k).n?.() || 0, href: L.write({ v: k }), on: k === at.v })); };
 // Each step back returns to the same scroll and the same control. What is kept is only in this page's memory; the browser holds the number of the step.
-const sectionOf = v => $('#' + idOf(info(v)?.as?.[0] || v)), boxOf = v => PAGES[v] ? $('.u-pg', sectionOf(v)) : sectionOf(v);
-const kept = new Map(), scroller = () => (APP.views[APP.view]?.scroller ? APP.views[APP.view].scroller() : PAGES[at.v] ? boxOf(at.v) : at.v === 'next-up' ? $('#v-next-up') : $('.view:not([hidden]) :is(.wk,.ah,.bl,.pg)')), sameAs = s => s && $$('#page [data-do]').find(x => x.dataset.do === s.do && x.dataset.a === s.a && x.dataset.b === s.b && x.getClientRects().length); let here = 0, top = 0;
+const sectionOf = v => $('#' + idOf(v)), boxOf = v => PAGES[v] ? $('.u-pg', sectionOf(v)) : sectionOf(v);
+const kept = new Map(), scroller = () => (APP.views[at.v]?.scroller ? APP.views[at.v].scroller() : PAGES[at.v] ? boxOf(at.v) : at.v === 'next-up' ? $('#v-next-up') : $('.view:not([hidden]) :is(.wk,.ah,.bl,.pg)')), sameAs = s => s && $$('#page [data-do]').find(x => x.dataset.do === s.do && x.dataset.a === s.a && x.dataset.b === s.b && x.getClientRects().length); let here = 0, top = 0;
 const spotOf = e => e && e.dataset && e.dataset.do ? { do: e.dataset.do, a: e.dataset.a, b: e.dataset.b } : null;
 const keep = () => { const b = scroller(), e = came || spotOf(document.activeElement); kept.set(here, Object.assign(kept.get(here) || {}, { at, y: b ? b.scrollTop : 0, spot: e ? { do: e.do, a: e.a, b: e.b } : null })); };
 // An open panel is a step of its own, so that Back, on the laptop or by the phone's own gesture, closes it and stays on the page. A page opened from the panel takes that step's place.
@@ -118,7 +118,7 @@ APP.draw = () => {
   $('#me').innerHTML = `<i></i><span>${KIT.esc(M.me())}</span>`; $('#me').setAttribute('aria-label', `${M.me()}: messages, alerts, help${M.admin() ? ', setup' : ''} and sign out`); drawWord();
   const s = section(at.v), p = info(at.v); $$('main>.view').forEach(x => { if (x.hidden !== (x !== s)) x.hidden = x !== s; }); s.setAttribute('aria-label', called(at));
   document.documentElement.dataset.of = p.of || ''; document.documentElement.dataset.at = at.v; markNav();
-  if (PAGES[at.v]) paint(PAGES[at.v], $('.u-pg', s)); else { const v = APP.views[APP.view]; if (v) v.draw(s, p.arg ? p.arg(at) : at); }
+  if (PAGES[at.v]) paint(PAGES[at.v], $('.u-pg', s)); else { const v = APP.views[at.v]; if (v) v.draw(s, p.arg ? p.arg(at) : at); }
   // The words on top stand over a page that does not put them in its own html.
   const row = $('#tops'), html = $('.u-tops', s) ? '' : APP.topsHtml?.() || ''; if (row.innerHTML !== html) row.innerHTML = html; row.hidden = !html; owed = false; $('.u-tops [aria-current]', row)?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' }); APP.onDraw.forEach(f => f());
 };
@@ -316,8 +316,10 @@ Object.assign(verbs, {
   main: async id => { const j = M.job(id); if (!j) return; if (j.nodoc) { const e = await APP.change(() => A.make(id), { stay: true, tell: true }); if (e && e.made) { if (at.v === 'next-up') { APP.openJob = e.job || (M.job(j.bill) || {}).id; APP.draw(); } if (M.DEMO && e.job) APP.leaf('outside', e.job); } return; } await claim(id); M.kind(j).out ? APP.leaf('outside', id) : verbs.finish(id); },
   copy: async (t, b, el) => { try { await navigator.clipboard.writeText(t); APP.tell('Copied'); } catch (e) { APP.trouble({ plain: true, message: 'This browser did not let us copy. Select the words and copy them.' }); } },
 });
+// A press that asks the browser for a new tab or window (Cmd, Ctrl or Shift on a link with an address of its own) is the browser's.
+const newTab = (ev, el) => el.tagName === 'A' && (ev.metaKey || ev.ctrlKey || ev.shiftKey) && (el.getAttribute('href') || '#') !== '#';
 document.addEventListener('click', ev => {
-  const el = ev.target.closest('[data-do]'); if (ev.target.id === 'veil') return APP.close(); if (!el) return;
+  const el = ev.target.closest('[data-do]'); if (ev.target.id === 'veil') return APP.close(); if (!el || newTab(ev, el)) return;
   if (!acting && unseen(ev, el)) { ev.preventDefault(); if (performance.now() - did.t > 700) heldBack(el); return; }
   const twice = repeated(ev, el), rests = performance.now() < busyUntil; if (rests && !acting && !twice && el.dataset.do === 'undo') { pressed(ev, el); return undoSoon(el.dataset.a, el); }
   if ((acting && el.dataset.do !== 'reload') || rests) { if (el.tagName === 'A') ev.preventDefault(); return; } const f = verbs[el.dataset.do]; if (!f) { console.error('Nothing answers data-do="' + el.dataset.do + '"'); return; }

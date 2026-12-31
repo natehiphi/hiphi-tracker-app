@@ -4,6 +4,7 @@
 //   right   the letters for the next committee, for the bills about to be heard, and for each hearing asked for: only likely, so white with an edge.
 //           Where starting one early is switched on (the practice copy) each can be begun today; elsewhere each says when it is made.
 import * as M from './m.js';
+import * as C from './count.js';
 import { KIT as K } from './kit.js';
 import { APP } from './app.js';
 
@@ -65,7 +66,7 @@ const done = (season, inside) => `<div class="ah-none"><h1 class="d">${season.ov
 function page() {
   const c = M.coming(scope), n = c.jobs, season = M.season();
   // A deadline that falls this week is said here too: it is the one most likely to surprise.
-  const soon = M.gates().filter(g => !c.days.some(d => d.gate && d.gate.id === g.id)).map(g => ({ gate: g, on: true, need: /crossover|final/.test(g.id) ? 0 : M.board(scope, g.id).needs.length }));
+  const still = C.byGate(C.ours(all() ? 'all' : 'me')), soon = M.gates().filter(g => !c.days.some(d => d.gate && d.gate.id === g.id)).map(g => ({ gate: g, on: true, need: still.find(x => x.gate.id === g.id)?.list.length || 0 }));
   const near = soon[0] || c.days.find(d => d.gate), week = !n && c.week.length ? '' : `<button type="button" class="ah-week" ${does('aheadweek')}>${n ? `${n}${c.week.length ? ' other' : ''} ${n === 1 ? 'job' : 'jobs'}${all() ? '' : ' with you'}` : 'Nothing due'}${K.line('next', 24)}</button>`;
   if (!M.gates().length && !c.days.length && !c.week.length && !n && !c.next.length) return done(season, '');
   const top = M.gates().length ? '' : done(season, ''), inDays = d => d === 1 ? 'tomorrow' : `in ${d} days`;
@@ -86,6 +87,6 @@ APP.verbs.aheadof = v => { scope = v; top = 0; APP.draw(); document.querySelecto
 APP.verbs.aheadall = (id, b, el) => { const box = el.closest('.ah'), at = [...box.querySelectorAll('.bd-one')].indexOf(el); open.add(id); APP.draw(); const next = document.querySelectorAll('#v-ahead .ah .bd-one')[at]; if (next) next.focus({ preventScroll: true }); };
 // The other jobs are this week's, for the same people Ahead is showing.
 APP.verbs.aheadweek = () => { const s = scope; APP.go('week'); if (APP.verbs.weekto) APP.verbs.weekto(0); APP.verbs.weekof(s); };
-// A deadline opens Bills set to it, for the same people.
-APP.verbs.togate = g => { const s = scope; APP.go('bills'); if (APP.verbs.billsby) APP.verbs.billsby(s); if (APP.verbs.billsgate) APP.verbs.billsgate(g); };
+// A deadline opens the bills that stop there without a hearing, for the same people: as many as its number says. Where none has to be asked for, all of them by the day they stop.
+APP.verbs.togate = g => { const whose = all() ? 'all' : 'me', any = C.byGate(C.ours(whose)).some(x => x.gate.id === g); APP.to(`#bills?who=${whose}&${any ? `by=${g}` : 'group=by'}`); };
 APP.views.ahead = { draw };

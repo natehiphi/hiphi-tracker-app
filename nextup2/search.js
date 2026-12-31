@@ -113,7 +113,7 @@ function pick(i) {
   if (r.type === 'letter') return leaf('past', r.key);
   if (r.type === 'note') return leaf('legislator', r.id);
   if (r.type === 'issue') return APP.open('issue', r.id);
-  if (r.type === 'subject') return APP.verbs.billssubject(r.id, 'all');
+  if (r.type === 'subject') return APP.to(`#bills?who=all&subject=${encodeURIComponent(r.id)}&group=issue`);
   if (r.type === 'how') return leaf('help', r.id);
   if (r.type === 'word') return APP.places.word ? leaf('word', r.id) : leaf('help');
   if (r.type === 'place') return LEAF[r.id] || APP.under.some(x => x.id === r.id) ? leaf(LEAF[r.id] || r.id) : APP.go(r.id);

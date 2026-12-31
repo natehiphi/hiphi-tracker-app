@@ -183,7 +183,6 @@ body:has(#undo.stay:not([hidden])) :is(#page,#leaf){height:calc(100dvh - 48px)}
   header .find{display:none}
   html[data-at=find] header>:is(.logo,.mine){display:none}
   html[data-at=find] header .find{display:block;position:relative;inset:auto;flex:1 1 0;height:auto;padding:0;margin-right:8px;z-index:20}
-  html[data-at=find] header .find>.find-btn,html[data-at=find] header .find:not(.open)>.find-x{display:none}
   html[data-at=find] header .find>svg{display:block;position:absolute;left:14px;top:14px}
   html[data-at=find] header .find input{position:static;width:100%;height:48px;opacity:1;pointer-events:auto;clip-path:none;padding:0 48px 0 44px}
   html[data-at=find] header .find.open>.find-x{display:grid;position:absolute;right:2px;top:2px}

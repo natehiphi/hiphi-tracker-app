@@ -1,5 +1,5 @@
-/* Week, Ahead and Bills begin the same way: a row of choices that starts where the content starts. */
-:is(#v-week,#v-ahead,#v-bills){
+/* Week, Ahead and Testimony begin the same way: a row of choices that starts where the content starts. */
+:is(#v-week,#v-ahead,#v-bills-testimony){
 &{grid-template-rows:44px minmax(0,1fr)}
 &>.pick{grid-area:1/2;display:flex;align-items:center;gap:var(--s1);margin:0 0 0 -10px;height:44px;justify-self:start}
 .pick button{padding:0 10px;height:34px;line-height:34px;border-radius:10px}

@@ -132,8 +132,8 @@ export const passed = (l, shown) => l.find(j => j !== shown && shutToday(j));
 export const stillOut = () => openJobs().filter(j => minded(j) && !asking(j) && !/^(check|no)$/.test(j.kind) && (dayOf(j.cap) <= 0 || shutToday(j))).sort(outFirst);
 export const doneToday = () => log.filter(e => e.finish && e.who === me() && dayOf(e.at) === 0);
 export const logOf = () => log;
-/** how many jobs a person has, counted by bill: one line of several is several. The same number wherever a person's jobs are counted; the front page counts its lines (R-440) */
-export const jobCount = p => mine(p).reduce((n, j) => n + 1 + (j.more?.length || 0), 0);
+/** how many jobs a person has: the cards on that person's own Next Up, C.withYou(p).length. One number everywhere (R-451, FINDINGS 3): counted by bill it said 12 here and 10 there */
+export const jobCount = p => C.withYou(p).length;
 // ---------- a reminder ----------
 /** late or due today, so worth a word. Did it go in? has no deadline to chase */
 export const dueNow = j => j.kind !== 'check' && !j.done && !j.soon && (j.late || j.behind || isToday(j));
@@ -165,6 +165,8 @@ export const whose = n => { const b = row(n), j = job(n); return !b || !alive(b)
 /** A hearing still to be asked for, with time left: it is in nobody's Next Up yet, and it is somebody's all the same. moveOf says so where a bill is looked at by itself. */
 export const toAsk = n => { const j = job(n); return j && j.soon && asking(j) ? j : null; };
 export const moveOf = n => { const j = toAsk(n); return !j ? whose(n) : has(j) ? { tone: 'yours', job: j } : { tone: 'mate', who: who(j), job: j }; };
+/** one colour for each bill, the same in every list: whose move it is. '' is ocean blue, at the Capitol */
+export const markOf = n => { const b = row(n), w = moveOf(n), filed = () => doneToday().some(e => e.bill === n && !job(e.job)) && whose(n).tone === 'capitol'; return b.stage === 'law' ? 'done' : w.tone === 'stopped' ? 'quietly' : w.job ? toneOf(w.job) : filed() ? 'done' : b.position === 'm' ? 'quietly' : b.leads.length ? '' : 'nobody'; };
 /** the same idea by the same short name, still moving, when this one has stopped and is no official twin of it */
 export const namesake = b => S.bills.find(x => x !== b && x.year === b.year && alive(x) && x.name === b.name) || null;
 /** a bill still in its first chamber with no hearing: what is missing */
@@ -195,13 +197,6 @@ export const gates = () => S.gates.filter(g => g.last > now()), allGates = () =>
 const gateNo = b => S.gates.findIndex(g => g.id === (b.stage === 'final' ? 'final_decking' : b.gate?.id));
 export const nextStop = b => stands(b) === 'needs' ? b.at : b.path[0] || null;
 const inScope = scope => S.bills.filter(b => wanted(b) && (scope === 'all' || mineToo(b.number)));
-/** the bills against one deadline: still without a hearing, with one, already past it, and (for a deadline further off) not there yet */
-export function board(scope, id) {
-  const g = S.gates.findIndex(x => x.id === id), out = { needs: [], set: [], through: [], first: [], quiet: [], open: [], heard: [], na: [], floor: [], new: [] }, three = /triple/.test(id);
-  inScope(scope).forEach(b => { const n = gateNo(b), s = stands(b); if (n < 0 || s === 'governor' || s === 'law') return; out[n > g ? (three && !triple(b) ? 'na' : 'through') : n < g && !(three && n === g) && !sameLeg(b, g, n) ? 'first' : s === 'final' ? 'set' : s === 'floor' ? 'floor' : out[s] ? s : 'needs'].push(b); });
-  const by = b => b.askT.t ?? Infinity, h = b => (hearingsOf(b.number)[0] || { at: 9e6 }).at; out.needs.sort((a, b) => by(a) - by(b)); out.set.sort((a, b) => h(a) - h(b)); out.through.sort((a, b) => gateNo(a) - gateNo(b)); out.first.sort((a, b) => gateNo(a) - gateNo(b)); return out;
-}
-const triple = b => (b.leg === 'first' ? b.raw.origin_stops : b.raw.second_stops) >= 3, sameLeg = () => false;
 /** the hearings still to ask for, soonest first. week: it is one of this week's jobs already */
 export const asks = scope => inScope(scope).filter(b => /needs|heard/.test(stands(b)) && b.gate).map(b => { const vote = stands(b) === 'heard', by = b.askT.t ?? b.gate.t; return { bill: b, vote, by, passed: b.askT.passed, week: dayOf(by) < 7, soon: dayOf(by) >= 7, done: b.promised ? 'promised' : b.refused ? 'refused' : b.asked ? 'asked' : '' }; }).sort((x, y) => x.by - y.by);
 /** an ask that was handed to somebody is theirs, not the lead's: in their count, under their name */
@@ -268,7 +263,7 @@ export function coming(scope) {
   openJobs().filter(j => j.ids.length && !asking(j) && !/^(no|check)$/.test(j.kind) && late(due(j).t) && (scope === 'all' || has(j))).sort(first).forEach(j => on(due(j).t).jobs.push(j));
   hearings().filter(h => late(h.at)).forEach(h => h.bills.filter(n => hasIt.has(n)).forEach(n => on(h.at).hear.push({ h, bill: row(n) })));
   if (scope !== 'all') S.bills.filter(b => follows(b) && !mineToo(b.number) && alive(b)).forEach(b => { const h = hearingsOf(b.number)[0]; if (h ? late(h.at) : b.needs && late(b.needs) && /needs|heard/.test(stands(b))) on(h ? h.at : b.needs).follow.push({ bill: b, h: h || null, vote: stands(b) === 'heard' }); });
-  gates().forEach(g => { if (late(g.t)) Object.assign(on(g.t), { gate: g, need: /crossover|final/.test(g.id) ? 0 : board(scope, g.id).needs.length }); });
+  gates().forEach(g => { if (late(g.t)) Object.assign(on(g.t), { gate: g, need: C.byGate(C.ours(scope === 'all' ? 'all' : 'me')).find(x => x.gate.id === g.id)?.list.length || 0 }); });
   const next = bills.filter(b => b.position != null && nextStop(b) && /needs|heard|set/.test(stands(b))).map(b => { const ask = stands(b) === 'needs', h = hearingsOf(b.number)[0], i = gateNo(b); return { bill: b, to: nextStop(b), gate: S.gates[Math.min(S.gates.length - 1, Math.max(0, i) + (ask ? 0 : 1))] || gateOf(b), after: h ? h.at : null, ask, started: !!b.early }; }).sort((a, b) => a.gate.t - b.gate.t || (a.after || 9e6) - (b.after || 9e6));
   return { days: [...days.values()].sort((a, b) => dayOf(a.t) - dayOf(b.t)), next, week: l.filter(x => x.week), jobs: (scope === 'all' ? openJobs() : nextUp()).filter(j => !j.soon && !asking(j) && j.kind !== 'no' && j.ids.length && !late(due(j).t)).length, bills: bills.length };
 }
