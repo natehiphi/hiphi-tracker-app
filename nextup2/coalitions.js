@@ -79,7 +79,7 @@ function item(c, w) {
   let sub, end = '';
   if (w.kind === 'lead') { const h = firstOf(b); sub = [dates(b) || (h ? `Hearing <b>${dayAt(h.at)}</b>` : ''), 'Nobody leads it'].filter(Boolean).join('. '); if (M.mayLead(b)) end = take('lead', 'Take it', n, M.me()); }
   else if (w.kind === 'ask') {
-    const id = askerOf(b), me = id ? id === M.meId() : M.isLead(b), who = id && !b.leadIds.includes(id) ? `, ${id === M.meId() ? 'you ask' : `${M.nameOfId(id)} asks`}` : '';
+    const id = askerOf(b), me = id ? id === M.meId() : M.isLead(b), who = id && !me && !b.leadIds.includes(id) ? `, ${M.nameOfId(id)} asks` : '';
     sub = [dates(b), esc(M.leadSays(b) + who)].filter(Boolean).join('. '); end = me ? '<span class="coalitions-yours">Yours to ask</span>' : mayAsk(c, b) ? take('coalitions-ask', 'I’ll ask', n) : '';
   } else { sub = [billName(b), w.t < Infinity ? `by <b>${nb(esc(M.date(w.t)))}</b>` : ''].filter(Boolean).join(', '); end = take('coalitions-todo', 'Take it', b.id, w.todo.id); }
   return `<li><a href="${esc(billHref(b))}" ${does('to', billHref(b))}><span class="coalitions-nm">${w.kind === 'todo' ? `<b>${esc(w.todo.title)}</b>` : billName(b)}</span><span>${sub}</span></a>${end}</li>`;
@@ -89,7 +89,7 @@ const capped = (l, key, shown, each) => { const all = K.open.has(key); return `<
 function todo(x) {
   const l = work(x); if (!l.length) return x.ours.length ? '<p class="coalitions-none">Every bill has a lead, no chair is left to ask, and no follow-up waits for somebody.</p>' : '';
   const n = k => l.filter(w => w.kind === k).length, asks = l.filter(w => w.kind === 'ask');
-  const said = [asks.length && `${few(asks.length, 'bill')} to ask a hearing for`, n('lead') && `${few(n('lead'), 'bill')} without a lead`, n('todo') && `${few(n('todo'), 'follow-up')} nobody has`].filter(Boolean);
+  const said = [asks.length && `${few(asks.length, 'bill')} nobody has asked about`, n('lead') && `${few(n('lead'), 'bill')} without a lead`, n('todo') && `${few(n('todo'), 'follow-up')} nobody has`].filter(Boolean);
   return `<section class="coalitions-todo" aria-label="To do"><h2>${esc(M.list(said))}</h2>${asks.length && !asks.some(w => mayAsk(x.c, w.b)) ? '<p>Follow the coalition to take an ask.</p>' : ''}${capped(l, `coalition:${slugOf(x.c)}`, SHOWN, w => item(x.c, w))}</section>`;
 }
 
