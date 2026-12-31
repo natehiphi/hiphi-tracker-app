@@ -36,7 +36,7 @@ const SAVES = new Set(); APP.saves = verb => { SAVES.add(verb); };
 
 APP.fromMore = (id, a) => APP.leaf(id, a);      // theirs.js opens its panel this way
 APP.say = t => { const s = $('#say'); s.textContent = s.textContent === t ? `${t}\u00a0` : t; };      // the same words twice are read out twice
-APP.rest = ms => { busyUntil = Math.max(busyUntil, performance.now() + ms); };          // ignore presses for a moment, so a double press cannot do two things
+APP.rest = ms => { busyUntil = Math.max(busyUntil, performance.now() + ms); }; APP.resting = () => acting || performance.now() < busyUntil;          // ignore presses for a moment, so a double press cannot do two things
 
 // ---------- addresses ----------
 // links.js knows them all: #bills?hearing=need, #legislator/last-name, #bill/HB2121/testimony. One that leads nowhere, or to a page that is not for this person, says so and offers the nearest list.

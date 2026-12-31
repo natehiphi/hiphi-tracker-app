@@ -225,7 +225,7 @@ const alike = (a, b) => a.slice().sort().join() === b.slice().sort().join(), lea
 const putLeads = async (b, l) => {
   const had = (db.assignments[b.id] || []).slice(), add = l.filter(x => !had.includes(x)), off = had.filter(x => !l.includes(x)), rows = () => db.supa.from('bill_assignments');
   if (add.length) { const { error } = await rows().upsert(add.map(x => ({ bill_id: b.id, advocate_id: x, is_lead: true })), { onConflict: 'bill_id,advocate_id', ignoreDuplicates: true }); if (error) throw error; db.assignments[b.id] = had.concat(add); }
-  if (off.length) { const { error } = await rows().delete().eq('bill_id', b.id).in('advocate_id', off); if (error) { if (!add.length) throw error; stop(`${M.list(add.map(nameOfId))} ${add.length > 1 ? 'lead' : 'leads'} ${b.number} now, but ${M.list(off.map(nameOfId))} could not be taken off. Try again.`); } }
+  if (off.length) { const { error } = await rows().delete().eq('bill_id', b.id).in('advocate_id', off); if (error) { if (!add.length) throw error; const both = had.concat(add); throw Object.assign(new Error(`${M.list(add.map(nameOfId))} ${add.length > 1 ? 'lead' : 'leads'} ${b.number} now, but ${M.list(off.map(nameOfId))} could not be taken off. Try again.`), { plain: true, half: { on: `l:${b.id}`, back: () => leadsBack(b, both, had) } }); } }      // half: what was saved all the same, for the Undo of several at once (ui.js, many)
   db.assignments[b.id] = l.slice();
 };
 /** what somebody else did to the leads, in words */
@@ -306,8 +306,8 @@ export async function track(n, raw, o) {
 export async function untrack(n) {
   const b = M.bill(n) || stop('That bill is not on our list.'), raw = b.raw; if (!M.canDrop(n)) stop(`${n} has testimony on its way, or the public can see it. It stays on the list.`);
   if (!DEMO) { const r = await DB.billNow(b.id, ['is_public', 'tracked']), l = await DB.reloadDrafts(b.id); if (r) Object.assign(raw, r); if (raw.is_public || l.some(d => !/^(draft|cancelled)$/.test(d.status))) stop(`${n}: ${raw.is_public ? 'the public can see it now' : 'it has testimony on its way now'}. It stays on the list.`); if (r && r.tracked === false) stop(`${n} was taken off our list already.`); }
-  const hs = (db.hearings || []).filter(h => h.bill_id === raw.id);
-  await DB.untrack(raw.id); if (DEMO) { store.removed[raw.id] = 1; delete store.added[raw.id]; } saveStore();
+  const hs = (db.hearings || []).filter(h => h.bill_id === raw.id), bills = db.bills, hearings = db.hearings;      // refused: the bill and its hearings are still there
+  try { await DB.untrack(raw.id); } catch (x) { db.bills = bills; db.hearings = hearings; throw x; } if (DEMO) { store.removed[raw.id] = 1; delete store.added[raw.id]; } saveStore();
   return { bill: n, on: `t:${raw.id}`, say: `We do not track ${n} any more`, back: async () => {
     if (!DEMO) { const { error } = await db.supa.from('bills').update({ tracked: true }).eq('id', raw.id); if (error) throw error; }
     delete store.removed[raw.id]; if (!db.bills.some(x => x.id === raw.id)) db.bills.push(raw); db.hearings.push(...hs.filter(h => !db.hearings.some(x => x.id === h.id))); saveStore(); } };
@@ -392,11 +392,13 @@ export async function promiseDay(n, leg, day) {
   const say = `${n}: ${l.name} promised a ${b.heard ? 'vote' : 'hearing'}${day != null ? ` for ${date(day)}` : ', with no day'}`; if (r.advocate_id !== meId()) return Object.assign(await note({ leg, legs: [String(leg)], bill: n, text: '', promised: day ?? true, at: now() }), { say });
   return { bill: n, note: String(r.id), on: `n:${r.id}`, say, back: await correct(r, { promised_on: day != null ? ymd(day) : null, body: dayWords(r, day) }) };
 }
+// data.js changes the row on the page before it asks. Refused, the row goes back to what it was, so that the page is true and the same press can be tried again.
+const kindly = async (rows, is, save) => { const at = () => rows().findIndex(is), i = at(), had = i < 0 ? null : { ...rows()[i] }; try { return await save(); } catch (x) { const k = at(); if (k >= 0) { if (had) rows()[k] = had; else rows().splice(k, 1); } throw x; } };
 const SAYS = { 2: 'yes', 1: 'leaning_yes', 0: 'unknown', '-1': 'leaning_no', '-2': 'no' };
 export async function stance(n, leg, v) { const b = M.bill(n), l = M.legislator(leg), was = M.stance(n, leg)?.v || 0; if (was === v) return null;
   // Read again first: a teammate may have written a stand, or a note beside it, since this page was opened.
   const same = async (x, end) => { if (DEMO) return; const { data, error } = await db.supa.from('legislator_stances').select('*').eq('bill_id', b.id).eq('legislator_id', legRow(leg)).maybeSingle(); if (error) throw error; const i = db.stances.findIndex(s => s.bill_id === b.id && String(s.legislator_id) === String(leg)); if (data) { if (i < 0) db.stances.push(data); else db.stances[i] = data; } const s = data?.stance || 'unknown'; if (s !== SAYS[x]) { const k = Object.keys(SAYS).find(z => SAYS[z] === s); stop(`${data?.updated_by && data.updated_by !== meId() ? nameOfId(data.updated_by) : 'Somebody'} wrote “${M.STANCE[k] || s}” for ${l.name} ${end}`); } };
-  await same(was, 'a moment ago. Nothing was changed.'); const set = async x => { await DB.setStance(b.id, legRow(leg), { stance: SAYS[x] }); if (DEMO) store.stands[`${b.id}|${leg}`] = db.stances.find(s => s.bill_id === b.id && String(s.legislator_id) === String(leg)); saveStore(); }; await set(v); return { bill: n, leg, on: `s:${n}|${leg}`, say: `${l.name}, ${M.STANCE[v].toLowerCase()} on ${n}`, back: async () => { await same(v, 'since. It was not taken back.'); await set(was); } }; }
+  await same(was, 'a moment ago. Nothing was changed.'); const set = async x => { await kindly(() => db.stances, s => s.bill_id === b.id && String(s.legislator_id) === String(leg), () => DB.setStance(b.id, legRow(leg), { stance: SAYS[x] })); if (DEMO) store.stands[`${b.id}|${leg}`] = db.stances.find(s => s.bill_id === b.id && String(s.legislator_id) === String(leg)); saveStore(); }; await set(v); return { bill: n, leg, on: `s:${n}|${leg}`, say: `${l.name}, ${M.STANCE[v].toLowerCase()} on ${n}`, back: async () => { await same(v, 'since. It was not taken back.'); await set(was); } }; }
 
 // ---------- what the team tells one another ----------
 // The tracker sends a message to the people on the bill as soon as it is written, so taking it off the bill does not call it back.

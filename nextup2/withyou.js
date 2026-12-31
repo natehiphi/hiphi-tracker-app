@@ -70,16 +70,18 @@ function did() {
   const from = M.now() - WEEK, me = ME(), name = b => `${b.nickname || M.bills().find(x => x.id === b.id)?.name || b.title}`;
   Object.entries(S.drafts || {}).forEach(([id, l]) => { const b = M.bills().find(x => String(x.id) === String(id)); if (!b) return; (l || []).forEach(d => {
     if (here.has(`d:${d.id}`)) return;
-    const add = (kind, at, by, can) => { const t = at && by === me ? M.toT(at) : null; if (t == null || t < from || t > M.now()) return; const [say, step] = TOOK[kind]; out.push({ at: t, b: `${b.number}: ${say.charAt(0).toLowerCase()}${say.slice(1)}`, n: name(b), bill: b.number, undo: can && step ? ['wy-undo', `${id}|${d.id}`, kind] : null, warn: kind === 'file' }); };
-    add('file', d.filed_at, d.filed_by, d.status === 'filed'); add('second', d.second_approved_at, d.second_approved_by, false);
+    const add = (kind, at, by, can) => { const t = at && by === me ? M.toT(at) : null; if (t == null || t < from || t > M.now()) return; const [say, step] = TOOK[kind]; out.push({ at: t, b: `${b.number}: ${say.charAt(0).toLowerCase()}${say.slice(1)}`, n: name(b), bill: b.number, undo: can && step ? ['wy-undo', `${id}|${d.id}`, kind] : null }); };
+    add('file', d.filed_at, d.filed_by, d.status === 'filed' && canUnfile(d)); add('second', d.second_approved_at, d.second_approved_by, false);
     add('approve', d.approved_at, d.approved_by, /^(approved|second_review)$/.test(d.status) && M.now() - M.toT(d.approved_at || 0) < 1 / 6); add('send', d.submitted_at, d.submitted_by, /^(review|second_review)$/.test(d.status));
   }); });
   (S.chairAsks || []).concat(M.DEMO ? S.demoNotes || [] : []).filter(r => r.answer === 'asked' && r.advocate_id === me && M.toT(r.created_at) >= from && M.toT(r.created_at) <= M.now()).forEach(r => { const b = M.bills().find(x => x.id === r.bill_id); if (b && !log.some(e => e.bill === b.number && /^(ask|vote)$/.test(e.kind))) out.push({ at: M.toT(r.created_at), b: `${b.number}: asked ${M.legislator(String(r.legislator_id))?.name || 'the chair'}`, n: b.name, bill: b.number, undo: ['wy-undo', `${r.id}|${r.legislator_id}`, 'ask'] }); });
   return out.sort((a, b) => b.at - a.at);
 }
+// Filed can be taken back only until the hearing, as everywhere else (act.js, unfile). What is taken back is read again first: a teammate may have gone on with it since.
+const canUnfile = d => { const x = M.pastLetter(d.id); return !!x && M.canUnfile(M.bill(x.bill), x.past); }, STILL = { approve: /^(approved|second_review)$/, send: /^(review|second_review)$/ };
 APP.verbs['wy-undo'] = (ids, kind) => APP.change(async () => {
-  const [a, b] = ids.split('|'); if (kind === 'ask') { await DB.delLegNote(a, b); S.chairAsks = (S.chairAsks || []).filter(r => String(r.id) !== a); return { on: `ask:${a}`, say: 'The ask is taken back in the tracker' }; }
-  const [, step, say] = TOOK[kind], n = M.bills().find(x => String(x.id) === a)?.number; await DB.transition(a, b, step); return { bill: n, on: `d:${b}`, say: `${n}: ${say.charAt(0).toLowerCase()}${say.slice(1)}` };
+  const [a, b] = ids.split('|'); if (kind === 'file') return A.unfile(b); if (kind === 'ask') { await DB.delLegNote(a, b); S.chairAsks = (S.chairAsks || []).filter(r => String(r.id) !== a); return { on: `ask:${a}`, say: 'The ask is taken back in the tracker' }; }
+  const [, step, say] = TOOK[kind], n = M.bills().find(x => String(x.id) === a)?.number; if (!M.DEMO && !(await DB.reloadDrafts(a)).some(d => String(d.id) === b && STILL[kind].test(d.status))) throw Object.assign(new Error(`${n}: somebody has gone on with it since. It was not taken back.`), { plain: true }); await DB.transition(a, b, step); return { bill: n, on: `d:${b}`, say: `${n}: ${say.charAt(0).toLowerCase()}${say.slice(1)}` };
 }, { stay: true });
 const record = () => M.notKnown().filter(x => x.mine && !M.has(x.job)).map(x => ({ b: 'Not known if it went in', n: `${M.nameOf?.(x.bill) || M.bill(x.bill).name}, ${x.bill}`, more: x.job.ids.length ? `With ${M.list(x.job.ids.map(M.nameOfId))}` : '', dot: true, press: ['leaf', 'bill', x.bill] }))
   .concat(M.missedLately().filter(x => x.mine).map(x => ({ t: short(x.at), b: 'No testimony went in', n: `${M.bill(x.bill).name}, ${x.bill}`, press: ['leaf', 'bill', x.bill] })));
