@@ -12,15 +12,19 @@ const { esc, does, line, out } = K, ME = () => S.me?.id, DAY = 864e5;
 // ---------- a person's own answer to something the app suggests: done, not this one, or later (prefs.sugg, shared with Staff v6) ----------
 const all = () => D.own('sugg') || {};
 /** suggGone('sg:thx:...'): answered for good, or put off less than two weeks ago */
+// Two weeks, unless the last day to ask comes sooner: then three working days, and never past that day. The key keeps the two weeks Staff v6 counts, so only its beginning is set back (round 1: a bill was to come back on the day it stopped).
+const TWO = 14 * DAY, restOf = b => { const now = Date.now(), last = M.askDay(b.number) ?? b.gate?.t, t = ms => M.toT(new Date(ms).toISOString()); if (last == null || last === Infinity || t(now + TWO) < last) return { ms: now + TWO, t: t(now + TWO), two: true }; let ms = now, k = 0; while (k < 3) { ms += DAY; if (time.weekday(t(ms)) % 6 && !time.holidayOf(time.ymd(t(ms)))) k++; } while (ms > now + DAY && M.dayOf(t(ms)) >= M.dayOf(last)) ms -= DAY; return { ms, t: t(ms) }; };
+/** the day an ask comes back when it is put off now */
+export const restDay = b => restOf(b).t;
 export const suggGone = k => { const s = all()[k]; return !!s && (s.state !== 'later' || Date.now() - s.at < 14 * DAY); };
 /** saved fresh over what is there now, only this one key; for APP.change */
-export const sugg = (k, state, say) => D.setOwn('sugg', (o = {}) => ({ ...o, [k]: { state, at: Date.now() } }), say);
+export const sugg = (k, state, say, at) => D.setOwn('sugg', (o = {}) => ({ ...o, [k]: { state, at: at ?? Date.now() } }), say);
 APP.verbs.sugg = (k, state) => APP.change(() => sugg(k, state, state === 'done' ? 'Done, and gone from your suggestions' : state === 'later' ? 'Back in two weeks' : 'You will not see this one again'), { stay: true });
 
 // ---------- mail: the address and the subject. The words are the person's own ----------
 export const write = (to, about) => APP.phone.matches ? `mailto:${to.join(',')}?subject=${encodeURIComponent(about)}` : `https://mail.google.com/mail/?view=cm&fs=1&to=${encodeURIComponent(to.join(','))}&su=${encodeURIComponent(about)}`;
 // The approved email once more, its subject beginning "Following up:" so that the office sees it is not a new request (staff6/model.js, chairAskMail).
-const again = (b, l, vote) => { const m = chairAskMail(b.code, [b.raw], { dl: b.gate ? { label: b.gate.name, date: time.ymd(b.gate.t) } : null, heardAt: vote && b.heard ? time.ymd(b.heard.at) : null, followUp: true, ...(l.length === 1 ? { to: { who: l[0].name, email: l[0].email, legId: l[0].id } } : {}) }); if (!m) return write(mails(l), `Following up: ${bare(b)}`); const q = new URLSearchParams(m.href.split('?')[1]); return APP.phone.matches ? m.href : `${write([m.m.email], q.get('subject'))}&body=${encodeURIComponent(q.get('body'))}`; };
+const again = (b, l, vote) => { const own = M.askAgain(b, true); if (own?.href) return own.href; const m = chairAskMail(b.code, [b.raw], { dl: b.gate ? { label: b.gate.name, date: time.ymd(b.gate.t) } : null, heardAt: vote && b.heard ? time.ymd(b.heard.at) : null, followUp: true, ...(l.length === 1 ? { to: { who: l[0].name, email: l[0].email, legId: l[0].id } } : {}) }); if (!m) return write(mails(l), `Following up: ${bare(b)}`); const q = new URLSearchParams(m.href.split('?')[1]); return APP.phone.matches ? m.href : `${write([m.m.email], q.get('subject'))}&body=${encodeURIComponent(q.get('body'))}`; };
 const mails = l => l.map(x => x.email).filter(Boolean), bare = b => b.raw.bill_number, link = (href, words, cls = 'main') => `<a class="btn ${cls}" href="${esc(href)}" target="_blank" rel="noopener">${esc(words)}${out(28)}<span class="sr">, opens your email</span></a>`;
 
 // ---------- two weeks' rest for an ask, or no more pushing ----------
@@ -30,13 +34,14 @@ const laterKey = b => `sg:chair:${b.raw.id}:${b.gate ? time.ymd(b.gate.t) : ''}`
 export const askRests = b => { const s = all()[laterKey(b)]; return s && s.state === 'later' && Date.now() - s.at < 14 * DAY ? s.at + 14 * DAY : null; };
 export const isMuted = b => !!S.mutes?.has(b.raw.id);
 const linesOf = id => { const l = M.lineOfJob(id); return l.length ? l : [M.job(id)].filter(Boolean); };
-APP.verbs['ask-later'] = id => { const l = linesOf(id), b = l[0].b, t = M.toT(new Date(Date.now() + 14 * DAY).toISOString()), past = M.askDay(b.number) != null && M.askDay(b.number) < t; APP.change(async () => { const now = Date.now(), e = await D.setOwn('sugg', (o = {}) => ({ ...o, ...Object.fromEntries(l.map(j => [laterKey(j.b), { state: 'later', at: now }])) }), `${b.number} comes back ${M.date(t)}${past ? `, after its last day to ask, ${M.date(M.askDay(b.number))}` : ''}`); return e && { ...e, notNow: true, job: id, bill: b.number }; }, { moment: 'notnow', job: id }); };
+APP.verbs['ask-later'] = id => { const l = linesOf(id), b = l[0].b, r = restOf(b), t = r.t; APP.change(async () => { const now = r.ms - TWO, e = await D.setOwn('sugg', (o = {}) => ({ ...o, ...Object.fromEntries(l.map(j => [laterKey(j.b), { state: 'later', at: now }])) }), `${b.number} comes back ${M.date(t)}`); return e && { ...e, notNow: true, job: id, bill: b.number }; }, { moment: 'notnow', job: id }); };
 APP.verbs['ask-mute'] = n => { const b = M.bill(n); APP.change(async () => { await DB.mute(b.raw.id, true); return { on: `mute:${b.raw.id}`, bill: n, say: `${n}: no more asks and alerts for you, until it has a hearing`, back: () => DB.mute(b.raw.id, false) }; }, { stay: true }); };
 
 // ---------- no answer, and after a no (issues-34) ----------
 const codeOf = (b, id) => b.at.find(c => String(M.committee(c)?.chairId) === String(id)) || b.at[0], who = l => M.list(l.map(x => { const r = (S.legislators || []).find(y => String(y.id) === String(x.id)), last = String(r?.sort_name || '').split(',')[0]; return last ? `${x.name.split(' ')[0]} ${last}` : x.name; })), key = (b, what) => `nu:${what}:${b.raw.id}:${b.code || b.at[0]}`;
 const twinAhead = b => (b.twins || []).map(x => x.bill && M.bill(typeof x.bill === 'string' ? x.bill : x.bill.number)).find(t => t && t.stage !== 'stopped' && M.hearingsOf(t.number).length);
-const quiet = (id, n, extra = '') => `<div class="soft"><button type="button" class="nx-else" ${does('sugg', id, 'later')}>Ask me in two weeks</button>${extra}</div>`;
+const quiet = (id, n, extra = '') => `<div class="soft"><button type="button" class="nx-else" ${does('sugg-rest', id, n)}>Ask me again ${esc(M.date(restDay(M.bill(n))))}</button>${extra}</div>`;
+APP.verbs['sugg-rest'] = (k, n) => { const r = restOf(M.bill(n)); APP.change(() => sugg(k, 'later', `Back on ${M.date(r.t)}`, r.ms - TWO), { stay: true }); };
 const worked = from => { let n = 0; for (let d = M.dayOf(from) + 1; d <= 0; d++) { const t = time.T(d, 12); if (time.weekday(t) % 6 && !time.holidayOf(time.ymd(t))) n++; } return n; };
 // Who to reach, beside it: the phone is often the quicker way after a silence.
 const reach = (l, does2 = 'chairs') => `<div class="sheet"><div class="paper">${l.map(x => `<button type="button" class="band sea to-chair" ${does('leaf', 'legislator', x.id)}><span><b>${esc(x.name)}</b>${esc(does2)}${does2 === 'chairs' && x.chairs ? ` ${esc(M.committee(x.chairs)?.full || '')}` : ''}</span>${line('next', 24)}</button><div class="reach">${x.phone ? `<a href="tel:${esc(x.phone.replace(/[^\d+]/g, ''))}">${line('phone', 28, 2.4)}${esc(x.phone)}</a>` : ''}${x.email ? `<span>${line('mail', 28, 2.4)}${K.mail(x.email)}</span>` : ''}</div>`).join('')}</div></div>`;
@@ -61,7 +66,7 @@ APP.verbs['ask-left'] = n => APP.change(async () => {
   try { const code = b.code; for (const l of left) { const leg = (S.legislators || []).find(x => String(x.id) === String(l.id))?.id ?? l.id, r = await DB.addLegNote(leg, b.raw.id, `Left a message for ${l.name} about ${b.heard ? 'a vote' : 'a hearing'} on ${bare(b)} (${code}).`, { answer: 'left_message', committee: code }); if (!M.DEMO) (S.chairAsks ||= []).push(r); made.push(r); } } catch (e) { await undo().catch(() => {}); throw e; }
   return { on: `a:${b.raw.id}`, bill: n, say: `${n}: you left a message`, back: undo };
 }, { stay: true });
-['sugg', 'ask-later', 'ask-mute', 'ask-left'].forEach(v => APP.saves(v));
+['sugg', 'sugg-rest', 'ask-later', 'ask-mute', 'ask-left'].forEach(v => APP.saves(v));
 
 // ---------- thanks to the chair, once the hearing we asked for is posted (issues-35) ----------
 /** [{ b, h, chairs, key, href }]: one for each bill; gone once it is marked done, or the hearing is over */

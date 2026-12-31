@@ -59,8 +59,8 @@ function settle(id, q, ps) {
 
 // ---------- the address, and how a list was left ----------
 const memory = id => own().lists?.[id];
-/** what a list keeps for next time: not the words typed, not the row that is open */
-export const keepable = (d, q) => { const n = plainQ(q); (d.filters || []).forEach(f => { if (f.words === true) delete n[f.key]; }); return n; };
+/** what a list keeps for next time: not the words typed, not the row that is open. saved: a list somebody gives a name keeps its words too, they are most of what it is */
+export const keepable = (d, q, saved) => { const n = plainQ(q); if (saved) return n; (d.filters || []).forEach(f => { if (f.words === true) delete n[f.key]; }); return n; };
 /** the choices of whose this person has. Your coalitions: only for whoever helps one */
 const whoseOf = d => [...Object.keys(d.whose).filter(w => !d.offers || d.offers(w)), 'all'];
 const usual = id => { const d = def(id); return !d.whose ? {} : { who: d.start || whoseOf(d).find(w => w !== 'all' && base(d).some(F.test(d, { who: w }))) || 'all' }; };

@@ -78,7 +78,7 @@ export const moved = (since, l) => {
   const on = l ? new Set(l) : null, y = M.state().year, cares = n => { const b = M.bill(n); return !!b && (on ? on.has(b) : b.year === y && b.position !== 'm'); }, from = Math.max(M.dayOf(since), -FAR), here = DEMO || from >= -REACH;
   // Further back than what came with the page: asked for, once, by its days (happened.js), and until it is there the state is 'wait'.
   const rows = here && (S.recentEvents || []).filter(e => { const d = M.dayOf(M.toT(e.occurred_at)); return d >= from && d < 1; });      // happened() takes the rows it is given as they are
-  const got = happened(cares, from, 1, here ? { rows, failed: !!S.loadFailed?.includes('what changed lately') } : undefined);
+  const got = happened(cares, from, 1, here ? { rows, failed: !!S.loadFailed?.includes('what changed lately') } : undefined, true);
   return { list: got.list.map(e => ({ b: M.bill(e.bill), at: Math.min(e.at, M.now()), kind: e.kind, head: e.head, what: e.what })).sort((a, b) => b.at - a.at), from, state: got.state };
 };
 /** the moment "since Friday" means: 3 PM on the working day before this one, when the Capitol's notices of that day are out. Everybody's number counts from it */
