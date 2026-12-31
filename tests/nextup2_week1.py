@@ -27,11 +27,11 @@ def takeover(p):
     t = Practice(p, 'JM'); j = JOBS(t)[0]
     for v in ('leaf', 'open'):
         t.pg.evaluate("([v, n]) => window.__nextup.APP[v]('bill', n)", [v, j['bill']]); t.pg.wait_for_timeout(800); w = '#leaf' if v == 'leaf' else '#v-bill'
-        ok(j['bill'] in t.text(w) and 'Nate leads' in t.text(w) and not t.pg.locator(f'{w} [data-do=takeover], {w} [data-do=lead], {w} [data-do=picklead]').count(), f'James: no way to take it, {v}', t.text(w)[:300])
+        ok(j['bill'] in t.text(w) and 'Nate leads' in t.text(w) and not t.pg.locator(f'{w} [data-do=takeover], {w} [data-do=lead], {w} [data-do=picklead], {w} [data-a^="billmenu-lead:"]').count(), f'James: no way to take it, {v}', t.text(w)[:300])
         if v == 'leaf': t.pg.keyboard.press('Escape'); t.pg.wait_for_timeout(400)
     r = t.pg.evaluate("""async ([id, n]) => { const A = await import('/nextup2/act.js'), M = window.__nextup.M, out = []; for (const f of [() => A.take(id), () => A.lead(n), () => A.lead(n, M.me(), true), () => A.unlead(n, 'Nate')]) { try { await f(); out.push('done'); } catch (e) { out.push(e.message); } } return [out, M.bill(n).leads]; }""", [j['id'], j['bill']])
     ok(r[1] == ['Nate'] and 'done' not in r[0] and 'only Kris, Jaylen or Jess can take it over from Nate' in r[0][1], 'James: the actions refuse it too, and say who can', r)
-    n = t.js("return M.bills().find(b => b.leads.length === 1 && b.leads[0] === 'Rick' && b.stage !== 'stopped').number"); t.pg.evaluate("n => window.__nextup.APP.open('bill', n)", n); t.pg.wait_for_timeout(800); ok(t.pg.locator('#v-bill [data-do=picklead]').count() == 1, 'James: who leads a teammate’s bill can still be changed, as before'); t.done('James')
+    n = t.js("return M.bills().find(b => b.leads.length === 1 && b.leads[0] === 'Rick' && b.stage !== 'stopped').number"); t.pg.evaluate("n => window.__nextup.APP.open('bill', n)", n); t.pg.wait_for_timeout(800); ok(t.pg.locator('#v-bill [data-do=u-menu][data-a^="billmenu-lead:"]').count() == 1, 'James: who leads a teammate’s bill can still be changed, as before'); t.done('James')
 
 @test
 def takeover_live(p):

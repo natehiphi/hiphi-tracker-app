@@ -27,7 +27,7 @@ ROWS = '''() => [...document.querySelectorAll('#v-bill .ln-row b')].map(e => e.i
 
 # Every bill's path, read as the page would write it, against the rows it is made from.
 EVERY = '''async () => {
-  const M = __nextup.M, at = p => import(new URL(p, location.href)), P = await at('nextup2/path.js'), Mo = await at('staff6/model.js'), R = await at('nextup2/road.js'), l = M.bills().filter(b => !b.unknown);
+  const M = __nextup.M, at = p => import(new URL(p, location.href)), P = await at('nextup2/path.js'), Mo = await at('staff6/model.js'), R = await at('nextup2/road.js'), B = await at('nextup2/billpage.js'), F = await at('nextup2/facts.js'), l = M.bills().filter(b => !b.unknown);
   for (let i = 0; i < 3; i++) { l.forEach(b => R.road(b.number)); await new Promise(r => setTimeout(r, 800)); }
   const text = h => { const e = document.createElement('div'); e.innerHTML = h; return e; }, flat = s => (s || '').replace(/\\u00a0/g, ' ');
   const out = { kinds: {}, wrong: [], carried: 0, badCarried: [] };
@@ -37,17 +37,17 @@ EVERY = '''async () => {
       out.carried++;
       const line = text(P.pathLine(n)), all = flat(page.textContent);
       // no "by <day>" anywhere on the line but the plain deadline sentence
-      const rest = all.replace(/The 2026 deadline[^.]*?is \\w{3} \\d+ \\w+/, '');
-      if (!/, 2025 carryover$/.test(flat(line.textContent)) || !line.querySelector('.pa-marks.idle') || !say.includes('No movement since 2025') || /Agree by|[Mm]ust pass|by (Mon|Tue|Wed|Thu|Fri) \\d/.test(rest)) out.badCarried.push([n, all]);
+      const top = flat(text(B.sayOf(n, true)).textContent);
+      if (!/, 2025 carryover$/.test(flat(line.textContent)) || !line.querySelector('.pa-marks.idle') || !page.querySelector('.pa-full.idle') || !all.includes('where it stood') || !(say.join() + top).includes('No movement since 2025') || /Agree by|[Pp]ass by|by (Mon|Tue|Wed|Thu|Fri) \\d/.test(all)) out.badCarried.push([n, all, top]);
       return;
     }
     if (b.stage !== 'second' || !b.at.length) return;
     const list = (b.all || []).filter(x => x.chamber === b.chamber[0] && x.state !== 'predicted'), i = list.findIndex(x => Mo.codesOf(x.committee).some(c => b.at.includes(c))), len = list.length, h = M.hearingsOf(n)[0];
     const com = M.stopName(b.at).replace(/^(House|Senate) /, '') + (len > 1 && i >= 0 ? `, ${['1st', '2nd', '3rd'][i]} of ${len}` : '');
     const leg = b.chamber === b.own ? 'first' : 'second', own = i < 0 || !b.gate ? '' : `${leg}_${i === len - 1 ? 'decking' : len >= 3 && i < len - 2 ? 'triple' : 'lateral'}`;
-    const by = b.gate && `${b.at.length > 1 ? 'These committees' : 'This committee'} must pass it by ${M.date(M.gateOf(b).t)}`;
-    const when = h && `Hearing ${M.date(h.at)}, ${M.time(h.at)}, ${M.roomSay(h)}`;
-    if (say[0] !== com || (when && say[1] !== when) || (by && say[say.length - 1] !== by) || (own && b.gate.key.replace(/_senate$/, '') !== own) || say.some(x => /committees done|1st of 1/.test(x))) out.wrong.push([n, say, com, when, by, own, b.gate && b.gate.key]);
+    const by = b.gate && `ass by ${M.date(M.gateOf(b).t)}`, top = flat(text(B.sayOf(n, true)).textContent), where = flat(text(F.draw(n)).textContent), of = com.match(/\\d\\w\\w of \\d$/)?.[0];
+    const when = h && [M.time(h.at), M.roomSay(h)];
+    if (!top.includes(M.stopName(b.at)) || (of && !where.includes(of)) || (when && !when.every(x => top.includes(flat(x)))) || (by && !say[0]?.endsWith(by)) || (own && b.gate.key.replace(/_senate$/, '') !== own) || say.some(x => /committees done|1st of 1/.test(x))) out.wrong.push([n, say, top, com, when, by, own, b.gate && b.gate.key]);
     const k = `${len}${b.at.length > 1 ? ' joint' : ''}${h ? ' heard' : ''}`; out.kinds[k] = (out.kinds[k] || 0) + 1;
   });
   return out;
@@ -111,7 +111,7 @@ def repairs(br):
             ok(r['carried'] == 56 and not r['badCarried'], f"all {r['carried']} carried-over bills say so in both sizes {r['badCarried'][:2]}")
         for n in ('HB1079', 'HB108', 'HB1260'):
             go('#bill/' + n); t = g.inner_text('#v-bill').replace('\xa0', ' ')
-            ok('No movement since 2025' in t and not any(x in t for x in ('Agree by', 'Must pass by', 'must pass it by', 'In its last talks', 'agreeing on one version', 'Agreeing on one version')), f'{name}: {n} claims nothing is under way')
+            ok('no movement since 2025' in t.lower() and not any(x in t for x in ('Agree by', 'Must pass by', 'must pass it by', 'In its last talks', 'agreeing on one version', 'Agreeing on one version')), f'{name}: {n} claims nothing is under way')
         # The panel, the issues and the deadlines say it from the same rule (M.idleSince).
         OLD = ('In its last talks', 'agreeing on one version', 'in conference', 'In conference')
         idle = g.evaluate("(() => { const M = window.__nextup.M; return M.bills().filter(b => b.stage === 'final').map(b => [b.number, !!M.idleSince(b)]); })()")
@@ -173,7 +173,7 @@ with sync_playwright() as p:
         now = g.inner_text(words).replace('\xa0', ' ')
         ok(('Senate committees' in now or now.startswith('Senate')) and 'ass by Mon 30 March' in now, f'{name}: HB 1523 says where it is, and until when it must be through {now}')
         t = g.inner_text('#v-bill .ln-say').replace('\xa0', ' '); ok(t == 'Senate Transportation hears it tomorrow at 3:00 PM, room 229.', f'{name}: and the sentence over it says who hears it, when and where {t}')
-        g.evaluate("window.__nextup.APP.leaf('way', 'HB 1523')"); g.wait_for_timeout(500); t = g.inner_text('#leaf').replace('\xa0', ' '); ok('Hearing Tue 17 March, 3:00 PM, room 229' in t and 'Senate Judiciary' in t, f'{name}: a press tells every stop'); g.keyboard.press('Escape'); g.wait_for_timeout(400)
+        g.evaluate("window.__nextup.APP.leaf('way', 'HB 1523')"); g.wait_for_timeout(500); t = g.inner_text('#leaf').replace('\xa0', ' '); ok('Hearing tomorrow, 3:00 PM, room 229' in t and 'Senate Judiciary' in t, f'{name}: a press tells every stop'); g.keyboard.press('Escape'); g.wait_for_timeout(400)
         o = g.evaluate(ROWS)
         ok(o == ['Testimony', 'Talking points', 'Messages', 'Who decides next', 'History and facts'], f'{name}: testimony, talking points, messages, who decides, history and facts {o}')
         if name == 'phone': ok(g.evaluate("document.querySelector('.pa-bar').offsetHeight") <= 72, 'phone: the path is 72px at most')

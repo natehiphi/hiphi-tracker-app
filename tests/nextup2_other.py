@@ -274,7 +274,7 @@ def week1(p):
     got = rows(pg); ok(got.get('side') == [side], 'week1: a bill of yours with no position is under Our side to choose', got)
     press(pg, 'side', side, 800); ok(pg.locator('[data-do=position]:visible').count() > 0, 'week1: and its line opens at the position buttons')
     full = lambda n: (pg.evaluate("n => { const A = window.__nextup.APP; A.close(true); A.open('bill', n); }", n), pg.wait_for_timeout(800))
-    full(none); t = text('#v-bill'); ok('Must reach its last committee by' in t and 'Must pass by' not in t, 'week1: with no committee named, the day is for reaching the last one', t[-600:])
+    full(none); pg.evaluate("() => window.__nextup.APP.to(location.hash.split('?')[0].replace(/\/facts$/, '') + '/facts')"); pg.wait_for_timeout(600); t = text('#v-bill'); ok('Must reach its last committee by' in t and 'Must pass by' not in t, 'week1: with no committee named, the day is for reaching the last one', t[-600:])
     leaf('bill', none); box = pg.locator(f'#leaf textarea[data-draft="talk:{none}"]'); box.count() and box.fill('Said they will hear it'); pg.wait_for_timeout(400)
     pick = pg.locator(f'select[data-draft="talk:{none}:leg"]:visible').first; ok(pick.count() == 1 and pick.input_value() == '', 'week1: a promise can be written down with no committee, and nobody is picked for you', pick.count())
     pg.locator(f'textarea[data-draft="talk:{none}"]:visible').first.fill('They will hear it'); pg.wait_for_timeout(300); pg.locator('#leaf [data-do=talk]:visible, #page [data-do=talk]:visible').first.click(); pg.wait_for_timeout(500)
@@ -332,7 +332,7 @@ def week1r(p):
     pg.evaluate("async () => { Object.assign((await import('./nextup2/soon.js')).soon, { path: true, order: true, since: true, hearing: true }); }")
     text = lambda sel: ' '.join(pg.inner_text(sel).split())
     def leaf(*a): pg.evaluate("a => { const A = window.__nextup.APP; A.close(true); A.leaf(...a); }", list(a)); pg.wait_for_timeout(600)
-    pg.evaluate("n => { const A = window.__nextup.APP; A.close(true); A.open('bill', n); }", n); pg.wait_for_timeout(900); t = text('#v-bill')
+    pg.evaluate("n => { const A = window.__nextup.APP; A.close(true); A.open('bill', n); }", n); pg.wait_for_timeout(900); pg.evaluate("() => window.__nextup.APP.to(location.hash.split('?')[0] + '/facts')"); pg.wait_for_timeout(600); t = text('#v-bill')
     ok('No movement since 2025' in t and 'Must reach its last committee by' in t and 'deadline for this step' not in t, 'week1r: a bill carried over with no committee says it has to reach its last committee', t[-700:])
     if SHOTS: pg.screenshot(path=f'{SHOTS}/week1r-carried.png', full_page=True)
     def say(tick, words):

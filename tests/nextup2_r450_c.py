@@ -66,8 +66,8 @@ with sync_playwright() as p:
         if want('B13'):
             for who, n in (('KR', 'HB1518'), ('KR', 'HB2360'), ('KR', 'HB1732'), ('KV', 'HB1563')):
                 if size == 'phone':
-                    g = page(who, '#bill/' + n); y = g.evaluate(BOX, '#v-bill .bp-at .pa-line'); bar = g.evaluate(BOX, 'nav')[0]; b = g.evaluate(BOX, '#v-bill .bp-move .bp-do .btn'); shot(g, 'B13-line-' + n)
-                    ok(y and y[1] <= bar and 'committees' in g.evaluate(FLAT, '#v-bill .bp-at'), f'B13 phone: {n}, where the bill is stands on the first screen, over the card', (y, bar)); ok(b[1] <= bar, f'B13 phone: {n}, and the first button too', (b, bar))
+                    g = page(who, '#bill/' + n); y = g.evaluate(BOX, '#v-bill .pa-bar'); bar = g.evaluate(BOX, 'nav')[0]; b = g.evaluate(BOX, '#v-bill .bp-move .bp-do .btn'); shot(g, 'B13-line-' + n)
+                    ok(y and y[1] <= bar and 'pass by' in g.evaluate(FLAT, '#v-bill .pa-bar'), f'B13 phone: {n}, where the bill is stands on the first screen, over the card', (y, bar)); ok(b[1] <= bar, f'B13 phone: {n}, and the first button too', (b, bar))
                 else:
                     for lw, lh in ((1440, 780), (1366, 768)):
                         g = page(who, '#bill/' + n); g.set_viewport_size({'width': lw, 'height': lh}); g.wait_for_timeout(400); y = g.evaluate(BOX, '#v-bill .pa-full'); ok(y[1] <= lh, f'B13 {lw}x{lh}: {n}, the whole line is on the first screen', y)
@@ -76,7 +76,7 @@ with sync_playwright() as p:
                 g = page(who, '#bill/' + n); card, way = g.evaluate(BOX, '#v-bill .bp-move'), g.evaluate(BOX, '#v-bill .pa-full'); shot(g, 'B13-' + n)
                 less = 80 if size == 'laptop' else 30; ok(card[2] <= was - less, f'B13 {size}: {n}, the card is at least {less}px shorter than it was ({was})', card)
                 if size == 'laptop': ok(way[1] <= h, f'B13 {size}: {n}, the whole line of the bill’s progress is on the first screen', way)
-                t = g.evaluate(FLAT, '#v-bill .bp-move'); ok(all(x in t for x in ('for a hearing', 'Or it stops', 'Write it down', 'Write down a talk', 'Mark as asked', '808-586')), f'B13 {size}: {n}, everything on the card is still there', t)
+                t = g.evaluate(FLAT, '#v-bill .bp-move'); ok(all(x in t for x in ('for a hearing', 'it stops', 'Write it down', 'Write down a talk', 'Mark as asked', '808-586')), f'B13 {size}: {n}, everything on the card is still there', t)
                 small = size == 'phone' and g.evaluate("() => [...document.querySelectorAll('#v-bill .bp-move :is(a, button)')].filter(e => e.getBoundingClientRect().height < 43.5).map(e => e.textContent.trim())"); ok(not small, f'B13 {size}: {n}, nothing on it is too small to press', small)
 
         if want('B14'):
