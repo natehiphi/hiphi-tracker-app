@@ -98,9 +98,9 @@ def whose_time(p):
         ok(t.js("const e = document.querySelector('#v-next-up .others'), r = document.createRange(); r.selectNodeContents(e.querySelector('.cover')); const a = r.getBoundingClientRect(), b = e.getBoundingClientRect(); return a.top >= b.top && a.bottom <= b.bottom"), f'KR {w}: and the words fit in the field')
         for who, bills in (('KR', ('HB 1591', 'HB 1875')), ('KV', ('HB 1523', 'HB 1573'))):
             t = t if who == 'KR' else Practice(p, who, size); t.press('#v-next-up .others .cover', 1100); t.shot(f'two-{who}-{w}')
-            seen = t.js("return [...document.querySelectorAll('#v-bills .lt-state .ln')].filter(e => { const r = e.getBoundingClientRect(), v = document.querySelector('#v-bills .bl').getBoundingClientRect(); return r.top >= v.top - 1 && r.bottom <= Math.min(v.bottom, innerHeight); }).map(e => e.dataset.b || e.dataset.a)")
+            seen = t.js("return [...document.querySelectorAll('#v-bills-testimony .lt-state .ln')].filter(e => { const r = e.getBoundingClientRect(), v = document.querySelector('#v-bills-testimony .bl').getBoundingClientRect(); return r.top >= v.top - 1 && r.bottom <= Math.min(v.bottom, innerHeight); }).map(e => e.dataset.b || e.dataset.a)")
             ok(tuple(seen[:2]) == bills, f'{who} {w}: "2 waiting" opens those two, first on the page', seen[:5])
-            if who == 'KV': ok('approve by 11:00 AM today' in t.text('#v-bills'), f'KV {w}: and the list says approve by')
+            if who == 'KV': ok('approve by 11:00 AM today' in t.text('#v-bills-testimony'), f'KV {w}: and the list says approve by')
             t.done(f'{who} {w}')
     t = Practice(p, 'KV', PHONE); s = t.text('#v-next-up .others'); ok('the first by 11:00 AM today. You file the first by 3:00 PM today' in s, 'KV 390: the approver’s 11:00 AM is there on the phone', s); t.done('KV 390')
     for size in ((1280, 720), (1100, 700)): t = Practice(p, 'KR', size); r = t.js("const a = document.querySelector('#v-next-up .others .cover').getBoundingClientRect(), b = document.querySelector('#v-next-up .others').getBoundingClientRect(); return [a.top, a.bottom, b.top, b.bottom, innerHeight]"); ok(r[0] >= r[2] and r[1] <= r[3] <= r[4], f'KR {size[0]}: the field holds its words', r); t.done(f'KR field {size[0]}')

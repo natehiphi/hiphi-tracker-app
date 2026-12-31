@@ -2,7 +2,7 @@
 #   python3 tests/nextup2_r450_b.py [base] [--only=search,december,early,ink,numbers,space] [--shots=folder]      base defaults to http://127.0.0.1:8833
 import sys, datetime
 from playwright.sync_api import sync_playwright
-from nextup2_issues import practice, live, press, ok, res, PICK, CAL, SHOTS
+from nextup2_issues import practice, live, press, ok, res, at as to_list, CAL, SHOTS
 
 SIZES = ((1440, 900), (390, 844))
 def shot(pg, name):
@@ -56,35 +56,31 @@ def december(p):
                 to(pg, at); t = ' '.join(pg.inner_text(sel).split()); shot(pg, f'{w}-{on:%B}-{at.split("/")[0]}'.lower()); ok(want in t and no not in t and t.count('20 January') < 2, f'{tag}, {at.split("/")[0]}: "{want}", once', t[:260])
             ok(not errs, f'{tag}: no script error', errs[:2]); b.close()
 
-# B10. What is due before the chosen deadline stands over the three fields.
-EARLY = """() => { const M = window.__nextup.M, s = document.querySelector('#v-bills [data-list="first"]'), y = e => e ? Math.round(e.getBoundingClientRect().top) : null, g = document.querySelector('#v-bills .bd-way [aria-pressed=true]')?.dataset.a, sc = document.querySelector('#v-bills .pick [data-of=who][aria-pressed=true]').dataset.a;
-  return { n: M.board(sc, g).first.length, top: y(s), end: s && Math.round(s.getBoundingClientRect().bottom), way: Math.round(document.querySelector('#v-bills .bd-way').getBoundingClientRect().bottom), cols: y(document.querySelector('#v-bills .bd-counts')?.offsetParent ? document.querySelector('#v-bills .bd-counts') : document.querySelector('#v-bills .bd-cols')), rows: s ? [...s.querySelectorAll('.ln')].map(x => x.dataset.b) : [], text: s ? s.innerText.replace(/\\s+/g, ' ') : '', wide: document.querySelector('#v-bills .bl').scrollWidth - document.querySelector('#v-bills .bl').clientWidth }; }"""
+# B10. What stops first stands first: by the day it stops, the nearest deadline is on top, each with its own day and name, and together they are all that need a hearing.
+STOPS = """async () => { const L = await import('./nextup2/list.js'), C = await import('./nextup2/count.js'), M = window.__nextup.M, q = L.q('bills'), h = [...document.querySelectorAll('#v-bills .li-g h2')].filter(e => /^Must have a hearing by/.test(e.textContent)), g = C.byGate(C.ours(q.who === 'all' ? 'all' : 'me'));
+  return { says: h.map(e => [e.firstChild.textContent.trim(), +e.querySelector('em').textContent, Math.round(e.getBoundingClientRect().top)]), want: g.map(x => [M.date(x.t), x.gate.name, x.list.length]), rows: L.rows('bills', q).map(b => b.number), first: g[0] && g[0].list.map(b => b.number), wide: document.documentElement.scrollWidth - innerWidth }; }"""
 def early(p):
     b = p.chromium.launch()
     for w, h in SIZES:
-        pg, errs = practice(b, 'KR', w, h); r = pg.evaluate(EARLY); shot(pg, f'{w}-bills-early')
-        ok(r['n'] == 1 and r['rows'] == ['SB 3025'] and r['way'] <= r['top'] and r['end'] <= r['cols'], f'{w}: Kris, Lateral: SB 3025, due before it, stands under the dates and over the fields', r)
-        ok('Triple filing' in r['text'] and 'Thu 19 March' in r['text'], f'{w}: with the deadline it has', r['text'])
-        ok(r['end'] <= h, f'{w}: on the first screen', r)
-        press(pg, '#v-bills .bd-way [data-a=second_decking]', 600); r = pg.evaluate(EARLY); shot(pg, f'{w}-bills-early-decking')
-        ok(r['n'] == 30 and r['end'] <= r['cols'] and len(r['rows']) == 3, f'{w}: Decking: thirty come before it, and three are shown', r)
-        if pg.locator('#v-bills [data-list="first"] [data-do=billsmore]').count(): press(pg, '#v-bills [data-list="first"] [data-do=billsmore]', 500)
-        r = pg.evaluate(EARLY); ok(len(r['rows']) == 30, f'{w}: the rest is a press away', len(r['rows'])); ok(r['wide'] <= 0, f'{w}: nothing is wider than the page', r['wide'])
-        ok(not errs, f'{w}: no script error', errs[:3]); pg.context.close()
-        pg, errs = practice(b, 'KV', w, h); r = pg.evaluate(EARLY); ok(r['n'] == 0 and r['top'] is None, f'{w}: Kevin, nothing earlier: no list', r); pg.context.close()
+        for who in ('KR', 'KV'):
+            pg, errs = practice(b, who, w, h)
+            for whose in ('me', 'all'):
+                to_list(pg, f'#bills?who={whose}&group=by'); r = pg.evaluate(STOPS); shot(pg, f'{w}-{who}-{whose}-bills-by-the-day'); tag = f'{w} {who} {whose}'
+                ok(len(r['says']) > 0 and all(d in s[0] and n in s[0] and k == s[1] for s, (d, n, k) in zip(r['says'], r['want'])), f'{tag}: each deadline with its day, its name and how many must have a hearing by then, soonest first', r)
+                ok(set(r['rows'][:len(r['first'])]) == set(r['first']) and r['says'][0][2] < h, f'{tag}: what stops first stands first, on the first screen', [r['rows'][:4], r['first'], r['says'][:1]]); ok(r['wide'] <= 0, f'{tag}: nothing is wider than the page', r['wide'])
+            ok(not errs, f'{w} {who}: no script error', errs[:3]); pg.context.close()
     b.close()
 
-# B11. What is yours to do is in the dark ink, on the blue of a hearing and on the green of done.
-INK = """() => { const M = window.__nextup.M, ink = getComputedStyle(document.body).color, out = []; document.querySelectorAll('#v-bills :is(.bd-set,.bd-past) .bd-one').forEach(r => { const all = document.createTreeWalker(r.querySelector('.bd-say') || document.createElement('i'), NodeFilter.SHOW_TEXT); let t; while (t = all.nextNode()) { const s = t.textContent.trim(); if (/^(You, |You ask|With you|Ask for )/.test(s) && (!/^Ask for/.test(s) || M.askIsMine(M.bill(r.dataset.b)))) out.push([r.dataset.b, s, getComputedStyle(t.parentElement).color === ink]); else if (/^(Hearing|With )/.test(s)) out.push([r.dataset.b, s, getComputedStyle(t.parentElement).color !== ink]); } }); return out; }"""
+# B11. The words of a row are in the dark ink: the name, what comes next, who leads. Only the second line on a phone is quieter, and it can still be read (4.5 to 1).
+INK = """() => { const lum = c => { const [r, g, b] = c.match(/[\\d.]+/g).map(Number).map(x => x / 255).map(x => x <= .03928 ? x / 12.92 : ((x + .055) / 1.055) ** 2.4); return .2126 * r + .7152 * g + .0722 * b; }, ink = getComputedStyle(document.body).color, out = []; document.querySelectorAll('#v-bills .li-r').forEach(r => r.querySelectorAll('.li-go, .li-l1, .li-l2').forEach(e => { if (e.matches('.li-go') && e.querySelector('.li-l1')) return; const c = getComputedStyle(e).color; out.push([e.innerText.slice(0, 40), e.matches('.li-l2') ? 1.05 / (lum(c) + .05) >= 4.5 : c === ink]); })); return out; }"""
 def ink(p):
     b = p.chromium.launch()
     for w, h in SIZES:
         for who in ('KR', 'KV'):
             pg, errs = practice(b, who, w, h); seen = []
-            for whose in ('mine', 'all'):
-                press(pg, PICK % whose, 400)
-                for g in ('second_lateral', 'second_decking'): press(pg, f'#v-bills .bd-way [data-a={g}]', 500); r = pg.evaluate(INK); seen += r; ok(all(x[2] for x in r), f'{w} {who} {whose} {g}: yours in ink, a hearing and a colleague in the colour of the field', [x for x in r if not x[2]][:5])
-            ok(sum(x[1].startswith(('You', 'With you', 'Ask for')) for x in seen) > 1 and any(x[1].startswith('Hearing') for x in seen), f'{w} {who}: both were there to look at', len(seen)); pg.context.close()
+            for whose in ('me', 'all'):
+                for g in ('', '&group=by'): to_list(pg, f'#bills?who={whose}{g}'); r = pg.evaluate(INK); seen += r; ok(all(x[1] for x in r), f'{w} {who} {whose}{g}: every row can be read, in the dark ink', [x for x in r if not x[1]][:5])
+            ok(len(seen) > 60, f'{w} {who}: rows were there to look at', len(seen)); pg.context.close()
     b.close()
 
 # Every bill number in a list: after the bill's name and a comma, in the plain weight. A number that stands alone is the row's name.
@@ -94,8 +90,9 @@ def numbers(p):
     for w, h in SIZES:
         pg, errs = practice(b, 'KR', w, h)
         def look(name, sel, least=2): r = pg.evaluate(NUMBERS, sel); ok(r['n'] >= least and not r['bad'], f'{w} {name}: {r["n"]} numbers, all set the same way', [len(r['bad']), r['bad'][:4]])
-        look('Bills, Deadlines', '#v-bills :is(.bd-nm,.ln-nm)', 20)
-        for v in ('lead', 'issue'): press(pg, PICK % v, 500); look(f'Bills, {v}', '#v-bills .ln-nm', 4)
+        row = '#v-bills .li-r :is(.li-l1,.li-c:nth-child(2))'; look('Bills', row, 20)
+        for v in ('by', 'lead', 'issue'): to_list(pg, f'#bills?who=me&group={v}'); look(f'Bills, by {v}', row, 20)
+        to_list(pg, '#bills/testimony'); look('Testimony', '#v-bills-testimony .ln-nm', 4)
         to(pg, 'ahead'); look('Ahead', '#v-ahead .bd-nm', 10)
         for s in pg.evaluate("(() => { const M = window.__nextup.M, l = M.issueNames().map(n => [M.slug(n), M.billsOn(n)]); return [l.slice().sort((a, b) => b[1].filter(x => x.stage !== 'stopped').length - a[1].filter(x => x.stage !== 'stopped').length)[0][0], l.slice().sort((a, b) => b[1].length - a[1].length)[0][0]]; })()"):
             to(pg, 'issue/' + s); shot(pg, f'{w}-issue-{s[:20]}'); look(f'issue {s}', '#v-issue :is(.is-nm,.is-st>span:first-child,.is-hear>span)')
