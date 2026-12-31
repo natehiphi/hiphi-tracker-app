@@ -130,7 +130,7 @@ APP.find = () => { APP.close(true); if (phone.matches && at.v !== 'find') return
 // A teammate named you on a bill: one mark beside your name, until you have read it.
 const drawWord = () => { const l = M.unread(), w = $('#word'), f = $('#find-box'); w.hidden = !l.length; w.innerHTML = l.length ? `${KIT.line('say', 28, 2.6)}<b>${l.length}</b>` : ''; w.setAttribute('aria-label', l.length ? `${l.length} ${l.length === 1 ? 'message' : 'messages'} for you, from ${KIT.esc(M.list([...new Set(l.map(t => t.who))]))}` : 'No messages');
   // A long name or a message leaves less room for the box: then it says one word, whole.
-  if (f) { const c = getComputedStyle(f), room = f.clientWidth - parseFloat(c.paddingLeft) - parseFloat(c.paddingRight); f.placeholder = room > 0 && room < 148 && !phone.matches ? 'Find' : 'Find or do anything'; } };
+  if (f) { const c = getComputedStyle(f), room = f.clientWidth - parseFloat(c.paddingLeft) - parseFloat(c.paddingRight); f.placeholder = room > 0 && room < 148 && !phone.matches ? 'Find' : 'Find a bill, a person or a page'; } };
 APP.go = (v, job, sub) => {                                                                   // open a place, and in Next Up a certain job
   const was = rested(), key = v === 'people' ? 'legislators' : sub && info(`${v}/${sub}`) ? `${v}/${sub}` : v, x = L.PLACES.includes(key) ? read(`#${key}`) : NEXT(); if (job) { APP.openJob = job; A.open(job); }
   keep(); APP.close(true, true); const changed = x.v !== at.v; if (changed && !job) unpin(); turnTo(x); push();

@@ -124,14 +124,17 @@ export const block = (arg, l, how = {}, none = 'Nobody has written down a talk y
   return `<div class="talk-block"><button type="button" class="btn second small" ${does('leaf', 'talk', arg)}>Write down a talk</button>${l.length ? list(more && !all ? l.slice(0, 3) : l, how) : none ? `<p class="u-note">${esc(none)}</p>` : ''}${more ? `<button type="button" class="talk-open" data-key="${esc(key)}" aria-expanded="${all}" ${does('unfold', key)}>${all ? 'Show fewer' : `Show all ${l.length}`}</button>` : ''}</div>`; };
 
 // ---------- the panel ----------
-// What was typed is kept by its box (K.drafts) until it is saved, also when the page is closed. The other choices are kept while the page is open.
-const forms = new Map(), words = a => `said:${a}`, today = () => ymd(M.now()), yesterday = () => ymd(M.now() - 24); let open = '';      // open: what the panel was opened with
+// What was typed is kept by its box (K.drafts) until it is saved, also when the page is closed. With whom, on which day and about what is kept beside it and goes with it: words that came back
+// alone, after a reload, could be saved for today though they were said yesterday (R-451).
+const forms = new Map(), words = a => `said:${a}`, chosen = a => `said-with:${a}`, KEPT = ['legs', 'about', 'day', 'other', 'inIt', 'team', 'answer', 'on'], keep = () => { const s = forms.get(open); if (s && !s.asked && (K.drafts[words(open)] || '').trim()) K.drafts[chosen(open)] = JSON.stringify(Object.fromEntries(KEPT.map(k => [k, s[k]]))); }, done = a => { delete K.drafts[words(a)]; delete K.drafts[chosen(a)]; }, today = () => ymd(M.now()), yesterday = () => ymd(M.now() - 24); let open = '';      // open: what the panel was opened with
 const issueRow = v => (S.issues || []).find(i => i.id === v || i.slug === v || M.slug(i.name) === v);
 function begin(a) {
   const s = { legs: [], find: '', more: false, about: '', day: today(), other: false, inIt: [M.meId()], team: false, answer: '', on: '', note: null, asked: null };
   a.split('|').forEach(p => { const i = p.indexOf(':'), k = p.slice(0, i), v = p.slice(i + 1); if (k === 'leg') s.legs = v.split(',').filter(x => M.legislator(x)); if (k === 'bill' && M.bill(v)) s.about = `b:${M.bill(v).number}`; if (k === 'issue' && issueRow(v)) s.about = `i:${issueRow(v).id}`; if (k === 'note') s.note = v; });
   const t = s.note && noteOf(s.note); if (t) Object.assign(s, { legs: uniq(M.state().notes.filter(x => keyOf(x) === keyOf(t)).map(x => x.leg)), about: t.bill ? `b:${t.bill}` : t.issueId ? `i:${t.issueId}` : '', day: ymd(t.at), inIt: t.inIt.slice(), on: t.raw.promised_on ? String(t.raw.promised_on).slice(0, 10) : '' });
-  s.other = ![today(), yesterday()].includes(s.day); s.team = s.inIt.length > 1 || s.inIt[0] !== M.meId(); return s;
+  s.other = ![today(), yesterday()].includes(s.day); s.team = s.inIt.length > 1 || s.inIt[0] !== M.meId();
+  if ((K.drafts[words(a)] || '').trim() && K.drafts[chosen(a)]) try { const was = JSON.parse(K.drafts[chosen(a)]); Object.assign(s, was, { legs: was.legs.filter(x => M.legislator(x)) }); } catch { /* not ours: the form begins afresh */ }
+  return s;
 }
 const st = () => forms.get(open) || forms.set(open, begin(open)).get(open), billOf = s => s.about.startsWith('b:') ? M.bill(s.about.slice(2)) : null, issueOf = s => s.about.startsWith('i:') ? s.about.slice(2) : null;
 // A panel that was closed without a word written begins afresh the next time.
@@ -164,7 +167,7 @@ const earlier = t => { const l = (t.raw.history || []).slice().reverse(); return
 
 U.panel('talk', a => {
   open = a || ''; if (st().asked && !$('#leaf:not([hidden]) :is(.talk-four,#talk-said)')) forms.delete(open);      // closed at the question after a talk was saved: opened again it is the next talk, not that question
-  const s = st(), t = s.note && noteOf(s.note); if (s.asked) return stand(s); if (s.note && !t) return { title: 'This talk is not here any more', html: '' };
+  const s = st(), t = s.note && noteOf(s.note); keep(); if (s.asked) return stand(s); if (s.note && !t) return { title: 'This talk is not here any more', html: '' };
   // Somebody else's talk can be read here, not changed: the tracker would refuse it.
   if (t && !M.canEditNote(t)) return { title: 'A talk', sub: `With ${namesOf(s.legs)}`, html: `<p class="talk-said">${esc(t.said)}</p><p class="talk-by">${esc(M.noteBy(t))}</p>`, foot: mayRemove(t) ? `<button type="button" class="btn second" ${does('talk-gone', t.id)}>Remove this talk</button>` : '' };
   return { title: t ? 'Change this talk' : 'Write down a talk', sub: t ? `With ${namesOf(s.legs)}` : '',
@@ -194,17 +197,17 @@ Object.assign(APP.verbs, {
   'talk-save': async () => {
     const key = words(open), s = st(), t = s.note && noteOf(s.note), text = String($('#talk-said')?.value ?? K.drafts[key] ?? '').trim(), b = billOf(s), issue = issueOf(s); $$('#leaf .u-miss').forEach(p => { p.hidden = true; });
     if (!s.legs.length) return miss('who'); if (!text && !s.answer) return miss('said'); if (s.day > today() || !s.day) s.day = today();
-    if (!t) { const e = await press(() => save({ legs: s.legs, text, bill: b?.number, issue, day: s.day, inIt: s.inIt, answer: s.answer, on: s.on })); if (!e) return; const on = typedOn(text); if (on) { s.answer = ''; s.on = ''; return goOn(on.startsWith(text) ? on.slice(text.length).trim() : on); } delete K.drafts[key]; if (!b) return end(); s.asked = b.number; return redraw('.u-chip'); }
+    if (!t) { const e = await press(() => save({ legs: s.legs, text, bill: b?.number, issue, day: s.day, inIt: s.inIt, answer: s.answer, on: s.on })); if (!e) return; const on = typedOn(text); if (on) { s.answer = ''; s.on = ''; return goOn(on.startsWith(text) ? on.slice(text.length).trim() : on); } done(open); if (!b) return end(); s.asked = b.number; return redraw('.u-chip'); }
     const r = t.raw, was = t.text, day = v => v ? String(v).slice(0, 10) : null, patch = { body: text }, in1 = withWhom(s.inIt), same = (x, y) => JSON.stringify((x || []).slice().sort()) === JSON.stringify((y || []).slice().sort());
     if (s.day !== ymd(t.at)) patch.met_on = s.day; if ((b?.id || null) !== (r.bill_id || null)) patch.bill_id = b?.id || null; if (issue !== (r.issue_id || null)) patch.issue_id = issue; if (M.can.notes && !same(in1, r.talked_with)) patch.talked_with = in1;
     if (t.answer === 'will_schedule' && (s.on || null) !== day(r.promised_on)) { patch.promised_on = s.on || null; const w = A.dayedWords(t.id, text, r.promised_on ? dayT(day(r.promised_on), 12) : null, s.on ? dayT(s.on, 12) : null); if (w != null) patch.body = w; }      // our own sentence names the new day at once; somebody's own words stay
-    const e = Object.keys(patch).length === 1 && text === r.body ? true : await press(() => change(t.id, patch)); if (!e) return; const on = typedOn(text); if (on) return goOn(on); delete K.drafts[key];
+    const e = Object.keys(patch).length === 1 && text === r.body ? true : await press(() => change(t.id, patch)); if (!e) return; const on = typedOn(text); if (on) return goOn(on); done(open);
     // Other words may mean another answer: a talk corrected from "for it" to "against it" left them standing where they were (R-451). The day or who was there changes nothing about that.
     if (b && text !== was) { s.asked = b.number; return redraw('.u-chip'); } end();
   },
   'talk-stand': async (id, v) => { const s = st(), n = s.asked, e = M.stance(n, id)?.v === +v || await press(() => A.stance(n, id, +v)); if (!e) return; s.told = true; s.legs.length > 1 ? redraw() : end(); },
   'talk-end': end,
-  'talk-gone': async id => { const mine = APP.leafOpen && open === `note:${id}`, e = await APP.change(() => remove(id), { stay: true }); if (e && mine) { delete K.drafts[words(open)]; end(); } },
+  'talk-gone': async id => { const mine = APP.leafOpen && open === `note:${id}`, e = await APP.change(() => remove(id), { stay: true }); if (e && mine) { done(open); end(); } },
   // Every "Write down a talk" beside somebody's number opens this panel, with them, and with the bill it stands on: the one heard there, or the one thing of yours they have to answer.
   talkto: (id, n) => { const from = /^on:/.test(n || '') ? n.slice(3).split(',').filter(Boolean) : n && !/^at:/.test(n) ? [n] : M.raise(id).asks.filter(x => x.mine && !x.done).map(x => x.bill.number); APP.leaf('talk', `leg:${id}${from.length === 1 ? `|bill:${from[0]}` : ''}`); },
 });
@@ -212,4 +215,6 @@ Object.assign(APP.verbs, {
 // Typing a name changes only what is offered, so the hand stays in the box. A choice in the list, and a day, are kept as they are made.
 document.addEventListener('input', ev => { if (ev.target.id !== 'talk-find') return; const s = st(); s.find = ev.target.value; $('#leaf .talk-offers').innerHTML = offers(s); $('#leaf [data-talk=who] .u-miss').hidden = true; });
 document.addEventListener('keydown', ev => { if (ev.target.id !== 'talk-find' || ev.key !== 'Enter') return; ev.preventDefault(); if (st().find.trim()) $('#leaf .talk-offers button')?.click(); });
-document.addEventListener('change', ev => { const k = /^talk-(about|day|on)$/.exec(ev.target.id || '')?.[1]; if (!k) return; const s = st(); s[k] = ev.target.value; if (k === 'about') redraw(); });
+document.addEventListener('change', ev => { const k = /^talk-(about|day|on)$/.exec(ev.target.id || '')?.[1]; if (!k) return; const s = st(); s[k] = ev.target.value; keep(); if (k === 'about') redraw(); });
+// The words are in the store a moment after each key (app.js): what was chosen goes in beside them.
+document.addEventListener('input', ev => { if (ev.target.id === 'talk-said') { K.drafts[words(open)] = ev.target.value; keep(); } });

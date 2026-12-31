@@ -59,7 +59,7 @@ place('billmenu-name', (b, n) => { const held = M.nameHeld(b);
 
 // ---------- issues ----------
 /** a second issue, or off one that is not the first. The first one is moved with act.js moveIssue, which knows what else an issue brings along */
-async function also(n, id, on) {
+export async function also(n, id, on) {
   const b = M.bill(n), iss = (S.issues || []).find(x => x.id === id), lead = b.leadIds.length, pts = !!b.raw.talking_points?.length; await DB.setBillIssue(b.raw.id, id, on); saveStore();
   const got = on && !lead && (S.assignments[b.raw.id] || [])[0], words = on && !pts && !!b.raw.talking_points?.length;
   return { bill: n, on: `bi:${b.raw.id}:${id}`, say: [`${n} is ${on ? 'also on' : 'off'} “${iss?.name || 'that issue'}”`, got ? `${got === M.meId() ? 'You lead' : `${M.nameOfId(got)} leads`} it, since nobody did` : '', words ? 'It got the issue’s talking points' : ''].filter(Boolean).join('. '),
