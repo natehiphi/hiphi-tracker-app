@@ -92,3 +92,5 @@
 .update-set{display:grid;gap:var(--s4)}.update-camp{height:52px;width:100%;font:inherit;padding:0 14px;border:2px solid var(--line);border-radius:var(--s2);background:var(--white);color:var(--ink)}
 .update-doc{margin-top:var(--s5);padding:20px 22px;border:1px solid var(--line);border-radius:var(--s2);line-height:1.45;user-select:text}
 .update-doc h2{font-size:var(--t3);margin:0}.update-doc h3{font-size:var(--t2);margin:18px 0 0;font-weight:700}.update-doc p{margin-top:6px}.update-doc ul{margin:6px 0 0;padding-left:20px;list-style:disc}.update-doc li{margin-top:6px}.update-doc a{color:inherit;text-decoration:underline;text-underline-offset:3px}
+.prep-say{margin-top:8px}.prep-text{white-space:pre-line}.prep-still{padding:10px 0;display:grid;gap:4px}.prep-rows strong{color:var(--ink)}
+.u-pg .picture-bills{margin-top:12px}
