@@ -99,7 +99,7 @@ export async function setCoalition(ids, c, on, say) {
 // ---------- new bills: what was answered lately, by whoever answered (bill_triage, 021: anybody on the team may read it) ----------
 /** sortedLately(20) -> [{ id, choice: 'track' | 'skip', by, at, raw }], newest first. raw: the bill's number and title */
 export async function sortedLately(most = 20) {
-  if (DEMO) return Object.entries(store.sorted).map(([id, x]) => ({ id: isNaN(id) ? id : +id, choice: x === 'skip' ? 'skip' : 'track', by: store.sortedBy[id], at: null, raw: null })).reverse().slice(0, most);
+  if (DEMO) return Object.entries(store.sorted).map(([id, x]) => ({ id: isNaN(id) ? id : +id, choice: x === 'skip' ? 'skip' : 'track', by: store.sortedBy[id] || null, at: null, raw: null })).reverse().slice(0, most);
   const l = fine(await S.supa.from('bill_triage').select('bill_id,decision,decided_by,decided_at').order('decided_at', { ascending: false }).limit(most)) || [], ids = l.map(x => x.bill_id);
   const b = ids.length ? fine(await S.supa.from('bills').select('id,bill_number,title,nickname,tracked').in('id', ids)) || [] : [];
   return l.map(x => ({ id: x.bill_id, choice: x.decision === 'skip' ? 'skip' : 'track', by: x.decided_by, at: x.decided_at, raw: b.find(y => y.id === x.bill_id) || null })).filter(x => x.raw);
