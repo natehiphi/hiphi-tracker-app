@@ -20,7 +20,6 @@ def page(br, who, size, errs, url=None):
 with sync_playwright() as p:
     br = p.chromium.launch(); errs = []
     for size in ((375, 812), (390, 844)):      # on a laptop these lines stand on Big Picture (R-451)
-        phone = size[0] < 1000
         for who in ('KV', 'KR', 'SY'):
             pg = page(br, who, size, errs); tag = f'{who} {size[0]}'
             n = pg.evaluate("window.__nextup.M.bills().filter(window.__nextup.M.yoursBill).length")
@@ -29,21 +28,14 @@ with sync_playwright() as p:
                 ok(True, f'{tag}: nothing happened, nothing shown ({n} bills of theirs)'); pg.context.close(); continue
             said = box.get_attribute('aria-label')      # the one line may leave the words to the panel's title
             ok('since Friday' in said or said.startswith('Since Friday'), f'{tag}: it says since Friday', said)
-            one = pg.locator('.sn-one'); lines = pg.locator('.sn-line')
-            if phone: ok(one.is_visible() and not lines.first.is_visible() and one.bounding_box()['height'] >= 44, f'{tag}: one line on a phone, a finger high', said)
-            else:
-                ok(lines.count() <= 3, f'{tag}: three lines at most', lines.count())
-                m = pg.evaluate("(()=>{const r=s=>document.querySelector(s).getBoundingClientRect(); return [r('.nx-since').bottom, r('#v-next-up .foot').top, r('#v-next-up .foot').bottom, innerHeight]})()")
-                ok(m[0] <= m[1] and m[2] <= m[3], f'{tag}: it does not lie on the quiet lines, which stay on the screen', m)
+            one = pg.locator('.sn-one')
+            ok(one.is_visible() and one.bounding_box()['height'] >= 44, f'{tag}: one line on a phone, a finger high', said)
             ok(pg.evaluate("document.documentElement.scrollWidth <= innerWidth") or size[0] >= 1180, f'{tag}: no sideways scroll')
             total = pg.evaluate("(()=>{const m=document.querySelector('.sn-one span').textContent.match(/and (\\d+) more/); return 1+(m?+m[1]:0)})()")
             words = pg.evaluate("document.querySelector('.sn-one').textContent")
             named = pg.evaluate("""(()=>{const M=window.__nextup.M, a=document.querySelector('.sn-named'); if (!a) return null; const b=M.bill(a.dataset.num); return [b.position !== 'm', a.textContent === b.name || a.textContent === b.number]})()""")
             ok(__import__('re').match(r'(Stopped|On hold|Vetoed|Hearing \w+( off)?|Room changed|Said no|Passed|Promised|It is law): \S', words) and named == [True, True], f'{tag}: the one line names what matters most, a bill of ours, by name or number', (words, named))
-            if phone: ok(pg.evaluate("(()=>{const s=document.querySelector('.sn-one span'); return s.getClientRects().length === 1 && s.getBoundingClientRect().height < 30})()"), f'{tag}: and keeps to one line', words)
-            if not phone:
-                ok(pg.locator('.sn-all').count() == (1 if total > 3 else 0), f'{tag}: "All {total}" only when more than three', total)
-                heads = pg.locator('.sn-line b').all_inner_texts(); ok(not any(h in ('Hearing posted', 'Hearing moved') for h in heads), f'{tag}: a hearing line carries its day', heads)
+            ok(pg.evaluate("(()=>{const s=document.querySelector('.sn-one span'); return s.getClientRects().length === 1 && s.getBoundingClientRect().height < 30})()"), f'{tag}: and keeps to one line', words)
             btn = pg.locator('[data-do=sinceall]:visible').first
             if btn.count():
                 btn.click(); pg.wait_for_timeout(600); rows = pg.locator('#leaf .sn-row')
@@ -67,9 +59,9 @@ with sync_playwright() as p:
     got = pg.evaluate("""(()=>{const M=window.__nextup.M, mine=b=>b && M.yoursBill(b) && b.position != null && b.position !== 'm', h=M.hearings().find(h=>M.dayOf(h.at) < 2 && h.bills.some(n=>mine(M.bill(n)))), k='nu2:since:'+M.meId(), x=JSON.parse(sessionStorage.getItem(k)); h.bills.forEach(n=>{ for (const m of [x.work, x.now]) Object.keys(m||{}).filter(q=>q.startsWith(n+'|')).forEach(q=>delete m[q]); }); sessionStorage.setItem(k, JSON.stringify(x)); M.state().jobs.filter(j=>h.bills.includes(j.bill)).forEach(j=>{ j.ids = []; }); const b=M.bills().find(b=>mine(b) && !h.bills.includes(b.number));
       const v=JSON.parse(sessionStorage.getItem('nu2:since:'+M.meId())); v.base=[`${h.code}|${h.rows[0].scheduled_at}`]; sessionStorage.setItem('nu2:since:'+M.meId(), JSON.stringify(v));
       h.cancelled = true; Object.defineProperties(b, {stage: {value: 'stopped'}, over: {value: M.now() - 24}, why: {value: 'No hearing'}}); window.__nextup.APP.draw(); return b.number})()""")
-    pg.wait_for_timeout(900); heads = pg.locator('.nx-since .sn-line b').all_text_contents(); one = pg.locator('.sn-one span').first.text_content()
+    pg.wait_for_timeout(900); one = pg.locator('.sn-one span').first.text_content()
     pg.evaluate("window.__nextup.APP.verbs.sinceall()"); pg.wait_for_timeout(700); told = pg.locator('#leaf .sn-row b').all_inner_texts()
-    ok('Stopped' in told and heads[0] == 'Hearing called off' and one.startswith('Hearing called off'), 'today\'s hearing called off is told before the bill that stopped', (got, heads, one, told))
+    ok('Stopped' in told and one.startswith('Hearing called off'), 'today\'s hearing called off is told before the bill that stopped', (got, one, told))
     pg.context.close()
     # a hearing you only go to, on a bill that is not yours: called off, or moved to a new row that does not carry your "I'm going", it is still told you (R-440)
     for how in ('Hearing called off', 'Hearing moved'):

@@ -29,7 +29,7 @@ const done = () => D.own('msgdone') || {}, minute = t => new Date(M.DEMO ? Date.
 const rows = () => {
   const un = new Set(M.unread().map(t => t.bill)), ok = done(), by = new Map(), out = []; M.state().messages.forEach(t => { if (t.who !== M.me() && M.forMe(t)) { if (!by.has(t.bill)) by.set(t.bill, []); by.get(t.bill).push(t); } });
   by.forEach((l, n) => { l.sort((a, b) => a.at - b.at); const t = l[l.length - 1], own = M.talk(n).some(x => x.who === M.me() && x.at > t.at), came = M.became(t);
-    out.push({ key: n, bill: n, t, who: t.who, at: t.at, say: String(t.text || ''), keys: l.map(x => `m:${x.id}`), unread: un.has(n), open: !own && !came && !(ok[t.billId] >= t.raw.created_at) && M.now() - t.at < LONG, own, came, off: ok[t.billId] >= t.raw.created_at }); });
+    out.push({ key: n, bill: n, t, who: t.who, at: t.at, say: M.lineSays(t) || String(t.text || ''), keys: l.map(x => `m:${x.id}`), unread: un.has(n), open: !own && !came && !(ok[t.billId] >= t.raw.created_at) && M.now() - t.at < LONG, own, came, off: ok[t.billId] >= t.raw.created_at }); });
   // the same note on three or more bills is one row
   const same = new Map(); D.inbox().filter(isNote).forEach(i => { const k = `${i.kind}|${unslack(i.title || '')}|${unslack(i.body || '')}`; if (!same.has(k)) same.set(k, []); same.get(k).push(i); });
   same.forEach(l => (l.length < 3 ? l.map(i => [i]) : [l]).forEach(g => out.push({ key: g[0].key, note: g[0], who: 'The tracker', bills: g.map(i => numberOf(i.bill_id) || i.bill_number || '').filter(Boolean), at: M.toT(g[0].at), title: titleOf(g[0]), say: wordsOf(g[0]), keys: g.map(i => i.key), unread: g.some(i => i.unread) })));

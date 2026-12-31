@@ -82,7 +82,7 @@ function visit() {
 const rankOf = e => /^(stopped|hold|veto)$/.test(e.kind) ? 0 : e.kind === 'answer' ? (e.head === 'Said no' ? 2 : 4) : e.kind === 'referred' ? 5 : 3;
 // The practice day's sample news (sample) is the same at every look. Otherwise: everything of the last seven days that has not been told, so a result that comes in
 // late, on a day already past, is still told once. The first look marks what was there before it as known, and tells none of that.
-function since() {
+function since(told = () => true) {
   const v = visit(), sample = DEMO && !window.HIPHI_WEEK; if (!v.from && v.based) return null;
   // The lines reach back a week at most.
   const long = v.from > 0 && now() - v.from > MOST, from = v.from ? time.toT(Math.max(v.from, now() - MOST)) : M.now(), first = sample ? Math.max(-7, M.dayOf(from)) : -7;
@@ -138,7 +138,7 @@ function since() {
       v.bills = mine;
     }
     out = out.filter(e => (e.head === 'Room changed' ? v.told?.[e.key]?.[2] !== e.room : !v.told?.[k(e)]) && (v.based || !old(e)));
-    if (v.from && inView()) out.forEach(e => { v.shown = { ...v.shown, [k(e)]: [...(v.shown?.[k(e)] || kept(e)).slice(0, 2), ...kept(e).slice(2)] }; });      // in the list, or only in the count: it has been told
+    if (v.from && inView()) out.filter(told).forEach(e => { v.shown = { ...v.shown, [k(e)]: [...(v.shown?.[k(e)] || kept(e)).slice(0, 2), ...kept(e).slice(2)] }; });      // in the list, or only in the count: it has been told
     write(v);
   }
   if (!v.from) return null;
@@ -157,20 +157,25 @@ const WATCHED = { Stopped: n => `${n} stopped`, 'On hold': n => `${n} ${n === 1 
 const watched = e => !e.go && M.bill(e.bill).position === 'm';      // where you are going is never folded away with what we only watch
 function folded(list) { const g = new Map(); list.filter(watched).forEach(e => g.set(e.head, [...(g.get(e.head) || []), e]));
   return [...g].map(([head, l]) => ({ head, l, words: (WATCHED[head] || (n => `${n}: ${head.toLowerCase()}`))(l.length).replace(/^(\d+)/, `$1 ${l.length === 1 ? 'bill' : 'bills'} we only monitor`) })); }
-// News, not work: quiet type, no filled block, no count in red. In the margin three lines; where there is no room, and on the phone, one.
+// News, not work: quiet type, no filled block, no count in red. On the phone one line.
 // On the phone it stands above the open job, so it comes, goes and changes only when the person does something: a press, another page, a fresh load. What arrives by itself
 // (the minute's look, or coming back to a tab that was left open) waits for that, or it pushes the job's buttons down under a finger (R-440). Nothing held back counts as told.
 // The practice copy's lines are fetched just after the page, so those may arrive.
 export const sinceWaits = at => APP.phone.matches && at.was != null && !!APP.unasked && !(DEMO && APP.unasked === 'fetched');
 let stood = null;      // what the box was last drawn with: held over into a new visit, pressing it still opens what it names
+// On the laptop the first page says only what takes work away from you: a teammate has your testimony, a hearing of today or tomorrow is off or moved, a bill you had work on is on hold (Nate, 26 Dec).
+// The rest stands on Big Picture, under what moved, and is not counted as told here.
+const lost = e => e.rank < 0;
+export const lostBox = () => {
+  const x = soon.since && since(lost), l = x ? x.list.filter(lost) : []; if (!l.length) return ''; stood = x; const b = M.bill(l[0].bill);
+  return `<div class="nx-since"><section class="sn${x.read ? ' sn-read' : ''}" aria-label="${esc(x.word)}, your bills"><button type="button" class="sn-lost" ${does('sinceall')}><b>${esc(l[0].short || l[0].head)}</b> <span>${whole(b.name)}, ${K.num?.(l[0].bill) || esc(l[0].bill)}${l.length > 1 ? `, and ${l.length - 1} more` : ''}</span></button></section></div>`;
+};
 export const sinceBox = () => {
   const x = soon.since && since(); if (!x || !x.list.length) return ''; stood = x;
   requestAnimationFrame(fitWord);
   const ours = x.list.filter(e => !watched(e)), rest = folded(x.list), top = ours[0], more = x.list.length - (top ? 1 : rest[0].l.length);      // the one line names what matters most, of ours
-  const rows = ours.slice(0, 3).map(e => `<li><button type="button" class="sn-line" ${does('leaf', 'bill', e.bill)}><b>${esc(e.short || e.head)}</b> <span>${whole(M.bill(e.bill).name)}</span> <span class="sn-num">${esc(e.bill)}</span></button></li>`)
-    .concat(rest.slice(0, 3 - Math.min(3, ours.length)).map(g => `<li><button type="button" class="sn-line sn-watch" ${does('sinceall')}><span>${esc(g.words)}</span></button></li>`));
   const first = top ? `${esc(top.head)}: <span class="sn-named" data-num="${esc(top.bill)}">${esc(M.bill(top.bill).name)}</span>` : esc(rest[0].words);
-  return `<section class="sn${x.read ? ' sn-read' : ''}" aria-label="${esc(x.word)}, your bills"><h2>${esc(x.word)}</h2><ul>${rows.join('')}</ul>${ours.length > 3 || rest.length > 3 - Math.min(3, ours.length) ? `<button type="button" class="sn-all" ${does('sinceall')}>All ${x.list.length}<span class="sr"> ${esc(x.word.replace(/^[SI]/, c => c.toLowerCase()))}</span></button>` : ''}<button type="button" class="sn-one" ${does('sinceall')}><span>${first}${more ? `, and ${more} more` : ''}</span> <span class="sn-when">${esc(x.word.replace(/^[SI]/, c => c.toLowerCase()))}</span></button></section>`;
+  return `<section class="sn${x.read ? ' sn-read' : ''}" aria-label="${esc(x.word)}, your bills"><button type="button" class="sn-one" ${does('sinceall')}><span>${first}${more ? `, and ${more} more` : ''}</span> <span class="sn-when">${esc(x.word.replace(/^[SI]/, c => c.toLowerCase()))}</span></button></section>`;
 };
 // The one line names the bill by its short name where that keeps to one line, else by its number. "since yesterday" stays only where it fits beside it; otherwise the panel's title says it.
 function fitWord() {
@@ -180,14 +185,6 @@ function fitWord() {
     w.hidden = false; if (w.offsetTop > a.offsetTop + 4 || wraps(a)) w.hidden = true; });
 }
 addEventListener('resize', () => requestAnimationFrame(fitWord));
-/** the margin has no room, or a teammate's late testimony stands there: one line */
-export function fitSince(side) {
-  const b = side.querySelector('.nx-since'), foot = side.querySelector('.foot'); if (!b || !b.firstElementChild) return;
-  b.classList.remove('sn-tight');
-  if (side.querySelector('.nx-loud').children.length || foot.getBoundingClientRect().top - b.getBoundingClientRect().bottom < 12 || foot.getBoundingClientRect().bottom > side.getBoundingClientRect().bottom + 12) b.classList.add('sn-tight');
-  fitWord();
-}
-
 // ---------- the whole list, day by day ----------
 if (soon.since) {
   APP.places.since = was => {

@@ -80,10 +80,10 @@ function live(j) {
   // Remarks: of the last time it was sent back while it is being fixed; of the times before while it is read, and then only beside the changes.
   const fixing = j.d.status === 'draft', note = j.comment, mine = note?.mine ? note : null;
   const rows = (mine ? [] : e.comments).filter(c => fixing ? Date.parse(c.created_at) >= sent : on);
-  const top = note && !mine && !rows.some(c => c.paragraph != null && c.body === note.text) ? note : null, at = new Map();
-  rows.forEach(c => { if (top && c.paragraph == null && c.body === top.text) return; let i = c.paragraph, moved = false; if (i != null && t[i] !== c.quote) { const n = t.indexOf(c.quote); moved = n < 0; i = n < 0 ? Math.min(i, t.length - 1) : n; } if (i != null && i < 0) i = null; at.set(i, (at.get(i) || '') + said(c, moved)); });
+  const top = note && !mine && !rows.some(c => c.paragraph != null && c.body === note.text) ? note : null, at = new Map(), about = new Set();
+  rows.forEach(c => { if (top && c.paragraph == null && c.body === top.text) return; let i = c.paragraph, moved = false; if (i != null && t[i] !== c.quote) { const n = t.indexOf(c.quote); moved = n < 0; i = n < 0 ? Math.min(i, t.length - 1) : n; } if (i != null && i < 0) i = null; if (fixing && i != null && !moved) about.add(i); at.set(i, (at.get(i) || '') + said(c, moved)); });
   const own = c => `<div class="comment${c.mine ? ' mine' : ''}">${c.by ? `<b>${esc(c.by)}</b> ` : ''}${esc(c.text)}</div>`, under = i => (at.get(i) || '') + (mine && mine.para === i ? own(mine) : '');
-  const paras = on ? d.rows.map(r => `<p class="${r.p ? 'k-new' : 'k-same'}">${r.p ? pieces(r.p) : esc(r.t)}</p>${r.i == null ? '' : under(r.i)}`).join('') : t.map((p, i) => `<p${mine && mine.para === i ? ' class="marked"' : ''}>${esc(p)}</p>${under(i)}`).join('');
+  const paras = on ? d.rows.map(r => `<p class="${r.p ? 'k-new' : 'k-same'}">${r.p ? pieces(r.p) : esc(r.t)}</p>${r.i == null ? '' : under(r.i)}`).join('') : t.map((p, i) => `<p${mine && mine.para === i || about.has(i) ? ' class="marked"' : ''}>${esc(p)}</p>${under(i)}`).join('');
   const when = M.toT(e.at), stood = `From the Google Doc, ${M.dayOf(when) ? M.when(when) : M.time(when)}`;
   const toggle = d ? `<button type="button" class="k-diff" aria-pressed="${!!on}" ${does('changes', j.id)}>${on ? 'Hide changes' : '<b>Show changes</b>'}</button>` : '';
   const asof = `<div class="band quiet k-asof"><span role="status">${e.flight ? 'Getting the latest' : e.failed ? `${stood}. The latest could not be read.` : stood}</span>${e.flight ? '' : retry(j.d.id, 'Get the latest')}${warn ? '' : `<a class="k-diff" style="margin-left:var(--s3)" href="${esc(url)}" target="_blank" rel="noopener" ${begins(j)}><b>Google Docs</b><span class="sr">, opens the testimony in a new tab</span></a>`}</div>`;
@@ -146,5 +146,7 @@ const isLate = j => M.isLate(j);
 const quiet = (j, html) => M.has(j) ? html : html.replaceAll('btn main', 'btn second');
 /** for a page with the button to file it and no words beside it */
 const sinceLine = j => changedSince(j) ? sinceSays(j) : '';
-export const KIT = { isLate, quiet, sinceLine, passed, okBy, asWho, signs, noT, mayNone, noForm, withIt, reread, nudged, also, few, docs, web, CAPITOL, num, shown, positions, main, sent, esc, nb, clock, line, disc, tick, tickOn, out, does, named, band, letter, people, person, jobsOf };
+/** who asked for the change: the testimony's own row does not say it, the remark kept beside its paragraph does */
+const asker = j => { const c = j.comment; if (!c || c.by || c.mine || M.DEMO || !can.words || !j.d || j.nodoc) return c?.by || ''; const x = (W.read(j.d).comments || []).filter(r => r.body === c.text).pop(); return x ? x.advocate_id === M.meId() ? 'You' : M.nameOfId(x.advocate_id) : ''; };
+export const KIT = { isLate, quiet, sinceLine, asker, passed, okBy, asWho, signs, noT, mayNone, noForm, withIt, reread, nudged, also, few, docs, web, CAPITOL, num, shown, positions, main, sent, esc, nb, clock, line, disc, tick, tickOn, out, does, named, band, letter, people, person, jobsOf };
 export default KIT;

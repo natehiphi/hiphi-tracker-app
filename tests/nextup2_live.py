@@ -536,15 +536,15 @@ def not_yours(p):
         lead(rec, live, me); hearing(rec, live); nudge(live, first, 'write the testimony')
         return [key(b) for b in (followed, second, bare, why, off, live, moved)]
     t = Page(p, setup=setup, march=True); followed, second, bare, why, off, live, moved = t.x
-    x = t.text('#v-next-up .nx-mail').replace('\xa0', ' ')
-    got = t.pg.evaluate("() => window.__nextup.M.unread().map(m => m.bill)")
+    got, number = t.pg.evaluate("() => window.__nextup.M.unread().map(m => m.bill)"), t.text('#word')
+    t.pg.evaluate("location.hash = '#me/messages'"); t.pg.wait_for_timeout(900); x = t.text('.view:not([hidden])').replace('\xa0', ' ').split('Answered or read')[0]      # beside work the first page of a laptop gives the number (R-451); what they say stands here
     ok(followed not in got and second not in got, 'not yours: a nudge to a teammate is no line for a follower or a second lead', [got, x])
-    ok(f'{bare}:' not in x, 'not yours: the button\'s own line, no reason typed, is no message', x)
-    ok(f'{why}: No testimony this time: We said it all in the House.' in x and 'HLT' not in x, 'not yours: with a reason the line says the reason and no committee code', x)
+    ok(bare not in x, 'not yours: the button\'s own line, no reason typed, is no message', x)
+    ok(re.search(re.escape(why) + ' No testimony this time: We said it all in the House\\.', x) and 'HLT' not in x, 'not yours: with a reason the line says the reason and no committee code', x)
     ok(off not in got and off not in x, 'not yours: a nudge about a called-off hearing is not still to do', [got, x])
     ok(moved in got, 'not yours: a hearing moved to another day keeps its nudge', got)
-    ok(f'{live}: write the testimony' in x and 'left' not in x, 'not yours: a nudge is said without its old countdown', x)
-    ok(t.text('#word') == '3' and sorted(got) == sorted([why, live, moved]), 'not yours: the number agrees', [t.text('#word'), got]); t.shot('not-yours')
+    ok(re.search(re.escape(live) + ' write the testimony: ', x) and 'left' not in x, 'not yours: a nudge is said without its old countdown', x)
+    ok(number == '3' and sorted(got) == sorted([why, live, moved]), 'not yours: the number agrees', [t.text('#word'), got]); t.shot('not-yours')
     s = t.bill(off, 'messages'); s = t.text('#v-bill .billpage-part'); ok(s.count('The hearing was cancelled') == 1, 'not yours: under the request it says once that the hearing was cancelled', s[:400]); t.shot('not-yours-cancelled'); t.done('not yours')
 
 @test
@@ -609,7 +609,7 @@ def first_button_in_sight(p):
         for h in (664, 844):
             t = Page(p, 390, h, setup=setup, email='kevin@example.com' if ini == 'KV' else 'kris@example.com', march=True); tag = f'phone {h}, {kind}'
             r = t.pg.evaluate("""() => { const b = [...document.querySelectorAll('#v-next-up .job.open .acts .btn')].find(e => e.offsetParent), n = document.querySelector('nav').getBoundingClientRect(), m = [...document.querySelectorAll('#v-next-up .nx-msg')].filter(e => e.offsetParent), q = b && b.getBoundingClientRect(); return { button: b && [b.innerText.trim(), Math.round(q.top), Math.round(q.bottom)], menu: Math.round(n.top), said: m.map(e => e.innerText.trim().slice(0, 60)), tall: m.map(e => Math.round(e.getBoundingClientRect().height)), wide: document.documentElement.scrollWidth - innerWidth }; }""")
-            ok(r['button'] and r['button'][2] <= r['menu'], f'{tag}: the first button is above the menu', r); ok('wrote to you about' in r['said'][0] and (len(r['said']) >= 3 or r['said'][1] == 'and 2 more'), f'{tag}: the first message is spelled out, the others are there or counted', r['said']); ok(min(r['tall']) >= 44, f'{tag}: every line is tall enough for a finger', r['tall']); ok(r['wide'] <= 0, f'{tag}: nothing off to the side', r['wide'])
+            ok(r['button'] and r['button'][2] <= r['menu'], f'{tag}: the first button is above the menu', r); ok(r['said'][0].startswith('Rick the chair wants a shorter version') and (len(r['said']) >= 3 or r['said'][1] == 'and 2 more'), f'{tag}: the first message is spelled out, the others are there or counted', r['said']); ok(min(r['tall']) >= 44, f'{tag}: every line is tall enough for a finger', r['tall']); ok(r['wide'] <= 0, f'{tag}: nothing off to the side', r['wide'])
             if len(r['said']) == 2: t.pg.locator('#v-next-up .nx-msg-more').click(); t.pg.wait_for_timeout(900); ok('Saya' in t.text('#leaf') or 'James' in t.text('#leaf'), f'{tag}: "and 2 more" opens one that is not spelled out', t.text('#leaf')[:200])
             t.shot(f'phone-first-{kind}-{h}'); t.done(tag)
 
@@ -627,7 +627,8 @@ def saved_late_on_a_phone(p):
         t = Page(p, 390, 664, setup=two, email='kevin@example.com', march=True); held = []; t.pg.route('**/rest/v1/bill_messages*', lambda r: r.fallback() if r.request.method in ('GET', 'OPTIONS', 'HEAD') else held.append(r))
         j = t.pg.evaluate("n => window.__nextup.M.jobsFor(n)[0].id", key(t.x[0])); t.pg.evaluate("i => window.__nextup.APP.leaf('nudge', i)", j); t.pg.wait_for_timeout(700); t.pg.locator('#leaf [data-do=nudge-send]:visible').first.click(); t.pg.wait_for_timeout(200); t.pg.go_back(); t.pg.wait_for_timeout(700)
         xy = t.pg.evaluate(AT); [r.fallback() for r in held]; t.pg.wait_for_function("!document.querySelector('#undo').hidden", timeout=4000); t.pg.wait_for_timeout(ms); now = t.pg.evaluate(AT); t.pg.mouse.click(*(xy if ms < 1200 else now)); t.pg.wait_for_timeout(1300)
-        if ms < 1200: ok(held and abs(now[1] - xy[1]) > 20, f'saved late, {ms} ms: the page has made room', [xy, now]); ok(not t.rec.rpc_calls('testimony_transition') and 'Nothing was pressed' in t.said(), f'saved late, {ms} ms: a finger on its way presses nothing, and the page says so', [[c['body'].get('p_action') for c in t.rec.rpc_calls('testimony_transition')], t.said()])
+        ok(held and abs(now[1] - xy[1]) < 1, f'saved late, {ms} ms: the line that says so moves nothing on the page (R-451)', [xy, now])
+        if ms < 1200: ok(not t.rec.rpc_calls('testimony_transition'), f'saved late, {ms} ms: a finger on its way marks nothing as filed', [[c['body'].get('p_action') for c in t.rec.rpc_calls('testimony_transition')], t.said()])
         else: ok('Nothing was pressed' not in t.said() and not t.rec.rpc_calls('testimony_transition'), 'saved late: once seen, the button works as always', t.said())
         t.done(f'saved late {ms}')
 
@@ -1047,8 +1048,8 @@ def where_you_go_is_off_or_moved(p):
         if mine: b = fresh(rec, 9); lead(rec, b, rec.me['id']); draft(rec, b, hearing(rec, b, days=3), 'approved', submitted_by=rec.me['id'], approved_by=by(rec, 'KR')['id'])
         return l
     for tag, w, h, mine in (('off 1440', 1440, 900, False), ('off 390 beside work', 390, 844, True)):
-        t = Page(p, w, h, setup=lambda rec: setup(rec, mine), march=True); s = [' '.join(x.split()) for x in t.pg.locator('#v-next-up .nx-off').all_inner_texts()]; t.shot(f'off{w}')
-        ok(s == ['Called off: 1:00 PM, room 308', 'Moved: 2:00 PM is now tomorrow, 9:00 AM, room 430'], f'{tag}: both are said, with the old time', (s, t.text()[:400])); t.done(tag)
+        t = Page(p, w, h, setup=lambda rec: setup(rec, mine), march=True); s = t.text(); t.shot(f'off{w}'); ok('The hearing moved' in s and 'It was 2:00 PM today. You said you would go' in s and (mine or 'Now 9:00 AM tomorrow, room 430' in s), f'{tag}: the one that moved is on the first page, with the old time', s[:600])
+        ok(mine or 'Not 1:00 PM The hearing was called off' in s, f'{tag}: the one called off too, where there is room', s[:600]); t.press('#v-next-up .nx-all', 600); a = t.text('#leaf'); ok('2:00 PM The hearing moved' in a and '1:00 PM The hearing was called off' in a, f'{tag}: both are in All with you', a[:600]); t.press('#leaf .wy-row:has-text("called off")', 700); s = t.text(); ok('Not 1:00 PM today, room 308' in s and 'I have seen it' in s, f'{tag}: and the one called off says which it was', s[:300]); t.done(tag)
 
 @test
 def one_bill_off_the_sitting(p):
@@ -1061,13 +1062,13 @@ def one_bill_off_the_sitting(p):
         if again: hearing(rec, l[0][0], days=1)['room'] = 'Conference Room 430'
         return l
     for tag, again in (('one taken off', False), ('one set again for tomorrow', True)):
-        t = Page(p, setup=lambda rec: setup(rec, again), march=True); l = t.x; s = t.text(); off = t.pg.locator('#v-next-up .nx-off').all_inner_texts()
+        t = Page(p, setup=lambda rec: setup(rec, again), march=True); l = t.x; s = t.text(); off = 'The hearing moved' in s or 'called off' in s
         ok(not off and 'You are going' in s and 'room 308' in s, f'{tag}: the hearing is not said to be off or moved, and I am still going', (off, s[:400]))
         t.pg.evaluate("window.__nextup.APP.go('week')"); t.pg.wait_for_timeout(700); t.press('#v-week .li-who [data-a=all]', 700); w = t.text('#v-week')
         ok('You are going' in w and w.count('Nobody is going yet') == again and 'Hearing cancelled' not in w, f'{tag}: the week says the same', w[:700]); ok(again or 'Taken off the hearing' in w, f'{tag}: the bill that came off says only that', w[:700])
         if not again:
             off = t.pg.evaluate("r => window.__nextup.M.state().hearings.find(h => h.cancelled && h.rows.some(x => x.id === r)).id", l[0][1]['id']); t.pg.evaluate("h => window.__nextup.APP.leaf('hearing', h)", off); t.pg.wait_for_timeout(900); o = t.text('#v-hearing')
-            ok('Taken off' in o and 'The hearing itself was not called off' in o and 'Cancelled' not in o, f'{tag}: its own page says the same', o[:300])
+            ok('taken off this hearing, which still takes place' in o and 'called off' not in o.lower() and 'ancelled' not in o, f'{tag}: its own page says the same', o[:300])
         live = t.pg.evaluate("r => window.__nextup.M.hearings().find(h => h.rows.some(x => x.id === r)).id", l[1][1]['id']); t.pg.evaluate("h => window.__nextup.APP.leaf('hearing', h)", live); t.pg.wait_for_timeout(700)
         t.press('#v-hearing [data-do=heardgoing]', 1200); d = t.rec.writes_to('hearing_attendance', 'DELETE'); ok(len(d) == 1 and l[0][1]['id'] in str(d[0]), f'{tag}: "I\'m not going" takes my row off the bill that came off', d)
         ok('You are going' not in t.text('#v-hearing') and re.search('Nobody', t.text('#v-hearing')), f'{tag}: and then I am not going', t.text('#v-hearing')[:400]); t.done(tag)
@@ -1078,8 +1079,8 @@ def moved_from_another_day(p):
     def setup(rec):
         rec.data['hearings'][:] = [h for h in rec.data['hearings'] if h['scheduled_at'] < ISO(NOW)]; kv = by(rec, 'KV'); b = fresh(rec); lead(rec, b, kv['id'])
         old = hearing(rec, b, days=3 + 5 / 24); old['status'] = 'cancelled'; hearing(rec, b, days=1)['room'] = 'Conference Room 430'; rec.data.setdefault('hearing_attendance', []).append({'hearing_id': old['id'], 'advocate_id': rec.me['id']})
-    t = Page(p, setup=setup, march=True); s = [' '.join(x.split()) for x in t.pg.locator('#v-next-up .nx-off').all_inner_texts()]
-    ok(s == ['Moved: Thu 19 March, 2:00 PM is now tomorrow, 9:00 AM, room 430'], 'moved: the old day is named', s); t.done('moved from Thursday')
+    t = Page(p, setup=setup, march=True); s = t.text()
+    ok('The hearing moved' in s and 'Now 9:00 AM tomorrow, room 430' in s and 'It was Thu 2:00 PM. You said you would go' in s, 'moved: the old day is named', s); t.done('moved from Thursday')
 
 @test
 def who_goes_not_read(p):
@@ -1114,7 +1115,7 @@ def long_day_and_the_joined_card(p):
         return h
     for w, h in ((1280, 800), (390, 844)):
         t = Page(p, w, h, setup=setup, march=True); late, tag = t.x, f'long day {w}'
-        t.pg.evaluate("window.__nextup.APP.leaf('team')"); t.pg.wait_for_timeout(900); r = [' '.join(x.split()) for x in t.pg.locator('#v-picture-team aside button.team-h[data-b]').all_inner_texts() if re.match(r'\d+:\d\d', x)]; l = [x for x in r if re.match('1[0-2]:|[1-6]:', x) and ' AM' not in x[:8] or x.startswith('10:00 AM') or x.startswith('11:00 AM')]
+        t.pg.evaluate("window.__nextup.APP.leaf('team')"); t.pg.wait_for_timeout(900); r = [' '.join(x.split()) for x in t.pg.locator('#v-picture-team aside button.team-h[data-b]').all_inner_texts() if re.match(r'\d+:\d\d|noon', x)]; l = [x for x in r if re.match('1[0-2]:|[1-6]:|noon', x) and ' AM' not in x[:8] or x.startswith('10:00 AM') or x.startswith('11:00 AM')]
         ok(len(r) == 10 and len(l) == 5 and l[0].startswith('10:00 AM') and l[-1].startswith('2:00 PM'), f'{tag}: the whole day stands there, in time order', r); ok(any(x.startswith('1:00 PM Room 308') and 'Kevin is going' in x for x in r), f'{tag}: Team shows where Kevin is, on a bill we only monitor', r)
         ok('Kevin' in r[0] and 'going' not in r[0] and 'Kevin' not in r[1] and 'Nobody' not in r[1], f'{tag}: one already begun keeps its names, and says nothing where there are none', r[:2]); t.shot(f'long-team{w}')
         t.pg.evaluate("window.__nextup.APP.go('week')"); t.pg.wait_for_timeout(700); t.press('#v-week .li-who [data-a=all]', 700); ok('Kevin is going' in t.text('#v-week'), f'{tag}: and so does everybody\'s week', t.text('#v-week')[:600]); t.press('#v-week .li-who [data-a=me]', 700)
@@ -1230,8 +1231,8 @@ def after_the_join(p):
     t = Page(p, setup=setup, march=True); again, told, shut, none, over, wrote, moved, heard = t.x; ev = t.pg.evaluate
     rem = ev("() => Object.fromEntries(window.__nextup.M.state().jobs.filter(j => j.kind === 'approve').map(j => [j.bill, Object.keys(j.reminded || {})]))")
     ok(rem.get(again) == [] and rem.get(told) == ['Kris'], 'reminder: one from before it was sent again does not count, one since does', [rem.get(again), rem.get(told)])
-    ev("n => { const M = window.__nextup.M, j = M.state().jobs.find(j => j.bill === n && !j.done); window.__nextup.APP.go('next-up', j.id); }", shut); t.pg.wait_for_timeout(900); s = t.text('#v-next-up .open')
-    ok(s.count('Not filed yet') == 1 and 'Accepted late' in s, 'passed today: "Not filed yet" is said once', s)
+    ev("n => { const M = window.__nextup.M, j = M.state().jobs.find(j => j.bill === n && !j.done); window.__nextup.APP.go('next-up', j.id); }", shut); t.pg.wait_for_timeout(900); s = t.text(); ok(s.count('not filed yet') == 1 and 'Kris: ' + shut in s, 'passed today: beside the work it is said once who has not filed', s)
+    t.bill(shut); s = t.text('#v-bill .bp-move'); ok('Kris has it to file' in s and s.count('accepted until') == 1, 'passed today: and on the bill until when it is taken late, once', s)
     r = ev("() => { const M = window.__nextup.M; return Object.fromEntries(M.state().messages.filter(m => M.nudgeOf(m)).map(m => [m.bill, [M.became(m), M.lineSays(m)]])); }")
     ok('decided: no testimony this time' in r[none][0], 'nudge: the lead said no testimony', r[none]); ok(r[over][0] == 'The hearing is over', 'nudge: the hearing has been held', r[over]); ok(r[wrote][1].count(wrote) == 0, 'nudge: the line does not give the bill number twice', r[wrote])
     t.bill(wrote, 'messages'); s = t.text('#v-bill .billpage-part'); ok('wrote it' in s and 'Since then' not in s, 'messages: that it was written is said once', s)
