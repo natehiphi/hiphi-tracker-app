@@ -96,13 +96,15 @@ def no_guess_and_nobody(p):
 def no_guess_goes_to_the_coalition(p):
     """a bill with no guess goes to whoever runs the coalition whose words it matched, not to whoever sorts it"""
     def setup(rec, active=True):
-        x = setup_new(rec); c = rec.data['campaigns'][0]; c.update(owner_id=rec.me['id'] if active else by(rec, 'RK')['id'], name='Test Coalition'); by(rec, 'RK')['is_active'] = active
+        x = setup_new(rec); c = rec.data['campaigns'][0]; c.update(owner_id=rec.me['id'] if active else by(rec, 'RK')['id'], name='Test Coalition', public_name=None); by(rec, 'RK')['is_active'] = active
         RPC['triage_queue'] = lambda body, r: [{**new_bill(None, 9002), 'id': str(uuid.uuid4()), 'title': 'RELATING TO ZEBRAS.', 'description': 'Zebras.', 'matches': [{'campaign_id': c['id'], 'name': 'Test Coalition', 'terms': ['zebras']}]}]; return x
     t = sorter(p, setup); s = t.text('#leaf'); ok('Issue: None yet Lead: You, since you run Test Coalition' in ' '.join(s.split()), 'no guess: whoever runs the coalition leads it', s[:600])
     t.press('#leaf [data-do=sort][data-b=work]', 900); on = t.pg.locator('#leaf [data-do=newwho][aria-pressed=true]').inner_text(); ok(on == 'You', 'and Work on it says the same', on)
     t.press('#leaf [data-do=sortnext]', 1700); c = calls(t); ok(len(c) == 1 and c[0]['p_lead'] == t.rec.me['id'] and c[0]['p_issue'] is None and c[0]['p_campaign'] == t.rec.data['campaigns'][0]['id'], 'that is what is saved, in one call', c); t.done('coalition')
     def short(rec): x = setup(rec); rec.data['campaigns'][0]['name'] = 'HIC'; return x
     t = sorter(p, short); s = t.text('#leaf'); ok('Lead: You, since you run the HIC coalition' in ' '.join(s.split()), 'a short name alone says it is a coalition (R-440)', s[:600]); t.done('coalition, short name')
+    def both(rec): x = setup(rec); rec.data['campaigns'][0].update(name='HIC', public_name='Immunization'); return x
+    t = sorter(p, both); s = t.text('#leaf'); ok('Lead: You, since you run the Immunization coalition' in ' '.join(s.split()), 'with both names it is the full one, as everywhere (R-451)', s[:600]); t.done('coalition, both names')
     def general(rec): x = setup(rec); rec.data['campaigns'][0]['name'] = 'General HIPHI'; return x
     t = sorter(p, general); s = t.text('#leaf'); ok('Lead: You, since you run General HIPHI' in ' '.join(s.split()), 'the general list is not called a coalition (R-440)', s[:600]); t.done('coalition, the general list')
     t = sorter(p, lambda rec: setup(rec, False)); s = t.text('#leaf'); ok('Issue: None yet Lead: You' in ' '.join(s.split()), 'somebody who has left runs nothing', s[:600]); t.done('coalition, nobody')
@@ -142,7 +144,7 @@ def three(rec, me='admin'):
     """three new bills: one of KV's coalition, one of KV's and RK's, one of a coalition nobody leads"""
     quiet(rec); c = rec.data['campaigns']
     for x in c: x.update(owner_id=None, keywords=[])
-    for x, o, n in ((c[0], 'KV', 'First Coalition'), (c[1], 'RK', 'Second Coalition'), (c[2], None, 'Third Coalition')): x.update(owner_id=by(rec, o)['id'] if o else None, keywords=['zebra'], name=n)
+    for x, o, n in ((c[0], 'KV', 'First Coalition'), (c[1], 'RK', 'Second Coalition'), (c[2], None, 'Third Coalition')): x.update(owner_id=by(rec, o)['id'] if o else None, keywords=['zebra'], name=n, public_name=None)
     if me == 'approver': rec.me['can_approve'] = True
     if me == 'runs': c[1]['owner_id'] = rec.me['id']
     def row(n, cs): return {**new_bill(None, n), 'id': str(uuid.uuid4()), 'title': f'RELATING TO ZEBRAS {n}.', 'description': 'Zebras.', 'matches': [{'campaign_id': x['id'], 'name': x['name'], 'terms': ['zebras']} for x in cs]}

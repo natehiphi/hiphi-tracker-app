@@ -573,6 +573,7 @@ def nudge_done(p):
     for n, words, what in ((back, 'sent it back', 'a letter sent back'), (side, 'Our position is chosen', 'our side'), (led, 'Kevin leads it now', 'who leads it'), (went, 'filed it', 'did it go in'), (looked, 'gave it the second approval', 'a second approval'), (wrote, 'wrote it', 'writing it')):
         ok(words in r[n][0] and not r[n][1], f'nudge done: {what}', r[n])
     ok(r[ask] == ['', True], 'nudge done: a chair not asked yet', r[ask])
+    k = t.pg.evaluate("n => ['Fix it and send it back', 'Fix it and send it again', 'Choose who leads it', 'Choose a lead'].map(w => window.__nextup.M.nudgeOf({ bill: n, text: `@Kris ${w[0].toLowerCase()}${w.slice(1)}: ${n}, its name. 3 hours left.` }))", ask); ok(k == ['fix', 'fix', 'assign', 'assign'], 'nudge done: a reminder that was sent with the older words is still known as one (R-451)', k)
     t.pg.evaluate("async n => { const M = window.__nextup.M, A = await import('/nextup2/act.js'); await A.finish(M.state().jobs.find(j => j.bill === n && j.kind === 'ask' && !j.done).id); M.refresh('own'); }", ask); t.pg.wait_for_timeout(600)
     r = said(); ok('asked' in r[ask][0] and not r[ask][1], 'nudge done: a chair asked', r[ask])
     j = t.pg.evaluate("n => { const M = window.__nextup.M, j = M.state().jobs.find(j => j.bill === n && j.kind === 'ask' && j.done); return j && [j.at ?? null, j.b.ask.at]; }", ask); ok(j and j[0] is not None and j[0] == j[1], 'nudge done: the finished ask keeps the time it was asked', j)
