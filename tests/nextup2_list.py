@@ -18,7 +18,7 @@ class Page:
     def go(s, h): s.pg.evaluate('h => { location.hash = h; }', h); s.wait(500)
     def js(s, x, a=None): return s.pg.evaluate(x, a)
     def click(s, sel, **k): s.pg.locator(sel).first.click(**k); s.wait()
-    def keys(s): return s.js("() => [...document.querySelectorAll('.li-r')].map(e => e.dataset.key)")
+    def keys(s): return s.js("() => [...document.querySelectorAll('.view:not([hidden]) .li-r')].map(e => e.dataset.key)")
     def title(s): return s.js("() => document.querySelector('#li-title').textContent")
     def q(s): return s.js("() => Object.fromEntries(new URLSearchParams(location.hash.split('?')[1] || ''))")
     def n(s, q): return s.js("async q => (await import('/nextup2/list.js')).rows('bills', q).length", q)
