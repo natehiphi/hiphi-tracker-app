@@ -83,7 +83,7 @@ export function say(n) {
 }
 export function draw(n) {
   const b = M.bill(n), now = current(n, b), filed = K.filed(n), word = ourWord(n, b), was = before(n), then = next(n, b);
-  return `<div class="bp-test billpage-part">${now || filed || word ? `<section>${now}${filed}${word}</section>` : ''}${was}${then}${now || filed || word || was || then ? '' : `<p class="u-note">${b.position === 'm' ? 'We only monitor it, so there is no testimony.' : 'No testimony on this bill yet.'}</p>`}</div>`;
+  return `<div class="bp-test billpage-part">${now || filed || word ? `<section>${now}${filed}${word}</section>` : ''}${was}${then}${now || filed || word || was || then ? '' : `<p class="u-note">${b.position === 'm' ? 'We only monitor it, so there is no testimony.' : b.stage === 'stopped' || b.stage === 'law' ? 'We have no testimony on this bill.' : 'No testimony on this bill yet.'}</p>`}</div>`;
 }
 
 // ---------- filed, with the Capitol's confirmation ----------

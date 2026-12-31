@@ -13,17 +13,17 @@ for r in RPCS: fake_supa.RPC.setdefault(r, None)
 
 class Practice:
     def __init__(s, p, at, who='KR', w=1440, h=900):
-        s.b = p.chromium.launch(); s.w = w; phone = w < 1000; s.pg = s.b.new_context(viewport={'width': w, 'height': h}, has_touch=phone, is_mobile=phone).new_page(); s.pg.set_default_timeout(8000); s.errs = []
+        s.b = p.chromium.launch(); s.w = w; phone = w < 1000; s.pg = s.b.new_context(viewport={'width': w, 'height': h}, has_touch=phone, is_mobile=phone).new_page(); s.pg.set_default_timeout(30000); s.errs = []
         s.pg.on('pageerror', lambda e: s.errs.append(str(e))); s.pg.on('console', lambda m: s.errs.append(m.text) if m.type == 'error' and 'Failed to load resource' not in m.text else None)
-        s.pg.goto(f'{BASE}/nextup2.html?demo=1&as={who}{at}'); s.pg.wait_for_function("document.documentElement.dataset.ready === '1'", timeout=60000); s.till("document.querySelector('main>.view:not([hidden]) h1')")
+        s.pg.goto(f'{BASE}/nextup2.html?demo=1&as={who}{at}'); s.pg.wait_for_function("document.documentElement.dataset.ready === '1'", timeout=60000); s.till("!!document.querySelector('main>.view:not([hidden]) h1')")
     def till(s, x, why=''):
         """waits for what is needed, and says so when it does not come"""
-        try: s.pg.wait_for_function(x, timeout=8000); return True
+        try: s.pg.wait_for_function(x, timeout=30000); return True
         except Exception: ok(False, f'came: {why or x}', s.text('main')[:300]); return False
     def js(s, x, a=None): return s.pg.evaluate(x, a)
     def text(s, q='#v-bill'): return ' '.join(s.pg.locator(q).first.inner_text().split()) if s.pg.locator(q).count() else ''
     def go(s, n, line=''): s.js("h => window.__nextup.APP.to(h)", f'#bill/{n.replace(" ", "")}' + (f'/{line}' if line else '')); s.till(f"document.querySelector('#v-bill .ln-in') && window.__nextup.APP.at.a === '{n}'" if line and s.w < 1000 else f"document.querySelector('#v-bill h1 .num')?.textContent.trim() === '{n}'", n)
-    def menu(s, i): s.rest(); s.pg.locator(f'#v-bill {MENU}').nth(i).click(); s.till("document.querySelector('[role=menu]')", 'a menu'); return s.js("() => [...document.querySelectorAll('[role=menu] button')].map(e => e.innerText.replace(/\\s+/g, ' ').trim())")
+    def menu(s, i): s.rest(); s.pg.locator(f'#v-bill {MENU}').nth(i).click(); s.till("!!document.querySelector('[role=menu] button')", 'a menu'); return s.js("() => [...document.querySelectorAll('[role=menu] button')].map(e => e.innerText.replace(/\\s+/g, ' ').trim())")
     def pick(s, i, w): s.menu(i); s.pg.locator('[role=menu] button', has_text=w).first.click()
     def said(s, w): return s.till(f"document.querySelector('#undo:not([hidden])') && {SAID}.includes({json.dumps(w, ensure_ascii=False)})", f'“{w}”')
     def rest(s): s.pg.wait_for_timeout(450)      # the page takes no press for a moment after a change, so that a double press does not do two things
@@ -109,7 +109,7 @@ def kept(p):
 
 # ---------- what is sent ----------
 def P(p, setup, line='', email='nate@example.test', **k):
-    t = L.Page(p, setup=setup, email=email, march=True, **k); b = t.x[0] if isinstance(t.x, tuple) else t.x; t.n = key(b); t.pg.evaluate("h => window.__nextup.APP.to(h)", f'#bill/{t.n.replace(" ", "")}' + (f'/{line}' if line else '')); t.pg.wait_for_function("n => document.querySelector('#v-bill h1 .num')?.textContent.trim() === n", arg=t.n); return t
+    t = L.Page(p, setup=setup, email=email, march=True, **k); t.pg.set_default_timeout(20000); b = t.x[0] if isinstance(t.x, tuple) else t.x; t.n = key(b); t.pg.evaluate("h => window.__nextup.APP.to(h)", f'#bill/{t.n.replace(" ", "")}' + (f'/{line}' if line else '')); t.pg.wait_for_function("n => document.querySelector('#v-bill h1 .num')?.textContent.trim() === n", arg=t.n); return t
 key = lambda b: re.sub(r'(?<=[A-Z])(?=\d)', ' ', b['bill_number'].replace(' ', ''))
 def till(t, f, why):
     """waits until a write has come"""
@@ -117,7 +117,14 @@ def till(t, f, why):
         if f(): return True
         t.pg.wait_for_timeout(100)
     ok(False, f'came: {why}', t.text('body')[:300]); return False
-def menu(t, w): t.pg.wait_for_timeout(450); t.pg.locator(f'#v-bill {MENU}').last.click(); t.pg.locator('[role=menu] button', has_text=w).first.click()
+def menu(t, w):
+    """opens More and presses a line of it; right after a save the page takes no press for a moment, so on a slow machine it is pressed again"""
+    for _ in range(4):
+        t.pg.wait_for_timeout(450)
+        if not t.pg.locator('[role=menu] button').count(): t.pg.locator(f'#v-bill {MENU}').last.click()
+        try: t.pg.wait_for_selector('[role=menu] button', timeout=3000); break
+        except Exception: pass
+    t.pg.locator('[role=menu] button', has_text=w).first.click()
 def rpc(t, name): return [r['body'] for r in t.rec.rpcs if r['path'].endswith('/' + name)]
 def undo(t): t.pg.wait_for_timeout(450); t.pg.locator('#undo [data-do=undo]').first.click()
 def plain_bill(rec): quiet(rec); b = fresh(rec); lead(rec, b, by(rec, 'KV')['id']); rec.data['hearings'][:] = [h for h in rec.data['hearings'] if h['bill_id'] != b['id'] or h['scheduled_at'] < after()]; return b

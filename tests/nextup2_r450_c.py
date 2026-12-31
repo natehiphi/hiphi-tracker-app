@@ -66,8 +66,8 @@ with sync_playwright() as p:
         if want('B13'):
             for who, n in (('KR', 'HB1518'), ('KR', 'HB2360'), ('KR', 'HB1732'), ('KV', 'HB1563')):
                 if size == 'phone':
-                    g = page(who, '#bill/' + n); y = g.evaluate(BOX, '#v-bill .pa-bar'); bar = g.evaluate(BOX, 'nav')[0]; b = g.evaluate(BOX, '#v-bill .bp-move .bp-do .btn'); shot(g, 'B13-line-' + n)
-                    ok(y and y[1] <= bar and 'pass by' in g.evaluate(FLAT, '#v-bill .pa-bar'), f'B13 phone: {n}, where the bill is stands on the first screen, over the card', (y, bar)); ok(b[1] <= bar, f'B13 phone: {n}, and the first button too', (b, bar))
+                    g = page(who, '#bill/' + n); y = g.evaluate(BOX, '#v-bill .ln-say'); bar = g.evaluate(BOX, 'nav')[0]; b = g.evaluate(BOX, '#v-bill .bp-move .bp-do .btn'); shot(g, 'B13-line-' + n)
+                    ok(y and y[1] <= bar and any(x in g.evaluate(FLAT, '#v-bill .ln-say') for x in ('Senate', 'House')), f'B13 phone: {n}, where the bill is stands on the first screen, over the card', (y, bar)); ok(b[1] <= bar, f'B13 phone: {n}, and the first button too', (b, bar))
                 else:
                     for lw, lh in ((1440, 780), (1366, 768)):
                         g = page(who, '#bill/' + n); g.set_viewport_size({'width': lw, 'height': lh}); g.wait_for_timeout(400); y = g.evaluate(BOX, '#v-bill .pa-full'); ok(y[1] <= lh, f'B13 {lw}x{lh}: {n}, the whole line is on the first screen', y)

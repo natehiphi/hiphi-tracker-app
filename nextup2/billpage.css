@@ -26,6 +26,7 @@
 /* a bill we do not track */
 .billpage-new{display:grid;justify-items:start;gap:var(--s4);max-width:44em;font-size:var(--t3);margin-top:var(--s3)}.billpage-new h1 .num{font-weight:500;font-size:.6em;white-space:nowrap}.billpage-new .btn{margin-top:var(--s2);gap:var(--s6)}
 
+@media (min-width:1000px){.billpage-job .p-quiet{min-height:32px}}
 @media (max-width:999px){
   #v-bill{.ln-page h1.d{font-size:var(--t5)}.ln-under{margin-top:var(--s4)}.ln-facts{gap:6px}.ln-facts .btn{padding:0 11px;gap:4px}}
   .billpage-way{gap:var(--s3)}.billpage-way button{min-width:44px}.billpage-job{padding:var(--s4) var(--s5) var(--s5)}.billpage-job h2.d{font-size:var(--t4)}
