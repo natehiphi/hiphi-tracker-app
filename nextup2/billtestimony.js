@@ -50,7 +50,7 @@ function ourWord(n, b) {
     if (none) return `<div class="billpage-word"><p><b>No testimony this time.</b>${of} ${none.why ? `${esc(none.why)} ` : ''}<span class="nb">${esc(who(none.who))}, ${esc(M.day(none.at))}</span></p><button type="button" class="p-quiet" ${does('nt-back', n, r.id)}>Write it after all</button></div>`;
     if (begun(b, r) || !K.mayNone(n)) return '';
     return K.noT.open === `${n}|${r.id}` ? `<div class="billpage-word">${K.noForm(n, r.id)}</div>` : `<button type="button" class="p-quiet" ${does('nt-open', n, r.id)}>No testimony this time${many ? `, ${esc(M.date(t))}` : ''}</button>`; }).join('');
-  return M.unsaid(n).map(j => `<div class="billpage-word"><p><b>Nobody has said whether our testimony went in.</b> The hearing was ${esc(M.date(j.start))}.</p>${M.may(j) ? `<div class="u-foot"><button type="button" class="btn small ${M.has(j) ? 'main' : 'second'}" ${does('finish', j.id)}>Yes, it went in${line('tick', 24)}</button><button type="button" class="btn small second" ${does('notfiled', j.id)}>No, it did not</button></div>` : ''}</div>`).join('') + each;
+  return M.unsaid(n).map(j => `<div class="billpage-word bp-unsaid"><p><b>Nobody has said whether our testimony went in.</b> The hearing was ${esc(M.date(j.start))}.</p>${M.may(j) ? `<div class="u-foot"><button type="button" class="btn small ${M.has(j) ? 'main' : 'second'}" ${does('finish', j.id)}>Yes, it went in${line('tick', 24)}</button><button type="button" class="btn small second" ${does('notfiled', j.id)}>No, it did not</button></div>` : ''}</div>`).join('') + each;
 }
 
 // ---------- for this hearing ----------

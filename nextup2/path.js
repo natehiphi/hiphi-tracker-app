@@ -1,6 +1,7 @@
 // A bill's way through the session, as one line (R-438, Nate 25 Dec 2026: "Bills need to have a legislative pathway showing where they are within session").
 // The same stops for every bill, so they are learnt once. Where a bill is comes only from what is already loaded, because the lists draw
 // hundreds of them; what was decided at a stop, and when, opens from its name (facts.js, the panel "way"). Every size reads pathOf(), so they cannot disagree.
+import * as F from './fetched.js';
 import * as M from './m.js';
 import { codesOf, carryWords } from '../staff6/model.js';
 import { KIT as K } from './kit.js';
@@ -74,9 +75,11 @@ export function mustSay(b, s = pathOf(b).find(x => x.state === 'now')) {
 }
 /** the six stops for the bill's own page: a mark and a name each, and one more line only where it is now. A stop that is behind it opens what was decided there (facts.js) */
 export function pathFull(n) {
-  const b = soon.path && M.bill(n), stops = b && pathOf(b); if (!stops || !stops.length) return ''; const since = idleSince(b), at = s => s.state === 'now' || s.state === 'stopped';
+  const b = soon.path && M.bill(n), all = b && pathOf(b); if (!all || !all.length) return '';
+  // The history can show the talks that the row alone did not; without it nothing is claimed either way.
+  const since = idleSince(b), hist = F.history(b), met = !!hist && hist.some(e => TALKS.test(e.text)), stops = all.map(s => s.state === 'skip' && met ? { ...s, state: 'done' } : s), at = s => s.state === 'now' || s.state === 'stopped';
   const say = s => s.state === 'now' ? M.stillSays(b) ? '' : mustSay(b, s) :      // not moved: the sentence over it says so
-     s.state === 'stopped' ? 'Stopped here' : '', name = s => `${esc(s.name)}<span class="sr">, ${s.state === 'now' && since ? 'where it stood' : SR[s.state]}</span>`;
+     s.state === 'stopped' ? 'Stopped here' : '', name = s => `${esc(s.name)}<span class="sr">, ${s.state === 'now' && since ? 'where it stood' : s.state === 'skip' && hist?.length ? 'not needed' : SR[s.state]}</span>`;
   const open = s => /^(done|now|stopped)$/.test(s.state) && s.chamber;
   return `<ol class="pa-full${since ? ' idle' : ''}" aria-label="Where it is in the session">${stops.map(s => `<li class="${s.state}"${at(s) ? ' aria-current="step"' : ''}><i aria-hidden="true"></i>${open(s) ? `<button type="button" class="pa-name" ${K.does('leaf', 'way', `${n}|${s.key}`)}>${name(s)}</button>` : `<p class="pa-name">${name(s)}</p>`}${say(s) ? `<p class="pa-say">${nb(esc(say(s)))}</p>` : ''}</li>`).join('')}</ol>`;
 }

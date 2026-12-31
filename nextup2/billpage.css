@@ -20,6 +20,7 @@
 .billpage-job.ask .billpage-acts .btn{min-height:52px}.billpage-help{display:grid;gap:var(--s2);justify-items:start}.billpage-help:empty{display:none}
 .billpage-chairs{list-style:none;padding:0;display:grid}.billpage-chairs li{display:flex;justify-content:space-between;align-items:center;gap:var(--s4);min-height:36px;font-weight:650}.billpage-chairs li>span{white-space:nowrap;font-weight:700}
 .billpage-link{display:grid;gap:var(--s2)}.billpage-link label{font-weight:650}.billpage-link input{width:100%;min-height:48px;padding:0 var(--s3);border:2px solid var(--ink);border-radius:var(--s2);background:var(--white);font:inherit}
+.billpage-call{display:inline-flex;align-items:center;min-height:44px;font-weight:700;white-space:nowrap;text-decoration:underline;text-underline-offset:5px;text-decoration-thickness:1px}
 .billpage-word{display:grid;gap:var(--s3);justify-items:start}
 
 /* a bill we do not track */

@@ -23,7 +23,7 @@ AGREE = '''async () => {
   });
   return { n: l.length, bad: bad.slice(0, 8) };
 }'''
-ORDER = '''() => [...document.querySelectorAll('#v-bill :is(.bp-move, .pa-full, .bp-test, .p-points, .bp-team, .bp-votes, .bp-road, .bp-from)')].map(e => ['bp-move', 'pa-full', 'bp-test', 'p-points', 'bp-team', 'bp-votes', 'bp-road', 'bp-from'].find(c => e.classList.contains(c)))'''
+ROWS = '''() => [...document.querySelectorAll('#v-bill .ln-row b')].map(e => e.innerText.trim())'''      # the five lines of the page, in their order
 
 # Every bill's path, read as the page would write it, against the rows it is made from.
 EVERY = '''async () => {
@@ -60,7 +60,7 @@ TALKS = '''async ([stage, version, line]) => {
   const fake = () => { const b = M.bill('HB 1523'); b.stage = stage === 'veto' ? 'stopped' : stage; b.raw = { ...b.raw, ...(stage === 'veto' && { stage: 'vetoed' }), ...(version && { current_version: version }) }; return b; };
   if (line) await D.DB.addActivity(M.bill('HB 1523').raw.id, 'status', line);
   const read = () => { const b = fake(), e = document.createElement('div'); e.innerHTML = P.pathFull(b.number); const li = e.querySelectorAll('li')[4], m = document.createElement('div'); m.innerHTML = P.pathLine(b.number);
-    return [li.className, li.querySelector('.pa-say')?.textContent || '', m.querySelectorAll('.pa-marks b')[4].className]; };
+    return [li.className, li.querySelector('.sr')?.textContent.replace(', ', '') || '', m.querySelectorAll('.pa-marks b')[4].className]; };
   const before = read(); await new Promise(r => setTimeout(r, 500)); return { before, after: read() };
 }'''
 
@@ -127,15 +127,15 @@ def repairs(br):
         load()
         for n in ('HB10', 'HB1079'):
             go('#bill/' + n)
-            gap = g.evaluate("(() => { const a = document.querySelector('#v-bill .pa-full').getBoundingClientRect(), z = document.querySelector('#v-bill .bp-road').getBoundingClientRect(); return Math.round(z.top - a.bottom); })()")
-            ok((name == 'phone' or gap < 80) and g.locator('#v-bill .bp-team').is_visible() and g.locator('#v-bill .bp-team').count() == 1 and g.locator('#v-bill .bp-test').count() == 1, f'{name}: {n}, no empty row ({gap}px from path to road) and the team is there')
-        go('#bill/HB10'); ok(g.inner_text('#v-bill .pa-full [aria-current=step] .pa-say') == 'Stopped here', f'{name}: a stopped bill does not repeat why')
+            gap = g.evaluate("(() => { const a = document.querySelector('#v-bill :is(.pa-full, .pa-bar)').getBoundingClientRect(), z = document.querySelector('#v-bill .ln-list').getBoundingClientRect(); return Math.round(z.top - a.bottom); })()")
+            ok(gap < 80 and 'Messages' in g.evaluate(ROWS), f'{name}: {n}, no empty row ({gap}px from path to the lines) and the team is there')
+        go('#bill/HB10'); ok(name == 'phone' or g.inner_text('#v-bill .pa-full [aria-current=step] .pa-say') == 'Stopped here', f'{name}: a stopped bill does not repeat why')
         for n in ('HB1523', 'SB3076'):
-            go('#bill/' + n); ok(g.locator('#v-bill .bp-far').count() == 0, f'{name}: {n}, where it is is said once')
+            go('#bill/' + n); ok(g.inner_text('#v-bill').replace('\xa0', ' ').count('30 March') <= 1, f'{name}: {n}, until when is said once')
             if name == 'phone':
-                m = g.evaluate("[document.querySelector('.pa-full').offsetHeight, (document.querySelector('#v-bill .bp-test').getBoundingClientRect().top + scrollY) / innerHeight]")
-                ok(m[0] <= 240 and m[1] <= 1.7, f'phone: {n}, path {m[0]}px, testimony starts {m[1]:.2f} screens down')
-        go('#bill/SB3025'); t = g.inner_text('#v-bill .bp-test'); ok('Human Services and Homelessness with Health' in t and 'Nate approved it' in t, f'{name}: the testimony now says which committee, and whose move it is {t[:160]}')
+                m = g.evaluate("[document.querySelector('.pa-bar').offsetHeight, (document.querySelector('#v-bill .ln-row').getBoundingClientRect().top + scrollY) / innerHeight]")
+                ok(m[0] <= 72 and m[1] <= 1, f'phone: {n}, path {m[0]}px, testimony stands {m[1]:.2f} screens down')
+        go('#bill/SB3025/testimony'); t = g.inner_text('#v-bill .bp-test'); s = g.evaluate("async () => (await import('/nextup2/billpage.js')).sayOf('SB 3025', true)"); ok('Human Services and Homelessness with Health' in s and 'Nate approved it' in t, f'{name}: the page says which committee, and the testimony whose move it is {s[:120]} {t[:160]}')
         go('#bills/issues'); ok('in conference' not in g.inner_text('#v-bills-issues'), f'{name}: no issue counts carried-over bills as in conference')
         ok(not errs, f'{name}: no script errors {errs}')
         if name == 'laptop':
@@ -146,13 +146,13 @@ def repairs(br):
                 r = q.evaluate(TALKS, args); c.close(); return r
             for stage in ('governor', 'law', 'veto'):
                 r = made([stage, '', ''])
-                ok(r['before'] == ['skip', '', 'skip'] and r['after'] == ['skip', 'Not needed', 'skip'], f'{stage}, no conference: nothing until the history is here, then not needed {r}')
+                ok(r['before'] == ['skip', 'nothing recorded', 'skip'] and r['after'] == ['skip', 'not needed', 'skip'], f'{stage}, no conference: nothing until the history is here, then not needed {r}')
                 r = made([stage, '', 'Senate Conferees Appointed: Gabbard Chair.'])
-                ok(r['after'] == ['done', 'Agreed' if stage != 'law' else '', 'skip'], f'{stage}, conferees only in the history: ticked on the page, neutral in lists {r}')
+                ok(r['after'] == ['done', 'done', 'skip'], f'{stage}, conferees only in the history: ticked on the page, neutral in lists {r}')
                 r = made([stage, 'CD1', ''])
                 ok(r['before'][0] == 'done' and r['after'][2] == 'done', f'{stage}, a conference draft on the row: ticked in both {r}')
                 r = made([stage, '', 'Decision making in Conference Room 325.'])
-                ok(r['after'] == ['skip', 'Not needed', 'skip'], f'{stage}, a conference room is not a conference {r}')
+                ok(r['after'] == ['skip', 'not needed', 'skip'], f'{stage}, a conference room is not a conference {r}')
         g.close()
 
 
@@ -168,17 +168,18 @@ with sync_playwright() as p:
         if name == 'laptop':
             r = g.evaluate(AGREE); ok(r['n'] > 700 and not r['bad'], f"the line and the road agree on {r['n']} bills {r['bad']}")
         go('#bill/HB1523')
-        ok(g.locator('#v-bill .pa-full li').count() == 6 and g.locator('#v-bill .pa-full [aria-current=step]').count() == 1, f'{name}: six stops, one current')
-        now = g.inner_text('#v-bill .pa-full [aria-current=step]')
-        ok(all(x in now.replace('\xa0', ' ') for x in ('Senate committees', 'Transportation, 1st of 2', 'Hearing Tue 17 March, 3:00 PM, room 229', 'This committee must pass it by Mon 30 March')), f'{name}: HB 1523 says where it is')
-        o = g.evaluate(ORDER)
-        ok(o[:4] == ['bp-move', 'pa-full', 'bp-test', 'p-points'] if name == 'phone' else o.index('pa-full') < o.index('bp-test') < o.index('p-points'), f'{name}: with a hearing posted, testimony then talking points {o}')
-        ok(o.index('p-points') < o.index('bp-team') < o.index('bp-votes') < o.index('bp-road') < o.index('bp-from'), f'{name}: then team, who decides, road, introduced by')
-        if name == 'phone': ok(g.evaluate("document.querySelector('.pa-full').offsetHeight") <= 240, 'phone: the path is 240px at most')
+        steps, words = ('#v-bill .pa-full li', '#v-bill .pa-full [aria-current=step]') if name == 'laptop' else ('#v-bill .pa-steps i', '#v-bill .pa-words')
+        ok(g.locator(steps).count() == 6 and g.locator(words).count() == 1, f'{name}: six stops, one current')
+        now = g.inner_text(words).replace('\xa0', ' ')
+        ok(('Senate committees' in now or now.startswith('Senate')) and 'ass by Mon 30 March' in now, f'{name}: HB 1523 says where it is, and until when it must be through {now}')
+        t = g.inner_text('#v-bill .ln-say').replace('\xa0', ' '); ok(t == 'Senate Transportation hears it tomorrow at 3:00 PM, room 229.', f'{name}: and the sentence over it says who hears it, when and where {t}')
+        g.evaluate("window.__nextup.APP.leaf('way', 'HB 1523')"); g.wait_for_timeout(500); t = g.inner_text('#leaf').replace('\xa0', ' '); ok('Hearing Tue 17 March, 3:00 PM, room 229' in t and 'Senate Judiciary' in t, f'{name}: a press tells every stop'); g.keyboard.press('Escape'); g.wait_for_timeout(400)
+        o = g.evaluate(ROWS)
+        ok(o == ['Testimony', 'Talking points', 'Messages', 'Who decides next', 'History and facts'], f'{name}: testimony, talking points, messages, who decides, history and facts {o}')
+        if name == 'phone': ok(g.evaluate("document.querySelector('.pa-bar').offsetHeight") <= 72, 'phone: the path is 72px at most')
         ok(wide(), f'{name}: no sideways scroll on the bill')
-        go('#bill/SB2175'); o = g.evaluate(ORDER)
-        ok(o.index('p-points') < o.index('bp-votes') and o.index('bp-road') < o.index('bp-test'), f'{name}: waiting for a hearing, talking points first and testimony after the road {o}')
-        go('#bill/HB10'); ok('Stopped here' in g.inner_text('#v-bill .pa-full'), f'{name}: a stopped bill says so')
+        go('#bill/SB2175'); ok(g.evaluate(ROWS) == o, f'{name}: waiting for a hearing, the lines stand in the same places')
+        go('#bill/HB10'); ok('Stopped here' in g.inner_text('#v-bill .pa-full') if name == 'laptop' else 'topped' in g.inner_text('#v-bill .pa-bar'), f'{name}: a stopped bill says so')
         for how in ('', '&group=by', '&group=lead', '&group=issue'):
             go('#bills?who=all' + how); g.wait_for_timeout(300); t = g.evaluate("[...document.querySelectorAll('#v-bills .li-r')].map(e => e.offsetHeight)")
             ok(t and (max(t) <= 48 if name == 'laptop' else max(t) <= 110) and wide(), f'{name}: Bills {how}, one line to a row on a laptop, three at most on a phone ({len(t)} rows, {max(t)}px)')
