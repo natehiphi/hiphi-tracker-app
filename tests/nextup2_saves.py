@@ -7,7 +7,7 @@ from playwright.sync_api import sync_playwright
 import fake_supa
 from fake_supa import install
 BASE = ([a for a in sys.argv[1:] if not a.startswith('--')] or ['http://127.0.0.1:8833'])[0].rstrip('/'); ONLY = next((a[7:].split(',') for a in sys.argv if a.startswith('--only=')), None); NOT = next((a[6:].split(',') for a in sys.argv if a.startswith('--not=')), [])
-MARCH = datetime.datetime(2026, 3, 16, 19, 0, tzinfo=datetime.timezone.utc); READS = {'my_inbox', 'list_follow_counts', 'partner_queue', 'triage_followed', 'triage_queue', 'triage_counts', 'claim_advocate', 'act_starts_weekly', 'team_email_on'}
+MARCH = datetime.datetime(2026, 3, 16, 19, 0, tzinfo=datetime.timezone.utc); READS = {'my_inbox', 'list_follow_counts', 'partner_queue', 'triage_followed', 'triage_queue', 'triage_counts', 'claim_advocate', 'act_starts_weekly', 'team_email_on', 'readiness'}      # questions: readiness (what is ready for the session, asked for an admin) is a stable function, which the database lets change nothing
 res = []
 def ok(c, m, note=''): res.append(bool(c)); print(('PASS ' if c else 'FAIL ') + m + (f'  [{str(note)[:700]}]' if note and not c else ''), flush=True); return bool(c)
 N, N2, N3, X = 'HB 1563', 'HB 1618', 'HB 1671', 'free-school-meals-for-every-student'
