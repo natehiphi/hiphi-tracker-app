@@ -30,3 +30,4 @@
 .leaf-body .s2-choose{margin-inline:0;padding-inline:0;flex-wrap:wrap;overflow:visible}
 /* On a phone the line that says "saved" lies over the foot of a panel: while it is there the panel goes on below it, so that its last button can still be brought into sight. */
 @media (max-width:999px){body:has(#undo:not([hidden])) #leaf .leaf-body:has(.s2-acts,.s2-go){padding-bottom:104px}}
+@media (max-width:999px){.s2-which summary{min-height:44px;line-height:44px}}

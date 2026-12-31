@@ -13,7 +13,7 @@ import { APP } from './app.js';
 import { saveStore } from './keep.js';
 import { put } from './setup_team.js';
 const { esc } = K, { few, stop, cap } = S2;
-const person = id => (S.advocates || []).find(a => a.id === id) || null, name = id => M.nameOfId(id), live = id => { const a = person(id); return !!a && a.is_active !== false; }, words1 = b => `${b.nickname || M.bill(numOf(b))?.name || 'A bill'}, ${numOf(b)}`, numOf = b => String(b.bill_number).replace(/^([A-Z]+)0*(\d)/, '$1 $2');
+const person = id => (S.advocates || []).find(a => a.id === id) || null, name = id => M.nameOfId(id), live = id => { const a = person(id); return !!a && a.is_active !== false; }, words1 = b => `${b.nickname || M.bill(numOf(b))?.name || 'A bill'}, ${numOf(b).replace(' ', '\u00a0')}`, numOf = b => String(b.bill_number).replace(/^([A-Z]+)0*(\d)/, '$1 $2');
 const OPEN = /^(draft|review|second_review|approved)$/, billOf = id => (S.bills || []).find(b => b.id === id), leadsOf = b => S.assignments?.[b.id] || [];
 
 // ---------- what somebody has ----------
@@ -124,7 +124,7 @@ S2.step('setup-leave', id => {
   const li = p.parts.map(x => `<li><div><b>${esc(x.say)}</b>${which(x)}</div><div>${pick(a, x.key, x.to, `Who gets ${x.say}`)}<span>${esc(why(x))}</span></div></li>`)
     .concat(p.stay.map(({ b, to }) => `<li><b>${esc(words1(b))}</b><span>Stays with ${esc(M.list(to.map(name)))}, who ${to.length > 1 ? 'lead' : 'leads'} it too</span></li>`), p.letters.map(({ b, to }) => `<li><b>Testimony on ${esc(words1(b))}</b><span>To ${esc(name(to))}, with the bill</span></li>`), p.h.going.map(h => `<li><b>${esc(`${h.committee} hearing, ${M.when(M.toT(h.scheduled_at))}`)}</b><span>${esc(first)} no longer goes</span></li>`));
   return { title: `Hand over ${first}’s work`, sub: n.length ? `${first} has ${M.list(n)}. This is who gets it.` : `${first} has nothing that needs somebody else.`,
-    html: `${p.parts.length > 1 ? `<div class="s2-all"><b>Everything to</b>${pick(a, 'all', picked[id]?.all, 'Who gets everything', 'The person suggested for each')}</div>` : ''}${li.length ? `<ul class="s2-moves s2-give">${li.join('')}</ul>` : ''}`,
+    html: `${p.parts.length > 1 ? `<div class="s2-all"><b>Everything to</b>${pick(a, 'all', picked[id]?.all, 'Who gets everything', 'Whoever is suggested')}</div>` : ''}${li.length ? `<ul class="s2-moves s2-give">${li.join('')}</ul>` : ''}`,
     ask: [{ key: 'after', label: `${first}’s account`, kind: 'one', value: 'off', options: [['off', 'Turn it off'], ['keep', 'Leave it on']] }],
     note: `${known.length ? `${M.list(known)} ${known.length === 1 ? 'gets' : 'get'} a message on one of the bills. ` : ''}${p.h.stopped ? `${cap(few(p.h.stopped, 'stopped bill'))} ${p.h.stopped === 1 ? 'keeps' : 'keep'} ${first}’s name. ` : ''}You can take it all back as long as this page stays open.`,
     send: v => v.after === 'keep' ? `Hand it all over` : `Hand it all over and turn ${first} off`, save: v => hand(a, plan(a), v.after === 'keep') };

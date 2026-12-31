@@ -27,7 +27,7 @@ let sampled = !DEMO;
 const samples = () => {
   if (sampled) return; sampled = true; if (practiceKept() || window.HIPHI_WEEK || list().length) return; const who = (S.advocates || []).find(a => a.initials === 'KV') || S.advocates[0], l = M.bills().filter(b => b.raw?.nickname && b.raw.talking_points?.length > 1 && b.stage !== 'stopped').slice(0, 2); if (l.length < 2) return;
   const put = (b, fields, h) => (S.publicChanges ||= []).push({ id: `pc-setup-${b.raw.id}`, kind: 'bill', target_id: b.raw.id, fields, before: Object.fromEntries(Object.keys(fields).map(k => [k, b.raw[k] ?? null])), proposed_by: who.id, proposed_at: new Date(Date.now() - h * 36e5).toISOString(), status: 'waiting', decided_by: null, decided_at: null, note: null });
-  put(l[0], { nickname: `The ${l[0].raw.nickname} bill` }, 3); put(l[1], { talking_points: l[1].raw.talking_points.slice(0, -1) }, 20);
+  put(l[0], { nickname: `${l[0].raw.nickname} bill` }, 3); put(l[1], { talking_points: l[1].raw.talking_points.slice(0, -1) }, 20);
 };
 
 // ---------- the answer ----------
