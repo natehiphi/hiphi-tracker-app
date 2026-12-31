@@ -69,9 +69,11 @@ export const inbox = () => {
   if (DEMO && S.buildDemoInbox && builtFor !== S.me?.id) { builtFor = S.me?.id; const l = two().inbox || {}; S.inbox = S.buildDemoInbox(); S.inbox.forEach(i => { if (i.key in l) i.unread = !l[i.key]; }); }
   return S.inbox || [];
 };
-const rowsOf = keys => inbox().filter(i => keys.includes(i.key)), billsOf = l => [...new Set(l.filter(i => i.kind === 'message' && i.bill_id).map(i => i.bill_id))];
+// A teammate's message that is not among them (older than the inbox goes back, or the inbox was not read yet) is known from the bill's own messages.
+const said = k => { const id = String(k).slice(2), b = /^m:/.test(k) && Object.keys(S.messages || {}).find(x => (S.messages[x] || []).some(m => String(m.id) === id)), m = b && S.messages[b].find(m => String(m.id) === id); return m ? { key: k, kind: 'message', bill_id: m.bill_id || b, at: m.created_at, unread: null } : null; };
+const rowsOf = keys => { const l = inbox().filter(i => keys.includes(i.key)), has = new Set(l.map(i => i.key)); return l.concat(keys.filter(k => !has.has(k)).map(said).filter(Boolean)); }, billsOf = l => [...new Set(l.filter(i => i.kind === 'message' && i.bill_id).map(i => i.bill_id))];
 const until = async (billId, at) => { if (!DEMO) fine(await S.supa.from('bill_message_reads').upsert({ advocate_id: S.me.id, bill_id: billId, seen_at: at })); else (store.read[`chat-${billId}`] ||= {})[S.me.id] = at; S.chatSeen[billId] = at; };
-const flag = async (keys, read) => { const on = [], off = []; rowsOf(keys).forEach(i => (i.unread === read ? on : off).push(i.key)); if (on.length) await (read ? DB.inboxMark(on) : DB.inboxUnmark(on)); if (DEMO) { const l = two().inbox ||= {}; on.forEach(k => { l[k] = read; }); } return on; };
+const flag = async (keys, read) => { const on = [], off = []; rowsOf(keys).forEach(i => (i.unread === null || i.unread === read ? on : off).push(i.key)); if (on.length) await (read ? DB.inboxMark(on) : DB.inboxUnmark(on)); if (DEMO) { const l = two().inbox ||= {}; on.forEach(k => { l[k] = read; }); } return on; };
 const turn = async (keys, read, say) => {
   const l = rowsOf(keys), bills = billsOf(l), was = bills.map(b => [b, DEMO && store.read[`chat-${b}`]?.[S.me.id] || S.chatSeen?.[b]]);
   // Not read again: the bill is read up to just before the first of these.
@@ -104,6 +106,10 @@ export async function sortedLately(most = 20) {
   const b = ids.length ? fine(await S.supa.from('bills').select('id,bill_number,title,nickname,tracked').in('id', ids)) || [] : [];
   return l.map(x => ({ id: x.bill_id, choice: x.decision === 'skip' ? 'skip' : 'track', by: x.decided_by, at: x.decided_at, raw: b.find(y => y.id === x.bill_id) || null })).filter(x => x.raw);
 }
+
+// ---------- messages from before the last 90 days, for Find ----------
+/** the newest 50 with the longest of these words in them; one that was taken back is not among them */
+export const olderMessages = async q => { if (DEMO) return []; const w = String(q).split(/[^\p{L}\p{N}-]+/u).sort((a, b) => b.length - a.length)[0]; return !w || w.length < 3 ? [] : fine(await S.supa.from('bill_messages').select('id,bill_id,advocate_id,body,created_at').is('deleted_at', null).ilike('body', `%${w}%`).order('created_at', { ascending: false }).limit(50)) || []; };
 
 /** What waits for a change to the database: on in the practice copy only. Each builder adds the name of theirs: D.ready.followups */
 export const ready = new Proxy({}, { get: (o, k) => k in o ? o[k] : DEMO });

@@ -152,8 +152,8 @@ def saves(p):
 @test
 def messages(p):
     def one(rec): quiet(rec); rec.data['bill_messages'] = []; rec.data['bill_message_reads'] = []; b = fresh(rec); lead(rec, b, rec.me['id']); say(rec, b, 'KV', f'@{rec.me["full_name"].split()[0]} the chair called back', hours=-2); return b
-    t = Page(p, setup=one, at='#me/messages'); pg = t.pg; s = at(t); ok('1 message you have not read' in s['said'] and 'the chair called back' in s['said'] and pg.locator('#v-me-messages .u-new').count() == 1, 'messages: the one to you, marked as not read', s['said'][:300]); t.shot('messages'); pg.click('#v-me-messages .u-rows button'); pg.wait_for_timeout(900); ok(at(t)['leaf'] and 'the chair called back' in t.text('#leaf'), 'messages: a press opens it with its answer box', t.text('#leaf')[:200])
-    ok(any('bill_message_reads' in x['path'] for x in t.rec.writes), 'messages: and it counts as read', [x['path'] for x in t.rec.writes]); pg.click('#leaf [data-do=close]'); pg.wait_for_timeout(600); ok('You have read everything' in at(t)['said'], 'messages: the page says so', at(t)['said'][:200]); t.done('messages')
+    t = Page(p, setup=one, at='#me/messages'); pg = t.pg; s = at(t); ok('Not answered 1' in s['said'] and 'the chair called back' in s['said'] and pg.locator('#v-me-messages .ms-new').count() == 1, 'messages: the one to you, marked as not read', s['said'][:300]); t.shot('messages'); pg.click('#v-me-messages .li-r .li-go'); pg.wait_for_timeout(900); ok('the chair called back' in t.text('#v-me-messages .li-side') and pg.locator('#v-me-messages .li-side textarea').count() == 1, 'messages: a press opens it with its answer box', t.text('#v-me-messages .li-side')[:200])
+    ok(any('bill_message_reads' in x['path'] for x in t.rec.writes), 'messages: and it counts as read', [x['path'] for x in t.rec.writes]); pg.click('#v-me-messages .li-sidetop [data-do=li-side]'); pg.wait_for_timeout(600); ok(pg.locator('#v-me-messages .ms-new').count() == 0 and 'Not answered 1' in at(t)['said'], 'messages: it is read, and stays until it is answered', at(t)['said'][:200]); t.done('messages')
 
 if __name__ == '__main__':
     with sync_playwright() as p:

@@ -121,13 +121,13 @@ def search(p):
                 r = pg.evaluate("""q => { const M = window.__nextup.M, t = [...document.querySelectorAll('#find-list [role=option]')].map(x => x.querySelector('.s-t').textContent.trim()), kinds = [...document.querySelectorAll('#find-list [role=option] .s-t')];
                   const issues = new Map(M.issueNames().map(n => [n, M.issueStands(M.billsOn(n), { over: M.ended() }).short])), byName = new Map(M.bills().map(b => [b.number, b]));
                   return [...document.querySelectorAll('#find-list [role=option]')].map(e => { const title = e.querySelector('.s-t').textContent.trim(), num = (title.match(/\\b[HS][BCR]{1,2} \\d+$/) || [])[0], sub = e.querySelector('.s-n')?.textContent.trim() || '';
-                    return issues.has(title) && !num ? { issue: title, right: sub === issues.get(title) } : num && byName.has(num) ? { bill: num, mine: M.yoursBill(byName.get(num)) } : { other: title }; }); }""", q)
+                    return issues.has(title) && !num ? { issue: title, right: sub === issues.get(title) } : num && byName.has(num) ? { bill: num, gone: byName.get(num).stage === 'stopped', mine: M.yoursBill(byName.get(num)) } : { other: title }; }); }""", q)
                 iss = [i for i, x in enumerate(r) if 'issue' in x]; bills = [i for i, x in enumerate(r) if 'bill' in x]
                 if q in ('e-cigarette', 'school meals'):
                     alive = pg.evaluate("l => { const M = window.__nextup.M; return l.map(n => M.billsOn(n).some(b => b.stage !== 'stopped')); }", [r[i]['issue'] for i in iss]); up = [i for i, a in zip(iss, alive) if a]; low = [i for i, a in zip(iss, alive) if not a]
-                    ok(up and bills and max(up) < min(bills) and (not low or min(low) > max(bills)), f'{who} {w} search "{q}": an issue with something alive stands above the bills, one with nothing alive below', r)
+                    ok(up and bills and max(up) < min(bills) and (not low or min(low) > max(up)), f'{who} {w} search "{q}": an issue with something alive stands above the bills, and above one with nothing alive', r)
                 ok(all(r[i]['right'] for i in iss), f'{who} {w} search "{q}": each issue says how it stands', [r[i] for i in iss][:3])
-                mine = [r[i]['mine'] for i in bills if r[i]['bill'] != q]; ok(mine == sorted(mine, reverse=True), f'{who} {w} search "{q}": your own bills come first', [r[i] for i in bills][:8])
+                mine = [(r[i]['gone'], not r[i]['mine']) for i in bills if r[i]['bill'] != q]; ok(mine == sorted(mine), f'{who} {w} search "{q}": what is alive comes first, and in it your own bills', [r[i] for i in bills][:8])
                 if q == 'HB 756': ok(bills and r[bills[0]]['bill'] == 'HB 756', f'{who} {w} search: the number asked for is first', r[:3])
                 if SHOTS and q == 'e-cigarette' and who == 'KV': pg.screenshot(path=f'{SHOTS}/{w}-KV-search.png')
                 pg.keyboard.press('Escape'); pg.wait_for_timeout(150)
