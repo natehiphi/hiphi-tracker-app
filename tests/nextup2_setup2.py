@@ -101,6 +101,16 @@ def checklist(p):
     t.rec.down.add('readiness'); t.press('.ln-in [data-do=session-check]', 900); ok('could not be read just now' in t.text('.ln-in') and 'Its days' in t.text('.ln-in'), 'checklist: no answer is said, the rest of the page stands', t.text('.ln-in')[:200]); t.done('checklist', FAILS)
 
 @test
+def says_what_is_wrong(p):
+    """round 1: a line that is not ready says what is wrong, never the good outcome; the template has its way there and its fields; the same line, once it is in order, says that"""
+    more = [{'key': 'template', 'level': 'manual', 'label': 'Testimony template checked', 'ok': False, 'detail': '', 'fix': 'ask Claude for the link'}, {'key': 'unheard_of', 'level': 'warn', 'label': 'Something newer', 'ok': False, 'detail': '', 'fix': ''}]
+    def with_more(rec): base(rec); RPC['readiness'] = lambda body, r: READY + more
+    t = Setup(p, 'session', setup=with_more)
+    s = t.text('.ln-in'); ok('Check the testimony template' in s and 'Not yet: Something newer' in s and 'ask Claude' not in s, 'what is wrong: each line says it, a check that is newer than this page too', s[:700])
+    t.pg.evaluate("window.__nextup.APP.leaf('setup-check', 'template')"); t.pg.wait_for_selector('#leaf [data-do=session-mark]'); l = t.text('#leaf'); a = t.pg.locator('#leaf a[href^="https://drive.google.com/"]'); ok(a.count() == 1 and 'TESTIMONY_DEADLINE' in l and 'VICE_CHAIR' in l and 'ask Claude' not in l, 'what is wrong: the template, where it is and which fields it has', l)
+    t.pg.evaluate("window.__nextup.APP.leaf('setup-checks')"); t.pg.wait_for_function("() => /What is in order/.test(document.querySelector('#leaf').innerText)"); l = t.text('#leaf'); ok('Slack is connected' in l and 'template' not in l, 'what is in order: said as in order, and nothing else is there', l); t.done('what is wrong', FAILS)
+
+@test
 def ready_job(p):
     def off(rec): base(rec); quiet(rec)
     asks = "async () => { const { APP } = await import('/nextup2/app.js'); return APP.extra.flatMap(f => f() || []).filter(x => x.id === 'setup-ready'); }"
