@@ -1096,7 +1096,7 @@ def who_goes_not_read(p):
         t.pg.evaluate("window.__nextup.APP.leaf('other')"); t.pg.wait_for_timeout(700); return w, m, one, t.text('#leaf')
     t = Page(p, setup=setup, march=True, before=lambda pg: fail(pg, 'hearing_attendance')); said = t.said(); w, m, one, other = looks(t)
     ok('could not be read' in said, 'not read at first: the page says so', said)
-    ok('Nobody is going' not in w + m and 'Nobody has said' not in one + other and 'Who is going could not be read' in one, 'not read at first: nobody is said to be missing', (w[:300], m[:300], one[:300], other[:300])); t.done('not read at first', allow=('500',))
+    ok('Nobody is going' not in w + m and not any(x in one + other for x in ('Nobody has said', 'Nobody is going')) and 'Who is going could not be read' in one, 'not read at first: nobody is said to be missing', (w[:300], m[:300], one[:300], other[:300])); t.done('not read at first', allow=('500',))
     t = Page(p, setup=setup, march=True); fail(t.pg, 'hearing_attendance'); bad = t.pg.evaluate("() => window.__nextup.APP.again()"); t.pg.wait_for_timeout(1500); w, m, one, other = looks(t)
     ok('Kevin is going' in w and 'Kevin is going' in m and 'Kevin' in one and 'Nobody has said they are going' in other, 'not read later: the earlier list stays, and mine still has nobody', (bad, w[:300], m[:300], one[:300])); t.done('not read later', allow=('500',))
 
