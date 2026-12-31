@@ -80,5 +80,5 @@ Object.assign(APP.verbs, {
 
 // ---------- the page ----------
 // What is addressed to somebody is read when the page is opened, at most once a minute (as in v6). The practice copy has it already.
-let read = 0, failed = false; const fetchIt = () => { if (DEMO || Date.now() - read < 6e4) return; read = Date.now(); DB.loadInbox().then(() => { failed = false; M.refresh('fetched'); }, e => { failed = true; console.warn('inbox', e?.message || e); M.refresh('fetched'); }); };
+let read = Date.now(), failed = false; const fetchIt = () => { if (DEMO || Date.now() - read < 6e4) return; read = Date.now(); DB.loadInbox().then(() => { failed = false; M.refresh('fetched'); }, e => { failed = true; console.warn('inbox', e?.message || e); M.refresh('fetched'); }); };
 APP.page('me/messages', { of: '', name: () => 'Messages', draw: el => { fetchIt(); LIST.draw(el, 'me/messages'); const t = el.querySelector('.li-tops'); if (t && !t.innerHTML) t.innerHTML = LINES.back(); }, scroller: () => LIST.scroller('me/messages') });
