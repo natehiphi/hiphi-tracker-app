@@ -298,7 +298,6 @@ document.addEventListener('input', ev => { const k = ev.target.dataset && ev.tar
   if (k.startsWith('doc:')) { clearTimeout(docT); docT = setTimeout(keepDoc, 400); }
   if (k.startsWith('mail:')) { const a = $('[data-gmail]'); if (a) { const j = M.job(a.dataset.gmail); a.href = M.gmail(j, ev.target.value); $('.p-long').hidden = !M.tooLong(j, null, ev.target.value); } }           // Gmail gets the words as they are now
 });
-document.addEventListener('submit', ev => { const f = ev.target; if (f.dataset.form !== 'rename') return; ev.preventDefault(); const n = f.dataset.a, name = $('input', f).value.trim(); open.delete('name:' + n); delete drafts['name:' + n]; if (name && name !== M.nameHeld(M.bill(n)) && !(M.bill(n).named && name === M.bill(n).name)) return stay(() => A.rename(n, name), `[data-key="${CSS.escape('name:' + n)}"]`); again(`[data-key="${CSS.escape('name:' + n)}"]`); });
 document.addEventListener('keydown', ev => {
   // In a note or a message Enter saves, and Shift with Enter starts a line, as in the talking points. While a name is half typed after @, Enter puts in the first one offered.
   const own = ev.target.tagName === 'TEXTAREA' && /^(talk|say|edit|pt):/.test(ev.target.dataset.draft || '');

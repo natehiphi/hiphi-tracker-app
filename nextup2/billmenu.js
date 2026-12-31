@@ -65,7 +65,8 @@ async function also(n, id, on) {
 place('billmenu-issue', (b, n) => { const on = b.issues, rest = K.issueList().filter(x => !on.some(i => i.id === x.id));
   return { title: on.length > 1 ? 'Its issues' : 'Its issue', html: `${on.length ? `<ul class="billpage-rows">${on.map(i => `<li class="billmenu-row"><button type="button" class="billpage-link1" ${does('page', 'issue', i.slug || M.slug(i.name))}>${esc(i.name)}</button><button type="button" class="p-quiet" ${does('billmenu-off', n, i.id)}>Take it off</button></li>`).join('')}</ul>` : '<p>It is on no issue yet.</p>'}
     ${rest.length ? U.form(`issue:${n}`, { ask: [{ key: 'to', label: on.length ? 'Another issue' : 'Which issue?', kind: 'one', must: true, options: rest.map(x => [x.id, x.name]) }, ...(on.length ? [{ key: 'how', label: `And “${on[0].name}”?`, kind: 'one', value: 'move', options: [['move', 'Take it off that one'], ['also', 'Keep it on both']] }] : [])],
-      send: on.length ? 'Save' : 'Put it there', save: v => v.how === 'also' ? also(n, v.to, true) : A.moveIssue(n, v.to), then: shut }) : ''}` }; });
+      send: on.length ? 'Save' : 'Put it there', save: v => v.how === 'also' ? also(n, v.to, true) : A.moveIssue(n, v.to), then: shut }) : ''}
+    <button type="button" class="p-quiet" ${does('leaf', 'issue-new', n)}>New issue</button>` }; });
 
 // ---------- coalitions ----------
 /** put a bill into a coalition, or take it out. data.js changes the page's copy before it asks, so that is put back when it is refused */

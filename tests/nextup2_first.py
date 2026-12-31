@@ -42,7 +42,8 @@ def ceilings(p):
             if kind: t.go(t.run("k => window.__nextup.M.nextUp().find(j => j.kind === k).id", kind))
             c = t.run(COUNT); a, b = (c['words'], c['buttons']) if w > 999 else (c['seen'], c['press']); print('   ', tag, c); shot(t, f"first-{who}{week or ''}{kind or ''}-{w}")
             ok(a <= words, f'{tag}: at most {words} words', a); ok(b <= press, f'{tag}: at most {press} things to press', b); t.end(tag)
-    for w, h, words, press in ((1440, 900, 28, 10), (390, 844, 28, 9)):
+    # 30 on the laptop: Get started stands beside the answer now (home-38), six words in view; the plan's own count for such a day is 82 (SHAPE.md).
+    for w, h, words, press in ((1440, 900, 30, 10), (390, 844, 28, 9)):
         t = Page(p, w, h, setup=quiet, on=datetime.datetime(2026, 12, 30, 19, 0)); c = t.pg.evaluate(COUNT); print('    December', w, c); s = t.text('#v-next-up .stage')
         ok(c['words'] <= words and c['buttons'] <= press, f'first screen: a December day, {w}: at most {words} words and {press} things to press', c); ok('Nothing due' in s and 'The session opens Wed 20 Jan' in s, 'December: it says when the session opens', s); t.done(f'December, {w}'); t.b.close()
 

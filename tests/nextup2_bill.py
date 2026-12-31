@@ -94,6 +94,14 @@ def the_lines(p):
     t.pg.locator('#leaf [data-do=stance]', has_text='Leaning yes').click(); t.till("[...document.querySelectorAll('#leaf [data-do=stance]')].some(e => /Leaning yes/.test(e.innerText) && (e.getAttribute('aria-pressed') === 'true' || e.getAttribute('aria-checked') === 'true'))", 'where they stand, kept'); t.pg.keyboard.press('Escape'); t.till("!/Nobody has asked them yet/.test(document.querySelector('.ln-in').innerText)", 'and the line counts it'); t.done('the lines')
 
 @test
+def one_name_for_one_thing(p):
+    """a chair who was asked for a hearing is not "not asked yet"; filing opens the same steps as on Next Up; and an issue can be made for a bill"""
+    t = Practice(p, '#bill/HB756'); s = t.text('#v-bill'); ok('how they vote is not known yet' in s and 'nobody has asked them' not in s, 'the line: asked for a hearing, their votes are not known', s[-600:])
+    t.go('HB 756', 'decides'); s = t.text('.ln-in'); ok('Asked for a hearing' in s and 'How they vote is not known yet' in s and 'Not asked yet' in s, 'the chairs: asked, by whom and when; the others not', s[:600])
+    t.go('SB 3025'); b = t.pg.locator('#v-bill .bp-move .btn', has_text='File at the Capitol'); ok(b.count() == 1, 'File at the Capitol stands on the bill', t.text('#v-bill .bp-move')); b.click(); t.till("/Mark it filed here/.test(document.querySelector('#leaf').innerText)", 'the steps of filing'); s = t.text('#leaf'); ok('Get the PDF' in s and 'Confirmation link' in s, 'the PDF, our answers and the confirmation link', s[:300]); t.pg.keyboard.press('Escape')
+    t.js("() => window.__nextup.APP.leaf('billmenu-issue', 'HB 1523')"); t.till("[...document.querySelectorAll('#leaf button')].some(e => e.innerText === 'New issue')", 'its issue, or a new one'); t.pg.locator('#leaf button', has_text='New issue').click(); t.till("/It goes on the new issue/.test(document.querySelector('#leaf').innerText)", 'a new issue for this bill'); t.done('one name')
+
+@test
 def kept(p):
     """what the page did before and still does: position, lead, follow, short name, talking points, tracking, a stop that is passed, a stopped bill, the summary beside a list"""
     t = Practice(p, '#bill/HB1523'); name = t.text('#v-bill h1')

@@ -73,7 +73,8 @@ export const supporters = q => {
 // ---------- things to do ----------
 const has = (kind, id) => !!APP[kind][id];      // a panel or a press that another page brings: offered only where it is there
 /** what can be done from here with nothing typed */
-export const DO = () => [has('places', 'talk') && { type: 'act', id: 'talk', title: 'Write down a talk', press: ['leaf', 'talk', ''] }, has('places', 'update') && { type: 'act', id: 'update', title: 'Write an update', press: ['leaf', 'update', ''] }, M.can.away && { type: 'act', id: 'away', title: 'Say that I am away', press: ['leaf', 'away', M.me()] }].filter(Boolean);
+export const DO = () => [has('places', 'talk') && { type: 'act', id: 'talk', title: 'Write down a talk', press: ['leaf', 'talk', ''] }, has('places', 'update') && { type: 'act', id: 'update', title: 'Write an update', press: ['leaf', 'update', ''] }, M.can.away && { type: 'act', id: 'away', title: 'Say that I am away', press: ['leaf', 'away', M.me()] },
+  { type: 'act', id: 'cal', title: 'Put in my calendar', sub: 'This week’s hearings', press: ['leaf', 'cal', 'week'] }, { type: 'act', id: 'issue', title: 'New issue', press: ['leaf', 'issue-new', ''] }].filter(Boolean);
 /** ...and with the bill, the legislator or the thing to do that was typed. Each opens something or is one press with an Undo; nothing is sent from here */
 function things(s, out) {
   const l = [], act = (id, title, press, sub = '') => l.push({ type: 'act', id, title, sub, press }), b = M.bills().find(x => plain(x.number) === s.replace(/^(?:un)?mute /, '')), sure = s.length > 3;
@@ -82,7 +83,7 @@ function things(s, out) {
   const legs = out.filter(x => x.type === 'legislator'); if (legs.length && legs.length < 3) { const g = M.legislator(legs[0].id), name = g.name.replace(/^(\S+) .*?(\S+)$/, '$1 $2');
     if (has('places', 'talk')) act('talk', `Write down a talk with ${name}`, ['leaf', 'talk', `leg:${g.id}`]);
     const ask = M.state().jobs.find(j => !j.done && j.kind === 'ask' && M.has(j) && M.chairsOf(j.b).map(String).includes(String(g.id))); if (ask) act('ask', `Ask ${name} for a hearing`, ['job', ask.id], M.nameOf(ask.bill)); }
-  if (sure) DO().filter(x => E.fits(plain(`${x.title} ${{ talk: 'note call called met meeting spoke log conversation', update: 'report partners email newsletter summary', away: 'vacation leave sick out holiday off until back' }[x.id]}`), E.split(s))).forEach(x => { if (!l.some(y => y.id === x.id)) l.push(x); });
+  if (sure) DO().filter(x => E.fits(plain(`${x.title} ${{ talk: 'note call called met meeting spoke log conversation', update: 'report partners email newsletter summary', away: 'vacation leave sick out holiday off until back', cal: 'calendar outlook google phone hearings export', issue: 'create add start topic' }[x.id]}`), E.split(s))).forEach(x => { if (!l.some(y => y.id === x.id)) l.push(x); });
   return l;
 }
 
@@ -163,6 +164,7 @@ export function search(q, opt = {}) {
   const ways = words.filter(w => !/^(how|do|i|can|does|you|we|it|a|an|the|my|our|something)$/.test(w)), how = /^how\b/.test(s) || !out.length, topics = !ways.length || !how && ways.length < 2 ? [] : (APP.hows || []).filter(([, t, w]) => ways.every(x => starts(plain(`${t} ${w}`), x.replace(/(ing|s)$/, '')))).map(([k, t]) => ({ type: 'how', id: 'how:' + k, title: t, sub: 'How to' }));
   if (how) out.unshift(...topics); else out.splice(1, 0, ...topics.slice(0, 2));
   (APP.words || []).forEach(w => { if (hit(w[0]) || (words.length === 1 && plain(w[0]).startsWith(s))) out.push({ type: 'word', id: w[0], title: w[0], sub: w[1], more: w[2] }); });
-  if (!opt.part) out.push(...things(s, out));
+  // What one can do comes last (search.js), unless its whole name was typed.
+  if (!opt.part) things(s, out).forEach(x => plain(x.title) === s ? out.unshift(x) : out.push(x));
   return [...asks, ...out];
 }

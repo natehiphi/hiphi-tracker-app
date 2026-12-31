@@ -15,13 +15,17 @@ const over = b => b.stage === 'stopped' || b.stage === 'law' || b.position === '
 export const has = n => { const b = M.bill(n); return !!b && !over(b); };
 const waitsFor = b => b.stage === 'governor' ? 'The Governor decides' : b.stage === 'final' ? 'The House and the Senate agree on one version' : b.stage === 'floor' ? `Every member of the ${b.chamber} votes` : 'No committee has it yet';
 
+/** what a chair was asked about a hearing, and answered. The votes are another question: a chair who promised a hearing was never "not asked yet" */
+const HEARS = { asked: 'Asked for', will_schedule: 'Promised', said_no: 'Said no to' }, heard = (b, id) => { const x = b.ask?.each?.[String(id)]; return x && HEARS[x.word] ? { ...x, say: `${HEARS[x.word]} ${b.heard ? 'a vote' : 'a hearing'}` } : null; };
+const nobody = (b, d) => d.members.some(m => heard(b, m.id)) ? 'how they vote is not known yet' : 'nobody has asked them yet';
+
 /** the line in a few words */
-export function say(n) { const b = M.bill(n), d = M.deciders(n); if (!d) return waitsFor(b); const c = P.count(n); return c.none ? `${d.of} members, nobody has asked them yet` : `${c.big} ${c.say}, ${c.rest}`.replace(', both committees together', ''); }
+export function say(n) { const b = M.bill(n), d = M.deciders(n); if (!d) return waitsFor(b); const c = P.count(n); return c.none ? `${d.of} members, ${nobody(b, d)}` : `${c.big} ${c.say}, ${c.rest}`.replace(', both committees together', ''); }
 
 // ---------- the members ----------
 const stood = x => `${esc(x.who === M.me() ? 'You' : x.who || 'Somebody')}, ${nb(esc(M.dayOf(x.at) >= -1 ? M.day(x.at) : M.date(x.at).replace(/^\w+ /, '')))}`;
-const member = (n, m, both) => { const l = M.legislator(m.id), x = m.stance, note = rowOf(n, m.id);
-  return `<li><button type="button" class="billpage-go decides-one ${m.side}" ${does('leaf', 'member', `${m.id}|${n}`)}><b>${esc(l.name)}${m.role ? `<small>${m.role}</small>` : ''}</b><span>${x ? `<em>${esc(M.STANCE[x.v])}</em> ${stood(x)}` : both ? '' : 'Not asked yet'}${note?.contact_id ? `${x ? '. ' : ', '}${esc(who(M.nameOfId(note.contact_id)))} ${note.contact_id === M.meId() ? 'know' : 'knows'} them` : ''}</span>${line('next', 24)}</button></li>`; };
+const member = (n, m, both) => { const l = M.legislator(m.id), x = m.stance, note = rowOf(n, m.id), h = x || both ? null : heard(M.bill(n), m.id);
+  return `<li><button type="button" class="billpage-go decides-one ${m.side}" ${does('leaf', 'member', `${m.id}|${n}`)}><b>${esc(l.name)}${m.role ? `<small>${m.role}</small>` : ''}</b><span>${x ? `<em>${esc(M.STANCE[x.v])}</em> ${stood(x)}` : both ? '' : h ? `<em>${h.say}</em> ${stood({ who: h.by, at: h.at })}` : 'Not asked yet'}${note?.contact_id ? `${x ? '. ' : ', '}${esc(who(M.nameOfId(note.contact_id)))} ${note.contact_id === M.meId() ? 'know' : 'knows'} them` : ''}</span>${line('next', 24)}</button></li>`; };
 const rowOf = (n, leg) => { const b = M.bill(n); return (S.stances || []).find(x => x.bill_id === b.raw.id && String(x.legislator_id) === String(leg)) || null; };
 export function draw(n) {
   const b = M.bill(n), d = M.deciders(n), kept = new Set(M.notesOn(n).map(t => t.id)), notes = T.talks(t => kept.has(t.id)), talks = `<section class="decides-talks"><h3>Talks with legislators</h3>${T.block(`bill:${n}`, notes, { bill: n })}</section>`;
@@ -29,7 +33,7 @@ export function draw(n) {
   const c = P.count(n), f = M.callFirst(n), l = f && M.legislator(f.id), w = M.moveOf(n), ask = w.job && M.asking(w.job), asking = ask && w.tone === 'yours', word = ask ? '' : K.promised(n); let call = '';
   // While a hearing is still yours to ask for, the call to make is in the field at the top: one first step, not two.
   if (l && !asking) { const of = cm(f.code).name, v = f.stance ? f.stance.v : 0;
-    call = `<div class="decides-call"><p><b>Call ${esc(l.name)} first.</b> ${f.role === 'Chair' ? `Chairs ${esc(of)}` : f.role ? `Vice chair, ${esc(of)}` : `Sits on ${esc(of)}`}, ${v ? low(M.STANCE[v]) : 'not asked yet'}.</p><div class="billpage-also">${l.phone ? APP.phone.matches ? `<a class="btn small second" href="tel:${esc(l.phone.replace(/[^\d+]/g, ''))}">Call ${esc(l.phone)}</a>` : `<span class="decides-phone">${K.copy(l.phone, `the phone number ${l.phone}`, true)}</span>` : ''}${K.talkBtn(f.id, n)}</div></div>`; }
+    call = `<div class="decides-call"><p><b>Call ${esc(l.name)} first.</b> ${f.role === 'Chair' ? `Chairs ${esc(of)}` : f.role ? `Vice chair, ${esc(of)}` : `Sits on ${esc(of)}`}, ${v ? low(M.STANCE[v]) : low(heard(b, f.id)?.say || 'Not asked yet')}.</p><div class="billpage-also">${l.phone ? APP.phone.matches ? `<a class="btn small second" href="tel:${esc(l.phone.replace(/[^\d+]/g, ''))}">Call ${esc(l.phone)}</a>` : `<span class="decides-phone">${K.copy(l.phone, `the phone number ${l.phone}`, true)}</span>` : ''}${K.talkBtn(f.id, n)}</div></div>`; }
   // Somebody who sits on both stands once: where they are chair or vice chair, else in the first. Those nobody has asked fold away once they are many, so the known ones are what you read.
   const home = new Map(), seen = new Set(); d.groups.forEach(g => g.members.forEach(m => { const x = home.get(m.id); if (!x || m.role && !x.role) home.set(m.id, { code: g.code, role: m.role }); }));
   const groups = d.groups.map(g => {
@@ -37,7 +41,7 @@ export function draw(n) {
     const key = `more:${n}|${g.code}`, quiet = own.filter(m => !m.role && !m.stance && !rowOf(n, m.id)?.contact_id), fold = quiet.length > 3, all = K.open.has(key), rows = fold && !all ? own.filter(m => !quiet.includes(m)) : own;
     const won = d.groups.length > 1 && b.position && !c.none ? ` <span>${g.members.filter(m => m.side === 'with').length} of ${g.members.length} with us</span>` : '', also = g.members.filter(m => home.get(m.id).code !== g.code && M.legislator(m.id));
     return `<h3><button type="button" class="billpage-link1" ${does('page', 'committee', g.code)}>${esc(cm(g.code).full)}</button>${won}</h3><ul class="billpage-rows">${rows.map(m => member(n, m)).join('')}</ul>${fold ? `<button type="button" class="billpage-more" aria-expanded="${all}" ${does('billpage-more', key)}>${all ? 'Show fewer' : `${quiet.length} more, not asked yet`}${line('down', 24)}</button>` : ''}${also.length ? `<p class="u-note">${M.list(also.map(m => nb(esc(M.legislator(m.id).name))))} ${also.length === 1 ? 'sits' : 'sit'} here too.</p>` : ''}`; }).join('');
-  return `<div class="billpage-part"><p class="billpage-lead">${c.none ? `${esc(c.rest)}. Nobody has asked them yet.` : `<b>${esc(c.big)} ${esc(c.say)}</b>, ${esc(c.rest)}.`}${b.position < 0 && !c.none ? ' We oppose it, so a no is with us.' : ''}</p>${word}${call}${groups}${talks}</div>`;
+  return `<div class="billpage-part"><p class="billpage-lead">${c.none ? `${esc(c.rest)}. ${esc(nobody(b, d).replace(/^./, x => x.toUpperCase()))}.` : `<b>${esc(c.big)} ${esc(c.say)}</b>, ${esc(c.rest)}.`}${b.position < 0 && !c.none ? ' We oppose it, so a no is with us.' : ''}</p>${word}${call}${groups}${talks}</div>`;
 }
 
 // ---------- one member on this bill ----------

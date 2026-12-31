@@ -179,7 +179,8 @@ const newDay = () => { const l = days(); if (l.some(([y]) => y === form.until)) 
 const redraw = id => { APP.redraw(); requestAnimationFrame(() => id && document.getElementById(id)?.focus({ preventScroll: true })); };
 document.addEventListener('change', ev => { const k = ev.target?.dataset?.away; if (!k || !form) return; form[k] = ev.target.value; redraw(ev.target.id); });
 APP.verbs['away-open'] = p => { form = { p, until: days()[0][0], to: obvious(p), shown: '' }; redraw('away-until'); };
-APP.verbs['away-change'] = p => { const r = AW.awayOf(p); if (!r) return; form = { p, until: r.until, to: r.to, shown: r.id }; if (!APP.leafOpen && !APP.phone.matches) APP.leaf('me'); redraw('away-until'); };
+// On Next Up the margin has no room for the form, so it opens under your name; on a teammate's page it stands where the button was.
+APP.verbs['away-change'] = p => { const r = AW.awayOf(p); if (!r) return; form = { p, until: r.until, to: r.to, shown: r.id }; if (!APP.leafOpen && !APP.phone.matches && APP.view === 'next-up') APP.leaf('me'); redraw('away-until'); };
 APP.verbs['away-cancel'] = () => { form = null; redraw(); };
 // Somebody else was first (the real tracker): nothing was changed, and the page shows by now how it stands.
 const first = p => x => { if (!x.away) throw x; form = null; const me = p === S.me.id, by = x.away.by, who = by === S.me.id ? 'You' : by ? name(by) : 'Somebody';
@@ -222,7 +223,7 @@ function ended(p, r) {
 const card = (head, more) => `<button type="button" class="nx-awaynote nx-awayshort" ${does('leaf', 'away')}><b>${esc(head)}</b><span>${esc(more)}</span></button>`;
 export function notes(short) {
   if (!on()) return ''; const me = S.me.id, out = [], mine = AW.awayOf(me), back = AW.returned(me);
-  if (mine && short !== null) out.push(`<div class="nx-awaynote">${section(me, short)}</div>`);
+  if (mine && short !== null) out.push(`<div class="nx-awaynote">${section(me, short && !APP.phone.matches)}</div>`);
   if (back) { const l = AW.didFor(me, back, M.bills()).filter(x => x.by !== me).sort((a, b) => a.at - b.at), how = ended(me, back); out.push(short ? card('While you were away', how.short || (l.length ? `${l.length} ${l.length > 1 ? 'things were' : 'thing was'} done for you` : 'What is open is yours again')) : `<div class="nx-awaynote"><h2>While you were away</h2>${how.map(t => `<p>${esc(t)}</p>`).join('')}${l.length ? `<ul>${l.map(x => `<li>${esc(name(x.by))} ${esc((DID[x.kind] || (b => `worked on ${b}`))(x.bill, x))}</li>`).join('')}</ul>` : ''}<p>What ${l.some(x => /^(give|lead)$/.test(x.kind)) ? 'else ' : ''}is still open is yours again${(n => n.length ? `: ${esc(n.join(', '))}` : '')([...new Set(M.state().jobs.filter(j => !j.done && !j.soon && j.d && j.ids.includes(me)).map(j => j.bill))])}.</p><button type="button" class="btn small second" ${does('away-seen', me)}>OK</button></div>`); }
   // Everybody who is away is in one notice with one OK (two notices did not fit beside a laptop's count), counted as the number above counts: asks to one chair are one.
   const theirsNow = p => M.nextUp().filter(j => [j, ...(j.more || [])].some(x => x.for && x.fors.includes(p) && !x.already.includes(me)));

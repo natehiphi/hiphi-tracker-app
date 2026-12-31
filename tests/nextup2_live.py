@@ -79,6 +79,11 @@ PAIR = ('HB1732', 'HB2444')      # two bills before the same chair on the March 
 T = {}
 def test(f): T[f.__name__] = f; return f
 
+def soft(g, *do):
+    """an item of "Not now, or not me" under the open job, where these stand since R-451: its menu opened, the item in sight (the first of these that is there)"""
+    g.wait_for_selector('#v-next-up .open [data-do=u-menu]'); m = g.locator('#v-next-up .open [data-do=u-menu]').first; m.scroll_into_view_if_needed(); m.click(); g.wait_for_selector('#u-menu [data-do]')
+    return g.locator(next(q for q in (f'#u-menu [data-do={d}]' for d in do) if g.locator(q).count())).first
+
 @test
 def off_season(p):
     t = Page(p, setup=quiet); s = t.text(); t.shot('off-season'); print('   ', s[:300]); ok(len(s) > 20 and 'undefined' not in s and 'NaN' not in s and ('20 Jan' in s or NOW.year > 2026), 'off season: the page says something whole', s)
@@ -136,7 +141,7 @@ def late_second_press(p):
         for w, h in (LAPTOP, PHONE):
             for ms, beside in [(g, 0) for g in gaps] + [(1000, 24)]:
                 tag = f'late press: {kind} at {w}, {ms} ms' + (', 24 px beside it' if beside else ''); t = Page(p, w, h, setup=two(kind)); tap = tapper(t.pg, w)
-                if kind == 'give': t.press('#v-next-up .open [data-do=nx-give]', 700)
+                if kind == 'give': soft(t.pg, 'nx-give').click(); t.pg.wait_for_timeout(700)
                 if kind == 'back': t.press('#v-next-up .open [data-do=nx-change]', 600); t.pg.keyboard.type('Say what it costs.')
                 x, y = middle(t.pg.locator('#v-next-up .open [data-do=%s]' % {'approve': 'main', 'check': 'main', 'missed': 'notfiled', 'give': 'give', 'back': 'nx-send'}.get(kind, 'finish')).first); tap(x, y); t.pg.wait_for_timeout(ms); tap(x + beside, y); t.pg.wait_for_timeout(1300)
                 n = t.pg.evaluate("window.__nextup.M.logOf().length"); ok(acts(t) == once[kind] and n == 1, f'{tag}: only the first is done', [acts(t), n, t.said()]); t.done(tag)
@@ -159,7 +164,9 @@ def late_second_press(p):
         t = Page(p, w, h, setup=two('file')); tap = tapper(t.pg, w); xy = middle(t.pg.locator('#v-next-up .open [data-do=finish]').first)
         for _ in range(8): tap(*xy); t.pg.wait_for_timeout(1000)
         ok(acts(t) == ['file'], f'late press at {w}: eight presses, one a second, file one', acts(t)); t.done(f'late press burst {w}')
-    t = Page(p, setup=two('file')); xy = middle(t.pg.locator('#v-next-up .open [data-do=notnow]').first); t.pg.mouse.click(*xy); t.pg.wait_for_timeout(1000); t.pg.mouse.click(*xy); t.pg.wait_for_timeout(900); ok('Press again' not in t.said() and t.pg.evaluate("window.__nextup.M.logOf().filter(e => e.notNow).length") == 2, 'late press: Not now can be pressed through a list', t.said()); t.done('late press: Not now')
+    t = Page(p, setup=two('file'))
+    for _ in range(2): soft(t.pg, 'notnow').click(); t.pg.wait_for_timeout(1000)
+    ok('Press again' not in t.said() and t.pg.evaluate("window.__nextup.M.logOf().filter(e => e.notNow).length") == 2, 'late press: Not now can be pressed through a list', t.said()); t.done('late press: Not now')
     # what lies under the hand depends on which job comes next: the practice copy's week has every kind
     def practice(w, h, who='KR'):
         c = p.chromium.launch(); g = c.new_context(viewport={'width': w, 'height': h}, has_touch=w < 1000, is_mobile=w < 1000).new_page(); g.set_default_timeout(5000); g.goto(BASE + f'/nextup2.html?demo=1&as={who}', wait_until='load'); g.wait_for_function("document.documentElement.dataset.ready === '1'"); g.wait_for_timeout(600)
@@ -171,11 +178,10 @@ def late_second_press(p):
             xy = middle(g.locator(f'#v-next-up .open [data-do={sel}]').nth(i)); tap(*xy); g.wait_for_timeout(1000); tap(*xy); g.wait_for_timeout(700); ok(len(log()) == 1, f'late press: {kind}, button {i + 1}, at {w}: nothing is done to the next job', log()); c.close()
         for ms in (1000, 3000):
             c, g, tap, log, go = practice(w, h); go('file'); g.locator('#v-next-up .open [data-do=finish]').first.click(); g.wait_for_timeout(1000); xy = middle(g.locator('#v-next-up [data-do=undo]:visible, #undo [data-do=undo]:visible').first); tap(*xy); g.wait_for_timeout(ms); tap(*xy); g.wait_for_timeout(700); ok(log() == [], f'late press: Undo at {w}, then the same spot after {ms} ms, does not file it again', log()); c.close()
-    # on a phone Not now can come to lie there: the line says that it would put the bill off, not that it goes on with it
+    # on a phone the menu of the next job can come to lie there (Not now itself, until R-451): opening it decides nothing
     c, g, tap, log, go = practice(*PHONE); g.evaluate("window.__nextup.APP.go('next-up', 'dd2')"); g.wait_for_timeout(1200)      # just opened, the page takes no press yet, here and on the team's page alike
     xy = middle(g.locator('#v-next-up .open [data-do=finish]').first); tap(*xy); g.wait_for_timeout(900); ok(len(log()) == 1, 'late press: Not now under the finger, the first press counts', log()); xy = [xy[0], xy[1] + 30]      # beside the first press, as a finger lands: the next piece says one line more in its last hour (R-440), so Not now lies that much lower
-    g.wait_for_function("([x, y]) => document.elementFromPoint(x, y)?.closest('[data-do]')?.dataset.do === 'notnow'", arg=xy); g.wait_for_timeout(400); on = g.evaluate("([x, y]) => { const e = document.elementFromPoint(x, y)?.closest('[data-do]'); return e ? [e.dataset.do, window.__nextup.M.job(e.dataset.a)?.bill] : []; }", xy); tap(*xy); g.wait_for_timeout(600); s = g.inner_text('#undo')
-    ok(on[:1] == ['notnow'] and f'Press again to put off {on[1]}' in s and len(log()) == 1, 'late press: Not now under the finger, and the line says what it would do', [on, s, log()]); c.close()
+    tap(*xy); g.wait_for_timeout(600); ok(len(log()) == 1, 'late press: beside the first press, a second one decides nothing about the next job', log()); c.close()
     # the switch, turned off (nextup2/can.js, once): the page is as it was, nothing is held, and no such line
     off = lambda pg: pg.route('**/nextup2/can.js*', lambda r: (lambda a: r.fulfill(response=a, body=a.text().replace('once: true', 'once: false')))(r.fetch()))
     t = Page(p, before=off, setup=two('file')); xy = middle(t.pg.locator('#v-next-up .open [data-do=finish]').first); t.pg.mouse.click(*xy); t.pg.wait_for_timeout(1000); t.pg.mouse.click(*xy); t.pg.wait_for_timeout(1200); ok(acts(t) == ['file', 'file'] and 'Press again' not in t.said(), 'late press: with the switch off the page is as it was', [acts(t), t.said()]); t.done('late press: off')
@@ -191,15 +197,15 @@ def choice_pressed_twice(p):
     for w, h in ((390, 844), (1440, 900)):
         for bill, do in (('SB 3025', 'nx-give'), ('HB 1523', 'nx-give'), ('HB 1965', 'nx-give'), ('HB 1839', 'nx-give'), ('HB 1839', 'nt-open'), ('HB 1523', 'nx-change')):
             for ms in (300, 700, 1000, 1500):
-                c, g, tap, log, go, says = practice(w, h); go(bill); xy = middle(g.locator(f'#v-next-up .open [data-do={do}]').first); tap(*xy); g.wait_for_timeout(ms); on = g.evaluate(under, xy); who = g.evaluate("([x, y]) => document.elementFromPoint(x, y)?.closest('[data-do]')?.dataset.b || ''", xy); tap(*xy); g.wait_for_timeout(700); ok(log() == [], f'choice twice: {do} on {bill} at {w}, {ms} ms, nothing is decided', [on, log()])
+                c, g, tap, log, go, says = practice(w, h); go(bill); xy = middle(g.locator(f'#v-next-up .open [data-do={do}]').first if do == 'nx-change' else soft(g, do)); tap(*xy); g.wait_for_timeout(ms); on = g.evaluate(under, xy); who = g.evaluate("([x, y]) => document.elementFromPoint(x, y)?.closest('[data-do]')?.dataset.b || ''", xy); tap(*xy); g.wait_for_timeout(700); ok(log() == [], f'choice twice: {do} on {bill} at {w}, {ms} ms, nothing is decided', [on, log()])
                 if on in ('give', 'nt-save') and ms > 700: ok(AGAIN in says(), f'choice twice: {do} on {bill} at {w}, {ms} ms, it says what to do', says()); g.wait_for_timeout(900); xy = g.evaluate("""s => { const l = [...document.querySelectorAll('#v-next-up .open [data-do=' + s[0] + ']')], b = l.find(x => x.dataset.b === s[1]) || l[0], r = b.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; }""", [on, who]); ok(g.evaluate(under, xy) == on, f'choice twice: {do} on {bill} at {w}, {ms} ms, the message does not lie over it', g.evaluate(under, xy)); tap(*xy); g.wait_for_timeout(900); ok(len(log()) == 1, f'choice twice: {do} on {bill} at {w}, {ms} ms, pressed again it is meant', log())
                 c.close()
-            c, g, tap, log, go, says = practice(w, h); go(bill); xy = middle(g.locator(f'#v-next-up .open [data-do={do}]').first); tap(*xy); g.wait_for_timeout(2500); on = g.evaluate(under, xy); tap(*xy); g.wait_for_timeout(900)
+            c, g, tap, log, go, says = practice(w, h); go(bill); xy = middle(g.locator(f'#v-next-up .open [data-do={do}]').first if do == 'nx-change' else soft(g, do)); tap(*xy); g.wait_for_timeout(2500); on = g.evaluate(under, xy); tap(*xy); g.wait_for_timeout(900)
             if on in ('give', 'nt-save'): ok(len(log()) == 1 and AGAIN not in says(), f'choice twice: {do} on {bill} at {w}, after two and a half seconds the first press counts', [on, log(), says()])
             c.close()
-        c, g, tap, log, go, says = practice(w, h); go('HB 1839'); g.locator('#v-next-up .open [data-do=nt-open]').first.click(); g.wait_for_timeout(400); xy = middle(g.locator('#v-next-up .open [data-do=nt-cancel]').first); tap(*xy); g.wait_for_timeout(1000); tap(*xy); g.wait_for_timeout(700); ok(log() == [], f'choice twice: the choice closed at {w}, and the same spot does nothing', log()); c.close()
+        c, g, tap, log, go, says = practice(w, h); go('HB 1839'); soft(g, 'nt-open').click(); g.wait_for_timeout(400); xy = middle(g.locator('#v-next-up .open [data-do=nt-cancel]').first); tap(*xy); g.wait_for_timeout(1000); tap(*xy); g.wait_for_timeout(700); ok(log() == [], f'choice twice: the choice closed at {w}, and the same spot does nothing', log()); c.close()
         # a name beside the spot is a choice, at once
-        c, g, tap, log, go, says = practice(w, h); go('SB 3025'); g.locator('#v-next-up .open [data-do=nx-give]').first.click(); g.wait_for_timeout(500); tap(*middle(g.locator('#v-next-up .open [data-do=give]').nth(5))); g.wait_for_timeout(900); ok(len(log()) == 1, f'choice twice: another name works at once at {w}', log()); c.close()
+        c, g, tap, log, go, says = practice(w, h); go('SB 3025'); soft(g, 'nx-give').click(); g.wait_for_timeout(500); tap(*middle(g.locator('#v-next-up .open [data-do=give]').nth(5))); g.wait_for_timeout(900); ok(len(log()) == 1, f'choice twice: another name works at once at {w}', log()); c.close()
         # the same testimony, one button after another on one spot: "Do it yourself" and then "Mark as filed", "Take it back" and then Send, handed over and then "Lead this bill"
         for show, bill, first, sel in (("APP.open('bill', n)", 'HB 2121', None, '#v-bill [data-do=takeover]'), ("APP.open('bill', n)", 'HB 1591', None, '#v-bill [data-do=recall]'), ("APP.open('bill', n)", 'HB 2121', '#v-bill [data-do=unfold][data-a^="hand:"]', '#v-bill [data-do=handto]')):
             for ms in (1200, 2500):
@@ -249,7 +255,7 @@ def newest_first(p):
     def letters(status, n, **k):
         def f(rec): quiet(rec); signs(rec); l = [fresh(rec, i) for i in range(n)]; [lead(rec, b, rec.me['id'] if status == 'approved' else by(rec, 'KV')['id']) for b in l]; return [draft(rec, b, hearing(rec, b, days=6 + i, committee=['HLT', 'FIN', 'EDN'][i]), status, submitted_by=rec.me['id'] if status == 'approved' else by(rec, 'KV')['id'], submitted_at=after(hours=-2), **({'approved_by': by(rec, 'KR')['id']} if status == 'approved' else {})) for i, b in enumerate(l)]
         return f
-    t = Page(p, setup=letters('approved', 2)); a, b = t.x; t.press('#v-next-up .open [data-do=notnow]', 1500); t.press('#v-next-up .open [data-do=finish]', 1700); t.pg.keyboard.press('Control+z'); day(t); c = ids(t); ok(c == [('file', b['id']), ('unfile', b['id'])], 'newest: after Not now and a filing, the filing', [c, a['id']]); t.done('newest')
+    t = Page(p, setup=letters('approved', 2)); a, b = t.x; soft(t.pg, 'notnow', 'nx-pause').click(); t.pg.wait_for_timeout(1500); t.press('#v-next-up .open [data-do=finish]', 1700); t.pg.keyboard.press('Control+z'); day(t); c = ids(t); ok(c == [('file', b['id']), ('unfile', b['id'])], 'newest: after Not now and a filing, the filing', [c, a['id']]); t.done('newest')
     t = Page(p, setup=letters('review', 3)); a, b, _ = t.x; t.press('#v-next-up .open [data-do=main]', 1700); t.press('#v-next-up [data-do=nx-next]', 1300); t.press('#v-next-up .open [data-do=main]', 1700); t.pg.keyboard.press('Control+z'); day(t); c = ids(t); ok(c == [('approve', a['id']), ('approve', b['id']), ('unapprove', b['id'])], 'newest: of two approvals, the second', c); t.done('newest approval')
     t = Page(p, setup=letters('approved', 2)); a, b = t.x; t.press('#v-next-up .open [data-do=finish]', 1700); t.pg.evaluate("window.__nextup.APP.go('next-up', window.__nextup.M.nextUp()[0].id)"); day(t, 4000); t.press('#v-next-up .open [data-do=finish]', 1700); t.pg.keyboard.down('Control'); t.pg.keyboard.down('z'); day(t); t.pg.keyboard.down('z'); t.pg.keyboard.down('z'); day(t); t.pg.keyboard.up('z'); t.pg.keyboard.up('Control'); c = ids(t); ok([x[0] for x in c] == ['file', 'file', 'unfile'] and c[2][1] == c[1][1], 'newest: held down, one thing', c); t.done('newest held')
 
@@ -1192,7 +1198,7 @@ def phone_in_sight(p):
     def setup(rec):      # Kris leads the bills without a coalition since R-441: a March list of several jobs for the one signed in
         for n in ('HB1562', 'SB3025', 'HB1523', 'HB1965'): lead(rec, next(b for b in rec.data['bills'] if b['bill_number'] == n), rec.me['id'])
     t = Page(p, 390, 844, setup=setup, march=True); l = t.pg.locator('#v-next-up .nx-side [data-do=nx-open]:visible'); l.last.scroll_into_view_if_needed(); l.last.click(); t.pg.clock.run_for(1500); t.pg.wait_for_timeout(300); s = t.pg.evaluate(IN_SIGHT); ok(s['h1'], 'phone: the job that was opened stands under the header', s)
-    b = t.pg.locator('#v-next-up .open [data-do=notnow]'); b.scroll_into_view_if_needed(); b.click(); t.pg.clock.run_for(1500); t.pg.wait_for_timeout(300); s = t.pg.evaluate(IN_SIGHT); ok(s['h1'] and s['undo'], 'phone: after Not now the next job and Undo are both in sight', s); t.shot('phone-not-now'); t.done('phone in sight')
+    soft(t.pg, 'notnow', 'nx-pause').click(); t.pg.clock.run_for(1500); t.pg.wait_for_timeout(300); s = t.pg.evaluate(IN_SIGHT); ok(s['h1'] and s['undo'], 'phone: after Not now the next job and Undo are both in sight', s); t.shot('phone-not-now'); t.done('phone in sight')
 
 @test
 def after_the_join(p):

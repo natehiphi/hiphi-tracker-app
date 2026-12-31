@@ -95,8 +95,9 @@ const THAT = { need: ['needs a hearing', 'need a hearing'], have: ['has a hearin
 function title(q, n) {
   const one = v => v && !v.includes(',') ? v : '', topic = one(q.issue) ? M.issueOf(q.issue) : one(q.subject) ? M.subjects().find(c => c.key === q.subject)?.name : '', what = topic && topic.length <= 34 ? `${low(topic)} ` : '';
   const by = q.by && q.by.split(',').map(id => M.gates().find(g => g.id === id)?.t).filter(Boolean).sort((a, b) => b - a)[0], hearing = by ? `${n === 1 ? 'needs' : 'need'} a hearing by ${M.date(by)}` : THAT[q.hearing]?.[n === 1 ? 0 : 1];
-  const that = [q.risk && (n === 1 ? 'is at risk' : 'are at risk'), hearing].filter(Boolean).join(' and ');
-  return `${q.who === 'me' ? 'Your' : q.who === 'coalitions' ? 'Your coalitions’' : 'Everyone’s'} ${n ? `${n} ` : ''}${what}${n === 1 ? 'bill' : 'bills'}${that ? ` that ${that}` : ''}`;
+  const led = q.who === 'all' || !q.who ? one(q.lead) : '', lead = led && M.people().find(p => (M.personOf(p)?.initials || p) === led);
+  const that = [q.risk && (n === 1 ? 'is at risk' : 'are at risk'), led === 'nobody' && (n === 1 ? 'has no lead' : 'have no lead'), lead === M.me() && 'you lead', hearing].filter(Boolean).join(' and ');
+  return `${q.who === 'me' ? 'Your' : q.who === 'coalitions' ? 'Your coalitions’' : lead && lead !== M.me() ? `${lead}’s` : 'Everyone’s'} ${n ? `${n} ` : ''}${what}${n === 1 ? 'bill' : 'bills'}${that ? ` that ${that}` : ''}`;
 }
 const low = s => /^[A-Z][a-z]/.test(s) && !/^(Hawai|Medic|Native)/.test(s) ? s[0].toLowerCase() + s.slice(1) : s;
 const numKey = b => { const m = /^(\D+)(\d+)/.exec(b.num); return [m[1], +m[2]]; }, soon = b => [nextOf(b).t, numKey(b)];

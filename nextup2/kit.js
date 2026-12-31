@@ -120,7 +120,8 @@ function main(j, size, leg) {
   }
   if (j.nodoc) return making(j) ? `<p class="btn second k-making" role="status">Being made. A few minutes${line('sheets')}</p>` : `<button type="button" class="btn main" ${does('main', j.id)}>${esc(k.main)}${line('pen', size || 32)}</button>`;
   if (!M.DEMO && k.out === 'letter') return web(j.doc) ? link(web(j.doc), esc(k.main), does('opened', j.id), size, ', opens its Google Doc') : '<p class="k-none">Its Google Doc is being made. It takes a few minutes.</p>';
-  if (!M.DEMO && k.out === 'capitol') return link(CAPITOL, esc(k.main), does('opened', j.id), size, ', opens the Capitol’s site');
+  // The PDF, our answers and the confirmation link stand in one panel, the same one from every page. It opens the Capitol's site.
+  if (k.out === 'capitol') return `<button type="button" class="btn main" ${does('leaf', 'filing', j.id)}>${esc(k.main)}${line('next', size || 28)}</button>`;
   return `<button type="button" class="btn main" ${does('main', j.id)}>${esc(k.main)}${k.out ? out(size || 32) : tick(size || 32)}</button>`;
 }
 // Written for a side we have left: the letter itself comes first, and what sends it on steps down.

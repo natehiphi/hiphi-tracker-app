@@ -155,7 +155,7 @@ function acts(j) {
   if (M.asking(j) && M.mailed(j.id)) return KIT.sent(j);
   const second = j.kind === 'check' ? `<button type="button" class="btn second" ${does('notfiled', j.id)}>${esc(k.second)}</button>` : j.nodoc || (M.asking(j) && !M.chairsTo(j.b).length) || (k.out === 'letter' && !M.DEMO && !j.doc) ? '' : k.out ? `<button type="button" class="btn second" ${does('finish', j.id)}>${j.kind === 'fix' ? `Send it back<span class="sr">: ${esc(k.second)}</span>` : esc(k.second)}${line('tick')}</button>` : `<button type="button" class="btn second" ${does('nx-change', j.id)}>${esc(k.second)}</button>`;
   // Filing is a step of its own: the PDF, the Capitol's page, its questions with our answers (filing.js).
-  const filing = k.out === 'capitol' && !j.nodoc ? `<button type="button" class="btn main" ${does('leaf', 'filing', j.id)}>${esc(k.main)}${line('next', 28)}</button>` : '';
+  const filing = k.out === 'capitol' && !j.nodoc ? KIT.main(j, 28) : '';
   // The letter argues for a side we have left: it is opened first, and the step that sends it on is a quiet one.
   if (M.turned(j)) { const files = k.out === 'capitol', quiet = files ? `<button type="button" ${does('finish', j.id)}>${esc(k.second)}</button>` : `<button type="button" ${does('main', j.id)}>${esc(k.main)}</button>`;
     return `<div class="acts">${KIT.reread(j)}${files ? filing.replace('btn main', 'btn second') : second}</div>${AWAY.nobodySay(j)}<div class="soft">${quiet}${skip}${elseWise(j)}</div>${shared}`; }

@@ -26,7 +26,9 @@ class A(P):
 def row(rec, who, to=None, until=3, since=-24, said=None, **k):
     s = after(hours=since); r = {'id': str(uuid.uuid4()), 'advocate_id': by(rec, who)['id'] if len(who) < 4 else who, 'since': s, 'until': HST(until), 'takes': by(rec, to)['id'] if to and len(to) < 4 else to, 'set_by': (by(rec, said)['id'] if said and len(said) < 4 else said) or (by(rec, who)['id'] if len(who) < 4 else who), 'set_at': s, 'ended_at': None, 'taken_back_at': None, **k}
     rec.data.setdefault('team_away', []).append(r); return r
-GO, BACK, CHANGE = '#leaf .nx-awaybox button.btn.main', '#leaf .nx-awaybox [data-do=away-back]', '#leaf .nx-awaybox [data-do=away-change]'
+# My own page is a panel; a teammate's is a page since R-451. The form stands on whichever is open.
+AT = ':is(#leaf:not([hidden]), #v-teammate:not([hidden]))'
+GO, BACK, CHANGE = f'{AT} .nx-awaybox button.btn.main', f'{AT} .nx-awaybox [data-do=away-back]', f'{AT} .nx-awaybox [data-do=away-change]'
 
 def mine(rec, **k): quiet(rec); plain(rec); b = fresh(rec); lead(rec, b, rec.me['id']); return b, draft(rec, b, hearing(rec, b, days=2), **k)
 def kevins(rec, **k): quiet(rec); plain(rec); b = fresh(rec); lead(rec, b, by(rec, 'KV')['id']); return b, draft(rec, b, hearing(rec, b, days=2), **k)
@@ -34,7 +36,7 @@ def kevins(rec, **k): quiet(rec); plain(rec); b = fresh(rec); lead(rec, b, by(re
 @test
 def off_for_the_team(p):
     def setup(rec): x = kevins(rec); row(rec, 'KV', rec.me['id']); return x
-    t = A(p, setup, at=''); t.me_leaf(); ok('away' not in t.text('#leaf').lower(), 'off: not a word of it under my name', t.text('#leaf')[:300]); t.mate('Kevin'); ok('is out' not in t.text('#leaf') and 'away' not in t.text('#leaf').lower(), 'off: nor on a teammate’s page', t.text('#leaf')[:300])
+    t = A(p, setup, at=''); t.me_leaf(); ok('away' not in t.text('#leaf').lower(), 'off: not a word of it under my name', t.text('#leaf')[:300]); t.mate('Kevin'); ok('is out' not in t.text('#v-teammate') and 'away' not in t.text('#v-teammate').lower() and 'Kevin' in t.text('#v-teammate'), 'off: nor on a teammate’s page', t.text('#v-teammate')[:300])
     ok(not [r for r in t.rec.reads if 'team_away' in r['path']], 'off: the table is not asked for'); ok(key(t.x[0]) + ' write' in t.of('KV') and not t.of(t.rec.me['id']), 'off: Kevin’s work stays Kevin’s, whatever the table says', t.of('KV')); t.look(); ok(not [r for r in t.rec.reads if 'team_away' in r['path']], 'off: nor once a minute'); t.done('off')
 
 @test
@@ -57,19 +59,19 @@ def undone(p):
 def changed(p):
     """“Change” is a new row that carries the start of the first, to the last digit; whoever chose the name stays named; Undo brings the one before back"""
     def setup(rec): x = kevins(rec); row(rec, 'KV', 'JM', until=2, said='LR', since=-30); r = rec.data['team_away'][0]; r['since'] = r['since'].replace('.000Z', '.123456+00:00'); return x
-    t = A(p, setup); b, d = t.x; me, first = t.rec.me['id'], dict(t.rows()[0]); ok(key(b) + ' write' in t.of('JM'), 'Kevin’s work is with James', t.of('JM')); t.mate('Kevin'); ok('Set by Lauren' in t.text('#leaf .nx-awaybox'), 'it says who said so', t.text('#leaf .nx-awaybox'))
-    t.press(CHANGE, 500); day = t.fill(None, 5); t.press(GO, 1300); w = t.sent('POST'); ok(len(w) == 1 and set(w[0]) == KEYS | {'since'} and w[0]['since'] == first['since'] and w[0]['until'] == day and w[0]['set_by'] == me, 'only the day: a new row with the same start', w); ok(t.rows()[0] == first and 'Set by Lauren' in t.text('#leaf .nx-awaybox'), 'the first row stands untouched, and Lauren still chose James', t.text('#leaf .nx-awaybox'))
-    t.press(CHANGE, 500); t.pg.select_option('#away-to', me); t.pg.wait_for_timeout(300); t.press(GO, 1300); ok('Set by you' in t.text('#leaf .nx-awaybox') and key(b) + ' write' in t.of(me), 'another name: chosen by me, and the work is mine', [t.text('#leaf .nx-awaybox'), t.of(me)])
+    t = A(p, setup); b, d = t.x; me, first = t.rec.me['id'], dict(t.rows()[0]); ok(key(b) + ' write' in t.of('JM'), 'Kevin’s work is with James', t.of('JM')); t.mate('Kevin'); ok('Set by Lauren' in t.text(f'{AT} .nx-awaybox'), 'it says who said so', t.text(f'{AT} .nx-awaybox'))
+    t.press(CHANGE, 500); day = t.fill(None, 5); t.press(GO, 1300); w = t.sent('POST'); ok(len(w) == 1 and set(w[0]) == KEYS | {'since'} and w[0]['since'] == first['since'] and w[0]['until'] == day and w[0]['set_by'] == me, 'only the day: a new row with the same start', w); ok(t.rows()[0] == first and 'Set by Lauren' in t.text(f'{AT} .nx-awaybox'), 'the first row stands untouched, and Lauren still chose James', t.text(f'{AT} .nx-awaybox'))
+    t.press(CHANGE, 500); t.pg.select_option('#away-to', me); t.pg.wait_for_timeout(300); t.press(GO, 1300); ok('Set by you' in t.text(f'{AT} .nx-awaybox') and key(b) + ' write' in t.of(me), 'another name: chosen by me, and the work is mine', [t.text(f'{AT} .nx-awaybox'), t.of(me)])
     t.press(CHANGE, 500); t.press(GO, 1300); ok(len(t.sent('POST')) == 2, 'nothing changed in the form: nothing is written', len(t.sent('POST')))
-    t.reload(); t.mate('Kevin'); ok(key(b) + ' write' in t.of(me) and 'Set by you' in t.text('#leaf .nx-awaybox'), 'all of it after a reload', t.text('#leaf .nx-awaybox'))
+    t.reload(); t.mate('Kevin'); ok(key(b) + ' write' in t.of(me) and 'Set by you' in t.text(f'{AT} .nx-awaybox'), 'all of it after a reload', t.text(f'{AT} .nx-awaybox'))
     t.press(CHANGE, 500); t.pg.select_option('#away-to', by(t.rec, 'LR')['id']); t.pg.wait_for_timeout(300); t.press(GO, 1300); ok(key(b) + ' write' in t.of('LR'), 'to Lauren', t.of('LR')); t.undo(); ok(key(b) + ' write' in t.of(me) and not t.of('LR') and len([r for r in t.rows() if r['taken_back_at']]) == 1, 'Undo of a change: the one before holds again', [t.of(me), t.said()]); t.done('changed')
 
 @test
 def somebody_first(p):
-    t = A(p, kevins); b, d = t.x; me = t.rec.me['id']; t.mate('Kevin'); t.press('#leaf [data-do=away-open]', 500); t.fill('JM'); row(t.rec, 'KV', 'LR', since=0, until=3); t.press(GO, 1300)
+    t = A(p, kevins); b, d = t.x; me = t.rec.me['id']; t.mate('Kevin'); t.press(f'{AT} [data-do=away-open]', 500); t.fill('JM'); row(t.rec, 'KV', 'LR', since=0, until=3); t.press(GO, 1300)
     ok(not t.sent('POST') and 'Kevin said that they are away until' in t.said() and 'Nothing was changed' in t.said() and key(b) + ' write' in t.of('LR'), 'Kevin said it meanwhile: nothing is written over, and the page shows what Kevin said', [t.said(), t.of('LR')]); print('   ', t.said())
     t.rows()[0]['ended_at'] = after(seconds=1); t.press(BACK, 1300); ok(not t.sent('PATCH') and 'Kevin is back already. Nothing was changed.' in t.said() and key(b) + ' write' in t.of('KV'), 'back already: said, and nothing written', [t.said(), t.sent('PATCH')]); print('   ', t.said())
-    t.press('#leaf [data-do=away-open]', 500); t.fill('JM'); t.press(GO, 1300); ok(len(t.sent('POST')) == 1 and key(b) + ' write' in t.of('JM'), 'said again: a new time away', t.said()); ok('since' not in t.sent('POST')[0], 'with a start of its own', t.sent('POST'))
+    t.press(f'{AT} [data-do=away-open]', 500); t.fill('JM'); t.press(GO, 1300); ok(len(t.sent('POST')) == 1 and key(b) + ' write' in t.of('JM'), 'said again: a new time away', t.said()); ok('since' not in t.sent('POST')[0], 'with a start of its own', t.sent('POST'))
     row(t.rec, 'KV', 'PH', since=0, until=4, said='LR', set_at=after(minutes=1)); t.undo(); ok(not [r for r in t.rows() if r['taken_back_at']] and 'Lauren said that Kevin is away until' in t.said() and key(b) + ' write' in t.of('PH'), 'Undo leaves what Lauren said since', [t.said(), t.of('PH')]); print('   ', t.said()); t.done('first')
 
 @test
