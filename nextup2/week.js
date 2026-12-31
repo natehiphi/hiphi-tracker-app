@@ -87,16 +87,17 @@ LIST.define('week', {
   cols: [
     { key: 'when', name: 'Hearing', phone: 1, cell: r => `<b>${up(M.time(r.at))}</b>, ${esc(M.stopName(r.h.by))}`, sort: r => r.at },
     { key: 'room', name: 'Room', width: 74, cell: r => esc(r.h.room || 'Not set'), sort: r => r.h.room || '' },
-    { key: 'bills', name: 'Our bills', width: 288, cell: r => esc(names(r)), sort: names },
-    { key: 'letter', name: 'Testimony', width: 262, phone: 2, cell: r => esc(wordsOf(r)), sort: wordsOf },
+    { key: 'bills', name: 'Our bills', width: 270, cell: r => esc(names(r)), sort: names },
+    { key: 'letter', name: 'Testimony', width: 296, phone: 2, cell: r => esc(wordsOf(r)), sort: wordsOf },
     { key: 'who', name: 'Who goes', width: 176, phone: 2, cell: r => esc(goes(r)), sort: r => nobody(r) ? '' : goes(r) },
   ],
   groups: () => ds().map((d, i) => ({ key: String(i), name: `${d.today ? 'Today, ' : ''}${d.name} ${d.n} ${d.month}`, test: r => r.day === i })),
-  chips: [{ say: 'Nobody is going', q: { needs: 'nobody' } }, { say: 'Testimony to do', q: { needs: 'letter' } }], filters, open: r => ['to', hash(r.id)], none: x => { const e = nothing(x); return [e.say, ...(e.go[0] || [])]; },
+  filters, open: r => ['to', hash(r.id)], none: x => { const e = nothing(x); return [e.say, ...(e.go[0] || [])]; },
   foot: () => { const n = watched().length; return n ? `<button type="button" class="li-rest wk-watch" aria-expanded="${monitorOn()}" ${does('weekmonitor')}>${monitorOn() ? `Hide the ${count(n, 'hearing', 'hearings')} on bills we only monitor` : `Show ${count(n, 'hearing', 'hearings')} on bills we only monitor`}<i class="fi-chev"></i></button>` : ''; },
   sheet: [['Date', r => M.date(r.at)], ['Time', r => up(M.time(r.at))], ['Committee', r => r.h.by.map(c => M.committee(c).full).join(' and ')], ['Room', r => r.h.room || ''], ['Bills', r => billsOf(r).map(n => `${n} ${M.bill(n).name}`).join('; ')], ['Testimony', r => billsOf(r).map(n => { const l = letter(n, r.h); return l?.say ? `${n}: ${l.say}` : ''; }).filter(Boolean).join('; ')], ['Who goes', goes]],
 });
 const asList = () => !APP.phone.matches && (q().as === 'list' || !!q().sort);
+const CHIPS = [{ say: 'Nobody is going', q: { needs: 'nobody' } }, { say: 'Testimony to do', q: { needs: 'letter' } }]; Object.defineProperty(LIST.def('week'), 'chips', { get: () => at() < 0 ? [] : CHIPS });      // in a week that has gone nobody can go any more
 Object.defineProperty(LIST.def('week'), 'more', { get: () => [!APP.phone.matches && (asList() ? { say: 'As a calendar', press: ['weekas', ''] } : { say: 'As a list', press: ['weekas', 'list'] }), { say: 'Put in my calendar', press: ['leaf', 'cal', 'week'] }, { say: 'Session dates', press: ['leaf', 'help', 'dates'] }].filter(Boolean) });
 
 // ---------- your own dates, from My Plan (R-443) ----------
@@ -136,6 +137,8 @@ const caresFor = who => n => { const b = M.bill(n); return who === 'me' ? M.isLe
 const dues = LIST.per(() => ({ v: (() => { const x = q(), w = at(), from = monday(w), who = x.who === 'me' && !x.coalition ? 'me' : 'all', cares = caresFor(who), me = M.me(), on = e => Object.assign(e, { day: Math.min(4, M.dayOf(e.at) - from) }), gone = w > 0 ? { list: [], state: '' } : happened(cares, from, w < 0 ? from + 7 : Math.min(0, from + 5)); reading = gone.state;
   const own = w < 0 ? M.bills().filter(b => who === 'all' || M.isLead(b) || b.past.some(p => p.filer === me)).flatMap(b => b.past.filter(p => M.dayOf(p.t) >= from && M.dayOf(p.t) < from + 7 && (who === 'all' || p.filer === me || M.isLead(b))).map(p => ({ type: 'filed', at: p.t, bill: b.number, who: p.h && p.t > time.toT(p.h.scheduled_at) ? p[2] : p.filer }))) : M.week(who === 'me' ? 'mine' : 'all', w).filter(e => e.type === 'job' || e.type === 'capitol');
   return own.map(on).concat(gone.list.map(on)).filter(e => fits(e.bill, x)).sort((a, b) => a.at - b.at); })() }));
+/** how many things are due this week, for Ahead: the number on "What is due" */
+export const dueThisWeek = who => M.week(who === 'me' ? 'mine' : 'all', 0).filter(e => e.type === 'job' || e.type === 'capitol').length;
 const promises = LIST.per(() => { const x = q(), w = at(); return w < 0 ? [] : M.week(x.who === 'me' && !x.coalition ? 'mine' : 'all', w).filter(e => e.type === 'event' && e.kind === 'promised' && fits(e.bill, x)); });
 // Hearings still to be asked for are many, and alike: a day's fold into one line, everyone's always, yours when a day holds more than three. So do four or more of one kind that happened on a day.
 const toAsk = e => !(e.follow || []).length && (e.type === 'job' ? !e.job.done && M.asking(e.job) : e.type === 'capitol' && !e.asked && M.asking(e.job));
@@ -180,7 +183,7 @@ function days() {
 }
 const dueSay = w => w < 0 ? 'What else happened' : dues().v.some(e => e.type === 'event') ? 'What is due, and what happened' : 'What is due';
 const bar = () => { const w = at(), on = !!q().due, extra = [2, 1].find(i => mineOn(monday(w) + 4 + i).length) || 0;
-  return `<button type="button" class="wk-due" aria-pressed="${on}" ${does('weekdue')}>${w < 0 ? 'What else happened' : 'What is due'} <em>${dues().v.length}</em>${on ? '<i class="li-x" aria-hidden="true">×</i>' : ''}</button><div class="wk-step" role="group" aria-label="Which week">${w ? `<button type="button" class="wk-now" ${does('weekto', 0)}>This week</button>` : ''}<button type="button" class="wk-arrow" ${does('weekto', '-')} aria-label="The week before"${w <= firstWeek().v ? ' hidden' : ''}>${K.line('back', 28)}</button><b class="wk-span">${span(w, extra)}</b><button type="button" class="wk-arrow" ${does('weekto', '+')} aria-label="The week after"${w >= lastWeek().v ? ' hidden' : ''}>${K.line('next', 28)}</button></div>`; };
+  return `${asList() ? '' : `<button type="button" class="wk-due" aria-pressed="${on}" ${does('weekdue')}>${w < 0 ? 'What else happened' : 'What is due'} <em>${dues().v.length}</em>${on ? '<i class="li-x" aria-hidden="true">×</i>' : ''}</button>`}<div class="wk-step" role="group" aria-label="Which week">${w ? `<button type="button" class="wk-now" ${does('weekto', 0)}>This week</button>` : ''}<button type="button" class="wk-arrow" ${does('weekto', '-')} aria-label="The week before"${w <= firstWeek().v ? ' hidden' : ''}>${K.line('back', 28)}</button><b class="wk-span">${span(w, extra)}</b><button type="button" class="wk-arrow" ${does('weekto', '+')} aria-label="The week after"${w >= lastWeek().v ? ' hidden' : ''}>${K.line('next', 28)}</button></div>`; };
 
 // ---------- the page ----------
 function draw(el) {
