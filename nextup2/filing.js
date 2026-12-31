@@ -11,7 +11,7 @@ const { esc, does, line, out } = K;
 const FORM = { strongly_support: 'Support', support: 'Support', support_amend: 'Support', strongly_oppose: 'Oppose', oppose: 'Oppose', neutral: 'Comments' }, ORG = 'Hawaiʻi Public Health Institute', SIGNED = 'HIPHI';
 /** the coalitions a bill's testimony may be signed for; "General HIPHI" is ourselves, not a coalition */
 export const coalitions = raw => (S.billCampaigns?.[raw.id] || []).map(id => (S.campaigns || []).find(c => c.id === id)).filter(c => c && c.slug !== 'general-hiphi' && c.name !== 'General HIPHI').map(c => ({ name: c.name, sign: String(c.public_name || c.name || '').trim() })).filter(c => c.sign);
-const answer = (q, a, copy, note) => `<div class="fl-row"><dt>${esc(q)}</dt><dd><b>${esc(a)}</b>${note ? `<span>${esc(note)}</span>` : ''}</dd>${copy ? `<button type="button" class="btn second small" ${does('copy', copy)}>Copy<span class="sr">: ${esc(copy)}</span></button>` : ''}</div>`;
+const answer = (q, a, copy, note) => `<div class="fl-row"><dt>${esc(q)}</dt><dd><b>${esc(a)}</b>${note ? `<span>${esc(note)}</span>` : ''}</dd>${copy ? `<button type="button" class="btn second small" ${does('copy', copy)}><i>Copy</i><span class="sr">: ${esc(copy)}</span></button>` : ''}</div>`;
 /** the Capitol's questions with our answers: also for the testimony page */
 export function answers(j) {
   const raw = j.b.raw, h = j.h || null, pos = FORM[raw.position], l = coalitions(raw), way = formChoice(h);

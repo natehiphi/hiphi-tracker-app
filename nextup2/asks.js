@@ -34,7 +34,7 @@ APP.verbs['ask-later'] = id => { const l = linesOf(id), b = l[0].b, t = M.toT(ne
 APP.verbs['ask-mute'] = n => { const b = M.bill(n); APP.change(async () => { await DB.mute(b.raw.id, true); return { on: `mute:${b.raw.id}`, bill: n, say: `${n}: no more asks and alerts for you, until it has a hearing`, back: () => DB.mute(b.raw.id, false) }; }, { stay: true }); };
 
 // ---------- no answer, and after a no (issues-34) ----------
-const codeOf = (b, id) => b.at.find(c => String(M.committee(c)?.chairId) === String(id)) || b.at[0], who = l => M.list(l.map(x => { const r = (S.legislators || []).find(y => String(y.id) === String(x.id)), last = String(r?.sort_name || '').split(',')[0]; return last ? `${x.name.split(' ')[0]} ${last}` : x.name; })), key = (b, what) => `nu:${what}:${b.raw.id}:${b.raw.current_committee || b.at[0]}`;
+const codeOf = (b, id) => b.at.find(c => String(M.committee(c)?.chairId) === String(id)) || b.at[0], who = l => M.list(l.map(x => { const r = (S.legislators || []).find(y => String(y.id) === String(x.id)), last = String(r?.sort_name || '').split(',')[0]; return last ? `${x.name.split(' ')[0]} ${last}` : x.name; })), key = (b, what) => `nu:${what}:${b.raw.id}:${b.code || b.at[0]}`;
 const twinAhead = b => (b.twins || []).map(x => x.bill && M.bill(typeof x.bill === 'string' ? x.bill : x.bill.number)).find(t => t && t.stage !== 'stopped' && M.hearingsOf(t.number).length);
 const quiet = (id, n, extra = '') => `<div class="soft"><button type="button" class="nx-else" ${does('sugg', id, 'later')}>Ask me in two weeks</button>${extra}</div>`;
 const worked = from => { let n = 0; for (let d = M.dayOf(from) + 1; d <= 0; d++) { const t = time.T(d, 12); if (time.weekday(t) % 6 && !time.holidayOf(time.ymd(t))) n++; } return n; };

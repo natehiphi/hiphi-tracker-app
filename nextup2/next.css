@@ -389,3 +389,5 @@
 @media (max-width:999px){.fl-steps>li{padding-left:0}.fl-steps>li::before{position:static;float:left;margin-right:12px}.fl-steps h2{line-height:32px}.fl-row{grid-template-columns:minmax(0,1fr) auto}.fl-row dt{grid-column:1/-1}}
 @media (max-width:999px) and (min-height:761px){#v-next-up.nx2 .open .time .pic{height:var(--pic);width:auto;flex:none}#v-next-up.nx2 .open .time .pic svg{height:100%;width:auto}#v-next-up.nx2 .dawn svg{bottom:-4vw}}
 #v-next-up.nx2 .nx-x .reach span{overflow-wrap:anywhere;min-width:0;white-space:normal}#v-next-up.nx2 .nx-x .sheet{align-self:start;height:auto;max-height:100%;overflow:auto}
+.fl-row .btn i{display:inline-flex;align-items:center;gap:4px;font-style:normal}.fl-row .btn.did{padding-inline:8px}
+#v-next-up.nx2 .nx-x .reach{padding-bottom:var(--s4)}

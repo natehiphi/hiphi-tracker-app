@@ -50,7 +50,9 @@ export function queue() {
 let run = null;
 const runs = cur => { if (cur && signs(cur) && M.has(cur)) { if (!run || run.me !== M.me() || !run.ids.includes(cur.id)) run = { me: M.me(), ids: flat(M.nextUp()).filter(signs).sort((a, b) => M.due(a).t - M.due(b).t).map(j => j.id) }; run.on = true; } else if (run && !holds()) run.on = false; };
 const nth = id => run && run.on && run.ids.length > 1 && run.ids.includes(id) ? `${run.ids.indexOf(id) + 1} of ${run.ids.length} to approve` : '';
-const afterThis = id => { const l = run.ids.map(x => M.inLine(x)).filter(Boolean), i = l.findIndex(j => j.id === id); return l[i + 1] || l.find(j => j.id !== id) || null; };
+const afterThis = id => { const i = run.ids.indexOf(id), x = [...run.ids.slice(i + 1), ...run.ids.slice(0, Math.max(i, 0))].find(x => M.inLine(x)); return x ? M.inLine(x) : null; };      // the one after it in the run, and after the last the ones that were skipped
+// After an approval: what the Capitol closes soon, then the next one of the run, then the list.
+const onAfter = (h, l) => { const f = l[0], n = run && run.me === M.me() && run.ids.includes(h.e.job) && afterThis(h.e.job); return n && !(f && !f.x && M.closing(f)) ? n : f; };
 /** jobs that are no bill's step: a hearing that moved, a chair who did not answer, and what other pages put in (APP.extra). "with you" does not count them. */
 export const extras = () => [...moves(), ...followUps(), ...APP.extra.flatMap(f => { try { return f() || []; } catch (e) { console.warn('extra', e?.message || e); return []; } })].map(x => ({ ...x, x: true, id: `x:${x.id}` }));
 const extraOf = id => /^x:/.test(id || '') ? extras().find(x => x.id === id) || null : null;
@@ -93,7 +95,7 @@ const FIRST = 34, WHOLE = 64, count = s => (String(s).match(/[^\s\u00a0]*[\p{L}\
 function firstLines(html, id, most = FIRST, bare = false) {
   const t = document.createElement('template'); t.innerHTML = html; const w = $('.words', t.content); if (!w) return html;
   const ask = $('.comment', w), mark = $('.marked', w); if (ask) { w.prepend(ask); if (mark) ask.after(mark); $$('.to', w).forEach(e => e.remove()); }
-  if (bare) $('.band', t.content)?.remove();
+  if (bare || ask) $('.band', t.content)?.remove();      // "Kris asked for a change" is said by the request itself
   if (count(w.textContent) - count(ask?.textContent || '') <= most) return t.innerHTML;      // short enough to stand there whole: nothing to open
   let n = 0, cut = false; [...w.querySelectorAll(':scope > :not(.comment), :scope > dl > *')].filter(e => e.tagName !== 'DL').forEach(e => {
     if (cut) return e.remove(); const c = count(e.textContent), room = FIRST - n; n += c;
@@ -108,7 +110,8 @@ const hearing = j => {
   return `<div class="nx-hearing"><p><b>${at}</b><span>${under}</span></p>${none ? `<button type="button" class="btn small second" ${does('nx-going', h.id)}>I’m going<span class="sr"> to the ${M.time(h.at)} hearing, ${esc(M.roomSay(h))}</span></button>` : ''}</div>`;
 };
 // The bill has a newer version than the one this testimony was begun on (testimony-12): a fact and its day, and no word on what changed.
-const newer = j => { const d = j.d, b = j.b?.raw; if (!d || !b?.current_version || (d.version || null) === b.current_version || /^(filed|cancelled)$/.test(d.status)) return ''; const t = M.versionDay?.(j.bill); return `<p class="nx-newer">A newer version of the bill came out${t != null ? ` ${keep(M.date(t))}` : ''}</p>`; };
+const versionDay = b => { const v = new RegExp(`\\b${b.current_version.replace(/\s/g, '')}\\b`), r = (S.activity || []).filter(x => x.bill_id === b.id && v.test(String(x.action || x.body || x.title || '').replace(/([HSC]D) (\d)/g, '$1$2'))).sort((x, y) => String(x.occurred_at || x.created_at).localeCompare(String(y.occurred_at || y.created_at)))[0]; return r ? M.toT(r.occurred_at || r.created_at) : null; };      // the first line of its record that names the version; none there: no day is said
+const newer = j => { const d = j.d, b = j.b?.raw; if (!d || !b?.current_version || (d.version || null) === b.current_version || /^(filed|cancelled)$/.test(d.status)) return ''; const t = versionDay(b); return `<p class="nx-newer">A newer version of the bill came out${t != null ? ` ${keep(M.date(t))}` : ''}</p>`; };
 function paper(j) {
   const all = openAll === j.id, roomy = !phone.matches && innerHeight > 840 && j.kind !== 'write', short = (html, bare) => all ? html : firstLines(html, j.id, roomy ? WHOLE : FIRST, bare);
   if (M.asking(j)) {
@@ -252,7 +255,7 @@ function ending() {
 function stage(tall) {
   const h = holds(), x = openX(), cur = h || x ? null : open(), rest = !h && !x && !cur, end = rest ? ending() : null, l = rest ? [] : coming(cur, x), hot = phone.matches && !h ? l.find(j => !j.x && M.closing(j)) : null, after = l.filter(j => j !== hot), next = after.slice(0, phone.matches ? 1 : 2);
   const small = matchMedia('(max-width:1360px),(max-height:840px)').matches, pic = phone.matches ? innerHeight > 760 && !hot && !panel ? 104 : 74 : end ? end.pic : Math.max(small ? 84 : 104, Math.min(tall - (small ? 470 : 576), 180));
-  const html = `<div class="nx-one">${h ? resting(h, l[0]) : x ? openedX(x) : cur ? opened(cur, pic >= 100) : end.html}</div><div class="nx-side">${(end ? end.cards.slice(0, phone.matches ? 1 : 2) : next.map(card)).join('')}${allLine()}${phone.matches ? '' : yellow()}</div>`;
+  const html = `<div class="nx-one">${h ? resting(h, onAfter(h, l)) : x ? openedX(x) : cur ? opened(cur, pic >= 100) : end.html}</div><div class="nx-side">${(end ? end.cards.slice(0, phone.matches ? 1 : 2) : next.map(card)).join('')}${allLine()}${phone.matches ? '' : yellow()}</div>`;
   return { cls: rest ? 'nx-ended' : '', html, cur, x, pic, hot };
 }
 
@@ -329,7 +332,7 @@ function play(moment, id, fn) {
   const e = fn(); if (!e) { draw(V()); return e; }
   const tell = () => { if (!phone.matches && !e.more && !e.unread) APP.undoLine(e); };      // done, and Undo: one place and one form, on both sizes (FINDINGS 12)
   if (moment === 'undo') { APP.openJob = id; settle(300, -1); return e; }
-  if (moment === 'notnow') { APP.openJob = next(); settle(300); tell(); return e; }
+  if (moment === 'notnow') { APP.openJob = null; wake(); APP.openJob = next(); settle(300); tell(); return e; }
   if (!here) { APP.openJob = M.job(still) || extraOf(still) ? still : onward(); settle(300); tell(); return e; }    // done from somewhere else: the open job stays open
   if ((e.kind === 'approve' || e.kind === 'second') && M.mine(M.me()).length) { held = { e, me: M.me(), then: mates }; APP.openJob = null; settle(260); const b = $('[data-do=nx-next]', V()); if (b) b.focus({ preventScroll: true }); return e; }
   APP.openJob = onward(); tell(); const go = () => { timer = 0; if (APP.view === 'next-up') settle(340, 1); };
@@ -350,7 +353,7 @@ Object.assign(APP.verbs, {
   nudge1: async (id, who) => { const was = panel; panel = null; if (!await APP.change(() => A.nudge(id, who), { stay: true }) && was && !panel) { panel = was; APP.redraw(); } },      // refused: whom you chose is still chosen (R-440)
   'nx-read': id => { openAll = id; redo('.sheet .words'); },
   'nx-going': async id => { if (await APP.change(() => A.going(M.hearing(id), true), { stay: true })) $('.open h1', V())?.focus({ preventScroll: true }); },
-  'nx-next': () => { const h = holds(), l = h ? coming(null, null) : []; held = null; openNow((h?.then || []).find(x => M.inLine(x)) || l[0]?.id || next(), 1); },
+  'nx-next': () => { const h = holds(), l = h ? coming(null, null) : [], to = h && onAfter(h, l)?.id; held = null; openNow(to || next(), 1); },
   'nx-skip': id => { const j = afterThis(id); if (j) openNow(j.id, 1); },
   'nx-open': id => { const was = open(); held = null; if (was && was.id !== id && !/^x:/.test(id)) APP.picked(was.id, id); if (!/^x:/.test(id)) A.open(id); openNow(id); },
   'nx-pause': id => { const t = backAt(M.inLine(id)); APP.change(() => { const e = A.notNow(id), back = e.back; (own().later ||= {})[id] = t; saveMine(); return { ...e, say: `${e.bill} comes back at ${M.time(t)}`, back: async () => { delete backs()[id]; await back(); } }; }, { moment: 'notnow', job: id }); },
