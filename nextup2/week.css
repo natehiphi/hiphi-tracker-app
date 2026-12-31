@@ -1,5 +1,5 @@
-/* Week, Ahead and Testimony begin the same way: a row of choices that starts where the content starts. */
-:is(#v-week,#v-ahead,#v-bills-testimony){
+/* The page of testimony begins with a row of choices that starts where its content starts. (It stood here together with Week's and Ahead's; it belongs to letters.css.) */
+#v-bills-testimony{
 &{grid-template-rows:44px minmax(0,1fr)}
 &>.pick{grid-area:1/2;display:flex;align-items:center;gap:var(--s1);margin:0 0 0 -10px;height:44px;justify-self:start}
 .pick button{padding:0 10px;height:34px;line-height:34px;border-radius:10px}
@@ -7,139 +7,80 @@
 .pick i{width:1px;height:22px;margin:0 var(--s3);background:color-mix(in srgb,var(--ink) 22%,#fff)}.pick [hidden]{display:none}
 }
 
-/* What Week and Ahead share. */
-:is(#v-week,#v-ahead){
-/* a card: the time, the bill, what happens */
-&{--time:26px;--name:var(--t2);--say:16px;--pad:13px 12px 14px 17px;--in:5px;--lab:16px}
-.wk-card{--c:var(--white);display:grid;row-gap:var(--in);width:100%;padding:var(--pad);border-radius:0 var(--r2) var(--r2) 0;background:var(--c);transition:background-color .15s}
-.wk-card.now{--c:var(--now)}.wk-card.today{--c:var(--today)}.wk-card.later{--c:var(--later)}.wk-card.far{--c:var(--far)}.wk-card:is(.mate,.wk-hear){--edge:var(--mate);position:relative;box-shadow:inset 0 0 0 1px var(--line)}.wk-card:is(.mate,.wk-hear)::before{content:"";position:absolute;inset:0 auto 0 0;width:7px;background:var(--edge)}
-.wk-card.done{--c:var(--leaf);color:var(--on-leaf)}
-.wk-top{display:flex;align-items:center;justify-content:space-between;gap:var(--s2)}
-.wk-time{font-size:var(--time);line-height:1.2;font-weight:700;letter-spacing:-.01em;white-space:nowrap}
-.wk-by{font-weight:500}
-.wk-bill{font-size:var(--name);line-height:1.25;text-wrap:pretty}
-.wk-bill b{font-weight:600}
-.wk-bill+.wk-bill{margin-top:var(--s1)}
-.wk-what{font-size:var(--say);line-height:1.3;text-wrap:balance}
-.wk-card.wk-hear{--edge:var(--sea)}.wk-hear :is(.wk-time,.wk-cap){color:var(--sea)}
-.wk-cap{flex:none;width:26px;height:26px}
-.wk-card:hover{background:color-mix(in oklab,var(--c) 86%,#fff)}.wk-card:is(.mate,.wk-hear):hover{background:var(--field)}.wk-card:is(.mate,.wk-hear):active{background:var(--field-lift)}
-.wk-card:active{background:color-mix(in oklab,var(--c) 72%,#fff)}
-.wk-card:focus-visible{outline-color:currentColor;outline-offset:-6px;border-radius:0 var(--r2) var(--r2) 0}
-
-}
-
-/* Week. Five equal days; a card is flat where it begins and round where it ends, like every field. */
+/* Week (R-451). Its head, its filter and its plain list are the shared list's (list.css). Here stand the days: five columns of hearings, and under them, when it is asked for, what is due. */
 #v-week{
-.wk-go{grid-area:1/2;justify-self:end;display:flex;align-items:center;height:44px;margin-right:-8px}
-.wk-go [hidden]{display:none}
-.wk-span{min-width:10em;text-align:center;font-weight:650;white-space:nowrap}
-.wk-arrow[hidden]+.wk-span{min-width:0;margin-right:var(--s1)}
-.wk-arrow{width:40px;height:40px;display:grid;place-items:center;border-radius:50%;transition:background-color .15s}
-.wk-arrow:hover{background:var(--field)}
-.wk-arrow:focus-visible{outline-offset:-3px}
-.wk-back{height:34px;padding:0 10px;margin-right:var(--s3);border-radius:10px;color:var(--quiet);white-space:nowrap;transition:color .15s}
-.wk-back:hover{color:var(--ink)}
-.wk-back:focus-visible{outline-offset:0}
+.li-main{display:grid;grid-template-columns:minmax(0,1fr);align-content:start;position:relative}
+&:not(.as-list) .li-t{display:none}
+/* which week, and what is due: on the title's line, at its end */
+.li-head{grid-area:1/1}.wk-go{grid-area:1/1;align-self:start;justify-self:end;margin-top:60px;display:flex;align-items:center;gap:var(--s3)}
+.li-head h1.d{padding-right:470px}
+.wk-step{display:flex;align-items:center}
+.wk-span{min-width:8.6em;text-align:center;font-weight:650;white-space:nowrap}
+.wk-arrow{width:44px;height:44px;display:grid;place-items:center;border-radius:50%}.wk-arrow:last-child{margin-right:-10px}
+.wk-arrow:hover{background:var(--field)}.wk-arrow[hidden]{display:grid;visibility:hidden}
+.wk-now{min-height:44px;padding:0 var(--s2);font-weight:650;border-radius:var(--s1);white-space:nowrap}.wk-now:hover{text-decoration:underline;text-underline-offset:5px;text-decoration-thickness:2px}
+.wk-due{display:inline-flex;align-items:center;gap:var(--s2);height:44px;padding:0 16px 0 12px;border-radius:0 22px 22px 0;background:var(--field);font-weight:650;white-space:nowrap}
+.wk-due:hover{background:var(--field-lift)}.wk-due em,.wk-duehead em{font-style:normal;font-weight:500}.wk-due[aria-pressed=true]{background:var(--ink);color:var(--white)}.wk-due[aria-pressed=true]:hover{background:var(--ink-lift)}
 
-.wk{grid-area:2/1/3/3;min-height:0;margin:0 -32px -32px;padding:0 32px 28px;overflow:hidden auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:var(--line) transparent;scroll-padding:64px 0 56px}
-.wk-in{--gap:16px;--head:52px;position:relative;isolation:isolate;min-height:100%;display:grid;grid-template-columns:calc(var(--gutter) + var(--s2)) repeat(5,minmax(0,1fr));grid-template-rows:var(--head) minmax(168px,max-content) minmax(max-content,1fr);column-gap:var(--gap)}
+.wk{min-width:0}.wk-in{--gap:16px;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));column-gap:var(--gap);align-items:start;margin-top:var(--s3);isolation:isolate}
 .wk-day{display:contents}
-.wk-ground{grid-area:1/2/4/3;margin:0 calc(var(--gap)/-2);background:var(--warm);border-radius:var(--r3)}
-.wk-head{grid-row:1/4;grid-column:var(--d);align-self:start;position:sticky;top:0;z-index:5;height:var(--head);margin:0 calc(var(--gap)/-2);padding:0 calc(var(--gap)/2) var(--s1);display:flex;align-items:center;gap:var(--s3);--bg:var(--white);background:var(--white);white-space:nowrap}
-.wk-head.on{--bg:var(--warm)}
-.wk-head.on::before{content:"";position:absolute;inset:0;z-index:-1;background:var(--warm);border-radius:var(--r3) var(--r3) 0 0}
-/* what scrolls goes under one line, all the way across */
-:is(.wk-head,.wk-gap)::after{content:"";position:absolute;left:0;right:0;bottom:0;height:1px;background:color-mix(in srgb,var(--ink) 26%,#fff);opacity:0;pointer-events:none}
-.wk-less :is(.wk-head,.wk-gap)::after{opacity:1}
-.wk-head h2{font-size:var(--t4);line-height:32px;font-weight:600;letter-spacing:-.01em;color:var(--quiet)}
-.wk-head.on h2{font-weight:700;color:var(--ink)}
-.wk-event{font-size:var(--t1);line-height:28px;font-weight:600;color:var(--sea);border-radius:var(--s1);padding-top:3px}
-.wk-event:hover{text-decoration:underline;text-underline-offset:4px;text-decoration-thickness:2px}
-.wk-gap{grid-area:1/1/4/2;align-self:start;position:sticky;top:0;z-index:4;height:var(--head);background:var(--white);margin-left:-8px}
-.wk-band{align-self:start;position:sticky;top:calc(var(--head) + var(--lab));font-size:var(--t3);line-height:26px;font-weight:700}
-.wk-band.am{grid-area:2/1;margin-top:var(--lab)}
-/* both stay at the same height, so Afternoon brings a white field, from the line between the two down, and covers Morning as it arrives */
-.wk-band.pm{--up:16px;grid-area:3/1;margin-top:1px;padding-top:calc(var(--lab) + var(--up) - 1px);top:calc(var(--head) - var(--up) + 1px);background:var(--white)}
-.wk-rule{grid-area:3/1/4/7;height:1px;background:var(--line)}
-.wk-cell{grid-column:var(--d);display:grid;align-content:start;gap:var(--s2);position:relative}
-.wk-cell.am{grid-row:2;padding-bottom:16px}.wk-cell.pm{grid-row:3;padding:16px 0 var(--s2)}
+.wk-ground{grid-area:1/var(--d)/5/auto;align-self:stretch;margin:0 calc(var(--gap)/-2);background:var(--warm);border-radius:var(--r3);z-index:-1}
+.wk-head{grid-row:1;grid-column:var(--d);min-height:46px;display:flex;flex-wrap:wrap;align-items:baseline;gap:0 var(--s2);padding:10px 0 6px}
+.wk-head h2,.wk-end h2{margin:0;font-size:var(--t3);line-height:28px;font-weight:650}
+.wk-tag{font-size:16px;font-weight:500;color:var(--quiet)}
+.wk-cell{grid-row:2;grid-column:var(--d);display:grid;gap:var(--s3);padding-bottom:var(--s4);min-width:0}
+.wk-cell.due{grid-row:4;gap:var(--s2)}
+.wk-empty,.wk-note{color:var(--quiet)}.wk-note{padding:var(--s2) 0}
+.wk-duehead{grid-column:1/-1;grid-row:3;margin:0 0 var(--s3);padding-top:var(--s4);border-top:1px solid var(--line);font-size:var(--t3);font-weight:700}
 
-/* your own dates from My Plan: a plain field, because the colours here say whose move a job is */
-.wk-mine{--c:var(--field)}.wk-from{color:var(--quiet)}.wk-mine .wk-bill,.wk-mine .wk-what{overflow-wrap:anywhere}
-.wk-end{grid-column:2/-1;grid-row:4;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:var(--gap,16px);margin-top:var(--s4);padding-top:var(--s4);border-top:1px solid var(--line)}
-.wk-end.wk-first{margin:0 0 var(--s4) calc(var(--gutter) + var(--s2));padding:0 0 var(--s4);border-top:0;border-bottom:1px solid var(--line)}
-.wk-end h2{font-size:var(--t4);line-height:32px;font-weight:600;color:var(--quiet);margin-bottom:var(--s2)}
-.wk-end section>div{display:grid;gap:var(--s2)}
+/* a hearing: when and where; our bills in it, each with how our testimony stands; who goes. The whole of it opens its page, a bill in it opens the bill. */
+.wk-hear{position:relative;display:grid;grid-template-columns:minmax(0,1fr);gap:10px;padding:13px 12px 12px 18px;border-radius:0 var(--r2) var(--r2) 0;background:var(--white);box-shadow:inset 0 0 0 1px var(--line)}
+.wk-hear::before,.wk-date::before{content:"";position:absolute;inset:0 auto 0 0;width:6px;background:var(--sea)}
+.wk-open{display:block}
+.wk-open::after{content:"";position:absolute;inset:0;border-radius:0 var(--r2) var(--r2) 0}
+.wk-open:focus-visible{outline:none}.wk-open:focus-visible::after{outline:3px solid var(--ink);outline-offset:-3px}
+.wk-hear:has(.wk-open:hover){background:var(--field)}
+.wk-time{display:block;font-size:var(--t4);line-height:1.15;font-weight:700;letter-spacing:-.01em;color:var(--sea);white-space:nowrap}
+.wk-where,.wk-moved{display:block;margin-top:2px;font-size:16px;line-height:1.3;text-wrap:pretty}.wk-moved{font-weight:650}
+.wk-bills{display:grid;gap:10px}.wk-bill{line-height:1.3;min-width:0}
+.wk-name{position:relative;z-index:1;font-weight:650;text-wrap:pretty;overflow-wrap:break-word;border-radius:var(--s1)}a.wk-name:hover{text-decoration:underline;text-underline-offset:4px;text-decoration-thickness:2px}
+.wk-letter{display:block;font-size:16px;line-height:1.3;margin-top:1px;text-align:left}.wk-letter svg{display:inline-block;vertical-align:-3px;margin-right:4px}.wk-did{font-weight:650}
+.wk-letter.yours{position:relative;z-index:1;min-height:32px;font-weight:650;border-radius:var(--s1)}.wk-letter.yours:hover{text-decoration:underline;text-underline-offset:4px;text-decoration-thickness:2px}
+.wk-letter.yours::before{content:"";display:inline-block;width:9px;height:12px;margin-right:6px;border-radius:0 6px 6px 0;background:var(--now);vertical-align:-1px}
+.wk-who{display:flex;align-items:center;justify-content:space-between;gap:var(--s2);padding-top:8px;border-top:1px solid var(--line);font-size:16px;line-height:1.25;min-height:45px}.wk-who b{font-weight:650}
+.wk-me{position:relative;z-index:1;flex:none;min-height:36px;padding:0 14px 0 12px;border-radius:0 18px 18px 0;background:var(--shore);color:var(--sea);font-weight:650;white-space:nowrap}
+.wk-me:hover{background:color-mix(in oklab,var(--sea) 16%,var(--shore))}
+.wk-off,.wk-over{background:var(--field)}.wk-off::before,.wk-watched::before{background:var(--quiet)}.wk-off .wk-time{color:var(--quiet);text-decoration-thickness:3px}.wk-watched .wk-time{color:var(--ink)}
+/* the session's own deadline, and a day a chair has named */
+.wk-date{position:relative;display:grid;gap:2px;width:100%;padding:10px 12px 11px 18px;text-align:left;font-size:16px;line-height:1.3;color:var(--sea);background:var(--shore);border-radius:0 var(--r3) var(--r3) 0}.wk-date:hover{background:color-mix(in oklab,var(--sea) 13%,var(--shore))}.wk-date b{font-weight:650}
+/* your own dates from My Plan: a plain field, because the colours here say whose move it is */
+.wk-mine{display:grid;gap:2px;width:100%;padding:11px 12px 12px 16px;text-align:left;font-size:16px;line-height:1.3;background:var(--field);border-radius:0 var(--r3) var(--r3) 0;overflow-wrap:anywhere}.wk-mine:hover{background:var(--field-lift)}.wk-mine .wk-time{font-size:var(--t3);color:inherit}.wk-from{color:var(--quiet)}
+.wk-end{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:16px;margin-top:var(--s4);padding-top:var(--s4);border-top:1px solid var(--line)}.wk-end.wk-first{margin-bottom:var(--s4);padding:0 0 var(--s4);border:0;border-bottom:1px solid var(--line)}
+.wk-end h2{margin-bottom:var(--s2)}.wk-end section>div{display:grid;gap:var(--s2)}
 
-/* nothing here */
-.wk-none{grid-area:2/2/4/7;z-index:1;display:grid;align-content:center;justify-items:start;gap:var(--s5);padding-bottom:12vh}
-.wk-ground~.wk-none{grid-column-start:3}
-.wk-none h1{font-size:var(--t5b)}
-.wk-none>div{display:flex;gap:var(--s3)}
+/* what is due: the colour says whose it is and how soon, as on Next Up */
+.wk-due1{--c:var(--line);position:relative;display:grid;gap:1px;width:100%;min-height:44px;padding:8px 10px 9px 16px;text-align:left;font-size:16px;line-height:1.3;background:var(--white);box-shadow:inset 0 0 0 1px var(--line);border-radius:0 var(--r3) var(--r3) 0}
+.wk-due1::before{content:"";position:absolute;inset:0 auto 0 0;width:6px;background:var(--c)}.wk-due1:hover{background:var(--field)}.wk-due1 .wk-name{font-weight:500}
+.wk-due1.now{--c:var(--now)}.wk-due1.today{--c:var(--today)}.wk-due1.later{--c:var(--later)}.wk-due1.far{--c:var(--far)}.wk-due1.mate{--c:var(--mate)}.wk-due1.cap{--c:var(--sea)}.wk-due1.done{--c:var(--leaf)}.wk-due1.nobody{--c:var(--ink)}
+.wk-fold{grid-template-columns:minmax(0,1fr) 22px;align-items:center}
+
+.wk-none{padding:var(--s4) 0 var(--s5)}.wk-none p{font-size:var(--t3)}.wk-none>div{display:flex;flex-wrap:wrap;gap:var(--s3);margin-top:var(--s4)}
+.wk-watch[aria-expanded=true] .fi-chev{rotate:180deg}
 }
-@media (max-width:1360px),(max-height:840px){:is(#v-week,#v-ahead){--time:23px;--say:var(--t1);--pad:11px 10px 12px 14px;--in:4px;--lab:12px}#v-week{.wk-in{--head:46px;--gap:14px}.wk-in{--time:23px;--say:var(--t1);--pad:11px 10px 12px 14px;--in:4px;--lab:12px}
-.wk-cell.am{padding-bottom:12px}.wk-cell.pm{padding-top:12px;padding-bottom:6px}.wk-band.pm{--up:12px}.wk-cell{gap:6px}}}
-
-/* "Recess day" or "No floor session" goes onto two lines in a narrow column rather than over the next day. */
-#v-week .wk-head .wk-tag{min-width:0;white-space:normal;line-height:1.2}
-/* "I'm going" under today's and tomorrow's hearing cards: one quiet row that belongs to the card. */
-#v-week .wk-box>.wk-card{border-radius:0 var(--r2) 0 0}
-.wk-foot{position:relative;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;column-gap:var(--s2);padding:0 6px 0 14px;background:var(--white);border-radius:0 0 var(--r2) 0;box-shadow:inset -1px 0 0 var(--line),inset 0 -1px 0 var(--line)}
-.wk-foot::before{content:"";position:absolute;inset:0 auto 0 0;width:7px;background:var(--sea)}
-#v-week .wk-foot .wk-nobody{flex:1 1 72px;min-width:72px;font-size:var(--say,14px);color:var(--quiet)}      /* in a narrow column the words take two lines beside the button, not a row of their own */
-.wk-me{min-height:44px;margin-left:auto;padding:0 8px;border-radius:10px;font-size:var(--say);font-weight:650;color:var(--sea);white-space:nowrap}
-.wk-me:hover{background:var(--field)}.wk-me:focus-visible{outline-offset:-3px}
-.wk-letter{display:block;font-size:var(--say);line-height:1.3;font-weight:650;margin-top:calc(2px - var(--in));text-wrap:pretty}
-.wk-letter svg{display:inline-block;vertical-align:-3px;margin-right:4px}
-.wk-did{font-weight:600}
-.wk-letter+.wk-bill{margin-top:var(--s2)}
-/* a narrower day has no room for the second word beside its name */
-@media (min-width:1000px) and (max-width:1360px){#v-week .wk-word{display:none}}
-/* Everyone: a teammate's is a short row, so only your own cards are full size */
-#v-week .wk-card.wk-row{--time:17px;--name:15px;--say:14px;--pad:7px 8px 8px 14px;--in:1px}
-#v-week .wk-row .wk-cap{width:18px;height:18px}#v-week .wk-row .wk-bill b{font-weight:550}#v-week .wk-row .wk-top>svg:not(.wk-cap){width:18px;height:18px}
-/* a day's hearings to ask for, on one line */
-#v-week .wk-asks{min-height:44px;align-content:center}#v-week .wk-asks .wk-top{gap:var(--s1)}.wk-many{font-size:15px;line-height:1.3;font-weight:700;text-wrap:balance}
-@media (max-width:999px){.wk-many{font-size:var(--t2)}}
-.wk-off{--c:var(--field)}.wk-off.wk-off{--edge:var(--quiet);color:var(--quiet)}.wk-off .wk-time{text-decoration-thickness:3px}.wk-card.nobody{--edge:var(--ink);position:relative;box-shadow:inset 0 0 0 2px var(--ink)}
-
-.wk-more{min-height:44px;border-radius:0 var(--r2) var(--r2) 0;background:var(--field);font-weight:650;padding:8px 12px}
-.wk-more:hover{background:var(--field-lift)}
-#v-week .wk-tag{font-size:var(--t1);font-weight:600;color:var(--quiet)}
-#v-week .wk-none p{font-size:var(--t3);margin-top:calc(-1 * var(--s3))}
+.wk-cal{list-style:none;padding:0;margin:0 0 var(--s4)}.wk-cal li{padding:10px 0;border-bottom:1px solid var(--line)}.wk-cal~p{margin-top:var(--s3)}
+@media (max-width:1360px),(max-height:840px){#v-week{.wk-go{margin-top:58px}.wk-in{--gap:14px}.li-head h1.d{padding-right:440px}}}
+/* the filter beside the days: the title has the line to itself */
+@media (min-width:1000px){#v-week .li.sided :is(.wk-go){grid-area:2/1;justify-self:stretch;justify-content:space-between;margin-top:var(--s3)}#v-week .li.sided .li-head h1.d{padding-right:0}#v-week .li.sided .wk-in{--gap:10px}#v-week .li.sided .wk-who{flex-wrap:wrap}}
 
 /* Phone: one day under another, today first. */
-@media (max-width:999px){
-#v-week{grid-template-columns:minmax(0,1fr);grid-template-rows:48px 48px minmax(0,1fr);column-gap:0;padding:0}
-#v-week>.pick{grid-area:1/1;margin:0;padding:2px 8px 0;height:48px}
-#v-week .pick button{min-height:44px;height:44px;line-height:44px;padding:0 12px}
-#v-week .wk-go{grid-area:2/1;justify-self:stretch;justify-content:space-between;margin:0;padding:0 8px;height:48px;border-bottom:1px solid var(--line)}
-#v-week .wk-back{position:absolute;top:2px;right:8px;height:44px;margin:0}
-#v-week .wk-arrow{width:44px;height:44px;flex:none}
-#v-week .wk-arrow[hidden]{display:grid;visibility:hidden}
-#v-week .wk-span,#v-week .wk-arrow[hidden]+.wk-span{flex:1;min-width:0;margin:0}
-#v-week .wk{grid-area:3/1;margin:0;padding:0 16px 28px;scroll-padding:52px 0 16px}
-#v-week .wk-in{display:block;height:auto}
-#v-week :is(.wk-ground,.wk-gap,.wk-band,.wk-rule){display:none}
-#v-week .wk-day{display:block}
-#v-week .wk-head,#v-week .wk-head.on{position:sticky;top:0;height:48px;margin:0 -16px;padding:0 16px;--bg:var(--white);background:var(--white)}
-#v-week .wk-head.on{background:var(--warm)}
-#v-week .wk-head.on::before{display:none}
-#v-week .wk-head h2{font-size:var(--t3)}
-#v-week .wk-event{min-height:44px}
-#v-week .wk-cell{display:grid;gap:8px;padding:0}
-#v-week .wk-cell:not(:empty){padding-top:8px}
-#v-week .wk-day{padding-bottom:12px}
-#v-week .wk-card{min-height:44px}
-.wk-empty,.wk-note{padding:8px 0 0;font-size:var(--t2);color:var(--quiet)}
-#v-week .wk-before{margin-top:12px;padding:12px 0 0;border-top:1px solid var(--line);font-size:var(--t2);color:var(--quiet)}
-#v-week .wk-none{display:grid;align-content:start;padding:32px 0 0;gap:var(--s4)}
-#v-week .wk-none p{margin:0}
-#v-week .wk-bare .wk-day{display:none}
-#v-week .wk-end,#v-week .wk-end.wk-first{display:block;margin:0;padding:0;border:0}#v-week .wk-end section{padding-bottom:12px}#v-week .wk-end h2{font-size:var(--t3);line-height:48px;margin:0}
-#v-week .wk-none>div{display:grid;justify-self:stretch}
-#v-week .wk-none .btn{min-height:44px}
-}
-
-@media (min-width:1000px){.wk-unread{grid-column:2/-1;padding:var(--s4) 0}}
+@media (max-width:999px){#v-week{
+.li-head h1.d{padding-right:0}.wk-go{grid-area:auto;justify-self:stretch;justify-content:space-between;flex-direction:row-reverse;margin:0 0 var(--s2);gap:var(--s1)}
+.wk-step{margin-left:-12px}.wk-span{min-width:0;padding:0 2px}.wk-arrow:last-child{margin-right:0}.wk-now{order:3}.wk-arrow[hidden]{display:none}
+.wk-in{display:block;margin:0}
+.wk-day{display:block;margin:0 -16px;padding:0 16px var(--s3)}.wk-day.on{background:var(--warm)}.wk-ground{display:none}
+.wk-head{position:sticky;top:0;z-index:2;margin:0 -16px;padding:10px 16px 6px;background:var(--white)}.wk-day.on .wk-head{background:var(--warm)}
+.wk-cell{padding:0}.wk-cell.due{padding-top:var(--s3)}.wk-cell h3{font-size:var(--t2);font-weight:700}
+.wk-hear{padding:14px 14px 12px 20px}.wk-me{min-height:44px;border-radius:0 22px 22px 0;padding:0 18px 0 14px}.wk-letter.yours{min-height:44px;margin:-4px 0 -8px}.wk-bill .wk-name{display:inline-block;padding:4px 0}
+.wk-before{font-size:var(--t2);color:var(--quiet);margin-top:var(--s4);padding-top:var(--s4);border-top:1px solid var(--line)}
+.wk-end,.wk-end.wk-first{display:block}.wk-none .btn{min-height:44px}
+}}
