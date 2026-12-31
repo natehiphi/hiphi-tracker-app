@@ -293,7 +293,7 @@ def hawaii_in_a_point(p):
         return f
     V = '.view:not([hidden]) '; says = 'Families in Hawaii and on Oahu need this. See hawaii.gov, Hawaiian and Molokai\u2019s.'; want = fix(says)
     for pub, admin in (('2026-01-01T00:00:00Z', True), (None, False)):
-        t = Page(p, setup=issue(pub, admin), march=True); i = t.x; okina(t, 'issues'); t.pg.evaluate("n => { location.hash = '#issue/' + window.__nextup.M.slug(n); }", i['name']); t.pg.wait_for_timeout(700); t.press(V + '[data-do=is-new]', 400); t.pg.locator(V + 'textarea.is-ta').fill(says); t.press(V + '.is-edit [data-do=is-keep]', 1400); w = t.rec.writes_to('issues', 'PATCH')
+        t = Page(p, setup=issue(pub, admin), march=True); i = t.x; okina(t, 'issues'); t.pg.evaluate("n => { location.hash = '#issue/' + window.__nextup.M.slug(n) + '/points'; }", i['name']); t.pg.wait_for_timeout(700); t.press(V + '[data-do=is-new]', 400); t.pg.locator(V + 'textarea.is-ta').fill(says); t.press(V + '.is-edit [data-do=is-keep]', 1400); w = t.rec.writes_to('issues', 'PATCH')
         ok('point added' in t.said() and 'waits' not in t.said() and i['talking_points'] == ['One sample', want], f'okina: added, admin {admin}', [t.said(), i['talking_points']]); ok(want in t.text(V + '.is-points'), f'okina: shown as it is stored, admin {admin}', t.text(V + '.is-points')[:300])
         t.press('#undo [data-do=undo]', 1400); ok(i['talking_points'] == ['One sample'] and 'teammate' not in t.said(), f'okina: Undo takes it back, admin {admin}', [t.said(), i['talking_points']]); t.done(f'okina, admin {admin}')
     def bill(rec): b = next(b for b in rec.data['bills'] if b['bill_number'] == 'HB2121'); b['talking_points'] = ['First sample point']; return b
@@ -691,7 +691,7 @@ def rec_id(w): return str(w['query'].get('id', '')).replace('eq.', '')
 
 @test
 def talking_point(p):
-    t = Page(p, setup=quiet); slug = t.pg.evaluate("() => { const M = window.__nextup.M; return M.slug(M.issueNames()[0]); }"); t.pg.evaluate("s => { location.hash = '#issue/' + s; }", slug); t.pg.wait_for_timeout(700); t.press('.view:not([hidden]) [data-do=is-new]', 500); t.pg.locator('.view:not([hidden]) textarea.is-ta').fill('It saves families money.'); t.press('.view:not([hidden]) .is-edit [data-do=is-keep]', 1500)
+    t = Page(p, setup=quiet); slug = t.pg.evaluate("() => { const M = window.__nextup.M; return M.slug(M.issueNames()[0]); }"); t.pg.evaluate("s => { location.hash = '#issue/' + s + '/points'; }", slug); t.pg.wait_for_timeout(700); t.press('.view:not([hidden]) [data-do=is-new]', 500); t.pg.locator('.view:not([hidden]) textarea.is-ta').fill('It saves families money.'); t.press('.view:not([hidden]) .is-edit [data-do=is-keep]', 1500)
     w = [x for x in t.rec.writes if 'issue' in x['path']]; ok(len(w) == 1 and 'It saves families money.' in str(w[0]['body']), 'points: one write holds the words', str(t.rec.writes)[:400] + t.said()); print('   ', w[:1], t.said()); t.done('points')
 
 @test
@@ -814,7 +814,7 @@ def a_point_of_the_bill(p):
     def keep(r):
         if r.request.method != 'PATCH': return r.fallback()
         t.rec.data.setdefault('public_changes', []).append({'id': str(uuid.uuid4()), 'kind': 'issue', 'target_id': i['id'], 'status': 'waiting', 'fields': {'talking_points': json.loads(r.request.post_data)['talking_points']}, 'before': {'talking_points': ['One sample']}, 'proposed_by': t.rec.me['id'], 'proposed_at': after(), 'decided_by': None, 'decided_at': None, 'note': None}); return r.fulfill(status=204, headers=fake_supa.CORS)
-    t.pg.route('**/rest/v1/issues*', keep); t.pg.evaluate("n => { location.hash = '#issue/' + window.__nextup.M.slug(n); }", i['name']); t.pg.wait_for_timeout(700); t.press('.view:not([hidden]) [data-do=is-new]', 400); t.pg.locator('.view:not([hidden]) textarea.is-ta').fill('Two sample'); t.press('.view:not([hidden]) .is-edit [data-do=is-keep]', 1400)
+    t.pg.route('**/rest/v1/issues*', keep); t.pg.evaluate("n => { location.hash = '#issue/' + window.__nextup.M.slug(n) + '/points'; }", i['name']); t.pg.wait_for_timeout(700); t.press('.view:not([hidden]) [data-do=is-new]', 400); t.pg.locator('.view:not([hidden]) textarea.is-ta').fill('Two sample'); t.press('.view:not([hidden]) .is-edit [data-do=is-keep]', 1400)
     ok('waits for an admin' in t.said() and 'Undo' not in t.said(), 'point: kept back on an issue, and that is what is said', t.said()); s = t.text('.view:not([hidden]) .is-points'); ok('Two sample Waits for an admin' in s and t.pg.evaluate("n => window.__nextup.M.issue(window.__nextup.M.slug(n)).points.length", i['name']) == 1, 'point: shown as waiting, not as a point', s[:300]); t.done('point kept back')
     # somebody's point waits on an issue: an admin answers it first, because the yes puts the whole waiting list in place; anyone else's joins it, with what came onto the page since
     def held(who):
@@ -823,7 +823,7 @@ def a_point_of_the_bill(p):
             rec.data['public_changes'] = [{'id': str(uuid.uuid4()), 'kind': 'issue', 'target_id': i['id'], 'status': 'waiting', 'fields': {'talking_points': ['A sample that waits']}, 'before': {'talking_points': ['One sample']}, 'proposed_by': by(rec, 'KV')['id'], 'proposed_at': after(hours=-3), 'decided_by': None, 'decided_at': None, 'note': None}]; return i
         return f
     for who in (True, False):
-        t = Page(p, setup=held(who), march=True); i = t.x; t.pg.evaluate("n => { location.hash = '#issue/' + window.__nextup.M.slug(n); }", i['name']); t.pg.wait_for_timeout(700); t.press('.view:not([hidden]) [data-do=is-new]', 400); t.pg.locator('.view:not([hidden]) textarea.is-ta').fill('Mine'); t.press('.view:not([hidden]) .is-edit [data-do=is-keep]', 1400); w = [x['body'].get('talking_points') for x in t.rec.writes_to('issues', 'PATCH')]
+        t = Page(p, setup=held(who), march=True); i = t.x; t.pg.evaluate("n => { location.hash = '#issue/' + window.__nextup.M.slug(n) + '/points'; }", i['name']); t.pg.wait_for_timeout(700); t.press('.view:not([hidden]) [data-do=is-new]', 400); t.pg.locator('.view:not([hidden]) textarea.is-ta').fill('Mine'); t.press('.view:not([hidden]) .is-edit [data-do=is-keep]', 1400); w = [x['body'].get('talking_points') for x in t.rec.writes_to('issues', 'PATCH')]
         if who: ok(not w and 'waits for your yes' in t.text('body') and t.pg.locator('.view:not([hidden]) textarea.is-ta').input_value() == 'Mine', 'point: an admin answers the waiting one first, and keeps their words', [w, t.said()])
         else: ok(w == [['A sample that waits', 'Live since', 'Mine']], 'point: joins the waiting list, with what is new on the page and without what it took off', [w, t.said()])
         t.done('point beside a waiting one', allow=('waits for your yes',))
@@ -953,7 +953,7 @@ def undo_leaves_the_lead(p):
 def points_together(p):
     """two people at one issue's talking points: a new one joins theirs, a changed one waits until it is seen"""
     t = Page(p, setup=quiet); name, slug = t.pg.evaluate("() => { const M = window.__nextup.M, n = M.issueNames()[0]; return [n, M.slug(n)]; }"); i = next(x for x in t.rec.data['issues'] if x['name'] == name); i['talking_points'] = ['Theirs, a moment ago.']
-    t.pg.evaluate("s => { location.hash = '#issue/' + s; }", slug); t.pg.wait_for_timeout(600); t.press('.view:not([hidden]) [data-do=is-new]', 400); t.pg.locator('.view:not([hidden]) textarea.is-ta').fill('Mine.'); t.press('.view:not([hidden]) .is-edit [data-do=is-keep]', 1300); w = [x for x in t.rec.writes if 'issue' in x['path']]
+    t.pg.evaluate("s => { location.hash = '#issue/' + s + '/points'; }", slug); t.pg.wait_for_timeout(600); t.press('.view:not([hidden]) [data-do=is-new]', 400); t.pg.locator('.view:not([hidden]) textarea.is-ta').fill('Mine.'); t.press('.view:not([hidden]) .is-edit [data-do=is-keep]', 1300); w = [x for x in t.rec.writes if 'issue' in x['path']]
     ok(len(w) == 1 and w[0]['body']['talking_points'] == ['Theirs, a moment ago.', 'Mine.'], 'points: mine joins theirs', body(w) or t.said()); i['talking_points'] = ['Theirs, changed.', 'Mine.']; t.press('#undo [data-do=undo]', 1300); w = [x for x in t.rec.writes if 'issue' in x['path']]; ok(len(w) == 1 and 'since' in t.said(), 'points: Undo leaves what a teammate changed since', t.said()); t.done('points together')
 
 def wait_said(t, on, most=12):
