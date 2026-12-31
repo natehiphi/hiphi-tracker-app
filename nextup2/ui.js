@@ -85,7 +85,7 @@ APP.verbs['u-pick'] = (k, v, el) => {
 /** empty('No food bill has a hearing yet.', 'See the 15 that need one', press) */
 export const empty = (say, label, press) => `<div class="u-empty"><p>${esc(say)}</p>${label && press ? `<button type="button" class="btn second small" ${does(...press)}>${esc(label)}${line('next', 24)}</button>` : ''}</div>`;
 /** nudge(j, 'Patti'): the button, or who has reminded them and when, for everybody */
-export const nudge = (j, p, named) => { const r = j.reminded?.[p]; return r && C.nudged?.(j, p) ? `<span class="u-nudged">${K.tickOn ? K.tickOn(22) : ''}Nudged ${esc(M.dayOf(r.at) ? M.when(r.at) : M.time(r.at).replace(/ [AP]M$/, ''))} by ${esc(r.mine ? 'you' : r.by)}</span>` : `<button type="button" class="btn second small u-small" ${does('leaf', 'nudge', `${j.id}|${p}`)} aria-label="Nudge ${esc(p)}">Nudge${named ? `<span class="nudge-name">${esc(p)}</span>` : ''}</button>`; };
+export const nudge = (j, p, named) => { const r = j.reminded?.[p]; return r && C.nudged?.(j, p) ? `<span class="u-nudged">${K.tickOn ? K.tickOn(22) : ''}Nudged ${esc(M.dayOf(r.at) ? M.when(r.at) : M.time(r.at).replace(/ [AP]M$/, ''))} by ${esc(r.mine ? 'you' : r.by)}</span>` : `<button type="button" class="btn second small u-small" ${does('leaf', 'nudge', `${j.id}|${p}`)} aria-label="Nudge ${esc(p)}"><span>Nudge${named ? `<span class="nudge-name"> ${esc(p)}</span>` : ''}</span></button>`; };
 
 /** bar('3 picked', [{ say, press }], donePress): the dark bar at the foot. bar(null) takes it away; another page does so too. On a phone two of them stand there and the rest are under More */
 export function bar(say, l = [], done) {

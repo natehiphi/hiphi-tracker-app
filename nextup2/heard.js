@@ -35,7 +35,7 @@ const filed = (n, p, on) => `<p>Testimony filed by ${p.filer === M.me() ? 'you' 
 const doing = (j, x) => `<p>${x?.say ? esc(x.say) : K.does2(j)}${M.has(j) ? `. <button type="button" class="p-go hd-open" ${does('job', j.id)}>Open it</button>` : ''}</p>`;
 function testimony(h, n) {
   const b = M.bill(n), rows = h.rows.filter(r => r.bill_id === b.raw.id), ids = rows.map(r => r.id), codes = rows.map(r => r.committee), jobs = M.jobsFor(n).filter(j => !j.done && DOING.test(j.kind));
-  const own = b.past.find(x => ids.includes(x.h?.id)); if (own) return filed(n, own, '');
+  const own = b.past.find(x => ids.includes(x.h?.id)); if (own) return filed(n, own, `, ${K.nb(esc(M.when(own.t)))}`);
   const job = jobs.find(j => ids.includes(j.h?.id)); if (job) return doing(job, letter(n, h));
   if (M.noTestimony(n, h)) return '<p>No testimony from us this time</p>';
   const at = p => p.h ? time.toT(p.h.scheduled_at) : p.t;

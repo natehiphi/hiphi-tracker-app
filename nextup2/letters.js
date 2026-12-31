@@ -57,7 +57,7 @@ const GROUPS = [{ key: 'check', name: 'Did it go in?', test: r => r.st === 'chec
 const groups = q => { const l = GROUPS.filter(g => g.key !== 'missed'), y = String(year()); return [...l, { key: 'filed', name: 'Filed', test: r => r.st === 'filed' && r.year === y }, GROUPS.find(g => g.key === 'missed'), ...[...new Set(rowsNow().map(r => r.year))].filter(x => x !== y).sort().reverse().map(x => ({ key: x, name: `Filed in ${x}`, test: r => r.year === x }))]; };
 const TITLE = { 'write,fix': 'to write', 'approve,second': 'waiting for approval', approve: 'waiting for approval', second: 'waiting for a second approval', 'file,check': 'to file', missed: 'that did not go in', filed: 'filed' }, narrowed = q => Object.keys(q).some(k => !/^(who|sort|group|cols|open|also)$/.test(k));
 const title = (q, n) => {
-  const w = q.who === 'me' ? 'Your testimony' : 'Everyone’s testimony', only = narrowed(q); if (!only) { const m = LIST.rows('bills/testimony', q).filter(open).length; return m ? `${w}: ${m} to finish` : w; }
+  const w = q.who === 'me' ? 'Your testimony' : 'Everyone’s testimony', only = narrowed(q); if (!only) { const l = LIST.rows('bills/testimony', q).filter(open), m = l.length, by = l.filter(r => r.job && M.has(r.job)).length; return m ? `${w}: ${m} to finish${q.who === 'me' && by < m ? `, ${by || 'none'} of them by you` : ''}` : w; }
   return q.state && TITLE[q.state] && Object.keys(q).filter(k => !/^(who|sort|group|cols|open|also|state|person)$/.test(k)).length === 0 ? `${w} ${TITLE[q.state]}${n ? `: ${n}` : ''}` : `${w}${n ? `: ${n} found` : ''}`;
 };
 const none = q => {

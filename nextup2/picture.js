@@ -18,7 +18,7 @@ const { esc, does, line } = K, ROWS = 8, STRIP = 100, few = (n, w = 'bill') => `
 
 // ---------- a number and the list behind it ----------
 // The list is a page of Bills wherever that page can show exactly these bills. Where it has no such filter, or would show others, they stand in a panel.
-const lists = { noask: ['No ask written down yet', who => C.noAsk(C.ours(who))], talks: ['In final talks', who => C.talks(C.every(C.season().year, who))], governor: ['With the Governor', who => C.governor(C.every(C.season().year, who))], law: ['Became law', who => C.law(C.every(C.season().year, who))], stopped: ['Stopped', who => C.stopped(C.every(C.season().year, who))], rest: ['Need nothing now', who => C.rest(C.ours(who))], risk: ['At risk', who => C.atRisk(C.ours(who)).map(x => x.b)] };
+const lists = { noask: ['Need a hearing, and nobody has asked', who => C.noAsk(C.ours(who))], talks: ['In final talks', who => C.talks(C.every(C.season().year, who))], governor: ['With the Governor', who => C.governor(C.every(C.season().year, who))], law: ['Became law', who => C.law(C.every(C.season().year, who))], stopped: ['Stopped', who => C.stopped(C.every(C.season().year, who))], rest: ['Need no hearing now', who => C.rest(C.ours(who))], risk: ['At risk', who => C.atRisk(C.ours(who)).map(x => x.b)] };
 const same = (q, l) => { try { const r = LIST.rows('bills', q); if (r.length !== l.length) return false; const on = new Set(l.map(b => b.number)); return r.every(b => on.has(b.number)); } catch { return false; } };
 const press = (key, who, q, l) => q && same({ who, ...q }, l) ? `href="#bills?${esc(new URLSearchParams({ who, ...q }))}"` : null;
 /** door(html, key, who, q, l): the number with its words, as a link to its list */
@@ -26,7 +26,7 @@ const door = (html, key, who, q, l, cls = 'picture-door') => { const h = press(k
 const place = b => up(M.place(b)), askRow = b => { const t = M.askDay(b.number), w = M.askers(b); return `${w.length ? w.map(p => p === M.me() ? 'You' : p).join(', ') : 'No lead'}${t == null ? '' : M.dayOf(t) < 0 ? `. The day to ask was ${M.date(t)}` : `. Ask by ${M.dayOf(t) < 2 ? lastDay(t) : M.date(t)}`}`; }, billRow = (b, i, l, ask) => `<li data-n="${esc(b.number)}"><button type="button" ${does('page', 'bill', b.number)}><b>${esc(b.name)}, <span class="nb">${esc(b.number)}</span></b><span>${esc(ask ? askRow(b) : [place(b), b.stage === 'law' && C.act(b) ? `Act ${C.act(b)}` : ''].filter(Boolean).join('. '))}</span>${line('next', 24)}</button></li>`;
 
 // ---------- the three groups, as a picture ----------
-const GROUPS = (l, who) => [['need', C.need(l), 'need a hearing', { hearing: 'need' }], ['have', C.have(l), 'have one', { hearing: 'have' }], ['rest', C.rest(l), 'need nothing', { hearing: 'none' }]].map(([k, list, say, q]) => ({ k, list, say: list.length === 1 ? say.replace('need', 'needs').replace('have', 'has') : say, q, who }));
+const GROUPS = (l, who) => [['need', C.need(l), 'need a hearing', { hearing: 'need' }], ['have', C.have(l), 'have one', { hearing: 'have' }], ['rest', C.rest(l), 'need none now', { hearing: 'none' }]].map(([k, list, say, q]) => ({ k, list, say: list.length === 1 ? say.replace('need', 'needs').replace('have', 'has') : say, q, who }));
 /** one mark a bill while they can be told apart, on a laptop; three blocks when there are more, and always on a phone */
 function pictureOf(l, who, risk) {
   const g = GROUPS(l, who).filter(x => x.list.length), n = l.length, marks = n <= STRIP && !APP.phone.matches, no = new Map(risk.map((x, i) => [x.b.number, i + 1])), most = Math.max(...g.map(x => x.list.length));
@@ -49,7 +49,8 @@ const riskRow = (x, i) => { const gone = x.who.length === 1 && x.who[0] !== M.me
 const riskPart = (l, risk, who, words) => `<section class="picture-risk"><h2>${words || 'At risk'}</h2>${risk.length ? `<ol class="picture-rows">${risk.slice(0, ROWS).map(riskRow).join('')}</ol>${risk.length > ROWS ? door(`See all ${risk.length}`, 'risk', who, { risk: '1' }, risk.map(x => x.b), 'picture-go picture-more') : ''}` : ''}</section>`;
 // Choosing who leads a bill nobody leads, without leaving the page. After it the row is gone from At risk, or it is that person's.
 U.panel('picture-lead', n => { const b = M.bill(n); if (!b) return { title: 'This bill is not here', html: '' }; const led = b.leads, t = M.askDay(n); return led.length ? { title: `${together(led)} ${led.length > 1 ? 'lead' : 'leads'} it now`, sub: `${b.name}, ${b.number}`, html: `<button type="button" class="btn main" ${does('page', 'bill', n)}>Open the bill${line('next', 28)}</button>` } : { title: 'Who leads it?', sub: `${b.name}, ${b.number}`, html: `<p>${t != null && M.dayOf(t) >= 0 ? `Whoever leads it asks for a hearing. The last day to ask is ${esc(lastDay(t))}.` : 'Whoever leads it asks for its hearings and has its testimony written.'}</p>${K.people('picture-led', n, '', p => AWAY.tileSay(p, true) || ledSay(p))}` }; });
-const ledSay = p => { const k = M.bills().filter(b => b.year === M.state().year && b.leads.includes(p) && b.stage !== 'stopped' && b.stage !== 'law').length; return k ? `Leads ${few(k)}` : 'No bills'; };
+const ledSay = p => { const k = M.working().filter(b => M.isLead(b, p)).length;      // the same number as on a bill and on the page of a teammate
+  return k ? `Leads ${few(k)}` : 'No bills'; };
 APP.saves('picture-led'); APP.verbs['picture-led'] = async (n, who) => { if (await APP.change(() => A.lead(n, who), { stay: true })) APP.close(); };
 
 // ---------- who has what ----------
@@ -57,7 +58,7 @@ const MARKS = 12;
 function whoPart() {
   const me = M.me(), all = M.people().map(p => ({ p, l: C.withYou(p), away: M.isAway(M.idOf(p)) })), l = all.filter(x => x.l.length).sort((a, b) => (b.p === me) - (a.p === me) || b.l.length - a.l.length || a.p.localeCompare(b.p)), rest = all.length - l.length;
   const row = x => { const late = x.l.filter(K.isLate).length, due = C.today(x.p).length, much = C.tooMuch(x.p), say = much ? `<i>Too much today: </i>${due} due` : late ? `${late} late` : x.away ? 'Away' : '';
-    return `<li><a href="${x.p === me ? '#next-up/all' : `#teammate/${esc((M.personOf(x.p)?.initials || x.p).toLowerCase())}`}" data-p="${esc(x.p)}"><b>${x.p === me ? 'You' : esc(x.p)}</b><span class="picture-jobs${x.p === me ? ' mine' : ''}" aria-hidden="true">${x.l.slice(0, MARKS).map((j, i) => `<i${i < late ? ' class="late"' : ''}></i>`).join('')}</span><span class="picture-say${much ? ' much' : ''}">${say}</span><span class="picture-count">${x.l.length}</span></a></li>`; };
+    return `<li><a href="${x.p === me ? '#next-up/all' : `#teammate/${esc((M.personOf(x.p)?.initials || x.p).toLowerCase())}`}" data-p="${esc(x.p)}"><b>${x.p === me ? 'You' : esc(x.p)}</b><span class="picture-jobs" aria-hidden="true">${x.l.slice(0, MARKS).map(() => '<i></i>').join('')}</span><span class="picture-say${much ? ' much' : ''}">${say}</span><span class="picture-count">${x.l.length}</span></a></li>`; };
   return `<section class="picture-who"><h2>Who has what</h2>${l.length ? `<ul>${l.map(row).join('')}</ul>` : '<p class="moved-none">Nobody has anything due.</p>'}<div class="picture-foot"><span>${!l.length || !rest ? '' : rest === 1 ? '1 other has nothing due' : `${rest} others have nothing due`}</span><button type="button" class="picture-go" ${does('page', 'picture/team')}>The team’s day${line('next', 24)}</button></div></section>`;
 }
 /** Yours: what is with you, in one line */
@@ -75,7 +76,7 @@ APP.extra.push(() => { const h = dataHours(); return M.admin() && !DEMO && C.sea
 function deadlines(l, who) {
   const g = C.byGate(l).filter(x => x.t < Infinity), no = C.noAsk(l), b = (x, w) => door(w, `gate:${x.gate.id}`, who, { by: x.gate.id }, x.list), day = t => esc(M.date(t));
   const first = g[0], next = g[1], say = !first ? (C.need(l).length ? '' : l.length ? 'None of them needs a hearing now.' : '') : `${b(first, first.list.length)} must have a hearing by ${day(first.t)} or ${first.list.length === 1 ? 'it stops' : 'they stop'}${next ? `, ${b(next, next.list.length)} more by ${day(next.t)}` : ''}${g[2] ? ` and ${b(g[2], g[2].list.length)} by ${day(g[2].t)}` : ''}.`;
-  return `${say}${no.length ? ` For ${door(no.length, 'noask', who, { hearing: 'noask' }, no)} no ask is written down.` : ''}`;
+  return `${say}${no.length ? ` Nobody has asked for ${door(no.length, 'noask', who, { hearing: 'noask' }, no)} of them yet.` : ''}`;
 }
 const gateOf = key => key.startsWith('gate:') ? ['Need a hearing by the same day', who => (C.byGate(C.ours(who)).find(x => `gate:${x.gate.id}` === key) || { list: [] }).list] : null;
 const listOf = key => gateOf(key) || lists[key];

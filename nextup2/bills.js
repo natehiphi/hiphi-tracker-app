@@ -9,7 +9,7 @@ import { APP } from './app.js';
 import * as L from './links.js';
 import { LIST } from './list.js';
 import { ymd } from './time.js';
-import { finds } from './everyday.js';
+import { finds, split, starts } from './everyday.js';
 
 const { esc } = K, nb = s => `<span class="nb">${s}</span>`;
 const alive = b => b.stage !== 'stopped' && b.stage !== 'law', dead = b => !alive(b), risk = LIST.per(() => new Map(C.atRisk().map(r => [r.b, r]))), work = LIST.per(() => { const m = new Map(); M.state().jobs.forEach(j => { if (!j.done && !j.soon && j.ids.length && !/^(no|assign)$/.test(j.kind)) (m.get(j.bill) || m.set(j.bill, []).get(j.bill)).push(j); }); m.forEach(l => l.sort((x, y) => M.due(x).t - M.due(y).t)); return m; });
@@ -48,8 +48,8 @@ const ever = new WeakMap(), sentTo = b => { let l = ever.get(b.raw); if (!l) eve
 const filters = [
   { key: 'words', name: 'Words', words: true, test: (b, v) => finds(b, v) },      // the same words in the same places as Find, so that both find the same bills
   { key: 'issue', name: 'Issue', many: true, words: v => M.issueOf(v) || v, options: () => (S.issues || []).filter(i => !i.archived_at).map(i => [slugOf(i), i.name]).sort((a, b) => a[1].localeCompare(b[1])), test: (b, v) => b.issues.some(i => slugOf(i) === v) },
-  { key: 'subject', name: 'Subject', rare: true, many: true, options: () => M.subjects().map(c => [c.key, c.name]), test: M.inSubject },
-  { key: 'hearing', name: 'Hearing', options: () => [['need', 'Need one'], ['noask', 'Need one, nobody has asked'], ['have', 'Have one'], ['week', 'Have one within seven days'], ['none', 'Need nothing now']], test: (b, v) => v === 'need' ? stands(b) === 'needs' : v === 'noask' ? stands(b) === 'needs' && !b.ask : v === 'have' ? stands(b) === 'set' : v === 'week' ? !!first(b) && M.dayOf(first(b).at) < 7 : !/^(needs|set)$/.test(stands(b)) },
+  { key: 'subject', name: 'Subject', many: true, options: () => M.subjects().map(c => [c.key, c.name]), test: M.inSubject },
+  { key: 'hearing', name: 'Hearing', options: () => [['need', 'Need one'], ['noask', 'Need one, nobody has asked'], ['have', 'Have one'], ['week', 'Have one within seven days'], ['none', 'Need none now']], test: (b, v) => v === 'need' ? stands(b) === 'needs' : v === 'noask' ? stands(b) === 'needs' && !b.ask : v === 'have' ? stands(b) === 'set' : v === 'week' ? !!first(b) && M.dayOf(first(b).at) < 7 : !/^(needs|set)$/.test(stands(b)) },
   { key: 'lead', name: 'Lead', none: 'Anyone', many: true, options: () => [['nobody', 'No lead'], ...M.people().map(p => [M.personOf(p)?.initials || p, p === M.me() ? 'You' : p])], test: (b, v) => v === 'nobody' ? !b.leads.length : b.leads.some(p => (M.personOf(p)?.initials || p) === v) },
   { key: 'side', name: 'Position', many: true, options: () => POS, test: (b, v) => posOf(b) === v },
   { key: 'stage', name: 'Stage', many: true, options: () => STAGE, test: (b, v) => stageOf(b) === v },
@@ -91,12 +91,12 @@ const byCommittee = q => { const m = new Map(); LIST.base(LIST.def('bills')).fil
 const chairsSay = b => { const l = M.chairsOf(b).map(id => M.legislator(id)?.name).filter(Boolean); return l.length ? `, ${M.list(l)}` : ''; };
 
 // ---------- the title: whose, how many, what they have in common ----------
-const THAT = { need: ['needs a hearing', 'need a hearing'], have: ['has a hearing', 'have a hearing'], week: ['has a hearing within seven days', 'have a hearing within seven days'], none: ['needs nothing now', 'need nothing now'] };
+const THAT = { need: ['needs a hearing', 'need a hearing'], have: ['has a hearing', 'have a hearing'], week: ['has a hearing within seven days', 'have a hearing within seven days'], none: ['needs no hearing now', 'need no hearing now'], noask: ['needs a hearing nobody has asked for', 'need a hearing nobody has asked for'] };
 function title(q, n) {
   const one = v => v && !v.includes(',') ? v : '', topic = one(q.issue) ? M.issueOf(q.issue) : one(q.subject) ? M.subjects().find(c => c.key === q.subject)?.name : '', what = topic && topic.length <= 34 ? `${low(topic)} ` : '';
   const by = q.by && q.by.split(',').map(id => M.gates().find(g => g.id === id)?.t).filter(Boolean).sort((a, b) => b - a)[0], hearing = by ? `${n === 1 ? 'needs' : 'need'} a hearing by ${M.date(by)}` : THAT[q.hearing]?.[n === 1 ? 0 : 1];
   const led = q.who === 'all' || !q.who ? one(q.lead) : '', lead = led && M.people().find(p => (M.personOf(p)?.initials || p) === led);
-  const that = [q.risk && (n === 1 ? 'is at risk' : 'are at risk'), led === 'nobody' && (n === 1 ? 'has no lead' : 'have no lead'), lead === M.me() && 'you lead', hearing].filter(Boolean).join(' and ');
+  const that = [q.risk && (n === 1 ? 'is at risk' : 'are at risk'), led === 'nobody' && (n === 1 ? 'has no lead' : 'have no lead'), lead === M.me() && 'you lead', q.words && `${n === 1 ? 'has' : 'have'} “${q.words.trim()}” in ${n === 1 ? 'it' : 'them'}`, hearing].filter(Boolean).join(' and ');
   return `${q.who === 'me' ? 'Your' : q.who === 'coalitions' ? 'Your coalitions’' : lead && lead !== M.me() ? `${lead}’s` : 'Everyone’s'} ${n ? `${n} ` : ''}${what}${n === 1 ? 'bill' : 'bills'}${that ? ` that ${that}` : ''}`;
 }
 const low = s => /^[A-Z][a-z]/.test(s) && !/^(Hawai|Medic|Native)/.test(s) ? s[0].toLowerCase() + s.slice(1) : s;
@@ -118,7 +118,10 @@ const none = q => {
 const REST = [['watch', n => `Show ${n} we only monitor`], ['stopped', n => `Show ${n} that stopped, or ${n === 1 ? 'is' : 'are'} law`]];
 const foot = q => {
   const on = String(q.also || '').split(',').filter(Boolean), n = LIST.rows('bills', q).length; if (!n) return '';
-  return REST.filter(([k]) => !on.includes(k)).map(([k, say]) => [k, say, LIST.rows('bills', { ...q, also: [...on, k].join(',') }).length - n]).filter(x => x[2] > 0).map(([k, say, more]) => `<button type="button" class="li-rest" ${K.does('fi-set', 'also', k)}>${say(more)}<i class="fi-chev"></i></button>`).join('');
+  // A word that names one of our subjects: Find answers with the subject, so the way to it stands here, with its own number.
+  const w = q.words ? split(q.words) : [], s = w.length && !q.subject && M.subjects().find(c => w.every(x => starts(M.plain(c.name), x))), to = s && { ...q, words: '', subject: s.key }, m = s ? LIST.rows('bills', to).length : 0;
+  const about = m ? `<button type="button" class="li-rest" ${K.does('to', `#bills?${new URLSearchParams(Object.entries(to).filter(([k, v]) => v && k !== 'open'))}`)}>See the ${m} about ${esc(low(s.name))}<i class="fi-chev"></i></button>` : '';
+  return about + REST.filter(([k]) => !on.includes(k)).map(([k, say]) => [k, say, LIST.rows('bills', { ...q, also: [...on, k].join(',') }).length - n]).filter(x => x[2] > 0).map(([k, say, more]) => `<button type="button" class="li-rest" ${K.does('fi-set', 'also', k)}>${say(more)}<i class="fi-chev"></i></button>`).join('');
 };
 const touched = b => S.pulse?.[b.id]?.last_team_touch || null;
 const lead = b => !b.leads.length ? 'No lead' : M.list(b.leads.map(p => p === M.me() ? 'You' : p).sort((a, c) => (c === 'You') - (a === 'You')));
@@ -144,6 +147,8 @@ LIST.define('bills', {
     { key: 'next', name: 'What comes next', width: 268, phone: 2, cell: nextSay, sort: soon },
     { key: 'lead', name: 'Lead', width: 104, phone: 2, cell: (b, phone) => esc(phone ? M.leadSays(b) : lead(b)), sort: b => b.leads.length ? lead(b) : '' },
     { key: 'side', name: 'Position', width: 168, cell: b => esc(M.POSITION[b.position]), sort: b => POS.findIndex(x => x[0] === posOf(b)) },
+    { key: 'priority', name: 'Priority', width: 110, extra: true, cell: b => Math.abs(b.position) === 2 ? 'Top' : '', sort: b => Math.abs(b.position) === 2 ? 0 : 1 },
+    { key: 'short', name: 'Short name', width: 230, extra: true, cell: b => esc(b.raw.nickname || 'None yet'), sort: b => b.raw.nickname || null },
     { key: 'committee', name: 'Committee', width: 230, extra: true, cell: b => esc(alive(b) ? M.stopName(b.at) : ''), sort: b => alive(b) ? M.stopName(b.at) : '' },
     { key: 'title', name: 'The Capitol’s title', width: 320, extra: true, cell: b => esc(b.raw.title || ''), sort: b => b.raw.title || null },
     { key: 'coalition', name: 'Coalition', width: 190, extra: true, cell: b => esc(campsOf(b).join(', ')), sort: b => campsOf(b)[0] },

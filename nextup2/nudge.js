@@ -16,7 +16,8 @@ export const button = (j, who) => {
   const l = reachable(j), p = who ? l.find(x => x === who) : l.find(x => C.nudged(j, x)) || l[0]; if (!p) return '';
   return U.nudge(j, p, true);      // on a phone the name stands in the row already (picture.css)
 };
-K.nudge = j => M.dueNow(j) ? button(j) : '';
+// On a bill's page and in the panel about a teammate's last two hours it is the thing to do: the dark button, as high as the ones beside it.
+K.nudge = j => M.dueNow(j) ? button(j).replace('btn second small u-small', 'btn main small') : '';
 // The first of several is chosen; another is one press away. What they were told lately is said here too, so nobody is reminded twice.
 U.panel('nudge', a => {
   const [id, p = ''] = String(a || '').split('|'), j = M.job(id) || M.anyJob(id); if (!j) return { title: 'This is done', html: '<p>Somebody has finished it since. There is nothing to remind anybody of.</p>' };

@@ -54,7 +54,7 @@ function billsOf(r, x = q()) {
 
 // How our testimony for one hearing of one bill stands. A bill can have two hearings, so it is matched to the hearing's own rows. todo: somebody still has to do something before it is in.
 export function letter(n, h) {
-  const b = M.bill(n), rows = h.rows.filter(r => r.bill_id === b.id).map(r => r.id), l = (jobsOf().get(n) || []).filter(j => !M.asking(j) && rows.includes(j.h?.id)), day = t => M.dayOf(t) === 0 ? M.time(t) : M.date(t).split(' ').slice(0, M.dayOf(t) > -5 ? 1 : 3).join(' ');
+  const b = M.bill(n), rows = h.rows.filter(r => r.bill_id === b.id).map(r => r.id), l = (jobsOf().get(n) || []).filter(j => !M.asking(j) && rows.includes(j.h?.id)), day = t => M.dayOf(t) === 0 ? `today, ${M.time(t)}` : M.date(t).split(' ').slice(0, M.dayOf(t) > -5 ? 1 : 3).join(' ');
   const p = b.past.find(x => rows.includes(x.h?.id)), sent = l.find(j => j.done === 'Filed'); if (p || sent) { const by = p ? p.filer : M.who(sent); return { filed: true, say: `Testimony filed${by && by !== 'Someone' ? ` by ${by === M.me() ? 'you' : by}` : ''}${p ? `, ${day(p.t)}` : ''}` }; }
   let j = l.find(x => !x.done); if (!j && !over(h) && b.position == null) j = choosing(n);     // one choice for the bill, however many hearings
   if (!j || over(h) && j.kind !== 'check') return b.position === 'm' ? { say: 'We only monitor it' } : M.noTestimony(n, h) ? { say: 'No testimony this time' } : !over(h) && b.position != null ? { say: 'Nobody writes testimony yet', todo: true } : over(h) || b.position == null ? null : { say: '' };

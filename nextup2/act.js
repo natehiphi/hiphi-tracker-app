@@ -147,13 +147,14 @@ async function ask(j, e, byMail = M.mailed(j.id) && M.reach(j).email.length > 0)
   try { for (const l of to) made.push(await addNote(legRow(l.id), b.id, said('asked', l.name, b, b.code, vote), { answer: 'asked', committee: b.code })); if (todo && !left.length) await DB.updateTodo(b.id, todo.id, { done: true }); }
   catch (x) { for (const r of made) await dropNote(r).catch(() => {}); throw x; }
   const m = own().mailed[j.id]; delete own().mailed[j.id]; saveMine(); saveStore();
-  return Object.assign(e, { more: left.length > 0, on: `a:${b.id}`, say: `${b.number}, ${vote ? 'vote' : 'hearing'} asked for${left.length ? `. ${M.list(left.map(l => l.name))} has no email here, so that is still to ask` : ''}`, back: async () => { for (const r of made) await dropNote(r); if (todo && !left.length) await DB.updateTodo(b.id, todo.id, { done: false }); if (m) { own().mailed[j.id] = m; saveMine(); } saveStore(); } });
+  const still = left.length ? `. ${M.list(left.map(l => l.name))} has no email here, so that is still to ask` : '';      // the line names everybody who was asked (FINDINGS 19)
+  return Object.assign(e, { more: left.length > 0, still, on: `a:${b.id}`, say: `${b.number}: asked ${M.list(to.map(l => l.name))} for a ${vote ? 'vote' : 'hearing'}${still}`, back: async () => { for (const r of made) await dropNote(r); if (todo && !left.length) await DB.updateTodo(b.id, todo.id, { done: false }); if (m) { own().mailed[j.id] = m; saveMine(); } saveStore(); } });
 }
 /** One email may ask about several bills of the same chair. They are written down together and taken back together; if one does not go through, none does. */
 async function askAll(j, e) {
   const byMail = M.mailed(j.id) && M.reach(j).email.length > 0, l = M.withIt(j), got = [], names = l.map(x => x.bill), undo = async () => { for (const x of got.slice().reverse()) await x.back(); };
   if (l.length < 2) return ask(j, e); try { for (const x of l) got.push(await ask(x, {}, byMail)); } catch (x) { await undo().catch(() => {}); throw x; }
-  const was = (own().also || {})[j.id] || null; if (was) delete own().also[j.id]; saveMine(); return Object.assign(e, { more: got[0].more, on: got[0].on, say: `Hearings asked for on ${M.list(names)}${got[0].more ? `. ${got[0].say.split('. ').slice(1).join('. ')}` : ''}`, back: async () => { await undo(); if (was) { (own().also = own().also || {})[j.id] = was; saveMine(); } } });
+  const was = (own().also || {})[j.id] || null; if (was) delete own().also[j.id]; saveMine(); return Object.assign(e, { more: got[0].more, on: got[0].on, say: `Hearings asked for on ${M.list(names)}${got[0].still}`, back: async () => { await undo(); if (was) { (own().also = own().also || {})[j.id] = was; saveMine(); } } });
 }
 export const also = (id, other) => { const o = own().also = own().also || {}, on = M.withIt(job(id)).some(x => x.id === other), l = o[id] && !Array.isArray(o[id]) ? o[id] : {}; o[id] = { ...l, [other]: !on }; const m = own().mailed[id]; if (m && m.ids) m.ids = on ? m.ids.filter(x => x !== other) : m.ids.concat(other); saveMine(); return !on; };
 /** The email was opened, and it names these bills. Whether it was sent, only the person knows, so the job asks. */
