@@ -52,6 +52,7 @@ function checked(v, self) {
 }
 
 // ---------- the list ----------
+// The choices always have their line, also before the sign-ins are looked up: names that move down under a finger open somebody else.
 const kinds = () => { const l = all(), act = l.filter(on), not = logins() ? act.filter(a => !inYet(a)).length : 0, miss = act.filter(noSlack).length, off = l.length - act.length, at = APP.at.q?.show;
   return [['all', 'Everybody', act.length], ['signin', 'Not signed in', not], ['slack', 'Not reached by Slack', miss], ['off', 'Turned off', off]].filter(x => x[0] === 'all' || x[2] || x[0] === at); };
 const linkFor = a => a.email && !me(a) ? S2.button('Sign-in link', ['setup-who', a.id, 'link'], { label: `Make a sign-in link for ${a.full_name}` }) : '';
@@ -61,7 +62,7 @@ const slack = () => { const l = all().filter(on), r = reach(), n = r && l.filter
 export const line = { key: 'team', name: 'Team accounts',
   say: () => { const l = all().filter(on), a = l.filter(x => x.is_admin).length; return `${few(l.length, 'person', 'people')}, ${few(a, 'admin')}`; },
   draw: () => { const l = kinds(), k = S2.shown(l), rows = all().filter(a => k === 'off' ? !on(a) : on(a) && (k === 'all' || (k === 'signin' ? !inYet(a) : noSlack(a))));
-    return `<div class="s2-acts s2-first">${S2.button('Add a person', ['setup-add'])}</div>${l.length > 1 ? S2.choose(l) : ''}${rows.length ? S2.rows(rows.map(a => row(a, k))) : U.empty(k === 'signin' ? 'Everybody has signed in.' : k === 'slack' ? 'Slack reaches everybody.' : 'Nobody is turned off.', 'Show everybody', ['s2-show', ''])}${k === 'off' ? '' : slack()}`; } };
+    return `<div class="s2-acts s2-first">${S2.button('Add a person', ['setup-add'])}</div>${S2.choose(l)}${rows.length ? S2.rows(rows.map(a => row(a, k))) : U.empty(k === 'signin' ? 'Everybody has signed in.' : k === 'slack' ? 'Slack reaches everybody.' : 'Nobody is turned off.', 'Show everybody', ['s2-show', ''])}${k === 'off' ? '' : slack()}`; } };
 
 // ---------- one person ----------
 let added = null;      // the person just added takes the place of the empty form
