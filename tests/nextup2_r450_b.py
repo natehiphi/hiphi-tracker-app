@@ -96,7 +96,7 @@ def numbers(p):
         to(pg, 'ahead'); look('Ahead', '#v-ahead .bd-nm', 10)
         for s in pg.evaluate("(() => { const M = window.__nextup.M, l = M.issueNames().map(n => [M.slug(n), M.billsOn(n)]); return [l.slice().sort((a, b) => b[1].filter(x => x.stage !== 'stopped').length - a[1].filter(x => x.stage !== 'stopped').length)[0][0], l.slice().sort((a, b) => b[1].length - a[1].length)[0][0]]; })()"):
             to(pg, 'issue/' + s); shot(pg, f'{w}-issue-{s[:20]}'); look(f'issue {s}', '#v-issue :is(.is-nm,.is-st>span:first-child,.is-hear>span)')
-        to(pg, 'legislator/206'); shot(pg, f'{w}-legislator'); look('a legislator, where they stand', '#v-legislator .ct-who>.p-go'); look('a legislator, introduced', '#v-legislator .pn-intro .p-one-said')
+        to(pg, 'legislator/206/bills'); shot(pg, f'{w}-legislator'); look('a legislator, where they stand', '#v-legislator .ct-who>.p-go'); to(pg, 'legislator/206/about'); look('a legislator, introduced', '#v-legislator .pn-intro .people-bill')
         to(pg, 'next-up'); 
         if w < 1000: press(pg, 'header>nav>[data-of=find]', 400)
         else: pg.locator('#find-box').click()
@@ -121,8 +121,8 @@ def space(p):
     b = p.chromium.launch()
     for w, h in SIZES:
         for who, leg in (('KR', '206'), ('KR', '189'), ('KV', '206')):
-            pg, errs = practice(b, who, w, h, f'#legislator/{leg}'); d = pg.evaluate("(() => { const a = document.querySelector('#v-legislator .pn-also'), c = a && a.previousElementSibling; return c && c.matches('.pn-ask') ? Math.round(a.getBoundingClientRect().top - c.getBoundingClientRect().bottom) : null; })()")
-            ok(d is not None and 16 <= d <= 32, f'{w} {who} {leg}: space between your card and the others', d)
+            pg, errs = practice(b, who, w, h, f'#legislator/{leg}/bills'); d = pg.evaluate("(() => { const a = document.querySelector('#v-legislator .pn-also'), c = a && (a.previousElementSibling || a.closest('.ln-open').firstElementChild); return c && c.matches('.pn-ask,.pn-near,h1,h2') ? Math.round(a.getBoundingClientRect().top - c.getBoundingClientRect().bottom) : null; })()")
+            ok(d is not None and 16 <= d <= 56, f'{w} {who} {leg}: space between what is yours, or the heading, and the others', d)
             if SHOTS: pg.evaluate("document.querySelector('#v-legislator .pn-also').scrollIntoView({ block: 'center' })"); shot(pg, f'{w}-{who}-{leg}-others')
             pg.context.close()
     b.close()

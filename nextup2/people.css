@@ -18,7 +18,7 @@
 .ln-page:is([data-kind=legislator],[data-kind=committee]) .ln-facts{gap:var(--s2) var(--s5);align-items:center}
 .ln-page[data-kind=legislator] .ln-in{max-width:none}
 .people-two{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(0,1fr);gap:var(--s6) var(--s7)}.people-two>div{display:grid;gap:var(--s6);align-content:start}.people-two h2{font-size:var(--t4);line-height:1.15;font-weight:700}.people-two .u-rows{margin-top:var(--s3)}.people-two .talk-list{margin-top:var(--s3)}
-.people-hear{width:100%;text-align:left}.people-hear b{font-size:var(--t5);line-height:1.1}
+.u-rows .people-bill{color:var(--ink);font-size:var(--t3);line-height:1.25}.people-bill b{font-size:inherit}.people-hear{width:100%;text-align:left}.people-hear b{font-size:var(--t5);line-height:1.1}
 /* the team: who, what they lead, on which issues, what is with them now */
 .people-team{list-style:none;padding:0;margin:var(--s5) 0 0;border-top:1px solid var(--line)}
 .people-team li{display:grid;grid-template-columns:minmax(0,1.2fr) 160px minmax(0,2fr) 128px;gap:4px var(--s5);align-items:baseline;padding:14px 0;border-bottom:1px solid var(--line);line-height:1.35}
@@ -50,7 +50,8 @@
 }
 
 @media (min-width:1000px) and (max-width:1240px){.people-find{width:300px}.li-main:has(>.people-find) .li-head h1.d{padding-right:320px}.pn-more{grid-template-columns:minmax(0,1fr)}.people-team li{grid-template-columns:minmax(0,1.2fr) 140px minmax(0,1.6fr) 110px;column-gap:var(--s4)}}
-/* beside an open row the title and the box share less room: the box goes under it */
+/* beside an open row the title and the box share less room: the box goes under it, and whose list it is under the words on top */
+@media (min-width:1000px) and (max-width:1300px){.li.sided .li-main:has(>.people-find) .li-row:has(>.li-tops){flex-wrap:wrap;row-gap:0}.li.sided .li-main:has(>.people-find) .li-who{margin-left:0}}
 @media (min-width:1000px){.li.sided .people-find{position:relative;inset:auto;width:auto;max-width:420px;margin-top:var(--s3)}.li.sided .li-main:has(>.people-find) .li-head h1.d{padding-right:0}}
 
 /* ---------- the phone ---------- */

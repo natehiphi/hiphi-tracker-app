@@ -29,11 +29,11 @@ const talkBtn = (id, n, cls = 'small second') => `<button type="button" class="b
 const matter = LIST.per(() => new Map(M.matters().filter(p => M.legislator(p.id)).map(p => [p.id, p])));
 // Who hears bills of ours within seven days: everybody on the committee, with the hearing that comes first.
 const week = LIST.per(() => { const m = new Map(); M.hearings().filter(h => M.dayOf(h.at) < 7).sort((a, b) => a.at - b.at).forEach(h => { const l = h.bills.filter(n => M.bill(n) && ours(M.bill(n))); if (l.length) h.by.forEach(c => M.committee(c).members.forEach(id => { const x = m.get(id) || m.set(id, { at: h.at, bills: new Set() }).get(id); l.forEach(n => x.bills.add(n)); })); }); return m; });
-const by = t => `by <b>${nb(esc(M.when(t)))}</b>`, at = t => `<b>${nb(esc(M.when(t)))}</b>`, hears = (l, t, whose) => `Hears ${l.length === 1 ? nb(esc(l[0])) : `${l.length} of ${whose} bills`}, ${l.length === 1 ? '' : 'the first '}${at(t)}`;
+const at = t => `<b>${nb(esc(M.when(t)))}</b>`, hears = (l, t, whose) => `${at(t).replace(/>[a-z]/, up)}, ${l.length === 1 ? `hears ${nb(esc(l[0]))}` : `the first of ${l.length} of ${whose} bills`}`;      // the day first: it is what one looks for, and what a narrow column must not cut off
 const nows = LIST.per(() => new Map()), nowOf = l => nows().get(l.id) || nows().set(l.id, nowIs(l)).get(l.id);
 function nowIs(l) {
   const p = matter().get(l.id), asks = p?.why.filter(x => x.kind !== 'hear') || [], hear = p?.why.filter(x => x.kind === 'hear') || [];
-  if (asks.length && !(hear.length && hear[0].at < asks[0].at)) { const v = asks.filter(x => x.kind === 'vote').length, h = asks.length - v; return { t: asks[0].at, ask: true, html: `Ask for ${[h && (h > 1 ? `${h} hearings` : 'a hearing'), v && (v > 1 ? `${v} votes` : 'a vote')].filter(Boolean).join(' and ')} ${by(asks[0].at)}` }; }
+  if (asks.length && !(hear.length && hear[0].at < asks[0].at)) { const v = asks.filter(x => x.kind === 'vote').length, h = asks.length - v; return { t: asks[0].at, ask: true, html: `<b>By ${nb(esc(M.when(asks[0].at)))}</b>, ask for ${[h && (h > 1 ? `${h} hearings` : 'a hearing'), v && (v > 1 ? `${v} votes` : 'a vote')].filter(Boolean).join(' and ')}` }; }
   if (hear.length) return { t: hear[0].at, html: hears([...new Set(hear.map(x => x.bill))], hear[0].at, 'your') };
   const w = week().get(l.id); if (w) return { t: null, html: hears([...w.bills], w.at, 'our') }; const n = M.theirBills(l.id).length; return { t: null, html: n ? `${few(n, 'bill')} of ours with them` : '' };
 }
@@ -78,9 +78,9 @@ LIST.define('legislators', {
   noun: ['legislator', 'legislators'], key: l => l.id, called: l => l.name, rows: () => M.findLegs('', ''), whose: { me: l => matter().has(l.id) }, title: legTitle, order: 'now',
   cols: [
     { key: 'name', name: 'Name', phone: 1, sort: l => l.sort, cell: (l, phone) => `<b>${esc(l.name)}</b>${l.chairs ? `${phone ? '<br>' : ', '}${esc(phone ? role(l) : role(l).replace(/^C/, 'c'))}` : ''}` },
-    { key: 'now', name: 'With our bills', width: 372, phone: 2, sort: l => /now/.test(LIST.q('legislators').sort || '') || LIST.q('legislators').who === 'me' ? nowOf(l).t ?? (week().get(l.id)?.at) : null, cell: l => nowOf(l).html },
-    { key: 'talk', name: 'Last talk', width: 184, phone: 2, sort: l => { const x = last().of(l.id); return x ? -x.at : null; }, cell: (l, phone) => phone ? (last().of(l.id) ? `Last talk ${esc(said(l).replace(/^(Today|Yesterday)/, w => w.toLowerCase()))}` : '') : esc(said(l)) },
-    { key: 'from', name: 'From', width: 208, sort: l => [M.ISLANDS.indexOf(l.island), l.chamber, +l.district], cell: l => `${esc(isle(l) || '')}, ${nb(`district ${esc(l.district)}`)}` },
+    { key: 'now', name: 'With our bills', width: 'clamp(216px,26vw,388px)', phone: 2, sort: l => /now/.test(LIST.q('legislators').sort || '') || LIST.q('legislators').who === 'me' ? nowOf(l).t ?? (week().get(l.id)?.at) : null, cell: l => nowOf(l).html },
+    { key: 'talk', name: 'Last talk', width: 'clamp(120px,13vw,184px)', phone: 2, sort: l => { const x = last().of(l.id); return x ? -x.at : null; }, cell: (l, phone) => phone ? (last().of(l.id) ? `Last talk ${esc(said(l).replace(/^(Today|Yesterday)/, w => w.toLowerCase()))}` : '') : esc(said(l)) },
+    { key: 'from', name: 'From', width: 'clamp(150px,14.5vw,208px)', sort: l => [M.ISLANDS.indexOf(l.island), l.chamber, +l.district], cell: l => `${esc(isle(l) || '')}, ${nb(`district ${esc(l.district)}`)}` },
     { key: 'on', name: 'Committees', width: 300, extra: true, sort: l => l.on.map(comName).join(), cell: l => esc(l.on.map(comName).join(', ')) },
     { key: 'party', name: 'Party', width: 120, extra: true, sort: l => party(l.id), cell: l => esc(party(l.id)) }, { key: 'phone', name: 'Phone', width: 140, extra: true, cell: l => esc(l.phone) }, { key: 'room', name: 'Room', width: 90, extra: true, sort: l => roomNo(l.room), cell: l => esc(roomNo(l.room)) },
   ],
@@ -117,9 +117,9 @@ LIST.define('committees', {
   title: (q, n) => `${q.who === 'me' || Object.keys(q).some(k => !/^(who|sort|group|cols|open)$/.test(k)) ? '' : 'All '}${n || 'No'} ${q.chamber ? `${q.chamber} ` : ''}${n === 1 ? 'committee' : 'committees'}${q.who === 'me' ? ` ${n === 1 ? 'has' : 'have'} a bill of yours` : q.hears ? ` ${n === 1 ? 'hears' : 'hear'} our bills this week` : q.bills ? ` ${n === 1 ? 'has' : 'have'} a bill of ours` : ''}`,
   cols: [
     { key: 'name', name: 'Committee', phone: 1, sort: x => x.c.full, cell: x => `<b>${esc(x.c.full)}</b>` },
-    { key: 'next', name: 'Next hearing', width: 236, phone: 2, sort: x => x.h?.at, cell: (x, phone) => x.h ? `${phone ? 'Hearing ' : ''}${at(x.h.at)}` : phone ? '' : x.any ? 'None on yours' : 'None set' },
-    { key: 'bills', name: 'Our bills there', width: 208, phone: 2, sort: x => [-x.k, -x.y, -x.n], cell: x => esc(count(x) === 'None' ? 'None of our bills' : count(x)) },
-    { key: 'chair', name: 'Chair', width: 264, phone: 2, sort: x => chairOf(x)?.sort, cell: (x, phone) => { const l = chairOf(x); return esc(l ? l.name : phone ? '' : 'Not listed yet'); } },
+    { key: 'next', name: 'Next hearing', width: 'clamp(150px,16.5vw,236px)', phone: 2, sort: x => x.h?.at, cell: (x, phone) => x.h ? `${phone ? 'Hearing ' : ''}${at(x.h.at)}` : phone ? '' : x.any ? 'None on yours' : 'None set' },
+    { key: 'bills', name: 'Our bills there', width: 'clamp(130px,15vw,208px)', phone: 2, sort: x => [-x.k, -x.y, -x.n], cell: x => esc(count(x) === 'None' ? 'None of our bills' : count(x)) },
+    { key: 'chair', name: 'Chair', width: 'clamp(130px,18.5vw,264px)', phone: 2, sort: x => chairOf(x)?.sort, cell: (x, phone) => { const l = chairOf(x); return esc(l ? l.name : phone ? '' : 'Not listed yet'); } },
     { key: 'members', name: 'Members', width: 110, extra: true, sort: x => x.c.members.length, cell: x => String(x.c.members.length) },
   ],
   groupings: [['', 'Those with our bills first'], ['chamber', 'Chamber']], groups: q => q.group === 'chamber' ? ['Senate', 'House'].map(c => ({ key: c, name: c, test: x => x.c.chamber === c })) : q.who === 'me' || q.words || q.bills || q.hears ? [] : [{ key: 'y', name: 'With your bills', test: x => x.y > 0 }, { key: 'n', name: 'With other bills of ours', test: x => x.n > 0 }, { key: '', name: 'The others', test: () => true }],
@@ -219,7 +219,7 @@ APP.verbs.mailto = () => {};                                                    
 
 
 // ---------- one committee ----------
-const billRow = (b, say) => `<li><button type="button" ${does('page', 'bill', b.number)}><b>${esc(b.name)}, ${nb(esc(b.number))}</b><span>${say}</span>${line('next', 24)}</button></li>`;
+const billRow = (b, say) => `<li><button type="button" ${does('page', 'bill', b.number)}><span class="people-bill"><b>${esc(b.name)}</b>, ${K.num(b.number, 1)}</span><span>${say}</span>${line('next', 24)}</button></li>`;
 APP.page('committee', { of: 'people', name: a => M.committee(a)?.full || a, draw: (el, x) => {
   const code = String(x.a || '').toUpperCase(), c = M.committee(code); if (!c || !c.members.length && !M.bills().some(b => b.at.includes(code))) return lost(el, `No committee here is called “${esc(x.a)}”`, 'committees', 'See all committees');
   const l = M.legislator(c.chairId), hs = M.hearings().filter(h => h.by.includes(code)).sort((a, b) => a.at - b.at), here = M.bills().filter(b => b.stage === 'second' && b.at.includes(code)), our = here.filter(ours), watched = here.filter(b => !ours(b)), next = hs.find(h => h.bills.some(n => our.some(b => b.number === n))), heard = next ? next.bills.filter(n => our.some(b => b.number === n)) : [], need = our.filter(b => M.stands(b) === 'needs');
