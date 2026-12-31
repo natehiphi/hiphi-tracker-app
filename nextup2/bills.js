@@ -96,7 +96,7 @@ const none = q => {
   if (Object.keys(q).some(k => !/^(who|sort|group|cols|open)$/.test(k))) return ['No bill is like that.', 'Take the filters off', ['li-clear']];
   if (C.ours().length && everyone) return ['No bill of yours is moving right now.', everyone, ['to', '#bills?who=all']];
   if (M.ended()) return [`${M.overSays()} No bill is waiting on anybody.`, 'Show the ones that stopped, or are law', ['to', '#bills?who=all&also=stopped']];
-  if (!M.bills().some(b => b.year === year)) return [`No ${year} bill is on our list yet.`, ...(APP.toSort ? ['Sort the new ones', ['go', 'bills/new']] : ['See our issues', ['go', 'bills/issues']])];
+  if (!M.bills().some(b => b.year === year)) return [`No ${year} bill is on our list yet.${APP.toSort ? ` ${APP.toSort} new ${APP.toSort === 1 ? 'one waits' : 'ones wait'} to be sorted.` : ''}`, ...(APP.toSort ? ['Sort the new ones', ['go', 'bills/new']] : ['See our issues', ['go', 'bills/issues']])];
   return ['None of our bills is moving right now.', 'Show the ones that stopped, or are law', ['to', '#bills?who=all&also=stopped']];
 };
 // What the list leaves out, at its foot: the bills we only monitor, and the ones that stopped. The numbers go by the filters that are on.

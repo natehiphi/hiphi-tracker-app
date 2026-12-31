@@ -93,7 +93,7 @@ def missed_is_said(p):
         t = Practice(p, who, size); ok(not t.js('return M.missedLately().length'), f'{who}: nothing was missed in the plain practice day')
         n = t.pg.evaluate("""async () => { const { S } = await import('/staff6/data.js'), M = window.__nextup.M, j = M.state().jobs.find(j => j.kind === 'second' && !j.done), rk = S.advocates.find(a => a.initials === 'RK').id; S.assignments[j.b.id] = [rk]; const h = S.hearings.find(h => h.id === j.h.id); h.scheduled_at = new Date(Date.now() - 5 * 36e5).toISOString(); h.testimony_deadline = null; M.refresh('own'); window.__nextup.APP.draw(); return j.bill; }"""); t.pg.wait_for_timeout(500)
         foot = t.text('#v-next-up .foot'); ok(('No testimony went in' in foot and n in foot) == (who == 'RK'), f'{who}: the margin says it to the lead, not to everybody', foot); t.shot(f'missed-{who}-{size[0]}')
-        t.pg.evaluate("window.__nextup.APP.leaf('team')"); t.pg.wait_for_timeout(600); s = t.text('#leaf'); ok('No testimony went in' in s and 'It waited for a second look' in s and n in s, f'{who}: Team says it to everybody, with where it had got to', s[:400]); t.shot(f'missed-team-{who}-{size[0]}')
+        t.pg.evaluate("window.__nextup.APP.leaf('team')"); t.pg.wait_for_timeout(600); s = t.text('#leaf'); ok('No testimony went in' in s and 'It waited for a second approval' in s and n in s, f'{who}: Team says it to everybody, with where it had got to', s[:400]); t.shot(f'missed-team-{who}-{size[0]}')
         t.pg.evaluate("n => window.__nextup.APP.leaf('bill', n)", n); t.pg.wait_for_timeout(600); ok('No testimony went in for the hearing' in t.text('#leaf'), f'{who}: the bill says it', t.text('#leaf')[:500]); t.done(f'missed {who}')
 
 @test

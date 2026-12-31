@@ -552,7 +552,7 @@ def nudge_done(p):
     t = Page(p, setup=setup, march=True); two, back, side, led, went, looked, wrote, ask = t.x
     said = lambda: t.pg.evaluate("() => { const M = window.__nextup.M, u = M.unread(); return Object.fromEntries(M.state().messages.map(m => [m.bill, [M.became(m), u.includes(m)]])); }")
     r = said(); ok(r[two] == ['', True], 'nudge done: the other letter on the bill is approved, the one still waiting is not', r[two])
-    for n, words, what in ((back, 'sent it back', 'a letter sent back'), (side, 'Our side is chosen', 'our side'), (led, 'Kevin leads it now', 'who leads it'), (went, 'filed it', 'did it go in'), (looked, 'gave it a second look', 'a second look'), (wrote, 'wrote it', 'writing it')):
+    for n, words, what in ((back, 'sent it back', 'a letter sent back'), (side, 'Our side is chosen', 'our side'), (led, 'Kevin leads it now', 'who leads it'), (went, 'filed it', 'did it go in'), (looked, 'gave it the second approval', 'a second approval'), (wrote, 'wrote it', 'writing it')):
         ok(words in r[n][0] and not r[n][1], f'nudge done: {what}', r[n])
     ok(r[ask] == ['', True], 'nudge done: a chair not asked yet', r[ask])
     t.pg.evaluate("async n => { const M = window.__nextup.M, A = await import('/nextup2/act.js'); await A.finish(M.state().jobs.find(j => j.bill === n && j.kind === 'ask' && !j.done).id); M.refresh('own'); }", ask); t.pg.wait_for_timeout(600)
@@ -1246,7 +1246,7 @@ def after_a_week_out(p):
     ev("""async n => { const M = window.__nextup.M, [{ S }, R] = await Promise.all([import('/staff6/data.js'), import('/nextup2/reach.js')]), b = M.bill(n), h = S.hearings.find(h => h.bill_id === b.id); S.recentEvents = [...(S.recentEvents || []), { bill_id: b.id, title: R.notFiledLine(h.committee, h.scheduled_at) }]; M.refresh('own'); }""", n[2])
     ev("window.__nextup.APP.leaf('team')"); t.pg.wait_for_timeout(900); t.shot('out-team')
     how = ev("() => Object.fromEntries(window.__nextup.M.missedLately().map(x => [x.bill, x.how]))")
-    for i, want in enumerate(('waited for approval, with Kris, Jaylen or Jess', 'waited for a second look, with Jaylen or Jess', 'was approved and not filed, with Kevin', 'was sent back to be fixed, with Kevin', 'was not sent for approval, with Kevin', 'was not sent for approval, with you', 'was not sent for approval')):
+    for i, want in enumerate(('waited for approval, with Kris, Jaylen or Jess', 'waited for a second approval, with Jaylen or Jess', 'was approved and not filed, with Kevin', 'was sent back to be fixed, with Kevin', 'was not sent for approval, with Kevin', 'was not sent for approval, with you', 'was not sent for approval')):
         ok(how.get(n[i]) == want and 'It ' + want in t.text('#leaf'), f'missed: {want}', how.get(n[i]))
     for i, said in ((7, True), (8, False), (9, False)):
         what = ('its committee put the decision off to this day', 'the record names another day', 'the record is another committee’s')[i - 7]

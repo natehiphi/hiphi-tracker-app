@@ -36,7 +36,7 @@ add('bills/new', { of: 'bills', name: () => 'New to sort', top: 'New to sort', n
 } });
 
 // ---------- People ----------
-const does2 = a => [a?.is_admin && 'admin', a?.can_approve && 'approves testimony', a?.is_reviewer && 'second look'].filter(Boolean).join(', ');
+const does2 = a => [a?.is_admin && 'admin', a?.can_approve && 'approves testimony', a?.is_reviewer && 'gives the second approval'].filter(Boolean).join(', ');
 add('team', { of: 'people', name: () => 'Team', top: 'Team', draw: () => { const l = M.people(); return `${h1('Team')}${sub(`${l.length} of us. Press a name for what they have now.`)}${rows(l.map(p => [p === M.me() ? `${p} (you)` : p, [few(M.jobCount(p), 'job'), does2(M.personOf(p))].filter(Boolean).join(', '), ['page', 'teammate', p]]))}`; } });
 was('teammate', { of: 'people', name: a => a }, 'person', at => at.a);
 was('committee', { of: 'people', name: a => M.committee(a)?.full || M.committee(a)?.name || a }, 'committee', at => at.a);

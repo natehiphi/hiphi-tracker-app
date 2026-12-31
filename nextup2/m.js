@@ -79,7 +79,7 @@ export const readers = j => { const l = goesTo(j, j.ids[0]); return any((l.inclu
 
 // ---------- the kinds of job, in the words the screens use ----------
 // out: the main button opens something outside (the Capitol's site, a Google Doc, an email) and the second one says it is done.
-export const KIND = { file: 'File the testimony', late: 'File the testimony', check: 'Did it go in?', assign: 'Choose who leads it', fix: 'Fix it and send it back', write: 'Write the testimony', approve: 'Approve the testimony', second: 'Give it a second look', ask: 'Ask for a hearing', vote: 'Ask for a vote', position: 'Choose our side', no: 'Tell the team' };
+export const KIND = { file: 'File the testimony', late: 'File the testimony', check: 'Did it go in?', assign: 'Choose who leads it', fix: 'Fix it and send it back', write: 'Write the testimony', approve: 'Approve the testimony', second: 'Give the second approval', ask: 'Ask for a hearing', vote: 'Ask for a vote', position: 'Choose our side', no: 'Tell the team' };
 // "Ask Chair Lee for a hearing"; two chairs by both names, or only the one who has not been asked yet: nobody is asked twice (Nate, 26 Dec 2026).
 const askTitle = j => { const l = chairsTo(j.b).map(x => x?.last).filter(Boolean), who = !l.length ? 'the chair' : `${l.length > 1 ? 'Chairs' : 'Chair'} ${list(l)}`; return `Ask ${who} for a ${j.kind === 'vote' ? 'vote' : 'hearing'}`; };
 // Whose testimony: several on one line by different people is nobody's name.
@@ -116,14 +116,14 @@ export const inLine = id => { for (const j of nextUp()) { if (j.id === id) retur
 /** the jobs that share a line with this one, itself first */
 export const lineOfJob = id => { const j = nextUp().find(x => x.id === id || (x.more || []).some(y => y.id === id)); if (!j) return []; const l = [j, ...(j.more || [])]; return l.filter(x => x.id === id).concat(l.filter(x => x.id !== id)); };
 export const isPut = id => put().includes(id), pick = id => { const o = own(); if (put().includes(id)) { o.put = o.put.filter(x => x !== id); saveMine(); } };
-const WHAT = { second: 'for a second look', approve: 'to approve', file: 'to file', late: 'to file', check: 'to say if it went in', ask: 'to ask for a hearing', vote: 'to ask for a vote', write: 'to write', fix: 'to fix', position: 'to choose our side', assign: 'to choose who leads it', no: 'to tell the team' };
+const WHAT = { second: 'for a second approval', approve: 'to approve', file: 'to file', late: 'to file', check: 'to say if it went in', ask: 'to ask for a hearing', vote: 'to ask for a vote', write: 'to write', fix: 'to fix', position: 'to choose our side', assign: 'to choose who leads it', no: 'to tell the team' };
 // What you handed on, and what is on a bill you lead: it is with somebody else now.
 const minded = j => !j.soon && j.ids.length && !has(j) && (j.by === me() || j.b.leadIds.includes(meId()));
 export const waiting = () => { const g = {}; openJobs().filter(minded).sort(first).forEach(j => { const k = `${who(j)}|${WHAT[j.kind]}`; (g[k] = g[k] || []).push(j); }); return Object.keys(g).map(k => ({ who: k.split('|')[0], what: k.split('|')[1], jobs: g[k] })); };
 export const dueToday = () => openJobs().filter(j => !j.soon && j.ids.length && dayOf(due(j).t) <= 0).sort((a, b) => due(a).t - due(b).t);
 /** testimony you sent whose Capitol deadline passed today, not filed yet: it is said until the day is out (R-440: the countdown jumped to another bill and said nothing of this one) */
 export const shutToday = j => !!j.late && !!j.h?.testimony_deadline && dayOf(toT(j.h.testimony_deadline)) === 0 && j.d?.submitted_by === meId();
-export const notYet = j => ({ approve: 'not approved yet', second: 'no second look yet', write: 'not sent yet', fix: 'not fixed yet' })[j.kind] || 'not filed yet';
+export const notYet = j => ({ approve: 'not approved yet', second: 'no second approval yet', write: 'not sent yet', fix: 'not fixed yet' })[j.kind] || 'not filed yet';
 // First what still has a time today, then what passed it today and is taken until tomorrow, then the rest: one that is past never hides the minutes left on another (R-440).
 const byToday = j => dayOf(j.cap) <= 0 ? 0 : shutToday(j) ? 1 : 2;
 export const outFirst = (a, b) => byToday(a) - byToday(b) || a.cap - b.cap;
@@ -485,7 +485,7 @@ const stoppedWith = (b, d, x, st) => { const id = d?.id || `new-${x.row.id}`, on
 /** the last week's hearings that began without our testimony, newest first, for the whole team: a miss is said where people look, not only on the bill's page. how: where it had got to, and with whom. mine: I lead the bill, or it was with me */
 export const missedLately = () => { const from = now() - 168, ids = new Set((db.hearings || []).filter(r => r.status !== 'cancelled' && toT(r.scheduled_at) > from && toT(r.scheduled_at) <= now()).map(r => r.bill_id));
   return S.bills.filter(b => ids.has(b.raw.id) && b.stage !== 'stopped').flatMap(b => wentWithout(b.number).filter(x => x.at > from).map(x => { const d = (db.drafts?.[b.raw.id] || []).find(d => !/^(cancelled|filed)$/.test(d.status) && (d.hearing_id === x.row.id || d.committee === x.code)), st = d && ready(d) ? 'approved' : d?.status;
-    return { bill: b.number, at: x.at, code: x.code, how: (st === 'review' ? 'waited for approval' : st === 'second_review' ? 'waited for a second look' : st === 'approved' ? 'was approved and not filed' : d?.review_note ? 'was sent back to be fixed' : 'was not sent for approval') + stoppedWith(b, d, x, st),
+    return { bill: b.number, at: x.at, code: x.code, how: (st === 'review' ? 'waited for approval' : st === 'second_review' ? 'waited for a second approval' : st === 'approved' ? 'was approved and not filed' : d?.review_note ? 'was sent back to be fixed' : 'was not sent for approval') + stoppedWith(b, d, x, st),
       mine: isLead(b) || !!d && [d.submitted_by, d.approved_by].includes(meId()) || (st === 'review' && (canApprove() || reads(d, x.row, true).includes(meId()))) || (st === 'second_review' && second()) }; })).sort((a, b) => b.at - a.at); };
 // Approved, its hearing begun, and nobody has said whether it went in. It stays in sight until somebody does, and is never called a miss: nobody knows (R-440).
 // The tracker's own "Did it go in?" job is the question, so a filing that is recorded has none. p: only the rows of a bill they lead or testimony they approved.
@@ -543,7 +543,7 @@ function becameOf(t, n, k) {
   const back = d => sent(d) != null && sent(d) >= t.at ? { at: sent(d), say: said(note(d)?.by || (d.asked_by && nameOfId(d.asked_by)), 'sent it back', sent(d)) } : null;
   const open = d => (had(d.submitted_at) || had(d.created_at)) && !had(d.filed_at) && !(sent(d) != null && sent(d) < t.at);      // there when the words were written, and not yet past it
   const [meant, got] = k === 'approve' ? [d => open(d) && !!d.submitted_at && !had(d.approved_at), d => on(d, 'approved_at', 'approved_by', 'approved it') || filed(d) || back(d)]
-    : k === 'second' ? [d => open(d) && !!d.approved_at && !had(d.second_approved_at) && !(d.status === 'approved' && !d.second_approved_at), d => on(d, 'second_approved_at', 'second_approved_by', 'gave it a second look') || filed(d) || back(d)]
+    : k === 'second' ? [d => open(d) && !!d.approved_at && !had(d.second_approved_at) && !(d.status === 'approved' && !d.second_approved_at), d => on(d, 'second_approved_at', 'second_approved_by', 'gave it the second approval') || filed(d) || back(d)]
     : k === 'file' ? [d => open(d) && !!d.approved_at, filed]
     : k === 'check' ? [d => open(d) && !!d.approved_at, d => filed(d) || (missed(d) ? { at: -Infinity, say: 'It did not go in' } : null)]
     : k === 'write' ? [d => !had(d.submitted_at) && !had(d.filed_at), d => on(d, 'submitted_at', 'submitted_by', 'wrote it') || filed(d)]
@@ -562,7 +562,7 @@ function becameOf(t, n, k) {
   return live.every(h => toT(h.scheduled_at) <= now()) ? 'The hearing is over' : '';
 }
 // The words nudges had until 26 Dec 2026, by kind: the titles in KIND, and the ones titleOf makes out of names. Messages already sent keep them.
-const NAMED = { approve: /^(please approve my|approve .+) testimony: /, ask: /^ask .+ for a hearing: /, vote: /^ask .+ for a vote: /, no: /^(the chairs?|one chair) said no: / };
+const NAMED = { approve: /^(please approve my|approve .+) testimony: /, ask: /^ask .+ for a hearing: /, vote: /^ask .+ for a vote: /, no: /^(the chairs?|one chair) said no: /, second: /^give it a second look: / };
 const oldKind = words => Object.keys(KIND).find(k => k !== 'late' && (NAMED[k] ? NAMED[k].test(words) : words.startsWith(`${KIND[k][0].toLowerCase()}${KIND[k].slice(1)}: `)));
 /** what a message nudges about: each bill it names, with the kind of job. [] when it is no nudge. As act.js nudgeSays writes it, or the old way: "@Name the job's title: HB 1, its name. 3 hours left." */
 export const asksIn = t => { const l = nudgeAsks(t.text); if (l.length) return l; const to = /^@\S+ /.exec(t.text), words = to ? t.text.slice(to[0].length) : '', k = to && oldKind(words); return k && words.slice(words.indexOf(': ') + 2).startsWith(`${t.bill}, `) ? [{ bill: t.bill, kind: k }] : []; };
