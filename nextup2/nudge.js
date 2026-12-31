@@ -19,7 +19,7 @@ export const button = (j, who) => {
 K.nudge = j => M.dueNow(j) ? button(j) : '';
 // The first of several is chosen; another is one press away. What they were told lately is said here too, so nobody is reminded twice.
 U.panel('nudge', a => {
-  const arg = String(a || ''), i = arg.lastIndexOf('|'), id = arg.slice(0, i), p = arg.slice(i + 1), j = M.job(id) || M.anyJob(id); if (!j) return { title: 'This is done', html: '<p>Somebody has finished it since. There is nothing to remind anybody of.</p>' };
+  const [id, p = ''] = String(a || '').split('|'), j = M.job(id) || M.anyJob(id); if (!j) return { title: 'This is done', html: '<p>Somebody has finished it since. There is nothing to remind anybody of.</p>' };
   if (M.has(j)) return { title: 'This is with you now', html: `<button type="button" class="btn main" ${does('job', j.id)}>Open it${K.line('next', 28)}</button>` };
   const l = reachable(j), who = l.includes(p) ? p : l[0], r = who && C.nudged(j, who), more = who ? M.toNudge(j, who).length - 1 : 0; if (!who) return { title: `${M.holder(j) || 'Nobody'} is away`, sub: `${M.nameOf(j.bill)}, ${j.bill}`, html: `<p>${AWAY.awaySay(p) || 'A reminder would not be read.'}</p>${K.help(j)}` };
   const others = l.length > 1 ? `<div class="u-field"><p class="u-label" id="nudge-to">To</p><div class="u-chips" role="group" aria-labelledby="nudge-to">${l.map(x => `<button type="button" class="u-chip" aria-pressed="${x === who}" ${does('nudge-to', id, x)}>${esc(x)}</button>`).join('')}</div></div>` : '';

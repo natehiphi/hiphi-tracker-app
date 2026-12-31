@@ -326,7 +326,7 @@ def one_line(p):
         for b in l: b['position'] = 'support'; lead(rec, b, rec.me['id'])
         return l
     t = Page(p, setup=setup, march=True); l = mine(t); s = t.text(); ok(len(l) == 2 and s and t.text('#v-next-up .nx-all').startswith('1 with you'), 'live: two asks of one chair with one last day are one line', [l, s[:200]])
-    ok(re.search(r'Ask Chairs? .+ for a hearing', s) and t.pg.locator('#v-next-up .open .nx-mates button').count() == 1, 'live: it names the chair, and the other bill stands under it', s[:300]); t.shot('one-line'); t.done('one line')
+    ok(re.search(r'Ask Chairs? .+ for a hearing', s) and re.search(r'Also [HS]B\s\d+', t.text('#v-next-up .open .nx-mates')), 'live: it names the chair, and the other bill stands under it', s[:300]); t.press('#v-next-up .nx-all', 600); ok(t.pg.locator('#leaf .wy-sub .wy-row').count() == 1, 'live: and can be opened on its own from All with you', t.text('#leaf')[:300]); t.shot('one-line'); t.done('one line')
 
 @test
 def comes_back(p):
@@ -418,7 +418,7 @@ def only_leads(p):
 def no_clock_on_did_it_go_in(p):
     def base(rec, days): b = fresh(rec); kv = by(rec, 'KV')['id']; lead(rec, b, rec.me['id'], kv); h = hearing(rec, b, days=days); draft(rec, b, h, 'approved', submitted_by=kv, submitted_at=after(days=days - 2)); return b
     def two(rec): quiet(rec); b = base(rec, -1); c = fresh(rec, 1); lead(rec, c, rec.me['id']); hearing(rec, c, days=2); return b
-    t = Page(p, setup=two); s = t.text('#v-next-up .others'); ok('Heard ' in s and 'By ' not in s, 'with a teammate to say if it went in: when it was heard, and no deadline', s); t.done('no clock')
+    t = Page(p, setup=two); t.press('#v-next-up .nx-all', 600); t.press('#leaf [data-key="wy:wait"]', 400); s = t.text('#leaf .wy-foot'); ok('Heard ' in s and 'With Kevin to say if it was filed' in s and re.search(r'\d+:\d\d\s[AP]M', s) and 'By ' not in s and 'by ' not in s, 'with a teammate to say if it went in: when it was heard, and no deadline', s); t.done('no clock')
     def march(rec): quiet(rec); rec.data['session_calendar'] = [c for c in rec.data['session_calendar'] if c['session_year'] != 2027]; b = base(rec, -0.2); b['position'] = 'oppose'; return b      # a bill we oppose: no chair is asked, so this is its one job
     t = Page(p, setup=march, on=datetime.datetime(2026, 3, 19, 20, 0)); n = f"HB {int(t.x['bill_number'][2:])}"; t.pg.evaluate('n => window.__nextup.APP.leaf("bill", n)', n); t.pg.wait_for_timeout(700); s = t.text('#v-bill'); ok(re.search(r'Kevin has to say if it was filed Heard \S+ [AP]M today', s), 'the bill says when it was heard', s[:400])
     t.pg.evaluate("() => window.__nextup.APP.close(true)"); t.pg.wait_for_timeout(500); t.pg.evaluate("() => { location.hash = '#bills'; }"); t.pg.wait_for_timeout(900); seen = ''
@@ -463,7 +463,7 @@ def new_bills_say_when(p):
     try:
         RPC['triage_queue'] = lambda body, rec: [{'id': i, 'bill_number': 'HB9001', 'chamber': 'house', 'title': 'RELATING TO HEALTH.', 'description': 'Health.', 'introduced_at': None, 'companions': [], 'matches': ['health'], 'lookalike': None}]
         def setup(rec): quiet(rec); rec.me['can_approve'] = True; rec.data['session_calendar'] = [c for c in rec.data['session_calendar'] if c['session_year'] != 2027]; hearing(rec, {'id': i}, days=2)      # it matches no issue's lead: the approver's to sort (R-440)
-        t = Page(p, setup=setup, on=datetime.datetime(2026, 3, 16, 19, 0)); rec_h = t.rec.data['hearings'][-1]; rec_h['scheduled_at'] = '2026-03-18T19:00:00Z'; t.pg.reload(); t.pg.wait_for_function("document.documentElement.dataset.ready === '1'"); t.pg.wait_for_timeout(1800); s = t.text('#v-next-up'); ok(('Sort 1 new bill' in s or '1 new bill to sort' in s) and 'irst hearing Wed 18 March' in s and 'on top of it' not in s, 'the date of the first hearing stands beside them', s); t.done('new bills')
+        t = Page(p, setup=setup, on=datetime.datetime(2026, 3, 16, 19, 0)); rec_h = t.rec.data['hearings'][-1]; rec_h['scheduled_at'] = '2026-03-18T19:00:00Z'; t.pg.reload(); t.pg.wait_for_function("document.documentElement.dataset.ready === '1'"); t.pg.wait_for_timeout(1800); s = t.text('#v-next-up'); t.press('#v-next-up .nx-all', 600); a = t.text('#leaf'); ok('Sort 1 new bill' in s and 'New bill to sort' in a and re.search(r'first hearing is Wed 9:00\sAM', a), 'the first page offers them, and the date of the first hearing stands beside them in All with you', [s, a]); t.done('new bills')
     finally: RPC['triage_queue'] = was
 
 JOB = "([k, n]) => { const j = window.__nextup.M.state().jobs.find(j => !j.done && j.kind === k && j.bill === n); window.__nextup.APP.go('next-up', j.id); }"
@@ -475,13 +475,13 @@ def chosen_in_time(p):
 
 @test
 def nothing_here_says_where(p):
-    """practice: somebody with nothing to do that morning is shown whose day is busy, one press away; the words stand clear of the clock (R-441)"""
+    """practice: somebody with nothing to do that morning reads how our bills stand and has one press to the Big Picture; whose day is busy stands on their own page (R-451)"""
     for size in (LAPTOP, (1280, 720), PHONE, (360, 640), (768, 1024)):
-        t = Practice(p, 'NT', size); s = t.text('#v-next-up .nx-try'); ok(re.search(r'See Kris’s day', s) and re.search(r'Kris has the most to do: \d+ jobs\.', s), f'{size[0]}: it says who has the most to do', s or t.text()[:200])
-        r = t.js("const q = s => document.querySelector('#v-next-up .open ' + s).getBoundingClientRect(), a = q('.nx-try'), c = q('.dawn svg'), o = document.querySelector('#v-next-up .open').getBoundingClientRect(); return { words: Math.round(a.bottom), clock: Math.round(c.top), seen: Math.round(o.bottom - c.top), wide: document.documentElement.scrollWidth - innerWidth }")
-        ok(r['words'] <= r['clock'] and r['seen'] > 60 and r['wide'] <= 0, f'{size[0]}x{size[1]}: the words stand above the clock, and the clock is seen', r); t.shot(f'elsewhere-{size[0]}')
-        if size == PHONE: t.press('#v-next-up .nx-try a', 2500); ok('as=KR' in t.pg.url and re.search(r'\d+ ?with you', t.text()), 'pressed: Kris’s day, with its jobs', t.text()[:160])
+        t = Practice(p, 'NT', size); s = t.text('#v-next-up .open'); ok(re.search(r'^Nothing due today \d+ of our bills (is|are) at risk', s) and t.text('#v-next-up .nx-try') == 'See the Big Picture', f'{size[0]}: it says how our bills stand, and one press leads there', s[:200])
+        r = t.js("const o = document.querySelector('#v-next-up .open').getBoundingClientRect(), b = document.querySelector('#v-next-up .nx-try .btn').getBoundingClientRect(); return { seen: b.top >= o.top && b.bottom <= Math.min(o.bottom, innerHeight), wide: document.documentElement.scrollWidth - innerWidth }"); ok(r['seen'] and r['wide'] <= 0, f'{size[0]}x{size[1]}: the button is on the first screen, nothing sideways', r); t.shot(f'elsewhere-{size[0]}')
+        if size == PHONE: t.press('#v-next-up .nx-try .btn', 900); ok(t.pg.evaluate('location.hash') == '#picture', 'pressed: the Big Picture', t.pg.evaluate('location.hash'))
         t.done(f'nothing here {size[0]}')
+    t = Practice(p, 'NT'); t.pg.evaluate("() => window.__nextup.APP.go('me')"); t.pg.wait_for_timeout(700); s = t.text('#page'); ok('See it as somebody else' in s and t.pg.locator('#page a[href*="as=KR"]').count() == 1, "the others' days are one press away on their own page", s[:300]); t.b.close()
     t = Practice(p, 'KR'); ok(t.pg.locator('#v-next-up .nx-try').count() == 0, 'somebody with jobs is not sent away'); t.b.close()
 
 @test

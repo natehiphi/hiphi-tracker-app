@@ -4,7 +4,7 @@
 import sys, json, pathlib
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import nextup2_live as L
-from nextup2_live import sync_playwright, ok, quiet, lead, by, fresh, hearing, draft, after, signs, key, res, ONLY
+from nextup2_live import sync_playwright, ok, quiet, lead, by, fresh, hearing, draft, after, signs, key, res, ONLY, soft
 
 PATCH = {'can.js': [('words: DEMO,', 'words: true,')]}
 def change(route):
@@ -100,8 +100,9 @@ def the_writer_reads_the_remarks(p):
         return b, d
     for name, w, h in (SIZES[0], SIZES[2]):
         t = P(p, setup, w=w, h=h); s = t.paper(); t.shot(f'writer-{name}')
-        ok(s.count('Say where the number is from.') == 1 and s.index('one in four') < s.index('Say where the number'), f'{name}: the remark stands under its paragraph, once', s)
-        ok('Too short.' in s and 'This paragraph has changed since. It was about: “We support this measure.”' in s and 'Kris' in s, f'{name}: a remark on words that are gone says what it was about', s); ok(t.fits(), f'{name}: nothing runs off the side'); t.done(name)
+        up = t.text('#v-next-up .open'); ok(up.count('Say where the number is from.') == 1 and up.index('Say where the number') < up.index('one in four') < up.index('To the Committee on Health and Human'), f'{name}: on the first page the remark stands before its paragraph, once, and both before the rest', up)
+        ok('Too short.' in s and 'This paragraph has changed since. It was about: “We support this measure.”' in s and 'Kris' in s, f'{name}: a remark on words that are gone says what it was about', s)
+        t.press('#v-next-up .open [data-do=nx-read]', 600); s = t.paper(); up = t.text('#v-next-up .open'); ok(up.count('Say where the number is from.') == 1 and s.index('To the Committee on Health and Human') < s.index('one in four') < s.index('Please pass this bill') and (s.index('one in four') < s.index('Say where the number') < s.index('Please pass this bill') if w > 999 else 'one in four' in t.text('#v-next-up .open .paper .marked')), f'{name}: read whole, it stands under its paragraph, once; on the phone it stays above the clock and the paragraph is marked', up); ok(t.fits(), f'{name}: nothing runs off the side'); t.done(name)
 
 @test
 def cannot_be_read(p):
@@ -161,7 +162,7 @@ def your_own(p):
             t.pg.evaluate('window.__nextup.APP.close(true)'); bill_page(t, key(b), 700); t.press('#v-bill [data-do=approveown]', 1500)
             ok(t.moves() == ['approve'], f'own {name}: then it is approved', [t.moves(), t.said_all()[:200]])
         else:
-            if not t.moves(): bill_page(t, key(b), 700); t.press('#v-bill [data-do=approveown]', 1500)
+            if not t.moves(): ok('could not be read just now' in s, f'own {name}: it says so', s[:300]); t.press('#leaf [data-do=main]', 1500)
             ok(t.moves() == ['approve'], f'own {name}: the words cannot be read, so it is approved as before', [t.moves(), t.said_all()[:200]])
         t.done(f'own {name}', allow=('Failed to load resource',) if mode == 'down' else ())
 
@@ -215,7 +216,7 @@ def the_change_is_on_screen(p):
         def setup(rec):
             x = reading(NEW)(rec); rec.data['letter_versions'] = [{'id': 1, 'draft_id': x[1]['id'], 'step': 'look', 'body': '\n'.join(NINE)}]; rec.me['prefs'] = {'letters_read': {x[1]['id']: 1}}; return x
         t = P(p, setup, w=w, h=h); ok(not t.pg.locator('#v-next-up .open .nx-fold').count(), f'since {name}: changed words are never folded'); t.press('#v-next-up .open [data-do=changes]', 900); ok(seen7(t) is True, f'since {name}: Show changes brings paragraph 7 into sight', seen7(t)); t.done(f'since on screen {name}')
-    t = P(p, reading(NINE), w=375, h=812); ok(t.pg.locator('#v-next-up .open .nx-fold').count() == 1, 'unchanged: folded on the phone as before'); t.done('unchanged fold')
+    t = P(p, reading(NINE), w=375, h=812); ok(not t.pg.locator('#v-next-up .open :is(.nx-fold, .nx-read)').count() and NINE[7] in t.paper(), 'unchanged: what one is asked to approve is never cut, on the phone either (R-451)', t.paper()[-300:]); t.done('unchanged, whole')
 
 def approved_job(copy, doc=NEW):
     def setup(rec):
@@ -252,7 +253,7 @@ def the_second_look(p):
     for name, w, h in BOTH:
         t = P(p, second_job(), w=w, h=h); s = band(t); t.shot(f'7-second-{name}'); ok('Changed since Kris approved it' in s and 'Kris approved it.' != s.strip() and not t.pg.locator('#v-next-up .open .paper > .band >> nth=0').locator('svg').count(), f'second look {name}: says it changed, with no tick', s)
         t.press('#v-next-up .open [data-do=changes]', 900); ok(seen7(t) is True, f'second look {name}: and shows what', seen7(t)); t.done(f'second look {name}')
-    t = P(p, second_job(doc=NINE)); s = band(t); ok('Kris approved it. One more look.' in s and 'Changed' not in s, 'second look, the same words: as before', s); t.done('second look, same')
+    t = P(p, second_job(doc=NINE)); s = band(t); ok('Kris approved it. It needs a second approval.' in s and 'Changed' not in s, 'second approval, the same words: as before', s); t.done('second look, same')
 
 @test
 def the_last_approval_counts(p):
@@ -276,7 +277,7 @@ def the_practice_copy(p):
     for name, w, h in BOTH:
         b = p.chromium.launch(); g = b.new_page(viewport={'width': w, 'height': h}); errs = []; g.on('pageerror', lambda e: errs.append(str(e)[:160]))
         def go(who): g.goto(f'{L.BASE}/nextup2.html?demo=1&as={who}'); g.wait_for_function("document.documentElement.dataset.ready === '1'"); g.wait_for_timeout(500)
-        def openit(n): g.evaluate("n => { const M = window.__nextup.M, j = M.jobsFor(n).find(x => !x.done && x.d); location.hash = '#next-up'; setTimeout(() => window.__nextup.APP.verbs['nx-open'](j.id), 50) }", n); g.wait_for_timeout(900)
+        def openit(n): g.evaluate("n => { const M = window.__nextup.M, j = M.jobsFor(n).find(x => !x.done && x.d); location.hash = '#next-up'; setTimeout(() => window.__nextup.APP.verbs['nx-open'](j.id), 50) }", n); g.wait_for_timeout(1400)
         def says(): return ' '.join(g.locator('#v-next-up .open .paper .band:visible').all_inner_texts())
         def rewrite(i, words, way='[data-do=leaf][data-b^="doc:"]'): g.locator('#v-next-up .open ' + way).first.click(); g.wait_for_timeout(700); g.locator('#leaf textarea').nth(i).fill(words); g.wait_for_timeout(400)
         go('KR'); openit('HB 1523'); g.locator('#v-next-up .open [data-do=main]').click(); g.wait_for_timeout(800); go('KV'); openit('HB 1523'); ok('Kris approved it.' in says(), f'practice {name}: approved', says())
@@ -414,14 +415,14 @@ def practice_approvals(p):
     def paper(n): g.evaluate("n => window.__nextup.APP.leaf('past', n + '|now')", n); g.wait_for_timeout(700); x = g.locator('#leaf .paper > .band').first; return ' '.join(x.inner_text().split()), x.locator('svg').count()
     def side(n, v): g.evaluate("([n, v]) => window.__nextup.APP.verbs.position(n, v)", [n, v]); g.wait_for_timeout(800)
     def right(n, words=None):
-        g.evaluate("n => { const M = window.__nextup.M, j = M.jobsFor(n).find(x => !x.done && x.d); location.hash = '#next-up'; setTimeout(() => window.__nextup.APP.verbs['nx-open'](j.id), 50) }", n); g.wait_for_timeout(900); g.locator('#v-next-up .open [data-do=leaf][data-b^="doc:"]').first.click(); g.wait_for_timeout(700)
+        g.evaluate("n => { const M = window.__nextup.M, j = M.jobsFor(n).find(x => !x.done && x.d); location.hash = '#next-up'; setTimeout(() => window.__nextup.APP.verbs['nx-open'](j.id), 50) }", n); g.wait_for_timeout(1400); g.locator('#v-next-up .open [data-do=leaf][data-b^="doc:"]').first.click(); g.wait_for_timeout(700)
         if words: g.locator('#leaf textarea').nth(1).fill(words); g.wait_for_timeout(300)
         g.locator('#leaf [data-do=rightnow]').click(); g.wait_for_timeout(900)
     fresh_day(); go('KV'); s = paper('HB 2121'); ok('Nate approved it' in s[0] and s[1], 'practice, approved before the day: as before', s); go('NT'); side('HB 2121', '1.5'); go('KV'); right('HB 2121', 'Other words that nobody approved.')
     for who, says in (('KV', 'Nate'), ('KR', 'Nate'), ('NT', None)): go(who); s = paper('HB 2121'); ok(not s[1] and 'approved it.' not in s[0].replace('Changed since Nate approved it.', '').replace('Changed since you approved it.', '') and (not says or 'Changed since Nate approved it' in s[0]), f'practice, approved before the day, then rewritten: seen as {who}', s)
     fresh_day(); go('KV'); g.evaluate("location.hash = '#bill/HB2121/testimony'"); g.wait_for_timeout(900); g.locator('#v-bill [data-do=leaf][data-a=early]').first.click(); g.wait_for_timeout(700); g.locator('#leaf textarea').nth(1).fill('Begun early for the next committee.'); g.wait_for_timeout(300); g.locator('#leaf [data-do=keepearly]').click(); g.wait_for_timeout(900); g.evaluate('window.__nextup.APP.close(true)'); s = paper('HB 2121')
     ok('Nate approved it.' in s[0] and s[1] and 'Begun early' not in g.inner_text('#leaf .paper'), 'practice, the next testimony is begun: the approved one keeps its own words', s)
-    fresh_day(); go('KR'); g.evaluate("() => { const M = window.__nextup.M, j = M.jobsFor('HB 1523').find(x => !x.done && x.d); location.hash = '#next-up'; setTimeout(() => window.__nextup.APP.verbs['nx-open'](j.id), 50) }"); g.wait_for_timeout(900); g.locator('#v-next-up .open [data-do=main]').click(); g.wait_for_timeout(800)
+    fresh_day(); go('KR'); g.evaluate("() => { const M = window.__nextup.M, j = M.jobsFor('HB 1523').find(x => !x.done && x.d); location.hash = '#next-up'; setTimeout(() => window.__nextup.APP.verbs['nx-open'](j.id), 50) }"); g.wait_for_timeout(1400); g.locator('#v-next-up .open [data-do=main]').click(); g.wait_for_timeout(800)
     go('NT'); side('HB 1523', '-1'); go('KV'); right('HB 1523'); s = paper('HB 1523'); ok('Changed since Kris approved it' in s[0] and not s[1], 'practice, our side turned and no word changed: the approval was for the other side', s)
     go('NT'); side('HB 1523', '1'); go('KV'); right('HB 1523'); s = paper('HB 1523'); ok('Kris approved it.' in s[0] and 'Changed' not in s[0], 'practice, back to the side it was approved for: approved', s)
     go('NT'); side('HB 1523', '-1'); go('KV'); right('HB 1523')
@@ -430,11 +431,12 @@ def practice_approvals(p):
 @test
 def the_request_stays(p):
     for name, w, h in BOTH:
-        t = P(p, sent_back(), w=w, h=h); want = 'Kris asked for a change to paragraph 3'; t.shot(f'5-sent-back-{name}'); ok(want in band(t), f'sent back {name}: who and which paragraph', band(t))
-        ok(on_screen(t, '#v-next-up .open .paper > .band'), f'sent back {name}: the request is on the first screen')
-        change_words(NINE[:2] + ['In our communities, one in four high school students has tried one (Youth Risk Behavior Survey, 2025).'] + NINE[3:]); t.press('#v-next-up .open [data-words-again]', 1500); t.shot(f'5-fixed-{name}'); s = band(t)
+        t = P(p, sent_back(), w=w, h=h); want = 'Kris asked for a change to paragraph 3'; t.shot(f'5-sent-back-{name}'); top = '#v-next-up .open ' + ('.nx-asked' if name == 'phone' else '.paper .comment'); s = t.text(top); marked = t.text('#v-next-up .open .paper .marked')
+        ok('Kris' in s and 'Say where the number is from.' in s and marked[:40] == NINE[2][:40], f'sent back {name}: who, what, and the paragraph it is about', [s, marked])
+        ok(on_screen(t, top), f'sent back {name}: the request is on the first screen')
+        change_words(NINE[:2] + ['In our communities, one in four high school students has tried one (Youth Risk Behavior Survey, 2025).'] + NINE[3:]); t.press('#v-next-up .open [data-words-again]', 1500); t.shot(f'5-fixed-{name}'); ok('Say where the number is from.' in t.text(top), f'sent back {name}: the request is still there', t.text(top)); t.press('#v-next-up .open [data-do=nx-read]', 700); s = band(t)
         ok(want in s and 'changed' not in s.replace('change to', '') and 'Survey' in t.paper(), f'sent back {name}: still said after their own fix is read again, not as somebody else’s change', s); t.done(f'sent back {name}')
-    t = P(p, sent_back(None)); ok('Kris asked for a change' in band(t) and 'paragraph' not in band(t), 'sent back, no paragraph: says only that', band(t)); t.done('sent back, whole')
+    t = P(p, sent_back(None)); t.press('#v-next-up .open [data-do=nx-read]', 700); ok('Kris asked for a change' in band(t) and 'paragraph' not in band(t), 'sent back, no paragraph: says only that', band(t)); t.done('sent back, whole')
 
 @test
 def the_small_words(p):

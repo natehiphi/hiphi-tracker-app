@@ -202,8 +202,6 @@ export const asks = scope => inScope(scope).filter(b => /needs|heard/.test(stand
 export const askers = b => { const j = openJobs().find(x => x.b === b && asking(x) && x.ids.length); return j ? j.ids.map(nameOfId) : b.leads; }, askIsMine = b => askers(b).includes(me());
 /** the practice copy, opened as the person who is signed in */
 export const practise = () => `?demo=1${db.me?.initials ? `&amp;as=${encodeURIComponent(db.me.initials)}` : ''}#next-up`;
-/** practice only: a teammate with something to do on this morning, the most first; for the page of somebody who has nothing */
-export const busiest = () => people().filter(p => p !== me()).map(p => ({ who: p, n: mine(p).filter(j => !j.done).length })).filter(x => x.n).sort((x, y) => y.n - x.n)[0];
 /** the same, said before a day: who is to ask */
 export const askerTo = b => { const l = askers(b); return !l.length ? 'No lead, ask' : l.length === 1 && l[0] === me() ? 'You ask' : `${any(l.map(p => p === me() ? 'You' : p))} to ask`; };
 /** our letter for this bill at this hearing is in */
@@ -547,7 +545,7 @@ function becameOf(t, n, k) {
   return live.every(h => toT(h.scheduled_at) <= now()) ? 'The hearing is over' : '';
 }
 // The words nudges had until 26 Dec 2026, by kind: the titles in KIND, and the ones titleOf makes out of names. Messages already sent keep them.
-const NAMED = { approve: /^(please approve my|approve .+) testimony: /, ask: /^ask .+ for a hearing: /, vote: /^ask .+ for a vote: /, no: /^(the chairs?|one chair) said no: /, second: /^give it a second look: / };
+const NAMED = { approve: /^(please approve my|approve .+) testimony: /, ask: /^ask .+ for a hearing: /, vote: /^ask .+ for a vote: /, no: /^(the chairs?|one chair) said no: /, second: /^give it a second look: /, position: /^choose our (side|position): / };
 const oldKind = words => Object.keys(KIND).find(k => k !== 'late' && (NAMED[k] ? NAMED[k].test(words) : words.startsWith(`${KIND[k][0].toLowerCase()}${KIND[k].slice(1)}: `)));
 /** what a message nudges about: each bill it names, with the kind of job. [] when it is no nudge. As act.js nudgeSays writes it, or the old way: "@Name the job's title: HB 1, its name. 3 hours left." */
 export const asksIn = t => { const l = nudgeAsks(t.text); if (l.length) return l; const to = /^@\S+ /.exec(t.text), words = to ? t.text.slice(to[0].length) : '', k = to && oldKind(words); return k && words.slice(words.indexOf(': ') + 2).startsWith(`${t.bill}, `) ? [{ bill: t.bill, kind: k }] : []; };

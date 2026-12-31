@@ -16,7 +16,7 @@ import * as W from './words.js';
 import { how } from './reach.js';
 import { soon } from './soon.js';
 import { STAND_IN_HOURS } from '../staff6/model.js';
-import { sinceBox, sinceWaits } from './since.js';
+import { sinceBox, sinceWaits, lostBox } from './since.js';
 import * as AWAY from './awayui.js';
 import { followUps, askRests, isMuted } from './asks.js';
 import { moves } from './withyou.js';
@@ -97,11 +97,13 @@ const FIRST = 34, WHOLE = 64, count = s => (String(s).match(/[^\s\u00a0]*[\p{L}\
 // The request stands whole on top, then the first lines, which fade; one press opens it all. A letter that is there to be approved is never cut.
 function firstLines(html, id, most = FIRST, bare = false) {
   const t = document.createElement('template'); t.innerHTML = html; const w = $('.words', t.content); if (!w) return html;
-  const ask = $('.comment', w), mark = $('.marked', w); if (ask) { w.prepend(ask); if (mark) ask.after(mark); $$('.to', w).forEach(e => e.remove()); }
+  // Every request, each with the paragraph it is about right under it.
+  const asks = [...w.querySelectorAll('.comment')], ask = asks[0], about = c => { let p = c.previousElementSibling; while (p?.matches('.comment')) p = p.previousElementSibling; return p?.matches('.marked') ? p : null; };
+  const its = [...w.querySelectorAll('.marked')]; if (ask || its.length) { w.prepend(...new Set(asks.map(c => [c, about(c)]).flat().filter(Boolean).concat(its))); $$('.to', w).forEach(e => e.remove()); }
   if (bare || ask) $('.band', t.content)?.remove();      // "Kris asked for a change" is said by the request itself
-  if (count(w.textContent) - count(ask?.textContent || '') <= most) return t.innerHTML;      // short enough to stand there whole: nothing to open
+  if (count(w.textContent) - asks.reduce((n, c) => n + count(c.textContent), 0) <= most) return t.innerHTML;      // short enough to stand there whole: nothing to open
   let n = 0, cut = false; [...w.querySelectorAll(':scope > :not(.comment), :scope > dl > *')].filter(e => e.tagName !== 'DL').forEach(e => {
-    if (cut) return e.remove(); const c = count(e.textContent), room = FIRST - n; n += c;
+    const mine = its.includes(e); if (cut && !mine) return e.remove(); const c = count(e.textContent), room = mine ? FIRST : FIRST - n; n += c;
     if (c > room + 8) { e.textContent = `${e.textContent.trim().split(/\s+/).slice(0, Math.max(room, 8)).join(' ')}…`; cut = true; } else if (n >= FIRST) cut = true;
   });
   const gone = cut && n > 0; if (!gone) return t.innerHTML; w.classList.add('nx-fades'); w.removeAttribute('tabindex'); w.dataset.do = 'nx-read'; w.dataset.a = id;
@@ -125,9 +127,9 @@ function paper(j) {
   const b = j.b, bare = j.kind === 'position' || j.kind === 'assign';
   // No position yet, or nobody to write: what stands here is what the bill would do, not a letter.
   const page = bare ? `<div class="paper"><div class="band quiet"><span>What it would do</span>${KIT.web(b.raw.state_url) ? `<a class="k-diff" href="${esc(b.raw.state_url)}" target="_blank" rel="noopener"><b>Read the bill</b><span class="sr">, opens the Capitol’s site</span></a>` : ''}</div><div class="words" tabindex="0" role="region" aria-label="What the bill would do"><p>${whole(keep(b.about || b.name))}</p></div></div>` : letter(j);
-  const uncut = signs(j) || panel?.kind === 'change' || KIT.shown.has(j.id), ask = phone.matches && !uncut && j.comment;      // on the phone the request stands above the clock, once
+  const uncut = signs(j) || panel?.kind === 'change' || KIT.shown.has(j.id), ask = phone.matches && !uncut && j.comment; let above = false;      // on the phone the request stands above the clock, once
   const points = j.kind === 'write' && (b.position && b.position !== 'm' || b.position === 0 && M.pointsOn(j.bill).list.length) ? `<button type="button" class="nx-points" ${does('nx-points', j.bill)}>Talking points${line('next', 24)}</button>` : '';
-  return `<div class="sheet${uncut ? '' : ' nx-short'}">${newer(j)}${uncut ? page : short((ask ? page.replace(/<div class="comment[^>]*>.*?<\/div>/s, '') : page).replace(/(Started[^<]*?\.) Not approved yet\./, '$1'), !!ask)}${points}${hearing(j)}</div>`;
+  return `<div class="sheet${uncut ? '' : ' nx-short'}">${newer(j)}${uncut ? page : short((ask ? page.replace(/<div class="comment[^>]*>.*?<\/div>/gs, c => !above && c.includes(esc(ask.text)) ? (above = true, '') : c) : page).replace(/(Started[^<]*?\.) Not approved yet\./, '$1'), !!ask)}${points}${hearing(j)}</div>`;
 }
 // While a change is being asked for, each paragraph can be pressed to say which one is meant, and what is typed shows where it will stand.
 function letter(j) {
@@ -172,7 +174,7 @@ const nameLine = n => `<p class="name" data-name><button type="button" ${does('l
 const forCode = j => j.h && M.nextUp().some(x => x !== j && x.bill === j.bill && x.kind === j.kind) ? `<p class="nx-whom">For ${esc(M.committee(j.code).full)}</p>` : '', whom = j => forCode(j) + forWhom(j);
 const forWhom = j => (t => t ? `<p class="nx-whom nx-for">${esc(t)}</p>` : '')(AWAY.forSay(j));
 const field = (id, cls, head, time, does2, right) => `<article class="fld job open${cls}" data-k="job:${esc(id)}"><div class="g"></div><div class="in"><div class="head">${head}</div><div class="doing"><div class="time">${time}</div>${does2}</div>${right || ''}</div></article>`;
-const opened = (j, told) => { const t = times(j), n = nth(j.id), ask = phone.matches && !signs(j) && panel?.kind !== 'change' && j.comment; return field(j.id, `${tone(j)}${panel ? ' nx-choosing' : ''}`, `<h1 class="d" tabindex="-1">${M.kind(j).title}</h1>${nameLine(j.bill)}${n ? `<p class="nx-run">${n}</p>` : ''}${whom(j)}${mateLine(j)}${ask ? `<p class="comment nx-asked">${ask.by ? `<b>${esc(ask.by)}</b> ` : ''}${esc(ask.text)}</p>` : ''}`, `${face(j, told && !panel)}${said(t.big, t.note)}`, acts(j), paper(j)); };
+const opened = (j, told) => { const t = times(j), n = nth(j.id), ask = phone.matches && !signs(j) && panel?.kind !== 'change' && j.comment; return field(j.id, `${tone(j)}${panel ? ' nx-choosing' : ''}`, `<h1 class="d" tabindex="-1">${M.kind(j).title}</h1>${nameLine(j.bill)}${n ? `<p class="nx-run">${n}</p>` : ''}${whom(j)}${mateLine(j)}${ask ? `<p class="comment nx-asked">${KIT.asker(j) ? `<b>${esc(KIT.asker(j))}</b> ` : ''}${esc(ask.text)}</p>` : ''}`, `${face(j, told && !panel)}${said(t.big, t.note)}`, acts(j), paper(j)); };
 // A job that is no bill's: its title, what it is about, and its one or two buttons.
 const openedX = x => field(x.id, ' nx-x', `<h1 class="d" tabindex="-1">${esc(x.title)}</h1>${x.bill ? nameLine(x.bill) : ''}`, `${x.page != null ? page(x.page) : ''}${said(x.big || x.say || '', x.big ? [x.say].flat().filter(Boolean) : [])}`, x.acts || `<div class="acts"><button type="button" class="btn main" ${does(...x.press)}>${esc(x.label || 'Open it')}${line('next', 28)}</button></div>`, x.paper || '');
 const nextSay = (j, safe = esc) => !j ? '' : j.done ? `${j.ids.length ? safe(M.who(j)) : 'Somebody'} filed it` : j.kind === 'second' ? M.secondAway(j).length ? 'It waits for the second approval' : `${safe(M.who(j))} gives the second approval next` : `${M.has(j) ? 'You file' : `${safe(M.who(j) || 'Somebody')} files`} it next`;
@@ -192,7 +194,7 @@ const toRead = j => /^(write|fix)$/.test(j.kind) && willRead(j);
 /** approved, due today and not filed by whoever has it: whoever approved it, or may, is told */
 export const unfiled = j => !j.done && /^(file|late)$/.test(j.kind) && !M.has(j) && j.ids.length > 0 && j.cap > M.now() && (j.behind || M.dayOf(j.cap) <= 0) && (j.d?.approved_by === M.meId() || j.d?.second_approved_by === M.meId() || !!M.personOf(M.me())?.can_approve);
 const outWithPassed = () => (l => l.some(M.shutToday) ? l : [])(M.stillOut());
-const theirs = () => [...new Set(M.behind().filter(j => !M.has(j) && (j.by === M.me() || M.isLead(j.b) || toRead(j))).concat(M.state().jobs.filter(unfiled), outWithPassed()))].sort(M.outFirst), pressing = () => { const j = theirs()[0]; return j && (M.dayOf(j.cap) <= 0 || M.shutToday(j)) ? j : null; };
+const theirs = () => [...new Set(M.behind().filter(j => !M.has(j) && (j.by === M.me() || M.isLead(j.b) || toRead(j))).concat(M.state().jobs.filter(unfiled), outWithPassed()))].sort(M.outFirst), pressing = () => { const j = theirs()[0]; return j && (M.dayOf(j.cap) <= 0 || M.shutToday(j) || j.cap - M.now() <= C.HOURS) ? j : null; };
 /** the testimony of teammates that touches you and is behind: a bill you lead, work you handed on, or what will come to you to approve */
 export const behindYou = () => theirs();
 // One yellow line, only when a teammate has under two hours left, or missed the Capitol's hour today, and only where you may do something about it.
@@ -227,7 +229,7 @@ function out(j) {
   const gone = AWAY.approveSay(j) ? AWAY.nobodySay(j) : '';
   return `<article class="fld job open mate nx-out" data-k="job:${j.id}"><div class="g"></div><div class="in"><div class="head"><h1 class="d" tabindex="-1">${M.others(j).length < 2 ? `${esc(w)} has it` : j.kind === 'approve' ? 'Waiting for approval' : j.kind === 'second' ? 'Waiting for the second approval' : `With ${esc(w)}`}</h1><p class="name" data-name><button type="button" ${does('leaf', 'bill', j.bill)}>${whole(esc(M.bill(j.bill).name))}, <span class="nb"><b>${esc(j.bill)}</b>${line('next', 24, 3)}</span></button></p>${also}</div><div class="doing"><div class="time"><div class="pic">${KIT.clock(j.cap)}</div><div class="say"><b>${M.shutToday(j) ? `N${M.notYet(j).slice(1)}` : j.late ? `Late, until <span class="nb">${esc(M.time(j.cap))}</span>` : M.left(j.cap)}</b><span class="nx-note">${M.shutToday(j) ? `Accepted late until ${keep(M.when(j.cap))}${/file|late/.test(j.kind) ? '' : '<br>'}` : ''}${/file|late/.test(j.kind) ? (M.shutToday(j) ? '' : 'Not filed yet') : gone ? '' : M.others(j).length > 1 && /approve|second/.test(j.kind) ? `${esc(w)} can ${does2.replace(/^(approve|give)s/, '$1')}${M.filesNext(j) === M.me() ? ', then you file it' : ''}` : `${esc(w)} ${does2} before ${M.filesNext(j) === M.me() ? 'you can file it' : 'it can be filed'}`}${M.shutToday(j) ? '' : `${gone && !/file|late/.test(j.kind) ? '' : '<br>'}The Capitol closes at ${keep(M.time(j.cap))}`}</span></div></div>${gone}<div class="acts">${told.map(p => `<p class="btn second nx-told">${j.reminded[p].mine ? KIT.nudged(p) : esc(M.remindedSays(j, p))}${line('tick')}</p>`).join('')}${!left.length ? '' : panel && panel.kind === 'nudge' && panel.id === j.id ? `<div class="choose nx-words">${left.length > 1 ? `<label class="nx-to">To <select class="p-select" data-nudgeto>${left.map(p => `<option${p === one ? ' selected' : ''}>${esc(p)}</option>`).join('')}</select></label>` : ''}<p>“${esc(A.nudgeSays(j, one))}”</p><button type="button" class="btn main" ${does('nudge1', j.id, one)}>Send to ${esc(one)}${line('tick')}</button><div class="soft"><button type="button" data-do="nx-cancel">Cancel</button></div></div>` : `<button type="button" class="btn main" ${does('nx-nudge', j.id)}>Nudge ${esc(one)}${line('next', 28)}</button>`}${takes(j)}</div>${was ? `<p class="nx-shared">${passedSays(was)}</p>` : ''}</div></div></article>`;
 }
-const elsewhere = () => { if (hasPlan() && !S.me.is_admin) return `<p class="nx-try"><a class="btn main" href="#plan">Open My Plan${line('next', 28)}</a></p>`; const x = M.busiest(); return !x ? '' : `<p class="nx-try"><a class="btn main" href="${KIT.asWho(x.who)}">See ${esc(x.who)}’s day</a><span>In this practice copy, ${esc(x.who)} has the most to do: ${x.n === 1 ? 'one job' : `${x.n} jobs`}.</span></p>`; };
+const elsewhere = () => `<p class="nx-try"><a class="btn main" href="#plan">Open My Plan${line('next', 28)}</a></p>`;
 function yoursLater() {
   const me = M.personOf(M.me()); if (!me?.is_reviewer || me.is_admin || me.can_approve) return '';
   const from = j => M.toT(j.h.testimony_deadline) - STAND_IN_HOURS, l = M.state().jobs.filter(j => !j.done && j.kind === 'approve' && j.ids.length && !M.has(j) && !M.may(j) && j.d?.submitted_by !== M.meId() && j.h?.testimony_deadline && from(j) > M.now()).sort((a, b) => from(a) - from(b));
@@ -235,11 +237,13 @@ function yoursLater() {
   return `<p class="nx-rest"><button type="button" class="nx-yours" ${does('approvals')}>${l.length} ${one ? 'waits' : 'wait'} for ${esc(who.length > 2 ? 'others' : M.list(who, 'or'))}. You can approve ${one ? 'it' : from(l[0]) === from(l[l.length - 1]) ? 'them' : 'the first'} from ${keep(M.when(from(l[0])))}</button></p>`;
 }
 const goes = h => M.goers(h).includes('You');      // not on the days you are away, as the hearing's own page says
+// Beside open work, today's hearing you said you would go to: one quiet line (R-440).
+const goesLine = () => { const l = M.hearings().filter(h => M.dayOf(h.at) === 0 && h.at + 1 > M.now() && goes(h)); return l.length ? `<button type="button" class="nx-goes" ${does('leaf', 'hearing', l[0].id)}>You are going: ${keep(M.time(l[0].at))}, ${esc(M.roomSay(l[0]))}${l.length > 1 ? `, and ${l.length - 1} more` : ''}</button>` : ''; };
 // What comes next on a day with nothing due: the next hearing that is yours, and the first day something has to be asked for.
 function ahead() {
   const ours = M.hearings().filter(h => goes(h) || h.bills.some(M.mineToo)), h = ours.find(h => goes(h) && M.dayOf(h.at) === 0) || ours[0], out = [];
   const asks = M.state().jobs.filter(j => !j.done && j.soon && M.asking(j) && M.has(j)).sort((a, b) => M.due(a).t - M.due(b).t), day = asks[0] && M.dayOf(M.due(asks[0]).t), same = asks.filter(j => M.dayOf(M.due(j).t) === day);
-  if (h) { const l = h.bills.filter(M.mineToo), n = l.length; out.push({ t: h.at, at: M.dayOf(h.at) > 1 ? M.date(h.at) : `${M.dayOf(h.at) ? 'Tomorrow ' : ''}${M.time(h.at)}`, title: `Hearing, ${M.roomSay(h)}`, say: `${n ? `${M.bill(l[0]).name}, ${l[0]}${n > 1 ? `, and ${n - 1} more` : ''}` : ''}${goes(h) ? `${n ? '. ' : ''}You are going` : ''}`, press: ['leaf', 'hearing', h.id] }); }
+  if (h) { const l = h.bills.filter(M.mineToo), n = l.length; out.push({ t: goes(h) && M.dayOf(h.at) === 0 ? -2e9 : h.at, at: M.dayOf(h.at) > 1 ? M.date(h.at) : `${M.dayOf(h.at) ? 'Tomorrow ' : ''}${M.time(h.at)}`, title: `Hearing, ${M.roomSay(h)}`, say: `${n ? `${M.bill(l[0]).name}, ${l[0]}${n > 1 ? `, and ${n - 1} more` : ''}` : ''}${goes(h) ? `${n ? '. ' : ''}You are going` : ''}`, press: ['leaf', 'hearing', h.id] }); }
   if (same.length) out.push({ t: M.due(same[0]).t, at: M.date(M.due(same[0]).t), title: same.length > 1 ? `Ask for ${same.length} hearings` : M.titleOf(same[0]), say: asks.length > same.length ? `The first of your ${asks.length} bills that need one` : same.length > 1 ? 'Your bills that need one' : `${M.bill(same[0].bill).name}, ${same[0].bill}`, press: same.length > 1 ? ['go', 'picture'] : ['leaf', 'bill', same[0].bill] });
   extras().filter(x => x.aside).forEach(x => out.unshift({ t: -1e9, at: x.say, title: x.title, say: '', press: x.press }));
   return out.sort((a, b) => a.t - b.t).map(x => `<article class="nx-card"><p class="nx-at">${keep(x.at)}</p><h2><button type="button" class="cover" ${does(...x.press)}>${esc(x.title)}</button></h2>${x.say ? `<p class="nx-of">${esc(x.say)}</p>` : ''}</article>`);
@@ -262,7 +266,7 @@ function ending() {
 function stage(tall) {
   const h = holds(), x = openX(), cur = h || x ? null : open(), rest = !h && !x && !cur, end = rest ? ending() : null, l = rest ? [] : coming(cur, x), hot = phone.matches && !h ? l.find(j => !j.x && M.closing(j)) : null, after = l.filter(j => j !== hot), next = after.slice(0, phone.matches ? 1 : 2);
   const small = matchMedia('(max-width:1360px),(max-height:840px)').matches, pic = phone.matches ? innerHeight > 760 && !hot && !panel ? 104 : 74 : end ? end.pic : Math.max(small ? 84 : 104, Math.min(tall - (small ? 470 : 576), 180));
-  const html = `<div class="nx-one">${h ? resting(h, onAfter(h, l)) : x ? openedX(x) : cur ? opened(cur, pic >= 100) : end.html}</div><div class="nx-side">${(end ? end.cards.slice(0, phone.matches ? 1 : 2) : next.map(card)).join('')}${allLine()}${phone.matches ? '' : yellow()}</div>`;
+  const html = `<div class="nx-one">${h ? resting(h, onAfter(h, l)) : x ? openedX(x) : cur ? opened(cur, pic >= 100) : end.html}</div><div class="nx-side">${(end ? end.cards.slice(0, phone.matches ? 1 : 2) : next.map(card)).join('')}${allLine()}${end ? '' : goesLine()}${phone.matches ? '' : lostBox() + yellow()}</div>`;
   return { cls: rest ? 'nx-ended' : '', html, cur, x, pic, hot };
 }
 
@@ -389,7 +393,7 @@ document.addEventListener('keydown', ev => { if (ev.key === 'Escape' && panel &&
 
 // ---------- the keys ----------
 // J and K move the focus through what stands here, so that a screen reader follows; Enter opens what has it, and nothing is approved, sent or filed by moving (home-47).
-const mouse = matchMedia('(hover:hover) and (pointer:fine)'), stops = () => $$('.stage h1, .nx-card .cover, .nx-all, .nx-yellow', V()).filter(e => e.getClientRects().length);
+const mouse = matchMedia('(hover:hover) and (pointer:fine)'), stops = () => $$('.stage h1, .nx-card .cover, .nx-all, .nx-goes, .sn-lost, .nx-yellow', V()).filter(e => e.getClientRects().length);
 const step = by => { if (!mouse.matches) return false; const l = stops(), i = l.indexOf(document.activeElement), n = i < 0 ? (by > 0 && document.activeElement !== document.body && V().contains(document.activeElement) ? 1 : 0) : Math.max(0, Math.min(l.length - 1, i + by)); l[n]?.focus({ preventScroll: true }); };
 key('j', 'The next job on Next Up', () => step(1), { on: 'next-up' }); key('k', 'The job before it', () => step(-1), { on: 'next-up' });
 // While an approval is open. Approve is Shift and A, never a plain a: a letter meant for another window once approved two (19 Sep 2026).

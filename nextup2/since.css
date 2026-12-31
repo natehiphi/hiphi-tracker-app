@@ -1,24 +1,17 @@
 /* Since your last visit: news in the margin, in quiet type. Nothing here is filled, so it never reads as a job. */
 #v-next-up .nx-since:empty{display:none}
 .sn{margin-top:var(--s5);font-size:var(--t1);line-height:20px;position:relative}
-.sn h2{font-size:var(--t2);font-weight:700;line-height:22px;margin-bottom:var(--s1)}
-.sn ul{list-style:none;margin:0;padding:0}
-.sn-line{display:block;width:100%;padding:6px 0;border-radius:var(--s1)}
-.sn-line b,.sn-line span{display:block;overflow-wrap:break-word}
-.sn-line span{color:var(--quiet)}
-.sn-line:hover span{color:var(--ink)}
-.sn-line .nb{font-style:normal;white-space:nowrap}
-.sn-all,.sn-one{padding:6px 0;line-height:20px;font-weight:600;text-decoration:underline;text-underline-offset:5px;text-decoration-thickness:2px;border-radius:var(--s1)}
-.sn-one{display:none;text-align:left}
-.sn-tight .sn{margin-top:var(--s3)}
-.sn-tight :is(h2,ul,.sn-all){display:none}
-.sn-tight .sn-one{display:block;font-weight:600}
-.sn-read :is(h2,b,.sn-one,.sn-all){color:var(--quiet);font-weight:500}
+/* on the laptop, under All with you: only what takes work away */
+.nx-side .nx-since .sn{margin:0}
+.sn-lost{display:block;width:100%;padding:8px 0;text-align:left;font-size:var(--t1);line-height:22px}
+.sn-lost b{display:block}
+.sn-lost span{color:var(--quiet)}
+.sn-lost:hover span{color:var(--ink)}
+.sn-read :is(b,.sn-one){color:var(--quiet);font-weight:500}
 @media (max-width:999px){
   #v-next-up .nx-since{order:0;padding:0 20px 6px}
   .sn{margin:0;font-size:var(--t2)}
-  .sn :is(h2,ul,.sn-all){display:none}
-  .sn .sn-one{display:flex;flex-wrap:wrap;align-content:center;column-gap:.3em;min-height:44px}
+  .sn-one{display:flex;flex-wrap:wrap;align-content:center;column-gap:.3em;min-height:44px;padding:6px 0;text-align:left;line-height:20px;font-weight:600;text-decoration:underline;text-underline-offset:5px;text-decoration-thickness:2px;border-radius:var(--s1)}
 }
 /* the whole list */
 .sn-unread{margin-top:var(--s4);color:var(--quiet)}
