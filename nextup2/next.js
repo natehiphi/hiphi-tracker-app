@@ -77,7 +77,7 @@ function why(j) {
   if (M.closing(j)) { const l = M.left(j.cap).replace(' left', ''); return past ? `${first ? 'First, because it' : 'It'} is accepted for only ${l} more` : first ? `First, because testimony is due in ${l}` : `Testimony is due in ${l}`; }
   // Past the Capitol's deadline, or only behind our own day: two things, and each is said as itself (round 1).
   if (past) return first ? 'Past the deadline, so it comes first' : 'Past the deadline, but still accepted';
-  if (late) return `${first ? 'First: it was to be' : 'It was to be'} ${signs(j) ? 'approved' : 'sent on'} by ${M.dayOf(j.missed) === 0 ? M.time(j.missed) : M.date(j.missed)}`;
+  if (late) { const d = M.dayOf(j.missed); return `Behind since ${d === 0 ? M.time(j.missed) : d > -7 ? LONG[M.date(j.missed).slice(0, 3)] : M.date(j.missed)}`; }
   const d = M.due(j); return d.whose === 'team' ? `The Capitol’s deadline is ${M.when(d.then)}` : M.isToday(j) ? `Due at the Capitol in ${M.left(d.t).replace(' left', '')}` : 'The Capitol’s deadline';
 }
 // The last three quarters of an hour: that late testimony is still taken, and until when. Before that it would only be more to read.
@@ -95,6 +95,7 @@ function page(t) {
   return `<div class="pic nx-page"><svg viewBox="0 0 92 100" aria-hidden="true"><path d="M0 30V18A18 18 0 0 1 18 0H74A18 18 0 0 1 92 18V30Z" class="top"/><path d="M0 30H92V82A18 18 0 0 1 74 100H18A18 18 0 0 1 0 82Z" fill="#fff"/><text x="46" y="22" class="wd">${wd}</text><text x="46" y="83" class="dn">${n}</text></svg></div>`;
 }
 const hears = j => M.hearingsOf(j.bill).find(h => h.rows.some(x => x.id === j.h?.id)) || M.hearingsOf(j.bill)[0];
+const LONG = { Mon: 'Monday', Tue: 'Tuesday', Wed: 'Wednesday', Thu: 'Thursday', Fri: 'Friday', Sat: 'Saturday', Sun: 'Sunday' };
 const said = (big, note) => `<div class="say"><b>${keep(big)}</b>${note.map(x => `<span class="nx-note">${keep(x)}</span>`).join('')}</div>`;
 
 // ---------- the paper beside the job ----------
@@ -190,7 +191,7 @@ APP.onward = e => /^(approve|second)$/.test(e.kind) && !M.mine(M.me()).length ? 
 // ---------- beside it: the next ones, the line to all of it, and a teammate's last two hours ----------
 const dayWord = t => { const d = M.dayOf(t); return d <= 0 ? M.time(t) : d === 1 ? 'Tomorrow' : M.date(t).split(' ').slice(0, 2).join(' '); };
 const card = j => {
-  if (j.x) return `<article class="nx-card" data-j="${esc(j.id)}"><p class="nx-at">${j.at ? esc(j.at) : j.until != null ? keep(dayWord(j.until)) : 'When you can'}</p><h2><button type="button" class="cover" ${does('nx-open', j.id)}>${esc(j.title)}</button></h2><p class="nx-of">${esc([j.say].flat()[0] || '')}</p></article>`;
+  if (j.x) return `<article class="nx-card" data-j="${esc(j.id)}"><p class="nx-at">${j.at ? esc(j.at) : j.until != null ? M.dayOnly(j.until) && M.dayOf(j.until) <= 0 ? 'Today' : keep(dayWord(j.until)) : 'When you can'}</p><h2><button type="button" class="cover" ${does('nx-open', j.id)}>${esc(j.title)}</button></h2><p class="nx-of">${esc([j.say].flat()[0] || '')}</p></article>`;
   const down = backSays(j.id), hot = !down && M.closing(j), t = M.due(j).t, at = hot ? M.left(j.cap) : down ? `Put off until ${down.replace(/^(on|when) /, '')}` : j.kind === 'check' ? 'Heard' : `${M.isPast(j) ? 'Accepted until ' : isLate(j) ? 'Behind, due ' : ''}${dayWord(t)}`;
   return `<article class="nx-card${hot ? ' hot' : ''}" data-j="${esc(j.id)}"><p class="nx-at">${keep(at)}</p><h2><button type="button" class="cover" ${does('nx-open', j.id)}>${M.kind(j).title}</button></h2><p class="nx-of">${whole(esc(M.bill(j.bill).name))}, <span class="nb">${esc(j.bill)}</span>${andMore(j)}${hot ? `, <span class="nb">by ${M.time(j.cap)}</span>` : ''}</p>${whom(j)}</article>`;
 };

@@ -155,7 +155,7 @@ LIST.define('bills', {
    title, order: 'next',
   cols: [
     { key: 'bill', name: 'Bill', phone: 1, cell: b => `<b>${esc(b.name)}</b>, ${nb(esc(b.number))}${muted(b) ? '<small class="li-said">Muted</small>' : ''}${talk().has(b.number) ? '<i class="li-new"></i><span class="sr">, new message</span>' : ''}`, sort: numKey },
-    { key: 'next', name: 'What comes next', width: 268, phone: 2, cell: nextSay, sort: b => hearSay(b) ? [first(b).at, numKey(b)] : soon(b) },
+    { key: 'next', name: 'What comes next', width: 306, phone: 2, cell: nextSay, sort: b => hearSay(b) ? [first(b).at, numKey(b)] : soon(b) },
     { key: 'lead', name: 'Lead', width: 104, phone: 2, cell: (b, phone) => esc(phone ? M.leadSays(b) : lead(b)), sort: b => b.leads.length ? lead(b) : '' },
     { key: 'side', name: 'Position', width: 168, cell: b => esc(M.POSITION[b.position]), sort: b => POS.findIndex(x => x[0] === posOf(b)) },
     { key: 'priority', name: 'Priority', width: 110, extra: true, cell: b => Math.abs(b.position) === 2 ? 'Top' : '', sort: b => Math.abs(b.position) === 2 ? 0 : 1 },
