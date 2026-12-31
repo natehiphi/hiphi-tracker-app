@@ -52,6 +52,9 @@ jobs:
       - name: "Next Up 2: Big Picture, the team’s day, a teammate and the update (R-451)"
         if: ${{ !cancelled() && matrix.shard == 1 }}
         run: python3 tests/nextup2_picture.py http://127.0.0.1:8833
+      - name: "The fresh design, an experiment on practice data: every number is Next Up 2's own (R-451)"
+        if: ${{ !cancelled() && matrix.shard == 1 }}
+        run: python3 tests/fresh_numbers.py http://127.0.0.1:8833
       # machine 2, about 16 minutes
       - name: "Next Up 2: dates on the picks in My Plan, the month as a calendar, and Week beside the hearings"
         if: ${{ !cancelled() && matrix.shard == 2 }}
@@ -62,6 +65,9 @@ jobs:
       - name: "Next Up 2: Bills, Testimony and New to sort as one list (R-451)"
         if: ${{ !cancelled() && matrix.shard == 2 }}
         run: python3 tests/nextup2_lists.py http://127.0.0.1:8833
+      - name: "The fresh design, an experiment on practice data: every view and size, what is done there and its Undo (R-451)"
+        if: ${{ !cancelled() && matrix.shard == 2 }}
+        run: python3 tests/fresh_smoke.py http://127.0.0.1:8833
       # machine 3, about 16 minutes
       - name: "Next Up 2: a late second press on the same spot does nothing to another job, and decides nothing"
         if: ${{ !cancelled() && matrix.shard == 3 }}
