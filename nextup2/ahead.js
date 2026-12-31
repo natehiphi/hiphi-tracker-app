@@ -26,7 +26,7 @@ function lineOf(x) {
   const on = turned.has(x.key) !== !!x.open, all = rest.has(x.key) || x.rows.length <= FEW + 1;
   return `<button type="button" class="ah-line ${x.tone}" aria-expanded="${on}" ${does('aheadline', x.key)}><b>${x.say}</b>${x.sub || !on ? `<span>${[on ? '' : x.names, x.sub].filter(Boolean).join('. ')}</span>` : ''}${line(on ? 'up' : 'down', 24)}</button>${on ? `<div class="ah-in">${(all ? x.rows : x.rows.slice(0, FEW - 1)).join('')}${all ? '' : `<button type="button" class="ah-more" ${does('aheadall', x.key)}>${x.rows.length - FEW + 1} more${line('down', 20)}</button>`}</div>` : ''}`;
 }
-const row = (b, say, act = '') => `<div class="ah-row"><button type="button" ${does('leaf', 'bill', b.number)}><b>${whole(b.name)}, ${nb(b.number)}</b>${say ? `<span>${say}</span>` : ''}</button>${act}</div>`, press = (words, ...p) => `<button type="button" class="btn second small ah-go" ${does(...p)}>${words}</button>`;
+const row = (b, say, act = '') => `<div class="ah-row"><button type="button" ${does('leaf', 'bill', b.number)}><b>${whole(b.name)}</b>, ${nb(b.number)}${say ? `<span>${say}</span>` : ''}</button>${act}</div>`, press = (words, ...p) => `<button type="button" class="btn second small ah-go" ${does(...p)}>${words}</button>`;
 
 const askJob = b => M.jobsFor(b.number).find(M.asking) || null, stopOf = x => M.gateOf(x.bill).t;
 function asks(l, all, open) {
