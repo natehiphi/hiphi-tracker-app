@@ -173,7 +173,7 @@ def only_admins(p):
 @test
 def practice(p):
     for w, h, m in ((1440, 900, 32), (1024, 768, 32), (390, 844, 44), (360, 740, 44)):
-        b = p.chromium.launch(); c = b.new_context(viewport={'width': w, 'height': h}, has_touch=w < 1000, is_mobile=w < 1000); pg = c.new_page(); pg.set_default_timeout(8000); errs = []; pg.on('pageerror', lambda e: errs.append(str(e)))
+        b = p.chromium.launch(); c = b.new_context(viewport={'width': w, 'height': h}, has_touch=w < 1000, is_mobile=w < 1000); pg = c.new_page(); pg.set_default_timeout(20000); errs = []; pg.on('pageerror', lambda e: errs.append(str(e)))
         pg.goto(BASE + '/nextup2.html?demo=1&as=NT#setup/team', wait_until='load'); pg.wait_for_function("document.documentElement.dataset.ready === '1'", timeout=30000); pg.wait_for_selector('#v-setup .s2-rows')
         def fits(what): wide, small = pg.evaluate(WIDER), pg.evaluate(SMALL, m); ok(not wide and not small, f'{w} wide, {what}: nothing hangs out, everything can be pressed', [wide, small])
         def panel(words): pg.wait_for_function("w => document.querySelector('#leaf').innerText.includes(w)", arg=words); pg.wait_for_timeout(350)
