@@ -66,7 +66,7 @@ export function letter(n, h) {
   if (k === 'approve') return x(mine ? `You approve it by ${due}` : `With ${who} to approve`);
   if (k === 'second') return x(mine ? `Your second approval, by ${due}` : `With ${who} for second approval`);
   if (k === 'check') return x(mine ? 'Say if it was filed' : `${who} says if it was filed`);
-  return x(mine ? `Your testimony${k === 'fix' ? ' to fix' : ''}, due ${due}` : `${who} ${k === 'fix' ? 'fixes' : /file|late/.test(k) ? 'files' : 'writes'} it by ${due}`);
+  return x(mine ? `Your testimony${k === 'fix' ? ' to fix' : ''}, ${M.isPast(j) ? 'accepted until' : 'due'} ${due}` : `${who} ${k === 'fix' ? 'fixes' : /file|late/.test(k) ? 'files' : 'writes'} it by ${due}`);
 }
 const nobody = r => ahead(r) && !M.goUnread() && !M.goers(r.h).length, unfiled = r => ahead(r) && billsOf(r).some(n => { const b = M.bill(n); return b.position !== 'm' && letter(n, r.h)?.todo; });
 

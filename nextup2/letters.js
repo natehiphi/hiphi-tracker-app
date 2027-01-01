@@ -34,7 +34,7 @@ function all() {
 const you = p => p === me() ? 'You' : p, names = r => open(r) ? r.job.kind === 'assign' ? 'Nobody yet' : r.holder : r.who.length ? M.list(r.who.map(you).sort((a, b) => (b === 'You') - (a === 'You'))) : r.st === 'missed' ? 'No lead' : '';
 const codes = r => split(String(r.code || '').replace(/\//g, ',')), place = r => M.stopName(codes(r)) || '';      // a row names the first of several committees and counts the rest; beside the list and in a sheet they all stand
 /** where it stands, with its day: the words of the job, or what became of it */
-const stands = r => r.unsaid ? ['Nobody said if it went in'] : r.st === 'missed' ? ['Heard', `${M.date(r.t)}, none from us`] : r.st === 'filed' ? ['Filed', r.past[4] ? 'today' : r.year === String(year()) ? M.date(r.t) : `${M.date(r.t)} ${r.year}`] : r.st === 'check' ? ['Did it go in? Heard', on(r.t)] : late(r) ? [`${DO[r.job.kind]}, past the deadline, until`, on(r.t)] : [`${DO[r.job.kind]} by`, on(r.t)];
+const stands = r => r.unsaid ? ['Nobody said if it went in'] : r.st === 'missed' ? ['Heard', `${M.date(r.t)}, none from us`] : r.st === 'filed' ? ['Filed', r.past[4] ? 'today' : r.year === String(year()) ? M.date(r.t) : `${M.date(r.t)} ${r.year}`] : r.st === 'check' ? ['Did it go in? Heard', on(r.t)] : late(r) ? [`${DO[r.job.kind]}, accepted until`, on(r.t)] : [`${DO[r.job.kind]} by`, on(r.t)];
 const standsHtml = r => { const [say, at] = stands(r); return `${esc(say)}${at ? ` <b>${nb(esc(at))}</b>` : ''}`; };
 
 // ---------- the filters ----------
