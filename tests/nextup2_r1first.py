@@ -136,6 +136,32 @@ def on_a_phone(p):
         t = Copy(p, 'NT', size, '#people'); r = t.js("() => [...document.querySelectorAll('main>.view:not([hidden]) .u-tops, #tops .u-tops, .u-tops')].filter(e => e.getClientRects().length).map(e => [e.scrollWidth - e.clientWidth, Math.max(...[...e.children].map(a => a.getBoundingClientRect().right)) - innerWidth, e.children.length])"); ok(r and all(x[0] <= 0 and x[1] <= 0 for x in r), f'{size[0]}: every word is whole', r); t.done(f'people {size[0]}')
     t = Copy(p, size=PHONE); t.pg.click(f'{O} [data-do=finish]'); t.pg.wait_for_selector('#undo [data-do=undo]'); t.calm(); t.js("() => window.__nextup.APP.go('bills')"); t.till("() => window.__nextup.APP.at.v === 'bills'"); t.calm(); s = t.text('#undo'); w = t.js("() => document.querySelector('#undo').getBoundingClientRect().width"); ok(s == 'Undo' and w < 120, 'only Undo is left of it', [s, w]); t.done('undo')
 
+@test
+def the_list_and_its_way_back(p):
+    """Back from a page that was opened in "Chairs to ask" finds that list open again; a to-do with a day can be marked done, and Undo brings it back; on a phone with nothing due a teammate's last minutes stand right under the answer"""
+    t = Copy(p); press(t, '#v-next-up .nx-all'); press(t, '#leaf .wy-row', 'Chairs to ask'); t.leaf('Chairs to ask'); press(t, '#leaf .wy-row'); t.till("() => window.__nextup.APP.at.v === 'bill'"); t.calm(); t.pg.go_back(); t.till("() => window.__nextup.APP.at.v === 'next-up'"); ok('Chairs to ask' in t.leaf('Chairs to ask'), 'Back: the list is open again'); t.done('back')
+    t = Copy(p, 'KV'); t.go('#next-up/all', '.wy'); todo = "() => Object.values(window.__nextup.M.state().jobs).length && !!document.querySelector('main>.view:not([hidden]) [data-do=wy-todo]')"; ok(t.js(todo) and 'to-do' in t.text(f'{V} .u-sub'), 'the to-do stands under Today and is said beside the jobs', t.text(f'{V} .u-sub')); press(t, f'{V} [data-do=wy-todo]'); t.till("() => !document.querySelector('main>.view:not([hidden]) [data-do=wy-todo]')"); ok('is done' in t.text('#undo'), 'Done says so', t.text('#undo'))
+    press(t, '#undo [data-do=undo]'); t.pg.wait_for_selector(f'{V} [data-do=wy-todo]'); ok(True, 'Undo brings it back'); t.done('to-do')
+    t = Copy(p, 'NT', PHONE); r = t.js("() => { const y = document.querySelector('#v-next-up .nx-yellow').getBoundingClientRect(), g = document.querySelector('#v-next-up .open').getBoundingClientRect(), c = document.querySelector('#v-next-up .nx-card').getBoundingClientRect(); return [y.top - g.bottom, c.top - y.bottom, innerHeight - y.bottom]; }"); ok(0 <= r[0] < 40 and r[1] >= 0 and r[2] > 80, 'a phone, nothing due: first the teammate with minutes left, then the next date', r); t.done('phone')
+
+@test
+def saved_and_the_answer_lost(p):
+    """a message that arrived although its answer was lost is not sent a second time: its box is empty, and the line says that it was saved"""
+    t = L.Page(p, setup=lambda rec: (L.quiet(rec), L.key(L.fresh(rec, 0)))[1]); n = t.x; words = 'The chair wants it by noon'; sent = []
+    def lose(r):
+        if r.request.method != 'POST': return r.fallback()
+        row = r.request.post_data_json; row = row[0] if isinstance(row, list) else row; sent.append(row); t.rec.data['bill_messages'].append({'id': f'lost{len(sent)}', 'deleted_at': None, 'created_at': L.after(minutes=0), **row}); r.abort()
+    t.pg.route('**/rest/v1/bill_messages*', lose); t.pg.evaluate("n => window.__nextup.APP.to('#bill/' + n.replace(' ', '') + '/messages')", n); box = t.pg.locator(f'[data-draft="say:{n}"]').first; box.click(); box.press_sequentially(words); box.press('Enter'); t.pg.wait_for_function("() => /but it was saved/.test(document.querySelector('#undo').innerText)", timeout=20000)
+    ok(len(sent) == 1 and t.pg.locator(f'[data-draft="say:{n}"]').first.input_value() == '' and words in t.text('#v-bill .billmsg'), 'it stands on the bill once, and the box is empty', [len(sent), t.text('#v-bill')[:300]]); t.errs[:] = [e for e in t.errs if 'ERR_FAILED' not in e and 'Failed to fetch' not in e]; t.done('lost answer')
+
+@test
+def what_could_not_be_read(p):
+    """messages that were not read are not "nobody has written"; without the committees' meeting days the page does not open with a later last day to ask"""
+    t = L.Page(p, setup=lambda rec: (L.quiet(rec), L.key(L.fresh(rec, 0)))[1]); n = t.x; t.pg.route('**/rest/v1/bill_messages*', lambda r: r.fulfill(status=500, body='{"message":"no"}', content_type='application/json') if r.request.method == 'GET' else r.fallback()); t.pg.reload(); t.pg.wait_for_function(READY)
+    t.pg.evaluate("n => window.__nextup.APP.to('#bill/' + n.replace(' ', '') + '/messages')", n); t.pg.wait_for_selector('#v-bill .p-say'); s = t.text('#v-bill'); ok('could not be read just now' in s and 'Nobody has written yet' not in s, 'on the bill: it could not be read', s[:400])
+    t.pg.evaluate("() => window.__nextup.APP.to('#me/messages?who=all')"); t.pg.wait_for_function("() => window.__nextup.APP.at.v === 'me/messages'"); s = t.text(); ok('Nobody has written to you' not in s, 'nor under Messages', s[:300])
+    t.pg.route('**/rest/v1/committee_slots*', lambda r: r.fulfill(status=500, body='{"message":"no"}', content_type='application/json')); t.pg.reload(); t.pg.wait_for_selector('.sorry', timeout=60000); ok('The page did not load' in t.pg.inner_text('.sorry'), 'without the meeting days it says that it did not load', t.pg.inner_text('.sorry')); t.b.close()
+
 with sync_playwright() as p:
     for n, f in T.items():
         if ONLY and not any(o in n for o in ONLY): continue

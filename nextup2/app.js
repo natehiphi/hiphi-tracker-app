@@ -207,7 +207,7 @@ const gotIn = async box => {
   const t = box && box.value.trim(), key = box?.dataset.draft || ''; if (!t || M.DEMO) return false; const now = M.now(), mine = l => (l || []).some(x => x.advocate_id === M.meId() && String(x.body || '').trim() === t && Math.abs(now - M.toT(x.created_at)) < .1);
   const i = key.indexOf(':'), kind = key.slice(0, i), n = key.slice(i + 1); let there = false;
   try { there = kind === 'say' ? mine(M.state().messages.filter(m => m.bill === n).map(m => m.raw)) : kind === 'pt' ? !!M.bill(n) && M.pointsOn(n).list.includes(t) : kind === 'said' && !n.startsWith('note:') ? mine(await D.talksSaying(t)) : false; } catch (e) { console.warn('looking up:', e?.message || e); }
-  if (!there) return false; KIT.drafts[key] = ''; box.value = ''; if (kind === 'said') APP.close(true); if (kind === 'pt') KIT.open.delete(`newpt:${n}`); APP.redraw(); line('The connection broke, but it was saved. There is nothing to do again'); return true;
+  if (!there) return false; KIT.drafts[key] = ''; box.value = ''; if (kind === 'said') APP.close(true); if (kind === 'pt') KIT.open.delete(`newpt:${n}`); APP.redraw(); line('The connection broke, but it was saved. There is nothing to do again', {}); return true;
 };
 /** What went wrong, in words, in the place where a change is told. Nothing was changed: the page has already gone back to what is saved. */
 APP.trouble = (x, undo) => {      // undo: the number of the change that was being taken back. It can be half taken back by now, so its Undo stays there until it has worked
