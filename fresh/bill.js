@@ -39,7 +39,7 @@ function steps(b) {
     st(at > 2 ? 'ok' : at === 2 ? 'at' : '', at > 2 ? 'Filed' : 'File', at > 2 ? `${n(d.filed_by)}${t.past?.t != null ? `, ${M.day(t.past.t)}` : ''}` : at === 2 ? now() : cap);
     st(at > 2 ? 'at ring' : 'ring', 'Hearing', `${M.when(t.start)}, ${M.roomSay(t.sit)}`);
   } else if (h) { if (j) st('at', say.verb(j), now()); st(j ? 'ring' : 'at ring', 'Hearing', `${M.when(h.at)}, ${M.roomSay(h)}`); }
-  else if (group(b) === 1) { const a = j || l; if (j?.kind === 'assign') st('at', 'Choose a lead', now()); else st(b.ask ? 'ok' : a ? 'at' : '', b.ask ? 'Asked' : 'Ask', b.ask ? `${esc(say.up(you(b.ask.by)))}, ${short(b.ask.at)}` : a ? `${a.ids.length ? `${who(a.ids)}, ` : ''}by ${say.clock(when(a))}` : ''); st(b.ask || !a ? 'at ring' : 'ring', 'Hearing', b.promised ? 'promised, no day yet' : 'none yet'); st('bar', 'Stops', `${M.date(b.gate.t)}, without one`); }
+  else if (group(b) === 1) { const a = j || l; if (a?.kind === 'assign') st('at', 'Choose a lead', j ? now() : `${a.ids.length ? `${who(a.ids)}, ` : ''}by ${say.clock(when(a))}`); else st(b.ask ? 'ok' : a ? 'at' : '', b.ask ? 'Asked' : 'Ask', b.ask ? `${esc(say.up(you(b.ask.by)))}, ${short(b.ask.at)}` : a ? `${a.ids.length ? `${who(a.ids)}, ` : ''}by ${say.clock(when(a))}` : ''); st(b.ask || !a ? 'at ring' : 'ring', 'Hearing', b.promised ? 'promised, no day yet' : 'none yet'); st('bar', 'Stops', `${M.date(b.gate.t)}, without one`); }
   else st('at ring', M.stands(b) === 'final' ? 'Waiting' : 'No hearing', M.stands(b) === 'final' ? 'no talks yet' : 'none yet');
   return row.join('');
 }
@@ -70,7 +70,7 @@ function doing(b, told) {
   if (!j) {
     if (t?.past) return was + H('Testimony is filed', `Nothing more to do before the hearing, ${M.when(h ? h.at : t.start)}.`);
     const l = later(b); if (b.ask) return was + H(`${esc(M.askSays(b))}`, `Without a hearing it stops ${M.date(b.gate.t)}.`) + reach(b) + nobody(b);
-    if (l) return was + H(`${l.ids.length ? who(l.ids) : 'Somebody'} ${l.ids.length === 1 && !M.has(l) ? 'asks' : 'ask'} for a hearing by ${say.clock(when(l))}`, `There is still time: it is not for this week. Without a hearing it stops ${M.date(b.gate.t)}.`) + reach(b) + (M.has(l) && M.asking(l) ? asking(b) : '') + nobody(b);
+    if (l) return was + H(`${l.ids.length ? who(l.ids) : 'Somebody'} ${(l.ids.length === 1 && !M.has(l) ? say.does(l) : say.plural(l)).replace('the hearing', 'a hearing')} by ${say.clock(when(l))}`, `There is still time: it is not for this week. Without a hearing it stops ${M.date(b.gate.t)}.`) + reach(b) + (M.has(l) && M.asking(l) ? asking(b) : '') + nobody(b);
     return was + H('Nothing to do now', M.stands(b) === 'quiet' ? 'If it does get a hearing, we write testimony against it.' : M.stands(b) === 'final' ? 'House and Senate have to meet first.' : '') + nobody(b);
   }
   const mine = M.has(j), k = j.kind, by = say.by(j, M.when), w = M.nameOfId(j.d?.submitted_by) || j.by || M.list(b.leads) || 'the writer';
@@ -88,7 +88,7 @@ function doing(b, told) {
 /** what teammates wrote about it, and what came of talks with legislators. It is answered in the full app, and that stands right here: the only box nearby gives a testimony back */
 function said(b) {
   const l = M.talk(b.number), notes = [...new Map(M.notesOn(b.number).map(m => [`${M.noteBy(m)}|${m.text}`, m])).values()], more = l.length > 3 ? l.length - 3 : 0; if (!l.length && !notes.length) return '';
-  return `<section class="said"><h3>What people said</h3>${l.slice(-3).map(m => `<p><b>${esc(M.saidBy(m))}:</b> ${esc(m.text)}</p>`).join('')}${notes.slice(0, 2).map(m => `<p><b>${esc(M.noteBy(m))}:</b> ${esc(m.text)} ${M.canEditNote(m) && m.leg ? full(`legislator/${m.leg}/talks`, 'Correct it') : ''}</p>`).join('')}<p>${full(ON.messages(b), `Answer them${more ? `, or read ${more} more` : ''}`)}</p></section>`;
+  return `<section class="said"><h3>What people said</h3>${l.slice(-3).map(m => `<p><b>${esc(M.saidBy(m))}:</b> ${esc(m.text)}</p>`).join('')}${notes.slice(0, 2).map(m => `<p><b>${esc(M.noteBy(m))}:</b> ${esc(m.text)} ${M.canEditNote(m) && m.leg ? full(`legislator/${m.leg}/talks`, 'Correct it') : ''}</p>`).join('')}${l.length ? `<p>${full(ON.messages(b), `Answer them${more ? `, or read ${more} more` : ''}`)}</p>` : ''}</section>`;
 }
 function side(b) {
   const d = [], j = step(b), mine = j && M.has(j), h = hearing(b), earlier = b.past.filter(p => !M.filedAhead(b).includes(p)), to = (a, x) => `<li>${full(a, x)}</li>`;
