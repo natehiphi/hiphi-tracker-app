@@ -41,13 +41,13 @@ export function onBill(b, verb) {
 // ---------- bills that stopped ----------
 /** only bills we do more than monitor; and the same list in Next Up 2 */
 const OURS = '&side=strongly_support,support,support_amend,oppose,strongly_oppose,neutral,none';
-export const stoppedAt = (ours, words = '') => `bills?who=all&stage=stopped${ours ? OURS : ''}${words ? `&words=${encodeURIComponent(words)}` : ''}`;
+export const stoppedAt = (ours, words = '', p = '') => `bills?who=all&stage=stopped${ours ? OURS : ''}${p ? `&lead=${M.personOf(p)?.initials || p}` : ''}${words ? `&words=${encodeURIComponent(words)}` : ''}`;
 /** ours that stopped and the ones we only monitored: [ours, the others] */
 export const stopped = (test = () => true) => { const l = M.bills().filter(b => b.year === M.state().year && b.stage === 'stopped' && test(b)); return [l.filter(b => b.position !== 'm'), l.filter(b => b.position === 'm')]; };
-/** which bills stopped, in the whole year or in the days somebody names. They have no line here, so a few are named and the list is in the full app */
-export function died(s, w, has) {
-  const d = back(s), q = w.join(' '), about = q ? ` with “${q}”` : '', [a0, o0] = stopped(b => !w.length || has(b, w)), inn = b => !d || b.over != null && M.dayOf(b.over) >= d.a && M.dayOf(b.over) <= d.z, a = a0.filter(inn), o = o0.filter(inn), n = a.length, last = d && !n && a0.filter(b => b.over != null).sort((x, y) => y.over - x.over)[0];
+/** which bills stopped, in the whole year or in the days somebody names, of everybody's or of those one person leads. They have no line here, so a few are named and the list is in the full app */
+export function died(s, w, has, p = '') {
+  const d = back(s), q = w.join(' '), about = `${p ? ` that ${p === M.me() ? 'you lead' : `${p} leads`}` : ''}${q ? ` with “${q}”` : ''}`, [a0, o0] = stopped(b => (!w.length || has(b, w)) && (!p || b.leads.includes(p))), inn = b => !d || b.over != null && M.dayOf(b.over) >= d.a && M.dayOf(b.over) <= d.z, a = a0.filter(inn), o = o0.filter(inn), n = a.length, last = d && !n && a0.filter(b => b.over != null).sort((x, y) => y.over - x.over)[0];
   return { ns: [], none: true, h: `${n ? many(n, 'bill of ours', 'of our bills') : 'No bill of ours'}${about} ${n > 1 ? 'have' : 'has'} stopped ${d ? d.name : 'this year'}.`,
     p: [n && n <= 6 ? `${M.list(a.map(b => b.number))}.` : '', last ? `The last ones stopped ${M.date(last.over)}: ${a0.filter(b => b.over != null && M.dayOf(b.over) === M.dayOf(last.over)).length}.` : '', !o.length ? '' : n ? `So ${o.length === 1 ? 'has' : 'have'} ${o.length} that we only monitored.` : `${o.length} that we only monitored ${o.length === 1 ? 'has' : 'have'}.`, 'They have no line here.'].filter(Boolean).join(' '),
-    to: a0.length + o0.length ? [a0.length && [stoppedAt(true, q), `${d ? 'All' : 'See'} ${a0.length === 1 ? 'the one' : `the ${a0.length}`} of ours${d ? ' this year' : ''}`], o0.length && [stoppedAt(false, q), `All ${a0.length + o0.length}, with those we monitored`]].filter(Boolean) : [] };
+    to: a0.length + o0.length ? [a0.length && [stoppedAt(true, q, p), `${d ? 'All' : 'See'} ${a0.length === 1 ? 'the one' : `the ${a0.length}`} of ours${d ? ' this year' : ''}`], o0.length && [stoppedAt(false, q, p), `All ${a0.length + o0.length}, with those we monitored`]].filter(Boolean) : [] };
 }
