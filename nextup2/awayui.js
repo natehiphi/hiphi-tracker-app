@@ -62,9 +62,9 @@ export function nobodySay(j) {
   const t = (/^(write|fix|approve)$/.test(j.kind) ? nobody(j.kind === 'approve' ? j.d?.submitted_by : M.meId(), j.h) : '') || secondSay(j); return t ? `<p class="nx-nobody">${esc(t)}.</p>` : '';
 }
 /** "Away until Thursday", for Team and a person's page */
-export const awaySay = p => { const r = on() && AW.awayOf(M.idOf(p)); if (!r) return ''; return `Away until ${dayName(r.until)}. ${hasSay(M.idOf(p), r, 'their')}`; };
+export const awaySay = p => { const r = on() && AW.awayOf(M.idOf(p)); if (!r) return ''; return `Away, back ${onDay(r.until)}. ${hasSay(M.idOf(p), r, 'their')}`; };
 /** at the top of Team: who is away until when, and who has their work, in one line */
-export const teamSay = () => { if (!on()) return ''; const l = Object.entries(AW.records()).filter(([, r]) => AW.active(r)).map(([p, r]) => { const { who } = holds(p, r); return `${name(p)} until ${dayName(r.until)}${who.length ? ` (${M.list(who)})` : ''}`; }); return l.length ? `<p class="nx-awaysay"><b>Away:</b> ${esc(l.join(', '))}</p>` : ''; };
+export const teamSay = () => { if (!on()) return ''; const l = Object.entries(AW.records()).filter(([, r]) => AW.active(r)).map(([p, r]) => { const { who } = holds(p, r); return `${name(p)}, back ${onDay(r.until)}${who.length ? ` (${M.list(who)})` : ''}`; }); return l.length ? `<p class="nx-awaysay"><b>Away:</b> ${esc(l.join('; '))}</p>` : ''; };
 // Somebody away does not count as going to a hearing that falls before they are back. Nobody is put down in their place.
 const goneAt = (id, at) => { const r = on() && AW.awayOf(id); return r && at < AW.endOf(r) ? r : null; };
 export const goneSay = (id, at) => { const r = goneAt(id, at); return r ? `${id === S.me.id ? 'You said you would go, and are' : `${name(id)} said they would go, and is`} away, back ${onDay(r.until)}` : ''; };
@@ -104,7 +104,7 @@ export function billSay(n) {
 /** in the place of "Do it yourself" for somebody who is away: the press would only hand it to their stand-in again */
 export const backSay = () => on() && AW.isAway(S.me.id) ? '<p class="nx-awaysay">To do it yourself, press “I am back” first.</p>' : '';
 // Under a name to choose from: whoever is away is not free. Where a job is handed over, it says where it would really go (a tile is narrow: few words).
-export const tileSay = (p, lead) => { const r = on() && AW.awayOf(M.idOf(p)); if (!r) return ''; const to = !lead && r.to && !AW.isAway(r.to) ? (r.to === S.me.id ? 'you' : esc(name(r.to))) : ''; return `<span class="nx-gone">${to ? `Away, goes to ${to}` : `Away until ${esc(dayName(r.until))}`}</span>`; };
+export const tileSay = (p, lead) => { const r = on() && AW.awayOf(M.idOf(p)); if (!r) return ''; const to = !lead && r.to && !AW.isAway(r.to) ? (r.to === S.me.id ? 'you' : esc(name(r.to))) : ''; return `<span class="nx-gone">${to ? `Away, goes to ${to}` : `Away, back ${esc(onDay(r.until))}`}</span>`; };
 
 // ---------- the form: a day, a name, what goes to whom, one press ----------
 let form = null;      // { p: whose, until, to, shown: the absence the page showed when it was opened (the real tracker's row) }
@@ -244,7 +244,7 @@ export function notes(short) {
   if (news.length) {
     const got = news.filter(x => x.n), rest = news.filter(x => !x.n), all = [...new Set(got.flatMap(x => theirsNow(x.p).flatMap(j => [j, ...(j.more || [])]).filter(j => j.for && j.fors.includes(x.p) && !j.already.includes(me))))], until = [...new Set(news.map(x => x.r.until))];
     // Back on different days: names only. With a day each, the notice ran past the bottom of a laptop's margin, and each job says its own day when it is opened.
-    const away = `${M.list(news.map(x => name(x.p)))} ${news.length > 1 ? 'are' : 'is'} away${until.length === 1 ? ` until ${dayName(until[0])}` : ''}.`;
+    const away = `${M.list(news.map(x => name(x.p)))} ${news.length > 1 ? 'are' : 'is'} away${until.length === 1 ? `, back ${onDay(until[0])}` : ''}.`;
     const but = rest.some(x => { const a = S.advocates.find(a => a.id === x.p) || {}; return ['can_approve', 'is_admin'].some(k => a[k] && !S.me[k]) || (a.is_reviewer && !['can_approve', 'is_admin', 'is_reviewer'].some(k => S.me[k])); }) ? ', except approvals' : '';
     const soon = news.map(x => laterAsks(x.p, M.state().jobs, true)).filter(Boolean);
     const comes = [got.length ? `You have ${tally(all)} of theirs now.` : '', ...soon, rest.length ? `What comes up for ${news.length > 1 ? M.list(rest.map(x => name(x.p))) : 'them'} comes to you${but}.` : ''].filter(Boolean).join(' ');
