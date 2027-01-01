@@ -115,7 +115,7 @@ function gate(e) { const id = e.target.dataset?.gate, g = id && M.gates().find(x
 export function open(n) { if (V.mode.kind === 'road' && V.scope === 'people') { show({ kind: 'set', key: n === 'nobody' ? 'find:no lead' : `person:${n}` }); return $('#answer')?.focus?.(); }
   const l = V.mode.kind === 'road' && Draw.laid().labels.find(x => x.n === n); if (l?.many) return show({ kind: 'set', key: `due:${when(l.jobs[0])}` }); show({ kind: 'bill', id: n }); $('#bt').focus({ preventScroll: true }); }
 /** a line without a name, pressed: the lines are too near each other for a hand, so its group opens as a list of names, at this one */
-function near1(n) { const b = M.bill(n), g = group(b); show({ kind: 'set', key: g === 0 ? 'hearings' : g === 1 ? `wall:${b.gate.id}` : 'rest' }); V.on = n; el.road.focus({ preventScroll: true }); point(n); inSight(n); }
+function near1(n) { const b = M.bill(n), g = group(b); V.on = n; show({ kind: 'set', key: g === 0 ? 'hearings' : g === 1 ? `wall:${b.gate.id}` : 'rest' }); el.road.focus({ preventScroll: true }); inSight(n); }
 export function card(id) { const j = things().find(x => x.id === id); if (!j) return; const l = cardBills(j); if (l.length > 1) return show({ kind: 'set', key: `due:${when(j)}` }); show({ kind: 'bill', id: l[0].number }); $('#bt').focus({ preventScroll: true }); }
 export function back() { if (going) return; const n = V.mode.kind === 'bill' ? V.mode.id : null, t = n && V.back ? V.back : { kind: 'road' };
   // where that is the page before this one, it is the browser's own step back: else Back and The road went to and fro between two pages
