@@ -14,6 +14,8 @@ export const when = j => M.due(j).t, isToday = M.isToday;
 export const isLate = j => !!j.late || j.kind === 'late', isNow = j => isToday(j) || isLate(j);
 /** somebody's things to do, in Next Up 2's own order: what the Capitol closes within two hours, then what is late, then by the clock. The two pages give one answer to "what first" (the walk of 31 December) */
 export const things = (p = me()) => C.withYou(p).slice();
+/** leads somebody has to choose, but not this week yet */
+export const picksLater = (p = me()) => { const on = all(); return M.state().jobs.filter(j => !j.done && j.soon && j.kind === 'assign' && M.has(j, p) && on.includes(j.b)); };
 /** hearings somebody has to ask for, but not this week yet: they are on nobody's list, so they are never counted among the things to do. The soonest first */
 export const asksLater = (p = me()) => { const on = all(); return M.state().jobs.filter(j => !j.done && j.soon && M.asking(j) && M.has(j, p) && on.includes(j.b)).sort((a, b) => when(a) - when(b)); };
 
@@ -40,8 +42,11 @@ export const walls = l => C.byGate(l).filter(g => g.t < Infinity).map(g => ({ id
 export const since = () => { const t = C.lastDay(); return { t, posted: C.posted(t), moved: C.moved(t).list }; };
 /** the team, whoever has the most to do today first, then the most of all */
 export const team = () => M.people().map(p => ({ p, jobs: things(p), today: C.today(p).length, much: C.tooMuch(p), leads: C.ours(p).length })).sort((a, b) => b.today - a.today || b.jobs.length - a.jobs.length || b.leads - a.leads || a.p.localeCompare(b.p));
-/** the bills one person leads or has a step on now */
-export const billsOf = p => all().filter(b => b.leads.includes(p) || M.jobsFor(b.number).some(j => !j.soon && M.has(j, p)));
+/** the bills that are somebody's: led or followed by them, with a step of theirs now or later, with their testimony at somebody else, or with their question to a chair still open. For the reader that is My bills (nextup2/m.js,
+ *  yoursBill), so that a colleague's page shows the same bills as their own */
+export const billsOf = p => all().filter(b => b.leads.includes(p) || b.followers.includes(p) || M.jobsFor(b.number).some(j => M.has(j, p) || j.by === p) || b.asked && b.ask?.by === p && !hearing(b));
+/** somebody's open job of one of these kinds on a bill, or anybody's */
+export const workOf = (b, re, p) => M.jobsFor(b.number).find(j => !j.soon && re.test(j.kind) && (!p || M.has(j, p))) || null;
 
 /** what became of a bill since then, in a few words: the Capitol's or ours */
 export const became = m => m.head === 'Sent back' ? `Sent back: ${m.what}` : m.what || m.head;
