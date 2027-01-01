@@ -21,8 +21,8 @@ export async function load() {
   if (!bad.includes('who is going')) S.attendRead = true; S.attendUnread = !S.attendRead;
   // The same for the messages: never read yet is not "nobody has written" (round 1).
   if (!bad.includes('chat messages')) S.talkRead = true; S.talkUnread = !S.talkRead;
-  // "It did not go in" is a line on the bill, and staff6 reads only the newest few. Every one of this year's is read here, or a bill would ask again after a week. Not read: then nothing old is asked.
-  const reading = S.supa.from('activity_log').select('bill_id,title,occurred_at').eq('source', 'team').eq('type', 'testimony').like('title', 'Testimony not filed for%').gte('occurred_at', `${new Date().getFullYear()}-01-01T10:00:00Z`).limit(1000).then(r => r, error => ({ error }));
+  // "It did not go in" is a line on the bill, and staff6 reads only the newest few. Every one of this year's and last year's is read here (on New Year's Day a note of the day before was forgotten), or a bill would ask again after a week. Not read: then nothing old is asked.
+  const reading = S.supa.from('activity_log').select('bill_id,title,occurred_at').eq('source', 'team').eq('type', 'testimony').like('title', 'Testimony not filed for%').gte('occurred_at', `${new Date().getFullYear() - 1}-01-01T10:00:00Z`).limit(1000).then(r => r, error => ({ error }));
   // Who is away (R-440). Not read: what was read before stands, and never read yet, everybody's work stays their own and the page says that a part is missing.
   const away = can.away ? whoIsAway().then(() => '', e => { console.warn('who is away:', e?.message || e); return 'bad'; }) : '';
   try { await DB.chairAsks(); } catch (e) { console.warn('chair asks:', e?.message || e); if (asks) S.chairAsks = asks; bad.push('asks'); }
