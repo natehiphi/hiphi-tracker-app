@@ -35,7 +35,7 @@ function pictureOf(l, who, risk) {
 // ---------- at risk ----------
 const VERB = { write: 'Write it', fix: 'Fix it', late: 'File it', file: 'File it', approve: 'Approve it', second: 'Approve it' };
 const until = t => { const m = Math.round((t - M.now()) * 60); return m < 61 ? M.left(t) : `until ${M.dayOf(t) ? M.when(t) : M.time(t)}`; }, lastDay = t => { const d = M.dayOf(t); return d === 0 ? M.dayOnly(t) ? 'today' : `today, ${M.time(t)}` : d === 1 ? 'tomorrow' : d < 0 ? 'past' : M.date(t); };
-const reason = x => x.why === 'late' ? `${M.lateSays(x.job, t => M.dayOf(t) ? M.when(t) : M.time(t))}.` : x.why === 'filing' ? `Not filed, ${until(x.until)}.` : `No hearing, ask by ${lastDay(x.until)}.`;
+const reason = x => x.why === 'late' ? `${M.isPast(x.job) ? 'Past the deadline, until' : 'Behind, due'} ${M.dayOf(x.until) ? M.when(x.until) : M.time(x.until)}.` : x.why === 'filing' ? `Not filed, ${until(x.until)}.` : `No hearing, ask by ${lastDay(x.until)}.`;
 function riskButton(x) {
   const me = M.me(), j = x.job, main = (say, ...p) => `<button type="button" class="btn main small u-small picture-mine" ${does(...p)}>${say}</button>`, plain = (say, ...p) => `<button type="button" class="btn second small u-small" ${does(...p)}>${say}</button>`;
   if (!x.who.length) return plain('Choose a lead', 'leaf', 'billmenu-lead', x.b.number);
@@ -43,7 +43,7 @@ function riskButton(x) {
   if (!j) return plain('Open the bill', 'page', 'bill', x.b.number);
   return nudge(j) || (reachable(j).length ? '' : plain('Take it over', 'leaf', 'nudge', `${j.id}|${x.who[0]}`));
 }
-const names = x => !x.who.length ? 'No lead' : `${M.list(x.who.map(p => p === M.me() ? 'You' : p))} ${x.who.length > 1 || x.who[0] === M.me() ? 'have' : 'has'} it`;
+const names = x => !x.who.length ? 'No lead' : x.who.length === 1 && x.who[0] === M.me() ? 'You' : `${M.list(x.who.map(p => p === M.me() ? 'You' : p))} ${x.who.length > 1 ? 'have' : 'has'} it`.replace(/ /g, x.who.length > 1 ? ' ' : '\u00a0');
 const riskRow = (x, i) => { const gone = x.who.length === 1 && x.who[0] !== M.me() && M.isAway(M.idOf(x.who[0])); return `<li data-n="${esc(x.b.number)}" data-why="${x.why}"><span class="picture-no" aria-hidden="true">${i + 1}</span><span class="picture-what"><a class="picture-name" href="#bill/${esc(M.slug(x.b.number))}"><b>${esc(x.b.name)}</b>, <span class="nb">${esc(x.b.number)}</span></a><span class="picture-why">${esc(reason(x))} <b>${esc(names(x))}</b>${gone ? ', away' : ''}</span></span><span class="picture-do">${riskButton(x)}</span></li>`; };
 // None of one's own: the title says so already. A heading over nothing would be a hole, so there is the way to the team's instead.
 const othersRisk = who => { const k = who === 'me' ? C.atRisk(C.ours()).length : 0; return k ? U.empty(`${k} of the team’s other bills ${k === 1 ? 'is' : 'are'} at risk.`, 'See them', ['to', '#picture']) : ''; };
@@ -52,10 +52,10 @@ const riskPart = (l, risk, who, words) => !risk.length && !words ? othersRisk(wh
 // ---------- who has what ----------
 const MARKS = 12;
 function whoPart() {
-  const me = M.me(), all = M.people().map(p => ({ p, l: C.withYou(p), away: M.isAway(M.idOf(p)) })), l = all.filter(x => x.l.length).sort((a, b) => (b.p === me) - (a.p === me) || b.l.length - a.l.length || a.p.localeCompare(b.p)), rest = all.length - l.length;
+  const me = M.me(), all = M.people().map(p => ({ p, l: C.withYou(p), away: M.isAway(M.idOf(p)) })), l = all.filter(x => x.l.length).sort((a, b) => (b.p === me) - (a.p === me) || b.l.length - a.l.length || a.p.localeCompare(b.p));
   const row = x => { const late = x.l.filter(K.isLate).length, due = C.today(x.p).length, much = C.tooMuch(x.p), say = much ? `<i>Too much today: </i>${due} due` : late ? `${late} behind` : x.away ? 'Away' : '';
     return `<li><a href="${x.p === me ? '#next-up/all' : `#teammate/${esc((M.personOf(x.p)?.initials || x.p).toLowerCase())}`}" data-p="${esc(x.p)}"><b>${x.p === me ? 'You' : esc(x.p)}</b><span class="picture-jobs" aria-hidden="true">${x.l.slice(0, MARKS).map(() => '<i></i>').join('')}</span><span class="picture-say${much ? ' much' : ''}">${say}</span><span class="picture-count">${x.l.length}</span></a></li>`; };
-  return `<section class="picture-who"><h2>Who has what</h2>${l.length ? `<ul>${l.map(row).join('')}</ul>` : '<p class="moved-none">Nobody has anything due.</p>'}<div class="picture-foot"><span>${!l.length || !rest ? '' : rest === 1 ? '1 other has nothing due' : `${rest} others have nothing due`}</span><button type="button" class="picture-go" ${does('page', 'picture/team')}>The team’s day${line('next', 24)}</button></div></section>`;
+  return `<section class="picture-who"><h2>Who has what</h2>${l.length ? `<ul>${l.map(row).join('')}</ul>` : '<p class="moved-none">Nobody has anything due.</p>'}<div class="picture-foot"><button type="button" class="picture-go" ${does('page', 'picture/team')}>The team’s day${line('next', 24)}</button></div></section>`;
 }
 /** Yours: what is with you, in one line */
 const minePart = () => { const n = C.withYou().length, d = C.today(M.me()).length, late = C.withYou().filter(K.isLate).length; return `<section class="picture-who"><h2>With you</h2>${n ? `<a class="picture-mineline" href="#next-up/all"><b>${n}</b> <span>${n === 1 ? 'thing' : 'things'} to do, ${d ? `${d} due today` : 'none due today'}${late ? `, ${late} behind` : ''}</span>${line('next', 24)}</a>` : '<p class="moved-none">You have nothing to do now.</p>'}</section>`; };
@@ -72,7 +72,7 @@ APP.extra.push(() => { const h = dataHours(); return M.admin() && !DEMO && C.sea
 function deadlines(l, who) {
   const g = C.byGate(l).filter(x => x.t < Infinity), no = C.noAsk(l), b = (x, w) => door(w, `gate:${x.gate.id}`, who, { by: x.gate.id }, x.list, 'picture-door', `${few(x.list.length)} that must have a hearing by ${M.date(x.t)}`), day = t => esc(M.date(t));
   const first = g[0], next = g[1], say = !first ? (C.need(l).length ? '' : l.length ? 'None of them needs a hearing now.' : '') : `${b(first, first.list.length)} must have a hearing by ${day(first.t)} or ${first.list.length === 1 ? 'it stops' : 'they stop'}${next ? `, ${b(next, next.list.length)} more by ${day(next.t)}` : ''}${g[2] ? `, ${b(g[2], g[2].list.length)} by ${day(g[2].t)}` : ''}${g[3] ? ` and ${g.slice(3).reduce((s, x) => s + x.list.length, 0)} later` : ''}.`;
-  return `${say}${no.length ? ` ${door(no.length, 'noask', who, { hearing: 'noask' }, no, 'picture-door', `${few(no.length)} nobody has asked a hearing for yet`)} ${no.length === 1 ? 'has' : 'have'} not been asked for yet.` : ''}`;
+  return `${say}${no.length ? ` ${door(no.length, 'noask', who, { hearing: 'noask' }, no, 'picture-door', `${few(no.length)} nobody has asked a hearing for yet`)} not asked for yet.` : ''}`;
 }
 const gateOf = key => key.startsWith('gate:') ? ['Need a hearing by the same day', who => (C.byGate(C.ours(who)).find(x => `gate:${x.gate.id}` === key) || { list: [] }).list] : null;
 const listOf = key => gateOf(key) || lists[key];

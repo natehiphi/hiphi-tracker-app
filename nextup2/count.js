@@ -52,7 +52,7 @@ const TESTIMONY = /^(write|fix|approve|second|file|late)$/;
 /** at risk: [{ b, why, until, job?, who }], least time first, yours first when the time is the same.
  *    late    its testimony is late, and the Capitol still takes it
  *    filing  its testimony is not filed, and the Capitol closes within HOURS
- *    ask     no hearing, nobody asked, and the last day to ask is within ASK_DAYS
+ *    ask     no hearing, nobody asked, and the last day to ask is within ASK_DAYS. Once the time to post has passed it is past saving by a reminder: it is due today with whoever asks, and not in this number (SHAPE.md: 8 on 9 February)
  *    nolead  the same within LEAD_DAYS, and nobody leads it
  *  who: whoever has it now, by name; none when nobody does */
 export const atRisk = l => once('risk', l, () => {
@@ -61,7 +61,7 @@ export const atRisk = l => once('risk', l, () => {
   among(l).forEach(b => {
     const js = (work.get(b.number) || []).sort((x, y) => x.cap - y.cap), late = js.find(K.isLate), filing = !late && js.find(j => j.cap - now <= HOURS), j = late || filing;
     if (j) return out.push({ b, why: late ? 'late' : 'filing', until: j.cap, job: j, who: names(j) });
-    if (M.stands(b) !== 'needs' || b.ask) return; const t = M.askDay(b.number); if (t == null) return; const d = M.dayOf(t);
+    if (M.stands(b) !== 'needs' || b.ask || b.askT?.passed) return; const t = M.askDay(b.number); if (t == null) return; const d = M.dayOf(t);
     if (d <= ASK_DAYS) out.push({ b, why: 'ask', until: t, job: M.jobsFor(b.number).find(M.asking) || null, who: M.askers(b) });
     else if (d <= LEAD_DAYS && !b.leads.length) out.push({ b, why: 'nolead', until: t, job: null, who: [] });
   });

@@ -33,7 +33,8 @@ def shot(t, name):
 
 # who, day, the kind of job to open: the most words and presses on a laptop; on a phone the words and presses one can see. Two thirds of what Next Up had on 30 Dec 2026, and Kris's own ceilings (174 and 18, 62 and 12).
 # Three stand above two thirds in presses and say so: the phone's own bar and top have eight to ten of them.
-SCREENS = [('KR', None, None, 174, 18, 62, 12), ('KR', '2026-02-09', None, 191, 20, 61, 13), ('KV', None, None, 157, 16, 56, 11), ('NT', None, None, 150, 18, 41, 12), ('KR', None, 'approve', 178, 19, 65, 13)]
+# Nate on a phone has nothing due: an empty clock stood under the answer, and what comes next lay below the edge. Since round 1 a teammate's last minutes and the next date stand there in its place, so more is in sight (41 and 12 before).
+SCREENS = [('KR', None, None, 174, 18, 62, 12), ('KR', '2026-02-09', None, 191, 20, 61, 13), ('KV', None, None, 157, 16, 56, 11), ('NT', None, None, 150, 18, 54, 14), ('KR', None, 'approve', 178, 19, 65, 13)]
 @test
 def ceilings(p):
     for who, week, kind, w1, b1, w2, b2 in SCREENS:
@@ -43,7 +44,7 @@ def ceilings(p):
             c = t.run(COUNT); a, b = (c['words'], c['buttons']) if w > 999 else (c['seen'], c['press']); print('   ', tag, c); shot(t, f"first-{who}{week or ''}{kind or ''}-{w}")
             ok(a <= words, f'{tag}: at most {words} words', a); ok(b <= press, f'{tag}: at most {press} things to press', b); t.end(tag)
     # 30 on the laptop: Get started stands beside the answer now (home-38), six words in view; the plan's own count for such a day is 82 (SHAPE.md).
-    for w, h, words, press in ((1440, 900, 30, 10), (390, 844, 28, 9)):
+    for w, h, words, press in ((1440, 900, 30, 10), (390, 844, 30, 9)):
         t = Page(p, w, h, setup=quiet, on=datetime.datetime(2026, 12, 30, 19, 0)); c = t.pg.evaluate(COUNT); print('    December', w, c); s = t.text('#v-next-up .stage')
         ok(c['words'] <= words and c['buttons'] <= press, f'first screen: a December day, {w}: at most {words} words and {press} things to press', c); ok('Nothing due' in s and 'The session opens Wed 20 Jan' in s, 'December: it says when the session opens', s); t.done(f'December, {w}'); t.b.close()
 

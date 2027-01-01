@@ -342,3 +342,12 @@
 #v-next-up.nx2 .open.nx-x:not(:has(.sheet,.nx-choosing)) .acts{display:flex;flex-wrap:wrap}
 #v-next-up.nx2 .open.nx-x:not(:has(.sheet,.nx-choosing)) .acts .btn{width:auto;min-width:240px}
 }
+/* which bill it is, in the dark colour: it is what somebody looks for in the list */
+.wy-n{font-style:normal;color:var(--ink)}
+/* a phone, nothing due: the green is as high as what it says, and a teammate's last minutes and the next dates follow at once, where an empty clock stood before */
+@media (max-width:999px){
+#v-next-up.nx2 .nx-ended:has(.nx-side :is(.nx-card,.nx-yellow)) .open.nx-quiet[data-k=all]{height:auto;min-height:0}
+#v-next-up.nx2 .nx-ended:has(.nx-side :is(.nx-card,.nx-yellow)) .open.nx-quiet[data-k=all]>.in{height:auto;padding-bottom:28px}
+#v-next-up.nx2 .nx-ended:has(.nx-side :is(.nx-card,.nx-yellow)) .nx-quiet .dawn{display:none}
+#v-next-up.nx2 .nx-ended .nx-side{display:flex;flex-direction:column}#v-next-up.nx2 .nx-ended .nx-side .nx-yellow{order:-1;align-self:flex-start;margin:14px 0 0 -16px}
+}

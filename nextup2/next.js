@@ -256,7 +256,7 @@ function ahead() {
   const asks = asksLater(), day = asks[0] && M.dayOf(M.due(asks[0]).t), same = asks.filter(j => M.dayOf(M.due(j).t) === day);
   if (h) { const l = h.bills.filter(M.mineToo), n = l.length; out.push({ t: goes(h) && M.dayOf(h.at) === 0 ? -2e9 : toDo(h) ? h.at : 1e8 + h.at, at: M.dayOf(h.at) > 1 ? M.date(h.at) : `${M.dayOf(h.at) ? 'Tomorrow ' : ''}${M.time(h.at)}`, title: `Hearing, ${M.roomSay(h)}`, say: `${n ? `${M.bill(l[0]).name}, ${l[0]}${n > 1 ? `, and ${n - 1} more` : ''}` : ''}${goes(h) ? `${n ? '. ' : ''}You are going` : ''}`, press: ['leaf', 'hearing', h.id] }); }
   // The number on the card is the number of rows it opens.
-  if (same.length) out.push({ t: M.due(same[0]).t, at: M.date(M.due(same[0]).t), title: asks.length > 1 ? `Ask for ${asks.length} hearings` : M.titleOf(same[0]), say: asks.length > same.length ? `${same.length === 1 ? 'The first' : `${same.length} of them`} by this day` : asks.length > 1 ? 'All of them by this day' : `${M.bill(same[0].bill).name}, ${same[0].bill}`, press: asks.length > 1 ? ['leaf', 'asks'] : ['leaf', 'bill', same[0].bill] });
+  if (same.length) out.push({ t: M.due(same[0]).t, at: M.date(M.due(same[0]).t), title: asks.length > 1 ? `Ask for ${asks.length} hearings` : M.titleOf(same[0]), say: asks.length > same.length ? `${same.length === 1 ? 'The first' : same.length} by this day` : asks.length > 1 ? 'All of them by this day' : `${M.bill(same[0].bill).name}, ${same[0].bill}`, press: asks.length > 1 ? ['leaf', 'asks'] : ['leaf', 'bill', same[0].bill] });
   extras().filter(x => x.aside).forEach(x => out.unshift({ t: phone.matches ? 1e9 : -1e9, at: x.say, title: x.title, say: '', press: x.press }));
   return out.sort((a, b) => a.t - b.t).map(x => `<article class="nx-card"><p class="nx-at">${keep(x.at)}</p><h2><button type="button" class="cover" ${does(...x.press)}>${esc(x.title)}</button></h2>${x.say ? `<p class="nx-of">${esc(x.say)}</p>` : ''}</article>`);
 }
@@ -267,7 +267,7 @@ function ending() {
   const plan = rest ? null : APP.views.plan?.waits?.(), l = M.unread(), t = l[0], sorts = !rest && !plan && !t && !!(APP.places.sort && APP.toSort), risk = rest || plan ? [] : C.atRisk(), yours = risk.filter(r => r.who.includes(M.me()) || M.isLead(r.b)).length;
   const title = plan ? esc(plan.title) : rest ? 'Nothing due' : 'Nothing due today', main = (press, words) => `<p class="nx-try"><button type="button" class="btn main" ${does(...press)}>${words}${line('next', 28)}</button></p>`;
   const at = risk.length ? `<p class="nx-rest">${risk.length} of our bills ${risk.length === 1 ? 'is' : 'are'} at risk${yours ? yours === risk.length ? ', and yours' : `, ${yours} of them yours` : `, ${risk.length === 1 ? 'not' : 'none'} yours`}</p>` : '';
-  const strip = phone.matches && t && l.length === 1 ? `<button type="button" class="comment nx-strip" ${does('word', t.bill)}><span><b>${esc(t.who)} wrote:</b> ${esc(M.lineSays(t))}</span></button>` : '';
+  const strip = phone.matches && t && l.length === 1 ? `<button type="button" class="comment nx-strip" ${does('word', t.bill)}><span><b>${esc(t.who)}:</b> ${esc(M.lineSays(t))}</span></button>` : '';
   const said = strip || (t ? `<div class="nx-letter"><p class="comment"><b>${esc(t.who)} wrote:</b> ${esc(M.lineSays(t))}</p><p>About ${esc(M.bill(t.bill).name)}, <span class="nb">${esc(t.bill)}</span></p><p class="nx-letter-do"><button type="button" class="btn small second" ${does('word', t.bill)}>Answer ${esc(t.who)}</button>${l.length > 1 ? `<button type="button" class="nx-else" ${does('go', 'me/messages')}>${l.length - 1} more</button>` : ''}</p></div>` : '');
   const body = plan ? plan.html : rest ? `<p class="nx-rest">${rest}</p>${M.DEMO ? '' : days <= 0 ? main(['go', 'picture'], 'See the Big Picture') : `<p class="nx-try"><a class="btn main" href="${M.practise()}" target="_blank" rel="noopener">Try a busy day<span class="sr">, opens in a new tab</span>${line('out')}</a></p>`}`
     : `${yoursLater()}${at}${sorts ? main(['leaf', 'sort'], APP.sortMany ? 'Sort new bills' : `Sort ${APP.toSort} new ${APP.toSort === 1 ? 'bill' : 'bills'}`) : hasPlan() && !S.me.is_admin ? elsewhere() : main(['go', 'picture'], 'See the Big Picture')}`;
@@ -278,7 +278,7 @@ function ending() {
 function stage(tall) {
   const h = holds(), x = openX(), cur = h || x ? null : open(), rest = !h && !x && !cur, end = rest ? ending() : null, l = rest ? [] : coming(cur, x), hot = phone.matches && !h ? l.find(j => !j.x && M.closing(j)) : null, after = l.filter(j => j !== hot), next = after.slice(0, phone.matches ? 1 : 2);
   const small = matchMedia('(max-width:1360px),(max-height:840px)').matches, pic = phone.matches ? innerHeight > 760 && !hot && !panel ? 104 : 74 : end ? end.pic : Math.max(small ? 84 : 104, Math.min(tall - (small ? 470 : 576), 180));
-  const html = `<div class="nx-one">${h ? resting(h, onAfter(h, l)) : x ? openedX(x) : cur ? opened(cur, pic >= 170) : end.html}</div><div class="nx-side">${(end ? end.cards.slice(0, phone.matches ? 1 : 2) : next.map(card)).join('')}${allLine()}${end ? '' : goesLine()}${phone.matches ? '' : lostBox() + yellow()}</div>`;
+  const html = `<div class="nx-one">${h ? resting(h, onAfter(h, l)) : x ? openedX(x) : cur ? opened(cur, pic >= 170) : end.html}</div><div class="nx-side">${(end ? end.cards.slice(0, phone.matches ? 1 : 2) : next.map(card)).join('')}${allLine()}${end ? '' : goesLine()}${phone.matches ? '' : lostBox()}${phone.matches && !end ? '' : yellow()}</div>`;
   return { cls: rest ? 'nx-ended' : '', html, cur, x, pic, hot };
 }
 
@@ -313,7 +313,7 @@ function draw(el) {
   put($('.nx-awaynotes', el), M.can.away ? AWAY.notes(true) : ''); put($('.nx-top', el), pill(x.hot));
   s.className = 'stage ' + x.cls; s.style.setProperty('--pic', (x.pic || 0) + 'px');
   const fresh = put(s, x.html) || s.querySelector('.filed'), low = $('.nx-low', el);
-  if (phone.matches) { let b = $('.nx-since', low); if (!b) { low.innerHTML = '<div class="nx-loud"></div><div class="nx-mail"></div><div class="nx-since"></div>'; b = $('.nx-since', low); } put($('.nx-loud', low), yellow()); put($('.nx-mail', low), x.cls === 'nx-ended' ? '' : mail(1)); if (soon.since && !sinceWaits(b)) put(b, sinceBox()); } else if (low.innerHTML) low.innerHTML = '';
+  if (phone.matches) { let b = $('.nx-since', low); if (!b) { low.innerHTML = '<div class="nx-loud"></div><div class="nx-mail"></div><div class="nx-since"></div>'; b = $('.nx-since', low); } put($('.nx-loud', low), x.cls === 'nx-ended' ? '' : yellow()); put($('.nx-mail', low), x.cls === 'nx-ended' ? '' : mail(1)); if (soon.since && !sinceWaits(b)) put(b, sinceBox()); } else if (low.innerHTML) low.innerHTML = '';
   fit(el); if (shown !== k) { APP.makeRoom?.(); seenAt = performance.now(); } shown = k;
   onShow = cur ? { id: cur.id, me: M.me() } : null; last = cur && cur.d ? { id: cur.id, kind: cur.kind, bill: cur.bill, me: M.me(), by: cur.d.approved_by, n: top() } : null;
   const w = $('.words', s); if (w?.tabIndex === 0 && w.scrollHeight <= w.clientHeight + 1) w.removeAttribute('tabindex'); if (fresh) { if (w && at != null) w.scrollTop = at; showComment(w); } edge(w);

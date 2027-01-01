@@ -88,7 +88,7 @@ export const titleOf = j => j.kind === 'approve' ? approveTitle(j) : j.kind === 
 export const kind = j => {
   const k = j.kind, title = titleOf(j), to = k === 'fix' || k === 'write' ? approver(j) : '', ask = { title, main: 'Email the chair', second: 'Mark as asked', done: 'Asked', out: 'email' };
   return ({ file: { title, main: 'File at the Capitol', second: 'Mark as filed', done: 'Filed', out: 'capitol' }, late: { title, main: 'File at the Capitol', second: 'Mark as filed', done: 'Filed', out: 'capitol' }, check: { title, main: 'Yes, it went in', second: 'No, it did not', done: 'Filed' },
-    fix: { title, main: 'Open the testimony', second: `Send to ${to} again`, done: `Sent to ${to}`, out: 'letter' }, write: j.nodoc ? { title, main: 'Start the testimony', done: 'Testimony started' } : { title, main: 'Open the testimony', second: `Send to ${to}`, done: `Sent to ${to}`, out: 'letter' },
+    fix: { title, main: 'Open the testimony', second: `Send to ${to}`, done: `Sent to ${to}`, out: 'letter' }, write: j.nodoc ? { title, main: 'Start the testimony', done: 'Testimony started' } : { title, main: 'Open the testimony', second: `Send to ${to}`, done: `Sent to ${to}`, out: 'letter' },
     approve: { title, main: 'Approve', second: 'Ask for a change', done: 'Approved' }, second: { title, main: 'Approve', second: 'Ask for a change', done: 'Approved' }, ask, vote: ask, no: k === 'no' ? { title, main: 'Tell the team', second: noWord(j), done: 'Told' } : null, position: { title, main: 'Choose it', done: 'Chosen' }, assign: { title, main: 'Choose it', done: 'Chosen' } })[k]; };
 /** the letter was written for a side we are no longer on, and the next step would send it on or in: read it first */
 export const turned = j => j.wrote !== undefined && /^(approve|second|file|late)$/.test(j.kind);
@@ -309,7 +309,7 @@ export function gmail(j, text, leg) { const t = text || mail(j, leg).join('\n\n'
 export const askAgain = (b, follow) => {
   const l = chairsOf(b).filter(id => (follow ? /^(asked|left_message)$/ : /^(asked|left_message|will_schedule)$/).test(wordOf(b, id))).map(id => legsNow()[id]).filter(x => x?.email); if (!l.length) return null;
   const kind = b.heard ? 'vote' : 'ask', t = compose({ b, kind }, [{ b }], list(l.map(surname)), true).join('\n\n');
-  return { chairs: l, href: mailLink(l.map(x => x.email).join(','), `${follow ? 'Following up: request' : 'Request'} for ${kind === 'vote' ? 'decision making' : 'a hearing'} on ${b.num}`, t, false) };
+  return { chairs: l, href: mailLink(l.map(x => x.email).join(','), `${follow ? 'Following up: ' : ''}Request for ${kind === 'vote' ? 'decision making' : 'a hearing'} on ${b.num}`, t, false) };
 };
 /** Gmail takes only so much from a link. A longer message is never cut: it is copied, the email opens empty, and the page says to paste it. */
 export const tooLong = (j, leg, text) => !matchMedia('(max-width:999px)').matches && encodeURIComponent(text || mail(j, leg).join('\n\n')).length > LINK;
