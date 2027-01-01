@@ -25,10 +25,14 @@ LOOK = r"""() => { const W = innerWidth, out = [], shown = e => { for (; e && e 
   if (W < 761) document.querySelectorAll('button,a[href],select,input,textarea,.row').forEach(e => { if (!shown(e)) return; const r = e.getBoundingClientRect(); if (r.height && r.height < 43.5) out.push(`${Math.round(r.height)} high: ${text(e) || e.id}`); });
   return out; }"""
 
+# a test reaches this laptop and the letters, nothing else: any other address is refused, and named at the end
+OKAY = re.compile(r'^(https?://(127\.0\.0\.1|localhost)(:\d+)?/|https://(cdn\.jsdelivr\.net|fonts\.googleapis\.com|fonts\.gstatic\.com)/|about:|data:|blob:)'); refused = []
+def only_here(c): c.route('**/*', lambda r: r.continue_() if OKAY.match(r.request.url) else (refused.append(r.request.url.split('?')[0]), r.abort())); return c
+
 class Page:
     def __init__(self, p, who='KR', w=1440, h=900, at='', demo=True, calm=False, clock=False):
         # opening a page may take as long as the letters may: they come from Google, which on 1 January 2027 took 2 to 5 seconds for each answer, and "loaded" waits for them. What the page does itself still has 8 seconds
-        self.b = p.chromium.launch(); c = self.b.new_context(viewport={'width': w, 'height': h}, has_touch=w < 761, is_mobile=w < 761, reduced_motion='reduce' if calm else 'no-preference'); self.c = c; c.set_default_navigation_timeout(40000); self.pg = c.new_page(); self.pg.set_default_timeout(8000); self.pg.set_default_navigation_timeout(40000); self.errs = []; self.asked = []; self.who, self.w = who, w
+        self.b = p.chromium.launch(); c = self.b.new_context(viewport={'width': w, 'height': h}, has_touch=w < 761, is_mobile=w < 761, reduced_motion='reduce' if calm else 'no-preference'); self.c = only_here(c); c.set_default_navigation_timeout(40000); self.pg = c.new_page(); self.pg.set_default_timeout(8000); self.pg.set_default_navigation_timeout(40000); self.errs = []; self.asked = []; self.who, self.w = who, w
         if clock: self.pg.clock.install()      # before the page is there: it sets its own practice morning on top
         self.pg.on('request', lambda r: self.asked.append((r.method, r.url))); self.pg.on('pageerror', lambda e: self.errs.append(str(e))); self.pg.on('console', lambda m: self.errs.append(m.text) if m.type == 'error' and 'favicon' not in m.text else None); self.go(at, demo)
     def go(self, at='', demo=True): self.pg.goto('about:blank'); self.pg.goto(f'{BASE}/fresh.html{f"?demo=1&as={self.who}{at}" if demo else ""}'); self.pg.wait_for_function("document.documentElement.dataset.letters === '1'" if demo else "document.documentElement.dataset.ready === '1'", timeout=40000); self.still()
@@ -272,11 +276,12 @@ def second_walk(p):
 @test
 def broken(p):
     """when the page cannot be drawn it says so, with a way to try again"""
-    b = p.chromium.launch(); pg = b.new_page(); src = (ROOT / 'fresh/lay.js').read_text(); pg.route('**/fresh/lay.js', lambda r: r.fulfill(content_type='text/javascript', body=src.replace('export function road(', "export function road() { throw new Error('test'); } function road0("))); pg.goto(f'{BASE}/fresh.html?demo=1&as=KR'); pg.wait_for_function("document.documentElement.dataset.ready === 'no'", timeout=40000); s = ' '.join(pg.inner_text('body').split()); ok('The page did not load' in s and pg.is_visible('#wait button') and not pg.is_visible('#stage'), 'an error while drawing is said', s); b.close()
+    b = p.chromium.launch(); pg = only_here(b.new_context()).new_page(); src = (ROOT / 'fresh/lay.js').read_text(); pg.route('**/fresh/lay.js', lambda r: r.fulfill(content_type='text/javascript', body=src.replace('export function road(', "export function road() { throw new Error('test'); } function road0("))); pg.goto(f'{BASE}/fresh.html?demo=1&as=KR'); pg.wait_for_function("document.documentElement.dataset.ready === 'no'", timeout=40000); s = ' '.join(pg.inner_text('body').split()); ok('The page did not load' in s and pg.is_visible('#wait button') and not pg.is_visible('#stage'), 'an error while drawing is said', s); b.close()
 
 with sync_playwright() as p:
     for f in TESTS:
         if ONLY and f.__name__ not in ONLY: continue
         try: f(p)
         except Exception as e: ok(False, f'{f.__name__} broke off', repr(e)[:900])
+ok(not refused, 'no other address was asked for, by this page or by the full app in a tab beside it', sorted(set(refused)))
 print(f'{sum(res)} of {len(res)} passed'); sys.exit(0 if res and all(res) else 1)
