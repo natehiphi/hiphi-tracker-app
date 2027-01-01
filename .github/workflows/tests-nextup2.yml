@@ -64,7 +64,7 @@ jobs:
       - name: "Next Up 2: Supporters, a supporter’s page and their follow-ups (R-451)"
         if: ${{ !cancelled() && matrix.shard == 1 }}
         run: python3 tests/nextup2_supporters.py http://127.0.0.1:8833
-      # machine 2, about 16 minutes
+      # machine 2, about 20 minutes
       - name: "Next Up 2: dates on the picks in My Plan, the month as a calendar, and Week beside the hearings"
         if: ${{ !cancelled() && matrix.shard == 2 }}
         run: python3 tests/nextup2_plan_dates.py http://127.0.0.1:8833
@@ -83,7 +83,10 @@ jobs:
       - name: "Next Up 2: what the reviewers found in Setup, the supporters and the coalitions stays mended (R-451)"
         if: ${{ !cancelled() && matrix.shard == 2 }}
         run: python3 tests/nextup2_mended.py http://127.0.0.1:8833
-      # machine 3, about 16 minutes
+      - name: "Next Up 2: what round 1 of testing found on a bill, issues, hearings, the week, people and Find stays mended (R-451)"
+        if: ${{ !cancelled() && matrix.shard == 2 }}
+        run: python3 tests/nextup2_r1pages.py http://127.0.0.1:8833
+      # machine 3, about 19 minutes
       - name: "Next Up 2: a late second press on the same spot does nothing to another job, and decides nothing"
         if: ${{ !cancelled() && matrix.shard == 3 }}
         run: python3 tests/nextup2_live.py http://127.0.0.1:8833 --only=late_second_press,next_pressed_twice,own_letter_pressed_twice,choice_pressed_twice
@@ -99,6 +102,9 @@ jobs:
       - name: "Next Up 2: Setup: team accounts, handing over, issues and coalitions, waiting for a yes (R-451)"
         if: ${{ !cancelled() && matrix.shard == 3 }}
         run: python3 tests/nextup2_setup1.py http://127.0.0.1:8833
+      - name: "Next Up 2: what round 1 of testing found on the first page, Big Picture and the lists stays mended (R-451)"
+        if: ${{ !cancelled() && matrix.shard == 3 }}
+        run: python3 tests/nextup2_r1first.py http://127.0.0.1:8833
       # machine 4, about 17 minutes
       - name: "Next Up 2: a testimony's words, read, remarked on and approved inside the app"
         if: ${{ !cancelled() && matrix.shard == 4 }}

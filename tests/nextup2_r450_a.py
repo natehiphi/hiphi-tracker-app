@@ -116,11 +116,11 @@ def small_words(p):
     """"Late" as a word on late cards, once, and "Approve by" in place of "Read it by" """
     for size in BOTH:
         w = size[0]; t = Practice(p, 'KR', size); s = side(t, 'dd2'); ok(s.startswith('Accepted until 1:10 PM') and s.count('until') == 1, f'{w}: the late one beside the open one says until when it is taken', s); s = side(t, 'dd1'); ok('until' not in s, f'{w}: one that is not late does not', s); s = allwith(t); ok('1:10 PM Fix the testimony Youth mental health app pilot, HB 1562. Past the deadline, accepted until 1:10 PM today' in s and len(re.findall(r'Past the deadline', s.split('wait')[0])) == 1, f'{w}: so does the list, once', s[:400]); t.shot(f'late-{w}')
-        t.press('nav>[href="#week"]'); s = t.text('#v-week [data-do=job][data-a=dd2]'); ok('Late' in s, f'{w}: its card in Week too', s); t.shot(f'late-week-{w}'); t.done(f'late {w}')
+        t.press('nav>[href="#week"]'); s = t.text('#v-week [data-do=job][data-a=dd2]'); ok('Past the deadline' in s, f'{w}: its card in Week too', s); t.shot(f'late-week-{w}'); t.done(f'late {w}')
         # Late, or closing within two hours: one reason stands there, the more pressing one.
         for who, bill, why in (('KV', 'SB 3076', 'Behind since Friday'), ('PH', 'SB 3234', 'First, because testimony is due in 30 minutes')):
             t = Practice(p, who, size); s = ' '.join(t.text('#v-next-up .open').split()); ok(bill in s and why in s and len(re.findall(r'Behind|First, because', s)) == 1, f'{w}: {who}, the open job says once why it is first', s[:300]); t.shot(f'late-open-{who}-{w}')
-            t.press('nav>[href="#week"]'); t.press('#v-week .wk-due'); s = t.text(f'#v-week [data-do=job][data-bills="{bill}"]'); ok('Late.' in s, f'{w}: {who}, and its card in Week', s); t.done(f'late {who} {w}')
+            t.press('nav>[href="#week"]'); t.press('#v-week .wk-due'); s = t.text(f'#v-week [data-do=job][data-bills="{bill}"]'); ok('Behind.' in s, f'{w}: {who}, and its card in Week', s); t.done(f'late {who} {w}')
         t = Practice(p, 'JN', size); s = t.text(); ok('Approve by 11:00 AM today' in s and 'Read it by' not in s, f'{w}: Approve by', s[:300]); t.pg.evaluate("window.__nextup.APP.leaf('bill', 'HB 1523')"); t.pg.wait_for_timeout(700); s = t.text('#v-bill'); ok('Approve' in s and 'read it by' not in s.lower(), f'{w}: nor on the bill’s page', s[:400]); t.done(f'approve by {w}')
 
 with sync_playwright() as p:

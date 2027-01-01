@@ -304,7 +304,7 @@ def late_only_when_missed(p):
     t = Practice(p, 'KR'); r = t.js("""const j = M.dueToday().find(x => !M.has(x) && x.kind !== 'check' && !x.late && x.cap > M.now()), who = M.others(j)[0];
       M.state().jobs.filter(x => x.ids.includes(M.idOf(who))).forEach(x => { x.behind = !x.late; x.missed = null; x.late = false; }); APP.leaf('team'); return [j.id, M.time(j.cap), who];""")
     t.pg.wait_for_selector('#v-picture-team h1'); t.pg.wait_for_timeout(500); row = ' '.join(t.pg.locator(f'#v-picture-team [data-j="{r[0]}"]').inner_text().replace('\xa0', ' ').split())
-    ok(row and 'Late' not in row and row.startswith(re.sub(r':00 ', ' ', r[1])[:2]), 'Team: the time it is due, not "Late"', [r, row])
+    ok(row and 'Late' not in row and 'Behind' not in row and row.startswith(re.sub(r':00 ', ' ', r[1])[:2]), 'Team: the time it is due, not "Late"', [r, row])
     man = sheet(t, f'#teammate/{r[2].lower()}', '#v-teammate'); ok('late' not in man.lower().split('leads')[0] and 'Late' not in t.pg.locator(f'#v-teammate [data-j="{r[0]}"]').inner_text(), 'their own page: the same', man); t.shot('not-late'); t.done('not late')
 
 @test
