@@ -120,7 +120,8 @@ export function draw(el, id) {
   boxes.set(id, b); if (last !== id) { last = id; } const main = b.querySelector('.li-main'), t = b.querySelector('.li-t'), cs = colsOf(d, q), ps = settle(id, q, parts(id, q)), l = ps.flatMap(p => p.rows), wide = cs.some(c => c.extra), turned = b.sig && b.sig !== s;
   if (turned) main.scrollTop = 0; b.sig = s; walk = { id, q, keys: [...new Set(l.map(d.key))] };
   b.classList.toggle('sided', !!side); b.classList.toggle('phone', phone()); b.classList.toggle('wide', wide); b.classList.toggle('close', own().rows === 'close'); b.classList.toggle('editing', edits.has(id));
-  const w = c => typeof c.width === 'number' ? `${c.width}px` : c.width || 'minmax(0,1fr)', grid = l => (d.pick ? ['34px'] : []).concat(l.map(w)).join(' '); t.style.setProperty('--c', grid(cs)); t.style.setProperty('--cs', grid(cs.filter(c => c.phone))); t.style.setProperty('--w', `${300 + cs.reduce((n, c) => n + (+c.width || 0), 0)}px`);
+  // Beside a panel in a narrow window a wide column gives way, not the name.
+  const w = c => typeof c.width === 'number' ? `${c.width}px` : c.width || 'minmax(0,1fr)', grid = l => (d.pick ? ['34px'] : []).concat(l.map(w)).join(' '); t.style.setProperty('--c', grid(cs)); t.style.setProperty('--cs', grid(cs.filter(c => c.phone).map(c => c.width > 268 ? { width: `min(${c.width}px,43%)` } : c))); t.style.setProperty('--w', `${300 + cs.reduce((n, c) => n + (+c.width || 0), 0)}px`);
   t.setAttribute('role', phone() ? 'list' : 'table'); t.setAttribute('aria-label', title(id, q));
   F.put(b.querySelector('.li-head'), head(id, d, q));
   b.items = l.length ? [...(phone() ? [] : [() => headRow(d, q, cs, l.length)]), ...items(d, cs, ps)] : [() => `<div class="li-none">${U.empty(...d.none(q))}</div>`];
