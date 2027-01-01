@@ -431,7 +431,7 @@ def not_filed_is_remembered(p):
     def setup(rec): quiet(rec); b = fresh(rec); lead(rec, b, rec.me['id']); h = hearing(rec, b, days=-9); draft(rec, b, h, 'approved', submitted_by=rec.me['id'], approved_by=by(rec, 'KR')['id']); return b
     t = Page(p, setup=setup); b = t.x; n = b['bill_number'].replace('HB', 'HB '); go = lambda: (t.pg.evaluate('n => window.__nextup.APP.open("bill", n)', n), t.pg.wait_for_timeout(1300))
     go(); t.press('#v-bill .bp-unsaid button >> nth=1', 1600); l = [a for a in t.rec.data['activity_log'] if str(a.get('title', '')).startswith('Testimony not filed for')]; ok(len(l) == 1, 'No is written on the bill', l)
-    l[0].update(occurred_at=after(days=-0.4), source='team'); t.rec.data['activity_log'].extend({**l[0], 'id': str(uuid.uuid4()), 'title': f'Note {i}', 'type': 'note', 'occurred_at': after(minutes=-i)} for i in range(40))
+    l[0].update(occurred_at=after(hours=-1), source='team'); t.rec.data['activity_log'].extend({**l[0], 'id': str(uuid.uuid4()), 'title': f'Note {i}', 'type': 'note', 'occurred_at': after(minutes=-i)} for i in range(40))
     t.rec.data['activity_log'] = [a for a in t.rec.data['activity_log']]; t.pg.reload(); t.pg.wait_for_function("document.documentElement.dataset.ready === '1'"); t.pg.evaluate("import('/staff6/data.js').then(m => { m.S.feed = []; m.S.recentEvents = []; window.__nextup.M.refresh('fetched'); })"); t.pg.wait_for_timeout(600); go(); s = t.text('#v-bill')
     ok('Nobody has said whether' not in s and 'No testimony went in for this hearing' in s, 'and it is still known when the newest lines no longer hold it', s[:600]); t.done('remembered')
 

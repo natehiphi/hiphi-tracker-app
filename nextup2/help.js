@@ -82,7 +82,7 @@ APP.verbs.asknate = () => { const t = (K.drafts[ASK] || '').trim(); if (!t) retu
 let toKeys = false; const showKeys = el => { const k = el.querySelector('#keys'); k?.scrollIntoView({ block: 'start' }); k?.querySelector('[role=switch]')?.focus({ preventScroll: true }); };
 APP.page('me/help', { of: '', name: () => 'Help', draw: () => { const h = help(undefined, false), [how, rest] = [h.html.slice(0, h.html.indexOf('<h2 class="p-h">')), h.html.slice(h.html.indexOf('<h2 class="p-h">'))];
   return `${LN.back()}<h1 class="d">Help</h1><div class="u-was leaf-body hp">${how}<div class="p-folds p-how hp-more">${K.fold('hp:self', 'What the tracker does by itself', () => `<dl class="p-words">${itself()}</dl>`)}${K.fold('hp:moved', 'Where did it go', () => `<p class="u-note">The old names, and where each is now.</p><dl class="hp-moved">${MOVED().map(([a, b, press]) => `<div><dt>${esc(a)}</dt><dd><button type="button" class="ms-link" ${does(...press)}>${esc(b)}</button></dd></div>`).join('')}</dl>`)}</div>${askNate()}${keyList()}${rest}</div>`; },
-  after: el => { if (toKeys) { toKeys = false; showKeys(el); } } });
+  after: el => { if (toKeys) { toKeys = false; setTimeout(() => showKeys(el)); } } });      // after the page has come: the keyboard goes to its heading first, and the page to its top
 key('?', 'Help, and this list of keys', () => { if (APP.at.v === 'me/help') return showKeys(document); toKeys = true; APP.go('me/help'); });
 
 // G and then a letter, as in v6: for whoever has it in the fingers. The next key decides; anything else is let go.

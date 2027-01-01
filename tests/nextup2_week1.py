@@ -200,7 +200,7 @@ def name_waits(p):
     t = Practice(p, 'KV'); n = t.js("return M.bills().find(b => !b.named && b.stage !== 'stopped').number"); LEAF = "n => window.__nextup.APP.leaf('bill', n)"; t.pg.evaluate(LEAF, n); t.pg.wait_for_timeout(600)
     pen = lambda: (t.pg.evaluate("n => window.__nextup.APP.leaf('billmenu-name', n)", n), t.pg.wait_for_timeout(500)); pen(); box = t.pg.locator('#leaf .u-form input'); ok(box.input_value() == '' and 'Without one it is called' in t.text('#leaf'), 'no name yet: the box is empty, and says what the bill is called without one', [box.input_value(), t.text('#leaf')[:200]])
     box.fill('A plain short name'); t.press('#leaf .u-send', 1000); t.pg.locator('#v-bill [data-a^="billmenu-more:"]').click(); t.pg.wait_for_timeout(300); s = t.text('#u-menu'); ok('Short name' in s and 'Waits for a yes' in s, 'the bill says that the name waits', s[:300]); t.shot('name-waits'); t.pg.keyboard.press('Escape')
-    pen(); ok(t.pg.locator('#leaf .u-form input').input_value() == 'A plain short name' and '“A plain short name” waits for an admin to say yes' in t.text('#leaf').replace('\xa0', ' '), 'and the box holds it, and says so', t.text('#leaf')[:200]); t.done('name')
+    pen(); ok(t.pg.locator('#leaf .u-form input').input_value() == 'A plain short name' and '“A plain short name” Waits for an admin’s yes' in t.text('#leaf').replace('\xa0', ' '), 'and the box holds it, and says so', t.text('#leaf')[:200]); t.done('name')
 
 @test
 def chair_says_first(p):
