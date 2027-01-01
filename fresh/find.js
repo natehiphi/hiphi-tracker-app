@@ -244,7 +244,7 @@ function about(w, pool, { line, alone, typed }) {
   // a word that no bill of ours has, beside something that was understood. Where the Legislature's other bills are about it, it is what somebody looks for, so nothing else is shown as the answer: the rest is one press away.
   // Where nobody writes about it ("signature"), it is only a word that Find does not know: the rest is answered, and the word is named
   if (!alone) {
-    const rest = pool.filter(b => !known.length || has(b, known)), q3 = without(typed, lost), on = known.length ? `for “${known.join(' ')}”` : ''; if (!lost.length) return none(line([], `for “${said}”`), { p: living() });
+    const rest = pool.filter(b => !known.length || has(b, known)), q3 = without(typed, lost), on = known.length ? `for “${known.join(' ')}”` : ''; if (!lost.length) { const k = byWords(w).length; return none(line([], `for “${said}”`), { p: living(), go: k ? [[`find:${said}`, `${k === 1 ? 'The one' : `All ${k}`} with “${said}”`]] : [] }); }
     return lost.some(x => topic(x) && inTeam(x)) ? none(`No bill of ours says ${M.list(q2, 'or')}.`, { p: `Without ${lost.length > 1 ? 'those words' : 'that word'}: ${line(rest, on).replace(/^No/, 'no')}`, go: rest.length && q3 ? [[`find:${q3}`, `See ${rest.length === 1 ? 'it' : `those ${rest.length}`}`]] : [], to: o.any && w.length === lost.length ? o.to : [] }) : { ns: few(ordered(rest)), none: !rest.length, h: line(rest, on), p: `${unknown(lost)} ${living()}` };
   }
   // some of the words, but no bill with all of them: bills that only have "over" or "schools" would look like the answer, so each word is offered with its number, and none of its bills is shown
