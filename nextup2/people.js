@@ -83,7 +83,7 @@ LIST.define('legislators', {
   noun: ['legislator', 'legislators'], key: l => l.id, called: l => l.name, rows: () => M.findLegs('', ''), whose: { me: l => matter().has(l.id) }, title: legTitle, order: 'now',
   cols: [
     { key: 'name', name: 'Name', phone: 1, sort: l => l.sort, cell: (l, phone) => `<b>${esc(l.name)}</b>${l.chairs ? `${phone ? '<br>' : ', '}${esc(phone ? role(l) : role(l).replace(/^C/, 'c'))}` : ''}` },
-    { key: 'now', name: 'With our bills', width: 'clamp(216px,26vw,388px)', phone: 2, sort: l => /now/.test(LIST.q('legislators').sort || '') || LIST.q('legislators').who === 'me' ? nowOf(l).t ?? (week().get(l.id)?.at) : null, cell: l => nowOf(l).html },
+    { key: 'now', name: 'With our bills', width: 'clamp(216px,26.8vw,388px)', phone: 2, sort: l => /now/.test(LIST.q('legislators').sort || '') || LIST.q('legislators').who === 'me' ? nowOf(l).t ?? (week().get(l.id)?.at) : null, cell: l => nowOf(l).html },
     { key: 'talk', name: 'Last talk', width: 'clamp(120px,13vw,184px)', phone: 2, sort: l => { const x = last().of(l.id); return x ? -x.at : null; }, cell: (l, phone) => phone ? (last().of(l.id) ? `Last talk ${esc(said(l).replace(/^(Today|Yesterday)/, w => w.toLowerCase()))}` : '') : esc(said(l)) },
     { key: 'from', name: 'From', width: 'clamp(150px,14.5vw,208px)', sort: l => [M.ISLANDS.indexOf(l.island), l.chamber, +l.district], cell: l => `${esc(isle(l) || '')}, ${nb(`district ${esc(l.district)}`)}` },
     { key: 'on', name: 'Committees', width: 300, extra: true, sort: l => l.on.map(comName).join(), cell: l => esc(l.on.map(comName).join(', ')) },
@@ -124,7 +124,7 @@ LIST.define('committees', {
     { key: 'name', name: 'Committee', phone: 1, sort: x => x.c.full, cell: x => `<b>${esc(x.c.full)}</b>` },
     { key: 'next', name: 'Next hearing', width: 'clamp(150px,16.5vw,236px)', phone: 2, sort: x => x.h?.at, cell: (x, phone) => x.h ? `${phone ? 'Hearing ' : ''}${at(x.h.at)}` : phone ? '' : x.any ? 'None on yours' : 'None set' },
     { key: 'bills', name: 'Our bills there', width: 'clamp(130px,15vw,208px)', phone: 2, sort: x => [-x.k, -x.y, -x.n], cell: x => esc(count(x) === 'None' ? 'None of our bills' : count(x)) },
-    { key: 'chair', name: 'Chair', width: 'clamp(130px,18.5vw,264px)', phone: 2, sort: x => chairOf(x)?.sort, cell: (x, phone) => { const l = chairOf(x); return esc(l ? l.name : phone ? '' : 'Not listed yet'); } },
+    { key: 'chair', name: 'Chair', width: 'clamp(130px,20vw,276px)', phone: 2, sort: x => chairOf(x)?.sort, cell: (x, phone) => { const l = chairOf(x); return esc(l ? l.name : phone ? '' : 'Not listed yet'); } },
     { key: 'members', name: 'Members', width: 110, extra: true, sort: x => x.c.members.length, cell: x => String(x.c.members.length) },
   ],
   groupings: [['', 'Those with our bills first'], ['chamber', 'Chamber']], groups: q => q.group === 'chamber' ? ['Senate', 'House'].map(c => ({ key: c, name: c, test: x => x.c.chamber === c })) : q.who === 'me' || q.words || q.bills || q.hears ? [] : [{ key: 'y', name: 'With your bills', test: x => x.k > 0 }, { key: 'n', name: 'With other bills of ours', test: x => x.n > 0 }, { key: '', name: 'The others', test: () => true }],

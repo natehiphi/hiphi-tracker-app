@@ -86,9 +86,9 @@ LIST.define('bills/testimony', {
   noun: ['piece of testimony', 'pieces of testimony'], rows: all, key: r => r.key, called: r => `${r.b.name}, ${r.b.num}`, whose: { me: r => r.mine }, counts: (r, q) => open(r) || narrowed(q), title, order: 'stands',
   cols: [
     { key: 'bill', name: 'Bill', phone: 1, cell: r => `<b>${esc(r.b.name)}</b>, ${nb(esc(r.b.num))}`, sort: num },
-    { key: 'stands', name: 'Where it stands', width: 246, phone: 2, cell: standsHtml, sort: soon },
-    { key: 'with', name: 'Who', width: 126, phone: 2, cell: (r, phone) => esc(phone && !open(r) ? place(r) : names(r)), sort: r => names(r) || null },
-    { key: 'for', name: 'For', width: 'clamp(180px, calc(70vw - 540px), 340px)', cell: r => { const [one, ...more] = codes(r); return one ? `<span class="lt-for"><span>${esc(M.stopName([one]))}</span>${more.length ? `<i>+ ${more.length} more</i>` : ''}</span>` : ''; }, sort: r => place(r) || null },
+    { key: 'stands', name: 'Where it stands', width: 282, phone: 2, cell: standsHtml, sort: soon },
+    { key: 'with', name: 'Who', width: 'clamp(126px, 11.3vw, 158px)', phone: 2, cell: (r, phone) => esc(phone && !open(r) ? place(r) : names(r)), sort: r => names(r) || null },
+    { key: 'for', name: 'For', width: 'clamp(180px, calc(70vw - 580px), 340px)', cell: r => { const [one, ...more] = codes(r); return one ? `<span class="lt-for"><span>${esc(M.stopName([one]))}</span>${more.length ? `<i>+ ${more.length} more</i>` : ''}</span>` : ''; }, sort: r => place(r) || null },
     { key: 'side', name: 'Position', width: 168, extra: true, cell: r => esc(M.POSITION[r.b.position]), sort: r => M.POSITION[r.b.position] },
     { key: 'issue', name: 'Issue', width: 230, extra: true, cell: r => esc(r.b.issues.map(i => i.name).join(', ')), sort: r => r.b.issues[0]?.name || null },
   ],

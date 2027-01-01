@@ -35,7 +35,7 @@ LIST.define('bills/issues', {
   title: (q, n) => { const topic = q.subject && !q.subject.includes(',') ? topicOf(q.subject) : '', that = [q.risk && 'with a bill at risk', THAT[q.hearing], q.owner === 'nobody' && 'nobody owns'].filter(Boolean).join(' and '); return `${q.who === 'me' ? 'Your' : 'Everyone’s'} ${n ? `${n} ` : ''}${n === 1 ? 'issue' : 'issues'}${topic ? ` on ${topic.replace(/^[A-Z](?=[a-z])/, c => c.toLowerCase())}` : ''}${that ? ` ${that}` : ''}`; },
   cols: [
     { key: 'issue', name: 'Issue', phone: 1, cell: r => `<b>${esc(r.name)}</b>`, sort: r => M.plain(r.name) },
-    { key: 'next', name: 'What comes next', width: 356, phone: 2, cell: nextSay, sort: r => [r.first ? r.first.t : r.bills.length ? 9e8 : 9.5e8, M.plain(r.name)] },
+    { key: 'next', name: 'What comes next', width: 384, phone: 2, cell: nextSay, sort: r => [r.first ? r.first.t : r.bills.length ? 9e8 : 9.5e8, M.plain(r.name)] },
     { key: 'bills', name: 'Bills', width: 152, cell: r => esc(stands(r)), sort: r => -r.up.length * 1000 - r.bills.length },
     { key: 'owner', name: 'Owner', width: 104, phone: 2, cell: (r, phone) => esc(phone ? owner(r) === 'You' ? 'You own it' : `${owner(r)} owns it` : owner(r)), sort: r => owner(r) === 'Nobody' ? '' : owner(r) },
     { key: 'position', name: 'Position', width: 190, extra: true, cell: r => esc(W.posSays(r.i)), sort: r => W.posSays(r.i) }, { key: 'topic', name: 'Topic', width: 230, extra: true, cell: r => esc(topicOf(r.i.category)), sort: r => topicOf(r.i.category) },
