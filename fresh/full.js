@@ -8,11 +8,12 @@ export const ON = { page: b => bare(b), messages: b => `${bare(b)}/messages`, po
 export const teammate = p => `teammate/${(M.personOf(p)?.initials || p).toLowerCase()}`, legislator = id => `legislator/${id}`, words = q => `bills?who=all&words=${encodeURIComponent(q)}&also=watch,stopped`, anywhere = q => `find?q=${encodeURIComponent(q)}`;
 
 const DAY = 'today|tomorrow|this|week|monday|tuesday|wednesday|thursday|friday|day';
+const AWAY = 'Say that you are away';
 /** what somebody types or looks for: [the word that means it, what may stand beside it, what it is, where (b: the bill that was named, or null), what the link says] */
 export const PLACES = [
   [/^(alerts?|notifications?|notify|reminders?|remind)$/, /^(email|slack|settings?|change|turn|off|on|set)$/, 'What reaches you by Slack or email is chosen in the full app.', () => 'me/alerts', 'Your alerts'],
   [/^(settings?|preferences|password|profile|account|signout|logout|login|sign|log)$/, /^(out|in|change|off|name|set)$/, 'Your settings are in the full app.', () => 'me', 'Your settings'],
-  [/^(away|vacation|sick|holiday)$/, /^(on|off|leave|say|until)$/, 'That you are away is said in the full app.', () => 'me', 'Say that you are away'],
+  [/^(away|vacation|sick|holiday)$/, /^(on|off|leave|say|until)$/, 'That you are away is said in the full app.', () => 'me', AWAY],
   [/^(attend|attends|attending|attendance|going|goes|go)$/, new RegExp(`^(hearings?|${DAY}|somebody|nobody|anybody|anyone|someone)$`), 'Who goes to a hearing is written down in the full app.', b => b ? ON.going(b) : 'week?who=all', 'Hearings, and who goes'],
   [/^(vice)$/, /^(chairs?|chairman|committees?|senate|house)$/, 'The vice chairs are in the full app, with every member of a committee.', b => b ? ON.decides(b) : 'committees', 'Committees'],
   [/^(talking|points?)$/, /^(talking|points?)$/, 'Talking points are in the full app.', b => b ? ON.points(b) : 'bills/issues', 'Talking points, by issue'],
@@ -30,7 +31,7 @@ export const PLACES = [
   [/^(help|manual|guide|instructions|shortcuts?|keys|tutorial)$/, /^(need|keyboard)$/, 'Each line is a bill, and time runs to the right.', () => 'me/help', 'Help'],
 ];
 /** the place that is meant: one word names it, and every other word belongs to it */
-export const placeOf = w => w.length ? PLACES.find(([key, also]) => w.some(x => key.test(x)) && w.every(x => key.test(x) || also.test(x))) || null : null;
+export const placeOf = (w, who) => { const p = w.length ? PLACES.find(([key, also]) => w.some(x => key.test(x)) && w.every(x => key.test(x) || also.test(x))) || null : null; return who && p?.[4] === AWAY ? [p[0], p[1], 'Who is away stands beside each name in the full app.', () => 'team', 'The team'] : p; };
 
 /** the Capitol's words, in ours: short, for the first day */
 export const MEANS = [
