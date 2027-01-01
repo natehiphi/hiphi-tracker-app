@@ -278,7 +278,8 @@ function ending() {
 function stage(tall) {
   const h = holds(), x = openX(), cur = h || x ? null : open(), rest = !h && !x && !cur, end = rest ? ending() : null, l = rest ? [] : coming(cur, x), hot = phone.matches && !h ? l.find(j => !j.x && M.closing(j)) : null, after = l.filter(j => j !== hot), next = after.slice(0, phone.matches ? 1 : 2);
   const small = matchMedia('(max-width:1360px),(max-height:840px)').matches, pic = phone.matches ? innerHeight > 760 && !hot && !panel ? 104 : 74 : end ? end.pic : Math.max(small ? 84 : 104, Math.min(tall - (small ? 470 : 576), 180));
-  const html = `<div class="nx-one">${h ? resting(h, onAfter(h, l)) : x ? openedX(x) : cur ? opened(cur, pic >= 170) : end.html}</div><div class="nx-side">${(end ? end.cards.slice(0, phone.matches ? 1 : 2) : next.map(card)).join('')}${allLine()}${end ? '' : goesLine()}${phone.matches ? '' : lostBox()}${phone.matches && !end ? '' : yellow()}</div>`;
+  // A job that is no bill's (what waits for an admin's yes) with nothing after it: the next dates stand beside it, as on a day with nothing due.
+  const html = `<div class="nx-one">${h ? resting(h, onAfter(h, l)) : x ? openedX(x) : cur ? opened(cur, pic >= 170) : end.html}</div><div class="nx-side">${(end ? end.cards.slice(0, phone.matches ? 1 : 2) : x && !next.length ? ahead().slice(0, phone.matches ? 1 : 2) : next.map(card)).join('')}${allLine()}${end ? '' : goesLine()}${phone.matches ? '' : lostBox()}${phone.matches && !end ? '' : yellow()}</div>`;
   return { cls: rest ? 'nx-ended' : '', html, cur, x, pic, hot };
 }
 
