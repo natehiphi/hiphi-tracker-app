@@ -43,11 +43,11 @@ function nobody(writer, h, short) {
   if (short) return `${awayFor(may)}${late.length ? `; ${either(late)} can approve in the last six hours` : '; nobody can approve before then'}`;
   return `${awayFor(may)}${late.length ? `. ${either(late)} can approve in the last six hours before ${h ? 'the' : 'a'} deadline` : '; nobody can approve before then'}`;
 }
-/** "are away until Tuesday"; back on different days, only the first one back is named: the earlier day said of both was untrue of the other */
+/** "are away, back on Tuesday"; back on different days, only the first one back is named: the earlier day said of both was untrue of the other */
 function awayFor(l) {
   const say = x => x === S.me.id ? 'you' : name(x), many = x => x.length > 1 || x[0] === 'you', Say = x => M.list(x).replace(/^you/, 'You'), who = l.map(say);
   const day = l.map(x => AW.awayOf(x).until).sort()[0], first = l.filter(x => AW.awayOf(x).until === day).map(say);
-  return `${Say(who)} ${many(who) ? 'are' : 'is'} away${first.length === l.length ? ` until ${dayName(day)}` : `. ${Say(first)} ${many(first) ? 'are' : 'is'} back ${dayName(day)}`}`;
+  return `${Say(who)} ${many(who) ? 'are' : 'is'} away${first.length === l.length ? `, back ${onDay(day)}` : `. ${Say(first)} ${many(first) ? 'are' : 'is'} back ${dayName(day)}`}`;
 }
 /** the first testimony on a bill waits for a second approval, and everybody who could give it is away. Who may give it is not widened here either */
 export function secondSay(j, short) {
@@ -67,7 +67,7 @@ export const awaySay = p => { const r = on() && AW.awayOf(M.idOf(p)); if (!r) re
 export const teamSay = () => { if (!on()) return ''; const l = Object.entries(AW.records()).filter(([, r]) => AW.active(r)).map(([p, r]) => { const { who } = holds(p, r); return `${name(p)} until ${dayName(r.until)}${who.length ? ` (${M.list(who)})` : ''}`; }); return l.length ? `<p class="nx-awaysay"><b>Away:</b> ${esc(l.join(', '))}</p>` : ''; };
 // Somebody away does not count as going to a hearing that falls before they are back. Nobody is put down in their place.
 const goneAt = (id, at) => { const r = on() && AW.awayOf(id); return r && at < AW.endOf(r) ? r : null; };
-export const goneSay = (id, at) => { const r = goneAt(id, at); return r ? `${id === S.me.id ? 'You said you would go, and are' : `${name(id)} said they would go, and is`} away until ${dayName(r.until)}` : ''; };
+export const goneSay = (id, at) => { const r = goneAt(id, at); return r ? `${id === S.me.id ? 'You said you would go, and are' : `${name(id)} said they would go, and is`} away, back ${onDay(r.until)}` : ''; };
 /** the hearings before somebody is back that they said they would go to, or of bills they lead alone with nobody going. l: [{ p, until }]. -> [{ h, bills, others }] */
 function hearingsGone(l) {
   const gone = (h, p) => l.some(x => x.p === p && h.at < time.dayT(x.until, 0));
@@ -98,7 +98,7 @@ export function billSay(n) {
   const who = [...new Set([...b.leadIds.filter(AW.isAway), ...jobs.flatMap(j => j.fors)])];
   const second = [...new Set(M.state().jobs.filter(j => !j.done && !j.soon && j.b === b).flatMap(j => [approveSay(j), secondSay(j)]).filter(Boolean))].map(t => `<p class="nx-awaysay"><b>${esc(t)}.</b></p>`).join('');
   return second + who.map(p => { const has = [...new Set(jobs.filter(j => j.fors.includes(p)).flatMap(j => j.ids))].filter(x => !AW.isAway(x)).map(x => x === S.me.id ? 'you' : name(x)), mine = p === S.me.id;
-    return `<p class="nx-awaysay"><b>${mine ? 'You are' : `${esc(name(p))} is`} away until ${esc(dayName(AW.awayOf(p).until))}.</b> ${has.length ? `${esc(M.list(has)).replace(/^you/, 'You')} ${has.length > 1 || has[0] === 'you' ? 'have' : 'has'} the work on this bill` : ''}</p>`; }).join('');
+    return `<p class="nx-awaysay"><b>${mine ? 'You are' : `${esc(name(p))} is`} away, back ${esc(onDay(AW.awayOf(p).until))}.</b> ${has.length ? `${esc(M.list(has)).replace(/^you/, 'You')} ${has.length > 1 || has[0] === 'you' ? 'have' : 'has'} the work on this bill` : ''}</p>`; }).join('');
 }
 
 /** in the place of "Do it yourself" for somebody who is away: the press would only hand it to their stand-in again */
@@ -196,7 +196,7 @@ APP.verbs['away-change'] = p => { const r = AW.awayOf(p); if (!r) return; form =
 APP.verbs['away-cancel'] = () => { form = null; redraw(); };
 // Somebody else was first (the real tracker): nothing was changed, and the page shows by now how it stands.
 const first = p => x => { if (!x.away) throw x; form = null; const me = p === S.me.id, by = x.away.by, who = by === S.me.id ? 'You' : by ? name(by) : 'Somebody';
-  throw Object.assign(new Error(x.away.on ? `${who} said that ${me ? 'you are' : by === p ? 'they are' : `${name(p)} is`} away until ${dayName(AW.awayOf(p)?.until || x.away.until)}. Nothing was changed.` : `${me ? 'You are' : `${name(p)} is`} back already. Nothing was changed.`), { plain: true }); };
+  throw Object.assign(new Error(x.away.on ? `${who} said that ${me ? 'you are' : by === p ? 'they are' : `${name(p)} is`} away, back ${onDay(AW.awayOf(p)?.until || x.away.until)}. Nothing was changed.` : `${me ? 'You are' : `${name(p)} is`} back already. Nothing was changed.`), { plain: true }); };
 const taken = (p, back) => async () => { try { await back(); } catch (x) { first(p)(x); } };
 APP.verbs['away-set'] = p => { if (form?.p !== p) return;
   if (newDay()) { redraw('away-until'); return APP.trouble({ plain: true, message: `A new day has begun, so the day ${p === S.me.id ? 'you are' : `${name(p)} is`} back is ${dayName(form.until)} now. Look at it, then press again.` }); }

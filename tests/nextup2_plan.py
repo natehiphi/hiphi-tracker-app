@@ -413,7 +413,7 @@ def who(p):
             pg = b.open(size, who, '#plan', wait=False); pg.wait_for_timeout(300); tag = f'who {who or "plain"} {size[0]}'
             names = pg.evaluate(NAV); ok(names == (FIVE if b.wide else BAR), f'{tag}: the menu has its five places', names)
             ok(pg.locator('#v-next-up').is_visible() and not pg.locator('#v-plan').is_visible(), f'{tag}: #plan opens Next Up')
-            b.press('#me', 600); items = pg.evaluate(MENU); ok([i for i in items if i not in ('Positions to publish', 'Add somebody you met', 'Started and sent', 'Setup')] == ['Messages', 'Alerts', 'Colours', 'Getting started', 'Help and keys'], f'{tag}: under the name, what is for them', items)
+            b.press('#me', 600); items = pg.evaluate(MENU); ok([i for i in items if i not in ('Positions to publish', 'Add somebody you met', 'Started and sent', 'Setup')] == ['Messages', 'Alerts', 'Colors', 'Getting started', 'Help and keys'], f'{tag}: under the name, what is for them', items)
     b.done('who')
 
 # The made-up coordinator is on nobody else's list, so whoever left their page for Kris's day had no way back (the testers of 26 December). An admin is on the list and keeps both ways.

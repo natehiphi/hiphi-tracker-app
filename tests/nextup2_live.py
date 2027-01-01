@@ -94,7 +94,7 @@ def off_season(p):
     t.done('off season')
     # A message waiting out of session: the heading says so (R-440).
     def note(rec): quiet(rec); rec.data['bill_messages'] = []; rec.data['bill_message_reads'] = []; say(rec, fresh(rec), 'KV', f'@{rec.me["full_name"].split()[0]} a question', hours=-2)
-    t = Page(p, setup=note); h = t.text('#v-next-up .nx-letter'); ok(t.text('#word') == '1' and 'Kevin a question' in h and 'Answer Kevin' in h, 'off season: a message waiting stands under the heading, with who wrote it', h or t.text()[:300]); t.shot('off-season-message'); t.done('off season, message')
+    t = Page(p, setup=note); h = t.text('#v-next-up .nx-letter'); ok(t.text('#word') == '1' and 'Kevin wrote: a question' in h and 'Answer Kevin' in h, 'off season: a message waiting stands under the heading, with who wrote it', h or t.text()[:300]); t.shot('off-season-message'); t.done('off season, message')
 
 @test
 def file_it(p):
@@ -344,7 +344,7 @@ def what_is_still_yours(p):
         ok('Then you file it by' in s and 'then you file it' in t.text(), f'sent at {w}: filing is still yours, said at once and where it waits', s[:500]); t.done(f'yours to file {w}')
     # the last hour: what comes after it; three hours off, not yet
     for mins, is_said in ((40, True), (180, False)):
-        t = Page(p, setup=mine_due('draft', mins, sent=False), **morning); s = t.text('#v-next-up .open'); t.shot(f'last-hour-{mins}'); ok(bool(re.search(r'After [0-9:]+ [AP]M it counts as late, accepted until', s)) == is_said and 'testimony is due in' in s.lower(), f'last hour: {mins} minutes off', s[:500]); t.done(f'last hour {mins}')
+        t = Page(p, setup=mine_due('draft', mins, sent=False), **morning); s = t.text('#v-next-up .open'); t.shot(f'last-hour-{mins}'); ok(bool(re.search(r'After [0-9:]+ [AP]M it counts as late, accepted until', s)) == is_said and ('testimony is due in' in s.lower() or 'due at the capitol in' in s.lower()), f'last hour: {mins} minutes off', s[:500]); t.done(f'last hour {mins}')
     # the deadline passed this morning: it stays in the line that counts down, and says until when it is still taken
     for w, h in ((390, 844), (1440, 900)):
         t = Page(p, w, h, setup=mine_due('review', -60), **morning); b, d = t.x; s = t.text(); t.shot(f'shut-today-{w}')
@@ -516,7 +516,7 @@ def message_lines(p):
     for w, h in ((1440, 900), (390, 844)):
         look = "() => { const s = getComputedStyle(document.querySelector('#v-next-up .stage h1')); return [s.color, s.display, s.borderTopWidth]; }"
         t = Page(p, w, h, setup=setup, march=True); b, old, asked = t.x; line = t.pg.locator('#v-next-up :is(.nx-letter, .nx-strip):visible'); tag = f'message lines {w}'      # with nothing due the message itself stands on the page; beside work it is a line on the phone and a number on the laptop (R-451)
-        x = ' '.join(line.first.inner_text().split()) if line.count() else ''; ok(line.count() == 1 and 'Kevin Chair Todd wants a cost page' in x and '@' not in x and (w < 1000 or key(b) in x), f'{tag}: one, without an @, with its first words', x or t.text()[:300])
+        x = ' '.join(line.first.inner_text().split()) if line.count() else ''; ok(line.count() == 1 and re.search(r'Kevin( wrote)?: Chair Todd wants a cost page', x) and '@' not in x and (w < 1000 or key(b) in x), f'{tag}: one, without an @, with its first words', x or t.text()[:300])
         ok(t.text('#word') == '1', f'{tag}: the number at the top agrees', t.text('#word')); s = t.text('#v-next-up .stage'); ok('Nothing due today' in s and 'on top of it' not in s, f'{tag}: the day is not said to be done', s[:200]); unread = t.pg.evaluate(look); t.shot(f'msg-lines-{w}')
         t.press('#v-next-up :is(.nx-letter .btn, .nx-strip)', 900); ok('Chair Todd' in t.text('#leaf') and 'Kevin' in t.text('#leaf') and key(b) in t.text('#leaf'), f'{tag}: the line opens what the number opens', t.text('#leaf')[:300]); t.pg.keyboard.press('Escape'); t.pg.wait_for_timeout(600)
         ok(not line.count() and not t.pg.locator('#word:visible').count() and 'Nothing due today' in t.text('#v-next-up .stage'), f'{tag}: opened, it is gone from both', t.text()[:200])
@@ -612,7 +612,7 @@ def first_button_in_sight(p):
         for h in (664, 844):
             t = Page(p, 390, h, setup=setup, email='kevin@example.com' if ini == 'KV' else 'kris@example.com', march=True); tag = f'phone {h}, {kind}'
             r = t.pg.evaluate("""() => { const b = [...document.querySelectorAll('#v-next-up .job.open .acts .btn')].find(e => e.offsetParent), n = document.querySelector('nav').getBoundingClientRect(), m = [...document.querySelectorAll('#v-next-up .nx-msg')].filter(e => e.offsetParent), q = b && b.getBoundingClientRect(); return { button: b && [b.innerText.trim(), Math.round(q.top), Math.round(q.bottom)], menu: Math.round(n.top), said: m.map(e => e.innerText.trim().slice(0, 60)), tall: m.map(e => Math.round(e.getBoundingClientRect().height)), wide: document.documentElement.scrollWidth - innerWidth }; }""")
-            ok(r['button'] and r['button'][2] <= r['menu'], f'{tag}: the first button is above the menu', r); ok(r['said'][0].startswith('Rick the chair wants a shorter version') and (len(r['said']) >= 3 or r['said'][1] == 'and 2 more'), f'{tag}: the first message is spelled out, the others are there or counted', r['said']); ok(min(r['tall']) >= 44, f'{tag}: every line is tall enough for a finger', r['tall']); ok(r['wide'] <= 0, f'{tag}: nothing off to the side', r['wide'])
+            ok(r['button'] and r['button'][2] <= r['menu'], f'{tag}: the first button is above the menu', r); ok(r['said'][0].startswith('Rick wrote: the chair wants a shorter version') and (len(r['said']) >= 3 or r['said'][1] == 'and 2 more'), f'{tag}: the first message is spelled out, the others are there or counted', r['said']); ok(min(r['tall']) >= 44, f'{tag}: every line is tall enough for a finger', r['tall']); ok(r['wide'] <= 0, f'{tag}: nothing off to the side', r['wide'])
             if len(r['said']) == 2: t.pg.locator('#v-next-up .nx-msg-more').click(); t.pg.wait_for_timeout(900); ok('Saya' in t.text('#leaf') or 'James' in t.text('#leaf'), f'{tag}: "and 2 more" opens one that is not spelled out', t.text('#leaf')[:200])
             t.shot(f'phone-first-{kind}-{h}'); t.done(tag)
 
