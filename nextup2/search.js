@@ -1,4 +1,4 @@
-// The one box, "Find or do anything" (R-438). find.js answers; this draws the answers so that most questions end in the list itself.
+// The one box, "Find a bill, a person or a page" (R-438). find.js answers; this draws the answers so that most questions end in the list itself.
 // On the phone it stands on top of a page of its own, #find (R-451): the answers fill that page once a word is typed, and the words stay in its address, so that Back brings them again.
 import * as M from './m.js';
 import { KIT as K } from './kit.js';
@@ -48,9 +48,9 @@ const TRY = 'Type a bill, a name, a word like lunch or housing, a question like 
 
 // ---------- the answers, by what they are ----------
 // key: the group's own name in the row of words on top, where it can be asked for alone; without one it only stands under All. few: how many of it stand under All.
-const GROUPS = [['', 'Answer', ['ask'], 4], ['', 'Do', ['do', 'act'], 4], ['', 'With you', ['job'], 3], ['', 'Hearings', ['hearing'], 8], ['bills', 'Bills', ['bill'], 3], ['new', 'Not on our list', ['untracked'], 2], ['people', 'People', ['legislator', 'person', 'coalition', 'supporter', 'note'], 3],
+const GROUPS = [['', 'Answer', ['ask'], 4], ['', 'Do', ['do', 'act'], 4], ['', 'With you', ['job'], 3], ['', 'With others', ['theirs'], 3], ['', 'Hearings', ['hearing'], 8], ['bills', 'Bills', ['bill'], 3], ['new', 'Not on our list', ['untracked'], 2], ['people', 'People', ['legislator', 'person', 'coalition', 'supporter', 'note'], 3],
   ['committees', 'Committees', ['committee'], 2], ['issues', 'Issues', ['issue', 'subject'], 2], ['testimony', 'Testimony', ['letter'], 2], ['messages', 'Messages', ['message'], 2], ['', 'Pages', ['place'], 3], ['', 'Help', ['how', 'word'], 2]];
-const groupOf = r => GROUPS.findIndex(g => g[2].includes(r.type)), LAST = /^(Do|Pages|Help)$/;
+const groupOf = r => GROUPS.findIndex(g => g[2].includes(r.type === 'job' && r.other ? 'theirs' : r.type)), LAST = /^(Do|Pages|Help)$/;
 /** the answers in their groups. The group of the first answer stands first; what one can do, pages and help come last unless that is what was asked for */
 function sorted(l) {
   const by = new Map(); l.forEach(r => { const g = groupOf(r); if (g < 0) return; if (!by.has(g)) by.set(g, []); by.get(g).push(r); }); const all = [...by], top = all[0]?.[0], late = g => g !== top && LAST.test(GROUPS[g][1]);
@@ -63,9 +63,9 @@ const lit = s => E.mark(s, words), row = (title, ...more) => `<span class="s-t">
 const billNm = n => `${lit(M.bill(n).name)}, ${K.num(n, 1)}`, say1 = s => s && s[0].toUpperCase() + s.slice(1);
 const nextDate = () => { const g = M.gates()[0]; return g ? `Next: ${esc(g.name)}, ${M.date(g.t)}` : ''; };
 const rows = {
-  bill: r => { const b = M.bill(r.id); return row(billNm(r.id), lit(M.answer(r.id).where), b.stage !== 'stopped' && esc(M.leadSays(b)), K.next ? K.next(r.id) : ''); },
+  bill: r => { const b = M.bill(r.id); return row(billNm(r.id), b.position != null && b.stage !== 'stopped' && esc(M.POSITION[b.position]), lit(M.answer(r.id).where), b.stage !== 'stopped' && esc(M.leadSays(b)), K.next ? K.next(r.id) : ''); },
   committee: r => { const c = M.committee(r.id), n = M.working().filter(b => b.stage !== 'stopped' && b.at.includes(r.id)).length; return row(lit(r.title), c.chair ? `${lit(c.chair)} chairs it` : 'Its chair is not listed yet', n && `${n} of our bills ${n === 1 ? 'waits' : 'wait'} there`); },
-  job: r => { const j = M.job(r.id); return row(esc(r.title), billNm(r.bill), j && esc(say1(M.byWords(j)))); },
+  job: r => { const j = M.job(r.id); return row(esc(r.title), billNm(r.bill), r.other && j && (h => h ? `With ${esc(h)}` : 'With nobody yet')(M.holder(j)), j && esc(say1(M.byWords(j)))); },
   // A bill we do not track says so.
   untracked: r => row(`${lit(short(r.title, 90))}, <span class="nb">${esc(r.id)}</span>`, 'We do not track it', String(r.year) !== String(M.state().year) && esc(r.year || ''), !E.fits(M.plain(r.title), words) && lit(part(r.about, 110))),
   legislator: r => { const l = M.legislator(r.id), y = M.yours(r.id), k = y.bills.length; return row(lit(r.title), lit(r.sub), lit([l.town, l.island].filter(Boolean).join(', ')), k && `${y.chair ? 'Has' : 'Votes on'} ${k > 3 ? `${k} of your bills` : `your ${esc(M.list(y.bills))}`}`); },
@@ -87,6 +87,9 @@ const phoneOf = r => r.type === 'legislator' ? M.legislator(r.id)?.phone : r.typ
 const FAILED = '<p class="s-none">Bills that are not on our list could not be searched just now. Type again to try again.</p>', chev = K.line('next', 24);
 const option = (r, i, q) => { const tel = r.type === 'legislator' && phoneOf(r); return `<div class="fd-one" role="presentation"><button type="button" role="option" tabindex="-1" id="s-${i}" class="fd-r" data-do="pick" data-a="${i}" aria-selected="${i === at}"><span class="s-m">${(rows[r.type] || plainRow)(r)}</span></button>${tel ? `<a class="btn second small fd-call" href="tel:${esc(tel.replace(/[^\d+]/g, ''))}" title="${esc(tel)}" aria-label="Call ${esc(r.title)}, ${esc(tel)}">Call</a>` : ''}</div>`; };
 const group = (name, body) => `<div class="fd-g" role="group" aria-label="${esc(name)}"><p class="fd-n" aria-hidden="true">${esc(name)}</p><div class="fd-l">${body}</div></div>`;
+/** the testimony we wrote about it, in one line under the bills: it stood in the answers only when the word testimony was typed too */
+const written = q => { if (/^[hs]c?[br]\s*\d/i.test(q)) return ''; const n = M.pastLetters(words.join(' ')).length; return n ? `<button type="button" class="fd-all" ${K.does('find-letters')}>${n} ${n === 1 ? 'testimony' : 'testimonies'} we wrote${chev}</button>` : ''; };
+APP.verbs['find-letters'] = () => { box.value = `${box.value.trim()} testimony`; tab = 'testimony'; if (onPage()) remember(); fetchOutside(); draw(); if (!small()) quietly(); };
 /** all of our bills with these words, as a list on the page Bills: its number is the list's own, and it is offered only where that is the number found here */
 const asList = (q, n0) => { const f = { who: 'all', words: q, also: 'watch,stopped' }, l = LIST.rows('bills', f); if (l.length < 2 || l.length !== n0) return ''; const n = l.filter(b => b.stage !== 'stopped' && b.stage !== 'law').length; return `<button type="button" class="fd-all" ${K.does('find-to', `#bills?${new URLSearchParams(f).toString().replace(/%2C/g, ',')}`)}>All ${l.length} as a list${n && n < l.length ? `, ${n} still alive` : ''}${chev}</button>`; };
 
@@ -96,7 +99,7 @@ function draw(keepAt) {
   if (tab && !gs.some(g => g.key === tab)) tab = '';      // the words on top are the groups there are
   const shown = !q ? start().map(([name, rows]) => ({ name, rows })) : tab ? gs.filter(g => g.key === tab) : gs, alone = shown.length === 1; found = [];
   const body = shown.map(g => { const n = !q ? g.rows.length : tab ? SHOWN : g.few * (alone ? 3 : 1), l = g.rows.slice(0, n), html = l.map(r => { found.push(r); return option(r, found.length - 1, q); }).join(''), rest = g.rows.length - l.length;
-    const more = g.key === 'bills' && q ? asList(q, g.rows.length) : ''; return group(g.name, `${html}${more || (rest > 0 && g.key && !tab ? `<button type="button" class="fd-all" data-do="find-tab" data-a="${g.key}">${g.rows.length} in all${chev}</button>` : rest > 0 ? `<p class="s-none">${rest} more. Type more words.</p>` : '')}${tab === 'messages' ? further() : ''}`); }).join('');
+    const more = g.key === 'bills' && q ? asList(q, g.rows.length) : ''; return group(g.name, `${html}${g.key === 'bills' && !gs.some(x => x.key === 'testimony') ? written(q) : ''}${more || (rest > 0 && g.key && !tab ? `<button type="button" class="fd-all" data-do="find-tab" data-a="${g.key}">${g.rows.length} in all${chev}</button>` : rest > 0 ? `<p class="s-none">${rest} more. Type more words.</p>` : '')}${tab === 'messages' ? further() : ''}`); }).join('');
   at = q && found.length ? 0 : -1; if (had) { const i = found.findIndex(x => x.type === had.type && x.id === had.id && x.title === had.title); if (i >= 0) at = i; }
   const other = q && words.length ? E.also(words, found.filter(r => /^(bill|issue|message|letter)$/.test(r.type)).flatMap(r => r.type === 'bill' ? [E.lineOf(M.bill(r.id)).head] : [M.plain(r.title)])) : [];
   const named = gs.filter(g => g.key), tabs = named.length > 1 || tab ? `<div class="fd-tabs" role="group" aria-label="Only one kind">${[['', 'All', 0], ...named.map(g => [g.key, g.name, g.rows.length])].map(([k, w, n]) => `<button type="button" data-do="find-tab" data-a="${k}" aria-pressed="${k === tab}">${esc(w)}${n ? ` <em>${n}</em>` : ''}</button>`).join('')}</div>` : '';
@@ -156,7 +159,7 @@ function pick(i) {
     case 'subject': return APP.to(`#bills?who=all&subject=${encodeURIComponent(r.id)}&group=issue`);
     case 'how': return leaf('help', r.id);
     case 'word': return leaf('word', r.id);
-    case 'place': return r.id === 'nolead' ? APP.verbs.to('#bills?who=all&lead=nobody') : LEAF[r.id] || APP.under.some(x => x.id === r.id) ? leaf(LEAF[r.id] || r.id) : APP.go(r.id);
+    case 'place': return r.id === 'nolead' ? APP.verbs.to('#bills?who=all&lead=nobody') : LEAF[r.id] || APP.under.some(x => x.id === r.id) ? leaf(LEAF[r.id] || r.id, r.id === 'help' ? 'words' : undefined) : APP.go(r.id);
     case 'person': return APP.open('teammate', r.id);
     case 'coalition': return APP.to(`#coalition/${encodeURIComponent(r.id)}`);
     case 'untracked': return APP.open('bill', r.id);
@@ -168,7 +171,7 @@ APP.verbs['find-to'] = hash => { if (small()) box.blur(); else { show(false); bo
 const GLASS = '<svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><circle cx="8.6" cy="8.6" r="5.8" fill="none" stroke="currentColor" stroke-width="2.4"/><path d="m13 13 4.4 4.4" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>';
 export function mount(el) {
   if (!el) return; wrap = el;
-  el.innerHTML = `<label class="sr" for="find-box">Find or do anything</label>${GLASS}<input id="find-box" type="text" role="combobox" aria-expanded="false" aria-controls="find-opts" aria-autocomplete="list" autocomplete="off" spellcheck="false" enterkeyhint="search" placeholder="Find or do anything"><button type="button" class="find-x" aria-label="Clear">${K.line('close', 24)}</button><div id="find-list" hidden></div>`;
+  el.innerHTML = `<label class="sr" for="find-box">Find a bill, a person or a page</label>${GLASS}<input id="find-box" type="text" role="combobox" aria-expanded="false" aria-controls="find-opts" aria-autocomplete="list" autocomplete="off" spellcheck="false" enterkeyhint="search" placeholder="Find a bill, a person or a page"><button type="button" class="find-x" aria-label="Clear">${K.line('close', 24)}</button><div id="find-list" hidden></div>`;
   box = $('input', el); list = $('#find-list', el); APP.verbs.pick = i => pick(+i);
   APP.phone.addEventListener('change', () => show(false)); show(false);
   $('.find-x', el).addEventListener('click', () => leave());

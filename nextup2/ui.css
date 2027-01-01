@@ -56,3 +56,4 @@
   .u-send{justify-self:stretch;justify-content:center}.u-small{min-height:44px;height:44px}
   #u-bar{left:0;right:0;bottom:var(--foot);border-radius:0;padding:6px 8px 6px 16px;gap:8px}#u-bar button{padding:0 10px}
 }
+.u-send[hidden]{display:none}

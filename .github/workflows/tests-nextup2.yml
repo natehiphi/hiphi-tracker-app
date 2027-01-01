@@ -52,6 +52,9 @@ jobs:
       - name: "Next Up 2: Big Picture, the team’s day, a teammate and the update (R-451)"
         if: ${{ !cancelled() && matrix.shard == 1 }}
         run: python3 tests/nextup2_picture.py http://127.0.0.1:8833
+      - name: "The fresh design, an experiment on practice data: every number is Next Up 2's own (R-451)"
+        if: ${{ !cancelled() && matrix.shard == 1 }}
+        run: python3 tests/fresh_numbers.py http://127.0.0.1:8833
       - name: "Next Up 2: what the reviewers found on the first page, Big Picture and the lists (R-451)"
         if: ${{ !cancelled() && matrix.shard == 1 }}
         run: python3 tests/nextup2_mend1.py http://127.0.0.1:8833
@@ -71,6 +74,9 @@ jobs:
       - name: "Next Up 2: Bills, Testimony and New to sort as one list (R-451)"
         if: ${{ !cancelled() && matrix.shard == 2 }}
         run: python3 tests/nextup2_lists.py http://127.0.0.1:8833
+      - name: "The fresh design, an experiment on practice data: every view and size, what is done there and its Undo (R-451)"
+        if: ${{ !cancelled() && matrix.shard == 2 }}
+        run: python3 tests/fresh_smoke.py http://127.0.0.1:8833
       - name: "Next Up 2: Setup: the session, alerts and connections, personal data (R-451)"
         if: ${{ !cancelled() && matrix.shard == 2 }}
         run: python3 tests/nextup2_setup2.py http://127.0.0.1:8833

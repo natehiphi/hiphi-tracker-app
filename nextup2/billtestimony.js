@@ -43,6 +43,14 @@ function before(n) {
   return `<section><h3>Earlier testimony</h3><ul class="billpage-rows">${off}${show.map(one).join('')}</ul>${show.length < l.length || all && l.length > 4 ? `<button type="button" class="billpage-more" aria-expanded="${all}" ${does('billpage-more', key)}>${all ? 'Show fewer' : `Show all ${l.length}`}${line('down', 24)}</button>` : ''}${missed.length ? `<p class="u-note">No testimony went in for ${missed.length > 1 ? 'these hearings' : 'this hearing'}: ${missed.map(x => `${esc(names([x.code]))}, ${nb(esc(M.date(x.at)))}`).join('; ')}.</p>` : ''}</section>`;
 }
 
+// ---------- something to begin from ----------
+// When testimony is begun and none of ours stands above, the newest one on a bill of the same issue is worth a look: it opens to be read and copied.
+function likeIt(n, b) {
+  const j = nowOf(n) || M.jobsFor(n).find(x => x.kind === 'write' && !x.done); if (!j || j.kind !== 'write' || earlier(n).some(x => x.p)) return '';
+  const l = b.issues.flatMap(i => M.bills().filter(x => x.number !== n && x.issues.some(y => y.id === i.id))).flatMap(x => K.pastOf(x).map(p => ({ b: x, p, key: K.letterKey(x.number, p) }))).filter(x => x.p.p !== undefined || x.p[0]).sort((x, y) => when(y.p) - when(x.p)), x = l[0]; if (!x) return '';
+  return `<p class="bp-like">Newest on the same issue: <button type="button" class="billpage-link1" ${does('leaf', 'past', x.key)}>${esc(x.b.number)}, by ${esc(x.p[2] === M.me() ? 'you' : x.p[2] || 'somebody')}</button></p>`;
+}
+
 // ---------- none this time, or nobody has said ----------
 // Offered while nothing has been sent on.
 const begun = (b, r) => (S.drafts?.[b.id] || []).some(d => d.committee === r.committee && d.status !== 'cancelled' && (d.status !== 'draft' || d.review_note) && !(isDecision(r) && d.hearing_id !== r.id && d.status !== 'filed'));
@@ -51,15 +59,16 @@ function ourWord(n, b) {
   const each = l.map(r => { const none = M.noTestimony(n, r), t = M.toT(r.scheduled_at), of = many ? ` <span>${esc(cm(r.committee).full)}, ${esc(M.date(t))}</span>` : '';
     if (none) return `<div class="billpage-word"><p><b>No testimony this time.</b>${of} ${none.why ? `${esc(none.why)} ` : ''}<span class="nb">${esc(who(none.who))}, ${esc(M.day(none.at))}</span></p><button type="button" class="p-quiet" ${does('nt-back', n, r.id)}>Write it after all</button></div>`;
     if (begun(b, r) || !K.mayNone(n)) return '';
-    return K.noT.open === `${n}|${r.id}` ? `<div class="billpage-word">${K.noForm(n, r.id)}</div>` : `<button type="button" class="p-quiet" ${does('nt-open', n, r.id)}>No testimony this time${many ? `, ${esc(M.date(t))}` : ''}</button>`; }).join('');
-  return M.unsaid(n).map(j => `<div class="billpage-word bp-unsaid"><p><b>Nobody has said whether our testimony went in.</b> The hearing was ${esc(M.date(j.start))}.</p>${M.may(j) ? `<div class="u-foot"><button type="button" class="btn small ${M.has(j) ? 'main' : 'second'}" ${does('finish', j.id)}>Yes, it went in${line('tick', 24)}</button><button type="button" class="btn small second" ${does('notfiled', j.id)}>No, it did not</button></div>` : ''}</div>`).join('') + each;
+    return K.noT.open === `${n}|${r.id}` ? `<div class="billpage-word">${K.noForm(n, r.id)}</div>` : `<button type="button" class="p-quiet" ${does('nt-open', n, r.id)}>Send none this time${many ? `, ${esc(M.date(t))}` : ''}</button>`; });
+  return { offer: each.filter(x => x.startsWith('<button') || x.includes('nx-none')).join(''), said: M.unsaid(n).map(j => `<div class="billpage-word bp-unsaid"><p><b>Nobody has said whether our testimony went in.</b> The hearing was ${esc(M.date(j.start))}.</p>${M.may(j) ? `<div class="u-foot"><button type="button" class="btn small ${M.has(j) ? 'main' : 'second'}" ${does('finish', j.id)}>Yes, it went in${line('tick', 24)}</button><button type="button" class="btn small second" ${does('notfiled', j.id)}>No, it did not</button></div>` : ''}</div>`).join('') + each.filter(x => !x.startsWith('<button') && !x.includes('nx-none')).join('') };
 }
 
 // ---------- for this hearing ----------
 /** which of ours a draft began as. Only while it is worked on, and with no word on what has changed since */
 const startedFrom = d => { const x = d.from_draft_id && /^(draft|review|second_review)$/.test(d.status) && Object.values(S.drafts || {}).flat().find(y => y.id === d.from_draft_id); return x ? `<p class="u-note">Started from our testimony to ${esc(names([x.committee]))}.</p>` : ''; };
 // Who it waits for is said before this; when that is you, the others who could do it are worth a word.
-const readBy = j => j.done ? '' : j.kind === 'second' ? `${M.has(j) && !/\byou\b/i.test(M.readers(j)) ? `You or ${M.readers(j)}` : big(M.readers(j))} can give it.` : j.kind === 'approve' && M.has(j) && !/\byou\b/i.test(M.readers(j)) ? `${big(M.readers(j))} can approve it too.` : '';
+// The names are those the job on top has (M.others, M.holder): the writer is never one of them, as nobody gives the second approval to their own testimony.
+const readBy = j => { const l = j.done ? [] : M.others(j), all = (M.has(j) ? ['You'] : []).concat(l); return j.kind === 'second' && all.length ? `${M.any(all)} can give it.` : j.kind === 'approve' && M.has(j) && l.length ? `${M.any(l)} can approve it too.` : ''; };
 function current(n, b) {
   const j = nowOf(n), h = M.hearingsOf(n)[0], day = h && (M.dayOf(h.at) < 2 && M.dayOf(h.at) >= 0 ? `For ${M.day(h.at)}’s hearing.` : `For the hearing on ${M.date(h.at)}.`), filed = K.filed(n);
   if (!j) return !h ? '' : filed ? `<p class="billpage-lead"><b>${nb(esc(day))}</b></p>` : '';
@@ -84,8 +93,8 @@ export function say(n) {
   return M.unsaid(n).length ? 'Nobody has said whether it went in' : ahead ? `Filed by ${who(ahead.filer).replace('You', 'you')}, ${M.when(ahead.t)}` : j ? bandOf(j).replace(/\. Waiting for /, ', it waits for ') : none ? 'None this time' : r && wants(b) ? 'Not started yet' : l.length ? `${l.length} earlier ${l.length === 1 ? 'one' : 'ones'}` : wants(b) ? 'None yet' : 'None';
 }
 export function draw(n) {
-  const b = M.bill(n), now = current(n, b), filed = K.filed(n), word = ourWord(n, b), was = before(n), then = next(n, b);
-  return `<div class="bp-test billpage-part">${now || filed || word ? `<section>${now}${filed}${word}</section>` : ''}${was}${then}${now || filed || word || was || then ? '' : `<p class="u-note">${b.position === 'm' ? 'We only monitor it, so there is no testimony.' : b.stage === 'stopped' || b.stage === 'law' ? 'We have no testimony on this bill.' : 'No testimony on this bill yet.'}</p>`}</div>`;
+  const b = M.bill(n), now = current(n, b), filed = K.filed(n), { said: word, offer } = ourWord(n, b), was = before(n), then = next(n, b), like = likeIt(n, b);
+  return `<div class="bp-test billpage-part">${now || filed || word ? `<section>${now}${filed}${word}</section>` : ''}${was}${like}${then}${offer ? `<p>${offer.startsWith('<div') ? '' : offer}</p>${offer.startsWith('<div') ? offer : ''}` : ''}${now || filed || word || was || then || offer ? '' : `<p class="u-note">${b.position === 'm' ? 'We only monitor it, so there is no testimony.' : b.stage === 'stopped' || b.stage === 'law' ? 'We have no testimony on this bill.' : 'No testimony on this bill yet.'}</p>`}</div>`;
 }
 
 // ---------- filed, with the Capitol's confirmation ----------

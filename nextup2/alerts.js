@@ -46,10 +46,10 @@ async function saveFor(k) {
 K.alerts = () => {
   const ks = kinds(), ways = email ? ['slack', 'email'] : ['slack'], n = ks.reduce((t, k) => t + ways.filter(w => on(k, w)).length, 0), led = only() === 'lead', NAME = { slack: 'Slack', email: 'Email' };
   const all = w => ks.every(k => on(k, w)), none = w => !ks.some(k => on(k, w)), one = ways.find(w => all(w) && ways.every(x => x === w || none(x)));
-  const sum = one ? `Everything${led ? ' on the bills you lead' : ''}, by ${NAME[one]}` : !n ? 'All off. Nothing reaches you.' : n === ks.length * ways.length ? `Everything${led ? ' on the bills you lead' : ''}, by ${email ? 'Slack and email' : 'Slack'}` : `${K.few(ks.filter(k => ways.some(w => on(k, w))).length, 'kind')} of ${ks.length}${led ? ', on bills you lead' : ''}`;
+  const sum = one ? `Everything${led ? ' on the bills you lead' : ''}, by ${NAME[one]}` : !n ? 'All off. Nothing reaches you.' : n === ks.length * ways.length ? `Everything${led ? ' on the bills you lead' : ''}, by ${email ? 'Slack and email' : 'Slack'}` : `${ks.filter(k => ways.some(w => on(k, w))).length} of ${ks.length} kinds${led ? ', on bills you lead' : ''}`;
   const sw = (k, w) => { const v = on(k, w); return `<td><button type="button" role="switch" class="p-sw" aria-checked="${v}" aria-label="${esc(k[1])}, by ${NAME[w]}" ${does('alert', k[0], w)}><i></i><span>${v ? 'On' : 'Off'}</span></button></td>`; };
   const quick = `<div class="p-which al-quick" role="group" aria-label="All of them">${[...ways.map(w => [`Everything by ${w === 'slack' ? 'Slack' : 'email'}`, one === w, ['allon', w]]), ['Only in here', !n, ['alloff']]].map(([t, v, press]) => `<button type="button" aria-pressed="${v}" ${does(...press)}>${t}</button>`).join('')}</div>`;
-  return `<p class="p-sum">${sum}</p>${quick}${choice() ? `<div class="p-for"><div class="p-which" role="group" aria-label="Which bills">${[['both', 'Bills I lead and follow'], ['lead', 'Bills I lead']].map(([k, t]) => `<button type="button" aria-pressed="${only() === k}" ${does('alertfor', k)}>${t}</button>`).join('')}</div>${led ? '<p>You still get alerts for a bill you follow if none of its leads would get them</p>' : ''}</div>` : ''}
+  return `<p class="p-sum">${sum}${saved ? ', saved' : ''}</p>${quick}${choice() ? `<div class="p-for"><div class="p-which" role="group" aria-label="Which bills">${[['both', 'Bills I lead and follow'], ['lead', 'Bills I lead']].map(([k, t]) => `<button type="button" aria-pressed="${only() === k}" ${does('alertfor', k)}>${t}</button>`).join('')}</div>${led ? '<p>You still get alerts for a bill you follow if none of its leads would get them</p>' : ''}</div>` : ''}
     <table class="p-alerts${email ? '' : ' p-one-way'}"><thead><tr><td></td>${ways.map(w => `<th scope="col">${NAME[w]}</th>`).join('')}</tr></thead><tbody>${ks.map(k => `<tr><th scope="row">${esc(k[1])}</th>${ways.map(w => sw(k, w)).join('')}</tr>`).join('')}</tbody></table>${email ? '' : '<p class="u-note">Email to the team is switched off, so alerts come by Slack.</p>'}${remind()}${tests()}`;
 };
 // ---------- when to be reminded that testimony is due (setup-10, testimony-43) ----------
@@ -64,7 +64,9 @@ document.addEventListener('change', ev => {
 });
 // ---------- a test, to see that it arrives (setup-11) ----------
 const tests = () => `<h2 class="p-h">Send me a test</h2><div class="al-tests">${[['slack', 'By Slack'], ...(email ? [['email', 'By email']] : [])].map(([w, t]) => `<button type="button" class="btn small second" ${does('alerttest', w)}>${t}</button>`).join('')}</div>`;
-const quietly = async (fn, say) => { const e = await K.stay(fn); if (e) { document.getElementById('undo').hidden = true; APP.say(say); } };
+// A switch that was turned says at the top that it is kept: nothing else in sight did (R-451).
+let saved = false;
+const quietly = async (fn, say) => { const e = await K.stay(fn); if (e) { document.getElementById('undo').hidden = true; saved = true; APP.redraw(); saved = false; APP.say(say); } };
 Object.assign(APP.verbs, {
   alert: (k, w) => { const kind = KINDS.find(x => x[0] === k), v = !on(kind, w); return quietly(() => save(route => kind[2].forEach(x => { route[x] = ['slack', 'email'].filter(p => p === w ? v : route[x].includes(p)); })), `${kind[1]}, ${w}, ${v ? 'on' : 'off'}`); },
   alertfor: k => { if (only() === k) return; return quietly(async () => { await saveFor(k); return { quiet: true, on: 'alerts' }; }, k === 'lead' ? 'Alerts only for bills you lead' : 'Alerts for bills you lead and follow'); },

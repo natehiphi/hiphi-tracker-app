@@ -10,6 +10,7 @@ import * as T from './talk.js';
 import { S, DB, DEMO } from '../staff6/data.js';
 import { KIT as K } from './kit.js';
 import { APP } from './app.js';
+import { also } from './billmenu.js';
 import { LIST } from './list.js';
 import { ask } from './fetched.js';
 
@@ -76,7 +77,7 @@ function ahead(i, f) {
     const b = open[0], t = M.askDay(b.number), by = 'by ' + nb(M.date(t)), l = open.filter(x => M.askDay(x.number) === t), job = M.job(b.number), j = job && M.asking(job) ? job : null, n = nb(esc(b.number)), leads = !h && (!f || t < f.t);
     const who = j && (M.has(j) ? 'You ask' : `${esc(M.holder(j))} will ask`), free = b.leads.length ? '' : ' Nobody leads it.';
     out.push(l.length > 1 ? `${l.length > 3 ? few(l.length, 'bill') : numList(l.map(x => x.number))} still need ${it}, ${by}.` : leads ? `${n} comes first: ${j ? `${who} for a hearing ${by}` : `ask for a hearing ${by}`}.${free}` : j ? `${who} for ${it} for ${n} ${by}.` : `${n} still needs ${it}: ask ${by}.${free}`);
-    if (l.length === 1 && free) out.push(`<button type="button" class="p-go is-take" ${does('lead', b.number)}>Lead this bill</button>`);
+    if (l.length === 1 && free) out.push(`<button type="button" class="p-go is-take" ${does('lead', b.number)}>Lead it</button>`);
   }
   return out.length ? out.join(' ') : said || i.next && (i.next.job || f && f.n === i.next.bill.number) ? '' : comes(i.next);
 }
@@ -106,9 +107,22 @@ const billLine = i => b => { const n = b.number, odd = W.against(i.row, b), end 
 function bills(i) {
   const k = part => `is-all:${i.slug}:${part}`, going = l => l.filter(b => b.stage !== 'governor'), part = (title, l, key, shown) => l.length ? `<section class="is-ch" data-part="${key}"><h3>${title}${l.length > 1 ? ` <em>${l.length}</em>` : ''}</h3>${capped(l, k(key), billLine(i), 'is-list', shown)}</section>` : '';
   const year = M.state().year, when = year && year < new Date().getFullYear() ? `Stopped in ${year}` : 'Stopped this year', law = i.bills.filter(b => b.stage === 'law'), gov = i.live.filter(b => b.stage === 'governor');
-  if (!i.bills.length) return U.empty(M.ended() || i.earlier.length ? 'No bill of this year is on it.' : 'No bill is on it yet.', 'See all our bills', ['to', '#bills?who=all']);
-  return `${part('In the Senate', going(i.senate), 's')}${part('In the House', going(i.house), 'h')}${part('Final talks between House and Senate', i.final, 'f')}${part('With the Governor', gov, 'g')}${part('It is law', law, 'law')}${part(when, i.stopped, 'st', 4)}`;
+  const may = W.runs(i.row), add = may ? `<p class="is-addbill"><button type="button" class="btn small second" ${does('leaf', 'issue-bills', i.slug)}>${line('plus', 22, 3)}Add a bill</button></p>` : '';
+  if (!i.bills.length) return U.empty(M.ended() || i.earlier.length ? 'No bill of this year is on it.' : 'No bill is on it yet.', ...(may ? ['Add a bill', ['leaf', 'issue-bills', i.slug]] : ['See all our bills', ['to', '#bills?who=all']]));
+  return `${part('In the Senate', going(i.senate), 's')}${part('In the House', going(i.house), 'h')}${part('In conference: House and Senate agree on one text', i.final, 'f')}${part('With the Governor', gov, 'g')}${part('It is law', law, 'law')}${part(when, i.stopped, 'st', 4)}${add}`;
 }
+// Bills are put on the issue from here too, by whoever owns it and by an admin: the ones on no issue are offered first, any other is found by its name or number. It keeps the issues it has.
+const onKey = slug => `is-find:${slug}`;
+function offers(i) {
+  const has = new Set(i.bills.map(b => b.number)), w = M.plain(K.drafts[onKey(i.slug)] || '').split(/\s+/).filter(Boolean), y = M.state().year, open = M.bills().filter(b => b.year === y && !has.has(b.number)), text = b => ` ${M.plain(`${b.name} ${b.number} ${b.number.replace(' ', '')}`)}`;
+  const l = (w.length ? open.filter(b => w.every(x => text(b).includes(` ${x}`))) : open.filter(b => !b.issues.length && b.stage !== 'stopped' && b.stage !== 'law')).sort((a, b) => (a.stage === 'stopped') - (b.stage === 'stopped') || a.name.localeCompare(b.name));
+  return `${w.length ? '' : l.length ? '<h3>On no issue yet</h3>' : '<p class="is-none">Every bill of ours is on an issue. Type a name or a number to put one on this issue too.</p>'}${w.length && !l.length ? '<p class="is-none">No bill of ours is like that. One that is not on our list is added from its own page first.</p>' : ''}<ul class="u-rows">${l.slice(0, 8).map(b => `<li><button type="button" ${does('issue-addbill', i.slug, b.number)}><b>${whole(b.name)}, ${nb(esc(b.number))}</b><span>${b.issues.length ? `On ${esc(M.list(b.issues.map(x => x.name)))}` : ''}${b.stage === 'stopped' ? `${b.issues.length ? '. ' : ''}Stopped` : ''}</span>${line('plus', 24)}</button></li>`).join('')}</ul>${l.length > 8 ? `<p class="is-none">${l.length - 8} more. Type more of its name.</p>` : ''}`;
+}
+U.panel('issue-bills', slug => { const i = M.issue(slug); if (!i || !W.runs(i.row)) return null; const v = K.drafts[onKey(i.slug)] || '';
+  return { title: 'Add a bill', sub: i.name, html: `<label class="is-find"><span>Its name or number</span><input type="text" id="is-find" autocomplete="off" spellcheck="false" data-draft="${esc(onKey(i.slug))}" data-is="${esc(i.slug)}" value="${esc(v)}"></label><div class="is-offers" role="group" aria-label="Bills to add">${offers(i)}</div>` }; });
+document.addEventListener('input', ev => { if (ev.target.id !== 'is-find') return; const s = ev.target.dataset.is; K.drafts[onKey(s)] = ev.target.value; $('#leaf .is-offers').innerHTML = offers(M.issue(s)); });
+APP.verbs['issue-addbill'] = async (slug, n) => { const i = M.issue(slug), b = M.bill(n); if (!i || !b || b.issues.some(x => x.id === i.row.id)) return; if (!await APP.change(() => b.issues.length ? also(n, i.row.id, true) : A.moveIssue(n, i.row.id), { stay: true })) return; delete K.drafts[onKey(slug)]; APP.redraw(); $('#is-find')?.focus({ preventScroll: true }); };
+APP.saves('issue-addbill');
 
 // ---------- talking points ----------
 // Which point is being changed is remembered by its words, so moving or removing others never moves the box to a different one.
@@ -133,7 +147,7 @@ function points(i) {
   const sets = []; more.forEach(x => { const k = x.bills.join(), y = sets.find(o => o.k === k); y ? y.l.push(x.text) : sets.push({ k, bills: x.bills, l: [x.text] }); });
   const shown = all ? sets : sets.slice(0, 1), from = l => l.slice(0, 3).map(n => `${numBtn(n)}`).join(', ') + (l.length > 3 ? ` and ${l.length - 3} more` : '');
   const theirs = shown.map(o => `<div class="is-bp"><p>From ${from(o.bills)}</p><ul>${o.l.map(t => `<li>${whole(t)}</li>`).join('')}</ul></div>`).join('') + (sets.length > 1 ? toggle(key, all, all ? 'Show fewer' : `Show all ${more.length}`) : ''), whole1 = pts.concat(sets.flatMap(o => o.l));
-  return `<section class="is-points"><div class="is-top"><h3 class="sr" tabindex="-1">What we say</h3>${whole1.length ? `<button type="button" class="p-copy is-copy" ${does('copy', whole1.join('\n'))}><span>Copy all</span><i>${line('sheets', 24, 2.4)}</i></button>` : ''}</div>${pts.length ? `<ol>${items}</ol>` : ''}${(w => w.length ? `<ul class="is-waits">${w.map(t => `<li>${whole(t)}<span class="p-waits">${M.admin() ? 'Waits for your yes' : 'Waits for an admin’s yes'}</span></li>`).join('')}</ul>` : '')(M.pointsWaiting('issue', i.row, pts))}${theirs}<div class="is-foot">${foot}</div></section>`;
+  return `<section class="is-points"><div class="is-top"><h3 class="sr" tabindex="-1">What we say</h3>${whole1.length ? `<button type="button" class="p-copy is-copy" ${does('copy', whole1.join('\n'))}><span>Copy all</span><i>${line('sheets', 24, 2.4)}</i></button>` : ''}</div>${pts.length ? `<ol>${items}</ol>` : ''}${(w => w.length ? `<ul class="is-waits">${w.map(t => `<li>${whole(t)}${K.waitSay('issue', i.row.id)}</li>`).join('')}</ul>` : '')(M.pointsWaiting('issue', i.row, pts))}${theirs}<div class="is-foot">${foot}</div></section>`;
 }
 
 // ---------- line: testimony ----------
@@ -163,7 +177,7 @@ const messages = i => { const l = talksOf(i); return l.length ? capped(l, 'is-ms
 
 // ---------- line: who decides next ----------
 // The committees that have its living bills now: the chair first, then whoever has said something, then how many have not. A stand belongs to one bill, so the bill is named beside it.
-const PAST = { floor: b => `${numBtn(b.number)} waits for the vote of the full ${esc(b.chamber)}.`, final: b => `${numBtn(b.number)} is in the final talks: House and Senate must agree on one text.`, governor: b => `The Governor decides on ${numBtn(b.number)}.` };      // no committee has it any more
+const PAST = { floor: b => `${numBtn(b.number)} waits for the vote of the full ${esc(b.chamber)}.`, final: b => `${numBtn(b.number)} is in conference: House and Senate must agree on one text.`, governor: b => `The Governor decides on ${numBtn(b.number)}.` };      // no committee has it any more
 function benches(i) {
   const g = new Map(), floor = []; i.live.forEach(b => { const d = M.deciders(b.number); if (!d) { if (PAST[b.stage]) floor.push(b); return; } d.groups.forEach(x => { const o = g.get(x.code) || g.set(x.code, { code: x.code, bills: [], who: new Map() }).get(x.code); o.bills.push(b); x.members.forEach(m => { const p = o.who.get(m.id) || o.who.set(m.id, { id: m.id, role: m.role, says: [] }).get(m.id); if (m.stance?.v) p.says.push({ b, v: m.stance.v, x: m.stance }); }); }); });
   return { all: [...g.values()], floor };
@@ -190,7 +204,7 @@ function decides(i) {
   return `${free ? '<h3>Where they stand</h3>' : ''}${g.all.map(bench).join('')}${still ? `<p class="is-none">Nobody has told us yet where they stand. It is written down on the bill: ${[...new Set(g.all.flatMap(x => x.bills.map(b => b.number)))].slice(0, 4).map(n => numBtn(n, 'decides')).join(', ')}.</p>` : ''}${g.floor.map(b => `<p class="is-floor">${PAST[b.stage](b)}</p>`).join('')}${g.all.length || g.floor.length ? '' : none(i.live.length ? 'No committee has one of its bills now.' : 'None of its bills is alive, so nobody decides on it now.')}
     <section class="is-said"><h3>Talks with legislators</h3>${T.block(`issue:${i.slug}`, T.talks(t => ids.has(t.id)))}</section>${partners(i)}`;
 }
-const decidesSays = i => { const x = benches(i), g = x.all, n = known(i), up = x.floor[0]?.stage; return !g.length && up ? up === 'floor' ? `The full ${x.floor[0].chamber}` : up === 'final' ? 'House and Senate, in the final talks' : 'The Governor' : g.length ? `${g.length > 2 ? few(g.length, 'committee') : M.list(g.map(x => M.stopName([x.code])))}. ${n ? `We know where ${n === 1 ? 'one member stands' : `${n} members stand`}` : 'No stand known yet'}` : 'Nobody for now'; };
+const decidesSays = i => { const x = benches(i), g = x.all, n = known(i), up = x.floor[0]?.stage; return !g.length && up ? up === 'floor' ? `The full ${x.floor[0].chamber}` : up === 'final' ? 'House and Senate, in conference' : 'The Governor' : g.length ? `${g.length > 2 ? few(g.length, 'committee') : M.list(g.map(x => M.stopName([x.code])))}. ${n ? `We know where ${n === 1 ? 'one member stands' : `${n} members stand`}` : 'No stand known yet'}` : 'Nobody for now'; };
 
 // ---------- line: goal and history ----------
 // What happened on its bills, newest first: decisions with their votes, hearings, testimony filed, votes of a full chamber, law or veto, what the team wrote down, talks.
@@ -198,11 +212,13 @@ const logs = i => ask(`is-log:${i.row.id}:${i.bills.length}`, async () => Object
 const votes = o => { const t = String(o?.report || ''), y = /(\d+)\s+Ayes?\b/i.exec(t), n = /(\d+)\s+No(?:es|e)?s?\b/i.exec(t); return y ? `, ${y[1]} yes${n ? `, ${n[1]} no` : ''}` : ''; }, OUT = { passed: ['passed'], passed_amended: ['passed', ' with changes'], deferred: ['stopped'], recommitted: ['sent', ' back to a committee'] }, did = (o, b) => { const [a, z = ''] = OUT[o.outcome] || ['decided on']; return `${a} ${numBtn(b.number)}${z}`; };
 function events(i, log) {
   const bs = i.bills.concat(i.earlier), of = new Map(bs.map(b => [b.id, b])), l = [], now = M.now(), cm = c => esc(M.stopName(String(c || '').split(/[/,]/).map(x => x.trim()).filter(Boolean)) || c || 'A committee'), put = (t, b, html) => { if (Number.isFinite(t) && t <= now) l.push({ t, html }); }, n = b => numBtn(b.number);
-  Object.values(S.outcomes || {}).forEach(o => { const b = of.get(o.bill_id); if (b) put(M.toT(o.reported_at || o.scheduled_at), b, `${cm(o.committee)} ${did(o, b)}${votes(o)}`); });
+  // One result can stand on two hearing rows (the decision was put off): it is told once, by bill, day, committee and result.
+  const told = new Set(); Object.values(S.outcomes || {}).forEach(o => { const b = of.get(o.bill_id), t = M.toT(o.reported_at || o.scheduled_at), k = b && [b.id, M.dayOf(t), o.committee, o.outcome].join('|'); if (b && !told.has(k) && told.add(k)) put(t, b, `${cm(o.committee)} ${did(o, b)}${votes(o)}`); });
   (S.hearings || []).forEach(h => { const b = of.get(h.bill_id); if (b && h.status !== 'cancelled' && !S.outcomes?.[h.id]) put(M.toT(h.scheduled_at), b, `${cm(h.committee)} heard ${n(b)}, no result yet`); });
   bs.forEach(b => (S.drafts?.[b.id] || []).filter(d => d.status === 'filed').forEach(d => put(M.toT(d.filed_at || d.updated_at), b, `${d.filed_by ? esc(big(d.filed_by === M.meId() ? 'you' : M.nameOfId(d.filed_by) || 'Somebody')) : 'We'} filed testimony on ${n(b)} for ${cm(d.committee)}`)));
   Object.entries(log || {}).forEach(([id, rows]) => { const b = of.get(id); if (!b) return; rows.forEach(a => { const t = String(a.title || ''), at = M.toT(a.occurred_at), who = a.advocate_id ? a.advocate_id === M.meId() ? 'You' : M.nameOfId(a.advocate_id) : '';
-    if (a.source === 'auto' || a.type === 'status_auto') { const ch = /senate/i.test(a.details || '') ? 'Senate' : /house/i.test(a.details || '') ? 'House' : ''; const say = /^Passed Third Reading/i.test(t) ? `passed the full ${ch || 'chamber'}` : /^Act \d+|became law|signed into law/i.test(t) ? 'became law' : /veto/i.test(t) ? 'was vetoed' : /^Carried over to (\d{4})/i.test(t) ? `was carried over to ${/(\d{4})/.exec(t)[1]}` : ''; if (say) put(at, b, `${n(b)} ${say}`); }
+    if (a.source === 'auto' || a.type === 'status_auto') { const ch = /senate/i.test(a.details || '') ? 'Senate' : /house/i.test(a.details || '') ? 'House' : ''; // The Senate writes "Report adopted; Passed Third Reading", the House begins with it.
+      const full = /\bPassed Third Reading/i.test(t), ay = full && /Ayes?,\s*(\d+)/i.exec(t), no = full && /Noes?,\s*(\d+)/i.exec(t), say = full ? `passed the full ${ch || 'chamber'}${/as amended/i.test(t) ? ' with changes' : ''}${ay && no ? `, ${ay[1]} yes, ${no[1]} no` : ''}` : /^Act \d+|became law|signed into law/i.test(t) ? 'became law' : /veto/i.test(t) ? 'was vetoed' : /^Carried over to (\d{4})/i.test(t) ? `was carried over to ${/(\d{4})/.exec(t)[1]}` : ''; if (say) put(at, b, `${n(b)} ${say}`); }
     else if (a.type !== 'testimony') put(at, b, `${n(b)}: ${esc(t)}${who ? `, ${esc(who)}` : ''}`); }); });
   const seen = new Set(); i.notes.forEach(t => { const k = t.raw?.conversation_id || t.id; if (seen.has(k)) return; seen.add(k); if (t.leg) put(t.at, null, `${esc(M.talkers(t.inIt))} talked with ${legBtn(t.leg)}${t.bill ? ` about ${numBtn(t.bill)}` : ''}`); });
   return l.sort((a, b) => b.t - a.t);

@@ -1022,7 +1022,7 @@ def sittings_and_who_goes(p):
     for w, h in ((1440, 900), (390, 844)):
         t = Page(p, w, h, setup=setup, march=True); (today, later), tag = t.x, f'sittings {w}'; wk = lambda: t.text('#v-week'); t.pg.evaluate("window.__nextup.APP.go('week')"); t.pg.wait_for_timeout(700); t.press('#v-week .li-who [data-a=all]', 700)
         ids = [t.pg.evaluate("r => window.__nextup.M.hearings().find(h => h.rows.some(x => x.id === r)).id", x['id']) for _, x in today]; ok(all(t.pg.locator(f'#v-week .wk-hear[data-hearing="{i}"]').count() == 1 for i in ids), f'{tag}: none of today\'s four hearings is folded away', wk()[:600])
-        day = lambda: t.text('#v-week .wk-day.on'); ok('Kevin is going' in day() and day().count('Nobody is going yet') == 3 and t.pg.locator('#v-week .wk-day.on .wk-me').count() == 4, f'{tag}: who goes, on each card of today', wk()[:900])
+        day = lambda: t.text('#v-week .wk-day.on'); ok('Kevin is going' in day() and 'Nobody is going yet' not in day() and t.pg.locator('#v-week .wk-day.on .wk-me').count() == 4, f'{tag}: who goes, on each card of today', wk()[:900])
         ok('No floor session' in wk() and wk().count('Recess day') == 1, f'{tag}: a day with hearings says there is no floor session, one without stays a recess day', wk()[:900])
         ok(t.pg.evaluate('document.documentElement.scrollWidth <= innerWidth'), f'{tag}: no sideways scroll'); t.shot(f'week{w}')
         t.press(f'#v-week [data-do=weekgo][data-a="{ids[1]}"]', 1200); body = [x['body'][0] if isinstance(x['body'], list) else x['body'] for x in t.rec.writes_to('hearing_attendance', 'POST')]
@@ -1068,7 +1068,7 @@ def one_bill_off_the_sitting(p):
         t = Page(p, setup=lambda rec: setup(rec, again), march=True); l = t.x; s = t.text(); off = 'The hearing moved' in s or 'called off' in s
         ok(not off and 'You are going' in s and 'room 308' in s, f'{tag}: the hearing is not said to be off or moved, and I am still going', (off, s[:400]))
         t.pg.evaluate("window.__nextup.APP.go('week')"); t.pg.wait_for_timeout(700); t.press('#v-week .li-who [data-a=all]', 700); w = t.text('#v-week')
-        ok('You are going' in w and w.count('Nobody is going yet') == again and 'Hearing cancelled' not in w, f'{tag}: the week says the same', w[:700]); ok(again or 'Taken off the hearing' in w, f'{tag}: the bill that came off says only that', w[:700])
+        ok('You are going' in w and 'Nobody is going yet' not in w and 'Hearing cancelled' not in w, f'{tag}: the week says the same', w[:700]); ok(again or 'Taken off the hearing' in w, f'{tag}: the bill that came off says only that', w[:700])
         if not again:
             off = t.pg.evaluate("r => window.__nextup.M.state().hearings.find(h => h.cancelled && h.rows.some(x => x.id === r)).id", l[0][1]['id']); t.pg.evaluate("h => window.__nextup.APP.leaf('hearing', h)", off); t.pg.wait_for_timeout(900); o = t.text('#v-hearing')
             ok('taken off this hearing, which still takes place' in o and 'called off' not in o.lower() and 'ancelled' not in o, f'{tag}: its own page says the same', o[:300])
@@ -1122,7 +1122,7 @@ def long_day_and_the_joined_card(p):
         ok(len(r) == 10 and len(l) == 5 and l[0].startswith('10:00 AM') and l[-1].startswith('2:00 PM'), f'{tag}: the whole day stands there, in time order', r); ok(any(x.startswith('1:00 PM Room 308') and 'Kevin is going' in x for x in r), f'{tag}: Team shows where Kevin is, on a bill we only monitor', r)
         ok('Kevin' in r[0] and 'going' not in r[0] and 'Kevin' not in r[1] and 'Nobody' not in r[1], f'{tag}: one already begun keeps its names, and says nothing where there are none', r[:2]); t.shot(f'long-team{w}')
         t.pg.evaluate("window.__nextup.APP.go('week')"); t.pg.wait_for_timeout(700); t.press('#v-week .li-who [data-a=all]', 700); ok('Kevin is going' in t.text('#v-week'), f'{tag}: and so does everybody\'s week', t.text('#v-week')[:600]); t.press('#v-week .li-who [data-a=me]', 700)
-        box = t.pg.locator('#v-week .wk-hear').filter(has=t.pg.locator('.wk-letter.yours')); ok(box.count() == 1 and 'Nobody is going yet' in box.first.inner_text() and box.locator('.wk-me').count() == 1, f'{tag}: the hearing with your job on it says who goes and takes the press', t.text('#v-week')[:600])
+        box = t.pg.locator('#v-week .wk-hear').filter(has=t.pg.locator('.wk-letter.yours')); ok(box.count() == 1 and 'is going' not in box.first.inner_text() and box.locator('.wk-me').count() == 1, f'{tag}: the hearing with your job on it says who goes and takes the press', t.text('#v-week')[:600])
         t.shot(f'long-week{w}')
         if box.count():
             box.locator('.wk-me').first.click(); t.pg.wait_for_timeout(1200); ok('You are going: 2:00 PM, room 309' in t.said(), f'{tag}: the press names its hearing', t.said())

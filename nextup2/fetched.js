@@ -5,10 +5,12 @@ import * as M from './m.js';
 import { ymd } from './time.js';
 import { codesOf } from '../staff6/model.js';
 const box = new Map();
+// A question that gets no answer at all in this time counts as not read: the page says so, and asks again when it is opened later. Without it a page waited for ever, without a word (R-451).
+const LONGEST = 20e3, inTime = p => { let t; return Promise.race([p, new Promise((_, no) => { t = setTimeout(() => no(new Error('no answer in 20 seconds')), LONGEST); })]).finally(() => clearTimeout(t)); };
 /** ask(key, fn): the answer, or null while it is on its way, or undefined when it could not be read */
 export function ask(key, fn) {
   const x = box.get(key); if (x) return x.v; const y = { v: null }; box.set(key, y);
-  Promise.resolve().then(fn).then(v => { y.v = v ?? undefined; }, e => { console.warn(key, e?.message || e); y.v = undefined; setTimeout(() => box.delete(key), 30e3); }).then(() => M.refresh('fetched')); return null;
+  inTime(Promise.resolve().then(fn)).then(v => { y.v = v ?? undefined; }, e => { console.warn(key, e?.message || e); y.v = undefined; setTimeout(() => box.delete(key), 30e3); }).then(() => M.refresh('fetched')); return null;
 }
 export const forgetAll = part => [...box.keys()].forEach(k => { if (!part || k.startsWith(part)) box.delete(k); });
 /** the bill's history: [when, who, what], newest first */

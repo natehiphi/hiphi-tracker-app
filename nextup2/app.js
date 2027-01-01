@@ -130,7 +130,7 @@ APP.find = () => { APP.close(true); if (phone.matches && at.v !== 'find') return
 // A teammate named you on a bill: one mark beside your name, until you have read it.
 const drawWord = () => { const l = M.unread(), w = $('#word'), f = $('#find-box'); w.hidden = !l.length; w.innerHTML = l.length ? `${KIT.line('say', 28, 2.6)}<b>${l.length}</b>` : ''; w.setAttribute('aria-label', l.length ? `${l.length} ${l.length === 1 ? 'message' : 'messages'} for you, from ${KIT.esc(M.list([...new Set(l.map(t => t.who))]))}` : 'No messages');
   // A long name or a message leaves less room for the box: then it says one word, whole.
-  if (f) { const c = getComputedStyle(f), room = f.clientWidth - parseFloat(c.paddingLeft) - parseFloat(c.paddingRight); f.placeholder = room > 0 && room < 148 && !phone.matches ? 'Find' : 'Find or do anything'; } };
+  if (f) { const c = getComputedStyle(f), room = f.clientWidth - parseFloat(c.paddingLeft) - parseFloat(c.paddingRight); f.placeholder = room > 0 && room < 148 && !phone.matches ? 'Find' : 'Find a bill, a person or a page'; } };
 APP.go = (v, job, sub) => {                                                                   // open a place, and in Next Up a certain job
   const was = rested(), key = v === 'people' ? 'legislators' : sub && info(`${v}/${sub}`) ? `${v}/${sub}` : v, x = L.PLACES.includes(key) ? read(`#${key}`) : NEXT(); if (job) { APP.openJob = job; A.open(job); }
   keep(); APP.close(true, true); const changed = x.v !== at.v; if (changed && !job) unpin(); turnTo(x); push();
@@ -162,7 +162,7 @@ APP.leaf = (id, arg) => {
 };
 APP.back = () => { if (stack.length < 2) return APP.close(); stack.pop(); drawLeaf(true); };
 // "You are going" names one hearing: it does not stay on the screen under another one, whose panel or page says who is going there (R-440).
-APP.otherSitting = id => { const n = $('#undo:not([hidden]) [data-do=undo]')?.dataset.a, e = n && M.logOf().find(x => x.n === +n); if (e && /^att:/.test(e.on) && e.on !== `att:${id}`) $('#undo').hidden = true; };
+APP.otherSitting = id => { const n = $('#undo:not([hidden]) [data-do=undo]')?.dataset.a, e = n && M.logOf().find(x => x.n === +n); if (e && /^att:/.test(e.on) && e.on !== `att:${id}` && !e.on.startsWith(`att:${id}:`)) $('#undo').hidden = true; };
 // The button that opened the panel is gone (Nudge became "Nudged 9:02 by you"): the keyboard stays on its row, else at the top of the page, not in the menu.
 const nearby = j => { const row = j && $(`.view:not([hidden]) [data-j="${CSS.escape(j)}"]`), h = $('.view:not([hidden]) h1'); if (h && !h.hasAttribute('tabindex')) h.tabIndex = -1; return row && row.querySelector('a[href],button') || h || $('nav [aria-current]'); };
 // on: a page opens next, and takes the panel's step in the browser's history.

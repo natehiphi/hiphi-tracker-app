@@ -50,6 +50,9 @@
 .wk-who{display:flex;align-items:center;justify-content:space-between;gap:var(--s2);padding-top:8px;border-top:1px solid var(--line);font-size:16px;line-height:1.25;min-height:45px}.wk-who b{font-weight:650}
 .wk-me{position:relative;z-index:1;flex:none;min-height:36px;padding:0 14px 0 12px;border-radius:0 18px 18px 0;background:var(--shore);color:var(--sea);font-weight:650;white-space:nowrap}
 .wk-me:hover{background:color-mix(in oklab,var(--sea) 16%,var(--shore))}
+.wk-you{position:relative;z-index:1;min-height:36px;text-align:left;font-weight:650;border-radius:var(--s1);text-decoration:underline;text-underline-offset:4px;text-decoration-thickness:1px}.wk-you:hover{text-decoration-thickness:2px}
+/* testimony of yours on it is late or due today */
+.wk-urgent{background:var(--later)}.wk-urgent::before{background:var(--now)}.wk-urgent .wk-time{color:var(--ink)}.wk-urgent .wk-who{border-top-color:color-mix(in srgb,var(--ink) 22%,transparent)}.wk-urgent .wk-letter.yours::before{display:none}.wk-hear.wk-urgent:has(.wk-open:hover){background:color-mix(in oklab,var(--now) 14%,var(--later))}
 .wk-off,.wk-over{background:var(--field)}.wk-off::before,.wk-watched::before{background:var(--quiet)}.wk-off .wk-time{color:var(--quiet);text-decoration-thickness:3px}.wk-watched .wk-time{color:var(--ink)}
 /* the session's own deadline, and a day a chair has named */
 .wk-date{position:relative;display:grid;gap:2px;width:100%;padding:10px 12px 11px 18px;text-align:left;font-size:16px;line-height:1.3;color:var(--sea);background:var(--shore);border-radius:0 var(--r3) var(--r3) 0}.wk-date:hover{background:color-mix(in oklab,var(--sea) 13%,var(--shore))}.wk-date b{font-weight:650}
@@ -81,7 +84,15 @@
 .wk-day{display:block;margin:0 -16px;padding:0 16px var(--s3)}.wk-day.on{background:var(--warm)}.wk-ground{display:none}
 .wk-head{position:sticky;top:0;z-index:2;margin:0 -16px;padding:10px 16px 6px;background:var(--white)}.wk-day.on .wk-head{background:var(--warm)}
 .wk-cell{padding:0}.wk-cell.due{padding-top:var(--s3)}.wk-cell h3{font-size:var(--t2);font-weight:700}
-.wk-hear{padding:14px 14px 12px 20px}.wk-me{min-height:44px;border-radius:0 22px 22px 0;padding:0 18px 0 14px}.wk-letter.yours{min-height:44px;margin:-4px 0 -8px}.wk-bill .wk-name{display:inline-block;padding:9px 0;min-height:44px}.wk-bills{gap:0}
+.wk-hear{padding:14px 14px 12px 20px}.wk-you{min-height:44px}.wk-me{min-height:44px;border-radius:0 22px 22px 0;padding:0 18px 0 14px}.wk-letter.yours{min-height:44px;margin:-4px 0 -8px}.wk-bill .wk-name{display:inline-block;padding:9px 0;min-height:44px}.wk-bills{gap:0}
 .wk-before{font-size:var(--t2);color:var(--quiet);margin-top:var(--s4);padding-top:var(--s4);border-top:1px solid var(--line)}
 .wk-end,.wk-end.wk-first{display:block}.wk-none .btn{min-height:44px}
 }}
+/* On paper: the whole week, day under day on an upright page and side by side on a wide one, without the bar and the buttons. The page is as long as it is: the box that scrolls on the screen printed only what it showed. */
+@media print{
+html:has(#v-week:not([hidden])),body:has(#v-week:not([hidden])),body:has(#v-week:not([hidden])) :is(#page,main,#v-week,.li,.li-main){display:block!important;height:auto!important;min-height:0!important;min-width:0!important;max-height:none!important;overflow:visible!important;padding:0!important}
+body:has(#v-week:not([hidden])) :is(header,nav,#undo,#leaf,#veil,.li-tops,.li-who,.li-do,.li-chips,.li-rest,.wk-due,.wk-arrow,.wk-now,.wk-me,.sr){display:none!important}
+body:has(#v-week:not([hidden])){print-color-adjust:exact;-webkit-print-color-adjust:exact}
+#v-week{.li-head h1.d{padding:0!important}.wk-go{display:block;margin:0 0 8pt!important;padding:0!important;justify-self:start}.wk-step{margin:0!important}.wk-span{display:block;text-align:left}.wk-hear,.wk-date,.wk-mine,.wk-due1{break-inside:avoid}.wk-head{position:static;break-after:avoid}.wk-you{text-decoration:none}.wk-who:not(:has(>span,>.wk-you)){display:none}}
+}
+@media print and (max-width:999px){#v-week{.wk-day{margin:0;padding:0 0 10pt}.wk-cell{grid-template-columns:1fr 1fr;align-items:start}.wk-bills{gap:4px}}}

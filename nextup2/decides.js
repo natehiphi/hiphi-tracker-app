@@ -17,10 +17,11 @@ const waitsFor = b => b.stage === 'governor' ? 'The Governor decides' : b.stage 
 
 /** what a chair was asked about a hearing, and answered. The votes are another question: a chair who promised a hearing was never "not asked yet" */
 const HEARS = { asked: 'Asked for', will_schedule: 'Promised', said_no: 'Said no to' }, heard = (b, id) => { const x = b.ask?.each?.[String(id)]; return x && HEARS[x.word] ? { ...x, say: `${HEARS[x.word]} ${b.heard ? 'a vote' : 'a hearing'}` } : null; };
+const since = t => M.dayOf(t) >= -1 ? M.day(t) : `on ${M.date(t)}`, open = b => b.ask?.asked && !b.promised && !b.refused && !M.chairsOf(b).some(id => M.told(M.wordOf(b, id)));
 const nobody = (b, d) => d.members.some(m => heard(b, m.id)) ? 'how they vote is not known yet' : 'nobody has asked them yet';
 
 /** the line in a few words */
-export function say(n) { const b = M.bill(n), d = M.deciders(n); if (!d) return waitsFor(b); const c = P.count(n); return c.none ? `${d.of} members, ${nobody(b, d)}` : `${c.big} ${c.say}, ${c.rest}`.replace(', both committees together', ''); }
+export function say(n) { const b = M.bill(n), d = M.deciders(n); if (!d) return waitsFor(b); const c = P.count(n); return c.none ? open(b) ? `${b.ask.by === M.me() ? 'You' : b.ask.by || 'Somebody'} asked ${since(b.ask.at)}, no answer yet` : `${d.of} members, ${nobody(b, d)}` : `${c.big} ${c.say}, ${c.rest}`.replace(', both committees together', ''); }
 
 // ---------- the members ----------
 const stood = x => `${esc(x.who === M.me() ? 'You' : x.who || 'Somebody')}, ${nb(esc(M.dayOf(x.at) >= -1 ? M.day(x.at) : M.date(x.at).replace(/^\w+ /, '')))}`;
@@ -65,9 +66,11 @@ U.panel('member', arg => {
   return { title: l.name, sub: `${seat?.role ? `${seat.role}. ` : ''}${b.name}, ${n}`, html: `
     <section class="member-part"><h3 id="member-q">Where do they stand on ${esc(n)}?</h3><div class="u-chips" role="group" aria-labelledby="member-q">${FIVE.map(v => `<button type="button" class="u-chip" aria-pressed="${v === now}" ${does('stance', `${n}|${id}`, v)}>${esc(M.STANCE[v])}</button>`).join('')}</div>
       <p class="u-note">${x ? `${stood(x)}${x.was != null && x.was !== x.v ? `. Was ${esc(low(M.STANCE[x.was]))}` : ''}.` : 'Nobody has written it down yet.'}${b.position < 0 ? ' We oppose it, so a no is with us.' : ''}</p></section>
-    <section class="member-part">${U.form(form, { ask: [{ key: 'note', label: 'A note, for the team', kind: 'text', value: r?.note || '' }, { key: 'contact', label: 'Who on our team knows them?', kind: 'one', value: r?.contact_id || '', options: [['', 'Nobody yet'], [M.meId(), 'You'], ...team, ...gone] }], send: 'Save', save: v => { if (v.note.trim().length > LONG) plain(`The note is ${v.note.trim().length} letters long. ${LONG} is the most.`); return known(n, id, { note: v.note, contact_id: v.contact }); } })}</section>
+    <section class="member-part">${U.form(form, { ask: [{ key: 'note', label: 'A note, for the team', kind: 'text', value: r?.note || '' }, { key: 'contact', label: 'Who on our team knows them?', kind: 'one', value: r?.contact_id || '', options: [['', 'Nobody yet'], [M.meId(), 'You'], ...team, ...gone] }], send: 'Save the note', save: v => { if (v.note.trim().length > LONG) plain(`The note is ${v.note.trim().length} letters long. ${LONG} is the most.`); return known(n, id, { note: v.note, contact_id: v.contact }); } })}</section>
     <section class="member-part"><h3>Phone and email</h3>${K.contact(l)}</section>
     <section class="member-part"><h3>Talks</h3>${T.block(`leg:${id}|bill:${n}`, talks, { leg: id })}</section>
     <button type="button" class="p-quiet" ${does('page', 'legislator', id)}>Open their page</button>`,
-    after: el => { const i = el.querySelector(`[data-f="${CSS.escape(form)}"][data-key="note"]`); if (i) i.maxLength = LONG; } };
+    after: el => { const i = el.querySelector(`[data-f="${CSS.escape(form)}"][data-key="note"]`); if (i) i.maxLength = LONG;
+      // Where they stand is saved by its own press. This button belongs to the note and to who knows them, so it comes once one of them was touched.
+      const f = el.querySelector(`[data-form="${CSS.escape(form)}"]`), said = [K.drafts[`f:${form}:note`], K.drafts[`f:${form}:contact`]].some(v => v !== undefined), show = () => { const b = f?.querySelector('.u-send'); if (b) b.hidden = false; }; if (f && !said) { f.querySelector('.u-send').hidden = true; ['input', 'change', 'click'].forEach(t => f.addEventListener(t, ev => { if (t !== 'click' || ev.target.closest('.u-chip')) show(); })); } } };
 });

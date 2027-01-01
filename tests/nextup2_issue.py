@@ -165,7 +165,7 @@ def who_decides(p):
     def stand(r): x = rows(r); b = next(b for b in r.data['bills'] if b['bill_number'].replace(' ', '') == 'HB2121' and b['session_year'] == 2026); m = [c for c in r.data['committee_members'] if c['committee'] == 'HHS']; r.data['legislator_stances'] = [{'bill_id': b['id'], 'legislator_id': m[-1]['legislator_id'], 'stance': 'leaning_yes', 'note': None, 'updated_at': '2026-03-10T00:00:00Z'}]; return x
     t = Page(p, f'#issue/{BAN}/decides', live=stand); t.see(V + '.is-bench ul'); s = t.text(V + '.is-bench'); ok('chairs it' in s and 'Leaning yes' in s and '3 other members have not said yet' in s and 'has SB 2175' in s, 'who has said something is named, the others counted', s); ok('We know where one member stands' in t.text(V + '.ln-list'), 'the line says it too', t.text(V + '.ln-list')); t.fits('who decides'); t.shot('stands')
     n = t.js("() => { const M = window.__nextup.M, b = M.bills().find(b => b.stage === 'final' && b.issues.length); return b && [M.slug(b.issues[0].name), b.number]; }")
-    if n: t.go(f'#issue/{n[0]}/decides'); ok(f'{n[1]} is in the final talks' in t.text(V), 'a bill past its committees says who has it', t.text(V)[-400:])
+    if n: t.go(f'#issue/{n[0]}/decides'); ok(f'{n[1]} is in conference' in t.text(V), 'a bill past its committees says who has it', t.text(V)[-400:])
     t.done('who decides')
 
 @test
