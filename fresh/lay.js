@@ -80,7 +80,7 @@ export function road(scope, done, rowsH) {
 /** an answer: its bills and no others, each with its name on its line. S: { ns in their order, heads: a heading above one of them, lead: what stands before the name, words: what stands after it in place of the next step };
  *  tall: how high the words of each turned out, where they take more than one line */
 export function set(S, tall) {
-  const B = S.ns.map(M.bill).filter(Boolean), small = G.small, top = small ? 30 : 34, foot = small ? 50 : 40, room = G.H - top - foot, min = small ? 56 : 37, max = small ? 64 : 48, high = n => (tall?.get(n) || 0) + 13, HEAD = small ? 46 : 42, heads = S.heads || new Map();
+  const B = S.ns.map(M.bill).filter(Boolean), small = G.small, top = small ? 30 : 34, foot = small ? 50 : 40, room = G.H - top - foot, min = small ? 56 : 37, max = small ? 64 : 48, high = n => (tall?.get(n) || 0) + (small ? 24 : 13), HEAD = small ? 46 : 42, heads = S.heads || new Map();
   const free = room - heads.size * HEAD, p = B.length ? Math.max(min, Math.min(max, free / B.length)) : 0, s = new Map(), labels = [], marks = [], titles = []; let y = top;
   B.forEach(b => { if (heads.has(b.number)) { y += HEAD; titles.push({ text: heads.get(b.number), y: y - 30 }); } y += Math.max(p, high(b.number)); const at = y - 7, q = line(b); q.ys = new Float32Array(N + 1).fill(at); q.flat = true; q.g = 16; q.w = 1.6; q.ink = .8; s.set(b.number, q);
     const r = risk().find(x => x.b === b), j = step(b) || later(b), t = j ? spot(j) : null, mineNow = j && !j.soon && M.has(j), hot = !!mineNow && isNow(j), h = hearing(b), lead = S.lead?.get(b.number), w = S.words?.get(b.number) || [say.brief(b), say.lead(b)].filter(Boolean).join('. ');
