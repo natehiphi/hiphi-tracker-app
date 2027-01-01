@@ -21,7 +21,6 @@ function paint(s, L, k) {
     if (f < e) { cx.globalAlpha = (lit ? .8 : mix(.75, .45, q.ink)) * q.a; cx.lineWidth = q.w > 4 ? q.w : Math.max(1, q.w * .7); if (q.w > 4) cx.strokeStyle = rgb(0); trace(q, f, e); } }
   if (L.kind !== 'bill') s.forEach(q => { if (q.end > G.W || q.a < .02) return; cx.globalAlpha = k * q.a; cx.fillStyle = rgb(mix(.25, 1, q.ink)); const h = Math.max(q.g + .4, 2); cx.fillRect(q.end - 2.5, yOn(q, q.end) - h / 2, small ? 4 : 6, h); });
   cx.globalAlpha = 1; cx.lineCap = 'round'; cx.textAlign = 'center'; cx.textBaseline = 'middle';
-  // one mark for one thing: dots of the same step are joined into one, from the first line to the last
   for (const m of L.marks) { const ys = m.ns ? m.ns.map(n => yOn(s.get(n), m.x)) : [m.y], a = Math.min(...ys), z = Math.max(...ys) + .01, bar = (w, c) => { cx.beginPath(); cx.moveTo(m.x, a); cx.lineTo(m.x, z); cx.lineWidth = w; cx.strokeStyle = c; cx.stroke(); }, c = m.hot ? ACT : rgb(1);
     if (m.ring) { bar(m.r * 2 + 1.8, rgb(1)); bar(m.r * 2 - 1.8, '#fff'); } else { if (m.r > 4) bar(m.r * 2 + 5, '#fff'); bar(m.r * 2, c); if (m.n) { cx.fillStyle = '#fff'; cx.font = '700 15px "Nunito Sans",system-ui,sans-serif'; cx.fillText(m.n, m.x, m.y + 1); } } }
 }

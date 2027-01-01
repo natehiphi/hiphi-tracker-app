@@ -5,7 +5,7 @@ import { load } from '../nextup2/live.js';
 import { practiceDay, practicePerson } from '../nextup2/practice.js';
 import { saveStore } from '../nextup2/keep.js';
 import * as View from './view.js';
-import { practice } from './bill.js';
+import { practice, full } from './bill.js';
 
 if (!DEMO) throw new Error('This page works on the practice data only.');
 hooks.render = () => {}; hooks.afterLoad = () => {}; hooks.toast = () => {};
@@ -15,6 +15,9 @@ await DB.init(); await load(); practiceDay(); practicePerson(); M.refresh('own')
 // whose practice: the same tab goes on as somebody else, with what was done so far
 const as = $('#as'); as.innerHTML = M.people().map(p => { const a = M.personOf(p), o = document.createElement('option'); o.value = a?.initials || ''; o.textContent = p; o.defaultSelected = p === M.me(); return o.outerHTML; }).join('');
 as.addEventListener('change', () => { location.href = `${location.pathname}${practice(as.value)}`; });
+// what this design leaves to the full app and belongs to no bill
+const more = $('#more'); more.innerHTML = `<summary>More</summary><div><p>These open the full app, Next Up 2, in a new tab.</p><ul>${[['next-up', 'Next Up 2 itself'], ['me/messages', 'Messages from the team'], ['me/alerts', 'Alerts, by Slack or email'], ['me', 'Your settings'], ['bills/new', 'Add a new bill'], ['bills/testimony', 'Earlier testimony'], ['legislators', 'Legislators and committees'], ['me/help', 'Help']].map(([a, x]) => `<li>${full(a, x)}</li>`).join('')}</ul></div>`; more.hidden = false;
+addEventListener('click', e => { if (more.open && !more.contains(e.target)) more.open = false; }); more.addEventListener('keydown', e => { if (e.key === 'Escape' && more.open) { more.open = false; more.querySelector('summary').focus(); e.stopPropagation(); } });
 addEventListener('pagehide', () => { saveStore(); savePractice(); });
 // a link to Next Up 2 opens a tab that starts with a copy of this one's practice store: what was done here is written into it first
 addEventListener('click', e => { if (e.target.closest?.('a[href^="nextup2.html"]')) saveStore(); }, true);

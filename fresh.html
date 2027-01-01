@@ -18,12 +18,12 @@
 <script>
 if (new URLSearchParams(location.search).has('demo')) {
   (function () { var l = document.createElement('link'); l.rel = 'preload'; l.crossOrigin = 'anonymous'; l.as = 'fetch'; l.href = 'demo/snapshot.json?v=20261223a'; document.head.appendChild(l); })();
-  ['fresh/main.js', 'fresh/view.js', 'fresh/facts.js', 'fresh/lay.js', 'fresh/draw.js', 'fresh/bill.js', 'fresh/act.js', 'fresh/find.js', 'fresh/say.js', 'staff6/data.js', 'nextup2/m.js', 'nextup2/live.js', 'nextup2/practice.js', 'nextup2/keep.js', 'nextup2/can.js', 'nextup2/awaydb.js', 'staff6/model.js', 'nextup2/soon.js', 'nextup2/time.js', 'nextup2/build.js', 'nextup2/words.js', 'nextup2/count.js', 'nextup2/away.js', 'nextup2/reach.js', 'stops.js', 'nextup2/kit.js', 'nextup2/happened.js', 'nextup2/road.js', 'nextup2/act.js', 'nextup2/everyday.js', 'nextup2/fetched.js'].forEach(function (f) { var l = document.createElement('link'); l.rel = 'modulepreload'; l.href = f; document.head.appendChild(l); });
+  ['fresh/main.js', 'fresh/view.js', 'fresh/facts.js', 'fresh/lay.js', 'fresh/draw.js', 'fresh/bill.js', 'fresh/act.js', 'fresh/find.js', 'fresh/full.js', 'fresh/say.js', 'staff6/data.js', 'nextup2/m.js', 'nextup2/live.js', 'nextup2/practice.js', 'nextup2/keep.js', 'nextup2/can.js', 'nextup2/awaydb.js', 'staff6/model.js', 'nextup2/soon.js', 'nextup2/time.js', 'nextup2/build.js', 'nextup2/words.js', 'nextup2/count.js', 'nextup2/away.js', 'nextup2/reach.js', 'stops.js', 'nextup2/kit.js', 'nextup2/happened.js', 'nextup2/road.js', 'nextup2/act.js', 'nextup2/everyday.js', 'nextup2/fetched.js'].forEach(function (f) { var l = document.createElement('link'); l.rel = 'modulepreload'; l.href = f; document.head.appendChild(l); });
 }
 </script>
 </head>
 <body>
-<div id="strip"><span>Experiment, practice data</span><select id="as" aria-label="Whose practice this is" hidden></select></div>
+<div id="strip"><span>Practice data</span><select id="as" aria-label="Whose practice this is" hidden></select><details id="more" hidden></details></div>
 <p id="only" hidden>This is an experiment on practice data. <a href="fresh.html?demo=1">Open the practice copy</a></p>
 <p id="wait" role="status" hidden>Getting the bills</p>
 <header id="top" hidden>

@@ -2,7 +2,7 @@
 import { M, me, when, cardBills, step, later, hearing, group, team } from './facts.js';
 
 /** what the other app is called here: a newcomer has not heard of it */
-export const APP = 'the full app, Next Up 2';
+export const NAME = 'Next Up 2', APP = `the full app, ${NAME}`;
 export const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 export const many = (n, w, p) => `${n} ${n === 1 ? w : p || `${w}s`}`;
 export const up = s => s ? s[0].toUpperCase() + s.slice(1) : '';
@@ -14,7 +14,7 @@ export const inTime = t => { const m = Math.round((t - M.now()) * 60), h = Math.
 
 // What a step is called on the road, on a button, and when somebody else does it.
 const STEP = { file: ['File', 'File it', 'files it'], late: ['File', 'File it', 'files it'], check: ['Say if it went in', 'Say if it went in', 'says if it went in'], fix: ['Fix', 'Fix it', 'fixes it'], write: ['Write', 'Write it', 'writes it'], approve: ['Approve', 'Read and approve', 'approves it'],
-  second: ['Give the second approval', 'Read it', 'gives the second approval'], ask: ['Ask for a hearing', 'Ask', 'asks for the hearing'], vote: ['Ask for a vote', 'Ask', 'asks for the vote'], position: ['Choose a position', 'Choose it', 'chooses our position'], assign: ['Choose a lead', 'Choose one', 'chooses who leads it'], no: ['Tell the team', 'Tell them', 'tells the team'] };
+  second: ['Give the second approval', 'Read it', 'gives the second approval'], ask: ['Ask for a hearing', 'See whom to ask', 'asks for the hearing'], vote: ['Ask for a vote', 'See whom to ask', 'asks for the vote'], position: ['Choose a position', 'Choose it', 'chooses our position'], assign: ['Choose a lead', 'Choose one', 'chooses who leads it'], no: ['Tell the team', 'Tell them', 'tells the team'] };
 export const verb = j => STEP[j.kind][0], press = j => STEP[j.kind][1], does = j => STEP[j.kind][2];
 /** the step with its bill: "File HB 2300", "Ask for a hearing on SB 11" */
 export const task = j => `${verb(j)}${{ ask: ' on', vote: ' on', position: ' on', assign: ' for', second: ' to', check: ':', no: ' about' }[j.kind] || ''} ${spaced(j.bill)}`;
@@ -60,7 +60,16 @@ export function danger(r, dot) {
   if (dot) return danger(r).replace(/(\w+) testimony, late, taken until /, '$1 late testimony, ').replace(/ by (?=[^ ]*\d|\w{3} \d)/, ', ');
   const some = l => l.length ? M.any(l.map(p => p === me() ? 'You' : p)) : 'Nobody', who = some(r.who), j = r.why === 'nolead' && step(r.b);
   if (r.why === 'nolead') return j?.kind === 'assign' ? `${some(j.ids.map(M.nameOfId))}: choose a lead by ${clock(r.until)}` : `Nobody leads it: ask for a hearing by ${clock(r.until)}`; if (r.why === 'ask') return `${who}: ask for a hearing by ${clock(r.until)}`;
-  return `${who}: ${r.job.kind === 'second' ? 'second approval' : `${verb(r.job).toLowerCase()} testimony`}${r.job.late || r.job.kind === 'late' ? `, late, taken until ${clock(r.until)}` : ` by ${clock(r.until)}`}`;
+  return `${who}${behind(r) ? ', behind' : ''}: ${r.job.kind === 'second' ? 'second approval' : `${verb(r.job).toLowerCase()} testimony`}${r.job.late || r.job.kind === 'late' ? `, late, taken until ${clock(r.until)}` : ` by ${clock(r.until)}`}`;
+}
+/** testimony that is past our own deadline and still in time at the Capitol */
+const behind = r => r.why === 'late' && r.job && !r.job.late && r.job.kind !== 'late';
+/** the same in full, for the list of them: why, who, until when */
+export function why(r) {
+  const b = r.b, stops = b.gate && b.gate.t < Infinity ? `, or it stops ${M.date(b.gate.t)}` : '', who = r.who.length ? names(r.who) : 'somebody', j = r.job, d = j && (r.who.length > 1 || who === 'you' ? plural(j) : does(j)), t = clock(r.until);
+  if (r.why === 'nolead') { const a = step(b); return `Nobody leads it, and it has no hearing. ${a?.kind === 'assign' ? `${up(names(a.ids.map(M.nameOfId)))} ${M.has(a) ? 'choose' : 'chooses'} a lead` : 'Somebody has to ask for one'} by ${t}${stops}`; }
+  if (r.why === 'ask') return `Nobody has asked for a hearing. ${up(who)} ${who === 'you' || r.who.length !== 1 ? 'ask' : 'asks'} by ${t}${stops}`;
+  return behind(r) ? `Our own deadline has passed. ${up(who)} ${d}, and the Capitol’s deadline is ${t}` : r.why === 'late' ? `Late at the Capitol. ${up(who)} ${d}, and it is taken until ${t}` : `Not filed yet. ${up(who)} ${d}, and the Capitol’s deadline is ${t}`;
 }
 /** where it is, what comes next and who has it: three short sentences at the top of a bill. bare: without what comes next, where that is the very next line (a phone) */
 export function standing(b, bare) {

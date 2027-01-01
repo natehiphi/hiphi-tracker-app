@@ -2,14 +2,14 @@
 @font-face { font-family: Okina; src: local("Avenir Next"), local("AvenirNext-Regular"), local("Segoe UI"), local("Roboto"), local("Helvetica Neue"), local("Arial"); unicode-range: U+2BB; }
 /* The fresh design (R-451, stage 4), "The road". One face, two weights of ink, one colour for what is yours to do now; everything else is the lines. */
 :root {
-  --ink: #12303a; --soft: #3f5a63; --line: #8fa7af; --act: #b4005e; --act2: #8f004a; --near: #fff; --far: #d9e5e8; --sky: linear-gradient(90deg, var(--near) 0, var(--near) 26%, var(--far) 100%) fixed;
+  --ink: #12303a; --soft: #2f4952; --line: #8fa7af; --act: #b4005e; --act2: #8f004a; --near: #fff; --far: #e4edef; --sky: linear-gradient(90deg, var(--near) 0, var(--near) 26%, var(--far) 100%) fixed;
   --face: Okina, "Nunito Sans", "Avenir Next", "Segoe UI Variable Text", "Segoe UI", Roboto, system-ui, sans-serif;
 }
 * { box-sizing: border-box; }
 html { height: 100%; -webkit-text-size-adjust: 100%; }
 body { margin: 0; min-height: 100%; font: 16px/1.45 var(--face); color: var(--ink); background: var(--sky); }
-h1, h2, p, ol, dl, dd { margin: 0; padding: 0; }
-ol { list-style: none; }
+h1, h2, p, ol, ul { margin: 0; padding: 0; }
+ol, ul { list-style: none; }
 button, input, select, textarea { font: inherit; color: inherit; }
 button { cursor: pointer; }
 :focus { outline: none; }
@@ -20,10 +20,19 @@ button { cursor: pointer; }
 #strip { display: flex; align-items: center; gap: 14px; padding: 0 40px; min-height: 36px; background: var(--ink); color: #fff; font-size: 15px; }
 #strip select { height: 30px; border: 0; border-radius: 4px; background: #fff; color: var(--ink); padding: 0 8px; font-weight: 600; }
 #strip :focus-visible { outline-color: #fff; }
+/* what stands in the full app and belongs to no bill: one word on top, and a line for each place */
+#more { margin-left: auto; position: relative; }
+#more summary { cursor: pointer; list-style: none; padding: 6px 0 6px 12px; font-weight: 600; }
+#more summary::-webkit-details-marker { display: none; }
+#more summary::after { content: ""; display: inline-block; width: 7px; height: 7px; border: solid #fff; border-width: 0 2px 2px 0; transform: rotate(45deg); margin: 0 3px 3px 9px; }
+#more div { position: absolute; right: 0; top: 100%; z-index: 9; width: 340px; background: #fff; color: var(--ink); padding: 16px 22px 18px; box-shadow: 0 0 0 2px var(--ink); font-size: 16px; }
+#more li { margin-top: 2px; }
+#more li a { display: block; padding: 6px 0; }
+#more div :focus-visible { outline-color: var(--act); }
 #wait, #only { padding: 48px 40px; font-size: 20px; }
 
 /* ---- the head: one sentence, whose bills, find ---- */
-#top { display: grid; grid-template-columns: minmax(0, 1fr) auto 220px; gap: 32px; align-items: center; padding: 16px 40px 10px; min-height: 84px; }
+#top { display: grid; grid-template-columns: minmax(0, 1fr) auto 190px; gap: 28px; align-items: center; padding: 16px 40px 10px; min-height: 84px; }
 #say { display: flex; align-items: center; gap: 24px; }
 #say h1 { font-size: 24px; line-height: 1.25; font-weight: 700; letter-spacing: -.01em; text-wrap: balance; }
 #say h1 .go { font-weight: inherit; }
@@ -31,7 +40,10 @@ button { cursor: pointer; }
 #say.with h1 { font-size: 21px; }
 .go { background: none; border: 0; padding: 0; font-weight: 600; color: var(--ink); text-decoration: underline; text-decoration-thickness: 1.5px; text-underline-offset: 4px; text-decoration-color: var(--line); text-align: left; }
 .go:hover { text-decoration-color: var(--ink); }
-#scope { display: flex; gap: 20px; }
+/* a small arrow: this opens the full app in a new tab */
+.full::after { content: ""; display: inline-block; width: 11px; height: 11px; margin-left: 5px; background: no-repeat center/contain url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 11 11'%3E%3Cpath d='M2 9L9 2M3.5 2H9v5.5' fill='none' stroke='%2312303a' stroke-width='1.8'/%3E%3C/svg%3E"); }
+#say .links { display: flex; flex-wrap: wrap; gap: 2px 22px; }
+#scope { display: flex; gap: 18px; }
 #scope button { background: none; border: 0; border-bottom: 3px solid transparent; padding: 8px 0 5px; color: var(--soft); white-space: nowrap; }
 #scope button[aria-pressed=true] { color: var(--ink); font-weight: 700; border-color: var(--ink); }
 #find { width: 100%; height: 44px; border: 0; border-bottom: 2px solid var(--ink); background: transparent; padding: 0 2px; font-size: 17px; border-radius: 0; }
@@ -60,9 +72,12 @@ button { cursor: pointer; }
 #road:focus-visible .cur::before { outline: 3px solid var(--act); }
 #road .when, #road .ok { font-weight: 700; }
 #road .hot .when { color: var(--act); }
+/* the hour of a hearing is nobody's step: only its dot says that something there is yours */
+#road .hot .lead { color: var(--ink); }
 #road .num { font-weight: 700; }
 #road .when + .num { margin-left: 12px; }
 #road .who { color: var(--soft); margin-left: 8px; }
+#road .set .who { margin-left: 10px; }
 #road .ok::before { content: ""; display: inline-block; width: 6px; height: 11px; border: solid var(--ink); border-width: 0 2.5px 2.5px 0; transform: rotate(45deg); margin: 0 11px 2px 4px; }
 #road .on:hover .nick, #road .cur .nick, #road .on:hover .when:only-child, #road .cur .when:only-child { text-decoration: underline; text-decoration-thickness: 1.5px; text-underline-offset: 3px; }
 #road .on > span { position: relative; text-shadow: 0 0 3px #fff, 0 0 3px #fff, 0 0 4px #fff; }
@@ -74,7 +89,10 @@ button { cursor: pointer; }
 #road .set .nick { display: inline; }
 @keyframes in { from { opacity: 0; } }
 /* drawn again where one is: nothing comes in anew */
-.again #road .on, .again .cap, .again #bill { animation: none; }
+.again #road .on, .again .cap, .again .head, .again #bill { animation: none; }
+.nb { white-space: nowrap; }
+/* a part of a list: a day, or what its bills have in common */
+.head { position: absolute; left: 40px; font-size: 18px; line-height: 24px; font-weight: 700; white-space: nowrap; animation: in 200ms both; }
 .cap { position: absolute; background: none; border: 0; padding: 4px; margin: -4px; text-align: left; font-size: 15px; line-height: 19px; font-weight: 600; white-space: nowrap; animation: in 200ms both; }
 .cap b { font-size: 26px; line-height: 28px; font-weight: 700; display: block; }
 .cap:hover span { text-decoration: underline; text-underline-offset: 3px; }
@@ -87,8 +105,6 @@ button { cursor: pointer; }
 .key .s { border-radius: 0; width: 5px; height: 14px; vertical-align: -2px; }
 #plate { position: absolute; pointer-events: none; background: var(--ink); color: #fff; padding: 8px 14px 9px; line-height: 22px; max-width: min(460px, 94vw); z-index: 3; }
 #plate i { font-style: normal; color: #d3e3e8; display: block; }
-#plate.tap { pointer-events: auto; }
-#plate button { height: 44px; border: 0; border-radius: 22px; padding: 0 16px; margin: 8px 8px 2px 0; background: #fff; color: var(--ink); font-weight: 600; }
 
 /* ---- one bill: the road parts around it ---- */
 #bill { position: absolute; left: 0; right: 0; animation: in 200ms 40ms both; }
@@ -129,13 +145,17 @@ button { cursor: pointer; }
 .words .to { color: var(--soft); }
 .note { margin-top: 12px; padding: 9px 14px; background: #fbe9f2; max-width: 72ch; }
 .note.calm { background: #eef4f5; overflow-wrap: anywhere; }
+.note p + p { margin-top: 4px; }
 textarea { display: block; width: 100%; max-width: 74ch; margin-top: 12px; border: 0; background: #fff; padding: 10px 16px; line-height: 1.5; resize: none; overflow: hidden; box-shadow: 0 0 0 1.5px var(--soft); }
 .acts, .one { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 16px; align-items: center; }
 /* on a laptop what one presses stays in sight while the words are read */
 @media (min-width: 761px) { .do .acts, .do .one { position: sticky; bottom: 0; z-index: 2; margin-top: 8px; padding: 8px 0; background: #fdfefe; }
   .do .acts { width: fit-content; padding-right: 10px; } }
 .one label { font-weight: 600; }
-.one input { flex: 1 1 130px; min-width: 0; max-width: 320px; height: 44px; border: 0; border-bottom: 2px solid var(--ink); background: #fff; padding: 0 8px; border-radius: 0; }
+/* giving it back is the other way, under the first: it is no box for a message */
+.giveback { flex-basis: 100%; display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: center; }
+.giveback label { flex-basis: 100%; }
+.one input { flex: 1 1 130px; min-width: 0; max-width: 420px; height: 44px; border: 0; border-bottom: 2px solid var(--ink); background: #fff; padding: 0 8px; border-radius: 0; }
 .one input::placeholder { color: var(--soft); opacity: 1; }
 .b1, .b2 { height: 44px; padding: 0 20px; border: 0; border-radius: 22px; font-weight: 700; white-space: nowrap; display: inline-flex; align-items: center; text-decoration: none; }
 .b1 { background: var(--act); color: #fff; }
@@ -148,12 +168,13 @@ textarea { display: block; width: 100%; max-width: 74ch; margin-top: 12px; borde
 .err { flex-basis: 100%; }
 .err:empty { display: none; }
 .kept { color: var(--soft); }
-.side { font-size: 15px; line-height: 1.45; }
-.side dt { font-weight: 700; margin-top: 14px; }
-.side dt:first-child { margin-top: 0; }
-.side dd + dd { margin-top: 5px; }
-.side b { font-weight: 600; }
-.side p { margin-top: 16px; }
+h3 { margin: 0; font-size: 16px; font-weight: 700; }
+.side > h3, .side > section { margin-top: 16px; }
+.side > :first-child { margin-top: 0; }
+.said p { margin-top: 5px; }
+.said b { font-weight: 600; }
+.do .said { margin-top: 16px; padding: 10px 14px; background: #eef4f5; }
+.more li { margin-top: 5px; }
 
 /* a long list on a laptop: the way back, find and the days stay in sight */
 @media (min-width: 761px) {
@@ -173,20 +194,27 @@ textarea { display: block; width: 100%; max-width: 74ch; margin-top: 12px; borde
   #say { grid-column: 1 / -1; }
   #bill .in { margin: 0 48px; }
   .work { gap: 32px; }
+  .way { font-size: 15px; }
 }
 @media (max-width: 760px) {
   #strip { padding: 0 16px; min-height: 48px; }
-  #strip select { height: 44px; margin-left: auto; font-size: 16px; }
+  #strip select { height: 44px; font-size: 16px; }
+  #more summary { min-height: 44px; display: flex; align-items: center; }
+  #more div { width: min(340px, calc(100vw - 32px)); }
+  #more li a { padding: 11px 0; }
   #wait, #only { padding: 32px 16px; }
   #top { display: block; padding: 14px 16px 4px; min-height: 0; }
   #say { flex-wrap: wrap; gap: 10px 14px; }
   #say h1 { font-size: 21px; }
   #say.with h1 { font-size: 19px; }
-  #scope { gap: 18px; margin-top: 8px; }
-  #scope button { min-height: 44px; }
-  #say .go { display: inline-flex; min-height: 44px; align-items: center; margin-right: 12px; }
-  #say h1 .go { margin-right: 0; }
-  [data-view=bill] #scope, [data-view=bill] #findbox { display: none; }
+  #scope { gap: 2px 15px; margin-top: 6px; justify-content: space-between; }
+  #scope button { min-height: 44px; font-size: 15px; }
+  #say .go { display: inline-flex; min-height: 44px; align-items: center; }
+  #say h1 .go { display: inline; }
+  #say p:has(> .go:not(:only-child)) { display: flex; flex-wrap: wrap; gap: 0 20px; align-items: center; }
+  /* a bill: the way back, find and the other bills in two short rows */
+  [data-view=bill] #top { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 0 18px; padding-top: 8px; }
+  [data-view=bill] #scope { order: 3; grid-column: 1 / -1; margin-top: 0; }
   #road .row { width: 100%; min-height: 48px; padding: 7px 12px 7px 40px; line-height: 22px; white-space: normal; border-bottom: 1px solid var(--line); }
   #road .row::before { inset: 0; border-radius: 0; }
   #road .row::after { content: ""; position: absolute; left: 16px; top: 12px; width: 12px; height: 12px; border-radius: 50%; background: var(--ink); }
@@ -201,6 +229,7 @@ textarea { display: block; width: 100%; max-width: 74ch; margin-top: 12px; borde
   #road .row.plain .who { display: block; margin-left: 0; }
   #road .set { max-width: calc(100% - 32px); }
   #road .set .who { margin-left: 0; }
+  .head { left: 16px; }
   #road:focus-visible .row.cur::before { outline-offset: -3px; }
   #road .set .who { font-size: 15px; }
   .key { left: 16px; right: 16px; }
@@ -227,7 +256,9 @@ textarea { display: block; width: 100%; max-width: 74ch; margin-top: 12px; borde
   .way .line { margin-top: 8px; color: var(--soft); }
   .way .line b { display: inline; }
   .one input, .one label { flex-basis: 100%; max-width: none; }
+  .giveback { margin-top: 8px; gap: 8px; }
   .one, .acts { gap: 10px; }
-  .was .go, .side .go, .note .go { display: inline-flex; min-height: 44px; align-items: center; }
+  .was .go, .side .go, .note .go, .do .sub .go, .said .go { display: inline-flex; min-height: 44px; align-items: center; margin-right: 16px; }
+  .more li { margin-top: 0; }
 }
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
