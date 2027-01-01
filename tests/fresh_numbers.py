@@ -12,7 +12,7 @@ READ = """async () => { const C = await import('/nextup2/count.js'), M = await i
 LINES = "[...document.querySelectorAll('#road [role=option]')].length"; OPEN = "[...document.querySelectorAll('#road .on')].map(e => e.dataset.n)"
 
 class Page:
-    def __init__(self, p, who): self.b = p.chromium.launch(); self.pg = self.b.new_page(viewport={'width': 1440, 'height': 900}); self.pg.set_default_timeout(8000); self.errs = []; self.who = who; self.pg.on('pageerror', lambda e: self.errs.append(str(e))); self.go()
+    def __init__(self, p, who): self.b = p.chromium.launch(); self.pg = self.b.new_page(viewport={'width': 1440, 'height': 900}); self.pg.set_default_timeout(8000); self.pg.set_default_navigation_timeout(40000); self.errs = []; self.who = who; self.pg.on('pageerror', lambda e: self.errs.append(str(e))); self.go()
     def go(self, at=''): self.pg.goto('about:blank'); self.pg.goto(f'{BASE}/fresh.html?demo=1&as={self.who}{at}'); self.pg.wait_for_function("document.documentElement.dataset.letters === '1'", timeout=40000)
     def text(self, s): return ' '.join(self.pg.inner_text(s).split()) if self.pg.locator(s).count() else ''
     def run(self, js, a=None): return self.pg.evaluate(js, a)

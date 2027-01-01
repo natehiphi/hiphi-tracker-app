@@ -27,7 +27,8 @@ LOOK = r"""() => { const W = innerWidth, out = [], shown = e => { for (; e && e 
 
 class Page:
     def __init__(self, p, who='KR', w=1440, h=900, at='', demo=True, calm=False, clock=False):
-        self.b = p.chromium.launch(); c = self.b.new_context(viewport={'width': w, 'height': h}, has_touch=w < 761, is_mobile=w < 761, reduced_motion='reduce' if calm else 'no-preference'); self.c = c; self.pg = c.new_page(); self.pg.set_default_timeout(8000); self.errs = []; self.asked = []; self.who, self.w = who, w
+        # opening a page may take as long as the letters may: they come from Google, which on 1 January 2027 took 2 to 5 seconds for each answer, and "loaded" waits for them. What the page does itself still has 8 seconds
+        self.b = p.chromium.launch(); c = self.b.new_context(viewport={'width': w, 'height': h}, has_touch=w < 761, is_mobile=w < 761, reduced_motion='reduce' if calm else 'no-preference'); self.c = c; c.set_default_navigation_timeout(40000); self.pg = c.new_page(); self.pg.set_default_timeout(8000); self.pg.set_default_navigation_timeout(40000); self.errs = []; self.asked = []; self.who, self.w = who, w
         if clock: self.pg.clock.install()      # before the page is there: it sets its own practice morning on top
         self.pg.on('request', lambda r: self.asked.append((r.method, r.url))); self.pg.on('pageerror', lambda e: self.errs.append(str(e))); self.pg.on('console', lambda m: self.errs.append(m.text) if m.type == 'error' and 'favicon' not in m.text else None); self.go(at, demo)
     def go(self, at='', demo=True): self.pg.goto('about:blank'); self.pg.goto(f'{BASE}/fresh.html{f"?demo=1&as={self.who}{at}" if demo else ""}'); self.pg.wait_for_function("document.documentElement.dataset.letters === '1'" if demo else "document.documentElement.dataset.ready === '1'", timeout=40000); self.still()
