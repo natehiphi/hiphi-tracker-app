@@ -45,8 +45,12 @@ export const billsOf = p => all().filter(b => b.leads.includes(p) || M.jobsFor(b
 
 /** what became of a bill since then, in a few words: the Capitol's or ours */
 export const became = m => m.head === 'Sent back' ? `Sent back: ${m.what}` : m.what || m.head;
-/** the bills whose testimony for a hearing ahead was approved, with who did: [{ b, say }] */
-export const approved = () => all().map(b => ({ b, t: testimony(b) })).filter(x => x.t?.at > 0 && x.t.d?.approved_by).map(({ b, t }) => { const d = t.d, by = [d.approved_by, d.second_approved_by].filter(Boolean).map(M.nameOfId).map(p => p === me() ? 'you' : p); return { b, say: `Approved by ${M.list(by)}${t.at > 2 ? ', and filed' : t.j?.kind === 'second' ? ', and waits for a second approval' : ', not filed yet'}` }; });
+/** the bills whose testimony for a hearing ahead is approved, by everybody who has to, with who did and when: [{ b, when, say }]. One that still waits for its second approval is not among them: it would stand in two lists that say the opposite */
+export const approved = () => all().map(b => ({ b, t: testimony(b) })).filter(x => x.t?.at > 1 && x.t.d?.approved_by).map(({ b, t }) => { const d = t.d, by = [d.approved_by, d.second_approved_by].filter(Boolean).map(M.nameOfId).map(p => p === me() ? 'you' : p), w = d.second_approved_at || d.approved_at; return { b, when: w ? M.toT(w) : M.now(), say: `Approved by ${M.list(by)}${t.at > 2 ? ', and filed' : ', not filed yet'}` }; });
+/** the bills whose testimony for a hearing ahead is in */
+export const filed = () => all().filter(b => testimony(b)?.at === 3);
+/** when something comes next on a bill, whatever it is: a step, a hearing, the last day to ask for one, the day it stops */
+export const next = b => { const j = step(b) || later(b), h = hearing(b); return Math.min(j ? (isLate(j) ? M.now() : when(j)) : Infinity, h ? h.at : Infinity, j || h ? Infinity : M.askDay(b.number) ?? Infinity, j || h ? Infinity : b.gate?.t ?? 9e6); };
 
 // ---------- one bill's testimony, whoever has it ----------
 const TESTIMONY = /^(write|fix|approve|second|file|late|check)$/;
