@@ -151,7 +151,7 @@ button { cursor: pointer; }
 textarea { display: block; width: 100%; max-width: 74ch; margin-top: 12px; border: 0; background: #fff; padding: 10px 16px; line-height: 1.5; resize: none; overflow: hidden; box-shadow: 0 0 0 1.5px var(--soft); }
 .acts, .one { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 16px; align-items: center; }
 /* on a laptop what one presses stays in sight while the words are read */
-@media (min-width: 761px) { .do .acts, .do .one { position: sticky; bottom: 0; z-index: 2; margin-top: 8px; padding: 8px 0; background: #fdfefe; }
+@media (min-width: 761px) { .do .acts, .do .one { position: sticky; bottom: 0; z-index: 2; margin-top: 0; padding: 20px 0 8px; background: linear-gradient(transparent, #fdfefe 16px); }
   .do .acts { width: fit-content; padding-right: 10px; } }
 .one label { font-weight: 600; }
 /* giving it back is the other way, under the first: it is no box for a message */
@@ -191,6 +191,8 @@ h3 { margin: 0; font-size: 16px; font-weight: 700; }
   .way { margin-top: 8px; }
   .work { margin-top: 6px; }
 }
+/* so that the sentence and its button stay on one line on a small laptop */
+@media (max-width: 1340px) and (min-width: 1241px) { #top { gap: 22px; } #scope { gap: 13px; } #say { gap: 16px; } }
 @media (max-width: 1240px) and (min-width: 761px) {
   #top { grid-template-columns: minmax(0, 1fr) auto; gap: 4px 24px; padding-inline: 40px; }
   #say { grid-column: 1 / -1; }
@@ -200,6 +202,7 @@ h3 { margin: 0; font-size: 16px; font-weight: 700; }
 }
 @media (max-width: 760px) {
   #strip { padding: 0 16px; min-height: 48px; }
+  .back { padding: 0 16px 0 10px; }
   #strip select { height: 44px; font-size: 16px; }
   #more summary { min-height: 44px; display: flex; align-items: center; }
   #more div { width: min(340px, calc(100vw - 32px)); }
@@ -215,10 +218,10 @@ h3 { margin: 0; font-size: 16px; font-weight: 700; }
   #say h1 .go { display: inline; }
   #say p:has(> .go:not(:only-child)) { display: flex; flex-wrap: wrap; gap: 0 20px; align-items: center; }
   /* a bill: the way back, find and the other bills in two short rows */
-  [data-view=bill] #top { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 0 18px; padding-top: 8px; }
+  [data-view=bill] #top { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 0 12px; padding-top: 8px; }
   [data-view=bill] #scope { order: 3; grid-column: 1 / -1; margin-top: 0; }
   /* an answer: the way back and the box stay on top where one types, and the answer grows below them */
-  .found #top { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 0 18px; padding-top: 8px; }
+  .found #top { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 0 12px; padding-top: 8px; }
   .found #say { display: contents; }
   .found #say > div { order: 4; grid-column: 1 / -1; padding: 8px 0 6px; }
   .found #findbox { order: 2; }
