@@ -151,6 +151,13 @@ def on_the_bill_too(p):
     t = Copy(p); t.go('#bills?who=all', '.li-r'); press(t, f'{V} .li-r', 'Seizure of untaxed tobacco'); t.pg.wait_for_selector(f'{V} .li-side dl .u-open'); ok(t.js("() => [...document.querySelectorAll('main>.view:not([hidden]) .li-side dl .u-open')].map(b => b.innerText.trim())") == ['Kevin leads', 'We support it'], 'beside the list: both can be pressed'); press(t, f'{V} .li-side dl .u-open', 'We support it'); press(t, '#u-menu button', 'Neutral'); t.till("() => /neutral/i.test(document.querySelector('main>.view:not([hidden]) .li-side dl').innerText)"); press(t, '#undo [data-do=undo]'); t.till("() => /We support it/.test(document.querySelector('main>.view:not([hidden]) .li-side dl').innerText)"); ok(True, 'the position is changed there, and Undo takes it back'); t.done('beside the list')
 
 @test
+def the_first_days_of_a_session(p):
+    """on opening day three new bills have no committee: that is what Big Picture and Bills say of them, not that they need nothing"""
+    def three(rec): L.new_session(rec); [L.of_2027(rec, n, position=side) for n, side in (('HB101', 'support'), ('HB102', None), ('SB103', 'support'))]
+    t = L.Page(p, setup=three, on=L.JAN, at='#picture'); t.pg.wait_for_function(READY); t.pg.wait_for_function("() => window.__nextup.APP.at.v === 'picture'"); s = t.text('#v-picture'); ok('not with a committee yet' in s and 'need none' not in s and 'None of them is with a committee yet' in s, 'Big Picture: they are not with a committee yet', s[:500]); t.shot('opening-day')
+    t.pg.evaluate("() => window.__nextup.APP.to('#bills?who=all')"); t.pg.wait_for_function("() => window.__nextup.APP.at.v === 'bills'"); s = t.text('#v-bills'); ok('Choose our position' in s and 'Not with a committee yet' in s and 'Nothing to do now' not in s, 'Bills: the one without a position comes first, the others by where they are', s[:500]); t.done('opening day')
+
+@test
 def saved_and_the_answer_lost(p):
     """a message that arrived although its answer was lost is not sent a second time: its box is empty, and the line says that it was saved"""
     t = L.Page(p, setup=lambda rec: (L.quiet(rec), L.key(L.fresh(rec, 0)))[1]); n = t.x; words = 'The chair wants it by noon'; sent = []

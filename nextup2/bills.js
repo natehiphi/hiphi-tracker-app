@@ -84,10 +84,10 @@ const helps = b => (S.billCampaigns?.[b.id] || []).some(id => helped().has(id));
 const GROUPS = [
   { key: 'risk', name: 'At risk', test: b => risk().has(b) },
   { key: 'letter', name: 'Testimony to finish', test: b => !!letter(b) },
-  { key: 'open', name: 'Choose our position', test: b => stands(b) === 'open' },
+  { key: 'open', name: 'Choose our position', test: b => stands(b) === 'open' || stands(b) === 'new' && b.position == null },      // also before it has a committee: on the opening day these stood under "Nothing to do now" (round 1)
   { key: 'ask', name: 'Ask for a hearing', test: b => stands(b) === 'needs' && !b.ask },
   { key: 'asked', name: 'Asked, waiting for the chair', test: b => stands(b) === 'needs' },
-  { key: 'set', name: 'Hearing set, nothing to do yet', test: b => stands(b) === 'set' },
+  { key: 'set', name: 'Hearing set, nothing to do yet', test: b => stands(b) === 'set' }, { key: 'new', name: 'Not with a committee yet', test: b => stands(b) === 'new' },
   { key: 'watch', name: 'We monitor these', test: b => alive(b) && b.position === 'm' }, { key: 'dead', name: 'Stopped, or law', test: dead }, { key: 'rest', name: 'Nothing to do now', test: () => true }];
 const byLead = () => [{ key: '', name: 'No lead', test: b => !b.leads.length }, ...[M.me(), ...M.people().filter(p => p !== M.me())].map(p => ({ key: p, name: p === M.me() ? 'You' : p, test: b => b.leads.includes(p) }))];
 // What the old page of deadlines said: which bills still have to get a hearing, by the day they stop without one.
