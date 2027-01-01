@@ -46,7 +46,7 @@ const dueBy = j => j.kind === 'no' ? `it stops ${M.date(j.cap)}` : j.kind === 'c
 const todo = j => { const d = M.due(j), t = M.kind(j).title; return j.kind === 'no' ? `Tell the team: ${low(t)}. It stops ${M.date(j.cap)}` : j.kind === 'check' ? `${t} It was heard ${M.when(j.start)}` : j.late ? `${t}, accepted until ${M.when(d.t)}` : `${t} by ${M.when(d.t)}`; };
 const wrote = j => /approve|second/.test(j.kind) && j.by ? `${you(j.by)} wrote it` : '';
 // A teammate's testimony: both times, the team's and the Capitol's, and who wrote it when it waits to be read.
-const times = j => { const d = M.due(j); return [...(/^(check|no)$/.test(j.kind) || M.asking(j) ? [big(dueBy(j))] : j.late ? [M.lateSays(j)] : d.whose === 'team' ? [big(dueBy(j)), `The Capitol’s deadline is ${M.when(d.then)}`] : [`The Capitol’s deadline is ${M.when(d.t)}`]), M.movedSays(j), wrote(j), M.oneSays(j)].filter(Boolean); };
+const times = j => { const d = M.due(j); return [...(/^(check|no)$/.test(j.kind) || M.asking(j) ? [big(dueBy(j))] : j.late || M.isLate(j) && d.whose !== 'team' ? [M.lateSays(j)] : d.whose === 'team' ? [big(dueBy(j)), `The Capitol’s deadline is ${M.when(d.then)}`] : [`The Capitol’s deadline is ${M.when(d.t)}`]), M.movedSays(j), wrote(j), M.oneSays(j)].filter(Boolean); };
 // A hearing in two lines, day then hour, in the words Next Up uses: "Hearing Wed 18 March", "3:00 PM, room 225".
 const heardDay = h => `Hearing ${M.dayOf(h.at) > 1 ? M.date(h.at) : M.day(h.at)}`, heardAt = h => `${M.time(h.at)}, ${esc(M.roomSay(h))}`;
 // A hearing to ask for is told by the last day it helps to ask. One we do not ask for (we oppose the bill, or have no position) is told by the day the bill stops without it.

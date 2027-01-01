@@ -13,7 +13,7 @@ import { finds, split, starts } from './everyday.js';
 
 const { esc } = K, nb = s => `<span class="nb">${s}</span>`;
 const alive = b => b.stage !== 'stopped' && b.stage !== 'law', dead = b => !alive(b), risk = LIST.per(() => new Map(C.atRisk().map(r => [r.b, r]))), work = LIST.per(() => { const m = new Map(); M.state().jobs.forEach(j => { if (!j.done && !j.soon && j.ids.length && !/^(no|assign)$/.test(j.kind)) (m.get(j.bill) || m.set(j.bill, []).get(j.bill)).push(j); }); m.forEach(l => l.sort((x, y) => M.due(x).t - M.due(y).t)); return m; });
-const LETTER = /^(write|fix|approve|second|file|late|check)$/, letter = b => (work().get(b.number) || []).find(j => LETTER.test(j.kind)), first = b => M.hearingsOf(b.number)[0];
+const LETTER = /^(write|fix|approve|second|file|late|check)$/, letter = b => (work().get(b.number) || []).find(j => LETTER.test(j.kind)), choose = b => b.position == null ? (work().get(b.number) || []).find(j => j.kind === 'position') : null, first = b => M.hearingsOf(b.number)[0];
 
 // ---------- what comes next, in a few words, and when: the one thing the list is sorted by ----------
 const DO = { write: 'Write testimony', fix: 'Fix testimony', approve: 'Approve testimony', second: 'Approve testimony', file: 'File testimony', late: 'File testimony', check: 'Did it go in?' };
@@ -26,6 +26,7 @@ function nextIs(b) {
   const j = letter(b), h = first(b), r = risk().get(b);
   if (r?.why === 'late') return { t: r.until, say: M.isPast(r.job) ? 'Past the deadline, until' : 'Testimony behind, due', at: on(r.until) };
   if (j) return j.kind === 'check' ? { t: j.start, say: DO.check } : { t: M.due(j).t, say: `${names(j)} by`, at: on(M.due(j).t) };
+  const c = h && choose(b); if (c) return { t: M.due(c).t, say: 'Choose our position by', at: on(M.due(c).t) };      // before the hearing, as on the first page: the row said only when it is heard
   if (h) return { t: h.at, say: 'Hearing', at: on(h.at, true) }; if (b.position === 'm') return { t: 8e7, say: 'We monitor it' };
   const a = M.askDay(b.number), stops = b.gate ? b.gate.t : 7e7;
   if (b.promised || b.refused || b.asked) return { t: stops, say: `${b.promised ? 'Promised' : M.askSays(b).replace(', no answer yet', '')}, stops`, at: b.gate && M.date(stops) };
@@ -84,7 +85,7 @@ const helps = b => (S.billCampaigns?.[b.id] || []).some(id => helped().has(id));
 const GROUPS = [
   { key: 'risk', name: 'At risk', test: b => risk().has(b) },
   { key: 'letter', name: 'Testimony to finish', test: b => !!letter(b) },
-  { key: 'open', name: 'Choose our position', test: b => stands(b) === 'open' || stands(b) === 'new' && b.position == null },      // also before it has a committee: on the opening day these stood under "Nothing to do now" (round 1)
+  { key: 'open', name: 'Choose our position', test: b => stands(b) === 'open' || /^(new|set)$/.test(stands(b)) && b.position == null },      // also before it has a committee: on the opening day these stood under "Nothing to do now" (round 1)
   { key: 'ask', name: 'Ask for a hearing', test: b => stands(b) === 'needs' && !b.ask },
   { key: 'asked', name: 'Asked, waiting for the chair', test: b => stands(b) === 'needs' },
   { key: 'set', name: 'Hearing set, nothing to do yet', test: b => stands(b) === 'set' }, { key: 'new', name: 'Not with a committee yet', test: b => stands(b) === 'new' },
