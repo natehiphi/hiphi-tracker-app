@@ -30,7 +30,7 @@ def later_can_be_read(p):
             t = Practice(p, who, size); l = t.pg.locator('#v-next-up .nx-side [data-j]:visible'); ok(1 <= l.count() <= (2 if size != PHONE else 1), f'{who} {size[0]}: at most two others beside the open one', l.count())
             ok(all(l.nth(i).evaluate("e => e.scrollHeight <= e.clientHeight + 1 && e.scrollWidth <= e.clientWidth + 1") for i in range(l.count())), f'{who} {size[0]}: with all their words')
             if who == 'KR':
-                n = t.js('return M.nextUp().length'); m = re.search(r'All (\d+) with you', t.text('#v-next-up .nx-all')); allwith(t); t.shot(f'later-{size[0]}'); r, bad = t.pg.evaluate(ROWS); ok(n == 10 and m and int(m.group(1)) == n and r >= n and not bad, f'{who} {size[0]}: the line counts all ten, and each can be read on its page', [n, r, bad])
+                n = t.js('return M.nextUp().length'); m = re.search(r'^(\d+) with you', t.text('#v-next-up .nx-all')); allwith(t); t.shot(f'later-{size[0]}'); r, bad = t.pg.evaluate(ROWS); ok(n == 10 and m and int(m.group(1)) == n and r >= n and not bad, f'{who} {size[0]}: the line counts all ten, and each can be read on its page', [n, r, bad])
                 ok(t.js("return document.documentElement.scrollWidth <= innerWidth"), f'{who} {size[0]}: nothing hangs out at the side')
             t.done(f'later {who} {size[0]}')
 
@@ -65,7 +65,7 @@ def hour_left(p):
             t.press(top); ok('SB 3025' in t.text('#v-next-up .open .head'), 'a press opens it', t.text('#v-next-up .open')[:100]); ok(not t.pg.locator(top).count(), 'and then it is not said twice')
         t.done(f'KR {w}')
         t = Practice(p, 'JN', size); s = ' '.join(t.text('#v-next-up .open').split()); ok('Approve by 11:00 AM today' in s and 'deadline is 3:00 PM today' in s, f'{w}: our own time and the Capitol’s, each named', s[:300]); t.done(f'JN {w}')
-        t = Practice(p, 'PH', size); s = t.text('#v-next-up'); ok('closes in 30 minutes' in s and '30 minutes left' not in s, f'{w}: and never twice', s[:300]); t.done(f'PH {w}')
+        t = Practice(p, 'PH', size); s = t.text('#v-next-up'); ok('due in 30 minutes' in s and '30 minutes left' not in s, f'{w}: and never twice', s[:300]); t.done(f'PH {w}')
 
 @test
 def short_phone(p):
