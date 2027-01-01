@@ -24,7 +24,7 @@ export const PLACES = [
   [/^(supporters?|contacts?|signups?)$/, /^(list|public)$/, 'Supporters are in the full app, for admins.', () => 'supporters', 'Supporters'],
   [/^(coalitions?|partners?|campaigns?)$/, /^(list)$/, 'Coalitions are in the full app.', () => 'coalitions', 'Coalitions'],
   [/^(issues?|subjects?|topics?)$/, /^(list)$/, 'Bills by issue are in the full app.', () => 'bills/issues', 'Issues'],
-  [/^(legislators?|lawmakers?|senators?|representatives?|reps?)$/, /^(list|phone|numbers?)$/, 'Every legislator is in the full app. Here, type a name.', () => 'legislators', 'Legislators'],
+  [/^(legislators?|lawmakers?|senators?|representatives?|reps?|phone|office)$/, /^(list|phone|numbers?)$/, 'Every legislator is in the full app. Here, type a name.', () => 'legislators', 'Legislators'],
   [/^(committees?|chairs?)$/, /^(list|phone|numbers?)$/, 'Every committee is in the full app. Here, type its name.', () => 'committees', 'Committees'],
   [/^(calendar|outlook|schedule)$/, new RegExp(`^(hearings?|${DAY})$`), 'The calendar is in the full app.', () => 'week?who=all', 'The week'],
   [/^(help|manual|guide|instructions|shortcuts?|keys|tutorial)$/, /^(need|keyboard)$/, 'Each line is a bill, and time runs to the right.', () => 'me/help', 'Help'],
