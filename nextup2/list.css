@@ -99,7 +99,7 @@
 .li-in>*+*{margin-top:var(--s3)}
 .li .li-in h2{font-size:28px;line-height:1.08;margin:0;letter-spacing:-.015em}
 .li-in dl{display:grid;grid-template-columns:auto minmax(0,1fr)}
-.li-in dt{color:var(--quiet)}.li-in dt,.li-in dd{margin:0;padding:9px 0;border-top:1px solid var(--line)}.li-in dd{font-weight:650;text-align:right;padding-left:var(--s4)}
+.li-in dt{color:var(--quiet)}.li-in dt,.li-in dd{margin:0;padding:9px 0;border-top:1px solid var(--line)}.li-in dd{font-weight:650;text-align:right;padding-left:var(--s4)}.li-in dt:has(+dd .btn){padding-top:19px}
 .li-set+.li-set{margin-top:var(--s5)}
 .li-set h3{font-size:16px;font-weight:650;color:var(--quiet);margin-bottom:var(--s1)}
 

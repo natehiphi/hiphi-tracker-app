@@ -145,6 +145,12 @@ def the_list_and_its_way_back(p):
     t = Copy(p, 'NT', PHONE); r = t.js("() => { const y = document.querySelector('#v-next-up .nx-yellow').getBoundingClientRect(), g = document.querySelector('#v-next-up .open').getBoundingClientRect(), c = document.querySelector('#v-next-up .nx-card').getBoundingClientRect(); return [y.top - g.bottom, c.top - y.bottom, innerHeight - y.bottom]; }"); ok(0 <= r[0] < 40 and r[1] >= 0 and r[2] > 80, 'a phone, nothing due: first the teammate with minutes left, then the next date', r); t.done('phone')
 
 @test
+def on_the_bill_too(p):
+    """a to-do stands on its bill with whose it is and by when, and whoever has it can finish it there; beside the list of bills the lead and the position are buttons, and Undo takes a change back"""
+    t = Copy(p, 'JM'); t.go('#bill/HB1523/todo', '.u-facts'); s = t.text('#v-bill .u-facts'); ok('You, by Sat 14 March Ask the chair’s office' in s and 'Jaylen, by Fri 20 March' in s and t.js("() => document.querySelectorAll('#v-bill .u-facts [data-do=wy-todo]').length") == 1, 'on the bill: whose, by when, and Done on mine', s); press(t, '#v-bill .u-facts [data-do=wy-todo]'); t.till("() => !document.querySelector('#v-bill .u-facts [data-do=wy-todo]')"); ok('is done' in t.text('#undo') and 'Jaylen' in t.text('#v-bill .u-facts'), 'mine is done there, the other one stays', t.text('#undo')); t.done('to-do on the bill')
+    t = Copy(p); t.go('#bills?who=all', '.li-r'); press(t, f'{V} .li-r', 'Seizure of untaxed tobacco'); t.pg.wait_for_selector(f'{V} .li-side dl .u-open'); ok(t.js("() => [...document.querySelectorAll('main>.view:not([hidden]) .li-side dl .u-open')].map(b => b.innerText.trim())") == ['Kevin leads', 'We support it'], 'beside the list: both can be pressed'); press(t, f'{V} .li-side dl .u-open', 'We support it'); press(t, '#u-menu button', 'Neutral'); t.till("() => /neutral/i.test(document.querySelector('main>.view:not([hidden]) .li-side dl').innerText)"); press(t, '#undo [data-do=undo]'); t.till("() => /We support it/.test(document.querySelector('main>.view:not([hidden]) .li-side dl').innerText)"); ok(True, 'the position is changed there, and Undo takes it back'); t.done('beside the list')
+
+@test
 def saved_and_the_answer_lost(p):
     """a message that arrived although its answer was lost is not sent a second time: its box is empty, and the line says that it was saved"""
     t = L.Page(p, setup=lambda rec: (L.quiet(rec), L.key(L.fresh(rec, 0)))[1]); n = t.x; words = 'The chair wants it by noon'; sent = []

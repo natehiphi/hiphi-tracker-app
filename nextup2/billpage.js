@@ -78,6 +78,7 @@ const theLines = (n, b) => [
   { key: 'points', name: 'Talking points', say: () => points.say(n), draw: () => points.draw(n) },
   { key: 'messages', name: 'Messages', say: () => TALK.say(n), mark: () => TALK.mark(n), draw: () => TALK.draw(n), after: el => { if (!el.closest('[hidden]') && !APP.leafOpen && TALK.news(n)) queueMicrotask(() => TALK.read(n)); } },
   ...(VOTE.has(n) ? [{ key: 'decides', name: 'Who decides next', say: () => VOTE.say(n), draw: () => VOTE.draw(n) }] : []),
+  ...(K.todosOn?.(n) || []),
   { key: 'facts', name: 'History and facts', say: () => FACTS.say(n), draw: () => FACTS.draw(n) },
 ];
 
@@ -104,7 +105,8 @@ export function beside(n) {
   const rows = [['Now', j ? w.tone === 'yours' ? `You: ${M.lowTitle(j)}` : `${M.holder(j)} ${K.isDoing(j)}` : '', 1], ['Testimony', TEST.say(n)], ['Way', b.unknown ? '' : pathWords(b)], ['Lead', b.leads.length ? M.leadsOf(b) : 'Nobody yet'], ['Position', M.POSITION[b.position]], [c.length > 1 ? 'Coalitions' : 'Coalition', c.join(', ')]];
   return `<h2>${esc(b.name)}</h2><p>${nb(`<b>${esc(n)}</b>`)}. ${sayOf(n, true)}</p><dl>${rows.filter(x => x[1]).map(([k, v, html]) => `<dt>${k}</dt><dd>${html ? v : esc(v)}</dd>`).join('')}</dl>`;
 }
-K.billBeside = beside;
+// Beside the list too, the lead and the position are the buttons they are on the bill's page (round 1: five presses to change one of them).
+K.billBeside = n => { const [pos, lead] = M.bill(n) ? MENU.facts(n) : []; return beside(n).replace(/<dt>Lead<\/dt><dd>.*?<\/dd><dt>Position<\/dt><dd>.*?<\/dd>/, () => `<dt>Lead</dt><dd>${lead}</dd><dt>Position</dt><dd>${pos}</dd>`); };
 
 const toLine = (n, k) => { if (APP.at.line !== k || APP.at.a !== n) APP.phone.matches || APP.at.a !== n ? APP.to(L.write({ v: 'bill', a: n, line: k })) : APP.set({ line: k }); };
 APP.saves('billpage-going');
