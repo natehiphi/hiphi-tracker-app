@@ -1019,7 +1019,7 @@ def live_finish(p):
 @test
 def live_own_fails(p):
     """an idea of their own that was not saved: the words come back, and never over words typed since"""
-    db = Tables(); t = Live(p, db); box = lambda: t.pg.input_value('#pl-own') if t.pg.locator('#pl-own').count() else None
+    db = Tables(); t = Live(p, db); box = lambda: t.pg.evaluate("() => document.querySelector('#pl-own')?.value ?? null")      # in one look: a save that lands between two closes the box
     def write(x, g=''): t.press('#v-plan [data-do=planown]', 200) if box() is None else None; t.pg.fill('#pl-own', x); t.pg.select_option('#pl-owng', g)
     write('First idea', 'leaders'); db.wrong = '500'; t.press('#v-plan [data-do=planadd]', 700); ok(box() == 'First idea' and t.pg.input_value('#pl-owng') == 'leaders' and not db.rows and 'did not go through' in t.bad(), 'live own idea: not saved, the box is open with its words and its goal', [box(), t.bad()]); ok('First idea' not in t.text('#v-plan .pl-list'), 'live own idea: and it is not on the list as well', t.text('#v-plan .pl-list')[-160:])
     t.press('#v-plan [data-do=planadd]', 700); ok(len(db.rows) == 1 and db.rows[0]['own_builds'] == 'leaders' and box() is None, 'live own idea: added again, it is saved once', db.rows); ok(t.text('#v-plan .pl-list').count('First idea') == 1, 'live own idea: and is on the list once', t.text('#v-plan .pl-list')[-160:])
