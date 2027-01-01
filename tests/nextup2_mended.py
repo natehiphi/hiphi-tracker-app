@@ -174,7 +174,7 @@ def needs_a_hearing(p):
 @test
 def the_card_opens_its_list(p):
     """a day with nothing due: “Ask for 3 hearings” opens the bills it speaks of"""
-    t = P.Page(p, '#next-up', me='NT'); r = t.js("() => { const out = []; document.querySelectorAll('.nx-card .cover').forEach(e => out.push([e.innerText, e.dataset.do, e.dataset.a])); return out; }"); l = [x for x in r if 'hearings' in x[0]]
+    t = P.Page(p, '#next-up', me='RK'); r = t.js("() => { const out = []; document.querySelectorAll('.nx-card .cover').forEach(e => out.push([e.innerText, e.dataset.do, e.dataset.a])); return out; }"); l = [x for x in r if 'hearings' in x[0]]
     if not l:      # today has work in the practice copy: the card itself is asked for
         src = t.js("async () => (await fetch('/nextup2/next.js')).text()"); ok("press: asks.length > 1 ? ['leaf', 'asks']" in src and "['go', 'picture'] : ['leaf', 'bill'" not in src, 'the card opens the asks, not Big Picture')
     else: ok(l[0][1:] == ['leaf', 'asks'], 'the card opens the asks, not Big Picture', l)

@@ -118,4 +118,7 @@ APP.saves('starthide'); APP.saves('keysoff');
 U.panel('start', () => { if (!S.me) return null; setTimeout(begin, 0); const l = steps(), n = l.filter(x => x.done).length;
   return { title: 'Getting started', sub: `${n} of ${l.length} done. Each is ticked by itself.`, html: `<div class="p-top"></div><div class="hp-steps">${l.map(x => `<button type="button" class="hp-step${x.done ? ' done' : ''}" ${does(...x.press)}><i>${x.done ? line('tick', 20, 4) : ''}</i><span><b>${esc(x.title)}</b><span class="sr">${x.done ? ', done' : ''}</span><br><span class="u-note">${esc(x.say)}</span></span>${line('next', 24)}</button>`).join('')}</div><p><button type="button" class="ms-link" ${does('starthide')}>Put this away</button></p>` }; });
 // On a day with nothing on the list it stands beside what the page says of the day (aside), so that a first look is never an empty page, and the day's own answer stays the answer.
-(APP.extra ||= []).push(() => { const say = !M.nextUp().length && K.starting(); return say ? [{ id: 'start', aside: true, title: 'Get started', say, label: 'Show me how', press: ['leaf', 'start'] }] : []; });
+// Only while nothing else waits: a follow-up or a change that waits for a yes is something to do as well.
+const waits = () => APP.extra.some(f => { try { return f !== start && (f() || []).some(x => !x.aside); } catch { return false; } });
+const start = () => { const say = !M.nextUp().length && !waits() && K.starting(); return say ? [{ id: 'start', aside: true, title: 'Get started', say, label: 'Show me how', press: ['leaf', 'start'] }] : []; };
+(APP.extra ||= []).push(start);

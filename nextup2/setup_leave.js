@@ -131,7 +131,7 @@ export const back = id => { const e = entries.get(id); return e && M.canUndo(e) 
 
 // ---------- the panel: what goes to whom, before anything does ----------
 const people = a => (S.advocates || []).filter(x => x.id !== a.id && live(x.id)).sort((x, y) => x.full_name.localeCompare(y.full_name));
-const pick = (a, key, now, words, first) => `<select class="s2-pick" data-leave="${esc(a.id)}" data-key="${esc(key)}" aria-label="${esc(words)}">${first ? `<option value="">${esc(first)}</option>` : ''}${people(a).map(x => `<option value="${esc(x.id)}"${x.id === now ? ' selected' : ''}>${esc(x.full_name)}${x.id === S.me?.id ? ' (you)' : ''}</option>`).join('')}</select>`;
+const pick = (a, key, now, words, first) => `<select class="s2-pick" data-leave="${esc(a.id)}" data-key="${esc(key)}" aria-label="${esc(words)}">${first ? `<option value="">${esc(first)}</option>` : ''}${people(a).map(x => `<option value="${esc(x.id)}"${x.id === now ? ' selected' : ''}>${esc(M.nameOfId(x.id))}${x.id === S.me?.id ? ' (you)' : ''}</option>`).join('')}</select>`;
 document.addEventListener('change', ev => { const { leave: id, key } = ev.target.dataset || {}; if (!id) return; const v = ev.target.value; if (key === 'all') picked[id] = v ? { all: v } : {}; else (picked[id] ||= {})[key] = v; APP.redraw();
   requestAnimationFrame(() => [...document.querySelectorAll('#leaf select[data-leave]')].find(x => x.dataset.key === key && x.getClientRects().length)?.focus({ preventScroll: true })); });      // the next choice goes on from this one, with the keys too
 const why = (x, p) => { const n = x.kind === 'bills' ? x.items.filter(b => (p.own(b) || x.to) !== x.to).length : 0; return n ? `${n} of them to somebody else` : x.to === x.sug ? cap(x.why) : 'Your choice'; };

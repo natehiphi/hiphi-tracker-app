@@ -32,8 +32,8 @@ def shot(t, name):
     if SHOTS: t.pg.screenshot(path=f'{SHOTS}/{name}.png')
 
 # who, day, the kind of job to open: the most words and presses on a laptop; on a phone the words and presses one can see. Two thirds of what Next Up had on 30 Dec 2026, and Kris's own ceilings (174 and 18, 62 and 12).
-# Three stand above two thirds in presses and say so: the phone's own bar and top have eight to ten of them.
-SCREENS = [('KR', None, None, 174, 18, 62, 12), ('KR', '2026-02-09', None, 191, 20, 61, 13), ('KV', None, None, 157, 16, 56, 11), ('NT', None, None, 150, 18, 41, 12), ('KR', None, 'approve', 178, 19, 65, 13)]
+# Three stand above two thirds in presses and say so: the phone's own bar and top have eight to ten of them. Nate's day has a job since round 1, what waits for his yes, where it said "Nothing due today" (41 and 12 on a phone); "Get started" made room for it.
+SCREENS = [('KR', None, None, 174, 18, 62, 12), ('KR', '2026-02-09', None, 191, 20, 61, 13), ('KV', None, None, 157, 16, 56, 11), ('NT', None, None, 150, 18, 46, 13), ('KR', None, 'approve', 178, 19, 65, 13)]
 @test
 def ceilings(p):
     for who, week, kind, w1, b1, w2, b2 in SCREENS:

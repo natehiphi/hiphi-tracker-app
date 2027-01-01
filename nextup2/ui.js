@@ -9,7 +9,8 @@ const down = '<svg class="u-down" width="16" height="16" viewBox="0 0 16 16" ari
 
 // ---------- the words on top ----------
 /** tops(): the pages that belong together, the open one marked. Nothing when there is only one. A page that puts them in its own html gets no second row from the frame. */
-export const tops = () => { const l = APP.tops(), w = APP.phone.matches && APP.at.v !== 'find' && APP.backName(); if (l.length > 1 && w) return `<div class="u-tops"><button type="button" ${does('pageback')}>${line('back', 24, 3)}<span class="u-way">${esc(w)}</span></button></div>`; return l.length < 2 ? '' : `<nav class="u-tops" aria-label="${esc(APP.placeName())}">${l.map(x => `<a href="${esc(x.href)}" ${does('go', x.key)}${x.on ? ' aria-current="page"' : ''}>${esc(x.say)}${x.n ? ` <span>${x.n}</span>` : ''}</a>`).join('')}</nav>`; };
+// Five words, as an admin has over People, do not fit a phone: opened from a link, with nothing to go back to, the page leads to Find, which lists all five (CONTRACT.md).
+export const tops = () => { const l = APP.tops(), w = APP.phone.matches && APP.at.v !== 'find' && APP.backName(); if (l.length > 4 && !w && APP.phone.matches) return `<div class="u-tops"><button type="button" ${does('to', '#find')}>${line('back', 24, 3)}<span class="u-way">Find</span></button></div>`; if (l.length > 1 && w) return `<div class="u-tops"><button type="button" ${does('pageback')}>${line('back', 24, 3)}<span class="u-way">${esc(w)}</span></button></div>`; return l.length < 2 ? '' : `<nav class="u-tops" aria-label="${esc(APP.placeName())}">${l.map(x => `<a href="${esc(x.href)}" ${does('go', x.key)}${x.on ? ' aria-current="page"' : ''}>${esc(x.say)}${x.n ? ` <span>${x.n}</span>` : ''}</a>`).join('')}</nav>`; };
 
 APP.topsHtml = tops;
 
