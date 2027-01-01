@@ -21,11 +21,14 @@ export function setupKept() {
 const setupNow = () => ({ ...Object.fromEntries(LISTS.filter(k => JSON.stringify(S[k]) !== began[k]).map(k => [k, S[k]])), people: (S.advocates || []).filter(a => !madeUp(a)).map(account).filter(a => began.people.get(a.id) !== JSON.stringify(a)) });
 export const saveStore = () => { if (!DEMO) return; if (began) store.setup = setupNow(); Object.keys(store.added).forEach(id => { const b = (S.bills || []).find(x => x.id === id); if (b) store.added[id] = b; }); write(sessionStorage, K, store); savePractice(); };
 const box = () => DEMO ? sessionStorage : localStorage, key = () => `nu2:${S.me?.id || 'nobody'}`;
-let who = null, own = null;
-export const mine = () => { if (who !== key()) { who = key(); own = Object.assign({ put: [], day: '', mailed: {}, typed: {} }, read(box(), who)); } return own; };
+let who = null, own = null, last = null; const copy = x => JSON.parse(JSON.stringify(x)), kept = () => Object.assign({ put: [], day: '', mailed: {}, typed: {} }, read(box(), key()));
+export const mine = () => { if (who !== key()) { who = key(); own = kept(); last = copy(own); } return own; };
 /** signing out on purpose: no words of this person's stay on the computer, only the ids of what they took over for a teammate. (A sign-in that ran out keeps it: the same person comes back to it.) */
-export const unsent = () => Object.values(mine().typed || {}).some(v => String(v || '').trim()) || waiting.all().length > 0, forgetMine = () => { const cover = mine().cover; waiting.all().forEach(o => waiting.drop(o.row.id)); try { box().removeItem(key()); } catch { /* nothing was kept */ } if (cover && Object.keys(cover).length) write(box(), key(), { cover }); who = own = null; };
-export const saveMine = () => write(box(), key(), mine());
+export const unsent = () => Object.values(mine().typed || {}).some(v => String(v || '').trim()) || waiting.all().length > 0, forgetMine = () => { const cover = mine().cover; waiting.all().forEach(o => waiting.drop(o.row.id)); try { box().removeItem(key()); } catch { /* nothing was kept */ } if (cover && Object.keys(cover).length) write(box(), key(), { cover }); who = own = last = null; };
+// Two tabs of one person keep one copy. Each writes only what it changed since it last wrote, name by name, and takes the rest as the other left it: the words typed in one were lost to a press in the other (round 1).
+const plain = x => !!x && typeof x === 'object' && !Array.isArray(x), alike = (a, b) => JSON.stringify(a) === JSON.stringify(b), lay = (to, from) => { Object.keys(to).forEach(k => { if (!(k in from)) delete to[k]; }); Object.entries(from).forEach(([k, v]) => { plain(v) && plain(to[k]) ? lay(to[k], v) : to[k] = v; }); };
+const only = (now, was, there) => { const out = { ...there }; new Set([...Object.keys(now), ...Object.keys(was)]).forEach(k => { if (alike(now[k], was[k])) return; if (!(k in now) || now[k] === undefined) return void delete out[k]; out[k] = plain(now[k]) && (plain(was[k]) || was[k] === undefined) ? only(now[k], was[k] || {}, plain(out[k]) ? out[k] : {}) : now[k]; }); return out; };
+export const saveMine = () => { const o = mine(), all = only(o, last, kept()); try { box().setItem(key(), JSON.stringify(all)); } catch { return; /* a full or blocked store: kept for this visit only */ } lay(o, copy(all)); last = copy(all); };
 /** My Plan's dates that are not saved yet, each under a name of its own, and read anew each time: two tabs share them, and neither writes over the other's. held: for a store that is full or blocked, this visit only */
 const held = new Map(), nameOf = id => `${key()}:date:${id}`;
 export const waiting = {

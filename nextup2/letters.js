@@ -13,8 +13,8 @@ import { LIST } from './list.js';
 
 const { esc, does, line } = K, nb = s => `<span class="nb">${s}</span>`, me = () => M.me(), split = v => String(v || '').split(',').filter(Boolean), year = () => M.state().year;
 const STATE = { write: 'write', position: 'write', assign: 'write', fix: 'fix', approve: 'approve', second: 'second', file: 'file', late: 'file', check: 'check' };
-const STATES = [['write', 'To write'], ['fix', 'Sent back'], ['approve', 'Waiting for approval'], ['second', 'Second approval'], ['file', 'Ready to file'], ['check', 'Did it go in?'], ['filed', 'Filed'], ['missed', 'Did not go in']];
-const DO = { write: 'Write it', position: 'Choose position', assign: 'Choose a lead', fix: 'Fix it', approve: 'Approve it', second: 'Second approval', file: 'File it', late: 'File it' };
+const STATES = [['write', 'To write'], ['fix', 'Sent back'], ['approve', 'Waiting for approval'], ['second', 'Second approval'], ['file', 'Ready to file'], ['check', 'Did it go in?'], ['filed', 'Filed'], ['missed', 'None sent']];
+const DO = { write: 'Write it', position: 'Choose position', assign: 'Choose a lead', fix: 'Fix it', approve: 'Approve it', second: 'Approve it', file: 'File it', late: 'File it' };
 const open = r => !!r.job, late = r => open(r) && r.st !== 'check' && (r.job.kind === 'late' || !!r.job.late), on = t => M.dayOf(t) === 0 ? M.time(t) : M.date(t);
 
 // ---------- the rows: one for each piece of testimony ----------
@@ -34,7 +34,7 @@ function all() {
 const you = p => p === me() ? 'You' : p, names = r => open(r) ? r.job.kind === 'assign' ? 'Nobody yet' : r.holder : r.who.length ? M.list(r.who.map(you).sort((a, b) => (b === 'You') - (a === 'You'))) : r.st === 'missed' ? 'No lead' : '';
 const codes = r => split(String(r.code || '').replace(/\//g, ',')), place = r => M.stopName(codes(r)) || '';      // a row names the first of several committees and counts the rest; beside the list and in a sheet they all stand
 /** where it stands, with its day: the words of the job, or what became of it */
-const stands = r => r.unsaid ? ['Nobody said if it went in'] : r.st === 'missed' ? ['Heard without it', M.date(r.t)] : r.st === 'filed' ? ['Filed', r.past[4] ? 'today' : r.year === String(year()) ? M.date(r.t) : `${M.date(r.t)} ${r.year}`] : r.st === 'check' ? ['Did it go in? Heard', on(r.t)] : late(r) ? [`${DO[r.job.kind]}, late until`, on(r.t)] : [`${DO[r.job.kind]} by`, on(r.t)];
+const stands = r => r.unsaid ? ['Nobody said if it went in'] : r.st === 'missed' ? ['Heard', `${M.date(r.t)}, none from us`] : r.st === 'filed' ? ['Filed', r.past[4] ? 'today' : r.year === String(year()) ? M.date(r.t) : `${M.date(r.t)} ${r.year}`] : r.st === 'check' ? ['Did it go in? Heard', on(r.t)] : late(r) ? [`${DO[r.job.kind]}, past the deadline, until`, on(r.t)] : [`${DO[r.job.kind]} by`, on(r.t)];
 const standsHtml = r => { const [say, at] = stands(r); return `${esc(say)}${at ? ` <b>${nb(esc(at))}</b>` : ''}`; };
 
 // ---------- the filters ----------
@@ -49,24 +49,27 @@ const filters = [
   { key: 'issue', name: 'Issue', many: true, words: v => M.issueOf(v) || v, options: () => (S.issues || []).filter(i => !i.archived_at).map(i => [slugOf(i), i.name]).sort((a, b) => a[1].localeCompare(b[1])), test: (r, v) => r.b.issues.some(i => slugOf(i) === v) },
   { key: 'year', name: 'Year', many: true, options: () => [...new Set(rowsNow().map(r => r.year))].sort().reverse().map(y => [y, y]), test: (r, v) => r.year === v },
   // Left out until asked for: by name, by its year, or by words, which look through every year.
-  { key: 'also', name: 'Also show', add: true, many: true, options: () => [['missed', 'What did not go in'], ['last', 'Earlier sessions']], test: (r, v, q) => v === 'missed' ? r.st === 'missed' && !/missed/.test(q.state || '') : r.year !== String(year()) && !q.year && !q.words },
+  { key: 'also', name: 'Also show', add: true, many: true, options: () => [['missed', 'Hearings with none from us'], ['last', 'Earlier sessions']], test: (r, v, q) => v === 'missed' ? r.st === 'missed' && !/missed/.test(q.state || '') : r.year !== String(year()) && !q.year && !q.words },
 ];
 
 // ---------- the groups, the title, and nothing there ----------
-const GROUPS = [{ key: 'check', name: 'Did it go in?', test: r => r.st === 'check' }, { key: 'late', name: 'Late, still accepted', test: late }, ...STATES.filter(([k]) => !/check|filed/.test(k)).map(([key, name]) => ({ key, name, test: r => r.st === key }))];
+const GROUPS = [{ key: 'check', name: 'Did it go in?', test: r => r.st === 'check' }, { key: 'late', name: 'Past the deadline, still accepted', test: late }, ...STATES.filter(([k]) => !/check|filed/.test(k)).map(([key, name]) => ({ key, name, test: r => r.st === key }))];
 const groups = q => { const l = GROUPS.filter(g => g.key !== 'missed'), y = String(year()); return [...l, { key: 'filed', name: 'Filed', test: r => r.st === 'filed' && r.year === y }, GROUPS.find(g => g.key === 'missed'), ...[...new Set(rowsNow().map(r => r.year))].filter(x => x !== y).sort().reverse().map(x => ({ key: x, name: `Filed in ${x}`, test: r => r.year === x }))]; };
-const TITLE = { 'write,fix': 'to write', 'approve,second': 'waiting for approval', approve: 'waiting for approval', second: 'waiting for a second approval', 'file,check': 'to file', missed: 'that did not go in', filed: 'filed' }, narrowed = q => Object.keys(q).some(k => !/^(who|sort|group|cols|open|also)$/.test(k));
+const TITLE = { 'write,fix': 'to write or fix', 'approve,second': 'waiting for approval', approve: 'waiting for approval', second: 'waiting for a second approval', 'file,check': 'to file', filed: 'filed' }, narrowed = q => Object.keys(q).some(k => !/^(who|sort|group|cols|open|also)$/.test(k));
 const title = (q, n) => {
   const w = q.who === 'me' ? 'Your testimony' : 'Everyone’s testimony', only = narrowed(q); if (!only) { const l = LIST.rows('bills/testimony', q).filter(open), m = l.length, by = l.filter(r => r.job && M.has(r.job)).length; return m ? `${w}: ${m} to finish${q.who === 'me' && by < m ? `, ${by || 'none'} of them by you` : ''}` : w; }
+  if (q.state === 'missed' && Object.keys(q).filter(k => !/^(who|sort|group|cols|open|also|state)$/.test(k)).length === 0) return heard(q, n);
   return q.state && TITLE[q.state] && Object.keys(q).filter(k => !/^(who|sort|group|cols|open|also|state|person)$/.test(k)).length === 0 ? `${w} ${TITLE[q.state]}${n ? `: ${n}` : ''}` : `${w}${n ? `: ${n} found` : ''}`;
 };
+// What did not go in is counted by hearings, not by testimony: there is none (round 1: "testimony that did not go in: 32" was read as 32 pieces lost on the way).
+const heard = (q, n) => `${n || 'No'} ${n === 1 ? 'hearing' : 'hearings'} on ${q.who === 'me' ? 'your' : 'our'} bills had no testimony from us`;
 const none = q => {
   const team = q.who === 'me' ? LIST.rows('bills/testimony', { ...q, who: 'all' }).length : 0, see = team === 1 ? 'See the one of everyone’s' : `See the ${team} of everyone’s`;
   if (narrowed(q)) return team ? [`No testimony of yours ${q.words ? `has “${q.words}” in it` : 'is like that'}.`, see, ['li-who', 'all']] : [q.words ? `No testimony has “${q.words}” in it.` : 'No testimony is like that.', 'Take the filters off', ['li-clear']];
   if (team) return ['No testimony waits for you.', see, ['li-who', 'all']];
   return M.bills().some(b => b.past.length) ? [`No testimony has been written in ${year()} yet.`, 'Show earlier sessions', ['to', '#bills/testimony?who=all&also=last']] : ['No testimony has been filed yet.', 'See the bills with a hearing', ['to', '#bills?who=all&hearing=have']];
 };
-const REST = [['missed', n => `Show ${n} that did not go in`], ['last', n => `Show ${n} of earlier sessions`]];
+const REST = [['missed', n => `Show ${n} ${n === 1 ? 'hearing' : 'hearings'} with none from us`], ['last', n => `Show ${n} of earlier sessions`]];
 const foot = q => { const has = split(q.also), n = LIST.rows('bills/testimony', q).length; if (!n) return '';
   return REST.filter(([k]) => !has.includes(k)).map(([k, say]) => [k, say, LIST.rows('bills/testimony', { ...q, also: [...has, k].join(',') }).length - n]).filter(x => x[2] > 0).map(([k, say, more]) => `<button type="button" class="li-rest" ${does('fi-set', 'also', k)}>${say(more)}<i class="fi-chev"></i></button>`).join(''); };
 
@@ -89,7 +92,7 @@ LIST.define('bills/testimony', {
     { key: 'side', name: 'Position', width: 168, extra: true, cell: r => esc(M.POSITION[r.b.position]), sort: r => M.POSITION[r.b.position] },
     { key: 'issue', name: 'Issue', width: 230, extra: true, cell: r => esc(r.b.issues.map(i => i.name).join(', ')), sort: r => r.b.issues[0]?.name || null },
   ],
-  groups: q => q.words ? [] : groups(q), chips: [{ say: 'To write', q: { state: 'write,fix' } }, { say: 'To approve', q: { state: 'approve,second' } }, { say: 'To file', q: { state: 'file,check' } }, { say: 'Did not go in', q: { state: 'missed' }, wide: true }], filters,
+  groups: q => q.words ? [] : groups(q), chips: [{ say: 'To write or fix', q: { state: 'write,fix' } }, { say: 'To approve', q: { state: 'approve,second' } }, { say: 'To file', q: { state: 'file,check' } }, { say: 'None sent', q: { state: 'missed' }, wide: true }], filters,
   open: go, openSay: r => own(r) ? 'Open it in Next Up' : r.past ? 'Read it' : 'Open the bill’s testimony', straight: r => !!r.past, beside, none, foot,
   sheet: [['Bill', r => r.b.num], ['Name', r => r.b.name], ['Year', r => r.year], ['Where it stands', r => STATES.find(x => x[0] === r.st)[1]], ['Day', r => stands(r)[1] || ''], ['Who', r => open(r) ? names(r) : r.who.join(', ')], ['For', place], ['Position', r => M.POSITION[r.b.position]], ['Issues', r => r.b.issues.map(i => i.name).join(', ')]],
 });

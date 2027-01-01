@@ -315,10 +315,10 @@
 .wy-row{flex:1;min-width:0;display:grid;grid-template-columns:104px minmax(0,1fr);gap:0 var(--s4);padding:12px 0;line-height:1.35;border-radius:var(--s1)}.wy-t{font-weight:700;white-space:nowrap}.wy-t i{display:block;font-style:normal}.wy-before{font-size:var(--t2);font-weight:700;margin-top:var(--s4);padding-bottom:var(--s2);border-bottom:1px solid var(--line)}.wy-b>b{font-size:19px;font-weight:700}.wy-b>span{display:block;color:var(--quiet);text-wrap:pretty}.wy-row:hover .wy-b>b{text-decoration:underline;text-underline-offset:4px;text-decoration-thickness:2px}
 .wy-list li:has(+.wy-sub){border-bottom:0}.wy-sub .wy-row{padding:0 0 12px}.wy-list li:has(+.wy-sub) .wy-row{padding-bottom:6px}.wy-sub .wy-b>span{text-decoration-color:currentColor}.wy-sub .wy-row:hover .wy-b>span{text-decoration:underline;text-underline-offset:4px}
 .wy-hot{font-style:normal;font-weight:700;padding:2px 12px 3px 8px;margin-left:4px;background:var(--today);border-radius:0 14px 14px 0;white-space:nowrap}
-.wy-undo{flex:none;min-height:44px;padding:0 4px;font-weight:700;text-decoration:underline;text-underline-offset:5px;text-decoration-thickness:2px}.wy-note{color:var(--quiet);padding:var(--s2) 0}
+.wy-undo{flex:none;min-height:44px;padding:0 4px;font-weight:700;text-decoration:underline;text-underline-offset:5px;text-decoration-thickness:2px}.u-facts .wy-undo{margin:-12px 0 -12px 4px}.wy-note{color:var(--quiet);padding:var(--s2) 0}
 .wy-foot{margin-top:var(--s6)}.wy-fold{border-top:1px solid var(--line)}.wy-more{display:flex;align-items:center;justify-content:space-between;gap:var(--s3);width:100%;min-height:52px;font-size:var(--t2);font-weight:700}.wy-more:hover{text-decoration:underline;text-underline-offset:5px;text-decoration-thickness:2px}.wy-more[aria-expanded=true] svg{transform:rotate(180deg)}
 .wy-mate{display:flex;align-items:center;gap:var(--s4);font-size:var(--t3);line-height:1.35}.wy-mate .pic{flex:none;height:84px}.wy-mate .pic svg{height:100%;width:auto}.wy-mate b{font-size:var(--t4)}.wy-mate .pic svg circle{fill:var(--field)}.wy-do .p-help{margin-top:0}.wy-do{display:flex;flex-wrap:wrap;align-items:center;gap:var(--s3);margin:var(--s5) 0}.wy-do>.p-line{flex-basis:100%}.wy-do>*{margin:0}
-@media (max-width:999px){.wy-row{grid-template-columns:82px minmax(0,1fr);gap:0 12px;padding:14px 0}.wy-t{font-size:16px}.wy-b>b{font-size:17px}}
+@media (max-width:999px){.wy-row{grid-template-columns:82px minmax(0,1fr);gap:0 12px;padding:14px 0}.wy-t{font-size:16px}.wy-b>b{font-size:17px}.wy-hot{display:inline-block;margin-left:0}}
 /* filing */
 .fl-steps{list-style:none;padding:0;counter-reset:fl}.fl-steps>li{counter-increment:fl;position:relative;padding:0 0 var(--s5) 48px}.fl-steps>li::before{content:counter(fl);position:absolute;left:0;top:-3px;width:32px;height:32px;display:grid;place-items:center;background:var(--field);border-radius:0 16px 16px 0;font-weight:700}.fl-steps h2{font-size:20px;line-height:26px;margin-bottom:var(--s3)}.fl-steps p{line-height:1.4;margin-bottom:var(--s3)}
 .fl-steps .btn.main{width:100%;max-width:348px}.fl-two{display:flex;flex-wrap:wrap;align-items:center;gap:var(--s4)}.fl{border-top:1px solid var(--line)}.fl-row{display:grid;grid-template-columns:148px minmax(0,1fr) auto;gap:4px var(--s3);align-items:center;padding:8px 0;border-bottom:1px solid var(--line);min-height:56px}.fl-row dt{color:var(--quiet)}.fl-row dd{margin:0;overflow-wrap:anywhere;line-height:1.35}.fl-row dd span{display:block}
@@ -328,3 +328,26 @@
 #v-next-up.nx2 .nx-x .reach span{overflow-wrap:anywhere;min-width:0;white-space:normal}#v-next-up.nx2 .nx-x .sheet{align-self:start;height:auto;max-height:100%;overflow:auto}
 .fl-row .btn i{display:inline-flex;align-items:center;gap:4px;font-style:normal}.fl-row .btn.did{padding-inline:8px}
 #v-next-up.nx2 .nx-x .reach{padding-bottom:var(--s4)}
+
+/* unread words about this bill, above the testimony somebody is about to sign: the whole line is the press */
+.nx-talk{display:flex;align-items:center;justify-content:space-between;gap:var(--s3);width:100%;min-height:52px;text-align:left}.nx-talk:hover{text-decoration:underline;text-underline-offset:4px}.nx-talk:focus-visible{outline-offset:-4px}
+/* the white sheet on the green page keeps the dark ring: the light one was not to be seen on it */
+.nx-held .nx-hearing .btn:focus-visible,.nx-held .sheet :focus-visible{outline-color:var(--ink)}
+/* a follow-up, or any job without a paper beside it: the field is as high as its words and presses need, over its whole width, and no orange stands empty under them */
+@media (min-width:1000px){
+#v-next-up.nx2 .open.nx-x:not(:has(.sheet,.nx-choosing)){align-self:start;height:min(100%,440px)}
+#v-next-up.nx2 .open.nx-x:not(:has(.sheet,.nx-choosing))>.in{grid-template-columns:minmax(0,1fr)}
+#v-next-up.nx2 .open.nx-x:not(:has(.sheet,.nx-choosing)) .doing{max-width:none}
+#v-next-up.nx2 .open.nx-x:not(:has(.sheet,.nx-choosing)) .say{max-width:760px}
+#v-next-up.nx2 .open.nx-x:not(:has(.sheet,.nx-choosing)) .acts{display:flex;flex-wrap:wrap}
+#v-next-up.nx2 .open.nx-x:not(:has(.sheet,.nx-choosing)) .acts .btn{width:auto;min-width:240px}
+}
+/* which bill it is, in the dark colour: it is what somebody looks for in the list */
+.wy-n{font-style:normal;color:var(--ink)}
+/* a phone, nothing due: the green is as high as what it says, and a teammate's last minutes and the next dates follow at once, where an empty clock stood before */
+@media (max-width:999px){
+#v-next-up.nx2 .nx-ended:has(.nx-side :is(.nx-card,.nx-yellow)) .open.nx-quiet[data-k=all]{height:auto;min-height:0}
+#v-next-up.nx2 .nx-ended:has(.nx-side :is(.nx-card,.nx-yellow)) .open.nx-quiet[data-k=all]>.in{height:auto;padding-bottom:28px}
+#v-next-up.nx2 .nx-ended:has(.nx-side :is(.nx-card,.nx-yellow)) .nx-quiet .dawn{display:none}
+#v-next-up.nx2 .nx-ended .nx-side{display:flex;flex-direction:column}#v-next-up.nx2 .nx-ended .nx-side .nx-yellow{order:-1;align-self:flex-start;margin:14px 0 0 -16px}
+}

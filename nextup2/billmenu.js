@@ -107,7 +107,7 @@ place('billmenu-copy', (b, n) => ({ title: 'Copy the link', html: `<label class=
 
 Object.assign(APP.verbs, {
   mute: n => { const b = M.bill(n), h = M.hearingsOf(n)[0]; if (muted(b)) return APP.change(() => mute(n), { stay: true });
-    if (h) return APP.trouble({ plain: true, message: `This bill has a hearing in ${M.stopName(h.by)} ${M.dayOf(h.at) > 1 ? `on ${M.date(h.at)}` : M.day(h.at)}. It can be muted once that hearing is over.` });
+    if (h) return APP.trouble({ plain: true, message: `${n} has a hearing in ${M.stopName(h.by)} ${M.dayOf(h.at) > 1 ? `on ${M.date(h.at)}` : M.day(h.at)}. It can be muted once that hearing is over.` });
     let r = null; try { r = riskOf(b.raw); } catch { /* it has no deadline */ } return r ? APP.leaf('billmenu-mute', n) : APP.change(() => mute(n), { stay: true }); },
   // A line that is missing says nothing: it stands there with its reason, as Mute does.
   'billmenu-stays': n => APP.trouble({ plain: true, message: { 'Testimony on its way': `Testimony on ${n} is on its way. Send none this time first, then it can go.`, 'Testimony went in': `Our testimony on ${n} went in. It stays on our list, so that the record is complete. You can mute it for yourself.`, 'On the public page': `${n} is on the public page, so it stays on our list. You can mute it for yourself.` }[M.keeps(n)] || `${n} can go now. Press it again.` }),

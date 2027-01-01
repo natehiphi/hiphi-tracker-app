@@ -150,9 +150,10 @@ async function choose(id, choice) {
   // Somebody else with this bill on their list may have answered while it was on screen: theirs stands, and their choice of lead is not written over.
   const [other] = await settled([r.id]); if (other) { forget(r.id); const say = tell(other, n); count(); if (say) APP.say(say); APP.redraw(); return null; }
   const send = choice === 'skip' ? null : { ...chosen(r).send, ...(choice === 'watch' ? { position: 'monitor' } : null) };
+  const under = send && issueList().find(i => i.id === send.issueId)?.name;      // the issue may be our guess: it is said, so that a wrong one is seen while Undo is there
   if (!send) await DB.triageSkip(r); else await DB.triageTrackTeam(r, send);
   done.push({ id: r.id, choice }); front = after ? after.id : null; FETCH.forgetAll('new:lately'); forget(r.id); if (DEMO) { store.sorted[r.id] = choice; store.sortedBy[r.id] = S.me.id; if (choice !== 'skip') store.added[r.id] = 1; } saveStore(); count();
-  return { fresh: r.id, bill: n, sorted: true, on: `t:${r.id}`, say: `${n}, ${SAY[choice]}${send ? `. ${send.leadId === S.me.id ? 'You lead' : `${who(send.leadId)} leads`} it` : ''}`, back: async () => {
+  return { fresh: r.id, bill: n, sorted: true, on: `t:${r.id}`, say: `${n}, ${SAY[choice]}${send && under ? `, under ${under}` : ''}${send ? `. ${send.leadId === S.me.id ? 'You lead' : `${who(send.leadId)} leads`} it` : ''}`, back: async () => {
     if (choice === 'skip') await DB.triageUndo(r); else { const u = await DB.triageTrackTeamUndo(r); if (u && u.undone === false) throw Object.assign(new Error(`${n} has changed since. It stays on the list.`), { plain: true }); }
     done.splice(done.findIndex(d => d.id === r.id), 1); delete store.sorted[r.id]; delete store.sortedBy[r.id]; delete store.added[r.id]; if (APP.leafOpen) front = r.id; FETCH.forgetAll('new:lately'); saveStore(); count(); } };
 }
@@ -213,6 +214,9 @@ Object.assign(K, { newAsk, chosen, forgetNew: forget, issueList, taken });
 // Yours are the ones this person is asked about. Everyone's are read only when somebody asks for them: every coalition's queue is up to 400 bills, three at a time (221). An answer is saved the same
 // way from either; if somebody answered meanwhile, theirs stands.
 const NEW = 'bills/new', wide = async () => { const l = (S.campaigns || []).filter(matched), got = []; for (let i = 0; i < l.length; i += 3) got.push(...await Promise.all(l.slice(i, i + 3).map(c => DB.triageQueue(c.id, true)))); FETCHED.full = got.some(x => x.length >= 400); const seen = new Set(); return FETCHED.every = got.flat().filter(r => r && !seen.has(r.id) && seen.add(r.id)); };
+// Not read, and nothing on its way: said as it is, in both views, with a way to try again (round 1: "on their way" stood there for good).
+const unread = q => !reading && !M.state().over && (q.who === 'me' ? failed : !FETCHED.every && FETCH.ask('new:every', wide) === undefined);
+APP.verbs.newagain = () => { FETCH.forgetAll('new:'); load(); APP.draw(); };
 const readFor = q => { if (M.state().over) return; if (q.who === 'all') FETCH.ask('new:every', wide); if (/rest/.test(q.also || '')) FETCH.ask('new:rest', async () => { const l = await DB.triageQueue(null, false); return FETCHED.rest = l.filter(r => !(r.matches || []).length); }); };
 const lately = () => (FETCH.ask('new:lately', () => D.sortedLately(20)) || []).map(x => ({ ...x, raw: x.raw || pool().find(same(x.id)) || (S.bills || []).find(same(x.id)) || (S.snapshot?.index || []).find(same(x.id)) })).filter(x => x.raw);
 const items = () => { const mineToo = new Set(left().map(r => String(r.id)));
@@ -224,7 +228,7 @@ const whyCell = i => i.x ? `${DONE[i.x.choice]}, by ${esc(by(i.x))}${esc(whenDon
 const code = r => { const m = /^(\D+)(\d+)/.exec(r.bill_number); return m ? [m[1].trim(), +m[2]] : r.bill_number; }, campsWith = () => (S.campaigns || []).filter(c => matched(c) && !c.archived_at);
 LIST.define(NEW, {
   noun: ['new bill', 'new bills'], rows: items, key: i => i.key, called: i => `${name(i.r)}, ${keyOf(i.r)}`, whose: { me: i => i.mine }, start: 'me', counts: i => i.fresh, silent: w => w === 'all' && !FETCHED.every, order: 'why',
-  title: q => { const n = LIST.rows(NEW, q).filter(i => i.fresh).length, all = q.who !== 'me'; return n ? `${all ? 'Everyone’s ' : ''}${n} new ${n === 1 ? 'bill' : 'bills'} to sort` : reading || all && !FETCHED.every && !M.state().over ? 'Looking for new bills' : 'No new bills to sort'; },
+  title: q => { const n = LIST.rows(NEW, q).filter(i => i.fresh).length, all = q.who !== 'me'; return unread(q) && !n ? 'The new bills did not load' : unread(q) ? `Your ${n} new ${n === 1 ? 'bill' : 'bills'} to sort. The team’s did not load` : n ? `${all ? 'Everyone’s ' : ''}${n} new ${n === 1 ? 'bill' : 'bills'} to sort` : reading || all && !FETCHED.every && !M.state().over ? 'Looking for new bills' : all ? 'No new bills to sort' : 'No new bills for you to sort'; },
   cols: [
     { key: 'bill', name: 'Bill', phone: 1, cell: i => `<b>${esc(name(i.r))}</b>, <span class="nb">${esc(keyOf(i.r))}</span>`, sort: i => code(i.r) },
     { key: 'why', name: 'Why it came up', width: 290, phone: 2, cell: whyCell, sort: i => i.x ? [1, 0] : [0, soon.get(i.r.id) ?? 9e9] },
@@ -243,8 +247,8 @@ LIST.define(NEW, {
   ],
   open: i => i.x ? ['leaf', 'sorted', String(i.x.id)] : ['sortat', String(i.r.id)],
   above: q => q.who === 'me' && left().length ? `<button type="button" class="btn main small" ${does('leaf', 'sort')}>${left().length > 1 ? 'Sort them one at a time' : 'Sort it'}</button>` : '',
-  none: q => Object.keys(q).some(k => !/^(who|sort|group|cols|open)$/.test(k)) ? ['No new bill is like that.', 'Take the filters off', ['li-clear']] : reading || q.who !== 'me' && !FETCHED.every && !M.state().over ? ['The new bills are on their way.'] : failed ? ['The new bills did not load. Open this page again in a minute.'] : [`${may() || ledIssue() ? 'New bills that match your words show up here as they are introduced.' : 'Each new bill is sorted by whoever leads its issue.'} For any other bill, search its number and add it.`, q.who === 'me' ? 'See everyone’s new bills' : 'See all our bills', q.who === 'me' ? ['li-who', 'all'] : ['go', 'bills']],
-  foot: q => (q.who === 'me' ? full : FETCHED.full) ? `<p class="u-note">Only the newest 400 bills for each coalition were looked at, so ${OLDER}.</p>` : '',
+  none: q => Object.keys(q).some(k => !/^(who|sort|group|cols|open)$/.test(k)) ? ['No new bill is like that.', 'Take the filters off', ['li-clear']] : unread(q) ? ['They could not be read just now.', 'Try again', ['newagain']] : reading || q.who !== 'me' && !FETCHED.every && !M.state().over ? ['The new bills are on their way.'] : [`${may() || ledIssue() ? 'New bills that match your words show up here as they are introduced.' : 'Each new bill is sorted by whoever leads its issue.'} For any other bill, search its number and add it.`, q.who === 'me' ? 'See everyone’s new bills' : 'See all our bills', q.who === 'me' ? ['li-who', 'all'] : ['go', 'bills']],
+  foot: q => unread(q) && LIST.rows(NEW, q).length ? `<button type="button" class="li-rest" ${does('newagain')}>Try again<i class="fi-chev"></i></button>` : (q.who === 'me' ? full : FETCHED.full) ? `<p class="u-note">Only the newest 400 bills for each coalition were looked at, so ${OLDER}.</p>` : '',
   sheet: [['Bill', i => keyOf(i.r)], ['Title', i => i.r.title || ''], ['Stands', i => i.x ? DONE[i.x.choice] : 'To sort'], ['Mentions', i => i.x ? '' : reasons(i.r).join(', ')], ['Likely issue', i => i.x ? '' : issueFor(i.r)?.name || ''], ['On whose list', i => i.x ? '' : listOf(i.r)], ['Introduced', i => (i.r.introduced_at || '').slice(0, 10)]],
 });
 // An answer, looked at again: what was said, by whom, and the way back. A bill on our list can be put back by whoever put it there, or an admin, as long as nothing was done with it since (the database says which).

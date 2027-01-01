@@ -7,6 +7,7 @@ import * as A from './act.js';
 import { KIT } from './kit.js';
 import { typed } from './keep.js';
 import * as L from './links.js';
+import * as D from './data2.js';
 import { can, hasPlan } from './can.js';
 const $ = (s, r) => (r || document).querySelector(s), $$ = (s, r) => [...(r || document).querySelectorAll(s)];
 const calm = matchMedia('(prefers-reduced-motion: reduce)'), phone = matchMedia('(max-width:999px)'), EASE = 'cubic-bezier(.3,.05,.15,1)';
@@ -57,7 +58,7 @@ APP.tops = () => { const p = info(at.v); if (!p || !p.top || !L.PLACES.includes(
 const sectionOf = v => $('#' + idOf(v)), boxOf = v => PAGES[v] ? $('.u-pg', sectionOf(v)) : sectionOf(v);
 const kept = new Map(), scroller = () => (APP.views[at.v]?.scroller ? APP.views[at.v].scroller() : PAGES[at.v] ? boxOf(at.v) : at.v === 'next-up' ? $('#v-next-up') : $('.view:not([hidden]) .pg')), sameAs = s => s && $$('#page [data-do]').find(x => x.dataset.do === s.do && x.dataset.a === s.a && x.dataset.b === s.b && x.getClientRects().length); let here = 0, top = 0;
 const spotOf = e => e && e.dataset && e.dataset.do ? { do: e.dataset.do, a: e.dataset.a, b: e.dataset.b } : null;
-const keep = () => { const b = scroller(), e = came || spotOf(document.activeElement); kept.set(here, Object.assign(kept.get(here) || {}, { at, y: b ? b.scrollTop : 0, spot: e ? { do: e.do, a: e.a, b: e.b } : null })); };
+const keep = () => { const b = scroller(), e = came || spotOf(document.activeElement); kept.set(here, Object.assign(kept.get(here) || {}, { at, job: at.v === 'next-up' ? APP.openJob : null, y: b ? b.scrollTop : 0, spot: e ? { do: e.do, a: e.a, b: e.b } : null })); };
 // An open panel is a step of its own, so that Back, on the laptop or by the phone's own gesture, closes it and stays on the page. A page opened from the panel takes that step's place.
 let leaving = false, wanted = false, passing = false;
 const inLeaf = () => !!(history.state && history.state.leaf), stepIn = () => { if (inLeaf() || leaving) return; try { history.pushState({ n: here, leaf: true }, ''); } catch (e) { /* fine without */ } }, stepOut = () => { if (inLeaf() && !leaving) { leaving = true; history.back(); } };
@@ -79,9 +80,11 @@ APP.lately = () => lately.slice();
 const THING = /^(bill|issue|legislator|committee|coalition)$/, noteOpened = (v, a) => { if (THING.test(v) && a != null) opened(L.write({ v, a }), v === 'bill' && M.bill(a) ? `${M.bill(a).name}, ${a}` : called({ v, a })); };
 // "Approved" rests on Next Up until the next job is asked for. Another page, Next Up itself or another job asks for it too (R-450). True when it was resting.
 const rested = () => !!APP.views['next-up']?.end?.();
-const turnTo = x => { if (x.v !== at.v) { info(at.v)?.leave?.(); APP.left?.(); } at = x; };
+// Leaving the first page lets the job go that was opened there by hand: whoever comes back by the menu finds what is first now, and Back finds the job again (keep, travel). A refusal is about the page it was said on, and is not carried to the next one.
+const turnTo = x => { failureGone(); if (x.v !== at.v) { info(at.v)?.leave?.(); APP.left?.(); if (at.v === 'next-up') APP.openJob = null; if (phone.matches && !$('#undo').hidden && !$('#undo').matches('.bad,.stay')) $('#undo').classList.add('small'); } at = x; };
 // Opens a page: a bill, a legislator, an issue. The heading takes the keyboard.
-const enter = x => { rested(); keep(); APP.close(true, true); unpin(); turnTo(x); push(); APP.draw(); const b = scroller(); if (b) b.scrollTop = 0; outside(); noteOpened(at.v, at.a); arrive(true); };
+const LISTS = /^(withyou|asks)$/;      // a page opened from one of these lists leaves it open behind it: Back finds it again, for the next of its rows (round 1)
+const enter = x => { rested(); keep(); kept.get(here).leaf = stack.length && stack.every(([id]) => LISTS.test(id)) ? stack.slice() : null; APP.close(true, true); unpin(); turnTo(x); push(); APP.draw(); const b = scroller(); if (b) b.scrollTop = 0; outside(); noteOpened(at.v, at.a); arrive(true); };
 APP.open = (v, a) => enter(v === 'lost' ? read(`#${a}`) : info(v) ? { v, a: a ?? null, line: null, q: {} } : LOST(`${v}/${a}`));
 const arrive = first => { const s = $('main>.view:not([hidden])'); if (!calm.matches && first) s.animate([{ opacity: 0, transform: 'translateY(10px)' }, { opacity: 1, transform: 'none' }], { duration: 200, easing: EASE }); const h = $('h1', s); if (h && first && (at.v !== 'find' || phone.matches)) { h.tabIndex = -1; h.focus({ preventScroll: true }); } };      // on a laptop Find has the keyboard in its box: without it the answers shut again
 /** to('#bills?hearing=need'): opens an address, a step for Back. A panel with an address of its own opens over Next Up */
@@ -137,8 +140,11 @@ APP.go = (v, job, sub) => {                                                     
   APP.draw(); if (changed && !calm.matches) $('main>.view:not([hidden])').animate([{ opacity: 0 }, { opacity: 1 }], { duration: 160 });
   outside();
   if (job) { const h = $('#v-next-up h1'); if (h) h.focus({ preventScroll: true }); if (at.v === 'next-up') APP.views['next-up'].up(); }
-  else if (was && at.v === 'next-up') APP.views['next-up'].up();
+  else { if (was && at.v === 'next-up') APP.views['next-up'].up(); if (changed && (keyed || document.activeElement === document.body)) heading(); }
 };
+// Opened with a key, or from something that is gone now: the page's heading has the focus, so that it is read out and the next Tab goes on from there (round 1: the place was lost).
+let keyed = false; ['keydown', 'pointerdown'].forEach(k => addEventListener(k, () => { keyed = k === 'keydown'; }, true));
+const heading = () => { const h = $('main>.view:not([hidden]) h1'); if (!h || at.v === 'find' && !phone.matches) return; if (!h.hasAttribute('tabindex')) h.tabIndex = -1; h.focus({ preventScroll: true }); };
 
 // ---------- the leaf: everything tucked away opens here ----------
 const drawLeaf = (enter) => {
@@ -188,12 +194,20 @@ APP.change = async (fn, how) => {
   how = how || {}; if (acting) return null; if (!M.DEMO && navigator.onLine === false) { APP.trouble({ unsent: true, plain: true }); return null; } acting = true;     // known at once, so nobody waits for it
   const b = how.el || document.activeElement, wait = setTimeout(() => { if (b && b.setAttribute) b.setAttribute('aria-busy', 'true'); }, 120); let e = null;
   try { e = await patient(M.hold(fn)); } catch (x) { clearTimeout(wait); acting = false; if (b && b.removeAttribute) b.removeAttribute('aria-busy'); M.refresh('own'); APP.trouble(x); if (x.changed) APP.toChange(x.changed); return null; }
-  clearTimeout(wait); acting = false; if (b && b.removeAttribute) b.removeAttribute('aria-busy'); if (!e) { M.refresh('own'); return null; } if (did) did.t = performance.now();      // a slow save: the page changes only now
+  clearTimeout(wait); acting = false; if (e && !e.spot) e.spot = spotOf(b); if (b && b.removeAttribute) b.removeAttribute('aria-busy'); if (!e) { M.refresh('own'); return null; } if (did) did.t = performance.now();      // a slow save: the page changes only now
   if ($('#undo.bad:not(.stay)')) $('#undo').hidden = true;      // an earlier refusal is no longer true, on the real tracker too (R-440)
   const play = at.v === 'next-up' && !how.stay && how.moment && APP.views['next-up'].play;
   if (play) { APP.close(true); playing = true; try { play(how.moment, how.job, () => { M.commit(e); playing = false; return e; }); } finally { playing = false; } if (e.more || e.unread || phone.matches && !APP.views['next-up'].resting()) APP.undoLine(e); }      // more: not all of it was done, which the card alone does not say
   else { M.commit(e); if (!e.quiet || how.tell) APP.undoLine(e); }
-  APP.rest(how.moment ? 700 : 250); if (e.say) APP.say(e.unread || e.say); return e;
+  APP.rest(how.moment ? 700 : 250); if (e.say) APP.say(`${e.unread || e.say}${M.canUndo(e) && !phone.matches ? `. Undo with ${/Mac|iP/.test(navigator.platform) ? 'Command' : 'Control'} Z` : ''}`); return e;
+};
+// The answer was lost on its way back, and the words had arrived: then their box is emptied, or a second press would save them twice (round 1). Looked for are the same words by the same person in the last
+// minutes: among the messages and the points, which were just read again, and among the talks, which are asked for.
+const gotIn = async box => {
+  const t = box && box.value.trim(), key = box?.dataset.draft || ''; if (!t || M.DEMO) return false; const now = M.now(), mine = l => (l || []).some(x => x.advocate_id === M.meId() && String(x.body || '').trim() === t && Math.abs(now - M.toT(x.created_at)) < .1);
+  const i = key.indexOf(':'), kind = key.slice(0, i), n = key.slice(i + 1); let there = false;
+  try { there = kind === 'say' ? mine(M.state().messages.filter(m => m.bill === n).map(m => m.raw)) : kind === 'pt' ? !!M.bill(n) && M.pointsOn(n).list.includes(t) : kind === 'said' && !n.startsWith('note:') ? mine(await D.talksSaying(t)) : false; } catch (e) { console.warn('looking up:', e?.message || e); }
+  if (!there) return false; KIT.drafts[key] = ''; box.value = ''; if (kind === 'said') APP.close(true); if (kind === 'pt') KIT.open.delete(`newpt:${n}`); APP.redraw(); line('The connection broke, but it was saved. There is nothing to do again', {}); return true;
 };
 /** What went wrong, in words, in the place where a change is told. Nothing was changed: the page has already gone back to what is saved. */
 APP.trouble = (x, undo) => {      // undo: the number of the change that was being taken back. It can be half taken back by now, so its Undo stays there until it has worked
@@ -203,7 +217,7 @@ APP.trouble = (x, undo) => {      // undo: the number of the change that was bei
   const why = x && !x.plain && (x.code === 'P0001' || (x.constructor === Error && !x.code && !lost)) && /^\p{Lu}.*\S$/su.test(x.message || '') ? x.message : x?.code === '42501' && !out ? 'The tracker does not let you do this. Nothing was changed.' : ''; if (why) return line(/[.!?]$/.test(why) ? why : `${why}.`, { bad: true });
   if (undo && !out && !x?.plain) { const say = 'This is not undone yet, or only a part of it: the tracker did not answer. Press Undo again.', show = () => line(say, { bad: true, stay: true, undo, close: true }); show(); if (lost && !off && APP.again) APP.again().then(show, show); return; }
   // The answer was lost, and with it whether it was saved. So nothing is claimed: the tracker is read again, and the page shows what is there.
-  if (lost && !off && APP.again) { line('The connection broke. Looking up what was saved.', { bad: true, stay: true }); APP.again().then(ok => line(ok ? 'The connection broke for a moment. The page now shows what was saved, so look before you do it again.' : 'The tracker is not answering. Reload the page to see whether it was saved.', { bad: true, stay: !ok, reload: !ok })); return; }
+  if (lost && !off && APP.again) { line('The connection broke. Looking up what was saved.', { bad: true, stay: true }); const box = APP.leafOpen ? $('#leaf textarea[data-draft]') : $$('main>.view:not([hidden]) textarea[data-draft]').find(b => b.value.trim()); APP.again().then(async ok => await gotIn(box) ? null : line(ok ? 'The connection broke for a moment. The page now shows what was saved, so look before you do it again.' : 'The tracker is not answering. Reload the page to see whether it was saved.', { bad: true, stay: !ok, reload: !ok })); return; }
   line(x?.unsent ? 'You are offline. It was not saved. Try again when you are back.' : off ? 'You went offline before the tracker answered. When you are back, the page shows what was saved.' : x?.plain ? x.message : out ? 'You have been signed out. Reload the page and sign in: what you typed is kept.' : 'That did not go through. Try again.', { bad: true });
 };
 // After a refusal, and after Show changes: the first changed paragraph is brought into view. On a laptop the testimony scrolls inside its own box, on a phone the page scrolls.
@@ -230,7 +244,7 @@ APP.makeRoom = seen => {
   const was = seen ? standing() : null; page.scrollBy({ top: by, behavior: 'instant' }); if (was) shifted = [...recent(), { at: performance.now(), was, now: standing(), own: true }];
 };
 const line = (say, o) => {
-  const el = $('#undo'); clearTimeout(undoTimer); requestAnimationFrame(() => APP.makeRoom(true)); el.hidden = false; el.classList.toggle('bad', !!o.bad); strip(!!o.stay); el.innerHTML = `${o.bad ? '' : KIT.tick(24)}<b>${KIT.esc(say)}</b>${o.tell ? `<button type="button" data-do="tellmate" data-a="${KIT.esc(o.tell.id)}" data-b="${KIT.esc(o.tell.who)}">Tell ${KIT.esc(o.tell.who)}</button>` : ''}${o.undo ? `<button type="button" data-do="undo" data-a="${o.undo}">Undo</button>${o.close ? `<button type="button" data-do="hush" aria-label="Close this message">${KIT.line('close', 24)}</button>` : ''}` : o.reload ? '<button type="button" data-do="reload">Reload</button>' : `<button type="button" data-do="hush" aria-label="Close this message">${KIT.line('close', 24)}</button>`}`; if (o.bad) APP.say(say);
+  const el = $('#undo'); clearTimeout(undoTimer); requestAnimationFrame(() => APP.makeRoom(true)); el.hidden = false; el.classList.remove('small'); el.classList.toggle('bad', !!o.bad); strip(!!o.stay); el.innerHTML = `${o.bad ? '' : KIT.tick(24)}<b>${KIT.esc(say)}</b>${o.tell ? `<button type="button" data-do="tellmate" data-a="${KIT.esc(o.tell.id)}" data-b="${KIT.esc(o.tell.who)}">Tell ${KIT.esc(o.tell.who)}</button>` : ''}${o.undo ? `<button type="button" data-do="undo" data-a="${o.undo}">Undo</button>${o.close ? `<button type="button" data-do="hush" aria-label="Close this message">${KIT.line('close', 24)}</button>` : ''}` : o.reload ? '<button type="button" data-do="reload">Reload</button>' : `<button type="button" data-do="hush" aria-label="Close this message">${KIT.line('close', 24)}</button>`}`; if (o.bad) APP.say(say);
   if (!calm.matches) el.animate([{ transform: 'translateY(16px)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 220, easing: EASE });
   const hide = () => { if (document.hidden || el.matches(':hover, :focus-within')) undoTimer = setTimeout(hide, 3000); else el.hidden = true; }; if (!o.stay) undoTimer = setTimeout(hide, o.bad ? 16000 : 12000);
 };
@@ -246,12 +260,14 @@ APP.room = () => { const f = $('#leaf:not([hidden]) .p-foot'); document.body.sty
 // While new bills are sorted on a phone, the panel itself says what was done and takes it back: a message at the foot would lie on the next answer.
 // So an earlier "That did not go through" has to be taken down by hand: left up, it reads as this press failing too (R-440). Offline and out-of-date lines stay.
 const failureGone = () => { if ($('#undo.bad:not(.stay)')) $('#undo').hidden = true; };
-APP.undoLine = e => e.sorted && phone.matches && APP.toSort && stack.length && stack[stack.length - 1][0] === 'sort' ? (failureGone(), APP.say(e.say)) : line(e.unread || `${e.say}${/^(ask|vote|file|late)$/.test(e.kind) ? '. The team can see it' : ''}${(t => t ? `. ${t}` : '')(e.then || APP.onward(e))}`, { undo: M.canUndo(e) ? e.n : 0, tell: e.tell });
+APP.undoLine = e => e.sorted && phone.matches && APP.toSort && stack.length && stack[stack.length - 1][0] === 'sort' ? (failureGone(), APP.say(e.say)) : line(e.unread || `${e.say}${/^(ask|vote|file|late)$/.test(e.kind) ? '. The team can see it' : ''}${(t => t ? `. ${t}` : '')(e.then || APP.onward(e))}`, { undo: M.canUndo(e) ? e.n : 0, tell: e.tell, stay: !!e.tell, close: !!e.tell });      // somebody has not been told yet: that stays in sight until it is answered or closed
 APP.undo = async n => {
   const l = M.logOf(), e = n ? l.find(x => x.n === +n) : l.filter(M.canUndo).pop(); if (acting) return; $('#undo').hidden = true; if (!e) return; if (!M.canUndo(e)) return APP.trouble({ plain: true, message: 'Too late to take that back here.' });
-  acting = true; try { await patient(M.hold(e.back)); } catch (x) { acting = false; M.refresh('own'); APP.trouble(x, e.n); return; } acting = false; strip(false); const done = () => { M.forget(e); M.commit(null); playing = false; return e; }, shown = at.v === 'next-up' && !stack.length && (e.finish || e.notNow);
+  acting = true; try { await patient(M.hold(e.back)); } catch (x) { acting = false; M.refresh('own'); APP.trouble(x, e.n); return; } acting = false; strip(false); const done = () => { M.forget(e); M.commit(null); playing = false; return e; }, shown = at.v === 'next-up' && !stack.length && (e.finish || e.notNow); if (!shown && e.finish) APP.openJob = null;
   if (shown) { playing = true; try { APP.views['next-up'].play('undo', e.job, done); } finally { playing = false; } } else done();
-  APP.rest(400); if (e.gone) return APP.tell(e.gone); if (!shown) line('Undone', {}); APP.say(`Undone: ${e.say}`);      // where the job itself comes back into sight, that says it
+  APP.rest(400); if (e.gone) return APP.tell(e.gone); if (!shown) line('Undone', {}); APP.say(`Taken back. This is no longer so: ${e.say}`);      // where the job itself comes back into sight, that says it
+  // The button that was pressed is there again, and has the focus as before (round 1: it fell to the page).
+  if (document.activeElement === document.body) { const b = e.spot && $$(stack.length ? '#leaf [data-do]' : '#page [data-do]').find(x => x.dataset.do === e.spot.do && x.dataset.a === e.spot.a && x.getClientRects().length); if (b) b.focus({ preventScroll: true }); else if (stack.length) $('#leaf-title')?.focus({ preventScroll: true }); else heading(); }
 };
 
 // An Undo that can be seen never does nothing. Pressed while the page still rests, it waits for the rest to end. Only a second press on the
@@ -285,6 +301,8 @@ const heldBack = el => {
   if (r.bottom > u.top && r.top < u.bottom && r.right > u.left && r.left < u.right) el.scrollIntoView({ block: 'center', behavior: APP.calm.matches ? 'auto' : 'smooth' });      // the line lies over the button it speaks of
 };
 // An approval that has just come up takes no press for a second, because nobody has read it yet. A press in that second is answered, or a quick person takes it for approved.
+// What only opens something is let through while the page rests; what would save is not, and the page says so (round 1: "Ask for a change" did nothing for a second, three times).
+const OPENS = /^(nx-change|nx-cancel|nx-read|nx-next|u-menu|leaf|changes|word|hush|close|back)$/;
 APP.tooSoon = () => line('Not approved yet: it had just opened. Read it, then press again', { bad: true });
 const pressed = (ev, el) => {
   if (did?.told && /Press again (for|if|to)/.test($('#undo b')?.textContent || '')) $('#undo').hidden = true;      // the question is answered
@@ -315,7 +333,7 @@ Object.assign(verbs, {
   // Gmail opens by itself: the main button is a link. Here the job only remembers to ask whether it was sent.
   mailed: (id, leg) => { const j = M.job(id), box = $(`#leaf:not([hidden]) [data-draft="mail:${CSS.escape(id)}"]`), text = box ? box.value : ''; if (j && M.tooLong(j, leg, text)) { clip(text || M.mail(j, leg).join('\n\n')); APP.tell('The message is copied. Paste it into the email'); } claim(id); A.mailed(id); },
   unsent: id => { A.mailed(id, false); const b = $$('[data-do=mailed]').filter(x => x.getClientRects().length).pop(); if (b) b.focus({ preventScroll: true }); },
-  reload: () => location.reload(), hush: () => { $('#undo').hidden = true; strip(false); },
+  skip: () => heading(), reload: () => location.reload(), hush: () => { $('#undo').hidden = true; strip(false); },
   // The main button. On the real tracker what lies outside opens by itself (a link); in the practice copy the leaf stands in for it. Approving and looking twice finish at once.
   main: async id => { const j = M.job(id); if (!j) return; if (j.nodoc) { const e = await APP.change(() => A.make(id), { stay: true, tell: true }); if (e && e.made) { if (at.v === 'next-up') { APP.openJob = e.job || (M.job(j.bill) || {}).id; APP.draw(); } if (M.DEMO && e.job) APP.leaf('outside', e.job); } return; } await claim(id); M.kind(j).out ? APP.leaf('outside', id) : verbs.finish(id); },
   copy: async (t, b, el) => { try { await navigator.clipboard.writeText(t); APP.tell('Copied'); } catch (e) { APP.trouble({ plain: true, message: 'This browser did not let us copy. Select the words and copy them.' }); } },
@@ -327,7 +345,7 @@ document.addEventListener('click', ev => {
   if (!acting && unseen(ev, el)) { ev.preventDefault(); if (performance.now() - did.t > 700) heldBack(el); return; }
   const twice = repeated(ev, el), rests = performance.now() < busyUntil; if (rests && !acting && !twice && el.dataset.do === 'undo') { pressed(ev, el); return undoSoon(el.dataset.a, el); }
   if (last.quick && SAVES.has(el.dataset.do)) { if (el.tagName === 'A') ev.preventDefault(); return; }      // a double click saves once: two test messages went out, and a switch was turned on and off again
-  if ((acting && el.dataset.do !== 'reload') || rests) { if (el.tagName === 'A') ev.preventDefault(); if (rests && !acting && !twice && el.dataset.do === 'main' && /^(approve|second)$/.test(M.job(el.dataset.a)?.kind) && at.v === 'next-up') APP.tooSoon(); return; } const f = verbs[el.dataset.do]; if (!f) { console.error('Nothing answers data-do="' + el.dataset.do + '"'); return; }
+  if ((acting && el.dataset.do !== 'reload') || rests && (twice || acting || !OPENS.test(el.dataset.do))) { if (el.tagName === 'A') ev.preventDefault(); if (rests && !acting && !twice) { if (el.dataset.do === 'main' && /^(approve|second)$/.test(M.job(el.dataset.a)?.kind) && at.v === 'next-up') APP.tooSoon(); else if (SAVES.has(el.dataset.do) || ACTS.test(el.dataset.do)) line('Nothing was pressed: the page had just changed. Press again', { bad: true }); } return; } const f = verbs[el.dataset.do]; if (!f) { console.error('Nothing answers data-do="' + el.dataset.do + '"'); return; }
   if (el.tagName === 'A' && el.target !== '_blank') ev.preventDefault(); pressed(ev, el); f(el.dataset.a, el.dataset.b, el, ev);
 });
 document.addEventListener('keydown', ev => {
@@ -337,6 +355,11 @@ document.addEventListener('keydown', ev => {
   // The keyboard's Undo is the newest one that can be seen, never something done earlier and out of sight; held down, it is still one.
   if (mod && !ev.shiftKey && ev.key.toLowerCase() === 'z' && !typing) { ev.preventDefault(); const b = [...$$('#undo:not([hidden]) [data-do=undo]'), ...$$('.view:not([hidden]) [data-do=undo]')].filter(x => x.getClientRects().length && !x.closest('[inert]')).sort((x, y) => y.dataset.a - x.dataset.a)[0]; if (b && !ev.repeat) APP.undo(b.dataset.a); return; }
 });
+// The page scrolls inside its own box, so with the focus in the menu or nowhere the keys that scroll did nothing (round 1). The same in a panel whose heading has it.
+document.addEventListener('keydown', ev => {
+  const e = document.activeElement, all = 1e6, by = { PageDown: .9, PageUp: -.9, ' ': ev.shiftKey ? -.9 : .9, End: all, Home: -all, ArrowDown: .06, ArrowUp: -.06 }[ev.key]; if (!by || ev.defaultPrevented || ev.metaKey || ev.ctrlKey || ev.altKey || APP.menuOpen?.()) return;
+  const free = !e || e === document.body, b = stack.length ? free || e.id === 'leaf-title' ? $('#leaf .leaf-body') : null : free || e.matches('header>nav>a, h1') && !(ev.key === ' ' && e.matches('button')) ? scroller() : null; if (!b || b.scrollHeight <= b.clientHeight + 1) return;
+  ev.preventDefault(); b.scrollTop += Math.abs(by) === all ? by : b.clientHeight * by; });
 document.addEventListener('keydown', ev => { const d = { ArrowRight: 1, ArrowLeft: -1 }[ev.key], tabs = places(), i = tabs.indexOf(document.activeElement); if (!d || i < 0) return; ev.preventDefault(); const n = tabs[(i + d + tabs.length) % tabs.length]; APP.go(n.getAttribute('href').slice(1)); n.focus(); });
 document.addEventListener('click', ev => { const a = ev.target.closest('header>nav>a'); if (a && !ev.metaKey && !ev.ctrlKey) { ev.preventDefault(); APP.go(a.getAttribute('href').slice(1)); } });
 // Back, Forward, or an address typed by hand. The step that is left is remembered first, while it is still on the screen.
@@ -349,7 +372,8 @@ const travel = () => {
   const u = under(location.hash), x = read(location.hash), n = history.state && history.state.n; if (u) { keep(); APP.close(true); turnTo(x); for (let i = here + 1; i <= top; i++) kept.delete(i); try { history.replaceState({ n: ++here }, '', '#next-up'); top = here; } catch (e) { /* fine without */ } APP.draw(); outside(); return APP.leaf(u.id); }
   if (same1(x, at) && n === here) return jobStep(); rested(); keep(); APP.close(true); turnTo(x);
   if (n == null) { for (let i = here + 1; i <= top; i++) kept.delete(i); top = ++here; try { history.replaceState({ n: here }, ''); } catch (e) { /* fine without */ } } else here = n;
-  APP.draw(); outside(); const k = n == null ? null : kept.get(here), b = scroller(); if (b) b.scrollTop = k ? k.y : 0; const f = k && sameAs(k.spot); if (f) f.focus({ preventScroll: true }); else arrive(!L.PLACES.includes(x.v)); };
+  const k = n == null ? null : kept.get(here); if (x.v === 'next-up' && k?.job && M.inLine(k.job)) APP.openJob = k.job;
+  APP.draw(); outside(); const b = scroller(); if (b) b.scrollTop = k ? k.y : 0; const f = k && sameAs(k.spot); if (f) f.focus({ preventScroll: true }); else arrive(!L.PLACES.includes(x.v)); if (k?.leaf) { const l = k.leaf; k.leaf = null; l.forEach(([id, arg]) => APP.leaf(id, arg)); } };
 addEventListener('popstate', travel); addEventListener('hashchange', travel);
 let sized = 0, wide = innerWidth; addEventListener('resize', () => { if (phone.matches && innerWidth === wide) return; wide = innerWidth; cancelAnimationFrame(sized); sized = requestAnimationFrame(APP.draw); });     // a phone's keyboard and its address bar change only the height: nothing is drawn again under a thumb
 

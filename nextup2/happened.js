@@ -33,13 +33,14 @@ export function did(text) {
 }
 const PAGE = { floor: 'Passed', through: 'Passed', hold: 'On hold', governor: 'Passed', law: 'It is law', veto: 'Vetoed', referred: 'Sent to other committees' };
 
+// all: also what a hearing's own card says already. Week has that card beside it; Big Picture and an update have not, and left out most bills that got through a committee (round 1).
 /** what happened from one day up to another, both counted from today: { list, state }. have: the Capitol's lines when the page holds them already, { rows, failed }, so nothing is asked for. state: '' when it is all there, 'wait' while the Capitol's lines are on their way, 'fail' when they could not be read */
-export function happened(cares, from, to, have) {
+export function happened(cares, from, to, have, all) {
   if (to <= from) return { list: [], state: '' };
   const got = have ? have.rows : F.ask(`week:${from}:${to}:${M.bills().length}`, () => read(from * 24, to * 24)), list = [], within = t => Number.isFinite(t) && M.dayOf(t) >= from && M.dayOf(t) < to;
   const put = (t, bill, kind, head, what, more) => list.push({ type: 'event', at: M.dayOf(t) * 24 + EOD, bill, kind, head, what, ...more });
   const heard = M.state().hearings.filter(h => !h.cancelled && within(h.at)), told = new Set(), join = new Map();
-  heard.forEach(h => h.bills.forEach(n => { if (outcome(h, n)) h.by.forEach(c => told.add(`${n}|${c}`)); }));          // its hearing's own card says it already
+  if (!all) heard.forEach(h => h.bills.forEach(n => { if (outcome(h, n)) h.by.forEach(c => told.add(`${n}|${c}`)); }));          // its hearing's own card says it already
   (got || []).forEach(e => {
     const b = M.state().byId.get(e.bill_id), x = b && cares(b.number) && did(e.title); if (!x) return; const n = b.number, t = toT(e.occurred_at);
     if (!x.codes) return put(t, n, x.kind + (x.to || ''), PAGE[x.kind], x.kind === 'floor' ? `The full ${x.to === 'House' ? 'Senate' : 'House'}${x.votes ? `, ${voteSay(x.votes)}` : ''}. Now in the ${x.to}` : x.kind === 'governor' ? 'Now with the Governor' : x.kind === 'veto' ? 'By the Governor' : '');

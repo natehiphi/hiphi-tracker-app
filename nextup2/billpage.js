@@ -59,7 +59,7 @@ function job(n, b) {
     const signs = /^(approve|second)$/.test(j.kind) && M.may(j) ? `<div class="billpage-acts bp-do">${K.main(j, 28).replace('btn main', 'btn second')}<button type="button" class="btn second" ${does('job', j.id)}>Read the testimony${line('next', 28)}</button></div>` : '';
     return field('mate', 'A teammate’s job', `${esc(M.holder(j))} ${K.isDoing(j)}`, `<p>${(asks ? [`By ${M.when(d.t)}`] : K.times(j)).map((x, i) => i ? esc(x) : `<b>${esc(x)}</b>`).join('<br>')}</p>${forWhom(j, b)}${lost}${asks || j.kind === 'no' ? K.promised(n) : ''}${signs}<div class="billpage-help">${K.nudge(j)}${K.help(j)}${K.askToo(j)}</div>`);
   }
-  const k = M.kind(j), chairs = asks ? M.chairsTo(b, 'all').filter(Boolean) : [], by = j.kind === 'no' ? `Stops ${M.date(j.cap)}` : j.kind === 'check' ? `Heard ${M.when(j.start)}` : j.late ? `Until ${M.when(d.t)}` : `By ${M.when(d.t)}`, then = /^(check|no)$/.test(j.kind) ? '' : [!d.then ? '' : b.gate && !M.hearingsOf(n).length ? `Without ${b.heard ? 'a vote' : 'a hearing'} it stops ${M.date(d.then)}` : `The Capitol closes ${M.dayOf(d.then) === 0 ? `at ${M.time(d.then)}` : M.dayOf(d.then) === 1 ? `at ${M.when(d.then)}` : M.when(d.then)}`, M.movedSays?.(j), M.oneSays?.(j)].filter(Boolean).map(x => dated(x)).join('<br>');
+  const k = M.kind(j), chairs = asks ? M.chairsTo(b, 'all').filter(Boolean) : [], by = j.kind === 'no' ? `Stops ${M.date(j.cap)}` : j.kind === 'check' ? `Heard ${M.when(j.start)}` : j.late ? `Until ${M.when(d.t)}` : `By ${M.when(d.t)}`, then = /^(check|no)$/.test(j.kind) ? '' : [!d.then ? '' : b.gate && !M.hearingsOf(n).length ? `Without ${b.heard ? 'a vote' : 'a hearing'} it stops ${M.date(d.then)}` : `The Capitol’s deadline is ${M.dayOf(d.then) === 0 ? M.time(d.then) : M.when(d.then)}`, M.movedSays?.(j), M.oneSays?.(j)].filter(Boolean).map(x => dated(x)).join('<br>');
   const read = `<button type="button" class="btn main" ${does('job', j.id)}>${j.kind === 'check' ? 'Answer it' : 'Read the testimony'}${line('next', 28)}</button>`, files = /^(file|late)$/.test(j.kind) && j.d;
   const act = j.kind === 'position' ? K.positions('position', n) : j.kind === 'assign' ? '' : asks && M.mailed(j.id) ? K.sent(j, '', 'all') : j.nodoc || j.kind === 'no' ? K.main(j, 28, 'all')
     : k.out && j.kind !== 'check' && !M.turned(j) ? `${K.main(j, 28, 'all')}<button type="button" class="btn second" ${does(files ? 'billtestimony-filed' : 'finish', j.id)}>${esc(k.second)}${line('tick')}</button>` : read;
@@ -88,6 +88,7 @@ const theLines = (n, b) => [
   { key: 'points', name: 'Talking points', say: () => points.say(n), draw: () => points.draw(n) },
   { key: 'messages', name: 'Messages', say: () => TALK.say(n), mark: () => TALK.mark(n), draw: () => TALK.draw(n), after: el => { if (!el.closest('[hidden]') && !APP.leafOpen && TALK.news(n)) queueMicrotask(() => TALK.read(n)); } },
   ...(VOTE.has(n) ? [{ key: 'decides', name: 'Who decides next', say: () => VOTE.say(n), draw: () => VOTE.draw(n) }] : []),
+  ...(K.todosOn?.(n) || []),
   { key: 'facts', name: 'History and facts', say: () => FACTS.say(n), draw: () => FACTS.draw(n) },
 ];
 
@@ -114,7 +115,8 @@ export function beside(n) {
   const rows = [['Now', j ? w.tone === 'yours' ? `You: ${M.lowTitle(j)}` : `${M.holder(j)} ${K.isDoing(j)}` : '', 1], ['Testimony', TEST.say(n)], ['Stage', b.unknown ? '' : pathWords(b)], ['Lead', b.leads.length ? M.leadsOf(b) : 'Nobody yet'], ['Position', M.POSITION[b.position]], [c.length > 1 ? 'Coalitions' : 'Coalition', c.join(', ')]];
   return `<h2>${esc(b.name)}</h2><p>${nb(`<b>${esc(n)}</b>`)}. ${sayOf(n, true)}</p><dl>${rows.filter(x => x[1]).map(([k, v, html]) => `<dt>${k}</dt><dd>${html ? v : esc(v)}</dd>`).join('')}</dl>`;
 }
-K.billBeside = beside;
+// Beside the list too, the lead and the position are the buttons they are on the bill's page (round 1: five presses to change one of them).
+K.billBeside = n => { const [pos, lead] = M.bill(n) ? MENU.facts(n) : []; return beside(n).replace(/<dt>Lead<\/dt><dd>.*?<\/dd><dt>Position<\/dt><dd>.*?<\/dd>/, () => `<dt>Lead</dt><dd>${lead}</dd><dt>Position</dt><dd>${pos}</dd>`); };
 
 const toLine = (n, k) => { if (APP.at.line !== k || APP.at.a !== n) APP.phone.matches || APP.at.a !== n ? APP.to(L.write({ v: 'bill', a: n, line: k })) : APP.set({ line: k }); };
 APP.saves('billpage-going');

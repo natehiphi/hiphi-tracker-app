@@ -81,7 +81,7 @@ const filters = [
 ];
 function title(x, n) {
   const w = at(), extra = monitorOn() ? LIST.rows('week', x).filter(r => r.watch).length : 0, k = n - extra, topic = one(x.issue) ? M.issueOf(x.issue) : '', camp = one(x.coalition) ? filters[2].options().find(o => o[0] === x.coalition)?.[1] : '', what = `${topic && topic.length <= 34 ? `${low(topic)} ` : ''}${k === 1 ? 'hearing' : 'hearings'}`;
-  const that = x.needs === 'nobody' ? ' that nobody is going to' : x.needs === 'letter' ? ' with testimony to do' : x.needs ? ' that need us' : '', whose = camp ? `${camp}: ` : x.who === 'me' ? 'Your ' : 'Everyone’s ';
+  const that = x.needs === 'nobody' ? ' that nobody is going to' : x.needs === 'letter' ? ' with testimony not filed' : x.needs ? ' that need us' : '', whose = camp ? `${camp}: ` : x.who === 'me' ? 'Your ' : 'Everyone’s ';
   return `${k ? `${whose}${k} ${what}${that}` : `No ${what}${camp ? ` for ${camp}` : x.who === 'me' ? ' of yours' : ''}${that}`} ${inWords(w)}${extra ? `, and ${extra} we monitor` : ''}`;
 }
 const wordsOf = (r, f = letter) => { const l = billsOf(r).map(n => f(n, r.h)).filter(x => x?.say), todo = l.find(x => x.mine && x.todo) || l.find(x => x.todo) || l[0]; return !todo ? '' : l.length > 1 && l.every(x => x.filed) ? `All ${l.length} filed` : `${todo.say}${l.length > 1 ? `, and ${l.length - 1} more` : ''}`; };
@@ -102,7 +102,7 @@ LIST.define('week', {
   sheet: [['Date', r => M.date(r.at)], ['Time', r => up(M.time(r.at))], ['Committee', r => r.h.by.map(c => M.committee(c).full).join(' and ')], ['Room', r => r.h.room || ''], ['Bills', r => billsOf(r).map(n => `${n} ${M.bill(n).name}`).join('; ')], ['Testimony', r => billsOf(r).map(n => { const l = letter(n, r.h); return l?.say ? `${n}: ${l.say}` : ''; }).filter(Boolean).join('; ')], ['Who goes', goes]],
 });
 const asList = () => !APP.phone.matches && (q().as === 'list' || !!q().sort);
-const CHIPS = [{ say: 'Nobody is going', q: { needs: 'nobody' } }, { say: 'Testimony to do', q: { needs: 'letter' } }]; Object.defineProperty(LIST.def('week'), 'chips', { get: () => at() < 0 ? [] : CHIPS.slice(M.goUnread() ? 1 : 0) });      // in a week that has gone nobody can go any more; and who goes is not counted while it could not be read
+const CHIPS = [{ say: 'Nobody is going', q: { needs: 'nobody' } }, { say: 'Testimony not filed', q: { needs: 'letter' } }]; Object.defineProperty(LIST.def('week'), 'chips', { get: () => at() < 0 ? [] : CHIPS.slice(M.goUnread() ? 1 : 0) });      // in a week that has gone nobody can go any more; and who goes is not counted while it could not be read
 Object.defineProperty(LIST.def('week'), 'more', { get: () => [!APP.phone.matches && (asList() ? { say: 'As a calendar', press: ['weekas', ''] } : { say: 'As a list', press: ['weekas', 'list'] }), { say: 'Put in my calendar', press: ['leaf', 'cal', 'week'] }, { say: named(q()) ? 'Hide the issues' : 'Name each hearing’s issue', press: ['weekissue', ''] }, { say: 'Session dates', press: ['leaf', 'help', 'dates'] }].filter(Boolean) });
 
 // ---------- your own dates, from My Plan (R-443) ----------

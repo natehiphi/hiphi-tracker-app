@@ -30,7 +30,7 @@ export async function read(n) {
 }
 
 // ---------- the line ----------
-export function say(n) { const l = M.talk(n), t = l[l.length - 1]; return t ? `${t.who === M.me() ? 'You' : t.who}: “${cut(t.text, 80)}”` : noteOf(n) ? 'A note is pinned' : 'Nobody has written yet'; }
+export function say(n) { const l = M.talk(n), t = l[l.length - 1]; return t ? `${t.who === M.me() ? 'You' : t.who}: “${cut(t.text, 80)}”` : S.talkUnread ? 'Could not be read' : noteOf(n) ? 'A note is pinned' : 'Nobody has written yet'; }
 export const mark = n => { const c = news(n); return c > 1 ? String(c) : c > 0; };
 const FEW = 6;
 export function draw(n) {
@@ -38,7 +38,7 @@ export function draw(n) {
   const one = t => { const own = t.who === M.me(), k = `msg:${t.id}`, on = K.open.has(k), sure = K.open.has(`gone:${t.id}`);
     return `<li class="${own ? 'own' : ''}"><button type="button" class="billmsg-by" aria-expanded="${on}" ${does('billmessages-open', t.id)}>${fresh.has(t.id) ? '<i class="billmsg-new">New</i>' : ''}<span>${esc(M.saidBy(t))}</span><span class="sr">, reply, copy or take back</span>${DOTS}</button><p>${named(t.text)}</p>${M.became?.(t) ? `<p class="u-note">${esc(M.became(t))}</p>` : ''}${!on ? '' : sure ? `<div class="billpage-also"><p class="u-note">People may have it already, and it cannot be put back.</p><button type="button" class="p-quiet" ${does('billmessages-back', t.id)}>Take it off the bill</button><button type="button" class="p-quiet" ${does('billmessages-sure', t.id)}>Keep it</button></div>`
       : `<div class="billpage-also">${own ? '' : `<button type="button" class="p-quiet" ${does('billmessages-reply', n, t.who)}>Reply</button>`}<button type="button" class="p-quiet" ${does('copy', t.text)}><span>Copy</span> <i></i></button>${own || M.admin() ? `<button type="button" class="p-quiet" ${does(DEMO ? 'billmessages-back' : 'billmessages-sure', t.id)}>Take it back</button>` : ''}</div>`}</li>`; };
-  return `<div class="billpage-part">${pinned(n, b)}${show.length < l.length || all ? `<button type="button" class="billpage-more" aria-expanded="${all}" ${does('billpage-more', key)}>${all ? 'Show fewer' : `Show all ${l.length}`}${line('down', 24)}</button>` : ''}${l.length ? `<ol class="billmsg">${show.map(one).join('')}</ol>` : ''}${b.stage === 'stopped' && !l.length ? '<p class="u-note">Nobody has written on this bill.</p>' : ''}${K.sayBox(n)}
+  return `<div class="billpage-part">${pinned(n, b)}${show.length < l.length || all ? `<button type="button" class="billpage-more" aria-expanded="${all}" ${does('billpage-more', key)}>${all ? 'Show fewer' : `Show all ${l.length}`}${line('down', 24)}</button>` : ''}${l.length ? `<ol class="billmsg">${show.map(one).join('')}</ol>` : ''}${S.talkUnread ? '<p class="u-note">What the team has written could not be read just now. Reload the page to try again.</p>' : b.stage === 'stopped' && !l.length ? '<p class="u-note">Nobody has written on this bill.</p>' : ''}${K.sayBox(n)}
     <button type="button" class="p-quiet" ${does('leaf', 'wrote', n)}>Write something down, without telling anybody</button></div>`;
 }
 const DOTS = '<svg class="billmsg-dots" width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg>';

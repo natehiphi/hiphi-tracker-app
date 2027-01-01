@@ -129,7 +129,7 @@ def year(p, tag, on, k, want, wide=1440):
 def talks(p): t = year(p, 'final talks', at((2026, 4, 21)), dict(conference=5, governor=2, enacted=1), ['5 of our bills are in final talks', 'Wed 29 April', 'In final talks']); t.done('final talks')
 @test
 def governor(p):
-    t = year(p, 'governor', at((2026, 6, 1)), dict(governor=4, enacted=3), ['4 of our bills wait for the Governor', 'about Tue 30 June', 'about Tue 14 July', 'With the Governor']); pg = t.pg; pg.evaluate("() => window.__nextup.APP.leaf('picture-list', 'law|all')"); s = leaf(pg, 'Became law'); ok('Act 41' in s, 'governor: a law has the number of its Act', s[:300]); t.done('governor')
+    t = year(p, 'governor', at((2026, 6, 1)), dict(governor=4, enacted=3), ['4 of our bills wait for the Governor', 'about Tue 30 June', 'about Wed 15 July', 'With the Governor']); pg = t.pg; pg.evaluate("() => window.__nextup.APP.leaf('picture-list', 'law|all')"); s = leaf(pg, 'Became law'); ok('Act 41' in s, 'governor: a law has the number of its Act', s[:300]); t.done('governor')
 @test
 def between(p):
     def setup(rec):

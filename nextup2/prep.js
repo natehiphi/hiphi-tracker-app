@@ -1,6 +1,7 @@
 // Next Up 2: getting the issues ready for the next session (R-451, home-43). Between two sessions Big Picture has one line for each issue: who owns it and what is still missing.
 // The steps, who may do them and what is saved are Staff v6's (staff6/prep.js: issues, one part at a time; Mark ready is prep_state). Approving is in Setup. The step about the public page is left out (R-449).
 import * as M from './m.js';
+import * as C from './count.js';
 import * as U from './ui.js';
 import * as A from './act.js';
 import { change } from './issuework.js';
@@ -27,6 +28,9 @@ const rows = l => `<ul class="u-rows picture-bills prep-rows">${l.map(i => `<li 
 const mine = who => sorted(live().filter(i => who !== 'me' || owns(i) || helps(i)));
 /** ready(who): the lines for Big Picture; '' when there is no issue */
 export const ready = who => { const l = mine(who), n = l.filter(i => /^(ready|approved)$/.test(stateOf(i))).length, due = S.issuePrep?.due; if (!l.length) return ''; return `<p class="prep-say">${n} of ${l.length} ${l.length === 1 ? 'issue is' : 'issues are'} ready for ${next()}${due ? `. ${M.toT(`${due}T23:59:00-10:00`) < M.now() ? 'They were due' : 'Due'} ${esc(M.date(M.toT(`${due}T12:00:00-10:00`)))}` : ''}.</p>${rows(l.slice(0, SHOWN))}${l.length > SHOWN ? `<button type="button" class="picture-go picture-more" ${does('leaf', 'prep-all', who)}>See all ${l.length}</button>` : ''}`; };
+// Between two sessions this is the work there is: one line on the first page and in "With you", for whoever owns issues that are not ready (round 1: "Nothing due" while 5 of 10 were late).
+(APP.extra ||= []).push(() => { if (C.season().key !== 'between') return []; const l = live().filter(i => owns(i) && !/^(ready|approved)$/.test(stateOf(i))), due = S.issuePrep?.due, t = due && M.toT(`${due}T12:00:00-10:00`); if (!l.length) return [];
+  return [{ id: 'prep', aside: true, title: `${l.length} of your issues still ${l.length === 1 ? 'needs' : 'need'} something`, say: due ? `${t < M.now() ? 'Due since' : 'Due'} ${M.date(t)}` : `To be ready for ${next()}`, label: 'See them', press: ['leaf', 'prep-all', 'me'] }]; });
 U.panel('prep-all', who => { const l = mine(who); return { title: 'Getting ready', sub: `${l.length} ${l.length === 1 ? 'issue' : 'issues'}`, html: rows(l) }; });
 
 // ---------- one issue ----------

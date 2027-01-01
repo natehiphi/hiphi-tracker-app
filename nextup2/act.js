@@ -87,7 +87,7 @@ async function done(id, url) {
     // changed: the page brings the first changed paragraph into view (app.js)
     if (why && !unread) try { stop(why === 'changed' ? `${b.number}: the words changed since you read them. Read the new ones, then approve. Nothing was approved.` : `${b.number}: read the testimony first, then approve it. Nothing was approved.`); } catch (x) { if (why === 'changed') x.changed = id; throw x; } }
   if (k === 'approve' || k === 'second') { readBy(j); await step(j, 'approve'); saveStore(); const left = mark(j); const next = !DEMO && (db.drafts[b.id] || []).find(x => x.id === d.id)?.status === 'second_review' ? 'second_review_requested' : 'approved';
-    return Object.assign(e, { say: `${b.number} ${k === 'approve' ? 'approved' : 'looks good'}`, unread: unread ? `${k === 'approve' ? 'Approved' : 'Looks good'}. The Doc could not be read, so late changes were not checked.` : '', gone: heard(j, next), until: DEMO ? null : Date.now() + TEN, back: async () => { await mineYet(j, left); await step(j, 'unapprove'); saveStore(); } }); }
+    return Object.assign(e, { say: `${b.number} approved`, unread: unread ? `Approved. The Doc could not be read, so late changes were not checked.` : '', gone: heard(j, next), until: DEMO ? null : Date.now() + TEN, back: async () => { await mineYet(j, left); await step(j, 'unapprove'); saveStore(); } }); }
   stop('There is nothing to finish here.');
 }
 /** The hearing has begun and nobody said whether the testimony went in: no, it did not. The line on the bill is the one the staff app writes and reads. */
@@ -259,6 +259,8 @@ export async function going(h, on) {
   const d = M.dayOf(h.at), which = `${d === 0 ? '' : d === 1 ? 'tomorrow, ' : `${M.date(h.at)}, `}${M.time(h.at)}, ${M.roomSay(h)}`;
   await set(!!on); return { on: `att:${h.id}`, say: on ? `You are going: ${which}` : 'You are not going', back: () => set(!on) };
 }
+/** what tells a teammate that a job was given to them: only this one, and that it is new to them (round 1: an ordinary reminder came up, naming others) */
+export const gaveSays = (j, who) => { const d = M.due(j), day = M.dayOf(d.t) === 0 ? `${M.time(d.t)} today` : M.when(d.t); return `@${String(M.personOf(who)?.full_name || who).split(' ')[0]} I gave you ${j.bill}, ${j.b.name}: ${M.lowTitle(j)}${j.kind === 'check' ? '' : `, ${M.isPast(j) ? 'accepted until' : 'due'} ${day}`}.`; };
 export const nudgedBy = who => how(who, 'chat');
 /** the words of a nudge. They are shown before it goes, and these are what goes. */
 export const nudgeSays = (j, to) => { const who = to || M.others(j)[0], a = M.personOf(who), l = M.toNudge(j, who), v = l.map(x => nudgeVerbs(x, meId())), same = v.every(x => x[1] === v[0][1]), till = x => x.kind === 'check' ? '' : ` ${x.late ? 'until' : 'by'} ${M.when(x.cap)}`;
@@ -266,8 +268,8 @@ export const nudgeSays = (j, to) => { const who = to || M.others(j)[0], a = M.pe
   return `@${String(a?.full_name || who).split(' ')[0]} please${what.replace(/,$/, '')}.`.replace(/\.\.$/, '.'); };
 export async function nudge(id, to) { const j = job(id), who = to || M.others(j)[0], more = M.toNudge(j, who).length - 1, about = `${j.bill}${more ? ` and ${more} more` : ''}`, m = await DB.sendMessage(j.b.id, nudgeSays(j, who)); saveStore(); return { job: id, bill: j.bill, on: `m:${m.id}`, say: nudgedBy(who) ? `${who} was sent a message about ${about}` : `Your message to ${who} is on ${j.bill}${more ? `, about ${about}` : ''}. Their alerts for messages are off`, back: DEMO ? async () => { await DB.deleteMessage(m); saveStore(); } : null }; }
 export const open = id => M.pick(id);
-// A line is set aside whole: its other bills do not come up in its place.
-export function notNow(id) { const o = own(), j = job(id), was = o.put.slice(), all = M.lineOfJob(id).map(x => x.id), ids = all.length ? all : [id]; o.put = o.put.filter(x => !ids.includes(x)).concat(ids); saveMine(); return { notNow: true, job: id, bill: j.bill, on: 'put', say: `${j.bill}, not now`, back: async () => { o.put = was; saveMine(); } }; }
+// One testimony is put down, the one that was pressed: the next of its line takes its place. Asks that go in one email are put down together, and the message says how many.
+export function notNow(id) { const o = own(), j = job(id), was = o.put.slice(), all = M.asking(j) ? M.lineOfJob(id).map(x => x.id) : [], ids = all.length ? all : [id]; o.put = o.put.filter(x => !ids.includes(x)).concat(ids); saveMine(); return { notNow: true, job: id, ids, bill: j.bill, on: 'put', say: `${j.bill}${ids.length > 1 ? ` and ${ids.length - 1} more` : ''}, not now`, back: async () => { o.put = was; saveMine(); } }; }
 
 // ---------- no testimony this time ----------
 // A message on the bill in fixed words (build.js reads them back), sent the way every message is. Undo takes the message back.

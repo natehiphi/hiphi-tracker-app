@@ -217,3 +217,22 @@ main{grid-row:3;display:grid;grid-template-rows:minmax(0,1fr);min-height:0;min-w
 @media (max-width:999px){#v-next-up .nx-awaynotes{max-height:none;padding:0 20px;flex:none}}
 /* the sentence over the names, where the lead of a bill is chosen */
 .p-first{margin-bottom:var(--s4)}
+
+/* the first stop of the keyboard: past the menu, to the page. Seen only while it has the focus */
+.skip{position:fixed;left:16px;top:12px;z-index:80;min-height:44px;padding:0 20px;background:var(--ink);color:var(--white);font-weight:700;border-radius:0 22px 22px 0}
+.skip:focus-visible{width:auto;height:auto;clip-path:none}.skip:not(:focus-visible){min-height:0;padding:0}
+/* on a phone the line with Undo shrinks once the page has changed: the way back stays, the words have been read */
+@media (max-width:999px){#undo.small{left:auto;right:16px;translate:0 0;width:auto;min-height:48px;padding:0 8px}#undo.small>:not(button){display:none}#undo.small>button:not(:first-of-type){display:none}}
+/* Windows' own strong colours take every background away: what is told apart only by its colour gets a line */
+@media (forced-colors:active){
+  .btn,#undo,#leaf,.fld,.nx-card,.li-chip,.stand button,.u-tops span,.picture-g,#leaf .leaf-head{border:1px solid CanvasText}
+  [aria-pressed=true],[aria-current=page],[aria-checked=true]{outline:3px solid Highlight;outline-offset:-3px}
+  :focus-visible{outline:3px solid Highlight}
+  .picture-marks i,.picture-jobs i{border:1px solid CanvasText}.picture-marks i.on,.li-new{background:Highlight;forced-color-adjust:none}
+}
+/* on paper: the page's words, all of them, without the menu and the presses */
+@media print{
+  html,body,#page,main,main>.view,.li,.li-main,.stage{height:auto!important;min-height:0!important;min-width:0!important;max-height:none!important;overflow:visible!important;position:static!important;display:block!important}
+  main>.view[hidden],header,#undo,.skip,.u-tops,.li-tops,.li-do,.li-side,.li-foot,.li-box,.btn,.u-nudge,.team-take,.picture-go,.li-chips button[aria-pressed=false]{display:none!important}
+  body{background:#fff}.li-r,.picture-rows>li,.u-rows>li,.wy-list>li{break-inside:avoid}
+}

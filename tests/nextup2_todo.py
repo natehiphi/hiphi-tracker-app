@@ -22,7 +22,7 @@ class Practice:
         if SHOTS: self.pg.screenshot(path=f'{SHOTS}/{name}.png')
     def done(self, tag): ok(not self.errs, f'{tag}: no script error', ' | '.join(self.errs[:3])); self.b.close()
 
-TITLES = re.compile(r'^(Write the testimony|Fix it and send it again|Approve (.+’s|your|the) testimony|Give the second approval|File the testimony|Did it go in\?|Ask (the chair|Chairs? .+?) (for a (hearing|vote)|again)|Choose our (side|position)|Choose a lead)$')
+TITLES = re.compile(r'^(Write the testimony|Fix the testimony|Approve (.+’s|your|the) testimony|Give the second approval|File the testimony|Did it go in\?|Ask (the chair|Chairs? .+?) (for a (hearing|vote)|again)|Choose our (side|position)|Choose a lead)$')
 MINE = "return M.mine(M.me()).flatMap(j => [j, ...(j.more||[])]).map(j => ({kind:j.kind, title:M.kind(j).title, bill:j.bill, mon:j.b.position==='m', lead:j.b.leadIds.includes(M.meId()), ids:j.ids.includes(M.meId()), writer:j.d?.submitted_by===M.meId(), today:M.isToday(j), later:!!j.later}))"
 
 @test
@@ -223,7 +223,7 @@ def one_approval_waited(p):
     ok(t.text('#v-next-up .open').startswith('Give the second approval'), 'seconds before: it is still a second look', t.text('#v-next-up .open')[:200]); t.pg.wait_for_timeout(4200); t.pg.evaluate("() => { window.__nextup.M.refresh('own'); window.__nextup.APP.redraw(); }"); t.pg.wait_for_timeout(700); s = t.text('#v-next-up .open'); ok(s.startswith('It needs no second approval now') and 'Kevin files it next' in s and ENOUGH in s, 'then: it needs no second look now, and who files it', s[:300]); t.shot('one-gone'); t.done('the hours begin')
     # Past the deadline, and once the hearing has begun.
     t = late(p, 'KV', 'file'); move = """async ([id, due, start]) => { const { S } = await import('/staff6/data.js'), M = window.__nextup.M, d = Object.values(S.drafts).flat().find(d => d.id === id), h = S.hearings.find(h => h.id === d.hearing_id); h.testimony_deadline = new Date(Date.now() + due * 36e5).toISOString(); h.scheduled_at = new Date(Date.now() + start * 36e5).toISOString(); M.refresh('own'); window.__nextup.APP.redraw(); }"""
-    t.pg.evaluate(move, [t.id, -2, 22]); t.pg.wait_for_timeout(500); t.go('next-up', t.id); s = t.text('#v-next-up .open'); ok(kinds_of(t) == ['late'] and 'One approval is enough, because the Capitol’s deadline has passed' in s and 'Late, but the Capitol still accepts it' in s, 'past the deadline: late, and one approval is enough', s[:300])
+    t.pg.evaluate(move, [t.id, -2, 22]); t.pg.wait_for_timeout(500); t.go('next-up', t.id); s = t.text('#v-next-up .open'); ok(kinds_of(t) == ['late'] and 'One approval is enough, because the Capitol’s deadline has passed' in s and 'Past the deadline, ' in s, 'past the deadline: late, and one approval is enough', s[:300])
     t.pg.evaluate(move, [t.id, -25, -1]); t.pg.wait_for_timeout(500); ok(kinds_of(t) == ['check'], 'the hearing has begun: whoever was to file it is asked if it went in', kinds_of(t)); t.done('later')
 
 @test
