@@ -4,7 +4,7 @@
 .ln-head{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:var(--s5);align-items:start;margin-top:var(--s2)}
 .ln-page h1.d{font-size:var(--t5b);line-height:1.04;max-width:22em}
 .ln-head h1 .num{font-weight:500;color:var(--quiet);font-size:.6em;letter-spacing:0;white-space:nowrap}
-.ln-say{font-size:var(--t4);line-height:1.25;margin-top:var(--s3);max-width:36em;text-wrap:pretty}
+.ln-what{margin:var(--s2) 0 0;font-size:var(--t2);line-height:1.4;max-width:44em;text-wrap:pretty}.ln-say{font-size:var(--t4);line-height:1.25;margin-top:var(--s3);max-width:36em;text-wrap:pretty}
 .ln-facts{display:flex;flex-wrap:wrap;gap:var(--s2);margin-top:var(--s4)}/* what can be changed or done about it: quiet beside its one dark button */
 .ln-facts .btn{background:var(--field);box-shadow:none;border-color:transparent}.ln-facts .btn:hover{background:var(--field-lift)}
 .ln-do{width:min(440px,36vw)}.ln-under{margin-top:var(--s5)}

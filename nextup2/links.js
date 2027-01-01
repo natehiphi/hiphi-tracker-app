@@ -10,7 +10,7 @@ export const PLACES = ['next-up', 'next-up/all', 'picture', 'picture/yours', 'pi
   'legislators', 'committees', 'team', 'coalitions', 'supporters', 'find', 'me', 'me/messages', 'me/alerts', 'me/help', 'setup', 'plan'];
 /** the lines of a thing, in their order, with the name each has in the window's title */
 export const LINES = {
-  bill: { testimony: 'Testimony', points: 'Talking points', messages: 'Messages', decides: 'Who decides next', facts: 'History and facts' },
+  bill: { testimony: 'Testimony', points: 'Talking points', messages: 'Messages', decides: 'Who decides next', todo: 'To do', facts: 'History and facts' },
   issue: { bills: 'Bills', testimony: 'Testimony', points: 'Talking points', messages: 'Messages', decides: 'Who decides next', goal: 'Goal and history' },
   hearing: { bills: 'Bills', points: 'Talking points', decides: 'Who decides next' },
   coalition: { hearings: 'Hearings', bills: 'Bills', team: 'People', update: 'The update' },

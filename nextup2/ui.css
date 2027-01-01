@@ -47,7 +47,7 @@
 .u-bar-on .u-pg{padding-bottom:120px}
 @media (max-width:999px){
   .u-pg{padding:16px var(--edge) 32px}.u-pg h1.d,:is(#v-team,#v-coalitions,#v-supporters,#v-me-alerts,#v-me-help) .u-pg h1.d,:is(#v-team,#v-coalitions,#v-supporters,#v-me-alerts,#v-me-help).u-pg h1.d{font-size:var(--t5)}.u-sub{font-size:var(--t3)}
-  .u-tops{gap:4px 18px;padding:4px var(--edge) 0;overflow-x:auto;scrollbar-width:none;font-size:var(--t2);border-bottom:1px solid var(--line)}.u-tops::-webkit-scrollbar{display:none}.u-tops :is(a,button){min-height:48px}.u-tops button{display:flex;align-items:center;gap:8px;font-weight:650;margin-left:-4px;padding-right:12px}.u-tops .u-way{all:unset}
+  .u-tops{gap:4px 18px;padding:4px var(--edge) 0;flex-wrap:wrap;font-size:var(--t2);border-bottom:1px solid var(--line)}.u-tops :is(a,button){min-height:48px}.u-tops button{display:flex;align-items:center;gap:8px;font-weight:650;margin-left:-4px;padding-right:12px}.u-tops .u-way{all:unset}
   .u-rows :is(button,a){grid-template-columns:minmax(0,1fr) 24px;min-height:60px}.u-rows b,.u-rows span{grid-column:1}.u-rows i{display:none}.u-rows svg{grid-column:2;grid-row:1/span 2}
   .u-facts div{grid-template-columns:minmax(0,1fr);gap:2px}
   #u-menu{inset:auto 0 0;max-width:none;max-height:calc(100dvh - 48px);padding:var(--s4) var(--s3) calc(var(--s4) + env(safe-area-inset-bottom));border-radius:var(--r) var(--r) 0 0}#u-menu>button{min-height:52px;font-size:var(--t3)}
@@ -56,3 +56,4 @@
   .u-send{justify-self:stretch;justify-content:center}.u-small{min-height:44px;height:44px}
   #u-bar{left:0;right:0;bottom:var(--foot);border-radius:0;padding:6px 8px 6px 16px;gap:8px}#u-bar button{padding:0 10px}
 }
+.u-send[hidden]{display:none}

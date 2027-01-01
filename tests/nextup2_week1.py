@@ -200,7 +200,7 @@ def name_waits(p):
     t = Practice(p, 'KV'); n = t.js("return M.bills().find(b => !b.named && b.stage !== 'stopped').number"); LEAF = "n => window.__nextup.APP.leaf('bill', n)"; t.pg.evaluate(LEAF, n); t.pg.wait_for_timeout(600)
     pen = lambda: (t.pg.evaluate("n => window.__nextup.APP.leaf('billmenu-name', n)", n), t.pg.wait_for_timeout(500)); pen(); box = t.pg.locator('#leaf .u-form input'); ok(box.input_value() == '' and 'Without one it is called' in t.text('#leaf'), 'no name yet: the box is empty, and says what the bill is called without one', [box.input_value(), t.text('#leaf')[:200]])
     box.fill('A plain short name'); t.press('#leaf .u-send', 1000); t.pg.locator('#v-bill [data-a^="billmenu-more:"]').click(); t.pg.wait_for_timeout(300); s = t.text('#u-menu'); ok('Short name' in s and 'Waits for a yes' in s, 'the bill says that the name waits', s[:300]); t.shot('name-waits'); t.pg.keyboard.press('Escape')
-    pen(); ok(t.pg.locator('#leaf .u-form input').input_value() == 'A plain short name' and '“A plain short name” waits for an admin to say yes' in t.text('#leaf').replace('\xa0', ' '), 'and the box holds it, and says so', t.text('#leaf')[:200]); t.done('name')
+    pen(); ok(t.pg.locator('#leaf .u-form input').input_value() == 'A plain short name' and '“A plain short name” Waits for an admin’s yes' in t.text('#leaf').replace('\xa0', ' '), 'and the box holds it, and says so', t.text('#leaf')[:200]); t.done('name')
 
 @test
 def chair_says_first(p):
@@ -239,7 +239,7 @@ def in_plain_words(p):
 def read_right(p):
     """a day next week stands with its date; the count of missed testimony is the one Team shows; a change note being typed leaves a teammate's earlier one alone; two who may look are not said to start it"""
     t = Practice(p, 'KR'); r = t.js("return M.mine('Kris').map(j => [j.bill, M.dayOf(M.due(j).t), M.dayOnly(M.due(j).t)])"); allwith(t); s = t.pg.locator('#v-next-up-all .wy-row .wy-t').all_inner_texts(); f = [x for x in s if re.search(r'^\w{3} \d+( \w+)?$', x)]
-    ok(bool(f) == any(d > 1 for _, d, o in r), 'a later day stands with its date', [r, s]); ok(all(re.search(r'^((Late, until\s)?\d+:\d\d\s[AP]M|Today|Tomorrow|\w{3} \d+( \w+)?|\d+|)$', x.strip()) for x in s), 'today is a time, a late one says until when, tomorrow a word', s); t.shot('dates')
+    ok(bool(f) == any(d > 1 for _, d, o in r), 'a later day stands with its date', [r, s]); ok(all(re.search(r'^(\d+:\d\d\s[AP]M|Today|Tomorrow|\w{3} \d+( \w+)?|\d+|)$', x.strip()) for x in s), 'today is a time, a late one says until when, tomorrow a word', s); t.shot('dates')
     n = t.pg.evaluate("""async () => { const { S } = await import('/staff6/data.js'), M = window.__nextup.M, seen = new Set(), l = M.state().jobs.filter(j => /^(approve|second)$/.test(j.kind) && !j.done && j.h && !seen.has(j.h.id) && seen.add(j.h.id)).slice(0, 3), id = w => S.advocates.find(a => a.initials === w).id;
       l.forEach((j, i) => { S.assignments[j.b.id] = [id(i < 2 ? 'KR' : 'MR')]; if (i > 1) j.d.submitted_by = id('MR'); const h = S.hearings.find(h => h.id === j.h.id); h.scheduled_at = new Date(Date.now() - 5 * 36e5).toISOString(); h.testimony_deadline = null; }); M.refresh('own'); window.__nextup.APP.draw(); const g = M.missedLately(); return [g.length, g.filter(x => x.mine).length]; }""")
     t.pg.wait_for_timeout(500); foot = allwith(t); team = sheet(t, '#picture/team', '#v-picture-team'); ok(n[1] >= 2 and foot.count('No testimony went in') == n[1], 'All with you names each one that concerns you', [n, foot[-400:]]); miss = t.pg.evaluate("() => { const h = [...document.querySelectorAll('#v-picture-team aside h2')].find(e => e.textContent === 'No testimony went in'); return h ? h.nextElementSibling.children.length : 0; }"); ok(miss == n[0], 'and Team lists every one', [n, miss, team[-300:]]); t.done('read right')
@@ -304,7 +304,7 @@ def late_only_when_missed(p):
     t = Practice(p, 'KR'); r = t.js("""const j = M.dueToday().find(x => !M.has(x) && x.kind !== 'check' && !x.late && x.cap > M.now()), who = M.others(j)[0];
       M.state().jobs.filter(x => x.ids.includes(M.idOf(who))).forEach(x => { x.behind = !x.late; x.missed = null; x.late = false; }); APP.leaf('team'); return [j.id, M.time(j.cap), who];""")
     t.pg.wait_for_selector('#v-picture-team h1'); t.pg.wait_for_timeout(500); row = ' '.join(t.pg.locator(f'#v-picture-team [data-j="{r[0]}"]').inner_text().replace('\xa0', ' ').split())
-    ok(row and 'Late' not in row and row.startswith(re.sub(r':00 ', ' ', r[1])[:2]), 'Team: the time it is due, not "Late"', [r, row])
+    ok(row and 'Late' not in row and 'Behind' not in row and row.startswith(re.sub(r':00 ', ' ', r[1])[:2]), 'Team: the time it is due, not "Late"', [r, row])
     man = sheet(t, f'#teammate/{r[2].lower()}', '#v-teammate'); ok('late' not in man.lower().split('leads')[0] and 'Late' not in t.pg.locator(f'#v-teammate [data-j="{r[0]}"]').inner_text(), 'their own page: the same', man); t.shot('not-late'); t.done('not late')
 
 @test

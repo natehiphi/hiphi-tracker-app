@@ -124,6 +124,13 @@ def a_person(p):
     t = Page(p, '#supporter/demo-p1/agreed'); x = t.text('.ln-open'); ok('Our emails Said yes' in x and 'by first name and island' in x and 'spring 2025 list.csv' in x and 'Only they can change' in x, 'what they agreed to, as they gave it', x); ok(t.js("() => !document.querySelector('.ln-open').querySelector('button,input,select')"), 'and no press that sets it'); t.quiet('a person'); t.done('agreed')
 
 @test
+def words_on_top(p):
+    """an admin's phone has five parts under People: all five words in sight, none cut at the edge, and each leads to its page"""
+    for w, h in ((390, 844), (360, 740)):
+        t = Page(p, '#supporters', w=w, h=h); t.see('.li-r'); r = t.js("() => [...document.querySelectorAll('.u-tops')].filter(e => e.getBoundingClientRect().height).map(e => ({ wide: e.scrollWidth - e.clientWidth, cut: [...e.querySelectorAll('a,button')].filter(b => { const r = b.getBoundingClientRect(); return r.left < 0 || r.right > innerWidth; }).map(b => b.innerText), words: [...e.querySelectorAll('a,button')].map(b => b.innerText) }))")
+        ok(len(r) == 1 and r[0]['wide'] <= 0 and not r[0]['cut'] and r[0]['words'] == ['Legislators', 'Committees', 'Team', 'Coalitions', 'Supporters'], f'{w}: the words on top fit', r); t.press('.view:not([hidden]) .u-tops a[href="#committees"]', 'Committees'); ok(t.js('() => location.hash') == '#committees', f'{w}: and lead to the other parts of People', t.js('() => location.hash')); t.done(f'tops-{w}')
+
+@test
 def not_for_everybody(p):
     t = Page(p, '#supporters', me='KR'); ok('Only admins see the supporters' in t.text('main') and not keys(t), 'one plain line', t.text('main')[:300]); t.go('#supporter/demo-p3'); ok('Only admins see the supporters' in t.text('main') and not any(s in t.text('body') for s in SECRETS), 'also at a person’s address', t.text('main')[:300]); ok('Supporters' not in t.text('.u-tops'), 'and it is not among the pages of People')
     ok(t.js("() => !window.__nextup.APP.extra.flatMap(f => f()).some(x => /^supporters/.test(x.id))"), 'no follow-up on their first page')

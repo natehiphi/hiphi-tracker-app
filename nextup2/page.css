@@ -67,6 +67,7 @@
 .p-who button{font-weight:600;line-height:44px;border-radius:var(--s1);padding:0 2px}.p-who button:hover{text-decoration:underline;text-underline-offset:4px;text-decoration-thickness:2px}
 .p-say .p-send{display:flex}
 .pg .p-say .p-who{gap:0 var(--s3)}.pg .p-say .p-who button{font-weight:550;font-size:var(--t1);line-height:32px}
+.p-who .p-next{text-decoration:underline;text-underline-offset:4px;text-decoration-thickness:2px}.p-who .p-next i{font-style:normal;font-weight:500;margin-left:var(--s2);color:var(--quiet)}
 /* one line in a leaf that leads to a count or a list: the number is what is read */
 
 /* on a page, Send is an outline until something is typed: the one dark button is the job's */
@@ -88,6 +89,8 @@
   .pg .p-go{min-height:44px}
 
   .pg .p-say .p-who button{line-height:44px}
+  /* Send stands right under the box, before the names: with three rows of names between them it lay under the bar (R-451) */
+  .p-say .p-send{flex-wrap:wrap}.p-say .p-send .btn{order:-1;margin-left:auto}.p-say .p-who{flex-basis:100%}
   .p-back{line-height:44px;top:0}
 
   .ct-row{grid-template-columns:minmax(0,1fr);row-gap:var(--s2);padding:14px 0}

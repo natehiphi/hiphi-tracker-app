@@ -17,5 +17,5 @@
 .coalitions-say{line-height:1.45;max-width:38em;margin-bottom:var(--s4);text-wrap:pretty}
 @media (max-width:999px){
   .coalitions-foot .coalitions-link,.coalitions-who .coalitions-link{display:inline-flex;align-items:center;min-height:44px}.coalitions-who{gap:0}
-  .coalitions-rows>li{gap:var(--s3)}.ln-say .coalitions-link{padding-block:8px}
+  .coalitions-rows>li{gap:var(--s3)}.ln-say .coalitions-link{padding-block:11px}
 }

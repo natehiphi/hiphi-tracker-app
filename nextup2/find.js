@@ -1,4 +1,4 @@
-// The search engine behind the one box, "Find or do anything" (R-438). It draws nothing: search(q) answers with a list of
+// The search engine behind the one box, "Find a bill, a person or a page" (R-438). It draws nothing: search(q) answers with a list of
 // { type, id, title, ... } and search.js decides how each one looks. An action comes with run(), which the caller puts through APP.change.
 import * as M from './m.js';
 import { yearSay, wordsIn } from './fetched.js';
@@ -20,10 +20,10 @@ const notesByLeg = () => { const m = new Map(); M.notesAbout(t => t.leg).forEach
 const PLACES = [
   ['other', 'Other possible action items', () => '', 'other possible action items ideas what else spare time'],
   ['me/alerts', 'Alerts', () => 'Choose what reaches you, by Slack or email', 'alerts follow lead only notifications slack email settings change my address preferences remind reminders turn off'],
-  ['picture/team', 'Who is behind', () => { const n = new Set(M.behind().flatMap(j => M.who(j) || [])).size; return n ? `${M.behind().length} ${M.behind().length === 1 ? 'job is' : 'jobs are'} late` : 'Nothing is late'; }, 'behind late team who nudge overdue day'],
+  ['picture/team', 'Who is behind', () => { const n = new Set(M.behind().flatMap(j => M.who(j) || [])).size; return n ? `${M.behind().length} ${M.behind().length === 1 ? 'job is' : 'jobs are'} behind` : 'Nobody is behind'; }, 'behind late team who nudge overdue day'],
   ['nolead', 'Bills with no lead', () => few(M.noLead().length), 'no lead nobody leading unassigned without lead'],
   ['sort', 'New bills to sort', () => APP.toSort ? `${APP.toSort} to go${APP.sortMany ? ', older ones may follow' : ''}` : APP.sortMany ? 'None in the newest 400' : 'None waiting', 'new bills sort triage watch decide'],
-  ['help', 'Capitol words and dates', () => '', 'help words dates deadlines glossary calendar'],
+  ['help', 'Capitol words and dates', () => '', 'capitol words dates deadlines glossary calendar'],
   ['week', 'Hearings this week', () => '', 'hearings hearing week schedule calendar going to attending attend'],
   ['bills/testimony', 'All testimony', () => 'Where all testimony stands, and earlier ones', 'testimony letters all written approve approval waiting filed earlier past reuse'],
   ['legislators', 'Legislators', () => allOf(), 'legislators directory senate house where they stand'],
@@ -35,7 +35,7 @@ const PLACES = [
   ['coalitions', 'Coalitions', () => '', 'coalitions coalition partners groups campaigns'],
   ['supporters', 'Supporters', () => 'For admins', 'supporters supporter contacts people public', () => !!APP.views.supporters?.top],
   ['me/messages', 'Messages', () => 'What teammates wrote to you', 'messages message inbox updates unread read'],
-  ['colours', 'Colours', () => 'Choose your own', 'colours colors colour color palette theme look'], ['start', 'Getting started', () => 'The first steps, ticked by themselves', 'getting started new first steps checklist', () => !!KIT.starting?.()],
+  ['colours', 'Colors', () => 'Choose your own', 'colours colors colour color palette theme look'], ['start', 'Getting started', () => 'The first steps, ticked by themselves', 'getting started new first steps checklist', () => !!KIT.starting?.()],
   ['me/help', 'Help and keys', () => 'How do I, and the keys', 'help how do keys keyboard shortcuts questions change text size font bigger larger zoom'],
   ['me', 'Your name', () => 'Away, alerts, help, sign out', 'me account profile away vacation sign out log out practice copy more'],
   ['setup', 'Setup', () => 'For admins', 'setup settings admin accounts configuration connections', () => M.admin()],
@@ -57,6 +57,9 @@ const coming = () => M.hearings().filter(h => h.bills.some(n => M.bill(n)?.posit
 function asked(q) {
   const x = E.question(q); if (!x) return [];
   if (x.going) { const l = coming().filter(h => M.dayOf(h.at) < 7), n = l.filter(h => !M.goers(h).length).length; return [{ type: 'ask', id: x.to, going: true, title: x.title, sub: !l.length ? 'No hearing in the next seven days' : !n ? `Somebody goes to each of the ${l.length} in the next seven days` : `${l.length} in the next seven days, nobody is going to ${n === l.length ? 'any of them' : n} yet` }]; }
+  // "who has the most to do": the answer is a name. Counted as on Big Picture, behind it; those with as much stand together.
+  if (x.most) { const all = M.people().map(p => [p, C.withYou(p).length]).filter(y => y[1]).sort((a, b) => b[1] - a[1]), n = all[0]?.[1], top = all.filter(y => y[1] === n).map(y => y[0]), you = p => p === M.me() ? 'you' : p, due = top.length === 1 ? C.today(top[0]).length : 0, next = all.slice(top.length, top.length + 2);
+    return [{ type: 'ask', id: x.to, title: !n ? 'Nobody has anything due' : `${up(M.list(top.map(you)))} ${top.length > 1 || top[0] === M.me() ? 'have' : 'has'} the most to do: ${n} ${n === 1 ? 'job' : 'jobs'}${top.length > 1 ? ' each' : ''}${due ? `, ${due} due today` : ''}`, sub: next.length ? `Then ${M.list(next.map(([p, k]) => `${you(p)} with ${k}`))}` : '' }]; }
   if (x.to) return [{ type: 'ask', id: x.to, title: x.title, sub: x.who ? 'It asks which bill it is about' : '', who: x.who }];
   const row = (f, that) => { const n = LIST.rows('bills', f).length, mine = f.who === 'all' && n ? LIST.rows('bills', { ...f, who: 'me' }).length : 0, whose = f.who === 'me' ? 'Your ' : '';
     return { type: 'ask', id: `#bills?${new URLSearchParams(f).toString().replace(/%2C/g, ',')}`, n, title: up(`${whose}${x.topic ? `${x.topic.length > 40 ? '' : /^[A-Z]{2}/.test(x.topic) ? x.topic : x.topic.toLowerCase()} ` : ''}bills`) + (that.length ? ` that ${that.join(' and ')}` : ''), sub: `${n || 'None'}${mine ? `, ${mine === n ? 'all' : mine} of them yours` : ''}` }; };
@@ -98,6 +101,8 @@ function things(s, out) {
     const ask = M.state().jobs.find(j => !j.done && j.kind === 'ask' && M.has(j) && M.chairsOf(j.b).map(String).includes(String(g.id))); // One that can still wait is not on Next Up, so it is asked from the bill's own page.
     if (ask) act('ask', `Ask ${name} for a hearing`, M.mine(M.me()).some(j => j.id === ask.id || (j.more || []).some(m => m.id === ask.id)) ? ['job', ask.id] : ['page', 'bill', ask.bill], `${M.nameOf(ask.bill)}, ${ask.bill}`); }
   if (sure) DO().filter(x => E.fits(plain(`${x.title} ${{ talk: 'note call called met meeting spoke log conversation', update: 'report partners email newsletter summary', away: 'vacation leave sick out holiday off until back', cal: 'calendar outlook google phone hearings export', issue: 'create add start topic' }[x.id]}`), E.split(s))).forEach(x => { if (!l.some(y => y.id === x.id)) l.push(x); });
+  // "I am sick today", "away on Friday": said of oneself, whatever else stands beside it.
+  if (M.can.away && /\b(away|sick|ill|vacation|holiday|day off|off (?:today|tomorrow|until|on|next|this)|on leave|out (?:today|tomorrow|until|on|next|this))\b/.test(s) && (/\b(i|im|i’m|i'm|am|me|my|say)\b/.test(s) || /^(away|sick|ill|vacation|off|out|on leave)\b/.test(s)) && !/^who\b/.test(s)) { const i = l.findIndex(y => y.id === 'away'); if (i >= 0) l.splice(i, 1); l.push({ ...DO().find(x => x.id === 'away'), said: true }); }
   if (sure) l.push(...admin(E.split(s)));
   return l;
 }
@@ -109,19 +114,28 @@ export function search(q, opt = {}) {
   const placed = p => !p[4] || p[4]();
   const small = E.SMALL, words = E.split(q); if (!words.length) return PLACES.filter(p => placed(p) && plain(p[1]).startsWith(s)).map(placeRow);      // "bills" is a page, and too small a word to look for
   const has = t => E.fits(t, words), own = t => words.every(w => starts(t, w)), hit = text => has(plain(text)), out = [], me = M.me(), bills = M.bills(), asks = opt.part ? [] : asked(q);
+  // Somebody is to be told something: a message stands on a bill, so the answer is that person's "Write to". The other words are the message, and are not looked for.
+  const tell = !opt.part && /^(?:tell|message|write to|text|email) (\p{L}+)\b/u.exec(s), whom = tell && M.people().find(p => p !== M.me() && plain(p) === tell[1]);
+  if (whom && APP.places['team-write']) return [{ type: 'act', id: 'write', title: `Write to ${whom}`, sub: 'It asks which bill it is about', press: ['leaf', 'team-write', whom] }, { type: 'person', id: whom, title: whom, sub: '' }];
   // What is due, and what is on in a room or on a day: asked the way people ask it.
   const on = { today: 0, tomorrow: 1 }[(s.match(/\b(today|tomorrow)\b/) || [])[1]], off = /cancel|\bcalled? off\b/.test(s), isDue = /\b(due|deadlines?|do)\b/.test(s) && (on != null || /\b(week|next|now)\b/.test(s)), room = (s.match(/\broom\s*(\d+)/) || s.match(/^(\d{3})$/) || [])[1];
+  // "medicaid hearings tomorrow" asks for some of that day's hearings, not for all of them: what else was typed must be in one of its bills, or in the name of its committee.
+  const extra = room || off ? [] : words.filter(w => !/^(hearings?|today|tomorrow|moved|our|we|what|which|when|are|any|there|have|do|does|week|this|next)$/.test(w)), aboutIt = h => !extra.length || h.bills.some(n => M.bill(n) && (x => E.fits(`${x.all} ${x.far}`, extra))(lineOf(M.bill(n)))) || E.fits(plain(M.stopName(h.by)), extra);
   if (isDue) M.mine(me).filter(j => on == null ? M.dayOf(M.due(j).t) < 5 : on ? M.dayOf(M.due(j).t) === 1 : M.isToday(j)).forEach(j => out.push({ type: 'job', id: j.id, bill: j.bill, title: M.kind(j).title, sub: `${M.nameOf(j.bill)}, ${j.bill}` }));
-  if (room || (/\bhearings?\b/.test(s) && on != null) || off || /\bmoved\b/.test(s)) M.state().hearings.filter(h => h.at > M.now() - (off ? 72 : 0) && (room ? h.room === room || String(+h.room) === room : off ? h.cancelled && !M.stillOn(h) : /moved/.test(s) ? h.was : !h.cancelled && M.dayOf(h.at) === on)).sort((a, b) => !!a.cancelled - !!b.cancelled || a.at - b.at)
+  if (room || (/\bhearings?\b/.test(s) && on != null) || off || /\bmoved\b/.test(s)) M.state().hearings.filter(h => h.at > M.now() - (off ? 72 : 0) && (room ? h.room === room || String(+h.room) === room : off ? h.cancelled && !M.stillOn(h) : /moved/.test(s) ? h.was : !h.cancelled && M.dayOf(h.at) === on) && aboutIt(h)).sort((a, b) => !!a.cancelled - !!b.cancelled || a.at - b.at)
     .forEach(h => out.push(hearingRow(h)));
+  // None of that day's hearings is about it: that is the answer, and under it what there is.
+  if (!out.length && extra.length && on != null && !opt.part && /\bhearings?\b/.test(s) && !isDue) { const about = search(extra.join(' '), { ...opt, part: true }); if (about.length) return [{ type: 'act', id: 'none', title: `No hearing of ours ${on ? 'tomorrow' : 'today'} is about ${extra.join(' ')}`, sub: 'All hearings of this week', press: ['to', '#week?who=all'] }, ...about]; }
   if (asks[0]?.going) coming().filter(h => M.dayOf(h.at) < 7).sort((a, b) => !!M.goers(b).length - !!M.goers(a).length || a.at - b.at).slice(0, 8).forEach(h => out.push(hearingRow(h)));      // the ones somebody goes to first: that was the question
   if (out.length && (isDue || room || asks[0]?.going)) return [...asks, ...out];
   // Do it: "lead HB 2121", "follow HB 2121", "give HB 2121 to" somebody. Only what the tracker can really do.
   const byNum = n => bills.find(b => plain(b.number) === n);
-  const v = s.match(/^(lead|follow|track)\s+([hs]c?[br]\d+)$/), vb = v && byNum(v[2]);
-  if (vb && v[1] === 'lead' && !M.isLead(vb) && M.mayLead(vb)) out.push({ type: 'do', id: 'lead', bill: vb.number, title: `Lead ${vb.number}`, sub: !M.can.leads && vb.leads.length ? `${vb.name}. You would take it over from ${M.list(vb.leads)}` : vb.name, run: () => A.lead(vb.number) });
+  const v = s.match(/^(lead|follow|track|take)\s+([hs]c?[br]\d+)(?:\s+over)?$/) || (m => m && [m[0], 'take', m[1]])(s.match(/^take over\s+([hs]c?[br]\d+)$/)), vb = v && byNum(v[2]);
+  if (vb && /lead|take/.test(v[1]) && !M.isLead(vb) && M.mayLead(vb)) out.push({ type: 'do', id: 'lead', bill: vb.number, title: `Lead ${vb.number}`, sub: !M.can.leads && vb.leads.length ? `${vb.name}. You would take it over from ${M.list(vb.leads)}` : vb.name, run: () => A.lead(vb.number) });
   if (vb && v[1] === 'follow' && !M.isLead(vb) && !M.follows(vb)) out.push({ type: 'do', id: 'follow', bill: vb.number, title: `Follow ${vb.number}`, sub: vb.name, run: () => A.follow(vb.number, true) });
   if (v) words.splice(0, words.length, v[2]);
+  // A bill's number among other words, "who leads SB 11", "change position HB 2444": that bill is the first answer, and its page has what was asked for.
+  const inIt = v || opt.part ? [] : [...new Set(s.match(/\b[hs]c?[br]\d+\b/g) || [])].filter(n => n !== s).map(byNum).filter(Boolean);
   const g = s.match(/^give\s+([hs]c?[br]\d+)(?:\s+to)?(?:\s+(.+))?$/), who = g?.[2] && M.people().find(p => p !== me && plain(p).startsWith(g[2])), gb = g && byNum(g[1]);
   if (gb) words.splice(0, words.length, g[1]);      // the bill that was named, not every bill with one of these words in it
   if (who && gb) {
@@ -144,6 +158,7 @@ export function search(q, opt = {}) {
   found.sort((a, b) => { for (let i = 1; i < 6; i++) if (a[i] !== b[i]) return a[i] - b[i]; return 0; });
   // A whole issue stands above its bills and says how it stands: yours first, then those named as typed.
   const issues = M.issueNames().filter(x => hit(x) || (words.length > 1 && hit(x + ' issue talking points'))).map(x => { const l = M.billsOn(x); return [x, l, l.some(M.yoursBill) || M.issueRow(x)?.owner_id === M.meId() ? 0 : 1, plain(x).startsWith(s) ? 0 : 1]; });
+  if (inIt.length && !g) { found.splice(0, found.length, ...inIt.map(b => [b]), ...found.filter(([b]) => !inIt.includes(b))); }
   // An issue with nothing alive comes after the bills, unless it is the very thing asked for.
   const put = ([x, l]) => out.push({ type: 'issue', id: M.slug(x), title: x, sub: M.issueStands(l, { over: M.ended() }).short }), up = ([x, l]) => l.some(b => !stopped(b)) || plain(x) === s || !found.some(([b]) => !stopped(b));
   issues.sort((a, b) => a[2] - b[2] || a[3] - b[3]).filter(up).forEach(put);
@@ -188,6 +203,8 @@ export function search(q, opt = {}) {
   if (how) out.unshift(...topics); else out.splice(1, 0, ...topics.slice(0, 2));
   (APP.words || []).forEach(w => { if (hit(w[0]) || (words.length === 1 && plain(w[0]).startsWith(s))) out.push({ type: 'word', id: w[0], title: w[0], sub: w[1], more: w[2] }); });
   // What one can do comes last (search.js), unless its whole name was typed, or two words of one of Setup's.
-  if (!opt.part) { const named = x => plain(x.title) === s || /^setup-/.test(x.id) && ways.length > 1 && ways.every(w => starts(plain(x.title), w)); things(s, out).forEach(x => named(x) ? out.unshift(x) : out.push(x)); }
-  return [...asks, ...out];
+  if (!opt.part) { const named = x => x.said || plain(x.title) === s || /^setup-/.test(x.id) && ways.length > 1 && ways.every(w => starts(plain(x.title), w)); things(s, out).forEach(x => named(x) ? out.unshift(x) : out.push(x)); }
+  // A question about the whole list that was understood to its last word, "bills at risk", is answered by its list: a stopped bill that only has one of those words in it is no answer beside it.
+  const whole = asks.length && !E.question(q).topic && !E.question(q).loose && !/stopped/.test(asks[0].id);
+  return [...asks, ...(whole ? out.filter(x => x.type !== 'bill' || !stopped(M.bill(x.id))) : out)];
 }

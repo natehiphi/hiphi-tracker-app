@@ -36,7 +36,7 @@ def keys_change_the_job(p):
 @test
 def a_finished_job_says_what_is_next(p):
     for size in (LAPTOP, PHONE):
-        t = Copy(p, size=size); w = size[0]; t.pg.click(f'{O} [data-do=finish]'); t.pg.wait_for_selector('#v-next-up .nx-then'); s = t.text('#v-next-up .filed'); ok(s.startswith('Filed Next: fix it and send it again, HB 1562'), f'{w}: it names the next job', s); t.shot(f'moment-{w}')
+        t = Copy(p, size=size); w = size[0]; t.pg.click(f'{O} [data-do=finish]'); t.pg.wait_for_selector('#v-next-up .nx-then'); s = t.text('#v-next-up .filed'); ok(s.startswith('Filed Next: fix the testimony, HB 1562'), f'{w}: it names the next job', s); t.shot(f'moment-{w}')
         t.job('HB 1562'); ok('SB 3025 filed' in t.text('#undo') and 'Undo' in t.text('#undo'), f'{w}: and Undo stays', t.text('#undo')); t.done(f'moment, {w}')
 
 @test
@@ -54,10 +54,10 @@ def the_yellow_line(p):
 
 @test
 def one_order(p):
-    """what closes within two hours, what is late, then the clock: the team's day and the list of all, each with its reason in words"""
+    """the team's day is a timetable, by the clock alone; the list of all is in the order things are done: what closes within two hours, what is late, then the clock; each with its reason in words"""
     t = Copy(p, at='#picture/team'); t.go('#picture/team', '.team-rows'); r = t.js("() => [...document.querySelectorAll('#v-picture-team .team-rows li')].map(e => e.innerText.replace(/\\s+/g, ' '))"); n = [re.search(r'[HS]B \d+', x)[0] for x in r]
-    ok(n[:4] == ['SB 3234', 'SB 3025', 'HB 1562', 'SB 3076'], 'the team’s day: 30 minutes, an hour, then what is late', n); late = [i for i, x in enumerate(r) if 'Late' in x]; plain = [minutes(x) for x in r[max(late) + 1:]]; ok(plain == sorted(plain), 'and the rest by the clock', r); ok('1 hour left' in r[1] and 'Late, until 1:10 PM' in r[2], 'the reason stands in the row', r[:3]); t.shot('team')
-    t.go('#next-up/all', '.wy'); l = t.js("() => [...document.querySelectorAll('.view:not([hidden]) .wy-t')].map(e => e.innerText.replace(/\\s+/g, ' ').trim())"); ok(l[0] == '10:00 AM' and l[1] == 'Late, until 1:10 PM' and l[2] == '11:00 AM', 'all with you: a late one says so where its time stands', l[:5]); t.done('order')
+    at = [minutes(x) for x in r]; ok(n[:3] == ['SB 3234', 'SB 3025', 'HB 1523'] and at == sorted(at), 'the team’s day: by the clock', r); of = dict(zip(n, r)); ok('1 hour left' in of['SB 3025'] and 'Past the deadline, accepted until 1:10 PM' in of['HB 1562'] and 'Behind, due at the Capitol by 2:00 PM' in of['SB 3076'], 'the reason stands in the row', r[:5]); t.shot('team')
+    t.go('#next-up/all', '.wy'); l = t.js("() => [...document.querySelectorAll('.view:not([hidden]) .wy-t')].map(e => e.innerText.replace(/\\s+/g, ' ').trim())"); w = t.text(f'{V} .wy'); ok(l[:3] == ['10:00 AM', '1:10 PM', '11:00 AM'] and 'HB 1562. Past the deadline, accepted until 1:10 PM' in w, 'all with you: a late one says so after its name', [l[:5], w[:400]]); ok(t.js("() => [...document.querySelectorAll('.view:not([hidden]) .wy-t')].every(e => e.scrollWidth <= e.clientWidth + 1)"), 'and no time runs into the words beside it'); t.done('order')
 
 @test
 def yours_is_part_of_everyone(p):
@@ -77,7 +77,7 @@ def numbers_say_whose(p):
 
 @test
 def lists_say_what_they_hold(p):
-    t = Copy(p); t.go('#bills?who=all&hearing=noask', 'h1'); s = t.text(f'{V} h1'); ok('nobody is asking for' in s, 'the title says why these', s)
+    t = Copy(p); t.go('#bills?who=all&hearing=noask', 'h1'); s = t.text(f'{V} h1'); ok('nobody has asked for yet' in s, 'the title says why these', s)
     t.go('#bills?who=all&words=food', 'h1'); s = t.text(); b = t.pg.locator(f'{V} .li-rest', has_text='about food'); ok('“food” in them' in s, 'a word: the title says it is in the bills', s[:200]); n = int(re.search(r'See the (\d+) about', b.inner_text())[1]); b.click(); t.till("() => /subject=/.test(location.hash)"); t.calm(); t.till("n => document.querySelectorAll('#v-bills .li-r').length === n", n); ok(True, f'and the way to all {n} of the subject'); t.done('lists')
 
 @test
@@ -91,7 +91,7 @@ def write_to_a_teammate(p):
 @test
 def colours_have_words(p):
     """no mark is told apart by its colour alone"""
-    t = Copy(p); t.go('#picture', '.picture-jobs'); c = t.js("() => [...new Set([...document.querySelectorAll('.picture-jobs i')].map(e => getComputedStyle(e).backgroundColor))]"); ok(len(c) == 1, 'who has what: one colour, and late is said in words', c); s = t.text(f'{V} .picture-who'); ok('late' in s, 'late in words', s)
+    t = Copy(p); t.go('#picture', '.picture-jobs'); c = t.js("() => [...new Set([...document.querySelectorAll('.picture-jobs i')].map(e => getComputedStyle(e).backgroundColor))]"); ok(len(c) == 1, 'who has what: one colour, and late is said in words', c); s = t.text(f'{V} .picture-who'); ok('behind' in s, 'behind in words', s)
     t.go('#week?who=all&due=1', '.wk-due1'); c = t.js("() => [...new Set([...document.querySelectorAll('.wk-due1')].map(e => getComputedStyle(e).getPropertyValue('--c').trim()))]"); ok(len(c) == 1, 'what is due: one quiet stripe', c); t.go('#ahead', '.ah-line'); c = t.js("() => [...new Set([...document.querySelectorAll('.ah-line')].map(e => getComputedStyle(e, '::before').backgroundColor))]"); ok(len(c) == 1, 'ahead: one quiet stripe', c); t.done('colours')
 
 @test

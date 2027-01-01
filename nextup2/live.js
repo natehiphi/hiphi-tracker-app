@@ -9,7 +9,8 @@ export const looked = () => last;
 // staff6's loader turns a part it could not read into an empty list, and names it (S.loadFailed). Here an empty list would be a wrong answer: "nobody has asked", "there is no letter".
 // So a part that failed keeps what was read before. MUST: without these the page cannot say what to do, so the first time it does not open without them.
 const KEEP = { 'to-dos': ['todos'], 'testimony drafts': ['drafts'], committees: ['committees'], legislators: ['legislators', 'committeeMembers', 'counterparts', 'stances'], 'session deadlines': [], 'chat messages': ['messages', 'chatSeen'], follows: ['followersBy', 'follows'], 'what changed lately': ['sinceEvents', 'recentEvents'], 'the session calendar': ['sessionCal'], 'committee slots': ['slots'], issues: ['issues', 'billIssues'], 'who is going': ['attend'] };
-const MUST = ['to-dos', 'testimony drafts', 'committees', 'legislators', 'session deadlines', 'asks'];
+// The committees' meeting days are among them: the last day to ask is counted from them, and without them it came out days too late (round 1).
+const MUST = ['to-dos', 'testimony drafts', 'committees', 'committee slots', 'legislators', 'session deadlines', 'asks'];
 // sinceVisit: staff6's loader also asks for what the Capitol did since your last visit, for its own Today. Nothing here shows it, and left at 0 it asks for the whole log since 1970, which the database
 // gives up on after 8 seconds: every page waited for that, and then said that a part of the tracker could not be read. So it asks from now on, which is answered at once.
 /** load(): everything, read again. -> the names of the parts that could not be read (they stand as they were). Throws when there is nothing to stand on. */
@@ -18,8 +19,10 @@ export async function load() {
   const bad = (S.loadFailed || []).filter(k => k in KEEP); if (!first) bad.forEach(k => KEEP[k].forEach(x => { if (was[x] !== undefined) S[x] = was[x]; }));
   // Who is going, never read yet: an empty list would read as "nobody is going" (R-440).
   if (!bad.includes('who is going')) S.attendRead = true; S.attendUnread = !S.attendRead;
-  // "It did not go in" is a line on the bill, and staff6 reads only the newest few. Every one of this year's is read here, or a bill would ask again after a week. Not read: then nothing old is asked.
-  const reading = S.supa.from('activity_log').select('bill_id,title,occurred_at').eq('source', 'team').eq('type', 'testimony').like('title', 'Testimony not filed for%').gte('occurred_at', `${new Date().getFullYear()}-01-01T10:00:00Z`).limit(1000).then(r => r, error => ({ error }));
+  // The same for the messages: never read yet is not "nobody has written" (round 1).
+  if (!bad.includes('chat messages')) S.talkRead = true; S.talkUnread = !S.talkRead;
+  // "It did not go in" is a line on the bill, and staff6 reads only the newest few. Every one of this year's and last year's is read here (on New Year's Day a note of the day before was forgotten), or a bill would ask again after a week. Not read: then nothing old is asked.
+  const reading = S.supa.from('activity_log').select('bill_id,title,occurred_at').eq('source', 'team').eq('type', 'testimony').like('title', 'Testimony not filed for%').gte('occurred_at', `${new Date().getFullYear() - 1}-01-01T10:00:00Z`).limit(1000).then(r => r, error => ({ error }));
   // Who is away (R-440). Not read: what was read before stands, and never read yet, everybody's work stays their own and the page says that a part is missing.
   const away = can.away ? whoIsAway().then(() => '', e => { console.warn('who is away:', e?.message || e); return 'bad'; }) : '';
   try { await DB.chairAsks(); } catch (e) { console.warn('chair asks:', e?.message || e); if (asks) S.chairAsks = asks; bad.push('asks'); }

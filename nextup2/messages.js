@@ -55,9 +55,11 @@ LIST.define('me/messages', { anew: true,
   open: r => APP.phone.matches || !r.bill && r.bills.length !== 1 ? ['leaf', 'message', r.key] : ['to', write(r.bill ? { v: 'bill', a: r.bill, line: 'messages' } : { v: 'bill', a: r.bills[0] })],
   beside: r => { reads(r); return `<h2>${who(r) === r.title ? esc(r.title) : `${esc(r.who)} wrote to you`}</h2>${body(r)}`; },
   more: [{ say: 'Mark all as read', press: ['ms-all'] }],
-  none: q => Object.keys(q).some(k => /^(words|from|unread)$/.test(k)) ? ['No message is like that.', 'Take the filters off', ['li-clear']] : ['Nobody has written to you.', 'See your bills', ['go', 'bills']],
+  none: q => Object.keys(q).some(k => /^(words|from|unread)$/.test(k)) ? ['No message is like that.', 'Take the filters off', ['li-clear']] : ['Nobody has written to you. To write, open a bill: the box is under Messages.', 'See your bills', ['go', 'bills']],
   foot: q => { const l = unread(q); return `${failed ? '<p>What the tracker told you could not be read just now. What teammates wrote is all here.</p>' : ''}${l.length ? `<button type="button" class="btn second small" ${does('ms-all')}>Mark ${l.length === 1 ? 'it' : `these ${l.length}`} as read</button>` : ''}<p class="u-note">Teammates’ messages go back 90 days, the tracker’s notes 60. <button type="button" class="ms-link" ${does('to', '#picture?since=week')}>What moved on our bills</button> stands in Big Picture.</p>`; },
 });
+// Without the messages an empty list is no answer: "nobody has written" would be false (round 1).
+{ const d = LIST.def('me/messages'), none = d.none; d.none = q => S.talkUnread ? ['The messages could not be read just now.', 'Try again', ['reload']] : none(q); }
 
 // ---------- one message, beside the list or as a panel on a phone ----------
 const one = k => rows().find(r => r.key === k) || rows().find(r => r.keys.includes(k));

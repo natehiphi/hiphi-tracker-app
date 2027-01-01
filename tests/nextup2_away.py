@@ -44,7 +44,7 @@ def said_and_back(p):
     t = A(p, mine); b, d = t.x; me, jm = t.rec.me['id'], by(t.rec, 'JM')['id']; had = t.of(me); ok(key(b) + ' write' in had, 'I have testimony to write', had)
     t.me_leaf(); t.press('#leaf [data-do=away-open]', 500); day = t.fill('JM'); s = t.text('#leaf .nx-awaypre'); ok('to James' in s and 'Emails and Slack messages still go to you.' in s and not t.rows(), 'the form says what goes to whom, and that messages do not', s); t.shot('form')
     t.press(GO, 1300); w = t.sent('POST'); ok(len(w) == 1 and set(w[0]) == KEYS and [w[0][k] for k in ('advocate_id', 'until', 'takes', 'set_by')] == [me, day, jm, me], 'one press is one row, with nothing in it the database would refuse', w)
-    ok(not t.of(me) and key(b) + ' write' in t.of(jm) and 'You are away until' in t.text('#leaf .nx-awaybox') and 'You are away until' in t.said(), 'the work is with James, and the page says so', [t.of(me), t.of(jm), t.said()])
+    ok(not t.of(me) and key(b) + ' write' in t.of(jm) and 'You are away, back on' in t.text('#leaf .nx-awaybox') and 'You are away, back on' in t.said(), 'the work is with James, and the page says so', [t.of(me), t.of(jm), t.said()])
     t.reload(); ok(not t.of(me) and key(b) + ' write' in t.of(jm) and t.pg.locator('#v-next-up [data-do=away-back]').count() == 1, 'after a reload too, with “I am back” on my own page', [t.of(me), t.text()[:300]]); t.shot('away-self')
     t.press('#v-next-up [data-do=away-back]', 1300); w = t.sent('PATCH'); ok(w == [{'ended_at': 'now'}] and t.rows()[0]['ended_at'] and t.of(me) == had, '“I am back”: one write, by the database’s clock, and it is mine again', [w, t.of(me)])
     t.undo(); ok(t.rows()[0]['ended_at'] is None and not t.of(me), 'Undo: away again', [t.rows(), t.said()]); ok('That did not' not in t.said(), 'and nothing complains', t.said())
@@ -69,10 +69,10 @@ def changed(p):
 @test
 def somebody_first(p):
     t = A(p, kevins); b, d = t.x; me = t.rec.me['id']; t.mate('Kevin'); t.press(f'{AT} [data-do=away-open]', 500); t.fill('JM'); row(t.rec, 'KV', 'LR', since=0, until=3); t.press(GO, 1300)
-    ok(not t.sent('POST') and 'Kevin said that they are away until' in t.said() and 'Nothing was changed' in t.said() and key(b) + ' write' in t.of('LR'), 'Kevin said it meanwhile: nothing is written over, and the page shows what Kevin said', [t.said(), t.of('LR')]); print('   ', t.said())
+    ok(not t.sent('POST') and 'Kevin said that they are away, back' in t.said() and 'Nothing was changed' in t.said() and key(b) + ' write' in t.of('LR'), 'Kevin said it meanwhile: nothing is written over, and the page shows what Kevin said', [t.said(), t.of('LR')]); print('   ', t.said())
     t.rows()[0]['ended_at'] = after(seconds=1); t.press(BACK, 1300); ok(not t.sent('PATCH') and 'Kevin is back already. Nothing was changed.' in t.said() and key(b) + ' write' in t.of('KV'), 'back already: said, and nothing written', [t.said(), t.sent('PATCH')]); print('   ', t.said())
     t.press(f'{AT} [data-do=away-open]', 500); t.fill('JM'); t.press(GO, 1300); ok(len(t.sent('POST')) == 1 and key(b) + ' write' in t.of('JM'), 'said again: a new time away', t.said()); ok('since' not in t.sent('POST')[0], 'with a start of its own', t.sent('POST'))
-    row(t.rec, 'KV', 'PH', since=0, until=4, said='LR', set_at=after(minutes=1)); t.undo(); ok(not [r for r in t.rows() if r['taken_back_at']] and 'Lauren said that Kevin is away until' in t.said() and key(b) + ' write' in t.of('PH'), 'Undo leaves what Lauren said since', [t.said(), t.of('PH')]); print('   ', t.said()); t.done('first')
+    row(t.rec, 'KV', 'PH', since=0, until=4, said='LR', set_at=after(minutes=1)); t.undo(); ok(not [r for r in t.rows() if r['taken_back_at']] and 'Lauren said that Kevin is away, back' in t.said() and key(b) + ' write' in t.of('PH'), 'Undo leaves what Lauren said since', [t.said(), t.of('PH')]); print('   ', t.said()); t.done('first')
 
 @test
 def not_saved(p):
@@ -90,7 +90,7 @@ def not_read(p):
 def seen_by_everybody(p):
     """somebody says it on another computer: this page has it at its next look, and the line is read once"""
     t = A(p, kevins); b, d = t.x; me = t.rec.me['id']; r = row(t.rec, 'KV', me, since=0); t.look(); ok(key(b) + ' write' in t.of(me), 'the next look brings it', t.of(me)); t.reload(); s = t.text()
-    ok('Kevin is away until' in s and ('of theirs now' in s or t.pg.locator('.nx-awayshort').count()), 'one line says that I have it', s[:400]); ok('For Kevin, back' in s, 'and the job says for whom', s[:500]); t.shot('stand-in')
+    ok('Kevin is away, back' in s and ('of theirs now' in s or t.pg.locator('.nx-awayshort').count()), 'one line says that I have it', s[:400]); ok('For Kevin, back' in s, 'and the job says for whom', s[:500]); t.shot('stand-in')
     if t.pg.locator('.nx-awayshort').count(): t.press('.nx-awayshort', 700)
     t.press('[data-do=away-saw]:visible', 900); t.reload(); ok('of theirs now' not in t.text() and not t.pg.locator('.nx-awayshort').count() and 'For Kevin, back' in t.text(), 'read once, also after a reload, and the work is still mine', t.text()[:400]); ok(not t.rec.writes_to('team_away'), 'reading it writes nothing')
     r['taken_back_at'] = after(); t.look(); ok(not t.of(me) and key(b) + ' write' in t.of('KV'), 'taken back on the other computer: it goes', [t.of(me), t.of('KV')]); t.done('seen')
@@ -149,7 +149,7 @@ def answer_lost(p):
         if r.request.method != 'POST': return r.fallback()
         n.append(1); w = r.request.post_data_json; s = after(seconds=0); t.rec.data.setdefault('team_away', []).append({**w, 'since': s, 'set_at': s, 'ended_at': None, 'taken_back_at': None}); r.abort()
     t.pg.route(L.fake_supa.HOST + '/rest/v1/team_away*', lose); t.press(GO, 2500); s = t.said()
-    ok('shows what was saved' in s and len(n) == 1, 'it does not claim that nothing was saved', [s, n]); ok('You are away until' in t.text('#leaf .nx-awaybox') and not t.pg.locator('#away-until').count() and not t.of(me), 'and shows that I am away', [t.text('#leaf .nx-awaybox'), t.of(me)]); t.done('lost', ('Failed to', 'fetch', 'ERR_FAILED', 'TypeError'))
+    ok('shows what was saved' in s and len(n) == 1, 'it does not claim that nothing was saved', [s, n]); ok('You are away, back on' in t.text('#leaf .nx-awaybox') and not t.pg.locator('#away-until').count() and not t.of(me), 'and shows that I am away', [t.text('#leaf .nx-awaybox'), t.of(me)]); t.done('lost', ('Failed to', 'fetch', 'ERR_FAILED', 'TypeError'))
 
 @test
 def over_midnight(p):

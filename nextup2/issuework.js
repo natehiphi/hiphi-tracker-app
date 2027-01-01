@@ -110,8 +110,8 @@ const HELPER = /^(goal|points)$/;
 export const prep = i => { const n = STEPS.filter(s => s.ok(i)).length; return { state: /^(ready|approved|sent_back)$/.test(i.prep_state) ? i.prep_state : 'todo', done: n, of: STEPS.length, first: STEPS.find(s => !s.ok(i) && (runs(i) || HELPER.test(s.k))) || null, by: i.prep_by ? M.nameOfId(i.prep_by) : '', note: i.prep_note || '' }; };
 const step = {
   words: x => change(must(x), { wording_checked_at: stamp() }, 'The name and the description are checked'), outlook: x => change(must(x), { outlook_checked_at: stamp() }, 'Checked'),
-  yes: x => change(must(x), { top_pick: 'yes' }, 'One of our top issues, once an admin says yes'), no: x => change(must(x), { top_pick: 'no' }, 'Not one of our top issues'),
-  keep: x => change(must(x), { proposal: 'keep', proposal_into: null }, 'We keep it'), retire: x => change(must(x), { proposal: 'retire', proposal_into: null }, 'It goes once an admin says yes. Until then nothing changes'),
+  yes: x => change(must(x), { top_pick: 'yes' }, M.admin() ? 'One of our top issues, once you approve the issue in Setup' : 'One of our top issues, once an admin says yes'), no: x => change(must(x), { top_pick: 'no' }, 'Not one of our top issues'),
+  keep: x => change(must(x), { proposal: 'keep', proposal_into: null }, 'We keep it'), retire: x => change(must(x), { proposal: 'retire', proposal_into: null }, `It goes once ${M.admin() ? 'you approve the issue in Setup' : 'an admin says yes'}. Until then nothing changes`),
   ready: x => { const i = must(x); return change(i, { prep_state: 'ready' }, `${i.name} is ready for an admin’s yes`); }, unready: x => change(must(x), { prep_state: 'todo' }, 'Open again') };
 async function review(x, what, note) {
   const i = must(x), ends = /^(merge|retire)$/.test(i.proposal || '') && what === 'approve', was = part(i, ['prep_state', 'prep_note', 'prep_by', 'prep_at']); await DB.reviewIssue(i.id, what, note || null); keep(i, part(i, ['prep_state', 'prep_note', 'prep_by', 'prep_at', 'archived_at']));

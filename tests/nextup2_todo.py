@@ -22,7 +22,7 @@ class Practice:
         if SHOTS: self.pg.screenshot(path=f'{SHOTS}/{name}.png')
     def done(self, tag): ok(not self.errs, f'{tag}: no script error', ' | '.join(self.errs[:3])); self.b.close()
 
-TITLES = re.compile(r'^(Write the testimony|Fix it and send it again|Approve (.+’s|your|the) testimony|Give the second approval|File the testimony|Did it go in\?|Ask (the chair|Chairs? .+?) (for a (hearing|vote)|again)|Choose our (side|position)|Choose a lead)$')
+TITLES = re.compile(r'^(Write the testimony|Fix the testimony|Approve (.+’s|your|the) testimony|Give the second approval|File the testimony|Did it go in\?|Ask (the chair|Chairs? .+?) (for a (hearing|vote)|again)|Choose our (side|position)|Choose a lead)$')
 MINE = "return M.mine(M.me()).flatMap(j => [j, ...(j.more||[])]).map(j => ({kind:j.kind, title:M.kind(j).title, bill:j.bill, mon:j.b.position==='m', lead:j.b.leadIds.includes(M.meId()), ids:j.ids.includes(M.meId()), writer:j.d?.submitted_by===M.meId(), today:M.isToday(j), later:!!j.later}))"
 
 @test
@@ -223,7 +223,7 @@ def one_approval_waited(p):
     ok(t.text('#v-next-up .open').startswith('Give the second approval'), 'seconds before: it is still a second look', t.text('#v-next-up .open')[:200]); t.pg.wait_for_timeout(4200); t.pg.evaluate("() => { window.__nextup.M.refresh('own'); window.__nextup.APP.redraw(); }"); t.pg.wait_for_timeout(700); s = t.text('#v-next-up .open'); ok(s.startswith('It needs no second approval now') and 'Kevin files it next' in s and ENOUGH in s, 'then: it needs no second look now, and who files it', s[:300]); t.shot('one-gone'); t.done('the hours begin')
     # Past the deadline, and once the hearing has begun.
     t = late(p, 'KV', 'file'); move = """async ([id, due, start]) => { const { S } = await import('/staff6/data.js'), M = window.__nextup.M, d = Object.values(S.drafts).flat().find(d => d.id === id), h = S.hearings.find(h => h.id === d.hearing_id); h.testimony_deadline = new Date(Date.now() + due * 36e5).toISOString(); h.scheduled_at = new Date(Date.now() + start * 36e5).toISOString(); M.refresh('own'); window.__nextup.APP.redraw(); }"""
-    t.pg.evaluate(move, [t.id, -2, 22]); t.pg.wait_for_timeout(500); t.go('next-up', t.id); s = t.text('#v-next-up .open'); ok(kinds_of(t) == ['late'] and 'One approval is enough, because the Capitol’s deadline has passed' in s and 'Late, but the Capitol still accepts it' in s, 'past the deadline: late, and one approval is enough', s[:300])
+    t.pg.evaluate(move, [t.id, -2, 22]); t.pg.wait_for_timeout(500); t.go('next-up', t.id); s = t.text('#v-next-up .open'); ok(kinds_of(t) == ['late'] and 'One approval is enough, because the Capitol’s deadline has passed' in s and 'Past the deadline, ' in s, 'past the deadline: late, and one approval is enough', s[:300])
     t.pg.evaluate(move, [t.id, -25, -1]); t.pg.wait_for_timeout(500); ok(kinds_of(t) == ['check'], 'the hearing has begun: whoever was to file it is asked if it went in', kinds_of(t)); t.done('later')
 
 @test
@@ -357,7 +357,7 @@ def working_days(p):
         t = Page(p, setup=setup(deadline, posted), on=when); n = t.pg.evaluate('id => window.__nextup.M.state().byId.get(id).number', t.x['id']); return t, t.pg.evaluate(J, n), t.text('#v-next-up')
     # Presidents' Day, Monday 16 February; the Capitol closes Tuesday 9:30 AM
     t, j, s = go(z(2, 17, 19, 30), z(2, 11, 20), on(12)); ok(j[:3] == ['Fri 13 Feb 4:00 PM', 'team', 'Tue 17 Feb 9:30 AM'] and not j[3], 'holiday: to send it on the Friday before, the Capitol’s deadline as it was', j); ok('Friday, because Monday is a holiday' in s and 'Tue' in s, 'holiday: the front page says why', s[:600]); t.done('holiday')
-    t, j, s = go(z(2, 17, 19, 30), z(2, 14, 18), on(14)); ok(j[1] == 'capitol' and not j[3] and 'so nobody is late' in j[4] and 'so nobody is late' in s and 'Late.' not in s, 'posted on Saturday, after Friday’s time: nobody is late, and the page says so', [j, s[:600]]); print('   ', j[4]); t.done('posted too late')
+    t, j, s = go(z(2, 17, 19, 30), z(2, 14, 18), on(14)); ok(j[1] == 'capitol' and not j[3] and 'so nobody is late' in j[4] and 'so nobody is late' in s and 'Behind.' not in s, 'posted on Saturday, after Friday’s time: nobody is late, and the page says so', [j, s[:600]]); print('   ', j[4]); t.done('posted too late')
     t, j, s = go(z(2, 17, 19, 30), z(2, 11, 20), on(14)); ok(j[3] and j[5] == 'Fri 13 Feb 4:00 PM', 'posted in good time and Friday has gone by: it was due Friday', j); t.done('missed Friday')
     # posted Friday at 5 PM and sent on Saturday morning: the writer was told nobody is late, so whoever approves is not behind either
     def sent(rec):
@@ -431,7 +431,7 @@ def not_filed_is_remembered(p):
     def setup(rec): quiet(rec); b = fresh(rec); lead(rec, b, rec.me['id']); h = hearing(rec, b, days=-9); draft(rec, b, h, 'approved', submitted_by=rec.me['id'], approved_by=by(rec, 'KR')['id']); return b
     t = Page(p, setup=setup); b = t.x; n = b['bill_number'].replace('HB', 'HB '); go = lambda: (t.pg.evaluate('n => window.__nextup.APP.open("bill", n)', n), t.pg.wait_for_timeout(1300))
     go(); t.press('#v-bill .bp-unsaid button >> nth=1', 1600); l = [a for a in t.rec.data['activity_log'] if str(a.get('title', '')).startswith('Testimony not filed for')]; ok(len(l) == 1, 'No is written on the bill', l)
-    l[0].update(occurred_at=after(days=-0.4), source='team'); t.rec.data['activity_log'].extend({**l[0], 'id': str(uuid.uuid4()), 'title': f'Note {i}', 'type': 'note', 'occurred_at': after(minutes=-i)} for i in range(40))
+    l[0].update(occurred_at=after(hours=-1), source='team'); t.rec.data['activity_log'].extend({**l[0], 'id': str(uuid.uuid4()), 'title': f'Note {i}', 'type': 'note', 'occurred_at': after(minutes=-i)} for i in range(40))
     t.rec.data['activity_log'] = [a for a in t.rec.data['activity_log']]; t.pg.reload(); t.pg.wait_for_function("document.documentElement.dataset.ready === '1'"); t.pg.evaluate("import('/staff6/data.js').then(m => { m.S.feed = []; m.S.recentEvents = []; window.__nextup.M.refresh('fetched'); })"); t.pg.wait_for_timeout(600); go(); s = t.text('#v-bill')
     ok('Nobody has said whether' not in s and 'No testimony went in for this hearing' in s, 'and it is still known when the newest lines no longer hold it', s[:600]); t.done('remembered')
 
@@ -477,7 +477,7 @@ def chosen_in_time(p):
 def nothing_here_says_where(p):
     """practice: somebody with nothing to do that morning reads how our bills stand and has one press to the Big Picture; whose day is busy stands on their own page (R-451)"""
     for size in (LAPTOP, (1280, 720), PHONE, (360, 640), (768, 1024)):
-        t = Practice(p, 'NT', size); s = t.text('#v-next-up .open'); ok(re.search(r'^Nothing due today \d+ of our bills (is|are) at risk', s) and t.text('#v-next-up .nx-try') == 'See the Big Picture', f'{size[0]}: it says how our bills stand, and one press leads there', s[:200])
+        t = Practice(p, 'SY', size); s = t.text('#v-next-up .open'); ok(re.search(r'^Nothing due today \d+ of our bills (is|are) at risk', s) and t.text('#v-next-up .nx-try') == 'See the Big Picture', f'{size[0]}: it says how our bills stand, and one press leads there', s[:200])
         r = t.js("const o = document.querySelector('#v-next-up .open').getBoundingClientRect(), b = document.querySelector('#v-next-up .nx-try .btn').getBoundingClientRect(); return { seen: b.top >= o.top && b.bottom <= Math.min(o.bottom, innerHeight), wide: document.documentElement.scrollWidth - innerWidth }"); ok(r['seen'] and r['wide'] <= 0, f'{size[0]}x{size[1]}: the button is on the first screen, nothing sideways', r); t.shot(f'elsewhere-{size[0]}')
         if size == PHONE: t.press('#v-next-up .nx-try .btn', 900); ok(t.pg.evaluate('location.hash') == '#picture', 'pressed: the Big Picture', t.pg.evaluate('location.hash'))
         t.done(f'nothing here {size[0]}')

@@ -345,7 +345,9 @@ export function stands(b) {
 
 // ---------- notes, stances, messages ----------
 const STANCE = { yes: 2, leaning_yes: 1, leaning_no: -1, no: -2 }, noteOf = (n, byId) => ({ id: String(n.id), raw: n, leg: String(n.legislator_id), who: nameOfId(n.advocate_id), whoId: n.advocate_id, at: n.met_on ? dayT(n.met_on, 12) : toT(n.created_at), made: toT(n.created_at), bill: byId.get(n.bill_id)?.number || null, billId: n.bill_id || null, issueId: n.issue_id || null, text: String(n.body || ''), said: String(n.body || '').replace(/\b([HS][BCR]{1,2})\s?(\d+) \([A-Z]{2,4}(?:\/[A-Z]{2,4})*\)/g, '$1 $2'), answer: n.answer || null, day: n.promised_on ? dayT(n.promised_on, 12) : null, edited: n.edited_at ? toT(n.edited_at) : null, inIt: n.talked_with?.length ? n.talked_with : [n.advocate_id] });
-const named = text => { const out = []; for (const a of db.advocates || []) { if (a.is_active === false) continue; const n = nameOfId(a.id).replace(/\.$/, ''); if (new RegExp(`@(${n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}|${a.initials || '\u0000'})(?![A-Za-z])`, 'i').test(text)) out.push(nameOfId(a.id)); } return out; };
+/** a message that names the whole team in a row reads as "@Everyone", which is how it was typed (act.js, tell) */
+const everyone = text => text.replace(/(?:@[\p{L}.]+(?:\s+|$)){6,}/gu, x => { const all = (db.advocates || []).filter(a => a.is_active !== false).length, l = new Set(x.trim().split(/\s+/)); return l.size >= all - 1 ? `@Everyone${/\s$/.test(x) ? ' ' : ''}` : x; });
+const named = text => { const out = []; for (const a of db.advocates || []) { if (a.is_active === false) continue; const n = nameOfId(a.id).replace(/\.$/, ''); if (/@everyone(?![A-Za-z])/i.test(text) || new RegExp(`@(${n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}|${a.initials || '\u0000'})(?![A-Za-z])`, 'i').test(text)) out.push(nameOfId(a.id)); } return out; };
 export { named };
 
 /** build() -> everything the screens ask about, from the rows as they are now */
@@ -355,7 +357,7 @@ export function build() {
   const hearings = hearingsOf(byId, y); coming = new Map(); hearings.forEach(h => { if (!h.cancelled && h.at > now()) h.rows.forEach(r => coming.set(r.bill_id, true)); });
   const { jobs, tell } = jobsOf(bills, hearings), notes = legNotesAll().map(n => noteOf(n, byId)), stances = {}, messages = []; let k = 0;
   (db.stances || []).forEach(s => { const b = byId.get(s.bill_id); if (b && STANCE[s.stance]) stances[`${b.number}|${s.legislator_id}`] = { v: STANCE[s.stance], who: nameOfId(s.updated_by), at: toT(s.updated_at || Date.now()) }; });
-  Object.values(db.messages || {}).flat().filter(m => !m.deleted_at && byId.has(m.bill_id)).sort((a, b) => String(a.created_at).localeCompare(String(b.created_at))).forEach(m => messages.push({ id: String(m.id), raw: m, n: k++, bill: byId.get(m.bill_id).number, billId: m.bill_id, who: nameOfId(m.advocate_id), to: named(m.body || ''), at: toT(m.created_at), text: String(m.body || '') }));
+  Object.values(db.messages || {}).flat().filter(m => !m.deleted_at && byId.has(m.bill_id)).sort((a, b) => String(a.created_at).localeCompare(String(b.created_at))).forEach(m => messages.push({ id: String(m.id), raw: m, n: k++, bill: byId.get(m.bill_id).number, billId: m.bill_id, who: nameOfId(m.advocate_id), to: named(m.body || ''), at: toT(m.created_at), text: everyone(String(m.body || '')) }));
   return { year: y, over: SESSION_OVER, bills, byId, byKey: new Map(bills.map(b => [b.number, b])), hearings, jobs, tell, notes, stances, messages, gates: gatesOf() };
 }
 // The session's deadlines in order, one for each step: the days on the line at the top of Bills and in Help.

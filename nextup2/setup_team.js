@@ -39,6 +39,12 @@ const change = async (id, patch, say) => {
 };
 const ROLE = { is_admin: ['is an admin now', 'is no admin any more'], can_approve: ['approves testimony now', 'no longer approves testimony'], is_reviewer: ['gives the second approval now', 'no longer gives the second approval'] };
 const TAKEN = (ini, self) => (S.advocates || []).find(x => x.id !== self && String(x.initials || '').toUpperCase() === ini);
+/** A new person is one save. Nobody approves until it is switched on for them, so that is not sent: it is a second step in the database, and when only that one failed the page said that nothing had been saved.
+ *  An answer that is lost on the way, and a second press after it, are looked up by the address: who is on the list with this name is on the team */
+async function add(p) {
+  try { return await S2.saying(DB.teamSave(null, { ...p, is_admin: false, is_reviewer: false, is_active: true })); }
+  catch (e) { if (DEMO) throw e; const { data: a } = await S.supa.from('advocates').select('*').eq('email', p.email).maybeSingle().then(r => r, () => ({})); if (!a || a.full_name !== p.full_name || a.initials !== p.initials) throw e; if (!person(a.id)) S.advocates = [...(S.advocates || []), a]; return a.id; }
+}
 /** initials nobody else has: "JM" is taken, so Julie Mejia is offered JMM */
 export function initials(full, self) {
   const w = full.trim().toUpperCase().replace(/[^A-Z\s]/g, '').split(/\s+/).filter(Boolean), f = w[0] || '', l = w[w.length - 1] || '', base = w.length > 1 ? f[0] + l[0] : f.slice(0, 2); if (!base || !TAKEN(base, self)) return base;
@@ -55,8 +61,9 @@ function checked(v, self) {
 // The choices always have their line, also before the sign-ins are looked up: names that move down under a finger open somebody else.
 const kinds = () => { const l = all(), act = l.filter(on), not = logins() ? act.filter(a => !inYet(a)).length : 0, miss = act.filter(noSlack).length, off = l.length - act.length, at = APP.at.q?.show;
   return [['all', 'Everybody', act.length], ['signin', 'Not signed in', not], ['slack', 'Not reached by Slack', miss], ['off', 'Turned off', off]].filter(x => x[0] === 'all' || x[2] || x[0] === at); };
-const linkFor = a => a.email && !me(a) ? S2.button('Sign-in link', ['setup-who', a.id, 'link'], { label: `Make a sign-in link for ${a.full_name}` }) : '';
-const row = (a, k) => [`${a.full_name}${me(a) ? ' (you)' : ''}`, !on(a) ? 'Cannot sign in' : [maySays(a), cap([a.email && k !== 'slack' && signed(a), noSlack(a) && k !== 'slack' && 'not reached by Slack'].filter(Boolean).join(', ')), k === 'slack' && slackShort(a)].filter(Boolean).join('. '), ['setup-who', a.id], { need: on(a) && !a.email && 'No email address yet', side: k === 'signin' && linkFor(a) }];
+const linkFor = a => a.email && !me(a) ? S2.button('Sign-in link', ['setup-who', a.id, 'link'], { label: `Make a sign-in link for ${name(a)}` }) : '';
+// Everybody is called here as everywhere in the app; the whole name stands on their own page.
+const row = (a, k) => [`${name(a)}${me(a) ? ' (you)' : ''}`, !on(a) ? 'Cannot sign in' : [maySays(a), cap([a.email && k !== 'slack' && signed(a), noSlack(a) && k !== 'slack' && 'not reached by Slack'].filter(Boolean).join(', ')), k === 'slack' && slackShort(a)].filter(Boolean).join('. '), ['setup-who', a.id], { need: on(a) && !a.email && 'No email address yet', side: k === 'signin' && linkFor(a) }];
 const slack = () => { const l = all().filter(on), r = reach(), n = r && l.filter(a => !noSlack(a)).length; return `${S2.head('Slack', r ? `Slack reaches ${n === l.length ? 'everybody' : `${n} of ${l.length}`}.${n === l.length ? '' : ' What is meant for the others goes to the next person it can reach: an owner of the bill’s coalition, then an admin.'}` : r === null ? 'Looking up whom Slack reaches.' : 'Whom Slack reaches could not be looked up just now.')}
   <div class="s2-acts">${S2.button('Look everybody up in Slack', ['setup-slack'])}</div><p class="s2-p s2-under">It looks for each email address. Nobody gets a message.</p>`; };
 export const line = { key: 'team', name: 'Team accounts',
@@ -65,6 +72,7 @@ export const line = { key: 'team', name: 'Team accounts',
     return `<div class="s2-acts s2-first">${S2.button('Add a person', ['setup-add'])}</div>${S2.choose(l)}${rows.length ? S2.rows(rows.map(a => row(a, k))) : U.empty(k === 'signin' ? 'Everybody has signed in.' : k === 'slack' ? 'Slack reaches everybody.' : 'Nobody is turned off.', 'Show everybody', ['s2-show', ''])}${k === 'off' ? '' : slack()}`; } };
 
 // ---------- one person ----------
+const whole = a => a.full_name && a.full_name !== name(a) ? `${a.full_name}. ` : '';
 let added = null;      // the person just added takes the place of the empty form
 const links = new Map();      // the link that was made, for as long as the panel is open: it is a key to somebody's account, so nothing keeps it
 const others = () => M.list(all().filter(a => a.is_admin && on(a) && !me(a)).map(name), 'or');
@@ -78,15 +86,15 @@ const leaving = a => { if (me(a)) return ''; const h = has(a), w = holds(h), aga
 const form = a => { const locked = a && logins()?.[a.id]?.has_login; return U.form(`setup-who:${a?.id || 'new'}`, { ask: [{ key: 'name', label: 'Name', kind: 'text', value: a?.full_name || '', must: true }, ...(locked ? [] : [{ key: 'email', label: 'Email address', kind: 'text', value: a?.email || '', must: true, note: 'Their hiphi.org address: they sign in with it, and Slack finds them by it.' }]), { key: 'initials', label: 'Initials', kind: 'text', value: a?.initials || '', must: true, note: 'One to three letters.' }],
   note: locked ? `They sign in with ${a.email}. The address of an account cannot be changed here.` : a ? '' : 'What they may do and their sign-in link come next.', send: a ? 'Save' : 'Add to the team', save: async v => {
     const p = checked({ email: a?.email || '', ...v }, a?.id); if (a) { const e = await change(a.id, p, 'Saved'); return e || { quiet: true, on: `team:${a.id}`, say: 'Nothing was different' }; }
-    added = await S2.saying(DB.teamSave(null, { ...p, is_admin: false, is_reviewer: false, can_approve: false, is_active: true })); again(); return { on: `team:${added}`, say: `${p.full_name} is on the team. Next, make a sign-in link` }; }, then: a ? () => APP.back() : null }); };
+    added = await add(p); again(); return { on: `team:${added}`, say: `${p.full_name} is on the team. Next, make a sign-in link` }; }, then: a ? () => APP.back() : null }); };
 // The initials follow the name until somebody types them.
 const suggest = el => { const n = el.querySelector('[data-key=name]'), i = el.querySelector('[data-key=initials]'); if (!n || !i) return; let own = !!i.value && i.value !== initials(n.value); i.addEventListener('input', () => { own = !!i.value; }); n.addEventListener('input', () => { if (own) return; i.value = initials(n.value); K.drafts['f:setup-who:new:initials'] = i.value; }); };
 U.panel('setup-who', arg => {
   const id = arg === 'new' ? added : arg, a = id && person(id); if (arg === 'new' && !a) return { title: 'Add a person', html: form(null), after: suggest }; if (!a) return null;
-  if (!on(a)) return { title: a.full_name, sub: 'Turned off: cannot sign in. Notes and approvals keep the name.', html: `<div class="s2-acts s2-first">${takenBack(a.id) ? S2.button('Turn on and take all the work back', ['undo', takenBack(a.id)], { main: true }) : ''}${S2.button(takenBack(a.id) ? 'Only turn the account back on' : 'Turn the account back on', ['setup-on', a.id], { main: !takenBack(a.id) })}</div>` };
-  return { title: a.full_name, sub: `${a.email || 'No email address yet'}${a.initials ? `, ${a.initials}` : ''}`, html: `<div class="s2-acts s2-first">${S2.button('Change name, email or initials', ['leaf', 'setup-name', a.id])}</div>${S2.head('What they may do')}${roles(a)}${sign(a)}${S2.head('Slack', `${slackSays(a)}.`)}${leaving(a)}` };
+  if (!on(a)) return { title: name(a), sub: `${whole(a)}Turned off: cannot sign in. Notes and approvals keep the name.`, html: `<div class="s2-acts s2-first">${takenBack(a.id) ? S2.button('Turn on and take all the work back', ['undo', takenBack(a.id)], { main: true }) : ''}${S2.button(takenBack(a.id) ? 'Only turn the account back on' : 'Turn the account back on', ['setup-on', a.id], { main: !takenBack(a.id) })}</div>` };
+  return { title: name(a), sub: `${whole(a)}${a.email || 'No email address yet'}${a.initials ? `, ${a.initials}` : ''}`, html: `<div class="s2-acts s2-first">${S2.button('Change name, email or initials', ['leaf', 'setup-name', a.id])}</div>${S2.head('What they may do')}${roles(a)}${sign(a)}${S2.head('Slack', `${slackSays(a)}.`)}${leaving(a)}` };
 });
-U.panel('setup-name', id => { const a = person(id); return a && { title: a.full_name, sub: 'Name, email and initials', html: form(a) }; });
+U.panel('setup-name', id => { const a = person(id); return a && { title: name(a), sub: 'Name, email and initials', html: form(a) }; });
 S2.step('setup-off', id => { const a = person(id); return a && on(a) && !me(a) ? { title: `Turn ${name(a)} off?`, says: `${name(a)} cannot sign in any more and gets no messages. Notes, approvals and stopped bills keep the name.`, note: 'You can turn the account back on at any time.', send: `Turn ${name(a)} off`, save: () => change(id, { is_active: false }, `${name(a)} is turned off`) } : null; });
 
 const copy = async (t, say) => { try { await navigator.clipboard.writeText(t); APP.tell(say); } catch { const e = document.querySelector('#s2-link'); if (e) { getSelection().selectAllChildren(e); e.focus({ preventScroll: true }); } APP.trouble({ plain: true, message: 'This browser did not let us copy. The words are selected: copy them yourself.' }); } };

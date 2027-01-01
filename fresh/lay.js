@@ -20,24 +20,21 @@ function pitches(role, h, lim) {
   return role.map(r => Math.min(lim[r][2], Math.max(lim[r][0], lim[r][1] * lo)));
 }
 const line = b => { const e = ends(b), h = hearing(b), x = e == null ? G.W + 4 : xOf(e); return { w: 1, ink: 0, a: 1, g: 2, ys: null, end: x, soft: e == null && h ? xOf(h.at) : x }; };
-/** a filled dot is something to do, a ring is a hearing. Dots of one step for several bills are one mark, so three of them are not a pile */
-function marksOf(l, hotOf, dots) {
-  const m = []; l.forEach(b => { const h = hearing(b); if (h) m.push({ ns: [b.number], x: xOf(h.at), r: G.small ? 3.4 : 4, ring: true }); }); dots.forEach(d => m.push(d));
-  const out = []; m.forEach(x => { const p = out.find(o => o.ring === x.ring && !o.solo && !x.solo && o.hot === x.hot && o.r === x.r && Math.abs(o.x - x.x) < 1.5); if (p && x.group && p.group === x.group) p.ns.push(...x.ns); else out.push({ ...x, ns: x.ns.slice() }); }); return out;
-}
+/** a filled dot is something to do, a ring is a hearing. Each stands on its own line: a bar over the lines of one step ran through the words between them */
+const marksOf = (l, dots) => l.filter(hearing).map(b => ({ ns: [b.number], x: xOf(hearing(b).at), r: G.small ? 3.4 : 4, ring: true })).concat(dots);
 const nick = b => `<span class="num">${say.spaced(b.number)}</span> <span class="nick">${say.esc(b.name)}</span>`;
 
 /** the road: my bills (scope mine) or everyone's (all). done: the bills I finished something on just now, with what was said. rowsH: on a phone, how tall the rows above the road turned out */
 export function road(scope, done, rowsH) {
   const own = scope === 'mine', inn = new Set(own ? onMine([...done.keys()]) : all()), B = ordered([...new Set([...all(), ...inn])]), th = own ? things() : [], open = new Map(), small = G.small, gone = new Map(own ? done : []);
   if (own) {
-    // whose it is: the writer's testimony where one approves it, as on its page; else who leads the bill
-    const whose = (j, b) => { const w = /^(approve|second)$/.test(j.kind) && M.nameOfId(j.d?.submitted_by); return w && w !== M.me() ? `${w}’s testimony` : b.leads.length && !b.leads.includes(M.me()) ? `${M.list(b.leads)} ${b.leads.length > 1 ? 'lead' : 'leads'}` : ''; }, one = (j, b) => `<span class="when">${say.verb(j)}${j.late ? ', ' : ' '}${say.at(j)}</span> ${nick(b)}${whose(j, b) ? `<span class="who">${say.esc(whose(j, b))}</span>` : ''}`;
-    const far = new Map(); th.forEach(j => { if (isNow(j)) { const b = cardBills(j).sort((x, y) => B.indexOf(x) - B.indexOf(y))[0]; if (j.more?.length) return void open.set(b.number, { hot: true, jobs: [j], html: `<span class="when">${say.together([j], true)}</span>` }); open.set(b.number, { hot: true, jobs: [j], html: one(j, b) }); return; }
+    const one = (j, b) => `<span class="when">${say.verb(j)}${j.late ? ', ' : ' '}${say.at(j)}</span> ${nick(b)}`;
+    // Each bill with its own name on its own line, on a phone always and on a laptop while there are few. With many, those further off stand together, by number: the names are one press away, and the page stays readable
+    const each = small || inn.size <= 12 || th.flatMap(cardBills).length <= 9, far = new Map(); th.forEach(j => { if (isNow(j) || each) return cardBills(j).forEach(b => open.has(b.number) || open.set(b.number, { hot: isNow(j), jobs: [j], html: one(j, b) }));
       const k = String(when(j)); if (M.dayOf(when(j)) > 7 && !far.has(k) && (open.size || far.size)) return; /* the first of them is always said */ if (!far.has(k)) far.set(k, []); far.get(k).push(j); });
-    far.forEach(l => { const bs = l.flatMap(cardBills), b = bs.slice().sort((x, y) => B.indexOf(x) - B.indexOf(y))[0]; open.set(b.number, { jobs: l, html: bs.length === 1 ? one(l[0], b) : `<span class="when">${say.together(l, true)}</span>` }); });
+    far.forEach(l => { const bs = l.flatMap(cardBills).sort((x, y) => B.indexOf(x) - B.indexOf(y)), b = bs[0]; open.set(b.number, { jobs: l, many: bs.length > 1, html: bs.length === 1 ? one(l[0], b) : `<span class="when">${say.group1(l)}</span><span class="who">${bs.map(x => say.spaced(x.number)).join(', ')}</span>` }); });
     gone.forEach((t, n) => { const b = M.bill(n); if (b && inn.has(b) && !open.has(n)) open.set(n, { done: true, html: `<span class="ok">${say.esc(t)}</span>` }); });
-  } else risk().forEach(r => { const you = r.who.includes(M.me()); open.set(r.b.number, { hot: you, risk: true, html: `<span class="when">${say.danger(r, !small)}</span> ${nick(r.b)}` }); });
+  } else risk().forEach(r => { const you = r.who.includes(M.me()); open.set(r.b.number, { hot: you, risk: true, html: `<span class="when">${say.danger(r)}</span> ${nick(r.b)}` }); });
   const named = own && inn.size <= 12; if (named) B.slice().sort((a, b) => first(a) - first(b)).forEach(b => { if (inn.has(b) && !open.has(b.number)) open.set(b.number, { plain: true, html: `${nick(b)}<span class="who">${say.esc(say.brief(b))}</span>` }); });
 
   // On a phone the open ones are rows of their own, as wide as the hand needs, and the road lies below them.
@@ -45,51 +42,51 @@ export function road(scope, done, rowsH) {
   const role = B.map(b => !inn.has(b) ? 'off' : small ? (own ? 'mine' : 'rest') : open.has(b.number) ? (open.get(b.number).hot || open.get(b.number).risk ? 'hot' : 'lab') : own ? 'mine' : 'rest');
   // words above a line need more room when the line before them is a thin one with its ring
   if (!small) { let thin = false; B.forEach((b, i) => { if (role[i] === 'off') return; const open1 = role[i] === 'hot' || role[i] === 'lab'; if (open1 && thin) role[i] += '2'; thin = !open1; }); }
-  const lim = small ? { mine: [5, 7, 13], rest: [2.6, 3, 4], off: [0, 0, 0] } : { hot: [32, 42, 56], lab: [33, 38, 48], hot2: [39, 45, 56], lab2: [39, 42, 50], mine: [5, 8, 14], rest: [2.4, 4, 6], off: [0, 0, 0] }, gap = small ? 10 : 18;
+  const lim = small ? { mine: [5, 7, 13], rest: [2.6, 3, 4], off: [0, 0, 0] } : { hot: [32, 42, 56], lab: [33, 38, 48], hot2: [39, 45, 56], lab2: [39, 42, 50], mine: [5, 6, 8], rest: [2.4, 4, 6], off: [0, 0, 0] }, gap = small ? 10 : 18;
   const foot = small ? own ? 146 : 196 : 46, least = role.reduce((s, r) => s + lim[r][0], 0) + 2 * gap, room = Math.max(G.H - top - foot, least, small ? (own ? 220 : 250) : 0), p = pitches(role, room - 2 * gap, lim), used = p.reduce((a, b) => a + b, 0) + 2 * gap;
   let y = top + (small ? 0 : Math.max(0, (room - used) * .3)); const yL = {}, l = B.filter(b => inn.has(b)), s = new Map(), last = { g: null };
   B.forEach((b, i) => { if (inn.has(b)) { if (last.g != null && group(b) !== last.g) y += gap; last.g = group(b); } y += p[i]; yL[b.number] = y - (p[i] > 20 ? 9 : p[i] / 2); });
   const bottom = y, W = walls(l), main = W.find(w => w.list.length > 2) || W[0], xg = main ? xOf(main.t) : G.W * .77, g = Math.min(small ? 6 : 8, (bottom - top) * .74 / Math.max(1, l.length)), yc = top + (bottom - top) * .52, yR = {};
   // where they end, each day's lines have at least the height of the words beside them
   const parts = []; l.forEach(b => { const k = `${group(b)}|${group(b) === 1 ? b.gate.id : ''}`; if (parts.at(-1)?.k !== k) parts.push({ k, l: [] }); parts.at(-1).l.push(b); }); parts.forEach(p1 => { p1.h = p1.l.length * g; p1.lead = p1 === parts[0] ? 0 : p1.k[0] === '1' && !small && (own || p1.l.length > 1) ? Math.max(12, 72 - p1.h) : 14; }); const gh = parts.reduce((t, p1) => t + p1.h + p1.lead, 0); let r = Math.max(small ? top + 10 : 92, yc - gh / 2); parts.forEach(p1 => { r += p1.lead; p1.l.forEach(b => { yR[b.number] = r; r += g; }); });
-  const L = { kind: 'road', s, B, labels: [], marks: [], rows, top, axisY: small ? top - 34 : 6, walls: W, need: Math.max(bottom + foot, G.H), capY: bottom + 14, bend(xa) {
+  const L = { kind: 'road', s, B, open, labels: [], marks: [], rows, top, axisY: small ? top - 34 : 6, walls: W, need: Math.max(bottom + foot, G.H), capY: bottom + 14, bend(xa) {
     const xb = Math.max(xa + 60, xg - (small ? 14 : 36));
     B.forEach((b, i) => { const q = s.get(b.number), a = yL[b.number], z = yR[b.number] ?? a; q.ys = curve(x => { const v = mix(a, z, soft((x - xa) / (xb - xa))); return yc + (v - yc) * (x > xg ? 1 - .16 * soft((x - xg) / (G.W - xg)) : 1); }); });
   } };
   const hotN = new Set([...open].filter(([, o]) => o.hot).map(([n]) => n)), my = new Set(th.flatMap(cardBills).map(b => b.number));
   B.forEach(b => { const q = line(b), on = inn.has(b), o = open.get(b.number), me = own || b.leads.includes(M.me()); q.g = g; q.a = on ? 1 : 0; q.w = o ? 2.2 : own ? (small ? 1.4 : 1.7) : 1.2; q.ink = o || own ? 1 : me ? .62 : .3; s.set(b.number, q); });
   const dots = [];
-  th.forEach(j => cardBills(j).forEach(b => dots.push({ ns: [b.number], x: xOf(spot(j)), r: isNow(j) ? (small ? 6 : 7) : small ? 5 : 5.5, hot: isNow(j), group: isNow(j) ? '' : String(when(j)) })));
+  th.forEach(j => cardBills(j).forEach(b => dots.push({ ns: [b.number], x: xOf(spot(j)), r: isNow(j) ? (small ? 6 : 7) : small ? 5 : 5.5, hot: isNow(j) })));
   const until = r => r.job && isLate(r.job) ? now : r.until;
   if (!own) risk().forEach(r => dots.push({ ns: [r.b.number], x: xOf(until(r)), r: small ? 5 : 6.5, hot: hotN.has(r.b.number) }));
   // what others have to do, as small dots; on a phone they would be specks that nothing explains
   if (!small) l.forEach(b => { if (my.has(b.number) || (!own && open.has(b.number))) return; const j = step(b) || later(b); if (j) dots.push({ ns: [b.number], x: xOf(spot(j)), r: 2.3 }); });
-  L.marks = marksOf(l, null, dots);
-  open.forEach((o, n) => { const j = o.jobs?.[0], r = o.risk && risk().find(x => x.b.number === n), at = j ? xOf(spot(j)) : r ? xOf(until(r)) : null; L.labels.push({ n, html: o.html, hot: o.hot, row: small ? rows.indexOf(n) : -1, y: yL[n], dot: at, jobs: o.jobs, cls: o.done ? 'did' : o.plain ? 'plain' : '' }); });
+  L.marks = marksOf(l, dots);
+  open.forEach((o, n) => { const j = o.jobs?.[0], r = o.risk && risk().find(x => x.b.number === n), at = j ? xOf(spot(j)) : r ? xOf(until(r)) : null; L.labels.push({ n, html: o.html, hot: o.hot, row: small ? rows.indexOf(n) : -1, y: yL[n], dot: at, jobs: o.jobs, many: o.many, cls: o.done ? 'did' : o.plain ? 'plain' : '' }); });
 
   // what the ends of the lines say, said where they end
   const at = (b, x) => s.get(b.number).ys[Math.round(x / G.W * N)], have = l.filter(b => group(b) === 0), rest = l.filter(b => group(b) === 2), day = t => M.date(t).replace(/^\w+ /, '');
-  L.captions = () => { const c = []; let told = small;      // "without one" is said once, beside the first of them
+  L.captions = () => { const c = []; let told = false;      // what happens without a hearing is said once, beside the first of them
 
     if (have.length) c.push({ key: 'have', html: `<b>${have.length}</b> <span>${have.length === 1 ? 'has' : 'have'} a hearing</span>`, x: xg + 12, bottom: at(have[0], xg) - 10 });
-    W.forEach(w => { if (xOf(w.t) < xg - 1 || w.list.length < 2 && !own) return; const f = l.filter(b => w.list.includes(b)), x = xOf(w.t); c.push({ key: `wall:${w.id}`, html: `<b>${w.list.length}</b> <span>${w.list.length === 1 ? 'stops' : 'stop'}${small ? ` ${M.date(w.t).replace(/^\w+ /, '')}` : ''}${small || !told ? '<br>without one' : ''}</span>`, brief: `<b>${w.list.length}</b> <span>${w.list.length === 1 ? 'stops' : 'stop'}</span>`, x: x + 14, ...(at(f.at(-1), x) - at(f[0], x) > 80 ? { mid: (at(f[0], x) + at(f.at(-1), x)) / 2 } : { bottom: at(f.at(-1), x) + 6 }) }); told = true; });
+    W.forEach(w => { if (xOf(w.t) < xg - 1 || w.list.length < 2 && !own) return; const f = l.filter(b => w.list.includes(b)), x = xOf(w.t), one = w.list.length === 1, d = `<span class="nb">${day(w.t)}</span>`, n = `<b>${w.list.length}</b> `, ours = !own && !told && f.every(b => b.position > 0) ? 'we support<br>' : ''; c.push({ key: `wall:${w.id}`, html: `${n}<span>${told ? `by ${d}` : `${ours}${one ? 'needs' : 'need'} a hearing<br>or ${one ? 'stops' : 'stop'} ${d}`}</span>`, brief: `${n}<span>by ${d}</span>`, x: x + 14, ...(at(f.at(-1), x) - at(f[0], x) > 80 ? { mid: (at(f[0], x) + at(f.at(-1), x)) / 2 } : { bottom: at(f.at(-1), x) + 6 }) }); told = true; });
     // every bill is in one of the numbers: the last one is the bills that ask nothing of anybody now, as in Next Up 2
     if (rest.length && !own) c.push({ key: 'rest', html: `<b>${rest.length}</b> <span>${rest.length === 1 ? 'needs' : 'need'} nothing${small ? ' now' : ''}</span>`, x: xg + 12, top: at(rest.at(-1), xg) + 12 });
-    if (!small) return c; const big = c.filter(x => x.key !== 'rest').slice(0, 3), low = own ? [] : W.filter(w => !big.some(x => x.key === `wall:${w.id}`)).map(w => ({ key: `wall:${w.id}`, html: `<b>${w.list.length}</b> <span>${w.list.length === 1 ? 'stops' : 'stop'} ${day(w.t)}</span>`, low: true })).concat(c.filter(x => x.key === 'rest').map(x => ({ ...x, low: true }))); return big.concat(low); };
+    if (!small) return c; const big = c.filter(x => x.key !== 'rest').slice(0, 3), low = own ? [] : W.filter(w => !big.some(x => x.key === `wall:${w.id}`)).map(w => ({ key: `wall:${w.id}`, html: `<b>${w.list.length}</b> <span>by ${day(w.t)}</span>`, low: true })).concat(c.filter(x => x.key === 'rest').map(x => ({ ...x, low: true }))); return big.concat(low); };
   return L;
 }
 
-/** some lines stand open, the others stay thin. ns: the bills, by number; tall: how high the words of each turned out, where they take more than one line; words: what a row says in place of its next step */
-export function set(ns, tall, words) {
-  const inn = new Set(ns), B = ordered([...new Set([...all(), ...ns.map(M.bill).filter(Boolean)])]), k = inn.size, small = G.small, top = 40, room = G.H - top - (small ? 60 : 36), thin = small ? 1 : k > 12 ? 1.2 : 1.8, min = small ? 60 : k > 12 ? 35 : 38, max = small ? 68 : 54;
-  // rows whose words take two lines need more: the others give way first, and only then does the picture grow
-  const high = n => (tall?.get(n) || 0) + 12, full = p => [...inn].reduce((t, n) => t + Math.max(p, high(n)), 0), free = room - (B.length - k) * thin; let p = k ? Math.max(min, Math.min(max, free / k)) : 0; while (p > min && full(p) > free) p = Math.max(min, p - 1);
-  const rest = Math.max(thin, Math.min(small ? 3 : 7, (room - full(p)) / Math.max(1, B.length - k))), s = new Map(), labels = [], marks = []; let y = top;
-  B.forEach(b => { const on = inn.has(b.number), a = on ? Math.max(p, high(b.number)) : rest; y += a; const at = y - (on ? 7 : a / 2), q = line(b); q.ys = new Float32Array(N + 1).fill(at); q.flat = true; q.g = on ? 16 : rest; q.w = on ? 1.8 : rest < 2.4 ? .6 : 1; q.ink = on ? 1 : .06; q.a = on || rest > 1.5 ? 1 : .55; s.set(b.number, q); if (!on) return;
-    const r = risk().find(x => x.b === b), j = step(b) || later(b), t = j ? spot(j) : null, mineNow = j && !j.soon && M.has(j), hot = !!mineNow && isNow(j), h = hearing(b), who = `<span class="who">${say.esc(words?.get(b.number) || say.brief(b))}</span>`;
-    if (h) marks.push({ ns: [b.number], x: xOf(h.at), r: 4.5, ring: true, solo: true }); if (t != null) marks.push({ ns: [b.number], x: xOf(t), r: j.soon ? 3 : hot || r ? 6.5 : 5, hot, solo: true });
-    labels.push({ n: b.number, html: `${nick(b)}${small ? '<br>' : ''}${who}`, y: at, x: LEFT(), hot, row: -1, set: true }); });
-  return { kind: 'set', s, B, labels, marks, rows: [], top, axisY: 6, walls: walls(B.filter(b => inn.has(b.number))), need: Math.max(y + (small ? 50 : 36), G.H), captions: () => [], bend() {} };
+/** an answer: its bills and no others, each with its name on its line. S: { ns in their order, heads: a heading above one of them, lead: what stands before the name, words: what stands after it in place of the next step };
+ *  tall: how high the words of each turned out, where they take more than one line */
+export function set(S, tall) {
+  const B = S.ns.map(M.bill).filter(Boolean), small = G.small, top = small ? 30 : 34, foot = small ? 50 : 40, room = G.H - top - foot, min = small ? 56 : 37, max = small ? 64 : 48, high = n => (tall?.get(n) || 0) + (small ? 24 : 13), HEAD = small ? 46 : 42, heads = S.heads || new Map();
+  // the rows stand as far apart as the window allows, those that take two lines counted with their own height
+  const free = room - heads.size * HEAD, all2 = q => B.reduce((t, b) => t + Math.max(q, high(b.number)), 0); let p = max; while (p > min && all2(p) > free) p--; const s = new Map(), labels = [], marks = [], titles = []; let y = top;
+  B.forEach(b => { if (heads.has(b.number)) { y += HEAD; titles.push({ text: heads.get(b.number), y: y - 30 }); } y += Math.max(p, high(b.number)); const at = y - 7, q = line(b); q.ys = new Float32Array(N + 1).fill(at); q.flat = true; q.g = 16; q.w = 1.6; q.ink = .8; s.set(b.number, q);
+    const r = risk().find(x => x.b === b), j = step(b) || later(b), t = j ? spot(j) : null, mineNow = j && !j.soon && M.has(j), hot = !!mineNow && isNow(j), h = hearing(b), lead = S.lead?.get(b.number), w = S.words?.get(b.number) || [say.brief(b), say.lead(b)].filter(Boolean).join('. ');
+    if (h) marks.push({ ns: [b.number], x: xOf(h.at), r: 4.5, ring: true }); if (t != null) marks.push({ ns: [b.number], x: xOf(t), r: j.soon ? 3 : hot || r ? 6.5 : 5, hot });
+    labels.push({ n: b.number, html: `${lead ? `<span class="when lead">${say.esc(lead)}</span>${small ? '<br>' : ' '}` : ''}${nick(b)}${small ? '<br>' : ''}<span class="who">${say.esc(w)}</span>`, head: heads.get(b.number), y: at, x: LEFT(), hot, row: -1, set: true }); });
+  return { kind: 'set', s, B, labels, marks, titles, rows: [], top, axisY: 6, walls: walls(B), need: Math.max(y + foot, G.H), captions: () => [], bend() {} };
 }
 
 /** by person: the lines of the bills somebody leads run together, and their dots are what that person has to do */

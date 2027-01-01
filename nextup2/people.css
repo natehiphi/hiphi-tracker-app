@@ -68,3 +68,9 @@
   .ct-row.pn-row{grid-template-columns:minmax(0,1fr)}.ct-row.pn-row.one{grid-template-columns:minmax(0,1fr) auto}
   :is(.ln-page,#v-bill) .pn-five{grid-template-columns:minmax(0,1fr)}
 }
+/* what the team knows about a legislator, first under About */
+.pn-known{margin-bottom:var(--s5)}.pn-known h3{margin-top:0}.pn-known dl{display:grid;gap:var(--s4);margin:0 0 var(--s4)}.pn-known dt{font-weight:650}.pn-known dd{margin:4px 0 0;overflow-wrap:anywhere}.pn-known dd p{margin:0}.pn-known .pn-by1{color:var(--quiet);font-size:16px}
+.people-held{margin-top:var(--s4)}
+/* beside the list a long email address wraps, and its mark stays in the column */
+.li-side dd .p-copy{max-width:100%;text-align:left}.li-side dd .p-copy>span{min-width:0;overflow-wrap:anywhere;white-space:normal}
+@media (max-width:999px){.people-tops .u-tops{flex-wrap:wrap;overflow:visible;gap:0 18px;padding-block:2px}.people-tops .u-tops :is(a,button){min-height:44px}.pn-known .p-quiet{min-height:44px}}

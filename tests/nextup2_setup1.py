@@ -79,6 +79,22 @@ def add_and_change(p):
     go(t, '#setup/team'); row(t, by(t.rec, 'KV')['full_name']); leaf(t, 'What they may do'); click(t, '#leaf [data-a=setup-name]'); leaf(t, 'cannot be changed here'); ok(t.pg.locator(f('email')).count() == 0, 'who has a login keeps the address'); t.done('add')
 
 @test
+def add_in_one_step(p):
+    """a new person is one save: a second step that does not answer, or an answer that is lost, never says that nothing was saved while they are on the team"""
+    def fill(t, name, ini, mail): click(t, '#v-setup [data-do=setup-add]'); leaf(t, 'Add a person'); [t.pg.fill(f'#leaf [data-key={k}]', v) for k, v in (('name', name), ('initials', ini), ('email', mail))]; click(t, '#leaf .u-send')
+    def in_list(t, name): go(t, '#setup/team'); return t.pg.locator(f'#v-setup .s2-rows b:text-is("{name}")').count() == 1
+    t = Page(p, setup=quiet); go(t, '#setup/team')
+    with down('team_set_approver'): fill(t, 'Zelda Sample', 'ZS', 'zelda@example.test'); told(t, 'Zelda Sample is on the team'); leaf(t, 'Make a sign-in link')
+    ok(len(rpc(t, 'team_save')) == 1 and not rpc(t, 'team_set_approver') and not by(t.rec, 'ZS')['can_approve'], 'a new person: saved once, and who approves is not asked for', [rpc(t, 'team_save'), rpc(t, 'team_set_approver')]); ok(in_list(t, 'Zelda'), 'a new person: they are in the list', t.text('#v-setup .ln-open')[:600])
+    def lost(b, rec): team_save(b, rec); raise Refused('canceling statement due to statement timeout', '57014')
+    RPC['team_save'] = lost
+    try: fill(t, 'Yuki Sample', 'YS', 'yuki@example.test'); told(t, 'Yuki Sample is on the team')
+    finally: RPC['team_save'] = team_save
+    ok(len([a for a in t.rec.data['advocates'] if a['email'] == 'yuki@example.test']) == 1 and in_list(t, 'Yuki'), 'a new person: an answer that is lost is looked up, and they are in the list', t.text('#v-setup .ln-open')[:600])
+    with down('team_save'): fill(t, 'Xavi Sample', 'XS', 'xavi@example.test'); trouble(t); ok(t.pg.input_value('#leaf [data-key=name]') == 'Xavi Sample' and not any(a['initials'] == 'XS' for a in t.rec.data['advocates']), 'a new person: a save that fails says so and keeps the words', t.said())
+    ok(not in_list(t, 'Xavi'), 'a new person: and nobody is in the list'); t.done('add-one-step', allow=OURS)
+
+@test
 def sign_in_link(p):
     t = Page(p, setup=quiet); asked = []
     def answer(r): b = json.loads(r.request.post_data); asked.append(b); r.fulfill(status=200, headers={'access-control-allow-origin': '*', 'content-type': 'application/json'}, body=json.dumps(state['say']))
@@ -161,6 +177,7 @@ def yes_or_no(p):
     click(t, '#leaf [data-do=setup-yesgo]'); told(t, 'Yes.'); w = rpc(t, 'decide_public_change')[-1]; ok(w == {'p_id': c['id'], 'p_approve': True, 'p_note': None} or w == {'p_id': c['id'], 'p_approve': True, 'p_note': ''}, 'waiting: a yes is sent as v6 does', w)
     row(t, f'Talking points, {key(b)}'); leaf(t, 'Three sample'); n = len(rpc(t, 'decide_public_change')); click(t, '#leaf .u-send'); t.pg.wait_for_timeout(400); ok(len(rpc(t, 'decide_public_change')) == n, 'sending back needs a reason'); t.pg.fill('#leaf [data-key=why]', 'Keep the second one'); click(t, '#leaf .u-send'); told(t, 'Sent back'); w = rpc(t, 'decide_public_change')[-1]; ok(w == {'p_id': d['id'], 'p_approve': False, 'p_note': 'Keep the second one'} and b['talking_points'] == ['One sample', 'Two sample'], 'waiting: sent back with the reason', w); t.done('yes', allow=OURS)
     t = Page(p, setup=waiting); a, b, c, d = t.x; go(t, '#setup/yes'); row(t, f'Short name, {key(a)}'); leaf(t, 'New name'); c['fields'] = {'nickname': 'Newer name'}; click(t, '#leaf [data-do=setup-yesgo]'); told(t, 'changed it again'); ok(not rpc(t, 'decide_public_change'), 'waiting: words that changed meanwhile are looked at again first'); a['nickname'] = 'Another'; leaf(t, 'Newer name'); click(t, '#leaf [data-do=setup-yesgo]'); leaf(t, 'You can only send it back'); ok(not rpc(t, 'decide_public_change') and t.pg.locator('#leaf [data-do=setup-yesgo]').count() == 0, 'waiting: a bill that has changed since is only sent back'); t.done('yes-late')
+    t = Page(p, setup=waiting); a, b, c, d = t.x; go(t, '#setup/yes'); row(t, f'Talking points, {key(b)}'); leaf(t, 'Three sample'); click(t, '#leaf [data-do=setup-yesgo]'); told(t, f'Talking points of {key(b)} are changed'); ok(b['talking_points'] == ['One sample', 'Three sample'], 'waiting: a yes to talking points, said as more than one', b['talking_points']); t.done('yes-points')
 
 # ---------- who sees it, and how it stands ----------
 @test
@@ -169,6 +186,16 @@ def only_admins(p):
     t = Page(p, setup=f)
     for h in ('#setup/team', '#setup/records', '#setup/yes'): t.pg.evaluate("h => { location.hash = h; }", h); t.pg.wait_for_function("() => window.__nextup.APP.at.v === 'lost'"); ok('Team accounts' not in t.text('main'), f'not an admin: {h} is not there')
     ok(t.pg.evaluate("window.__nextup.APP.extra.flatMap(f => f() || []).filter(x => /^yes/.test(x.id)).length") == 0 and not rpc(t, 'team_logins') and not rpc(t, 'team_reach'), 'not an admin: no line, and nothing about sign-ins is read'); t.done('only-admins')
+
+@test
+def practice_numbers(p):
+    """the practice copy, a fresh day: what waits is there from the start, and the first page, Setup's line and the page itself say one number"""
+    b = p.chromium.launch(); pg = b.new_context(viewport={'width': 1440, 'height': 900}).new_page(); pg.set_default_timeout(20000); ready = "document.documentElement.dataset.ready === '1'"; text = lambda s: ' '.join(pg.inner_text(s).split())
+    pg.goto(BASE + '/nextup2.html?demo=1&as=NT', wait_until='load'); pg.wait_for_function(ready, timeout=30000); pg.wait_for_function("() => /wait for your yes/.test(document.querySelector('#v-next-up').innerText)"); n = int(pg.evaluate("() => document.querySelector('#v-next-up h1').innerText.match(/^(\\d+)/)[1]"))
+    pg.evaluate("location.hash = '#setup'"); pg.wait_for_selector('#v-setup .ln-row'); one = f'{n} wait for you'; ok(one in text('#v-setup .ln-list'), 'practice: Setup says the same number before the line is opened', [n, text('#v-setup .ln-list')])
+    pg.evaluate("location.hash = '#setup/yes'"); pg.wait_for_function("() => /Short name/.test(document.querySelector('#v-setup .ln-open').innerText)"); ok(one in text('#v-setup .ln-list') and 'Talking points, ' in text('#v-setup .ln-open') and n == 4, 'practice: and after it: two positions, a short name and talking points', text('#v-setup .ln-open'))
+    pg.reload(); pg.wait_for_function(ready, timeout=30000); pg.wait_for_selector('#v-setup .ln-row'); ok(one in text('#v-setup .ln-list'), 'practice: a reload makes no more of them', text('#v-setup .ln-list'))
+    pg.evaluate("location.hash = '#setup/team'"); pg.wait_for_function("() => /Signed in/.test(document.querySelector('#v-setup').innerText)"); names = pg.evaluate("() => [...document.querySelectorAll('#v-setup .s2-rows b')].map(e => e.innerText.replace(' (you)', ''))"); ok(sorted(names) == pg.evaluate("window.__nextup.M.people().sort()"), 'practice: everybody is called in Setup as everywhere else', names); b.close()
 
 @test
 def practice(p):
