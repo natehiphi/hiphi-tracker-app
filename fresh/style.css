@@ -152,7 +152,9 @@ textarea { display: block; width: 100%; max-width: 74ch; margin-top: 12px; borde
 .acts, .one { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 16px; align-items: center; }
 /* on a laptop what one presses stays in sight while the words are read */
 @media (min-width: 761px) { .do .acts, .do .one { position: sticky; bottom: 0; z-index: 2; margin-top: 0; padding: 20px 0 8px; background: linear-gradient(transparent, #fdfefe 16px); }
-  .do .acts { width: fit-content; padding-right: 10px; } }
+  .do .acts { width: fit-content; padding-right: 10px; }
+  /* below the box one writes in the buttons stay where they are: held at the foot of a small window they lay on its last lines */
+  .do textarea + .acts { position: static; padding-top: 14px; background: none; } }
 .one label { font-weight: 600; }
 /* giving it back is the other way, under the first: it is no box for a message */
 .giveback { flex-basis: 100%; display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: center; }

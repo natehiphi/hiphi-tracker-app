@@ -6,13 +6,17 @@ from playwright.sync_api import sync_playwright
 BASE = ([a for a in sys.argv[1:] if not a.startswith('--')] or ['http://127.0.0.1:8833'])[0].rstrip('/'); res = []
 def ok(c, m, note=''): res.append(bool(c)); print(('PASS ' if c else 'FAIL ') + m + (f'  {str(note)[:900]}' if not c else ''), flush=True)
 
+# a test reaches this laptop and the letters, nothing else: any other address is refused, and named at the end
+OKAY = re.compile(r'^(https?://(127\.0\.0\.1|localhost)(:\d+)?/|https://(cdn\.jsdelivr\.net|fonts\.googleapis\.com|fonts\.gstatic\.com)/|about:|data:|blob:)'); refused = []
+def only_here(c): c.route('**/*', lambda r: r.continue_() if OKAY.match(r.request.url) else (refused.append(r.request.url.split('?')[0]), r.abort())); return c
+
 READ = """async () => { const C = await import('/nextup2/count.js'), M = await import('/nextup2/m.js'), n = l => l.length, st = b => M.stands(b), of = l => ({ all: n(l), have: n(l.filter(b => st(b) === 'set')), rest: n(C.rest(l)), gates: C.byGate(l).map(g => [g.gate.id, n(g.list)]) });
   const cards = l => l.length, since = M.toT('2026-03-13T15:00:00-10:00'), people = {}; for (const p of M.people()) people[p] = { jobs: cards(C.withYou(p)), today: cards(C.today(p)), leads: n(C.ours(p)) };
   return { me: M.me(), team: of(C.ours()), mine: of(C.ours('me')), risk: C.atRisk().map(r => r.b.number), riskMine: C.atRisk(C.ours('me')).map(r => r.b.number), withMe: cards(C.withYou()), today: cards(C.today()), posted: C.posted(since).map(b => b.number), people, nolead: C.ours().filter(b => !b.leads.length).map(b => b.number) }; }"""
 LINES = "[...document.querySelectorAll('#road [role=option]')].length"; OPEN = "[...document.querySelectorAll('#road .on')].map(e => e.dataset.n)"
 
 class Page:
-    def __init__(self, p, who): self.b = p.chromium.launch(); self.pg = self.b.new_page(viewport={'width': 1440, 'height': 900}); self.pg.set_default_timeout(8000); self.errs = []; self.who = who; self.pg.on('pageerror', lambda e: self.errs.append(str(e))); self.go()
+    def __init__(self, p, who): self.b = p.chromium.launch(); self.pg = only_here(self.b.new_context(viewport={'width': 1440, 'height': 900})).new_page(); self.pg.set_default_timeout(8000); self.pg.set_default_navigation_timeout(40000); self.errs = []; self.who = who; self.pg.on('pageerror', lambda e: self.errs.append(str(e))); self.go()
     def go(self, at=''): self.pg.goto('about:blank'); self.pg.goto(f'{BASE}/fresh.html?demo=1&as={self.who}{at}'); self.pg.wait_for_function("document.documentElement.dataset.letters === '1'", timeout=40000)
     def text(self, s): return ' '.join(self.pg.inner_text(s).split()) if self.pg.locator(s).count() else ''
     def run(self, js, a=None): return self.pg.evaluate(js, a)
@@ -64,4 +68,5 @@ with sync_playwright() as p:
         except Exception as e: ok(False, f'{name} broke off', repr(e)[:900])
         finally:
             if t: t.b.close()
+ok(not refused, 'no other address was asked for, by this page or by the full app in a tab beside it', sorted(set(refused)))
 print(f'{sum(res)} of {len(res)} passed'); sys.exit(0 if res and all(res) else 1)

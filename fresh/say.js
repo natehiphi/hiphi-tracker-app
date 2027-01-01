@@ -58,7 +58,7 @@ export function brief(b) {
   return M.stillSays(b) || (M.stands(b) === 'quiet' ? 'No hearing, and we oppose it' : M.place(b));
 }
 /** an ask that is not for this week: said as later, or it reads as a thing to do under "nothing to do now" */
-const afterwards = l => { const w = l.ids.map(M.nameOfId); return !w.length ? `No lead yet: ask by ${clock(when(l))}` : `Later: ${names(w)} ${w.length > 1 || w[0] === me() ? 'ask' : 'asks'} by ${clock(when(l))}`; };
+const afterwards = l => { const w = l.ids.map(M.nameOfId), pick = l.kind === 'assign'; return !w.length ? `No lead yet: ask by ${clock(when(l))}` : `Later: ${names(w)} ${w.length > 1 || w[0] === me() ? pick ? 'choose a lead' : 'ask' : pick ? 'chooses a lead' : 'asks'} by ${clock(when(l))}`; };
 /** who leads it, where that is somebody other than the one who has the next step: a name alone did not say why it stood there */
 export const lead = b => { const j = step(b) || later(b); return !b.leads.length ? 'Nobody leads it' : j && j.ids.length === 1 && b.leads.length === 1 && M.nameOfId(j.ids[0]) === b.leads[0] ? '' : `${b.leads.includes(me()) ? 'You lead' : `${M.list(b.leads)} ${b.leads.length > 1 ? 'lead' : 'leads'}`} it`; };
 export const full = b => `${b.number}, ${b.name}. ${brief(b)}. ${b.leads.length ? `${M.leadSays(b)} it` : 'Nobody leads it'}.`;
@@ -88,7 +88,8 @@ export function standing(b, bare) {
   else if (M.stands(b) === 'heard') s.push(`It was heard, and no vote is recorded. Without one it stops ${day}.`);
   const own = b.leads.includes(me()), leads = b.leads.length ? `${own ? 'You lead' : `${M.list(b.leads)} ${b.leads.length > 1 ? 'lead' : 'leads'}`} it` : 'Nobody leads it';
   const next = j && j.ids.length ? names(j.ids.map(M.nameOfId)) : '';
-  s.push(!j || bare ? `${leads}.` : !next ? `${leads}. Next: ${plural(j)}, ${by(j)}.` : `${leads}. Next: ${next} ${j.ids.length > 1 || next === 'you' ? plural(j) : does(j)}, ${by(j)}.`);
+  const say1 = j && (!next || j.ids.length > 1 || next === 'you' ? plural(j) : does(j)).replace(/ it$/, /^(file|late|fix|write|approve)$/.test(j.kind) ? ' the testimony' : ' it');
+  s.push(!j || bare ? `${leads}.` : `${leads}. Next: ${next ? `${next} ` : ''}${say1}, ${by(j)}.`);
   return s.join(' ');
 }
 const PLURAL = { files: 'file', fixes: 'fix', writes: 'write', approves: 'approve', gives: 'give', asks: 'ask', chooses: 'choose', says: 'say', tells: 'tell' };
