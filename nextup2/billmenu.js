@@ -106,7 +106,7 @@ place('billmenu-copy', (b, n) => ({ title: 'Copy the link', html: `<label class=
 
 Object.assign(APP.verbs, {
   mute: n => { const b = M.bill(n), h = M.hearingsOf(n)[0]; if (muted(b)) return APP.change(() => mute(n), { stay: true });
-    if (h) return APP.trouble({ plain: true, message: `This bill has a hearing in ${M.stopName(h.by)} ${M.dayOf(h.at) > 1 ? `on ${M.date(h.at)}` : M.day(h.at)}. It can be muted once that hearing is over.` });
+    if (h) return APP.trouble({ plain: true, message: `${n} has a hearing in ${M.stopName(h.by)} ${M.dayOf(h.at) > 1 ? `on ${M.date(h.at)}` : M.day(h.at)}. It can be muted once that hearing is over.` });
     let r = null; try { r = riskOf(b.raw); } catch { /* it has no deadline */ } return r ? APP.leaf('billmenu-mute', n) : APP.change(() => mute(n), { stay: true }); },
   'billmenu-camp': (n, id) => APP.change(() => camp(n, id), { stay: true }),
   'billmenu-off': (n, id) => { const b = M.bill(n); return APP.change(() => b.issues[0]?.id === id && b.issues.length === 1 ? A.moveIssue(n, null) : also(n, id, false), { stay: true }); },

@@ -7,7 +7,7 @@ import * as U from './ui.js';
 import { S, DB } from '../staff6/data.js';
 import { KIT as K } from './kit.js';
 import { APP } from './app.js';
-import { mine as own, saveMine } from './keep.js';
+import { mine as own, saveMine, saveStore } from './keep.js';
 import { keysOff } from './keys.js';
 import { back } from './lines.js';
 import { current, extras, backSays, behindYou, unfiled, asksLater } from './next.js';
@@ -30,7 +30,7 @@ APP.verbs['moved-me'] = id => APP.change(async () => {
 }, { stay: true });
 APP.verbs['moved-no'] = id => APP.change(async () => { const h = M.hearing(id), old = M.movedRows(h); await leave(old); return { on: `att:${id}`, say: 'You are not going', back: () => mark(old, true) }; }, { stay: true });
 APP.verbs['off-seen'] = id => { seen()[id] = 1; saveMine(); APP.redraw(); };
-['moved-me', 'moved-no', 'wy-undo', 'nx-pause'].forEach(v => APP.saves(v));
+['moved-me', 'moved-no', 'wy-undo', 'wy-todo', 'nx-pause'].forEach(v => APP.saves(v));
 
 // ---------- a teammate's last two hours: what it is, a nudge, or do it yourself (FINDINGS 11) ----------
 U.panel('behind', id => {
@@ -43,7 +43,7 @@ U.panel('behind', id => {
 // ---------- the list ----------
 // t: when; b: what; n: under it, in grey; hot: little time left, in the orange that means it; undo: a button of its own at the end
 const keep = s => esc(s).replace(/([HS]B) (\d)/g, '$1\u00a0$2').replace(/(\d) (AM|PM)/g, '$1\u00a0$2');
-const row = r => `<li${r.sub ? ' class="wy-sub"' : ''}><button type="button" class="wy-row" ${does(...r.press)}><span class="wy-t">${esc(r.t || '').replace(/ (AM|PM)$/, '\u00a0$1')}</span><span class="wy-b">${r.b ? `<b>${esc(r.b)}</b>` : ''}${r.hot ? ` <i class="wy-hot">${esc(r.hot)}</i>` : ''}<span>${[r.n && `<em class="wy-n">${keep(r.n)}</em>`, r.more && keep(r.more)].filter(Boolean).join(r.dot ? '. ' : ', ')}</span></span></button>${r.undo ? `<button type="button" class="wy-undo" ${does(...r.undo)}>Undo<span class="sr">, ${esc(r.b)}</span></button>` : ''}</li>`;
+const row = r => `<li${r.sub ? ' class="wy-sub"' : ''}><button type="button" class="wy-row" ${does(...r.press)}><span class="wy-t">${esc(r.t || '').replace(/ (AM|PM)$/, '\u00a0$1')}</span><span class="wy-b">${r.b ? `<b>${esc(r.b)}</b>` : ''}${r.hot ? ` <i class="wy-hot">${esc(r.hot)}</i>` : ''}<span>${[r.n && `<em class="wy-n">${keep(r.n)}</em>`, r.more && keep(r.more)].filter(Boolean).join(r.dot ? '. ' : ', ')}</span></span></button>${r.undo ? `<button type="button" class="wy-undo" ${does(...r.undo)}>Undo<span class="sr">, ${esc(r.b)}</span></button>` : r.tick ? `<button type="button" class="wy-undo" ${does(...r.tick)}>Done<span class="sr">, ${esc(r.b)}</span></button>` : ''}</li>`;
 const rows = l => `<ul class="wy-list">${l.map(row).join('')}</ul>`;
 const group = (name, l) => l.length ? `<section><h2 class="wy-h">${name}</h2>${rows(l)}</section>` : '';
 // Two hearings of one bill are two jobs with the same words: the committee tells them apart, as on Next Up.
@@ -103,9 +103,11 @@ const nothing = () => { const l = extras(), due = l.filter(e => e.until != null 
 export const title = () => { const n = C.withYou().length, d = C.today().length; return !n ? nothing() : `${n} with you, ${d ? `${d} due today` : 'none due today'}`; };
 // What has a day and is no testimony: a to-do somebody gave me on a bill, a supporter I follow up with. Rows of the list, never a job on the first page before its day (round 1: they stood nowhere).
 const dated = () => { const me = ME(), name = p => p?.name || (S.people || []).find(x => x.id === p)?.name, day = s => M.toT(`${s}T12:00:00-10:00`), l = [];
-  M.bills().filter(b => b.stage !== 'stopped' && b.stage !== 'law').forEach(b => { const ask = M.askTodo(b.raw); (S.todos?.[b.id] || []).filter(t => !t.done && t.assignee_id === me && t.due_date && t !== ask).forEach(t => l.push({ at: day(t.due_date), b: t.title, n: `${b.name}, ${b.number}`, press: ['leaf', 'bill', b.number] })); });
+  M.bills().filter(b => b.stage !== 'stopped' && b.stage !== 'law').forEach(b => { const ask = M.askTodo(b.raw); (S.todos?.[b.id] || []).filter(t => !t.done && t.assignee_id === me && t.due_date && t !== ask).forEach(t => l.push({ at: day(t.due_date), b: t.title, n: `${b.name}, ${b.number}`, press: ['leaf', 'bill', b.number], tick: ['wy-todo', b.number, t.id] })); });
   if (M.admin()) (S.followups || []).filter(f => !f.done_at && f.advocate_id === me && f.due && M.dayOf(day(f.due)) > 0).forEach(f => l.push({ at: day(f.due), b: `Follow up with ${f.person?.name || name(f.person_id) || 'a supporter'}`, n: f.what, press: ['to', `#supporter/${f.person_id}`] }));
   return l.map(x => ({ ...x, t: M.dayOf(x.at) < 0 ? M.date(x.at) : M.dayOf(x.at) === 0 ? 'Today' : short(x.at) })); };
+APP.verbs['wy-todo'] = (n, id) => APP.change(async () => { const b = M.bill(n), t = (S.todos?.[b.id] || []).find(x => String(x.id) === String(id)); await DB.updateTodo(b.id, t.id, { done: true }); saveStore();
+  return { on: `todo:${id}`, bill: n, say: `“${t.title}” is done`, back: async () => { await DB.updateTodo(b.id, t.id, { done: false }); saveStore(); } }; }, { stay: true });
 function list() {
   // Now is what the first page shows, whatever was opened there; the others follow in the order they are done, which is the one the first page keeps.
   const at = current(), q = M.nextUp(), x = extras().filter(e => e.id !== at?.id), cur = at && !at.x && M.inLine(at.id) ? at : null, line1 = cur ? M.lineOfJob(cur.id).map(j => j.id) : [], now = cur ? jobRows(cur) : at?.x ? [extraRow(at)] : [], rest = q.filter(j => !line1.includes(j.id)), today = rest.filter(j => M.isToday(j) || j.kind === 'check'), later = rest.filter(j => !today.includes(j)).sort((a, b) => M.due(a).t - M.due(b).t), soon = e => e.until != null && M.dayOf(e.until) <= 0;

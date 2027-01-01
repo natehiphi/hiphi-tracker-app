@@ -7,6 +7,7 @@ import * as A from './act.js';
 import { KIT } from './kit.js';
 import { typed } from './keep.js';
 import * as L from './links.js';
+import * as D from './data2.js';
 import { can, hasPlan } from './can.js';
 const $ = (s, r) => (r || document).querySelector(s), $$ = (s, r) => [...(r || document).querySelectorAll(s)];
 const calm = matchMedia('(prefers-reduced-motion: reduce)'), phone = matchMedia('(max-width:999px)'), EASE = 'cubic-bezier(.3,.05,.15,1)';
@@ -82,7 +83,8 @@ const rested = () => !!APP.views['next-up']?.end?.();
 // Leaving the first page lets the job go that was opened there by hand: whoever comes back by the menu finds what is first now, and Back finds the job again (keep, travel). A refusal is about the page it was said on, and is not carried to the next one.
 const turnTo = x => { failureGone(); if (x.v !== at.v) { info(at.v)?.leave?.(); APP.left?.(); if (at.v === 'next-up') APP.openJob = null; if (phone.matches && !$('#undo').hidden && !$('#undo').matches('.bad,.stay')) $('#undo').classList.add('small'); } at = x; };
 // Opens a page: a bill, a legislator, an issue. The heading takes the keyboard.
-const enter = x => { rested(); keep(); APP.close(true, true); unpin(); turnTo(x); push(); APP.draw(); const b = scroller(); if (b) b.scrollTop = 0; outside(); noteOpened(at.v, at.a); arrive(true); };
+const LISTS = /^(withyou|asks)$/;      // a page opened from one of these lists leaves it open behind it: Back finds it again, for the next of its rows (round 1)
+const enter = x => { rested(); keep(); kept.get(here).leaf = stack.length && stack.every(([id]) => LISTS.test(id)) ? stack.slice() : null; APP.close(true, true); unpin(); turnTo(x); push(); APP.draw(); const b = scroller(); if (b) b.scrollTop = 0; outside(); noteOpened(at.v, at.a); arrive(true); };
 APP.open = (v, a) => enter(v === 'lost' ? read(`#${a}`) : info(v) ? { v, a: a ?? null, line: null, q: {} } : LOST(`${v}/${a}`));
 const arrive = first => { const s = $('main>.view:not([hidden])'); if (!calm.matches && first) s.animate([{ opacity: 0, transform: 'translateY(10px)' }, { opacity: 1, transform: 'none' }], { duration: 200, easing: EASE }); const h = $('h1', s); if (h && first && (at.v !== 'find' || phone.matches)) { h.tabIndex = -1; h.focus({ preventScroll: true }); } };      // on a laptop Find has the keyboard in its box: without it the answers shut again
 /** to('#bills?hearing=need'): opens an address, a step for Back. A panel with an address of its own opens over Next Up */
@@ -199,6 +201,14 @@ APP.change = async (fn, how) => {
   else { M.commit(e); if (!e.quiet || how.tell) APP.undoLine(e); }
   APP.rest(how.moment ? 700 : 250); if (e.say) APP.say(`${e.unread || e.say}${M.canUndo(e) && !phone.matches ? `. Undo with ${/Mac|iP/.test(navigator.platform) ? 'Command' : 'Control'} Z` : ''}`); return e;
 };
+// The answer was lost on its way back, and the words had arrived: then their box is emptied, or a second press would save them twice (round 1). Looked for are the same words by the same person in the last
+// minutes: among the messages and the points, which were just read again, and among the talks, which are asked for.
+const gotIn = async box => {
+  const t = box && box.value.trim(), key = box?.dataset.draft || ''; if (!t || M.DEMO) return false; const now = M.now(), mine = l => (l || []).some(x => x.advocate_id === M.meId() && String(x.body || '').trim() === t && Math.abs(now - M.toT(x.created_at)) < .1);
+  const i = key.indexOf(':'), kind = key.slice(0, i), n = key.slice(i + 1); let there = false;
+  try { there = kind === 'say' ? mine(M.state().messages.filter(m => m.bill === n).map(m => m.raw)) : kind === 'pt' ? !!M.bill(n) && M.pointsOn(n).list.includes(t) : kind === 'said' && !n.startsWith('note:') ? mine(await D.talksSaying(t)) : false; } catch (e) { console.warn('looking up:', e?.message || e); }
+  if (!there) return false; KIT.drafts[key] = ''; box.value = ''; if (kind === 'said') APP.close(true); if (kind === 'pt') KIT.open.delete(`newpt:${n}`); APP.redraw(); line('The connection broke, but it was saved. There is nothing to do again'); return true;
+};
 /** What went wrong, in words, in the place where a change is told. Nothing was changed: the page has already gone back to what is saved. */
 APP.trouble = (x, undo) => {      // undo: the number of the change that was being taken back. It can be half taken back by now, so its Undo stays there until it has worked
   const off = navigator.onLine === false, lost = /failed to fetch|networkerror|load failed|abort|timed? ?out/i.test(x && x.message || ''), out = x && (x.status === 401 || /jwt|not authenticated|session/i.test(x.message || ''));
@@ -207,7 +217,7 @@ APP.trouble = (x, undo) => {      // undo: the number of the change that was bei
   const why = x && !x.plain && (x.code === 'P0001' || (x.constructor === Error && !x.code && !lost)) && /^\p{Lu}.*\S$/su.test(x.message || '') ? x.message : x?.code === '42501' && !out ? 'The tracker does not let you do this. Nothing was changed.' : ''; if (why) return line(/[.!?]$/.test(why) ? why : `${why}.`, { bad: true });
   if (undo && !out && !x?.plain) { const say = 'This is not undone yet, or only a part of it: the tracker did not answer. Press Undo again.', show = () => line(say, { bad: true, stay: true, undo, close: true }); show(); if (lost && !off && APP.again) APP.again().then(show, show); return; }
   // The answer was lost, and with it whether it was saved. So nothing is claimed: the tracker is read again, and the page shows what is there.
-  if (lost && !off && APP.again) { line('The connection broke. Looking up what was saved.', { bad: true, stay: true }); APP.again().then(ok => line(ok ? 'The connection broke for a moment. The page now shows what was saved, so look before you do it again.' : 'The tracker is not answering. Reload the page to see whether it was saved.', { bad: true, stay: !ok, reload: !ok })); return; }
+  if (lost && !off && APP.again) { line('The connection broke. Looking up what was saved.', { bad: true, stay: true }); const box = APP.leafOpen ? $('#leaf textarea[data-draft]') : $$('main>.view:not([hidden]) textarea[data-draft]').find(b => b.value.trim()); APP.again().then(async ok => await gotIn(box) ? null : line(ok ? 'The connection broke for a moment. The page now shows what was saved, so look before you do it again.' : 'The tracker is not answering. Reload the page to see whether it was saved.', { bad: true, stay: !ok, reload: !ok })); return; }
   line(x?.unsent ? 'You are offline. It was not saved. Try again when you are back.' : off ? 'You went offline before the tracker answered. When you are back, the page shows what was saved.' : x?.plain ? x.message : out ? 'You have been signed out. Reload the page and sign in: what you typed is kept.' : 'That did not go through. Try again.', { bad: true });
 };
 // After a refusal, and after Show changes: the first changed paragraph is brought into view. On a laptop the testimony scrolls inside its own box, on a phone the page scrolls.
@@ -363,7 +373,7 @@ const travel = () => {
   if (same1(x, at) && n === here) return jobStep(); rested(); keep(); APP.close(true); turnTo(x);
   if (n == null) { for (let i = here + 1; i <= top; i++) kept.delete(i); top = ++here; try { history.replaceState({ n: here }, ''); } catch (e) { /* fine without */ } } else here = n;
   const k = n == null ? null : kept.get(here); if (x.v === 'next-up' && k?.job && M.inLine(k.job)) APP.openJob = k.job;
-  APP.draw(); outside(); const b = scroller(); if (b) b.scrollTop = k ? k.y : 0; const f = k && sameAs(k.spot); if (f) f.focus({ preventScroll: true }); else arrive(!L.PLACES.includes(x.v)); };
+  APP.draw(); outside(); const b = scroller(); if (b) b.scrollTop = k ? k.y : 0; const f = k && sameAs(k.spot); if (f) f.focus({ preventScroll: true }); else arrive(!L.PLACES.includes(x.v)); if (k?.leaf) { const l = k.leaf; k.leaf = null; l.forEach(([id, arg]) => APP.leaf(id, arg)); } };
 addEventListener('popstate', travel); addEventListener('hashchange', travel);
 let sized = 0, wide = innerWidth; addEventListener('resize', () => { if (phone.matches && innerWidth === wide) return; wide = innerWidth; cancelAnimationFrame(sized); sized = requestAnimationFrame(APP.draw); });     // a phone's keyboard and its address bar change only the height: nothing is drawn again under a thumb
 
