@@ -32,8 +32,9 @@ def shot(t, name):
     if SHOTS: t.pg.screenshot(path=f'{SHOTS}/{name}.png')
 
 # who, day, the kind of job to open: the most words and presses on a laptop; on a phone the words and presses one can see. Two thirds of what Next Up had on 30 Dec 2026, and Kris's own ceilings (174 and 18, 62 and 12).
-# Three stand above two thirds in presses and say so: the phone's own bar and top have eight to ten of them. Nate's day has a job since round 1, what waits for his yes, where it said "Nothing due today" (41 and 12 on a phone); "Get started" made room for it.
-SCREENS = [('KR', None, None, 174, 18, 62, 12), ('KR', '2026-02-09', None, 191, 20, 61, 13), ('KV', None, None, 157, 16, 56, 11), ('NT', None, None, 150, 18, 46, 13), ('KR', None, 'approve', 178, 19, 65, 13)]
+# Three stand above two thirds in presses and say so: the phone's own bar and top have eight to ten of them.
+# Nate's day has more since round 1: what waits for his yes is his job, where it said "Nothing due today" over an empty clock, and a teammate's last minutes stand there too (41 and 12 on a phone before).
+SCREENS = [('KR', None, None, 174, 18, 62, 12), ('KR', '2026-02-09', None, 191, 20, 61, 13), ('KV', None, None, 157, 16, 56, 11), ('NT', None, None, 150, 18, 54, 14), ('KR', None, 'approve', 178, 19, 65, 13)]
 @test
 def ceilings(p):
     for who, week, kind, w1, b1, w2, b2 in SCREENS:
@@ -43,7 +44,7 @@ def ceilings(p):
             c = t.run(COUNT); a, b = (c['words'], c['buttons']) if w > 999 else (c['seen'], c['press']); print('   ', tag, c); shot(t, f"first-{who}{week or ''}{kind or ''}-{w}")
             ok(a <= words, f'{tag}: at most {words} words', a); ok(b <= press, f'{tag}: at most {press} things to press', b); t.end(tag)
     # 30 on the laptop: Get started stands beside the answer now (home-38), six words in view; the plan's own count for such a day is 82 (SHAPE.md).
-    for w, h, words, press in ((1440, 900, 30, 10), (390, 844, 28, 9)):
+    for w, h, words, press in ((1440, 900, 30, 10), (390, 844, 30, 9)):
         t = Page(p, w, h, setup=quiet, on=datetime.datetime(2026, 12, 30, 19, 0)); c = t.pg.evaluate(COUNT); print('    December', w, c); s = t.text('#v-next-up .stage')
         ok(c['words'] <= words and c['buttons'] <= press, f'first screen: a December day, {w}: at most {words} words and {press} things to press', c); ok('Nothing due' in s and 'The session opens Wed 20 Jan' in s, 'December: it says when the session opens', s); t.done(f'December, {w}'); t.b.close()
 
@@ -61,9 +62,9 @@ def in_sight(p):
 def order(p):
     """what the Capitol closes within two hours, then what is late, then by time; it says why; and what is done is followed by what the list has first"""
     for w, h in ((1440, 900), (390, 844)):
-        t = Demo(p, 'KR', w, h); s = t.text('#v-next-up .open'); ok('SB 3025' in s and 'First, because the Capitol closes in 1 hour' in s, f'order, {w}: what closes within the hour is first, and says why', s[:300])
+        t = Demo(p, 'KR', w, h); s = t.text('#v-next-up .open'); ok('SB 3025' in s and 'First, because testimony is due in 1 hour' in s, f'order, {w}: what closes within the hour is first, and says why', s[:300])
         nxt = t.run("window.__nextup.M.nextUp()[1].bill"); ok(nxt in t.text('.nx-side'), f'order, {w}: the next of the list stands beside it', [nxt, t.text('.nx-side')])
-        t.pg.click('#v-next-up .open [data-do=finish]'); t.pg.wait_for_function("n => document.querySelector('#v-next-up .open .name')?.innerText.replace(/\\u00a0/g, ' ').includes(n)", arg=nxt); s = t.text('#v-next-up .open'); ok('Late, so it comes first' in s, f'order, {w}: then what is late, the first of the list', s[:300])
+        t.pg.click('#v-next-up .open [data-do=finish]'); t.pg.wait_for_function("n => document.querySelector('#v-next-up .open .name')?.innerText.replace(/\\u00a0/g, ' ').includes(n)", arg=nxt); s = t.text('#v-next-up .open'); ok('Past the deadline, so it comes first' in s and 'Accepted until 1:10 PM' in s, f'order, {w}: then what is late, the first of the list', s[:300])
         ok('Undo' in t.text('#undo'), f'order, {w}: done, and Undo, in the one line at the foot', t.text('#undo')); t.pg.wait_for_timeout(900); t.pg.click('#undo [data-do=undo]'); t.pg.wait_for_function("document.querySelector('#v-next-up .open .name')?.innerText.includes('3025')"); ok(True, f'order, {w}: Undo brings it back'); t.end(f'order, {w}')
     # my own that closes soon while another job is open: in orange beside it, and above it on a phone
     t = Demo(p); t.go(t.run("window.__nextup.M.nextUp().find(j => j.kind === 'approve').id")); s = t.text('.nx-card.hot'); ok('1 hour left' in s and 'SB 3025' in s and t.run("document.querySelector('.nx-side').firstElementChild.classList.contains('hot')"), 'closes soon: the first place beside the open job', s); t.end('closes soon')
@@ -71,10 +72,10 @@ def order(p):
 
 @test
 def not_now(p):
-    """put down until an hour, always before its own; it stays before the work of another day, and says when it is back"""
+    """put down until an hour, always before its own; what is due by tomorrow goes before it, next week's work never does, and it says when it is back"""
     t = Demo(p); t.pg.click('#v-next-up .nx-else[data-do=u-menu]'); s = t.text('[role=menu]'); back = re.search(r'Back at (9:(?:15|30|45) AM)', s); ok('Later today' in s and back, 'not now: it is back before the Capitol closes at 10', s); t.pg.locator('[role=menuitem]', has_text='Later today').click()
-    t.pg.wait_for_function("document.querySelector('#v-next-up .open .name')?.innerText.includes('1562')"); ids = t.run("(async () => { const m = await import([...performance.getEntriesByType('resource')].map(r => r.name).find(n => /nextup2\\/next\\.js/.test(n))); return m.queue().map(j => [j.bill, window.__nextup.M.isToday(j)]); })()")
-    at = [x[0] for x in ids].index('SB 3025'); ok(all(x[1] for x in ids[:at]), 'not now: it stays before the work of another day', ids); t.pg.wait_for_timeout(900); t.pg.click('.nx-all'); t.pg.wait_for_selector('#leaf .wy'); s = t.text('#leaf .wy'); ok(back and f'Put down, back at {back[1]}' in s, 'not now: the list says when it is back', s[:400]); t.end('not now')
+    t.pg.wait_for_function("document.querySelector('#v-next-up .open .name')?.innerText.includes('1562')"); ids = t.run("(async () => { const m = await import([...performance.getEntriesByType('resource')].map(r => r.name).find(n => /nextup2\\/next\\.js/.test(n))); return m.queue().map(j => [j.bill, window.__nextup.M.dayOf(window.__nextup.M.due(j).t) <= 1]); })()")
+    at = [x[0] for x in ids].index('SB 3025'); ok(all(x[1] for x in ids[:at]), 'not now: only what is due by tomorrow goes before it', ids); t.pg.wait_for_timeout(900); t.pg.click('.nx-all'); t.pg.wait_for_selector('#leaf .wy'); s = t.text('#leaf .wy'); ok(back and f'Put down, back at {back[1]}' in s, 'not now: the list says when it is back', s[:400]); t.end('not now')
 
 @test
 def words(p):

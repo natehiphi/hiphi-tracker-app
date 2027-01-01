@@ -5,6 +5,7 @@
 //     many    several may be chosen: a row that fits any of them stays. Between two filters a row has to fit both
 //     words   true: it is typed, not chosen. A function: what to call a value that is not among the options (an old address)
 //     rare    stands under "More filters"
+//     top     the choice that stands first whatever its number (No lead)
 //     add     what it names is hidden until it is chosen ("Also show": stopped bills). Its numbers say how many more there would be
 import { KIT as K } from './kit.js';
 import { APP } from './app.js';
@@ -50,7 +51,7 @@ export function put(box, parts) {
 const chev = '<i class="fi-chev"></i>', plain = s => String(s).normalize('NFD').replace(/[\u0300-\u036fʻ’‘']/g, '').toLowerCase();
 function choices(id, d, f, q) {
   const on = valuesOf(f, q), left = LIST.base(d).filter(test(d, q, f.key)), n = v => { let c = 0; for (const r of left) if (f.test(r, v, q)) c++; return c; };
-  let l = f.options().map(([v, w]) => ({ v, w, n: n(v), on: on.includes(v) })).filter(o => o.n || o.on); const many = l.length > FEW; if (many) l = l.map((o, i) => ({ ...o, i })).sort((a, b) => b.on - a.on || b.n - a.n || a.i - b.i);
+  let l = f.options().filter(o => !o[2] || on.includes(o[0])).map(([v, w]) => ({ v, w, n: n(v), on: on.includes(v) })).filter(o => o.n || o.on); const many = l.length > FEW; if (many) l = l.map((o, i) => ({ ...o, i })).sort((a, b) => b.on - a.on || (b.v === f.top) - (a.v === f.top) || b.n - a.n || a.i - b.i);
   const key = `${id}:${f.key}`, t = plain(typed.get(key) || ''), found = t ? l.filter(o => plain(o.w).includes(t)) : l, shown = whole.has(key) || t || found.length <= FEW + 1 ? found : found.slice(0, FEW);
   const row = o => `<button type="button" class="fi-one" ${does('fi-set', f.key, o.v)} aria-pressed="${o.on}"><span>${esc(o.w)}</span><em>${f.add ? '+' : ''}${o.n}</em></button>`;
   return `<div class="fi-box" role="group" aria-label="${esc(f.name)}">${many ? `<input type="search" data-fi="${esc(key)}" value="${esc(typed.get(key) || '')}" placeholder="Type to find one" aria-label="Find in ${esc(f.name)}" autocomplete="off">` : ''}${shown.map(row).join('') || `<p>${t ? 'None of that name' : 'Nothing to choose here now'}</p>`}${shown.length < found.length ? `<button type="button" class="fi-more" ${does('fi-all', key)}>${found.length - shown.length} more${chev}</button>` : ''}</div>`;
@@ -70,7 +71,7 @@ function saved(id, q) {
   if (l.length) out.push(`<div class="fi-line${on ? ' on' : ''}"><button type="button" class="fi-name" ${does('fi-fold', ':lists')} aria-expanded="${on}"><span>Your saved lists</span><b class="none">${l.length}</b>${chev}</button>${on ? `<div class="fi-box">${l.map(x => renaming === String(x.id) ? `<div class="fi-form">${newName(id, x)}</div>` : `<div class="fi-own"><button type="button" class="fi-one" ${does('fi-load', x.id)} aria-pressed="${same(x.q, q)}"><span>${esc(x.name)}</span></button><button type="button" class="fi-ren" ${does('fi-rename', x.id)} aria-label="Give the list ${esc(x.name)} another name">Rename</button><button type="button" class="fi-drop" ${does('fi-drop', x.id)} aria-label="Remove the list ${esc(x.name)}">Remove</button></div>`).join('')}</div>` : ''}</div>`);
   const d = LIST.def(id), old = (d.earlier?.() || []).filter(x => !l.some(y => y.name === x.name || same(y.q, x.q))), was = open.get(id) === ':earlier';      // d.earlier(): lists somebody saved in the app before, [{ id, name, q }]
   if (old.length) out.push(`<div class="fi-line${was ? ' on' : ''}"><button type="button" class="fi-name" ${does('fi-fold', ':earlier')} aria-expanded="${was}"><span>Saved in Staff v6</span><b class="none">${old.length}</b>${chev}</button>${was ? `<div class="fi-box">${old.map(x => `<button type="button" class="fi-one" ${does('fi-early', x.id)} aria-pressed="${same(x.q, q)}"><span>${esc(x.name)}</span></button>`).join('')}</div>` : ''}</div>`);
-  if (naming === id) out.push(`<div class="fi-line fi-form">${U.form(`fi-save:${id}`, { ask: [{ key: 'name', label: 'What do you call this list?', kind: 'text', value: LIST.title(id, q).slice(0, 40), must: true }], send: 'Save this list', save: v => D.saveList(id, String(v.name).trim().slice(0, 40), LIST.keepable(d, q)), then: () => { naming = ''; again(id); } })}</div>`);
+  if (naming === id) out.push(`<div class="fi-line fi-form">${U.form(`fi-save:${id}`, { ask: [{ key: 'name', label: 'What do you call this list?', kind: 'text', value: LIST.title(id, q).slice(0, 40), must: true }], send: 'Save this list', save: v => D.saveList(id, String(v.name).trim().slice(0, 40), LIST.keepable(d, q, true)), then: () => { naming = ''; again(id); } })}</div>`);
   else if (any && !isList(id, q)) out.push(l.length < 8 ? `<div class="fi-line"><button type="button" class="fi-save" ${does('fi-save', id)}>Save this list${chev}</button></div>` : '<div class="fi-line"><p class="fi-note">You have eight saved lists. Remove one to save another.</p></div>');
   return out;
 }

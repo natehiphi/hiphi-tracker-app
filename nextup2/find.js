@@ -20,7 +20,7 @@ const notesByLeg = () => { const m = new Map(); M.notesAbout(t => t.leg).forEach
 const PLACES = [
   ['other', 'Other possible action items', () => '', 'other possible action items ideas what else spare time'],
   ['me/alerts', 'Alerts', () => 'Choose what reaches you, by Slack or email', 'alerts follow lead only notifications slack email settings change my address preferences remind reminders turn off'],
-  ['picture/team', 'Who is behind', () => { const n = new Set(M.behind().flatMap(j => M.who(j) || [])).size; return n ? `${M.behind().length} ${M.behind().length === 1 ? 'job is' : 'jobs are'} late` : 'Nothing is late'; }, 'behind late team who nudge overdue day'],
+  ['picture/team', 'Who is behind', () => { const n = new Set(M.behind().flatMap(j => M.who(j) || [])).size; return n ? `${M.behind().length} ${M.behind().length === 1 ? 'job is' : 'jobs are'} behind` : 'Nobody is behind'; }, 'behind late team who nudge overdue day'],
   ['nolead', 'Bills with no lead', () => few(M.noLead().length), 'no lead nobody leading unassigned without lead'],
   ['sort', 'New bills to sort', () => APP.toSort ? `${APP.toSort} to go${APP.sortMany ? ', older ones may follow' : ''}` : APP.sortMany ? 'None in the newest 400' : 'None waiting', 'new bills sort triage watch decide'],
   ['help', 'Capitol words and dates', () => '', 'capitol words dates deadlines glossary calendar'],

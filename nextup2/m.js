@@ -4,7 +4,7 @@ import { S as db, DEMO, heldFor, askerOf } from '../staff6/data.js';
 import { approves, isAskNote, filerOf, isDecision as isDecisionRow, draftHearing, carryIdle, introYear } from '../staff6/model.js';
 import { soon } from './soon.js';
 import * as time from './time.js';
-import { holidayOf } from './time.js';
+import { holidayOf, EOD } from './time.js';
 import { build, cm, together, legislators as legsNow, allCommittees, nameOfId, idOf, personOf, active, reads, seconds, named as namedIn, stands, spaced, seasonOf, titled, askTodo, missed, workday, noneFor, spotSay, NONE, AFTER, nudgeAsks, ready, lateForOne, sparesSecond, near, holderNow } from './build.js';
 import { can, ONE_APPROVAL_HOURS } from './can.js';
 export const toT = time.toT;
@@ -79,7 +79,7 @@ export const readers = j => { const l = goesTo(j, j.ids[0]); return any((l.inclu
 
 // ---------- the kinds of job, in the words the screens use ----------
 // out: the main button opens something outside (the Capitol's site, a Google Doc, an email) and the second one says it is done.
-export const KIND = { file: 'File the testimony', late: 'File the testimony', check: 'Did it go in?', assign: 'Choose a lead', fix: 'Fix it and send it again', write: 'Write the testimony', approve: 'Approve the testimony', second: 'Give the second approval', ask: 'Ask for a hearing', vote: 'Ask for a vote', position: 'Choose our position', no: 'Tell the team' };
+export const KIND = { file: 'File the testimony', late: 'File the testimony', check: 'Did it go in?', assign: 'Choose a lead', fix: 'Fix the testimony', write: 'Write the testimony', approve: 'Approve the testimony', second: 'Give the second approval', ask: 'Ask for a hearing', vote: 'Ask for a vote', position: 'Choose our position', no: 'Tell the team' };
 // "Ask Chair Lee for a hearing"; two chairs by both names, or only the one who has not been asked yet: nobody is asked twice (Nate, 26 Dec 2026).
 const askTitle = j => { const l = chairsTo(j.b).map(x => x?.last).filter(Boolean), who = !l.length ? 'the chair' : `${l.length > 1 ? 'Chairs' : 'Chair'} ${list(l)}`; return `Ask ${who} for a ${j.kind === 'vote' ? 'vote' : 'hearing'}`; };
 // Whose testimony: several on one line by different people is nobody's name.
@@ -88,8 +88,8 @@ export const titleOf = j => j.kind === 'approve' ? approveTitle(j) : j.kind === 
 export const kind = j => {
   const k = j.kind, title = titleOf(j), to = k === 'fix' || k === 'write' ? approver(j) : '', ask = { title, main: 'Email the chair', second: 'Mark as asked', done: 'Asked', out: 'email' };
   return ({ file: { title, main: 'File at the Capitol', second: 'Mark as filed', done: 'Filed', out: 'capitol' }, late: { title, main: 'File at the Capitol', second: 'Mark as filed', done: 'Filed', out: 'capitol' }, check: { title, main: 'Yes, it went in', second: 'No, it did not', done: 'Filed' },
-    fix: { title, main: 'Open the testimony', second: `Send to ${to} again`, done: `Sent to ${to}`, out: 'letter' }, write: j.nodoc ? { title, main: 'Start the testimony', done: 'Testimony started' } : { title, main: 'Open the testimony', second: `Send to ${to}`, done: `Sent to ${to}`, out: 'letter' },
-    approve: { title, main: 'Approve', second: 'Ask for a change', done: 'Approved' }, second: { title, main: 'Looks good', second: 'Ask for a change', done: 'Looks good' }, ask, vote: ask, no: k === 'no' ? { title, main: 'Tell the team', second: noWord(j), done: 'Told' } : null, position: { title, main: 'Choose it', done: 'Chosen' }, assign: { title, main: 'Choose it', done: 'Chosen' } })[k]; };
+    fix: { title, main: 'Open the testimony', second: `Send to ${to}`, done: `Sent to ${to}`, out: 'letter' }, write: j.nodoc ? { title, main: 'Start the testimony', done: 'Testimony started' } : { title, main: 'Open the testimony', second: `Send to ${to}`, done: `Sent to ${to}`, out: 'letter' },
+    approve: { title, main: 'Approve', second: 'Ask for a change', done: 'Approved' }, second: { title, main: 'Approve', second: 'Ask for a change', done: 'Approved' }, ask, vote: ask, no: k === 'no' ? { title, main: 'Tell the team', second: noWord(j), done: 'Told' } : null, position: { title, main: 'Choose it', done: 'Chosen' }, assign: { title, main: 'Choose it', done: 'Chosen' } })[k]; };
 /** the letter was written for a side we are no longer on, and the next step would send it on or in: read it first */
 export const turned = j => j.wrote !== undefined && /^(approve|second|file|late)$/.test(j.kind);
 /** a chair's answer is written down, or, when all of them have answered, changed */
@@ -98,7 +98,8 @@ export const asking = j => j.kind === 'ask' || j.kind === 'vote';
 
 // ---------- the questions ----------
 /** The time to show: when to hand it on while that is still ahead, else the Capitol's. A letter can be sent until its hearing starts. */
-export const due = j => j.team && j.team > now() ? { t: j.team, whose: 'team', then: j.cap } : { t: j.cap, whose: 'capitol', then: null };
+// An ask after the time to post a notice has passed is due today, whatever day the bill stops on (round 1: "Ask now" stood beside "Tomorrow").
+export const due = j => asking(j) && j.gone ? { t: Math.min(j.cap, EOD), whose: 'capitol', then: null } : j.team && j.team > now() ? { t: j.team, whose: 'team', then: j.cap } : { t: j.cap, whose: 'capitol', then: null };
 export const isToday = j => dayOf(due(j).t) <= 0;
 // One line, not many: the same ask to the same chair or chairs with the same last day, and the same step at the same hearing.
 const lineKey = j => j.kind === 'ask' || j.kind === 'vote' ? `${j.kind}|${chairsTo(j.b).map(l => l?.id).join() || j.code}|${dayOf(j.cap)}` : j.h ? `${j.kind}|${j.h.committee}@${j.h.scheduled_at}` : j.id;
@@ -109,13 +110,19 @@ const lateNo = j => j.late || j.behind ? 0 : 1;
 export const order = (a, b) => (closing(a) ? 0 : 1) - (closing(b) ? 0 : 1) || (closing(a) ? a.cap - b.cap : 0) || lateNo(a) - lateNo(b) || first(a, b);
 export const mine = p => { const id = idOf(p), lines = new Map(); openJobs().filter(j => !j.soon && j.ids.includes(id)).sort(order).forEach(j => { const k = lineKey(j); lines.has(k) ? lines.get(k).push(j) : lines.set(k, [j]); });
   // The line's first job carries the others. Only my own lists are written on the jobs themselves; a teammate's is read off a copy.
-  return [...lines.values()].map(([j, ...more]) => { if (id === meId()) { more.forEach(x => { x.more = []; }); j.more = more; return j; } return more.length ? Object.create(j, { more: { value: more, enumerable: true } }) : j; }); };
+  // What was put down stands behind the others of its line, so the line goes on with the next of them (round 1: "Not now" on one of three put all three down).
+  const down = id === meId() ? put() : [];
+  return [...lines.values()].map(l => down.length ? [...l.filter(j => !down.includes(j.id)), ...l.filter(j => down.includes(j.id))] : l).map(([j, ...more]) => { if (id === meId()) { more.forEach(x => { x.more = []; }); j.more = more; return j; } return more.length ? Object.create(j, { more: { value: more, enumerable: true } }) : j; }); };
 const put = () => { const o = own(), d = time.ymd(now()); if (o.day !== d) { o.day = d; o.put = []; } return o.put; };
 /** late: what was due before, or what the Capitol takes only as late testimony */
 export const isLate = j => j.kind === 'late' || !!j.late || (!!j.behind && j.missed != null && !asking(j));
-/** what is with me, in the order it is done. What was put down goes to the end of its day, never behind the work of another day (R-451, FINDINGS 1) */
-export const nextUp = () => { const l = mine(me()), p = put(), up = l.filter(j => !p.includes(j.id)), down = p.map(k => l.find(j => j.id === k)).filter(Boolean), first = j => closing(j) || isLate(j) || isToday(j), rest = j => !first(j);
-  return !down.length ? up : [...up.filter(first), ...down.filter(first), ...up.filter(rest), ...down.filter(rest)]; };
+/** past the Capitol's deadline, and still taken until its hearing. A time of our own that was missed is not this: testimony that goes in is on time then */
+export const isPast = j => j.kind === 'late' || !!j.late;
+/** the two in words, the same ones everywhere (round 1: "late" was said of both) */
+export const lateSays = (j, at = when) => isPast(j) ? `Past the deadline, accepted until ${at(j.cap)}` : `Behind, due at the Capitol by ${at(j.cap)}`;
+/** what is with me, in the order it is done. What was put down goes to the end of its day, never behind the work of another day (R-451, FINDINGS 1). Put off until an hour, it lets the work of tomorrow go before it too: it comes back in time by itself (round 1: it came back at once when the others of today were done) */
+export const nextUp = () => { const l = mine(me()), p = put(), up = l.filter(j => !p.includes(j.id)), down = p.map(k => l.find(j => j.id === k)).filter(Boolean), first = j => closing(j) || isLate(j) || isToday(j), hour = own().later || {}, near = j => !first(j) && dayOf(due(j).t) <= 1, rest = j => !first(j) && !near(j);
+  return !down.length ? up : [...up.filter(first), ...down.filter(j => first(j) && !hour[j.id]), ...up.filter(near), ...down.filter(j => first(j) && hour[j.id]), ...down.filter(near), ...up.filter(rest), ...down.filter(rest)]; };
 /** a job on my list, also one that stands under another in a line */
 export const inLine = id => { for (const j of nextUp()) { if (j.id === id) return j; const x = (j.more || []).find(y => y.id === id); if (x) return x; } return null; };
 /** the jobs that share a line with this one, itself first */
@@ -209,7 +216,7 @@ export const practise = () => `?demo=1${db.me?.initials ? `&amp;as=${encodeURICo
 export const askerTo = b => { const l = askers(b); return !l.length ? 'No lead, ask' : l.length === 1 && l[0] === me() ? 'You ask' : `${any(l.map(p => p === me() ? 'You' : p))} to ask`; };
 /** our letter for this bill at this hearing is in */
 export const letterIn = (n, h) => { const b = row(n), rows = h.rows.filter(r => r.bill_id === b.id).map(r => r.id); return S.jobs.some(j => j.bill === b.number && j.done === 'Filed' && rows.includes(j.h?.id)) || b.past.some(p => rows.includes(p.h?.id)); };
-export const askDay = n => { const b = row(n); return b && b.stage === 'second' && b.gate && /needs|heard|open/.test(stands(b)) ? b.askT.t : null; };
+export const askDay = n => { const b = row(n); return b && b.stage === 'second' && b.gate && /needs|heard|open/.test(stands(b)) ? b.askT.passed && b.askT.t != null ? Math.min(b.askT.t, EOD) : b.askT.t : null; };
 export const unanswered = () => asks('all').filter(x => /^(asked|refused)$/.test(x.done) && (isLead(x.bill) || x.bill.ask?.byId === meId())).map(x => Object.assign(x, { stops: x.bill.gate.t })).sort((a, b) => a.stops - b.stops);
 
 // A bill taken off a hearing, or set again for another time, leaves a cancelled row of its own. While the other bills are still heard then, the hearing is on: it was not called off or moved, and who said "I'm going" on that row still is (R-440).
@@ -300,10 +307,11 @@ const mailLink = (to, about, t, long) => matchMedia('(max-width:999px)').matches
   : `https://mail.google.com/mail/?view=cm&fs=1&to=${to.split(',').map(encodeURIComponent).join(',')}&su=${encodeURIComponent(about)}${long ? '' : `&body=${encodeURIComponent(t)}`}`;
 export function gmail(j, text, leg) { const t = text || mail(j, leg).join('\n\n'); return mailLink(chairsTo(j.b, leg).map(l => l.email).filter(Boolean).join(','), subject(j), t, tooLong(j, leg, t)); }
 /** Asking a chair again is nobody's job. A person may still choose to, from the bill's page: an email to the chairs already asked (not one who said no), ready to change before it goes. null: nobody to write to. */
-export const askAgain = b => {
-  const l = chairsOf(b).filter(id => /^(asked|left_message|will_schedule)$/.test(wordOf(b, id))).map(id => legsNow()[id]).filter(x => x?.email); if (!l.length) return null;
+// follow: after days without an answer, to the chairs who have not given one. Its subject says so, and the office sees that it is no new request.
+export const askAgain = (b, follow) => {
+  const l = chairsOf(b).filter(id => (follow ? /^(asked|left_message)$/ : /^(asked|left_message|will_schedule)$/).test(wordOf(b, id))).map(id => legsNow()[id]).filter(x => x?.email); if (!l.length) return null;
   const kind = b.heard ? 'vote' : 'ask', t = compose({ b, kind }, [{ b }], list(l.map(surname)), true).join('\n\n');
-  return { chairs: l, href: mailLink(l.map(x => x.email).join(','), kind === 'vote' ? `Request for decision making on ${b.num}` : `Request for a hearing on ${b.num}`, t, false) };
+  return { chairs: l, href: mailLink(l.map(x => x.email).join(','), `${follow ? 'Following up: ' : ''}Request for ${kind === 'vote' ? 'decision making' : 'a hearing'} on ${b.num}`, t, false) };
 };
 /** Gmail takes only so much from a link. A longer message is never cut: it is copied, the email opens empty, and the page says to paste it. */
 export const tooLong = (j, leg, text) => !matchMedia('(max-width:999px)').matches && encodeURIComponent(text || mail(j, leg).join('\n\n')).length > LINK;
@@ -550,7 +558,7 @@ function becameOf(t, n, k) {
   return live.every(h => toT(h.scheduled_at) <= now()) ? 'The hearing is over' : '';
 }
 // The words nudges had until 26 Dec 2026, by kind: the titles in KIND, and the ones titleOf makes out of names. Messages already sent keep them.
-const NAMED = { approve: /^(please approve my|approve .+) testimony: /, ask: /^ask .+ for a hearing: /, vote: /^ask .+ for a vote: /, no: /^(the chairs?|one chair) said no: /, second: /^give it a second look: /, position: /^choose our (side|position): /, assign: /^choose (who leads it|a lead): /, fix: /^fix it and send it (back|again): / };
+const NAMED = { approve: /^(please approve my|approve .+) testimony: /, ask: /^ask .+ for a hearing: /, vote: /^ask .+ for a vote: /, no: /^(the chairs?|one chair) said no: /, second: /^give (it a second look|the second approval): /, position: /^choose our (side|position): /, assign: /^choose (who leads it|a lead): /, fix: /^fix (it and send it (back|again)|the testimony): / };
 const oldKind = words => Object.keys(KIND).find(k => k !== 'late' && (NAMED[k] ? NAMED[k].test(words) : words.startsWith(`${KIND[k][0].toLowerCase()}${KIND[k].slice(1)}: `)));
 /** what a message nudges about: each bill it names, with the kind of job. [] when it is no nudge. As act.js nudgeSays writes it, or the old way: "@Name the job's title: HB 1, its name. 3 hours left." */
 export const asksIn = t => { const l = nudgeAsks(t.text); if (l.length) return l; const to = /^@\S+ /.exec(t.text), words = to ? t.text.slice(to[0].length) : '', k = to && oldKind(words); return k && words.slice(words.indexOf(': ') + 2).startsWith(`${t.bill}, `) ? [{ bill: t.bill, kind: k }] : []; };

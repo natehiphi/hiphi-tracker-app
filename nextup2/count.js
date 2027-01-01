@@ -52,7 +52,7 @@ const TESTIMONY = /^(write|fix|approve|second|file|late)$/;
 /** at risk: [{ b, why, until, job?, who }], least time first, yours first when the time is the same.
  *    late    its testimony is late, and the Capitol still takes it
  *    filing  its testimony is not filed, and the Capitol closes within HOURS
- *    ask     no hearing, nobody asked, and the last day to ask is within ASK_DAYS
+ *    ask     no hearing, nobody asked, and the last day to ask is within ASK_DAYS. Once the time to post has passed it is past saving by a reminder: it is due today with whoever asks, and not in this number (SHAPE.md: 8 on 9 February)
  *    nolead  the same within LEAD_DAYS, and nobody leads it
  *  who: whoever has it now, by name; none when nobody does */
 export const atRisk = l => once('risk', l, () => {
@@ -61,7 +61,7 @@ export const atRisk = l => once('risk', l, () => {
   among(l).forEach(b => {
     const js = (work.get(b.number) || []).sort((x, y) => x.cap - y.cap), late = js.find(K.isLate), filing = !late && js.find(j => j.cap - now <= HOURS), j = late || filing;
     if (j) return out.push({ b, why: late ? 'late' : 'filing', until: j.cap, job: j, who: names(j) });
-    if (M.stands(b) !== 'needs' || b.ask) return; const t = M.askDay(b.number); if (t == null) return; const d = M.dayOf(t);
+    if (M.stands(b) !== 'needs' || b.ask || b.askT?.passed) return; const t = M.askDay(b.number); if (t == null) return; const d = M.dayOf(t);
     if (d <= ASK_DAYS) out.push({ b, why: 'ask', until: t, job: M.jobsFor(b.number).find(M.asking) || null, who: M.askers(b) });
     else if (d <= LEAD_DAYS && !b.leads.length) out.push({ b, why: 'nolead', until: t, job: null, who: [] });
   });
@@ -78,7 +78,7 @@ export const moved = (since, l) => {
   const on = l ? new Set(l) : null, y = M.state().year, cares = n => { const b = M.bill(n); return !!b && (on ? on.has(b) : b.year === y && b.position !== 'm'); }, from = Math.max(M.dayOf(since), -FAR), here = DEMO || from >= -REACH;
   // Further back than what came with the page: asked for, once, by its days (happened.js), and until it is there the state is 'wait'.
   const rows = here && (S.recentEvents || []).filter(e => { const d = M.dayOf(M.toT(e.occurred_at)); return d >= from && d < 1; });      // happened() takes the rows it is given as they are
-  const got = happened(cares, from, 1, here ? { rows, failed: !!S.loadFailed?.includes('what changed lately') } : undefined);
+  const got = happened(cares, from, 1, here ? { rows, failed: !!S.loadFailed?.includes('what changed lately') } : undefined, true);
   return { list: got.list.map(e => ({ b: M.bill(e.bill), at: Math.min(e.at, M.now()), kind: e.kind, head: e.head, what: e.what })).sort((a, b) => b.at - a.at), from, state: got.state };
 };
 /** the moment "since Friday" means: 3 PM on the working day before this one, when the Capitol's notices of that day are out. Everybody's number counts from it */
@@ -93,7 +93,7 @@ export const talks = l => l.filter(b => b.stage === 'final' && !M.stillSays(b)),
 /** the number of its Act, where the Capitol's last line gives it. A later line can replace that one, and nothing is guessed: '' then */
 export const act = b => /\bAct\s+0*(\d{1,3})\b/.exec(b.raw.last_action || '')?.[1] || '';
 /** the Governor's days, counted in working days from the last day of session: the 35th to name the bills that may be vetoed, the 45th to veto. The Legislature's own count is what binds, so the page says "about" */
-export const governorDay = (sine, n) => { const y = +String(sine).slice(0, 4), memorial = 31 - (new Date(Date.UTC(y, 4, 31)).getUTCDay() + 6) % 7, off = new Set([`${y}-05-${memorial}`, `${y}-06-11`, `${y}-07-04`]); let t = dayT(sine, 12), k = 0; while (k < n) { t += 24; if (weekday(t) % 6 && !off.has(ymd(t))) k++; } return t; };
+export const governorDay = (sine, n) => { const y = +String(sine).slice(0, 4), memorial = 31 - (new Date(Date.UTC(y, 4, 31)).getUTCDay() + 6) % 7, seen = d => { const t = dayT(d, 12), w = weekday(t); return ymd(w === 0 ? t + 24 : w === 6 ? t - 24 : t); }, off = new Set([`${y}-05-${memorial}`, seen(`${y}-06-11`), seen(`${y}-07-04`)]); let t = dayT(sine, 12), k = 0; while (k < n) { t += 24; if (weekday(t) % 6 && !off.has(ymd(t))) k++; } return t; };
 /** season(): which part of the year it is, for the words of Big Picture: { key, year, ... }
  *    session   hearings are held                       talks     House and Senate agree on one version; by: the day they must have
  *    governor  the session is over, and bills of ours wait for the Governor; list, veto: the two days

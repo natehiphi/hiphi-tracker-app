@@ -30,7 +30,7 @@ def later_can_be_read(p):
             t = Practice(p, who, size); l = t.pg.locator('#v-next-up .nx-side [data-j]:visible'); ok(1 <= l.count() <= (2 if size != PHONE else 1), f'{who} {size[0]}: at most two others beside the open one', l.count())
             ok(all(l.nth(i).evaluate("e => e.scrollHeight <= e.clientHeight + 1 && e.scrollWidth <= e.clientWidth + 1") for i in range(l.count())), f'{who} {size[0]}: with all their words')
             if who == 'KR':
-                n = t.js('return M.nextUp().length'); m = re.search(r'All (\d+) with you', t.text('#v-next-up .nx-all')); allwith(t); t.shot(f'later-{size[0]}'); r, bad = t.pg.evaluate(ROWS); ok(n == 10 and m and int(m.group(1)) == n and r >= n and not bad, f'{who} {size[0]}: the line counts all ten, and each can be read on its page', [n, r, bad])
+                n = t.js('return M.nextUp().length'); m = re.search(r'^(\d+) with you', t.text('#v-next-up .nx-all')); allwith(t); t.shot(f'later-{size[0]}'); r, bad = t.pg.evaluate(ROWS); ok(n == 10 and m and int(m.group(1)) == n and r >= n and not bad, f'{who} {size[0]}: the line counts all ten, and each can be read on its page', [n, r, bad])
                 ok(t.js("return document.documentElement.scrollWidth <= innerWidth"), f'{who} {size[0]}: nothing hangs out at the side')
             t.done(f'later {who} {size[0]}')
 
@@ -54,7 +54,7 @@ def hour_left(p):
     """B5: what the Capitol closes within two hours is marked, also at the top of the phone, and comes first, before what is late (R-451, FINDINGS 1)"""
     for size in BOTH:
         w = size[0]; t = Practice(p, 'KR', size); n = ' '.join(t.text('#v-next-up .open').split())
-        ok('SB 3025' in n and 'closes in 1 hour' in n and 'By 10:00 AM today' in n, f'{w}: 10:00 is the job in front and says so', n[:160]); ok('Late, until 1:10 PM' in side(t, 'dd2') and ' left' not in side(t, 'dd2'), f'{w}: the late one is beside it, with the time it still has', side(t, 'dd2'))
+        ok('SB 3025' in n and 'due in 1 hour' in n and 'By 10:00 AM today' in n, f'{w}: 10:00 is the job in front and says so', n[:160]); ok('Accepted until 1:10 PM' in side(t, 'dd2') and ' left' not in side(t, 'dd2'), f'{w}: the late one is beside it, with the time it still has', side(t, 'dd2'))
         l = t.pg.evaluate("() => [...document.querySelectorAll('#v-next-up .nx-side [data-j]')].filter(e => e.getClientRects().length).map(e => e.dataset.j)"); ok(l == (['dd2', 'dd1'] if w > 999 else ['dd2']) and t.js("return M.nextUp().slice(0, 3).map(j => j.id).join()") == 'dd5,dd2,dd1', f'{w}: what closes first, then what is late, then the others by time', l); t.shot(f'front-{w}')
         s = allwith(t); ok(s.count('1 hour left') == 1 and re.search(r'10:00 AM File the testimony 1 hour left', s) and not re.search(r'4:00 PM [^.]*left', s), f'{w}: the list marks that one, and no other', s[:300])
         t.go('next-up', 'dd2'); top = '#v-next-up .nx-pill'
@@ -65,7 +65,7 @@ def hour_left(p):
             t.press(top); ok('SB 3025' in t.text('#v-next-up .open .head'), 'a press opens it', t.text('#v-next-up .open')[:100]); ok(not t.pg.locator(top).count(), 'and then it is not said twice')
         t.done(f'KR {w}')
         t = Practice(p, 'JN', size); s = ' '.join(t.text('#v-next-up .open').split()); ok('Approve by 11:00 AM today' in s and 'deadline is 3:00 PM today' in s, f'{w}: our own time and the Capitol’s, each named', s[:300]); t.done(f'JN {w}')
-        t = Practice(p, 'PH', size); s = t.text('#v-next-up'); ok('closes in 30 minutes' in s and '30 minutes left' not in s, f'{w}: and never twice', s[:300]); t.done(f'PH {w}')
+        t = Practice(p, 'PH', size); s = t.text('#v-next-up'); ok('due in 30 minutes' in s and '30 minutes left' not in s, f'{w}: and never twice', s[:300]); t.done(f'PH {w}')
 
 @test
 def short_phone(p):
@@ -75,7 +75,7 @@ def short_phone(p):
         e = t.pg.locator('#v-next-up .nx-pill'); b = e.is_visible() and e.bounding_box(); ok(b and b['y'] + b['height'] < 160 and b['x'] >= 0 and b['x'] + b['width'] <= size[0] and t.text('#v-next-up .nx-pill').startswith('File SB 3025, 1 hour left'), f'{n}: "SB 3025, 1 hour left" at the top', b)
         b = t.pg.locator('#v-next-up .open .acts .btn.main').first.bounding_box(); ok(b['y'] + b['height'] <= bar, f'{n}: the first button over the menu', [b, bar])
         y = t.pg.locator('#v-next-up .nx-yellow:visible'); b = y.count() == 1 and y.bounding_box(); ok(b and ' '.join(y.inner_text().split()) == 'Patti: SB 3234, 30 minutes left' and b['x'] >= 0 and b['x'] + b['width'] <= size[0], f'{n}: the teammate’s, once, whole', b)
-        ok(t.pg.locator('#v-next-up .nx-since').is_visible() and t.pg.locator('#v-next-up .nx-msg').first.is_visible() and re.match(r'All 10 with you', t.text('#v-next-up .nx-all')), f'{n}: the message, what is new and the count are still on the page'); t.shot(f'short-{n}'); t.done(n)
+        ok(t.pg.locator('#v-next-up .nx-since').is_visible() and t.pg.locator('#v-next-up .nx-msg').first.is_visible() and re.match(r'10 with you', t.text('#v-next-up .nx-all')), f'{n}: the message, what is new and the count are still on the page'); t.shot(f'short-{n}'); t.done(n)
 
 @test
 def nobody_goes(p):
@@ -115,12 +115,12 @@ def whose_time(p):
 def small_words(p):
     """"Late" as a word on late cards, once, and "Approve by" in place of "Read it by" """
     for size in BOTH:
-        w = size[0]; t = Practice(p, 'KR', size); s = side(t, 'dd2'); ok(s.startswith('Late, until 1:10 PM') and s.count('Late') == 1, f'{w}: the late one beside the open one says Late', s); s = side(t, 'dd1'); ok('Late' not in s, f'{w}: one that is not late does not', s); s = allwith(t); ok('Late, until 1:10 PM Fix it and send it again Youth mental health app pilot, HB 1562' in s and len(re.findall(r'\bLate\b', s.split('wait')[0])) == 1, f'{w}: so does the list, once', s[:400]); t.shot(f'late-{w}')
-        t.press('nav>[href="#week"]'); s = t.text('#v-week [data-do=job][data-a=dd2]'); ok('Late' in s, f'{w}: its card in Week too', s); t.shot(f'late-week-{w}'); t.done(f'late {w}')
+        w = size[0]; t = Practice(p, 'KR', size); s = side(t, 'dd2'); ok(s.startswith('Accepted until 1:10 PM') and s.count('until') == 1, f'{w}: the late one beside the open one says until when it is taken', s); s = side(t, 'dd1'); ok('until' not in s, f'{w}: one that is not late does not', s); s = allwith(t); ok('1:10 PM Fix the testimony Youth mental health app pilot, HB 1562. Past the deadline, accepted until 1:10 PM today' in s and len(re.findall(r'Past the deadline', s.split('wait')[0])) == 1, f'{w}: so does the list, once', s[:400]); t.shot(f'late-{w}')
+        t.press('nav>[href="#week"]'); s = t.text('#v-week [data-do=job][data-a=dd2]'); ok('Past the deadline' in s, f'{w}: its card in Week too', s); t.shot(f'late-week-{w}'); t.done(f'late {w}')
         # Late, or closing within two hours: one reason stands there, the more pressing one.
-        for who, bill, why in (('KV', 'SB 3076', 'Late, so it comes first'), ('PH', 'SB 3234', 'First, because the Capitol closes in 30 minutes')):
-            t = Practice(p, who, size); s = ' '.join(t.text('#v-next-up .open').split()); ok(bill in s and why in s and s.count('Late') == (1 if who == 'KV' else 0), f'{w}: {who}, the open job says once why it is first', s[:300]); t.shot(f'late-open-{who}-{w}')
-            t.press('nav>[href="#week"]'); t.press('#v-week .wk-due'); s = t.text(f'#v-week [data-do=job][data-bills="{bill}"]'); ok('Late.' in s, f'{w}: {who}, and its card in Week', s); t.done(f'late {who} {w}')
+        for who, bill, why in (('KV', 'SB 3076', 'Behind since Friday'), ('PH', 'SB 3234', 'First, because testimony is due in 30 minutes')):
+            t = Practice(p, who, size); s = ' '.join(t.text('#v-next-up .open').split()); ok(bill in s and why in s and len(re.findall(r'Behind|First, because', s)) == 1, f'{w}: {who}, the open job says once why it is first', s[:300]); t.shot(f'late-open-{who}-{w}')
+            t.press('nav>[href="#week"]'); t.press('#v-week .wk-due'); s = t.text(f'#v-week [data-do=job][data-bills="{bill}"]'); ok('Behind.' in s, f'{w}: {who}, and its card in Week', s); t.done(f'late {who} {w}')
         t = Practice(p, 'JN', size); s = t.text(); ok('Approve by 11:00 AM today' in s and 'Read it by' not in s, f'{w}: Approve by', s[:300]); t.pg.evaluate("window.__nextup.APP.leaf('bill', 'HB 1523')"); t.pg.wait_for_timeout(700); s = t.text('#v-bill'); ok('Approve' in s and 'read it by' not in s.lower(), f'{w}: nor on the bill’s page', s[:400]); t.done(f'approve by {w}')
 
 with sync_playwright() as p:

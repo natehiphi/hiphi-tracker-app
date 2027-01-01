@@ -132,3 +132,6 @@ export function setKnown(id, line, v) {
 
 /** What waits for a change to the database: on in the practice copy only. Each builder adds the name of theirs: D.ready.followups */
 export const ready = new Proxy({}, { get: (o, k) => k in o ? o[k] : DEMO });
+
+/** my own talks of the last ten minutes with exactly these words, asked of the tracker itself: whether one arrived although its answer was lost (app.js, gotIn). Rows, newest first */
+export async function talksSaying(text) { const { data, error } = await S.supa.from('legislator_notes').select('id,body,advocate_id,created_at').eq('advocate_id', S.me.id).gt('created_at', new Date(Date.now() - 6e5).toISOString()).order('created_at', { ascending: false }); if (error) throw error; return (data || []).filter(r => String(r.body || '').trim() === text); }

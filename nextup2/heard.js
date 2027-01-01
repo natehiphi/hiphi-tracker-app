@@ -86,7 +86,7 @@ function clock(h) {
   const d = M.dayOf(h.at); if (h.at > M.now()) return d < 1 ? `It starts in ${M.left(h.at).replace(/ left$/, '')}` : d === 1 ? 'That is tomorrow' : `That is in ${d} days`;
   return M.now() - h.at < 3 ? `It began at ${M.time(h.at)}` : d === 0 ? 'It is over' : d === -1 ? 'It was yesterday' : `It was ${-d} days ago`;
 }
-const dueSay = (h, full) => { if (h.at <= M.now() || !full.length) return ''; if (onlyDecides(h, full)) return 'For decision only'; const l = full.filter(n => M.bill(n).position != null), sent = l.filter(n => M.letterIn(n, h)).length, none = l.filter(n => !M.letterIn(n, h) && M.noTestimony(n, h)).length; return !l.length ? '' : sent && sent + none === l.length ? 'Our testimony is filed' : h.due > M.now() ? `Testimony is due ${M.when(h.due)}` : 'Testimony is late now, but accepted until it starts'; };
+const dueSay = (h, full) => { if (h.at <= M.now() || !full.length) return ''; if (onlyDecides(h, full)) return 'For decision only'; const l = full.filter(n => M.bill(n).position != null), sent = l.filter(n => M.letterIn(n, h)).length, none = l.filter(n => !M.letterIn(n, h) && M.noTestimony(n, h)).length; return !l.length ? '' : sent && sent + none === l.length ? 'Our testimony is filed' : h.due > M.now() ? `Testimony is due ${M.when(h.due)}` : 'The deadline for testimony has passed. It is accepted until the hearing starts'; };
 const gone = (title, words, button) => `<div class="pg-lost"><h1 class="d">${esc(title)}</h1>${words ? `<p>${esc(words)}</p>` : ''}${button}</div>`;
 const toWeek = `<button type="button" class="btn main" ${does('go', 'week')}>Open Week${line('next', 28)}</button>`;
 // An address can outlive its hearing: it was called off, or moved, and the new one has another address.

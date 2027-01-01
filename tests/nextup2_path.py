@@ -133,7 +133,8 @@ def repairs(br):
         for n in ('HB1523', 'SB3076'):
             go('#bill/' + n); ok(g.inner_text('#v-bill').replace('\xa0', ' ').count('30 March') <= 1, f'{name}: {n}, until when is said once')
             if name == 'phone':
-                m = g.evaluate("[document.querySelector('.pa-bar').offsetHeight, (document.querySelector('#v-bill .ln-row').getBoundingClientRect().top + scrollY) / innerHeight]")
+                # testimony is in the first screen: its line, or the job about it with its button above the menu, which stands over the line when it is yours (R-451)
+                m = g.evaluate("() => { const e = [...document.querySelectorAll('#v-bill .ln-head .btn')].find(x => x.innerText.includes('the testimony') && x.getClientRects().length), menu = document.querySelector('nav').getBoundingClientRect().height, line = document.querySelector('#v-bill .ln-row').getBoundingClientRect().top + scrollY; return [document.querySelector('.pa-bar').offsetHeight, (e ? Math.min(line, e.getBoundingClientRect().bottom + scrollY + menu) : line) / innerHeight]; }")
                 ok(m[0] <= 72 and m[1] <= 1, f'phone: {n}, path {m[0]}px, testimony stands {m[1]:.2f} screens down')
         go('#bill/SB3025/testimony'); t = g.inner_text('#v-bill .bp-test'); s = g.evaluate("async () => (await import('/nextup2/billpage.js')).sayOf('SB 3025', true)"); ok('Human Services and Homelessness with Health' in s and 'Nate approved it' in t, f'{name}: the page says which committee, and the testimony whose move it is {s[:120]} {t[:160]}')
         go('#bills/issues'); ok('in conference' not in g.inner_text('#v-bills-issues'), f'{name}: no issue counts carried-over bills as in conference')
@@ -175,10 +176,11 @@ with sync_playwright() as p:
         t = g.inner_text('#v-bill .ln-say').replace('\xa0', ' '); ok(t == 'Senate Transportation hears it tomorrow at 3:00 PM, room 229. Nobody is going yet. I’m going', f'{name}: and the sentence over it says who hears it, when and where {t}')
         g.evaluate("window.__nextup.APP.leaf('way', 'HB 1523')"); g.wait_for_timeout(500); t = g.inner_text('#leaf').replace('\xa0', ' '); ok('Hearing tomorrow, 3:00 PM, room 229' in t and 'Senate Judiciary' in t, f'{name}: a press tells every stop'); g.keyboard.press('Escape'); g.wait_for_timeout(400)
         o = g.evaluate(ROWS)
-        ok(o == ['Testimony', 'Talking points', 'Messages', 'Who decides next', 'History and facts'], f'{name}: testimony, talking points, messages, who decides, history and facts {o}')
+        # a bill with something to do has one line more, before its history (R-451)
+        ok([x for x in o if x != 'To do'] == ['Testimony', 'Talking points', 'Messages', 'Who decides next', 'History and facts'] and ('To do' not in o or o[-2] == 'To do'), f'{name}: testimony, talking points, messages, who decides, history and facts {o}')
         if name == 'phone': ok(g.evaluate("document.querySelector('.pa-bar').offsetHeight") <= 72, 'phone: the path is 72px at most')
         ok(wide(), f'{name}: no sideways scroll on the bill')
-        go('#bill/SB2175'); ok(g.evaluate(ROWS) == o, f'{name}: waiting for a hearing, the lines stand in the same places')
+        go('#bill/SB2175'); ok([x for x in g.evaluate(ROWS) if x != 'To do'] == [x for x in o if x != 'To do'], f'{name}: waiting for a hearing, the lines stand in the same places')
         go('#bill/HB10'); ok('Stopped here' in g.inner_text('#v-bill .pa-full') if name == 'laptop' else 'topped' in g.inner_text('#v-bill .pa-bar'), f'{name}: a stopped bill says so')
         for how in ('', '&group=by', '&group=lead', '&group=issue'):
             go('#bills?who=all' + how); g.wait_for_timeout(300); t = g.evaluate("[...document.querySelectorAll('#v-bills .li-r')].map(e => e.offsetHeight)")

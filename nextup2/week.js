@@ -60,13 +60,13 @@ export function letter(n, h) {
   let j = l.find(x => !x.done); if (!j && !over(h) && b.position == null) j = choosing(n);     // one choice for the bill, however many hearings
   if (!j || over(h) && j.kind !== 'check') return b.position === 'm' ? { say: 'We only monitor it' } : M.noTestimony(n, h) ? { say: 'No testimony this time' } : !over(h) && b.position != null ? { say: 'Nobody writes testimony yet', todo: true } : over(h) || b.position == null ? null : { say: '' };
   const mine = M.has(j), who = M.holder(j), t = M.due(j).t, k = j.kind, short = !M.dayOnly(t) && t > M.now() && t - M.now() <= 2 ? `, ${M.left(t).replace(/ /g, '\u00a0')}` : '',
-    due = M.dayOf(t) === M.dayOf(h.at) ? (M.dayOnly(t) ? 'the end of the day' : `${M.time(t)}${short}`) : M.dayOf(t) === 0 ? (M.dayOnly(t) ? 'the end of today' : `${M.when(t)}${short}`) : `${M.date(t).split(' ')[0]}${M.dayOnly(t) ? '' : ` ${M.time(t)}`}`, x = say => ({ say, todo: true, mine, job: mine ? j.id : '' });      // what is due today says so under every day's heading: "Mon" was read as next Monday
+    due = M.dayOf(t) === M.dayOf(h.at) ? (M.dayOnly(t) ? 'the end of the day' : `${M.time(t)}${short}`) : M.dayOf(t) === 0 ? (M.dayOnly(t) ? 'the end of today' : `${M.when(t)}${short}`) : `${M.date(t).split(' ')[0]}${M.dayOnly(t) ? '' : ` ${M.time(t)}`}`, x = say => ({ say, todo: true, mine, job: mine ? j.id : '', its: j.id });      // what is due today says so under every day's heading: "Mon" was read as next Monday
   if (k === 'position') return x(`Waiting for ${mine ? 'you' : who || 'somebody'} to choose our position`);
   if (k === 'assign' || !who) return x('Nobody writes testimony yet');
   if (k === 'approve') return x(mine ? `You approve it by ${due}` : `With ${who} to approve`);
   if (k === 'second') return x(mine ? `Your second approval, by ${due}` : `With ${who} for second approval`);
   if (k === 'check') return x(mine ? 'Say if it was filed' : `${who} says if it was filed`);
-  return x(mine ? `Your testimony${k === 'fix' ? ' to fix' : ''}, due ${due}` : `${who} ${k === 'fix' ? 'fixes' : /file|late/.test(k) ? 'files' : 'writes'} it by ${due}`);
+  return x(mine ? `Your testimony${k === 'fix' ? ' to fix' : ''}, ${M.isPast(j) ? 'accepted until' : 'due'} ${due}` : `${who} ${k === 'fix' ? 'fixes' : /file|late/.test(k) ? 'files' : 'writes'} it by ${due}`);
 }
 const nobody = r => ahead(r) && !M.goUnread() && !M.goers(r.h).length, unfiled = r => ahead(r) && billsOf(r).some(n => { const b = M.bill(n); return b.position !== 'm' && letter(n, r.h)?.todo; });
 
@@ -81,7 +81,7 @@ const filters = [
 ];
 function title(x, n) {
   const w = at(), extra = monitorOn() ? LIST.rows('week', x).filter(r => r.watch).length : 0, k = n - extra, topic = one(x.issue) ? M.issueOf(x.issue) : '', camp = one(x.coalition) ? filters[2].options().find(o => o[0] === x.coalition)?.[1] : '', what = `${topic && topic.length <= 34 ? `${low(topic)} ` : ''}${k === 1 ? 'hearing' : 'hearings'}`;
-  const that = x.needs === 'nobody' ? ' that nobody is going to' : x.needs === 'letter' ? ' with testimony to do' : x.needs ? ' that need us' : '', whose = camp ? `${camp}: ` : x.who === 'me' ? 'Your ' : 'Everyone’s ';
+  const that = x.needs === 'nobody' ? ' that nobody is going to' : x.needs === 'letter' ? ' with testimony not filed' : x.needs ? ' that need us' : '', whose = camp ? `${camp}: ` : x.who === 'me' ? 'Your ' : 'Everyone’s ';
   return `${k ? `${whose}${k} ${what}${that}` : `No ${what}${camp ? ` for ${camp}` : x.who === 'me' ? ' of yours' : ''}${that}`} ${inWords(w)}${extra ? `, and ${extra} we monitor` : ''}`;
 }
 const wordsOf = (r, f = letter) => { const l = billsOf(r).map(n => f(n, r.h)).filter(x => x?.say), todo = l.find(x => x.mine && x.todo) || l.find(x => x.todo) || l[0]; return !todo ? '' : l.length > 1 && l.every(x => x.filed) ? `All ${l.length} filed` : `${todo.say}${l.length > 1 ? `, and ${l.length - 1} more` : ''}`; };
@@ -102,7 +102,7 @@ LIST.define('week', {
   sheet: [['Date', r => M.date(r.at)], ['Time', r => up(M.time(r.at))], ['Committee', r => r.h.by.map(c => M.committee(c).full).join(' and ')], ['Room', r => r.h.room || ''], ['Bills', r => billsOf(r).map(n => `${n} ${M.bill(n).name}`).join('; ')], ['Testimony', r => billsOf(r).map(n => { const l = letter(n, r.h); return l?.say ? `${n}: ${l.say}` : ''; }).filter(Boolean).join('; ')], ['Who goes', goes]],
 });
 const asList = () => !APP.phone.matches && (q().as === 'list' || !!q().sort);
-const CHIPS = [{ say: 'Nobody is going', q: { needs: 'nobody' } }, { say: 'Testimony to do', q: { needs: 'letter' } }]; Object.defineProperty(LIST.def('week'), 'chips', { get: () => at() < 0 ? [] : CHIPS.slice(M.goUnread() ? 1 : 0) });      // in a week that has gone nobody can go any more; and who goes is not counted while it could not be read
+const CHIPS = [{ say: 'Nobody is going', q: { needs: 'nobody' } }, { say: 'Testimony not filed', q: { needs: 'letter' } }]; Object.defineProperty(LIST.def('week'), 'chips', { get: () => at() < 0 ? [] : CHIPS.slice(M.goUnread() ? 1 : 0) });      // in a week that has gone nobody can go any more; and who goes is not counted while it could not be read
 Object.defineProperty(LIST.def('week'), 'more', { get: () => [!APP.phone.matches && (asList() ? { say: 'As a calendar', press: ['weekas', ''] } : { say: 'As a list', press: ['weekas', 'list'] }), { say: 'Put in my calendar', press: ['leaf', 'cal', 'week'] }, { say: named(q()) ? 'Hide the issues' : 'Name each hearing’s issue', press: ['weekissue', ''] }, { say: 'Session dates', press: ['leaf', 'help', 'dates'] }].filter(Boolean) });
 
 // ---------- your own dates, from My Plan (R-443) ----------
@@ -125,7 +125,7 @@ const weekendOf = (d, now = false) => { const l = [d, d + 1].filter(x => !now ||
 const moved = h => { if (!h.was) return ''; const was = h.was, same = M.dayOf(was.at) === M.dayOf(h.at), near = Math.abs(M.dayOf(was.at) - M.dayOf(h.at)) < 5; return `<span class="wk-moved">Moved from ${esc(same ? '' : near ? `${M.date(was.at).split(' ')[0]} ` : `${M.date(was.at)}, `)}${clock(was.at)}${was.room && was.room !== h.room ? `, ${esc(M.roomSay(was))}` : ''}</span>`; };
 const inHearing = r => { const x = q(), l = billsOf(r, x), rest = r.watch ? 0 : r.ours.filter(n => !l.includes(n)).length, tag = named(x) || x.issue && x.issue.includes(',');
   return l.map(n => { const s = letter(n, r.h), did = over(r.h) ? outcome(r.h, n) : '', b = M.bill(n), of = (x.issue ? b.issues.find(i => some(x.issue, v => slugOf(i) === v)) : b.issues[0])?.name || '';
-    return `<div class="wk-bill" data-bill="${esc(n)}"><a class="wk-name" href="${esc(L.write({ v: 'bill', a: n }))}" ${does('to', L.write({ v: 'bill', a: n }))}><b>${whole(b.name)}</b>, ${nb(esc(n))}</a>${tag && of && of !== b.name ? `<span class="wk-letter wk-issue">${whole(of)}</span>` : ''}${did ? `<span class="wk-letter wk-did">${esc(did)}</span>` : ''}${!s?.say ? '' : s.job ? `<button type="button" class="wk-letter yours" ${does('job', s.job)}>${K.isLate(M.job(s.job)) ? '<b>Late.</b> ' : ''}${tight(s.say)}</button>` : `<span class="wk-letter">${s.filed ? K.tickOn(18) : ''}${tight(s.say)}</span>`}${r.h.cancelled || !M.follows(b) || x.who !== 'me' ? '' : '<span class="wk-letter">You follow it</span>'}</div>`; }).join('') + (rest ? `<p class="wk-letter wk-rest">and ${rest} more of our bills</p>` : ''); };
+    return `<div class="wk-bill" data-bill="${esc(n)}"><a class="wk-name" href="${esc(L.write({ v: 'bill', a: n }))}" ${does('to', L.write({ v: 'bill', a: n }))}><b>${whole(b.name)}</b>, ${nb(esc(n))}</a>${tag && of && of !== b.name ? `<span class="wk-letter wk-issue">${whole(of)}</span>` : ''}${did ? `<span class="wk-letter wk-did">${esc(did)}</span>` : ''}${!s?.say ? '' : s.job ? `<button type="button" class="wk-letter yours" ${does('job', s.job)}>${behind(M.job(s.job))}${tight(s.say)}</button>` : `<span class="wk-letter">${s.filed ? K.tickOn(18) : ''}${s.its && M.job(s.its) ? behind(M.job(s.its)) : ''}${tight(s.say)}</span>`}${r.h.cancelled || !M.follows(b) || x.who !== 'me' ? '' : '<span class="wk-letter">You follow it</span>'}</div>`; }).join('') + (rest ? `<p class="wk-letter wk-rest">and ${rest} more of our bills</p>` : ''); };
 // Testimony of mine on it that is late, or due today: the whole card carries the colour that says so in Next Up, and its line says it in words.
 const urgent = r => ahead(r) && billsOf(r).some(n => { const s = letter(n, r.h), j = s?.job && M.job(s.job); return !!j && !j.done && !!j.d && (K.isLate(j) || M.dayOf(M.due(j).t) <= 0); });
 function hearing(r) {
@@ -156,6 +156,8 @@ function folded(l, day) {
   if (foldAsks) { const n = asks.length, v = asks.filter(e => e.job.kind === 'vote').length, yours = asks.filter(e => M.has(e.job)).length; fold('asks', asks, `${n} ${v === n ? (n > 1 ? 'votes' : 'vote') : v ? 'hearings and votes' : 'hearings'} to ask for${who !== 'me' && yours ? `, ${nb(`${yours} yours`)}` : ''}`); }
   kinds.forEach((list, kind) => { if (list.length > 3) fold(kind, list, esc(MANY[kind](list.length))); }); return out.join('');
 }
+// The same two words as everywhere (M.lateSays): the Capitol's deadline has passed, or a time of our own.
+const behind = j => !K.isLate(j) ? '' : `<b>${M.isPast(j) ? 'Past the deadline' : 'Behind'}.</b> `;
 const by = (e, late) => `${late ? 'Until' : 'By'} ${M.dayOf(e.at) > M.dayOf(ds()[4].t) ? `${esc(M.date(e.at).split(' ')[0])} ` : ''}${clock(e.at)}`;
 function due(e) {
   const b = M.bill(e.bill), name = `<span class="wk-name">${whole(b.name)}, ${nb(esc(e.bill))}</span>`, card = (cls, press, top, what) => `<button type="button" class="wk-due1 ${cls}" data-bills="${esc(e.bill)}" ${does(...press)}><b class="wk-when">${top}</b>${name}${what ? `<span>${what}</span>` : ''}</button>`, bill = ['leaf', 'bill', e.bill];
@@ -163,7 +165,7 @@ function due(e) {
   if (e.type === 'filed') return card('done', bill, up(clock(e.at)), `${e.who === M.me() ? 'You' : esc(e.who)} filed testimony`);
   if (e.type === 'capitol') return card('cap', bill, by(e), `${M.asking(e.job) ? `Stops unless it gets a ${e.job.kind === 'vote' ? 'vote' : 'hearing'}${e.asked ? `. ${esc(M.askSays(b))}` : ''}` : 'The Capitol’s deadline'}${e.follow ? '. You follow it' : ''}`);
   const j = e.job, mine = M.has(j), d = j.done ? null : M.due(j), then = d && d.then != null ? `. The Capitol’s deadline is ${nb(M.dayOf(d.then) === M.dayOf(d.t) ? clock(d.then) : esc(M.when(d.then)))}` : '';
-  const what = j.done ? `${mine ? '' : `${esc(M.who(j) || 'No lead')}, `}${mine ? esc(j.done) : esc(String(j.done).toLowerCase())}` : `${K.isLate(j) ? '<b>Late.</b> ' : ''}${mine ? esc(M.kind(j).title) : `${esc(M.holder(j) || 'No lead')}, ${FOR[j.kind]}`}${then}`;
+  const what = j.done ? `${mine ? '' : `${esc(M.who(j) || 'No lead')}, `}${mine ? esc(j.done) : esc(String(j.done).toLowerCase())}` : `${behind(j)}${mine ? esc(M.kind(j).title) : `${esc(M.holder(j) || 'No lead')}, ${FOR[j.kind]}`}${then}`;
   return card(j.done ? 'done' : e.tone, mine && !j.done && !j.soon ? ['job', j.id] : bill, j.done ? (j.at != null && M.dayOf(j.at) === M.dayOf(e.at) ? up(clock(j.at)) : esc(String(j.done))) : by(e, j.kind === 'late' || j.late), what);
 }
 

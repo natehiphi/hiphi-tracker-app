@@ -45,7 +45,7 @@ function comes(x) {
   const { bill: b, job: j, h } = x, n = b.number, hearing = h ? ` The hearing is ${nb(dayAt(h.at))} at ${nb(M.time(h.at))}.` : '';
   if (j && j.kind !== 'no') {
     const you = M.has(j), who = you ? 'You' : M.holder(j) || 'Somebody', several = / or /.test(who), verb = DOES[j.kind], d = M.due(j);
-    const by = j.kind === 'check' ? '' : j.late ? `, late, accepted until ${nb(M.when(d.t))}` : `, by ${nb(M.when(d.t))}`, v = several ? `will ${verb[1]}` : you ? verb[1] : verb[0];
+    const by = j.kind === 'check' ? '' : j.late ? `, past the deadline, accepted until ${nb(M.when(d.t))}` : `, by ${nb(M.when(d.t))}`, v = several ? `will ${verb[1]}` : you ? verb[1] : verb[0];
     return `${esc(who)} ${M.asking(j) ? `${v} ${house(n)} for a ${j.kind === 'vote' ? 'vote' : 'hearing'} on` : v} ${billBtn(n)}${by}.${hearing}`;
   }
   if (M.differ(b)) return `${billBtn(n)}: ${esc(M.eachSays(b))}.`;

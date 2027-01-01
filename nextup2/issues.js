@@ -17,9 +17,9 @@ const risk = LIST.per(() => new Set(C.atRisk().map(r => r.b))), nextCol = () => 
 const all = LIST.per(() => { W.restore(); const col = nextCol(), y = M.state().year, on = new Map(); M.bills().forEach(b => { if (b.year === y) b.issues.forEach(i => (on.get(i.id) || on.set(i.id, []).get(i.id)).push(b)); });
   return W.live().map(i => { const bills = on.get(i.id) || [], up = bills.filter(alive), l = up.map(b => ({ b, t: col.sort(b)[0], risk: risk().has(b) })).sort((a, b) => b.risk - a.risk || a.t - b.t); return { i, slug: i.slug || M.slug(i.name), name: i.name, bills, up, first: l[0] || null }; }); });
 const is = (r, k) => r.up.some(b => M.stands(b) === k), PEOPLE = () => M.people().map(p => [M.personOf(p)?.initials || p, p === M.me() ? 'You' : p]), initials = i => { const o = W.owner(i); return o ? M.personOf(o)?.initials || o : ''; };
-const text = LIST.per(() => new Map()), textOf = r => { const m = text(); if (!m.has(r)) m.set(r, M.slug(`${r.name} ${r.i.description || ''} ${r.bills.map(b => `${b.name} ${b.number} ${b.number.replace(' ', '')}`).join(' ')}`)); return m.get(r); };
+const text = LIST.per(() => new Map()), textOf = r => { const m = text(); if (!m.has(r)) m.set(r, M.slug(`${r.name} ${r.i.description || ''} ${r.bills.map(b => `${b.name} ${b.number} ${b.number.replace(' ', '')} ${b.number.replace(/^\D+/, '')}`).join(' ')}`)); return m.get(r); };
 const topicOf = k => (S.categories || []).find(c => c.key === k)?.name || '', inTopic = (r, k) => r.i.category === k || (S.issueCats || []).some(x => x.issue_id === r.i.id && x.category === k);
-const nextSay = r => { const x = r.first; if (!x) return r.bills.length ? (r.bills.some(b => b.stage === 'law') ? 'It is law' : 'All its bills stopped') : 'No bill this year'; return `${nb(esc(x.b.number))}: ${nextCol().cell(x.b).replace(/^([A-Z])(?=[a-z])/, c => c.toLowerCase())}`; };
+const nextSay = r => { const x = r.first; if (!x) return r.bills.length ? (r.bills.some(b => b.stage === 'law') ? 'It is law' : 'All its bills stopped') : 'No bill this year'; return `${nb(esc(x.b.number))}: ${nextCol().cell(x.b).replace(/^[A-Z][a-z]+/, w => /^(Senate|House|Governor)$/.test(w) || M.people().includes(w) ? w : w.toLowerCase())}`; };
 const stands = r => { const l = r.bills.filter(b => b.stage === 'law').length, n = r.bills.length - r.up.length - l; return [r.up.length ? `${r.up.length} alive` : '', l ? `${l} law` : '', n ? `${n} stopped` : ''].filter(Boolean).join(', ') || 'None'; };      // in the words of the issue's own page
 const owner = r => { const o = W.owner(r.i); return o ? o === M.me() ? 'You' : o : 'Nobody'; };
 
@@ -35,7 +35,7 @@ LIST.define('bills/issues', {
   title: (q, n) => { const topic = q.subject && !q.subject.includes(',') ? topicOf(q.subject) : '', that = [q.risk && 'with a bill at risk', THAT[q.hearing], q.owner === 'nobody' && 'nobody owns'].filter(Boolean).join(' and '); return `${q.who === 'me' ? 'Your' : 'Everyone’s'} ${n ? `${n} ` : ''}${n === 1 ? 'issue' : 'issues'}${topic ? ` on ${topic.replace(/^[A-Z](?=[a-z])/, c => c.toLowerCase())}` : ''}${that ? ` ${that}` : ''}`; },
   cols: [
     { key: 'issue', name: 'Issue', phone: 1, cell: r => `<b>${esc(r.name)}</b>`, sort: r => M.plain(r.name) },
-    { key: 'next', name: 'What comes next', width: 356, phone: 2, cell: nextSay, sort: r => [r.first ? r.first.t : r.bills.length ? 9e8 : 9.5e8, M.plain(r.name)] },
+    { key: 'next', name: 'What comes next', width: 384, phone: 2, cell: nextSay, sort: r => [r.first ? r.first.t : r.bills.length ? 9e8 : 9.5e8, M.plain(r.name)] },
     { key: 'bills', name: 'Bills', width: 152, cell: r => esc(stands(r)), sort: r => -r.up.length * 1000 - r.bills.length },
     { key: 'owner', name: 'Owner', width: 104, phone: 2, cell: (r, phone) => esc(phone ? owner(r) === 'You' ? 'You own it' : `${owner(r)} owns it` : owner(r)), sort: r => owner(r) === 'Nobody' ? '' : owner(r) },
     { key: 'position', name: 'Position', width: 190, extra: true, cell: r => esc(W.posSays(r.i)), sort: r => W.posSays(r.i) }, { key: 'topic', name: 'Topic', width: 230, extra: true, cell: r => esc(topicOf(r.i.category)), sort: r => topicOf(r.i.category) },

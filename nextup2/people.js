@@ -83,7 +83,7 @@ LIST.define('legislators', {
   noun: ['legislator', 'legislators'], key: l => l.id, called: l => l.name, rows: () => M.findLegs('', ''), whose: { me: l => matter().has(l.id) }, title: legTitle, order: 'now',
   cols: [
     { key: 'name', name: 'Name', phone: 1, sort: l => l.sort, cell: (l, phone) => `<b>${esc(l.name)}</b>${l.chairs ? `${phone ? '<br>' : ', '}${esc(phone ? role(l) : role(l).replace(/^C/, 'c'))}` : ''}` },
-    { key: 'now', name: 'With our bills', width: 'clamp(216px,26vw,388px)', phone: 2, sort: l => /now/.test(LIST.q('legislators').sort || '') || LIST.q('legislators').who === 'me' ? nowOf(l).t ?? (week().get(l.id)?.at) : null, cell: l => nowOf(l).html },
+    { key: 'now', name: 'With our bills', width: 'clamp(216px,26.8vw,388px)', phone: 2, sort: l => /now/.test(LIST.q('legislators').sort || '') || LIST.q('legislators').who === 'me' ? nowOf(l).t ?? (week().get(l.id)?.at) : null, cell: l => nowOf(l).html },
     { key: 'talk', name: 'Last talk', width: 'clamp(120px,13vw,184px)', phone: 2, sort: l => { const x = last().of(l.id); return x ? -x.at : null; }, cell: (l, phone) => phone ? (last().of(l.id) ? `Last talk ${esc(said(l).replace(/^(Today|Yesterday)/, w => w.toLowerCase()))}` : '') : esc(said(l)) },
     { key: 'from', name: 'From', width: 'clamp(150px,14.5vw,208px)', sort: l => [M.ISLANDS.indexOf(l.island), l.chamber, +l.district], cell: l => `${esc(isle(l) || '')}, ${nb(`district ${esc(l.district)}`)}` },
     { key: 'on', name: 'Committees', width: 300, extra: true, sort: l => l.on.map(comName).join(), cell: l => esc(l.on.map(comName).join(', ')) },
@@ -124,7 +124,7 @@ LIST.define('committees', {
     { key: 'name', name: 'Committee', phone: 1, sort: x => x.c.full, cell: x => `<b>${esc(x.c.full)}</b>` },
     { key: 'next', name: 'Next hearing', width: 'clamp(150px,16.5vw,236px)', phone: 2, sort: x => x.h?.at, cell: (x, phone) => x.h ? `${phone ? 'Hearing ' : ''}${at(x.h.at)}` : phone ? '' : x.any ? 'None on yours' : 'None set' },
     { key: 'bills', name: 'Our bills there', width: 'clamp(130px,15vw,208px)', phone: 2, sort: x => [-x.k, -x.y, -x.n], cell: x => esc(count(x) === 'None' ? 'None of our bills' : count(x)) },
-    { key: 'chair', name: 'Chair', width: 'clamp(130px,18.5vw,264px)', phone: 2, sort: x => chairOf(x)?.sort, cell: (x, phone) => { const l = chairOf(x); return esc(l ? l.name : phone ? '' : 'Not listed yet'); } },
+    { key: 'chair', name: 'Chair', width: 'clamp(130px,20vw,276px)', phone: 2, sort: x => chairOf(x)?.sort, cell: (x, phone) => { const l = chairOf(x); return esc(l ? l.name : phone ? '' : 'Not listed yet'); } },
     { key: 'members', name: 'Members', width: 110, extra: true, sort: x => x.c.members.length, cell: x => String(x.c.members.length) },
   ],
   groupings: [['', 'Those with our bills first'], ['chamber', 'Chamber']], groups: q => q.group === 'chamber' ? ['Senate', 'House'].map(c => ({ key: c, name: c, test: x => x.c.chamber === c })) : q.who === 'me' || q.words || q.bills || q.hears ? [] : [{ key: 'y', name: 'With your bills', test: x => x.k > 0 }, { key: 'n', name: 'With other bills of ours', test: x => x.n > 0 }, { key: '', name: 'The others', test: () => true }],
@@ -146,7 +146,7 @@ function reach(l, n) {
   if (!l.phone && !l.email) return ['<p class="p-none">No phone or email is listed yet.</p>', talkBtn(l.id, n)];
   if (APP.phone.matches) return [l.phone ? `<a class="btn small second" href="tel:${esc(digits(l.phone))}"><span class="nb">${esc(l.phone)}</span>${line('phone', 24)}</a>` : '', l.email ? `<a class="btn small second" href="mailto:${esc(l.email)}" aria-label="Email ${esc(l.email)}">Email${line('mail', 24)}</a>` : '', talkBtn(l.id, n)].filter(Boolean);
   const mail = `https://mail.google.com/mail/?view=cm&fs=1&to=${encodeURIComponent(l.email)}`;
-  return [l.phone ? K.copy(l.phone, 'the phone number ' + l.phone, true) : '', l.email ? K.copy(l.email, 'the email address ' + l.email, true) : '', l.email ? `<a class="btn small second" href="${esc(mail)}" target="_blank" rel="noopener" data-do="mailto">Email${line('out', 24)}<span class="sr">, opens Gmail in a new tab</span></a>` : '', talkBtn(l.id, n)].filter(Boolean);
+  return [l.phone ? K.copy(l.phone, 'the phone number ' + l.phone, true) : '', l.email ? K.copy(l.email, 'the email address ' + l.email, true) : '', l.email ? `<a class="btn small second" href="${esc(mail)}" target="_blank" rel="noopener" data-do="mailto">Email${line('out', 24)}<span class="sr">, opens your email in a new tab</span></a>` : '', talkBtn(l.id, n)].filter(Boolean);
 }
 
 // ---------- what somebody can do for a bill, and where they stand on it ----------
@@ -252,7 +252,7 @@ const roles = a => [a?.is_admin && 'admin', a?.can_approve && 'approves testimon
 APP.page('team', { of: 'people', top: 'Team', name: () => 'Team', draw: el => {
   const live = M.working(), l = [M.me(), ...M.people().filter(p => p !== M.me())].filter(Boolean), free = LIST.rows('bills', { who: 'all', lead: 'nobody' }).length, link = (h, w) => `<button type="button" class="p-go" ${does('to', h)}>${w}</button>`;
   const row = p => { const a = M.personOf(p), bs = live.filter(b => b.leads.includes(p)), m = new Map(); bs.forEach(b => b.issues.forEach(i => m.set(i.name, (m.get(i.name) || 0) + 1))); const on = [...m].sort((x, y) => y[1] - x[1] || x[0].localeCompare(y[0])).map(x => x[0]), away = awayOf(M.idOf(p)), n = C.withYou(p).length;
-    return `<li><div><button type="button" class="p-go people-name" ${does('page', 'teammate', p)}>${esc(p)}${p === M.me() ? ' (you)' : ''}</button><p>${esc(up([roles(a), away ? `away until ${M.date(dayT(away.until, 12))}` : ''].filter(Boolean).join(', ')))}</p></div><p>${bs.length ? link(`#bills?who=all&lead=${encodeURIComponent(a?.initials || p)}`, `Leads ${few(bs.length, 'bill')}`) : 'Leads no bills'}</p><p class="people-on">${on.slice(0, 3).map(i => APP.phone.matches ? esc(i) : link(`#issue/${M.slug(i)}`, esc(i))).join(', ')}${on.length > 3 ? ` and ${on.length - 3} more` : ''}</p><p>${n ? `${few(n, 'job')} now` : 'Nothing now'}</p></li>`; };
+    return `<li><div><button type="button" class="p-go people-name" ${does('page', 'teammate', p)}>${esc(p)}${p === M.me() ? ' (you)' : ''}</button><p>${esc(up([roles(a), away ? `away, back ${M.date(dayT(away.until, 12))}` : ''].filter(Boolean).join(', ')))}</p></div><p>${bs.length ? link(`#bills?who=all&lead=${encodeURIComponent(a?.initials || p)}`, `Leads ${few(bs.length, 'bill')}`) : 'Leads no bills'}</p><p class="people-on">${on.slice(0, 3).map(i => APP.phone.matches ? esc(i) : link(`#issue/${M.slug(i)}`, esc(i))).join(', ')}${on.length > 3 ? ` and ${on.length - 3} more` : ''}</p><p>${n ? `${few(n, 'job')} now` : 'Nothing now'}</p></li>`; };
   el.innerHTML = `<h1 class="d">Team</h1><p class="u-sub">${few(l.length, 'person', 'people')}. ${free ? `${link('#bills?who=all&lead=nobody', `${few(free, 'bill')} ${free === 1 ? 'has' : 'have'} no lead`)}.` : 'Every bill has a lead.'}</p><ul class="people-team">${l.map(row).join('')}</ul>`;
 } });
 
