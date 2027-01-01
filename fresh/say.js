@@ -24,7 +24,9 @@ export const by = (j, clk = clock) => { const d = M.due(j); return j.kind === 'c
 /** a bill's number that never breaks over two lines */
 export const spaced = n => esc(n).replace(' ', '\u00a0');
 /** when, on the road: the dot stands at its hour, so the hour alone is enough there */
-export const at = j => by(j).replace(/^(in time to file )?by /, '');
+export const at = j => day(by(j).replace(/^(in time to file )?by /, '').replace('taken until', 'until'));
+/** a day further off than this week stands on the road as on top of it: "23 March" */
+const day = s => s.replace(/^[A-Z][a-z]{2} (?=\d+ [A-Z])/, '');
 export const long = t => M.when(t);
 
 /** the first line of the page: what to do now, and what the clock says. "The Capitol closes" read as if the building shut (the walk of 31 December): testimony is due there */
@@ -36,10 +38,15 @@ export function opening(j) {
   return d.whose === 'capitol' ? `${what.slice(0, -1)}, due ${j.kind === 'file' ? '' : 'at the Capitol '}${day ? inTime(d.t) : long(d.t)}.` : `${what} Our own deadline is ${clock(d.t)}.`;
 }
 /** several things with one deadline, as one line: "Ask for 2 hearings, choose 1 lead by Mon 23 March" */
-export function together(l, short) {
+export function together(l) {
   const n = {}; l.forEach(j => { n[j.kind] = (n[j.kind] || 0) + cardBills(j).length; });
   const W = { file: 'file %', late: 'file %', check: 'say if % went in', fix: 'fix %', write: 'write % testimonies', approve: 'approve %', second: 'give % second approvals', ask: 'ask for % hearings', vote: 'ask for % votes', position: 'choose % positions', assign: 'choose % leads', no: 'tell the team about %' };
-  return `${up(Object.entries(n).map(([k, x]) => (x === 1 ? W[k].replace(/ies$/, 'y').replace(/(hearing|vote|position|lead|approval)s$/, '$1') : W[k]).replace('%', x)).join(', '))}${short ? `, ${at(l[0])}` : ` ${by(l[0])}`}`;
+  return `${up(Object.entries(n).map(([k, x]) => (x === 1 ? W[k].replace(/ies$/, 'y').replace(/(hearing|vote|position|lead|approval)s$/, '$1') : W[k]).replace('%', x)).join(', '))} ${by(l[0])}`;
+}
+/** the same above their lines on the road, where the bills' numbers stand beside it and say how many: "Ask for hearings, choose a lead 23 March" */
+export function group1(l) {
+  const n = {}; l.forEach(j => { n[j.kind] = (n[j.kind] || 0) + cardBills(j).length; }); const W = { file: 'file', late: 'file', check: 'say if they went in', fix: 'fix', write: 'write', approve: 'approve', second: 'give the second approval', ask: ['ask for a hearing', 'ask for hearings'], vote: ['ask for a vote', 'ask for votes'], position: ['choose a position', 'choose positions'], assign: ['choose a lead', 'choose leads'], no: 'tell the team' };
+  return `${up(Object.entries(n).map(([k, x]) => Array.isArray(W[k]) ? W[k][x > 1 ? 1 : 0] : W[k]).join(', '))}${l[0].late ? ',' : ''} ${at(l[0])}`;
 }
 
 /** one bill in a few words: who does what next, by when; or how it stands */
@@ -55,12 +62,11 @@ const afterwards = l => { const w = l.ids.map(M.nameOfId); return !w.length ? `N
 /** who leads it, where that is somebody other than the one who has the next step: a name alone did not say why it stood there */
 export const lead = b => { const j = step(b) || later(b); return !b.leads.length ? 'Nobody leads it' : j && j.ids.length === 1 && b.leads.length === 1 && M.nameOfId(j.ids[0]) === b.leads[0] ? '' : `${b.leads.includes(me()) ? 'You lead' : `${M.list(b.leads)} ${b.leads.length > 1 ? 'lead' : 'leads'}`} it`; };
 export const full = b => `${b.number}, ${b.name}. ${brief(b)}. ${b.leads.length ? `${M.leadSays(b)} it` : 'Nobody leads it'}.`;
-/** why it is at risk, with who and until when: the team's line. dot: beside its dot on the road the hour alone is enough, as in at() */
-export function danger(r, dot) {
-  if (dot) return danger(r).replace(/(\w+) testimony, late, taken until /, '$1 late testimony, ').replace(/ by (?=[^ ]*\d|\w{3} \d)/, ', ');
-  const some = l => l.length ? M.any(l.map(p => p === me() ? 'You' : p)) : 'Nobody', who = some(r.who), j = r.why === 'nolead' && step(r.b);
-  if (r.why === 'nolead') return j?.kind === 'assign' ? `${some(j.ids.map(M.nameOfId))}: choose a lead by ${clock(r.until)}` : `Nobody leads it: ask for a hearing by ${clock(r.until)}`; if (r.why === 'ask') return `${who}: ask for a hearing by ${clock(r.until)}`;
-  return `${who}${behind(r) ? ', behind' : ''}: ${r.job.kind === 'second' ? 'second approval' : `${verb(r.job).toLowerCase()} testimony`}${r.job.late || r.job.kind === 'late' ? `, late, taken until ${clock(r.until)}` : ` by ${clock(r.until)}`}`;
+/** why it is at risk, in the words of the road: who, what, when. The dot stands at its hour, so the hour alone is enough */
+export function danger(r) {
+  const some = l => l.length ? M.any(l.map(p => p === me() ? 'You' : p)) : 'Nobody', who = some(r.who), j = r.why === 'nolead' && step(r.b), t = day(clock(r.until));
+  if (r.why === 'nolead') return j?.kind === 'assign' ? `${some(j.ids.map(M.nameOfId))}: choose a lead ${t}` : `Nobody leads it: ask for a hearing ${t}`; if (r.why === 'ask') return `${who}: ask for a hearing ${t}`;
+  return `${who}: ${r.job.kind === 'second' ? 'second approval' : verb(r.job).toLowerCase()}${r.job.late || r.job.kind === 'late' ? ', late, until' : ''} ${t}${behind(r) ? ', past our deadline' : ''}`;
 }
 /** testimony that is past our own deadline and still in time at the Capitol */
 const behind = r => r.why === 'late' && r.job && !r.job.late && r.job.kind !== 'late';

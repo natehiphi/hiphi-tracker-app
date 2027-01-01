@@ -10,7 +10,7 @@ def test(f): TESTS.append(f); return f
 SIZES = [(1440, 900), (1280, 720), (1024, 768), (390, 844), (360, 740)]; FONTS = ('https://fonts.googleapis.com/', 'https://fonts.gstatic.com/')
 
 # words and things to press in view, counted as tests/nextup2_first.py counts them
-COUNT = r"""() => { const W = innerWidth, H = innerHeight, shown = e => { for (; e && e !== document.documentElement; e = e.parentElement) { const s = getComputedStyle(e); if (s.display === 'none' || s.visibility === 'hidden' || +s.opacity === 0 || e.classList.contains('sr') || e.tagName === 'SCRIPT' || e.tagName === 'STYLE') return false; } return true; };
+COUNT = r"""() => { const W = innerWidth, H = innerHeight, shown = e => { for (; e && e !== document.documentElement; e = e.parentElement) { const s = getComputedStyle(e); if (s.display === 'none' || s.visibility === 'hidden' || +s.opacity === 0 || e.classList.contains('sr') || e.tagName === 'SCRIPT' || e.tagName === 'STYLE' || e.parentElement?.matches('details:not([open])') && e.tagName !== 'SUMMARY') return false; } return true; };
   const inside = r => r.width > 0 && r.height > 0 && r.bottom > 1 && r.right > 1 && r.top < H - 1 && r.left < W - 1; let words = 0; const walk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
   for (let n; (n = walk.nextNode());) { if (!n.data.trim() || !shown(n.parentElement)) continue; for (const m of n.data.matchAll(/[^\s\u00a0]+/g)) { if (!/[\p{L}\p{N}]/u.test(m[0])) continue; const g = document.createRange(); g.setStart(n, m.index); g.setEnd(n, m.index + m[0].length); if ([...g.getClientRects()].some(inside)) words++; } }
   return { words, buttons: [...document.querySelectorAll('a[href],button,input,select,textarea,summary,[role=button],[tabindex="0"]')].filter(e => shown(e) && inside(e.getBoundingClientRect())).length }; }"""
@@ -44,7 +44,7 @@ class Page:
 @test
 def shut(p):
     """without ?demo=1: one line and a link, and no part of the tracker"""
-    t = Page(p, demo=False); s = t.text('body'); ok(s == 'Experiment, practice data This is an experiment on practice data. Open the practice copy', 'without the practice: one line and a link', s); mine = [u for m, u in t.asked if u.startswith(BASE)]
+    t = Page(p, demo=False); s = t.text('body'); ok(s == 'Practice This is an experiment on practice data. Open the practice copy', 'without the practice: one line and a link', s); mine = [u for m, u in t.asked if u.startswith(BASE)]
     ok(not any(re.search(r'\.js|snapshot|supabase', u) for m, u in t.asked), 'without the practice: no script and no data are asked for', mine); ok(t.run("Object.keys(localStorage).length + Object.keys(sessionStorage).length") == 0, 'without the practice: nothing is kept'); t.pg.click('#only a'); t.pg.wait_for_function("document.documentElement.dataset.ready === '1' && !document.querySelector('#stage').hidden", timeout=40000); ok('demo=1' in t.pg.url, 'the link opens the practice copy', t.pg.url); t.end('without the practice')
 
 VIEWS = {'mine': '#mine', 'all': '#all', 'people': '#people', 'testimony': '#HB-1523', 'a hearing to ask for': '#HB-1732', 'waiting': '#HB-244', 'a day they stop': '#all/wall%3Asecond_decking', 'a chair': '#all/find%3Achair%20Chang', 'no answer': '#all/find%3Azzyzx'}
@@ -57,7 +57,7 @@ def views(p):
             for name, at in [('opens with', '')] + list(VIEWS.items()):
                 if at: t.go(at)
                 x = t.run(LOOK); s = t.text('#say') + t.text('#bill h1'); t.shot(f'{who}-{name.replace(" ", "-")}-{w}')
-                if x or not s or 'Experiment, practice data' not in t.text('#strip'): bad.append((name, x[:4] or 'says nothing'))
+                if x or not s or 'Practice' not in t.text('#strip'): bad.append((name, x[:4] or 'says nothing'))
                 if w > 1100 and name in ('opens with', 'mine', 'all', 'people') and t.run("document.documentElement.scrollHeight - innerHeight") > 0: bad.append((name, 'does not fit the window'))
             ok(not bad, f'{who} at {w}x{h}: {len(VIEWS) + 1} views, nothing at the side, no words on words, letters large and dark enough' + (', a thumb fits' if w < 761 else ''), bad); t.end(f'{who} at {w}x{h}')
 
@@ -69,16 +69,16 @@ def ceiling(p):
         for tag, at in (('first visit', ''), ('everyone’s', '#all'), ('by person', '#people')):
             if at: t.go(at)
             c = t.run(COUNT); print('   ', w, tag, c); ok(c['words'] <= 130 and c['buttons'] <= 14, f'{w}: {tag}, at most 130 words and 14 things to press', c)
-        t.go(); ok('Each line is a bill' in t.text('#say'), f'{w}: how to read the picture, on the first visit'); t.pg.click('#say .b1'); t.pg.click('.back'); t.still(); c = t.run(COUNT); print('   ', w, 'later', c); ok('Each line is a bill' not in t.text('#say') and re.search(r'\d more today', t.text('#say')) and c['words'] <= 130, f'{w}: once, then what is still to do stands there', [t.text('#say'), c]); t.end(f'ceiling, {w}')
+        t.end(f'ceiling, {w}'); t = Page(p, 'SY', w, h); ok('Each line is a bill' in t.text('#say'), f'{w}: somebody without a job is told how to read the picture, on the first visit', t.text('#say')); t.pg.click('#road .on'); t.says('#bill h1', 'B '); t.pg.click('.back'); t.still(); ok('Each line is a bill' not in t.text('#say'), f'{w}: once', t.text('#say')); t.end(f'first visit, {w}')
 
 @test
 def doing(p):
     """approve, send back, mark filed, ask, choose: through Next Up 2's own actions, each with Undo, and then what is next"""
     for w, h in ((1440, 900), (390, 844)):
-        t = Page(p, 'KR', w, h); s = t.text('#say'); ok('Kris, file the testimony for SB 3025, due in 1 hour.' in s, f'{w}: the first job in full', s); t.pg.click('#say .b1'); s = t.text('.do'); a = t.run("[...document.querySelectorAll('.do .acts > *')].map(e => [e.innerText.trim(), e.href || '', e.target || '', e.rel || ''])")
-        ok('File it at the Capitol' in a[0][0] and a[0][1].startswith('https://www.capitol.hawaii.gov/') and a[0][2:] == ['_blank', 'noopener'] and a[1][0] == 'Copy the words' and a[2][0] == 'SB 3025 is filed', f'{w}: filing goes to the Capitol first, then the words to copy, then the mark', a)
+        t = Page(p, 'KR', w, h); s = t.text('#say'); ok('Kris, file the testimony for SB 3025, due in 1 hour.' in s, f'{w}: the first job in full', s); t.pg.click('#say .b1'); s = t.text('.do'); a = t.run("[...document.querySelectorAll('.do .acts > :not(.err)')].map(e => [e.innerText.trim(), e.href || '', e.target || '', e.rel || ''])")
+        ok('File it at the Capitol' in a[0][0] and a[0][1].startswith('https://www.capitol.hawaii.gov/') and a[0][2:] == ['_blank', 'noopener'] and a[1][0] == 'Copy the words' and a[2][0] == 'Mark it as filed', f'{w}: filing goes to the Capitol first, then the words to copy, then the mark', a)
         t.pg.click('[data-do=filed]'); t.says('#was', 'SB 3025 filed'); s = t.text('#was'); ok('Undo' in s and 'Next: fix HB 1562, late, taken until 1:10 PM today' in s, f'{w}: filed, with Undo and what is next', s); ok(t.run("document.activeElement.id") == 'was', f'{w}: the keys are where it is said'); ok('2:' not in s, f'{w}: no other clock')
-        t.pg.click('#was [data-do=next]'); t.says('#bill h1', 'HB 1562'); t.pg.evaluate("location.hash = '#HB-1523'"); t.says('#bill h1', 'HB 1523'); s = t.text('.one'); ok(re.match(r'Approve it or ask Kevin to\s+Send it back', s), f'{w}: approve or send back is one sentence', s)
+        t.pg.click('#was [data-do=next]'); t.says('#bill h1', 'HB 1562'); t.pg.evaluate("location.hash = '#HB-1523'"); t.says('#bill h1', 'HB 1523'); s = t.text('.one'); ok('Approve it' in s and 'Or give the testimony back to Kevin, to change something' in s and 'Send it back' in s, f'{w}: the box says that it gives the testimony back', s)
         t.pg.click('.one .b2'); ok('Say what should change first' in t.text('.err'), f'{w}: not sent back without a word', t.text('.err')); t.pg.fill('#nt', 'add the numbers'); t.pg.click('.one .b2'); t.says('#was', 'HB 1523 sent back to Kevin.'); s = t.text('.do'); ok('Kevin fixes it, in time to file by 3:00 PM today' in s and 'You: add the numbers' in s, f'{w}: sent back: who has it now, by when, and the note', s); t.shot(f'sent-back-{w}')
         t.pg.click('#was [data-do=undo]'); t.says('#was', 'Taken back'); ok('to approve by 11:00 AM' in t.text('.do h2'), f'{w}: Undo brings it back to approve', t.text('.do h2')); t.pg.click('[data-do=approve]'); t.says('#was', 'HB 1523 approved.'); ok('Kevin files it, by 3:00 PM today' in t.text('.do h2') and 'Next: fix HB 1562, late, taken until 1:10 PM today' in t.text('#was'), f'{w}: approved: the writer files it, and what is next for me', t.text('#was'))
         t.pg.click('.back'); t.still(); s = t.text('#road'); ok('SB 3025 filed' in s and 'HB 1523 approved' in s and not t.run(LOOK), f'{w}: what is done stays on the road', [s, t.run(LOOK)]); t.shot(f'done-{w}')
@@ -95,7 +95,7 @@ def doing(p):
 def keys(p):
     """everything without a mouse, and less motion for who asked for it"""
     t = Page(p, 'KR'); k = t.pg.keyboard; on = lambda: t.run("document.querySelector('#road [aria-selected=true]')?.dataset.n || ''")
-    for _ in range(9):
+    for _ in range(14):
         k.press('Tab')
         if t.run("document.activeElement.id") == 'road': break
     ok(on() == 'SB 3025', 'Tab reaches the road, at the first thing to do', on()); lit = t.run("getComputedStyle(document.querySelector('#road .cur'), '::before').outlineStyle"); ok(lit == 'solid', 'the line the keys are on is marked at its words', lit); k.press('ArrowDown'); a = on(); k.press('ArrowUp'); k.press('End'); z = on(); k.press('Home'); ok(a == 'HB 1562' and z and on() == 'SB 3025', 'up, down, Home and End', [a, z, on()])

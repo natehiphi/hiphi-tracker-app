@@ -23,13 +23,13 @@ if (new URLSearchParams(location.search).has('demo')) {
 </script>
 </head>
 <body>
-<div id="strip"><span>Practice data</span><select id="as" aria-label="Whose practice this is" hidden></select><details id="more" hidden></details></div>
+<div id="strip"><span>Practice</span><select id="as" aria-label="Whose practice this is" hidden></select><details id="more" hidden></details></div>
 <p id="only" hidden>This is an experiment on practice data. <a href="fresh.html?demo=1">Open the practice copy</a></p>
 <p id="wait" role="status" hidden>Getting the bills</p>
 <header id="top" hidden>
   <div id="say"></div>
   <div id="scope" role="group" aria-label="Whose bills"></div>
-  <div id="findbox"><label class="sr" for="find">Find a bill, a person, a committee or a word</label><input id="find" type="search" placeholder="Find anything" autocomplete="off" spellcheck="false"></div>
+  <div id="findbox"><label class="sr" for="find">Find a bill, a person, a committee or a word</label><input id="find" type="search" placeholder="Find a bill, name or word" autocomplete="off" spellcheck="false"></div>
 </header>
 <main id="stage" hidden>
   <canvas aria-hidden="true"></canvas>

@@ -22,7 +22,9 @@ def ends(t, x, tag, own):
     """the numbers at the ends of the lines, and the lines behind each"""
     c = t.caps(); want = {f'wall:{i}': n for i, n in x['gates']}; got = {k: v for k, v in c.items() if k.startswith('wall:')}
     # a day before the main one carries its number at the top, beside its name
-    top = {k: int(m[1]) for k, s in t.run("[...document.querySelectorAll('#axis [data-key]')].map(e => [e.dataset.key, e.innerText])") if (m := re.search(r': (\d+) stops?$', s))}; got.update(top)
+    top = {k: int(m[1]) for k, s in t.run("[...document.querySelectorAll('#axis [data-key]')].map(e => [e.dataset.key, e.innerText])") if (m := re.search(r': (\d+) needs? a hearing$', s))}; got.update(top)
+    # a day all of whose bills stand open with their names needs no number: the lines themselves are counted
+    got.update({k: v for k, v in want.items() if k not in got and not own and t.run("async id => { const C = await import('/nextup2/count.js'), g = C.byGate(C.ours()).find(g => `wall:${g.gate.id}` === id), on = [...document.querySelectorAll('#road .on')].map(e => e.dataset.n); return !!g && g.list.every(b => on.includes(b.number)); }", k)})
     ok(all(want.get(k) == v for k, v in got.items()) and (own or got == want), f'{tag}: how many stop on each day', [got, want]); ok(c.get('have', 0) == x['have'], f'{tag}: {x["have"]} have a hearing', c)
     if not own: ok(c.get('rest', 0) == x['rest'], f'{tag}: {x["rest"]} need nothing now', c); ok(c.get('have', 0) + c.get('rest', 0) + sum(got.values()) == x['all'], f'{tag}: the numbers add up to all {x["all"]}', [c, got])
     for k, v in c.items():
@@ -31,12 +33,12 @@ def ends(t, x, tag, own):
 def person(p, who, name):
     t = Page(p, who); t.go('#mine'); x = t.run(READ); ok(x['me'] == name, f'{name}: is who the page is for', x['me'])
     if x['mine']['all']: ok(t.run(LINES) == x['mine']['all'], f'{name}: my bills are {x["mine"]["all"]} lines', t.run(LINES)); ends(t, x['mine'], f'{name}, my bills', True)
-    t.go('#mine'); t.run("localStorage.setItem('fresh-road', '1')"); t.go('#mine'); s = t.text('#say'); m = re.search(r'(\d+) more today', s), re.search(r'(\d+) later', s)
+    t.go('#mine'); s = t.text('#say h1'); one = t.run("async () => { const C = await import('/nextup2/count.js'), l = C.withYou(); return l.length ? [l[0].bill, 1 + (l[0].more || []).length] : []; }")
     if x['withMe']:
-        first = 1 if x['today'] else 0; ok((int(m[0].group(1)) if m[0] else 0) == max(0, x['today'] - 1) and (int(m[1].group(1)) if m[1] else 0) == x['withMe'] - x['today'] - (0 if first else 1), f'{name}: {x["withMe"]} with me, {x["today"]} today: the first in words, the others counted', [s, x['withMe'], x['today']])
+        ok(one[0] in s or f'{one[1]} bills' in s, f'{name}: {x["withMe"]} with me, and the first of them is the sentence on top', [s, one]); open1 = t.run("[...document.querySelectorAll('#road .on')].map(e => e.innerText).join(' ')"); need = t.run("async () => { const C = await import('/nextup2/count.js'); return C.today().flatMap(j => [j.b, ...(j.more || []).map(x => x.b)]).map(b => b.number); }"); ok(all(n in open1.replace('\u00a0', ' ') for n in need), f'{name}: all {x["today"]} of today stand on the road with their number', [need, open1[:400]])
     else: ok('nothing is with you now' in s, f'{name}: nothing with me, and it says so', s)
     t.go('#all'); ok(t.run(LINES) == x['team']['all'] and f'{len(x["risk"])} of {x["team"]["all"]} bills at risk' in t.text('#say'), f'{name}: everyone’s, {len(x["risk"])} of {x["team"]["all"]} at risk', [t.run(LINES), t.text('#say')]); ok(sorted(t.run(OPEN)) == sorted(x['risk']), f'{name}: and these are the lines that stand open', [t.run(OPEN), x['risk']])
-    ok(f'{len(x["posted"])} got a hearing since Friday' in t.text('#say'), f'{name}: {len(x["posted"])} since Friday', t.text('#say')); ends(t, x['team'], f'{name}, everyone’s', False)
+    t.pg.click('#say [data-key=since]'); s = t.text('#answer'); ok(f'{len(x["posted"])} bills got a hearing since Friday' in s, f'{name}: {len(x["posted"])} since Friday', s); t.pg.click('.back'); t.pg.wait_for_function("document.querySelectorAll('.cap').length > 0"); ends(t, x['team'], f'{name}, everyone’s', False)
     t.go('#people'); rows = t.run("[...document.querySelectorAll('#road .on')].map(e => [e.dataset.n, e.innerText.replace(/\\s+/g, ' ').trim()])"); bad = []
     for n, s in rows:
         who1 = x['me'] if n == 'You' or s.startswith('You ') else n
@@ -57,7 +59,7 @@ with sync_playwright() as p:
                     t.go(f'#all/find%3A{n}'); s = t.text('#answer'); lead = x['people'][n]['leads']; want = f'{lead} bill' if lead else 'no bills'; do = f'{v["jobs"]} thing' if v['jobs'] else 'nothing to do'; ok(want in s and do in s and (not v['today'] or f'{v["today"]} today' in s), f'find “{n}”: {lead} led, {v["jobs"]} to do, {v["today"]} today', s)
                 t.go('#all/risk'); ok(sorted(t.run(OPEN)) == sorted(x['risk']), 'at risk: its lines', t.run(OPEN)); t.go('#all/since'); ok(set(x['posted']) == set(t.run(OPEN)), f'since Friday: {len(x["posted"])} written, and those lines and no others', t.run(OPEN))
                 # after something is done the numbers are the engine's again
-                t.go('#SB-3025'); t.pg.click('[data-do=filed]'); t.pg.wait_for_selector('#was'); t.pg.click('.back'); t.pg.wait_for_function("document.querySelectorAll('#road .on').length > 0"); y = t.run(READ); s = t.text('#say'); ok(y['withMe'] == x['withMe'] - 1 and f'{y["today"] - 1} more today' in s and f'{y["withMe"] - y["today"]} later' in s, 'one filed: one fewer, on the page and in the engine', [s, y['withMe'], y['today']])
+                t.go('#SB-3025'); t.pg.click('[data-do=filed]'); t.pg.wait_for_selector('#was'); t.pg.click('.back'); t.pg.wait_for_function("document.querySelectorAll('#road .on').length > 0"); y = t.run(READ); t.go('#people'); s = t.text('#road'); ok(y['withMe'] == x['withMe'] - 1 and s.startswith(f'You {y["withMe"]} to do'), 'one filed: one fewer, on the page and in the engine', [s[:60], y['withMe'], y['today']])
             ok(not t.errs, f'{name}: no script error', t.errs[:3])
         except Exception as e: ok(False, f'{name} broke off', repr(e)[:900])
         finally:

@@ -32,7 +32,7 @@ button { cursor: pointer; }
 #wait, #only { padding: 48px 40px; font-size: 20px; }
 
 /* ---- the head: one sentence, whose bills, find ---- */
-#top { display: grid; grid-template-columns: minmax(0, 1fr) auto 190px; gap: 28px; align-items: center; padding: 16px 40px 10px; min-height: 84px; }
+#top { display: grid; grid-template-columns: minmax(0, 1fr) auto clamp(205px, 16vw, 240px); gap: 28px; align-items: center; padding: 16px 40px 10px; min-height: 84px; }
 #say { display: flex; align-items: center; gap: 24px; }
 #say h1 { font-size: 24px; line-height: 1.25; font-weight: 700; letter-spacing: -.01em; text-wrap: balance; }
 #say h1 .go { font-weight: inherit; }
@@ -40,6 +40,7 @@ button { cursor: pointer; }
 #say.with h1 { font-size: 21px; }
 .go { background: none; border: 0; padding: 0; font-weight: 600; color: var(--ink); text-decoration: underline; text-decoration-thickness: 1.5px; text-underline-offset: 4px; text-decoration-color: var(--line); text-align: left; }
 .go:hover { text-decoration-color: var(--ink); }
+.go[href^="tel:"] { white-space: nowrap; }
 /* a small arrow: this opens the full app in a new tab */
 .full::after { content: ""; display: inline-block; width: 11px; height: 11px; margin-left: 5px; background: no-repeat center/contain url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 11 11'%3E%3Cpath d='M2 9L9 2M3.5 2H9v5.5' fill='none' stroke='%2312303a' stroke-width='1.8'/%3E%3C/svg%3E"); }
 #say .links { display: flex; flex-wrap: wrap; gap: 2px 22px; }
@@ -146,6 +147,7 @@ button { cursor: pointer; }
 .note { margin-top: 12px; padding: 9px 14px; background: #fbe9f2; max-width: 72ch; }
 .note.calm { background: #eef4f5; overflow-wrap: anywhere; }
 .note p + p { margin-top: 4px; }
+.note + .sub { margin-top: 10px; }
 textarea { display: block; width: 100%; max-width: 74ch; margin-top: 12px; border: 0; background: #fff; padding: 10px 16px; line-height: 1.5; resize: none; overflow: hidden; box-shadow: 0 0 0 1.5px var(--soft); }
 .acts, .one { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 16px; align-items: center; }
 /* on a laptop what one presses stays in sight while the words are read */
@@ -215,6 +217,12 @@ h3 { margin: 0; font-size: 16px; font-weight: 700; }
   /* a bill: the way back, find and the other bills in two short rows */
   [data-view=bill] #top { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 0 18px; padding-top: 8px; }
   [data-view=bill] #scope { order: 3; grid-column: 1 / -1; margin-top: 0; }
+  /* an answer: the way back and the box stay on top where one types, and the answer grows below them */
+  .found #top { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 0 18px; padding-top: 8px; }
+  .found #say { display: contents; }
+  .found #say > div { order: 4; grid-column: 1 / -1; padding: 8px 0 6px; }
+  .found #findbox { order: 2; }
+  .found #scope { order: 3; grid-column: 1 / -1; margin-top: 0; }
   #road .row { width: 100%; min-height: 48px; padding: 7px 12px 7px 40px; line-height: 22px; white-space: normal; border-bottom: 1px solid var(--line); }
   #road .row::before { inset: 0; border-radius: 0; }
   #road .row::after { content: ""; position: absolute; left: 16px; top: 12px; width: 12px; height: 12px; border-radius: 50%; background: var(--ink); }
