@@ -20,6 +20,7 @@ def long_link(p):
     """broken 1: a long link in a message or a talk wraps, and the page stays as wide as the phone"""
     t = Practice(p, '#bill/HB1523/messages', w=390, h=844); t.pg.locator('#v-bill textarea').first.fill(f'@Kevin {LONG}'); t.pg.locator('#v-bill [data-do=tell]').first.click()
     t.till("[...document.querySelectorAll('.billmsg p')].some(e => e.innerText.includes('docs.google.com'))", 'the message'); ok(t.wide() and t.js("() => [...document.querySelectorAll('.billmsg p')].every(e => e.getBoundingClientRect().right <= innerWidth)"), 'a long link in a message wraps on a phone')
+    y = t.js("() => { const b = document.querySelector('#v-bill [data-do=tell]').getBoundingClientRect(), x = document.querySelector('#v-bill .p-say textarea').getBoundingClientRect(), n = document.querySelector('#v-bill .p-who button').getBoundingClientRect(); return [x.bottom, b.top, b.bottom, n.top]; }"); ok(0 < y[1] - y[0] < 24 and y[2] <= y[3], 'on a phone Send stands right under the box, before the names', y)
     t.done('long link')
 
 @test

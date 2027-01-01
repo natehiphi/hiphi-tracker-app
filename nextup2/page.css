@@ -90,7 +90,7 @@
 
   .pg .p-say .p-who button{line-height:44px}
   /* Send stands right under the box, before the names: with three rows of names between them it lay under the bar (R-451) */
-  .pg .p-say .p-send{flex-wrap:wrap}.pg .p-say .p-send .btn{order:-1;margin-left:auto}.pg .p-say .p-who{flex-basis:100%}
+  .p-say .p-send{flex-wrap:wrap}.p-say .p-send .btn{order:-1;margin-left:auto}.p-say .p-who{flex-basis:100%}
   .p-back{line-height:44px;top:0}
 
   .ct-row{grid-template-columns:minmax(0,1fr);row-gap:var(--s2);padding:14px 0}
