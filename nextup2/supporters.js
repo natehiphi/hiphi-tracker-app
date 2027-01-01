@@ -15,7 +15,7 @@ import { INTERESTS, ISLANDS, personName, parsePeopleCSV, geoSuggest, geoDistrict
 import { KIT as K } from './kit.js';
 import { APP } from './app.js';
 import { LIST } from './list.js';
-import { ask as once } from './fetched.js';
+import { ask as once, inTime } from './fetched.js';
 
 const { esc, does, line } = K, U = UI.U || UI, ID = 'supporters', $ = (s, r) => (r || document).querySelector(s);
 const few = (n, one, many) => `${n.toLocaleString('en-US')} ${n === 1 ? one : many || one + 's'}`, big = s => s.charAt(0).toUpperCase() + s.slice(1), plain = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036fʻ’‘']/g, '').toLowerCase();
@@ -40,8 +40,10 @@ const have = () => { if (S.peopleLoaded) last = S.people; return last; }, person
 function load() {
   if (M.admin() && !titles) { titles = { titleLabel: () => '' }; import('../pub/titles.js').then(t => { titles = t; M.refresh('fetched'); }, () => { titles = null; }); }
   if (!M.admin() || S.peopleLoaded || asking || failed) return;
-  asking = DB.loadPeople().then(() => { asking = null; if (!S.peopleLoaded) return setTimeout(load, 300); M.refresh('fetched'); }, x => { asking = null; failed = true; console.warn('supporters', clean(x).message); M.refresh('fetched'); });
+  const n = ++turn; asking = inTime(people(n)).then(() => { asking = null; M.refresh('fetched'); }, x => { turn++; asking = null; failed = true; S.peopleLoading = false; console.warn('supporters', clean(x).message); M.refresh('fetched'); });
 }
+// A request that gets no answer is given up after 20 seconds, as every other list is (fetched.js), and Try again asks anew: the page said “Getting the list…” for ever (round 2). One that comes late after all is shown.
+let turn = 0; const people = async n => { while (n === turn && !S.peopleLoaded) { await DB.loadPeople(); if (!S.peopleLoaded) await new Promise(go => setTimeout(go, 300)); } if (S.peopleLoaded) failed = false; if (n !== turn && S.peopleLoaded) M.refresh('fetched'); };
 const nameOf = p => p ? personName(p) : 'Somebody', called = p => nameOf(p).split(/\s+/)[0];
 /** as it is in the database now: a change is made to this, not to what was read a while ago */
 const fresh = async id => { const p = DEMO ? person(id) : await DB.refreshPerson(id); return p || stop('This person has been removed from Supporters since.'); };
@@ -175,7 +177,7 @@ const sentence = p => `${esc(lives(p) || 'We do not know where they live')}. ${e
 let shown = '', got = {};      // whose page is open, and what of it is still being looked up: notes and history are asked for when it opens
 function look(id) {
   if (shown === id) return; shown = id; got = {}; if (DEMO) { got = { notes: 1, tl: 1 }; return; }
-  const ask = (k, f) => f.then(() => { if (shown === id) got[k] = 1; }, x => { if (shown === id) got[k] = 'bad'; console.warn('supporters', clean(x).message); }).then(() => shown === id && M.refresh('fetched')); ask('notes', DB.personNotes(id)); ask('tl', DB.personTimeline(id));
+  const ask = (k, f) => f.then(() => { if (shown === id) got[k] = 1; }, x => { if (shown === id) got[k] = 'bad'; console.warn('supporters', clean(x).message); }).then(() => shown === id && M.refresh('fetched')); ask('notes', inTime(DB.personNotes(id))); ask('tl', inTime(DB.personTimeline(id)));
 }
 const notes = id => S.peopleNotes?.[id] || [], tl = id => S.personTL?.[id] || [], still = (k, say) => got[k] === 'bad' ? '<p class="supporters-none">This did not load. Go back and open the page again.</p>' : got[k] ? say() : '<p class="supporters-none" role="status">Looking…</p>', stillSay = (k, f) => got[k] === 'bad' ? 'Did not load' : got[k] ? f() : 'Looking…';
 const leafBtn = (say, id, arg, kind = 'second') => `<button type="button" class="btn small ${kind}" ${does('leaf', id, arg)}>${say}</button>`;
