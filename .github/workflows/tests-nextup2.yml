@@ -55,7 +55,7 @@ jobs:
       - name: "The fresh design, an experiment on practice data: every number is Next Up 2's own (R-451)"
         if: ${{ !cancelled() && matrix.shard == 1 }}
         run: python3 tests/fresh_numbers.py http://127.0.0.1:8833
-      - name: "The road: 82 questions a colleague would type, each answer held against the practice data (R-451)"
+      - name: "The road: what a colleague would type in Find, each answer held against the practice data (R-451)"
         if: ${{ !cancelled() && matrix.shard == 2 }}
         run: python3 tests/fresh_find.py http://127.0.0.1:8833
       - name: "Next Up 2: what the reviewers found on the first page, Big Picture and the lists (R-451)"
