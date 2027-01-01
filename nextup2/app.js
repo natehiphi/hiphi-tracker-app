@@ -267,7 +267,7 @@ APP.undo = async n => {
   if (shown) { playing = true; try { APP.views['next-up'].play('undo', e.job, done); } finally { playing = false; } } else done();
   APP.rest(400); if (e.gone) return APP.tell(e.gone); if (!shown) line('Undone', {}); APP.say(`Taken back. This is no longer so: ${e.say}`);      // where the job itself comes back into sight, that says it
   // The button that was pressed is there again, and has the focus as before (round 1: it fell to the page).
-  if (document.activeElement === document.body) { const b = e.spot && $$(stack.length ? '#leaf [data-do]' : '#page [data-do]').find(x => x.dataset.do === e.spot.do && x.dataset.a === e.spot.a && x.getClientRects().length); if (b) b.focus({ preventScroll: true }); else if (stack.length) $('#leaf-title')?.focus({ preventScroll: true }); else heading(); }
+  if (document.activeElement === document.body) { const b = e.spot && $$(stack.length ? '#leaf [data-do]' : '#page [data-do]').find(x => x.dataset.do === e.spot.do && x.dataset.a === e.spot.a && x.getClientRects().length); if (b) b.focus({ preventScroll: true }); else if (stack.length) $('#leaf-title')?.focus({ preventScroll: true }); else setTimeout(() => { if (document.activeElement === document.body && !stack.length) heading(); }, 350); }      // later, because a page that brings back a row of its own (My Plan) gives that row the focus
 };
 
 // An Undo that can be seen never does nothing. Pressed while the page still rests, it waits for the rest to end. Only a second press on the
