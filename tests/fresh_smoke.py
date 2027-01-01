@@ -144,7 +144,7 @@ def heavy(p):
     """a day of fifteen, and an empty one"""
     for w, h in ((1440, 900), (1280, 720), (390, 844)):
         t = Page(p, 'KR', w, h); n = t.run(HEAVY); t.still(); x = t.run(LOOK); ok(n >= 13 and not x and t.pg.locator('#road .hot').count() >= 13, f'{w}: {n} things today, each with its words, none on another', [n, x]); t.shot(f'heavy-{w}'); t.end(f'heavy, {w}')
-        t = Page(p, 'SY', w, h, at='#mine'); s = t.text('#say'); ok('Saya, nothing is with you now' in s and 'You have no bills yet: somebody on the team gives you one' in s and t.pg.locator('#say [data-scope=all]').count() == 1 and not t.run(LOOK), f'{w}: a day with nothing says so', s); t.end(f'empty, {w}')
+        t = Page(p, 'SY', w, h, at='#mine'); s = t.text('#say'); ok('Saya, nothing is with you now' in s and 'You have no bills yet: somebody on the team gives you one' in s and t.pg.locator('#say [data-scope=all]').count() == 1 and not t.run(LOOK), f'{w}: a day with nothing says so', s); t.go('#mine/list'); ok(t.text('#answer') == 'You lead no bills.' and 'All 75' in t.text('#say'), f'{w}: a list of none says so, with the way to all', t.text('#say')); t.end(f'empty, {w}')
 
 @test
 def plain(p):
@@ -203,7 +203,7 @@ def kept(p):
 def open_late(p):
     """left open past a deadline, the page says so by itself, and late testimony stays on top"""
     t = Page(p, 'KR', clock=True); ok('SB 3025, due in 1 hour' in t.text('#say'), 'at nine: due in an hour', t.text('#say')); t.pg.clock.fast_forward(62 * 60000); t.pg.wait_for_timeout(500); s = t.text('#road')
-    ok(re.search(r'File, late, taken until 10:00 AM tomorrow SB 3025', s), 'a little after ten: SB 3025 is late, and until when it is taken', s); top = t.run("[...document.querySelectorAll('#road .hot')].map(e => [e.getBoundingClientRect().top, e.dataset.n]).sort((a, b) => a[0] - b[0]).map(x => x[1])"); ok('SB 3025' in top[:2], 'it is among the first, in the colour of what is to do now', top)
+    ok(re.search(r'File, late, until 10:00 AM tomorrow SB 3025', s), 'a little after ten: SB 3025 is late, and until when it is taken', s); top = t.run("[...document.querySelectorAll('#road .hot')].map(e => [e.getBoundingClientRect().top, e.dataset.n]).sort((a, b) => a[0] - b[0]).map(x => x[1])"); ok('SB 3025' in top[:2], 'it is among the first, in the colour of what is to do now', top)
     ok('late' in t.text('#say h1'), 'and the first line says what is late', t.text('#say h1')); t.pg.evaluate("location.hash = '#SB-3025'"); t.says('#bill h1', 'SB 3025'); s = t.text('.do'); ok('It was due at the Capitol 10:00 AM today, and is still taken until 10:00 AM tomorrow' in s, 'its page too', s)
     t.end('left open'); t = Page(p, 'KR', at='#SB-3025', clock=True); a = t.text('.do h2'); t.pg.clock.fast_forward(62 * 60000); t.pg.wait_for_timeout(500); b = t.text('.do h2'); ok('by 10:00 AM today' in a and 'late, taken until 10:00 AM tomorrow' in b, 'a bill left open changes as well', [a, b]); t.end('a bill left open')
 
