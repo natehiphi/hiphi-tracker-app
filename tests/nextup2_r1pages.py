@@ -113,6 +113,12 @@ def small_ones(p):
     for w, h in ((390, 844), (360, 740)):
         t = Practice(p, '#supporters', 'NT', w=w, h=h); l = t.js("() => [...document.querySelectorAll('main>.view:not([hidden]) .u-tops a')].map(e => { const b = e.getBoundingClientRect(); return [e.innerText, b.left >= 0 && b.right <= innerWidth && b.height >= 44]; })"); ok(len(l) == 5 and all(x[1] for x in l) and t.wide(), f'{w}: all five words of People in sight', l); t.done(f'five words {w}')
 
+@test
+def joined(p):
+    """where the parts met: a colleague's name keeps its capital in the list of issues, and a coalition's numbers can be pressed with a thumb"""
+    t = Practice(p, '#bills/issues?who=me'); t.till("document.querySelector('.li-main .li-r')", 'the issues'); s = t.text('.li-main'); ok('Jaylen or Jess approve' in s and 'jaylen' not in s, 'who gives the second approval, as a name', s[:400]); t.done('issues, names')
+    t = Practice(p, '#coalition/climate-health', w=390, h=844); t.till("document.querySelector('.ln-say .coalitions-link')", 'its numbers'); l = t.js("() => [...document.querySelectorAll('.ln-say .coalitions-link')].map(e => e.getBoundingClientRect().height)"); ok(all(x >= 43.5 for x in l), 'its numbers are 44 high on a phone', l); t.done('coalition, phone')
+
 if __name__ == '__main__':
     with sync_playwright() as p:
         for k, f in T.items():

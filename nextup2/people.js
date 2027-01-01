@@ -146,7 +146,7 @@ function reach(l, n) {
   if (!l.phone && !l.email) return ['<p class="p-none">No phone or email is listed yet.</p>', talkBtn(l.id, n)];
   if (APP.phone.matches) return [l.phone ? `<a class="btn small second" href="tel:${esc(digits(l.phone))}"><span class="nb">${esc(l.phone)}</span>${line('phone', 24)}</a>` : '', l.email ? `<a class="btn small second" href="mailto:${esc(l.email)}" aria-label="Email ${esc(l.email)}">Email${line('mail', 24)}</a>` : '', talkBtn(l.id, n)].filter(Boolean);
   const mail = `https://mail.google.com/mail/?view=cm&fs=1&to=${encodeURIComponent(l.email)}`;
-  return [l.phone ? K.copy(l.phone, 'the phone number ' + l.phone, true) : '', l.email ? K.copy(l.email, 'the email address ' + l.email, true) : '', l.email ? `<a class="btn small second" href="${esc(mail)}" target="_blank" rel="noopener" data-do="mailto">Email${line('out', 24)}<span class="sr">, opens Gmail in a new tab</span></a>` : '', talkBtn(l.id, n)].filter(Boolean);
+  return [l.phone ? K.copy(l.phone, 'the phone number ' + l.phone, true) : '', l.email ? K.copy(l.email, 'the email address ' + l.email, true) : '', l.email ? `<a class="btn small second" href="${esc(mail)}" target="_blank" rel="noopener" data-do="mailto">Email${line('out', 24)}<span class="sr">, opens your email in a new tab</span></a>` : '', talkBtn(l.id, n)].filter(Boolean);
 }
 
 // ---------- what somebody can do for a bill, and where they stand on it ----------
