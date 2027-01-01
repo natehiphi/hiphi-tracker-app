@@ -20,7 +20,7 @@ let outside = { asked: '', rows: null }, wait = 0, at0 = null;
 
 // Asked as typed first. If nothing fits, the same question without its small words, then with fewer and fewer of its words:
 // "who chairs transportation" finds the chair and "dental hygienist testimony" finds the bill and its letters. It gives up before it feels slow.
-const SMALL = /^(who|whos|what|whats|when|where|which|how|does|do|did|it|its|be|next|heard|years?|last|show|find|open|we|our|us|has|have|about|from)$/i, OLD = /testimon|letter|earlier|last year|old/i;
+const SMALL = /^(who|whos|what|whats|when|where|which|how|does|do|did|it|its|be|next|heard|years?|last|show|find|open|we|our|us|has|have|about|from|most)$/i, OLD = /testimon|letter|earlier|last year|old/i;
 const full = (x, q) => { const s = q.trim().toLowerCase().replace(/ & /g, ' and '), t = x.title.toLowerCase(); return x.type === 'committee' && (t === s || (s.includes(' ') && t.replace(/^(senate|house) /, '') === s)); };
 function ask(q) {
   const start = performance.now(), late = () => performance.now() - start > 30;

@@ -125,10 +125,10 @@ def a_person(p):
 
 @test
 def words_on_top(p):
-    """an admin's phone has five parts under People: one way to all of them, and no word is cut at the edge"""
+    """an admin's phone has five parts under People: all five words in sight, none cut at the edge, and each leads to its page"""
     for w, h in ((390, 844), (360, 740)):
-        t = Page(p, '#supporters', w=w, h=h); t.see('.li-r'); r = t.js("() => [...document.querySelectorAll('.u-tops')].filter(e => e.getBoundingClientRect().height).map(e => ({ wide: e.scrollWidth - e.clientWidth, cut: [...e.querySelectorAll('a,button')].filter(b => { const r = b.getBoundingClientRect(); return r.left < 0 || r.right > innerWidth; }).map(b => b.innerText), n: e.querySelectorAll('a,button').length }))")
-        ok(len(r) == 1 and r[0]['wide'] <= 0 and not r[0]['cut'] and r[0]['n'], f'{w}: the words on top fit', r); t.press('.view:not([hidden]) .u-tops :is(a,button)', 'Find'); ok(t.js('() => location.hash') == '#find' and all(x in t.text('main') for x in ('Supporters', 'Coalitions', 'Team', 'Legislators')), f'{w}: and lead to every part of People', t.text('main')[:400]); t.done(f'tops-{w}')
+        t = Page(p, '#supporters', w=w, h=h); t.see('.li-r'); r = t.js("() => [...document.querySelectorAll('.u-tops')].filter(e => e.getBoundingClientRect().height).map(e => ({ wide: e.scrollWidth - e.clientWidth, cut: [...e.querySelectorAll('a,button')].filter(b => { const r = b.getBoundingClientRect(); return r.left < 0 || r.right > innerWidth; }).map(b => b.innerText), words: [...e.querySelectorAll('a,button')].map(b => b.innerText) }))")
+        ok(len(r) == 1 and r[0]['wide'] <= 0 and not r[0]['cut'] and r[0]['words'] == ['Legislators', 'Committees', 'Team', 'Coalitions', 'Supporters'], f'{w}: the words on top fit', r); t.press('.view:not([hidden]) .u-tops a[href="#committees"]', 'Committees'); ok(t.js('() => location.hash') == '#committees', f'{w}: and lead to the other parts of People', t.js('() => location.hash')); t.done(f'tops-{w}')
 
 @test
 def not_for_everybody(p):

@@ -57,6 +57,9 @@ const coming = () => M.hearings().filter(h => h.bills.some(n => M.bill(n)?.posit
 function asked(q) {
   const x = E.question(q); if (!x) return [];
   if (x.going) { const l = coming().filter(h => M.dayOf(h.at) < 7), n = l.filter(h => !M.goers(h).length).length; return [{ type: 'ask', id: x.to, going: true, title: x.title, sub: !l.length ? 'No hearing in the next seven days' : !n ? `Somebody goes to each of the ${l.length} in the next seven days` : `${l.length} in the next seven days, nobody is going to ${n === l.length ? 'any of them' : n} yet` }]; }
+  // "who has the most to do": the answer is a name. Counted as on Big Picture, behind it; those with as much stand together.
+  if (x.most) { const all = M.people().map(p => [p, C.withYou(p).length]).filter(y => y[1]).sort((a, b) => b[1] - a[1]), n = all[0]?.[1], top = all.filter(y => y[1] === n).map(y => y[0]), you = p => p === M.me() ? 'you' : p, due = top.length === 1 ? C.today(top[0]).length : 0, next = all.slice(top.length, top.length + 2);
+    return [{ type: 'ask', id: x.to, title: !n ? 'Nobody has anything due' : `${up(M.list(top.map(you)))} ${top.length > 1 || top[0] === M.me() ? 'have' : 'has'} the most to do: ${n} ${n === 1 ? 'job' : 'jobs'}${top.length > 1 ? ' each' : ''}${due ? `, ${due} due today` : ''}`, sub: next.length ? `Then ${M.list(next.map(([p, k]) => `${you(p)} with ${k}`))}` : '' }]; }
   if (x.to) return [{ type: 'ask', id: x.to, title: x.title, sub: x.who ? 'It asks which bill it is about' : '', who: x.who }];
   const row = (f, that) => { const n = LIST.rows('bills', f).length, mine = f.who === 'all' && n ? LIST.rows('bills', { ...f, who: 'me' }).length : 0, whose = f.who === 'me' ? 'Your ' : '';
     return { type: 'ask', id: `#bills?${new URLSearchParams(f).toString().replace(/%2C/g, ',')}`, n, title: up(`${whose}${x.topic ? `${x.topic.length > 40 ? '' : /^[A-Z]{2}/.test(x.topic) ? x.topic : x.topic.toLowerCase()} ` : ''}bills`) + (that.length ? ` that ${that.join(' and ')}` : ''), sub: `${n || 'None'}${mine ? `, ${mine === n ? 'all' : mine} of them yours` : ''}` }; };
@@ -201,5 +204,7 @@ export function search(q, opt = {}) {
   (APP.words || []).forEach(w => { if (hit(w[0]) || (words.length === 1 && plain(w[0]).startsWith(s))) out.push({ type: 'word', id: w[0], title: w[0], sub: w[1], more: w[2] }); });
   // What one can do comes last (search.js), unless its whole name was typed, or two words of one of Setup's.
   if (!opt.part) { const named = x => x.said || plain(x.title) === s || /^setup-/.test(x.id) && ways.length > 1 && ways.every(w => starts(plain(x.title), w)); things(s, out).forEach(x => named(x) ? out.unshift(x) : out.push(x)); }
-  return [...asks, ...out];
+  // A question about the whole list that was understood to its last word, "bills at risk", is answered by its list: a stopped bill that only has one of those words in it is no answer beside it.
+  const whole = asks.length && !E.question(q).topic && !E.question(q).loose && !/stopped/.test(asks[0].id);
+  return [...asks, ...(whole ? out.filter(x => x.type !== 'bill' || !stopped(M.bill(x.id))) : out)];
 }

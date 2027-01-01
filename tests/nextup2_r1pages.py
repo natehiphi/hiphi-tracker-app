@@ -13,7 +13,7 @@ def open_(t, h, needs): t.js('h => window.__nextup.APP.to(h)', h); t.till(needs,
 def leaf(t, id, arg, needs="!document.querySelector('#leaf').hidden"): t.js('([a, b]) => window.__nextup.APP.leaf(a, b)', [id, arg]); t.till(needs, id)
 def find(t, q): t.pg.fill('#find-box', q); t.till(f"document.querySelector('#find-box').value === {json.dumps(q)} && document.querySelectorAll('#find-opts [role=option]').length > 0", q); return t.text('#find-opts')
 def swap(t, who): t.pg.goto(f'{L.BASE}/nextup2.html?demo=1&as={who}'); t.till("document.documentElement.dataset.ready === '1' && document.querySelector('main>.view:not([hidden]) h1')", who)
-def pick(t, k): t.pg.locator(f'#leaf .u-chip[data-b={k}]').click() if t.pg.locator(f'#leaf .u-chip[data-b={k}]').count() else t.pg.select_option('#leaf select[data-key=part]', k)
+def pick(t, k): t.rest(); t.pg.locator(f'#leaf .u-chip[data-b={k}]').click() if t.pg.locator(f'#leaf .u-chip[data-b={k}]').count() else t.pg.select_option('#leaf select[data-key=part]', k)
 
 @test
 def long_link(p):
@@ -82,6 +82,8 @@ def find_words(p):
     for q in ('I am away on Friday', 'say I am sick today', 'vacation'): s = first(q); ok(s == 'Say that I am away', f'“{q}”', s)
     s = first('tell Kevin thank you'); ok(s.startswith('Write to Kevin'), 'telling somebody something', s); s = first('medicaid hearings tomorrow'); ok(s.startswith('No hearing of ours tomorrow is about medicaid'), 'no hearing about it: said', s)
     s = first('HB 1523'); ok('Support. Senate Transportation' in s, 'the answer begins with our position', s); find(t, 'pesticide'); t.till("document.querySelector('[data-do=find-letters]')", 'our testimony about it'); n = int(t.text('[data-do=find-letters]').split()[0]); t.pg.locator('[data-do=find-letters]').click(); t.till("/testimony/.test(document.querySelector('#find-box').value)", 'the list'); ok(t.pg.locator('#find-opts [role=option]').count() == n, f'{n} testimonies, and as many in the list')
+    for q in ('who has the most to do', 'who has too much'): s = first(q); ok(s.startswith('You have the most to do: 10 jobs, 5 due today') and 'Jaylen' in s, f'“{q}”: names them, with the number Big Picture has', s)
+    s = find(t, 'bills at risk'); ok('6, 3 of them yours' in s and 'Stopped' not in s, '“bills at risk”: its list, and no stopped bill beside it', s); s = find(t, 'who leads the most bills'); ok('Neonicotinoids' not in s, 'no bill is found by the word most', s)
     first('capitol words'); t.pg.keyboard.press('Enter'); t.till("/Capitol words and dates/.test(document.querySelector('#leaf-title')?.innerText)", 'the words themselves'); t.done('Find')
     t = Practice(p, '#next-up', 'PT'); s = find(t, 'keohokalole'); ok('With others' in s and 'With Kris' in s and 'With you' not in s, 'somebody else’s job stands under With others, with the name', s); t.done('Find, others')
 
