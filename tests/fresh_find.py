@@ -86,7 +86,7 @@ def questions():
     ]
 
 SEEN = """() => { const say = document.querySelector('#say'), t = e => (e?.innerText || '').replace(/\\s+/g, ' ').trim(); return { h: t(document.querySelector('#answer')), all: t(say), bills: [...document.querySelectorAll('#road [role=option]')].map(o => o.dataset.n),
-  links: [...say.querySelectorAll('a[target=_blank]')].map(a => a.getAttribute('href')), view: document.body.dataset.view, tab: t(document.querySelector('#scope [aria-pressed=true]')), high: document.querySelector('#top').getBoundingClientRect().height }; }"""
+  links: [...say.querySelectorAll('a[target=_blank]')].map(a => a.getAttribute('href')), here: [...say.querySelectorAll('button.go')].map(a => a.dataset.key).filter(k => k.startsWith('find:')), view: document.body.dataset.view, tab: t(document.querySelector('#scope [aria-pressed=true]')), high: document.querySelector('#top').getBoundingClientRect().height }; }"""
 def main():
     with sync_playwright() as p:
         b = p.chromium.launch(); c = context(b); errs = []; pg = c.new_page(); pg.on('pageerror', lambda e: errs.append(str(e))); pg.goto(f'{BASE}/fresh.html?demo=1&as=KR'); pg.wait_for_function("document.documentElement.dataset.letters === '1'", timeout=40000); learn(pg); links = {}
@@ -102,8 +102,10 @@ def main():
                 pg.fill('#find', ''); pg.fill('#find', q); pg.wait_for_function("q => document.querySelector('#find').value === q && document.body.dataset.view === 'set' && document.querySelector('#answer')", arg=q); x = pg.evaluate(SEEN); got = set(x['bills']); bad = []
                 if bills is not None and got != bills: bad.append(f'lists {len(got)}, true are {len(bills)}; missing {sorted(bills - got)[:6]}, too many {sorted(got - bills)[:6]}')
                 bad += [f'does not say “{w}”' for w in words if w not in x['all']] + [f'says “{w}”' for w in never if w in x['all']]; bad += [] if not x['tab'] else [f'“{x["tab"]}” is underlined']
-                if not bills and bills is not None and not x['links'] and 'looks ahead' not in x['all'] and q not in ('31 february', 'governor', 'crossover'): bad.append('no bill, and no place to look')
+                if not bills and bills is not None and not x['links'] and not x['here'] and 'looks ahead' not in x['all'] and q not in ('31 february', 'governor', 'crossover'): bad.append('no bill, and no place to look')
                 ok(not bad, f'{q}: {x["h"][:110]}', bad); links.update({a: q for a in x['links']})
+            # an answer with no bill may lead to another question instead of the full app: pressed, it has to open as many bills as it says
+            pg.fill('#find', 'kris tobacco'); pg.wait_for_function("() => document.querySelector('#answer')?.innerText.includes('No bill of yours')"); n = re.search(r'\d+', pg.inner_text('#say button.go')); pg.click('#say button.go'); pg.wait_for_function("() => document.querySelector('#answer')?.innerText.startsWith('6 bills')"); got = pg.evaluate(SEEN)['bills']; ok(n and int(n.group()) == len(got) > 0, 'kris tobacco: the button under it opens as many bills as it says', [n and n.group(), got])
         if not ONLY or 'places' in ONLY:
             # every place that stands in an answer, on a bill or in the menu: it opens exactly that, and the numbers said here are the numbers there
             places = pg.evaluate("async () => { const F = await import('/fresh/full.js'), M = await import('/nextup2/m.js'), b = M.bill('HB 1523'); return F.PLACES.flatMap(x => [x[3](b), x[3](null)]).concat(Object.values(F.ON).map(f => f(b)), F.teammate('Kevin'), 'me', 'me/messages', 'me/help', 'picture', 'bills/new', 'bills/testimony', 'legislators', 'next-up', 'week?who=all', 'bills?who=all&stage=stopped', 'bills?who=all&side=monitor', F.words('tobacco'), F.anywhere('fluoride')); }")
