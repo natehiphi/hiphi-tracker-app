@@ -10,6 +10,7 @@ import { KIT as K } from './kit.js';
 import { APP } from './app.js';
 import * as L from './links.js';
 import { LIST } from './list.js';
+import * as W from './whose.js';
 
 const { esc, does, line } = K, nb = s => `<span class="nb">${s}</span>`, me = () => M.me(), split = v => String(v || '').split(',').filter(Boolean), year = () => M.state().year;
 const STATE = { write: 'write', position: 'write', assign: 'write', fix: 'fix', approve: 'approve', second: 'second', file: 'file', late: 'file', check: 'check' };
@@ -66,7 +67,7 @@ const heard = (q, n) => `${n || 'No'} ${n === 1 ? 'hearing' : 'hearings'} on ${q
 const none = q => {
   const team = q.who === 'me' ? LIST.rows('bills/testimony', { ...q, who: 'all' }).length : 0, see = team === 1 ? 'See the one of everyone’s' : `See the ${team} of everyone’s`;
   if (narrowed(q)) return team ? [`No testimony of yours ${q.words ? `has “${q.words}” in it` : 'is like that'}.`, see, ['li-who', 'all']] : [q.words ? `No testimony has “${q.words}” in it.` : 'No testimony is like that.', 'Take the filters off', ['li-clear']];
-  if (team) return ['No testimony waits for you.', see, ['li-who', 'all']];
+  if (team) return W.any() ? ['There is no testimony on your bills yet.', see, ['li-who', 'all']] : W.nothing('testimony');
   return M.bills().some(b => b.past.length) ? [`No testimony has been written in ${year()} yet.`, 'Show earlier sessions', ['to', '#bills/testimony?who=all&also=last']] : ['No testimony has been filed yet.', 'See the bills with a hearing', ['to', '#bills?who=all&hearing=have']];
 };
 const REST = [['missed', n => `Show ${n} ${n === 1 ? 'hearing' : 'hearings'} with none from us`], ['last', n => `Show ${n} of earlier sessions`]];

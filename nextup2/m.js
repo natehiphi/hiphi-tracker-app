@@ -205,9 +205,10 @@ export { stands };
 export const gates = () => S.gates.filter(g => g.last > now()), allGates = () => S.gates, GATES = allGates, gateOf = b => b.gate || { id: '', name: '', t: Infinity }, chamberOf = b => b.chamber;
 const gateNo = b => S.gates.findIndex(g => g.id === (b.stage === 'final' ? 'final_decking' : b.gate?.id));
 export const nextStop = b => stands(b) === 'needs' ? b.at : b.path[0] || null;
-const inScope = scope => S.bills.filter(b => wanted(b) && (scope === 'all' || mineToo(b.number)));
-/** the hearings still to ask for, soonest first. week: it is one of this week's jobs already */
-export const asks = scope => inScope(scope).filter(b => /needs|heard/.test(stands(b)) && b.gate).map(b => { const vote = stands(b) === 'heard', by = b.askT.t ?? b.gate.t; return { bill: b, vote, by, passed: b.askT.passed, week: dayOf(by) < 7, soon: dayOf(by) >= 7, done: b.promised ? 'promised' : b.refused ? 'refused' : b.asked ? 'asked' : '' }; }).sort((x, y) => x.by - y.by);
+const inScope = scope => S.bills.filter(b => wanted(b) && (scope === 'all' || isLead(b)));
+const askedOfMe = n => openJobs().some(j => j.bill === n && asking(j) && has(j));
+/** the hearings still to ask for, soonest first; yours: of the bills you lead, and any that was handed to you. week: it is one of this week's jobs already */
+export const asks = scope => (scope === 'all' ? inScope(scope) : S.bills.filter(b => wanted(b) && (isLead(b) || askedOfMe(b.number)))).filter(b => /needs|heard/.test(stands(b)) && b.gate).map(b => { const vote = stands(b) === 'heard', by = b.askT.t ?? b.gate.t; return { bill: b, vote, by, passed: b.askT.passed, week: dayOf(by) < 7, soon: dayOf(by) >= 7, done: b.promised ? 'promised' : b.refused ? 'refused' : b.asked ? 'asked' : '' }; }).sort((x, y) => x.by - y.by);
 /** an ask that was handed to somebody is theirs, not the lead's: in their count, under their name */
 export const askers = b => { const j = openJobs().find(x => x.b === b && asking(x) && x.ids.length); return j ? j.ids.map(nameOfId) : b.leads; }, askIsMine = b => askers(b).includes(me());
 /** the practice copy, opened as the person who is signed in */
@@ -245,7 +246,7 @@ export const goSay = h => { const w = goers(h); return w.length ? `${list(w)} ${
 
 // ---------- one week, and what comes after it ----------
 export function week(scope, w) {
-  const from = time.monday() + (w || 0) * 7, all = scope === 'all', fol = n => !all && follows(row(n)) && !mineToo(n), ownsIt = n => all ? wanted(row(n)) : mineToo(n) || fol(n), inWeek = t => dayOf(t) >= from && dayOf(t) < from + 5, orWeekend = t => dayOf(t) >= from && dayOf(t) < from + 7, out = [], hearsSoon = n => hearingsOf(n).length;
+  const from = time.monday() + (w || 0) * 7, all = scope === 'all', fol = n => !all && follows(row(n)), ownsIt = n => all ? wanted(row(n)) : isLead(row(n)) && wanted(row(n)) || fol(n), inWeek = t => dayOf(t) >= from && dayOf(t) < from + 5, orWeekend = t => dayOf(t) >= from && dayOf(t) < from + 7, out = [], hearsSoon = n => hearingsOf(n).length;
   S.jobs.filter(j => j.ids.length && (all || has(j) || j.by === me() || isLead(j.b))).forEach(j => {
     if (j.kind === 'check' || j.kind === 'no' || j.old) return; const d = due(j), t = j.done ? j.cap : Math.max(d.t, 0); if (j.done && !/Filed|Asked|Refused|Promised/.test(j.done)) return;
     if (j.done === 'Filed' || !j.done) { if (orWeekend(t)) out.push({ type: 'job', at: t, job: j, bill: j.bill, tone: j.done ? 'done' : toneOf(j), who: who(j) }); }
@@ -257,7 +258,7 @@ export function week(scope, w) {
   S.hearings.filter(h => inWeek(h.at) && mineIn(h).length).forEach(h => out.push({ type: h.cancelled ? 'cancelled' : 'hearing', at: h.at, hearing: h, bills: mineIn(h), follow: h.bills.filter(fol), tone: 'capitol' }));
   // The day a chair named: until the Capitol posts it, this is its only line in the week, with a committee named or not (R-440). After a hearing, what was promised is a vote.
   S.bills.filter(b => b.promised && b.promised !== true && inWeek(time.toT(b.promised)) && ownsIt(b.number) && !hearingsOf(b.number).length).forEach(b => out.push({ type: 'event', kind: 'promised', at: time.toT(b.promised), bill: b.number, head: 'Promised', what: `A ${b.heard ? 'vote' : 'hearing'} was promised for this day. It is not posted yet` }));
-  openJobs().filter(j => asking(j) && fol(j.bill) && inWeek(j.cap)).forEach(j => out.push({ type: 'capitol', at: j.cap, job: j, bill: j.bill, follow: [j.bill], tone: 'capitol', who: who(j) }));
+  openJobs().filter(j => asking(j) && fol(j.bill) && !has(j) && j.by !== me() && inWeek(j.cap)).forEach(j => out.push({ type: 'capitol', at: j.cap, job: j, bill: j.bill, follow: [j.bill], tone: 'capitol', who: who(j) }));
   return out.map(e => Object.assign(e, { day: Math.min(4, dayOf(e.at) - from) })).sort((a, b) => a.at - b.at);
 }
 export const weekDays = w => [0, 1, 2, 3, 4].map(d => { const n = time.monday() + d + 7 * (w || 0), t = time.T(n, 12), x = time.dayMonth(t), g = S.gates.find(y => dayOf(y.t) === n); return { t, name: x.wd, n: x.n, month: x.month, today: n === 0, off: offDay(t), event: g ? g.name : null }; });
@@ -267,7 +268,7 @@ export function coming(scope) {
   l.filter(x => !x.week && late(x.by)).forEach(x => on(x.by).ask.push(x));
   openJobs().filter(j => j.ids.length && !asking(j) && !/^(no|check)$/.test(j.kind) && late(due(j).t) && (scope === 'all' || has(j))).sort(first).forEach(j => on(due(j).t).jobs.push(j));
   hearings().filter(h => late(h.at)).forEach(h => h.bills.filter(n => hasIt.has(n)).forEach(n => on(h.at).hear.push({ h, bill: row(n) })));
-  if (scope !== 'all') S.bills.filter(b => follows(b) && !mineToo(b.number) && alive(b)).forEach(b => { const h = hearingsOf(b.number)[0]; if (h ? late(h.at) : b.needs && late(b.needs) && /needs|heard/.test(stands(b))) on(h ? h.at : b.needs).follow.push({ bill: b, h: h || null, vote: stands(b) === 'heard' }); });
+  if (scope !== 'all') S.bills.filter(b => follows(b) && !askedOfMe(b.number) && alive(b)).forEach(b => { const h = hearingsOf(b.number)[0]; if (h ? late(h.at) : b.needs && late(b.needs) && /needs|heard/.test(stands(b))) on(h ? h.at : b.needs).follow.push({ bill: b, h: h || null, vote: stands(b) === 'heard' }); });
   gates().forEach(g => { if (late(g.t)) Object.assign(on(g.t), { gate: g, need: C.byGate(C.ours(scope === 'all' ? 'all' : 'me')).find(x => x.gate.id === g.id)?.list.length || 0 }); });
   const next = bills.filter(b => b.position != null && nextStop(b) && /needs|heard|set/.test(stands(b))).map(b => { const ask = stands(b) === 'needs', h = hearingsOf(b.number)[0], i = gateNo(b); return { bill: b, to: nextStop(b), gate: S.gates[Math.min(S.gates.length - 1, Math.max(0, i) + (ask ? 0 : 1))] || gateOf(b), after: h ? h.at : null, ask, started: !!b.early }; }).sort((a, b) => a.gate.t - b.gate.t || (a.after || 9e6) - (b.after || 9e6));
   return { days: [...days.values()].sort((a, b) => dayOf(a.t) - dayOf(b.t)), next, week: l.filter(x => x.week), jobs: (scope === 'all' ? openJobs() : nextUp()).filter(j => !j.soon && !asking(j) && j.kind !== 'no' && j.ids.length && !late(due(j).t)).length, bills: bills.length };
@@ -370,8 +371,9 @@ export function raise(id) {
   return { asks: wait, votes, rest: bs.filter(b => !told.has(b.number)).map(b => ({ bill: b, mine: isLead(b) })).sort((a, b) => b.mine - a.mine) };
 }
 export function matters() {
-  const g = new Map(), add = (id, x) => { if (!id) return; if (!g.has(id)) g.set(id, { id, why: [] }); g.get(id).why.push(x); }, mineB = new Set(S.bills.filter(b => isLead(b) && b.stage === 'second' && wanted(b)).map(b => b.number));
-  asks('all').filter(x => !x.done && askIsMine(x.bill)).forEach(x => chairsOf(x.bill).filter(id => !wordOf(x.bill, id)).forEach(id => add(id, { kind: x.vote ? 'vote' : 'ask', bill: x.bill.number, at: x.by, job: job(x.bill.number) })));
+  const g = new Map(), add = (id, x) => { if (!id) return; if (!g.has(id)) g.set(id, { id, why: [] }); g.get(id).why.push(x); }, mineB = new Set(S.bills.filter(b => yoursBill(b) && b.stage === 'second' && wanted(b)).map(b => b.number));
+  // mine: yours to ask. On a bill you follow it is somebody else who asks, by name (askers), or nobody yet
+  asks('all').filter(x => !x.done && (askIsMine(x.bill) || mineB.has(x.bill.number))).forEach(x => chairsOf(x.bill).filter(id => !wordOf(x.bill, id)).forEach(id => add(id, { kind: x.vote ? 'vote' : 'ask', bill: x.bill.number, at: x.by, job: job(x.bill.number), mine: askIsMine(x.bill) })));
   hearings().filter(h => dayOf(h.at) < 5).forEach(h => h.bills.filter(n => mineB.has(n)).forEach(n => h.by.forEach(c => add(cm(c).chairId, { kind: 'hear', bill: n, at: h.at, h }))));
   return [...g.values()].map(p => Object.assign(p, { why: p.why.sort((a, b) => a.at - b.at) })).sort((a, b) => a.why[0].at - b.why[0].at);
 }
@@ -390,10 +392,12 @@ const youOr = id => id === meId() ? 'you' : nameOfId(id), big1 = s => s.charAt(0
 export const talkers = ids => big1(list([...ids].sort((a, b) => (b === meId()) - (a === meId())).map(youOr)));
 
 // ---------- issues ----------
-/** yours: a bill you lead or follow, or one where work is truly yours (approving, a second approval) */
-// Whoever asked a chair waits for the answer: the bill stays theirs until there is one, or "21 of your bills need a hearing" would become 20 by asking.
+/** your bills: the ones you lead or follow, and nothing else (Nate, 1 January 2027). Every page asks here, and Help says the same */
+// A bill on which you only have a job, or whose chair you asked, is not yours by that: the job stands on Next Up, under With you and under Testimony, and what becomes of it is still told to you (touches).
+export const yoursBill = b => isLead(b) || follows(b);
 const waitsFor = b => b.ask?.byId === meId() && b.asked && !hearingsOf(b.number).length && b.stage !== 'stopped' && b.stage !== 'law';
-export const yoursBill = b => isLead(b) || follows(b) || mineToo(b.number) || waitsFor(b);
+/** news about this bill is news for you: it is yours, or you have work on it, or you asked a chair and wait for the answer */
+export const touches = b => yoursBill(b) || mineToo(b.number) || waitsFor(b);
 /** the session of the year on screen has closed; between the new year's switch and its opening day it has not */
 export const ended = () => { if (!seasonOf().over) return false; const c = (db.sessionCal || []).find(x => +x.session_year === +S.year); return !c?.sine_die || time.dayT(c.sine_die) < now(); };
 /** between two sessions: the day the next one opens, when the calendar has it (R-450) */

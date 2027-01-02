@@ -227,7 +227,7 @@ const listOf = r => { const l = leads(r).map(id => id === S.me.id ? 'You' : who(
 const whyCell = i => i.x ? `${DONE[i.x.choice]}, by ${esc(by(i.x))}${esc(whenDone(i.x))}` : soon.get(i.r.id) ? `Hearing <b>${esc(M.date(soon.get(i.r.id)))}</b>` : i.loose ? 'None of our words' : reasons(i.r).length ? `Mentions ${esc(M.list(reasons(i.r)))}` : '';
 const code = r => { const m = /^(\D+)(\d+)/.exec(r.bill_number); return m ? [m[1].trim(), +m[2]] : r.bill_number; }, campsWith = () => (S.campaigns || []).filter(c => matched(c) && !c.archived_at);
 LIST.define(NEW, {
-  noun: ['new bill', 'new bills'], rows: items, key: i => i.key, called: i => `${name(i.r)}, ${keyOf(i.r)}`, whose: { me: i => i.mine }, start: 'me', counts: i => i.fresh, silent: w => w === 'all' && !FETCHED.every, order: 'why',
+  noun: ['new bill', 'new bills'], rows: items, key: i => i.key, called: i => `${name(i.r)}, ${keyOf(i.r)}`, whose: { me: i => i.mine }, counts: i => i.fresh, silent: w => w === 'all' && !FETCHED.every, order: 'why',
   title: q => { const n = LIST.rows(NEW, q).filter(i => i.fresh).length, all = q.who !== 'me'; return unread(q) && !n ? 'The new bills did not load' : unread(q) ? `Your ${n} new ${n === 1 ? 'bill' : 'bills'} to sort. The team’s did not load` : n ? `${all ? 'Everyone’s ' : ''}${n} new ${n === 1 ? 'bill' : 'bills'} to sort` : reading || all && !FETCHED.every && !M.state().over ? 'Looking for new bills' : all ? 'No new bills to sort' : 'No new bills for you to sort'; },
   cols: [
     { key: 'bill', name: 'Bill', phone: 1, cell: i => `<b>${esc(name(i.r))}</b>, <span class="nb">${esc(keyOf(i.r))}</span>`, sort: i => code(i.r) },

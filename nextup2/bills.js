@@ -8,6 +8,7 @@ import { KIT as K } from './kit.js';
 import { APP } from './app.js';
 import * as L from './links.js';
 import { LIST } from './list.js';
+import * as W from './whose.js';
 import { ymd } from './time.js';
 import { finds, split, starts } from './everyday.js';
 
@@ -119,7 +120,8 @@ const none = q => {
   if (team) return [`${q.who === 'me' ? 'No bill of yours' : 'No bill of your coalitions'} ${q.words ? `has “${q.words}” in it` : 'is like that'}.`, team === 1 ? 'See the one of everyone’s' : `See the ${team} of everyone’s`, ['li-who', 'all']];
   if (q.words) return [`No bill of ours has “${q.words}” in it.`, 'Look everywhere for it', ['to', `#find?q=${encodeURIComponent(q.words)}`]];
   if (Object.keys(q).some(k => !/^(who|sort|group|cols|open)$/.test(k))) return ['No bill is like that.', 'Take the filters off', ['li-clear']];
-  if (C.ours().length && everyone) return ['No bill of yours is moving right now.', everyone, ['to', '#bills?who=all']];
+  if (q.who === 'me' && !W.any()) return W.nothing('bills');
+  if (C.ours().length && everyone) return [`No bill of your${q.who === 'me' ? 's' : ' coalitions'} is moving right now.`, everyone, ['li-who', 'all']];
   if (M.ended()) return [`${M.overSays()}. No bill is waiting on anybody.`, 'Show the ones that stopped, or are law', ['to', '#bills?who=all&also=stopped']];
   if (!M.bills().some(b => b.year === year)) return [`No ${year} bill is on our list yet.${APP.toSort ? ` ${APP.toSort} new ${APP.toSort === 1 ? 'one waits' : 'ones wait'} to be sorted.` : ''}`, ...(APP.toSort ? ['Sort the new ones', ['go', 'bills/new']] : ['See our issues', ['go', 'bills/issues']])];
   return ['None of our bills is moving right now.', 'Show the ones that stopped, or are law', ['to', '#bills?who=all&also=stopped']];

@@ -7,16 +7,16 @@ import { KIT as K } from './kit.js';
 import { APP } from './app.js';
 import { LIST } from './list.js';
 import { dueThisWeek } from './week.js';
+import * as W from './whose.js';
 
 const { esc, does, line } = K, FEW = 6, nb = s => `<span class="nb">${esc(s)}</span>`, up = s => s ? s[0].toUpperCase() + s.slice(1) : '', many = (n, one, more) => `${n} ${n === 1 ? one : more}`, uniq = l => [...new Set(l)];
 const FOR = { file: 'to file', late: 'to file', fix: 'to fix', check: 'to say if it was filed', write: 'to finish', approve: 'to approve', second: 'for second approval', position: 'to choose our position', assign: 'to choose who leads it' };
 const whole = s => esc(s).replace(/e-cigarettes?/gi, x => `<span class="nb">${x}</span>`), unled = b => b.leads.length ? 1 : 0, first = (l, of = x => x.bill) => l.slice().sort((a, b) => unled(of(a)) - unled(of(b)));      // a bill with no lead comes first
 const when = t => M.dayOnly(t) ? `end of day ${M.day(t)}` : M.when(t), date = t => isFinite(t) ? M.date(t) : '', leads = b => M.leadSays(b);
-let left = { me: '', who: '' }; const turned = new Set(), rest = new Set();      // which lines were opened or closed, and which show all of their bills
+let seen = ''; const turned = new Set(), rest = new Set();      // which lines were opened or closed, and which show all of their bills
 
 // ---------- whose ----------
-const has = who => { const c = M.coming(who === 'me' ? 'mine' : 'all'); return c.days.some(d => d.ask.length || d.jobs.length || d.hear.length || d.need) || c.week.length || c.jobs || c.next.length; };
-const whoOf = () => { const w = APP.at.v === 'ahead' && APP.at.q.who; if (w) return w === 'me' ? 'me' : 'all'; if (left.me !== M.me()) { left = { me: M.me(), who: has('me') ? 'me' : 'all' }; turned.clear(); rest.clear(); } return left.who; };
+const whoOf = () => { const w = APP.at.v === 'ahead' && APP.at.q.who; if (seen !== M.me()) { seen = M.me(); turned.clear(); rest.clear(); } return (w || W.now('ahead')) === 'me' ? 'me' : 'all'; };
 
 // ---------- a line, and the bills under it ----------
 const names = l => { const n = uniq(l.map(b => b.name)); return n.length > 4 ? `${n.slice(0, 3).join(', ')} and ${n.length - 3} more` : M.list(n); };
@@ -68,8 +68,8 @@ function page() {
   const next = gates.map(g => [g, needOf(g.id)]).find(x => x[1]), total = l => l.reduce((n, x) => n + x.list.length, 0), sum = total(still), empty = !gates.length && !c.days.length && !c.week.length && !c.jobs && !c.next.length;
   const gov = gates.length ? null : afterwards(who), ofGov = gov && ['to', `#bills?who=${who}&stage=governor`];
   if (gov) return `<div class="u-wide ah"><div class="ah-top">${U.tops()}<div class="li-who" role="group" aria-label="Whose">${['me', 'all'].map(v => `<button type="button" ${does('aheadof', v)} aria-pressed="${v === who}">${v === 'me' ? 'Yours' : 'Everyone'}</button>`).join('')}</div></div><h1 class="d">${gov.l.length} of ${whose} bills ${gov.l.length === 1 ? 'waits' : 'wait'} for the Governor</h1><div class="ah-days">${[[gov.list, 'The Governor names the bills that may be vetoed'], [gov.veto, 'Each is signed, vetoed or becomes law without a signature']].filter(([t]) => M.dayOf(t) >= 0).map(([t, say], i) => day(nb(`About ${M.date(t)}`), `in ${M.dayOf(t)} days`, [{ tone: 'cap', say, sub: i ? '' : esc(names(gov.l)), press: ofGov }])).join('')}</div></div>`;
-  const title = next ? `${sum} of ${whose} bills ${sum === 1 ? 'needs' : 'need'} a hearing${sum === next[1] ? '' : `, ${next[1]} of them`} by ${M.date(next[0].t)}` : gates.length ? `None of ${whose} bills has to get a hearing. The next deadline is ${M.date(gates[0].t)}` : season.over ? `${M.overSays()}.`.replace(/\.\.$/, '.') : 'No deadlines are left';
-  const words = gates.length ? '' : `<p class="ah-say">${season.over ? (season.opens ? 'There are no deadlines before then.' : 'There are no deadlines left to meet. Mahalo for the work.') : 'Every deadline on the calendar has passed.'}${season.opens && !season.over ? ` The next session opens ${esc(M.date(season.opens))}.` : ''}</p>`;
+  const bare = !all && !W.any(), title = bare ? 'You lead or follow no bills yet' : next ? `${sum} of ${whose} bills ${sum === 1 ? 'needs' : 'need'} a hearing${sum === next[1] ? '' : `, ${next[1]} of them`} by ${M.date(next[0].t)}` : gates.length ? `None of ${whose} bills has to get a hearing. The next deadline is ${M.date(gates[0].t)}` : season.over ? `${M.overSays()}.`.replace(/\.\.$/, '.') : 'No deadlines are left';
+  const words = bare && gates.length ? U.empty('These are the days of the session.', ...W.nothing('ahead').slice(1)) : gates.length ? '' : `<p class="ah-say">${season.over ? (season.opens ? 'There are no deadlines before then.' : 'There are no deadlines left to meet. Mahalo for the work.') : 'Every deadline on the calendar has passed.'}${season.opens && !season.over ? ` The next session opens ${esc(M.date(season.opens))}.` : ''}</p>`;
   const other = all ? 'me' : 'all', n = total(C.byGate(C.ours(other))), choice = (v, say) => `<button type="button" ${does('aheadof', v)} aria-pressed="${v === who}">${say}${v === who || !gates.length ? '' : ` <em>${n}</em>`}</button>`;
   // The nearest thing to ask for stands open: it is what one comes here to do.
   let opened = false; const askOf = l => { const o = !opened && l.some(x => !x.done); opened ||= o; return asks(l, all, o); };
@@ -77,7 +77,7 @@ function page() {
   return `<div class="u-wide ah"><div class="ah-top">${U.tops()}<div class="li-who" role="group" aria-label="Whose">${choice('me', 'Yours')}${choice('all', 'Everyone')}</div></div><h1 class="d">${esc(title)}</h1>${words}${empty ? '' : `<div class="ah-days">${day(M.dayOf(M.weekDays(0)[0].t) > 0 ? 'The coming week' : 'This week', '', week)}${c.days.map(d => { const k = M.dayOf(d.t); return day(nb(M.date(d.t)), k === 1 ? 'tomorrow' : `in ${k} days`, [...(d.gate ? [gate(d.gate, d.need, all), ...passing(d.gate, who, d.need)] : []), ...askOf(d.ask), ...jobs(d.jobs), ...hears(d.hear), ...follows(d.follow)]); }).join('')}${later(c.next, all)}</div>`}</div>`;
 }
 Object.assign(APP.verbs, {
-  aheadof: v => { left = { me: M.me(), who: v }; APP.set({ q: { who: v } }); },
+  aheadof: v => { W.look('ahead', v); APP.set({ q: { who: v } }); },
   aheadline: k => { turned.has(k) ? turned.delete(k) : turned.add(k); APP.draw(); },
   // The rest of a list is shown where the button stood, and the keyboard goes to the first of what was added.
   aheadall: (k, _, el) => { const at = el.parentElement.querySelectorAll('.ah-row').length, i = [...document.querySelectorAll('#v-ahead .ah-in')].indexOf(el.parentElement); rest.add(k); APP.draw(); document.querySelectorAll('#v-ahead .ah-in')[i]?.querySelectorAll('.ah-row>button:first-child')[at]?.focus({ preventScroll: true }); },

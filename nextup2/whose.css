@@ -1,0 +1,8 @@
+/* Next Up 2: whose (R-451, whose.js): the quiet button beside Yours and Everyone, and the panel My views. */
+.whose-always{min-height:40px;margin-left:auto;padding:0 2px;color:var(--quiet);text-align:right;text-decoration:underline;text-decoration-color:var(--line);text-underline-offset:5px;text-decoration-thickness:2px}
+.whose-always:hover{color:var(--ink);text-decoration-color:currentColor}.whose-always+.li-who{margin-left:0}
+.whose{display:grid;gap:var(--s6)}.whose h2{margin-bottom:var(--s3);font-size:var(--t4)}
+.whose ul{list-style:none;margin:0;padding:0}.whose li{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:0 var(--s4);min-height:56px;border-top:1px solid var(--line)}
+.whose li b{font-weight:650}.whose .li-who{align-self:center}.whose .li-who button{height:44px}
+@media (max-width:999px){.whose-line{margin-top:-6px}.whose-always{min-height:44px;margin-left:0;text-align:left}}
+@media print{.whose-always{display:none}}
