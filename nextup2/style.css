@@ -242,3 +242,5 @@ main{grid-row:3;display:grid;grid-template-rows:minmax(0,1fr);min-height:0;min-w
   /* an open panel is what is being read, so it is what is printed, all of it. The week and My Plan have a sheet of their own */
   body:has(#leaf:not([hidden],.pl-reading)):not(:has(#v-week:not([hidden]),#v-plan:not([hidden]))){#page,#veil{display:none!important}#leaf,#leaf .leaf-head,#leaf .leaf-body{display:block!important;position:static!important;width:auto!important;height:auto!important;max-height:none!important;overflow:visible!important;margin:0!important;box-shadow:none!important;mask-image:none!important}#leaf .leaf-head{padding:0 0 12px!important}#leaf .leaf-body{padding:0!important}#leaf .round{display:none!important}}
 }
+/* On a phone three buttons and a sentence of two lines fit beside each other: "Tell Julie" keeps its words on one line, and the cross stays on the screen */
+@media (max-width:999px){#undo:not(.small){gap:4px}#undo:not(.small) b{margin-left:6px}}

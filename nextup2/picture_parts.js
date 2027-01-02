@@ -35,7 +35,7 @@ function hearings(who) {
 const legs = who => {
   const l = C.ours(who), q = who === 'me' ? { who } : who === 'coalitions' ? { who: 'all', chairs: '1', on: codes(l).join(',') } : { who: 'all', chairs: 'ours', hears: 'week' }, all = who === 'coalitions' && !q.on ? [] : list('legislators', q), first = new Map(M.matters().map((p, i) => [p.id, i]));
   const when = x => who === 'me' ? first.get(x.id) ?? 1e9 : coming(l, h => h.by.some(c => x.chairsAll.includes(c)))[0]?.at ?? 1e9;
-  const talk = x => { const s = cell('legislators', 'talk', x); return s === 'None yet' ? 'No talk yet' : /^(…|Could)/.test(s) ? '' : `Last talk ${s.replace(/^(Today|Yesterday)/, w => w.toLowerCase())}`; };
+  const talk = x => { const s = cell('legislators', 'talk', x); return /No answer yet/.test(cell('legislators', 'now', x)) ? '' : s === 'None yet' ? 'No talk yet' : /^(…|Could)/.test(s) ? '' : `Last talk ${s.replace(/^(Today|Yesterday)/, w => w.toLowerCase())}`; };
   return part('legs', all.map(x => [when(x), x]).sort((a, b) => a[0] - b[0]).map(([, x]) => row(`#legislator/${x.id}`, esc(x.name), [cell('legislators', 'now', x), talk(x)])), all.length, address('legislators', q), 'Legislators', who === 'me' ? 'Nobody has to be asked for your bills right now.' : 'No chair hears these bills within seven days.');
 };
 function coms(who) {

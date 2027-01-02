@@ -15,7 +15,7 @@ header>nav>button svg{align-self:center}header>nav>button:is(:hover,[aria-expand
 @media (max-width:999px){header>nav>button,#mm{display:none}}
 /* on its own page: two beside each other and only their names, so that all of it is seen at once */
 .mm-group ul{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 var(--s4);list-style:none;padding:0;margin:0}
-.fd-page .mm-group li{border:0}.fd-page .mm-group h2{border:0;padding-bottom:var(--s1)}.fd-page .mm-what:not(.mm-why){display:none}.fd-page .mm-why{font-size:var(--t1)}
+.fd-page .mm-group li{border:0}.fd-page .mm-group h2{border:0;padding-bottom:var(--s1)}.fd-page .mm-what:not(.mm-why){display:none}.fd-page .mm-why{font-size:var(--t1);font-weight:400}
 .fd-page .mm-one{width:100%;min-height:48px;padding:6px 0}.fd-page .mm-wide{margin:4px 0}
 .fd-page .mm-large{min-height:72px;padding:12px 20px 12px 14px;background:var(--field);border-radius:0 36px 36px 0}
 /* What moved, one's own: the way to everyone's stands right under whose it is, apart from the search */

@@ -53,7 +53,7 @@ export function facts(n) {
     [sum ? 'In the Capitol’s words' : 'What it does', desc && whatOf(b) !== desc && !same(desc, sum) && !same(desc, r.title) && `${esc(desc)}${sum ? '' : ' <small>(the Capitol’s words)</small>'}`],
     ['Official title', official(b) && !same(official(b), b.name) && esc(official(b))], ['Introduced by', introduced(b)],
     [`The same bill in the ${b.own === 'House' ? 'Senate' : 'House'}`, twins.join('<br>')],
-    ['Moving this year', (!alive(b) || M.stillSays(b) || !/^(needs|set)$/.test(M.stands(b)) || b.twins.some(t => t.bill && M.bill(t.bill) && !alive(M.bill(t.bill)))) && now.map(x => `${link(['page', 'bill', x.number], x.number)}, ${esc(x.name)}. ${esc(M.answer(x.number).where)}`).join('<br>')],
+    ['Moving this year', (!alive(b) || M.stillSays(b) || !/^(needs|set)$/.test(M.stands(b)) || b.twins.some(t => (x => x && (!alive(x) || M.stillSays(x)))(t.bill && M.bill(t.bill)))) && now.map(x => `${link(['page', 'bill', x.number], x.number)}, ${esc(x.name)}. ${esc(M.answer(x.number).where)}`).join('<br>')],
     ['Last action', r.last_action && `${esc(String(r.last_action).replace(/\s*&\s*/g, ' and '))}${r.last_action_date ? ` <small>${nb(esc(M.date(M.toT(`${String(r.last_action_date).slice(0, 10)}T12:00:00-10:00`))))}</small>` : ''}`],
     ['At the Capitol', u && `<a class="billpage-link1" href="${esc(u)}" target="_blank" rel="noopener">Read the bill<span class="sr">, opens in a new tab</span>${K.out(20)}</a>`],
   ].filter(x => x[1]);
