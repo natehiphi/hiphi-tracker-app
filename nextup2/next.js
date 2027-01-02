@@ -86,7 +86,7 @@ const lastHour = j => !j.late && j.h && /^(write|fix|approve|second|file)$/.test
 function times(j) {
   if (j.kind === 'check') return { big: `Its hearing was ${M.when(j.start)}`, note: [why(j)] };
   const d = M.due(j), ask = M.asking(j), late = isLate(j) || j.late, big = ask && j.gone ? 'Ask now' : `${ask ? 'Ask by' : M.isPast(j) ? 'Accepted until' : /position|assign/.test(j.kind) ? 'Choose by' : d.whose === 'team' ? signs(j) ? 'Approve by' : 'Send it by' : 'By'} ${M.when(d.t)}`;
-  const more = [ask && (M.lost(j.bill) ? M.lostSays(j.bill) : j.gone ? 'The time to post a notice has passed. Only the chair can still fit it in' : ''), lastHour(j), j.missedIt != null && M.movedSays(j), M.has(j) && M.lookedAfter(j), j.from != null && M.movedSays(j), M.offSays(d.t), M.has(j) && !(late && phone.matches) && M.oneSays(j)].find(Boolean);      // who looks at it after them says more than the day off: on a Friday both are true
+  const more = [ask && (M.lost(j.bill) ? M.lostSays(j.bill) : j.gone ? 'The time to post a notice has passed. Only the chair can still fit it in' : ''), lastHour(j), j.missedIt != null && M.movedSays(j), M.has(j) && M.lookedAfter(j), j.from != null && M.movedSays(j), !M.closing(j) && M.offSays(d.t), M.has(j) && !(late && phone.matches) && M.oneSays(j)].find(Boolean);      // who looks at it after them says more than the day off: on a Friday both are true. With two hours left the day off says nothing any more
   return { big, note: [why(j), more].filter(Boolean) };
 }
 const face = (j, told) => j.kind !== 'check' && M.isToday(j) ? `<div class="pic">${KIT.clock(M.due(j).t, 0, told)}</div>` : page(j.kind === 'check' ? j.start : M.due(j).t);
