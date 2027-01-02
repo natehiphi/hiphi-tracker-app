@@ -52,7 +52,7 @@ def rpc(t, f): return [x['body'] for x in t.rec.rpc_calls(f)]
 def wrote(t, table, method='PATCH'): return [x['body'] for x in t.rec.writes_to(table, method)]
 def row(t, name): click(t, f'#v-setup .s2-rows button:has(b:text-is("{name}"))')
 def no_save(t, table): t.pg.route(f'**/rest/v1/{table}*', lambda r: r.fulfill(status=500, content_type='application/json', headers={'access-control-allow-origin': '*'}, body='{"message":"no answer"}') if r.request.method == 'PATCH' else r.fallback())
-def trouble(t): t.pg.wait_for_function("() => [...document.querySelectorAll('#undo, #leaf [role=alert], .trouble')].some(e => e.getClientRects().length && /not|Nothing|again/i.test(e.innerText))")
+def trouble(t): t.pg.wait_for_function("() => [...document.querySelectorAll('#undo, #leaf [role=alert], .trouble')].some(e => e.getClientRects().length && /not|Nothing|again|whether it was saved/i.test(e.innerText))")
 WIDER = "() => [...document.querySelectorAll('#v-setup *, #leaf *')].filter(e => { const r = e.getBoundingClientRect(); return r.width && !e.closest('.u-chips, .sr, option') && (r.right > innerWidth + 1 || r.left < -1); }).map(e => e.className || e.tagName).slice(0, 4)"
 SMALL = "m => [...document.querySelectorAll('#v-setup .ln-open :is(button, select, input, summary), #leaf :is(button, select, input, textarea, summary)')].filter(e => e.getClientRects().length && !e.matches('.link')).map(e => [e.innerText.slice(0, 20), Math.round(e.getBoundingClientRect().height)]).filter(x => x[1] < m).slice(0, 4)"
 
