@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<!-- Three versions of the staff app beside each other (R-451), for Nate to compare. Every link opens the practice copy in a tab of its own, with rel="noopener", so that each version starts its own practice
+     day and nothing done in one is seen in another. This page keeps nothing and asks nothing of the tracker. -->
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="only light">
+<meta name="robots" content="noindex">
+<title>Three versions to compare</title>
+<link rel="icon" href="pub/icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Commissioner:wght@400..800&display=swap">
+<style>
+:root{--ink:#2B1321;--quiet:#6E5864;--field:#F6F1F4;--line:#EAE1E6;--now:#EF6735;--leaf:#2C7551}
+*{box-sizing:border-box;margin:0}
+html{scroll-behavior:smooth}
+body{background:#fff;color:var(--ink);font:500 17px/1.45 "Commissioner",system-ui,"Helvetica Neue",sans-serif;-webkit-font-smoothing:antialiased;font-variant-numeric:tabular-nums}
+main{max-width:1344px;margin:0 auto;padding:48px 48px 96px}
+h1{font-size:60px;line-height:1.02;font-weight:800;letter-spacing:-.025em;max-width:18ch}
+h2{font-size:36px;line-height:1.1;font-weight:800;letter-spacing:-.02em;margin:96px 0 8px}
+h3{font-size:26px;line-height:1.15;font-weight:800;letter-spacing:-.015em}
+.lead{font-size:20px;margin-top:16px;max-width:62ch}
+.quiet{color:var(--quiet)}
+.three{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:48px 32px;margin-top:48px;align-items:start}
+.three img{display:block;width:100%;height:auto;border-radius:16px;border:1px solid var(--line);margin-bottom:20px}
+.three p{margin:6px 0 16px;max-width:44ch}
+.as{display:flex;flex-wrap:wrap;gap:8px}
+.as a{display:inline-flex;align-items:center;min-height:44px;padding:0 18px;border-radius:0 22px 22px 0;background:var(--field);color:var(--ink);text-decoration:none;font-weight:700}
+.as a:hover{background:#EFE7EC}
+.three .as a:first-child{background:var(--ink);color:#fff}
+.three .as a:first-child:hover{background:#4A2A3B}
+a{color:inherit}
+a:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
+ol{list-style:none;padding:0;margin-top:24px}
+ol li{display:grid;grid-template-columns:64px minmax(0,1fr) auto;gap:8px 24px;padding:24px 0;border-top:1px solid var(--line);align-items:start}
+ol li>b{font-size:36px;line-height:1;font-weight:800;color:var(--now)}
+ol li p{max-width:60ch;margin-top:4px}
+.wrap{overflow-x:auto;margin-top:24px}
+table{border-collapse:collapse;width:100%;min-width:560px}
+th,td{text-align:right;padding:14px 0 14px 24px;border-top:1px solid var(--line);vertical-align:top}
+th:first-child,td:first-child{text-align:left;padding-left:0}
+thead th{border-top:0;font-weight:700;color:var(--quiet)}
+tbody th{font-weight:700}
+tbody th small{display:block;font-weight:500;font-size:15px;color:var(--quiet)}
+td.best{font-weight:800;color:var(--leaf)}
+.note{margin-top:20px;color:var(--quiet);max-width:70ch}
+@media (max-width:1000px){main{padding:32px 20px 72px}h1{font-size:40px}h2{font-size:28px;margin-top:72px}.three{grid-template-columns:minmax(0,1fr)}ol li{grid-template-columns:40px minmax(0,1fr)}ol li .as{grid-column:2}ol li>b{font-size:26px}}
+@media (max-width:1000px){.three picture img{max-width:560px}}
+@media (max-width:600px){table{min-width:0;font-size:15px}th,td{padding:12px 0 12px 10px}tbody th small{font-size:13px}thead th{font-size:14px}ol li .as{grid-column:1/-1}.as a{padding:0 14px}}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+</style>
+</head>
+<body>
+<main>
+<h1>Three versions to compare</h1>
+<p class="lead">Every link opens the practice copy in a new tab, on the morning of Monday 16 March 2026. Press anything. Nothing reaches the real tracker, and what you do in one version does not show in the others.</p>
+
+<div class="three">
+<section aria-labelledby="c-nextup">
+<picture><source media="(max-width:1000px)" srcset="compare-nextup/nextup-phone.jpg" width="390" height="844"><img src="compare-nextup/nextup.jpg" width="1440" height="900" alt="The first page of Today’s Next Up, as Kris"></picture>
+<h3 id="c-nextup">Today’s Next Up</h3>
+<p>What you know, with the 19 repairs from this week.</p>
+<div class="as"><a href="nextup.html?demo=1&amp;as=KR" target="_blank" rel="noopener">As Kris</a><a href="nextup.html?demo=1&amp;as=KV" target="_blank" rel="noopener">As Kevin</a><a href="nextup.html?demo=1&amp;as=NT" target="_blank" rel="noopener">As Nate</a></div>
+</section>
+<section aria-labelledby="c-nextup2">
+<picture><source media="(max-width:1000px)" srcset="compare-nextup/nextup2-phone.jpg" width="390" height="844"><img src="compare-nextup/nextup2.jpg" width="1440" height="900" alt="The first page of Next Up 2, as Kris"></picture>
+<h3 id="c-nextup2">Next Up 2</h3>
+<p>The improved one, complete: everything v4 and v6 can do has a place in it. It also opens on the real tracker, for your account only.</p>
+<div class="as"><a href="nextup2.html?demo=1&amp;as=KR" target="_blank" rel="noopener">As Kris</a><a href="nextup2.html?demo=1&amp;as=KV" target="_blank" rel="noopener">As Kevin</a><a href="nextup2.html?demo=1&amp;as=NT" target="_blank" rel="noopener">As Nate</a></div>
+</section>
+<section aria-labelledby="c-fresh">
+<picture><source media="(max-width:1000px)" srcset="compare-nextup/fresh-phone.jpg" width="390" height="844"><img src="compare-nextup/fresh.jpg" width="1440" height="900" alt="The first page of The road, as Kris"></picture>
+<h3 id="c-fresh">The road</h3>
+<p>A fresh design, as an experiment. Every line is a bill on its way to the end of session. It does five things and hands over to Next Up 2 for the rest.</p>
+<div class="as"><a href="fresh.html?demo=1&amp;as=KR" target="_blank" rel="noopener">As Kris</a><a href="fresh.html?demo=1&amp;as=KV" target="_blank" rel="noopener">As Kevin</a><a href="fresh.html?demo=1&amp;as=NT" target="_blank" rel="noopener">As Nate</a></div>
+</section>
+</div>
+
+<h2>Six things to try in all three</h2>
+<p class="quiet">Do each one in the three versions, one after the other. The first ones show the difference best.</p>
+<ol>
+<li><b aria-hidden="true">1</b><div><h3>Look at the first page for five seconds</h3><p>As Kris. What is first, and by when? How much of the page did you need for that?</p></div>
+<div class="as"><a href="nextup.html?demo=1&amp;as=KR" target="_blank" rel="noopener">Today’s Next Up</a><a href="nextup2.html?demo=1&amp;as=KR" target="_blank" rel="noopener">Next Up 2</a><a href="fresh.html?demo=1&amp;as=KR" target="_blank" rel="noopener">The road</a></div></li>
+<li><b aria-hidden="true">2</b><div><h3>See where we stand</h3><p>As Nate. Which of our bills could we lose this week, and who has too much to do?</p></div>
+<div class="as"><a href="nextup.html?demo=1&amp;as=NT" target="_blank" rel="noopener">Today’s Next Up</a><a href="nextup2.html?demo=1&amp;as=NT" target="_blank" rel="noopener">Next Up 2</a><a href="fresh.html?demo=1&amp;as=NT" target="_blank" rel="noopener">The road</a></div></li>
+<li><b aria-hidden="true">3</b><div><h3>Find a bill you only half remember</h3><p>As Kris. It lets people cross the street while the countdown runs. Search for “crosswalk” or “countdown”.</p></div>
+<div class="as"><a href="nextup.html?demo=1&amp;as=KR" target="_blank" rel="noopener">Today’s Next Up</a><a href="nextup2.html?demo=1&amp;as=KR" target="_blank" rel="noopener">Next Up 2</a><a href="fresh.html?demo=1&amp;as=KR" target="_blank" rel="noopener">The road</a></div></li>
+<li><b aria-hidden="true">4</b><div><h3>Approve a testimony, then take it back</h3><p>As Kris. Kevin wrote it for HB 1523. Read it, approve it, then press Undo.</p></div>
+<div class="as"><a href="nextup.html?demo=1&amp;as=KR" target="_blank" rel="noopener">Today’s Next Up</a><a href="nextup2.html?demo=1&amp;as=KR" target="_blank" rel="noopener">Next Up 2</a><a href="fresh.html?demo=1&amp;as=KR" target="_blank" rel="noopener">The road</a></div></li>
+<li><b aria-hidden="true">5</b><div><h3>Send again what came back</h3><p>As Kevin. Kris wants one change in the testimony for SB 3076. Find out which one, and send it again.</p></div>
+<div class="as"><a href="nextup.html?demo=1&amp;as=KV" target="_blank" rel="noopener">Today’s Next Up</a><a href="nextup2.html?demo=1&amp;as=KV" target="_blank" rel="noopener">Next Up 2</a><a href="fresh.html?demo=1&amp;as=KV" target="_blank" rel="noopener">The road</a></div></li>
+<li><b aria-hidden="true">6</b><div><h3>Ask for a hearing</h3><p>As Kris. SB 11 stops on Thursday if nobody hears it. Find out whom to call, and say that you asked.</p></div>
+<div class="as"><a href="nextup.html?demo=1&amp;as=KR" target="_blank" rel="noopener">Today’s Next Up</a><a href="nextup2.html?demo=1&amp;as=KR" target="_blank" rel="noopener">Next Up 2</a><a href="fresh.html?demo=1&amp;as=KR" target="_blank" rel="noopener">The road</a></div></li>
+</ol>
+
+<h2>How they measured</h2>
+<p class="quiet">Claude’s agents tried all three on the practice copy; nobody on your team has yet. Five of them gave the scores, two others did the tasks. Real use will show what these numbers are worth.</p>
+<div class="wrap"><table>
+<thead><tr><th scope="col"><span></span></th><th scope="col">Today’s Next Up</th><th scope="col">Next Up 2</th><th scope="col">The road</th></tr></thead>
+<tbody>
+<tr><th scope="row">Chosen without knowing which is which<small>by six judges who used both Next Ups</small></th><td>0 of 6</td><td class=best>6 of 6</td><td><span aria-label="not measured">–</span></td></tr>
+<tr><th scope="row">Everyday tasks done right<small>of 28, by each of two newcomers</small></th><td>26, 27</td><td class=best>28, 28</td><td>15, 15</td></tr>
+<tr><th scope="row">Calm<small>of 5</small></th><td>3.0</td><td class=best>3.9</td><td>3.4</td></tr>
+<tr><th scope="row">Ease<small>of 5: few presses for every job</small></th><td>3.4</td><td class=best>4.0</td><td>3.0</td></tr>
+<tr><th scope="row">Intuitive<small>of 5: no guessing</small></th><td>3.0</td><td class=best>3.5</td><td>2.9</td></tr>
+<tr><th scope="row">Consistent<small>of 5: the same thing always works the same</small></th><td>3.0</td><td>3.5</td><td>3.5</td></tr>
+<tr><th scope="row">Look<small>of 5</small></th><td>4.0</td><td>4.0</td><td>4.0</td></tr>
+<tr><th scope="row">Words on the first page<small>as Kris, on a laptop</small></th><td>283</td><td>150</td><td>172</td></tr>
+<tr><th scope="row">Buttons on the first page<small>as Kris, on a laptop</small></th><td>30</td><td>17</td><td>21</td></tr>
+</tbody>
+</table></div>
+<p class="note">The road does only five things and sends you to Next Up 2 for the rest. That is why its testers finished 15 tasks. Its scores and tasks are from before its repairs. Since then a list names every bill, and its search no longer gives the false answers the testers found. One more tester, before the last of those repairs, gave ease 3.5 and intuitive 3. It was not part of the judges’ comparison.</p>
+<p class="note">On a phone Next Up 2 shows 83 words instead of 101 on the first page, so the difference there is smaller.</p>
+</main>
+</body>
+</html>
