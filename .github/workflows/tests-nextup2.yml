@@ -92,6 +92,9 @@ jobs:
       - name: "Next Up 2: what round 1 of testing found on a bill, issues, hearings, the week, people and Find stays mended (R-451)"
         if: ${{ !cancelled() && matrix.shard == 2 }}
         run: python3 tests/nextup2_r1pages.py http://127.0.0.1:8833
+      - name: "Next Up 2: what round 2 of testing found on a bill, the week, people, Find and under the name stays mended (R-451)"
+        if: ${{ !cancelled() && matrix.shard == 2 }}
+        run: python3 tests/nextup2_r2pages.py http://127.0.0.1:8833
       # machine 3, about 19 minutes
       - name: "Next Up 2: a late second press on the same spot does nothing to another job, and decides nothing"
         if: ${{ !cancelled() && matrix.shard == 3 }}
@@ -111,6 +114,9 @@ jobs:
       - name: "Next Up 2: what round 1 of testing found on the first page, Big Picture and the lists stays mended (R-451)"
         if: ${{ !cancelled() && matrix.shard == 3 }}
         run: python3 tests/nextup2_r1first.py http://127.0.0.1:8833
+      - name: "Next Up 2: what round 2 of testing found on the first page, the lists and lost words stays mended (R-451)"
+        if: ${{ !cancelled() && matrix.shard == 3 }}
+        run: python3 tests/nextup2_r2first.py http://127.0.0.1:8833
       # machine 4, about 17 minutes
       - name: "Next Up 2: a testimony's words, read, remarked on and approved inside the app"
         if: ${{ !cancelled() && matrix.shard == 4 }}
