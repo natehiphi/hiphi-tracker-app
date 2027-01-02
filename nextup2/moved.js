@@ -25,7 +25,7 @@ const exact = w => w.key === 'day' || w.key === 'visit' ? M.when(w.t) : `the sta
 // ---------- what moved ----------
 // Everybody's: our bills and the ones that stopped or became law meanwhile. Yours are always a part of them, so a bill we only monitor is in neither. What concerns only you comes on top, from since.js:
 // another room, testimony somebody else has now.
-const mine = () => C.every(M.state().year, 'me');
+const some = who => who && who !== 'all' ? C.every(M.state().year, who) : undefined;
 const KINDS = [
   ['posted', n => n === 1 ? 'got a hearing' : 'hearings posted', 'Hearings posted'], ['off', n => n === 1 ? 'had its hearing called off' : 'hearings called off', 'Hearings called off'], ['mine', n => n === 1 ? 'has news for you' : 'things that concern you', 'What concerns you'],
   ['through', n => n === 1 ? 'got through its committee' : 'got through a committee', 'Got through a committee'], ['floor', () => 'passed the full House or Senate', 'Passed the full House or Senate'], ['referred', () => 'sent to other committees', 'Sent to other committees'],
@@ -33,7 +33,7 @@ const KINDS = [
 const kindOf = k => /^floor/.test(k) ? 'floor' : k;
 /** all(t, who) -> { groups: [{ key, say(n), title, list: [{ b, at, kind, head, what }] }], list, from, state }: each kind with its bills, a bill once in each kind */
 export function all(t, who) {
-  const l = who === 'me' ? mine() : undefined, m = C.moved(t, l), set = l && l.filter(b => b.stage !== 'stopped' && b.stage !== 'law');
+  const l = some(who), m = C.moved(t, l), set = l && l.filter(b => b.stage !== 'stopped' && b.stage !== 'law');
   const got = C.posted(t, set).map(b => { const h = M.hearingsOf(b.number)[0]; return { b, at: h.at, kind: 'posted', head: h.was ? 'Hearing moved' : 'Hearing posted', what: `${M.when(h.at)}, ${M.roomSay(h)}. ${M.stopName(h.by)}` }; });
   const list = [...got, ...C.calledOff(t, set), ...(who === 'me' ? own() : []), ...m.list.filter(e => !/^(back|asked)$/.test(e.kind))], seen = new Set();
   const groups = KINDS.map(([key, say, title]) => ({ key, say, title, list: list.filter(e => kindOf(e.kind) === key && !seen.has(`${key}|${e.b.number}|${key === 'mine' ? e.head : ''}`) && seen.add(`${key}|${e.b.number}|${key === 'mine' ? e.head : ''}`)) })).filter(g => g.list.length);
@@ -59,7 +59,7 @@ export const rowsOf = l => `<ul class="u-rows moved-list">${l.map(row).join('')}
 const plain = s => M.slug(s || ''), hits = (e, words) => { const t = `-${plain(`${e.b.name} ${e.b.about} ${e.b.number} ${e.b.number.replace(' ', '')} ${e.head} ${e.what} ${e.b.issues.map(i => i.name).join(' ')}`)}`; return words.every(w => t.includes(`-${w}`)); };
 const key = 'moved:words';
 U.panel('moved', arg => {
-  const [k, who = 'all', since = ''] = String(arg || 'all').split('|'), w = when({ since }), x = all(w.t, who), g = x.groups.find(y => y.key === k), sub = `${who === 'me' ? 'Your bills' : 'Everyone’s bills'}, since ${exact(w)}`, fail = x.state === 'fail' ? '<p class="u-note">Some of what the Capitol did could not be read just now.</p>' : x.state === 'wait' ? '<p class="u-note" role="status">Reading what the Capitol did.</p>' : '';
+  const [k, who = 'all', since = ''] = String(arg || 'all').split('|'), w = when({ since }), x = all(w.t, who), g = x.groups.find(y => y.key === k), sub = `${C.whose(who)} bills, since ${exact(w)}`, fail = x.state === 'fail' ? '<p class="u-note">Some of what the Capitol did could not be read just now.</p>' : x.state === 'wait' ? '<p class="u-note" role="status">Reading what the Capitol did.</p>' : '';
   if (k !== 'all') return g ? { title: g.list.length === 1 && g.key !== 'mine' ? `1 bill ${g.say(1)}` : /^\D*(hearings|things)/.test(g.say(2)) ? `${g.list.length} ${g.say(g.list.length)}` : `${g.list.length} bills ${g.say(g.list.length)}`.replace('bills sent', 'bills were sent'), sub, html: fail + rowsOf(g.list) } : { title: 'Nothing here any more', sub, html: fail };
   const typed = K.drafts[key] || '';
   return { title: 'All that moved', sub, html: `${fail}<label class="moved-find"><span class="u-label">Search in it</span><input type="search" autocomplete="off" data-moved value="${esc(typed)}" placeholder="A bill, a subject or a committee"></label><div class="moved-found">${found(x, typed)}</div>` };
@@ -73,10 +73,10 @@ let last = ''; const open = APP.leaf; APP.leaf = (id, arg) => { if (id === 'move
 
 // Any day of the last sixty. A date typed by hand that is out of reach is brought back to the nearest one there is.
 U.panel('moved-day', () => ({ title: 'Since which day?', html: `<form class="u-form" data-movedday><div class="u-field"><label class="u-label" for="moved-date">Day</label><input id="moved-date" type="date" required min="${ymd(-C.FAR * 24)}" max="${ymd(M.now())}" value="${aDay(APP.at.q.since) ? esc(APP.at.q.since) : ymd(C.lastDay())}"><p class="u-note">Up to ${C.FAR} days back.</p></div><button type="submit" class="btn main u-send"><span>Show what moved</span>${line('next', 28)}</button></form>` }));
-document.addEventListener('submit', ev => { if (!ev.target.matches?.('[data-movedday]')) return; ev.preventDefault(); const v = ev.target.querySelector('input').value; if (aDay(v)) APP.to(`#${APP.at.v}?since=${v}`); });
+document.addEventListener('submit', ev => { if (!ev.target.matches?.('[data-movedday]')) return; ev.preventDefault(); const v = ev.target.querySelector('input').value; if (aDay(v)) APP.to(`#${APP.at.v}?${new URLSearchParams({ ...APP.at.q, since: v })}`); });      // whose bills stays as it was
 
 // Which bills got past each deadline that has gone, and which it stopped: what the old page of deadlines showed (R-451).
 U.panel('moved-past', who => {
   const x = C.season(), l = C.past(x.year, who), few = n => `${n} ${n === 1 ? 'bill' : 'bills'}`, bills = (say, m) => m.length ? `<details class="moved-fold"><summary><b>${few(m.length)}</b> ${say}${line('down', 24)}</summary><ul class="u-rows moved-list">${m.map(b => `<li data-n="${esc(b.number)}"><button type="button" ${does('page', 'bill', b.number)}><b>${esc(b.name)}, <span class="nb">${esc(b.number)}</span></b><span>${esc(up(M.place(b)))}</span>${line('next', 24)}</button></li>`).join('')}</ul></details>` : '';
-  return { title: 'What made it past each deadline', sub: who === 'me' ? 'Your bills' : 'Everyone’s bills', html: l.length ? l.map(p => `<section class="moved-gate" data-gate="${esc(p.gate.id)}"><h2>${esc(M.date(p.t))} <em>${esc(p.gate.name)}</em></h2><p class="u-note">By then ${esc(p.gate.rule)}.</p>${bills('made it', p.made)}${bills('stopped there', p.fell)}</section>`).join('') : '<p>No deadline of this session has gone yet.</p>' };
+  return { title: 'What made it past each deadline', sub: `${C.whose(who)} bills`, html: l.length ? l.map(p => `<section class="moved-gate" data-gate="${esc(p.gate.id)}"><h2>${esc(M.date(p.t))} <em>${esc(p.gate.name)}</em></h2><p class="u-note">By then ${esc(p.gate.rule)}.</p>${bills('made it', p.made)}${bills('stopped there', p.fell)}</section>`).join('') : '<p>No deadline of this session has gone yet.</p>' };
 });

@@ -1,4 +1,5 @@
-// Next Up 2: Big Picture (R-451, SHAPE.md), for everyone or for your bills: how many are at risk, the picture of all of them, what is at risk with one press for each, who has what, and what moved.
+// Next Up 2: Big Picture (R-451, SHAPE.md, PERSONAL.md), for everyone, your coalitions or your bills: how many are at risk, the picture of all of them, what is at risk with one press for each, and the parts
+// that fit whoever looks. Whose page it opens with, and which parts are on it, is picture_own.js's; the parts one can put on it are picture_parts.js's.
 // Every number opens exactly the bills it counts. Between hearings and the next session it says what matters then: final talks, the Governor, how the session ended and what is to be got ready.
 // The counting is count.js's, what moved is moved.js's, the reminder nudge.js's, the team's day team.js's, getting ready prep.js's.
 import * as M from './m.js';
@@ -13,16 +14,20 @@ import { LIST } from './list.js';
 import { button as nudge, reachable } from './nudge.js';
 import { section as moved } from './moved.js';
 import { ready } from './prep.js';
-const { esc, does, line } = K, ROWS = 8, STRIP = 100, few = (n, w = 'bill') => `${n} ${w}${n === 1 ? '' : 's'}`, up = s => s[0].toUpperCase() + s.slice(1);
+import * as OWN from './picture_own.js';
+import { DRAW as PARTS } from './picture_parts.js';
+const { esc, does, line } = K, ROWS = 5, STRIP = 100, few = (n, w = 'bill') => `${n} ${w}${n === 1 ? '' : 's'}`, up = s => s[0].toUpperCase() + s.slice(1);
 
 // ---------- a number and the list behind it ----------
 // The list is a page of Bills wherever that page can show exactly these bills. Where it has no such filter, or would show others, they stand in a panel.
-const lists = { noask: ['Need a hearing, not asked for yet', who => C.noAsk(C.ours(who))], talks: ['In conference', who => C.talks(C.every(C.season().year, who))], governor: ['With the Governor', who => C.governor(C.every(C.season().year, who))], law: ['Became law', who => C.law(C.every(C.season().year, who))], stopped: ['Stopped', who => C.stopped(C.every(C.season().year, who))], rest: ['Need no hearing now', who => C.rest(C.ours(who))], risk: ['At risk', who => C.atRisk(C.ours(who)).map(x => x.b)] };
+const lists = { noask: ['Need a hearing, not asked for yet', who => C.noAsk(C.ours(who))], talks: ['In conference', who => C.talks(C.every(C.season().year, who))], governor: ['With the Governor', who => C.governor(C.every(C.season().year, who))], law: ['Became law', who => C.law(C.every(C.season().year, who))], stopped: ['Stopped', who => C.stopped(C.every(C.season().year, who))], rest: ['Need no hearing now', who => C.rest(C.ours(who))], risk: ['At risk', who => C.atRisk(C.ours(who)).map(x => x.b)], others: ['At risk, and not among these', who => others(who).map(x => x.b)] };
+/** what is at risk for the team and is not on this page, because the page is one person's. It is always said */
+const others = who => { const on = new Set(C.ours(who)); return who === 'all' ? [] : C.atRisk(C.ours()).filter(x => !on.has(x.b)); };
 const same = (q, l) => { try { const r = LIST.rows('bills', q); if (r.length !== l.length) return false; const on = new Set(l.map(b => b.number)); return r.every(b => on.has(b.number)); } catch { return false; } };
 const press = (key, who, q, l) => q && same({ who, ...q }, l) ? `href="#bills?${esc(new URLSearchParams({ who, ...q }))}"` : null;
 /** door(html, key, who, q, l): the number with its words, as a link to its list. ear: what it is called where a bare number says nothing, in a list of links read out */
 const door = (html, key, who, q, l, cls = 'picture-door', ear = '') => { const h = press(key, who, q, l), a = ear ? ` aria-label="${esc(ear)}"` : ''; return h ? `<a class="${cls}"${a} ${h}>${html}</a>` : `<button type="button" class="${cls}"${a} ${does('leaf', 'picture-list', `${key}|${who}`)}>${html}</button>`; };
-const place = b => up(M.place(b)), askRow = b => { const t = M.askDay(b.number), w = M.askers(b); return `${w.length ? w.map(p => p === M.me() ? 'You' : p).join(', ') : 'No lead'}${t == null ? '' : M.dayOf(t) < 0 ? `. The day to ask was ${M.date(t)}` : `. Ask by ${M.dayOf(t) < 2 ? lastDay(t) : M.date(t)}`}`; }, billRow = (b, i, l, ask) => `<li data-n="${esc(b.number)}"><button type="button" ${does('page', 'bill', b.number)}><b>${esc(b.name)}, <span class="nb">${esc(b.number)}</span></b><span>${esc(ask ? askRow(b) : [place(b), b.stage === 'law' && C.act(b) ? `Act ${C.act(b)}` : ''].filter(Boolean).join('. '))}</span>${line('next', 24)}</button></li>`;
+const place = b => up(M.place(b)), askRow = b => { const t = M.askDay(b.number), w = M.askers(b); return `${w.length ? w.map(p => p === M.me() ? 'You' : p).join(', ') : 'No lead'}${t == null ? '' : M.dayOf(t) < 0 ? `. The day to ask was ${M.date(t)}` : `. Ask by ${M.dayOf(t) < 2 ? lastDay(t) : M.date(t)}`}`; }, billRow = (b, i, l, ask, say) => `<li data-n="${esc(b.number)}"><button type="button" ${does('page', 'bill', b.number)}><b>${esc(b.name)}, <span class="nb">${esc(b.number)}</span></b><span>${esc(say ? say(b) : ask ? askRow(b) : [place(b), b.stage === 'law' && C.act(b) ? `Act ${C.act(b)}` : ''].filter(Boolean).join('. '))}</span>${line('next', 24)}</button></li>`;
 
 // ---------- the three groups, as a picture ----------
 // In the first days of a session the bills are not with a committee yet: then they do not "need none", they have not got that far (round 1).
@@ -46,10 +51,11 @@ function riskButton(x) {
   return nudge(j) || (reachable(j).length ? '' : plain('Take it over', 'leaf', 'nudge', `${j.id}|${x.who[0]}`));
 }
 const names = x => !x.who.length ? 'No lead' : x.who.length === 1 && x.who[0] === M.me() ? 'You' : `${M.list(x.who.map(p => p === M.me() ? 'You' : p))} ${x.who.length > 1 ? 'have' : 'has'} it`.replace(/ /g, x.who.length > 1 ? ' ' : '\u00a0');
-const riskRow = (x, i) => { const gone = x.who.length === 1 && x.who[0] !== M.me() && M.isAway(M.idOf(x.who[0])); return `<li data-n="${esc(x.b.number)}" data-why="${x.why}"><span class="picture-no" aria-hidden="true">${i + 1}</span><span class="picture-what"><a class="picture-name" href="#bill/${esc(M.slug(x.b.number))}"><b>${esc(x.b.name)}</b>, <span class="nb">${esc(x.b.number)}</span></a><span class="picture-why">${esc(reason(x))} <b>${esc(names(x))}</b>${gone ? ', away' : ''}</span></span><span class="picture-do">${riskButton(x)}</span></li>`; };
+const riskRow = (x, i) => { const gone = x.who.length === 1 && x.who[0] !== M.me() && M.isAway(M.idOf(x.who[0])); return `<li data-n="${esc(x.b.number)}" data-why="${x.why}"><span class="picture-no" aria-hidden="true">${i + 1}</span><span class="picture-what"><a class="picture-name" href="#bill/${esc(M.slug(x.b.number))}"><b>${esc(x.b.name)}</b>, <span class="nb">${esc(x.b.number)}</span></a><span class="picture-why">${esc(reason(x))} <b${x.who.length === 1 ? ' class="picture-one"' : ''}>${esc(names(x))}</b>${gone ? ', away' : ''}</span></span><span class="picture-do">${riskButton(x)}</span></li>`; };
 // None of one's own: the title says so already. A heading over nothing would be a hole, so there is the way to the team's instead.
-const othersRisk = who => { const k = who === 'me' ? C.atRisk(C.ours()).length : 0; return k ? U.empty(`${k} of the team’s other bills ${k === 1 ? 'is' : 'are'} at risk.`, 'See them', ['to', '#picture']) : ''; };
-const riskPart = (l, risk, who, words) => !risk.length && !words ? othersRisk(who) : `<section class="picture-risk"><h2>${words || 'At risk'}</h2>${risk.length ? `<ol class="picture-rows">${risk.slice(0, ROWS).map(riskRow).join('')}</ol>${risk.length > ROWS ? door(`See all ${risk.length}`, 'risk', who, { risk: '1' }, risk.map(x => x.b), 'picture-go picture-more') : ''}` : ''}</section>`;
+const othersRisk = who => { const k = others(who).length; return k ? U.empty(`${k} of the team’s other bills ${k === 1 ? 'is' : 'are'} at risk.`, 'See them', ['leaf', 'picture-list', `others|${who}`]) : ''; };
+const othersLine = who => { const k = others(who).length; return k ? `<button type="button" class="picture-go picture-others" ${does('leaf', 'picture-list', `others|${who}`)}>${k} more of the team’s${line('next', 24)}</button>` : ''; };
+const riskPart = (l, risk, who, words) => !risk.length && !words ? othersRisk(who) : `<section class="picture-risk"><h2>${words || 'At risk'}</h2>${risk.length ? `<ol class="picture-rows">${risk.slice(0, ROWS).map(riskRow).join('')}</ol>${risk.length > ROWS ? door(`See all ${risk.length}`, 'risk', who, { risk: '1' }, risk.map(x => x.b), 'picture-go picture-more') : ''}${othersLine(who)}` : ''}</section>`;
 
 // ---------- who has what ----------
 const MARKS = 12;
@@ -73,16 +79,27 @@ APP.extra.push(() => { const h = dataHours(); return M.admin() && !DEMO && C.sea
 /** the line under the sentence: until when the bills need their hearing, and for how many nobody has asked or said they will. Each number opens its bills */
 function deadlines(l, who) {
   const g = C.byGate(l).filter(x => x.t < Infinity), no = C.noAsk(l), b = (x, w) => door(w, `gate:${x.gate.id}`, who, { by: x.gate.id }, x.list, 'picture-door', `${few(x.list.length)} that must have a hearing by ${M.date(x.t)}`), day = t => esc(M.date(t));
-  const first = g[0], next = g[1], say = !first ? (C.need(l).length ? '' : l.length && !l.every(fresh) ? 'None of them needs a hearing now.' : '') : `${b(first, first.list.length)} must have a hearing by ${day(first.t)} or ${first.list.length === 1 ? 'it stops' : 'they stop'}${next ? `, ${b(next, next.list.length)} more by ${day(next.t)}` : ''}${g[2] ? `, ${b(g[2], g[2].list.length)} by ${day(g[2].t)}` : ''}${g[3] ? ` and ${g.slice(3).reduce((s, x) => s + x.list.length, 0)} later` : ''}.`;
-  return `${say}${no.length ? ` ${door(no.length, 'noask', who, { hearing: 'noask' }, no, 'picture-door', `${few(no.length)} nobody has asked a hearing for yet`)} not asked for yet.` : ''}`;
+  const first = g[0], next = g[1], say = !first ? (C.need(l).length ? '' : l.length && !l.every(fresh) ? (l.length === 1 ? 'It needs no hearing now.' : 'None of them needs a hearing now.') : '') : `${b(first, first.list.length)} must have a hearing by ${day(first.t)} or ${first.list.length === 1 ? 'it stops' : 'they stop'}${next ? `, ${b(next, next.list.length)} more by ${day(next.t)}` : ''}${g[2] ? `, ${g.slice(2).reduce((s, x) => s + x.list.length, 0)} later` : ''}.`;
+  return `${say}${no.length && !OWN.shown(who).includes('asks') ? ` ${door(no.length, 'noask', who, { hearing: 'noask' }, no, 'picture-door', `${few(no.length)} nobody has asked a hearing for yet`)} not asked for yet.` : ''}`;
 }
 const gateOf = key => key.startsWith('gate:') ? ['Need a hearing by the same day', who => (C.byGate(C.ours(who)).find(x => `gate:${x.gate.id}` === key) || { list: [] }).list] : null;
 const listOf = key => gateOf(key) || lists[key];
+// The same bills are not named twice: what stands under At risk already is left out here, unless there is nothing else.
+function askPart(who, risk) {
+  const l = C.noAsk(C.ours(who)).sort((a, b) => (M.askDay(a.number) ?? 9e6) - (M.askDay(b.number) ?? 9e6)), on = new Set(risk.slice(0, ROWS).map(x => x.b)), rest = l.filter(b => !on.has(b)), show = (rest.length ? rest : l).slice(0, ROWS);
+  return `<section class="picture-part" data-part="asks"><h2>${l.length ? `${l.length} ${l.length === 1 ? 'hearing' : 'hearings'} to ask for` : OWN.nameOf('asks')}</h2>${show.length ? `<ul class="picture-li">${show.map(b => `<li data-n="${esc(b.number)}"><a href="#bill/${esc(M.slug(b.number))}"><b>${esc(b.name)}, <span class="nb">${esc(b.number)}</span></b><span>${esc(askRow(b).replace('. Ask by', ', by'))}</span></a></li>`).join('')}</ul>${door(l.length > show.length ? `See all ${l.length}` : 'Open the list', 'noask', who, { hearing: 'noask' }, l, 'picture-go picture-more')}` : '<p class="moved-none">Every bill that needs a hearing has been asked for.</p>'}</section>`;
+}
+/** The parts of this person's page in their order. On a laptop they go right, left, right beside what the page opens with, so each step up or down in "Change this page" is seen. What waits for an approval
+ *  comes and goes, so it stays with the part before it and the others keep their side. On a phone they stand one under another */
+function lay(who, main, risk) {
+  const draw = { with: minePart, who: whoPart, asks: () => askPart(who, risk), moved: () => moved(APP.at.q, who), ...PARTS }, l = OWN.shown(who).filter(k => k !== 'risk').map(k => [k, draw[k](who)]);
+  if (APP.phone.matches) return main + l.map(x => x[1]).join(''); let side = 0; const two = [main, '']; l.forEach(([k, html]) => { if (k !== 'approve') side = 1 - side; two[side] += html; }); return `<div class="picture-two"><div>${two[0]}</div><div>${two[1]}</div></div>`;
+}
 /** { head, sub, body }: the page's own words for this part of the year */
 function words(who) {
-  const x = C.season(), our = who === 'me' ? 'your' : 'our', l = C.ours(who), risk = C.atRisk(l), n = l.length, all = C.every(x.year, who), end = (key, q, list) => door(list.length, key, who, q, list, 'picture-door', `${few(list.length)}: ${key === 'law' ? 'became law' : key === 'stopped' ? 'stopped' : 'with the Governor'}`);
-  const two = main => `<div class="picture-two"><div>${main}</div><div>${who === 'me' ? minePart() : whoPart()}${moved(APP.at.q, who)}</div></div>`;
-  if (x.key === 'session' || risk.length) return { head: risk.length ? `${risk.length} of ${our} ${n} ${risk.length === 1 ? 'bill is' : 'bills are'} at risk`.replace(/ of (our|your) (\d+) bill is/, ' of $1 $2 bills is') : n ? `None of ${our} ${n} bills is at risk` : who === 'me' ? 'You have no bills yet' : 'There are no bills yet', sub: n ? deadlines(l, who) : '', body: n ? `${pictureOf(l, who, risk)}${two(riskPart(l, risk, who))}` : `${U.empty(who === 'me' ? 'A bill is yours when you lead it, follow it, or have work on it.' : 'Bills come here from the Capitol once the session has started.', 'See the bills', ['page', 'bills'])}${two('')}` };
+  const x = C.season(), our = who === 'all' ? 'our' : C.whose(who).toLowerCase(), l = C.ours(who), risk = C.atRisk(l), n = l.length, all = C.every(x.year, who), end = (key, q, list) => door(list.length, key, who, q, list, 'picture-door', `${few(list.length)}: ${key === 'law' ? 'became law' : key === 'stopped' ? 'stopped' : 'with the Governor'}`);
+  const two = main => lay(who, main, risk);
+  if (x.key === 'session' || risk.length) return { head: n === 1 ? `${up(our)} one bill is ${risk.length ? '' : 'not '}at risk` : risk.length ? `${risk.length} of ${our} ${n} bills ${risk.length === 1 ? 'is' : 'are'} at risk` : n ? `None of ${our} ${n} bills is at risk` : who === 'me' ? 'You have no bills yet' : 'There are no bills yet', sub: n ? deadlines(l, who) : '', body: n ? `${pictureOf(l, who, risk)}${two(riskPart(l, risk, who))}` : `${U.empty(who === 'me' ? 'A bill is yours when you lead it, follow it, or have work on it.' : 'Bills come here from the Capitol once the session has started.', 'See the bills', ['page', 'bills'])}${two('')}` };
   const law = C.law(all), gone = C.stopped(all), gov = C.governor(all), talk = C.talks(all), ended = `${end('law', { stage: 'law' }, law)} became law and ${end('stopped', { stage: 'stopped' }, gone)} stopped`;
   const list = (h, bills, say) => bills.length ? `<section class="picture-risk"><h2>${h}</h2><ul class="u-rows picture-bills">${bills.slice(0, ROWS).map(b => `<li data-n="${esc(b.number)}"><button type="button" ${does('page', 'bill', b.number)}><b>${esc(b.name)}, <span class="nb">${esc(b.number)}</span></b><span>${esc(say(b))}</span>${line('next', 24)}</button></li>`).join('')}</ul>${bills.length > ROWS ? door(`See all ${bills.length}`, h === 'In conference' ? 'talks' : 'governor', who, { stage: h === 'In conference' ? 'final' : 'governor' }, bills, 'picture-go picture-more') : ''}</section>` : '';
   if (x.key === 'talks') return { head: talk.length ? `${talk.length} of ${our} bills ${talk.length === 1 ? 'is' : 'are'} in conference` : `None of ${our} bills is in conference`, sub: `${x.by ? `House and Senate must agree on one version of each by ${esc(M.date(x.by))}. ` : ''}${gov.length ? `${end('governor', { stage: 'governor' }, gov)} went to the Governor, ` : ''}${ended}.`, body: two(list('In conference', talk, b => b.leads.length ? `Led by ${together(b.leads)}` : 'No lead')) };
@@ -91,12 +108,15 @@ function words(who) {
 }
 
 // ---------- the page ----------
-const whose = who => `<div class="li-who picture-whose" role="group" aria-label="Whose bills">${[['me', 'Yours'], ['all', 'Everyone']].map(([k, w]) => `<button type="button" ${does('picture-who', k)} aria-pressed="${k === who}">${w}</button>`).join('')}</div>`;
-APP.verbs['picture-who'] = k => { const s = APP.at.q.since; APP.to(`#picture${k === 'me' ? '/yours' : ''}${s ? `?since=${encodeURIComponent(s)}` : ''}`); APP.say($h()); };
-const $h = () => document.querySelector('main>.view:not([hidden]) h1')?.textContent || '';      // the numbers have changed with the choice: said once, for whoever does not see it
-const draw = who => () => { const w = words(who), old = stale(); return `<div class="picture u-wide">${old ? `<p class="picture-old" role="status">${esc(old)}</p>` : ''}<div class="picture-top"><h1 class="d">${esc(w.head)}</h1>${whose(who)}</div>${w.sub ? `<p class="picture-sub">${w.sub}</p>` : ''}${w.body}</div>`; };
-APP.page('picture', { of: 'picture', name: () => 'Big Picture', draw: draw('all') });
-APP.page('picture/yours', { of: 'picture', name: () => 'Your bills', draw: draw('me') });
-// The width of the window decides between marks and blocks.
-APP.phone.addEventListener('change', () => { if (APP.at.v === 'picture') APP.redraw(); });
-U.panel('picture-list', a => { const arg = String(a || ''), i = arg.lastIndexOf('|'), key = arg.slice(0, i), who = arg.slice(i + 1), x = listOf(key); if (!x) return { title: 'This list is not here', html: '' }; const ask = key === 'noask', l = x[1](who), by = b => M.askDay(b.number) ?? 9e6; if (ask) l.sort((a, b) => by(a) - by(b)); return { title: x[0], sub: `${few(l.length)}, ${who === 'me' ? 'yours' : 'everyone’s'}`, html: l.length ? `<ul class="u-rows moved-list">${l.map((b, k) => billRow(b, k, l, ask)).join('')}</ul>` : '<p>None now.</p>' }; });
+// #picture is the page as this person has it; #picture?who=all says whose, for a link; #picture/yours is always your own.
+const whose = who => { const l = OWN.offers(), all = l.includes(who) ? l : [who, ...l]; return `<div class="li-who picture-whose" role="group" aria-label="Whose bills">${all.map(k => `<button type="button" ${does('picture-who', k)} aria-pressed="${k === who}">${OWN.WHOSE[k]}</button>`).join('')}</div>`; };
+const NOTHING = 'You have no bills yet, so this is the whole team’s.';
+const draw = () => {
+  const who = OWN.view(), w = words(who), old = stale(), small = APP.phone.matches, sub = [who === 'all' && OWN.start().why === 'nothing' ? NOTHING : '', w.sub].filter(Boolean).join(' ');
+  return `<div class="picture u-wide">${old ? `<p class="picture-old" role="status">${esc(old)}</p>` : ''}<div class="picture-top"><h1 class="d">${esc(w.head)}</h1>${whose(who)}</div><div class="picture-line">${sub ? `<p class="picture-sub">${sub}</p>` : ''}${small ? '' : OWN.change()}</div>${w.body}${small ? `<div class="picture-end">${OWN.change()}</div>` : ''}</div>`;
+};
+APP.page('picture', { of: 'picture', name: () => 'Big Picture', draw });
+APP.page('picture/yours', { of: 'picture', name: () => 'Your bills', draw });
+// The width of the window decides between marks and blocks, and between two columns and one.
+APP.phone.addEventListener('change', () => { if (/^picture(\/yours)?$/.test(APP.at.v)) APP.redraw(); });
+U.panel('picture-list', a => { const arg = String(a || ''), i = arg.lastIndexOf('|'), key = arg.slice(0, i), who = arg.slice(i + 1), x = listOf(key); if (!x) return { title: 'This list is not here', html: '' }; const ask = key === 'noask', l = x[1](who), why = new Map(key === 'others' ? others(who).map(y => [y.b, `${reason(y)} ${names(y)}`]) : []), tell = why.size ? b => why.get(b) : null, by = b => M.askDay(b.number) ?? 9e6; if (ask) l.sort((a, b) => by(a) - by(b)); return { title: x[0], sub: key === 'others' ? `${few(l.length)} of the team’s` : `${few(l.length)}, ${who === 'me' ? 'yours' : who === 'coalitions' ? C.whose(who).toLowerCase() : 'everyone’s'}`, html: l.length ? `<ul class="u-rows moved-list">${l.map((b, k) => billRow(b, k, l, ask, tell)).join('')}</ul>` : '<p>None now.</p>' }; });

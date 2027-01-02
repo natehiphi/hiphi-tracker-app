@@ -28,6 +28,8 @@ import './filing.js';
 import './asks.js';
 import './since.js';
 import './happened.js';
+import './picture_own.js';
+import './picture_parts.js';
 import './picture.js';
 import './moved.js';
 import './team.js';
