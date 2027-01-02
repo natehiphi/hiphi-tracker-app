@@ -1,7 +1,7 @@
 # Next Up 2, Big Picture (R-451, SHAPE.md): every number opens exactly the bills it counts; At risk has one press in each row; the team's day; what moved since a day, with a search; Write an update;
 # and the words of each part of the year. On the practice copy, and on the live code path against tests/fake_supa.py, where what is saved is held against what Staff v6 sends.
 #   python3 tests/nextup2_picture.py [base] [--only=name] [--shots=folder]      base defaults to http://127.0.0.1:8833
-import sys, json, pathlib, datetime
+import sys, json, pathlib, datetime, re
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 from playwright.sync_api import sync_playwright
 import nextup2_live as L
@@ -9,9 +9,11 @@ from nextup2_live import Page, ok, by, lead, BASE, SHOTS
 ROOT = pathlib.Path(__file__).resolve().parent.parent; T = {}
 def test(f): T[f.__name__] = f; return f
 V = 'main>.view:not([hidden])'
+HERE = ('127.0.0.1', 'localhost', 'cdn.jsdelivr.net', 'fonts.googleapis.com', 'fonts.gstatic.com')
+def fence(c): c.route(lambda u: u.startswith('http') and u.split('/')[2].split(':')[0] not in HERE, lambda r: r.abort())      # the practice copy asks nobody else for anything
 def start(p, day):
     """one of four days of the practice data, as in nextup2_count.py"""
-    b = p.chromium.launch(); c = b.new_context(viewport={'width': 1440, 'height': 900}); pg = c.new_page(); errs = []; pg.on('pageerror', lambda e: errs.append(str(e)))
+    b = p.chromium.launch(); c = b.new_context(viewport={'width': 1440, 'height': 900}); fence(c); pg = c.new_page(); errs = []; pg.on('pageerror', lambda e: errs.append(str(e)))
     if day == '2026-03-16': url = f'{BASE}/nextup2.html?demo=1&as=KR'
     else: h = (ROOT / 'nextup-weeks.html').read_text(); c.route('**/nextup-weeks.html*', lambda r: r.fulfill(status=200, content_type='text/html', body=h.replace('nextup/weeks', 'nextup2/weeks'))); url = f'{BASE}/nextup-weeks.html?demo=1&week={day}&as=KR'
     pg.goto(url); pg.wait_for_function(READY, timeout=40000); return b, pg, errs
@@ -28,12 +30,12 @@ said = lambda pg: ' '.join(pg.inner_text(V).split())
 num = lambda s: int(''.join(ch if ch.isdigit() else ' ' for ch in s).split()[0])
 
 # a number says which bills it means; a link of Bills is asked for its rows, a panel is opened and its rows are counted
-DOORS = "() => [...document.querySelectorAll('main>.view:not([hidden]) :is(.picture-door, .picture-g, .picture-more, .moved-row)')].map(e => ({ t: (e.querySelector('.picture-n') || e).innerText.replace(/\\s+/g, ' ').trim(), h: e.getAttribute('href') }))"
+DOORS = "() => [...document.querySelectorAll('main>.view:not([hidden]) :is(.picture-door, .picture-g, .picture-more, .moved-row)')].map(e => ({ t: (e.querySelector('.picture-n') || e).innerText.replace(/\\s+/g, ' ').trim(), h: e.getAttribute('href') })).filter(d => /\\d/.test(d.t))"
 def doors(pg, tag):
     l = pg.evaluate(DOORS); ok(len(l) > 3, f'{tag}: there are numbers to press', l); bad = []
     for i, d in enumerate(l):
-        e = pg.locator(f'{V} :is(.picture-door, .picture-g, .picture-more, .moved-row)').nth(i)
-        if d['h']: n = pg.evaluate("async h => (await import('/nextup2/list.js')).LIST.rows('bills', Object.fromEntries(new URLSearchParams(h.split('?')[1]))).length", d['h'])
+        e = pg.locator(f'{V} :is(.picture-door, .picture-g, .picture-more, .moved-row)', has_text=re.compile(r'\d')).nth(i)
+        if d['h']: n = pg.evaluate("async h => (await import('/nextup2/list.js')).LIST.rows(h.slice(1).split('?')[0], Object.fromEntries(new URLSearchParams(h.split('?')[1]))).length", d['h'])
         elif e.get_attribute('data-do') == 'page': continue      # one bill, named: it opens its page
         else: e.click(); leaf(pg); n = pg.locator('#leaf .leaf-body li[data-n]').count(); shut(pg)
         if n != num(d['t']): bad.append([d, n])
@@ -46,13 +48,13 @@ def numbers(p):
         for who in ('#picture', '#picture/yours'):
             go(pg, who); doors(pg, f'{day} {who}'); s = said(pg); ok('undefined' not in s and 'NaN' not in s, f'{day} {who}: its words are whole', s[:300])
             x = pg.evaluate("async me => { const C = await import('/nextup2/count.js'), r = C.atRisk(C.ours(me)); return { n: r.length, shown: document.querySelectorAll('main>.view:not([hidden]) .picture-risk li').length, press: [...document.querySelectorAll('main>.view:not([hidden]) .picture-risk li')].filter(l => l.querySelectorAll('.picture-do :is(button, .u-nudged)').length !== 1).length, h: document.querySelector('main>.view:not([hidden]) h1').innerText }; }", 'me' if 'yours' in who else None)
-            ok(x['shown'] == min(x['n'], 8) and not x['press'] and (num(x['h']) == x['n'] if x['n'] else x['h'].startswith('None of')), f'{day} {who}: a row and one press for each at risk, and the sentence counts them', x)
+            ok(x['shown'] == min(x['n'], 5) and not x['press'] and (num(x['h']) == x['n'] if x['n'] else x['h'].startswith('None of')), f'{day} {who}: a row and one press for each at risk, and the sentence counts them', x)
         ok(not errs, f'{day}: no script error', errs); b.close()
 
 @test
 def sizes(p):
     for w, h in ((1440, 900), (1280, 720), (1024, 768), (390, 844), (360, 740)):
-        b = p.chromium.launch(); c = b.new_context(viewport={'width': w, 'height': h}, has_touch=w < 1000, is_mobile=w < 1000); pg = c.new_page(); pg.goto(f'{BASE}/nextup2.html?demo=1&as=KR#picture'); pg.wait_for_function(READY, timeout=40000)
+        b = p.chromium.launch(); c = b.new_context(viewport={'width': w, 'height': h}, has_touch=w < 1000, is_mobile=w < 1000); fence(c); pg = c.new_page(); pg.goto(f'{BASE}/nextup2.html?demo=1&as=KR#picture'); pg.wait_for_function(READY, timeout=40000)
         for v in ('#picture', '#picture/yours', '#picture/team', '#teammate/kv', '#picture?since=week'):
             go(pg, v); pg.evaluate("() => document.fonts.ready"); x = [pg.evaluate(WIDER), pg.evaluate(OVER)]; ok(not x[0] and not x[1], f'{w} {v}: nothing hangs out at the side and nothing lies on something else', x); shot(pg, f'{w}-{v[1:].replace("/", "_").replace("?", "_")}')
         if w == 1440: go(pg, '#picture'); n = len((said(pg) + ' ' + pg.inner_text('header')).split()) - pg.locator(f'{V} .picture-marks i.on').count(); ok(n <= 224, 'laptop: the page stays quiet with six at risk', n); ok(pg.locator(f'{V} .picture-marks i').count() == 75, 'laptop: a mark for every bill', pg.locator(f'{V} .picture-marks i').count())
@@ -80,7 +82,7 @@ def moved(p):
 
 @test
 def update(p):
-    b = p.chromium.launch(); c = b.new_context(viewport={'width': 1440, 'height': 900}); c.grant_permissions(['clipboard-read', 'clipboard-write'], origin=BASE); pg = c.new_page(); pg.goto(f'{BASE}/nextup2.html?demo=1&as=KR#picture'); pg.wait_for_function(READY, timeout=40000); go(pg, '#picture')
+    b = p.chromium.launch(); c = b.new_context(viewport={'width': 1440, 'height': 900}); fence(c); c.grant_permissions(['clipboard-read', 'clipboard-write'], origin=BASE); pg = c.new_page(); pg.goto(f'{BASE}/nextup2.html?demo=1&as=KR#picture'); pg.wait_for_function(READY, timeout=40000); go(pg, '#picture')
     pg.locator(f'{V} .moved-head .picture-go').click(); s = leaf(pg, 'Write an update'); pg.select_option('#up-camp', label='Tobacco-Free Hawaiʻi'); pg.wait_for_function("() => document.querySelector('.update-doc h2').innerText.startsWith('Tobacco-Free')"); s = pg.inner_text('.update-doc')
     ok('HIPHI has a position on' in s and 'Hearings in the next seven days' in s and not any(x in s for x in ('Our testimony', 'At risk', 'today', 'tomorrow', 'Legislative')) and not any(n in s for n in ('Kris', 'Kevin', 'Patti', 'James')), 'update for partners: our side and the Capitol, nothing of our own work, dates in full', s[:900])
     l = pg.evaluate("() => [...document.querySelectorAll('.update-doc a')].map(a => a.href)"); ok(l and all(x.startswith('https://www.capitol.hawaii.gov/') for x in l), 'update: its links go to the Capitol', l[:3]); n = pg.evaluate("() => { const l = [...document.querySelectorAll('.update-doc h3')].filter(h => !/^Must have a hearing/.test(h.innerText)).flatMap(h => [...h.nextElementSibling.querySelectorAll('a')].map(a => a.innerText)); return l.length - new Set(l).size; }"); ok(n == 0, 'update: a bill stands in it once, beside the full list of those that must have a hearing', n)
