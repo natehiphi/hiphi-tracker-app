@@ -35,7 +35,8 @@ def shot(t, name):
 # One word and one press more on the laptop since 1 Jan 2027: More, which Nate asked for. On the phone it took Find's place.
 # Three stand above two thirds in presses and say so: the phone's own bar and top have eight to ten of them.
 # Nate's day has more since round 1: what waits for his yes is his job, where it said "Nothing due today" over an empty clock, and a teammate's last minutes stand there too (41 and 12 on a phone before).
-SCREENS = [('KR', None, None, 175, 19, 62, 12), ('KR', '2026-02-09', None, 192, 21, 61, 13), ('KV', None, None, 158, 17, 56, 11), ('NT', None, None, 151, 19, 54, 14), ('KR', None, 'approve', 179, 20, 65, 13)]
+# Since the night of 1 Jan the line with the number that is with you stands above the testimony on a phone, in sight (five words and one press), a to-do that is due is said in it, and late is said as what it is: by our own day, or the Capitol's.
+SCREENS = [('KR', None, None, 175, 19, 62, 13), ('KR', '2026-02-09', None, 192, 21, 63, 13), ('KV', None, None, 163, 17, 67, 11), ('NT', None, None, 151, 19, 54, 14), ('KR', None, 'approve', 179, 20, 65, 14)]
 @test
 def ceilings(p):
     for who, week, kind, w1, b1, w2, b2 in SCREENS:
