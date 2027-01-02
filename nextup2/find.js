@@ -174,7 +174,9 @@ export function search(q, opt = {}) {
   // Bills that are not on our list.
   // They were asked for word by word as fetched.js cuts them, so they are looked at with the same words: "health/care" is two, "children's" is "children" (R-451).
   const asking = /^[hs]c?[br]\d+$/.test(s) ? [s] : wordsIn(q).map(plain).filter(w => !small.test(w)), fits = text => { const t = plain(text); return asking.every(w => starts(t, w)); };
-  const seen = new Set(); (opt.outside || []).forEach(r => { const n = M.spaced(r.bill_number); if (M.bill(n) || seen.has(n) || !fits(`${r.bill_number} ${r.title || ''} ${r.description || ''}`)) return; seen.add(n); out.push({ type: 'untracked', id: n, title: M.titled(r), sub: n, about: r.description || '', year: yearSay(r) }); });
+  // The ones named so come first, and among those the ones that still move (round 2: "Water fluoridation" stood behind two that only mention fluoride).
+  const moves = r => /^(dead|vetoed|enacted|law)$/.test(r.stage || '') ? 1 : 0, titled = r => asking.every(w => starts(plain(`${r.bill_number} ${M.titled(r)}`), w)) ? 0 : 1;
+  const seen = new Set(); (opt.outside || []).slice().sort((a, b) => titled(a) - titled(b) || moves(a) - moves(b)).forEach(r => { const n = M.spaced(r.bill_number); if (M.bill(n) || seen.has(n) || !fits(`${r.bill_number} ${r.title || ''} ${r.description || ''}`)) return; seen.add(n); out.push({ type: 'untracked', id: n, title: M.titled(r), sub: n, about: r.description || '', year: yearSay(r) }); });
   // A whole subject: its bills, by issue.
   M.subjects().forEach(c => { if (hit(`${c.name} bills subject`) && words.some(w => starts(plain(c.name), w))) out.unshift({ type: 'subject', id: c.key, title: c.name, sub: `${c.n} alive` }); });
   // Legislators by name, island or town; then the notes about them by any of their words. Everybody at once is a page, not an answer.
