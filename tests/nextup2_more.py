@@ -45,8 +45,9 @@ def menu(p):
 ALL, ADMIN, YES = 'everybody', 'admins', 'whoever may approve'
 ENTRIES = [('People', [('Legislators', 'legislators', ALL), ('Committees', 'committees', ALL), ('Team', 'team', ALL), ('Coalitions', 'coalitions', ALL), ('Supporters', 'supporters', ADMIN)]),
   ('Work', [('Issues', 'bills/issues', ALL), ('Testimony', 'bills/testimony', ALL), ('New to sort', 'bills/new', ALL), ('Ahead', 'ahead', ALL), ('What moved', '>All that moved', ALL), ('Write an update', '>Write an update', ALL), ('Write down a talk', '>', ALL), ('Put hearings in my calendar', '>Put in my calendar', ALL)]),
-  ('You', [('Messages', 'me/messages', ALL), ('Alerts', 'me/alerts', ALL), ('I am away', '>away', 'the practice copy'), ('Colors', '>Colors', ALL), ('Getting started', '>Getting started', ALL), ('Help and keys', 'me/help', ALL), ('Positions to publish', '>Positions to publish', YES), ('Setup', 'setup', ADMIN)])]
-def offered(admin, approves, practice=True): return [[g, [e for e in l if e[2] == ALL or admin and e[2] in (ADMIN, YES if practice else ADMIN) or approves and practice and e[2] == YES or practice and e[2] == 'the practice copy']] for g, l in ENTRIES]
+  ('You', [('Messages', 'me/messages', ALL), ('My views', '>My views', ALL), ('Alerts', 'me/alerts', ALL), ('I am away', '>away', 'the practice copy'), ('Colors', '>Colors', ALL), ('Getting started', '>Getting started', ALL), ('Help and keys', 'me/help', ALL), ('Positions to publish', '>Positions to publish', YES), ('Setup', 'setup', ADMIN)])]
+VIEWS = (ROOT / 'nextup2/whose.js').exists()      # the panel My views is whose.js's. Where that is not there yet, the practice copy gets a stand-in, so that the room it takes is measured; the real path shows that nothing is offered that is not there
+def offered(admin, approves, practice=True): return [[g, [e for e in l if (VIEWS or practice or e[0] != 'My views') and (e[2] == ALL or admin and e[2] in (ADMIN, YES if practice else ADMIN) or approves and practice and e[2] == YES or practice and e[2] == 'the practice copy')]] for g, l in ENTRIES]
 GOT = """() => [...document.querySelectorAll('.mm-group')].filter(g => g.getClientRects().length).map(g => [g.querySelector('p, h2').textContent, [...g.querySelectorAll('[data-more]')].map(e => { const b = e.querySelector('b').cloneNode(true); b.querySelectorAll('em').forEach(x => x.remove()); return b.textContent.trim(); })])"""
 HOSTS = ('127.0.0.1', 'localhost', 'cdn.jsdelivr.net', 'fonts.googleapis.com', 'fonts.gstatic.com')
 class Copy:
@@ -56,6 +57,7 @@ class Copy:
         self.pg = self.c.new_page(); self.pg.set_default_timeout(20000); self.errs = []; self.w, self.h, self.phone = w, h, w < 1000
         self.pg.on('pageerror', lambda e: self.errs.append(str(e))); self.pg.on('console', lambda m: self.errs.append(m.text) if m.type == 'error' and 'favicon' not in m.text else None)
         self.pg.goto(f'{BASE}/nextup2.html?demo=1&as={who}{at}'); self.till("document.documentElement.dataset.ready === '1' && !!window.__nextup?.M.me()"); self.pg.evaluate("Promise.all([400, 600, 700, 800].map(w => document.fonts.load(w + ' 20px Commissioner')))"); self.calm()
+        if not VIEWS: self.js("() => { window.__nextup.APP.places['my-views'] = () => ({ title: 'My views', html: '<p>A stand-in</p>' }); if (window.__nextup.APP.at.v === 'find') window.__nextup.APP.draw(); }")
     def till(self, js, a=None): self.pg.wait_for_function(js, arg=a, timeout=30000)
     def calm(self): self.till("() => !window.__nextup.APP.resting() && !document.getAnimations().some(a => a.playState === 'running' && a.effect?.getTiming().iterations !== Infinity)")
     def js(self, s, a=None): return self.pg.evaluate(s, a)
@@ -105,10 +107,25 @@ def more_words(p):
     b.close()
 
 @test
+def more_moved(p):
+    """What moved opens with one's own bills (Nate, 1 Jan 2027); the team's is one press further, and said plainly where somebody has none"""
+    b = p.chromium.launch(); ROWS = "() => [...document.querySelectorAll('#leaf li[data-n]')].map(e => e.dataset.n)"; OWN = "() => { const M = window.__nextup.M; return M.bills().filter(b => M.yoursBill(b)).map(b => b.number); }"
+    for w, h in ((1440, 900), (390, 844)):
+        for who in ('KR', 'SY'):
+            t = Copy(b, who, w, h); pg = t.pg; tag = f'more, what moved, {who} {w}'; mine = set(t.js(OWN)); t.more(); pg.click('[data-more=moved]:visible'); t.till("document.querySelector('#leaf:not([hidden]) #leaf-title')?.textContent === 'All that moved'"); t.calm(); got = set(t.js(ROWS)); t.shot(f'more-moved-{who}-{w}')
+            if who == 'SY': ok(not mine and not got and 'You lead or follow no bills yet' in t.pg.inner_text('#leaf'), f'{tag}: nothing of her own, and it says so', [mine, got])
+            else: ok(got and got <= mine and 'Your bills, since' in pg.inner_text('#leaf'), f'{tag}: only bills of their own, and it says so', sorted(got - mine))
+            say = pg.inner_text('#leaf .moved-team'); pg.click('#leaf .moved-team'); t.till("document.querySelector('#leaf')?.innerText.includes('Everyone’s bills, since')"); t.calm(); l = t.js(ROWS); ok(len(l) == int(re.search(r'\d+', say)[0]) and set(l) > got and not pg.locator('#leaf .moved-team').count(), f'{tag}: one press further the team’s, as many as it said', [say, len(l)])
+            pg.fill('#leaf [data-moved]', 'zzzz'); t.till("!document.querySelector('#leaf li[data-n]')"); pg.click('#leaf [data-do=back]:visible'); t.calm()
+            if who == 'KR': t.till("document.querySelector('#leaf')?.innerText.includes('Your bills, since')"); pg.fill('#leaf [data-moved]', ''); t.till("n => document.querySelectorAll('#leaf li[data-n]').length >= n", len(got)); ok(set(t.js(ROWS)) == got, f'{tag}: after Back the search looks through their own again', len(t.js(ROWS)))
+            t.done(tag)
+    b.close()
+
+@test
 def more_keyboard(p):
     b = p.chromium.launch(); t = Copy(b, 'KR'); pg = t.pg; on = lambda: t.js("() => [document.activeElement.dataset.more || document.activeElement.id, !document.querySelector('#mm')?.hidden && !!document.querySelector('#mm'), document.querySelector('#more').getAttribute('aria-expanded')]")
     pg.focus('#more'); pg.keyboard.press('Enter'); ok(on() == ['legislators', True, 'true'], 'more, keys: Enter opens it, on its first entry', on())
-    for k, want in (('ArrowDown', 'committees'), ('ArrowRight', 'bills/testimony'), ('ArrowRight', 'me/alerts'), ('ArrowRight', 'committees'), ('ArrowLeft', 'me/alerts'), ('End', 'positions'), ('ArrowDown', 'legislators'), ('ArrowUp', 'positions'), ('Home', 'legislators')): pg.keyboard.press(k); ok(on()[0] == want, f'more, keys: {k} goes to {want}', on())
+    for k, want in (('ArrowDown', 'committees'), ('ArrowRight', 'bills/testimony'), ('ArrowRight', 'my-views'), ('ArrowRight', 'committees'), ('ArrowLeft', 'my-views'), ('End', 'positions'), ('ArrowDown', 'legislators'), ('ArrowUp', 'positions'), ('Home', 'legislators')): pg.keyboard.press(k); ok(on()[0] == want, f'more, keys: {k} goes to {want}', on())
     pg.keyboard.press('3'); ok(on()[1] and t.js('window.__nextup.APP.at.v') == 'next-up', 'more, keys: the single keys are silent while it is open')
     pg.keyboard.press('Escape'); ok(on() == ['more', False, 'false'], 'more, keys: Esc shuts it, and its word has the focus again', on())
     pg.keyboard.press('ArrowDown'); ok(on()[:2] == ['legislators', True], 'more, keys: the arrow down opens it too', on()); pg.keyboard.press('Tab'); ok(not on()[1] and on()[0] == 'find-box', 'more, keys: Tab shuts it and goes on from its word', on()); pg.keyboard.press('Escape')
@@ -116,6 +133,9 @@ def more_keyboard(p):
     t.calm(); pg.keyboard.press('Enter'); pg.keyboard.press('ArrowDown'); pg.keyboard.press('Enter'); t.till("window.__nextup.APP.at.v === 'committees'"); t.till("document.activeElement.tagName === 'H1'"); ok(not on()[1], 'more, keys: Enter chooses, and the page’s heading has the focus', on())
     t.more(); pg.mouse.click(20, 700); ok(not on()[1], 'more: a press outside shuts it', on()); t.more(); pg.click('#more'); ok(not on()[1], 'more: a second press on the word too', on())
     t.more(); pg.click('#me'); t.till("!document.querySelector('#leaf').hidden"); ok(not on()[1], 'more: the press that shuts it also does what it is for', on()); pg.keyboard.press('Escape'); t.till("document.querySelector('#leaf').hidden"); t.calm()
+    # the app's own line at the foot comes with a resize that it makes up (the connection was lost): More stays. A window that really changes shuts it
+    t.more(); t.js("window.__nextup.APP.offline(true, 'at 9:00 AM')"); pg.wait_for_selector('#undo.stay'); ok(on()[1], 'more: a line at the foot does not shut it', on()); t.js('window.__nextup.APP.offline(false)'); ok(on()[1], 'more: nor does the connection that is back', on())
+    pg.set_viewport_size({'width': 1300, 'height': 900}); t.till("document.querySelector('#mm').hidden"); ok(on()[2] == 'false', 'more: a window that changes shuts it', on()); pg.set_viewport_size({'width': 1440, 'height': 900}); t.calm()
     # what opens from it is a panel like any other: closed, the focus is back at the word
     t.more(); pg.click('#mm [data-more=colours]'); t.till("!document.querySelector('#leaf').hidden"); pg.keyboard.press('Escape'); t.till("document.querySelector('#leaf').hidden"); ok(on()[0] == 'more', 'more: a panel opened from it gives the focus back to the word', on())
     href = t.js("() => Object.fromEntries([...document.querySelectorAll('#mm a[data-more]')].map(a => [a.dataset.more, a.getAttribute('href')]))"); ok(href.get('committees') == '#committees' and href.get('bills/issues') == '#bills/issues' and '#' not in href.values(), 'more: pages are links with an address of their own', href); t.done('more, keys'); b.close()
@@ -146,7 +166,7 @@ def more_old_addresses(p):
         t = Copy(b, 'KR', w, h, '#find'); ok(t.js('window.__nextup.APP.at.v') == 'find' and t.pg.locator('#v-find [data-more=committees]').is_visible(), f'#find {w}: the page with the groups'); ok(t.pg.title() == ('More, HIPHI' if t.phone else 'Find, HIPHI'), f'#find {w}: its name', t.pg.title())
         if t.phone:
             t.pg.click('#find-box'); t.pg.keyboard.type('lunch'); t.till("location.hash === '#find?q=lunch' && !!document.querySelector('#find-list:not([hidden]) [role=option]')"); ok(True, f'#find {w}: one types and has the answers')
-            t.pg.click('.find-x'); t.till("location.hash === '#find'"); t.pg.click('#v-find [data-more=committees]'); t.till("window.__nextup.APP.at.v === 'committees'"); t.calm(); s = t.pg.inner_text(':is(#tops, .view:not([hidden])) .u-tops:visible').strip(); ok(s == 'More', f'#find {w}: the way back from Committees says where it leads', s); t.pg.locator('.u-tops:visible [data-do=pageback]').click(); t.till("window.__nextup.APP.at.v === 'find'")
+            t.pg.click('.find-x'); t.till("location.hash === '#find'"); t.pg.click('#v-find [data-more="me/alerts"]'); t.till("window.__nextup.APP.at.v === 'me/alerts'"); t.calm(); s = t.pg.inner_text('#v-me-alerts .ln-back').strip(); ok(s == 'More', f'#find {w}: the way back from Alerts says where it leads', s); t.pg.click('#v-me-alerts .ln-back'); t.till("window.__nextup.APP.at.v === 'find'")
         t.done(f'#find {w}'); t = Copy(b, 'KR', w, h, '#find?q=lunch'); t.till("() => document.querySelector('#find-box').value === 'lunch' && !!document.querySelector('#find-list:not([hidden]) [role=option]')"); ok(True, f'#find?q=lunch {w}: the answers stand there'); t.done(f'#find?q= {w}')
     b.close()
 
