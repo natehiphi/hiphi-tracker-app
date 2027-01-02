@@ -8,7 +8,7 @@
 .picture-others{display:flex;color:var(--quiet);font-weight:600}.picture-others:hover{color:var(--ink)}.picture-two>div>.picture-others:first-child{margin-top:var(--s4)}
 .picture-ways{display:flex;flex-wrap:wrap;gap:var(--s3);margin-top:var(--s4)}
 /* whose, and beside it the quiet button that keeps the choice (whose.js) */
-.picture-side{display:flex;align-items:center;gap:var(--s5);flex:none;margin-top:14px}.picture-side .picture-whose{margin:0}.picture-side .whose-always{margin:0;min-height:40px;color:var(--quiet)}
+.picture-side{display:flex;align-items:center;gap:var(--s5);flex:none;margin-top:14px}.picture-side .picture-whose{margin:0;align-self:auto}.picture-side .whose-always{margin:0;padding:0;min-height:40px;color:var(--quiet)}
 @media (max-width:1279px){.picture-side{flex-direction:column-reverse;align-items:flex-end;gap:0}}
 @media (max-width:999px){.picture-side{margin-top:0;align-items:flex-start}.picture-side .whose-always{min-height:44px;text-align:left}}
 .picture-end{margin-top:var(--s5);padding-top:var(--s3);border-top:1px solid var(--line)}

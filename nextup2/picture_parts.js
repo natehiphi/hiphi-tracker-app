@@ -26,9 +26,9 @@ const at = h => `<b class="nb">${esc(M.when(h.at))}</b>`;
 
 // ---------- the parts ----------
 function approve() {
-  const l = toApprove(), q = { who: 'me', state: 'approve,second' }, same = list('bills/testimony', q).length === l.length;
+  const l = toApprove(), q = { who: 'me', state: 'approve,second' }, same = list('bills/testimony', q).length === l.length, whole = same || l.length > ROWS;      // all of them in sight already, and no page of their own: With you beside it opens the rest
   const rows = l.map(j => `<li><button type="button" ${K.does('job', j.id)}><b>${esc(j.b.name)}, ${nb(j.b.number)}</b><span>${esc([K.isLate(j) ? M.lateSays(j) : `Due ${M.when(M.due(j).t)}`, j.d?.submitted_by ? `${M.nameOfId(j.d.submitted_by)} wrote it` : ''].filter(Boolean).join('. '))}</span></button></li>`);
-  return part('approve', rows, l.length, same ? address('bills/testimony', q) : '#next-up/all', same ? 'Testimony' : 'everything with you', 'Nothing waits for your approval.');
+  return part('approve', rows, whole ? l.length : 0, same ? address('bills/testimony', q) : '#next-up/all', same ? 'Testimony' : 'everything with you', 'Nothing waits for your approval.');
 }
 function hearings(who) {
   const q = who === 'coalitions' ? { who: 'all', coalition: slugs() } : { who }, all = list('week', q), now = M.now(), l = all.filter(r => !r.h.cancelled && r.at > now).sort((a, b) => a.at - b.at);
